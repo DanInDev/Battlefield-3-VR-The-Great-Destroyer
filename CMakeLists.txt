@@ -358,7 +358,8 @@ target_link_libraries(holstertest PRIVATE OpenXR::headers)  # pouch.h's XrPosef:
 # input.cpp's and ammo.cpp's rules that need no game (src/inputrules.h) and the controllers' tracking record (src/tracking.h), header only, as input.cpp
 # and ammo.cpp run them: a lone release of a mouse button owed to the game (Operation Swordbreaker's roof replayed), the fire button's sends said, a film
 # round's real rounds, X held waiting for the game's reload (Rock and a Hard Place's rise, Swordbreaker's refusals), the record's states, changes, caps and
-# squeezes, the places' words, the time.
+# squeezes, the places' words, the time. The prompts a hand doesn't use: the right stick's click (the jump prompts' answer with A) bit for bit the code it
+# replaced; the left stick into the game, a climb on it forward whatever way the head looks; each kind's answer (src/usepoint.h) and the game's numbers.
 add_executable(inputrulestest tools/inputrulestest.cpp)
 target_compile_definitions(inputrulestest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 
@@ -366,7 +367,8 @@ target_compile_definitions(inputrulestest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 # image made up in the test) against the game's rules as read in bf3.exe 1.6.0.0, at 72 Hz with the game's side at its 30: the owner's sequence of
 # 2026-11-19 ("if I flick up, I crouch"), a death while prone, the RPG checkpoint's prone soldier, prone from a crouch, the game's own stand-ups, a
 # change during a change, scripted locks, no room to stand, the head's crouch, a fight's prompt and a cutscene; each the old way (the belief alone:
-# shown going wrong), with the read and without; the reader's checks; its proofs on a made-up image and against build\bf3_mem.exe (SKIP without it).
+# shown going wrong), with the read and without; the reader's checks; its proofs on a made-up image and against build\bf3_mem.exe (SKIP without it). A
+# prompt on the crouch-and-hold (Uprising's CROUCH, Left Ctrl held 1 s): the stick's crouch holding Left Ctrl there, never standing the soldier.
 add_executable(stancetest tools/stancetest.cpp)
 target_compile_definitions(stancetest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 
@@ -376,7 +378,8 @@ target_compile_definitions(stancetest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 # read, a clock going back, the time. Version 2 (qte.h's Step2 and src/qtelist.h, the reader of the game's list of live input triggers, on a memory
 # image made up in the test): exactly the awaited keys, a tap's 70 ms and the mash every 130 ms, held keys, everything let go at every end, play's own
 # Fire, Jump and Interact only in a scripted moment, the list not found or not read pressing nothing; the reader's entities, adds and removes not yet
-# applied, wrong vtables, no manager, an entity listed again and again, bounds that make no sense; the signature's search; the train's three events.
+# applied, wrong vtables, no manager, an entity listed again and again, bounds that make no sense; the signature's search; the train's three events. A
+# climb on the stick: a trigger reading the game's Throttle found, no key of the grips', the game's Throttle and Left Ctrl's Clutch in its input state.
 add_executable(qtetest tools/qtetest.cpp)
 target_compile_definitions(qtetest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 

@@ -10,9 +10,11 @@
 // Every object is known by its vtable, checked on every read. The actions: InteractDrag 0x3C (E), the quick-time Fire 0x3D (the left mouse
 // button), Block 0x3E (the right), FastMelee 0x3F (F), JumpClimb 0x40 (Space), CrouchDuck 0x41 (Z): the game's quick-time actions, answered
 // whenever a trigger awaits them; Fire 0x07, Jump 0x0C and Interact 0x23 (the same keys): play's own actions, answered only in a scripted moment
-// (an ordinary Fire trigger must never fire the gun). Everything else (Yaw 4 and Pitch 5 are always in the list; cameras) is ignored.
+// (an ordinary Fire trigger must never fire the gun). Throttle 0 has no key: a climb on the stick (Climb), the left stick's forward answers it.
+// Everything else (Yaw 4 and Pitch 5 are always in the list; cameras) is ignored.
 // Pure: memory is read through the caller's reader (the game's, guarded, in qtewatch.cpp; a made-up image in tools/qtetest.cpp), never directly.
 
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -325,8 +327,23 @@ inline const char* ActionName(uint32_t action) {
     case 0x23: return "Interact";
     case 0x04: return "Yaw";
     case 0x05: return "Pitch";
+    case 0x00: return "Throttle";
     default: return "another action";
     }
+}
+
+// The game's Throttle read by a live trigger (action 0, the game's forward push: the left stick's, or W): a climb on the stick. Operation Guillotine's
+// ladder into the bank (Prefabs/anim/ClimbingBankEntry) and The Great Destroyer's climb out of the sewer (Prefabs/anim/ClimbUp_Sewer) read its value by
+// their level and drive the climb's time by its integral; no other on-foot level has one (the Venice-EBX dump). The first such trigger's entity, 0
+// none (or the list not read): the stick's forward then goes in unturned by the head (inputrules::GameMove).
+constexpr uint32_t kThrottle = 0x00;
+inline uint32_t Climb(const List& list) {
+    if (list.status != Status::kOk)
+        return 0;
+    for (int i = 0; i < list.count; ++i)
+        if (list.at[i].action == kThrottle)
+            return list.at[i].entity;
+    return 0;
 }
 
 // The six quick-time actions (0x3C-0x41): a fist fight's prefab has a trigger for each, live the whole fight.
@@ -415,7 +432,9 @@ constexpr uint32_t kInputAnalog = 0x10, kInputDigital = 0x1E0;
 struct Input {
     bool read = false;
     uint64_t digital = 0;
-    float fire = 0.0f;  // the analog action 7
+    float fire = 0.0f;      // the analog action 7
+    float throttle = 0.0f;  // the analog action 0 (the forward push; read: throttleRead, and a number)
+    bool throttleRead = false;
 };
 template <class Reader>
 Input ReadInput(const Reader& read, uint32_t context) {
@@ -427,6 +446,10 @@ Input ReadInput(const Reader& read, uint32_t context) {
     if (!read(at + kInputAnalog + 4 * 7, &in.fire, sizeof(in.fire)) || !read(at + kInputDigital, &in.digital, sizeof(in.digital)))
         return in;
     in.read = true;
+    // (The forward push, for a climb's lines: its own read, never the others' undoing.)
+    float throttle = 0.0f;
+    in.throttleRead = read(at + kInputAnalog + 4 * kThrottle, &throttle, sizeof(throttle)) && std::isfinite(throttle);
+    in.throttle = in.throttleRead ? throttle : 0.0f;
     return in;
 }
 inline bool ActionOn(const Input& in, uint32_t action) {

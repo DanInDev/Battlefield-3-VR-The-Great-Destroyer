@@ -25,6 +25,15 @@
 // not pressed after it); with the reader borne out and no soldier at all (a menu, a load, a death), nothing either: no keys into those.
 // The head's real crouch (headmove.h) holds the game's crouch-and-hold (Left Ctrl) only from standing and only while the stick asks for nothing:
 // with it down the game takes no X, so a gesture lets it go first and waits for the game to stand.
+// A prompt on the crouch-and-hold (EIAClutch, Left Ctrl: Uprising's "CROUCH" after the dig-out wants it held 1.0 s) is never answered by the stick's X,
+// and the game's Left Ctrl let go stands the soldier (unless prone: its pose input). So while such a prompt is up (Frame::clutch: the game targets
+// it, on, not used up) and the soldier is crouched (the game's pose read: its change ended, nothing of the stick's under way, the head's crouch not
+// holding), the stick takes its crouch over with Left Ctrl held (ClutchHeld): the pose doesn't change, and the prompt's hold is the crouch itself. It
+// stays held while the crouch lasts, the prompt answered or gone (let go, the soldier would stand): a flick up lets it go (that is the stand, by the
+// game's own rule; not taken, X as ever), held down presses Z with it down (the game takes Z with Left Ctrl down; X it doesn't) and lets it go once
+// prone; the game's own change of pose (a sprint, a jump, a scripted pose), a new soldier or none, the pose not read 1.5 s (a vehicle's seat) let it
+// go; everything let go (bf3 not in front) too, but not the headset taken off with bf3 in front (LetGo's keepClutch). Only with the game's pose read
+// to take it: without it nothing of this, as before.
 //
 // Header only and free of the game: tools/stancetest.cpp runs it against a model of the game's rules.
 
@@ -34,14 +43,16 @@
 namespace stance {
 
 enum Pose : int { kStand = 0, kCrouch = 1, kProne = 2 };
-enum Key : int { kNoKey = 0, kKeyX = 1, kKeyZ = 2 };  // X the game's crouch toggle (CrouchAction), Z its prone toggle (EIAProne)
+// X the game's crouch toggle (CrouchAction), Z its prone toggle (EIAProne); Left Ctrl its crouch-and-hold (EIAClutch), here only as the stick's own
+// crouch at a prompt on it (ClutchHeld): never pressed, only let go (its let-go, the change to standing).
+enum Key : int { kNoKey = 0, kKeyX = 1, kKeyZ = 2, kKeyCtrl = 3 };
 enum Gesture : int { kFlickDown = 0, kHeldDown = 1, kFlickUp = 2 };
 
 inline const char* PoseName(int p) {
     return p == kStand ? "standing" : p == kCrouch ? "crouched" : p == kProne ? "prone" : "?";
 }
 inline const char* KeyName(int k) {
-    return k == kKeyX ? "X" : k == kKeyZ ? "Z" : "no key";
+    return k == kKeyX ? "X" : k == kKeyZ ? "Z" : k == kKeyCtrl ? "Left Ctrl" : "no key";
 }
 
 // The game's own rules (its pose input, 0x011F7050): what a press does to the pose its toggles act on.
@@ -71,6 +82,8 @@ constexpr unsigned long long kWantMost = 4000;   // a change not made by then is
 constexpr unsigned long long kHeadSettle = 600;  // after the head's crouch-and-hold is let go, for the game to stand (its change ended: a key in it may be lost)
 constexpr int kMostPresses = 3;                  // presses toward one change (the game's rules need one)
 constexpr int kMostNotTaken = 2;                 // presses in a row not taken, then given up
+constexpr unsigned long long kClutchUnreadMost = 1500;  // the game's pose not read this long with the stick's crouch-and-hold down: let go (a seat in a
+                                                        // vehicle, whose soldier isn't read as one; never a key held on into it)
 constexpr float kSprintForward = 0.5f;           // the game's: the sprint stands the soldier only with the forward throttle over half
 
 // The game's pose this frame (poseread::Pose, as the caller copies it).
@@ -95,7 +108,8 @@ struct Frame {
     bool cutscene = false;     // a cutscene's camera
     bool turn = false;         // the game turning the look itself (a scripted moment)
     bool fightGuard = false;   // a fist fight's prompt is up
-    bool headHold = false;     // the head's real crouch holds the game's crouch-and-hold (Left Ctrl) now
+    bool headHold = false;     // the head's real crouch holds the game's crouch-and-hold (Left Ctrl) now (never the stick's own: ClutchHeld)
+    bool clutch = false;       // a prompt on the game's crouch-and-hold (Left Ctrl) is up: the game targets it, on, not used up (usepoint::ClutchPrompt)
 };
 
 enum class Ev : uint8_t {
@@ -112,6 +126,10 @@ enum class Ev : uint8_t {
     kStood,       // the belief taken as standing: a 0 a new soldier, 1 the sprint forward, 2 a jump; b: the pose it was
     kNewSoldier,  // a new soldier: the change under way (a: the pose asked for) dropped
     kNoSoldier,   // a gesture (a) with no soldier of the player's: nothing pressed (said once a stretch without one)
+    kClutch,      // the stick's crouch-and-hold (Left Ctrl) at a prompt on it: a 1 taken (the soldier crouched there), 0 let go; b (let go): 0 a flick up
+                  // (its let-go the stand), 1 prone taken (Z with it down), 2 the game's pose no longer crouched (its own change), 3 a new soldier, 4 no
+                  // soldier, 5 the game's pose not read (kClutchUnreadMost: a vehicle's seat?) or the belief standing; c: the game's pose then; ms: how
+                  // long it was held
 };
 struct Event {
     Ev what = Ev::kGesture;
@@ -127,7 +145,7 @@ struct Out {
     bool fromRead = false;
     bool prone = false;                    // prone, or still on its way out of it
     unsigned long long changedAt = 0;      // when the stance as taken last changed
-    Event event[6];
+    Event event[8];
     int events = 0;
 };
 
@@ -151,11 +169,14 @@ struct State {
     bool scriptedSaid = false, noSoldierSaid = false;
     bool headWas = false;
     unsigned long long headSettleUntil = 0;
+    bool clutch = false;              // the stick holds the game's crouch-and-hold (Left Ctrl): its crouch at a prompt on it (ClutchHeld)
+    unsigned long long clutchAt = 0;  // ... since then
+    unsigned long long clutchUnreadAt = 0;  // ... the game's pose not read since then (0: read)
 };
 
 namespace detail {
 inline void Say(Out& o, Ev what, int a = 0, int b = 0, int c = 0, int d = 0, unsigned long long ms = 0, bool read = false) {
-    if (o.events >= 6)
+    if (o.events >= 8)
         return;
     Event& e = o.event[o.events++];
     e.what = what, e.a = a, e.b = b, e.c = c, e.d = d, e.ms = ms, e.read = read;
@@ -175,6 +196,13 @@ inline void Drop(State& s) {
     s.want = -1;
     s.verifying = false;
     s.presses = s.notTaken = 0;
+}
+// The stick's crouch-and-hold let go (why: Ev::kClutch's b), said with the game's pose (pose) and how long it was held.
+inline void ClutchOff(State& s, Out& o, int why, int pose, unsigned long long now, bool read) {
+    if (!s.clutch)
+        return;
+    s.clutch = false;
+    Say(o, Ev::kClutch, 0, why, pose, 0, now >= s.clutchAt ? now - s.clutchAt : 0, read);
 }
 }  // namespace detail
 
@@ -207,15 +235,23 @@ inline bool HeadMayStart(const State& s) {
 inline bool HeadMayHold(const State& s) {
     return !Busy(s);
 }
+// The stick holds the game's crouch-and-hold (Left Ctrl) now: its crouch at a prompt on it. The caller holds the key down while this is true.
+inline bool ClutchHeld(const State& s) {
+    return s.clutch;
+}
 
 // Everything let go (the game not in front, the headset off): the key to let go of (kNoKey: none), the gestures and the change asked for dropped.
-inline int LetGo(State& s) {
+// The stick's crouch-and-hold too, unless keepClutch (the headset off with bf3 in front: its key stays down, the soldier crouched; let go there, the
+// game would stand the soldier).
+inline int LetGo(State& s, bool keepClutch = false) {
     const int key = s.key;
     s.key = kNoKey;
     s.downSince = 0;
     s.downUsed = false;
     s.upHeld = false;
     detail::Drop(s);
+    if (!keepClutch)
+        s.clutch = false;
     return key;
 }
 
@@ -244,6 +280,7 @@ inline Out Step(State& s, const Frame& f) {
         if (s.want >= 0)
             Say(o, Ev::kNewSoldier, s.want);
         Drop(s);
+        ClutchOff(s, o, 3, r.ok ? r.target : s.pose, now, r.ok);
         if (!r.ok && s.pose != kStand) {
             Say(o, Ev::kStood, 0, s.pose);
             SetPose(s, kStand, now);
@@ -273,6 +310,26 @@ inline Out Step(State& s, const Frame& f) {
         s.noSoldierSaid = false;
     else if (s.want >= 0)
         Drop(s);  // (no soldier to take it)
+    // The stick's crouch-and-hold: let go as the crouch ends by itself (taken only with the read; a moment the read is lost it stays, as the soldier
+    // does: the game's pose unchanged by a key it holds). The game's pose no longer crouched: prone taken by its Z (asked for, held down), or the game's
+    // own change (a sprint, a jump, a scripted pose); let go, nothing changes then (Left Ctrl let go stands only a soldier not prone, and one standing
+    // stays so). No soldier (a death, a load). Without the read the belief standing (the game's own stand-ups above), or kClutchUnreadMost gone by (a
+    // seat in a vehicle: no soldier read; the belief then standing, as Left Ctrl let go leaves a soldier on foot).
+    if (s.clutch) {
+        if (r.ok)
+            s.clutchUnreadAt = 0;
+        else if (!s.clutchUnreadAt)
+            s.clutchUnreadAt = now;
+        if (f.noSoldier) {
+            ClutchOff(s, o, 4, s.pose, now, false);
+        } else if (r.ok && r.target != kCrouch) {
+            ClutchOff(s, o, s.want == kProne && r.target == kProne ? 1 : 2, r.target, now, true);
+        } else if (!r.ok && (s.pose != kCrouch || now - s.clutchUnreadAt >= kClutchUnreadMost)) {
+            ClutchOff(s, o, 5, s.pose, now, false);
+            if (s.pose == kCrouch)
+                SetPose(s, kStand, now);
+        }
+    }
     // The gestures. Only a push near straight down or up counts, never a turn (its sideways part under about a third of it): every controller has the
     // stick, Quest's too.
     const bool straight = std::fabs(f.stickX) < 0.35f * std::fabs(f.stickY);
@@ -375,7 +432,20 @@ inline Out Step(State& s, const Frame& f) {
                 } else if (s.presses >= kMostPresses) {
                     Say(o, Ev::kGaveUp, s.want, r.target, 0, 0, now - s.wantAt, true);
                     Drop(s);
+                } else if (s.clutch && s.want == kStand) {
+                    // The stick's crouch-and-hold down: its let-go is the stand (the game's rule: Left Ctrl let go, standing, unless prone), X isn't taken
+                    // with it down. Watched as a press is: not taken (no room to stand), pressed again as ever, by X then.
+                    ClutchOff(s, o, 0, r.target, now, true);
+                    s.nextAt = now + kGap;
+                    s.verifying = true;
+                    s.pressedFrom = r.target;
+                    s.pressedKey = kKeyCtrl;
+                    s.pressedAt = now;
+                    ++s.presses;
+                    Say(o, Ev::kPress, kKeyCtrl, r.target, s.want, s.presses, now - s.wantAt, true);
                 } else {
+                    // (With the stick's crouch-and-hold down only Z comes here: from its crouch to prone, which the game takes with Left Ctrl down; it's
+                    // let go once the game is prone, above.)
                     const int key = KeyFor(r.target, s.want);
                     PressKey(s, o, key, now);
                     s.verifying = true;
@@ -385,6 +455,16 @@ inline Out Step(State& s, const Frame& f) {
                     ++s.presses;
                     Say(o, Ev::kPress, key, r.target, s.want, s.presses, now - s.wantAt, true);
                 }
+            }
+        } else if (s.clutch && !s.key && now >= s.nextAt) {
+            // The read lost with the stick's crouch-and-hold down (a frame it couldn't be read): let go first, its let-go the stand; a change to prone or a
+            // crouch then waits for the game to stand, as after the head's crouch-and-hold.
+            ClutchOff(s, o, s.want == kStand ? 0 : 5, s.pose, now, false);
+            SetPose(s, kStand, now);
+            s.headSettleUntil = now + kHeadSettle;
+            if (s.want == kStand) {
+                Say(o, Ev::kPress, kKeyCtrl, kCrouch, kStand, 1, now - s.wantAt, false);
+                Drop(s);
             }
         } else if (!s.key && now >= s.nextAt && !f.headHold && now >= s.headSettleUntil) {
             // The belief: one key, taken as done.
@@ -409,6 +489,16 @@ inline Out Step(State& s, const Frame& f) {
         } else if (now - s.wantAt >= kWantMost) {
             Drop(s);
         }
+    }
+    // The stick's crouch-and-hold taken: a prompt on it up, the soldier crouched by the game's pose read (its change ended), nothing of the stick's under
+    // way, the head's crouch not holding the key (nor just let go), a soldier, no cutscene, scripted moment or fight's prompt. Left Ctrl going down
+    // changes nothing of a crouched soldier's pose; held, the prompt's hold is the crouch.
+    if (!s.clutch && f.clutch && r.ok && r.target == kCrouch && r.current == kCrouch && s.want < 0 && !s.key && !f.headHold && now >= s.headSettleUntil &&
+        !f.noSoldier && !f.cutscene && !f.turn && !f.fightGuard) {
+        s.clutch = true;
+        s.clutchAt = now;
+        s.clutchUnreadAt = 0;
+        Say(o, Ev::kClutch, 1, 0, r.target, 0, 0, true);
     }
     o.pose = s.pose;
     o.fromRead = s.fromRead;

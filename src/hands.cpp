@@ -5281,7 +5281,11 @@ void UseFrame(const grasp::Frame& f, const holster::Result& hr, bool enabled, us
     }
     s_saidLast = targeted ? up.entity : 0;
     if (say) {
-        const char* how = !byHand                       ? "not a hand's (only a press on the interact or the reload key, the game's reach 3 m at most)"
+        // (Not a hand's: how the controllers answer it, by its key, usepoint::NotHandAnswer: the jump, the right trigger, the stick's prone or crouch.)
+        char notHand[256];
+        snprintf(notHand, sizeof(notHand), "not a hand's (a hand's are presses on the interact or the reload key, 3 m at most): %s",
+                 usepoint::NotHandAnswer(up.action, up.hold, up.radius));
+        const char* how = !byHand                       ? notHand
                           : !pickups::UseByHandOn()     ? "not a hand's: pickups.txt \"use 0\" or \"level 1\""
                           : pickups::UseCodeReady()     ? "reach for it and hold the grip: the game's own use, called on the game's thread"
                           : pickups::UseByKey()         ? "reach for it and hold the grip: its key (the game's use isn't as read)"

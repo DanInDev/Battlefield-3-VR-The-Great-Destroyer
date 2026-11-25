@@ -144,6 +144,46 @@ inline Pulse Refuse(State& s, int side) {
     return Pulse{kDoubleAmp, kDoubleSeconds};
 }
 
+// ---- The prompts that aren't a hand's: each kind answered from the controllers (the on-foot campaign's prompts, docs\research\missions) ----
+// The game's own numbers for the keys a prompt may name (EntryInputActionEnum, read in the game's type info in build\bf3_mem.exe, 2026-11-25:
+// Throttle 0, Fire 7, Zoom 11, Jump 12, ChangePose 13, Prone 14, Reload 15, Interact 35, Clutch 42). Left Ctrl sets Clutch in the game's input
+// (the quick-time research's masks, 2026-11-18: bit 32 of its digital actions, 42 - 10).
+constexpr int kActionThrottle = 0, kActionFire = 7, kActionZoom = 11, kActionJump = 12, kActionChangePose = 13, kActionProne = 14;
+constexpr int kActionClutch = 42;  // the crouch-and-hold: Left Ctrl, let go it stands the soldier (unless prone)
+
+// A prompt on the crouch-and-hold the game shows now (Uprising's "CROUCH" after the dig-out: held 1.0 s; the stick's crouch is the game's toggle,
+// X, which never answers it): on, not used up, not a flag. stance.h's Frame::clutch: the stick's crouch then holds Left Ctrl for it.
+inline bool ClutchPrompt(int action, int kind, bool enabled, uint32_t maxUses, uint32_t uses) {
+    return action == kActionClutch && kind != kFlagKind && enabled && (!maxUses || uses < maxUses);
+}
+
+// How a prompt is answered when it isn't a hand's (ByHand false), for the log's line as the game targets it (hands.cpp): the controller's input and
+// the key it gives the game. Every kind the on-foot campaign's live prompts name has one. Zoom's prompts are tips the game waits on for nothing
+// (Kaffarov's pool house, the Venice-EBX dump), and the game's zoom is on no controller while the mod's hands hold the guns: said so.
+inline const char* NotHandAnswer(int action, float hold, float radius) {
+    switch (action) {
+    case kActionJump:
+        return "the jump answers it: A, or a short click of the right stick (Space)";
+    case kActionFire:
+        return "the right trigger answers it (the game's fire, the left mouse button; with nothing in the hands too)";
+    case kActionProne:
+        return "going prone answers it: the right stick held down (Z); a soldier prone already counts where the game checks the pose";
+    case kActionClutch:
+        return "crouching answers it: the right stick flicked down; crouched at it, the mod holds the game's crouch-and-hold (Left Ctrl) for as long "
+               "as the crouch lasts (a flick up lets it go)";
+    case kActionChangePose:
+        return "a console's prompt (the PC's own is on Prone or Left Ctrl): the right stick's crouch and prone";
+    case kActionZoom:
+        return "nothing waits on it (a tip): the game's zoom is on no controller while the mod's hands hold the guns";
+    case kActionInteract:
+        return !(hold == 0.0f) ? "a hold on the interact key: Y (E) held" : !(radius <= kMostRadius) ? "the game's reach over 3 m: Y (E)" : "Y (E)";
+    case kActionReload:
+        return !(hold == 0.0f) ? "a hold on the reload key: X held (R)" : !(radius <= kMostRadius) ? "the game's reach over 3 m: X held (R)" : "X held (R)";
+    default:
+        return "its key is on no controller";
+    }
+}
+
 // Once a frame (hands.cpp's FreeHands, before the grasp: its spent hands are told the grasp as busy).
 inline void Update(const Frame& f, State& s, Out& out) {
     out = Out{};

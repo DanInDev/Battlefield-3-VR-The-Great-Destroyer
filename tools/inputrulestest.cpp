@@ -21,6 +21,14 @@
 //   7  the holsters' places and their words: each place's middle at it, no point of a 1 cm grid inside two places, "by", "in front", "low",
 //      "elsewhere", the body's axes as the pouch's (yaw 0 and a quarter turn), a place not finite
 //   8  the time: each rule well under a microsecond a call
+// The prompts' lane (2026-11-25):
+//   9  the right stick's click, the jump prompts' answer with A (StepClick): a short click one jump 50 ms after its let-go; held (a recenter's) none, a
+//      recentered click none; pushed over half none (said); a thumb's slip in a hold none; the 300 ms edge; bit for bit the code it replaced
+//   10 the left stick into the game (GameMove): in play bit for bit the code it replaced; a climb on the stick (the game reads its Throttle): forward
+//      whole whatever way the head looks (play's turn would climb nothing aside, down looking back), the head walking nothing, half, back, the dead
+//      zone; not a number
+//   11 the prompts a hand doesn't use (usepoint.h): each kind of the campaign's answered by name (jump, right trigger, the stick's prone and crouch with
+//      Left Ctrl, zoom's tips, console prompts, holds and far prompts on E); a prompt on the crouch-and-hold up or not; the game's numbers
 // Usage: inputrulestest
 // The exit code is the number of failed checks.
 
@@ -37,6 +45,7 @@
 #include "../src/inputrules.h"
 #include "../src/pickrules.h"
 #include "../src/tracking.h"
+#include "../src/usepoint.h"
 
 namespace {
 
@@ -864,11 +873,288 @@ void RowTime() {
         sink = sink + static_cast<int>(tracking::Step(tr, fr).change);
     });
     time("tracking::Squeeze", [&](int k) { sink = sink + tracking::Squeeze(tr, k * 0.0139, true, (k & 1) ? 1.0f : 0.0f, true, neck).say; });
+    inputrules::ClickState cs;
+    time("StepClick", [&](int k) { sink = sink + inputrules::StepClick(cs, 1000 + static_cast<unsigned long long>(k) * kStepMs, (k % 9) < 4, 0.1f, false).jump; });
+    time("GameMove", [&](int k) { sink = sink + inputrules::GameMove(0.3f, 0.9f, (k % 360) * 0.0174f, (k & 64) != 0).player; });
     time("tracking::Word", [&](int k) {
         const float p[3] = {(k % 80 - 40) * 0.01f, (k % 90 - 70) * 0.01f, (k % 80 - 35) * 0.01f};
         sink = sink + tracking::Word(p)[3];
     });
     Report("8", "the time", worst < 1.0, "the slowest %s %.4f us a call", worstName, worst);
+}
+
+// ---- 9: the right stick's click, the jump (StepClick) ----
+
+// input.cpp's Sync as it was before 2026-11-25 (git 85d59d2), the click's block word for word but for its statics made members: StepClick must do
+// exactly this.
+struct OldClick {
+    unsigned long long clickAt = 0, letGoAt = 0;
+    float clickMost = 0.0f;
+    bool wasHeld = false, jumpWaiting = false;
+    unsigned long long jumpUntil = 0;
+    int jumps = 0, pushedSaid = 0;
+    void Step(unsigned long long now, bool held, float stick, bool recenterDone) {
+        constexpr unsigned long long kJumpClick = 300, kJumpSettle = 50, kJumpPress = 150;
+        constexpr float kJumpStickMost = 0.5f;
+        if (held && !wasHeld) {
+            clickAt = now;
+            clickMost = stick;
+            jumpWaiting = false;
+        } else if (held) {
+            clickMost = std::fmax(clickMost, stick);
+        } else if (wasHeld) {
+            letGoAt = now;
+            jumpWaiting = now - clickAt < kJumpClick && clickMost < kJumpStickMost && !recenterDone;
+            if (now - clickAt < kJumpClick && clickMost >= kJumpStickMost)
+                ++pushedSaid;
+        }
+        if (jumpWaiting && !held && now - letGoAt >= kJumpSettle) {
+            jumpWaiting = false;
+            jumpUntil = now + kJumpPress;
+            ++jumps;
+        }
+        wasHeld = held;
+    }
+};
+
+struct NewClick {
+    inputrules::ClickState s;
+    unsigned long long jumpUntil = 0;
+    int jumps = 0, pushedSaid = 0;
+    void Step(unsigned long long now, bool held, float stick, bool recenterDone) {
+        const inputrules::ClickOut o = inputrules::StepClick(s, now, held, stick, recenterDone);
+        pushedSaid += o.pushedOver;
+        if (o.jump) {
+            jumpUntil = now + inputrules::kJumpPress;
+            ++jumps;
+        }
+    }
+};
+
+// A click held `ms` with the stick at `stick` all along, then let go and left so 300 ms; frames 14 ms apart. The jumps and when the first came after the
+// let-go (ms; -1 none).
+struct ClickRun {
+    NewClick c;
+    unsigned long long now = 100000;
+    long long jumpAfterLetGo = -1;
+    void Frame(bool held, float stick, bool recenterDone = false) {
+        now += kStepMs;
+        const int before = c.jumps;
+        c.Step(now, held, stick, recenterDone);
+        if (c.jumps > before && jumpAfterLetGo < 0)
+            jumpAfterLetGo = static_cast<long long>(now - c.s.letGoAt);
+    }
+    // (recenterDone: the click's hold recentered the view; the caller keeps that 0.2 s past the let-go, kRecenterSlip, as input.cpp does.)
+    void Click(unsigned long long ms, float stick = 0.0f, bool recenterDone = false) {
+        for (unsigned long long t = 0; t < ms; t += kStepMs)
+            Frame(true, stick, recenterDone);
+        for (unsigned long long t = 0; t < 300; t += kStepMs)
+            Frame(false, 0.0f, recenterDone && t < 200);
+    }
+};
+
+void RowClick() {
+    {
+        ClickRun r;
+        r.Click(100);
+        Report("9a", "a short click with the stick still: one jump, 50-64 ms after the let-go (a frame past kJumpSettle); Space held 150 ms (kJumpPress)",
+               r.c.jumps == 1 && r.jumpAfterLetGo >= 50 && r.jumpAfterLetGo < 50 + static_cast<long long>(kStepMs) && inputrules::kJumpPress == 150,
+               "jumps %d (wanted 1), %lld ms after the let-go", r.c.jumps, r.jumpAfterLetGo);
+    }
+    {
+        ClickRun held, recentered;
+        held.Click(420);
+        recentered.Click(200, 0.0f, true);  // (the click's hold recentered: as the caller's count says)
+        Report("9b", "a click held 0.42 s (a recenter's start): no jump; a click the view was recentered in: no jump", held.c.jumps == 0 && recentered.c.jumps == 0,
+               "jumps %d and %d (wanted 0 and 0)", held.c.jumps, recentered.c.jumps);
+    }
+    {
+        ClickRun pushed, little;
+        pushed.Click(120, 0.9f);  // (a flick down to crouch clicked as it went)
+        little.Click(120, 0.45f);
+        Report("9c", "a short click with the stick pushed over half (a crouch's or a turn's): no jump, said; under half: a jump",
+               pushed.c.jumps == 0 && pushed.c.pushedSaid == 1 && little.c.jumps == 1 && little.c.pushedSaid == 0,
+               "pushed: jumps %d said %d (wanted 0 1); under half: jumps %d (wanted 1)", pushed.c.jumps, pushed.c.pushedSaid, little.c.jumps);
+    }
+    {
+        // A thumb's slip in a hold: let go 28 ms, clicked again and held on (a recenter): no jump.
+        ClickRun r;
+        for (int i = 0; i < 10; ++i)
+            r.Frame(true, 0.0f);
+        r.Frame(false, 0.0f);
+        r.Frame(false, 0.0f);
+        for (int i = 0; i < 120; ++i)
+            r.Frame(true, 0.0f, i > 100);
+        for (int i = 0; i < 30; ++i)
+            r.Frame(false, 0.0f);
+        Report("9d", "a thumb's slip (let go 28 ms) in a recenter's hold: no jump", r.c.jumps == 0, "jumps %d (wanted 0)", r.c.jumps);
+    }
+    {
+        // Let go 299 ms after the click: a jump; at 300: none (frames of 1 ms).
+        NewClick a, b;
+        for (unsigned long long t = 0; t <= 400; ++t) {
+            a.Step(5000 + t, t < 299, 0.0f, false);
+            b.Step(5000 + t, t < 300, 0.0f, false);
+        }
+        Report("9e", "the edges: let go 299 ms after the click a jump, at 300 none", a.jumps == 1 && b.jumps == 0, "jumps %d and %d (wanted 1 0)", a.jumps,
+               b.jumps);
+    }
+    {
+        // Bit for bit the code it replaced: 200 000 frames of clicks, holds, slips, pushes and recenters, frames 6-30 ms apart.
+        OldClick o;
+        NewClick n;
+        unsigned seed = 20261125u;
+        auto next = [&seed]() {
+            seed = seed * 1664525u + 1013904223u;
+            return seed >> 8;
+        };
+        unsigned long long now = 1000;
+        bool held = false, recenter = false;
+        int differ = 0, jumps = 0;
+        for (int i = 0; i < 200000; ++i) {
+            now += 6 + next() % 25;
+            if (next() % 9 == 0)
+                held = !held;
+            if (next() % 40 == 0)
+                recenter = !recenter;
+            const float stick = next() % 10 == 0 ? (next() % 100) / 99.0f : (next() % 30) / 99.0f;  // (mostly near its middle, now and then pushed)
+            o.Step(now, held, stick, recenter);
+            n.Step(now, held, stick, recenter);
+            differ += o.jumps != n.jumps || o.jumpUntil != n.jumpUntil || o.pushedSaid != n.pushedSaid;
+            jumps = n.jumps;
+        }
+        Report("9f", "StepClick bit for bit the code it replaced (Sync's click block, git 85d59d2): 200 000 random frames", differ == 0 && jumps > 100,
+               "frames differing %d (wanted 0); jumps %d", differ, jumps);
+    }
+}
+
+// ---- 10: the left stick into the game, a climb on it (GameMove) ----
+
+// input.cpp's Sync as it was before 2026-11-25 (git 85d59d2): the stick turned by the head's angle, its dead zone and scale, the player's stick and W/A/S/D.
+struct OldMove {
+    float mx = 0.0f, my = 0.0f, gameX = 0.0f, gameY = 0.0f;
+    bool playerStick = false;
+    OldMove(float x, float y, float turn) {
+        const float c = std::cos(turn), s = std::sin(turn);
+        mx = x * c - y * s, my = x * s + y * c;
+        const float length = std::sqrt(mx * mx + my * my);
+        constexpr float kDeadZone = 0.15f;
+        const float scale = length > kDeadZone ? (length - kDeadZone) / (1.0f - kDeadZone) / length : 0.0f;
+        playerStick = length > kDeadZone;
+        gameX = mx * scale, gameY = my * scale;
+    }
+};
+
+void RowMove() {
+    {
+        // Play, bit for bit the code it replaced, over a grid of sticks and the head's turns.
+        int differ = 0, cases = 0;
+        for (int ix = -10; ix <= 10; ++ix)
+            for (int iy = -10; iy <= 10; ++iy)
+                for (int it = -36; it <= 36; ++it, ++cases) {
+                    const float x = ix * 0.1f, y = iy * 0.1f, turn = it * 5.0f * kPi / 180.0f;
+                    const OldMove o(x, y, turn);
+                    const inputrules::MoveOut n = inputrules::GameMove(x, y, turn, false);
+                    differ += o.mx != n.x || o.my != n.y || o.gameX != n.gameX || o.gameY != n.gameY || o.playerStick != n.player || n.stickBusy != n.player ||
+                              n.followMay != !n.player;
+                }
+        Report("10a", "in play GameMove is the code it replaced, bit for bit: the stick turned by the head's angle, its dead zone and scale, the head's walk",
+               differ == 0, "%d of %d cases differ", differ, cases);
+    }
+    {
+        // A climb: the stick pushed forward with the head looking 90 degrees left, 90 right, back: forward, the climb's whole push; in play the same
+        // push walks left, right and back (the head's way), and the old code there gave the climb's Throttle 0, 0 and -1.
+        const float turns[3] = {kPi / 2, -kPi / 2, kPi};
+        float climbY[3], playY[3], keysW[3];
+        for (int i = 0; i < 3; ++i) {
+            const inputrules::MoveOut c = inputrules::GameMove(0.0f, 1.0f, turns[i], true);
+            const inputrules::MoveOut p = inputrules::GameMove(0.0f, 1.0f, turns[i], false);
+            climbY[i] = c.gameY;
+            playY[i] = p.gameY;
+            keysW[i] = c.y > 0.5f ? 1.0f : 0.0f;  // (W, when the game isn't reading the pad: input.cpp's want[0])
+        }
+        Report("10b", "a climb: the stick forward with the head 90 degrees left, right and back goes in forward whole (the pad's stick, and W); in play the same "
+                      "push walks where the head faces (forward 0, 0, -1: no climb, or down)",
+               climbY[0] == 1.0f && climbY[1] == 1.0f && climbY[2] == 1.0f && keysW[0] == 1.0f && keysW[1] == 1.0f && keysW[2] == 1.0f &&
+                   std::fabs(playY[0]) < 1e-6f && std::fabs(playY[1]) < 1e-6f && std::fabs(playY[2] + 1.0f) < 1e-6f,
+               "climb %.2f %.2f %.2f, W %.0f %.0f %.0f; play %.2f %.2f %.2f", climbY[0], climbY[1], climbY[2], keysW[0], keysW[1], keysW[2], playY[0], playY[1],
+               playY[2]);
+    }
+    {
+        // A climb's stick idle: the head walks nothing (stickBusy, no follow); pushed half: half; back: down; inside the dead zone: nothing.
+        const inputrules::MoveOut idle = inputrules::GameMove(0.0f, 0.0f, 1.0f, true), half = inputrules::GameMove(0.0f, 0.575f, 2.0f, true),
+                                  back = inputrules::GameMove(0.0f, -1.0f, 0.4f, true), dead = inputrules::GameMove(0.05f, 0.1f, 0.0f, true);
+        const inputrules::MoveOut playIdle = inputrules::GameMove(0.0f, 0.0f, 1.0f, false);
+        Report("10c", "a climb's stick idle: the head walks nothing; pushed half: half; back: down; in the dead zone: nothing. In play, idle: the head may walk",
+               idle.stickBusy && !idle.followMay && !idle.player && idle.gameY == 0.0f && std::fabs(half.gameY - 0.5f) < 1e-6f && back.gameY == -1.0f &&
+                   dead.gameX == 0.0f && dead.gameY == 0.0f && !dead.player && !playIdle.stickBusy && playIdle.followMay,
+               "idle busy %d follow %d; half %.3f; back %.2f; dead %.2f %.2f; play idle busy %d follow %d", idle.stickBusy, idle.followMay, half.gameY, back.gameY,
+               dead.gameX, dead.gameY, playIdle.stickBusy, playIdle.followMay);
+    }
+    {
+        // Not a number: the stick taken as left alone; the turn as none.
+        const inputrules::MoveOut a = inputrules::GameMove(kNaN, 0.5f, 0.3f, false), b = inputrules::GameMove(0.0f, 1.0f, kNaN, false);
+        Report("10d", "not a number: a stick so is left alone; a turn so is none", !a.player && a.gameX == 0.0f && a.gameY == 0.0f && b.gameY == 1.0f && b.gameX == 0.0f,
+               "stick: player %d %.2f %.2f; turn: %.2f %.2f", a.player, a.gameX, a.gameY, b.gameX, b.gameY);
+    }
+}
+
+// ---- 11: the prompts a hand doesn't use, each kind's answer (usepoint.h's NotHandAnswer, ClutchPrompt) ----
+
+void RowPrompts() {
+    // The on-foot campaign's live prompts that aren't a press of E or R (the Venice-EBX dump, docs\research\missions): each kind answered from the
+    // controllers, said by its key's own words.
+    static const struct {
+        const char* prompt;
+        int action;
+        float hold, radius;
+        const char* words;  // what its answer must name
+    } kLive[] = {
+        {"ID_H_INT_SP_BANK_TO_CLIMB (Operation Guillotine, the bridge)", usepoint::kActionJump, 0.0f, 3.0f, "right stick"},
+        {"ID_H_INT_SP_BANK_CLIMB_OVER (the plaza's wall)", usepoint::kActionJump, 0.0f, 2.0f, "A, or a short click"},
+        {"ID_H_INT_SP_BANK_JUMP_IN_WINDOW (the ladder's window)", usepoint::kActionJump, 0.0f, 2.0f, "Space"},
+        {"ID_H_INT_SP_FINALE_JUMP_OUT_OF_WINDOW (The Great Destroyer)", usepoint::kActionJump, 0.0f, 2.0f, "jump"},
+        {"ID_H_INT_SP_SNIPER_TO_CLIMB_WALL (Night Shift)", usepoint::kActionJump, 0.0f, 3.0f, "jump"},
+        {"ID_H_INT_SP_EARTHQUAKE2_STAB (Uprising, the knife alone)", usepoint::kActionFire, 0.0f, 1.5f, "right trigger"},
+        {"ID_H_INT_SP_SNIPER_STEALTH_KILL (Night Shift, the knife forced)", usepoint::kActionFire, 0.0f, 5.0f, "nothing in the hands"},
+        {"ID_H_INT_SP_EARTHQUAKE2_TO_PRONE (Uprising's pipe)", usepoint::kActionProne, 0.0f, 2.0f, "held down (Z)"},
+        {"ID_H_INT_SP_EARTHQUAKE_TO_PRONE (Swordbreaker's crawls)", usepoint::kActionProne, 0.0f, 100.0f, "prone already counts"},
+        {"ID_H_INT_SP_EARTHQUAKE2_CROUCH (Uprising, held 1 s)", usepoint::kActionClutch, 1.0f, 2.0f, "Left Ctrl"},
+        {"ID_H_INT_SP_FINALE_CROUCH (The Great Destroyer's roof)", usepoint::kActionClutch, 0.0f, 10.0f, "flicked down"},
+        {"ID_H_INT_SP_FINALE_IRONSIGHT (Semper Fidelis, never enabled)", usepoint::kActionZoom, 0.0f, 10.0f, "nothing waits on it"},
+        {"ID_H_INT_SP_EARTHQUAKE2_CROUCH on a console (ChangePose, held 1 s)", usepoint::kActionChangePose, 1.0f, 2.0f, "console"},
+        {"a hold on the interact key", 35, 1.0f, 2.0f, "Y (E) held"},
+        {"the jet's 300 m prompt on the interact key", 35, 0.0f, 300.0f, "over 3 m"},
+    };
+    int named = 0;
+    char bad[512] = "";
+    for (const auto& p : kLive) {
+        const char* a = usepoint::NotHandAnswer(p.action, p.hold, p.radius);
+        if (a && std::strstr(a, p.words))
+            ++named;
+        else if (!bad[0])
+            std::snprintf(bad, sizeof(bad), "%s: \"%s\"", p.prompt, a ? a : "(none)");
+    }
+    const int total = static_cast<int>(sizeof(kLive) / sizeof(kLive[0]));
+    Report("11a", "each kind of prompt a hand doesn't use answered from the controllers, its words naming it (the jump, the right trigger, the stick's prone and "
+                  "crouch with Left Ctrl, zoom's tips, console prompts, holds and far prompts on E)",
+           named == total && std::strstr(usepoint::NotHandAnswer(99, 0.0f, 1.0f), "no controller"), "%d of %d%s%s", named, total, bad[0] ? "; " : "", bad);
+    // The crouch-and-hold's prompt as stance.h's Frame::clutch takes it: on, not used up, not a flag, on Clutch alone.
+    const bool on = usepoint::ClutchPrompt(usepoint::kActionClutch, 0, true, 1, 0), unlimited = usepoint::ClutchPrompt(usepoint::kActionClutch, 0, true, 0, 5);
+    const bool used = usepoint::ClutchPrompt(usepoint::kActionClutch, 0, true, 1, 1), off = usepoint::ClutchPrompt(usepoint::kActionClutch, 0, false, 1, 0);
+    const bool flag = usepoint::ClutchPrompt(usepoint::kActionClutch, usepoint::kFlagKind, true, 1, 0);
+    const bool others = usepoint::ClutchPrompt(usepoint::kActionChangePose, 0, true, 1, 0) || usepoint::ClutchPrompt(usepoint::kActionProne, 0, true, 1, 0) ||
+                        usepoint::ClutchPrompt(usepoint::kActionInteract, 0, true, 1, 0);
+    Report("11b", "a prompt on the crouch-and-hold up: on and not used up (or unlimited); used up, off, a flag, another key: not",
+           on && unlimited && !used && !off && !flag && !others, "on %d, unlimited %d; used %d, off %d, flag %d, others %d", on, unlimited, used, off, flag, others);
+    // The game's own numbers (its type info in build\bf3_mem.exe): the ones the mod's readers already go by agree.
+    Report("11c", "the game's numbers for the keys a prompt names agree with the readers' (Throttle 0, Fire 7, Zoom 11, Jump 12, ChangePose 13, Prone 14, "
+                  "Reload 15, Interact 35, Clutch 42)",
+           usepoint::kActionThrottle == 0 && usepoint::kActionFire == 7 && usepoint::kActionZoom == 11 && usepoint::kActionJump == 12 &&
+               usepoint::kActionChangePose == 13 && usepoint::kActionProne == 14 && usepoint::kActionReload == 15 && usepoint::kActionInteract == 35 &&
+               usepoint::kActionClutch == 42,
+           "%d %d %d %d %d %d %d %d %d", usepoint::kActionThrottle, usepoint::kActionFire, usepoint::kActionZoom, usepoint::kActionJump,
+           usepoint::kActionChangePose, usepoint::kActionProne, usepoint::kActionReload, usepoint::kActionInteract, usepoint::kActionClutch);
 }
 
 }  // namespace
@@ -882,6 +1168,9 @@ int main() {
     RowSqueeze();
     RowPlaces();
     RowTime();
+    RowClick();
+    RowMove();
+    RowPrompts();
     std::printf("%d of %d checks failed\n", g_failed, g_counted);
     return g_failed;
 }

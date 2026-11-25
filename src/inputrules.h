@@ -270,4 +270,84 @@ inline bool StanceForSoldier(unsigned& seen, unsigned soldier, Stance& stance, b
     return was;
 }
 
+// ---- The right stick's click (input.cpp's Sync, each frame the controllers are read): the jump ----
+//
+// Held kRecenterHold it recenters the view (the caller's count); a short click is a jump (the user, 2026-11-05: "let's also make the right controller
+// analog stick when you click it down. Let that be the jump button"; their design that morning: a click let go quickly jumps, held it recenters with no
+// jump, and a click with the stick pushed over isn't one, or pushing it down to crouch or go prone could jump). Let go within kJumpClick, the stick near
+// its middle all the while (under kJumpStickMost): the jump once it has stayed let go kJumpSettle (a thumb's slip in a recenter's hold isn't one); the
+// game's jump (Space, g_jump's own mapping) held kJumpPress from then. It is the jump prompts' answer too (Operation Guillotine's climbs over and into the
+// window, The Great Destroyer's window and the jump onto the train, Night Shift's wall: Jump, action 0x0C), with A. Moved here from Sync as it was.
+constexpr unsigned long long kJumpClick = 300, kJumpSettle = 50, kJumpPress = 150;  // ms
+constexpr float kJumpStickMost = 0.5f;  // the stick pushed further than this during the click: a crouch, prone or a turn, no jump
+struct ClickState {
+    unsigned long long clickAt = 0, letGoAt = 0;
+    float most = 0.0f;  // the stick's furthest push during the click (0-1)
+    bool wasHeld = false, waiting = false;
+};
+struct ClickOut {
+    bool jump = false;        // the jump now (Space held kJumpPress from now)
+    bool pushedOver = false;  // a short click let go with the stick pushed over: no jump (said)
+    float most = 0.0f;        // ... how far
+};
+// held: the click as read now; stick: the right stick's push as last read (0-1); recenterDone: the click's hold has recentered the view.
+inline ClickOut StepClick(ClickState& s, unsigned long long now, bool held, float stick, bool recenterDone) {
+    ClickOut o;
+    if (held && !s.wasHeld) {
+        s.clickAt = now;
+        s.most = stick;
+        s.waiting = false;
+    } else if (held) {
+        s.most = std::fmax(s.most, stick);
+    } else if (s.wasHeld) {
+        s.letGoAt = now;
+        s.waiting = now - s.clickAt < kJumpClick && s.most < kJumpStickMost && !recenterDone;
+        if (now - s.clickAt < kJumpClick && s.most >= kJumpStickMost) {
+            o.pushedOver = true;
+            o.most = s.most;
+        }
+    }
+    if (s.waiting && !held && now - s.letGoAt >= kJumpSettle) {
+        s.waiting = false;
+        o.jump = true;
+    }
+    s.wasHeld = held;
+    return o;
+}
+
+// ---- The left stick into the game (input.cpp's Sync, each frame the controllers are read) ----
+//
+// It walks where the head faces, not where the gun points (the user, 2026-10-30): the game walks along its own facing, so the stick is turned by the
+// head's angle from it (turn, radians, left positive: xr_runtime.cpp's SetMoveTurn), then goes in past a dead zone as a pad's left stick (scaled from
+// the zone's edge) or as W/A/S/D (each past half); the head walks the soldier under it only while the player's own stick is left alone. A climb on the
+// stick is the one exception (climb: a live input trigger reads the game's Throttle, action 0, qtelist::Climb: Operation Guillotine's ladder into the
+// bank, The Great Destroyer's climb out of the sewer, each driving its animation's time by the integral of the forward push): the stick's own forward is
+// the climb's, whatever the head or the gun's hand face (turned by a head looking 90 degrees aside it climbed nothing, looking back it climbed down),
+// and the head walks nothing meanwhile (its lean pushed the climb on or back, and its walk was counted in the camera's rise).
+constexpr float kMoveDeadZone = 0.15f;
+struct MoveOut {
+    float x = 0.0f, y = 0.0f;          // the stick as the game takes it (turned, or as it is in a climb) before the dead zone: W/A/S/D past half
+    float gameX = 0.0f, gameY = 0.0f;  // ... past the dead zone, from its edge: the pad's stick
+    bool player = false;               // the player's own stick past the dead zone
+    bool stickBusy = false;            // the stick in use for the head's walk (headmove::NoteStick): the player's, or a climb's whatever it is
+    bool followMay = false;            // the head may walk the soldier under it now (the player's stick idle, no climb)
+};
+inline MoveOut GameMove(float stickX, float stickY, float turn, bool climb) {
+    MoveOut o;
+    if (!std::isfinite(stickX) || !std::isfinite(stickY))
+        stickX = stickY = 0.0f;
+    const float t = climb || !std::isfinite(turn) ? 0.0f : turn;
+    const float c = std::cos(t), s = std::sin(t);
+    o.x = stickX * c - stickY * s;
+    o.y = stickX * s + stickY * c;
+    const float length = std::sqrt(o.x * o.x + o.y * o.y);
+    const float scale = length > kMoveDeadZone ? (length - kMoveDeadZone) / (1.0f - kMoveDeadZone) / length : 0.0f;
+    o.gameX = o.x * scale;
+    o.gameY = o.y * scale;
+    o.player = length > kMoveDeadZone;
+    o.stickBusy = o.player || climb;
+    o.followMay = !o.player && !climb;
+    return o;
+}
+
 }  // namespace inputrules

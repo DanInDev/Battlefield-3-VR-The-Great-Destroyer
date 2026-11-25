@@ -62,6 +62,10 @@
 //        three tick phases); a tap the game's input never showed leaves the prompt to a fresh squeeze (the cellar's Fire opening with the trigger's button
 //        down: won), one shown or not told refuses it; the other quick-time keys the game's input shows while a prompt is up (the owner's cellar: a stray
 //        Space from outside the mod fails it, named); the grips' log over frames read unclearly: one stretch; the words
+// A climb on the stick (2026-11-25, the prompts' lane):
+//   29   a trigger reading the game's Throttle (action 0: Operation Guillotine's ladder, The Great Destroyer's sewer) found beside Yaw and Pitch, held,
+//        no key of the grips'; its add and remove not yet applied; no list, no manager, a wrong one: none; the game's input state's Throttle read
+//        (a number or not) and Left Ctrl's Clutch (0x2A) seen
 // Usage: qtetest
 // The exit code is the number of failed checks.
 
@@ -4449,6 +4453,75 @@ void ReviewFixes() {
     }
 }
 
+// ------------------------------------------------------------- 29 a climb on the stick -------------------------------------------------------------
+// Operation Guillotine's ladder into the bank (Prefabs/anim/ClimbingBankEntry, trigger 1B3E782F) and The Great Destroyer's climb out of the sewer
+// (Prefabs/anim/ClimbUp_Sewer, trigger 2CDBA1E5) read the game's Throttle (action 0) by their level and drive the climb's time by its integral: the left
+// stick's forward answers them (input.cpp sends it unturned by the head while one is live: inputrulestest's climb cases); the grips press nothing.
+void Climbs() {
+    {
+        // 29a: the climb's trigger with Yaw and Pitch (always live): found, a property link (read by its level: held); no key of the grips' for it.
+        Image m;
+        const uint32_t yaw = Entity(m, 4), pitch = Entity(m, 5), climb = Entity(m, qtelist::kThrottle, false, 0);
+        Manager(m, {yaw, pitch});
+        const qtelist::List idle = ReadList(m);
+        Manager(m, {yaw, pitch, climb});
+        const qtelist::List live = ReadList(m);
+        const qtelist::Keys play = qtelist::Awaited(live, false), scripted = qtelist::Awaited(live, true);
+        bool held = false;
+        for (int i = 0; i < live.count; ++i)
+            if (live.at[i].action == qtelist::kThrottle)
+                held = live.at[i].hold;
+        Report("29a", "a climb's trigger (Throttle, action 0) live beside Yaw and Pitch: found (read by its level), no key of the grips' for it; Yaw and Pitch "
+                      "alone: no climb",
+               qtelist::Climb(idle) == 0 && qtelist::Climb(live) == climb && held && play.await == 0 && scripted.await == 0 && qtelist::QuickKeys(live) == 0 &&
+                   std::strcmp(qtelist::ActionName(qtelist::kThrottle), "Throttle") == 0,
+               "idle %08X, live %08X (the trigger %08X), held %d; awaited in play %02X, scripted %02X", qtelist::Climb(idle), qtelist::Climb(live), climb, held,
+               play.await, scripted.await);
+    }
+    {
+        // 29b: an add not yet applied: a climb; its remove not yet applied: none; the list not read, no manager, a wrong one: none.
+        Image m;
+        const uint32_t yaw = Entity(m, 4), climb = Entity(m, qtelist::kThrottle, false, 0);
+        Manager(m, {yaw}, {{climb, 0}});
+        const uint32_t added = qtelist::Climb(ReadList(m));
+        Manager(m, {yaw, climb}, {{climb, 1}});
+        const uint32_t removed = qtelist::Climb(ReadList(m));
+        const uint32_t notRead = qtelist::Climb(qtelist::Read(m, 0, kTypes));
+        Manager(m, {yaw, climb}, {}, kTypes.manager + 0x10);
+        const uint32_t wrong = qtelist::Climb(ReadList(m));
+        m.W32(kGlobal, 0);
+        const uint32_t none = qtelist::Climb(ReadList(m));
+        Report("29b", "a climb's add not yet applied: a climb; its remove not yet applied: none; the list not read, not the manager, no manager: none",
+               added == climb && removed == 0 && notRead == 0 && wrong == 0 && none == 0, "%08X %08X %08X %08X %08X", added, removed, notRead, wrong, none);
+    }
+    {
+        // 29c: the game's input state: its Throttle (the analog action 0) as the climb's lines say it, Left Ctrl's Clutch (action 0x2A, the research's
+        // mask 0000000100000000) seen; a Throttle not a number: not read, 0; no state: nothing.
+        Image m;
+        const uint32_t context = kBase + qtelist::kGameContext, state = 0xE6003000u;
+        m.W32(context, 0xE6000000u);
+        m.W32(0xE6000000u + 0x30, 0xE6001000u);
+        m.W32(0xE6001000u + 0xBC, 0xE6002000u);
+        m.W32(0xE6002000u + 0x3E0, state);
+        const float push = 0.87f;
+        m.Put(state + 0x10, &push, 4);
+        const uint64_t ctrl = 0x0000000100000000ull;
+        m.Put(state + 0x1E0, &ctrl, 8);
+        const qtelist::Input in = qtelist::ReadInput(m, context);
+        const uint32_t nan = 0x7FC00000u;
+        m.W32(state + 0x10, nan);
+        const qtelist::Input bad = qtelist::ReadInput(m, context);
+        m.W32(0xE6002000u + 0x3E0, 0);
+        const qtelist::Input gone = qtelist::ReadInput(m, context);
+        Report("29c", "the game's input state: its Throttle read (0.87), Left Ctrl's Clutch (0x2A) seen and no quick-time key by it; a Throttle not a number: "
+                      "not read, 0; no state: nothing read",
+               in.read && in.throttleRead && std::fabs(in.throttle - 0.87f) < 1e-6f && qtelist::ActionOn(in, 0x2A) && qtelist::SeenKeys(in) == 0 && bad.read &&
+                   !bad.throttleRead && bad.throttle == 0.0f && !gone.read && !gone.throttleRead,
+               "read %d %d %.2f, Clutch %d, keys %02X; not a number: read %d, throttle %d %.2f; gone %d", in.read, in.throttleRead, in.throttle,
+               qtelist::ActionOn(in, 0x2A), qtelist::SeenKeys(in), bad.read, bad.throttleRead, bad.throttle, gone.read);
+    }
+}
+
 }  // namespace
 
 int main() {
@@ -4494,6 +4567,7 @@ int main() {
     TrainTestGrip();
     HeldGrips();
     ReviewFixes();
+    Climbs();
     std::printf("%d checks, %d failed, %d skipped\n", g_counted, g_failed, g_skipped);
     return g_failed;
 }

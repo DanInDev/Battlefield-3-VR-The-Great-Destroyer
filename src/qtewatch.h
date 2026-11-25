@@ -2,6 +2,8 @@
 // What the game's quick-time events await, read from the game each frame (qtelist.h: its list of live input triggers; qtefight.h: a fist fight's
 // open prompt, from its prefab's gates) for the grips' version 2 (qte.h, input.cpp).
 
+#include <cstdint>
+
 namespace qtewatch {
 
 struct Frame {
@@ -21,6 +23,11 @@ struct Frame {
     unsigned quick = 0;     // no fight's prompt up: of await, the keys a quick-time action proper awaits (0x3C-0x41; not play's own Fire, Jump,
                             // Interact), none while a fight's triggers are live: those a grip squeezed already may press in a scripted moment (qte.h)
     unsigned gates = 0;     // a fight's prompt up: the keys of all its gates read open, right or wrong (unclear: whether another action's is open)
+    // Not quick-time keys: a climb on the stick and two of the game's own input, for input.cpp's left stick and its lines.
+    uint32_t climb = 0;       // a live trigger reads the game's Throttle (qtelist::Climb: a climb on the forward push): its entity; 0 none
+    float throttle = 0.0f;    // the game's Throttle (the forward push) as its input state shows it (throttleRead: read)
+    bool throttleRead = false;
+    bool clutchSeen = false;  // the game's input shows its crouch-and-hold (Clutch, action 0x2A: Left Ctrl) down (seenRead: read)
 };
 
 // The keys the grips never press now (input.cpp's QteStep: the left mouse button while a launcher is in a hand, the SMAW, the Stinger, the AT4: a

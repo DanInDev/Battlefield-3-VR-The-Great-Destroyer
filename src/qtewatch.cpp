@@ -236,6 +236,9 @@ void SayChanges(const qtelist::List& list, bool scripted, const qtelist::Skip& f
             Log("QTE: %s %s (action 0x%02X, %s) after %.2f s [trigger %08X]", gone.fight ? "a fist fight's trigger gone:" : "the game no longer awaits",
                 qtelist::ActionName(gone.action), gone.action, qte::KeyName(qtelist::KeyOf(gone.action)), static_cast<double>(now - gone.since) / 1000.0,
                 gone.entity);
+        else if (gone.action == qtelist::kThrottle && Line())
+            Log("QTE: the game no longer reads Throttle (action 0x00) after %.2f s: the climb on the left stick is over [trigger %08X]",
+                static_cast<double>(now - gone.since) / 1000.0, gone.entity);
     }
     for (int k = 0; k < count; ++k) {
         const qtelist::Trigger& t = list.at[k];
@@ -262,6 +265,12 @@ void SayChanges(const qtelist::List& list, bool scripted, const qtelist::Skip& f
                     : scripted                ? " (play's own action: answered, this being a scripted moment)"
                                               : " (play's own action: answered only in a scripted moment)",
                     t.entity, t.bus);
+        } else if (t.action == qtelist::kThrottle) {
+            // (A climb on the stick: no key of the grips'; input.cpp sends the left stick's own forward, unturned by the head, while it's live.)
+            if (Line())
+                Log("QTE: the game reads Throttle (action 0x00) %s: a climb on the left stick, pushed forward (its own forward, not turned by the head, "
+                    "while this is live)%s [trigger %08X, bus %08X]",
+                    t.hold ? "by its level" : "by its edge", t.pending ? ", its add not yet applied" : "", t.entity, t.bus);
         } else if (t.action >= 10 && t.action < 256 && !(g_saidOther[t.action >> 3] & (1 << (t.action & 7)))) {
             // Another digital action (the analog ones, yaw and pitch among them, are always there): once each, for the next mission's reader.
             g_saidOther[t.action >> 3] |= static_cast<uint8_t>(1 << (t.action & 7));
@@ -535,10 +544,14 @@ Frame Update(bool scripted, bool fights, unsigned barred) {
     s_barredSaid = frame.barred;
     frame.quick &= ~frame.barred;  // (a barred key, the left mouse button with a launcher in a hand, is never a held grip's either)
     frame.read = list.status == qtelist::Status::kOk || list.status == qtelist::Status::kNone;
+    frame.climb = qtelist::Climb(list);
     if (list.status == qtelist::Status::kOk) {  // (also with nothing awaited: the frame a trigger goes, its last press may show)
         const qtelist::Input input = qtelist::ReadInput(read, g_base + qtelist::kGameContext);
         frame.seen = qtelist::SeenKeys(input);
         frame.seenRead = input.read;
+        frame.throttle = input.throttle;
+        frame.throttleRead = input.read && input.throttleRead;
+        frame.clutchSeen = qtelist::ActionOn(input, 0x2A);
     }
     SayPrompts(f, frame.seen, frame.seenRead, ms, scripted);
     return frame;
