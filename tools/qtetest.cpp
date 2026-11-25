@@ -62,8 +62,12 @@
 //        three tick phases); a tap the game's input never showed leaves the prompt to a fresh squeeze (the cellar's Fire opening with the trigger's button
 //        down: won), one shown or not told refuses it; the other quick-time keys the game's input shows while a prompt is up (the owner's cellar: a stray
 //        Space from outside the mod fails it, named); the grips' log over frames read unclearly: one stretch; the words
+// The in-game check of 2026-11-18's two log lines:
+//   29a  the squeeze's line says the taps it makes (qte::TapWords as QteSay2 says them, each prompt as QteStep asks for it: qte::TapRule): a fight's press
+//        prompt once, a mash and a single again every 130 ms, "qtemash 0" once a squeeze; 29b a fight's trigger's line with the fights' reader off says it
+//        presses nothing (qtefight::TriggerWords, qtewatch.cpp's SayChanges)
 // A climb on the stick (2026-11-25, the prompts' lane):
-//   29   a trigger reading the game's Throttle (action 0: Operation Guillotine's ladder, The Great Destroyer's sewer) found beside Yaw and Pitch, held,
+//   30   a trigger reading the game's Throttle (action 0: Operation Guillotine's ladder, The Great Destroyer's sewer) found beside Yaw and Pitch, held,
 //        no key of the grips'; its add and remove not yet applied; no list, no manager, a wrong one: none; the game's input state's Throttle read
 //        (a number or not) and Left Ctrl's Clutch (0x2A) seen
 // Usage: qtetest
@@ -4453,13 +4457,75 @@ void ReviewFixes() {
     }
 }
 
-// ------------------------------------------------------------- 29 a climb on the stick -------------------------------------------------------------
+// ---------------------------------------------------------------- 29: the log lines' truth ----------------------------------------------------------------
+// The in-game check of 2026-11-18 (its fixes A and B): the squeeze's line said a fight's press prompt was "tapped 70 ms, and again every 130 ms while the grip
+// stays squeezed" (one tap a squeeze, in.mash false), and with "qtefight 0" each fight's trigger's line said it was "pressed only for its open prompt".
+void LogTruth() {
+    // 29a: each kind of prompt as input.cpp's QteStep asks Step2 for it (qte::TapRule), the grip squeezed a second: the squeeze's line's words (qte::TapWords,
+    // QteSay2's) and the taps it made.
+    struct Kind {
+        const char* name;
+        bool qtemash, prompt, promptMash;
+        const char* words;  // in the line
+        int least, most;    // taps in the second
+    } const kinds[] = {
+        {"a fight's press prompt", true, true, false, "once (a fight's press prompt: one press a prompt)", 1, 1},
+        {"a fight's mash", true, true, true, "and again every 130 ms while the grip stays squeezed", 7, 9},
+        {"a single", true, false, false, "and again every 130 ms while the grip stays squeezed", 7, 9},
+        {"a single, qtemash 0", false, false, false, "once a squeeze", 1, 1},
+        {"a fight's mash, qtemash 0", false, true, true, "once a squeeze", 1, 1},
+        {"a fight's press prompt, qtemash 0", false, true, false, "once (a fight's press prompt: one press a prompt)", 1, 1},
+    };
+    int right = 0;
+    std::string wrong;
+    for (const Kind& k : kinds) {
+        Run2 r;
+        r.await = kE;
+        qte::TapRule(k.qtemash, k.prompt, k.promptMash, r.mash, r.once);
+        r.prompt = k.prompt;
+        r.gates = k.prompt ? kE : 0u;
+        r.Frames(5, 0.0f, 0.0f);
+        std::string said = "(no squeeze began)";
+        for (int i = 0; i < 72; ++i)  // (a second)
+            if (const qte::Out o = r.Frame(0.0f, 1.0f); o.began)
+                said = qte::TapWords(o);
+        const int taps = r.edges[Bit(kE)];
+        const bool ok = r.began == 1 && said.find(k.words) != std::string::npos && taps >= k.least && taps <= k.most &&
+                        (k.least > 1) == (said.find("again every") != std::string::npos);
+        right += ok;
+        if (!ok && wrong.empty()) {
+            char text[400];
+            std::snprintf(text, sizeof(text), "%s: said \"%s\", %d taps, %d presses", k.name, said.c_str(), taps, r.began);
+            wrong = text;
+        }
+    }
+    // The words with every key held: nothing of taps; the press prompt pressed again (its tap before never shown): "once more".
+    qte::Out held;
+    held.awaited = held.holds = kSpace;
+    qte::Out again;
+    again.awaited = kE, again.once = again.again = true;
+    const bool words = !*qte::TapWords(held) && std::strstr(qte::TapWords(again), "once more");
+    Report("29a", "the squeeze's line says the taps it makes: a fight's press prompt once (never \"again every 130 ms\"), a mash and a single again every 130 ms, "
+                  "\"qtemash 0\" once a squeeze; every key held, no taps said",
+           right == static_cast<int>(std::size(kinds)) && words, "%d of %zu kinds right%s%s; held \"%s\", pressed again \"%s\"", right, std::size(kinds),
+           wrong.empty() ? "" : "; the first wrong: ", wrong.c_str(), qte::TapWords(held), qte::TapWords(again));
+    // 29b: a fight's trigger's line: pressed for its open prompt only with the fights' reader on; with it off ("qtefight 0", or a constant not borne out)
+    // it presses nothing, and says so.
+    const char* on = qtefight::TriggerWords(true);
+    const char* off = qtefight::TriggerWords(false);
+    Report("29b", "a fist fight's trigger's line: \"pressed only for its open prompt\" with the fights' reader on, \"presses nothing\" with it off",
+           std::strstr(on, "pressed only for its open prompt") && !std::strstr(off, "pressed only") && std::strstr(off, "presses nothing") &&
+               std::strstr(off, "reader is off"),
+           "on: \"%s\"; off: \"%s\"", on, off);
+}
+
+// ------------------------------------------------------------- 30 a climb on the stick -------------------------------------------------------------
 // Operation Guillotine's ladder into the bank (Prefabs/anim/ClimbingBankEntry, trigger 1B3E782F) and The Great Destroyer's climb out of the sewer
 // (Prefabs/anim/ClimbUp_Sewer, trigger 2CDBA1E5) read the game's Throttle (action 0) by their level and drive the climb's time by its integral: the left
 // stick's forward answers them (input.cpp sends it unturned by the head while one is live: inputrulestest's climb cases); the grips press nothing.
 void Climbs() {
     {
-        // 29a: the climb's trigger with Yaw and Pitch (always live): found, a property link (read by its level: held); no key of the grips' for it.
+        // 30a: the climb's trigger with Yaw and Pitch (always live): found, a property link (read by its level: held); no key of the grips' for it.
         Image m;
         const uint32_t yaw = Entity(m, 4), pitch = Entity(m, 5), climb = Entity(m, qtelist::kThrottle, false, 0);
         Manager(m, {yaw, pitch});
@@ -4471,7 +4537,7 @@ void Climbs() {
         for (int i = 0; i < live.count; ++i)
             if (live.at[i].action == qtelist::kThrottle)
                 held = live.at[i].hold;
-        Report("29a", "a climb's trigger (Throttle, action 0) live beside Yaw and Pitch: found (read by its level), no key of the grips' for it; Yaw and Pitch "
+        Report("30a", "a climb's trigger (Throttle, action 0) live beside Yaw and Pitch: found (read by its level), no key of the grips' for it; Yaw and Pitch "
                       "alone: no climb",
                qtelist::Climb(idle) == 0 && qtelist::Climb(live) == climb && held && play.await == 0 && scripted.await == 0 && qtelist::QuickKeys(live) == 0 &&
                    std::strcmp(qtelist::ActionName(qtelist::kThrottle), "Throttle") == 0,
@@ -4479,7 +4545,7 @@ void Climbs() {
                play.await, scripted.await);
     }
     {
-        // 29b: an add not yet applied: a climb; its remove not yet applied: none; the list not read, no manager, a wrong one: none.
+        // 30b: an add not yet applied: a climb; its remove not yet applied: none; the list not read, no manager, a wrong one: none.
         Image m;
         const uint32_t yaw = Entity(m, 4), climb = Entity(m, qtelist::kThrottle, false, 0);
         Manager(m, {yaw}, {{climb, 0}});
@@ -4491,11 +4557,11 @@ void Climbs() {
         const uint32_t wrong = qtelist::Climb(ReadList(m));
         m.W32(kGlobal, 0);
         const uint32_t none = qtelist::Climb(ReadList(m));
-        Report("29b", "a climb's add not yet applied: a climb; its remove not yet applied: none; the list not read, not the manager, no manager: none",
+        Report("30b", "a climb's add not yet applied: a climb; its remove not yet applied: none; the list not read, not the manager, no manager: none",
                added == climb && removed == 0 && notRead == 0 && wrong == 0 && none == 0, "%08X %08X %08X %08X %08X", added, removed, notRead, wrong, none);
     }
     {
-        // 29c: the game's input state: its Throttle (the analog action 0) as the climb's lines say it, Left Ctrl's Clutch (action 0x2A, the research's
+        // 30c: the game's input state: its Throttle (the analog action 0) as the climb's lines say it, Left Ctrl's Clutch (action 0x2A, the research's
         // mask 0000000100000000) seen; a Throttle not a number: not read, 0; no state: nothing.
         Image m;
         const uint32_t context = kBase + qtelist::kGameContext, state = 0xE6003000u;
@@ -4513,7 +4579,7 @@ void Climbs() {
         const qtelist::Input bad = qtelist::ReadInput(m, context);
         m.W32(0xE6002000u + 0x3E0, 0);
         const qtelist::Input gone = qtelist::ReadInput(m, context);
-        Report("29c", "the game's input state: its Throttle read (0.87), Left Ctrl's Clutch (0x2A) seen and no quick-time key by it; a Throttle not a number: "
+        Report("30c", "the game's input state: its Throttle read (0.87), Left Ctrl's Clutch (0x2A) seen and no quick-time key by it; a Throttle not a number: "
                       "not read, 0; no state: nothing read",
                in.read && in.throttleRead && std::fabs(in.throttle - 0.87f) < 1e-6f && qtelist::ActionOn(in, 0x2A) && qtelist::SeenKeys(in) == 0 && bad.read &&
                    !bad.throttleRead && bad.throttle == 0.0f && !gone.read && !gone.throttleRead,
@@ -4567,6 +4633,7 @@ int main() {
     TrainTestGrip();
     HeldGrips();
     ReviewFixes();
+    LogTruth();
     Climbs();
     std::printf("%d checks, %d failed, %d skipped\n", g_counted, g_failed, g_skipped);
     return g_failed;
