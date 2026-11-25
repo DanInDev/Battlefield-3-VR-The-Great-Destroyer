@@ -335,7 +335,9 @@ inline const char* ActionName(uint32_t action) {
 // The game's Throttle read by a live trigger (action 0, the game's forward push: the left stick's, or W): a climb on the stick. Operation Guillotine's
 // ladder into the bank (Prefabs/anim/ClimbingBankEntry) and The Great Destroyer's climb out of the sewer (Prefabs/anim/ClimbUp_Sewer) read its value by
 // their level and drive the climb's time by its integral; no other on-foot level has one (the Venice-EBX dump). The first such trigger's entity, 0
-// none (or the list not read): the stick's forward then goes in unturned by the head (inputrules::GameMove).
+// none (or the list not read): the stick's forward then goes in unturned by the head (inputrules::GameMove). The tank levels have such triggers too
+// (SP_Tank's F7F75622 in DesertIntroSchema_FriendlyAI, SP_Tank_b's F3BCE0AC in DriveToBankPlaza_01, the review of 7f71e28): while one is live
+// there the stick goes in unturned and the head walks nothing, likely harmless in a tank's seat and never tried: the vehicle lane's to check.
 constexpr uint32_t kThrottle = 0x00;
 inline uint32_t Climb(const List& list) {
     if (list.status != Status::kOk)
@@ -467,6 +469,35 @@ inline unsigned SeenKeys(const Input& in) {
         if (ActionOn(in, action))
             keys |= KeyOf(action);
     return keys;
+}
+
+// The game's own input as a frame of the watch takes it (qtewatch.cpp's Update, every frame it runs): read whatever the trigger list's state (its
+// game context needs the image alone), its quick-time keys and its Throttle taken only with the list read, as before (the grips' presses and the
+// climb's lines go by those), Left Ctrl's Clutch (action 0x2A) whenever it reads: the game makes its trigger manager only with a level's first input
+// trigger's Enable, and Uprising's CROUCH comes before its first (the van, the rat), so the stick's crouch-and-hold's line could only say "wasn't
+// read" there (the review of 7f71e28).
+constexpr uint32_t kClutch = 0x2A;  // the crouch-and-hold, Left Ctrl (the research's mask 0000000100000000: bit 32 of the digital actions)
+struct Own {
+    bool read = false;          // the game's input state read this frame
+    bool clutch = false;        // ... Left Ctrl's Clutch down in it
+    unsigned seen = 0;          // with the list read: the quick-time keys it shows down (SeenKeys)
+    bool seenRead = false;      // ... read so
+    float throttle = 0.0f;      // with the list read: its Throttle (throttleRead: read, and a number)
+    bool throttleRead = false;
+};
+template <class Reader>
+Own OwnInput(const Reader& read, uint32_t context, bool listRead) {
+    Own o;
+    const Input in = ReadInput(read, context);
+    o.read = in.read;
+    o.clutch = ActionOn(in, kClutch);
+    if (listRead) {
+        o.seen = SeenKeys(in);
+        o.seenRead = in.read;
+        o.throttle = in.throttle;
+        o.throttleRead = in.read && in.throttleRead;
+    }
+    return o;
 }
 
 }  // namespace qtelist

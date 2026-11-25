@@ -69,7 +69,8 @@
 // A climb on the stick (2026-11-25, the prompts' lane):
 //   30   a trigger reading the game's Throttle (action 0: Operation Guillotine's ladder, The Great Destroyer's sewer) found beside Yaw and Pitch, held,
 //        no key of the grips'; its add and remove not yet applied; no list, no manager, a wrong one: none; the game's input state's Throttle read
-//        (a number or not) and Left Ctrl's Clutch (0x2A) seen
+//        (a number or not) and Left Ctrl's Clutch (0x2A) seen; 30d (the review of 7f71e28) Left Ctrl's Clutch read with no trigger manager yet
+//        (qtelist::OwnInput: Uprising's CROUCH comes before the level's first input trigger), the grips' keys and the Throttle only with the list read
 // Usage: qtetest
 // The exit code is the number of failed checks.
 
@@ -4585,6 +4586,36 @@ void Climbs() {
                    !bad.throttleRead && bad.throttle == 0.0f && !gone.read && !gone.throttleRead,
                "read %d %d %.2f, Clutch %d, keys %02X; not a number: read %d, throttle %d %.2f; gone %d", in.read, in.throttleRead, in.throttle,
                qtelist::ActionOn(in, 0x2A), qtelist::SeenKeys(in), bad.read, bad.throttleRead, bad.throttle, gone.read);
+    }
+    {
+        // 30d (the review of 7f71e28): the game's own input as a frame of the watch takes it (qtelist::OwnInput, qtewatch.cpp's Update), with no trigger
+        // manager yet (Uprising's CROUCH comes before the level's first input trigger, which makes it): Left Ctrl's Clutch read all the same (the stick's
+        // crouch-and-hold's line said "wasn't read" there), the quick-time keys and the Throttle not taken (the grips as before); with the list read,
+        // everything as ReadInput has it; no state: nothing.
+        Image m;
+        const uint32_t context = kBase + qtelist::kGameContext, state = 0xE6003000u;
+        m.W32(context, 0xE6000000u);
+        m.W32(0xE6000000u + 0x30, 0xE6001000u);
+        m.W32(0xE6001000u + 0xBC, 0xE6002000u);
+        m.W32(0xE6002000u + 0x3E0, state);
+        const float push = 0.5f;
+        m.Put(state + 0x10, &push, 4);
+        const uint64_t keys = 0x0000000100000000ull | (1ull << (0x40 - 10));  // (Left Ctrl's Clutch and JumpClimb's Space)
+        m.Put(state + 0x1E0, &keys, 8);
+        const bool noManager = qtelist::Read(m, kGlobal, kTypes).status != qtelist::Status::kOk;  // (none written: the level's first input trigger to come)
+        const qtelist::Own alone = qtelist::OwnInput(m, context, false);
+        const qtelist::Own listed = qtelist::OwnInput(m, context, true);
+        m.W32(0xE6002000u + 0x3E0, 0);
+        const qtelist::Own gone = qtelist::OwnInput(m, context, false);
+        Report("30d", "the game's own input with no trigger manager: Left Ctrl's Clutch read (it never was: the crouch-and-hold's line at Uprising's CROUCH), "
+                      "no quick-time key nor Throttle taken; with the list read all of it; no state: nothing",
+               noManager && alone.read && alone.clutch && alone.seen == 0 && !alone.seenRead && !alone.throttleRead && listed.read && listed.clutch &&
+                   listed.seen == qte::kKeySpace && listed.seenRead && listed.throttleRead && std::fabs(listed.throttle - 0.5f) < 1e-6f && !gone.read &&
+                   !gone.clutch,
+               "no manager %d; alone: read %d, Clutch %d, keys %02X (read %d), Throttle %d; listed: read %d, Clutch %d, keys %02X (read %d), Throttle %d %.2f; "
+               "gone: read %d, Clutch %d",
+               noManager, alone.read, alone.clutch, alone.seen, alone.seenRead, alone.throttleRead, listed.read, listed.clutch, listed.seen, listed.seenRead,
+               listed.throttleRead, listed.throttle, gone.read, gone.clutch);
     }
 }
 

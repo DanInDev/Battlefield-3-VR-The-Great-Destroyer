@@ -2667,7 +2667,7 @@ void RenderFrame(IDXGISwapChain* swap) {
                        Check(xrBeginFrame(g_session, &beginInfo), "xrBeginFrame");
     launchreport::Inside(launchreport::kInGame);
     if (!begun) {
-        input::LetGo();
+        input::LetGo(g_failed);
         back->Release();
         return;
     }
@@ -2849,14 +2849,14 @@ void OnPresent(IDXGISwapChain* swap) {
     aim::Probe();
 
     if (g_failed || !TryInit(swap)) {
-        input::LetGo();
+        input::LetGo(g_failed);  // (g_failed: the session lost for good, nothing kept down; otherwise none made yet)
         return;
     }
     PollEvents();
     if (g_running)
         RenderFrame(swap);
     else
-        input::LetGo();
+        input::LetGo(g_failed);
 }
 
 void OnResize() {

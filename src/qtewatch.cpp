@@ -515,8 +515,16 @@ Frame Update(bool scripted, bool fights, unsigned barred) {
     const bool found = Found();
     if (g_base && g_proved == Proved::kNotYet)
         ProveFights();  // (once a run, as soon as the game's image is known)
-    if (!found)
+    if (!found) {
+        // (The game's own input all the same, for the crouch-and-hold's line alone: no manager before a level's first input trigger, Uprising's CROUCH
+        // among them. Nothing of the grips' by it: their keys only with the list read, qtelist::OwnInput.)
+        if (g_base) {
+            const qtelist::Own own = qtelist::OwnInput(GameReader(), g_base + qtelist::kGameContext, false);
+            frame.inputRead = own.read;
+            frame.clutchSeen = own.clutch;
+        }
         return frame;
+    }
     const GameReader read;
     const qtelist::Types types = qtelist::TypesAt(g_base);
     const qtelist::List now = qtelist::Read(read, g_global, types);
@@ -546,14 +554,15 @@ Frame Update(bool scripted, bool fights, unsigned barred) {
     frame.quick &= ~frame.barred;  // (a barred key, the left mouse button with a launcher in a hand, is never a held grip's either)
     frame.read = list.status == qtelist::Status::kOk || list.status == qtelist::Status::kNone;
     frame.climb = qtelist::Climb(list);
-    if (list.status == qtelist::Status::kOk) {  // (also with nothing awaited: the frame a trigger goes, its last press may show)
-        const qtelist::Input input = qtelist::ReadInput(read, g_base + qtelist::kGameContext);
-        frame.seen = qtelist::SeenKeys(input);
-        frame.seenRead = input.read;
-        frame.throttle = input.throttle;
-        frame.throttleRead = input.read && input.throttleRead;
-        frame.clutchSeen = qtelist::ActionOn(input, 0x2A);
-    }
+    // The game's own input: its quick-time keys and Throttle with the list read, as before (also with nothing awaited: the frame a trigger goes, its
+    // last press may show); Left Ctrl's Clutch whatever the list's state (qtelist::OwnInput).
+    const qtelist::Own own = qtelist::OwnInput(read, g_base + qtelist::kGameContext, list.status == qtelist::Status::kOk);
+    frame.seen = own.seen;
+    frame.seenRead = own.seenRead;
+    frame.throttle = own.throttle;
+    frame.throttleRead = own.throttleRead;
+    frame.clutchSeen = own.clutch;
+    frame.inputRead = own.read;
     SayPrompts(f, frame.seen, frame.seenRead, ms, scripted);
     return frame;
 }

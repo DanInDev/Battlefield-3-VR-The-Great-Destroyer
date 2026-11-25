@@ -1642,6 +1642,29 @@ void UpdateStance(XrVector2f stick, bool cutscene, bool turn) {
     }
 }
 
+// The stick's crouch-and-hold kept while the controllers aren't read (stance::KeepClutch: bf3 in front, the VR session able to come back; Sync's
+// frames out of focus and LetGo, after their ReleaseAll): its own ends still watched on the game's reads (stance::Watch: no soldier 0.25 s on, another
+// soldier, the game's own change of pose, the pose unread 1.5 s), so a death, a load or the level left for the menu with the headset off lets it go
+// (its key with the next ReleaseAll, kept no more). Nothing while it isn't held.
+void WatchClutch() {
+    if (!stance::ClutchHeld(g_stanceState))
+        return;
+    stance::Frame f;
+    f.now = GetTickCount64();
+    f.read = StanceRead(g_pose);  // (WatchPose's, every frame the headset on or not)
+    f.soldier = g_pose.soldier;
+    f.noSoldier = g_poseProved == PoseProved::kYes && !g_pose.soldier;
+    f.serial = god::SoldierSerial();
+    f.headHold = g_headCrouchDown;
+    const stance::Out o = stance::Watch(g_stanceState, f);
+    if (o.release == stance::kKeyX || o.release == stance::kKeyZ) {  // (none after a ReleaseAll; never a key left down)
+        const Sender who("the right stick's stance");
+        SendKey(o.release == stance::kKeyX ? kScanX : kScanZ, false);
+    }
+    SayStanceEvents(o);
+    NoteStance(g_stanceState);
+}
+
 // The game's fighting quick-time events on the grips (qte.h; the user, 2026-11-18): in a scripted moment (xr_runtime.cpp tells it each frame: a
 // cutscene's camera, the game turning the look itself) a fresh squeeze of either grip holds down every input the game's prompts name, E, Space and
 // the two mouse buttons (and Left Ctrl) through their own mappings in Sync (QteButton), F and Z here (QteKeys), until it's let go or the moment is over. Outside
@@ -1797,7 +1820,7 @@ unsigned QteStep() {
         g_throttleSeen = awaited.throttle;
         g_throttleRead = awaited.throttleRead;
         g_clutchSeen = awaited.clutchSeen;
-        g_clutchSeenRead = awaited.seenRead;
+        g_clutchSeenRead = awaited.inputRead;  // (read with the trigger list or without: none yet at Uprising's CROUCH)
         // (A frame the fights couldn't be read: the guard left as it was, a prompt may be up; it lapses by itself 0.25 s on.)
         qtefight::GuardFrame(g_fightGuard, awaited.unknown, awaited.prompt, awaited.answer, in.nowMs);
         in.on = true;
@@ -1903,9 +1926,10 @@ void ReleaseAll(bool keepCrouch = false, bool keepFire = false, bool keepX = fal
         if (key == stance::kKeyX || key == stance::kKeyZ)
             SendKey(key == stance::kKeyX ? kScanX : kScanZ, false);
     }
-    if (clutchWas && !stance::ClutchHeld(g_stanceState))
-        Log("Input: Left Ctrl let go (the right stick's crouch-and-hold): bf3 not in front, or nothing read; the game stands the soldier when it next "
-            "reads its keys");
+    if (clutchWas && !stance::ClutchHeld(g_stanceState))  // (kept with bf3 in front unless the session is lost for good: stance::KeepClutch)
+        Log("Input: Left Ctrl let go (the right stick's crouch-and-hold): %s; the game stands the soldier when it next reads its keys",
+            GameHasFocus() ? "the VR session is lost for good (SteamVR closed or crashed, the headset's link gone): nothing would let it go after this"
+                           : "bf3 not in front");
     g_useSince = 0;
     // A quick-time event's press (qte.h): over with everything else (its mapped ones go with the mappings below; with keepFire, a film's, none is down).
     const bool qteWas = (g_qteMapKeys & qte::kKeyLeftMouse) != 0;  // (the fire button down is its own then, not a film's: let go whatever keepFire says)
@@ -2997,8 +3021,10 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
         // frame after it began (its first starts from nothing, whatever a controller held before the session went out of focus).
         const bool scriptX = g_standIn.load(std::memory_order_relaxed) && GameHasFocus() && (hands::ScriptEject() || g_scriptX);
         // (The crouch kept with bf3 in front: the stand-in's head crouch, and the stick's crouch-and-hold at a prompt on it, which let go would stand the
-        // soldier with the headset off a moment.)
-        ReleaseAll((g_standIn.load(std::memory_order_relaxed) || stance::ClutchHeld(g_stanceState)) && GameHasFocus(), fireAlone, scriptX && g_scriptX);
+        // soldier with the headset off a moment: stance::KeepClutch, its own ends still watched, WatchClutch.)
+        ReleaseAll((g_standIn.load(std::memory_order_relaxed) && GameHasFocus()) || stance::KeepClutch(g_stanceState, GameHasFocus(), false), fireAlone,
+                   scriptX && g_scriptX);
+        WatchClutch();
         g_handTracked[0] = g_handTracked[1] = false;  // not seen this frame (the stand-in may hold the gun)
         g_squeezeRead[0] = g_squeezeRead[1] = false;  // nor either grip read: free hands take nothing for a let-go meanwhile
         g_standingIn = false;
@@ -3392,10 +3418,32 @@ void StartQteTest(float seconds, bool heldThroughout) {
         Log("QTE test: the left grip as let go for 0.3 s, then squeezed %.1f s (it presses only in a scripted moment)", static_cast<double>(held) / 1000.0);
 }
 
-void LetGo() {
-    ReleaseAll(stance::ClutchHeld(g_stanceState) && GameHasFocus());  // (the stick's crouch-and-hold kept with bf3 in front: let go, the soldier stands)
+void LetGo(bool lost) {
+    // (The stick's crouch-and-hold kept with bf3 in front while the session can come back: let go, the soldier stands. Never once it's lost for good:
+    // Sync never runs again, and Left Ctrl stayed down for the rest of the run, every key Ctrl's, and after bf3's end: stance::KeepClutch. Kept, its own
+    // ends still watched: WatchClutch.)
+    ReleaseAll(stance::KeepClutch(g_stanceState, GameHasFocus(), lost));
+    WatchClutch();
     g_focused = false;  // (Sync isn't running: no buzz)
     KeepButtonsUp();    // (as Sync would: its lone releases go on while it doesn't run)
+}
+
+void LetGoAtExit() {
+    // The keys the mod has down for the game let go as bf3's process ends (dllmain.cpp's DLL_PROCESS_DETACH; no teardown otherwise): Windows keeps an
+    // injected key down after the process is gone, and the crouch mapping's Left Ctrl may be held for minutes (the stick's crouch-and-hold kept with
+    // the headset off). Only what is down; plain SendInput (no lines, no guard: the process is ending).
+    auto up = [](WORD scan) {
+        INPUT in{};
+        in.type = INPUT_KEYBOARD;
+        in.ki.wScan = scan;
+        in.ki.dwFlags = KEYEVENTF_SCANCODE | KEYEVENTF_KEYUP;
+        SendInput(1, &in, sizeof(in));
+    };
+    for (const Mapping& m : g_buttons)
+        if (m.action == &g_crouch && m.down)
+            up(kScanCtrl);
+    if (g_stanceState.key == stance::kKeyX || g_stanceState.key == stance::kKeyZ)
+        up(g_stanceState.key == stance::kKeyX ? kScanX : kScanZ);
 }
 
 void StartTurnTest() {

@@ -27,6 +27,10 @@
 //      once prone; crouched already as it comes into reach; the game's own stand-up, a death, everything let go (kept with bf3 in front), a fight's
 //      prompt and a cutscene, the head's own crouch, no room to stand, prone not read, a press prompt, up before its second, the pose not read a
 //      moment (kept) or 1.5 s (a vehicle's seat: let go); no prompt or no read: nothing of it; Left Ctrl never a stance key
+//   17 the review of 7f71e28 (2026-11-25), each failing without its fix: the VR session lost for good with it held and bf3 in front: let go (it stayed down
+//      for the rest of the run); kept with the headset off, its own ends still watched (a death, the game's own stand, bf3 not in front); the pose not
+//      read right after the held-down Z: one Z, prone (a second stood the prone soldier); a frame or 0.2 s without a soldier read, the same soldier
+//      found anew: kept (each stood the soldier); another soldier's object: let go
 // Usage: stancetest
 // The exit code is the number of failed checks.
 
@@ -368,6 +372,7 @@ struct Run {
     // What the mod did.
     int heldUps = 0;
     int ctrlAsKey = 0;  // a stance key to press or let go that was Left Ctrl (never: the crouch mapping holds it, never TapStance)
+    int awayPresses = 0;  // a stance key pressed in a frame with the controllers not read (never: stance::Watch asks for nothing)
     std::vector<stance::Event> events;
     std::string poses;  // the game's pose after each gesture, as letters (S C P)
 
@@ -376,12 +381,14 @@ struct Run {
         g.Write(m);
         g.nextTick = now;
     }
-    bool readLost = false;  // (a Way::kRead run's pose not read a while: a vehicle's seat, a frame it couldn't be read)
+    bool readLost = false;     // (a Way::kRead run's pose not read a while: a vehicle's seat, a frame it couldn't be read)
+    bool soldierLost = false;  // (the mod's read of the player's soldier gives none a while, the soldier alive in the game: a read's glitch)
+    bool Gone() const { return !g.alive || soldierLost; }
     stance::Read ReadNow() {
         stance::Read r;
         if (way != Way::kRead || readLost)
             return r;
-        const poseread::Pose p = poseread::Read(m, kBase, g.alive ? g.soldier : 0);
+        const poseread::Pose p = poseread::Read(m, kBase, Gone() ? 0 : g.soldier);
         r.ok = p.ok;
         r.current = p.current;
         r.target = p.target;
@@ -391,9 +398,8 @@ struct Run {
         r.changeInTransition = p.changeInTransition;
         return r;
     }
-    // One of the mod's frames (14 ms), the game's ticks due in it first.
-    void Frame() {
-        now += 14;
+    // The game's ticks due by now.
+    void Ticks() {
         while (g.nextTick <= now) {
             g.ksprint = sprint;
             g.kjump = jump;
@@ -402,6 +408,11 @@ struct Run {
             g.Write(m);
             g.nextTick += 33;
         }
+    }
+    // One of the mod's frames (14 ms), the game's ticks due in it first.
+    void Frame() {
+        now += 14;
+        Ticks();
         if (way == Way::kOld) {
             old.Loop(sprint, jump, now);
             g.kctrl = old.HeadCrouch(headWanted);
@@ -422,8 +433,8 @@ struct Run {
         f.stickX = stickX;
         f.stickY = stickY;
         f.read = ReadNow();
-        f.soldier = g.alive ? g.soldier : 0;
-        f.noSoldier = way == Way::kRead && !g.alive;  // (the reader borne out, the soldier pointer 0; unknown game: the belief goes on)
+        f.soldier = Gone() ? 0 : g.soldier;
+        f.noSoldier = way == Way::kRead && Gone();  // (the reader borne out, the soldier pointer 0; unknown game: the belief goes on)
         f.serial = g.serial;
         f.sprint = sprint;
         f.forward = forward;
@@ -447,6 +458,40 @@ struct Run {
         const unsigned long long until = now + ms;
         while (now < until)
             Frame();
+    }
+    // One of the mod's frames with the controllers not read (input.cpp's LetGo, or Sync's frames out of focus): front, bf3 in front; lost, the VR
+    // session gone for good (xr_runtime.cpp's g_failed). As input.cpp: everything let go (ReleaseAll), the crouch mapping's Left Ctrl kept only as
+    // stance::KeepClutch says, then the stick's crouch-and-hold's own ends watched on the game's reads (WatchClutch: stance::Watch). Nothing of the
+    // mapping loop (its tracking of the key stays as the last frame read left it).
+    void AwayFrame(bool front, bool lost) {
+        now += 14;
+        Ticks();
+        const bool keep = stance::KeepClutch(s, front, lost);
+        if (const int key = stance::LetGo(s, keep); key == stance::kKeyX || key == stance::kKeyZ)
+            (key == stance::kKeyX ? g.kx : g.kz) = false;
+        if (!keep)
+            g.kctrl = false;  // (ReleaseAll: the crouch mapping let go)
+        stance::Frame f;
+        f.now = now;
+        f.read = ReadNow();
+        f.soldier = Gone() ? 0 : g.soldier;
+        f.noSoldier = way == Way::kRead && Gone();
+        f.serial = g.serial;
+        f.headHold = headDown;
+        const stance::Out o = stance::Watch(s, f);
+        ctrlAsKey += o.release == stance::kKeyCtrl || o.press == stance::kKeyCtrl;
+        awayPresses += o.press != stance::kNoKey;
+        if (o.release == stance::kKeyX || o.release == stance::kKeyZ)
+            (o.release == stance::kKeyX ? g.kx : g.kz) = false;
+        if (o.press == stance::kKeyX || o.press == stance::kKeyZ)
+            (o.press == stance::kKeyX ? g.kx : g.kz) = true;
+        for (int i = 0; i < o.events; ++i)
+            events.push_back(o.event[i]);
+    }
+    void Away(unsigned long long ms, bool front, bool lost) {
+        const unsigned long long until = now + ms;
+        while (now < until)
+            AwayFrame(front, lost);
     }
     void Stick(float y, unsigned long long ms) {
         stickY = y;
@@ -1354,6 +1399,141 @@ void ClutchPrompts() {
     }
 }
 
+// ------------------------------------------------------- 17 the review of 7f71e28 (2026-11-25) -------------------------------------------------------
+
+// The stick's crouch-and-hold let go only for its own ends, never for a glitch's, and never held on for good: the VR session lost (input.cpp's LetGo
+// kept Left Ctrl down for the rest of the run), the controllers not read (its own ends unwatched), the read lost right after the held-down Z (a second
+// Z stood the prone soldier), a frame without a soldier or the same soldier found anew (let go: standing, in Uprising's patrol area the mission fails).
+void ClutchReview() {
+    // 17a: the VR session lost for good with it held (SteamVR closed or crashed, the headset's link gone: g_failed, LetGo every frame from then, Sync
+    // never again): Left Ctrl let go at once with bf3 in front, standing (the game's rule); the headset off a moment before it (the session able to come
+    // back): kept, crouched, nothing pressed.
+    {
+        Run r(Way::kRead);
+        r.g.promptOn = true;
+        r.FlickDown();
+        r.Wait(1500);
+        r.Away(3000, true, false);
+        const bool keptOff = stance::ClutchHeld(r.s) && r.g.kctrl && r.g.target == stance::kCrouch && r.g.current == stance::kCrouch && r.g.stoodCurrent == 0;
+        r.Away(100, true, true);
+        const bool lostLetGo = !stance::ClutchHeld(r.s) && !r.g.kctrl;
+        r.Away(10000, true, true);
+        Report("17a", "the VR session lost for good with the crouch-and-hold down and bf3 in front: Left Ctrl let go at once (it stayed down for the rest of "
+                      "the run), standing; the headset off a moment before: kept, crouched",
+               keptOff && lostLetGo && !r.g.kctrl && r.g.target == stance::kStand && r.g.ctrlEdges == 2 && r.awayPresses == 0,
+               "kept with the headset off %d; let go within 0.1 s of the loss %d; Left Ctrl down 10 s on %d (wanted 0); the game %s; Left Ctrl's edges %d "
+               "(wanted 2); keys pressed away %d (wanted 0)",
+               keptOff, lostLetGo, r.g.kctrl, P(r.g.target), r.g.ctrlEdges, r.awayPresses);
+    }
+    // 17b: kept with the headset off and bf3 in front, its own ends still watched on the game's reads: a death (no soldier 0.6 s) lets it go, Left Ctrl up
+    // before the next soldier, who stands with it up; the game's own change of pose (a scripted stand) lets it go; bf3 not in front lets it go. It stayed
+    // down till the controllers were read again (a death with the headset off: Left Ctrl held into the next soldier).
+    {
+        Run r(Way::kRead);
+        r.g.promptOn = true;
+        r.FlickDown();
+        r.Wait(1500);
+        r.Away(1000, true, false);
+        r.g.alive = false;
+        r.Away(600, true, false);
+        const bool upInDeath = !r.g.kctrl && !stance::ClutchHeld(r.s);
+        r.g.promptOn = false;
+        r.g.Spawn(stance::kStand, 0xE5C08480u);
+        r.Away(1500, true, false);
+        const bool death = upInDeath && Clutches(r, 0, 4) == 1 && !r.g.kctrl && r.g.target == stance::kStand && r.awayPresses == 0;
+        Run q(Way::kRead);
+        q.g.promptOn = true;
+        q.FlickDown();
+        q.Wait(1500);
+        q.Away(500, true, false);
+        q.g.SetPose(stance::kStand, false, false, false);  // (a scripted pose: the game stands the soldier itself)
+        q.Away(1500, true, false);
+        const bool own = !stance::ClutchHeld(q.s) && !q.g.kctrl && Clutches(q, 0, 2) == 1 && q.g.target == stance::kStand && q.awayPresses == 0;
+        Run b(Way::kRead);
+        b.g.promptOn = true;
+        b.FlickDown();
+        b.Wait(1500);
+        b.Away(500, true, false);
+        const bool keptFront = stance::ClutchHeld(b.s) && b.g.kctrl;
+        b.Away(100, false, false);
+        const bool front = keptFront && !stance::ClutchHeld(b.s) && !b.g.kctrl;
+        Report("17b", "kept with the headset off, its own ends still watched: a death lets it go (up before the next soldier, who stands), the game's own "
+                      "stand lets it go, bf3 not in front lets it go; nothing pressed meanwhile",
+               death && own && front,
+               "the death: up in it %d, let go for no soldier %d (wanted 1), Left Ctrl down after %d, the new soldier %s, keys pressed %d; the game's own "
+               "stand: held %d, Left Ctrl down %d, let go for it %d (wanted 1), the game %s; bf3 not in front: kept before %d, let go %d",
+               upInDeath, Clutches(r, 0, 4), r.g.kctrl, P(r.g.target), r.awayPresses, stance::ClutchHeld(q.s), q.g.kctrl, Clutches(q, 0, 2), P(q.g.target),
+               keptFront, front);
+    }
+    // 17c: held down with it down, the game's pose not read right after the Z goes (0.3, 0.7, 1.2 and 2 s): one Z, prone, never stood; Left Ctrl let go
+    // once prone (the read back shows it, or 1.5 s on that Z taken as done). Its let-go taken as the stand pressed Z again 0.6 s on: 1.2 s and 2 s stood
+    // the prone soldier (the review's probe).
+    {
+        int right = 0;
+        std::string first;
+        for (const unsigned long long lost : {300ull, 700ull, 1200ull, 2000ull}) {
+            Run r(Way::kRead);
+            r.g.promptOn = true;
+            r.FlickDown();
+            r.Wait(2000);
+            r.stickY = -1.0f;
+            for (int i = 0; i < 200 && !r.g.kz; ++i)
+                r.Frame();
+            const bool zWent = r.g.kz && r.g.kctrl;
+            r.readLost = true;
+            r.stickY = 0.0f;
+            r.Wait(lost);
+            r.readLost = false;
+            r.Wait(2500);
+            const bool ok = zWent && r.g.zPresses == 1 && r.g.target == stance::kProne && r.g.current == stance::kProne && r.g.stoodCurrent == 0 &&
+                            !r.g.kctrl && !stance::ClutchHeld(r.s) && Clutches(r, 0, 1) == 1 && r.Taken() == stance::kProne;
+            right += ok;
+            if (!ok && first.empty()) {
+                char text[300];
+                std::snprintf(text, sizeof(text), "the read lost %llu ms: Z with Left Ctrl down %d, Z %d (wanted 1), the game %s / %s, stood %d, Left Ctrl down "
+                              "%d, held %d, let go for prone %d, the mod's %s",
+                              lost, zWent, r.g.zPresses, P(r.g.target), P(r.g.current), r.g.stoodCurrent, r.g.kctrl, stance::ClutchHeld(r.s),
+                              Clutches(r, 0, 1), P(r.Taken()));
+                first = text;
+            }
+        }
+        Report("17c", "held down with the crouch-and-hold down, the pose not read right after the Z (0.3, 0.7, 1.2, 2 s): one Z, prone, never stood, Left "
+                      "Ctrl let go once prone",
+               right == 4, "%d of 4 right%s%s", right, first.empty() ? "" : "; the first wrong: ", first.c_str());
+    }
+    // 17d: a frame and then 0.2 s with no soldier read (the soldier alive in the game: a read's glitch), and the same soldier found anew (god.cpp's serial
+    // alone) still read crouched: kept, crouched, never stood (each let it go, and the game stood the soldier: in the patrol area the mission fails a
+    // second later); another soldier's object at once (a new life with no frame between): let go there, as before.
+    {
+        Run r(Way::kRead);
+        r.g.promptOn = true;
+        r.FlickDown();
+        r.Wait(1500);
+        r.soldierLost = true;
+        r.Frame();
+        r.soldierLost = false;
+        r.Wait(500);
+        const bool oneFrame = stance::ClutchHeld(r.s) && r.g.kctrl && r.g.target == stance::kCrouch && r.g.stoodCurrent == 0;
+        r.soldierLost = true;
+        r.Wait(200);
+        r.soldierLost = false;
+        r.Wait(500);
+        const bool fifth = stance::ClutchHeld(r.s) && r.g.kctrl && r.g.target == stance::kCrouch && r.g.stoodCurrent == 0;
+        ++r.g.serial;
+        r.Wait(500);
+        const bool anew = stance::ClutchHeld(r.s) && r.g.kctrl && r.g.target == stance::kCrouch && r.g.stoodCurrent == 0 && Clutches(r, 0) == 0;
+        r.g.Spawn(stance::kCrouch, 0xE5C08480u);
+        r.Wait(500);
+        const bool another = !stance::ClutchHeld(r.s) && !r.g.kctrl && Clutches(r, 0, 3) == 1;
+        Report("17d", "a frame and 0.2 s with no soldier read, the same soldier found anew still crouched: the crouch-and-hold kept, crouched, never stood; "
+                      "another soldier's object: let go",
+               oneFrame && fifth && anew && another,
+               "a frame: kept %d; 0.2 s: kept %d; the same soldier anew: kept %d; another soldier: let go %d (let go in all %d, for a new soldier %d; "
+               "the game %s, stood %d)",
+               oneFrame, fifth, anew, another, Clutches(r, 0), Clutches(r, 0, 3), P(r.g.target), r.g.stoodCurrent);
+    }
+}
+
 }  // namespace
 
 int main() {
@@ -1373,6 +1553,7 @@ int main() {
     Proofs();
     ReviewCases();
     ClutchPrompts();
+    ClutchReview();
     const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
     Report("14", "the time", ms < 20000.0, "%.0f ms", ms);
     std::printf("%d checks, %d failed, %d skipped\n", g_counted, g_failed, g_skipped);

@@ -27,7 +27,8 @@ struct Frame {
     uint32_t climb = 0;       // a live trigger reads the game's Throttle (qtelist::Climb: a climb on the forward push): its entity; 0 none
     float throttle = 0.0f;    // the game's Throttle (the forward push) as its input state shows it (throttleRead: read)
     bool throttleRead = false;
-    bool clutchSeen = false;  // the game's input shows its crouch-and-hold (Clutch, action 0x2A: Left Ctrl) down (seenRead: read)
+    bool clutchSeen = false;  // the game's input shows its crouch-and-hold (Clutch, action 0x2A: Left Ctrl) down (inputRead: read)
+    bool inputRead = false;   // the game's input state read this frame, the trigger list found and read or not (qtelist::OwnInput)
 };
 
 // The keys the grips never press now (input.cpp's QteStep: the left mouse button while a launcher is in a hand, the SMAW, the Stinger, the AT4: a

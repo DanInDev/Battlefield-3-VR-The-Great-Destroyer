@@ -11,6 +11,7 @@
 #include "config.h"
 #include "d3d11_hook.h"
 #include "framemem.h"
+#include "input.h"
 #include "launchreport.h"
 #include "log.h"
 #include "sounds.h"
@@ -316,6 +317,9 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
         if (HANDLE t = CreateThread(nullptr, 0, Start, nullptr, 0, nullptr))
             CloseHandle(t);
     }
-    // No teardown on detach: the game is exiting and the OpenXR runtime cleans up after a dead process.
+    // No teardown on detach: the game is exiting and the OpenXR runtime cleans up after a dead process. Only the keys the mod has down for the game are
+    // let go: Windows keeps an injected key down after its process is gone (the right stick's crouch-and-hold may hold Left Ctrl for minutes).
+    if (reason == DLL_PROCESS_DETACH)
+        input::LetGoAtExit();
     return TRUE;
 }

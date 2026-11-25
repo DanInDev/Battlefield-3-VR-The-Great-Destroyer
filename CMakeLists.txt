@@ -402,7 +402,8 @@ target_compile_definitions(inputrulestest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 # 2026-11-19 ("if I flick up, I crouch"), a death while prone, the RPG checkpoint's prone soldier, prone from a crouch, the game's own stand-ups, a
 # change during a change, scripted locks, no room to stand, the head's crouch, a fight's prompt and a cutscene; each the old way (the belief alone:
 # shown going wrong), with the read and without; the reader's checks; its proofs on a made-up image and against build\bf3_mem.exe (SKIP without it). A
-# prompt on the crouch-and-hold (Uprising's CROUCH, Left Ctrl held 1 s): the stick's crouch holding Left Ctrl there, never standing the soldier.
+# prompt on the crouch-and-hold (Uprising's CROUCH, Left Ctrl held 1 s): the stick's crouch holding Left Ctrl there, never standing the soldier;
+# its review: let go when the VR session is lost for good, its own ends watched with the headset off, one Z with the read lost, kept over a glitch.
 add_executable(stancetest tools/stancetest.cpp)
 target_compile_definitions(stancetest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 
@@ -413,7 +414,8 @@ target_compile_definitions(stancetest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 # image made up in the test): exactly the awaited keys, a tap's 70 ms and the mash every 130 ms, held keys, everything let go at every end, play's own
 # Fire, Jump and Interact only in a scripted moment, the list not found or not read pressing nothing; the reader's entities, adds and removes not yet
 # applied, wrong vtables, no manager, an entity listed again and again, bounds that make no sense; the signature's search; the train's three events. A
-# climb on the stick: a trigger reading the game's Throttle found, no key of the grips', the game's Throttle and Left Ctrl's Clutch in its input state.
+# climb on the stick: a trigger reading the game's Throttle found, no key of the grips', the game's Throttle and Left Ctrl's Clutch in its input state,
+# Left Ctrl's read with no trigger manager yet.
 add_executable(qtetest tools/qtetest.cpp)
 target_compile_definitions(qtetest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 
