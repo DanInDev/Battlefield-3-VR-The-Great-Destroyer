@@ -107,21 +107,22 @@ XrPath g_buzzProfiles[kBuzzProfilesMost] = {};
 int g_buzzProfileCount = 0;
 bool g_buzzBound[2] = {};
 bool g_focused = false;
-// The right stick's click held kRecenterHold recenters the view, as F9 does (the user, 2026-11-01: "if we click it
-// down and hold it ... 2 or 3 seconds, that should recenter the frame"). The click does nothing else. 2.5 s felt "way too long" (the user, 2026-11-04: "maybe 2 seconds"); a moment's
-// slip of the thumb off the click no longer starts the wait again (kRecenterSlip).
+// The right stick's click held recenters the view, as F9 does (the user, 2026-11-01: "if we click it down and hold it ... 2 or 3 seconds, that should
+// recenter the frame"). 2.5 s felt "way too long" (the user, 2026-11-04: "maybe 2 seconds"); 1.5 s still "a little too long" (the owner, 2026-11-26:
+// "maybe like 1 second or 2 seconds, preferably one"): 1 s now (inputrules::kRecenterHoldMs), a moment's slip of the thumb off the click not starting
+// the wait again.
 XrAction g_recenter = XR_NULL_HANDLE;
-constexpr ULONGLONG kRecenterHold = 1500, kRecenterSlip = 200;  // ms
-ULONGLONG g_recenterSince = 0, g_recenterHeldAt = 0;
-bool g_recenterDone = false;
 std::atomic<bool> g_recenterWanted{false};
-// A short click of the same is a jump (the user, 2026-11-05: "let's also make the right controller analog stick when you click it down. Let that be the jump button"; their
-// design that morning: a click let go quickly jumps, held it recenters with no jump, and a click with the stick pushed over isn't one, or pushing it down to crouch or go
-// prone could jump): inputrules.h's StepClick, its rules and numbers (moved there as they were, so tools/inputrulestest.cpp runs them). The game's jump is held a moment
-// through g_jump's own mapping (Space), A's as before (it jumps too). Both answer the jump prompts (Jump, action 0x0C).
+// A click of the same is a jump (the user, 2026-11-05: "let's also make the right controller analog stick when you click it down. Let that be the jump
+// button"), with the stick near its middle (pushing it down to crouch or go prone, or turning, is no jump). It jumped as the click was let go, so a held
+// click never did, 0.1 to 0.2 s after the press; the owner wants it the moment it's pressed, as A (2026-11-26: "zero latency or delay"): with the
+// soldier standing and the stick still it goes the frame the click goes down now, so a click held to recenter there hops once as it goes down; crouched
+// or prone (the game's jump would stand him up) and in a cutscene's camera it goes as a quick click is let go, as before, and held it sends nothing
+// (inputrules::StepClick says the rest). The game's jump is held a moment through g_jump's own mapping (Space), A's as before (it jumps too).
 inputrules::ClickState g_click;
+XrTime g_clickFrameAt = 0;  // (the last frame's display time: the frame's length for the stick's stillness)
+constexpr float kJumpStickMost = inputrules::kJumpStickMost;  // (a turning trackpad's middle too: xrprofiles::PadTurn, HeldForRecenter)
 ULONGLONG g_stickJumpUntil = 0;
-float g_rightStickLength = 0.0f;        // the right stick's push, as last read (0-1)
 // The right hand's controller turns on a trackpad (xrprofiles.h's padTurn: the Vive's wands), whose place counts only while it's clicked away from
 // its middle (xrprofiles::PadTurn); and that click (g_recenter's) as read this frame.
 bool g_turnOnPad = false;
@@ -1165,6 +1166,8 @@ void PressR(bool down) {
 // 0.1 s through the game's keyboard read didn't always take.
 constexpr ULONGLONG kHoldToSwap = 700, kSelectPress = 300;
 ULONGLONG g_useSince = 0, g_selectUntil = 0;
+// The use button's E held till then for a hand's use of a prompt on the interact key, the game's own use not as read (TapPromptKey; 0 none).
+ULONGLONG g_useTapUntil = 0;
 bool g_useSwapped = false, g_toLauncher = true;
 WORD g_selectScan = 0;
 
@@ -1495,7 +1498,8 @@ void UpdateM320Shot() {
 }
 
 // Crouch and prone on the right stick (the user, 2026-11-05; B's crouch taken off): "the right analog stick flicked down" crouches, "flicked downwards and held" goes prone, both
-// stay ("they're also toggled"), and "to get up from crouching or proning ... flick the analog stick up" (stance.h: the gestures, the keys, the rules). On the game's own pose
+// stay ("they're also toggled"), and "to get up from crouching or proning ... flick the analog stick up" (stance.h: the gestures, the keys, the rules; from standing the
+// crouch goes the moment the stick crosses down, the stand the moment it crosses up, prone held on from the crouch: the owner's "zero latency", 2026-11-26). On the game's own pose
 // (poseread.h, the owner's "if I flick up, I crouch", 2026-11-19): read each frame, the headset on or not (WatchPose, from xr_runtime.cpp's frame), the stick's one key a change
 // pressed from it and its taking watched; without the read, the mod's belief by the same rules. The game's own keys for them (its profile): X its crouch toggle, Z its prone
 // toggle, each held 0.3 s (a tap of 0.1 s through its keyboard read didn't always take).
@@ -2135,9 +2139,16 @@ unsigned QteStep() {
         in.unknown = awaited.unknown;
         in.gates = awaited.gates;  // (a prompt's tap kept over a frame read unclearly only with no other action's gate open: qte.h)
         in.quick = awaited.quick;  // (a single's keys a grip squeezed already may press in a scripted moment: its quick-time actions', not play's own)
-        // (One owner per squeeze: in play a hand holding something never answers, its squeeze the hands'. Their last frame's word.)
+        // (One owner per squeeze: in play a hand holding something never answers, its squeeze the hands'; a hand holding nothing at all may answer E there
+        // with a grip held from before, qte.h's HeldMay. Their last frame's word.)
         in.holds[0] = hands::HoldsSomething(0);
         in.holds[1] = hands::HoldsSomething(1);
+        in.empty[0] = hands::HandEmpty(0);
+        in.empty[1] = hands::HandEmpty(1);
+        // (A grip held from before presses E in play for 10 s of E awaited in play at most, as the gun is kept in the hand: an InteractDrag left live in
+        // free play never has it pressing E on and on, the game's E using whatever it targets: the review of babecfd, finding 5.)
+        static qte::KeyAge s_heldEAge;
+        in.heldYoung = qte::KeyKeepsGun(s_heldEAge, (in.await & qte::kKeyE) != 0 && qte::InPlay(in), in.nowMs);
         // (The test's grip: squeezed from 0.3 s after a key is awaited, a fight's next prompt with no frame between too, let go 0.2 s before the test's end;
         // "qtetest 600 held": squeezed the whole test, from 0.3 s on.)
         const bool testSqueezed = qte::TestSqueezed(g_qteTestGrip, awaited.await, in.nowMs, g_qteTestUntil.load(std::memory_order_relaxed));
@@ -2232,6 +2243,7 @@ void ReleaseAll(bool keepCrouch = false, bool keepFire = false, bool keepX = fal
             GameHasFocus() ? "the VR session is lost for good (SteamVR closed or crashed, the headset's link gone): nothing would let it go after this"
                            : "bf3 not in front");
     g_useSince = 0;
+    g_useTapUntil = 0;  // (a prompt's E for a hand's use: over with everything else, never pressed again as the game comes back)
     // A quick-time event's press (qte.h): over with everything else (its mapped ones go with the mappings below; with keepFire, a film's, none is down).
     const bool qteWas = (g_qteMapKeys & qte::kKeyLeftMouse) != 0;  // (the fire button down is its own then, not a film's: let go whatever keepFire says)
     g_qteMapKeys = 0;
@@ -3001,7 +3013,22 @@ void NoteReachPath(int side, double t) {
 
 namespace input {
 
-bool TapPromptKey(int action) {
+bool TapPromptKey(int action, const char* why) {
+    // (The interact key's: the use button's own E (Y's: the player's key for use) held kUseTapMs through its mapping, the next Sync; not while it's down
+    // already, the player's own press the game's then. A press prompt takes the press, as from Y.)
+    constexpr ULONGLONG kUseTapMs = 200;
+    if (!why || !*why)
+        why = "the game's own use isn't as read";
+    if (action == pickups::kUseInteract) {
+        if (!GameHasFocus())
+            return false;
+        for (const Mapping& m : g_buttons)
+            if (m.action == &g_use && m.down)
+                return false;
+        g_useTapUntil = GetTickCount64() + kUseTapMs;
+        Log("Input: E held %llu ms for the prompt on the interact key (a hand's use of it: %s)", static_cast<unsigned long long>(kUseTapMs), why);
+        return true;
+    }
     // (With no gun in either hand only: R with one is its reload. Held kPromptTapMs, as a slot's pick key: a tap of a frame or two through the game's
     // keyboard read didn't always take, and XButton lets go of any other R at once while nothing is in the hands.)
     constexpr ULONGLONG kPromptTapMs = 300;
@@ -3010,8 +3037,7 @@ bool TapPromptKey(int action) {
     PressR(true);
     g_rForPrompt = true;
     g_rUntil = GetTickCount64() + kPromptTapMs;  // (let go by XButton's own, at its end)
-    Log("Input: R held %llu ms for the prompt on the reload key (a hand's use of it: the game's own use isn't as read)",
-        static_cast<unsigned long long>(kPromptTapMs));
+    Log("Input: R held %llu ms for the prompt on the reload key (a hand's use of it: %s)", static_cast<unsigned long long>(kPromptTapMs), why);
     return true;
 }
 
@@ -3470,7 +3496,8 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
         const bool pad = profile && xrprofiles::TurnsOnPad(name);
         if (pad && !g_turnOnPad)
             Log("Controllers: the right trackpad turns, crouches and stands only clicked at its edges (a thumb resting on it does nothing); clicked in "
-                "its middle it jumps, held there 1.5 s it recenters");
+                "its middle it jumps, held there %.0f s it recenters",
+                inputrules::kRecenterHoldMs / 1000.0);
         g_turnOnPad = pad;
     }
 
@@ -3559,35 +3586,50 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
         get.action = g_thumbTouch;
         XrActionStateBoolean thumb{XR_TYPE_ACTION_STATE_BOOLEAN};
         g_leftThumb = XR_SUCCEEDED(xrGetActionStateBoolean(session, &get, &thumb)) && thumb.isActive && thumb.currentState;
-        // Recentering by the right stick's click, held: once a hold, whether or not BF3 has focus.
+        // The right stick's click, whether or not BF3 has focus: held, a recenter once a hold; a fresh click with the soldier standing and the stick
+        // still at its middle, a jump the moment it goes down; crouched or prone, or in a cutscene's camera, as a quick click is let go
+        // (inputrules::StepClick). The stick judged by this frame's push, read here (a turning trackpad's place only while it's clicked away from its
+        // middle: xrprofiles::PadTurn), and the frames' before; the stance as the last frame left it (the game's pose as read).
         get.action = g_recenter;
         XrActionStateBoolean click{XR_TYPE_ACTION_STATE_BOOLEAN};
         const bool held =
             XR_SUCCEEDED(xrGetActionStateBoolean(session, &get, &click)) && click.isActive && click.currentState;
         g_rightClickNow = held;
         const ULONGLONG now = GetTickCount64();
-        // (On a turning trackpad only a click held in its middle: one held at its edge turns, and never recenters. A stick's, every one, as ever.)
-        const bool holding = xrprofiles::HeldForRecenter(held, g_turnOnPad, g_rightStickLength, inputrules::kJumpStickMost);
-        if (holding)
-            g_recenterHeldAt = now;
-        if (!holding && now - g_recenterHeldAt > kRecenterSlip) {
-            g_recenterSince = 0;
-            g_recenterDone = false;
-        } else if (holding && !g_recenterSince) {
-            g_recenterSince = now;
-        } else if (holding && g_recenterSince && !g_recenterDone && now - g_recenterSince >= kRecenterHold) {
-            g_recenterDone = true;
-            g_recenterWanted.store(true, std::memory_order_relaxed);
-            Log("Input: the right stick's click held %.1f s: the view recentered", kRecenterHold / 1000.0);
-        }
-        // ... a short click of it: a jump (inputrules::StepClick).
         {
-            const inputrules::ClickOut click = inputrules::StepClick(g_click, now, held, g_rightStickLength, g_recenterDone);
-            if (click.pushedOver)
-                Log("Input: the right stick clicked while pushed %.0f%% over: no jump", click.most * 100.0f);
-            if (click.jump) {
-                g_stickJumpUntil = now + inputrules::kJumpPress;
-                Log("Input: the right stick clicked: a jump");
+            XrVector2f turnNow = Stick(session, g_turn);
+            if (g_turnOnPad) {
+                const xrprofiles::Pad pad = xrprofiles::PadTurn(turnNow.x, turnNow.y, held, kJumpStickMost);
+                turnNow = {pad.x, pad.y};
+            }
+            inputrules::ClickIn in;
+            in.nowMs = now;
+            in.held = held;
+            in.push = std::sqrt(turnNow.x * turnNow.x + turnNow.y * turnNow.y);
+            // (On a turning trackpad only a click held in its middle counts towards the recenter: one held at its edge turns. A stick's, every one.)
+            in.forRecenter = xrprofiles::HeldForRecenter(held, g_turnOnPad, in.push, kJumpStickMost);
+            in.cutscene = g_qteCutscene.load(std::memory_order_relaxed);
+            in.standing = stance::Standing(g_stanceState, StanceRead(g_pose), now);
+            in.frameMs = g_clickFrameAt && time > g_clickFrameAt ? static_cast<float>(static_cast<double>(time - g_clickFrameAt) / 1e6) : 0.0f;
+            g_clickFrameAt = time;
+            const inputrules::ClickOut out = inputrules::StepClick(g_click, in);
+            if (out.recenter) {
+                g_recenterWanted.store(true, std::memory_order_relaxed);
+                Log("Input: the right stick's click held %.1f s: the view recentered", inputrules::kRecenterHoldMs / 1000.0);
+            }
+            if (out.jump) {
+                g_stickJumpUntil = now + inputrules::kJumpPressMs;
+                if (out.late == inputrules::ClickWhy::kNone && !out.afterMs)
+                    Log("Input: the right stick clicked: a jump");
+                else if (out.late == inputrules::ClickWhy::kNone)
+                    Log("Input: the right stick clicked: a jump, %llu ms on (the stick was moving as the click went down, still again now)", out.afterMs);
+                else
+                    Log("Input: the right stick clicked: a jump as it was let go, %llu ms after the press (%s: held, it recenters with no jump)", out.afterMs,
+                        out.late == inputrules::ClickWhy::kNotStanding ? "crouched or prone: the game's jump stands the soldier up"
+                        : out.late == inputrules::ClickWhy::kCutscene  ? "a cutscene's camera"
+                                                                       : "the stick moving as the click went down");
+            } else if (out.no == inputrules::ClickNo::kPushed) {
+                Log("Input: the right stick clicked while pushed %.0f%% over (half or more: a crouch, prone or a turn): no jump", out.push * 100.0f);
             }
         }
         get.action = g_ads;  // the left trigger
@@ -3756,11 +3798,16 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
                 Pick(stinger ? 1 : launcher ? 5 : 0, "Y held: ");
             }
         }
+        // (A hand's use of a prompt on the interact key where the game's own use isn't as read: the use button's own E held a moment, the player's key
+        // for use: TapPromptKey. After Y held's rule above, which never sees it.)
+        const bool useTap = m.action == &g_use && GetTickCount64() < g_useTapUntil;
+        if (useTap)
+            down = true;
         const bool qteDown = QteButton(m, qteMerged);
         if (qteDown)  // (past every rule of play above: the moment is the game's, and it's let go the frame the press ends)
             down = true;
         if (down != m.down) {
-            const Sender who(qteDown ? "the grips' quick-time press" : MappingWho(m));
+            const Sender who(qteDown ? "the grips' quick-time press" : useTap ? "a hand's use of a prompt" : MappingWho(m));
             Press(m, down);
             m.down = down;
         }
@@ -3819,11 +3866,10 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
 
     XrVector2f rightStick = Stick(session, g_turn);
     if (g_turnOnPad) {  // (a trackpad's place only while it's clicked away from its middle: xrprofiles::PadTurn)
-        const xrprofiles::Pad pad = xrprofiles::PadTurn(rightStick.x, rightStick.y, g_rightClickNow, inputrules::kJumpStickMost);
+        const xrprofiles::Pad pad = xrprofiles::PadTurn(rightStick.x, rightStick.y, g_rightClickNow, kJumpStickMost);
         rightStick = {pad.x, pad.y};
     }
     g_stickTurn = rightStick.x;  // turned in UpdateTurn
-    g_rightStickLength = std::sqrt(rightStick.x * rightStick.x + rightStick.y * rightStick.y);  // (a click pushed over isn't a jump)
     // In a gun's seat the stick's down and up do nothing (the level locks the stance, and X is the seat's countermeasures): taken as a cutscene's, a change
     // under way given up, nothing pressed.
     const bool stanceQuiet = mountseat::Quiet(mountgun::kStance);
@@ -3851,6 +3897,10 @@ bool QteKeyInPlay() {
 
 bool QteFightLive() {
     return g_qteFightNow.load(std::memory_order_relaxed);
+}
+
+bool InCutscene() {
+    return g_qteCutscene.load(std::memory_order_relaxed);
 }
 
 void SetQte(int version) {
@@ -4292,6 +4342,12 @@ void StartFilmPull(float seconds, int hand, int pulls) {
 int StanceIndex() {
     const int pose = g_stanceState.pose;  // (the game's, read; else the mod's belief)
     return pose == stance::kProne ? 2 : pose == stance::kCrouch || headmove::CrouchWanted() ? 1 : 0;
+}
+
+int BodyPose() {
+    if (!g_pose.ok || g_pose.current != g_pose.target || g_pose.timer > 0.001f || g_pose.current < 0 || g_pose.current > 2)
+        return -1;
+    return g_pose.current;
 }
 
 float StanceEyeHeight() {

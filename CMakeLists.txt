@@ -266,9 +266,17 @@ add_executable(tubeasktest tools/tubeasktest.cpp)
 target_compile_definitions(tubeasktest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 
 # The view through a scope's frame-rate guard (src/scopegov.h, header only): seconds under the floor with the view on hold it back, longer each
-# time soon after; the lens's own tests for turning the view on (its line, its size, in front of the eye).
+# time soon after; the lens's own tests for turning the view on (its line, its size, in front of the eye); the view's own switch a dispatch at a time
+# (back on soon after it went off with an eyepiece pressed close); weapon.txt's scopegov line taken away, or the file deleted and put back with its
+# old write time (skin.cpp's reader, word for word).
 add_executable(scopegovtest tools/scopegovtest.cpp)
 target_compile_definitions(scopegovtest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+
+# The scans of the game's memory for a gun's data (src/scanthread.h, as skin.cpp's four scans run it): a scan's thread in background mode through its
+# walk alone, its own priorities again at Foreground and at its end; each of skin.cpp's scans' walks followed at once by Foreground, nothing logged,
+# locked, added or written in background mode (word for word, run from the project's folder).
+add_executable(scantest tools/scantest.cpp)
+target_compile_definitions(scantest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 
 # The forearm placed from its hand (src/armik.h, header only): the bind pose, rigid moves, the game's
 # own rifle hold from the mesh dumps, the wrist's readings and range, the twist sweep, degenerate
@@ -384,13 +392,22 @@ target_compile_definitions(flaptest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 add_executable(viewturntest tools/viewturntest.cpp)
 target_compile_definitions(viewturntest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 
+# A scripted scene's straight ahead (src/sceneview.h, header only, with src/viewturn.h's turn, as camera.cpp and xr_runtime.cpp run them): the head's
+# yaw, the turn bit for bit as before at the room's own, the owner's breach of 2026-11-26 (its forward shown at his face from the first picture, the
+# head about after it), the scene's end (no jump), a ride's one latch, the scenes' numbering (Comrades' drive, the interrogation's retries, Semper
+# Fidelis' death and checkpoint, a recenter, the clock), nothing in play, mirrored cameras, the head's place, the time.
+add_executable(sceneviewtest tools/sceneviewtest.cpp)
+target_compile_definitions(sceneviewtest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+
 # The look angles' search rules and a held gun's bullets' line (src/aimrules.h, header only, as aim.cpp and skin.cpp run them): the walk's test and the
 # one at one instant, a walk against a turning look, the pass by the pitch alone, the vehicle's turn at the proof, mouse aim's step and its loop, what
 # proved itself and waiting for it, a pitch limit learned and tried again on a simulated game, the held line, broken inputs, the time; each rule as it
 # stood before this round checked bit for bit against its old expression; mouse aim's view held off level, straight ahead and the box where memory is
 # full of pairs like the look (the logged searches "too many" and "straight ahead", a million random aims, its loop from a load's level view), the gun
 # kept with what proved itself (the user's switch to the AT4 of 2026-11-19: no 15 s wait), the next search sooner after a loss, the gun a proof counts
-# for taken as the proof began and ended (the user's switch to the Mk11 landing mid-search, 2026-11-19 01:09:12: the Mk11's, not the M4A1's).
+# for taken as the proof began and ended (the user's switch to the Mk11 landing mid-search, 2026-11-19 01:09:12: the Mk11's, not the M4A1's); mouse
+# aim's hold never while a round can fly and the box's side kept through a hand's tremor at level (the review of d32a39b: the bridge M249's burst on the
+# gun's line, not 6 degrees off; no flip in 600 frames, 67 as it was).
 add_executable(aimrulestest tools/aimrulestest.cpp)
 target_compile_definitions(aimrulestest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 
@@ -404,7 +421,8 @@ target_compile_definitions(aimrulestest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 # M4A1's look 1.9 MB away, the M249's 3.4 MB, two arenas), a new life about a look proved before, a look without the row's shape only where its copies lack
 # it (the .50 cal run), crowds never nudged (every place counted, 17 of a kind kept), AMD's write-combined memory, threads' stacks and the rest never read,
 # memory slower than RAM left, pages out of the working set never read, rings nearest first, 64 MB and 25 ms at most; and src/aimmemory.h (aim.cpp's
-# reads of the game's memory) on this program's own: 32 MB's time, a page put out of the working set, stacks with and without a guard page.
+# reads of the game's memory) on this program's own: 32 MB's time, a page put out of the working set, stacks with and without a guard page; each piece
+# timed by the reading thread's own cycles (two 15 ms stalls in a row never strike plain RAM: the review of d32a39b) and a strike kept for its life only.
 add_executable(aimsweeptest tools/aimsweeptest.cpp)
 target_compile_definitions(aimsweeptest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 
@@ -419,12 +437,13 @@ target_link_libraries(holstertest PRIVATE OpenXR::headers)  # pouch.h's XrPosef:
 # input.cpp's and ammo.cpp's rules that need no game (src/inputrules.h) and the controllers' tracking record (src/tracking.h), header only, as input.cpp
 # and ammo.cpp run them: a lone release of a mouse button owed to the game (Operation Swordbreaker's roof replayed), the fire button's sends said, a film
 # round's real rounds, X held waiting for the game's reload (Rock and a Hard Place's rise, Swordbreaker's refusals), the record's states, changes, caps and
-# squeezes, the places' words, the time. The prompts a hand doesn't use: the right stick's click (the jump prompts' answer with A) bit for bit the code it
-# replaced; the left stick into the game, a climb on it forward whatever way the head looks; each kind's answer (src/usepoint.h) and the game's numbers.
-# The VR session lost for good by its calls' results (XR_ERROR_SESSION_LOST, XR_ERROR_INSTANCE_LOST with no loss event); every key the mod has down
-# let go as bf3 ends or crashes (src/heldkeys.h: SendKey's record by the key that went, the crash filter's let-go, the injector's every default
-# key); the lines that run them, word for word (src\xr_runtime.cpp, src\input.cpp, src\dllmain.cpp, injector\main.cpp: run from the project's
-# folder).
+# squeezes, the places' words, the time; Page Up and Page Down (xr_runtime.cpp's ViewKeyStep: a step only from a key held half a second with the headset
+# on, the knocked keyboard of 2026-11-18 replayed, the session focused only while frames are begun, a gap in the frames, both keys at once) and the
+# developer's keys' words in what ships (from the project's folder). The prompts a hand doesn't use: the left stick into the game, a climb on it forward
+# whatever way the head looks; each kind's answer (src/usepoint.h) and the game's numbers. The VR session lost for good by its calls' results
+# (XR_ERROR_SESSION_LOST, XR_ERROR_INSTANCE_LOST with no loss event); every key the mod has down let go as bf3 ends or crashes (src/heldkeys.h:
+# SendKey's record by the key that went, the crash filter's let-go, the injector's every default key); the lines that run them, word for word
+# (src\xr_runtime.cpp, src\input.cpp, src\dllmain.cpp, injector\main.cpp: run from the project's folder).
 add_executable(inputrulestest tools/inputrulestest.cpp)
 target_compile_definitions(inputrulestest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 
@@ -526,7 +545,8 @@ target_link_libraries(m249test PRIVATE OpenXR::headers)
 # The bridge M249's ACOG (the M416's own, on Operation Swordbreaker's overpass), offline: its row's numbers (src/acog.h), the feed cover's mount it rides
 # (m249rows::kSightMount, lidride::OnMount), its marks (scopemarks::kAcog), its corners (gunbodies' kAttach) against today's dumps of its draws and its
 # zoomed model, the 11-05 dumps kAcog was made from, the game's own reload with it on and the bare M249's recordings (build, build\survey; SKIP without
-# them); its line: the lens along the gun's sights' line, its bullets' start on it, its chevron over it.
+# them); its line: the lens along the gun's sights' line, its bullets' start on it, its chevron over it; whose its six draws are, frame by frame (the
+# held gun's sight on whichever held gun carries it, the M249's or the M4A1's after Guillotine's bridge; the M416's own from its first frame back).
 add_executable(m249acogtest tools/m249acogtest.cpp src/handpose.cpp)
 target_compile_definitions(m249acogtest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 
@@ -689,3 +709,16 @@ target_include_directories(buildinfotest PRIVATE ${BF3VR_GENERATED})
 target_link_libraries(buildinfotest PRIVATE version)
 set_source_files_properties(tools/buildinfotest.cpp PROPERTIES OBJECT_DEPENDS ${BF3VR_GENERATED}/buildinfo.h)
 add_dependencies(buildinfotest buildinfo)
+
+# The player's report (tools/report.ps1) without the game: its pieces out of it by PowerShell's parser, run in Windows PowerShell on a made-up log under
+# %TEMP% (never build\): every hosting line the mod writes (src\*.cpp's Log("Host: ...")) one of its key lines, the word elsewhere not, the key lines'
+# section from a long log holding each hosting kind once with its count, and from a log of many kinds its first 50 and last 150. From the project's
+# folder.
+add_executable(reporttest tools/reporttest.cpp)
+target_compile_definitions(reporttest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
+
+# The release's played settings (tools/package.ps1's bf3vr.ini) without packing: its DevKeysLine and ShippedIni out of it by PowerShell's parser, run in
+# Windows PowerShell on made-up lines: the comment on dev_keys shipped as src\config.cpp's (a played bf3vr.ini's old line named Page Up / Page Down),
+# the rest as before, release\settings\bf3vr.ini unchanged. From the project's folder.
+add_executable(packagetest tools/packagetest.cpp)
+target_compile_definitions(packagetest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)

@@ -25,16 +25,26 @@
 //   16 the log's line for each change of the game's pose (poseread.h's SaidNext, input.cpp's "Stance: the game's pose: ..."): "never reached" only for
 //      a target the soldier's pose never was (refused at its end, another asked for before it ended), never for one read with the soldier already in
 //      the new pose (the proof of 2026-11-25: "standing (was prone, never reached: the soldier stayed standing)"); the old line shown saying it
-//   17 a prompt on the game's crouch-and-hold (Uprising's CROUCH: Left Ctrl held 1.0 s, its hold counted from a press while it's targeted): crouched
+//   17 the gestures' timing (the owner, 2026-11-26: "zero latency or delay"): a flick down from standing crouches the game as the stick crosses down
+//      (under 50 ms; the rule before, as it came back: the flick's length and a tick), held on the game goes prone from the crouch no later than
+//      before (Z at kHold either way, a change during a change taken or not); from a crouch a flick does nothing and a hold goes prone by Z alone;
+//      from prone a hold does nothing and a flick crouches as it comes back; up stands as it crosses (as before); a thumb resting a third down,
+//      drift, turning with some down or up in it and a hard diagonal press nothing; down and straight back up crouches and stands again; the review
+//      of 32b5f2a: sprinting forward a hold presses Z alone at kHold, a dive to prone as before (was X refused, Z 238 ms late), a flick X as it
+//      comes back; a scripted moment that takes Z but not X: prone by Z at kHold (was never pressed); X refused in play (no room to crouch): the
+//      crossing's crouch dropped at kHold, Z then (was at 0.7 s); stance::Standing (the click's jump at its press only standing still, nothing
+//      asked, no head's crouch); the click on the game's model: crouched or prone a click held 1.1 s to recenter leaves the soldier where he is
+//      (32b5f2a's jump at the press stood him up, shown with the stance taken as standing), a quick click stands him up, standing a jump at once
+//   18 a prompt on the game's crouch-and-hold (Uprising's CROUCH: Left Ctrl held 1.0 s, its hold counted from a press while it's targeted): crouched
 //      at it, Left Ctrl held for the crouch, the prompt answered, never stood; a flick up its let-go, standing (no X); held down Z with it down, let go
 //      once prone; crouched already as it comes into reach; the game's own stand-up, a death, everything let go (kept with bf3 in front), a fight's
 //      prompt and a cutscene, the head's own crouch, no room to stand, prone not read, a press prompt, up before its second, the pose not read a
 //      moment (kept) or 1.5 s (a vehicle's seat: let go); no prompt or no read: nothing of it; Left Ctrl never a stance key
-//   18 the review of 7f71e28 (2026-11-25), each failing without its fix: the VR session lost for good with it held and bf3 in front: let go (it stayed down
+//   19 the review of 7f71e28 (2026-11-25), each failing without its fix: the VR session lost for good with it held and bf3 in front: let go (it stayed down
 //      for the rest of the run); kept with the headset off, its own ends still watched (a death, the game's own stand, bf3 not in front); the pose not
 //      read right after the held-down Z: one Z, prone (a second stood the prone soldier); a frame or 0.2 s without a soldier read, the same soldier
 //      found anew: kept (each stood the soldier); another soldier's object: let go
-//   19 the recheck of 76a4ba2 (2026-11-25), each failing without its fix: the head's crouch across everything let go with a prone soldier laid meanwhile
+//   20 the recheck of 76a4ba2 (2026-11-25), each failing without its fix: the head's crouch across everything let go with a prone soldier laid meanwhile
 //      (a checkpoint's): prone, no Left Ctrl at the return (it was held on at once, and the soldier came up to a crouch); the soldier stood by the let-go:
 //      crouched again by one press; the crouch mapping's key kept (the stand-in's): held on; the VR session lost by its calls' results alone, no loss
 //      event: the crouch-and-hold let go (it stayed down); input.cpp's crouch mapping word for word (src\input.cpp, run from the project's folder).
@@ -135,6 +145,7 @@ struct Game {
     bool onGround = true;
     bool keysRead = true;             // false: a scripted moment's lock, the soldier's keys not read
     bool zRead = true;                // false: an input restriction with Prone off (Uprising's wreck once its CROUCH is answered): Z not read
+    bool xRead = true;                // false: its crouch toggle alone not read (a scripted moment that takes Z but not X: the review of 32b5f2a)
     bool alive = true;
     // The keyboard now (the mod's sends) and as the game saw it at its last tick.
     bool kx = false, kz = false, kctrl = false, kjump = false, ksprint = false;
@@ -246,7 +257,7 @@ struct Game {
         } else if (ctrlLetGo) {
             if (target != stance::kProne)
                 SetTarget(stance::kStand);
-        } else if (xPressed && !kctrl) {
+        } else if (xPressed && !kctrl && xRead) {
             if (target == stance::kCrouch)
                 SetPose(stance::kStand, false, false, true);
             else if (!blocked)
@@ -429,6 +440,8 @@ struct Run {
             old.Loop(sprint, jump, now);
             g.kctrl = old.HeadCrouch(headWanted);
             old.Update(g, stickX, stickY, now);
+            if (watch)
+                watch(*this);
             return;
         }
         // input.cpp's order: the game's pose taken in first (WatchPose, every frame the headset on or not, before Sync), the mapping loop's
@@ -724,6 +737,7 @@ void ScriptedLocks() {
         r.FlickDown();
         const int xLocked = r.g.xPresses;
         r.g.allowed[stance::kCrouch] = true;
+        r.Wait(100);  // (the game's own ticks say it: the crouch is decided as the stick crosses now, its frame the next after this line)
         r.FlickDown();
         Report("7a", "a pose the game doesn't allow now never pressed for (said), and once allowed: crouched", r.poses == "SC" && xLocked == 0 && r.Count(stance::Ev::kNotAllowed) == 1,
                "the game %s (wanted SC), X while locked %d (wanted 0), said %d", r.poses.c_str(), xLocked, r.Count(stance::Ev::kNotAllowed));
@@ -1066,7 +1080,8 @@ void ReviewCases() {
                r.poses == "S" && r.g.current == stance::kStand && r.Taken() == stance::kStand && r.g.zPresses == 2,
                "the game %s (wanted S), the mod's %s, Z %d (wanted 2)", r.poses.c_str(), P(r.Taken()), r.g.zPresses);
     }
-    // 15c, 15d: out of prone by a flick up (Z, a second's change), then flicked down 0.3 s after it: crouched, by X once the change has ended.
+    // 15c, 15d: out of prone by a flick up (Z, a second's change), then flicked down 0.3 s after it: crouched, by X once the change has ended. (Since
+    // 2026-11-26 the hold down into prone crouches on its way, as the stick crosses: one X more, before the prone.)
     for (Way w : {Way::kRead, Way::kNoRead}) {
         Run r(w, false);
         r.HoldDown();  // prone
@@ -1078,11 +1093,13 @@ void ReviewCases() {
         Report(w == Way::kRead ? "15c" : "15d",
                w == Way::kRead ? "out of prone by a flick up, then down 0.3 s after it, read: X once the game's change has ended, crouched"
                                : "... without the read: the same by kProneGap, crouched, the belief the game's",
-               r.poses == "PC" && r.g.current == stance::kCrouch && r.Taken() == stance::kCrouch && r.g.xPresses == 1 && r.g.zPresses == 2,
-               "the game %s (wanted PC), the mod's %s; X %d (wanted 1), Z %d (wanted 2)", r.poses.c_str(), P(r.Taken()), r.g.xPresses, r.g.zPresses);
+               r.poses == "PC" && r.g.current == stance::kCrouch && r.Taken() == stance::kCrouch && r.g.xPresses == 2 && r.g.zPresses == 2,
+               "the game %s (wanted PC), the mod's %s; X %d (wanted 2: the hold's crouch on its way to prone, then this one), Z %d (wanted 2)",
+               r.poses.c_str(), P(r.Taken()), r.g.xPresses, r.g.zPresses);
     }
     // 15e: read, a scripted moment whose game takes no keys (the game turning the look itself; its keys perhaps its own then, a quick-time event's Z):
-    // one press a gesture, given up, never pressed twice (the review: two a gesture went); after the moment crouched by one X.
+    // one press a gesture, given up, never pressed twice (the review: two a gesture went); after the moment crouched by one X. (In a scripted moment
+    // no crouch as the stick crosses down, since 2026-11-26 in play alone: the hold's one key is its Z, as before; the review of 32b5f2a.)
     {
         Run r(Way::kRead);
         r.g.keysRead = false;
@@ -1231,9 +1248,9 @@ void PoseLines() {
         r.watch = [&log](Run& run) { log.Watch(run); };
         r.FlickDown();
         r.FlickUp();
-        r.HoldDown();
+        r.HoldDown();  // (crouched as the stick crosses, then prone: since 2026-11-26)
         r.FlickUp();
-        const std::string want = "crouched (was standing) | standing (was crouched) | prone (was standing) | standing (was prone)";
+        const std::string want = "crouched (was standing) | standing (was crouched) | crouched (was standing) | prone (was crouched) | standing (was prone)";
         Report("16c", "the game's own changes read every frame (the target first, the soldier's pose as the change ends): each reached", PoseLog::Joined(log.lines) == want && r.poses == "CSPS",
                "%s; the game %s (wanted CSPS)", PoseLog::Joined(log.lines).c_str(), r.poses.c_str());
     }
@@ -1248,24 +1265,384 @@ void PoseLines() {
         r.g.room = false;  // (under something low now: the change to standing refused at its end)
         r.Wait(2500);
         const bool refused = !log.lines.empty() && log.lines.back() == "prone (was standing, never reached: the soldier stayed prone)";
-        Report("16d", "a change refused at its end (no room to stand): the line says that target was never reached, the soldier staying prone", refused && log.lines.size() >= 3 &&
-               log.lines[0] == "prone (was standing)" && log.lines[1] == "standing (was prone)", "%s", PoseLog::Joined(log.lines).c_str());
+        Report("16d", "a change refused at its end (no room to stand): the line says that target was never reached, the soldier staying prone", refused && log.lines.size() >= 4 &&
+               log.lines[0] == "crouched (was standing)" && log.lines[1] == "prone (was crouched)" && log.lines[2] == "standing (was prone)", "%s",
+               PoseLog::Joined(log.lines).c_str());
     }
     {
-        // A change during a change (the data's AllowPoseChangeDuringTransition 1): held down, then up before the change to prone ends: prone never reached.
+        // A change during a change (the data's AllowPoseChangeDuringTransition 1): held down, then up before the change to prone ends: prone never reached
+        // (crouched on the way as the stick crossed, the soldier still crouched when up was asked).
         Run r(Way::kRead, true);
         PoseLog log;
         r.watch = [&log](Run& run) { log.Watch(run); };
         r.Stick(-1.0f, 700);
         r.Stick(1.0f, 150);
         r.Wait(2500);
-        const std::string want = "prone (was standing) | standing (was prone, never reached: the soldier stayed standing)";
+        const std::string want = "crouched (was standing) | prone (was crouched) | standing (was prone, never reached: the soldier stayed crouched)";
         Report("16e", "another change asked for before the last ended: that target never reached, the soldier staying where it was", PoseLog::Joined(log.lines) == want, "%s",
                PoseLog::Joined(log.lines).c_str());
     }
 }
 
-// ------------------------------------------------------------- 17 a prompt on the crouch-and-hold -------------------------------------------------------------
+// ------------------------------------------------------------- 17 the gestures' timing -------------------------------------------------------------
+
+// The owner, 2026-11-26 in the headset: "make the jumping, the crouch, and the proning a bit more responsive ... zero latency or delay". When the game's
+// pose (+0x80, what its toggles act on) changes after the stick first crosses (0.8, near straight), as the game's own ticks take the key (ms).
+struct Seen {
+    unsigned long long crossAt = 0, firstAt = 0, proneAt = 0, proneCurrentAt = 0, standAt = 0;
+    int start = -1;
+    void Watch(Run& r) {
+        if (start < 0)
+            start = r.g.target;
+        if (!crossAt && (r.stickY < -0.8f || r.stickY > 0.8f) && std::fabs(r.stickX) < 0.35f * std::fabs(r.stickY))
+            crossAt = r.now;
+        if (crossAt && !firstAt && r.g.target != start)
+            firstAt = r.now;
+        if (crossAt && !proneAt && r.g.target == stance::kProne)
+            proneAt = r.now;
+        if (crossAt && !proneCurrentAt && r.g.current == stance::kProne)
+            proneCurrentAt = r.now;
+        if (crossAt && firstAt && !standAt && r.g.target == stance::kStand && start != stance::kStand)
+            standAt = r.now;
+    }
+    long long After(unsigned long long at) const { return at && crossAt ? static_cast<long long>(at - crossAt) : -1; }
+};
+
+void GestureTiming() {
+    // 17a: a flick down from standing: crouched as the stick crosses, not as it comes back (the rule before: as it came back, after the flick's length).
+    {
+        long long at[3] = {};
+        int xs[3] = {}, zs[3] = {}, ends[3] = {}, asked[3] = {}, already[3] = {};
+        for (Way w : {Way::kOld, Way::kRead, Way::kNoRead}) {
+            Run r(w);
+            r.Wait(300);
+            Seen seen;
+            r.watch = [&seen](Run& run) { seen.Watch(run); };
+            r.FlickDown();
+            const int k = static_cast<int>(w);
+            at[k] = seen.After(seen.firstAt), xs[k] = r.g.xPresses, zs[k] = r.g.zPresses, ends[k] = r.g.target;
+            asked[k] = r.Count(stance::Ev::kGesture), already[k] = r.Count(stance::Ev::kAlready);
+        }
+        // (One gesture a push: the crouch asked at the crossing, nothing more as the stick comes back, not even "already crouched".)
+        Report("17a", "a flick down from standing: the game crouched as the stick crosses down, not as it comes back, one gesture (read and not)",
+               at[1] >= 0 && at[1] <= 50 && at[2] >= 0 && at[2] <= 50 && at[0] >= 150 && xs[1] == 1 && xs[2] == 1 && zs[1] == 0 && zs[2] == 0 &&
+                   ends[1] == stance::kCrouch && ends[2] == stance::kCrouch && asked[1] == 1 && asked[2] == 1 && already[1] == 0 && already[2] == 0,
+               "crouched %lld ms after the crossing read, %lld not read (the rule before: %lld ms, the flick's 150 ms and a tick); X %d and %d, Z %d and %d; "
+               "gestures %d and %d, \"already\" %d and %d (wanted 1 and 0)",
+               at[1], at[2], at[0], xs[1], xs[2], zs[1], zs[2], asked[1], asked[2], already[1], already[2]);
+    }
+    // 17b: held down from standing: crouched at once, prone held on from it: the change into prone no later than before (Z at kHold either way).
+    {
+        long long first[3] = {}, prone[3] = {}, proneNow[3] = {};
+        int xs[3] = {}, zs[3] = {}, ends[3] = {};
+        for (Way w : {Way::kOld, Way::kRead, Way::kNoRead}) {
+            Run r(w);
+            r.Wait(300);
+            Seen seen;
+            r.watch = [&seen](Run& run) { seen.Watch(run); };
+            r.HoldDown();
+            const int k = static_cast<int>(w);
+            first[k] = seen.After(seen.firstAt), prone[k] = seen.After(seen.proneAt), proneNow[k] = seen.After(seen.proneCurrentAt);
+            xs[k] = r.g.xPresses, zs[k] = r.g.zPresses, ends[k] = r.g.target;
+        }
+        // (A soldier whose data takes a change during a change: prone all the same.)
+        bool duringProne = true;
+        for (Way w : {Way::kRead, Way::kNoRead}) {
+            Run r(w, true);
+            r.Wait(300);
+            r.HoldDown();
+            duringProne = duringProne && r.g.target == stance::kProne && r.g.current == stance::kProne;
+        }
+        // (The game takes a key at its next tick, 30 a second, seen by the mod's frame after it: up to 47 ms after the press.)
+        Report("17b", "held down from standing: crouched at once, prone held on from the crouch, no later than before (read and not)",
+               first[1] >= 0 && first[1] <= 50 && first[2] >= 0 && first[2] <= 50 && prone[1] >= 450 && prone[1] <= 520 && prone[2] >= 450 && prone[2] <= 520 &&
+                   proneNow[1] <= proneNow[0] + 40 && proneNow[2] <= proneNow[0] + 40 && xs[1] == 1 && zs[1] == 1 && xs[2] == 1 && zs[2] == 1 &&
+                   ends[1] == stance::kProne && ends[2] == stance::kProne && duringProne,
+               "the game crouched %lld / %lld ms after the crossing (before: %lld, straight to prone), prone asked %lld / %lld (before %lld), in it %lld / %lld "
+               "(before %lld); X %d / %d, Z %d / %d; with a change during a change taken: prone %d",
+               first[1], first[2], first[0], prone[1], prone[2], prone[0], proneNow[1], proneNow[2], proneNow[0], xs[1], xs[2], zs[1], zs[2], duringProne);
+    }
+    // 17c, 17d: from a crouch a flick down does nothing and a hold goes prone; from prone a hold does nothing (no crouch at the crossing to undo it),
+    // a flick crouches as it comes back.
+    for (Way w : {Way::kRead, Way::kNoRead}) {
+        Run r(w);
+        r.FlickDown();  // crouched
+        const int x0 = r.g.xPresses, z0 = r.g.zPresses;
+        r.FlickDown();  // already
+        const int xFlick = r.g.xPresses - x0, zFlick = r.g.zPresses - z0;
+        r.HoldDown();  // prone
+        const int xHold = r.g.xPresses - x0, zHold = r.g.zPresses - z0;
+        Report(w == Way::kRead ? "17c" : "17d",
+               w == Way::kRead ? "from a crouch, read: a flick down does nothing (already), a hold goes prone by Z alone"
+                               : "... without the read: the same",
+               r.poses == "CCP" && xFlick == 0 && zFlick == 0 && xHold == 0 && zHold == 1, "the game %s (wanted CCP); the flick X %d Z %d, the hold X %d Z %d",
+               r.poses.c_str(), xFlick, zFlick, xHold, zHold);
+    }
+    for (Way w : {Way::kRead, Way::kNoRead}) {
+        Run r(w);
+        r.HoldDown();  // prone (crouched on the way)
+        const int x0 = r.g.xPresses, z0 = r.g.zPresses;
+        Seen seen;
+        r.watch = [&seen](Run& run) { seen.Watch(run); };
+        r.HoldDown();  // held down again from prone: nothing
+        const int xHold = r.g.xPresses - x0, zHold = r.g.zPresses - z0;
+        r.FlickDown();  // a crouch, as the stick comes back
+        Report(w == Way::kRead ? "17e" : "17f",
+               w == Way::kRead ? "from prone, read: held down again nothing (stays prone, no crouch at the crossing), a flick down crouches as it comes back"
+                               : "... without the read: the same",
+               r.poses == "PPC" && xHold == 0 && zHold == 0 && r.g.xPresses - x0 == 1, "the game %s (wanted PPC); the hold X %d Z %d, the flick X %d", r.poses.c_str(),
+               xHold, zHold, r.g.xPresses - x0 - xHold);
+    }
+    // 17g: up from a crouch: standing as the stick crosses up, as before.
+    {
+        long long at[3] = {};
+        for (Way w : {Way::kOld, Way::kRead, Way::kNoRead}) {
+            Run r(w);
+            r.FlickDown();
+            Seen seen;
+            r.watch = [&seen](Run& run) { seen.Watch(run); };
+            r.FlickUp();
+            at[static_cast<int>(w)] = seen.After(seen.standAt);
+        }
+        Report("17g", "a flick up from a crouch: standing as the stick crosses up (as before)", at[1] >= 0 && at[1] <= 50 && at[2] >= 0 && at[2] <= 50 &&
+               at[0] >= 0 && at[0] <= 50, "standing %lld / %lld ms after the crossing (before: %lld)", at[1], at[2], at[0]);
+    }
+    // 17h: nothing by accident: a thumb resting on the stick (pushed a third down), drift, turning (sideways with some down in it), a hard diagonal.
+    {
+        int keys = 0;
+        char what[256] = "";
+        for (Way w : {Way::kRead, Way::kNoRead}) {
+            Run r(w);
+            r.stickY = -0.3f;
+            r.Wait(5000);  // resting
+            for (int f = 0; f < 360; ++f) {  // drift, 5 s
+                r.stickX = f % 2 ? 0.12f : -0.12f;
+                r.stickY = f % 2 ? -0.15f : 0.15f;
+                r.Frame();
+            }
+            r.stickX = 1.0f, r.stickY = -0.4f;
+            r.Wait(2000);  // turning right, the thumb a little down
+            r.stickX = -1.0f, r.stickY = 0.5f;
+            r.Wait(2000);  // turning left, a little up
+            r.stickX = 0.9f, r.stickY = -0.85f;
+            r.Wait(1000);  // a hard diagonal (its side over a third of it)
+            r.stickX = r.stickY = 0.0f;
+            r.Wait(1500);
+            keys += r.g.xPresses + r.g.zPresses;
+            std::snprintf(what + std::strlen(what), sizeof(what) - std::strlen(what), "%s X %d Z %d, the game %s; ", WayName(w), r.g.xPresses, r.g.zPresses,
+                          P(r.g.target));
+        }
+        Report("17h", "nothing by accident: a thumb resting a third down, drift, turning with some down or up in it, a hard diagonal", keys == 0, "%s", what);
+    }
+    // 17i: down and straight back up from standing (0.1 s apart): crouched at once, then standing again; ends standing.
+    for (Way w : {Way::kRead, Way::kNoRead}) {
+        Run r(w);
+        r.Stick(-1.0f, 120);
+        r.Wait(100);
+        r.Stick(1.0f, 120);
+        r.Wait(2000);
+        r.Note();
+        Report(w == Way::kRead ? "17i" : "17j",
+               w == Way::kRead ? "down and straight back up from standing, read: crouched at once, then standing (X twice)" : "... without the read: the same",
+               r.poses == "S" && r.g.current == stance::kStand && r.g.xPresses == 2 && r.g.zPresses == 0 && r.Taken() == stance::kStand,
+               "the game %s (wanted S), X %d (wanted 2), Z %d, the mod's %s", r.poses.c_str(), r.g.xPresses, r.g.zPresses, P(r.Taken()));
+    }
+    // 17k: the review of 32b5f2a, finding 3: sprinting forward (the left stick's click held, the stick forward over half: the game takes no crouch then)
+    // a hold down presses Z alone at kHold, the game's dive into prone asked as before (32b5f2a: X at the crossing, refused, and Z after its 0.7 s
+    // watch, 238 ms late); a flick, X as the stick comes back, as before (never at the crossing).
+    {
+        long long proneAsked[3] = {-1, -1, -1};
+        int xs[3] = {}, zs[3] = {}, flickXAtCross[3] = {}, flickX[3] = {};
+        for (Way w : {Way::kOld, Way::kRead, Way::kNoRead}) {
+            const int k = static_cast<int>(w);
+            {
+                Run r(w);
+                r.Wait(300);
+                r.sprint = true;
+                r.forward = 1.0f;
+                r.Wait(100);
+                Seen seen;
+                r.watch = [&seen](Run& run) { seen.Watch(run); };
+                r.Stick(-1.0f, 700);
+                r.Wait(300);
+                proneAsked[k] = seen.After(seen.proneAt);
+                xs[k] = r.g.xPresses, zs[k] = r.g.zPresses;
+            }
+            {
+                Run r(w);
+                r.Wait(300);
+                r.sprint = true;
+                r.forward = 1.0f;
+                r.Wait(100);
+                r.Stick(-1.0f, 150);
+                flickXAtCross[k] = r.g.xPresses;  // (the stick still down: its come-back not yet read)
+                r.Wait(300);
+                flickX[k] = r.g.xPresses;
+            }
+        }
+        Report("17k", "sprinting forward: a hold presses Z alone at kHold (the dive as before), a flick X as the stick comes back (as before), read and not",
+               proneAsked[1] >= 450 && proneAsked[1] <= 520 && proneAsked[2] >= 450 && proneAsked[2] <= 520 && proneAsked[0] >= 450 && proneAsked[0] <= 520 &&
+                   xs[1] == 0 && xs[2] == 0 && zs[1] == 1 && zs[2] == 1 && flickXAtCross[1] == 0 && flickXAtCross[2] == 0 && flickX[1] == 1 && flickX[2] == 1,
+               "the hold: prone asked %lld / %lld ms after the crossing (before: %lld), X %d / %d, Z %d / %d; the flick: X at the crossing %d / %d, as it came "
+               "back %d / %d (before: %d)",
+               proneAsked[1], proneAsked[2], proneAsked[0], xs[1], xs[2], zs[1], zs[2], flickXAtCross[1], flickXAtCross[2], flickX[1], flickX[2], flickX[0]);
+    }
+    // 17l: a scripted moment (the game turning the look) whose game takes Z but not X, read: a hold down from standing presses Z at kHold, prone (32b5f2a:
+    // X at the crossing, not taken, and the prone given up with it: never pressed).
+    {
+        Run r(Way::kRead);
+        r.Wait(300);
+        r.turn = true;
+        r.g.xRead = false;
+        Seen seen;
+        r.watch = [&seen](Run& run) { seen.Watch(run); };
+        r.Stick(-1.0f, 700);
+        r.Wait(1500);
+        const long long asked = seen.After(seen.proneAt);
+        Report("17l", "a scripted moment that takes Z but not X, read: a hold presses Z alone at kHold, prone (was never pressed)",
+               asked >= 450 && asked <= 520 && r.g.xPresses == 0 && r.g.zPresses == 1 && r.g.target == stance::kProne,
+               "prone asked %lld ms after the crossing, X %d (wanted 0), Z %d (wanted 1), the game %s", asked, r.g.xPresses, r.g.zPresses, P(r.g.target));
+    }
+    // 17m: X refused in play (no room to crouch here, prone fits): a hold down from standing: the crossing's X not taken, dropped at kHold, Z then from
+    // the pose the game shows (32b5f2a: after the X's 0.7 s watch); without the read the belief took the crouch, Z from it at kHold the same.
+    {
+        long long asked[3] = {-1, -1, -1};
+        int xs[3] = {}, zs[3] = {}, ends[3] = {};
+        for (Way w : {Way::kRead, Way::kNoRead}) {
+            const int k = static_cast<int>(w);
+            Run r(w);
+            r.Wait(300);
+            r.g.room = false;
+            Seen seen;
+            r.watch = [&seen](Run& run) { seen.Watch(run); };
+            r.Stick(-1.0f, 700);
+            r.Wait(1500);
+            asked[k] = seen.After(seen.proneAt), xs[k] = r.g.xPresses, zs[k] = r.g.zPresses, ends[k] = r.g.target;
+        }
+        Report("17m", "X refused in play (no room to crouch): the crossing's crouch dropped at kHold, Z at once, prone (was at 0.7 s), read and not",
+               asked[1] >= 450 && asked[1] <= 520 && asked[2] >= 450 && asked[2] <= 520 && xs[1] == 1 && xs[2] == 1 && zs[1] == 1 && zs[2] == 1 &&
+                   ends[1] == stance::kProne && ends[2] == stance::kProne,
+               "prone asked %lld / %lld ms after the crossing; X %d / %d, Z %d / %d (wanted 1 each); the game %s / %s", asked[1], asked[2], xs[1], xs[2], zs[1],
+               zs[2], P(ends[1]), P(ends[2]));
+    }
+    // 17n: stance::Standing, the click's jump at its press: standing with nothing asked (read: both the pose its toggles act on and the one it's in);
+    // not crouched, prone, getting up from prone, a crouch asked, the head's crouch holding or just let go; without the read the belief.
+    {
+        stance::State s;
+        stance::Read r;
+        int right = 0, cases = 0;
+        char wrong[256] = "";
+        const auto check = [&](const char* what, bool want, const stance::State& st, const stance::Read& rd) {
+            ++cases;
+            if (stance::Standing(st, rd, 1000) == want)
+                ++right;
+            else
+                std::snprintf(wrong + std::strlen(wrong), sizeof(wrong) - std::strlen(wrong), " [%s]", what);
+        };
+        check("standing, no read", true, s, r);
+        r.ok = true;
+        check("standing, read", true, s, r);
+        stance::Read up = r;
+        up.target = stance::kStand, up.current = stance::kProne;
+        check("getting up from prone", false, s, up);
+        stance::Read crouched = r;
+        crouched.target = crouched.current = stance::kCrouch;
+        check("crouched, read", false, s, crouched);
+        stance::State asked = s;
+        asked.want = stance::kCrouch;
+        check("a crouch asked", false, asked, r);
+        stance::State head = s;
+        head.headWas = true;
+        check("the head's crouch holding", false, head, r);
+        stance::State settle = s;
+        settle.headSettleUntil = 1200;
+        check("the head's crouch just let go", false, settle, r);
+        stance::State belief = s;
+        belief.pose = stance::kProne;
+        check("prone by the belief", false, belief, stance::Read{});
+        belief.pose = stance::kCrouch;
+        check("crouched by the belief", false, belief, stance::Read{});
+        stance::State standAsked = s;
+        standAsked.want = stance::kStand;
+        check("standing, a stand asked (taken)", true, standAsked, r);
+        Report("17n", "stance::Standing: standing with nothing asked, read or by the belief; not crouched, prone, getting up, a crouch asked, the head's crouch",
+               right == cases, "%d of %d right%s", right, cases, wrong);
+    }
+    // 17o: the click on the game's model (finding 1, the review's probe): crouched or prone, a click held 1.1 s to recenter leaves the soldier where he
+    // is, recentered at 1 s with no jump; a quick click then stands him up, as before; standing, a quick click jumps at its press. With the stance
+    // taken as standing whatever it is (32b5f2a's rule) the hold stands a crouched soldier up at its press.
+    {
+        struct ClickRun {
+            int jumps = 0, recenters = 0;
+            long long jumpAt = -1, recenterAt = -1;  // ms after the press
+        };
+        // (input.cpp's Sync each frame: the stance as the last frame left it, the game's pose as read; the jump's Space held kJumpPressMs.)
+        const auto click = [](Run& r, unsigned long long heldMs, bool asStanding) {
+            inputrules::ClickState cs;
+            ClickRun out;
+            unsigned long long jumpUntil = 0, pressAt = 0;
+            const auto step = [&](bool held) {
+                inputrules::ClickIn in;
+                in.nowMs = r.now;
+                in.held = held;
+                in.standing = asStanding || stance::Standing(r.s, r.ReadNow(), r.now);
+                const inputrules::ClickOut o = inputrules::StepClick(cs, in);
+                if (o.jump) {
+                    if (!out.jumps++)
+                        out.jumpAt = static_cast<long long>(r.now - pressAt);
+                    jumpUntil = r.now + inputrules::kJumpPressMs;
+                }
+                if (o.recenter && !out.recenters++)
+                    out.recenterAt = static_cast<long long>(r.now - pressAt);
+                r.jump = r.now < jumpUntil;
+                r.Frame();
+            };
+            for (int i = 0; i < 5; ++i)
+                step(false);
+            pressAt = r.now;
+            for (const unsigned long long until = r.now + heldMs; r.now < until;)
+                step(true);
+            for (const unsigned long long until = r.now + 500; r.now < until;)
+                step(false);
+            r.jump = false;
+            r.Wait(1500);
+            return out;
+        };
+        bool ok = true;
+        char what[640] = "";
+        for (Way w : {Way::kRead, Way::kNoRead}) {
+            for (int pose : {static_cast<int>(stance::kCrouch), static_cast<int>(stance::kProne)}) {
+                Run r(w);
+                if (pose == stance::kCrouch)
+                    r.FlickDown();
+                else
+                    r.HoldDown();
+                const ClickRun held = click(r, 1100, false);
+                const int afterHold = r.g.target;
+                const ClickRun quick = click(r, 100, false);
+                const int afterQuick = r.g.target;
+                ok = ok && afterHold == pose && held.jumps == 0 && held.recenters == 1 && held.recenterAt >= 1000 && held.recenterAt < 1014 &&
+                     quick.jumps == 1 && afterQuick == stance::kStand;
+                std::snprintf(what + std::strlen(what), sizeof(what) - std::strlen(what), "%s from %s: held 1.1 s %s (jumps %d, recentered at %lld ms), a "
+                              "quick click: %s (jumps %d); ", w == Way::kRead ? "read" : "the belief", P(pose), P(afterHold), held.jumps, held.recenterAt,
+                              P(afterQuick), quick.jumps);
+            }
+        }
+        Run st(Way::kRead);
+        st.Wait(300);
+        const ClickRun standing = click(st, 100, false);
+        Run b(Way::kRead);
+        b.FlickDown();
+        const ClickRun asBefore = click(b, 1100, true);
+        Report("17o", "the click on the game's model: crouched or prone, held to recenter the soldier stays (recentered, no jump); a quick click stands him "
+                      "up; standing a jump at its press; taken as standing (32b5f2a's) the hold stood him up",
+               ok && standing.jumps == 1 && standing.jumpAt == 0 && asBefore.jumps == 1 && asBefore.jumpAt == 0 && b.g.target == stance::kStand,
+               "%sstanding: a jump %lld ms after the press (jumps %d); 32b5f2a's rule from crouched: jumps %d at %lld ms, the game %s", what, standing.jumpAt,
+               standing.jumps, asBefore.jumps, asBefore.jumpAt, P(b.g.target));
+    }
+}
+
+// ------------------------------------------------------------- 18 a prompt on the crouch-and-hold -------------------------------------------------------------
 
 // The stick's crouch-and-hold's events: begun (a 1), let go (a 0) for that why (-1 any).
 int Clutches(const Run& r, int begun, int why = -1) {
@@ -1279,7 +1656,7 @@ int Clutches(const Run& r, int begun, int why = -1) {
 // answers it (its own action, X the game's CrouchAction), and the game's Left Ctrl let go stands the soldier. The game's model counts the prompt's hold from
 // a press of Left Ctrl while it's targeted.
 void ClutchPrompts() {
-    // 17a: standing at the prompt, flicked down: X crouches, the stick's crouch-and-hold taken once crouched, the prompt answered 1 s on; the crouch then
+    // 18a: standing at the prompt, flicked down: X crouches, the stick's crouch-and-hold taken once crouched, the prompt answered 1 s on; the crouch then
     // held 4 s more, never stood; flicked up: Left Ctrl let go, standing (no X for it).
     {
         Run r(Way::kRead);
@@ -1290,7 +1667,7 @@ void ClutchPrompts() {
         const bool heldThrough = stance::ClutchHeld(r.s) && r.g.kctrl && r.g.target == stance::kCrouch && r.g.current == stance::kCrouch;
         const int changesHeld = r.g.targetChanges;
         r.FlickUp();
-        Report("17a", "Uprising's CROUCH (Left Ctrl held 1.0 s), read: flicked down, X crouches, Left Ctrl held once crouched, the prompt answered, the crouch held "
+        Report("18a", "Uprising's CROUCH (Left Ctrl held 1.0 s), read: flicked down, X crouches, Left Ctrl held once crouched, the prompt answered, the crouch held "
                       "on, never stood; flicked up: Left Ctrl let go, standing, no X for it",
                r.poses == "CS" && usesSoon == 1 && r.g.promptUses == 1 && heldThrough && changesHeld == 1 && r.g.targetChanges == 2 && r.g.stoodCurrent == 1 &&
                    r.g.xPresses == 1 && r.g.zPresses == 0 && r.g.ctrlEdges == 2 && Clutches(r, 1) == 1 && Clutches(r, 0, 0) == 1 && !r.g.kctrl &&
@@ -1301,7 +1678,7 @@ void ClutchPrompts() {
                r.poses.c_str(), usesSoon, r.g.promptUses, heldThrough, changesHeld, r.g.targetChanges, r.g.stoodCurrent, r.g.xPresses, r.g.zPresses,
                r.g.ctrlEdges, Clutches(r, 1), Clutches(r, 0, 0), r.g.kctrl);
     }
-    // 17b: held down from the crouch-and-hold: Z with Left Ctrl down, prone, then Left Ctrl let go (the soldier stays prone, never stood); up: Z, standing.
+    // 18b: held down from the crouch-and-hold: Z with Left Ctrl down, prone, then Left Ctrl let go (the soldier stays prone, never stood); up: Z, standing.
     {
         Run r(Way::kRead);
         r.g.promptOn = true;
@@ -1311,14 +1688,14 @@ void ClutchPrompts() {
         r.HoldDown();
         const bool proneLetGo = !r.g.kctrl && r.g.target == stance::kProne && r.g.current == stance::kProne;
         r.FlickUp();
-        Report("17b", "held down with the crouch-and-hold down: Z taken with Left Ctrl down, prone, Left Ctrl let go once prone (never stood); up: Z, standing",
+        Report("18b", "held down with the crouch-and-hold down: Z taken with Left Ctrl down, prone, Left Ctrl let go once prone (never stood); up: Z, standing",
                r.poses == "CPS" && proneLetGo && r.g.zPresses == 2 && r.g.xPresses == 1 && r.g.ctrlEdges == 2 && r.g.stoodCurrent == 1 &&
                    Clutches(r, 0, 1) == 1 && Clutches(r, 0) == 1 && r.ctrlAsKey == 0,
                "the game %s (wanted CPS); prone with Left Ctrl up %d; Z %d X %d (wanted 2 1); Left Ctrl's edges %d (wanted 2); stood %d (wanted 1: the last "
                "flick's); let go for prone %d, let go in all %d",
                r.poses.c_str(), proneLetGo, r.g.zPresses, r.g.xPresses, r.g.ctrlEdges, r.g.stoodCurrent, Clutches(r, 0, 1), Clutches(r, 0));
     }
-    // 17c: crouched already as the prompt comes into reach: the crouch-and-hold taken with no gesture, the prompt answered, the pose never changed; out of
+    // 18c: crouched already as the prompt comes into reach: the crouch-and-hold taken with no gesture, the prompt answered, the pose never changed; out of
     // its reach the crouch held on; flicked up, standing.
     {
         Run r(Way::kRead);
@@ -1332,14 +1709,14 @@ void ClutchPrompts() {
         r.Wait(2000);
         const bool still = stance::ClutchHeld(r.s) && r.g.target == stance::kCrouch;
         r.FlickUp();
-        Report("17c", "crouched already as the prompt comes into reach: Left Ctrl held with no gesture, the prompt answered, the pose unchanged; out of its reach "
+        Report("18c", "crouched already as the prompt comes into reach: Left Ctrl held with no gesture, the prompt answered, the pose unchanged; out of its reach "
                       "held on; flicked up: standing",
                edgesBefore == 0 && uses == 1 && changes == 1 && still && r.poses == "CS" && r.g.xPresses == 1 && r.g.ctrlEdges == 2 && Clutches(r, 1) == 1,
                "Left Ctrl's edges before the prompt %d (wanted 0); used %d (wanted 1); the pose's changes by then %d (wanted 1); held out of its reach %d; the "
                "game %s (wanted CS); X %d (wanted 1); Left Ctrl's edges %d (wanted 2)",
                edgesBefore, uses, changes, still, r.poses.c_str(), r.g.xPresses, r.g.ctrlEdges);
     }
-    // 17d: the game's own stand-up with it held (the sprint forward): let go at once (said why), standing; the prompt used, a flick down crouches by X.
+    // 18d: the game's own stand-up with it held (the sprint forward): let go at once (said why), standing; the prompt used, a flick down crouches by X.
     {
         Run r(Way::kRead);
         r.g.promptOn = true;
@@ -1353,13 +1730,13 @@ void ClutchPrompts() {
         r.Wait(500);
         const bool letGo = !r.g.kctrl && !stance::ClutchHeld(r.s) && r.g.target == stance::kStand;
         r.FlickDown();
-        Report("17d", "the game's own stand-up with the crouch-and-hold down (the sprint forward): let go (said why), standing; then a flick down: X, crouched",
+        Report("18d", "the game's own stand-up with the crouch-and-hold down (the sprint forward): let go (said why), standing; then a flick down: X, crouched",
                letGo && Clutches(r, 0, 2) == 1 && r.poses == "CC" && r.g.xPresses == 2 && Clutches(r, 1) == 1,
                "let go after the sprint %d, said for the game's own change %d (wanted 1); the game %s (wanted CC); X %d (wanted 2); taken %d (wanted 1: the "
                "prompt used)",
                letGo, Clutches(r, 0, 2), r.poses.c_str(), r.g.xPresses, Clutches(r, 1));
     }
-    // 17e: a death with it held: let go with no soldier (said), no key while there's none; the new soldier standing, Left Ctrl up.
+    // 18e: a death with it held: let go with no soldier (said), no key while there's none; the new soldier standing, Left Ctrl up.
     {
         Run r(Way::kRead);
         r.g.promptOn = true;
@@ -1372,12 +1749,12 @@ void ClutchPrompts() {
         r.g.promptOn = false;
         r.g.Spawn(stance::kStand, 0xE5C08480u);
         r.Wait(1500);
-        Report("17e", "a death with the crouch-and-hold down: let go with no soldier (said), no stance key then; the new soldier standing, Left Ctrl up",
+        Report("18e", "a death with the crouch-and-hold down: let go with no soldier (said), no stance key then; the new soldier standing, Left Ctrl up",
                upInDeath && Clutches(r, 0, 4) == 1 && r.g.xPresses + r.g.zPresses == keysBefore && r.g.target == stance::kStand && !r.g.kctrl,
                "Left Ctrl up in the death %d; let go for no soldier %d (wanted 1); stance keys in it %d (wanted 0); the new soldier %s",
                upInDeath, Clutches(r, 0, 4), r.g.xPresses + r.g.zPresses - keysBefore, P(r.g.target));
     }
-    // 17f: no prompt: crouch and stand by X as ever, Left Ctrl never pressed (nothing changed away from these prompts).
+    // 18f: no prompt: crouch and stand by X as ever, Left Ctrl never pressed (nothing changed away from these prompts).
     {
         Run r(Way::kRead);
         r.FlickDown();
@@ -1385,23 +1762,26 @@ void ClutchPrompts() {
         r.FlickUp();
         r.HoldDown();
         r.FlickUp();
-        Report("17f", "no prompt on the crouch-and-hold: the stick's X and Z as ever, Left Ctrl never pressed",
-               r.poses == "CSPS" && r.g.ctrlEdges == 0 && Clutches(r, 1) == 0 && r.g.xPresses == 2 && r.g.zPresses == 2,
-               "the game %s (wanted CSPS); Left Ctrl's edges %d (wanted 0); X %d Z %d (wanted 2 2)", r.poses.c_str(), r.g.ctrlEdges, r.g.xPresses, r.g.zPresses);
+        // (The hold from standing crouches as the stick crosses down, then Z at kHold from the crouch: main's gestures' timing, 2026-11-26, row 17;
+        // before it the hold pressed Z alone, X 2.)
+        Report("18f", "no prompt on the crouch-and-hold: the stick's X and Z as ever, Left Ctrl never pressed",
+               r.poses == "CSPS" && r.g.ctrlEdges == 0 && Clutches(r, 1) == 0 && r.g.xPresses == 3 && r.g.zPresses == 2,
+               "the game %s (wanted CSPS); Left Ctrl's edges %d (wanted 0); X %d Z %d (wanted 3 2: the hold's crouch at the crossing)", r.poses.c_str(),
+               r.g.ctrlEdges, r.g.xPresses, r.g.zPresses);
     }
-    // 17g: without the read: nothing of this (Left Ctrl never pressed, the prompt left as before), X as ever.
+    // 18g: without the read: nothing of this (Left Ctrl never pressed, the prompt left as before), X as ever.
     {
         Run r(Way::kNoRead);
         r.g.promptOn = true;
         r.FlickDown();
         r.Wait(3000);
         r.FlickUp();
-        Report("17g", "without the game's pose read: no crouch-and-hold (Left Ctrl never pressed, the prompt left unanswered as before), X down and up",
+        Report("18g", "without the game's pose read: no crouch-and-hold (Left Ctrl never pressed, the prompt left unanswered as before), X down and up",
                r.poses == "CS" && r.g.ctrlEdges == 0 && r.g.promptUses == 0 && Clutches(r, 1) == 0 && r.g.xPresses == 2,
                "the game %s (wanted CS); Left Ctrl's edges %d (wanted 0); used %d (wanted 0); X %d (wanted 2)", r.poses.c_str(), r.g.ctrlEdges, r.g.promptUses,
                r.g.xPresses);
     }
-    // 17h: everything let go: with bf3 in front and the headset off (keepClutch) the crouch-and-hold stays; bf3 not in front, it goes (the soldier then
+    // 18h: everything let go: with bf3 in front and the headset off (keepClutch) the crouch-and-hold stays; bf3 not in front, it goes (the soldier then
     // stands as the game reads the key let go: the known cost, never a key held into another window).
     {
         Run r(Way::kRead);
@@ -1415,11 +1795,11 @@ void ClutchPrompts() {
         stance::LetGo(r.s);
         const bool dropped = !stance::ClutchHeld(r.s);
         r.Wait(1000);
-        Report("17h", "everything let go: kept with bf3 in front (the headset off), crouched; dropped otherwise (Left Ctrl let go, the game stands)",
+        Report("18h", "everything let go: kept with bf3 in front (the headset off), crouched; dropped otherwise (Left Ctrl let go, the game stands)",
                kept && keptCrouched && dropped && !r.g.kctrl && r.g.target == stance::kStand,
                "kept %d, crouched with it %d; dropped %d; Left Ctrl down after %d; the game %s", kept, keptCrouched, dropped, r.g.kctrl, P(r.g.target));
     }
-    // 17i: a fist fight's prompt and a cutscene with it held: nothing pressed or let go (a flick up in the fight's prompt left undone), crouched all the while;
+    // 18i: a fist fight's prompt and a cutscene with it held: nothing pressed or let go (a flick up in the fight's prompt left undone), crouched all the while;
     // after them a flick up stands.
     {
         Run r(Way::kRead);
@@ -1434,23 +1814,23 @@ void ClutchPrompts() {
         r.cutscene = false;
         const bool still = stance::ClutchHeld(r.s) && r.g.kctrl && r.g.target == stance::kCrouch;
         r.FlickUp();
-        Report("17i", "a fight's prompt and a cutscene with the crouch-and-hold down: nothing let go (the flick up in the prompt left undone), crouched; after: up",
+        Report("18i", "a fight's prompt and a cutscene with the crouch-and-hold down: nothing let go (the flick up in the prompt left undone), crouched; after: up",
                still && r.poses == "CCS" && r.heldUps >= 1 && r.g.ctrlEdges == 2 && r.g.stoodCurrent == 1,
                "held and crouched through %d; the game %s (wanted CCS); held up %d; Left Ctrl's edges %d (wanted 2); stood %d (wanted 1)", still,
                r.poses.c_str(), r.heldUps, r.g.ctrlEdges, r.g.stoodCurrent);
     }
-    // 17j: the head's real crouch at the prompt: its own Left Ctrl answers it; the stick's crouch-and-hold never taken over it.
+    // 18j: the head's real crouch at the prompt: its own Left Ctrl answers it; the stick's crouch-and-hold never taken over it.
     {
         Run r(Way::kRead);
         r.g.promptOn = true;
         r.headWanted = true;
         r.Wait(2500);
-        Report("17j", "the head's real crouch at the prompt: its own Left Ctrl answers it, the stick's crouch-and-hold not taken (the head's holds the key)",
+        Report("18j", "the head's real crouch at the prompt: its own Left Ctrl answers it, the stick's crouch-and-hold not taken (the head's holds the key)",
                r.g.promptUses == 1 && Clutches(r, 1) == 0 && r.g.target == stance::kCrouch && r.g.ctrlEdges == 1,
                "used %d (wanted 1); the stick's taken %d (wanted 0); the game %s; Left Ctrl's edges %d (wanted 1)", r.g.promptUses, Clutches(r, 1), P(r.g.target),
                r.g.ctrlEdges);
     }
-    // 17k: no room to stand (under the wreck): flicked up, Left Ctrl let go, the game's stand refused at its end (no room): crouched, never stood; the
+    // 18k: no room to stand (under the wreck): flicked up, Left Ctrl let go, the game's stand refused at its end (no room): crouched, never stood; the
     // prompt used, nothing taken again.
     {
         Run r(Way::kRead);
@@ -1460,12 +1840,12 @@ void ClutchPrompts() {
         r.g.room = false;
         r.FlickUp();
         r.Wait(2000);
-        Report("17k", "no room to stand: flicked up, Left Ctrl let go, the game's stand refused at its end: crouched, never stood, Left Ctrl up",
+        Report("18k", "no room to stand: flicked up, Left Ctrl let go, the game's stand refused at its end: crouched, never stood, Left Ctrl up",
                r.g.target == stance::kCrouch && r.g.current == stance::kCrouch && r.g.stoodCurrent == 0 && !r.g.kctrl && r.Taken() == stance::kCrouch,
                "the game %s / %s (wanted crouched); stood %d (wanted 0); Left Ctrl down %d; the mod's %s", P(r.g.target), P(r.g.current), r.g.stoodCurrent,
                r.g.kctrl, P(r.Taken()));
     }
-    // 17l: prone not read (the wreck's restriction once the prompt is answered: Prone off): held down, Z pressed, not taken, again, given up; Left Ctrl held
+    // 18l: prone not read (the wreck's restriction once the prompt is answered: Prone off): held down, Z pressed, not taken, again, given up; Left Ctrl held
     // on, crouched, never stood.
     {
         Run r(Way::kRead);
@@ -1475,22 +1855,22 @@ void ClutchPrompts() {
         r.g.zRead = false;
         r.HoldDown();
         r.Wait(1500);
-        Report("17l", "prone not read (a restriction): Z pressed twice, given up; the crouch-and-hold held on, crouched, never stood",
+        Report("18l", "prone not read (a restriction): Z pressed twice, given up; the crouch-and-hold held on, crouched, never stood",
                r.g.zPresses == 2 && stance::ClutchHeld(r.s) && r.g.kctrl && r.g.target == stance::kCrouch && r.g.stoodCurrent == 0 &&
                    r.Count(stance::Ev::kNotTaken) == 2,
                "Z %d (wanted 2); held %d, Left Ctrl down %d; the game %s; stood %d (wanted 0); not taken %d (wanted 2)", r.g.zPresses, stance::ClutchHeld(r.s),
                r.g.kctrl, P(r.g.target), r.g.stoodCurrent, r.Count(stance::Ev::kNotTaken));
     }
-    // 17m: a press prompt on the crouch-and-hold (HoldToInteractTime 0): answered by the hold's press.
+    // 18m: a press prompt on the crouch-and-hold (HoldToInteractTime 0): answered by the hold's press.
     {
         Run r(Way::kRead);
         r.g.promptOn = true;
         r.g.promptHold = 0.0f;
         r.FlickDown();
-        Report("17m", "a press prompt on the crouch-and-hold (hold 0): answered as Left Ctrl goes down", r.g.promptUses == 1 && Clutches(r, 1) == 1,
+        Report("18m", "a press prompt on the crouch-and-hold (hold 0): answered as Left Ctrl goes down", r.g.promptUses == 1 && Clutches(r, 1) == 1,
                "used %d (wanted 1)", r.g.promptUses);
     }
-    // 17n: flicked up before the prompt's 1 s: standing, the prompt not used; down again: crouched, held, used.
+    // 18n: flicked up before the prompt's 1 s: standing, the prompt not used; down again: crouched, held, used.
     {
         Run r(Way::kRead);
         r.g.promptOn = true;
@@ -1501,12 +1881,12 @@ void ClutchPrompts() {
         const int usesUp = r.g.promptUses;
         r.FlickDown();
         r.Wait(1000);
-        Report("17n", "up before the prompt's second: standing, not used; down again: held, used",
+        Report("18n", "up before the prompt's second: standing, not used; down again: held, used",
                heldEarly && usesUp == 0 && r.poses == "SC" && r.g.promptUses == 1 && stance::ClutchHeld(r.s) && Clutches(r, 1) == 2,
                "held early %d; used at the flick up %d (wanted 0), in all %d (wanted 1); the game %s (wanted SC); taken %d (wanted 2)", heldEarly, usesUp,
                r.g.promptUses, r.poses.c_str(), Clutches(r, 1));
     }
-    // 17o: the game's pose not read with it down: 0.2 s, held on (the soldier crouched); 2 s (a vehicle's seat, no soldier read as one), let go after 1.5 s
+    // 18o: the game's pose not read with it down: 0.2 s, held on (the soldier crouched); 2 s (a vehicle's seat, no soldier read as one), let go after 1.5 s
     // (said), the belief standing as Left Ctrl let go leaves a soldier on foot; read again: standing, the stance the game's.
     {
         Run r(Way::kRead);
@@ -1524,20 +1904,20 @@ void ClutchPrompts() {
         const bool letGo = !stance::ClutchHeld(r.s) && Clutches(r, 0, 5) == 1;
         r.readLost = false;
         r.Wait(1000);
-        Report("17o", "the pose not read with the crouch-and-hold down: 0.2 s held on; 1.5 s let go (a vehicle's seat: said), standing; read again, the game's",
+        Report("18o", "the pose not read with the crouch-and-hold down: 0.2 s held on; 1.5 s let go (a vehicle's seat: said), standing; read again, the game's",
                shortKept && keptAt14 && letGo && !r.g.kctrl && r.g.target == stance::kStand && r.Taken() == stance::kStand,
                "kept through 0.2 s %d, at 1.4 s %d; let go by 2 s %d; Left Ctrl down %d; the game %s, the mod's %s", shortKept, keptAt14, letGo, r.g.kctrl,
                P(r.g.target), P(r.Taken()));
     }
 }
 
-// ------------------------------------------------------- 18 the review of 7f71e28 (2026-11-25) -------------------------------------------------------
+// ------------------------------------------------------- 19 the review of 7f71e28 (2026-11-25) -------------------------------------------------------
 
 // The stick's crouch-and-hold let go only for its own ends, never for a glitch's, and never held on for good: the VR session lost (input.cpp's LetGo
 // kept Left Ctrl down for the rest of the run), the controllers not read (its own ends unwatched), the read lost right after the held-down Z (a second
 // Z stood the prone soldier), a frame without a soldier or the same soldier found anew (let go: standing, in Uprising's patrol area the mission fails).
 void ClutchReview() {
-    // 18a: the VR session lost for good with it held (SteamVR closed or crashed, the headset's link gone: g_failed, LetGo every frame from then, Sync
+    // 19a: the VR session lost for good with it held (SteamVR closed or crashed, the headset's link gone: g_failed, LetGo every frame from then, Sync
     // never again): Left Ctrl let go at once with bf3 in front, standing (the game's rule); the headset off a moment before it (the session able to come
     // back): kept, crouched, nothing pressed.
     {
@@ -1550,14 +1930,14 @@ void ClutchReview() {
         r.Away(100, true, true);
         const bool lostLetGo = !stance::ClutchHeld(r.s) && !r.g.kctrl;
         r.Away(10000, true, true);
-        Report("18a", "the VR session lost for good with the crouch-and-hold down and bf3 in front: Left Ctrl let go at once (it stayed down for the rest of "
+        Report("19a", "the VR session lost for good with the crouch-and-hold down and bf3 in front: Left Ctrl let go at once (it stayed down for the rest of "
                       "the run), standing; the headset off a moment before: kept, crouched",
                keptOff && lostLetGo && !r.g.kctrl && r.g.target == stance::kStand && r.g.ctrlEdges == 2 && r.awayPresses == 0,
                "kept with the headset off %d; let go within 0.1 s of the loss %d; Left Ctrl down 10 s on %d (wanted 0); the game %s; Left Ctrl's edges %d "
                "(wanted 2); keys pressed away %d (wanted 0)",
                keptOff, lostLetGo, r.g.kctrl, P(r.g.target), r.g.ctrlEdges, r.awayPresses);
     }
-    // 18b: kept with the headset off and bf3 in front, its own ends still watched on the game's reads: a death (no soldier 0.6 s) lets it go, Left Ctrl up
+    // 19b: kept with the headset off and bf3 in front, its own ends still watched on the game's reads: a death (no soldier 0.6 s) lets it go, Left Ctrl up
     // before the next soldier, who stands with it up; the game's own change of pose (a scripted stand) lets it go; bf3 not in front lets it go. It stayed
     // down till the controllers were read again (a death with the headset off: Left Ctrl held into the next soldier).
     {
@@ -1589,7 +1969,7 @@ void ClutchReview() {
         const bool keptFront = stance::ClutchHeld(b.s) && b.g.kctrl;
         b.Away(100, false, false);
         const bool front = keptFront && !stance::ClutchHeld(b.s) && !b.g.kctrl;
-        Report("18b", "kept with the headset off, its own ends still watched: a death lets it go (up before the next soldier, who stands), the game's own "
+        Report("19b", "kept with the headset off, its own ends still watched: a death lets it go (up before the next soldier, who stands), the game's own "
                       "stand lets it go, bf3 not in front lets it go; nothing pressed meanwhile",
                death && own && front,
                "the death: up in it %d, let go for no soldier %d (wanted 1), Left Ctrl down after %d, the new soldier %s, keys pressed %d; the game's own "
@@ -1597,7 +1977,7 @@ void ClutchReview() {
                upInDeath, Clutches(r, 0, 4), r.g.kctrl, P(r.g.target), r.awayPresses, stance::ClutchHeld(q.s), q.g.kctrl, Clutches(q, 0, 2), P(q.g.target),
                keptFront, front);
     }
-    // 18c: held down with it down, the game's pose not read right after the Z goes (0.3, 0.7, 1.2 and 2 s): one Z, prone, never stood; Left Ctrl let go
+    // 19c: held down with it down, the game's pose not read right after the Z goes (0.3, 0.7, 1.2 and 2 s): one Z, prone, never stood; Left Ctrl let go
     // once prone (the read back shows it, or 1.5 s on that Z taken as done). Its let-go taken as the stand pressed Z again 0.6 s on: 1.2 s and 2 s stood
     // the prone soldier (the review's probe).
     {
@@ -1629,11 +2009,11 @@ void ClutchReview() {
                 first = text;
             }
         }
-        Report("18c", "held down with the crouch-and-hold down, the pose not read right after the Z (0.3, 0.7, 1.2, 2 s): one Z, prone, never stood, Left "
+        Report("19c", "held down with the crouch-and-hold down, the pose not read right after the Z (0.3, 0.7, 1.2, 2 s): one Z, prone, never stood, Left "
                       "Ctrl let go once prone",
                right == 4, "%d of 4 right%s%s", right, first.empty() ? "" : "; the first wrong: ", first.c_str());
     }
-    // 18d: a frame and then 0.2 s with no soldier read (the soldier alive in the game: a read's glitch), and the same soldier found anew (god.cpp's serial
+    // 19d: a frame and then 0.2 s with no soldier read (the soldier alive in the game: a read's glitch), and the same soldier found anew (god.cpp's serial
     // alone) still read crouched: kept, crouched, never stood (each let it go, and the game stood the soldier: in the patrol area the mission fails a
     // second later); another soldier's object at once (a new life with no frame between): let go there, as before.
     {
@@ -1657,7 +2037,7 @@ void ClutchReview() {
         r.g.Spawn(stance::kCrouch, 0xE5C08480u);
         r.Wait(500);
         const bool another = !stance::ClutchHeld(r.s) && !r.g.kctrl && Clutches(r, 0, 3) == 1;
-        Report("18d", "a frame and 0.2 s with no soldier read, the same soldier found anew still crouched: the crouch-and-hold kept, crouched, never stood; "
+        Report("19d", "a frame and 0.2 s with no soldier read, the same soldier found anew still crouched: the crouch-and-hold kept, crouched, never stood; "
                       "another soldier's object: let go",
                oneFrame && fifth && anew && another,
                "a frame: kept %d; 0.2 s: kept %d; the same soldier anew: kept %d; another soldier: let go %d (let go in all %d, for a new soldier %d; "
@@ -1666,7 +2046,7 @@ void ClutchReview() {
     }
 }
 
-// ------------------------------------------------------- 19 the recheck of 76a4ba2 (2026-11-25) -------------------------------------------------------
+// ------------------------------------------------------- 20 the recheck of 76a4ba2 (2026-11-25) -------------------------------------------------------
 
 // A source file as text, its line ends without CRs (empty: not there; run from the project's folder).
 std::string ReadText(const wchar_t* path) {
@@ -1685,7 +2065,7 @@ constexpr int kXrTimeoutExpired = 1, kXrSessionNotFocused = 8, kXrRuntimeFailure
 // where main went by the mapping's own key (m.down), which everything let go (ReleaseAll) lets go too; the VR session lost by its calls' results alone,
 // with no loss event (xr_runtime.cpp's g_failed false); input.cpp's lines.
 void Recheck() {
-    // 19a: the head's crouch holding Left Ctrl (crouched), the controllers not read 2 s with bf3 in front (the headset off, the dashboard: everything let
+    // 20a: the head's crouch holding Left Ctrl (crouched), the controllers not read 2 s with bf3 in front (the headset off, the dashboard: everything let
     // go, Left Ctrl up, the game stands the soldier), the game laying a new soldier prone meanwhile (a checkpoint's, as Operation Swordbreaker's RPG),
     // then the controllers back with the head still low: prone, no Left Ctrl after the return (the head's crouch begun again only from standing). By
     // g_headCrouchDown it was held on at once and the prone soldier came up to a crouch (the recheck's probe: one edge, crouched).
@@ -1700,7 +2080,7 @@ void Recheck() {
         r.Away(1000, true, false);
         const int edges = r.g.ctrlEdges;
         r.Wait(2000);
-        Report("19a", "the head's crouch across everything let go, the game laying a new soldier prone meanwhile (a checkpoint's), back with the head still "
+        Report("20a", "the head's crouch across everything let go, the game laying a new soldier prone meanwhile (a checkpoint's), back with the head still "
                       "low: prone, no Left Ctrl (begun again only from standing; it was held on at once and the soldier came up to a crouch)",
                crouched && letGo && r.g.target == stance::kProne && r.g.current == stance::kProne && r.g.ctrlEdges == edges && !r.g.kctrl &&
                    r.Taken() == stance::kProne && r.awayPresses == 0,
@@ -1708,7 +2088,7 @@ void Recheck() {
                "0), down %d; the mod's %s",
                crouched, letGo, P(r.g.target), P(r.g.current), r.g.ctrlEdges - edges, r.g.kctrl, P(r.Taken()));
     }
-    // 19b: the same with the soldier left standing by the let-go (no new soldier): back with the head still low, the head's crouch begun again at once
+    // 20b: the same with the soldier left standing by the let-go (no new soldier): back with the head still low, the head's crouch begun again at once
     // (one fresh press: crouched), as main's.
     {
         Run r(Way::kRead);
@@ -1717,12 +2097,12 @@ void Recheck() {
         r.Away(2000, true, false);
         const bool stood = !r.g.kctrl && r.g.target == stance::kStand && r.g.ctrlEdges == 2;
         r.Wait(1000);
-        Report("19b", "the head's crouch across everything let go, the soldier stood by it: back with the head still low, one fresh Left Ctrl, crouched",
+        Report("20b", "the head's crouch across everything let go, the soldier stood by it: back with the head still low, one fresh Left Ctrl, crouched",
                stood && r.g.ctrlEdges == 3 && r.g.kctrl && r.g.target == stance::kCrouch && r.g.current == stance::kCrouch,
                "stood away %d; Left Ctrl's edges %d (wanted 3), down %d; the game %s / %s (wanted crouched)", stood, r.g.ctrlEdges, r.g.kctrl, P(r.g.target),
                P(r.g.current));
     }
-    // 19c: the crouch mapping's key kept through the frames away (Sync's out of focus with the stand-in on and bf3 in front: ReleaseAll's keepCrouch):
+    // 20c: the crouch mapping's key kept through the frames away (Sync's out of focus with the stand-in on and bf3 in front: ReleaseAll's keepCrouch):
     // the head's crouch held on at the return, no new press, crouched all the while (the mapping's key still down: as main's m.down).
     {
         Run r(Way::kRead);
@@ -1731,16 +2111,16 @@ void Recheck() {
         r.Away(2000, true, false, true);
         const bool kept = r.g.kctrl && r.g.target == stance::kCrouch;
         r.Wait(1000);
-        Report("19c", "the crouch mapping's key kept through the frames away (the stand-in's): held on at the return, no new press, crouched",
+        Report("20c", "the crouch mapping's key kept through the frames away (the stand-in's): held on at the return, no new press, crouched",
                kept && r.g.ctrlEdges == 1 && r.g.kctrl && r.g.target == stance::kCrouch && r.g.stoodCurrent == 0,
                "kept away %d; Left Ctrl's edges %d (wanted 1), down %d; the game %s, stood %d (wanted 0)", kept, r.g.ctrlEdges, r.g.kctrl, P(r.g.target),
                r.g.stoodCurrent);
     }
-    // 19d: the VR session lost by its calls' results alone (SteamVR crashed, the headset's link gone: xrWaitFrame, xrBeginFrame or xrSyncActions return
+    // 20d: the VR session lost by its calls' results alone (SteamVR crashed, the headset's link gone: xrWaitFrame, xrBeginFrame or xrSyncActions return
     // XR_ERROR_SESSION_LOST, or XR_ERROR_INSTANCE_LOST, every frame with no loss event: g_failed false) with the stick's crouch-and-hold down and bf3 in
     // front: Left Ctrl let go at once, standing (it stayed down till a death, another soldier or Alt-Tab); before it, results of a session able to come
     // back (the headset off: XR_SESSION_NOT_FOCUSED; a timeout; a runtime's failure): kept, crouched; Left Ctrl up 5 s on with the results no longer
-    // saying so (lost for good); the loss event alone, as 18a.
+    // saying so (lost for good); the loss event alone, as 19a.
     {
         int right = 0;
         std::string first;
@@ -1770,17 +2150,17 @@ void Recheck() {
                 first = text;
             }
         }
-        Report("19d", "the VR session lost by its calls' results alone (XR_ERROR_SESSION_LOST, XR_ERROR_INSTANCE_LOST every frame, no loss event) with the "
+        Report("20d", "the VR session lost by its calls' results alone (XR_ERROR_SESSION_LOST, XR_ERROR_INSTANCE_LOST every frame, no loss event) with the "
                       "crouch-and-hold down and bf3 in front: Left Ctrl let go at once, standing; the headset off, a timeout, a runtime's failure before: kept",
                right == 3, "%d of 3 right (the session's loss, the instance's, the loss event)%s%s", right, first.empty() ? "" : "; the first wrong: ",
                first.c_str());
     }
-    // 19e: input.cpp's crouch mapping runs the model's rule (word for word: no test compiles it): the head's crouch held on by headWas, the mapping's key
+    // 20e: input.cpp's crouch mapping runs the model's rule (word for word: no test compiles it): the head's crouch held on by headWas, the mapping's key
     // as last left and not the stick's, taken before g_crouchForClutch is written; never by g_headCrouchDown.
     {
         const std::string input = ReadText(L"src\\input.cpp");
         if (input.empty()) {
-            Skip("19e", "input.cpp's crouch mapping (src\\input.cpp not there: run from the project's folder)");
+            Skip("20e", "input.cpp's crouch mapping (src\\input.cpp not there: run from the project's folder)");
         } else {
             const size_t was = input.find("            const bool headWas = m.down && !g_crouchForClutch;\n"
                                           "            if (!clutchKey && g_crouchForClutch)\n"
@@ -1793,7 +2173,7 @@ void Recheck() {
             const bool stale = input.find("g_headCrouchDown ? stance::HeadMayHold") != std::string::npos ||
                                input.find("g_headCrouchDown ? stance::HeadMayStart") != std::string::npos;
             const bool letGo = input.find("            Press(m, false), m.down = false;\n") != std::string::npos;
-            Report("19e", "input.cpp's crouch mapping as the model's: held on by the mapping's key as last left and not the stick's (headWas, m.down, which "
+            Report("20e", "input.cpp's crouch mapping as the model's: held on by the mapping's key as last left and not the stick's (headWas, m.down, which "
                           "ReleaseAll lets go), taken before g_crouchForClutch is written; never by g_headCrouchDown",
                    was != std::string::npos && clutch != std::string::npos && clutch < was && !stale && letGo,
                    "the rule's lines %s; after the stick's key is read %d; picked by g_headCrouchDown anywhere %d (wanted 0); ReleaseAll's let-go of the "
@@ -1822,6 +2202,7 @@ int main() {
     Proofs();
     ReviewCases();
     PoseLines();
+    GestureTiming();
     ClutchPrompts();
     ClutchReview();
     Recheck();

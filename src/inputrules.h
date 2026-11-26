@@ -1,8 +1,9 @@
 #pragma once
 
 // input.cpp's and ammo.cpp's rules that need no game: a lone release of a mouse button owed to the game, how often the fire button's sends are said,
-// whether a film round's trigger may fire real rounds, X held waiting for the game's own reload, and the VR session lost for good by its calls' results
-// (xr_runtime.cpp's too). Header only, no game memory and no Windows calls, so tools/inputrulestest.cpp runs them as they are.
+// whether a film round's trigger may fire real rounds, and X held waiting for the game's own reload; xr_runtime.cpp's Page Up and Page Down (a step
+// of the player's view only from a key held with the headset on); the left stick into the game, and the VR session lost for good by its calls'
+// results (xr_runtime.cpp's too). Header only, no game memory and no Windows calls, so tools/inputrulestest.cpp runs them as they are.
 
 #include <cmath>
 #include <cstdint>
@@ -270,49 +271,287 @@ inline bool StanceForSoldier(unsigned& seen, unsigned soldier, Stance& stance, b
     return was;
 }
 
-// ---- The right stick's click (input.cpp's Sync, each frame the controllers are read): the jump ----
+// ---- Page Up and Page Down: a step of the player's view (xr_runtime.cpp's ViewKeyStep, once a frame for each) ----
 //
-// Held kRecenterHold it recenters the view (the caller's count); a short click is a jump (the user, 2026-11-05: "let's also make the right controller
-// analog stick when you click it down. Let that be the jump button"; their design that morning: a click let go quickly jumps, held it recenters with no
-// jump, and a click with the stick pushed over isn't one, or pushing it down to crouch or go prone could jump). Let go within kJumpClick, the stick near
-// its middle all the while (under kJumpStickMost): the jump once it has stayed let go kJumpSettle (a thumb's slip in a recenter's hold isn't one); the
-// game's jump (Space, g_jump's own mapping) held kJumpPress from then. It is the jump prompts' answer too (Operation Guillotine's climbs over and into the
-// window, The Great Destroyer's window and the jump onto the train, Night Shift's wall: Jump, action 0x0C), with A. Moved here from Sync as it was.
-constexpr unsigned long long kJumpClick = 300, kJumpSettle = 50, kJumpPress = 150;  // ms
-constexpr float kJumpStickMost = 0.5f;  // the stick pushed further than this during the click: a crouch, prone or a turn, no jump
+// Each step moves the view 5 degrees (with the wide view on its angle, otherwise the zoom of the headset's picture) and is kept in bf3vr.player.ini, which
+// no update replaces and which is read over bf3vr.ini at every start: a player fixed his double vision with them (the audit of 2026-11-19). The mod sees
+// every key on the PC (GetAsyncKeyState), and on 2026-11-18 (08:15:57-08:16:25) a keyboard knocked off the desk, the headset just taken off and the game
+// in front, pressed F10, F11 and F12 by itself. Counted as d32a39b counted them, with the game's window in front alone, each knock on these keys would have
+// moved the view for good: one Page Down from the 105.9 degrees shipped brings back the black at the edges the owner called very noticeable at 100, one
+// Page Up softens the picture about 9% (the integration review of 2026-11-25). So a step needs the key held kViewHoldMs, with the game's window in front and
+// the VR session focused (state 5: somebody wears the headset) all through the hold. The owner's runtime drops the session to 3 as the headset comes off
+// (2026-11-18 08:15:08, 2026-11-19 01:23:15); one without a proximity sensor keeps it focused, and there the hold is what keeps a knock or a bouncing key
+// from stepping the view. One step a hold, at kViewHoldMs: held on, nothing more (let go and hold again for the next), so a keyboard lying on the key moves
+// it once at most, and a hold begun with the headset off never moves it, the headset put on during it or not. No Ctrl with them: Left Ctrl is the game's
+// crouch.
+constexpr unsigned long long kViewHoldMs = 500;
+// The key is read once a frame, so between two frames that both see it down it may have come up and gone down again unseen. Frames further apart than
+// kViewGapMs (a load's stall: the owner's log of 2026-11-19 has seconds of 1 to 4 frames) count the hold afresh from the later one: two knocks of the
+// keyboard 0.6 s apart, each seen by one frame across such a gap, were one hold of 0.6 s and stepped the view for good (the review of the keys' lane,
+// 2026-11-25). A gap never gives a hold back: one that stepped or was refused stays so until a frame sees the key up. (Under 10 frames a second, then,
+// a hold never steps: not a rate anybody tunes the view at.)
+constexpr unsigned long long kViewGapMs = 100;
+enum class ViewKeyNo : uint8_t {
+    kNone = 0,
+    kNotFront = 1,    // another window was in front during the hold
+    kNotFocused = 2,  // the VR session wasn't focused during the hold (the headset off, the VR runtime's own menu up or gone, no headset)
+    kShort = 3,       // let go before kViewHoldMs
+};
+constexpr int kViewKeyNos = 4;
+struct ViewKeyState {
+    bool down = false;                     // the key down at the last step
+    unsigned long long downAt = 0;         // since when (ms): the hold counted from
+    unsigned long long seenAt = 0;         // the last frame that saw it down (ms)
+    bool stepped = false;                  // this hold has stepped the view
+    ViewKeyNo spoiled = ViewKeyNo::kNone;  // this hold can no longer step it, and why
+};
+struct ViewKeyOut {
+    bool step = false;                     // step the view now (and keep it in bf3vr.player.ini)
+    ViewKeyNo refused = ViewKeyNo::kNone;  // this hold refused at this step, and why: once a hold, at the frame it's known
+};
+// One frame: the time (ms), the key down now, and while it's down the game's window in front and the VR session focused (SessionFocused).
+inline ViewKeyOut StepViewKey(ViewKeyState& s, unsigned long long nowMs, bool down, bool front, bool focused) {
+    ViewKeyOut out;
+    if (!down) {
+        if (s.down && !s.stepped && s.spoiled == ViewKeyNo::kNone)
+            out.refused = ViewKeyNo::kShort;
+        s = ViewKeyState{};
+        return out;
+    }
+    // The hold counted from now: its first frame down, a gap in the frames over kViewGapMs, the clock gone back.
+    if (!s.down || nowMs < s.seenAt || nowMs - s.seenAt > kViewGapMs)
+        s.downAt = nowMs;
+    s.down = true;
+    s.seenAt = nowMs;
+    if (s.stepped || s.spoiled != ViewKeyNo::kNone)
+        return out;
+    if (!front || !focused) {
+        s.spoiled = !front ? ViewKeyNo::kNotFront : ViewKeyNo::kNotFocused;
+        out.refused = s.spoiled;
+        return out;
+    }
+    if (nowMs - s.downAt >= kViewHoldMs) {
+        s.stepped = true;
+        out.step = true;
+    }
+    return out;
+}
+
+// StepViewKey's "focused": the session's last state FOCUSED (5), the session running and not lost, and a frame begun (xrWaitFrame and xrBeginFrame both
+// through) within kViewBegunMs. The state alone is the last event's, and it goes stale: an instance lost sets the mod's failed flag, after which no event
+// is read at all, and a VR runtime gone without a word leaves it at 5 while xrWaitFrame fails every frame; the keys are read at every Present all the
+// same, so with SteamVR closed or crashed in play a hold still stepped the view and kept it in bf3vr.player.ini as "held with the headset on" (the review
+// of the keys' lane, 2026-11-25). lastBegunMs 0: no frame begun yet. A load's stall of a second or more counts as not focused too (that hold can't
+// step; held again after it, it can).
+constexpr int kSessionFocused = 5;  // XR_SESSION_STATE_FOCUSED (xr_runtime.cpp asserts it)
+constexpr unsigned long long kViewBegunMs = 1000;
+inline bool SessionFocused(int state, bool running, bool failed, unsigned long long nowMs, unsigned long long lastBegunMs) {
+    if (state != kSessionFocused || !running || failed || !lastBegunMs)
+        return false;
+    return nowMs <= lastBegunMs || nowMs - lastBegunMs < kViewBegunMs;
+}
+
+// The two keys' steps of one frame as the view's: +1 Page Up's, -1 Page Down's, 0 for neither and for both at once. Held together, both holds step at the
+// same frame, and the old line (Page Down's -5 whenever it stepped) kept Page Down's alone with Page Up's hold used up: a keyboard lying on both moved the
+// view 5 degrees narrower for good, the black at the edges back (the review of the keys' lane, 2026-11-25). Both at once now move nothing; each hold is
+// used up all the same (no step again until it's let go).
+inline int ViewKeysStep(bool upStep, bool downStep) {
+    return upStep == downStep ? 0 : upStep ? 1 : -1;
+}
+
+// ---- The right stick's click: a jump, the moment it's pressed with the soldier standing; held a recenter (input.cpp's Sync, once a frame) ----
+//
+// The user's design (2026-11-05): the click jumps, held it recenters the view with no jump, and a click with the stick pushed over is no jump (pushing
+// it down to crouch or go prone, or turning). Until 2026-11-26 the jump went as the click was let go, once it had stayed let go 50 ms, and only for a
+// click let go within 0.3 s with the stick under half pushed all through it: a quick click jumped 0.1 to 0.2 s after it went down, while A jumps the
+// moment it's pressed (the owner, in the headset: "the way it's fast when you press A to jump ... zero latency or delay. It should be like that with
+// the controllers too"). Now, with the soldier standing (ClickIn::standing: stance.h's Standing, on the game's own pose), the jump goes the frame the
+// click is first read down, as A's does, through the jump's own mapping (Space held kJumpPressMs):
+//   - the stick still at its middle: pushed under kJumpStillMost and moved since the frame before by under kJumpStillPerSecond's share of the frame (a
+//     click's own small wobble); pushed over (kJumpStickMost) now or the frame before, no jump (a crouch, prone or a turn held, or coming back);
+//   - the stick moving as the click goes down (a push or a flick beginning, or a click's bigger wobble): watched kJumpWatchMs (three frames at 72 Hz):
+//     past kJumpStickMost in them, no jump (a push or a flick under way: the slow push the user's design was made for, 2026-11-05); still again, the
+//     jump then; still moving at their end, decided as before 2026-11-26, as it's let go;
+//   - a fresh click: let go at least kRecenterSlipMs before. A thumb slipping off the click for a moment while it's held to recenter is the same hold:
+//     no second jump, and the recenter's wait goes on.
+// Crouched or prone (or on the way there, or the head's real crouch holding the game's crouch-and-hold), and in a cutscene's camera, the jump goes as
+// the click is let go, as before 2026-11-26: let go within kJumpClickMs, the stick under kJumpStickMost all through it, and stayed let go
+// kJumpSettleMs (pushed over meanwhile, none). The game's jump stands a crouched or prone soldier up (ProneToStandOnJump; from a crouch the same), so
+// a jump at the press stood him up at every recenter (the review of 32b5f2a): held to recenter there nothing is sent, as the user's design has it,
+// and a quick click still stands him up (the flick up does it at once). In a cutscene a quick click still answers a prompt that wants Space (the
+// cellar fight's JumpClimb, the interrogation's first), and held it recenters with no key sent.
+// So in play, standing, a click held to recenter hops once as it goes down (nothing at the press tells a jump from a hold's start), and the view
+// recenters once it has been held kRecenterHoldMs, 1 s (was 1.5; the owner: "maybe like 1 second or 2 seconds, preferably one"), once a hold, a slip of
+// the thumb under kRecenterSlipMs not starting the wait again. On a turning trackpad (the Vive's wands) only a click in its middle counts towards the
+// recenter, and the push is the trackpad's place as PadTurn reads it (xrprofiles.h: 0 in its middle, so a click there is still).
+constexpr unsigned long long kRecenterHoldMs = 1000, kRecenterSlipMs = 200, kJumpPressMs = 150;
+constexpr unsigned long long kJumpClickMs = 300, kJumpSettleMs = 50;  // the jump as it's let go: let go within this, then stayed let go this (f1552ad's)
+constexpr unsigned long long kJumpWatchMs = 42;                       // a stick moving as the click goes down: watched this long
+constexpr float kJumpStickMost = 0.5f;        // the stick pushed further than this at the click: a crouch, prone or a turn, no jump
+constexpr float kJumpStillMost = 0.3f;        // ... the jump at the press only with it pushed under this,
+constexpr float kJumpStillPerSecond = 3.6f;   // ... and moving under this (0.05 a 72 Hz frame; a slow push for prone is 4 to 10, a flick 20 to 40)
+constexpr float kJumpFrameMs = 13.9f;         // a frame's length when none is given (72 Hz)
+enum class ClickMode : uint8_t {
+    kNone = 0,   // no press under way
+    kWatch = 1,  // the stick moving as the click went down: watched
+    kLetGo = 2,  // decided as the click is let go
+    kDone = 3,   // decided (a jump, or none)
+};
+enum class ClickWhy : uint8_t {
+    kNone = 0,
+    kMoving = 1,       // the stick still moving when the watch ended
+    kNotStanding = 2,  // crouched or prone (the game's jump would stand him up)
+    kCutscene = 3,     // a cutscene's camera
+};
 struct ClickState {
-    unsigned long long clickAt = 0, letGoAt = 0;
-    float most = 0.0f;  // the stick's furthest push during the click (0-1)
-    bool wasHeld = false, waiting = false;
+    bool held = false;               // the click as last read
+    bool started = false;            // stepped once (a click held at the first read is no press: no jump)
+    bool letGoSeen = false;          // let go after a press at least once
+    unsigned long long letGoAt = 0;  // its last let-go (ms)
+    float lastPush = 0.0f;           // the stick's push as last read
+    unsigned long long holdSince = 0, holdSeenAt = 0;  // the recenter's hold: since when, and its last frame counted
+    bool recentered = false;                         // this hold has recentered
+    // The press under way: its jump decided at it, watched a moment, or as it's let go.
+    ClickMode mode = ClickMode::kNone;
+    ClickWhy why = ClickWhy::kNone;  // why it waits for its let-go
+    unsigned long long pressAt = 0;
+    float most = 0.0f;         // the stick's largest push from the frame before the press on (while it's held)
+    bool jumpWaiting = false;  // let go in time: the jump once it has stayed let go kJumpSettleMs
+};
+struct ClickIn {
+    unsigned long long nowMs = 0;
+    bool held = false;        // the click read down this frame
+    float push = 0.0f;        // the stick's push this frame (0-1; a turning trackpad's place as PadTurn reads it)
+    bool forRecenter = true;  // the held click counts towards a recenter (xrprofiles::HeldForRecenter: on a turning trackpad, only in its middle)
+    bool cutscene = false;    // a cutscene's camera (input::InCutscene)
+    bool standing = true;     // the soldier standing, nothing else asked of it (stance::Standing): false, the jump as the click's let go
+    float frameMs = 0.0f;     // this frame's length (the frames' display times apart; 0: kJumpFrameMs)
+};
+enum class ClickNo : uint8_t {
+    kNone = 0,
+    kPushed = 1,    // the stick pushed over: at the press or the frame before, while watched, or (decided as it's let go) while it was held or after
+    kSlip = 2,      // pressed again under kRecenterSlipMs after a let-go: the same hold
+    kHeldFrom = 4,  // held already at the first read
 };
 struct ClickOut {
-    bool jump = false;        // the jump now (Space held kJumpPress from now)
-    bool pushedOver = false;  // a short click let go with the stick pushed over: no jump (said)
-    float most = 0.0f;        // ... how far
+    bool jump = false;            // press the jump now (Space for kJumpPressMs)
+    bool recenter = false;        // recenter the view now
+    ClickNo no = ClickNo::kNone;  // a press that didn't jump, and why (said)
+    float push = 0.0f;            // ... the largest push it was refused at
+    ClickWhy late = ClickWhy::kNone;  // a jump decided after the press: kNone watched (still again), else as it was let go, and why
+    unsigned long long afterMs = 0;   // ... how long after the press
 };
-// held: the click as read now; stick: the right stick's push as last read (0-1); recenterDone: the click's hold has recentered the view.
-inline ClickOut StepClick(ClickState& s, unsigned long long now, bool held, float stick, bool recenterDone) {
-    ClickOut o;
-    if (held && !s.wasHeld) {
-        s.clickAt = now;
-        s.most = stick;
-        s.waiting = false;
-    } else if (held) {
-        s.most = std::fmax(s.most, stick);
-    } else if (s.wasHeld) {
+// The stick's push as the click takes it: not a number taken as pushed all the way (never a jump).
+inline float ClickPush(float push) {
+    return push == push ? (push < 0.0f ? 0.0f : push) : 1.0f;
+}
+inline ClickOut StepClick(ClickState& s, const ClickIn& in) {
+    ClickOut out;
+    const unsigned long long now = in.nowMs;
+    const float push = ClickPush(in.push);
+    const float frame = in.frameMs > 0.0f && in.frameMs == in.frameMs ? (in.frameMs < 4.0f ? 4.0f : in.frameMs > 30.0f ? 30.0f : in.frameMs) : kJumpFrameMs;
+    const float stillStep = kJumpStillPerSecond * frame / 1000.0f;  // (the most a still stick moves in this frame)
+    const float before = s.started ? s.lastPush : push;
+    const bool still = push < kJumpStillMost && std::fabs(push - before) < stillStep;
+    const auto waitFor = [&](ClickWhy why) {
+        s.mode = ClickMode::kLetGo;
+        s.why = why;
+    };
+    if (in.held && !s.held) {
+        s.jumpWaiting = false;  // (a jump waiting out its settle: this press is the same hold's, as f1552ad's rule had it)
+        if (!s.started) {
+            out.no = ClickNo::kHeldFrom;
+            s.mode = ClickMode::kDone;
+        } else if (s.letGoSeen && now >= s.letGoAt && now - s.letGoAt < kRecenterSlipMs) {
+            out.no = ClickNo::kSlip;  // (the press under way goes on: one decided stays so, one decided as it's let go waits for this let-go)
+        } else {
+            s.pressAt = now;
+            s.most = push > before ? push : before;
+            s.why = ClickWhy::kNone;
+            if (!(s.most < kJumpStickMost)) {
+                out.no = ClickNo::kPushed;
+                out.push = s.most;
+                s.mode = ClickMode::kDone;
+            } else if (in.cutscene) {
+                waitFor(ClickWhy::kCutscene);
+            } else if (!in.standing) {
+                waitFor(ClickWhy::kNotStanding);
+            } else if (still) {
+                out.jump = true;  // the frame it goes down, as A's
+                s.mode = ClickMode::kDone;
+            } else {
+                s.mode = ClickMode::kWatch;
+            }
+        }
+    } else if (s.mode == ClickMode::kWatch) {
+        // A moving stick's next frames, the click held or let go: over half, a push or a flick (no jump); still again, the jump; else as it's let go.
+        s.most = push > s.most ? push : s.most;
+        if (!(push < kJumpStickMost)) {
+            out.no = ClickNo::kPushed;
+            out.push = s.most;
+            s.mode = ClickMode::kDone;
+        } else if (in.cutscene) {
+            waitFor(ClickWhy::kCutscene);
+        } else if (!in.standing) {
+            waitFor(ClickWhy::kNotStanding);
+        } else if (still) {
+            out.jump = true;
+            out.afterMs = now >= s.pressAt ? now - s.pressAt : 0;
+            s.mode = ClickMode::kDone;
+        } else if (now < s.pressAt || now - s.pressAt >= kJumpWatchMs) {
+            waitFor(ClickWhy::kMoving);
+        }
+    } else if (s.mode == ClickMode::kLetGo && in.held) {
+        s.most = push > s.most ? push : s.most;
+    }
+    if (!in.held && s.held) {
         s.letGoAt = now;
-        s.waiting = now - s.clickAt < kJumpClick && s.most < kJumpStickMost && !recenterDone;
-        if (now - s.clickAt < kJumpClick && s.most >= kJumpStickMost) {
-            o.pushedOver = true;
-            o.most = s.most;
+        s.letGoSeen = true;
+        if (s.mode == ClickMode::kWatch)
+            waitFor(ClickWhy::kMoving);  // (let go while watched: as it's let go)
+        if (s.mode == ClickMode::kLetGo) {
+            // As before 2026-11-26: let go quickly, the stick under half pushed all through it, and not a hold that recentered.
+            const bool quick = now >= s.pressAt && now - s.pressAt < kJumpClickMs;
+            s.jumpWaiting = quick && s.most < kJumpStickMost && !s.recentered;
+            if (quick && !(s.most < kJumpStickMost)) {
+                out.no = ClickNo::kPushed;
+                out.push = s.most;
+            }
+            if (!s.jumpWaiting)
+                s.mode = ClickMode::kDone;
         }
     }
-    if (s.waiting && !held && now - s.letGoAt >= kJumpSettle) {
-        s.waiting = false;
-        o.jump = true;
+    if (s.jumpWaiting && !in.held) {
+        if (!(push < kJumpStickMost)) {
+            s.jumpWaiting = false;  // (pushed over before it went: a crouch, prone or a turn under way)
+            s.mode = ClickMode::kDone;
+            out.no = ClickNo::kPushed;
+            out.push = push;
+        } else if (now < s.letGoAt || now - s.letGoAt >= kJumpSettleMs) {
+            s.jumpWaiting = false;
+            s.mode = ClickMode::kDone;
+            out.jump = true;
+            out.late = s.why == ClickWhy::kNone ? ClickWhy::kMoving : s.why;
+            out.afterMs = now >= s.pressAt ? now - s.pressAt : 0;
+        }
     }
-    s.wasHeld = held;
-    return o;
+    // The recenter: held kRecenterHoldMs, a slip under kRecenterSlipMs not starting it again, once a hold.
+    const bool holding = in.held && in.forRecenter;
+    if (holding)
+        s.holdSeenAt = now;
+    if (!holding && (now < s.holdSeenAt || now - s.holdSeenAt > kRecenterSlipMs)) {
+        s.holdSince = 0;
+        s.recentered = false;
+    } else if (holding && !s.holdSince) {
+        s.holdSince = now;
+    } else if (holding && s.holdSince && !s.recentered && now >= s.holdSince && now - s.holdSince >= kRecenterHoldMs) {
+        s.recentered = true;
+        out.recenter = true;
+    }
+    s.held = in.held;
+    s.lastPush = push;
+    s.started = true;
+    return out;
 }
 
 // ---- The left stick into the game (input.cpp's Sync, each frame the controllers are read) ----
