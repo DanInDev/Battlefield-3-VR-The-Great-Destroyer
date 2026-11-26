@@ -26,6 +26,7 @@ struct Frame {
                             // (qtelist::ProperKeys): E and Space go down as the quick-time actions' own keys, the rest as play's (input.cpp's QteLogical)
     unsigned gates = 0;     // a fight's prompt up: the keys of all its gates read open, right or wrong (unclear: whether another action's is open)
     int fights = 0;         // fist fights read this frame (attached, their gates read): qte::FightStep holds a fight's run between its prompts by it
+    int live = 0;           // buses with quick-time triggers live this frame (a fist fight's six from its Start, a single's: qtefight's Frame::live)
     // Not quick-time keys: a climb on the stick and two of the game's own input, for input.cpp's left stick and its lines.
     uint32_t climb = 0;       // a live trigger reads the game's Throttle (qtelist::Climb: a climb on the forward push): its entity; 0 none
     float throttle = 0.0f;    // the game's Throttle (the forward push) as its input state shows it (throttleRead: read)

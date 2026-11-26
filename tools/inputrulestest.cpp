@@ -41,33 +41,36 @@
 //      a slow push begins (0.06 to 0.24 a frame) no jump, as before (32b5f2a jumped at 0.06 and 0.1); a click's own wobble of 0.1 to 0.4 in its frame
 //      a jump within kJumpWatchMs (32b5f2a: none from 0.26); at 120 Hz the stillness by the frame's length (the slow push no jump, a still click at
 //      once); pushed over while a let-go's jump waits out its 50 ms, none
+//  11  the use key tapped for a free hand's click (UseTapRefused, input.cpp's TapInteract: the grip as the interact button, the owner at Swordbreaker's
+//      truck, 2026-11-26): with bf3 in front, on foot, a key for use, nothing holding it: tapped kUseTapMs; never with bf3 behind, in a gun's seat, no key,
+//      Y holding it, or the last tap held or let go under kUseTapGapMs; each refusal's words; input.cpp's TapInteract by this rule, word for word
 // The prompts' lane (2026-11-25):
-//  11  the left stick into the game (GameMove): in play bit for bit the code it replaced; a climb on the stick (the game reads its Throttle): forward
+//  12  the left stick into the game (GameMove): in play bit for bit the code it replaced; a climb on the stick (the game reads its Throttle): forward
 //      whole whatever way the head looks (play's turn would climb nothing aside, down looking back), the head walking nothing, half, back, the dead
 //      zone; not a number
-//  12  the prompts a hand doesn't use (usepoint.h): each kind of the campaign's answered by name (jump, right trigger, the stick's prone and crouch with
+//  13  the prompts a hand doesn't use (usepoint.h): each kind of the campaign's answered by name (jump, right trigger, the stick's prone and crouch with
 //      Left Ctrl, zoom's tips, console prompts, holds and far prompts on E); a prompt on the crouch-and-hold up or not; the game's numbers
 // The recheck of 76a4ba2 (2026-11-25), each failing without its fix:
-//  13  the VR session lost for good by its calls' results (XrLost, NoteResult): XR_ERROR_SESSION_LOST and XR_ERROR_INSTANCE_LOST lost, every other
+//  14  the VR session lost for good by its calls' results (XrLost, NoteResult): XR_ERROR_SESSION_LOST and XR_ERROR_INSTANCE_LOST lost, every other
 //      result able to come back; once lost, for good; xr_runtime.cpp's RenderFrame and input.cpp's Sync keep the results, every let-go told so (word
 //      for word, run from the project's folder)
-//  14  every key the mod has down, let go as bf3 ends or crashes (src/heldkeys.h): the record of SendKey's sends by the key that went, a player's
+//  15  every key the mod has down, let go as bf3 ends or crashes (src/heldkeys.h): the record of SendKey's sends by the key that went, a player's
 //      own (refused presses and releases, two of the mod's keys on one key, an extended key); a crash's let-go of every key down with a player's keys,
 //      each once (the old one let go of the default Left Ctrl and X or Z alone); the injector's let-go of every one of the mod's default keys (it had
 //      ten); input.cpp's SendKey and LetGoAtExit, dllmain.cpp's crash filter (after the guards' skips, before any hand-on) and the injector's (word
 //      for word)
 // The check of d4ec848 (2026-11-26), each failing without its fix:
-//      12d hands.cpp's line for a prompt that isn't a hand's holds the longest answer whole (the Clutch's was cut short at 256)
-//      13d the session stopped (a runtime that stops it as the headset comes off), then the VR runtime dead with no event: xrPollEvent's
+//      13d hands.cpp's line for a prompt that isn't a hand's holds the longest answer whole (the Clutch's was cut short at 256)
+//      14d the session stopped (a runtime that stops it as the headset comes off), then the VR runtime dead with no event: xrPollEvent's
 //      XR_ERROR_INSTANCE_LOST, the one call left, lets the crouch-and-hold go (thrown away, Left Ctrl stayed down with bf3 in front); PollEvents'
 //      and OnPresent's lines
-//      14d LetGoAtExit shuts the mod's presses first (a crash's other threads pressing again), the crash filter hands on by HandOn alone (the keys back
+//      15d LetGoAtExit shuts the mod's presses first (a crash's other threads pressing again), the crash filter hands on by HandOn alone (the keys back
 //      for a crash the game plays on from)
-//      14e a key's release Windows refused (Task Manager in front) sent again alone once a second till it goes, never while the mod holds the key
+//      15e a key's release Windows refused (Task Manager in front) sent again alone once a second till it goes, never while the mod holds the key
 //      again (Left Ctrl stayed down in every window till bf3's end); KeepKeysUp's lines
-//      14f the injector's let-go: every key its copy of the mod's record had down too (a player's own, the extended ones), each stuck key let go again
+//      15f the injector's let-go: every key its copy of the mod's record had down too (a player's own, the extended ones), each stuck key let go again
 //      four times a second for a minute at most, not Left Ctrl alone (a kill from Task Manager left Left Shift, W and the player's keys down); its lines
-// Usage: inputrulestest (from the project's folder, for rows 9k, 12d, 13c, 13d, 14d, 14e, 14f)
+// Usage: inputrulestest (from the project's folder, for rows 9k, 11c, 13d, 14c, 14d, 15d, 15e, 15f)
 // The exit code is the number of failed checks.
 
 #include <windows.h>
@@ -1660,7 +1663,78 @@ void RowViewKeys() {
     }
 }
 
-// ---- 11: the left stick into the game, a climb on it (GameMove) ----
+// 10: the use key tapped for a free hand's click (inputrules::UseTapRefused, input.cpp's TapInteract).
+void RowUseTap() {
+    using inputrules::UseTapIn;
+    using inputrules::UseTapNo;
+    using inputrules::UseTapRefused;
+    // 11a: each refusal alone; all clear: tapped. The order: bf3 behind first, then a gun's seat, no key, a tap held, Y holding it.
+    {
+        UseTapIn clear;
+        clear.front = true, clear.nowMs = 100000;
+        const auto with = [&](auto edit) {
+            UseTapIn in = clear;
+            edit(in);
+            return UseTapRefused(in);
+        };
+        const bool each = UseTapRefused(clear) == UseTapNo::kNone && with([](UseTapIn& in) { in.front = false, in.seated = true; }) == UseTapNo::kNotInFront &&
+                          with([](UseTapIn& in) { in.seated = true, in.haveKey = false; }) == UseTapNo::kSeat &&
+                          with([](UseTapIn& in) { in.haveKey = false, in.useDown = true; }) == UseTapNo::kNoKey &&
+                          with([](UseTapIn& in) { in.tapUntilMs = in.nowMs + 50, in.useDown = true; }) == UseTapNo::kTapHeld &&
+                          with([](UseTapIn& in) { in.useDown = true; }) == UseTapNo::kKeyDown && UseTapRefused(UseTapIn{}) == UseTapNo::kNotInFront;
+        bool words = true;
+        for (int n = 0; n <= static_cast<int>(UseTapNo::kTapHeld); ++n)
+            words = words && std::strlen(inputrules::UseTapWord(static_cast<UseTapNo>(n))) > 0;
+        Report("11a", "the use key's tap: each refusal alone and its order; all clear tapped; every refusal's words", each && words, "each %d, words %d", each, words);
+    }
+    // 11b: one tap a click, a new press each: a tap held 200 ms (kUseTapMs) refuses another till 60 ms after it ends (the game reads its keys at 30 Hz: a
+    // press then would be the old one's), then taps; the clock going back before a tap's end: refused till it's past again; no tap yet (0): tapped.
+    {
+        UseTapIn in;
+        in.front = true;
+        const unsigned long long t0 = 200000, end = t0 + inputrules::kUseTapMs;
+        in.tapUntilMs = end;
+        int refusedFrom = -1, tappedAt = -1;
+        for (unsigned long long t = t0; t < t0 + 600; t += 14) {
+            in.nowMs = t;
+            const UseTapNo n = UseTapRefused(in);
+            if (n == UseTapNo::kTapHeld && refusedFrom < 0)
+                refusedFrom = static_cast<int>(t - t0);
+            if (n == UseTapNo::kNone && tappedAt < 0)
+                tappedAt = static_cast<int>(t - t0);
+        }
+        in.nowMs = end + 34;  // (let go a game tick ago, 30 Hz: its press would be no new one)
+        const bool oneTick = UseTapRefused(in) == UseTapNo::kTapHeld;
+        in.nowMs = t0 - 5000;  // (the clock behind the tap's end)
+        const bool back = UseTapRefused(in) == UseTapNo::kTapHeld;
+        in.tapUntilMs = 0, in.nowMs = 5;
+        const bool first = UseTapRefused(in) == UseTapNo::kNone;
+        const int gap = static_cast<int>(inputrules::kUseTapMs + inputrules::kUseTapGapMs);
+        Report("11b", "one tap a click: another refused while one's held and 60 ms after (a game tick after its end too), then tapped; the clock going back; "
+                      "the first tap",
+               refusedFrom == 0 && tappedAt >= gap && tappedAt < gap + 14 && gap >= 260 && oneTick && back && first,
+               "refused from %d ms, tapped again at %d ms (%d-%d, 260 at least); a tick after its end refused %d; back %d; first %d", refusedFrom, tappedAt, gap,
+               gap + 13, oneTick, back, first);
+    }
+    // 11c: input.cpp's TapInteract by this rule, word for word (no test compiles input.cpp).
+    {
+        std::string input = ReadText("src\\input.cpp");
+        input.erase(std::remove(input.begin(), input.end(), '\r'), input.end());
+        const char* const lines[] = {
+            "    in.front = GameHasFocus();\n    in.seated = mountseat::Seated();\n    in.haveKey = k.dik != 0;\n    for (const Mapping& m : g_buttons)\n"
+            "        if (m.action == &g_use && m.down)\n            in.useDown = true;\n    in.nowMs = now;\n    in.tapUntilMs = g_useTapUntil;\n"
+            "    const inputrules::UseTapNo no = inputrules::UseTapRefused(in);",
+            "    g_useTapUntil = now + inputrules::kUseTapMs;\n    g_useTapByClick = true;",
+        };
+        int found = 0;
+        for (const char* l : lines)
+            found += input.find(l) != std::string::npos;
+        Report("11c", "input.cpp's TapInteract by UseTapRefused, word for word", !input.empty() && found == static_cast<int>(std::size(lines)), "%d of %d lines%s", found,
+               static_cast<int>(std::size(lines)), input.empty() ? " (src\\input.cpp not read: run from the project's folder)" : "");
+    }
+}
+
+// ---- 12: the left stick into the game, a climb on it (GameMove) ----
 
 // input.cpp's Sync as it was before 2026-11-25 (git 85d59d2): the stick turned by the head's angle, its dead zone and scale, the player's stick and W/A/S/D.
 struct OldMove {
@@ -1690,7 +1764,7 @@ void RowMove() {
                     differ += o.mx != n.x || o.my != n.y || o.gameX != n.gameX || o.gameY != n.gameY || o.playerStick != n.player || n.stickBusy != n.player ||
                               n.followMay != !n.player;
                 }
-        Report("11a", "in play GameMove is the code it replaced, bit for bit: the stick turned by the head's angle, its dead zone and scale, the head's walk",
+        Report("12a", "in play GameMove is the code it replaced, bit for bit: the stick turned by the head's angle, its dead zone and scale, the head's walk",
                differ == 0, "%d of %d cases differ", differ, cases);
     }
     {
@@ -1705,7 +1779,7 @@ void RowMove() {
             playY[i] = p.gameY;
             keysW[i] = c.y > 0.5f ? 1.0f : 0.0f;  // (W, when the game isn't reading the pad: input.cpp's want[0])
         }
-        Report("11b", "a climb: the stick forward with the head 90 degrees left, right and back goes in forward whole (the pad's stick, and W); in play the same "
+        Report("12b", "a climb: the stick forward with the head 90 degrees left, right and back goes in forward whole (the pad's stick, and W); in play the same "
                       "push walks where the head faces (forward 0, 0, -1: no climb, or down)",
                climbY[0] == 1.0f && climbY[1] == 1.0f && climbY[2] == 1.0f && keysW[0] == 1.0f && keysW[1] == 1.0f && keysW[2] == 1.0f &&
                    std::fabs(playY[0]) < 1e-6f && std::fabs(playY[1]) < 1e-6f && std::fabs(playY[2] + 1.0f) < 1e-6f,
@@ -1717,7 +1791,7 @@ void RowMove() {
         const inputrules::MoveOut idle = inputrules::GameMove(0.0f, 0.0f, 1.0f, true), half = inputrules::GameMove(0.0f, 0.575f, 2.0f, true),
                                   back = inputrules::GameMove(0.0f, -1.0f, 0.4f, true), dead = inputrules::GameMove(0.05f, 0.1f, 0.0f, true);
         const inputrules::MoveOut playIdle = inputrules::GameMove(0.0f, 0.0f, 1.0f, false);
-        Report("11c", "a climb's stick idle: the head walks nothing; pushed half: half; back: down; in the dead zone: nothing. In play, idle: the head may walk",
+        Report("12c", "a climb's stick idle: the head walks nothing; pushed half: half; back: down; in the dead zone: nothing. In play, idle: the head may walk",
                idle.stickBusy && !idle.followMay && !idle.player && idle.gameY == 0.0f && std::fabs(half.gameY - 0.5f) < 1e-6f && back.gameY == -1.0f &&
                    dead.gameX == 0.0f && dead.gameY == 0.0f && !dead.player && !playIdle.stickBusy && playIdle.followMay,
                "idle busy %d follow %d; half %.3f; back %.2f; dead %.2f %.2f; play idle busy %d follow %d", idle.stickBusy, idle.followMay, half.gameY, back.gameY,
@@ -1726,12 +1800,12 @@ void RowMove() {
     {
         // Not a number: the stick taken as left alone; the turn as none.
         const inputrules::MoveOut a = inputrules::GameMove(kNaN, 0.5f, 0.3f, false), b = inputrules::GameMove(0.0f, 1.0f, kNaN, false);
-        Report("11d", "not a number: a stick so is left alone; a turn so is none", !a.player && a.gameX == 0.0f && a.gameY == 0.0f && b.gameY == 1.0f && b.gameX == 0.0f,
+        Report("12d", "not a number: a stick so is left alone; a turn so is none", !a.player && a.gameX == 0.0f && a.gameY == 0.0f && b.gameY == 1.0f && b.gameX == 0.0f,
                "stick: player %d %.2f %.2f; turn: %.2f %.2f", a.player, a.gameX, a.gameY, b.gameX, b.gameY);
     }
 }
 
-// ---- 12: the prompts a hand doesn't use, each kind's answer (usepoint.h's NotHandAnswer, ClutchPrompt) ----
+// ---- 13: the prompts a hand doesn't use, each kind's answer (usepoint.h's NotHandAnswer, ClutchPrompt) ----
 
 std::string ReadSource(const char* path);
 
@@ -1772,7 +1846,7 @@ void RowPrompts() {
             std::snprintf(bad, sizeof(bad), "%s: \"%s\"", p.prompt, a ? a : "(none)");
     }
     const int total = static_cast<int>(sizeof(kLive) / sizeof(kLive[0]));
-    Report("12a", "each kind of prompt a hand doesn't use answered from the controllers, its words naming it (the jump, the right trigger, the stick's prone and "
+    Report("13a", "each kind of prompt a hand doesn't use answered from the controllers, its words naming it (the jump, the right trigger, the stick's prone and "
                   "crouch with Left Ctrl, zoom's tips, console prompts, holds and far prompts on E and R past the hands' reach, 5 m or 3 m by \"usereach 1\")",
            named == total && std::strstr(usepoint::NotHandAnswer(99, 0.0f, 1.0f), "no controller") && usepoint::kMostRadius == 5.0f &&
                usepoint::kReachMostRadius == 3.0f,
@@ -1783,17 +1857,17 @@ void RowPrompts() {
     const bool flag = usepoint::ClutchPrompt(usepoint::kActionClutch, usepoint::kFlagKind, true, 1, 0);
     const bool others = usepoint::ClutchPrompt(usepoint::kActionChangePose, 0, true, 1, 0) || usepoint::ClutchPrompt(usepoint::kActionProne, 0, true, 1, 0) ||
                         usepoint::ClutchPrompt(usepoint::kActionInteract, 0, true, 1, 0);
-    Report("12b", "a prompt on the crouch-and-hold up: on and not used up (or unlimited); used up, off, a flag, another key: not",
+    Report("13b", "a prompt on the crouch-and-hold up: on and not used up (or unlimited); used up, off, a flag, another key: not",
            on && unlimited && !used && !off && !flag && !others, "on %d, unlimited %d; used %d, off %d, flag %d, others %d", on, unlimited, used, off, flag, others);
     // The game's own numbers (its type info in build\bf3_mem.exe): the ones the mod's readers already go by agree.
-    Report("12c", "the game's numbers for the keys a prompt names agree with the readers' (Throttle 0, Fire 7, Zoom 11, Jump 12, ChangePose 13, Prone 14, "
+    Report("13c", "the game's numbers for the keys a prompt names agree with the readers' (Throttle 0, Fire 7, Zoom 11, Jump 12, ChangePose 13, Prone 14, "
                   "Reload 15, Interact 35, Clutch 42)",
            usepoint::kActionThrottle == 0 && usepoint::kActionFire == 7 && usepoint::kActionZoom == 11 && usepoint::kActionJump == 12 &&
                usepoint::kActionChangePose == 13 && usepoint::kActionProne == 14 && usepoint::kActionReload == 15 && usepoint::kActionInteract == 35 &&
                usepoint::kActionClutch == 42,
            "%d %d %d %d %d %d %d %d %d", usepoint::kActionThrottle, usepoint::kActionFire, usepoint::kActionZoom, usepoint::kActionJump,
            usepoint::kActionChangePose, usepoint::kActionProne, usepoint::kActionReload, usepoint::kActionInteract, usepoint::kActionClutch);
-    // 12d (the check of d4ec848, finding D): hands.cpp's line for a prompt that isn't a hand's holds the longest answer whole: its buffer (notHand)
+    // 13d (the check of d4ec848, finding D): hands.cpp's line for a prompt that isn't a hand's holds the longest answer whole: its buffer (notHand)
     // against its words before the answer (the reach's number in them) and the longest of NotHandAnswer's answers, every action, both rules, a hold or
     // none, near or far. The Clutch's, 176 characters, was cut short at 256 ("...lets i"). Read from the project's folder.
     {
@@ -1815,7 +1889,7 @@ void RowPrompts() {
             if (const size_t number = words.find("%.0f"); number != std::string::npos)
                 words.replace(number, 4, "5");
         }
-        Report("12d", "hands.cpp's line for a prompt not a hand's holds the longest answer whole (the Clutch's was cut short at 256)",
+        Report("13d", "hands.cpp's line for a prompt not a hand's holds the longest answer whole (the Clutch's was cut short at 256)",
                size > 0 && !words.empty() && words.size() + longest + 1 <= static_cast<size_t>(size),
                "%s; the buffer %d, its words before the answer %d and the longest answer %d: %d with the end",
                hands.empty() ? "src\\hands.cpp not read (run from the project's folder)" : "src\\hands.cpp read", size, static_cast<int>(words.size()),
@@ -1843,10 +1917,10 @@ int Occurrences(const std::string& text, const char* what) {
     return n;
 }
 
-// ---- 13: the VR session lost for good by its calls' results (inputrules.h's XrLost, NoteResult), where xr_runtime.cpp and input.cpp take them ----
+// ---- 14: the VR session lost for good by its calls' results (inputrules.h's XrLost, NoteResult), where xr_runtime.cpp and input.cpp take them ----
 
 void RowSessionLoss() {
-    // 13a: XR_ERROR_SESSION_LOST (-17) and XR_ERROR_INSTANCE_LOST (-13) are the session lost for good; every other result one able to come back:
+    // 14a: XR_ERROR_SESSION_LOST (-17) and XR_ERROR_INSTANCE_LOST (-13) are the session lost for good; every other result one able to come back:
     // success, a timeout, the loss pending (its event's), the headset off (XR_SESSION_NOT_FOCUSED), a frame discarded, a validation's or a runtime's
     // failure, a handle not valid, the session running or not running.
     {
@@ -1868,11 +1942,11 @@ void RowSessionLoss() {
             else
                 std::snprintf(wrong + std::strlen(wrong), sizeof(wrong) - std::strlen(wrong), " %d lost", r);
         }
-        Report("13a", "XR_ERROR_SESSION_LOST and XR_ERROR_INSTANCE_LOST: the session lost for good; success, a timeout, the loss pending, the headset off "
+        Report("14a", "XR_ERROR_SESSION_LOST and XR_ERROR_INSTANCE_LOST: the session lost for good; success, a timeout, the loss pending, the headset off "
                       "(XR_SESSION_NOT_FOCUSED), a frame discarded, a runtime's failure, a handle not valid, the session not running: able to come back",
                right == total && inputrules::kXrSessionLost == -17 && inputrules::kXrInstanceLost == -13, "%d of %d right%s", right, total, wrong);
     }
-    // 13b: once a result says so, lost for good: the headset off and success after it leave it lost; the results of a session able to come back before
+    // 14b: once a result says so, lost for good: the headset off and success after it leave it lost; the results of a session able to come back before
     // it, not lost; either loss alone.
     {
         inputrules::SessionLoss a;
@@ -1881,17 +1955,17 @@ void RowSessionLoss() {
         const bool after = inputrules::NoteResult(a, 8) && inputrules::NoteResult(a, 0) && a.lost;
         inputrules::SessionLoss b;
         const bool instance = inputrules::NoteResult(b, -13) && inputrules::NoteResult(b, 0);
-        Report("13b", "lost for good once a result says so (the headset off and success after it leave it lost); not before; the instance's loss the same",
+        Report("14b", "lost for good once a result says so (the headset off and success after it leave it lost); not before; the instance's loss the same",
                !before && at && after && instance, "before %d (wanted 0), at the loss %d, after it %d, the instance's %d", before, at, after, instance);
     }
-    // 13c: where they're taken in (word for word: no test compiles them): xr_runtime.cpp's RenderFrame keeps xrWaitFrame's and xrBeginFrame's results
+    // 14c: where they're taken in (word for word: no test compiles them): xr_runtime.cpp's RenderFrame keeps xrWaitFrame's and xrBeginFrame's results
     // (the begin only after a wait that went, as before), notes a failed one, and every let-go there is told SessionLost() (the loss event or a
     // result), never g_failed alone; openxr.h's numbers checked against inputrules.h's; input.cpp's Sync keeps xrSyncActions' result and notes it,
     // its frames out of focus and LetGo keep the stick's crouch-and-hold only while no result said lost (they passed false, and LetGo g_failed alone).
     {
         const std::string xr = ReadSource("src\\xr_runtime.cpp"), input = ReadSource("src\\input.cpp");
         if (xr.empty() || input.empty()) {
-            Report("13c", "xr_runtime.cpp's and input.cpp's lines (run from the project's folder)", false, "src\\xr_runtime.cpp or src\\input.cpp not read");
+            Report("14c", "xr_runtime.cpp's and input.cpp's lines (run from the project's folder)", false, "src\\xr_runtime.cpp or src\\input.cpp not read");
         } else {
             const bool render = xr.find("    XrResult result = xrWaitFrame(g_session, &waitInfo, &frame);\n"
                                         "    const char* call = \"xrWaitFrame\";\n"
@@ -1912,7 +1986,7 @@ void RowSessionLoss() {
             const bool away = input.find("stance::KeepClutch(g_stanceState, GameHasFocus(), g_xrLoss.lost)") != std::string::npos &&
                               input.find("    ReleaseAll(stance::KeepClutch(g_stanceState, GameHasFocus(), lost || g_xrLoss.lost));\n") != std::string::npos &&
                               Occurrences(input, "stance::KeepClutch(g_stanceState, GameHasFocus(), false)") == 0;
-            Report("13c", "xr_runtime.cpp keeps xrWaitFrame's and xrBeginFrame's results and tells every let-go SessionLost() (never g_failed alone), "
+            Report("14c", "xr_runtime.cpp keeps xrWaitFrame's and xrBeginFrame's results and tells every let-go SessionLost() (never g_failed alone), "
                           "openxr.h's numbers checked; input.cpp keeps xrSyncActions' and keeps the crouch-and-hold only while none said lost",
                    render && toldLost == 3 && toldFailed == 0 && lostIs && numbers && sync && away,
                    "RenderFrame's results kept and noted %d; let-gos told SessionLost() %d (wanted 3), g_failed alone %d (wanted 0); SessionLost() the event "
@@ -1920,7 +1994,7 @@ void RowSessionLoss() {
                    render, toldLost, toldFailed, lostIs, numbers, sync, away);
         }
     }
-    // 13d (the check of d4ec848, finding A): the session stopped (a runtime that stops it as the headset comes off: neither RenderFrame nor Sync runs,
+    // 14d (the check of d4ec848, finding A): the session stopped (a runtime that stops it as the headset comes off: neither RenderFrame nor Sync runs,
     // every frame's let-go is OnPresent's), then the VR runtime dead with no event: xrPollEvent, the one call left, returns XR_ERROR_INSTANCE_LOST every
     // frame. Its result was thrown away (the loop's condition alone), SessionLost() stayed false, and the crouch-and-hold kept Left Ctrl down with bf3 in
     // front. The stopped session's frames as OnPresent runs them (xrPollEvent's result noted, then LetGo(SessionLost()): stance::KeepClutch with bf3 in
@@ -1958,7 +2032,7 @@ void RowSessionLoss() {
             present = xr.find("    PollEvents();\n    if (g_running)\n        RenderFrame(swap);\n    else\n        input::LetGo(SessionLost());\n") !=
                       std::string::npos;
         }
-        Report("13d", "the session stopped, then the VR runtime dead with no event: xrPollEvent's XR_ERROR_INSTANCE_LOST lets the crouch-and-hold go at once "
+        Report("14d", "the session stopped, then the VR runtime dead with no event: xrPollEvent's XR_ERROR_INSTANCE_LOST lets the crouch-and-hold go at once "
                       "(thrown away, it kept Left Ctrl down); XR_EVENT_UNAVAILABLE keeps it; PollEvents notes the loop's last result, OnPresent before the let-go",
                rule && keeps && after && once && present,
                "%s; kept with the runtime alive %d of 200 (wanted 200), dead: noted %d (wanted 0), thrown away %d (before: 200); PollEvents keeps the result "
@@ -1968,7 +2042,7 @@ void RowSessionLoss() {
     }
 }
 
-// ---- 14: every key the mod has down, let go as bf3 ends or crashes (heldkeys.h), where input.cpp, dllmain.cpp and the injector do it ----
+// ---- 15: every key the mod has down, let go as bf3 ends or crashes (heldkeys.h), where input.cpp, dllmain.cpp and the injector do it ----
 
 // The keys a record has down, as their key codes ("1D 9D": Left Ctrl, the right Ctrl).
 std::string KeysOf(const heldkeys::Down& d) {
@@ -1982,7 +2056,7 @@ std::string KeysOf(const heldkeys::Down& d) {
 }
 
 void RowHeldKeys() {
-    // 14a: the record (Note), by the key that went: a press that went is down, one Windows refused isn't; a release that went lets it go, one refused
+    // 15a: the record (Note), by the key that went: a press that went is down, one Windows refused isn't; a release that went lets it go, one refused
     // leaves it down (let go again at the end); two of the mod's keys on one key share Windows' one state (one release lets it go); an extended key
     // (the right Ctrl, 0x9D) its own, apart from Left Ctrl (0x1D); no key (0) and a code past 255 change nothing.
     {
@@ -2000,11 +2074,11 @@ void RowHeldKeys() {
         heldkeys::Note(d, 0, true, true);
         heldkeys::Note(d, 300, true, true);
         const std::string keys = KeysOf(d);
-        Report("14a", "the record by the key that went: a press that went down, one refused not; a release that went up, one refused still down; two of "
+        Report("15a", "the record by the key that went: a press that went down, one refused not; a release that went up, one refused still down; two of "
                       "the mod's keys on one key one state; the right Ctrl apart from the left; no key and a code past 255 nothing",
                keys == "11 1D 9D", "down: %s (wanted 11 1D 9D: W, Left Ctrl's refused release, the right Ctrl)", keys.c_str());
     }
-    // 14b: a crash in Uprising's patrol area with a player's own keys (crouch-and-hold moved to C, prone to the right Ctrl), the record as SendKey leaves
+    // 15b: a crash in Uprising's patrol area with a player's own keys (crouch-and-hold moved to C, prone to the right Ctrl), the record as SendKey leaves
     // it: C for the stick's crouch-and-hold, W walking, R held for the game's reload, the pick's 1, a quick-time F, Left Shift's sprint and the stick's
     // prone on the right Ctrl, each sent down; what LetGoAtExit lets go of: all seven, each once, nothing else, the right Ctrl as an extended key
     // (keybind.h's ScanOf 0x1D with the extended flag). The old LetGoAtExit let go of the crouch mapping's Left Ctrl (by its default key, not the
@@ -2021,12 +2095,12 @@ void RowHeldKeys() {
             extended += keybind::Extended(dik) && keybind::ScanOf(dik) == 0x1D;
         });
         const std::string keys = KeysOf(d);
-        Report("14b", "a crash with a player's keys down (C, W, R, the pick's 1, a quick-time F, Left Shift, the right Ctrl): all seven let go, each once, "
+        Report("15b", "a crash with a player's keys down (C, W, R, the pick's 1, a quick-time F, Left Shift, the right Ctrl): all seven let go, each once, "
                       "the right Ctrl extended (the old LetGoAtExit's: the default Left Ctrl and X alone)",
                keys == "02 11 13 21 2A 2E 9D" && calls == 7 && extended == 1,
                "let go: %s (wanted 02 11 13 21 2A 2E 9D), %d calls (wanted 7), the right Ctrl extended %d (wanted 1)", keys.c_str(), calls, extended);
     }
-    // 14c: the injector's let-go after a kill (nothing of the mod's runs then): every one of the mod's keys as the game has it by default (keybind.h's
+    // 15c: the injector's let-go after a kill (nothing of the mod's runs then): every one of the mod's keys as the game has it by default (keybind.h's
     // kKeys), the ten it had and the six it lacked (the picks' 1 2 4, F, X, Z) among them, none an extended key (its KeyUp sends none).
     {
         const uint8_t had[] = {0x11, 0x1E, 0x1F, 0x20, 0x39, 0x1D, 0x13, 0x12, 0x2A, 0x22}, lacked[] = {0x02, 0x03, 0x05, 0x21, 0x2D, 0x2C};
@@ -2043,12 +2117,12 @@ void RowHeldKeys() {
             found += listed(w);
         for (const keybind::KeyInfo& k : keybind::kKeys)
             extended += keybind::Extended(k.dik);
-        Report("14c", "the injector's let-go: every one of the mod's keys by its default (keybind.h's kKeys), the ten it had and the picks' 1 2 4, F, X "
+        Report("15c", "the injector's let-go: every one of the mod's keys by its default (keybind.h's kKeys), the ten it had and the picks' 1 2 4, F, X "
                       "and Z it lacked; none extended",
                found == 16 && extended == 0 && keybind::kKeyCount == 19, "found %d of 16; extended %d (wanted 0); the mod's keys %d", found, extended,
                static_cast<int>(keybind::kKeyCount));
     }
-    // 14d: where it's done (word for word): input.cpp's SendKey notes every send in the record by the key that went (NoteKey: the record, the
+    // 15d: where it's done (word for word): input.cpp's SendKey notes every send in the record by the key that went (NoteKey: the record, the
     // injector's copy with it), and the only keyboard sends are SendKey's, the owed releases' (KeepKeysUp) and LetGoAtExit's; LetGoAtExit shuts the
     // presses first (nothing of the mod's goes down after it: a crash's other threads ran on and a key pressed again stayed down), then lets go of every
     // key in the record, each by its scan code and extended flag, and each mouse button down or whose release was refused (not the crouch mapping's and
@@ -2058,7 +2132,7 @@ void RowHeldKeys() {
     {
         const std::string input = ReadSource("src\\input.cpp"), dll = ReadSource("src\\dllmain.cpp");
         if (input.empty() || dll.empty()) {
-            Report("14d", "input.cpp's and dllmain.cpp's lines (run from the project's folder)", false, "a source not read");
+            Report("15d", "input.cpp's and dllmain.cpp's lines (run from the project's folder)", false, "a source not read");
         } else {
             const auto body = [](const std::string& text, const char* head) {  // (a function from its head to its closing line's end of line)
                 const size_t at = text.find(head);
@@ -2097,7 +2171,7 @@ void RowHeldKeys() {
                                              "    if (verdict == EXCEPTION_CONTINUE_EXECUTION)\n        input::KeysBack();\n    return verdict;\n") != std::string::npos &&
                                dll.find("LONG HandOn(EXCEPTION_POINTERS* info) {\n") < dll.find("LONG WINAPI OnCrash(EXCEPTION_POINTERS* info) {\n");
             const bool detach = dll.find("    if (reason == DLL_PROCESS_DETACH)\n        input::LetGoAtExit();\n") != std::string::npos;
-            Report("14d", "input.cpp's SendKey notes every send by the key that went, into the injector's copy too (the keyboard's sends SendKey's, the owed "
+            Report("15d", "input.cpp's SendKey notes every send by the key that went, into the injector's copy too (the keyboard's sends SendKey's, the owed "
                           "releases' and LetGoAtExit's); LetGoAtExit shuts the presses, then lets go of the record's keys, each extended as it went, and the mouse "
                           "buttons down or refused; the crash filter calls it after the guards' skips and before any hand-on, the keys back only if the game plays on",
                    noted && keyboard == 3 && eachOne && letsGo && shut && crash && detach,
@@ -2106,7 +2180,7 @@ void RowHeldKeys() {
                    noted, keyboard, eachOne, letsGo, shut, crash, detach);
         }
     }
-    // 14e (the check of d4ec848, finding B): a release Windows refuses, sent again alone (heldkeys::SendOwed, input.cpp's KeepKeysUp). Left Ctrl held by
+    // 15e (the check of d4ec848, finding B): a release Windows refuses, sent again alone (heldkeys::SendOwed, input.cpp's KeepKeysUp). Left Ctrl held by
     // the stick's crouch-and-hold with the headset off; at 1 s Shift and Esc (Ctrl, Shift and Esc then) open Task Manager, elevated, in front 3.5 s:
     // bf3 out of the front, everything let go, Ctrl's release refused; then the desktop. Frames 14 ms apart to 10 s. Before (d4ec848's record, no
     // owed release): Ctrl still down at 10 s, in every window, the soldier stuck crouched back in the game; now up within a second of Task Manager
@@ -2207,7 +2281,7 @@ void RowHeldKeys() {
                         std::string::npos &&
                     input.find("bool ModHoldsKey(uint8_t dik) {\n    for (const SentAs& s : g_sentAs)\n        if (s.down && s.as.dik == dik)\n") != std::string::npos;
         }
-        Report("14e", "a key's release Windows refused, sent again alone: Left Ctrl up within a second of Task Manager leaving the front (before: down at 10 s); "
+        Report("15e", "a key's release Windows refused, sent again alone: Left Ctrl up within a second of Task Manager leaving the front (before: down at 10 s); "
                       "none while the mod holds it again, nor after a press that went; the clock gone back; two keys each on its own second; Sync's and LetGo's",
                sent && whileHeld && pressed && back == 1 && at2000 == 1 && at2600 == 1 && elsewhere == 0 && wired,
                "Left Ctrl up at %.3f s (wanted 4.508-5.508), %d tries (wanted 4), owed after %d; before: up at %.3f s (0: never, 10 s on); held again: %d sent "
@@ -2216,7 +2290,7 @@ void RowHeldKeys() {
                static_cast<double>(upAt) / 1000.0, tries, after.owed[0x1D], static_cast<double>(upBefore) / 1000.0, heldSends, pressSends, p.owed[0x11], back,
                at2000, at2600, elsewhere, input.empty() ? "not read (run from the project's folder)" : wired ? "as the rule" : "NOT as the rule");
     }
-    // 14f (the check of d4ec848, finding C): the injector's let-go once bf3's process is gone (heldkeys.h's InjectorKeys, UpAll, UntilUp; its copy of
+    // 15f (the check of d4ec848, finding C): the injector's let-go once bf3's process is gone (heldkeys.h's InjectorKeys, UpAll, UntilUp; its copy of
     // the mod's record, Shared). The keys: the mod's own by the game's defaults, then each the copy had down (a player's C for the crouch-and-hold, the
     // right Ctrl for prone), each once; no copy, or one the injector didn't make, the defaults alone. A kill from Task Manager (elevated, in front 3 s
     // after): Left Ctrl, Left Shift, W, C and the right Ctrl stuck down, every key-up refused meanwhile; each still down let go again every 0.25 s,
@@ -2318,7 +2392,7 @@ void RowHeldKeys() {
                     input.find("        if (HANDLE map = OpenFileMappingW(FILE_MAP_WRITE, FALSE, name)) {\n") != std::string::npos &&
                     input.find("            if (shared && shared->magic != heldkeys::kSharedMagic) {\n") != std::string::npos;
         }
-        Report("14f", "the injector's let-go: the defaults and every key the mod's copy had down (a player's C, the right Ctrl), each once; a kill from Task "
+        Report("15f", "the injector's let-go: the defaults and every key the mod's copy had down (a player's C, the right Ctrl), each once; a kill from Task "
                       "Manager: every stuck key let go again till it goes, all up 3 s on (before: Left Ctrl alone, four left down); a clean end one pass",
                list && named && retried && wired,
                "keys: with the copy %d (wanted %d), without %d, a page not the injector's %d (wanted %d each); its name %s; the kill: %d still down (wanted 0) "
@@ -2343,6 +2417,7 @@ int main() {
     RowTime();
     RowViewKeys();
     RowClick();
+    RowUseTap();
     RowMove();
     RowPrompts();
     RowSessionLoss();
