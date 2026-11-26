@@ -5807,8 +5807,9 @@ void UseFrame(const grasp::Frame& f, const holster::Result& hr, bool enabled, us
     }
     s_saidLast = targeted ? up.entity : 0;
     if (say) {
-        // (Not a hand's: how the controllers answer it, by its key, usepoint::NotHandAnswer: the jump, the right trigger, the stick's prone or crouch.)
-        char notHand[256];
+        // (Not a hand's: how the controllers answer it, by its key, usepoint::NotHandAnswer: the jump, the right trigger, the stick's prone or crouch.
+        // Room for the longest answer whole: the Clutch's, 176 characters, cut short at 256.)
+        char notHand[320];
         snprintf(notHand, sizeof(notHand), "not a hand's (a hand's are presses on the interact or the reload key, the game's reach %.0f m at most): %s",
                  static_cast<double>(anywhere ? usepoint::kMostRadius : usepoint::kReachMostRadius),
                  usepoint::NotHandAnswer(up.action, up.hold, up.radius, anywhere));

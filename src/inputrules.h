@@ -589,15 +589,17 @@ inline MoveOut GameMove(float stickX, float stickY, float turn, bool climb) {
     return o;
 }
 
-// ---- The VR session lost for good by what the runtime's calls return (xr_runtime.cpp's RenderFrame, input.cpp's Sync) ----
+// ---- The VR session lost for good by what the runtime's calls return (xr_runtime.cpp's RenderFrame and PollEvents, input.cpp's Sync) ----
 //
 // The session's loss comes as an event (its state EXITING or LOSS_PENDING, or the instance's loss pending: xr_runtime.cpp's g_failed), but a runtime
 // gone without one (SteamVR crashed, the headset's link died) only makes the calls fail: xrWaitFrame, xrBeginFrame and xrSyncActions return
 // XR_ERROR_SESSION_LOST or XR_ERROR_INSTANCE_LOST every frame, g_failed stays false, and the stick's crouch-and-hold kept down for a session able to
 // come back (stance::KeepClutch) stayed down with bf3 in front until a death, another soldier or Alt-Tab let it go (the recheck of 76a4ba2,
-// 2026-11-25). Those two results are the session lost for good as the event is: a lost session or instance never comes back (each must be destroyed,
-// and this run makes no other), so once one is seen it stays lost. Every other result (XR_SESSION_NOT_FOCUSED with the headset off, a timeout, a
-// runtime's failure) is a session that may come back, as before.
+// 2026-11-25). With the session stopped (a runtime that stops it as the headset comes off) neither of those runs, and xrPollEvent's
+// XR_ERROR_INSTANCE_LOST is the one result that says so (the check of d4ec848, finding A). Those two results are the session lost for good as the
+// event is: a lost session or instance never comes back (each must be destroyed, and this run makes no other), so once one is seen it stays lost.
+// Every other result (XR_SESSION_NOT_FOCUSED with the headset off, a timeout, a runtime's failure, xrPollEvent's XR_EVENT_UNAVAILABLE) is a session
+// that may come back, as before.
 constexpr int kXrInstanceLost = -13, kXrSessionLost = -17;  // XR_ERROR_INSTANCE_LOST, XR_ERROR_SESSION_LOST (openxr.h's: xr_runtime.cpp checks them)
 inline bool XrLost(int result) {
     return result == kXrInstanceLost || result == kXrSessionLost;

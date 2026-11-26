@@ -922,14 +922,63 @@ bool HeldUp(unsigned key, bool down) {
 }
 
 // Every key the mod has down for the game (heldkeys.h), by the key that went (the player's for its action: keybind.h's key code, extended keys
-// over 0x80): each of SendKey's sends that went noted, so LetGoAtExit lets go of whatever is still down as bf3 ends or crashes, whoever held it.
+// over 0x80): each of SendKey's sends that went noted, so LetGoAtExit lets go of whatever is still down as bf3 ends or crashes, whoever held it;
+// a release Windows refused owed, and sent again alone (KeepKeysUp).
 heldkeys::Down g_keysDown;
+// Once LetGoAtExit has let go of everything (a crash handed on, bf3's end), nothing goes down again: a crash's other threads run on till the process
+// ends, and a key pressed again then stayed down (the check of d4ec848, finding C). KeysBack opens them again, for a crash the game's own filter took
+// and played on from (it never has: every crash in the logs is its log's last lines).
+std::atomic<bool> g_keysClosed{false};
+
+// The injector's copy of the record (heldkeys::Shared: its page for this process, made before it loaded the mod), opened at the first key the mod
+// sends: a kill, or a crash that never reaches the crash filter, then has every key the mod held let go by the injector as it went down, a player's
+// own and the extended ones. None (the mod loaded by something else, the page not opened: the injector run as administrator): its let-go after a
+// kill is the game's default keys alone, as before. Said once.
+heldkeys::Shared* KeysShared() {
+    static heldkeys::Shared* const s_shared = []() -> heldkeys::Shared* {
+        wchar_t name[64];
+        heldkeys::SharedName(name, sizeof(name) / sizeof(name[0]), GetCurrentProcessId());
+        heldkeys::Shared* shared = nullptr;
+        if (HANDLE map = OpenFileMappingW(FILE_MAP_WRITE, FALSE, name)) {
+            void* view = MapViewOfFile(map, FILE_MAP_WRITE, 0, 0, sizeof(heldkeys::Shared));
+            CloseHandle(map);  // (the view keeps the page)
+            shared = static_cast<heldkeys::Shared*>(view);
+            if (shared && shared->magic != heldkeys::kSharedMagic) {
+                UnmapViewOfFile(view);
+                shared = nullptr;
+            }
+        }
+        Log("Input: the injector's copy of the keys the mod has down %s", shared ? "opened (after a kill it lets go of every one of them, the player's own keys too)"
+                                                                                 : "not there (after a kill the injector lets go of the game's default keys)");
+        return shared;
+    }();
+    return s_shared;
+}
+
+// One of SendKey's sends noted as it went (heldkeys::Note), into the injector's copy too; a release Windows refused said once, till it goes (since
+// when, for KeepKeysUp's line).
+ULONGLONG g_owedSince[256] = {};
+void NoteKey(uint8_t dik, bool down, bool went) {
+    const bool owedWas = dik && g_keysDown.owed[dik];
+    const ULONGLONG now = GetTickCount64();
+    heldkeys::Note(g_keysDown, dik, down, went, now);
+    heldkeys::Mirror(KeysShared(), g_keysDown, dik);
+    if (dik && g_keysDown.owed[dik] && !owedWas) {
+        g_owedSince[dik] = now;
+        char name[40];
+        Log("Input: %s's release refused by Windows (SendInput took nothing: a window of higher rights or the secure desktop in front): still down for "
+            "every window, sent again alone once a second till it goes",
+            keybind::KeyName(dik, name, sizeof(name)));
+    }
+}
 
 // One of the mod's keys (kScan*, kLogQte*: the game's action it stands for) down or up, as the key the player has that action on (keybind.h; the
 // game's default key without the settings read, as before). A release goes to the key its press went to. The fights' guard looks at the key that
 // goes, by what it is to the game (QteKeyOfPhysical), never by the mod's name for it: a key moved onto a quick-time action's key is held up as
 // that key, and a quick-time action's own key as its action.
 void SendKey(WORD scan, bool down) {
+    if (down && g_keysClosed.load(std::memory_order_relaxed))
+        return;  // (everything let go for the process's end: LetGoAtExit)
     SentAs& sent = g_sentAs[scan & 0x1FF];
     const keybind::Out key = !down && sent.down ? sent.as : KeyNow(scan);
     const int binding = BindingOf(scan);
@@ -947,7 +996,43 @@ void SendKey(WORD scan, bool down) {
     in.type = INPUT_KEYBOARD;
     in.ki.wScan = keybind::ScanOf(key.dik);
     in.ki.dwFlags = KEYEVENTF_SCANCODE | (keybind::Extended(key.dik) ? KEYEVENTF_EXTENDEDKEY : 0) | (down ? 0 : KEYEVENTF_KEYUP);
-    heldkeys::Note(g_keysDown, key.dik, down, SendInput(1, &in, sizeof(in)) == 1);
+    NoteKey(key.dik, down, SendInput(1, &in, sizeof(in)) == 1);
+}
+
+// One of the mod's keys down on that key by its own record (SendKey's last send of it a press: g_sentAs), whatever Windows did with it.
+bool ModHoldsKey(uint8_t dik) {
+    for (const SentAs& s : g_sentAs)
+        if (s.down && s.as.dik == dik)
+            return true;
+    return false;
+}
+
+// The owed releases (heldkeys::SendOwed): each key whose release Windows refused, still down in its state for every window, sent again alone once a
+// second, whatever window is in front, while the mod doesn't hold it again itself, till Windows takes it; then said, with how long it took. Sync's
+// first step each frame, and LetGo's while Sync doesn't run, as the mouse buttons' lone releases (KeepButtonsUp). Before (the check of d4ec848,
+// finding B) a refused release was never sent again while bf3 ran: Left Ctrl held by the stick with the headset off, Task Manager opened (its Shift
+// and Esc then Ctrl, Shift and Esc), and Ctrl stayed down in every window, the soldier stuck crouched back in the game (it takes no X with it down).
+void KeepKeysUp() {
+    const ULONGLONG now = GetTickCount64();
+    bool went[256] = {};
+    const auto send = [&went](uint8_t dik) {
+        INPUT in{};
+        in.type = INPUT_KEYBOARD;
+        in.ki.wScan = keybind::ScanOf(dik);
+        in.ki.dwFlags = KEYEVENTF_SCANCODE | (keybind::Extended(dik) ? KEYEVENTF_EXTENDEDKEY : 0) | KEYEVENTF_KEYUP;
+        went[dik] = SendInput(1, &in, sizeof(in)) == 1;
+        return went[dik];
+    };
+    if (!heldkeys::SendOwed(g_keysDown, now, ModHoldsKey, send))
+        return;
+    for (unsigned dik = 1; dik < 256; ++dik) {
+        if (!went[dik])
+            continue;
+        heldkeys::Mirror(KeysShared(), g_keysDown, dik);
+        char name[40];
+        Log("Input: %s's lone release taken by Windows %.1f s after its release was refused (up for every window now)",
+            keybind::KeyName(dik, name, sizeof(name)), static_cast<double>(now >= g_owedSince[dik] ? now - g_owedSince[dik] : 0) / 1000.0);
+    }
 }
 
 // A click reaches the game and also the window under the pointer, so a press only goes with the
@@ -990,6 +1075,8 @@ void SendMouseButton(bool left, bool down) {
     bool& sent = g_mouseDown[left ? 0 : 1];
     if (down == sent)
         return;
+    if (down && g_keysClosed.load(std::memory_order_relaxed))
+        return;  // (everything let go for the process's end: LetGoAtExit)
     if (HeldUp(left ? qte::kKeyLeftMouse : qte::kKeyRightMouse, down))
         return;  // (a fight's prompt: left up, so its release goes nowhere and a later press may go)
     if (!window::PointerOnGame() && down) {
@@ -3409,6 +3496,7 @@ void XButton(bool x, ULONGLONG now) {
 void Sync(XrSession session, XrSpace space, XrTime time) {
     g_aimTracked = false;
     KeepButtonsUp();  // (a release the game never saw: a lone one at a new soldier and as bf3 comes back to the front)
+    KeepKeysUp();     // (a key's release Windows refused: sent again alone once a second till it goes)
     FilmPullStep();  // (weapon.txt "filmtrigger": given as a film round's, below)
     BuzzCount();     // (the pulses' line once a second, whether or not one comes)
     const double seconds = static_cast<double>(time) * 1e-9;  // (the controllers' tracking record's clock)
@@ -3954,12 +4042,13 @@ void StartQteTest(float seconds, bool heldThroughout) {
 void LetGo(bool lost) {
     // (The stick's crouch-and-hold kept with bf3 in front while the session can come back: let go, the soldier stands. Never once it's lost for good:
     // Sync never runs again, and Left Ctrl stayed down for the rest of the run, every key Ctrl's, and after bf3's end: stance::KeepClutch. Lost for
-    // good by its event (g_failed, the caller's lost) or by a call's result with none (xrSyncActions' here; xrWaitFrame's and xrBeginFrame's in
-    // xr_runtime.cpp's lost). Kept, its own ends still watched: WatchClutch.)
+    // good by its event (g_failed, the caller's lost) or by a call's result with none (xrSyncActions' here; xrWaitFrame's, xrBeginFrame's and, with
+    // the session stopped, xrPollEvent's in xr_runtime.cpp's lost). Kept, its own ends still watched: WatchClutch.)
     ReleaseAll(stance::KeepClutch(g_stanceState, GameHasFocus(), lost || g_xrLoss.lost));
     WatchClutch();
     g_focused = false;  // (Sync isn't running: no buzz)
     KeepButtonsUp();    // (as Sync would: its lone releases go on while it doesn't run)
+    KeepKeysUp();
 }
 
 void LetGoAtExit() {
@@ -3970,7 +4059,9 @@ void LetGoAtExit() {
     // as it went, the player's own for its action: the mappings', the walking keys, reload, the picks, the grenade launcher's reload, the stick's crouch
     // and prone, the quick-time keys; before, the crouch mapping's Left Ctrl and the stick's X or Z alone), each with its extended flag as it went down;
     // each mouse button SendMouseButton has down or whose release Windows refused. Only what is down; plain SendInput (no lines, no guard, no record
-    // changed: the process is ending).
+    // changed: the process is ending). From here nothing of the mod's goes down again (g_keysClosed: SendKey's and SendMouseButton's presses), so a
+    // crash's other threads, running on till the process ends, leave nothing pressed after it; KeysBack for a crash the game played on from.
+    g_keysClosed.store(true, std::memory_order_relaxed);
     heldkeys::ForEachDown(g_keysDown, [](uint8_t dik) {
         INPUT in{};
         in.type = INPUT_KEYBOARD;
@@ -3986,6 +4077,10 @@ void LetGoAtExit() {
         in.mi.dwFlags = b == 0 ? MOUSEEVENTF_LEFTUP : MOUSEEVENTF_RIGHTUP;
         SendInput(1, &in, sizeof(in));
     }
+}
+
+void KeysBack() {
+    g_keysClosed.store(false, std::memory_order_relaxed);
 }
 
 void StartTurnTest() {

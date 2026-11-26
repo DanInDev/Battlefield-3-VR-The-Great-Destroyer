@@ -441,9 +441,11 @@ target_link_libraries(holstertest PRIVATE OpenXR::headers)  # pouch.h's XrPosef:
 # on, the knocked keyboard of 2026-11-18 replayed, the session focused only while frames are begun, a gap in the frames, both keys at once) and the
 # developer's keys' words in what ships (from the project's folder). The prompts a hand doesn't use: the left stick into the game, a climb on it forward
 # whatever way the head looks; each kind's answer (src/usepoint.h) and the game's numbers. The VR session lost for good by its calls' results
-# (XR_ERROR_SESSION_LOST, XR_ERROR_INSTANCE_LOST with no loss event); every key the mod has down let go as bf3 ends or crashes (src/heldkeys.h:
-# SendKey's record by the key that went, the crash filter's let-go, the injector's every default key); the lines that run them, word for word
-# (src\xr_runtime.cpp, src\input.cpp, src\dllmain.cpp, injector\main.cpp: run from the project's folder).
+# (XR_ERROR_SESSION_LOST, XR_ERROR_INSTANCE_LOST with no loss event), xrPollEvent's too (the session stopped); every key the mod has down let go as
+# bf3 ends or crashes (src/heldkeys.h: SendKey's record by the key that went, the crash filter's let-go and nothing pressed after it, the injector's
+# every default key and every key its copy of the record had down, each stuck key let go again for a minute), and while bf3 runs a key's release
+# Windows refused sent again alone once a second till it goes (Task Manager replayed); hands.cpp's line for a prompt not a hand's whole; the lines
+# that run them, word for word (src\xr_runtime.cpp, src\input.cpp, src\dllmain.cpp, src\hands.cpp, injector\main.cpp: run from the project's folder).
 add_executable(inputrulestest tools/inputrulestest.cpp)
 target_compile_definitions(inputrulestest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 

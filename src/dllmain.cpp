@@ -165,6 +165,15 @@ bool SkipEmitterTransform(EXCEPTION_POINTERS* info) {
     return true;
 }
 
+// A crash handed on to the game's own crash filter (or none: Windows' report, the process's end). One the game's filter plays on from (it never has:
+// every crash in the logs is its log's last lines) gives the mod its keys back (input::KeysBack: LetGoAtExit shuts them for the process's end).
+LONG HandOn(EXCEPTION_POINTERS* info) {
+    const LONG verdict = g_previousFilter ? g_previousFilter(info) : EXCEPTION_CONTINUE_SEARCH;
+    if (verdict == EXCEPTION_CONTINUE_EXECUTION)
+        input::KeysBack();
+    return verdict;
+}
+
 LONG WINAPI OnCrash(EXCEPTION_POINTERS* info) {
     if (SkipTornWalk(info) || SkipFreedNode(info) || SkipEmitterTransform(info))
         return EXCEPTION_CONTINUE_EXECUTION;
@@ -177,7 +186,7 @@ LONG WINAPI OnCrash(EXCEPTION_POINTERS* info) {
     const EXCEPTION_RECORD* e = info->ExceptionRecord;
     const auto at = reinterpret_cast<uintptr_t>(e->ExceptionAddress);
     if (InterlockedIncrement(&s_logged) > 3)
-        return g_previousFilter ? g_previousFilter(info) : EXCEPTION_CONTINUE_SEARCH;
+        return HandOn(info);
     char where[160], what[160];
     Where(at, where, sizeof(where));
     const ULONG_PTR touched = e->NumberParameters >= 2 ? e->ExceptionInformation[1] : 0;
@@ -247,7 +256,7 @@ LONG WINAPI OnCrash(EXCEPTION_POINTERS* info) {
         wordsUsed += sprintf_s(words + wordsUsed, sizeof(words) - wordsUsed, " %08X", static_cast<unsigned>(v));
     }
     Log("%s", words);
-    return g_previousFilter ? g_previousFilter(info) : EXCEPTION_CONTINUE_SEARCH;
+    return HandOn(info);
 }
 
 }  // namespace
