@@ -479,6 +479,7 @@ std::atomic<int> g_handleRuns{2};
 // gun (hostrules.h, gunhost.h). "lyinghostexact 1": a hosted colour draw tested EQUAL against its own depth draw as the game draws it (0, the default:
 // LESS_EQUAL and its depth written, hostrules::Relaxed).
 std::atomic<bool> g_lyingHostOn{true};
+std::atomic<bool> g_stretchCheck{false};  // weapon.txt "stretchcheck 1": the hands' stretch check (hands.cpp, stretch.h) with the stand-in off too
 std::atomic<bool> g_lyingHostExact{false};
 std::atomic<int> g_heldTest{0};  // weapon.txt "heldtest": skin::HeldTest
 std::atomic<bool> g_gunNearCut{false};  // weapon.txt "gunnearcut 1": what's in the hands cut off 6 cm in front of the eye again, as the game has it
@@ -1327,7 +1328,12 @@ void ReadWeaponSelection() {
     //                        "flareps 1a2b..." more of its pixel shaders by checksum (as "tail" logs them)
     //   "fingertest 1"       the glove's trigger finger drawn as if the trigger were pulled (nothing fires)
     //   "filmtrigger 2 1 3"  a film's pulls of the right trigger (0 the left), 2 s each, 3 of them, through the mod's own trigger (input.cpp: its stop
-    //                        at an empty magazine too); real rounds, only with the stand-in's head 45 degrees down or more; "filmtrigger 0" stops it
+    //                        at an empty magazine too); real rounds, only with the stand-in on and the look written 45 degrees down or more (what the
+    //                        rounds follow), the session focused or not; "filmtrigger 0" stops it
+    //   "xhold 2"            a test: X held 2 s (0.05-30) through the mod's own X-held path, only with the stand-in on, neither controller tracked and the
+    //                        game in front (input.cpp); "xhold 0" stops it, nothing tapped; write it once and take it out (a read after it ends holds again)
+    //   "stretchcheck 1"     the hands' stretch check (hands.cpp, stretch.h: which stage made a stretched hand, a line a second at most) with the
+    //                        stand-in off too; without it, only with the stand-in on
     //   "casings 0"          the spent casings where the game throws them (effects.cpp); "casings 1 0.45
     //                        1.3": out of the ejection port, all the way within 0.45 m of it, not at 1.3 m
     //   "flashquads 0"       the flash and smoke where the game has them (effects.cpp); "flashquads 1 0.6 2.2": at the gun in the
@@ -1394,6 +1400,7 @@ void ReadWeaponSelection() {
     int aimFind = 1, heldShot = 1;  // "aimfind", "heldshot": on unless a line says otherwise (the line taken away, on again at the next read)
     int handleRuns = 2;             // "handleruns": likewise, 2 unless a line says otherwise
     int lyingHost = 1, lyingHostExact = 0;  // "lyinghost", "lyinghostexact": on, and relaxed, unless a line says otherwise (the line taken away, as so again)
+    int stretchCheck = 0;                   // "stretchcheck": off unless a line says otherwise (the line taken away, off again)
     // "qte", "qtemash", "qtetest", "qtefight": a line taken away is its default again at the next read (version 2, mashing on, no test, the fights'
     // reader on): a test's "qte 0" or its grip left over from a headless run must not carry into the player's game.
     bool sawQte = false, sawQteMash = false, sawQteTest = false, sawQteFight = false;
@@ -1425,6 +1432,14 @@ void ReadWeaponSelection() {
             int hand = 1, pulls = 1;
             sscanf_s(fp + 11, "%f %d %d", &seconds, &hand, &pulls);
             input::StartFilmPull(seconds, hand, pulls);
+            line = next;
+            continue;
+        }
+        // A test's X held (input.cpp), early too: no other word is in it. Started by each read with the line in it, once the last has ended.
+        if (const char* xh = std::strstr(line, "xhold")) {
+            float seconds = 0.0f;
+            sscanf_s(xh + 5, "%f", &seconds);
+            input::StartXHold(seconds);
             line = next;
             continue;
         }
@@ -1881,6 +1896,11 @@ void ReadWeaponSelection() {
         }
         if (const char* lh = std::strstr(line, "lyinghost")) {  // a gun let go of drawn by the mod while the game draws another: "lyinghost 0" as before
             sscanf_s(lh + 9, "%d", &lyingHost);
+            line = next;
+            continue;
+        }
+        if (const char* sc = std::strstr(line, "stretchcheck")) {  // the hands' stretch check with the stand-in off too (hands.cpp): "stretchcheck 1"
+            sscanf_s(sc + 12, "%d", &stretchCheck);
             line = next;
             continue;
         }
@@ -2815,6 +2835,9 @@ void ReadWeaponSelection() {
         Log("Host: a hosted colour draw that tests its depth EQUAL %s", lyingHostExact ? "drawn so, as the game draws it (lyinghostexact 1)"
                                                                                      : "drawn LESS_EQUAL with its depth written (the default)");
     }
+    if (g_stretchCheck.exchange(stretchCheck != 0) != (stretchCheck != 0))
+        Log("Hands: the stretch check %s", stretchCheck ? "on with the stand-in off too (weapon.txt stretchcheck 1: a line a second at most when a hand is stretched)"
+                                                        : "only with the stand-in on (as without the line)");
     if (g_handleRuns.exchange(handleRuns) != handleRuns)
         Log("Held gun: a handle with no bone of its own (the Mk11's) %s", handleRuns >= 2 ? "drawn with the hand, its shaft out of the receiver behind it (handleruns 2)"
                                                                           : handleRuns == 1 ? "drawn with the hand, without its shaft (handleruns 1)"
@@ -12954,6 +12977,10 @@ void SetHosted(const HostedPose* list, int count) {
 
 bool LyingHostOn() {
     return g_lyingHostOn.load(std::memory_order_relaxed);
+}
+
+bool StretchCheck() {
+    return g_stretchCheck.load(std::memory_order_relaxed);
 }
 
 void TakeHostedPasses(uint32_t (&byEye)[3]) {

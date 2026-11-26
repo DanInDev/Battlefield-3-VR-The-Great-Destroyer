@@ -1,8 +1,9 @@
 #pragma once
 
 // input.cpp's and ammo.cpp's rules that need no game: a lone release of a mouse button owed to the game, how often the fire button's sends are said,
-// whether a film round's trigger may fire real rounds, and X held waiting for the game's own reload. Header only, no game memory and no Windows calls,
-// so tools/inputrulestest.cpp runs them as they are.
+// whether a film round's trigger may fire real rounds, where weapon.txt filmtrigger's rounds may go and when a film's pulls work the fire button with the
+// session focused, a test's X held (weapon.txt xhold), and X held waiting for the game's own reload. Header only, no game memory and no Windows calls, so
+// tools/inputrulestest.cpp runs them as they are.
 
 #include <cmath>
 #include <cstdint>
@@ -167,6 +168,103 @@ inline const char* RoundFireRefused(bool asked, bool twoHands, float pitch) {
     if (!(pitch <= kRoundPitchMost))
         return "the head not 45 degrees down: real rounds only into the ground";
     return nullptr;
+}
+
+// ---- weapon.txt "filmtrigger": where its real rounds may go (input.cpp's FilmPullStep) ----
+//
+// Only into the ground: the look the mod last wrote (aim::LastWritten, what the game's weapon camera and so the rounds follow) at least kFilmLookMost down,
+// with the stand-in on. Not the stand-in's head: its gun sits well above it (build\standin.txt turns the grip 42.8 degrees about x from its aim): the proof
+// check of 2026-11-25 read the look at the head's pitch plus 33.6 degrees at every head from -25 to +16, the AT4's two shots 50 degrees up into the sky at
+// "standin 1 16", and a head 45 degrees down would have sent rounds 11 degrees down, at the squad's feet a few metres off. No look written (mouse aim, a
+// scripted moment, the look angles not found, none in the last 0.1 s): where they'd go isn't known, so none. Null: they may go; else why not.
+constexpr float kFilmLookMost = -45.0f * 3.14159265f / 180.0f;  // radians, up positive
+inline const char* FilmPullHeldOff(bool standIn, bool lookWritten, float lookPitch) {
+    if (!standIn)
+        return "the stand-in isn't on (weapon.txt standin 1)";
+    if (!lookWritten)
+        return "no look written now (mouse aim, a scripted moment, the look angles not found): where the rounds would go isn't known";
+    if (!(lookPitch <= kFilmLookMost))
+        return "the look written isn't 45 degrees down or more (what the rounds follow: the stand-in's gun sits above its head; weapon.txt standin's pitch "
+               "and raisehand bring it down)";
+    return nullptr;
+}
+
+// ---- A film's pulls with the session focused (input.cpp's Sync) ----
+//
+// The headset wakes by itself on its sensor (2026-11-25: the roof's AT4 session stayed focused with nobody in it, "Session state -> 5" all along), and
+// Sync's focused branch fired from the real triggers alone: the film's pull of 16:48:52 reached nothing, the trigger's stop at a spent AT4 untested. A film's
+// pulls (weapon.txt filmtrigger, a free hands round's: SetFilmTrigger) work the fire button there too, by FireAlone's rules, only while the stand-in holds
+// the gun with the right controller not tracked (neither its grip nor its aim: a place SteadyHand holds 0.5 s through a gap counts as tracked) and the game
+// in front. Anyone holding the right controller: its trigger, as ever.
+inline bool FilmPullFocused(bool given, bool standIn, bool standingIn, bool rightGrip, bool rightAim, bool front) {
+    return given && standIn && standingIn && !rightGrip && !rightAim && front;
+}
+
+// ---- weapon.txt "xhold 2": a test's X held that long (input.cpp's Sync) ----
+//
+// Nothing pressed X for the stand-in (the scripted D-pad press counts only with the gun in the left hand), so the roof's tests pressed the keyboard's R,
+// which goes past the mod's own X-held path: the scene's gift was never seen (hands.cpp's lt.gift wants the use made by a hand, or X held's R for the
+// prompt, input::PromptRSince). The test's X is X as read, the mod's own path the rest of the way (its tap, its hold at 0.6 s, its let-go: under 0.6 s a
+// tap, as a real X's), only while the stand-in is on, neither controller is tracked and the game is in front, from the read that asks for it for its
+// seconds (kXHoldMostMs at most). Cut short (the stand-in off, a controller tracked, the game not in front, "xhold 0", the clock gone back): X let go with
+// nothing tapped. A read while it holds leaves its end where it was; one after it holds again (write the line once and take it out).
+constexpr unsigned long long kXHoldLeastMs = 50, kXHoldMostMs = 30000;
+struct XHold {
+    unsigned long long from = 0, until = 0;  // ms (until 0: none)
+    bool began = false;                      // its first step taken
+    bool stop = false;                       // "xhold 0" read while it held: cut at the next step
+};
+enum class XHoldStart : uint8_t { kStarted, kGoingOn, kStopped, kNone };
+// A read of the line: seconds not above 0 (or not a number) stops one under way (cut short at the next step, nothing tapped).
+inline XHoldStart StartXHold(XHold& h, unsigned long long nowMs, float seconds) {
+    if (!(seconds > 0.0f) || !std::isfinite(seconds)) {
+        if (!h.until)
+            return XHoldStart::kNone;
+        h.stop = true;
+        return XHoldStart::kStopped;
+    }
+    if (h.until && !h.stop && nowMs >= h.from && nowMs < h.until)
+        return XHoldStart::kGoingOn;
+    double ms = static_cast<double>(seconds) * 1000.0;
+    ms = ms < static_cast<double>(kXHoldLeastMs) ? static_cast<double>(kXHoldLeastMs) : ms > static_cast<double>(kXHoldMostMs) ? static_cast<double>(kXHoldMostMs) : ms;
+    h.from = nowMs;
+    h.until = nowMs + static_cast<unsigned long long>(ms);
+    h.began = false;
+    h.stop = false;
+    return XHoldStart::kStarted;
+}
+enum class XHoldEnd : uint8_t { kNone, kDone, kCut };
+struct XHoldOut {
+    bool down = false;     // X held this frame by the test
+    bool began = false;    // its first frame
+    XHoldEnd end = XHoldEnd::kNone;
+    const char* why = nullptr;     // a cut's
+    unsigned long long heldMs = 0;  // an end's: how long it held
+};
+// Each frame (Sync, either branch): leftTracked, rightTracked as this frame's controllers read (the right's aim with its grip); none read: false.
+inline XHoldOut StepXHold(XHold& h, unsigned long long nowMs, bool standIn, bool leftTracked, bool rightTracked, bool front) {
+    XHoldOut out;
+    if (!h.until)
+        return out;
+    const char* why = h.stop                        ? "weapon.txt xhold 0"
+                      : nowMs < h.from              ? "the clock went back"
+                      : !standIn                    ? "the stand-in isn't on"
+                      : leftTracked || rightTracked ? "a controller is tracked (someone may hold it)"
+                      : !front                      ? "the game isn't in front"
+                                                    : nullptr;
+    if (why || nowMs >= h.until) {
+        out.end = why ? XHoldEnd::kCut : XHoldEnd::kDone;
+        out.why = why;
+        out.heldMs = h.began && nowMs >= h.from ? nowMs - h.from : 0;  // (0: it never held, refused at its first frame)
+        h.until = 0;
+        h.began = false;
+        h.stop = false;
+        return out;
+    }
+    out.down = true;
+    out.began = !h.began;
+    h.began = true;
+    return out;
 }
 
 // ---- X held with a gun in a hand: the game's own reload waited for (ammo.cpp's HeldPress and Update) ----

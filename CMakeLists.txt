@@ -493,6 +493,13 @@ target_compile_definitions(barestatetest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 add_executable(bareholdtest tools/bareholdtest.cpp src/handpose.cpp)
 target_compile_definitions(bareholdtest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 
+# The hands' stretch check (src/stretch.h, header only but for handpose.cpp, as hands.cpp runs it at every stage that makes a hand's bones: fit, blend,
+# mirror, solver, palette): the spread of known matrices and the quick bounds against it; every hand the mod has clean (handpose's poses, every fitted
+# table shipped, on skin, flipped, blended at every share); a blend of two hands a half turn apart found; heldtest 4's scripted glove found; the right
+# glove's bones by their own numbers; the arm's solve; a frame's findings and the line once a second; the time.
+add_executable(stretchtest tools/stretchtest.cpp src/handpose.cpp)
+target_compile_definitions(stretchtest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+
 # Blackburn's arms whole up to the shoulders on the bare arms' levels (src/barestate.h's parts, src/barehold.h's sleeve tables, src/armik.h's solver and
 # collar, header only, as skin.cpp's DrawBareSleeves and hands.cpp's PlaceBareForearms run them): the torso's and the strip's draws in both cuff states,
 # none on a level with gloves, a sleeve only on an arm solved whole; with the mesh dump and the train's recordings (build, build\survey: SKIP without

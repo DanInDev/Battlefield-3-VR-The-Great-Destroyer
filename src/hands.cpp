@@ -65,6 +65,7 @@
 #include "skin.h"
 #include "sounds.h"
 #include "steer.h"
+#include "stretch.h"
 #include "usepoint.h"
 #include "views.h"
 #include "workhand.h"
@@ -227,8 +228,103 @@ const char* g_badStage = nullptr;
 int g_badBone = -2;
 float g_goodLeft[12] = {};  // the left glove as last drawn with every number finite
 bool g_haveGoodLeft = false;
-void NoteBad(const skin::HandTargets& t, const char* stage) {
-    if (g_badStage || !t.left)
+
+// The stretch check (stretch.h) of every stage that makes a hand's bones, this frame: each stage's first finding by hand and kind (a place, the bones),
+// said once a second at most at the end of Update. Measured only: nothing drawn is changed. On only with the stand-in on (a test: weapon.txt standin 1)
+// or weapon.txt "stretchcheck 1" (g_stretchOn, each Update): real play pays nothing for it. g_leftPosed: the left glove's fingers posed this frame
+// (before that only its place means anything: the targets start zeroed each frame).
+stretch::Frame g_stretchFrame;
+stretch::Say g_stretchSay;
+bool g_stretchOn = false;
+bool g_leftPosed = false;
+
+// The tables checked lately with what was found (most frames check the very same table at several steps, and frame after frame: a hand held still, a
+// fitted hold): a table the same to the bit isn't checked again. The left's layout (23 bones) and the right glove's (22), a few of each.
+template <int Bones>
+struct TableCache {
+    struct Entry {
+        float table[Bones][12];
+        stretch::Finding found;
+        bool have = false;
+    };
+    Entry entry[4];
+    int next = 0;
+    template <typename Check>
+    stretch::Finding Get(const float (*table)[12], Check check) {
+        for (const Entry& e : entry)
+            if (e.have && std::memcmp(e.table, table, sizeof(e.table)) == 0)
+                return e.found;
+        Entry& e = entry[next];
+        next = (next + 1) % 4;
+        std::memcpy(e.table, table, sizeof(e.table));
+        e.found = check(table);
+        e.have = true;
+        return e.found;
+    }
+};
+TableCache<handpose::kBones> g_leftTables;
+TableCache<handpose::kRightBones> g_rightTables;
+
+stretch::Finding LeftTableFinding(const float (*table)[12]) {
+    return g_leftTables.Get(table, [](const float (*t)[12]) { return stretch::CheckTable(nullptr, t); });
+}
+stretch::Finding RightTableFinding(const float (*table)[12]) {
+    return g_rightTables.Get(table, [](const float (*t)[12]) { return stretch::CheckRight(nullptr, t); });
+}
+
+// A hand's place, or a hold's it's blended onto (one matrix): a turn.
+void StretchPlace(int hand, stretch::Stage stage, const char* what, const float* place) {
+    if (g_stretchOn)
+        stretch::Note(g_stretchFrame, hand, stage, stretch::Kind::kPlace, what, stretch::CheckPlace(place));
+}
+
+// A table of the left's layout coming in (a fitted hold's fingers, before it's blended in), in the gloves' bind space.
+void StretchTable(int hand, stretch::Stage stage, const char* what, const float (*table)[12]) {
+    if (g_stretchOn && table)
+        stretch::Note(g_stretchFrame, hand, stage, stretch::Kind::kBones, what, LeftTableFinding(table));
+}
+
+// A table of the left's flipped onto the right glove (RightGlove): the mirror stage's.
+void StretchMirrored(const char* what, const float (*flipped)[12]) {
+    if (g_stretchOn)
+        stretch::Note(g_stretchFrame, 1, stretch::Stage::kMirror, stretch::Kind::kBones, what, RightTableFinding(flipped));
+}
+
+// The left glove as it is now: its place (but at a fit: the fingers posed are the fit, the place's own fits are checked as they come), and its fingers
+// once they're posed.
+void StretchLeft(const skin::HandTargets& t, stretch::Stage stage, const char* what) {
+    if (!g_stretchOn || !t.left)
+        return;
+    if (stage != stretch::Stage::kFit)
+        StretchPlace(0, stage, what, t.leftPose);
+    if (g_leftPosed)
+        stretch::Note(g_stretchFrame, 0, stage, stretch::Kind::kBones, what, LeftTableFinding(t.leftFingers));
+}
+
+// The right glove drawn by its own pose (RightGlove: kRightOwn): its place and its fingers.
+void StretchRight(const skin::HandTargets& t, stretch::Stage stage, const char* what) {
+    if (!g_stretchOn)
+        return;
+    StretchPlace(1, stage, what, t.rightGlovePose);
+    stretch::Note(g_stretchFrame, 1, stage, stretch::Kind::kBones, what, RightTableFinding(t.rightFingers));
+}
+
+// A glove as handed to the draw (the palette): its bones with its place composed onto each. A place that is a turn to within 0.5% scales and moves every
+// bone alike, so what its bones' own check found is the palette's (the cached one); any other is composed and checked bone by bone.
+constexpr stretch::Limits kTurnAlone{0.995f, 1.005f};
+stretch::Finding PaletteFinding(const float* place, const float (*bones)[12], bool right) {
+    if (stretch::QuickInside(place, kTurnAlone))
+        return right ? RightTableFinding(bones) : LeftTableFinding(bones);
+    return right ? stretch::CheckRight(place, bones) : stretch::CheckTable(place, bones);
+}
+
+// After each step that moves the left glove (stage: the stretch check's; a blend by default): the first step this frame that left a number not finite,
+// and the stretch check of the glove as it is then.
+void NoteBad(const skin::HandTargets& t, const char* stage, stretch::Stage kind = stretch::Stage::kBlend) {
+    if (!t.left)
+        return;
+    StretchLeft(t, kind, stage);
+    if (g_badStage)
         return;
     for (int i = 0; i < 12; ++i)
         if (!std::isfinite(t.leftPose[i])) {
@@ -6552,6 +6648,7 @@ void RightGlove(skin::HandTargets& t, const float* fromHead, const float* toView
             BendWithController(gameLeft, Bend::kHandguard, 0.0f, 0.0f, SqueezeOf(1), TriggerOf(1), ThumbOf(1), g_fingerBendBy[1]);
         }
         handpose::LeftToRight(gameLeft, onGuard);
+        StretchMirrored("the game's own left hold flipped onto the right glove", onGuard);
     }
     // Off the handguard while the right arm can't reach it, as the left's (not while the rifle's held by this hand alone: that hold moves with the hand).
     float shoulder[3];
@@ -6631,7 +6728,9 @@ void RightGlove(skin::HandTargets& t, const float* fromHead, const float* toView
         const bool bareSkin = skin::BareHold() && skin::BareArmsLately();
         if (bareSkin)
             handpose::SkinTable(work.heldFingers, skinTable);
+        StretchTable(1, stretch::Stage::kFit, "a held gun's fitted hand (the left's table, for the right glove)", bareSkin ? skinTable : work.heldFingers);
         handpose::LeftToRight(bareSkin ? skinTable : work.heldFingers, flipped);
+        StretchMirrored("a held gun's fitted hand flipped onto the right glove", flipped);
         for (int r = 0; r < handpose::kRightBones; ++r) {
             float pivot[3], blended[12];
             handpose::PivotRight(handpose::kRightFirst + r, pivot);
@@ -6644,6 +6743,7 @@ void RightGlove(skin::HandTargets& t, const float* fromHead, const float* toView
     if (work.m320 && work.m320->side == 1 && work.m320Table && work.m320->fingersShare > 0.001f) {
         float flipped[handpose::kRightBones][12];
         handpose::LeftToRight(work.m320Table, flipped);
+        StretchMirrored("the grenade launcher's hand flipped onto the right glove", flipped);
         for (int r = 0; r < handpose::kRightBones; ++r) {
             float pivot[3], blended[12];
             handpose::PivotRight(handpose::kRightFirst + r, pivot);
@@ -6660,6 +6760,7 @@ void RightGlove(skin::HandTargets& t, const float* fromHead, const float* toView
         if (bareSkin)
             handpose::SkinTable(work.shell->fingers, skinTable);
         handpose::LeftToRight(bareSkin ? skinTable : work.shell->fingers, flipped);
+        StretchMirrored("the shotgun shell's pinch flipped onto the right glove", flipped);
         for (int r = 0; r < handpose::kRightBones; ++r) {
             float pivot[3], blended[12];
             handpose::PivotRight(handpose::kRightFirst + r, pivot);
@@ -6742,6 +6843,7 @@ void RightGlove(skin::HandTargets& t, const float* fromHead, const float* toView
         // A held gun's magazine or box on its way in or out, the fist or the fitted hand on its lever, the hand on its lid (handmag's side 1: that glove's own
         // place), likewise.
         if (work.held && work.held->side == 1 && work.held->gloveBlend > 0.0f) {
+            StretchPlace(1, stretch::Stage::kFit, "a held gun's magazine, lever or lid hold for the right glove (handmag.cpp)", work.held->glove);
             BlendAbout(t.rightGlovePose, work.held->glove, work.held->gloveBlend, rightAnchor, blended);
             std::memcpy(t.rightGlovePose, blended, sizeof(blended));
         }
@@ -6782,6 +6884,7 @@ void RightGlove(skin::HandTargets& t, const float* fromHead, const float* toView
         }
     }
     t.rightGlove = skin::kRightOwn;
+    StretchRight(t, stretch::Stage::kBlend, "the right glove's own pose and its holds");
     // Never a number that isn't finite (its whole draw would go): the last good one, else the game's grip at the right controller.
     if (Finite(t.rightGlovePose, 12) && Finite(&t.rightFingers[0][0], handpose::kRightBones * 12)) {
         std::memcpy(g_goodRightPose, t.rightGlovePose, sizeof(g_goodRightPose));
@@ -7077,6 +7180,9 @@ void MakeLeftOffset() {
 void Update(const XrPosef& head) {
     g_badStage = nullptr;
     g_badBone = -2;
+    g_stretchFrame = stretch::Frame{};  // (this frame's stretch findings: said at the end)
+    g_stretchOn = input::StandInOn() || skin::StretchCheck();
+    g_leftPosed = false;
     g_kicked = 0;  // (nothing kicked yet this frame: AsHeld gives every pose as it is)
     ++g_updateSerial;
     ReadTuning();
@@ -7472,6 +7578,8 @@ void Update(const XrPosef& head) {
             }
         }
     }
+    if (t.left)  // (the stretch check's first: the hand's own place, before anything is blended onto it)
+        StretchPlace(0, stretch::Stage::kFit, "the hand's own place (its controller, or a test's scripted hand)", t.leftPose);
     // Free hands on the gun in hand: who has it this frame, and where it is for everything below (as before while the right holds its pistol grip).
     FreeHands(t, fromHead, toView, frameSeconds);
     // The gun in hand as free hands placed it: the M416 on gunPose, any other on launcherPose (the profile's pose and its drawn flag).
@@ -7786,6 +7894,7 @@ void Update(const XrPosef& head) {
             std::memcpy(t.leftPose, f.glove, sizeof(t.leftPose));
             Transform(t.leftPose, g_leftAnchor, t.leftWrist);
             t.left = true;
+            StretchPlace(0, stretch::Stage::kFit, "the pouch test's scripted hand", t.leftPose);
         }
     }
     // Free hands: the gun has left the hands (loose has it, a frame after the let-go as the pouch's, or it flies into a hand from the ground; or holsters
@@ -8285,6 +8394,7 @@ void Update(const XrPosef& head) {
             std::memcpy(t.leftPose, heldTestGlove, sizeof(t.leftPose));
             Transform(t.leftPose, g_leftAnchor, t.leftWrist);
             t.left = true;
+            StretchPlace(0, stretch::Stage::kFit, "weapon.txt heldtest's scripted hand on the gun", t.leftPose);
         }
     }
     // The Stinger's reload by hand (flap.cpp): fired, its aerial folds; lifted by the hand, it springs open with the next missile ready.
@@ -8369,6 +8479,7 @@ void Update(const XrPosef& head) {
             std::memcpy(t.leftPose, ff.glove, sizeof(t.leftPose));
             Transform(t.leftPose, g_leftAnchor, t.leftWrist);
             t.left = true;
+            StretchPlace(0, stretch::Stage::kFit, "weapon.txt heldtest's scripted hand on the Stinger's aerial", t.leftPose);
         }
     }
     // The AT4 (Operation Swordbreaker's): one rocket, then a spent tube to throw away (the user, 2026-11-18: "once it's shot, it's MEANT to be thrown away
@@ -8412,6 +8523,7 @@ void Update(const XrPosef& head) {
         std::memcpy(t.leftPose, shellTestGlove, sizeof(t.leftPose));
         Transform(t.leftPose, g_leftAnchor, t.leftWrist);
         t.left = true;
+        StretchPlace(0, stretch::Stage::kFit, "the shotgun test's scripted hand", t.leftPose);
     }
     PistolRounds(pistolHeld);
     PistolReload(t, pistolHeld);
@@ -8666,6 +8778,7 @@ void Update(const XrPosef& head) {
         std::memcpy(t.leftPose, rocketTestGlove, sizeof(t.leftPose));
         Transform(t.leftPose, g_leftAnchor, t.leftWrist);
         t.left = true;
+        StretchPlace(0, stretch::Stage::kFit, "weapon.txt rockettest's scripted hand", t.leftPose);
     }
     // A case in the hand lets go of the front grip: reaching back past it with the grip squeezed took the grip, then the case, and the glove stayed on the grip with the case
     // floating where the hand really was (the review, 2026-11-04).
@@ -9139,33 +9252,42 @@ void Update(const XrPosef& head) {
         std::memcpy(t.leftPose, blended, sizeof(blended));
         Transform(t.leftPose, g_leftAnchor, t.leftWrist);
         t.left = true;
+        StretchPlace(0, stretch::Stage::kFit, "the game's own hold on the handguard (the glove)", hold);
+        NoteBad(t, "the handguard's hold (the glove)");
     }
     // The train pistol in both hands (The Great Destroyer): the left hand onto the game's own left hand on
     // it and off it, as onto the handguard.
     PistolSupport(t, pistolHeld, trackedLeft, tracked);
     // The left hand on its slide (pistol.txt "slide 1"), over the two-handed hold if that's on too.
     OnTheSlide(t, pistolHeld);
+    if (pistolHeld)
+        NoteBad(t, "the train pistol's two-handed hold or its slide (the glove)");
     // The right fingers' opening on the grip (skin.cpp): both hands' while the left holds the pistol, not its slide.
     t.pistolTwoHanded = pistolHeld ? g_pistolBlend * (1.0f - g_slideShare) : 0.0f;
     // A magazine caught on the well's line: the glove goes with it (it stops at home), easing in and
     // back out to the hand. (The left's; the right's: RightGlove.)
     if (magazine.side == 0 && magazine.gloveBlend > 0.0f && t.left) {
         float blended[12];
+        StretchPlace(0, stretch::Stage::kFit, "the pouch magazine's hold (the glove)", magazine.glove);
         BlendAbout(t.leftPose, magazine.glove, magazine.gloveBlend, g_leftAnchor, blended);
         std::memcpy(t.leftPose, blended, sizeof(blended));
         Transform(t.leftPose, g_leftAnchor, t.leftWrist);
+        NoteBad(t, "the pouch magazine's hold (the glove)");
     }
     // A gun with no button's magazine on the well's line or being rocked out, or the fist on its lever, likewise. (The left's; the right's: RightGlove.)
     if (heldMag.side == 0 && heldMag.gloveBlend > 0.0f && t.left) {
         float blended[12];
+        StretchPlace(0, stretch::Stage::kFit, "a held gun's magazine, lever or lid hold (the glove: handmag.cpp)", heldMag.glove);
         BlendAbout(t.leftPose, heldMag.glove, heldMag.gloveBlend, g_leftAnchor, blended);
         std::memcpy(t.leftPose, blended, sizeof(blended));
         Transform(t.leftPose, g_leftAnchor, t.leftWrist);
+        NoteBad(t, "a held gun's magazine, lever or lid hold (the glove: handmag.cpp)");
     }
     // The train pistol's on the grip's line (pistol.txt "mag 1"), likewise: the hand drawn under it, on the flat base
     // and then the push home, easing back out to the hand after the seat or a park.
     if (pistolMagazine.gloveBlend > 0.0f && t.left) {
         float blended[12];
+        StretchPlace(0, stretch::Stage::kFit, "the pistol magazine's hold", pistolMagazine.glove);
         BlendAbout(t.leftPose, pistolMagazine.glove, pistolMagazine.gloveBlend, g_leftAnchor, blended);
         std::memcpy(t.leftPose, blended, sizeof(blended));
         Transform(t.leftPose, g_leftAnchor, t.leftWrist);
@@ -9174,6 +9296,7 @@ void Update(const XrPosef& head) {
     // The case on the launcher's line, likewise: the hand drawn on it on its way home, easing back out to the hand after.
     if (rocketOut.gloveBlend > 0.0f && t.left) {
         float blended[12];
+        StretchPlace(0, stretch::Stage::kFit, "the launcher case's hold", rocketOut.glove);
         BlendAbout(t.leftPose, rocketOut.glove, rocketOut.gloveBlend, g_leftAnchor, blended);
         std::memcpy(t.leftPose, blended, sizeof(blended));
         Transform(t.leftPose, g_leftAnchor, t.leftWrist);
@@ -9189,6 +9312,7 @@ void Update(const XrPosef& head) {
         else
             std::memcpy(hold, m320Out.gloveOnGun, sizeof(hold));
         Compose(t.gunPose, hold, onGun);
+        StretchPlace(0, stretch::Stage::kFit, "the grenade launcher's hold (the glove)", onGun);
         BlendAbout(t.leftPose, onGun, m320Out.gloveBlend, g_leftAnchor, blended);
         std::memcpy(t.leftPose, blended, sizeof(blended));
         Transform(t.leftPose, g_leftAnchor, t.leftWrist);
@@ -9199,6 +9323,7 @@ void Update(const XrPosef& head) {
     if (shellOut.side == 0 && shellOut.gloveBlend > 0.0f && t.left) {
         float onGun[12], blended[12];
         Compose(t.launcherPose, shellOut.gloveOnGun, onGun);
+        StretchPlace(0, stretch::Stage::kFit, "the shotgun's shell or handle (the glove)", onGun);
         BlendAbout(t.leftPose, onGun, shellOut.gloveBlend, g_leftAnchor, blended);
         std::memcpy(t.leftPose, blended, sizeof(blended));
         Transform(t.leftPose, g_leftAnchor, t.leftWrist);
@@ -9207,6 +9332,7 @@ void Update(const XrPosef& head) {
     // The hand on the Stinger's aerial, drawn as the game has it there.
     if (heldFlap.gloveBlend > 0.0f && t.left) {
         float blended[12];
+        StretchPlace(0, stretch::Stage::kFit, "the Stinger's hold", heldFlap.glove);
         BlendAbout(t.leftPose, heldFlap.glove, heldFlap.gloveBlend, g_leftAnchor, blended);
         std::memcpy(t.leftPose, blended, sizeof(blended));
         Transform(t.leftPose, g_leftAnchor, t.leftWrist);
@@ -9416,6 +9542,8 @@ void Update(const XrPosef& head) {
     if (t.left) {
         NoteBad(t, "before the fingers (the holds above)");
         OnTheLever(t, fingers);
+        if (g_lever >= 0.001f)
+            NoteBad(t, "on the charging handle (the glove)");
         // (Bare hands, Semper Fidelis's and The Great Destroyer's, drawn by these with a gun in hand: skin as it is, no glove's widening, the fingers their whole width.
         // The fitted hands' tables too: most were made on the glove at width 1.15 with its fingers slimmed, and blended whole onto skin the palm jumped 15% wider
         // (the M1014's shell pinch, the AKS-74u's under-hand on the bolt handle: the review, 2026-11-18). On skin each goes on without its widening, every bone
@@ -9434,9 +9562,11 @@ void Update(const XrPosef& head) {
         } else {
             handpose::Pose(fingers, g_leftWidth, t.leftFingers);
         }
-        NoteBad(t, "the controller's own fingers (or the charging handle)");
+        g_leftPosed = true;
+        NoteBad(t, "the controller's own fingers (or the charging handle)", stretch::Stage::kFit);
         if (s_heldFingers && s_heldFingersShare > 0.001f) {
             const float (*const table)[12] = onSkin(s_heldFingers);
+            StretchTable(0, stretch::Stage::kFit, "a gun's own fitted fingers (magazine, lever, aerial)", table);
             for (int b = 0; b < handpose::kBones; ++b) {
                 float pivot[3], blended[12];
                 handpose::Pivot(b, pivot);
@@ -9448,6 +9578,7 @@ void Update(const XrPosef& head) {
         // A shotgun's shell in the left hand: the fitted pinch (shellposes.h), in by the module's own share (at once as it's taken).
         if (shellOut.side == 0 && shellOut.fingers && shellOut.fingersShare > 0.001f) {
             const float (*const table)[12] = onSkin(shellOut.fingers);
+            StretchTable(0, stretch::Stage::kFit, "the shotgun shell's fitted pinch", table);
             for (int b = 0; b < handpose::kBones; ++b) {
                 float pivot[3], blended[12];
                 handpose::Pivot(b, pivot);
@@ -9459,6 +9590,7 @@ void Update(const XrPosef& head) {
         // The game's own hand on the launcher's case, bone by bone (rocketposes.h).
         if (g_rocketFingers > 0.001f) {
             const float (*const table)[12] = onSkin(rocketposes::kFingers);
+            StretchTable(0, stretch::Stage::kFit, "the game's own hand on the launcher's case", table);
             for (int b = 0; b < handpose::kBones; ++b) {
                 float pivot[3], blended[12];
                 handpose::Pivot(b, pivot);  // each bone blended about its own joint
@@ -9472,6 +9604,7 @@ void Update(const XrPosef& head) {
         float beforeM320[handpose::kBones][12];
         std::memcpy(beforeM320, t.leftFingers, sizeof(beforeM320));
         if (m320Out.side == 0 && haveM320Rebase && m320Out.fingersShare > 0.001f) {  // (the tables re-anchored on the palm above: the palm stays the hand's)
+            StretchTable(0, stretch::Stage::kFit, "the game's own hand on the grenade launcher's round or barrel (rebased)", m320Table);
             for (int b = 0; b < handpose::kBones; ++b) {
                 float pivot[3], blended[12];
                 handpose::Pivot(b, pivot);
@@ -9548,6 +9681,9 @@ void Update(const XrPosef& head) {
         handpose::Pose(relaxed, relaxed.slim == 1.0f ? 1.0f : g_leftWidth, t.leftFingers);
         t.left = true;
         standInLeft = true;
+        g_leftPosed = true;
+        StretchPlace(0, stretch::Stage::kFit, "the stand-in's left hand", t.leftPose);
+        NoteBad(t, "the stand-in's left hand, its fingers relaxed", stretch::Stage::kFit);
     }
     // The bare left hand while the right holds the train pistol (The Great Destroyer): its fingers as the
     // controller holds them (the glove's pose, all of the fingers' width as the game draws them), going into
@@ -9645,6 +9781,7 @@ void Update(const XrPosef& head) {
             std::memcpy(t.leftPose, trackedFinite || !g_haveGoodLeft ? tracked : g_goodLeft, sizeof(t.leftPose));
             handpose::Pose(own, g_leftWidth, t.leftFingers);
             Transform(t.leftPose, g_leftAnchor, t.leftWrist);
+            g_leftPosed = true;
             (void)fingersFinite;
         } else {
             std::memcpy(g_goodLeft, t.leftPose, sizeof(g_goodLeft));
@@ -9766,6 +9903,11 @@ void Update(const XrPosef& head) {
             }
         }
     }
+    // The stretch check's solver stage: each arm drawn solved, against the hand it was solved from (stretch::CheckArm; measured only).
+    for (int side = 0; side < 2 && g_stretchOn; ++side)
+        if (t.arm[side] && g_armHandHave[side])
+            stretch::Note(g_stretchFrame, side, stretch::Stage::kSolver, stretch::Kind::kBones, "the arm solved from the hand (armik)",
+                          stretch::CheckArm(t.forearm[side], g_armHandAs[side], side == 1));
     // (The game's own left hand's arm on a launcher-pose gun, alike: folded away for the frame, as it was before it had one.)
     if (t.rigLeftArm && !(Finite(&t.rigLeftForearm[0][0], 5 * 12) && Finite(t.rigLeftFold, 3))) {
         t.rigLeftArm = false;
@@ -9932,7 +10074,25 @@ void Update(const XrPosef& head) {
     // the gun is drawn nowhere, put away or its hand taken to be at a place: that would be the game's own arms and gun in front of the eyes.)
     const bool holderLost = !t.gun && ((g_graspNow.holder == grasp::Holder::kHeld && g_graspNow.trigger == 0) || g_graspNow.holder == grasp::Holder::kBarrel);
     t.lyingTwoSided = freetune::TwoSided();
-    skin::SetHands(t.stowed || (!holderLost && (t.gun || t.gunDrawn || t.launcherDrawn || t.left || t.rightGlove != skin::kRightGame)) ? &t : nullptr);
+    const bool handed = t.stowed || (!holderLost && (t.gun || t.gunDrawn || t.launcherDrawn || t.left || t.rightGlove != skin::kRightGame));
+    // The stretch check's palette stage: each glove drawn by its own pose as handed to the draw (its place composed onto every bone), then the line, once
+    // a second at most: which stage made a stretched hand, and each stage's first finding (stretch.h). Measured only: nothing here changes what's drawn.
+    if (g_stretchOn && handed && t.left && g_leftPosed) {
+        StretchPlace(0, stretch::Stage::kPalette, "the left glove as handed to the draw", t.leftPose);
+        stretch::Note(g_stretchFrame, 0, stretch::Stage::kPalette, stretch::Kind::kBones, "the left glove as handed to the draw",
+                      PaletteFinding(t.leftPose, t.leftFingers, false));
+    }
+    if (g_stretchOn && handed && t.rightGlove == skin::kRightOwn) {
+        StretchPlace(1, stretch::Stage::kPalette, "the right glove as handed to the draw", t.rightGlovePose);
+        stretch::Note(g_stretchFrame, 1, stretch::Stage::kPalette, stretch::Kind::kBones, "the right glove as handed to the draw",
+                      PaletteFinding(t.rightGlovePose, t.rightFingers, true));
+    }
+    if (int frames = 0; stretch::StepSay(g_stretchSay, g_stretchFrame, GetTickCount64(), frames)) {
+        char line[2048];
+        stretch::LineText(g_stretchFrame, g_profile.pose != gunprofile::Pose::kNone ? g_profile.name : "no gun", frames, line, sizeof(line));
+        Log("%s", line);
+    }
+    skin::SetHands(handed ? &t : nullptr);
 }
 
 bool On() {

@@ -16,6 +16,7 @@
 #include <utility>
 #include <vector>
 
+#include "aim.h"
 #include "ammo.h"
 #include "camera.h"
 #include "config.h"
@@ -1075,9 +1076,10 @@ ULONGLONG g_filmTriggerSeenAt[2] = {0, 0};
 constexpr ULONGLONG kFilmPullFor = 250;  // ms
 
 // weapon.txt "filmtrigger" (StartFilmPull): a film's pulls of one trigger, given at the top of Sync as a scripted hand's are (SetFilmTrigger), so they go
-// through FireAlone and FireButton as any pull does (FireBlocked, the kept-back round, the trigger's stop). The hand (-1 none under way), each pull's
-// hold, how many, when the first began; the pull last said (its number twice, plus 1 held), and whether it's been said held off. Sync's own but for
-// the settings, set by the reader before the hand.
+// through FireAlone and FireButton as any pull does (FireBlocked, the kept-back round, the trigger's stop); with the session focused too, while the stand-in
+// holds the gun with the right controller not tracked (Sync: inputrules::FilmPullFocused). The hand (-1 none under way), each pull's hold, how many, when
+// the first began; the pull last said (its number twice, plus 1 held), and whether it's been said held off. Sync's own but for the settings, set by the
+// reader before the hand.
 std::atomic<int> g_filmPullHand{-1};
 std::atomic<int> g_filmPullCount{0};
 std::atomic<ULONGLONG> g_filmPullHold{0}, g_filmPullFrom{0}, g_filmPullAsked{0};
@@ -1085,7 +1087,6 @@ std::atomic<int> g_filmPullSaid{-1};
 bool g_filmPullHeldSaid = false;
 constexpr ULONGLONG kFilmPullGap = 600;            // ms let go between two pulls (past the trigger's own let-go, below 0.4)
 constexpr ULONGLONG kFilmPullWaitMost = 10000;     // ms held off since it was asked for: dropped (a film gone before its pulls)
-constexpr float kFilmPullPitch = -45.0f * 3.14159265f / 180.0f;  // the stand-in's head at least this far down: real rounds into the ground
 
 void FilmPullStep() {
     const int hand = g_filmPullHand.load(std::memory_order_acquire);
@@ -1095,24 +1096,31 @@ void FilmPullStep() {
     const ULONGLONG hold = g_filmPullHold.load(std::memory_order_relaxed), period = hold + kFilmPullGap;
     const ULONGLONG now = GetTickCount64(), since = now - g_filmPullFrom.load(std::memory_order_relaxed);
     const char* name = hand == 0 ? "left" : "right";
-    // Real rounds: only into the ground in front, the stand-in standing in (as every film's real round). Held off, it waits (said once), giving no
-    // trigger (a frame without one is let go; one given would stand in for the launcher's trigger too: UpdateM320Shot). Dropped once its pulls had
-    // begun, or held off kFilmPullWaitMost since it was asked for: no pulls left over for a later stand-in.
-    if (!g_standIn.load(std::memory_order_relaxed) || g_standInPitch.load(std::memory_order_relaxed) > kFilmPullPitch) {
+    // Real rounds: only into the ground, the stand-in standing in (as every film's real round): the look last written at least 45 degrees down (what the
+    // rounds follow: inputrules::FilmPullHeldOff; the stand-in's head says nothing of it, its gun sits higher). Held off, it waits (said once), giving no
+    // trigger (a frame without one is let go; one given would stand in for the launcher's trigger too: UpdateM320Shot). Dropped once its pulls had begun
+    // (looked at each frame: the look coming up mid-pull ends them), or held off kFilmPullWaitMost since it was asked for: no pulls left over for later.
+    float lookYaw = 0.0f, lookPitch = 0.0f;
+    const bool written = aim::LastWritten(lookYaw, lookPitch);
+    if (const char* why = inputrules::FilmPullHeldOff(g_standIn.load(std::memory_order_relaxed), written, lookPitch)) {
         const bool begun = g_filmPullSaid.load(std::memory_order_relaxed) >= 0;
+        char look[64] = "";
+        if (written)
+            snprintf(look, sizeof(look), " (the look written %+.0f degrees)", lookPitch * 57.29578f);
         if (begun || now - g_filmPullAsked.load(std::memory_order_relaxed) > kFilmPullWaitMost) {
             int was = hand;
             if (g_filmPullHand.compare_exchange_strong(was, -1)) {
                 g_filmPullSaid = -1;
                 g_filmPullHeldSaid = false;
-                Log("Input: a film's pull of the %s trigger dropped: %s", name,
-                    begun ? "the stand-in went off, or its head came up, during its pulls" : "held off 10 s since it was asked for");
+                if (begun)
+                    Log("Input: a film's pull of the %s trigger dropped during its pulls: %s%s", name, why, look);
+                else
+                    Log("Input: a film's pull of the %s trigger dropped: held off 10 s since it was asked for (%s%s)", name, why, look);
             }
             return;
         }
         if (!g_filmPullHeldSaid)
-            Log("Input: a film's pull of the %s trigger held off: the stand-in isn't on with its head 45 degrees down or more (weapon.txt standin 1 -70)",
-                name);
+            Log("Input: a film's pull of the %s trigger held off: %s%s; it waits for 10 s from the ask", name, why, look);
         g_filmPullHeldSaid = true;
         g_filmPullFrom.store(now, std::memory_order_relaxed);  // (its pulls from when it may)
         return;
@@ -1135,7 +1143,8 @@ void FilmPullStep() {
         int loaded = 0, spare = 0;
         ammo::Get(loaded, spare);
         if (held)
-            Log("Input: a film's pull of the %s trigger, %d of %d, held %.1f s (%d rounds loaded, %d spare)", name, pull + 1, pulls, hold / 1000.0, loaded, spare);
+            Log("Input: a film's pull of the %s trigger, %d of %d, held %.1f s (%d rounds loaded, %d spare; the look written %+.0f degrees)", name, pull + 1,
+                pulls, hold / 1000.0, loaded, spare, lookPitch * 57.29578f);
         else
             Log("Input: a film's pull of the %s trigger, %d of %d, let go (%d rounds loaded, %d spare)", name, pull + 1, pulls, loaded, spare);
     }
@@ -2679,28 +2688,48 @@ void HeadMoveAlone() {
 // checks). Each press and let-go said with the rounds loaded, so a shot between them shows as fewer. A free hands round's pull fires real rounds only
 // when they're asked for (freehands.txt "fire 1", or the pickup round's pickups.txt "fire 1"), with two hands on the gun and the head 45 degrees down
 // (inputrules.h's RoundFireRefused); otherwise it presses nothing, said once a pull. weapon.txt "filmtrigger"'s pulls (its own word and its own
-// check of the head) and the grenade launcher's shot go as before.
+// check of the look written: FilmPullStep) and the grenade launcher's shot go as before.
 bool g_roundRefusedSaid = false;
+// The fire button as a film's pulls want it (m: the fire mapping; pull: each trigger's given since the last Sync, -1 not): FireButton's rules, a free hands
+// round's real rounds only as asked for (RoundFireRefused, said once a pull). FireAlone's (the session not focused) and Sync's (focused: the stand-in holding
+// the gun with the right controller not tracked, inputrules::FilmPullFocused).
+bool FilmFireDown(Mapping& m, const float pull[2]) {
+    const float left = std::max(pull[0], 0.0f), right = std::max(pull[1], 0.0f);
+    bool down = FireButton(m, right > (m.down ? 0.4f : 0.6f), left, right);
+    if (down && g_m320Shot == M320Shot::kIdle && g_filmPullHand.load(std::memory_order_relaxed) < 0) {
+        const bool asked = freetune::RoundsFire() || (freetune::Test() == 10 && pickups::Tuning().testFire);
+        if (const char* why = inputrules::RoundFireRefused(asked, hands::TwoHands(), g_standInPitch.load(std::memory_order_relaxed))) {
+            if (!g_roundRefusedSaid) {
+                int loaded = 0, spare = 0;
+                ammo::Get(loaded, spare);
+                Log("Input: a film round's %s trigger: no real round (%s; %d rounds loaded)", hands::FireHand() == 0 ? "left" : "right", why, loaded);
+            }
+            g_roundRefusedSaid = true;
+            down = false;
+        }
+    }
+    if (left < 0.4f && right < 0.4f)
+        g_roundRefusedSaid = false;  // (let go: the next pull said again)
+    return down;
+}
+
+// A film's press or let-go of the fire button, said with the rounds loaded (a shot between them shows as fewer). The grenade launcher's shot: its own lines.
+void SayFilmFire(bool down) {
+    if (g_m320Shot != M320Shot::kIdle)
+        return;
+    int loaded = 0, spare = 0;
+    ammo::Get(loaded, spare);
+    if (down)
+        Log("Input: a film round's %s trigger: the fire button down (%d rounds loaded)", hands::FireHand() == 0 ? "left" : "right", loaded);
+    else
+        Log("Input: a film round's trigger let go: the fire button up (%d rounds loaded)", loaded);
+}
+
 void FireAlone(const float pull[2]) {
     for (Mapping& m : g_buttons) {
         if (m.action != &g_fire)
             continue;
-        const float left = std::max(pull[0], 0.0f), right = std::max(pull[1], 0.0f);
-        bool down = FireButton(m, right > (m.down ? 0.4f : 0.6f), left, right);
-        if (down && g_m320Shot == M320Shot::kIdle && g_filmPullHand.load(std::memory_order_relaxed) < 0) {
-            const bool asked = freetune::RoundsFire() || (freetune::Test() == 10 && pickups::Tuning().testFire);
-            if (const char* why = inputrules::RoundFireRefused(asked, hands::TwoHands(), g_standInPitch.load(std::memory_order_relaxed))) {
-                if (!g_roundRefusedSaid) {
-                    int loaded = 0, spare = 0;
-                    ammo::Get(loaded, spare);
-                    Log("Input: a film round's %s trigger: no real round (%s; %d rounds loaded)", hands::FireHand() == 0 ? "left" : "right", why, loaded);
-                }
-                g_roundRefusedSaid = true;
-                down = false;
-            }
-        }
-        if (left < 0.4f && right < 0.4f)
-            g_roundRefusedSaid = false;  // (let go: the next pull said again)
+        const bool down = FilmFireDown(m, pull);
         if (down == m.down)
             continue;
         {
@@ -2708,15 +2737,42 @@ void FireAlone(const float pull[2]) {
             Press(m, down);
         }
         m.down = down;
-        if (g_m320Shot != M320Shot::kIdle)
-            continue;  // (the grenade launcher's shot: its own lines)
-        int loaded = 0, spare = 0;
-        ammo::Get(loaded, spare);
-        if (down)
-            Log("Input: a film round's %s trigger: the fire button down (%d rounds loaded)", hands::FireHand() == 0 ? "left" : "right", loaded);
-        else
-            Log("Input: a film round's trigger let go: the fire button up (%d rounds loaded)", loaded);
+        SayFilmFire(down);
     }
+}
+
+// weapon.txt "xhold 2" (StartXHold, the reader's thread; Sync's step): a test's X held that long, with nobody in the headset (inputrules.h's StepXHold).
+SRWLOCK g_xHoldLock = SRWLOCK_INIT;
+inputrules::XHold g_xHold;
+
+// This frame's step of it (Sync, either branch), said as it begins and ends. leftTracked, rightTracked: the controllers as this frame read them.
+inputrules::XHoldOut XHoldStep(bool leftTracked, bool rightTracked) {
+    const ULONGLONG now = GetTickCount64();
+    AcquireSRWLockExclusive(&g_xHoldLock);
+    const ULONGLONG ms = g_xHold.until > g_xHold.from ? g_xHold.until - g_xHold.from : 0;
+    const inputrules::XHoldOut o = inputrules::StepXHold(g_xHold, now, g_standIn.load(std::memory_order_relaxed), leftTracked, rightTracked, GameHasFocus());
+    ReleaseSRWLockExclusive(&g_xHoldLock);
+    if (o.began)
+        Log("Input: X held by a test for %.1f s (weapon.txt xhold): the mod's own X-held path as a real X held takes it (the stand-in on, the controllers "
+            "untracked)%s",
+            static_cast<double>(ms) / 1000.0, ms < kHoldForReload ? "; under 0.6 s it's a tap" : "");
+    if (o.end == inputrules::XHoldEnd::kDone)
+        Log("Input: the test's X let go after %.1f s (weapon.txt xhold)", static_cast<double>(o.heldMs) / 1000.0);
+    else if (o.end == inputrules::XHoldEnd::kCut && o.heldMs == 0)
+        Log("Input: weapon.txt xhold: X not held: %s", o.why ? o.why : "?");
+    else if (o.end == inputrules::XHoldEnd::kCut)
+        Log("Input: the test's X let go after %.1f s, cut short: %s (weapon.txt xhold): nothing tapped", static_cast<double>(o.heldMs) / 1000.0,
+            o.why ? o.why : "?");
+    return o;
+}
+
+// A test's X cut short (the stand-in off, a controller tracked, the game not in front): let go as ReleaseAll lets X go, nothing tapped, nothing held after
+// (Sync's focused branch; the other branch's ReleaseAll does it). Only while no real X is down.
+void DropTestX() {
+    PressR(false);
+    g_xDown = g_xHeld = false;
+    ammo::TubeAsk(false);
+    g_tubeRAt = 0;
 }
 
 // The Frame's left D-pad right held this frame (dpad: the controller's, or a test round's, hands::ScriptEject), X as read (x): X itself
@@ -2891,6 +2947,7 @@ void XButton(bool x, ULONGLONG now) {
 
 void Sync(XrSession session, XrSpace space, XrTime time) {
     g_aimTracked = false;
+    const bool standingInBefore = g_standingIn;  // (the stand-in held the gun last frame: StandIn comes after Sync, in the frame's build; a film's pulls, below)
     KeepButtonsUp();  // (a release the game never saw: a lone one at a new soldier and as bf3 comes back to the front)
     FilmPullStep();  // (weapon.txt "filmtrigger": given as a film round's, below)
     BuzzCount();     // (the pulses' line once a second, whether or not one comes)
@@ -2917,8 +2974,12 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
         const bool fireAlone =
             (filmPull[0] >= 0.0f || filmPull[1] >= 0.0f) && g_standIn.load(std::memory_order_relaxed) && GameHasFocus();
         // So too a test round's D-pad press (hands::ScriptEject), from its first frame to the one it's let go on: X's state kept from the
-        // frame after it began (its first starts from nothing, whatever a controller held before the session went out of focus).
-        const bool scriptX = g_standIn.load(std::memory_order_relaxed) && GameHasFocus() && (hands::ScriptEject() || g_scriptX);
+        // frame after it began (its first starts from nothing, whatever a controller held before the session went out of focus). And a test's X held
+        // (weapon.txt xhold: nothing is read here, so neither controller is tracked), alike; cut short, let go with nothing tapped.
+        const inputrules::XHoldOut testX = XHoldStep(false, false);
+        if (testX.end == inputrules::XHoldEnd::kCut && g_xDown)
+            DropTestX();
+        const bool scriptX = g_standIn.load(std::memory_order_relaxed) && GameHasFocus() && (hands::ScriptEject() || testX.down || g_scriptX);
         ReleaseAll(g_standIn.load(std::memory_order_relaxed) && GameHasFocus(), fireAlone, scriptX && g_scriptX);
         g_handTracked[0] = g_handTracked[1] = false;  // not seen this frame (the stand-in may hold the gun)
         g_squeezeRead[0] = g_squeezeRead[1] = false;  // nor either grip read: free hands take nothing for a let-go meanwhile
@@ -2931,7 +2992,7 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
         g_scriptX = false;
         if (scriptX) {
             const ULONGLONG now = GetTickCount64();
-            XButton(DpadAsX(hands::ScriptEject(), false, now), now);
+            XButton(DpadAsX(hands::ScriptEject(), testX.down, now), now);
             g_scriptX = g_eject.down || g_xDown;  // (let go: the next frame lets go of everything as before)
         }
         return;
@@ -3097,6 +3158,7 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
     }
 
     if (!GameHasFocus()) {
+        XHoldStep(g_handTracked[0], g_handTracked[1] || g_aimTracked);  // (a test's X held is cut short: ReleaseAll lets X go, nothing tapped)
         ReleaseAll();
         headmove::NoteStick(false);
         return;
@@ -3107,6 +3169,21 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
     const unsigned qteKeys = QteStep();
     QteKeys(qteKeys);
     g_qteMapKeys = qteKeys;
+    // A film's pulls (weapon.txt filmtrigger, a free hands round's) work the fire button here too, by FireAlone's rules, while the stand-in holds the gun
+    // with the right controller not tracked (the headset awake on its sensor with nobody in it: inputrules::FilmPullFocused); anyone holding the right
+    // controller, its trigger as ever. Said as it begins and ends (once a second at most).
+    const bool filmFire = inputrules::FilmPullFocused(filmPull[0] >= 0.0f || filmPull[1] >= 0.0f, g_standIn.load(std::memory_order_relaxed), standingInBefore,
+                                                      g_handTracked[1], g_aimTracked, GameHasFocus());
+    {
+        static bool s_filmFireWas = false;
+        static ULONGLONG s_filmFireSaidAt = 0;
+        if (const ULONGLONG at = GetTickCount64(); filmFire != s_filmFireWas && (!s_filmFireSaidAt || at - s_filmFireSaidAt >= 1000)) {
+            s_filmFireWas = filmFire;
+            s_filmFireSaidAt = at;
+            Log("Input: %s", filmFire ? "a film's pulls work the fire button with the session focused (the stand-in holds the gun, the right controller not tracked)"
+                                      : "the fire button the right trigger's again (no film's pull given with the session focused)");
+        }
+    }
     for (Mapping& m : g_buttons) {
         XrActionStateGetInfo get{XR_TYPE_ACTION_STATE_GET_INFO};
         get.action = *m.action;
@@ -3124,8 +3201,8 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
             down = XR_SUCCEEDED(xrGetActionStateBoolean(session, &get, &state)) && state.isActive &&
                    state.currentState;
         }
-        if (m.action == &g_fire)  // (the grenade launcher's shot, the hand on the rifle's pistol grip, what holds it off or stops it)
-            down = FireButton(m, down, g_leftTrigger, g_rightTrigger.load(std::memory_order_relaxed));
+        if (m.action == &g_fire)  // (the grenade launcher's shot, the hand on the rifle's pistol grip, what holds it off or stops it; a film's pulls)
+            down = filmFire ? FilmFireDown(m, filmPull) : FireButton(m, down, g_leftTrigger, g_rightTrigger.load(std::memory_order_relaxed));
         // The left trigger is aim down sights, unless the grip is held with it: a fist. With free
         // hands the scope is looked through by holding the gun up to the eye, and the trigger
         // works the charging handle (reload.cpp) and curls the glove's index finger (user,
@@ -3192,9 +3269,12 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
         if (qteDown)  // (past every rule of play above: the moment is the game's, and it's let go the frame the press ends)
             down = true;
         if (down != m.down) {
-            const Sender who(qteDown ? "the grips' quick-time press" : MappingWho(m));
+            const bool film = filmFire && m.action == &g_fire && !qteDown;
+            const Sender who(qteDown ? "the grips' quick-time press" : film ? "a film round's trigger" : MappingWho(m));
             Press(m, down);
             m.down = down;
+            if (film)
+                SayFilmFire(down);  // (as FireAlone says its own)
         }
         if (m.action == &g_crouch)
             g_headCrouchDown = m.down;  // (the game's crouch-and-hold down: the stick's change waits for it to be let go, stance.h)
@@ -3211,6 +3291,12 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
     bool x = XR_SUCCEEDED(xrGetActionStateBoolean(session, &getX, &xState)) && xState.isActive &&
              xState.currentState;
     ULONGLONG now = GetTickCount64();
+    // A test's X held (weapon.txt xhold): X as read, only with neither controller tracked (this frame's own read: the stand-in's hand comes after Sync).
+    // Cut short with no real X down: let go with nothing tapped.
+    const inputrules::XHoldOut testX = XHoldStep(g_handTracked[0], g_handTracked[1] || g_aimTracked);
+    if (testX.end == inputrules::XHoldEnd::kCut && g_xDown && !x)
+        DropTestX();
+    x = x || testX.down;
     // The Frame's left D-pad right (or a test round's): X itself while it counts (DpadAsX), then X's own tap, hold and let-go (XButton).
     {
         bool dpad = false;
@@ -3223,6 +3309,8 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
         x = DpadAsX(dpad || hands::ScriptEject(), x, now);
     }
     XButton(x, now);
+    if (testX.down)
+        g_scriptX = g_xDown;  // (the session out of focus mid-hold: its branch keeps X's state, as a test round's D-pad press)
 
     // The left stick walks where the head faces (user, 2026-10-30: not where the gun points). The
     // game walks along its own facing, which follows the gun, so the stick is turned by the head's
@@ -3679,8 +3767,21 @@ void StartFilmPull(float seconds, int hand, int pulls) {
     g_filmPullFrom.store(GetTickCount64(), std::memory_order_relaxed);
     g_filmPullAsked.store(GetTickCount64(), std::memory_order_relaxed);
     g_filmPullHand.store(hand, std::memory_order_release);
-    Log("Input: a film's pull of the %s trigger asked for: %d pull%s of %.1f s, %.1f s apart (weapon.txt filmtrigger; real rounds)", hand == 0 ? "left" : "right",
-        pulls, pulls == 1 ? "" : "s", std::fmin(seconds, 60.0f), kFilmPullGap / 1000.0);
+    Log("Input: a film's pull of the %s trigger asked for: %d pull%s of %.1f s, %.1f s apart (weapon.txt filmtrigger; real rounds, only with the look written "
+        "45 degrees down or more)",
+        hand == 0 ? "left" : "right", pulls, pulls == 1 ? "" : "s", std::fmin(seconds, 60.0f), kFilmPullGap / 1000.0);
+}
+
+void StartXHold(float seconds) {
+    AcquireSRWLockExclusive(&g_xHoldLock);
+    const inputrules::XHoldStart s = inputrules::StartXHold(g_xHold, GetTickCount64(), seconds);
+    const ULONGLONG ms = g_xHold.until > g_xHold.from ? g_xHold.until - g_xHold.from : 0;
+    ReleaseSRWLockExclusive(&g_xHoldLock);
+    if (s == inputrules::XHoldStart::kStarted)
+        Log("Input: a test's X held for %.1f s asked for (weapon.txt xhold): only with the stand-in on, neither controller tracked and the game in front",
+            static_cast<double>(ms) / 1000.0);
+    else if (s == inputrules::XHoldStart::kStopped)
+        Log("Input: the test's X hold stopped (weapon.txt xhold 0): let go at the next frame, nothing tapped");
 }
 
 int StanceIndex() {
