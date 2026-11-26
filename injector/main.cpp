@@ -20,6 +20,7 @@
 #include <string>
 
 #include "../src/campaign.h"
+#include "../src/keybind.h"
 #include "cmdline.h"
 
 namespace {
@@ -97,11 +98,14 @@ void KeyUp(WORD scan) {
     SendInput(1, &in, sizeof(in));
 }
 
-// All that the mod's input.cpp may hold: W, A, S, D, Space, Left Ctrl, R, E, Left Shift, G, and the mouse's two buttons.
+// All that the mod's input.cpp may hold as the game has its keys by default (src/keybind.h's kKeys, every one of the mod's keys: W, A, S, D, Space,
+// Left Ctrl, X, Z, E, R, Left Shift, G, the picks' 1, 2 and 4, and the quick-time E, F, Space and Z; before, ten of them alone, not the picks', F, X
+// or Z), and the mouse's two buttons. A key a player moved an action to isn't known here: the mod lets go of every key it holds itself as bf3 ends or
+// crashes (input.cpp's LetGoAtExit); this is a kill's, when nothing of the mod's runs.
 void LetGo() {
     constexpr WORD kCtrl = 0x1D;
-    for (WORD scan : {WORD{0x11}, WORD{0x1E}, WORD{0x1F}, WORD{0x20}, WORD{0x39}, kCtrl, WORD{0x13}, WORD{0x12}, WORD{0x2A}, WORD{0x22}})
-        KeyUp(scan);
+    for (const keybind::KeyInfo& key : keybind::kKeys)
+        KeyUp(keybind::ScanOf(key.dik));
     for (DWORD up : {DWORD{MOUSEEVENTF_LEFTUP}, DWORD{MOUSEEVENTF_RIGHTUP}}) {
         INPUT in{};
         in.type = INPUT_MOUSE;

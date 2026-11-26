@@ -1,8 +1,8 @@
 #pragma once
 
 // input.cpp's and ammo.cpp's rules that need no game: a lone release of a mouse button owed to the game, how often the fire button's sends are said,
-// whether a film round's trigger may fire real rounds, and X held waiting for the game's own reload. Header only, no game memory and no Windows calls,
-// so tools/inputrulestest.cpp runs them as they are.
+// whether a film round's trigger may fire real rounds, X held waiting for the game's own reload, and the VR session lost for good by its calls' results
+// (xr_runtime.cpp's too). Header only, no game memory and no Windows calls, so tools/inputrulestest.cpp runs them as they are.
 
 #include <cmath>
 #include <cstdint>
@@ -348,6 +348,28 @@ inline MoveOut GameMove(float stickX, float stickY, float turn, bool climb) {
     o.stickBusy = o.player || climb;
     o.followMay = !o.player && !climb;
     return o;
+}
+
+// ---- The VR session lost for good by what the runtime's calls return (xr_runtime.cpp's RenderFrame, input.cpp's Sync) ----
+//
+// The session's loss comes as an event (its state EXITING or LOSS_PENDING, or the instance's loss pending: xr_runtime.cpp's g_failed), but a runtime
+// gone without one (SteamVR crashed, the headset's link died) only makes the calls fail: xrWaitFrame, xrBeginFrame and xrSyncActions return
+// XR_ERROR_SESSION_LOST or XR_ERROR_INSTANCE_LOST every frame, g_failed stays false, and the stick's crouch-and-hold kept down for a session able to
+// come back (stance::KeepClutch) stayed down with bf3 in front until a death, another soldier or Alt-Tab let it go (the recheck of 76a4ba2,
+// 2026-11-25). Those two results are the session lost for good as the event is: a lost session or instance never comes back (each must be destroyed,
+// and this run makes no other), so once one is seen it stays lost. Every other result (XR_SESSION_NOT_FOCUSED with the headset off, a timeout, a
+// runtime's failure) is a session that may come back, as before.
+constexpr int kXrInstanceLost = -13, kXrSessionLost = -17;  // XR_ERROR_INSTANCE_LOST, XR_ERROR_SESSION_LOST (openxr.h's: xr_runtime.cpp checks them)
+inline bool XrLost(int result) {
+    return result == kXrInstanceLost || result == kXrSessionLost;
+}
+struct SessionLoss {
+    bool lost = false;  // a call's result said the session is lost for good (never cleared)
+};
+// A call's result taken in (each failed call's, every frame): whether the session is lost for good now (this result or one before it).
+inline bool NoteResult(SessionLoss& l, int result) {
+    l.lost = l.lost || XrLost(result);
+    return l.lost;
 }
 
 }  // namespace inputrules

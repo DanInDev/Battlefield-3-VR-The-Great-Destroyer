@@ -421,6 +421,10 @@ target_link_libraries(holstertest PRIVATE OpenXR::headers)  # pouch.h's XrPosef:
 # round's real rounds, X held waiting for the game's reload (Rock and a Hard Place's rise, Swordbreaker's refusals), the record's states, changes, caps and
 # squeezes, the places' words, the time. The prompts a hand doesn't use: the right stick's click (the jump prompts' answer with A) bit for bit the code it
 # replaced; the left stick into the game, a climb on it forward whatever way the head looks; each kind's answer (src/usepoint.h) and the game's numbers.
+# The VR session lost for good by its calls' results (XR_ERROR_SESSION_LOST, XR_ERROR_INSTANCE_LOST with no loss event); every key the mod has down
+# let go as bf3 ends or crashes (src/heldkeys.h: SendKey's record by the key that went, the crash filter's let-go, the injector's every default
+# key); the lines that run them, word for word (src\xr_runtime.cpp, src\input.cpp, src\dllmain.cpp, injector\main.cpp: run from the project's
+# folder).
 add_executable(inputrulestest tools/inputrulestest.cpp)
 target_compile_definitions(inputrulestest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 
@@ -431,6 +435,8 @@ target_compile_definitions(inputrulestest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 # shown going wrong), with the read and without; the reader's checks; its proofs on a made-up image and against build\bf3_mem.exe (SKIP without it). A
 # prompt on the crouch-and-hold (Uprising's CROUCH, Left Ctrl held 1 s): the stick's crouch holding Left Ctrl there, never standing the soldier;
 # its review: let go when the VR session is lost for good, its own ends watched with the headset off, one Z with the read lost, kept over a glitch.
+# Its recheck: the head's crouch across everything let go (a prone soldier laid meanwhile stays prone), the session lost by its calls' results alone,
+# input.cpp's crouch mapping word for word (src\input.cpp: run from the project's folder).
 add_executable(stancetest tools/stancetest.cpp)
 target_compile_definitions(stancetest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 

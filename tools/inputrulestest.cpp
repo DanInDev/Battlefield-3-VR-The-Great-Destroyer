@@ -29,6 +29,15 @@
 //      zone; not a number
 //   11 the prompts a hand doesn't use (usepoint.h): each kind of the campaign's answered by name (jump, right trigger, the stick's prone and crouch with
 //      Left Ctrl, zoom's tips, console prompts, holds and far prompts on E); a prompt on the crouch-and-hold up or not; the game's numbers
+// The recheck of 76a4ba2 (2026-11-25), each failing without its fix:
+//   12 the VR session lost for good by its calls' results (XrLost, NoteResult): XR_ERROR_SESSION_LOST and XR_ERROR_INSTANCE_LOST lost, every other
+//      result able to come back; once lost, for good; xr_runtime.cpp's RenderFrame and input.cpp's Sync keep the results, every let-go told so (word
+//      for word, run from the project's folder)
+//   13 every key the mod has down, let go as bf3 ends or crashes (src/heldkeys.h): the record of SendKey's sends by the key that went, a player's
+//      own (refused presses and releases, two of the mod's keys on one key, an extended key); a crash's let-go of every key down with a player's keys,
+//      each once (the old one let go of the default Left Ctrl and X or Z alone); the injector's let-go of every one of the mod's default keys (it had
+//      ten); input.cpp's SendKey and LetGoAtExit, dllmain.cpp's crash filter (after the guards' skips, before any hand-on) and the injector's (word
+//      for word)
 // Usage: inputrulestest
 // The exit code is the number of failed checks.
 
@@ -41,8 +50,11 @@
 #include <cstdio>
 #include <cstring>
 #include <limits>
+#include <string>
 
+#include "../src/heldkeys.h"
 #include "../src/inputrules.h"
+#include "../src/keybind.h"
 #include "../src/pickrules.h"
 #include "../src/tracking.h"
 #include "../src/usepoint.h"
@@ -1157,6 +1169,230 @@ void RowPrompts() {
            usepoint::kActionChangePose, usepoint::kActionProne, usepoint::kActionReload, usepoint::kActionInteract, usepoint::kActionClutch);
 }
 
+// A source file as text, its line ends without CRs (empty: not there; run from the project's folder).
+std::string ReadText(const char* path) {
+    std::string s;
+    FILE* f = nullptr;
+    if (fopen_s(&f, path, "rb") != 0 || !f)
+        return s;
+    char buffer[65536];
+    for (size_t n; (n = std::fread(buffer, 1, sizeof(buffer), f)) > 0;)
+        s.append(buffer, n);
+    std::fclose(f);
+    s.erase(std::remove(s.begin(), s.end(), '\r'), s.end());
+    return s;
+}
+int Occurrences(const std::string& text, const char* what) {
+    int n = 0;
+    for (size_t at = text.find(what); at != std::string::npos; at = text.find(what, at + 1))
+        ++n;
+    return n;
+}
+
+// ---- 12: the VR session lost for good by its calls' results (inputrules.h's XrLost, NoteResult), where xr_runtime.cpp and input.cpp take them ----
+
+void RowSessionLoss() {
+    // 12a: XR_ERROR_SESSION_LOST (-17) and XR_ERROR_INSTANCE_LOST (-13) are the session lost for good; every other result one able to come back:
+    // success, a timeout, the loss pending (its event's), the headset off (XR_SESSION_NOT_FOCUSED), a frame discarded, a validation's or a runtime's
+    // failure, a handle not valid, the session running or not running.
+    {
+        const int lost[] = {-17, -13};
+        const int back[] = {0, 1, 3, 4, 7, 8, 9, -1, -2, -12, -14, -16};
+        int right = 0, total = 0;
+        char wrong[160] = "";
+        for (int r : lost) {
+            ++total;
+            if (inputrules::XrLost(r))
+                ++right;
+            else
+                std::snprintf(wrong + std::strlen(wrong), sizeof(wrong) - std::strlen(wrong), " %d not lost", r);
+        }
+        for (int r : back) {
+            ++total;
+            if (!inputrules::XrLost(r))
+                ++right;
+            else
+                std::snprintf(wrong + std::strlen(wrong), sizeof(wrong) - std::strlen(wrong), " %d lost", r);
+        }
+        Report("12a", "XR_ERROR_SESSION_LOST and XR_ERROR_INSTANCE_LOST: the session lost for good; success, a timeout, the loss pending, the headset off "
+                      "(XR_SESSION_NOT_FOCUSED), a frame discarded, a runtime's failure, a handle not valid, the session not running: able to come back",
+               right == total && inputrules::kXrSessionLost == -17 && inputrules::kXrInstanceLost == -13, "%d of %d right%s", right, total, wrong);
+    }
+    // 12b: once a result says so, lost for good: the headset off and success after it leave it lost; the results of a session able to come back before
+    // it, not lost; either loss alone.
+    {
+        inputrules::SessionLoss a;
+        const bool before = inputrules::NoteResult(a, 8) || inputrules::NoteResult(a, 0) || inputrules::NoteResult(a, -2) || inputrules::NoteResult(a, 1);
+        const bool at = inputrules::NoteResult(a, -17);
+        const bool after = inputrules::NoteResult(a, 8) && inputrules::NoteResult(a, 0) && a.lost;
+        inputrules::SessionLoss b;
+        const bool instance = inputrules::NoteResult(b, -13) && inputrules::NoteResult(b, 0);
+        Report("12b", "lost for good once a result says so (the headset off and success after it leave it lost); not before; the instance's loss the same",
+               !before && at && after && instance, "before %d (wanted 0), at the loss %d, after it %d, the instance's %d", before, at, after, instance);
+    }
+    // 12c: where they're taken in (word for word: no test compiles them): xr_runtime.cpp's RenderFrame keeps xrWaitFrame's and xrBeginFrame's results
+    // (the begin only after a wait that went, as before), notes a failed one, and every let-go there is told SessionLost() (the loss event or a
+    // result), never g_failed alone; openxr.h's numbers checked against inputrules.h's; input.cpp's Sync keeps xrSyncActions' result and notes it,
+    // its frames out of focus and LetGo keep the stick's crouch-and-hold only while no result said lost (they passed false, and LetGo g_failed alone).
+    {
+        const std::string xr = ReadText("src\\xr_runtime.cpp"), input = ReadText("src\\input.cpp");
+        if (xr.empty() || input.empty()) {
+            Report("12c", "xr_runtime.cpp's and input.cpp's lines (run from the project's folder)", false, "src\\xr_runtime.cpp or src\\input.cpp not read");
+        } else {
+            const bool render = xr.find("    XrResult result = xrWaitFrame(g_session, &waitInfo, &frame);\n"
+                                        "    const char* call = \"xrWaitFrame\";\n"
+                                        "    bool begun = Check(result, call);\n"
+                                        "    if (begun) {\n"
+                                        "        call = \"xrBeginFrame\";\n"
+                                        "        result = xrBeginFrame(g_session, &beginInfo);\n"
+                                        "        begun = Check(result, call);\n"
+                                        "    }\n") != std::string::npos &&
+                                xr.find("        if (!g_lostByResult.lost && inputrules::NoteResult(g_lostByResult, static_cast<int>(result)))\n") !=
+                                    std::string::npos;
+            const int toldLost = Occurrences(xr, "input::LetGo(SessionLost());"), toldFailed = Occurrences(xr, "input::LetGo(g_failed");
+            const bool lostIs = xr.find("bool SessionLost() {\n    return g_failed || g_lostByResult.lost;\n}\n") != std::string::npos;
+            const bool numbers = xr.find("static_assert(inputrules::kXrInstanceLost == XR_ERROR_INSTANCE_LOST && inputrules::kXrSessionLost == "
+                                         "XR_ERROR_SESSION_LOST,") != std::string::npos;
+            const bool sync = input.find("    if (const XrResult synced = xrSyncActions(session, &sync); synced != XR_SUCCESS) {") != std::string::npos &&
+                              input.find("        inputrules::NoteResult(g_xrLoss, static_cast<int>(synced));\n") != std::string::npos;
+            const bool away = input.find("stance::KeepClutch(g_stanceState, GameHasFocus(), g_xrLoss.lost)") != std::string::npos &&
+                              input.find("    ReleaseAll(stance::KeepClutch(g_stanceState, GameHasFocus(), lost || g_xrLoss.lost));\n") != std::string::npos &&
+                              Occurrences(input, "stance::KeepClutch(g_stanceState, GameHasFocus(), false)") == 0;
+            Report("12c", "xr_runtime.cpp keeps xrWaitFrame's and xrBeginFrame's results and tells every let-go SessionLost() (never g_failed alone), "
+                          "openxr.h's numbers checked; input.cpp keeps xrSyncActions' and keeps the crouch-and-hold only while none said lost",
+                   render && toldLost == 3 && toldFailed == 0 && lostIs && numbers && sync && away,
+                   "RenderFrame's results kept and noted %d; let-gos told SessionLost() %d (wanted 3), g_failed alone %d (wanted 0); SessionLost() the event "
+                   "or a result %d; the numbers checked %d; xrSyncActions' kept and noted %d; the crouch-and-hold kept only while not lost %d",
+                   render, toldLost, toldFailed, lostIs, numbers, sync, away);
+        }
+    }
+}
+
+// ---- 13: every key the mod has down, let go as bf3 ends or crashes (heldkeys.h), where input.cpp, dllmain.cpp and the injector do it ----
+
+// The keys a record has down, as their key codes ("1D 9D": Left Ctrl, the right Ctrl).
+std::string KeysOf(const heldkeys::Down& d) {
+    std::string s;
+    heldkeys::ForEachDown(d, [&](uint8_t dik) {
+        char one[8];
+        std::snprintf(one, sizeof(one), "%s%02X", s.empty() ? "" : " ", dik);
+        s += one;
+    });
+    return s;
+}
+
+void RowHeldKeys() {
+    // 13a: the record (Note), by the key that went: a press that went is down, one Windows refused isn't; a release that went lets it go, one refused
+    // leaves it down (let go again at the end); two of the mod's keys on one key share Windows' one state (one release lets it go); an extended key
+    // (the right Ctrl, 0x9D) its own, apart from Left Ctrl (0x1D); no key (0) and a code past 255 change nothing.
+    {
+        heldkeys::Down d;
+        heldkeys::Note(d, 0x11, true, true);    // W
+        heldkeys::Note(d, 0x13, true, false);   // R: a press refused
+        heldkeys::Note(d, 0x1D, true, true);    // Left Ctrl
+        heldkeys::Note(d, 0x1D, false, false);  // ... a release refused: still down
+        heldkeys::Note(d, 0x2C, true, true);    // Z: the stick's prone
+        heldkeys::Note(d, 0x2C, true, true);    // ... a quick-time Z on top
+        heldkeys::Note(d, 0x2C, false, true);   // ... one release: up
+        heldkeys::Note(d, 0x9D, true, true);    // the right Ctrl (a player's crouch-and-hold)
+        heldkeys::Note(d, 0x21, true, true);    // F
+        heldkeys::Note(d, 0x21, false, true);
+        heldkeys::Note(d, 0, true, true);
+        heldkeys::Note(d, 300, true, true);
+        const std::string keys = KeysOf(d);
+        Report("13a", "the record by the key that went: a press that went down, one refused not; a release that went up, one refused still down; two of "
+                      "the mod's keys on one key one state; the right Ctrl apart from the left; no key and a code past 255 nothing",
+               keys == "11 1D 9D", "down: %s (wanted 11 1D 9D: W, Left Ctrl's refused release, the right Ctrl)", keys.c_str());
+    }
+    // 13b: a crash in Uprising's patrol area with a player's own keys (crouch-and-hold moved to C, prone to the right Ctrl), the record as SendKey leaves
+    // it: C for the stick's crouch-and-hold, W walking, R held for the game's reload, the pick's 1, a quick-time F, Left Shift's sprint and the stick's
+    // prone on the right Ctrl, each sent down; what LetGoAtExit lets go of: all seven, each once, nothing else, the right Ctrl as an extended key
+    // (keybind.h's ScanOf 0x1D with the extended flag). The old LetGoAtExit let go of the crouch mapping's Left Ctrl (by its default key, not the
+    // player's C) and the stick's X or Z alone, at a clean exit only: W, R, 1, F, Left Shift, C and the right Ctrl left down on the desktop.
+    {
+        heldkeys::Down d;
+        for (uint8_t dik : {uint8_t{0x2E}, uint8_t{0x11}, uint8_t{0x13}, uint8_t{0x02}, uint8_t{0x21}, uint8_t{0x2A}, uint8_t{0x9D}})
+            heldkeys::Note(d, dik, true, true);
+        heldkeys::Note(d, 0x1E, true, true);
+        heldkeys::Note(d, 0x1E, false, true);  // (A held and let go before: not down)
+        int calls = 0, extended = 0;
+        heldkeys::ForEachDown(d, [&](uint8_t dik) {
+            ++calls;
+            extended += keybind::Extended(dik) && keybind::ScanOf(dik) == 0x1D;
+        });
+        const std::string keys = KeysOf(d);
+        Report("13b", "a crash with a player's keys down (C, W, R, the pick's 1, a quick-time F, Left Shift, the right Ctrl): all seven let go, each once, "
+                      "the right Ctrl extended (the old LetGoAtExit's: the default Left Ctrl and X alone)",
+               keys == "02 11 13 21 2A 2E 9D" && calls == 7 && extended == 1,
+               "let go: %s (wanted 02 11 13 21 2A 2E 9D), %d calls (wanted 7), the right Ctrl extended %d (wanted 1)", keys.c_str(), calls, extended);
+    }
+    // 13c: the injector's let-go after a kill (nothing of the mod's runs then): every one of the mod's keys as the game has it by default (keybind.h's
+    // kKeys), the ten it had and the six it lacked (the picks' 1 2 4, F, X, Z) among them, none an extended key (its KeyUp sends none).
+    {
+        const uint8_t had[] = {0x11, 0x1E, 0x1F, 0x20, 0x39, 0x1D, 0x13, 0x12, 0x2A, 0x22}, lacked[] = {0x02, 0x03, 0x05, 0x21, 0x2D, 0x2C};
+        auto listed = [](uint8_t want) {
+            for (const keybind::KeyInfo& k : keybind::kKeys)
+                if (k.dik == want)
+                    return true;
+            return false;
+        };
+        int found = 0, extended = 0;
+        for (uint8_t w : had)
+            found += listed(w);
+        for (uint8_t w : lacked)
+            found += listed(w);
+        for (const keybind::KeyInfo& k : keybind::kKeys)
+            extended += keybind::Extended(k.dik);
+        Report("13c", "the injector's let-go: every one of the mod's keys by its default (keybind.h's kKeys), the ten it had and the picks' 1 2 4, F, X "
+                      "and Z it lacked; none extended",
+               found == 16 && extended == 0 && keybind::kKeyCount == 19, "found %d of 16; extended %d (wanted 0); the mod's keys %d", found, extended,
+               static_cast<int>(keybind::kKeyCount));
+    }
+    // 13d: where it's done (word for word): input.cpp's SendKey notes every send in the record by the key that went, and the only keyboard sends are
+    // SendKey's and LetGoAtExit's; LetGoAtExit lets go of every key in the record, each by its scan code and extended flag, and each mouse button down
+    // or whose release was refused (not the crouch mapping's and the stick's alone); dllmain.cpp's crash filter calls it after the crash guards' skips
+    // (they play on) and before it hands any crash on (it let go at a clean exit alone), DLL_PROCESS_DETACH as before; the injector lets go of every
+    // one of the mod's default keys (it had ten).
+    {
+        const std::string input = ReadText("src\\input.cpp"), dll = ReadText("src\\dllmain.cpp"), injector = ReadText("injector\\main.cpp");
+        if (input.empty() || dll.empty() || injector.empty()) {
+            Report("13d", "input.cpp's, dllmain.cpp's and the injector's lines (run from the project's folder)", false, "a source not read");
+        } else {
+            const bool noted = input.find("    heldkeys::Note(g_keysDown, key.dik, down, SendInput(1, &in, sizeof(in)) == 1);\n") != std::string::npos;
+            const int keyboard = Occurrences(input, "in.type = INPUT_KEYBOARD;");
+            const size_t exitAt = input.find("void LetGoAtExit() {");
+            const size_t exitEnd = exitAt == std::string::npos ? exitAt : input.find("\n}\n", exitAt);
+            const std::string atExit = exitAt == std::string::npos ? std::string() : input.substr(exitAt, exitEnd - exitAt);
+            const bool letsGo = atExit.find("    heldkeys::ForEachDown(g_keysDown, [](uint8_t dik) {\n") != std::string::npos &&
+                                atExit.find("        in.ki.wScan = keybind::ScanOf(dik);\n") != std::string::npos &&
+                                atExit.find("        in.ki.dwFlags = KEYEVENTF_SCANCODE | (keybind::Extended(dik) ? KEYEVENTF_EXTENDEDKEY : 0) | KEYEVENTF_KEYUP;\n") !=
+                                    std::string::npos &&
+                                atExit.find("        if (!g_mouseDown[b] && !g_upRefused[b])\n            continue;\n") != std::string::npos &&
+                                atExit.find("        in.mi.dwFlags = b == 0 ? MOUSEEVENTF_LEFTUP : MOUSEEVENTF_RIGHTUP;\n") != std::string::npos &&
+                                atExit.find("m.action == &g_crouch") == std::string::npos;
+            const size_t crashAt = dll.find("LONG WINAPI OnCrash(EXCEPTION_POINTERS* info) {\n");
+            const size_t skips = dll.find("    if (SkipTornWalk(info) || SkipFreedNode(info) || SkipEmitterTransform(info))\n        return EXCEPTION_CONTINUE_EXECUTION;\n",
+                                          crashAt);
+            const size_t call = dll.find("    input::LetGoAtExit();\n", crashAt);
+            const size_t handOn = dll.find("return g_previousFilter ? g_previousFilter(info) : EXCEPTION_CONTINUE_SEARCH;", crashAt);
+            const size_t crashEnd = dll.find("\n}\n", crashAt);
+            const bool crash = crashAt != std::string::npos && skips != std::string::npos && call != std::string::npos && handOn != std::string::npos &&
+                               skips < call && call < handOn && handOn < crashEnd;
+            const bool detach = dll.find("    if (reason == DLL_PROCESS_DETACH)\n        input::LetGoAtExit();\n") != std::string::npos;
+            const bool injectorAll = injector.find("#include \"../src/keybind.h\"\n") != std::string::npos &&
+                                     injector.find("    for (const keybind::KeyInfo& key : keybind::kKeys)\n        KeyUp(keybind::ScanOf(key.dik));\n") !=
+                                         std::string::npos;
+            Report("13d", "input.cpp's SendKey notes every send by the key that went (the only keyboard sends its and LetGoAtExit's), LetGoAtExit lets go "
+                          "of the record's keys, each extended as it went, and the mouse buttons down or refused; the crash filter calls it after the guards' "
+                          "skips and before any hand-on; the injector lets go of every one of the mod's default keys",
+                   noted && keyboard == 2 && letsGo && crash && detach && injectorAll,
+                   "SendKey notes %d; keyboard sends %d (wanted 2); LetGoAtExit from the record %d; OnCrash: after the skips and before the hand-on %d; "
+                   "DLL_PROCESS_DETACH %d; the injector's every key %d",
+                   noted, keyboard, letsGo, crash, detach, injectorAll);
+        }
+    }
+}
+
 }  // namespace
 
 int main() {
@@ -1171,6 +1407,8 @@ int main() {
     RowClick();
     RowMove();
     RowPrompts();
+    RowSessionLoss();
+    RowHeldKeys();
     std::printf("%d of %d checks failed\n", g_failed, g_counted);
     return g_failed;
 }

@@ -168,6 +168,11 @@ bool SkipEmitterTransform(EXCEPTION_POINTERS* info) {
 LONG WINAPI OnCrash(EXCEPTION_POINTERS* info) {
     if (SkipTornWalk(info) || SkipFreedNode(info) || SkipEmitterTransform(info))
         return EXCEPTION_CONTINUE_EXECUTION;
+    // A crash handed on (to the game's own filter, Windows' report, the process's end): every key and mouse button the mod holds down for the game
+    // let go first (input::LetGoAtExit, plain SendInput). Windows keeps an injected key down after the process is gone, and a crash runs no
+    // DLL_PROCESS_DETACH: the desktop was left with what the mod held (the stick's crouch-and-hold's Left Ctrl, every click a Ctrl click), under
+    // Windows' report while it shows too. Before the log's lines, so nothing of theirs keeps it from going; the crash guards' skips above play on.
+    input::LetGoAtExit();
     static LONG s_logged = 0;
     const EXCEPTION_RECORD* e = info->ExceptionRecord;
     const auto at = reinterpret_cast<uintptr_t>(e->ExceptionAddress);
@@ -322,8 +327,9 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
         if (HANDLE t = CreateThread(nullptr, 0, Start, nullptr, 0, nullptr))
             CloseHandle(t);
     }
-    // No teardown on detach: the game is exiting and the OpenXR runtime cleans up after a dead process. Only the keys the mod has down for the game are
-    // let go: Windows keeps an injected key down after its process is gone (the right stick's crouch-and-hold may hold Left Ctrl for minutes).
+    // No teardown on detach: the game is exiting and the OpenXR runtime cleans up after a dead process. Only the keys and buttons the mod has down for
+    // the game are let go: Windows keeps an injected key down after its process is gone (the right stick's crouch-and-hold may hold Left Ctrl for
+    // minutes). A crash lets them go in OnCrash; a kill, the injector once bf3 is gone.
     if (reason == DLL_PROCESS_DETACH)
         input::LetGoAtExit();
     return TRUE;

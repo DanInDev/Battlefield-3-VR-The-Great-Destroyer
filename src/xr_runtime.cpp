@@ -44,6 +44,7 @@
 #include "headmove.h"
 #include "headtest.h"
 #include "input.h"
+#include "inputrules.h"
 #include "launchreport.h"
 #include "log.h"
 #include "markers.h"
@@ -95,6 +96,15 @@ DXGI_FORMAT g_scFormat = DXGI_FORMAT_UNKNOWN;
 DXGI_FORMAT g_scSourceFormat = DXGI_FORMAT_UNKNOWN;
 
 bool g_failed = false;
+// The session lost for good by xrWaitFrame's or xrBeginFrame's result with no loss event (XR_ERROR_SESSION_LOST or XR_ERROR_INSTANCE_LOST: SteamVR
+// crashed, the headset's link gone; inputrules::SessionLoss): g_failed stays false then, so input::LetGo is told SessionLost(), never g_failed alone
+// (a crouch-and-hold kept for a session able to come back stayed down with bf3 in front: the recheck of 76a4ba2).
+inputrules::SessionLoss g_lostByResult;
+static_assert(inputrules::kXrInstanceLost == XR_ERROR_INSTANCE_LOST && inputrules::kXrSessionLost == XR_ERROR_SESSION_LOST,
+              "inputrules.h's lost results are openxr.h's");
+bool SessionLost() {
+    return g_failed || g_lostByResult.lost;
+}
 bool g_running = false;
 bool g_resizePending = false;
 bool g_recenterPending = true;
@@ -2733,11 +2743,22 @@ void RenderFrame(IDXGISwapChain* swap) {
     XrFrameWaitInfo waitInfo{XR_TYPE_FRAME_WAIT_INFO};
     XrFrameBeginInfo beginInfo{XR_TYPE_FRAME_BEGIN_INFO};
     launchreport::Inside(launchreport::kWaitingForHeadset);
-    const bool begun = Check(xrWaitFrame(g_session, &waitInfo, &frame), "xrWaitFrame") &&
-                       Check(xrBeginFrame(g_session, &beginInfo), "xrBeginFrame");
+    XrResult result = xrWaitFrame(g_session, &waitInfo, &frame);
+    const char* call = "xrWaitFrame";
+    bool begun = Check(result, call);
+    if (begun) {
+        call = "xrBeginFrame";
+        result = xrBeginFrame(g_session, &beginInfo);
+        begun = Check(result, call);
+    }
     launchreport::Inside(launchreport::kInGame);
     if (!begun) {
-        input::LetGo(g_failed);
+        // (XR_ERROR_SESSION_LOST or XR_ERROR_INSTANCE_LOST with no loss event: lost for good all the same, nothing kept down from here; said once.)
+        if (!g_lostByResult.lost && inputrules::NoteResult(g_lostByResult, static_cast<int>(result)))
+            Log("OpenXR: %s says the session is lost for good, with no loss event (SteamVR crashed, or the headset's link gone?): nothing is kept held "
+                "down for it from here",
+                call);
+        input::LetGo(SessionLost());
         back->Release();
         return;
     }
@@ -2941,14 +2962,14 @@ void OnPresent(IDXGISwapChain* swap) {
     aim::Probe();
 
     if (g_failed || !TryInit(swap)) {
-        input::LetGo(g_failed);  // (g_failed: the session lost for good, nothing kept down; otherwise none made yet)
+        input::LetGo(SessionLost());  // (lost for good, by its event or a call's result: nothing kept down; otherwise none made yet)
         return;
     }
     PollEvents();
     if (g_running)
         RenderFrame(swap);
     else
-        input::LetGo(g_failed);
+        input::LetGo(SessionLost());
 }
 
 void OnResize() {

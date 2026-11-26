@@ -34,11 +34,17 @@
 //      for the rest of the run); kept with the headset off, its own ends still watched (a death, the game's own stand, bf3 not in front); the pose not
 //      read right after the held-down Z: one Z, prone (a second stood the prone soldier); a frame or 0.2 s without a soldier read, the same soldier
 //      found anew: kept (each stood the soldier); another soldier's object: let go
+//   19 the recheck of 76a4ba2 (2026-11-25), each failing without its fix: the head's crouch across everything let go with a prone soldier laid meanwhile
+//      (a checkpoint's): prone, no Left Ctrl at the return (it was held on at once, and the soldier came up to a crouch); the soldier stood by the let-go:
+//      crouched again by one press; the crouch mapping's key kept (the stand-in's): held on; the VR session lost by its calls' results alone, no loss
+//      event: the crouch-and-hold let go (it stayed down); input.cpp's crouch mapping word for word (src\input.cpp, run from the project's folder).
+//      The model's frames take in the game's pose first, as WatchPose does every frame before Sync, the headset on or not
 // Usage: stancetest
 // The exit code is the number of failed checks.
 
 #include <windows.h>
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdarg>
@@ -50,6 +56,7 @@
 #include <string>
 #include <vector>
 
+#include "../src/inputrules.h"
 #include "../src/poseread.h"
 #include "../src/stance.h"
 
@@ -370,8 +377,9 @@ struct Run {
     float stickX = 0.0f, stickY = 0.0f;
     bool sprint = false, jump = false, cutscene = false, turn = false, fightGuard = false, headWanted = false;
     float forward = 0.0f;
-    // input.cpp's crouch mapping: the head's part of Left Ctrl as last held, the stick's crouch-and-hold's as last frame, and when that last let go.
-    bool headDown = false, crouchForClutch = false;
+    // input.cpp's crouch mapping: its key as last left (m.down: let go by everything let go, ReleaseAll), the head's part of it as last held
+    // (g_headCrouchDown: written only by the mapping loop), the stick's crouch-and-hold's as last frame, and when that last let go.
+    bool keyDown = false, headDown = false, crouchForClutch = false;
     unsigned long long clutchUpAt = 0;
     // What the mod did.
     int heldUps = 0;
@@ -423,15 +431,19 @@ struct Run {
             old.Update(g, stickX, stickY, now);
             return;
         }
-        // input.cpp's order: the mapping loop's crouch-and-hold first (from the state as the last frame left it), then UpdateStance. The key: the head's
-        // part (from its own last state; begun 0.1 s after the stick's own let go) or the stick's crouch-and-hold.
+        // input.cpp's order: the game's pose taken in first (WatchPose, every frame the headset on or not, before Sync), the mapping loop's
+        // crouch-and-hold (from the state as the last frame left it), then UpdateStance. The key: the head's part (held on only from its own key down
+        // last frame, the mapping's key as left and not the stick's; begun 0.1 s after the stick's own let go) or the stick's crouch-and-hold.
+        stance::Observe(s, ReadNow(), now);
         const bool clutchKey = stance::ClutchHeld(s);
+        const bool headWas = keyDown && !crouchForClutch;
         if (!clutchKey && crouchForClutch)
             clutchUpAt = now;
         crouchForClutch = clutchKey;
-        const bool head = headWanted && (headDown ? stance::HeadMayHold(s) : stance::HeadMayStart(s) && now - clutchUpAt >= 100);
-        g.kctrl = head || clutchKey;
-        headDown = g.kctrl && !clutchKey;
+        const bool head = headWanted && (headWas ? stance::HeadMayHold(s) : stance::HeadMayStart(s) && now - clutchUpAt >= 100);
+        keyDown = head || clutchKey;
+        g.kctrl = keyDown;
+        headDown = keyDown && !clutchKey;
         stance::Frame f;
         f.now = now;
         f.stickX = stickX;
@@ -468,17 +480,20 @@ struct Run {
             Frame();
     }
     // One of the mod's frames with the controllers not read (input.cpp's LetGo, or Sync's frames out of focus): front, bf3 in front; lost, the VR
-    // session gone for good (xr_runtime.cpp's g_failed). As input.cpp: everything let go (ReleaseAll), the crouch mapping's Left Ctrl kept only as
-    // stance::KeepClutch says, then the stick's crouch-and-hold's own ends watched on the game's reads (WatchClutch: stance::Watch). Nothing of the
-    // mapping loop (its tracking of the key stays as the last frame read left it).
-    void AwayFrame(bool front, bool lost) {
+    // session gone for good (xr_runtime.cpp's g_failed, or a result saying so: inputrules::SessionLoss). As input.cpp: the game's pose taken in
+    // (WatchPose, every frame), everything let go (ReleaseAll), the crouch mapping's Left Ctrl kept only as stance::KeepClutch says, then the stick's
+    // crouch-and-hold's own ends watched on the game's reads (WatchClutch: stance::Watch). Nothing of the mapping loop (g_headCrouchDown and the
+    // stick's last frame stay as the last frame read left them; the mapping's key is let go).
+    // keepCrouch: the crouch mapping's key kept whatever stance::KeepClutch says (Sync's frames out of focus with the stand-in on and bf3 in front).
+    void AwayFrame(bool front, bool lost, bool keepCrouch = false) {
         now += 14;
         Ticks();
-        const bool keep = stance::KeepClutch(s, front, lost);
+        stance::Observe(s, ReadNow(), now);
+        const bool keep = keepCrouch || stance::KeepClutch(s, front, lost);
         if (const int key = stance::LetGo(s, keep); key == stance::kKeyX || key == stance::kKeyZ)
             (key == stance::kKeyX ? g.kx : g.kz) = false;
         if (!keep)
-            g.kctrl = false;  // (ReleaseAll: the crouch mapping let go)
+            keyDown = g.kctrl = false;  // (ReleaseAll: the crouch mapping let go)
         stance::Frame f;
         f.now = now;
         f.read = ReadNow();
@@ -496,10 +511,19 @@ struct Run {
         for (int i = 0; i < o.events; ++i)
             events.push_back(o.event[i]);
     }
-    void Away(unsigned long long ms, bool front, bool lost) {
+    void Away(unsigned long long ms, bool front, bool lost, bool keepCrouch = false) {
         const unsigned long long until = now + ms;
         while (now < until)
-            AwayFrame(front, lost);
+            AwayFrame(front, lost, keepCrouch);
+    }
+    // Frames with the controllers not read and bf3 in front, each with the runtime's call failing with that result (xrWaitFrame's, xrBeginFrame's or
+    // xrSyncActions'), the session's loss event (g_failed) given or not: lost for good as xr_runtime.cpp's SessionLost() and input.cpp's g_xrLoss
+    // take it (inputrules::NoteResult: once a result says so, for good).
+    inputrules::SessionLoss xrLoss;
+    void AwayResult(unsigned long long ms, int result, bool failed = false) {
+        const unsigned long long until = now + ms;
+        while (now < until)
+            AwayFrame(true, inputrules::NoteResult(xrLoss, result) || failed);
     }
     void Stick(float y, unsigned long long ms) {
         stickY = y;
@@ -1642,6 +1666,143 @@ void ClutchReview() {
     }
 }
 
+// ------------------------------------------------------- 19 the recheck of 76a4ba2 (2026-11-25) -------------------------------------------------------
+
+// A source file as text, its line ends without CRs (empty: not there; run from the project's folder).
+std::string ReadText(const wchar_t* path) {
+    std::vector<uint8_t> b;
+    if (!LoadFile(path, b))
+        return std::string();
+    std::string s(b.begin(), b.end());
+    s.erase(std::remove(s.begin(), s.end(), '\r'), s.end());
+    return s;
+}
+
+// The runtime's results the model's away frames are given (openxr.h's, as inputrules.h has the two lost ones).
+constexpr int kXrTimeoutExpired = 1, kXrSessionNotFocused = 8, kXrRuntimeFailure = -2;
+
+// The head's real crouch across everything let go: input.cpp's crouch mapping held it on by g_headCrouchDown, which only the mapping loop writes,
+// where main went by the mapping's own key (m.down), which everything let go (ReleaseAll) lets go too; the VR session lost by its calls' results alone,
+// with no loss event (xr_runtime.cpp's g_failed false); input.cpp's lines.
+void Recheck() {
+    // 19a: the head's crouch holding Left Ctrl (crouched), the controllers not read 2 s with bf3 in front (the headset off, the dashboard: everything let
+    // go, Left Ctrl up, the game stands the soldier), the game laying a new soldier prone meanwhile (a checkpoint's, as Operation Swordbreaker's RPG),
+    // then the controllers back with the head still low: prone, no Left Ctrl after the return (the head's crouch begun again only from standing). By
+    // g_headCrouchDown it was held on at once and the prone soldier came up to a crouch (the recheck's probe: one edge, crouched).
+    {
+        Run r(Way::kRead);
+        r.headWanted = true;
+        r.Wait(1000);
+        const bool crouched = r.g.target == stance::kCrouch && r.g.kctrl && r.g.ctrlEdges == 1;
+        r.Away(1000, true, false);
+        const bool letGo = !r.g.kctrl && r.g.target == stance::kStand;
+        r.g.Spawn(stance::kProne, 0xE5D80000u);
+        r.Away(1000, true, false);
+        const int edges = r.g.ctrlEdges;
+        r.Wait(2000);
+        Report("19a", "the head's crouch across everything let go, the game laying a new soldier prone meanwhile (a checkpoint's), back with the head still "
+                      "low: prone, no Left Ctrl (begun again only from standing; it was held on at once and the soldier came up to a crouch)",
+               crouched && letGo && r.g.target == stance::kProne && r.g.current == stance::kProne && r.g.ctrlEdges == edges && !r.g.kctrl &&
+                   r.Taken() == stance::kProne && r.awayPresses == 0,
+               "crouched by the head %d; let go away %d; 2 s after the return the game %s / %s (wanted prone), Left Ctrl's edges after the return %d (wanted "
+               "0), down %d; the mod's %s",
+               crouched, letGo, P(r.g.target), P(r.g.current), r.g.ctrlEdges - edges, r.g.kctrl, P(r.Taken()));
+    }
+    // 19b: the same with the soldier left standing by the let-go (no new soldier): back with the head still low, the head's crouch begun again at once
+    // (one fresh press: crouched), as main's.
+    {
+        Run r(Way::kRead);
+        r.headWanted = true;
+        r.Wait(1000);
+        r.Away(2000, true, false);
+        const bool stood = !r.g.kctrl && r.g.target == stance::kStand && r.g.ctrlEdges == 2;
+        r.Wait(1000);
+        Report("19b", "the head's crouch across everything let go, the soldier stood by it: back with the head still low, one fresh Left Ctrl, crouched",
+               stood && r.g.ctrlEdges == 3 && r.g.kctrl && r.g.target == stance::kCrouch && r.g.current == stance::kCrouch,
+               "stood away %d; Left Ctrl's edges %d (wanted 3), down %d; the game %s / %s (wanted crouched)", stood, r.g.ctrlEdges, r.g.kctrl, P(r.g.target),
+               P(r.g.current));
+    }
+    // 19c: the crouch mapping's key kept through the frames away (Sync's out of focus with the stand-in on and bf3 in front: ReleaseAll's keepCrouch):
+    // the head's crouch held on at the return, no new press, crouched all the while (the mapping's key still down: as main's m.down).
+    {
+        Run r(Way::kRead);
+        r.headWanted = true;
+        r.Wait(1000);
+        r.Away(2000, true, false, true);
+        const bool kept = r.g.kctrl && r.g.target == stance::kCrouch;
+        r.Wait(1000);
+        Report("19c", "the crouch mapping's key kept through the frames away (the stand-in's): held on at the return, no new press, crouched",
+               kept && r.g.ctrlEdges == 1 && r.g.kctrl && r.g.target == stance::kCrouch && r.g.stoodCurrent == 0,
+               "kept away %d; Left Ctrl's edges %d (wanted 1), down %d; the game %s, stood %d (wanted 0)", kept, r.g.ctrlEdges, r.g.kctrl, P(r.g.target),
+               r.g.stoodCurrent);
+    }
+    // 19d: the VR session lost by its calls' results alone (SteamVR crashed, the headset's link gone: xrWaitFrame, xrBeginFrame or xrSyncActions return
+    // XR_ERROR_SESSION_LOST, or XR_ERROR_INSTANCE_LOST, every frame with no loss event: g_failed false) with the stick's crouch-and-hold down and bf3 in
+    // front: Left Ctrl let go at once, standing (it stayed down till a death, another soldier or Alt-Tab); before it, results of a session able to come
+    // back (the headset off: XR_SESSION_NOT_FOCUSED; a timeout; a runtime's failure): kept, crouched; Left Ctrl up 5 s on with the results no longer
+    // saying so (lost for good); the loss event alone, as 18a.
+    {
+        int right = 0;
+        std::string first;
+        for (int which = 0; which < 3; ++which) {
+            Run r(Way::kRead);
+            r.g.promptOn = true;
+            r.FlickDown();
+            r.Wait(1500);
+            r.AwayResult(2000, kXrSessionNotFocused);
+            r.AwayResult(300, kXrTimeoutExpired);
+            r.AwayResult(300, kXrRuntimeFailure);
+            const bool keptOff = stance::ClutchHeld(r.s) && r.g.kctrl && r.g.target == stance::kCrouch && r.g.current == stance::kCrouch;
+            if (which < 2)
+                r.AwayResult(100, which == 0 ? inputrules::kXrSessionLost : inputrules::kXrInstanceLost);
+            else
+                r.AwayResult(100, kXrSessionNotFocused, true);  // (the loss event, g_failed)
+            const bool lostLetGo = !stance::ClutchHeld(r.s) && !r.g.kctrl;
+            r.AwayResult(5000, kXrSessionNotFocused);
+            const bool ok = keptOff && lostLetGo && !r.g.kctrl && r.g.target == stance::kStand && r.g.ctrlEdges == 2 && r.awayPresses == 0;
+            right += ok;
+            if (!ok && first.empty()) {
+                char text[300];
+                std::snprintf(text, sizeof(text), "%s: kept with the headset off %d; let go within 0.1 s of the loss %d; Left Ctrl down 5 s on %d (wanted 0); "
+                              "the game %s; Left Ctrl's edges %d (wanted 2); keys pressed away %d (wanted 0)",
+                              which == 0 ? "XR_ERROR_SESSION_LOST" : which == 1 ? "XR_ERROR_INSTANCE_LOST" : "the loss event", keptOff, lostLetGo, r.g.kctrl,
+                              P(r.g.target), r.g.ctrlEdges, r.awayPresses);
+                first = text;
+            }
+        }
+        Report("19d", "the VR session lost by its calls' results alone (XR_ERROR_SESSION_LOST, XR_ERROR_INSTANCE_LOST every frame, no loss event) with the "
+                      "crouch-and-hold down and bf3 in front: Left Ctrl let go at once, standing; the headset off, a timeout, a runtime's failure before: kept",
+               right == 3, "%d of 3 right (the session's loss, the instance's, the loss event)%s%s", right, first.empty() ? "" : "; the first wrong: ",
+               first.c_str());
+    }
+    // 19e: input.cpp's crouch mapping runs the model's rule (word for word: no test compiles it): the head's crouch held on by headWas, the mapping's key
+    // as last left and not the stick's, taken before g_crouchForClutch is written; never by g_headCrouchDown.
+    {
+        const std::string input = ReadText(L"src\\input.cpp");
+        if (input.empty()) {
+            Skip("19e", "input.cpp's crouch mapping (src\\input.cpp not there: run from the project's folder)");
+        } else {
+            const size_t was = input.find("            const bool headWas = m.down && !g_crouchForClutch;\n"
+                                          "            if (!clutchKey && g_crouchForClutch)\n"
+                                          "                g_clutchUpAt = at;\n"
+                                          "            g_crouchForClutch = clutchKey;\n"
+                                          "            const bool head = !seated && headmove::CrouchWanted() && (headWas ? stance::HeadMayHold(g_stanceState)\n"
+                                          "                                                                              : stance::HeadMayStart(g_stanceState) && at - g_clutchUpAt >= 100);\n"
+                                          "            down = head || clutchKey;\n");
+            const size_t clutch = input.find("            clutchKey = !seated && stance::ClutchHeld(g_stanceState);\n");
+            const bool stale = input.find("g_headCrouchDown ? stance::HeadMayHold") != std::string::npos ||
+                               input.find("g_headCrouchDown ? stance::HeadMayStart") != std::string::npos;
+            const bool letGo = input.find("            Press(m, false), m.down = false;\n") != std::string::npos;
+            Report("19e", "input.cpp's crouch mapping as the model's: held on by the mapping's key as last left and not the stick's (headWas, m.down, which "
+                          "ReleaseAll lets go), taken before g_crouchForClutch is written; never by g_headCrouchDown",
+                   was != std::string::npos && clutch != std::string::npos && clutch < was && !stale && letGo,
+                   "the rule's lines %s; after the stick's key is read %d; picked by g_headCrouchDown anywhere %d (wanted 0); ReleaseAll's let-go of the "
+                   "mappings %d",
+                   was != std::string::npos ? "found" : "NOT found", clutch < was, stale, letGo);
+        }
+    }
+}
+
 }  // namespace
 
 int main() {
@@ -1663,6 +1824,7 @@ int main() {
     PoseLines();
     ClutchPrompts();
     ClutchReview();
+    Recheck();
     const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
     Report("14", "the time", ms < 20000.0, "%.0f ms", ms);
     std::printf("%d checks, %d failed, %d skipped\n", g_counted, g_failed, g_skipped);
