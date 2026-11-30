@@ -20,8 +20,6 @@
 #include <string>
 
 #include "../src/campaign.h"
-#include "../src/heldkeys.h"
-#include "../src/keybind.h"
 #include "cmdline.h"
 
 namespace {
@@ -91,62 +89,30 @@ DWORD FindProcess(const std::wstring& name) {
     return pid;
 }
 
-// A key's release, by its key code (keybind.h's: SendInput's scan code, an extended key's flag).
-void KeyUp(uint8_t dik) {
+void KeyUp(WORD scan) {
     INPUT in{};
     in.type = INPUT_KEYBOARD;
-    in.ki.wScan = keybind::ScanOf(dik);
-    in.ki.dwFlags = KEYEVENTF_SCANCODE | (keybind::Extended(dik) ? KEYEVENTF_EXTENDEDKEY : 0) | KEYEVENTF_KEYUP;
+    in.ki.wScan = scan;
+    in.ki.dwFlags = KEYEVENTF_SCANCODE | KEYEVENTF_KEYUP;
     SendInput(1, &in, sizeof(in));
 }
 
-// Whether a key reads down in Windows' state now: its Windows key code as the keyboard's layout in front gives its scan code, and the number pad's own
-// (Num Lock on), as the mod's ammo.cpp reads the player's reload key.
-bool ReadsDown(uint8_t dik) {
-    const HKL layout = GetKeyboardLayout(GetWindowThreadProcessId(GetForegroundWindow(), nullptr));
-    const UINT vk = MapVirtualKeyExW(keybind::MapScanOf(dik), MAPVK_VSC_TO_VK_EX, layout);
-    const int pad = keybind::NumberPadVk(dik);
-    return (vk && (GetAsyncKeyState(static_cast<int>(vk)) & 0x8000) != 0) || (pad && (GetAsyncKeyState(pad) & 0x8000) != 0);
-}
-
-// All that the mod's input.cpp may hold, once bf3's process is gone (a kill, or a crash that never reached the mod's crash filter: nothing of the
-// mod's ran then): every one of the mod's keys as the game has them by default (src/keybind.h's kKeys: W, A, S, D, Space, Left Ctrl, X, Z, E, R, Left
-// Shift, G, the picks' 1, 2 and 4, and the quick-time E, F, Space and Z), every key the mod's own record had down as the process went (held: its copy,
-// heldkeys::Shared, as input.cpp wrote it: a player's own keys and the extended ones; none, the defaults alone, as before), each once, and the mouse's
-// two buttons. A key-up can't go in while an elevated window (Task Manager, the usual way to kill bf3) is in front: each of those keys still reading
-// down is let go again four times a second, for a minute at most (Left Ctrl's alone were before: the check of d4ec848, finding C). At a clean end or a
-// crash the mod let go of everything itself already (LetGoAtExit), and nothing reads down: one pass.
-void LetGo(const heldkeys::Shared* held) {
-    uint8_t defaults[keybind::kKeyCount] = {};
-    for (int k = 0; k < keybind::kKeyCount; ++k)
-        defaults[k] = keybind::kKeys[k].dik;
-    const heldkeys::KeyList keys = heldkeys::InjectorKeys(defaults, keybind::kKeyCount, held);
-    heldkeys::UpAll(keys, KeyUp);
+// All that the mod's input.cpp may hold: W, A, S, D, Space, Left Ctrl, R, E, Left Shift, G, and the mouse's two buttons.
+void LetGo() {
+    constexpr WORD kCtrl = 0x1D;
+    for (WORD scan : {WORD{0x11}, WORD{0x1E}, WORD{0x1F}, WORD{0x20}, WORD{0x39}, kCtrl, WORD{0x13}, WORD{0x12}, WORD{0x2A}, WORD{0x22}})
+        KeyUp(scan);
     for (DWORD up : {DWORD{MOUSEEVENTF_LEFTUP}, DWORD{MOUSEEVENTF_RIGHTUP}}) {
         INPUT in{};
         in.type = INPUT_MOUSE;
         in.mi.dwFlags = up;
         SendInput(1, &in, sizeof(in));
     }
-    heldkeys::UntilUp(keys, KeyUp, ReadsDown, [](unsigned ms) { Sleep(ms); });
-}
-
-// The page the mod copies its keys down into (heldkeys::Shared), made for bf3's process before the mod is loaded into it and kept open past its end,
-// for LetGo; none if it can't be made (LetGo lets go of the default keys alone then, as before).
-heldkeys::Shared* MakeKeysPage(DWORD pid) {
-    wchar_t name[64];
-    heldkeys::SharedName(name, sizeof(name) / sizeof(name[0]), pid);
-    HANDLE map = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, sizeof(heldkeys::Shared), name);
-    if (!map)
-        return nullptr;
-    auto* page = static_cast<heldkeys::Shared*>(MapViewOfFile(map, FILE_MAP_WRITE, 0, 0, sizeof(heldkeys::Shared)));
-    if (!page) {
-        CloseHandle(map);
-        return nullptr;
+    // A key-up can't go in while an elevated window (Task Manager) is in front: tried again for a minute.
+    for (int i = 0; i < 240 && (GetAsyncKeyState(VK_LCONTROL) & 0x8000); ++i) {
+        Sleep(250);
+        KeyUp(kCtrl);
     }
-    ZeroMemory(page->key, sizeof(page->key));
-    page->magic = heldkeys::kSharedMagic;
-    return page;  // (the handle kept to the end: the page outlives bf3's process)
 }
 
 // The verdict on a running process's command line. Never prints the line: it carries the account's codes.
@@ -258,8 +224,6 @@ int wmain(int argc, wchar_t** argv) {
         Say("Waiting for a campaign start...");
     }
 
-    // The keys the mod will have down, copied by it as it sends them (heldkeys::Shared), for the let-go once the game is gone.
-    heldkeys::Shared* const keysPage = MakeKeysPage(pid);
     size_t bytes = (dll.size() + 1) * sizeof(wchar_t);
     void* remote = VirtualAllocEx(process, nullptr, bytes, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
     if (!remote || !WriteProcessMemory(process, remote, dll.c_str(), bytes, nullptr)) {
@@ -292,7 +256,7 @@ int wmain(int argc, wchar_t** argv) {
     Say("Loaded. See bf3vr.log next to the DLL.");
     WaitForSingleObject(process, INFINITE);
     CloseHandle(process);
-    LetGo(keysPage);
+    LetGo();
     Say("The game has closed.");
     return 0;
 }

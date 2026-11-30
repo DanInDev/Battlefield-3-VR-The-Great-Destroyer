@@ -338,7 +338,7 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
     }
     // No teardown on detach: the game is exiting and the OpenXR runtime cleans up after a dead process. Only the keys and buttons the mod has down for
     // the game are let go: Windows keeps an injected key down after its process is gone (the right stick's crouch-and-hold may hold Left Ctrl for
-    // minutes). A crash lets them go in OnCrash; a kill, the injector once bf3 is gone.
+    // minutes). A crash lets them go in OnCrash; a kill, the injector once bf3 is gone (its own ten keys, as it always has: heldkeys.h).
     if (reason == DLL_PROCESS_DETACH)
         input::LetGoAtExit();
     return TRUE;

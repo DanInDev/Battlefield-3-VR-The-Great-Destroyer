@@ -930,39 +930,13 @@ heldkeys::Down g_keysDown;
 // and played on from (it never has: every crash in the logs is its log's last lines).
 std::atomic<bool> g_keysClosed{false};
 
-// The injector's copy of the record (heldkeys::Shared: its page for this process, made before it loaded the mod), opened at the first key the mod
-// sends: a kill, or a crash that never reaches the crash filter, then has every key the mod held let go by the injector as it went down, a player's
-// own and the extended ones. None (the mod loaded by something else, the page not opened: the injector run as administrator): its let-go after a
-// kill is the game's default keys alone, as before. Said once.
-heldkeys::Shared* KeysShared() {
-    static heldkeys::Shared* const s_shared = []() -> heldkeys::Shared* {
-        wchar_t name[64];
-        heldkeys::SharedName(name, sizeof(name) / sizeof(name[0]), GetCurrentProcessId());
-        heldkeys::Shared* shared = nullptr;
-        if (HANDLE map = OpenFileMappingW(FILE_MAP_WRITE, FALSE, name)) {
-            void* view = MapViewOfFile(map, FILE_MAP_WRITE, 0, 0, sizeof(heldkeys::Shared));
-            CloseHandle(map);  // (the view keeps the page)
-            shared = static_cast<heldkeys::Shared*>(view);
-            if (shared && shared->magic != heldkeys::kSharedMagic) {
-                UnmapViewOfFile(view);
-                shared = nullptr;
-            }
-        }
-        Log("Input: the injector's copy of the keys the mod has down %s", shared ? "opened (after a kill it lets go of every one of them, the player's own keys too)"
-                                                                                 : "not there (after a kill the injector lets go of the game's default keys)");
-        return shared;
-    }();
-    return s_shared;
-}
-
-// One of SendKey's sends noted as it went (heldkeys::Note), into the injector's copy too; a release Windows refused said once, till it goes (since
-// when, for KeepKeysUp's line).
+// One of SendKey's sends noted as it went (heldkeys::Note: the mod's own record, shared with nothing: the injector stays the cleared file, its let-go
+// after a kill its own ten keys); a release Windows refused said once, till it goes (since when, for KeepKeysUp's line).
 ULONGLONG g_owedSince[256] = {};
 void NoteKey(uint8_t dik, bool down, bool went) {
     const bool owedWas = dik && g_keysDown.owed[dik];
     const ULONGLONG now = GetTickCount64();
     heldkeys::Note(g_keysDown, dik, down, went, now);
-    heldkeys::Mirror(KeysShared(), g_keysDown, dik);
     if (dik && g_keysDown.owed[dik] && !owedWas) {
         g_owedSince[dik] = now;
         char name[40];
@@ -1028,7 +1002,6 @@ void KeepKeysUp() {
     for (unsigned dik = 1; dik < 256; ++dik) {
         if (!went[dik])
             continue;
-        heldkeys::Mirror(KeysShared(), g_keysDown, dik);
         char name[40];
         Log("Input: %s's lone release taken by Windows %.1f s after its release was refused (up for every window now)",
             keybind::KeyName(dik, name, sizeof(name)), static_cast<double>(now >= g_owedSince[dik] ? now - g_owedSince[dik] : 0) / 1000.0);

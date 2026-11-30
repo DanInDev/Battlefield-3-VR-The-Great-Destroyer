@@ -4,8 +4,12 @@
 // at bf3's own exit (dllmain.cpp's DLL_PROCESS_DETACH) and at a crash, before it's handed on (dllmain.cpp's crash filter: a crash's report and a kill
 // run no DLL_PROCESS_DETACH). Before (the recheck of 76a4ba2, 2026-11-25): LetGoAtExit let go of the crouch mapping's Left Ctrl and the stick's X or
 // Z alone, and only at a clean exit. A kill runs nothing of the mod's, nor does a crash that never reaches the crash filter (a fail-fast: the C
-// runtime's own reports, a /GS check): the injector lets go of every one of the mod's keys as the game has them by default once bf3's process is gone
-// (keybind.h's kKeys; it had ten of them), and of every key this record had down then, from its copy (Shared: a player's own keys, the extended ones).
+// runtime's own reports, a /GS check): the injector's let-go once bf3's process is gone is all there is then, and the injector stays the cleared file
+// (injector\main.cpp as it is since 86d14c3, the one reported to Microsoft: tools\package.ps1 refuses a changed one): W, A, S, D, Space, Left Ctrl, R,
+// E, Left Shift, G and the mouse's two buttons once, Left Ctrl again for a minute. Nothing of this record goes to it, and the mod waits on nothing of
+// it: the check of d4ec848's finding C had the injector make a page the mod copied its keys into, to let go of each after a kill, a player's own too;
+// taken out (the injector isn't the mod's to change without the owner's go and a new Microsoft submission), so a kill can leave a key outside those
+// ten down (X, Z, F, the picks, a player's own).
 //
 // A release Windows refuses (a window of higher rights in front, Task Manager's, or the secure desktop, UAC's) leaves the key down in Windows' state,
 // the mod's own press's, for every window: Left Ctrl so turns every click a Ctrl click till bf3's end, and the game, back in front, takes no X while
@@ -20,7 +24,6 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <cwchar>
 
 namespace heldkeys {
 
@@ -78,82 +81,6 @@ inline int SendOwed(Down& d, unsigned long long nowMs, Holds holds, Send send) {
         }
     }
     return sent;
-}
-
-// The record's copy for the injector (injector\main.cpp), so a kill, or a crash that never reaches the crash filter, still has every key the mod held
-// let go once bf3's process is gone, as it went down (a player's own key, an extended one), not the game's default keys alone (the check of d4ec848,
-// finding C): a page the injector makes before it loads the mod, named for bf3's process (SharedName), which input.cpp writes each key's state into as
-// it notes its own (a byte a key, 1 down; its magic the injector's, set as it makes it). The injector keeps it open, so it outlives bf3's process.
-constexpr uint32_t kSharedMagic = 0x6B336662u;  // "bf3k"
-struct Shared {
-    uint32_t magic;
-    uint8_t key[256];
-};
-// Its name for bf3's process id ("Local\bf3vr.keys.<pid>": the injector's session, as bf3's).
-inline void SharedName(wchar_t* out, size_t count, unsigned long pid) {
-    std::swprintf(out, count, L"Local\\bf3vr.keys.%lu", pid);
-}
-// A key's state into the copy (none: nothing).
-inline void Mirror(Shared* s, const Down& d, unsigned dik) {
-    if (s && dik > 0 && dik < 256)
-        s->key[dik] = d.key[dik] ? 1 : 0;
-}
-// The keys the copy has down once bf3's process is gone, lowest first: f(dik) once for each; nothing unless the injector made it (its magic).
-template <class F>
-inline void ForEachShared(const Shared* s, F f) {
-    if (!s || s->magic != kSharedMagic)
-        return;
-    for (unsigned dik = 1; dik < 256; ++dik)
-        if (s->key[dik])
-            f(static_cast<uint8_t>(dik));
-}
-
-// ---- The injector's let-go once bf3's process is gone (injector\main.cpp's LetGo: a kill, a crash that never reached the crash filter) ----
-// The keys: the mod's own by the game's defaults (keybind.h's kKeys, given), then every key the copy had down that isn't among them, each once.
-struct KeyList {
-    uint8_t key[256] = {};
-    int count = 0;
-};
-inline KeyList InjectorKeys(const uint8_t* defaults, int n, const Shared* held) {
-    KeyList l;
-    bool listed[256] = {};
-    const auto add = [&](uint8_t dik) {
-        if (dik && !listed[dik] && l.count < 256) {
-            listed[dik] = true;
-            l.key[l.count++] = dik;
-        }
-    };
-    for (int k = 0; k < n; ++k)
-        add(defaults[k]);
-    ForEachShared(held, add);
-    return l;
-}
-// Each key let go once (up(dik): its key-up sent).
-template <class Up>
-inline void UpAll(const KeyList& l, Up up) {
-    for (int k = 0; k < l.count; ++k)
-        up(l.key[k]);
-}
-// Then, while any of them reads down in Windows' state (readsDown(dik): an elevated window in front, Task Manager's, takes no key-up of the
-// injector's), each that does let go again every kRetryMs, kRetries times at most (a minute); wait(ms) sleeps. Left Ctrl's alone were before (the
-// check of d4ec848, finding C): Left Shift's sprint, W's walk, a quick-time key stayed down. Returns the rounds waited (0: none reads down).
-constexpr int kRetries = 240;
-constexpr unsigned kRetryMs = 250;
-template <class Up, class ReadsDown, class Wait>
-inline int UntilUp(const KeyList& l, Up up, ReadsDown readsDown, Wait wait) {
-    int rounds = 0;
-    for (; rounds < kRetries; ++rounds) {
-        bool any = false;
-        for (int k = 0; k < l.count && !any; ++k)
-            any = readsDown(l.key[k]);
-        if (!any)
-            break;
-        wait(kRetryMs);
-        for (int k = 0; k < l.count; ++k)
-            if (readsDown(l.key[k]))
-                up(l.key[k]);
-    }
-    return rounds;
 }
 
 }  // namespace heldkeys
