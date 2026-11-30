@@ -54,6 +54,10 @@ const char* NameInSlot(int slot);
 // Its row in the guns' table (recoilguns::ByName of that name, looked up when the slot's gun changes and again once a second while it finds none, not
 // every frame); nullptr for none, a slot out of 0-9, or a gun the table doesn't know. Render thread.
 const recoilguns::Row* RowInSlot(int slot);
+// weapon.txt's "bulletspeed F" (line: it was there; else the default, bulletspeed.h's kDefault): every gun's bullets F times as fast as the game has
+// them, never past its round's real muzzle speed (bulletspeed.h); 1 the game's own. Taken by each gun in the soldier's slots within half a second
+// (Update), a gun written before and in no slot now put to it as well. Said when it changes. Any thread.
+void SetBulletSpeed(float factor, bool line);
 // The firing state that slot's name above was read with (Update's read of the slots this frame; through a take's window as last read); 0 none, or a
 // slot out of 0-9. Against the firing state read later in the frame (FiringOf): another means the game changed the slot's gun since, and the name is
 // a frame behind (hands.cpp's held magazine waits for it). Render thread.

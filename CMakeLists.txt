@@ -443,6 +443,11 @@ target_link_libraries(holstertest PRIVATE OpenXR::headers)  # pouch.h's XrPosef:
 add_executable(inputrulestest tools/inputrulestest.cpp)
 target_compile_definitions(inputrulestest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 
+# Faster bullets (src/bulletspeed.h, header only, as ammo.cpp, recoilrun.cpp and skin.cpp run it): weapon.txt's "bulletspeed", its rule and its cap,
+# the mark the readers read the game's own speed back from, launchers and scripted things left alone, the step on made-up memory. Reads nothing.
+add_executable(bulletspeedtest tools/bulletspeedtest.cpp)
+target_compile_definitions(bulletspeedtest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+
 # The right stick's crouch and prone (src/stance.h, header only, as input.cpp runs it) on the game's own pose (src/poseread.h, its reader, on a memory
 # image made up in the test) against the game's rules as read in bf3.exe 1.6.0.0, at 72 Hz with the game's side at its 30: the owner's sequence of
 # 2026-11-19 ("if I flick up, I crouch"), a death while prone, the RPG checkpoint's prone soldier, prone from a crouch, the game's own stand-ups, a
