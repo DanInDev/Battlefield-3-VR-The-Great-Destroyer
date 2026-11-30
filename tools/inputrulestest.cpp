@@ -75,16 +75,18 @@
 //      it: the proof check of 2026-11-25): the head 45 and 70 down (the look 11 and 36 down) refused, as the old guard by the head let them through, the
 //      AT4's sky shots (+50) refused, the look 45 down and lower taken; no look written, the stand-in off, a look not a number refused, each with its words;
 //      16d a free hands round's real rounds (FilmRoundRefused, either session state): both guards, the head's and the look's: of the review's twelve heads
-//      and guns above them, rounds only where the look is 45 down too (none where filmtrigger's would be refused), and never where RoundFireRefused refused
+//      and guns above them, rounds only where the look is 45 down too (none where filmtrigger's would be refused), and never where RoundFireRefused refused;
+//      16e input.cpp's FilmFireDown asking both (filmtrigger's pulls the look's again), never the head's alone
 //  17  a film's pulls with the session focused (FilmPullFocused, FilmPullFocusedOff): only given, with the stand-in on and holding the gun, neither
 //      controller tracked (the right's grip and aim, the left's grip), weapon.txt forceheadless 1 and the game in front (one of the 256 ways), each other
-//      way with its words; anyone holding a controller: the right trigger's own
+//      way with its words; anyone holding a controller: the right trigger's own; 17b Sync's gate asked so, its fire mapping through FilmFireDown only
 //  18  weapon.txt xhold (StartXHold, StepXHold) at 72 Hz: X held from its first frame for its seconds, one press, said as it begins and ends; refused at
 //      its first frame (the stand-in off, a controller tracked, the game not in front); cut short mid-hold (a controller tracked, "xhold 0", the clock
 //      going back) with how long it held; a read while it holds leaves its end, one after it holds again; its seconds kept to 0.05-30; 18f its let-go
 //      (XHoldDrops, with input.cpp's X tap modelled): a real X tap let go on the frame a refused hold is cut kept, a test's own hold cut short dropped
-//      with nothing tapped, a real X still down never dropped, a hold over before a frame took it never down
-// Usage: inputrulestest (from the project's folder, for rows 9k, 11c, 13d, 14c, 14d, 15c, 15d, 15e)
+//      with nothing tapped, a real X still down never dropped, a hold over before a frame took it never down; 18g input.cpp dropping it so in both
+//      branches, hands.cpp's stretch check while the stand-in holds the gun
+// Usage: inputrulestest (from the project's folder, for rows 9k, 11c, 13d, 14c, 14d, 15c, 15d, 15e, 16e, 17b, 18g)
 // The exit code is the number of failed checks.
 
 #include <windows.h>
@@ -2623,6 +2625,67 @@ void RowXDrop() {
            eo.wasDown);
 }
 
+// ---- 16e, 17b, 18g: where input.cpp and hands.cpp ask these rules (no test compiles them), word for word but for the spaces; from the project's folder ----
+std::string Squashed(const std::string& s) {  // (every run of spaces, tabs and line ends one space)
+    std::string out;
+    bool space = false;
+    for (char c : s) {
+        const bool white = c == ' ' || c == '\t' || c == '\n';
+        if (white && !space)
+            out += ' ';
+        else if (!white)
+            out += c;
+        space = white;
+    }
+    return out;
+}
+std::string BodyOf(const std::string& code, const char* head) {  // a function's text from its head to its closing brace at a line's start
+    const size_t at = code.find(head);
+    if (at == std::string::npos)
+        return std::string();
+    const size_t end = code.find("\n}\n", at);
+    return code.substr(at, end == std::string::npos ? std::string::npos : end + 3 - at);
+}
+void RowFilmWiring() {
+    const std::string input = ReadSource("src\\input.cpp"), hands = ReadSource("src\\hands.cpp");
+    const std::string fire = Squashed(BodyOf(input, "bool FilmFireDown(Mapping& m, const float pull[2]) {")), sync = Squashed(BodyOf(input, "void Sync(XrSession session"));
+    // 16e: a round's real rounds by both guards, filmtrigger's by the look's, the look the mod last wrote; never the head's guard alone, never skipped for
+    // filmtrigger's (the review of 2026-11-25: a round's pull with the session focused went by the head alone).
+    const char* const guards[] = {
+        "if (down && g_m320Shot == M320Shot::kIdle && !mountseat::Seated()) {",
+        "const bool written = aim::LastWritten(lookYaw, lookPitch);",
+        "if (g_filmPullHand.load(std::memory_order_relaxed) < 0) {",
+        "why = inputrules::FilmRoundRefused(asked, hands::TwoHands(), g_standInPitch.load(std::memory_order_relaxed), standIn, written, lookPitch);",
+        "why = inputrules::FilmPullHeldOff(standIn, written, lookPitch);",
+    };
+    int guardsFound = 0;
+    for (const char* g : guards)
+        guardsFound += fire.find(g) != std::string::npos;
+    const bool headAlone = fire.find("RoundFireRefused(") != std::string::npos;
+    const bool bothBranches = Occurrences(input, "FilmFireDown(m, filmPull)") == 1 && Occurrences(input, "FilmFireDown(m, pull)") == 1;
+    Report("16e", "input.cpp's FilmFireDown, both branches': a round's real rounds by both guards, filmtrigger's by the look's again, never the head's alone",
+           !input.empty() && guardsFound == static_cast<int>(std::size(guards)) && !headAlone && bothBranches,
+           "%d of %d lines; the head's guard alone %s; asked from FireAlone and Sync's focused branch %s%s", guardsFound, static_cast<int>(std::size(guards)),
+           headAlone ? "ASKED" : "never asked", bothBranches ? "yes" : "NO", input.empty() ? " (src\\input.cpp not read: run from the project's folder)" : "");
+    // 17b: the focused gate asked with the left controller and forceheadless, its film's pulls only through FilmFireDown.
+    const bool gate = sync.find("inputrules::FilmPullFocusedOff(filmPull[0] >= 0.0f || filmPull[1] >= 0.0f, g_standIn.load(std::memory_order_relaxed), "
+                                "standingInBefore, g_handTracked[1], g_aimTracked, g_handTracked[0], vr::ForceHeadless(), GameHasFocus());") != std::string::npos;
+    const size_t mapAt = sync.find("if (m.action == &g_fire && filmFire) {");
+    const size_t downAt = mapAt == std::string::npos ? mapAt : sync.find("down = FilmFireDown(m, filmPull);", mapAt);
+    const bool mapped = downAt != std::string::npos && sync.find("} else", mapAt) > downAt;  // (the film's down the branch's first, before any other)
+    Report("17b", "Sync's focused gate asked with the left controller and forceheadless; the fire mapping by FilmFireDown only through it",
+           !input.empty() && gate && mapped, "the gate %s; the mapping %s", gate ? "as the rule" : "NOT as the rule", mapped ? "as the rule" : "NOT as the rule");
+    // 18g: the test's X dropped by XHoldDrops in both branches (never a refused hold's: a real tap kept), the old drop gone; the stretch check by
+    // StandingIn (the stand-in holding the gun, not a "standin 1" left on).
+    const int drops = Occurrences(input, "if (inputrules::XHoldDrops(testX, g_xDown, ");
+    const bool oldDrop = input.find("testX.end == inputrules::XHoldEnd::kCut && g_xDown") != std::string::npos;
+    const bool stretchGate = hands.find("g_stretchOn = input::StandingIn() || skin::StretchCheck();") != std::string::npos;
+    Report("18g", "input.cpp drops the test's X by XHoldDrops in both branches, the old drop gone; hands.cpp's stretch check while the stand-in holds the gun",
+           !input.empty() && !hands.empty() && drops == 2 && !oldDrop && stretchGate, "XHoldDrops asked %d times (wanted 2), the old drop %s; the stretch check %s%s",
+           drops, oldDrop ? "STILL THERE" : "gone", stretchGate ? "by StandingIn" : "NOT by StandingIn",
+           input.empty() || hands.empty() ? " (src\\input.cpp or src\\hands.cpp not read: run from the project's folder)" : "");
+}
+
 }  // namespace
 
 int main() {
@@ -2646,6 +2709,7 @@ int main() {
     RowFilmFocused();
     RowXHold();
     RowXDrop();
+    RowFilmWiring();
     std::printf("%d of %d checks failed\n", g_failed, g_counted);
     return g_failed;
 }
