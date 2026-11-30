@@ -556,7 +556,8 @@ inline Result Fit(const float* points, const int* bone, int vertices, const int*
 }
 
 // The hull's points before restFrom, then each extra point not within o.merge of one kept, then the hull's rest, at most kMostHull: how many.
-inline int WithExtra(const float (*hull)[3], int hullPoints, int restFrom, const float (*extra)[3], int extraPoints, float (*out)[3], const Options& o = {}) {
+// "= Options{}", not "= {}": MSVC 19.44 misparses a first parameter of pointer-to-array type with a "= {}" default (C2065 'hull').
+inline int WithExtra(const float (*hull)[3], int hullPoints, int restFrom, const float (*extra)[3], int extraPoints, float (*out)[3], const Options& o = Options{}) {
     if (!out)
         return 0;
     int n = 0;
