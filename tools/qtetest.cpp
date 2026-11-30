@@ -86,6 +86,11 @@
 //   33   a free hand's click with no prompt the mod sees taps the use key the frame after, never while E is awaited in play (the click the event's:
 //        OwnerStep owns its grip from its first frame, so the hand is no free one, whatever the bar), in a fist fight (no click at all) or a scripted
 //        moment (barred)
+// A climb on the stick (2026-11-25, the prompts' lane):
+//   34   a trigger reading the game's Throttle (action 0: Operation Guillotine's ladder, The Great Destroyer's sewer) found beside Yaw and Pitch, held,
+//        no key of the grips'; its add and remove not yet applied; no list, no manager, a wrong one: none; the game's input state's Throttle read
+//        (a number or not) and Left Ctrl's Clutch (0x2A) seen; 34d (the review of 7f71e28) Left Ctrl's Clutch read with no trigger manager yet
+//        (qtelist::OwnInput: Uprising's CROUCH comes before the level's first input trigger), the grips' keys and the Throttle only with the list read
 // Usage: qtetest
 // The exit code is the number of failed checks.
 
@@ -4547,6 +4552,105 @@ void LogTruth() {
            "on: \"%s\"; off: \"%s\"", on, off);
 }
 
+// ------------------------------------------------------------- 32 a climb on the stick -------------------------------------------------------------
+// Operation Guillotine's ladder into the bank (Prefabs/anim/ClimbingBankEntry, trigger 1B3E782F) and The Great Destroyer's climb out of the sewer
+// (Prefabs/anim/ClimbUp_Sewer, trigger 2CDBA1E5) read the game's Throttle (action 0) by their level and drive the climb's time by its integral: the left
+// stick's forward answers them (input.cpp sends it unturned by the head while one is live: inputrulestest's climb cases); the grips press nothing.
+void Climbs() {
+    {
+        // 32a: the climb's trigger with Yaw and Pitch (always live): found, a property link (read by its level: held); no key of the grips' for it.
+        Image m;
+        const uint32_t yaw = Entity(m, 4), pitch = Entity(m, 5), climb = Entity(m, qtelist::kThrottle, false, 0);
+        Manager(m, {yaw, pitch});
+        const qtelist::List idle = ReadList(m);
+        Manager(m, {yaw, pitch, climb});
+        const qtelist::List live = ReadList(m);
+        const qtelist::Keys play = qtelist::Awaited(live, false), scripted = qtelist::Awaited(live, true);
+        bool held = false;
+        for (int i = 0; i < live.count; ++i)
+            if (live.at[i].action == qtelist::kThrottle)
+                held = live.at[i].hold;
+        Report("34a", "a climb's trigger (Throttle, action 0) live beside Yaw and Pitch: found (read by its level), no key of the grips' for it; Yaw and Pitch "
+                      "alone: no climb",
+               qtelist::Climb(idle) == 0 && qtelist::Climb(live) == climb && held && play.await == 0 && scripted.await == 0 && qtelist::QuickKeys(live) == 0 &&
+                   std::strcmp(qtelist::ActionName(qtelist::kThrottle), "Throttle") == 0,
+               "idle %08X, live %08X (the trigger %08X), held %d; awaited in play %02X, scripted %02X", qtelist::Climb(idle), qtelist::Climb(live), climb, held,
+               play.await, scripted.await);
+    }
+    {
+        // 32b: an add not yet applied: a climb; its remove not yet applied: none; the list not read, no manager, a wrong one: none.
+        Image m;
+        const uint32_t yaw = Entity(m, 4), climb = Entity(m, qtelist::kThrottle, false, 0);
+        Manager(m, {yaw}, {{climb, 0}});
+        const uint32_t added = qtelist::Climb(ReadList(m));
+        Manager(m, {yaw, climb}, {{climb, 1}});
+        const uint32_t removed = qtelist::Climb(ReadList(m));
+        const uint32_t notRead = qtelist::Climb(qtelist::Read(m, 0, kTypes));
+        Manager(m, {yaw, climb}, {}, kTypes.manager + 0x10);
+        const uint32_t wrong = qtelist::Climb(ReadList(m));
+        m.W32(kGlobal, 0);
+        const uint32_t none = qtelist::Climb(ReadList(m));
+        Report("34b", "a climb's add not yet applied: a climb; its remove not yet applied: none; the list not read, not the manager, no manager: none",
+               added == climb && removed == 0 && notRead == 0 && wrong == 0 && none == 0, "%08X %08X %08X %08X %08X", added, removed, notRead, wrong, none);
+    }
+    {
+        // 32c: the game's input state: its Throttle (the analog action 0) as the climb's lines say it, Left Ctrl's Clutch (action 0x2A, the research's
+        // mask 0000000100000000) seen; a Throttle not a number: not read, 0; no state: nothing.
+        Image m;
+        const uint32_t context = kBase + qtelist::kGameContext, state = 0xE6003000u;
+        m.W32(context, 0xE6000000u);
+        m.W32(0xE6000000u + 0x30, 0xE6001000u);
+        m.W32(0xE6001000u + 0xBC, 0xE6002000u);
+        m.W32(0xE6002000u + 0x3E0, state);
+        const float push = 0.87f;
+        m.Put(state + 0x10, &push, 4);
+        const uint64_t ctrl = 0x0000000100000000ull;
+        m.Put(state + 0x1E0, &ctrl, 8);
+        const qtelist::Input in = qtelist::ReadInput(m, context);
+        const uint32_t nan = 0x7FC00000u;
+        m.W32(state + 0x10, nan);
+        const qtelist::Input bad = qtelist::ReadInput(m, context);
+        m.W32(0xE6002000u + 0x3E0, 0);
+        const qtelist::Input gone = qtelist::ReadInput(m, context);
+        Report("34c", "the game's input state: its Throttle read (0.87), Left Ctrl's Clutch (0x2A) seen and no quick-time key by it; a Throttle not a number: "
+                      "not read, 0; no state: nothing read",
+               in.read && in.throttleRead && std::fabs(in.throttle - 0.87f) < 1e-6f && qtelist::ActionOn(in, 0x2A) && qtelist::SeenKeys(in) == 0 && bad.read &&
+                   !bad.throttleRead && bad.throttle == 0.0f && !gone.read && !gone.throttleRead,
+               "read %d %d %.2f, Clutch %d, keys %02X; not a number: read %d, throttle %d %.2f; gone %d", in.read, in.throttleRead, in.throttle,
+               qtelist::ActionOn(in, 0x2A), qtelist::SeenKeys(in), bad.read, bad.throttleRead, bad.throttle, gone.read);
+    }
+    {
+        // 34d (the review of 7f71e28): the game's own input as a frame of the watch takes it (qtelist::OwnInput, qtewatch.cpp's Update), with no trigger
+        // manager yet (Uprising's CROUCH comes before the level's first input trigger, which makes it): Left Ctrl's Clutch read all the same (the stick's
+        // crouch-and-hold's line said "wasn't read" there), the quick-time keys and the Throttle not taken (the grips as before); with the list read,
+        // everything as ReadInput has it; no state: nothing.
+        Image m;
+        const uint32_t context = kBase + qtelist::kGameContext, state = 0xE6003000u;
+        m.W32(context, 0xE6000000u);
+        m.W32(0xE6000000u + 0x30, 0xE6001000u);
+        m.W32(0xE6001000u + 0xBC, 0xE6002000u);
+        m.W32(0xE6002000u + 0x3E0, state);
+        const float push = 0.5f;
+        m.Put(state + 0x10, &push, 4);
+        const uint64_t keys = 0x0000000100000000ull | (1ull << (0x40 - 10));  // (Left Ctrl's Clutch and JumpClimb's Space)
+        m.Put(state + 0x1E0, &keys, 8);
+        const bool noManager = qtelist::Read(m, kGlobal, kTypes).status != qtelist::Status::kOk;  // (none written: the level's first input trigger to come)
+        const qtelist::Own alone = qtelist::OwnInput(m, context, false);
+        const qtelist::Own listed = qtelist::OwnInput(m, context, true);
+        m.W32(0xE6002000u + 0x3E0, 0);
+        const qtelist::Own gone = qtelist::OwnInput(m, context, false);
+        Report("34d", "the game's own input with no trigger manager: Left Ctrl's Clutch read (it never was: the crouch-and-hold's line at Uprising's CROUCH), "
+                      "no quick-time key nor Throttle taken; with the list read all of it; no state: nothing",
+               noManager && alone.read && alone.clutch && alone.seen == 0 && !alone.seenRead && !alone.throttleRead && listed.read && listed.clutch &&
+                   listed.seen == qte::kKeySpace && listed.seenRead && listed.throttleRead && std::fabs(listed.throttle - 0.5f) < 1e-6f && !gone.read &&
+                   !gone.clutch,
+               "no manager %d; alone: read %d, Clutch %d, keys %02X (read %d), Throttle %d; listed: read %d, Clutch %d, keys %02X (read %d), Throttle %d %.2f; "
+               "gone: read %d, Clutch %d",
+               noManager, alone.read, alone.clutch, alone.seen, alone.seenRead, alone.throttleRead, listed.read, listed.clutch, listed.seen, listed.seenRead,
+               listed.throttleRead, listed.throttle, gone.read, gone.clutch);
+    }
+}
+
 }  // namespace
 
 // ---- 30: one owner per squeeze (the audit of 2026-11-19): a single's key awaited in play took the first fresh squeeze of either grip while the hands took
@@ -5207,6 +5311,7 @@ int main() {
     Proper();
     HeldInPlay();
     InteractBeside();
+    Climbs();
     std::printf("%d checks, %d failed, %d skipped\n", g_counted, g_failed, g_skipped);
     return g_failed;
 }

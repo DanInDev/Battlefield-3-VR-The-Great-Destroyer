@@ -439,7 +439,13 @@ target_link_libraries(holstertest PRIVATE OpenXR::headers)  # pouch.h's XrPosef:
 # round's real rounds, X held waiting for the game's reload (Rock and a Hard Place's rise, Swordbreaker's refusals), the record's states, changes, caps and
 # squeezes, the places' words, the time; Page Up and Page Down (xr_runtime.cpp's ViewKeyStep: a step only from a key held half a second with the headset
 # on, the knocked keyboard of 2026-11-18 replayed, the session focused only while frames are begun, a gap in the frames, both keys at once) and the
-# developer's keys' words in what ships (from the project's folder).
+# developer's keys' words in what ships (from the project's folder). The prompts a hand doesn't use: the left stick into the game, a climb on it forward
+# whatever way the head looks; each kind's answer (src/usepoint.h) and the game's numbers. The VR session lost for good by its calls' results
+# (XR_ERROR_SESSION_LOST, XR_ERROR_INSTANCE_LOST with no loss event), xrPollEvent's too (the session stopped); every key the mod has down let go as
+# bf3 ends or crashes (src/heldkeys.h: SendKey's record by the key that went, the crash filter's let-go and nothing pressed after it; a kill's the
+# injector's, the cleared file as it is, nothing of the record shared with it), and while bf3 runs a key's release Windows refused sent again alone
+# once a second till it goes (Task Manager replayed); hands.cpp's line for a prompt not a hand's whole; the lines that run them, word for word
+# (src\xr_runtime.cpp, src\input.cpp, src\dllmain.cpp, src\hands.cpp, src\heldkeys.h, injector\main.cpp: run from the project's folder).
 add_executable(inputrulestest tools/inputrulestest.cpp)
 target_compile_definitions(inputrulestest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 
@@ -452,7 +458,11 @@ target_compile_definitions(bulletspeedtest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 # image made up in the test) against the game's rules as read in bf3.exe 1.6.0.0, at 72 Hz with the game's side at its 30: the owner's sequence of
 # 2026-11-19 ("if I flick up, I crouch"), a death while prone, the RPG checkpoint's prone soldier, prone from a crouch, the game's own stand-ups, a
 # change during a change, scripted locks, no room to stand, the head's crouch, a fight's prompt and a cutscene; each the old way (the belief alone:
-# shown going wrong), with the read and without; the reader's checks; its proofs on a made-up image and against build\bf3_mem.exe (SKIP without it).
+# shown going wrong), with the read and without; the reader's checks; its proofs on a made-up image and against build\bf3_mem.exe (SKIP without it). A
+# prompt on the crouch-and-hold (Uprising's CROUCH, Left Ctrl held 1 s): the stick's crouch holding Left Ctrl there, never standing the soldier;
+# its review: let go when the VR session is lost for good, its own ends watched with the headset off, one Z with the read lost, kept over a glitch.
+# Its recheck: the head's crouch across everything let go (a prone soldier laid meanwhile stays prone), the session lost by its calls' results alone,
+# input.cpp's crouch mapping word for word (src\input.cpp: run from the project's folder).
 add_executable(stancetest tools/stancetest.cpp)
 target_compile_definitions(stancetest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 
@@ -475,7 +485,9 @@ target_compile_definitions(mountguntest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 # read, a clock going back, the time. Version 2 (qte.h's Step2 and src/qtelist.h, the reader of the game's list of live input triggers, on a memory
 # image made up in the test): exactly the awaited keys, a tap's 70 ms and the mash every 130 ms, held keys, everything let go at every end, play's own
 # Fire, Jump and Interact only in a scripted moment, the list not found or not read pressing nothing; the reader's entities, adds and removes not yet
-# applied, wrong vtables, no manager, an entity listed again and again, bounds that make no sense; the signature's search; the train's three events.
+# applied, wrong vtables, no manager, an entity listed again and again, bounds that make no sense; the signature's search; the train's three events. A
+# climb on the stick: a trigger reading the game's Throttle found, no key of the grips', the game's Throttle and Left Ctrl's Clutch in its input state,
+# Left Ctrl's read with no trigger manager yet.
 add_executable(qtetest tools/qtetest.cpp)
 target_compile_definitions(qtetest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 

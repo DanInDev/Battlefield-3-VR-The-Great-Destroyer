@@ -5911,7 +5911,13 @@ void UseFrame(const grasp::Frame& f, const holster::Result& hr, bool enabled, us
     }
     s_saidLast = targeted ? up.entity : 0;
     if (say) {
-        const char* how = !byHand                       ? "not a hand's (only a press on the interact or the reload key, the game's reach 5 m at most)"
+        // (Not a hand's: how the controllers answer it, by its key, usepoint::NotHandAnswer: the jump, the right trigger, the stick's prone or crouch.
+        // Room for the longest answer whole: the Clutch's, 176 characters, cut short at 256.)
+        char notHand[320];
+        snprintf(notHand, sizeof(notHand), "not a hand's (a hand's are presses on the interact or the reload key, the game's reach %.0f m at most): %s",
+                 static_cast<double>(anywhere ? usepoint::kMostRadius : usepoint::kReachMostRadius),
+                 usepoint::NotHandAnswer(up.action, up.hold, up.radius, anywhere));
+        const char* how = !byHand                       ? notHand
                           : !pickups::UseByHandOn()     ? "not a hand's: pickups.txt \"use 0\" or \"level 1\""
                           : !way                        ? "not a hand's: the game's use faulted earlier"
                           : scripted                    ? "a click of the grip of a free hand while it shows: its key now (a scripted moment: the game's input decides)"

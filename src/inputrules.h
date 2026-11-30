@@ -1,9 +1,9 @@
 #pragma once
 
 // input.cpp's and ammo.cpp's rules that need no game: a lone release of a mouse button owed to the game, how often the fire button's sends are said,
-// whether a film round's trigger may fire real rounds, and X held waiting for the game's own reload; and xr_runtime.cpp's Page Up and Page Down (a step
-// of the player's view only from a key held with the headset on). Header only, no game memory and no Windows calls, so tools/inputrulestest.cpp runs
-// them as they are.
+// whether a film round's trigger may fire real rounds, and X held waiting for the game's own reload; xr_runtime.cpp's Page Up and Page Down (a step
+// of the player's view only from a key held with the headset on); the left stick into the game, and the VR session lost for good by its calls'
+// results (xr_runtime.cpp's too). Header only, no game memory and no Windows calls, so tools/inputrulestest.cpp runs them as they are.
 
 #include <cmath>
 #include <cstdint>
@@ -602,6 +602,65 @@ inline ClickOut StepClick(ClickState& s, const ClickIn& in) {
     s.lastPush = push;
     s.started = true;
     return out;
+}
+
+// ---- The left stick into the game (input.cpp's Sync, each frame the controllers are read) ----
+//
+// It walks where the head faces, not where the gun points (the user, 2026-10-30): the game walks along its own facing, so the stick is turned by the
+// head's angle from it (turn, radians, left positive: xr_runtime.cpp's SetMoveTurn), then goes in past a dead zone as a pad's left stick (scaled from
+// the zone's edge) or as W/A/S/D (each past half); the head walks the soldier under it only while the player's own stick is left alone. A climb on the
+// stick is the one exception (climb: a live input trigger reads the game's Throttle, action 0, qtelist::Climb: Operation Guillotine's ladder into the
+// bank, The Great Destroyer's climb out of the sewer, each driving its animation's time by the integral of the forward push): the stick's own forward is
+// the climb's, whatever the head or the gun's hand face (turned by a head looking 90 degrees aside it climbed nothing, looking back it climbed down),
+// and the head walks nothing meanwhile (its lean pushed the climb on or back, and its walk was counted in the camera's rise).
+constexpr float kMoveDeadZone = 0.15f;
+struct MoveOut {
+    float x = 0.0f, y = 0.0f;          // the stick as the game takes it (turned, or as it is in a climb) before the dead zone: W/A/S/D past half
+    float gameX = 0.0f, gameY = 0.0f;  // ... past the dead zone, from its edge: the pad's stick
+    bool player = false;               // the player's own stick past the dead zone
+    bool stickBusy = false;            // the stick in use for the head's walk (headmove::NoteStick): the player's, or a climb's whatever it is
+    bool followMay = false;            // the head may walk the soldier under it now (the player's stick idle, no climb)
+};
+inline MoveOut GameMove(float stickX, float stickY, float turn, bool climb) {
+    MoveOut o;
+    if (!std::isfinite(stickX) || !std::isfinite(stickY))
+        stickX = stickY = 0.0f;
+    const float t = climb || !std::isfinite(turn) ? 0.0f : turn;
+    const float c = std::cos(t), s = std::sin(t);
+    o.x = stickX * c - stickY * s;
+    o.y = stickX * s + stickY * c;
+    const float length = std::sqrt(o.x * o.x + o.y * o.y);
+    const float scale = length > kMoveDeadZone ? (length - kMoveDeadZone) / (1.0f - kMoveDeadZone) / length : 0.0f;
+    o.gameX = o.x * scale;
+    o.gameY = o.y * scale;
+    o.player = length > kMoveDeadZone;
+    o.stickBusy = o.player || climb;
+    o.followMay = !o.player && !climb;
+    return o;
+}
+
+// ---- The VR session lost for good by what the runtime's calls return (xr_runtime.cpp's RenderFrame and PollEvents, input.cpp's Sync) ----
+//
+// The session's loss comes as an event (its state EXITING or LOSS_PENDING, or the instance's loss pending: xr_runtime.cpp's g_failed), but a runtime
+// gone without one (SteamVR crashed, the headset's link died) only makes the calls fail: xrWaitFrame, xrBeginFrame and xrSyncActions return
+// XR_ERROR_SESSION_LOST or XR_ERROR_INSTANCE_LOST every frame, g_failed stays false, and the stick's crouch-and-hold kept down for a session able to
+// come back (stance::KeepClutch) stayed down with bf3 in front until a death, another soldier or Alt-Tab let it go (the recheck of 76a4ba2,
+// 2026-11-25). With the session stopped (a runtime that stops it as the headset comes off) neither of those runs, and xrPollEvent's
+// XR_ERROR_INSTANCE_LOST is the one result that says so (the check of d4ec848, finding A). Those two results are the session lost for good as the
+// event is: a lost session or instance never comes back (each must be destroyed, and this run makes no other), so once one is seen it stays lost.
+// Every other result (XR_SESSION_NOT_FOCUSED with the headset off, a timeout, a runtime's failure, xrPollEvent's XR_EVENT_UNAVAILABLE) is a session
+// that may come back, as before.
+constexpr int kXrInstanceLost = -13, kXrSessionLost = -17;  // XR_ERROR_INSTANCE_LOST, XR_ERROR_SESSION_LOST (openxr.h's: xr_runtime.cpp checks them)
+inline bool XrLost(int result) {
+    return result == kXrInstanceLost || result == kXrSessionLost;
+}
+struct SessionLoss {
+    bool lost = false;  // a call's result said the session is lost for good (never cleared)
+};
+// A call's result taken in (each failed call's, every frame): whether the session is lost for good now (this result or one before it).
+inline bool NoteResult(SessionLoss& l, int result) {
+    l.lost = l.lost || XrLost(result);
+    return l.lost;
 }
 
 }  // namespace inputrules

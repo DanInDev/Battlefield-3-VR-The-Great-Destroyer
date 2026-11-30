@@ -97,6 +97,16 @@ DXGI_FORMAT g_scFormat = DXGI_FORMAT_UNKNOWN;
 DXGI_FORMAT g_scSourceFormat = DXGI_FORMAT_UNKNOWN;
 
 bool g_failed = false;
+// The session lost for good by xrWaitFrame's or xrBeginFrame's result, or xrPollEvent's (the session stopped: the only call then), with no loss
+// event (XR_ERROR_SESSION_LOST or XR_ERROR_INSTANCE_LOST: SteamVR crashed, the headset's link gone; inputrules::SessionLoss): g_failed stays false
+// then, so input::LetGo is told SessionLost(), never g_failed alone (a crouch-and-hold kept for a session able to come back stayed down with bf3 in
+// front: the recheck of 76a4ba2, and with the session stopped the check of d4ec848).
+inputrules::SessionLoss g_lostByResult;
+static_assert(inputrules::kXrInstanceLost == XR_ERROR_INSTANCE_LOST && inputrules::kXrSessionLost == XR_ERROR_SESSION_LOST,
+              "inputrules.h's lost results are openxr.h's");
+bool SessionLost() {
+    return g_failed || g_lostByResult.lost;
+}
 bool g_running = false;
 bool g_resizePending = false;
 bool g_recenterPending = true;
@@ -863,7 +873,8 @@ spacechange::State g_spaceChange;
 
 void PollEvents() {
     XrEventDataBuffer event{XR_TYPE_EVENT_DATA_BUFFER};
-    while (xrPollEvent(g_instance, &event) == XR_SUCCESS) {
+    XrResult polled = XR_SUCCESS;
+    while ((polled = xrPollEvent(g_instance, &event)) == XR_SUCCESS) {
         if (event.type == XR_TYPE_EVENT_DATA_SESSION_STATE_CHANGED) {
             HandleSessionState(reinterpret_cast<XrEventDataSessionStateChanged*>(&event)->state);
         } else if (event.type == XR_TYPE_EVENT_DATA_INSTANCE_LOSS_PENDING) {
@@ -894,6 +905,13 @@ void PollEvents() {
         }
         event = {XR_TYPE_EVENT_DATA_BUFFER};
     }
+    // (XR_ERROR_INSTANCE_LOST with no loss event: lost for good all the same, nothing kept down from here; said once. With the session stopped (the
+    // headset off on a runtime that stops it) neither RenderFrame nor Sync runs, and this is the one call left whose result says so: thrown away, the
+    // stick's crouch-and-hold kept Left Ctrl down with bf3 in front after the VR runtime died (the check of d4ec848, finding A). Its usual end,
+    // XR_EVENT_UNAVAILABLE, is no loss.)
+    if (!g_lostByResult.lost && inputrules::NoteResult(g_lostByResult, static_cast<int>(polled)))
+        Log("OpenXR: xrPollEvent says the instance is lost for good, with no loss event (SteamVR crashed, or the headset's link gone?): nothing is kept "
+            "held down for it from here");
 }
 
 bool KeyPressed(int vk) {
@@ -2822,11 +2840,22 @@ void RenderFrame(IDXGISwapChain* swap) {
     XrFrameWaitInfo waitInfo{XR_TYPE_FRAME_WAIT_INFO};
     XrFrameBeginInfo beginInfo{XR_TYPE_FRAME_BEGIN_INFO};
     launchreport::Inside(launchreport::kWaitingForHeadset);
-    const bool begun = Check(xrWaitFrame(g_session, &waitInfo, &frame), "xrWaitFrame") &&
-                       Check(xrBeginFrame(g_session, &beginInfo), "xrBeginFrame");
+    XrResult result = xrWaitFrame(g_session, &waitInfo, &frame);
+    const char* call = "xrWaitFrame";
+    bool begun = Check(result, call);
+    if (begun) {
+        call = "xrBeginFrame";
+        result = xrBeginFrame(g_session, &beginInfo);
+        begun = Check(result, call);
+    }
     launchreport::Inside(launchreport::kInGame);
     if (!begun) {
-        input::LetGo();
+        // (XR_ERROR_SESSION_LOST or XR_ERROR_INSTANCE_LOST with no loss event: lost for good all the same, nothing kept down from here; said once.)
+        if (!g_lostByResult.lost && inputrules::NoteResult(g_lostByResult, static_cast<int>(result)))
+            Log("OpenXR: %s says the session is lost for good, with no loss event (SteamVR crashed, or the headset's link gone?): nothing is kept held "
+                "down for it from here",
+                call);
+        input::LetGo(SessionLost());
         back->Release();
         return;
     }
@@ -3034,14 +3063,14 @@ void OnPresent(IDXGISwapChain* swap) {
     aim::Probe();
 
     if (g_failed || !TryInit(swap)) {
-        input::LetGo();
+        input::LetGo(SessionLost());  // (lost for good, by its event or a call's result: nothing kept down; otherwise none made yet)
         return;
     }
     PollEvents();
     if (g_running)
         RenderFrame(swap);
     else
-        input::LetGo();
+        input::LetGo(SessionLost());
 }
 
 void OnResize() {

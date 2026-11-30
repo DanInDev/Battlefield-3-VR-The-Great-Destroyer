@@ -19,8 +19,19 @@ void SetProfileExtensions(unsigned enabled);
 // Once per frame: reads the controllers, locates the right-hand aim pose in space, and turns
 // buttons and sticks into keyboard/mouse input for BF3 (only while its window has focus).
 void Sync(XrSession session, XrSpace space, XrTime time);
-// Lets go of everything held down for the game: for when Sync won't be running (SteamVR gone).
-void LetGo();
+// Lets go of everything held down for the game: for when Sync won't be running (the session stopped, a frame not begun, SteamVR gone). lost: the
+// session is gone for good (xr_runtime.cpp's g_failed, or a call's XR_ERROR_SESSION_LOST or XR_ERROR_INSTANCE_LOST with no loss event, xrPollEvent's
+// too with the session stopped: inputrules::SessionLoss; Sync's own xrSyncActions taken in here too): nothing kept then, not even the right stick's
+// crouch-and-hold that's kept with bf3 in front while the session can come back (stance::KeepClutch). The lone releases go on meanwhile (the mouse
+// buttons', and a key's whose release Windows refused).
+void LetGo(bool lost);
+// As bf3's process ends (dllmain.cpp's DLL_PROCESS_DETACH) or crashes (its crash filter, before the crash is handed on): every key and mouse button
+// the mod has down for the game let go (Windows keeps an injected key down after the process is gone): every key SendKey sent down and not up
+// (heldkeys.h: the player's own key for each action, as it went), whoever held it, and each mouse button down or whose release Windows refused.
+// Plain SendInput, nothing else: safe in a crash's filter. From then on no key or mouse button of the mod's goes down (a crash's other threads run
+// on till the process ends); KeysBack opens them again, for a crash the game's own crash filter took and played on from.
+void LetGoAtExit();
+void KeysBack();
 // Each frame (xr_runtime.cpp): the game's scripted moment as the mod sees it, for the quick-time events on the grips (qte.h): cutscene, the game
 // draws from its own camera; turn, it turns the look yaw itself (aim::Scripted); turnArmed, that turn began with a gun in hand (aim::ScriptedArmed).
 // In one (a cutscene's camera, or a turn begun with no gun in hand) a fresh squeeze of either grip holds E, F, Space, Z and both mouse buttons
