@@ -10,6 +10,7 @@
 #include <iterator>
 #include <unordered_map>
 
+#include "bulletspeed.h"
 #include "camera.h"
 #include "config.h"
 #include "god.h"
@@ -550,6 +551,116 @@ uintptr_t At4FiringState() {
     const uintptr_t firing = slot >= 0 ? g_slots[slot].firing : 0;
     int loaded = 0, spare = 0;
     return firing && ReadRaw(firing, loaded, spare) && loaded <= 2 ? firing : 0;
+}
+
+// ---- Faster bullets (bulletspeed.h: weapon.txt "bulletspeed", read by skin.cpp into SetBulletSpeed) ----
+std::atomic<float> g_bulletFactor{bulletspeed::kDefault};
+// The guns' data written, each with its speed as written: put to the factor asked again when it changes and its gun is in no slot by then (one
+// dropped: its data still its enemies'), only where its shot still reads exactly as written; forgotten once it doesn't. Render thread (Update).
+struct BulletWritten {
+    uintptr_t fire = 0;
+    const recoilguns::Row* row = nullptr;
+    float to = 0.0f;
+};
+BulletWritten g_bulletsWritten[32];
+int g_bulletsNext = 0;
+
+// A gun's line said once for each speed it's given or found at (its name and that speed: a checkpoint's data written again says nothing more).
+bool BulletOnce(const char* name, float speed) {
+    struct Told {
+        const char* name;
+        float speed;
+    };
+    static Told s_told[64] = {};
+    static int s_next = 0;
+    for (const Told& t : s_told)
+        if (t.name == name && t.speed == speed)
+            return false;
+    s_told[s_next] = {name, speed};
+    s_next = (s_next + 1) % static_cast<int>(std::size(s_told));
+    return true;
+}
+
+// One gun's data (its FiringFunctionData), the gun its slot's name says: its shot read, its speed written as bulletspeed.h wants it (one float, over
+// the shot as read, guarded), said once. kept: a known one's as last written (written only while its shot still reads so). The speed it has now (0:
+// its shot not read, not a bullet's, or not a round known).
+float StepBullets(uintptr_t fire, const recoilguns::Row* row, float factor, const float* kept) {
+    float shot[bulletspeed::kShotFloats];
+    if (!fire || !row || !camera::SafeRead(fire + bulletspeed::kShotAt, shot, sizeof(shot)))
+        return 0.0f;
+    const bulletspeed::Look l = bulletspeed::Decide(row, shot, factor);
+    const bool bullets = bulletspeed::BulletKind(row->kind);
+    if (l.what == bulletspeed::What::kNotShot || l.what == bulletspeed::What::kNotKnown) {
+        if (bullets && !kept && BulletOnce(row->name, -l.now))
+            Log("Bullets: the %s's shot %s: left as the game has it", row->name,
+                l.what == bulletspeed::What::kNotShot ? "doesn't read as a bullet's (its way or its speed not straight along the gun)"
+                                                      : "is at a speed the table doesn't know for it");
+        return 0.0f;
+    }
+    if (l.what == bulletspeed::What::kAsWanted) {
+        if (l.to == l.game && factor > 1.0f && !kept && BulletOnce(row->name, l.game))
+            Log("Bullets: the %s's as the game has them, %.0f m/s: its round's real %.0f is no faster", row->name, static_cast<double>(l.game),
+                static_cast<double>(l.round->real));
+        return l.now;
+    }
+    if ((kept && l.now != *kept) || pickups::TakeOpen())
+        return 0.0f;  // (a known one's data not as written: something else's now, or the game's again; a take under way: nothing written)
+    if (!WriteFloat(fire + bulletspeed::kSpeedAt, l.to)) {
+        if (BulletOnce(row->name, 0.0f))
+            Log("Bullets: the %s's speed couldn't be written: left as the game has it", row->name);
+        return 0.0f;
+    }
+    if (BulletOnce(row->name, l.to)) {
+        if (l.to == l.game)
+            Log("Bullets: the %s's back to the game's %.0f m/s (bulletspeed %.2f)", row->name, static_cast<double>(l.game), static_cast<double>(factor));
+        else
+            Log("Bullets: the %s's from %.0f to %.0f m/s (its round's real %.0f; bulletspeed %.2f)", row->name, static_cast<double>(l.game),
+                std::floor(static_cast<double>(l.to)), static_cast<double>(l.round->real), static_cast<double>(factor));
+    }
+    return l.to;
+}
+
+// Twice a second, each gun in the soldier's slots as this frame read them (the slot's firing state, its name's row): its bullets' speed as asked;
+// then the guns written before and in no slot now, only when the factor asked has changed since. Render thread (Update, past the take's gate).
+void UpdateBullets() {
+    static ULONGLONG s_at = 0;
+    const ULONGLONG now = GetTickCount64();
+    if (now - s_at < 500)
+        return;
+    s_at = now;
+    const float factor = g_bulletFactor.load(std::memory_order_relaxed);
+    uintptr_t seen[kSlots] = {};
+    for (int s = 0; s < kSlots; ++s) {
+        const SlotRead& read = g_slots[s];
+        const SlotName& name = g_slotNames[s];
+        if (!read.firing || !name.row || name.blueprint != read.blueprint)
+            continue;
+        const uintptr_t data = ReadPointer(read.firing + kFiringData);
+        const uintptr_t fire = data ? ReadPointer(data + 0x08) : 0;  // its WeaponFiringData's PrimaryFire (recoilrun.cpp's kPrimaryFire)
+        const float speed = StepBullets(fire, name.row, factor, nullptr);
+        if (!(speed > 0.0f))
+            continue;
+        seen[s] = fire;
+        BulletWritten* known = nullptr;
+        for (BulletWritten& w : g_bulletsWritten)
+            if (w.fire == fire)
+                known = &w;
+        if (!known && bulletspeed::Written(speed)) {
+            known = &g_bulletsWritten[g_bulletsNext];
+            g_bulletsNext = (g_bulletsNext + 1) % static_cast<int>(std::size(g_bulletsWritten));
+        }
+        if (known)
+            *known = bulletspeed::Written(speed) ? BulletWritten{fire, name.row, speed} : BulletWritten{};  // (the game's own again: nothing to keep)
+    }
+    for (BulletWritten& w : g_bulletsWritten) {
+        if (!w.fire || std::find(std::begin(seen), std::end(seen), w.fire) != std::end(seen))
+            continue;
+        const bulletspeed::Round* round = bulletspeed::RoundOf(w.row, bulletspeed::Game(w.to));
+        if (round && bulletspeed::Wanted(round->game, round->real, factor) == w.to)
+            continue;  // (as the factor asked still wants it: not read)
+        const float speed = StepBullets(w.fire, w.row, factor, &w.to);
+        w = speed > 0.0f && bulletspeed::Written(speed) ? BulletWritten{w.fire, w.row, speed} : BulletWritten{};
+    }
 }
 
 // The game's own current weapon: the slot in its soldier's hands. The soldier's weapons (its +0x4EC, set at 00ABFE4E) keep an object at +0x68 (made
@@ -1252,6 +1363,19 @@ const recoilguns::Row* RowInSlot(int slot) {
     return SlotCarried(slot) ? g_slotNames[slot].row : nullptr;
 }
 
+void SetBulletSpeed(float asked, bool line) {
+    const float factor = bulletspeed::Factor(asked);
+    static bool s_said = false;
+    if (g_bulletFactor.exchange(factor, std::memory_order_relaxed) == factor && s_said)
+        return;
+    s_said = true;
+    if (factor > 1.0f)
+        Log("Bullets: every gun's %.2f times as fast as the game has them, never past its round's real muzzle speed (%s)", static_cast<double>(factor),
+            line ? "weapon.txt's \"bulletspeed\"" : "the default; weapon.txt \"bulletspeed 1\" for the game's own");
+    else
+        Log("Bullets: every gun's as the game has them (weapon.txt \"bulletspeed 1\")");
+}
+
 uintptr_t SlotFiringRead(int slot) {
     return slot >= 0 && slot < kSlots ? g_slots[slot].firing : 0;
 }
@@ -1319,6 +1443,7 @@ void Update() {
     }
     ReadSlots();
     SaySlots();
+    UpdateBullets();
     UpdateHandSlot();
     // The train pistol with its rounds by hand (pistolammo.h): nothing done unless hands.cpp says so (SetPistolByHand) or it was counted so before.
     UpdatePistol();

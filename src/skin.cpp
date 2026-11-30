@@ -68,6 +68,7 @@
 #include "ammo.h"
 #include "at4shot.h"
 #include "barehold.h"
+#include "bulletspeed.h"
 #include "barestate.h"
 #include "footsteps.h"
 #include "fpbatch.h"
@@ -1248,6 +1249,7 @@ void ReadWeaponSelection() {
         scopeview::SetGovernor(false);  // (scopegov's line gone with the file: the scope's frame-rate guard only watches again, as with no line)
         scopeview::SettingsRead();  // (no file: the defaults are what's read)
         fpbatch::SetLog(false);
+        ammo::SetBulletSpeed(bulletspeed::kDefault, false);  // (the bullets' speed too)
         // The file back with the write time it had (a Recycle Bin restore, a copy or move that keeps it) is read again: its lines were let go of above
         // (the review of the fix of finding 5: a weapon.txt with "scopegov 1" deleted and restored so stayed unread, the guard only watching, nothing said).
         lastWrite = {};
@@ -1379,6 +1381,8 @@ void ReadWeaponSelection() {
     //   "streamfit 1"        the whole eye's picture fitted in as the headset shows it, black at its sides
     //   "streamsteady 0"     the stream view as the head moves; "streamsteady 1 0.5 3" steadied, the horizon
     //                        level (held still 0.5 Hz, 3 Hz faster per radian a second of turning)
+    //   "bulletspeed 1.5"    every gun's bullets 1.5 times as fast as the game has them (the default), never past its round's real
+    //                        muzzle speed, everyone's who fires that gun; "bulletspeed 1" the game's own, at most 3 (bulletspeed.h, ammo.cpp)
     //   "riflespread 0"      the M416's scatter as the game has it unzoomed (on by default: as it is zoomed; ClearRifleSpread)
     //   "rifleup 0.29"       the M416 raised so far from the aim, so its sights look along it (with "zoom" and "riflelog": measured)
     //   "rifleshot 0"        its bullets left to start from the game's camera (on by default: on the sights' line, at the muzzle)
@@ -1444,6 +1448,8 @@ void ReadWeaponSelection() {
     bool sawScopeGov = false;
     int fpBatchLog = 0;  // "fpbatchlog": the first-person batches probe, off unless a line says otherwise (the line taken away, off at the next read)
     int sceneFacing = 1;  // "scenefacing": a scene's forward where the head faced as it began, on unless a line says otherwise (likewise)
+    float bulletSpeed = bulletspeed::kDefault;  // "bulletspeed": every gun's bullets this many times as fast, the default unless a line says otherwise (likewise)
+    bool bulletLine = false;
     g_partPin = !std::strstr(text, "partpin 0");
     for (char* line = text; line && *line;) {
         char* next = std::strchr(line, '\n');
@@ -2535,6 +2541,12 @@ void ReadWeaponSelection() {
             line = next;
             continue;
         }
+        if (const char* bsp = std::strstr(line, "bulletspeed")) {
+            if (float factor = bulletspeed::kDefault; sscanf_s(bsp + 11, "%f", &factor) == 1)
+                bulletSpeed = factor, bulletLine = true;
+            line = next;
+            continue;
+        }
         if (const char* rs = std::strstr(line, "riflespread")) {
             int on = 1;
             sscanf_s(rs + 11, "%d", &on);
@@ -2919,6 +2931,7 @@ void ReadWeaponSelection() {
         scopeview::SetGovernor(false);  // (silent unless it acted: then a hold it began is let go and "only watches again" said)
     fpbatch::SetLog(fpBatchLog != 0);
     camera::SetSceneFacing(sceneFacing != 0);  // (said only when it changes)
+    ammo::SetBulletSpeed(bulletSpeed, bulletLine);  // (likewise)
     if (g_heldShotOn.exchange(heldShot != 0) != (heldShot != 0))
         Log("Held gun: its bullets %s", heldShot ? "on its sight's line (through its glass, a sight of the table on it); its data looked for again after a take"
                                                  : "on its own sights' line whatever sight is on it, as before (heldshot 0)");
@@ -5824,8 +5837,9 @@ void StepHoldSpread(bool oneHand, ULONGLONG now, ULONGLONG settle) {
     }
 }
 
-// Exactly a speed of one of the guns in ClearRifleSpread's kGuns: their ShotConfigDatas.
+// Exactly a speed of one of the guns in ClearRifleSpread's kGuns: their ShotConfigDatas. One the mod made faster (bulletspeed.h's mark) is its game's own.
 bool IsBulletSpeed(float v) {
+    v = bulletspeed::Game(v);
     // (440 the AKS-74u's, 320 the UMP-45's; 300 the M1014's buckshot, 450 its flechettes, the Saiga 12K's both too; 550 the Mk11's, no other gun's; 620
     // the M249's, no other gun's; 560 the PKP's, as the M60's and the M82A3's, neither of them on a level it's taken on)
     return v == 600.0f || v == 580.0f || v == 650.0f || v == 500.0f || v == 610.0f || v == 440.0f || v == 320.0f || v == 300.0f || v == 450.0f || v == 550.0f ||
@@ -5846,7 +5860,7 @@ swayown::Slot SlotSway(int slot) {
     if (!state || !read(state + swayown::kStateData, &data, sizeof(data)) || !data || !read(data + swayown::kWeaponSway, &sway, sizeof(sway)) ||
         !read(data + swayown::kPrimaryFire, &fire, sizeof(fire)) || !fire || !read(fire + swayown::kSpeedAt, &speed, sizeof(speed)))
         return s;
-    s.read = true, s.sway = sway, s.speed = speed;
+    s.read = true, s.sway = sway, s.speed = bulletspeed::Game(speed);  // (its game's own: one the mod made faster is the gun's still)
     return s;
 }
 
@@ -5998,9 +6012,12 @@ DWORD WINAPI ClearRifleSpread(LPVOID which) {
                 const size_t floats = got / sizeof(float);
                 for (size_t i = 0; i + kStandFloats <= floats; ++i) {
                     // Its ShotConfigData: InitialPosition none, InitialDirection straight, InitialSpeed 600, each padded to 16 bytes, its InheritWeaponSpeedAmount none. A checkpoint's data is
-                    // the same data (a start rewritten isn't none, and isn't taken again).
-                    if ((chunk[i + 10] == kGuns[wanted].speed || (kGuns[wanted].speed2 != 0.0f && chunk[i + 10] == kGuns[wanted].speed2)) && chunk[i + 6] == 1.0f && chunk[i] == 0.0f && chunk[i + 1] == 0.0f && chunk[i + 2] == 0.0f && chunk[i + 4] == 0.0f && chunk[i + 5] == 0.0f &&
-                        chunk[i + 8] == 0.0f && chunk[i + 9] == 0.0f && chunk[i + 12] == 0.0f) {
+                    // the same data (a start rewritten isn't none, and isn't taken again). Its speed the game's own, or that one made faster by the mod (bulletspeed.h's mark: its
+                    // game's own read back), looked at last: only where the rest is a shot's.
+                    if (chunk[i + 6] == 1.0f && chunk[i] == 0.0f && chunk[i + 1] == 0.0f && chunk[i + 2] == 0.0f && chunk[i + 4] == 0.0f && chunk[i + 5] == 0.0f &&
+                        chunk[i + 8] == 0.0f && chunk[i + 9] == 0.0f && chunk[i + 12] == 0.0f &&
+                        (bulletspeed::Game(chunk[i + 10]) == kGuns[wanted].speed ||
+                         (kGuns[wanted].speed2 != 0.0f && bulletspeed::Game(chunk[i + 10]) == kGuns[wanted].speed2))) {
                         const uintptr_t place = from + i * sizeof(float);
                         if ((place < own || place >= own + chunkBytes) && shots.size() < 32)
                             shots.push_back(place);

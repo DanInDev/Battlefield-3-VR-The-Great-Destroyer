@@ -6,9 +6,20 @@ GitHub release.
 
 <!-- STILL LANDING: the overpass's floor (branch worktree-wf_9692ad99-9ff-1, 2026-11-26) and the owner's asks of 2026-11-26 (branch
      worktree-wf_c6349128-e35-1: the stick's jump, crouch and prone at once, the recenter in 1 s, cutscenes in front of you; branch
-     worktree-wf_c8a71b67-359-1: the grip as the interact button), written ahead for the next upload's entry. Before the upload, move each
+     worktree-wf_c8a71b67-359-1: the grip as the interact button; branch worktree-wf_1e5b7da6-8ac-1: faster bullets, a player's ask of
+     2026-11-26), written ahead for the next upload's entry. Before the upload, move each
      item that merged into that entry's lists and delete the rest and this comment (0.1.15's known line on M249 boxes falling through some
      floors isn't carried on, nor the first half of its line on getting into a vehicle: the grip does it; the .50 cal's own controls stay).
+
+**New**
+
+- **Faster bullets, on by default:** every gun's bullets fly 1.5 times as fast as the game has them, never past that gun's real round's
+  muzzle speed: the M416 600 m/s to 880, the M4A1 580 to 870, the AK-74M 600 to 900, the M249 620 to 915, the SVD 530 to 795, the
+  shotguns' buckshot 300 to 400. Less lead on a running enemy, about half the drop. Guns the game already fires at their real speed (the
+  M9, the Glock 18, the .44, the UMP-45, the AS Val) stay as they are. Enemies firing a gun you carry or have carried shoot as fast (it's
+  the gun's own data). Rockets, grenades, the M320, mounted guns and vehicles are untouched. `bulletspeed 1` on a line of its own in
+  `build\weapon.txt` is the game's own; `bulletspeed 2` (at most 3) takes the slower guns nearer their real speed. The log's "Bullets:"
+  lines say each gun's.
 
 **Fixed**
 

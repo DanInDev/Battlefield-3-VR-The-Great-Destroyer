@@ -18,6 +18,7 @@
 
 #include "aim.h"
 #include "ammo.h"
+#include "bulletspeed.h"
 #include "camera.h"
 #include "config.h"
 #include "hands.h"
@@ -451,6 +452,8 @@ void ReadLive(int slot, Live& l) {
         l.haveFire = camera::SafeRead(l.fire + kRate, &l.rate, sizeof(l.rate)) && camera::SafeRead(l.fire + kRateBurst, &l.rateBurst, sizeof(l.rateBurst)) &&
                      camera::SafeRead(l.fire + kSpeedZ, &l.speed, sizeof(l.speed)) && camera::SafeRead(l.fire + kPellets, &l.pellets, sizeof(l.pellets)) &&
                      camera::SafeRead(l.fire + kMagazine, &l.magazine, sizeof(l.magazine));
+    if (l.haveFire)
+        l.speed = bulletspeed::Game(l.speed);  // (its game's own: a gun whose bullets the mod made faster is known by its signature still)
     if (!l.sway)
         return;
     float all[kSwaySize / 4];
