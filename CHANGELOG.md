@@ -4,12 +4,10 @@ Every upload to GitHub gets an entry here: what changed since the last one, and 
 project is at. Stages: pre-alpha, alpha, beta, release. A change of stage is also marked as a
 GitHub release.
 
-<!-- STILL LANDING: the overpass's floor (branch worktree-wf_9692ad99-9ff-1, 2026-11-26) and the owner's asks of 2026-11-26 (branch
-     worktree-wf_c6349128-e35-1: the stick's jump, crouch and prone at once, the recenter in 1 s, cutscenes in front of you; branch
-     worktree-wf_c8a71b67-359-1: the grip as the interact button; branch worktree-wf_1e5b7da6-8ac-1: faster bullets, a player's ask of
-     2026-11-26), written ahead for the next upload's entry. Before the upload, move each
-     item that merged into that entry's lists and delete the rest and this comment (0.1.15's known line on M249 boxes falling through some
-     floors isn't carried on, nor the first half of its line on getting into a vehicle: the grip does it; the .50 cal's own controls stay).
+## 2026-11-30: BF3 VR 0.1.16-prealpha, faster bullets, the grip as the interact button, an instant stick (stage: pre-alpha, experimental)
+
+Fixes asked for after playing Operation Swordbreaker in the headset, and a player's request. Checked outside the game, not yet played in the
+headset: if something's off, double-click `Make a report.bat` and send the report.
 
 **New**
 
@@ -55,7 +53,21 @@ GitHub release.
   presses the game's use key once, as Y does, by the same times as a prompt's click. With nothing there it does nothing; never in a
   quick-time event (nor while a fist fight's moves are live), a fight, a cutscene, a vehicle's seat, or for a second after a prompt's
   use. `interact 0` on a line of its own in `build\pickups.txt` turns it off.
--->
+
+**Also**
+
+- **Uprising's crouch prompt** ("hold Ctrl to crouch"): crouching with the stick (a flick down) answers it while the game asks for it.
+
+**Known**
+
+- **Operation Swordbreaker, after the cellar fist fight: don't load the last checkpoint.** The game's own bug (also without the mod)
+  locks the street door after that reload. Walk straight out after the fight.
+- **The truck's .50 cal** still uses the game's own controls once you're on it; holding it with both hands is next.
+
+**What's next**
+
+- Uprising's guns: the 870 pump shotgun, the G3A3's ACOG and red dot, the knife.
+- The truck's .50 cal held with both hands, and the Swordbreaker door fix.
 
 ## 2026-11-26: BF3 VR 0.1.15-prealpha, every gun of Operation Swordbreaker in your hands, holsters you swing to, prompts by grip (stage: pre-alpha, experimental)
 
