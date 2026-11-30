@@ -1,3 +1,4 @@
+#include "gamebase.h"
 #include "pad.h"
 
 #include <windows.h>
@@ -301,7 +302,7 @@ void KeepGlobalInput() {
     }
     if (s_proved == Proved::kNo)
         return;
-    const uint32_t base = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr)));
+    const uint32_t base = static_cast<uint32_t>(gamebase::Base());
     const GuardedReader read;
     if (s_proved == Proved::kNotYet) {
         // Not before the game has kept its settings object (its first pad update does): its code is the game's own by then.

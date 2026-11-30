@@ -1,3 +1,4 @@
+#include "gamebase.h"
 #include "ammo.h"
 
 #include <windows.h>
@@ -184,7 +185,7 @@ bool WriteInt(uintptr_t address, int value) {
 
 // The firing state of the weapon in a slot of the player's soldier, or 0.
 uintptr_t FiringInSlot(int slot) {
-    const auto base = reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
+    const auto base = gamebase::Base();
     const uintptr_t soldier = god::PlayerServerSoldier();
     const uintptr_t handler = soldier ? ReadPointer(soldier + kWeaponHandler) : 0;
     const uintptr_t weapon = handler ? ReadPointer(handler + kWeaponSlots + 4 * slot) : 0;
@@ -208,7 +209,7 @@ uintptr_t FiringInList(uintptr_t base, uintptr_t handler, int slot, uintptr_t& w
     return firing;
 }
 uintptr_t FiringInSlot(int slot, uintptr_t& weapon, uintptr_t& blueprint) {
-    const auto base = reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
+    const auto base = gamebase::Base();
     const uintptr_t soldier = god::PlayerServerSoldier();
     return FiringInList(base, soldier ? ReadPointer(soldier + kWeaponHandler) : 0, slot, weapon, blueprint);
 }
@@ -460,7 +461,7 @@ std::atomic<unsigned> g_launchers{0};  // bit s: ... a launcher by its kind
 std::atomic<int> g_gameSlot{-1};       // the game's own current weapon as this frame read it, for holsters (GameSlot); -1 none read
 
 void ReadSlots() {
-    const auto base = reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
+    const auto base = gamebase::Base();
     const uintptr_t soldier = god::PlayerServerSoldier();
     const uintptr_t handler = soldier ? ReadPointer(soldier + kWeaponHandler) : 0;
     unsigned carried = 0, launchers = 0;
@@ -670,7 +671,7 @@ void UpdateBullets() {
 constexpr uintptr_t kSwitching = 0x68, kCurrentSlot = 4;
 constexpr uintptr_t kSwitchingTypes[2] = {0x1DACB04, 0x1DACAF4};  // vtables, bf3.exe offsets
 int ReadGameSlot(uintptr_t& unknownType) {
-    const auto base = reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
+    const auto base = gamebase::Base();
     const uintptr_t soldier = god::PlayerServerSoldier();
     const uintptr_t handler = soldier ? ReadPointer(soldier + kWeaponHandler) : 0;
     const uintptr_t switching = handler ? ReadPointer(handler + kSwitching) : 0;
@@ -804,7 +805,7 @@ void UpdateHandSlot() {
                 if (said)
                     continue;
                 said = unknownType;
-                const auto base = reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
+                const auto base = gamebase::Base();
                 char type[32] = "";
                 if (unknownType > base && unknownType - base < 0x4000000)
                     sprintf_s(type, "bf3.exe+%X", static_cast<unsigned>(unknownType - base));

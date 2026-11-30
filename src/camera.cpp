@@ -7,6 +7,7 @@
 // With a controller aiming, the render cameras are also turned to the head, and the weapon
 // camera the opposite way so the gun stays with the hand. Aiming itself: see aim.cpp.
 
+#include "gamebase.h"
 #include "camera.h"
 
 #include <windows.h>
@@ -915,7 +916,7 @@ void LogWatch() {
         return;
     uint32_t hits = g_hits.exchange(0);
     Log("Camera watch: %u writes in the last second, eye offset %.3f m", hits, g_eyeOffset.load());
-    auto base = reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
+    auto base = gamebase::Base();
     for (; g_writersLogged < kMaxWriters; ++g_writersLogged) {
         uintptr_t ip = g_writers[g_writersLogged].load();
         if (!ip)
@@ -963,7 +964,7 @@ bool SafeRead(uintptr_t address, void* out, size_t size) {
 bool Resolve(const config::CameraPointer& pointer, uintptr_t& address) {
     if (!pointer.base)
         return false;
-    address = reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr)) + pointer.base;
+    address = gamebase::Base() + pointer.base;
     for (uintptr_t offset : pointer.offsets) {
         uintptr_t next = 0;
         if (!SafeRead(address, &next, sizeof(next)) || !next)
@@ -998,7 +999,7 @@ void Probe() {
 }
 
 void StartWatch() {
-    g_fovSource = reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr)) + kFovSource;
+    g_fovSource = gamebase::Base() + kFovSource;
     AddVectoredExceptionHandler(1, OnException);
     if (HANDLE t = CreateThread(nullptr, 0, WatchThread, nullptr, 0, nullptr))
         CloseHandle(t);

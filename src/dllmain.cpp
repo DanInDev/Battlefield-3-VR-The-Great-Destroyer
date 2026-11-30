@@ -4,6 +4,7 @@
 #include <cstring>
 #include <cwchar>
 
+#include "gamebase.h"
 #include "buildinfo.h"  // (build\generated: written at every build, tools/buildinfo.cmake)
 #include "camera.h"
 #include "campaign.h"
@@ -16,6 +17,7 @@
 #include "launchreport.h"
 #include "log.h"
 #include "sounds.h"
+#include "together.h"
 
 namespace {
 
@@ -64,7 +66,7 @@ bool SkipTornWalk(EXCEPTION_POINTERS* info) {
     const EXCEPTION_RECORD* e = info->ExceptionRecord;
     if (e->ExceptionCode != EXCEPTION_ACCESS_VIOLATION || e->NumberParameters < 2 || e->ExceptionInformation[0] != 0)
         return false;
-    const auto game = reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
+    const auto game = gamebase::Base();
     const auto at = reinterpret_cast<uintptr_t>(e->ExceptionAddress);
     for (uintptr_t walk : kPartsWalks) {
         const uintptr_t start = game + walk;
@@ -117,7 +119,7 @@ bool SkipFreedNode(EXCEPTION_POINTERS* info) {
     if (e->ExceptionCode != EXCEPTION_ACCESS_VIOLATION || c->Eip != 0 || e->NumberParameters < 2 ||
         e->ExceptionInformation[0] != 8)
         return false;  // only a call to address 0
-    const auto game = reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
+    const auto game = gamebase::Base();
     DWORD returnTo = 0;
     __try {
         returnTo = *reinterpret_cast<const DWORD*>(c->Esp);
@@ -152,7 +154,7 @@ bool SkipEmitterTransform(EXCEPTION_POINTERS* info) {
     CONTEXT* c = info->ContextRecord;
     if (e->ExceptionCode != EXCEPTION_ACCESS_VIOLATION || e->NumberParameters < 2 || e->ExceptionInformation[0] != 0)
         return false;
-    const auto game = reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
+    const auto game = gamebase::Base();
     const uintptr_t start = game + kEmitterTransformAt;
     if (reinterpret_cast<uintptr_t>(e->ExceptionAddress) != start + kEmitterRead || c->Eax >= 0x10000 || std::memcmp(reinterpret_cast<const void*>(start), kEmitterTransform, sizeof(kEmitterTransform)) != 0)
         return false;
@@ -292,6 +294,12 @@ DWORD WINAPI Start(LPVOID) {
     Log("bf3vr loaded (%s build; %s%s%s%s%s)", sizeof(void*) == 8 ? "x64" : "x86", BF3VR_COMMIT_SHORT[0] ? "commit " : "its commit not known",
         BF3VR_COMMIT_SHORT, BF3VR_COMMIT_DATE[0] ? " of " : "", BF3VR_COMMIT_DATE, BF3VR_COMMIT_DIRTY ? ", with changes not committed" : "");
     Log("Start: the single-player campaign (%s): the mod goes in", g_start.c_str());
+    // Every address the mod uses is bf3.exe's at its fixed base (gamebase.h): anywhere else nothing may be hooked or read.
+    if (!gamebase::Expected()) {
+        Log("bf3vr stays out: Battlefield 3's code isn't at %08X but at %08X. Nothing hooked.", static_cast<unsigned>(gamebase::kImageBase),
+            static_cast<unsigned>(gamebase::Base()));
+        return 0;
+    }
     launchreport::Begin();
     config::Load(g_module);
     // Other programs loading themselves from the game's folder, named in the launch report ([general] folder_report: conflicts.h).
@@ -326,6 +334,20 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
         // hooked: FALSE, and the system unloads the mod again at once.
         const campaign::Judgement start = campaign::Judge(GetCommandLineW());
         if (start.verdict != campaign::Verdict::kCampaign) {
+            // A VU client joining the player's own server (together.h) is recognised, and still refused: the mode that plays there
+            // (god mode, faster bullets and every reach into the campaign's own server off; ammo and pickups through the game's input)
+            // isn't built yet. bf3-vr docs/VR-TOGETHER.md, gates G0-G3.
+            wchar_t servers[512] = {};
+            wchar_t ini[MAX_PATH] = {};
+            if (GetModuleFileNameW(module, ini, MAX_PATH)) {
+                if (wchar_t* slash = wcsrchr(ini, L'\\'))
+                    wcscpy_s(slash + 1, MAX_PATH - (slash + 1 - ini), L"bf3vr.ini");
+                GetPrivateProfileStringW(L"together", L"servers", L"", servers, 512, ini);
+            }
+            const together::Judgement vu = together::Judge(GetCommandLineW(), servers);
+            if (vu.verdict == together::Verdict::kOurServer)
+                Log("bf3vr stays out: %s, but the mode for playing there isn't built yet. Nothing hooked; the mod unloads.",
+                    together::Words(vu.verdict));
             Log("bf3vr stays out: this Battlefield 3 isn't the single-player campaign: %s (%s). Nothing hooked; the mod unloads. "
                 "It loads only into the campaign (Battlelog's PLAY CAMPAIGN); never use it online.",
                 campaign::Words(start.verdict), start.detail.c_str());

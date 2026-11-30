@@ -1,3 +1,4 @@
+#include "gamebase.h"
 #include "god.h"
 
 #include <windows.h>
@@ -88,7 +89,7 @@ void TopUp(uintptr_t address, float full) {
 }
 
 void ApplyServer(float full) {
-    const auto base = reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
+    const auto base = gamebase::Base();
     const uintptr_t client = ClientSoldier(base);
     const uintptr_t data = client ? ReadPointer(client + kSoldierData) : 0;
     if (!data || ReadPointer(data) != base + kSoldierDataType)
@@ -116,7 +117,7 @@ void ApplyServer(float full) {
 void RestoreServer() {
     if (!g_raisedData)
         return;
-    const auto base = reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
+    const auto base = gamebase::Base();
     if (ReadPointer(g_raisedData) == base + kSoldierDataType)
         SafeWrite(g_raisedData + kMaxHealth, g_originalMax);
     const uintptr_t client = ClientSoldier(base);
@@ -150,11 +151,11 @@ void Toggle() {
 }
 
 uintptr_t PlayerClientSoldier() {
-    return ClientSoldier(reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr)));
+    return ClientSoldier(gamebase::Base());
 }
 
 uintptr_t PlayerServerSoldier() {
-    const auto base = reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
+    const auto base = gamebase::Base();
     const uintptr_t client = ClientSoldier(base);
     const uintptr_t data = client ? ReadPointer(client + kSoldierData) : 0;
     if (!data || ReadPointer(data) != base + kSoldierDataType)

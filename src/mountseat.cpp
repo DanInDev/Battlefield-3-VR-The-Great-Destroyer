@@ -1,3 +1,4 @@
+#include "gamebase.h"
 #include "mountseat.h"
 
 #include <windows.h>
@@ -73,7 +74,7 @@ void Frame() {
         SayOff();
     }
     if (g_proved == Proved::kNotYet && soldier) {
-        g_base = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr)));
+        g_base = static_cast<uint32_t>(gamebase::Base());
         const seatread::Proofs p = seatread::Prove(Reader(), g_base, seatread::kLayout);
         g_proved = p.ok ? Proved::kYes : Proved::kNo;
         if (p.ok)

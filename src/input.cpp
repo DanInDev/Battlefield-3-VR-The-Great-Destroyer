@@ -2,6 +2,7 @@
 // player's look angles (see aim.cpp); its buttons and sticks are injected into BF3 as the
 // keyboard and mouse input the game already understands.
 
+#include "gamebase.h"
 #include "input.h"
 #include "launchreport.h"
 
@@ -1803,7 +1804,7 @@ void WatchPoseFrame() {
     const ULONGLONG now = GetTickCount64();
     const uint32_t soldier = static_cast<uint32_t>(god::PlayerClientSoldier());
     if (g_poseProved == PoseProved::kNotYet && soldier) {
-        g_poseBase = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr)));
+        g_poseBase = static_cast<uint32_t>(gamebase::Base());
         const poseread::Proofs p = poseread::Prove(PoseReader(), g_poseBase);
         g_poseProved = p.ok ? PoseProved::kYes : PoseProved::kNo;
         if (p.ok)

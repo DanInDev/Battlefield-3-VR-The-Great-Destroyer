@@ -9,6 +9,7 @@
 //
 // The player can't see the log from inside the headset, so each phase is announced with beeps.
 
+#include "gamebase.h"
 #include "finder.h"
 
 #include <windows.h>
@@ -93,7 +94,7 @@ struct Module {
 };
 
 Module GameModule() {
-    auto base = reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
+    auto base = gamebase::Base();
     auto dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
     auto nt = reinterpret_cast<const IMAGE_NT_HEADERS*>(base + dos->e_lfanew);
     return {base, base + nt->OptionalHeader.SizeOfImage};

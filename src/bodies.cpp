@@ -1,3 +1,4 @@
+#include "gamebase.h"
 #include "bodies.h"
 
 #include <windows.h>
@@ -53,7 +54,7 @@ void Apply() {
     if (seconds <= 0.0f || now - last < 1000)
         return;
     last = now;
-    const auto base = reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
+    const auto base = gamebase::Base();
     uint32_t slots[kServerEntitySlots] = {};
     if (!camera::SafeRead(base + kServerEntities, slots, sizeof(slots)))
         return;

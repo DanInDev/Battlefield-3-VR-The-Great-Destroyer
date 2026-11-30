@@ -1,3 +1,4 @@
+#include "gamebase.h"
 #include "window.h"
 
 #include <windows.h>
@@ -97,7 +98,7 @@ BOOL RealClientRect(HWND w, RECT* r) {
 
 // A call from the game's own code (bf3.exe's image), not from Windows, DXGI, an overlay or the mod.
 bool FromGame(const void* returnAddress) {
-    static const uintptr_t base = reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
+    static const uintptr_t base = gamebase::Base();
     static const uintptr_t end = [] {
         const auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
         const auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS*>(base + dos->e_lfanew);

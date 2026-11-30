@@ -1,3 +1,4 @@
+#include "gamebase.h"
 #include "qtewatch.h"
 
 #include <windows.h>
@@ -91,7 +92,7 @@ bool Found() {
         return false;
     const GameReader read;
     if (g_find == Find::kNotBegun) {
-        g_base = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr)));
+        g_base = static_cast<uint32_t>(gamebase::Base());
         if (!g_base) {
             g_find = Find::kNone;
             Log("QTE: the game's image wasn't found: its trigger manager isn't looked for, the grips answer no quick-time events");

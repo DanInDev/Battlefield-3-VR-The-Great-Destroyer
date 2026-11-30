@@ -717,6 +717,11 @@ add_dependencies(soundsmaketest gamesounds)
 add_executable(injector injector/main.cpp)
 target_compile_definitions(injector PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
 
+# The one case outside the campaign, a VU client joined to a server named in bf3vr.ini [together] servers (src/together.h), and the game
+# base rule (src/gamebase.h): bf3-vr docs/VR-TOGETHER.md.
+add_executable(togethertest tools/togethertest.cpp)
+target_compile_definitions(togethertest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
+
 # The campaign-only rule (src/campaign.h, header only, as the injector and dllmain.cpp run it) without the game: Battlelog's
 # campaign start against multiplayer and co-op starts and broken lines, the split against the system's own, a running process's
 # command line read as the injector reads it (injector/cmdline.h: its 32-bit PEB, and by asking), the injector itself with
