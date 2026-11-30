@@ -19,8 +19,19 @@ void SetProfileExtensions(unsigned enabled);
 // Once per frame: reads the controllers, locates the right-hand aim pose in space, and turns
 // buttons and sticks into keyboard/mouse input for BF3 (only while its window has focus).
 void Sync(XrSession session, XrSpace space, XrTime time);
-// Lets go of everything held down for the game: for when Sync won't be running (SteamVR gone).
-void LetGo();
+// Lets go of everything held down for the game: for when Sync won't be running (the session stopped, a frame not begun, SteamVR gone). lost: the
+// session is gone for good (xr_runtime.cpp's g_failed, or a call's XR_ERROR_SESSION_LOST or XR_ERROR_INSTANCE_LOST with no loss event, xrPollEvent's
+// too with the session stopped: inputrules::SessionLoss; Sync's own xrSyncActions taken in here too): nothing kept then, not even the right stick's
+// crouch-and-hold that's kept with bf3 in front while the session can come back (stance::KeepClutch). The lone releases go on meanwhile (the mouse
+// buttons', and a key's whose release Windows refused).
+void LetGo(bool lost);
+// As bf3's process ends (dllmain.cpp's DLL_PROCESS_DETACH) or crashes (its crash filter, before the crash is handed on): every key and mouse button
+// the mod has down for the game let go (Windows keeps an injected key down after the process is gone): every key SendKey sent down and not up
+// (heldkeys.h: the player's own key for each action, as it went), whoever held it, and each mouse button down or whose release Windows refused.
+// Plain SendInput, nothing else: safe in a crash's filter. From then on no key or mouse button of the mod's goes down (a crash's other threads run
+// on till the process ends); KeysBack opens them again, for a crash the game's own crash filter took and played on from.
+void LetGoAtExit();
+void KeysBack();
 // Each frame (xr_runtime.cpp): the game's scripted moment as the mod sees it, for the quick-time events on the grips (qte.h): cutscene, the game
 // draws from its own camera; turn, it turns the look yaw itself (aim::Scripted); turnArmed, that turn began with a gun in hand (aim::ScriptedArmed).
 // In one (a cutscene's camera, or a turn begun with no gun in hand) a fresh squeeze of either grip holds E, F, Space, Z and both mouse buttons
@@ -44,6 +55,12 @@ bool QteKeyInPlay();
 // A fist fight runs (its prompt up, or one within 6 s with a fight still read: qte::FightStep): the hands are held still as in a scripted moment
 // (xr_runtime.cpp's hands::SetScripted), both grips the fight's.
 bool QteFightLive();
+// Any quick-time trigger live (a fist fight's six from its Start, between its prompts too; a single's), a key awaited however long, a fight's prompt or
+// run, or a frame the fights couldn't be read (version 2's step): hands.cpp's grip taps no use key meanwhile (usepoint.h's TapBar::kQuickTime). Any thread.
+bool QteAnyLive();
+// The game draws from its own camera (SetScripted's cutscene, as xr_runtime.cpp last gave it): hands.cpp's prompt by grip takes no grip held from
+// before then, nor one held through it (usepoint.h's Frame::cutscene). Any thread.
+bool InCutscene();
 // weapon.txt "qtefight 0/1": a fist fight's open prompt read from its prefab's gates (1, the default: qtefight.h), its one key pressed alone and every
 // other quick-time key the mod would send held up while it's open; 0: a fight's six quick-time triggers press nothing (never all six at once).
 void SetQteFight(bool on);
@@ -74,9 +91,19 @@ void Buzz(int side, float amplitude, float seconds, float hertz = 0.0f);
 // slot, bf3 not in front, the grenade launcher's shot under way). Not a pick (LastPickAt stays); Y held's toggle then gives the other gun. Render thread.
 bool SelectSlot(int slot);
 // A scripted prompt's own key for a hand's use of it (hands.cpp, only where the game's own use isn't as read: pickups::UseByKey): R for the reload's
-// action (the AT4's hand-over: pickups::kUseReload) held 300 ms, with no gun in either hand (R with one is its reload). False for another action (E
-// is Y's own), a gun in a hand, bf3 not in front, or R down already. Render thread.
-bool TapPromptKey(int action);
+// action (the AT4's hand-over: pickups::kUseReload) held 300 ms, with no gun in either hand (R with one is its reload); E for the interact's (a door:
+// pickups::kUseInteract) held 200 ms through the use button's own mapping (the player's key for use, as Y presses it) at the next Sync. False for
+// another action, a gun in a hand (R), bf3 not in front, or the key down already. why: the words for its line (by default the game's use not as read;
+// hands.cpp's scripted moment: its key, the game's input deciding). Render thread.
+bool TapPromptKey(int action, const char* why = nullptr);
+// The grip as the interact button (hands.cpp's "Interact:" lines, usepoint.h's Out::tap): a free hand's click with no prompt the mod sees (a vehicle's
+// entry, "press E to enter") presses the player's own key for use as Y does, through the use button's own mapping, held inputrules::kUseTapMs at the next
+// Sync. False, with whyNot (inputrules::UseTapWord), when bf3 isn't in front, in a gun's seat, with no key for use, the key down already (Y) or the last
+// tap still held or just let go. key: the key's name for the line ("E"). Render thread.
+bool TapInteract(const char* why, const char** whyNot = nullptr, char* key = nullptr, size_t keySize = 0);
+// The player's soldier on foot as the last pose read had it (WatchPose, poseread.h): 1 its object a ClientSoldierEntity, 0 another object (a vehicle's or a
+// gun's seat), -1 not known (its pose's code not as read this run, or no soldier). Any thread.
+int OnFoot();
 // The user's last pick, never SelectSlot's (GetTickCount64 ms, 0 none): the D-pad, Touch's menu, Y held, X held's R for a pickup each frame; *slot 0, 1, 5, -1 X held's; *picks counts.
 unsigned long long LastPickAt(int* slot = nullptr, unsigned* picks = nullptr);
 
@@ -110,6 +137,10 @@ void WatchPose();
 float StanceEyeHeight();
 // That stance: 0 standing, 1 crouched, 2 prone.
 int StanceIndex();
+// The soldier's body's own pose as the game read this frame has it (poseread.h's +0x7C), settled (no change under way: +0x80 the same, its time run
+// out): 0 standing, 1 crouched, 2 prone; -1 not read (no soldier, a bf3.exe not as read) or changing. Where his eye is that pose's height over his feet
+// for sure: the floor he stands on kept from it where the rays see none (ground.h, stood.h), never from a belief. Render thread.
+int BodyPose();
 // weapon.txt "m320shot": as a pull of the left trigger with the hand on the launcher's grip (a test).
 void TestM320Shot();
 // The game's own reload of the grenade launcher under way (picked to be reloaded, R held): the reload by hand stands aside (m320.h Frame::gameReload).

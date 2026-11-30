@@ -1197,6 +1197,12 @@ bool& g_leftBusyWas = g_busyWasBy[0];
 std::atomic<bool> g_holdsNow[2] = {};
 bool g_useOwnsBy[2] = {};
 bool g_useSpentBy[2] = {};
+// The prompt whose use that hand's squeeze made (the game's entity; 0 none), till that squeeze is let go: once the prompt shows no more (used up,
+// gone), the squeeze is no bar to a key in play (qte::Carry::use), the hands' modules still taking nothing with it (g_useOwnsBy).
+uint32_t g_useDoneBy[2] = {};
+// That hand holds nothing at all as the last Update left it (qte::Empty: not the gun's own grips either; the right never with free hands asleep, the
+// game's gun in it): input.cpp's quick-time step lets such a hand's grip held from before press E in play (hands::HandEmpty).
+std::atomic<bool> g_emptyNow[2] = {};
 // That hand's squeeze is the quick-time event's (input.cpp, this frame's Sync, before Update): the hands take nothing with it, and a fresh squeeze of
 // it is spent (a draw, a magazine, the handguard, a door, a gun off the floor never come of it).
 bool QteHand(int side) {
@@ -1343,6 +1349,10 @@ struct UseMade {
     char sid[pickups::kName] = {};
 };
 UseMade g_useMade;
+// The last use of a prompt by a hand asked of the game or made (GetTickCount64 ms, 0 none): for kTapAfterUseMs after it no click taps the use key
+// (usepoint.h's TapBar::kAfterUse: a scene starting, its fight's triggers live before its camera is the game's; the review of 01a5132, finding 7).
+ULONGLONG g_useLastAt = 0;
+constexpr ULONGLONG kTapAfterUseMs = static_cast<ULONGLONG>(usepoint::kTapAfterUse * 1000.0f + 0.5f);
 ULONGLONG g_gunChangedAt = 0;  // the last change of gun (OnGunChanged): a gift X held's R at a prompt asked for has come since (GiftOnItsWay)
 // How long after a use a change of gun is the scene's gift into the hand that used it. Operation Swordbreaker's AT4, measured on the roof
 // (build\designs\at4_measured.md, section 3): the kit's counts 0.1 s after the press, the tube on the floor gone by then or soon after (between 0.38
@@ -1364,6 +1374,7 @@ struct LyingGone {
     int origin[3] = {};
     const char* name = "rifle";
     const char* gift = "gun";       // the gun the scene gave in its place (for the lines)
+    uint32_t giftId = 0;            // ... its profile (the AT4's)
     ULONGLONG at = 0;               // when the scene took it, or the newest new life since began
     ULONGLONG lifeAt = 0;           // the newest new life's start since the record (0 none)
     // Hosting (hostrules.h): the mod draws it where it lies meanwhile, its body still in loose (hostId, its pose kept live in bone and origin above), and
@@ -1375,6 +1386,17 @@ struct LyingGone {
     gunprofile::Sound sound = gunprofile::Sound::kMetal;
 };
 LyingGone g_lyingGone;
+// The give-back's lay-down kept (pickrules::LaidBack; the integration review of d32a39b, finding 11): the record as it was laid down where it lay, so a
+// death at the scene's window's end after a late hit (the "RPG" checkpoint loaded again with the AT4 in slot 0) has it again, put down there meanwhile
+// (hosted) and laid there again after the next hit, as in the first try. Never a record again in the life it was laid down in.
+struct LaidBack {
+    bool on = false;
+    LyingGone was;                  // the record as it was laid down (where it lay, its body, kind, slot, the gift's kind), no hosted body
+    ULONGLONG at = 0;               // when it was laid down
+    ULONGLONG lifeAt = 0;           // the newest new life's start since (0 none)
+    bool taken = false;             // a hand took a gun off the ground since (the laid one by the grasp)
+};
+LaidBack g_laidBack;
 // The guns the mod hosts (hostrules.h): their bodies in loose, drawn by skin.cpp from their draws kept while they lay as the game's.
 hostrules::List g_hostList;
 bool HostedId(int id) {
@@ -2293,8 +2315,9 @@ void QueueLoose(int kind, const loose::Spec* spec, const float* room, const floa
     p.side = side == 1 ? 1 : 0;
 }
 
-// The ground under a place: the game's own, from its ray cast against its own world (ground.cpp: the terrain, buildings, crates, cars), firm; till that's known there, the
-// soldier's feet, the game's eye less the stance's eye height (1.6 m standing, 1.0 crouched, 0.3 prone): a guess, not firm, it lands things but never moves one lying.
+// The ground under a place: the game's own, from its ray cast against its own world (ground.cpp: the terrain, buildings, crates, cars), firm, or where that sees no floor
+// under the soldier, the floor he stood on (ground's kStood, stood.h: Swordbreaker's overpass), firm too; till either's known there, the soldier's feet, the game's eye less
+// the stance's eye height (1.6 m standing, 1.0 crouched, 0.3 prone): a guess, not firm, it lands things but never moves one lying.
 int SoldierFloor(void*, const float* at, loose::Plane* planes, int most) {
     float eye[3];
     if (most < 1)
@@ -2309,7 +2332,7 @@ int SoldierFloor(void*, const float* at, loose::Plane* planes, int most) {
             std::memcpy(p.point, g[0].point, sizeof(p.point));
             std::memcpy(p.normal, g[0].normal, sizeof(p.normal));
             p.surface = loose::kDirt;  // (the game's material index by surface: to be mapped)
-            p.firm = g[0].source == ground::kRay;
+            p.firm = ground::Firm(g[0].source);
             return 1;
         }
     }
@@ -5112,7 +5135,9 @@ void HolsterHand(holster::HandIn& h, const grasp::HandIn& g, int side, const flo
     h.read = g.read && watched;
     h.squeeze = g.squeeze;
     h.armed = g_graspNow.armed[side];
-    h.busy = g.busy;
+    // (Busy: the modules' as the grasp has them, and a squeeze a prompt's use has claimed (last frame's g_useOwnsBy): one owner per squeeze, no draw or
+    // put-away of it at a shoulder; one only owned is given up there by the use itself (UseYields: the review of babecfd, finding 4).)
+    h.busy = g.busy || g_useOwnsBy[side];
     h.magazine = g_holsterMagBy[side];
     h.round40 = g_holsterRoundBy[side];
     h.rocket = g_holsterRocketBy[side];
@@ -5197,6 +5222,7 @@ bool OnGunChanged(const gunprofile::Profile& p, bool enabled) {
             if (g_lyingGone.on)
                 EndLyingGone("another scene's gift took a gun lying since");
             g_lyingGone = LyingGone{};
+            g_laidBack = LaidBack{};  // (one at a time: a lay-down kept before this is another's)
             g_lyingGone.on = true;
             g_lyingGone.id = g_profileWas;
             g_lyingGone.slot = g_gunLoose.slot;
@@ -5204,6 +5230,7 @@ bool OnGunChanged(const gunprofile::Profile& p, bool enabled) {
             std::memcpy(g_lyingGone.origin, g_gunLoose.origin, sizeof(g_lyingGone.origin));
             g_lyingGone.name = g_gunLoose.name;
             g_lyingGone.gift = p.name;
+            g_lyingGone.giftId = p.id;
             g_lyingGone.at = nowMs;
             g_lyingGone.body = g_gunLoose.body;
             g_lyingGone.sound = g_gunLoose.sound;
@@ -5341,6 +5368,13 @@ bool OnGunChanged(const gunprofile::Profile& p, bool enabled) {
             g_releaseAim = g_aimNow;
             Log("Free hands: the %s back in slot %d (%s, %.1f s after it went, %.1f m from the eye): it lies where it lay, never into a hand by itself",
                 p.name, g_lyingGone.slot, back.why, static_cast<double>(lb.now - g_lyingGone.at) / 1000.0, lb.distance);
+            // (Kept as it was laid down: a hit late in the fire window still dies at its end, and the "RPG" checkpoint gives the AT4 again. A new life on
+            // its level whose kit does makes the record again, put down where it lay meanwhile: pickrules::LaidBack, below the holsters' Update.)
+            g_laidBack = LaidBack{};
+            g_laidBack.on = true;
+            g_laidBack.was = g_lyingGone;
+            g_laidBack.was.hostId = 0, g_laidBack.was.rehost = false, g_laidBack.was.lifeAt = 0;
+            g_laidBack.at = lb.now;
             g_lyingGone = LyingGone{};
             return false;
         }
@@ -5533,7 +5567,7 @@ bool RoomPointToWorld(const float room[3], float world[3]) {
 void MadeUse(int side, const pickups::UsePoint& up, int action, const float* handWorld) {
     g_useMade = UseMade{};
     g_useMade.side = side;
-    g_useMade.at = GetTickCount64();
+    g_useMade.at = g_useLastAt = GetTickCount64();
     g_useMade.wasId = g_profile.id;
     g_useMade.gift = action == pickups::kUseReload;
     g_useMade.haveWorld = up.haveWorld;
@@ -5608,81 +5642,285 @@ bool GiftOnItsWay(ULONGLONG now) {
 // one of the body's places (the shoulders, the neck, the ribs: holsters'; the belly and the chests whatever holsters say: a magazine, a grenade), a draw
 // or a put-away of the holsters'; within kUseNearGun of a gun in a hand (its front, its magazine, its handle, a regrip); a gun lying within the grasp's
 // own reach of the hand (the player's, a dropped one of the game's: within pickReach, the magnet's sphere, its column, as grasp.h takes) and nearer to
-// it than the prompt's target (usepoint::GunFirst: a tie is the prompt's; a target whose place isn't measured, the AT4's own disc, only within
-// pickReach as before). (A gun in the other hand bars only a prompt that gives one: UseFrame.) The audit of 2026-11-19: one measure for both.
-bool UseYields(int side, const grasp::Frame& f, const holster::Result& hr, const usepoint::Point& point) {
+// it than the prompt's target (usepoint::LyingFirst: a tie is the prompt's; a prompt that gives a gun whose target isn't measured, the AT4's own disc,
+// only for a hand on the gun, its box within 3 cm, never by the magnet's column: the integration review of d32a39b, finding 2). The belly and the
+// chests not for a prompt that gives a gun with no gun in either hand (gunHeld, UseFrame's: usepoint::BodyFirst, finding 7); held anywhere
+// (usepoint.h's Frame::anywhere: BodyKeeps) only with a gun in a hand, any prompt. (A gun in the other hand bars only a prompt that gives one:
+// UseFrame.) The audit of 2026-11-19: one measure for both. hand: that hand as the grasp has it (weapon.txt "usetest": the test's); why: the words
+// for the "Use grips:" lines (nullptr when it isn't something else's).
+bool UseYields(int side, const grasp::Frame& f, const grasp::HandIn& hand, const holster::Result& hr, const usepoint::Point& point, bool gunHeld,
+               bool anywhere, const char** why = nullptr) {
     using grasp::Holder;
-    if (hr.place[side] != holster::Place::kNone || hr.busy[side] || hr.drawSide == side || hr.stowSide == side)
+    const auto yields = [why](const char* words) {
+        if (why)
+            *why = words;
         return true;
-    const float at[3] = {f.hand[side].pose[3], f.hand[side].pose[7], f.hand[side].pose[11]};
+    };
+    if (why)
+        *why = nullptr;
+    if (hr.place[side] != holster::Place::kNone || hr.busy[side] || hr.drawSide == side || hr.stowSide == side)
+        return yields("at a holster's place (a draw or a put-away there)");
+    const float at[3] = {hand.pose[3], hand.pose[7], hand.pose[11]};
     if (!Finite(at, 3))
         return false;
     // The belly and the chests, holsters on or off (holster::AtBodyTake): their squeezes are the pouch's, the launchers', the grenades'. With the
-    // holsters' settings: wherever they keep every place out too (KeptOut), so the two never disagree about where the body is.
-    {
+    // holsters' settings: wherever they keep every place out too (KeptOut), so the two never disagree about where the body is. Not for a prompt that
+    // gives a gun with both hands empty: nothing there takes a squeeze then (usepoint::BodyFirst); held anywhere, for none with both hands empty, and
+    // only in the belly's own zone where its takes are (usepoint::BellyTakes: the owner's nine squeezes at the cellar's door, 2026-11-26, resting by
+    // the belly, were kept from the door by the grown zone and taken by nothing).
+    if (usepoint::BodyKeeps(point, gunHeld, anywhere)) {
         float neck[3], yaw = 0.0f, fromNeck[3];
-        if (pouch::BodyFrame(neck, yaw) && grasp::FromNeck(at, neck, yaw, fromNeck) && holster::AtBodyTake(fromNeck, g_holsterSet))
-            return true;
+        if (pouch::BodyFrame(neck, yaw) && grasp::FromNeck(at, neck, yaw, fromNeck) &&
+            (anywhere ? usepoint::BellyTakes(fromNeck) : holster::AtBodyTake(fromNeck, g_holsterSet)))
+            return yields(anywhere ? "at the belly with a gun in a hand (a magazine, a round, a rocket)"
+                                   : "at the belly or a chest with a gun in a hand (a magazine, a round, a rocket)");
     }
     float m[3];
     const Holder holder = g_grasp.holder;
     if ((holder == Holder::kHeld || holder == Holder::kBarrel || holder == Holder::kGlide) && f.haveGun && Finite(f.gunRoom, 12)) {
         grasp::ToModel(f.gunRoom, at, m);
         if (grasp::BoxDistance(m, f.boxMin, f.boxMax) < kUseNearGun)
-            return true;
+            return yields("within 25 cm of the gun in hand (its handguard, magazine or handle, a regrip): away from the gun");
     }
     // The grasp's own reaches for this hand (grasp.h, freehands.txt): pickReach; with the magnet, its sphere for a settled hand and a gun at rest (the
     // game's always), and the column under a hand reaching down. Each gun's distance by the grasp's measure (to its box; the column's rank).
     const float reach = std::isfinite(f.pickReach) && f.pickReach >= 0.0f ? f.pickReach : 0.25f;
     const auto metres = [](float v, float otherwise, float most) { return std::isfinite(v) && v >= 0.0f ? (v < most ? v : most) : otherwise; };
     const float sphere = std::fmax(metres(f.magnetSphere, 0.35f, 3.0f), reach);
-    const grasp::HandIn& hand = f.hand[side];
     const float target = usepoint::TargetDistance(point, at);
     const auto first = [&](const float room[12], const float lo[3], const float hi[3], bool atRest) {
         if (!Finite(room, 12) || !Finite(lo, 3) || !Finite(hi, 3))
             return false;
         grasp::ToModel(room, at, m);
         const float d = grasp::BoxDistance(m, lo, hi);
-        if (d < reach || (f.magnet && hand.settled && atRest && d < sphere))
-            return usepoint::GunFirst(d, target, reach);
-        float rank = 0.0f, depth = 0.0f, off = 0.0f;
-        if (f.magnet && hand.reachDown && hand.settled && atRest &&
-            grasp::MagnetReach(at, room, lo, hi, sphere, metres(f.magnetDown, 1.2f, 3.0f), metres(f.magnetUp, 0.7f, 3.0f), metres(f.magnetWiden, 0.2f, 3.0f),
-                               rank, depth, off))
-            return usepoint::GunFirst(rank, target, reach);
-        return false;
+        const bool within = d < reach || (f.magnet && hand.settled && atRest && d < sphere);
+        float rank = -1.0f, depth = 0.0f, off = 0.0f;
+        if (!within && f.magnet && hand.reachDown && hand.settled && atRest &&
+            !grasp::MagnetReach(at, room, lo, hi, sphere, metres(f.magnetDown, 1.2f, 3.0f), metres(f.magnetUp, 0.7f, 3.0f), metres(f.magnetWiden, 0.2f, 3.0f),
+                                rank, depth, off))
+            rank = -1.0f;
+        return usepoint::LyingFirst(point, target, d, within, rank, reach);
     };
     if (f.lying && holder == Holder::kLoose && first(f.lyingRoom, f.boxMin, f.boxMax, f.lyingResting))
-        return true;
+        return yields("on the gun lying there, nearer than the prompt (a take off the ground)");
     for (int i = 0; i < f.candidateCount && i < grasp::kMostCandidates; ++i) {
         const grasp::Candidate& c = f.candidates[i];
         if (first(c.room, c.boxMin, c.boxMax, true))
-            return true;
+            return yields("on a dropped gun nearer than the prompt (a take off the ground)");
     }
     return false;
 }
 
+// That hand clear of every place a module of the hands' takes a squeeze carried to it within its reach window (usepoint::Hand::clear): held anywhere, a
+// still hand's squeeze there is a click of the interact button at once (usepoint.h's kStillFor), anywhere else its use (or the use key's tap) waits for
+// its let-go or kFreshAsk (the review of 01a5132, finding 1: asked the frame after its squeeze, a reach to the belly for a magazine at a door opened the
+// door, and so a shoulder's draw). Each place kUseClearMore wider than UseYields gives the squeeze to it (a reach from rest is past usepoint's kStillSpeed
+// within 0.05 s, 1-2 cm on): a holster's place (on), a draw or a put-away there; with a gun in a hand, the belly's zone grown by its put-back; the gun in
+// a hand (kUseNearGun); a gun lying within the grasp's own reaches of the hand (pickReach, the magnet's sphere, its column). The body's frame not known,
+// the hand's place not a number: not clear.
+constexpr float kUseClearMore = 0.10f;
+bool UseClear(int side, const grasp::Frame& f, const grasp::HandIn& hand, const holster::Result& hr, bool gunHeld) {
+    using grasp::Holder;
+    if (hr.place[side] != holster::Place::kNone || hr.busy[side] || hr.drawSide == side || hr.stowSide == side)
+        return false;
+    const float at[3] = {hand.pose[3], hand.pose[7], hand.pose[11]};
+    float neck[3], yaw = 0.0f, fromNeck[3];
+    if (!Finite(at, 3) || !pouch::BodyFrame(neck, yaw) || !grasp::FromNeck(at, neck, yaw, fromNeck))
+        return false;
+    if (g_holsterSet.on && holster::PlaceAt(fromNeck, g_holsterSet, nullptr, kUseClearMore) != holster::Place::kNone)
+        return false;
+    if (gunHeld && ammozone::Inside(fromNeck, ammozone::kPutBackMore + kUseClearMore))
+        return false;
+    float m[3];
+    const Holder holder = g_grasp.holder;
+    if ((holder == Holder::kHeld || holder == Holder::kBarrel || holder == Holder::kGlide) && f.haveGun && Finite(f.gunRoom, 12)) {
+        grasp::ToModel(f.gunRoom, at, m);
+        if (grasp::BoxDistance(m, f.boxMin, f.boxMax) < kUseNearGun + kUseClearMore)
+            return false;
+    }
+    const float reach = std::isfinite(f.pickReach) && f.pickReach >= 0.0f ? f.pickReach : 0.25f;
+    const auto metres = [](float v, float otherwise, float most) { return std::isfinite(v) && v >= 0.0f ? (v < most ? v : most) : otherwise; };
+    const float sphere = std::fmax(metres(f.magnetSphere, 0.35f, 3.0f), reach);
+    const auto nearLying = [&](const float room[12], const float lo[3], const float hi[3], bool atRest) {
+        if (!Finite(room, 12) || !Finite(lo, 3) || !Finite(hi, 3))
+            return false;
+        grasp::ToModel(room, at, m);
+        const float d = grasp::BoxDistance(m, lo, hi);
+        if (d < reach + kUseClearMore || (f.magnet && atRest && d < sphere + kUseClearMore))
+            return true;
+        float rank = -1.0f, depth = 0.0f, off = 0.0f;
+        return f.magnet && hand.reachDown && atRest &&
+               grasp::MagnetReach(at, room, lo, hi, sphere + kUseClearMore, metres(f.magnetDown, 1.2f, 3.0f), metres(f.magnetUp, 0.7f, 3.0f),
+                                  metres(f.magnetWiden, 0.2f, 3.0f), rank, depth, off);
+    };
+    if (f.lying && holder == Holder::kLoose && nearLying(f.lyingRoom, f.boxMin, f.boxMax, f.lyingResting))
+        return false;
+    for (int i = 0; i < f.candidateCount && i < grasp::kMostCandidates; ++i) {
+        const grasp::Candidate& c = f.candidates[i];
+        if (nearLying(c.room, c.boxMin, c.boxMax, true))
+            return false;
+    }
+    return true;
+}
+
+// With a gun in a hand, that hand by the belly or a chest as the holsters keep them (holster::AtBodyTake with their settings: where UseYields gave the
+// body every squeeze till 2026-11-26, f1552ad's rule): usepoint::Hand::nearBody, a squeeze that has moved since its first frame and comes here the
+// body's (a magazine, a round, a rocket), one of a hand resting here a click. Its frame not known: not.
+bool UseNearBody(const grasp::HandIn& hand, bool gunHeld) {
+    if (!gunHeld)
+        return false;
+    const float at[3] = {hand.pose[3], hand.pose[7], hand.pose[11]};
+    float neck[3], yaw = 0.0f, fromNeck[3];
+    return Finite(at, 3) && pouch::BodyFrame(neck, yaw) && grasp::FromNeck(at, neck, yaw, fromNeck) && holster::AtBodyTake(fromNeck, g_holsterSet);
+}
+
+// The prompt the game shows now is that one (it targets it, on, not used up).
+bool UseShows(uint32_t entity) {
+    pickups::UsePoint up;
+    return entity && pickups::UseTarget(up) && up.entity == entity && up.enabled && (!up.maxUses || up.uses < up.maxUses);
+}
+
+// The prompt whose use that hand's squeeze made (g_useDoneBy) shows no more: not shown for kUseGoneMs on end (the game rescans its target every
+// 0.17-0.20 s, a rescan's gap no going: usepoint.h's kGapMost; the review of babecfd, finding 9). Only then is that squeeze no bar to a key in play.
+constexpr ULONGLONG kUseGoneMs = 300;
+bool UseDoneGone(int side, ULONGLONG now) {
+    static uint32_t s_of[2] = {};
+    static ULONGLONG s_shownAt[2] = {};
+    if (side < 0 || side > 1 || !g_useDoneBy[side])
+        return false;
+    if (s_of[side] != g_useDoneBy[side])
+        s_of[side] = g_useDoneBy[side], s_shownAt[side] = now;  // (a use made now: shown as it was made)
+    if (UseShows(g_useDoneBy[side]))
+        s_shownAt[side] = now;
+    return now - s_shownAt[side] > kUseGoneMs;
+}
+
+// weapon.txt "usetest N [held]" (hands::StartUseTest): a test's left hand for a prompt's use with nobody in the headset (the stand-in on, the left
+// controller not tracked, no free-hands film round on the left): a free hand kUseTestAt from the neck point in the body's axes (right, up, forward:
+// 35 cm left, 15 cm under, 40 cm ahead: away from the shoulders, the chests and the belly, and from the stand-in's rifle, 8 cm right of the head and
+// 45 cm ahead), where a player's empty hand would be. Its grip let go, and squeezed from kUseTestAfter after a prompt a hand uses shows (another
+// prompt: afresh; gone kUseTestGap and back: afresh) till it shows no more; "held": squeezed the whole test from 0.3 s on (a grip held from before the
+// prompt: usepoint.h's heldInto, the prompt's as it shows); let go 0.2 s before the test's end. Its squeeze and its place are UseFrame's alone: the
+// grasp, holsters and the modules see the left hand as it is (not tracked).
+constexpr float kUseTestAt[3] = {-0.35f, -0.15f, 0.40f};
+constexpr ULONGLONG kUseTestAfter = 300, kUseTestGap = 300;
+std::atomic<ULONGLONG> g_useTestFrom{0}, g_useTestUntil{0};
+std::atomic<bool> g_useTestHeld{false};
+struct UseTestGrip {
+    bool shown = false;      // a prompt shows (within kUseTestGap)
+    uint32_t id = 0;         // ... which
+    ULONGLONG since = 0;     // ... since then
+    ULONGLONG lastAt = 0;    // ... last seen
+    bool squeezed = false;   // the test's grip as last frame had it (said as it changes)
+    bool waitSaid = false;   // its hand not used (the left controller tracked, no stand-in, a film round's left): said once a test
+    ULONGLONG ran = 0;       // the end of the test seen running (its end said once)
+};
+UseTestGrip g_useTestGrip;
+
+// This frame's test hand into uf's left, if the test runs: its place, its grip, empty as the real left is, its yield at its place (UseYields, its
+// words into why). False: no test now (or its hand waits: said once).
+bool UseTestHand(const grasp::Frame& f, const holster::Result& hr, usepoint::Frame& uf, bool anywhere, ULONGLONG now, const char** why) {
+    const ULONGLONG until = g_useTestUntil.load(std::memory_order_relaxed);
+    UseTestGrip& g = g_useTestGrip;
+    if (!until || now >= until) {
+        if (g.ran && g.ran == until)
+            Log("Use test: over");
+        g = UseTestGrip{};
+        return false;
+    }
+    g.ran = until;
+    XrPosef real{};
+    const char* waits = !input::StandInOn()     ? "no stand-in (weapon.txt standin 1: nobody in the headset)"
+                        : input::HandPose(0, real) ? "the left controller is tracked (someone in the headset)"
+                        : g_test[0].on             ? "a free-hands film round has the left hand (freehands.txt test)"
+                                                   : nullptr;
+    float neck[3] = {}, yaw = 0.0f;
+    if (!waits && !(pouch::BodyFrame(neck, yaw) && Finite(neck, 3) && std::isfinite(yaw)))
+        waits = "the body's frame not known";
+    if (waits) {
+        if (!g.waitSaid)
+            Log("Use test: its left hand waits: %s", waits);
+        g.waitSaid = true;
+        return false;
+    }
+    // Where: the body's axes into the room (right (cos, 0, -sin), up y, forward (-sin, 0, -cos): grasp::FromNeck's).
+    const float c = std::cos(yaw), sn = std::sin(yaw);
+    const float at[3] = {neck[0] + kUseTestAt[0] * c - kUseTestAt[2] * sn, neck[1] + kUseTestAt[1], neck[2] - kUseTestAt[0] * sn - kUseTestAt[2] * c};
+    // The grip: held the whole test from 0.3 s on; else squeezed from kUseTestAfter after a prompt shows till it shows no more.
+    if (uf.point.on) {
+        if (!g.shown || g.id != uf.point.id || now - g.lastAt > kUseTestGap)
+            g.since = now;
+        g.shown = true, g.id = uf.point.id, g.lastAt = now;
+    } else if (g.shown && now - g.lastAt > kUseTestGap) {
+        g.shown = false;
+    }
+    const bool held = g_useTestHeld.load(std::memory_order_relaxed);
+    const bool squeezed = now + 200 < until && (held ? now >= g_useTestFrom.load(std::memory_order_relaxed) : g.shown && now >= g.since + kUseTestAfter);
+    if (squeezed != g.squeezed)
+        Log("Use test: its left grip %s", squeezed ? (held ? "squeezed (held the whole test)" : "squeezed (a prompt a hand uses shown 0.3 s)") : "let go");
+    g.squeezed = squeezed;
+    usepoint::Hand& u = uf.hand[0];
+    u.tracked = true;
+    std::memcpy(u.at, at, sizeof(u.at));
+    u.squeeze = squeezed ? 1.0f : 0.0f;
+    grasp::HandIn hand = f.hand[0];
+    const float pose[12] = {1, 0, 0, at[0], 0, 1, 0, at[1], 0, 0, 1, at[2]};
+    std::memcpy(hand.pose, pose, sizeof(hand.pose));
+    hand.tracked = hand.own = hand.read = true;
+    hand.settled = hand.reachDown = false;
+    u.yield = UseYields(0, f, hand, hr, uf.point, uf.gunHeld, anywhere, why);
+    u.clear = anywhere && UseClear(0, f, hand, hr, uf.gunHeld);
+    u.nearBody = anywhere && UseNearBody(hand, uf.gunHeld);
+    u.front = u.otherGrip = false;
+    return true;
+}
+
 // A scripted prompt by hand (usepoint.h): the point the game targets now (pickups::UseTarget), if it's one a hand uses (usepoint::ByHand), put into the
-// room, each hand's grip point, squeeze, whether it holds anything (the grasp's frame, before the grasp runs) and whether its squeeze is something
-// else's (UseYields: hr is this frame's holsters). Its pulses sent, its lines said, a use asked of the game (the prompt's key only where the game's use
-// isn't as read); out.spent: the hands whose squeezes are the use's (FreeHands tells the grasp they're busy).
+// room, each hand's grip point, squeeze, whether it holds anything (the grasp's frame, before the grasp runs), whether it holds the gun's front with the
+// other on the pistol grip (its click) and whether its squeeze is something else's (UseYields: hr is this frame's holsters). Its pulses sent, its lines
+// said, a use asked of the game (the prompt's key only where the game's use isn't as read); out.spent: the hands whose squeezes are the use's (FreeHands
+// tells the grasp they're busy, a click on the gun's front never). A click of the grip of a free hand anywhere while the prompt shows (usepoint.h's
+// Frame::anywhere: the owner, 2026-11-25, "I want to be able to just hold the grip button instead"; 2026-11-26, "even a click will open whatever"),
+// whatever free hands and the scripted moment say: nothing only in a new life's first frame, a switch's bridging frames and a fist fight's run (the
+// fight's grips); free hands asleep (another gun, the train pistol, seated), the right hand is the game's gun's, the left free. With no prompt showing,
+// a free hand's click that nothing of the hands' takes taps the player's use key (Interact: the grip as the interact button, for the game's press-E
+// prompts the mod can't see: a vehicle's entry). pickups.txt "usereach 1": 0.1.14's reach.
 void UseFrame(const grasp::Frame& f, const holster::Result& hr, bool enabled, usepoint::Out& out) {
     using grasp::Holder;
     static const char* const kHand[2] = {"left", "right"};
     const ULONGLONG now = GetTickCount64();
+    const bool anywhere = !pickups::Tuning().useReach;
+    {
+        static int s_anywhere = -1;  // (the rule changed under way: its state afresh, said)
+        if (s_anywhere >= 0 && s_anywhere != (anywhere ? 1 : 0)) {
+            usepoint::Clear(g_usePoint);
+            Log("Use: a scripted prompt is used by %s", anywhere ? "a click of the grip of a free hand while it shows (pickups.txt usereach 0)"
+                                                               : "reaching for it and holding the grip there (pickups.txt usereach 1, 0.1.14's rule)");
+        }
+        s_anywhere = anywhere ? 1 : 0;
+    }
     usepoint::Frame uf;
     uf.dt = f.dt;
-    uf.asleep = !enabled || f.frozen || f.newLife;
+    uf.anywhere = anywhere;
+    uf.asleep = anywhere ? f.newLife || g_bridging || input::QteFightLive() : !enabled || f.frozen || f.newLife;
+    // (Held anywhere, a scripted moment (the game's camera, or the game turning the look; no fight, no switch's bridging): no bar, but its use is made
+    // by the prompt's own key, as Y's press, so the game's input decides whether the moment takes it, never the game's use called past it (the review
+    // of babecfd, finding 2: points on from the start and breach doors still targeted in their own scene); in a cutscene no grip held from before.)
+    const bool scripted = anywhere && f.frozen && !uf.asleep;
+    uf.cutscene = anywhere && input::InCutscene();
     pickups::UsePoint up;
     float armsToRoom[12];
     const bool targeted = pickups::UseTarget(up);
-    const bool byHand = targeted && usepoint::ByHand(up.action, up.kind, up.hold, up.radius);
+    const bool byHand = targeted && usepoint::ByHand(up.action, up.kind, up.hold, up.radius, anywhere);
     const bool way = pickups::UseCodeReady() || pickups::UseByKey();  // (neither: the game's use faulted this session: no hand's use at all)
-    if (byHand && way && pickups::UseByHandOn() && up.haveWorld && up.enabled && (!up.maxUses || up.uses < up.maxUses) && g_haveLooseFrame &&
-        Invert(g_looseFrame.roomToArms, armsToRoom)) {
+    const bool shown = byHand && way && pickups::UseByHandOn() && up.enabled && (!up.maxUses || up.uses < up.maxUses);
+    uf.point.id = up.entity;
+    uf.point.at[0] = uf.point.at[1] = uf.point.at[2] = std::nanf("");  // (not known: no reach, no distance to it)
+    bool placed = false;
+    if (shown && up.haveWorld && g_haveLooseFrame && Invert(g_looseFrame.roomToArms, armsToRoom)) {
         const float world[3] = {up.world[12], up.world[13], up.world[14]};
         pickrules::WorldPointToRoom(armsToRoom, g_looseFrame.origin, world, uf.point.at);
-        uf.point.on = gunprofile::FiniteAll(uf.point.at, 3);
+        placed = gunprofile::FiniteAll(uf.point.at, 3);
         for (const UseDisc& d : kUseDiscs)
             if (d.sid && std::strcmp(d.sid, up.sid) == 0)
                 uf.point.disc = d.disc;
@@ -5694,20 +5932,59 @@ void UseFrame(const grasp::Frame& f, const holster::Result& hr, bool enabled, us
                 uf.point.capsule = gunprofile::FiniteAll(uf.point.a, 3) && gunprofile::FiniteAll(uf.point.b, 3);
             }
     }
+    uf.point.on = shown && (anywhere || placed);  // (held anywhere its place isn't needed: it's only the gift's start and a lying gun's measure)
     // A prompt on the game's pickup key gives a gun (the AT4's): used only with no gun in either hand (the owner, 2026-11-19); a door with one too.
     uf.point.gives = uf.point.on && up.action == pickups::kUseReload;
     uf.gunHeld = GunInAHand(nullptr, 0);
     const Holder holder = g_grasp.holder;
+    const char* yieldWhy[2] = {};
     for (int s = 0; s < 2; ++s) {
         const grasp::HandIn& in = f.hand[s];
         usepoint::Hand& u = uf.hand[s];
         u.tracked = in.tracked && in.own && in.read;
         u.at[0] = in.pose[3], u.at[1] = in.pose[7], u.at[2] = in.pose[11];
         u.squeeze = in.squeeze;
-        const bool holdsGun = ((holder == Holder::kHeld || holder == Holder::kGlide) && g_grasp.trigger == s) || (holder == Holder::kBarrel && g_grasp.barrel == s);
-        u.empty = !holdsGun && !in.busy && !in.onSupport;
-        u.yield = uf.point.on && UseYields(s, f, hr, uf.point);
+        // (Free hands asleep: the right hand is the game's gun's, whatever it holds. The train pistol: the left on it, its slide or its magazine is the
+        // pistol's.)
+        const bool holdsGun = ((holder == Holder::kHeld || holder == Holder::kGlide) && g_grasp.trigger == s) || (holder == Holder::kBarrel && g_grasp.barrel == s) ||
+                              (s == 1 && !enabled);
+        const bool onPistol = s == 0 && (g_pistolSupport || g_pistolBlend > 0.0f || SlideHeld() || pistolmag::Holding());
+        u.empty = !holdsGun && !in.busy && !in.onSupport && !onPistol;
+        // (A take of a gun off the ground waiting for that hand (the game asked, the gun not in it yet): its squeeze the take's, the hand no free one
+        // (held anywhere; "usereach 1" as 0.1.14 had it).)
+        u.empty = u.empty && (!anywhere || g_grasp.pendingSide != s);
+        // (The gun's front in it, the other hand on its pistol grip: the handguard or a front grip as last frame left them (HandIn::onSupport; never the
+        // grenade launcher's grip, its own), free hands awake with the gun held by its grip in the other hand, or asleep with the game's gun in the right;
+        // the train pistol's left on it. A let-go of it keeps the gun in the other hand: its click, let go and squeezed again, answers the prompt once its
+        // hold is taken again, only while the other hand still holds the gun so.)
+        u.otherGrip = enabled ? (holder == Holder::kHeld && g_grasp.trigger == 1 - s) : s == 0;
+        u.front = u.otherGrip && ((in.onSupport && !g_onM320By[s]) || (!enabled && s == 0 && g_pistolSupport));
+        // (While the prompt shows, on a squeeze's first frame whether one shows or not (whether it began free), every frame a squeeze is the use's
+        // and not asked yet, a gap too (given up the frame it's something else's: the review of babecfd, findings 1 and 4), and while it's the use key's.)
+        const usepoint::HandState& was = g_usePoint.hand[s];
+        const bool yieldWanted = uf.point.on || (!was.down && in.squeeze >= usepoint::kSqueezeOn) || (was.owned && !was.asked) || was.tap;
+        u.yield = yieldWanted && UseYields(s, f, in, hr, uf.point, uf.gunHeld, anywhere, &yieldWhy[s]);
+        // (Clear of the hands' places, held anywhere, while a squeeze is or may be under way: a still hand's click at once, usepoint's kStillFor; by the
+        // belly or a chest with a gun in a hand: a moving squeeze there the body's.)
+        const bool placesWanted = anywhere && (uf.point.on || was.down || in.squeeze >= usepoint::kSqueezeOff);
+        u.clear = placesWanted && UseClear(s, f, in, hr, uf.gunHeld);
+        u.nearBody = placesWanted && UseNearBody(in, uf.gunHeld);
     }
+    // The grip as the interact button with no prompt showing (usepoint.h's Frame::tap): free hands awake in play on foot, no fight, no quick-time
+    // trigger live nor key awaited, no prompt's use a moment ago, no scripted moment, no use point on the interact key that isn't a hand's (its own
+    // key's); pickups.txt "interact 0" turns it off.
+    usepoint::TapIn tapIn;
+    tapIn.on = anywhere && pickups::UseByHandOn() && pickups::Tuning().interactTap;
+    tapIn.fight = input::QteFightLive();
+    tapIn.awake = enabled && !f.newLife && !g_bridging;
+    tapIn.quickTime = input::QteAnyLive();
+    tapIn.afterUse = g_useAsked.serial != 0 || (g_useLastAt && now >= g_useLastAt && now - g_useLastAt < kTapAfterUseMs);
+    tapIn.scripted = f.frozen || uf.cutscene;
+    tapIn.onFoot = input::OnFoot();
+    tapIn.interactPoint = targeted && up.action == pickups::kUseInteract && !byHand;
+    uf.tap = usepoint::TapBarOf(tapIn);
+    // weapon.txt "usetest": the test's left hand (nobody in the headset), as a player's free hand would be.
+    const bool testing = UseTestHand(f, hr, uf, anywhere, now, &yieldWhy[0]);
     usepoint::Update(uf, g_usePoint, out);
     // (Said once a target, the same one again not within 10 s, so a target that comes and goes, or goes between the roof's three prompts, says little:
     // the prompt the game shows now, and whether a hand can use it.)
@@ -5731,59 +6008,257 @@ void UseFrame(const grasp::Frame& f, const holster::Result& hr, bool enabled, us
     }
     s_saidLast = targeted ? up.entity : 0;
     if (say) {
-        const char* how = !byHand                       ? "not a hand's (only a press on the interact or the reload key, the game's reach 3 m at most)"
+        // (Not a hand's: how the controllers answer it, by its key, usepoint::NotHandAnswer: the jump, the right trigger, the stick's prone or crouch.
+        // Room for the longest answer whole: the Clutch's, 176 characters, cut short at 256.)
+        char notHand[320];
+        snprintf(notHand, sizeof(notHand), "not a hand's (a hand's are presses on the interact or the reload key, the game's reach %.0f m at most): %s",
+                 static_cast<double>(anywhere ? usepoint::kMostRadius : usepoint::kReachMostRadius),
+                 usepoint::NotHandAnswer(up.action, up.hold, up.radius, anywhere));
+        const char* how = !byHand                       ? notHand
                           : !pickups::UseByHandOn()     ? "not a hand's: pickups.txt \"use 0\" or \"level 1\""
+                          : !way                        ? "not a hand's: the game's use faulted earlier"
+                          : scripted                    ? "a click of the grip of a free hand while it shows: its key now (a scripted moment: the game's input decides)"
+                          : anywhere && pickups::UseCodeReady()
+                              ? "a click of the grip of a free hand while it shows, or of the hand on the gun's front let go and squeezed again (not a hand on "
+                                "the gun's grip, nor at a shoulder, nor at the belly with a gun in a hand): the game's own use, called on the game's thread"
+                          : anywhere                    ? "a click of the grip of a free hand while it shows: its key (the game's use isn't as read)"
                           : pickups::UseCodeReady()     ? "reach for it and hold the grip: the game's own use, called on the game's thread"
-                          : pickups::UseByKey()         ? "reach for it and hold the grip: its key (the game's use isn't as read)"
-                                                        : "not a hand's: the game's use faulted earlier";
+                                                        : "reach for it and hold the grip: its key (the game's use isn't as read)";
         const bool gives = byHand && pickups::UseByHandOn() && way && up.action == pickups::kUseReload;
-        Log("Use: the game targets a scripted prompt %s (its key's action %d%s, hold %.2f s, %.1f m, %s, %u of %u uses; at (%.2f %.2f %.2f)): %s%s",
+        Log("Use: the game targets a scripted prompt %s (its key's action %d%s, hold %.2f s, %.1f m, %s, %u of %u uses; at (%.2f %.2f %.2f)): %s%s%s",
             up.sid[0] ? up.sid : "(no name)", up.action, up.action == pickups::kUseReload ? ": R, X held" : up.action == pickups::kUseInteract ? ": E, Y" : "",
             up.hold, up.radius, up.enabled ? "on" : "off", up.uses, up.maxUses, up.world[12], up.world[13], up.world[14], how,
-            gives ? " (it gives a gun: with no gun in either hand, the rifle dropped or put on a shoulder first)" : "");
+            gives ? " (it gives a gun: with no gun in either hand, the rifle dropped or put on a shoulder first)" : "",
+            byHand && uf.asleep ? (anywhere ? " (not now: a fist fight runs, or a new life's first frame)" : " (not now: free hands asleep or a scripted moment)") : "");
     }
     static ULONGLONG s_enteredAt[2] = {};
+    // "Interact:" lines: what each click of a hand came to (a prompt's use, its click on the gun's front, the use key tapped, or why nothing), 2000 a
+    // run at most; a click barred or gone to something else at most once a second a hand (the rest counted into the next).
+    static int s_interactLines = 0;
+    static ULONGLONG s_quietUntil[2] = {};
+    static int s_quieted[2] = {};
+    constexpr int kMostInteract = 2000;
+    const auto interact = [&]() {
+        if (s_interactLines >= kMostInteract)
+            return false;
+        if (++s_interactLines == kMostInteract) {
+            Log("Interact: no more of these lines this run (%d said)", kMostInteract - 1);
+            return false;
+        }
+        return true;
+    };
     for (int s = 0; s < 2; ++s) {
         if (out.pulse[s].seconds > 0.0f)
             input::Buzz(s, out.pulse[s].amplitude, out.pulse[s].seconds);
-        if (out.entered[s] && now - s_enteredAt[s] > 2000) {
+        if (out.entered[s] && !anywhere && now - s_enteredAt[s] > 2000) {  // (held anywhere, the tick is the use's: its line below)
             s_enteredAt[s] = now;
             Log("Use: the %s hand at the prompt %s: hold the grip", kHand[s], up.sid);
         }
-        if (out.given[s])
+        if (out.support[s]) {
+            // (Its squeeze stays the hands' (usepoint's Out::support: never claimed): the handguard's, a front grip's or the train pistol's hold taken
+            // again with it, even after a let-go of a frame (their fresh squeeze is this one); its use, or the use key's tap, once it is.)
+            g_freshBy[s] = true;
+            const usepoint::HandState& h = g_usePoint.hand[s];
+            if (out.took[s])
+                Log("Use: the %s hand let go of the gun's front and squeezed again (%.2f s): a click, the prompt %s's%s: its use once its hold on the front "
+                    "is taken again with the same squeeze", kHand[s], static_cast<double>(g_usePoint.clock - h.frontAt), up.sid,
+                    testing && s == 0 ? " (the use test's hand)" : "");
+            else
+                Log("Use: the %s hand let go of the gun's front and squeezed again (%.2f s), no prompt the mod sees: the use key's once its hold on the "
+                    "front is taken again with the same squeeze", kHand[s], static_cast<double>(g_usePoint.clock - h.frontAt));
+        } else if (out.took[s]) {
+            Log("Use: the %s grip's squeeze is the prompt %s's (%s): %s once the hand is still away from the belly, the shoulders and the gun (%.1f s), "
+                "as it's let go, or %.2f s on%s", kHand[s], up.sid, out.heldInto[s] ? "held from before as it shows" : "a click while it shows",
+                uf.point.gives && uf.gunHeld ? "refused (it gives a gun, and a gun is in a hand)" : "used", static_cast<double>(usepoint::kStillFor),
+                static_cast<double>(usepoint::kFreshAsk), testing && s == 0 ? " (the use test's hand)" : "");
+        }
+        if (out.given[s]) {
             Log("Use: the %s hand's squeeze at the prompt %s took something else first (a magazine, a grenade, a gun's front): not used", kHand[s], up.sid);
+            if (interact())
+                Log("Interact: the %s hand's click at the prompt %s went to something it took first (a magazine, a grenade, a gun's front): no use", kHand[s],
+                    up.sid);
+        }
+        if (out.yielded[s]) {
+            const usepoint::GaveUp gave = g_usePoint.hand[s].gaveUp;
+            const char* else_ = gave == usepoint::GaveUp::kFront ? "its hold on the gun's front wasn't taken again with it, or the gun left the other hand"
+                                : gave == usepoint::GaveUp::kGone ? "the prompt it was to be asked again for shows no more"
+                                : yieldWhy[s]                     ? yieldWhy[s]
+                                : uf.hand[s].nearBody             ? "carried by the belly or a chest with a gun in a hand (a magazine, a round, a rocket)"
+                                : uf.point.gives && uf.gunHeld    ? "a gun came into a hand: a prompt that gives one takes no squeeze away from it then"
+                                                                  : "something else's place";
+            Log("Use: the %s hand's squeeze at the prompt %s went to something else before its use (%s): not used, the squeeze theirs", kHand[s], up.sid,
+                else_);
+            if (interact())
+                Log("Interact: the %s hand's click at the prompt %s was something else's before its use (%s): no use", kHand[s], up.sid, else_);
+        }
+        if (out.gone[s])
+            Log("Use: the %s hand's use, to be asked again after a moment's failure, not asked: the prompt it was for shows no more (another, or none); "
+                "let go and squeeze again", kHand[s]);
         if (out.refused[s]) {  // (its double click: usepoint's pulses, sent above, the second 60 ms on)
             char held[128];
             GunInAHand(held, sizeof(held));
             Log("Use: the %s hand holds the grip at the prompt %s: not used: %s: drop it or put it on a shoulder first (a prompt that gives a gun is "
-                "used with no gun in either hand)", kHand[s], up.sid, held[0] ? held : "a gun is in a hand");
+                "used with no gun in either hand)%s", kHand[s], up.sid, held[0] ? held : "a gun is in a hand",
+                enabled ? "" : " (free hands asleep now, the game's gun in the right hand: X held takes it the game's way)");
+            if (interact())
+                Log("Interact: the %s hand's click at the prompt %s: refused (%s: it gives a gun)", kHand[s], up.sid, held[0] ? held : "a gun is in a hand");
+        }
+        // No prompt showing: a click that something of the hands' took, or one the moment bars from the use key (once a second a hand at most).
+        if ((out.tapGone[s] || out.tapBarred[s]) && now < s_quietUntil[s]) {
+            ++s_quieted[s];
+        } else if (out.tapGone[s] || out.tapBarred[s]) {
+            s_quietUntil[s] = now + 1000;
+            char more[48] = "";
+            if (s_quieted[s])
+                snprintf(more, sizeof(more), " (and %d more in the second before)", s_quieted[s]);
+            s_quieted[s] = 0;
+            if (out.tapGone[s] && interact())
+                Log("Interact: the %s hand's click with no prompt showing was the hands' (%s): no use key tapped%s", kHand[s],
+                    yieldWhy[s]            ? yieldWhy[s]
+                    : uf.hand[s].nearBody ? "carried by the belly or a chest with a gun in a hand (a magazine, a round, a rocket)"
+                                          : "it took something: a gun, a magazine, the handguard; or its hold on the gun's front wasn't taken again",
+                    more);
+            else if (out.tapBarred[s] && interact())
+                Log("Interact: the %s hand's click with no prompt showing: no use key tapped: %s%s", kHand[s], usepoint::TapWord(uf.tap), more);
+        }
+        if (out.tapTwice[s] && interact())
+            Log("Interact: the %s hand's click came with the other's: one tap for both", kHand[s]);
+    }
+    // How a click came to its use or its tap (usepoint's Out::how, its squeeze's age as it was asked: read before the let-go cleared the hand's state).
+    const auto howWords = [&](int s, char* words, size_t size) {
+        const double ms = static_cast<double>(out.age[s]) * 1000.0;
+        switch (out.how[s]) {
+        case usepoint::Ask::kLetGo: snprintf(words, size, "as it was let go, %.0f ms from its squeeze", ms); break;
+        case usepoint::Ask::kStill: snprintf(words, size, "%.0f ms from its squeeze, the hand still away from the belly, the shoulders and the gun", ms); break;
+        case usepoint::Ask::kHeld:
+            snprintf(words, size, "held %.2f s (the hand moving, or by the belly, a shoulder, the gun or a gun on the ground)", ms / 1000.0);
+            break;
+        case usepoint::Ask::kFront:
+            snprintf(words, size, "the hand on the gun's front let go %.2f s and squeezed again, its hold on the front taken again",
+                     static_cast<double>(g_usePoint.clock - g_usePoint.hand[s].frontAt));
+            break;
+        case usepoint::Ask::kAgain: snprintf(words, size, "asked again after a moment's failure"); break;
+        default: snprintf(words, size, "%.0f ms from its squeeze", ms); break;
+        }
+    };
+    // The use key tapped for a free hand's click with no prompt showing (the game's press-E prompts the mod can't see: a vehicle's entry, Swordbreaker's
+    // truck's "press E to enter"), the player's own key as Y presses it. Never the use test's hand (nobody in the headset: no key for it).
+    if (out.tap >= 0) {
+        const char* whyNot = nullptr;
+        char key[24] = "", words[160];
+        howWords(out.tap, words, sizeof(words));
+        if (testing && out.tap == 0) {
+            if (interact())
+                Log("Interact: the use test's hand's click with no prompt the mod sees (%s): no use key tapped (a test's hand never presses it)", words);
+        } else if (input::TapInteract("a free hand's click, no prompt the mod sees (the grip as the use key)", &whyNot, key, sizeof(key))) {
+            if (interact())
+                Log("Interact: the %s hand's click with no prompt the mod sees (%s): the use key %s tapped (a vehicle's entry, a mounted gun's, or another "
+                    "of the game's own press-%s prompts; with nothing there it does nothing)", kHand[out.tap], words, key, key);
+        } else if (interact()) {
+            Log("Interact: the %s hand's click with no prompt the mod sees (%s): the use key not tapped: %s", kHand[out.tap], words, whyNot ? whyNot : "?");
         }
     }
     if (out.use >= 0) {
         const char* why = "";
+        // (Where the hand is as it asks, the world: the gift's start, only within the prompt's own reach (on the roof's tube); a hand held anywhere else
+        // has the gift fly in from the prompt's point, never from a metre or more off.)
+        float handWorld[3];
+        const bool atPrompt = usepoint::Reach(uf.point, uf.hand[out.use].at) && RoomPointToWorld(uf.hand[out.use].at, handWorld);
+        const char* tick = out.entered[out.use] ? " (a tick on that hand)" : "";
+        if (anywhere && interact()) {  // (what the click came to: its own line, before the use's)
+            const char* key = up.action == pickups::kUseReload ? "R" : up.action == pickups::kUseInteract ? "E" : "its key";
+            const char* sid = up.sid[0] ? up.sid : "(no name)";
+            char words[160];
+            howWords(out.use, words, sizeof(words));
+            if (out.askedHeld[out.use])
+                Log("Interact: the %s hand's grip held from before (%.1f s): the prompt %s's use once it had shown %.2f s (%s)", kHand[out.use],
+                    static_cast<double>(out.age[out.use]), sid, static_cast<double>(usepoint::kHeldIntoShown), key);
+            else
+                Log("Interact: the %s hand's click: the prompt %s's use, %s (%s)", kHand[out.use], sid, words, key);
+        }
         if (g_useAsked.serial) {  // (one use at a time: the other hand's waits)
             Log("Use: the %s hand holds the grip at the prompt %s: not asked (the %s hand's use, #%u, waits)", kHand[out.use], up.sid,
                 kHand[g_useAsked.side == 0 ? 0 : 1], g_useAsked.serial);
+        } else if (scripted) {
+            // (A scripted moment: the prompt's own key, as Y's press (E) or X held's (R), the game's input deciding whether the moment takes it.)
+            if (input::TapPromptKey(up.action, "a scripted moment: its own key, the game's input deciding")) {
+                MadeUse(out.use, up, up.action, atPrompt ? handWorld : nullptr);
+                g_useDoneBy[out.use] = up.entity;
+                Log("Use: the %s hand holds the grip at the prompt %s: its key tapped (a scripted moment: the game's own key, its input deciding)%s",
+                    kHand[out.use], up.sid, tick);
+            } else {
+                Log("Use: the %s hand holds the grip at the prompt %s: not used (a scripted moment: its key not tapped now: a gun in a hand (R), the key "
+                    "already down, or bf3 not in front)", kHand[out.use], up.sid);
+            }
         } else if (const uint32_t serial = pickups::RequestUse(up.entity, out.use, &why)) {
             g_useAsked = UseAsked{serial, up.entity, out.use, up.action, now};
+            g_useLastAt = now;
             strncpy_s(g_useAsked.sid, up.sid, _TRUNCATE);
-            g_useAsked.haveHand = RoomPointToWorld(uf.hand[out.use].at, g_useAsked.hand);  // (where the hand is as it asks)
-            Log("Use: the %s hand holds the grip at the prompt %s: the game's own use asked (#%u)", kHand[out.use], up.sid, serial);
+            g_useAsked.haveHand = atPrompt;
+            if (atPrompt)
+                std::memcpy(g_useAsked.hand, handWorld, sizeof(g_useAsked.hand));
+            Log("Use: the %s hand holds the grip at the prompt %s: the game's own use asked (#%u)%s", kHand[out.use], up.sid, serial, tick);
         } else if (pickups::UseByKey() && input::TapPromptKey(up.action)) {
-            float handWorld[3];
-            MadeUse(out.use, up, up.action, RoomPointToWorld(uf.hand[out.use].at, handWorld) ? handWorld : nullptr);
-            Log("Use: the %s hand holds the grip at the prompt %s: its key tapped (the game's own use not asked: %s)", kHand[out.use], up.sid, why);
+            MadeUse(out.use, up, up.action, atPrompt ? handWorld : nullptr);
+            g_useDoneBy[out.use] = up.entity;
+            Log("Use: the %s hand holds the grip at the prompt %s: its key tapped (the game's own use not asked: %s)%s", kHand[out.use], up.sid, why, tick);
+        } else if (anywhere && usepoint::Transient(why) && usepoint::Rearm(g_usePoint, out.use)) {
+            Log("Use: the %s hand holds the grip at the prompt %s: not asked now (%s): asked again in %.1f s while it shows (%s)", kHand[out.use], up.sid,
+                why, static_cast<double>(usepoint::kRetryAfter),
+                g_usePoint.hand[out.use].down ? "the grip held" : "the click let go: owed while that hand isn't squeezed again");
         } else {
             Log("Use: the %s hand holds the grip at the prompt %s: not used (%s%s)", kHand[out.use], up.sid, why,
-                pickups::UseByKey() ? up.action == pickups::kUseReload ? "; its key, R, not tapped now: a gun in a hand, R already down, or bf3 not in front"
-                                                                       : "; its key isn't one the mod presses: E is Y's own"
-                                    : "");
+                pickups::UseByKey() ? "; its key not tapped now: a gun in a hand (R), the key already down, or bf3 not in front" : "");
+        }
+    }
+    // "Use grips:" (held anywhere): while a prompt shows and a free hand's grip is squeezed without answering it (its squeeze something else's, held from
+    // one that wasn't free, refused, given up, barred away from a prompt that gives a gun, the other hand's use, a cutscene), or both grips squeezed on
+    // things they hold (the rifle in both hands: the hand on its front answers by a let-go and a squeeze again), each grip and why, every 0.5 s, 4 lines
+    // a prompt at most (the owner's squeezes at the AT4, the breach door and the wire on 2026-11-19 left no line to say why nothing came of them).
+    if (anywhere) {
+        static ULONGLONG s_nextAt = 0;
+        static bool s_wasShowing = false;
+        static uint32_t s_id = 0;
+        static int s_lines = 0, s_all = 0;
+        constexpr int kLinesAPrompt = 4, kMostLines = 1000;
+        if (g_usePoint.showing && (!s_wasShowing || g_usePoint.id != s_id))  // (a prompt shown anew: its own lines)
+            s_lines = 0, s_nextAt = 0;
+        s_wasShowing = g_usePoint.showing;
+        s_id = g_usePoint.id;
+        usepoint::Grip grip[2];
+        bool unanswered = false;
+        using G = usepoint::Grip;
+        for (int s = 0; s < 2; ++s) {
+            grip[s] = usepoint::GripOf(uf, g_usePoint, s);
+            unanswered = unanswered || grip[s] == G::kElse || grip[s] == G::kBeganElse || grip[s] == G::kSettling || grip[s] == G::kRefused ||
+                         grip[s] == G::kGiven || grip[s] == G::kNotShowing || grip[s] == G::kYielded || grip[s] == G::kBarred ||
+                         grip[s] == G::kOtherUsed || grip[s] == G::kUsedHeld || grip[s] == G::kCutscene || grip[s] == G::kFrontLost;
+        }
+        unanswered = unanswered || (grip[0] == G::kHolds && grip[1] == G::kHolds);  // (both on the gun, squeezed: the review of babecfd, finding 8)
+        if (g_usePoint.showing && unanswered && s_lines < kLinesAPrompt && s_all < kMostLines && now >= s_nextAt) {
+            ++s_lines, ++s_all;
+            s_nextAt = now + 500;
+            char line[2][260];
+            for (int s = 0; s < 2; ++s) {
+                const bool read = uf.hand[s].tracked && std::isfinite(uf.hand[s].squeeze);
+                const char* label = testing && s == 0 ? " (the test's)" : "";
+                const bool because = grip[s] == usepoint::Grip::kElse && yieldWhy[s];
+                if (read)
+                    snprintf(line[s], sizeof(line[s]), "the %s%s %.2f %s%s%s", kHand[s], label, static_cast<double>(uf.hand[s].squeeze),
+                             usepoint::GripWord(grip[s]), because ? ": " : "", because ? yieldWhy[s] : "");
+                else
+                    snprintf(line[s], sizeof(line[s]), "the %s%s %s", kHand[s], label, usepoint::GripWord(grip[s]));
+            }
+            Log("Use grips: the prompt %s shows (%.2f s): %s; %s%s", up.sid[0] ? up.sid : "(no name)", static_cast<double>(g_usePoint.shownFor), line[0],
+                line[1], s_all == kMostLines ? " (no more of these lines this run)" : "");
         }
     }
 }
 
 // What came of a use asked (each frame): made, the scene's gift (a prompt that gives a gun) to come into that hand; not made, said, nothing pressed
-// instead (the game's own checks refused it, it was used up or gone, or the game's use faulted: its key would meet the same, or worse).
+// instead (the game's own checks refused it, it was used up or gone, or the game's use faulted: its key would meet the same, or worse). Held anywhere
+// (usepoint.h's Frame::anywhere), one not made for a moment (usepoint::Transient: not the game's target at its next tick, too late, the soldier not
+// awake, not answered in a second) is asked again 0.5 s on while its squeeze is held and the prompt shows, twice a squeeze at most (usepoint::Rearm).
 void NoteUse() {
     if (!g_useAsked.serial)
         return;
@@ -5799,6 +6274,7 @@ void NoteUse() {
         if (!targeted)  // (the point gone already: its place as last asked is not kept; the gift flies in from where the hand found it)
             up = pickups::UsePoint{}, strncpy_s(up.sid, g_useAsked.sid, _TRUNCATE);
         MadeUse(side, up, g_useAsked.action, g_useAsked.haveHand ? g_useAsked.hand : nullptr);
+        g_useDoneBy[side] = g_useAsked.entity;
         if (g_useMade.gift)
             Log("Use: the game used the prompt %s (#%u, the %s hand's): the scene goes on; the gun it gives within %llu s comes into that hand",
                 g_useAsked.sid, g_useAsked.serial, kHand[side], kUseGiftMs / 1000);
@@ -5807,6 +6283,13 @@ void NoteUse() {
     } else if (!pickups::UseCodeReady() && !pickups::UseByKey()) {
         Log("Use: the game's own use of the prompt %s not made (#%u: %s): no hand's use of a prompt again this session; X held (R) still uses one on "
             "the reload key the game's way", g_useAsked.sid, g_useAsked.serial, why);
+    } else if (usepoint::Transient(why) && usepoint::Rearm(g_usePoint, side)) {
+        const usepoint::HandState& h = g_usePoint.hand[side];
+        Log("Use: the game's own use of the prompt %s not made (#%u: %s): asked again in %.1f s while it shows (%s, %d of %d)", g_useAsked.sid,
+            g_useAsked.serial, why, static_cast<double>(usepoint::kRetryAfter),
+            h.down ? (side == 0 ? "the left grip held" : "the right grip held")
+                   : (side == 0 ? "the left's click let go: owed while it isn't squeezed again" : "the right's click let go: owed while it isn't squeezed again"),
+            h.down ? h.retries : h.dueRetries, usepoint::kMostRetries);
     } else {
         Log("Use: the game's own use of the prompt %s not made (#%u: %s)", g_useAsked.sid, g_useAsked.serial, why);
     }
@@ -6081,6 +6564,8 @@ void FreeHands(skin::HandTargets& t, const float* fromHead, const float* toView,
             Log("Free hands: the %s that lay on the ground before the scene took it is laid there again once the scene gives it back, after this new "
                 "life too (its level's checkpoint: within %.0f m of the eye then)", g_lyingGone.name, static_cast<double>(pickrules::kLyingNear));
         }
+        if (g_laidBack.on)
+            g_laidBack.lifeAt = GetTickCount64();  // (the lay-down kept: this life's kit decides, below the holsters' Update)
     }
     if (!f.enabled && g_grasp.holder == Holder::kStowed && g_holsterSet.on && g_stowedId) {
         g_sleptStowedId = g_stowedId;
@@ -6166,6 +6651,40 @@ void FreeHands(skin::HandTargets& t, const float* fromHead, const float* toView,
     holster::Result hr;
     holster::Update(g_holsterSet, hf, g_holster, hr);
     g_holsterTaken = 0;  // (heard: Arrive this frame, if the gun changed, and Update)
+    // Flow (b)'s lay-down kept (pickrules::LaidBack): a new life on its level whose kit gives the scene's gun again in its slot (the "RPG" checkpoint after
+    // a death at the fire window's end, a late hit's) makes the record again from it, put down where it lay meanwhile (HostBeforeStep) and laid there
+    // again after the next hit (LyingBack); a take or a pick since, another level's kit, a kit of its own kind or none through its seconds: over. (Its
+    // seconds wait while the soldier carries nothing, and the start kit's M4A1 a moment before the AT4 ends nothing: the review of 075277d.)
+    if (g_laidBack.on) {
+        pickrules::LaidBackIn in;
+        const LyingGone& was = g_laidBack.was;
+        in.on = true, in.id = was.id, in.giftId = was.giftId, in.slot = was.slot, in.at = g_laidBack.at, in.lifeAt = g_laidBack.lifeAt;
+        in.otherLevel = g_holster.memoForgot;  // (this life's kit: holsters' KitCheck; only a new life's is asked)
+        in.taken = g_laidBack.taken || g_pick.landedSide >= 0;
+        const ULONGLONG pickAt = input::LastPickAt();
+        in.picked = pickAt && pickAt > g_laidBack.at;
+        in.record = g_lyingGone.on;
+        in.slotId = was.slot >= 0 && ammo::SlotCarried(was.slot) ? ProfileIdOfRow(ammo::RowInSlot(was.slot)) : 0;
+        in.carriesNone = true;  // (no weapon in any slot as this frame read them: the soldier unread between a death's two new lives, or no kit yet)
+        for (const holster::SlotIn& slot : hf.slots)
+            in.carriesNone = in.carriesNone && !slot.carried;
+        in.now = GetTickCount64();
+        const pickrules::LaidBackOut laid = pickrules::LaidBack(in);
+        g_laidBack.lifeAt = laid.lifeAt;  // (held at now while it carries nothing: the kit's seconds start with its kit)
+        if (laid.verdict == pickrules::LaidBackVerdict::kAgain) {
+            g_lyingGone = was;
+            g_lyingGone.on = true;
+            g_lyingGone.at = g_lyingGone.lifeAt = g_laidBack.lifeAt;
+            g_lyingGone.hostId = 0;
+            g_lyingGone.rehost = g_lyingGone.hosted;  // (put down where it lay again, drawn by the mod: HostBeforeStep)
+            Log("Free hands: the %s laid where it lay before this new life is laid there again once the scene gives it back (%s: the %s in slot %d)",
+                was.name, laid.why, was.gift, was.slot);
+            g_laidBack = LaidBack{};
+        } else if (laid.verdict == pickrules::LaidBackVerdict::kDrop) {
+            Log("Free hands: the %s laid where it lay is no longer kept for a new life (%s)", was.name, laid.why);
+            g_laidBack = LaidBack{};
+        }
+    }
     if (g_lyingGone.on && g_lyingGone.lifeAt && g_holster.memoForgot) {  // (flow (b)'s record kept through a new life whose kit is another level's)
         Log("Free hands: the %s that lay on the ground before the scene took it isn't laid there again (another level's kit: the world it lay in is gone)",
             g_lyingGone.name);
@@ -6195,9 +6714,10 @@ void FreeHands(skin::HandTargets& t, const float* fromHead, const float* toView,
             holster::GiveBackFailed(g_holster, side, why, distance);
         }
     }
-    // A scripted prompt by hand (usepoint.h): a squeeze begun in its reach that nothing else of the hands' wants (this frame's holsters, a gun near the
-    // hand) is the use's till let go (the grasp is told that hand is busy: no lying gun's take, no magnet, no regrip comes of it); the use asked of the
-    // game, and what came of the last one.
+    // A scripted prompt by hand (usepoint.h): a squeeze of a free hand while it shows (or, "usereach 1", begun in its reach) that nothing else of the
+    // hands' wants (this frame's holsters, a gun near the hand, a lying gun nearer) is the use's till let go (the grasp is told that hand is busy once
+    // its use is asked, or from its first frame in the prompt's own reach: no lying gun's take, no magnet, no regrip comes of it then; before, a module's
+    // take gives it up); the use asked of the game, and what came of the last one.
     if (f.newLife)
         usepoint::Clear(g_usePoint);
     NoteUse();
@@ -6211,13 +6731,17 @@ void FreeHands(skin::HandTargets& t, const float* fromHead, const float* toView,
         // spent squeeze for a key in play.)
         g_useOwnsBy[s] = uo.claimed[s];
         g_useSpentBy[s] = uo.spent[s];
+        if (!uo.spent[s])
+            g_useDoneBy[s] = 0;  // (its squeeze let go: the use it made is over for it)
     }
     for (int s = 0; s < 2; ++s) {
         grasp::HandIn& h = f.hand[s];
         trackedWas[s] = h.tracked, busyWas[s] = h.busy, supportWas[s] = h.onSupport;
         h.stows = hr.stows[s];
-        // (For the grasp alone: holster.h's own frame keeps the modules' busy. A scene's gift on its way: no take by either hand till it's in the hand.)
-        h.busy = h.busy || hr.busy[s] || uo.spent[s] || giftWay;
+        // (For the grasp alone: holster.h's own frame keeps the modules' busy. A scene's gift on its way: no take by either hand till it's in the hand. A
+        // prompt's use: usepoint's busy, not its spent: held anywhere a squeeze only owned is the grasp's to take within its 0.4 s, the use giving up
+        // (the review of babecfd, finding 1); "usereach 1" both are the same, 0.1.14's.)
+        h.busy = h.busy || hr.busy[s] || uo.busy[s] || giftWay;
         g_holsterHold[s] = hr.hold[s];
         if (hr.hold[s]) {
             // (Not seen: never let go of. By its front, held by it alone or the support of a regrip's glide: that hold kept, the hand as the grasp counts
@@ -6352,6 +6876,7 @@ void FreeHands(skin::HandTargets& t, const float* fromHead, const float* toView,
         Log("Free hands: the %s hand let go of the %s's pistol grip: held by the %s hand on its %s alone", kSide[1 - o], p.name, kSide[o], p.front);
     }
     if (r.pickedUp >= 0) {
+        g_laidBack.taken = g_laidBack.on;  // (the gun laid down by the give-back taken off the floor, or another: the lay-down's kept copy is over)
         RemoveLyingCopy();
         std::memcpy(g_glideFrom, g_gunLoose.room, sizeof(g_glideFrom));
         g_gunLoose = GunLoose{};
@@ -7209,7 +7734,9 @@ void Update(const XrPosef& head) {
         ammo::SetLauncherByHand(false);
         for (int s = 0; s < 2; ++s) {  // (the mod's hands off: they hold nothing, take nothing)
             g_holdsNow[s].store(false, std::memory_order_relaxed);
+            g_emptyNow[s].store(false, std::memory_order_relaxed);  // (nor is either taken as empty: no grip held from before presses E in play)
             g_useOwnsBy[s] = g_useSpentBy[s] = false;
+            g_useDoneBy[s] = 0;
         }
         return;
     }
@@ -7221,6 +7748,8 @@ void Update(const XrPosef& head) {
         g_launcherEmptyNow = false;
         g_tubeInHand = false, g_tubeBoltHeldNow = false;
         ammo::SetLauncherByHand(false);
+        for (int s = 0; s < 2; ++s)
+            g_emptyNow[s].store(false, std::memory_order_relaxed);  // (the seat's handles in both: no grip held from before presses E there)
         return;
     }
     // Seconds since the last frame here (the steer's easing; at most 0.1).
@@ -7702,10 +8231,11 @@ void Update(const XrPosef& head) {
         pouch::Frame f;
         f.dt = dt;
         f.head = head;
-        // Whose hand it's fed (free hands, one magazine at a time): the hand with one (or drawing the seated one down), else the hand at work; the left while
-        // dormant, as before, and for pouch.txt's test. Each side its own controller, glove and palm.
+        // Whose hand it's fed (free hands, one magazine at a time): the hand with one (or drawing the seated one down), else the hand with a held gun's box or
+        // magazine in it (last frame's handmag: its put-back at the belly goes by this reach), else the hand at work; the left while dormant, as before, and
+        // for pouch.txt's test (workhand::PouchSide). Each side its own controller, glove and palm.
         const int heldSide = pouch::HoldingSide();
-        const int side = testing ? 0 : heldSide >= 0 ? heldSide : g_workHand == 1 ? 1 : 0;
+        const int side = workhand::PouchSide(testing, heldSide, handmag::BusySide(), g_workHand);
         f.side = side;
         XrPosef leftGrip{};
         if (side == 0) {
@@ -10056,7 +10586,10 @@ void Update(const XrPosef& head) {
     // carrying something never answers a key: its squeeze is the hands'): a magazine, round, case, lever fist or aerial (busy), the charging handle, the
     // train pistol's slide or magazine, a prompt's use under way (its spent squeeze), the gun in a hand not seen at a holster's place. The gun's own
     // holds (its pistol grip or front, free hands awake; the handguard or a front grip; the train pistol in the right or the left on it) are filled in
-    // and never bar it (qte::HoldsForKey: either grip answers, the gun kept in the hand by grasp.h's keyAwaited; the review of 2026-11-25).
+    // and never bar it (qte::HoldsForKey: either grip answers, the gun kept in the hand by grasp.h's keyAwaited; the review of 2026-11-25). A prompt's
+    // use made with a squeeze whose prompt shows no more (used up, gone) bars no key (Comrades' gas mask 3 s after its breach, Guillotine's blocked
+    // door's mash after its own), its squeeze still the use's for the hands till let go (g_useOwnsBy). Empty (qte::Empty): nothing at all, the gun's own
+    // grips neither; the right never with free hands asleep (the game's gun in it): a grip held from before may press E in play only so.
     for (int s = 0; s < 2; ++s) {
         const grasp::Result& g = g_graspNow;
         qte::Carry c;
@@ -10070,9 +10603,10 @@ void Update(const XrPosef& head) {
         c.handle = reload::HandleSide() == s;
         c.slide = s == 0 && SlideHeld();
         c.pistolMag = s == 0 && pistolmag::Holding();
-        c.use = g_useSpentBy[s];
+        c.use = g_useSpentBy[s] && !UseDoneGone(s, GetTickCount64());
         c.unseenGun = g_holsterHold[s];
         g_holdsNow[s].store(qte::HoldsForKey(c), std::memory_order_relaxed);
+        g_emptyNow[s].store(qte::Empty(c) && !(s == 1 && !g_freeOn), std::memory_order_relaxed);
     }
     // (Free hands: the rifle in the left hand or held by its handguard alone with that hand lost: the game's own arms and gun until it's seen. Never while
     // the gun is drawn nowhere, put away or its hand taken to be at a place: that would be the game's own arms and gun in front of the eyes.)
@@ -10168,6 +10702,34 @@ bool GunStowed() {
 
 bool HoldsSomething(int hand) {
     return (hand == 0 || hand == 1) && g_holdsNow[hand].load(std::memory_order_relaxed);
+}
+
+bool HandEmpty(int hand) {
+    return g_on && FreshFreeHands() && (hand == 0 || hand == 1) && g_emptyNow[hand].load(std::memory_order_relaxed);
+}
+
+void StartUseTest(float seconds, bool heldThroughout) {
+    if (!(seconds > 0.0f)) {
+        g_useTestUntil.store(0, std::memory_order_relaxed);
+        g_useTestHeld.store(false, std::memory_order_relaxed);
+        return;
+    }
+    const ULONGLONG now = GetTickCount64();
+    const ULONGLONG held = static_cast<ULONGLONG>(std::fmin(seconds, 900.0f) * 1000.0f);
+    // (A test going on stays as it is through weapon.txt's next reads, each of which comes here: only its end moves on. A held grip let go 0.3 s at every
+    // read would be a fresh squeeze again, and prove nothing of a grip held.)
+    const bool goingOn = g_useTestHeld.load(std::memory_order_relaxed) == heldThroughout && now < g_useTestUntil.load(std::memory_order_relaxed);
+    g_useTestHeld.store(heldThroughout, std::memory_order_relaxed);
+    if (!goingOn)
+        g_useTestFrom.store(now + 300, std::memory_order_relaxed);
+    g_useTestUntil.store(now + 300 + held + 200, std::memory_order_relaxed);
+    if (goingOn)
+        return;
+    Log("Use test: for %.1f s a test left hand (nobody in the headset: the stand-in on, the left controller not tracked), free, 40 cm ahead of the neck "
+        "point and 35 cm to its left, %s; the game's own use asked as a player's would be (pickups.txt usereach 1: its reach rule, the hand far from "
+        "any prompt: nothing)",
+        static_cast<double>(held) / 1000.0, heldThroughout ? "its grip held throughout from 0.3 s on (held from before any prompt: the prompt's 0.4 s after it shows)"
+                                                           : "its grip squeezed 0.3 s after a prompt a hand uses shows, till it shows no more");
 }
 
 // (Asked by input.cpp before this frame's Update, on the same thread: holster.h's own answer on the state the last frame left, as its Update gives the

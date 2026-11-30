@@ -77,6 +77,20 @@
 //   31   qtelist::ProperKeys (qtewatch.cpp's Frame::proper, input.cpp's QteLogical): the quick-time action's own key where one awaits it, a fight's
 //        triggers live beside it or not (QuickKeys gives none then); play's own alone play's; a fight's buses and a bus with all six left out; the
 //        train's climb beside its fight in the whole loop
+// "Hold E" in play by a grip held from before (the owner, 2026-11-25: "I want to be able to just hold the grip button instead"):
+//   32   InteractDrag's E awaited in play: a grip already squeezed presses it 0.1 s on when its hand holds nothing (qte::HeldMay, In::empty), mashed
+//        while held; the gun's hands never (fresh, as 30b); never another key in play, E with another, or E not a quick-time action's; the press ends
+//        as its hand comes to hold something; a scripted moment as before; what empty is (qte::Empty); the words; for 10 s of E awaited in play at
+//        most (In::heldYoung: the review of babecfd, finding 5), a fresh squeeze after as ever
+// The grip as the interact button (the owner, 2026-11-26: "even a click will open whatever"; usepoint.h's Out::tap):
+//   33   a free hand's click with no prompt the mod sees taps the use key the frame after, never while E is awaited in play (the click the event's:
+//        OwnerStep owns its grip from its first frame, so the hand is no free one, whatever the bar), in a fist fight (no click at all) or a scripted
+//        moment (barred)
+// A climb on the stick (2026-11-25, the prompts' lane):
+//   34   a trigger reading the game's Throttle (action 0: Operation Guillotine's ladder, The Great Destroyer's sewer) found beside Yaw and Pitch, held,
+//        no key of the grips'; its add and remove not yet applied; no list, no manager, a wrong one: none; the game's input state's Throttle read
+//        (a number or not) and Left Ctrl's Clutch (0x2A) seen; 34d (the review of 7f71e28) Left Ctrl's Clutch read with no trigger manager yet
+//        (qtelist::OwnInput: Uprising's CROUCH comes before the level's first input trigger), the grips' keys and the Throttle only with the list read
 // Usage: qtetest
 // The exit code is the number of failed checks.
 
@@ -97,6 +111,7 @@
 #include "../src/qte.h"
 #include "../src/qtefight.h"
 #include "../src/qtelist.h"
+#include "../src/usepoint.h"
 
 namespace {
 
@@ -426,6 +441,10 @@ struct Run2 {
     unsigned quick = 0;  // (of await, a single's keys by a quick-time action proper: qtelist::QuickKeys, as qtewatch.cpp gives them)
     unsigned gates = 0;  // (a fight's prompt up: the keys of its gates read open, right or wrong)
     bool holds[2] = {};  // (each hand carrying something, hands.cpp's last frame: in play it never answers; 30)
+    bool empty[2] = {};  // (each hand holding nothing at all, hands::HandEmpty: in play its grip held from before may press E alone; 32)
+    // (input.cpp's In::heldYoung: E awaited in play for under 10 s, its own KeyAge; off: always young, as the rows before 32g; 32g)
+    bool ageE = false;
+    qte::KeyAge eAge;
     // The game's input as the mod reads it: 0 never shows a key, 1 the keys of two frames before, 2 a key once down shown ever after, 3 what the
     // simulated game's last input tick took (external).
     int game = 1;
@@ -505,7 +524,10 @@ struct Run2 {
         in.quick = quick;
         in.gates = gates;
         in.holds[0] = holds[0], in.holds[1] = holds[1];
+        in.empty[0] = empty[0], in.empty[1] = empty[1];
         in.cutscene = scripted;
+        if (ageE)  // (as input.cpp's QteStep: qte::KeyKeepsGun over E awaited in play)
+            in.heldYoung = qte::KeyKeepsGun(eAge, (in.await & qte::kKeyE) != 0 && qte::InPlay(in), in.nowMs);
         in.seen = !seenRead ? 0u : game == 1 ? sent[1] : game == 2 ? ever : game == 3 ? external : 0u;
         in.seenRead = seenRead;
         lastIn = in;
@@ -4530,6 +4552,105 @@ void LogTruth() {
            "on: \"%s\"; off: \"%s\"", on, off);
 }
 
+// ------------------------------------------------------------- 32 a climb on the stick -------------------------------------------------------------
+// Operation Guillotine's ladder into the bank (Prefabs/anim/ClimbingBankEntry, trigger 1B3E782F) and The Great Destroyer's climb out of the sewer
+// (Prefabs/anim/ClimbUp_Sewer, trigger 2CDBA1E5) read the game's Throttle (action 0) by their level and drive the climb's time by its integral: the left
+// stick's forward answers them (input.cpp sends it unturned by the head while one is live: inputrulestest's climb cases); the grips press nothing.
+void Climbs() {
+    {
+        // 32a: the climb's trigger with Yaw and Pitch (always live): found, a property link (read by its level: held); no key of the grips' for it.
+        Image m;
+        const uint32_t yaw = Entity(m, 4), pitch = Entity(m, 5), climb = Entity(m, qtelist::kThrottle, false, 0);
+        Manager(m, {yaw, pitch});
+        const qtelist::List idle = ReadList(m);
+        Manager(m, {yaw, pitch, climb});
+        const qtelist::List live = ReadList(m);
+        const qtelist::Keys play = qtelist::Awaited(live, false), scripted = qtelist::Awaited(live, true);
+        bool held = false;
+        for (int i = 0; i < live.count; ++i)
+            if (live.at[i].action == qtelist::kThrottle)
+                held = live.at[i].hold;
+        Report("34a", "a climb's trigger (Throttle, action 0) live beside Yaw and Pitch: found (read by its level), no key of the grips' for it; Yaw and Pitch "
+                      "alone: no climb",
+               qtelist::Climb(idle) == 0 && qtelist::Climb(live) == climb && held && play.await == 0 && scripted.await == 0 && qtelist::QuickKeys(live) == 0 &&
+                   std::strcmp(qtelist::ActionName(qtelist::kThrottle), "Throttle") == 0,
+               "idle %08X, live %08X (the trigger %08X), held %d; awaited in play %02X, scripted %02X", qtelist::Climb(idle), qtelist::Climb(live), climb, held,
+               play.await, scripted.await);
+    }
+    {
+        // 32b: an add not yet applied: a climb; its remove not yet applied: none; the list not read, no manager, a wrong one: none.
+        Image m;
+        const uint32_t yaw = Entity(m, 4), climb = Entity(m, qtelist::kThrottle, false, 0);
+        Manager(m, {yaw}, {{climb, 0}});
+        const uint32_t added = qtelist::Climb(ReadList(m));
+        Manager(m, {yaw, climb}, {{climb, 1}});
+        const uint32_t removed = qtelist::Climb(ReadList(m));
+        const uint32_t notRead = qtelist::Climb(qtelist::Read(m, 0, kTypes));
+        Manager(m, {yaw, climb}, {}, kTypes.manager + 0x10);
+        const uint32_t wrong = qtelist::Climb(ReadList(m));
+        m.W32(kGlobal, 0);
+        const uint32_t none = qtelist::Climb(ReadList(m));
+        Report("34b", "a climb's add not yet applied: a climb; its remove not yet applied: none; the list not read, not the manager, no manager: none",
+               added == climb && removed == 0 && notRead == 0 && wrong == 0 && none == 0, "%08X %08X %08X %08X %08X", added, removed, notRead, wrong, none);
+    }
+    {
+        // 32c: the game's input state: its Throttle (the analog action 0) as the climb's lines say it, Left Ctrl's Clutch (action 0x2A, the research's
+        // mask 0000000100000000) seen; a Throttle not a number: not read, 0; no state: nothing.
+        Image m;
+        const uint32_t context = kBase + qtelist::kGameContext, state = 0xE6003000u;
+        m.W32(context, 0xE6000000u);
+        m.W32(0xE6000000u + 0x30, 0xE6001000u);
+        m.W32(0xE6001000u + 0xBC, 0xE6002000u);
+        m.W32(0xE6002000u + 0x3E0, state);
+        const float push = 0.87f;
+        m.Put(state + 0x10, &push, 4);
+        const uint64_t ctrl = 0x0000000100000000ull;
+        m.Put(state + 0x1E0, &ctrl, 8);
+        const qtelist::Input in = qtelist::ReadInput(m, context);
+        const uint32_t nan = 0x7FC00000u;
+        m.W32(state + 0x10, nan);
+        const qtelist::Input bad = qtelist::ReadInput(m, context);
+        m.W32(0xE6002000u + 0x3E0, 0);
+        const qtelist::Input gone = qtelist::ReadInput(m, context);
+        Report("34c", "the game's input state: its Throttle read (0.87), Left Ctrl's Clutch (0x2A) seen and no quick-time key by it; a Throttle not a number: "
+                      "not read, 0; no state: nothing read",
+               in.read && in.throttleRead && std::fabs(in.throttle - 0.87f) < 1e-6f && qtelist::ActionOn(in, 0x2A) && qtelist::SeenKeys(in) == 0 && bad.read &&
+                   !bad.throttleRead && bad.throttle == 0.0f && !gone.read && !gone.throttleRead,
+               "read %d %d %.2f, Clutch %d, keys %02X; not a number: read %d, throttle %d %.2f; gone %d", in.read, in.throttleRead, in.throttle,
+               qtelist::ActionOn(in, 0x2A), qtelist::SeenKeys(in), bad.read, bad.throttleRead, bad.throttle, gone.read);
+    }
+    {
+        // 34d (the review of 7f71e28): the game's own input as a frame of the watch takes it (qtelist::OwnInput, qtewatch.cpp's Update), with no trigger
+        // manager yet (Uprising's CROUCH comes before the level's first input trigger, which makes it): Left Ctrl's Clutch read all the same (the stick's
+        // crouch-and-hold's line said "wasn't read" there), the quick-time keys and the Throttle not taken (the grips as before); with the list read,
+        // everything as ReadInput has it; no state: nothing.
+        Image m;
+        const uint32_t context = kBase + qtelist::kGameContext, state = 0xE6003000u;
+        m.W32(context, 0xE6000000u);
+        m.W32(0xE6000000u + 0x30, 0xE6001000u);
+        m.W32(0xE6001000u + 0xBC, 0xE6002000u);
+        m.W32(0xE6002000u + 0x3E0, state);
+        const float push = 0.5f;
+        m.Put(state + 0x10, &push, 4);
+        const uint64_t keys = 0x0000000100000000ull | (1ull << (0x40 - 10));  // (Left Ctrl's Clutch and JumpClimb's Space)
+        m.Put(state + 0x1E0, &keys, 8);
+        const bool noManager = qtelist::Read(m, kGlobal, kTypes).status != qtelist::Status::kOk;  // (none written: the level's first input trigger to come)
+        const qtelist::Own alone = qtelist::OwnInput(m, context, false);
+        const qtelist::Own listed = qtelist::OwnInput(m, context, true);
+        m.W32(0xE6002000u + 0x3E0, 0);
+        const qtelist::Own gone = qtelist::OwnInput(m, context, false);
+        Report("34d", "the game's own input with no trigger manager: Left Ctrl's Clutch read (it never was: the crouch-and-hold's line at Uprising's CROUCH), "
+                      "no quick-time key nor Throttle taken; with the list read all of it; no state: nothing",
+               noManager && alone.read && alone.clutch && alone.seen == 0 && !alone.seenRead && !alone.throttleRead && listed.read && listed.clutch &&
+                   listed.seen == qte::kKeySpace && listed.seenRead && listed.throttleRead && std::fabs(listed.throttle - 0.5f) < 1e-6f && !gone.read &&
+                   !gone.clutch,
+               "no manager %d; alone: read %d, Clutch %d, keys %02X (read %d), Throttle %d; listed: read %d, Clutch %d, keys %02X (read %d), Throttle %d %.2f; "
+               "gone: read %d, Clutch %d",
+               noManager, alone.read, alone.clutch, alone.seen, alone.seenRead, alone.throttleRead, listed.read, listed.clutch, listed.seen, listed.seenRead,
+               listed.throttleRead, listed.throttle, gone.read, gone.clutch);
+    }
+}
+
 }  // namespace
 
 // ---- 30: one owner per squeeze (the audit of 2026-11-19): a single's key awaited in play took the first fresh squeeze of either grip while the hands took
@@ -4933,6 +5054,215 @@ void Proper() {
     }
 }
 
+// 32: "hold E" in play by a grip held from before (the owner, 2026-11-25: "holding grip down if you needed to open a door and it said hold R or E to
+// open. I want to be able to just hold the grip button instead"): an InteractDrag's E awaited in play (Guillotine's blocked door's mash, Uprising's van,
+// Comrades' gas mask) is pressed by a grip already squeezed when its hand holds nothing at all (qte::HeldMay, In::empty); never by a hand on the gun, nor
+// any other key in play, nor E with another key, nor beside a fight's live triggers (In::quick without E).
+void HeldInPlay() {
+    // 32a: E awaited in play (InteractDrag's: In::quick E), the left empty and squeezed from before it came, the right on the gun squeezed too: E pressed
+    // by the left 0.1 s after it came (kHeldSettle), again every 130 ms while held (the mash's rhythm); the right never.
+    {
+        Run2 r;
+        r.empty[0] = true;
+        r.Frames(5, 1.0f, 1.0f);
+        r.await = kE, r.quick = kE;
+        int firstAt = -1;
+        for (int i = 0; i < 60; ++i) {
+            r.Frame(1.0f, 1.0f);
+            if (r.began && firstAt < 0)
+                firstAt = i;
+        }
+        Report("32a", "E in play, the left empty and held from before, the gun's right held: E by the left 0.1 s after it came, mashed while held; the right never",
+               r.began == 1 && r.byHold == 1 && r.lastHand == 0 && firstAt >= 7 && firstAt <= 8 && r.edges[Bit(kE)] >= 5 && (r.ever & ~kE) == 0,
+               "%d press(es), by hold %d, hand %d, first at frame %d (7-8), E pressed %d times, other keys %02X", r.began, r.byHold, r.lastHand, firstAt,
+               r.edges[Bit(kE)], r.ever & ~kE);
+    }
+    // 32b: the same with no hand empty (the left on the handguard, the right on the gun's grip: the gun's own holds): held, nothing (a grip held from before
+    // in play, kNotFresh); the left let go and squeezed afresh: E (as 30b).
+    {
+        Run2 r;
+        r.Frames(5, 1.0f, 1.0f);
+        r.await = kE, r.quick = kE;
+        r.Frames(30, 1.0f, 1.0f);
+        const unsigned heldOn = r.ever;
+        const qte::Idle why = r.last.idle;
+        r.Frames(3, 0.1f, 1.0f);
+        r.Frames(10, 1.0f, 1.0f);
+        Report("32b", "E in play, no hand empty (the gun's own holds): a held grip presses nothing (not fresh); the left squeezed afresh: E",
+               heldOn == 0 && why == qte::Idle::kNotFresh && r.began == 1 && r.byHold == 0 && r.lastHand == 0, "held on %02X (why %d), then %d press(es) by hold %d, hand %d",
+               heldOn, static_cast<int>(why), r.began, r.byHold, r.lastHand);
+    }
+    // 32c: never another key in play by a held empty hand: Space (JumpClimb), the quick-time Fire, F, Z each alone; E with Space; E not a quick-time
+    // action's (play's Interact: In::quick without E, as beside a fight's live triggers too).
+    {
+        const unsigned keys[] = {kSpace, kLmb, kF, kZ, kE | kSpace, kE};
+        const unsigned quick[] = {kSpace, kLmb, kF, kZ, kE | kSpace, 0};
+        int pressed = 0;
+        for (size_t k = 0; k < std::size(keys); ++k) {
+            Run2 r;
+            r.empty[0] = r.empty[1] = true;
+            r.Frames(5, 1.0f, 1.0f);
+            r.await = keys[k], r.quick = quick[k];
+            r.Frames(40, 1.0f, 1.0f);
+            pressed += r.began;
+        }
+        Report("32c", "in play no other key by a held empty hand: Space, the quick-time Fire, F, Z alone, E with Space, E not a quick-time action's", pressed == 0,
+               "%d presses (0)", pressed);
+    }
+    // 32d: the held press of E ends the frame its hand comes to hold something (the hands gave it a gun's front: not empty), nothing more till that grip is
+    // let go and squeezed afresh; a fight's prompt and a scripted moment as before whatever empty says (27, 30d).
+    {
+        Run2 r;
+        r.empty[0] = true;
+        r.Frames(5, 1.0f, 0.0f);
+        r.await = kE, r.quick = kE;
+        r.Frames(20, 1.0f, 0.0f);
+        const bool pressing = r.s.on && r.s.byHold;
+        r.empty[0] = false;
+        r.Frame(1.0f, 0.0f);
+        const bool ended = !r.s.on && r.lastWhy == qte::End::kMoment;
+        const int before = r.began;
+        r.Frames(20, 1.0f, 0.0f);
+        const int heldNone = r.began - before;
+        r.Frames(3, 0.0f, 0.0f);
+        r.Frames(10, 1.0f, 0.0f);
+        Run2 m;
+        m.scripted = true;
+        m.await = kE, m.quick = kE;
+        m.Frames(12, 1.0f, 0.0f);
+        Report("32d", "the held E ends as its hand comes to hold something, nothing more held on, pressed afresh; a scripted moment's held grip as before",
+               pressing && ended && heldNone == 0 && r.began == before + 1 && r.byHold == 1 && m.began == 1 && m.byHold == 1,
+               "pressing %d, ended %d (why %d), held on %d, afresh %d (by hold %d); scripted: %d by hold %d", pressing, ended, static_cast<int>(r.lastWhy), heldNone,
+               r.began - before, r.byHold, m.began, m.byHold);
+    }
+    // 32e: what empty is (qte::Empty, as hands.cpp publishes In::empty): nothing at all; never with any of the gun's own holds, nor anything carried.
+    {
+        bool none = qte::Empty(qte::Carry{}), any = false;
+        for (int g = 1; g < 4096; ++g) {
+            qte::Carry c;
+            c.gunGrip = g & 1, c.gunFront = g & 2, c.handguard = g & 4, c.launcherFront = g & 8, c.pistol = g & 16, c.pistolBoth = g & 32;
+            c.item = g & 64, c.handle = g & 128, c.slide = g & 256, c.pistolMag = g & 512, c.use = g & 1024, c.unseenGun = g & 2048;
+            any = any || qte::Empty(c);
+        }
+        Report("32e", "empty: a hand with nothing at all; never with any of the gun's own holds or a carried thing (4095 mixes)", none && !any, "none %d, any mix %d",
+               none, any);
+    }
+    // 32f: the words: why a held grip presses nothing in play names E by a hand holding nothing.
+    {
+        const std::string why = qte::IdleWord(qte::Idle::kNotFresh);
+        Report("32f", "the words: a held grip in play's idle reason names E by a hand holding nothing",
+               why.find("a grip held from before presses only a fight's prompt or in a scripted moment") != std::string::npos &&
+                   why.find("in play only E, by a hand holding nothing") != std::string::npos,
+               "\"%s\"", why.c_str());
+    }
+    // 32g: the held grip's E in play for 10 s of E awaited in play at most (In::heldYoung, input.cpp's KeyAge of it: the review of babecfd, finding 5, an
+    // InteractDrag left live in free play had a held grip press E 465 times a minute, the game's E using whatever it targets): the left empty and held
+    // from before, E awaited in play 40 s: pressed from 0.1 s and again and again till 10 s, none from 10.2 s to 30 s; let go and squeezed afresh at 30 s:
+    // pressed again (a fresh squeeze as ever); without the limit (as input.cpp gave it before), pressed on from 10.2 s to 30 s; a scripted moment's held
+    // grip has no such limit (its keys a quick-time action's proper: 30d).
+    {
+        const auto run = [](bool age, bool scripted, int* early, int* middle, int* late) {
+            Run2 r;
+            r.ageE = age;
+            r.scripted = scripted;
+            r.empty[0] = true;
+            r.Frames(5, 1.0f, 1.0f);
+            r.await = kE, r.quick = kE;
+            const unsigned long long from = r.now;
+            int before = 0, at30 = 0;
+            while (r.now - from < 40000) {
+                const unsigned long long t = r.now - from;
+                const bool regrip = t >= 30000 && t < 30000 + 3 * kFrame;
+                r.Frame(regrip ? 0.1f : 1.0f, 1.0f);
+                if (t < 10200)
+                    before = r.edges[Bit(kE)];
+                if (t < 30000)
+                    at30 = r.edges[Bit(kE)];
+            }
+            *early = before;
+            *middle = at30 - before;
+            *late = r.edges[Bit(kE)] - at30;
+            return r.edges[Bit(kE)];
+        };
+        int early = 0, middle = 0, late = 0, early0 = 0, middle0 = 0, late0 = 0, earlyS = 0, middleS = 0, lateS = 0;
+        run(true, false, &early, &middle, &late);
+        run(false, false, &early0, &middle0, &late0);
+        run(true, true, &earlyS, &middleS, &lateS);
+        Report("32g", "E held in play by an empty hand's grip held from before: pressed for 10 s of E awaited, none after; squeezed afresh: pressed again; without the "
+                      "limit on and on; a scripted moment's held grip as before",
+               early >= 60 && middle == 0 && late >= 10 && middle0 >= 100 && middleS >= 100,
+               "to 10.2 s %d, 10.2-30 s %d (0), afresh after 30 s %d; without the limit 10.2-30 s %d; scripted 10.2-30 s %d", early, middle, late, middle0, middleS);
+    }
+}
+
+// 33: the grip as the interact button beside the quick-time events (usepoint.h's Frame::tap, Out::tap; the owner, 2026-11-26: "make those grip prompts
+// very responsive, like even a click will open whatever"): a free hand's click with no prompt the mod sees taps the use key, never while the game awaits
+// a quick-time key in play (its press the event's: qte::OwnerStep owns that grip from its first frame, so hands.cpp has the hand busy, QteHand, and it is
+// no free hand; and hands.cpp's bar says kQuickTime), never in a fist fight (both grips the fight's: asleep, kFight), never in a scripted moment
+// (kScripted); with nothing awaited the same click taps it as a still hand's click (usepoint.h's kStillFor: the hand away from everything, clear of the
+// hands' places; let go, as it's let go; the review of 01a5132, finding 1).
+void InteractBeside() {
+    // One run: the left free and let go 3 frames, then squeezed 20; E (InteractDrag) awaited in play or nothing; the use point's frame each frame after
+    // the quick-time step (input.cpp's Sync, then hands.cpp's FreeHands): the hand empty unless the event owns its grip, the tap's bar as given. What came
+    // of it: the use key's taps, the event's presses.
+    struct Out33 {
+        int taps = 0, tapAt = -1, presses = 0, ownedFrames = 0, barred = 0;
+    };
+    const auto run = [](unsigned await, usepoint::TapBar bar, bool asleep) {
+        Out33 r;
+        Run2 q;
+        q.await = await, q.quick = await;
+        q.empty[0] = q.empty[1] = true;
+        qte::Owner owner;
+        usepoint::State st;
+        const float away[3] = {3.0f, 1.0f, 3.0f}, left[3] = {-0.5f, 1.2f, 0.5f};
+        for (int i = 0; i < 23; ++i) {
+            const float squeeze[2] = {i < 3 ? 0.0f : 1.0f, 0.0f};
+            q.Frame(squeeze[0], squeeze[1]);
+            const bool read[2] = {true, true};
+            qte::OwnerStep(owner, q.s, q.last, read, squeeze);
+            usepoint::Frame f;
+            f.dt = 1.0f / 72.0f;
+            f.anywhere = true;
+            f.asleep = asleep;
+            f.tap = bar;
+            for (int s = 0; s < 2; ++s) {
+                f.hand[s].tracked = true;
+                std::memcpy(f.hand[s].at, s == 0 ? left : away, sizeof(f.hand[s].at));
+                f.hand[s].squeeze = squeeze[s];
+                f.hand[s].empty = !owner.owns[s];  // (hands.cpp: QteHand(s) makes the hand busy, so not empty)
+                f.hand[s].clear = true;            // (away from the belly, the shoulders and any gun: hands.cpp's UseClear)
+            }
+            usepoint::Out o;
+            usepoint::Update(f, st, o);
+            if (o.tap >= 0) {
+                ++r.taps;
+                if (r.tapAt < 0)
+                    r.tapAt = i;
+            }
+            r.barred += o.tapBarred[0];
+            r.ownedFrames += owner.owns[0];
+        }
+        r.presses = q.began;
+        return r;
+    };
+    using B = usepoint::TapBar;
+    // 33a: E awaited in play, the bar as hands.cpp gives it (kQuickTime) and forced clear: the event presses E with the click, owns the grip from its first
+    // frame (20 frames), and the use key is never tapped either way; nothing awaited: no press, the click tapped once held still kStillFor (10).
+    const Out33 e = run(qte::kKeyE, B::kQuickTime, false), eClear = run(qte::kKeyE, B::kNone, false), none = run(0, B::kNone, false);
+    Report("33a", "E awaited in play: the click the event's (pressed, its grip owned from its first frame), no use key tapped, the bar given or not; nothing "
+                  "awaited: the use key tapped once the hand has held still 0.1 s",
+           e.presses == 1 && e.ownedFrames == 20 && e.taps == 0 && eClear.taps == 0 && eClear.presses == 1 && none.presses == 0 && none.taps == 1 && none.tapAt == 10,
+           "E: %d press(es), owned %d frames, taps %d; the bar clear: taps %d; nothing awaited: presses %d, taps %d at frame %d (10)", e.presses, e.ownedFrames, e.taps,
+           eClear.taps, none.presses, none.taps, none.tapAt);
+    // 33b: a fist fight running (hands.cpp's frame asleep, its bar kFight) and a scripted moment (kScripted), nothing awaited this frame: no tap, and in a
+    // fight not even a barred click (asleep: no click at all); a scripted moment's click barred once.
+    const Out33 fight = run(0, B::kFight, true), scripted = run(0, B::kScripted, false);
+    Report("33b", "a fist fight: no use key, no click at all; a scripted moment: the click barred, no use key", fight.taps == 0 && fight.barred == 0 &&
+                                                                                                                  scripted.taps == 0 && scripted.barred == 1,
+           "fight: taps %d, barred %d; scripted: taps %d, barred %d", fight.taps, fight.barred, scripted.taps, scripted.barred);
+}
+
 int main() {
     Play();
     Moment();
@@ -4979,6 +5309,9 @@ int main() {
     LogTruth();
     Owners();
     Proper();
+    HeldInPlay();
+    InteractBeside();
+    Climbs();
     std::printf("%d checks, %d failed, %d skipped\n", g_counted, g_failed, g_skipped);
     return g_failed;
 }

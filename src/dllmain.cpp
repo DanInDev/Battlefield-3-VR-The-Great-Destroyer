@@ -11,6 +11,7 @@
 #include "config.h"
 #include "d3d11_hook.h"
 #include "framemem.h"
+#include "input.h"
 #include "keybindfile.h"
 #include "launchreport.h"
 #include "log.h"
@@ -164,14 +165,28 @@ bool SkipEmitterTransform(EXCEPTION_POINTERS* info) {
     return true;
 }
 
+// A crash handed on to the game's own crash filter (or none: Windows' report, the process's end). One the game's filter plays on from (it never has:
+// every crash in the logs is its log's last lines) gives the mod its keys back (input::KeysBack: LetGoAtExit shuts them for the process's end).
+LONG HandOn(EXCEPTION_POINTERS* info) {
+    const LONG verdict = g_previousFilter ? g_previousFilter(info) : EXCEPTION_CONTINUE_SEARCH;
+    if (verdict == EXCEPTION_CONTINUE_EXECUTION)
+        input::KeysBack();
+    return verdict;
+}
+
 LONG WINAPI OnCrash(EXCEPTION_POINTERS* info) {
     if (SkipTornWalk(info) || SkipFreedNode(info) || SkipEmitterTransform(info))
         return EXCEPTION_CONTINUE_EXECUTION;
+    // A crash handed on (to the game's own filter, Windows' report, the process's end): every key and mouse button the mod holds down for the game
+    // let go first (input::LetGoAtExit, plain SendInput). Windows keeps an injected key down after the process is gone, and a crash runs no
+    // DLL_PROCESS_DETACH: the desktop was left with what the mod held (the stick's crouch-and-hold's Left Ctrl, every click a Ctrl click), under
+    // Windows' report while it shows too. Before the log's lines, so nothing of theirs keeps it from going; the crash guards' skips above play on.
+    input::LetGoAtExit();
     static LONG s_logged = 0;
     const EXCEPTION_RECORD* e = info->ExceptionRecord;
     const auto at = reinterpret_cast<uintptr_t>(e->ExceptionAddress);
     if (InterlockedIncrement(&s_logged) > 3)
-        return g_previousFilter ? g_previousFilter(info) : EXCEPTION_CONTINUE_SEARCH;
+        return HandOn(info);
     char where[160], what[160];
     Where(at, where, sizeof(where));
     const ULONG_PTR touched = e->NumberParameters >= 2 ? e->ExceptionInformation[1] : 0;
@@ -241,7 +256,7 @@ LONG WINAPI OnCrash(EXCEPTION_POINTERS* info) {
         wordsUsed += sprintf_s(words + wordsUsed, sizeof(words) - wordsUsed, " %08X", static_cast<unsigned>(v));
     }
     Log("%s", words);
-    return g_previousFilter ? g_previousFilter(info) : EXCEPTION_CONTINUE_SEARCH;
+    return HandOn(info);
 }
 
 }  // namespace
@@ -321,6 +336,10 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
         if (HANDLE t = CreateThread(nullptr, 0, Start, nullptr, 0, nullptr))
             CloseHandle(t);
     }
-    // No teardown on detach: the game is exiting and the OpenXR runtime cleans up after a dead process.
+    // No teardown on detach: the game is exiting and the OpenXR runtime cleans up after a dead process. Only the keys and buttons the mod has down for
+    // the game are let go: Windows keeps an injected key down after its process is gone (the right stick's crouch-and-hold may hold Left Ctrl for
+    // minutes). A crash lets them go in OnCrash; a kill, the injector once bf3 is gone (its own ten keys, as it always has: heldkeys.h).
+    if (reason == DLL_PROCESS_DETACH)
+        input::LetGoAtExit();
     return TRUE;
 }

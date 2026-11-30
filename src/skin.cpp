@@ -68,6 +68,7 @@
 #include "ammo.h"
 #include "at4shot.h"
 #include "barehold.h"
+#include "bulletspeed.h"
 #include "barestate.h"
 #include "footsteps.h"
 #include "fpbatch.h"
@@ -95,6 +96,7 @@
 #include "overlay.h"
 #include "reload.h"
 #include "magposes.h"
+#include "scanthread.h"
 #include "scopezoom.h"
 #include "seatrest.h"
 #include "xr_runtime.h"
@@ -1246,8 +1248,13 @@ void ReadWeaponSelection() {
         wcscpy_s(slash + 1, MAX_PATH - (slash + 1 - path), L"weapon.txt");
     WIN32_FILE_ATTRIBUTE_DATA info;
     if (!GetFileAttributesExW(path, GetFileExInfoStandard, &info)) {
+        scopeview::SetGovernor(false);  // (scopegov's line gone with the file: the scope's frame-rate guard only watches again, as with no line)
         scopeview::SettingsRead();  // (no file: the defaults are what's read)
         fpbatch::SetLog(false);
+        ammo::SetBulletSpeed(bulletspeed::kDefault, false);  // (the bullets' speed too)
+        // The file back with the write time it had (a Recycle Bin restore, a copy or move that keeps it) is read again: its lines were let go of above
+        // (the review of the fix of finding 5: a weapon.txt with "scopegov 1" deleted and restored so stayed unread, the guard only watching, nothing said).
+        lastWrite = {};
         return;
     }
     if (CompareFileTime(&info.ftLastWriteTime, &lastWrite) == 0)
@@ -1298,8 +1305,15 @@ void ReadWeaponSelection() {
     //   "qtetest 1.5"        a test: the left grip as let go 0.3 s and then squeezed 1.5 s, by the same rules, with nobody
     //                        in the headset too (the stand-in on, the game in front); with version 2, for 1.5 s the grip is
     //                        squeezed from 0.3 s after the game awaits a key until it awaits none
+    //   "usetest 60"         a test: for 60 s, with nobody in the headset (the stand-in on, the left controller not tracked),
+    //                        a test left hand, free, 40 cm ahead of the neck point and 35 cm to its left, its grip squeezed
+    //                        0.3 s after a scripted prompt a hand uses shows (a door, the wire, the AT4) till it shows no more:
+    //                        the game's own use asked as a player's would be (usepoint.h, hands.cpp); "usetest 60 held": its
+    //                        grip held the whole time from 0.3 s on (a grip held from before the prompt: its 0.4 s settle)
     //   "cutsceneturn 0"     a scripted camera (a cutscene's or a ride's) not turned to the head: the picture
     //                        held still in the room as before ("cutsceneturn 1", the default, turns it; camera.cpp)
+    //   "scenefacing 0"      a scripted scene's forward shown at the room's straight ahead, wherever the head is, as
+    //                        before ("scenefacing 1", the default: where the head faced as the scene began; sceneview.h)
     //   "bodylock 0"         in a scripted picture turned to the head, the views the player's own body is drawn
     //                        with left as the game made them, moving with the head ("bodylock 1", the default,
     //                        turns them with it: LockBody)
@@ -1376,6 +1390,8 @@ void ReadWeaponSelection() {
     //   "streamfit 1"        the whole eye's picture fitted in as the headset shows it, black at its sides
     //   "streamsteady 0"     the stream view as the head moves; "streamsteady 1 0.5 3" steadied, the horizon
     //                        level (held still 0.5 Hz, 3 Hz faster per radian a second of turning)
+    //   "bulletspeed 1.5"    every gun's bullets 1.5 times as fast as the game has them (the default), never past its round's real
+    //                        muzzle speed, everyone's who fires that gun; "bulletspeed 1" the game's own, at most 3 (bulletspeed.h, ammo.cpp)
     //   "riflespread 0"      the M416's scatter as the game has it unzoomed (on by default: as it is zoomed; ClearRifleSpread)
     //   "rifleup 0.29"       the M416 raised so far from the aim, so its sights look along it (with "zoom" and "riflelog": measured)
     //   "rifleshot 0"        its bullets left to start from the game's camera (on by default: on the sights' line, at the muzzle)
@@ -1435,7 +1451,15 @@ void ReadWeaponSelection() {
     // "qte", "qtemash", "qtetest", "qtefight": a line taken away is its default again at the next read (version 2, mashing on, no test, the fights'
     // reader on): a test's "qte 0" or its grip left over from a headless run must not carry into the player's game.
     bool sawQte = false, sawQteMash = false, sawQteTest = false, sawQteFight = false;
+    bool sawUseTest = false;  // ("usetest": likewise, its line taken away stops it at the next read)
+    // "scopegov": likewise, its line taken away (or the whole file) is "scopegov 0" again, the scope's frame-rate guard only watching (the review of
+    // d32a39b, finding 5: a test's "scopegov 1", its line taken out after, kept the guard acting till the game was restarted, the Mk11's own picture held
+    // back in the play after it while the log still said "scopegov 1").
+    bool sawScopeGov = false;
     int fpBatchLog = 0;  // "fpbatchlog": the first-person batches probe, off unless a line says otherwise (the line taken away, off at the next read)
+    int sceneFacing = 1;  // "scenefacing": a scene's forward where the head faced as it began, on unless a line says otherwise (likewise)
+    float bulletSpeed = bulletspeed::kDefault;  // "bulletspeed": every gun's bullets this many times as fast, the default unless a line says otherwise (likewise)
+    bool bulletLine = false;
     g_partPin = !std::strstr(text, "partpin 0");
     for (char* line = text; line && *line;) {
         char* next = std::strchr(line, '\n');
@@ -1769,6 +1793,14 @@ void ReadWeaponSelection() {
             line = next;
             continue;
         }
+        if (const char* ut = std::strstr(line, "usetest")) {  // a test's left grip at a scripted prompt (usepoint.h, hands.cpp); "usetest 60 held": held throughout
+            float seconds = 0.0f;
+            sscanf_s(ut + 7, "%f", &seconds);
+            hands::StartUseTest(seconds, std::strstr(ut + 7, "held") != nullptr);
+            sawUseTest = true;
+            line = next;
+            continue;
+        }
         if (const char* qm = std::strstr(line, "qtemash")) {  // version 2's tapped keys again and again while squeezed (before "qte", which it contains)
             int on = 1;
             sscanf_s(qm + 7, "%d", &on);
@@ -1797,6 +1829,13 @@ void ReadWeaponSelection() {
             int on = 1;
             sscanf_s(ct + 12, "%d", &on);
             camera::SetCutsceneTurn(on != 0);
+            line = next;
+            continue;
+        }
+        if (const char* sf = std::strstr(line, "scenefacing")) {  // a scripted scene's forward where the head faced as it began (sceneview.h)
+            int on = 1;
+            sscanf_s(sf + 11, "%d", &on);
+            sceneFacing = on;
             line = next;
             continue;
         }
@@ -2173,11 +2212,13 @@ void ReadWeaponSelection() {
             continue;
         }
         // "scopegov 1": the view through a scope's frame-rate guard acts (scopegov.h: 3 seconds under 60 frames a second with a scope's own picture on, the
-        // lens magnifies the eye's own picture a while, back at the next raise); "scopegov 0", the default, only watches and says what it would do.
+        // lens magnifies the eye's own picture a while, back at the next raise); "scopegov 0", the default, only watches and says what it would do. Its line
+        // taken away: 0 again at that read (sawScopeGov, after the loop).
         if (const char* sg = std::strstr(line, "scopegov")) {
             int on = 1;
             sscanf_s(sg + 8, "%d", &on);
             scopeview::SetGovernor(on != 0);
+            sawScopeGov = true;
             line = next;
             continue;
         }
@@ -2522,6 +2563,12 @@ void ReadWeaponSelection() {
         }
         if (std::strstr(line, "rocketgame")) {  // as X held with the launcher empty: the game's own reload
             g_rocketGame = true;
+            line = next;
+            continue;
+        }
+        if (const char* bsp = std::strstr(line, "bulletspeed")) {
+            if (float factor = bulletspeed::kDefault; sscanf_s(bsp + 11, "%f", &factor) == 1)
+                bulletSpeed = factor, bulletLine = true;
             line = next;
             continue;
         }
@@ -2903,7 +2950,13 @@ void ReadWeaponSelection() {
         input::StartQteTest(0.0f);
     if (!sawQteFight)
         input::SetQteFight(true);
+    if (!sawUseTest)
+        hands::StartUseTest(0.0f);
+    if (!sawScopeGov)
+        scopeview::SetGovernor(false);  // (silent unless it acted: then a hold it began is let go and "only watches again" said)
     fpbatch::SetLog(fpBatchLog != 0);
+    camera::SetSceneFacing(sceneFacing != 0);  // (said only when it changes)
+    ammo::SetBulletSpeed(bulletSpeed, bulletLine);  // (likewise)
     if (g_heldShotOn.exchange(heldShot != 0) != (heldShot != 0))
         Log("Held gun: its bullets %s", heldShot ? "on its sight's line (through its glass, a sight of the table on it); its data looked for again after a take"
                                                  : "on its own sights' line whatever sight is on it, as before (heldshot 0)");
@@ -4266,6 +4319,10 @@ std::atomic<bool> g_magOut{false};       // hidden in the gun
 std::atomic<bool> g_dropShown{false};    // the dropped one is drawn
 std::atomic<ULONGLONG> g_rifleDrawn{0};  // when the gun with this magazine was last drawn
 std::atomic<uint32_t> g_rifleFrame{0};   // ... in which frame (g_frameSerial)
+// The frame (g_frameSerial) the M416's body was last drawn in, in its colour or its depth pass (DrawGun's passes 0 and 2: in its first frame the depth
+// comes first); seen: ever. Its ACOG's draws are the rifle's from it on (acog::ToHeldSight), whatever the clock's 15.6 ms ticks say (HeldDrawnLast).
+std::atomic<uint32_t> g_rifleBodyFrame{0};
+std::atomic<bool> g_rifleBodySeen{false};
 
 // Kept in the world (the arms' space with origin0, as the world's picture has it), not as one draw placed it: each draw places it again through its own HandTargets::drawnFromWorld
 // (DropBone), so both eyes see it where it lies, with their own depth, and it stays put as the head turns or the gun swings. Drawn as last placed in the first-person view, it had
@@ -5709,17 +5766,12 @@ std::mutex g_rifleSpreadMutex;
 std::vector<SpreadRow> g_rifleSpreadRows;
 
 // The scans of the game's memory for a gun's data (ClearRifleSpread, FindAt4, FindStinger, ClearLauncherSpread: all of its read-write pages, 0.6-1.1 s of
-// a core each; the audit of 2026-11-19: 17 in the owner's 24 minutes, one at every swap, 2-7 frames lost in a tight second). Each runs at the lowest
-// priority Windows gives a thread for its processor, memory and disk (THREAD_MODE_BACKGROUND_BEGIN), and one at a time: StartScan counts them, and a
-// draw that wants one while another runs asks again the next frame.
+// a core each; the audit of 2026-11-19: 17 in the owner's 24 minutes, one at every swap, 2-7 frames lost in a tight second). Each one's walk of that
+// memory runs at the lowest priority Windows gives a thread for its processor, memory and disk (scanthread.h's ScanThread: THREAD_MODE_BACKGROUND_BEGIN
+// from its first line), and only the walk: scanning.Foreground() the moment it's over, before its lines are logged, a lock is taken or its rows are
+// written (the review of d32a39b, finding 6: the log's fflush at the background's disk priority held the log's lock a timer tick or more, and a frame's
+// thread waited on it). One at a time: StartScan counts them, and a draw that wants one while another runs asks again the next frame.
 std::atomic<int> g_scansRunning{0};
-struct ScanThread {
-    ScanThread() { SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_BEGIN); }
-    ~ScanThread() {
-        SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_END);
-        g_scansRunning.fetch_sub(1, std::memory_order_acq_rel);
-    }
-};
 bool ScanRunning() {
     return g_scansRunning.load(std::memory_order_acquire) > 0;
 }
@@ -5813,8 +5865,9 @@ void StepHoldSpread(bool oneHand, ULONGLONG now, ULONGLONG settle) {
     }
 }
 
-// Exactly a speed of one of the guns in ClearRifleSpread's kGuns: their ShotConfigDatas.
+// Exactly a speed of one of the guns in ClearRifleSpread's kGuns: their ShotConfigDatas. One the mod made faster (bulletspeed.h's mark) is its game's own.
 bool IsBulletSpeed(float v) {
+    v = bulletspeed::Game(v);
     // (440 the AKS-74u's, 320 the UMP-45's; 300 the M1014's buckshot, 450 its flechettes, the Saiga 12K's both too; 550 the Mk11's, no other gun's; 620
     // the M249's, no other gun's; 560 the PKP's, as the M60's and the M82A3's, neither of them on a level it's taken on)
     return v == 600.0f || v == 580.0f || v == 650.0f || v == 500.0f || v == 610.0f || v == 440.0f || v == 320.0f || v == 300.0f || v == 450.0f || v == 550.0f ||
@@ -5835,14 +5888,14 @@ swayown::Slot SlotSway(int slot) {
     if (!state || !read(state + swayown::kStateData, &data, sizeof(data)) || !data || !read(data + swayown::kWeaponSway, &sway, sizeof(sway)) ||
         !read(data + swayown::kPrimaryFire, &fire, sizeof(fire)) || !fire || !read(fire + swayown::kSpeedAt, &speed, sizeof(speed)))
         return s;
-    s.read = true, s.sway = sway, s.speed = speed;
+    s.read = true, s.sway = sway, s.speed = bulletspeed::Game(speed);  // (its game's own: one the mod made faster is the gun's still)
     return s;
 }
 
 // Which gun's (its place in kGuns): the M416's as it's drawn; another's only once it's in the player's hand, so an enemy's isn't changed before then.
 // A gun whose numbers are another's to the bit (swayown.h: the Mk11's are the SVD's) takes only the data its own firing data names.
 DWORD WINAPI ClearRifleSpread(LPVOID which) {
-    const ScanThread scanning;  // (StartScan's: the lowest priority, one at a time)
+    ScanThread scanning(g_scansRunning);  // (StartScan's: the lowest priority through its walk, one at a time)
     const size_t wanted = reinterpret_cast<size_t>(which);
     const ULONGLONG began = GetTickCount64();
     const HANDLE self = GetCurrentProcess();
@@ -5946,6 +5999,7 @@ DWORD WINAPI ClearRifleSpread(LPVOID which) {
                       kGuns[saiga12krows::kSpreadRow].speed == 300.0f && kGuns[pkprows::kSpreadRow].speed == 560.0f,
                   "the Saiga 12K's row (saiga12krows::kSpreadRow, 300 m/s) and the PKP's after it (pkprows::kSpreadRow, 560 m/s), the table's last");
     if (wanted >= std::size(kGuns) || (twin && kGuns[wanted].speed != twin->speed)) {
+        scanning.Foreground();
         Log("Rifle: no row %zu in the scatter's table, or its speed isn't swayown.h's: its scatter left as the game has it", wanted);
         return 0;
     }
@@ -5986,9 +6040,12 @@ DWORD WINAPI ClearRifleSpread(LPVOID which) {
                 const size_t floats = got / sizeof(float);
                 for (size_t i = 0; i + kStandFloats <= floats; ++i) {
                     // Its ShotConfigData: InitialPosition none, InitialDirection straight, InitialSpeed 600, each padded to 16 bytes, its InheritWeaponSpeedAmount none. A checkpoint's data is
-                    // the same data (a start rewritten isn't none, and isn't taken again).
-                    if ((chunk[i + 10] == kGuns[wanted].speed || (kGuns[wanted].speed2 != 0.0f && chunk[i + 10] == kGuns[wanted].speed2)) && chunk[i + 6] == 1.0f && chunk[i] == 0.0f && chunk[i + 1] == 0.0f && chunk[i + 2] == 0.0f && chunk[i + 4] == 0.0f && chunk[i + 5] == 0.0f &&
-                        chunk[i + 8] == 0.0f && chunk[i + 9] == 0.0f && chunk[i + 12] == 0.0f) {
+                    // the same data (a start rewritten isn't none, and isn't taken again). Its speed the game's own, or that one made faster by the mod (bulletspeed.h's mark: its
+                    // game's own read back), looked at last: only where the rest is a shot's.
+                    if (chunk[i + 6] == 1.0f && chunk[i] == 0.0f && chunk[i + 1] == 0.0f && chunk[i + 2] == 0.0f && chunk[i + 4] == 0.0f && chunk[i + 5] == 0.0f &&
+                        chunk[i + 8] == 0.0f && chunk[i + 9] == 0.0f && chunk[i + 12] == 0.0f &&
+                        (bulletspeed::Game(chunk[i + 10]) == kGuns[wanted].speed ||
+                         (kGuns[wanted].speed2 != 0.0f && bulletspeed::Game(chunk[i + 10]) == kGuns[wanted].speed2))) {
                         const uintptr_t place = from + i * sizeof(float);
                         if ((place < own || place >= own + chunkBytes) && shots.size() < 32)
                             shots.push_back(place);
@@ -6033,6 +6090,7 @@ DWORD WINAPI ClearRifleSpread(LPVOID which) {
             break;
         at = end;
     }
+    scanning.Foreground();  // (the walk over: what follows logs, locks and writes, at the thread's own priority)
     // Added to those known: one rewritten already isn't found again and stays known. It had to be 6 or fewer, or none was written, and each new scan replaced the last: with 7, 9 and 7 in the
     // user's run of 2026-11-04 (more 600 m/s guns' data loaded), their bullets went from the soldier's head all run ("check the aiming again"), and an old place would have kept a stale start.
     if (const size_t known = AddPlaces(g_rifleShot, shots); !shots.empty())
@@ -6071,6 +6129,10 @@ bool DrawGun(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, INT ba
         g_rifleDrawn = GetTickCount64();
         g_rifleFrame = g_frameSerial.load(std::memory_order_relaxed);
         g_magBoxMin = kMagMin, g_magBoxMax = kMagMax;
+    }
+    if (pass == 0 || pass == 2) {  // its body, colour or depth: its ACOG's draws are its own from here on (acog::ToHeldSight)
+        g_rifleBodyFrame.store(g_frameSerial.load(std::memory_order_relaxed), std::memory_order_relaxed);
+        g_rifleBodySeen.store(true, std::memory_order_relaxed);
     }
     bool out = g_magOut.load(std::memory_order_relaxed), shown = g_dropShown.load(std::memory_order_relaxed);
     // Whole palettes as big as BF3's buffer; the gun reads only its first bones.
@@ -8755,7 +8817,7 @@ void RestoreLauncherShot() {
 // "free aim"; zoomed it did go true, 2026-11-02). 40mm_GunSway, which the M320, the SMAW and the Stinger share, has for each stance
 // a dispersion of min angle, max angle, 1.8 a shot, 15 a second. Read through ReadProcessMemory: the heap changes under a scan.
 DWORD WINAPI ClearLauncherSpread(LPVOID) {
-    const ScanThread scanning;  // (StartScan's: the lowest priority, one at a time)
+    ScanThread scanning(g_scansRunning);  // (StartScan's: the lowest priority through its walk, one at a time)
     const ULONGLONG began = GetTickCount64();
     const HANDLE self = GetCurrentProcess();
     std::vector<float> chunk(256 * 1024);
@@ -8786,10 +8848,8 @@ DWORD WINAPI ClearLauncherSpread(LPVOID) {
                         std::fabs(chunk[i + 10] - 40.0f) < 1e-3f) {
                         const uintptr_t place = from + i * sizeof(float);
                         const auto own = reinterpret_cast<uintptr_t>(chunk.data());
-                        if (place < own || place >= own + chunkBytes) {
-                            shots.push_back(place);
-                            Log("Launcher: a rocket's start like the SMAW's found at %p", reinterpret_cast<void*>(place));
-                        }
+                        if (place < own || place >= own + chunkBytes)
+                            shots.push_back(place);  // (said after the walk, at the thread's own priority)
                     }
                     if (chunk[i + 3] == chunk[i + 3] && isOurs(&chunk[i])) {
                         const uintptr_t place = from + i * sizeof(float);
@@ -8807,6 +8867,9 @@ DWORD WINAPI ClearLauncherSpread(LPVOID) {
             break;
         at = end;
     }
+    scanning.Foreground();  // (the walk over: what follows logs, locks and writes, at the thread's own priority)
+    for (const uintptr_t place : shots)
+        Log("Launcher: a rocket's start like the SMAW's found at %p", reinterpret_cast<void*>(place));
     // Its direction stays the data's, 0.57 degrees up: the game's allowance for the drop (made straight, rockets fell short of
     // a BMP aimed at through the sights: the user, 2026-11-02). Added to those known, as the rifle's. Only the SMAW's own: the start, the direction
     // and the speed are the AT4's, the RPG-7's and the enemies' RPG-7's to the bit (at4shot.h), and the enemies' rockets started from the player's
@@ -8893,7 +8956,7 @@ float g_stingerShotLast[std::size(g_stingerShot)][3] = {};
 constexpr size_t kStingerGun = 1000;  // HeldKind's spreadGun: this is no rifle; its scatter is the launchers' (ClearLauncherSpread)
 
 DWORD WINAPI FindStinger(LPVOID) {
-    const ScanThread scanning;  // (StartScan's: the lowest priority, one at a time)
+    ScanThread scanning(g_scansRunning);  // (StartScan's: the lowest priority through its walk, one at a time)
     const ULONGLONG began = GetTickCount64();
     const HANDLE self = GetCurrentProcess();
     std::vector<float> chunk(256 * 1024);
@@ -8933,6 +8996,7 @@ DWORD WINAPI FindStinger(LPVOID) {
             break;
         at = end;
     }
+    scanning.Foreground();  // (the walk over: what follows logs and writes, at the thread's own priority)
     if (const size_t known = AddPlaces(g_stingerShot, shots); !shots.empty())
         Log("Stinger: its missile's start found in %zu places, %zu known", shots.size(), known);
     int unlocked = 0, already = 0;
@@ -9017,7 +9081,7 @@ void RestoreAt4Shot() {
 }
 
 DWORD WINAPI FindAt4(LPVOID) {
-    const ScanThread scanning;  // (StartScan's: the lowest priority, one at a time)
+    ScanThread scanning(g_scansRunning);  // (StartScan's: the lowest priority through its walk, one at a time)
     const ULONGLONG began = GetTickCount64();
     const HANDLE self = GetCurrentProcess();
     // Venice-EBX's M136 GunSwayData: Stand.NoZoom's BaseValue, Moving, Jumping, Sprinting, VaultingSmallObject, VaultingMediumObject (min, max, increase
@@ -9107,6 +9171,7 @@ DWORD WINAPI FindAt4(LPVOID) {
             break;
         at = end;
     }
+    scanning.Foreground();  // (the walk over: what follows logs, locks and writes, at the thread's own priority)
     if (const size_t known = AddPlaces(g_at4Shot, shots); !shots.empty())
         Log("AT4: its rocket's start found in %zu places, %zu known", shots.size(), known);
     else
@@ -11550,9 +11615,14 @@ void DrawIndexed(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, IN
         } else if (g_handsActive.load(std::memory_order_relaxed)) {
             // The M416's own ACOG's draws with a held gun drawn last (the bridge M249's ACOG): that gun's sight (kHeldSights' ACOG row), DrawHeldPart's as every
             // draw with it is, never the rifle's parts (placed by the rifle's learned offsets they floated where the game holds its gun, in both eyes: the owner,
-            // 2026-11-19); not taken there, as the game draws it. With the rifle drawn last, or no held gun, the rifle's as before.
+            // 2026-11-19); not taken there, as the game draws it. With the rifle drawn last, or no held gun, the rifle's as before. Whichever held gun it's on
+            // (the M4A1 after Guillotine's bridge carries the same ACOG, a G3A3 in Uprising...: no gun's row names it), and only till the M416's body is drawn
+            // again in any pass, by the frames shown (acog::ToHeldSight: a button's switch back to the M416 drew its ACOG's depth on the gun before for a
+            // frame, the review of d32a39b's finding 9).
             const ArmDraw* arms = FindArmDraw(key);
-            if (arms && AcogDraw(*arms) && HeldDrawnLast())
+            if (arms && AcogDraw(*arms) &&
+                acog::ToHeldSight(HeldDrawnLast(), g_heldFrame.load(std::memory_order_relaxed), g_rifleBodyFrame.load(std::memory_order_relaxed),
+                                  g_rifleBodySeen.load(std::memory_order_relaxed)))
                 arms = nullptr;
             if (arms) {
                 bool rig = false, moved = false;

@@ -24,6 +24,7 @@
 #include "freetune.h"
 #include "god.h"
 #include "hands.h"
+#include "heldkeys.h"
 #include "inputrules.h"
 #include "keybindfile.h"
 #include "m320.h"
@@ -42,6 +43,7 @@
 #include "sounds.h"
 #include "stance.h"
 #include "tracking.h"
+#include "usepoint.h"
 #include "window.h"
 #include "xr_runtime.h"
 #include "xrprofiles.h"
@@ -107,22 +109,22 @@ XrPath g_buzzProfiles[kBuzzProfilesMost] = {};
 int g_buzzProfileCount = 0;
 bool g_buzzBound[2] = {};
 bool g_focused = false;
-// The right stick's click held kRecenterHold recenters the view, as F9 does (the user, 2026-11-01: "if we click it
-// down and hold it ... 2 or 3 seconds, that should recenter the frame"). The click does nothing else. 2.5 s felt "way too long" (the user, 2026-11-04: "maybe 2 seconds"); a moment's
-// slip of the thumb off the click no longer starts the wait again (kRecenterSlip).
+// The right stick's click held recenters the view, as F9 does (the user, 2026-11-01: "if we click it down and hold it ... 2 or 3 seconds, that should
+// recenter the frame"). 2.5 s felt "way too long" (the user, 2026-11-04: "maybe 2 seconds"); 1.5 s still "a little too long" (the owner, 2026-11-26:
+// "maybe like 1 second or 2 seconds, preferably one"): 1 s now (inputrules::kRecenterHoldMs), a moment's slip of the thumb off the click not starting
+// the wait again.
 XrAction g_recenter = XR_NULL_HANDLE;
-constexpr ULONGLONG kRecenterHold = 1500, kRecenterSlip = 200;  // ms
-ULONGLONG g_recenterSince = 0, g_recenterHeldAt = 0;
-bool g_recenterDone = false;
 std::atomic<bool> g_recenterWanted{false};
-// A short click of the same is a jump (the user, 2026-11-05: "let's also make the right controller analog stick when you click it down. Let that be the jump button"; their
-// design that morning: a click let go quickly jumps, held it recenters with no jump, and a click with the stick pushed over isn't one, or pushing it down to crouch or go
-// prone could jump). Let go within kJumpClick, the stick near its middle all the while: the jump as it's let go, once it's stayed let go kJumpSettle (a thumb's slip in a
-// recenter's hold isn't one). The game's jump is held a moment through g_jump's own mapping (Space), A's as before (it jumps too).
-constexpr ULONGLONG kJumpClick = 300, kJumpSettle = 50, kJumpPress = 150;  // ms
-constexpr float kJumpStickMost = 0.5f;  // the stick pushed further than this during the click: a crouch, prone or a turn, no jump
+// A click of the same is a jump (the user, 2026-11-05: "let's also make the right controller analog stick when you click it down. Let that be the jump
+// button"), with the stick near its middle (pushing it down to crouch or go prone, or turning, is no jump). It jumped as the click was let go, so a held
+// click never did, 0.1 to 0.2 s after the press; the owner wants it the moment it's pressed, as A (2026-11-26: "zero latency or delay"): with the
+// soldier standing and the stick still it goes the frame the click goes down now, so a click held to recenter there hops once as it goes down; crouched
+// or prone (the game's jump would stand him up) and in a cutscene's camera it goes as a quick click is let go, as before, and held it sends nothing
+// (inputrules::StepClick says the rest). The game's jump is held a moment through g_jump's own mapping (Space), A's as before (it jumps too).
+inputrules::ClickState g_click;
+XrTime g_clickFrameAt = 0;  // (the last frame's display time: the frame's length for the stick's stillness)
+constexpr float kJumpStickMost = inputrules::kJumpStickMost;  // (a turning trackpad's middle too: xrprofiles::PadTurn, HeldForRecenter)
 ULONGLONG g_stickJumpUntil = 0;
-float g_rightStickLength = 0.0f;        // the right stick's push, as last read (0-1)
 // The right hand's controller turns on a trackpad (xrprofiles.h's padTurn: the Vive's wands), whose place counts only while it's clicked away from
 // its middle (xrprofiles::PadTurn); and that click (g_recenter's) as read this frame.
 bool g_turnOnPad = false;
@@ -921,11 +923,38 @@ bool HeldUp(unsigned key, bool down) {
     return p.drop;
 }
 
+// Every key the mod has down for the game (heldkeys.h), by the key that went (the player's for its action: keybind.h's key code, extended keys
+// over 0x80): each of SendKey's sends that went noted, so LetGoAtExit lets go of whatever is still down as bf3 ends or crashes, whoever held it;
+// a release Windows refused owed, and sent again alone (KeepKeysUp).
+heldkeys::Down g_keysDown;
+// Once LetGoAtExit has let go of everything (a crash handed on, bf3's end), nothing goes down again: a crash's other threads run on till the process
+// ends, and a key pressed again then stayed down (the check of d4ec848, finding C). KeysBack opens them again, for a crash the game's own filter took
+// and played on from (it never has: every crash in the logs is its log's last lines).
+std::atomic<bool> g_keysClosed{false};
+
+// One of SendKey's sends noted as it went (heldkeys::Note: the mod's own record, shared with nothing: the injector stays the cleared file, its let-go
+// after a kill its own ten keys); a release Windows refused said once, till it goes (since when, for KeepKeysUp's line).
+ULONGLONG g_owedSince[256] = {};
+void NoteKey(uint8_t dik, bool down, bool went) {
+    const bool owedWas = dik && g_keysDown.owed[dik];
+    const ULONGLONG now = GetTickCount64();
+    heldkeys::Note(g_keysDown, dik, down, went, now);
+    if (dik && g_keysDown.owed[dik] && !owedWas) {
+        g_owedSince[dik] = now;
+        char name[40];
+        Log("Input: %s's release refused by Windows (SendInput took nothing: a window of higher rights or the secure desktop in front): still down for "
+            "every window, sent again alone once a second till it goes",
+            keybind::KeyName(dik, name, sizeof(name)));
+    }
+}
+
 // One of the mod's keys (kScan*, kLogQte*: the game's action it stands for) down or up, as the key the player has that action on (keybind.h; the
 // game's default key without the settings read, as before). A release goes to the key its press went to. The fights' guard looks at the key that
 // goes, by what it is to the game (QteKeyOfPhysical), never by the mod's name for it: a key moved onto a quick-time action's key is held up as
 // that key, and a quick-time action's own key as its action.
 void SendKey(WORD scan, bool down) {
+    if (down && g_keysClosed.load(std::memory_order_relaxed))
+        return;  // (everything let go for the process's end: LetGoAtExit)
     SentAs& sent = g_sentAs[scan & 0x1FF];
     const keybind::Out key = !down && sent.down ? sent.as : KeyNow(scan);
     const int binding = BindingOf(scan);
@@ -943,7 +972,42 @@ void SendKey(WORD scan, bool down) {
     in.type = INPUT_KEYBOARD;
     in.ki.wScan = keybind::ScanOf(key.dik);
     in.ki.dwFlags = KEYEVENTF_SCANCODE | (keybind::Extended(key.dik) ? KEYEVENTF_EXTENDEDKEY : 0) | (down ? 0 : KEYEVENTF_KEYUP);
-    SendInput(1, &in, sizeof(in));
+    NoteKey(key.dik, down, SendInput(1, &in, sizeof(in)) == 1);
+}
+
+// One of the mod's keys down on that key by its own record (SendKey's last send of it a press: g_sentAs), whatever Windows did with it.
+bool ModHoldsKey(uint8_t dik) {
+    for (const SentAs& s : g_sentAs)
+        if (s.down && s.as.dik == dik)
+            return true;
+    return false;
+}
+
+// The owed releases (heldkeys::SendOwed): each key whose release Windows refused, still down in its state for every window, sent again alone once a
+// second, whatever window is in front, while the mod doesn't hold it again itself, till Windows takes it; then said, with how long it took. Sync's
+// first step each frame, and LetGo's while Sync doesn't run, as the mouse buttons' lone releases (KeepButtonsUp). Before (the check of d4ec848,
+// finding B) a refused release was never sent again while bf3 ran: Left Ctrl held by the stick with the headset off, Task Manager opened (its Shift
+// and Esc then Ctrl, Shift and Esc), and Ctrl stayed down in every window, the soldier stuck crouched back in the game (it takes no X with it down).
+void KeepKeysUp() {
+    const ULONGLONG now = GetTickCount64();
+    bool went[256] = {};
+    const auto send = [&went](uint8_t dik) {
+        INPUT in{};
+        in.type = INPUT_KEYBOARD;
+        in.ki.wScan = keybind::ScanOf(dik);
+        in.ki.dwFlags = KEYEVENTF_SCANCODE | (keybind::Extended(dik) ? KEYEVENTF_EXTENDEDKEY : 0) | KEYEVENTF_KEYUP;
+        went[dik] = SendInput(1, &in, sizeof(in)) == 1;
+        return went[dik];
+    };
+    if (!heldkeys::SendOwed(g_keysDown, now, ModHoldsKey, send))
+        return;
+    for (unsigned dik = 1; dik < 256; ++dik) {
+        if (!went[dik])
+            continue;
+        char name[40];
+        Log("Input: %s's lone release taken by Windows %.1f s after its release was refused (up for every window now)",
+            keybind::KeyName(dik, name, sizeof(name)), static_cast<double>(now >= g_owedSince[dik] ? now - g_owedSince[dik] : 0) / 1000.0);
+    }
 }
 
 // A click reaches the game and also the window under the pointer, so a press only goes with the
@@ -986,6 +1050,8 @@ void SendMouseButton(bool left, bool down) {
     bool& sent = g_mouseDown[left ? 0 : 1];
     if (down == sent)
         return;
+    if (down && g_keysClosed.load(std::memory_order_relaxed))
+        return;  // (everything let go for the process's end: LetGoAtExit)
     if (HeldUp(left ? qte::kKeyLeftMouse : qte::kKeyRightMouse, down))
         return;  // (a fight's prompt: left up, so its release goes nowhere and a later press may go)
     if (!window::PointerOnGame() && down) {
@@ -1162,6 +1228,10 @@ void PressR(bool down) {
 // 0.1 s through the game's keyboard read didn't always take.
 constexpr ULONGLONG kHoldToSwap = 700, kSelectPress = 300;
 ULONGLONG g_useSince = 0, g_selectUntil = 0;
+// The use button's E held till then for a hand's use of a prompt on the interact key, the game's own use not as read (TapPromptKey; 0 none), or for a
+// free hand's click with no prompt the mod sees (TapInteract: byClick, the grip as the use key).
+ULONGLONG g_useTapUntil = 0;
+bool g_useTapByClick = false;
 bool g_useSwapped = false, g_toLauncher = true;
 WORD g_selectScan = 0;
 
@@ -1500,19 +1570,30 @@ void UpdateM320Shot() {
 }
 
 // Crouch and prone on the right stick (the user, 2026-11-05; B's crouch taken off): "the right analog stick flicked down" crouches, "flicked downwards and held" goes prone, both
-// stay ("they're also toggled"), and "to get up from crouching or proning ... flick the analog stick up" (stance.h: the gestures, the keys, the rules). On the game's own pose
+// stay ("they're also toggled"), and "to get up from crouching or proning ... flick the analog stick up" (stance.h: the gestures, the keys, the rules; from standing the
+// crouch goes the moment the stick crosses down, the stand the moment it crosses up, prone held on from the crouch: the owner's "zero latency", 2026-11-26). On the game's own pose
 // (poseread.h, the owner's "if I flick up, I crouch", 2026-11-19): read each frame, the headset on or not (WatchPose, from xr_runtime.cpp's frame), the stick's one key a change
 // pressed from it and its taking watched; without the read, the mod's belief by the same rules. The game's own keys for them (its profile): X its crouch toggle, Z its prone
 // toggle, each held 0.3 s (a tap of 0.1 s through its keyboard read didn't always take).
 stance::State g_stanceState;
 std::atomic<bool> g_stanceProne{false};
 std::atomic<ULONGLONG> g_stanceChangedAt{0};
+// A prompt on the game's crouch-and-hold (Left Ctrl: usepoint::ClutchPrompt) the game targets now, for the stick's crouch (stance.h's Frame::clutch),
+// its words and hold kept for the lines; and their lines: the game's input showing Left Ctrl held (its Clutch, qtewatch's Frame::clutchSeen, set by
+// QteStep) once the stick's crouch-and-hold is down, said once a hold; the prompt it was taken at, and whether it's still the game's target.
+pickups::UsePoint g_clutchPrompt;
+bool g_clutchPromptUp = false;
+bool g_clutchSeen = false, g_clutchSeenRead = false;
+bool g_clutchSeenSaid = false, g_clutchPromptSaid = false;
+uint32_t g_clutchEntity = 0;
 // The game's pose as last read (WatchPose), the soldier it was read from, and the reader's own state.
 poseread::Pose g_pose;
 uint32_t g_poseBase = 0;
 enum class PoseProved { kNotYet, kYes, kNo };
 PoseProved g_poseProved = PoseProved::kNotYet;
 bool g_poseMissSaid[8] = {};
+// The player's soldier on foot as the last read had it (OnFoot): 1 yes, 0 another object (a seat), -1 not known. Any thread.
+std::atomic<int> g_onFootNow{-1};
 int g_poseLines = 0;
 constexpr int kMostPoseLines = 3000;  // (a run's: a few changes a minute)
 poseread::Said g_poseSaid;            // the target last said, and whether the soldier's pose has been it since (poseread.h's SaidNext)
@@ -1520,6 +1601,66 @@ poseread::Said g_poseSaid;            // the target last said, and whether the s
 // stand-ups (stance.h).
 bool g_jumpDownNow = false, g_sprintDownNow = false, g_headCrouchDown = false;
 float g_forwardNow = 0.0f;
+// The crouch mapping's Left Ctrl down for the stick's crouch-and-hold last frame, and when it was last let go of for it (the head's own begins after).
+bool g_crouchForClutch = false;
+ULONGLONG g_clutchUpAt = 0;
+// The VR session lost for good by xrSyncActions' result (XR_ERROR_SESSION_LOST or XR_ERROR_INSTANCE_LOST: SteamVR crashed or the link gone with no
+// loss event, xr_runtime.cpp's g_failed false): the stick's crouch-and-hold never kept down from then (stance::KeepClutch; Sync's frames out of focus,
+// LetGo). Never cleared: no session is made again this run.
+inputrules::SessionLoss g_xrLoss;
+
+// A climb on the stick (QteStep, from the game's live triggers: one reads the game's Throttle, qtelist::Climb): Sync's left stick goes in unturned by the
+// head, and the head walks nothing (inputrules::GameMove). The game's Throttle as its input state shows it, for the climb's lines.
+bool g_climbNow = false;
+float g_throttleSeen = 0.0f;
+bool g_throttleRead = false;
+// The climb's lines: as it begins (how far the head would have turned the stick), the game's Throttle as it first shows the push (the stick reaching the
+// climb), or not 0.5 s into a push, and as it ends (the time pushed, the most the game showed).
+struct ClimbLog {
+    bool on = false;
+    ULONGLONG since = 0, lastAt = 0;
+    float pushedFor = 0.0f, most = 0.0f;
+    bool mostRead = false, seenSaid = false, notSeenSaid = false;
+};
+ClimbLog g_climbLog;
+
+void NoteClimb(const inputrules::MoveOut& mo, float gameY, bool analog, float turn) {
+    const ULONGLONG now = GetTickCount64();
+    ClimbLog& c = g_climbLog;
+    if (g_climbNow && !c.on) {
+        c = ClimbLog{};
+        c.on = true;
+        c.since = c.lastAt = now;
+        Log("Input: a climb on the left stick (the game reads its Throttle): the stick's own forward goes in, not turned by the head (it would have been "
+            "turned %.0f degrees now), and the head walks the soldier nowhere meanwhile",
+            turn * 57.29578f);
+    } else if (!g_climbNow && c.on) {
+        Log("Input: the climb on the left stick over after %.1f s: the stick pushed forward %.1f s of it; the game's Throttle seen at most %.2f%s",
+            static_cast<double>(now - c.since) / 1000.0, static_cast<double>(c.pushedFor), static_cast<double>(c.most),
+            c.mostRead ? "" : " (its input never read)");
+        c.on = false;
+    }
+    if (!c.on)
+        return;
+    const float dt = static_cast<float>(now - c.lastAt) / 1000.0f;
+    c.lastAt = now;
+    const bool pushed = mo.player && gameY > 0.0f;
+    if (pushed)
+        c.pushedFor += dt;
+    if (g_throttleRead) {
+        c.mostRead = true;
+        c.most = std::fmax(c.most, g_throttleSeen);
+    }
+    if (!c.seenSaid && pushed && g_throttleRead && g_throttleSeen > 0.1f) {
+        c.seenSaid = true;
+        Log("Input: the climb: the game's Throttle %.2f with the left stick %.2f forward (%s): the stick reaches the climb", static_cast<double>(g_throttleSeen),
+            static_cast<double>(mo.y), analog ? "through the pad's left stick" : "through W");
+    } else if (!c.seenSaid && !c.notSeenSaid && c.pushedFor >= 0.5f) {
+        c.notSeenSaid = true;
+        Log("Input: the climb: the left stick pushed forward %.1f s and the game's Throttle %s (%s)", static_cast<double>(c.pushedFor),
+            g_throttleRead ? "still shows no push" : "not read", analog ? "the pad's left stick" : "W");
+    }
+}
 
 // Every read of the game's memory for the pose: guarded (camera::SafeRead), never the first 64 KB.
 struct PoseReader {
@@ -1552,7 +1693,7 @@ void NoteStance(const stance::State& s) {
 }
 
 void TapStance(int key) {
-    if (!key)
+    if (key != stance::kKeyX && key != stance::kKeyZ)  // (Left Ctrl is never pressed by a stance key: the stick's crouch-and-hold is the crouch mapping's)
         return;
     const Sender who("the right stick's stance");
     SendKey(key == stance::kKeyX ? kScanX : kScanZ, true);
@@ -1589,7 +1730,11 @@ void SayStanceEvents(const stance::Out& o) {
                 Log("Input: the right stick %s: already %s (%s), nothing pressed", GestureWords(e.a), stance::PoseName(e.b), source);
             break;
         case stance::Ev::kPress:
-            if (e.read)
+            if (e.a == stance::kKeyCtrl)  // (the stick's crouch-and-hold: its let-go is the stand)
+                Log("Input: Left Ctrl let go for %s (the right stick's crouch at a prompt on the game's crouch-and-hold: let go, the game stands the soldier; "
+                    "%s %s)",
+                    stance::PoseName(e.c), e.read ? "the game's pose" : "the game's pose not read, as the mod last put it:", stance::PoseName(e.b));
+            else if (e.read)
                 Log("Input: %s pressed for %s (the game's pose %s%s)", stance::KeyName(e.a), stance::PoseName(e.c), stance::PoseName(e.b),
                     e.d > 1 ? ", again" : "");
             else
@@ -1599,8 +1744,8 @@ void SayStanceEvents(const stance::Out& o) {
             Log("Input: the game took it: %s in %.2f s (%d press%s)", stance::PoseName(e.a), static_cast<double>(e.ms) / 1000.0, e.d, e.d == 1 ? "" : "es");
             break;
         case stance::Ev::kNotTaken:
-            Log("Input: %s for %s not taken by the game in %.1f s (it stays %s: no room, deep water, in the air, or a scripted lock?)%s", stance::KeyName(e.a),
-                stance::PoseName(e.c), stance::kTakeMs / 1000.0, stance::PoseName(e.b),
+            Log("Input: %s%s for %s not taken by the game in %.1f s (it stays %s: no room, deep water, in the air, or a scripted lock?)%s", stance::KeyName(e.a),
+                e.a == stance::kKeyCtrl ? "'s let-go" : "", stance::PoseName(e.c), stance::kTakeMs / 1000.0, stance::PoseName(e.b),
                 e.d == 2   ? ": given up (a scripted moment, the game turning the look itself: never pressed twice then)"
                 : e.d == 3 ? ": given up (a fist fight's prompt is up)"
                 : e.d == 4 ? ": given up (a cutscene's camera)"
@@ -1631,6 +1776,21 @@ void SayStanceEvents(const stance::Out& o) {
             break;
         case stance::Ev::kNoSoldier:
             Log("Input: the right stick %s: no soldier of the player's (a menu, a load, a death): nothing pressed", GestureWords(e.a));
+            break;
+        case stance::Ev::kClutch:
+            if (e.a)
+                Log("Input: the soldier crouched at the prompt %s on the game's crouch-and-hold (Left Ctrl, held %.1f s answers it): Left Ctrl held for the "
+                    "crouch from now, the prompt's hold the crouch itself (a flick up lets it go: the game stands the soldier; held down: Z, prone, then let go)",
+                    g_clutchPrompt.sid[0] ? g_clutchPrompt.sid : "(no name)", static_cast<double>(g_clutchPrompt.hold));
+            else
+                Log("Input: Left Ctrl let go after %.1f s (the right stick's crouch-and-hold): %s; the game's pose %s%s", static_cast<double>(e.ms) / 1000.0,
+                    e.b == 0   ? "a flick up (its let-go the stand)"
+                    : e.b == 1 ? "prone taken (Z with it down)"
+                    : e.b == 2 ? "the soldier no longer crouched by the game's own change (a sprint, a jump, a scripted pose)"
+                    : e.b == 3 ? "a new soldier"
+                    : e.b == 4 ? "no soldier (a death, a load)"
+                               : "the game's pose not read any more",
+                    stance::PoseName(e.c), e.read ? "" : " (as the mod last put it)");
             break;
         }
     }
@@ -1716,14 +1876,68 @@ void UpdateStance(XrVector2f stick, bool cutscene, bool turn) {
     f.turn = turn;
     f.fightGuard = qtefight::GuardOn(g_fightGuard, now);
     f.headHold = g_headCrouchDown;
+    // A prompt on the game's crouch-and-hold up (Uprising's CROUCH: Left Ctrl held 1.0 s): the soldier crouched there, the stick holds Left Ctrl for its
+    // crouch (the crouch mapping in Sync holds the key while stance::ClutchHeld).
+    pickups::UsePoint up;
+    g_clutchPromptUp = pickups::UseTarget(up) && usepoint::ClutchPrompt(up.action, up.kind, up.enabled, up.maxUses, up.uses);
+    if (g_clutchPromptUp)
+        g_clutchPrompt = up;
+    f.clutch = g_clutchPromptUp;
+    const bool clutchWas = stance::ClutchHeld(g_stanceState);
     const stance::Out o = stance::Step(g_stanceState, f);
-    if (o.release) {
+    if (o.release && (o.release == stance::kKeyX || o.release == stance::kKeyZ)) {
         const Sender who("the right stick's stance");
         SendKey(o.release == stance::kKeyX ? kScanX : kScanZ, false);
     }
     TapStance(o.press);
     if (o.heldUp)
         SayStanceHeldUp();
+    SayStanceEvents(o);
+    NoteStance(g_stanceState);
+    // The stick's crouch-and-hold's lines: the game's input showing Left Ctrl held (its Clutch, action 0x2A) 0.3 s on, once; the prompt it was taken at
+    // no longer the game's target (answered: used, or gone out of its reach), once.
+    if (stance::ClutchHeld(g_stanceState)) {
+        if (!clutchWas) {
+            g_clutchSeenSaid = g_clutchPromptSaid = false;
+            g_clutchEntity = g_clutchPromptUp ? g_clutchPrompt.entity : 0;
+        }
+        const ULONGLONG held = now - g_stanceState.clutchAt;
+        if (!g_clutchSeenSaid && held >= 300) {
+            g_clutchSeenSaid = true;
+            Log("Input: the game's input %s (its crouch-and-hold, action 0x2A) %.1f s after the stick's Left Ctrl went down",
+                !g_clutchSeenRead ? "wasn't read: Left Ctrl not seen there or not" : g_clutchSeen ? "shows Left Ctrl held" : "does NOT show Left Ctrl held",
+                static_cast<double>(held) / 1000.0);
+        }
+        if (!g_clutchPromptSaid && g_clutchEntity && (!g_clutchPromptUp || g_clutchPrompt.entity != g_clutchEntity)) {
+            g_clutchPromptSaid = true;
+            pickups::UsePoint still;
+            const bool targeted = pickups::UseTarget(still) && still.entity == g_clutchEntity;
+            Log("Input: the prompt %s on the game's crouch-and-hold %s after Left Ctrl held %.1f s (the crouch goes on held: a flick up lets it go)",
+                g_clutchPrompt.sid[0] ? g_clutchPrompt.sid : "(no name)",
+                targeted ? "used up" : "no longer the game's target (answered, or left behind)", static_cast<double>(held) / 1000.0);
+        }
+    }
+}
+
+// The stick's crouch-and-hold kept while the controllers aren't read (stance::KeepClutch: bf3 in front, the VR session able to come back; Sync's
+// frames out of focus and LetGo, after their ReleaseAll): its own ends still watched on the game's reads (stance::Watch: no soldier 0.25 s on, another
+// soldier, the game's own change of pose, the pose unread 1.5 s), so a death, a load or the level left for the menu with the headset off lets it go
+// (its key with the next ReleaseAll, kept no more). Nothing while it isn't held.
+void WatchClutch() {
+    if (!stance::ClutchHeld(g_stanceState))
+        return;
+    stance::Frame f;
+    f.now = GetTickCount64();
+    f.read = StanceRead(g_pose);  // (WatchPose's, every frame the headset on or not)
+    f.soldier = g_pose.soldier;
+    f.noSoldier = g_poseProved == PoseProved::kYes && !g_pose.soldier;
+    f.serial = god::SoldierSerial();
+    f.headHold = g_headCrouchDown;
+    const stance::Out o = stance::Watch(g_stanceState, f);
+    if (o.release == stance::kKeyX || o.release == stance::kKeyZ) {  // (none after a ReleaseAll; never a key left down)
+        const Sender who("the right stick's stance");
+        SendKey(o.release == stance::kKeyX ? kScanX : kScanZ, false);
+    }
     SayStanceEvents(o);
     NoteStance(g_stanceState);
 }
@@ -1759,6 +1973,9 @@ qte::Owner g_qteOwner;
 qte::FightLive g_qteFightRun;
 qte::KeyAge g_qteKeyAge;  // (how long a key has been awaited in play: the gun kept in the hand 10 s of it at most)
 std::atomic<bool> g_qteOwnsNow[2] = {}, g_qteKeyInPlayNow{false}, g_qteFightNow{false};
+// Any quick-time trigger live, a key awaited however long (in play or in a scripted moment), a fight's prompt or run, or a frame the fights couldn't be
+// read (QteAnyLive): the grip's tap of the use key waits (usepoint.h's TapBar::kQuickTime; the review of 01a5132, finding 7).
+std::atomic<bool> g_qteAnyLiveNow{false};
 bool g_qteFightOutsideSaid = false;  // (a fight run outside a scripted moment: said once a fight)
 // The keys QteKeys holds down, each bit's (E, F, Space, Z, Left Ctrl) as the mod's key it went down as (0 none) till it's let go: F and Z always,
 // E, Space and Left Ctrl when their key wasn't their mapping's own (QteMerged).
@@ -1936,6 +2153,8 @@ void QteOwnStep(const qte::In& in, const qte::Out& o, const qtewatch::Frame* awa
             static_cast<double>(qte::kKeyKeepsGunMost) / 1000.0);
     g_qteKeyInPlayNow.store(keepsGun, std::memory_order_relaxed);
     g_qteFightNow.store(fight, std::memory_order_relaxed);
+    g_qteAnyLiveNow.store(fight || (awaited && (awaited->live > 0 || awaited->await || awaited->barred || awaited->prompt || awaited->unknown)),
+                          std::memory_order_relaxed);
 }
 
 // Sync's, with the game in front, each frame before the buttons: the keys and buttons to be down (qte::Key bits).
@@ -1973,6 +2192,12 @@ unsigned QteStep() {
         // never awaited.
         const qtewatch::Frame awaited =
             qtewatch::Update(in.cutscene || (in.turn && !in.turnArmed), g_qteFight.load(std::memory_order_relaxed), barred);
+        // (Not the grips': a climb on the stick for Sync's left stick, the game's Throttle and Left Ctrl as its input shows them for the lines.)
+        g_climbNow = awaited.climb != 0;
+        g_throttleSeen = awaited.throttle;
+        g_throttleRead = awaited.throttleRead;
+        g_clutchSeen = awaited.clutchSeen;
+        g_clutchSeenRead = awaited.inputRead;  // (read with the trigger list or without: none yet at Uprising's CROUCH)
         // (A frame the fights couldn't be read: the guard left as it was, a prompt may be up; it lapses by itself 0.25 s on.)
         qtefight::GuardFrame(g_fightGuard, awaited.unknown, awaited.prompt, awaited.answer, in.nowMs);
         // (A fight's prompt is a quick-time action's proper; elsewhere those of its keys a quick-time action proper awaits, a fight's triggers live beside
@@ -1993,9 +2218,16 @@ unsigned QteStep() {
         in.unknown = awaited.unknown;
         in.gates = awaited.gates;  // (a prompt's tap kept over a frame read unclearly only with no other action's gate open: qte.h)
         in.quick = awaited.quick;  // (a single's keys a grip squeezed already may press in a scripted moment: its quick-time actions', not play's own)
-        // (One owner per squeeze: in play a hand holding something never answers, its squeeze the hands'. Their last frame's word.)
+        // (One owner per squeeze: in play a hand holding something never answers, its squeeze the hands'; a hand holding nothing at all may answer E there
+        // with a grip held from before, qte.h's HeldMay. Their last frame's word.)
         in.holds[0] = hands::HoldsSomething(0);
         in.holds[1] = hands::HoldsSomething(1);
+        in.empty[0] = hands::HandEmpty(0);
+        in.empty[1] = hands::HandEmpty(1);
+        // (A grip held from before presses E in play for 10 s of E awaited in play at most, as the gun is kept in the hand: an InteractDrag left live in
+        // free play never has it pressing E on and on, the game's E using whatever it targets: the review of babecfd, finding 5.)
+        static qte::KeyAge s_heldEAge;
+        in.heldYoung = qte::KeyKeepsGun(s_heldEAge, (in.await & qte::kKeyE) != 0 && qte::InPlay(in), in.nowMs);
         // (The test's grip: squeezed from 0.3 s after a key is awaited, a fight's next prompt with no frame between too, let go 0.2 s before the test's end;
         // "qtetest 600 held": squeezed the whole test, from 0.3 s on.)
         const bool testSqueezed = qte::TestSqueezed(g_qteTestGrip, awaited.await, in.nowMs, g_qteTestUntil.load(std::memory_order_relaxed));
@@ -2012,6 +2244,8 @@ unsigned QteStep() {
         return o.keys;
     }
     qtefight::SetGuard(g_fightGuard, false, 0, in.nowMs);  // (no fights read: nothing held up)
+    g_climbNow = false;  // (the live triggers aren't read but by version 2: no climb known, the stick turned as ever)
+    g_throttleRead = g_clutchSeenRead = false;
     g_qteProper = qte::kKeysV1;  // (version 1 holds every quick-time key: the quick-time actions' own)
     if (g_qte2.on || g_qte2.live || g_qte2.owed)  // (switched away from version 2: its press ended, and what it knew of the grips forgotten)
         QteSay2(qte::Stop2(g_qte2, in.nowMs, qte::End::kOff), false);
@@ -2065,7 +2299,8 @@ void QteAlone() {
 }
 
 // keepFire: the fire button left as it is, for a film round's trigger with nobody in the headset (FireAlone works it then). keepX: X's
-// press, R and the D-pad's right left as they are, for a test round's D-pad press then (Sync works them).
+// press, R and the D-pad's right left as they are, for a test round's D-pad press then (Sync works them). keepCrouch: the crouch mapping's key left
+// down, and the stick's crouch-and-hold kept (stance::LetGo's keepClutch): with bf3 in front only (never a key held into another window).
 void ReleaseAll(bool keepCrouch = false, bool keepFire = false, bool keepX = false) {
     // A pick keeps its time with the game in front (the headset off, this runs every frame: the grenade launcher's way back, a frame long, was never taken).
     if (g_selectScan && (!GameHasFocus() || GetTickCount64() >= g_selectUntil)) {
@@ -2076,11 +2311,18 @@ void ReleaseAll(bool keepCrouch = false, bool keepFire = false, bool keepX = fal
         SendKey(g_m320Key, false);
         g_m320Key = 0;
     }
-    if (const int key = stance::LetGo(g_stanceState)) {  // (the stick's key let go, its gestures and any change under way dropped)
+    const bool clutchWas = stance::ClutchHeld(g_stanceState);
+    if (const int key = stance::LetGo(g_stanceState, keepCrouch)) {  // (the stick's key let go, its gestures and any change under way dropped)
         const Sender who("the right stick's stance");
-        SendKey(key == stance::kKeyX ? kScanX : kScanZ, false);
+        if (key == stance::kKeyX || key == stance::kKeyZ)
+            SendKey(key == stance::kKeyX ? kScanX : kScanZ, false);
     }
+    if (clutchWas && !stance::ClutchHeld(g_stanceState))  // (kept with bf3 in front unless the session is lost for good: stance::KeepClutch)
+        Log("Input: Left Ctrl let go (the right stick's crouch-and-hold): %s; the game stands the soldier when it next reads its keys",
+            GameHasFocus() ? "the VR session is lost for good (SteamVR closed or crashed, the headset's link gone): nothing would let it go after this"
+                           : "bf3 not in front");
     g_useSince = 0;
+    g_useTapUntil = 0;  // (a prompt's E for a hand's use: over with everything else, never pressed again as the game comes back)
     // A quick-time event's press (qte.h): over with everything else (its mapped ones go with the mappings below; with keepFire, a film's, none is down).
     const bool qteWas = (g_qteMapKeys & qte::kKeyLeftMouse) != 0;  // (the fire button down is its own then, not a film's: let go whatever keepFire says)
     g_qteMapKeys = 0;
@@ -2091,6 +2333,7 @@ void ReleaseAll(bool keepCrouch = false, bool keepFire = false, bool keepX = fal
         // (Nothing awaited as far as the hands know till the next step reads it again; a squeeze the event owned stays its own till it's let go.)
         g_qteKeyInPlayNow.store(false, std::memory_order_relaxed);
         g_qteFightNow.store(false, std::memory_order_relaxed);
+        g_qteAnyLiveNow.store(false, std::memory_order_relaxed);
         g_qteFightRun = qte::FightLive{};
         for (int h = 0; h < 2; ++h)
             g_qteOwnsNow[h].store(g_qteOwner.owns[h], std::memory_order_relaxed);
@@ -2351,26 +2594,25 @@ XrVector2f Stick(XrSession session, XrAction action) {
 // The left stick's walk for a frame. The game walks along its own facing, which follows the gun, so the stick is turned by the head's angle from it
 // (mx, my: the stick so turned); past its dead zone it's the pad stick's walk (x, y). The player's own stick wins; left alone, it may walk the soldier
 // under the head (headmove.h), which is told whether it moved. Sync's, with the game's window in front or behind another (the game reading its pad
-// in the background: pad::GlobalInputOn).
+// in the background: pad::GlobalInputOn). In a climb on the stick (the game reads its Throttle: QteStep's g_climbNow) its own forward goes in
+// unturned, whatever way the head looks, and the head walks nothing (inputrules::GameMove: in play bit for bit the code it replaced; mo, for the
+// climb's lines).
 struct Walk {
     float mx = 0.0f, my = 0.0f, x = 0.0f, y = 0.0f;
+    inputrules::MoveOut mo;
 };
 Walk WalkStick(XrSession session) {
     XrVector2f move = Stick(session, g_move);
     if (mountseat::Quiet(mountgun::kWalk))
         move = {0.0f, 0.0f};  // (in a gun's seat the left stick and W/A/S/D are the seat's throttle and yaw: nothing, and nothing walked under the head)
-    const float c = std::cos(g_moveTurn), s = std::sin(g_moveTurn);
     Walk w;
-    w.mx = move.x * c - move.y * s;
-    w.my = move.x * s + move.y * c;
-    const float length = std::sqrt(w.mx * w.mx + w.my * w.my);
-    constexpr float kDeadZone = 0.15f;
-    const float scale = length > kDeadZone ? (length - kDeadZone) / (1.0f - kDeadZone) / length : 0.0f;
-    const bool playerStick = length > kDeadZone;
-    headmove::NoteStick(playerStick);
-    w.x = w.mx * scale;
-    w.y = w.my * scale;
-    if (float followX = 0.0f, followY = 0.0f; !playerStick && headmove::FollowStick(followX, followY) && !mountseat::Quiet(mountgun::kWalk))
+    w.mo = inputrules::GameMove(move.x, move.y, g_moveTurn, g_climbNow);
+    w.mx = w.mo.x;
+    w.my = w.mo.y;
+    headmove::NoteStick(w.mo.stickBusy);
+    w.x = w.mo.gameX;
+    w.y = w.mo.gameY;
+    if (float followX = 0.0f, followY = 0.0f; w.mo.followMay && headmove::FollowStick(followX, followY) && !mountseat::Quiet(mountgun::kWalk))
         w.x = followX, w.y = followY;
     return w;
 }
@@ -2851,7 +3093,23 @@ void NoteReachPath(int side, double t) {
 
 namespace input {
 
-bool TapPromptKey(int action) {
+bool TapPromptKey(int action, const char* why) {
+    // (The interact key's: the use button's own E (Y's: the player's key for use) held kUseTapMs through its mapping, the next Sync; not while it's down
+    // already, the player's own press the game's then. A press prompt takes the press, as from Y.)
+    constexpr ULONGLONG kUseTapMs = 200;
+    if (!why || !*why)
+        why = "the game's own use isn't as read";
+    if (action == pickups::kUseInteract) {
+        if (!GameHasFocus())
+            return false;
+        for (const Mapping& m : g_buttons)
+            if (m.action == &g_use && m.down)
+                return false;
+        g_useTapUntil = GetTickCount64() + kUseTapMs;
+        g_useTapByClick = false;
+        Log("Input: E held %llu ms for the prompt on the interact key (a hand's use of it: %s)", static_cast<unsigned long long>(kUseTapMs), why);
+        return true;
+    }
     // (With no gun in either hand only: R with one is its reload. Held kPromptTapMs, as a slot's pick key: a tap of a frame or two through the game's
     // keyboard read didn't always take, and XButton lets go of any other R at once while nothing is in the hands.)
     constexpr ULONGLONG kPromptTapMs = 300;
@@ -2860,8 +3118,37 @@ bool TapPromptKey(int action) {
     PressR(true);
     g_rForPrompt = true;
     g_rUntil = GetTickCount64() + kPromptTapMs;  // (let go by XButton's own, at its end)
-    Log("Input: R held %llu ms for the prompt on the reload key (a hand's use of it: the game's own use isn't as read)",
-        static_cast<unsigned long long>(kPromptTapMs));
+    Log("Input: R held %llu ms for the prompt on the reload key (a hand's use of it: %s)", static_cast<unsigned long long>(kPromptTapMs), why);
+    return true;
+}
+
+bool TapInteract(const char* why, const char** whyNot, char* key, size_t keySize) {
+    // (The player's own key for use, as Y presses it: the use button's mapping held inputrules::kUseTapMs at the next Sync, its press the game's to
+    // read as any of Y's; inputrules::UseTapRefused's checks first.)
+    const ULONGLONG now = GetTickCount64();
+    const keybind::Out k = KeyNow(kScanE);
+    char name[24] = "E";
+    if (k.dik)
+        keybind::KeyName(k.dik, name, sizeof(name));
+    if (key && keySize)
+        strncpy_s(key, keySize, name, _TRUNCATE);
+    inputrules::UseTapIn in;
+    in.front = GameHasFocus();
+    in.seated = mountseat::Seated();
+    in.haveKey = k.dik != 0;
+    for (const Mapping& m : g_buttons)
+        if (m.action == &g_use && m.down)
+            in.useDown = true;
+    in.nowMs = now;
+    in.tapUntilMs = g_useTapUntil;
+    const inputrules::UseTapNo no = inputrules::UseTapRefused(in);
+    if (whyNot)
+        *whyNot = inputrules::UseTapWord(no);
+    if (no != inputrules::UseTapNo::kNone)
+        return false;
+    g_useTapUntil = now + inputrules::kUseTapMs;
+    g_useTapByClick = true;
+    Log("Input: the use key (%s) held %llu ms for %s", name, static_cast<unsigned long long>(inputrules::kUseTapMs), why && *why ? why : "a free hand's click");
     return true;
 }
 
@@ -2987,7 +3274,7 @@ void HeadMoveAlone() {
     for (Mapping& m : g_buttons) {
         if (m.action != &g_crouch)
             continue;
-        const bool want = !crouchQuiet && headmove::CrouchWanted() && headmove::TestOn();
+        const bool want = !crouchQuiet && ((headmove::CrouchWanted() && headmove::TestOn()) || stance::ClutchHeld(g_stanceState));
         if (want != m.down) {
             Press(m, want);
             m.down = want;
@@ -3301,6 +3588,7 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
     g_aimTracked = false;
     const bool standingInBefore = g_standingIn;  // (the stand-in held the gun last frame: StandIn comes after Sync, in the frame's build; a film's pulls, below)
     KeepButtonsUp();  // (a release the game never saw: a lone one at a new soldier and as bf3 comes back to the front)
+    KeepKeysUp();     // (a key's release Windows refused: sent again alone once a second till it goes)
     FilmPullStep();  // (weapon.txt "filmtrigger": given as a film round's, below)
     BuzzCount();     // (the pulses' line once a second, whether or not one comes)
     const double seconds = static_cast<double>(time) * 1e-9;  // (the controllers' tracking record's clock)
@@ -3320,7 +3608,10 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
     XrActionsSyncInfo sync{XR_TYPE_ACTIONS_SYNC_INFO};
     sync.countActiveActionSets = 1;
     sync.activeActionSets = &active;
-    if (xrSyncActions(session, &sync) != XR_SUCCESS) {  // also XR_SESSION_NOT_FOCUSED
+    if (const XrResult synced = xrSyncActions(session, &sync); synced != XR_SUCCESS) {  // also XR_SESSION_NOT_FOCUSED
+        // (XR_ERROR_SESSION_LOST or XR_ERROR_INSTANCE_LOST with no loss event, SteamVR crashed or the link gone: lost for good all the same, nothing
+        // kept down from here: inputrules::SessionLoss.)
+        inputrules::NoteResult(g_xrLoss, static_cast<int>(synced));
         g_focused = false;  // (no buzz meanwhile)
         // (Nobody in the headset, as in every film: the buttons below never run, so a film round's trigger works the fire button here.)
         const bool fireAlone =
@@ -3332,7 +3623,12 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
         if (inputrules::XHoldDrops(testX, g_xDown, false))
             DropTestX();
         const bool scriptX = g_standIn.load(std::memory_order_relaxed) && GameHasFocus() && (hands::ScriptEject() || testX.down || g_scriptX);
-        ReleaseAll(g_standIn.load(std::memory_order_relaxed) && GameHasFocus(), fireAlone, scriptX && g_scriptX);
+        // (The crouch kept with bf3 in front: the stand-in's head crouch, and the stick's crouch-and-hold at a prompt on it, which let go would stand the
+        // soldier with the headset off a moment: stance::KeepClutch, its own ends still watched, WatchClutch; never once a result said the session is
+        // lost for good.)
+        ReleaseAll((g_standIn.load(std::memory_order_relaxed) && GameHasFocus()) || stance::KeepClutch(g_stanceState, GameHasFocus(), g_xrLoss.lost),
+                   fireAlone, scriptX && g_scriptX);
+        WatchClutch();
         g_handTracked[0] = g_handTracked[1] = false;  // not seen this frame (the stand-in may hold the gun)
         g_squeezeRead[0] = g_squeezeRead[1] = false;  // nor either grip read: free hands take nothing for a let-go meanwhile
         g_standingIn = false;
@@ -3384,7 +3680,8 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
         const bool pad = profile && xrprofiles::TurnsOnPad(name);
         if (pad && !g_turnOnPad)
             Log("Controllers: the right trackpad turns, crouches and stands only clicked at its edges (a thumb resting on it does nothing); clicked in "
-                "its middle it jumps, held there 1.5 s it recenters");
+                "its middle it jumps, held there %.0f s it recenters",
+                inputrules::kRecenterHoldMs / 1000.0);
         g_turnOnPad = pad;
     }
 
@@ -3473,50 +3770,51 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
         get.action = g_thumbTouch;
         XrActionStateBoolean thumb{XR_TYPE_ACTION_STATE_BOOLEAN};
         g_leftThumb = XR_SUCCEEDED(xrGetActionStateBoolean(session, &get, &thumb)) && thumb.isActive && thumb.currentState;
-        // Recentering by the right stick's click, held: once a hold, whether or not BF3 has focus.
+        // The right stick's click, whether or not BF3 has focus: held, a recenter once a hold; a fresh click with the soldier standing and the stick
+        // still at its middle, a jump the moment it goes down; crouched or prone, or in a cutscene's camera, as a quick click is let go
+        // (inputrules::StepClick). The stick judged by this frame's push, read here (a turning trackpad's place only while it's clicked away from its
+        // middle: xrprofiles::PadTurn), and the frames' before; the stance as the last frame left it (the game's pose as read).
         get.action = g_recenter;
         XrActionStateBoolean click{XR_TYPE_ACTION_STATE_BOOLEAN};
         const bool held =
             XR_SUCCEEDED(xrGetActionStateBoolean(session, &get, &click)) && click.isActive && click.currentState;
         g_rightClickNow = held;
         const ULONGLONG now = GetTickCount64();
-        // (On a turning trackpad only a click held in its middle: one held at its edge turns, and never recenters. A stick's, every one, as ever.)
-        const bool holding = xrprofiles::HeldForRecenter(held, g_turnOnPad, g_rightStickLength, kJumpStickMost);
-        if (holding)
-            g_recenterHeldAt = now;
-        if (!holding && now - g_recenterHeldAt > kRecenterSlip) {
-            g_recenterSince = 0;
-            g_recenterDone = false;
-        } else if (holding && !g_recenterSince) {
-            g_recenterSince = now;
-        } else if (holding && g_recenterSince && !g_recenterDone && now - g_recenterSince >= kRecenterHold) {
-            g_recenterDone = true;
-            g_recenterWanted.store(true, std::memory_order_relaxed);
-            Log("Input: the right stick's click held %.1f s: the view recentered", kRecenterHold / 1000.0);
-        }
-        // ... a short click of it: a jump.
         {
-            static ULONGLONG s_clickAt = 0, s_letGoAt = 0;
-            static float s_clickMost = 0.0f;
-            static bool s_wasHeld = false, s_jumpWaiting = false;
-            if (held && !s_wasHeld) {
-                s_clickAt = now;
-                s_clickMost = g_rightStickLength;
-                s_jumpWaiting = false;
-            } else if (held) {
-                s_clickMost = std::fmax(s_clickMost, g_rightStickLength);
-            } else if (s_wasHeld) {
-                s_letGoAt = now;
-                s_jumpWaiting = now - s_clickAt < kJumpClick && s_clickMost < kJumpStickMost && !g_recenterDone;
-                if (now - s_clickAt < kJumpClick && s_clickMost >= kJumpStickMost)
-                    Log("Input: the right stick clicked while pushed %.0f%% over: no jump", s_clickMost * 100.0f);
+            XrVector2f turnNow = Stick(session, g_turn);
+            if (g_turnOnPad) {
+                const xrprofiles::Pad pad = xrprofiles::PadTurn(turnNow.x, turnNow.y, held, kJumpStickMost);
+                turnNow = {pad.x, pad.y};
             }
-            if (s_jumpWaiting && !held && now - s_letGoAt >= kJumpSettle) {
-                s_jumpWaiting = false;
-                g_stickJumpUntil = now + kJumpPress;
-                Log("Input: the right stick clicked: a jump");
+            inputrules::ClickIn in;
+            in.nowMs = now;
+            in.held = held;
+            in.push = std::sqrt(turnNow.x * turnNow.x + turnNow.y * turnNow.y);
+            // (On a turning trackpad only a click held in its middle counts towards the recenter: one held at its edge turns. A stick's, every one.)
+            in.forRecenter = xrprofiles::HeldForRecenter(held, g_turnOnPad, in.push, kJumpStickMost);
+            in.cutscene = g_qteCutscene.load(std::memory_order_relaxed);
+            in.standing = stance::Standing(g_stanceState, StanceRead(g_pose), now);
+            in.frameMs = g_clickFrameAt && time > g_clickFrameAt ? static_cast<float>(static_cast<double>(time - g_clickFrameAt) / 1e6) : 0.0f;
+            g_clickFrameAt = time;
+            const inputrules::ClickOut out = inputrules::StepClick(g_click, in);
+            if (out.recenter) {
+                g_recenterWanted.store(true, std::memory_order_relaxed);
+                Log("Input: the right stick's click held %.1f s: the view recentered", inputrules::kRecenterHoldMs / 1000.0);
             }
-            s_wasHeld = held;
+            if (out.jump) {
+                g_stickJumpUntil = now + inputrules::kJumpPressMs;
+                if (out.late == inputrules::ClickWhy::kNone && !out.afterMs)
+                    Log("Input: the right stick clicked: a jump");
+                else if (out.late == inputrules::ClickWhy::kNone)
+                    Log("Input: the right stick clicked: a jump, %llu ms on (the stick was moving as the click went down, still again now)", out.afterMs);
+                else
+                    Log("Input: the right stick clicked: a jump as it was let go, %llu ms after the press (%s: held, it recenters with no jump)", out.afterMs,
+                        out.late == inputrules::ClickWhy::kNotStanding ? "crouched or prone: the game's jump stands the soldier up"
+                        : out.late == inputrules::ClickWhy::kCutscene  ? "a cutscene's camera"
+                                                                       : "the stick moving as the click went down");
+            } else if (out.no == inputrules::ClickNo::kPushed) {
+                Log("Input: the right stick clicked while pushed %.0f%% over (half or more: a crouch, prone or a turn): no jump", out.push * 100.0f);
+            }
         }
         get.action = g_ads;  // the left trigger
         XrActionStateFloat trigger{XR_TYPE_ACTION_STATE_FLOAT};
@@ -3653,9 +3951,24 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
             g_sprintDownNow = down;  // (the stance's belief: the game stands the soldier only for a sprint with the stick forward, stance.h)
         // B crouches no more (the user, 2026-11-05: the right stick does, UpdateStance); a real crouch still holds the game's crouch-and-hold (Left Ctrl,
         // headmove.h), begun only from standing (not over the stick's: a bow when prone would bring the soldier up to a crouch) and only while the stick asks
-        // for nothing (with it down the game takes no X); once held, held on whatever the game's pose shows (it's this key's own crouch).
-        if (m.action == &g_crouch)
-            down = !seated && headmove::CrouchWanted() && (m.down ? stance::HeadMayHold(g_stanceState) : stance::HeadMayStart(g_stanceState));
+        // for nothing (with it down the game takes no X); once held, held on whatever the game's pose shows (it's this key's own crouch). The stick's own
+        // crouch holds it too at a prompt on it (stance::ClutchHeld: Uprising's CROUCH, held 1.0 s); the head's begins only 0.1 s after that let go (a new
+        // press the game sees, not the stick's key carried on). In a gun's seat neither (Left Ctrl is the seat's: mountgun::Quiet, held up as above).
+        bool clutchKey = false;
+        if (m.action == &g_crouch) {
+            clutchKey = !seated && stance::ClutchHeld(g_stanceState);
+            const ULONGLONG at = GetTickCount64();
+            // (Held on only if the head's own key was down last frame: the mapping's key as last left, m.down, which everything let go lets go too
+            // (ReleaseAll), and not the stick's. Picked by g_headCrouchDown, which only this loop writes, a let-go left it down: the controllers back
+            // with the head still low, a soldier the game had laid prone meanwhile was brought up to a crouch at once (the recheck of 76a4ba2).)
+            const bool headWas = m.down && !g_crouchForClutch;
+            if (!clutchKey && g_crouchForClutch)
+                g_clutchUpAt = at;
+            g_crouchForClutch = clutchKey;
+            const bool head = !seated && headmove::CrouchWanted() && (headWas ? stance::HeadMayHold(g_stanceState)
+                                                                              : stance::HeadMayStart(g_stanceState) && at - g_clutchUpAt >= 100);
+            down = head || clutchKey;
+        }
         if (m.action == &g_jump && !seated && GetTickCount64() < g_stickJumpUntil)
             down = true;  // (the right stick's short click)
         if (m.action == &g_jump)
@@ -3701,19 +4014,26 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
                 Pick(stinger ? 1 : launcher ? 5 : 0, "Y held: ");
             }
         }
+        // (A hand's use of a prompt on the interact key where the game's own use isn't as read: the use button's own E held a moment, the player's key
+        // for use: TapPromptKey. After Y held's rule above, which never sees it.)
+        const bool useTap = m.action == &g_use && GetTickCount64() < g_useTapUntil;
+        const char* const useWho = g_useTapByClick ? "a free hand's click (the grip as the use key)" : "a hand's use of a prompt";
+        if (useTap)
+            down = true;
         const bool qteDown = QteButton(m, qteMerged);
         if (qteDown)  // (past every rule of play above: the moment is the game's, and it's let go the frame the press ends)
             down = true;
         if (down != m.down) {
             const bool film = filmFire && m.action == &g_fire && !qteDown;
-            const Sender who(qteDown ? "the grips' quick-time press" : film ? "a film round's trigger" : MappingWho(m));
+            const Sender who(qteDown ? "the grips' quick-time press" : film ? "a film round's trigger" : useTap ? useWho : MappingWho(m));
             Press(m, down);
             m.down = down;
             if (film)
                 SayFilmFire(down);  // (as FireAlone says its own)
         }
         if (m.action == &g_crouch)
-            g_headCrouchDown = m.down;  // (the game's crouch-and-hold down: the stick's change waits for it to be let go, stance.h)
+            g_headCrouchDown = m.down && !clutchKey;  // (the head's crouch-and-hold down: the stick's change waits for it to be let go, stance.h; not the
+                                                      // stick's own, which stance.h keeps itself)
     }
 
     if (g_selectScan && GetTickCount64() >= g_selectUntil) {
@@ -3751,15 +4071,18 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
         g_scriptX = g_xDown;  // (the session out of focus mid-hold: its branch keeps X's state, as a test round's D-pad press)
 
     // The left stick walks where the head faces (user, 2026-10-30: not where the gun points), into the game as a controller's left stick (pad.cpp),
-    // or as W/A/S/D.
+    // or as W/A/S/D. In a climb on the stick (the game reads its Throttle: QteStep's g_climbNow) its own forward goes in unturned, and the head walks
+    // nothing (WalkStick: inputrules::GameMove).
     const Walk walk = WalkStick(session);
-    const float mx = walk.mx, my = walk.my, gameX = walk.x, gameY = walk.y;
+    const inputrules::MoveOut& mo = walk.mo;
+    const float gameX = walk.x, gameY = walk.y;
     // The keys when the game isn't reading the stick (pad.cpp); none with another window in front, which they'd
     // type into (any held one is let go).
     const bool focus = GameHasFocus();
     const bool analog = config::Get().analogMove && focus && pad::SetMove(gameX, gameY);
     const bool keys = focus && !analog;
-    bool want[4] = {keys && my > 0.5f, keys && my < -0.5f, keys && mx < -0.5f, keys && mx > 0.5f};
+    bool want[4] = {keys && mo.y > 0.5f, keys && mo.y < -0.5f, keys && mo.x < -0.5f, keys && mo.x > 0.5f};
+    NoteClimb(mo, gameY, analog, g_moveTurn);
     for (int i = 0; i < 4; ++i) {
         if (want[i] != g_moveKeys[i].down) {
             SendKey(g_moveKeys[i].scan, want[i]);
@@ -3775,7 +4098,6 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
         rightStick = {pad.x, pad.y};
     }
     g_stickTurn = rightStick.x;  // turned in UpdateTurn
-    g_rightStickLength = std::sqrt(rightStick.x * rightStick.x + rightStick.y * rightStick.y);  // (a click pushed over isn't a jump)
     // In a gun's seat the stick's down and up do nothing (the level locks the stance, and X is the seat's countermeasures): taken as a cutscene's, a change
     // under way given up, nothing pressed.
     const bool stanceQuiet = mountseat::Quiet(mountgun::kStance);
@@ -3783,8 +4105,29 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
                  g_qteTurn.load(std::memory_order_relaxed));
 }
 
+// The player's soldier on foot as this frame's pose read has it (input::OnFoot): 1 its object a ClientSoldierEntity (its pose read, or its vtable as read
+// with its physics or data not), 0 another object or not readable (a vehicle's or a gun's seat: "the player's soldier pointer isn't a
+// ClientSoldierEntity", Swordbreaker's truck at its climb-in, 2026-11-26 03:30:48), -1 not known (the pose's code not as read this run, not looked at yet,
+// no soldier: a menu, a load, a death).
+int OnFootOf() {
+    if (g_poseProved != PoseProved::kYes || !g_pose.soldier)
+        return -1;
+    if (g_pose.ok)
+        return 1;
+    switch (g_pose.miss) {
+    case poseread::Miss::kSoldierType: return 0;
+    case poseread::Miss::kNoSoldier: return -1;
+    default: return 1;
+    }
+}
+
 void WatchPose() {
     WatchPoseFrame();
+    g_onFootNow.store(OnFootOf(), std::memory_order_relaxed);
+}
+
+int OnFoot() {
+    return g_onFootNow.load(std::memory_order_relaxed);
 }
 
 void SetScripted(bool cutscene, bool turn, bool turnArmed) {
@@ -3803,6 +4146,14 @@ bool QteKeyInPlay() {
 
 bool QteFightLive() {
     return g_qteFightNow.load(std::memory_order_relaxed);
+}
+
+bool QteAnyLive() {
+    return g_qteAnyLiveNow.load(std::memory_order_relaxed);
+}
+
+bool InCutscene() {
+    return g_qteCutscene.load(std::memory_order_relaxed);
 }
 
 void SetQte(int version) {
@@ -3853,10 +4204,48 @@ void StartQteTest(float seconds, bool heldThroughout) {
         Log("QTE test: the left grip as let go for 0.3 s, then squeezed %.1f s (it presses only in a scripted moment)", static_cast<double>(held) / 1000.0);
 }
 
-void LetGo() {
-    ReleaseAll();
+void LetGo(bool lost) {
+    // (The stick's crouch-and-hold kept with bf3 in front while the session can come back: let go, the soldier stands. Never once it's lost for good:
+    // Sync never runs again, and Left Ctrl stayed down for the rest of the run, every key Ctrl's, and after bf3's end: stance::KeepClutch. Lost for
+    // good by its event (g_failed, the caller's lost) or by a call's result with none (xrSyncActions' here; xrWaitFrame's, xrBeginFrame's and, with
+    // the session stopped, xrPollEvent's in xr_runtime.cpp's lost). Kept, its own ends still watched: WatchClutch.)
+    ReleaseAll(stance::KeepClutch(g_stanceState, GameHasFocus(), lost || g_xrLoss.lost));
+    WatchClutch();
     g_focused = false;  // (Sync isn't running: no buzz)
     KeepButtonsUp();    // (as Sync would: its lone releases go on while it doesn't run)
+    KeepKeysUp();
+}
+
+void LetGoAtExit() {
+    // Every key and mouse button the mod has down for the game let go as bf3's process ends (dllmain.cpp's DLL_PROCESS_DETACH; no teardown otherwise)
+    // or crashes (dllmain.cpp's crash filter, before the crash is handed on: Windows' report and a kill run no DLL_PROCESS_DETACH; a kill's, the
+    // injector's once bf3 is gone): Windows keeps an injected key down after the process is gone, and the crouch mapping's Left Ctrl may be held for
+    // minutes (the stick's crouch-and-hold kept with the headset off). The keys from SendKey's own record (heldkeys.h: every key it sent down and not up,
+    // as it went, the player's own for its action: the mappings', the walking keys, reload, the picks, the grenade launcher's reload, the stick's crouch
+    // and prone, the quick-time keys; before, the crouch mapping's Left Ctrl and the stick's X or Z alone), each with its extended flag as it went down;
+    // each mouse button SendMouseButton has down or whose release Windows refused. Only what is down; plain SendInput (no lines, no guard, no record
+    // changed: the process is ending). From here nothing of the mod's goes down again (g_keysClosed: SendKey's and SendMouseButton's presses), so a
+    // crash's other threads, running on till the process ends, leave nothing pressed after it; KeysBack for a crash the game played on from.
+    g_keysClosed.store(true, std::memory_order_relaxed);
+    heldkeys::ForEachDown(g_keysDown, [](uint8_t dik) {
+        INPUT in{};
+        in.type = INPUT_KEYBOARD;
+        in.ki.wScan = keybind::ScanOf(dik);
+        in.ki.dwFlags = KEYEVENTF_SCANCODE | (keybind::Extended(dik) ? KEYEVENTF_EXTENDEDKEY : 0) | KEYEVENTF_KEYUP;
+        SendInput(1, &in, sizeof(in));
+    });
+    for (int b = 0; b < 2; ++b) {
+        if (!g_mouseDown[b] && !g_upRefused[b])
+            continue;
+        INPUT in{};
+        in.type = INPUT_MOUSE;
+        in.mi.dwFlags = b == 0 ? MOUSEEVENTF_LEFTUP : MOUSEEVENTF_RIGHTUP;
+        SendInput(1, &in, sizeof(in));
+    }
+}
+
+void KeysBack() {
+    g_keysClosed.store(false, std::memory_order_relaxed);
 }
 
 void StartTurnTest() {
@@ -4226,6 +4615,12 @@ void StartXHold(float seconds) {
 int StanceIndex() {
     const int pose = g_stanceState.pose;  // (the game's, read; else the mod's belief)
     return pose == stance::kProne ? 2 : pose == stance::kCrouch || headmove::CrouchWanted() ? 1 : 0;
+}
+
+int BodyPose() {
+    if (!g_pose.ok || g_pose.current != g_pose.target || g_pose.timer > 0.001f || g_pose.current < 0 || g_pose.current > 2)
+        return -1;
+    return g_pose.current;
 }
 
 float StanceEyeHeight() {
