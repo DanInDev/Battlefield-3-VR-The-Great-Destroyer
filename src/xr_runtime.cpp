@@ -3010,6 +3010,10 @@ void SetForceHeadless(bool on) {
                               : "frames handed to the headset again whenever it asks");
 }
 
+bool ForceHeadless() {
+    return g_forceHeadless.load(std::memory_order_relaxed);
+}
+
 void OnPresent(IDXGISwapChain* swap) {
     gputime::Stamp(gputime::kHudEnd);
     overlay::FinishFrame(swap);  // the HUD's done: the enemies' orange markers come off it

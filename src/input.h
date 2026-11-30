@@ -156,13 +156,20 @@ void SetTriggerTest(float pull);
 // A film round's trigger (build\freehands.txt "test N", hands.cpp's scripted hands) for a hand it moves (0 left, 1 right), each frame it
 // moves it: how far it's pulled (0-1). With nobody in the headset no buttons are read, so this alone then works the game's fire button, by
 // the rules a controller's pull goes by (the hand on the rifle's pistol grip fires it: hands::FireHand); a frame without it is that trigger
-// let go. Only with the stand-in on (weapon.txt "standin 1") and the game in front; with the headset's session focused it does nothing.
+// let go. Only with the stand-in on (weapon.txt "standin 1") and the game in front; with the headset's session focused (awake on its sensor, nobody
+// in it) only while the stand-in holds the gun with neither controller tracked and weapon.txt "forceheadless 1" on (inputrules::FilmPullFocusedOff):
+// the real triggers otherwise. Its real rounds only as asked for and into the ground (inputrules::FilmRoundRefused: the look written 45 degrees down).
 void SetFilmTrigger(int hand, float pull);
 // weapon.txt "filmtrigger 2 1 3": a film's pulls of a trigger (0 left, 1 right; the right by default), held 2 s each, 3 of them (1 by default),
 // 0.6 s let go between, given as SetFilmTrigger's each frame: the same fire button by the same rules (the trigger's stop at an empty magazine
-// included). Only with the stand-in's head looking 45 degrees down or more (real rounds); held off without it, dropped after 10 s of that or
-// once its pulls have begun; "filmtrigger 0" stops it. Each pull said.
+// included). Only with the stand-in on and the look the mod last wrote 45 degrees down or more (real rounds, what they follow:
+// inputrules::FilmPullHeldOff; the stand-in's gun sits above its head); held off without it, dropped after 10 s of that or once its pulls have
+// begun; "filmtrigger 0" stops it. Each pull said. With the session focused, only as SetFilmTrigger's (neither controller tracked, forceheadless 1).
 void StartFilmPull(float seconds, int hand, int pulls);
+// weapon.txt "xhold 2": a test's X held that long (0.05-30 s), X as read through the mod's own X-held path (its tap, its hold at 0.6 s: R, a prompt on
+// the reload key used, the game's reload; its let-go), only with the stand-in on, neither controller tracked and the game in front
+// (inputrules::StepXHold); cut short otherwise, let go with nothing tapped. "xhold 0" stops it; a read while it holds leaves its end as it was.
+void StartXHold(float seconds);
 void StandIn(const XrPosef& head);
 bool StandingIn();
 // The stand-in's left hand this frame (the left controller asleep too): a pose like HandPose(0)'s,

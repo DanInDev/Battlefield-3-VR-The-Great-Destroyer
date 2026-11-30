@@ -444,8 +444,11 @@ target_link_libraries(holstertest PRIVATE OpenXR::headers)  # pouch.h's XrPosef:
 # (XR_ERROR_SESSION_LOST, XR_ERROR_INSTANCE_LOST with no loss event), xrPollEvent's too (the session stopped); every key the mod has down let go as
 # bf3 ends or crashes (src/heldkeys.h: SendKey's record by the key that went, the crash filter's let-go and nothing pressed after it; a kill's the
 # injector's, the cleared file as it is, nothing of the record shared with it), and while bf3 runs a key's release Windows refused sent again alone
-# once a second till it goes (Task Manager replayed); hands.cpp's line for a prompt not a hand's whole; the lines that run them, word for word
-# (src\xr_runtime.cpp, src\input.cpp, src\dllmain.cpp, src\hands.cpp, src\heldkeys.h, injector\main.cpp: run from the project's folder).
+# once a second till it goes (Task Manager replayed); hands.cpp's line for a prompt not a hand's whole. The tests with nobody in the headset: weapon.txt
+# filmtrigger's rounds only with the look written 45 degrees down, a free hands round's by that and the head's guard both, a film's pulls with the
+# session focused only with neither controller tracked and forceheadless 1, weapon.txt xhold at 72 Hz and its let-go (a real X tap kept). The lines that
+# run them, word for word (src\xr_runtime.cpp, src\input.cpp, src\dllmain.cpp, src\hands.cpp, src\heldkeys.h, injector\main.cpp: run from the
+# project's folder).
 add_executable(inputrulestest tools/inputrulestest.cpp)
 target_compile_definitions(inputrulestest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 
@@ -585,6 +588,20 @@ target_compile_definitions(barestatetest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 # rig places the gloves the bare hands are on the held gun as the game has them on its own.
 add_executable(bareholdtest tools/bareholdtest.cpp src/handpose.cpp)
 target_compile_definitions(bareholdtest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+
+# The hands' stretch check (src/stretch.h, header only but for handpose.cpp, as hands.cpp runs it at every stage that makes a hand's bones: fit, blend,
+# mirror, solver, palette): the spread of known matrices and the quick bounds against it; every hand the mod has clean (handpose's poses, every fitted
+# table shipped, on skin, flipped, blended at every share); a blend of two hands a half turn apart found; heldtest 4's scripted glove as it was found, as
+# it is now (src/heldtest.h's LeverWrist) clean; the right
+# glove's bones by their own numbers; the arm's solve; a frame's findings and the line once a second; the time.
+add_executable(stretchtest tools/stretchtest.cpp src/handpose.cpp)
+target_compile_definitions(stretchtest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+
+# weapon.txt's words (src/weaponwords.h, header only, as skin.cpp's reader runs it) and the reader's chain read from src\skin.cpp (run from the project
+# folder): a word found only where it stands alone ("fxhold 1" has no "xhold": the review of 2026-11-25), every word's own line taken by its own handler
+# and none with two, the chain as it was shown taking "fxhold 1" for the test's X held; tools\weaponkeep.ps1 never carrying filmtrigger or xhold over.
+add_executable(weaponwordstest tools/weaponwordstest.cpp)
+target_compile_definitions(weaponwordstest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 
 # Blackburn's arms whole up to the shoulders on the bare arms' levels (src/barestate.h's parts, src/barehold.h's sleeve tables, src/armik.h's solver and
 # collar, header only, as skin.cpp's DrawBareSleeves and hands.cpp's PlaceBareForearms run them): the torso's and the strip's draws in both cuff states,

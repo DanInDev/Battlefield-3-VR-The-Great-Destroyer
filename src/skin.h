@@ -526,6 +526,10 @@ struct HostedPose {
 };
 void SetHosted(const HostedPose* list, int count);
 bool LyingHostOn();
+// weapon.txt "stretchcheck 1": the hands' stretch check (hands.cpp, stretch.h: a line a second at most naming the stage that made a stretched hand)
+// without the stand-in too; without the line it runs only while the stand-in holds the gun (weapon.txt standin 1 with the right controller not tracked:
+// input::StandingIn), so it costs real play nothing, a standin 1 left on with the controllers in hand included.
+bool StretchCheck();
 // The passes a hosted gun was drawn in since the last ask, by eye (none known, left, right), for the log.
 void TakeHostedPasses(uint32_t (&byEye)[3]);
 // A magazine held in either hand let go of: side 0 is DropHeldMagazine(velocityView) exactly (hand ignored); side 1 that hand now (its grip in the room,
