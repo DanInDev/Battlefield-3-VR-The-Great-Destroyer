@@ -14,7 +14,8 @@
 #   WkSame <path>                          $true if the file now is what WkBack wrote; $wkSaid says what it wrote.
 # The mod reads the first 1023 bytes only: the film's lines go first, so a file too long loses found lines, never the film's (said if it happens).
 $wkLatin = [Text.Encoding]::GetEncoding(28591)  # (a byte a character: read and written back unchanged)
-$wkOnce = @('burstnow', 'flashburst', 'refill', 'empty', 'rocketgame', 'turnby')
+# (filmtrigger and xhold act at every read with their line: a leftover one carried into each WkPut fired, or held X, again at every film write.)
+$wkOnce = @('burstnow', 'flashburst', 'refill', 'empty', 'rocketgame', 'turnby', 'filmtrigger', 'xhold')
 $wkHands = @('standin', 'forcehand', 'forceheadless', 'm320test', 'groundprobe', 'heldtest', 'rockettest')
 $wkFound = $null; $wkFoundLines = @(); $wkHandOver = $false; $wkBak = $null; $wkSet = @{}; $wkBackText = $null; $wkSaid = ''
 

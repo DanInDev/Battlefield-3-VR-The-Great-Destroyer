@@ -232,9 +232,10 @@ float g_goodLeft[12] = {};  // the left glove as last drawn with every number fi
 bool g_haveGoodLeft = false;
 
 // The stretch check (stretch.h) of every stage that makes a hand's bones, this frame: each stage's first finding by hand and kind (a place, the bones),
-// said once a second at most at the end of Update. Measured only: nothing drawn is changed. On only with the stand-in on (a test: weapon.txt standin 1)
-// or weapon.txt "stretchcheck 1" (g_stretchOn, each Update): real play pays nothing for it. g_leftPosed: the left glove's fingers posed this frame
-// (before that only its place means anything: the targets start zeroed each frame).
+// said once a second at most at the end of Update. Measured only: nothing drawn is changed. On only while the stand-in holds the gun (a test: weapon.txt
+// standin 1 with the right controller not tracked, input::StandingIn: a "standin 1" left on with the controllers in hand isn't enough, the review of
+// 2026-11-25) or with weapon.txt "stretchcheck 1" (g_stretchOn, each Update): real play pays nothing for it. g_leftPosed: the left glove's fingers posed
+// this frame (before that only its place means anything: the targets start zeroed each frame).
 stretch::Frame g_stretchFrame;
 stretch::Say g_stretchSay;
 bool g_stretchOn = false;
@@ -7187,7 +7188,7 @@ void Update(const XrPosef& head) {
     g_badStage = nullptr;
     g_badBone = -2;
     g_stretchFrame = stretch::Frame{};  // (this frame's stretch findings: said at the end)
-    g_stretchOn = input::StandInOn() || skin::StretchCheck();
+    g_stretchOn = input::StandingIn() || skin::StretchCheck();  // (StandIn runs before this Update in the frame's build: this frame's)
     g_leftPosed = false;
     g_kicked = 0;  // (nothing kicked yet this frame: AsHeld gives every pose as it is)
     ++g_updateSerial;

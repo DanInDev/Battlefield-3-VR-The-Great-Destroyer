@@ -109,6 +109,7 @@
 #include "scopeview.h"
 #include "views.h"
 #include "viewturn.h"
+#include "weaponwords.h"
 #include "window.h"
 
 namespace {
@@ -1353,9 +1354,11 @@ void ReadWeaponSelection() {
     //                        at an empty magazine too); real rounds, only with the stand-in on and the look written 45 degrees down or more (what the
     //                        rounds follow), the session focused or not; "filmtrigger 0" stops it
     //   "xhold 2"            a test: X held 2 s (0.05-30) through the mod's own X-held path, only with the stand-in on, neither controller tracked and the
-    //                        game in front (input.cpp); "xhold 0" stops it, nothing tapped; write it once and take it out (a read after it ends holds again)
-    //   "stretchcheck 1"     the hands' stretch check (hands.cpp, stretch.h: which stage made a stretched hand, a line a second at most) with the
-    //                        stand-in off too; without it, only with the stand-in on
+    //                        game in front (input.cpp); "xhold 0" stops it, nothing tapped; write it once and take it out (a read after it ends holds again);
+    //                        the word alone in its line ("fxhold" is another's)
+    //   "stretchcheck 1"     the hands' stretch check (hands.cpp, stretch.h: which stage made a stretched hand, a line a second at most) without the
+    //                        stand-in too (the word alone: on); without it, only while the stand-in holds the gun (standin 1, the right controller not
+    //                        tracked)
     //   "casings 0"          the spent casings where the game throws them (effects.cpp); "casings 1 0.45
     //                        1.3": out of the ejection port, all the way within 0.45 m of it, not at 1.3 m
     //   "flashquads 0"       the flash and smoke where the game has them (effects.cpp); "flashquads 1 0.6 2.2": at the gun in the
@@ -1464,8 +1467,9 @@ void ReadWeaponSelection() {
             line = next;
             continue;
         }
-        // A test's X held (input.cpp), early too: no other word is in it. Started by each read with the line in it, once the last has ended.
-        if (const char* xh = std::strstr(line, "xhold")) {
+        // A test's X held (input.cpp), early too, the word only where it stands alone (weaponwords::WordAt: it's inside "fxhold", the eye passes' word
+        // below, which it took before the review of 2026-11-25). Started by each read with the line in it, once the last has ended.
+        if (const char* xh = weaponwords::WordAt(line, "xhold")) {
             float seconds = 0.0f;
             sscanf_s(xh + 5, "%f", &seconds);
             input::StartXHold(seconds);
@@ -1961,7 +1965,8 @@ void ReadWeaponSelection() {
             line = next;
             continue;
         }
-        if (const char* sc = std::strstr(line, "stretchcheck")) {  // the hands' stretch check with the stand-in off too (hands.cpp): "stretchcheck 1"
+        if (const char* sc = std::strstr(line, "stretchcheck")) {  // the hands' stretch check without the stand-in too (hands.cpp): "stretchcheck 1"
+            stretchCheck = 1;  // (the word alone: on, as "stretchcheck 1")
             sscanf_s(sc + 12, "%d", &stretchCheck);
             line = next;
             continue;
@@ -2915,8 +2920,8 @@ void ReadWeaponSelection() {
                                                                                      : "drawn LESS_EQUAL with its depth written (the default)");
     }
     if (g_stretchCheck.exchange(stretchCheck != 0) != (stretchCheck != 0))
-        Log("Hands: the stretch check %s", stretchCheck ? "on with the stand-in off too (weapon.txt stretchcheck 1: a line a second at most when a hand is stretched)"
-                                                        : "only with the stand-in on (as without the line)");
+        Log("Hands: the stretch check %s", stretchCheck ? "on without the stand-in too (weapon.txt stretchcheck 1: a line a second at most when a hand is stretched)"
+                                                        : "only while the stand-in holds the gun (as without the line)");
     if (g_handleRuns.exchange(handleRuns) != handleRuns)
         Log("Held gun: a handle with no bone of its own (the Mk11's) %s", handleRuns >= 2 ? "drawn with the hand, its shaft out of the receiver behind it (handleruns 2)"
                                                                           : handleRuns == 1 ? "drawn with the hand, without its shaft (handleruns 1)"

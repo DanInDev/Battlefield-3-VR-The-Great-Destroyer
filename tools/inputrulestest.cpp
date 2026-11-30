@@ -23,12 +23,17 @@
 //   8  the time: each rule well under a microsecond a call
 //   9  weapon.txt filmtrigger's guard (FilmPullHeldOff): on the look written, what the rounds follow, not the stand-in's head (its gun 33.6 degrees above
 //      it: the proof check of 2026-11-25): the head 45 and 70 down (the look 11 and 36 down) refused, as the old guard by the head let them through, the
-//      AT4's sky shots (+50) refused, the look 45 down and lower taken; no look written, the stand-in off, a look not a number refused, each with its words
-//  10  a film's pulls with the session focused (FilmPullFocused): only given, with the stand-in on and holding the gun, the right controller's grip and
-//      aim both untracked and the game in front (one of the 64 ways); anyone holding the right controller: its trigger
+//      AT4's sky shots (+50) refused, the look 45 down and lower taken; no look written, the stand-in off, a look not a number refused, each with its words;
+//      9d a free hands round's real rounds (FilmRoundRefused, either session state): both guards, the head's and the look's: of the review's twelve heads
+//      and guns above them, rounds only where the look is 45 down too (none where filmtrigger's would be refused), and never where RoundFireRefused refused
+//  10  a film's pulls with the session focused (FilmPullFocused, FilmPullFocusedOff): only given, with the stand-in on and holding the gun, neither
+//      controller tracked (the right's grip and aim, the left's grip), weapon.txt forceheadless 1 and the game in front (one of the 256 ways), each other
+//      way with its words; anyone holding a controller: the right trigger's own
 //  11  weapon.txt xhold (StartXHold, StepXHold) at 72 Hz: X held from its first frame for its seconds, one press, said as it begins and ends; refused at
 //      its first frame (the stand-in off, a controller tracked, the game not in front); cut short mid-hold (a controller tracked, "xhold 0", the clock
-//      going back) with how long it held; a read while it holds leaves its end, one after it holds again; its seconds kept to 0.05-30
+//      going back) with how long it held; a read while it holds leaves its end, one after it holds again; its seconds kept to 0.05-30; 11f its let-go
+//      (XHoldDrops, with input.cpp's X tap modelled): a real X tap let go on the frame a refused hold is cut kept, a test's own hold cut short dropped
+//      with nothing tapped, a real X still down never dropped, a hold over before a frame took it never down
 // Usage: inputrulestest
 // The exit code is the number of failed checks.
 
@@ -877,7 +882,10 @@ void RowTime() {
         sink = sink + tracking::Word(p)[3];
     });
     time("FilmPullHeldOff", [&](int k) { sink = sink + (inputrules::FilmPullHeldOff(true, (k & 3) != 0, -0.01f * (k % 157)) != nullptr); });
-    time("FilmPullFocused", [&](int k) { sink = sink + inputrules::FilmPullFocused(k & 1, k & 2, k & 4, k & 8, k & 16, k & 32); });
+    time("FilmPullFocused", [&](int k) { sink = sink + inputrules::FilmPullFocused(k & 1, k & 2, k & 4, k & 8, k & 16, k & 32, k & 64, k & 128); });
+    time("FilmRoundRefused", [&](int k) {
+        sink = sink + (inputrules::FilmRoundRefused(true, (k & 1) != 0, -0.01f * (k % 157), true, (k & 2) != 0, -0.01f * (k % 131)) != nullptr);
+    });
     inputrules::XHold xh;
     time("StepXHold", [&](int k) {
         if (!xh.until)
@@ -920,25 +928,79 @@ void RowFilmLook() {
            "no look: %s; stand-in off: %s; NaN: %s", notWritten ? notWritten : "taken", off ? off : "taken", nan ? nan : "taken");
 }
 
+// ---- 9d: a free hands round's real rounds (FilmFireDown, either session state) ----
+void RowFilmRound() {
+    auto rad = [](float degrees) { return degrees * kPi / 180.0f; };
+    // The review's twelve (2026-11-25): the stand-in's head 45 to 70 degrees down, its gun 0, 20 and 33.6 degrees above it (the look the head's pitch plus
+    // that). The head's guard alone (RoundFireRefused) let all twelve fire; filmtrigger's (FilmPullHeldOff) refused seven.
+    const float heads[4] = {-45.0f, -50.0f, -60.0f, -70.0f}, above[3] = {0.0f, 20.0f, 33.6f};
+    int fired = 0, headLet = 0, wrongLook = 0, wrongHead = 0;
+    char list[512] = "";
+    for (float head : heads)
+        for (float up : above) {
+            const float look = head + up;
+            const bool fires = !inputrules::FilmRoundRefused(true, true, rad(head), true, true, rad(look));
+            fired += fires;
+            headLet += !inputrules::RoundFireRefused(true, true, rad(head));
+            wrongLook += fires && inputrules::FilmPullHeldOff(true, true, rad(look)) != nullptr;  // (rounds where filmtrigger's are refused)
+            wrongHead += fires && inputrules::RoundFireRefused(true, true, rad(head)) != nullptr;
+            const size_t n = std::strlen(list);
+            std::snprintf(list + n, sizeof(list) - n, "%s%.0f/%+.1f %s", n ? ", " : "", head, look, fires ? "fire" : "held");
+        }
+    // A head nearly level with the gun pointed down (the look 50 down): the head's guard still holds it (nothing fires that either refused before).
+    const char* level = inputrules::FilmRoundRefused(true, true, rad(-20.0f), true, true, rad(-50.0f));
+    const char* notAsked = inputrules::FilmRoundRefused(false, true, rad(-70.0f), true, true, rad(-70.0f));
+    const char* oneHand = inputrules::FilmRoundRefused(true, false, rad(-70.0f), true, true, rad(-70.0f));
+    const char* noLook = inputrules::FilmRoundRefused(true, true, rad(-70.0f), true, false, rad(-70.0f));
+    const char* nanLook = inputrules::FilmRoundRefused(true, true, rad(-70.0f), true, true, kNaN);
+    const char* standInOff = inputrules::FilmRoundRefused(true, true, rad(-70.0f), false, true, rad(-70.0f));
+    // (The self-test's round, test 1: no word, the left hand alone, the head 55 down: refused for the word first, its PASS line's.)
+    const char* selfTest = inputrules::FilmRoundRefused(false, false, rad(-55.0f), true, true, rad(-21.4f));
+    Report("9d", "a free hands round's real rounds: both guards, the head's and the look's; of the review's twelve only the five with the look 45 down fire",
+           fired == 5 && headLet == 12 && wrongLook == 0 && wrongHead == 0 && level && std::strstr(level, "head") && notAsked && std::strstr(notAsked, "fire 1") &&
+               oneHand && std::strstr(oneHand, "one hand") && noLook && std::strstr(noLook, "no look written") && nanLook && std::strstr(nanLook, "45 degrees") &&
+               standInOff && std::strstr(standInOff, "stand-in") && selfTest && std::strstr(selfTest, "fire 1"),
+           "%d of 12 fire (the head's guard alone: %d), %d where filmtrigger's are refused, %d where the head's guard refused: %s; a level head with the look 50 "
+           "down: %s; not asked: %s; one hand: %s; no look: %s; NaN: %s; the stand-in off: %s",
+           fired, headLet, wrongLook, wrongHead, list, level ? level : "fire", notAsked ? notAsked : "fire", oneHand ? oneHand : "fire", noLook ? noLook : "fire",
+           nanLook ? nanLook : "fire", standInOff ? standInOff : "fire");
+}
+
 // ---- 10: a film's pulls with the session focused ----
 void RowFilmFocused() {
-    int yes = 0, only = -1;
-    for (int k = 0; k < 64; ++k)
-        if (inputrules::FilmPullFocused(k & 1, k & 2, k & 4, k & 8, k & 16, k & 32)) {
+    int yes = 0, only = -1, disagree = 0;
+    for (int k = 0; k < 256; ++k) {
+        const bool given = k & 1, standIn = k & 2, holding = k & 4, rightGrip = k & 8, rightAim = k & 16, leftGrip = k & 32, headless = k & 64, front = k & 128;
+        const char* off = inputrules::FilmPullFocusedOff(given, standIn, holding, rightGrip, rightAim, leftGrip, headless, front);
+        const bool open = inputrules::FilmPullFocused(given, standIn, holding, rightGrip, rightAim, leftGrip, headless, front);
+        disagree += open != (off == nullptr);
+        if (open) {
             ++yes;
             only = k;
         }
-    // given, the stand-in on and holding, neither the grip (8) nor the aim (16) tracked, the game in front (32): 1 + 2 + 4 + 32.
-    const bool film = inputrules::FilmPullFocused(true, true, true, false, false, true);
-    const bool held = inputrules::FilmPullFocused(true, true, true, true, false, true);       // (someone holds the right controller, or its 0.5 s hold)
-    const bool aimOnly = inputrules::FilmPullFocused(true, true, true, false, true, true);    // (its aim seen alone)
-    const bool notIn = inputrules::FilmPullFocused(true, true, false, false, false, true);    // (the stand-in not holding: forcehand off and the like)
-    const bool away = inputrules::FilmPullFocused(true, true, true, false, false, false);     // (another window in front)
-    const bool none = inputrules::FilmPullFocused(false, true, true, false, false, true);     // (no pull given: the real triggers)
-    Report("10", "a film's pulls with the session focused: only the one way of the 64 (given, the stand-in on and holding, the right untracked, in front)",
-           yes == 1 && only == (1 | 2 | 4 | 32) && film && !held && !aimOnly && !notIn && !away && !none,
-           "%d ways of 64 (the one %d); right held %d, its aim seen %d, the stand-in not holding %d, not in front %d, no pull %d", yes, only, held, aimOnly, notIn,
-           away, none);
+    }
+    // given 1, the stand-in on 2 and holding the gun 4, neither the right's grip 8 nor its aim 16 nor the left's grip 32 tracked, forceheadless 64, in
+    // front 128: 1 + 2 + 4 + 64 + 128.
+    using inputrules::FilmPullFocusedOff;
+    const char* rightHeld = FilmPullFocusedOff(true, true, true, true, false, false, true, true);     // (someone holds the right controller, or its 0.5 s hold)
+    const char* aimOnly = FilmPullFocusedOff(true, true, true, false, true, false, true, true);       // (its aim seen alone)
+    const char* leftHeld = FilmPullFocusedOff(true, true, true, false, false, true, true, true);      // (a wearer with the right off or out of sight: the review's)
+    const char* notHeadless = FilmPullFocusedOff(true, true, true, false, false, false, false, true); // (frames to the headset: someone may see them)
+    const char* notIn = FilmPullFocusedOff(true, true, false, false, false, false, true, true);       // (the stand-in not holding: forcehand off and the like)
+    const char* away = FilmPullFocusedOff(true, true, true, false, false, false, true, false);         // (another window in front)
+    const char* none = FilmPullFocusedOff(false, true, true, false, false, false, true, true);         // (no pull given: the real triggers)
+    const char* noStandIn = FilmPullFocusedOff(true, false, true, false, false, false, true, true);
+    const bool words = rightHeld && std::strstr(rightHeld, "right controller") && aimOnly && std::strstr(aimOnly, "right controller") && leftHeld &&
+                       std::strstr(leftHeld, "left controller") && notHeadless && std::strstr(notHeadless, "forceheadless") && notIn &&
+                       std::strstr(notIn, "holding") && away && std::strstr(away, "front") && none && std::strstr(none, "no film's pull") && noStandIn &&
+                       std::strstr(noStandIn, "stand-in isn't on");
+    Report("10", "a film's pulls with the session focused: only the one way of the 256 (given, the stand-in on and holding, neither controller tracked, "
+                 "forceheadless, in front), each other way with its words",
+           yes == 1 && only == (1 | 2 | 4 | 64 | 128) && disagree == 0 && words,
+           "%d ways of 256 (the one %d), %d where the two disagree; right held: %s; its aim seen: %s; the left held: %s; no forceheadless: %s; the stand-in not "
+           "holding: %s; not in front: %s; no pull: %s; the stand-in off: %s",
+           yes, only, disagree, rightHeld ? rightHeld : "open", aimOnly ? aimOnly : "open", leftHeld ? leftHeld : "open", notHeadless ? notHeadless : "open",
+           notIn ? notIn : "open", away ? away : "open", none ? none : "open", noStandIn ? noStandIn : "open");
 }
 
 // ---- 11: weapon.txt xhold ----
@@ -1053,6 +1115,93 @@ void RowXHold() {
            "0.01 s: %llu ms; 100 s: %llu ms; NaN: %d (%llu); -2: %d (%llu)", e1.until, e2.until, static_cast<int>(e3s), e3.until, static_cast<int>(e4s), e4.until);
 }
 
+// ---- 11f: the test's X let go (XHoldDrops), with X as input.cpp's XButton takes it (its tap, its hold at 0.6 s, its let-go) ----
+struct XButtonModel {
+    bool oldRule = false;  // (the drop as the review found it: any cut with X down and no real X, whether or not the test had held X)
+    bool xDown = false, held = false;
+    unsigned long long since = 0;
+    int taps = 0, holdEnds = 0, drops = 0, presses = 0, downFrames = 0;
+    // One frame of Sync's focused branch's X lines: the test's step, its drop (DropTestX: X and R let go, nothing tapped), X as read with it, XButton.
+    inputrules::XHoldOut Frame(inputrules::XHold& h, unsigned long long now, bool standIn, bool left, bool right, bool realX) {
+        const inputrules::XHoldOut o = inputrules::StepXHold(h, now, standIn, left, right, true);
+        const bool drop = oldRule ? o.end == inputrules::XHoldEnd::kCut && xDown && !realX : inputrules::XHoldDrops(o, xDown, realX);
+        if (drop) {
+            xDown = held = false;
+            ++drops;
+        }
+        const bool x = realX || o.down;
+        if (x && !xDown) {
+            since = now;
+            held = false;
+            ++presses;
+        }
+        if (x && !held && now - since >= 600)
+            held = true;
+        if (!x && xDown)
+            ++(held ? holdEnds : taps);
+        xDown = x;
+        downFrames += x;
+        return o;
+    }
+};
+void RowXDrop() {
+    using inputrules::XHoldEnd;
+    // a: real play, the stand-in off: the player taps X (down 10 frames, 140 ms) and a weapon.txt read with the word ("xhold 1") lands 5 ms before the
+    // frame it's let go on: refused at its first step there. The tap stays; the drop as it was lost it.
+    auto tapRun = [](bool oldRule, inputrules::XHoldOut& last) {
+        XButtonModel m;
+        m.oldRule = oldRule;
+        inputrules::XHold h;
+        unsigned long long t = 2000000;
+        for (int k = 0; k < 20; ++k, t += kStepMs) {
+            if (k == 10)
+                inputrules::StartXHold(h, t - 5, 1.0f);
+            const inputrules::XHoldOut o = m.Frame(h, t, false, true, true, k < 10);
+            if (o.end != XHoldEnd::kNone)
+                last = o;
+        }
+        return m;
+    };
+    inputrules::XHoldOut aLast{}, aOldLast{};
+    const XButtonModel a = tapRun(false, aLast), aOld = tapRun(true, aOldLast);
+    // b: a test's own 2 s hold cut at 1 s by the left controller seen: let go with nothing tapped, neither a tap nor a hold's let-go.
+    XButtonModel b;
+    inputrules::XHold hb;
+    unsigned long long t = 3000000;
+    inputrules::StartXHold(hb, t, 2.0f);
+    for (int k = 0; k < 200; ++k, t += kStepMs)
+        b.Frame(hb, t, true, k >= 72, false, false);
+    // c: cut by the right controller seen while a real X is down (someone took it up and pressed X): never dropped, one press all along, its let-go a hold's.
+    XButtonModel c;
+    inputrules::XHold hc;
+    t = 4000000;
+    inputrules::StartXHold(hc, t, 2.0f);
+    for (int k = 0; k < 200; ++k, t += kStepMs)
+        c.Frame(hc, t, true, false, k >= 72, k >= 60 && k < 150);
+    // d: a 0.3 s hold run out: X let go as a real X's, a tap, never dropped.
+    XButtonModel d;
+    inputrules::XHold hd;
+    t = 5000000;
+    inputrules::StartXHold(hd, t, 0.3f);
+    for (int k = 0; k < 60; ++k, t += kStepMs)
+        d.Frame(hd, t, true, false, false, false);
+    // e: a 0.05 s hold over before a frame took it (its first step 60 ms after the read): never down, nothing tapped, its end said as never held.
+    XButtonModel e;
+    inputrules::XHold he;
+    t = 6000000;
+    inputrules::StartXHold(he, t - 60, 0.05f);
+    const inputrules::XHoldOut eo = e.Frame(he, t, true, false, false, false);
+    Report("11f", "the test's X let go: a real X tap on the frame a refused hold is cut kept; its own hold cut dropped, nothing tapped; a real X down never "
+                  "dropped; a run-out hold a tap; one over before a frame never down",
+           a.taps == 1 && a.drops == 0 && aLast.end == XHoldEnd::kCut && !aLast.wasDown && aOld.taps == 0 && aOld.drops == 1 && b.drops == 1 && b.taps == 0 &&
+               b.holdEnds == 0 && b.presses == 1 && c.drops == 0 && c.presses == 1 && c.taps == 0 && c.holdEnds == 1 && d.drops == 0 && d.taps == 1 &&
+               d.presses == 1 && e.downFrames == 0 && e.taps == 0 && e.presses == 0 && eo.end == XHoldEnd::kDone && !eo.wasDown,
+           "a refused read at a real tap: %d tap, %d drop (the drop as it was: %d taps, %d drop); cut after 1 s: %d drop, %d taps, %d hold let-gos, %d press; "
+           "cut with a real X down: %d drops, %d press, %d taps, %d hold let-go; 0.3 s run out: %d tap, %d drops; over before a frame: %d frames down, said held %d",
+           a.taps, a.drops, aOld.taps, aOld.drops, b.drops, b.taps, b.holdEnds, b.presses, c.drops, c.presses, c.taps, c.holdEnds, d.taps, d.drops, e.downFrames,
+           eo.wasDown);
+}
+
 }  // namespace
 
 int main() {
@@ -1065,8 +1214,10 @@ int main() {
     RowPlaces();
     RowTime();
     RowFilmLook();
+    RowFilmRound();
     RowFilmFocused();
     RowXHold();
+    RowXDrop();
     std::printf("%d of %d checks failed\n", g_failed, g_counted);
     return g_failed;
 }

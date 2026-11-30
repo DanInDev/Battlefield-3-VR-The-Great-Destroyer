@@ -156,8 +156,9 @@ inline SayOut StepSay(SayState& s, unsigned long long nowMs, bool front) {
 //
 // A film round's pull (build\freehands.txt "test N", hands.cpp's scripted hands) presses the game's fire button only when real rounds are asked for
 // (freehands.txt "fire 1"; the pickup round, test 10, by pickups.txt's own "fire 1"), and then only by the rule for real rounds in a film: the gun in two
-// hands and the head looking steeply down (the user's rule after a one-handed burst hit a squadmate). Otherwise the pull presses nothing, said once a
-// pull: the self-test's round among them, which fires nothing. (weapon.txt "filmtrigger" is no round's: its own word and its own check of the head.)
+// hands and the head looking steeply down (the user's rule after a one-handed burst hit a squadmate), and the look written steeply down too
+// (FilmRoundRefused, below: input.cpp asks that one). Otherwise the pull presses nothing, said once a pull: the self-test's round among them, which fires
+// nothing. (weapon.txt "filmtrigger" is no round's: its own word and its own check of the look written, FilmPullHeldOff.)
 constexpr float kRoundPitchMost = -45.0f * 3.14159265f / 180.0f;  // the stand-in's head at least this far down (radians, up positive)
 // Why the pull fires nothing, or null when it may fire.
 inline const char* RoundFireRefused(bool asked, bool twoHands, float pitch) {
@@ -189,15 +190,49 @@ inline const char* FilmPullHeldOff(bool standIn, bool lookWritten, float lookPit
     return nullptr;
 }
 
+// ---- A free hands round's real rounds, either session state (input.cpp's FilmFireDown) ----
+//
+// RoundFireRefused's rules (asked for, two hands on the gun, the stand-in's head 45 degrees down) and FilmPullHeldOff's too (the stand-in on, the look the
+// mod last wrote 45 degrees down: what the rounds follow). The head's pitch alone let rounds go where the gun pointed, the head's pitch plus the gun's place
+// above it (+8.5 to +33.6 degrees on 2026-11-25 by build\standin.txt and raisehand): a head 45 degrees down sent them 11 degrees down, at the squad's feet a
+// few metres off (the review of 2026-11-25, once a round's pull worked the fire button with the session focused too). Both guards, so nothing fires that
+// either refused before. Null: real rounds may go; else why not (RoundFireRefused's words first).
+inline const char* FilmRoundRefused(bool asked, bool twoHands, float headPitch, bool standIn, bool lookWritten, float lookPitch) {
+    if (const char* why = RoundFireRefused(asked, twoHands, headPitch))
+        return why;
+    return FilmPullHeldOff(standIn, lookWritten, lookPitch);
+}
+
 // ---- A film's pulls with the session focused (input.cpp's Sync) ----
 //
 // The headset wakes by itself on its sensor (2026-11-25: the roof's AT4 session stayed focused with nobody in it, "Session state -> 5" all along), and
 // Sync's focused branch fired from the real triggers alone: the film's pull of 16:48:52 reached nothing, the trigger's stop at a spent AT4 untested. A film's
 // pulls (weapon.txt filmtrigger, a free hands round's: SetFilmTrigger) work the fire button there too, by FireAlone's rules, only while the stand-in holds
-// the gun with the right controller not tracked (neither its grip nor its aim: a place SteadyHand holds 0.5 s through a gap counts as tracked) and the game
-// in front. Anyone holding the right controller: its trigger, as ever.
-inline bool FilmPullFocused(bool given, bool standIn, bool standingIn, bool rightGrip, bool rightAim, bool front) {
-    return given && standIn && standingIn && !rightGrip && !rightAim && front;
+// the gun with neither controller tracked (neither the right's grip nor its aim, nor the left's grip: a place SteadyHand holds 0.5 s through a gap counts
+// as tracked), with weapon.txt "forceheadless 1" (every frame worked headless: nothing reaches the headset, so nobody can be in it unaware of the test;
+// the head the stand-in's) and the game in front. Focused is the one state someone may be wearing the headset: a film never fired there before, so a
+// wearer whose right controller alone was off or out of sight would have had live rounds from it (the review of 2026-11-25). Anyone holding a
+// controller: the right trigger's own, as ever. Null: the film's pulls work the fire button; else why not (said as the fire button goes back to the right
+// trigger).
+inline const char* FilmPullFocusedOff(bool given, bool standIn, bool standingIn, bool rightGrip, bool rightAim, bool leftGrip, bool forceHeadless, bool front) {
+    if (!given)
+        return "no film's pull given";
+    if (!standIn)
+        return "the stand-in isn't on";
+    if (rightGrip || rightAim)
+        return "the right controller is tracked (someone may hold it)";
+    if (leftGrip)
+        return "the left controller is tracked (someone may hold it)";
+    if (!standingIn)
+        return "the stand-in isn't holding the gun";
+    if (!forceHeadless)
+        return "weapon.txt forceheadless 1 isn't on (with it nothing reaches the headset)";
+    if (!front)
+        return "the game isn't in front";
+    return nullptr;
+}
+inline bool FilmPullFocused(bool given, bool standIn, bool standingIn, bool rightGrip, bool rightAim, bool leftGrip, bool forceHeadless, bool front) {
+    return !FilmPullFocusedOff(given, standIn, standingIn, rightGrip, rightAim, leftGrip, forceHeadless, front);
 }
 
 // ---- weapon.txt "xhold 2": a test's X held that long (input.cpp's Sync) ----
@@ -240,6 +275,7 @@ struct XHoldOut {
     XHoldEnd end = XHoldEnd::kNone;
     const char* why = nullptr;     // a cut's
     unsigned long long heldMs = 0;  // an end's: how long it held
+    bool wasDown = false;  // an end's: the test held X at its last step (its hold had begun); false: it never held X (refused, or over, before a frame)
 };
 // Each frame (Sync, either branch): leftTracked, rightTracked as this frame's controllers read (the right's aim with its grip); none read: false.
 inline XHoldOut StepXHold(XHold& h, unsigned long long nowMs, bool standIn, bool leftTracked, bool rightTracked, bool front) {
@@ -255,6 +291,7 @@ inline XHoldOut StepXHold(XHold& h, unsigned long long nowMs, bool standIn, bool
     if (why || nowMs >= h.until) {
         out.end = why ? XHoldEnd::kCut : XHoldEnd::kDone;
         out.why = why;
+        out.wasDown = h.began;  // (every step from its first to this one gave X down: its last did)
         out.heldMs = h.began && nowMs >= h.from ? nowMs - h.from : 0;  // (0: it never held, refused at its first frame)
         h.until = 0;
         h.began = false;
@@ -265,6 +302,13 @@ inline XHoldOut StepXHold(XHold& h, unsigned long long nowMs, bool standIn, bool
     out.began = !h.began;
     h.began = true;
     return out;
+}
+
+// A test's X cut short is let go with nothing tapped (Sync: input.cpp's DropTestX) only when the test itself held X at its last step and no real X is
+// down now (xDown: X as the mod last took it; realX: X as read this frame). A hold refused at its first step never held X: a real X let go on that very
+// frame is XButton's own let-go, its tap kept (the review of 2026-11-25: dropped there, a player's tap was lost to a weapon.txt read with the word in it).
+inline bool XHoldDrops(const XHoldOut& o, bool xDown, bool realX) {
+    return o.end == XHoldEnd::kCut && o.wasDown && xDown && !realX;
 }
 
 // ---- X held with a gun in a hand: the game's own reload waited for (ammo.cpp's HeldPress and Update) ----

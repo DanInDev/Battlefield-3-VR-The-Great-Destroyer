@@ -3,13 +3,14 @@
 //   s2  the quick bounds (QuickInside) never call a matrix inside that the exact spread puts outside (200 000 made-up matrices, each limit), and take most
 //       of the gloves' own bones without the exact spread
 //   s3  every hand the mod has is clean: handpose::Pose over 3000 hands at every width and slimming, the right glove's (PoseRight), on skin (SkinTable),
-//       bent further (BendFurther), PoseJoints; every fitted table shipped (magposes, rocketposes, shellposes, pistolposes, m320carry), on skin and flipped
-//       onto the right glove; each blended onto the controller's own relaxed and closed hands (hands.cpp's BlendAbout, copied) at every share; every hold
-//       shipped that a glove's place is put on a turn
+//       bent further (BendFurther), PoseJoints; every fitted table shipped (magposes with the PKP's, the Saiga 12K's and the Stinger aerial's lift,
+//       rocketposes, shellposes, pistolposes, m320carry), on skin and flipped onto the right glove; each blended onto the controller's own relaxed and
+//       closed hands (hands.cpp's BlendAbout, copied) at every share; every hold shipped that a glove's place is put on a turn
 //   s4  a blend between two hands a half turn apart (the Mk11's palm-up take onto its over-the-top hold, done bone by bone): a finger's joint off by more
 //       than 5 cm found, the bone and its parent named, from where it starts; a quarter turn's stays under
-//   s5  the rods' leads named: a finger bone moved 6 cm off its joint (a joint), one drawn twice its length (a stretch), heldtest 4's scripted glove (its
-//       palm vector's x the wrong way: not a turn, 0.76 to 1.19) found at its place, heldtest 3's and the corrected 4's clean
+//   s5  the rods' leads named: a finger bone moved 6 cm off its joint (a joint), one drawn twice its length (a stretch), heldtest 4's scripted glove as
+//       it was (its palm vector's x the wrong way: not a turn, 0.76 to 1.19) found at its place, heldtest 3's and the corrected 4's clean; d: heldtest.h's
+//       LeverWrist, the glove hands.cpp gives heldtest 3 and 4 now, clean at its place over and under, either side's handle
 //   s6  the right glove: its bones found by their own numbers (23-44) and their twins' words
 //   s7  the arm (CheckArm): armik::Solve's frames clean (both arms, the cuff widened as the glove at 1.15 and 1.5); a frame moved 6 cm, the upper arm off
 //       its elbow, a frame scaled: each found at its frame
@@ -31,6 +32,7 @@
 
 #include "../src/armik.h"
 #include "../src/handpose.h"
+#include "../src/heldtest.h"
 #include "../src/m320carry.h"
 #include "../src/magposes.h"
 #include "../src/pistolposes.h"
@@ -256,6 +258,7 @@ struct Named {
     const char* name;
     const float (*table)[12];
 };
+static_assert(magposes::kFim92LiftKeys == 7, "the Stinger's aerial lift: one kShipped entry and one hold a key");
 const Named kShipped[] = {
     {"magposes::kAek971Fingers", magposes::kAek971Fingers}, {"magposes::kAek971LeverFingers", magposes::kAek971LeverFingers},
     {"magposes::kAek971LeverUnderFingers", magposes::kAek971LeverUnderFingers}, {"magposes::kAk74Fingers", magposes::kAk74Fingers},
@@ -275,6 +278,15 @@ const Named kShipped[] = {
     {"magposes::kMk11LeverFingers", magposes::kMk11LeverFingers}, {"magposes::kRpkFingers", magposes::kRpkFingers},
     {"magposes::kRpkLeverOverFingers", magposes::kRpkLeverOverFingers}, {"magposes::kRpkLeverUnderFingers", magposes::kRpkLeverUnderFingers},
     {"magposes::kUmp45Fingers", magposes::kUmp45Fingers}, {"magposes::kUmp45LeverFingers", magposes::kUmp45LeverFingers},
+    // (Operation Swordbreaker's PKP and Saiga 12K, and the Stinger's aerial lifted by the hand: merged after this check was written, the review of 2026-11-25.)
+    {"magposes::kPkpFingers", magposes::kPkpFingers}, {"magposes::kPkpLidFingers", magposes::kPkpLidFingers},
+    {"magposes::kPkpLeverOverFingers", magposes::kPkpLeverOverFingers}, {"magposes::kPkpLeverUnderFingers", magposes::kPkpLeverUnderFingers},
+    {"magposes::kSaiga12kFingers", magposes::kSaiga12kFingers}, {"magposes::kSaiga12kLeverFingers", magposes::kSaiga12kLeverFingers},
+    {"magposes::kSaiga12kLeverUnderFingers", magposes::kSaiga12kLeverUnderFingers},
+    {"magposes::kFim92LiftFingers[0]", magposes::kFim92LiftFingers[0]}, {"magposes::kFim92LiftFingers[1]", magposes::kFim92LiftFingers[1]},
+    {"magposes::kFim92LiftFingers[2]", magposes::kFim92LiftFingers[2]}, {"magposes::kFim92LiftFingers[3]", magposes::kFim92LiftFingers[3]},
+    {"magposes::kFim92LiftFingers[4]", magposes::kFim92LiftFingers[4]}, {"magposes::kFim92LiftFingers[5]", magposes::kFim92LiftFingers[5]},
+    {"magposes::kFim92LiftFingers[6]", magposes::kFim92LiftFingers[6]},
     {"rocketposes::kFingers", rocketposes::kFingers}, {"shellposes::kFingers", shellposes::kFingers}, {"m320carry::kFingers", m320carry::kFingers},
     {"pistolposes::kCarry", pistolposes::kCarry}, {"pistolposes::kFlat", pistolposes::kFlat}, {"pistolposes::kSeated", pistolposes::kSeated},
     {"pistolposes::kGamePinch", pistolposes::kGamePinch}, {"pistolposes::kCarryG2", pistolposes::kCarryG2}, {"pistolposes::kSlide", pistolposes::kSlide},
@@ -419,6 +431,12 @@ void RowClean() {
         {"kM4a1Hold", magposes::kM4a1Hold}, {"kM4a1LeverHold", magposes::kM4a1LeverHold}, {"kMk11Hold", magposes::kMk11Hold},
         {"kMk11LeverHold", magposes::kMk11LeverHold}, {"kRpkHold", magposes::kRpkHold}, {"kRpkLeverOverHold", magposes::kRpkLeverOverHold},
         {"kRpkLeverUnderHold", magposes::kRpkLeverUnderHold}, {"kUmp45Hold", magposes::kUmp45Hold}, {"kUmp45LeverHold", magposes::kUmp45LeverHold},
+        {"kPkpHold", magposes::kPkpHold}, {"kPkpLidHold", magposes::kPkpLidHold}, {"kPkpLeverOverHold", magposes::kPkpLeverOverHold},
+        {"kPkpLeverUnderHold", magposes::kPkpLeverUnderHold}, {"kSaiga12kHold", magposes::kSaiga12kHold}, {"kSaiga12kLeverHold", magposes::kSaiga12kLeverHold},
+        {"kSaiga12kLeverUnderHold", magposes::kSaiga12kLeverUnderHold}, {"kFim92LiftGlove[0]", magposes::kFim92LiftGlove[0]},
+        {"kFim92LiftGlove[1]", magposes::kFim92LiftGlove[1]}, {"kFim92LiftGlove[2]", magposes::kFim92LiftGlove[2]},
+        {"kFim92LiftGlove[3]", magposes::kFim92LiftGlove[3]}, {"kFim92LiftGlove[4]", magposes::kFim92LiftGlove[4]},
+        {"kFim92LiftGlove[5]", magposes::kFim92LiftGlove[5]}, {"kFim92LiftGlove[6]", magposes::kFim92LiftGlove[6]},
         {"reload::kOnLever", reload::kOnLever}, {"rocketposes::kCaseInHand", rocketposes::kCaseInHand}, {"shellposes::kShellInGlove", shellposes::kShellInGlove},
         {"m320carry::kRoundInGlove", m320carry::kRoundInGlove}, {"pistolposes::kOnPalmFlat", pistolposes::kOnPalmFlat},
         {"pistolposes::kOnPalmSeated", pistolposes::kOnPalmSeated}, {"pistolposes::kOnPalmGamePinch", pistolposes::kOnPalmGamePinch},
@@ -551,6 +569,24 @@ void RowLeads() {
     Report("s5c", "heldtest 4's scripted glove found at its place; heldtest 3's and the corrected 4's clean", c4.bad && c4.bone == -1 && !c3.bad && !c4f.bad,
            "4: %s; 3: %s; 4 with its palm's x the right way: %s; the palette's composed bones on it found %d (its place's check finds it)", wc,
            c3.bad ? "found" : "clean", c4f.bad ? "found" : "clean", palette4.bad);
+    // d: heldtest.h's LeverWrist, the glove's turn hands.cpp gives heldtest 3 and 4 since the wrist was made square (f47c3a9, after this check was written;
+    // c's 4 is the glove from before it): clean at its place over the top and from under, a handle on the gun's right and on its left. So on the Mk11 in
+    // the game heldtest 4's glove shows nothing at the fit stage any more: what is left to look for there is the blend's (lead b of the proof check, a
+    // palm-up hand blended onto the over-the-top lever hold).
+    int wristsFound = 0;
+    float wristWorst = 0.0f;
+    for (int left = 0; left < 2; ++left)
+        for (int below = 0; below < 2; ++below) {
+            float w[9], place[12] = {};
+            heldtest::LeverWrist(left == 1, below == 1, w);
+            for (int i = 0; i < 3; ++i)
+                for (int j = 0; j < 3; ++j)
+                    place[i * 4 + j] = w[i * 3 + j];
+            wristsFound += stretch::CheckPlace(place).bad;
+            wristWorst = std::fmax(wristWorst, stretch::Score(stretch::SpreadOf(place), stretch::kPlace));
+        }
+    Report("s5d", "heldtest.h's LeverWrist (heldtest 3's and 4's glove as hands.cpp has it now): clean at its place, over and under, either side's handle",
+           wristsFound == 0, "4 wrists, %d found; the worst spread score %.3f", wristsFound, wristWorst);
 }
 
 // ---- s6 ----

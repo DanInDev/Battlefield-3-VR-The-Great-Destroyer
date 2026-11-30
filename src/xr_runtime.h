@@ -13,4 +13,6 @@ void SetHalfEye(bool on);
 // seen, turned by "standin"'s head pitch) even while the headset asks for frames, and nothing is handed to it. A headset left awake on a
 // desk asks for them all along, so without this the films looked wherever it lay.
 void SetForceHeadless(bool on);
+// Whether weapon.txt "forceheadless 1" is on (input.cpp: a film's pulls work the fire button with the session focused only then).
+bool ForceHeadless();
 }
