@@ -1,0 +1,79 @@
+#pragma once
+
+// Which of the mod's features may run where: the campaign (everything, as before) or a VU client on the player's own server (together.h).
+// The table is bf3-vr docs/GD-AUTHORITY.md as code. Two facts decide it: a VU client has no campaign server inside its process (ammo,
+// health, pickups and prompts that go through it find nothing there), and BF3 registers hits on the shooter's own client (any change to
+// a gun's data on the client changes where its bullets hit others). Header only, nothing of Windows: tools/togethertest.cpp runs it.
+// Not wired into the features yet: the guard still refuses every VU start (dllmain.cpp). Each feature asks Allowed() once it is.
+
+namespace togetherpolicy {
+
+enum class Mode { kCampaign, kTogether };
+
+enum class Kind {
+    kLocal,       // only the VR player's own view or hands: runs anywhere
+    kSync,        // local, and others should see it through the server mod's relay: runs anywhere
+    kAuthority,   // game state the server owns: in together mode only through the game's own input or the server mod
+    kOff,         // changes the game for everyone or gives an advantage: never in together mode, whatever bf3vr.ini says
+    kCampaign,    // campaign scripts and the campaign's own server: there is none under VU
+};
+
+enum class Feature {
+    kGodMode,            // god.cpp: health on the server's soldier and the client's
+    kBulletSpeed,        // bulletspeed.h, ammo.cpp: FiringFunctionData InitialSpeed, shared by every soldier with that gun
+    kRecoilData,         // recoilrun.cpp: the game's own GunSwayData rows taken out
+    kRecoilDrawn,        // recoil.h: the drawn gun's kick, on top of the game's own
+    kAmmoByHand,         // ammo.cpp, reload.cpp and the per-gun mechanisms: rounds written on the server's soldier
+    kPickupsByHand,      // pickups.cpp: the server's interaction update hooked, the game's take called
+    kUsePointServer,     // usepoint.h: ServerInteractionEntity used directly
+    kUsePointKey,        // usepoint.h: the prompt's own key pressed
+    kServerSoldiers,     // bodies.cpp: the campaign server's soldier table
+    kQte,                // qte*.h: campaign quick-time events
+    kLookAngles,         // aim.cpp: yaw and pitch written as a mouse would
+    kWeaponCamera,       // camera.cpp: the gun on the controller
+    kHands,              // hands.cpp, handpose.cpp, armik.h: the first-person arms
+    kHeadMove,           // headmove.cpp: lean, duck, peek within the game's limit
+    kEyeViews,           // views.cpp: the split-screen test as two eyes
+    kScope,              // scopeview.cpp: the picture in the optic's glass
+    kEffects,            // effects.cpp, casings.cpp, loose.cpp
+    kFrameMemory,        // framemem.cpp: the allocator's free hooked (VU hooks the same function: 0x00418290)
+    kCount
+};
+
+constexpr Kind KindOf(Feature f) {
+    switch (f) {
+    case Feature::kGodMode:
+    case Feature::kBulletSpeed:
+    case Feature::kRecoilData: return Kind::kOff;
+    case Feature::kAmmoByHand:
+    case Feature::kPickupsByHand:
+    case Feature::kUsePointServer: return Kind::kAuthority;
+    case Feature::kServerSoldiers:
+    case Feature::kQte: return Kind::kCampaign;
+    case Feature::kWeaponCamera:
+    case Feature::kHands:
+    case Feature::kHeadMove: return Kind::kSync;
+    case Feature::kFrameMemory:  // local, but VU has its own hook on the same function: see Allowed()
+    case Feature::kRecoilDrawn:
+    case Feature::kUsePointKey:
+    case Feature::kLookAngles:
+    case Feature::kEyeViews:
+    case Feature::kScope:
+    case Feature::kEffects:
+    case Feature::kCount: return Kind::kLocal;
+    }
+    return Kind::kOff;
+}
+
+// May the feature run as the campaign build runs it? In together mode an authority feature runs only in its together form (the game's
+// input or the server mod), never as the campaign's direct write: false here.
+constexpr bool Allowed(Feature f, Mode m) {
+    if (m == Mode::kCampaign)
+        return true;
+    if (f == Feature::kFrameMemory)
+        return false;  // GD's hook refuses VU's patched prologue; a together form (VU's own allocator, or no growth) is open work
+    const Kind k = KindOf(f);
+    return k == Kind::kLocal || k == Kind::kSync;
+}
+
+}  // namespace togetherpolicy

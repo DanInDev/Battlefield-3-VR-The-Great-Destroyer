@@ -1,12 +1,13 @@
 // The one case outside the campaign (src/together.h): a VU client joined by its own line to a server named in bf3vr.ini, and every other
-// line refused; the game base rule (src/gamebase.h). Made-up guids and passwords only.
-// The exit code is the number of failed checks.
+// line refused; the game base rule (src/gamebase.h); which features may run in together mode (src/togetherpolicy.h).
+// Made-up guids and passwords only. The exit code is the number of failed checks.
 
 #include <cstdio>
 #include <string>
 
 #include "../src/gamebase.h"
 #include "../src/together.h"
+#include "../src/togetherpolicy.h"
 
 namespace {
 
@@ -86,6 +87,32 @@ int main() {
     static_assert(gamebase::Pick(0x400000, 0x1000000) == 0x400000);
     static_assert(gamebase::Pick(0, 0x1000000) == 0x1000000);
     Check("this test program isn't bf3.exe: the program's base", gamebase::Base() == reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr)));
+
+    // 6  the together policy: everything in the campaign; never the advantages, the campaign server's writes or its scripts on a server
+    {
+        using togetherpolicy::Allowed;
+        using F = togetherpolicy::Feature;
+        using M = togetherpolicy::Mode;
+        bool campaignAll = true;
+        for (int i = 0; i < static_cast<int>(F::kCount); ++i)
+            campaignAll = campaignAll && Allowed(static_cast<F>(i), M::kCampaign);
+        Check("campaign: every feature as before", campaignAll);
+        const F never[] = {F::kGodMode, F::kBulletSpeed, F::kRecoilData, F::kAmmoByHand, F::kPickupsByHand, F::kUsePointServer,
+                           F::kServerSoldiers, F::kQte, F::kFrameMemory};
+        bool noneOn = true;
+        for (F f : never)
+            noneOn = noneOn && !Allowed(f, M::kTogether);
+        Check("together: god mode, bullet speed, recoil data, server writes, campaign scripts, frame memory off", noneOn);
+        const F always[] = {F::kRecoilDrawn, F::kUsePointKey, F::kLookAngles, F::kWeaponCamera, F::kHands, F::kHeadMove, F::kEyeViews,
+                            F::kScope, F::kEffects};
+        bool allOn = true;
+        for (F f : always)
+            allOn = allOn && Allowed(f, M::kTogether);
+        Check("together: the local and synced features on", allOn);
+        static_assert(togetherpolicy::KindOf(F::kGodMode) == togetherpolicy::Kind::kOff);
+        static_assert(togetherpolicy::KindOf(F::kBulletSpeed) == togetherpolicy::Kind::kOff);
+        static_assert(togetherpolicy::KindOf(F::kAmmoByHand) == togetherpolicy::Kind::kAuthority);
+    }
 
     std::printf("togethertest: %d of %d checks passed\n", g_counted - g_failed, g_counted);
     return g_failed;
