@@ -83,6 +83,31 @@ VR mod (DLL, together mode)  --GET /pose (30/s), second line "ammo outs ins relo
 
 ## Order of work (as left)
 
-1. A headset session through HEADSET-CHECKS.md checks 11-19 (hands, jitter, menus, frame rate, magazines, haptics, focus, clamp
-   stats, wrists). Collect `bf3vr.log` (its `Grip turns:` lines) and `rcon bfvr.sync stats`.
-2. The `bench` issues in any order; the `needs-headset` ones in or after that session.
+1. **#19, the headset session** through HEADSET-CHECKS.md checks 11-19 (hands, jitter, menus, frame rate, magazines, haptics,
+   focus, clamp stats, wrists). It closes or reopens most of the `needs-headset` issues below. Collect `bf3vr.log` and
+   `rcon bfvr.sync stats`.
+2. The `bench` issues in any order, each checked on the monitor and given a headset row.
+3. The rest in or after the next headset session.
+
+| Issue | What | Labels | State |
+| --- | --- | --- | --- |
+| #19 | The next headset session: checks 11-19 | needs-headset | waits for the owner |
+| #11 | Own hands and gun in first person (camera + FOV 55) | needs-headset | fixed on the monitor |
+| #14 | The stand-in's jitter, the one-eyed blur | needs-headset | likely fixed with #11 |
+| #12, #1 | Menus in VR (16:9 done; pointer works) | vr-native, needs-headset | part 2 is #20 |
+| #10, #4 | Reload by hand set by the server, the pouch, the belly | needs-headset | done on the monitor |
+| #17 | Haptics: hits, the game's rumble | vr-native, needs-headset | hits done; explosions to check |
+| #13 | Focus: the game in front, red bands | needs-headset | done on the monitor |
+| #18 | The wrists for the others | vr-native, needs-headset | done on the monitor |
+| #15 | Picture quality, frame rate | needs-headset, research | measured on the bench |
+| #20 | A laser pointer for the menus | vr-native, needs-headset | to build |
+| #21 | Fingers for the others | vr-native, bench | to build |
+| #22 | Ammo on the gun (the HUD shows 0 spare) | vr-native, research | to research |
+| #23 | Pick up kits by reaching on a server | vr-native, needs-headset | to build |
+| #24 | VR players in vehicles: the head's turn | vr-native, bench | to build |
+| #25 | Controllers on the bench without the headset | bench, research | to research |
+| #26 | An in-VR settings panel | vr-native, bench | to build |
+| #16 | The test bench | bench | done; its gap is #25 |
+| #9 | Hit boxes against the posed body | research | needs a known shooter |
+| #2 | The customize screen's soldier mirrors you | needs-headset | done on the monitor |
+| #6 | A release zip | (owner's go) | package ready |
