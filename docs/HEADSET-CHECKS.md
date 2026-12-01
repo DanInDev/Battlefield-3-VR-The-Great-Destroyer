@@ -40,6 +40,8 @@ Logs for a report: `bf3vr.log` and `injector-together.log` in the together folde
 | 13 | The menus | Soldier pick, deploy and customize on a 16:9 screen, nothing cut at the sides; the VR view back on spawn | #12 |
 | 15 | A magazine by hand | The belly gives a magazine, the gun fills when it's pushed home; with the pouch empty the belly gives none | #10 |
 | 16 | Feeling it | A hit taken buzzes both hands; a grenade or explosion within ~5 m rumbles | #17 |
+| 17 | The focus | Click SteamVR's desktop view: red bands at the top and bottom; click into the game: gone | #13 |
+| 18 | After playing | `rcon bfvr.sync stats`: which pose limits clamped (head, hands, angles) and the largest values: for tuning | #14 |
 | 14 | Frame rate | Outdoors with bots (true per-eye views cost about twice Depth 3D's): note whether it stutters | #15 |
 
 **Next session (owner, 2026-12-01): the test bench first** (#16), so these can be seen and fixed without the headset: both eyes on

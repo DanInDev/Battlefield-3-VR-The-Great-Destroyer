@@ -121,6 +121,18 @@ its head, leans and moves its hands and rifle as your mirror image (your right h
 player owns, staged below the level; the client poses it with your own pose while you have no soldier. `set preview off`
 switches it off. Checked on the monitor with the test poses; in the headset the pose also goes out on the flat screen.
 
+**Settings for a server** (`bf3vr.ini` `[together]`; the package's needs none changed):
+
+| Key | Default | What |
+| --- | --- | --- |
+| `servers` | (the join script adds yours) | the servers the mod goes into a VU client for; any other, it stays out |
+| `pose_port` | 47290 | the port on 127.0.0.1 the pose, the counts and the hits go over between the mod and the client Lua |
+| `first_person_fov` | 55 | the FOV multiplayer draws your arms and gun at (the world's is 48.5): the mod finds them by it (issue #11) |
+| `camera_base`, `camera_offsets` | `1F84D78`, `50` | the render camera, the engine's own view block; `[camera]` is the campaign's and isn't used on a server |
+
+Live (`weapon.txt` beside the DLL): `menuwide 0` leaves the flat screen square, `hitpulse 0` and `gamerumble 0` take the hit pulse
+and the game's rumble out.
+
 ## Test bench (no headset needed)
 
 `tools\together-bench.ps1` (issue #16) runs the VR mod in a VU client on our server from the monitor, as BF4-VR's pipe does:
