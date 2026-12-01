@@ -1,7 +1,7 @@
 -- bfvr-sync, server side: the only path between clients for VR poses (docs/VR-TOGETHER.md). Each pose is checked and held to
 -- what a body allows (SAFETY.md rule 4: no advantage) and handed to every other player. Test helpers over RCON:
 --   bfvr.sync report                     each client's last report
---   bfvr.sync stand <on [m] [aside m]|off>  VR_Stand, a still soldier made by the server in front of the first human
+--   bfvr.sync stand <on [m] [aside m] [enemy]|off>  VR_Stand, a still soldier made by the server in front of the first human
 --   bfvr.sync mirror <name|off>          that player's poses also shown on VR_Stand (to everyone, the sender too)
 --   bfvr.sync fake <sweep|reach|up|side|look|down|leanleft|leanright|off>   every client makes up its own pose (tests with nobody in a headset)
 --   bfvr.sync set <key> <value>          a client setting for everyone: apply, send, head, left, right, lean, check on/off
@@ -146,7 +146,12 @@ local function spawnStand(distance)
 	end
 	local player = PlayerManager:GetPlayerByName(STAND)
 	if player == nil then
-		player = PlayerManager:CreatePlayer(STAND, human.teamId, human.squadId)
+		-- (stand.enemy: on the other team, so a shot hurts it: the hit-box test, issue #9)
+		local team = human.teamId
+		if stand.enemy then
+			team = human.teamId == TeamId.Team1 and TeamId.Team2 or TeamId.Team1
+		end
+		player = PlayerManager:CreatePlayer(STAND, team, stand.enemy and SquadId.SquadNone or human.squadId)
 		if player == nil then
 			return 'CreatePlayer refused'
 		end
@@ -155,7 +160,7 @@ local function spawnStand(distance)
 		stand.input.flags = EntryInputFlags.AuthoritativeAiming
 		player.input = stand.input
 	end
-	local us = human.teamId == TeamId.Team1
+	local us = player.teamId == TeamId.Team1 -- (its own team's kit and look)
 	local yaw = human.input.authoritativeAimingYaw
 	local fwd = yawForward(yaw)
 	local feet = human.soldier.worldTransform.trans
@@ -205,6 +210,14 @@ RCON:RegisterCommand('bfvr.sync', RemoteCommandFlag.RequiresLogin, function(comm
 		return { 'OK', string.format('seen=%d passed=%d refused=%d clamped=%d mirror=%s round=%s (overs %d, starts %d)', stats.seen, stats.passed,
 			stats.refused, stats.clamped, mirror or 'off', round.over and 'over' or 'on', round.overs, round.starts) }
 	elseif what == 'stand' then
+		if args[2] == 'status' then
+			local player = PlayerManager:GetPlayerByName(STAND)
+			if player == nil or player.soldier == nil then
+				return { 'OK', 'stand: ' .. (player and 'no soldier' or 'none') }
+			end
+			local p = player.soldier.worldTransform.trans
+			return { 'OK', string.format('stand: team=%d health=%.1f at %.2f,%.2f,%.2f', player.teamId, player.soldier.health, p.x, p.y, p.z) }
+		end
 		if args[2] == 'off' then
 			local player = PlayerManager:GetPlayerByName(STAND)
 			if player ~= nil then
@@ -217,6 +230,7 @@ RCON:RegisterCommand('bfvr.sync', RemoteCommandFlag.RequiresLogin, function(comm
 			return { 'OK', 'stand removed' }
 		end
 		stand.aside = tonumber(args[4]) or 0
+		stand.enemy = args[5] == 'enemy'
 		local ok, result = pcall(spawnStand, tonumber(args[3]) or 2.5)
 		return { 'OK', 'stand ' .. (ok and result or ('error ' .. tostring(result))) }
 	elseif what == 'round' then
