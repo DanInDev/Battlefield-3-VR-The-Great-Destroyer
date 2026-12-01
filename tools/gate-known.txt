@@ -1,0 +1,4 @@
+collidetest 100 #27 reads E:\BF3 VR PROJECT\build\guns\m416.bin (the original author's folder)
+bodytest 5 #27 build\bodytest_points.bin and the mesh dumps missing: FAILs where it should SKIP
+keybindtest 1 #27 this PC's BF3 settings file has no key-binding lines: check 10 FAILs where it should SKIP
+aimsweeptest 1 #27 check 22's timing (32 MB read) is over its limit on this PC

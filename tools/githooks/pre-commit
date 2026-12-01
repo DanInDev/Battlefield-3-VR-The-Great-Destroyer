@@ -1,0 +1,12 @@
+#!/bin/sh
+# Refuses commits that contain dumps, executables, game files, screenshots, logs or the server's secrets (docs/SAFETY.md).
+# The same rule as tools/agent/common.ps1's ForbiddenPattern. Enabled with: git config core.hooksPath tools/githooks
+bad=$(git diff --cached --name-only --diff-filter=ACMR | grep -i -E '\.(dmp|exe|dll|pdb|gpr|i64|idb|rdc|bmp|dds|ebx|res|chunk|sb|toc|cas|cat)$|(^|/)(screenshots|dumps|survey)/|^build[^/]*/|(^|/)bf3_mem|\.log$|(^|/)(server\.key|invite\.txt)$|(^|/)Instance/|(^|/)BF3 VR report\.txt$')
+pics=$(git diff --cached --name-only --diff-filter=ACMR | grep -i -E '\.(png|jpe?g)$' | grep -v -E '^(pictures|docs/img)/')
+if [ -n "$bad$pics" ]; then
+	echo "Commit refused: these files must never be committed (docs/SAFETY.md):" >&2
+	echo "$bad" >&2
+	echo "$pics" >&2
+	exit 1
+fi
+exit 0

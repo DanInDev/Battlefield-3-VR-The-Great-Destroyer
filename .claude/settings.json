@@ -1,0 +1,69 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(git status*)", "PowerShell(git status*)",
+      "Bash(git diff*)", "PowerShell(git diff*)",
+      "Bash(git log*)", "PowerShell(git log*)",
+      "Bash(git show*)", "PowerShell(git show*)",
+      "Bash(git add *)", "PowerShell(git add *)",
+      "Bash(git commit *)", "PowerShell(git commit *)",
+      "Bash(git switch *)", "PowerShell(git switch *)",
+      "Bash(git checkout *)", "PowerShell(git checkout *)",
+      "Bash(git branch*)", "PowerShell(git branch*)",
+      "Bash(git merge *)", "PowerShell(git merge *)",
+      "Bash(git worktree *)", "PowerShell(git worktree *)",
+      "Bash(git rev-parse *)", "PowerShell(git rev-parse *)",
+      "Bash(git ls-files*)", "PowerShell(git ls-files*)",
+      "Bash(git fetch origin*)", "PowerShell(git fetch origin*)",
+      "Bash(gh issue list*)", "PowerShell(gh issue list*)",
+      "Bash(gh issue view *)", "PowerShell(gh issue view *)",
+      "Bash(gh issue comment *)", "PowerShell(gh issue comment *)",
+      "Bash(gh issue edit *)", "PowerShell(gh issue edit *)",
+      "Bash(gh label list*)", "PowerShell(gh label list*)",
+      "Bash(cmake *)", "PowerShell(cmake *)",
+      "PowerShell(.\\build.bat*)", "PowerShell(build.bat*)", "PowerShell(cmd /c build.bat*)",
+      "PowerShell(tools\\make.bat *)", "PowerShell(.\\tools\\make.bat *)",
+      "PowerShell(tools\\gate.ps1*)", "PowerShell(.\\tools\\gate.ps1*)",
+      "PowerShell(tools\\check-env.ps1*)", "PowerShell(.\\tools\\check-env.ps1*)",
+      "PowerShell(tools\\agent\\run.ps1*)", "PowerShell(.\\tools\\agent\\run.ps1*)",
+      "PowerShell(tools\\together-bench.ps1*)", "PowerShell(.\\tools\\together-bench.ps1*)",
+      "PowerShell(tools\\selftest.ps1*)", "PowerShell(.\\tools\\selftest.ps1*)",
+      "PowerShell(tools\\selfcheck.ps1*)", "PowerShell(.\\tools\\selfcheck.ps1*)",
+      "PowerShell(tools\\resume.ps1*)", "PowerShell(.\\tools\\resume.ps1*)",
+      "PowerShell(tools\\report.ps1*)", "PowerShell(.\\tools\\report.ps1*)",
+      "PowerShell(server\\vu-server.ps1 status*)", "PowerShell(.\\server\\vu-server.ps1 status*)",
+      "PowerShell(server\\vu-server.ps1 start*)", "PowerShell(.\\server\\vu-server.ps1 start*)",
+      "PowerShell(server\\vu-server.ps1 stop*)", "PowerShell(.\\server\\vu-server.ps1 stop*)",
+      "PowerShell(server\\vu-server.ps1 rcon *)", "PowerShell(.\\server\\vu-server.ps1 rcon *)",
+      "PowerShell(server\\vu-server.ps1 mod bfvr-sync*)", "PowerShell(.\\server\\vu-server.ps1 mod bfvr-sync*)",
+      "mcp__rea"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell|mcp__rea__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "shell": "bash",
+            "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File \"$CLAUDE_PROJECT_DIR/tools/agent/pre-command.ps1\"",
+            "timeout": 20
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "shell": "bash",
+            "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File \"$CLAUDE_PROJECT_DIR/tools/agent/stop-check.ps1\"",
+            "timeout": 60
+          }
+        ]
+      }
+    ]
+  }
+}

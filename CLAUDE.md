@@ -1,0 +1,124 @@
+# BF3 VR (Great Destroyer fork): notes for agents
+
+The owner's fork of **BF3 VR: The Great Destroyer** (criminalvictory's campaign VR mod, MIT) that adds **VR together**: BF3
+multiplayer in VR on our own Venice Unleashed (VU) server, other players seeing a VR player's head, hands and gun. Plans
+and open work live in **this fork's GitHub issues** (DanInDev/Battlefield-3-VR-The-Great-Destroyer); verified facts live in
+`docs/`. Read those instead of reconstructing history. The method is bf4-vr's (`..\..\bf4-vr\CLAUDE.md`), fitted here.
+
+## Start here
+
+- `docs/HANDOVER.md` first: the together work's state, where everything is, how the pieces talk, what was learned, the
+  order of work. Then `docs/TOGETHER.md` (hosting, the test bench) and `docs/HEADSET-CHECKS.md` (what waits for the headset).
+- `README.md` the together package for players; `README-CAMPAIGN.md` and `CHANGELOG.md` the original campaign mod's.
+- `docs/research/` the engine and weapon notes (one file per gun or system); `CMakeLists.txt`'s comment above each test
+  says what it checks.
+- `docs/SAFETY.md` is binding: the campaign and our own unlisted, passworded VU server only; nothing while Battlefield 6 /
+  EasyAntiCheat runs; the server key, passwords and join link are never printed; no dumps, screenshots or logs committed.
+- **The original repository** (`upstream`, criminalvictory) is the campaign mod's home. Its code may be reused (MIT, and its
+  maintainer welcomes it); this fork never writes to it: no push, issue, comment or pull request there unless the owner
+  sends it. `gh` is set to this fork (`gh repo set-default`); keep `-R DanInDev/...` on anything that writes.
+- **BF4-VR** (`..\..\bf4-vr`) is the sibling mod on the same engine generation: its notes (`re/notes/`, `docs/architecture/`)
+  and tools are the reference for anything Frostbite. Copying between the two is fine; credit the file and function.
+- **Overlord** is the quality reference for skeleton and weapon handling. GPLv3: study the design, never copy its code.
+- **Reverse engineering:** the decrypted image is `build\bf3_mem.exe` (git-ignored). REA (MCP tools `mcp__rea__*`, skill
+  `reverse-engineer-anything`) drives Ghidra on it; the full analysis is slow, so open it once per session. The memory
+  tools in `tools\` (`peek`, `watch`, `findcode`, `fields`, `owner` ...) read the running game. Same rules as all tools: never
+  while Battlefield 6 / EasyAntiCheat games run.
+
+## Loop
+
+```powershell
+build.bat                                   # bf3vr.dll + injector.exe into build\ (x86 Release); tools\make.bat <targets> builds a few
+tools\gate.ps1                              # the gate (build-gate\, every test): green before anything is called done
+tools\together-bench.ps1 install            # this build into the together test install (%LOCALAPPDATA%\bf3vr-together)
+tools\together-bench.ps1 start              # our server (peaceful bots), the client joined with the mod, deployed
+tools\together-bench.ps1 status | log | shot <file.png> | set '<weapon.txt line>' | rcon <words>
+tools\selftest.ps1                          # the campaign's never-break checks (campaign running in stereo; tools\resume.ps1)
+```
+
+Live files sit beside the DLL: `bf3vr.ini` (settings, template `release/settings/bf3vr.ini`), `weapon.txt` (180-odd live
+commands, listed in `src/skin.cpp` near "standin 1"), `depth3d.txt`, `freehands.txt`. Logs: `bf3vr.log`,
+`injector-together.log`, `rcon bfvr.sync report`. A headset test needs the owner; batch those requests.
+
+## Done means verified
+
+- Nothing is "done" without `tools\gate.ps1` green (the build warning-free, every test, no forbidden files) and, for
+  behaviour in the game, the live check with its raw output (a test's lines, a bench `status`/`log` line, an RCON answer, a
+  `shot`). State what was not checked.
+- Write the check before the change where possible: a test program (`tools/<name>test.cpp`, added to `CMakeLists.txt`
+  with its comment) or the bench command and expected value.
+- What only the headset can judge ends at "ready for your check", with a row in `docs/HEADSET-CHECKS.md`.
+- A dead end, a misleading tool or a new address is written down when it happens (`docs/research/`, `docs/TOGETHER.md`,
+  "Tool pitfalls" below), so the next session does not repeat it.
+
+## Branches
+
+- **`vu/main`** is the working branch (the fork's default): every task branches from it and merges back into it. Pull
+  requests on this fork target `vu/main`.
+- **`main`** mirrors the original's `main` and moves only by `git merge --ff-only upstream/main`
+  (`tools/agent/pre-command.ps1` refuses anything else). The original's new work reaches us by merging `main` into
+  `vu/main` on a branch `sync/upstream-<date>`, gate green there, then into `vu/main` (as "Merge main (a17eb6f ...)" did).
+  Check `git fetch upstream` at a session's start and say what is new.
+- **Releases** (a together package, #6) and anything sent to the original repository need the owner's go.
+
+## Unattended runs
+
+`docs/UNATTENDED.md` is the method; `/work-queue` runs it over the issues labelled `agent-ready`. Between
+`tools\agent\run.ps1 start` and `stop` the hooks in `.claude/settings.json` refuse pushes, work on `main` and `vu/main`,
+opening or closing issues, upstream, packaging and the server's setup, and a turn cannot end with the gate red. One
+issue per branch; green branches are collected on `night/<date>`; three failed attempts park an issue as `agent-blocked`
+with what was tried. State lives in issues and files, never only in the conversation. The hooks load only in a session
+opened in this folder.
+
+## Conventions
+
+- C++20, MSVC, x86 (`build.bat`; `x64` only on request), the original's style: 4 spaces, comments that say why and what
+  was measured. Keep the original's files recognisable so upstream merges stay easy: new together code in its own files
+  (`together*.h`, `posewire.h`, `posebridge.cpp`, `menupointer.h` ...), a small call in the shared ones.
+- Every engine address is verified (bytes against `build\bf3_mem.exe`, ideally in a test that SKIPs without it) before it
+  is hooked, with the evidence in `docs/research/`.
+- Server side: VeniceEXT Lua in `server/mods/bfvr-sync`; its pose line must stay in step with `src/posewire.h`
+  (`posewiretest`).
+- Commit messages say what changed and why, in a sentence (see `git log`); they end with the session's `Co-Authored-By:` line.
+
+## Working with the owner
+
+- **Claude is the main maintainer of the together work** (as in bf4-vr since 2026-11-20): it decides the architecture and
+  how things are set up, and works through the open issues on its own. **Life-like over easy:** never settle for a shortcut
+  that costs VR immersion; judge features against native VR shooters.
+- One branch per task, from `vu/main`. Claude decides when to merge into `vu/main` and push to `origin`: the gate green, the
+  monitor check done, and what only the headset can judge named in `docs/HEADSET-CHECKS.md`. After a merge, delete the
+  branch locally and on GitHub, and say what was merged. Unattended runs keep their own rules (no pushes or merges then).
+- A new player-facing setting gets its line in `release/settings/bf3vr.ini` and its read in `src/config.cpp`, with a
+  default that changes nothing for a player who never sets it; together-only settings go under `[together]`.
+- New logic that needs no game gets a test program; each feature that needs the headset gets a row in
+  `docs/HEADSET-CHECKS.md`; post monitor results on its issue.
+- Headset checks: 5-10 broad ones per session, each "try X, tell me how it feels", not long checklists.
+- Report in plain language: what changed, what was verified on the monitor, what still needs the headset.
+- A sudden regression with no code change: diff the live `bf3vr.ini` against its dated backups beside it first.
+
+## Testing without a headset
+
+- No OpenXR session on the bench: no controllers, so hands aren't placed, `burstnow` saves nothing and
+  `input::Sync`/`FeelGame` don't run (#25). Use `set 'streamview 0'` + `shot` (both eyes in the window), the stand-in's
+  made-up poses (`stand on`, `fake ...`) and log lines that run outside `Sync`.
+- The campaign: Battlelog's PLAY CAMPAIGN, then `tools\resume.ps1`; `weapon.txt` `standin 1` holds the rifle while the
+  controllers sleep. `tools\selftest.ps1` puts back what it changed; anything you set by hand, put back yourself.
+- BF3 and BF4 cannot run at the same time on this PC.
+
+## Tool pitfalls
+
+- **Backslashes through the shell:** a `python - <<'EOF'` heredoc or `python -c` in the Bash tool turns `\\` into `\`, so
+  Windows paths and escapes became tabs, backspaces and vertical tabs in .md, .ps1, .lua and .cpp files. Use the edit tools
+  for any text with a backslash; after bulk edits check files for control characters.
+- **gh picks the original repository** when no default is set (the `upstream` remote): `gh issue list` showed criminalvictory's
+  issues (2026-12-01). The default is set to this fork now; `tools\check-env.ps1` says if it is lost.
+- **Bench clicks:** positions are fractions of the client window, measured per window shape (16:9 menus: the soldier card
+  338/1296, 390/759; DEPLOY 1336/1920, 771/1080). The click guard counts the bench's own last click as input: wait ~25 s
+  after a deploy before the next unchained click.
+- **Focus tests:** don't open Notepad (Windows 11 restored the owner's own tabs, one unsaved); use another window of our own.
+- `givegun`-style tools from BF4-VR don't exist here; the live file is `weapon.txt`.
+- Four tests fail on this PC for reasons of the original author's (#27): `tools\gate-known.txt` lists them; the gate is red
+  if they fail more.
+- The command permission check sometimes returns no verdict; the same command usually passes on a retry.
+- Windows PowerShell 5.1: `[string](Get-Content <empty file> -Raw)` stays `$null`; use `"$(...)"` before `.Trim()`.

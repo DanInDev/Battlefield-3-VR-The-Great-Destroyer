@@ -13,3 +13,10 @@ screenshots/
 AmmoTest/
 bf3 codes.txt
 
+
+# The gate's own build (tools\gate.ps1) and Claude Code's local state (docs/UNATTENDED.md)
+build-gate/
+.claude/run-active.json
+.claude/gate.json
+.claude/settings.local.json
+.claude/worktrees/
