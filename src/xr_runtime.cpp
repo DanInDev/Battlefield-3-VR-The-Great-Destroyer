@@ -49,6 +49,7 @@
 #include "log.h"
 #include "markers.h"
 #include "mountseat.h"
+#include "togetherpolicy.h"
 #include "pad.h"
 #include "perfinfo.h"
 #include "pickups.h"
@@ -659,6 +660,32 @@ void PreferSteamVr() {
     }
 }
 
+// Together mode: whether a headset is there, asked on a thread of its own. An instance the runtime can't make takes about 6 s
+// to fail (SteamVR without a headset, 2026-12-01, twice per try), and TryInit runs on the game's render thread: in the campaign
+// the game waits, on a server the client froze for 12 s every 5 s. The render thread makes its instance only once this has made
+// one and found a head-mounted system.
+enum ProbeState { kProbeIdle, kProbeRunning, kProbeReady };
+std::atomic<int> g_probe{kProbeIdle};
+
+void ProbeHeadset() {
+    XrInstance instance = XR_NULL_HANDLE;
+    XrInstanceCreateInfo ci{XR_TYPE_INSTANCE_CREATE_INFO};
+    strcpy_s(ci.applicationInfo.applicationName, "bf3vr probe");
+    ci.applicationInfo.apiVersion = XR_MAKE_VERSION(1, 0, 0);
+    const char* extensions[] = {XR_KHR_D3D11_ENABLE_EXTENSION_NAME};
+    ci.enabledExtensionCount = 1;
+    ci.enabledExtensionNames = extensions;
+    bool ready = false;
+    if (XR_SUCCEEDED(xrCreateInstance(&ci, &instance))) {
+        XrSystemGetInfo si{XR_TYPE_SYSTEM_GET_INFO};
+        si.formFactor = XR_FORM_FACTOR_HEAD_MOUNTED_DISPLAY;
+        XrSystemId system = XR_NULL_SYSTEM_ID;
+        ready = XR_SUCCEEDED(xrGetSystem(instance, &si, &system));
+        xrDestroyInstance(instance);
+    }
+    g_probe.store(ready ? kProbeReady : kProbeIdle, std::memory_order_release);
+}
+
 // Brings up OpenXR on the game's device. If SteamVR isn't running yet, tries again every
 // few seconds, so it can be started after the game.
 bool TryInit(IDXGISwapChain* swap) {
@@ -676,6 +703,19 @@ bool TryInit(IDXGISwapChain* swap) {
     if (now < nextAttempt)
         return false;
     nextAttempt = now + 5000;
+
+    if (togetherpolicy::Current() == togetherpolicy::Mode::kTogether && g_probe.load(std::memory_order_acquire) != kProbeReady) {
+        int idle = kProbeIdle;
+        if (g_probe.compare_exchange_strong(idle, kProbeRunning)) {
+            static bool said = false;
+            if (!said) {
+                said = true;
+                Log("OpenXR: together mode asks for the headset off the game's render thread (the game plays on meanwhile)");
+            }
+            std::thread(ProbeHeadset).detach();
+        }
+        return false;
+    }
 
     ID3D11Device* device = nullptr;
     if (FAILED(swap->GetDevice(IID_PPV_ARGS(&device)))) {
@@ -704,6 +744,7 @@ bool TryInit(IDXGISwapChain* swap) {
     g_system = XR_NULL_SYSTEM_ID;
     g_session = XR_NULL_HANDLE;
     g_localSpace = g_space = g_viewSpace = XR_NULL_HANDLE;
+    g_probe.store(kProbeIdle, std::memory_order_release);  // (together mode: asked off the render thread again first)
     if (!g_failed)
         Log("OpenXR not available yet (is SteamVR running and the headset on?); retrying in 5 s");
     return false;

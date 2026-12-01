@@ -1374,7 +1374,9 @@ void SetBulletSpeed(float asked, bool line) {
         Log("Bullets: every gun's %.2f times as fast as the game has them, never past its round's real muzzle speed (%s)", static_cast<double>(factor),
             line ? "weapon.txt's \"bulletspeed\"" : "the default; weapon.txt \"bulletspeed 1\" for the game's own");
     else
-        Log("Bullets: every gun's as the game has them (weapon.txt \"bulletspeed 1\")");
+        Log("Bullets: every gun's as the game has them (%s)", togetherpolicy::On(togetherpolicy::Feature::kBulletSpeed)
+                                                                    ? "weapon.txt \"bulletspeed 1\""
+                                                                    : "together mode: a gun's speed is everyone's");
 }
 
 uintptr_t SlotFiringRead(int slot) {

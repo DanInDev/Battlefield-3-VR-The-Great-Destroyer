@@ -138,8 +138,14 @@ void RestoreServer() {
 namespace god {
 
 void Apply() {
-    if (!togetherpolicy::On(togetherpolicy::Feature::kGodMode))
-        return;  // never on a server, whatever bf3vr.ini says
+    if (!togetherpolicy::On(togetherpolicy::Feature::kGodMode)) {
+        static bool said = false;  // never on a server, whatever bf3vr.ini says
+        if (!said) {
+            said = true;
+            Log("God mode: off in together mode ([god] in bf3vr.ini is for the campaign)");
+        }
+        return;
+    }
     config::God g = config::GetGod();
     if (!g.enabled) {
         RestoreServer();

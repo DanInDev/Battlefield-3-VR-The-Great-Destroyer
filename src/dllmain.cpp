@@ -311,7 +311,9 @@ DWORD WINAPI Start(LPVOID) {
         Log("Hook install failed; mod inactive");
         launchreport::Problem(launchreport::kModIn, "the mod couldn't hook the game's drawing, so VR can't start");
     } else {
-        launchreport::Ok(launchreport::kModIn, "the mod is in the single-player campaign and hooked into the game's drawing");
+        launchreport::Ok(launchreport::kModIn, togetherpolicy::Current() == togetherpolicy::Mode::kTogether
+                                                   ? "the mod is in a VU client on your own server (together mode) and hooked into the game's drawing"
+                                                   : "the mod is in the single-player campaign and hooked into the game's drawing");
     }
     // The mod's sounds (reloads by hand, magazines landing, holsters), made from the game's own files on the player's PC: how
     // many there are, any that aren't there made now (none at all, or a newer version's new ones beside the older set: the mod
