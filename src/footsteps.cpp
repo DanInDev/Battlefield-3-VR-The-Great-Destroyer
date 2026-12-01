@@ -9,6 +9,7 @@
 
 #include "camera.h"
 #include "log.h"
+#include "togetherpolicy.h"
 
 namespace {
 
@@ -124,6 +125,10 @@ void Guard() {
     if (g_guardTried)
         return;
     g_guardTried = true;
+    if (!togetherpolicy::On(togetherpolicy::Feature::kFootsteps)) {
+        Log("Animation list: not guarded in together mode (VU hooks the same two functions itself)");
+        return;
+    }
 #if defined(_M_IX86)
     if (!SameCode(kPushOnAt, kPushStart, sizeof(kPushStart)) || !SameCode(kPushOffAt, kPushStart, sizeof(kPushStart))) {
         Log("Animation list: the game's code isn't as read: not guarded");
@@ -146,6 +151,11 @@ void Guard() {
 void Count() {
     if (g_counting || g_countFailed)
         return;
+    if (!togetherpolicy::On(togetherpolicy::Feature::kFootsteps)) {
+        g_countFailed = true;
+        Log("Footsteps: not counted in together mode");
+        return;
+    }
     if (!SameCode(kTagAt, kTagStart, sizeof(kTagStart)) || !SameCode(kEventAt, kEventStart, sizeof(kEventStart))) {
         g_countFailed = true;
         Log("Footsteps: the game's code isn't as read: nothing counted");

@@ -22,6 +22,7 @@
 #include <vector>
 
 #include "log.h"
+#include "togetherpolicy.h"
 
 namespace {
 
@@ -698,6 +699,17 @@ void MakeMissing(void (*line)(const char*), void (*warn)(const char*), const wch
         GetModuleFileNameW(nullptr, path, MAX_PATH);
         game = path;
         game.resize(game.find_last_of(L'\\'));
+        // A VU client runs from VU's own folder (vu.exe): the game's files are where EA installed Battlefield 3.
+        if (togetherpolicy::Current() == togetherpolicy::Mode::kTogether) {
+            wchar_t dir[MAX_PATH] = {};
+            DWORD size = sizeof(dir);
+            if (RegGetValueW(HKEY_LOCAL_MACHINE, L"SOFTWARE\\EA Games\\Battlefield 3", L"Install Dir", RRF_RT_REG_SZ | RRF_SUBKEY_WOW6432KEY,
+                             nullptr, dir, &size) == ERROR_SUCCESS && dir[0]) {
+                game = dir;
+                while (!game.empty() && (game.back() == L'\\' || game.back() == L'/'))
+                    game.pop_back();
+            }
+        }
     }
     std::thread(MakeMissingNow, line, warn, std::move(game)).detach();
 }

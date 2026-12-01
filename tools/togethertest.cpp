@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <string>
 
+#include "../src/bulletspeed.h"
 #include "../src/gamebase.h"
 #include "../src/together.h"
 #include "../src/togetherpolicy.h"
@@ -98,7 +99,7 @@ int main() {
             campaignAll = campaignAll && Allowed(static_cast<F>(i), M::kCampaign);
         Check("campaign: every feature as before", campaignAll);
         const F never[] = {F::kGodMode, F::kBulletSpeed, F::kRecoilData, F::kAmmoByHand, F::kPickupsByHand, F::kUsePointServer,
-                           F::kServerSoldiers, F::kQte, F::kFrameMemory};
+                           F::kServerSoldiers, F::kQte, F::kFrameMemory, F::kFootsteps, F::kMarkers};
         bool noneOn = true;
         for (F f : never)
             noneOn = noneOn && !Allowed(f, M::kTogether);
@@ -112,6 +113,17 @@ int main() {
         static_assert(togetherpolicy::KindOf(F::kGodMode) == togetherpolicy::Kind::kOff);
         static_assert(togetherpolicy::KindOf(F::kBulletSpeed) == togetherpolicy::Kind::kOff);
         static_assert(togetherpolicy::KindOf(F::kAmmoByHand) == togetherpolicy::Kind::kAuthority);
+
+        // 7  the process's mode: the campaign until set, and On() follows it
+        Check("the mode starts as the campaign", togetherpolicy::Current() == M::kCampaign);
+        Check("campaign: god mode on", togetherpolicy::On(F::kGodMode));
+        togetherpolicy::SetMode(M::kTogether);
+        Check("together: god mode off", !togetherpolicy::On(F::kGodMode));
+        Check("together: the server's soldier off", !togetherpolicy::On(F::kServerSoldiers));
+        Check("together: the eyes on", togetherpolicy::On(F::kEyeViews));
+        Check("together: bullet speed is the game's own", bulletspeed::Factor(1.5f) == 1.0f);
+        togetherpolicy::SetMode(M::kCampaign);
+        Check("campaign again: bullet speed as asked", bulletspeed::Factor(1.5f) == 1.5f);
     }
 
     std::printf("togethertest: %d of %d checks passed\n", g_counted - g_failed, g_counted);

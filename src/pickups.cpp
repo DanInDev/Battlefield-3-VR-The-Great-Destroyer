@@ -32,6 +32,8 @@
 #include "pickparts.h"
 #include "pickrules.h"
 #include "recoilguns.h"
+#include "togetherpolicy.h"
+#include <utility>
 #include "usepoint.h"
 
 namespace pickups {
@@ -1942,6 +1944,12 @@ void VerifyUse() {
 
 bool HookOne() {
     char why[160];
+    if (!togetherpolicy::On(togetherpolicy::Feature::kPickupsByHand)) {
+        if (!std::exchange(g_failed, true))
+            Log("Pickups: off in together mode: the hook is on the campaign server's interaction update, and a VU client has none "
+                "(X held still asks the game's own pickup)");
+        return false;
+    }
     if (!SameBytes(g_at.update, kUpdateStart, sizeof(kUpdateStart))) {
         snprintf(why, sizeof(why), "its interaction update's start isn't as read any more (at %08X)", static_cast<unsigned>(g_at.update));
         Fail(why);

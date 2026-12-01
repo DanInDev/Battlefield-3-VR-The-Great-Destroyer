@@ -10,6 +10,7 @@
 #include "camera.h"
 #include "config.h"
 #include "log.h"
+#include "togetherpolicy.h"
 
 namespace {
 
@@ -63,6 +64,9 @@ bool IsServerSoldier(uintptr_t base, uintptr_t entity, uintptr_t data) {
 
 // The player's soldier among the server's: the one built from the same data as the client's.
 uintptr_t ServerSoldier(uintptr_t base, uintptr_t data) {
+    // A VU client has no campaign server in its process: whatever its table's address holds there isn't ours to write.
+    if (!togetherpolicy::On(togetherpolicy::Feature::kServerSoldiers))
+        return 0;
     if (IsServerSoldier(base, g_serverSoldier, data))
         return g_serverSoldier;
     g_serverSoldier = 0;
@@ -134,6 +138,8 @@ void RestoreServer() {
 namespace god {
 
 void Apply() {
+    if (!togetherpolicy::On(togetherpolicy::Feature::kGodMode))
+        return;  // never on a server, whatever bf3vr.ini says
     config::God g = config::GetGod();
     if (!g.enabled) {
         RestoreServer();

@@ -8,6 +8,7 @@
 #include "camera.h"
 #include "config.h"
 #include "log.h"
+#include "togetherpolicy.h"
 
 // The game's side (bf3.exe 1.6, not relocated, read in the memory image). The shader system (one object, its address kept at 0x02356C90) holds the frame's block at +60h, its settings in use at
 // +58h and any waiting to be taken at +5Ch. A frame, on the client side: the dispatch (0x00FB97A0) first waits for the frame before's render job, then starts the shader system's frame (its
@@ -207,6 +208,11 @@ const Code* NotAsRead() {
 void Install() {
     if (g_settled || g_tries++ % 16)
         return;
+    if (!togetherpolicy::On(togetherpolicy::Feature::kFrameMemory)) {
+        g_settled = true;  // VU hooks the allocator's free this reads (0x00418290): the frame's memory stays the game's own size
+        Log("Frame memory: left as the game has it in together mode (VU hooks the allocator this works with)");
+        return;
+    }
     // (The game's code is decrypted as it starts: looked at again every 16 frames till it's there. Another version of the game: never.)
     if (const Code* odd = NotAsRead()) {
         if (g_tries > 16 * 135 && !std::exchange(g_saidOdd, true))

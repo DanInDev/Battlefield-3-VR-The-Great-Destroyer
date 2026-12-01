@@ -18,6 +18,7 @@
 #include "log.h"
 #include "sounds.h"
 #include "together.h"
+#include "togetherpolicy.h"
 
 namespace {
 
@@ -293,7 +294,7 @@ DWORD WINAPI Start(LPVOID) {
     // commit here, which a player's report keeps: tools\report.ps1 takes 32 letters and digits running for a code.)
     Log("bf3vr loaded (%s build; %s%s%s%s%s)", sizeof(void*) == 8 ? "x64" : "x86", BF3VR_COMMIT_SHORT[0] ? "commit " : "its commit not known",
         BF3VR_COMMIT_SHORT, BF3VR_COMMIT_DATE[0] ? " of " : "", BF3VR_COMMIT_DATE, BF3VR_COMMIT_DIRTY ? ", with changes not committed" : "");
-    Log("Start: the single-player campaign (%s): the mod goes in", g_start.c_str());
+    Log("Start: %s (%s): the mod goes in", togetherpolicy::ModeWords(togetherpolicy::Current()), g_start.c_str());
     // Every address the mod uses is bf3.exe's at its fixed base (gamebase.h): anywhere else nothing may be hooked or read.
     if (!gamebase::Expected()) {
         Log("bf3vr stays out: Battlefield 3's code isn't at %08X but at %08X. Nothing hooked.", static_cast<unsigned>(gamebase::kImageBase),
@@ -334,9 +335,9 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
         // hooked: FALSE, and the system unloads the mod again at once.
         const campaign::Judgement start = campaign::Judge(GetCommandLineW());
         if (start.verdict != campaign::Verdict::kCampaign) {
-            // A VU client joining the player's own server (together.h) is recognised, and still refused: the mode that plays there
-            // (god mode, faster bullets and every reach into the campaign's own server off; ammo and pickups through the game's input)
-            // isn't built yet. bf3-vr docs/VR-TOGETHER.md, gates G0-G3.
+            // A VU client joining the player's own server (together.h, [together] servers in bf3vr.ini) goes in in together mode
+            // (togetherpolicy.h): god mode, faster bullets, the recoil rows and every reach into the campaign's own server off.
+            // Anything else stays out. bf3-vr docs/VR-TOGETHER.md; VU's developers are fine with it (2026-12-01, gate G0).
             wchar_t servers[512] = {};
             wchar_t ini[MAX_PATH] = {};
             if (GetModuleFileNameW(module, ini, MAX_PATH)) {
@@ -345,9 +346,14 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
                 GetPrivateProfileStringW(L"together", L"servers", L"", servers, 512, ini);
             }
             const together::Judgement vu = together::Judge(GetCommandLineW(), servers);
-            if (vu.verdict == together::Verdict::kOurServer)
-                Log("bf3vr stays out: %s, but the mode for playing there isn't built yet. Nothing hooked; the mod unloads.",
-                    together::Words(vu.verdict));
+            if (vu.verdict == together::Verdict::kOurServer) {
+                togetherpolicy::SetMode(togetherpolicy::Mode::kTogether);
+                g_start = std::string("together mode: ") + together::Words(vu.verdict);
+                if (HANDLE t = CreateThread(nullptr, 0, Start, nullptr, 0, nullptr))
+                    CloseHandle(t);
+                return TRUE;
+            }
+            Log("Not a VU client on a server of ours either: %s.", together::Words(vu.verdict));
             Log("bf3vr stays out: this Battlefield 3 isn't the single-player campaign: %s (%s). Nothing hooked; the mod unloads. "
                 "It loads only into the campaign (Battlelog's PLAY CAMPAIGN); never use it online.",
                 campaign::Words(start.verdict), start.detail.c_str());

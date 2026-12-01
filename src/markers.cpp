@@ -11,6 +11,7 @@
 #include "camera.h"
 #include "log.h"
 #include "markermath.h"
+#include "togetherpolicy.h"
 #include "views.h"
 
 namespace {
@@ -216,6 +217,11 @@ bool SameCode(unsigned at, const unsigned char* bytes, size_t size) {
 void Try(HookOne& h) {
     if (h.done)
         return;
+    if (!togetherpolicy::On(togetherpolicy::Feature::kMarkers)) {
+        h.done = true;  // VU hooks the icons' update itself (0x0094AB90): the game's markers stay as the game draws them
+        Log("%s: not hooked in together mode", h.name);
+        return;
+    }
     const ULONGLONG now = GetTickCount64();
     if (!h.firstTry)
         h.firstTry = now;

@@ -14,6 +14,7 @@
 #include "qte.h"
 #include "qtefight.h"
 #include "qtelist.h"
+#include "togetherpolicy.h"
 
 namespace {
 
@@ -513,6 +514,8 @@ namespace qtewatch {
 
 Frame Update(bool scripted, bool fights, unsigned barred) {
     Frame frame;
+    if (!togetherpolicy::On(togetherpolicy::Feature::kQte))
+        return frame;  // the campaign's quick-time events: there are none on a server, and nothing is read or pressed
     const bool found = Found();
     if (g_base && g_proved == Proved::kNotYet)
         ProveFights();  // (once a run, as soon as the game's image is known)

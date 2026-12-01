@@ -10,6 +10,7 @@
 #include "camera.h"
 #include "config.h"
 #include "log.h"
+#include "togetherpolicy.h"
 
 namespace {
 
@@ -48,6 +49,8 @@ bool SafeWrite(uintptr_t address, float value) {
 namespace bodies {
 
 void Apply() {
+    if (!togetherpolicy::On(togetherpolicy::Feature::kServerSoldiers))
+        return;  // the campaign server's soldier table: none in a VU client
     static ULONGLONG last = 0;
     const ULONGLONG now = GetTickCount64();
     const float seconds = config::Get().corpseSeconds;

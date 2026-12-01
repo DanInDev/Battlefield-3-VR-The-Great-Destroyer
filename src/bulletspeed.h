@@ -17,6 +17,7 @@
 
 #include "recoil.h"
 #include "recoilguns.h"
+#include "togetherpolicy.h"
 
 namespace bulletspeed {
 
@@ -102,6 +103,9 @@ inline bool BulletKind(recoil::Kind k) {
 
 // The factor weapon.txt's "bulletspeed F" asks for, as used: 1 (the game's own) to kMost; below 1 ("bulletspeed 0") is 1, a number not read the default.
 inline float Factor(float asked) {
+    // The speed is the gun's data, shared by every soldier with that gun, and BF3 registers hits on the shooter's client: on a server, the game's own.
+    if (!togetherpolicy::On(togetherpolicy::Feature::kBulletSpeed))
+        return 1.0f;
     if (asked >= 1.0f)
         return asked < kMost ? asked : kMost;
     if (asked < 1.0f)

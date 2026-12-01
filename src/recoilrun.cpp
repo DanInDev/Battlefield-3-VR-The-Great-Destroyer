@@ -28,6 +28,7 @@
 #include "recoilguns.h"
 #include "scopeview.h"
 #include "skin.h"
+#include "togetherpolicy.h"
 
 namespace recoilrun {
 namespace {
@@ -338,6 +339,9 @@ int PutBack(Saved& s);
 // A write refused: every row written put back as the game had it, and never tried again, so the game's kick stays whole and the mod's drift off
 // (never part of the one with the other). True with its kick out.
 bool TakeOut(Saved& s) {
+    // The game's recoil rows taken out lighten every soldier's kick with that gun: never on a server (the drawn kick stays).
+    if (!togetherpolicy::On(togetherpolicy::Feature::kRecoilData))
+        return false;
     if (s.refused || !RowsNow(s).Whole())
         return false;
     for (int b = 0; b < kBlocks; ++b) {

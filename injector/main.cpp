@@ -20,6 +20,7 @@
 #include <string>
 
 #include "../src/campaign.h"
+#include "../src/together.h"
 #include "cmdline.h"
 
 namespace {
@@ -123,6 +124,27 @@ campaign::Judgement JudgeProcess(HANDLE process, const char** how, DWORD& error)
     return campaign::Judge(line.c_str());
 }
 
+// The process's visible top-level window, once it has one.
+HWND WindowOf(DWORD pid) {
+    struct Find {
+        DWORD pid;
+        HWND found;
+    } find{pid, nullptr};
+    EnumWindows(
+        [](HWND hwnd, LPARAM p) -> BOOL {
+            auto* f = reinterpret_cast<Find*>(p);
+            DWORD owner = 0;
+            GetWindowThreadProcessId(hwnd, &owner);
+            if (owner == f->pid && IsWindowVisible(hwnd) && !GetWindow(hwnd, GW_OWNER)) {
+                f->found = hwnd;
+                return FALSE;
+            }
+            return TRUE;
+        },
+        reinterpret_cast<LPARAM>(&find));
+    return find.found;
+}
+
 // --judge <pid>: the verdict alone, nothing loaded.
 int JudgeOnly(const wchar_t* pidText) {
     const DWORD pid = wcstoul(pidText, nullptr, 10);
@@ -149,15 +171,28 @@ int wmain(int argc, wchar_t** argv) {
     if (argc > 2 && wcscmp(argv[1], L"--judge") == 0)
         return JudgeOnly(argv[2]);
 
-    std::wstring target = argc > 1 ? argv[1] : L"bf3.exe";
+    // --together: a VU client joining a server of ours ([together] servers in bf3vr.ini beside the DLL), never anything else.
+    const bool togetherMode = argc > 1 && wcscmp(argv[1], L"--together") == 0;
+    std::wstring target = togetherMode ? L"vu.exe" : argc > 1 ? argv[1] : L"bf3.exe";
     std::wstring dll = BesideMe(L"bf3vr.dll");
-    g_log = _wfsopen(BesideMe(L"injector.log").c_str(), L"w", _SH_DENYNO);
+    g_log = _wfsopen(BesideMe(togetherMode ? L"injector-together.log" : L"injector.log").c_str(), L"w", _SH_DENYNO);
     if (GetFileAttributesW(dll.c_str()) == INVALID_FILE_ATTRIBUTES) {
         Say("Can't find %s", Narrow(dll).c_str());
         return 1;
     }
+    wchar_t servers[512] = {};
+    if (togetherMode) {
+        GetPrivateProfileStringW(L"together", L"servers", L"", servers, 512, BesideMe(L"bf3vr.ini").c_str());
+        if (!servers[0]) {
+            Say("No [together] servers in bf3vr.ini beside the mod: name the GUID of your own VU server there first.");
+            return 1;
+        }
+    }
 
-    Say("Waiting for %s... start the game now (Battlelog's PLAY CAMPAIGN).", Narrow(target).c_str());
+    if (togetherMode)
+        Say("Waiting for a VU client joining your own server... start it with its vu://join link.");
+    else
+        Say("Waiting for %s... start the game now (Battlelog's PLAY CAMPAIGN).", Narrow(target).c_str());
     HANDLE process = nullptr;
     DWORD pid = 0;
     for (;;) {
@@ -201,6 +236,37 @@ int wmain(int argc, wchar_t** argv) {
                 selfWow ? "32-bit" : "64-bit");
             CloseHandle(process);
             return 1;
+        }
+
+        if (togetherMode) {
+            std::wstring line;
+            DWORD readError = 0;
+            const char* how = "";
+            const bool read = cmdline::ReadCommandLine(process, line, readError, &how);
+            const together::Judgement j = together::Judge(read ? line.c_str() : nullptr, servers);
+            if (j.verdict == together::Verdict::kOurServer) {
+                // The game's window first: VU starts the game's code and its window some seconds after the process.
+                Say("A VU client joining your own server: waiting for its game window.");
+                HWND window = nullptr;
+                for (int i = 0; i < 240 && !window && WaitForSingleObject(process, 0) != WAIT_OBJECT_0; ++i) {
+                    window = WindowOf(pid);
+                    if (!window)
+                        Sleep(500);
+                }
+                if (!window) {
+                    Say("No game window within two minutes (or the client closed): nothing loaded; waiting for the next one.");
+                    g_passed[pid] = process;
+                    process = nullptr;
+                    continue;
+                }
+                Sleep(3000);
+                Say("Loading the mod in together mode.");
+                break;
+            }
+            Say("Left alone: %s.", together::Words(j.verdict));
+            g_passed[pid] = process;
+            process = nullptr;
+            continue;
         }
 
         // The campaign only: its command line first.

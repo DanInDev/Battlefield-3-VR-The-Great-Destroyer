@@ -4,7 +4,9 @@
 // The table is bf3-vr docs/GD-AUTHORITY.md as code. Two facts decide it: a VU client has no campaign server inside its process (ammo,
 // health, pickups and prompts that go through it find nothing there), and BF3 registers hits on the shooter's own client (any change to
 // a gun's data on the client changes where its bullets hit others). Header only, nothing of Windows: tools/togethertest.cpp runs it.
-// Not wired into the features yet: the guard still refuses every VU start (dllmain.cpp). Each feature asks Allowed() once it is.
+// Wired at choke points (2026-12-01): each feature asks On(), which answers for the mode dllmain.cpp set at the start.
+
+#include <atomic>
 
 namespace togetherpolicy {
 
@@ -37,6 +39,8 @@ enum class Feature {
     kScope,              // scopeview.cpp: the picture in the optic's glass
     kEffects,            // effects.cpp, casings.cpp, loose.cpp
     kFrameMemory,        // framemem.cpp: the allocator's free hooked (VU hooks the same function: 0x00418290)
+    kFootsteps,          // footsteps.cpp: the animation list's pushes hooked (VU hooks the same functions: 0x00525740, 0x00525780)
+    kMarkers,            // markers.cpp: the HUD's world markers hooked (VU hooks the same function: 0x0094AB90)
     kCount
 };
 
@@ -54,6 +58,8 @@ constexpr Kind KindOf(Feature f) {
     case Feature::kHands:
     case Feature::kHeadMove: return Kind::kSync;
     case Feature::kFrameMemory:  // local, but VU has its own hook on the same function: see Allowed()
+    case Feature::kFootsteps:
+    case Feature::kMarkers:
     case Feature::kRecoilDrawn:
     case Feature::kUsePointKey:
     case Feature::kLookAngles:
@@ -70,10 +76,20 @@ constexpr Kind KindOf(Feature f) {
 constexpr bool Allowed(Feature f, Mode m) {
     if (m == Mode::kCampaign)
         return true;
-    if (f == Feature::kFrameMemory)
-        return false;  // GD's hook refuses VU's patched prologue; a together form (VU's own allocator, or no growth) is open work
+    if (f == Feature::kFrameMemory || f == Feature::kFootsteps || f == Feature::kMarkers)
+        return false;  // VU hooks these functions itself: GD's byte check refuses them anyway, and VU's hook is never stacked on
     const Kind k = KindOf(f);
     return k == Kind::kLocal || k == Kind::kSync;
 }
+
+// The mode of this process, set once at the start (dllmain.cpp) before any feature runs.
+inline std::atomic<int>& ModeStore() {
+    static std::atomic<int> mode{static_cast<int>(Mode::kCampaign)};
+    return mode;
+}
+inline void SetMode(Mode m) { ModeStore().store(static_cast<int>(m), std::memory_order_release); }
+inline Mode Current() { return static_cast<Mode>(ModeStore().load(std::memory_order_acquire)); }
+inline bool On(Feature f) { return Allowed(f, Current()); }
+inline const char* ModeWords(Mode m) { return m == Mode::kTogether ? "together (a VU client on our own server)" : "the campaign"; }
 
 }  // namespace togetherpolicy
