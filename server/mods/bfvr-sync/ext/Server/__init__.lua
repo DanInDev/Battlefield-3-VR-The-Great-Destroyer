@@ -65,14 +65,15 @@ NetEvents:Subscribe('bfvr:sync:pose', function(player, hx, hy, hz, yaw, pitch, r
 	if player.soldier == nil then
 		return
 	end
-	-- a head within 0.6 m of the soldier's eye, hands within arm's reach (0.9 m), angles a neck can turn
+	-- a head within 0.6 m of the soldier's eye, hands within arm's reach (1.1 m: an arm hanging at the side, eye to grip, is ~0.9 m and was
+	-- clamped at 0.9, a likely part of the first headset test's 30% clamped), angles a neck can turn
 	-- (each kind counted with the largest value seen, the limits' tuning: 30% of the first headset test's poses were clamped)
 	local seen = { head = math.sqrt(hx * hx + hy * hy + hz * hz), left = math.sqrt(lx * lx + ly * ly + lz * lz),
 		right = math.sqrt(rx * rx + ry * ry + rz * rz), yaw = math.abs(yaw), pitch = math.abs(pitch), roll = math.abs(roll) }
 	local c1, c2, c3, c4, c5, c6
 	hx, hy, hz, c1 = clampLength(hx, hy, hz, 0.6)
-	lx, ly, lz, c2 = clampLength(lx, ly, lz, 0.9)
-	rx, ry, rz, c3 = clampLength(rx, ry, rz, 0.9)
+	lx, ly, lz, c2 = clampLength(lx, ly, lz, 1.1)
+	rx, ry, rz, c3 = clampLength(rx, ry, rz, 1.1)
 	yaw, c4 = clampValue(yaw, -1.6, 1.6)
 	pitch, c5 = clampValue(pitch, -1.4, 1.4)
 	roll, c6 = clampValue(roll, -0.8, 0.8)
@@ -456,7 +457,7 @@ RCON:RegisterCommand('bfvr.sync', RemoteCommandFlag.RequiresLogin, function(comm
 	elseif what == 'stats' then
 		local k = stats.kinds
 		return { 'OK', string.format('seen=%d passed=%d refused=%d clamped=%d mirror=%s round=%s (overs %d, starts %d); clamped by kind ' ..
-			'(the largest seen): head %d (%.2f m, limit 0.6), left %d (%.2f m, 0.9), right %d (%.2f m, 0.9), yaw %d (%.2f rad, 1.6), ' ..
+			'(the largest seen): head %d (%.2f m, limit 0.6), left %d (%.2f m, 1.1), right %d (%.2f m, 1.1), yaw %d (%.2f rad, 1.6), ' ..
 			'pitch %d (%.2f, 1.4), roll %d (%.2f, 0.8)', stats.seen, stats.passed, stats.refused, stats.clamped, mirror or 'off',
 			round.over and 'over' or 'on', round.overs, round.starts, k.head.n, k.head.most, k.left.n, k.left.most, k.right.n, k.right.most,
 			k.yaw.n, k.yaw.most, k.pitch.n, k.pitch.most, k.roll.n, k.roll.most) }

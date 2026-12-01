@@ -15,7 +15,7 @@ what is still open.
 VR player's PC                                   your VU server                        every other player's PC
  bf3vr.dll (together mode)                        bfvr-sync (server Lua)                bfvr-sync (client Lua, sent by VU)
   head, grips and aim from OpenXR                  checks each pose: numbers only,       newest pose per player, smoothed
-  -> one line on 127.0.0.1:47290/pose               head within 0.6 m, hands 0.9 m,       -> that player's soldier, every frame:
+  -> one line on 127.0.0.1:47290/pose               head within 0.6 m, hands 1.1 m,       -> that player's soldier, every frame:
  bfvr-sync (client Lua) reads it  -----30/s----->   neck angles; hands it on  -------->     head turned, lean, both arms bent
  and sends it to the server                                                                 to the hands, the gun in the right
 ```
