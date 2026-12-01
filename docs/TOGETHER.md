@@ -125,6 +125,8 @@ The VR mod's pose endpoint answers `503` until a headset pose is there (`curl ht
 
 ## Open
 
+The checks that need the headset, in one list: [HEADSET-CHECKS.md](HEADSET-CHECKS.md).
+
 - Tested on the monitor with the stand-in, made-up poses and the VR mod in a VU client (two eyes, the endpoint); the headset
   checks are still to come: the picture, controllers, your own pose mirrored onto VR_Stand, reloads with X.
 - Two real VR players at once (VU runs one client per PC: a second PC or a friend).
