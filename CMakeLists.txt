@@ -726,6 +726,9 @@ target_compile_definitions(togethertest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNI
 # The pose line for the server mod (src/posewire.h): the body frame along the gun, the hands from the eyes, the head's turn.
 add_executable(posewiretest tools/posewiretest.cpp)
 
+# The menu pointer (src/menupointer.h, issue #1): the right controller's ray onto theater mode's flat screen.
+add_executable(menupointertest tools/menupointertest.cpp)
+
 # The campaign-only rule (src/campaign.h, header only, as the injector and dllmain.cpp run it) without the game: Battlelog's
 # campaign start against multiplayer and co-op starts and broken lines, the split against the system's own, a running process's
 # command line read as the injector reads it (injector/cmdline.h: its 32-bit PEB, and by asking), the injector itself with

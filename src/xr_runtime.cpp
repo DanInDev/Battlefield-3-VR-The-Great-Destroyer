@@ -48,6 +48,7 @@
 #include "launchreport.h"
 #include "log.h"
 #include "markers.h"
+#include "menupointer.h"
 #include "mountseat.h"
 #include "posebridge.h"
 #include "posewire.h"
@@ -1064,6 +1065,25 @@ void PollHotkeys() {
     // every load (the user, 2026-10-31: "it's not right away"). Not in the menu: there the doubled window
     // threw the menu's clicks off.
     static bool s_autoStereo = false;
+    // Together mode (a VU server): every death brings the deploy screen (spawn point, kit, weapons) back, and its clicks miss in
+    // the stereo view. So the flat screen whenever there is no living soldier, the headset's view again at each spawn; F8 still
+    // switches in between. (Issue #1.)
+    if (togetherpolicy::Current() == togetherpolicy::Mode::kTogether) {
+        static bool s_alive = false;
+        const bool alive = god::PlayerClientSoldier() != 0;
+        if (alive != s_alive) {
+            s_alive = alive;
+            s_autoStereo = true;
+            config::Settings& s = config::Mutable();
+            const config::Mode want = alive ? config::Mode::Stereo : config::Mode::Theater;
+            if (s.mode != want) {
+                s.mode = want;
+                ResetEyes();
+                Log("Mode -> %s (together: %s)", alive ? "stereo" : "theater",
+                    alive ? "spawned, the headset's view" : "no living soldier, the deploy screen on the flat screen");
+            }
+        }
+    }
     if (!s_autoStereo && god::PlayerClientSoldier()) {
         s_autoStereo = true;
         config::Settings& s = config::Mutable();
@@ -3083,6 +3103,42 @@ bool ForceHeadless() {
     return g_forceHeadless.load(std::memory_order_relaxed);
 }
 
+// Together mode's menu pointer (issue #1, menupointer.h): on the flat screen (the deploy screen after a death), the right
+// controller's aim puts the game's cursor where it points; its trigger is the left mouse button already (the fire mapping). Only
+// with the game's window in front, and only while the pointer moves (a controller put down leaves the desktop's mouse alone).
+void MenuPointer(IDXGISwapChain* swap) {
+    if (togetherpolicy::Current() != togetherpolicy::Mode::kTogether || config::Get().mode != config::Mode::Theater || !g_session ||
+        !g_scWidth || !g_scHeight)
+        return;
+    XrPosef aim;
+    if (!input::AimPose(aim))
+        return;
+    DXGI_SWAP_CHAIN_DESC desc{};
+    if (FAILED(swap->GetDesc(&desc)) || !desc.OutputWindow || GetForegroundWindow() != desc.OutputWindow)
+        return;
+    const config::Settings& s = config::Get();
+    const menupointer::Spot spot =
+        menupointer::Aim({aim.position.x, aim.position.y, aim.position.z}, {aim.orientation.x, aim.orientation.y, aim.orientation.z, aim.orientation.w},
+                         s.screenDistance, s.screenWidth, s.screenWidth * g_scHeight / g_scWidth);
+    static menupointer::Stillness still;
+    static ULONGLONG last = 0;
+    const ULONGLONG now = GetTickCount64();
+    const double dt = last ? (now - last) / 1000.0 : 0.0;
+    last = now;
+    if (!menupointer::Moving(still, spot, dt))
+        return;
+    RECT client{};
+    GetClientRect(desc.OutputWindow, &client);
+    POINT at{static_cast<LONG>(spot.u * (client.right - 1)), static_cast<LONG>(spot.v * (client.bottom - 1))};
+    ClientToScreen(desc.OutputWindow, &at);
+    SetCursorPos(at.x, at.y);
+    static bool said = false;
+    if (!said) {
+        said = true;
+        Log("Menu pointer: the right controller points the game's cursor on the flat screen (together mode); its trigger clicks");
+    }
+}
+
 void OnPresent(IDXGISwapChain* swap) {
     gputime::Stamp(gputime::kHudEnd);
     overlay::FinishFrame(swap);  // the HUD's done: the enemies' orange markers come off it
@@ -3090,6 +3146,7 @@ void OnPresent(IDXGISwapChain* swap) {
     overlay::NewFrame();         // the next frame's eye pictures follow
     // Hotkeys and the camera tools work without a headset.
     PollHotkeys();
+    MenuPointer(swap);
     {
         // Per-eye views: two views from BF3, in a window twice as wide (each eye a square half).
         bool perEye = config::Get().mode == config::Mode::Stereo && g_stereoTest == kTestViews;

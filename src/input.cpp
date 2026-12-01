@@ -43,6 +43,7 @@
 #include "skin.h"
 #include "sounds.h"
 #include "stance.h"
+#include "togetherpolicy.h"
 #include "tracking.h"
 #include "usepoint.h"
 #include "window.h"
@@ -2495,6 +2496,10 @@ bool g_noFireHandTold = false;
 // rightPull how far each trigger is pulled (0-1); whether the button's to be down. Sync's buttons give it the controllers' triggers; FireAlone a
 // film round's, with nobody in the headset.
 bool FireButton(const Mapping& m, bool rightDown, float leftPull, float rightPull) {
+    // Together mode's flat screen (the deploy screen after a death: no rifle, no pistol grip): the right trigger is the menu
+    // pointer's click (xr_runtime.cpp MenuPointer, issue #1).
+    if (togetherpolicy::Current() == togetherpolicy::Mode::kTogether && config::Get().mode == config::Mode::Theater)
+        return rightDown;
     if (g_m320Shot != M320Shot::kIdle) {
         // A grenade on its way (UpdateM320Shot): the game's fire button is the launcher's for that moment, the right trigger waits (its pull fires the rifle as soon as
         // the rifle's back).

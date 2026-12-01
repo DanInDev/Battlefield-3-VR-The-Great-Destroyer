@@ -92,6 +92,11 @@ RCON, for example `server\vu-server.ps1 rcon funbots.config.BotsAttackPlayers fa
 
 Reload with **X held** (the game's own reload): on a server the mod writes no round counts, so a reload by hand is only drawn.
 
+**After a death** the headset shows the flat screen (the death camera, then the deploy screen) and goes back to the VR view
+as you spawn. On the flat screen the **right controller points the game's cursor** and its **trigger clicks**: spawn point,
+kit, weapons, DEPLOY. The pointer moves the cursor only while the game's window is in front and the controller moves; F8
+still switches views by hand. (Issue #1; the switch is checked on the monitor, the pointer is waiting for a headset check.)
+
 ## Test bench (no headset needed)
 
 RCON commands of the server mod (`server\vu-server.ps1 rcon bfvr.sync ...`):

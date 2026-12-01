@@ -120,6 +120,9 @@ the **join link** from the host (`vu://join/<server id>/<password>`).
 > On a server the mod writes no ammo counts: **reload with X held** (the game's own reload). A reload by hand is only drawn
 > there. Pickups by hand and quick-time events are off.
 
+**The deploy screen in VR:** after a death the headset shows a flat screen with the deploy screen; point at it with the right
+controller and click with its trigger (spawn point, kit, weapons, DEPLOY). The VR view comes back as you spawn.
+
 ## Host your own server
 
 You host a private VU server on your own PC; the [full guide](docs/TOGETHER.md#host-your-own-server) has every step, bots and
