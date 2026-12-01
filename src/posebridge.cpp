@@ -1,0 +1,109 @@
+#include "posebridge.h"
+
+#include <winsock2.h>
+#include <ws2tcpip.h>
+#include <windows.h>
+
+#include <atomic>
+#include <cstdio>
+#include <cstring>
+#include <mutex>
+#include <string>
+#include <thread>
+
+#include "log.h"
+
+namespace {
+
+std::mutex g_lock;
+std::string g_line;
+ULONGLONG g_at = 0;
+std::atomic<unsigned> g_served{0};
+std::atomic<bool> g_started{false};
+
+void Answer(SOCKET client) {
+    // The request's first line is enough (the Lua asks GET /pose and nothing else): read until the headers end or 1 KB.
+    char request[1024];
+    int got = 0;
+    DWORD timeout = 500;
+    setsockopt(client, SOL_SOCKET, SO_RCVTIMEO, reinterpret_cast<const char*>(&timeout), sizeof(timeout));
+    while (got < static_cast<int>(sizeof(request)) - 1) {
+        const int n = recv(client, request + got, static_cast<int>(sizeof(request)) - 1 - got, 0);
+        if (n <= 0)
+            break;
+        got += n;
+        request[got] = 0;
+        if (std::strstr(request, "\r\n\r\n"))
+            break;
+    }
+    request[got] = 0;
+    std::string body;
+    int status = 404;
+    if (std::strncmp(request, "GET /pose", 9) == 0) {
+        std::lock_guard<std::mutex> hold(g_lock);
+        if (!g_line.empty() && GetTickCount64() - g_at < 500) {
+            body = g_line;
+            status = 200;
+        } else {
+            status = 503;
+        }
+    }
+    char head[160];
+    const int headLength = std::snprintf(head, sizeof(head),
+                                         "HTTP/1.1 %d %s\r\nContent-Type: text/plain\r\nContent-Length: %u\r\nConnection: close\r\n\r\n", status,
+                                         status == 200 ? "OK" : status == 503 ? "No pose" : "Not Found", static_cast<unsigned>(body.size()));
+    send(client, head, headLength, 0);
+    if (!body.empty())
+        send(client, body.data(), static_cast<int>(body.size()), 0);
+    shutdown(client, SD_SEND);
+    closesocket(client);
+    if (status == 200)
+        ++g_served;
+}
+
+void Serve(unsigned short port) {
+    WSADATA wsa;
+    if (WSAStartup(MAKEWORD(2, 2), &wsa) != 0) {
+        Log("Pose bridge: Winsock didn't start: the others won't see this player's head and hands");
+        return;
+    }
+    SOCKET listener = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+    sockaddr_in at{};
+    at.sin_family = AF_INET;
+    at.sin_port = htons(port);
+    at.sin_addr.s_addr = htonl(INADDR_LOOPBACK);  // this PC alone
+    if (listener == INVALID_SOCKET || bind(listener, reinterpret_cast<sockaddr*>(&at), sizeof(at)) != 0 || listen(listener, 4) != 0) {
+        Log("Pose bridge: 127.0.0.1:%u can't be listened on (%d; another program has it?): the others won't see this player's head and hands",
+            port, WSAGetLastError());
+        if (listener != INVALID_SOCKET)
+            closesocket(listener);
+        return;
+    }
+    Log("Pose bridge: serving this player's pose on 127.0.0.1:%u/pose for the server mod (bfvr-sync)", port);
+    for (;;) {
+        SOCKET client = accept(listener, nullptr, nullptr);
+        if (client == INVALID_SOCKET)
+            continue;
+        Answer(client);
+    }
+}
+
+}  // namespace
+
+namespace posebridge {
+
+void Start(unsigned short port) {
+    if (g_started.exchange(true))
+        return;
+    std::thread(Serve, port).detach();
+}
+
+void Publish(const char* line, int length) {
+    std::lock_guard<std::mutex> hold(g_lock);
+    g_line.assign(line, static_cast<size_t>(length));
+    g_at = GetTickCount64();
+}
+
+unsigned Served() { return g_served.load(); }
+
+}  // namespace posebridge

@@ -49,6 +49,8 @@
 #include "log.h"
 #include "markers.h"
 #include "mountseat.h"
+#include "posebridge.h"
+#include "posewire.h"
 #include "togetherpolicy.h"
 #include "pad.h"
 #include "perfinfo.h"
@@ -658,6 +660,27 @@ void PreferSteamVr() {
         Log("OpenXR runtime choice: %s (XR_RUNTIME_JSON %ls; the 32-bit active runtime %ls)", choice.why, override.empty() ? L"not set" : override.c_str(),
             active.empty() ? L"none" : active.c_str());
     }
+}
+
+// Together mode: this player's head and hands for the others (posewire.h, posebridge.h), from the room-space poses of this frame.
+void PublishPose(const XrPosef& head) {
+    auto of = [](const XrPosef& p) {
+        posewire::Pose out;
+        out.q = {p.orientation.x, p.orientation.y, p.orientation.z, p.orientation.w};
+        out.p = {p.position.x, p.position.y, p.position.z};
+        return out;
+    };
+    XrPosef aimPose, hand[2];
+    const bool aim = input::AimPose(aimPose);
+    const bool tracked[2] = {input::HandPose(0, hand[0]), input::HandPose(1, hand[1])};
+    const posewire::Pose h = of(head), a = of(aimPose), l = of(hand[0]), r = of(hand[1]);
+    posewire::Wire wire;
+    if (!posewire::Make(h, aim ? &a : nullptr, tracked[0] ? &l : nullptr, tracked[1] ? &r : nullptr, wire))
+        return;
+    static unsigned seq = 0;
+    char line[256];
+    if (const int n = posewire::Format(line, sizeof(line), ++seq, GetTickCount64(), wire))
+        posebridge::Publish(line, n);
 }
 
 // Together mode: whether a headset is there, asked on a thread of its own. An instance the runtime can't make takes about 6 s
@@ -2331,6 +2354,8 @@ void BuildStereo(ID3D11Texture2D* back, const D3D11_TEXTURE2D_DESC& desc, XrTime
         }
         camera::SetHandsPose(handsPose);
         hands::Update(head);
+        if (togetherpolicy::Current() == togetherpolicy::Mode::kTogether)
+            PublishPose(head);
     }
     // weapon.txt "watch": where the head and hands are, for lining the game's arms up with them.
     if (skin::Watching()) {

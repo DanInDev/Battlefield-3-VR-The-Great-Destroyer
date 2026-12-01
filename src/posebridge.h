@@ -1,0 +1,18 @@
+#pragma once
+
+// Together mode only: this player's pose line (posewire.h) for the game's client Lua (bf3-vr bfvr-sync), served on 127.0.0.1 alone.
+// GET /pose answers the newest line (200), or 503 while there is none newer than half a second (no headset, a hand-off): the Lua
+// then waits 2 s before it asks again, and the others see the game's own animation of this soldier.
+
+namespace posebridge {
+
+// Listens on 127.0.0.1:port on a thread of its own (once; nothing if the port is taken: said in the log).
+void Start(unsigned short port);
+
+// The newest line, from the frame (xr_runtime.cpp).
+void Publish(const char* line, int length);
+
+// Requests answered so far (the log's line).
+unsigned Served();
+
+}  // namespace posebridge

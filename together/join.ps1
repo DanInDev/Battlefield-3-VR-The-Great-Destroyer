@@ -1,0 +1,64 @@
+# BF3 VR together: join a friend's (or your own) private Venice Unleashed server in VR.
+# Usage: double-click "Join BF3 VR.bat", paste the vu://join link the host gave you. Or: join.ps1 -Link 'vu://join/<guid>/<password>'
+# What it does: writes the server into bf3vr.ini ([together] servers: the mod loads only for a server listed there), starts the
+# mod's injector in together mode, starts SteamVR if it isn't running, then starts the VU client with the link.
+# The password stays in the link VU is started with; it is not written anywhere by this script.
+param([string]$Link, [switch]$NoSteamVR, [switch]$IniOnly)
+
+$ErrorActionPreference = 'Stop'
+$here = $PSScriptRoot
+$vu = Join-Path $env:LOCALAPPDATA 'VeniceUnleashed\client\vu.exe'
+$ini = Join-Path $here 'bf3vr.ini'
+
+function Stop-WithMessage([string]$Text) {
+	Write-Host ''
+	Write-Host $Text -ForegroundColor Yellow
+	Read-Host 'Press Enter to close'
+	exit 1
+}
+
+foreach ($file in 'bf3vr.dll', 'injector.exe', 'bf3vr.ini') {
+	if (-not (Test-Path -LiteralPath (Join-Path $here $file))) { Stop-WithMessage "$file is missing beside this script: unzip the whole package again (an antivirus may have removed it)." }
+}
+if (-not (Test-Path -LiteralPath $vu)) { Stop-WithMessage "Venice Unleashed isn't installed (no $vu). Install it from veniceunleashed.net and sign in once." }
+$guard = Get-Process | Where-Object { $_.ProcessName -match '^bf6|battlefield ?6|EasyAntiCheat|EAAntiCheat\.GameService' }
+if ($guard) { Stop-WithMessage "Close $(($guard.ProcessName | Select-Object -Unique) -join ', ') first: the VR mod never runs beside anti-cheat games." }
+
+if (-not $Link) { $Link = Read-Host 'Paste the vu://join link from the host' }
+$Link = $Link.Trim().Trim('"')
+if ($Link -notmatch '^vu://join/([0-9a-fA-F]{8}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{12})(/[A-Za-z0-9]+)?/?$') {
+	Stop-WithMessage 'That is not a vu://join link (vu://join/<server id>/<password>). Ask the host for theirs.'
+}
+$guid = ($Matches[1] -replace '-', '').ToLowerInvariant()
+
+# [together] servers: this server added once (a list, comma separated)
+$text = [IO.File]::ReadAllText($ini)
+if ($text -notmatch '(?m)^\[together\]') { $text = $text.TrimEnd() + "`r`n`r`n[together]`r`nservers=`r`n" }
+if ($text -notmatch '(?m)^\s*servers\s*=') { $text = $text -replace '(?m)^\[together\]\s*$', "[together]`r`nservers=" }
+$line = [regex]::Match($text, '(?m)^\s*servers\s*=(.*)$')
+$listed = @($line.Groups[1].Value -split '[,;\s]+' | Where-Object { $_ } | ForEach-Object { ($_ -replace '-', '').ToLowerInvariant() })
+if ($listed -notcontains $guid) {
+	$new = (@($listed) + $guid) -join ', '
+	$text = $text.Substring(0, $line.Index) + "servers=$new" + $text.Substring($line.Index + $line.Length)
+	[IO.File]::WriteAllText($ini, $text, (New-Object Text.UTF8Encoding($false)))
+	Write-Host "Server $guid added to bf3vr.ini."
+}
+if ($IniOnly) { exit 0 }
+
+# A VU client already open would get the link without its password: it has to be closed first.
+$open = @(Get-CimInstance Win32_Process -Filter "Name = 'vu.exe'" | Where-Object { $_.CommandLine -notmatch '(^|\s)-server(\s|$)|-crashserver' })
+if ($open.Count) { Stop-WithMessage 'Venice Unleashed is open: close it first (the join link only carries its password into a client it starts).' }
+
+if (-not $NoSteamVR -and -not (Get-Process vrserver -ErrorAction SilentlyContinue)) {
+	Write-Host 'Starting SteamVR (put the headset on and connect it: Steam Link, Air Link or a cable)...'
+	Start-Process 'steam://run/250820'
+}
+
+$injector = Join-Path $here 'injector.exe'
+if (-not (Get-CimInstance Win32_Process -Filter "Name = 'injector.exe'" | Where-Object { $_.ExecutablePath -eq $injector })) {
+	Start-Process -FilePath $injector -ArgumentList '--together' -WorkingDirectory $here -WindowStyle Minimized
+}
+Start-Process -FilePath $vu -ArgumentList $Link -WorkingDirectory (Split-Path $vu)
+Write-Host 'Venice Unleashed is starting with the join link; the mod loads when its window opens (see injector-together.log and bf3vr.log here).'
+Write-Host 'Pick your soldier, deploy, and play. Other VR players see your head, hands and gun; you see theirs.'
+Start-Sleep 5

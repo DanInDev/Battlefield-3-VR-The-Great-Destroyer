@@ -1,0 +1,29 @@
+# The together package: one folder for a VR player joining a private VU server (together\README-TOGETHER.txt), from this build.
+# Usage: tools\package-together.ps1 [-Out <folder>]   (default build\bf3vr-together, and build\bf3vr-together.zip beside it)
+param([string]$Out)
+
+$ErrorActionPreference = 'Stop'
+$root = Split-Path $PSScriptRoot
+if (-not $Out) { $Out = Join-Path $root 'build\bf3vr-together' }
+foreach ($file in 'build\bf3vr.dll', 'build\injector.exe') {
+	if (-not (Test-Path -LiteralPath (Join-Path $root $file))) { throw "Missing ${file}: run build.bat first." }
+}
+if (Test-Path -LiteralPath $Out) { Remove-Item -LiteralPath $Out -Recurse -Force }
+New-Item -ItemType Directory -Force $Out | Out-Null
+Copy-Item (Join-Path $root 'build\bf3vr.dll'), (Join-Path $root 'build\injector.exe') $Out
+Get-ChildItem (Join-Path $root 'release\settings') -File | Where-Object { $_.Name -ne 'README.txt' } | Copy-Item -Destination $Out
+Get-ChildItem (Join-Path $root 'together') -File | Copy-Item -Destination $Out
+Copy-Item (Join-Path $root 'LICENSE') $Out
+if (Test-Path (Join-Path $root 'THIRD-PARTY-NOTICES.txt')) { Copy-Item (Join-Path $root 'THIRD-PARTY-NOTICES.txt') $Out }
+
+# [together]: no server yet (join.ps1 adds the host's), the pose port
+$ini = Join-Path $Out 'bf3vr.ini'
+$text = [IO.File]::ReadAllText($ini)
+if ($text -notmatch '(?m)^\[together\]') {
+	$text = $text.TrimEnd() + "`r`n`r`n[together]`r`n; Private VU servers the mod loads for (Join BF3 VR.bat adds the one in your link). Never public servers.`r`nservers=`r`n; Where this player's head and hands are served for the server mod (127.0.0.1 only).`r`npose_port=47290`r`n"
+	[IO.File]::WriteAllText($ini, $text, (New-Object Text.UTF8Encoding($false)))
+}
+$zip = "$Out.zip"
+if (Test-Path -LiteralPath $zip) { Remove-Item -LiteralPath $zip -Force }
+Compress-Archive -Path (Join-Path $Out '*') -DestinationPath $zip
+Write-Host "Package: $Out ($((Get-ChildItem $Out).Count) files) and $zip ($([math]::Round((Get-Item $zip).Length / 1MB, 1)) MB)"

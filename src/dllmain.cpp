@@ -17,6 +17,7 @@
 #include "launchreport.h"
 #include "log.h"
 #include "sounds.h"
+#include "posebridge.h"
 #include "together.h"
 #include "togetherpolicy.h"
 
@@ -303,6 +304,17 @@ DWORD WINAPI Start(LPVOID) {
     }
     launchreport::Begin();
     config::Load(g_module);
+    // Together mode: this player's head and hands for the others, on 127.0.0.1 ([together] pose_port, 47290 by default).
+    if (togetherpolicy::Current() == togetherpolicy::Mode::kTogether) {
+        wchar_t ini[MAX_PATH] = {};
+        unsigned port = 47290;
+        if (GetModuleFileNameW(g_module, ini, MAX_PATH)) {
+            if (wchar_t* slash = wcsrchr(ini, L'\\'))
+                wcscpy_s(slash + 1, MAX_PATH - (slash + 1 - ini), L"bf3vr.ini");
+            port = GetPrivateProfileIntW(L"together", L"pose_port", 47290, ini);
+        }
+        posebridge::Start(static_cast<unsigned short>(port > 1024 && port < 65536 ? port : 47290));
+    }
     // Other programs loading themselves from the game's folder, named in the launch report ([general] folder_report: conflicts.h).
     launchreport::GameFolder(config::Get().folderReport);
     // The player's own key bindings from the game's settings (read only, on a thread of their own: keybind.h): every key the mod sends follows them.

@@ -38,6 +38,7 @@ target_include_directories(minhook PUBLIC ${minhook_SOURCE_DIR}/include)
 
 add_library(bf3vr SHARED
     src/dllmain.cpp
+    src/posebridge.cpp
     src/d3d11_hook.cpp
     src/xr_runtime.cpp
     src/config.cpp
@@ -100,7 +101,7 @@ add_library(bf3vr SHARED
     src/launchreport.cpp
     src/keybind.cpp)
 target_compile_definitions(bf3vr PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
-target_link_libraries(bf3vr PRIVATE openxr_loader minhook d3d11 dxgi d3dcompiler xaudio2 ole32)
+target_link_libraries(bf3vr PRIVATE openxr_loader minhook d3d11 dxgi d3dcompiler xaudio2 ole32 ws2_32)
 
 # The commit the DLL is built from, named at every build (tools/buildinfo.cmake writes build\generated\buildinfo.h only when it changed): the DLL's
 # version resource (src/bf3vr.rc) and its first log line carry it, and the launcher and the report read it back from the DLL (never git's latest
@@ -721,6 +722,9 @@ target_compile_definitions(injector PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE
 # base rule (src/gamebase.h): bf3-vr docs/VR-TOGETHER.md.
 add_executable(togethertest tools/togethertest.cpp)
 target_compile_definitions(togethertest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
+
+# The pose line for the server mod (src/posewire.h): the body frame along the gun, the hands from the eyes, the head's turn.
+add_executable(posewiretest tools/posewiretest.cpp)
 
 # The campaign-only rule (src/campaign.h, header only, as the injector and dllmain.cpp run it) without the game: Battlelog's
 # campaign start against multiplayer and co-op starts and broken lines, the split against the system's own, a running process's
