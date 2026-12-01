@@ -80,6 +80,16 @@ int main() {
     Check("no aim: made", posewire::Make(headRight, nullptr, nullptr, nullptr, w));
     Check("no aim: yaw 0", Near(w.yaw, 0));
 
+    // 5b the lean: 0.2 m to the right and 0.1 m up in the room -> x -0.2 (right), y 0 (a crouch is the game's own), z 0;
+    //    with the room turned the same lean along the gun
+    const V leanRight{0.2f, 0.1f, 0};
+    Check("lean: made", posewire::Make(head, &aim, nullptr, &rightHand, w, &leanRight));
+    Check("lean: right, flat", Near(w.head.x, -0.2f) && Near(w.head.y, 0) && Near(w.head.z, 0));
+    const V leanTurned = posewire::Rotate(room, leanRight);
+    Check("lean, room turned: made", posewire::Make(h2, &a2, nullptr, &r2, w2, &leanTurned));
+    Check("lean, room turned: the same", Near(w2.head.x, -0.2f) && Near(w2.head.z, 0));
+    Check("no lean given: 0", posewire::Make(head, &aim, nullptr, &rightHand, w) && Near(w.head.x, 0) && Near(w.head.z, 0));
+
     // 6  the line: 15 numbers, flags for the hands, an untracked hand at rest
     posewire::Wire one;
     posewire::Make(head, &aim, nullptr, &rightHand, one);

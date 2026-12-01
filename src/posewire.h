@@ -6,7 +6,7 @@
 // The body frame: the game's aim follows the gun (aim.h), so its flat forward is the right hand's aim flattened (the head's when no
 // hand aims); up is the room's; left = up x forward. Hands relative to the eyes' middle, angles relative to the aim.
 //   seq time_ms head_x head_y head_z yaw pitch roll left_x left_y left_z right_x right_y right_z flags
-// head_x..z (a lean from the body's eye) is 0 for now. Pure: tools/posewiretest.cpp checks it. Room space: OpenXR's (x right,
+// head_x..z: the lean, flat (head_y 0). Pure: tools/posewiretest.cpp checks it. Room space: OpenXR's (x right,
 // y up, -z forward, metres).
 
 #include <cmath>
@@ -35,6 +35,7 @@ inline float Dot(const V& a, const V& b) { return a.x * b.x + a.y * b.y + a.z * 
 inline V Sub(const V& a, const V& b) { return {a.x - b.x, a.y - b.y, a.z - b.z}; }
 
 struct Wire {
+    V head;                              // the lean: the head's move from its neutral place, flat (x left, z forward; y 0)
     float yaw = 0, pitch = 0, roll = 0;  // the head's, relative to the aim (left, up positive)
     V left, right;                       // the hands from the eyes' middle: x left, y up, z forward
     bool hasLeft = false, hasRight = false;
@@ -51,7 +52,9 @@ inline bool Flat(const Qn& q, V& out) {
 }
 
 // head: the eyes' middle and the head's turn. aim: the right hand's aim (nullptr: the head aims). hands: the grips (nullptr: untracked).
-inline bool Make(const Pose& head, const Pose* aim, const Pose* leftHand, const Pose* rightHand, Wire& out) {
+// lean: the head's move in the room as the view applies it (headmove.h RoomMove), or nullptr. Only its flat part is sent: a real
+// crouch presses the game's own crouch, which everyone sees already.
+inline bool Make(const Pose& head, const Pose* aim, const Pose* leftHand, const Pose* rightHand, Wire& out, const V* lean = nullptr) {
     V fwd;
     if (!(aim && Flat(aim->q, fwd)) && !Flat(head.q, fwd))
         return false;
@@ -72,6 +75,7 @@ inline bool Make(const Pose& head, const Pose* aim, const Pose* leftHand, const 
         const V d = Sub(h.p, head.p);
         v = {Dot(d, left), d.y, Dot(d, fwd)};
     };
+    out.head = lean ? V{Dot(*lean, left), 0, Dot(*lean, fwd)} : V{};
     out.hasLeft = leftHand != nullptr;
     out.hasRight = rightHand != nullptr;
     if (leftHand)
@@ -88,8 +92,8 @@ constexpr V kLeftRest = {0.22f, -0.55f, 0.05f}, kRightRest = {-0.22f, -0.55f, 0.
 inline int Format(char* out, size_t size, unsigned seq, unsigned long long ms, const Wire& w) {
     const V l = w.hasLeft ? w.left : kLeftRest, r = w.hasRight ? w.right : kRightRest;
     const int flags = (w.hasLeft ? 1 : 0) | (w.hasRight ? 2 : 0);
-    const int n = std::snprintf(out, size, "%u %llu 0 0 0 %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %d", seq, ms, w.yaw, w.pitch, w.roll,
-                                l.x, l.y, l.z, r.x, r.y, r.z, flags);
+    const int n = std::snprintf(out, size, "%u %llu %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %d", seq, ms, w.head.x, w.head.y,
+                                w.head.z, w.yaw, w.pitch, w.roll, l.x, l.y, l.z, r.x, r.y, r.z, flags);
     return n > 0 && static_cast<size_t>(n) < size ? n : 0;
 }
 

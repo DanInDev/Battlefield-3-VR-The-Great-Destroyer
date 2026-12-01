@@ -845,6 +845,9 @@ void NoteStick(bool moving);
 // holding the game's crouch. Any thread.
 bool FollowStick(float& x, float& y);
 bool CrouchWanted();
+// The last view build's lean: the cameras' move in the room's axes (metres), false when none within 0.5 s (off, a cutscene's gap).
+// For the others to see it (posewire.h, together mode). Any thread.
+bool RoomMove(float room[3]);
 
 // [head] in bf3vr.ini, and weapon.txt: "sixdof 0/1", "sixwalk 0/1", "sixcrouch 0/1"; "headtest x y z" (a head that far from
 // its place when the line was read, room metres, instead of the real one; "headtest off"), "sixlog N" (N seconds of what

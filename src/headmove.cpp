@@ -34,6 +34,10 @@ std::atomic<bool> g_following{false}, g_crouchWanted{false};
 std::atomic<ULONGLONG> g_builtAt{0};
 constexpr ULONGLONG kStale = 150;  // ms: no build for this long (a load, another mode), the outputs let go
 
+// The last build's lean (the cameras' move in the room's axes) and when, for the others to see it (RoomMove: posewire.h).
+std::atomic<float> g_roomMove[3] = {};
+std::atomic<ULONGLONG> g_roomMoveAt{0};
+
 // Tests (weapon.txt).
 std::atomic<bool> g_testOn{false};
 std::atomic<float> g_test[3] = {};
@@ -296,6 +300,9 @@ bool Build(const float* gameEye, const float* gameBack, bool rowsStale, float* w
     Output out;
     Step(g_state, g_tuning, in, out);
     for (int i = 0; i < 3; ++i)
+        g_roomMove[i].store(out.room[i], std::memory_order_relaxed);
+    g_roomMoveAt.store(GetTickCount64(), std::memory_order_release);
+    for (int i = 0; i < 3; ++i)
         world[i] = out.world[i] + arm[i];
     camera::NoteBodyMove(world);
     NoteRough(gameEye, arm, world);
@@ -373,6 +380,14 @@ bool FollowStick(float& x, float& y) {
 bool CrouchWanted() {
     return g_crouchWanted.load(std::memory_order_relaxed) &&
            GetTickCount64() - g_builtAt.load(std::memory_order_relaxed) <= kStale;
+}
+
+bool RoomMove(float room[3]) {
+    if (GetTickCount64() - g_roomMoveAt.load(std::memory_order_acquire) > 500)
+        return false;
+    for (int i = 0; i < 3; ++i)
+        room[i] = g_roomMove[i].load(std::memory_order_relaxed);
+    return true;
 }
 
 void SetOn(bool on) {

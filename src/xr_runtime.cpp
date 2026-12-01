@@ -674,8 +674,11 @@ void PublishPose(const XrPosef& head) {
     const bool aim = input::AimPose(aimPose);
     const bool tracked[2] = {input::HandPose(0, hand[0]), input::HandPose(1, hand[1])};
     const posewire::Pose h = of(head), a = of(aimPose), l = of(hand[0]), r = of(hand[1]);
+    float room[3] = {};
+    const bool leaning = headmove::RoomMove(room);
+    const posewire::V lean{room[0], room[1], room[2]};
     posewire::Wire wire;
-    if (!posewire::Make(h, aim ? &a : nullptr, tracked[0] ? &l : nullptr, tracked[1] ? &r : nullptr, wire))
+    if (!posewire::Make(h, aim ? &a : nullptr, tracked[0] ? &l : nullptr, tracked[1] ? &r : nullptr, wire, leaning ? &lean : nullptr))
         return;
     static unsigned seq = 0;
     char line[256];
