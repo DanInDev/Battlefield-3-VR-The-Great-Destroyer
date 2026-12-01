@@ -6,6 +6,8 @@
 #                                                 (the client and the clicks wait till the owner has been away 30 s)
 #   tools\together-bench.ps1 pick                 the soldier card and DEPLOY on a client already open (start's last step)
 #   tools\together-bench.ps1 deploy               deploy again (after a death)
+#   tools\together-bench.ps1 click <fx> <fy> ...  clicks at fractions of the client window (the menus: customize, weapons, gadgets)
+#   tools\together-bench.ps1 wheel <fx> <fy> <n>  the mouse wheel there, n notches (+ up, - down): a menu's list scrolled
 #   tools\together-bench.ps1 set '<line>' ...     weapon.txt lines, each replacing the line with the same first word ('-word' removes it)
 #   tools\together-bench.ps1 depth '<line>' ...   the same for depth3d.txt
 #   tools\together-bench.ps1 lines                weapon.txt and depth3d.txt as they are
@@ -18,11 +20,12 @@
 #   tools\together-bench.ps1 status               processes, the player, its gun, the stand-in, the server mod's counts
 #   tools\together-bench.ps1 stop                 the client closed (the server stays)
 #
-# The owner comes first: no click or focus change within 20 s of their mouse or keyboard (refused). Screenshots and eye pictures
+# The owner comes first: no click or focus change within 20 s of their mouse or keyboard (refused). The bench's own clicks and wheel
+# turns are told apart by their stamp (bench-input.txt beside the DLL), so a chain of menu clicks needs no 25 s waits. Screenshots and eye pictures
 # stay out of the repository (beside the DLL, or a path outside the checkout).
 
 param(
-	[Parameter(Position = 0)][ValidateSet('install', 'start', 'pick', 'deploy', 'set', 'depth', 'lines', 'shot', 'burst', 'stand', 'rcon', 'log', 'status', 'stop')]
+	[Parameter(Position = 0)][ValidateSet('install', 'start', 'pick', 'deploy', 'click', 'wheel', 'set', 'depth', 'lines', 'shot', 'burst', 'stand', 'rcon', 'log', 'status', 'stop')]
 	[string]$Action = 'status',
 	[Parameter(Position = 1, ValueFromRemainingArguments = $true)] [string[]]$Rest = @(),
 	[string]$Install = (Join-Path $env:LOCALAPPDATA 'bf3vr-together')
@@ -73,10 +76,22 @@ function Get-Human {
 }
 function Test-Alive([string]$Name) { "$(Invoke-Rcon bfvr.sync ammo $Name)" -notmatch 'no gun in hand' }
 
+# The bench's own last input (a click or a wheel turn), as Environment.TickCount, so the owner guard can tell it from the owner's:
+# the last input Windows knows of is ours if it came within 1.5 s of our stamp. Without it every click after the first waited 25 s.
+$benchStamp = Join-Path $Install 'bench-input.txt'
+function Set-BenchStamp { [IO.File]::WriteAllText($benchStamp, "$([Environment]::TickCount)") }
+function Test-OwnerAway {
+	$idle = [Bench]::IdleMs()
+	if ($idle -ge 20000) { return $true }
+	$last = [Environment]::TickCount - $idle
+	$ours = if (Test-Path $benchStamp) { [int64]"$(Get-Content $benchStamp -Raw)".Trim() } else { [int64]::MinValue }
+	return [math]::Abs($last - $ours) -lt 1500
+}
+
 # A click at a point given as fractions of the client window (its own pixels: the square window the VR mod makes).
 function Invoke-Click([double]$FX, [double]$FY, [switch]$Chained) {
 	$idle = [Bench]::IdleMs()
-	if (-not $Chained -and $idle -lt 20000) { throw "Refused: the owner used the mouse or keyboard $([math]::Round($idle / 1000)) s ago." }
+	if (-not $Chained -and -not (Test-OwnerAway)) { throw "Refused: the owner used the mouse or keyboard $([math]::Round($idle / 1000)) s ago." }
 	$client = Get-Client
 	if (-not $client) { throw 'No VU client window.' }
 	$h = $client.MainWindowHandle
@@ -87,6 +102,24 @@ function Invoke-Click([double]$FX, [double]$FY, [switch]$Chained) {
 	$sx = $r.L + [int]($FX * ($r.R - $r.L)); $sy = $r.T + [int]($FY * ($r.B - $r.T))
 	[void][Bench]::SetCursorPos($sx, $sy); Start-Sleep -Milliseconds 150
 	[Bench]::mouse_event(0x2, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 80; [Bench]::mouse_event(0x4, 0, 0, 0, [UIntPtr]::Zero)
+	Set-BenchStamp
+}
+
+# The mouse wheel at a point (fractions of the client window): notches up (+) or down (-), for the menus' lists.
+function Invoke-Wheel([double]$FX, [double]$FY, [int]$Notches) {
+	if (-not (Test-OwnerAway)) { throw "Refused: the owner used the mouse or keyboard $([math]::Round([Bench]::IdleMs() / 1000)) s ago." }
+	$client = Get-Client
+	if (-not $client) { throw 'No VU client window.' }
+	$h = $client.MainWindowHandle
+	$r = New-Object Bench+RECT; [void][Bench]::GetWindowRect($h, [ref]$r)
+	[void][Bench]::SetForegroundWindow($h); Start-Sleep -Milliseconds 300
+	if ([Bench]::GetForegroundWindow() -ne $h) { throw 'Could not bring the client to the front.' }
+	[void][Bench]::SetCursorPos($r.L + [int]($FX * ($r.R - $r.L)), $r.T + [int]($FY * ($r.B - $r.T))); Start-Sleep -Milliseconds 150
+	$step = if ($Notches -lt 0) { -120 } else { 120 }
+	for ($i = 0; $i -lt [math]::Abs($Notches); $i++) {
+		[Bench]::mouse_event(0x800, 0, 0, [BitConverter]::ToUInt32([BitConverter]::GetBytes([int32]$step), 0), [UIntPtr]::Zero); Start-Sleep -Milliseconds 120
+	}
+	Set-BenchStamp
 }
 
 # Where a button is, as fractions of the client window, by the window's shape: the square window the mod made before the 16:9
@@ -180,6 +213,24 @@ switch ($Action) {
 		Invoke-Deploy $name
 	}
 	'deploy' { $name = Get-Human; if (-not $name) { throw 'No human on the server.' }; Invoke-Deploy $name }
+	'click' {
+		# click <fx> <fy> [<fx> <fy> ...]: fractions of the client window, 1.2 s apart (a menu's next page has time to come up)
+		if ($Rest.Count -lt 2 -or $Rest.Count % 2) { throw 'Usage: together-bench.ps1 click <fx> <fy> [<fx> <fy> ...] (fractions of the client window)' }
+		for ($i = 0; $i -lt $Rest.Count; $i += 2) {
+			$fx = [double]::Parse($Rest[$i], [Globalization.CultureInfo]::InvariantCulture); $fy = [double]::Parse($Rest[$i + 1], [Globalization.CultureInfo]::InvariantCulture)
+			if ($fx -lt 0 -or $fx -gt 1 -or $fy -lt 0 -or $fy -gt 1) { throw "Not a fraction of the window: $fx $fy" }
+			Invoke-Click $fx $fy
+			"clicked $fx $fy"
+			if ($i + 2 -lt $Rest.Count) { Start-Sleep -Milliseconds 1200 }
+		}
+	}
+	'wheel' {
+		# wheel <fx> <fy> <notches>: the mouse wheel over a menu's list, + up, - down
+		if ($Rest.Count -ne 3) { throw 'Usage: together-bench.ps1 wheel <fx> <fy> <notches>' }
+		$c = [Globalization.CultureInfo]::InvariantCulture
+		Invoke-Wheel ([double]::Parse($Rest[0], $c)) ([double]::Parse($Rest[1], $c)) ([int]$Rest[2])
+		"wheel $($Rest[2]) at $($Rest[0]) $($Rest[1])"
+	}
 	'set' { Set-Lines 'weapon.txt' $Rest; Start-Sleep 2; Get-LogTail '.' 6 }
 	'depth' { Set-Lines 'depth3d.txt' $Rest; Start-Sleep 2; Get-LogTail 'Depth 3D' 3 }
 	'lines' { foreach ($f in 'weapon.txt', 'depth3d.txt') { "${f}:"; $p = Join-Path $Install $f; if (Test-Path $p) { Get-Content $p | ForEach-Object { "  $_" } } } }

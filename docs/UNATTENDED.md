@@ -72,7 +72,8 @@ after the build for a quick look (not stamped).
 | The server key, passwords and join link are never printed | `pre-command.ps1` | Always |
 | No commit, cherry-pick or rebase on `main`; no merge into it but `--ff-only upstream/main` | `pre-command.ps1` | Always |
 | No dumps, executables, screenshots, logs or secrets in a commit | `tools/githooks/pre-commit` | Always |
-| No push, no PR, no opening or closing issues, no destructive git | `pre-command.ps1` | During a run |
+| No push, no PR, no closing issues, no destructive git | `pre-command.ps1` | During a run |
+| An issue a run files carries `agent-found` (the run files new work when the queue runs dry: the skill's "When the queue runs dry") | `pre-command.ps1` | During a run |
 | No commit, merge or rebase on `vu/main` | `pre-command.ps1` | During a run |
 | No fetch or merge of upstream, no package or release | `pre-command.ps1` | During a run |
 | The server's setup, invite, bots and mod list stay as they are (bfvr-sync may be installed) | `pre-command.ps1` | During a run |

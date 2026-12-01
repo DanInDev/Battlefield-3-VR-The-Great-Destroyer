@@ -68,7 +68,9 @@ if ($branch -in 'main', 'master') {
 if (-not (Test-RunActive $root)) { exit 0 }
 
 if ($command -match '(?i)\bgit\b[^|;&]*\bpush\b') { Deny 'unattended runs never push. The owner pushes after review.' }
-if ($command -match '(?i)\bgh\s+pr\s+(merge|create)\b|\bgh\s+issue\s+(close|delete|create)\b|\bgh\s+(repo|release)\b') { Deny 'unattended runs never open or merge pull requests, open or close issues, or change the repository. Label the issue ready-for-check instead.' }
+if ($command -match '(?i)\bgh\s+pr\s+(merge|create)\b|\bgh\s+issue\s+(close|delete|transfer|lock)\b|\bgh\s+(repo|release)\b') { Deny 'unattended runs never open or merge pull requests, close issues, or change the repository. Label the issue ready-for-check instead.' }
+# (A run may file the issues it finds when the queue runs dry (owner, 2026-12-02), marked so the owner can tell them from their own.)
+if ($command -match '(?i)\bgh\s+issue\s+create\b' -and $command -notmatch '(?i)agent-found') { Deny 'an issue a run files carries the label agent-found (gh issue create ... --label agent-found), so the owner can tell it from theirs.' }
 if ($command -match '(?i)\bgit\b[^|;&]*\b(reset\s+--hard|branch\s+-D|clean\s+-[a-z]*f)') { Deny 'destructive git commands are not allowed in an unattended run. Leave the branch and label the issue agent-blocked.' }
 if ($command -match '(?i)\bgit\b[^|;&]*\b(fetch|pull|merge)\b[^|;&]*\bupstream\b') { Deny 'unattended runs never take in the original repository''s changes: merging upstream is the owner''s call.' }
 if ($command -match '(?i)package(-together)?\.ps1|\bgh\s+workflow\s+run\b') { Deny 'unattended runs make no release or package.' }

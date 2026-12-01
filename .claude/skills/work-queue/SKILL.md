@@ -38,6 +38,19 @@ Three failed attempts at one issue (gate red, monitor check wrong, verifier reje
 branch, label `agent-blocked`, comment what was tried and what you would try next, take the next issue. The game or the
 VU client crashing twice on one issue counts the same.
 
+## When the queue runs dry
+
+The owner wants the run to keep going (2026-12-02). With no `agent-ready` issue left (blocked ones count as done for this):
+
+1. Look for more work, in this order: the open rows of `docs/research/together-parity.md`; what the run itself found
+   (dead ends, a tool that misled, a test that skipped what it should check); `docs/HANDOVER.md`'s order; the original
+   repository's new commits since the last merge (`git log vu/main..upstream/main`, read only: no fetch during a run, use
+   what is there).
+2. File each as its own issue with the agent-task template's sections, a real **Monitor check**, and the labels
+   `agent-found` plus `agent-ready` (only with a monitor check the bench or a test can run; else `research` or
+   `needs-headset` and not `agent-ready`). Check `gh issue list --state all` first: no duplicates.
+3. Work them as above. Stop filing when three filed in a row ended `agent-blocked`: say so in the report.
+
 ## Learn as you go
 
 - A dead end goes into the matching note in `docs/research/` or `docs/TOGETHER.md`, in one or two lines, when it happens.
@@ -56,6 +69,6 @@ VU client crashing twice on one issue counts the same.
 3. `tools\agent\run.ps1 stop`.
 4. Final message: the report's summary in plain language.
 
-Never during a run: push, merge into `vu/main` or `main`, open or close issues or pull requests, fetch or merge
+Never during a run: push, merge into `vu/main` or `main`, close issues, open pull requests, fetch or merge
 upstream, package or release, change the server's setup, invite or mod list (bfvr-sync excepted), delete branches,
 touch a game or client the owner started. The hooks refuse most of these; the rule holds for the rest too.

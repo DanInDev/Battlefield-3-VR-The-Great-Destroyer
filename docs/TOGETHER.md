@@ -140,6 +140,8 @@ and the game's rumble out.
 ```powershell
 tools\together-bench.ps1 install                 # this build into the test install (%LOCALAPPDATA%\bf3vr-together)
 tools\together-bench.ps1 start                   # server, client with the mod, soldier, deploy (waits for the owner away 30 s)
+tools\together-bench.ps1 click 0.30 0.51         # a click at fractions of the client window (menus; several pairs: one after another)
+tools\together-bench.ps1 wheel 0.30 0.51 -3      # the mouse wheel there: a menu's list scrolled 3 notches down
 tools\together-bench.ps1 set 'streamview 0'      # the game window shows both eyes side by side
 tools\together-bench.ps1 stand                   # VR_Stand ahead, mirroring you (a made-up pose with nobody in the headset)
 tools\together-bench.ps1 shot <file.png>         # the window as it is: both eyes, for a left/right and frame-to-frame look
