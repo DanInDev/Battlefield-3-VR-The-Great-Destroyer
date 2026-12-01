@@ -20,6 +20,7 @@ std::string g_line;
 ULONGLONG g_at = 0;
 std::atomic<unsigned> g_served{0};
 std::atomic<bool> g_started{false};
+std::atomic<bool> g_roundOver{false};
 
 void Answer(SOCKET client) {
     // The request's first line is enough (the Lua asks GET /pose and nothing else): read until the headers end or 1 KB.
@@ -39,7 +40,14 @@ void Answer(SOCKET client) {
     request[got] = 0;
     std::string body;
     int status = 404;
-    if (std::strncmp(request, "GET /pose", 9) == 0) {
+    // The round's state from the server mod (issue #7): GET /round/over or /round/start.
+    if (std::strncmp(request, "GET /round/over", 15) == 0 || std::strncmp(request, "GET /round/start", 16) == 0) {
+        const bool over = request[11] == 'o';
+        if (g_roundOver.exchange(over) != over)
+            Log("Pose bridge: the server mod says the round %s", over ? "is over (the flat screen)" : "has started");
+        status = 200;
+        body = over ? "over" : "start";
+    } else if (std::strncmp(request, "GET /pose", 9) == 0) {
         std::lock_guard<std::mutex> hold(g_lock);
         if (!g_line.empty() && GetTickCount64() - g_at < 500) {
             body = g_line;
@@ -105,5 +113,7 @@ void Publish(const char* line, int length) {
 }
 
 unsigned Served() { return g_served.load(); }
+
+bool RoundOver() { return g_roundOver.load(); }
 
 }  // namespace posebridge

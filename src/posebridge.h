@@ -15,4 +15,7 @@ void Publish(const char* line, int length);
 // Requests answered so far (the log's line).
 unsigned Served();
 
+// The round is over, as the server mod last said (GET /round/over, /round/start; issue #7): the flat screen till the next one.
+bool RoundOver();
+
 }  // namespace posebridge

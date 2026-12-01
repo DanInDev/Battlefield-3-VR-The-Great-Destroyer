@@ -275,6 +275,30 @@ Events:Subscribe('UpdateManager:Update', function(deltaTime, pass)
 	applied.costFrames = (applied.costFrames or 0) + 1
 end)
 
+-- The round's state from the server, passed on to the VR mod on its pose port (issue #7: its end on the flat screen).
+local round = { state = 'start', told = 0, answered = 0 }
+
+local function tellRound(state)
+	round.state = state
+	round.told = round.told + 1
+	local url = string.gsub(config.url, '/pose$', '/round/' .. state)
+	Net:GetHTTPAsync(url, function(response)
+		if response ~= nil and response.status == 200 then
+			round.answered = round.answered + 1
+		end
+	end)
+end
+
+NetEvents:Subscribe('bfvr:sync:round', function(state)
+	if state == 'over' or state == 'start' then
+		tellRound(state)
+	end
+end)
+
+Events:Subscribe('Level:Loaded', function()
+	tellRound('start')
+end)
+
 -- 'set scan on': the report lists every soldier-like entity this client has, and whose soldier each is (issue #2: the customize
 -- screen's preview soldier is one that no player owns).
 local scanWanted = false
@@ -343,9 +367,9 @@ Events:Subscribe('Engine:Update', function(deltaTime)
 	end
 	reportSince = 0
 	local lines = {}
-	table.insert(lines, string.format('bridge ok=%d failed=%d fake=%s sent=%d received=%d apply=%s frames=%d shown=%s error=%s', bridge.ok,
-		bridge.failed, tostring(config.fake), relay.sent, relay.received, tostring(config.apply), applied.frames, applied.last,
-		applied.error or 'none'))
+	table.insert(lines, string.format('bridge ok=%d failed=%d fake=%s sent=%d received=%d apply=%s frames=%d shown=%s error=%s round=%s told=%d answered=%d',
+		bridge.ok, bridge.failed, tostring(config.fake), relay.sent, relay.received, tostring(config.apply), applied.frames, applied.last,
+		applied.error or 'none', round.state, round.told, round.answered))
 	if frames.time > 0 and (applied.costFrames or 0) > 0 then
 		local n, p = applied.costFrames, S.prof
 		table.insert(lines, string.format('perf: %.0f fps, posing %.3f ms a frame (reads %.1f taking %.3f ms, writes %.1f taking %.3f ms; clock %s)',

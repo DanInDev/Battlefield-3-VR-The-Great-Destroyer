@@ -83,6 +83,41 @@ NetEvents:Subscribe('bfvr:sync:pose', function(player, hx, hy, hz, yaw, pitch, r
 	stats.passed = stats.passed + 1
 end)
 
+-- ---- The round's state for the VR players' views (issue #7): its end on the flat screen even with the soldier alive ----
+
+local round = { over = false, overs = 0, starts = 0 }
+
+local function sayRound(over)
+	round.over = over
+	if over then
+		round.overs = round.overs + 1
+	else
+		round.starts = round.starts + 1
+	end
+	NetEvents:Broadcast('bfvr:sync:round', over and 'over' or 'start')
+end
+
+Events:Subscribe('Server:RoundOver', function(roundTime, winningTeam)
+	sayRound(true)
+end)
+
+Events:Subscribe('Server:RoundReset', function()
+	sayRound(false)
+end)
+
+Events:Subscribe('Level:Loaded', function()
+	if round.over then
+		sayRound(false)
+	end
+end)
+
+-- A player who joins while the round is over hears it too.
+Events:Subscribe('Player:Authenticated', function(player)
+	if round.over then
+		NetEvents:SendTo('bfvr:sync:round', player, 'over')
+	end
+end)
+
 -- ---- VR_Stand (test body; docs/VU-LUA.md "Answered 2026-12-01") ----
 
 local stand = { input = nil, yaw = nil, spawns = 0, error = nil }
@@ -167,8 +202,8 @@ RCON:RegisterCommand('bfvr.sync', RemoteCommandFlag.RequiresLogin, function(comm
 		end
 		return out
 	elseif what == 'stats' then
-		return { 'OK', string.format('seen=%d passed=%d refused=%d clamped=%d mirror=%s', stats.seen, stats.passed, stats.refused, stats.clamped,
-			mirror or 'off') }
+		return { 'OK', string.format('seen=%d passed=%d refused=%d clamped=%d mirror=%s round=%s (overs %d, starts %d)', stats.seen, stats.passed,
+			stats.refused, stats.clamped, mirror or 'off', round.over and 'over' or 'on', round.overs, round.starts) }
 	elseif what == 'stand' then
 		if args[2] == 'off' then
 			local player = PlayerManager:GetPlayerByName(STAND)
@@ -184,6 +219,14 @@ RCON:RegisterCommand('bfvr.sync', RemoteCommandFlag.RequiresLogin, function(comm
 		stand.aside = tonumber(args[4]) or 0
 		local ok, result = pcall(spawnStand, tonumber(args[3]) or 2.5)
 		return { 'OK', 'stand ' .. (ok and result or ('error ' .. tostring(result))) }
+	elseif what == 'round' then
+		-- (a test of the clients' and the VR mod's part, as Server:RoundOver / RoundReset would say it: rcon mapList.endRound
+		-- did not end the round on the bench, 2026-12-01)
+		if args[2] ~= 'over' and args[2] ~= 'start' then
+			return { 'InvalidArguments', 'bfvr.sync round over|start' }
+		end
+		sayRound(args[2] == 'over')
+		return { 'OK', 'round ' .. args[2] .. ' said to every client' }
 	elseif what == 'mirror' then
 		mirror = (args[2] ~= nil and args[2] ~= 'off') and args[2] or nil
 		return { 'OK', 'mirror ' .. (mirror or 'off') }

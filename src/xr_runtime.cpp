@@ -1069,8 +1069,10 @@ void PollHotkeys() {
     // the stereo view. So the flat screen whenever there is no living soldier, the headset's view again at each spawn; F8 still
     // switches in between. (Issue #1.)
     if (togetherpolicy::Current() == togetherpolicy::Mode::kTogether) {
+        // (and while the server mod says the round is over: the scoreboard and the map's end, issue #7)
         static bool s_alive = false;
-        const bool alive = god::PlayerClientSoldier() != 0;
+        const bool roundOver = posebridge::RoundOver();
+        const bool alive = god::PlayerClientSoldier() != 0 && !roundOver;
         if (alive != s_alive) {
             s_alive = alive;
             s_autoStereo = true;
@@ -1080,7 +1082,8 @@ void PollHotkeys() {
                 s.mode = want;
                 ResetEyes();
                 Log("Mode -> %s (together: %s)", alive ? "stereo" : "theater",
-                    alive ? "spawned, the headset's view" : "no living soldier, the deploy screen on the flat screen");
+                    alive ? "spawned, the headset's view"
+                          : roundOver ? "the round is over, its end on the flat screen" : "no living soldier, the deploy screen on the flat screen");
             }
         }
     }
