@@ -18,3 +18,18 @@ package's `Join BF3 VR.bat`). Note the result on the issue named.
 | 10 | Comfort | Frame rate in the headset with bots around; anything drawn in one eye only | |
 
 Logs for a report: `bf3vr.log` and `injector-together.log` in the together folder; `rcon bfvr.sync report` for the sync mod.
+
+## First headset test, 2026-12-01: results
+
+| What | Result | Issue |
+| --- | --- | --- |
+| Start with one click | The test shortcut didn't start the client from the owner's click (from a run by Claude it did); the game window then wasn't in front, so the mod's key presses went nowhere | #13 |
+| Picture | Works, head tracking fine; doesn't look good (BF3 already on Ultra; ~45 game frames a second with the server and bots on the same PC) | #15 |
+| Own hands and gun | **Not working:** no arms or hands follow the controllers, the game's gun sits fixed in the view. The campaign's camera pointer lands on garbage in multiplayer; the FOV is 62 in the game, 75 in bf3vr.ini | #11 |
+| What others see (stand-in mirrored) | Hand positions follow well; **jitters in the headset only**, the whole body and the left arm, even standing still. The suppression blur looked one-eyed. Lead: Depth 3D's made eye | #14 |
+| Menus | Cut off at the sides (square picture); the owner wants our own VR way to use them instead of the mouse pointer | #12 |
+| Reload, X held | **Works:** the server filled the gun after the reload time (31 with a round chambered, 30 from empty); an emptied gun stayed empty | #10 |
+| Magazine by hand | Not testable: no hands (#11) | #10 |
+
+**Next session (owner, 2026-12-01): the test bench first** (#16), so these can be seen and fixed without the headset: both eyes on
+the monitor (`depth3d.txt save N`, eye_both.bmp), a mirrored stand-in with a fake pose, headless frames. Then #11, #14, #15, #12, #13.
