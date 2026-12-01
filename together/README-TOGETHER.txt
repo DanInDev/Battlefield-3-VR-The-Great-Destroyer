@@ -21,4 +21,5 @@ What is different from the campaign mod
 
 Logs (for a report): injector-together.log and bf3vr.log beside this file.
 
-Host: the server side is in the bf3-vr repository (tools\vu-server.ps1 setup/start, the bfvr-sync mod; docs/VU-SERVER.md).
+Host: the server side is in this mod's repository, folder server\ (server\vu-server.ps1 setup, mod bfvr-sync, start, invite;
+docs/TOGETHER.md): github.com/DanInDev/Battlefield-3-VR-The-Great-Destroyer (branch vu/main).

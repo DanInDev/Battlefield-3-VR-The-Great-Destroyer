@@ -1,0 +1,5 @@
+vars.serverName "BF3 VR private"
+vars.gamePassword "CHANGE_ME"
+admin.password "CHANGE_ME_RCON"
+vars.maxPlayers 12
+vars.friendlyFire false

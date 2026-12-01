@@ -1,0 +1,291 @@
+-- bfvr-sync, client side (docs/VR-TOGETHER.md, docs/VR-SYNC-PLAN.md steps 4-6).
+--   1. This player's VR pose from the VR mod on 127.0.0.1 (GET /pose, one line of numbers), when it answers.
+--   2. Sent to the server 30 times a second; the server checks it and hands it to everyone else.
+--   3. Every other VR player's latest pose put on their soldier each frame: head turned, arms bent to the hands, the gun in the
+--      right hand. Our own soldier is left alone (we see through its eyes).
+-- Pose line (body frame, relative to the soldier's eye: x left, y up, z forward; metres, radians; angles relative to the aim):
+--   seq time_ms head_x head_y head_z yaw pitch roll left_x left_y left_z right_x right_y right_z [flags]
+
+local Q = require('qmath')
+local S = require('skeleton')
+
+local config = { url = 'http://127.0.0.1:47290/pose', send = true, apply = true, head = true, left = true, right = true, lean = true, stress = false, full = 30, fake = nil,
+	rate = 30, stale = 1000 }
+local bridge = { inFlight = false, nextTry = 0, ok = 0, failed = 0, pose = nil, at = 0, lastText = '-' }
+local relay = { since = 0, sent = 0, received = 0 }
+local others = {} -- [name] = { target = pose, shown = pose, at = ms }
+local applied = { frames = 0, last = '-', error = nil }
+
+local function parse(text)
+	local n = {}
+	for word in string.gmatch(text, '%S+') do
+		local v = tonumber(word)
+		if v == nil then
+			return nil
+		end
+		table.insert(n, v)
+	end
+	if #n < 14 then
+		return nil
+	end
+	for i = 3, 14 do
+		if not Q.finite(n[i]) then
+			return nil
+		end
+	end
+	return { head = Q.v(n[3], n[4], n[5]), yaw = n[6], pitch = n[7], roll = n[8], left = Q.v(n[9], n[10], n[11]),
+		right = Q.v(n[12], n[13], n[14]), flags = n[15] or 0 }
+end
+
+-- 1. The local VR mod's pose. One request in flight; none for 2 s after a failure (no VR mod running: a plain VU player).
+local function poll(now)
+	if bridge.inFlight or now < bridge.nextTry then
+		return
+	end
+	bridge.inFlight = true
+	Net:GetHTTPAsync(config.url, function(response)
+		bridge.inFlight = false
+		local t = SharedUtils:GetTimeMS()
+		local pose = response ~= nil and response.status == 200 and parse(response.body) or nil
+		if pose ~= nil then
+			bridge.pose, bridge.at, bridge.ok = pose, t, bridge.ok + 1
+			bridge.lastText = response.body
+		else
+			bridge.failed = bridge.failed + 1
+			bridge.nextTry = t + 2000
+		end
+	end)
+end
+
+-- A made-up pose for tests with nobody in a headset: 'sweep' turns the head and circles the hands, 'reach' holds the gun out.
+local function fakePose(now)
+	local t = now / 1000
+	local still = {
+		reach = { 0, 0, 0, Q.v(-0.05, -0.25, 0.55), Q.v(-0.12, -0.2, 0.45) },           -- the gun held out, both hands on it
+		up = { 0, 0, 0, Q.v(0.25, -0.55, 0.05), Q.v(-0.2, 0.3, 0.2) },                -- right hand above the head, left down
+		side = { 0, 0, 0, Q.v(0.65, -0.2, 0.1), Q.v(-0.15, -0.3, 0.3) },               -- left arm out to the left
+		look = { 1.0, 0, 0, Q.v(-0.05, -0.25, 0.55), Q.v(-0.12, -0.2, 0.45) },          -- head turned 57 degrees left
+		down = { 0, -0.6, 0, Q.v(-0.05, -0.25, 0.55), Q.v(-0.12, -0.2, 0.45) },         -- head looking down
+		leanleft = { 0, 0, 0, Q.v(-0.05, -0.25, 0.55), Q.v(-0.12, -0.2, 0.45), Q.v(0.28, 0, 0) },   -- peeking left, gun up
+		leanright = { 0, 0, 0, Q.v(-0.05, -0.25, 0.55), Q.v(-0.12, -0.2, 0.45), Q.v(-0.28, 0, 0) }, -- peeking right
+	}
+	local s = still[config.fake]
+	if s ~= nil then
+		return { head = s[6] or Q.v(0, 0, 0), yaw = s[1], pitch = s[2], roll = s[3], left = s[4], right = s[5], flags = 0 }
+	end
+	local a = 2 * math.pi * t / 3
+	return { head = Q.v(0, 0, 0), yaw = 0.7 * math.sin(2 * math.pi * t / 4), pitch = 0.3 * math.sin(2 * math.pi * t / 5), roll = 0,
+		left = Q.v(0.25 + 0.12 * math.cos(a), -0.3 + 0.12 * math.sin(a), 0.35), right = Q.v(-0.25 + 0.12 * math.cos(a + math.pi),
+			-0.3 + 0.12 * math.sin(a + math.pi), 0.4), flags = 0 }
+end
+
+local function ownPose(now)
+	if config.fake ~= nil then
+		return fakePose(now)
+	end
+	if bridge.pose ~= nil and now - bridge.at < config.stale then
+		return bridge.pose
+	end
+	return nil
+end
+
+-- 2. To the server.
+Events:Subscribe('Client:PostFrameUpdate', function(deltaTime)
+	local now = SharedUtils:GetTimeMS()
+	if config.fake == nil then
+		poll(now)
+	end
+	relay.since = relay.since + deltaTime
+	if not config.send or relay.since < 1 / config.rate then
+		return
+	end
+	relay.since = 0
+	local p = ownPose(now)
+	if p == nil then
+		return
+	end
+	NetEvents:SendUnreliableOrdered('bfvr:sync:pose', p.head.x, p.head.y, p.head.z, p.yaw, p.pitch, p.roll, p.left.x, p.left.y, p.left.z,
+		p.right.x, p.right.y, p.right.z, p.flags or 0)
+	relay.sent = relay.sent + 1
+end)
+
+NetEvents:Subscribe('bfvr:sync:from', function(name, hx, hy, hz, yaw, pitch, roll, lx, ly, lz, rx, ry, rz, flags)
+	local pose = { head = Q.v(hx, hy, hz), yaw = yaw, pitch = pitch, roll = roll, left = Q.v(lx, ly, lz), right = Q.v(rx, ry, rz), flags = flags }
+	local entry = others[name]
+	if entry == nil then
+		others[name] = { target = pose, shown = pose, at = SharedUtils:GetTimeMS() }
+	else
+		entry.target, entry.at = pose, SharedUtils:GetTimeMS()
+	end
+	relay.received = relay.received + 1
+end)
+
+local function lerp(a, b, k)
+	return a + (b - a) * k
+end
+
+local function lerpV(a, b, k)
+	return Q.v(lerp(a.x, b.x, k), lerp(a.y, b.y, k), lerp(a.z, b.z, k))
+end
+
+-- 3. On every other VR player's soldier, each frame (in the update pass where SetLocalTransform shows: 5).
+local frameTime = 1 / 60
+local frames = { count = 0, time = 0, fps = 0 }
+Events:Subscribe('Engine:Update', function(deltaTime)
+	frameTime = deltaTime
+	frames.count, frames.time = frames.count + 1, frames.time + deltaTime
+end)
+
+local headOnly = { head = true, lean = false, left = false, right = false }
+local partNames = { 'head', 'left', 'right' }
+
+-- Seconds, as finely as this Lua has them (os.clock if VU gives it, else the engine's milliseconds).
+local clock = (os ~= nil and os.clock ~= nil) and os.clock or function()
+	return SharedUtils:GetTimeMS() / 1000
+end
+
+Events:Subscribe('UpdateManager:Update', function(deltaTime, pass)
+	if pass ~= 5 or not config.apply then
+		return
+	end
+	local started = clock()
+	local ok, problem = pcall(function()
+		S.newFrame()
+		local me = PlayerManager:GetLocalPlayer()
+		local now = SharedUtils:GetTimeMS()
+		local k = math.min(1, frameTime * 15)
+		-- (what was shown, for the report: put together only every 30th frame)
+		local words = applied.frames % 30 == 0 and {} or nil
+		local eye = ClientUtils:GetCameraTransform().trans
+		-- Detail by distance: everything within config.full metres, beyond it the head's turn alone (hands a few pixels wide there).
+		headOnly.head = config.head
+		local function partsAt(d)
+			return (config.full > 0 and d > config.full) and headOnly or config
+		end
+		for name, entry in pairs(others) do
+			if now - entry.at > config.stale then
+				others[name] = nil
+			else
+				local player = PlayerManager:GetPlayerByName(name)
+				local soldier = player ~= nil and player.soldier or nil
+				-- Only a living soldier on foot, within 80 m (farther, a pose can't be seen and costs every frame): a ragdoll, a seat
+				-- or a turret keeps the game's own pose.
+				local d = soldier ~= nil and soldier.worldTransform.trans:Distance(eye) or math.huge
+				local usable = soldier ~= nil and soldier.isAlive and not player.inVehicle and d < 80
+				if usable and (me == nil or player.id ~= me.id or name == 'VR_Stand') then
+					local s, t = entry.shown, entry.target
+					if s == t then
+						s = { head = Q.v(t.head.x, t.head.y, t.head.z), left = Q.v(t.left.x, t.left.y, t.left.z), right = Q.v(t.right.x, t.right.y, t.right.z),
+							yaw = t.yaw, pitch = t.pitch, roll = t.roll }
+						entry.shown = s
+					end
+					-- smoothed in place toward the newest pose (nothing made per frame)
+					s.yaw, s.pitch, s.roll = lerp(s.yaw, t.yaw, k), lerp(s.pitch, t.pitch, k), lerp(s.roll, t.roll, k)
+					for _, part in ipairs(partNames) do
+						local a, b = s[part], t[part]
+						a.x, a.y, a.z = lerp(a.x, b.x, k), lerp(a.y, b.y, k), lerp(a.z, b.z, k)
+					end
+					local what = S.apply(soldier, s, partsAt(d))
+					if words ~= nil then
+						table.insert(words, name .. ':' .. what)
+					end
+				end
+			end
+		end
+		-- Stress test ('set stress on'): this client's own (fake) pose on every other soldier too, as if all were VR players.
+		if config.stress == true then
+			local p = ownPose(now)
+			local posed = 0
+			if p ~= nil then
+				for _, player in pairs(PlayerManager:GetPlayers()) do
+					local soldier = player.soldier
+					if soldier ~= nil and soldier.isAlive and not player.inVehicle and (me == nil or player.id ~= me.id) and others[player.name] == nil then
+						local d = soldier.worldTransform.trans:Distance(eye)
+						if d < 80 then
+							S.apply(soldier, p, partsAt(d))
+							posed = posed + 1
+						end
+					end
+				end
+			end
+			if words ~= nil then
+				table.insert(words, 'stress:' .. posed)
+			end
+		end
+		applied.frames = applied.frames + 1
+		if words ~= nil then
+			applied.last = #words > 0 and table.concat(words, ',') or '-'
+		end
+	end)
+	if not ok and applied.error == nil then
+		applied.error = tostring(problem)
+	end
+	applied.cost = (applied.cost or 0) + (clock() - started)
+	applied.costFrames = (applied.costFrames or 0) + 1
+end)
+
+NetEvents:Subscribe('bfvr:sync:config', function(key, value)
+	if key == 'fake' then
+		config.fake = (value ~= 'off') and value or nil
+	elseif key == 'fast' then
+		S.fast = (value == 'on')
+	elseif key == 'full' then
+		config.full = tonumber(value) or config.full
+	elseif key == 'check' then
+		S.checking = (value == 'on')
+		S.check = {}
+	elseif config[key] ~= nil or key == 'url' then
+		if value == 'on' or value == 'off' then
+			config[key] = (value == 'on')
+		else
+			config[key] = value
+		end
+	end
+	applied.error = nil
+end)
+
+-- A report every 2 s for RCON (bfvr.sync report): what this client sends, receives and shows.
+local reportSince = 0
+Events:Subscribe('Engine:Update', function(deltaTime)
+	reportSince = reportSince + deltaTime
+	if reportSince < 2 then
+		return
+	end
+	reportSince = 0
+	local lines = {}
+	table.insert(lines, string.format('bridge ok=%d failed=%d fake=%s sent=%d received=%d apply=%s frames=%d shown=%s error=%s', bridge.ok,
+		bridge.failed, tostring(config.fake), relay.sent, relay.received, tostring(config.apply), applied.frames, applied.last,
+		applied.error or 'none'))
+	if frames.time > 0 and (applied.costFrames or 0) > 0 then
+		local n, p = applied.costFrames, S.prof
+		table.insert(lines, string.format('perf: %.0f fps, posing %.3f ms a frame (reads %.1f taking %.3f ms, writes %.1f taking %.3f ms; clock %s)',
+			frames.count / frames.time, 1000 * applied.cost / n, p.reads / n, 1000 * p.tRead / n, p.writes / n, 1000 * p.tWrite / n, S.clockKind))
+	end
+	frames.count, frames.time, applied.cost, applied.costFrames = 0, 0, 0, 0
+	S.prof.reads, S.prof.writes, S.prof.tRead, S.prof.tWrite = 0, 0, 0, 0
+	if S.checking then
+		table.insert(lines, string.format('check: the hands off their targets (median/90th percentile) right=%s left=%s', S.checkSummary('right'),
+			S.checkSummary('left')))
+	end
+	local me = PlayerManager:GetLocalPlayer()
+	local function about(player)
+		local soldier = player.soldier
+		local w = soldier.worldTransform
+		local ok, text = pcall(S.describe, soldier)
+		table.insert(lines, string.format('%s feet=%.2f,%.2f,%.2f fwd=%.2f,%.2f,%.2f left=%.2f,%.2f,%.2f yaw=%.3f | %s', player.name, w.trans.x,
+			w.trans.y, w.trans.z, w.forward.x, w.forward.y, w.forward.z, w.left.x, w.left.y, w.left.z, soldier.authoritativeYaw or -1,
+			ok and text or ('error ' .. tostring(text))))
+	end
+	if me ~= nil and me.soldier ~= nil then
+		about(me)
+		local c = ClientUtils:GetCameraTransform()
+		table.insert(lines, string.format('camera %.2f,%.2f,%.2f fwd=%.2f,%.2f,%.2f', c.trans.x, c.trans.y, c.trans.z, c.forward.x, c.forward.y, c.forward.z))
+	end
+	local stand = PlayerManager:GetPlayerByName('VR_Stand')
+	if stand ~= nil and stand.soldier ~= nil then
+		about(stand)
+	end
+	NetEvents:Send('bfvr:sync:report', table.concat(lines, ' || '))
+end)
+
+print('bfvr-sync: client part loaded')

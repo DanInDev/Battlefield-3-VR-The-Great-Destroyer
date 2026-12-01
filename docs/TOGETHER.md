@@ -1,0 +1,120 @@
+# BF3 VR together: the full guide
+
+Several VR players on one **private** Venice Unleashed (VU) server, each seeing the others' head, hands and gun. The short
+version is in the [README](../README.md#play-together-multiplayer); this page has every step, how it works, the test bench and
+what is still open.
+
+> [!IMPORTANT]
+> Only on a server **you host yourself**: started unlisted, with a password, for players who know about the mod. Never on
+> public VU servers, never in the retail game's multiplayer. VU's developers are fine with a client mod on such a private
+> server (asked 2026-12-01); a mod with engine hooks on anyone else's server is a cheat to everyone else.
+
+## How it works
+
+```
+VR player's PC                                   your VU server                        every other player's PC
+ bf3vr.dll (together mode)                        bfvr-sync (server Lua)                bfvr-sync (client Lua, sent by VU)
+  head, grips and aim from OpenXR                  checks each pose: numbers only,       newest pose per player, smoothed
+  -> one line on 127.0.0.1:47290/pose               head within 0.6 m, hands 0.9 m,       -> that player's soldier, every frame:
+ bfvr-sync (client Lua) reads it  -----30/s----->   neck angles; hands it on  -------->     head turned, lean, both arms bent
+ and sends it to the server                                                                 to the hands, the gun in the right
+```
+
+- **The VR mod in together mode.** `injector.exe --together` loads it only into a VU client whose `vu://join` link names a
+  server listed in `bf3vr.ini` `[together] servers`. Everything that would change the game for everyone, or that needs the
+  campaign's own server, is off there whatever `bf3vr.ini` says: god mode, faster bullets, the recoil-data changes, round
+  counts written by hand, pickups by hand, quick-time events (`src/togetherpolicy.h`). The view (two eyes), head movement,
+  hands, gun on the controller, scopes and effects work as in the campaign.
+- **The pose.** Body frame along the gun's flat aim (the game's aim follows the gun and the game syncs it for every soldier),
+  hands measured from the eyes, the head's turn relative to the aim, the lean (`src/posewire.h`, `tools/posewiretest.cpp`).
+- **On everyone's screen.** Only `SetLocalTransform` shows on a soldier being drawn. The skeleton's root carries the world
+  transform, so the chain of local transforms gives world positions; the arms are bent by two-bone IK through their roll
+  bones, the gun bone (`Wep_Root`, under `Spine2`) moves with the right hand, and the hands keep their animated turn so the
+  gun points where the game aims (the VR gun's direction). A lean turns the lower spine first.
+- **Cost.** About 0.44 ms of Lua a frame for each VR player within 30 m (full detail); beyond 30 m only the head turns
+  (~0.05 ms); beyond 80 m, dead or in a vehicle: the game's own pose.
+- Players without the VR mod see the VR players too (VU sends them the client script).
+
+## Host your own server
+
+Everything runs from `server\` in this repository, in PowerShell.
+
+1. **Venice Unleashed** installed (veniceunleashed.net), signed in once. **Activate BF3 for VU** once: EA app running and
+   signed in, then the Start menu's *Activate BF3*.
+2. **A server key**: log in on https://veniceunleashed.net/keys and create one; it downloads as `server.key`. Its ID is the
+   server's GUID.
+3. **Set up the server folder** (default `Documents\Battlefield 3\Server`):
+   ```powershell
+   server\vu-server.ps1 setup -KeyPath $env:USERPROFILE\Downloads\server.key
+   ```
+   It copies `server\instance-template`, writes a random game password and RCON password into `Admin\Startup.txt` and copies
+   the key. The key and the passwords never go into the repository or a log.
+4. **The sync mod**:
+   ```powershell
+   server\vu-server.ps1 mod bfvr-sync
+   ```
+5. **Start** (Windows asks about the firewall the first time: allow *Private* networks only):
+   ```powershell
+   server\vu-server.ps1 start
+   server\vu-server.ps1 status
+   ```
+   `status` checks the running server's password against `Startup.txt` (never printed). The first start prints
+   `Server GUID: <32 hex digits>` in the server window: save those digits as `server-guid.txt` in the server folder.
+6. **Invite**: `server\vu-server.ps1 invite` writes the join link (`vu://join/<guid>/<password>`) to `invite.txt` in the server
+   folder. It holds the password: send it privately, never post it.
+7. **Friends outside your network**: forward UDP 7948 and 25200 on your router to the server PC.
+8. **Stop**: `server\vu-server.ps1 stop` (close the clients first).
+
+To play in VR on the server PC as well: build or unzip the together package (below) and run its `Join BF3 VR.bat` with your
+own invite link, or `server\vu-server.ps1 join -Mod <the package folder>`.
+
+### Bots
+
+[fun-bots](https://github.com/Joe91/fun-bots) fills the server with bots that also see the VR players' poses.
+
+1. Download its release source zip (3.6.0:
+   https://github.com/Joe91/fun-bots/archive/refs/tags/V3.6.0-release.zip) and unpack it into `<server folder>\Admin\Mods\`,
+   renamed to `fun-bots` (so `Admin\Mods\fun-bots\mod.json` exists). Its `fun-bots-helper` folder isn't needed.
+2. `server\vu-server.ps1 bots`, then restart the server.
+
+Bots spawn once a player has joined; don't spawn them by hand on an empty server (that crashed it here). Settings go through
+RCON, for example `server\vu-server.ps1 rcon funbots.config.BotsAttackPlayers false`.
+
+## Each VR player
+
+1. Battlefield 3 (EA app or Steam), VU installed and signed in once, SteamVR with the headset.
+2. The together package: `build\bf3vr-together.zip`, made by `tools\package-together.ps1` after `build.bat`. Unzip it
+   anywhere (not into the game's folder).
+3. Double-click **`Join BF3 VR.bat`** and paste the host's link. It adds the server to `bf3vr.ini` `[together] servers`
+   (never the password), starts SteamVR, the injector in together mode and VU with the link. Close VU first if it's open: a
+   link handed to a running client loses its password.
+4. Pick your soldier, deploy. Logs for a report: `injector-together.log` and `bf3vr.log` beside the bat.
+
+Reload with **X held** (the game's own reload): on a server the mod writes no round counts, so a reload by hand is only drawn.
+
+## Test bench (no headset needed)
+
+RCON commands of the server mod (`server\vu-server.ps1 rcon bfvr.sync ...`):
+
+| Command | What it does |
+| --- | --- |
+| `stand on 2.5 0.7` / `stand off` | VR_Stand: a still soldier made by the server, 2.5 m in front of the first player and 0.7 m to their left |
+| `mirror <player name>` / `mirror off` | that player's poses also shown on VR_Stand: check your own head, hands and gun in the headset |
+| `fake sweep\|reach\|up\|side\|look\|down\|leanleft\|leanright\|off` | every client makes up its own pose instead of the VR mod's |
+| `set check on` | the clients report how far the hands ended from their targets (median and 90th percentile over every frame) |
+| `set stress on` | each client puts its own pose on every soldier in range (the cost of many VR players) |
+| `set fast on\|off`, `set full <m>` | the optimised posing (default on); full detail within that many metres (default 30) |
+| `report`, `stats` | each client's bridge, sends, receives, what it shows and its cost; the server's counts |
+
+The VR mod's pose endpoint answers `503` until a headset pose is there (`curl http://127.0.0.1:47290/pose`).
+
+## Open
+
+- Tested on the monitor with the stand-in, made-up poses and the VR mod in a VU client (two eyes, the endpoint); the headset
+  checks are still to come: the picture, controllers, your own pose mirrored onto VR_Stand, reloads with X.
+- Two real VR players at once (VU runs one client per PC: a second PC or a friend).
+- The lean is sent flat only (a real crouch presses the game's crouch, which everyone sees); fingers and the hands' own turn
+  are not sent.
+- Ammo and pickups by hand through the game's own input on a server.
+- A headset's picture is wider than BF3's own 90-degree FOV setting (~106 degrees): inherent to VR; the players on your
+  server know about it.

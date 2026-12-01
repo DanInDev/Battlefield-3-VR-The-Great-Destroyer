@@ -1,0 +1,521 @@
+-- A soldier's skeleton in model space, and a VR pose put on it: the head turned, both arms bent (two-bone IK) so the hands are
+-- where the VR player's controllers are; the gun is attached to the right hand bone and follows it.
+-- Only SetLocalTransform shows on a soldier being drawn (docs/VU-LUA.md, "Answered 2026-12-01"); its getter reads the animated
+-- local pose, or what we wrote the frame before (then the stored animated one is used, so nothing compounds).
+-- Bone ids from Animations/Skeletons/VeniceAntSke01; parents from the asset's hierarchy at the first use.
+
+local Q = require('qmath')
+
+local S = {}
+
+S.ids = { hips = 4, spine = 5, spine2 = 7, leftarm = 9, leftforearm = 11, lefthand = 14, neck = 43, head = 45, rightarm = 121, rightforearm = 123,
+	righthand = 126, weapon = 155, camera = 210 }
+
+local parents = nil -- [bone id] = parent id (-1: the root)
+local names = {}
+S.error = nil
+
+local function loadHierarchy()
+	if parents ~= nil then
+		return true
+	end
+	local container = ResourceManager:SearchForDataContainer('Animations/Skeletons/VeniceAntSke01')
+	if container == nil then
+		S.error = 'skeleton asset not loaded'
+		return false
+	end
+	local skeleton = SkeletonAsset(container)
+	local list = {}
+	for i = 1, #skeleton.hierarchy do
+		list[i - 1] = skeleton.hierarchy[i]
+	end
+	for i = 1, #skeleton.boneNames do
+		names[i - 1] = skeleton.boneNames[i]
+	end
+	parents = list
+	return true
+end
+
+function S.nameOf(bone)
+	return names[bone] or '?'
+end
+
+function S.parentOf(bone)
+	if not loadHierarchy() then
+		return nil
+	end
+	return parents[bone]
+end
+
+-- Profile (bfvr.sync report 'perf:'): engine reads and writes and the seconds in them, summed until the report takes them.
+S.clockKind = (os ~= nil and os.clock ~= nil) and 'os.clock' or 'ms'
+local clock = (os ~= nil and os.clock ~= nil) and os.clock or function()
+	return SharedUtils:GetTimeMS() / 1000
+end
+S.clock = clock
+S.prof = { reads = 0, writes = 0, tRead = 0, tWrite = 0 }
+
+-- Per soldier and bone: the animated local pose and what we wrote last ({ base = {r, t}, wrote = {r, t} }).
+local memory = setmetatable({}, { __mode = 'k' })
+
+local function same(a, b)
+	return math.abs(a.t.x - b.t.x) + math.abs(a.t.y - b.t.y) + math.abs(a.t.z - b.t.z) < 1e-4 and
+		math.abs(a.r.x * b.r.x + a.r.y * b.r.y + a.r.z * b.r.z + a.r.w * b.r.w) > 0.99999
+end
+
+-- Bones whose place under their parent never changes (their length): read once a soldier and again every `kLengthFrames`, their
+-- turn every frame. Not the root, AITrajectory, the hips, the gun or the camera bone: those move under their parents.
+S.fast = true
+local kLengthFrames = 120
+local constantLength = {}
+for _, b in ipairs({ 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 43, 44, 45, 120, 121, 122, 123, 124, 125, 126 }) do
+	constantLength[b] = true
+end
+local frame = 0
+function S.newFrame()
+	frame = frame + 1
+end
+
+-- The animated local pose of a bone this frame: { r = quat, t = vec, s = scale } or nil. In fast mode the tables are the bone's own,
+-- refilled each frame (nothing made per frame); the caller uses them within the frame.
+-- The soldier being posed: its memory, looked up once per soldier (S.use), not at each bone.
+local cur = nil
+local function use(soldier)
+	local key = soldier.instanceId
+	local m = memory[key]
+	if m == nil then
+		m = { model = {} }
+		memory[key] = m
+	end
+	cur = m
+	return m
+end
+
+local function animated(soldier, ragdoll, bone)
+	local m = cur
+	local entry = m[bone]
+	local c0 = clock()
+	local qt = ragdoll:GetLocalTransform(bone)
+	if qt == nil then
+		S.prof.tRead = S.prof.tRead + (clock() - c0)
+		return nil
+	end
+	local rot = qt.rotation
+	local rx, ry, rz, rw = rot.x, rot.y, rot.z, rot.w
+	local tx, ty, tz, s
+	local lengthKept = S.fast and constantLength[bone] and entry ~= nil and entry.lengthAt ~= nil and frame - entry.lengthAt < kLengthFrames
+	if lengthKept then
+		local t = entry.base.t
+		tx, ty, tz, s = t.x, t.y, t.z, entry.base.s
+	else
+		local ts = qt.transAndScale
+		tx, ty, tz, s = ts.x, ts.y, ts.z, ts.w
+	end
+	S.prof.tRead = S.prof.tRead + (clock() - c0)
+	S.prof.reads = S.prof.reads + 1
+	if entry ~= nil and entry.wrote ~= nil then
+		local w = entry.wrote
+		if math.abs(tx - w.t.x) + math.abs(ty - w.t.y) + math.abs(tz - w.t.z) < 1e-4 and
+			math.abs(rx * w.r.x + ry * w.r.y + rz * w.r.z + rw * w.r.w) > 0.99999 then
+			return entry.base -- our own write read back: the animation's pose from before it
+		end
+	end
+	if not S.fast or entry == nil then
+		entry = { base = { r = Q.new(rx, ry, rz, rw), t = Q.v(tx, ty, tz), s = s }, lengthAt = entry and entry.lengthAt, box = entry and entry.box }
+		m[bone] = entry
+	else
+		local b = entry.base
+		b.r.x, b.r.y, b.r.z, b.r.w = rx, ry, rz, rw
+		b.t.x, b.t.y, b.t.z, b.s = tx, ty, tz, s
+		entry.wrote = nil
+	end
+	if not lengthKept then
+		entry.lengthAt = frame
+	end
+	return entry.base
+end
+
+local function write(soldier, ragdoll, bone, r, t, s)
+	local q = Q.normalize(r)
+	local c0 = clock()
+	ragdoll:SetLocalTransform(bone, QuatTransform(Q.toQuat(q), Vec4(t.x, t.y, t.z, s or 1)))
+	S.prof.tWrite = S.prof.tWrite + (clock() - c0)
+	S.prof.writes = S.prof.writes + 1
+	local entry = cur ~= nil and cur[bone] or nil
+	if entry ~= nil then
+		-- (copied: the caller's tables are the bone's own in fast mode, refilled next frame)
+		local w = entry.box
+		if w == nil then
+			w = { r = Q.identity(), t = Q.v(0, 0, 0) }
+			entry.box = w
+		end
+		w.r.x, w.r.y, w.r.z, w.r.w = q.x, q.y, q.z, q.w
+		w.t.x, w.t.y, w.t.z = t.x, t.y, t.z
+		entry.wrote = w
+	end
+end
+
+-- Model-space poses of the bones asked for and their ancestors: [bone] = { r, t } (and .loc = the animated local).
+-- dst = parent * local: the turn p.r * l.r and the place p.t + p.r(l.t), into dst's own tables.
+local function composeInto(dst, p, l)
+	local a, b, v = p.r, l.r, l.t
+	local r, t = dst.r, dst.t
+	r.x = a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y
+	r.y = a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x
+	r.z = a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w
+	r.w = a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z
+	local tx, ty, tz = 2 * (a.y * v.z - a.z * v.y), 2 * (a.z * v.x - a.x * v.z), 2 * (a.x * v.y - a.y * v.x)
+	t.x = p.t.x + v.x + a.w * tx + (a.y * tz - a.z * ty)
+	t.y = p.t.y + v.y + a.w * ty + (a.z * tx - a.x * tz)
+	t.z = p.t.z + v.z + a.w * tz + (a.x * ty - a.y * tx)
+end
+
+-- Fast mode: the chain into the soldier's own tables (cur.model), each bone once a frame (a frame stamp, not a new table).
+local function modelFast(soldier, ragdoll, bones)
+	local store = cur.model
+	local out = {}
+	local function solve(bone)
+		local e = store[bone]
+		if e ~= nil and e.frame == frame then
+			out[bone] = e
+			return e
+		end
+		local loc = animated(soldier, ragdoll, bone)
+		if loc == nil then
+			return nil
+		end
+		if e == nil then
+			e = { r = Q.identity(), t = Q.v(0, 0, 0) }
+			store[bone] = e
+		end
+		local parent = parents[bone]
+		if parent == nil or parent < 0 then
+			e.r.x, e.r.y, e.r.z, e.r.w = loc.r.x, loc.r.y, loc.r.z, loc.r.w
+			e.t.x, e.t.y, e.t.z = loc.t.x, loc.t.y, loc.t.z
+		else
+			local p = solve(parent)
+			if p == nil then
+				return nil
+			end
+			composeInto(e, p, loc)
+		end
+		e.loc, e.frame = loc, frame
+		out[bone] = e
+		return e
+	end
+	for _, bone in ipairs(bones) do
+		if solve(bone) == nil then
+			return nil
+		end
+	end
+	return out
+end
+
+function S.model(soldier, ragdoll, bones)
+	if not loadHierarchy() then
+		return nil
+	end
+	use(soldier)
+	if S.fast then
+		return modelFast(soldier, ragdoll, bones)
+	end
+	local out = {}
+	local function solve(bone)
+		if out[bone] ~= nil then
+			return out[bone]
+		end
+		local loc = animated(soldier, ragdoll, bone)
+		if loc == nil then
+			return nil
+		end
+		local parent = parents[bone]
+		local result
+		if parent == nil or parent < 0 then
+			result = { r = loc.r, t = loc.t, loc = loc }
+		else
+			local p = solve(parent)
+			if p == nil then
+				return nil
+			end
+			result = { r = Q.normalize(Q.mul(p.r, loc.r)), t = Q.add(p.t, Q.rotate(p.r, loc.t)), loc = loc }
+		end
+		out[bone] = result
+		return result
+	end
+	for _, bone in ipairs(bones) do
+		if solve(bone) == nil then
+			return nil
+		end
+	end
+	return out
+end
+
+-- Two-bone IK in model space: upper arm `ua`, forearm `fa`, hand `h`; the hand goes to `target` (model space), its model rotation
+-- kept as animated (the gun keeps pointing where the game aims), the elbow bending in the plane it bends in now.
+local function arm(soldier, ragdoll, m, ua, fa, h, target)
+	local S0, E0, H0 = m[ua].t, m[fa].t, m[h].t
+	local a, b = Q.length(Q.sub(E0, S0)), Q.length(Q.sub(H0, E0))
+	if a < 0.01 or b < 0.01 then
+		return false
+	end
+	local toT = Q.sub(target, S0)
+	local d = Q.length(toT)
+	local most = (a + b) * 0.999
+	if d > most then
+		toT = Q.scale(toT, most / d)
+		d = most
+	end
+	if d < math.abs(a - b) + 0.01 then
+		d = math.abs(a - b) + 0.01
+		toT = Q.scale(Q.unit(toT), d)
+	end
+	local dir = Q.unit(toT)
+	-- the bend's side: the current elbow's offset from the shoulder-hand line
+	local pole = Q.sub(Q.sub(E0, S0), Q.scale(dir, Q.dot(Q.sub(E0, S0), dir)))
+	if Q.length(pole) < 1e-4 then
+		pole = Q.v(0, -1, 0)
+	end
+	pole = Q.unit(pole)
+	local along = (a * a - b * b + d * d) / (2 * d)
+	local up = math.sqrt(math.max(0, a * a - along * along))
+	local E1 = Q.add(S0, Q.add(Q.scale(dir, along), Q.scale(pole, up)))
+	local T1 = Q.add(S0, toT)
+	-- upper arm: turned so the elbow is at E1
+	local q1 = Q.fromTo(Q.sub(E0, S0), Q.sub(E1, S0))
+	-- forearm: carried by q1, then turned so the hand is at T1
+	local handAfter = Q.add(E1, Q.rotate(q1, Q.sub(H0, E0)))
+	local q2 = Q.fromTo(Q.sub(handAfter, E1), Q.sub(T1, E1))
+	local wanted = { [ua] = Q.mul(q1, m[ua].r), [fa] = Q.mul(q2, Q.mul(q1, m[fa].r)), [h] = m[h].r } -- the hand keeps its animated turn
+	-- New model rotations along the chain: a bone we set takes its wanted one, the roll bones between (RightArmRoll, RightForeArmRoll)
+	-- ride on their parent with their own animated local turn.
+	local newR = {}
+	local function modelR(bone)
+		if newR[bone] ~= nil then
+			return newR[bone]
+		end
+		local r
+		if wanted[bone] ~= nil then
+			r = wanted[bone]
+		elseif bone == parents[ua] then
+			r = m[bone].r
+		else
+			r = Q.mul(modelR(parents[bone]), m[bone].loc.r)
+		end
+		newR[bone] = r
+		return r
+	end
+	for _, bone in ipairs({ ua, fa, h }) do
+		write(soldier, ragdoll, bone, Q.mul(Q.conj(modelR(parents[bone])), wanted[bone]), m[bone].loc.t, m[bone].loc.s)
+	end
+	return true, Q.sub(T1, H0)
+end
+
+-- The check: where a bone is by the chain the engine holds now (our last writes included, nothing replaced), in the world.
+local function rawWorld(ragdoll, bone)
+	local chain = {}
+	local b = bone
+	while b ~= nil and b >= 0 do
+		table.insert(chain, 1, b)
+		b = parents[b]
+	end
+	local r, t = Q.identity(), Q.v(0, 0, 0)
+	for _, id in ipairs(chain) do
+		local qt = ragdoll:GetLocalTransform(id)
+		if qt == nil then
+			return nil
+		end
+		local lr, lt = Q.ofQuat(qt.rotation), Q.v(qt.transAndScale.x, qt.transAndScale.y, qt.transAndScale.z)
+		t = Q.add(t, Q.rotate(r, lt))
+		r = Q.normalize(Q.mul(r, lr))
+	end
+	return t
+end
+
+-- [side] = { target = the target written last frame, samples = cm off it, one a frame (a frame where the animation had already
+-- replaced our bones reads the animation's hand: S.checkSummary gives the median and the 90th percentile, not one frame's).
+S.check = {}
+
+local function checkHand(ragdoll, side, bone)
+	local c = S.check[side]
+	if c ~= nil and c.target ~= nil then
+		local at = rawWorld(ragdoll, bone)
+		if at ~= nil then
+			c.samples = c.samples or {}
+			if #c.samples < 1024 then
+				table.insert(c.samples, Q.length(Q.sub(at, c.target)) * 100)
+			end
+		end
+	end
+end
+
+-- 'median/p90 cm over N frames' for a side, and the samples cleared.
+function S.checkSummary(side)
+	local c = S.check[side]
+	if c == nil or c.samples == nil or #c.samples == 0 then
+		return '-'
+	end
+	local s = c.samples
+	table.sort(s)
+	local text = string.format('%.1f/%.1fcm over %d', s[math.floor((#s + 1) / 2)], s[math.max(1, math.floor(#s * 0.9))], #s)
+	c.samples = {}
+	return text
+end
+
+-- Is `bone` below `ancestor` in the skeleton?
+local function below(bone, ancestor)
+	local b = parents[bone]
+	while b ~= nil and b >= 0 do
+		if b == ancestor then
+			return true
+		end
+		b = parents[b]
+	end
+	return false
+end
+
+-- The lean: the lower spine turned so the eye moves by `offset` (world, flat); every bone above it in `m` is carried along, so
+-- the arms and the gun are solved from where the leaning body puts them.
+local function leanBody(soldier, ragdoll, m, offset)
+	local spine = S.ids.spine
+	if m[spine] == nil or Q.length(offset) < 0.01 then
+		return false
+	end
+	local p = m[spine].t
+	local toEye = Q.sub(m[S.ids.camera].t, p)
+	local q = Q.fromTo(toEye, Q.add(toEye, offset))
+	write(soldier, ragdoll, spine, Q.mul(Q.conj(m[parents[spine]].r), Q.mul(q, m[spine].r)), m[spine].loc.t, m[spine].loc.s)
+	for bone, e in pairs(m) do
+		if bone == spine or below(bone, spine) then
+			e.t = Q.add(p, Q.rotate(q, Q.sub(e.t, p)))
+			e.r = Q.normalize(Q.mul(q, e.r))
+		end
+	end
+	return true
+end
+
+-- The gun bone moved with the right hand (when it doesn't hang below it): its world turn kept, its place moved as far as the hand.
+local function carryGun(soldier, ragdoll, m, moved)
+	local gun, hand = S.ids.weapon, S.ids.righthand
+	if m[gun] == nil or below(gun, hand) then
+		return false
+	end
+	local parent = parents[gun]
+	if m[parent] == nil or below(parent, S.ids.rightarm) or parent == S.ids.rightarm then
+		return false -- (a parent in the bent arm: its new place would be needed; not seen so far)
+	end
+	local pR, pT = m[parent].r, m[parent].t
+	local t = Q.add(m[gun].t, moved)
+	write(soldier, ragdoll, gun, Q.mul(Q.conj(pR), m[gun].r), Q.rotate(Q.conj(pR), Q.sub(t, pT)), m[gun].loc.s)
+	return true
+end
+
+-- "Model space" is the world: the root bone (0, Reference) carries the soldier's world transform, so the chain gives world
+-- positions (2026-12-01: hips 0.9 m and the head 1.49 m above the feet, CameraJoint 0.10 m from the camera). The body frame of a
+-- soldier: up, its aim's flat forward (yaw = atan2(dz, dx) - pi/2, as the game syncs it for every soldier) and left = up x forward
+-- (the soldier transform's own left row, checked).
+local function frameOf(soldier)
+	local yaw = soldier.authoritativeYaw or 0
+	local forward = Q.v(-math.sin(yaw), 0, math.cos(yaw))
+	local up = Q.v(0, 1, 0)
+	return { up = up, forward = forward, left = Q.cross(up, forward) }
+end
+
+-- A pose vector (body frame: x left, y up, z forward) into the world.
+local function toWorld(f, v)
+	return Q.add(Q.add(Q.scale(f.left, v.x), Q.scale(f.up, v.y)), Q.scale(f.forward, v.z))
+end
+
+-- Puts a VR pose on the soldier: { yaw, pitch, roll (relative to the aim), left = vec, right = vec (relative to the eye) }.
+-- parts: { head = bool, left = bool, right = bool }. Returns a short word on what was done.
+function S.apply(soldier, pose, parts)
+	local ragdoll = soldier.ragdollComponent
+	if ragdoll == nil then
+		return 'no ragdoll'
+	end
+	local ids = S.ids
+	local need = { ids.head }
+	local body = parts.right or parts.left or parts.lean ~= false
+	if body then
+		table.insert(need, ids.camera)
+	end
+	if parts.right then
+		table.insert(need, ids.righthand)
+		table.insert(need, ids.weapon)
+	end
+	if parts.left then
+		table.insert(need, ids.lefthand)
+	end
+	local m = S.model(soldier, ragdoll, need)
+	if m == nil then
+		return 'no pose'
+	end
+	local f = frameOf(soldier)
+	local done = {}
+	if parts.lean ~= false and pose.head ~= nil and leanBody(soldier, ragdoll, m, toWorld(f, Q.v(pose.head.x, 0, pose.head.z))) then
+		table.insert(done, 'lean')
+	end
+	local eye = body and m[ids.camera].t or nil -- the soldier's eye as its skeleton has it: the VR player's hands are measured from their eyes
+	if S.checking then
+		checkHand(ragdoll, 'right', ids.righthand)
+		checkHand(ragdoll, 'left', ids.lefthand)
+	end
+	if parts.right and pose.right ~= nil then
+		local target = Q.add(eye, toWorld(f, pose.right))
+		local ok, moved = arm(soldier, ragdoll, m, ids.rightarm, ids.rightforearm, ids.righthand, target)
+		if ok then
+			table.insert(done, carryGun(soldier, ragdoll, m, moved) and 'right+gun' or 'right')
+			S.check.right = S.check.right or {}
+			S.check.right.target = target
+		end
+	end
+	if parts.left and pose.left ~= nil then
+		local target = Q.add(eye, toWorld(f, pose.left))
+		if arm(soldier, ragdoll, m, ids.leftarm, ids.leftforearm, ids.lefthand, target) then
+			table.insert(done, 'left')
+			S.check.left = S.check.left or {}
+			S.check.left.target = target
+		end
+	end
+	if parts.head and pose.yaw ~= nil then
+		local turn = Q.mul(Q.axisAngle(f.up.x, f.up.y, f.up.z, pose.yaw), Q.axisAngle(f.left.x, f.left.y, f.left.z, -(pose.pitch or 0)))
+		turn = Q.mul(turn, Q.axisAngle(f.forward.x, f.forward.y, f.forward.z, pose.roll or 0))
+		local headR = Q.mul(turn, m[ids.head].r)
+		write(soldier, ragdoll, ids.head, Q.mul(Q.conj(m[parents[ids.head]].r), headR), m[ids.head].loc.t, m[ids.head].loc.s)
+		table.insert(done, 'head')
+	end
+	return #done > 0 and table.concat(done, '+') or 'nothing'
+end
+
+-- Diagnostics: model-space positions of the main bones, and the chain's names.
+function S.describe(soldier)
+	local ragdoll = soldier.ragdollComponent
+	if ragdoll == nil then
+		return 'no ragdoll'
+	end
+	local ids = S.ids
+	local list = { ids.hips, ids.head, ids.rightarm, ids.rightforearm, ids.righthand, ids.leftarm, ids.lefthand, ids.weapon, ids.camera }
+	if not loadHierarchy() then
+		return 'no hierarchy (' .. tostring(S.error) .. ')'
+	end
+	-- (straight from the engine's chain: the posing's own memory is neither read nor disturbed)
+	local parts = {}
+	for _, bone in ipairs(list) do
+		local t = rawWorld(ragdoll, bone)
+		if t == nil then
+			return 'no pose for ' .. S.nameOf(bone)
+		end
+		table.insert(parts, string.format('%s=%.2f,%.2f,%.2f', S.nameOf(bone), t.x, t.y, t.z))
+	end
+	local function chainOf(from)
+		local chain = {}
+		local b = from
+		while b ~= nil and b >= 0 and #chain < 12 do
+			table.insert(chain, string.format('%d:%s', b, S.nameOf(b)))
+			b = parents[b]
+		end
+		return table.concat(chain, '<')
+	end
+	return table.concat(parts, ' ') .. ' | weapon ' .. chainOf(ids.weapon)
+end
+
+return S

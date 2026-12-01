@@ -1,0 +1,400 @@
+# Your own Venice Unleashed (VU) dedicated server for BF3 VR together: private, unlisted, passworded, optionally with bots
+# (README.md "Host your own server", docs/TOGETHER.md).
+#   server\vu-server.ps1 setup [-KeyPath <server.key>] [-InstancePath <dir>]   copy server\instance-template into the
+#                                                   instance folder, fill in random passwords, copy the server key
+#   server\vu-server.ps1 command [-Hz 30|60|120] [-Headless]   print the command line that start would run
+#   server\vu-server.ps1 start   [-Hz 30|60|120] [-Headless]   start vu.exe -server -dedicated -unlisted
+#   server\vu-server.ps1 stop                                  close the server (asks it first, force after 15 s)
+#   server\vu-server.ps1 status                                process, instance files, key present, RCON serverInfo
+#   server\vu-server.ps1 bots                                  add fun-bots to ModList.txt (after it is unpacked)
+#   server\vu-server.ps1 mod <name>                            copy server\mods\<name> into the instance and add it to
+#                                                   ModList.txt (a restart or 'rcon modList.ReloadExtensions' loads it)
+#   server\vu-server.ps1 rcon <word> [<word> ...]              one RCON command on 127.0.0.1:47200
+#   server\vu-server.ps1 join [-RestartClient]                 start the VU client with vu://join/<guid>/<password>
+#   server\vu-server.ps1 join -Mod <folder>                    ...and the VR mod's together injector from <folder> first
+#   server\vu-server.ps1 invite                                the join link for invited VR players, into <instance>\invite.txt
+#
+# join reads the server GUID from <instance>\server-guid.txt (the server log prints it: "Server GUID: ...").
+# VU uses the password in a vu://join link only when the link starts the client; a link handed to a client
+# that is already open reaches the server but drops the password (2026-11-12), hence -RestartClient.
+#
+# The server key is never read, printed or logged: the script only checks that the file exists and copies it.
+# The passwords setup generates go into Admin\Startup.txt in the instance folder (outside the repository).
+
+param(
+	[Parameter(Position = 0)][ValidateSet('setup', 'command', 'start', 'stop', 'status', 'bots', 'mod', 'rcon', 'join', 'invite')] [string]$Action = 'status',
+	[Parameter(Position = 1, ValueFromRemainingArguments = $true)] [string[]]$Words,
+	[string]$InstancePath = (Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'Battlefield 3\Server'),
+	[string]$KeyPath,
+	[string]$VuPath = (Join-Path $env:LOCALAPPDATA 'VeniceUnleashed\client\vu.exe'),
+	[string]$GamePath,
+	[ValidateSet(30, 60, 120)] [int]$Hz = 30,
+	[switch]$Headless,
+	[switch]$AllowModDll,
+	[switch]$RestartClient,
+	[string]$Mod,
+	[int]$RconPort = 47200
+)
+
+$ErrorActionPreference = 'Stop'
+$template = Join-Path $PSScriptRoot 'instance-template'
+$templateFiles = @('Admin\Startup.txt', 'Admin\MapList.txt', 'Admin\ModList.txt')
+$startup = Join-Path $InstancePath 'Admin\Startup.txt'
+$key = Join-Path $InstancePath 'server.key'
+$gamePathGiven = $PSBoundParameters.ContainsKey('GamePath')
+if (-not $GamePath) {
+	$GamePath = (Get-ItemProperty 'HKLM:\SOFTWARE\WOW6432Node\EA Games\Battlefield 3' -ErrorAction SilentlyContinue).'Install Dir'
+	if (-not $GamePath) { $GamePath = 'E:\EA\Battlefield 3' }
+}
+
+function Assert-Safe {
+	$guard = Get-Process | Where-Object { $_.ProcessName -match '^bf6|battlefield ?6|EasyAntiCheat|EAAntiCheat\.GameService' }
+	if ($guard) { throw "Refused: $(($guard.ProcessName | Select-Object -Unique) -join ', ') is running (README.md, 'Safety')." }
+}
+
+# vu.exe / vu.com processes started with -server (the client is the same vu.exe without it).
+function Get-VuServer {
+	Get-CimInstance Win32_Process -Filter "Name = 'vu.exe' OR Name = 'vu.com'" |
+		Where-Object { $_.CommandLine -match '(^|\s)-server(\s|$)' -and $_.CommandLine -notmatch '-crashserver' }
+}
+
+# VU's crash reporters (vu.exe ... -crashserver N -crashpid <pid>, no window) whose process is gone.
+function Stop-OrphanReporter {
+	foreach ($reporter in @(Get-CimInstance Win32_Process -Filter "Name = 'vu.exe'" | Where-Object { $_.CommandLine -match '-crashpid\s+(\d+)' })) {
+		$null = $reporter.CommandLine -match '-crashpid\s+(\d+)'
+		if (-not (Get-Process -Id ([int]$Matches[1]) -ErrorAction SilentlyContinue)) { Stop-Process -Id $reporter.ProcessId -Force -ErrorAction SilentlyContinue }
+	}
+}
+
+function Test-KeyFile([string]$Path) {
+	if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return $false }
+	return (Get-Item -LiteralPath $Path).Length -gt 0
+}
+
+function New-Password {
+	$alphabet = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+	$bytes = New-Object byte[] 14
+	$rng = [Security.Cryptography.RandomNumberGenerator]::Create()
+	$rng.GetBytes($bytes); $rng.Dispose()
+	-join ($bytes | ForEach-Object { $alphabet[$_ % $alphabet.Length] })
+}
+
+# The quoted value of a Startup.txt line such as: admin.password "..."
+function Get-StartupValue([string]$Name) {
+	if (-not (Test-Path -LiteralPath $startup)) { return $null }
+	foreach ($line in [IO.File]::ReadAllLines($startup)) {
+		$parts = $line.Trim() -split '\s+', 2
+		if ($parts.Count -eq 2 -and $parts[0] -eq $Name) { return $parts[1].Trim().Trim('"') }
+	}
+	return $null
+}
+
+function Get-ModNames {
+	$modList = Join-Path $InstancePath 'Admin\ModList.txt'
+	if (-not (Test-Path -LiteralPath $modList)) { return @() }
+	@([IO.File]::ReadAllLines($modList) | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+}
+
+function Get-ServerArguments {
+	$arguments = @('-server', '-dedicated', '-unlisted', '-serverInstancePath', "`"$($InstancePath.TrimEnd('\'))`"",
+		'-RemoteAdminPort', "127.0.0.1:$RconPort")
+	# VU finds BF3 by itself; -gamepath only when asked for.
+	if ($script:gamePathGiven) { $arguments += @('-gamepath', "`"$($GamePath.TrimEnd('\'))`"") }
+	if ($Hz -eq 60) { $arguments += '-high60' }
+	if ($Hz -eq 120) { $arguments += '-high120' }
+	if ($Headless) { $arguments += '-headless' }
+	return $arguments
+}
+
+# ---- RCON (Frostbite remote administration protocol, as Procon speaks it) ----
+# Packet: uint32 header (bit 31 = sent by the server, bit 30 = response, bits 0-29 = sequence), uint32 packet
+# size, uint32 word count, then each word as uint32 length, UTF-8 bytes and a zero byte. Little endian.
+
+function ConvertTo-RconPacket([long]$Sequence, [string[]]$PacketWords, [switch]$FromServer, [switch]$Response) {
+	$header = $Sequence -band 0x3FFFFFFFL
+	if ($FromServer) { $header = $header -bor 0x80000000L }
+	if ($Response) { $header = $header -bor 0x40000000L }
+	$body = New-Object IO.MemoryStream
+	$writer = New-Object IO.BinaryWriter($body)
+	foreach ($word in $PacketWords) {
+		$bytes = [Text.Encoding]::UTF8.GetBytes($word)
+		$writer.Write([uint32]$bytes.Length); $writer.Write($bytes); $writer.Write([byte]0)
+	}
+	$writer.Flush()
+	$packet = New-Object IO.MemoryStream
+	$out = New-Object IO.BinaryWriter($packet)
+	$out.Write([uint32]$header); $out.Write([uint32](12 + $body.Length)); $out.Write([uint32]$PacketWords.Count)
+	$out.Write($body.ToArray()); $out.Flush()
+	return , $packet.ToArray()
+}
+
+function Read-Exact($Stream, [int]$Count) {
+	$buffer = New-Object byte[] $Count
+	$offset = 0
+	while ($offset -lt $Count) {
+		$read = $Stream.Read($buffer, $offset, $Count - $offset)
+		if ($read -le 0) { throw 'RCON: connection closed by the server.' }
+		$offset += $read
+	}
+	return , $buffer
+}
+
+# Returns @{ Header = <long>; Words = <string[]> }.
+function Read-RconPacket($Stream) {
+	$head = Read-Exact $Stream 12
+	$size = [BitConverter]::ToUInt32($head, 4)
+	$count = [BitConverter]::ToUInt32($head, 8)
+	if ($size -lt 12 -or $size -gt 16MB) { throw "RCON: invalid packet size $size." }
+	$body = if ($size -gt 12) { Read-Exact $Stream ([int]$size - 12) } else { New-Object byte[] 0 }
+	$words = New-Object Collections.Generic.List[string]
+	$offset = 0
+	for ($i = 0; $i -lt $count; $i++) {
+		$length = [int][BitConverter]::ToUInt32($body, $offset)
+		$words.Add([Text.Encoding]::UTF8.GetString($body, $offset + 4, $length))
+		$offset += 4 + $length + 1
+	}
+	return @{ Header = [long][BitConverter]::ToUInt32($head, 0); Words = $words.ToArray() }
+}
+
+function Invoke-Rcon([string[]]$CommandWords, [string]$Password, [string]$HostName = '127.0.0.1') {
+	$client = New-Object Net.Sockets.TcpClient
+	try {
+		$connect = $client.BeginConnect($HostName, $RconPort, $null, $null)
+		if (-not $connect.AsyncWaitHandle.WaitOne(5000) -or -not $client.Connected) { throw "RCON: no server on ${HostName}:$RconPort." }
+		$client.EndConnect($connect)
+		$stream = $client.GetStream()
+		$stream.ReadTimeout = 10000
+		$script:rconSequence = 0
+		$send = {
+			param([string[]]$SendWords)
+			$script:rconSequence++
+			$packet = ConvertTo-RconPacket $script:rconSequence $SendWords
+			$stream.Write($packet, 0, $packet.Length)
+			while ($true) {
+				$answer = Read-RconPacket $stream
+				$fromServer = ($answer.Header -band 0x80000000L) -ne 0
+				$isResponse = ($answer.Header -band 0x40000000L) -ne 0
+				if ($fromServer -and -not $isResponse) {
+					# An event (player joined, ...): acknowledge it, it is not our answer.
+					$ack = ConvertTo-RconPacket $answer.Header @('OK') -FromServer -Response
+					$stream.Write($ack, 0, $ack.Length)
+					continue
+				}
+				if ($isResponse -and ($answer.Header -band 0x3FFFFFFFL) -eq $script:rconSequence) { return , $answer.Words }
+			}
+		}
+		$salt = & $send @('login.hashed')
+		if ($salt.Count -lt 2 -or $salt[0] -ne 'OK') { throw "RCON login failed: $($salt -join ' ')" }
+		$saltBytes = New-Object byte[] ($salt[1].Length / 2)
+		for ($i = 0; $i -lt $saltBytes.Length; $i++) { $saltBytes[$i] = [Convert]::ToByte($salt[1].Substring(2 * $i, 2), 16) }
+		$md5 = [Security.Cryptography.MD5]::Create()
+		$hash = $md5.ComputeHash([byte[]]($saltBytes + [Text.Encoding]::UTF8.GetBytes($Password)))
+		$md5.Dispose()
+		$login = & $send @('login.hashed', (-join ($hash | ForEach-Object { $_.ToString('X2') })))
+		if ($login[0] -ne 'OK') { throw "RCON login failed: $($login -join ' ') (wrong admin.password?)" }
+		return , (& $send $CommandWords)
+	} finally {
+		$client.Close()
+	}
+}
+
+function Get-RconPassword {
+	$password = Get-StartupValue 'admin.password'
+	if (-not $password -or $password -like 'CHANGE_ME*') { throw "No admin.password in $startup (run setup first)." }
+	return $password
+}
+
+switch ($Action) {
+	'setup' {
+		if (-not (Test-Path -LiteralPath $template)) { throw "Template not found: $template" }
+		if ($KeyPath) {
+			if (-not (Test-KeyFile $KeyPath)) { throw "Key file not found or empty: $KeyPath" }
+			if (Test-Path -LiteralPath $key) { throw "Refused: $key already exists. Nothing was changed." }
+		}
+		$existing = @($templateFiles | Where-Object { Test-Path -LiteralPath (Join-Path $InstancePath $_) })
+		if ($KeyPath -and $existing.Count -eq $templateFiles.Count) {
+			# An instance made earlier without a key: add only the key.
+			Copy-Item -LiteralPath $KeyPath -Destination $key
+			Write-Host "Instance already set up; server.key copied into $InstancePath ($((Get-Item -LiteralPath $key).Length) bytes, contents not read)."
+			break
+		}
+		if ($existing.Count) { throw "Refused: $InstancePath already has $($existing -join ', '). Nothing was changed; move them away first." }
+		New-Item -ItemType Directory -Force (Join-Path $InstancePath 'Admin\Mods') | Out-Null
+		foreach ($file in $templateFiles) { Copy-Item -LiteralPath (Join-Path $template $file) -Destination (Join-Path $InstancePath $file) }
+		$text = [IO.File]::ReadAllText($startup)
+		$text = $text.Replace('"CHANGE_ME_RCON"', "`"$(New-Password)`"").Replace('"CHANGE_ME"', "`"$(New-Password)`"")
+		[IO.File]::WriteAllText($startup, $text, (New-Object Text.UTF8Encoding($false)))
+		Write-Host "Instance written: $InstancePath"
+		Write-Host "  Admin\Startup.txt   unlisted server, game password and RCON password generated (vars.gamePassword, admin.password)"
+		Write-Host "  Admin\MapList.txt   $([IO.File]::ReadAllText((Join-Path $InstancePath 'Admin\MapList.txt')).Trim())"
+		Write-Host '  Admin\ModList.txt   empty (server\vu-server.ps1 bots adds fun-bots once it is unpacked)'
+		if ($KeyPath) {
+			Copy-Item -LiteralPath $KeyPath -Destination $key
+			Write-Host "  server.key          copied ($((Get-Item -LiteralPath $key).Length) bytes, contents not read)"
+		} elseif (Test-KeyFile $key) {
+			Write-Host '  server.key          present'
+		} else {
+			Write-Warning "No server.key in $InstancePath. Create one at https://veniceunleashed.net/keys and run setup -KeyPath, or copy it there as server.key."
+		}
+	}
+	'command' {
+		Write-Host "`"$VuPath`" $((Get-ServerArguments) -join ' ')"
+	}
+	'start' {
+		Assert-Safe
+		if (-not (Test-Path -LiteralPath $VuPath)) { throw "VU not found: $VuPath (install the VU client first)." }
+		foreach ($file in $templateFiles) {
+			if (-not (Test-Path -LiteralPath (Join-Path $InstancePath $file))) { throw "Missing $file in $InstancePath (run setup)." }
+		}
+		if (-not (Test-KeyFile $key)) { throw "Missing server.key in $InstancePath (https://veniceunleashed.net/keys, then setup -KeyPath)." }
+		if ([IO.File]::ReadAllText($startup) -match 'CHANGE_ME') { throw "Startup.txt still has a CHANGE_ME placeholder: $startup" }
+		if (-not (Get-StartupValue 'vars.gamePassword')) { throw "Refused: no vars.gamePassword in $startup (README.md, 'Safety': private, passworded servers only)." }
+		if ((Get-StartupValue 'vars.gamePassword').Length -lt 12) { throw "Refused: vars.gamePassword in $startup is shorter than 12 characters." }
+		foreach ($mod in Get-ModNames) {
+			if (-not (Test-Path -LiteralPath (Join-Path $InstancePath "Admin\Mods\$mod\mod.json"))) { throw "ModList.txt names '$mod' but Admin\Mods\$mod\mod.json does not exist." }
+		}
+		$modDll = Join-Path $GamePath 'dinput8.dll'
+		if ((Test-Path -LiteralPath $modDll) -and -not $AllowModDll) {
+			throw "Refused: $modDll is in the game folder. A build with hooks needs the guard first (README.md, 'Safety'); remove it or pass -AllowModDll."
+		}
+		$running = @(Get-VuServer)
+		if ($running.Count) { throw "A VU server is already running (pid $($running.ProcessId -join ', '))." }
+		if (Get-Process bf4 -ErrorAction SilentlyContinue) { Write-Warning 'bf4.exe is running: both games on one PC may be slow.' }
+		$process = Start-Process -FilePath $VuPath -ArgumentList (Get-ServerArguments) -WorkingDirectory (Split-Path $VuPath) -PassThru
+		Write-Host "VU server started (pid $($process.Id)), unlisted, RCON on 127.0.0.1:$RconPort. Logs: $(Join-Path $InstancePath 'logs')"
+		Write-Host "Join from the VU client console: connect <server GUID> <vars.gamePassword from $startup>"
+	}
+	'stop' {
+		$running = @(Get-VuServer)
+		if (-not $running.Count) { Write-Host 'No VU server running.'; break }
+		foreach ($server in $running) {
+			$process = Get-Process -Id $server.ProcessId -ErrorAction SilentlyContinue
+			if ($process -and $process.MainWindowHandle -ne 0) { [void]$process.CloseMainWindow() }
+		}
+		$deadline = (Get-Date).AddSeconds(15)
+		while ((Get-Date) -lt $deadline -and @(Get-VuServer).Count) { Start-Sleep -Milliseconds 500 }
+		foreach ($server in @(Get-VuServer)) {
+			$children = Get-CimInstance Win32_Process -Filter "ParentProcessId = $($server.ProcessId)"
+			foreach ($child in $children) { Stop-Process -Id $child.ProcessId -Force -ErrorAction SilentlyContinue }
+			Stop-Process -Id $server.ProcessId -Force -ErrorAction SilentlyContinue
+			Write-Host "Forced pid $($server.ProcessId) to close."
+		}
+		Start-Sleep -Milliseconds 500
+		Stop-OrphanReporter
+		Write-Host 'VU server stopped.'
+	}
+	'status' {
+		$running = @(Get-VuServer)
+		if ($running.Count) { foreach ($server in $running) { Write-Host "Server: pid $($server.ProcessId) $($server.CommandLine)" } }
+		else { Write-Host 'Server: not running' }
+		Write-Host "VU client: $(if (Test-Path -LiteralPath $VuPath) { $VuPath } else { 'not installed' })"
+		Write-Host "Instance: $InstancePath"
+		foreach ($file in $templateFiles) { Write-Host ("  {0,-18} {1}" -f $file, $(if (Test-Path -LiteralPath (Join-Path $InstancePath $file)) { 'present' } else { 'missing' })) }
+		Write-Host ("  {0,-18} {1}" -f 'server.key', $(if (Test-KeyFile $key) { 'present' } else { 'missing' }))
+		Write-Host ("  {0,-18} {1}" -f 'mods', $((Get-ModNames) -join ', '))
+		Write-Host "Mod DLL in game folder: $(Test-Path -LiteralPath (Join-Path $GamePath 'dinput8.dll'))"
+		if ($running.Count) {
+			try {
+				Write-Host "RCON serverInfo: $((Invoke-Rcon @('serverInfo') (Get-RconPassword)) -join ' | ')"
+				# The live server's game password, compared with Startup.txt and never printed: a server started some other way
+				# (VU's own launcher, another instance folder) may run without it.
+				[string[]]$live = Invoke-Rcon @('vars.gamePassword') (Get-RconPassword)  # one array (return , words): never wrap in @()
+				$want = Get-StartupValue 'vars.gamePassword'
+				$verdict = if ($live.Count -lt 2 -or -not $live[1]) { 'NONE: anyone who finds the server can join; stop it' }
+					elseif ($live[1] -ceq $want) { "set ($($want.Length) characters, as in Startup.txt)" }
+					else { 'set, but not the one in Startup.txt (started from another instance?)' }
+				Write-Host "Game password on the live server: $verdict"
+			}
+			catch { Write-Host "RCON: $($_.Exception.Message)" }
+		}
+	}
+	'bots' {
+		$modJson = Join-Path $InstancePath 'Admin\Mods\fun-bots\mod.json'
+		if (-not (Test-Path -LiteralPath $modJson)) { throw "fun-bots is not unpacked: $modJson does not exist (docs/TOGETHER.md, 'Bots')." }
+		if ((Get-ModNames) -contains 'fun-bots') { Write-Host 'fun-bots is already in ModList.txt.'; break }
+		$modList = Join-Path $InstancePath 'Admin\ModList.txt'
+		$lines = @(Get-ModNames) + 'fun-bots'
+		[IO.File]::WriteAllText($modList, (($lines -join "`r`n") + "`r`n"), (New-Object Text.UTF8Encoding($false)))
+		Write-Host "ModList.txt now loads: $($lines -join ', '). Restart the server to load it."
+	}
+	'mod' {
+		if (-not $Words -or $Words.Count -ne 1 -or $Words[0] -notmatch '^[A-Za-z0-9_-]+$') { throw 'Usage: server\vu-server.ps1 mod <folder name under server\mods>' }
+		$name = $Words[0]
+		$source = Join-Path $PSScriptRoot "mods\$name"
+		if (-not (Test-Path -LiteralPath (Join-Path $source 'mod.json'))) { throw "No server\mods\$name\mod.json in the repository." }
+		$destination = Join-Path $InstancePath "Admin\Mods\$name"
+		if (Test-Path -LiteralPath $destination) { Remove-Item -LiteralPath $destination -Recurse -Force }
+		Copy-Item -LiteralPath $source -Destination $destination -Recurse
+		$names = @(Get-ModNames)
+		if ($names -notcontains $name) {
+			$modList = Join-Path $InstancePath 'Admin\ModList.txt'
+			$names += $name
+			[IO.File]::WriteAllText($modList, (($names -join "`r`n") + "`r`n"), (New-Object Text.UTF8Encoding($false)))
+		}
+		Write-Host "Copied $name into $destination; ModList.txt loads: $($names -join ', '). Restart the server (or rcon modList.ReloadExtensions)."
+	}
+	'rcon' {
+		if (-not $Words -or -not $Words.Count) { throw 'Usage: server\vu-server.ps1 rcon <command> [<argument> ...]' }
+		(Invoke-Rcon $Words (Get-RconPassword)) -join ' '
+	}
+	'invite' {
+		# The join link for invited VR players (their "Join BF3 VR.bat" takes it), written to a file in the instance folder for the
+		# host to pass on privately; never printed, never in the repository.
+		$guidFile = Join-Path $InstancePath 'server-guid.txt'
+		if (-not (Test-Path -LiteralPath $guidFile)) { throw "Missing ${guidFile} (start the server once and copy its GUID there)." }
+		$guid = ([IO.File]::ReadAllText($guidFile).Trim() -replace '-', '')
+		$password = Get-StartupValue 'vars.gamePassword'
+		if (-not $password -or $password -notmatch '^[A-Za-z0-9]{12,}$') { throw "vars.gamePassword in $startup is missing, short, or has characters a link can't carry." }
+		$file = Join-Path $InstancePath 'invite.txt'
+		$text = "Battlefield 3 VR together: paste this into Join BF3 VR.bat (unlisted server, password inside; share privately).`r`nvu://join/$guid/$password`r`n"
+		[IO.File]::WriteAllText($file, $text, (New-Object Text.UTF8Encoding($false)))
+		Write-Host "Invite link written to $file (it holds the server password: send it privately, never post it)."
+	}
+	'join' {
+		Assert-Safe
+		$guidFile = Join-Path $InstancePath 'server-guid.txt'
+		if (-not (Test-Path -LiteralPath $guidFile)) { throw "Missing ${guidFile}: copy the 32 hex digits after 'Server GUID:' from the server window into it." }
+		$guid = ([IO.File]::ReadAllText($guidFile).Trim() -replace '-', '')
+		if ($guid -notmatch '^[0-9a-fA-F]{32}$') { throw "$guidFile does not hold a 32-digit GUID." }
+		$password = Get-StartupValue 'vars.gamePassword'
+		if (-not $password) { throw "No vars.gamePassword in $startup." }
+		if ($password -notmatch '^[A-Za-z0-9]+$') { throw 'vars.gamePassword has characters a vu:// link may not carry; use letters and digits.' }
+		if (-not @(Get-VuServer).Count) { throw 'No VU server running (server\vu-server.ps1 start).' }
+		$modDll = Join-Path $GamePath 'dinput8.dll'
+		if ((Test-Path -LiteralPath $modDll) -and -not $AllowModDll) {
+			throw "Refused: $modDll is in the game folder and the VU client would load it (README.md, 'Safety')."
+		}
+		# The client starts a crash reporter, another vu.exe with -crashserver and no window (2026-11-30): not a client, and
+		# CloseMainWindow cannot close it. Once its client is gone it is stopped too.
+		$all = @(Get-CimInstance Win32_Process -Filter "Name = 'vu.exe'" | Where-Object { $_.CommandLine -notmatch '(^|\s)-server(\s|$)' })
+		$clients = @($all | Where-Object { $_.CommandLine -notmatch '-crashserver' })
+		foreach ($reporter in @($all | Where-Object { $_.CommandLine -match '-crashpid\s+(\d+)' })) {
+			$null = $reporter.CommandLine -match '-crashpid\s+(\d+)'
+			if (-not ($clients | Where-Object { $_.ProcessId -eq [int]$Matches[1] })) { Stop-Process -Id $reporter.ProcessId -Force -ErrorAction SilentlyContinue }
+		}
+		if ($clients.Count) {
+			if (-not $RestartClient) { throw "The VU client is open (pid $($clients.ProcessId -join ', ')): a join link would drop the password. Close it or pass -RestartClient." }
+			foreach ($client in $clients) {
+				$process = Get-Process -Id $client.ProcessId -ErrorAction SilentlyContinue
+				if ($process) { [void]$process.CloseMainWindow(); if (-not $process.WaitForExit(20000)) { throw "VU client pid $($client.ProcessId) did not close in 20 s." } }
+			}
+		}
+		if ($Mod) {
+			# The VR fork in together mode (docs/TOGETHER.md): its injector loads it only into a client joining a server
+			# named in [together] servers of the bf3vr.ini beside it, so that list must hold this server.
+			foreach ($file in 'injector.exe', 'bf3vr.dll', 'bf3vr.ini') {
+				if (-not (Test-Path -LiteralPath (Join-Path $Mod $file))) { throw "Missing $file in $Mod." }
+			}
+			$listed = Select-String -LiteralPath (Join-Path $Mod 'bf3vr.ini') -Pattern '^\s*servers\s*=(.*)$' | Select-Object -First 1
+			if (-not $listed -or ($listed.Matches[0].Groups[1].Value -replace '-', '') -notmatch $guid) { throw "bf3vr.ini in $Mod has no [together] servers line naming this server." }
+			$injector = Join-Path $Mod 'injector.exe'
+			$running = Get-CimInstance Win32_Process -Filter "Name = 'injector.exe'" | Where-Object { $_.ExecutablePath -eq $injector }
+			if (-not $running) {
+				$started = Start-Process -FilePath $injector -ArgumentList '--together' -WorkingDirectory $Mod -WindowStyle Minimized -PassThru
+				Write-Host "Together injector started (pid $($started.Id)); its log: $(Join-Path $Mod 'injector-together.log')"
+			}
+		}
+		$process = Start-Process -FilePath $VuPath -ArgumentList "vu://join/$guid/$password" -WorkingDirectory (Split-Path $VuPath) -PassThru
+		Write-Host "VU client started (pid $($process.Id)) with a join link to $guid. Watch: server\vu-server.ps1 rcon admin.listPlayers all"
+	}
+}

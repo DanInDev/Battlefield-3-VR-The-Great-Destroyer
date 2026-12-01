@@ -1,0 +1,124 @@
+-- Quaternions and vectors as plain numbers (VU's Quat and Vec3 for input and output only): x, y, z, w; Hamilton product.
+
+local Q = {}
+
+function Q.new(x, y, z, w)
+	return { x = x, y = y, z = z, w = w }
+end
+
+function Q.ofQuat(q)
+	return { x = q.x, y = q.y, z = q.z, w = q.w }
+end
+
+function Q.toQuat(q)
+	return Quat(q.x, q.y, q.z, q.w)
+end
+
+function Q.identity()
+	return { x = 0, y = 0, z = 0, w = 1 }
+end
+
+function Q.mul(a, b)
+	return {
+		x = a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y,
+		y = a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
+		z = a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w,
+		w = a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z,
+	}
+end
+
+function Q.conj(q)
+	return { x = -q.x, y = -q.y, z = -q.z, w = q.w }
+end
+
+function Q.normalize(q)
+	local n = math.sqrt(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w)
+	if n < 1e-9 then
+		return Q.identity()
+	end
+	return { x = q.x / n, y = q.y / n, z = q.z / n, w = q.w / n }
+end
+
+-- v rotated by q (q v q*).
+function Q.rotate(q, v)
+	local tx = 2 * (q.y * v.z - q.z * v.y)
+	local ty = 2 * (q.z * v.x - q.x * v.z)
+	local tz = 2 * (q.x * v.y - q.y * v.x)
+	return {
+		x = v.x + q.w * tx + (q.y * tz - q.z * ty),
+		y = v.y + q.w * ty + (q.z * tx - q.x * tz),
+		z = v.z + q.w * tz + (q.x * ty - q.y * tx),
+	}
+end
+
+function Q.axisAngle(ax, ay, az, angle)
+	local n = math.sqrt(ax * ax + ay * ay + az * az)
+	if n < 1e-9 then
+		return Q.identity()
+	end
+	local s = math.sin(angle / 2) / n
+	return { x = ax * s, y = ay * s, z = az * s, w = math.cos(angle / 2) }
+end
+
+-- The shortest turn taking direction a onto direction b (both need not be unit).
+function Q.fromTo(a, b)
+	local la = math.sqrt(a.x * a.x + a.y * a.y + a.z * a.z)
+	local lb = math.sqrt(b.x * b.x + b.y * b.y + b.z * b.z)
+	if la < 1e-9 or lb < 1e-9 then
+		return Q.identity()
+	end
+	local ax, ay, az = a.x / la, a.y / la, a.z / la
+	local bx, by, bz = b.x / lb, b.y / lb, b.z / lb
+	local d = ax * bx + ay * by + az * bz
+	if d < -0.999999 then
+		-- opposite: any axis at right angles to a
+		local px, py, pz = 0, -az, ay
+		if px * px + py * py + pz * pz < 1e-6 then
+			px, py, pz = az, 0, -ax
+		end
+		return Q.axisAngle(px, py, pz, math.pi)
+	end
+	return Q.normalize({ x = ay * bz - az * by, y = az * bx - ax * bz, z = ax * by - ay * bx, w = 1 + d })
+end
+
+function Q.v(x, y, z)
+	return { x = x, y = y, z = z }
+end
+
+function Q.add(a, b)
+	return { x = a.x + b.x, y = a.y + b.y, z = a.z + b.z }
+end
+
+function Q.sub(a, b)
+	return { x = a.x - b.x, y = a.y - b.y, z = a.z - b.z }
+end
+
+function Q.scale(a, k)
+	return { x = a.x * k, y = a.y * k, z = a.z * k }
+end
+
+function Q.dot(a, b)
+	return a.x * b.x + a.y * b.y + a.z * b.z
+end
+
+function Q.cross(a, b)
+	return { x = a.y * b.z - a.z * b.y, y = a.z * b.x - a.x * b.z, z = a.x * b.y - a.y * b.x }
+end
+
+function Q.length(a)
+	return math.sqrt(a.x * a.x + a.y * a.y + a.z * a.z)
+end
+
+function Q.unit(a)
+	local n = Q.length(a)
+	if n < 1e-9 then
+		return { x = 0, y = 0, z = 0 }
+	end
+	return { x = a.x / n, y = a.y / n, z = a.z / n }
+end
+
+function Q.finite(x)
+	return type(x) == 'number' and x == x and x > -1e6 and x < 1e6
+end
+
+return Q
