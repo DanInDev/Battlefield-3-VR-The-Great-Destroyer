@@ -118,6 +118,9 @@ opened in this folder.
   after a deploy before the next unchained click.
 - **Focus tests:** don't open Notepad (Windows 11 restored the owner's own tabs, one unsaved); use another window of our own.
 - `givegun`-style tools from BF4-VR don't exist here; the live file is `weapon.txt`.
+- 2026-12-02: after the checkout moved (`hobby\bf3-vr-gd` to `hobby\bf3-vr\bf3-vr-gd`) `build.bat` failed ("CMakeCache.txt directory
+  ... is different"). Remove only the generated `build\CMakeCache.txt`, `build\CMakeFiles\` and `build\_deps\*-subbuild\`;
+  the dumps and recordings in `build\` stay.
 - Four tests fail on this PC for reasons of the original author's (#27): `tools\gate-known.txt` lists them; the gate is red
   if they fail more.
 - The command permission check sometimes returns no verdict; the same command usually passes on a retry.
