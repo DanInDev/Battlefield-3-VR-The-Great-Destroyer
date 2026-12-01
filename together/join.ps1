@@ -61,4 +61,23 @@ if (-not (Get-CimInstance Win32_Process -Filter "Name = 'injector.exe'" | Where-
 Start-Process -FilePath $vu -ArgumentList $Link -WorkingDirectory (Split-Path $vu)
 Write-Host 'Venice Unleashed is starting with the join link; the mod loads when its window opens (see injector-together.log and bf3vr.log here).'
 Write-Host 'Pick your soldier, deploy, and play. Other VR players see your head, hands and gun; you see theirs.'
+
+# The game takes the mod's key presses (crouch, use, reload) only while its window is in front, and SteamVR or this window would keep
+# the focus (issue #13): the game's window brought to the front once it opens. This script may: it is the player's own click.
+Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class JoinFocus { [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h); [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c); }'
+$deadline = (Get-Date).AddSeconds(90)
+$window = [IntPtr]::Zero
+while ((Get-Date) -lt $deadline -and $window -eq [IntPtr]::Zero) {
+	Start-Sleep 2
+	$client = Get-Process vu -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -like '*Venice Unleashed*' } | Select-Object -First 1
+	if ($client) { $window = $client.MainWindowHandle }
+}
+if ($window -ne [IntPtr]::Zero) {
+	Start-Sleep 3
+	[void][JoinFocus]::ShowWindow($window, 9)
+	[void][JoinFocus]::SetForegroundWindow($window)
+	Write-Host 'The game window is in front. If it ever loses the focus (a click on the desktop), click into it once.'
+} else {
+	Write-Host 'The game window did not open within 90 s: check injector-together.log here.'
+}
 Start-Sleep 5

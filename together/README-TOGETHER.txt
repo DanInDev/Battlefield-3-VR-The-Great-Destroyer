@@ -15,9 +15,14 @@ Join
 
 What is different from the campaign mod
 - Off on a server, whatever bf3vr.ini says: god mode, faster bullets, recoil changes, picking things up by hand, quick-time events
-  (these would change the game for everyone, or need the campaign's own server). Your gun, hands, scopes, eyes and moving work.
+  (these would change the game for everyone, or need the campaign's own server). Your eyes, head and moving work; your own hands
+  and gun in first person don't follow the controllers yet on a server (being fixed: issue 11 on the repository). Reloading: the
+  server sets your rounds as your hands reload; X held reloads after the gun's own reload time.
 - Your pose goes to the game on 127.0.0.1:47290 ([together] pose_port) and through the host's server to the others: nothing else
   leaves your PC.
+
+The game must be the window in front: the mod presses the game's keys (crouch, use, reload) and Windows hands them only to the
+window in front. The join script puts it there; after a click elsewhere (SteamVR's desktop view), click into the game once.
 
 Logs (for a report): injector-together.log and bf3vr.log beside this file.
 
