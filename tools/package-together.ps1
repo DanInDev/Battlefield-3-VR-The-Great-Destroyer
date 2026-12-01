@@ -5,12 +5,15 @@ param([string]$Out)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 if (-not $Out) { $Out = Join-Path $root 'build\bf3vr-together' }
-foreach ($file in 'build\bf3vr.dll', 'build\injector.exe') {
+# (gamesounds.exe: the mod cuts its sounds from the player's own game with it on its first start; without it the reloads by hand
+# are silent, as the first test install was, 2026-12-01)
+$binaries = 'build\bf3vr.dll', 'build\injector.exe', 'build\gamesounds.exe'
+foreach ($file in $binaries) {
 	if (-not (Test-Path -LiteralPath (Join-Path $root $file))) { throw "Missing ${file}: run build.bat first." }
 }
 if (Test-Path -LiteralPath $Out) { Remove-Item -LiteralPath $Out -Recurse -Force }
 New-Item -ItemType Directory -Force $Out | Out-Null
-Copy-Item (Join-Path $root 'build\bf3vr.dll'), (Join-Path $root 'build\injector.exe') $Out
+Copy-Item ($binaries | ForEach-Object { Join-Path $root $_ }) $Out
 Get-ChildItem (Join-Path $root 'release\settings') -File | Where-Object { $_.Name -ne 'README.txt' } | Copy-Item -Destination $Out
 Get-ChildItem (Join-Path $root 'together') -File | Copy-Item -Destination $Out
 Copy-Item (Join-Path $root 'LICENSE') $Out
