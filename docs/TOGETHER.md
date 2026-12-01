@@ -103,6 +103,12 @@ server mod, which sets them on your soldier:
 - **X held** reloads from the pouch after the gun's own reload time (read from its data: 1.8 s with rounds left, 2.4 s from
   empty on the M16A4). At a dropped kit or gun it is the game's own pickup (HOLD [R]).
 - Without the server mod, or with `ammo off` on the server, a magazine pushed home taps the game's own reload (R) instead.
+- The server tells your VR mod your gun's spare rounds and magazine size, the client Lua its loaded count: the belly gives a
+  magazine only while there are rounds for one, and an emptied gun's bolt stays back.
+
+**Feeling it** (issue #17): a hit taken buzzes both hands, harder for more damage (the client Lua watches your soldier's health);
+the game's own rumble (explosions near) goes to the controllers, its heavy motor in the left hand, its light one in the right.
+`weapon.txt` `hitpulse 0` and `gamerumble 0` turn them off.
 
 **After a death** the headset shows the flat screen (the death camera, then the deploy screen) and goes back to the VR view
 as you spawn. On the flat screen the **right controller points the game's cursor** and its **trigger clicks**: spawn point,
@@ -150,6 +156,7 @@ RCON commands of the server mod (`server\vu-server.ps1 rcon bfvr.sync ...`):
 | `ammo <player>` | that player's gun as the server has it: loaded/spare, magazine size, pouch, VR or not, the reload times |
 | `ammo <player> out\|in\|reload` | a magazine out or in, or X held, for that player, as their VR mod would send it |
 | `ammo on\|off`, `ammo pouch on\|off` | the server's reload by hand (off: the game's own reload), the VR players' pouch (off: the game reloads an empty gun by itself) |
+| `hurt <player> [points]` | that player's soldier loses that much health (never below 1): the hit pulse's test |
 | `set magazine out\|in\|reload` | every client sends a magazine out or in (X held) as its VR mod would (the client Lua's path) |
 
 The VR mod's pose endpoint answers `503` until a headset pose is there (`curl http://127.0.0.1:47290/pose`).
