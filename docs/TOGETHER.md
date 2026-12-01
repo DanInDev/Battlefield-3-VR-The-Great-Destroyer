@@ -117,6 +117,22 @@ switches it off. Checked on the monitor with the test poses; in the headset the 
 
 ## Test bench (no headset needed)
 
+`tools\together-bench.ps1` (issue #16) runs the VR mod in a VU client on our server from the monitor, as BF4-VR's pipe does:
+
+```powershell
+tools\together-bench.ps1 install                 # this build into the test install (%LOCALAPPDATA%\bf3vr-together)
+tools\together-bench.ps1 start                   # server, client with the mod, soldier, deploy (waits for the owner away 30 s)
+tools\together-bench.ps1 set 'streamview 0'      # the game window shows both eyes side by side
+tools\together-bench.ps1 stand                   # VR_Stand ahead, mirroring you (a made-up pose with nobody in the headset)
+tools\together-bench.ps1 shot <file.png>         # the window as it is: both eyes, for a left/right and frame-to-frame look
+tools\together-bench.ps1 log 'FOV|Hands' 20      # the mod's log without the per-second timing lines
+tools\together-bench.ps1 status                  # client, player, gun and pouch, stand-in, the camera and hands lines
+```
+
+`set` writes a line into the mod's live `weapon.txt` (its 180-odd test commands are listed in `src/skin.cpp` near "standin 1");
+`depth` does the same for `depth3d.txt`. `burst` saves frames in a row, but only from the headset's frame loop: it needs SteamVR
+with the headset connected (lying idle is enough). Clicks and a new client window wait until the owner has been away 30 s.
+
 RCON commands of the server mod (`server\vu-server.ps1 rcon bfvr.sync ...`):
 
 | Command | What it does |

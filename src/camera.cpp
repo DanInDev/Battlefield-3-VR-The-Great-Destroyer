@@ -941,6 +941,19 @@ void LogWatch() {
     }
     if (uintptr_t cullView = g_slots[kCullSlot].load())
         camera::SafeRead(cullView + kFovFromTransform, cull, sizeof(cull));
+    // Every 10 s: the render view's and the first-person view's cached projections whole (issue #11: in multiplayer the arms'
+    // projection matched nothing; its shape against the eye's).
+    static ULONGLONG s_projSaid = 0;
+    if (uintptr_t render = g_slots[0].load(); render && GetTickCount64() - s_projSaid > 10000) {
+        s_projSaid = GetTickCount64();
+        float rp[16] = {}, fp[16] = {};
+        const uintptr_t fpView = render - kMainTransform + kFirstPersonView + kViewFromTransform;
+        if (camera::SafeRead(render + kProjectionFromTransform, rp, sizeof(rp)) && camera::SafeRead(fpView + kProjectionFromTransform, fp, sizeof(fp)))
+            Log("Projections: render [%.3f %.3f %.3f %.3f | %.3f %.3f %.3f %.3f | %.3f %.3f %.3f %.3f | %.3f %.3f %.3f %.3f]; first person "
+                "[%.3f %.3f %.3f %.3f | %.3f %.3f %.3f %.3f | %.3f %.3f %.3f %.3f | %.3f %.3f %.3f %.3f]",
+                rp[0], rp[1], rp[2], rp[3], rp[4], rp[5], rp[6], rp[7], rp[8], rp[9], rp[10], rp[11], rp[12], rp[13], rp[14], rp[15], fp[0], fp[1],
+                fp[2], fp[3], fp[4], fp[5], fp[6], fp[7], fp[8], fp[9], fp[10], fp[11], fp[12], fp[13], fp[14], fp[15]);
+    }
     Log("FOV: source %.1f, render view %.1f (its projection %.1f), cull view %.1f, first person %.1f (its "
         "projection %.1f); wanted %.1f degrees; the two eyes built with %.1f",
         source * kDeg, view[0] * kDeg, fromScale(scale), cull[0] * kDeg, firstPerson[0] * kDeg, fromScale(firstScale),

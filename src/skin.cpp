@@ -518,6 +518,8 @@ std::atomic<ULONGLONG> g_bareSeenAt{0};   // when the player's own bare arms wer
 // from the controllers (DrawBareArms).
 std::atomic<bool> g_bareOn{true};
 std::atomic<bool> g_bareRelearn{false};
+std::atomic<bool> g_menuWide{true};  // weapon.txt "menuwide" (MenuWide)
+std::atomic<int> g_fpProbe{0};       // weapon.txt "fpprobe N": near-miss first-person matrices logged (RescaleProjections)
 std::atomic<bool> g_bareRelearnPistol{false};  // weapon.txt "barehands pistol": its hold learned again
 std::atomic<bool> g_bareWrist{true};   // weapon.txt "barewrist 0": the bare forearms whole with their hands
 // The bare arms with a gun in hand (Semper Fidelis's train after the grapple, 2026-11-18: the right fist under the receiver, the left flat and open, the left forearm a
@@ -1401,6 +1403,9 @@ void ReadWeaponSelection() {
     //                        grip with a squeeze, the rockets loaded by hand: rocket.cpp); "launchersteer 0" the left hand on
     //                        the grip doesn't point it; "rockettest 1" a scripted left hand holds a new case, "rockettest 3" on the front grip,
     //                        "rockettest 4" the whole reload, "rockettest 5" the same without rolling the wrist; 0 stops it (they stay on)
+    //   "menuwide 0"         together mode's flat screen left square (on by default: drawn 16:9, the menus whole; window.h SetMenuShape, issue #12)
+    //   "fpprobe 20"         research, read-only: the next 20 projection-shaped matrices the first-person match doesn't take, with their scales
+    //                        (issue #11: how multiplayer's first-person FOV, 55, was told from the world's 48.5)
     //   "fpbatchlog 1"       research, read-only: once a second a line for each kind of first-person batch the game draws (its flags, views, origin,
     //                        camera, meshes) and the draws made with its camera (fpbatch.cpp, docs\research\fp_batches.md); only while the line is
     //                        there: without it the game's camera set isn't hooked at all
@@ -2180,6 +2185,21 @@ void ReadWeaponSelection() {
             int on = 1;
             sscanf_s(he + 7, "%d", &on);
             vr::SetHalfEye(on != 0);
+            line = next;
+            continue;
+        }
+        if (const char* fp = std::strstr(line, "fpprobe")) {
+            int n = 20;
+            sscanf_s(fp + 7, "%d", &n);
+            g_fpProbe = n;
+            line = next;
+            continue;
+        }
+        if (const char* mw = std::strstr(line, "menuwide")) {
+            int on = 1;
+            sscanf_s(mw + 8, "%d", &on);
+            g_menuWide = on != 0;
+            Log("Window: together mode's flat screen %s (weapon.txt menuwide)", on ? "drawn 16:9" : "left square");
             line = next;
             continue;
         }
@@ -3407,6 +3427,33 @@ void RescaleProjections(uint8_t* data, UINT size, UploadKind kind) {
         }
         float column = m[0] * m[0] + m[4] * m[4] + m[8] * m[8];
         float row = m[0] * m[0] + m[1] * m[1] + m[2] * m[2];
+        // weapon.txt "fpprobe 20" (research, issue #11): the next 20 projection-shaped matrices (a w lane of unit length, both
+        // axes 0.3-4) not matched below, with both axes' scales: a first-person view drawn at another FOV or shape than the one
+        // matched is never found. Each upload size and place once.
+        if (g_fpProbe.load(std::memory_order_relaxed) > 0 && !(column > lo && column < hi) && !(row > lo && row < hi)) {
+            const float column1 = m[1] * m[1] + m[5] * m[5] + m[9] * m[9], row1 = m[4] * m[4] + m[5] * m[5] + m[6] * m[6];
+            const bool byColumn = Near(Length3(m[3], m[7], m[11]), 1.0f), byRow = !byColumn && Near(Length3(m[12], m[13], m[14]), 1.0f);
+            const float a0 = std::sqrt(byColumn ? column : row), a1 = std::sqrt(byColumn ? column1 : row1);
+            static std::atomic<uint32_t> s_seen[32];
+            const uint32_t key = (size << 12) ^ (i * 4) ^ (byColumn ? 1u : 2u);
+            // (not a bone's rotation: both axes of unit length, as the 4 KB bone palettes are full of)
+            bool fresh = (byColumn || byRow) && a0 > 0.3f && a0 < 4.0f && a1 > 0.3f && a1 < 4.0f && !(Near(a0, 1.0f) && Near(a1, 1.0f)) &&
+                         SizeBucket(size) != SizeBucket(4096);
+            for (auto& s : s_seen)
+                if (fresh && s.load(std::memory_order_relaxed) == key)
+                    fresh = false;
+            if (fresh && g_fpProbe.fetch_sub(1, std::memory_order_relaxed) > 0) {
+                for (auto& s : s_seen) {
+                    uint32_t empty = 0;
+                    if (s.compare_exchange_strong(empty, key))
+                        break;
+                }
+                Log("FP probe: %u-byte upload at +%u, by %s: axes %.4f and %.4f, as vertical FOVs %.1f and %.1f degrees (matched at %.4f, "
+                    "the wide %.4f)",
+                    size, i * 4, byColumn ? "columns" : "rows", a0, a1, 2.0f * std::atan(1.0f / a0) * 57.29578f, 2.0f * std::atan(1.0f / a1) * 57.29578f,
+                    game, wide);
+            }
+        }
         if (!(column > lo && column < hi) && !(row > lo && row < hi))
             continue;
         bool watch = g_weaponWatch.load(std::memory_order_relaxed);
@@ -11971,6 +12018,10 @@ bool BarePistolLeft(float* hold, float (*fingers)[12]) {
     std::memcpy(hold, g_barePistolLeft, sizeof(g_barePistolLeft));
     std::memcpy(fingers, g_barePistolLeftFingers, sizeof(g_barePistolLeftFingers));
     return true;
+}
+
+bool MenuWide() {
+    return g_menuWide.load();
 }
 
 bool BareWrist() {

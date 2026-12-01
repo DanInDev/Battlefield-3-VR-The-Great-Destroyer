@@ -8,6 +8,7 @@
 #include <string>
 
 #include "log.h"
+#include "togetherpolicy.h"
 
 namespace {
 
@@ -302,6 +303,7 @@ void Load(HMODULE self) {
     s.screenDistance = ReadFloat(L"theater", L"screen_distance", s.screenDistance);
     s.screenWidth = ReadFloat(L"theater", L"screen_width", s.screenWidth);
     s.gameVerticalFovDeg = ReadFloat(L"stereo", L"game_vertical_fov", s.gameVerticalFovDeg);
+    s.togetherFirstPersonFovDeg = ReadFloat(L"together", L"first_person_fov", s.togetherFirstPersonFovDeg);
     s.renderFovDeg = ReadFloat(L"stereo", L"render_fov", s.renderFovDeg);
     s.renderFovLastDeg = ReadFloat(L"stereo", L"render_fov_last", s.renderFovLastDeg);
     s.detailFovDeg = std::clamp(ReadFloat(L"stereo", L"detail_fov", s.detailFovDeg), 0.0f, 150.0f);
@@ -419,6 +421,20 @@ void Load(HMODULE self) {
     }
 
     CameraPointer cull = ReadPointer(L"camera", L"cull_base", L"cull_offsets");
+
+    // Together mode: the campaign's camera pointer (found with Cheat Engine in the campaign) lands on garbage in a VU multiplayer
+    // level, and without the render camera no first-person draw was found (issue #11). The engine's own view block is the same in
+    // both: the GameRenderer [0x02384D78] keeps each frame's views at +0x50 (bf3-vr re/notes/camera.md), the world's first, so the
+    // render camera is there; [together] camera_base / camera_offsets name another. No second render camera, no cull camera there.
+    if (togetherpolicy::Current() == togetherpolicy::Mode::kTogether) {
+        CameraPointer together = ReadPointer(L"together", L"camera_base", L"camera_offsets");
+        if (!together.base)
+            together = {0x1F84D78, {0x50}};
+        cameras.assign(1, together);
+        cull = {};
+        Log("Config: together mode: the render camera at [bf3.exe+%X]+%X (the engine's view block), not [camera]'s (the campaign's)",
+            static_cast<unsigned>(together.base), together.offsets.empty() ? 0u : static_cast<unsigned>(together.offsets[0]));
+    }
 
     God god;
     god.enabled = ReadBool(L"god", L"enabled", true);

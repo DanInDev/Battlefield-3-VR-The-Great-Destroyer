@@ -15,6 +15,9 @@ struct IDXGISwapChain;
 
 namespace skin {
 
+// weapon.txt "menuwide 0/1": together mode's flat screen drawn 16:9 (window.h SetMenuShape; on by default).
+bool MenuWide();
+
 // The bare arms of The Great Destroyer follow the controllers only while this allows it
 // (xr_runtime.cpp: no cutscene picture or scripted turn for a few seconds, the aim found).
 void SetBareHandsAllowed(bool allowed);

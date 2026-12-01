@@ -19,6 +19,12 @@ struct Settings {
     // compositor what each eye image covers.
     float gameVerticalFovDeg = 55.0f;
 
+    // Together mode ([together] first_person_fov): the FOV multiplayer draws the arms and gun at, whatever the world's is: 55, as
+    // the campaign's (the game's own first-person batches say so, weapon.txt fpbatchlog, 2026-12-01; the world was at 48.5 there,
+    // and matched by it nothing was found: issue #11). The mod finds and widens the first-person projections by it; 0: by the
+    // world's, as in the campaign.
+    float togetherFirstPersonFovDeg = 55.0f;
+
     // Field of view the mod makes the game render with, in degrees, top to bottom and across
     // (the window is square); 0 = BF3's own (55 in the campaign, whatever the menu says). While
     // set, the headset image uses it instead of gameVerticalFovDeg (Delete toggles, PgUp/PgDn tune).

@@ -23,6 +23,13 @@ namespace {
 std::atomic<HWND> g_window{nullptr};
 WNDPROC g_originalProc = nullptr;
 std::atomic<bool> g_wide{false};
+// Together mode's flat screen (SetMenuShape): the game told 16:9, so its menus, laid out for a wide screen, aren't cut at the sides.
+std::atomic<bool> g_menuShape{false};
+
+// The height the game draws at for a square of `size`: 16:9 under it while the menu shape is on (even, as the swap chain wants).
+int DrawnHeight(int size) {
+    return g_menuShape.load() && !g_wide.load() ? (size * 9 / 16) & ~1 : size;
+}
 
 // The pointer is kept this far in from the edges of the screen and the window.
 constexpr int kMargin = 16;
@@ -282,9 +289,9 @@ void Apply(HWND w) {
         return;
     const int width = g_wide.load() ? 2 * size : size;
     if (g_fit.load() && g_canTell.load())
-        Fit(w, width, size);
+        Fit(w, width, DrawnHeight(size));
     else
-        Unfit(w, width, size);
+        Unfit(w, width, DrawnHeight(size));
 }
 
 // Windows normally refuses to make a window bigger than the screen; let BF3's grow. Fitted, the game is told its
@@ -442,18 +449,19 @@ void Maintain() {
     KeepPointer();
     LoadFit();
     static ULONGLONG lastCheck = 0;
-    static bool lastWide = false, lastFit = true;
+    static bool lastWide = false, lastFit = true, lastMenu = false;
     static float lastShape = 0.0f;
-    const bool wide = g_wide.load(), fit = g_fit.load();
+    const bool wide = g_wide.load(), fit = g_fit.load(), menu = g_menuShape.load();
     const float shape = g_shape.load();
     ULONGLONG now = GetTickCount64();
     LogFitStats(now);
-    if (now - lastCheck < 2000 && wide == lastWide && fit == lastFit && shape == lastShape)
+    if (now - lastCheck < 2000 && wide == lastWide && fit == lastFit && shape == lastShape && menu == lastMenu)
         return;
     lastCheck = now;
     lastWide = wide;
     lastFit = fit;
     lastShape = shape;
+    lastMenu = menu;
 
     HWND w = g_window.load(std::memory_order_relaxed);
     if (!w || !IsWindow(w)) {
@@ -493,22 +501,28 @@ void Maintain() {
     LONG style = GetWindowLongW(w, GWL_STYLE);
     if (!(style & WS_CAPTION))
         return;
+    const int height = DrawnHeight(size);
     RECT client;
     GetClientRect(w, &client);
-    if (client.right - client.left == width && client.bottom - client.top == size)
+    if (client.right - client.left == width && client.bottom - client.top == height)
         return;
 
-    RECT frame{0, 0, width, size};
+    RECT frame{0, 0, width, height};
     AdjustWindowRectEx(&frame, style, FALSE, GetWindowLongW(w, GWL_EXSTYLE));
     // Asynchronous: this runs on BF3's render thread, and the window belongs to its main thread,
     // which may be waiting on the render thread. A synchronous resize could deadlock them.
     SetWindowPos(w, nullptr, 0, 0, frame.right - frame.left, frame.bottom - frame.top,
                  SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
-    Log("Window: resizing to %dx%d", width, size);
+    Log("Window: resizing to %dx%d", width, height);
 }
 
 void SetWide(bool wide) {
     g_wide = wide;
+}
+
+void SetMenuShape(bool on) {
+    if (g_menuShape.exchange(on) != on)
+        Log("Window: the game told %s (%s)", on ? "16:9" : "square again", on ? "the flat screen's menus, whole" : "the headset's view");
 }
 
 void SetFit(bool on) {

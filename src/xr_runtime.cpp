@@ -1198,7 +1198,19 @@ void PollHotkeys() {
     // The gun and arms are rescaled only while the world really is drawn wide; with the render
     // camera lost the game draws its own FOV, and the gun has to match it.
     bool wide = wideFov > 0.0f && std::fabs(DrawnFov() - wideFov) < 0.035f;
-    skin::SetProjectionFix(wide ? camera::SourceFov() : 0.0f, wideFov);
+    // The campaign draws the arms and gun at the world's FOV (55); multiplayer at 55 still, whatever the world's (48.5 there, and
+    // nothing matched; the engine's first-person view block stays unbuilt in multiplayer, its 70 a constructor's default: issue
+    // #11). Matched by [together] first_person_fov there.
+    float gameFov = camera::SourceFov();
+    if (togetherpolicy::Current() == togetherpolicy::Mode::kTogether && config::Get().togetherFirstPersonFovDeg > 0.0f)
+        gameFov = config::Get().togetherFirstPersonFovDeg * kPi / 180.0f;
+    static float s_saidFov = -1.0f;
+    if (wide && std::fabs(gameFov - s_saidFov) > 0.01f) {
+        s_saidFov = gameFov;
+        Log("First-person FOV: the arms' and gun's matrices matched at %.1f degrees (the world's %.1f), widened to %.1f", gameFov * 57.29578f,
+            camera::SourceFov() * 57.29578f, wideFov * 57.29578f);
+    }
+    skin::SetProjectionFix(wide ? gameFov : 0.0f, wideFov);
     // End: god mode on/off.
     if (KeyPressed(VK_END) && KeyCounts(VK_END, "End", KeyKind::Player))
         god::Toggle();
@@ -3249,6 +3261,9 @@ void OnPresent(IDXGISwapChain* swap) {
                 window::SetGameFullscreen(fullscreen != FALSE);
         }
     }
+    // Together mode's flat screen shows the game's menus: drawn 16:9, whole (issue #12; weapon.txt "menuwide 0": square as before).
+    window::SetMenuShape(togetherpolicy::Current() == togetherpolicy::Mode::kTogether && config::Get().mode == config::Mode::Theater &&
+                         skin::MenuWide());
     window::Maintain();
     fov::Apply();
     god::Apply();

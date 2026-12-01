@@ -17,6 +17,10 @@ void Maintain();
 // Per-eye views (views.cpp): the window twice as wide, so each eye's half is the square size.
 void SetWide(bool wide);
 
+// Together mode's flat screen (menus, deploy, scoreboard): the game drawn 16:9 under the square size, so menus laid out
+// for a wide screen aren't cut at the sides (issue #12). Off: square again for the headset's view.
+void SetMenuShape(bool on);
+
 // The window fitted to the monitor or as big as the game draws (weapon.txt "windowfit 0/1").
 void SetFit(bool on);
 
