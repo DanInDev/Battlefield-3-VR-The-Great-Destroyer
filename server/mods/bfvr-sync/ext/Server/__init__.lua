@@ -182,6 +182,8 @@ local function spawnStand(distance)
 	if soldier == nil then
 		return 'CreateSoldier failed'
 	end
+	-- (as fun-bots sets it for its bots: without it the stand-in took no damage, 12 rounds to the head, issue #9)
+	soldier.maxHealth = 100
 	player:SpawnSoldierAt(soldier, transform, CharacterPoseType.CharacterPoseType_Stand)
 	local gun = UnlockWeaponAndSlot()
 	gun.slot = WeaponSlot.WeaponSlot_0
