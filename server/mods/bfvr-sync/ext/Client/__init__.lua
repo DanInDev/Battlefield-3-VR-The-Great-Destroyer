@@ -139,8 +139,10 @@ end)
 
 local headOnly = { head = true, lean = false, left = false, right = false }
 
--- The customize screen's preview soldier (issue #2): a soldier entity no player owns, staged far below the level (found at
--- y -277 on MP_Subway, 2026-12-01). nil when the screen isn't up.
+-- The customize screen's preview soldier (issue #2): a soldier entity no player owns, on the screen's own stage far below the
+-- world origin: (-10, -277.5, -6.3) on MP_Subway and (-10, -280.8, -6.3) on MP_001 (2026-12-01, issue #3). Recognised by being
+-- more than 100 m down and within 30 m of that spot across, so no soldier on a level's low ground is taken for it. nil when the
+-- screen isn't up.
 local function findPreview()
 	local owned = {}
 	for _, player in pairs(PlayerManager:GetPlayers()) do
@@ -153,7 +155,8 @@ local function findPreview()
 	while entity ~= nil do
 		if not owned[entity.instanceId] then
 			local soldier = SoldierEntity(entity)
-			if soldier ~= nil and soldier.worldTransform.trans.y < -100 then
+			local t = soldier ~= nil and soldier.worldTransform.trans or nil
+			if t ~= nil and t.y < -100 and (t.x + 10) ^ 2 + (t.z + 6.3) ^ 2 < 30 ^ 2 then
 				return soldier
 			end
 		end
