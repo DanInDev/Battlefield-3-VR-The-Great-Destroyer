@@ -9,7 +9,8 @@
 local Q = require('qmath')
 local S = require('skeleton')
 
-local config = { url = 'http://127.0.0.1:47290/pose', send = true, apply = true, head = true, left = true, right = true, lean = true, stress = false, full = 30, fake = nil,
+local config = { url = 'http://127.0.0.1:47290/pose', send = true, apply = true, head = true, left = true, right = true, lean = true, stress = false, full = 30,
+	preview = true, fake = nil,
 	rate = 30, stale = 1000 }
 local bridge = { inFlight = false, nextTry = 0, ok = 0, failed = 0, pose = nil, at = 0, lastText = '-' }
 local relay = { since = 0, sent = 0, received = 0 }
@@ -137,6 +138,42 @@ Events:Subscribe('Engine:Update', function(deltaTime)
 end)
 
 local headOnly = { head = true, lean = false, left = false, right = false }
+
+-- The customize screen's preview soldier (issue #2): a soldier entity no player owns, staged far below the level (found at
+-- y -277 on MP_Subway, 2026-12-01). nil when the screen isn't up.
+local function findPreview()
+	local owned = {}
+	for _, player in pairs(PlayerManager:GetPlayers()) do
+		if player.soldier ~= nil then
+			owned[player.soldier.instanceId] = true
+		end
+	end
+	local iterator = EntityManager:GetIterator('ClientSoldierEntity')
+	local entity = iterator:Next()
+	while entity ~= nil do
+		if not owned[entity.instanceId] then
+			local soldier = SoldierEntity(entity)
+			if soldier ~= nil and soldier.worldTransform.trans.y < -100 then
+				return soldier
+			end
+		end
+		entity = iterator:Next()
+	end
+	return nil
+end
+
+-- The preview faces the player, so it moves as a mirror image does: your right hand is its left, your turn to the left its turn
+-- to its right. Its facing is its transform's (it has no synced aim).
+local previewParts = { head = true, left = true, right = true, lean = true, byTransform = true }
+local mirrorPose = { head = Q.v(0, 0, 0), left = Q.v(0, 0, 0), right = Q.v(0, 0, 0), yaw = 0, pitch = 0, roll = 0 }
+local function mirrored(p)
+	local m = mirrorPose
+	m.head.x, m.head.y, m.head.z = -p.head.x, p.head.y, p.head.z
+	m.left.x, m.left.y, m.left.z = -p.right.x, p.right.y, p.right.z
+	m.right.x, m.right.y, m.right.z = -p.left.x, p.left.y, p.left.z
+	m.yaw, m.pitch, m.roll = -p.yaw, p.pitch, -p.roll
+	return m
+end
 local partNames = { 'head', 'left', 'right' }
 
 -- Seconds, as finely as this Lua has them (os.clock if VU gives it, else the engine's milliseconds).
@@ -212,6 +249,17 @@ Events:Subscribe('UpdateManager:Update', function(deltaTime, pass)
 				table.insert(words, 'stress:' .. posed)
 			end
 		end
+		-- The customize screen's soldier mirrors this player (issue #2): only while there is no soldier of our own (the deploy screen).
+		if config.preview and (me == nil or me.soldier == nil) then
+			local p = ownPose(now)
+			local soldier = p ~= nil and findPreview() or nil
+			if soldier ~= nil then
+				local what = S.apply(soldier, mirrored(p), previewParts)
+				if words ~= nil then
+					table.insert(words, 'preview:' .. what)
+				end
+			end
+		end
 		applied.frames = applied.frames + 1
 		if words ~= nil then
 			applied.last = #words > 0 and table.concat(words, ',') or '-'
@@ -224,6 +272,43 @@ Events:Subscribe('UpdateManager:Update', function(deltaTime, pass)
 	applied.costFrames = (applied.costFrames or 0) + 1
 end)
 
+-- 'set scan on': the report lists every soldier-like entity this client has, and whose soldier each is (issue #2: the customize
+-- screen's preview soldier is one that no player owns).
+local scanWanted = false
+local scanTypes = { 'ClientSoldierEntity', 'ClientCharacterEntity' }
+
+local function scanSoldiers()
+	local owners = {}
+	for _, player in pairs(PlayerManager:GetPlayers()) do
+		if player.soldier ~= nil then
+			owners[player.soldier.instanceId] = player.name
+		end
+	end
+	local parts = {}
+	for _, typeName in ipairs(scanTypes) do
+		local ok, iterator = pcall(function() return EntityManager:GetIterator(typeName) end)
+		local count = 0
+		if ok and iterator ~= nil then
+			local entity = iterator:Next()
+			while entity ~= nil and count < 24 do
+				count = count + 1
+				local where, ragdoll = '?', '?'
+				pcall(function()
+					local t = SpatialEntity(entity).transform.trans
+					where = string.format('%.1f,%.1f,%.1f', t.x, t.y, t.z)
+				end)
+				pcall(function()
+					ragdoll = SoldierEntity(entity).ragdollComponent ~= nil and 'ragdoll' or 'no-ragdoll'
+				end)
+				table.insert(parts, string.format('%s#%d owner=%s at=%s %s', typeName, entity.instanceId, owners[entity.instanceId] or 'NONE', where, ragdoll))
+				entity = iterator:Next()
+			end
+		end
+		table.insert(parts, string.format('%s: %d%s', typeName, count, ok and '' or ' (no iterator)'))
+	end
+	return table.concat(parts, '; ')
+end
+
 NetEvents:Subscribe('bfvr:sync:config', function(key, value)
 	if key == 'fake' then
 		config.fake = (value ~= 'off') and value or nil
@@ -234,6 +319,8 @@ NetEvents:Subscribe('bfvr:sync:config', function(key, value)
 	elseif key == 'check' then
 		S.checking = (value == 'on')
 		S.check = {}
+	elseif key == 'scan' then
+		scanWanted = (value == 'on')
 	elseif config[key] ~= nil or key == 'url' then
 		if value == 'on' or value == 'off' then
 			config[key] = (value == 'on')
@@ -284,6 +371,10 @@ Events:Subscribe('Engine:Update', function(deltaTime)
 	local stand = PlayerManager:GetPlayerByName('VR_Stand')
 	if stand ~= nil and stand.soldier ~= nil then
 		about(stand)
+	end
+	if scanWanted then
+		local ok, text = pcall(scanSoldiers)
+		table.insert(lines, 'scan: ' .. (ok and text or ('error ' .. tostring(text))))
 	end
 	NetEvents:Send('bfvr:sync:report', table.concat(lines, ' || '))
 end)

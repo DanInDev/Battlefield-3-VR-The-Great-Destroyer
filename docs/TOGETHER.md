@@ -97,6 +97,11 @@ as you spawn. On the flat screen the **right controller points the game's cursor
 kit, weapons, DEPLOY. The pointer moves the cursor only while the game's window is in front and the controller moves; F8
 still switches views by hand. (Issue #1; the switch is checked on the monitor, the pointer is waiting for a headset check.)
 
+**The customize screen's soldier mirrors you** (issue #2): on the deploy screen's CUSTOMIZE tab the soldier on the right turns
+its head, leans and moves its hands and rifle as your mirror image (your right hand is its left). It is a soldier entity no
+player owns, staged below the level; the client poses it with your own pose while you have no soldier. `set preview off`
+switches it off. Checked on the monitor with the test poses; in the headset the pose also goes out on the flat screen.
+
 ## Test bench (no headset needed)
 
 RCON commands of the server mod (`server\vu-server.ps1 rcon bfvr.sync ...`):
@@ -110,6 +115,8 @@ RCON commands of the server mod (`server\vu-server.ps1 rcon bfvr.sync ...`):
 | `set stress on` | each client puts its own pose on every soldier in range (the cost of many VR players) |
 | `set fast on\|off`, `set full <m>` | the optimised posing (default on); full detail within that many metres (default 30) |
 | `report`, `stats` | each client's bridge, sends, receives, what it shows and its cost; the server's counts |
+| `set scan on` | the report lists every soldier entity the client has and whose it is (how the customize screen's soldier was found) |
+| `set preview on\|off` | the customize screen's soldier mirroring this player (default on) |
 
 The VR mod's pose endpoint answers `503` until a headset pose is there (`curl http://127.0.0.1:47290/pose`).
 

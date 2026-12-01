@@ -3019,10 +3019,19 @@ void RenderFrame(IDXGISwapChain* swap) {
 
     FrameLayers layers;
     if (frame.shouldRender && g_scWidth && !headless) {
-        if (config::Get().mode == config::Mode::Stereo)
+        if (config::Get().mode == config::Mode::Stereo) {
             BuildStereo(back, desc, locatedFor, layers);
-        else
+        } else {
             BuildTheater(back, desc, layers);
+            // Together mode on the flat screen (the deploy and customize screens): the pose still goes out, for the customize
+            // screen's soldier that mirrors the player (issue #2). The head located here, as BuildStereo locates it for its eyes.
+            if (togetherpolicy::Current() == togetherpolicy::Mode::kTogether && g_viewSpace != XR_NULL_HANDLE) {
+                XrSpaceLocation head{XR_TYPE_SPACE_LOCATION};
+                if (XR_SUCCEEDED(xrLocateSpace(g_viewSpace, g_space, locatedFor, &head)) &&
+                    (head.locationFlags & XR_SPACE_LOCATION_ORIENTATION_VALID_BIT) && (head.locationFlags & XR_SPACE_LOCATION_POSITION_VALID_BIT))
+                    PublishPose(head.pose);
+            }
+        }
     } else if (g_scWidth && config::Get().mode == config::Mode::Stereo && g_stereoTest == kTestDepth) {
         PreviewDepth3D(back, desc);
     } else if (headless) {

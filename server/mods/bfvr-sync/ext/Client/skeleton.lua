@@ -413,10 +413,18 @@ end
 -- positions (2026-12-01: hips 0.9 m and the head 1.49 m above the feet, CameraJoint 0.10 m from the camera). The body frame of a
 -- soldier: up, its aim's flat forward (yaw = atan2(dz, dx) - pi/2, as the game syncs it for every soldier) and left = up x forward
 -- (the soldier transform's own left row, checked).
-local function frameOf(soldier)
-	local yaw = soldier.authoritativeYaw or 0
-	local forward = Q.v(-math.sin(yaw), 0, math.cos(yaw))
+local function frameOf(soldier, byTransform)
 	local up = Q.v(0, 1, 0)
+	local forward
+	if byTransform then
+		-- (a soldier with no synced aim, the customize screen's preview: its transform's forward row, which is the way a soldier
+		-- faces: checked on the player's own, 2026-12-01)
+		local fw = soldier.worldTransform.forward
+		forward = Q.unit(Q.v(fw.x, 0, fw.z))
+	else
+		local yaw = soldier.authoritativeYaw or 0
+		forward = Q.v(-math.sin(yaw), 0, math.cos(yaw))
+	end
 	return { up = up, forward = forward, left = Q.cross(up, forward) }
 end
 
@@ -449,7 +457,7 @@ function S.apply(soldier, pose, parts)
 	if m == nil then
 		return 'no pose'
 	end
-	local f = frameOf(soldier)
+	local f = frameOf(soldier, parts.byTransform)
 	local done = {}
 	if parts.lean ~= false and pose.head ~= nil and leanBody(soldier, ragdoll, m, toWorld(f, Q.v(pose.head.x, 0, pose.head.z))) then
 		table.insert(done, 'lean')
