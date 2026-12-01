@@ -150,6 +150,15 @@ password.
 The basics on every controller; the full tables (Quest, Index, Steam Frame, other controllers, scripted prompts, every gun
 by hand) are in [README-CAMPAIGN.md](README-CAMPAIGN.md#controls).
 
+![Quest 3 controllers in BF3 VR together: what each button and gesture does on a server](docs/img/quest3-controls-together.svg)
+
+### Your body, and what the others see
+
+Reach for a shoulder to draw or put away a gun, for your belly for a magazine. On a server the others see your head, your lean,
+both hands and your gun.
+
+![Your body in BF3 VR together: the reach zones, and what the other players see of you](docs/img/body-together.svg)
+
 | | |
 | --- | --- |
 | Right / left trigger | Fire the gun in that hand (on a charging handle or slide: grab it) |
