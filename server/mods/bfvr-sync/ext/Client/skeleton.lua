@@ -136,9 +136,13 @@ local function animated(soldier, ragdoll, bone)
 end
 
 local function write(soldier, ragdoll, bone, r, t, s)
-	local q = Q.normalize(r)
+	local n = math.sqrt(r.x * r.x + r.y * r.y + r.z * r.z + r.w * r.w)
+	if n < 1e-9 then
+		return
+	end
+	local qx, qy, qz, qw = r.x / n, r.y / n, r.z / n, r.w / n
 	local c0 = clock()
-	ragdoll:SetLocalTransform(bone, QuatTransform(Q.toQuat(q), Vec4(t.x, t.y, t.z, s or 1)))
+	ragdoll:SetLocalTransform(bone, QuatTransform(Quat(qx, qy, qz, qw), Vec4(t.x, t.y, t.z, s or 1)))
 	S.prof.tWrite = S.prof.tWrite + (clock() - c0)
 	S.prof.writes = S.prof.writes + 1
 	local entry = cur ~= nil and cur[bone] or nil
@@ -149,7 +153,7 @@ local function write(soldier, ragdoll, bone, r, t, s)
 			w = { r = Q.identity(), t = Q.v(0, 0, 0) }
 			entry.box = w
 		end
-		w.r.x, w.r.y, w.r.z, w.r.w = q.x, q.y, q.z, q.w
+		w.r.x, w.r.y, w.r.z, w.r.w = qx, qy, qz, qw
 		w.t.x, w.t.y, w.t.z = t.x, t.y, t.z
 		entry.wrote = w
 	end
@@ -250,9 +254,165 @@ function S.model(soldier, ragdoll, bones)
 	return out
 end
 
+-- ---- Fast mode's maths: plain numbers into scratch tables made once (issue #5) ----
+
+local scratch = { q1 = Q.identity(), q2 = Q.identity(), want = Q.identity(), tmp = Q.identity(), prev = Q.identity(), loc = Q.identity(),
+	moved = Q.v(0, 0, 0), turn = Q.identity(), axis = Q.identity() }
+
+-- o = a * b (o must not be a or b)
+local function mulInto(o, a, b)
+	o.x = a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y
+	o.y = a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x
+	o.z = a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w
+	o.w = a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z
+	return o
+end
+
+-- o = conj(a) * b
+local function conjMulInto(o, a, b)
+	local ax, ay, az, aw = -a.x, -a.y, -a.z, a.w
+	o.x = aw * b.x + ax * b.w + ay * b.z - az * b.y
+	o.y = aw * b.y - ax * b.z + ay * b.w + az * b.x
+	o.z = aw * b.z + ax * b.y - ay * b.x + az * b.w
+	o.w = aw * b.w - ax * b.x - ay * b.y - az * b.z
+	return o
+end
+
+local function copyInto(o, a)
+	o.x, o.y, o.z, o.w = a.x, a.y, a.z, a.w
+	return o
+end
+
+-- q v q* for a vector given as numbers
+local function rotate3(q, x, y, z)
+	local tx, ty, tz = 2 * (q.y * z - q.z * y), 2 * (q.z * x - q.x * z), 2 * (q.x * y - q.y * x)
+	return x + q.w * tx + (q.y * tz - q.z * ty), y + q.w * ty + (q.z * tx - q.x * tz), z + q.w * tz + (q.x * ty - q.y * tx)
+end
+
+-- o = the shortest turn taking direction a onto direction b (Q.fromTo's maths)
+local function fromToInto(o, ax, ay, az, bx, by, bz)
+	local la, lb = math.sqrt(ax * ax + ay * ay + az * az), math.sqrt(bx * bx + by * by + bz * bz)
+	if la < 1e-9 or lb < 1e-9 then
+		o.x, o.y, o.z, o.w = 0, 0, 0, 1
+		return o
+	end
+	ax, ay, az, bx, by, bz = ax / la, ay / la, az / la, bx / lb, by / lb, bz / lb
+	local d = ax * bx + ay * by + az * bz
+	if d < -0.999999 then
+		local px, py, pz = 0, -az, ay
+		if px * px + py * py + pz * pz < 1e-6 then
+			px, py, pz = az, 0, -ax
+		end
+		local n = math.sqrt(px * px + py * py + pz * pz)
+		o.x, o.y, o.z, o.w = px / n, py / n, pz / n, 0
+		return o
+	end
+	local x, y, z, w = ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx, 1 + d
+	local n = math.sqrt(x * x + y * y + z * z + w * w)
+	o.x, o.y, o.z, o.w = x / n, y / n, z / n, w / n
+	return o
+end
+
+local function axisAngleInto(o, ax, ay, az, angle)
+	local s = math.sin(angle / 2)
+	o.x, o.y, o.z, o.w = ax * s, ay * s, az * s, math.cos(angle / 2)
+	return o
+end
+
+-- The bones from `top` down to `bottom` (both in), top first: cached per pair.
+local chains = {}
+local function chainOf(top, bottom)
+	local key = top * 1000 + bottom
+	local list = chains[key]
+	if list == nil then
+		list = {}
+		local b = bottom
+		while b ~= nil and b >= 0 do
+			table.insert(list, 1, b)
+			if b == top then
+				break
+			end
+			b = parents[b]
+		end
+		chains[key] = list
+	end
+	return list
+end
+
+-- Fast mode's two-bone IK: arm()'s maths with no tables made per frame. Returns ok and the hand's move (scratch.moved, valid
+-- until the next call).
+local function armFast(soldier, ragdoll, m, ua, fa, h, target)
+	local s, e, hh = m[ua].t, m[fa].t, m[h].t
+	local sex, sey, sez = e.x - s.x, e.y - s.y, e.z - s.z
+	local ehx, ehy, ehz = hh.x - e.x, hh.y - e.y, hh.z - e.z
+	local a = math.sqrt(sex * sex + sey * sey + sez * sez)
+	local b = math.sqrt(ehx * ehx + ehy * ehy + ehz * ehz)
+	if a < 0.01 or b < 0.01 then
+		return false
+	end
+	local tx, ty, tz = target.x - s.x, target.y - s.y, target.z - s.z
+	local d = math.sqrt(tx * tx + ty * ty + tz * tz)
+	local most = (a + b) * 0.999
+	if d > most then
+		local k = most / d
+		tx, ty, tz, d = tx * k, ty * k, tz * k, most
+	end
+	local least = math.abs(a - b) + 0.01
+	if d < least then
+		if d < 1e-9 then
+			tx, ty, tz = 0, -least, 0
+		else
+			local k = least / d
+			tx, ty, tz = tx * k, ty * k, tz * k
+		end
+		d = least
+	end
+	local dx, dy, dz = tx / d, ty / d, tz / d
+	-- the bend's side: the current elbow's offset from the shoulder-hand line
+	local proj = sex * dx + sey * dy + sez * dz
+	local px, py, pz = sex - dx * proj, sey - dy * proj, sez - dz * proj
+	local pl = math.sqrt(px * px + py * py + pz * pz)
+	if pl < 1e-4 then
+		px, py, pz = 0, -1, 0
+	else
+		px, py, pz = px / pl, py / pl, pz / pl
+	end
+	local along = (a * a - b * b + d * d) / (2 * d)
+	local up = math.sqrt(math.max(0, a * a - along * along))
+	local e1x, e1y, e1z = dx * along + px * up, dy * along + py * up, dz * along + pz * up -- the new elbow, from the shoulder
+	local q1 = fromToInto(scratch.q1, sex, sey, sez, e1x, e1y, e1z)
+	local rx, ry, rz = rotate3(q1, ehx, ehy, ehz) -- the forearm carried by q1
+	local q2 = fromToInto(scratch.q2, rx, ry, rz, tx - e1x, ty - e1y, tz - e1z)
+	-- Down the chain from the upper arm: the bones set take their wanted turn, the roll bones between ride on their parent.
+	local prev = copyInto(scratch.prev, m[parents[ua]].r)
+	local want, tmp, loc = scratch.want, scratch.tmp, scratch.loc
+	for _, bone in ipairs(chainOf(ua, h)) do
+		if bone == ua then
+			mulInto(want, q1, m[ua].r)
+		elseif bone == fa then
+			mulInto(tmp, q1, m[fa].r)
+			mulInto(want, q2, tmp)
+		elseif bone == h then
+			copyInto(want, m[h].r) -- the hand keeps its animated turn
+		else
+			mulInto(want, prev, m[bone].loc.r)
+		end
+		if bone == ua or bone == fa or bone == h then
+			write(soldier, ragdoll, bone, conjMulInto(loc, prev, want), m[bone].loc.t, m[bone].loc.s)
+		end
+		copyInto(prev, want)
+	end
+	local moved = scratch.moved
+	moved.x, moved.y, moved.z = s.x + tx - hh.x, s.y + ty - hh.y, s.z + tz - hh.z
+	return true, moved
+end
+
 -- Two-bone IK in model space: upper arm `ua`, forearm `fa`, hand `h`; the hand goes to `target` (model space), its model rotation
 -- kept as animated (the gun keeps pointing where the game aims), the elbow bending in the plane it bends in now.
 local function arm(soldier, ragdoll, m, ua, fa, h, target)
+	if S.fast then
+		return armFast(soldier, ragdoll, m, ua, fa, h, target)
+	end
 	local S0, E0, H0 = m[ua].t, m[fa].t, m[h].t
 	local a, b = Q.length(Q.sub(E0, S0)), Q.length(Q.sub(H0, E0))
 	if a < 0.01 or b < 0.01 then
@@ -484,7 +644,18 @@ function S.apply(soldier, pose, parts)
 			S.check.left.target = target
 		end
 	end
-	if parts.head and pose.yaw ~= nil then
+	if parts.head and pose.yaw ~= nil and S.fast then
+		-- yaw about up, then pitch about left, then roll about forward, on the animated head (no tables made: issue #5)
+		local turn, axis, tmp, loc = scratch.turn, scratch.axis, scratch.tmp, scratch.loc
+		axisAngleInto(turn, f.up.x, f.up.y, f.up.z, pose.yaw)
+		axisAngleInto(axis, f.left.x, f.left.y, f.left.z, -(pose.pitch or 0))
+		mulInto(tmp, turn, axis)
+		axisAngleInto(axis, f.forward.x, f.forward.y, f.forward.z, pose.roll or 0)
+		mulInto(turn, tmp, axis)
+		mulInto(tmp, turn, m[ids.head].r)
+		write(soldier, ragdoll, ids.head, conjMulInto(loc, m[parents[ids.head]].r, tmp), m[ids.head].loc.t, m[ids.head].loc.s)
+		table.insert(done, 'head')
+	elseif parts.head and pose.yaw ~= nil then
 		local turn = Q.mul(Q.axisAngle(f.up.x, f.up.y, f.up.z, pose.yaw), Q.axisAngle(f.left.x, f.left.y, f.left.z, -(pose.pitch or 0)))
 		turn = Q.mul(turn, Q.axisAngle(f.forward.x, f.forward.y, f.forward.z, pose.roll or 0))
 		local headR = Q.mul(turn, m[ids.head].r)

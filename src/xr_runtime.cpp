@@ -1094,11 +1094,12 @@ void PollHotkeys() {
         }
     }
     const bool ctrl = (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;
-    if (KeyPressed(VK_F8) && KeyCounts(VK_F8, "F8", KeyKind::Player)) {
+    const bool viewButton = input::TakeViewToggle();  // (together mode's right B held: input.cpp)
+    if ((KeyPressed(VK_F8) && KeyCounts(VK_F8, "F8", KeyKind::Player)) || viewButton) {
         config::Settings& s = config::Mutable();
         s.mode = s.mode == config::Mode::Stereo ? config::Mode::Theater : config::Mode::Stereo;
         ResetEyes();
-        Log("Mode -> %s", s.mode == config::Mode::Stereo ? "stereo" : "theater");
+        Log("Mode -> %s%s", s.mode == config::Mode::Stereo ? "stereo" : "theater", viewButton ? " (right B held)" : "");
     }
     // F9 or the right stick's click held (input.cpp): recenter. The stick's is taken every frame, F9 or not.
     const bool f9 = KeyPressed(VK_F9) && KeyCounts(VK_F9, "F9", KeyKind::Player);

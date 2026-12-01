@@ -2495,6 +2495,29 @@ bool g_noFireHandTold = false;
 // The game's fire button (g_fire's mapping, m): rightDown as that mapping's own read of the right trigger has it (its hysteresis), leftPull and
 // rightPull how far each trigger is pulled (0-1); whether the button's to be down. Sync's buttons give it the controllers' triggers; FireAlone a
 // film round's, with nobody in the headset.
+// Together mode's view switch: the right B held 0.7 s (its own press is free: "B crouches no more") switches the flat screen and the
+// headset's view, as F8 does, for menus the death switch doesn't catch (the round's end, the scoreboard, VU's own). Once a hold.
+std::atomic<bool> g_viewToggleWanted{false};
+ULONGLONG g_viewButtonSince = 0;
+bool g_viewButtonTaken = false;
+
+void NoteViewButton(bool down) {
+    if (togetherpolicy::Current() != togetherpolicy::Mode::kTogether)
+        return;
+    const ULONGLONG now = GetTickCount64();
+    if (!down) {
+        g_viewButtonSince = 0;
+        g_viewButtonTaken = false;
+        return;
+    }
+    if (!g_viewButtonSince)
+        g_viewButtonSince = now;
+    if (!g_viewButtonTaken && now - g_viewButtonSince >= 700) {
+        g_viewButtonTaken = true;
+        g_viewToggleWanted.store(true, std::memory_order_relaxed);
+    }
+}
+
 bool FireButton(const Mapping& m, bool rightDown, float leftPull, float rightPull) {
     // Together mode's flat screen (the deploy screen after a death: no rifle, no pistol grip): the right trigger is the menu
     // pointer's click (xr_runtime.cpp MenuPointer, issue #1).
@@ -3962,6 +3985,7 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
         // press the game sees, not the stick's key carried on). In a gun's seat neither (Left Ctrl is the seat's: mountgun::Quiet, held up as above).
         bool clutchKey = false;
         if (m.action == &g_crouch) {
+            NoteViewButton(down);  // (B's own press, before the head's crouch decides the key: together mode's view switch)
             clutchKey = !seated && stance::ClutchHeld(g_stanceState);
             const ULONGLONG at = GetTickCount64();
             // (Held on only if the head's own key was down last frame: the mapping's key as last left, m.down, which everything let go lets go too
@@ -4281,6 +4305,10 @@ void SetMoveTurn(float radians) {
 
 bool TakeRecenter() {
     return g_recenterWanted.exchange(false, std::memory_order_relaxed);
+}
+
+bool TakeViewToggle() {
+    return g_viewToggleWanted.exchange(false, std::memory_order_relaxed);
 }
 
 float TakeTurn() {

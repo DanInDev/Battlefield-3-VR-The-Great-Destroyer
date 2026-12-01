@@ -31,8 +31,8 @@ VR player's PC                                   your VU server                 
   transform, so the chain of local transforms gives world positions; the arms are bent by two-bone IK through their roll
   bones, the gun bone (`Wep_Root`, under `Spine2`) moves with the right hand, and the hands keep their animated turn so the
   gun points where the game aims (the VR gun's direction). A lean turns the lower spine first.
-- **Cost.** About 0.44 ms of Lua a frame for each VR player within 30 m (full detail); beyond 30 m only the head turns
-  (~0.05 ms); beyond 80 m, dead or in a vehicle: the game's own pose.
+- **Cost.** About 0.32 ms of Lua a frame for each VR player within 30 m (full detail; was 0.83 before the in-place maths,
+  issue #5); beyond 30 m only the head turns (~0.05 ms); beyond 80 m, dead or in a vehicle: the game's own pose.
 - Players without the VR mod see the VR players too (VU sends them the client script).
 
 ## Host your own server
@@ -94,8 +94,9 @@ Reload with **X held** (the game's own reload): on a server the mod writes no ro
 
 **After a death** the headset shows the flat screen (the death camera, then the deploy screen) and goes back to the VR view
 as you spawn. On the flat screen the **right controller points the game's cursor** and its **trigger clicks**: spawn point,
-kit, weapons, DEPLOY. The pointer moves the cursor only while the game's window is in front and the controller moves; F8
-still switches views by hand. (Issue #1; the switch is checked on the monitor, the pointer is waiting for a headset check.)
+kit, weapons, DEPLOY. The pointer moves the cursor only while the game's window is in front and the controller moves. **The
+right B held 0.7 s** switches the flat screen and the VR view by hand (as F8 does), for any menu the death switch doesn't catch:
+the scoreboard, the round's end, VU's own screens. (Issue #1; the switch is checked on the monitor, the pointer is waiting for a headset check.)
 
 **The customize screen's soldier mirrors you** (issue #2): on the deploy screen's CUSTOMIZE tab the soldier on the right turns
 its head, leans and moves its hands and rifle as your mirror image (your right hand is its left). It is a soldier entity no

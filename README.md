@@ -121,7 +121,9 @@ the **join link** from the host (`vu://join/<server id>/<password>`).
 > there. Pickups by hand and quick-time events are off.
 
 **The deploy screen in VR:** after a death the headset shows a flat screen with the deploy screen; point at it with the right
-controller and click with its trigger (spawn point, kit, weapons, DEPLOY). The VR view comes back as you spawn. On the
+controller and click with its trigger (spawn point, kit, weapons, DEPLOY). The VR view comes back as you spawn. **Hold the
+right B for 0.7 s** to switch between the flat screen and the VR view yourself (any other menu: the scoreboard, the round's
+end). On the
 **CUSTOMIZE** tab the soldier on the right moves as your mirror image: head, lean, hands and rifle.
 
 ## Host your own server
