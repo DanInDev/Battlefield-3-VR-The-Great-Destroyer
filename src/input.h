@@ -230,6 +230,9 @@ float TakeTurn();
 bool TakeRecenter();
 // Together mode: the right B held 0.7 s since the last call: the flat screen and the headset's view switch (as F8).
 bool TakeViewToggle();
+// Together mode: the game's own reload tapped (R, 150 ms) on the next Sync: a magazine pushed home by hand (ammo.cpp), the server
+// refilling the gun as for R (issue #4).
+void TapGameReload();
 // weapon.txt "turnby 30": the view turned that many degrees at once, right positive (to find the
 // sun for the lens flare with nobody in the headset).
 void TurnBy(float degrees);

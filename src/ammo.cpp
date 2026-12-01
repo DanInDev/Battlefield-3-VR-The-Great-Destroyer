@@ -1726,7 +1726,19 @@ void Eject() {
         Log("Magazine: out; %d rounds back to the spare ones, %d left in the chamber", loaded - kept, kept);
 }
 
+// Together mode (a server): the hand's reload ends in the game's own (issue #4). No count is written there (WriteInt); the server
+// refills the gun as for R, with its own reload time.
+static bool TogetherReload(const char* what) {
+    if (togetherpolicy::On(togetherpolicy::Feature::kAmmoByHand))
+        return false;
+    input::TapGameReload();
+    Log("Ammo: %s pushed home by hand on a server: the game's own reload tapped", what);
+    return true;
+}
+
 void Insert() {
+    if (TogetherReload("a magazine"))
+        return;
     uintptr_t firing = Firing();
     int loaded = 0, spare = 0;
     if (!firing || !Read(firing, loaded, spare)) {
@@ -1814,6 +1826,8 @@ bool PistolEject() {
 }
 
 bool PistolInsert() {
+    if (TogetherReload("a pistol magazine"))
+        return false;  // (nothing counted by the mod: the game's own reload is on its way)
     Pistol& p = g_pistol;
     if (!p.firing)
         return false;
@@ -2038,6 +2052,8 @@ bool LauncherGet(int& loaded, int& spare) {
 }
 
 void LauncherInsert() {
+    if (TogetherReload("a rocket"))
+        return;
     const uintptr_t firing = LauncherFiringState();
     int loaded = 0, spare = 0;
     if (!firing || !Read(firing, loaded, spare)) {

@@ -90,7 +90,9 @@ RCON, for example `server\vu-server.ps1 rcon funbots.config.BotsAttackPlayers fa
    link handed to a running client loses its password.
 4. Pick your soldier, deploy. Logs for a report: `injector-together.log` and `bf3vr.log` beside the bat.
 
-Reload with **X held** (the game's own reload): on a server the mod writes no round counts, so a reload by hand is only drawn.
+**Reloading:** by hand as in the campaign: the magazine (pistol magazine, rocket) pushed home taps the game's own reload, and
+the server refills the gun in the game's reload time (the mod writes no round counts on a server). **X held** is the game's own
+reload as before, and at a dropped kit or gun the game's own pickup (HOLD [R]).
 
 **After a death** the headset shows the flat screen (the death camera, then the deploy screen) and goes back to the VR view
 as you spawn. On the flat screen the **right controller points the game's cursor** and its **trigger clicks**: spawn point,

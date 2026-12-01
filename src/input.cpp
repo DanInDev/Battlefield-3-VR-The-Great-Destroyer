@@ -2498,6 +2498,7 @@ bool g_noFireHandTold = false;
 // Together mode's view switch: the right B held 0.7 s (its own press is free: "B crouches no more") switches the flat screen and the
 // headset's view, as F8 does, for menus the death switch doesn't catch (the round's end, the scoreboard, VU's own). Once a hold.
 std::atomic<bool> g_viewToggleWanted{false};
+std::atomic<bool> g_reloadTapWanted{false};  // (TapGameReload: together mode's reload by hand, issue #4)
 ULONGLONG g_viewButtonSince = 0;
 bool g_viewButtonTaken = false;
 
@@ -4066,6 +4067,23 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
                                                       // stick's own, which stance.h keeps itself)
     }
 
+    // Together mode: a magazine (rocket, pistol magazine) pushed home by hand taps the game's own reload (ammo.cpp: no round counts
+    // are written on a server, so the server refills the gun as for R; issue #4). 150 ms, unless X holds R anyway.
+    {
+        static ULONGLONG s_tapUntil = 0;
+        const ULONGLONG nowTap = GetTickCount64();
+        if (g_reloadTapWanted.exchange(false, std::memory_order_relaxed) && !g_rDown) {
+            PressR(true);
+            s_tapUntil = nowTap + 150;
+            Log("Input: the hand's reload: the game's own reload tapped (R), the server refills the gun");
+        }
+        if (s_tapUntil && nowTap >= s_tapUntil) {
+            s_tapUntil = 0;
+            if (!g_xHeld)
+                PressR(false);
+        }
+    }
+
     if (g_selectScan && GetTickCount64() >= g_selectUntil) {
         SendKey(g_selectScan, false);
         g_selectScan = 0;
@@ -4309,6 +4327,10 @@ bool TakeRecenter() {
 
 bool TakeViewToggle() {
     return g_viewToggleWanted.exchange(false, std::memory_order_relaxed);
+}
+
+void TapGameReload() {
+    g_reloadTapWanted.store(true, std::memory_order_relaxed);
 }
 
 float TakeTurn() {
