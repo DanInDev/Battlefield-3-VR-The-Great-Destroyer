@@ -40,4 +40,14 @@ struct Real {
 };
 Real RealPressed();
 
+// The game's rumble on controller 0 as it last handed it to XInput (XInputSetState): its heavy (low) and light (high) motors, 0..1, and how
+// many ms ago (a large number when never). Any thread.
+struct Rumble {
+    float low = 0.0f, high = 0.0f;
+    unsigned long long agoMs = ~0ull;
+};
+Rumble GameRumble();
+// Once a second at most (the log): the game's rumble calls since the last line, and how many had a motor turning.
+void LogRumble();
+
 }

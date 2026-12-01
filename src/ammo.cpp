@@ -400,6 +400,9 @@ const pickrules::OpenBolt* BoltOf(const recoilguns::Row* row) {
 // AN-94's 31, 30 a magazine): a gun taken up from a dead soldier comes part empty, and the most rounds seen in it would be a short magazine. An open
 // bolt's box is its whole count (pickrules::MagazineHolds: the M249's 100, the bridge's 200).
 int Capacity() {
+    // Together mode: the server mod's magazine size (the game's own counts the chambered round: 31 for the M16A4's 30).
+    if (int loaded, spare, capacity; !togetherpolicy::On(togetherpolicy::Feature::kAmmoByHand) && posebridge::ServerAmmo(loaded, spare, capacity))
+        return capacity > 1 ? capacity - 1 : capacity;
     if (skin::RifleInHand() && !skin::HeldGunInHand())
         return kRifleMagazine;
     const recoilguns::Row* row = HeldRow();
@@ -1332,6 +1335,16 @@ void UpdateTube() {
 namespace ammo {
 
 bool Get(int& loaded, int& spare) {
+    // Together mode (a server): the soldier's counts can't be read here (god.cpp); the server mod tells them (posebridge ServerAmmo).
+    // Loaded one more than the gun has: the campaign keeps a hidden round in the game's count, and everything that reads this takes 1
+    // as empty (the bolt locked back, the trigger stopped, the belly's magazine). Spare: the pouch the server keeps for a VR player.
+    if (!togetherpolicy::On(togetherpolicy::Feature::kAmmoByHand)) {
+        int capacity = 0;
+        if (!posebridge::ServerAmmo(loaded, spare, capacity))
+            return false;
+        loaded += 1;
+        return true;
+    }
     uintptr_t firing = Firing();
     return firing && Read(firing, loaded, spare);
 }

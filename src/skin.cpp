@@ -1403,6 +1403,8 @@ void ReadWeaponSelection() {
     //                        grip with a squeeze, the rockets loaded by hand: rocket.cpp); "launchersteer 0" the left hand on
     //                        the grip doesn't point it; "rockettest 1" a scripted left hand holds a new case, "rockettest 3" on the front grip,
     //                        "rockettest 4" the whole reload, "rockettest 5" the same without rolling the wrist; 0 stops it (they stay on)
+    //   "gamerumble 0"       the game's own rumble left out of the controllers (on by default: input.h FeelGame, its heavy motor left, light right)
+    //   "hitpulse 0"         no pulse in both hands for a hit taken (on by default; together mode: the server mod's health watch)
     //   "menuwide 0"         together mode's flat screen left square (on by default: drawn 16:9, the menus whole; window.h SetMenuShape, issue #12)
     //   "fpprobe 20"         research, read-only: the next 20 projection-shaped matrices the first-person match doesn't take, with their scales
     //                        (issue #11: how multiplayer's first-person FOV, 55, was told from the world's 48.5)
@@ -2185,6 +2187,20 @@ void ReadWeaponSelection() {
             int on = 1;
             sscanf_s(he + 7, "%d", &on);
             vr::SetHalfEye(on != 0);
+            line = next;
+            continue;
+        }
+        if (const char* gr = std::strstr(line, "gamerumble")) {
+            int on = 1;
+            sscanf_s(gr + 10, "%d", &on);
+            input::SetGameRumble(on != 0);
+            line = next;
+            continue;
+        }
+        if (const char* hp = std::strstr(line, "hitpulse")) {
+            int on = 1;
+            sscanf_s(hp + 8, "%d", &on);
+            input::SetHitPulse(on != 0);
             line = next;
             continue;
         }

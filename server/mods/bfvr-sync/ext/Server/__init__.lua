@@ -133,7 +133,7 @@ end)
 -- Anything it can't do (off, no gun, its magazine unknown) answers 'tap': the VR mod presses the game's own reload.
 
 local ammo = { on = true, pouch = true, minSwap = 0.8, applied = 0, taps = 0, ignored = 0, last = '-', outAt = {}, pending = {},
-	vrAt = vrAt, pouches = {}, pouchSince = 0 }
+	vrAt = vrAt, pouches = {}, pouchSince = 0, told = {} }
 
 local function firingData(weapon)
 	return WeaponFiringData(weapon.weaponFiring.data).primaryFire
@@ -299,6 +299,23 @@ local function stepPouches()
 		end
 	end
 	ammo.pouches = keep
+	-- Each VR player told their gun in hand's spare rounds (the pouch, or the gun's own count) and its magazine's size when either
+	-- changes: the VR mod's belly gives a magazine only while there are rounds for one (it can't read the server's counts itself).
+	for _, player in pairs(PlayerManager:GetPlayers()) do
+		if isVr(player) then
+			local weapon = gunOf(player)
+			local spare, capacity = -1, -1
+			if weapon ~= nil then
+				spare = spareOf(player, weapon)
+				capacity = capacityOf(weapon) or -1
+			end
+			local told = ammo.told[player.id]
+			if told == nil or told.spare ~= spare or told.capacity ~= capacity then
+				ammo.told[player.id] = { spare = spare, capacity = capacity }
+				NetEvents:SendTo('bfvr:sync:spare', player, spare, capacity)
+			end
+		end
+	end
 end
 
 Events:Subscribe('Engine:Update', function(deltaTime)
@@ -328,6 +345,7 @@ Events:Subscribe('Player:Left', function(player)
 	ammo.outAt[player.id] = nil
 	ammo.vrAt[player.id] = nil
 	ammo.pouches[player.id] = nil
+	ammo.told[player.id] = nil
 end)
 
 -- ---- VR_Stand (test body; docs/VU-LUA.md "Answered 2026-12-01") ----
@@ -491,6 +509,16 @@ RCON:RegisterCommand('bfvr.sync', RemoteCommandFlag.RequiresLogin, function(comm
 			weapon.primaryAmmo, weapon.secondaryAmmo, capacity and tostring(capacity) or ('? ' .. tostring(why)),
 			p and string.format('%d (cap %d)', p.rounds, p.cap) or '-', tostring(isVr(player)), reloadTimeOf(weapon, true),
 			reloadTimeOf(weapon, false), ammo.last) }
+	elseif what == 'hurt' then
+		-- (a bench test of the hit pulse: that player's soldier loses that many points of health, never below 1)
+		local player = args[2] and PlayerManager:GetPlayerByName(args[2]) or nil
+		local points = tonumber(args[3] or '') or 20
+		if player == nil or player.soldier == nil then
+			return { 'InvalidArguments', 'bfvr.sync hurt <living player> [points]' }
+		end
+		local before = player.soldier.health
+		player.soldier.health = math.max(1, before - points)
+		return { 'OK', string.format('%s: health %.1f -> %.1f', player.name, before, player.soldier.health) }
 	elseif what == 'mirror' then
 		mirror = (args[2] ~= nil and args[2] ~= 'off') and args[2] or nil
 		return { 'OK', 'mirror ' .. (mirror or 'off') }
@@ -502,7 +530,7 @@ RCON:RegisterCommand('bfvr.sync', RemoteCommandFlag.RequiresLogin, function(comm
 		NetEvents:Broadcast('bfvr:sync:config', key, value)
 		return { 'OK', string.format('sent %s %s', key, value) }
 	end
-	return { 'InvalidArguments', 'bfvr.sync report|stats|stand|mirror|fake|set|ammo|round' }
+	return { 'InvalidArguments', 'bfvr.sync report|stats|stand|mirror|fake|set|ammo|round|hurt' }
 end)
 
 -- The stand-in keeps the facing it was spawned with (its input's yaw did not turn it, 2026-12-01).

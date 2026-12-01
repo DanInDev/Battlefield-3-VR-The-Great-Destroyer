@@ -87,6 +87,15 @@ bool TrackingOf(int hand, tracking::Record& out);
 // A buzz in that hand's controller (0 left, 1 right): amplitude 0-1, seconds, hertz (0: the runtime's own). Render thread (the session's).
 // Nothing when the haptics weren't bound (a profile that refused them) or the session isn't focused. A new one replaces one still going.
 void Buzz(int side, float amplitude, float seconds, float hertz = 0.0f);
+
+// The game's own rumble (explosions near, a fall, a vehicle) in the controllers: its heavy motor in the left hand, its light one in the right,
+// as BF4-VR does (pad.h GameRumble). Each frame (Sync, the session's); weapon.txt "gamerumble 0" turns it off.
+void FeelGame();
+void SetGameRumble(bool on);
+// A hit taken (together mode: the client Lua's health watch, posebridge GET /hit/<damage>): a pulse in both hands, stronger and longer for
+// more damage. Any thread (the pulse waits for the next frame's Sync). weapon.txt "hitpulse 0" turns it off.
+void HitPulse(float damage);
+void SetHitPulse(bool on);
 // Holsters' draw (hands.cpp): the game's own switch to that slot by its key, held as a pick's (0 key 1, 1 key 2, 5 key 4; ammo::Picked told); false: no key (another
 // slot, bf3 not in front, the grenade launcher's shot under way). Not a pick (LastPickAt stays); Y held's toggle then gives the other gun. Render thread.
 bool SelectSlot(int slot);

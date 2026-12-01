@@ -24,6 +24,10 @@ void NoteMagazine(bool in);
 // reloads as before when the gun's spare rounds are its own (no pouch: a server without it, or its pouch off).
 void NoteReload();
 
+// The gun in hand's counts as the server mod last told them (the client's own loaded count, the server's spare rounds: the VR player's
+// pouch, and the magazine's size): false with none (no gun, not a magazine gun, no server mod asking lately). Any thread.
+bool ServerAmmo(int& loaded, int& spare, int& capacity);
+
 // The client Lua asked for the pose within the last ms milliseconds (the server mod is there to take a magazine's count).
 bool PolledWithin(unsigned ms);
 

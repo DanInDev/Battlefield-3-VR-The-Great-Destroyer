@@ -332,6 +332,30 @@ Events:Subscribe('Level:Loaded', function()
 	tellRound('start')
 end)
 
+-- Hits taken (the VR mod's hit pulse in both hands, BF4-VR's design): this player's own soldier's health watched each frame; a drop of a
+-- point or more is a hit, its size told to the VR mod (GET /hit/<damage>). Regeneration, a new soldier and a death's fall to 0 aren't hits.
+local hits = { last = nil, soldierId = nil, told = 0, lastDamage = 0 }
+
+Events:Subscribe('Engine:Update', function(deltaTime)
+	local me = PlayerManager:GetLocalPlayer()
+	local soldier = me ~= nil and me.soldier or nil
+	if soldier == nil or not soldier.isAlive then
+		hits.last, hits.soldierId = nil, nil
+		return
+	end
+	local health = soldier.health
+	if hits.soldierId ~= soldier.instanceId then
+		hits.last, hits.soldierId = health, soldier.instanceId
+		return
+	end
+	local damage = (hits.last or health) - health
+	hits.last = health
+	if damage >= 1 and health > 0 then
+		hits.told, hits.lastDamage = hits.told + 1, math.floor(damage + 0.5)
+		Net:GetHTTPAsync((string.gsub(config.url, '/pose$', '/hit/' .. hits.lastDamage)), function(response) end)
+	end
+end)
+
 -- The server's answer to a magazine by hand (issue #10). 'tap': it couldn't set the rounds (its reload by hand off, or the gun's
 -- magazine unknown): the VR mod taps the game's own reload. 'set': the rounds it set (the report's; the gun's counts reach this client
 -- by themselves, and a client can't write them: "cannot write to a readonly property", 2026-12-01).
@@ -353,6 +377,33 @@ NetEvents:Subscribe('bfvr:sync:ammo:set', function(kind, primary, secondary)
 	magazines.set = magazines.set + 1
 	magazines.last = string.format('%s %d/%d', kind, primary, secondary)
 end)
+
+-- The gun in hand's counts for the VR mod (it can't read the server's soldier on a server): rounds loaded as this client has them each
+-- frame (its own count, the trigger's), the spare ones and the magazine's size as the server says (its pouch: bfvr:sync:spare), told
+-- on 127.0.0.1 when any changes (GET /ammo/state/<loaded>/<spare>/<capacity>, or /ammo/state/none with no gun). The belly gives a
+-- magazine only while there are rounds for one; an emptied gun's bolt stays back.
+local counts = { spare = -1, capacity = -1, said = nil, told = 0 }
+
+NetEvents:Subscribe('bfvr:sync:spare', function(spare, capacity)
+	counts.spare, counts.capacity = spare, capacity
+end)
+
+Events:Subscribe('Engine:Update', function(deltaTime)
+	-- (only on a change: a client without the VR mod sends 'none' once, and the server tells spare rounds to VR players alone)
+	local ok, weapon = pcall(ownWeapon)
+	local text
+	if ok and weapon ~= nil and counts.capacity > 0 then
+		local spare = counts.spare >= 0 and counts.spare or weapon.secondaryAmmo
+		text = string.format('%d/%d/%d', weapon.primaryAmmo, spare, counts.capacity)
+	else
+		text = 'none'
+	end
+	if text ~= counts.said then
+		counts.said, counts.told = text, counts.told + 1
+		Net:GetHTTPAsync((string.gsub(config.url, '/pose$', '/ammo/state/' .. text)), function(response) end)
+	end
+end)
+
 
 -- 'set scan on': the report lists every soldier-like entity this client has, and whose soldier each is (issue #2: the customize
 -- screen's preview soldier is one that no player owns).
@@ -434,8 +485,9 @@ Events:Subscribe('Engine:Update', function(deltaTime)
 	do
 		local ok, weapon = pcall(ownWeapon)
 		local gun = (ok and weapon ~= nil) and string.format('%s %d/%d', weapon.name, weapon.primaryAmmo, weapon.secondaryAmmo) or '-'
-		table.insert(lines, string.format('magazines: seen out=%s in=%s sent=%d set=%d taps=%d last=%s; own gun here %s', tostring(magazines.outs),
-			tostring(magazines.ins), magazines.sent, magazines.set, magazines.taps, magazines.last, gun))
+		table.insert(lines, string.format('magazines: seen out=%s in=%s sent=%d set=%d taps=%d last=%s; own gun here %s; hits told=%d last=%d; counts %s (told %d)',
+			tostring(magazines.outs), tostring(magazines.ins), magazines.sent, magazines.set, magazines.taps, magazines.last, gun, hits.told,
+			hits.lastDamage, tostring(counts.said), counts.told))
 	end
 	if frames.time > 0 and (applied.costFrames or 0) > 0 then
 		local n, p = applied.costFrames, S.prof

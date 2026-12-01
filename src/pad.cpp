@@ -23,7 +23,15 @@ using GetStateFn = DWORD(WINAPI*)(DWORD, XINPUT_STATE*);
 using GetCapabilitiesFn = DWORD(WINAPI*)(DWORD, DWORD, XINPUT_CAPABILITIES*);
 GetStateFn g_getState = nullptr;
 GetCapabilitiesFn g_getCapabilities = nullptr;
+using SetStateFn = DWORD(WINAPI*)(DWORD, XINPUT_VIBRATION*);
+SetStateFn g_setState = nullptr;
 bool g_tried = false, g_hooked = false;
+
+// The game's rumble for controller 0 (the mod's pad), as it hands it to XInput: its two motors 0..65535, and when (GetTickCount64). BF4-VR
+// learned that the game rumbles only while its window has the keyboard focus (bf-vr re/notes/haptics.md); together mode keeps it in front.
+std::atomic<uint32_t> g_rumble{0};  // low << 16 | high
+std::atomic<ULONGLONG> g_rumbleAt{0};
+std::atomic<unsigned> g_rumbleCalls{0}, g_rumbleOn{0};  // (the log's: calls, and calls with a motor turning)
 
 std::atomic<SHORT> g_x{0}, g_y{0};
 std::atomic<ULONGLONG> g_setAt{0};  // when the mod last set the stick (it lets go if that stops)
@@ -199,6 +207,19 @@ DWORD WINAPI GetState(DWORD index, XINPUT_STATE* state) {
     return ERROR_SUCCESS;
 }
 
+// The game's rumble: kept for controller 0 (input.cpp hands it to the VR controllers), then passed on as it came (a real controller 0
+// still rumbles; with none there XInput says so, and the game doesn't mind).
+DWORD WINAPI SetState(DWORD index, XINPUT_VIBRATION* vibration) {
+    if (index == 0 && vibration) {
+        g_rumble.store(static_cast<uint32_t>(vibration->wLeftMotorSpeed) << 16 | vibration->wRightMotorSpeed, std::memory_order_relaxed);
+        g_rumbleAt.store(GetTickCount64(), std::memory_order_relaxed);
+        g_rumbleCalls.fetch_add(1, std::memory_order_relaxed);
+        if (vibration->wLeftMotorSpeed || vibration->wRightMotorSpeed)
+            g_rumbleOn.fetch_add(1, std::memory_order_relaxed);
+    }
+    return g_setState(index, vibration);
+}
+
 DWORD WINAPI GetCapabilities(DWORD index, DWORD flags, XINPUT_CAPABILITIES* caps) {
     const DWORD result = g_getCapabilities(index, flags, caps);
     if (index != 0 || !caps || result == ERROR_SUCCESS)
@@ -256,12 +277,45 @@ bool Hook() {
     }
     g_realKnown.store(true, std::memory_order_relaxed);
     Log("Pad: XInput hooked");
+    // The game's rumble too (game_rumble: input.cpp), apart: walking never waits for it.
+    void* setState = GetProcAddress(xinput, "XInputSetState");
+    if (setState && MH_CreateHook(setState, reinterpret_cast<void*>(&SetState), reinterpret_cast<void**>(&g_setState)) == MH_OK &&
+        MH_EnableHook(setState) == MH_OK)
+        Log("Pad: the game's rumble read from XInputSetState (controller 0)");
+    else
+        Log("Pad: XInputSetState couldn't be hooked: no game rumble in the controllers");
     return true;
 }
 
 }
 
 namespace pad {
+
+Rumble GameRumble() {
+    Rumble r;
+    const ULONGLONG at = g_rumbleAt.load(std::memory_order_relaxed);
+    if (!at)
+        return r;
+    const uint32_t v = g_rumble.load(std::memory_order_relaxed);
+    r.low = static_cast<float>(v >> 16) / 65535.0f;
+    r.high = static_cast<float>(v & 0xFFFF) / 65535.0f;
+    r.agoMs = GetTickCount64() - at;
+    return r;
+}
+
+void LogRumble() {
+    static ULONGLONG s_last = 0;
+    const ULONGLONG now = GetTickCount64();
+    if (now - s_last < 1000)
+        return;
+    s_last = now;
+    const unsigned calls = g_rumbleCalls.exchange(0, std::memory_order_relaxed), on = g_rumbleOn.exchange(0, std::memory_order_relaxed);
+    static unsigned s_quiet = 0;  // (a line every 30 s while it's all zeros: that it's read at all)
+    if (on || (calls && ++s_quiet % 30 == 1)) {
+        const Rumble r = GameRumble();
+        Log("Pad: the game's rumble: %u calls in the last second, %u with a motor turning (now heavy %.2f, light %.2f)", calls, on, r.low, r.high);
+    }
+}
 
 Real RealPressed() {
     Real r;

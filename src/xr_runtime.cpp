@@ -3023,6 +3023,7 @@ void RenderFrame(IDXGISwapChain* swap) {
     g_frameShownAt = frame.predictedDisplayTime;  // (the head replay's clock)
     PollHeadTest();
     input::Sync(g_session, g_space, locatedFor);
+    input::FeelGame();  // (the game's rumble and the hits taken, in the controllers)
     // The headset not asking for frames, with the stand-in hand on: the frame's work goes on
     // headless (BuildStereo), for testing with nobody in the headset. weapon.txt "forceheadless 1" does
     // the same while it asks (awake on a desk), so a film's head looks where "standin" says.
@@ -3268,6 +3269,7 @@ void OnPresent(IDXGISwapChain* swap) {
     fov::Apply();
     god::Apply();
     bodies::Apply();
+    pad::LogRumble();  // (the game's rumble said once a second, headset or not: the bench sees it)
     pad::KeepGlobalInput();  // (the game's pad read with its window in the background: the stick walks behind another window; a look a second)
     // The game's dropped guns (pickups.h), every frame, headset or not: a swap is told to ammo before ammo meets the new gun.
     pickups::OnFrame();

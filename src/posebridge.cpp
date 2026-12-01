@@ -6,6 +6,7 @@
 
 #include <atomic>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <mutex>
 #include <string>
@@ -24,6 +25,8 @@ std::atomic<bool> g_started{false};
 std::atomic<bool> g_roundOver{false};
 std::atomic<unsigned> g_magOuts{0}, g_magIns{0}, g_reloads{0};
 std::atomic<ULONGLONG> g_polledAt{0};
+// The gun in hand's counts as the client Lua last told them (GET /ammo/state/...): loaded, spare, magazine size; -1 none.
+std::atomic<int> g_srvLoaded{-1}, g_srvSpare{-1}, g_srvCapacity{-1};
 
 void Answer(SOCKET client) {
     // The request's first line is enough (GET /pose, /round/..., /ammo/tap from the Lua): read until the headers end or 1 KB.
@@ -56,6 +59,36 @@ void Answer(SOCKET client) {
         Log("Pose bridge: the server mod hands the magazine back to the game's own reload (R tapped)");
         status = 200;
         body = "tap";
+    } else if (std::strncmp(request, "GET /ammo/state/", 16) == 0) {
+        // The gun in hand's counts (the client's loaded, the server's spare and magazine size), or "none" with no gun.
+        int loaded = -1, spare = -1, capacity = -1;
+        if (std::sscanf(request + 16, "%d/%d/%d", &loaded, &spare, &capacity) != 3 || loaded < 0 || spare < 0 || capacity < 1)
+            loaded = spare = capacity = -1;
+        const bool changed = g_srvSpare.load() != spare || g_srvCapacity.load() != capacity;
+        g_srvLoaded = loaded, g_srvSpare = spare, g_srvCapacity = capacity;
+        static ULONGLONG s_said = 0;
+        if (changed && GetTickCount64() - s_said > 1000) {
+            s_said = GetTickCount64();
+            if (capacity > 0)
+                Log("Pose bridge: the gun's counts from the server mod: %d loaded, %d spare, a magazine holds %d", loaded, spare, capacity);
+            else
+                Log("Pose bridge: no gun's counts from the server mod (no gun in hand, or not a magazine gun)");
+        }
+        status = 200;
+        body = "state";
+    } else if (std::strncmp(request, "GET /hit/", 9) == 0) {
+        // A hit taken, as the client Lua's health watch saw it (its damage in whole points): a pulse in both hands.
+        const int damage = std::atoi(request + 9);
+        if (damage > 0 && damage <= 1000) {
+            input::HitPulse(static_cast<float>(damage));
+            static ULONGLONG s_said = 0;
+            if (GetTickCount64() - s_said > 2000) {
+                s_said = GetTickCount64();
+                Log("Pose bridge: a hit of %d taken (the server mod's health watch): a pulse in both hands", damage);
+            }
+        }
+        status = 200;
+        body = "hit";
     } else if (std::strncmp(request, "GET /pose", 9) == 0) {
         g_polledAt.store(GetTickCount64());
         std::lock_guard<std::mutex> hold(g_lock);
@@ -132,6 +165,13 @@ void NoteMagazine(bool in) {
 
 void NoteReload() {
     ++g_reloads;
+}
+
+bool ServerAmmo(int& loaded, int& spare, int& capacity) {
+    capacity = g_srvCapacity.load();
+    loaded = g_srvLoaded.load();
+    spare = g_srvSpare.load();
+    return capacity > 0 && loaded >= 0 && spare >= 0 && PolledWithin(3000);
 }
 
 bool PolledWithin(unsigned ms) {

@@ -4562,6 +4562,57 @@ bool HandVelocity(int hand, float* linear, float* angular) {
     return true;
 }
 
+std::atomic<bool> g_gameRumbleOn{true}, g_hitPulseOn{true};
+std::atomic<float> g_hitWaiting{0.0f};  // damage taken since the last frame (HitPulse, the bridge's thread)
+
+void SetGameRumble(bool on) {
+    if (g_gameRumbleOn.exchange(on) != on)
+        Log("Controllers: the game's own rumble %s (weapon.txt gamerumble)", on ? "in the controllers" : "left out");
+}
+
+void SetHitPulse(bool on) {
+    if (g_hitPulseOn.exchange(on) != on)
+        Log("Controllers: a pulse for each hit taken %s (weapon.txt hitpulse)", on ? "on" : "off");
+}
+
+void HitPulse(float damage) {
+    if (!g_hitPulseOn.load(std::memory_order_relaxed) || !std::isfinite(damage) || damage <= 0.0f)
+        return;
+    float was = g_hitWaiting.load(std::memory_order_relaxed);
+    while (!g_hitWaiting.compare_exchange_weak(was, std::fmin(was + damage, 200.0f), std::memory_order_relaxed)) {
+    }
+}
+
+void FeelGame() {
+    pad::LogRumble();
+    const ULONGLONG now = GetTickCount64();
+    // A hit: both hands, 0.45 for a graze up to full for 55 damage or more, 0.08 s up to 0.35 s (BF4-VR's hit pulse: 1.0 for 0.31 s at 71).
+    if (const float damage = g_hitWaiting.exchange(0.0f, std::memory_order_relaxed); damage > 0.0f) {
+        const float amplitude = std::fmin(1.0f, 0.45f + damage / 100.0f), seconds = std::fmin(0.35f, 0.08f + damage / 250.0f);
+        Buzz(0, amplitude, seconds);
+        Buzz(1, amplitude, seconds);
+        static ULONGLONG s_said = 0;
+        if (now - s_said > 2000) {
+            s_said = now;
+            Log("Controllers: a hit taken (%.0f damage): both hands %.2f for %.2f s", damage, amplitude, seconds);
+        }
+        return;  // (the hit's pulse not cut short by the rumble's renewal this frame)
+    }
+    if (!g_gameRumbleOn.load(std::memory_order_relaxed))
+        return;
+    // The game's rumble, renewed every 40 ms while a motor turns (each pulse 60 ms, so it runs on smoothly and ends by itself).
+    static ULONGLONG s_sentAt = 0;
+    const pad::Rumble r = pad::GameRumble();
+    if (r.agoMs > 150 || now - s_sentAt < 40)
+        return;
+    if (r.low > 0.02f)
+        Buzz(0, r.low, 0.06f);
+    if (r.high > 0.02f)
+        Buzz(1, r.high, 0.06f);
+    if (r.low > 0.02f || r.high > 0.02f)
+        s_sentAt = now;
+}
+
 void Buzz(int side, float amplitude, float seconds, float hertz) {
     if (side < 0 || side > 1 || !std::isfinite(amplitude) || !std::isfinite(seconds) || amplitude <= 0.0f || seconds <= 0.0f)
         return;
@@ -4864,6 +4915,10 @@ void MagazineTap(bool fromScript) {
         }
         PressR(true);
         g_rUntil = GetTickCount64() + 150;  // the game reads the keys once a frame
+        // A server with the server mod: the VR player's spare rounds are in its pouch, so R finds none; its reload asked for as X held asks
+        // (issue #10). With the spare rounds the gun's own, R reloads and the server leaves it.
+        if (posebridge::PolledWithin(3000))
+            posebridge::NoteReload();
         return;
     }
     if (skin::MagazineOut()) {
