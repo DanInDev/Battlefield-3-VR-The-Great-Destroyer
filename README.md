@@ -50,6 +50,11 @@ Requires your own copy of Battlefield 3 on PC. The mod ships only its own code.
   that would change the game for others (god mode, faster bullets, recoil-data changes, written round counts).
 - **Everyone sees each VR player:** head turn, lean, both arms bent to where the controllers are, the gun in the right hand.
   Players without VR see it too.
+- **Reloading by hand, set by the server:** magazines out and in, the rounds kept in your pouch by the server; an empty gun stays
+  empty until your hand reloads it.
+- **Feel it:** a hit taken buzzes both hands; the game's own rumble (explosions near) goes to the controllers.
+- Menus on a 16:9 flat screen in the headset, pointed at with the right controller; red bands in the picture when the game's
+  window has lost the focus (its keys then go nowhere).
 - One folder and one double-click to join (**`Join BF3 VR.bat`** plus the host's link), one script to host
   (`server\vu-server.ps1`), bots optional.
 
@@ -80,9 +85,10 @@ The full mission list and what to expect: [README-CAMPAIGN.md](README-CAMPAIGN.m
 
 | Together | State (2026-12-01) |
 | --- | --- |
-| The mod in a VU client on your server | Works on the monitor: two eyes in a live round, the together guard, the off-switches |
-| Others seeing your head, hands and gun | Works on the monitor with a test body and made-up poses (hands on target to within a centimetre) |
-| In the headset, and two real VR players at once | **Not tested yet** |
+| The mod in a VU client on your server | Played once in the headset (2026-12-01): picture, head tracking, deploying, the server's reload by X held |
+| Your own hands and gun on a server | Fixed on the monitor after that test (the camera and the first-person FOV); the headset's check is next |
+| Others seeing your head, hands and gun | Seen in the headset on a test body; it jittered there, likely the broken camera, fixed since |
+| Two real VR players at once | **Not tested yet** |
 
 ## Requirements
 

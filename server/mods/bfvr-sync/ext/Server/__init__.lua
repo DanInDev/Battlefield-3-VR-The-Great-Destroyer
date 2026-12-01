@@ -11,7 +11,10 @@
 
 local STAND = 'VR_Stand'
 local reports = {}
-local stats = { seen = 0, passed = 0, refused = 0, clamped = 0 }
+local stats = { seen = 0, passed = 0, refused = 0, clamped = 0, kinds = {} }
+for _, kind in ipairs({ 'head', 'left', 'right', 'yaw', 'pitch', 'roll' }) do
+	stats.kinds[kind] = { n = 0, most = 0 }
+end
 local mirror = nil
 local vrAt = {} -- [player.id] = when their last pose came (ms): a VR player (the pouch, issue #10)
 
@@ -63,6 +66,9 @@ NetEvents:Subscribe('bfvr:sync:pose', function(player, hx, hy, hz, yaw, pitch, r
 		return
 	end
 	-- a head within 0.6 m of the soldier's eye, hands within arm's reach (0.9 m), angles a neck can turn
+	-- (each kind counted with the largest value seen, the limits' tuning: 30% of the first headset test's poses were clamped)
+	local seen = { head = math.sqrt(hx * hx + hy * hy + hz * hz), left = math.sqrt(lx * lx + ly * ly + lz * lz),
+		right = math.sqrt(rx * rx + ry * ry + rz * rz), yaw = math.abs(yaw), pitch = math.abs(pitch), roll = math.abs(roll) }
 	local c1, c2, c3, c4, c5, c6
 	hx, hy, hz, c1 = clampLength(hx, hy, hz, 0.6)
 	lx, ly, lz, c2 = clampLength(lx, ly, lz, 0.9)
@@ -72,6 +78,15 @@ NetEvents:Subscribe('bfvr:sync:pose', function(player, hx, hy, hz, yaw, pitch, r
 	roll, c6 = clampValue(roll, -0.8, 0.8)
 	if c1 or c2 or c3 or c4 or c5 or c6 then
 		stats.clamped = stats.clamped + 1
+	end
+	for kind, hit in pairs({ head = c1, left = c2, right = c3, yaw = c4, pitch = c5, roll = c6 }) do
+		local k = stats.kinds[kind]
+		if hit then
+			k.n = k.n + 1
+		end
+		if seen[kind] > k.most then
+			k.most = seen[kind]
+		end
 	end
 	vrAt[player.id] = SharedUtils:GetTimeMS()
 	flags = finite(flags) and flags or 0
@@ -439,8 +454,12 @@ RCON:RegisterCommand('bfvr.sync', RemoteCommandFlag.RequiresLogin, function(comm
 		end
 		return out
 	elseif what == 'stats' then
-		return { 'OK', string.format('seen=%d passed=%d refused=%d clamped=%d mirror=%s round=%s (overs %d, starts %d)', stats.seen, stats.passed,
-			stats.refused, stats.clamped, mirror or 'off', round.over and 'over' or 'on', round.overs, round.starts) }
+		local k = stats.kinds
+		return { 'OK', string.format('seen=%d passed=%d refused=%d clamped=%d mirror=%s round=%s (overs %d, starts %d); clamped by kind ' ..
+			'(the largest seen): head %d (%.2f m, limit 0.6), left %d (%.2f m, 0.9), right %d (%.2f m, 0.9), yaw %d (%.2f rad, 1.6), ' ..
+			'pitch %d (%.2f, 1.4), roll %d (%.2f, 0.8)', stats.seen, stats.passed, stats.refused, stats.clamped, mirror or 'off',
+			round.over and 'over' or 'on', round.overs, round.starts, k.head.n, k.head.most, k.left.n, k.left.most, k.right.n, k.right.most,
+			k.yaw.n, k.yaw.most, k.pitch.n, k.pitch.most, k.roll.n, k.roll.most) }
 	elseif what == 'stand' then
 		if args[2] == 'status' then
 			local player = PlayerManager:GetPlayerByName(STAND)

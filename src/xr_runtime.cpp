@@ -3176,6 +3176,61 @@ void DrawCursor(ID3D11Texture2D* back, const D3D11_TEXTURE2D_DESC& desc, ID3D11D
     s_rtv->Release();
 }
 
+// Together mode, the game's window not in front (issue #13): red bands at the picture's top and bottom, in the headset's view and the
+// flat screen alike (drawn into the back buffer before the headset's copy), for as long as it lasts. The game takes the mod's key presses
+// (crouch, use, reload) only with its window in front; without a sign, a lost focus looked like the mod not working. A line in the log
+// when it goes and comes back.
+void DrawFocusBands(IDXGISwapChain* swap) {
+    if (togetherpolicy::Current() != togetherpolicy::Mode::kTogether)
+        return;
+    DXGI_SWAP_CHAIN_DESC sd{};
+    if (FAILED(swap->GetDesc(&sd)) || !sd.OutputWindow)
+        return;
+    const bool lost = GetForegroundWindow() != sd.OutputWindow;
+    static bool s_lost = false;
+    if (lost != s_lost) {
+        s_lost = lost;
+        Log("Focus: the game's window %s", lost ? "is not in front: its keys go nowhere (red bands in the picture till it's back)" : "is in front again");
+    }
+    if (!lost)
+        return;
+    ID3D11Texture2D* back = nullptr;
+    if (FAILED(swap->GetBuffer(0, IID_PPV_ARGS(&back))) || !back)
+        return;
+    D3D11_TEXTURE2D_DESC desc{};
+    back->GetDesc(&desc);
+    ID3D11Device* device = nullptr;
+    back->GetDevice(&device);
+    D3D11_RENDER_TARGET_VIEW_DESC rd{};
+    rd.Format = desc.Format == DXGI_FORMAT_R8G8B8A8_TYPELESS      ? DXGI_FORMAT_R8G8B8A8_UNORM
+                : desc.Format == DXGI_FORMAT_B8G8R8A8_TYPELESS    ? DXGI_FORMAT_B8G8R8A8_UNORM
+                : desc.Format == DXGI_FORMAT_R10G10B10A2_TYPELESS ? DXGI_FORMAT_R10G10B10A2_UNORM
+                                                                  : desc.Format;
+    rd.ViewDimension = desc.SampleDesc.Count > 1 ? D3D11_RTV_DIMENSION_TEXTURE2DMS : D3D11_RTV_DIMENSION_TEXTURE2D;
+    ID3D11RenderTargetView* rtv = nullptr;  // (made and let go within the frame: one held across frames broke ResizeBuffers)
+    if (device && SUCCEEDED(device->CreateRenderTargetView(back, &rd, &rtv)) && rtv) {
+        ID3D11DeviceContext* context = nullptr;
+        device->GetImmediateContext(&context);
+        ID3D11DeviceContext1* context1 = nullptr;
+        if (context && SUCCEEDED(context->QueryInterface(__uuidof(ID3D11DeviceContext1), reinterpret_cast<void**>(&context1)))) {
+            // (a twelfth of the height from the middle out to each edge would cover the view; bands a twentieth high, top and bottom,
+            // where each eye's picture is: both halves of a side-by-side one)
+            const LONG band = std::max<LONG>(4, static_cast<LONG>(desc.Height / 20));
+            const LONG w = static_cast<LONG>(desc.Width), h = static_cast<LONG>(desc.Height);
+            const D3D11_RECT bands[2] = {{0, 0, w, band}, {0, h - band, w, h}};
+            const float red[4] = {0.8f, 0.05f, 0.05f, 1.0f};
+            context1->ClearView(rtv, red, bands, 2);
+            context1->Release();
+        }
+        if (context)
+            context->Release();
+        rtv->Release();
+    }
+    if (device)
+        device->Release();
+    back->Release();
+}
+
 // Together mode's menu pointer (issue #1, menupointer.h): on the flat screen (the deploy screen after a death), the right
 // controller's aim puts the game's cursor where it points; its trigger is the left mouse button already (the fire mapping). Only
 // with the game's window in front, and only while the pointer moves (a controller put down leaves the desktop's mouse alone).
@@ -3223,6 +3278,7 @@ void OnPresent(IDXGISwapChain* swap) {
     // Hotkeys and the camera tools work without a headset.
     PollHotkeys();
     MenuPointer(swap);
+    DrawFocusBands(swap);
     // The cursor's crosshair on the flat screen (issue #8), into the back buffer before the headset's copy and the game's Present.
     if (togetherpolicy::Current() == togetherpolicy::Mode::kTogether && config::Get().mode == config::Mode::Theater) {
         DXGI_SWAP_CHAIN_DESC sd{};
