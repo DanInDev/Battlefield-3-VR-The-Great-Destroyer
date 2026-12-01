@@ -31,5 +31,14 @@ Logs for a report: `bf3vr.log` and `injector-together.log` in the together folde
 | Reload, X held | **Works:** the server filled the gun after the reload time (31 with a round chambered, 30 from empty); an emptied gun stayed empty | #10 |
 | Magazine by hand | Not testable: no hands (#11) | #10 |
 
+**After the bench work (f231702), to check at the next headset test:**
+
+| # | Check | What should happen | Issue |
+| --- | --- | --- | --- |
+| 11 | Your own hands and gun | The arms and gun follow the controllers as in the campaign, the gun not stuck in the view | #11 |
+| 12 | The stand-in still, and being shot at | No jitter on the mirrored body; the suppression blur in both eyes | #14 |
+| 13 | The menus | Soldier pick, deploy and customize on a 16:9 screen, nothing cut at the sides; the VR view back on spawn | #12 |
+| 14 | Frame rate | Outdoors with bots (true per-eye views cost about twice Depth 3D's): note whether it stutters | #15 |
+
 **Next session (owner, 2026-12-01): the test bench first** (#16), so these can be seen and fixed without the headset: both eyes on
 the monitor (`depth3d.txt save N`, eye_both.bmp), a mirrored stand-in with a fake pose, headless frames. Then #11, #14, #15, #12, #13.
