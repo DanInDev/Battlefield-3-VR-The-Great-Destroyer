@@ -3116,6 +3116,53 @@ bool ForceHeadless() {
     return g_forceHeadless.load(std::memory_order_relaxed);
 }
 
+HWND g_outputWindow = nullptr;  // the game's window (MenuPointer, each frame): the cursor's crosshair is drawn by it
+
+// Together mode's flat screen: a crosshair at the cursor's place, drawn into the back buffer before it goes to the headset (issue #8:
+// BF3's menus use Windows' hardware cursor, which is never in the picture). D3D11.1 ClearView rectangles: no shaders, no state.
+void DrawCursor(ID3D11Texture2D* back, const D3D11_TEXTURE2D_DESC& desc, ID3D11Device* device) {
+    if (togetherpolicy::Current() != togetherpolicy::Mode::kTogether || !g_outputWindow || !device)
+        return;
+    POINT at{};
+    RECT client{};
+    if (!GetCursorPos(&at) || !ScreenToClient(g_outputWindow, &at) || !GetClientRect(g_outputWindow, &client) || client.right <= 0 ||
+        client.bottom <= 0 || at.x < 0 || at.y < 0 || at.x >= client.right || at.y >= client.bottom)
+        return;
+    // (The view is made and let go within the frame: one held across frames keeps a reference on the back buffer, and the game's
+    // ResizeBuffers then fails: the game stalled at each window resize, 2026-12-01.)
+    static bool s_failed = false;
+    D3D11_RENDER_TARGET_VIEW_DESC rd{};
+    rd.Format = desc.Format == DXGI_FORMAT_R8G8B8A8_TYPELESS      ? DXGI_FORMAT_R8G8B8A8_UNORM
+                : desc.Format == DXGI_FORMAT_B8G8R8A8_TYPELESS    ? DXGI_FORMAT_B8G8R8A8_UNORM
+                : desc.Format == DXGI_FORMAT_R10G10B10A2_TYPELESS ? DXGI_FORMAT_R10G10B10A2_UNORM
+                                                                  : desc.Format;
+    rd.ViewDimension = desc.SampleDesc.Count > 1 ? D3D11_RTV_DIMENSION_TEXTURE2DMS : D3D11_RTV_DIMENSION_TEXTURE2D;
+    ID3D11RenderTargetView* s_rtv = nullptr;
+    if (FAILED(device->CreateRenderTargetView(back, &rd, &s_rtv)) || !s_rtv) {
+        if (!std::exchange(s_failed, true))
+            Log("Menu pointer: the picture takes no crosshair (format %d)", static_cast<int>(desc.Format));
+        return;
+    }
+    ID3D11DeviceContext* context = nullptr;
+    device->GetImmediateContext(&context);
+    ID3D11DeviceContext1* context1 = nullptr;
+    if (context && SUCCEEDED(context->QueryInterface(__uuidof(ID3D11DeviceContext1), reinterpret_cast<void**>(&context1)))) {
+        const LONG x = static_cast<LONG>(static_cast<double>(at.x) * desc.Width / client.right);
+        const LONG y = static_cast<LONG>(static_cast<double>(at.y) * desc.Height / client.bottom);
+        const LONG s = std::max<LONG>(8, static_cast<LONG>(desc.Height / 110));  // the arms' half length
+        const LONG t = std::max<LONG>(1, s / 6);                                  // half the bars' thickness
+        const D3D11_RECT outline[2] = {{x - s - 2, y - t - 2, x + s + 2, y + t + 2}, {x - t - 2, y - s - 2, x + t + 2, y + s + 2}};
+        const D3D11_RECT inner[2] = {{x - s, y - t, x + s, y + t}, {x - t, y - s, x + t, y + s}};
+        const float black[4] = {0, 0, 0, 1}, white[4] = {1, 1, 1, 1};
+        context1->ClearView(s_rtv, black, outline, 2);
+        context1->ClearView(s_rtv, white, inner, 2);
+        context1->Release();
+    }
+    if (context)
+        context->Release();
+    s_rtv->Release();
+}
+
 // Together mode's menu pointer (issue #1, menupointer.h): on the flat screen (the deploy screen after a death), the right
 // controller's aim puts the game's cursor where it points; its trigger is the left mouse button already (the fire mapping). Only
 // with the game's window in front, and only while the pointer moves (a controller put down leaves the desktop's mouse alone).
@@ -3127,7 +3174,10 @@ void MenuPointer(IDXGISwapChain* swap) {
     if (!input::AimPose(aim))
         return;
     DXGI_SWAP_CHAIN_DESC desc{};
-    if (FAILED(swap->GetDesc(&desc)) || !desc.OutputWindow || GetForegroundWindow() != desc.OutputWindow)
+    if (FAILED(swap->GetDesc(&desc)) || !desc.OutputWindow)
+        return;
+    g_outputWindow = desc.OutputWindow;
+    if (GetForegroundWindow() != desc.OutputWindow)
         return;
     const config::Settings& s = config::Get();
     const menupointer::Spot spot =
@@ -3160,6 +3210,25 @@ void OnPresent(IDXGISwapChain* swap) {
     // Hotkeys and the camera tools work without a headset.
     PollHotkeys();
     MenuPointer(swap);
+    // The cursor's crosshair on the flat screen (issue #8), into the back buffer before the headset's copy and the game's Present.
+    if (togetherpolicy::Current() == togetherpolicy::Mode::kTogether && config::Get().mode == config::Mode::Theater) {
+        DXGI_SWAP_CHAIN_DESC sd{};
+        ID3D11Texture2D* buffer = nullptr;
+        if (SUCCEEDED(swap->GetDesc(&sd)) && sd.OutputWindow && SUCCEEDED(swap->GetBuffer(0, IID_PPV_ARGS(&buffer)))) {
+            g_outputWindow = sd.OutputWindow;
+            // (the device from the buffer, never into g_device: other code reads g_device as "a VR session is up", and setting it
+            // without one started the scope view's renderer and stalled the game, 2026-12-01)
+            ID3D11Device* device = nullptr;
+            buffer->GetDevice(&device);
+            D3D11_TEXTURE2D_DESC bd{};
+            buffer->GetDesc(&bd);
+            if (device) {
+                DrawCursor(buffer, bd, device);
+                device->Release();
+            }
+            buffer->Release();
+        }
+    }
     {
         // Per-eye views: two views from BF3, in a window twice as wide (each eye a square half).
         bool perEye = config::Get().mode == config::Mode::Stereo && g_stereoTest == kTestViews;
