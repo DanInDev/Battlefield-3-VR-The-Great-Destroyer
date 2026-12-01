@@ -13,7 +13,7 @@ local Q = require('qmath')
 local S = require('skeleton')
 
 local config = { url = 'http://127.0.0.1:47290/pose', send = true, apply = true, head = true, left = true, right = true, lean = true, stress = false, full = 30,
-	preview = true, fake = nil,
+	preview = true, fake = nil, wrists = true,
 	rate = 30, stale = 1000 }
 local bridge = { inFlight = false, nextTry = 0, ok = 0, failed = 0, pose = nil, at = 0, lastText = '-' }
 local relay = { since = 0, sent = 0, received = 0 }
@@ -67,8 +67,13 @@ local function parse(text)
 			return nil
 		end
 	end
-	return { head = Q.v(n[3], n[4], n[5]), yaw = n[6], pitch = n[7], roll = n[8], left = Q.v(n[9], n[10], n[11]),
+	local pose = { head = Q.v(n[3], n[4], n[5]), yaw = n[6], pitch = n[7], roll = n[8], left = Q.v(n[9], n[10], n[11]),
 		right = Q.v(n[12], n[13], n[14]), flags = n[15] or 0 }
+	-- (flag 4: the wrists' turns follow, in the right aim's frame: the left grip's away from its usual seat, the gun's cant; issue #18)
+	if #n >= 23 and math.floor((n[15] or 0) / 4) % 2 == 1 then
+		pose.turns = { n[16], n[17], n[18], n[19], n[20], n[21], n[22], n[23] }
+	end
+	return pose
 end
 
 -- 1. The local VR mod's pose. One request in flight; none for 2 s after a failure (no VR mod running: a plain VU player).
@@ -103,6 +108,13 @@ local function fakePose(now)
 		leanleft = { 0, 0, 0, Q.v(-0.05, -0.25, 0.55), Q.v(-0.12, -0.2, 0.45), Q.v(0.28, 0, 0) },   -- peeking left, gun up
 		leanright = { 0, 0, 0, Q.v(-0.05, -0.25, 0.55), Q.v(-0.12, -0.2, 0.45), Q.v(-0.28, 0, 0) }, -- peeking right
 	}
+	-- the wrists' turns (issue #18), the hands held out: 'twist' the left hand turned 90 degrees about the aim's x, 'cant' the gun 30
+	local h45, h15 = math.sqrt(0.5), math.sin(math.pi / 12)
+	local turned = { twist = { h45, 0, 0, h45, 0, 0, 0, 1 }, cant = { 0, 0, 0, 1, 0, 0, h15, math.cos(math.pi / 12) } }
+	if turned[config.fake] ~= nil then
+		local r = still.reach
+		return { head = Q.v(0, 0, 0), yaw = 0, pitch = 0, roll = 0, left = r[4], right = r[5], flags = 7, turns = turned[config.fake] }
+	end
 	local s = still[config.fake]
 	if s ~= nil then
 		return { head = s[6] or Q.v(0, 0, 0), yaw = s[1], pitch = s[2], roll = s[3], left = s[4], right = s[5], flags = 0 }
@@ -138,13 +150,22 @@ Events:Subscribe('Client:PostFrameUpdate', function(deltaTime)
 	if p == nil then
 		return
 	end
-	NetEvents:SendUnreliableOrdered('bfvr:sync:pose', p.head.x, p.head.y, p.head.z, p.yaw, p.pitch, p.roll, p.left.x, p.left.y, p.left.z,
-		p.right.x, p.right.y, p.right.z, p.flags or 0)
+	local t = (config.wrists and p.turns) or nil
+	if t ~= nil then
+		NetEvents:SendUnreliableOrdered('bfvr:sync:pose', p.head.x, p.head.y, p.head.z, p.yaw, p.pitch, p.roll, p.left.x, p.left.y, p.left.z,
+			p.right.x, p.right.y, p.right.z, p.flags or 0, t[1], t[2], t[3], t[4], t[5], t[6], t[7], t[8])
+	else
+		NetEvents:SendUnreliableOrdered('bfvr:sync:pose', p.head.x, p.head.y, p.head.z, p.yaw, p.pitch, p.roll, p.left.x, p.left.y, p.left.z,
+			p.right.x, p.right.y, p.right.z, p.flags or 0)
+	end
 	relay.sent = relay.sent + 1
 end)
 
-NetEvents:Subscribe('bfvr:sync:from', function(name, hx, hy, hz, yaw, pitch, roll, lx, ly, lz, rx, ry, rz, flags)
+NetEvents:Subscribe('bfvr:sync:from', function(name, hx, hy, hz, yaw, pitch, roll, lx, ly, lz, rx, ry, rz, flags, a1, a2, a3, a4, b1, b2, b3, b4)
 	local pose = { head = Q.v(hx, hy, hz), yaw = yaw, pitch = pitch, roll = roll, left = Q.v(lx, ly, lz), right = Q.v(rx, ry, rz), flags = flags }
+	if b4 ~= nil then
+		pose.turns = { a1, a2, a3, a4, b1, b2, b3, b4 }
+	end
 	local entry = others[name]
 	if entry == nil then
 		others[name] = { target = pose, shown = pose, at = SharedUtils:GetTimeMS() }
@@ -257,6 +278,27 @@ Events:Subscribe('UpdateManager:Update', function(deltaTime, pass)
 					for _, part in ipairs(partNames) do
 						local a, b = s[part], t[part]
 						a.x, a.y, a.z = lerp(a.x, b.x, k), lerp(a.y, b.y, k), lerp(a.z, b.z, k)
+					end
+					-- the wrists' turns (issue #18): each pair blended toward the newest in one hemisphere and made unit again
+					if t.turns == nil then
+						s.turns = nil
+					else
+						s.turns = s.turns or { t.turns[1], t.turns[2], t.turns[3], t.turns[4], t.turns[5], t.turns[6], t.turns[7], t.turns[8] }
+						for base = 0, 4, 4 do
+							local dot = 0
+							for i = 1, 4 do
+								dot = dot + s.turns[base + i] * t.turns[base + i]
+							end
+							local sign, len = dot < 0 and -1 or 1, 0
+							for i = 1, 4 do
+								s.turns[base + i] = lerp(s.turns[base + i], sign * t.turns[base + i], k)
+								len = len + s.turns[base + i] * s.turns[base + i]
+							end
+							len = math.sqrt(len)
+							for i = 1, 4 do
+								s.turns[base + i] = len > 1e-6 and s.turns[base + i] / len or (i == 4 and 1 or 0)
+							end
+						end
 					end
 					local what = S.apply(soldier, s, partsAt(d))
 					if words ~= nil then

@@ -39,7 +39,56 @@ struct Wire {
     float yaw = 0, pitch = 0, roll = 0;  // the head's, relative to the aim (left, up positive)
     V left, right;                       // the hands from the eyes' middle: x left, y up, z forward
     bool hasLeft = false, hasRight = false;
+    // The wrists' turn (issue #18), each in the right controller's aim frame (OpenXR's: x right, y up, -z forward): the left grip's turn
+    // away from how it sits when the gun is held normally (GripNormal), the gun's cant (Cant). Identity: as the animation has them.
+    Qn leftTurn, rightTurn;
+    bool hasTurns = false;
 };
+
+inline Qn Mul(const Qn& a, const Qn& b) {
+    return {a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y, a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
+            a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w, a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z};
+}
+inline Qn Conj(const Qn& q) { return {-q.x, -q.y, -q.z, q.w}; }
+inline Qn Normal(const Qn& q) {
+    const float n = std::sqrt(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w);
+    return n > 1e-6f ? Qn{q.x / n, q.y / n, q.z / n, q.w / n} : Qn{};
+}
+// The angle of a turn (radians, 0..pi).
+inline float Angle(const Qn& q) { return 2.0f * std::acos(std::fmin(1.0f, std::fabs(Normal(q).w))); }
+
+// The left grip's usual seat on the gun, learned while the gun is held in two hands the usual way (the right on the pistol grip, the
+// left on its front): the average of the grip's turn in the aim frame. Ready after a second and a half of such frames; it keeps learning.
+struct GripNormal {
+    Qn sum{0, 0, 0, 0};
+    unsigned frames = 0;
+    static constexpr unsigned kReady = 90;
+    // A frame held so: rel = conj(aim) * grip.
+    void Add(const Qn& rel) {
+        const float sign = frames && sum.x * rel.x + sum.y * rel.y + sum.z * rel.z + sum.w * rel.w < 0.0f ? -1.0f : 1.0f;  // one hemisphere
+        sum = {sum.x + sign * rel.x, sum.y + sign * rel.y, sum.z + sign * rel.z, sum.w + sign * rel.w};
+        if (frames < 100000)
+            ++frames;
+    }
+    bool Ready() const { return frames >= kReady; }
+    Qn Normal() const { return posewire::Normal(sum); }
+    // The grip's turn away from its usual seat, in the aim frame: rel = turn * normal, so turn = rel * conj(normal).
+    Qn Turn(const Qn& rel) const { return Ready() ? posewire::Normal(Mul(rel, Conj(Normal()))) : Qn{}; }
+};
+
+// The gun's cant: the aim's roll about its own forward against the level frame with the same forward and the room's up, as the turn
+// that takes the level frame to the aim, in the aim frame: about its z (OpenXR's x right, y up, z back). Identity straight up or down.
+inline Qn Cant(const Qn& aim) {
+    const V f = Forward(aim), r = Right(aim);
+    const float n = std::sqrt(f.z * f.z + f.x * f.x);
+    if (n < 1e-3f)
+        return {};
+    const V r0 = {-f.z / n, 0, f.x / n};  // the level right: forward x up
+    const V b0 = {-f.x, -f.y, -f.z};      // back
+    const V u0 = {b0.y * r0.z - b0.z * r0.y, b0.z * r0.x - b0.x * r0.z, b0.x * r0.y - b0.y * r0.x};  // the level up: back x right
+    const float alpha = std::atan2(Dot(r, u0), Dot(r, r0));  // r = cos a r0 + sin a u0: the level frame turned by a about z
+    return {0, 0, std::sin(alpha / 2), std::cos(alpha / 2)};
+}
 
 // The flat forward of a pose (unit, y 0), false when it looks straight up or down.
 inline bool Flat(const Qn& q, V& out) {
@@ -88,12 +137,18 @@ inline bool Make(const Pose& head, const Pose* aim, const Pose* leftHand, const 
 // An untracked hand rests at the side (as an arm hangs): the Lua then bends the arm to there.
 constexpr V kLeftRest = {0.22f, -0.55f, 0.05f}, kRightRest = {-0.22f, -0.55f, 0.05f};
 
-// The line (flags: bit 0 left tracked, bit 1 right tracked). Returns the length written, 0 if it doesn't fit.
+// The line (flags: bit 0 left tracked, bit 1 right tracked, bit 2 the wrists' turns follow: two quaternions x y z w, the left grip's and
+// the gun's cant, issue #18). Returns the length written, 0 if it doesn't fit.
 inline int Format(char* out, size_t size, unsigned seq, unsigned long long ms, const Wire& w) {
     const V l = w.hasLeft ? w.left : kLeftRest, r = w.hasRight ? w.right : kRightRest;
-    const int flags = (w.hasLeft ? 1 : 0) | (w.hasRight ? 2 : 0);
-    const int n = std::snprintf(out, size, "%u %llu %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %d", seq, ms, w.head.x, w.head.y,
-                                w.head.z, w.yaw, w.pitch, w.roll, l.x, l.y, l.z, r.x, r.y, r.z, flags);
+    const int flags = (w.hasLeft ? 1 : 0) | (w.hasRight ? 2 : 0) | (w.hasTurns ? 4 : 0);
+    int n = std::snprintf(out, size, "%u %llu %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %d", seq, ms, w.head.x, w.head.y, w.head.z,
+                          w.yaw, w.pitch, w.roll, l.x, l.y, l.z, r.x, r.y, r.z, flags);
+    if (n > 0 && w.hasTurns && static_cast<size_t>(n) < size) {
+        const Qn a = Normal(w.leftTurn), b = Normal(w.rightTurn);
+        const int more = std::snprintf(out + n, size - n, " %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f", a.x, a.y, a.z, a.w, b.x, b.y, b.z, b.w);
+        n = more > 0 ? n + more : -1;
+    }
     return n > 0 && static_cast<size_t>(n) < size ? n : 0;
 }
 

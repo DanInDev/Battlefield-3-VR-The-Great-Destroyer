@@ -2,6 +2,7 @@
 
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 
 #include "../src/posewire.h"
@@ -24,10 +25,7 @@ constexpr float kPi = 3.14159265f;
 
 posewire::Qn AboutY(float angle) { return {0, std::sin(angle / 2), 0, std::cos(angle / 2)}; }
 posewire::Qn AboutX(float angle) { return {std::sin(angle / 2), 0, 0, std::cos(angle / 2)}; }
-posewire::Qn Mul(const posewire::Qn& a, const posewire::Qn& b) {
-    return {a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y, a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
-            a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w, a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z};
-}
+using posewire::Mul;  // (posewire.h's own since issue #18)
 
 }  // namespace
 
@@ -106,6 +104,43 @@ int main() {
     Check("line: the left hand at rest", std::strstr(again, "0.2200 -0.5500 0.0500") != nullptr);
     char tiny[8];
     Check("line: too small a buffer gives 0", posewire::Format(tiny, sizeof(tiny), 7, 1234, one) == 0);
+
+    // 8  the wrists' turns (issue #18)
+    // the cant: an aim rolled 30 degrees about its own forward gives a 30-degree turn about the aim frame's z; a level aim none,
+    // whatever way it points and however far up or down
+    auto aboutZ = [](float a) { return posewire::Qn{0, 0, std::sin(a / 2), std::cos(a / 2)}; };
+    const posewire::Qn pointed = Mul(AboutY(0.7f), AboutX(0.4f));  // turned left and looking up a little
+    Check("cant: none level", posewire::Angle(posewire::Cant(pointed)) < 1e-3f);
+    const posewire::Qn canted = Mul(pointed, aboutZ(kPi / 6));
+    const posewire::Qn cant = posewire::Cant(canted);
+    Check("cant: 30 degrees", Near(posewire::Angle(cant), kPi / 6));
+    Check("cant: about z", Near(std::fabs(cant.z), std::sin(kPi / 12)) && Near(cant.x, 0) && Near(cant.y, 0));
+    Check("cant: the right sign (the level frame turned by it is the aim)", posewire::Angle(Mul(posewire::Conj(Mul(pointed, cant)), canted)) < 1e-3f);
+    // the left grip: no turn until learned; then none while it sits as learned, and a turn of the grip shows as that turn
+    posewire::GripNormal grip;
+    const posewire::Qn seat = Mul(AboutX(-0.6f), AboutY(0.2f));  // how the left grip sits against the aim when holding the gun
+    Check("grip: nothing before it's learned", posewire::Angle(grip.Turn(seat)) < 1e-6f);
+    for (unsigned i = 0; i < posewire::GripNormal::kReady; ++i)
+        grip.Add(i % 2 ? seat : posewire::Qn{-seat.x, -seat.y, -seat.z, -seat.w});  // (either sign of the same turn)
+    Check("grip: learned", grip.Ready());
+    Check("grip: no turn in its seat", posewire::Angle(grip.Turn(seat)) < 1e-3f);
+    const posewire::Qn twisted = Mul(AboutX(kPi / 2), seat);  // the grip turned 90 degrees more (in the aim frame)
+    Check("grip: a 90-degree turn shows as 90", Near(posewire::Angle(grip.Turn(twisted)), kPi / 2));
+    // the line: 8 more numbers and flag 4 with the turns
+    posewire::Wire turned8 = one;
+    turned8.hasTurns = true;
+    turned8.leftTurn = grip.Turn(twisted);
+    turned8.rightTurn = cant;
+    char line8[320];
+    const int n8 = posewire::Format(line8, sizeof(line8), 8, 99, turned8);
+    int count8 = 0, flags8 = -1, at = 0;
+    for (char* p = std::strtok(line8, " "); p; p = std::strtok(nullptr, " "), ++at) {
+        ++count8;
+        if (at == 14)
+            flags8 = std::atoi(p);
+    }
+    Check("line: 23 numbers with the turns", n8 > 0 && count8 == 23);
+    Check("line: flags 6 (right, turns)", flags8 == 6);
 
     std::printf("posewiretest: %d of %d checks passed\n", g_counted - g_failed, g_counted);
     return g_failed;

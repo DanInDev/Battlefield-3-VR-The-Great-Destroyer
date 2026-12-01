@@ -54,7 +54,32 @@ Events:Subscribe('Player:Left', function(player)
 	reports[player.name] = nil
 end)
 
-NetEvents:Subscribe('bfvr:sync:pose', function(player, hx, hy, hz, yaw, pitch, roll, lx, ly, lz, rx, ry, rz, flags)
+-- The wrists' turns (issue #18), two quaternions after the flags: passed on made unit, or none if any number isn't one (a turn can't
+-- give an advantage: it only turns a hand that is drawn where it is anyway).
+local function unitTurns(t)
+	if t[8] == nil then
+		return nil
+	end
+	for i = 1, 8 do
+		if not finite(t[i]) then
+			return nil
+		end
+	end
+	local out = {}
+	for base = 0, 4, 4 do
+		local len = math.sqrt(t[base + 1] ^ 2 + t[base + 2] ^ 2 + t[base + 3] ^ 2 + t[base + 4] ^ 2)
+		if len < 1e-3 then
+			return nil
+		end
+		for i = 1, 4 do
+			out[base + i] = t[base + i] / len
+		end
+	end
+	return out
+end
+
+NetEvents:Subscribe('bfvr:sync:pose', function(player, hx, hy, hz, yaw, pitch, roll, lx, ly, lz, rx, ry, rz, flags, a1, a2, a3, a4, b1, b2, b3, b4)
+	local turns = unitTurns({ a1, a2, a3, a4, b1, b2, b3, b4 })
 	stats.seen = stats.seen + 1
 	for _, v in ipairs({ hx, hy, hz, yaw, pitch, roll, lx, ly, lz, rx, ry, rz }) do
 		if not finite(v) then
@@ -92,12 +117,20 @@ NetEvents:Subscribe('bfvr:sync:pose', function(player, hx, hy, hz, yaw, pitch, r
 	vrAt[player.id] = SharedUtils:GetTimeMS()
 	flags = finite(flags) and flags or 0
 	local mirrored = mirror ~= nil and player.name == mirror
+	local function send(to, name)
+		if turns ~= nil then
+			NetEvents:SendUnreliableOrderedTo('bfvr:sync:from', to, name, hx, hy, hz, yaw, pitch, roll, lx, ly, lz, rx, ry, rz, flags, turns[1], turns[2],
+				turns[3], turns[4], turns[5], turns[6], turns[7], turns[8])
+		else
+			NetEvents:SendUnreliableOrderedTo('bfvr:sync:from', to, name, hx, hy, hz, yaw, pitch, roll, lx, ly, lz, rx, ry, rz, flags)
+		end
+	end
 	for _, other in pairs(PlayerManager:GetPlayers()) do
 		if other.id ~= player.id then
-			NetEvents:SendUnreliableOrderedTo('bfvr:sync:from', other, player.name, hx, hy, hz, yaw, pitch, roll, lx, ly, lz, rx, ry, rz, flags)
+			send(other, player.name)
 		end
 		if mirrored then
-			NetEvents:SendUnreliableOrderedTo('bfvr:sync:from', other, STAND, hx, hy, hz, yaw, pitch, roll, lx, ly, lz, rx, ry, rz, flags)
+			send(other, STAND)
 		end
 	end
 	stats.passed = stats.passed + 1

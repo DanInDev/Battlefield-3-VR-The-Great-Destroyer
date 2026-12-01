@@ -341,7 +341,7 @@ end
 
 -- Fast mode's two-bone IK: arm()'s maths with no tables made per frame. Returns ok and the hand's move (scratch.moved, valid
 -- until the next call).
-local function armFast(soldier, ragdoll, m, ua, fa, h, target)
+local function armFast(soldier, ragdoll, m, ua, fa, h, target, turn)
 	local s, e, hh = m[ua].t, m[fa].t, m[h].t
 	local sex, sey, sez = e.x - s.x, e.y - s.y, e.z - s.z
 	local ehx, ehy, ehz = hh.x - e.x, hh.y - e.y, hh.z - e.z
@@ -393,7 +393,11 @@ local function armFast(soldier, ragdoll, m, ua, fa, h, target)
 			mulInto(tmp, q1, m[fa].r)
 			mulInto(want, q2, tmp)
 		elseif bone == h then
-			copyInto(want, m[h].r) -- the hand keeps its animated turn
+			if turn ~= nil then
+				mulInto(want, turn, m[h].r) -- the hand's animated turn, turned as the VR player's wrist is (issue #18)
+			else
+				copyInto(want, m[h].r) -- the hand keeps its animated turn
+			end
 		else
 			mulInto(want, prev, m[bone].loc.r)
 		end
@@ -409,9 +413,9 @@ end
 
 -- Two-bone IK in model space: upper arm `ua`, forearm `fa`, hand `h`; the hand goes to `target` (model space), its model rotation
 -- kept as animated (the gun keeps pointing where the game aims), the elbow bending in the plane it bends in now.
-local function arm(soldier, ragdoll, m, ua, fa, h, target)
+local function arm(soldier, ragdoll, m, ua, fa, h, target, turn)
 	if S.fast then
-		return armFast(soldier, ragdoll, m, ua, fa, h, target)
+		return armFast(soldier, ragdoll, m, ua, fa, h, target, turn)
 	end
 	local S0, E0, H0 = m[ua].t, m[fa].t, m[h].t
 	local a, b = Q.length(Q.sub(E0, S0)), Q.length(Q.sub(H0, E0))
@@ -445,7 +449,7 @@ local function arm(soldier, ragdoll, m, ua, fa, h, target)
 	-- forearm: carried by q1, then turned so the hand is at T1
 	local handAfter = Q.add(E1, Q.rotate(q1, Q.sub(H0, E0)))
 	local q2 = Q.fromTo(Q.sub(handAfter, E1), Q.sub(T1, E1))
-	local wanted = { [ua] = Q.mul(q1, m[ua].r), [fa] = Q.mul(q2, Q.mul(q1, m[fa].r)), [h] = m[h].r } -- the hand keeps its animated turn
+	local wanted = { [ua] = Q.mul(q1, m[ua].r), [fa] = Q.mul(q2, Q.mul(q1, m[fa].r)), [h] = turn ~= nil and Q.mul(turn, m[h].r) or m[h].r } -- the hand keeps its animated turn (or turned: issue #18)
 	-- New model rotations along the chain: a bone we set takes its wanted one, the roll bones between (RightArmRoll, RightForeArmRoll)
 	-- ride on their parent with their own animated local turn.
 	local newR = {}
@@ -554,7 +558,7 @@ local function leanBody(soldier, ragdoll, m, offset)
 end
 
 -- The gun bone moved with the right hand (when it doesn't hang below it): its world turn kept, its place moved as far as the hand.
-local function carryGun(soldier, ragdoll, m, moved)
+local function carryGun(soldier, ragdoll, m, moved, turn)
 	local gun, hand = S.ids.weapon, S.ids.righthand
 	if m[gun] == nil or below(gun, hand) then
 		return false
@@ -565,7 +569,14 @@ local function carryGun(soldier, ragdoll, m, moved)
 	end
 	local pR, pT = m[parent].r, m[parent].t
 	local t = Q.add(m[gun].t, moved)
-	write(soldier, ragdoll, gun, Q.mul(Q.conj(pR), m[gun].r), Q.rotate(Q.conj(pR), Q.sub(t, pT)), m[gun].loc.s)
+	local r = m[gun].r
+	if turn ~= nil then
+		-- (turned with the right hand about where the hand now is: the gun's cant, issue #18)
+		local handAt = Q.add(m[hand].t, moved)
+		t = Q.add(handAt, Q.rotate(turn, Q.sub(m[gun].t, m[hand].t)))
+		r = Q.mul(turn, r)
+	end
+	write(soldier, ragdoll, gun, Q.mul(Q.conj(pR), r), Q.rotate(Q.conj(pR), Q.sub(t, pT)), m[gun].loc.s)
 	return true
 end
 
@@ -593,6 +604,21 @@ local function toWorld(f, v)
 	return Q.add(Q.add(Q.scale(f.left, v.x), Q.scale(f.up, v.y)), Q.scale(f.forward, v.z))
 end
 
+-- A wrist's turn as the VR mod sends it (in the right controller's aim frame, OpenXR's: x right, y up, z back) as a turn in the world,
+-- through the animated gun's own frame (Wep_Root: x left, y up, z forward, measured 2026-12-01): the aim frame is the gun's turned half
+-- round about up, which flips the turn's x and z. nil for none, or a turn of less than a degree.
+local function turnInWorld(m, x, y, z, w)
+	if x == nil or m[S.ids.weapon] == nil then
+		return nil
+	end
+	local local_ = Q.normalize(Q.new(-x, y, -z, w))
+	if 2 * math.acos(math.min(1, math.abs(local_.w))) < 0.0175 then
+		return nil
+	end
+	local g = m[S.ids.weapon].r
+	return Q.normalize(Q.mul(Q.mul(g, local_), Q.conj(g)))
+end
+
 -- Puts a VR pose on the soldier: { yaw, pitch, roll (relative to the aim), left = vec, right = vec (relative to the eye) }.
 -- parts: { head = bool, left = bool, right = bool }. Returns a short word on what was done.
 function S.apply(soldier, pose, parts)
@@ -612,6 +638,7 @@ function S.apply(soldier, pose, parts)
 	end
 	if parts.left then
 		table.insert(need, ids.lefthand)
+		table.insert(need, ids.weapon) -- (the left wrist's turn goes through the gun's frame: issue #18)
 	end
 	local m = S.model(soldier, ragdoll, need)
 	if m == nil then
@@ -629,17 +656,19 @@ function S.apply(soldier, pose, parts)
 	end
 	if parts.right and pose.right ~= nil then
 		local target = Q.add(eye, toWorld(f, pose.right))
-		local ok, moved = arm(soldier, ragdoll, m, ids.rightarm, ids.rightforearm, ids.righthand, target)
+		local turn = parts.wrists ~= false and pose.turns ~= nil and turnInWorld(m, pose.turns[5], pose.turns[6], pose.turns[7], pose.turns[8]) or nil
+		local ok, moved = arm(soldier, ragdoll, m, ids.rightarm, ids.rightforearm, ids.righthand, target, turn)
 		if ok then
-			table.insert(done, carryGun(soldier, ragdoll, m, moved) and 'right+gun' or 'right')
+			table.insert(done, carryGun(soldier, ragdoll, m, moved, turn) and (turn and 'right+gun+cant' or 'right+gun') or 'right')
 			S.check.right = S.check.right or {}
 			S.check.right.target = target
 		end
 	end
 	if parts.left and pose.left ~= nil then
 		local target = Q.add(eye, toWorld(f, pose.left))
-		if arm(soldier, ragdoll, m, ids.leftarm, ids.leftforearm, ids.lefthand, target) then
-			table.insert(done, 'left')
+		local turn = parts.wrists ~= false and pose.turns ~= nil and turnInWorld(m, pose.turns[1], pose.turns[2], pose.turns[3], pose.turns[4]) or nil
+		if arm(soldier, ragdoll, m, ids.leftarm, ids.leftforearm, ids.lefthand, target, turn) then
+			table.insert(done, turn and 'left+turn' or 'left')
 			S.check.left = S.check.left or {}
 			S.check.left.target = target
 		end

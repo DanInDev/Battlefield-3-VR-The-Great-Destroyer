@@ -712,7 +712,8 @@ void PublishPose(const XrPosef& head) {
     XrPosef aimPose, hand[2];
     const bool aim = input::AimPose(aimPose);
     const bool tracked[2] = {input::HandPose(0, hand[0]), input::HandPose(1, hand[1])};
-    if (aim && tracked[0] && tracked[1] && hands::TwoHands() && hands::GripHand() == 1)
+    const bool usualHold = aim && tracked[0] && tracked[1] && hands::TwoHands() && hands::GripHand() == 1;
+    if (usualHold)
         RecordGripTurns(aimPose, hand[0], hand[1]);
     const posewire::Pose h = of(head), a = of(aimPose), l = of(hand[0]), r = of(hand[1]);
     float room[3] = {};
@@ -721,6 +722,20 @@ void PublishPose(const XrPosef& head) {
     posewire::Wire wire;
     if (!posewire::Make(h, aim ? &a : nullptr, tracked[0] ? &l : nullptr, tracked[1] ? &r : nullptr, wire, leaning ? &lean : nullptr))
         return;
+    // The wrists' turns (issue #18): the left grip against its usual seat on the gun, learned while the gun is held the usual way (none
+    // until then, and none for a hand not tracked: the animation's hand); the gun's cant from the right controller's aim.
+    static posewire::GripNormal s_leftSeat;
+    if (aim) {
+        const posewire::Qn leftRel = posewire::Normal(posewire::Mul(posewire::Conj(a.q), l.q));
+        if (usualHold)
+            s_leftSeat.Add(leftRel);
+        wire.hasTurns = true;
+        wire.leftTurn = tracked[0] ? s_leftSeat.Turn(leftRel) : posewire::Qn{};
+        wire.rightTurn = posewire::Cant(a.q);
+        static bool s_said = false;
+        if (s_leftSeat.Ready() && !std::exchange(s_said, true))
+            Log("Pose: the left grip's usual seat on the gun learned (%u frames held the usual way): its turn away from it goes to the others", s_leftSeat.frames);
+    }
     static unsigned seq = 0;
     char line[256];
     if (const int n = posewire::Format(line, sizeof(line), ++seq, GetTickCount64(), wire))
