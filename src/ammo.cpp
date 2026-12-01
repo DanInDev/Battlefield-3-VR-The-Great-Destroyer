@@ -174,6 +174,10 @@ std::atomic<unsigned> g_countWrites{0};
 bool WriteInt(uintptr_t address, int value) {
     if (TakeOpenNow())
         return false;
+    // Every round count the mod writes goes through here: never on a server (a count the server doesn't know is rounds out of nothing;
+    // the game's own reload, X held, works there as in the game). The reads that find the guns are off there already (god.cpp).
+    if (!togetherpolicy::On(togetherpolicy::Feature::kAmmoByHand))
+        return false;
     g_countWrites.fetch_add(1, std::memory_order_relaxed);
     __try {
         *reinterpret_cast<int*>(address) = value;
