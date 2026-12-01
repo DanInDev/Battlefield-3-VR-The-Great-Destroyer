@@ -117,8 +117,10 @@ the **join link** from the host (`vu://join/<server id>/<password>`).
 4. **Pick your soldier and deploy.** The others see your head, hands and gun; you see theirs.
 
 > [!NOTE]
-> On a server the mod writes no ammo counts: a magazine pushed home by hand **taps the game's own reload**, and the server
-> refills the gun (X held works too). Pick up a dropped kit with **X held** (the game's HOLD [R]); taking guns by reaching for
+> On a server your hands reload and the server sets the rounds: a magazine out puts its rounds back in your pouch, one pushed
+> home fills the gun at once (never fuller than the game's own reload), and an empty gun stays empty until you reload it (the
+> server keeps your spare rounds while you play in VR, so the game never reloads by itself). X held reloads after the gun's
+> own reload time. Pick up a dropped kit with **X held** (the game's HOLD [R]); taking guns by reaching for
 > them and quick-time events are off.
 
 **The deploy screen in VR:** after a death the headset shows a flat screen with the deploy screen; point at it with the right

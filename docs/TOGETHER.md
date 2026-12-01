@@ -90,9 +90,19 @@ RCON, for example `server\vu-server.ps1 rcon funbots.config.BotsAttackPlayers fa
    link handed to a running client loses its password.
 4. Pick your soldier, deploy. Logs for a report: `injector-together.log` and `bf3vr.log` beside the bat.
 
-**Reloading:** by hand as in the campaign: the magazine (pistol magazine, rocket) pushed home taps the game's own reload, and
-the server refills the gun in the game's reload time (the mod writes no round counts on a server). **X held** is the game's own
-reload as before, and at a dropped kit or gun the game's own pickup (HOLD [R]).
+**Reloading** is done by your hands and set by the server (issue #10). The mod writes no round counts on a server; it tells the
+server mod, which sets them on your soldier:
+
+- **Magazine out** (X tapped, pulled, or knocked out by a fresh one): its rounds go back to your pouch, the chambered one stays.
+- **Magazine in** (pushed home): the gun fills at once, as full as the game's own reload fills it (31 with a round chambered on
+  the M16A4, 30 from empty), never more. An "in" sooner than 0.8 s after the "out" waits till then.
+- **The pouch:** while you play in VR the server keeps your spare rounds (the game's count shows 0 spare). With none in the gun,
+  the game never reloads by itself when the magazine runs dry: an empty gun stays empty until your hand reloads it. Ammo boxes
+  and kits fill the pouch, up to what the gun came with. Take the headset off (no poses for 5 s) and the rounds go back into
+  the gun's own count.
+- **X held** reloads from the pouch after the gun's own reload time (read from its data: 1.8 s with rounds left, 2.4 s from
+  empty on the M16A4). At a dropped kit or gun it is the game's own pickup (HOLD [R]).
+- Without the server mod, or with `ammo off` on the server, a magazine pushed home taps the game's own reload (R) instead.
 
 **After a death** the headset shows the flat screen (the death camera, then the deploy screen) and goes back to the VR view
 as you spawn. On the flat screen the **right controller points the game's cursor** and its **trigger clicks**: spawn point,
@@ -120,6 +130,11 @@ RCON commands of the server mod (`server\vu-server.ps1 rcon bfvr.sync ...`):
 | `report`, `stats` | each client's bridge, sends, receives, what it shows and its cost; the server's counts |
 | `set scan on` | the report lists every soldier entity the client has and whose it is (how the customize screen's soldier was found) |
 | `set preview on\|off` | the customize screen's soldier mirroring this player (default on) |
+| `ammo` | the reload by hand: on or off, the pouch on or off, counts and the last thing it did |
+| `ammo <player>` | that player's gun as the server has it: loaded/spare, magazine size, pouch, VR or not, the reload times |
+| `ammo <player> out\|in\|reload` | a magazine out or in, or X held, for that player, as their VR mod would send it |
+| `ammo on\|off`, `ammo pouch on\|off` | the server's reload by hand (off: the game's own reload), the VR players' pouch (off: the game reloads an empty gun by itself) |
+| `set magazine out\|in\|reload` | every client sends a magazine out or in (X held) as its VR mod would (the client Lua's path) |
 
 The VR mod's pose endpoint answers `503` until a headset pose is there (`curl http://127.0.0.1:47290/pose`).
 

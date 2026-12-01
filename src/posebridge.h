@@ -15,6 +15,18 @@ void Publish(const char* line, int length);
 // Requests answered so far (the log's line).
 unsigned Served();
 
+// A magazine (a pistol's, a rocket) taken out or pushed home by hand, for the server mod to set the gun's rounds on the server's
+// soldier (issue #10: the reload by hand, done by the server). Counted; each GET /pose answers the counts on a second line
+// "ammo <outs> <ins> <reloads>", the Lua sends each new one to the server. GET /ammo/tap (the server couldn't) taps the game's own reload.
+void NoteMagazine(bool in);
+
+// X held (the game's own reload): the server reloads from the VR player's pouch after the gun's reload time; R is held as well, which
+// reloads as before when the gun's spare rounds are its own (no pouch: a server without it, or its pouch off).
+void NoteReload();
+
+// The client Lua asked for the pose within the last ms milliseconds (the server mod is there to take a magazine's count).
+bool PolledWithin(unsigned ms);
+
 // The round is over, as the server mod last said (GET /round/over, /round/start; issue #7): the flat screen till the next one.
 bool RoundOver();
 

@@ -24,6 +24,7 @@
 #include "pickups.h"
 #include "pickrules.h"
 #include "pistolammo.h"
+#include "posebridge.h"
 #include "shotgunammo.h"
 #include "recoilguns.h"
 #include "recoilrun.h"
@@ -1711,6 +1712,8 @@ void Update() {
 }
 
 void Eject() {
+    if (TogetherMagazine(false, "a magazine"))
+        return;
     uintptr_t firing = Firing();
     int loaded = 0, spare = 0;
     if (!firing || !Read(firing, loaded, spare)) {
@@ -1726,14 +1729,27 @@ void Eject() {
         Log("Magazine: out; %d rounds back to the spare ones, %d left in the chamber", loaded - kept, kept);
 }
 
-// Together mode (a server): the hand's reload ends in the game's own (issue #4). No count is written there (WriteInt); the server
-// refills the gun as for R, with its own reload time.
-static bool TogetherReload(const char* what) {
+// Together mode (a server): no count is written here (WriteInt), the server owns the rounds. The server mod sets them on the server's
+// soldier (posebridge NoteMagazine, bfvr-sync's ammo; issue #10): out, the magazine's rounds go back to the spare ones; in, a fresh
+// one fills the gun, at once, as the hand put it there. Without the server mod (no pose asked for lately), or when it can't, the
+// magazine in taps the game's own reload (issue #4), with its own time.
+bool TogetherMagazine(bool in, const char* what) {
     if (togetherpolicy::On(togetherpolicy::Feature::kAmmoByHand))
         return false;
-    input::TapGameReload();
-    Log("Ammo: %s pushed home by hand on a server: the game's own reload tapped", what);
+    if (posebridge::PolledWithin(3000)) {
+        posebridge::NoteMagazine(in);
+        Log("Ammo: %s %s by hand on a server: told to the server mod, which sets the gun's rounds", what, in ? "pushed home" : "taken out");
+    } else if (in) {
+        input::TapGameReload();
+        Log("Ammo: %s pushed home by hand on a server, no server mod asking for the pose: the game's own reload tapped", what);
+    } else {
+        Log("Ammo: %s taken out by hand on a server, no server mod asking for the pose: the rounds stay as the server has them", what);
+    }
     return true;
+}
+
+static bool TogetherReload(const char* what) {
+    return TogetherMagazine(true, what);
 }
 
 void Insert() {

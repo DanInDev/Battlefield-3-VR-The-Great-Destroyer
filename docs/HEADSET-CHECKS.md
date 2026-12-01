@@ -13,7 +13,7 @@ package's `Join BF3 VR.bat`). Note the result on the issue named.
 | 5 | The round's end | The scoreboard on the flat screen by itself, the VR view again after the next spawn | #7 |
 | 6 | Your own pose on a body | `rcon bfvr.sync stand on 2.5 0.7`, then `rcon bfvr.sync mirror <your soldier name>`: VR_Stand turns its head with yours, leans with you, holds its hands and rifle where your controllers are | (the sync mod) |
 | 7 | The customize screen | On CUSTOMIZE the soldier on the right moves as your mirror image (head, lean, hands, rifle) | #2 |
-| 8 | Reloading | A magazine pushed home by hand starts the game's own reload and the gun fills; X held reloads too | #4 |
+| 8 | Reloading | Empty the gun: it stays empty, the game doesn't reload by itself. Drop the magazine (X), push a fresh one home: the gun fills at once, no reload animation. X held: full after the gun's reload time (~2 s). The count on the screen follows each | #4, #10 |
 | 9 | Picking up a kit | X held at a dropped kit (the game's HOLD [R]) | #4 |
 | 10 | Comfort | Frame rate in the headset with bots around; anything drawn in one eye only | |
 

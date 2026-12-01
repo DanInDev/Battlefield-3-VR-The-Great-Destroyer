@@ -78,6 +78,10 @@ void Eject();
 // A new magazine went in: as full as the spare rounds allow, plus the chambered round.
 void Insert();
 
+// Together mode (a server) only, else false: a magazine (a pistol's, a rocket) out or in by hand, told to the server mod, which sets the
+// gun's rounds on the server's soldier (issue #10); without it a magazine in taps the game's own reload. True: handled so.
+bool TogetherMagazine(bool in, const char* what);
+
 // X held with a gun in a hand (input.cpp's XButton): the game's own reload asked for (R held). Nothing of it is drawn at the hold: the magazine put in,
 // and the M416's bolt home or a held gun's chamber filled, come when the game's count of that gun rises, a rise of any size within 8 s (Update,
 // inputrules.h's StepPress); no rise, another gun, or a magazine pushed home by hand first, and nothing changes (the game's reload landing on the hand's

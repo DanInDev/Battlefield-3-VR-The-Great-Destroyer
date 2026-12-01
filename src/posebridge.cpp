@@ -11,6 +11,7 @@
 #include <string>
 #include <thread>
 
+#include "input.h"
 #include "log.h"
 
 namespace {
@@ -21,9 +22,11 @@ ULONGLONG g_at = 0;
 std::atomic<unsigned> g_served{0};
 std::atomic<bool> g_started{false};
 std::atomic<bool> g_roundOver{false};
+std::atomic<unsigned> g_magOuts{0}, g_magIns{0}, g_reloads{0};
+std::atomic<ULONGLONG> g_polledAt{0};
 
 void Answer(SOCKET client) {
-    // The request's first line is enough (the Lua asks GET /pose and nothing else): read until the headers end or 1 KB.
+    // The request's first line is enough (GET /pose, /round/..., /ammo/tap from the Lua): read until the headers end or 1 KB.
     char request[1024];
     int got = 0;
     DWORD timeout = 500;
@@ -47,10 +50,19 @@ void Answer(SOCKET client) {
             Log("Pose bridge: the server mod says the round %s", over ? "is over (the flat screen)" : "has started");
         status = 200;
         body = over ? "over" : "start";
+    } else if (std::strncmp(request, "GET /ammo/tap", 13) == 0) {
+        // The server mod couldn't set the gun's rounds (its reload off, or the gun's magazine not known there): the game's own reload.
+        input::TapGameReload();
+        Log("Pose bridge: the server mod hands the magazine back to the game's own reload (R tapped)");
+        status = 200;
+        body = "tap";
     } else if (std::strncmp(request, "GET /pose", 9) == 0) {
+        g_polledAt.store(GetTickCount64());
         std::lock_guard<std::mutex> hold(g_lock);
         if (!g_line.empty() && GetTickCount64() - g_at < 500) {
-            body = g_line;
+            char counts[48];
+            std::snprintf(counts, sizeof(counts), "\nammo %u %u %u", g_magOuts.load(), g_magIns.load(), g_reloads.load());
+            body = g_line + counts;
             status = 200;
         } else {
             status = 503;
@@ -113,6 +125,19 @@ void Publish(const char* line, int length) {
 }
 
 unsigned Served() { return g_served.load(); }
+
+void NoteMagazine(bool in) {
+    ++(in ? g_magIns : g_magOuts);
+}
+
+void NoteReload() {
+    ++g_reloads;
+}
+
+bool PolledWithin(unsigned ms) {
+    const ULONGLONG at = g_polledAt.load();
+    return at && GetTickCount64() - at < ms;
+}
 
 bool RoundOver() { return g_roundOver.load(); }
 

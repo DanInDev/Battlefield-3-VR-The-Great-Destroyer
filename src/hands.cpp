@@ -4310,12 +4310,16 @@ bool PistolMagazineRelease(bool fromScript) {
         sounds::Play("pistol_mag_out");
         if (PistolRoundsLive())
             ammo::PistolEject();
+        else
+            ammo::TogetherMagazine(false, "a pistol magazine");  // (a server: the server mod's)
     } else if (fromScript) {
         g_pistolMagOut = false;
         sounds::Play("pistol_mag_in");
         Log("Pistol reload: F16 with the magazine out: one put in (a test)");
         if (PistolRoundsLive())
             ammo::PistolInsert();
+        else
+            ammo::TogetherMagazine(true, "a pistol magazine");
     } else {
         Log("Pistol reload: X with the magazine out: take one at the belly with the left grip (X held is the game's "
             "own reload)");
@@ -4479,6 +4483,8 @@ pistolmag::Result PistolMagazine(skin::HandTargets& t, const pouch::Result& pouc
                 live ? "" : " (a rehearsal: no rounds change)");
             if (live)
                 ammo::PistolInsert();
+            else
+                ammo::TogetherMagazine(true, "a pistol magazine");  // (a server: the server mod's; elsewhere nothing)
         }
         if (r.tried) {
             // Each try at the grip: how near the hand's push brought it, to set the snap from (the headset tests).

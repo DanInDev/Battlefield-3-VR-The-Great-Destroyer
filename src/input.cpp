@@ -34,6 +34,7 @@
 #include "mountseat.h"
 #include "pad.h"
 #include "pickups.h"
+#include "posebridge.h"
 #include "poseread.h"
 #include "pouch.h"
 #include "qte.h"
@@ -3570,6 +3571,12 @@ void XButton(bool x, ULONGLONG now) {
     } else if (x && !g_xHeld && now - g_xSince >= kHoldForReload) {
         g_xHeld = true;
         PressR(true);  // until X is let go
+        // Together mode with the server mod (it asks for the pose): its reload from the pouch, after the gun's reload time (issue #10). R as well: with the
+        // spare rounds in the gun (no pouch there) that is the reload, with them in the pouch it finds none to reload with.
+        if (posebridge::PolledWithin(3000) && pickups::GameWouldTake() != 2) {
+            posebridge::NoteReload();
+            Log("Input: X held on a server: the server mod's reload asked for (from the pouch after the gun's reload time; R held as well)");
+        }
         // (The game targeting a scripted prompt on the reload key with free hands dormant, off or frozen, the gun the game's own: R uses it, as the
         // game's own prompt asks, its kit taking the gun, as before this prompt was a hand's. With a gun in a free hand nothing is sent: above.)
         if (pickups::GameWouldTake() == 2) {

@@ -6,11 +6,14 @@
 --   bfvr.sync fake <sweep|reach|up|side|look|down|leanleft|leanright|off>   every client makes up its own pose (tests with nobody in a headset)
 --   bfvr.sync set <key> <value>          a client setting for everyone: apply, send, head, left, right, lean, check on/off
 --   bfvr.sync stats                      poses seen, passed on, refused, clamped
+--   bfvr.sync ammo [on|off|pouch on|off|<name> [out|in|reload]]  the reload by hand done by the server (issue #10): its state, the
+--                                        VR players' pouch, a player's gun, a test
 
 local STAND = 'VR_Stand'
 local reports = {}
 local stats = { seen = 0, passed = 0, refused = 0, clamped = 0 }
 local mirror = nil
+local vrAt = {} -- [player.id] = when their last pose came (ms): a VR player (the pouch, issue #10)
 
 -- The flat direction a soldier's yaw looks along: yaw = atan2(dz, dx) - pi/2 (fun-bots; docs/VU-LUA.md 2026-12-01).
 local function yawForward(yaw)
@@ -70,6 +73,7 @@ NetEvents:Subscribe('bfvr:sync:pose', function(player, hx, hy, hz, yaw, pitch, r
 	if c1 or c2 or c3 or c4 or c5 or c6 then
 		stats.clamped = stats.clamped + 1
 	end
+	vrAt[player.id] = SharedUtils:GetTimeMS()
 	flags = finite(flags) and flags or 0
 	local mirrored = mirror ~= nil and player.name == mirror
 	for _, other in pairs(PlayerManager:GetPlayers()) do
@@ -116,6 +120,214 @@ Events:Subscribe('Player:Authenticated', function(player)
 	if round.over then
 		NetEvents:SendTo('bfvr:sync:round', player, 'over')
 	end
+end)
+
+-- ---- The reload by hand (issue #10): the server sets the gun's rounds as the VR player's hands do it ----
+-- out: the magazine's rounds back to the spare ones, the chambered one stays. in: a fresh magazine, filled as the game's own reload
+-- fills it (capacity with a round chambered, one less from empty: measured on the M16A4, 31 and 30), no more. reload (X held): the
+-- same after the gun's own reload time. An 'in' sooner than ammo.minSwap after that gun's 'out' waits till then.
+-- The pouch (ammo.pouch): a VR player's spare rounds are kept here, not in the gun, while they send poses. With none in the gun the game
+-- never starts its own reload when the magazine runs dry (it did at once, 2026-12-01), so an empty gun stays empty till the hand
+-- reloads it. Anything put in the gun's spare count (an ammo box, a kit) goes into the pouch, up to what the gun came with. A player who
+-- stops sending poses (headset off, a flat player) gets the pouch back in the gun's count.
+-- Anything it can't do (off, no gun, its magazine unknown) answers 'tap': the VR mod presses the game's own reload.
+
+local ammo = { on = true, pouch = true, minSwap = 0.8, applied = 0, taps = 0, ignored = 0, last = '-', outAt = {}, pending = {},
+	vrAt = vrAt, pouches = {}, pouchSince = 0 }
+
+local function firingData(weapon)
+	return WeaponFiringData(weapon.weaponFiring.data).primaryFire
+end
+
+local function capacityOf(weapon)
+	local ok, capacity = pcall(function()
+		return firingData(weapon).ammo.magazineCapacity
+	end)
+	if ok and type(capacity) == 'number' and capacity > 0 then
+		return capacity
+	end
+	return nil, ok and ('capacity ' .. tostring(capacity)) or tostring(capacity)
+end
+
+-- The game's reload time for this gun (with rounds left, or from empty), in seconds; 2.5 if its data doesn't say.
+local function reloadTimeOf(weapon, partly)
+	local ok, t = pcall(function()
+		local logic = firingData(weapon).fireLogic
+		return partly and logic.reloadTimeBulletsLeft or logic.reloadTime
+	end)
+	if ok and type(t) == 'number' and t > 0.2 and t < 10 then
+		return t
+	end
+	return 2.5
+end
+
+local function gunOf(player)
+	local soldier = player.soldier
+	if soldier == nil or not soldier.isAlive or soldier.weaponsComponent == nil then
+		return nil
+	end
+	return soldier.weaponsComponent.currentWeapon
+end
+
+local function isVr(player)
+	local at = ammo.vrAt[player.id]
+	return at ~= nil and SharedUtils:GetTimeMS() - at < 5000
+end
+
+-- The pouch of this gun ({ rounds, cap }), or nil when its spare rounds are the gun's own.
+local function pouchOf(player, weapon)
+	local mine = ammo.pouches[player.id]
+	return mine ~= nil and mine[weapon.instanceId] or nil
+end
+
+local function spareOf(player, weapon)
+	local p = pouchOf(player, weapon)
+	return p ~= nil and p.rounds or weapon.secondaryAmmo
+end
+
+local function setSpare(player, weapon, n)
+	local p = pouchOf(player, weapon)
+	if p ~= nil then
+		p.rounds = n
+	else
+		weapon.secondaryAmmo = n
+	end
+end
+
+local function tap(player, why)
+	ammo.taps = ammo.taps + 1
+	ammo.last = string.format('%s: tap (%s)', player.name, why)
+	NetEvents:SendTo('bfvr:sync:ammo:tap', player, why)
+end
+
+local function magazine(player, kind)
+	if not ammo.on then
+		return tap(player, 'off on this server')
+	end
+	local weapon = gunOf(player)
+	if weapon == nil then
+		ammo.ignored = ammo.ignored + 1
+		ammo.last = player.name .. ': no gun in hand'
+		return
+	end
+	local capacity, why = capacityOf(weapon)
+	if capacity == nil then
+		return tap(player, weapon.name .. ': ' .. why)
+	end
+	local loaded, spare = weapon.primaryAmmo, spareOf(player, weapon)
+	if kind == 'out' then
+		local kept = loaded > 0 and 1 or 0
+		weapon.primaryAmmo = kept
+		setSpare(player, weapon, spare + loaded - kept)
+		ammo.outAt[player.id] = SharedUtils:GetTimeMS()
+	else
+		local full = loaded > 0 and capacity or capacity - 1
+		local take = math.min(full - loaded, spare)
+		if take <= 0 then
+			ammo.ignored = ammo.ignored + 1
+			ammo.last = string.format('%s: %s, %s already %d/%d', player.name, kind, weapon.name, loaded, spare)
+			return
+		end
+		weapon.primaryAmmo = loaded + take
+		setSpare(player, weapon, spare - take)
+	end
+	ammo.applied = ammo.applied + 1
+	ammo.last = string.format('%s: %s, %s %d/%d -> %d/%d (holds %d%s)', player.name, kind, weapon.name, loaded, spare, weapon.primaryAmmo,
+		spareOf(player, weapon), capacity, pouchOf(player, weapon) and ', pouch' or '')
+	NetEvents:SendTo('bfvr:sync:ammo:set', player, kind, weapon.primaryAmmo, spareOf(player, weapon))
+end
+
+-- A magazine by hand ('out', 'in') or X held ('reload') from a VR player: at once, or when its wait is over.
+local function wanted(player, kind)
+	local now, due = SharedUtils:GetTimeMS(), 0
+	if kind == 'in' and ammo.outAt[player.id] ~= nil then
+		due = ammo.outAt[player.id] + ammo.minSwap * 1000
+	elseif kind == 'reload' then
+		-- (X held: the game's own reload when the gun's spare rounds are its own; from the pouch after the game's reload time)
+		local weapon = gunOf(player)
+		if weapon == nil or pouchOf(player, weapon) == nil then
+			return
+		end
+		due = now + reloadTimeOf(weapon, weapon.primaryAmmo > 0) * 1000
+		kind = 'in'
+	end
+	if due > now then
+		table.insert(ammo.pending, { id = player.id, kind = kind, due = due })
+		return
+	end
+	magazine(player, kind)
+end
+
+NetEvents:Subscribe('bfvr:sync:ammo', function(player, kind)
+	if kind == 'out' or kind == 'in' or kind == 'reload' then
+		wanted(player, kind)
+	end
+end)
+
+-- The pouches, 4 times a second: a VR player's magazine guns (the first two slots, magazines of 2 rounds or more) keep their spare rounds
+-- here; anyone else's go back into their guns.
+local function stepPouches()
+	local keep = {}
+	for _, player in pairs(PlayerManager:GetPlayers()) do
+		local soldier = player.soldier
+		local old = ammo.pouches[player.id]
+		if soldier ~= nil and soldier.isAlive and soldier.weaponsComponent ~= nil then
+			local mine = {}
+			local vr = ammo.on and ammo.pouch and isVr(player)
+			for slot = 1, 2 do
+				local weapon = soldier.weaponsComponent.weapons[slot]
+				if weapon ~= nil then
+					local p = old ~= nil and old[weapon.instanceId] or nil
+					local capacity = capacityOf(weapon)
+					if vr and capacity ~= nil and capacity >= 2 then
+						if p == nil then
+							p = { rounds = 0, cap = weapon.secondaryAmmo }
+						end
+						if weapon.secondaryAmmo > 0 then
+							p.rounds = math.min(p.rounds + weapon.secondaryAmmo, math.max(p.cap, p.rounds))
+							weapon.secondaryAmmo = 0
+						end
+						mine[weapon.instanceId] = p
+					elseif p ~= nil then
+						weapon.secondaryAmmo = weapon.secondaryAmmo + p.rounds
+					end
+				end
+			end
+			if next(mine) ~= nil then
+				keep[player.id] = mine
+			end
+		end
+	end
+	ammo.pouches = keep
+end
+
+Events:Subscribe('Engine:Update', function(deltaTime)
+	ammo.pouchSince = ammo.pouchSince + deltaTime
+	if ammo.pouchSince >= 0.25 then
+		ammo.pouchSince = 0
+		stepPouches()
+	end
+	if #ammo.pending == 0 then
+		return
+	end
+	local now, waiting = SharedUtils:GetTimeMS(), {}
+	for _, p in ipairs(ammo.pending) do
+		if p.due <= now then
+			local player = PlayerManager:GetPlayerById(p.id)
+			if player ~= nil then
+				magazine(player, p.kind)
+			end
+		else
+			table.insert(waiting, p)
+		end
+	end
+	ammo.pending = waiting
+end)
+
+Events:Subscribe('Player:Left', function(player)
+	ammo.outAt[player.id] = nil
+	ammo.vrAt[player.id] = nil
+	ammo.pouches[player.id] = nil
 end)
 
 -- ---- VR_Stand (test body; docs/VU-LUA.md "Answered 2026-12-01") ----
@@ -243,6 +455,42 @@ RCON:RegisterCommand('bfvr.sync', RemoteCommandFlag.RequiresLogin, function(comm
 		end
 		sayRound(args[2] == 'over')
 		return { 'OK', 'round ' .. args[2] .. ' said to every client' }
+	elseif what == 'ammo' then
+		-- on|off: the reload by hand done by the server (off: every magazine by hand taps the game's own reload). <name>: that player's
+		-- gun as the server has it; <name> out|in|reload: a magazine by hand (X held) for them, as their VR mod would send it (a bench test).
+		-- pouch on|off: VR players' spare rounds kept by the server (off: in their guns, and the game reloads an empty gun by itself).
+		if args[2] == 'on' or args[2] == 'off' then
+			ammo.on = args[2] == 'on'
+			return { 'OK', 'ammo ' .. args[2] }
+		end
+		if args[2] == 'pouch' and (args[3] == 'on' or args[3] == 'off') then
+			ammo.pouch = args[3] == 'on'
+			return { 'OK', 'ammo pouch ' .. args[3] }
+		end
+		if args[2] == nil then
+			return { 'OK', string.format('ammo %s pouch %s applied=%d taps=%d ignored=%d pending=%d last=%s', ammo.on and 'on' or 'off',
+				ammo.pouch and 'on' or 'off', ammo.applied, ammo.taps, ammo.ignored, #ammo.pending, ammo.last) }
+		end
+		local player = PlayerManager:GetPlayerByName(args[2])
+		if player == nil then
+			return { 'InvalidArguments', 'no player ' .. args[2] }
+		end
+		if args[3] == 'out' or args[3] == 'in' then
+			ammo.outAt[player.id] = nil -- (a test: no wait)
+			magazine(player, args[3])
+		elseif args[3] == 'reload' then
+			wanted(player, 'reload')
+		end
+		local weapon = gunOf(player)
+		if weapon == nil then
+			return { 'OK', player.name .. ': no gun in hand; last=' .. ammo.last }
+		end
+		local capacity, why = capacityOf(weapon)
+		local p = pouchOf(player, weapon)
+		return { 'OK', string.format('%s: %s %d/%d holds %s pouch=%s vr=%s reload=%.1f/%.1f s; last=%s', player.name, weapon.name,
+			weapon.primaryAmmo, weapon.secondaryAmmo, capacity and tostring(capacity) or ('? ' .. tostring(why)),
+			p and string.format('%d (cap %d)', p.rounds, p.cap) or '-', tostring(isVr(player)), reloadTimeOf(weapon, true),
+			reloadTimeOf(weapon, false), ammo.last) }
 	elseif what == 'mirror' then
 		mirror = (args[2] ~= nil and args[2] ~= 'off') and args[2] or nil
 		return { 'OK', 'mirror ' .. (mirror or 'off') }
@@ -254,7 +502,7 @@ RCON:RegisterCommand('bfvr.sync', RemoteCommandFlag.RequiresLogin, function(comm
 		NetEvents:Broadcast('bfvr:sync:config', key, value)
 		return { 'OK', string.format('sent %s %s', key, value) }
 	end
-	return { 'InvalidArguments', 'bfvr.sync report|stats|stand|mirror|fake|set' }
+	return { 'InvalidArguments', 'bfvr.sync report|stats|stand|mirror|fake|set|ammo|round' }
 end)
 
 -- The stand-in keeps the facing it was spawned with (its input's yaw did not turn it, 2026-12-01).

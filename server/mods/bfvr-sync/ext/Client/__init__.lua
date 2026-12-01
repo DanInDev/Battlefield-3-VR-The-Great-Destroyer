@@ -5,6 +5,9 @@
 --      right hand. Our own soldier is left alone (we see through its eyes).
 -- Pose line (body frame, relative to the soldier's eye: x left, y up, z forward; metres, radians; angles relative to the aim):
 --   seq time_ms head_x head_y head_z yaw pitch roll left_x left_y left_z right_x right_y right_z [flags]
+-- and a second line "ammo <outs> <ins> <reloads>": magazines taken out and pushed home by hand, and X held, so far (issue #10). Each
+-- new one goes to the server, which sets the gun's rounds; when it can't, it says 'tap' and the VR mod taps the game's own reload
+-- (GET /ammo/tap).
 
 local Q = require('qmath')
 local S = require('skeleton')
@@ -17,7 +20,37 @@ local relay = { since = 0, sent = 0, received = 0 }
 local others = {} -- [name] = { target = pose, shown = pose, at = ms }
 local applied = { frames = 0, last = '-', error = nil }
 
+local magazines = { outs = nil, ins = nil, reloads = nil, sent = 0, taps = 0, set = 0, last = '-' }
+
+-- The second line's counts: the first seen is where we start; each one more than last time is a magazine to tell the server about.
+local function magazineCounts(line)
+	local outs, ins, reloads = string.match(line or '', '^ammo (%d+) (%d+) (%d+)')
+	outs, ins, reloads = tonumber(outs), tonumber(ins), tonumber(reloads)
+	if outs == nil or ins == nil or reloads == nil then
+		return
+	end
+	if magazines.outs ~= nil then
+		-- (out before in: a magazine knocked out by a fresh one and that one seated within one poll keep their order)
+		for _ = magazines.outs + 1, outs do
+			NetEvents:Send('bfvr:sync:ammo', 'out')
+			magazines.sent = magazines.sent + 1
+		end
+		for _ = magazines.ins + 1, ins do
+			NetEvents:Send('bfvr:sync:ammo', 'in')
+			magazines.sent = magazines.sent + 1
+		end
+		for _ = magazines.reloads + 1, reloads do
+			NetEvents:Send('bfvr:sync:ammo', 'reload')
+			magazines.sent = magazines.sent + 1
+		end
+	end
+	magazines.outs, magazines.ins, magazines.reloads = outs, ins, reloads
+end
+
 local function parse(text)
+	local first, second = string.match(text, '^([^\n]*)\n?(.*)$')
+	text = first or text
+	magazineCounts(second)
 	local n = {}
 	for word in string.gmatch(text, '%S+') do
 		local v = tonumber(word)
@@ -299,6 +332,28 @@ Events:Subscribe('Level:Loaded', function()
 	tellRound('start')
 end)
 
+-- The server's answer to a magazine by hand (issue #10). 'tap': it couldn't set the rounds (its reload by hand off, or the gun's
+-- magazine unknown): the VR mod taps the game's own reload. 'set': the rounds it set (the report's; the gun's counts reach this client
+-- by themselves, and a client can't write them: "cannot write to a readonly property", 2026-12-01).
+local function ownWeapon()
+	local me = PlayerManager:GetLocalPlayer()
+	if me == nil or me.soldier == nil or me.soldier.weaponsComponent == nil then
+		return nil
+	end
+	return me.soldier.weaponsComponent.currentWeapon
+end
+
+NetEvents:Subscribe('bfvr:sync:ammo:tap', function(why)
+	magazines.taps = magazines.taps + 1
+	magazines.last = 'tap (' .. tostring(why) .. ')'
+	Net:GetHTTPAsync((string.gsub(config.url, '/pose$', '/ammo/tap')), function(response) end)
+end)
+
+NetEvents:Subscribe('bfvr:sync:ammo:set', function(kind, primary, secondary)
+	magazines.set = magazines.set + 1
+	magazines.last = string.format('%s %d/%d', kind, primary, secondary)
+end)
+
 -- 'set scan on': the report lists every soldier-like entity this client has, and whose soldier each is (issue #2: the customize
 -- screen's preview soldier is one that no player owns).
 local scanWanted = false
@@ -348,6 +403,12 @@ NetEvents:Subscribe('bfvr:sync:config', function(key, value)
 		S.check = {}
 	elseif key == 'scan' then
 		scanWanted = (value == 'on')
+	elseif key == 'magazine' then
+		-- (a test with nobody in a headset: as if the VR mod had counted a magazine out or in by hand)
+		if value == 'out' or value == 'in' or value == 'reload' then
+			NetEvents:Send('bfvr:sync:ammo', value)
+			magazines.sent = magazines.sent + 1
+		end
 	elseif config[key] ~= nil or key == 'url' then
 		if value == 'on' or value == 'off' then
 			config[key] = (value == 'on')
@@ -370,6 +431,12 @@ Events:Subscribe('Engine:Update', function(deltaTime)
 	table.insert(lines, string.format('bridge ok=%d failed=%d fake=%s sent=%d received=%d apply=%s frames=%d shown=%s error=%s round=%s told=%d answered=%d',
 		bridge.ok, bridge.failed, tostring(config.fake), relay.sent, relay.received, tostring(config.apply), applied.frames, applied.last,
 		applied.error or 'none', round.state, round.told, round.answered))
+	do
+		local ok, weapon = pcall(ownWeapon)
+		local gun = (ok and weapon ~= nil) and string.format('%s %d/%d', weapon.name, weapon.primaryAmmo, weapon.secondaryAmmo) or '-'
+		table.insert(lines, string.format('magazines: seen out=%s in=%s sent=%d set=%d taps=%d last=%s; own gun here %s', tostring(magazines.outs),
+			tostring(magazines.ins), magazines.sent, magazines.set, magazines.taps, magazines.last, gun))
+	end
 	if frames.time > 0 and (applied.costFrames or 0) > 0 then
 		local n, p = applied.costFrames, S.prof
 		table.insert(lines, string.format('perf: %.0f fps, posing %.3f ms a frame (reads %.1f taking %.3f ms, writes %.1f taking %.3f ms; clock %s)',
