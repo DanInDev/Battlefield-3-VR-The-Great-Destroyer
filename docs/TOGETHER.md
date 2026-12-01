@@ -157,7 +157,8 @@ RCON commands of the server mod (`server\vu-server.ps1 rcon bfvr.sync ...`):
 | --- | --- |
 | `stand on 2.5 0.7` / `stand off` | VR_Stand: a still soldier made by the server, 2.5 m in front of the first player and 0.7 m to their left |
 | `mirror <player name>` / `mirror off` | that player's poses also shown on VR_Stand: check your own head, hands and gun in the headset |
-| `fake sweep\|reach\|up\|side\|look\|down\|leanleft\|leanright\|off` | every client makes up its own pose instead of the VR mod's |
+| `fake sweep\|reach\|up\|side\|look\|down\|leanleft\|leanright\|twist\|cant\|off` | every client makes up its own pose instead of the VR mod's (`twist`: the left hand turned 90 degrees, `cant`: the gun 30, issue #18) |
+| `set wrists on\|off` | the wrists' turns sent to the others (default on) |
 | `set check on` | the clients report how far the hands ended from their targets (median and 90th percentile over every frame) |
 | `set stress on` | each client puts its own pose on every soldier in range (the cost of many VR players) |
 | `set fast on\|off`, `set full <m>` | the optimised posing (default on); full detail within that many metres (default 30) |
