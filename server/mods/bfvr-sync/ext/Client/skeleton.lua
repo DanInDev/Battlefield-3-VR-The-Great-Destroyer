@@ -488,7 +488,7 @@ local function rawWorld(ragdoll, bone)
 		t = Q.add(t, Q.rotate(r, lt))
 		r = Q.normalize(Q.mul(r, lr))
 	end
-	return t
+	return t, r
 end
 
 -- [side] = { target = the target written last frame, samples = cm off it, one a frame (a frame where the animation had already
@@ -694,7 +694,20 @@ function S.describe(soldier)
 		end
 		return table.concat(chain, '<')
 	end
-	return table.concat(parts, ' ') .. ' | weapon ' .. chainOf(ids.weapon)
+	-- The hands' and the gun's turn as the animation has them, their own axes in the soldier's body frame (left, up, forward): what the
+	-- controllers' turns will be measured against for the others' view of the wrists (issue #18).
+	local f = frameOf(soldier, false)
+	local axes = {}
+	for _, bone in ipairs({ ids.righthand, ids.lefthand, ids.weapon }) do
+		local _, r = rawWorld(ragdoll, bone)
+		local words = {}
+		for _, a in ipairs({ { 1, 0, 0 }, { 0, 1, 0 }, { 0, 0, 1 } }) do
+			local v = Q.rotate(r, Q.v(a[1], a[2], a[3]))
+			table.insert(words, string.format('(%.2f %.2f %.2f)', Q.dot(v, f.left), Q.dot(v, f.up), Q.dot(v, f.forward)))
+		end
+		table.insert(axes, S.nameOf(bone) .. ' x' .. words[1] .. ' y' .. words[2] .. ' z' .. words[3])
+	end
+	return table.concat(parts, ' ') .. ' | weapon ' .. chainOf(ids.weapon) .. ' | axes in left/up/forward: ' .. table.concat(axes, '; ')
 end
 
 return S

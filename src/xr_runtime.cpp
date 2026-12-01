@@ -663,6 +663,44 @@ void PreferSteamVr() {
     }
 }
 
+// Each grip's turn against the right controller's aim while the gun is held in two hands the usual way (right on the pistol grip, left on
+// its front), averaged and logged every 10 s: the numbers the others' view of the wrists will be built from (the hands' rotation for the
+// others: what each grip's turn is when the hands are where the game's animation has them; nothing guessed). Log only.
+void RecordGripTurns(const XrPosef& aim, const XrPosef& left, const XrPosef& right) {
+    struct Q {
+        double x, y, z, w;
+    };
+    auto conjMul = [](const XrQuaternionf& a, const XrQuaternionf& b) {  // conj(a) * b
+        const double ax = -a.x, ay = -a.y, az = -a.z, aw = a.w;
+        return Q{aw * b.x + ax * b.w + ay * b.z - az * b.y, aw * b.y - ax * b.z + ay * b.w + az * b.x, aw * b.z + ax * b.y - ay * b.x + az * b.w,
+                 aw * b.w - ax * b.x - ay * b.y - az * b.z};
+    };
+    static Q s_sum[2] = {};
+    static unsigned s_n = 0;
+    static ULONGLONG s_said = GetTickCount64();
+    const Q rel[2] = {conjMul(aim.orientation, left.orientation), conjMul(aim.orientation, right.orientation)};
+    for (int i = 0; i < 2; ++i) {
+        const Q& r = rel[i];
+        const double sign = s_n && s_sum[i].x * r.x + s_sum[i].y * r.y + s_sum[i].z * r.z + s_sum[i].w * r.w < 0 ? -1.0 : 1.0;  // one hemisphere
+        s_sum[i] = {s_sum[i].x + sign * r.x, s_sum[i].y + sign * r.y, s_sum[i].z + sign * r.z, s_sum[i].w + sign * r.w};
+    }
+    ++s_n;
+    if (GetTickCount64() - s_said < 10000)
+        return;
+    s_said = GetTickCount64();
+    char words[2][96];
+    for (int i = 0; i < 2; ++i) {
+        const Q& s = s_sum[i];
+        const double n = std::sqrt(s.x * s.x + s.y * s.y + s.z * s.z + s.w * s.w);
+        const double angle = n > 0 ? 2.0 * std::acos(std::min(1.0, std::fabs(s.w) / n)) * 57.29578 : 0.0;
+        std::snprintf(words[i], sizeof(words[i]), "(%.4f %.4f %.4f %.4f), %.1f degrees", n > 0 ? s.x / n : 0.0, n > 0 ? s.y / n : 0.0,
+                      n > 0 ? s.z / n : 0.0, n > 0 ? s.w / n : 1.0, angle);
+    }
+    Log("Grip turns: against the right aim, the gun in two hands (%u frames): left grip %s; right grip %s (x y z w, OpenXR)", s_n, words[0], words[1]);
+    s_sum[0] = s_sum[1] = {};
+    s_n = 0;
+}
+
 // Together mode: this player's head and hands for the others (posewire.h, posebridge.h), from the room-space poses of this frame.
 void PublishPose(const XrPosef& head) {
     auto of = [](const XrPosef& p) {
@@ -674,6 +712,8 @@ void PublishPose(const XrPosef& head) {
     XrPosef aimPose, hand[2];
     const bool aim = input::AimPose(aimPose);
     const bool tracked[2] = {input::HandPose(0, hand[0]), input::HandPose(1, hand[1])};
+    if (aim && tracked[0] && tracked[1] && hands::TwoHands() && hands::GripHand() == 1)
+        RecordGripTurns(aimPose, hand[0], hand[1]);
     const posewire::Pose h = of(head), a = of(aimPose), l = of(hand[0]), r = of(hand[1]);
     float room[3] = {};
     const bool leaning = headmove::RoomMove(room);
