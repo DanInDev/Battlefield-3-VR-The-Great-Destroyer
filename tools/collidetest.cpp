@@ -34,6 +34,9 @@
 //       not touching
 // Usage: collidetest [m416.bin] [-v "scenario"] [probe]
 //   -v prints the named scenario frame by frame; probe prints the gun's sides and the glove's touch.
+//   Without a path: build\guns\m416.bin (run from the project's folder, as the gate does), else the original author's
+//   E:\BF3 VR PROJECT\build\guns\m416.bin; with neither there, every check is SKIPPED (exit 0, the file named). A path given
+//   that can't be read still fails (exit 100).
 // The exit code is the number of failed checks.
 
 #include <windows.h>
@@ -791,7 +794,10 @@ RightRun RunRight(const Glove& g, const handpose::Fingers& fingers, float width,
 
 int main(int argc, char** argv) {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
-    std::wstring path = L"E:\\BF3 VR PROJECT\\build\\guns\\m416.bin";
+    // (The gun's shape is made by tools/gunshape.exe from the mesh dumps, which only a PC that recorded them has: issue #27.)
+    const wchar_t* const kOwnShape = L"build\\guns\\m416.bin";
+    const wchar_t* const kAuthorsShape = L"E:\\BF3 VR PROJECT\\build\\guns\\m416.bin";
+    std::wstring path;
     std::string verbose;
     bool probe = false;
     for (int i = 1; i < argc; ++i) {
@@ -801,6 +807,18 @@ int main(int argc, char** argv) {
             probe = true;
         else
             path.assign(argv[i], argv[i] + std::strlen(argv[i]));
+    }
+    if (path.empty()) {
+        for (const wchar_t* p : {kOwnShape, kAuthorsShape})
+            if (GetFileAttributesW(p) != INVALID_FILE_ATTRIBUTES) {
+                path = p;
+                break;
+            }
+        if (path.empty()) {
+            std::printf("SKIP every check: the gun's shape isn't there (%ls, nor %ls; tools/gunshape.exe makes it from the mesh dumps)\n", kOwnShape,
+                        kAuthorsShape);
+            return 0;
+        }
     }
     if (!gunshape::Load(path.c_str())) {
         std::fprintf(stderr, "can't read the gun's shape from %ls\n", path.c_str());

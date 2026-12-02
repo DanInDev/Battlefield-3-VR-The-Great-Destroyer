@@ -142,6 +142,7 @@ tools\together-bench.ps1 install                 # this build into the test inst
 tools\together-bench.ps1 start                   # server, client with the mod, soldier, deploy (waits for the owner away 30 s)
 tools\together-bench.ps1 click 0.30 0.51         # a click at fractions of the client window (menus; several pairs: one after another)
 tools\together-bench.ps1 wheel 0.30 0.51 -3      # the mouse wheel there: a menu's list scrolled 3 notches down
+tools\together-bench.ps1 key 2 4 1               # the game's keys in the client window: the sidearm, gadget 2, the rifle again (#44)
 tools\together-bench.ps1 set 'streamview 0'      # the game window shows both eyes side by side
 tools\together-bench.ps1 stand                   # VR_Stand ahead, mirroring you (a made-up pose with nobody in the headset)
 tools\together-bench.ps1 shot <file.png>         # the window as it is: both eyes, for a left/right and frame-to-frame look
@@ -152,6 +153,11 @@ tools\together-bench.ps1 status                  # client, player, gun and pouch
 `set` writes a line into the mod's live `weapon.txt` (its 180-odd test commands are listed in `src/skin.cpp` near "standin 1");
 `depth` does the same for `depth3d.txt`. `burst` saves frames in a row, but only from the headset's frame loop: it needs SteamVR
 with the headset connected (lying idle is enough). Clicks and a new client window wait until the owner has been away 30 s.
+
+The menus' buttons as fractions of the 16:9 window (CUSTOMIZE, each kit's LOADOUT and ACCESSORIES, every list's arrows, the kit
+icons) are in `docs/research/mp-loadouts.md`. `rcon admin.killPlayer <me>` brings the deploy screen back for the next kit. On
+TDM the bots end the round in about 20 min: the level reloads (a black window for ~40 s) and a `deploy` meanwhile fails with
+"Not deployed after 4 clicks"; wait for the deploy screen and deploy again (2026-12-02).
 
 RCON commands of the server mod (`server\vu-server.ps1 rcon bfvr.sync ...`):
 

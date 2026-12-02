@@ -1,0 +1,108 @@
+// src/gunslots.h without the game (issue #30): the client Lua's GET /gun/slots/<current>/<names> as the VR mod reads it.
+//   s1 the bench's US Assault: slot 0 in the hands, the M16A4 and the M1911 in slots 0 and 1, gadgets in 2 and 5, the rest empty
+//   s2 "none" (no soldier): current -1, every name empty
+//   s3 fewer than ten names: the rest empty; one name alone
+//   s4 a name longer than the room: cut, ended
+//   s5 broken lines refused, "none" left: no slash, a slot past 9 or below -1, eleven names, a control letter (DEL, a tab) inside a name,
+//      no number, nothing at all (a space ends the request's path: s6)
+//   s6 the request line's end: the path stops at its space (" HTTP/1.1") or a line's end
+//   s7 percent-encoded as VU's HTTP client sends it (%7C for '|'); a broken escape, or one that makes a space or a control letter, refused
+// The exit code is the failures.
+
+#include <cstdio>
+#include <cstring>
+#include <string>
+
+#include "../src/gunslots.h"
+
+namespace {
+
+int g_failures = 0;
+void Check(bool ok, const char* id, const char* what) {
+    std::printf("%-3s %s  %s\n", id, ok ? "PASS" : "FAIL", what);
+    if (!ok)
+        ++g_failures;
+}
+
+bool AllEmpty(const gunslots::Slots& s, int from) {
+    for (int i = from; i < gunslots::kSlots; ++i)
+        if (s.name[i][0])
+            return false;
+    return true;
+}
+
+}  // namespace
+
+int main() {
+    using gunslots::Parse;
+    using gunslots::Slots;
+    {
+        Slots s;
+        const bool ok = Parse("0/Weapons/M16A4/M16A4|Weapons/M1911/M1911_Tactical|Weapons/Gadgets/Medikit/Medikit|||Weapons/Gadgets/Defibrillator/Defibrillator||||", s);
+        Check(ok && s.current == 0 && !std::strcmp(s.name[0], "Weapons/M16A4/M16A4") && !std::strcmp(s.name[1], "Weapons/M1911/M1911_Tactical") &&
+                  !std::strcmp(s.name[2], "Weapons/Gadgets/Medikit/Medikit") && !s.name[3][0] && !s.name[4][0] &&
+                  !std::strcmp(s.name[5], "Weapons/Gadgets/Defibrillator/Defibrillator") && AllEmpty(s, 6),
+              "s1", "US Assault: slot 0 in the hands, the M16A4 in 0, the M1911 in 1, gadgets in 2 and 5, the rest empty");
+    }
+    {
+        Slots s;
+        s.current = 4;
+        const bool ok = Parse("none", s);
+        Check(ok && s.current == -1 && AllEmpty(s, 0), "s2", "\"none\": no slot in the hands, every name empty");
+    }
+    {
+        Slots s;
+        const bool a = Parse("1/Weapons/M249/M249|Weapons/Glock17/Glock17", s);
+        const bool aOk = a && s.current == 1 && !std::strcmp(s.name[0], "Weapons/M249/M249") && !std::strcmp(s.name[1], "Weapons/Glock17/Glock17") &&
+                         AllEmpty(s, 2);
+        const bool b = Parse("-1/", s);
+        Check(aOk && b && s.current == -1 && AllEmpty(s, 0), "s3", "two names: the rest empty; \"-1/\": none in the hands, no names");
+    }
+    {
+        Slots s;
+        const std::string longName(100, 'x');
+        const bool ok = Parse(("0/" + longName + "|Weapons/M9/M9").c_str(), s);
+        Check(ok && std::strlen(s.name[0]) == gunslots::kName - 1 && !std::strcmp(s.name[1], "Weapons/M9/M9"), "s4",
+              "a 100-letter name cut to 47 and ended, the next name whole");
+    }
+    {
+        const char* broken[] = {"0Weapons/M16A4/M16A4", "10/Weapons/M16A4/M16A4", "-2/x", "0/a|b|c|d|e|f|g|h|i|j|k", "0/Weapons/M16\x7F" "A4", "0/Wea\tpons",
+                                "/Weapons/M16A4/M16A4", "", "x/y", "123/a"};
+        int refused = 0, leftNone = 0;
+        for (const char* text : broken) {
+            Slots s;
+            s.current = 3;
+            std::strcpy(s.name[0], "left over");
+            refused += !Parse(text, s);
+            leftNone += s.current == -1 && AllEmpty(s, 0);
+        }
+        char said[96];
+        std::snprintf(said, sizeof(said), "broken lines refused, \"none\" left: %d and %d of 10", refused, leftNone);
+        Check(refused == 10 && leftNone == 10, "s5", said);
+        Slots s;
+        Check(!Parse(nullptr, s) && s.current == -1, "s5b", "no text: refused");
+    }
+    {
+        Slots s;
+        const bool a = Parse("0/Weapons/M16A4/M16A4|Weapons/M9/M9 HTTP/1.1\r\nHost: 127.0.0.1", s);
+        const bool aOk = a && !std::strcmp(s.name[1], "Weapons/M9/M9") && AllEmpty(s, 2);
+        const bool b = Parse("none HTTP/1.1", s);
+        Check(aOk && b && s.current == -1, "s6", "the path stops at the request line's space");
+    }
+    {
+        // s7: as VU's Net:GetHTTPAsync sends it (the bench, 2026-12-02: the separators came as %7C and the whole line read as one name).
+        Slots s;
+        const bool a = Parse("0/Weapons/M16A4/M16A4%7CWeapons/M1911/M1911%7c%7C%7C%7CWeapons/Gadgets/Medikit/Medikit%7C%7C%7C%7C HTTP/1.1", s);
+        const bool aOk = a && s.current == 0 && !std::strcmp(s.name[0], "Weapons/M16A4/M16A4") && !std::strcmp(s.name[1], "Weapons/M1911/M1911") &&
+                         !s.name[2][0] && !std::strcmp(s.name[5], "Weapons/Gadgets/Medikit/Medikit") && AllEmpty(s, 6);
+        int refused = 0;
+        for (const char* text : {"0/a%7", "0/a%zz", "0/a%20b", "0/a%0Ab", "0/a%7Fb"})
+            refused += !Parse(text, s);
+        char said[160];
+        std::snprintf(said, sizeof(said), "percent-encoded: %%7C and %%7c as '|', the names whole (%s); a broken or a space/control escape refused: %d of 5",
+                      aOk ? "yes" : "NO", refused);
+        Check(aOk && refused == 5, "s7", said);
+    }
+    std::printf("%d failed\n", g_failures);
+    return g_failures;
+}

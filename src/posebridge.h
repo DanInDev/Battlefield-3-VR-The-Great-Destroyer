@@ -1,5 +1,7 @@
 #pragma once
 
+#include "gunslots.h"
+
 // Together mode only: this player's pose line (posewire.h) for the game's client Lua (bf3-vr bfvr-sync), served on 127.0.0.1 alone.
 // GET /pose answers the newest line (200), or 503 while there is none newer than half a second (no headset, a hand-off): the Lua
 // then waits 2 s before it asks again, and the others see the game's own animation of this soldier.
@@ -27,6 +29,10 @@ void NoteReload();
 // The gun in hand's counts as the server mod last told them (the client's own loaded count, the server's spare rounds: the VR player's
 // pouch, and the magazine's size): false with none (no gun, not a magazine gun, no server mod asking lately). Any thread.
 bool ServerAmmo(int& loaded, int& spare, int& capacity);
+
+// The soldier's weapon slots as the client Lua last told them (GET /gun/slots/..., told on each change; gunslots.h, issue #30): which slot
+// is in the hands and each slot's blueprint name. False with none told, or the Lua not asking for the pose within 3 s. Any thread.
+bool GunSlots(gunslots::Slots& out);
 
 // The client Lua asked for the pose within the last ms milliseconds (the server mod is there to take a magazine's count).
 bool PolledWithin(unsigned ms);

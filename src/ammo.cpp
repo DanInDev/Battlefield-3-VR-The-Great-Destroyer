@@ -467,10 +467,57 @@ SlotRead g_slots[kSlots];
 std::atomic<unsigned> g_carried{0};    // bit s: slot s holds a weapon with a firing state, as last read
 std::atomic<unsigned> g_launchers{0};  // bit s: ... a launcher by its kind
 std::atomic<int> g_gameSlot{-1};       // the game's own current weapon as this frame read it, for holsters (GameSlot); -1 none read
+std::atomic<bool> g_slotsTold{false};  // together mode: this frame's slots are the client Lua's (ReadToldSlots), no game memory behind them
+
+// Together mode (issue #30): a VU client has no server soldier, so the slots are what the client Lua read from its own soldier and told
+// (posebridge::GunSlots): each slot's name, its row by the name as NameIn finds it, and the slot in the hands. No weapon, firing state or
+// blueprint pointer comes with them (those stay 0): whatever reads or writes the game's memory through a slot finds none there, as before.
+bool ReadToldSlots() {
+    gunslots::Slots told;
+    if (!posebridge::GunSlots(told))
+        return false;
+    unsigned carried = 0, launchers = 0;
+    for (int s = 0; s < kSlots; ++s) {
+        g_slots[s] = SlotRead{};
+        SlotName& n = g_slotNames[s];
+        if (!told.name[s][0]) {
+            n = SlotName{};
+            continue;
+        }
+        carried |= 1u << s;
+        if (std::strncmp(n.name, told.name[s], sizeof(n.name)) != 0) {
+            n = SlotName{};
+            strncpy_s(n.name, told.name[s], _TRUNCATE);
+            n.readAt = GetTickCount64();
+            n.row = recoilguns::ByName(n.name);
+            n.handGun = n.row && n.row->body && !recoil::Launcher(n.row->kind) && n.row->kind != recoil::Kind::kPistol;
+            n.launcher = n.row && (n.row->kind == recoil::Kind::kRocket || n.row->kind == recoil::Kind::kMissile || n.row->kind == recoil::Kind::kAt4);
+        }
+        if (n.launcher)
+            launchers |= 1u << s;
+    }
+    g_carried.store(carried, std::memory_order_relaxed);
+    g_launchers.store(launchers, std::memory_order_relaxed);
+    const int current = told.current >= 0 && ((carried >> told.current) & 1u) ? told.current : -1;
+    if (g_gameSlot.exchange(current, std::memory_order_relaxed) != current) {
+        static ULONGLONG s_windowAt = 0;
+        static int s_inWindow = 0;
+        const ULONGLONG now = GetTickCount64();
+        if (now - s_windowAt > 5000)
+            s_windowAt = now, s_inWindow = 0;
+        if (s_inWindow++ < 8)
+            Log("Ammo: the client Lua says slot %d is in the hands%s%s", current, current >= 0 ? ": " : "", current >= 0 ? g_slotNames[current].name : "");
+    }
+    return true;
+}
 
 void ReadSlots() {
     const auto base = gamebase::Base();
     const uintptr_t soldier = god::PlayerServerSoldier();
+    const bool told = !soldier && ReadToldSlots();
+    g_slotsTold.store(told, std::memory_order_relaxed);
+    if (told)
+        return;
     const uintptr_t handler = soldier ? ReadPointer(soldier + kWeaponHandler) : 0;
     unsigned carried = 0, launchers = 0;
     for (int s = 0; s < kSlots; ++s) {
@@ -504,6 +551,12 @@ void SaySlots() {
         if (!((carried >> s) & 1u))
             continue;
         blueprints[s] = g_slots[s].blueprint;
+        if (!blueprints[s]) {  // (the client Lua's slots, together mode: no blueprint pointer, its name's hash tells one gun from another)
+            uint32_t key = 2166136261u;
+            for (const char* c = g_slotNames[s].name; *c; ++c)
+                key = (key ^ static_cast<uint8_t>(*c)) * 16777619u;
+            blueprints[s] = key | 1u;
+        }
         if (g_slotNames[s].row)
             rows |= 1u << s;
     }
@@ -753,7 +806,8 @@ void UpdateHandSlot() {
     in.current = ReadGameSlot(unknownType);
     // Holsters' answer (GameSlot): this read while that slot holds a weapon with a firing state as this frame read the slots, else none read.
     const bool currentCarried = in.current >= 0 && g_slots[in.current].firing;
-    g_gameSlot.store(currentCarried ? in.current : -1, std::memory_order_relaxed);
+    if (!g_slotsTold.load(std::memory_order_relaxed))  // (together mode: the client Lua's own current slot stands, ReadToldSlots)
+        g_gameSlot.store(currentCarried ? in.current : -1, std::memory_order_relaxed);
     // The game's own current weapon, said each time it changes (a key's switch, a script's, a take, a load; none read while there's no soldier), at most
     // 8 lines in 5 s, the rest counted into the next.
     {

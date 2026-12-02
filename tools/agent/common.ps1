@@ -39,7 +39,18 @@ function Get-SourceState([string]$root) {
 	$files = @(& git -C $root ls-files --cached --others --exclude-standard -- $paths 2>$null |
 		Where-Object { Test-Path (Join-Path $root $_) -PathType Leaf } | Sort-Object)
 	if (-not $files) { return 'no-sources' }
-	$hashes = $files | & git -C $root hash-object --stdin-paths 2>$null
+	# (The paths go to git as arguments, 200 at a time, never through a pipe: Windows PowerShell 5.1 put a byte-order mark before
+	# the first path piped to --stdin-paths, even with a BOM-less $OutputEncoding; git couldn't open that file and gave no hashes
+	# at all, so the state was the file names alone and an edited file stayed "matches the sources" (the review of #27,
+	# 2026-12-02). A hash missing for any file is a state that never matches.)
+	$hashes = @()
+	for ($i = 0; $i -lt $files.Count; $i += 200) {
+		$chunk = $files[$i..([math]::Min($i + 199, $files.Count - 1))]
+		$hashes += @(& git -C $root hash-object -- @chunk 2>$null)
+	}
+	if ($hashes.Count -ne $files.Count -or @($hashes | Where-Object { $_ -notmatch '^[0-9a-f]{40}$' }).Count) {
+		return "unhashed-$([guid]::NewGuid().ToString('N'))"
+	}
 	$text = ($files -join "`n") + "`n" + ($hashes -join "`n")
 	$sha = [Security.Cryptography.SHA1]::Create()
 	-join ($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($text)) | ForEach-Object { $_.ToString('x2') })

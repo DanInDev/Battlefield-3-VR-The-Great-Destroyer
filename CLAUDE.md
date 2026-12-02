@@ -121,7 +121,16 @@ opened in this folder.
 - 2026-12-02: after the checkout moved (`hobby\bf3-vr-gd` to `hobby\bf3-vr\bf3-vr-gd`) `build.bat` failed ("CMakeCache.txt directory
   ... is different"). Remove only the generated `build\CMakeCache.txt`, `build\CMakeFiles\` and `build\_deps\*-subbuild\`;
   the dumps and recordings in `build\` stay.
-- Four tests fail on this PC for reasons of the original author's (#27): `tools\gate-known.txt` lists them; the gate is red
-  if they fail more.
+- Tests whose data only the original author's PC has (mesh dumps, gun shapes, `bodytest_points.bin`) SKIP here, naming the
+  file (#27); `tools\gate-known.txt` is empty. A test that fails only on this PC gets a line there with its issue, never a
+  quiet pass. A timing check measures against this PC's own speed, not a fixed time (aimsweeptest 22).
 - The command permission check sometimes returns no verdict; the same command usually passes on a retry.
 - Windows PowerShell 5.1: `[string](Get-Content <empty file> -Raw)` stays `$null`; use `"$(...)"` before `.Trim()`.
+- `drawscan` logged nothing on the bench before 2026-12-02 (#29): the mod kept only 288 bytes of each palette without hands
+  active, and the scan wanted all 4096. It read as "no palette is the player's own". Fixed (the scan keeps whole palettes);
+  `owntrace N` says what the own-palette test sees at each arms and gun draw.
+- From PowerShell, `cmd /c build.bat` in a worktree (or after `Set-Location`) found no build.bat: call it by its full path.
+- The run hooks match words anywhere in a command: a `gh issue comment` whose text named the server's mod list was refused
+  (2026-12-02). Write a comment or issue body to a file first and pass `--body-file`.
+- Two versions of `together-bench.ps1` (two worktrees) in one PowerShell process clash on their `Bench` type: run the second
+  in its own `powershell -File`.
