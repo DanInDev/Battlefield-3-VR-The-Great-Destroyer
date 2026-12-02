@@ -26,9 +26,10 @@ if ($Status) {
 # One gate at a time on this PC, whichever checkout or copy it runs in (issue #52): the tests' timing checks have wide margins (m320test 20 takes
 # 1.55 us a frame against its 20), but four gates at once (the run's verifiers each run one) made it 21.5 us, and recoilruntest 21e failed alongside.
 # A second gate waits for the first (said once). The lock is let go at every way out (Exit-Gate): run in an open PowerShell window (CLAUDE.md's loop)
-# the process stays, and a lock kept till it ends held every later gate for its 30 minutes (the review of #52). A gate killed midway leaves the lock
-# abandoned, which the next one simply takes.
-$gateLock = New-Object System.Threading.Mutex($false, 'Local\bf3vr-gate')
+# the process stays, and a lock kept till it ends held every later gate for its 30 minutes (the review of #52); an error thrown in a step is that
+# step's FAIL (Step), so the gate always comes to its end. A gate killed midway (or stopped by Ctrl+C) leaves the lock abandoned, which the next one
+# simply takes. Global\: every logon session on the PC (a scheduled task's, another user's), not only this one.
+$gateLock = New-Object System.Threading.Mutex($false, 'Global\bf3vr-gate')
 $haveLock = $false
 try { $haveLock = $gateLock.WaitOne(0) } catch [System.Threading.AbandonedMutexException] { $haveLock = $true }
 if (-not $haveLock) {
@@ -41,12 +42,12 @@ function Exit-Gate([int]$code) {
 	$gateLock.Dispose()
 	exit $code
 }
-trap { try { $gateLock.ReleaseMutex() } catch {}; break }  # (an error that ends the gate lets it go too)
 
 $failed = New-Object System.Collections.Generic.List[string]
 function Step([string]$name, [scriptblock]$body) {
 	$started = Get-Date
-	$problem = & $body
+	# (An error thrown inside a step, as the build's vcvars or vswhere can: that step's FAIL, never the gate's end with its lock held.)
+	$problem = try { & $body } catch { "error: $($_.Exception.Message)" }
 	$seconds = [int]((Get-Date) - $started).TotalSeconds
 	if ($problem) { "FAIL  $name (${seconds}s)"; $problem | ForEach-Object { "      $_" }; $failed.Add($name) }
 	else { "PASS  $name (${seconds}s)" }

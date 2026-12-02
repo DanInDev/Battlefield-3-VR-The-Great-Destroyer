@@ -54,7 +54,7 @@ was tried and what to try next. Then the next issue.
   the dumps and recordings in `build\` are found; each SKIPs what it lacks;
 - the PowerShell tools parse.
 
-One gate at a time on this PC (#52): a second gate, in any checkout or copy, waits for the first ("another gate is running on
+One gate at a time on this PC (#52; a `Global` lock, every logon session): a second gate, in any checkout or copy, waits for the first ("another gate is running on
 this PC: waiting for it"). Four gates at once (a run's verifiers) made timing checks with tenfold margins fail; one killed
 midway leaves its lock to the next.
 
