@@ -61,6 +61,13 @@ inline const char* Words(Verdict v) {
     return "?";
 }
 
+// Why 16 floats aren't a camera transform (IsCamera's two tests), for the line: a w lane not 0, or a row not unit length (NaN included); "" if they are.
+inline const char* WhyNotCamera(const float* m) {
+    if (m[3] != 0.0f || m[7] != 0.0f || m[11] != 0.0f)
+        return "a w lane not 0";
+    return viewturn::IsCamera(m) ? "" : "a row not unit length";
+}
+
 // When to say it: the first reading, a verdict other than the last one said, and every kAgainMs while it stays.
 constexpr unsigned long long kAgainMs = 30000;
 struct Say {

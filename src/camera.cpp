@@ -1017,11 +1017,19 @@ void CheckWeaponCamera(ULONGLONG now) {
         Log("Weapon camera (together): [aim] game_camera [bf3.exe+%X]%s %s", static_cast<unsigned>(chain.base), offsets, weaponcam::Words(seen.verdict));
         return;
     }
+    // (Metres and degrees only when the two were compared; otherwise why not: which of IsCamera's tests failed, and on which.)
+    char tail[96];
+    if (seen.verdict == weaponcam::Verdict::kNear || seen.verdict == weaponcam::Verdict::kFar)
+        snprintf(tail, sizeof(tail), "%.2f m and %.1f degrees apart", seen.metres, seen.degrees);
+    else if (seen.verdict == weaponcam::Verdict::kNotCamera)
+        snprintf(tail, sizeof(tail), "not compared: the weapon camera's %s", weaponcam::WhyNotCamera(weapon));
+    else
+        snprintf(tail, sizeof(tail), "not compared: the render camera %s", haveRender ? weaponcam::WhyNotCamera(render) : "not read");
     Log("Weapon camera (together): [aim] game_camera [bf3.exe+%X]%s at %08X %s: pos (%.2f, %.2f, %.2f) forward (%.2f, %.2f, %.2f); render camera%s pos (%.2f, %.2f, %.2f) "
-        "forward (%.2f, %.2f, %.2f): %.2f m and %.1f degrees apart",
+        "forward (%.2f, %.2f, %.2f): %s",
         static_cast<unsigned>(chain.base), offsets, static_cast<unsigned>(address), weaponcam::Words(seen.verdict), weapon[12], weapon[13], weapon[14], weapon[8], weapon[9],
         weapon[10], haveRender ? "" : " (not read)", haveRender ? render[12] : 0.0f, haveRender ? render[13] : 0.0f, haveRender ? render[14] : 0.0f,
-        haveRender ? render[8] : 0.0f, haveRender ? render[9] : 0.0f, haveRender ? render[10] : 0.0f, seen.metres, seen.degrees);
+        haveRender ? render[8] : 0.0f, haveRender ? render[9] : 0.0f, haveRender ? render[10] : 0.0f, tail);
 }
 
 void Probe() {

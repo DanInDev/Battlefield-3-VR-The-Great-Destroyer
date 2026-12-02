@@ -47,6 +47,7 @@ Logs for a report: `bf3vr.log` and `injector-together.log` in the together folde
 | 20 | Your hands and the M16A4 | As US Assault (the default M16A4): your gloved hands follow the controllers and the rifle sits in the right hand, the left can take its handguard. If not, `weapon.txt owntrace 5` and send the `Own trace` lines | #29, #11 |
 | 21 | Switching guns | As US Assault: the pistol (2) and back to the rifle (1), then a gadget (4) and back. The mod now knows the slots in multiplayer: nothing is drawn where it shouldn't be (no second rifle at a holster, nothing left floating). Send `Ammo:` lines if something is | #30 |
 | 22 | A belt gun's box | As US Support (the M249, its 200-round belt): fire a few, take the box out (the gun must not fire: no round stays), put a box in: the count on screen 200. Empty it, X held: 200 again after the reload time | #37 |
+| 25 | The gun steers the aim on a server | On our server, hold the gun off your head's line (point it 20-30 degrees left of where you look) and fire at a wall: the hits land where the gun points, not where you look. If they land where you look, send `log 'Aim:' 20` (the look angles found or not) and the `Weapon camera (together)` lines | #32 |
 
 **Next session (owner, 2026-12-01): the test bench first** (#16), so these can be seen and fixed without the headset: both eyes on
 the monitor (`depth3d.txt save N`, eye_both.bmp), a mirrored stand-in with a fake pose, headless frames. Then #11, #14, #15, #12, #13.

@@ -82,6 +82,14 @@ void Verdicts() {
     for (Verdict v : {Verdict::kNoChain, Verdict::kNotCamera, Verdict::kNoRender, Verdict::kNear, Verdict::kFar})
         worded += std::strlen(weaponcam::Words(v)) > 10 && std::strcmp(weaponcam::Words(v), "?") != 0;
     Check(worded == 5, "each verdict has its words");
+    std::memcpy(bad, weapon, sizeof(bad));
+    bad[7] = 0.055f;  // (as the bench's render camera was for a moment at a death: its w lanes 0.055 1.021 -0.219)
+    float longRows[16];
+    std::memcpy(longRows, weapon, sizeof(longRows));
+    longRows[4] = 3.0f;
+    Check(std::strcmp(weaponcam::WhyNotCamera(bad), "a w lane not 0") == 0 && std::strcmp(weaponcam::WhyNotCamera(longRows), "a row not unit length") == 0 &&
+              weaponcam::WhyNotCamera(weapon)[0] == 0,
+          "why not a camera: a w lane, a row's length; a camera: nothing");
 }
 
 void When() {
