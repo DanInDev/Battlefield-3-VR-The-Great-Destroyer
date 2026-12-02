@@ -5,7 +5,8 @@
 //   3  a player's own keys followed: crouch C, prone V, use F, reload Q, jump the right Ctrl (extended), sprint Right Shift, the weapons' keys
 //   4  the walking keys by their axes' direction: W/S and A/D, the arrows (extended), a slot of the other direction never taken
 //   5  an action with no key the mod sends: on the mouse alone, the pad alone, unbound, or only on one of the mod's own keys (Insert, F9, Home,
-//      Escape, Caps Lock, a Windows key): nothing pressed for it, said; a second slot's key taken over a first refused
+//      Escape, Caps Lock, a Windows key): nothing pressed for it, said; a second slot's key taken over a first refused; 5d the grenade (together
+//      mode's B tap, #40) on the mouse's middle button or the pad alone: nothing; on T: T
 //   6  the quick-time actions: the game's own keys without lines; a line for one followed
 //   7  the keys the mod sends at all: the main block and the number pad yes; F1-F12, Escape, Home, End, Insert, Delete, Page Up/Down, Pause, Scroll,
 //      Num and Caps Lock, Print Screen, the Windows, menu, media and power keys never; scan codes and extended flags
@@ -406,6 +407,20 @@ void NoKey() {
     Report("5b", "prone on Insert, jump on F9, sprint on Caps Lock, the grenade on Escape, the rifle on Home, the launcher on the Windows key: the mod "
                  "never sends those (its own keys, or the system's): nothing pressed, the key said",
            refused == 6, "%d of 6", refused);
+    // Together mode's B tap throws a grenade through this key (input.cpp, issue #40): the grenade on the mouse's middle button alone, or with its
+    // keyboard slot unbound (the pad's slot left, as the game's own file has it): nothing pressed for B's tap, why said; on T: T.
+    const keybind::Table middle = TableOf(Edited({{"GstKeyBinding.infantry.ConceptThrowGrenade.1.type", "1"},
+                                                  {"GstKeyBinding.infantry.ConceptThrowGrenade.1.axis", "24"},
+                                                  {"GstKeyBinding.infantry.ConceptThrowGrenade.1.button", "2"}}));
+    const keybind::Table padOnly = TableOf(Edited({{"GstKeyBinding.infantry.ConceptThrowGrenade.1.button", "255"}}));
+    const keybind::Table onT = TableOf(Edited({{"GstKeyBinding.infantry.ConceptThrowGrenade.1.button", "20"}}));
+    const keybind::Out& gm = middle.key[keybind::kGrenade];
+    const keybind::Out& gp = padOnly.key[keybind::kGrenade];
+    Report("5d", "the grenade (B's tap in together mode) on the mouse's middle button alone, or on the pad alone: nothing pressed, why said; on T: T",
+           gm.source == keybind::Source::kNone && !gm.dik && gm.mouse && gp.source == keybind::Source::kNone && !gp.dik && gp.pad &&
+               onT.key[keybind::kGrenade].dik == 0x14 && onT.key[keybind::kGrenade].source == keybind::Source::kPlayer && DiffersFromToday(onT) == 1,
+           "middle button: %s (mouse %d); pad alone: %s (pad %d); T: %02X, %d keys differ from today's", gm.dik ? "a key" : "nothing", gm.mouse,
+           gp.dik ? "a key" : "nothing", gp.pad, onT.key[keybind::kGrenade].dik, DiffersFromToday(onT));
     // A second slot's key taken over a first refused: use's first slot on Insert, its second (added) on G.
     const keybind::Table second = TableOf(Edited({{"GstKeyBinding.infantry.ConceptInteract.0.button", "210"}},
                                                  "GstKeyBinding.infantry.ConceptInteract.3.axis 0\r\nGstKeyBinding.infantry.ConceptInteract.3.button 34\r\n"
