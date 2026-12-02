@@ -728,6 +728,11 @@ target_compile_definitions(injector PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE
 add_executable(togethertest tools/togethertest.cpp)
 target_compile_definitions(togethertest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
 
+# The weapon camera's check in together mode (src/weaponcam.h, issue #32): what [aim] game_camera holds against the render camera (nothing read, no
+# camera, nothing to compare, near, far, the bounds), when camera.cpp says it (first, a change, every 30 s), and camera.cpp calling it only in
+# together mode and reading only (run from the project's folder).
+add_executable(weaponcamtest tools/weaponcamtest.cpp)
+
 # The pose line for the server mod (src/posewire.h): the body frame along the gun, the hands from the eyes, the head's turn.
 add_executable(posewiretest tools/posewiretest.cpp)
 
