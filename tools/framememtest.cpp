@@ -17,7 +17,7 @@
 //  12  the system's own memory once for real: 64 MB taken, written at both ends, given back
 //  13  no log line the self-test would take for a failure; the time a frame's end takes
 //  14  together mode (#31): nothing hooked; the block's use read by the sampler, a frame told by the block emptied, two frames run into one; the net from those readings (tight: the scope's
-//      view held back); a piece the reading doesn't rest on (the allocator's free, VU's hook) a byte off: still read; one it rests on: nothing read, said once; no thread: said; the 5-second line
+//      view held back); a piece the reading doesn't rest on (the allocator's free, VU's hook) a byte off: still read; one it rests on: nothing read, said once; no thread: said; the 5-second line; the held-back line (scopeview.cpp, HeldBackSay) once a second naming every frame left out
 // Usage: framememtest
 
 #include <windows.h>
@@ -901,6 +901,26 @@ void Together() {
     }();
     Check(pieces == 6 && allocator >= 0 && !framemem::kCode[allocator].measure, "six pieces the reading rests on; the allocator's free (VU's hook) not one of them");
     Check(rightWay == kPieces + 1, "each piece a byte off in turn: read on past the others, nothing read past those six, said once (%d of %d)", rightWay, kPieces + 1);
+
+    // Held back: scopeview's line once a second at most, naming the frames left out since the last (framemem::HeldBackSay).
+    framemem::HeldBackSay say;
+    uint32_t count = 0, sayLines = 0, named = 0;
+    for (unsigned long long t = 10000; t < 13000; t += 11) {  // 3 s of frames at 90 a second, every one held back
+        if (say.Frame(t, &count)) {
+            ++sayLines;
+            named += count;
+        }
+    }
+    const uint32_t frames = (13000 - 10000 + 10) / 11;
+    uint32_t first = 0;
+    framemem::HeldBackSay fresh;
+    const bool firstSaid = fresh.Frame(500, &first);
+    Check(firstSaid && first == 1 && sayLines == 3 && named + say.frames == frames, "tight for 3 s at 90 frames a second: %u lines (the first at once, then each second), %u frames named, %u waiting: every one counted",
+          sayLines, named, say.frames);
+    uint32_t back = 0;
+    const uint32_t waiting = say.frames;
+    const bool backSaid = say.Frame(5000, &back);
+    Check(backSaid && back == waiting + 1, "the clock gone back: said, with the %u frames waiting and this one (%u)", waiting, back);
 
     Fresh(64);
     g_threadOk = false;

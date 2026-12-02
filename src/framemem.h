@@ -168,6 +168,25 @@ private:
     std::atomic<uint32_t> readings_{0};
 };
 
+// The scope's view left out of a frame (scopeview.cpp's RoomInFrameMemory): said once a second at most, with the frames left out since the last line;
+// the frames between counted, never each said (a crowded minute would otherwise write a line every frame).
+struct HeldBackSay {
+    unsigned long long saidAt = 0;
+    uint32_t frames = 0;
+    bool said = false;
+    // A frame left out at nowMs: whether to say it now, and how many frames the line names (this one included).
+    bool Frame(unsigned long long nowMs, uint32_t* count) {
+        ++frames;
+        if (said && nowMs >= saidAt && nowMs - saidAt < 1000)
+            return false;
+        said = true;
+        saidAt = nowMs;
+        *count = frames;
+        frames = 0;
+        return true;
+    }
+};
+
 // What the keeper asks of the system and of the game (the test's are made up).
 struct Calls {
     void* (*take)(uint32_t bytes);                          // a buffer of the mod's own; null when the system has no piece that big
