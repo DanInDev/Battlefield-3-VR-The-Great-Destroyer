@@ -60,6 +60,8 @@ void SetCheck(const Check& c);                   // skin.cpp: the test gun's tab
 // rows a bone, at least that many there). frame: the frames shown so far; view: the first-person views uploaded so far (a view's draws share it).
 void NoteDraw(ID3D11DeviceContext* ctx, uint32_t count, uint32_t start, int base, const float* palette, uint32_t paletteBones, uint32_t frame, uint32_t view);
 void OnFrame(ID3D11Device* device, ID3D11DeviceContext* immediate);
+// Whether the draw about to be made on ctx is a colour draw: render targets, a pixel shader and a colour write mask (the depth pass lacks one; NoteDraw).
+bool ColourDraw(ID3D11DeviceContext* ctx);
 const Row* Find(uint32_t count, uint32_t start);  // by its colour or depth draw, ready or not; none while it's switched off
 const Row* ByBody(uint32_t bodyIndices);           // none while it's switched off
 void NotePalms(uint32_t bodyIndices, const float* right, const float* left);

@@ -30,6 +30,8 @@
 //       till the next launch; one no wider, its bottom on the keel: taken.
 //   l14 (issue #36) the learner built into the DLL and fed as its header asks, read from the sources: off unless weapon.txt "learnguns", the
 //       first-person stencil, the player's own palette, no arm or M416 draw, no known gun lately, no lock; its frame from OnPresent
+//   l15 the colour test (gunlearn::ColourDraw) on a software card: render targets, a pixel shader and a colour write mask; multiplayer's depth
+//       pass (all bound but a mask of 0) not colour; l12's scene binds a pixel shader with its colour draws, as the game does
 // Usage: learntest [<folder with the mesh dumps>] (the exe's own folder by default). Prints PASS, FAIL or SKIP per check, with what was measured;
 // the exit code is the failures. Writes only a file of its own in the temp folder (its process's number in its name: two runs at once never share
 // it), never beside the game's files (the log isn't opened).
@@ -1167,7 +1169,12 @@ struct Card {
     ID3D11Device* device = nullptr;
     ID3D11DeviceContext* ctx = nullptr;
     ID3D11RenderTargetView* target = nullptr;
+    ID3D11PixelShader* ps = nullptr;        // a colour draw's (the game's every colour draw has one: gunlearn::ColourDraw asks)
+    ID3D11BlendState* noColour = nullptr;   // a write mask of 0: multiplayer's depth pass, render targets and a pixel shader bound all the same
+    ID3D11BlendState* allColour = nullptr;  // a write mask of all four
 };
+// A pixel shader for the card, compiled here (D3DCompile from d3dcompiler_47.dll, found at run time as the card is: nothing more to link).
+using CompileFn = HRESULT(WINAPI*)(LPCVOID, SIZE_T, LPCSTR, const void*, void*, LPCSTR, LPCSTR, UINT, UINT, ID3DBlob**, ID3DBlob**);
 bool MakeCard(Card& c) {
     HMODULE lib = LoadLibraryW(L"d3d11.dll");
     const auto create = lib ? reinterpret_cast<CreateDeviceFn>(GetProcAddress(lib, "D3D11CreateDevice")) : nullptr;
@@ -1179,7 +1186,23 @@ bool MakeCard(Card& c) {
         return false;
     const bool ok = SUCCEEDED(c.device->CreateRenderTargetView(tex, nullptr, &c.target));
     tex->Release();
-    return ok;
+    HMODULE compiler = LoadLibraryW(L"d3dcompiler_47.dll");
+    const auto compile = compiler ? reinterpret_cast<CompileFn>(GetProcAddress(compiler, "D3DCompile")) : nullptr;
+    static const char kSource[] = "float4 main() : SV_Target { return float4(1, 1, 1, 1); }";
+    ID3DBlob* code = nullptr;
+    if (!compile || FAILED(compile(kSource, sizeof(kSource) - 1, "ps", nullptr, nullptr, "main", "ps_4_0", 0, 0, &code, nullptr)) || !code)
+        return false;
+    const bool shader = SUCCEEDED(c.device->CreatePixelShader(code->GetBufferPointer(), code->GetBufferSize(), nullptr, &c.ps));
+    code->Release();
+    D3D11_BLEND_DESC bd{};
+    bd.RenderTarget[0].SrcBlend = bd.RenderTarget[0].SrcBlendAlpha = D3D11_BLEND_ONE;
+    bd.RenderTarget[0].DestBlend = bd.RenderTarget[0].DestBlendAlpha = D3D11_BLEND_ZERO;
+    bd.RenderTarget[0].BlendOp = bd.RenderTarget[0].BlendOpAlpha = D3D11_BLEND_OP_ADD;
+    bd.RenderTarget[0].RenderTargetWriteMask = 0;
+    const bool none = SUCCEEDED(c.device->CreateBlendState(&bd, &c.noColour));
+    bd.RenderTarget[0].RenderTargetWriteMask = D3D11_COLOR_WRITE_ENABLE_ALL;
+    const bool all = SUCCEEDED(c.device->CreateBlendState(&bd, &c.allColour));
+    return ok && shader && none && all;
 }
 ID3D11Buffer* MakeBuffer(ID3D11Device* device, const std::vector<uint8_t>& data, UINT bind) {
     D3D11_BUFFER_DESC bd{static_cast<UINT>(data.size()), D3D11_USAGE_DEFAULT, bind, 0, 0, 0};
@@ -1208,10 +1231,15 @@ struct Scene {
         const UINT offset = 0;
         c->IASetVertexBuffers(0, 1, &vb, &stride, &offset);
         c->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-        if (colour)
+        // (A colour draw with a pixel shader, as the game's every colour draw is: without one gunlearn::ColourDraw takes it for a depth pass.)
+        if (colour) {
             c->OMSetRenderTargets(1, &card.target, nullptr);
-        else
+            c->PSSetShader(card.ps, nullptr, 0);
+        } else {
             c->OMSetRenderTargets(0, nullptr, nullptr);
+            c->PSSetShader(nullptr, nullptr, 0);
+        }
+        c->OMSetBlendState(nullptr, nullptr, 0xFFFFFFFF);
     }
     // One frame as the game draws the gun: its depth pass first (no render targets), then its colour body, in one view; then the frame's end.
     void Frame(bool end = true) {
@@ -1635,6 +1663,33 @@ void FeedChecks() {
            "l14b learnguns test 17013: the M16A4's colour and depth passes and untagged draws handed though it's drawn now; another known gun, the arms, parts not");
 }
 
+// l15 the colour test (gunlearn::ColourDraw) on a software card, each way a draw can be bound, no dump needed: nothing bound and render targets alone
+// (the campaign's depth pass has none): no; render targets and a pixel shader, no blend state or one writing every colour: yes; render targets, a
+// pixel shader and a write mask of 0 (multiplayer's depth pass, the bench 2026-12-02): no; a pixel shader without render targets: no.
+void ColourChecks() {
+    Card c;
+    if (!MakeCard(c)) {
+        Skip("l15: no software graphics card (WARP) or no shader compiler here");
+        return;
+    }
+    const auto bind = [&](bool targets, bool shader, ID3D11BlendState* blend) {
+        if (targets)
+            c.ctx->OMSetRenderTargets(1, &c.target, nullptr);
+        else
+            c.ctx->OMSetRenderTargets(0, nullptr, nullptr);
+        c.ctx->PSSetShader(shader ? c.ps : nullptr, nullptr, 0);
+        c.ctx->OMSetBlendState(blend, nullptr, 0xFFFFFFFF);
+        return gunlearn::ColourDraw(c.ctx);
+    };
+    const bool nothing = bind(false, false, nullptr), targetsAlone = bind(true, false, nullptr), shaderAlone = bind(false, true, nullptr);
+    const bool colour = bind(true, true, nullptr), colourAll = bind(true, true, c.allColour), depthMp = bind(true, true, c.noColour);
+    CheckF(!nothing && !targetsAlone && !shaderAlone, "l15 nothing bound, render targets alone, a pixel shader alone: no colour draw (%d %d %d)", nothing, targetsAlone,
+           shaderAlone);
+    CheckF(colour && colourAll, "l15 render targets and a pixel shader, no blend state or one writing every colour: a colour draw (%d %d)", colour, colourAll);
+    CheckF(!depthMp, "l15 render targets, a pixel shader and a write mask of 0 (multiplayer's depth pass): no colour draw (%d)", depthMp);
+    CheckF(!gunlearn::ColourDraw(nullptr), "l15 no context: no colour draw");
+}
+
 void WiringChecks() {
     const std::string cmake = ReadAll("CMakeLists.txt"), skin = ReadAll("src/skin.cpp"), xr = ReadAll("src/xr_runtime.cpp");
     if (cmake.empty() || skin.empty() || xr.empty()) {
@@ -1652,11 +1707,12 @@ void WiringChecks() {
     // (Known guns by their draws' keys, FpBatchKind, not by the hands' frames: on the bench, no hands active, g_heldFrame is never set and the M249 was
     // learned as new, 2026-12-02.)
     const bool rules = body.find("const char kind = FpBatchKind(key);") != std::string::npos && body.find("const bool known = kind == 'G' || kind == 'W';") != std::string::npos &&
+                       body.find("    if (HeldSightDraw(key))\n        return;") != std::string::npos &&
                        body.find("if (!gunlearn::Handed(kind, test, testGun, g_learnKnownSeen.load(") != std::string::npos &&
                        body.find("g_heldFrame") == std::string::npos && body.find("ref & kFirstPersonStencil") != std::string::npos &&
                        body.find("PlayersOwn(t_upload.bytes)") != std::string::npos && body.find("BoundSlot(ctx, t_upload.resource) < 0") != std::string::npos &&
                        body.find("t_upload.bytes.size() != kGloveUploadSize") != std::string::npos && body.find("lock") == std::string::npos;
-    CheckF(rules, "l14 LearnDraw: the first-person stencil, the player's own palette whole and bound, no arm or M416 draw, no known gun lately (but in the test), no lock");
+    CheckF(rules, "l14 LearnDraw: the first-person stencil, the player's own palette whole and bound, no arm or M416 draw, no held sight, no known gun lately (but in the test), no lock");
     // (Without hands active the mod keeps 288 bytes of each palette upload: the learner, which wants the whole 4096, saw nothing on the bench till it asked.)
     CheckF(skin.find("bool whole = gunlearn::On() ||") != std::string::npos, "l14 the palette uploads kept whole while the learner is on");
     const size_t call = skin.find("        if (gunlearn::On() && count >= gunlearn::kBodyLeast)\n            LearnDraw(ctx, key);");
@@ -1702,6 +1758,7 @@ int main(int argc, char** argv) {
     UprightChecks();
     CardChecks(dumps[1], fits[1]);
     FeedChecks();
+    ColourChecks();
     WiringChecks();
     gunlearn::Set(0, 0);
     gunlearn::OnFrame(nullptr, nullptr);

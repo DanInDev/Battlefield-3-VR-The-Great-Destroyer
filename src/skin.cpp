@@ -11741,7 +11741,17 @@ bool LearnTestDepth(const DrawKey& key, uint32_t test) {
             return true;
     return false;
 }
+// A held sight's body or depth pass (kHeldSights: fpbatchlog tags none of them): never a gun to learn. The G36C's EoTech (9384/0, a row of its own)
+// reached the learner and went into heldguns.txt as refused for good (the bench, 2026-12-02; the review of #36).
+bool HeldSightDraw(const DrawKey& key) {
+    for (const HeldSight& s : kHeldSights)
+        if (SameDraw(key, s.body) || SameDraw(key, s.depth))
+            return true;
+    return false;
+}
 void LearnDraw(ID3D11DeviceContext* ctx, const DrawKey& key) {
+    if (HeldSightDraw(key))
+        return;
     const uint32_t frame = g_frameSerial.load(std::memory_order_relaxed);
     const char kind = FpBatchKind(key);
     const bool known = kind == 'G' || kind == 'W';
