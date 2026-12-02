@@ -34,7 +34,7 @@ headset test's results).
 
 ```
 VR mod (DLL, together mode)  --GET /pose (30/s), second line "ammo outs ins reloads"-->  client Lua  --NetEvent-->  server Lua
-                             <--GET /round/over|start, /ammo/tap, /ammo/state/L/S/C, /hit/D--  client Lua  <--NetEvent--  server Lua
+                             <--GET /round/over|start, /ammo/tap, /ammo/state/L/S/C, /hit/D, /gun/slots/C/names--  client Lua  <--NetEvent--  server Lua
 ```
 
 - Pose line: `seq ms head(3) yaw pitch roll left(3) right(3) flags [leftTurn(4) cant(4)]`; flags 1 left, 2 right, 4 turns follow.
