@@ -544,6 +544,12 @@ void ThisPc() {
         return;
     }
     const keybind::Table t = TableOf(text);
+    if (t.bindings.lines == 0 && t.bindings.bad == 0) {
+        // (A player who never changed a key: the file holds no binding lines and the game uses its defaults. This PC's VU profile is
+        // such a file (issue #27); reading real lines is checked by 9's cases, and by this check on any PC whose file has them.)
+        Skip("10", "this PC's own settings file has no key-binding lines (the game's defaults): nothing of it to read");
+        return;
+    }
     char said[2048];
     const int n = keybind::Describe(t, said, sizeof(said));
     Report("10", "this PC's own settings file (read only): its key bindings read, every line understood", t.bindings.lines > 0 && t.bindings.bad == 0,

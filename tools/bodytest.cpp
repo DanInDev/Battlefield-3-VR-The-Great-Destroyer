@@ -205,6 +205,9 @@ struct Row {
                          // on a side it lands on the box's end and rolls over its top onto its other side (b2), at rest on a side all the same. Trials
                          // 2026-11-25: whatever its bounce (0.2 to 0.8) or its weight's spread (7 to 14.5 cm either side), it does; lowered 4 cm, half
                          // its drops still did. Its two rests are on its sides, tipped 24 and 40 degrees onto its top.
+    bool footKnown = true;  // its bottom's width from its mesh (or a hand-made hull): a fitted body without its mesh's points has only its hull's,
+                            // which can call a wide bottom narrow (the M249's hull: 0.0 cm, its belt box under it; issue #27). Not known: its
+                            // never-stands and keel rules SKIPPED (counted in the last line), the wide bottom's time limits taken.
 };
 
 // What a run saw.
@@ -245,6 +248,8 @@ Seen Run(const Row& row, int id, float seconds, const loose::Frame* look = nullp
 bool Standing(const float* bone) { return bone[5] > 0.7f || std::fabs(bone[6]) > 0.8f; }
 // The mesh checks of fitted bodies skipped for want of their points: never passed, counted in the last line.
 int g_meshSkipped = 0;
+// The narrow bottom's rules (never left standing, on its keel) skipped for a body whose bottom's width isn't known (Row::footKnown).
+int g_footSkipped = 0;
 // Its mesh at rest: less than 1 cm in. Without its outermost vertices true, a fitted body's counted as skipped (once per check: called before it).
 bool OuterOk(const Row& row, const Seen& s) {
     if (!row.outer) {
@@ -267,8 +272,14 @@ void TestRow(const Row& row) {
     const loose::Spec& spec = *row.spec;
     const int rounds = spec.capacity;
     const float z[3] = {0, 0, 1}, x[3] = {1, 0, 0};
+    // A narrow bottom by its hull alone, its mesh's points missing: judged by none of the narrow rules (SKIPPED), the wide one's limits.
+    const bool unknown = row.narrow && !row.footKnown, narrow = row.narrow && row.footKnown;
     std::printf("---- %s (%s): %d hull points, the rest from %d, its bottom %.1f cm wide (%s)\n", row.shape, spec.name, spec.hullPoints, row.restFrom,
-                row.footprint * 100.0f, row.narrow ? "narrow: it never stands" : "wide: it may stand on it");
+                row.footprint * 100.0f,
+                unknown  ? "its hull's: narrow by it, not known without its mesh's points: never-stands and keel SKIPPED"
+                : narrow ? "narrow: it never stands"
+                         : "wide: it may stand on it");
+    g_footSkipped += unknown ? 5 : 0;  // (b1 twice, b3, b4, b6)
 
     // b1: near upright, rolled 2 degrees either way.
     for (float roll : {2.0f, -2.0f}) {
@@ -278,9 +289,9 @@ void TestRow(const Row& row) {
         const int id = loose::ReleaseBy(spec, kGunKind, bone, rounds, Base(), 1);
         const Seen s = Run(row, id, 4.0f);
         const bool standing = Standing(s.bone);
-        const float within = row.narrow ? 3.0f : 4.0f;
+        const float within = narrow ? 3.0f : 4.0f;
         const bool meshOk = OuterOk(row, s);
-        CheckF(id && s.finite && s.restAt > 0.0f && s.restAt < within && (!row.narrow || !standing) && s.lowest > -0.002f && meshOk,
+        CheckF(id && s.finite && s.restAt > 0.0f && s.restAt < within && (!narrow || !standing) && s.lowest > -0.002f && meshOk,
                "b1 %s dropped from 1 m near upright, rolled %.0f degrees onto its %s: at rest at %.2f s (within %.0f), %s (its top %.2f of up), never a hull point "
                "2 mm in (deepest %.2f mm); %s",
                row.shape, std::fabs(roll), roll > 0.0f ? "right" : "left", s.restAt, within, standing ? "STANDING" : "not standing", s.bone[5],
@@ -335,14 +346,14 @@ void TestRow(const Row& row) {
         else
             std::snprintf(outer, sizeof(outer), "%s", row.fitted ? "its mesh SKIPPED (no points for it)" : "its mesh not checked");
         g_meshSkipped += !row.outer && row.fitted;
-        CheckF((!row.narrow || standing == 0) && unrested == 0 && deepest > -0.002f && deep == 0,
+        CheckF((!narrow || standing == 0) && unrested == 0 && deepest > -0.002f && deep == 0,
                "b3 %s dropped %d ways near upright: %d left standing%s, %d not at rest after 4 s, the deepest hull point %.2f mm in; %s", row.shape, runs, standing,
-               row.narrow ? "" : " (it may)", unrested, -deepest * 1000.0f, outer);
+               narrow ? "" : unknown ? " (not judged)" : " (it may)", unrested, -deepest * 1000.0f, outer);
     }
     // b4: thrown 200 ways (loosetest's g2 throws, the same each run).
     {
         g_noise = 777u;
-        const float within = row.narrow && !row.tube ? 4.0f : 5.0f;
+        const float within = narrow && !row.tube ? 4.0f : 5.0f;
         int standing = 0, late = 0;
         float latest = 0.0f, deepest = 1e9f, latestUp[3] = {};
         int latestThrow = -1;
@@ -387,10 +398,10 @@ void TestRow(const Row& row) {
                 latest = restAt < 0.0f ? 99.0f : restAt, latestThrow = n, latestUp[0] = last[4], latestUp[1] = last[5], latestUp[2] = last[6];
         }
         const double each = moving ? micros / static_cast<double>(moving) : 0.0;
-        CheckF((!row.narrow || standing == 0) && late == 0 && deepest > -0.002f && each < 40.0,
+        CheckF((!narrow || standing == 0) && late == 0 && deepest > -0.002f && each < 40.0,
                "b4 %s thrown 200 ways: %d left standing%s, %d not at rest within %.0f s (the latest %.2f s, throw %d, at rest with (%.2f %.2f %.2f) of its "
                "axes up), the deepest hull point %.2f mm in; %.1f us a frame while it moves",
-               row.shape, standing, row.narrow ? "" : " (it may)", late, within, latest, latestThrow, latestUp[0], latestUp[1], latestUp[2], -deepest * 1000.0f, each);
+               row.shape, standing, narrow ? "" : unknown ? " (not judged)" : " (it may)", late, within, latest, latestThrow, latestUp[0], latestUp[1], latestUp[2], -deepest * 1000.0f, each);
     }
     // b5: lying 120 s, looked away.
     {
@@ -430,7 +441,7 @@ void TestRow(const Row& row) {
                 keelX = spec.hull[i][0];
         bool onKeel = true;
         int offRoll = 0, offPitch = 0, off = -1;
-        for (int roll = -10; roll <= 10 && row.narrow && !row.tube; ++roll)
+        for (int roll = -10; roll <= 10 && narrow && !row.tube; ++roll)
             for (int pitch = -15; pitch <= 15; pitch += 5) {
                 const float r = static_cast<float>(roll) * kDegree, p = static_cast<float>(pitch) * kDegree;
                 const float down[3] = {std::sin(r) * std::cos(p), -std::cos(r) * std::cos(p), std::sin(p)};  // the ground's way in its own axes
@@ -445,7 +456,7 @@ void TestRow(const Row& row) {
                     }
             }
         const float middleX = 0.5f * (spec.boxMin[0] + spec.boxMax[0]);
-        const bool beside = !row.narrow || row.tube || std::fabs(middleX - keelX) >= 0.0039f;  // (a wide bottom has no keel, nor a tube's ring)
+        const bool beside = !narrow || row.tube || std::fabs(middleX - keelX) >= 0.0039f;  // (a wide bottom has no keel, nor a tube's ring)
         bool sized = true;
         for (int k = 0; k < 3; ++k)
             sized &= spec.boxMax[k] > spec.boxMin[k] && row.hullMax[k] > row.hullMin[k];
@@ -456,10 +467,10 @@ void TestRow(const Row& row) {
                "b6 %s's fit: its hull points in its hull box (%s), %s, its middle %.1f mm beside its keel at x %.4f (at least 4), %d points (4-22), its box %s, "
                "%.2f kg, kept, named \"%s\", the rest from %d",
                row.shape, inBox ? "yes" : "NO",
-               row.tube ? "a tube: its back a ring, no keel" : row.narrow ? (onKeel ? std::string("upright it touches on its keel alone")
+               row.tube ? "a tube: its back a ring, no keel" : narrow ? (onKeel ? std::string("upright it touches on its keel alone")
                                     : "upright it touches OFF its keel (rolled " + std::to_string(offRoll) + ", pitched " + std::to_string(offPitch) +
                                           ": its point " + std::to_string(off) + ")").c_str()
-                          : "its bottom wide",
+                          : unknown ? "its keel SKIPPED (its bottom's width not known)" : "its bottom wide",
                std::fabs(middleX - keelX) * 1000.0f, keelX, spec.hullPoints, sized && finite ? "sane" : "NOT sane", spec.massEmpty, spec.name, row.restFrom);
     }
 }
@@ -510,10 +521,16 @@ int main(int argc, char** argv) {
         const float footprint = outer ? outer->footprint : footprintOf(*b.spec);
         rows.push_back({b.shape, b.spec, b.hullMin, b.hullMax, b.restFrom, outer, footprint, footprint < 0.04f, true, std::strcmp(b.shape, "at4") == 0,
                         std::strcmp(b.shape, "pkp") == 0});
+        rows.back().footKnown = outer != nullptr;
     }
     CheckF(bodies >= 12, "the bodies fitted: %d (every held gun, the Stinger, the SMAW with its case and without: 12)", bodies);
-    CheckF(without.empty(), "every fitted body's outermost vertices in %s for b1, b2, b3 and b7: %s", pointsPath,
-           without.empty() ? "yes" : ("NONE for " + without + ": their mesh checks are skipped, never passed (run gunbodyfit build src\\gunbodies.h)").c_str());
+    if (!g_haveOuter && std::strcmp(g_outerWhy, "isn't there") == 0)  // (no file at all: a PC without the mesh dumps, issue #27; a stale one still fails)
+        std::printf("SKIP every fitted body's outermost vertices: %s isn't there (gunbodyfit makes it from the mesh dumps): their mesh checks and the "
+                    "narrow bottoms' rules are skipped, counted in the last line\n",
+                    pointsPath);
+    else
+        CheckF(without.empty(), "every fitted body's outermost vertices in %s for b1, b2, b3 and b7: %s", pointsPath,
+               without.empty() ? "yes" : ("NONE for " + without + ": their mesh checks are skipped, never passed (run gunbodyfit build src\\gunbodies.h)").c_str());
     for (const Row& row : rows)
         TestRow(row);
 
@@ -641,6 +658,7 @@ int main(int argc, char** argv) {
                specs.size(), same && said ? "yes" : differ.empty() ? "its words" : differ.c_str());
     }
 
-    std::printf("%d checks, %d failed, %d mesh checks skipped (no points)\n", g_checks, g_failures, g_meshSkipped);
+    std::printf("%d checks, %d failed, %d mesh checks skipped (no points), %d narrow-bottom rules skipped (the bottom's width not known)\n", g_checks,
+                g_failures, g_meshSkipped, g_footSkipped);
     return g_failures;
 }

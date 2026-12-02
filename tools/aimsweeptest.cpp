@@ -1557,6 +1557,8 @@ int main() {
         // The time on this program's own memory: 32 MB (random words, four looks at the camera's angles, one 0x40 above the anchor) looked through by
         // ReachThrough with aimmemory.h's GameMemory, as aim.cpp's ReachLook does (VirtualQuery, the working set, QueryPerformanceCounter): best of three.
         // Then with 3 ms to do it in: cut, the look nearest the anchor found all the same (up to three tries: this program runs at Idle beside others).
+        // The 3 ms is at most a third of the best whole read: a PC that reads all 32 MB within 3 ms never cut (the owner's: best of three 2.6 to
+        // 2.7 ms, cut 0 after 32.0 MB in 2555 us, a FAIL in one gate run of two, issue #27), and what's checked is the cut, not the PC's speed.
         constexpr size_t kBytes = 32u << 20;
         constexpr float kY = 1.7317f, kP = -0.4127f;  // (angles no other memory of this program holds)
         uint32_t* memory = static_cast<uint32_t*>(VirtualAlloc(nullptr, kBytes, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE));
@@ -1565,7 +1567,7 @@ int main() {
         double best = 1e9;
         size_t bytes = 0, cutBytes = 0;
         bool cut = false, nearFound = false;
-        uint64_t cutMicros = 0;
+        uint64_t cutMicros = 0, budget = 3000;
         if (memory && piece) {
             std::mt19937 random(1118);
             for (size_t k = 0; k < kBytes / 4; ++k)
@@ -1593,10 +1595,11 @@ int main() {
                 found = t.counts[2], bytes = t.bytes;
                 struck += t.slowNow;  // (plain RAM: never, whatever this program's thread is switched out for meanwhile)
             }
+            budget = std::clamp<uint64_t>(static_cast<uint64_t>(best * 1000.0 / 3.0), 200, 3000);
             for (int tries = 0; tries < 3 && !(cut && nearFound); ++tries) {
                 aimrules::ReachMemo memo;
                 std::vector<aimrules::Reached> places;
-                const aimrules::ReachTotals t = aimrules::ReachThrough(spans, n, m, memo, kY, kP, false, places, 3000);
+                const aimrules::ReachTotals t = aimrules::ReachThrough(spans, n, m, memo, kY, kP, false, places, budget);
                 cut = t.cut, cutBytes = t.bytes, cutMicros = t.micros, nearFound = false;
                 for (const aimrules::Reached& p : places)
                     nearFound = nearFound || p.at == nearest;
@@ -1610,10 +1613,10 @@ int main() {
         Report("22", "the time: 32 MB of this program's own memory through aimmemory.h", memory && piece && found == 4 && bytes >= kBytes &&
                                                                                               bytes <= kBytes + (kBytes / 0x10000 + 16) * 24 && best < 100.0 && cut &&
                                                                                               cutBytes < kBytes && nearFound && struck == 0,
-               "the four looks found %d, %zu bytes read of %zu; best of three %.1f ms (%.0f MB a second), plain RAM struck as slow %d times; with 3 ms: cut %d "
-               "after %.1f MB in %llu us, the look nearest the anchor found %d",
-               found, bytes, kBytes, best, best > 0 ? 32.0 / (best / 1000.0) : 0.0, struck, cut, cutBytes / 1048576.0, static_cast<unsigned long long>(cutMicros),
-               nearFound);
+               "the four looks found %d, %zu bytes read of %zu; best of three %.1f ms (%.0f MB a second), plain RAM struck as slow %d times; with %llu us: "
+               "cut %d after %.1f MB in %llu us, the look nearest the anchor found %d",
+               found, bytes, kBytes, best, best > 0 ? 32.0 / (best / 1000.0) : 0.0, struck, static_cast<unsigned long long>(budget), cut,
+               cutBytes / 1048576.0, static_cast<unsigned long long>(cutMicros), nearFound);
     }
     // 23
     {
