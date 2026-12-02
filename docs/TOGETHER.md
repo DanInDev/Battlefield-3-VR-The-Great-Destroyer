@@ -120,7 +120,10 @@ the scoreboard, the round's end, VU's own screens. (Issue #1; the switch is chec
 DLL now, off without the line) each first-person draw with the player's own palette while no gun the mod knows is drawn: it
 finds the gun's body, reads its mesh back once and learns its frame bone and body ("Held gun: draw N from S's mesh read: frame
 bone ..., its body ... m long"), then its depth pass ("... depth pass found"); refused meshes go into `heldguns.txt` beside the
-DLL. On the bench (2026-12-02) the G36C's body was read: frame bone 0, 0.74 m long. A gun is "learned" (the line "a new gun
+DLL. On the bench (2026-12-02) the G36C's body was read: frame bone 0, 0.74 m long; its scope and foregrip refused. A colour draw
+is one with render targets, a pixel shader and a colour write mask: multiplayer's depth pass has the first two bound (it was taken
+for a body till the mask was asked). Its depth pass is still not found in multiplayer ("21105's depth pass isn't found yet": the
+hunt looks for a depth draw whose palette holds the body's frame matrix; #51). A gun is "learned" (the line "a new gun
 learned ... the hands hold it now", saved) only once the game's palms on it are known too, and those come from the hands' own
 rig: with nobody in the headset that line never comes (#51). `learnguns test <count>` (a known gun, its colour draw's index
 count, the M16A4's 17013) runs the same steps on a known gun and checks the result against its row once it's learned, which

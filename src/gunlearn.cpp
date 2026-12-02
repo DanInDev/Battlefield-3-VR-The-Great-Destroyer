@@ -1456,6 +1456,18 @@ void NoteDraw(ID3D11DeviceContext* ctx, uint32_t count, uint32_t start, int base
             if (ps)
                 ps->Release();
         }
+        // (A pixel shader is bound in multiplayer's depth pass too, the bench 2026-12-02: a pass that writes depth alone writes no colour, its
+        // blend state's write mask 0 on the first target. No blend state bound is the default's, which writes every colour.)
+        if (colour) {
+            ID3D11BlendState* blend = nullptr;
+            ctx->OMGetBlendState(&blend, nullptr, nullptr);
+            if (blend) {
+                D3D11_BLEND_DESC desc{};
+                blend->GetDesc(&desc);
+                colour = desc.RenderTarget[0].RenderTargetWriteMask != 0;
+                blend->Release();
+            }
+        }
     }
     std::lock_guard lock(g_mutex);
     if (!g_mode.load(std::memory_order_relaxed))
