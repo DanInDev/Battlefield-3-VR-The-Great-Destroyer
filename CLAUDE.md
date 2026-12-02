@@ -143,3 +143,4 @@ opened in this folder.
   only mouse and keyboard, so a gamepad player reads as away. Don't force the focus over the owner's program: the VU client's
   soldier pick needs a click, so bench checks wait (the client closed meanwhile so it doesn't load the GPU). Asked, the owner allowed taking the focus for that one run (2026-12-02): ask again each time.
 - PowerShell 5.1's `Set-Content -Encoding utf8` writes a BOM: a commit message file made so starts the subject with one. Write it from the Bash tool (`printf ... > file`) or with the Write tool.
+- 2026-12-03: our VU server crashed on the first RCON command after `rcon modList.ReloadExtensions` (#62); the same command on a freshly started server ran. Reload a server mod by restarting the server. The server keeps no log of Lua's `print`: answer through RCON.

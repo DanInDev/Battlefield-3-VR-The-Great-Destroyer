@@ -626,3 +626,6 @@ Events:Subscribe('Engine:Update', function(deltaTime)
 end)
 
 print('bfvr-sync: server part loaded')
+
+-- Research for #62 (bfvr.grenade): server/mods/bfvr-sync/ext/Server/grenadelab.lua
+require('grenadelab')
