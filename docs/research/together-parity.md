@@ -104,7 +104,7 @@ SteamVR was running, but no OpenXR session (no headset), so anything driven from
 | Question | Result | Evidence |
 | --- | --- | --- |
 | Do MP arms and guns carry the campaign's draw keys? | **US: yes. RU: no.** As US, the arms (`characters/arms/arms1p_bareglove03`) draw as `13755/15051`, the campaign's gloves, with the other arms and body keys (`8529/0`, `4506/8529`, `2016/13035`, `21189/28806`, `7617/49995`), all tagged known. The M16A4 matches a held-gun row (`18675/18675`, `17013/312`), and its ACOG matches the part row (`9273/9594`, `9273/12`, `acog_scope_1p_Mesh`). As RU (`arms1p_ru/arms1p_rus_Mesh`) only the gun and the ACOG are known: no arms draw is. RU's unknown draws: `6039/21333`, `4890/16443`, `9684/6759`, `6759/0`, `22194/31254`, `9060/53448` | `fpbatchlog 1`; the M16A4 also carried a foregrip (`foregrip_1p`, draw `1350/17325`, no row) |
-| The player's own bone palette | **None found: a strong lead that hands and guns would stay unplaced.** `drawscan 60` logs every draw with the player's own 4096-byte palette (bone 0 within 5 m of the origin, bound for the draw). It logged nothing. Every hand and gun placement asks the same test (`PlayersOwn`, 15 places in `skin.cpp`, held guns at 10586, arms at 11623). The cause isn't established: another upload size, the palette's origin, or the scan itself. The first-person batches' origin is a whole-metre point near the camera (`-168 64 -466`, the camera 2.2 m from it), which by itself would pass | `drawscan 60` for 6 s; `armtrace` doesn't run without the hands active (`skin.cpp:11678`, `g_handsActive`, the headset's controllers) |
+| The player's own bone palette | **Found, the same as in the campaign (corrected the same night, #29).** The first run's "none" was the scan: `drawscan` asked for the whole 4096 bytes of the last palette upload, and without hands active (no controllers) the mod keeps only its first 288. `owntrace 4` (a read-only probe, #29) then showed at every arms and held-gun draw (gloves `13755/15051`, M16A4 `18675/18675`, `17013/312`, the other arms) the last palette upload "own yes", bone 0 within 2.2 m (e.g. gloves `1.96 1.79 -0.35`: the first-person batch's space about its origin), bound in vertex-shader slot 0 (4096 B; slots 1 and 2 hold 512 and 352 B). With the scan keeping whole palettes, `drawscan 60` logs the gloves, both other arms, the M16A4's two draws and the ACOG. So `PlayersOwn` passes in multiplayer: placing hands and guns waits only on the controllers (the headset) | `drawscan 60` before and after the fix; `owntrace 4` (`re/own-palette`, 2026-12-02) |
 | True per-eye views | **Yes on the bench**: "Views: 2 views", "Mode -> stereo (together: spawned, the headset's view)" | log |
 | Does the client's count follow the server's? | **Yes, without a shot**: `ammo <me> out`, then 31/217 -> 1/247 in the client Lua's "own gun here", and `in` back to 31/217 | `rcon bfvr.sync ammo`, `report` |
 | Slots read? | **No**: "Ammo: the gun in the hands is in slot 0 ... the game's words in slots 0 and 1: -1, -1" (cause 1 confirmed) | log |
@@ -130,9 +130,9 @@ The frame memory's headroom can't be read with the current build: it needs a rea
 
 ## Order that follows
 
-1. Done 2026-12-02 (above): US arms and the M16A4 with its ACOG carry the campaign's keys, and RU arms don't. Next is why no
-   draw passes `PlayersOwn` in MP: a read-only probe that logs, at the gloves' draw, the bound upload's size and bone 0.
-   That decides whether hands can be placed at all.
+1. Done 2026-12-02 (above): US arms and the M16A4 with its ACOG carry the campaign's keys, and RU arms don't; the player's own
+   palette is found in MP as in the campaign (#29: the earlier "none" was the scan). Hands and guns can be placed: the next
+   evidence needs the headset (its controllers turn the hands on).
 2. Cause 1: read the slots from the client soldier's weapons component. Start from `bf3-vr\bf3-vr`'s
    `re/notes/soldier.md` and verify it live. This brings back holsters, the kick, the buzz and the per-gun mechanisms.
 3. Cause 4: a read-only frame-memory probe, then a scope view held back when it's tight; `[aim] game_camera` checked under VU.

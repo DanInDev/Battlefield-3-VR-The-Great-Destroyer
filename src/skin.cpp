@@ -428,6 +428,9 @@ std::atomic<bool> g_bodyStereo{true};
 std::atomic<int> g_fpProbeFrames{0};
 std::atomic<int> g_drawScan{0};  // weapon.txt "drawscan", "allrec": ScanOwnDraw
 std::atomic<int> g_armTrace{0};  // weapon.txt "armtrace N": for that many frames, a line for each of the arms' draws: where it was put
+// weapon.txt "owntrace N" (issue #29, read only): for N seconds, once a second for each kind of the arms' and held guns' draws, what the player's-own
+// test sees at the draw (OwnTrace). GetTickCount64 when it ends, 0 off.
+std::atomic<ULONGLONG> g_ownTraceUntil{0};
 std::atomic<bool> g_gunPartLog{false};  // weapon.txt "gunpartlog": twice a second, each part of the rifle against its body, as the game has them
 // weapon.txt "partshift 7848 1 x y z": that part's bone (draw of that many indices) so far from where the game has it, before anything else looks at it: a pose of the game's on foot, to see which part is which. "partpin 0": seated, the parts left where the game has them.
 struct PartShift {
@@ -1151,6 +1154,26 @@ std::atomic<UINT> g_shifted{0}, g_noCopy{0}, g_noSlot{0}, g_notSkinned{0};
 
 thread_local Upload t_upload;
 
+// weapon.txt "owntrace" (OwnTrace): this thread's latest gloves-sized uploads, each buffer's bone 0 as last written, so a draw can say what each
+// buffer bound to it held.
+struct PaletteSeen {
+    ID3D11Resource* resource = nullptr;
+    float bone0[3] = {};
+    uint32_t serial = 0;
+};
+thread_local PaletteSeen t_palettes[32];
+thread_local int t_paletteNext = 0;
+void NotePalette(ID3D11Resource* resource, const uint8_t* data) {
+    const auto* b = reinterpret_cast<const float*>(data);
+    for (PaletteSeen& p : t_palettes)
+        if (p.resource == resource) {
+            p.bone0[0] = b[3], p.bone0[1] = b[7], p.bone0[2] = b[11], p.serial = t_uploadSerial;
+            return;
+        }
+    PaletteSeen& p = t_palettes[t_paletteNext++ % std::size(t_palettes)];
+    p.resource = resource, p.bone0[0] = b[3], p.bone0[1] = b[7], p.bone0[2] = b[11], p.serial = t_uploadSerial;
+}
+
 // Bone selector, for working out which gloves bones belong to which hand: hands.txt next to the
 // DLL lists gloves palette numbers ("0-27, 40" or "all"); only those are shifted. Read by Probe.
 // Found with it (the user judging in the headset): bones 0-23 are the left hand, 24-54 the right;
@@ -1411,6 +1434,8 @@ void ReadWeaponSelection() {
     //   "fpbatchlog 1"       research, read-only: once a second a line for each kind of first-person batch the game draws (its flags, views, origin,
     //                        camera, meshes) and the draws made with its camera (fpbatch.cpp, docs\research\fp_batches.md); only while the line is
     //                        there: without it the game's camera set isn't hooked at all
+    //   "owntrace 5"         research, read-only, for 5 seconds: once a second for each kind of the arms' and held guns' draws, the last
+    //                        4096-byte upload (bone 0, own or not, bound or not) and the buffers bound to the vertex shader (issue #29, OwnTrace)
     float shift[3] = {}, floor = 0.0f, wcam[3] = {};
     bool hide = false, watch = false, dump = false, any = false, wcamSet = false;
     UINT hideFx[4] = {};
@@ -2777,6 +2802,13 @@ void ReadWeaponSelection() {
             line = next;
             continue;
         }
+        if (const char* ot = std::strstr(line, "owntrace")) {  // OwnTrace
+            int seconds = 5;
+            sscanf_s(ot + 8, "%d", &seconds);
+            g_ownTraceUntil = seconds > 0 ? GetTickCount64() + static_cast<ULONGLONG>(std::clamp(seconds, 1, 60)) * 1000 : 0;
+            line = next;
+            continue;
+        }
         if (const char* ds = std::strstr(line, "drawscan")) {  // ScanOwnDraw
             int frames = 60;
             sscanf_s(ds + 8, "%d", &frames);
@@ -4016,13 +4048,19 @@ void HandleUpload(const PendingMap& p) {
             // Every upload the gloves' size, not only those whose bones all passed as matrices:
             // only a third did (scaled bones break the row).
             // The gun's draws read only its first bones: those are always kept, for the magazine.
-            // Whole uploads (some 600 a frame) only while something else needs them.
+            // Whole uploads (some 600 a frame) only while something else needs them. The draw scan and its recording read the whole
+            // palette too (ScanOwnDraw asks for all 4096 bytes): without hands active (no controllers, the bench) it never logged a
+            // draw, which read as "no palette is the player's own" (issue #29, 2026-12-02).
             if (p.size == kGloveUploadSize) {
                 bool whole = g_handShift.load(std::memory_order_relaxed) ||
                              g_weaponShift.load(std::memory_order_relaxed) ||
                              g_weaponWatch.load(std::memory_order_relaxed) ||
                              g_dumpWanted.load(std::memory_order_relaxed) ||
-                             g_handsActive.load(std::memory_order_relaxed);
+                             g_handsActive.load(std::memory_order_relaxed) ||
+                             g_drawScan.load(std::memory_order_relaxed) > 0 ||
+                             (g_drawScanRec.load(std::memory_order_relaxed) && g_recUntil.load(std::memory_order_relaxed));
+                if (g_ownTraceUntil.load(std::memory_order_relaxed))
+                    NotePalette(p.resource, data);
                 t_upload.resource = p.resource;
                 t_upload.serial = t_uploadSerial;
                 t_upload.bytes.assign(data, data + (whole ? p.size : kGunPrefix));
@@ -11580,6 +11618,67 @@ char FpBatchKind(const DrawKey& key) {
     return 0;
 }
 
+// weapon.txt "owntrace N" (issue #29, read only): once a second for each kind of the arms' (A), held guns' (G) and the rifle's (W) draws, what
+// PlayersOwn and BoundSlot see there: this thread's last 4096-byte upload (how much of it is kept, bone 0, own or not, bound or not) and each
+// constant buffer bound to the vertex shader (its size, and a gloves-sized one's bone 0 as last uploaded on this thread).
+void OwnTrace(ID3D11DeviceContext* ctx, UINT count, UINT start, INT base) {
+    const ULONGLONG now = GetTickCount64();
+    const ULONGLONG until = g_ownTraceUntil.load(std::memory_order_relaxed);
+    if (!until)
+        return;
+    if (now > until) {
+        if (g_ownTraceUntil.exchange(0) == until)
+            Log("Own trace: done");
+        return;
+    }
+    const char kind = FpBatchKind(DrawKey{count, start, base});
+    if (kind != 'A' && kind != 'G' && kind != 'W')
+        return;
+    {
+        static std::mutex s_mutex;
+        static std::unordered_map<uint64_t, ULONGLONG> s_last;
+        std::lock_guard lock(s_mutex);
+        ULONGLONG& last = s_last[(static_cast<uint64_t>(count) << 32) ^ start];
+        if (now - last < 1000)
+            return;
+        last = now;
+    }
+    char upload[200];
+    const Upload& u = t_upload;
+    if (!u.resource || u.bytes.size() < 48) {
+        std::snprintf(upload, sizeof(upload), "none kept on this thread");
+    } else {
+        const auto* b = reinterpret_cast<const float*>(u.bytes.data());
+        const int slot = BoundSlot(ctx, u.resource);
+        char where[24];
+        std::snprintf(where, sizeof(where), slot >= 0 ? "bound in slot %d" : "not bound", slot);
+        std::snprintf(upload, sizeof(upload), "%zu bytes kept, %u uploads ago, bone 0 (%.2f %.2f %.2f): own %s, %s", u.bytes.size(),
+                      t_uploadSerial - u.serial, b[3], b[7], b[11], PlayersOwn(u.bytes) ? "yes" : "NO", where);
+    }
+    char buffers[700] = {};
+    size_t used = 0;
+    ID3D11Buffer* bound[D3D11_COMMONSHADER_CONSTANT_BUFFER_API_SLOT_COUNT] = {};
+    ctx->VSGetConstantBuffers(0, D3D11_COMMONSHADER_CONSTANT_BUFFER_API_SLOT_COUNT, bound);
+    for (UINT i = 0; i < D3D11_COMMONSHADER_CONSTANT_BUFFER_API_SLOT_COUNT; ++i) {
+        if (!bound[i])
+            continue;
+        D3D11_BUFFER_DESC desc{};
+        bound[i]->GetDesc(&desc);
+        int n = std::snprintf(buffers + used, sizeof(buffers) - used, "%sslot %u %u B", used ? ", " : "", i, desc.ByteWidth);
+        if (n > 0 && used + n < sizeof(buffers))
+            used += static_cast<size_t>(n);
+        for (const PaletteSeen& p : t_palettes)
+            if (p.resource && p.resource == bound[i]) {
+                n = std::snprintf(buffers + used, sizeof(buffers) - used, " (bone 0 (%.2f %.2f %.2f), %u uploads ago)", p.bone0[0], p.bone0[1], p.bone0[2],
+                                  t_uploadSerial - p.serial);
+                if (n > 0 && used + n < sizeof(buffers))
+                    used += static_cast<size_t>(n);
+            }
+        bound[i]->Release();
+    }
+    Log("Own trace: %u/%u/%d (%c): the last 4096-byte upload: %s; bound to the vertex shader: %s", count, start, base, kind, upload, used ? buffers : "nothing");
+}
+
 void DrawIndexed(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, INT base) {
     postpin::Pin pin(ctx, count);  // the vignette's constants held as at 100 degrees for this draw (postpin.h)
     ++t_drawSerial;
@@ -11590,6 +11689,8 @@ void DrawIndexed(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, IN
     if (g_drawScan.load(std::memory_order_relaxed) > 0 ||
         (g_drawScanRec.load(std::memory_order_relaxed) && g_recUntil.load(std::memory_order_relaxed)))
         ScanOwnDraw(ctx, count, start, base);
+    if (g_ownTraceUntil.load(std::memory_order_relaxed))
+        OwnTrace(ctx, count, start, base);
     switch (effects::NoteDrawIndexed(ctx, count, start, base)) {
     case effects::kHide:
         return;  // weapon.txt "hidefx" / "hideps"
