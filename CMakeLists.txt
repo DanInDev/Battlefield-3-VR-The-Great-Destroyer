@@ -743,6 +743,10 @@ add_executable(partkeytest tools/partkeytest.cpp)
 # right hip, the knife on the left chest, gadgets over the shoulders, grenades on the right chest; a grip pressed in a zone draws, one carried in
 # doesn't; the body's yaw lazy (0.6 rad), the eyes levelled about the neck, the places fitted to a 1.60 m and a 1.95 m player; mirrored left-handed.
 add_executable(bodyzonetest tools/bodyzonetest.cpp)
+# Grenades by hand without the game (src/grenadehands.h, issue #60; BF4-VR's grenade_hands and its reload_test grenade cases): taken at the right
+# chest, the pin pulled 5 cm within 10 cm, an overarm and an underarm throw at the hand's speed (5 percent), a slow let-go dropped, the pin in or
+# tracking lost put back, a grip far from the grenade pulling nothing, the teeth, either hand, the place turned and sized with the player.
+add_executable(grenadehandstest tools/grenadehandstest.cpp)
 
 # The pose line for the server mod (src/posewire.h): the body frame along the gun, the hands from the eyes, the head's turn.
 add_executable(posewiretest tools/posewiretest.cpp)

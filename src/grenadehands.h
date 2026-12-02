@@ -1,0 +1,247 @@
+#pragma once
+
+// Grenades by hand, the gestures (issue #60, for #54; the owner's layout of 2026-12-02): the off hand takes a grenade at the right chest
+// (bodyzones' kGrenade, #56), the gun hand pulls the pin, a let-go throws it with the hand's speed, drops it at the hand (the pin out, the hand
+// slow) or puts it back (the pin in, tracking lost). Engine-free: room metres (OpenXR LOCAL), no game calls, no logs, header only;
+// tools/grenadehandstest.cpp runs it. The throw in the game is #54's; the grenade drawn in the hand and on the chest #55's.
+//
+// Ported from BF4-VR (..\..\bf4-vr): src/weapon/grenade_hands.* (grenade_hands::update, velocity_ending, release_velocity: the take, the pin
+// with its squeeze grace, the teeth, either hand, the fastest 80 ms velocity of the last 0.15 s), and its tests/reload_test.cpp grenade cases.
+// Changed here: the pin's reach 10 cm (BF4-VR 12; #60 as filed), the take's reach scaled with the player's height as bodyzones' radii are (#56's
+// review), the place from bodyzones.
+
+#include <cmath>
+
+#include "bodyzones.h"
+
+namespace grenadehands {
+
+using bodyzones::V3;
+
+// The grenade's place in the room: bodyzones' right chest for a body at yaw with its levelled eyes at head (mirrored left-handed).
+inline V3 GrenadePlace(const V3& head, float yaw, bool leftHanded, const bodyzones::Size& size) {
+    return bodyzones::BodyPoint(head, yaw, bodyzones::kGrenade, leftHanded, size);
+}
+
+struct Frame {
+    float seconds = 0.0f;  // since the last Update
+    bool handsValid = false;
+    V3 offHand;   // holds and throws the grenade
+    V3 gunHand;   // pulls the pin
+    V3 grenade;   // its place on the chest (GrenadePlace)
+    bool offGrip = false, gunGrip = false;
+    bool haveGrenade = true;  // the game still has one to throw
+    // The gun away (dropped, on the sling): the gun hand may take the grenade too; it then holds and throws, and the off hand pulls the pin.
+    bool eitherHand = false;
+    // The mouth: a grenade held there a moment takes its pin in the teeth; yanked away, the pin comes out (BF4-VR, the owner's idea 2026-11-14).
+    bool hasMouth = false;
+    V3 mouth;
+    float reachScale = 1.0f;  // bodyzones::Size::scale: the take's reach grows with the player
+};
+
+enum class Event {
+    None,
+    Taken,
+    PinPulled,
+    Thrown,   // velocity and position
+    Dropped,  // the pin out, let go without a throw: falls at the hand
+    PutBack,  // the pin in (or tracking lost): back on the chest
+};
+
+struct Result {
+    Event event = Event::None;
+    V3 velocity;  // Thrown, Dropped: the hand's at the let-go
+    V3 position;  // where it leaves the hand
+    bool holding = false;
+    bool armed = false;
+    bool offBusy = false;   // the off hand's grip is the grenade's, not the game's
+    bool gunBusy = false;   // the gun hand's grip is the pin's (or the grenade's), not the gun's
+    int hand = 0;           // the hand holding it: 0 the off hand, 1 the gun hand (eitherHand)
+    bool pinBitten = false;  // the pin in the teeth: yank the grenade away to pull it
+    bool biteNow = false;    // this Update the teeth took it (a tick)
+};
+
+struct Config {
+    float reachTake = 0.10f;      // the grenade's place (times Frame::reachScale)
+    float reachPin = 0.10f;       // the other hand this close to the grenade takes the pin
+    float pinPull = 0.05f;        // pulled this far = the pin out
+    float pinPressGrace = 0.4f;   // a squeeze this recent still takes the pin on arriving (not one held on the gun)
+    float throwSpeed = 1.5f;      // m/s at the let-go that makes a throw
+    float velocityWindow = 0.08f;  // seconds of the hand's motion in one velocity
+    float releaseLookback = 0.15f;  // the throw is the fastest such velocity this long before the let-go
+    float mouthReach = 0.10f;     // the holding hand this close to the mouth ...
+    float biteSeconds = 0.15f;    // ... this long: the pin in the teeth
+    float mouthPull = 0.18f;      // then this far from the mouth: the pin out
+};
+
+class Hands {
+public:
+    explicit Hands(const Config& config = {}) : config_(config) {}
+
+    void Reset() { *this = Hands(config_); }
+
+    Result Update(const Frame& f) {
+        Result r;
+        const bool offPressed = f.offGrip && !lastOffGrip_, offReleased = !f.offGrip && lastOffGrip_;
+        const bool gunPressed = f.gunGrip && !lastGunGrip_, gunReleased = !f.gunGrip && lastGunGrip_;
+        lastOffGrip_ = f.offGrip;
+        lastGunGrip_ = f.gunGrip;
+        clock_ += f.seconds;
+        if (offPressed)
+            offPressedAt_ = clock_;
+        if (gunPressed)
+            gunPressedAt_ = clock_;
+
+        if (!f.handsValid) {
+            // Tracking lost: a grenade held goes back (never a throw from a stale pose).
+            if (holding_)
+                r.event = Event::PutBack;
+            holding_ = armed_ = pinHeld_ = bitten_ = false;
+            biteTime_ = 0.0f;
+            historyCount_ = 0;
+            return r;
+        }
+
+        const float reach = config_.reachTake * (f.reachScale > 0.0f && std::isfinite(f.reachScale) ? f.reachScale : 1.0f);
+        const bool offNear = Length(Minus(f.offHand, f.grenade)) < reach;
+        const bool gunNear = f.eitherHand && Length(Minus(f.gunHand, f.grenade)) < reach;
+        if (!holding_ && f.haveGrenade && ((offPressed && offNear) || (gunPressed && gunNear))) {
+            holding_ = true;
+            holder_ = offPressed && offNear ? 0 : 1;
+            armed_ = pinHeld_ = bitten_ = false;
+            biteTime_ = 0.0f;
+            historyCount_ = 0;
+            r.event = Event::Taken;
+        }
+        // The holding hand and the pin's, by who took it.
+        const bool gunHolds = holding_ && holder_ == 1;
+        const V3 holder = gunHolds ? f.gunHand : f.offHand;
+        const V3 puller = gunHolds ? f.offHand : f.gunHand;
+        const bool pullerGrip = gunHolds ? f.offGrip : f.gunGrip;
+        // A squeeze made on the way to the ring counts when the hand gets there (BF4-VR, the owner 2026-11-24: the pin by hand was hard).
+        const bool pullerSqueezedLately = pullerGrip && clock_ - (gunHolds ? offPressedAt_ : gunPressedAt_) <= config_.pinPressGrace;
+        const bool holderReleased = gunHolds ? gunReleased : offReleased;
+        history_[historyNext_] = {clock_, holder};
+        historyNext_ = (historyNext_ + 1) % kHistory;
+        historyCount_ = historyCount_ < kHistory ? historyCount_ + 1 : kHistory;
+        const float pinDistance = Length(Minus(puller, holder));
+
+        if (holding_ && r.event != Event::Taken) {
+            if (!armed_ && f.hasMouth) {
+                const float toMouth = Length(Minus(holder, f.mouth));
+                if (!bitten_) {
+                    biteTime_ = toMouth < config_.mouthReach ? biteTime_ + f.seconds : 0.0f;
+                    if (biteTime_ >= config_.biteSeconds)
+                        bitten_ = r.biteNow = true;
+                } else if (toMouth > config_.mouthPull) {
+                    armed_ = true;
+                    bitten_ = pinHeld_ = false;
+                    r.event = Event::PinPulled;
+                }
+            }
+            if (!armed_) {
+                if (!pinHeld_ && pullerSqueezedLately && pinDistance < config_.reachPin) {
+                    pinHeld_ = true;
+                    pinStart_ = puller;
+                }
+                if (pinHeld_ && !pullerGrip)
+                    pinHeld_ = false;  // let go of the pin before it came out
+                if (pinHeld_ && pinDistance > config_.reachPin * 0.5f && Length(Minus(puller, pinStart_)) >= config_.pinPull) {
+                    armed_ = true;
+                    pinHeld_ = bitten_ = false;
+                    r.event = Event::PinPulled;
+                }
+            }
+            if (holderReleased) {
+                const V3 v = ReleaseVelocity();
+                r.position = holder;
+                r.velocity = v;
+                r.event = !armed_ ? Event::PutBack : Length(v) >= config_.throwSpeed ? Event::Thrown : Event::Dropped;
+                holding_ = armed_ = pinHeld_ = bitten_ = false;
+                biteTime_ = 0.0f;
+            }
+        }
+
+        r.holding = holding_;
+        r.pinBitten = holding_ && bitten_;
+        r.armed = armed_;
+        r.hand = holder_;
+        const bool pinBusy = holding_ && (pinHeld_ || pinDistance < config_.reachPin);
+        r.offBusy = gunHolds ? pinBusy : holding_ || offNear;
+        r.gunBusy = gunHolds ? true : pinBusy || (!holding_ && gunNear);
+        return r;
+    }
+
+private:
+    static constexpr int kHistory = 32;
+    struct Sample {
+        float time = 0.0f;
+        V3 at;
+    };
+
+    static V3 Minus(const V3& a, const V3& b) { return {a.x - b.x, a.y - b.y, a.z - b.z}; }
+    static float Length(const V3& a) { return std::sqrt(a.x * a.x + a.y * a.y + a.z * a.z); }
+
+    // The holding hand's mean velocity over velocityWindow, ending at the sample back samples old (0 the newest).
+    V3 VelocityEnding(int back) const {
+        if (historyCount_ - back < 2)
+            return {};
+        const Sample& newest = history_[(historyNext_ + kHistory - 1 - back) % kHistory];
+        const Sample* oldest = &newest;
+        for (int i = back + 2; i <= historyCount_; ++i) {
+            const Sample& s = history_[(historyNext_ + kHistory - i) % kHistory];
+            oldest = &s;
+            if (newest.time - s.time >= config_.velocityWindow)
+                break;
+        }
+        const float dt = newest.time - oldest->time;
+        if (dt <= 1e-4f)
+            return {};
+        const V3 d = Minus(newest.at, oldest->at);
+        return {d.x / dt, d.y / dt, d.z / dt};
+    }
+
+    // Hands slow down just before the fingers open: the fastest motion shortly before the let-go.
+    V3 ReleaseVelocity() const {
+        if (historyCount_ == 0)
+            return {};
+        const float now = history_[(historyNext_ + kHistory - 1) % kHistory].time;
+        V3 best;
+        float bestSpeed = -1.0f;
+        for (int back = 0; back < historyCount_; ++back) {
+            if (now - history_[(historyNext_ + kHistory - 1 - back) % kHistory].time > config_.releaseLookback)
+                break;
+            const V3 v = VelocityEnding(back);
+            const float speed = Length(v);
+            if (speed > bestSpeed)
+                bestSpeed = speed, best = v;
+        }
+        return best;
+    }
+
+    Config config_;
+    bool lastOffGrip_ = false, lastGunGrip_ = false;
+    bool holding_ = false;
+    int holder_ = 0;
+    bool armed_ = false, pinHeld_ = false, bitten_ = false;
+    float biteTime_ = 0.0f;
+    V3 pinStart_;
+    float clock_ = 0.0f;
+    float offPressedAt_ = -1e9f, gunPressedAt_ = -1e9f;
+    Sample history_[kHistory];
+    int historyCount_ = 0, historyNext_ = 0;
+};
+
+inline const char* EventName(Event e) {
+    switch (e) {
+    case Event::None: return "none";
+    case Event::Taken: return "taken";
+    case Event::PinPulled: return "pin pulled";
+    case Event::Thrown: return "thrown";
+    case Event::Dropped: return "dropped";
+    case Event::PutBack: return "put back";
+    }
+    return "?";
+}
+
+}  // namespace grenadehands

@@ -1,0 +1,348 @@
+// Grenades by hand, the gestures without the game (src/grenadehands.h, issue #60; BF4-VR's grenade_hands): the off hand takes a grenade at the
+// right chest (bodyzones' grenade place, #56), the gun hand pulls the pin, a let-go throws with the hand's speed, drops it or puts it back. The
+// cases are BF4-VR's tests/reload_test.cpp grenade tests carried over (its rig: 90 Hz, room metres), at this fork's place and pin reach.
+// Each check prints PASS or FAIL; the exit code is the number failed.
+//   1  take and throw: the hand at the grenade claims its grip, a squeeze takes one; the pin held alone doesn't arm, a 5 cm pull does; an
+//      overarm and an underarm throw leave with the hand's speed (within 5 percent); the hand empty after
+//   2  let-go: pin in, back to the chest; pin out and still, dropped at the hand; a hand stopped 0.1 s before the fingers open still throws;
+//      no grenade left, nothing taken; tracking lost, back (never thrown from a stale pose)
+//   3  the pin: a grip far from the grenade (on the gun, 20 cm off) pulls nothing; a squeeze made on the way counts on arriving, one held long
+//      before doesn't; while a grenade is held the gun hand's grip at it belongs to the pin
+//   4  the teeth (BF4-VR's): held at the mouth a moment, yanked away arms it; swept past doesn't
+//   5  either hand: with the gun away the gun hand takes it, the off hand pulls the pin, the gun hand throws; with the gun in hand never
+//   6  the place: bodyzones' grenade place in the room, turned and sized with the player: the left hand there takes, 15 cm off it doesn't
+// Usage: grenadehandstest
+
+#include <cmath>
+#include <cstdarg>
+#include <cstdio>
+
+#include "../src/grenadehands.h"
+
+namespace {
+
+using grenadehands::Event;
+using grenadehands::V3;
+
+int g_failed = 0, g_counted = 0;
+void Check(bool ok, const char* fmt, ...) {
+    char text[512];
+    va_list args;
+    va_start(args, fmt);
+    vsnprintf(text, sizeof(text), fmt, args);
+    va_end(args);
+    printf("  %s  %s\n", ok ? "PASS" : "FAIL", text);
+    ++g_counted;
+    g_failed += !ok;
+}
+
+float Length(V3 v) { return std::sqrt(v.x * v.x + v.y * v.y + v.z * v.z); }
+bool Close(float a, float b, float e) { return std::fabs(a - b) <= e; }
+
+// BF4-VR's grenade_rig: the head at the origin, the grenade low on the chest, the hands at rest.
+struct Rig {
+    grenadehands::Hands hands;
+    grenadehands::Frame frame;
+    Rig() {
+        frame.seconds = 1.0f / 90.0f;
+        frame.handsValid = true;
+        frame.grenade = {0.0f, -0.7f, -0.1f};
+        frame.offHand = {-0.25f, -0.4f, -0.3f};
+        frame.gunHand = {0.15f, -0.25f, -0.35f};
+    }
+    grenadehands::Result Step() { return hands.Update(frame); }
+    // The holding hand (the off hand, or the gun hand) moved to target in a straight line over seconds at 90 Hz; the last result.
+    grenadehands::Result Move(V3 target, float seconds, bool gunHand = false) {
+        V3& hand = gunHand ? frame.gunHand : frame.offHand;
+        const V3 start = hand;
+        const int steps = static_cast<int>(seconds * 90.0f + 0.5f);
+        grenadehands::Result r;
+        for (int i = 1; i <= steps; ++i) {
+            const float f = static_cast<float>(i) / static_cast<float>(steps);
+            hand = {start.x + (target.x - start.x) * f, start.y + (target.y - start.y) * f, start.z + (target.z - start.z) * f};
+            r = Step();
+        }
+        return r;
+    }
+    // Take one and pull its pin (the gun hand 5 cm from the grenade, pulled 8 cm away); the grenade then at (-0.1, -0.3, -0.3).
+    void TakeArmed() {
+        frame.offHand = frame.grenade;
+        Step();
+        frame.offGrip = true;
+        Step();
+        Move({-0.1f, -0.3f, -0.3f}, 0.4f);
+        frame.gunHand = {-0.06f, -0.3f, -0.3f};
+        frame.gunGrip = true;
+        Step();
+        frame.gunHand = {0.02f, -0.3f, -0.3f};
+        Step();
+        frame.gunGrip = false;
+        Step();
+    }
+};
+
+void TakeAndThrow() {
+    printf("1  take and throw\n");
+    Rig g;
+    g.Step();
+    g.frame.offHand = g.frame.grenade;
+    grenadehands::Result r = g.Step();
+    Check(r.offBusy && !r.holding, "the left hand at the grenade claims its grip");
+    g.frame.offGrip = true;
+    r = g.Step();
+    Check(r.event == Event::Taken && r.holding && r.hand == 0, "a squeeze there takes a grenade");
+    g.Move({-0.1f, -0.3f, -0.3f}, 0.3f);
+    g.frame.gunHand = {-0.05f, -0.28f, -0.3f};
+    r = g.Step();
+    Check(r.gunBusy, "the right hand at the grenade: its grip belongs to the pin");
+    g.frame.gunGrip = true;
+    r = g.Step();
+    Check(!r.armed && r.event == Event::None, "the pin held alone doesn't arm");
+    g.frame.gunHand = {-0.03f, -0.28f, -0.3f};
+    r = g.Step();
+    Check(!r.armed, "pulled 2 cm: not yet");
+    g.frame.gunHand = {0.03f, -0.25f, -0.3f};
+    r = g.Step();
+    Check(r.event == Event::PinPulled && r.armed, "pulled 8 cm away: the pin out");
+    g.frame.gunGrip = false;
+    g.Step();
+    // Overarm: 0.5 m forward and up in 0.1 s.
+    const V3 from = g.frame.offHand, to{-0.1f, -0.1f, -0.75f};
+    g.Move(to, 0.1f);
+    g.frame.offGrip = false;
+    r = g.Step();
+    const V3 hand{(to.x - from.x) / 0.1f, (to.y - from.y) / 0.1f, (to.z - from.z) / 0.1f};
+    const float speed = Length(r.velocity), handSpeed = Length(hand);
+    Check(r.event == Event::Thrown, "overarm, let go moving: thrown");
+    Check(Close(speed, handSpeed, handSpeed * 0.05f) && r.velocity.z < -3.0f && r.velocity.y > 1.0f, "  at the hand's speed: %.2f m/s, the hand's %.2f",
+          speed, handSpeed);
+    Check(Close(r.position.x, to.x, 1e-3f) && Close(r.position.z, to.z, 1e-3f), "  from where the hand let go");
+    Check(!r.holding && !r.offBusy && !r.armed, "the hand empty after the throw");
+
+    // Underarm: low and forward, 3 m/s along -z and a little up.
+    Rig u;
+    u.TakeArmed();
+    u.Move({-0.1f, -0.6f, -0.2f}, 0.3f);
+    const V3 low = u.frame.offHand, ahead{-0.1f, -0.5f, -0.5f};
+    u.Move(ahead, 0.1f);
+    u.frame.offGrip = false;
+    r = u.Step();
+    const V3 under{(ahead.x - low.x) / 0.1f, (ahead.y - low.y) / 0.1f, (ahead.z - low.z) / 0.1f};
+    Check(r.event == Event::Thrown && Close(Length(r.velocity), Length(under), Length(under) * 0.05f) && r.velocity.z < 0.0f,
+          "underarm: thrown at the hand's %.2f m/s (%.2f)", Length(under), Length(r.velocity));
+}
+
+void LetGo() {
+    printf("2  let-go\n");
+    Rig g;
+    g.frame.offHand = g.frame.grenade;
+    g.Step();
+    g.frame.offGrip = true;
+    g.Step();
+    g.Move({-0.1f, -0.3f, -0.3f}, 0.4f);
+    g.frame.offGrip = false;
+    grenadehands::Result r = g.Step();
+    Check(r.event == Event::PutBack && !r.holding, "the pin in, let go: back to the chest");
+
+    Rig d;
+    d.TakeArmed();
+    for (int i = 0; i < 20; ++i)
+        d.Step();
+    d.frame.offGrip = false;
+    r = d.Step();
+    Check(r.event == Event::Dropped && Length(r.velocity) < 1.5f, "the pin out, let go still: dropped at the hand");
+
+    Rig late;
+    late.TakeArmed();
+    late.Move({-0.1f, -0.1f, -0.8f}, 0.1f);
+    for (int i = 0; i < 9; ++i)
+        late.Step();
+    late.frame.offGrip = false;
+    r = late.Step();
+    Check(r.event == Event::Thrown, "the hand stopped 0.1 s before the fingers opened: still thrown (the fastest of the last 0.15 s)");
+    Rig stale;
+    stale.TakeArmed();
+    stale.Move({-0.1f, -0.1f, -0.8f}, 0.1f);
+    for (int i = 0; i < 27; ++i)
+        stale.Step();
+    stale.frame.offGrip = false;
+    r = stale.Step();
+    Check(r.event == Event::Dropped, "stopped 0.3 s before: dropped, the throw long over");
+
+    Rig none;
+    none.frame.haveGrenade = false;
+    none.frame.offHand = none.frame.grenade;
+    none.Step();
+    none.frame.offGrip = true;
+    r = none.Step();
+    Check(r.event == Event::None && !r.holding, "no grenade left: nothing taken");
+
+    Rig lost;
+    lost.TakeArmed();
+    lost.Move({-0.1f, -0.1f, -0.8f}, 0.1f);
+    lost.frame.handsValid = false;
+    r = lost.Step();
+    Check(r.event == Event::PutBack && !r.holding && !r.armed, "tracking lost while moving fast: back, never a throw");
+    lost.frame.handsValid = true;
+    lost.frame.offGrip = false;
+    r = lost.Step();
+    Check(r.event == Event::None, "  and the let-go after it throws nothing");
+}
+
+void Pin() {
+    printf("3  the pin\n");
+    Rig far;
+    far.frame.offHand = far.frame.grenade;
+    far.Step();
+    far.frame.offGrip = true;
+    far.Step();
+    far.Move({-0.1f, -0.3f, -0.3f}, 0.3f);
+    far.frame.gunHand = {0.15f, -0.25f, -0.35f};  // on the gun, 27 cm off
+    far.frame.gunGrip = true;
+    grenadehands::Result r = far.Step();
+    far.frame.gunHand = {0.25f, -0.25f, -0.35f};
+    r = far.Step();
+    Check(!r.armed && !r.gunBusy, "the right hand's grip on the gun, far from the grenade: pulls nothing, its grip the gun's");
+    far.frame.gunGrip = false;
+    far.Step();
+    far.frame.gunHand = {0.01f, -0.3f, -0.3f};  // 11 cm: just outside the reach
+    far.frame.gunGrip = true;
+    far.Step();
+    far.frame.gunHand = {0.1f, -0.3f, -0.3f};
+    r = far.Step();
+    Check(!r.armed, "squeezed 11 cm from the grenade (outside the 10 cm reach) and pulled: nothing");
+
+    for (int pass = 0; pass < 2; ++pass) {
+        const bool late = pass == 1;
+        Rig g;
+        g.frame.gunGrip = true;  // the right hand holds the gun
+        g.Step();
+        g.frame.offHand = g.frame.grenade;
+        g.frame.offGrip = true;
+        g.Step();
+        g.Move({-0.1f, -0.3f, -0.3f}, 0.3f);
+        g.frame.gunGrip = false;  // lets go of the gun
+        g.Step();
+        g.frame.gunGrip = true;  // and closes 20 cm short of the grenade
+        g.frame.gunHand = {0.1f, -0.28f, -0.3f};
+        g.Step();
+        for (int i = 0; i < (late ? 60 : 18); ++i)
+            g.Step();
+        g.frame.gunHand = {-0.05f, -0.28f, -0.3f};
+        g.Step();
+        g.frame.gunHand = {0.03f, -0.25f, -0.3f};
+        r = g.Step();
+        if (late)
+            Check(!r.armed, "a squeeze held 0.7 s before arriving: the pin not taken");
+        else
+            Check(r.event == Event::PinPulled && r.armed, "squeezed on the way (0.2 s), arriving at the grenade: the pin out");
+    }
+}
+
+void Teeth() {
+    printf("4  the teeth\n");
+    Rig g;
+    g.frame.hasMouth = true;
+    g.frame.mouth = {0.0f, -0.08f, -0.09f};
+    g.Step();
+    g.frame.offHand = g.frame.grenade;
+    g.Step();
+    g.frame.offGrip = true;
+    grenadehands::Result r = g.Step();
+    Check(r.event == Event::Taken, "a grenade taken");
+    g.Move({0.0f, -0.08f, -0.12f}, 0.05f);
+    r = g.Move({-0.25f, -0.35f, -0.35f}, 0.1f);
+    Check(!r.armed && !r.pinBitten, "swept past the mouth: still pinned");
+    g.Move({0.0f, -0.09f, -0.12f}, 0.2f);
+    for (int i = 0; i < 27; ++i)
+        r = g.Step();
+    Check(r.pinBitten && !r.armed, "held at the mouth 0.3 s: the pin in the teeth");
+    int pulled = 0;
+    for (int i = 1; i <= 14; ++i) {
+        g.frame.offHand = {-0.25f * i / 14.0f, -0.09f - 0.21f * i / 14.0f, -0.12f - 0.23f * i / 14.0f};
+        r = g.Step();
+        pulled += r.event == Event::PinPulled;
+    }
+    Check(pulled == 1 && r.armed, "yanked away: the pin out, its event once (for the sound): %d", pulled);
+}
+
+void EitherHand() {
+    printf("5  either hand\n");
+    Rig plain;
+    plain.Step();
+    plain.frame.gunHand = plain.frame.grenade;
+    plain.frame.gunGrip = true;
+    grenadehands::Result r = plain.Step();
+    Check(!r.holding, "the gun in the right hand: it never takes a grenade");
+
+    Rig g;
+    g.frame.eitherHand = true;
+    g.Step();
+    g.frame.gunHand = g.frame.grenade;
+    r = g.Step();
+    Check(r.gunBusy && !r.holding, "the gun away, the right hand at the grenade claims its grip");
+    g.frame.gunGrip = true;
+    r = g.Step();
+    Check(r.event == Event::Taken && r.holding && r.hand == 1, "the right hand takes it");
+    g.frame.gunHand = {0.1f, -0.3f, -0.3f};
+    g.Step();
+    g.frame.offHand = {0.05f, -0.28f, -0.3f};
+    r = g.Step();
+    Check(r.offBusy, "the left hand at the grenade claims its grip");
+    g.frame.offGrip = true;
+    g.Step();
+    g.frame.offHand = {-0.03f, -0.25f, -0.3f};
+    r = g.Step();
+    Check(r.event == Event::PinPulled && r.armed, "the left hand pulls the pin");
+    g.frame.offGrip = false;
+    g.Step();
+    g.Move({0.1f, -0.1f, -0.75f}, 0.1f, true);
+    g.frame.gunGrip = false;
+    r = g.Step();
+    Check(r.event == Event::Thrown && r.velocity.z < -3.0f && Close(r.position.x, 0.1f, 1e-3f), "the right hand throws it, from where it is");
+}
+
+void Place() {
+    printf("6  the place\n");
+    // A player standing at (1, 1.7, 2) turned 90 degrees left: the grenade's place from bodyzones, the left hand there.
+    const V3 head{1.0f, 1.7f, 2.0f};
+    const float yaw = 1.5707964f;
+    const V3 at = grenadehands::GrenadePlace(head, yaw, false, {});
+    const V3 straight = grenadehands::GrenadePlace({0.0f, 1.7f, 0.0f}, 0.0f, false, {});
+    Check(straight.x > 0.05f && straight.y < 1.5f, "looking along -z: right of the middle (x %.2f), on the chest (y %.2f)", straight.x, straight.y);
+    Check(Close(at.y, straight.y, 1e-4f) && at.z < head.z - 0.05f, "turned 90 degrees left: the right side is towards -z (z %.2f)", at.z);
+    Rig g;
+    g.frame.grenade = at;
+    g.frame.offHand = {at.x + 0.05f, at.y, at.z};
+    g.Step();
+    g.frame.offGrip = true;
+    Check(g.Step().event == Event::Taken, "the left hand 5 cm from it takes");
+    Rig off;
+    off.frame.grenade = at;
+    off.frame.offHand = {at.x, at.y - 0.15f, at.z};
+    off.Step();
+    off.frame.offGrip = true;
+    Check(off.Step().event == Event::None, "15 cm below it: nothing");
+    bodyzones::Size tall;
+    tall.scale = 1.2f;
+    Rig big;
+    big.frame.grenade = at;
+    big.frame.reachScale = tall.scale;
+    big.frame.offHand = {at.x, at.y - 0.11f, at.z};
+    big.Step();
+    big.frame.offGrip = true;
+    Check(big.Step().event == Event::Taken, "a player 1.2 times the reference: the reach 1.2 times too (11 cm takes)");
+}
+
+}  // namespace
+
+int main() {
+    TakeAndThrow();
+    LetGo();
+    Pin();
+    Teeth();
+    EitherHand();
+    Place();
+    printf("%d of %d passed\n", g_counted - g_failed, g_counted);
+    return g_failed;
+}
