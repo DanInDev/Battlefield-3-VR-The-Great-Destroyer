@@ -166,7 +166,8 @@ add_executable(boxway tools/boxway.cpp)
 target_compile_definitions(boxway PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 
 # The free left glove kept out of the rifle (src/collide.cpp) on scripted hand paths at 72 Hz, from
-# the rifle's collision shape: penetration, passing through, jerks, jitter, slaps felt, time a frame.
+# the rifle's collision shape: penetration, passing through, jerks, jitter, slaps felt, time a frame. The shape from build\guns\m416.bin (or the
+# original author's E:\BF3 VR PROJECT\build\guns\m416.bin): every check SKIPPED, the file named, without it (tools/gunshape makes it; issue #27).
 add_executable(collidetest tools/collidetest.cpp src/collide.cpp src/gunshape.cpp src/handpose.cpp src/log.cpp)
 target_compile_definitions(collidetest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 
@@ -340,7 +341,9 @@ target_compile_definitions(gunbodyfit PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 
 # Every gun's body let go of (src/gunbodies.h, moved by src/loose.cpp) on scripted frames at 72 Hz, the M416's as the reference: dropped near upright
 # and on either side, stood on end every way, thrown 200 ways, lying looked away from, the fit's own rules, the SMAW nose up with its case and
-# without, the AN-94 with a sight on its side; at rest, none of its mesh's outermost vertices in the ground.
+# without, the AN-94 with a sight on its side; at rest, none of its mesh's outermost vertices in the ground. Without build\bodytest_points.bin
+# (gunbodyfit, from the mesh dumps) the mesh checks and a hull-narrow body's never-stands and keel rules are SKIPPED and counted (issue #27); a
+# stale file still fails. The thrown bodies' time a frame (under 40 us) the best of up to three runs of the same throws (this PC's load).
 add_executable(bodytest tools/bodytest.cpp src/loose.cpp)
 target_compile_definitions(bodytest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 
@@ -424,6 +427,7 @@ target_compile_definitions(aimrulestest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 # memory slower than RAM left, pages out of the working set never read, rings nearest first, 64 MB and 25 ms at most; and src/aimmemory.h (aim.cpp's
 # reads of the game's memory) on this program's own: 32 MB's time, a page put out of the working set, stacks with and without a guard page; each piece
 # timed by the reading thread's own cycles (two 15 ms stalls in a row never strike plain RAM: the review of d32a39b) and a strike kept for its life only.
+# The 32 MB read's cut is tried with a third of this PC's own best time for it (at most 3 ms: issue #27, a fast PC never cut).
 add_executable(aimsweeptest tools/aimsweeptest.cpp)
 target_compile_definitions(aimsweeptest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 
@@ -615,7 +619,8 @@ target_compile_definitions(baresleevetest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 # bindings as its settings file has them giving every one of today's keys, no file or no key bindings giving them too, a player's keys followed (the
 # walking keys by their axes' direction, the arrows and the right Ctrl with their extended flag), the keys the mod never sends (its own, Escape,
 # the F keys, Windows', media and power keys), an action on the mouse or the pad alone or unbound pressing nothing, the quick-time actions' own,
-# broken lines, the log's words; this PC's own settings file read when it's there (SKIP without it; shared with the game's saves); the fights' guard
+# broken lines, the log's words; this PC's own settings file read when it's there (SKIP without it, or with no infantry binding lines in it,
+# the file named: issue #27; shared with the game's saves); the fights' guard
 # by the key that goes (use moved onto F held up at an E prompt: src/qtefight.h's KeysOfQuickTime); the watch's looks (a read that fails or finds
 # the file empty keeps the player's keys and reads again); the reload key's Windows key code by its scan code (ammo.cpp).
 add_executable(keybindtest tools/keybindtest.cpp)

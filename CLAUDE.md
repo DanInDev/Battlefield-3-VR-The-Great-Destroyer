@@ -121,7 +121,8 @@ opened in this folder.
 - 2026-12-02: after the checkout moved (`hobby\bf3-vr-gd` to `hobby\bf3-vr\bf3-vr-gd`) `build.bat` failed ("CMakeCache.txt directory
   ... is different"). Remove only the generated `build\CMakeCache.txt`, `build\CMakeFiles\` and `build\_deps\*-subbuild\`;
   the dumps and recordings in `build\` stay.
-- Four tests fail on this PC for reasons of the original author's (#27): `tools\gate-known.txt` lists them; the gate is red
-  if they fail more.
+- Tests whose data only the original author's PC has (mesh dumps, gun shapes, `bodytest_points.bin`) SKIP here, naming the
+  file (#27); `tools\gate-known.txt` is empty. A test that fails only on this PC gets a line there with its issue, never a
+  quiet pass. A timing check measures against this PC's own speed, not a fixed time (aimsweeptest 22).
 - The command permission check sometimes returns no verdict; the same command usually passes on a retry.
 - Windows PowerShell 5.1: `[string](Get-Content <empty file> -Raw)` stays `$null`; use `"$(...)"` before `.Trim()`.
