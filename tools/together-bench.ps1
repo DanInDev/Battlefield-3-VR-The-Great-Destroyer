@@ -8,6 +8,8 @@
 #   tools\together-bench.ps1 deploy               deploy again (after a death)
 #   tools\together-bench.ps1 click <fx> <fy> ...  clicks at fractions of the client window (the menus: customize, weapons, gadgets)
 #   tools\together-bench.ps1 wheel <fx> <fy> <n>  the mouse wheel there, n notches (+ up, - down): a menu's list scrolled
+#   tools\together-bench.ps1 key <key> ...        the game's keys pressed in the client window, by scan code, 1.5 s apart: 1-9 the weapon slots
+#                                                 (2 the sidearm, 3 and 4 the gadgets), letters (G grenade, F knife, Q spot, E use), Tab, Space
 #   tools\together-bench.ps1 set '<line>' ...     weapon.txt lines, each replacing the line with the same first word ('-word' removes it)
 #   tools\together-bench.ps1 depth '<line>' ...   the same for depth3d.txt
 #   tools\together-bench.ps1 lines                weapon.txt and depth3d.txt as they are
@@ -25,7 +27,7 @@
 # stay out of the repository (beside the DLL, or a path outside the checkout).
 
 param(
-	[Parameter(Position = 0)][ValidateSet('install', 'start', 'pick', 'deploy', 'click', 'wheel', 'set', 'depth', 'lines', 'shot', 'burst', 'stand', 'rcon', 'log', 'status', 'stop')]
+	[Parameter(Position = 0)][ValidateSet('install', 'start', 'pick', 'deploy', 'click', 'wheel', 'key', 'set', 'depth', 'lines', 'shot', 'burst', 'stand', 'rcon', 'log', 'status', 'stop')]
 	[string]$Action = 'status',
 	[Parameter(Position = 1, ValueFromRemainingArguments = $true)] [string[]]$Rest = @(),
 	[string]$Install = (Join-Path $env:LOCALAPPDATA 'bf3vr-together')
@@ -50,6 +52,8 @@ public static class Bench {
 	[DllImport("user32.dll")] public static extern void SwitchToThisWindow(IntPtr h, bool altTab);
 	[DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
 	[DllImport("user32.dll")] public static extern void mouse_event(uint f, uint dx, uint dy, uint d, UIntPtr e);
+	[DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint f, UIntPtr e);
+	[DllImport("user32.dll")] public static extern uint MapVirtualKey(uint code, uint type);
 	[DllImport("user32.dll")] public static extern bool GetLastInputInfo(ref LII p);
 	[DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
 	public static uint IdleMs() { LII l = new LII(); l.cbSize = 8; GetLastInputInfo(ref l); return (uint)Environment.TickCount - l.dwTime; }
@@ -119,6 +123,28 @@ function Invoke-Wheel([double]$FX, [double]$FY, [int]$Notches) {
 	for ($i = 0; $i -lt [math]::Abs($Notches); $i++) {
 		[Bench]::mouse_event(0x800, 0, 0, [BitConverter]::ToUInt32([BitConverter]::GetBytes([int32]$step), 0), [UIntPtr]::Zero); Start-Sleep -Milliseconds 120
 	}
+	Set-BenchStamp
+}
+
+# One of the game's keys pressed in the client window (issue #44: the sidearm, the gadgets, from the monitor): down 80 ms, up, by its scan
+# code as well as its key code, as the game reads its keyboard. Only digits, letters, Tab and Space: nothing that leaves the game (Escape,
+# Alt, the Windows key) or types into another window.
+function Invoke-Key([string]$Key) {
+	$vk = switch -regex ($Key) {
+		'^[0-9A-Za-z]$' { [int][char]$Key.ToUpperInvariant() }
+		'^(?i)tab$' { 0x09 }
+		'^(?i)space$' { 0x20 }
+		default { throw "Not a key the bench presses: '$Key' (0-9, A-Z, Tab, Space)" }
+	}
+	if (-not (Test-OwnerAway)) { throw "Refused: the owner used the mouse or keyboard $([math]::Round([Bench]::IdleMs() / 1000)) s ago." }
+	$client = Get-Client
+	if (-not $client) { throw 'No VU client window.' }
+	$h = $client.MainWindowHandle
+	[void][Bench]::SetForegroundWindow($h); Start-Sleep -Milliseconds 300
+	if ([Bench]::GetForegroundWindow() -ne $h) { throw 'Could not bring the client to the front.' }
+	$scan = [byte]([Bench]::MapVirtualKey([uint32]$vk, 0))
+	[Bench]::keybd_event([byte]$vk, $scan, 0x8, [UIntPtr]::Zero); Start-Sleep -Milliseconds 80
+	[Bench]::keybd_event([byte]$vk, $scan, 0xA, [UIntPtr]::Zero)
 	Set-BenchStamp
 }
 
@@ -222,6 +248,15 @@ switch ($Action) {
 			Invoke-Click $fx $fy
 			"clicked $fx $fy"
 			if ($i + 2 -lt $Rest.Count) { Start-Sleep -Milliseconds 1200 }
+		}
+	}
+	'key' {
+		# key <key> [<key> ...]: the game's keys, 1.5 s apart (a weapon switch's animation has time to play)
+		if (-not $Rest) { throw 'Usage: together-bench.ps1 key <key> [<key> ...] (0-9, A-Z, Tab, Space)' }
+		for ($i = 0; $i -lt $Rest.Count; $i++) {
+			Invoke-Key $Rest[$i]
+			"pressed $($Rest[$i])"
+			if ($i + 1 -lt $Rest.Count) { Start-Sleep -Milliseconds 1500 }
 		}
 	}
 	'wheel' {
