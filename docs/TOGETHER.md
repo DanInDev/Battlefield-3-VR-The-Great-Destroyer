@@ -153,6 +153,11 @@ tools\together-bench.ps1 status                  # client, player, gun and pouch
 `depth` does the same for `depth3d.txt`. `burst` saves frames in a row, but only from the headset's frame loop: it needs SteamVR
 with the headset connected (lying idle is enough). Clicks and a new client window wait until the owner has been away 30 s.
 
+The menus' buttons as fractions of the 16:9 window (CUSTOMIZE, each kit's LOADOUT and ACCESSORIES, every list's arrows, the kit
+icons) are in `docs/research/mp-loadouts.md`. `rcon admin.killPlayer <me>` brings the deploy screen back for the next kit. On
+TDM the bots end the round in about 20 min: the level reloads (a black window for ~40 s) and a `deploy` meanwhile fails with
+"Not deployed after 4 clicks"; wait for the deploy screen and deploy again (2026-12-02).
+
 RCON commands of the server mod (`server\vu-server.ps1 rcon bfvr.sync ...`):
 
 | Command | What it does |

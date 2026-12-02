@@ -128,6 +128,13 @@ With the bench up (`tools\together-bench.ps1 start`), these need no headset, bec
 
 The frame memory's headroom can't be read with the current build: it needs a read-only probe of the frame block (cause 4).
 
+## The loadout map (#28)
+
+`docs/research/mp-loadouts.md` (bench, 2026-12-02): every kit's guns, attachments, sidearms and gadgets. All 16 multiplayer
+guns that have a campaign row draw with its keys (the M416, M16A3/A4, AEK-971, AN-94, G3A3, KH2002, AK-74M, M1014, Saiga,
+UMP-45, AKS-74u, M4A1, M249, PKP, M240B, MK11), and so do the ACOG, EoTech, Kobra, PKS-07 and PKA-S. Without a row: 43 of
+61 primaries, every sidearm, the Reflex, M145, IRNV and 12x optics, and every rail, barrel and underbarrel part.
+
 ## Order that follows
 
 1. Done 2026-12-02 (above): US arms and the M16A4 with its ACOG carry the campaign's keys, and RU arms don't. Next is why no
