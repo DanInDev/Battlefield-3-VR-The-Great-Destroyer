@@ -550,14 +550,10 @@ bool Wanted() {
 bool RoomInFrameMemory() {
     if (framemem::RoomForScope())
         return true;
-    static ULONGLONG s_said = 0;
-    static uint32_t s_frames = 0;
-    ++s_frames;
-    if (const ULONGLONG now = GetTickCount64(); now - s_said >= 1000) {
+    static framemem::HeldBackSay s_say;
+    if (uint32_t frames = 0; s_say.Frame(GetTickCount64(), &frames)) {
         const framemem::Reading r = framemem::Last();
-        Log("Scope view: left out of %u frames: with it the frame's memory would pass 85 percent (the eyes' %.1f MB and its own %.1f, of %.0f MB)", s_frames, r.eyes, r.scope, r.whole);
-        s_said = now;
-        s_frames = 0;
+        Log("Scope view: left out of %u frames: with it the frame's memory would pass 85 percent (the eyes' %.1f MB and its own %.1f, of %.0f MB)", frames, r.eyes, r.scope, r.whole);
     }
     return false;
 }

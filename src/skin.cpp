@@ -108,6 +108,7 @@
 #include "swayown.h"
 #include "pad.h"
 #include "postpin.h"
+#include "partkey.h"
 #include "scopeview.h"
 #include "views.h"
 #include "viewturn.h"
@@ -5283,9 +5284,25 @@ constexpr ArmDraw kGunPartDraws[] = {
     {{9273, 9594, 0}, "GGGGGGGG", -1, nullptr, 0, kScopeBody},
 };
 
+// The frame the ACOG's body (kScopeBody, the one draw kGunPartDraws' parts are placed like) was last drawn in, any pass, any thread (DrawIndexed's first
+// step): a part placed like it is the row's only while it was drawn lately (partkey.h: the laser's dot is 12/0 too, issue #46).
+std::atomic<uint32_t> g_scopeBodyFrame{0};
+std::atomic<bool> g_scopeBodySeen{false};
+bool PartTaken(const ArmDraw& d) {
+    return partkey::Taken(d.placedLike.indexCount != 0, g_scopeBodySeen.load(std::memory_order_relaxed), g_scopeBodyFrame.load(std::memory_order_relaxed),
+                          g_frameSerial.load(std::memory_order_relaxed));
+}
+static_assert([] {
+    for (const ArmDraw& d : kGunPartDraws)
+        if (d.placedLike.indexCount && (d.placedLike.indexCount != kScopeBody.indexCount || d.placedLike.startIndex != kScopeBody.startIndex ||
+                                        d.placedLike.baseVertex != kScopeBody.baseVertex))
+            return false;
+    return true;
+}(), "every part placed like another draw is placed like the ACOG's body: the one whose frame is kept");
+
 const ArmDraw* FindArmDraw(const DrawKey& key) {
     for (const ArmDraw& d : kGunPartDraws)
-        if (d.key == key)
+        if (d.key == key && PartTaken(d))
             return &d;
     for (const ArmDraw& d : kArmDraws)
         if (d.key == key)
@@ -11606,7 +11623,7 @@ char FpBatchKind(const DrawKey& key) {
             (held.depthIndices && key.indexCount == held.depthIndices && key.startIndex == (held.depthStart ? held.depthStart : held.depthIndices)))
             return 'G';
     for (const ArmDraw& d : kGunPartDraws)
-        if (d.key == key)
+        if (d.key == key && PartTaken(d))
             return 'P';
     for (const ArmDraw& d : kArmDraws)
         if (d.key == key)
@@ -11682,6 +11699,10 @@ void OwnTrace(ID3D11DeviceContext* ctx, UINT count, UINT start, INT base) {
 void DrawIndexed(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, INT base) {
     postpin::Pin pin(ctx, count);  // the vignette's constants held as at 100 degrees for this draw (postpin.h)
     ++t_drawSerial;
+    if (count == kScopeBody.indexCount && start == kScopeBody.startIndex && base == kScopeBody.baseVertex) {  // (the ACOG's body: its parts' frame, PartTaken)
+        g_scopeBodyFrame.store(g_frameSerial.load(std::memory_order_relaxed), std::memory_order_relaxed);
+        g_scopeBodySeen.store(true, std::memory_order_relaxed);
+    }
     // The first-person batches probe: this draw counted for the batch whose camera this thread's last per-view upload was, if it's drawn with it.
     if (fpbatch::On() && fpbatch::Tagged())
         fpbatch::NoteDraw(ctx, count, start, base, FpBatchKind(DrawKey{count, start, base}));

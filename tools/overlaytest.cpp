@@ -36,6 +36,7 @@
 #include <string>
 #include <vector>
 
+#include "loadscale.h"
 #include "../src/gputime.h"
 #include "../src/overlay.h"
 #include "../src/scopeview.h"
@@ -387,6 +388,7 @@ void Defaults() {
 int main() {
     const auto start = std::chrono::steady_clock::now();
     SetPriorityClass(GetCurrentProcess(), IDLE_PRIORITY_CLASS);
+    const double refBefore = loadscale::Reference();  // (o10's limit against the PC's speed of the moment, at this idle priority, #52)
     test::g_fov = 2.0f * std::atan(500.0f / 1250.0f);
     Gpu g;
     if (!Setup(g)) {
@@ -618,7 +620,8 @@ int main() {
     Report("o9", "nothing taken with one view or while the scope's own picture is drawn", oneView == 0 && scope == 0, "taken: %d with one view, %d in the scope's",
            oneView, scope);
     const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
-    Report("o10", "the time", ms < 60000.0, "%.0f ms", ms);
+    const double slower = loadscale::Slower(refBefore, loadscale::Reference());
+    Report("o10", "the time", ms < 60000.0 * slower, "%.0f ms (< 60000 x %.2f)", ms, slower);
     std::printf("%d checks, %d failed, %d skipped\n", g_counted, g_failed, g_skipped);
     return g_failed;
 }

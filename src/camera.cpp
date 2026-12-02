@@ -23,7 +23,9 @@
 #include "headtest.h"
 #include "log.h"
 #include "views.h"
+#include "togetherpolicy.h"
 #include "viewturn.h"
+#include "weaponcam.h"
 
 namespace {
 
@@ -992,6 +994,44 @@ bool Read(Transform& out) {
     return Resolve(config::GetCamera(), address) && SafeRead(address, &out, sizeof(out));
 }
 
+// Together mode (issue #32): [aim] game_camera, the weapon camera the look-angle search compares against, read only and said against the render
+// camera (weaponcam.h): on the first reading, as the answer changes, and every 30 s. Nothing written, nothing watched.
+void CheckWeaponCamera(ULONGLONG now) {
+    static weaponcam::Say say;
+    const config::Aim aim = config::GetAim();
+    const config::CameraPointer& chain = aim.gameCamera;
+    uintptr_t address = 0;
+    float weapon[16], render[16];
+    const bool haveWeapon = Resolve(chain, address) && SafeRead(address, weapon, sizeof(weapon));
+    Transform t;
+    const bool haveRender = Read(t);
+    if (haveRender)
+        std::memcpy(render, &t, sizeof(render));
+    const weaponcam::Seen seen = weaponcam::Compare(haveWeapon ? weapon : nullptr, haveRender ? render : nullptr);
+    if (!weaponcam::Due(say, seen.verdict, now))
+        return;
+    char offsets[64] = "";
+    for (uintptr_t o : chain.offsets)
+        snprintf(offsets + std::strlen(offsets), sizeof(offsets) - std::strlen(offsets), "+%X", static_cast<unsigned>(o));
+    if (!haveWeapon) {
+        Log("Weapon camera (together): [aim] game_camera [bf3.exe+%X]%s %s", static_cast<unsigned>(chain.base), offsets, weaponcam::Words(seen.verdict));
+        return;
+    }
+    // (Metres and degrees only when the two were compared; otherwise why not: which of IsCamera's tests failed, and on which.)
+    char tail[96];
+    if (seen.verdict == weaponcam::Verdict::kNear || seen.verdict == weaponcam::Verdict::kFar)
+        snprintf(tail, sizeof(tail), "%.2f m and %.1f degrees apart", seen.metres, seen.degrees);
+    else if (seen.verdict == weaponcam::Verdict::kNotCamera)
+        snprintf(tail, sizeof(tail), "not compared: the weapon camera's %s", weaponcam::WhyNotCamera(weapon));
+    else
+        snprintf(tail, sizeof(tail), "not compared: the render camera %s", haveRender ? weaponcam::WhyNotCamera(render) : "not read");
+    Log("Weapon camera (together): [aim] game_camera [bf3.exe+%X]%s at %08X %s: pos (%.2f, %.2f, %.2f) forward (%.2f, %.2f, %.2f); render camera%s pos (%.2f, %.2f, %.2f) "
+        "forward (%.2f, %.2f, %.2f): %s",
+        static_cast<unsigned>(chain.base), offsets, static_cast<unsigned>(address), weaponcam::Words(seen.verdict), weapon[12], weapon[13], weapon[14], weapon[8], weapon[9],
+        weapon[10], haveRender ? "" : " (not read)", haveRender ? render[12] : 0.0f, haveRender ? render[13] : 0.0f, haveRender ? render[14] : 0.0f,
+        haveRender ? render[8] : 0.0f, haveRender ? render[9] : 0.0f, haveRender ? render[10] : 0.0f, tail);
+}
+
 void Probe() {
     static ULONGLONG lastLog = 0;
     ULONGLONG now = GetTickCount64();
@@ -999,6 +1039,8 @@ void Probe() {
         return;
     lastLog = now;
     LogWatch();
+    if (togetherpolicy::Current() == togetherpolicy::Mode::kTogether)
+        CheckWeaponCamera(now);
     if (!config::GetCamera().base)
         return;
 

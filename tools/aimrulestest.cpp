@@ -73,6 +73,7 @@
 #include <random>
 #include <vector>
 
+#include "loadscale.h"
 #include "../src/aimrules.h"
 
 namespace {
@@ -945,6 +946,7 @@ int main() {
         volatile float sink = 0.0f;
         double worst = 0.0;
         const char* worstName = "";
+        const double refBefore = loadscale::Reference();  // (13's limit against the PC's speed of the moment, #52)
         auto time = [&](const char* name, auto&& body) {
             double best = 1e30;
             for (int run = 0; run < 3; ++run) {
@@ -972,9 +974,10 @@ int main() {
             aimrules::HeldShotLine(s, 0.21f, g, o);
             sink = sink + o[1];
         });
-        Report("13", "broken inputs, the pass's hold, the time", none && goesOn && worst < 1.0,
-               "nothing not finite or passing out of NaN and infinities in %d cases %d; PitchPassGoesOn %d; the slowest rule %s %.4f us a call", cases, none, goesOn,
-               worstName, worst);
+        const double slower = loadscale::Slower(refBefore, loadscale::Reference());
+        Report("13", "broken inputs, the pass's hold, the time", none && goesOn && worst < 1.0 * slower,
+               "nothing not finite or passing out of NaN and infinities in %d cases %d; PitchPassGoesOn %d; the slowest rule %s %.4f us a call (< 1 x %.2f)", cases, none,
+               goesOn, worstName, worst, slower);
     }
 
     // ---- 14 ----

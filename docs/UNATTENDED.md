@@ -54,6 +54,12 @@ was tried and what to try next. Then the next issue.
   the dumps and recordings in `build\` are found; each SKIPs what it lacks;
 - the PowerShell tools parse.
 
+One gate at a time on this PC (#52; a `Global\bf3vr-gate` lock, every logon session): a second gate, in any checkout or copy, waits for the
+first ("another gate is running on this PC: waiting for it"); it lets the lock go however it ends, a killed one leaves it to the next. Four
+gates at once (a run's verifiers) made a timing check read 14 times its normal. Every timing check whose limit is less than twenty times its
+normal value holds it against `tools/loadscale.h`'s reference, timed beside it, so load from anything (the game, a build) moves both; a new
+timing check does the same unless its margin is twenty times or more. recoilruntest runs on a clock of its own.
+
 `tools\gate-known.txt` lists tests that fail on `vu/main` for a reason of this PC, each with its issue and the most
 failures allowed: up to that count the gate says KNOWN; one more is red. A fix removes its line.
 

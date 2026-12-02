@@ -10,7 +10,8 @@
 // matrices and its bones, piece by piece, and which is emptied once a frame. Nothing in the game looks at what a request brings back. It was sized for one view; the mod draws two eyes out of it,
 // and a third view while a scope is up. Full, the next soldier's bones were copied to address 0 and the game stopped (2026-11-12: a crowd of soldiers, a scope raised). So the block is made
 // bigger in place, what each frame takes of it is measured, and the scope's view is left out of a frame that would crowd it.
-// bf3vr.ini [world] frame_memory_mb: the block's size in MB (64). 0: the game's own 16, nothing hooked and nothing measured.
+// bf3vr.ini [world] frame_memory_mb: the block's size in MB (64). 0: the game's own 16, nothing hooked and nothing measured. In together mode (a VU client) the block is never made bigger and
+// nothing is hooked: its use is only read (the Sampler below), and the scope's view held back on that.
 namespace framemem {
 
 // Once a frame on the render thread: hooks the game once its code is there (and is as it was read), and writes the once-a-second line "Frame memory: peak X of Y MB (the scope's view Z)".
@@ -20,7 +21,8 @@ uint32_t Used();
 // The scope's second dispatch took this many bytes: the block's use after its two waits less its use before it. The dispatching thread.
 void NoteScopeShare(uint32_t bytes);
 // The net: false when the last frame's use without the scope's view, plus what that view last took (2 MB while not yet measured), passes 85 percent of the block. The scope's dispatch is then left
-// out of this frame (its lens shows the eye's own picture for it). True while nothing has been measured, and once nothing is measured any more (a fault at a frame's end).
+// out of this frame (its lens shows the eye's own picture for it). True while nothing has been measured, and once nothing is measured any more (a fault at a frame's end). In together mode the
+// frames are the sampler's (below): nothing hooked, the same rule.
 bool RoomForScope();
 // The numbers that answer came from, in MB, for the line that says so.
 struct Reading {
@@ -85,9 +87,12 @@ class Meter {
 public:
     static constexpr uint32_t kScopeGuess = 2 * kMb;  // the scope's view's share while it hasn't been measured
 
-    // Just before the game empties the block: what's been handed out is the whole frame's.
-    void EndOfFrame(uint32_t used, uint32_t size) {
-        const uint32_t scope = scopeThisFrame_.exchange(0, std::memory_order_relaxed);
+    // Just before the game empties the block: what's been handed out is the whole frame's. "sampled": the frame's end was seen by the sampler (below), which may have run two frames into one
+    // (the block emptied and filled past the last reading between two readings): only one scope's share is taken off then, so the eyes' part is never made smaller than one frame's.
+    void EndOfFrame(uint32_t used, uint32_t size, bool sampled = false) {
+        uint32_t scope = scopeThisFrame_.exchange(0, std::memory_order_relaxed);
+        if (sampled)
+            scope = std::min(scope, scopeLast_.load(std::memory_order_relaxed));
         lastPeak_.store(used, std::memory_order_relaxed);
         lastWithout_.store(used - std::min(used, scope), std::memory_order_relaxed);
         size_.store(size, std::memory_order_relaxed);
@@ -133,6 +138,53 @@ public:
 private:
     std::atomic<uint32_t> size_{0}, lastPeak_{0}, lastWithout_{0}, scopeThisFrame_{0}, scopeLast_{0};
     std::atomic<uint32_t> frames_{0}, peak_{0}, scope_{0}, over_{0};
+};
+
+// Together mode: VU hooks the allocator's free the keeper gives the game's first buffer back with (0x00418290), so nothing is hooked and the block stays the size VU leaves it. Its use is only
+// read, by a thread of the mod's about once a millisecond. Within a frame the use only grows (every request adds to it); the game empties it once a frame with one store. So a reading below the
+// one before says the block was emptied since, and the most read since the emptying before is that frame's peak (at least: what came after the last reading is not seen; the block stays full
+// for the whole render, a few milliseconds, so it is rarely much). Two frames can run into one between two readings: then the larger is kept, which errs toward holding the scope back.
+class Sampler {
+public:
+    // One reading. True when it closed a frame (handed to the meter).
+    bool Read(uint32_t used, uint32_t size, Meter& meter) {
+        readings_.fetch_add(1, std::memory_order_relaxed);
+        const bool emptied = used < last_;
+        if (emptied && most_)
+            meter.EndOfFrame(most_, size, true);
+        else if (!most_)
+            meter.SizeNow(size);
+        if (emptied)
+            most_ = 0;
+        last_ = used;
+        most_ = std::max(most_, used);
+        return emptied;
+    }
+    // The readings since the last time this was asked.
+    uint32_t TakeReadings() { return readings_.exchange(0, std::memory_order_relaxed); }
+
+private:
+    uint32_t last_ = 0, most_ = 0;  // the sampler's thread alone
+    std::atomic<uint32_t> readings_{0};
+};
+
+// The scope's view left out of a frame (scopeview.cpp's RoomInFrameMemory): said once a second at most, with the frames left out since the last line;
+// the frames between counted, never each said (a crowded minute would otherwise write a line every frame).
+struct HeldBackSay {
+    unsigned long long saidAt = 0;
+    uint32_t frames = 0;
+    bool said = false;
+    // A frame left out at nowMs: whether to say it now, and how many frames the line names (this one included).
+    bool Frame(unsigned long long nowMs, uint32_t* count) {
+        ++frames;
+        if (said && nowMs >= saidAt && nowMs - saidAt < 1000)
+            return false;
+        said = true;
+        saidAt = nowMs;
+        *count = frames;
+        frames = 0;
+        return true;
+    }
 };
 
 // What the keeper asks of the system and of the game (the test's are made up).

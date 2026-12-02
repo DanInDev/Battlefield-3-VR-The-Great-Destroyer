@@ -16,6 +16,8 @@
 //  11  Used, the scope's share and the net through the calls scopeview makes, the crash record's line
 //  12  the system's own memory once for real: 64 MB taken, written at both ends, given back
 //  13  no log line the self-test would take for a failure; the time a frame's end takes
+//  14  together mode (#31): nothing hooked; the block's use read by the sampler, a frame told by the block emptied, two frames run into one; the net from those readings (tight: the scope's
+//      view held back); a piece the reading doesn't rest on (the allocator's free, VU's hook) a byte off: still read; one it rests on: nothing read, said once; no thread: said; the 5-second line; the held-back line (scopeview.cpp, HeldBackSay) once a second naming every frame left out
 // Usage: framememtest
 
 #include <windows.h>
@@ -176,9 +178,23 @@ void __fastcall GameSettings(uint8_t* self, void*) {
     Put<uint32_t>(self, framemem::kBlock, Address(g_game->Make(g_game->nextBuffer, size)));
 }
 
+// The together mode's thread: never a real one here (the test reads by SampleOnce); whether one could be had.
+int g_threads = 0;
+bool g_threadOk = true;
+bool FakeStartSampling() {
+    ++g_threads;
+    return g_threadOk;
+}
+
 void Fresh(int mb) {
     std::destroy_at(&framemem::g_keeper);
     new (&framemem::g_keeper) framemem::Keeper();
+    std::destroy_at(&framemem::g_sampler);
+    new (&framemem::g_sampler) framemem::Sampler();
+    framemem::g_together = false;
+    framemem::g_startSampling = FakeStartSampling;
+    g_threads = 0;
+    g_threadOk = true;
     std::destroy_at(&framemem::g_meter);
     new (&framemem::g_meter) framemem::Meter();
     framemem::g_wantedMb = 0;
@@ -795,6 +811,125 @@ void LogAndTime() {
     Check(ns < 2000.0, "a frame's end: %.0f ns of the mod's (with the made-up game's own code)", ns);
 }
 
+void Together() {
+    printf("14 together mode (#31)\n");
+    using togetherpolicy::Mode;
+    togetherpolicy::SetMode(Mode::kTogether);
+    Fresh(64);
+    for (int frame = 0; frame < 100; ++frame)
+        framemem::OnFrame();
+    Block* b = g_game->Now();
+    Check(g_hooking.events.empty() && g_threads == 1 && framemem::g_together, "nothing hooked, one thread to read the block");
+    Check(Said("Frame memory: together mode: nothing hooked (VU hooks the allocator this works with); the block's use read about once a millisecond") == 1 && g_lines.size() == 1, "said once");
+    Check(b->start == kFirstBuffer && b->size == 16 * kMb && b->owned == 1 && Get<uint32_t>(g_game->inUse, framemem::kSettingsSize) == 16 * kMb && g_memory.takes.empty(),
+          "the block and the settings as the game made them: never made bigger");
+
+    const auto read = [&](double mb) {
+        b->used = static_cast<uint32_t>(mb * kMb);
+        framemem::SampleOnce();
+    };
+    Check(framemem::RoomForScope(), "nothing read yet: room");
+    read(1);
+    read(5);
+    read(9);
+    read(9);
+    Check(framemem::g_meter.LastPeak() == 0 && framemem::g_meter.Size() == 16 * kMb && framemem::RoomForScope(), "the use growing, then the same: no frame closed yet, the size known, room");
+    read(0.5);
+    Check(framemem::g_meter.LastPeak() == 9 * kMb && framemem::RoomForScope(), "the block emptied: the frame before took 9 MB (9 + 2 guessed of 16: room)");
+    read(4);
+    read(14);
+    read(1);
+    Check(framemem::g_meter.LastPeak() == 14 * kMb && !framemem::RoomForScope(), "a frame of 14 MB: 14 + 2 guessed of 16 is past 85 percent: the scope's view held back");
+    // A frame with the scope's view in it, measured through the calls scopeview makes.
+    read(2);
+    const uint32_t before = framemem::Used();
+    b->used += static_cast<uint32_t>(1.5 * kMb);
+    framemem::NoteScopeShare(framemem::Used() - before);
+    read(12.5);
+    read(0);
+    Check(framemem::g_meter.LastWithout() == 11 * kMb && framemem::g_meter.ScopeShare() == static_cast<uint32_t>(1.5 * kMb) && framemem::RoomForScope(),
+          "the scope's 1.5 MB in a frame of 12.5: the eyes' 11, with it 12.5 of 16 (78 percent): room");
+    // Two frames run into one between two readings (the block emptied and filled past the last reading): two scope's shares noted, one taken off.
+    read(3);
+    framemem::NoteScopeShare(static_cast<uint32_t>(1.5 * kMb));
+    framemem::NoteScopeShare(static_cast<uint32_t>(1.5 * kMb));
+    read(13);
+    read(0.2);
+    Check(framemem::g_meter.LastWithout() == static_cast<uint32_t>(11.5 * kMb) && framemem::RoomForScope(),
+          "two frames read as one of 13 MB with two scope's shares: the eyes' 11.5 (not 10), with the scope 13 of 16 (81 percent): room");
+    read(12.5);
+    read(0);
+    Check(framemem::g_meter.LastWithout() == static_cast<uint32_t>(12.5 * kMb) && !framemem::RoomForScope(), "the next frame 12.5 MB, no scope in it: 12.5 + 1.5 of 16 (88 percent): held back");
+
+    // The line, every 5 seconds.
+    const size_t lines = g_lines.size();
+    framemem::g_lastLine = GetTickCount64() - 1500;
+    framemem::OnFrame();
+    Check(g_lines.size() == lines, "a second and a half: no line");
+    framemem::g_lastLine = GetTickCount64() - 5000;
+    framemem::OnFrame();
+    Check(Said("Frame memory (together): 14.0 of 16 MB at the most over 5 frames (the scope's view 1.5; read ") == 1 && Said("times a second, nothing hooked)") == 1 &&
+              Said("Frame memory: peak") == 0,
+          "\"%s\"", g_lines[lines].c_str());
+    Check(Said("Frame memory: warning: a frame took 14.0 of 16 MB, more than three quarters of the block") == 1 && g_lines.size() == lines + 2, "and the warning past three quarters");
+    framemem::g_lastLine = GetTickCount64() - 5000;
+    framemem::OnFrame();
+    Check(g_lines.size() == lines + 2, "no frame since: no line");
+    Check(framemem::Used() == 0 && (framemem::LogForCrash(), Said("CRASH? frame memory: 0 of 16777216 bytes") == 1), "Used and the crash record read the block");
+
+    // The game's code: only the pieces the reading rests on count.
+    int pieces = 0, rightWay = 0;
+    for (int piece = 0; piece <= kPieces; ++piece) {
+        Fresh(64);
+        g_oddPiece = piece;
+        g_game->Now()->used = 5 * kMb;
+        for (int frame = 0; frame < 2400; ++frame)
+            framemem::OnFrame();
+        const bool rests = piece < kPieces && framemem::kCode[piece].measure;
+        pieces += rests;
+        const bool reads = g_threads == 1 && framemem::Used() == 5 * kMb && Said("together mode: nothing hooked") == 1;
+        const bool refused = g_threads == 0 && framemem::Used() == 0 && Said("in together mode nothing hooked and nothing measured") == 1 && g_lines.size() == 1;
+        rightWay += g_hooking.events.empty() && (rests ? refused : reads);
+        if (!(rests ? refused : reads))
+            printf("      | piece %d (%s): %s\n", piece, piece < kPieces ? framemem::kCode[piece].what : "the table's slot", rests ? "should be refused" : "should still be read");
+    }
+    const int allocator = [] {
+        for (int i = 0; i < kPieces; ++i)
+            if (framemem::kCode[i].at == framemem::kGameFreeAt)
+                return i;
+        return -1;
+    }();
+    Check(pieces == 6 && allocator >= 0 && !framemem::kCode[allocator].measure, "six pieces the reading rests on; the allocator's free (VU's hook) not one of them");
+    Check(rightWay == kPieces + 1, "each piece a byte off in turn: read on past the others, nothing read past those six, said once (%d of %d)", rightWay, kPieces + 1);
+
+    // Held back: scopeview's line once a second at most, naming the frames left out since the last (framemem::HeldBackSay).
+    framemem::HeldBackSay say;
+    uint32_t count = 0, sayLines = 0, named = 0;
+    for (unsigned long long t = 10000; t < 13000; t += 11) {  // 3 s of frames at 90 a second, every one held back
+        if (say.Frame(t, &count)) {
+            ++sayLines;
+            named += count;
+        }
+    }
+    const uint32_t frames = (13000 - 10000 + 10) / 11;
+    uint32_t first = 0;
+    framemem::HeldBackSay fresh;
+    const bool firstSaid = fresh.Frame(500, &first);
+    Check(firstSaid && first == 1 && sayLines == 3 && named + say.frames == frames, "tight for 3 s at 90 frames a second: %u lines (the first at once, then each second), %u frames named, %u waiting: every one counted",
+          sayLines, named, say.frames);
+    uint32_t back = 0;
+    const uint32_t waiting = say.frames;
+    const bool backSaid = say.Frame(5000, &back);
+    Check(backSaid && back == waiting + 1, "the clock gone back: said, with the %u frames waiting and this one (%u)", waiting, back);
+
+    Fresh(64);
+    g_threadOk = false;
+    framemem::OnFrame();
+    Check(!framemem::g_together && Said("no thread to read the block's use: nothing measured") == 1 && framemem::RoomForScope(), "no thread to be had: said, the net never bites");
+
+    togetherpolicy::SetMode(Mode::kCampaign);
+}
+
 }  // namespace
 
 int main() {
@@ -811,6 +946,7 @@ int main() {
     Calls();
     RealMemory();
     LogAndTime();
+    Together();
     printf("%d passed, %d failed\n", g_passed, g_failed);
     return g_failed;
 }

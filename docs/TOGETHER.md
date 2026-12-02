@@ -115,6 +115,9 @@ as you spawn. On the flat screen the **right controller points the game's cursor
 kit, weapons, DEPLOY. The pointer moves the cursor only while the game's window is in front and the controller moves. **The
 right B held 0.7 s** switches the flat screen and the VR view by hand (as F8 does), for any menu the death switch doesn't catch:
 the scoreboard, the round's end, VU's own screens. (Issue #1; the switch is checked on the monitor, the pointer is waiting for a headset check.)
+**The right B tapped** (let go before 0.7 s) throws a grenade: the game's own throw, G or the key the player bound
+ConceptThrowGrenade to, tapped 150 ms at the let-go, so a hold for the view never throws; not on the flat screen (issue #40,
+`inputrules.h` StepB, `inputrulestest` 19). A grenade thrown by hand is later work.
 
 **The customize screen's soldier mirrors you** (issue #2): on the deploy screen's CUSTOMIZE tab the soldier on the right turns
 its head, leans and moves its hands and rifle as your mirror image (your right hand is its left). It is a soldier entity no

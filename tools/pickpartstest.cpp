@@ -51,6 +51,7 @@ MH_STATUS WINAPI MH_CreateHook(LPVOID target, LPVOID detour, LPVOID* original);
 MH_STATUS WINAPI MH_EnableHook(LPVOID target);
 MH_STATUS WINAPI MH_RemoveHook(LPVOID target);
 }
+#include "loadscale.h"
 #include "../src/pickparts.cpp"
 
 namespace {
@@ -1781,11 +1782,16 @@ void T13() {
         const int c = ClaimCall(g_holds, kCallSlots);
         g_holds[c].instance[0] = inst;
         const int releases = g_releases;
-        const ULONGLONG t0 = GetTickCount64();
+        // (The free's wait, on a fine clock and printed, its 200 ms limit against the PC's speed of the moment: tools/loadscale.h, #52.)
+        const double refBefore = loadscale::Reference();
+        const auto t0 = std::chrono::steady_clock::now();
         Gone(q);
-        const ULONGLONG took = GetTickCount64() - t0;
-        Check(g_heldWaits == 1 && g_heldForgotten == 1 && g_forgotten == 1 && g_releases == releases && InstanceAt(inst) && took < 200, "T13",
-              "a part held by a call past 5 ms at its free: forgotten, never freed under the call");
+        const double took = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+        const double slower = loadscale::Slower(refBefore, loadscale::Reference());
+        char tookText[192];
+        snprintf(tookText, sizeof(tookText), "a part held by a call past 5 ms at its free: forgotten, never freed under the call (%.1f ms; < 200 x %.2f)", took, slower);
+        Check(g_heldWaits == 1 && g_heldForgotten == 1 && g_forgotten == 1 && g_releases == releases && InstanceAt(inst) && took < 200.0 * slower, "T13",
+              tookText);
         ReleaseCall(g_holds[c]);
         Pickup r = MakePickup(&a.gun, {a.own, a.kobra});
         Build(r);

@@ -22,6 +22,7 @@
 #include "../src/ammozone.h"
 #include "../src/m320.h"
 #include "../src/m320carry.h"
+#include "loadscale.h"
 
 namespace {
 
@@ -3080,12 +3081,16 @@ int main() {
         s.Open();
         s.HandOnRim(0.0f);
         s.Squeeze();
+        // (Its limit held against the PC's speed at the moment, loadscale.h: four gates at once once made 1.55 us a frame read 21.5, #52.)
+        const double before = loadscale::Reference();
         const auto start = std::chrono::steady_clock::now();
         const int frames = 20000;
         for (int i = 0; i < frames; ++i)
             m320::Update(s.f);
         const double us = std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - start).count() / frames;
-        Check(us < 20.0, "20 time: %.2f microseconds a frame", us);
+        const double after = loadscale::Reference(), slower = loadscale::Slower(before, after);
+        Check(us < 20.0 * slower, "20 time: %.2f microseconds a frame (the limit 20 x %.2f: the reference %.0f and %.0f us, %.0f idle)", us, slower, before, after,
+              loadscale::kIdleMicros);
     }
 
     std::printf("%d checks, %d failed\n", g_checks, g_failed);

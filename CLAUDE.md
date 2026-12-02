@@ -134,3 +134,8 @@ opened in this folder.
   (2026-12-02). Write a comment or issue body to a file first and pass `--body-file`.
 - Two versions of `together-bench.ps1` (two worktrees) in one PowerShell process clash on their `Bench` type: run the second
   in its own `powershell -File`.
+- 2026-12-02: "Could not bring the client to the front" from `together-bench.ps1 start`/`pick`: another program held the
+  foreground (the owner's own game) and Windows refuses `SetForegroundWindow` from a background process. "Owner idle" counts
+  only mouse and keyboard, so a gamepad player reads as away. Don't force the focus over the owner's program: the VU client's
+  soldier pick needs a click, so bench checks wait (the client closed meanwhile so it doesn't load the GPU). Asked, the owner allowed taking the focus for that one run (2026-12-02): ask again each time.
+- PowerShell 5.1's `Set-Content -Encoding utf8` writes a BOM: a commit message file made so starts the subject with one. Write it from the Bash tool (`printf ... > file`) or with the Write tool.

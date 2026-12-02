@@ -33,6 +33,7 @@
 #include <string>
 #include <vector>
 
+#include "loadscale.h"
 #include "../src/bodyfit.h"
 #include "../src/gunbodies.h"
 #include "../src/gunbody.h"
@@ -359,9 +360,10 @@ void TestRow(const Row& row) {
         int standing = 0, late = 0, runs = 0;
         float latest = 0.0f, deepest = 1e9f, latestUp[3] = {};
         int latestThrow = -1;
-        double each = 1e9;
-        for (; runs < 3 && each >= 40.0;) {
+        double each = 1e9, limit = 40.0;  // (the limit against the PC's speed of the moment, loadscale.h: each run's own, #52)
+        for (; runs < 3 && each >= limit;) {
         ++runs;
+        const double refBefore = loadscale::Reference();
         g_noise = 777u;
         standing = 0, late = 0, latest = 0.0f, deepest = 1e9f, latestThrow = -1;
         double micros = 0.0;
@@ -405,12 +407,13 @@ void TestRow(const Row& row) {
                 latest = restAt < 0.0f ? 99.0f : restAt, latestThrow = n, latestUp[0] = last[4], latestUp[1] = last[5], latestUp[2] = last[6];
         }
         each = std::fmin(each, moving ? micros / static_cast<double>(moving) : 0.0);
+        limit = std::fmax(limit, 40.0 * loadscale::Slower(refBefore, loadscale::Reference()));
         }
-        CheckF((!narrow || standing == 0) && late == 0 && deepest > -0.002f && each < 40.0,
+        CheckF((!narrow || standing == 0) && late == 0 && deepest > -0.002f && each < limit,
                "b4 %s thrown 200 ways: %d left standing%s, %d not at rest within %.0f s (the latest %.2f s, throw %d, at rest with (%.2f %.2f %.2f) of its "
-               "axes up), the deepest hull point %.2f mm in; %.1f us a frame while it moves (the best of %d run%s)",
+               "axes up), the deepest hull point %.2f mm in; %.1f us a frame while it moves (the best of %d run%s; < %.0f)",
                row.shape, standing, narrow ? "" : unknown ? " (not judged)" : " (it may)", late, within, latest, latestThrow, latestUp[0], latestUp[1], latestUp[2],
-               -deepest * 1000.0f, each, runs, runs == 1 ? "" : "s");
+               -deepest * 1000.0f, each, runs, runs == 1 ? "" : "s", limit);
     }
     // b5: lying 120 s, looked away.
     {

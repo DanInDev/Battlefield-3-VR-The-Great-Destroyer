@@ -62,6 +62,7 @@
 #include <string>
 #include <vector>
 
+#include "loadscale.h"
 #include "../src/handpose.h"
 #include "meshdump.h"
 
@@ -679,6 +680,7 @@ int main(int argc, char** argv) {
         float out[kRightBones][12];
         volatile float sink = 0.0f;
         constexpr int kTimes = 20000;
+        const double refBefore = loadscale::Reference();  // (the limit against the PC's speed of the moment, #52)
         const auto start = std::chrono::steady_clock::now();
         for (int i = 0; i < kTimes; ++i) {
             f.curl[0] = static_cast<float>(i % 100) / 100.0f;
@@ -695,7 +697,8 @@ int main(int argc, char** argv) {
             sink = sink + out[14][3];
         }
         const double flip = std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - start2).count() / kTimes;
-        Check(us < 20.0, "9 time: PoseRight %.2f microseconds (LeftToRight alone %.3f)", us, flip);
+        const double slower = loadscale::Slower(refBefore, loadscale::Reference());
+        Check(us < 20.0 * slower, "9 time: PoseRight %.2f microseconds (LeftToRight alone %.3f; < 20 x %.2f)", us, flip, slower);
     }
 
     // ---- t1-t3. The right glove in the left's layout: what hands.cpp keeps out of the gun with the left glove's spheres ----

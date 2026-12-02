@@ -451,7 +451,8 @@ target_link_libraries(holstertest PRIVATE OpenXR::headers)  # pouch.h's XrPosef:
 # injector's, the cleared file as it is, nothing of the record shared with it), and while bf3 runs a key's release Windows refused sent again alone
 # once a second till it goes (Task Manager replayed); hands.cpp's line for a prompt not a hand's whole. The tests with nobody in the headset: weapon.txt
 # filmtrigger's rounds only with the look written 45 degrees down, a free hands round's by that and the head's guard both, a film's pulls with the
-# session focused only with neither controller tracked and forceheadless 1, weapon.txt xhold at 72 Hz and its let-go (a real X tap kept). The lines that
+# session focused only with neither controller tracked and forceheadless 1, weapon.txt xhold at 72 Hz and its let-go (a real X tap kept); together
+# mode's right B (#40): a tap throws a grenade at its let-go, held 0.7 s the view switch and no grenade, never on the flat screen. The lines that
 # run them, word for word (src\xr_runtime.cpp, src\input.cpp, src\dllmain.cpp, src\hands.cpp, src\heldkeys.h, injector\main.cpp: run from the
 # project's folder).
 add_executable(inputrulestest tools/inputrulestest.cpp)
@@ -622,7 +623,8 @@ target_compile_definitions(baresleevetest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 # broken lines, the log's words; this PC's own settings file read when it's there (SKIP without it, or with no infantry binding lines in it,
 # the file named: issue #27; shared with the game's saves); the fights' guard
 # by the key that goes (use moved onto F held up at an E prompt: src/qtefight.h's KeysOfQuickTime); the watch's looks (a read that fails or finds
-# the file empty keeps the player's keys and reads again); the reload key's Windows key code by its scan code (ammo.cpp).
+# the file empty keeps the player's keys and reads again); the reload key's Windows key code by its scan code (ammo.cpp); the grenade (together
+# mode's B tap, #40) on the mouse or the pad alone pressing nothing, on T sent as T.
 add_executable(keybindtest tools/keybindtest.cpp)
 target_compile_definitions(keybindtest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 
@@ -673,7 +675,8 @@ target_compile_definitions(headtesttest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 # The frame's memory (src/framemem.h's logic and src/framemem.cpp, compiled into the test with every call out of it stubbed: MinHook, the game's
 # allocator, the system's memory) against a made-up shader system, settings and block laid out as the game's: the sizes to try, the meter and the
 # net, the game's code not as read, the hooks, the block made bigger at the first frame's end, the lines, no piece to be had, settings waiting to be
-# taken, the block made anew, odd blocks, the crash record's line, the time.
+# taken, the block made anew, odd blocks, the crash record's line, the time; together mode (#31): nothing hooked, the block's use read by the sampler,
+# its frames and the net from them, which pieces of the game's code the reading rests on, the 5-second line.
 add_executable(framememtest tools/framememtest.cpp)
 target_compile_definitions(framememtest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 target_include_directories(framememtest PRIVATE ${minhook_SOURCE_DIR}/include)  # MinHook's header only: the test has a MinHook of its own
@@ -727,6 +730,15 @@ target_compile_definitions(injector PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE
 # base rule (src/gamebase.h): bf3-vr docs/VR-TOGETHER.md.
 add_executable(togethertest tools/togethertest.cpp)
 target_compile_definitions(togethertest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
+
+# The weapon camera's check in together mode (src/weaponcam.h, issue #32): what [aim] game_camera holds against the render camera (nothing read, no
+# camera, nothing to compare, near, far, the bounds), when camera.cpp says it (first, a change, every 30 s), and camera.cpp calling it only in
+# together mode and reading only (run from the project's folder).
+add_executable(weaponcamtest tools/weaponcamtest.cpp)
+# A gun part known by a small shared key (src/partkey.h, issue #46): the ACOG's parts (12/0 its reticle ...) taken only while its body was drawn in
+# the last 2 frames, so the laser's dot (12/0 too) on the UMP-45 is never the reticle; frames as the bench drew them; skin.cpp's lookup and
+# fpbatchlog's tag by the rule (run from the project's folder).
+add_executable(partkeytest tools/partkeytest.cpp)
 
 # The pose line for the server mod (src/posewire.h): the body frame along the gun, the hands from the eyes, the head's turn.
 add_executable(posewiretest tools/posewiretest.cpp)
