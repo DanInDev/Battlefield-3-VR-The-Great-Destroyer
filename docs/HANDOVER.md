@@ -88,7 +88,10 @@ with no limit on checks. Until then:
 
 1. **The body layout from BF4-VR** (`priority:high`): #35 (primary on the sling, sidearm at the right hip, knife on the
    left chest, gadgets over the shoulders), #54 (grenades by hand from the right chest, the game's grenade in 3D), #53 (the
-   minimap on the left wrist), #22 (the ammo counter on the right wrist). BF4-VR's engine-free pieces are ported, credited.
+   minimap on the left wrist), #22 (the ammo counter on the right wrist), #55 (what you carry seen on the body in 3D).
+   `..\..\bf4-vr` is the reference for how holsters work and how guns and items are drawn (the owner): its engine-free
+   pieces are ported, credited; its `stereo/extra_mesh` (draws captured, then re-issued at a body place) maps onto this
+   fork's `gunhost` (kept draws hosted after another gun's, in the G-buffer).
    The campaign keeps the original's layout (`holster.h`) unless the owner says otherwise.
 2. The other `agent-ready` and `bench` issues, each checked on the monitor and given a headset row.
 3. **The headset session**, when only headset work is left: every open row of `docs/HEADSET-CHECKS.md` (#19's 11-19
@@ -111,6 +114,7 @@ with no limit on checks. Until then:
 | #35 | The body layout from BF4-VR: sling, right hip, left-chest knife, shoulders | vr-native, bench | to build |
 | #53 | The minimap on the left wrist | vr-native, bench, research | to research |
 | #54 | Grenades by hand from the right chest, in 3D | vr-native, bench, research | to research |
+| #55 | Weapons and items seen on the body in 3D (`gunhost` at body places) | vr-native, bench, research | to research |
 | #23 | Pick up kits by reaching on a server | vr-native, needs-headset | to build |
 | #24 | VR players in vehicles: the head's turn | vr-native, bench | to build |
 | #25 | Controllers on the bench without the headset | bench, research | to research |
