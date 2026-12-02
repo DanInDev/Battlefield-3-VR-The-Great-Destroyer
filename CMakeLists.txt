@@ -728,6 +728,11 @@ target_compile_definitions(injector PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE
 add_executable(togethertest tools/togethertest.cpp)
 target_compile_definitions(togethertest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
 
+# A gun part known by a small shared key (src/partkey.h, issue #46): the ACOG's parts (12/0 its reticle ...) taken only while its body was drawn in
+# the last 2 frames, so the laser's dot (12/0 too) on the UMP-45 is never the reticle; frames as the bench drew them; skin.cpp's lookup and
+# fpbatchlog's tag by the rule (run from the project's folder).
+add_executable(partkeytest tools/partkeytest.cpp)
+
 # The pose line for the server mod (src/posewire.h): the body frame along the gun, the hands from the eyes, the head's turn.
 add_executable(posewiretest tools/posewiretest.cpp)
 
