@@ -126,3 +126,7 @@ opened in this folder.
   quiet pass. A timing check measures against this PC's own speed, not a fixed time (aimsweeptest 22).
 - The command permission check sometimes returns no verdict; the same command usually passes on a retry.
 - Windows PowerShell 5.1: `[string](Get-Content <empty file> -Raw)` stays `$null`; use `"$(...)"` before `.Trim()`.
+- `drawscan` logged nothing on the bench before 2026-12-02 (#29): the mod kept only 288 bytes of each palette without hands
+  active, and the scan wanted all 4096. It read as "no palette is the player's own". Fixed (the scan keeps whole palettes);
+  `owntrace N` says what the own-palette test sees at each arms and gun draw.
+- From PowerShell, `cmd /c build.bat` in a worktree (or after `Set-Location`) found no build.bat: call it by its full path.
