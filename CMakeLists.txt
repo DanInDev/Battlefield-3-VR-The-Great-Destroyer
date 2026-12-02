@@ -726,6 +726,11 @@ target_compile_definitions(togethertest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNI
 # The pose line for the server mod (src/posewire.h): the body frame along the gun, the hands from the eyes, the head's turn.
 add_executable(posewiretest tools/posewiretest.cpp)
 
+# The open-bolt guns alike on both sides (issue #37): the server mod's list by blueprint name (bfvr-sync's Server Lua, read from the project's
+# folder) and src/pickrules.h's kOpenBolts by the guns' table; the M240B closed on both.
+add_executable(openbolttest tools/openbolttest.cpp src/handpose.cpp)
+target_compile_definitions(openbolttest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+
 # The menu pointer (src/menupointer.h, issue #1): the right controller's ray onto theater mode's flat screen.
 add_executable(menupointertest tools/menupointertest.cpp)
 

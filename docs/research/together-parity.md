@@ -69,7 +69,7 @@ means it doesn't run in together mode. **Unknown** is decided by one live check.
 | X tap, X held, squeeze at the belly | **Differs** | The game's R plus `reload` to the server; the server fills after the gun's reload time (*headset*, check 8). After the fill, a magazine drawn out stays drawn out (`HeldPress` does nothing), *inferred* |
 | Campaign M416's pouch magazine | **Off** | `f.gun` needs the slot read (cause 1): X ejects, the hand can't put one back |
 | Charging handle, bolt release, levers | **Same, if the client's count is fresh** | Local state from the server's counts +1 |
-| Belts (M249, PKP, M240) | **Differs** | The server treats every gun as closed bolt: 99 instead of 100 from empty, *inferred* |
+| Belts (M249, PKP, M240) | **Same since #37** (the server's counts) | The server mod treated every gun as closed bolt (99 from empty) and took a box's size from the gun's data alone (100, where the multiplayer default's Extended Mag holds 200). Now the M249 and the PKP are open bolt as in the VR mod (`openBolts`, `pickrules::kOpenBolts`, held alike by `openbolttest`) and a gun's box is the most rounds seen in it: bench, the Support default "holds 200", `out` 200 -> 0, `in` 0 -> 200; the M16A4 still 31 -> 1 -> 31. The M240B stays closed (the owner's call in the campaign) |
 | Shotguns shell by shell | **Off** | The tube is never found (cause 1). X held fills the whole tube after one reload time; the server has no shell message |
 | Pistol rounds by hand, slide rack | **Differs** | Magazine out/in only; the slide is drawn but sends nothing |
 | M320, SMAW, Stinger, AT4 | **Off** | Their guns aren't found (cause 1). The game's own reload; a launcher's `in` would be dropped without a word |

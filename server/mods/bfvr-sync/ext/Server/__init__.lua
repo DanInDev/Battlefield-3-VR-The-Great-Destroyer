@@ -188,12 +188,32 @@ local function firingData(weapon)
 	return WeaponFiringData(weapon.weaponFiring.data).primaryFire
 end
 
+-- The guns with an open bolt (issue #37): nothing chambered, so a box holds its whole count and an empty gun fills to it (100, not 99);
+-- a box taken out leaves no round behind. The same guns as the VR mod's pickrules::kOpenBolts (m249, pkp), by blueprint name; held
+-- together by tools/openbolttest.cpp. The M240B stays closed (99 from empty), the owner's call in the campaign (src/pickrules.h).
+local openBolts = { 'Weapons/M249/M249', 'Weapons/Pecheneg/Pecheneg' }
+
+local function openBolt(weapon)
+	for _, name in ipairs(openBolts) do
+		if weapon.name == name then
+			return true
+		end
+	end
+	return false
+end
+
+-- The most rounds seen in each gun, by its instance (stepPouches, 4 times a second): a gun comes full, so this is its box even when an
+-- attachment makes it bigger than its data says (the Extended Mag: 200 in the M249 and the M240B where the data says 100, the bench of
+-- 2026-12-02).
+ammo.mostSeen = {}
+
 local function capacityOf(weapon)
 	local ok, capacity = pcall(function()
 		return firingData(weapon).ammo.magazineCapacity
 	end)
 	if ok and type(capacity) == 'number' and capacity > 0 then
-		return capacity
+		local seen = ammo.mostSeen[weapon.instanceId]
+		return (seen ~= nil and seen > capacity) and seen or capacity
 	end
 	return nil, ok and ('capacity ' .. tostring(capacity)) or tostring(capacity)
 end
@@ -264,13 +284,14 @@ local function magazine(player, kind)
 		return tap(player, weapon.name .. ': ' .. why)
 	end
 	local loaded, spare = weapon.primaryAmmo, spareOf(player, weapon)
+	local open = openBolt(weapon)
 	if kind == 'out' then
-		local kept = loaded > 0 and 1 or 0
+		local kept = (loaded > 0 and not open) and 1 or 0
 		weapon.primaryAmmo = kept
 		setSpare(player, weapon, spare + loaded - kept)
 		ammo.outAt[player.id] = SharedUtils:GetTimeMS()
 	else
-		local full = loaded > 0 and capacity or capacity - 1
+		local full = (loaded > 0 or open) and capacity or capacity - 1
 		local take = math.min(full - loaded, spare)
 		if take <= 0 then
 			ammo.ignored = ammo.ignored + 1
@@ -327,6 +348,10 @@ local function stepPouches()
 				local weapon = soldier.weaponsComponent.weapons[slot]
 				if weapon ~= nil then
 					local p = old ~= nil and old[weapon.instanceId] or nil
+					local seen = ammo.mostSeen[weapon.instanceId]
+					if seen == nil or weapon.primaryAmmo > seen then
+						ammo.mostSeen[weapon.instanceId] = weapon.primaryAmmo
+					end
 					local capacity = capacityOf(weapon)
 					if vr and capacity ~= nil and capacity >= 2 then
 						if p == nil then
