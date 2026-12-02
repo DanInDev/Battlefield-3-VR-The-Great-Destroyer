@@ -12,7 +12,7 @@
 // This file is the pure part (tools/hosttest.cpp runs it): a draw's bones on the gun's own frame and placed again, the gun's frame in a draw's space,
 // what becomes of a lying gun at a change of gun, how a kept draw's constant buffers are bound again (a view's from where), which kept draws are hosted
 // (noted lately; a depth draw only after its colour draws in that eye), its depth test, the once-a-pass guard and the list of hosted guns hands.cpp
-// keeps. No game calls and no logs.
+// keeps; a kept draw's frame at a place on the body (BodyRoom, BodyInDraw: #61). No game calls and no logs.
 
 #include <cmath>
 #include <cstdint>
@@ -365,6 +365,36 @@ struct RehostIn {
 };
 inline bool Rehost(const RehostIn& in) {
     return in.on && in.record && !in.hosted && in.ready && in.body && in.placed && in.kind != 0 && in.kind != in.drawn;
+}
+
+// ---------------------------------------------------------------- a kept draw at a place on the body (#61, for #55)
+
+// The owner's BF4-VR layout (2026-12-02): the primary on the sling, the secondary at the right hip, the gadgets over the shoulders (bodyzones.h, #56).
+// A gun put there is no longer the game's to draw, so its kept draws are hosted there as a lying gun's are: Host takes this frame for frameInDraw,
+// and every other state is the kept draw's. Ported from BF4-VR's src/stereo/extra_mesh.cpp set_item_copy (the kept palette moved to the item's
+// place) and its caller src/body/arm_pose.cpp (the slung primary: the body's place, the body's yaw, then the gun turned to hang there).
+//
+// The place's frame in the room: a body at yaw (bodyzones' convention: about +y, 0 facing -z, + turned left) with the place at point (the room's,
+// bodyzones::BodyPoint), then hang, the item's frame on the place in the body's frame (rotation | translation; x the gun side, y up, z back): how it
+// hangs there, and a move ahead off the chest (bodyzones::SlotModelPoint's, as hang's translation).
+inline void BodyRoom(const float* point, float yaw, const float* hang, float* out) {
+    const float s = std::sin(yaw), c = std::cos(yaw);
+    const float body[12] = {c, 0, s, point[0], 0, 1, 0, point[1], -s, 0, c, point[2]};
+    Compose(body, hang, out);
+}
+// That frame in a draw's space, through the head as the hands go (hands.cpp: the room into the head; skin.cpp ToArms: the head into this eye's draw,
+// drawFromHead, its v): so it moves with the player as the held gun does, with no lag behind the head, where the world's way (FrameInDraw) would put
+// it a frame late. False: the head can't be inverted, or numbers not finite (nothing hosted).
+inline bool BodyInDraw(const float* drawFromHead, const float* headInRoom, const float* placeInRoom, float* out) {
+    float fromHead[12], inHead[12], o[12];
+    if (!Finite(drawFromHead, 12) || !Finite(placeInRoom, 12) || !Finite(headInRoom, 12) || !Invert(headInRoom, fromHead))
+        return false;
+    Compose(fromHead, placeInRoom, inHead);
+    Compose(drawFromHead, inHead, o);
+    if (!Finite(o, 12))
+        return false;
+    std::memcpy(out, o, sizeof(o));
+    return true;
 }
 
 }  // namespace hostrules
