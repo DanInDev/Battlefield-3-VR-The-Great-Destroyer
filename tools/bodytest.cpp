@@ -352,11 +352,18 @@ void TestRow(const Row& row) {
     }
     // b4: thrown 200 ways (loosetest's g2 throws, the same each run).
     {
-        g_noise = 777u;
+        // Its time a frame: under 40 us, the best of up to three runs of the same 200 throws (the same each run: only the time differs). Once,
+        // with the game and the server running beside it, one run's frames took 30 to 50 us where they take 3.4 to 4.2 (issue #27's review): the
+        // PC's load, not loose.cpp's.
         const float within = narrow && !row.tube ? 4.0f : 5.0f;
-        int standing = 0, late = 0;
+        int standing = 0, late = 0, runs = 0;
         float latest = 0.0f, deepest = 1e9f, latestUp[3] = {};
         int latestThrow = -1;
+        double each = 1e9;
+        for (; runs < 3 && each >= 40.0;) {
+        ++runs;
+        g_noise = 777u;
+        standing = 0, late = 0, latest = 0.0f, deepest = 1e9f, latestThrow = -1;
         double micros = 0.0;
         long long moving = 0;
         for (int n = 0; n < 200; ++n) {
@@ -397,11 +404,13 @@ void TestRow(const Row& row) {
             if ((restAt < 0.0f ? 99.0f : restAt) > latest)
                 latest = restAt < 0.0f ? 99.0f : restAt, latestThrow = n, latestUp[0] = last[4], latestUp[1] = last[5], latestUp[2] = last[6];
         }
-        const double each = moving ? micros / static_cast<double>(moving) : 0.0;
+        each = std::fmin(each, moving ? micros / static_cast<double>(moving) : 0.0);
+        }
         CheckF((!narrow || standing == 0) && late == 0 && deepest > -0.002f && each < 40.0,
                "b4 %s thrown 200 ways: %d left standing%s, %d not at rest within %.0f s (the latest %.2f s, throw %d, at rest with (%.2f %.2f %.2f) of its "
-               "axes up), the deepest hull point %.2f mm in; %.1f us a frame while it moves",
-               row.shape, standing, narrow ? "" : unknown ? " (not judged)" : " (it may)", late, within, latest, latestThrow, latestUp[0], latestUp[1], latestUp[2], -deepest * 1000.0f, each);
+               "axes up), the deepest hull point %.2f mm in; %.1f us a frame while it moves (the best of %d run%s)",
+               row.shape, standing, narrow ? "" : unknown ? " (not judged)" : " (it may)", late, within, latest, latestThrow, latestUp[0], latestUp[1], latestUp[2],
+               -deepest * 1000.0f, each, runs, runs == 1 ? "" : "s");
     }
     // b5: lying 120 s, looked away.
     {

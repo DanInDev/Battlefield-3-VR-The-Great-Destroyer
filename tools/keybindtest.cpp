@@ -545,9 +545,13 @@ void ThisPc() {
     }
     const keybind::Table t = TableOf(text);
     if (t.bindings.lines == 0 && t.bindings.bad == 0) {
-        // (A player who never changed a key: the file holds no binding lines and the game uses its defaults. This PC's VU profile is
-        // such a file (issue #27); reading real lines is checked by 9's cases, and by this check on any PC whose file has them.)
-        Skip("10", "this PC's own settings file has no key-binding lines (the game's defaults): nothing of it to read");
+        // (A player who never changed an infantry key: the file holds no GstKeyBinding.infantry lines, the only ones keybind.h reads, and the
+        // game uses its defaults. This PC's file is such a one (issue #27: 180 GstKeyBinding.jet lines, 0 infantry ones); reading real lines is
+        // checked by 9's cases, and by this check on any PC whose file has them.)
+        char why[600];
+        std::snprintf(why, sizeof(why), "this PC's own settings file (%ls) has no infantry key-binding lines (the game's defaults): nothing of it to read",
+                      path.c_str());
+        Skip("10", why);
         return;
     }
     char said[2048];
