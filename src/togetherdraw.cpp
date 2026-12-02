@@ -22,7 +22,8 @@ namespace {
 
 bodyzones::Zones g_zones;
 drawrules::Switcher g_switcher;
-bool g_held[2] = {};  // each hand's grip as a press (drawrules::GripHeld)
+bool g_held[2] = {};     // each hand's grip as a press (drawrules::GripHeld)
+bool g_claimed[2] = {};  // each hand's last press began at a place (ClaimsGrip)
 bool g_said = false;
 
 const char* PlaceName(bodyzones::Item item) {
@@ -73,8 +74,16 @@ void PressFor(const drawrules::Out& o, const gunslots::Slots& s) {
 
 }  // namespace
 
+bool On() {
+    return togetherpolicy::Current() == togetherpolicy::Mode::kTogether && config::Get().togetherHolsters;
+}
+
+bool ClaimsGrip(int side) {
+    return On() && (side == 0 || side == 1) && g_claimed[side];
+}
+
 void Update(const XrPosef& head) {
-    if (togetherpolicy::Current() != togetherpolicy::Mode::kTogether || !config::Get().togetherHolsters)
+    if (!On())
         return;
     if (!g_said) {
         g_said = true;
@@ -97,11 +106,16 @@ void Update(const XrPosef& head) {
         const bodyzones::V3 forward = bodyzones::Rotate(unit, {0.0f, 0.0f, -1.0f});
         f.headYaw = std::atan2(-forward.x, -forward.z);
     }
-    // The gun hand: the one free hands give the grip (the right unless the gun went to the left); the other is the off hand.
-    const int gun = hands::GripHand() == 0 ? 0 : 1, off = 1 - gun;
+    // A right-handed body, whichever hand holds the gun's grip a moment: the places never swap sides (bodyzones' leftHanded is the player's, a
+    // setting this fork doesn't have yet). The right hand draws from every place, the left from the shoulders.
+    constexpr int gun = 1, off = 0;
     XrPosef p{};
-    for (int side = 0; side < 2; ++side)
-        g_held[side] = drawrules::GripHeld(g_held[side], input::Squeeze(side));
+    bool pressed[2];
+    for (int side = 0; side < 2; ++side) {
+        const bool was = g_held[side];
+        g_held[side] = drawrules::GripHeld(was, input::Squeeze(side));
+        pressed[side] = g_held[side] && !was;
+    }
     f.handValid = input::HandPose(gun, p);
     f.gunHand = {p.position.x, p.position.y, p.position.z};
     f.gunGrip = f.handValid && g_held[gun];
@@ -109,11 +123,17 @@ void Update(const XrPosef& head) {
     f.offHand = {p.position.x, p.position.y, p.position.z};
     f.offGrip = f.offHandValid && g_held[off];
     f.offBusy = hands::HoldsSomething(off);
-    f.leftHanded = gun == 0;
+    f.leftHanded = false;
+    f.size = bodyzones::SizeFor({config::Get().togetherHeight, 0.0f, 0.0f});
     const bodyzones::Result r = g_zones.Update(f);
+    // The grip claimed by a press at a place (BF4-VR holsters' claim): the use key's tap on its let-go skips it (hands.cpp). A press elsewhere frees it.
+    if (pressed[gun])
+        g_claimed[gun] = r.zone != bodyzones::Item::None;
+    if (pressed[off])
+        g_claimed[off] = r.offZone != bodyzones::Item::None;
     if (r.draw == bodyzones::Item::None)
         return;
-    // Nothing hangs on the sling yet (#61): the primary drawn from there while it's the game's weapon is already in the hand.
+    // Nothing hangs on the sling or the hip yet: a weapon let go of stays the game's current one, so its own place answers "already in the hand".
     PressFor(g_switcher.Request(r.draw, known, slots, false, now), slots);
 }
 

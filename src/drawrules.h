@@ -2,8 +2,8 @@
 
 // Drawing by hand in together mode (issue #57; the owner's layout of 2026-12-02, BF4-VR's): a grip pressed at a place on the body (bodyzones.h)
 // draws what the together kit carries there, through the game's own switch by its key, checked against the slot the game then reports. Worked out on
-// its own so tools/drawrulestest.cpp runs it without the game: no game calls, no logs, header only. hands.cpp calls it in together mode only, with
-// bf3vr.ini [together] holsters = 1 (default 0: nothing changes).
+// its own so tools/drawrulestest.cpp runs it without the game: no game calls, no logs, header only. togetherdraw.cpp calls it (from the start of
+// hands::Update) in together mode only, with bf3vr.ini [together] holsters = 1 (default 0: nothing changes).
 //
 // Ported from BF4-VR (..\..\bf4-vr): src/weapon/weapon_swap.* (the draw is the slot's key; checked after 0.6 s against the game's slot; one retry;
 // then "no switch"; the weapon already in hand skipped). The press-not-carry rule and draw_for are bodyzones.h's (#56).
@@ -11,7 +11,7 @@
 // The together kit's slots as the client Lua tells them (gunslots.h, #30) and #28/#44's bench (docs/research/mp-loadouts.md): 0 the primary, 1 the
 // sidearm, 2 the Engineer's launcher and the Recon's gadget 1, 4 the Assault's and the Support's gadget 1, 5 every gadget 2, 6 the grenade, 7 the
 // knife. Keys (#44's bench, our server, the default keys): 1 slot 0, 2 slot 1, 3 gadget 1, 4 gadget 2. The knife's key in multiplayer isn't known:
-// the bench pressed 1-4 only (a draw at the knife's place says so; its own issue). The grenade isn't drawn from a place: the off hand takes it (#54).
+// the bench pressed 1-4 only (a draw at the knife's place says so; finding it is #41's). The grenade isn't drawn from a place: the off hand takes it (#54).
 
 #include "bodyzones.h"
 #include "gunslots.h"
@@ -26,7 +26,8 @@ inline int SlotFor(Item item, const gunslots::Slots& s) {
     switch (item) {
     case Item::Primary: return has(0) ? 0 : -1;
     case Item::Secondary: return has(1) ? 1 : -1;
-    case Item::Gadget1:  // the Engineer's and the Recon's in 2, the Assault's and the Support's in 4 (3 kept for a kit the bench hasn't seen)
+    case Item::Gadget1:  // the Engineer's and the Recon's in 2, the Assault's and the Support's in 4 (3 for a kit the bench hasn't seen); the lowest
+                         // filled, as the game's key 3 goes to the first gadget slot it has (#44's bench: 2 for the Engineer, 4 for the Assault)
         for (int k = 2; k <= 4; ++k)
             if (has(k))
                 return k;
@@ -53,7 +54,7 @@ inline int KeyFor(Item item) {
 inline bool GripHeld(bool was, float squeeze) { return was ? squeeze > 0.4f : squeeze >= 0.6f; }
 
 // A gun let go of in together mode with holsters on: the primary goes to the sling, not to the floor (BF4-VR #38: where a let-go rifle hangs). The
-// gun hanging there is drawn by #55's hosting (#61); until then hands.cpp lets it go as before.
+// gun hanging there is drawn by #55's hosting (#61); wiring the let-go to it is #35's. Until then nothing calls this and a let-go is as before.
 inline bool ToSling(bool together, bool holstersOn, int slotInHand) { return together && holstersOn && slotInHand == 0; }
 
 inline constexpr unsigned long long kCheckMs = 600;   // the game's slot looked at this long after the key (BF4-VR: switches land within 0.25 s)

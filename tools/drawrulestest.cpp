@@ -63,6 +63,8 @@ void Slots() {
     Check(drawrules::SlotFor(Item::Gadget1, e) == 2 && drawrules::SlotFor(Item::Gadget2, e) == 5, "Engineer: gadget 1 the SMAW (2), gadget 2 the repair tool (5)");
     Check(drawrules::SlotFor(Item::Gadget1, r) == 2 && drawrules::SlotFor(Item::Gadget2, r) == 5, "Recon: gadget 1 the T-UGS (2), gadget 2 the radio beacon (5)");
     Check(drawrules::SlotFor(Item::Knife, a) == 7 && drawrules::SlotFor(Item::None, a) == -1, "the knife 7; no place, no slot");
+    const gunslots::Slots both = Kit("0/Weapons/M4A1/M4A1|Weapons/M1911/M1911|Weapons/SMAW/SMAW||Weapons/Gadgets/Medicbag/MedicBag|");
+    Check(drawrules::SlotFor(Item::Gadget1, both) == 2, "a kit with gadgets in 2 and 4: gadget 1 the lowest (2)");
     const gunslots::Slots bare = Kit("0/Weapons/M16A4/M16A4");
     Check(drawrules::SlotFor(Item::Secondary, bare) == -1 && drawrules::SlotFor(Item::Gadget1, bare) == -1 && drawrules::SlotFor(Item::Knife, bare) == -1,
           "a kit with the rifle alone: every other place -1");
@@ -100,6 +102,10 @@ void Draw() {
     o = sw.Step(true, rifle, 10200);
     Check(o.event == Event::NoSwitch && o.stayed == 0 && o.slot == 4 && o.why[0] && !sw.Waiting(), "at 1.2 s: no switch, the game kept slot %d (%s)",
           o.stayed, o.why);
+    o = sw.Request(Item::Primary, true, pistol, false, 15000);
+    Check(o.event == Event::Press && o.key == 1, "the rifle from the sling with the pistol out: key 1");
+    o = sw.Step(true, rifle, 15250);
+    Check(o.event == Event::Switched && o.slot == 0, "slot 0 reported at 0.25 s: switched");
     sw.Request(Item::Primary, true, pistol, false, 20000);
     sw.Step(true, pistol, 20600);
     o = sw.Step(false, gunslots::Slots{}, 21200);
@@ -129,8 +135,8 @@ void Replace() {
     printf("4  one draw at a time\n");
     const gunslots::Slots rifle = Kit(kAssault);
     drawrules::Switcher sw;
-    sw.Request(Item::Secondary, true, rifle, false, 0);
-    drawrules::Out o = sw.Request(Item::Gadget2, true, rifle, false, 300);
+    drawrules::Out o = sw.Request(Item::Secondary, true, rifle, false, 0);
+    o = sw.Request(Item::Gadget2, true, rifle, false, 300);
     Check(o.event == Event::Press && o.key == 4, "a second draw while the first waits: its own key");
     o = sw.Step(true, With(rifle, 1), 400);
     Check(o.event == Event::None, "  the first's slot reported: not taken for the second");
@@ -138,6 +144,15 @@ void Replace() {
     Check(o.event == Event::Retry && o.key == 4, "  the second's retry at its own 0.6 s");
     sw.Step(true, With(rifle, 5), 950);
     Check(!sw.Waiting() && sw.Step(true, rifle, 5000).event == Event::None, "after a result nothing waits");
+    // A draw that needs no key, made while one waits, ends the wait too: the slot reported after it isn't taken for the first.
+    sw.Request(Item::Secondary, true, rifle, false, 6000);
+    o = sw.Request(Item::Knife, true, rifle, false, 6100);
+    Check(o.event == Event::NoSwitch && !sw.Waiting(), "the knife while the pistol's draw waits: no switch, nothing waits");
+    Check(sw.Step(true, With(rifle, 1), 6200).event == Event::None, "  the pistol's slot reported then: nothing");
+    sw.Request(Item::Gadget2, true, rifle, false, 7000);
+    o = sw.Request(Item::Primary, true, rifle, false, 7100);
+    Check(o.event == Event::AlreadyInHand && !sw.Waiting() && sw.Step(true, rifle, 7700).event == Event::None,
+          "the rifle in hand grabbed while gadget 2 waits: nothing waits, no retry at 0.6 s");
 }
 
 void Grip() {
