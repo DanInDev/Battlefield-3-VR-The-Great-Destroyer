@@ -739,6 +739,10 @@ add_executable(weaponcamtest tools/weaponcamtest.cpp)
 # the last 2 frames, so the laser's dot (12/0 too) on the UMP-45 is never the reticle; frames as the bench drew them; skin.cpp's lookup and
 # fpbatchlog's tag by the rule (run from the project's folder).
 add_executable(partkeytest tools/partkeytest.cpp)
+# The body's places for together mode (src/bodyzones.h, issue #56; the owner's layout, BF4-VR's): the primary at the sling, the secondary at the
+# right hip, the knife on the left chest, gadgets over the shoulders, grenades on the right chest; a grip pressed in a zone draws, one carried in
+# doesn't; the body's yaw lazy (0.6 rad), the eyes levelled about the neck, the places fitted to a 1.60 m and a 1.95 m player; mirrored left-handed.
+add_executable(bodyzonetest tools/bodyzonetest.cpp)
 
 # The pose line for the server mod (src/posewire.h): the body frame along the gun, the hands from the eyes, the head's turn.
 add_executable(posewiretest tools/posewiretest.cpp)
