@@ -7,6 +7,8 @@
 # Exit code 0 = green. The result is stamped in .claude\gate.json; the stop hook reads that stamp.
 
 param([switch]$Status, [string[]]$Only, [int]$TestTimeoutSeconds = 600)
+# (powershell -File passes "a,b" as one string: split it, or -Only ran no test at all and said PASS; the review of #27, 2026-12-02)
+$Only = @($Only | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
 
 . (Join-Path $PSScriptRoot 'agent\common.ps1')
 $root = Get-RepoRoot
@@ -59,7 +61,11 @@ Step 'build x86 Release (build-gate), warning-free' {
 $notTests = @('xrtest', 'playtest')
 $tests = @([regex]::Matches((Get-Content (Join-Path $root 'CMakeLists.txt') -Raw), 'add_executable\(([A-Za-z0-9_]+test)\b') |
 	ForEach-Object { $_.Groups[1].Value } | Where-Object { $_ -notin $notTests } | Select-Object -Unique)
-if ($Only) { $tests = @($tests | Where-Object { $_ -in $Only }) }
+if ($Only) {
+	$unknown = @($Only | Where-Object { $_ -notin $tests })
+	if ($unknown) { Write-Host "GATE: no such test: $($unknown -join ', ')"; exit 1 }
+	$tests = @($tests | Where-Object { $_ -in $Only })
+}
 $testArgs = @{ buildinfotest = @("build-gate\bf3vr.dll") }
 
 # tools\gate-known.txt: tests that fail on vu/main for a reason of this PC, each with its issue. "<test> <most failures> #<issue> <why>":
