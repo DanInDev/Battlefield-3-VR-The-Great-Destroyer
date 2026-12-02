@@ -51,6 +51,7 @@
 #include <string>
 #include <vector>
 
+#include "loadscale.h"
 #include "../src/collide.h"
 #include "../src/gunshape.h"
 #include "../src/handpose.h"
@@ -1107,9 +1108,12 @@ int main(int argc, char** argv) {
         const bool show = !verbose.empty() && s.name.find(verbose) != std::string::npos;
         if (show)
             std::printf("--- %s\n", s.name.c_str());
+        // (Its worst frame's limit against the PC's speed of the moment, each scenario's own reference before and after it: tools/loadscale.h, #52.)
+        const double refBefore = loadscale::Reference();
         const Result r = Run(g, s, show);
+        const double slower = loadscale::Slower(refBefore, loadscale::Reference());
         const bool penBad = r.pen > kMaxPen, jerkBad = r.jerk > kMaxJerk, revBad = r.rev > kMaxRev,
-                   slapBad = s.slap && r.slaps < 1, msBad = r.msMax > kMaxMs;
+                   slapBad = s.slap && r.slaps < 1, msBad = r.msMax > kMaxMs * slower;
         const int bad = penBad + r.through + jerkBad + revBad + slapBad + msBad;
         if (!s.info) {
             failed += bad;
@@ -1123,7 +1127,7 @@ int main(int argc, char** argv) {
                     r.free * 1000, s.info ? "info" : bad ? "FAIL" : "pass");
     }
     std::printf("%d checks failed in %d of %d scenarios counted (pass: pen <= %.0f mm, never through, jerk <= %.0f mm, "
-                "rev <= %d, slaps into the zone felt, <= %.1f ms a frame; not checks: held, the most the glove was "
+                "rev <= %d, slaps into the zone felt, <= %.1f ms a frame times the PC's slowness of the moment; not checks: held, the most the glove was "
                 "kept off the hand; free, the most it was off the hand touching nothing)\n",
                 failed, failedScenarios, counted, kMaxPen * 1000, kMaxJerk * 1000, kMaxRev, kMaxMs);
 
