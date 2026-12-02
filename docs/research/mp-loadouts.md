@@ -35,7 +35,13 @@ way through a list. VU unlocks everything at rank 0.
 5. **A key collision:** the laser's target pointer draws `12/0`, the M416 ACOG's reticle key, and the probe tags it `P`
    (seen on the UMP-45, PKP, MK11, M40A5). A `48/0` (the PK-A's glass key) came with the AEK-971's M145, and an `18/0`
    (a Kobra part's key) with the AEK-971 (M145) and the G36C (EoTech), not with the M416's EoTech: whose part it is isn't
-   known. A row matched by key alone can be taken by another gun's part.
+   known. A row matched by key alone can be taken by another gun's part. **Fixed (#46):** a part placed like the ACOG's body
+   (`12/0` and the rest) is the row's only while `9273/12` was drawn in the last 2 frames (2, as a held sight's parts already
+   were, not the same frame: a part comes in a later pass, and a frame's draws run on several threads); `48/0` and `18/0` are
+   held-sight parts, already gated so. Bench: the G17C's `12/0` untagged, the M16A4's ACOG still `9273/12 P`. **Left:** a gun
+   with an ACOG *and* a laser draws two `12/0` (the reticle and the dot), and both are still taken as the reticle while the
+   ACOG is drawn: telling them apart needs their own buffers or bones, not the key (no multiplayer gun was seen with both on
+   the bench).
 6. **The Support defaults carry the Extended Mag:** the M249 and M240B hold a 200-round belt in multiplayer
    (`200/400 holds 100` from the server's own count), the campaign's 100. #37 (open bolt) must not assume 100.
 7. **Team names differ only for gadgets.** The guns are the same on both sides; the SMAW is the RPG-7V2 on RU and the
