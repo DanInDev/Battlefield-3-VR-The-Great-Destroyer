@@ -33,13 +33,14 @@ way through a list. VU unlocks everything at rank 0.
    suppressor, heavy barrel, laser, light, sight and side rails, the KH2002's front grip, the M1014's tube extension.
    Without a row a part is drawn where the game holds its gun (it floats when the gun moves to the hand).
 5. **A key collision:** the laser's target pointer draws `12/0`, the M416 ACOG's reticle key, and the probe tags it `P`
-   (seen on the UMP-45, PKP, MK11, M40A5). The M145 draws a `48/0` (the PK-A's glass key) and the EoTech an `18/0` (a
-   Kobra part's key). A row matched by key alone can be taken by another gun's part.
+   (seen on the UMP-45, PKP, MK11, M40A5). A `48/0` (the PK-A's glass key) came with the AEK-971's M145, and an `18/0`
+   (a Kobra part's key) with the AEK-971 (M145) and the G36C (EoTech), not with the M416's EoTech: whose part it is isn't
+   known. A row matched by key alone can be taken by another gun's part.
 6. **The Support defaults carry the Extended Mag:** the M249 and M240B hold a 200-round belt in multiplayer
    (`200/400 holds 100` from the server's own count), the campaign's 100. #37 (open bolt) must not assume 100.
 7. **Team names differ only for gadgets.** The guns are the same on both sides; the SMAW is the RPG-7V2 on RU and the
    Stinger the SA-18 Igla. The M320 keeps its name. RU arms (`arms1p_rus`) have no row (#33).
-8. **Gadgets: 21 kinds, none with a control or a hand mechanic in together mode** (#41, #39). Specializations (7 squad
+8. **Gadgets: 20 kinds (a team's two names counted once, the M320's and M26's ammo kinds as one gun each), none with a control or a hand mechanic in together mode** (#41, #39). Specializations (7 squad
    perks) are not held.
 9. The menu's names are not the server's: the menu's **M16A3** is the blueprint `Weapons/M16A4/M16A4` (the M16A4 row),
    and the M16A4 is a second entry with the same mesh. Match on the blueprint or the mesh, never the menu text.
@@ -64,7 +65,7 @@ with its keys as `fpbatchlog 1` tagged them (G a held gun's row, W the M416's pa
 | --- | --- | --- | --- |
 | M16A3 (the M16A4 blueprint) | m16a4 | `18675/18675 G`, `17013/312 G` | ACOG `9273/9594 P`, `9273/12 P`; foregrip `1350/17325` no row; iron sight `798/…`, `2178/…` no row |
 | M416 | the rifle (`kWeaponPasses`) | `12768/0 W`, `13080/13080 W`, `312/12768 W` | EoTech `9384/0`, `9384/9534`, `150/9384` (the EoTech row) |
-| AEK-971 | aek971 | `21585/0 G`, `21933/21933 G` | M145 `6162/48`, `6162/6210`, `48/0` no row; sight rail `4689/…` no row |
+| AEK-971 | aek971 | `21585/0 G`, `21933/21933 G` | M145 `6162/48`, `6162/6210` no row; `48/0`, `18/0`, `30/21585`, `318/21615` untagged; sight rail `4689/…` no row |
 | M16A4 | m16a4 | `18675/18675 G`, `17013/312 G` | RX01 reflex `6642/210`, `6642/7020` no row |
 | F2000 | no | - | |
 | AN-94 | an94 | `16188/0 G`, `16590/16590 G` | Kobra `6492/210`, `6492/6702` (the Kobra row); sight rail no row |
@@ -142,22 +143,60 @@ Each class's list as the ACCESSORIES page cycles it. "Row" is a sight row (`kHel
 
 ## Sidearms (18, every kit)
 
-M1911, M1911 Tact., M1911 Supp., M1911 S-Tac; M9, M9 Tact., M9 Supp.; G17C, G17C Supp.; MP443, MP443 Tact., MP443 Supp.;
-G18, G18 Supp.; .44 Magnum, .44 Scoped; 93R; MP412 Rex. **No row for any.** Their draws were not recorded: drawing the
-sidearm needs the game's key 2, which the bench can't press (an issue filed for a bench `key` action).
+The menu's order. Their draws were not recorded: drawing the sidearm needs the game's key 2, which the bench can't press
+(#44 adds a bench `key` action).
 
-## Gadgets (21 kinds)
+| Sidearm | Variants in the menu | Row |
+| --- | --- | --- |
+| M1911 | plain, Tact., Supp., S-Tac | no |
+| M9 | plain, Tact., Supp. | no (the campaign's train M9 is drawn only with that level's bare arms, `barestate.h`, not a row for other arms) |
+| G17C | plain, Supp. | no |
+| MP443 | plain, Tact., Supp. | no |
+| G18 | plain, Supp. | no |
+| .44 Magnum | plain, Scoped | no |
+| 93R | - | no |
+| MP412 Rex | - | no |
+
+## Gadgets (20 kinds)
+
+Per kit (the menu's order; RU's own name after a slash):
 
 | Kit | Gadget 1 | Gadget 2 |
 | --- | --- | --- |
 | Assault | Medic kit; M320 HE, Buck, Smoke, LVG; M26 Mass, Dart, Frag, Slug; Crossbow, Crossbow Scoped | Defibrillator, none |
-| Engineer | SMAW (RU RPG-7V2), FIM-92 Stinger (RU SA-18 Igla), FGM-148 Javelin, Crossbow, Crossbow Scoped | Repair tool, M15 AT mine, EOD bot |
+| Engineer | SMAW / RPG-7V2, FIM-92 Stinger / SA-18 Igla, FGM-148 Javelin, Crossbow, Crossbow Scoped | Repair tool, M15 AT mine, EOD bot |
 | Support | Ammo box | C4, M18 Claymore, M224 Mortar, Crossbow, Crossbow Scoped, none |
 | Recon | T-UGS, SOFLAM, MAV, Crossbow, Crossbow Scoped, none | Radio beacon |
 
-What the mod has of them today: the SMAW and the Stinger as held launchers (`kLauncherA`, the fim92 row) and the M320
-under the M416; none is found in together mode (the slots are unread, #30) and none has a control beyond the slot keys
-(#41). Grenades (M67) are every kit's, outside these lists.
+Each kind, and what the mod has of it ("row": a held row in `src/skin.cpp`; "control": anything in together mode beyond the
+game's slot keys, #41). None is found in together mode today: the slots are unread (#30).
+
+| Gadget | Kits | Row | Control |
+| --- | --- | --- | --- |
+| SMAW | Engineer (US) | yes (`kLauncherA`, the campaign's) | no |
+| RPG-7V2 | Engineer (RU) | no | no |
+| FIM-92 Stinger | Engineer (US) | yes (the fim92 row) | no |
+| SA-18 Igla | Engineer (RU) | no | no |
+| FGM-148 Javelin | Engineer | no | no |
+| M320 (HE, Buck, Smoke, LVG) | Assault | no (only the M416's underbarrel M320 of the campaign) | no |
+| M26 (Mass, Dart, Frag, Slug) | Assault | no | no |
+| Crossbow | all | no | no |
+| Crossbow Scoped | all | no | no |
+| Medic kit | Assault | no | no |
+| Defibrillator | Assault | no | no |
+| Repair tool | Engineer | no | no |
+| M15 AT mine | Engineer | no | no |
+| EOD bot | Engineer | no | no |
+| Ammo box | Support | no | no |
+| C4 | Support | no | no |
+| M18 Claymore | Support | no | no |
+| M224 Mortar | Support | no | no |
+| T-UGS | Recon | no | no |
+| SOFLAM | Recon | no | no |
+| MAV | Recon | no | no |
+| Radio beacon | Recon | no | no |
+
+(22 lines: the SMAW and RPG-7V2, the Stinger and Igla each one kind.) Grenades (M67) are every kit's, outside these lists.
 
 ## Pitfalls met on the bench
 
