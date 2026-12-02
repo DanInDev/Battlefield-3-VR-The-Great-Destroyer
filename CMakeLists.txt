@@ -673,7 +673,8 @@ target_compile_definitions(headtesttest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 # The frame's memory (src/framemem.h's logic and src/framemem.cpp, compiled into the test with every call out of it stubbed: MinHook, the game's
 # allocator, the system's memory) against a made-up shader system, settings and block laid out as the game's: the sizes to try, the meter and the
 # net, the game's code not as read, the hooks, the block made bigger at the first frame's end, the lines, no piece to be had, settings waiting to be
-# taken, the block made anew, odd blocks, the crash record's line, the time.
+# taken, the block made anew, odd blocks, the crash record's line, the time; together mode (#31): nothing hooked, the block's use read by the sampler,
+# its frames and the net from them, which pieces of the game's code the reading rests on, the 5-second line.
 add_executable(framememtest tools/framememtest.cpp)
 target_compile_definitions(framememtest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 target_include_directories(framememtest PRIVATE ${minhook_SOURCE_DIR}/include)  # MinHook's header only: the test has a MinHook of its own
