@@ -24,6 +24,7 @@
 #include <limits>
 #include <vector>
 
+#include "loadscale.h"
 #include "../src/ground.h"
 #include "../src/gunbodies.h"
 #include "../src/gunbody.h"
@@ -1237,6 +1238,7 @@ int main() {
         }
         double micros = 0.0, slowest = 0.0;
         long long moving = 0;
+        const double refBefore = loadscale::Reference();  // (the limit against the PC's speed of the moment, #52)
         for (int i = 0; i < 4 * 72; ++i) {
             const auto before = std::chrono::steady_clock::now();
             const loose::Result& r = loose::Step(f);
@@ -1248,8 +1250,10 @@ int main() {
                 micros += took, moving += now, slowest = std::fmax(slowest, took);
         }
         const double each = moving ? micros / static_cast<double>(moving) : 0.0;
-        CheckF(each < 25.0 && loose::Resting() == loose::kMost, "ten magazines let go of at once (%s): %.1f us a frame for each moving one, the slowest frame %.0f us; all %d at rest after 4 s",
-               set ? "with the AKS-74u's and the UMP-45's" : "the first ten guns'", each, slowest, loose::Resting());
+        const double slower = loadscale::Slower(refBefore, loadscale::Reference());
+        CheckF(each < 25.0 * slower && loose::Resting() == loose::kMost,
+               "ten magazines let go of at once (%s): %.1f us a frame for each moving one (< 25 x %.2f), the slowest frame %.0f us; all %d at rest after 4 s",
+               set ? "with the AKS-74u's and the UMP-45's" : "the first ten guns'", each, slower, slowest, loose::Resting());
     }
 
     // ---- The launcher's case: a tube with a flange rolls on a 6 degree slope, stays on 3 ----
@@ -1432,6 +1436,7 @@ int main() {
         };
         std::vector<Casing> casings;
         double movingMicros = 0.0, restingMicros = 0.0, slowest = 0.0;
+        const double refBefore = loadscale::Reference();  // (the limits against the PC's speed of the moment, #52)
         long long movingThings = 0;
         int restingFrames = 0, mostMoving = 0;
         float time = 0.0f, lastOut = 0.0f;
@@ -1493,8 +1498,10 @@ int main() {
         CheckF(right >= 54, "... %d of them lie 0.3-5 m out to the right of the gun, as thrown", right);
         const double perThing = movingThings ? movingMicros / static_cast<double>(movingThings) : 0.0;
         const double resting = restingFrames ? restingMicros / restingFrames : 0.0;
-        CheckF(perThing < 8.0 && resting < 40.0,
-               "... cheap: %.2f us a frame for each moving one (%d moving at most), %.1f us a frame with all 60 lying, the slowest frame %.0f us", perThing, mostMoving, resting, slowest);
+        const double slower = loadscale::Slower(refBefore, loadscale::Reference());
+        CheckF(perThing < 8.0 * slower && resting < 40.0 * slower,
+               "... cheap: %.2f us a frame for each moving one (%d moving at most), %.1f us a frame with all 60 lying, the slowest frame %.0f us (the limits x %.2f)",
+               perThing, mostMoving, resting, slowest, slower);
         // A box of them: no more than kCasings, and the big ones' room untouched.
         loose::Clear();
         loose::Frame h = Base();

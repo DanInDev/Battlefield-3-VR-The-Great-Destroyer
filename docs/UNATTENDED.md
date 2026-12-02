@@ -55,10 +55,10 @@ was tried and what to try next. Then the next issue.
 - the PowerShell tools parse.
 
 One gate at a time on this PC (#52; a `Global\bf3vr-gate` lock, every logon session): a second gate, in any checkout or copy, waits for the
-first ("another gate is running on this PC: waiting for it"). Four gates at once (a run's verifiers) made timing checks with tenfold margins
-fail. A timing check that must hold under other load (the game, a build) holds its limit against `tools/loadscale.h`'s reference, as m320test 20
-does; recoilruntest runs on a clock of its own. One killed
-midway leaves its lock to the next.
+first ("another gate is running on this PC: waiting for it"); it lets the lock go however it ends, a killed one leaves it to the next. Four
+gates at once (a run's verifiers) made a timing check read 14 times its normal. The timing checks with less than about ten times their normal
+value as a margin hold their limits against `tools/loadscale.h`'s reference, timed beside them, so load from anything (the game, a build) moves
+both; recoilruntest runs on a clock of its own.
 
 `tools\gate-known.txt` lists tests that fail on `vu/main` for a reason of this PC, each with its issue and the most
 failures allowed: up to that count the gate says KNOWN; one more is red. A fix removes its line.
