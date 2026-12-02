@@ -224,7 +224,9 @@ bool Counter::Draw(ID3D11DeviceContext* ctx, const Counts& c) {
     ctx->PSSetShaderResources(0, 1, &atlasSrv_);
     ctx->Draw(static_cast<UINT>(n), 0);
 
-    // Put back (the views first: ours unbound before the caller's).
+    // Put back, the targets first: D3D11 refuses to bind a view of a texture bound as a target, so the caller's pixel shader holding this
+    // counter's own picture (#22, drawing it into the eyes) would be left empty while rtv_ is still bound (the verifier of f0871c8, measured on WARP).
+    ctx->OMSetRenderTargets(D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT, rtvs, dsv);
     ctx->PSSetShaderResources(0, 1, &psSrv);
     ctx->IASetVertexBuffers(0, 1, &vb, &vbStride, &vbOffset);
     ctx->IASetPrimitiveTopology(topology);
@@ -238,7 +240,6 @@ bool Counter::Draw(ID3D11DeviceContext* ctx, const Counts& c) {
     ctx->OMSetBlendState(blend, factor, sampleMask);
     ctx->RSSetState(rs);
     ctx->RSSetViewports(viewportCount, viewports);
-    ctx->OMSetRenderTargets(D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT, rtvs, dsv);
     for (ID3D11RenderTargetView*& r : rtvs)
         Drop(r);
     Drop(dsv);

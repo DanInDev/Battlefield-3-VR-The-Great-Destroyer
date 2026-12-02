@@ -12,6 +12,7 @@
 // Usage: wristpaneltest
 
 #include <d3d11.h>
+#include <d3dcompiler.h>
 
 #include <cmath>
 #include <cstdarg>
@@ -127,6 +128,111 @@ struct Device {
     }
 };
 
+// The test's own shaders of all five stages, an input layout and a vertex buffer: state for Draw to put back (check 4).
+constexpr char kStateShaders[] = R"(
+struct CP { float4 p : POSITION; };
+struct PC { float e[3] : SV_TessFactor; float i : SV_InsideTessFactor; };
+float4 Vs(float4 p : POSITION) : SV_Position { return p; }
+float4 Ps(float4 p : SV_Position) : SV_Target { return float4(1, 0, 0, 1); }
+[maxvertexcount(3)] void Gs(triangle CP i[3], inout TriangleStream<CP> s) { s.Append(i[0]); s.Append(i[1]); s.Append(i[2]); }
+PC Pc(InputPatch<CP, 3> ip) { PC o; o.e[0] = 1; o.e[1] = 1; o.e[2] = 1; o.i = 1; return o; }
+[domain("tri")] [partitioning("integer")] [outputtopology("triangle_cw")] [outputcontrolpoints(3)] [patchconstantfunc("Pc")]
+CP Hs(InputPatch<CP, 3> ip, uint i : SV_OutputControlPointID) { return ip[i]; }
+[domain("tri")] float4 Ds(PC pc, float3 w : SV_DomainLocation, const OutputPatch<CP, 3> op) : SV_Position { return op[0].p * w.x + op[1].p * w.y + op[2].p * w.z; }
+)";
+struct StateShaders {
+    ID3D11VertexShader* vs = nullptr;
+    ID3D11PixelShader* ps = nullptr;
+    ID3D11GeometryShader* gs = nullptr;
+    ID3D11HullShader* hs = nullptr;
+    ID3D11DomainShader* ds = nullptr;
+    ID3D11InputLayout* layout = nullptr;
+    ID3D11Buffer* vb = nullptr;
+    static ID3DBlob* Compile(const char* entry, const char* target) {
+        ID3DBlob* code = nullptr;
+        ID3DBlob* err = nullptr;
+        if (FAILED(D3DCompile(kStateShaders, sizeof(kStateShaders) - 1, "state", nullptr, nullptr, entry, target, 0, 0, &code, &err))) {
+            if (err)
+                printf("  shader %s: %s\n", entry, static_cast<const char*>(err->GetBufferPointer()));
+        }
+        if (err)
+            err->Release();
+        return code;
+    }
+    bool Make(ID3D11Device* d) {
+        ID3DBlob* b[5] = {Compile("Vs", "vs_5_0"), Compile("Ps", "ps_5_0"), Compile("Gs", "gs_5_0"), Compile("Hs", "hs_5_0"), Compile("Ds", "ds_5_0")};
+        bool ok = true;
+        for (ID3DBlob* x : b)
+            ok = ok && x;
+        if (ok) {
+            d->CreateVertexShader(b[0]->GetBufferPointer(), b[0]->GetBufferSize(), nullptr, &vs);
+            d->CreatePixelShader(b[1]->GetBufferPointer(), b[1]->GetBufferSize(), nullptr, &ps);
+            d->CreateGeometryShader(b[2]->GetBufferPointer(), b[2]->GetBufferSize(), nullptr, &gs);
+            d->CreateHullShader(b[3]->GetBufferPointer(), b[3]->GetBufferSize(), nullptr, &hs);
+            d->CreateDomainShader(b[4]->GetBufferPointer(), b[4]->GetBufferSize(), nullptr, &ds);
+            const D3D11_INPUT_ELEMENT_DESC e{"POSITION", 0, DXGI_FORMAT_R32G32B32A32_FLOAT, 0, 0, D3D11_INPUT_PER_VERTEX_DATA, 0};
+            d->CreateInputLayout(&e, 1, b[0]->GetBufferPointer(), b[0]->GetBufferSize(), &layout);
+            D3D11_BUFFER_DESC bd{64, D3D11_USAGE_DEFAULT, D3D11_BIND_VERTEX_BUFFER, 0, 0, 0};
+            d->CreateBuffer(&bd, nullptr, &vb);
+        }
+        for (ID3DBlob* x : b)
+            if (x)
+                x->Release();
+        return vs && ps && gs && hs && ds && layout && vb;
+    }
+    void Release() {
+        for (IUnknown* u : {static_cast<IUnknown*>(vs), static_cast<IUnknown*>(ps), static_cast<IUnknown*>(gs), static_cast<IUnknown*>(hs),
+                            static_cast<IUnknown*>(ds), static_cast<IUnknown*>(layout), static_cast<IUnknown*>(vb)})
+            if (u)
+                u->Release();
+    }
+};
+// What's bound on a context, as check 4 looks at it after Draw.
+struct Bound {
+    ID3D11RenderTargetView* rtv = nullptr;
+    UINT viewports = 1;
+    D3D11_VIEWPORT vp{};
+    ID3D11BlendState* blend = nullptr;
+    float factor[4] = {};
+    UINT mask = 0;
+    ID3D11ShaderResourceView* srv = nullptr;
+    D3D11_PRIMITIVE_TOPOLOGY topology{};
+    ID3D11RasterizerState* rs = nullptr;
+    ID3D11DepthStencilState* ds = nullptr;
+    UINT stencilRef = 0;
+    ID3D11VertexShader* vs = nullptr;
+    ID3D11PixelShader* ps = nullptr;
+    ID3D11GeometryShader* gs = nullptr;
+    ID3D11HullShader* hs = nullptr;
+    ID3D11DomainShader* dsh = nullptr;
+    ID3D11InputLayout* layout = nullptr;
+    ID3D11Buffer* vb = nullptr;
+    UINT stride = 0, offset = 0;
+    void Take(ID3D11DeviceContext* c) {
+        c->OMGetRenderTargets(1, &rtv, nullptr);
+        c->RSGetViewports(&viewports, &vp);
+        c->OMGetBlendState(&blend, factor, &mask);
+        c->PSGetShaderResources(0, 1, &srv);
+        c->IAGetPrimitiveTopology(&topology);
+        c->RSGetState(&rs);
+        c->OMGetDepthStencilState(&ds, &stencilRef);
+        c->VSGetShader(&vs, nullptr, nullptr);
+        c->PSGetShader(&ps, nullptr, nullptr);
+        c->GSGetShader(&gs, nullptr, nullptr);
+        c->HSGetShader(&hs, nullptr, nullptr);
+        c->DSGetShader(&dsh, nullptr, nullptr);
+        c->IAGetInputLayout(&layout);
+        c->IAGetVertexBuffers(0, 1, &vb, &stride, &offset);
+    }
+    void Release() {
+        for (IUnknown* u : {static_cast<IUnknown*>(rtv), static_cast<IUnknown*>(blend), static_cast<IUnknown*>(srv), static_cast<IUnknown*>(rs),
+                            static_cast<IUnknown*>(ds), static_cast<IUnknown*>(vs), static_cast<IUnknown*>(ps), static_cast<IUnknown*>(gs),
+                            static_cast<IUnknown*>(hs), static_cast<IUnknown*>(dsh), static_cast<IUnknown*>(layout), static_cast<IUnknown*>(vb)})
+            if (u)
+                u->Release();
+    }
+};
+
 // The texture's pixels (RGBA8, premultiplied) through a staging copy.
 bool ReadBack(ID3D11Device* device, ID3D11DeviceContext* ctx, ID3D11Texture2D* tex, std::vector<unsigned char>& rgba) {
     D3D11_TEXTURE2D_DESC d;
@@ -233,6 +339,34 @@ void OnWarp() {
     dev.ctx->OMSetBlendState(myBlend, factor, 0x0F);
     dev.ctx->PSSetShaderResources(0, 1, &otherSrv);
     dev.ctx->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_LINESTRIP);
+    // ... and every other state Draw binds (the verifier of f0871c8: four of its restores could go unseen): a rasterizer state, a depth-stencil state
+    // and stencil reference, the five shaders, an input layout, a vertex buffer at a stride and offset of the test's own.
+    ID3D11RasterizerState* myRs = nullptr;
+    D3D11_RASTERIZER_DESC rd{};
+    rd.FillMode = D3D11_FILL_WIREFRAME;
+    rd.CullMode = D3D11_CULL_FRONT;
+    dev.device->CreateRasterizerState(&rd, &myRs);
+    ID3D11DepthStencilState* myDs = nullptr;
+    D3D11_DEPTH_STENCIL_DESC dsd{};
+    dsd.DepthEnable = TRUE;
+    dsd.DepthWriteMask = D3D11_DEPTH_WRITE_MASK_ZERO;
+    dsd.DepthFunc = D3D11_COMPARISON_GREATER;
+    dev.device->CreateDepthStencilState(&dsd, &myDs);
+    StateShaders sh;
+    const bool shaders = sh.Make(dev.device);
+    Check(shaders, "the test's own five shaders, input layout and vertex buffer made");
+    if (shaders) {
+        dev.ctx->VSSetShader(sh.vs, nullptr, 0);
+        dev.ctx->PSSetShader(sh.ps, nullptr, 0);
+        dev.ctx->GSSetShader(sh.gs, nullptr, 0);
+        dev.ctx->HSSetShader(sh.hs, nullptr, 0);
+        dev.ctx->DSSetShader(sh.ds, nullptr, 0);
+        dev.ctx->IASetInputLayout(sh.layout);
+        const UINT myStride = 16, myOffset = 4;
+        dev.ctx->IASetVertexBuffers(0, 1, &sh.vb, &myStride, &myOffset);
+    }
+    dev.ctx->RSSetState(myRs);
+    dev.ctx->OMSetDepthStencilState(myDs, 5);
 
     // A full draw (every state it binds) with the test's state bound, then one with nothing known; the state looked at after both.
     Check(counter.Draw(dev.ctx, {true, 27, 120, 30}), "drawn with the test's own state bound");
@@ -242,29 +376,36 @@ void OnWarp() {
         clear = clear && b == 0;
     Check(clear, "every pixel see-through (0 0 0 0)");
 
-    ID3D11RenderTargetView* rtv = nullptr;
-    dev.ctx->OMGetRenderTargets(1, &rtv, nullptr);
-    D3D11_VIEWPORT back{};
-    UINT n = 1;
-    dev.ctx->RSGetViewports(&n, &back);
-    ID3D11BlendState* blend = nullptr;
-    float f[4] = {};
-    UINT mask = 0;
-    dev.ctx->OMGetBlendState(&blend, f, &mask);
-    ID3D11ShaderResourceView* srv = nullptr;
-    dev.ctx->PSGetShaderResources(0, 1, &srv);
-    D3D11_PRIMITIVE_TOPOLOGY topology{};
-    dev.ctx->IAGetPrimitiveTopology(&topology);
-    Check(rtv == myRtv && n == 1 && back.TopLeftX == 1 && back.Width == 5 && blend == myBlend && f[2] == 0.75f && mask == 0x0F && srv == otherSrv &&
-              topology == D3D11_PRIMITIVE_TOPOLOGY_LINESTRIP,
-          "the render target, viewport, blend state and factor, the pixel shader's texture and the topology as the test bound them");
-    for (IUnknown* u2 : {static_cast<IUnknown*>(rtv), static_cast<IUnknown*>(blend), static_cast<IUnknown*>(srv)})
-        if (u2)
-            u2->Release();
+    {
+        Bound after;
+        after.Take(dev.ctx);
+        Check(after.rtv == myRtv && after.viewports == 1 && after.vp.TopLeftX == 1 && after.vp.Width == 5 && after.blend == myBlend && after.factor[2] == 0.75f &&
+                  after.mask == 0x0F && after.srv == otherSrv && after.topology == D3D11_PRIMITIVE_TOPOLOGY_LINESTRIP,
+              "the render target, viewport, blend state and factor, the pixel shader's texture and the topology as the test bound them");
+        Check(after.rs == myRs && after.ds == myDs && after.stencilRef == 5, "the rasterizer state, the depth-stencil state and its stencil reference (5) as bound");
+        Check(shaders && after.vs == sh.vs && after.ps == sh.ps && after.gs == sh.gs && after.hs == sh.hs && after.dsh == sh.ds,
+              "the vertex, pixel, geometry, hull and domain shaders as bound");
+        Check(shaders && after.layout == sh.layout && after.vb == sh.vb && after.stride == 16 && after.offset == 4,
+              "the input layout and vertex buffer 0 (stride 16, offset 4) as bound");
+        after.Release();
+    }
+    // The caller's pixel shader holding the counter's own picture (as #22 will, drawing it into the eyes): it's there again after a draw. D3D11 refuses a
+    // view of a texture bound as the target, so the targets must be back before the views.
+    {
+        ID3D11ShaderResourceView* own = counter.View();
+        dev.ctx->PSSetShaderResources(0, 1, &own);
+        Check(counter.Draw(dev.ctx, {true, 27, 120, 30}), "drawn with its own picture in the caller's pixel shader");
+        Bound after;
+        after.Take(dev.ctx);
+        Check(after.srv == own && after.rtv == myRtv, "... its own picture in the caller's pixel shader again after (%p, bound %p), the target as bound",
+              static_cast<void*>(after.srv), static_cast<void*>(own));
+        after.Release();
+    }
     for (IUnknown* u2 : {static_cast<IUnknown*>(myRtv), static_cast<IUnknown*>(mySrv), static_cast<IUnknown*>(myBlend), static_cast<IUnknown*>(mine),
-                         static_cast<IUnknown*>(otherSrv), static_cast<IUnknown*>(other)})
+                         static_cast<IUnknown*>(otherSrv), static_cast<IUnknown*>(other), static_cast<IUnknown*>(myRs), static_cast<IUnknown*>(myDs)})
         if (u2)
             u2->Release();
+    sh.Release();
     dev.ctx->ClearState();
     counter.Release();
 }

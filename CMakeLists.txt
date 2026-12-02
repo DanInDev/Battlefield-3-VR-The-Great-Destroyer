@@ -745,7 +745,7 @@ add_executable(partkeytest tools/partkeytest.cpp)
 add_executable(wristglancetest tools/wristglancetest.cpp)
 # The ammo counter and the wrist panels' places (src/wristpanel.*, issue #59; BF4-VR's forearm minimap, hud_layout::on_body): the counter's
 # stroked digits drawn on a software graphics card (WARP) and read back pixel by pixel and stroke by stroke ("27" over "4/30"), nothing drawn with
-# no counts, the state put back; the panels' corners on a known forearm within 1 mm, turned to the eyes, mirrored left-handed.
+# no counts, every state it binds put back (its own picture in the caller's pixel shader too); the panels' corners on a known forearm within 1 mm, turned to the eyes, mirrored left-handed.
 add_executable(wristpaneltest tools/wristpaneltest.cpp src/wristpanel.cpp)
 target_compile_definitions(wristpaneltest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 target_link_libraries(wristpaneltest PRIVATE d3d11 d3dcompiler)
