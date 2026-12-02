@@ -29,9 +29,9 @@ nobody has seen it.
 3. **The server mod's ammo model covers magazine guns in slots 0 and 1 only.** `out`/`in`/`reload` and the pouch work for
    them (*headset*: an emptied gun stayed empty; *bench*: "31 loaded, 217 spare, a magazine holds 31"). Shells one by one,
    belts, launchers and the M320 have no message of their own. *read*.
-4. **Two engine pieces are unverified in multiplayer.** The frame memory stays at the game's 16 MB, because VU hooks the same
+4. **Two engine pieces were unverified in multiplayer.** The frame memory stays at the game's 16 MB, because VU hooks the same
    allocator (`framemem.cpp:211`). **Measured now** (#31, bench 2026-12-02): nothing hooked, a thread reads the block's use
-   about 510 times a second; with bots a frame took 3-5 MB of the 16 (both eyes, no headset), the scope's view 0.4-0.6 MB, and
+   about 510 times a second; with bots a frame took 3-5 MB of the 16 (both eyes, no headset), the scope's view 0.4-0.5 MB (its dispatch as the level starts), and
    the scope view's guard answers from those frames (held back past 85 percent). The weapon camera pointer `[aim] game_camera` (`1F8AADC`+0x60)
    is still the campaign's and is not overridden in together mode (`config.cpp:131`). If it doesn't resolve, the look
    angles aren't found and the gun can't steer the aim. *read*.
@@ -86,7 +86,7 @@ means it doesn't run in together mode. **Unknown** is decided by one live check.
 | Render camera | **Differs, works** | The engine's view block `[bf3.exe+1F84D78]+50` (*bench*: ~140 camera writes a second) |
 | First-person FOV | **Differs, works** | `[together] first_person_fov` 55 against the world's 48.5 (*bench*: "matched at 55.0 degrees") |
 | True per-eye views | **Unknown** | Same mechanism; the first headset test ran in the Depth 3D fallback (#14) |
-| Frame memory | **Measured, guarded** | 16 MB, read only (#31): 3-5 MB a frame with bots, the scope's view 0.4-0.6 MB; the scope's view held back past 85 percent |
+| Frame memory | **Measured, guarded** | 16 MB, read only (#31): 3-5 MB a frame with bots, the scope's view 0.4-0.5 MB; the scope's view held back past 85 percent |
 | Scope picture in the glass | **Same** for the 8 known optics on a recognised gun; **off** otherwise | *bench*: "Scope view: hooked", its second renderer made. Known: PSO-1, PKS-07, PK-A, PK-AS, Kobra, EoTech, rifle scope (fixed at 6.84x), ACOG |
 | RDS, Holo, M145, IRNV, 12x, ballistic optics | **Off** | Not in the table: no lens; on the M416 they float where the game holds its gun |
 | Suppressor, bipod, laser, light | **Same** on a held gun, **floats** on the M416 | Rigid parts ride along by their bone (`skin.cpp:10236`) |
