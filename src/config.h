@@ -25,6 +25,10 @@ struct Settings {
     // world's, as in the campaign.
     float togetherFirstPersonFovDeg = 55.0f;
 
+    // Together mode ([together] holsters, issue #57): a grip pressed at a place on the body (the owner's BF4-VR layout: the sling, the right hip, the
+    // left chest, the shoulders) draws what the kit carries there by the game's key (togetherdraw.h). Off by default: nothing changes.
+    bool togetherHolsters = false;
+
     // Field of view the mod makes the game render with, in degrees, top to bottom and across
     // (the window is square); 0 = BF3's own (55 in the campaign, whatever the menu says). While
     // set, the headset image uses it instead of gameVerticalFovDeg (Delete toggles, PgUp/PgDn tune).

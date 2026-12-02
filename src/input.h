@@ -99,6 +99,9 @@ void SetHitPulse(bool on);
 // Holsters' draw (hands.cpp): the game's own switch to that slot by its key, held as a pick's (0 key 1, 1 key 2, 5 key 4; ammo::Picked told); false: no key (another
 // slot, bf3 not in front, the grenade launcher's shot under way). Not a pick (LastPickAt stays); Y held's toggle then gives the other gun. Render thread.
 bool SelectSlot(int slot);
+// Together mode's draw by hand (togetherdraw.cpp, #57): the number key 1-4 held as a pick's (HoldSelect), the multiplayer kit's own switch (1 the primary,
+// 2 the sidearm, 3 gadget 1, 4 gadget 2). False: another key, bf3 not in front, the grenade launcher's shot under way. Not a pick (LastPickAt stays). Render thread.
+bool SelectKey(int key);
 // A scripted prompt's own key for a hand's use of it (hands.cpp, only where the game's own use isn't as read: pickups::UseByKey): R for the reload's
 // action (the AT4's hand-over: pickups::kUseReload) held 300 ms, with no gun in either hand (R with one is its reload); E for the interact's (a door:
 // pickups::kUseInteract) held 200 ms through the use button's own mapping (the player's key for use, as Y presses it) at the next Sync. False for

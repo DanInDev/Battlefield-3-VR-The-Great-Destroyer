@@ -304,6 +304,7 @@ void Load(HMODULE self) {
     s.screenWidth = ReadFloat(L"theater", L"screen_width", s.screenWidth);
     s.gameVerticalFovDeg = ReadFloat(L"stereo", L"game_vertical_fov", s.gameVerticalFovDeg);
     s.togetherFirstPersonFovDeg = ReadFloat(L"together", L"first_person_fov", s.togetherFirstPersonFovDeg);
+    s.togetherHolsters = ReadBool(L"together", L"holsters", s.togetherHolsters);
     s.renderFovDeg = ReadFloat(L"stereo", L"render_fov", s.renderFovDeg);
     s.renderFovLastDeg = ReadFloat(L"stereo", L"render_fov_last", s.renderFovLastDeg);
     s.detailFovDeg = std::clamp(ReadFloat(L"stereo", L"detail_fov", s.detailFovDeg), 0.0f, 150.0f);

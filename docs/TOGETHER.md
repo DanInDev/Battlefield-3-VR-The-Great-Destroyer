@@ -131,6 +131,7 @@ switches it off. Checked on the monitor with the test poses; in the headset the 
 | `servers` | (the join script adds yours) | the servers the mod goes into a VU client for; any other, it stays out |
 | `pose_port` | 47290 | the port on 127.0.0.1 the pose, the counts and the hits go over between the mod and the client Lua |
 | `first_person_fov` | 55 | the FOV multiplayer draws your arms and gun at (the world's is 48.5): the mod finds them by it (issue #11) |
+| `holsters` | 0 | 1: a grip pressed at the sling, the right hip, the left chest or a shoulder draws what the kit carries there by its key 1-4 (issue #57; the knife's key isn't known yet, the rifle doesn't hang on the sling yet: #61) |
 | `camera_base`, `camera_offsets` | `1F84D78`, `50` | the render camera, the engine's own view block; `[camera]` is the campaign's and isn't used on a server |
 
 Live (`weapon.txt` beside the DLL): `menuwide 0` leaves the flat screen square, `hitpulse 0` and `gamerumble 0` take the hit pulse

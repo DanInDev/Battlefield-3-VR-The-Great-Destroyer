@@ -52,6 +52,7 @@
 #include "mountseat.h"
 #include "posebridge.h"
 #include "posewire.h"
+#include "togetherdraw.h"
 #include "togetherpolicy.h"
 #include "pad.h"
 #include "perfinfo.h"
@@ -2448,8 +2449,10 @@ void BuildStereo(ID3D11Texture2D* back, const D3D11_TEXTURE2D_DESC& desc, XrTime
         }
         camera::SetHandsPose(handsPose);
         hands::Update(head);
-        if (togetherpolicy::Current() == togetherpolicy::Mode::kTogether)
+        if (togetherpolicy::Current() == togetherpolicy::Mode::kTogether) {
             PublishPose(head);
+            togetherdraw::Update(head);  // ([together] holsters: a grip at a place on the body draws by the kit's key, #57)
+        }
     }
     // weapon.txt "watch": where the head and hands are, for lining the game's arms up with them.
     if (skin::Watching()) {

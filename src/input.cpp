@@ -4548,6 +4548,15 @@ bool SelectSlot(int slot) {
     return true;
 }
 
+bool SelectKey(int key) {
+    // (Key 3 has no action of the mod's (keybind.h): it goes as the plain 3, the game's default for gadget 1. #44's bench pressed these four.)
+    const WORD scan = key == 1 ? kScan1 : key == 2 ? kScan2 : key == 3 ? WORD{0x04} : key == 4 ? kScan4 : WORD{0};
+    if (!scan || !GameHasFocus() || g_m320Shot != M320Shot::kIdle)
+        return false;
+    HoldSelect(scan);
+    return true;
+}
+
 unsigned long long LastPickAt(int* slot, unsigned* picks) {
     if (slot)
         *slot = g_pickSlot;
