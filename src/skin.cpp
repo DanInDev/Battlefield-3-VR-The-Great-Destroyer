@@ -4073,9 +4073,10 @@ void HandleUpload(const PendingMap& p) {
             // The gun's draws read only its first bones: those are always kept, for the magazine.
             // Whole uploads (some 600 a frame) only while something else needs them. The draw scan and its recording read the whole
             // palette too (ScanOwnDraw asks for all 4096 bytes): without hands active (no controllers, the bench) it never logged a
-            // draw, which read as "no palette is the player's own" (issue #29, 2026-12-02).
+            // draw, which read as "no palette is the player's own" (issue #29, 2026-12-02). So did the gun learner (LearnDraw asks for all of it):
+            // on the bench, learnguns 1 and the SVD drawn every frame, nothing learned (issue #36, 2026-12-02).
             if (p.size == kGloveUploadSize) {
-                bool whole = g_handShift.load(std::memory_order_relaxed) ||
+                bool whole = gunlearn::On() || g_handShift.load(std::memory_order_relaxed) ||
                              g_weaponShift.load(std::memory_order_relaxed) ||
                              g_weaponWatch.load(std::memory_order_relaxed) ||
                              g_dumpWanted.load(std::memory_order_relaxed) ||

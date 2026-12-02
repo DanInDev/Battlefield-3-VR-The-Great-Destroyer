@@ -1628,6 +1628,8 @@ void WiringChecks() {
                        body.find("PlayersOwn(t_upload.bytes)") != std::string::npos && body.find("BoundSlot(ctx, t_upload.resource) < 0") != std::string::npos &&
                        body.find("t_upload.bytes.size() != kGloveUploadSize") != std::string::npos && body.find("lock") == std::string::npos;
     CheckF(rules, "l14 LearnDraw: the first-person stencil, the player's own palette whole and bound, no arm or M416 draw, no known gun lately (but in the test), no lock");
+    // (Without hands active the mod keeps 288 bytes of each palette upload: the learner, which wants the whole 4096, saw nothing on the bench till it asked.)
+    CheckF(skin.find("bool whole = gunlearn::On() ||") != std::string::npos, "l14 the palette uploads kept whole while the learner is on");
     const size_t call = skin.find("        if (gunlearn::On() && count >= gunlearn::kBodyLeast)\n            LearnDraw(ctx, key);");
     const size_t hook = skin.find("void DrawIndexed(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, INT base) {");
     const std::string before = call != std::string::npos && hook != std::string::npos && call > hook ? skin.substr(hook, call - hook) : "";
