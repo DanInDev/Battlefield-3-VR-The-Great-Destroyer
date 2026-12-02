@@ -1,0 +1,169 @@
+# Multiplayer loadouts: what a player can hold, and which of it the mod knows
+
+Issue #28. Taken on the together bench 2026-12-02 (overnight run), build of `vu/main` `59ca0fc` (the DLL is `ab12716`'s),
+our server on MP_Subway TDM with peaceful bots, no headset. The lists come from the deploy screen's CUSTOMIZE tab **before
+spawning**: each kit's LOADOUT page (primary, sidearm, gadget 1, gadget 2, specialization) and its ACCESSORIES page (optic,
+underbarrel, barrel), every list stepped through with its › arrow until it wrapped (`tools\together-bench.ps1 click` and
+`shot`, the strips stacked into one picture per list; pictures outside the repository). Every list was put back on the
+kit's default afterwards. The draws come from deploying guns with `weapon.txt fpbatchlog 1` (US arms unless said).
+
+How the menus work (16:9, 1920x1080 window; fractions for `click`): CUSTOMIZE tab 0.467 0.285; a kit's LOADOUT 0.419 and
+0.349 / 0.431 / 0.514 / 0.596 (Assault / Engineer / Support / Recon); on LOADOUT the › arrows at 0.508 and 0.378 (primary),
+0.454 (sidearm), 0.513 (gadget 1), 0.572 (gadget 2), 0.631 (specialization), the ‹ arrows at 0.280; ACCESSORIES 0.452 0.406,
+whose › arrows are 0.508 0.454 / 0.513 / 0.572 (optic / underbarrel / barrel); BACK 0.4875 0.3176. The DEPLOY tab 0.310
+0.285; the kit icons 0.286 / 0.314 / 0.342 / 0.369 at 0.669. A plain click on a slot opens nothing: the arrows are the only
+way through a list. VU unlocks everything at rank 0.
+
+## What this means
+
+1. **Every multiplayer gun that has a campaign row draws with the campaign's keys.** 16 checked by deploying them: M416
+   (the rifle's own passes, `W`), M16A3/M16A4 (one blueprint), AEK-971, AN-94, G3A3, KH2002, AK-74M, M1014, Saiga 12K,
+   UMP-45, AKS-74u, M4A1, M249, PKP, M240B, MK11. Their bodies and depth passes are tagged `G`; the Saiga's magazine and the M249's belt
+   match their rows too. So for these guns the gap is not recognition: it is #29 (no draw passes the player's own palette)
+   and #30 (slots unread).
+2. **Most guns have no row: 43 of the 61 primaries and all 18 sidearms.** Rows exist for 18 primaries (the list above, the
+   M16A3 and M16A4 counted apart, plus the RPK-74M not deployed here): 8 of 13 assault rifles, 2 of 11 carbines, 4 of 11
+   LMGs, 1 of 11 sniper rifles, 2 of 7 shotguns, 1 of 8 PDWs, and **no pistol at all** (18 sidearms; the campaign's train M9 is drawn through
+   the bare-arms tables of two campaign levels, not a row).
+3. **Optics: 8 of 12 have a row.** The campaign's sight rows cover the ACOG, EoTech (Holographic), Kobra, PKS-07, PK-A,
+   PK-AS (the menu's PKA-S), PSO-1 and the rifle scope. Seen on the bench and matching: ACOG, EoTech, Kobra, PKS-07, PK-AS
+   (on the M240B). **No row**: Reflex (RX01), M145, IRNV, Ballistic 12x. Not deployed: PSO-1, PK-A, the rifle scope (6x on
+   rifles, 8x on sniper rifles: maybe two models).
+4. **Every rail, barrel and underbarrel part is unknown** except the M416's own: foregrip, bipods, suppressors, flash
+   suppressor, heavy barrel, laser, light, sight and side rails, the KH2002's front grip, the M1014's tube extension.
+   Without a row a part is drawn where the game holds its gun (it floats when the gun moves to the hand).
+5. **A key collision:** the laser's target pointer draws `12/0`, the M416 ACOG's reticle key, and the probe tags it `P`
+   (seen on the UMP-45, PKP, MK11, M40A5). The M145 draws a `48/0` (the PK-A's glass key) and the EoTech an `18/0` (a
+   Kobra part's key). A row matched by key alone can be taken by another gun's part.
+6. **The Support defaults carry the Extended Mag:** the M249 and M240B hold a 200-round belt in multiplayer
+   (`200/400 holds 100` from the server's own count), the campaign's 100. #37 (open bolt) must not assume 100.
+7. **Team names differ only for gadgets.** The guns are the same on both sides; the SMAW is the RPG-7V2 on RU and the
+   Stinger the SA-18 Igla. The M320 keeps its name. RU arms (`arms1p_rus`) have no row (#33).
+8. **Gadgets: 21 kinds, none with a control or a hand mechanic in together mode** (#41, #39). Specializations (7 squad
+   perks) are not held.
+9. The menu's names are not the server's: the menu's **M16A3** is the blueprint `Weapons/M16A4/M16A4` (the M16A4 row),
+   and the M16A4 is a second entry with the same mesh. Match on the blueprint or the mesh, never the menu text.
+
+## The kits' defaults
+
+| Kit | Primary (optic, underbarrel, barrel) | Sidearm | Gadget 1 | Gadget 2 | Specialization |
+| --- | --- | --- | --- | --- | --- |
+| Assault | M16A3 (ACOG, Foregrip, Heavy Barrel) | M1911 Tact. | Medic kit | Defibrillator | Squad ammo |
+| Engineer | G36C (Holographic, Foregrip, Heavy Barrel) | M1911 Tact. | SMAW (RU: RPG-7V2) | Repair tool | Squad explosives |
+| Support | M249 (ACOG, Bipod, Extended Mag) | M1911 Tact. | Ammo box | C4 | Squad ammo |
+| Recon | SVD (PKS-07, Bipod, Laser Sight) | G17C | T-UGS | Radio beacon | Squad cover |
+
+## Primaries, and which the mod knows
+
+"Row" is a campaign row in `src/skin.cpp` (`kHeldKinds`, the M416's `kWeaponPasses`); "Bench" is the deploy of 2026-12-02
+with its keys as `fpbatchlog 1` tagged them (G a held gun's row, W the M416's passes); "-" not deployed.
+
+### Assault (13 assault rifles)
+
+| Gun | Row | Bench | Default parts on the bench, and their keys |
+| --- | --- | --- | --- |
+| M16A3 (the M16A4 blueprint) | m16a4 | `18675/18675 G`, `17013/312 G` | ACOG `9273/9594 P`, `9273/12 P`; foregrip `1350/17325` no row; iron sight `798/…`, `2178/…` no row |
+| M416 | the rifle (`kWeaponPasses`) | `12768/0 W`, `13080/13080 W`, `312/12768 W` | EoTech `9384/0`, `9384/9534`, `150/9384` (the EoTech row) |
+| AEK-971 | aek971 | `21585/0 G`, `21933/21933 G` | M145 `6162/48`, `6162/6210`, `48/0` no row; sight rail `4689/…` no row |
+| M16A4 | m16a4 | `18675/18675 G`, `17013/312 G` | RX01 reflex `6642/210`, `6642/7020` no row |
+| F2000 | no | - | |
+| AN-94 | an94 | `16188/0 G`, `16590/16590 G` | Kobra `6492/210`, `6492/6702` (the Kobra row); sight rail no row |
+| G3A3 | g3a3 | `23064/0 G`, `23064/23064 G` | ACOG `P`; suppressor `1326/…`, HK rail `1362/…` no row |
+| KH2002 | kh2002 | `15237/0 G`, `15549/15549 G` | front grip `702/…`, side rail `714/…` no row |
+| AK-74M | ak74 | `21723/0 G`, `22995/22995 G` | ACOG `P`; laser `2940/…`, `12/12`, `66/22929`; rails no row |
+| FAMAS, L85A2, SCAR-L, AUG A3 | no | - | |
+
+### Engineer (11 carbines)
+
+| Gun | Row | Bench | Default parts |
+| --- | --- | --- | --- |
+| G36C | no | `21105/0`, `21525/21525`, `108/21105`, `312/21213` untagged | EoTech (the row); `18/0`, `264/0` |
+| AKS-74u | aks74u | `17991/0 G`, `19269/19269 G` | Kobra (the row); sight rail no row |
+| M4A1 | m4a1 | `22194/312 G`, `22506/22506 G` | iron sights `7761/…`, suppressor `282/…` no row |
+| SG553, G53, QBZ-95B, ACW-R, MTAR-21, SCAR-H, M4, A-91 | no | - | |
+
+### Support (11 light machine guns)
+
+| Gun | Row | Bench | Default parts |
+| --- | --- | --- | --- |
+| M249 | m249 | `24291/2808 G`, `28086/28086 G`; belt `2808/0`, `987/27099` (its rows) | ACOG `P`; bipod `1824/…` no row; 200-round belt |
+| PKP Pecheneg | pkp | `23298/2310 G`, `25608/25608 G`; belt `2310/0` | Kobra (the row); laser `12/0` tagged `P` (the collision), rail no row |
+| M240B | m240 | `27588/2364 G`, `29952/29952 G` | PK-AS `7884/60`, `7884/7944` (the row); bipod `1560/…` no row; 200-round belt |
+| RPK-74M | rpk | - | |
+| M60E4, Type 88 LMG, QBB-95, MG36, L86A2, LSAT, M27 IAR | no | - | |
+
+### Recon (11 sniper rifles)
+
+| Gun | Row | Bench | Default parts |
+| --- | --- | --- | --- |
+| SVD | no | `17529/0`, `17907/17907`, `66/17529`, `312/17595` untagged | PKS-07 `9084/57`, `9084/9141` (the row); bipod `2952/…`, laser `2940/…`, rails no row |
+| MK11 Mod 0 | mk11 | `12456/2214 G`, `14670/14670 G` | iron sights (general back/front sight `3198/…`, `576/…`, `1902/0`) no row; laser `12/0` tagged `P` |
+| M40A5 | no | `14127/0`, `16011/16011`, `552/14127` untagged | ACOG `P`; short side rail `540/…`, laser no row |
+| QBU-88, L96, M417, JNG-90, SV98, SKS, M98B, M39 EMR | no | - | |
+
+### Every kit (15)
+
+| Gun | Row | Bench |
+| --- | --- | --- |
+| M1014 | m1014 | `13377/0 G`, `14151/14151 G`; RX01 no row; its tube extension `696/…` no row |
+| Saiga 12K | saiga12k | `14970/0 G`, `14970/14970 G`; its magazine `1176/0`, `450/1176`, `1626/1626` (its rows); Kobra (the row) |
+| UMP-45 | ump45 | `19314/234 G`, `19638/19638 G`; suppressor `282/…`, laser `2940/…` no row, `12/0` tagged `P` |
+| 870MCS, DAO-12, USAS-12, MK3A1, SPAS-12 | no | - |
+| PP-2000, PDW-R, P90, MP7, AS VAL, PP-19, M5K | no | - |
+
+The list order is the menu's: each kit's own guns, then the 15, then (Engineer, Support, Recon) a few more of the kit's own
+(M4A1, SCAR-H, M4, A-91; M27 IAR; MK11 Mod 0, SV98, SKS, M40A5, M98B, M39 EMR).
+
+## Attachments by class
+
+Each class's list as the ACCESSORIES page cycles it. "Row" is a sight row (`kHeldSights`) or a part row; every part's
+"no" holds for every gun but the M416's own (its ACOG and launcher are `kGunPartDraws`).
+
+| Slot | Assault rifles | Carbines | LMGs | Sniper rifles | Shotguns | PDWs |
+| --- | --- | --- | --- | --- | --- | --- |
+| Optic | the 12 below + iron sights | the same | the same | the same (rifle scope 8x) | the same | iron, Reflex, Holo, M145, ACOG, Kobra, IRNV, PKA-S, PK-A |
+| Underbarrel | Foregrip, Bipod, Underslung rail (the M320/M26 as gadget) | Foregrip, Bipod, none | Bipod, Foregrip, none | Bipod, Foregrip, none | Extended Mag, Light, Laser, Flash supp., Suppressor, none | Laser, Light, none |
+| Barrel | Heavy Barrel, Light, Suppressor, Laser, Flash supp., none | the same | Extended Mag, Light, Laser, Suppressor, Flash supp., none | Laser, Light, Suppressor, Flash supp., none | 12G Slug, Buckshot, Flechette, Frag | Suppressor, Flash supp., none |
+
+| Optic | Power | Sight row | Bench |
+| --- | --- | --- | --- |
+| ACOG | 4x | yes (`acog.h`, the M416's) | matches (`9273/9594`, `9273/12`, `72/9285`, `108/9486`) |
+| Holographic (EoTech) | 1x | yes | matches (`9384/0`, `9384/9534`, `150/9384`) |
+| Kobra | 1x | yes | matches (`6492/210`, `6492/6702`) |
+| PKS-07 | 7x | yes | matches (`9084/57`, `9084/9141`) |
+| PKA-S (the campaign's "PK-AS") | 1x | yes | matches on the M240B (`7884/60`, `7884/7944`) |
+| PK-A | 3.4x | yes | - |
+| PSO-1 | 4x | yes | - |
+| Rifle Scope | 6x / 8x | yes (the Mk11's, 6.84x) | - |
+| Reflex (RX01) | 1x | **no** | `6642/210`, `6642/7020` |
+| M145 | 3.4x | **no** | `6162/48`, `6162/6210`, `48/0` |
+| IRNV | 1x | **no** | - |
+| Ballistic | 12x | **no** | - |
+
+## Sidearms (18, every kit)
+
+M1911, M1911 Tact., M1911 Supp., M1911 S-Tac; M9, M9 Tact., M9 Supp.; G17C, G17C Supp.; MP443, MP443 Tact., MP443 Supp.;
+G18, G18 Supp.; .44 Magnum, .44 Scoped; 93R; MP412 Rex. **No row for any.** Their draws were not recorded: drawing the
+sidearm needs the game's key 2, which the bench can't press (an issue filed for a bench `key` action).
+
+## Gadgets (21 kinds)
+
+| Kit | Gadget 1 | Gadget 2 |
+| --- | --- | --- |
+| Assault | Medic kit; M320 HE, Buck, Smoke, LVG; M26 Mass, Dart, Frag, Slug; Crossbow, Crossbow Scoped | Defibrillator, none |
+| Engineer | SMAW (RU RPG-7V2), FIM-92 Stinger (RU SA-18 Igla), FGM-148 Javelin, Crossbow, Crossbow Scoped | Repair tool, M15 AT mine, EOD bot |
+| Support | Ammo box | C4, M18 Claymore, M224 Mortar, Crossbow, Crossbow Scoped, none |
+| Recon | T-UGS, SOFLAM, MAV, Crossbow, Crossbow Scoped, none | Radio beacon |
+
+What the mod has of them today: the SMAW and the Stinger as held launchers (`kLauncherA`, the fim92 row) and the M320
+under the M416; none is found in together mode (the slots are unread, #30) and none has a control beyond the slot keys
+(#41). Grenades (M67) are every kit's, outside these lists.
+
+## Pitfalls met on the bench
+
+- **The round ends under you.** On TDM the bots reach the kill limit in about 20 min; the level reloads (a black window for
+  ~40 s) and `deploy` fails with "Not deployed after 4 clicks". Wait for the deploy screen and deploy again.
+- **`fpbatchlog` tags only `kGunPartDraws`, `kHeldKinds`, `kArmDraws`, the M416 and the launcher.** A sight row
+  (`kHeldSights`) or a gun's own part row (the Saiga's magazine, the M249's belt) shows untagged: compare by hand.
+- The probe keeps the first 16 kinds of draw a second ("6681 more not kept"): a gun's smaller parts can fall outside them.
+- `admin.killPlayer <me>` puts the bench player back on the deploy screen for the next kit (14 s).
