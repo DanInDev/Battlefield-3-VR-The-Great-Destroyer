@@ -83,11 +83,16 @@ VR mod (DLL, together mode)  --GET /pose (30/s), second line "ammo outs ins relo
 
 ## Order of work (as left)
 
-1. **#19, the headset session** through HEADSET-CHECKS.md checks 11-19 (hands, jitter, menus, frame rate, magazines, haptics,
-   focus, clamp stats, wrists). It closes or reopens most of the `needs-headset` issues below. Collect `bf3vr.log` and
-   `rcon bfvr.sync stats`.
-2. The `bench` issues in any order, each checked on the monitor and given a headset row.
-3. The rest in or after the next headset session.
+The owner, 2026-12-02: the headset session comes when the work can't move any further without it, not on a schedule and
+with no limit on checks. Until then:
+
+1. **The body layout from BF4-VR** (`priority:high`): #35 (primary on the sling, sidearm at the right hip, knife on the
+   left chest, gadgets over the shoulders), #54 (grenades by hand from the right chest, the game's grenade in 3D), #53 (the
+   minimap on the left wrist), #22 (the ammo counter on the right wrist). BF4-VR's engine-free pieces are ported, credited.
+   The campaign keeps the original's layout (`holster.h`) unless the owner says otherwise.
+2. The other `agent-ready` and `bench` issues, each checked on the monitor and given a headset row.
+3. **The headset session**, when only headset work is left: every open row of `docs/HEADSET-CHECKS.md` (#19's 11-19
+   included), foundations first. Collect `bf3vr.log` and `rcon bfvr.sync stats`.
 
 | Issue | What | Labels | State |
 | --- | --- | --- | --- |
@@ -102,7 +107,10 @@ VR mod (DLL, together mode)  --GET /pose (30/s), second line "ammo outs ins relo
 | #15 | Picture quality, frame rate | needs-headset, research | measured on the bench |
 | #20 | A laser pointer for the menus | vr-native, needs-headset | to build |
 | #21 | Fingers for the others | vr-native, bench | to build |
-| #22 | Ammo on the gun (the HUD shows 0 spare) | vr-native, research | to research |
+| #22 | The ammo counter on the right wrist (the HUD shows 0 spare) | vr-native, research | to research |
+| #35 | The body layout from BF4-VR: sling, right hip, left-chest knife, shoulders | vr-native, bench | to build |
+| #53 | The minimap on the left wrist | vr-native, bench, research | to research |
+| #54 | Grenades by hand from the right chest, in 3D | vr-native, bench, research | to research |
 | #23 | Pick up kits by reaching on a server | vr-native, needs-headset | to build |
 | #24 | VR players in vehicles: the head's turn | vr-native, bench | to build |
 | #25 | Controllers on the bench without the headset | bench, research | to research |
