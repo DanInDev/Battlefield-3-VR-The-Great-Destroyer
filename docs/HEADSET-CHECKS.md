@@ -49,6 +49,7 @@ Logs for a report: `bf3vr.log` and `injector-together.log` in the together folde
 | 22 | A belt gun's box | As US Support (the M249, its 200-round belt): fire a few, take the box out (the gun must not fire: no round stays), put a box in: the count on screen 200. Empty it, X held: 200 again after the reload time | #37 |
 | 23 | A grenade from B | On a server: tap the right B: a grenade flies where you look, nothing else happens (no crouch, no view switch); hold B 0.7 s: the flat screen as before, no grenade. Say if the tap is easy to hit by accident | #40 |
 | 25 | The gun steers the aim on a server | On our server, hold the gun off your head's line (point it 20-30 degrees left of where you look) and fire at a wall: the hits land where the gun points, not where you look. If they land where you look, send `log 'Aim:' 20` (the look angles found or not) and the `Weapon camera (together)` lines | #32 |
+| 26 | A laser's dot and the ACOG's reticle | On our server as Recon (the SVD and its G17C pistol carry a laser): the laser's red dot stays at the laser on the gun, it doesn't jump into the sight. As Assault (the M16A4 with its ACOG), and in the campaign with the M416's ACOG: the reticle in the glass as before | #46 |
 
 **Next session (owner, 2026-12-01): the test bench first** (#16), so these can be seen and fixed without the headset: both eyes on
 the monitor (`depth3d.txt save N`, eye_both.bmp), a mirrored stand-in with a fake pose, headless frames. Then #11, #14, #15, #12, #13.
