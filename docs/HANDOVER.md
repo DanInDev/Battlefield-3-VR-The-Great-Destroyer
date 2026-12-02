@@ -91,7 +91,9 @@ with no limit on checks. Until then:
    minimap on the left wrist), #22 (the ammo counter on the right wrist), #55 (what you carry seen on the body in 3D).
    `..\..\bf4-vr` is the reference for how holsters work and how guns and items are drawn (the owner): its engine-free
    pieces are ported, credited; its `stereo/extra_mesh` (draws captured, then re-issued at a body place) maps onto this
-   fork's `gunhost` (kept draws hosted after another gun's, in the G-buffer).
+   fork's `gunhost` (kept draws hosted after another gun's, in the G-buffer). Their parts that need no game client or
+   focus are their own issues, labelled `no-game`: #56-#61 (ports with tests, a software graphics card) and #62 (our
+   server alone); the parents keep the bench part.
    The campaign keeps the original's layout (`holster.h`) unless the owner says otherwise.
 2. The other `agent-ready` and `bench` issues, each checked on the monitor and given a headset row.
 3. **The headset session**, when only headset work is left: every open row of `docs/HEADSET-CHECKS.md` (#19's 11-19

@@ -24,7 +24,8 @@ from the labels, the branches and the run report.
 1. Label the issues to work on `agent-ready` (`priority:high` goes first). Each needs a **Monitor check**: a command and
    what it must show, without the headset. The issue templates ask for it. An issue without one is skipped.
 2. Close Battlefield 6 and any EasyAntiCheat game. Close BF3 and VU too, or leave them and accept that the run will not
-   touch them (it then takes only issues that need no game).
+   touch them (it then takes only issues that need no game: those labelled `no-game`). Say at the start if the bench
+   may not take the focus (you're playing): the run then takes only `no-game` issues and leaves `bench` ones for later.
 3. Start a session **in this folder** (`bf3-vr-gd`, so `.claude/` and its hooks load) in **auto** permission mode and type
    `/work-queue` (optionally with issue numbers). Keep the PC awake (Claude desktop: keep-awake setting).
 
