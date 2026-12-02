@@ -735,6 +735,11 @@ add_executable(posewiretest tools/posewiretest.cpp)
 # fewer names, a name too long cut, broken lines refused, the request line's end.
 add_executable(gunslotstest tools/gunslotstest.cpp)
 
+# The open-bolt guns alike on both sides (issue #37): the server mod's list by blueprint name (bfvr-sync's Server Lua, read from the project's
+# folder) and src/pickrules.h's kOpenBolts by the guns' table; the M240B closed on both.
+add_executable(openbolttest tools/openbolttest.cpp src/handpose.cpp)
+target_compile_definitions(openbolttest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+
 # The menu pointer (src/menupointer.h, issue #1): the right controller's ray onto theater mode's flat screen.
 add_executable(menupointertest tools/menupointertest.cpp)
 
