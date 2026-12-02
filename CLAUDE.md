@@ -38,7 +38,8 @@ tools\selftest.ps1                          # the campaign's never-break checks 
 
 Live files sit beside the DLL: `bf3vr.ini` (settings, template `release/settings/bf3vr.ini`), `weapon.txt` (180-odd live
 commands, listed in `src/skin.cpp` near "standin 1"), `depth3d.txt`, `freehands.txt`. Logs: `bf3vr.log`,
-`injector-together.log`, `rcon bfvr.sync report`. A headset test needs the owner; batch those requests.
+`injector-together.log`, `rcon bfvr.sync report`. A headset test needs the owner, who does one when the work can't move
+any further without it: keep going on everything else, and collect the requests in `docs/HEADSET-CHECKS.md`.
 
 ## Done means verified
 
@@ -93,7 +94,10 @@ opened in this folder.
   default that changes nothing for a player who never sets it; together-only settings go under `[together]`.
 - New logic that needs no game gets a test program; each feature that needs the headset gets a row in
   `docs/HEADSET-CHECKS.md`; post monitor results on its issue.
-- Headset checks: 5-10 broad ones per session, each "try X, tell me how it feels", not long checklists.
+- Headset sessions (the owner, 2026-12-02): the owner tests when nothing else can move without the headset, so never stop
+  or wait for one while other work can go on. No limit on the number of checks: list every open row of
+  `docs/HEADSET-CHECKS.md`, foundations first (the rows others depend on, such as the hands following the controllers),
+  each "try X, tell me how it feels".
 - Report in plain language: what changed, what was verified on the monitor, what still needs the headset.
 - A sudden regression with no code change: diff the live `bf3vr.ini` against its dated backups beside it first.
 

@@ -104,8 +104,8 @@ Honest limits of the enforcement:
 ## After returning (owner)
 
 1. Read `docs/runs/<date>.md` on `night/<date>`: done, blocked, and the headset checks in order.
-2. Build `night/<date>` (`build.bat`, or `tools\together-bench.ps1 install` for the together test install); do the 5-10
-   headset checks. Name results by their number in `docs/HEADSET-CHECKS.md` ("12 works, 15 still blurry").
+2. Build `night/<date>` (`build.bat`, or `tools\together-bench.ps1 install` for the together test install); do the
+   headset checks in the report's order (all of them; the owner takes the headset when the work can't move without it). Name results by their number in `docs/HEADSET-CHECKS.md` ("12 works, 15 still blurry").
 3. Say which branches to merge into `vu/main`. Blocked issues: answer the question in the comment, or re-label
    `agent-ready` with a better monitor check.
 

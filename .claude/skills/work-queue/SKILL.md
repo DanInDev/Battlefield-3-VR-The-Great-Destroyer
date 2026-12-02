@@ -62,8 +62,10 @@ The owner wants the run to keep going (2026-12-02). With no `agent-ready` issue 
 
 ## End
 
-1. Finish `docs/runs/<date>.md`: issues done, issues blocked and why, the 5-10 headset checks in the order to do them,
-   which branches to merge into `vu/main`, anything the owner must decide. Commit it on `night/<date>`.
+1. Finish `docs/runs/<date>.md`: issues done, issues blocked and why, every open headset check in the order to do them
+   (foundations first, no limit on how many), whether the work is now stuck on the headset (nothing left that the
+   monitor or a test can move), which branches to merge into `vu/main`, anything the owner must decide. Commit it on
+   `night/<date>`.
 2. Leave the test install on a build of `night/<date>` or as it was; `together-bench.ps1 stop`; stop the server only if
    this run started it; remove test lines from `weapon.txt`, `depth3d.txt`, `freehands.txt`.
 3. `tools\agent\run.ps1 stop`.
