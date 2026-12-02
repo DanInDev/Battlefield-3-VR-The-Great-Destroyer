@@ -751,6 +751,10 @@ add_executable(wristglancetest tools/wristglancetest.cpp)
 # Drawing by hand in together mode (src/drawrules.h, issue #57; BF4-VR's weapon_swap): each US kit's places to its slots (#28, #44), the keys 1-4,
 # the game's slot checked at 0.6 s, one retry, "no switch" at 1.2 s; the weapon in hand or on the sling needs no key; the knife's key not known.
 add_executable(drawrulestest tools/drawrulestest.cpp)
+# Grenades by hand without the game (src/grenadehands.h, issue #60; BF4-VR's grenade_hands and its reload_test grenade cases): taken at the right
+# chest, the pin pulled 5 cm within 10 cm, an overarm and an underarm throw at the hand's speed (5 percent), a slow let-go dropped, the pin in or
+# tracking lost put back, a grip far from the grenade pulling nothing, the teeth, either hand, the place turned and sized with the player.
+add_executable(grenadehandstest tools/grenadehandstest.cpp)
 
 # The pose line for the server mod (src/posewire.h): the body frame along the gun, the hands from the eyes, the head's turn.
 add_executable(posewiretest tools/posewiretest.cpp)
