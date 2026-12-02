@@ -100,7 +100,8 @@
 <text class="bd" x="3120" y="574" text-anchor="start">flat screen: click (spawn, kit, DEPLOY)</text>
 <g class="both"><line class="lead" x1="2875" y1="862" x2="3138" y2="702" style="stroke-width:5"/><circle class="dot" cx="2875" cy="862" r="10"/><circle class="dot" cx="3138" cy="702" r="7"/></g>
 <text class="bl" x="3120" y="720" text-anchor="start">B</text>
-<text class="bd" x="3120" y="774" text-anchor="start">hold 0.7 s: flat screen ⇄ VR view</text>
+<text class="bd" x="3120" y="774" text-anchor="start">tap: throw a grenade (the game's G)</text>
+<text class="bd" x="3120" y="824" text-anchor="start">hold 0.7 s: flat screen ⇄ VR view</text>
 <g class="gun"><line class="lead" x1="2680" y1="965" x2="3138" y2="932" style="stroke-width:5"/><circle class="dot" cx="2680" cy="965" r="10"/><circle class="dot" cx="3138" cy="932" r="7"/></g>
 <text class="bl" x="3120" y="950" text-anchor="start">Stick · click</text>
 <text class="bd" x="3120" y="1004" text-anchor="start">← → turn · ↓ crouch, hold: prone · ↑ stand</text>

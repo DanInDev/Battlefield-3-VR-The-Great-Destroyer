@@ -805,4 +805,42 @@ inline bool NoteResult(SessionLoss& l, int result) {
     return l.lost;
 }
 
+// ---- Together mode's right B (input.cpp's NoteViewButton): held, the view switch; a tap, a grenade (issue #40) ----
+//
+// B crouches no more (the right stick does: the user, 2026-11-05). In together mode, held kBViewHoldMs it switches the flat screen and the headset's view
+// (once a hold, as F8 does); let go sooner, it throws a grenade: the game's own throw (ConceptThrowGrenade, G or the key the player moved it to), tapped
+// kGrenadeTapMs. The tap is told at the let-go, so a hold for the view never throws. Not on the flat screen (the deploy screen's and the round's end's
+// menus take no grenade), and nothing in the campaign, whose B stays as it was.
+constexpr unsigned long long kBViewHoldMs = 700, kGrenadeTapMs = 150;
+struct BState {
+    bool down = false;
+    unsigned long long since = 0;  // when it went down
+    bool taken = false;            // this hold switched the view
+};
+struct BOut {
+    bool view = false;     // switch the flat screen and the headset's view now
+    bool grenade = false;  // tap the game's grenade throw now
+};
+inline BOut StepB(BState& s, bool down, unsigned long long nowMs, bool together, bool flatScreen) {
+    BOut out;
+    if (!together) {
+        s = BState();
+        return out;
+    }
+    if (down) {
+        if (!s.down || nowMs < s.since) {  // (a press; or the clock gone back: the hold counted from now)
+            s.down = true;
+            s.since = nowMs;
+        }
+        if (!s.taken && nowMs - s.since >= kBViewHoldMs) {
+            s.taken = true;
+            out.view = true;
+        }
+        return out;
+    }
+    out.grenade = s.down && !s.taken && !flatScreen;
+    s = BState();
+    return out;
+}
+
 }  // namespace inputrules

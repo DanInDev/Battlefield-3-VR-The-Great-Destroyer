@@ -86,7 +86,12 @@
 //      (XHoldDrops, with input.cpp's X tap modelled): a real X tap let go on the frame a refused hold is cut kept, a test's own hold cut short dropped
 //      with nothing tapped, a real X still down never dropped, a hold over before a frame took it never down; 18g input.cpp dropping it so in both
 //      branches, hands.cpp's stretch check while the stand-in holds the gun
-// Usage: inputrulestest (from the project's folder, for rows 9k, 11c, 13d, 14c, 14d, 15c, 15d, 15e, 16e, 17b, 18g)
+// Together mode (issue #40):
+//  19  the right B (StepB, input.cpp's NoteViewButton): a tap throws a grenade at its let-go (the game's G, the player's key for ConceptThrowGrenade),
+//      held 0.7 s the view switch once and no grenade, 0.69 s still a grenade; never on the flat screen or in the campaign; held through a clock gone
+//      back; 19b input.cpp sending it so (G down by the rule, let go kGrenadeTapMs later and by ReleaseAll), and keybind.h's G the game's default for
+//      ConceptThrowGrenade, a player's own key for it followed
+// Usage: inputrulestest (from the project's folder, for rows 9k, 11c, 13d, 14c, 14d, 15c, 15d, 15e, 16e, 17b, 18g, 19b)
 // The exit code is the number of failed checks.
 
 #include <windows.h>
@@ -2686,6 +2691,65 @@ void RowFilmWiring() {
            input.empty() || hands.empty() ? " (src\\input.cpp or src\\hands.cpp not read: run from the project's folder)" : "");
 }
 
+// ---- 19: together mode's right B (inputrules.h StepB, input.cpp's NoteViewButton; issue #40) ----
+struct BRun {
+    int views = 0, grenades = 0;
+};
+// B held for ms (a frame each kStepMs), then let go; the outputs counted.
+BRun BHold(unsigned long long ms, bool together = true, bool flat = false) {
+    inputrules::BState s;
+    BRun r;
+    unsigned long long t = 5000000;
+    for (const unsigned long long from = t; t - from <= ms; t += kStepMs) {
+        const inputrules::BOut o = inputrules::StepB(s, true, t, together, flat);
+        r.views += o.view;
+        r.grenades += o.grenade;
+    }
+    const inputrules::BOut o = inputrules::StepB(s, false, t, together, flat);
+    r.views += o.view;
+    r.grenades += o.grenade;
+    return r;
+}
+void RowGrenade() {
+    const BRun tap = BHold(140), justUnder = BHold(686), hold = BHold(700), longHold = BHold(3000);
+    Report("19", "a tap of B throws a grenade, at its let-go", tap.grenades == 1 && tap.views == 0, "140 ms: %d grenade, %d view switch", tap.grenades, tap.views);
+    Report("19", "held 0.7 s: the view switch once, no grenade", hold.views == 1 && hold.grenades == 0 && longHold.views == 1 && longHold.grenades == 0,
+           "0.7 s: %d view, %d grenade; 3 s: %d view, %d grenade", hold.views, hold.grenades, longHold.views, longHold.grenades);
+    Report("19", "a frame under 0.7 s: still a grenade", justUnder.grenades == 1 && justUnder.views == 0, "0.686 s: %d grenade, %d view", justUnder.grenades,
+           justUnder.views);
+    const BRun flat = BHold(140, true, true), campaign = BHold(140, false), campaignHold = BHold(3000, false);
+    Report("19", "never on the flat screen or in the campaign", flat.grenades == 0 && campaign.grenades == 0 && campaign.views == 0 && campaignHold.views == 0,
+           "flat screen %d, campaign tap %d grenade %d view, campaign hold %d view", flat.grenades, campaign.grenades, campaign.views, campaignHold.views);
+    // Nothing from B up, frame after frame; a press's first frame alone not a throw.
+    inputrules::BState s;
+    int quiet = 0;
+    for (unsigned long long t = 100; t < 2000; t += kStepMs) {
+        const inputrules::BOut o = inputrules::StepB(s, false, t, true, false);
+        quiet += o.view + o.grenade;
+    }
+    const inputrules::BOut first = inputrules::StepB(s, true, 3000, true, false);
+    Report("19", "B up: nothing; its press: nothing yet", quiet == 0 && !first.view && !first.grenade, "%d outputs over 2 s up", quiet);
+    // The clock going back mid-hold: the hold counted afresh (no view switch from a wrapped difference), its let-go a tap.
+    inputrules::BState c;
+    inputrules::StepB(c, true, 9000, true, false);
+    const inputrules::BOut back = inputrules::StepB(c, true, 8000, true, false), backUp = inputrules::StepB(c, false, 8100, true, false);
+    Report("19", "the clock gone back mid-hold: counted afresh", !back.view && backUp.grenade, "view %d, grenade at the let-go %d", back.view, backUp.grenade);
+
+    const std::string input = ReadSource("src/input.cpp");
+    const bool rule = input.find("inputrules::StepB(g_bState, down, GetTickCount64(), togetherpolicy::Current() == togetherpolicy::Mode::kTogether,") != std::string::npos &&
+                      input.find("config::Get().mode == config::Mode::Theater);") != std::string::npos;
+    const bool sent = input.find("if (std::exchange(g_grenadeTapWanted, false) && !g_grenadeUntil) {") != std::string::npos &&
+                      input.find("            SendKey(kScanG, true);\n            g_grenadeUntil = nowTap + inputrules::kGrenadeTapMs;") != std::string::npos &&
+                      input.find("        if (g_grenadeUntil && nowTap >= g_grenadeUntil) {\n            g_grenadeUntil = 0;\n            SendKey(kScanG, false);") != std::string::npos;
+    const bool released = input.find("    if (g_grenadeUntil) {  // (B's grenade tap: let go with everything else; a tap asked meanwhile dropped)\n        SendKey(kScanG, false);") != std::string::npos;
+    const bool mapped = input.find("    case kScanG: return keybind::kGrenade;") != std::string::npos;
+    Report("19b", "input.cpp: B's rule, G down and let go, by ReleaseAll too", !input.empty() && rule && sent && released && mapped,
+           "read %d, rule %d, sent %d, ReleaseAll %d, G the grenade's binding %d", !input.empty(), rule, sent, released, mapped);
+    const keybind::KeyInfo& g = keybind::kKeys[keybind::kGrenade];
+    Report("19b", "keybind.h: the grenade is ConceptThrowGrenade, G by default", std::strcmp(g.name, "ConceptThrowGrenade") == 0 && g.dik == 0x22 &&
+           keybind::ConceptOf(keybind::kGrenade) >= 0, "%s, DIK %02X, concept %d", g.name, g.dik, keybind::ConceptOf(keybind::kGrenade));
+}
+
 }  // namespace
 
 int main() {
@@ -2710,6 +2774,7 @@ int main() {
     RowXHold();
     RowXDrop();
     RowFilmWiring();
+    RowGrenade();
     std::printf("%d of %d checks failed\n", g_failed, g_counted);
     return g_failed;
 }

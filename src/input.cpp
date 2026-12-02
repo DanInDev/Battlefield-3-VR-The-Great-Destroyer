@@ -2304,6 +2304,11 @@ void QteAlone() {
 // keepFire: the fire button left as it is, for a film round's trigger with nobody in the headset (FireAlone works it then). keepX: X's
 // press, R and the D-pad's right left as they are, for a test round's D-pad press then (Sync works them). keepCrouch: the crouch mapping's key left
 // down, and the stick's crouch-and-hold kept (stance::LetGo's keepClutch): with bf3 in front only (never a key held into another window).
+// Together mode's right B (NoteViewButton, inputrules.h StepB): its hold, and its grenade tap (issue #40) asked and under way.
+inputrules::BState g_bState;
+bool g_grenadeTapWanted = false;  // (Sync's thread alone: B's tap, sent with the hand's reload in Sync)
+ULONGLONG g_grenadeUntil = 0;     // the grenade's key down till then (0: not down)
+
 void ReleaseAll(bool keepCrouch = false, bool keepFire = false, bool keepX = false) {
     // A pick keeps its time with the game in front (the headset off, this runs every frame: the grenade launcher's way back, a frame long, was never taken).
     if (g_selectScan && (!GameHasFocus() || GetTickCount64() >= g_selectUntil)) {
@@ -2314,6 +2319,12 @@ void ReleaseAll(bool keepCrouch = false, bool keepFire = false, bool keepX = fal
         SendKey(g_m320Key, false);
         g_m320Key = 0;
     }
+    if (g_grenadeUntil) {  // (B's grenade tap: let go with everything else; a tap asked meanwhile dropped)
+        SendKey(kScanG, false);
+        g_grenadeUntil = 0;
+    }
+    g_grenadeTapWanted = false;
+    g_bState = inputrules::BState{};
     const bool clutchWas = stance::ClutchHeld(g_stanceState);
     if (const int key = stance::LetGo(g_stanceState, keepCrouch)) {  // (the stick's key let go, its gestures and any change under way dropped)
         const Sender who("the right stick's stance");
@@ -2496,28 +2507,19 @@ bool g_noFireHandTold = false;
 // The game's fire button (g_fire's mapping, m): rightDown as that mapping's own read of the right trigger has it (its hysteresis), leftPull and
 // rightPull how far each trigger is pulled (0-1); whether the button's to be down. Sync's buttons give it the controllers' triggers; FireAlone a
 // film round's, with nobody in the headset.
-// Together mode's view switch: the right B held 0.7 s (its own press is free: "B crouches no more") switches the flat screen and the
-// headset's view, as F8 does, for menus the death switch doesn't catch (the round's end, the scoreboard, VU's own). Once a hold.
+// Together mode's right B (its own press is free: "B crouches no more"; inputrules.h StepB): held 0.7 s it switches the flat screen and the
+// headset's view, as F8 does, for menus the death switch doesn't catch (the round's end, the scoreboard, VU's own), once a hold; a tap throws a
+// grenade (the game's G, issue #40), not on the flat screen. The campaign's B as it was.
 std::atomic<bool> g_viewToggleWanted{false};
 std::atomic<bool> g_reloadTapWanted{false};  // (TapGameReload: together mode's reload by hand, issue #4)
-ULONGLONG g_viewButtonSince = 0;
-bool g_viewButtonTaken = false;
 
 void NoteViewButton(bool down) {
-    if (togetherpolicy::Current() != togetherpolicy::Mode::kTogether)
-        return;
-    const ULONGLONG now = GetTickCount64();
-    if (!down) {
-        g_viewButtonSince = 0;
-        g_viewButtonTaken = false;
-        return;
-    }
-    if (!g_viewButtonSince)
-        g_viewButtonSince = now;
-    if (!g_viewButtonTaken && now - g_viewButtonSince >= 700) {
-        g_viewButtonTaken = true;
+    const inputrules::BOut b = inputrules::StepB(g_bState, down, GetTickCount64(), togetherpolicy::Current() == togetherpolicy::Mode::kTogether,
+                                                 config::Get().mode == config::Mode::Theater);
+    if (b.view)
         g_viewToggleWanted.store(true, std::memory_order_relaxed);
-    }
+    if (b.grenade)
+        g_grenadeTapWanted = true;
 }
 
 bool FireButton(const Mapping& m, bool rightDown, float leftPull, float rightPull) {
@@ -4088,6 +4090,18 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
             s_tapUntil = 0;
             if (!g_xHeld)
                 PressR(false);
+        }
+        // Together mode: B tapped throws a grenade (NoteViewButton, issue #40): the game's own throw, its key the player's (keybind.h), let go
+        // kGrenadeTapMs later (or by ReleaseAll with everything else).
+        if (std::exchange(g_grenadeTapWanted, false) && !g_grenadeUntil) {
+            const Sender who("B tapped");
+            SendKey(kScanG, true);
+            g_grenadeUntil = nowTap + inputrules::kGrenadeTapMs;
+            Log("Input: B tapped: a grenade thrown (the game's grenade key)");
+        }
+        if (g_grenadeUntil && nowTap >= g_grenadeUntil) {
+            g_grenadeUntil = 0;
+            SendKey(kScanG, false);
         }
     }
 
