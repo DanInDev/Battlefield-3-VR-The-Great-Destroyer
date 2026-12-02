@@ -21,6 +21,7 @@ tried here: a soldier of the lab's own (`bfvr.grenade bot`, made as `VR_Stand` i
 
 What this does **not** show: that a grenade can't be made with a player on the server (or without `-headless`). The seven ways may work
 there.
+
 ## The M67's data (read on the server, `bfvr.grenade find`)
 
 ```
