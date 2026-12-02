@@ -1117,6 +1117,7 @@ void Check11() {
     viewturn::Level level;
     volatile float sink = 0;
     constexpr int kTurns = 2000000;
+    const double refBefore = loadscale::Reference();  // (the limit against the PC's speed of the moment, #52)
     QueryPerformanceCounter(&a);
     for (int n = 0; n < kTurns; ++n) {
         float m[16];
@@ -1139,8 +1140,9 @@ void Check11() {
     QueryPerformanceCounter(&b);
     const double withBody =
         static_cast<double>(b.QuadPart - a.QuadPart) * 1e6 / static_cast<double>(frequency.QuadPart) / kTurns;
-    Report("11", "the time a scripted camera's turn takes", us < 1.0 && withBody < 1.0,
-           "%.3f us a turn, %.3f with its first-person camera turned along (< 1)", us, withBody);
+    const double slower = loadscale::Slower(refBefore, loadscale::Reference());
+    Report("11", "the time a scripted camera's turn takes", us < 1.0 * slower && withBody < 1.0 * slower,
+           "%.3f us a turn, %.3f with its first-person camera turned along (< 1 x %.2f)", us, withBody, slower);
 }
 
 // ---- Made level frame after frame ----
