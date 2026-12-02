@@ -142,4 +142,6 @@ opened in this folder.
   foreground (the owner's own game) and Windows refuses `SetForegroundWindow` from a background process. "Owner idle" counts
   only mouse and keyboard, so a gamepad player reads as away. Don't force the focus over the owner's program: the VU client's
   soldier pick needs a click, so bench checks wait (the client closed meanwhile so it doesn't load the GPU). Asked, the owner allowed taking the focus for that one run (2026-12-02): ask again each time.
+- `small` is a Windows macro (`#define small char`, rpcndr.h through d3d11.h): a variable named `small` gave "type 'char' unexpected" (#59,
+  2026-12-02). Like `near`/`far`, don't use it as a name in anything that may include windows.h or d3d11.h.
 - PowerShell 5.1's `Set-Content -Encoding utf8` writes a BOM: a commit message file made so starts the subject with one. Write it from the Bash tool (`printf ... > file`) or with the Write tool.
