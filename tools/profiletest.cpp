@@ -30,6 +30,7 @@
 #include <limits>
 #include <utility>
 
+#include "loadscale.h"
 #include "../src/gunbody.h"
 #include "../src/gunprofile.h"
 
@@ -585,6 +586,7 @@ void CheckP8() {
     QueryPerformanceFrequency(&frequency);
     constexpr int kMakes = 1000000, kRuns = 5;
     double best = 1e9, worst = 0.0;
+    const double refBefore = loadscale::Reference();  // (the limit against the PC's speed of the moment, #52)
     for (int run = 0; run < kRuns; ++run) {
         LARGE_INTEGER a, b;
         uint64_t ids = 0;
@@ -603,7 +605,9 @@ void CheckP8() {
         best = ms < best ? ms : best;
         worst = ms > worst ? ms : worst;
     }
-    Report("p8", "a million Makes", best < 50.0, "%.1f ms at best of %d runs (< 50; the worst %.1f): %.0f ns a Make", best, kRuns, worst, best * 1e6 / kMakes);
+    const double slower = loadscale::Slower(refBefore, loadscale::Reference());
+    Report("p8", "a million Makes", best < 50.0 * slower, "%.1f ms at best of %d runs (< 50 x %.2f; the worst %.1f): %.0f ns a Make", best, kRuns, slower, worst,
+           best * 1e6 / kMakes);
 }
 
 // ---- 9. A change of gun ----

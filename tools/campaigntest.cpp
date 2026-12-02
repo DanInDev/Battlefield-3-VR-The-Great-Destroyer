@@ -37,6 +37,7 @@
 #include <vector>
 
 #include "../injector/cmdline.h"
+#include "loadscale.h"
 #include "../src/campaign.h"
 #include "../src/xrpick.h"
 
@@ -595,6 +596,7 @@ void RowTime() {
     while (line.size() < 30000)
         line += L"abcdefghij";
     line += L" -webMode SP -requestState State_ResumeCampaign";
+    const double refBefore = loadscale::Reference();  // (the limit against the PC's speed of the moment, #52)
     const auto t0 = std::chrono::steady_clock::now();
     int campaigns = 0;
     for (int i = 0; i < 100; ++i)
@@ -605,8 +607,9 @@ void RowTime() {
     for (int i = 0; i < 1000; ++i)
         campaigns += campaign::Judge(CampaignLine().c_str()).verdict == campaign::Verdict::kCampaign;
     const double us = std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - t1).count() / 1000.0;
-    Report("6", "the time", campaigns == 1100 && j.verdict == campaign::Verdict::kCampaign && ms < 1.0, "%.3f ms for 30000 characters, %.2f us for the campaign's line",
-           ms, us);
+    const double slower = loadscale::Slower(refBefore, loadscale::Reference());
+    Report("6", "the time", campaigns == 1100 && j.verdict == campaign::Verdict::kCampaign && ms < 1.0 * slower,
+           "%.3f ms for 30000 characters (< 1 x %.2f), %.2f us for the campaign's line", ms, slower, us);
 }
 
 // ---- 7: the mod's sounds after an update in place ----

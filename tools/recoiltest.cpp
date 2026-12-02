@@ -83,6 +83,7 @@
 #include <limits>
 #include <new>
 
+#include "loadscale.h"
 #include "../src/recoil.h"
 #if __has_include("../src/recoilguns.h")
 #include "../src/recoilguns.h"
@@ -1986,6 +1987,7 @@ void Check27() {
     double best = 1e9;
     float sink = 0;
     const long allocations = g_allocations;
+    const double refBefore = loadscale::Reference();  // (the limit against the PC's speed of the moment, #52)
     for (int batch = 0; batch < 20; ++batch) {
         QueryPerformanceCounter(&a);
         for (int i = 0; i < 200; ++i) {
@@ -2008,8 +2010,9 @@ void Check27() {
         ordinary = std::fmin(ordinary, static_cast<double>(b.QuadPart - a.QuadPart) / static_cast<double>(freq.QuadPart) / 200.0);
     }
     const bool none = g_allocations == allocations;
-    Check("27", best * 1e6 < 20.0 && none, "a Step at dt 0.25 with 3 rounds", "%.2f us (20); a 72 fps frame with a round %.2f us; %s%s", best * 1e6,
-          ordinary * 1e6, none ? "no allocation" : "ALLOCATES", std::isfinite(sink) ? "" : " (not finite)");
+    const double slower = loadscale::Slower(refBefore, loadscale::Reference());
+    Check("27", best * 1e6 < 20.0 * slower && none, "a Step at dt 0.25 with 3 rounds", "%.2f us (20 x %.2f); a 72 fps frame with a round %.2f us; %s%s",
+          best * 1e6, slower, ordinary * 1e6, none ? "no allocation" : "ALLOCATES", std::isfinite(sink) ? "" : " (not finite)");
 }
 
 }  // namespace

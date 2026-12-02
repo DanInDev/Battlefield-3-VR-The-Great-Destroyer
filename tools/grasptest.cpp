@@ -147,6 +147,7 @@
 #include <string>
 #include <vector>
 
+#include "loadscale.h"
 #include "../src/ammozone.h"
 #include "../src/ejectkey.h"
 #include "../src/freeplaces.h"
@@ -2656,6 +2657,7 @@ void Row26(Run& run) {
         s = MirrorState(s);
     constexpr int kUpdates = 100000;
     float sum = 0.0f;
+    const double refBefore = loadscale::Reference();  // (the limit against the PC's speed of the moment, #52)
     const auto a = std::chrono::steady_clock::now();
     for (int i = 0; i < kUpdates; ++i) {
         const grasp::Result r = grasp::Update(frames[i % frames.size()], s);
@@ -2665,8 +2667,9 @@ void Row26(Run& run) {
     static volatile float sink;
     sink = sum;
     const double ms = std::chrono::duration<double, std::milli>(b - a).count();
-    Check("26", "1e5 updates under 50 ms (test 1's frames over and over)", ms < 50.0, "%.2f ms, %.3f us an update", ms,
-          ms * 1000.0 / kUpdates);
+    const double slower = loadscale::Slower(refBefore, loadscale::Reference());
+    Check("26", "1e5 updates under 50 ms (test 1's frames over and over; the limit against the PC's speed of the moment)", ms < 50.0 * slower,
+          "%.2f ms, %.3f us an update (50 x %.2f)", ms, ms * 1000.0 / kUpdates, slower);
 }
 
 // ---- 27-32: tests 4-9 on their real places ----

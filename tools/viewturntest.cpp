@@ -110,6 +110,7 @@
 #include <limits>
 #include <random>
 
+#include "loadscale.h"
 #include "../src/viewturn.h"
 
 namespace {
@@ -1116,6 +1117,7 @@ void Check11() {
     viewturn::Level level;
     volatile float sink = 0;
     constexpr int kTurns = 2000000;
+    const double refBefore = loadscale::Reference();  // (the limit against the PC's speed of the moment, #52)
     QueryPerformanceCounter(&a);
     for (int n = 0; n < kTurns; ++n) {
         float m[16];
@@ -1138,8 +1140,9 @@ void Check11() {
     QueryPerformanceCounter(&b);
     const double withBody =
         static_cast<double>(b.QuadPart - a.QuadPart) * 1e6 / static_cast<double>(frequency.QuadPart) / kTurns;
-    Report("11", "the time a scripted camera's turn takes", us < 1.0 && withBody < 1.0,
-           "%.3f us a turn, %.3f with its first-person camera turned along (< 1)", us, withBody);
+    const double slower = loadscale::Slower(refBefore, loadscale::Reference());
+    Report("11", "the time a scripted camera's turn takes", us < 1.0 * slower && withBody < 1.0 * slower,
+           "%.3f us a turn, %.3f with its first-person camera turned along (< 1 x %.2f)", us, withBody, slower);
 }
 
 // ---- Made level frame after frame ----
@@ -2627,6 +2630,7 @@ void Check16() {
         const float wide = static_cast<float>(1.0 / std::tan(Rad(100) / 2)),
                     game = static_cast<float>(1.0 / std::tan(Rad(49.5) / 2));
         float from = 0.0f;
+        const double refBefore = loadscale::Reference();  // (the limits against the PC's speed of the moment, #52)
         const double body = time([&](int i) {
             float f[kUploadFloats];
             std::memcpy(f, bodies[i], sizeof(f));
@@ -2648,10 +2652,11 @@ void Check16() {
                 viewturn::WidenViewProjection(w, wide, game, from);
             sink = sink + w[3];
         });
-        Report("16e", "the time the body lock takes an upload", body < 2.0 && notView < 2.0 && world < 2.0,
+        const double slower = loadscale::Slower(refBefore, loadscale::Reference());
+        Report("16e", "the time the body lock takes an upload", body < 2.0 * slower && notView < 2.0 * slower && world < 2.0 * slower,
                "%.3f us a body view read, turned and widened, %.3f a 352-byte upload that isn't per-view constants, "
-               "%.3f a world view-projection (< 2)",
-               body, notView, world);
+               "%.3f a world view-projection (< 2 x %.2f)",
+               body, notView, world, slower);
     }
 }
 

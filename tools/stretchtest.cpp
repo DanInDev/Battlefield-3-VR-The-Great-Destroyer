@@ -30,6 +30,7 @@
 #include <limits>
 #include <random>
 
+#include "loadscale.h"
 #include "../src/armik.h"
 #include "../src/handpose.h"
 #include "../src/heldtest.h"
@@ -762,15 +763,18 @@ void RowTime() {
         }
         return best;
     };
+    const double refBefore = loadscale::Reference();  // (the limits against the PC's speed of the moment, #52)
     const double table = time([&](int k) { sink = sink + stretch::CheckTable(nullptr, t).score + static_cast<float>(k & 1); });
     const double palette = time([&](int k) { sink = sink + stretch::CheckTable(place, t).score + static_cast<float>(k & 1); });
     const double right = time([&](int k) { sink = sink + stretch::CheckRight(place, r).score + static_cast<float>(k & 1); });
     const double one = time([&](int k) { sink = sink + stretch::CheckPlace(place).score + static_cast<float>(k & 1); });
     // A frame's worth as hands.cpp has it in a busy frame: about 12 tables and 12 places.
     const double frame = 12.0 * (table + one);
-    Report("s9", "the time: each check microseconds a call, a busy frame's under 0.1 ms", table < 10.0 && palette < 12.0 && right < 15.0 && one < 1.0 && frame < 100.0,
-           "a table %.2f us, composed with its place %.2f, the right glove's %.2f, a place %.3f; a busy frame's (12 of each) %.1f us", table, palette, right, one,
-           frame);
+    const double x = loadscale::Slower(refBefore, loadscale::Reference());
+    Report("s9", "the time: each check microseconds a call, a busy frame's under 0.1 ms",
+           table < 10.0 * x && palette < 12.0 * x && right < 15.0 * x && one < 1.0 * x && frame < 100.0 * x,
+           "a table %.2f us, composed with its place %.2f, the right glove's %.2f, a place %.3f; a busy frame's (12 of each) %.1f us (the limits x %.2f)", table,
+           palette, right, one, frame, x);
 }
 
 }  // namespace

@@ -45,6 +45,8 @@
 //      7, the bridge M249's) the ACOG's, as the M416's ACOG, its magnifying off too; every other row's as before; irons the gun's own
 //  18  unload: every kick taken out back, bit for bit
 //  19  no log line the self-test would take for a failure
+// The clock recoilrun reads is the test's own, moved only where the test waits, and each recoil.txt it writes has a time of its own: the verdicts
+// never hang on how fast the PC runs the test (#52).
 // Usage: recoilruntest
 
 #include <windows.h>
@@ -70,9 +72,29 @@ static DWORD FakeModuleFileName(HMODULE, LPWSTR out, DWORD size) {
     wcsncpy_s(out, size, path.c_str(), _TRUNCATE);
     return static_cast<DWORD>(wcslen(out));
 }
+// The clock recoilrun reads (QueryPerformanceCounter, GetTickCount64), the test's own: it moves only when the test waits (Advance), never by how long
+// the test took to run. With the real clock, the time between two of a string's frames went into its gap (Step: the longer of the frame's own and the
+// clock's), and on a loaded PC (four gates at once) a stall split a string and 21e counted 3 verdicts where it wants them otherwise (#52).
+static LONGLONG g_testMicros = 1000000000LL;
+static BOOL WINAPI FakeQpc(LARGE_INTEGER* at) {
+    at->QuadPart = g_testMicros;
+    return TRUE;
+}
+static BOOL WINAPI FakeQpf(LARGE_INTEGER* frequency) {
+    frequency->QuadPart = 1000000;
+    return TRUE;
+}
+static ULONGLONG WINAPI FakeTickCount() { return static_cast<ULONGLONG>(g_testMicros / 1000); }
+static void Advance(DWORD ms) { g_testMicros += static_cast<LONGLONG>(ms) * 1000; }
 #define GetAsyncKeyState FakeKeyState
 #define GetModuleFileNameW FakeModuleFileName
+#define QueryPerformanceCounter FakeQpc
+#define QueryPerformanceFrequency FakeQpf
+#define GetTickCount64 FakeTickCount
 #include "../src/recoilrun.cpp"
+#undef GetTickCount64
+#undef QueryPerformanceFrequency
+#undef QueryPerformanceCounter
 #undef GetModuleFileNameW
 #undef GetAsyncKeyState
 
@@ -246,7 +268,7 @@ bool Logged(const char* part, size_t from = 0) {
 }
 std::wstring g_file;
 void WriteRecoilTxt(const char* text) {
-    Sleep(320);  // (Read looks every 300 ms)
+    Advance(320);  // (Read looks every 300 ms)
     if (!text) {
         DeleteFileW(g_file.c_str());
     } else {
@@ -254,6 +276,16 @@ void WriteRecoilTxt(const char* text) {
         if (_wfopen_s(&f, g_file.c_str(), L"w") == 0 && f) {
             std::fputs(text, f);
             std::fclose(f);
+        }
+        // (Read tells a new file by its last-write time, which moves with the system clock's tick (~15.6 ms): two writes within one look alike.
+        // The real 320 ms the test once slept hid that; on the test's own clock each write gets a time of its own, a second on from the last.)
+        static ULONGLONG s_written = 133000000000000000ULL;
+        s_written += 10000000ULL;
+        FILETIME stamp{static_cast<DWORD>(s_written), static_cast<DWORD>(s_written >> 32)};
+        if (HANDLE h = CreateFileW(g_file.c_str(), FILE_WRITE_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0, nullptr);
+            h != INVALID_HANDLE_VALUE) {
+            SetFileTime(h, nullptr, nullptr, &stamp);
+            CloseHandle(h);
         }
     }
     recoilrun::Read();
@@ -444,7 +476,7 @@ int main() {
     Expect(quiet.pitch < 0.5f, "5b a drop with a count written: no shot");
     Frames(in, 30);
     g_key = 0;
-    Sleep(350);
+    Advance(350);
     m416.SetCount(26);
     const recoil::Output noButton = Frames(in, 4);
     Expect(noButton.pitch < 0.5f, "5c a drop with the button up for 0.35 s: no shot");
@@ -476,7 +508,7 @@ int main() {
     g_key = 0;
 
     std::printf("-- 6. Watch: no Step for a second of pictures: put back; one picture held up a second isn't one; Step again: out again\n");
-    Sleep(1100);
+    Advance(1100);
     recoilrun::Watch();
     Expect(RowsAre(m416.sway, 0.0f, 0.0f, 0.0f), "6a0 one picture held up for a second (a hitch, a film's burst written): the kick stays out");
     for (int i = 0; i < 30; ++i)
@@ -587,7 +619,7 @@ int main() {
     const recoil::Output m320Kick = Frames(in, 5);
     Expect(m320Kick.active && m320Kick.pitch > 2.0f, "11b its round: the 40 mm's kick (over 2 degrees)", "%.2f degrees", m320Kick.pitch);
     Frames(in, 80);
-    Sleep(700);  // (its numbers step the kick for 0.6 s by the clock)
+    Advance(700);  // (its numbers step the kick for 0.6 s by the clock)
     Frames(in, 2);
     // The launcher's slot holding a gun whose sway isn't the 40 mm's.
     const FakeSway pistolOriginal = pistol.sway;
@@ -607,7 +639,7 @@ int main() {
     WriteRecoilTxt("test auto 5\n");
     for (int i = 0; i < 60; ++i) {
         recoilrun::Step(in);
-        Sleep(5);
+        Advance(5);
     }
     Expect(Logged("Recoil: test auto 5 at 750 a minute", mark), "12a the test's line");
     WriteRecoilTxt(nullptr);
@@ -790,7 +822,7 @@ int main() {
         Expect(round.active && round.pitch > 0.5f && rightBuzz, "20c its round (slot 1's count down): kicked, buzzed in the trigger's hand",
                "%.2f degrees, %zu buzzes", round.pitch, g_buzzSides.size());
         Frames(held, 90);
-        Sleep(60);  // (a launcher's late pulse goes by the clock: any due is sent before the next look)
+        Advance(60);  // (a launcher's late pulse goes by the clock: any due is sent before the next look)
         Frames(held, 2);
         g_buzzSides.clear();
         m416.SetCount(m416.Count() - 1);
@@ -804,7 +836,7 @@ int main() {
         Frames(held, 60);
         an94.SetCount(25);
         Frames(held, 2);
-        Sleep(1050);
+        Advance(1050);
         from = g_log.size();
         Frames(held, 2);
         Expect(Logged("rounds in the last second (the AN-94, two hands", from) && Logged("; its rounds counted in slot 1", from),
@@ -817,7 +849,7 @@ int main() {
         Frames(aerial, 4);
         stinger.SetCount(2);
         Frames(aerial, 2);
-        Sleep(60);
+        Advance(60);
         Frames(aerial, 2);
         g_buzzSides.clear();
         stinger.SetCount(1);

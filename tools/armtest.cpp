@@ -69,6 +69,7 @@
 #include <string>
 #include <vector>
 
+#include "loadscale.h"
 #include "../src/armik.h"
 #include "../src/barehold.h"
 #include "armtest_old.inc"
@@ -470,6 +471,7 @@ void Cost(const Pose& s, const armik::Params& p) {
     armik::Result r;
     volatile float sink = 0;
     constexpr int kSolves = 200000;
+    const double refBefore = loadscale::Reference();  // (the limit against the PC's speed of the moment, #52)
     QueryPerformanceCounter(&a);
     for (int n = 0; n < kSolves; ++n) {
         h[3] = -0.5f + (n % 100) * 0.002f;
@@ -478,7 +480,8 @@ void Cost(const Pose& s, const armik::Params& p) {
     }
     QueryPerformanceCounter(&b);
     const double us = static_cast<double>(b.QuadPart - a.QuadPart) * 1e6 / static_cast<double>(frequency.QuadPart) / kSolves;
-    Report("7", "the time a solve takes", us < 5.0, "%.3f us a solve (< 5)", us);
+    const double slower = loadscale::Slower(refBefore, loadscale::Reference());
+    Report("7", "the time a solve takes", us < 5.0 * slower, "%.3f us a solve (< 5 x %.2f, the PC's speed of the moment)", us, slower);
 }
 
 // ---- 8: the stand-in's left hand (input.cpp: under the handguard, palm up, from the stand-in's

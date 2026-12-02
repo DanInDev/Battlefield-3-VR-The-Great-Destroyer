@@ -108,6 +108,7 @@
 #include <utility>
 #include <vector>
 
+#include "loadscale.h"
 #include "../src/holster.h"
 #include "../src/pickrules.h"
 #include "../src/pouch.h"
@@ -2814,13 +2815,15 @@ void Broken() {
     Result r;
     After a;
     const int n = 200000;
+    const double refBefore = loadscale::Reference();  // (the limit against the PC's speed of the moment, #52)
     const auto start = std::chrono::steady_clock::now();
     for (int k = 0; k < n; ++k) {
         Update(t.set, f, st, r);
         Settle(t.set, f, a, st, r);
     }
     const double us = std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - start).count() / n;
-    Report("N2", "a frame's Update and Settle in well under a microsecond or two", us < 5.0, "%.3f us a frame", us);
+    const double slower = loadscale::Slower(refBefore, loadscale::Reference());
+    Report("N2", "a frame's Update and Settle in well under a microsecond or two", us < 5.0 * slower, "%.3f us a frame (< 5 x %.2f)", us, slower);
 }
 
 }  // namespace
