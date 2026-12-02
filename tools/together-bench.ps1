@@ -9,7 +9,7 @@
 #   tools\together-bench.ps1 click <fx> <fy> ...  clicks at fractions of the client window (the menus: customize, weapons, gadgets)
 #   tools\together-bench.ps1 wheel <fx> <fy> <n>  the mouse wheel there, n notches (+ up, - down): a menu's list scrolled
 #   tools\together-bench.ps1 key <key> ...        the game's keys pressed in the client window, by scan code, 1.5 s apart: 1-9 the weapon slots
-#                                                 (2 the sidearm, 3 and 4 the gadgets), letters (G grenade, F knife, Q spot, E use), Tab, Space
+#                                                 (2 the sidearm, 3 and 4 the gadgets), E use, F knife, G grenade, Q spot, R reload, Tab, Space
 #   tools\together-bench.ps1 set '<line>' ...     weapon.txt lines, each replacing the line with the same first word ('-word' removes it)
 #   tools\together-bench.ps1 depth '<line>' ...   the same for depth3d.txt
 #   tools\together-bench.ps1 lines                weapon.txt and depth3d.txt as they are
@@ -127,14 +127,16 @@ function Invoke-Wheel([double]$FX, [double]$FY, [int]$Notches) {
 }
 
 # One of the game's keys pressed in the client window (issue #44: the sidearm, the gadgets, from the monitor): down 80 ms, up, by its scan
-# code as well as its key code, as the game reads its keyboard. Only digits, letters, Tab and Space: nothing that leaves the game (Escape,
-# Alt, the Windows key) or types into another window.
+# code alone (KEYEVENTF_SCANCODE: the key code is ignored), as the game reads its keyboard. Only the keys the bench needs, BF3's defaults: the
+# slots 1-9, E use, F knife, G grenade, Q spot, R reload, Tab the scoreboard, Space jump. Nothing that leaves the game (Escape, Alt, the
+# Windows key) and no letter that opens the chat (J, K) or types elsewhere.
 function Invoke-Key([string]$Key) {
 	$vk = switch -regex ($Key) {
-		'^[0-9A-Za-z]$' { [int][char]$Key.ToUpperInvariant() }
+		'^[1-9]$' { [int][char]$Key }
+		'^(?i)[efgqr]$' { [int][char]$Key.ToUpperInvariant() }
 		'^(?i)tab$' { 0x09 }
 		'^(?i)space$' { 0x20 }
-		default { throw "Not a key the bench presses: '$Key' (0-9, A-Z, Tab, Space)" }
+		default { throw "Not a key the bench presses: '$Key' (1-9, E, F, G, Q, R, Tab, Space)" }
 	}
 	if (-not (Test-OwnerAway)) { throw "Refused: the owner used the mouse or keyboard $([math]::Round([Bench]::IdleMs() / 1000)) s ago." }
 	$client = Get-Client
@@ -252,7 +254,7 @@ switch ($Action) {
 	}
 	'key' {
 		# key <key> [<key> ...]: the game's keys, 1.5 s apart (a weapon switch's animation has time to play)
-		if (-not $Rest) { throw 'Usage: together-bench.ps1 key <key> [<key> ...] (0-9, A-Z, Tab, Space)' }
+		if (-not $Rest) { throw 'Usage: together-bench.ps1 key <key> [<key> ...] (1-9, E, F, G, Q, R, Tab, Space)' }
 		for ($i = 0; $i -lt $Rest.Count; $i++) {
 			Invoke-Key $Rest[$i]
 			"pressed $($Rest[$i])"
