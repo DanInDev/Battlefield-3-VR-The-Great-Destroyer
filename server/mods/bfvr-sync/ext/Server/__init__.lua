@@ -172,8 +172,9 @@ Events:Subscribe('Player:Authenticated', function(player)
 end)
 
 -- ---- The reload by hand (issue #10): the server sets the gun's rounds as the VR player's hands do it ----
--- out: the magazine's rounds back to the spare ones, the chambered one stays. in: a fresh magazine, filled as the game's own reload
--- fills it (capacity with a round chambered, one less from empty: measured on the M16A4, 31 and 30), no more. reload (X held): the
+-- out: the magazine's rounds back to the spare ones, the chambered one stays (an open bolt's gun keeps none, openBolts). in: a fresh
+-- magazine, filled as the game's own reload fills it (capacity with a round chambered, one less from empty: measured on the M16A4, 31
+-- and 30; an open bolt's whole box either way), no more. reload (X held): the
 -- same after the gun's own reload time. An 'in' sooner than ammo.minSwap after that gun's 'out' waits till then.
 -- The pouch (ammo.pouch): a VR player's spare rounds are kept here, not in the gun, while they send poses. With none in the gun the game
 -- never starts its own reload when the magazine runs dry (it did at once, 2026-12-01), so an empty gun stays empty till the hand
@@ -190,7 +191,8 @@ end
 
 -- The guns with an open bolt (issue #37): nothing chambered, so a box holds its whole count and an empty gun fills to it (100, not 99);
 -- a box taken out leaves no round behind. The same guns as the VR mod's pickrules::kOpenBolts (m249, pkp), by blueprint name; held
--- together by tools/openbolttest.cpp. The M240B stays closed (99 from empty), the owner's call in the campaign (src/pickrules.h).
+-- together by tools/openbolttest.cpp. The M240B stays closed (a round short of its box from empty), the owner's call in the campaign
+-- (src/pickrules.h).
 local openBolts = { 'Weapons/M249/M249', 'Weapons/Pecheneg/Pecheneg' }
 
 local function openBolt(weapon)
@@ -202,17 +204,19 @@ local function openBolt(weapon)
 	return false
 end
 
--- The most rounds seen in each gun, by its instance (stepPouches, 4 times a second): a gun comes full, so this is its box even when an
--- attachment makes it bigger than its data says (the Extended Mag: 200 in the M249 and the M240B where the data says 100, the bench of
--- 2026-12-02).
+-- The most rounds seen in each of a living player's two guns (by player, then the gun's instance; stepPouches, 4 times a second, rebuilt
+-- each step as the pouches are, so a gun no longer carried, a dead soldier or a player gone leaves nothing behind): a gun comes full, so this
+-- is its box even when an attachment makes it bigger than its data says (the Extended Mag: 200 in the M249 where the data says 100, the
+-- bench of 2026-12-02).
 ammo.mostSeen = {}
 
-local function capacityOf(weapon)
+local function capacityOf(weapon, player)
 	local ok, capacity = pcall(function()
 		return firingData(weapon).ammo.magazineCapacity
 	end)
 	if ok and type(capacity) == 'number' and capacity > 0 then
-		local seen = ammo.mostSeen[weapon.instanceId]
+		local mine = player ~= nil and ammo.mostSeen[player.id] or nil
+		local seen = mine ~= nil and mine[weapon.instanceId] or nil
 		return (seen ~= nil and seen > capacity) and seen or capacity
 	end
 	return nil, ok and ('capacity ' .. tostring(capacity)) or tostring(capacity)
@@ -279,7 +283,7 @@ local function magazine(player, kind)
 		ammo.last = player.name .. ': no gun in hand'
 		return
 	end
-	local capacity, why = capacityOf(weapon)
+	local capacity, why = capacityOf(weapon, player)
 	if capacity == nil then
 		return tap(player, weapon.name .. ': ' .. why)
 	end
@@ -337,22 +341,23 @@ end)
 -- The pouches, 4 times a second: a VR player's magazine guns (the first two slots, magazines of 2 rounds or more) keep their spare rounds
 -- here; anyone else's go back into their guns.
 local function stepPouches()
-	local keep = {}
+	local keep, seenKeep = {}, {}
 	for _, player in pairs(PlayerManager:GetPlayers()) do
 		local soldier = player.soldier
 		local old = ammo.pouches[player.id]
+		local oldSeen = ammo.mostSeen[player.id]
 		if soldier ~= nil and soldier.isAlive and soldier.weaponsComponent ~= nil then
-			local mine = {}
+			local mine, seenMine = {}, {}
 			local vr = ammo.on and ammo.pouch and isVr(player)
 			for slot = 1, 2 do
 				local weapon = soldier.weaponsComponent.weapons[slot]
 				if weapon ~= nil then
 					local p = old ~= nil and old[weapon.instanceId] or nil
-					local seen = ammo.mostSeen[weapon.instanceId]
-					if seen == nil or weapon.primaryAmmo > seen then
-						ammo.mostSeen[weapon.instanceId] = weapon.primaryAmmo
-					end
-					local capacity = capacityOf(weapon)
+					local seen = oldSeen ~= nil and oldSeen[weapon.instanceId] or nil
+					seenMine[weapon.instanceId] = (seen ~= nil and seen > weapon.primaryAmmo) and seen or weapon.primaryAmmo
+					seenKeep[player.id] = seenMine
+					ammo.mostSeen[player.id] = seenMine
+					local capacity = capacityOf(weapon, player)
 					if vr and capacity ~= nil and capacity >= 2 then
 						if p == nil then
 							p = { rounds = 0, cap = weapon.secondaryAmmo }
@@ -373,6 +378,7 @@ local function stepPouches()
 		end
 	end
 	ammo.pouches = keep
+	ammo.mostSeen = seenKeep
 	-- Each VR player told their gun in hand's spare rounds (the pouch, or the gun's own count) and its magazine's size when either
 	-- changes: the VR mod's belly gives a magazine only while there are rounds for one (it can't read the server's counts itself).
 	for _, player in pairs(PlayerManager:GetPlayers()) do
@@ -381,7 +387,7 @@ local function stepPouches()
 			local spare, capacity = -1, -1
 			if weapon ~= nil then
 				spare = spareOf(player, weapon)
-				capacity = capacityOf(weapon) or -1
+				capacity = capacityOf(weapon, player) or -1
 			end
 			local told = ammo.told[player.id]
 			if told == nil or told.spare ~= spare or told.capacity ~= capacity then
@@ -581,7 +587,7 @@ RCON:RegisterCommand('bfvr.sync', RemoteCommandFlag.RequiresLogin, function(comm
 		if weapon == nil then
 			return { 'OK', player.name .. ': no gun in hand; last=' .. ammo.last }
 		end
-		local capacity, why = capacityOf(weapon)
+		local capacity, why = capacityOf(weapon, player)
 		local p = pouchOf(player, weapon)
 		return { 'OK', string.format('%s: %s %d/%d holds %s pouch=%s vr=%s reload=%.1f/%.1f s; last=%s', player.name, weapon.name,
 			weapon.primaryAmmo, weapon.secondaryAmmo, capacity and tostring(capacity) or ('? ' .. tostring(why)),

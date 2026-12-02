@@ -44,6 +44,7 @@ Logs for a report: `bf3vr.log` and `injector-together.log` in the together folde
 | 18 | After playing | `rcon bfvr.sync stats`: which pose limits clamped (head, hands, angles) and the largest values: for tuning | #14 |
 | 19 | Your wrists for the others | With `mirror me`: hold the gun normally for a few seconds, then cant it and turn your left hand off the gun: the stand-in's gun cants with yours, its left hand turns as yours | #18 |
 | 14 | Frame rate | Outdoors with bots (true per-eye views cost about twice Depth 3D's): note whether it stutters | #15 |
+| 22 | A belt gun's box | As US Support (the M249, its 200-round belt): fire a few, take the box out (the gun must not fire: no round stays), put a box in: the count on screen 200. Empty it, X held: 200 again after the reload time | #37 |
 
 **Next session (owner, 2026-12-01): the test bench first** (#16), so these can be seen and fixed without the headset: both eyes on
 the monitor (`depth3d.txt save N`, eye_both.bmp), a mirrored stand-in with a fake pose, headless frames. Then #11, #14, #15, #12, #13.
