@@ -217,7 +217,8 @@ add_executable(loosetest tools/loosetest.cpp src/loose.cpp)
 target_compile_definitions(loosetest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 
 # Hosting a gun that lies (src/hostrules.h, src/gunhost.cpp): the pure rules, and the graphics part on a software graphics card (WARP): a lying gun's
-# draws kept as the mod draws them, then drawn after another gun's in each pass, the same pixels as the game's own, every state put back.
+# draws kept as the mod draws them, then drawn after another gun's in each pass, the same pixels as the game's own, every state put back; hosted at a place on
+# the body (#61: hostrules::BodyRoom, BodyInDraw, from bodyzones' places) in both eyes where the test's own vectors put it.
 add_executable(hosttest tools/hosttest.cpp src/gunhost.cpp src/loose.cpp)
 target_compile_definitions(hosttest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 target_link_libraries(hosttest PRIVATE d3d11 d3dcompiler)
