@@ -28,14 +28,15 @@ struct Code {
     size_t size;
     uint8_t bytes[16];
     const char* what;
+    bool measure;  // the together mode's reading rests on it (the block's place, its use and size, its emptying); the rest is the hooks' and the keeper's
 };
 constexpr Code kCode[] = {
     {0x00696CD0, 16, {0x80, 0x3D, 0x2D, 0x6C, 0x35, 0x02, 0x00, 0x56, 0x8B, 0xF1, 0xC6, 0x46, 0x4F, 0x00, 0x74, 0x07}, "the shader system's end of frame"},
-    {0x00696CFF, 14, {0x8B, 0x4E, 0x60, 0xE8, 0xA9, 0xD0, 0xE6, 0xFF, 0x8D, 0x8E, 0xE0, 0x00, 0x00, 0x00}, "its emptying of the block at +60h, then the frame's lock let go"},
-    {0x00503DB0, 8, {0xC7, 0x41, 0x10, 0x00, 0x00, 0x00, 0x00, 0xC3}, "the block's emptying (its use at +10h)"},
-    {0x0050F060, 16, {0x8B, 0x51, 0x08, 0x8B, 0x44, 0x24, 0x08, 0x8D, 0x44, 0x02, 0xFF, 0x4A, 0xF7, 0xD2, 0x23, 0xC2}, "a request of the block (its alignment at +8)"},
-    {0x0050F070, 16, {0x56, 0x8B, 0xD0, 0x8D, 0x71, 0x10, 0xF0, 0x0F, 0xC1, 0x16, 0x03, 0xC2, 0x5E, 0x3B, 0x41, 0x04}, "a request of the block (its use at +10h, its size at +4)"},
-    {0x0050F080, 12, {0x76, 0x05, 0x33, 0xC0, 0xC2, 0x08, 0x00, 0x8B, 0x01, 0x03, 0xC2, 0xC2}, "a request of the block (null past its end, its start at +0)"},
+    {0x00696CFF, 14, {0x8B, 0x4E, 0x60, 0xE8, 0xA9, 0xD0, 0xE6, 0xFF, 0x8D, 0x8E, 0xE0, 0x00, 0x00, 0x00}, "its emptying of the block at +60h, then the frame's lock let go", true},
+    {0x00503DB0, 8, {0xC7, 0x41, 0x10, 0x00, 0x00, 0x00, 0x00, 0xC3}, "the block's emptying (its use at +10h)", true},
+    {0x0050F060, 16, {0x8B, 0x51, 0x08, 0x8B, 0x44, 0x24, 0x08, 0x8D, 0x44, 0x02, 0xFF, 0x4A, 0xF7, 0xD2, 0x23, 0xC2}, "a request of the block (its alignment at +8)", true},
+    {0x0050F070, 16, {0x56, 0x8B, 0xD0, 0x8D, 0x71, 0x10, 0xF0, 0x0F, 0xC1, 0x16, 0x03, 0xC2, 0x5E, 0x3B, 0x41, 0x04}, "a request of the block (its use at +10h, its size at +4)", true},
+    {0x0050F080, 12, {0x76, 0x05, 0x33, 0xC0, 0xC2, 0x08, 0x00, 0x8B, 0x01, 0x03, 0xC2, 0xC2}, "a request of the block (null past its end, its start at +0)", true},
     {0x00503D90, 16, {0x66, 0x83, 0x79, 0x0C, 0x00, 0x74, 0x0B, 0x8B, 0x01, 0x8B, 0x49, 0x14, 0x50, 0xE8, 0xEE, 0x44}, "the block's buffer given back (owned at +0Ch, its allocator at +14h)"},
     {0x00418290, 16, {0x8B, 0x51, 0x04, 0xF6, 0xC2, 0x02, 0x75, 0x45, 0x8B, 0x44, 0x24, 0x04, 0x85, 0xC0, 0x74, 0x3D}, "the allocators' free"},
     {0x0069AE80, 16, {0x51, 0x56, 0x8B, 0xF1, 0x8B, 0x46, 0x5C, 0x85, 0xC0, 0x0F, 0x84, 0xC9, 0x00, 0x00, 0x00, 0x3B}, "the taking of waiting settings"},
@@ -43,7 +44,7 @@ constexpr Code kCode[] = {
     {0x006A6120, 11, {0x8B, 0x50, 0x64, 0x8B, 0xCE, 0xC6, 0x46, 0x4E, 0x01, 0xFF, 0xD2}, "the frame's start taking the waiting settings"},
     {0x00FB97B0, 8, {0x8B, 0x06, 0x8B, 0x50, 0x18, 0x57, 0xFF, 0xD2}, "the dispatch's first call: the wait for the frame before's render"},
     {0x00FAE300, 16, {0x80, 0xB9, 0x5C, 0x0E, 0x00, 0x00, 0x00, 0x74, 0x27, 0x56, 0x8D, 0xB1, 0x60, 0x0E, 0x00, 0x00}, "that wait"},
-    {0x00FB99F8, 13, {0x8B, 0x0D, 0x90, 0x6C, 0x35, 0x02, 0x8B, 0x11, 0x8B, 0x42, 0x1C, 0xFF, 0xD0}, "the dispatch starting the shader system's frame"},
+    {0x00FB99F8, 13, {0x8B, 0x0D, 0x90, 0x6C, 0x35, 0x02, 0x8B, 0x11, 0x8B, 0x42, 0x1C, 0xFF, 0xD0}, "the dispatch starting the shader system's frame (the holder's address)", true},
     {0x00FB9D34, 12, {0x8D, 0x4C, 0x24, 0x2C, 0x51, 0x8B, 0xCF, 0xE8, 0x50, 0x06, 0xA3, 0xFF}, "the render job made to run after the draw lists' jobs"},
     {0x00FB5B8C, 16, {0x8B, 0x0D, 0x90, 0x6C, 0x35, 0x02, 0x8B, 0x01, 0x8B, 0x50, 0x20, 0xFF, 0xD2, 0x8B, 0x0D, 0x90}, "the render's end, through the shader system's holder"},
     {0x00FB5B9C, 15, {0x6C, 0x35, 0x02, 0x8B, 0x01, 0x8B, 0x40, 0x28, 0x8D, 0x54, 0x24, 0x74, 0x52, 0xFF, 0xD0}, "the render's call of the frame's end (the table's +28h)"},
@@ -58,6 +59,8 @@ SettingsFn g_settings = nullptr;
 
 Meter g_meter;
 Keeper g_keeper;
+Sampler g_sampler;                           // together mode: the block's use read, nothing hooked
+bool g_together = false;                     // the together mode's reading is under way
 uint32_t g_wantedMb = 0;                     // the size asked for, once hooked
 std::atomic<bool> g_layout{false};           // the game's code is as read: the block may be read
 std::atomic<bool> g_stopped{false};          // a fault in the mod's own work at a frame's end: nothing more is done there, nothing measured
@@ -194,23 +197,75 @@ void __fastcall SettingsHook(uint8_t* self, void* edx) {
     g_settings(self, edx);
 }
 
-const Code* NotAsRead() {
+// "measureOnly": only the pieces the together mode's reading rests on (VU hooks the allocator's free, and may others the hooks would need).
+const Code* NotAsRead(bool measureOnly = false) {
     for (const Code& code : kCode) {
+        if (measureOnly && !code.measure)
+            continue;
         uint8_t now[16];
         if (!camera::SafeRead(code.at, now, code.size) || std::memcmp(now, code.bytes, code.size) != 0)
             return &code;
     }
+    if (measureOnly)
+        return nullptr;
     static constexpr Code kSlot = {kEndFrameSlot, 4, {}, "the shader system's table (+28h)"};
     uint32_t slot = 0;
     return camera::SafeRead(kEndFrameSlot, &slot, sizeof(slot)) && slot == kEndFrameAt ? nullptr : &kSlot;
 }
 
+// The block's use and size as they stand, read with guards; false when there's no shader system or block.
+bool ReadBlock(uint32_t* used, uint32_t* size) {
+    uint32_t system = 0, at = 0;
+    Block block{};
+    if (!camera::SafeRead(kHolder, &system, sizeof(system)) || !system || !camera::SafeRead(system + kBlock, &at, sizeof(at)) || !at || !camera::SafeRead(at, &block, sizeof(block)))
+        return false;
+    *used = block.used;
+    *size = block.size;
+    return true;
+}
+
+// One reading of the together mode's thread (the test calls it by itself).
+void SampleOnce() {
+    uint32_t used = 0, size = 0;
+    if (ReadBlock(&used, &size) && size)
+        g_sampler.Read(used, size, g_meter);
+}
+
+DWORD WINAPI SampleThread(LPVOID) {
+    for (;;) {
+        SampleOnce();
+        Sleep(1);
+    }
+}
+
+bool StartSampling() {
+    HANDLE t = CreateThread(nullptr, 0, SampleThread, nullptr, 0, nullptr);
+    if (!t)
+        return false;
+    CloseHandle(t);
+    return true;
+}
+bool (*g_startSampling)() = StartSampling;  // (the test's starts none, and reads by SampleOnce)
+
 void Install() {
     if (g_settled || g_tries++ % 16)
         return;
     if (!togetherpolicy::On(togetherpolicy::Feature::kFrameMemory)) {
-        g_settled = true;  // VU hooks the allocator's free this reads (0x00418290): the frame's memory stays the game's own size
-        Log("Frame memory: left as the game has it in together mode (VU hooks the allocator this works with)");
+        // VU hooks the allocator's free the keeper works with (0x00418290): nothing hooked, the block left the size VU leaves it. Only its use is read, so that the scope's view is held back
+        // from a crowded frame here too.
+        if (const Code* odd = NotAsRead(true)) {
+            if (g_tries > 16 * 135 && !std::exchange(g_saidOdd, true))
+                Log("Frame memory: the game's code isn't as it was read (%s, at %08X): in together mode nothing hooked and nothing measured", odd->what, static_cast<unsigned>(odd->at));
+            return;
+        }
+        g_settled = true;
+        g_layout.store(true, std::memory_order_release);
+        if (!g_startSampling()) {
+            Log("Frame memory: together mode: nothing hooked (VU hooks the allocator this works with), and no thread to read the block's use: nothing measured");
+            return;
+        }
+        g_together = true;
+        Log("Frame memory: together mode: nothing hooked (VU hooks the allocator this works with); the block's use read about once a millisecond, the scope's view held back on it");
         return;
     }
     // (The game's code is decrypted as it starts: looked at again every 16 frames till it's there. Another version of the game: never.)
@@ -257,13 +312,21 @@ void Install() {
 void OnFrame() {
     Install();
     const ULONGLONG now = GetTickCount64();
-    if (now - g_lastLine < 1000)
+    // (Together mode: every 5 seconds, with how often the block was read and how many frames that told apart: a frame's peak is only as good as the readings.)
+    const ULONGLONG every = g_together ? 5000 : 1000;
+    if (now - g_lastLine < every)
         return;
+    const ULONGLONG span = now - g_lastLine;
     g_lastLine = now;
     const Meter::Second s = g_meter.TakeSecond();
+    const uint32_t readings = g_together ? g_sampler.TakeReadings() : 0;
     if (!s.frames)
         return;
-    Log("Frame memory: peak %.1f of %.0f MB (the scope's view %.1f)", Mb(s.peak), Mb(s.size), Mb(s.scope));
+    if (g_together)
+        Log("Frame memory (together): %.1f of %.0f MB at the most over %u frames (the scope's view %.1f; read %u times a second, nothing hooked)", Mb(s.peak), Mb(s.size), s.frames, Mb(s.scope),
+            span < 100000 ? static_cast<unsigned>(readings * 1000ull / span) : 0u);
+    else
+        Log("Frame memory: peak %.1f of %.0f MB (the scope's view %.1f)", Mb(s.peak), Mb(s.size), Mb(s.scope));
     if (s.over)
         Log("Frame memory: warning: %u frames asked for more than the whole block (%.1f of %.0f MB at the most): requests were refused, and the game looks at none of what comes back", s.over,
             Mb(s.peak), Mb(s.size));

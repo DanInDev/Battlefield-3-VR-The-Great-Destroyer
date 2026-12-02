@@ -29,14 +29,15 @@ nobody has seen it.
 3. **The server mod's ammo model covers magazine guns in slots 0 and 1 only.** `out`/`in`/`reload` and the pouch work for
    them (*headset*: an emptied gun stayed empty; *bench*: "31 loaded, 217 spare, a magazine holds 31"). Shells one by one,
    belts, launchers and the M320 have no message of their own. *read*.
-4. **Two engine pieces are unverified in multiplayer.** The frame memory stays at the game's 16 MB, unmeasured, because VU
-   hooks the same allocator (`framemem.cpp:211`). The scope view's guard then always says there is room (`framemem.cpp:285`),
-   and this is the setup that once crashed the campaign. The weapon camera pointer `[aim] game_camera` (`1F8AADC`+0x60)
-   is still the campaign's and is not overridden in together mode (`config.cpp:131`). **It resolves under VU** (#32, bench
-   2026-12-02): the static object at 0238AB40 holds the player's camera, the same place and way as the render camera
-   (`[bf3.exe+1F84D78]+50`, a heap object), 0.00 m and 0.0 degrees apart in the menus and in a round; once, at a death, it
-   held no camera transform for a moment. Whether the look-angle search finds the angles against it needs the headset (it
-   runs only in the headset's frame loop). *bench*.
+4. **Two engine pieces were unverified in multiplayer.** The frame memory stays at the game's 16 MB, because VU hooks the same
+   allocator (`framemem.cpp:211`). **Measured now** (#31, bench 2026-12-02): nothing hooked, a thread reads the block's use
+   about 510 times a second; with bots a frame took 3-5 MB of the 16 (both eyes, no headset), the scope's view 0.4-0.5 MB (its
+   dispatch as the level starts), and the scope view's guard answers from those frames (held back past 85 percent). The weapon
+   camera pointer `[aim] game_camera` (`1F8AADC`+0x60) is still the campaign's and is not overridden in together mode
+   (`config.cpp:131`). **It resolves under VU** (#32, bench 2026-12-02): the static object at 0238AB40 holds the player's
+   camera, the same place and way as the render camera (`[bf3.exe+1F84D78]+50`, a heap object), 0.00 m and 0.0 degrees apart in
+   the menus and in a round; once, at a death, it held no camera transform for a moment. Whether the look-angle search finds the
+   angles against it needs the headset (it runs only in the headset's frame loop). *bench*.
 5. **Multiplayer's own actions have no control.** No grenade throw (the action is unbound), no gadgets beyond the slot keys,
    no melee or knife takedown, no spot (Q), no scoreboard, no vehicle seat switch. The keys are BF3's defaults: VU's
    settings file has no bindings (*bench*: "the game's settings file has no key bindings"). *read*.
@@ -88,7 +89,7 @@ means it doesn't run in together mode. **Unknown** is decided by one live check.
 | Render camera | **Differs, works** | The engine's view block `[bf3.exe+1F84D78]+50` (*bench*: ~140 camera writes a second) |
 | First-person FOV | **Differs, works** | `[together] first_person_fov` 55 against the world's 48.5 (*bench*: "matched at 55.0 degrees") |
 | True per-eye views | **Unknown** | Same mechanism; the first headset test ran in the Depth 3D fallback (#14) |
-| Frame memory | **Off: a crash risk** | 16 MB, unmeasured, no net for two eyes plus the scope view with bots (cause 4) |
+| Frame memory | **Measured, guarded** | 16 MB, read only (#31): 3-5 MB a frame with bots, the scope's view 0.4-0.5 MB; the scope's view held back past 85 percent |
 | Scope picture in the glass | **Same** for the 8 known optics on a recognised gun; **off** otherwise | *bench*: "Scope view: hooked", its second renderer made. Known: PSO-1, PKS-07, PK-A, PK-AS, Kobra, EoTech, rifle scope (fixed at 6.84x), ACOG |
 | RDS, Holo, M145, IRNV, 12x, ballistic optics | **Off** | Not in the table: no lens; on the M416 they float where the game holds its gun |
 | Suppressor, bipod, laser, light | **Same** on a held gun, **floats** on the M416 | Rigid parts ride along by their bone (`skin.cpp:10236`) |
@@ -129,7 +130,7 @@ With the bench up (`tools\together-bench.ps1 start`), these need no headset, bec
 | Slots unread (cause 1) | `log "the soldier's slots" 5` | No "Ammo: the soldier's slots: ..." line confirms it |
 | Orange removal in MP | `set 'orangemarkers 1'` vs `0`, `shot` with a spotted bot | Spotting visible or not |
 
-The frame memory's headroom can't be read with the current build: it needs a read-only probe of the frame block (cause 4).
+The frame memory's headroom is read in together mode (#31): `Frame memory (together): N of 16 MB at the most over F frames` every 5 s.
 
 ## The loadout map (#28)
 
@@ -145,6 +146,6 @@ UMP-45, AKS-74u, M4A1, M249, PKP, M240B, MK11), and so do the ACOG, EoTech, Kobr
    guns are then placed needs the headset (its controllers turn the hands on): HEADSET-CHECKS 20.
 2. Cause 1: read the slots from the client soldier's weapons component. Start from `bf3-vr\bf3-vr`'s
    `re/notes/soldier.md` and verify it live. This brings back holsters, the kick, the buzz and the per-gun mechanisms.
-3. Cause 4: a read-only frame-memory probe, then a scope view held back when it's tight; `[aim] game_camera` checked under VU (done: it resolves, #32).
+3. Cause 4: a read-only frame-memory probe, then a scope view held back when it's tight (done, #31); `[aim] game_camera` checked under VU (done: it resolves, #32).
 4. Cause 2 if the meshes differ: the learner into the DLL (it exists, `gunlearn.cpp`, tested by `learntest`), RU arms rows.
 5. Cause 3 and 5: shell, belt and launcher messages in the server mod; grenade, gadgets, melee, spot and scoreboard on the controllers.
