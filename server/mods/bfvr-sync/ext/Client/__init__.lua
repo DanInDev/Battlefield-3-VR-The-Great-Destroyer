@@ -446,6 +446,38 @@ Events:Subscribe('Engine:Update', function(deltaTime)
 	end
 end)
 
+-- The soldier's slots for the VR mod (issue #30): which slot is in the hands and each of the ten slots' blueprint name, an empty one for an
+-- empty slot, told on 127.0.0.1 when any changes (GET /gun/slots/<current>/<name 0>|...|<name 9>, or /gun/slots/none with no soldier).
+-- The VR mod can't read them on a server (the campaign's way goes through its own server soldier); this client's soldier has them. Names
+-- are blueprint names ("Weapons/M16A4/M16A4"): no '|', no space (src/gunslots.h refuses a line with either).
+local slots = { said = nil, told = 0 }
+
+local function ownSlots()
+	local me = PlayerManager:GetLocalPlayer()
+	if me == nil or me.soldier == nil or not me.soldier.isAlive or me.soldier.weaponsComponent == nil then
+		return 'none'
+	end
+	local component = me.soldier.weaponsComponent
+	local names = {}
+	for slot = 1, 10 do
+		local weapon = component.weapons[slot]
+		local name = weapon ~= nil and weapon.name or ''
+		names[slot] = (string.gsub(name, '[|%s]', '_'))
+	end
+	return string.format('%d/%s', component.currentWeaponSlot, table.concat(names, '|'))
+end
+
+Events:Subscribe('Engine:Update', function(deltaTime)
+	local ok, text = pcall(ownSlots)
+	if not ok then
+		text = 'none'
+	end
+	if text ~= slots.said then
+		slots.said, slots.told = text, slots.told + 1
+		Net:GetHTTPAsync((string.gsub(config.url, '/pose$', '/gun/slots/' .. text)), function(response) end)
+	end
+end)
+
 
 -- 'set scan on': the report lists every soldier-like entity this client has, and whose soldier each is (issue #2: the customize
 -- screen's preview soldier is one that no player owns).

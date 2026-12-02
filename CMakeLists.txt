@@ -726,6 +726,10 @@ target_compile_definitions(togethertest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNI
 # The pose line for the server mod (src/posewire.h): the body frame along the gun, the hands from the eyes, the head's turn.
 add_executable(posewiretest tools/posewiretest.cpp)
 
+# The soldier's slots as the client Lua tells them (src/gunslots.h, issue #30: GET /gun/slots/<current>/<names>): the bench's US Assault, "none",
+# fewer names, a name too long cut, broken lines refused, the request line's end.
+add_executable(gunslotstest tools/gunslotstest.cpp)
+
 # The menu pointer (src/menupointer.h, issue #1): the right controller's ray onto theater mode's flat screen.
 add_executable(menupointertest tools/menupointertest.cpp)
 
