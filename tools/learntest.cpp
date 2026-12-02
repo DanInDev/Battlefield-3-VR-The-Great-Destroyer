@@ -1622,9 +1622,11 @@ void WiringChecks() {
     CheckF(off, "l14 weapon.txt \"learnguns\": off unless a line says so, set from each read");
     const size_t from = skin.find("void LearnDraw(ID3D11DeviceContext* ctx, const DrawKey& key) {"), to = skin.find("\n}\n", from);
     const std::string body = from != std::string::npos && to != std::string::npos ? skin.substr(from, to - from) : "";
-    const bool rules = body.find("FindArmDraw(key)") != std::string::npos && body.find("WeaponPass(key) < kWeaponPassCount") != std::string::npos &&
-                       body.find("if (!gunlearn::TestBody()) {") != std::string::npos && body.find("frame - held <= 2") != std::string::npos &&
-                       body.find("frame - rifle <= 2") != std::string::npos && body.find("ref & kFirstPersonStencil") != std::string::npos &&
+    // (Known guns by their draws' keys, FpBatchKind, not by the hands' frames: on the bench, no hands active, g_heldFrame is never set and the M249 was
+    // learned as new, 2026-12-02.)
+    const bool rules = body.find("const char kind = FpBatchKind(key);") != std::string::npos && body.find("const bool known = kind == 'G' || kind == 'W';") != std::string::npos &&
+                       body.find("if (const uint32_t test = gunlearn::TestBody()) {") != std::string::npos && body.find("frame - knownAt <= 2") != std::string::npos &&
+                       body.find("g_heldFrame") == std::string::npos && body.find("ref & kFirstPersonStencil") != std::string::npos &&
                        body.find("PlayersOwn(t_upload.bytes)") != std::string::npos && body.find("BoundSlot(ctx, t_upload.resource) < 0") != std::string::npos &&
                        body.find("t_upload.bytes.size() != kGloveUploadSize") != std::string::npos && body.find("lock") == std::string::npos;
     CheckF(rules, "l14 LearnDraw: the first-person stencil, the player's own palette whole and bound, no arm or M416 draw, no known gun lately (but in the test), no lock");

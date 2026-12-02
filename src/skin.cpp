@@ -11729,14 +11729,35 @@ void OwnTrace(ID3D11DeviceContext* ctx, UINT count, UINT start, INT base) {
 // 32) with the player's own palette, the whole upload, bound for this very draw; no arm draw, no part of the M416 and none of its passes; and while no
 // gun the mod knows was drawn in the last 2 frames (with "learnguns test", the known gun is the one to learn, so not then). On the drawing thread, no
 // lock of this file's held (the learner's mutex comes after g_handsMutex, never before).
+// (A gun the mod knows is told by its draws' keys here, as fpbatchlog tags them (FpBatchKind 'G', 'W'), not by the hands' own frames: without hands
+// active, the bench, g_heldFrame is never set, and the learner took the M249 for a gun never seen, 2026-12-02.)
+std::atomic<uint32_t> g_learnKnownFrame{0};
+std::atomic<bool> g_learnKnownSeen{false};
+// The test gun's depth pass ("learnguns test <count>"): its row's, by count and start.
+bool LearnTestDepth(const DrawKey& key, uint32_t test) {
+    for (const HeldKind& held : kHeldKinds)
+        if (held.bodyIndices == test && held.depthIndices && key.indexCount == held.depthIndices &&
+            key.startIndex == (held.depthStart ? held.depthStart : held.depthIndices))
+            return true;
+    return false;
+}
 void LearnDraw(ID3D11DeviceContext* ctx, const DrawKey& key) {
-    if (FindArmDraw(key) || WeaponPass(key) < kWeaponPassCount || barestate::KindOf(key.indexCount, key.startIndex, key.baseVertex) != barestate::kNone)
-        return;
     const uint32_t frame = g_frameSerial.load(std::memory_order_relaxed);
-    if (!gunlearn::TestBody()) {
-        const uint32_t held = g_heldFrame.load(std::memory_order_relaxed), rifle = g_rifleBodyFrame.load(std::memory_order_relaxed);
-        if ((g_heldAt.load(std::memory_order_relaxed) && frame - held <= 2) || (g_rifleBodySeen.load(std::memory_order_relaxed) && frame - rifle <= 2))
-            return;
+    const char kind = FpBatchKind(key);
+    const bool known = kind == 'G' || kind == 'W';
+    if (known) {
+        g_learnKnownFrame.store(frame, std::memory_order_relaxed);
+        g_learnKnownSeen.store(true, std::memory_order_relaxed);
+    }
+    if (const uint32_t test = gunlearn::TestBody()) {
+        if ((kind && !known) || (known && key.indexCount != test && !(kind == 'G' && LearnTestDepth(key, test))))
+            return;  // (the test: the known gun of that count, its colour and depth passes, learned as new; no other known draw)
+    } else {
+        if (kind)
+            return;  // (a known gun, its parts, the arms, the launcher)
+        const uint32_t knownAt = g_learnKnownFrame.load(std::memory_order_relaxed);
+        if (g_learnKnownSeen.load(std::memory_order_relaxed) && (knownAt >= frame || frame - knownAt <= 2))
+            return;  // (a known gun drawn lately: what else is drawn is its parts)
     }
     ID3D11DepthStencilState* state = nullptr;
     UINT ref = 0;
