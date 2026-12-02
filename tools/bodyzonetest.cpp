@@ -7,9 +7,10 @@
 //   2  the sling and the hip 30 cm apart: a reach within 8 cm of either always gets that one
 //   3  the grip: a press in a zone draws, a grip carried in does not; the zone is reported while the hand is there; no head, no zones
 //   4  the body's yaw: a head turned 0.5 rad leaves the zones, 1.0 rad turns the body to 0.4 and the zones with it; the centres reported
-//   5  the neck: looking down 70 degrees drops the eyes ~11 cm, the levelled eyes stay where they were, and the hip zone with them
-//   6  the body's size: a 1.60 m and a 1.95 m player (every place in proportion; a hand at the reference body's hip misses on the small one);
-//      chest depth and hip drop set by hand move only their places
+//   5  the neck: looking down 70 degrees drops the eyes 12.5 cm by this neck model, the levelled eyes stay where they were, and the hip zone with them
+//   6  the body's size: a 1.60 m and a 1.95 m player (every place and its radius in proportion; the mouth, the cheek and the face outside the
+//      shoulders' zones at both, where BF4-VR's fixed radii took the mouth below 1.62 m; a hand at the reference body's hip misses on the small
+//      one); chest depth and hip drop set by hand move only their places
 //   7  left-handed: every place mirrored
 //   8  the off hand: the gadgets only, and only while it is free; never the sling, the knife or the grenade place
 //   9  the grenade's place on the right chest: turned with the body, clear of the knife and the shoulders
@@ -238,12 +239,28 @@ void Size() {
               "%s: each place's own centre draws its item", name);
         const V3 grenade = bodyzones::BodyPoint(head, 0.0f, bodyzones::kGrenade, false, size);
         Check(Close(grenade.y, s * bodyzones::kGrenade.y) && Close(grenade.x, s * bodyzones::kGrenade.x), "%s: the grenade's place in proportion", name);
+        Check(Close(r.radii[Index(Item::Gadget1)], 0.31f * s) && Close(r.radii[Index(Item::Primary)], 0.14f * s),
+              "%s: the radii in proportion (gadget 1 %.3f m, the sling %.3f m)", name, r.radii[Index(Item::Gadget1)], r.radii[Index(Item::Primary)]);
+        // The mouth, the cheek (aiming) and the face, as the reference body has them and in proportion to this one: never a gadget (BF4-VR's
+        // fixed 31 cm took the mouth inside below 1.62 m: 0.307 m from gadget 1's centre at 1.60 m).
+        const V3 faces[] = {{0.0f, -0.08f, -0.08f}, {0.08f, -0.12f, -0.12f}, {0.0f, 0.0f, -0.15f}};
+        bool clear = true;
+        float nearest = 1e9f;
+        for (const V3& p : faces)
+            for (const float k : {1.0f, s}) {
+                const V3 at{p.x * k, p.y * k, p.z * k};
+                clear &= DrawAt(z, f, at) == Item::None;
+                nearest = std::fmin(nearest, std::fmin(Gap(at, r.centres[Index(Item::Gadget1)]) - r.radii[Index(Item::Gadget1)],
+                                                       Gap(at, r.centres[Index(Item::Gadget2)]) - r.radii[Index(Item::Gadget2)]));
+            }
+        Check(clear && nearest > 0.0f, "%s: the mouth, the cheek and the face draw no gadget (the nearest %.1f cm outside a shoulder's zone)", name,
+              nearest * 100.0f);
     }
     bodyzones::Zones z;
     bodyzones::Frame f = Base();
     f.size = small;
     Check(DrawAt(z, f, {0.22f, -0.75f - 0.10f, 0.0f}) == Item::None, "1.60 m: 10 cm under the reference body's hip is below this player's: nothing");
-    const bodyzones::Size custom = bodyzones::SizeFor({0.0f, 0.0f, 0.15f, 0.85f});
+    const bodyzones::Size custom = bodyzones::SizeFor({0.0f, 0.15f, 0.85f});
     bodyzones::Zones c;
     f.size = custom;
     f.gunHand = {5.0f, 5.0f, 5.0f};
@@ -252,7 +269,7 @@ void Size() {
     Check(Close(moved.centres[Index(Item::Knife)].z, 1.5f * -0.10f) && Close(moved.centres[Index(Item::Knife)].y, -0.27f),
           "a chest set to 0.15 m: the knife 50 %% further forward, as high");
     Check(Close(moved.centres[Index(Item::Gadget1)].y, 0.05f) && Close(moved.centres[Index(Item::Gadget1)].z, 0.15f), "  the shoulders as they were");
-    const bodyzones::Size wild = bodyzones::SizeFor({3.0f, 0.0f, 9.0f, -1.0f});
+    const bodyzones::Size wild = bodyzones::SizeFor({3.0f, 9.0f, -1.0f});
     Check(Close(wild.scale, 1.0f) && Close(wild.chestDepth, bodyzones::kReferenceChestDepth) && Close(wild.hipDrop, bodyzones::kReferenceHipDrop),
           "a height or a measure out of reason: the reference body");
 }

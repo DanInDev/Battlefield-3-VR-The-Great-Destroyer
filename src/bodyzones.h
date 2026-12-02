@@ -11,7 +11,10 @@
 //   the right hip      the secondary; the sling and the hip 30 cm apart, 14 cm each, the nearer centre wins (BF4-VR #57)
 //   the left chest     the knife, high, a cross draw with the gun hand
 //   over the shoulders gadget 1 (the gun side) and gadget 2 (the off side), 31 cm round (BF4-VR #71, the owner: "barely worked" at 15 cm), either
-//                      hand while it's free; the cheek (aiming) and the mouth stay outside
+//                      hand while it's free; the cheek (aiming) and the mouth stay outside, at every height (below)
+// One change from BF4-VR: the zones' radii scale with the player's height as their centres do. BF4-VR scales only the centres, and its own note
+// says "below about 1.62 m the mouth is inside" the shoulders' zones: a 1.60 m player's grip at the mouth or the cheek drew a gadget there
+// (#56's verifier). In proportion, every height keeps the reference body's margins (bodyzonetest 6).
 //   the right chest    the grenades: the off hand's pouch (reaches across), no holster (#54, #60)
 // The campaign's own holsters (holster.h: the primary on the right shoulder, the secondary on the left ...) are the original's and stay as they are.
 //
@@ -39,13 +42,12 @@ inline constexpr float kHipZoneLine = -0.6f;
 
 struct SizeSettings {
     float height = 0.0f;      // metres; 0: the reference body
-    float shoulderDrop = 0.0f;  // kept for BF4-VR's settings; no place here uses it
-    float chestDepth = 0.0f;  // metres; 0: from the height
+    float chestDepth = 0.0f;  // metres; 0: from the height (BF4-VR's shoulder drop is left out: no place here uses it)
     float hipDrop = 0.0f;     // metres; 0: from the height
 };
 
 struct Size {
-    float scale = 1.0f;  // the height against the reference: widths, heights, the shoulders
+    float scale = 1.0f;  // the height against the reference: widths, heights, the shoulders, the zones' radii
     float chestDepth = kReferenceChestDepth;
     float hipDrop = kReferenceHipDrop;
 };
@@ -199,18 +201,19 @@ public:
         for (int i = 0; i < kZones; ++i) {
             const Zone& zone = config_.zones[i];
             const V3 at = BodyPoint(f.head, bodyYaw_, zone.offset, f.leftHanded, f.size);
+            const float radius = zone.radius * f.size.scale;  // in proportion, as the centres (the header: the mouth at 1.60 m)
             r.centres[i] = at;
-            r.radii[i] = zone.radius;
+            r.radii[i] = radius;
             if (gun) {
                 const float d = Distance(f.gunHand, at);
-                if (d < zone.radius && d < best) {
+                if (d < radius && d < best) {
                     best = d;
                     r.zone = zone.item;
                 }
             }
             if (off && zone.offHand) {
                 const float d = Distance(f.offHand, at);
-                if (d < zone.radius && d < offBest) {
+                if (d < radius && d < offBest) {
                     offBest = d;
                     r.offZone = zone.item;
                 }
