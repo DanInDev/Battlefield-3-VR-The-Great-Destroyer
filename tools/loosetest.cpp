@@ -1590,6 +1590,7 @@ int main() {
             float latest = 0.0f, deepest = 1e9f;
             double micros = 0.0;
             long long moving = 0;
+            const double refBefore = loadscale::Reference();  // (the limit against the PC's speed of the moment, #52)
             for (int n = 0; n < 200; ++n) {
                 loose::Clear();
                 g_ground = Ground{};
@@ -1630,10 +1631,11 @@ int main() {
             }
             g_noise = noiseWas;
             const double each = moving ? micros / static_cast<double>(moving) : 0.0;
-            CheckF(standing == 0 && late == 0 && deepest > -0.002f && each < 40.0,
+            const double slower = loadscale::Slower(refBefore, loadscale::Reference());
+            CheckF(standing == 0 && late == 0 && deepest > -0.002f && each < 40.0 * slower,
                    "g2 ... thrown 200 ways: %d left standing on its bottom, %d not at rest within 4 s (the latest %.2f s), the deepest hull point %.2f mm in; %.1f us a "
-                   "frame while it moves",
-                   standing, late, latest, -deepest * 1000.0f, each);
+                   "frame while it moves (< 40 x %.2f)",
+                   standing, late, latest, -deepest * 1000.0f, each, slower);
         }
 
         // g3: lying 120 s, looked away (four times a magazine's time): never gone; a magazine let go of beside it goes at its time. Sliding down a 60
