@@ -25,7 +25,9 @@ if ($Status) {
 
 # One gate at a time on this PC, whichever checkout or copy it runs in (issue #52): the tests' timing checks have wide margins (m320test 20 takes
 # 1.55 us a frame against its 20), but four gates at once (the run's verifiers each run one) made it 21.5 us, and recoilruntest 21e failed alongside.
-# A second gate waits for the first (said once); a gate killed midway leaves its lock abandoned, which the next one simply takes.
+# A second gate waits for the first (said once). The lock is let go at every way out (Exit-Gate): run in an open PowerShell window (CLAUDE.md's loop)
+# the process stays, and a lock kept till it ends held every later gate for its 30 minutes (the review of #52). A gate killed midway leaves the lock
+# abandoned, which the next one simply takes.
 $gateLock = New-Object System.Threading.Mutex($false, 'Local\bf3vr-gate')
 $haveLock = $false
 try { $haveLock = $gateLock.WaitOne(0) } catch [System.Threading.AbandonedMutexException] { $haveLock = $true }
@@ -34,6 +36,12 @@ if (-not $haveLock) {
 	try { $haveLock = $gateLock.WaitOne([TimeSpan]::FromMinutes(30)) } catch [System.Threading.AbandonedMutexException] { $haveLock = $true }
 	if (-not $haveLock) { Write-Host 'GATE: FAIL (another gate held the PC for 30 minutes)'; exit 1 }
 }
+function Exit-Gate([int]$code) {
+	$gateLock.ReleaseMutex()
+	$gateLock.Dispose()
+	exit $code
+}
+trap { try { $gateLock.ReleaseMutex() } catch {}; break }  # (an error that ends the gate lets it go too)
 
 $failed = New-Object System.Collections.Generic.List[string]
 function Step([string]$name, [scriptblock]$body) {
@@ -75,7 +83,7 @@ $tests = @([regex]::Matches((Get-Content (Join-Path $root 'CMakeLists.txt') -Raw
 	ForEach-Object { $_.Groups[1].Value } | Where-Object { $_ -notin $notTests } | Select-Object -Unique)
 if ($Only) {
 	$unknown = @($Only | Where-Object { $_ -notin $tests })
-	if ($unknown) { Write-Host "GATE: no such test: $($unknown -join ', ')"; exit 1 }
+	if ($unknown) { Write-Host "GATE: no such test: $($unknown -join ', ')"; Exit-Gate 1 }
 	$tests = @($tests | Where-Object { $_ -in $Only })
 }
 $testArgs = @{ buildinfotest = @("build-gate\bf3vr.dll") }
@@ -142,9 +150,9 @@ Step 'PowerShell tools parse' {
 }
 
 $result = if ($failed.Count) { 'fail' } else { 'pass' }
-if ($Only) { "GATE (only $($Only -join ', '), not stamped): $($result.ToUpper())"; exit $failed.Count }
+if ($Only) { "GATE (only $($Only -join ', '), not stamped): $($result.ToUpper())"; Exit-Gate $failed.Count }
 New-Item -ItemType Directory -Force (Split-Path $stampPath) | Out-Null
 [pscustomobject]@{ result = $result; failed = @($failed); state = $state; time = (Get-Date).ToString('s') } |
 	ConvertTo-Json | Set-Content $stampPath -Encoding UTF8
 "GATE: $($result.ToUpper())"
-exit $failed.Count
+Exit-Gate $failed.Count
