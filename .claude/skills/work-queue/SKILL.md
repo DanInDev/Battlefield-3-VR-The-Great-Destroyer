@@ -10,11 +10,15 @@ The rules are in `docs/UNATTENDED.md`; read it first, and `docs/SAFETY.md`. This
 ## Start
 
 1. `tools\agent\run.ps1 start -Note "<what this run is for>"`. If it says BF3 or VU was already running, the owner may
-   be using it: take only issues that need no game or server.
+   be using it: take only issues that need no game or server (`no-game`, minus any that start our server).
 2. `tools\check-env.ps1` (no MISSING line), then `tools\gate.ps1` on `vu/main`. If the gate is red on `vu/main`, stop the
    run and report: nothing may be built on a red base.
 3. `gh issue list --label agent-ready --state open`. Order: `priority:high` first, then lowest number. Arguments to this
    skill (issue numbers) replace that list. `needs-headset` issues are taken only for the part the monitor can show.
+   **No bench** (the owner says so at the start, or the client can't be brought to the front: the owner's own program
+   holds it): take only issues labelled `no-game` (tests, a software graphics card, our server alone), in the same order,
+   each after the issues its Notes name ("After #56"). A `bench` issue is not started then, and not counted as a failed
+   attempt; say in the report which bench issues the `no-game` work has made ready.
 4. Create `night/<yyyy-mm-dd>` from `vu/main` and the report file `docs/runs/<yyyy-mm-dd>.md` on it.
 
 ## Per issue
