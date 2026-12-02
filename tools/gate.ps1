@@ -23,6 +23,18 @@ if ($Status) {
 	exit $(if ($fresh -and $stamp.result -eq 'pass') { 0 } else { 1 })
 }
 
+# One gate at a time on this PC, whichever checkout or copy it runs in (issue #52): the tests' timing checks have wide margins (m320test 20 takes
+# 1.55 us a frame against its 20), but four gates at once (the run's verifiers each run one) made it 21.5 us, and recoilruntest 21e failed alongside.
+# A second gate waits for the first (said once); a gate killed midway leaves its lock abandoned, which the next one simply takes.
+$gateLock = New-Object System.Threading.Mutex($false, 'Local\bf3vr-gate')
+$haveLock = $false
+try { $haveLock = $gateLock.WaitOne(0) } catch [System.Threading.AbandonedMutexException] { $haveLock = $true }
+if (-not $haveLock) {
+	Write-Host 'GATE: another gate is running on this PC: waiting for it (one at a time, so its timing checks have the PC to themselves)'
+	try { $haveLock = $gateLock.WaitOne([TimeSpan]::FromMinutes(30)) } catch [System.Threading.AbandonedMutexException] { $haveLock = $true }
+	if (-not $haveLock) { Write-Host 'GATE: FAIL (another gate held the PC for 30 minutes)'; exit 1 }
+}
+
 $failed = New-Object System.Collections.Generic.List[string]
 function Step([string]$name, [scriptblock]$body) {
 	$started = Get-Date
