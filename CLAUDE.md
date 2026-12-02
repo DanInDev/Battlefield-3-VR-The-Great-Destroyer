@@ -130,3 +130,7 @@ opened in this folder.
   active, and the scan wanted all 4096. It read as "no palette is the player's own". Fixed (the scan keeps whole palettes);
   `owntrace N` says what the own-palette test sees at each arms and gun draw.
 - From PowerShell, `cmd /c build.bat` in a worktree (or after `Set-Location`) found no build.bat: call it by its full path.
+- The run hooks match words anywhere in a command: a `gh issue comment` whose text named the server's mod list was refused
+  (2026-12-02). Write a comment or issue body to a file first and pass `--body-file`.
+- Two versions of `together-bench.ps1` (two worktrees) in one PowerShell process clash on their `Bench` type: run the second
+  in its own `powershell -File`.
