@@ -39,6 +39,7 @@ target_include_directories(minhook PUBLIC ${minhook_SOURCE_DIR}/include)
 add_library(bf3vr SHARED
     src/dllmain.cpp
     src/posebridge.cpp
+    src/togetherdraw.cpp
     src/d3d11_hook.cpp
     src/xr_runtime.cpp
     src/config.cpp
@@ -747,6 +748,9 @@ add_executable(bodyzonetest tools/bodyzonetest.cpp)
 # wrist's the ammo counter; after 0.25 s, hidden 0.3 s after looking away; never while the support hand braces the gun, at the low ready, aiming
 # down the sights, shouldered or in a sprint's swing; mirrored left-handed.
 add_executable(wristglancetest tools/wristglancetest.cpp)
+# Drawing by hand in together mode (src/drawrules.h, issue #57; BF4-VR's weapon_swap): each US kit's places to its slots (#28, #44), the keys 1-4,
+# the game's slot checked at 0.6 s, one retry, "no switch" at 1.2 s; the weapon in hand or on the sling needs no key; the knife's key not known.
+add_executable(drawrulestest tools/drawrulestest.cpp)
 
 # The pose line for the server mod (src/posewire.h): the body frame along the gun, the hands from the eyes, the head's turn.
 add_executable(posewiretest tools/posewiretest.cpp)
