@@ -14,9 +14,10 @@
 --   bfvr.grenade speed [up forward]            the shot's launch speed written (MakeWritable; every M67's): alone, 3 18 put back
 --   bfvr.grenade later <command ...>           the command on the next Engine:Update instead of in the RCON callback (its answer on track)
 --   bfvr.grenade track                         what was said and kept (VU's server keeps no log of print: RCON is the record)
--- Research code: nothing calls it but RCON. Remove or keep as a tool once #54 decides (docs/research/server-grenade.md).
+-- Research code: nothing calls it but RCON (its EntityFactory hook is installed only while a throw of its own is watched). Remove or keep as a tool once #54 decides (docs/research/server-grenade.md).
 -- Reload it by restarting the server: the one crash came on the first command after modList.ReloadExtensions (a guess: the hot reload).
--- With no player joined nothing here makes or finds an entity (docs/research/server-grenade.md): run it with the bench's client joined.
+-- On our server headless with no player joined nothing here made or found an entity (docs/research/server-grenade.md; which of the two
+-- did it isn't known): run it on the bench (a client joined, not headless).
 
 local lab = { shot = nil, projectile = nil, data = nil, path = nil, live = {}, lines = {}, clock = 0, next = 0, made = 0 }
 
@@ -345,6 +346,38 @@ local function bot(args)
 	return { 'spawned at ' .. v3(transform.trans) .. (player.soldier ~= nil and ', alive' or ', no soldier after the spawn') }
 end
 
+-- What the engine makes during the lab's throw: any projectile's data, where, and the made entity followed every 0.1 s. Installed only
+-- while a throw is watched (fire, until 6 s after it) and taken off after: in a real game nothing of the lab's sees the engine's grenades
+-- (the verifier of 8b22daf). lab.watching also guards it, should Uninstall fail.
+lab.watching, lab.hook = false, nil
+local function watch(on)
+	lab.watching = on
+	if on and lab.hook == nil then
+		lab.hook = Hooks:Install('EntityFactory:Create', 1, function(hookCtx, entityData, transform)
+			if not lab.watching then
+				return
+			end
+			local name = entityData.typeInfo.name
+			if not (string.find(name, 'Grenade') or string.find(name, 'Projectile')) then
+				return
+			end
+			local e = hookCtx:Call()
+			lab.made = lab.made + 1
+			note(string.format('factory: %s made %s at %s, forward %s', name, e and e.typeInfo.name or 'nil', v3(transform.trans), v3(transform.forward)))
+			if e ~= nil and e:Is('SpatialEntity') then
+				table.insert(lab.live, { e = e, id = lab.made, t = 0, from = transform.trans })
+			end
+		end)
+	elseif not on and lab.hook ~= nil then
+		local ok = pcall(function()
+			lab.hook:Uninstall()
+		end)
+		if ok then
+			lab.hook = nil
+		end
+	end
+end
+
 -- The throw, as fun-bots makes its bots throw: slot 6 selected (EIASelectWeapon6), then fire held and let go. Driven from Engine:Update.
 lab.script = nil
 local function fire(args)
@@ -354,6 +387,7 @@ local function fire(args)
 	end
 	lab.pitch = math.rad(tonumber(args[2]) or 0)
 	lab.script = { t = 0 }
+	watch(true)
 	return { 'throwing: select 6 now, fire held 1.5 s to 1.8 s, pitch ' .. string.format('%.1f', math.deg(lab.pitch)) .. ' degrees' }
 end
 
@@ -389,25 +423,14 @@ Events:Subscribe('Engine:Update', function(deltaTime)
 	end
 	if s.t > 6 then
 		lab.script = nil
+		watch(false)
 	end
 end)
 
--- What the engine makes during a throw: any projectile's data, where, and the made entity followed every 0.1 s.
-Hooks:Install('EntityFactory:Create', 1, function(hookCtx, entityData, transform)
-	local name = entityData.typeInfo.name
-	if not (string.find(name, 'Grenade') or string.find(name, 'Projectile')) then
-		return
-	end
-	local e = hookCtx:Call()
-	lab.made = lab.made + 1
-	note(string.format('factory: %s made %s at %s, forward %s', name, e and e.typeInfo.name or 'nil', v3(transform.trans), v3(transform.forward)))
-	if e ~= nil and e:Is('SpatialEntity') then
-		table.insert(lab.live, { e = e, id = lab.made, t = 0, from = transform.trans })
-	end
-end)
 
 Events:Subscribe('Level:Destroy', function()
 	lab.live, lab.shot, lab.projectile, lab.data, lab.script, lab.input = {}, nil, nil, nil, nil, nil
+	watch(false)
 end)
 
 -- "bfvr.grenade later <command ...>": the command run on the next Engine:Update instead of in the RCON callback, its answer noted (track).

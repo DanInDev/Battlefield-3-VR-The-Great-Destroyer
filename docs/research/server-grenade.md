@@ -6,19 +6,21 @@ by `server\vu-server.ps1 start -Headless`), with the research commands in `serve
 
 ## Answer
 
-**Not answerable on a server with no player: there, Lua makes no entity and sees none.** On our empty server `EntityManager` answered nil
-for the M67's projectile in seven ways, **and for the control too** (the M67's own explosion entity), whether called in the RCON
-callback or on the next frame; a walk of every entity on the loaded level found none. The level's data is loaded (the M67's is read
-below), its world apparently not. That agrees with what this server did before (docs/TOGETHER.md, "Bots"): fun-bots spawns only once a
-player has joined, and bots spawned by hand on the empty server crashed it.
+**Not answerable on our server as it was run (headless, no player joined): there, Lua made no entity and saw none.** `EntityManager`
+answered nil for the M67's projectile in seven ways, **and for the control too** (the M67's own explosion entity), whether called in the
+RCON callback or on the next frame; a walk of every entity on the loaded level found none. The level's data is loaded (the M67's is read
+below), its world apparently not.
 
-So whether the server can throw a grenade, or steer a player's own throw, needs a player on the server: the bench (a client, which takes
-the focus). Not tried here: a soldier of the lab's own (`bfvr.grenade bot`, made as `VR_Stand` is), the documented crash's road with
-no player joined.
+Two things set this run apart from the bench, and they weren't separated: **no player joined**, and **`-headless`** (`vu-server.ps1 start
+-Headless`; the bench starts the server without it, and VU's docs describe the flag only as "without creating any windows"). The first fits
+what this server did before (docs/TOGETHER.md, "Bots": fun-bots spawns only once a player has joined, and bots spawned by hand on the
+empty server crashed it); `VR_Stand` (CreateSoldier) is made on the bench, which has both a player and no `-headless`.
 
-What this does **not** show: that a grenade can't be made with a player on the server. The seven ways may work there; the cause of the
-nils is the empty world, as far as the control shows.
+So whether the server can throw a grenade, or steer a player's own throw, is for the bench (a client joined, which takes the focus). Not
+tried here: a soldier of the lab's own (`bfvr.grenade bot`, made as `VR_Stand` is), the documented crash's road with no player joined.
 
+What this does **not** show: that a grenade can't be made with a player on the server (or without `-headless`). The seven ways may work
+there.
 ## The M67's data (read on the server, `bfvr.grenade find`)
 
 ```
@@ -68,9 +70,12 @@ repository). It was the first command after `rcon modList.ReloadExtensions` (a h
 command made, Init-ed and pushed in one go; the same make alone on a freshly started server answered nil and the server ran on. **A guess,
 from one crash:** the hot reload. Reloading by restarting the server avoided it every time after.
 
-## Next (needs the bench: a player joined)
+## Next (needs the bench: a player joined, the server without `-headless`)
 
-1. With the client joined (the bench), the control first (`bfvr.grenade later boom`): if the explosion is made, run the seven ways again.
+1. Separate the two first, cheapest first: our server started without `-Headless` and still no player, `bfvr.grenade later boom` and
+   `later spots` (no client needed, but the server then opens a window, which may take the focus: the owner's go first; if entities appear,
+   `-headless` was the cause and the rest can run without the bench). Then with the
+   client joined, the same control: if the explosion is made, run the seven ways again.
 2. The lab's soldier (`bfvr.grenade later bot <x y z> <yaw>` near the player, then `later fire <pitch>`): its throw seen through the
    `EntityFactory:Create` hook (what the engine makes, where, and its path every 0.1 s on `track`); then `later speed <up> <forward>`
    (the shot's launch speed, MakeWritable, every M67's: put back with `later speed`) and the path again.
