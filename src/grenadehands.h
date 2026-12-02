@@ -8,7 +8,8 @@
 // Ported from BF4-VR (..\..\bf4-vr): src/weapon/grenade_hands.* (grenade_hands::update, velocity_ending, release_velocity: the take, the pin
 // with its squeeze grace, the teeth, either hand, the fastest 80 ms velocity of the last 0.15 s), and its tests/reload_test.cpp grenade cases.
 // Changed here: the pin's reach 10 cm (BF4-VR 12; #60 as filed), the take's reach scaled with the player's height as bodyzones' radii are (#56's
-// review), the place from bodyzones.
+// review), the place from bodyzones, and both grips the grenade's for the whole hold (#60's goal: the gun hand's grip belongs to the pin; BF4-VR
+// claimed the pin hand's only within the pin's reach).
 
 #include <cmath>
 
@@ -166,9 +167,11 @@ public:
         r.pinBitten = holding_ && bitten_;
         r.armed = armed_;
         r.hand = holder_;
-        const bool pinBusy = holding_ && (pinHeld_ || pinDistance < config_.reachPin);
-        r.offBusy = gunHolds ? pinBusy : holding_ || offNear;
-        r.gunBusy = gunHolds ? true : pinBusy || (!holding_ && gunNear);
+        // Both grips are the grenade's for the whole hold: the holding hand's, and the pin hand's wherever it is (BF4-VR claimed the pin hand's only
+        // within the pin's reach; here a grip let go of drops the gun (input.cpp: the right grip holds it), and the pin's own motion is "let go of
+        // the gun, close the hand on the way to the ring": the gun must not see that let-go). A hand at the grenade's place claims its grip before.
+        r.offBusy = holding_ || offNear;
+        r.gunBusy = holding_ || gunNear;
         return r;
     }
 

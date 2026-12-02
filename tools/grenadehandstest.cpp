@@ -7,7 +7,8 @@
 //   2  let-go: pin in, back to the chest; pin out and still, dropped at the hand; a hand stopped 0.1 s before the fingers open still throws;
 //      no grenade left, nothing taken; tracking lost, back (never thrown from a stale pose)
 //   3  the pin: a grip far from the grenade (on the gun, 20 cm off) pulls nothing; a squeeze made on the way counts on arriving, one held long
-//      before doesn't; while a grenade is held the gun hand's grip at it belongs to the pin
+//      before doesn't; while a grenade is held the gun hand's grip is the pin's wherever the hand is (#60's goal), never the gun's
+//   (1 and 2 also: the pull exact, 4 cm not, 5.5 cm out; the throw's line, 1.0 m/s dropped, 2.0 m/s thrown)
 //   4  the teeth (BF4-VR's): held at the mouth a moment, yanked away arms it; swept past doesn't
 //   5  either hand: with the gun away the gun hand takes it, the off hand pulls the pin, the gun hand throws; with the gun in hand never
 //   6  the place: bodyzones' grenade place in the room, turned and sized with the player: the left hand there takes, 15 cm off it doesn't
@@ -101,9 +102,12 @@ void TakeAndThrow() {
     g.frame.gunHand = {-0.03f, -0.28f, -0.3f};
     r = g.Step();
     Check(!r.armed, "pulled 2 cm: not yet");
-    g.frame.gunHand = {0.03f, -0.25f, -0.3f};
+    g.frame.gunHand = {-0.01f, -0.28f, -0.3f};
     r = g.Step();
-    Check(r.event == Event::PinPulled && r.armed, "pulled 8 cm away: the pin out");
+    Check(!r.armed, "pulled 4 cm: not yet");
+    g.frame.gunHand = {0.005f, -0.28f, -0.3f};
+    r = g.Step();
+    Check(r.event == Event::PinPulled && r.armed, "pulled 5.5 cm away: the pin out");
     g.frame.gunGrip = false;
     g.Step();
     // Overarm: 0.5 m forward and up in 0.1 s.
@@ -151,6 +155,22 @@ void LetGo() {
     d.frame.offGrip = false;
     r = d.Step();
     Check(r.event == Event::Dropped && Length(r.velocity) < 1.5f, "the pin out, let go still: dropped at the hand");
+
+    // The throw's line, 1.5 m/s: a let-go moving at 1.0 m/s drops, at 2.0 m/s throws (each straight for 0.1 s, so the hand's speed is exact).
+    const float speeds[2] = {1.0f, 2.0f};
+    for (float v : speeds) {
+        Rig s;
+        s.TakeArmed();
+        for (int i = 0; i < 18; ++i)
+            s.Step();  // (0.2 s still: the carry from the chest, 1.15 m/s, out of the 0.15 s looked back at)
+        const V3 at = s.frame.offHand;
+        s.Move({at.x, at.y, at.z - v * 0.1f}, 0.1f);
+        s.frame.offGrip = false;
+        r = s.Step();
+        const bool thrown = v > 1.5f;
+        Check(r.event == (thrown ? Event::Thrown : Event::Dropped) && Close(Length(r.velocity), v, v * 0.05f), "let go moving at %.1f m/s: %s (%.2f)", v,
+              thrown ? "thrown" : "dropped", Length(r.velocity));
+    }
 
     Rig late;
     late.TakeArmed();
@@ -202,9 +222,13 @@ void Pin() {
     grenadehands::Result r = far.Step();
     far.frame.gunHand = {0.25f, -0.25f, -0.35f};
     r = far.Step();
-    Check(!r.armed && !r.gunBusy, "the right hand's grip on the gun, far from the grenade: pulls nothing, its grip the gun's");
+    Check(!r.armed, "the right hand's grip on the gun, far from the grenade: pulls nothing");
     far.frame.gunGrip = false;
-    far.Step();
+    r = far.Step();
+    Check(r.gunBusy && r.offBusy, "  its grip let go 35 cm from the grenade while one is held: the grenade's (the pin's), not the gun's");
+    Rig before;
+    before.Step();
+    Check(!before.Step().gunBusy, "  no grenade held, the right hand away from the chest: its grip the gun's");
     far.frame.gunHand = {0.01f, -0.3f, -0.3f};  // 11 cm: just outside the reach
     far.frame.gunGrip = true;
     far.Step();
