@@ -743,6 +743,10 @@ add_executable(partkeytest tools/partkeytest.cpp)
 # right hip, the knife on the left chest, gadgets over the shoulders, grenades on the right chest; a grip pressed in a zone draws, one carried in
 # doesn't; the body's yaw lazy (0.6 rad), the eyes levelled about the neck, the places fitted to a 1.60 m and a 1.95 m player; mirrored left-handed.
 add_executable(bodyzonetest tools/bodyzonetest.cpp)
+# The wrist glance (src/wristglance.h, issue #58; BF4-VR's forearm_glance): the inside of the left wrist looked at shows the minimap, the right
+# wrist's the ammo counter; after 0.25 s, hidden 0.3 s after looking away; never while the support hand braces the gun, at the low ready, aiming
+# down the sights, shouldered or in a sprint's swing; mirrored left-handed.
+add_executable(wristglancetest tools/wristglancetest.cpp)
 
 # The pose line for the server mod (src/posewire.h): the body frame along the gun, the hands from the eyes, the head's turn.
 add_executable(posewiretest tools/posewiretest.cpp)
