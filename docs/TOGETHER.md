@@ -116,6 +116,13 @@ kit, weapons, DEPLOY. The pointer moves the cursor only while the game's window 
 right B held 0.7 s** switches the flat screen and the VR view by hand (as F8 does), for any menu the death switch doesn't catch:
 the scoreboard, the round's end, VU's own screens. (Issue #1; the switch is checked on the monitor, the pointer is waiting for a headset check.)
 
+**Guns the mod has never seen** (issue #36): `weapon.txt` `learnguns 1` hands the learner (`src/gunlearn.cpp`, built into the
+DLL now, off without the line) each first-person draw with the player's own palette while no gun the mod knows is drawn: it
+finds the gun's body, reads its mesh back once, learns its frame bone, depth pass and body ("Held gun: a new gun learned ..."),
+and keeps it in `heldguns.txt` beside the DLL. `learnguns test <count>` learns a known gun (its colour draw's index count, the
+M16A4's 17013) as new and checks it against its row. The hands don't hold a learned gun yet: that is the next step (its palms
+come from the hold).
+
 **The customize screen's soldier mirrors you** (issue #2): on the deploy screen's CUSTOMIZE tab the soldier on the right turns
 its head, leans and moves its hands and rifle as your mirror image (your right hand is its left). It is a soldier entity no
 player owns, staged below the level; the client poses it with your own pose while you have no soldier. `set preview off`

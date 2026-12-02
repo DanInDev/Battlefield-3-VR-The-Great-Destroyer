@@ -78,6 +78,7 @@ add_library(bf3vr SHARED
     src/framemem.cpp
     src/footsteps.cpp
     src/fpbatch.cpp
+    src/gunlearn.cpp
     src/loose.cpp
     src/gunhost.cpp
     src/ground.cpp

@@ -3399,6 +3399,7 @@ void OnPresent(IDXGISwapChain* swap) {
     ground::OnFrame();
     skin::Update();
     skin::Probe();
+    skin::LearnFrame(swap);  // (guns never seen, weapon.txt "learnguns": nothing while it's off)
     camera::Probe();
     aim::Probe();
 

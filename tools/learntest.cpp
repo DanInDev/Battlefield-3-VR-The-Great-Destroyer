@@ -28,6 +28,8 @@
 //       flight kept when it's switched off; no frame's work over 16 ms;
 //   l13 under a narrow bottom: a magazine wider than its receiver (bodyfit leaves its corners where they are) would stand the gun on it: refused
 //       till the next launch; one no wider, its bottom on the keel: taken.
+//   l14 (issue #36) the learner built into the DLL and fed as its header asks, read from the sources: off unless weapon.txt "learnguns", the
+//       first-person stencil, the player's own palette, no arm or M416 draw, no known gun lately, no lock; its frame from OnPresent
 // Usage: learntest [<folder with the mesh dumps>] (the exe's own folder by default). Prints PASS, FAIL or SKIP per check, with what was measured;
 // the exit code is the failures. Writes only a file of its own in the temp folder (its process's number in its name: two runs at once never share
 // it), never beside the game's files (the log isn't opened).
@@ -1590,6 +1592,51 @@ void CardChecks(const Dump& an94, const gunlearn::Fitted& an94Fit) {
     s.card.target->Release(), s.card.ctx->Release(), s.card.device->Release();
 }
 
+// l14 (issue #36): the learner built into the DLL and fed as its header asks, read from the sources (run from the project's folder; SKIP elsewhere):
+// CMakeLists names src/gunlearn.cpp among bf3vr's sources; skin.cpp's weapon.txt word "learnguns" off unless a line says so (the line taken away, off);
+// a draw handed over only past the first-person stencil, the player's own palette whole and bound for it, no arm draw, no M416 pass, no known gun
+// drawn in the last 2 frames but in the test; the call from DrawIndexed outside any lock of skin.cpp's; the frame from the thread that presents.
+std::string ReadAll(const char* path) {
+    std::string s;
+    FILE* f = nullptr;
+    if (fopen_s(&f, path, "rb") != 0 || !f)
+        return s;
+    char buffer[65536];
+    for (size_t n; (n = std::fread(buffer, 1, sizeof(buffer), f)) > 0;)
+        s.append(buffer, n);
+    std::fclose(f);
+    s.erase(std::remove(s.begin(), s.end(), '\r'), s.end());
+    return s;
+}
+void WiringChecks() {
+    const std::string cmake = ReadAll("CMakeLists.txt"), skin = ReadAll("src/skin.cpp"), xr = ReadAll("src/xr_runtime.cpp");
+    if (cmake.empty() || skin.empty() || xr.empty()) {
+        Skip("l14: the sources aren't here (run from the project's folder)");
+        return;
+    }
+    const size_t lib = cmake.find("add_library(bf3vr"), libEnd = cmake.find(")", cmake.find("src/", lib));
+    const size_t inLib = cmake.find("    src/gunlearn.cpp\n", lib);
+    CheckF(lib != std::string::npos && inLib != std::string::npos && inLib < cmake.find("\n)", lib) && libEnd != std::string::npos, "l14 src/gunlearn.cpp built into bf3vr");
+    const bool off = skin.find("    int learnGuns = 0;") != std::string::npos && skin.find("    gunlearn::Set(learnGuns, learnTest);") != std::string::npos &&
+                     skin.find("std::strstr(line, \"learnguns\")") != std::string::npos;
+    CheckF(off, "l14 weapon.txt \"learnguns\": off unless a line says so, set from each read");
+    const size_t from = skin.find("void LearnDraw(ID3D11DeviceContext* ctx, const DrawKey& key) {"), to = skin.find("\n}\n", from);
+    const std::string body = from != std::string::npos && to != std::string::npos ? skin.substr(from, to - from) : "";
+    const bool rules = body.find("FindArmDraw(key)") != std::string::npos && body.find("WeaponPass(key) < kWeaponPassCount") != std::string::npos &&
+                       body.find("if (!gunlearn::TestBody()) {") != std::string::npos && body.find("frame - held <= 2") != std::string::npos &&
+                       body.find("frame - rifle <= 2") != std::string::npos && body.find("ref & kFirstPersonStencil") != std::string::npos &&
+                       body.find("PlayersOwn(t_upload.bytes)") != std::string::npos && body.find("BoundSlot(ctx, t_upload.resource) < 0") != std::string::npos &&
+                       body.find("t_upload.bytes.size() != kGloveUploadSize") != std::string::npos && body.find("lock") == std::string::npos;
+    CheckF(rules, "l14 LearnDraw: the first-person stencil, the player's own palette whole and bound, no arm or M416 draw, no known gun lately (but in the test), no lock");
+    const size_t call = skin.find("        if (gunlearn::On() && count >= gunlearn::kBodyLeast)\n            LearnDraw(ctx, key);");
+    const size_t hook = skin.find("void DrawIndexed(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, INT base) {");
+    const std::string before = call != std::string::npos && hook != std::string::npos && call > hook ? skin.substr(hook, call - hook) : "";
+    CheckF(!before.empty() && before.find("lock_guard") == std::string::npos && before.find("unique_lock") == std::string::npos,
+           "l14 DrawIndexed hands it over with no lock of skin.cpp's taken before");
+    CheckF(xr.find("    skin::LearnFrame(swap);") != std::string::npos && skin.find("gunlearn::OnFrame(device, immediate);") != std::string::npos,
+           "l14 the learner's frame from OnPresent, the thread that presents");
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -1623,6 +1670,7 @@ int main(int argc, char** argv) {
     ShortGunChecks();
     UprightChecks();
     CardChecks(dumps[1], fits[1]);
+    WiringChecks();
     gunlearn::Set(0, 0);
     gunlearn::OnFrame(nullptr, nullptr);
     gunlearn::Forget();  // (waits for a write of the file under way)
