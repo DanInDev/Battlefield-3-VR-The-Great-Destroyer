@@ -1,0 +1,274 @@
+// The wrist glance (src/wristglance.h, issue #58; BF4-VR's forearm_glance), without the game: looking at the inside of a wrist shows what's worn
+// there (the minimap on the left, #53; the ammo counter on the right, #22). BF4-VR's tests/gestures_test.cpp (test_helpers, test_forearm_glance,
+// test_watch_glance_is_deliberate) carried over, and the right wrist's own. Synthetic poses at 90 frames a second. Each check prints PASS or FAIL;
+// the exit code is the number failed.
+//   1  the helpers: the gaze angle, a point carried by a pose, the palm's side (+x of the left grip, -x of the right), the head's pitch
+//   2  the left wrist: the watch pose in view, the back of the hand not; shown after the 0.25 s dwell, kept within the hide cone, hidden 0.3 s
+//      after looking away; a short glance does nothing; too far; a lost hand never shows, and a lost hand while shown hides 0.3 s later (a
+//      one-frame dropout keeps it)
+//   3  the left wrist is deliberate (BF4-VR #55): the support hand bracing the gun with a level head never in 3 s, nor at the low ready; the watch
+//      pose with a level head; the arm stretched 65 cm out; the wrist turned 50 degrees away; busy (the handguard, a magazine, a grenade) never
+//      shows and hides after the delay
+//   4  the right wrist: its watch pose shows after the dwell, the back of the hand not; aiming down the sights (the head level along the gun),
+//      the gun held at the low ready and shouldered never show; a sprint's swing through the pose (0.15 s at a time) never shows
+//   5  left-handed: the minimap's glance on the right wrist (hand 1), the counter's on the left (hand 0): each wrist's own pose
+// Usage: wristglancetest
+
+#include <cmath>
+#include <cstdarg>
+#include <cstdio>
+
+#include "../src/wristglance.h"
+
+namespace {
+
+using wristglance::Pose;
+using wristglance::Q4;
+using wristglance::V3;
+
+int g_failed = 0, g_counted = 0;
+void Check(bool ok, const char* fmt, ...) {
+    char text[512];
+    va_list args;
+    va_start(args, fmt);
+    vsnprintf(text, sizeof(text), fmt, args);
+    va_end(args);
+    printf("  %s  %s\n", ok ? "PASS" : "FAIL", text);
+    ++g_counted;
+    g_failed += !ok;
+}
+
+constexpr float kFrame = 1.0f / 90.0f;
+bool Close(float a, float b, float tolerance = 1e-3f) { return std::fabs(a - b) <= tolerance; }
+
+V3 Add(V3 a, V3 b) { return {a.x + b.x, a.y + b.y, a.z + b.z}; }
+V3 Sub(V3 a, V3 b) { return {a.x - b.x, a.y - b.y, a.z - b.z}; }
+V3 Mul(V3 a, float s) { return {a.x * s, a.y * s, a.z * s}; }
+float Dot(V3 a, V3 b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
+V3 Cross(V3 a, V3 b) { return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x}; }
+V3 Norm(V3 a) {
+    const float l = std::sqrt(Dot(a, a));
+    return l > 1e-9f ? Mul(a, 1.0f / l) : a;
+}
+
+// An orientation whose x and z axes are the given directions (z made square to x); BF4-VR's from_axes.
+Q4 FromAxes(V3 x, V3 z) {
+    x = Norm(x);
+    z = Norm(Sub(z, Mul(x, Dot(z, x))));
+    const V3 y = Cross(z, x);
+    const float m[3][3] = {{x.x, y.x, z.x}, {x.y, y.y, z.y}, {x.z, y.z, z.z}};
+    Q4 q;
+    const float trace = m[0][0] + m[1][1] + m[2][2];
+    if (trace > 0) {
+        const float s = 0.5f / std::sqrt(trace + 1.0f);
+        q = {(m[2][1] - m[1][2]) * s, (m[0][2] - m[2][0]) * s, (m[1][0] - m[0][1]) * s, 0.25f / s};
+    } else if (m[0][0] > m[1][1] && m[0][0] > m[2][2]) {
+        const float s = 2.0f * std::sqrt(1.0f + m[0][0] - m[1][1] - m[2][2]);
+        q = {0.25f * s, (m[0][1] + m[1][0]) / s, (m[0][2] + m[2][0]) / s, (m[2][1] - m[1][2]) / s};
+    } else if (m[1][1] > m[2][2]) {
+        const float s = 2.0f * std::sqrt(1.0f + m[1][1] - m[0][0] - m[2][2]);
+        q = {(m[0][1] + m[1][0]) / s, 0.25f * s, (m[1][2] + m[2][1]) / s, (m[0][2] - m[2][0]) / s};
+    } else {
+        const float s = 2.0f * std::sqrt(1.0f + m[2][2] - m[0][0] - m[1][1]);
+        q = {(m[0][2] + m[2][0]) / s, (m[1][2] + m[2][1]) / s, 0.25f * s, (m[1][0] - m[0][1]) / s};
+    }
+    const float l = std::sqrt(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w);
+    return {q.x / l, q.y / l, q.z / l, q.w / l};
+}
+
+Q4 AboutY(float radians) { return {0.0f, std::sin(radians / 2), 0.0f, std::cos(radians / 2)}; }
+Q4 Mul(Q4 a, Q4 b) {
+    return {a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y, a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x, a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w,
+            a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z};
+}
+
+// A head at position looking at target, y about up.
+Pose LookAt(V3 position, V3 target) {
+    const V3 back = Norm(Sub(position, target));
+    const V3 right = Norm(Cross({0, 1, 0}, back));
+    return {position, FromAxes(right, back)};
+}
+
+// A grip whose point at offset lands on target, with the given x and z axes.
+Pose GripWithPoint(V3 target, V3 x, V3 z, const float (&offset)[3]) {
+    const Q4 r = FromAxes(x, z);
+    return {Sub(target, wristglance::Rotate(r, {offset[0], offset[1], offset[2]})), r};
+}
+
+const V3 kEyes{0.0f, 1.6f, 0.0f};
+
+struct Scene {
+    Pose head, watch, back;
+};
+
+// The wrist pulled in about 40 cm below and ahead of the eyes, the head about 50 degrees down (BF4-VR's glance scene); x mirrored for the right.
+Scene Glance(const wristglance::Config& c) {
+    const float side = c.hand == 0 ? 1.0f : -1.0f;
+    const V3 point{-0.05f * side, 1.28f, -0.28f};
+    const V3 toEyes = Sub(kEyes, point);
+    const V3 elbow = c.hand == 0 ? V3{-1, 0, 0} : V3{1, 0, 0};
+    const float offset[3] = {c.hand == 1 ? -c.offset[0] : c.offset[0], c.offset[1], c.offset[2]};
+    return {LookAt(kEyes, point), GripWithPoint(point, Mul(toEyes, side), elbow, offset), GripWithPoint(point, Mul(toEyes, -side), elbow, offset)};
+}
+
+// Frames until the detector's answer is want (or -1 within limit seconds).
+int FramesUntil(wristglance::Glance& g, const Pose& head, const Pose& grip, bool tracked, float limit, bool want, bool busy = false) {
+    for (int i = 1; static_cast<float>(i) * kFrame <= limit; ++i)
+        if (g.Update(head, grip, tracked, kFrame, busy) == want)
+            return i;
+    return -1;
+}
+
+void Helpers() {
+    printf("1  the helpers\n");
+    const Pose head{kEyes, {}};
+    Check(Close(wristglance::GazeAngle(head, {0.0f, 1.6f, -1.0f}), 0.0f), "a point straight ahead: gaze angle 0");
+    Check(Close(wristglance::GazeAngle(head, {1.0f, 1.6f, 0.0f}), 1.5707963f), "a point to the right: 90 degrees off");
+    const Pose turned{{1, 2, 3}, AboutY(1.5707963f)};
+    const V3 out = wristglance::TransformPoint(turned, {0, 0, -1});
+    Check(Close(out.x, 0.0f) && Close(out.y, 2.0f) && Close(out.z, 3.0f), "a point carried by a pose (-z turned left is -x)");
+    const V3 left = wristglance::PalmNormal(Pose{}, 0), right = wristglance::PalmNormal(Pose{}, 1);
+    Check(Close(left.x, 1.0f) && Close(right.x, -1.0f), "the palm's side: +x of the left grip, -x of the right");
+    Check(Close(wristglance::HeadPitchDown(head), 0.0f), "a level head: pitch 0");
+}
+
+void LeftWrist() {
+    printf("2  the left wrist\n");
+    wristglance::Glance g(wristglance::LeftWrist());
+    const Scene s = Glance(g.config());
+    Check(wristglance::InView(s.head, s.watch, g.config()), "the watch pose is in view");
+    Check(!wristglance::InView(s.head, s.back, g.config()), "the back of the hand isn't");
+    const int shown = FramesUntil(g, s.head, s.watch, true, 1.0f, true);
+    Check(shown > 0 && Close(shown * kFrame, g.config().dwell, 2 * kFrame), "shown after the dwell (%.3f s, %.2f)", shown * kFrame, g.config().dwell);
+    const Pose slightly{kEyes, Mul(AboutY(0.4f), s.head.orientation)};
+    Check(FramesUntil(g, slightly, s.watch, true, 1.0f, false) == -1, "kept while within the hide cone (looked 23 degrees aside)");
+    const Pose away{kEyes, {}};
+    const int hidden = FramesUntil(g, away, s.watch, true, 1.0f, false);
+    Check(hidden > 0 && Close(hidden * kFrame, g.config().hideDelay, 2 * kFrame), "hidden 0.3 s after looking away (%.3f s)", hidden * kFrame);
+    g.Reset();
+    Check(FramesUntil(g, s.head, s.watch, true, 0.1f, true) == -1 && FramesUntil(g, away, s.watch, true, 0.5f, true) == -1, "a short glance does nothing");
+    Check(FramesUntil(g, s.head, s.back, true, 2.0f, true) == -1, "the back of the hand never shows");
+    Check(FramesUntil(g, s.head, s.watch, false, 2.0f, true) == -1, "a lost hand never shows");
+    FramesUntil(g, s.head, s.watch, true, 1.0f, true);
+    const bool dropout = g.Update(s.head, s.watch, false, kFrame) && g.Update(s.head, s.watch, true, kFrame);
+    Check(dropout, "shown, a one-frame tracking dropout keeps it");
+    const int lost = FramesUntil(g, s.head, s.watch, false, 1.0f, false);
+    Check(lost > 0 && Close(lost * kFrame, g.config().hideDelay, 2 * kFrame), "shown, the hand lost: hidden 0.3 s later (%.3f s)", lost * kFrame);
+    wristglance::Config shortReach = g.config();
+    shortReach.maxDistance = 0.3f;
+    Check(!wristglance::InView(s.head, s.watch, shortReach), "beyond the reach");
+}
+
+void Deliberate() {
+    printf("3  the left wrist is deliberate\n");
+    const wristglance::Config c = wristglance::LeftWrist();
+    const Pose level{kEyes, {}};
+    const Scene s = Glance(c);
+    Check(wristglance::HeadPitchDown(s.head) > 0.75f, "the glance looks about 50 degrees down (%.0f)", wristglance::HeadPitchDown(s.head) * 57.29578f);
+    // The support hand on the handguard 44 cm ahead and a little low, the forearm back to the elbow, the inner forearm turned to a level head.
+    const V3 handguard{-0.03f, 1.47f, -0.42f};
+    const Pose brace = GripWithPoint(handguard, Sub(kEyes, handguard), {-0.3f, -0.3f, 1.0f}, c.offset);
+    Check(!wristglance::InView(level, brace, c), "the support hand bracing the gun, the head level: not in view");
+    wristglance::Glance g(c);
+    bool shown = false;
+    for (int i = 0; i < 270; ++i)
+        shown |= g.Update(level, brace, true, kFrame);
+    Check(!shown, "3 s of bracing never show");
+    // The low ready: the head 30 degrees down at the gun, the support hand on the handguard 50 cm ahead and 35 cm down.
+    const V3 lowGuard{-0.04f, 1.25f, -0.50f};
+    const Pose lowHead = LookAt(kEyes, {0.0f, 1.6f - std::tan(0.52f), -1.0f});
+    const Pose low = GripWithPoint(lowGuard, Sub(kEyes, lowGuard), {-0.3f, -0.3f, 1.0f}, c.offset);
+    g.Reset();
+    shown = false;
+    for (int i = 0; i < 270; ++i)
+        shown |= g.Update(lowHead, low, true, kFrame);
+    Check(!shown, "3 s at the low ready, the head 30 degrees down: never");
+    Check(!wristglance::InView(level, s.watch, c), "the watch pose with a level head: not in view");
+    wristglance::Config anyPitch = c;
+    anyPitch.minHeadPitch = 0.0f;
+    Check(wristglance::InView(level, brace, anyPitch), "  (the pitch is what keeps the brace out: with no pitch rule it counts)");
+    const V3 farPoint = Add(kEyes, Mul(Norm({-0.1f, -1.0f, -1.0f}), 0.65f));
+    const Pose farWrist = GripWithPoint(farPoint, Sub(kEyes, farPoint), {-1, 0, 0}, c.offset);
+    const Pose farHead = LookAt(kEyes, farPoint);
+    wristglance::Config longReach = c;
+    longReach.maxDistance = 0.8f;
+    Check(!wristglance::InView(farHead, farWrist, c) && wristglance::InView(farHead, farWrist, longReach),
+          "the arm stretched 65 cm out: not in view (with a 0.8 m reach it would be)");
+    const V3 point{-0.05f, 1.28f, -0.28f};
+    const V3 toEyes = Norm(Sub(kEyes, point));
+    const V3 side = Norm(Cross(toEyes, {-1, 0, 0}));
+    const Pose halfTurned = GripWithPoint(point, Add(Mul(toEyes, std::cos(0.87f)), Mul(side, std::sin(0.87f))), {-1, 0, 0}, c.offset);
+    wristglance::Config wide = c;
+    wide.facing = 0.5f;
+    Check(!wristglance::InView(s.head, halfTurned, c) && wristglance::InView(s.head, halfTurned, wide),
+          "the wrist turned 50 degrees away: not in view (within 60 it would be)");
+    g.Reset();
+    shown = false;
+    for (int i = 0; i < 90; ++i)
+        shown |= g.Update(s.head, s.watch, true, kFrame, true);
+    Check(!shown, "busy (the handguard, a magazine, a grenade): never shows");
+    FramesUntil(g, s.head, s.watch, true, 1.0f, true);
+    const int hidden = FramesUntil(g, s.head, s.watch, true, 1.0f, false, true);
+    Check(hidden > 0 && Close(hidden * kFrame, c.hideDelay, 2 * kFrame), "shown, then busy: hidden after the delay (%.3f s)", hidden * kFrame);
+}
+
+void RightWrist() {
+    printf("4  the right wrist\n");
+    const wristglance::Config c = wristglance::RightWrist();
+    Check(c.hand == 1, "the right wrist is the right controller's");
+    wristglance::Glance g(c);
+    const Scene s = Glance(c);
+    Check(wristglance::InView(s.head, s.watch, c) && !wristglance::InView(s.head, s.back, c), "its watch pose in view, the back of the hand not");
+    const int shown = FramesUntil(g, s.head, s.watch, true, 1.0f, true);
+    Check(shown > 0 && Close(shown * kFrame, c.dwell, 2 * kFrame), "shown after the dwell (%.3f s)", shown * kFrame);
+    // Aiming down the sights: the right hand on the pistol grip at the cheek's height 30 cm ahead, the palm towards the gun (left), the handle
+    // down and forward; the head level along the gun.
+    const V3 aimGrip{0.08f, 1.45f, -0.30f};
+    const Pose aiming = GripWithPoint(aimGrip, {1, 0, 0}, {0.0f, 0.6f, 0.8f}, c.offset);  // +x into the right palm: the palm faces -x (left)
+    const Pose aimHead = LookAt(kEyes, {0.0f, 1.55f, -1.0f});
+    // The gun at the low ready and shouldered: the hand at the belly, the head down at the gun 30 degrees.
+    const Pose lowGrip = GripWithPoint({0.15f, 1.15f, -0.35f}, {1, 0, 0}, {0.0f, 0.7f, 0.7f}, c.offset);
+    const Pose lowHead = LookAt(kEyes, {0.0f, 1.6f - std::tan(0.52f), -1.0f});
+    const Pose shoulder = GripWithPoint({0.10f, 1.40f, -0.25f}, {1, 0, 0}, {0.0f, 0.7f, 0.7f}, c.offset);
+    const Pose shoulderHead = LookAt(kEyes, {0.05f, 1.35f, -1.0f});
+    const struct {
+        const char* what;
+        Pose head, grip;
+    } never[] = {{"aiming down the sights", aimHead, aiming}, {"the gun at the low ready", lowHead, lowGrip}, {"the gun shouldered, looking a little down", shoulderHead, shoulder}};
+    for (const auto& n : never) {
+        g.Reset();
+        bool any = false;
+        for (int i = 0; i < 270; ++i)
+            any |= g.Update(n.head, n.grip, true, kFrame);
+        Check(!any && !wristglance::InView(n.head, n.grip, c), "%s: never in 3 s", n.what);
+    }
+    // A sprint: the arm swings through the watch pose for 0.15 s, out for 0.35 s, again and again.
+    g.Reset();
+    bool any = false;
+    for (int i = 0; i < 540; ++i) {
+        const bool through = (i % 45) < 14;  // 14 frames (0.156 s) of 45 (0.5 s)
+        any |= g.Update(s.head, through ? s.watch : lowGrip, true, kFrame);
+    }
+    Check(!any, "a sprint's swing through the pose, 0.15 s at a time for 6 s: never");
+}
+
+void LeftHanded() {
+    printf("5  left-handed\n");
+    const wristglance::Config map = wristglance::LeftWrist(true), ammo = wristglance::RightWrist(true);
+    Check(map.hand == 1 && ammo.hand == 0, "the minimap on the right wrist, the counter on the left");
+    const Scene m = Glance(map), a = Glance(ammo);
+    Check(wristglance::InView(m.head, m.watch, map) && !wristglance::InView(m.head, m.back, map), "the minimap's glance at the right wrist");
+    Check(wristglance::InView(a.head, a.watch, ammo) && !wristglance::InView(a.head, a.back, ammo), "the counter's glance at the left wrist");
+}
+
+}  // namespace
+
+int main() {
+    Helpers();
+    LeftWrist();
+    Deliberate();
+    RightWrist();
+    LeftHanded();
+    printf("%d of %d passed\n", g_counted - g_failed, g_counted);
+    return g_failed;
+}

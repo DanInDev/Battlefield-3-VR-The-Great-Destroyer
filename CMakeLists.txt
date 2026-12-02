@@ -739,6 +739,10 @@ add_executable(weaponcamtest tools/weaponcamtest.cpp)
 # the last 2 frames, so the laser's dot (12/0 too) on the UMP-45 is never the reticle; frames as the bench drew them; skin.cpp's lookup and
 # fpbatchlog's tag by the rule (run from the project's folder).
 add_executable(partkeytest tools/partkeytest.cpp)
+# The wrist glance (src/wristglance.h, issue #58; BF4-VR's forearm_glance): the inside of the left wrist looked at shows the minimap, the right
+# wrist's the ammo counter; after 0.25 s, hidden 0.3 s after looking away; never while the support hand braces the gun, at the low ready, aiming
+# down the sights, shouldered or in a sprint's swing; mirrored left-handed.
+add_executable(wristglancetest tools/wristglancetest.cpp)
 
 # The pose line for the server mod (src/posewire.h): the body frame along the gun, the hands from the eyes, the head's turn.
 add_executable(posewiretest tools/posewiretest.cpp)

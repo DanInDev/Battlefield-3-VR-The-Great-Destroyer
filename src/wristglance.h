@@ -1,0 +1,159 @@
+#pragma once
+
+// The wrist glance (issue #58): looking at the inside of a wrist shows what's worn there, the minimap on the left (#53) and the ammo counter on the
+// right (#22) (the owner, 2026-12-02: "use the minimap on our left wrist, while having the ammo counter on the right wrist if we look at it").
+// Worked out on its own so tools/wristglancetest.cpp runs it without the game: no game calls, no logs, header only.
+//
+// Ported from BF4-VR (..\..\bf4-vr, the owner's sibling mod): src/input/gestures.hpp/.cpp, forearm_glance and its helpers (transform_point,
+// gaze_angle, palm_normal, head_pitch_down, forearm_in_view, advance), with the thresholds its headset sessions set (#55 there: the minimap only on
+// a deliberate glance, never while the support arm braces the gun):
+//   - the inner wrist (8 cm from the grip pose towards the elbow) within 20 degrees of the gaze, closer than 0.5 m to the eyes, the head at least
+//     25 degrees down, and the palm's side facing the eyes within 40 degrees; for 0.25 s before it shows;
+//   - it stays while the point is within 35 degrees of the gaze and the palm's side still faces the head, and hides 0.3 s after that fails;
+//   - a hand that isn't tracked counts as looking away (hidden 0.3 s later, so a one-frame dropout doesn't flicker it); a busy hand never shows
+//     and hides after the delay. Busy is the caller's: the left hand on the handguard, a magazine or a grenade; the right hand's gun shouldered or
+//     aimed down the sights (the head's pitch keeps a level aim out anyway: wristglancetest 4).
+//
+// Poses are the controllers' grip poses and the eyes' midpoint in the room (OpenXR LOCAL as the tracking gives it), metres. The grip's axes are
+// OpenXR's: -z along the handle away from the wrist; +x is the palm's normal out of the left palm and into the right one (for both hands held
+// naturally +x points to the player's right). BF4-VR's note: check on SteamVR's Touch bindings in the headset that the palm's side isn't flipped
+// (then the glance becomes the back of the hand: one sign).
+
+#include <algorithm>
+#include <cmath>
+
+namespace wristglance {
+
+struct V3 {
+    float x = 0.0f, y = 0.0f, z = 0.0f;
+};
+struct Q4 {
+    float x = 0.0f, y = 0.0f, z = 0.0f, w = 1.0f;
+};
+struct Pose {
+    V3 position;
+    Q4 orientation;
+};
+
+inline V3 Rotate(const Q4& r, const V3& v) {
+    const float tx = 2.0f * (r.y * v.z - r.z * v.y), ty = 2.0f * (r.z * v.x - r.x * v.z), tz = 2.0f * (r.x * v.y - r.y * v.x);
+    return {v.x + r.w * tx + (r.y * tz - r.z * ty), v.y + r.w * ty + (r.z * tx - r.x * tz), v.z + r.w * tz + (r.x * ty - r.y * tx)};
+}
+
+namespace detail {
+inline V3 Sub(V3 a, V3 b) { return {a.x - b.x, a.y - b.y, a.z - b.z}; }
+inline float Dot(V3 a, V3 b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
+inline float Length(V3 a) { return std::sqrt(Dot(a, a)); }
+inline Q4 Normalized(Q4 q) {
+    const float l = std::sqrt(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w);
+    return l > 1e-9f ? Q4{q.x / l, q.y / l, q.z / l, q.w / l} : Q4{};
+}
+inline V3 Forward(const Pose& p) { return Rotate(Normalized(p.orientation), {0.0f, 0.0f, -1.0f}); }
+inline float AngleBetween(V3 a, V3 b) {
+    const float lengths = Length(a) * Length(b);
+    if (lengths <= 1e-9f)
+        return 3.14159265f;
+    return std::acos(std::clamp(Dot(a, b) / lengths, -1.0f, 1.0f));
+}
+}  // namespace detail
+
+// p's position plus its orientation times offset.
+inline V3 TransformPoint(const Pose& p, const V3& offset) {
+    const V3 r = Rotate(detail::Normalized(p.orientation), offset);
+    return {p.position.x + r.x, p.position.y + r.y, p.position.z + r.z};
+}
+// The angle between the head's forward (-z) and the way from the head to point.
+inline float GazeAngle(const Pose& head, const V3& point) { return detail::AngleBetween(detail::Forward(head), detail::Sub(point, head.position)); }
+// The unit normal out of the palm (and the inner forearm): +x of the left grip, -x of the right. hand: 0 the left controller, 1 the right.
+inline V3 PalmNormal(const Pose& grip, int hand) { return Rotate(detail::Normalized(grip.orientation), {hand == 1 ? -1.0f : 1.0f, 0.0f, 0.0f}); }
+// How far the head looks below the horizon, radians (negative: above).
+inline float HeadPitchDown(const Pose& head) { return std::asin(std::clamp(-detail::Forward(head).y, -1.0f, 1.0f)); }
+
+struct Config {
+    int hand = 0;                        // the controller whose axes the grip has: 0 the left, 1 the right
+    float offset[3] = {0.0f, 0.0f, 0.08f};  // the glance point (the inner wrist) from the grip pose, grip axes, the left hand's (x mirrored for the right)
+    float showCone = 0.35f;              // the gaze within 20 degrees of the point to show
+    float hideCone = 0.61f;              // kept within 35 degrees
+    float facing = 0.766f;               // cos of the largest angle between the palm's side and the way to the eyes (40 degrees)
+    float maxDistance = 0.5f;            // the point at most this far from the eyes, metres
+    float minHeadPitch = 0.436f;         // radians the head looks below the horizon (25 degrees); 0: any
+    float dwell = 0.25f;                 // seconds the show condition holds before it shows
+    float hideDelay = 0.3f;              // seconds outside the stay condition before it hides
+};
+
+// The minimap's wrist (the off hand's: the left, the right when left-handed) and the ammo counter's (the gun hand's).
+inline Config LeftWrist(bool leftHanded = false) {
+    Config c;
+    c.hand = leftHanded ? 1 : 0;
+    return c;
+}
+inline Config RightWrist(bool leftHanded = false) {
+    Config c;
+    c.hand = leftHanded ? 0 : 1;
+    return c;
+}
+
+namespace detail {
+inline V3 GlancePoint(const Pose& grip, const Config& c) {
+    return TransformPoint(grip, {c.hand == 1 ? -c.offset[0] : c.offset[0], c.offset[1], c.offset[2]});
+}
+}  // namespace detail
+
+// The show condition, this frame.
+inline bool InView(const Pose& head, const Pose& grip, const Config& c) {
+    const V3 point = detail::GlancePoint(grip, c);
+    const V3 toEyes = detail::Sub(head.position, point);
+    const float distance = detail::Length(toEyes);
+    if (distance > c.maxDistance || HeadPitchDown(head) < c.minHeadPitch || distance <= 1e-6f)
+        return false;
+    const V3 n = PalmNormal(grip, c.hand);
+    return GazeAngle(head, point) <= c.showCone && detail::Dot(n, toEyes) / distance >= c.facing;
+}
+
+class Glance {
+public:
+    explicit Glance(const Config& config = {}) : config_(config) {}
+    void Configure(const Config& config) { config_ = config; }
+    const Config& config() const { return config_; }
+
+    // Whether it's shown after this frame. tracked false counts as looking away; busy never shows and hides after the delay.
+    bool Update(const Pose& head, const Pose& grip, bool tracked, float seconds, bool busy = false) {
+        bool show = false, stay = false;
+        if (tracked && !busy) {
+            show = InView(head, grip, config_);
+            const V3 point = detail::GlancePoint(grip, config_);
+            stay = GazeAngle(head, point) <= config_.hideCone && detail::Dot(PalmNormal(grip, config_.hand), detail::Sub(head.position, point)) > 0.0f;
+        }
+        Advance(show, stay, std::max(seconds, 0.0f));
+        return visible_;
+    }
+    bool Visible() const { return visible_; }
+    void Reset() {
+        visible_ = false;
+        timer_ = 0.0f;
+    }
+
+private:
+    // Shown after the show condition held dwell seconds; hidden after the stay condition failed hideDelay seconds (BF4-VR's advance).
+    void Advance(bool show, bool stay, float seconds) {
+        if (!visible_) {
+            timer_ = show ? timer_ + seconds : 0.0f;
+            if (show && timer_ >= config_.dwell) {
+                visible_ = true;
+                timer_ = 0.0f;
+            }
+            return;
+        }
+        timer_ = stay ? 0.0f : timer_ + seconds;
+        if (!stay && timer_ >= config_.hideDelay) {
+            visible_ = false;
+            timer_ = 0.0f;
+        }
+    }
+
+    Config config_;
+    bool visible_ = false;
+    float timer_ = 0.0f;
+};
+
+}  // namespace wristglance
