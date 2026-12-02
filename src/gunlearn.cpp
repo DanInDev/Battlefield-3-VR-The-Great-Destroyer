@@ -1437,7 +1437,9 @@ void NoteDraw(ID3D11DeviceContext* ctx, uint32_t count, uint32_t start, int base
     if (!g_mode.load(std::memory_order_relaxed) || count < kBodyLeast)
         return;
     g_busy.store(true, std::memory_order_relaxed);
-    // A colour draw has render targets; the depth pass, which has more indices than the body, has none.
+    // A colour draw has render targets and a pixel shader; the depth pass, which has more indices than the body, lacks one of them. (Render targets
+    // alone told them apart in the campaign, where the depth pass has none; in multiplayer it has them bound: the G36C's depth pass 21525/21525 was
+    // taken for a body, and no depth pass was ever found, on the bench 2026-12-02. skin.cpp keys its passes by a pixel shader bound the same way.)
     bool colour = false;
     if (ctx) {
         ID3D11RenderTargetView* targets[D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT] = {};
@@ -1447,6 +1449,13 @@ void NoteDraw(ID3D11DeviceContext* ctx, uint32_t count, uint32_t start, int base
                 colour = true;
                 t->Release();
             }
+        if (colour) {
+            ID3D11PixelShader* ps = nullptr;
+            ctx->PSGetShader(&ps, nullptr, nullptr);
+            colour = ps != nullptr;
+            if (ps)
+                ps->Release();
+        }
     }
     std::lock_guard lock(g_mutex);
     if (!g_mode.load(std::memory_order_relaxed))

@@ -11749,16 +11749,11 @@ void LearnDraw(ID3D11DeviceContext* ctx, const DrawKey& key) {
         g_learnKnownFrame.store(frame, std::memory_order_relaxed);
         g_learnKnownSeen.store(true, std::memory_order_relaxed);
     }
-    if (const uint32_t test = gunlearn::TestBody()) {
-        if ((kind && !known) || (known && key.indexCount != test && !(kind == 'G' && LearnTestDepth(key, test))))
-            return;  // (the test: the known gun of that count, its colour and depth passes, learned as new; no other known draw)
-    } else {
-        if (kind)
-            return;  // (a known gun, its parts, the arms, the launcher)
-        const uint32_t knownAt = g_learnKnownFrame.load(std::memory_order_relaxed);
-        if (g_learnKnownSeen.load(std::memory_order_relaxed) && (knownAt >= frame || frame - knownAt <= 2))
-            return;  // (a known gun drawn lately: what else is drawn is its parts)
-    }
+    // (gunlearn::Handed: never a tagged draw; nothing while a known gun was drawn lately; the test's known gun let through.)
+    const uint32_t test = gunlearn::TestBody();
+    const bool testGun = test && known && (key.indexCount == test || (kind == 'G' && LearnTestDepth(key, test)));
+    if (!gunlearn::Handed(kind, test, testGun, g_learnKnownSeen.load(std::memory_order_relaxed), g_learnKnownFrame.load(std::memory_order_relaxed), frame))
+        return;
     ID3D11DepthStencilState* state = nullptr;
     UINT ref = 0;
     ctx->OMGetDepthStencilState(&state, &ref);

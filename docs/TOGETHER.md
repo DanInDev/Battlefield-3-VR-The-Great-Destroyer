@@ -118,10 +118,13 @@ the scoreboard, the round's end, VU's own screens. (Issue #1; the switch is chec
 
 **Guns the mod has never seen** (issue #36): `weapon.txt` `learnguns 1` hands the learner (`src/gunlearn.cpp`, built into the
 DLL now, off without the line) each first-person draw with the player's own palette while no gun the mod knows is drawn: it
-finds the gun's body, reads its mesh back once, learns its frame bone, depth pass and body ("Held gun: a new gun learned ..."),
-and keeps it in `heldguns.txt` beside the DLL. `learnguns test <count>` learns a known gun (its colour draw's index count, the
-M16A4's 17013) as new and checks it against its row. The hands don't hold a learned gun yet: that is the next step (its palms
-come from the hold).
+finds the gun's body, reads its mesh back once and learns its frame bone and body ("Held gun: draw N from S's mesh read: frame
+bone ..., its body ... m long"), then its depth pass ("... depth pass found"); refused meshes go into `heldguns.txt` beside the
+DLL. On the bench (2026-12-02) the G36C's body was read: frame bone 0, 0.74 m long. A gun is "learned" (the line "a new gun
+learned ... the hands hold it now", saved) only once the game's palms on it are known too, and those come from the hands' own
+rig: with nobody in the headset that line never comes (#51). `learnguns test <count>` (a known gun, its colour draw's index
+count, the M16A4's 17013) runs the same steps on a known gun and checks the result against its row once it's learned, which
+likewise needs the hands.
 
 **The customize screen's soldier mirrors you** (issue #2): on the deploy screen's CUSTOMIZE tab the soldier on the right turns
 its head, leans and moves its hands and rifle as your mirror image (your right hand is its left). It is a soldier entity no

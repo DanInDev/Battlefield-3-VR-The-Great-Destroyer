@@ -1608,6 +1608,33 @@ std::string ReadAll(const char* path) {
     s.erase(std::remove(s.begin(), s.end(), '\r'), s.end());
     return s;
 }
+// l14b the feed's rule (gunlearn::Handed) on made-up frames, as the bench drew them: the G36C alone handed; the M249 ('G') and its parts never, nor
+// anything for 2 frames after it; the arms ('A'), the M416's parts ('P'), the launcher ('L') never; a known gun's frame a thread ahead; the test's
+// known gun (17013, the M16A4) and its depth pass handed, another known gun not, the known-lately rule off.
+void FeedChecks() {
+    using gunlearn::Handed;
+    CheckF(Handed(0, 0, false, false, 0, 500) && Handed(0, 0, false, true, 100, 500), "l14b an untagged draw, no known gun lately: handed (the G36C's)");
+    CheckF(!Handed('G', 0, false, false, 0, 500) && !Handed('W', 0, false, false, 0, 500) && !Handed('A', 0, false, false, 0, 500) && !Handed('P', 0, false, false, 0, 500) &&
+               !Handed('L', 0, false, false, 0, 500) && !Handed('B', 0, false, false, 0, 500),
+           "l14b a known gun's draw (G, W), the arms (A, B), the M416's parts (P), the launcher (L): never");
+    // The M249 drawn every frame till frame 1000, then the G36C from 1001 (a switch): its parts with the M249 not handed, the G36C's after 2 frames.
+    int handed = 0, firstHanded = -1;
+    for (uint32_t f = 900; f < 1010; ++f) {
+        const bool m249 = f <= 1000;
+        if (Handed(0, 0, false, true, m249 ? f : 1000, f)) {
+            ++handed;
+            if (firstHanded < 0)
+                firstHanded = static_cast<int>(f);
+        }
+    }
+    CheckF(firstHanded == 1003 && handed == 7, "l14b the M249 till frame 1000, then the G36C: nothing with it, nothing for 2 frames after, then every frame (first %d, %d handed)", firstHanded,
+           handed);
+    CheckF(!Handed(0, 0, false, true, 501, 500), "l14b a known gun's frame a thread ahead (the frame turning over): drawn just now, nothing handed");
+    CheckF(Handed('G', 17013, true, true, 500, 500) && Handed(0, 17013, false, true, 500, 500) && !Handed('G', 17013, false, true, 500, 500) &&
+               !Handed('A', 17013, false, false, 0, 500) && !Handed('P', 17013, false, false, 0, 500),
+           "l14b learnguns test 17013: the M16A4's colour and depth passes and untagged draws handed though it's drawn now; another known gun, the arms, parts not");
+}
+
 void WiringChecks() {
     const std::string cmake = ReadAll("CMakeLists.txt"), skin = ReadAll("src/skin.cpp"), xr = ReadAll("src/xr_runtime.cpp");
     if (cmake.empty() || skin.empty() || xr.empty()) {
@@ -1625,7 +1652,7 @@ void WiringChecks() {
     // (Known guns by their draws' keys, FpBatchKind, not by the hands' frames: on the bench, no hands active, g_heldFrame is never set and the M249 was
     // learned as new, 2026-12-02.)
     const bool rules = body.find("const char kind = FpBatchKind(key);") != std::string::npos && body.find("const bool known = kind == 'G' || kind == 'W';") != std::string::npos &&
-                       body.find("if (const uint32_t test = gunlearn::TestBody()) {") != std::string::npos && body.find("frame - knownAt <= 2") != std::string::npos &&
+                       body.find("if (!gunlearn::Handed(kind, test, testGun, g_learnKnownSeen.load(") != std::string::npos &&
                        body.find("g_heldFrame") == std::string::npos && body.find("ref & kFirstPersonStencil") != std::string::npos &&
                        body.find("PlayersOwn(t_upload.bytes)") != std::string::npos && body.find("BoundSlot(ctx, t_upload.resource) < 0") != std::string::npos &&
                        body.find("t_upload.bytes.size() != kGloveUploadSize") != std::string::npos && body.find("lock") == std::string::npos;
@@ -1674,6 +1701,7 @@ int main(int argc, char** argv) {
     ShortGunChecks();
     UprightChecks();
     CardChecks(dumps[1], fits[1]);
+    FeedChecks();
     WiringChecks();
     gunlearn::Set(0, 0);
     gunlearn::OnFrame(nullptr, nullptr);

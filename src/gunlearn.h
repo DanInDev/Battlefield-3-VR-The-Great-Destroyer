@@ -83,6 +83,21 @@ constexpr int kMostBones = 64;                 // a palette's bones read: the fr
 constexpr int kMostHull = 22;                  // hull points (loose's)
 constexpr float kGunLeast = 0.30f;             // m: the kept mesh's length along z at least this (grenades and the knife are 0.1-0.25)
 
+// skin.cpp's feed (LearnDraw): whether a first-person draw with the player's own palette is handed over, by what fpbatchlog would tag it (kind: 0 none,
+// 'G' or 'W' a gun the mod knows, any other the arms, the M416's parts, the launcher). Never a known gun's draws or anything tagged; nothing while a known
+// gun was drawn in the last kKnownFrames frames (what else is drawn is its parts: knownSeen, knownAt the last such frame; a frame number past frameNow is
+// another thread's turn of the frame, drawn just now). The test ("learnguns test <count>", test its count): the known gun of that count (testGun: the draw
+// is its colour or depth pass) and untagged draws, the known-lately rule off (the known gun is the one learned).
+constexpr uint32_t kKnownFrames = 2;
+inline bool Handed(char kind, uint32_t test, bool testGun, bool knownSeen, uint32_t knownAt, uint32_t frameNow) {
+    const bool known = kind == 'G' || kind == 'W';
+    if (test)
+        return !kind || (known && testGun);
+    if (kind)
+        return false;
+    return !(knownSeen && (knownAt >= frameNow || frameNow - knownAt <= kKnownFrames));
+}
+
 // FNV-1a (32-bit) of at most the first 4 KB of a draw's indices, from its start: with its vertex count, its mesh's key.
 uint32_t IndexHash(const uint8_t* indices, uint32_t bytes);
 // The first bone of the palette equal to frame, each of its 12 numbers within tolerance, or -1: the depth pass's frame bone.
