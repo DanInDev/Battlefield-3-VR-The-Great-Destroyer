@@ -559,9 +559,9 @@ Events:Subscribe('Engine:Update', function(deltaTime)
 	do
 		local ok, weapon = pcall(ownWeapon)
 		local gun = (ok and weapon ~= nil) and string.format('%s %d/%d', weapon.name, weapon.primaryAmmo, weapon.secondaryAmmo) or '-'
-		table.insert(lines, string.format('magazines: seen out=%s in=%s sent=%d set=%d taps=%d last=%s; own gun here %s; hits told=%d last=%d; counts %s (told %d)',
+		table.insert(lines, string.format('magazines: seen out=%s in=%s sent=%d set=%d taps=%d last=%s; own gun here %s; hits told=%d last=%d; counts %s (told %d); slots %s (told %d)',
 			tostring(magazines.outs), tostring(magazines.ins), magazines.sent, magazines.set, magazines.taps, magazines.last, gun, hits.told,
-			hits.lastDamage, tostring(counts.said), counts.told))
+			hits.lastDamage, tostring(counts.said), counts.told, tostring(slots.said), slots.told))
 	end
 	if frames.time > 0 and (applied.costFrames or 0) > 0 then
 		local n, p = applied.costFrames, S.prof
