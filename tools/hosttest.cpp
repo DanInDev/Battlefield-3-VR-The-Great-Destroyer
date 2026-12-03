@@ -480,6 +480,45 @@ void PureChecks() {
         const bool flatOk = hostrules::BodyInDraw(draw, flat, placeRoom, untouched), nanOk = hostrules::BodyInDraw(draw, headRoom, nan, untouched);
         CheckF(!flatOk && !nanOk && untouched[0] == 7.0f, "h18 a head that can't be inverted, a place not finite: no frame (nothing hosted), the output untouched");
     }
+    // The primary on the sling (#55, SlingHang: BF4-VR's arm_pose.cpp publish_sling_primary). The M249's measured right palm on its frame.
+    {
+        const float palm[3] = {-0.023f, -0.115f, 0.196f};
+        float hang[12];
+        hostrules::SlingHang(palm, hang);
+        float at[3];
+        Transform(hang, palm, at);
+        CheckF(std::fabs(at[0]) + std::fabs(at[1]) + std::fabs(at[2]) < 1e-5f, "h19 the slung gun's right palm at the sling point (%.5f %.5f %.5f)", at[0], at[1], at[2]);
+        // Its barrel (the gun's z, the hang's third column) 75 degrees below level, ahead of the body (-z); its top (y) facing ahead, a little up.
+        const float barrel[3] = {hang[2], hang[6], hang[10]}, top[3] = {hang[1], hang[5], hang[9]};
+        const float down = std::asin(-barrel[1]) * 180.0f / kPi;
+        CheckF(std::fabs(down - 75.0f) < 0.01f && barrel[2] < 0.0f && std::fabs(barrel[0]) < 1e-6f, "h20 its barrel %.2f degrees down, ahead of the body (z %.3f)", down,
+               barrel[2]);
+        CheckF(top[2] < -0.9f && top[1] > 0.0f, "h21 its top facing where the body faces (%.3f %.3f %.3f)", top[0], top[1], top[2]);
+        // A proper turn (no mirror): det +1, its columns unit and square to each other.
+        const float det = hang[0] * (hang[5] * hang[10] - hang[6] * hang[9]) - hang[1] * (hang[4] * hang[10] - hang[6] * hang[8]) +
+                          hang[2] * (hang[4] * hang[9] - hang[5] * hang[8]);
+        CheckF(std::fabs(det - 1.0f) < 1e-5f, "h22 the hang a turn, never a mirror (det %.6f)", det);
+        // In the room at a turned body: the palm still at the place; the barrel turned with the body.
+        const float point[3] = {0.3f, 1.1f, -0.2f};
+        float room[12];
+        hostrules::BodyRoom(point, 1.0f, hang, room);
+        Transform(room, palm, at);
+        const float ahead[3] = {-std::sin(1.0f), 0.0f, -std::cos(1.0f)};
+        const float flat = room[2] * ahead[0] + room[10] * ahead[2];
+        CheckF(MaxDiff(at, point, 3) < 1e-5f && flat > 0.25f && flat < 0.27f, "h23 a body turned 1 rad: the palm at the place, the barrel ahead of that body by cos 75 (%.3f)",
+               flat);
+    }
+    // The body's yaw following the head lazily (FollowYaw, bodyzones::Zones' rule).
+    {
+        const float slack = 0.6f;
+        const bool still = hostrules::FollowYaw(0.0f, 0.5f, slack) == 0.0f;
+        const float past = hostrules::FollowYaw(0.0f, 1.0f, slack), back = hostrules::FollowYaw(0.0f, -1.0f, slack);
+        // Across the wrap: body at 3.0, head at -3.0 (0.28 rad apart the short way): it stays.
+        const float wrapStill = hostrules::FollowYaw(3.0f, -3.0f, slack);
+        const float wrapPast = hostrules::FollowYaw(3.0f, -2.0f, slack);  // 2 pi - 5 apart (1.28): turned by 0.68, to -2.6 across the wrap
+        CheckF(still && std::fabs(past - 0.4f) < 1e-5f && std::fabs(back + 0.4f) < 1e-5f && wrapStill == 3.0f && std::fabs(wrapPast + 2.6f) < 1e-4f,
+               "h24 the body's yaw: still within the slack, turned by what's past it, across the wrap too (%.3f %.3f %.3f %.4f)", past, back, wrapStill, wrapPast);
+    }
 }
 
 // ---------------------------------------------------------------- the graphics part on WARP

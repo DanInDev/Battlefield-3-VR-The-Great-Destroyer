@@ -397,4 +397,40 @@ inline bool BodyInDraw(const float* drawFromHead, const float* headInRoom, const
     return true;
 }
 
+// ---------------------------------------------------------------- the primary on the sling (#55)
+
+// How the slung primary hangs, BF4-VR's src/body/arm_pose.cpp (publish_sling_primary, and edit_arms' gun "on the sling"): upright, its barrel 75
+// degrees down, its top facing where the body faces, the place the right hand holds it at the sling point. In BodyRoom's body frame (x the gun side,
+// y up, z back): the gun's z (its barrel) along (0, -sin 75, -cos 75), its y (its top) along (0, cos 75, -sin 75), its x along -x. palmOnGun: the
+// right palm on the gun's frame (skin::HeldNow's rightPalm); out: BodyRoom's hang, that palm at the place.
+inline constexpr float kSlingDownDegrees = 75.0f;
+inline void SlingHang(const float* palmOnGun, float* out) {
+    const float a = kSlingDownDegrees * 3.14159265f / 180.0f, s = std::sin(a), c = std::cos(a);
+    const float r[9] = {-1.0f, 0.0f, 0.0f, 0.0f, c, -s, 0.0f, -s, -c};  // rows; its columns the gun's x, y, z in the body's frame
+    for (int i = 0; i < 3; ++i) {
+        out[i * 4] = r[i * 3], out[i * 4 + 1] = r[i * 3 + 1], out[i * 4 + 2] = r[i * 3 + 2];
+        out[i * 4 + 3] = -(r[i * 3] * palmOnGun[0] + r[i * 3 + 1] * palmOnGun[1] + r[i * 3 + 2] * palmOnGun[2]);
+    }
+}
+
+// The body's yaw following the head's lazily (bodyzones::Zones' rule, the same slack): it turns only once the head is more than slack (radians) off
+// it, and then only by what's past the slack. Angles as bodyzones' (0 facing -z, + turned left), wrapped to [-pi, pi].
+inline float WrapAngle(float a) {
+    constexpr float kPi = 3.14159265f;
+    if (!std::isfinite(a))
+        return 0.0f;
+    a = std::fmod(a + kPi, 2.0f * kPi);
+    if (a < 0.0f)
+        a += 2.0f * kPi;
+    return a - kPi;
+}
+inline float FollowYaw(float body, float head, float slack) {
+    const float apart = WrapAngle(head - body);
+    if (apart > slack)
+        return WrapAngle(body + apart - slack);
+    if (apart < -slack)
+        return WrapAngle(body + apart + slack);
+    return body;
+}
+
 }  // namespace hostrules
