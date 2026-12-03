@@ -71,7 +71,7 @@ void Slots() {
     Check(drawrules::KeyFor(Item::Primary) == 1 && drawrules::KeyFor(Item::Secondary) == 2 && drawrules::KeyFor(Item::Gadget1) == 3 &&
               drawrules::KeyFor(Item::Gadget2) == 4,
           "the keys: 1 the primary, 2 the sidearm, 3 gadget 1, 4 gadget 2 (#44's bench)");
-    Check(drawrules::KeyFor(Item::Knife) == 0, "the knife: no key known");
+    Check(drawrules::KeyFor(Item::Knife) == 6 && drawrules::KeyFor(Item::None) == 0, "the knife: key 6 (#41's bench: 5 the grenade, 6 the knife); no place, no key");
 }
 
 void Draw() {
@@ -126,7 +126,8 @@ void NoKey() {
     o = sw.Request(Item::Secondary, false, gunslots::Slots{}, false, 0);
     Check(o.event == Event::NoSwitch && o.key == 0, "slots not told: no switch (%s)", o.why);
     o = sw.Request(Item::Knife, true, rifle, false, 0);
-    Check(o.event == Event::NoSwitch && o.key == 0 && o.slot == 7 && std::strstr(o.why, "knife"), "the knife: no switch, its key not known (%s)", o.why);
+    Check(o.event == Event::Press && o.key == 6 && o.slot == 7, "the knife at the left chest: key 6 pressed for slot 7");
+    sw.Step(true, With(rifle, 7), 100);  // (its slot reported: nothing waits after)
     o = sw.Request(Item::None, true, rifle, false, 0);
     Check(o.event == Event::None, "no place: nothing");
 }
@@ -145,10 +146,17 @@ void Replace() {
     sw.Step(true, With(rifle, 5), 950);
     Check(!sw.Waiting() && sw.Step(true, rifle, 5000).event == Event::None, "after a result nothing waits");
     // A draw that needs no key, made while one waits, ends the wait too: the slot reported after it isn't taken for the first.
-    sw.Request(Item::Secondary, true, rifle, false, 6000);
-    o = sw.Request(Item::Knife, true, rifle, false, 6100);
-    Check(o.event == Event::NoSwitch && !sw.Waiting(), "the knife while the pistol's draw waits: no switch, nothing waits");
-    Check(sw.Step(true, With(rifle, 1), 6200).event == Event::None, "  the pistol's slot reported then: nothing");
+    // (Before #41 the knife was that draw; it has key 6 now, so a kit without one stands in: a place the kit carries nothing at.)
+    const gunslots::Slots noKnife = Kit("0/Weapons/M16A4/M16A4|Weapons/M1911/M1911");
+    sw.Request(Item::Secondary, true, noKnife, false, 6000);
+    o = sw.Request(Item::Knife, true, noKnife, false, 6100);
+    Check(o.event == Event::NoSwitch && !sw.Waiting(), "the left chest of a kit with no knife while the pistol's draw waits: no switch, nothing waits");
+    Check(sw.Step(true, With(noKnife, 1), 6200).event == Event::None, "  the pistol's slot reported then: nothing");
+    sw.Request(Item::Secondary, true, rifle, false, 6300);
+    o = sw.Request(Item::Knife, true, rifle, false, 6400);
+    Check(o.event == Event::Press && o.key == 6 && sw.Waiting(), "the knife while the pistol's draw waits: its own key 6, waiting for slot 7");
+    Check(sw.Step(true, With(rifle, 1), 6500).event == Event::None, "  the pistol's slot reported then: not taken for the knife");
+    Check(sw.Step(true, With(rifle, 7), 6600).event == Event::Switched, "  the knife's slot: switched");
     sw.Request(Item::Gadget2, true, rifle, false, 7000);
     o = sw.Request(Item::Primary, true, rifle, false, 7100);
     Check(o.event == Event::AlreadyInHand && !sw.Waiting() && sw.Step(true, rifle, 7700).event == Event::None,

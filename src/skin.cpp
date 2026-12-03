@@ -1448,6 +1448,9 @@ void ReadWeaponSelection() {
     //   "drawtest 2"         the bench, together with [together] holsters = 1: a made-up head and gun hand at a place on the body (1 the sling,
     //                        2 the right hip, 3 the left chest, 4 the right shoulder, 5 the left), the grip pressed there once; the draw that
     //                        follows is the real one (togetherdraw.h, #35). Another number (or 0 between) for the next; the line taken away: off
+    //   "mpkeys 1"           the bench (together mode, no headset session): multiplayer's own actions sent as the controllers would (input::Bench, #41):
+    //                        1 the scoreboard (Tab) held 3 s, 2 spot (Q) tapped, 3 the quick knife (F) tapped, 6 the knife's key held as a draw's.
+    //                        Each once as the number changes (0 between for the same again); the line taken away: off
     //   "benchhands 1"       the bench (no headset session): the hands' frame step run from the Present hook with a made-up head (1.6 m up, level,
     //                        looking ahead), so "standin 1"'s right hand holds the gun and the hands' draws are placed with nobody in the headset
     //                        (xr_runtime.cpp OnPresent); never while a session runs; the line taken away: off
@@ -1512,6 +1515,7 @@ void ReadWeaponSelection() {
     bool sawScopeGov = false;
     int wristTest = 0;   // "wristtest": the wrist counter's made-up glance (wristdraw.h, #22), off unless a line says otherwise (the line taken away, off)
     int drawTest = 0;    // "drawtest": the together draw's made-up hand at a place (togetherdraw.h, #35), off unless a line says otherwise
+    int mpKeys = 0;      // "mpkeys": the bench's made-up multiplayer action (input::Bench, #41), none unless a line says otherwise
     int benchHands = 0;  // "benchhands": the hands' frame step with no headset session (BenchHands), off unless a line says otherwise
     float benchLook = 0.0f;  // "benchlook": its made-up head looking down this many degrees, level unless a line says otherwise
     int fpBatchLog = 0;  // "fpbatchlog": the first-person batches probe, off unless a line says otherwise (the line taken away, off at the next read)
@@ -2558,6 +2562,12 @@ void ReadWeaponSelection() {
             line = next;
             continue;
         }
+        if (const char* mk = std::strstr(line, "mpkeys")) {  // the bench's made-up multiplayer action (input::Bench, #41)
+            mpKeys = 0;
+            sscanf_s(mk + 6, "%d", &mpKeys);
+            line = next;
+            continue;
+        }
         if (const char* dt = std::strstr(line, "drawtest")) {  // the together draw's made-up hand at a place on the bench (togetherdraw.h, #35)
             drawTest = 0;
             sscanf_s(dt + 8, "%d", &drawTest);
@@ -3074,6 +3084,7 @@ void ReadWeaponSelection() {
     fpbatch::SetLog(fpBatchLog != 0);
     wristdraw::SetTest(wristTest);
     togetherdraw::SetBench(drawTest);
+    input::MpTest(mpKeys);
     benchLook = std::isfinite(benchLook) ? std::clamp(benchLook, -89.0f, 89.0f) : 0.0f;
     if (g_benchLook.exchange(benchLook) != benchLook)
         Log("Bench hands: the made-up head looking %.0f degrees down (benchlook)", benchLook);

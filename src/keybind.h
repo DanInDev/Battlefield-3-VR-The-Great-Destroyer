@@ -39,6 +39,9 @@ enum Key : uint8_t {
     kSprint,                         // Left Shift: the left stick's click
     kGrenade,                        // G
     kSlot1, kSlot2, kSlot5,          // 1, 2, 4: the rifle, the second gun, the launcher
+    kScoreboard,                     // Tab: the scoreboard (together mode: the pick input held, mpactions.h, #41)
+    kSpot,                           // Q: spot, ConceptCommMenu1 (together mode: the free left hand pointed, its trigger)
+    kMelee,                          // F: the quick knife, ConceptMeleeAttack (together mode: a thrust of the gun hand)
     kQteInteractDrag,                // E   \  the quick-time actions proper (the grips' presses: qte.h): the game's own defaults, never in the
     kQteFastMelee,                   // F    | player's settings (a line for one is followed all the same)
     kQteJumpClimb,                   // Space|
@@ -69,6 +72,9 @@ constexpr KeyInfo kKeys[kKeyCount] = {
     {"ConceptSelectInventoryItem1", -1, 0x02, "the first weapon"},
     {"ConceptSelectInventoryItem2", -1, 0x03, "the second weapon"},
     {"ConceptSelectInventoryItem5", -1, 0x05, "the launcher"},
+    {"ConceptScoreboard", -1, 0x0F, "the scoreboard"},
+    {"ConceptCommMenu1", -1, 0x10, "spot"},
+    {"ConceptMeleeAttack", -1, 0x21, "the quick knife"},
     {"ConceptQuicktimeInteractDrag", -1, 0x12, "a quick-time E"},
     {"ConceptQuicktimeFastMelee", -1, 0x21, "a quick-time F"},
     {"ConceptQuicktimeJumpClimb", -1, 0x39, "a quick-time Space"},
@@ -79,7 +85,8 @@ constexpr KeyInfo kKeys[kKeyCount] = {
 constexpr const char* kConcepts[] = {
     "ConceptMoveFB", "ConceptMoveLR", "ConceptJump", "ConceptCrouchOnHold", "ConceptCrouch", "ConceptProne", "ConceptInteract",
     "ConceptReload", "ConceptSprint", "ConceptThrowGrenade", "ConceptSelectInventoryItem1", "ConceptSelectInventoryItem2",
-    "ConceptSelectInventoryItem5", "ConceptQuicktimeInteractDrag", "ConceptQuicktimeFastMelee", "ConceptQuicktimeJumpClimb",
+    "ConceptSelectInventoryItem5", "ConceptScoreboard", "ConceptCommMenu1", "ConceptMeleeAttack", "ConceptQuicktimeInteractDrag",
+    "ConceptQuicktimeFastMelee", "ConceptQuicktimeJumpClimb",
     "ConceptQuicktimeCrouchDuck", "ConceptFire", "ConceptZoom",
 };
 constexpr int kConceptCount = static_cast<int>(sizeof(kConcepts) / sizeof(kConcepts[0]));

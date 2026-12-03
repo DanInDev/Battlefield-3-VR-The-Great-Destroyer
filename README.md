@@ -177,6 +177,10 @@ both hands and your gun.
 | Right stick | Turn; flick down: crouch (hold: prone); flick up: stand. Click: jump; hold 1 s: recenter |
 | X (left, Quest) | Drop the magazine; hold: the game's own reload |
 | Y (left, Quest) | Use (doors, prompts); hold 0.7 s: switch weapon |
+| Menu button (left, Quest) | Hold: the scoreboard (Index: press the left trackpad) |
+| Left hand held out ahead, its trigger | Spot: marks the enemy you're looking at |
+| A fast jab of the gun hand forward | The quick knife |
+| Grip at the left side of your chest | Draw the knife (with `[together] holsters=1`) |
 
 There's no aim button: bring the gun up to your eye and look through its sights. Keyboard: **F8** VR or flat view, **F9**
 recenter, **End** god mode (campaign only), **Home** one eye or both on the monitor.

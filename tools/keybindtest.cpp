@@ -232,6 +232,7 @@ constexpr uint8_t kToday[keybind::kKeyCount] = {
     0x12, 0x13,              // E, R
     0x2A, 0x22,              // Left Shift, G
     0x02, 0x03, 0x05,        // 1, 2, 4
+    0x0F, 0x10, 0x21,        // Tab, Q, F (#41: the scoreboard, spot, the quick knife)
     0x12, 0x21, 0x39, 0x2C,  // the quick-time E, F, Space, Z
 };
 
@@ -293,7 +294,7 @@ void Defaults() {
         (t.key[k].source == keybind::Source::kPlayer ? players : defaults) += t.key[k].source != keybind::Source::kNone;
     Report("1a", "the game's default bindings (the settings file as the game writes it): every key today's", DiffersFromToday(t) == 0,
            "%d differ; keys: %s", DiffersFromToday(t), Keys(t).c_str());
-    Report("1b", "... the play actions' from the file, the quick-time actions' the game's own (no lines for them)", players == 15 && defaults == 4,
+    Report("1b", "... the play actions' from the file, the quick-time actions', the scoreboard's and spot's the game's own (no lines for them)", players == 16 && defaults == 6,
            "%d from the file, %d the game's own; %d lines read, %d not understood", players, defaults, t.bindings.lines, t.bindings.bad);
     Report("1c", "... nothing for the log to say (no key moved, Fire and Zoom on their mouse buttons), no line not understood",
            n == 0 && t.bindings.bad == 0 && keybind::OnMouseButton(t.bindings, keybind::kFire, 0) && keybind::OnMouseButton(t.bindings, keybind::kZoom, 1),
@@ -610,6 +611,7 @@ void Guard() {
     was[keybind::kInteract] = was[keybind::kQteInteractDrag] = qte::kKeyE;
     was[keybind::kProne] = was[keybind::kQteCrouchDuck] = qte::kKeyZ;
     was[keybind::kQteFastMelee] = qte::kKeyF;
+    was[keybind::kMelee] = qte::kKeyF;  // (#41: the quick knife is F, the quick-time F's key: guarded as F, as F always was)
     int same = 0;
     std::string differ;
     for (int k = 0; k < keybind::kKeyCount; ++k) {
