@@ -99,6 +99,9 @@ void Present(IDXGISwapChain* swap) {
 
     wristpanel::Counts counts;
     counts.known = posebridge::ServerAmmo(counts.loaded, counts.spare, counts.capacity);
+    // (The bench: with "bfvr.sync fake" the client Lua tells the counts but polls no pose, so ServerAmmo's 3 s freshness never holds.)
+    if (!counts.known && test != 0)
+        counts.known = posebridge::ServerAmmoTold(counts.loaded, counts.spare, counts.capacity);
     if (!counts.known && test == 2)
         counts = {true, 27, 120, 30};
     if (shown != g_wasShown) {

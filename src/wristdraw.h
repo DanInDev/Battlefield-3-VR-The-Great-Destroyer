@@ -9,8 +9,9 @@
 // "offcentre": the projection here is the centred one), nor with only one view.
 //
 // weapon.txt "wristtest 1" (the bench, nobody in the headset): a made-up head looking down at a made-up right wrist turned to the eyes
-// (wristview BenchPose), through the same glance, with the server's counts; "wristtest 2" with made-up counts (27 over 4/30) when the server says
-// none. Every 2 s a line says where the counter's corners landed in each eye (pixels of the window's back buffer). The line taken away stops it.
+// (wristview BenchPose), through the same glance, with the server's counts (as last told: "rcon bfvr.sync fake reach" makes the bench's player a
+// VR player for the server, whose pouch then holds the spare rounds, but the client Lua then polls no pose); "wristtest 2" with made-up counts
+// (27 over 4/30) when the server says none. Every 2 s a line says where the counter's corners landed in each eye (pixels of the window's back buffer). The line taken away stops it.
 
 #include <dxgi.h>
 #include <openxr/openxr.h>
