@@ -40,6 +40,15 @@ void SetHudSkip(const uint64_t (&bits)[4]);
 // height, up to four; the first 0: none) left out.
 void SetHudSkipTextures(const uint32_t (&sizes)[4]);
 
+// The HUD grab (hudgrab.h, issue #53): the rectangle x0 y0 to x1 y1 (shares of the HUD draws' viewport) of the HUD's own layout drawn again, unplaced,
+// into a picture of the mod's own width pixels wide, each frame (the minimap for the left wrist, wristdraw.h). Off: nothing drawn, the picture let go.
+void SetHudGrab(bool on, float x0, float y0, float x1, float y1, int width);
+// The grab on for the layout's bottom-left corner wide x tall in the HUD viewport's heights (hudgrab BottomLeft: the minimap), and with hide that
+// corner left out of the eyes' copies of the HUD (on the wrist instead). SetHudGrab(false, ...) turns it off.
+void SetHudGrabCorner(float wide, float tall, int width, bool hide);
+// The grab's picture of the frame just finished (AddRef'd), its size and how many HUD draws went into it; false while off or not drawn lately.
+bool HudGrab(ID3D11ShaderResourceView** out, int* width, int* height, int* draws);
+
 // How many eyes' pictures have gone onto the window this frame so far (0: the left eye's scene is being drawn, 1: the right eye's, 2: the HUD's time).
 int EyePicturesSoFar();
 

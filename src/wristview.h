@@ -70,14 +70,17 @@ inline bool Corners(const Pose& head, const Eye& eye, const V3 (&quad)[4], float
 // The bench's made-up glance (wristdraw "wristtest", nobody in the headset): the head 1.6 m up looking 45 degrees down, the right grip with its glance
 // point (the inner wrist) 35 cm along that look, the palm's side (the right grip's -x) turned straight back to the eyes, the forearm level and
 // pointing to the right (+z, towards the elbow, along the room's +x), as a wrist held across the body to read a watch.
-inline void BenchPose(Pose& head, Pose& grip) {
+// hand 0: the left wrist instead (#53), mirrored: the palm's side (the left grip's +x) to the eyes, the forearm pointing left. side: the glance point
+// moved that many metres along the room's x (both wrists at once without one on the other).
+inline void BenchPose(Pose& head, Pose& grip, int hand = 1, float side = 0.0f) {
     const float half = -0.39269908f;  // -45 degrees about x, halved: the look tipped down
     head.position = {0.0f, 1.6f, 0.0f};
     head.orientation = {std::sin(half), 0.0f, 0.0f, std::cos(half)};
     const V3 look = wristglance::Rotate(head.orientation, {0.0f, 0.0f, -1.0f});
-    const V3 point{head.position.x + look.x * 0.35f, head.position.y + look.y * 0.35f, head.position.z + look.z * 0.35f};
-    // The grip's axes: x along the look (so -x, the right palm's side, faces the eyes), z the room's +x, y = z x x.
-    const V3 x = look, z{1.0f, 0.0f, 0.0f};
+    const V3 point{head.position.x + look.x * 0.35f + side, head.position.y + look.y * 0.35f, head.position.z + look.z * 0.35f};
+    // The grip's axes: x along the look (so -x, the right palm's side, faces the eyes), z the room's +x, y = z x x; the left's both turned round y.
+    const float m = hand == 0 ? -1.0f : 1.0f;
+    const V3 x{look.x * m, look.y * m, look.z * m}, z{m, 0.0f, 0.0f};
     const V3 y{z.y * x.z - z.z * x.y, z.z * x.x - z.x * x.z, z.x * x.y - z.y * x.x};
     // The quaternion of the rotation whose columns are x, y, z (Shepperd's way, the trace's branch: it is positive here).
     const float trace = x.x + y.y + z.z;

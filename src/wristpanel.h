@@ -284,11 +284,12 @@ public:
     bool Init(ID3D11Device* device);
     void Release();
     bool Draw(ID3D11DeviceContext* ctx, ID3D11RenderTargetView* target, const D3D11_VIEWPORT& viewport, const float (&corners)[4][4],
-              ID3D11ShaderResourceView* picture);
+              ID3D11ShaderResourceView* picture, bool opaque = false);
 
 private:
     ID3D11VertexShader* vs_ = nullptr;
     ID3D11PixelShader* ps_ = nullptr;
+    ID3D11PixelShader* opaquePs_ = nullptr;  // (alpha taken as 1: a picture whose alpha means nothing, the HUD grab's)
     ID3D11InputLayout* layout_ = nullptr;
     ID3D11Buffer* vb_ = nullptr;
     ID3D11SamplerState* sampler_ = nullptr;

@@ -1434,7 +1434,10 @@ void ReadWeaponSelection() {
     //   "fpprobe 20"         research, read-only: the next 20 projection-shaped matrices the first-person match doesn't take, with their scales
     //                        (issue #11: how multiplayer's first-person FOV, 55, was told from the world's 48.5)
     //   "wristtest 1"        the bench: a made-up head looking at a made-up right wrist, the ammo counter drawn there in both eyes with the
-    //                        server's counts (wristdraw.h, #22); "wristtest 2" made-up counts when the server says none; its line taken away: off
+    //                        server's counts (wristdraw.h, #22), and the minimap at the left wrist, gone from the HUD's corner (#53);
+    //                        "wristtest 2" made-up counts when the server says none; "wristtest 3" the whole HUD on the left wrist and written
+    //                        to hudgrab.bmp (research: the minimap's corner measured); "wristtest 4" both hands held down (no panel, and no
+    //                        minimap in the corner either); its line taken away: off
     //   "fpbatchlog 1"       research, read-only: once a second a line for each kind of first-person batch the game draws (its flags, views, origin,
     //                        camera, meshes) and the draws made with its camera (fpbatch.cpp, docs\research\fp_batches.md); only while the line is
     //                        there: without it the game's camera set isn't hooked at all

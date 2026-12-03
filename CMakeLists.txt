@@ -770,6 +770,13 @@ target_link_libraries(wristpaneltest PRIVATE d3d11 d3dcompiler)
 add_executable(wristdrawtest tools/wristdrawtest.cpp src/wristpanel.cpp)
 target_compile_definitions(wristdrawtest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 target_link_libraries(wristdrawtest PRIVATE d3d11 d3dcompiler)
+# A rectangle of the HUD's layout grabbed into a picture of its own and left out of the eyes' copies (src/hudgrab.h, issue #53: the minimap on the
+# left wrist): the plan for the whole window and the measured corner (512x409 as on the bench), the corner by window shape, the game's scissor moved,
+# the bands round a hole against every pixel of 400 random cases; on WARP the corner's picture against the window it was drawn from, and a quad drawn
+# through the bands: the hole untouched, everything else drawn once.
+add_executable(hudgrabtest tools/hudgrabtest.cpp)
+target_compile_definitions(hudgrabtest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+target_link_libraries(hudgrabtest PRIVATE d3d11 d3dcompiler)
 
 # The pose line for the server mod (src/posewire.h): the body frame along the gun, the hands from the eyes, the head's turn.
 add_executable(posewiretest tools/posewiretest.cpp)

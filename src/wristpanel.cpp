@@ -31,6 +31,7 @@ P VS(V v) { P p; p.pos = v.pos; p.uv = v.uv; return p; }
 Texture2D picture : register(t0);
 SamplerState linearClamp : register(s0);
 float4 PS(P p) : SV_Target { return picture.Sample(linearClamp, p.uv); }
+float4 PSOpaque(P p) : SV_Target { return float4(picture.Sample(linearClamp, p.uv).rgb, 1.0); }
 )";
 
 struct Vertex {
@@ -296,8 +297,12 @@ bool Painter::Init(ID3D11Device* device) {
         return false;
     ID3DBlob* vs = Compile(kPaintShader, sizeof(kPaintShader) - 1, "VS", "vs_4_0");
     ID3DBlob* ps = Compile(kPaintShader, sizeof(kPaintShader) - 1, "PS", "ps_4_0");
+    ID3DBlob* po = Compile(kPaintShader, sizeof(kPaintShader) - 1, "PSOpaque", "ps_4_0");
     bool ok = vs && ps && SUCCEEDED(device->CreateVertexShader(vs->GetBufferPointer(), vs->GetBufferSize(), nullptr, &vs_)) &&
-              SUCCEEDED(device->CreatePixelShader(ps->GetBufferPointer(), ps->GetBufferSize(), nullptr, &ps_));
+              SUCCEEDED(device->CreatePixelShader(ps->GetBufferPointer(), ps->GetBufferSize(), nullptr, &ps_)) && po &&
+              SUCCEEDED(device->CreatePixelShader(po->GetBufferPointer(), po->GetBufferSize(), nullptr, &opaquePs_));
+    if (po)
+        po->Release();
     const D3D11_INPUT_ELEMENT_DESC elements[] = {
         {"POSITION", 0, DXGI_FORMAT_R32G32B32A32_FLOAT, 0, 0, D3D11_INPUT_PER_VERTEX_DATA, 0},
         {"TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT, 0, 16, D3D11_INPUT_PER_VERTEX_DATA, 0},
@@ -332,12 +337,13 @@ void Painter::Release() {
     Drop(sampler_);
     Drop(vb_);
     Drop(layout_);
+    Drop(opaquePs_);
     Drop(ps_);
     Drop(vs_);
 }
 
 bool Painter::Draw(ID3D11DeviceContext* ctx, ID3D11RenderTargetView* target, const D3D11_VIEWPORT& viewport, const float (&corners)[4][4],
-                   ID3D11ShaderResourceView* picture) {
+                   ID3D11ShaderResourceView* picture, bool opaque) {
     if (!ctx || !target || !picture || !vb_)
         return false;
     D3D11_MAPPED_SUBRESOURCE m;
@@ -364,7 +370,7 @@ bool Painter::Draw(ID3D11DeviceContext* ctx, ID3D11RenderTargetView* target, con
     ctx->OMSetBlendState(blend_, zero, 0xFFFFFFFF);
     ctx->OMSetDepthStencilState(ds_, 0);
     ctx->VSSetShader(vs_, nullptr, 0);
-    ctx->PSSetShader(ps_, nullptr, 0);
+    ctx->PSSetShader(opaque ? opaquePs_ : ps_, nullptr, 0);
     ctx->GSSetShader(nullptr, nullptr, 0);
     ctx->HSSetShader(nullptr, nullptr, 0);
     ctx->DSSetShader(nullptr, nullptr, 0);
