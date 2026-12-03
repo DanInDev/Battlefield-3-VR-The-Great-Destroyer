@@ -3332,6 +3332,23 @@ void OnPresent(IDXGISwapChain* swap) {
     overlay::NewFrame();         // the next frame's eye pictures follow
     // Hotkeys and the camera tools work without a headset.
     PollHotkeys();
+    // weapon.txt "benchhands 1" (the bench: no headset session, nobody in it): the frame loop's hands step (BuildStereo's) run from here with a made-up head,
+    // 1.6 m up, level, looking ahead (the room's -z), so "standin 1"'s right hand holds the gun and the hands' draws are placed as with somebody in the headset.
+    // Never while a session runs: its own frame loop does this then.
+    if (!g_running && skin::BenchHands()) {
+        XrPosef head{};
+        head.orientation = {0.0f, 0.0f, 0.0f, 1.0f};
+        head.position = {0.0f, 1.6f, 0.0f};
+        input::SyncAlone();
+        input::StandIn(head);
+        camera::SetHandsPose(0);
+        hands::Update(head);
+        static ULONGLONG s_said = 0;
+        if (const ULONGLONG now = GetTickCount64(); now - s_said >= 5000) {
+            s_said = now;
+            Log("Bench hands: the hands' step run with the made-up head (stand-in %s)", input::StandingIn() ? "holding" : "not holding: weapon.txt standin 1");
+        }
+    }
     MenuPointer(swap);
     DrawFocusBands(swap);
     // The cursor's crosshair on the flat screen (issue #8), into the back buffer before the headset's copy and the game's Present.
