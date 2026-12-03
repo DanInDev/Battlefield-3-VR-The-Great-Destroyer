@@ -69,6 +69,7 @@
 #include "steer.h"
 #include "stretch.h"
 #include "usepoint.h"
+#include "togetherdraw.h"
 #include "views.h"
 #include "workhand.h"
 
@@ -6156,6 +6157,10 @@ void UseFrame(const grasp::Frame& f, const holster::Result& hr, bool enabled, us
         if (testing && out.tap == 0) {
             if (interact())
                 Log("Interact: the use test's hand's click with no prompt the mod sees (%s): no use key tapped (a test's hand never presses it)", words);
+        } else if (togetherdraw::ClaimsGrip(out.tap)) {
+            if (interact())
+                Log("Interact: the %s hand's click (%s) began at a place on the body: the draw's, no use key tapped ([together] holsters)", kHand[out.tap],
+                    words);
         } else if (input::TapInteract("a free hand's click, no prompt the mod sees (the grip as the use key)", &whyNot, key, sizeof(key))) {
             if (interact())
                 Log("Interact: the %s hand's click with no prompt the mod sees (%s): the use key %s tapped (a vehicle's entry, a mounted gun's, or another "
@@ -6655,7 +6660,12 @@ void FreeHands(skin::HandTargets& t, const float* fromHead, const float* toView,
         s_picksWas = picks;
     }
     holster::Result hr;
-    holster::Update(g_holsterSet, hf, g_holster, hr);
+    // ([together] holsters on a server: the body's places are togetherdraw's, so the campaign's shoulder holsters answer nothing, as "holsters 0" does:
+    // a gun left put away still comes back into the right hand.)
+    holster::Settings holsterSet = g_holsterSet;
+    if (togetherdraw::On())
+        holsterSet.on = false;
+    holster::Update(holsterSet, hf, g_holster, hr);
     g_holsterTaken = 0;  // (heard: Arrive this frame, if the gun changed, and Update)
     // Flow (b)'s lay-down kept (pickrules::LaidBack): a new life on its level whose kit gives the scene's gun again in its slot (the "RPG" checkpoint after
     // a death at the fire window's end, a late hit's) makes the record again from it, put down where it lay meanwhile (HostBeforeStep) and laid there
@@ -7716,6 +7726,7 @@ void MakeLeftOffset() {
 }
 
 void Update(const XrPosef& head) {
+    togetherdraw::Update(head);  // ([together] holsters, #57: first, so a squeeze at a place on the body is the draw's before the hands' paths see it)
     g_badStage = nullptr;
     g_badBone = -2;
     g_stretchFrame = stretch::Frame{};  // (this frame's stretch findings: said at the end)

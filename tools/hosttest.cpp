@@ -16,6 +16,9 @@
 //   depth-only pixels), a pixel shader's view of a size the pass hasn't (drawn with the kept one), its depth draws only after its colour draws in
 //   that eye (never a silhouette), a part the game stopped drawing left out then let go of (none churned at a new time it lies), the game's
 //   vertex buffer put in another's place (its copies stay two), the Mk11's nine draws of the mod's for one kept (more than twelve: refused, said).
+//   h17-h18, w21-w24, a place on the body (#61, for #55's sling and hip): its frame in the room (bodyzones' yaw, BodyPoint, SlotModelPoint) and in a draw
+//   through the head (carried with the head and body, turned against a head turned alone); the kept gun hosted there in both eyes, where the test's
+//   own vectors put it and as the game's own draws of it there, every state put back, a part not noted lately left out, its depth only after its colour.
 // Prints PASS or FAIL per check; the exit code is the failures. WARP not there: the w checks are skipped (said).
 
 #include <windows.h>
@@ -29,6 +32,7 @@
 #include <cstring>
 #include <vector>
 
+#include "../src/bodyzones.h"
 #include "../src/gunbody.h"
 #include "../src/gunhost.h"
 #include "../src/hostrules.h"
@@ -404,6 +408,77 @@ void PureChecks() {
         CheckF(hostrules::NotedLately(1000, 3000) && !hostrules::NotedLately(999, 3000), "h16 a draw noted within %llu ms of its kind's newest note: hosted; one before: not",
                hostrules::kNotedWithinMs);
         CheckF(hostrules::NotedLately(3005, 3000), "h16 ... one noted after it (another thread's note): hosted");
+    }
+    // ---- h17: a place on the body in the room (#61): bodyzones' yaw, its places, its move ahead ----
+    {
+        const float point[3] = {0.4f, 1.1f, -0.3f}, ident[12] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
+        float at0[12], at90[12];
+        hostrules::BodyRoom(point, 0.0f, ident, at0);
+        const float want0[12] = {1, 0, 0, 0.4f, 0, 1, 0, 1.1f, 0, 0, 1, -0.3f};
+        CheckF(MaxDiff(at0, want0, 12) == 0.0f, "h17 a body facing -z, nothing hung: the place's frame the room's axes at the place, exactly");
+        hostrules::BodyRoom(point, 1.5707964f, ident, at90);
+        // Turned a quarter left: its right (x) is the room's -z, its back (z) the room's +x (bodyzones: right (cos, 0, -sin), forward (-sin, 0, -cos)).
+        const float right[3] = {at90[0], at90[4], at90[8]}, back[3] = {at90[2], at90[6], at90[10]};
+        CheckF(std::fabs(right[2] + 1.0f) < 1e-6f && std::fabs(back[0] - 1.0f) < 1e-6f && std::fabs(at90[5] - 1.0f) < 1e-6f,
+               "h17 turned a quarter left: its gun side along the room's -z (%.3f), its back along +x (%.3f), up kept", right[2], back[0]);
+        // hang's translation is in the body's frame: as bodyzones lays out a place (BodyPoint) and moves an item ahead off the chest (SlotModelPoint).
+        const bodyzones::V3 head{0.2f, 1.62f, 0.5f};
+        const float yaw = 0.7f;
+        const bodyzones::V3 sling = bodyzones::BodyPoint(head, yaw, bodyzones::kSling, false);
+        const float at[3] = {head.x, head.y, head.z};
+        const float offset[12] = {1, 0, 0, bodyzones::kSling.x, 0, 1, 0, bodyzones::kSling.y, 0, 0, 1, bodyzones::kSling.z};
+        float viaHang[12];
+        hostrules::BodyRoom(at, yaw, offset, viaHang);
+        const float d1 = std::max({std::fabs(viaHang[3] - sling.x), std::fabs(viaHang[7] - sling.y), std::fabs(viaHang[11] - sling.z)});
+        const float place[3] = {sling.x, sling.y, sling.z}, ahead[12] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, -0.08f};
+        float aheadRoom[12];
+        hostrules::BodyRoom(place, yaw, ahead, aheadRoom);
+        const bodyzones::V3 model = bodyzones::SlotModelPoint(sling, yaw, 0.08f);
+        const float d2 = std::max({std::fabs(aheadRoom[3] - model.x), std::fabs(aheadRoom[7] - model.y), std::fabs(aheadRoom[11] - model.z)});
+        CheckF(d1 < 1e-6f && d2 < 1e-6f, "h17 the sling's offset as hang from the eyes: bodyzones' BodyPoint (%.1g m off); 8 cm ahead: its SlotModelPoint (%.1g m)", d1,
+               d2);
+    }
+    // ---- h18: the place in a draw's space, through the head ----
+    {
+        const float yAxis[3] = {0, 1, 0}, hang[12] = {0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1, -0.125f};
+        float draw[12];
+        Pose(draw, yAxis, 0.0f, 0.03f, -1.2f, 0.0f);  // (the head into a draw: an eye 3 cm to the side, the arms' space 1.2 m down)
+        const bodyzones::V3 off{0.125f, -0.375f, 0.0f};
+        float out[2][12];
+        bool ok = true;
+        const float yaws[2] = {0.0f, 1.1f};
+        const float heads[2][3] = {{0.25f, 1.5f, 0.5f}, {-0.4f, 1.6f, 0.9f}};
+        for (int k = 0; k < 2; ++k) {
+            float headRoom[12], placeRoom[12];
+            Pose(headRoom, yAxis, yaws[k], heads[k][0], heads[k][1], heads[k][2]);
+            const bodyzones::V3 p = bodyzones::BodyPoint({heads[k][0], heads[k][1], heads[k][2]}, yaws[k], off, false);
+            const float point[3] = {p.x, p.y, p.z};
+            hostrules::BodyRoom(point, yaws[k], hang, placeRoom);
+            ok = hostrules::BodyInDraw(draw, headRoom, placeRoom, out[k]) && ok;
+        }
+        CheckF(ok && MaxDiff(out[0], out[1], 12) < 1e-5f, "h18 the head and the body turned 1.1 rad and moved together: the place where it was in the draw (%.1g off)",
+               MaxDiff(out[0], out[1], 12));
+        // The head alone turned 0.3 rad left, the body not: the place turns 0.3 rad right about the head in the draw.
+        float headRoom[12], placeRoom[12], turned[12], still[12], right[12], want[12];
+        Pose(headRoom, yAxis, 0.3f, 0.25f, 1.5f, 0.5f);
+        const bodyzones::V3 p = bodyzones::BodyPoint({0.25f, 1.5f, 0.5f}, 0.0f, off, false);
+        const float point[3] = {p.x, p.y, p.z};
+        hostrules::BodyRoom(point, 0.0f, hang, placeRoom);
+        hostrules::BodyInDraw(draw, headRoom, placeRoom, turned);
+        float drawInv[12], inHead[12];
+        hostrules::Invert(draw, drawInv);
+        hostrules::Compose(drawInv, out[0], inHead);
+        Pose(right, yAxis, -0.3f, 0, 0, 0);
+        hostrules::Compose(right, inHead, still);
+        hostrules::Compose(draw, still, want);
+        CheckF(MaxDiff(turned, want, 12) < 1e-5f, "h18 the head alone turned 0.3 rad left: the place turned 0.3 rad right about the head (%.1g off)",
+               MaxDiff(turned, want, 12));
+        float flat[12] = {}, nan[12];
+        std::memcpy(nan, placeRoom, sizeof(nan));
+        nan[3] = std::nanf("");
+        float untouched[12] = {7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7};
+        const bool flatOk = hostrules::BodyInDraw(draw, flat, placeRoom, untouched), nanOk = hostrules::BodyInDraw(draw, headRoom, nan, untouched);
+        CheckF(!flatOk && !nanOk && untouched[0] == 7.0f, "h18 a head that can't be inverted, a place not finite: no frame (nothing hosted), the output untouched");
     }
 }
 
@@ -934,6 +1009,220 @@ struct Bound {
     }
 };
 
+// ---------------------------------------------------------------- w21-w24: hosted at a place on the body (#61)
+
+// The test's own way to where the gun's two boxes fall in the picture, apart from hostrules' matrices: each box corner through plain vectors (the hang,
+// the body's yaw about the place, back to the head and its yaw, the draw's move), the box's least and most x, y, then each pixel's centre in or out.
+// The body at bodyYaw with its eyes at head, the place offset off (bodyzones' body frame, the reference body), the head at headYaw; hang as in
+// hostrules::BodyRoom; the draw from the head a move by drawAt (no turn); the picture as ViewBytes's (x, y kept, moved by dx).
+struct BodyCase {
+    float head[3] = {};
+    float headYaw = 0.0f, bodyYaw = 0.0f;
+    float off[3] = {};
+    float hang[12] = {};
+    float drawAt[3] = {};
+};
+void TurnY(float yaw, const float* v, float* out) {
+    const float s = std::sin(yaw), c = std::cos(yaw);
+    const float x = c * v[0] + s * v[2], z = -s * v[0] + c * v[2];
+    out[0] = x, out[1] = v[1], out[2] = z;
+}
+void CornerInDraw(const BodyCase& b, const float* gunPoint, float* out) {
+    float hung[3], body[3], room[3], rel[3], head[3];
+    for (int i = 0; i < 3; ++i)
+        hung[i] = b.hang[i * 4] * gunPoint[0] + b.hang[i * 4 + 1] * gunPoint[1] + b.hang[i * 4 + 2] * gunPoint[2] + b.hang[i * 4 + 3] + b.off[i];
+    TurnY(b.bodyYaw, hung, body);
+    for (int i = 0; i < 3; ++i)
+        room[i] = b.head[i] + body[i], rel[i] = room[i] - b.head[i];
+    TurnY(-b.headYaw, rel, head);
+    for (int i = 0; i < 3; ++i)
+        out[i] = head[i] + b.drawAt[i];
+}
+struct Rect {
+    float x0 = 1e9f, x1 = -1e9f, y0 = 1e9f, y1 = -1e9f;
+    bool In(float x, float y) const { return x > x0 && x < x1 && y > y0 && y < y1; }
+};
+// A box (centre c, half sizes h, on the gun's frame) in the picture.
+Rect BoxRect(const BodyCase& b, const float* c, const float* h, float dx) {
+    Rect r;
+    for (int k = 0; k < 8; ++k) {
+        const float p[3] = {c[0] + ((k & 1) ? h[0] : -h[0]), c[1] + ((k & 2) ? h[1] : -h[1]), c[2] + ((k & 4) ? h[2] : -h[2])};
+        float d[3];
+        CornerInDraw(b, p, d);
+        r.x0 = std::min(r.x0, d[0] + dx), r.x1 = std::max(r.x1, d[0] + dx), r.y0 = std::min(r.y0, d[1]), r.y1 = std::max(r.y1, d[1]);
+    }
+    return r;
+}
+// Pixels of the first target whose cover (anything drawn) isn't the boxes' expected one: the gun's body, its sight (bone 1, raised 3.125 cm on its
+// frame: GunPalette), and the other gun at its corner (HostPalette). gunPixels: those expected of the hosted gun.
+int CoverMismatch(const BodyCase& b, float dx, const Image& target, int* gunPixels) {
+    const float c0[3] = {0, 0, 0}, h0[3] = {0.5f, 0.125f, 0.125f}, c1[3] = {0.125f, 0.25f + 0.03125f, 0}, h1[3] = {0.0625f, 0.0625f, 0.0625f};
+    const Rect body = BoxRect(b, c0, h0, dx), sight = BoxRect(b, c1, h1, dx);
+    Rect other;
+    other.x0 = 0.65f + dx, other.x1 = 0.85f + dx, other.y0 = -0.85f, other.y1 = -0.65f;
+    int wrong = 0, gun = 0;
+    for (UINT j = 0; j < kSize; ++j)
+        for (UINT i = 0; i < kSize; ++i) {
+            const float x = -1.0f + (i + 0.5f) * 2.0f / kSize, y = 1.0f - (j + 0.5f) * 2.0f / kSize;
+            const bool isGun = body.In(x, y) || sight.In(x, y);
+            gun += isGun;
+            wrong += (isGun || other.In(x, y)) != (target[j * kSize + i] != 0);
+        }
+    if (gunPixels)
+        *gunPixels = gun;
+    return wrong;
+}
+// The case's frame in the draw by hostrules (the place from bodyzones).
+bool BodyFrameOf(const BodyCase& b, float* out) {
+    const float yAxis[3] = {0, 1, 0};
+    float headRoom[12], draw[12], placeRoom[12];
+    Pose(headRoom, yAxis, b.headYaw, b.head[0], b.head[1], b.head[2]);
+    Pose(draw, yAxis, 0.0f, b.drawAt[0], b.drawAt[1], b.drawAt[2]);
+    const bodyzones::V3 p = bodyzones::BodyPoint({b.head[0], b.head[1], b.head[2]}, b.bodyYaw, {b.off[0], b.off[1], b.off[2]}, false);
+    const float point[3] = {p.x, p.y, p.z};
+    hostrules::BodyRoom(point, b.bodyYaw, b.hang, placeRoom);
+    return hostrules::BodyInDraw(draw, headRoom, placeRoom, out);
+}
+
+void BodyChecks(Gpu& g, unsigned long long t0) {
+    // The gun hung down a place 12.5 cm to the gun side and 37.5 cm below the eyes, 12.5 cm ahead (as a slung rifle hangs, BF4-VR's sling turned
+    // down): exact numbers (quarters, eighths, a quarter turn), so with the body and the head facing -z the frame is exact and the host bit for bit.
+    BodyCase a;
+    a.head[0] = 0.25f, a.head[1] = 1.5f, a.head[2] = 0.5f;
+    a.off[0] = 0.125f, a.off[1] = -0.375f, a.off[2] = 0.0f;
+    const float hang[12] = {0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1, -0.125f};
+    std::memcpy(a.hang, hang, sizeof(hang));
+    BodyCase b = a;  // the head and the body turned 1.1 rad together, elsewhere in the room
+    b.head[0] = -0.4f, b.head[1] = 1.6f, b.head[2] = 0.9f;
+    b.headYaw = b.bodyYaw = 1.1f;
+    BodyCase c = a;  // the body a quarter left of the head (bodyzones' lazy yaw): the gun's side towards the eyes
+    c.bodyYaw = 1.5707964f;
+    const float dx[2] = {-0.0625f, 0.0625f};  // the two eyes' views
+    float fa[12], fb[12], fc[12];
+    const bool frames = BodyFrameOf(a, fa) && BodyFrameOf(b, fb) && BodyFrameOf(c, fc);
+    Check(frames, "w21 the three places' frames in the draw (hostrules::BodyRoom, BodyInDraw)");
+    if (!frames)
+        return;
+
+    // ---- w21: hosted at the body's place, in each eye: where the test's own vectors put it, and as the game's own draws of it there ----
+    {
+        gunhost::Clear();
+        Frame fr;
+        // Kept where the game drew it before (anywhere: here the w-cases' exact pose), hosted at the body's place after.
+        const float lay[12] = {0, -1, 0, -0.25f, 1, 0, 0, -0.125f, 0, 0, 1, 0.25f};
+        KeepFrame(g.imm, g, fr, lay, t0);
+        const BodyCase* cases[3] = {&a, &b, &c};
+        const float* frame[3] = {fa, fb, fc};
+        const char* name[3] = {"facing -z", "turned 1.1 rad with the head", "a quarter left of the head"};
+        Image eyes[3][2][3];
+        uint32_t serial = 700;
+        for (int k = 0; k < 3; ++k) {
+            HostedFrame h[2][2];
+            for (int round = 0; round < 2; ++round, ++serial)
+                for (int eye = 0; eye < 2; ++eye) {
+                    Frame view = fr;
+                    view.viewDx = dx[eye];
+                    h[round][eye] = HostFrame(g.imm, g, view, frame[k], t0 + 100 + serial, serial, true, eye);
+                    if (round == 1)
+                        ReadBack(g, eyes[k][eye]);
+                }
+            for (int eye = 0; eye < 2; ++eye) {
+                int gun = 0;
+                const int wrong = CoverMismatch(*cases[k], dx[eye], eyes[k][eye][0], &gun);
+                Frame view = fr;
+                view.viewDx = dx[eye];
+                Image ref[3];
+                GameFrame(g.imm, g, view, frame[k], ref);
+                const int differ = Differ(ref, eyes[k][eye]);
+                CheckF(h[1][eye].depthDraws == 1 && h[1][eye].colourDraws == 1 && gun > 150 && wrong == 0 && differ <= (k == 0 ? 0 : 6),
+                       "w21 %s, the %s eye: drawn (%d depth, %d colour) where the test's own vectors put it (%d pixels of the gun, %d not as expected) and "
+                       "as the game's own draws of it there (%d of %d differ%s)", name[k], eye ? "right" : "left", h[1][eye].depthDraws,
+                       h[1][eye].colourDraws, gun, wrong, differ, 3 * static_cast<int>(kSize * kSize), k == 0 ? ": exact" : ", 6 at most: a last bit at an edge");
+            }
+        }
+        // The two eyes see it apart by their views alone (the same frame): each eye's picture is the other's moved by the eyes' 4 pixels.
+        int moved = 0;
+        for (UINT j = 0; j < kSize; ++j)
+            for (UINT i = 0; i + 4 < kSize; ++i)
+                moved += eyes[0][0][1][j * kSize + i] != eyes[0][1][1][j * kSize + i + 4];
+        CheckF(moved == 0 && Differ(eyes[0][0], eyes[0][1]) > 0, "w21 ... the left and right eye's pictures 4 pixels apart, nothing else (%d pixels otherwise)", moved);
+        CheckF(Differ(eyes[0][0], eyes[1][0]) <= 6, "w21 ... the head and the body turned together: the same picture as facing -z (%d differ)",
+               Differ(eyes[0][0], eyes[1][0]));
+    }
+    // ---- w22: every state Host touches put back, hosting at the body's place ----
+    {
+        Frame fr;
+        uint8_t host[4096];
+        HostPalette(host);
+        bool same = true;
+        int drawn = 0;
+        for (int depth = 0; depth < 2; ++depth) {
+            Clear(g.imm, g);
+            Common(g.imm, g, fr);
+            depth ? DepthPass(g.imm, g) : ColourPass(g.imm, g);
+            GameDraw(g.imm, g, g.hostVb, g.hostIb, host, fr.hostTint, kHostCount, 0);
+            Bound before, after;
+            before.Take(g.imm);
+            drawn += gunhost::Host(g.imm, TestFns(), kGun, fc, t0 + 900, 0, 720).draws;  // (serial 720: its colour in the left eye just before)
+            after.Take(g.imm);
+            same = same && before.Same(after);
+            before.Release(), after.Release();
+        }
+        CheckF(same && drawn == 2, "w22 hosted at the body's place in a colour and a depth pass (%d drawn): the input stage, both shaders and all they had "
+               "bound, the rasterizer, blend and depth states, the targets as they were", drawn);
+    }
+    // ---- w23: a kept draw not noted for hostrules::kNotedWithinMs not drawn at the body's place ----
+    {
+        gunhost::Clear();
+        const unsigned long long t = t0 + 20000;
+        Frame fr;
+        const float lay[12] = {0, -1, 0, -0.25f, 1, 0, 0, -0.125f, 0, 0, 1, 0.25f};
+        Clear(g.imm, g);
+        Common(g.imm, g, fr);
+        DepthPass(g.imm, g);
+        LyingDraw(g.imm, g, lay, fr.tint, kDepthCount, kDepthStart, true, t);
+        ColourPass(g.imm, g);
+        LyingDraw(g.imm, g, lay, fr.tint, kColourCount, kColourStart, true, t);
+        LyingDraw(g.imm, g, lay, fr.tint, 36, 36, true, t);  // (a part drawn on its own: its sight)
+        const HostedFrame now = HostFrame(g.imm, g, fr, fa, t + 100, 800);
+        KeepFrame(g.imm, g, fr, lay, t + 1000 + hostrules::kNotedWithinMs);  // (the part not drawn since)
+        const HostedFrame later = HostFrame(g.imm, g, fr, fa, t + 1100 + hostrules::kNotedWithinMs, 801);
+        CheckF(now.colourDraws == 2 && later.colourDraws == 1,
+               "w23 a part noted with the gun: hosted at the body's place (%d colour draws); not noted for %llu ms while the gun was: left out (%d)", now.colourDraws,
+               1000 + hostrules::kNotedWithinMs, later.colourDraws);
+    }
+    // ---- w24: its depth at the body's place only after its colour, in each eye ----
+    {
+        gunhost::Clear();
+        Frame fr;
+        const float lay[12] = {0, -1, 0, -0.25f, 1, 0, 0, -0.125f, 0, 0, 1, 0.25f};
+        KeepFrame(g.imm, g, fr, lay, t0 + 30000);
+        gunhost::TakeStats();
+        HostedFrame first[2], next[2];
+        int alone[2] = {};
+        for (int eye = 0; eye < 2; ++eye) {
+            Frame view = fr;
+            view.viewDx = dx[eye];
+            first[eye] = HostFrame(g.imm, g, view, fa, t0 + 30100, 900, true, eye);
+            Image got[3];
+            ReadBack(g, got);
+            alone[eye] = DepthOnly(ReadDepth(g), got);
+        }
+        for (int eye = 0; eye < 2; ++eye) {
+            Frame view = fr;
+            view.viewDx = dx[eye];
+            next[eye] = HostFrame(g.imm, g, view, fa, t0 + 30110, 901, true, eye);
+        }
+        const gunhost::Stats s = gunhost::TakeStats();
+        CheckF(first[0].depthDraws == 0 && first[1].depthDraws == 0 && first[0].colourDraws == 1 && first[1].colourDraws == 1 && alone[0] == 0 && alone[1] == 0 &&
+                   s.depthHeld == 2,
+               "w24 its first frame at the body's place: its depth held back in each eye (%u held), its colour drawn, no pixel of its depth alone (%d, %d)",
+               s.depthHeld, alone[0], alone[1]);
+        CheckF(next[0].depthDraws == 1 && next[1].depthDraws == 1 && next[0].colourDraws == 1 && next[1].colourDraws == 1,
+               "w24 ... the next frame: its depth and colour in both eyes");
+    }
+}
+
 void GpuChecks() {
     Gpu g;
     if (!Setup(g)) {
@@ -1352,6 +1641,7 @@ void GpuChecks() {
         CheckF(after.subs == 9 && s13.refused == 1 && std::strstr(s13.refusal, "more than 12") != nullptr,
                "w20 ... 13 of them: not kept, the ones before as they were (%d), said (%s)", after.subs, s13.refusal);
     }
+    BodyChecks(g, t0 + 100000);
     gunhost::Clear();
     g.Release();
 }

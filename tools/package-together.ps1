@@ -22,8 +22,13 @@ if (Test-Path (Join-Path $root 'THIRD-PARTY-NOTICES.txt')) { Copy-Item (Join-Pat
 # [together]: no server yet (join.ps1 adds the host's), the pose port
 $ini = Join-Path $Out 'bf3vr.ini'
 $text = [IO.File]::ReadAllText($ini)
+$serverLines = "; Private VU servers the mod loads for (Join BF3 VR.bat adds the one in your link). Never public servers.`r`nservers=`r`n; Where this player's head and hands are served for the server mod (127.0.0.1 only).`r`npose_port=47290"
 if ($text -notmatch '(?m)^\[together\]') {
-	$text = $text.TrimEnd() + "`r`n`r`n[together]`r`n; Private VU servers the mod loads for (Join BF3 VR.bat adds the one in your link). Never public servers.`r`nservers=`r`n; Where this player's head and hands are served for the server mod (127.0.0.1 only).`r`npose_port=47290`r`n"
+	$text = $text.TrimEnd() + "`r`n`r`n[together]`r`n" + $serverLines + "`r`n"
+	[IO.File]::WriteAllText($ini, $text, (New-Object Text.UTF8Encoding($false)))
+} elseif ($text -notmatch '(?m)^\s*servers\s*=') {
+	# The template's own [together] (holsters, height: #57): the server lines go first under its header.
+	$text = ([regex]'(?m)^\[together\][ \t]*\r?$').Replace($text, [System.Text.RegularExpressions.MatchEvaluator] { param($m) "[together]`r`n" + $serverLines }, 1)
 	[IO.File]::WriteAllText($ini, $text, (New-Object Text.UTF8Encoding($false)))
 }
 $zip = "$Out.zip"

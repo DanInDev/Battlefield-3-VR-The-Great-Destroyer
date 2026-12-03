@@ -39,6 +39,7 @@ target_include_directories(minhook PUBLIC ${minhook_SOURCE_DIR}/include)
 add_library(bf3vr SHARED
     src/dllmain.cpp
     src/posebridge.cpp
+    src/togetherdraw.cpp
     src/d3d11_hook.cpp
     src/xr_runtime.cpp
     src/config.cpp
@@ -216,7 +217,8 @@ add_executable(loosetest tools/loosetest.cpp src/loose.cpp)
 target_compile_definitions(loosetest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 
 # Hosting a gun that lies (src/hostrules.h, src/gunhost.cpp): the pure rules, and the graphics part on a software graphics card (WARP): a lying gun's
-# draws kept as the mod draws them, then drawn after another gun's in each pass, the same pixels as the game's own, every state put back.
+# draws kept as the mod draws them, then drawn after another gun's in each pass, the same pixels as the game's own, every state put back; hosted at a place on
+# the body (#61: hostrules::BodyRoom, BodyInDraw, from bodyzones' places) in both eyes where the test's own vectors put it.
 add_executable(hosttest tools/hosttest.cpp src/gunhost.cpp src/loose.cpp)
 target_compile_definitions(hosttest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 target_link_libraries(hosttest PRIVATE d3d11 d3dcompiler)
@@ -739,6 +741,27 @@ add_executable(weaponcamtest tools/weaponcamtest.cpp)
 # the last 2 frames, so the laser's dot (12/0 too) on the UMP-45 is never the reticle; frames as the bench drew them; skin.cpp's lookup and
 # fpbatchlog's tag by the rule (run from the project's folder).
 add_executable(partkeytest tools/partkeytest.cpp)
+# The body's places for together mode (src/bodyzones.h, issue #56; the owner's layout, BF4-VR's): the primary at the sling, the secondary at the
+# right hip, the knife on the left chest, gadgets over the shoulders, grenades on the right chest; a grip pressed in a zone draws, one carried in
+# doesn't; the body's yaw lazy (0.6 rad), the eyes levelled about the neck, the places fitted to a 1.60 m and a 1.95 m player; mirrored left-handed.
+add_executable(bodyzonetest tools/bodyzonetest.cpp)
+# The wrist glance (src/wristglance.h, issue #58; BF4-VR's forearm_glance): the inside of the left wrist looked at shows the minimap, the right
+# wrist's the ammo counter; after 0.25 s, hidden 0.3 s after looking away; never while the support hand braces the gun, at the low ready, aiming
+# down the sights, shouldered or in a sprint's swing; mirrored left-handed.
+add_executable(wristglancetest tools/wristglancetest.cpp)
+# Drawing by hand in together mode (src/drawrules.h, issue #57; BF4-VR's weapon_swap): each US kit's places to its slots (#28, #44), the keys 1-4,
+# the game's slot checked at 0.6 s, one retry, "no switch" at 1.2 s; the weapon in hand or on the sling needs no key; the knife's key not known.
+add_executable(drawrulestest tools/drawrulestest.cpp)
+# Grenades by hand without the game (src/grenadehands.h, issue #60; BF4-VR's grenade_hands and its reload_test grenade cases): taken at the right
+# chest, the pin pulled 5 cm within 10 cm, an overarm and an underarm throw at the hand's speed (5 percent), a slow let-go dropped, the pin in or
+# tracking lost put back, a grip far from the grenade pulling nothing, the teeth, either hand, the place turned and sized with the player.
+add_executable(grenadehandstest tools/grenadehandstest.cpp)
+# The ammo counter and the wrist panels' places (src/wristpanel.*, issue #59; BF4-VR's forearm minimap, hud_layout::on_body): the counter's
+# stroked digits drawn on a software graphics card (WARP) and read back pixel by pixel and stroke by stroke ("27" over "4/30"), nothing drawn with
+# no counts, every state it binds put back (its own picture in the caller's pixel shader too); the panels' corners on a known forearm within 1 mm, turned to the eyes, mirrored left-handed.
+add_executable(wristpaneltest tools/wristpaneltest.cpp src/wristpanel.cpp)
+target_compile_definitions(wristpaneltest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+target_link_libraries(wristpaneltest PRIVATE d3d11 d3dcompiler)
 
 # The pose line for the server mod (src/posewire.h): the body frame along the gun, the hands from the eyes, the head's turn.
 add_executable(posewiretest tools/posewiretest.cpp)
