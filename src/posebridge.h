@@ -36,6 +36,9 @@ bool ServerAmmoTold(int& loaded, int& spare, int& capacity);
 // The soldier's weapon slots as the client Lua last told them (GET /gun/slots/..., told on each change; gunslots.h, issue #30): which slot
 // is in the hands and each slot's blueprint name. False with none told, or the Lua not asking for the pose within 3 s. Any thread.
 bool GunSlots(gunslots::Slots& out);
+// The same as last told, however long ago the Lua last polled the pose (as ServerAmmoTold: "rcon bfvr.sync fake ..." stops its polling while it still
+// tells the slots). For what goes by a change between frames alone (#34's rounds counted for the kick), where a stale answer only means no change.
+bool GunSlotsTold(gunslots::Slots& out);
 
 // The client Lua asked for the pose within the last ms milliseconds (the server mod is there to take a magazine's count).
 bool PolledWithin(unsigned ms);
