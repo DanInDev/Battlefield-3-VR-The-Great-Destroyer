@@ -27,6 +27,7 @@
 #include "pickrules.h"
 #include "recoilguns.h"
 #include "scopeview.h"
+#include "shotcount.h"
 #include "skin.h"
 #include "togetherpolicy.h"
 
@@ -1222,8 +1223,7 @@ const recoil::Output& Step(const In& in) {
                              ammo::RoundsInSlot(g_gun.key.slot, loaded);
         const unsigned writes = ammo::CountWrites();
         if (counted && g_lastLoaded >= 0 && writes == g_lastWrites && heldNow && !ammo::M320Up() && now - g_triggerAt <= kTriggerLately) {
-            const int fired = g_lastLoaded - loaded;
-            rounds = fired >= 1 && fired <= 3 ? fired : 0;  // (more is a magazine between frames, not shots)
+            rounds = shotcount::Fired(g_lastLoaded, loaded);  // (more than 3 is a magazine between frames, not shots)
         }
         g_lastLoaded = counted ? loaded : -1;
         g_lastWrites = writes;

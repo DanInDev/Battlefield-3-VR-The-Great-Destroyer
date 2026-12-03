@@ -209,6 +209,12 @@ bool GunSlots(gunslots::Slots& out) {
     return g_slotsTold && PolledWithin(3000);
 }
 
+bool GunSlotsTold(gunslots::Slots& out) {
+    std::lock_guard<std::mutex> hold(g_slotsLock);
+    out = g_slots;
+    return g_slotsTold;
+}
+
 bool PolledWithin(unsigned ms) {
     const ULONGLONG at = g_polledAt.load();
     return at && GetTickCount64() - at < ms;
