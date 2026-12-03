@@ -7784,7 +7784,11 @@ void SlingStep(const XrPosef& head, const float* fromHead, const skin::HeldNowOu
         const bodyzones::Q4 unit{q.x / len, q.y / len, q.z / len, q.w / len};
         const bodyzones::V3 forward = bodyzones::Rotate(unit, {0.0f, 0.0f, -1.0f});
         const float headYaw = std::atan2(-forward.x, -forward.z);
-        g_slingState.bodyYaw = g_slingState.haveYaw ? hostrules::FollowYaw(g_slingState.bodyYaw, headYaw, bodyzones::Config{}.yawSlack) : headYaw;
+        // (The draw zones' own yaw when they have one, so the gun hangs where a grab at the sling draws it: the review of dd21f72.)
+        if (float zonesYaw = 0.0f; togetherdraw::BodyYaw(zonesYaw))
+            g_slingState.bodyYaw = zonesYaw;
+        else
+            g_slingState.bodyYaw = g_slingState.haveYaw ? hostrules::FollowYaw(g_slingState.bodyYaw, headYaw, bodyzones::Config{}.yawSlack) : headYaw;
         g_slingState.haveYaw = true;
         const bodyzones::V3 eyes = bodyzones::LevelHead({head.position.x, head.position.y, head.position.z}, unit);
         const bodyzones::V3 at = bodyzones::BodyPoint(eyes, g_slingState.bodyYaw, bodyzones::kSling, false, bodyzones::SizeFor({config::Get().togetherHeight, 0.0f, 0.0f}));

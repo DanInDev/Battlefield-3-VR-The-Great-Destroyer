@@ -23,5 +23,8 @@ void Update(const XrPosef& head);
 
 // The hand's last squeeze began at a place on the body (side 0 left, 1 right): it's the draw's, not the use key's. Render thread.
 bool ClaimsGrip(int side);
+// The body's yaw the zones go by (bodyzones::Zones: it follows the head's past the slack), while Update has run with a head in the last 0.5 s: the
+// slung primary hangs by it (#55, hands.cpp SlingStep), so it hangs where a grab at the sling draws it. False: none. The render thread's.
+bool BodyYaw(float& yaw);
 
 }  // namespace togetherdraw

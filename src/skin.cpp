@@ -10588,6 +10588,8 @@ std::atomic<uint32_t> g_slingKeep{0}, g_slingHost{0};
 std::mutex g_slingMutex;  // the two below
 uint32_t g_slingPoseKind = 0;
 float g_slingPose[12] = {};
+uint32_t g_slingPoseFrame = 0;  // the frame (g_frameSerial) it was set in: one not set again within kSlingFreshFrames isn't drawn
+constexpr uint32_t kSlingFreshFrames = 3;
 hostrules::Once g_slingOnce;  // under g_hostOnceMutex
 std::atomic<uint32_t> g_slingByEye[3] = {};
 thread_local bool t_slingAfter = false;  // this draw is one of the player's own first-person draws: the sling hosted after it
@@ -10635,7 +10637,10 @@ void HostLying(int which, ID3D11DeviceContext* ctx) {
     // own first-person draws (MarkSlingAfter, or that gun's), so a gun the mod doesn't know in hand (the M1911) has it too; never while the game draws it.
     const bool lying = afterGun && g_hostedCount.load(std::memory_order_relaxed) > 0 && g_handsActive.load(std::memory_order_relaxed);
     uint32_t sling = g_slingHost.load(std::memory_order_relaxed);
-    if (sling && drawnKind == sling)
+    // (Never two: not after the game's own draw of it, nor in a frame the game drew it in hand at all: a switch's frames before the slots say so,
+    // the arms' draws coming before the gun's in a pass. The review of dd21f72.)
+    const uint32_t frameNow = g_frameSerial.load(std::memory_order_relaxed);
+    if (sling && (drawnKind == sling || (g_heldAtKind.load(std::memory_order_relaxed) == sling && frameNow - g_heldFrame.load(std::memory_order_relaxed) <= 1)))
         sling = 0;
     if (!lying && !sling)
         return;
@@ -10650,7 +10655,9 @@ void HostLying(int which, ID3D11DeviceContext* ctx) {
     if (sling) {
         std::lock_guard lock(g_slingMutex);
         std::memcpy(t.slingPose, g_slingPose, sizeof(t.slingPose));
-        t.slingDrawn = g_slingPoseKind == sling;
+        // Only a pose the hands' step set lately: a step that stops (free hands off, a seat, the bench's line taken away) never leaves the gun drawn
+        // where the head last had it (the review of dd21f72).
+        t.slingDrawn = g_slingPoseKind == sling && frameNow - g_slingPoseFrame <= kSlingFreshFrames;
     }
     if (count <= 0 && !t.slingDrawn)
         return;
@@ -13547,6 +13554,7 @@ void SetSling(uint32_t keepKind, uint32_t hostKind, const float* pose) {
     {
         std::lock_guard lock(g_slingMutex);
         g_slingPoseKind = hostKind;
+        g_slingPoseFrame = g_frameSerial.load(std::memory_order_relaxed);
         if (hostKind)
             std::memcpy(g_slingPose, pose, sizeof(g_slingPose));
     }

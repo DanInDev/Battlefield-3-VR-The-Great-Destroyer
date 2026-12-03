@@ -82,6 +82,16 @@ bool ClaimsGrip(int side) {
     return On() && (side == 0 || side == 1) && g_claimed[side];
 }
 
+// (The zones' last Update, for BodyYaw: a stale yaw is none.)
+static unsigned long long g_zonesAt = 0;
+
+bool BodyYaw(float& yaw) {
+    if (!On() || !g_zonesAt || GetTickCount64() - g_zonesAt > 500)
+        return false;
+    yaw = g_zones.BodyYaw();
+    return true;
+}
+
 void Update(const XrPosef& head) {
     if (!On())
         return;
@@ -126,6 +136,8 @@ void Update(const XrPosef& head) {
     f.leftHanded = false;
     f.size = bodyzones::SizeFor({config::Get().togetherHeight, 0.0f, 0.0f});
     const bodyzones::Result r = g_zones.Update(f);
+    if (f.headValid)
+        g_zonesAt = GetTickCount64();
     // The grip claimed by a press at a place (BF4-VR holsters' claim): the use key's tap on its let-go skips it (hands.cpp). A press elsewhere frees it.
     if (pressed[gun])
         g_claimed[gun] = r.zone != bodyzones::Item::None;
