@@ -3338,7 +3338,9 @@ void OnPresent(IDXGISwapChain* swap) {
     static bool s_benchHandsRan = false;
     if (!g_running && skin::BenchHands()) {
         XrPosef head{};
-        head.orientation = {0.0f, 0.0f, 0.0f, 1.0f};
+        // ("benchlook N": N degrees down, a turn about the room's x: -z toward -y.)
+        const float half = -0.5f * skin::BenchLook() * 3.14159265f / 180.0f;
+        head.orientation = {std::sin(half), 0.0f, 0.0f, std::cos(half)};
         head.position = {0.0f, 1.6f, 0.0f};
         input::SyncAlone();
         input::StandIn(head);

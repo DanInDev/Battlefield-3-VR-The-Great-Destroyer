@@ -374,6 +374,9 @@ struct HandTargets {
     // away, set on every frame of it, a take off the ground's too until the taken gun is the game's: a frame without it, and with no gun, gunDrawn or launcherDrawn, has
     // the game's own draws, at its hold.
     bool stowed = false;
+    // The primary on the sling (#55): its frame, the view's space as the poses above (SetSling's), into the draw's by ToArms. Only skin.cpp's hosting sets it.
+    bool slingDrawn = false;
+    float slingPose[12] = {};
 };
 void SetHands(const HandTargets* targets);  // nullptr = off: the game's own arms
 
@@ -529,6 +532,12 @@ struct HostedPose {
 };
 void SetHosted(const HostedPose* list, int count);
 bool LyingHostOn();
+// The primary on the sling (#55, hands.cpp): keepKind, the primary in the mod's hands now, its draws kept as they're drawn (gunhost, as a lying gun's);
+// hostKind, the primary while another weapon is out, hosted at the sling with its frame at pose (the view's space, as HandTargets' poses: into each
+// draw as they are, ToArms), right after the player's own first-person draws (any gun's, the arms'), in each eye's passes. 0: none. hostKind's pose
+// may be null when it's 0. Any thread (hands.cpp's frame step). TakeSlingPasses: passes it was drawn in since the last ask, by eye (not known, left, right).
+void SetSling(uint32_t keepKind, uint32_t hostKind, const float* pose);
+void TakeSlingPasses(uint32_t (&byEye)[3]);
 // weapon.txt "stretchcheck 1": the hands' stretch check (hands.cpp, stretch.h: a line a second at most naming the stage that made a stretched hand)
 // without the stand-in too; without the line it runs only while the stand-in holds the gun (weapon.txt standin 1 with the right controller not tracked:
 // input::StandingIn), so it costs real play nothing, a standin 1 left on with the controllers in hand included.
@@ -551,6 +560,8 @@ void SetM320CaseDropped(bool dropped);
 // weapon.txt "m320test N" (m320.h's scripted tests) and "m320log 1" (its state each frame); the rifle held seated in the car (its parts pinned: no reload by hand there).
 // weapon.txt "benchhands 1": the hands' frame step run from the Present hook while no headset session runs (the bench).
 bool BenchHands();
+// weapon.txt "benchlook 60": the bench hands' made-up head looking this many degrees down (the body's places come into the picture), 0 level.
+float BenchLook();
 int M320Test();
 bool M320Log();
 bool RifleSeated();

@@ -1038,6 +1038,10 @@ bool ToArms(skin::HandTargets& t, ID3D11DeviceContext* ctx, int* eyeOut = nullpt
         Compose(v, t.rightPose, pose);
         std::memcpy(t.rightPose, pose, sizeof(pose));
     }
+    if (t.slingDrawn) {  // the primary on the sling (#55): moves with the head as the hands do
+        Compose(v, t.slingPose, pose);
+        std::memcpy(t.slingPose, pose, sizeof(pose));
+    }
     // The right glove's own placings (skin::RightGlove): the gun it's drawn on as the game holds it, or its own place.
     if (t.rightGlove == skin::kRightOnGrip) {
         Compose(v, t.rightGunPose, pose);
@@ -1258,6 +1262,7 @@ std::atomic<float> g_m320Barrel{0.0f}, g_m320RoundOut{0.0f};
 std::atomic<bool> g_m320RoundIn{true};
 std::atomic<int> g_m320TestMode{0};   // weapon.txt "m320test N" (m320.h Frame::test)
 std::atomic<bool> g_benchHands{false};  // weapon.txt "benchhands 1": the hands' frame step from the Present hook with no headset session (BenchHands)
+std::atomic<float> g_benchLook{0.0f};    // weapon.txt "benchlook 60": that made-up head looking this many degrees down (BenchLook)
 std::atomic<bool> g_m320Log{false};   // weapon.txt "m320log 1": the reload by hand's state each frame
 std::atomic<bool> g_tubeByHand{true};  // weapon.txt "tubebyhand 0": a tube shotgun's shells the game's own again (skin::TubeByHand)
 std::atomic<int> g_shellTest{0};       // weapon.txt "shelltest N": hands.cpp's scripted hand on the shotgun (skin::ShellTest)
@@ -1436,6 +1441,8 @@ void ReadWeaponSelection() {
     //   "benchhands 1"       the bench (no headset session): the hands' frame step run from the Present hook with a made-up head (1.6 m up, level,
     //                        looking ahead), so "standin 1"'s right hand holds the gun and the hands' draws are placed with nobody in the headset
     //                        (xr_runtime.cpp OnPresent); never while a session runs; the line taken away: off
+    //   "benchlook 60"       with it, that made-up head looking 60 degrees down, so the body's places (the slung primary, #55) come into the
+    //                        picture; the game's own camera stays as it is; the line taken away: level
     //   "fpbatchlog 1"       research, read-only: once a second a line for each kind of first-person batch the game draws (its flags, views, origin,
     //                        camera, meshes) and the draws made with its camera (fpbatch.cpp, docs\research\fp_batches.md); only while the line is
     //                        there: without it the game's camera set isn't hooked at all
@@ -1494,6 +1501,7 @@ void ReadWeaponSelection() {
     // back in the play after it while the log still said "scopegov 1").
     bool sawScopeGov = false;
     int benchHands = 0;  // "benchhands": the hands' frame step with no headset session (BenchHands), off unless a line says otherwise
+    float benchLook = 0.0f;  // "benchlook": its made-up head looking down this many degrees, level unless a line says otherwise
     int fpBatchLog = 0;  // "fpbatchlog": the first-person batches probe, off unless a line says otherwise (the line taken away, off at the next read)
     int sceneFacing = 1;  // "scenefacing": a scene's forward where the head faced as it began, on unless a line says otherwise (likewise)
     float bulletSpeed = bulletspeed::kDefault;  // "bulletspeed": every gun's bullets this many times as fast, the default unless a line says otherwise (likewise)
@@ -2527,6 +2535,11 @@ void ReadWeaponSelection() {
             line = next;
             continue;
         }
+        if (const char* bl = std::strstr(line, "benchlook")) {  // the bench hands' made-up head looking down (BenchLook)
+            sscanf_s(bl + 9, "%f", &benchLook);
+            line = next;
+            continue;
+        }
         if (const char* bh = std::strstr(line, "benchhands")) {  // the hands' frame step with no headset session (BenchHands)
             benchHands = 1;
             sscanf_s(bh + 10, "%d", &benchHands);
@@ -3035,6 +3048,9 @@ void ReadWeaponSelection() {
     if (!sawScopeGov)
         scopeview::SetGovernor(false);  // (silent unless it acted: then a hold it began is let go and "only watches again" said)
     fpbatch::SetLog(fpBatchLog != 0);
+    benchLook = std::isfinite(benchLook) ? std::clamp(benchLook, -89.0f, 89.0f) : 0.0f;
+    if (g_benchLook.exchange(benchLook) != benchLook)
+        Log("Bench hands: the made-up head looking %.0f degrees down (benchlook)", benchLook);
     if (g_benchHands.exchange(benchHands != 0) != (benchHands != 0))
         Log("Bench hands: %s", benchHands ? "the hands' frame step from the Present hook while no headset session runs (benchhands 1)" : "off");
     camera::SetSceneFacing(sceneFacing != 0);  // (said only when it changes)
@@ -10566,6 +10582,32 @@ hostrules::Once g_hostOnce;
 std::atomic<uint32_t> g_hostedByEye[3] = {};  // passes hosted in since the last ask, by eye (none known, left, right)
 thread_local bool t_hostAfter = false;  // this draw is the colour or depth draw of the gun the game draws (DrawHeldPart): host after it
 thread_local uint32_t t_hostAfterKind = 0;  // ... that gun's kind (its body's index count, as a hosted gun's)
+// The primary on the sling (#55, SetSling): kept as it's drawn while in the mod's hands (DrawHeldPart), hosted after the player's own first-person draws
+// while another weapon is out (MarkSlingAfter, HostLying).
+std::atomic<uint32_t> g_slingKeep{0}, g_slingHost{0};
+std::mutex g_slingMutex;  // the two below
+uint32_t g_slingPoseKind = 0;
+float g_slingPose[12] = {};
+hostrules::Once g_slingOnce;  // under g_hostOnceMutex
+std::atomic<uint32_t> g_slingByEye[3] = {};
+thread_local bool t_slingAfter = false;  // this draw is one of the player's own first-person draws: the sling hosted after it
+
+// Marks a draw of the player's own first-person picture (its palette the player's, the first-person stencil: DrawHeldPart's test) for the sling's host
+// after it. Only while something hangs there: else one load.
+void MarkSlingAfter(ID3D11DeviceContext* ctx) {
+    t_slingAfter = false;
+    if (!g_slingHost.load(std::memory_order_relaxed))
+        return;
+    const Upload& u = t_upload;
+    if (!u.resource || u.bytes.size() != kGloveUploadSize || !PlayersOwn(u.bytes))
+        return;
+    ID3D11DepthStencilState* state = nullptr;
+    UINT stencil = 0;
+    ctx->OMGetDepthStencilState(&state, &stencil);
+    if (state)
+        state->Release();
+    t_slingAfter = stencil == kFirstPersonStencil;
+}
 
 gunhost::Fns HostFns(int which) {
     gunhost::Fns f;
@@ -10581,26 +10623,42 @@ gunhost::Fns HostFns(int which) {
 // kept till the game gives it back while the game draws a gun of its kind (the give-back's first frame, before the hands lay the game's own down where
 // it lies and take the hosted one out: the review of d43b6df, two rifles for a frame).
 void HostLying(int which, ID3D11DeviceContext* ctx) {
-    if (!t_hostAfter)
+    const bool afterGun = t_hostAfter, afterOwn = t_slingAfter;
+    if (!afterGun && !afterOwn)
         return;
     t_hostAfter = false;
-    const uint32_t drawnKind = t_hostAfterKind;
-    if (g_hostedCount.load(std::memory_order_relaxed) <= 0 || !g_lyingHostOn.load(std::memory_order_relaxed) || !g_handsActive.load(std::memory_order_relaxed) ||
-        scopeview::Drawing())
+    t_slingAfter = false;
+    const uint32_t drawnKind = afterGun ? t_hostAfterKind : 0;
+    if (!g_lyingHostOn.load(std::memory_order_relaxed) || scopeview::Drawing())
+        return;
+    // Lying guns only after the gun the game draws (its kind known: never two), with free hands on, as before. The slung primary after any of the player's
+    // own first-person draws (MarkSlingAfter, or that gun's), so a gun the mod doesn't know in hand (the M1911) has it too; never while the game draws it.
+    const bool lying = afterGun && g_hostedCount.load(std::memory_order_relaxed) > 0 && g_handsActive.load(std::memory_order_relaxed);
+    uint32_t sling = g_slingHost.load(std::memory_order_relaxed);
+    if (sling && drawnKind == sling)
+        sling = 0;
+    if (!lying && !sling)
         return;
     HostedNow hosted[hostrules::kMostHosted];
     int count = 0;
-    {
+    if (lying) {
         std::lock_guard lock(g_hostedMutex);
         count = std::min(g_hostedNowCount, hostrules::kMostHosted);
         std::copy(g_hostedNow, g_hostedNow + count, hosted);
     }
-    if (count <= 0)
+    skin::HandTargets t;  // (this view's way from the world, and the sling's frame into this draw)
+    if (sling) {
+        std::lock_guard lock(g_slingMutex);
+        std::memcpy(t.slingPose, g_slingPose, sizeof(t.slingPose));
+        t.slingDrawn = g_slingPoseKind == sling;
+    }
+    if (count <= 0 && !t.slingDrawn)
         return;
-    skin::HandTargets t;  // (only this view's way from the world is wanted of it)
     int eye = -1;
-    if (!ToArms(t, ctx, &eye) || !t.haveDrawnFromWorld || !t.seenHaveOrigin)
+    if (!ToArms(t, ctx, &eye))
         return;
+    if (!t.haveDrawnFromWorld || !t.seenHaveOrigin)
+        count = 0;
     const gunhost::Fns fns = HostFns(which);
     hostrules::PassKey key;
     key.pass = gunhost::PassNow(ctx);
@@ -10608,12 +10666,24 @@ void HostLying(int which, ID3D11DeviceContext* ctx) {
         return;
     key.frame = g_frameSerial.load(std::memory_order_relaxed);
     key.view = gunhost::ViewNow(ctx, fns) ^ static_cast<uintptr_t>(eye + 2);
+    const ULONGLONG now = GetTickCount64();
+    // (Each its own once a pass of each view: the sling's first host in a pass, after the arms, never takes the lying guns' turn there.)
+    if (t.slingDrawn) {
+        bool first = false;
+        {
+            std::lock_guard lock(g_hostOnceMutex);
+            first = g_slingOnce.First(key);
+        }
+        if (first && gunhost::Host(ctx, fns, sling, t.slingPose, now, eye, key.frame).draws > 0)
+            g_slingByEye[std::clamp(eye + 1, 0, 2)].fetch_add(1, std::memory_order_relaxed);
+    }
+    if (count <= 0)
+        return;
     {
         std::lock_guard lock(g_hostOnceMutex);
         if (!g_hostOnce.First(key))
             return;
     }
-    const ULONGLONG now = GetTickCount64();
     bool any = false;
     for (int i = 0; i < count; ++i) {
         if (hosted[i].keep && drawnKind && hosted[i].kind == drawnKind)
@@ -11134,6 +11204,13 @@ bool DrawHeldPart(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, I
         // Lying where it fell, placed from the world, and the gun's own draw: kept as it's drawn for hosting (gunhost.h), against the moment the game draws
         // another gun (the roof's AT4 kit) and this one only the mod can draw. Its frame here is launcherPose (the bones below are put on it).
         if (!t.gun && t.launcherLying && t.haveDrawnFromWorld && kind.bodyIndices && g_lyingHostOn.load(std::memory_order_relaxed)) {
+            hostKeep = true;
+            hostKind = kind.bodyIndices;
+            std::memcpy(hostPose, t.launcherPose, sizeof(hostPose));
+        }
+        // The primary in the mod's hands (#55): kept as it's drawn, as a lying gun is (its frame launcherPose here too), for the sling once another weapon
+        // is out (hands.cpp SetSling).
+        if (t.gun && kind.bodyIndices && kind.bodyIndices == g_slingKeep.load(std::memory_order_relaxed) && g_lyingHostOn.load(std::memory_order_relaxed)) {
             hostKeep = true;
             hostKind = kind.bodyIndices;
             std::memcpy(hostPose, t.launcherPose, sizeof(hostPose));
@@ -11720,6 +11797,7 @@ void DrawIndexed(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, IN
     if (fpbatch::On() && fpbatch::Tagged())
         fpbatch::NoteDraw(ctx, count, start, base, FpBatchKind(DrawKey{count, start, base}));
     t_hostAfter = false;  // (DrawHeldPart marks this draw if a hosted gun is to be drawn after it: never a draw before's mark)
+    t_slingAfter = false;
     if (g_drawScan.load(std::memory_order_relaxed) > 0 ||
         (g_drawScanRec.load(std::memory_order_relaxed) && g_recUntil.load(std::memory_order_relaxed)))
         ScanOwnDraw(ctx, count, start, base);
@@ -11742,6 +11820,7 @@ void DrawIndexed(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, IN
         return;
     }
     if (!g_research.load(std::memory_order_relaxed)) {
+        MarkSlingAfter(ctx);  // (the player's own first-person draw: the slung primary hosted after it, #55)
         // Only the hands' and the gun's own draws matter: a couple of comparisons, no lock.
         if (g_handShift.load(std::memory_order_relaxed)) {
             DrawKey key{count, start, base};
@@ -11837,8 +11916,10 @@ void DrawIndexed(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, IN
                         g_rigThisFrame.load() ? 1 : 0, static_cast<unsigned long long>(GetTickCount64() - g_rifleDrawn.load()),
                         static_cast<unsigned long long>(GetTickCount64() - g_launcherAt.load()));
                 }
-                if (moved)
+                if (moved) {
+                    HostLying(which, ctx);  // (the slung primary after the arms' own draw: MarkSlingAfter)
                     return;
+                }
             }
             else if (DrawHeldPart(which, ctx, count, start, base)) {
                 HostLying(which, ctx);  // (a gun the mod hosts, in this pass, after the gun the game draws: only after its colour or depth draw)
@@ -13460,6 +13541,24 @@ bool LyingHostOn() {
     return g_lyingHostOn.load(std::memory_order_relaxed);
 }
 
+void SetSling(uint32_t keepKind, uint32_t hostKind, const float* pose) {
+    if (!pose)
+        hostKind = 0;
+    {
+        std::lock_guard lock(g_slingMutex);
+        g_slingPoseKind = hostKind;
+        if (hostKind)
+            std::memcpy(g_slingPose, pose, sizeof(g_slingPose));
+    }
+    g_slingKeep.store(keepKind, std::memory_order_relaxed);
+    g_slingHost.store(hostKind, std::memory_order_relaxed);
+}
+
+void TakeSlingPasses(uint32_t (&byEye)[3]) {
+    for (int i = 0; i < 3; ++i)
+        byEye[i] = g_slingByEye[i].exchange(0, std::memory_order_relaxed);
+}
+
 bool StretchCheck() {
     return g_stretchCheck.load(std::memory_order_relaxed);
 }
@@ -13501,6 +13600,10 @@ int TakeLooseDraws() {
 
 bool BenchHands() {
     return g_benchHands.load(std::memory_order_relaxed);
+}
+
+float BenchLook() {
+    return g_benchLook.load(std::memory_order_relaxed);
 }
 
 int M320Test() {
