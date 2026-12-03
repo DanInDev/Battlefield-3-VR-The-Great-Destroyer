@@ -31,6 +31,8 @@ struct ID3D11Buffer;
 struct ID3D11BlendState;
 struct ID3D11RasterizerState;
 struct ID3D11DepthStencilState;
+struct ID3D11SamplerState;
+struct D3D11_VIEWPORT;
 
 namespace wristpanel {
 
@@ -264,6 +266,32 @@ private:
     ID3D11PixelShader* ps_ = nullptr;
     ID3D11InputLayout* layout_ = nullptr;
     ID3D11Buffer* vb_ = nullptr;
+    ID3D11BlendState* blend_ = nullptr;
+    ID3D11RasterizerState* rs_ = nullptr;
+    ID3D11DepthStencilState* ds_ = nullptr;
+};
+
+// A panel's picture drawn into an eye (#22): a quad at four clip-space corners (top left, top right, bottom right, bottom left: Quad's order;
+// x y z w, wristview.h Clip), into target within viewport, the picture sampled linearly and blended premultiplied over what's there, no depth
+// test. Draw puts back every state it touches (the counter's same list). The render thread's (or a test's).
+class Painter {
+public:
+    Painter() = default;
+    Painter(const Painter&) = delete;
+    Painter& operator=(const Painter&) = delete;
+    ~Painter() { Release(); }
+
+    bool Init(ID3D11Device* device);
+    void Release();
+    bool Draw(ID3D11DeviceContext* ctx, ID3D11RenderTargetView* target, const D3D11_VIEWPORT& viewport, const float (&corners)[4][4],
+              ID3D11ShaderResourceView* picture);
+
+private:
+    ID3D11VertexShader* vs_ = nullptr;
+    ID3D11PixelShader* ps_ = nullptr;
+    ID3D11InputLayout* layout_ = nullptr;
+    ID3D11Buffer* vb_ = nullptr;
+    ID3D11SamplerState* sampler_ = nullptr;
     ID3D11BlendState* blend_ = nullptr;
     ID3D11RasterizerState* rs_ = nullptr;
     ID3D11DepthStencilState* ds_ = nullptr;

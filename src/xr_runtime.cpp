@@ -62,6 +62,7 @@
 #include "streamview.h"
 #include "scopeview.h"
 #include "views.h"
+#include "wristdraw.h"
 #include "window.h"
 #include "xr_runtime.h"
 #include "xrpick.h"
@@ -2448,6 +2449,7 @@ void BuildStereo(ID3D11Texture2D* back, const D3D11_TEXTURE2D_DESC& desc, XrTime
         }
         camera::SetHandsPose(handsPose);
         hands::Update(head);
+        wristdraw::NoteHead(head);  // (the wrist counter, #22: the head the hands are placed from)
         if (togetherpolicy::Current() == togetherpolicy::Mode::kTogether)
             PublishPose(head);
     }
@@ -3353,6 +3355,8 @@ void OnPresent(IDXGISwapChain* swap) {
             buffer->Release();
         }
     }
+    // The ammo counter on the right wrist (#22): into both eyes' halves before the headset's copy (RenderFrame), the frame's views as built.
+    wristdraw::Present(swap);
     {
         // Per-eye views: two views from BF3, in a window twice as wide (each eye a square half).
         bool perEye = config::Get().mode == config::Mode::Stereo && g_stereoTest == kTestViews;

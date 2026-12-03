@@ -196,6 +196,13 @@ bool ServerAmmo(int& loaded, int& spare, int& capacity) {
     return capacity > 0 && loaded >= 0 && spare >= 0 && PolledWithin(3000);
 }
 
+bool ServerAmmoTold(int& loaded, int& spare, int& capacity) {
+    capacity = g_srvCapacity.load();
+    loaded = g_srvLoaded.load();
+    spare = g_srvSpare.load();
+    return capacity > 0 && loaded >= 0 && spare >= 0;
+}
+
 bool GunSlots(gunslots::Slots& out) {
     std::lock_guard<std::mutex> hold(g_slotsLock);
     out = g_slots;
