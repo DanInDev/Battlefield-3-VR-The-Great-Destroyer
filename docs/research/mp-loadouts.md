@@ -236,3 +236,9 @@ limit raised.
   (`kHeldSights`) or a gun's own part row (the Saiga's magazine, the M249's belt) shows untagged: compare by hand.
 - The probe keeps the first 16 kinds of draw a second ("6681 more not kept"): a gun's smaller parts can fall outside them.
 - `admin.killPlayer <me>` puts the bench player back on the deploy screen for the next kit (14 s).
+- **US Support's slots as the client Lua tells them** (the bench 2026-12-03, #35): 0 M249, 1 M1911, 4 the ammo bag, 5 C4, 6 M67, 7 the knife
+  (`XP2_Knife_RazorBlade`). Keys 1-4 reach 0, 1, 4, 5 (`drawtest`). **The ammo bag doesn't stay in the hand when picked by key 3**: the
+  client says slot 4 at once, then the weapon before it 0.8 s later, with no key from the mod between (twice, from the M249 and from the M1911);
+  the server's status never named it. C4 by key 4 stays. Not known yet whether a bag was dropped (#41, #50).
+- The bench soldier died once with nothing pressed (04:44:39, peaceful bots): a `drawtest` after that finds no slots ("this kit carries nothing
+  there"); `pick` deploys again.
