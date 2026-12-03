@@ -53,6 +53,7 @@
 #include "posebridge.h"
 #include "posewire.h"
 #include "togetherpolicy.h"
+#include "togetherdraw.h"
 #include "pad.h"
 #include "perfinfo.h"
 #include "pickups.h"
@@ -3334,6 +3335,7 @@ void OnPresent(IDXGISwapChain* swap) {
     overlay::NewFrame();         // the next frame's eye pictures follow
     // Hotkeys and the camera tools work without a headset.
     PollHotkeys();
+    togetherdraw::Bench();  // (weapon.txt "drawtest": the bench's made-up draw, #35)
     MenuPointer(swap);
     DrawFocusBands(swap);
     // The cursor's crosshair on the flat screen (issue #8), into the back buffer before the headset's copy and the game's Present.

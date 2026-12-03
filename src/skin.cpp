@@ -72,6 +72,7 @@
 #include "barestate.h"
 #include "footsteps.h"
 #include "fpbatch.h"
+#include "togetherdraw.h"
 #include "camera.h"
 #include "effects.h"
 #include "ground.h"
@@ -1438,6 +1439,9 @@ void ReadWeaponSelection() {
     //                        "wristtest 2" made-up counts when the server says none; "wristtest 3" the whole HUD on the left wrist and written
     //                        to hudgrab.bmp (research: the minimap's corner measured); "wristtest 4" both hands held down (no panel, and no
     //                        minimap in the corner either); its line taken away: off
+    //   "drawtest 2"         the bench, together with [together] holsters = 1: a made-up head and gun hand at a place on the body (1 the sling,
+    //                        2 the right hip, 3 the left chest, 4 the right shoulder, 5 the left), the grip pressed there once; the draw that
+    //                        follows is the real one (togetherdraw.h, #35). Another number (or 0 between) for the next; the line taken away: off
     //   "fpbatchlog 1"       research, read-only: once a second a line for each kind of first-person batch the game draws (its flags, views, origin,
     //                        camera, meshes) and the draws made with its camera (fpbatch.cpp, docs\research\fp_batches.md); only while the line is
     //                        there: without it the game's camera set isn't hooked at all
@@ -1496,6 +1500,7 @@ void ReadWeaponSelection() {
     // back in the play after it while the log still said "scopegov 1").
     bool sawScopeGov = false;
     int wristTest = 0;   // "wristtest": the wrist counter's made-up glance (wristdraw.h, #22), off unless a line says otherwise (the line taken away, off)
+    int drawTest = 0;    // "drawtest": the together draw's made-up hand at a place (togetherdraw.h, #35), off unless a line says otherwise
     int fpBatchLog = 0;  // "fpbatchlog": the first-person batches probe, off unless a line says otherwise (the line taken away, off at the next read)
     int sceneFacing = 1;  // "scenefacing": a scene's forward where the head faced as it began, on unless a line says otherwise (likewise)
     float bulletSpeed = bulletspeed::kDefault;  // "bulletspeed": every gun's bullets this many times as fast, the default unless a line says otherwise (likewise)
@@ -2535,6 +2540,12 @@ void ReadWeaponSelection() {
             line = next;
             continue;
         }
+        if (const char* dt = std::strstr(line, "drawtest")) {  // the together draw's made-up hand at a place on the bench (togetherdraw.h, #35)
+            drawTest = 0;
+            sscanf_s(dt + 8, "%d", &drawTest);
+            line = next;
+            continue;
+        }
         if (const char* fb = std::strstr(line, "fpbatchlog")) {  // the first-person batches probe (fpbatch.cpp): read-only research
             fpBatchLog = 1;
             sscanf_s(fb + 10, "%d", &fpBatchLog);
@@ -3038,6 +3049,7 @@ void ReadWeaponSelection() {
         scopeview::SetGovernor(false);  // (silent unless it acted: then a hold it began is let go and "only watches again" said)
     fpbatch::SetLog(fpBatchLog != 0);
     wristdraw::SetTest(wristTest);
+    togetherdraw::SetBench(drawTest);
     camera::SetSceneFacing(sceneFacing != 0);  // (said only when it changes)
     ammo::SetBulletSpeed(bulletSpeed, bulletLine);  // (likewise)
     if (g_heldShotOn.exchange(heldShot != 0) != (heldShot != 0))
