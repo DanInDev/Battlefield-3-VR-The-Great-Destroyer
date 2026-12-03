@@ -4,6 +4,7 @@
 
 #include <d3d11.h>
 
+#include <algorithm>
 #include <atomic>
 #include <cmath>
 #include <mutex>
@@ -76,7 +77,9 @@ void Present(IDXGISwapChain* swap) {
     if (!swap || (test == 0 && !(together && config::Get().togetherWristPanels)) || !views::Active())
         return;
     const ULONGLONG now = GetTickCount64();
-    const float seconds = g_lastFrame ? static_cast<float>(now - g_lastFrame) / 1000.0f : 0.0f;
+    // (At most 0.1 s a step: this runs only while the eyes are drawn, so the first frame back from a menu would pass the whole wait at once and
+    // skip the glance's dwell: the verifier of 258101b.)
+    const float seconds = g_lastFrame ? std::min(static_cast<float>(now - g_lastFrame) / 1000.0f, 0.1f) : 0.0f;
     g_lastFrame = now;
 
     wristglance::Pose head, grip;
