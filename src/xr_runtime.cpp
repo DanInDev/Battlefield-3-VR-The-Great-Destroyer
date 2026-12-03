@@ -3335,6 +3335,7 @@ void OnPresent(IDXGISwapChain* swap) {
     // weapon.txt "benchhands 1" (the bench: no headset session, nobody in it): the frame loop's hands step (BuildStereo's) run from here with a made-up head,
     // 1.6 m up, level, looking ahead (the room's -z), so "standin 1"'s right hand holds the gun and the hands' draws are placed as with somebody in the headset.
     // Never while a session runs: its own frame loop does this then.
+    static bool s_benchHandsRan = false;
     if (!g_running && skin::BenchHands()) {
         XrPosef head{};
         head.orientation = {0.0f, 0.0f, 0.0f, 1.0f};
@@ -3348,6 +3349,14 @@ void OnPresent(IDXGISwapChain* swap) {
             s_said = now;
             Log("Bench hands: the hands' step run with the made-up head (stand-in %s)", input::StandingIn() ? "holding" : "not holding: weapon.txt standin 1");
         }
+        s_benchHandsRan = true;
+    } else if (g_running) {
+        s_benchHandsRan = false;  // (the session's own frame loop places the hands now)
+    } else if (s_benchHandsRan) {
+        // The line taken away: the last step's hands would stay drawn where they were (nothing else feeds or clears them without a session).
+        s_benchHandsRan = false;
+        skin::SetHands(nullptr);
+        Log("Bench hands: stopped, the hands let go of (the game's own arms and gun)");
     }
     MenuPointer(swap);
     DrawFocusBands(swap);
