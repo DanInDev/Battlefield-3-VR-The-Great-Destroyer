@@ -549,6 +549,8 @@ int TakeLooseDraws();
 bool M320RoundOnGun(float* rel);
 void SetM320CaseDropped(bool dropped);
 // weapon.txt "m320test N" (m320.h's scripted tests) and "m320log 1" (its state each frame); the rifle held seated in the car (its parts pinned: no reload by hand there).
+// weapon.txt "benchhands 1": the hands' frame step run from the Present hook while no headset session runs (the bench).
+bool BenchHands();
 int M320Test();
 bool M320Log();
 bool RifleSeated();

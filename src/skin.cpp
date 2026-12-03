@@ -1259,6 +1259,7 @@ void ReadSelection() {
 std::atomic<float> g_m320Barrel{0.0f}, g_m320RoundOut{0.0f};
 std::atomic<bool> g_m320RoundIn{true};
 std::atomic<int> g_m320TestMode{0};   // weapon.txt "m320test N" (m320.h Frame::test)
+std::atomic<bool> g_benchHands{false};  // weapon.txt "benchhands 1": the hands' frame step from the Present hook with no headset session (BenchHands)
 std::atomic<bool> g_m320Log{false};   // weapon.txt "m320log 1": the reload by hand's state each frame
 std::atomic<bool> g_tubeByHand{true};  // weapon.txt "tubebyhand 0": a tube shotgun's shells the game's own again (skin::TubeByHand)
 std::atomic<int> g_shellTest{0};       // weapon.txt "shelltest N": hands.cpp's scripted hand on the shotgun (skin::ShellTest)
@@ -1442,6 +1443,9 @@ void ReadWeaponSelection() {
     //   "drawtest 2"         the bench, together with [together] holsters = 1: a made-up head and gun hand at a place on the body (1 the sling,
     //                        2 the right hip, 3 the left chest, 4 the right shoulder, 5 the left), the grip pressed there once; the draw that
     //                        follows is the real one (togetherdraw.h, #35). Another number (or 0 between) for the next; the line taken away: off
+    //   "benchhands 1"       the bench (no headset session): the hands' frame step run from the Present hook with a made-up head (1.6 m up, level,
+    //                        looking ahead), so "standin 1"'s right hand holds the gun and the hands' draws are placed with nobody in the headset
+    //                        (xr_runtime.cpp OnPresent); never while a session runs; the line taken away: off
     //   "fpbatchlog 1"       research, read-only: once a second a line for each kind of first-person batch the game draws (its flags, views, origin,
     //                        camera, meshes) and the draws made with its camera (fpbatch.cpp, docs\research\fp_batches.md); only while the line is
     //                        there: without it the game's camera set isn't hooked at all
@@ -1501,6 +1505,7 @@ void ReadWeaponSelection() {
     bool sawScopeGov = false;
     int wristTest = 0;   // "wristtest": the wrist counter's made-up glance (wristdraw.h, #22), off unless a line says otherwise (the line taken away, off)
     int drawTest = 0;    // "drawtest": the together draw's made-up hand at a place (togetherdraw.h, #35), off unless a line says otherwise
+    int benchHands = 0;  // "benchhands": the hands' frame step with no headset session (BenchHands), off unless a line says otherwise
     int fpBatchLog = 0;  // "fpbatchlog": the first-person batches probe, off unless a line says otherwise (the line taken away, off at the next read)
     int sceneFacing = 1;  // "scenefacing": a scene's forward where the head faced as it began, on unless a line says otherwise (likewise)
     float bulletSpeed = bulletspeed::kDefault;  // "bulletspeed": every gun's bullets this many times as fast, the default unless a line says otherwise (likewise)
@@ -2546,6 +2551,12 @@ void ReadWeaponSelection() {
             line = next;
             continue;
         }
+        if (const char* bh = std::strstr(line, "benchhands")) {  // the hands' frame step with no headset session (BenchHands)
+            benchHands = 1;
+            sscanf_s(bh + 10, "%d", &benchHands);
+            line = next;
+            continue;
+        }
         if (const char* fb = std::strstr(line, "fpbatchlog")) {  // the first-person batches probe (fpbatch.cpp): read-only research
             fpBatchLog = 1;
             sscanf_s(fb + 10, "%d", &fpBatchLog);
@@ -3050,6 +3061,8 @@ void ReadWeaponSelection() {
     fpbatch::SetLog(fpBatchLog != 0);
     wristdraw::SetTest(wristTest);
     togetherdraw::SetBench(drawTest);
+    if (g_benchHands.exchange(benchHands != 0) != (benchHands != 0))
+        Log("Bench hands: %s", benchHands ? "the hands' frame step from the Present hook while no headset session runs (benchhands 1)" : "off");
     camera::SetSceneFacing(sceneFacing != 0);  // (said only when it changes)
     ammo::SetBulletSpeed(bulletSpeed, bulletLine);  // (likewise)
     if (g_heldShotOn.exchange(heldShot != 0) != (heldShot != 0))
@@ -13510,6 +13523,10 @@ const loose::Spec* M320CaseSpec() {
 
 int TakeLooseDraws() {
     return g_looseDraws.exchange(0, std::memory_order_relaxed);
+}
+
+bool BenchHands() {
+    return g_benchHands.load(std::memory_order_relaxed);
 }
 
 int M320Test() {
