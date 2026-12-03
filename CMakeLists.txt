@@ -40,6 +40,8 @@ add_library(bf3vr SHARED
     src/dllmain.cpp
     src/posebridge.cpp
     src/togetherdraw.cpp
+    src/wristdraw.cpp
+    src/wristpanel.cpp
     src/d3d11_hook.cpp
     src/xr_runtime.cpp
     src/config.cpp
@@ -762,6 +764,12 @@ add_executable(grenadehandstest tools/grenadehandstest.cpp)
 add_executable(wristpaneltest tools/wristpaneltest.cpp src/wristpanel.cpp)
 target_compile_definitions(wristpaneltest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 target_link_libraries(wristpaneltest PRIVATE d3d11 d3dcompiler)
+# The ammo counter drawn into the eyes (src/wristview.h and the painter in src/wristpanel.*, issue #22): room points projected into each eye against
+# matrices worked out apart, the bench's made-up glance shown by the real glance, the counter painted into both halves of a 2:1 target on WARP and
+# each pixel held against the counter's picture where that eye's ray meets the panel; nothing outside touched; the caller's state put back.
+add_executable(wristdrawtest tools/wristdrawtest.cpp src/wristpanel.cpp)
+target_compile_definitions(wristdrawtest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+target_link_libraries(wristdrawtest PRIVATE d3d11 d3dcompiler)
 
 # The pose line for the server mod (src/posewire.h): the body frame along the gun, the hands from the eyes, the head's turn.
 add_executable(posewiretest tools/posewiretest.cpp)

@@ -111,6 +111,7 @@
 #include "partkey.h"
 #include "scopeview.h"
 #include "views.h"
+#include "wristdraw.h"
 #include "viewturn.h"
 #include "weaponwords.h"
 #include "window.h"
@@ -1432,6 +1433,8 @@ void ReadWeaponSelection() {
     //   "menuwide 0"         together mode's flat screen left square (on by default: drawn 16:9, the menus whole; window.h SetMenuShape, issue #12)
     //   "fpprobe 20"         research, read-only: the next 20 projection-shaped matrices the first-person match doesn't take, with their scales
     //                        (issue #11: how multiplayer's first-person FOV, 55, was told from the world's 48.5)
+    //   "wristtest 1"        the bench: a made-up head looking at a made-up right wrist, the ammo counter drawn there in both eyes with the
+    //                        server's counts (wristdraw.h, #22); "wristtest 2" made-up counts when the server says none; its line taken away: off
     //   "fpbatchlog 1"       research, read-only: once a second a line for each kind of first-person batch the game draws (its flags, views, origin,
     //                        camera, meshes) and the draws made with its camera (fpbatch.cpp, docs\research\fp_batches.md); only while the line is
     //                        there: without it the game's camera set isn't hooked at all
@@ -1489,6 +1492,7 @@ void ReadWeaponSelection() {
     // d32a39b, finding 5: a test's "scopegov 1", its line taken out after, kept the guard acting till the game was restarted, the Mk11's own picture held
     // back in the play after it while the log still said "scopegov 1").
     bool sawScopeGov = false;
+    int wristTest = 0;   // "wristtest": the wrist counter's made-up glance (wristdraw.h, #22), off unless a line says otherwise (the line taken away, off)
     int fpBatchLog = 0;  // "fpbatchlog": the first-person batches probe, off unless a line says otherwise (the line taken away, off at the next read)
     int sceneFacing = 1;  // "scenefacing": a scene's forward where the head faced as it began, on unless a line says otherwise (likewise)
     float bulletSpeed = bulletspeed::kDefault;  // "bulletspeed": every gun's bullets this many times as fast, the default unless a line says otherwise (likewise)
@@ -2522,6 +2526,12 @@ void ReadWeaponSelection() {
             line = next;
             continue;
         }
+        if (const char* wt = std::strstr(line, "wristtest")) {  // the wrist counter's made-up glance on the bench (wristdraw.h, #22)
+            wristTest = 1;
+            sscanf_s(wt + 9, "%d", &wristTest);
+            line = next;
+            continue;
+        }
         if (const char* fb = std::strstr(line, "fpbatchlog")) {  // the first-person batches probe (fpbatch.cpp): read-only research
             fpBatchLog = 1;
             sscanf_s(fb + 10, "%d", &fpBatchLog);
@@ -3024,6 +3034,7 @@ void ReadWeaponSelection() {
     if (!sawScopeGov)
         scopeview::SetGovernor(false);  // (silent unless it acted: then a hold it began is let go and "only watches again" said)
     fpbatch::SetLog(fpBatchLog != 0);
+    wristdraw::SetTest(wristTest);
     camera::SetSceneFacing(sceneFacing != 0);  // (said only when it changes)
     ammo::SetBulletSpeed(bulletSpeed, bulletLine);  // (likewise)
     if (g_heldShotOn.exchange(heldShot != 0) != (heldShot != 0))
