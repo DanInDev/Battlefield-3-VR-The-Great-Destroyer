@@ -160,6 +160,10 @@ void Bench() {
     // A headset session's own frame loop feeds the zones: the bench never drives them over it.
     if (g_updatedAt && now - g_updatedAt < 500)
         return;
+    // Nothing without a "drawtest" line, but the wait of the bench's own last draw (3 s: its retry and give-up are within 1.2 s): a draw a headset
+    // session left waiting isn't carried on from here (the verifier of 0913801).
+    if (place == 0 && g_benchRan == 0 && now - g_benchAt >= 3000)
+        return;
     gunslots::Slots slots;
     const bool known = posebridge::GunSlots(slots);
     // The waiting draw goes on to its end (switched, retried, given up) whatever the bench line says now.
