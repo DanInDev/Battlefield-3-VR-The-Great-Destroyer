@@ -1,0 +1,18 @@
+# The game's HUD layout in the together window (#53)
+
+Measured on the bench 2026-12-03 (VU, our server's map, US Support), with `weapon.txt` `wristtest 3`: the HUD's own draws (overlay.cpp:
+not the eye effects, nor what reads the scene) drawn again, unplaced, into a 1200x600 picture of the whole HUD viewport, written to
+`hudgrab.bmp` beside the DLL.
+
+- **The HUD's draws into the window use one viewport over the whole 4800x2400 back buffer** (both eyes side by side). The layout fills it:
+  the minimap in the bottom-left corner, the squad list beside it, the round's banner at the top middle, the ammo counter at the bottom right,
+  VU's logo at the top right. So the left eye's copy shows the layout's left half and the ammo counter is in the right eye only.
+- **Some HUD draws go into a 1024x1024 picture of their own first** (a viewport 1024x1024, the same RGBA8 format), likely the minimap's map
+  being composed. A grab that took those too rebuilt its picture at every change of size and so cleared it: the grab came out black but for
+  a few specks (the first try). The grab now takes only draws whose viewport is twice as wide as high.
+- **The minimap's corner** (in `hudgrab.bmp`, 1200x600 for 4800x2400): the map's picture 49x46 px at the left edge, the team bars above it
+  from row 535, the compass strip under it to 82 px across. As shares: 0 to 0.072 across, 0.885 to 1 down (the squad list starts at 0.077).
+  In the viewport's heights: 0.144 wide, 0.115 tall (`wristdraw.h` kMinimapWide, kMinimapTall; `hudgrab::BottomLeft` makes shares of it for
+  the window's shape). That the game lays the HUD out by the height is assumed, not measured: only the 2:1 window was seen.
+- Not the alpha: a theory that the HUD blends by the target's own alpha (so a see-through clear draws nothing) was tried (clear to opaque
+  black) and changed nothing; the size change above was the cause. The grab is cleared see-through again and painted premultiplied.

@@ -16,6 +16,7 @@
 
 #include "camera.h"
 #include "eyefx.h"
+#include "hudgrab.h"
 #include "gputime.h"
 #include "log.h"
 #include "scopeview.h"
@@ -421,6 +422,31 @@ std::atomic<int> g_hudIndex{0};
 // weapon.txt "hudskiptex 64x32 4096x128": the HUD's draws whose first texture is that size left out
 // (sizes stay from run to run; the pointers don't).
 std::atomic<uint32_t> g_hudSkipTex[4] = {};  // width << 16 | height, 0 unused
+
+// The HUD grab (hudgrab.h, issue #53): a rectangle of the HUD's own layout drawn again, unplaced, into a picture of the mod's own (the minimap, for the
+// left wrist). g_grabMutex guards both (the draws' thread and Present's).
+std::mutex g_grabMutex;
+struct GrabWant {
+    bool on = false;
+    hudgrab::Rect rect;
+    float cornerWide = 0.0f, cornerTall = 0.0f;  // > 0: the rectangle is the bottom-left corner this big in the viewport's heights (hudgrab BottomLeft)
+    int width = 0;
+    bool hide = false;  // the rectangle also left out of the eyes' copies (DrawOutside)
+    hudgrab::Rect For(const D3D11_VIEWPORT& vp) const {
+        return cornerWide > 0.0f ? hudgrab::BottomLeft(cornerWide, cornerTall, vp.Height > 0.0f ? vp.Width / vp.Height : 0.0f) : rect;
+    }
+} g_grabWant;
+struct GrabPicture {
+    ID3D11Texture2D* tex = nullptr;
+    ID3D11RenderTargetView* rtv = nullptr;
+    ID3D11ShaderResourceView* srv = nullptr;
+    int w = 0, h = 0;
+    DXGI_FORMAT format = DXGI_FORMAT_UNKNOWN;
+    uint32_t frame = 0;  // g_frameNumber when it was last cleared and drawn into
+    int draws = 0;       // HUD draws drawn into it that frame
+    bool failed = false;
+} g_grab;
+std::atomic<uint32_t> g_frameNumber{1};  // counted by NewFrame
 
 // The size of the pixel shader's first texture (width << 16 | height), 0 none.
 uint32_t FirstTextureSize(ID3D11DeviceContext* ctx, DXGI_FORMAT* format = nullptr) {
@@ -840,6 +866,105 @@ ID3D11RasterizerState* ScissorClone(ID3D11DeviceContext* ctx, ID3D11RasterizerSt
     return clone;
 }
 
+// A HUD draw drawn again into the grab's picture (hudgrab.h, #53): its viewport moved and scaled so the wanted rectangle of the layout fills the picture,
+// the game's own scissor rectangle with it, no depth (the HUD's depth tests have nothing of the picture's to test against). The picture is cleared at the
+// frame's first. Everything changed is put back. Under g_grabMutex.
+void GrabHud(ID3D11DeviceContext* ctx, const std::function<void()>& draw, const D3D11_VIEWPORT& viewport) {
+    std::lock_guard lock(g_grabMutex);
+    if (!g_grabWant.on || g_grab.failed)
+        return;
+    // Only the draws into the window (both eyes side by side: twice as wide as high). Some of the HUD's draws go into a 1024x1024 picture of its own
+    // first (the bench 2026-12-03, likely the minimap's): grabbed too, the picture was made again at each change of size and so cleared, a black grab.
+    if (!(viewport.Width > 0.0f) || std::fabs(viewport.Width - 2.0f * viewport.Height) > 1.0f)
+        return;
+    hudgrab::Plan plan;
+    const hudgrab::Rect want = g_grabWant.For(viewport);
+    if (!hudgrab::PlanFor({viewport.TopLeftX, viewport.TopLeftY, viewport.Width, viewport.Height}, want, g_grabWant.width, plan))
+        return;
+    ID3D11RenderTargetView* rtvs[D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT] = {};
+    ID3D11DepthStencilView* dsv = nullptr;
+    ctx->OMGetRenderTargets(D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT, rtvs, &dsv);
+    const auto release = [&] {
+        for (ID3D11RenderTargetView*& r : rtvs)
+            Drop(r);
+        Drop(dsv);
+    };
+    if (!rtvs[0]) {
+        release();
+        return;
+    }
+    D3D11_RENDER_TARGET_VIEW_DESC rd{};
+    rtvs[0]->GetDesc(&rd);
+    if (!g_grab.tex || g_grab.w != plan.width || g_grab.h != plan.height || g_grab.format != rd.Format) {
+        Drop(g_grab.srv), Drop(g_grab.rtv), Drop(g_grab.tex);
+        ID3D11Device* device = nullptr;
+        ctx->GetDevice(&device);
+        D3D11_TEXTURE2D_DESC td{};
+        td.Width = static_cast<UINT>(plan.width);
+        td.Height = static_cast<UINT>(plan.height);
+        td.MipLevels = td.ArraySize = 1;
+        td.Format = rd.Format;
+        td.SampleDesc.Count = 1;
+        td.BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
+        const bool ok = device && SUCCEEDED(device->CreateTexture2D(&td, nullptr, &g_grab.tex)) &&
+                        SUCCEEDED(device->CreateRenderTargetView(g_grab.tex, nullptr, &g_grab.rtv)) &&
+                        SUCCEEDED(device->CreateShaderResourceView(g_grab.tex, nullptr, &g_grab.srv));
+        Drop(device);
+        if (!ok) {
+            Drop(g_grab.srv), Drop(g_grab.rtv), Drop(g_grab.tex);
+            g_grab.failed = true;
+            Log("Overlay: the HUD grab's picture (%dx%d, format %d) couldn't be made: nothing grabbed", plan.width, plan.height, static_cast<int>(rd.Format));
+            release();
+            return;
+        }
+        g_grab.w = plan.width, g_grab.h = plan.height, g_grab.format = rd.Format;
+        Log("Overlay: the HUD grab: %.3f %.3f to %.3f %.3f of the HUD's viewport (%.0fx%.0f) into %dx%d (format %d)", want.x0, want.y0,
+            want.x1, want.y1, viewport.Width, viewport.Height, plan.width, plan.height, static_cast<int>(rd.Format));
+    }
+    const uint32_t frame = g_frameNumber.load(std::memory_order_relaxed);
+    if (g_grab.frame != frame) {
+        // See-through: what the HUD draws over it is all the picture holds (premultiplied, as the wrist panel paints it).
+        const float none[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+        ctx->ClearRenderTargetView(g_grab.rtv, none);
+        g_grab.frame = frame;
+        g_grab.draws = 0;
+    }
+    ID3D11RasterizerState* rs = nullptr;
+    ctx->RSGetState(&rs);
+    bool scissorOn = false;
+    if (rs) {
+        D3D11_RASTERIZER_DESC d;
+        rs->GetDesc(&d);
+        scissorOn = d.ScissorEnable != FALSE;
+    }
+    D3D11_RECT saved[D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE] = {};
+    UINT savedCount = D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE;
+    ctx->RSGetScissorRects(&savedCount, saved);
+    bool inside = true;
+    D3D11_RECT cut{};
+    if (scissorOn) {
+        const hudgrab::Pixels s = hudgrab::ScissorFor(plan, savedCount ? hudgrab::Pixels{saved[0].left, saved[0].top, saved[0].right, saved[0].bottom}
+                                                                        : hudgrab::Pixels{});
+        cut = {s.left, s.top, s.right, s.bottom};
+        inside = s.left < s.right && s.top < s.bottom;
+    }
+    if (inside) {
+        ctx->OMSetRenderTargets(1, &g_grab.rtv, nullptr);
+        const D3D11_VIEWPORT moved{plan.viewport.x, plan.viewport.y, plan.viewport.w, plan.viewport.h, viewport.MinDepth, viewport.MaxDepth};
+        ctx->RSSetViewports(1, &moved);
+        if (scissorOn)
+            ctx->RSSetScissorRects(1, &cut);
+        draw();
+        ++g_grab.draws;
+        ctx->OMSetRenderTargets(D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT, rtvs, dsv);
+        ctx->RSSetViewports(1, &viewport);
+        if (scissorOn)
+            ctx->RSSetScissorRects(savedCount, savedCount ? saved : nullptr);
+    }
+    Drop(rs);
+    release();
+}
+
 // The draw with its viewport k times as big about the eye's middle and moved dx across, its scissor rectangle alike, clipped to [clipLeft, clipRight) across.
 // False (nothing drawn) when no state with the scissor test on can be had: the caller draws as before.
 bool DrawPlaced(ID3D11DeviceContext* ctx, const std::function<void()>& draw, const D3D11_VIEWPORT& viewport, float eye, float k, float dx, LONG clipLeft,
@@ -885,6 +1010,63 @@ bool DrawPlaced(ID3D11DeviceContext* ctx, const std::function<void()>& draw, con
     if (rs)
         rs->Release();
     return true;
+}
+
+// Whether the grab's rectangle is to be left out of the eyes' copies (SetHudGrabCorner's hide), and which it is for this draw's viewport.
+bool HoleWanted(const D3D11_VIEWPORT& viewport, hudgrab::Rect& hole) {
+    std::lock_guard lock(g_grabMutex);
+    if (!g_grabWant.on || !g_grabWant.hide)
+        return false;
+    hole = g_grabWant.For(viewport);
+    return true;
+}
+
+// The draw with a rectangle of its layout (shares of the viewport set when it's drawn: an eye's copy, placed or moved) left out (#53: the minimap,
+// on the left wrist instead): drawn once for each band of the scissor rectangle round it (hudgrab Outside), with the scissor test on. A draw whose
+// rectangle doesn't meet the hole is drawn once as it was; one the hole covers isn't drawn. Everything set is put back.
+void DrawOutside(ID3D11DeviceContext* ctx, const std::function<void()>& draw, const hudgrab::Rect& hole) {
+    D3D11_VIEWPORT vp{};
+    UINT vps = 1;
+    ctx->RSGetViewports(&vps, &vp);
+    ID3D11RasterizerState* rs = nullptr;
+    ctx->RSGetState(&rs);
+    bool scissorOn = false;
+    if (rs) {
+        D3D11_RASTERIZER_DESC d;
+        rs->GetDesc(&d);
+        scissorOn = d.ScissorEnable != FALSE;
+    }
+    D3D11_RECT saved[D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE] = {};
+    UINT savedCount = D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE;
+    ctx->RSGetScissorRects(&savedCount, saved);
+    // What the draw may touch: the game's (or the eye copy's) scissor rectangle, or without one the viewport (D3D11's bounds: +-32768).
+    hudgrab::Pixels clip{std::max(-32768L, static_cast<long>(std::floor(vp.TopLeftX))), std::max(-32768L, static_cast<long>(std::floor(vp.TopLeftY))),
+                         std::min(32767L, static_cast<long>(std::ceil(vp.TopLeftX + vp.Width))),
+                         std::min(32767L, static_cast<long>(std::ceil(vp.TopLeftY + vp.Height)))};
+    if (scissorOn)
+        clip = savedCount ? hudgrab::Pixels{saved[0].left, saved[0].top, saved[0].right, saved[0].bottom} : hudgrab::Pixels{};
+    hudgrab::Pixels bands[4];
+    const int n = vps ? hudgrab::Outside(clip, hudgrab::InTarget({vp.TopLeftX, vp.TopLeftY, vp.Width, vp.Height}, hole), bands) : 1;
+    const bool whole = !vps || (n == 1 && bands[0].left == clip.left && bands[0].top == clip.top && bands[0].right == clip.right &&
+                                bands[0].bottom == clip.bottom);
+    ID3D11RasterizerState* clipping = whole || scissorOn ? rs : ScissorClone(ctx, rs);
+    if (whole || !clipping) {
+        // (No state with the scissor test on to be had: drawn whole, the corner shown, rather than nothing.)
+        draw();
+    } else if (n > 0) {
+        if (clipping != rs)
+            ctx->RSSetState(clipping);
+        for (int i = 0; i < n; ++i) {
+            const D3D11_RECT r{bands[i].left, bands[i].top, bands[i].right, bands[i].bottom};
+            ctx->RSSetScissorRects(1, &r);
+            draw();
+        }
+        if (clipping != rs)
+            ctx->RSSetState(rs);
+        ctx->RSSetScissorRects(savedCount, savedCount ? saved : nullptr);
+    }
+    if (rs)
+        rs->Release();
 }
 
 // The HUD's place for this frame's draws: each eye's share of the disparity (whole pixels) and the scale. Both 0 and 1: as before, nothing placed.
@@ -1365,6 +1547,7 @@ void CensusLine(ULONGLONG now) {
 void NewFrame() {
     g_eyePictures.store(0, std::memory_order_relaxed);
     g_hudIndex.store(0, std::memory_order_relaxed);
+    g_frameNumber.fetch_add(1, std::memory_order_relaxed);
     static ULONGLONG lastLog = 0;
     const ULONGLONG now = GetTickCount64();
     const bool second = now - lastLog >= 1000;
@@ -1435,6 +1618,47 @@ void LogNextFrame() {
 void SetHudFix(int mode) {
     if (g_hudFix.exchange(mode) != mode)
         Log("Overlay: HUD experiment %d", mode);
+}
+
+void SetHudGrab(bool on, float x0, float y0, float x1, float y1, int width) {
+    std::lock_guard lock(g_grabMutex);
+    const bool changed = g_grabWant.on != on || (on && (g_grabWant.rect.x0 != x0 || g_grabWant.rect.y0 != y0 || g_grabWant.rect.x1 != x1 ||
+                                                       g_grabWant.rect.y1 != y1 || g_grabWant.width != width));
+    g_grabWant.on = on;
+    if (on)
+        g_grabWant.rect = {x0, y0, x1, y1}, g_grabWant.width = width, g_grabWant.cornerWide = g_grabWant.cornerTall = 0.0f, g_grabWant.hide = false;
+    if (!on)
+        Drop(g_grab.srv), Drop(g_grab.rtv), Drop(g_grab.tex), g_grab.w = g_grab.h = 0, g_grabWant.hide = false;
+    if (changed)
+        Log("Overlay: the HUD grab %s", on ? "on" : "off");
+}
+
+void SetHudGrabCorner(float wide, float tall, int width, bool hide) {
+    std::lock_guard lock(g_grabMutex);
+    const bool changed = !g_grabWant.on || g_grabWant.cornerWide != wide || g_grabWant.cornerTall != tall || g_grabWant.width != width ||
+                         g_grabWant.hide != hide;
+    g_grabWant.on = true;
+    g_grabWant.cornerWide = wide, g_grabWant.cornerTall = tall, g_grabWant.width = width, g_grabWant.hide = hide;
+    if (changed)
+        Log("Overlay: the HUD grab on: the bottom-left corner %.3f x %.3f of the HUD's height into %d px wide%s", wide, tall, width,
+            hide ? ", left out of the eyes' HUD" : "");
+}
+
+bool HudGrab(ID3D11ShaderResourceView** out, int* width, int* height, int* draws) {
+    std::lock_guard lock(g_grabMutex);
+    const uint32_t frame = g_frameNumber.load(std::memory_order_relaxed);
+    // (Present asks after NewFrame has counted the next frame: the picture drawn in the frame just finished is one behind.)
+    if (!g_grabWant.on || !g_grab.srv || frame - g_grab.frame > 2)
+        return false;
+    g_grab.srv->AddRef();
+    *out = g_grab.srv;
+    if (width)
+        *width = g_grab.w;
+    if (height)
+        *height = g_grab.h;
+    if (draws)
+        *draws = g_grab.draws;
+    return true;
 }
 
 void SetHudSkipTextures(const uint32_t (&sizes)[4]) {
@@ -1633,22 +1857,30 @@ bool Draw(ID3D11DeviceContext* ctx, UINT count, const std::function<void()>& dra
     const bool hud = !eyeEffect && !viewPass && !dof;
     const HudPlace place = hud ? HudPlaceFor(viewport.Height) : HudPlace{};
     const float eyePixels = viewport.Height;
+    // The minimap on the left wrist (#53): its corner left out of the eyes' copies of the HUD's own draws into the window (as grabbed: GrabHud).
+    hudgrab::Rect hole;
+    const bool hideHole = hud && !reads && window && HoleWanted(viewport, hole);
+    const std::function<void()> outside = [&] { DrawOutside(ctx, draw, hole); };
+    const std::function<void()>& eyeDraw = hideHole ? outside : draw;
     // "hudfix": 1 the left eye's copy without the depth-stencil view, 2 no left copy, 3 no right copy.
     const int fix = g_hudFix.load(std::memory_order_relaxed);
     if (fix == 1)
         DrawWithoutDepth(ctx, draw);
     else if (fix != 2 && !viewPass) {
         // The left eye's: moved right by its share, kept out of the right eye's half.
-        if (!place.Any() || !DrawPlaced(ctx, draw, viewport, eyePixels, place.k, static_cast<float>(place.shift), 0, static_cast<LONG>(eyePixels)))
-            draw();
+        if (!place.Any() || !DrawPlaced(ctx, eyeDraw, viewport, eyePixels, place.k, static_cast<float>(place.shift), 0, static_cast<LONG>(eyePixels)))
+            eyeDraw();
     }
-    const bool intoHalf = fix != 3 && (eyeEffect || reads || ownPass) && IntoRightHalf(ctx, draw, hud ? &place : nullptr, &viewport);
+    const bool intoHalf = fix != 3 && (eyeEffect || reads || ownPass) && IntoRightHalf(ctx, eyeDraw, hud ? &place : nullptr, &viewport);
     if (!intoHalf && fix != 3) {
         // The right eye's: a half to the right less its share, kept out of the left eye's half.
-        if (!place.Any() || !DrawPlaced(ctx, draw, viewport, eyePixels, place.k, eyePixels - static_cast<float>(place.shift), static_cast<LONG>(eyePixels),
+        if (!place.Any() || !DrawPlaced(ctx, eyeDraw, viewport, eyePixels, place.k, eyePixels - static_cast<float>(place.shift), static_cast<LONG>(eyePixels),
                                         static_cast<LONG>(2.0f * eyePixels)))
-            DrawMovedRight(ctx, draw, viewport);
+            DrawMovedRight(ctx, eyeDraw, viewport);
     }
+    // The HUD grab (#53): the HUD's own draws (not what reads the scene) once more, unplaced, into the mod's picture of a part of its layout.
+    if (hud && !reads)
+        GrabHud(ctx, draw, viewport);
     if (fix != 2)
         ++g_hudDraws;
     if (fix != 3)
