@@ -5,7 +5,7 @@
 --   bfvr.grenade throw <x y z> <vx vy vz> [blueprint|bpnet|bpt|bpobj|data|datanet|datat]
 --                                              one made there (from the shot's ProjectileBlueprint, or its GrenadeEntityData alone),
 --                                              nothing else (each of the seven answered nil, 2026-12-03)
---   bfvr.grenade init | push                   then Init(Realm_Server) and its position kept every 0.1 s; the velocity set
+--   bfvr.grenade init | push                   then Init(Realm_Server) and its position kept every 0.1 s; push (the velocity set) is refused: it crashed the server twice
 --   bfvr.grenade boom [x y z] [detonate]       the control: the M67's own explosion entity made the same way
 --   bfvr.grenade spots                         every entity on the level walked, those named "Spawn" counted (where a soldier can stand)
 --   bfvr.grenade bot <x y z> [yaw]             a player of the lab's own (VR_GrenadeLab, made as VR_Stand is) with the M67 in slot 6
@@ -15,9 +15,9 @@
 --   bfvr.grenade later <command ...>           the command on the next Engine:Update instead of in the RCON callback (its answer on track)
 --   bfvr.grenade track                         what was said and kept (VU's server keeps no log of print: RCON is the record)
 -- Research code: nothing calls it but RCON (its EntityFactory hook is installed only while a throw of its own is watched). Remove or keep as a tool once #54 decides (docs/research/server-grenade.md).
--- Reload it by restarting the server: the one crash came on the first command after modList.ReloadExtensions (a guess: the hot reload).
--- On our server headless with no player joined nothing here made or found an entity (docs/research/server-grenade.md; which of the two
--- did it isn't known): run it on the bench (a client joined, not headless).
+-- DON'T run push: it crashed the server both times it ran (PhysicsEntity(entity).velocity on a ServerGrenadeEntity, 2026-12-03).
+-- Run the server windowed (not -Headless) and wait for serverInfo's AcceptingPlayers: headless, nothing here made or found an entity;
+-- windowed with no player, all seven throw modes made a ServerGrenadeEntity (docs/research/server-grenade.md).
 
 local lab = { shot = nil, projectile = nil, data = nil, path = nil, live = {}, lines = {}, clock = 0, next = 0, made = 0 }
 
@@ -490,7 +490,8 @@ dispatch = function(args)
 	elseif what == 'init' then
 		return init()
 	elseif what == 'push' then
-		return pushAll()
+		-- Refused: it crashed the server both times (2026-12-03). pushAll stays for reading, not for running.
+		return { 'push refused: PhysicsEntity(e).velocity on a ServerGrenadeEntity crashed the server twice (docs/research/server-grenade.md)' }
 	elseif what == 'track' then
 		return lab.lines
 	end

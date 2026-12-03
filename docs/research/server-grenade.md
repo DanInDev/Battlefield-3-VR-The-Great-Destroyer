@@ -4,7 +4,39 @@ Measured 2026-12-03 on our own unlisted, passworded VU server alone (MP_Subway, 
 by `server\vu-server.ps1 start -Headless`), with the research commands in `server/mods/bfvr-sync/ext/Server/grenadelab.lua` (RCON
 `bfvr.grenade ...`; `bfvr.grenade later <command>` runs it on the next `Engine:Update` instead of in the RCON callback).
 
-## Answer
+## Answer (2026-12-03, second run: windowed)
+
+**Our server can make the M67's grenade at a place of its choosing, in all seven ways; setting the made grenade's velocity crashed it.**
+Started **without** `-Headless` (`server\vu-server.ps1 start`, a server window), still **no player joined**, after the level loaded
+(serverInfo `AcceptingPlayers`):
+
+```
+OK the M67 data's explosion: VeniceExplosionEntityData CreateEntity(VeniceExplosionEntityData, transform): VeniceServerExplosionEntity Init(Realm_ClientAndServer) done
+OK 2770 spatial entities looked at ServerCharacterSpawnEntity x2, the first at (-280.759 59.907 -509.634)
+[blueprint] OK CreateEntitiesFromBlueprint (blueprint): 1 entities ServerGrenadeEntity (spatial)
+[bpnet] OK CreateEntitiesFromBlueprint (bpnet): 1 entities ServerGrenadeEntity (spatial)
+[bpt] OK CreateEntitiesFromBlueprint (bpt): 1 entities ServerGrenadeEntity (spatial)
+[bpobj] OK the blueprint's object: GrenadeEntityData (the shot's data) CreateEntity(GrenadeEntityData, bpobj): ServerGrenadeEntity ServerGrenadeEntity (spatial)
+[data] OK CreateEntity(GrenadeEntityData, data): ServerGrenadeEntity ServerGrenadeEntity (spatial)
+[datanet] OK CreateEntity(GrenadeEntityData, datanet): ServerGrenadeEntity ServerGrenadeEntity (spatial)
+[datat] OK CreateEntity(GrenadeEntityData, datat): ServerGrenadeEntity ServerGrenadeEntity (spatial)
+OK ServerGrenadeEntity: Init(Realm_Server) done
+```
+
+So the first run's empty world was **`-headless`** (or commands sent before the level loaded: the same commands sent while serverInfo still
+said `ConnectedToBackend` answered "no M67 data loaded" and 0 entities): no player is needed for server Lua to make entities.
+
+The next command, `bfvr.grenade push` (`PhysicsEntity(entity).velocity = ...` on the Init-ed `ServerGrenadeEntity`), **crashed the server**
+(VU's crash dialog and a new dump in `%LOCALAPPDATA%\VeniceUnleashed\dumps`, outside the repository). The first run's crash came on a command
+that made, Init-ed **and pushed** in one go: both crashes had this write in common, so the hot reload is no longer the suspect; the cast to
+`PhysicsEntity` of an entity that may not be one is. Two crashes on one issue park it (docs/UNATTENDED.md). Not yet seen: whether the made
+grenade falls and explodes (its 0.1 s track was lost with the server), and whether a client sees it.
+
+Next, each without writing to a live entity: (1) init only, then `track` for 4 s: does it fall, and explode at 3.6 s? (2) the speed from the
+data: a copy of the `GrenadeEntityData` with `initialSpeed` set to the throw's speed and the transform along the velocity (as the engine
+makes a shot); (3) the lab's soldier throwing (`bot`, `fire`), with `speed` steering the shot.
+
+## The first run (2026-12-03 night, headless)
 
 **Not answerable on our server as it was run (headless, no player joined): there, Lua made no entity and saw none.** `EntityManager`
 answered nil for the M67's projectile in seven ways, **and for the control too** (the M67's own explosion entity), whether called in the
