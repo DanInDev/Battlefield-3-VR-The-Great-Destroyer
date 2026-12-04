@@ -305,6 +305,7 @@ void Load(HMODULE self) {
     s.gameVerticalFovDeg = ReadFloat(L"stereo", L"game_vertical_fov", s.gameVerticalFovDeg);
     s.togetherFirstPersonFovDeg = ReadFloat(L"together", L"first_person_fov", s.togetherFirstPersonFovDeg);
     s.togetherHolsters = ReadBool(L"together", L"holsters", s.togetherHolsters);
+    s.togetherWristPanels = ReadBool(L"together", L"wrist_panels", s.togetherWristPanels);
     s.togetherHeight = ReadFloat(L"together", L"height", s.togetherHeight);
     s.renderFovDeg = ReadFloat(L"stereo", L"render_fov", s.renderFovDeg);
     s.renderFovLastDeg = ReadFloat(L"stereo", L"render_fov_last", s.renderFovLastDeg);

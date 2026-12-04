@@ -4812,6 +4812,13 @@ float StandInPitch() {
     return g_standInPitch.load(std::memory_order_relaxed);
 }
 
+void SyncAlone() {
+    g_aimTracked = false;
+    g_handTracked[0] = g_handTracked[1] = false;
+    g_squeezeRead[0] = g_squeezeRead[1] = false;
+    g_standingIn = false;
+}
+
 void StandIn(const XrPosef& head) {
     static bool loaded = false;
     if (!loaded) {

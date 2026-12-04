@@ -40,6 +40,8 @@ add_library(bf3vr SHARED
     src/dllmain.cpp
     src/posebridge.cpp
     src/togetherdraw.cpp
+    src/wristdraw.cpp
+    src/wristpanel.cpp
     src/d3d11_hook.cpp
     src/xr_runtime.cpp
     src/config.cpp
@@ -219,6 +221,8 @@ target_compile_definitions(loosetest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 # Hosting a gun that lies (src/hostrules.h, src/gunhost.cpp): the pure rules, and the graphics part on a software graphics card (WARP): a lying gun's
 # draws kept as the mod draws them, then drawn after another gun's in each pass, the same pixels as the game's own, every state put back; hosted at a place on
 # the body (#61: hostrules::BodyRoom, BodyInDraw, from bodyzones' places) in both eyes where the test's own vectors put it.
+# The primary on the sling (#55): SlingHang (BF4-VR's hang: the palm at the place, the barrel 75 degrees down, a turn never a mirror) and FollowYaw
+# (the body's lazy yaw, across the wrap).
 add_executable(hosttest tools/hosttest.cpp src/gunhost.cpp src/loose.cpp)
 target_compile_definitions(hosttest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 target_link_libraries(hosttest PRIVATE d3d11 d3dcompiler)
@@ -762,6 +766,19 @@ add_executable(grenadehandstest tools/grenadehandstest.cpp)
 add_executable(wristpaneltest tools/wristpaneltest.cpp src/wristpanel.cpp)
 target_compile_definitions(wristpaneltest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 target_link_libraries(wristpaneltest PRIVATE d3d11 d3dcompiler)
+# The ammo counter drawn into the eyes (src/wristview.h and the painter in src/wristpanel.*, issue #22): room points projected into each eye against
+# matrices worked out apart, the bench's made-up glance shown by the real glance, the counter painted into both halves of a 2:1 target on WARP and
+# each pixel held against the counter's picture where that eye's ray meets the panel; nothing outside touched; the caller's state put back.
+add_executable(wristdrawtest tools/wristdrawtest.cpp src/wristpanel.cpp)
+target_compile_definitions(wristdrawtest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+target_link_libraries(wristdrawtest PRIVATE d3d11 d3dcompiler)
+# A rectangle of the HUD's layout grabbed into a picture of its own and left out of the eyes' copies (src/hudgrab.h, issue #53: the minimap on the
+# left wrist): the plan for the whole window and the measured corner (512x409 as on the bench), the corner by window shape, the game's scissor moved,
+# the bands round a hole against every pixel of 400 random cases; on WARP the corner's picture against the window it was drawn from, and a quad drawn
+# through the bands: the hole untouched, everything else drawn once.
+add_executable(hudgrabtest tools/hudgrabtest.cpp)
+target_compile_definitions(hudgrabtest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+target_link_libraries(hudgrabtest PRIVATE d3d11 d3dcompiler)
 
 # The pose line for the server mod (src/posewire.h): the body frame along the gun, the hands from the eyes, the head's turn.
 add_executable(posewiretest tools/posewiretest.cpp)
@@ -774,6 +791,11 @@ add_executable(gunslotstest tools/gunslotstest.cpp)
 # folder) and src/pickrules.h's kOpenBolts by the guns' table; the M240B closed on both.
 add_executable(openbolttest tools/openbolttest.cpp src/handpose.cpp)
 target_compile_definitions(openbolttest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+
+# The rounds counted for the drawn kick and the firing buzz (src/shotcount.h, issue #34): 1 to 3 between two frames, a magazine's change none, and in
+# together mode the client Lua's told count for the slot in hand alone; the bench's measured counts (the M249, 200 to 196: 4 rounds).
+add_executable(shotcounttest tools/shotcounttest.cpp)
+target_compile_definitions(shotcounttest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 
 # The menu pointer (src/menupointer.h, issue #1): the right controller's ray onto theater mode's flat screen.
 add_executable(menupointertest tools/menupointertest.cpp)

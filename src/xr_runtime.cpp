@@ -53,6 +53,7 @@
 #include "posebridge.h"
 #include "posewire.h"
 #include "togetherpolicy.h"
+#include "togetherdraw.h"
 #include "pad.h"
 #include "perfinfo.h"
 #include "pickups.h"
@@ -62,6 +63,7 @@
 #include "streamview.h"
 #include "scopeview.h"
 #include "views.h"
+#include "wristdraw.h"
 #include "window.h"
 #include "xr_runtime.h"
 #include "xrpick.h"
@@ -2448,6 +2450,7 @@ void BuildStereo(ID3D11Texture2D* back, const D3D11_TEXTURE2D_DESC& desc, XrTime
         }
         camera::SetHandsPose(handsPose);
         hands::Update(head);
+        wristdraw::NoteHead(head);  // (the wrist counter, #22: the head the hands are placed from)
         if (togetherpolicy::Current() == togetherpolicy::Mode::kTogether)
             PublishPose(head);
     }
@@ -3332,6 +3335,35 @@ void OnPresent(IDXGISwapChain* swap) {
     overlay::NewFrame();         // the next frame's eye pictures follow
     // Hotkeys and the camera tools work without a headset.
     PollHotkeys();
+    togetherdraw::Bench();  // (weapon.txt "drawtest": the bench's made-up draw, #35)
+    // weapon.txt "benchhands 1" (the bench: no headset session, nobody in it): the frame loop's hands step (BuildStereo's) run from here with a made-up head,
+    // 1.6 m up, level, looking ahead (the room's -z), so "standin 1"'s right hand holds the gun and the hands' draws are placed as with somebody in the headset.
+    // Never while a session runs: its own frame loop does this then.
+    static bool s_benchHandsRan = false;
+    if (!g_running && skin::BenchHands()) {
+        XrPosef head{};
+        // ("benchlook N": N degrees down, a turn about the room's x: -z toward -y.)
+        const float half = -0.5f * skin::BenchLook() * 3.14159265f / 180.0f;
+        head.orientation = {std::sin(half), 0.0f, 0.0f, std::cos(half)};
+        head.position = {0.0f, 1.6f, 0.0f};
+        input::SyncAlone();
+        input::StandIn(head);
+        camera::SetHandsPose(0);
+        hands::Update(head);
+        static ULONGLONG s_said = 0;
+        if (const ULONGLONG now = GetTickCount64(); now - s_said >= 5000) {
+            s_said = now;
+            Log("Bench hands: the hands' step run with the made-up head (stand-in %s)", input::StandingIn() ? "holding" : "not holding: weapon.txt standin 1");
+        }
+        s_benchHandsRan = true;
+    } else if (g_running) {
+        s_benchHandsRan = false;  // (the session's own frame loop places the hands now)
+    } else if (s_benchHandsRan) {
+        // The line taken away: the last step's hands would stay drawn where they were (nothing else feeds or clears them without a session).
+        s_benchHandsRan = false;
+        skin::SetHands(nullptr);
+        Log("Bench hands: stopped, the hands let go of (the game's own arms and gun)");
+    }
     MenuPointer(swap);
     DrawFocusBands(swap);
     // The cursor's crosshair on the flat screen (issue #8), into the back buffer before the headset's copy and the game's Present.
@@ -3353,6 +3385,8 @@ void OnPresent(IDXGISwapChain* swap) {
             buffer->Release();
         }
     }
+    // The ammo counter on the right wrist (#22): into both eyes' halves before the headset's copy (RenderFrame), the frame's views as built.
+    wristdraw::Present(swap);
     {
         // Per-eye views: two views from BF3, in a window twice as wide (each eye a square half).
         bool perEye = config::Get().mode == config::Mode::Stereo && g_stereoTest == kTestViews;

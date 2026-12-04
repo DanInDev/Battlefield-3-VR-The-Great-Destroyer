@@ -183,6 +183,9 @@ void StartFilmPull(float seconds, int hand, int pulls);
 // (inputrules::StepXHold); cut short otherwise, let go with nothing tapped. "xhold 0" stops it; a read while it holds leaves its end as it was.
 void StartXHold(float seconds);
 void StandIn(const XrPosef& head);
+// The bench's frame with no headset session (weapon.txt "benchhands 1", xr_runtime.cpp OnPresent): what Sync does with no controllers, nothing
+// tracked this frame and no grip read, so the stand-in holds the gun afresh each frame (StandIn after it). Never while a session runs.
+void SyncAlone();
 bool StandingIn();
 // The stand-in's left hand this frame (the left controller asleep too): a pose like HandPose(0)'s,
 // under the handguard, only to be drawn; HandPose(0) doesn't give it.

@@ -144,4 +144,9 @@ opened in this folder.
   soldier pick needs a click, so bench checks wait (the client closed meanwhile so it doesn't load the GPU). Asked, the owner allowed taking the focus for that one run (2026-12-02): ask again each time.
 - `small` is a Windows macro (`#define small char`, rpcndr.h through d3d11.h): a variable named `small` gave "type 'char' unexpected" (#59,
   2026-12-02). Like `near`/`far`, don't use it as a name in anything that may include windows.h or d3d11.h.
+- 2026-12-03 (#41): the mod's own keys on the bench (a `mpkeys`/`drawtest` line's Tab, Q, F, 6) are input to Windows, so the bench's owner
+  guard reads them as the owner for 30 s ("Refused: the owner used the mouse or keyboard 4 s ago"). Check `status`'s idle time against the
+  log's last `Input:` line before thinking the owner is back; wait the 30 s out after a mod key.
+- The bench's `shot` is too slow for anything under a second (a knife swing): `burstnow` saves nothing with no session. Grab the screen
+  in a loop from one PowerShell process instead (the window's rectangle from the log's `Window: fitted ... WxH at (X, Y)`, DPI-aware).
 - PowerShell 5.1's `Set-Content -Encoding utf8` writes a BOM: a commit message file made so starts the subject with one. Write it from the Bash tool (`printf ... > file`) or with the Write tool.

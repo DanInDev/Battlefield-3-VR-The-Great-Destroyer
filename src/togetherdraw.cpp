@@ -3,6 +3,7 @@
 
 #include "togetherdraw.h"
 
+#include <atomic>
 #include <cmath>
 
 #include "bodyzones.h"
@@ -25,6 +26,12 @@ drawrules::Switcher g_switcher;
 bool g_held[2] = {};     // each hand's grip as a press (drawrules::GripHeld)
 bool g_claimed[2] = {};  // each hand's last press began at a place (ClaimsGrip)
 bool g_said = false;
+
+// The bench (weapon.txt "drawtest N", nobody in the headset): a made-up head and gun hand at place N, the grip pressed there once.
+std::atomic<int> g_benchPlace{0};
+int g_benchRan = 0;                  // the place the bench last made up (the render thread's)
+unsigned long long g_benchAt = 0;    // when it began
+unsigned long long g_updatedAt = 0;  // the real frame loop's last Update (a headset session: the bench stands aside)
 
 const char* PlaceName(bodyzones::Item item) {
     switch (item) {
@@ -82,6 +89,16 @@ bool ClaimsGrip(int side) {
     return On() && (side == 0 || side == 1) && g_claimed[side];
 }
 
+// (The zones' last Update, for BodyYaw: a stale yaw is none.)
+static unsigned long long g_zonesAt = 0;
+
+bool BodyYaw(float& yaw) {
+    if (!On() || !g_zonesAt || !g_zones.BodyKnown() || GetTickCount64() - g_zonesAt > 500)
+        return false;
+    yaw = g_zones.BodyYaw();
+    return true;
+}
+
 void Update(const XrPosef& head) {
     if (!On())
         return;
@@ -91,6 +108,7 @@ void Update(const XrPosef& head) {
             "carries there by its key (keys 1-4; the knife's not known yet)");
     }
     const unsigned long long now = GetTickCount64();
+    g_updatedAt = now;
     gunslots::Slots slots;
     const bool known = posebridge::GunSlots(slots);
     // The waiting draw first: the slot the game reports now.
@@ -126,6 +144,10 @@ void Update(const XrPosef& head) {
     f.leftHanded = false;
     f.size = bodyzones::SizeFor({config::Get().togetherHeight, 0.0f, 0.0f});
     const bodyzones::Result r = g_zones.Update(f);
+    // Stamped only when Update reached the yaw: it returns before it with no hand valid (bodyzones.h), and then the
+    // sling falls back to its own FollowYaw instead of a yaw that no longer follows the head (#55 review 2).
+    if (f.headValid && (f.handValid || (f.offHandValid && !f.offBusy)))
+        g_zonesAt = GetTickCount64();
     // The grip claimed by a press at a place (BF4-VR holsters' claim): the use key's tap on its let-go skips it (hands.cpp). A press elsewhere frees it.
     if (pressed[gun])
         g_claimed[gun] = r.zone != bodyzones::Item::None;
@@ -135,6 +157,58 @@ void Update(const XrPosef& head) {
         return;
     // Nothing hangs on the sling or the hip yet: a weapon let go of stays the game's current one, so its own place answers "already in the hand".
     PressFor(g_switcher.Request(r.draw, known, slots, false, now), slots);
+}
+
+void SetBench(int place) {
+    const int was = g_benchPlace.exchange(place);
+    if (was != place)
+        Log("Together draw (bench): %s", place >= 1 && place <= bodyzones::kZones ? "a made-up gun hand to its place, the grip pressed there once (drawtest)"
+                                                                                  : "off (drawtest 0)");
+}
+
+void Bench() {
+    const int place = g_benchPlace.load();
+    if (!On())
+        return;
+    const unsigned long long now = GetTickCount64();
+    // A headset session's own frame loop feeds the zones: the bench never drives them over it.
+    if (g_updatedAt && now - g_updatedAt < 500)
+        return;
+    // Nothing without a "drawtest" line, but the wait of the bench's own last draw (3 s: its retry and give-up are within 1.2 s): a draw a headset
+    // session left waiting isn't carried on from here (the verifier of 0913801).
+    if (place == 0 && g_benchRan == 0 && now - g_benchAt >= 3000)
+        return;
+    gunslots::Slots slots;
+    const bool known = posebridge::GunSlots(slots);
+    // The waiting draw goes on to its end (switched, retried, given up) whatever the bench line says now.
+    PressFor(g_switcher.Step(known, slots, now), slots);
+    if (place != g_benchRan) {
+        g_benchRan = place;
+        g_benchAt = now;
+        g_zones.Reset();  // the body's yaw from the made-up head, not from a session before
+    }
+    if (place < 1 || place > bodyzones::kZones)
+        return;
+    // The head 1.6 m up looking along -z, level; the gun hand at the place's centre (the zones' own BodyPoint, sized as the player's height says).
+    // 0-0.3 s the hand there, open; 0.3-0.6 s the grip held (the press: the draw); then the hand gone (its tracking lost), so it draws once.
+    const unsigned long long t = now - g_benchAt;
+    bodyzones::Frame f;
+    f.headValid = true;
+    f.head = bodyzones::LevelHead({0.0f, 1.6f, 0.0f}, {0.0f, 0.0f, 0.0f, 1.0f});
+    f.headYaw = 0.0f;
+    f.size = bodyzones::SizeFor({config::Get().togetherHeight, 0.0f, 0.0f});
+    const bodyzones::Zone& zone = bodyzones::Config{}.zones[place - 1];
+    f.handValid = t < 600;
+    f.gunHand = bodyzones::BodyPoint(f.head, 0.0f, zone.offset, false, f.size);
+    f.gunGrip = f.handValid && t >= 300;
+    const bool pressed = f.gunGrip && !g_held[1];
+    g_held[1] = f.gunGrip;
+    const bodyzones::Result r = g_zones.Update(f);
+    if (pressed)
+        Log("Together draw (bench): the grip pressed at (%.2f, %.2f, %.2f), %s's place; the zones say %s", f.gunHand.x, f.gunHand.y, f.gunHand.z,
+            bodyzones::ItemName(zone.item), bodyzones::ItemName(r.zone));
+    if (r.draw != bodyzones::Item::None)
+        PressFor(g_switcher.Request(r.draw, known, slots, false, now), slots);
 }
 
 }  // namespace togetherdraw

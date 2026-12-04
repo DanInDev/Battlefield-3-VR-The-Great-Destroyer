@@ -16,6 +16,7 @@
 #include "config.h"
 #include "god.h"
 #include "gunprofile.h"
+#include "gunslots.h"
 #include "hands.h"
 #include "input.h"
 #include "inputrules.h"
@@ -26,10 +27,12 @@
 #include "pistolammo.h"
 #include "posebridge.h"
 #include "shotgunammo.h"
+#include "shotcount.h"
 #include "recoilguns.h"
 #include "recoilrun.h"
 #include "reload.h"
 #include "skin.h"
+#include "togetherpolicy.h"
 #include "tubeask.h"
 
 namespace {
@@ -2284,7 +2287,16 @@ uintptr_t FiringOf(int slot) {
 bool RoundsInSlot(int slot, int& loaded) {
     const uintptr_t firing = FiringOf(slot);
     int spare = 0;
-    return firing && ReadRaw(firing, loaded, spare);
+    if (firing && ReadRaw(firing, loaded, spare))
+        return true;
+    // Together mode (#34): no soldier of the game's to read in this process, but the client Lua tells the gun in hand's rounds as this client has them,
+    // each frame they change (its own count, the trigger's: GET /ammo/state), and which slot that gun is in (GET /gun/slots). Only for the slot in hand.
+    if (togetherpolicy::Current() != togetherpolicy::Mode::kTogether)
+        return false;
+    gunslots::Slots slots;
+    int capacity = 0;
+    const bool told = posebridge::GunSlotsTold(slots) && posebridge::ServerAmmoTold(loaded, spare, capacity);
+    return shotcount::ToldRounds(told, slots.current, slot, loaded, loaded);
 }
 
 unsigned CountWrites() {
