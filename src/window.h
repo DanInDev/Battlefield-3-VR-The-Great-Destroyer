@@ -40,4 +40,8 @@ bool GameSize(HWND__* window, int& width, int& height);
 // click also lands on the window under the pointer, so the mod's clicks wait for this.
 bool PointerOnGame();
 
+// BF3's window brought to the front (the session focused again after SteamVR's dashboard took the foreground: the game's keys and
+// buttons went nowhere meanwhile, and a fire button it saw pressed before stayed down, 2026-12-04). True when it's in front after.
+bool TakeFocus();
+
 }

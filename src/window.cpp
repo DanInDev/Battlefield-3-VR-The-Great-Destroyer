@@ -564,4 +564,25 @@ bool PointerOnGame() {
     return false;
 }
 
+bool TakeFocus() {
+    HWND w = g_window.load(std::memory_order_relaxed);
+    if (!w || !IsWindow(w))
+        return false;
+    HWND front = GetForegroundWindow();
+    if (front == w)
+        return true;
+    if (IsIconic(w))
+        ShowWindow(w, SW_RESTORE);
+    // Windows lets a process take the foreground only from the one that has it (or with the last input): this thread's input joined to the
+    // front window's for the call, as its own, then parted again.
+    const DWORD self = GetCurrentThreadId();
+    const DWORD frontThread = front ? GetWindowThreadProcessId(front, nullptr) : 0;
+    const bool joined = frontThread && frontThread != self && AttachThreadInput(frontThread, self, TRUE);
+    BringWindowToTop(w);
+    SetForegroundWindow(w);
+    if (joined)
+        AttachThreadInput(frontThread, self, FALSE);
+    return GetForegroundWindow() == w;
+}
+
 }
