@@ -1285,6 +1285,8 @@ void ReadWeaponSelection() {
         scopeview::SetGovernor(false);  // (scopegov's line gone with the file: the scope's frame-rate guard only watches again, as with no line)
         scopeview::SettingsRead();  // (no file: the defaults are what's read)
         fpbatch::SetLog(false);
+        input::SetBuzzMin(input::kBuzzMinDefault);
+        input::SetBuzzTest(0.0f, 1.0f, 0.0f);
         ammo::SetBulletSpeed(bulletspeed::kDefault, false);  // (the bullets' speed too)
         // The file back with the write time it had (a Recycle Bin restore, a copy or move that keeps it) is read again: its lines were let go of above
         // (the review of the fix of finding 5: a weapon.txt with "scopegov 1" deleted and restored so stayed unread, the guard only watching, nothing said).
@@ -1453,6 +1455,9 @@ void ReadWeaponSelection() {
     //                        (xr_runtime.cpp OnPresent); never while a session runs; the line taken away: off
     //   "benchlook 60"       with it, that made-up head looking 60 degrees down, so the body's places (the slung primary, #55) come into the
     //                        picture; the game's own camera stays as it is; the line taken away: level
+    //   "buzzmin 50"         every controller pulse at least 50 ms long (input::SetBuzzMin; 0: as asked); the line taken away: 50
+    //   "buzztest 80 1 0"    a pulse of 80 ms, amplitude 1, the runtime's own hertz (or the hertz given) into both hands once a second, its result
+    //                        logged: what the controllers play, in the headset (input::SetBuzzTest); the line taken away: off
     //   "fpbatchlog 1"       research, read-only: once a second a line for each kind of first-person batch the game draws (its flags, views, origin,
     //                        camera, meshes) and the draws made with its camera (fpbatch.cpp, docs\research\fp_batches.md); only while the line is
     //                        there: without it the game's camera set isn't hooked at all
@@ -1515,6 +1520,8 @@ void ReadWeaponSelection() {
     int benchHands = 0;  // "benchhands": the hands' frame step with no headset session (BenchHands), off unless a line says otherwise
     float benchLook = 0.0f;  // "benchlook": its made-up head looking down this many degrees, level unless a line says otherwise
     int fpBatchLog = 0;  // "fpbatchlog": the first-person batches probe, off unless a line says otherwise (the line taken away, off at the next read)
+    float buzzMin = input::kBuzzMinDefault;  // "buzzmin": every pulse at least this many ms, 50 unless a line says otherwise (likewise)
+    float buzzTest[3] = {0.0f, 1.0f, 0.0f};  // "buzztest": ms, amplitude, hertz of a test pulse once a second, off unless a line says otherwise
     int sceneFacing = 1;  // "scenefacing": a scene's forward where the head faced as it began, on unless a line says otherwise (likewise)
     float bulletSpeed = bulletspeed::kDefault;  // "bulletspeed": every gun's bullets this many times as fast, the default unless a line says otherwise (likewise)
     bool bulletLine = false;
@@ -2252,6 +2259,18 @@ void ReadWeaponSelection() {
             int on = 1;
             sscanf_s(hp + 8, "%d", &on);
             input::SetHitPulse(on != 0);
+            line = next;
+            continue;
+        }
+        if (const char* bm = std::strstr(line, "buzzmin")) {  // every pulse at least this many ms (input::SetBuzzMin)
+            buzzMin = 50.0f;
+            sscanf_s(bm + 7, "%f", &buzzMin);
+            line = next;
+            continue;
+        }
+        if (const char* bt = std::strstr(line, "buzztest")) {  // a test pulse into both hands once a second (input::SetBuzzTest)
+            buzzTest[0] = 80.0f;
+            sscanf_s(bt + 8, "%f %f %f", &buzzTest[0], &buzzTest[1], &buzzTest[2]);
             line = next;
             continue;
         }
@@ -3072,6 +3091,8 @@ void ReadWeaponSelection() {
     if (!sawScopeGov)
         scopeview::SetGovernor(false);  // (silent unless it acted: then a hold it began is let go and "only watches again" said)
     fpbatch::SetLog(fpBatchLog != 0);
+    input::SetBuzzMin(buzzMin);
+    input::SetBuzzTest(buzzTest[0], buzzTest[1], buzzTest[2]);
     wristdraw::SetTest(wristTest);
     togetherdraw::SetBench(drawTest);
     benchLook = std::isfinite(benchLook) ? std::clamp(benchLook, -89.0f, 89.0f) : 0.0f;

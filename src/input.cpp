@@ -2674,6 +2674,10 @@ struct Pulse {
 };
 constexpr float kBuzzLongest = 1.0f;     // seconds: a number gone wrong never leaves a hand buzzing
 constexpr float kBuzzHighest = 1000.0f;  // hertz
+// weapon.txt "buzzmin" (SetBuzzMin): every pulse at least this long, ms. "buzztest" (SetBuzzTest): its pulse, 0 ms off; the render thread
+// sends it once a second (BuzzTestStep).
+std::atomic<float> g_buzzMinMs{input::kBuzzMinDefault};
+std::atomic<float> g_buzzTestMs{0.0f}, g_buzzTestAmp{1.0f}, g_buzzTestHz{0.0f};
 // The call's cost (up to 30 a second in automatic fire, on two hands), timed on the render thread for its first kBuzzTimed calls: their
 // median over kBuzzSlowMs, or a later call over kBuzzHitchMs kBuzzHitches times, and the pulses go out from a worker from then on.
 constexpr int kBuzzTimed = 8, kBuzzHitches = 3;
@@ -2748,6 +2752,30 @@ XrResult SendBuzz(int side, const Pulse& p) {
         }
     }
     return result;
+}
+
+// weapon.txt "buzztest": its pulse into both hands once a second while the session's focused (Sync), sent straight to the runtime whatever the
+// binding check said, each result said: whether the controllers play a pulse of that length is the headset's to tell.
+void BuzzTestStep() {
+    const float ms = g_buzzTestMs.load(std::memory_order_relaxed);
+    static ULONGLONG s_at = 0;
+    if (ms <= 0.0f || !HapticsMade())
+        return;
+    const ULONGLONG now = GetTickCount64();
+    if (now - s_at < 1000)
+        return;
+    s_at = now;
+    Pulse p;
+    p.seconds = std::fmin(ms / 1000.0f, kBuzzLongest);
+    p.amplitude = std::clamp(g_buzzTestAmp.load(std::memory_order_relaxed), 0.0f, 1.0f);
+    const float hz = g_buzzTestHz.load(std::memory_order_relaxed);
+    p.hertz = std::isfinite(hz) && hz > 0.0f ? std::fmin(hz, kBuzzHighest) : 0.0f;
+    const XrResult left = SendBuzz(0, p), right = SendBuzz(1, p);
+    char l[XR_MAX_RESULT_STRING_SIZE] = "?", r[XR_MAX_RESULT_STRING_SIZE] = "?";
+    xrResultToString(g_instance, left, l);
+    xrResultToString(g_instance, right, r);
+    Log("Controllers: buzz test: %.0f ms at %.2f, %s: the left %s, the right %s", p.seconds * 1000.0f, p.amplitude,
+        p.hertz > 0.0f ? "the hertz asked for" : "the runtime's own hertz", l, r);
 }
 
 DWORD WINAPI BuzzThread(LPVOID) {
@@ -3684,8 +3712,32 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
         }
         return;
     }
+    const bool wasFocused = g_focused;
     g_focused = true;
     g_scriptX = false;  // (a press under way goes on below as the D-pad's own)
+    // Back in the game from SteamVR's dashboard (or the headset back on): the game's window in front again, tried for 3 s. The dashboard keeps
+    // the foreground once it's closed, and with another window in front the game's keys went nowhere (no walking on W/A/S/D) while its fire
+    // button, seen pressed before, stayed down: the gun fired on by itself (the first headset test, 2026-12-04, 22:41-22:43).
+    {
+        static ULONGLONG s_until = 0, s_triedAt = 0;
+        const ULONGLONG at = GetTickCount64();
+        if (!wasFocused)
+            s_until = at + 3000;
+        if (at < s_until && at - s_triedAt >= 250) {
+            s_triedAt = at;
+            if (GameHasFocus()) {
+                s_until = 0;
+            } else if (window::TakeFocus()) {
+                s_until = 0;
+                Log("Focus: the game's window brought back to the front (the session focused again)");
+                if (!g_mouseDown[0] && SendLoneRelease(true))
+                    Log("Input: the fire button's release sent again with the game in front (none of the mod's own down)");
+            } else if (at + 250 >= s_until) {
+                Log("Focus: the game's window couldn't be brought to the front in 3 s (Windows refused): click into it once");
+            }
+        }
+    }
+    BuzzTestStep();
     // The left hand's too: without it the D-pad, stick and left trigger do nothing.
     {
         static XrPath leftHand = Path("/user/hand/left"), leftProfile = XR_NULL_PATH;
@@ -4598,6 +4650,25 @@ void SetHitPulse(bool on) {
         Log("Controllers: a pulse for each hit taken %s (weapon.txt hitpulse)", on ? "on" : "off");
 }
 
+void SetBuzzMin(float ms) {
+    ms = std::isfinite(ms) ? std::clamp(ms, 0.0f, 500.0f) : 0.0f;
+    if (g_buzzMinMs.exchange(ms) != ms)
+        Log("Controllers: every pulse at least %.0f ms long (weapon.txt buzzmin%s)", ms, ms > 0.0f ? "" : ": as asked");
+}
+
+void SetBuzzTest(float ms, float amplitude, float hertz) {
+    ms = std::isfinite(ms) ? std::clamp(ms, 0.0f, 1000.0f) : 0.0f;
+    const bool msChanged = g_buzzTestMs.exchange(ms) != ms, ampChanged = g_buzzTestAmp.exchange(amplitude) != amplitude,
+               hzChanged = g_buzzTestHz.exchange(hertz) != hertz;
+    const bool changed = msChanged || ampChanged || hzChanged;
+    if (!changed)
+        return;
+    if (ms > 0.0f)
+        Log("Controllers: buzz test on: %.0f ms at %.2f, %.0f Hz (0: the runtime's own), once a second (weapon.txt buzztest)", ms, amplitude, hertz);
+    else
+        Log("Controllers: buzz test off");
+}
+
 void HitPulse(float damage) {
     if (!g_hitPulseOn.load(std::memory_order_relaxed) || !std::isfinite(damage) || damage <= 0.0f)
         return;
@@ -4648,7 +4719,7 @@ void Buzz(int side, float amplitude, float seconds, float hertz) {
     g_buzzSent[side].fetch_add(1, std::memory_order_relaxed);
     Pulse p;
     p.amplitude = std::fmin(amplitude, 1.0f);
-    p.seconds = std::fmin(seconds, kBuzzLongest);
+    p.seconds = std::fmin(std::fmax(seconds, g_buzzMinMs.load(std::memory_order_relaxed) / 1000.0f), kBuzzLongest);
     p.hertz = std::isfinite(hertz) && hertz > 0.0f ? std::fmin(hertz, kBuzzHighest) : 0.0f;
     if (g_buzzFromWorker) {
         AcquireSRWLockExclusive(&g_buzzLock);

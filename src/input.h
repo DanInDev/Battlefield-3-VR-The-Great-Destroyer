@@ -87,6 +87,14 @@ bool TrackingOf(int hand, tracking::Record& out);
 // A buzz in that hand's controller (0 left, 1 right): amplitude 0-1, seconds, hertz (0: the runtime's own). Render thread (the session's).
 // Nothing when the haptics weren't bound (a profile that refused them) or the session isn't focused. A new one replaces one still going.
 void Buzz(int side, float amplitude, float seconds, float hertz = 0.0f);
+// weapon.txt "buzzmin 60": every pulse at least this many ms long (0: as asked; kBuzzMinDefault with no line). The first headset test on
+// Steam Link (2026-12-04) felt none of the 29 ms recoil pulses SteamVR took without an error; with every pulse at least 50 ms and an 80 ms
+// test pulse the owner felt both ("vibration also worked great"). BF4-VR sends 50 ms.
+constexpr float kBuzzMinDefault = 50.0f;
+void SetBuzzMin(float ms);
+// weapon.txt "buzztest 80 1.0 0": while the line is there, a pulse of that many ms, amplitude and hertz (0: the runtime's own) into both
+// hands once a second, past every check but the session's focus, its results said: to find in the headset what the controllers play.
+void SetBuzzTest(float ms, float amplitude, float hertz);
 
 // The game's own rumble (explosions near, a fall, a vehicle) in the controllers: its heavy motor in the left hand, its light one in the right,
 // as BF4-VR does (pad.h GameRumble). Each frame (Sync, the session's); weapon.txt "gamerumble 0" turns it off.

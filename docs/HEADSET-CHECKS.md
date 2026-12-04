@@ -59,3 +59,20 @@ Logs for a report: `bf3vr.log` and `injector-together.log` in the together folde
 
 **Next session (owner, 2026-12-01): the test bench first** (#16), so these can be seen and fixed without the headset: both eyes on
 the monitor (`depth3d.txt save N`, eye_both.bmp), a mirrored stand-in with a fake pose, headless frames. Then #11, #14, #15, #12, #13.
+
+## Second headset test, 2026-12-04: results (vu/main 3adec31, then vr/focus-buzz)
+
+| What | Result | Issue |
+| --- | --- | --- |
+| Picture (row 1) | Much sharper than 12-01, still blurry next to BF4-VR. Found after: BF3's profile had `AntiAliasingPost 3` (blurs the whole image) and MSAA 2, because the together launch never applies `gamesettings.txt`; both set to 0 by hand. `[window] size` 2400 to 2900 (the headset asks 2900x3104). Steam Link ran the Quest at 120 Hz: most frames late | #15, #65 |
+| Hands and M16A4 (rows 11, 20) | **Works flawlessly:** hands follow, the ACOG looks great, the reload sounds right, the gun can be picked up off the ground again | #11, #29 |
+| Switching guns (row 21) | Works; the pistol (M1911) is stuck to the face as on the desktop | #51 |
+| Vibration | None at first: SteamVR took every 29 ms pulse without an error, none was felt over Steam Link. With every pulse at least 50 ms (`buzzmin`, now the default) and an 80 ms test pulse: felt. Holster pulses doubled (`holsters.txt buzz 2`), to judge | #17 |
+| The "crash" | SteamVR shut down after the Steam Link stream dropped (the Meta button left Steam Link); the game closed with it. Before that, the SteamVR dashboard kept the foreground: no walking (W/A/S/D went nowhere), the gun fired on by itself | #13 |
+| Focus back after the dashboard | **Works** (vr/focus-buzz): `Focus: the game's window brought back to the front` the moment the session was focused again | #13 |
+| The mirror (row 19) | Arm and head follow; the hands' turn doesn't, so the gun doesn't either; it jerks all the time as if hit or firing | #18, #66 |
+| Scope at 2900 per eye | 36-43 frames a second scoped in (before the MSAA was turned off) | #15 |
+| Not reached | Rows 27-31 (holsters, sling, wrist panels, kick), 23, 25, 8/15, 22, 26, 16 | |
+
+Owner's wishes from this test: dropping the gun should never happen (it goes to the sling, flying there as a picked-up gun flies to the
+hand, #67); the knife and grenades from the chest as in BF4-VR (#35, #54); more of the game's HUD, kill confirmations first (#68).
