@@ -3,6 +3,7 @@
 --   bfvr.sync report                     each client's last report
 --   bfvr.sync stand <on [m] [aside m] [enemy]|off>  VR_Stand, a still soldier made by the server in front of the first human
 --   bfvr.sync mirror <name|off>          that player's poses also shown on VR_Stand (to everyone, the sender too)
+--   bfvr.sync relay [all|distance]   the pose relay by distance (src/relayrules.h) or every pose to everyone; its counts
 --   bfvr.sync fake <sweep|reach|up|side|look|down|leanleft|leanright|off>   every client makes up its own pose (tests with nobody in a headset)
 --   bfvr.sync set <key> <value>          a client setting for everyone: apply, send, head, left, right, lean, check on/off
 --   bfvr.sync stats                      poses seen, passed on, refused, clamped
@@ -12,12 +13,36 @@
 
 local STAND = 'VR_Stand'
 local reports = {}
-local stats = { seen = 0, passed = 0, refused = 0, clamped = 0, kinds = {} }
+local stats = { seen = 0, passed = 0, refused = 0, clamped = 0, relayed = 0, thinned = 0, kinds = {} }
 for _, kind in ipairs({ 'head', 'left', 'right', 'yaw', 'pitch', 'roll' }) do
 	stats.kinds[kind] = { n = 0, most = 0 }
 end
 local mirror = nil
 local vrAt = {} -- [player.id] = when their last pose came (ms): a VR player (the pouch, issue #10)
+
+-- The relay's rules (src/relayrules.h, the same numbers: tools/relayruletest.cpp checks them): no bots (onlineId 0, as fun-bots tells them),
+-- every pose within RELAY_NEAR m, one every RELAY_MID_EVERY s out to RELAY_FAR m, one every RELAY_FAR_EVERY s past it; a receiver with no
+-- soldier gets every pose. 'bfvr.sync relay all' sends every pose to everyone again (bots still none).
+local RELAY_NEAR = 30
+local RELAY_FAR = 100
+local RELAY_MID_EVERY = 0.1
+local RELAY_FAR_EVERY = 0.33
+local RELAY_SLACK = 0.01
+local relayAll = false
+local relaySent = {} -- [sender id][receiver id] = when (s)
+local function relayEvery(distance)
+	if relayAll or distance < 0 or distance <= RELAY_NEAR then
+		return 0
+	end
+	return distance <= RELAY_FAR and RELAY_MID_EVERY or RELAY_FAR_EVERY
+end
+local function relayDistance(from, to)
+	if to.soldier == nil then
+		return -1
+	end
+	local a, b = from.soldier.worldTransform.trans, to.soldier.worldTransform.trans
+	return math.sqrt((a.x - b.x) ^ 2 + (a.y - b.y) ^ 2 + (a.z - b.z) ^ 2)
+end
 
 -- The flat direction a soldier's yaw looks along: yaw = atan2(dz, dx) - pi/2 (fun-bots; docs/VU-LUA.md 2026-12-01).
 local function yawForward(yaw)
@@ -53,6 +78,10 @@ end)
 
 Events:Subscribe('Player:Left', function(player)
 	reports[player.name] = nil
+	relaySent[player.id] = nil
+	for _, sent in pairs(relaySent) do
+		sent[player.id] = nil
+	end
 end)
 
 -- The wrists' turns (issue #18), two quaternions after the flags: passed on made unit, or none if any number isn't one (a turn can't
@@ -126,12 +155,27 @@ NetEvents:Subscribe('bfvr:sync:pose', function(player, hx, hy, hz, yaw, pitch, r
 			NetEvents:SendUnreliableOrderedTo('bfvr:sync:from', to, name, hx, hy, hz, yaw, pitch, roll, lx, ly, lz, rx, ry, rz, flags)
 		end
 	end
+	local now = SharedUtils:GetTimeMS() / 1000
+	local sent = relaySent[player.id]
+	if sent == nil then
+		sent = {}
+		relaySent[player.id] = sent
+	end
 	for _, other in pairs(PlayerManager:GetPlayers()) do
-		if other.id ~= player.id then
-			send(other, player.name)
-		end
-		if mirrored then
-			send(other, STAND)
+		if other.onlineId ~= 0 then
+			if other.id ~= player.id then
+				local last = sent[other.id]
+				if last == nil or now - last + RELAY_SLACK >= relayEvery(relayDistance(player, other)) then
+					send(other, player.name)
+					sent[other.id] = now
+					stats.relayed = stats.relayed + 1
+				else
+					stats.thinned = stats.thinned + 1
+				end
+			end
+			if mirrored then
+				send(other, STAND)
+			end
 		end
 	end
 	stats.passed = stats.passed + 1
@@ -662,6 +706,13 @@ RCON:RegisterCommand('bfvr.sync', RemoteCommandFlag.RequiresLogin, function(comm
 	elseif what == 'mirror' then
 		mirror = (args[2] ~= nil and args[2] ~= 'off') and args[2] or nil
 		return { 'OK', 'mirror ' .. (mirror or 'off') }
+	elseif what == 'relay' then
+		-- relay all | distance | (status): every pose to every player, or thinned by distance (src/relayrules.h); bots get none either way.
+		if args[2] == 'all' or args[2] == 'distance' then
+			relayAll = args[2] == 'all'
+		end
+		return { 'OK', string.format('relay %s: %d sent, %d thinned (within %d m every pose, to %d m one every %.2f s, past it one every %.2f s)',
+			relayAll and 'all' or 'distance', stats.relayed, stats.thinned, RELAY_NEAR, RELAY_FAR, RELAY_MID_EVERY, RELAY_FAR_EVERY) }
 	elseif what == 'directory' then
 		-- directory <url> <guid> <token> <open|invite> [name ...] | off | (status). The token is never answered back.
 		if args[2] == 'off' then
@@ -687,7 +738,7 @@ RCON:RegisterCommand('bfvr.sync', RemoteCommandFlag.RequiresLogin, function(comm
 		NetEvents:Broadcast('bfvr:sync:config', key, value)
 		return { 'OK', string.format('sent %s %s', key, value) }
 	end
-	return { 'InvalidArguments', 'bfvr.sync report|stats|stand|mirror|fake|set|ammo|round|hurt|directory' }
+	return { 'InvalidArguments', 'bfvr.sync report|stats|stand|mirror|fake|set|ammo|round|hurt|directory|relay' }
 end)
 
 -- The stand-in keeps the facing it was spawned with (its input's yaw did not turn it, 2026-12-01).

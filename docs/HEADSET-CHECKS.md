@@ -81,5 +81,21 @@ the monitor (`depth3d.txt save N`, eye_both.bmp), a mirrored stand-in with a fak
 | 35 | Feeling the body's places | `[together] holsters=1`. Move the right hand slowly over the sling, the right hip, the left chest and each shoulder (the left hand over the shoulders): one short buzz as the hand comes into each, none while it stays, no buzzing on an edge. Strong enough? Log: `Together draw: the right hand came into ...: a pulse` | #17 |
 | 36 | The picture after a together start | Start with the "BF3 VR test" shortcut: the window says `Battlefield 3's graphics already as gamesettings.txt says` (or what it set). MSAA, post AA and motion blur stay off; the field of view stays yours | #65 |
 
+### M1: the squad session with other VR players (#70; docs/MULTIPLAYER.md)
+
+The host runs `server\host.ps1` (the directory, the server, `squad`, the heartbeat); each player joins with the invite link or
+`Join BF3 VR.bat` / `join.ps1 -Browse`. Every row is "do X, the other player says Y". After the session each player runs `Make a
+report.bat` and sends the zip to the host; the host adds `-Server`. File them on #70 under the session's date.
+
+| # | Check | What should happen | Issue |
+| --- | --- | --- | --- |
+| 37 | Same build | Each player's `bf3vr.log` has `the server runs bfvr-sync 0.2.0` and no `OLDER THAN THIS MOD NEEDS`; the first lines name the same commit | #70 |
+| 38 | One team, bots on the other | Every human spawns on US; fun-bots only on RU (`rcon funbots.config.BotTeam` says 2); a player who picks RU is moved back | #70 |
+| 39 | See each other | Stand 2 m apart: each sees the other's head turn, both hands move, the gun in the hand it's held in; wave, point, crouch | #9, #18 |
+| 40 | Far away | Walk 50 m apart, then 120 m: the other's body still moves (slower is fine: 10 and 3 updates a second there); `rcon bfvr.sync relay` shows thinned counts | #70 |
+| 41 | Fire and hits | Shoot bots side by side; a hit on a bot buzzes; bots shoot back and the hit buzz comes | #9 |
+| 42 | Reload by hand | Each reloads by hand while the other watches: the magazine is seen out and in | #10 |
+| 43 | A round's end | Play a round out: both see the end, and both are still in VR after the next round loads | #7 |
+| 44 | Four players | With 3-4 VR players: everyone sees everyone; `rcon bfvr.sync stats` shows few clamped poses; the server's frame rate holds | #70 |
 Owner's wishes from this test: dropping the gun should never happen (it goes to the sling, flying there as a picked-up gun flies to the
 hand, #67); the knife and grenades from the chest as in BF4-VR (#35, #54); more of the game's HUD, kill confirmations first (#68).

@@ -58,6 +58,12 @@ bytes a pose (today's text line) that is 54 KB/s for 4 players but 18 MB/s (145 
 at an average of 10 a second each pair: 1.6 MB/s for 64, a dedicated line can carry it. M1 measures the real overhead of
 VU's NetEvents before anything is cut.
 
+**Built 2026-12-06 (`src/relayrules.h`, `tools/relayruletest.cpp`, the server Lua):** the relay sends nothing to bots (fun-bots'
+bots are players with no connection, onlineId 0), every pose within 30 m, 10 a second to 100 m, 3 past it; a receiver with no
+soldier gets every pose. `rcon bfvr.sync relay` says what was sent and thinned; `relay all` turns the thinning off. The sum: 64 VR
+players spread over a Conquest map (a squad's 4 near, a quarter mid, the rest far: a guess) need 3.9 MB/s instead of 18.1, so M4
+still needs binary poses on top. Not yet run on the server.
+
 ## Testing with others (the original maintainer included)
 
 - **Same build on both sides:** the together package (`tools/package-together.ps1`) from one commit. `bf3vr.log`'s first line
