@@ -89,7 +89,7 @@ report.bat` and sends the zip to the host; the host adds `-Server`. File them on
 
 | # | Check | What should happen | Issue |
 | --- | --- | --- | --- |
-| 37 | Same build | Each player's `bf3vr.log` has `the server runs bfvr-sync 0.2.0` and no `OLDER THAN THIS MOD NEEDS`; the first lines name the same commit | #70 |
+| 37 | Same build | Each player's `bf3vr.log` has `the server runs bfvr-sync 0.2.1` and no `OLDER THAN THIS MOD NEEDS`; the first lines name the same commit | #70 |
 | 38 | One team, bots on the other | Every human spawns on US; fun-bots only on RU (`rcon funbots.config.BotTeam` says 2); a player who picks RU is moved back | #70 |
 | 39 | See each other | Stand 2 m apart: each sees the other's head turn, both hands move, the gun in the hand it's held in; wave, point, crouch | #9, #18 |
 | 40 | Far away | Walk 50 m apart, then 120 m: the other's body still moves (slower is fine: 10 and 3 updates a second there); `rcon bfvr.sync relay` shows thinned counts | #70 |

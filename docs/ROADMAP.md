@@ -67,7 +67,7 @@ for it the same day. [LAUNCHER.md](LAUNCHER.md) is the one-window launcher's pla
 
 Next, in order: (1) **bench**: one run, `server\host.ps1` instead of `start`: it checks the heartbeat (`rcon bfvr.sync directory`
 says `ok`), `squad` (fun-bots answers `OK` to each setting, bots only on RU once the client is in) and the version line (`log`
-shows "the server runs bfvr-sync 0.2.0"), with the glance HUD's check (section 0). (2) decided 2026-12-06: servers keep their game password
+shows "the server runs bfvr-sync 0.2.1"), with the glance HUD's check (section 0). (2) decided 2026-12-06: servers keep their game password
 and list as `invite` for now; an open server for anyone with a headset and the game is the end goal, the owner's call later. (3) **desk**: the launcher window (#69 phases 3-6). (4) **owner**: the squad session with the original maintainer
 (each sends a session report afterwards).
 

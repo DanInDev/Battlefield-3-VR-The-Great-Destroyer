@@ -68,7 +68,7 @@ still needs binary poses on top. Not yet run on the server.
 
 - **Same build on both sides:** the together package (`tools/package-together.ps1`) from one commit. `bf3vr.log`'s first line
   names the DLL's commit; the client Lua (downloaded from the server, so the server's version) tells the DLL `GET /mod/version/<v>`
-  every 30 s, and the log says "the server runs bfvr-sync 0.2.0; this mod is <commit>" on a change, loudly when the server's
+  every 30 s, and the log says "the server runs bfvr-sync 0.2.1; this mod is <commit>" on a change, loudly when the server's
   mod is older than `kServerModNeeded` in `src/posebridge.cpp` (built 2026-12-06; not yet seen live). Raise `MOD_VERSION` in
   both Lua parts and `mod.json` together, and `kServerModNeeded` when the DLL starts needing the new server side.
 - **A session report** from each player: `Make a report.bat` in the package (`together/session-report.ps1`, cleaning with the campaign report's `RepPrivate` plus the together rules) zips `bf3vr.log`, the
