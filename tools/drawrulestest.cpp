@@ -10,6 +10,8 @@
 //   4  a second draw while one waits replaces it; nothing waits after a result
 //   5  the grip: held past 0.6, let go under 0.4; with bodyzones a squeeze at the sling draws the primary's key, a grip carried there doesn't
 //   6  the sling's rule: the primary let go of in together mode with holsters on; never in the campaign, with holsters off, or another slot
+//   7  the hover tick: one pulse into a place, none while held there or wobbling on its edge, again after 0.25 s out or at once for another
+//      place; each hand its own
 // Usage: drawrulestest
 
 #include <cstdarg>
@@ -200,6 +202,33 @@ void Sling() {
     Check(!drawrules::ToSling(true, true, 1) && !drawrules::ToSling(true, true, -1), "the pistol, or nothing known in the hand: as before");
 }
 
+void Hover() {
+    printf("7  the hover tick\n");
+    drawrules::HoverTick t;
+    const float dt = 1.0f / 90.0f;
+    float now = 0.0f;
+    int ticks = 0;
+    // Into the sling (0) and held there a second: one tick.
+    for (int i = 0; i < 90; ++i, now += dt)
+        ticks += t.Update(1, 0, now);
+    Check(ticks == 1, "into a place and held there 1 s: one tick (%d)", ticks);
+    // Wobbling on its edge, in and out every other frame for a second: no more.
+    ticks = 0;
+    for (int i = 0; i < 90; ++i, now += dt)
+        ticks += t.Update(1, i % 2 ? 0 : -1, now);
+    Check(ticks == 0, "wobbling on the edge 1 s: no more ticks (%d)", ticks);
+    // Out of every place 0.3 s, back in: a tick.
+    for (int i = 0; i < 27; ++i, now += dt)
+        t.Update(1, -1, now);
+    Check(t.Update(1, 0, now), "out 0.3 s and back: a tick");
+    // Straight on into another place (the hip, 1): a tick at once.
+    now += dt;
+    Check(t.Update(1, 1, now), "on into the next place: a tick at once");
+    // The other hand is its own: it ticks for the same place.
+    Check(t.Update(0, 1, now), "the other hand at the same place: its own tick");
+    Check(!t.Update(1, -1, now + dt) && !t.Update(2, 0, now), "leaving never ticks; no third hand");
+}
+
 }  // namespace
 
 int main() {
@@ -209,6 +238,7 @@ int main() {
     Replace();
     Grip();
     Sling();
+    Hover();
     printf("%d of %d passed\n", g_counted - g_failed, g_counted);
     return g_failed;
 }

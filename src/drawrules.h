@@ -156,6 +156,43 @@ private:
     unsigned long long at_ = 0;
 };
 
+// The hover tick (the owner, 2026-12-04: "the controller vibration is super important, also for knowing when your hand is over a grab zone
+// on your body"; then "perhaps tune up the buzz on hovering a holster"): a pulse in a hand each time it comes into a body place, none while it
+// stays or as it leaves. A hand wobbling on a place's edge ticks once: the same place ticks again only after the hand was out of every place
+// kHoverRearm seconds; another place ticks at once. Twice the campaign holsters' tick (holster.h kTickAmp 0.25), as long as a pulse may be felt
+// over Steam Link (input.h kBuzzMinDefault 50 ms).
+inline constexpr float kHoverAmp = 0.6f, kHoverSeconds = 0.05f, kHoverRearm = 0.25f;
+
+class HoverTick {
+public:
+    // zone: the hand's place this frame (-1 none); now in seconds. True: pulse that hand now.
+    bool Update(int side, int zone, float now) {
+        if (side < 0 || side > 1)
+            return false;
+        Hand& h = hand_[side];
+        if (zone < 0) {
+            if (h.in >= 0)
+                h.leftAt = now;
+            h.in = -1;
+            return false;
+        }
+        const bool entered = zone != h.in;
+        h.in = zone;
+        if (!entered || (zone == h.ticked && now - h.leftAt < kHoverRearm))
+            return false;
+        h.ticked = zone;
+        return true;
+    }
+    void Reset() { hand_[0] = hand_[1] = Hand{}; }
+
+private:
+    struct Hand {
+        int in = -1, ticked = -1;
+        float leftAt = -1e9f;
+    };
+    Hand hand_[2];
+};
+
 inline const char* EventName(Event e) {
     switch (e) {
     case Event::None: return "none";
