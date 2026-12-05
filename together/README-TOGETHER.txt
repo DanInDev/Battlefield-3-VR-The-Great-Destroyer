@@ -13,6 +13,10 @@ Join
    VU. The mod loads into VU only when it joins a server listed in bf3vr.ini ([together] servers).
 3. Pick your soldier, deploy. Others see your head turn, your hands and your gun where your controllers are; you see theirs.
 
+Or with the launcher (new, being built): double-click bf3vr_launcher.exe. Together lists your group's VR directory (its address under
+Settings) and the invite links you added there (kept encrypted for your Windows user, passwords never shown); pick one, Join in VR.
+It runs the same join.ps1 as "Join BF3 VR.bat". After a session, Settings > Make a report.
+
 What is different from the campaign mod
 - Off on a server, whatever bf3vr.ini says: god mode, faster bullets, recoil changes, picking things up by hand, quick-time events
   (these would change the game for everyone, or need the campaign's own server). Your eyes, head and moving work; your own hands

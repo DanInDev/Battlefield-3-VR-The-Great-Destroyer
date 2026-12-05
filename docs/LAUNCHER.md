@@ -1,8 +1,8 @@
 # The BF3 VR launcher: campaign and together in one place (design, 2026-12-06)
 
 The owner, 2026-12-06: "the BF3 VR launcher, Venice Unleashed merged / server browser". This is how it would work, what the
-safety rules allow as they stand, and how we test with other VR players. Nothing here is built yet; the phases at the end
-are the issues.
+safety rules allow as they stand, and how we test with other VR players. The first slice is built; the phases at the end
+are the issues. (Phases 1 and 3 started 2026-12-06: "Built" below.)
 
 ## What exists today
 
@@ -78,8 +78,25 @@ What to build for these tests (desk work, no game needed):
 - **The package for friends** (`tools/package-together.ps1`, #6) built from the same commit as the host's mod, with the
   version both sides print, so a mismatch is seen at once (the pose line's version is `posewire.h`'s).
 
-## Phases (issues)
+## Built (2026-12-06, vu/main)
 
+`bf3vr_launcher.exe` (`src/launcher/`, in the together package): BF4-VR's launcher window and theme (`theme.cpp` ported as is, no
+wallpaper: its own gradient), three pages:
+
+- **Campaign:** the mod's build (bf3vr.dll's commit), SteamVR, the game; Start runs `Start BF3 VR.bat` beside it (greyed without).
+- **Together:** the VR directory's servers (WinHTTP off the window's thread, `serverlist.h`) and the invites the player added (DPAPI,
+  `invites.cpp`, `%LOCALAPPDATA%\bf3vr\invites.dat`): Join runs `join.ps1 -Link` beside it in its own console (an open server by its
+  GUID, an invited one with its kept link; an invite-only one without a link says to ask the host). Forget drops an invite.
+- **Settings:** the directory's address (`directory=` under `[together]`), open bf3vr.ini, the folder, Make a report.
+
+Checked: `launcherlisttest` (7/7: the list, links, names, DPAPI with nothing in plain text); `bf3vr_launcher.exe --page together --shot
+x.bmp` draws the window off-screen, never activated (used against a live directory on 127.0.0.1: two servers listed as their lines).
+Not checked: a click on Join, Add or Start in the real window (needs the owner's focus), the campaign package carrying it.
+
+Next in it: rows on two lines (a long one is cut today); the "Hosted here" panel (vu-server.ps1 start/stop/squad, RCON status); the
+campaign package's copy; an icon; the settings view as BF4-VR's (#26); each script step moved into the launcher itself.
+
+## Phases (issues)
 1. Together session report and version check (desk) - first, it is needed by every test with others.
 2. Test step 2 with a friend without VR (owner: who, when; the invite is the owner's to hand out).
 3. The launcher window: port BF4-VR's shell (install, play, settings) with the Campaign page driving `launch_vr.ps1` (desk).

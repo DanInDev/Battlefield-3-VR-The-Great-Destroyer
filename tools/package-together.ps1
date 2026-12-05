@@ -7,7 +7,7 @@ $root = Split-Path $PSScriptRoot
 if (-not $Out) { $Out = Join-Path $root 'build\bf3vr-together' }
 # (gamesounds.exe: the mod cuts its sounds from the player's own game with it on its first start; without it the reloads by hand
 # are silent, as the first test install was, 2026-12-01)
-$binaries = 'build\bf3vr.dll', 'build\injector.exe', 'build\gamesounds.exe'
+$binaries = 'build\bf3vr.dll', 'build\injector.exe', 'build\gamesounds.exe', 'build\bf3vr_launcher.exe'  # (the launcher: docs/LAUNCHER.md, #69)
 foreach ($file in $binaries) {
 	if (-not (Test-Path -LiteralPath (Join-Path $root $file))) { throw "Missing ${file}: run build.bat first." }
 }

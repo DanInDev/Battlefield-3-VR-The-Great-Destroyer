@@ -1,0 +1,49 @@
+#pragma once
+
+// The BF3 VR launcher's resources (docs/LAUNCHER.md). Plain #defines: the resource compiler reads this too.
+// As BF4-VR's launcher: control IDs 1100-1399 belong to a page (11xx Campaign, 12xx Together, 13xx Settings), the rest always shown; a caption's
+// style is its tens digit (x4x heading, x5x label, x7x hint, x8x warning).
+#define IDD_MAIN 100
+#define IDI_APP 101        // (no icon yet: Windows' default)
+#define IDR_WALLPAPER 102  // (none: theme::draw_art paints its own)
+
+#define IDC_TAB_CAMPAIGN 1001
+#define IDC_TAB_TOGETHER 1002
+#define IDC_TAB_SETTINGS 1003
+#define IDC_MINIMIZE 1004
+#define IDC_MESSAGE 1005
+
+#define IDC_C_HEADING 1140
+#define IDC_C_MOD_LABEL 1150
+#define IDC_C_RUNTIME_LABEL 1151
+#define IDC_C_GAME_LABEL 1152
+#define IDC_C_MOD 1110
+#define IDC_C_RUNTIME 1111
+#define IDC_C_GAME 1112
+#define IDC_C_START 1113
+#define IDC_C_LOG 1114
+
+#define IDC_T_HEADING 1240
+#define IDC_T_SIDE_HEADING 1241
+#define IDC_T_LINK_LABEL 1250
+#define IDC_T_DIR_LABEL 1251
+#define IDC_T_SEL_LABEL 1252
+#define IDC_T_HINT 1270
+#define IDC_T_LIST 1210
+#define IDC_T_LINK 1211
+#define IDC_T_ADD 1212
+#define IDC_T_DIR 1213
+#define IDC_T_SEL 1214
+#define IDC_T_JOIN 1215
+#define IDC_T_REFRESH 1216
+#define IDC_T_REMOVE 1217
+
+#define IDC_S_HEADING 1340
+#define IDC_S_DIR_LABEL 1350
+#define IDC_S_HINT 1370
+#define IDC_S_DIR_HINT 1371
+#define IDC_S_DIR 1310
+#define IDC_S_SAVE 1311
+#define IDC_S_INI 1312
+#define IDC_S_FOLDER 1313
+#define IDC_S_REPORT 1314
