@@ -580,9 +580,19 @@ local function heartbeat()
 	local okLevel, level = pcall(function() return SharedUtils:GetLevelName() end)
 	local okMode, mode = pcall(function() return SharedUtils:GetCurrentGameMode() end)
 	local map = okLevel and level and string.match(level, '([^/]+)$') or ''
-	local url = string.format('%s/heartbeat?guid=%s&token=%s&name=%s&map=%s&mode=%s&players=%d&vr=%d&version=%s&join=%s', directory.url,
-		directory.guid, directory.token, urlWord(directory.name), urlWord(map), urlWord(okMode and mode or ''), PlayerManager:GetPlayerCount(),
-		vrCount(), MOD_VERSION, directory.join)
+	-- (Humans and bots apart: fun-bots' bots are players with no connection, onlineId 0. The launcher's list says "1 player, 11 bots", not 12.)
+	local humans, bots = 0, 0
+	for _, p in pairs(PlayerManager:GetPlayers()) do
+		if p.onlineId == 0 then
+			bots = bots + 1
+		else
+			humans = humans + 1
+		end
+	end
+	local okMax, most = pcall(function() return RCON:SendCommand('vars.maxPlayers')[2] end)
+	local url = string.format('%s/heartbeat?guid=%s&token=%s&name=%s&map=%s&mode=%s&players=%d&bots=%d&max=%s&vr=%d&version=%s&join=%s',
+		directory.url, directory.guid, directory.token, urlWord(directory.name), urlWord(map), urlWord(okMode and mode or ''), humans, bots,
+		okMax and urlWord(most) or '0', vrCount(), MOD_VERSION, directory.join)
 	directory.sent = directory.sent + 1
 	local ok = pcall(function()
 		Net:GetHTTPAsync(url, function(response)

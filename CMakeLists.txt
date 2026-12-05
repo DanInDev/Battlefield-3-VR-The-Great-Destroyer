@@ -787,6 +787,11 @@ add_executable(posewiretest tools/posewiretest.cpp)
 # fewer names, a name too long cut, broken lines refused, the request line's end.
 add_executable(gunslotstest tools/gunslotstest.cpp)
 
+# The launcher's Together page without a window (src/launcher/serverlist.h, invites.h; docs/LAUNCHER.md): the VR directory's answer read, join
+# links read and shown without their password, BF3's map and mode names, invites kept with DPAPI (no secret in plain text in the file).
+add_executable(launcherlisttest tools/launcherlisttest.cpp src/launcher/invites.cpp)
+target_compile_definitions(launcherlisttest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
+
 # The server's pose relay by distance (src/relayrules.h, docs/MULTIPLAYER.md "Scaling to 64"): no bots, every pose within 30 m, 10 a second to
 # 100 m, 3 past it; the bandwidth sums for the milestones; the server mod's Lua on the same numbers.
 add_executable(relayruletest tools/relayruletest.cpp)
