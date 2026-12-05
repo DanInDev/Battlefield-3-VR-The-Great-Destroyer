@@ -24,6 +24,7 @@ std::atomic<bool> g_on{false};
 namespace {
 
 std::atomic<bool> g_wanted{false};
+std::atomic<int> g_lines{12};  // kinds of batch logged a second (SetLog: weapon.txt fpbatchlog N)
 bool g_made = false, g_failed = false, g_enabled = false;  // (the frame's thread's)
 ULONGLONG g_quietSince = 0;                                // the last line, or the probe's start: "nothing" is said after 10 s of it
 
@@ -195,7 +196,7 @@ void SetEnabled(bool on) {
 
 // The second just gone, logged: its first line, then a line for each kind of batch (kLines at most).
 void LogSecond(const fpbatch::Second& s) {
-    constexpr int kLines = 12;
+    const int kLines = g_lines.load(std::memory_order_relaxed);
     static char line[8192];
     fpbatch::Summary(s, line, sizeof(line));
     Log("%s", line);
@@ -226,7 +227,10 @@ void LogSecond(const fpbatch::Second& s) {
 
 namespace fpbatch {
 
-void SetLog(bool on) {
+void SetLog(bool on, int lines) {
+    lines = lines < 1 ? 1 : lines > fpbatch::kRecords ? fpbatch::kRecords : lines;
+    if (g_lines.exchange(lines) != lines && on)
+        Log("FP batches: %d kinds of batch a second logged (weapon.txt fpbatchlog)", lines);
     if (g_wanted.exchange(on) != on && !on)
         Log("FP batches: the probe no longer wanted (weapon.txt fpbatchlog gone or 0)");
 }
