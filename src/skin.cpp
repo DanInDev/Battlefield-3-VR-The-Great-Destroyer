@@ -1460,7 +1460,7 @@ void ReadWeaponSelection() {
     //                        logged: what the controllers play, in the headset (input::SetBuzzTest); the line taken away: off
     //   "fpbatchlog 1"       research, read-only: once a second a line for each kind of first-person batch the game draws (its flags, views, origin,
     //                        camera, meshes) and the draws made with its camera (fpbatch.cpp, docs\research\fp_batches.md); only while the line is
-    //                        there: without it the game's camera set isn't hooked at all
+    //                        there: without it the game's camera set isn't hooked at all. "fpbatchlog 30": 30 kinds a second logged, not 12 (#50)
     //   "owntrace 5"         research, read-only, for 5 seconds: once a second for each kind of the arms' and held guns' draws, the last
     //                        4096-byte upload (bone 0, own or not, bound or not) and the buffers bound to the vertex shader (issue #29, OwnTrace)
     float shift[3] = {}, floor = 0.0f, wcam[3] = {};
@@ -3090,7 +3090,7 @@ void ReadWeaponSelection() {
         hands::StartUseTest(0.0f);
     if (!sawScopeGov)
         scopeview::SetGovernor(false);  // (silent unless it acted: then a hold it began is let go and "only watches again" said)
-    fpbatch::SetLog(fpBatchLog != 0);
+    fpbatch::SetLog(fpBatchLog != 0, fpBatchLog > 1 ? fpBatchLog : 12);
     input::SetBuzzMin(buzzMin);
     input::SetBuzzTest(buzzTest[0], buzzTest[1], buzzTest[2]);
     wristdraw::SetTest(wristTest);

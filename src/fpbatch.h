@@ -15,8 +15,9 @@ namespace fpbatch {
 
 extern std::atomic<bool> g_on;  // (On's)
 
-// weapon.txt's reader (skin.cpp): wanted or not.
-void SetLog(bool on);
+// weapon.txt's reader (skin.cpp): wanted or not, and how many kinds of batch a second are logged (fpbatchlog N: 1 the usual 12, 2-32 that
+// many: #50, a gadget's batch past the first 12; kRecords are kept whatever this says).
+void SetLog(bool on, int lines = 12);
 
 // Every frame, from the frame's thread (xr_runtime.cpp): the hook made the first time it's wanted (the game's code checked first), turned
 // on and off as wanted; the log once a second.
