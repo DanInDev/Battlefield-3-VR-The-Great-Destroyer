@@ -92,3 +92,42 @@ On the server machine (or this PC to try it):
 
 Not yet checked live: the heartbeat from the real server (VU's `Net:GetHTTPAsync` on the server side, `SharedUtils:GetLevelName`
 and `GetCurrentGameMode` there): the first bench run with the server up says it in `rcon bfvr.sync directory`.
+
+**Found 2026-12-06:** `join=open` can't be reached yet: `vu-server.ps1 start` refuses a server without `vars.gamePassword` (the
+safety guard from before rule 2 was widened), and `directory` refuses `join=open` while one is set. Until the owner decides
+whether an open, directory-listed server may run without a password, every listed server is `invite` (players need the host's
+link; the browser shows it and asks for it).
+
+## A dedicated server machine (M1)
+
+The owner's plan: the server on its own machine, this PC and the other players join it. Built 2026-12-06, not yet run on a second
+machine.
+
+**The machine needs** Windows, BF3 installed and activated for VU once (EA app signed in, the Start menu's *Activate BF3*), VU
+installed and signed in once, PowerShell 5.1 (Windows'). No headset, no SteamVR, no VR mod: the server never runs the DLL.
+`-Headless` runs the server with no window (no GPU work).
+
+**Copy to it** the repository's `server\` folder only (`vu-server.ps1`, `host.ps1`, `vr-directory.ps1`, `instance-template\`,
+`mods\bfvr-sync\`), and fun-bots 3.6 (docs/TOGETHER.md "Bots"). The server key is made by the owner on veniceunleashed.net and
+copied by hand (SAFETY.md 3): never through the repository, a chat or a log.
+
+**Once:**
+
+1. `server\vu-server.ps1 setup -KeyPath <the key>` (the instance, random passwords), `server\vu-server.ps1 mod bfvr-sync`,
+   fun-bots unpacked, then `server\vu-server.ps1 bots`.
+2. The first start prints `Server GUID: ...`: save it as `server-guid.txt` in the instance folder.
+3. `<instance>\Admin\bfvr-directory.txt`: made by the first `directory`; `url=http://127.0.0.1:47300` is right when the directory
+   runs on the same machine; `name=` what players see.
+4. The router: forward **UDP 25200 and 7948** (the game) and **TCP 47300** (the directory) to the machine. Never RCON (TCP 47200:
+   it listens on 127.0.0.1 only). Windows' firewall asks once for VU and once for PowerShell (the directory): allow both.
+
+**Each session:** `server\host.ps1 [-Bots 8] [-Headless]`: the directory in its own window, the server, and once its RCON answers,
+`squad` (players on US, fun-bots on RU only) and the heartbeat. Again after a crash: it skips what is up. `-Check` says what it
+would do. To start it with Windows: a scheduled task "at log on" running
+`powershell -ExecutionPolicy Bypass -File <path>\server\host.ps1 -Headless` (the server needs the signed-in user's VU).
+
+**Bots for M1** (`server\vu-server.ps1 squad [<bots>] | off`): fun-bots' own settings over RCON, read from its 3.6 source:
+`BotTeam 2` (a human who picks RU is moved back, `BotSpawner:OnTeamChange`), `SpawnInBothTeams false` with `SpawnMode
+increment_with_players` (any bot on the players' team is killed; `InitNumberOfBots` + 2 a further player on RU). fun-bots doesn't
+save settings set over RCON (`SettingsManager:Apply` without persist), so `host.ps1` sets them after each start. Bots spawn once
+a player is in (as before). Not yet checked live.

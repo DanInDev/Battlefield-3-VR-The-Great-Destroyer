@@ -78,7 +78,9 @@ own invite link, or `server\vu-server.ps1 join -Mod <the package folder>`.
 2. `server\vu-server.ps1 bots`, then restart the server.
 
 Bots spawn once a player has joined; don't spawn them by hand on an empty server (that crashed it here). Settings go through
-RCON, for example `server\vu-server.ps1 rcon funbots.config.BotsAttackPlayers false`.
+RCON, for example `server\vu-server.ps1 rcon funbots.config.BotsAttackPlayers false`. They last until the server stops (fun-bots
+saves none set over RCON). **All players on one team against bots:** `server\vu-server.ps1 squad [<bots, 8>]` after each start
+(`off` for fun-bots' defaults), or `server\host.ps1`, which does it (docs/MULTIPLAYER.md "A dedicated server machine").
 
 ## Each VR player
 

@@ -7,6 +7,7 @@
 #   server\vu-server.ps1 stop                                  close the server (asks it first, force after 15 s)
 #   server\vu-server.ps1 status                                process, instance files, key present, RCON serverInfo
 #   server\vu-server.ps1 bots                                  add fun-bots to ModList.txt (after it is unpacked)
+#   server\vu-server.ps1 squad [<bots>] | off               M1: players on US, fun-bots on RU only (after each start)
 #   server\vu-server.ps1 mod <name>                            copy server\mods\<name> into the instance and add it to
 #                                                   ModList.txt (a restart or 'rcon modList.ReloadExtensions' loads it)
 #   server\vu-server.ps1 rcon <word> [<word> ...]              one RCON command on 127.0.0.1:47200
@@ -25,7 +26,7 @@
 # The passwords setup generates go into Admin\Startup.txt in the instance folder (outside the repository).
 
 param(
-	[Parameter(Position = 0)][ValidateSet('setup', 'command', 'start', 'stop', 'status', 'bots', 'mod', 'rcon', 'join', 'invite', 'directory')] [string]$Action = 'status',
+	[Parameter(Position = 0)][ValidateSet('setup', 'command', 'start', 'stop', 'status', 'bots', 'mod', 'rcon', 'join', 'invite', 'directory', 'squad')] [string]$Action = 'status',
 	[Parameter(Position = 1, ValueFromRemainingArguments = $true)] [string[]]$Words,
 	[string]$InstancePath = (Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'Battlefield 3\Server'),
 	[string]$KeyPath,
@@ -335,6 +336,30 @@ switch ($Action) {
 			[IO.File]::WriteAllText($modList, (($names -join "`r`n") + "`r`n"), (New-Object Text.UTF8Encoding($false)))
 		}
 		Write-Host "Copied $name into $destination; ModList.txt loads: $($names -join ', '). Restart the server (or rcon modList.ReloadExtensions)."
+	}
+	'squad' {
+		# M1 (docs/MULTIPLAYER.md): the VR players together on one team, fun-bots only on the other. fun-bots 3.6 does it with its own
+		# settings: BotTeam 2 moves a human who picks the bots' team back (BotSpawner:OnTeamChange), and increment_with_players with
+		# SpawnInBothTeams false kills any bot on the players' team and keeps <bots> + 2 a further player on the other. Its RCON settings
+		# are not saved (SettingsManager:Apply without persist), so this runs after each start. 'squad off': fun-bots' own defaults.
+		if (-not ((Get-ModNames) -contains 'fun-bots')) { throw 'fun-bots is not in ModList.txt (server\vu-server.ps1 bots, docs/TOGETHER.md "Bots").' }
+		$off = $Words -and $Words[0] -eq 'off'
+		$bots = 8
+		if ($Words -and -not $off -and -not [int]::TryParse($Words[0], [ref]$bots)) { throw 'Usage: server\vu-server.ps1 squad [<bots, 8>] | off' }
+		$settings = if ($off) {
+			[ordered]@{ SpawnMode = 'balanced_teams'; SpawnInBothTeams = 'true'; BotTeam = '0'; InitNumberOfBots = '20'; NewBotsPerNewPlayer = '1.6' }
+		} else {
+			[ordered]@{ BotTeam = '2'; SpawnInBothTeams = 'false'; SpawnMode = 'increment_with_players'; InitNumberOfBots = "$bots"; NewBotsPerNewPlayer = '2' }
+		}
+		$password = Get-RconPassword
+		$bad = @()
+		foreach ($name in $settings.Keys) {
+			$answer = (Invoke-Rcon @("funbots.config.$name", $settings[$name]) $password) -join ' '
+			if ($answer -ne 'OK') { $bad += "$name $($settings[$name]): $answer" }
+		}
+		if ($bad) { Write-Host "fun-bots refused: $($bad -join '; ')"; exit 1 }
+		if ($off) { Write-Host 'fun-bots back to its defaults (bots in both teams, balanced).' }
+		else { Write-Host "Squad against bots: players on US (team 1), $bots bots on RU (team 2) and 2 more a further player. A player already on RU switches team once." }
 	}
 	'rcon' {
 		if (-not $Words -or -not $Words.Count) { throw 'Usage: server\vu-server.ps1 rcon <command> [<argument> ...]' }
