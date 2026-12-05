@@ -50,6 +50,12 @@ What a step needs decides when it can run:
 | Split `hands.cpp` (~11k lines) by part | every change there is slow to read; move engine-free pieces out with tests as was done for `grasp.h`, `steer.h`, `holster.h` | desk, one piece per branch |
 | A settings panel in VR (#26) | BF4-VR's `ui/settings_panel` + `common/setting_catalog`: every setting live, no ini editing in the headset | desk, bench |
 
+## 3b. The launcher and testing with other VR players
+
+[LAUNCHER.md](LAUNCHER.md): one window for the campaign and together (BF4-VR's launcher ported), our own server and invited
+servers, and the test steps with other players. First: the together session report and version check (desk). Joining a friend's
+server needs the owner to widen SAFETY.md rule 2 first.
+
 ## 4. The rest of the queue
 
 `gh issue list -R DanInDev/Battlefield-3-VR-The-Great-Destroyer --label agent-ready`: #33 (Russian arms), #38 (shotguns),
