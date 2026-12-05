@@ -26,7 +26,7 @@ What a step needs decides when it can run:
 | # | Issue | What | Needs | Lead |
 | --- | --- | --- | --- | --- |
 | 1 | #65 **done 2026-12-06** (headset row 36) | The together launch never applies `gamesettings.txt` (AA post blurred the picture) | desk, then bench | `tools/gamesettings.ps1` and `tools/launch_vr.ps1` are the campaign's way; call the same from `together\join.ps1` and `start-test.ps1` before the client starts; test: the profile's `AntiAliasingPost` after a launch |
-| 2 | #67 | Letting go never drops the gun: it flies to the sling or holster | desk (rules + test), bench | `hands.cpp`'s pick-up flight run backwards to `bodyzones.h`'s sling place; BF4-VR `weapon/free_hands`, `weapon/magazine_flight`; same for BF4-VR (#171 there) |
+| 2 | #67 | Letting go never drops the gun: it flies to the sling or holster | #61 first, then desk + bench | **analysed 2026-12-06 (comment on #67):** in together mode `hands.cpp` turns holster.h off, so `grasp`'s `stows` is never set and a let-go goes to `kLoose`. Fix: together let-go sets `HandIn::stows` (to `kStowed`), togetherdraw's `TakeIntoHand` sets `Frame::drawSide`; but `kStowed` is drawn nowhere, so #61 (the gun drawn at the sling) must land first or the gun vanishes |
 | 3 | #66 | The mirror: hands' turn and gun don't follow, the body jerks | desk (Lua), bench (`mirror me`) | the client Lua's posing (`server/mods/bfvr-sync/ext/Client/skeleton.lua`): the jerk looks like the game's hit/fire animation layered over our `SetLocalTransform`; check the update pass and whether the wrist turns (`leftTurn`, `cant`) reach the hand bones |
 | 4 | #35, #54 | Knife and grenade from the chest as in BF4-VR | bench | rules done (#56, #57, #60); the draw and the grenade in 3D are left (`gunhost` at a body place, #61) |
 | 5 | #68 | More HUD: kill confirmations first | desk (research), bench | **port BF4-VR's widget approach** (`re/notes/hud.md` there): find BF3's `UIWidgetEntity::isVisible` in `build\bf3_mem.exe` (REA), list the HUD's widget classes, then show or place each element on its own (kill confirmations, objectives) instead of cutting rectangles out of the HUD picture |
@@ -60,14 +60,16 @@ for it the same day. [LAUNCHER.md](LAUNCHER.md) is the one-window launcher's pla
 | --- | --- |
 | The VR directory `server/vr-directory.ps1` (TCP 47300), the server mod's heartbeat (`vu-server.ps1 directory`), `join.ps1 -Browse` | `tools\vrdirectorytest.ps1` on loopback; **the heartbeat from the real server not yet** |
 | The server mod's version in `bf3vr.log` (`/mod/version/`, `kServerModNeeded`) | builds; **not yet seen live** |
+| `server\host.ps1` (a session in one command) and `vu-server.ps1 squad` (players on US, fun-bots on RU only), the dedicated machine's setup in MULTIPLAYER.md (vu/main 9d01f9e) | `host.ps1 -Check`; **squad and host not yet run against the server** |
 | The session report (`Make a report.bat`, `together/session-report.ps1`) | `tools\sessionreporttest.ps1`: nothing private in the zip |
 | The gate runs both .ps1 tests | gate green |
 
-Next, in order: (1) **bench**: one run with the server up checks the heartbeat (`vu-server.ps1 directory`, `rcon bfvr.sync
-directory` says `ok`) and the version line (`log` shows "the server runs bfvr-sync 0.2.0"), together with the glance HUD's check
-(section 0). (2) **desk**: notes for the dedicated machine (what to copy, ports UDP 25200/7948 + TCP 47200/47300, the directory as
-a scheduled task), bots on the other team only (fun-bots settings) for M1. (3) **desk**: the launcher window (#69 phases 3-6).
-(4) **owner**: the squad session with the original maintainer (each sends a session report afterwards).
+Next, in order: (1) **bench**: one run, `server\host.ps1` instead of `start`: it checks the heartbeat (`rcon bfvr.sync directory`
+says `ok`), `squad` (fun-bots answers `OK` to each setting, bots only on RU once the client is in) and the version line (`log`
+shows "the server runs bfvr-sync 0.2.0"), with the glance HUD's check (section 0). (2) **owner**: may a directory-listed server
+run without a game password (`join=open`)? `start` refuses one today, so every listed server is `invite` (MULTIPLAYER.md "Found
+2026-12-06"). (3) **desk**: the launcher window (#69 phases 3-6). (4) **owner**: the squad session with the original maintainer
+(each sends a session report afterwards).
 
 ## 4. The rest of the queue
 
