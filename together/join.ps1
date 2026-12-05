@@ -49,6 +49,14 @@ if ($IniOnly) { exit 0 }
 $open = @(Get-CimInstance Win32_Process -Filter "Name = 'vu.exe'" | Where-Object { $_.CommandLine -notmatch '(^|\s)-server(\s|$)|-crashserver' })
 if ($open.Count) { Stop-WithMessage 'Venice Unleashed is open: close it first (the join link only carries its password into a client it starts).' }
 
+# Battlefield 3's graphics the mod was tuned with (gamesettings.txt beside this script; your old settings file kept once as
+# PROF_SAVE_profile.before-bf3vr). Before #65 a together start never set them, and the game's post anti-aliasing blurred the headset.
+$gs = Join-Path $here 'gamesettings.ps1'
+if (Test-Path -LiteralPath $gs) {
+	. $gs
+	foreach ($l in (GsSetProfile (Join-Path $here 'gamesettings.txt'))) { Write-Host $l }
+}
+
 if (-not $NoSteamVR -and -not (Get-Process vrserver -ErrorAction SilentlyContinue)) {
 	Write-Host 'Starting SteamVR (put the headset on and connect it: Steam Link, Air Link or a cable)...'
 	Start-Process 'steam://run/250820'
