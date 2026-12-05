@@ -18,20 +18,19 @@ What a step needs decides when it can run:
 | What | Where | Needs |
 | --- | --- | --- |
 | The glance HUD: quicker wrist minimap, ammo card at the magazine with grenades, objectives at the brow | branch `vr/glance-huds` (c0c8849, gate green, pushed) | **bench**: `together-bench.ps1 install`, `start`, `set 'wristtest 2'` then `'wristtest 5'`, `shot`; log lines `Wrist: the ammo card ... drawn at the magazine` and `Wrist: the objectives (WxH ...) drawn`. Then merge into `vu/main`. Headset rows 32-34 |
-| Not merged | `vr/learner-feed` (6 commits, worktree `-32`), `research/server-grenade` (5, `-62`, #62), `vr/mp-actions` (1, `-41`, #41) | desk: rebase on `vu/main`, gate, merge or close |
-| Uncommitted | `bf3-vr-gd-41` (1 file: a log-line fix), `bf3-vr-gd-50` (3 files: #50) | desk: look, commit or drop |
-| Merged and clean (2026-12-05) | worktrees `-34 -35 -55 -59 -60 -61 -bh -n3 -night -night3` and `-50`'s branch | desk: `git worktree remove` each (check their `build\` holds nothing to keep first) |
+| Not merged, kept (pushed 2026-12-06) | `vr/learner-feed` (#36, agent-blocked), `research/server-grenade` (#62, agent-blocked), `vr/mp-actions` (#41: unverified, its knife-key log line added) | desk: rebase on `vu/main`, gate, check, merge or close |
+| Done 2026-12-06 | all old worktrees removed (only build output in them; `-50`'s uncommitted `fpbatchlog N` saved to `vu/main`, `-41`'s line to `vr/mp-actions`); merged branches deleted | |
 
 ## 1. The owner's list from the 2026-12-04 headset test (first)
 
 | # | Issue | What | Needs | Lead |
 | --- | --- | --- | --- | --- |
-| 1 | #65 | The together launch never applies `gamesettings.txt` (AA post blurred the picture) | desk, then bench | `tools/gamesettings.ps1` and `tools/launch_vr.ps1` are the campaign's way; call the same from `together\join.ps1` and `start-test.ps1` before the client starts; test: the profile's `AntiAliasingPost` after a launch |
+| 1 | #65 **done 2026-12-06** (headset row 36) | The together launch never applies `gamesettings.txt` (AA post blurred the picture) | desk, then bench | `tools/gamesettings.ps1` and `tools/launch_vr.ps1` are the campaign's way; call the same from `together\join.ps1` and `start-test.ps1` before the client starts; test: the profile's `AntiAliasingPost` after a launch |
 | 2 | #67 | Letting go never drops the gun: it flies to the sling or holster | desk (rules + test), bench | `hands.cpp`'s pick-up flight run backwards to `bodyzones.h`'s sling place; BF4-VR `weapon/free_hands`, `weapon/magazine_flight`; same for BF4-VR (#171 there) |
 | 3 | #66 | The mirror: hands' turn and gun don't follow, the body jerks | desk (Lua), bench (`mirror me`) | the client Lua's posing (`server/mods/bfvr-sync/ext/Client/skeleton.lua`): the jerk looks like the game's hit/fire animation layered over our `SetLocalTransform`; check the update pass and whether the wrist turns (`leftTurn`, `cant`) reach the hand bones |
 | 4 | #35, #54 | Knife and grenade from the chest as in BF4-VR | bench | rules done (#56, #57, #60); the draw and the grenade in 3D are left (`gunhost` at a body place, #61) |
 | 5 | #68 | More HUD: kill confirmations first | desk (research), bench | **port BF4-VR's widget approach** (`re/notes/hud.md` there): find BF3's `UIWidgetEntity::isVisible` in `build\bf3_mem.exe` (REA), list the HUD's widget classes, then show or place each element on its own (kill confirmations, objectives) instead of cutting rectangles out of the HUD picture |
-| 6 | #17 | Holster hover buzz: stronger (owner: "tune up the buzz on hovering a holster") | desk | `holsters.txt buzz 2` is live in the test install; make it the default if the owner likes it |
+| 6 | #17 **done 2026-12-06** | Hover buzz at the body's places: together mode had none (only the campaign's holsters ticked); now one pulse a place (headset row 35) | | |
 | 7 | #15 | Sharpness | headset | 72 Hz on the Quest (not 120), AA off (done by hand), `[window] size` 2900; then compare with BF4-VR |
 
 ## 2. Measure what the glance HUD guessed
