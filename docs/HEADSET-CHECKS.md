@@ -74,5 +74,12 @@ the monitor (`depth3d.txt save N`, eye_both.bmp), a mirrored stand-in with a fak
 | Scope at 2900 per eye | 36-43 frames a second scoped in (before the MSAA was turned off) | #15 |
 | Not reached | Rows 27-31 (holsters, sling, wrist panels, kick), 23, 25, 8/15, 22, 26, 16 | |
 
+### 2026-12-06 (vu/main)
+
+| # | Check | What should happen | Issue |
+| --- | --- | --- | --- |
+| 35 | Feeling the body's places | `[together] holsters=1`. Move the right hand slowly over the sling, the right hip, the left chest and each shoulder (the left hand over the shoulders): one short buzz as the hand comes into each, none while it stays, no buzzing on an edge. Strong enough? Log: `Together draw: the right hand came into ...: a pulse` | #17 |
+| 36 | The picture after a together start | Start with the "BF3 VR test" shortcut: the window says `Battlefield 3's graphics already as gamesettings.txt says` (or what it set). MSAA, post AA and motion blur stay off; the field of view stays yours | #65 |
+
 Owner's wishes from this test: dropping the gun should never happen (it goes to the sling, flying there as a picked-up gun flies to the
 hand, #67); the knife and grenades from the chest as in BF4-VR (#35, #54); more of the game's HUD, kill confirmations first (#68).
