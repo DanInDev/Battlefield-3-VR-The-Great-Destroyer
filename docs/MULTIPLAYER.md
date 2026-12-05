@@ -96,7 +96,8 @@ and `GetCurrentGameMode` there): the first bench run with the server up says it 
 **Found 2026-12-06:** `join=open` can't be reached yet: `vu-server.ps1 start` refuses a server without `vars.gamePassword` (the
 safety guard from before rule 2 was widened), and `directory` refuses `join=open` while one is set. Until the owner decides
 whether an open, directory-listed server may run without a password, every listed server is `invite` (players need the host's
-link; the browser shows it and asks for it).
+link; the browser shows it and asks for it). **Decided (the owner, 2026-12-06):** the end goal is an open server anyone with a VR
+headset and a valid game can join; for now the server keeps its password and lists as `invite`. The guard stays as it is.
 
 ## A dedicated server machine (M1)
 
