@@ -3,7 +3,10 @@
 # What it does: writes the server into bf3vr.ini ([together] servers: the mod loads only for a server listed there), starts the
 # mod's injector in together mode, starts SteamVR if it isn't running, then starts the VU client with the link.
 # The password stays in the link VU is started with; it is not written anywhere by this script.
-param([string]$Link, [switch]$NoSteamVR, [switch]$IniOnly)
+# -Browse: the VR directory's servers (docs/MULTIPLAYER.md) listed to pick from: an open one is joined by its GUID alone, an
+# invite-only one asks for its host's link. The directory's address: -Directory http://host:47300, or directory= under [together]
+# in bf3vr.ini. -ListOnly: the list, nothing joined.
+param([string]$Link, [switch]$NoSteamVR, [switch]$IniOnly, [switch]$Browse, [string]$Directory, [switch]$ListOnly)
 
 $ErrorActionPreference = 'Stop'
 $here = $PSScriptRoot
@@ -24,6 +27,31 @@ if (-not (Test-Path -LiteralPath $vu)) { Stop-WithMessage "Venice Unleashed isn'
 $guard = Get-Process | Where-Object { $_.ProcessName -match '^bf6|battlefield ?6|EasyAntiCheat|EAAntiCheat\.GameService' }
 if ($guard) { Stop-WithMessage "Close $(($guard.ProcessName | Select-Object -Unique) -join ', ') first: the VR mod never runs beside anti-cheat games." }
 
+if ($Browse -or $ListOnly) {
+	if (-not $Directory) {
+		$d = [regex]::Match([IO.File]::ReadAllText($ini), '(?m)^\s*directory\s*=\s*(\S+)\s*$')
+		if ($d.Success) { $Directory = $d.Groups[1].Value }
+	}
+	if (-not $Directory) { Stop-WithMessage 'No VR directory: pass -Directory http://<host>:47300, or put directory=http://<host>:47300 under [together] in bf3vr.ini.' }
+	try { $list = @(((Invoke-WebRequest -UseBasicParsing ($Directory.TrimEnd('/') + '/servers') -TimeoutSec 5).Content | ConvertFrom-Json).servers) }
+	catch { Stop-WithMessage "The VR directory at $Directory didn't answer ($($_.Exception.Message))." }
+	if (-not $list.Count) { Stop-WithMessage 'The VR directory lists no server right now.' }
+	Write-Host ''
+	for ($i = 0; $i -lt $list.Count; $i++) {
+		$e = $list[$i]
+		Write-Host ('{0,2}  {1,-28} {2,-16} {3,-18} {4,3} players, {5,2} in VR  {6}  v{7}' -f ($i + 1), $e.name, $e.map, $e.mode, $e.players, $e.vr,
+			$(if ($e.join -eq 'open') { 'open' } else { 'invite only' }), $e.version)
+	}
+	if ($ListOnly) { exit 0 }
+	$pick = 0
+	if (-not [int]::TryParse((Read-Host 'Number to join'), [ref]$pick) -or $pick -lt 1 -or $pick -gt $list.Count) { Stop-WithMessage 'No server picked.' }
+	$chosen = $list[$pick - 1]
+	if ($chosen.join -eq 'open') { $Link = "vu://join/$($chosen.guid)" }
+	else {
+		$Link = Read-Host "$($chosen.name) is invite only: paste the link its host gave you"
+		if ((($Link -replace '-', '').ToLowerInvariant()) -notmatch [regex]::Escape($chosen.guid)) { Stop-WithMessage "That link is for another server than $($chosen.name)." }
+	}
+}
 if (-not $Link) { $Link = Read-Host 'Paste the vu://join link from the host' }
 $Link = $Link.Trim().Trim('"')
 if ($Link -notmatch '^vu://join/([0-9a-fA-F]{8}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{12})(/[A-Za-z0-9]+)?/?$') {
