@@ -7,6 +7,8 @@ and open work live in **this fork's GitHub issues** (DanInDev/Battlefield-3-VR-T
 
 ## Start here
 
+- `docs/ROADMAP.md` for what to do next (in order, and what each step needs: desk, bench, headset, owner), and
+  `docs/ARCHITECTURE.md` for how the code is laid out (the parts by file, the pattern a feature follows, BF4-VR's matching files).
 - `docs/HANDOVER.md` first: the together work's state, where everything is, how the pieces talk, what was learned, the
   order of work. Then `docs/TOGETHER.md` (hosting, the test bench) and `docs/HEADSET-CHECKS.md` (what waits for the headset).
 - `README.md` the together package for players; `README-CAMPAIGN.md` and `CHANGELOG.md` the original campaign mod's.
