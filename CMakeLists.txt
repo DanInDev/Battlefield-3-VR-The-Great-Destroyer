@@ -753,6 +753,9 @@ add_executable(bodyzonetest tools/bodyzonetest.cpp)
 # wrist's the ammo counter; after 0.25 s, hidden 0.3 s after looking away; never while the support hand braces the gun, at the low ready, aiming
 # down the sights, shouldered or in a sprint's swing; mirrored left-handed.
 add_executable(wristglancetest tools/wristglancetest.cpp)
+# The scout's look (src/browglance.h, the owner 2026-12-05): either hand flat at the eyebrow shows the objectives after 0.15 s, hidden 0.35 s
+# after it drops; never the gun shouldered, the palm out, above the head, under the eyes' line, a busy or lost hand; moves with the head.
+add_executable(browglancetest tools/browglancetest.cpp)
 # Drawing by hand in together mode (src/drawrules.h, issue #57; BF4-VR's weapon_swap): each US kit's places to its slots (#28, #44), the keys 1-4,
 # the game's slot checked at 0.6 s, one retry, "no switch" at 1.2 s; the weapon in hand or on the sling needs no key; the knife's key not known.
 add_executable(drawrulestest tools/drawrulestest.cpp)

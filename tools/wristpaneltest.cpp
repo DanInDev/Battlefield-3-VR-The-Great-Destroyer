@@ -2,13 +2,16 @@
 // texture on a software graphics card (WARP, as eyefxtest s3/s4) and read back, the panels placed on the forearms as BF4-VR's forearm minimap
 // (src/xr/theater.cpp, hud_layout::on_body: 12 cm along the arm, 3 cm round it, 12 cm wide, turned to the eyes). Each check prints PASS,
 // FAIL or SKIP (no WARP here); the exit code is the number failed.
-//   1  the glyphs: each digit's seven strokes lit as a digit should be (read from the atlas at each stroke's middle), "/" its own; both sizes
-//   2  the layout: "27" big over "4/30" small (27 loaded, 120 in the pouch, 30 a magazine: 4 magazines), centred; 0, 100, the clamp
+//   1  the glyphs: each digit's seven strokes lit as a digit should be (read from the atlas at each stroke's middle), "/" its own, the grenade's
+//      mark no digit (a ring and its neck); both sizes
+//   2  the layout: "27" big over "4/30" small (27 loaded, 120 in the pouch, 30 a magazine: 4 magazines), centred; 0, 100, the clamp; the
+//      grenades' third line ("o2", red at none, none when not told)
 //   3  the counter on WARP: drawn and read back pixel by pixel against the atlas composited by hand (within 2 of 255 a channel); "27" and
 //      "4/30" read back stroke by stroke as those digits; the colour (white, amber at a third, red empty)
 //   4  nothing known: nothing drawn (every pixel see-through); the state the test bound before is as it was after
 //   5  the place: the panel's corners for a known forearm and eyes within 1 mm of the corners worked out here; it faces the eyes; the minimap
-//      on the left forearm, the counter on the right; mirrored left-handed (the panels on the other arms, the mirror image)
+//      on the left forearm, the counter on the right; mirrored left-handed (the panels on the other arms, the mirror image); the magazine's card
+//      5 cm off its point towards the eyes; the brow's objectives ahead of a turned head
 // Usage: wristpaneltest
 
 #include <d3d11.h>
@@ -87,7 +90,15 @@ void Glyphs(const std::vector<unsigned char>& atlas) {
         char read[kGlyphs + 1] = {};
         for (int g = 0; g < kGlyphs; ++g)
             read[g] = ReadGlyph([&](int x, int y) { return atlas[(top + y) * kAtlasWidth + g * w + x] / 255.0f; }, w, h);
-        Check(std::strcmp(read, "0123456789/") == 0, "the %s glyphs read back as \"%s\"", size == 0 ? "big" : "small", read);
+        Check(std::strcmp(read, "0123456789/?") == 0, "the %s glyphs read back as \"%s\" (the grenade's mark no digit)", size == 0 ? "big" : "small", read);
+        // The grenade's mark: inked (its ring and neck), its middle clear (a body, not a blob), unlike any other glyph's cell.
+        auto at = [&](float u, float v) { return atlas[(top + static_cast<int>(v * h)) * kAtlasWidth + kGrenade * w + static_cast<int>(u * w)] / 255.0f; };
+        int inked = 0;
+        for (int y = 0; y < h; ++y)
+            for (int x = 0; x < w; ++x)
+                inked += atlas[(top + y) * kAtlasWidth + kGrenade * w + x] > 128;
+        Check(inked > w * h / 10 && at(0.5f, 0.6f) < 0.1f && at(0.5f, 0.27f) > 0.5f, "the %s grenade's mark: %d px inked, its middle clear, its neck inked",
+              size == 0 ? "big" : "small", inked);
     }
 }
 
@@ -113,6 +124,22 @@ void Layouts() {
     Check(l.count == 3 + 4 && GlyphChar(l.glyph[0].glyph) == '9' && GlyphChar(l.glyph[3].glyph) == '9' && GlyphChar(l.glyph[5].glyph) == '/', "past three digits: 999, the magazines 99 (\"99/1\")");
     Check(LayoutFor({true, 31, 61, 30}).glyph[2].glyph == 3, "61 in the pouch of 30-round magazines: 3 (a part one counts)");
     Check(LayoutFor({false, 27, 120, 30}).count == 0 && LayoutFor({true, 27, 120, 0}).count == 0, "nothing known, or no magazine size: nothing laid out");
+    // The grenades' line (the magazine glance's card, 2026-12-05): under the magazines, centred, its own colour; red at none; not told, no line.
+    c.grenades = 2;
+    l = LayoutFor(c);
+    char third[8] = {};
+    int nt = 0, thirdY = -1;
+    for (int i = 0; i < l.count; ++i)
+        if (l.glyph[i].y == kGrenadeTop)
+            third[nt++] = GlyphChar(l.glyph[i].glyph), thirdY = l.glyph[i].y;
+    Check(std::strcmp(third, "o2") == 0 && l.count == 2 + 4 + 2 && thirdY >= kSmallTop + kSmallHeight && thirdY + kSmallHeight <= kPanelHeight,
+          "two grenades: a third line \"%s\" under the magazines, inside the panel (y %d)", third, thirdY);
+    c.grenades = 0;
+    l = LayoutFor(c);
+    Check(l.count == 8 && l.glyph[7].ink == kInkEmpty && GlyphChar(l.glyph[7].glyph) == '0', "no grenades left: \"o0\" in red");
+    Check(LayoutFor({true, 27, 120, 30}).count == 6, "the grenades not told: no third line");
+    l = LayoutFor({true, 999, 99999, 999, 150});
+    Check(l.count == 3 + 6 + 3 && l.count <= static_cast<int>(sizeof(l.glyph) / sizeof(l.glyph[0])), "the most glyphs: 999 over 99/999, 99 grenades (%d)", l.count);
     Check(InkFor(30, 30) == kInkFull && InkFor(10, 30) == kInkLow && InkFor(11, 30) == kInkFull && InkFor(0, 30) == kInkEmpty,
           "white, amber at a third or less, red empty");
 }
@@ -429,7 +456,7 @@ void Place() {
     // Worked out here: the centre 12 cm towards the elbow (+x) and 3 cm round the arm (the right hand: -x of the grip, here +z).
     const V3 centre{0.15f + 0.12f, 1.10f, -0.35f + 0.03f};
     Check(Dist(q.centre, centre) < 0.001f, "the counter's centre 12 cm along the arm, 3 cm round it: (%.3f %.3f %.3f)", q.centre.x, q.centre.y, q.centre.z);
-    // Turned to the eyes: z the way to them, x level (up x z), y = z x x; 12 cm wide, 9 cm high (the texture's 96 of 128).
+    // Turned to the eyes: z the way to them, x level (up x z), y = z x x; 12 cm wide, 9 cm high (a 0.75 shape).
     V3 z{eye.x - centre.x, eye.y - centre.y, eye.z - centre.z};
     const float zl = std::sqrt(z.x * z.x + z.y * z.y + z.z * z.z);
     z = {z.x / zl, z.y / zl, z.z / zl};
@@ -470,6 +497,23 @@ void Place() {
         worst = std::fmax(worst, Dist(counterLefty.corners[swapped[i]], m));
     }
     Check(worst < 0.001f, "the left-handed counter is the right-handed one's mirror image (%.2f mm at most)", worst * 1000.0f);
+
+    // The magazine glance's card (2026-12-05): 5 cm off the magazine's point towards the eyes, 8.5 cm wide, facing them.
+    const wristglance::Config mag = wristglance::Magazine();
+    const V3 point = wristglance::detail::GlancePoint(grip, mag);
+    const Quad card = AtMagazine(grip, mag, eye, 1.0f);
+    const float before = Dist(point, eye), after = Dist(card.centre, eye);
+    Check(std::fabs(Dist(card.centre, point) - 0.05f) < 1e-4f && std::fabs(before - after - 0.05f) < 1e-4f && std::fabs(card.width - 0.085f) < 1e-6f,
+          "the magazine's card 5 cm from its point towards the eyes (%.3f m nearer), 8.5 cm wide", before - after);
+    // The brow's objectives: 65 cm ahead and 8 cm up of a head turned 90 degrees left, facing it.
+    Pose head;
+    head.position = eye;
+    head.orientation = {0.0f, h, 0.0f, h};  // the look (-z) to -x
+    const Quad ahead = AheadOfHead(head, {0.0f, 0.08f, -0.65f}, 0.5f, 0.4f);
+    Check(Dist(ahead.centre, {-0.65f, 1.68f, 0.0f}) < 0.001f && std::fabs(ahead.corners[0].y - ahead.corners[1].y) < 1e-5f &&
+              std::fabs(Dist(ahead.corners[1], ahead.corners[2]) - 0.2f) < 1e-4f,
+          "the objectives 65 cm along a look turned 90 degrees left, 8 cm up, level, 40 x 20 cm (%.3f %.3f %.3f)", ahead.centre.x, ahead.centre.y,
+          ahead.centre.z);
 }
 
 }  // namespace

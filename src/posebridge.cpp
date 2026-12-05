@@ -26,7 +26,7 @@ std::atomic<bool> g_roundOver{false};
 std::atomic<unsigned> g_magOuts{0}, g_magIns{0}, g_reloads{0};
 std::atomic<ULONGLONG> g_polledAt{0};
 // The gun in hand's counts as the client Lua last told them (GET /ammo/state/...): loaded, spare, magazine size; -1 none.
-std::atomic<int> g_srvLoaded{-1}, g_srvSpare{-1}, g_srvCapacity{-1};
+std::atomic<int> g_srvLoaded{-1}, g_srvSpare{-1}, g_srvCapacity{-1}, g_srvGrenades{-1};
 // The soldier's slots as the client Lua last told them (GET /gun/slots/...; issue #30).
 std::mutex g_slotsLock;
 gunslots::Slots g_slots;
@@ -64,17 +64,22 @@ void Answer(SOCKET client) {
         status = 200;
         body = "tap";
     } else if (std::strncmp(request, "GET /ammo/state/", 16) == 0) {
-        // The gun in hand's counts (the client's loaded, the server's spare and magazine size), or "none" with no gun.
-        int loaded = -1, spare = -1, capacity = -1;
-        if (std::sscanf(request + 16, "%d/%d/%d", &loaded, &spare, &capacity) != 3 || loaded < 0 || spare < 0 || capacity < 1)
+        // The gun in hand's counts (the client's loaded, the server's spare and magazine size), or "none" with no gun; a fourth number the hand
+        // grenades left (the magazine glance's card, 2026-12-05; a Lua from before tells three: not told).
+        int loaded = -1, spare = -1, capacity = -1, grenades = -1;
+        const int read = std::sscanf(request + 16, "%d/%d/%d/%d", &loaded, &spare, &capacity, &grenades);
+        if (read < 3 || loaded < 0 || spare < 0 || capacity < 1)
             loaded = spare = capacity = -1;
-        const bool changed = g_srvSpare.load() != spare || g_srvCapacity.load() != capacity;
-        g_srvLoaded = loaded, g_srvSpare = spare, g_srvCapacity = capacity;
+        if (read < 4 || grenades < 0 || grenades > 99)
+            grenades = -1;
+        const bool changed = g_srvSpare.load() != spare || g_srvCapacity.load() != capacity || g_srvGrenades.load() != grenades;
+        g_srvLoaded = loaded, g_srvSpare = spare, g_srvCapacity = capacity, g_srvGrenades = grenades;
         static ULONGLONG s_said = 0;
         if (changed && GetTickCount64() - s_said > 1000) {
             s_said = GetTickCount64();
             if (capacity > 0)
-                Log("Pose bridge: the gun's counts from the server mod: %d loaded, %d spare, a magazine holds %d", loaded, spare, capacity);
+                Log("Pose bridge: the gun's counts from the server mod: %d loaded, %d spare, a magazine holds %d, %d grenades%s", loaded, spare,
+                    capacity, grenades, grenades < 0 ? " (not told)" : "");
             else
                 Log("Pose bridge: no gun's counts from the server mod (no gun in hand, or not a magazine gun)");
         }
@@ -202,6 +207,8 @@ bool ServerAmmoTold(int& loaded, int& spare, int& capacity) {
     spare = g_srvSpare.load();
     return capacity > 0 && loaded >= 0 && spare >= 0;
 }
+
+int ServerGrenades() { return g_srvGrenades.load(); }
 
 bool GunSlots(gunslots::Slots& out) {
     std::lock_guard<std::mutex> hold(g_slotsLock);

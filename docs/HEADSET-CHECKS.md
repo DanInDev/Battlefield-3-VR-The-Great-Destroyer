@@ -74,5 +74,13 @@ the monitor (`depth3d.txt save N`, eye_both.bmp), a mirrored stand-in with a fak
 | Scope at 2900 per eye | 36-43 frames a second scoped in (before the MSAA was turned off) | #15 |
 | Not reached | Rows 27-31 (holsters, sling, wrist panels, kick), 23, 25, 8/15, 22, 26, 16 | |
 
+### The glance HUD (vr/glance-huds, 2026-12-05): the owner's three gestures
+
+| # | Check | What should happen | Issue |
+| --- | --- | --- | --- |
+| 32 | The minimap, quicker | `[together] wrist_panels=1`. Turn the inside of your left wrist up and glance at it, the head only a little down: the minimap shows within a tenth of a second (BF4-VR's waits a quarter, and wants the head 25 degrees down and the wrist straight in the look; this one takes the head 10 degrees down, the wrist up to 30 degrees off the look and turned up to 55 degrees). It stays while the wrist stays roughly in view, gone a quarter second after. Bracing the rifle's handguard never shows it. Too eager or still finicky? | #53, #58 |
+| 33 | The ammo card at the magazine | Rifle in hand: turn the gun on its side or tip it across your chest and look at its magazine: after about a tenth of a second a small card (8.5 cm) floats just in front of the magazine: the rounds big, the magazines left over the magazine's size, and under them a grenade mark with the grenades left (green; red at 0). Aiming down the sights never shows it, nor the low ready. Does it sit on the magazine (the guess: 12 cm ahead of the grip, 3 cm under), or off to one side? Is the grenade count right (it needs the updated server mod: the log's `Pose bridge: the gun's counts ... N grenades`) | #22, #59 |
+| 34 | The objectives at the brow | Put either hand up flat to your eyebrow, as when looking out over a distance: after 0.15 s a panel shows about 65 cm ahead, slightly up, moving with your head; hand down: gone after a third of a second. **Its picture is a guess**: the HUD's bottom-left corner (the minimap with the team bars and the Conquest flags or Rush M-COMs above it), not measured, because our server only runs Team Deathmatch. On a Conquest or Rush map: are the flags / M-COMs in it? If not, `weapon.txt wristtest 5` on the bench writes `hudgrab.bmp` to measure, and `browrect x0 y0 x1 y1` moves it live. Does a salute with the gun hand (pistol) trigger by mistake while aiming high? | |
+
 Owner's wishes from this test: dropping the gun should never happen (it goes to the sling, flying there as a picked-up gun flies to the
 hand, #67); the knife and grenades from the chest as in BF4-VR (#35, #54); more of the game's HUD, kill confirmations first (#68).

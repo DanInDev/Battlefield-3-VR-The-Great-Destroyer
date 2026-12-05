@@ -53,6 +53,9 @@ Requires your own copy of Battlefield 3 on PC. The mod ships only its own code.
 - **Reloading by hand, set by the server:** magazines out and in, the rounds kept in your pouch by the server; an empty gun stays
   empty until your hand reloads it.
 - **Feel it:** a hit taken buzzes both hands; the game's own rumble (explosions near) goes to the controllers.
+- **The HUD where you look for it** (`[together] wrist_panels = 1`): glance at the inside of your left wrist for the minimap,
+  at your gun's magazine for the rounds, the magazines left and your grenades, and hold a hand flat at your brow, as when
+  scanning the distance, for the round's objectives.
 - Menus on a 16:9 flat screen in the headset, pointed at with the right controller; red bands in the picture when the game's
   window has lost the focus (its keys then go nowhere).
 - One folder and one double-click to join (**`Join BF3 VR.bat`** plus the host's link), one script to host
@@ -177,6 +180,9 @@ both hands and your gun.
 | Right stick | Turn; flick down: crouch (hold: prone); flick up: stand. Click: jump; hold 1 s: recenter |
 | X (left, Quest) | Drop the magazine; hold: the game's own reload |
 | Y (left, Quest) | Use (doors, prompts); hold 0.7 s: switch weapon |
+| Look at your left wrist | The minimap (together, `wrist_panels = 1`) |
+| Look at your gun's magazine | Rounds loaded, magazines left, grenades (not while aiming down the sights) |
+| A hand flat at your brow | The round's objectives ahead of you (Conquest's flags, Rush's M-COMs) |
 
 There's no aim button: bring the gun up to your eye and look through its sights. Keyboard: **F8** VR or flat view, **F9**
 recenter, **End** god mode (campaign only), **Home** one eye or both on the monitor.
