@@ -6,14 +6,22 @@ together work's ground rules (`docs/HANDOVER.md`).
 
 ## Where the mod may run
 
-1. **The campaign, and our own Venice Unleashed server.** Nothing else. The original's guard stays: the injector and the
-   DLL refuse anything but a Battlelog campaign start (`src/campaign.h`). The fork adds one case only: a VU client joined
-   to a server named in `bf3vr.ini` `[together] servers` (`src/together.h`). Never weaken either guard.
-2. **Our server is unlisted and passworded** (`server\vu-server.ps1 start` runs it `-unlisted`). Never a public VU server,
-   never official BF3 multiplayer, never someone else's server.
-3. **The server's key, passwords and the join link are never read, printed, logged or committed.** `vu-server.ps1` checks
-   that the key exists and copies it; the passwords live in the instance's `Admin\Startup.txt`, outside the repository;
-   `invite.txt` is the owner's to hand out. Accounts and server keys are the owner's to create.
+1. **The campaign, and Venice Unleashed servers that run bfvr-sync.** The original's guard stays: the injector and the DLL
+   refuse anything but a Battlelog campaign start (`src/campaign.h`). The fork adds one case only: a VU client joined to a
+   server named in `bf3vr.ini` `[together] servers` (`src/together.h`), which only the player adds (a join link, the
+   launcher's Join). Never weaken either guard.
+2. **Which servers** (the owner, 2026-12-06, widening the rule of 2026-12-01: "If there is rules stating that we are only
+   local that is not the case"): our own, on this PC or on a dedicated machine elsewhere, and other hosts' servers that run
+   bfvr-sync and that their host invited us to or put in the VR server directory (`docs/MULTIPLAYER.md`). Never official BF3
+   multiplayer, never a VU server without bfvr-sync (its players haven't signed up for VR players). Servers stay unlisted
+   in VU's own browser: VR players find them through our directory and launcher. The goal: a dedicated server, joined from
+   this PC and by others through the launcher's browser; the first milestone a squad of VR players against bots, the
+   ultimate 64 players all in VR.
+3. **Secrets are never read, printed, logged or committed:** server keys, admin and RCON passwords, a passworded server's
+   join link, a directory host's token. `vu-server.ps1` checks that the key exists and copies it; the passwords live in the
+   instance's `Admin\Startup.txt`, outside the repository; `invite.txt` is the owner's to hand out. The directory holds no
+   password and no IP address: a server listed there as open has no password, one listed by invite still needs its link.
+   Accounts, server keys and hosting are the owner's to create.
 
 ## Anti-cheat
 

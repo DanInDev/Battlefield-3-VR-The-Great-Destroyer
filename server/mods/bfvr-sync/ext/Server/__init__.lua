@@ -6,6 +6,7 @@
 --   bfvr.sync fake <sweep|reach|up|side|look|down|leanleft|leanright|off>   every client makes up its own pose (tests with nobody in a headset)
 --   bfvr.sync set <key> <value>          a client setting for everyone: apply, send, head, left, right, lean, check on/off
 --   bfvr.sync stats                      poses seen, passed on, refused, clamped
+--   bfvr.sync directory <url> <guid> <token> <open|invite> [name] | off   the VR directory's heartbeat (docs/MULTIPLAYER.md)
 --   bfvr.sync ammo [on|off|pouch on|off|<name> [out|in|reload]]  the reload by hand done by the server (issue #10): its state, the
 --                                        VR players' pouch, a player's gun, a test
 
@@ -509,6 +510,61 @@ local function spawnStand(distance)
 	return string.format('spawned %.1f m in front of %s', distance, human.name)
 end
 
+-- The VR directory (docs/MULTIPLAYER.md, server/vr-directory.ps1): while set, a heartbeat every 30 s says the server is up: its GUID,
+-- name, map, mode, players, VR players, the mod's version, open or by invite. No password, no address. Set over RCON by
+-- server/vu-server.ps1 directory from a file in the instance's Admin folder; the host's token is never answered back.
+local MOD_VERSION = '0.2.0' -- in step with mod.json
+local directory = { url = nil, guid = nil, token = nil, join = 'invite', name = '', due = 0, sent = 0, ok = 0, last = 'off' }
+
+local function urlWord(text)
+	local clean = string.gsub(tostring(text or ''), '[^%w%-_%.%(%) ]', '')
+	clean = string.gsub(string.sub(clean, 1, 40), ' ', '%%20')
+	return clean
+end
+
+local function vrCount()
+	local now, n = SharedUtils:GetTimeMS(), 0
+	for _, at in pairs(vrAt) do
+		if now - at < 5000 then
+			n = n + 1
+		end
+	end
+	return n
+end
+
+local function heartbeat()
+	local okLevel, level = pcall(function() return SharedUtils:GetLevelName() end)
+	local okMode, mode = pcall(function() return SharedUtils:GetCurrentGameMode() end)
+	local map = okLevel and level and string.match(level, '([^/]+)$') or ''
+	local url = string.format('%s/heartbeat?guid=%s&token=%s&name=%s&map=%s&mode=%s&players=%d&vr=%d&version=%s&join=%s', directory.url,
+		directory.guid, directory.token, urlWord(directory.name), urlWord(map), urlWord(okMode and mode or ''), PlayerManager:GetPlayerCount(),
+		vrCount(), MOD_VERSION, directory.join)
+	directory.sent = directory.sent + 1
+	local ok = pcall(function()
+		Net:GetHTTPAsync(url, function(response)
+			local body = response ~= nil and response.body or nil
+			directory.last = body ~= nil and string.sub(tostring(body), 1, 60) or 'no answer'
+			if body == 'ok' then
+				directory.ok = directory.ok + 1
+			end
+		end)
+	end)
+	if not ok then
+		directory.last = 'Net:GetHTTPAsync failed on the server'
+	end
+end
+
+Events:Subscribe('Engine:Update', function(deltaTime)
+	if directory.url == nil then
+		return
+	end
+	directory.due = directory.due - deltaTime
+	if directory.due <= 0 then
+		directory.due = 30
+		heartbeat()
+	end
+end)
+
 RCON:RegisterCommand('bfvr.sync', RemoteCommandFlag.RequiresLogin, function(command, args, loggedIn)
 	local what = args and args[1] or 'stats'
 	if what == 'report' then
@@ -606,6 +662,23 @@ RCON:RegisterCommand('bfvr.sync', RemoteCommandFlag.RequiresLogin, function(comm
 	elseif what == 'mirror' then
 		mirror = (args[2] ~= nil and args[2] ~= 'off') and args[2] or nil
 		return { 'OK', 'mirror ' .. (mirror or 'off') }
+	elseif what == 'directory' then
+		-- directory <url> <guid> <token> <open|invite> [name ...] | off | (status). The token is never answered back.
+		if args[2] == 'off' then
+			directory.url, directory.token, directory.last = nil, nil, 'off'
+			return { 'OK', 'directory off' }
+		elseif args[2] ~= nil then
+			local url, guid, token, join = args[2], string.lower(string.gsub(args[3] or '', '-', '')), args[4] or '', args[5]
+			if not string.match(url, '^https?://[%w%.%-]+:?%d*$') or not string.match(guid, '^%x+$') or #guid ~= 32 or #token < 16 or
+				(join ~= 'open' and join ~= 'invite') then
+				return { 'InvalidArguments', 'bfvr.sync directory <http://host:port> <guid> <token, 16+> <open|invite> [name]' }
+			end
+			directory.url, directory.guid, directory.token, directory.join = url, guid, token, join
+			directory.name = table.concat(args, ' ', 6)
+			directory.due, directory.last = 0, 'set'
+		end
+		return { 'OK', string.format('directory %s (%s), %s, heartbeats sent %d, ok %d, last answer: %s', directory.url or 'off', directory.join,
+			directory.name, directory.sent, directory.ok, directory.last) }
 	elseif what == 'fake' or what == 'set' then
 		local key, value = what == 'fake' and 'fake' or args[2], what == 'fake' and args[2] or table.concat(args, ' ', 3)
 		if key == nil or value == nil or value == '' then
@@ -614,7 +687,7 @@ RCON:RegisterCommand('bfvr.sync', RemoteCommandFlag.RequiresLogin, function(comm
 		NetEvents:Broadcast('bfvr:sync:config', key, value)
 		return { 'OK', string.format('sent %s %s', key, value) }
 	end
-	return { 'InvalidArguments', 'bfvr.sync report|stats|stand|mirror|fake|set|ammo|round|hurt' }
+	return { 'InvalidArguments', 'bfvr.sync report|stats|stand|mirror|fake|set|ammo|round|hurt|directory' }
 end)
 
 -- The stand-in keeps the facing it was spawned with (its input's yaw did not turn it, 2026-12-01).

@@ -13,6 +13,9 @@
 #   server\vu-server.ps1 join [-RestartClient]                 start the VU client with vu://join/<guid>/<password>
 #   server\vu-server.ps1 join -Mod <folder>                    ...and the VR mod's together injector from <folder> first
 #   server\vu-server.ps1 invite                                the join link for invited VR players, into <instance>\invite.txt
+#   server\vu-server.ps1 directory [off]                       the VR directory's heartbeat on (docs/MULTIPLAYER.md), from
+#                                                   <instance>\Admin\bfvr-directory.txt (url=, join=open|invite, name=; the
+#                                                   token= is made there once); the directory itself: server\vr-directory.ps1
 #
 # join reads the server GUID from <instance>\server-guid.txt (the server log prints it: "Server GUID: ...").
 # VU uses the password in a vu://join link only when the link starts the client; a link handed to a client
@@ -22,7 +25,7 @@
 # The passwords setup generates go into Admin\Startup.txt in the instance folder (outside the repository).
 
 param(
-	[Parameter(Position = 0)][ValidateSet('setup', 'command', 'start', 'stop', 'status', 'bots', 'mod', 'rcon', 'join', 'invite')] [string]$Action = 'status',
+	[Parameter(Position = 0)][ValidateSet('setup', 'command', 'start', 'stop', 'status', 'bots', 'mod', 'rcon', 'join', 'invite', 'directory')] [string]$Action = 'status',
 	[Parameter(Position = 1, ValueFromRemainingArguments = $true)] [string[]]$Words,
 	[string]$InstancePath = (Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'Battlefield 3\Server'),
 	[string]$KeyPath,
@@ -336,6 +339,35 @@ switch ($Action) {
 	'rcon' {
 		if (-not $Words -or -not $Words.Count) { throw 'Usage: server\vu-server.ps1 rcon <command> [<argument> ...]' }
 		(Invoke-Rcon $Words (Get-RconPassword)) -join ' '
+	}
+	'directory' {
+		# The VR directory's heartbeat (docs/MULTIPLAYER.md): bfvr-sync told over RCON where to send it. The file is the host's, in the
+		# instance's Admin folder (never the repository); its token is made once here and never printed. A server listed "open" must
+		# run without vars.gamePassword (anyone with its GUID may join); "invite" keeps the password and needs the host's link.
+		if ($Words -and $Words[0] -eq 'off') { (Invoke-Rcon @('bfvr.sync', 'directory', 'off') (Get-RconPassword)) -join ' '; break }
+		$file = Join-Path $InstancePath 'Admin\bfvr-directory.txt'
+		if (-not (Test-Path -LiteralPath $file)) {
+			$text = "# The VR directory (docs/MULTIPLAYER.md): where this server says it is up. Never commit or share this file (the token).`r`n" +
+				"url=http://127.0.0.1:47300`r`njoin=invite`r`nname=BF3 VR`r`n"
+			[IO.File]::WriteAllText($file, $text, (New-Object Text.UTF8Encoding($false)))
+			Write-Host "Made $file (url=http://127.0.0.1:47300, join=invite, name=BF3 VR): change url= to the directory's address."
+		}
+		$settings = @{}
+		foreach ($line in [IO.File]::ReadAllLines($file)) { if ($line -match '^\s*(url|token|join|name)\s*=\s*(.*?)\s*$') { $settings[$matches[1]] = $matches[2] } }
+		if (-not $settings['token']) {
+			$bytes = New-Object byte[] 24
+			[Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+			$settings['token'] = ([BitConverter]::ToString($bytes) -replace '-', '').ToLowerInvariant()
+			[IO.File]::AppendAllText($file, "token=$($settings['token'])`r`n")
+			Write-Host "A token for this server made in $file (kept there; never printed)."
+		}
+		$guidFile = Join-Path $InstancePath 'server-guid.txt'
+		if (-not (Test-Path -LiteralPath $guidFile)) { throw "Missing ${guidFile} (start the server once and copy its GUID there)." }
+		$guid = ([IO.File]::ReadAllText($guidFile).Trim() -replace '-', '')
+		$join = if ($settings['join'] -eq 'open') { 'open' } else { 'invite' }
+		if ($join -eq 'open' -and (Get-StartupValue 'vars.gamePassword')) { throw "join=open, but $startup sets vars.gamePassword: remove it (an open server has none) or use join=invite." }
+		$name = @("$($settings['name'])" -split '\s+' | Where-Object { $_ })
+		(Invoke-Rcon (@('bfvr.sync', 'directory', $settings['url'], $guid, $settings['token'], $join) + $name) (Get-RconPassword)) -join ' '
 	}
 	'invite' {
 		# The join link for invited VR players (their "Join BF3 VR.bat" takes it), written to a file in the instance folder for the

@@ -45,15 +45,11 @@ What it never does: list or join public VU servers or official BF3 multiplayer, 
   each launcher reads the directory and shows the servers of hosts who invited this player. Needs a hosted directory (a
   service or a repository file) and decides who may see what: **an owner's decision** (below).
 
-## What the safety rules say today (the decision)
+## The safety rule (decided 2026-12-06)
 
-`docs/SAFETY.md` 2: "Our server is unlisted and passworded ... Never a public VU server, never official BF3 multiplayer, never
-someone else's server." So as written:
-
-- Hosting and friends joining **our** server: allowed. That is the "Hosted here" page plus the friends' package.
-- The owner joining **a friend's** server running bfvr-sync: not allowed yet. A server browser of the group's servers needs
-  this rule widened by the owner, for example: "a private, passworded VU server whose host runs bfvr-sync and invited you".
-  The DLL's guard would stay as it is (the server must be in `[together] servers`, which only an invite adds).
+The owner chose option B and widened `docs/SAFETY.md` rule 2: servers that run bfvr-sync, ours (this PC or a dedicated machine)
+and other hosts' that invited us or are in the VR directory; never official multiplayer, never a VU server without bfvr-sync.
+The architecture (dedicated server, directory, milestones) is [MULTIPLAYER.md](MULTIPLAYER.md).
 
 ## Testing with other VR players
 

@@ -14,7 +14,8 @@ and open work live in **this fork's GitHub issues** (DanInDev/Battlefield-3-VR-T
 - `README.md` the together package for players; `README-CAMPAIGN.md` and `CHANGELOG.md` the original campaign mod's.
 - `docs/research/` the engine and weapon notes (one file per gun or system); `CMakeLists.txt`'s comment above each test
   says what it checks.
-- `docs/SAFETY.md` is binding: the campaign and our own unlisted, passworded VU server only; nothing while Battlefield 6 /
+- `docs/SAFETY.md` is binding: the campaign and VU servers running bfvr-sync only (ours, or another host's that invited us
+  or listed it in our VR directory; widened by the owner 2026-12-06), never official multiplayer; nothing while Battlefield 6 /
   EasyAntiCheat runs; the server key, passwords and join link are never printed; no dumps, screenshots or logs committed.
 - **The original repository** (`upstream`, criminalvictory) is the campaign mod's home. Its code may be reused (MIT, and its
   maintainer welcomes it); this fork never writes to it: no push, issue, comment or pull request there unless the owner
