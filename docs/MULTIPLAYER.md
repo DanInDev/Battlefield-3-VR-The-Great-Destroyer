@@ -60,10 +60,17 @@ VU's NetEvents before anything is cut.
 
 ## Testing with others (the original maintainer included)
 
-- **Same build on both sides:** the together package (`tools/package-together.ps1`) from one commit; the mod, the client Lua and
-  the server print their versions, and a mismatch is said at join (to build: M1).
-- **A session report** from each player (no join link, no password; LAUNCHER.md) and the host's `bfvr.sync report` and
-  `stats`, filed under one session on an issue.
+- **Same build on both sides:** the together package (`tools/package-together.ps1`) from one commit. `bf3vr.log`'s first line
+  names the DLL's commit; the client Lua (downloaded from the server, so the server's version) tells the DLL `GET /mod/version/<v>`
+  every 30 s, and the log says "the server runs bfvr-sync 0.2.0; this mod is <commit>" on a change, loudly when the server's
+  mod is older than `kServerModNeeded` in `src/posebridge.cpp` (built 2026-12-06; not yet seen live). Raise `MOD_VERSION` in
+  both Lua parts and `mod.json` together, and `kServerModNeeded` when the DLL starts needing the new server side.
+- **A session report** from each player: `Make a report.bat` in the package (`together/session-report.ps1`, cleaning with the campaign report's `RepPrivate` plus the together rules) zips `bf3vr.log`, the
+  launcher logs and the settings into `reports\` beside it, with join links, server GUIDs (cut to 4 characters), passwords and
+  tokens, IP addresses (loopback kept) and the Windows user name taken out, and a last check that leaves a file out rather
+  than leak; `vrserver.txt` and VU's own logs never go in. The host adds `-Server <path>\server\vu-server.ps1`: `bfvr.sync
+  report`, `stats` and `directory` go into `about.txt`, cleaned the same way. Players send the zip themselves; filed under one
+  session on an issue. `tools\sessionreporttest.ps1` checks the cleaning on made-up logs.
 - **A checklist per session** in `docs/HEADSET-CHECKS.md` ("do X, the other player says Y"): see each other's head, hands,
   gun; fire at each other's drawn body (#9); reload by hand; a hit buzzes; a round ends; then 3-4 players against bots.
 - The original maintainer's repository stays read-only for us (CLAUDE.md): a session with them is arranged by the owner;

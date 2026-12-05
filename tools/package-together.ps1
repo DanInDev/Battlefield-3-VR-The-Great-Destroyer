@@ -17,6 +17,7 @@ Copy-Item ($binaries | ForEach-Object { Join-Path $root $_ }) $Out
 Get-ChildItem (Join-Path $root 'release\settings') -File | Where-Object { $_.Name -ne 'README.txt' } | Copy-Item -Destination $Out
 Get-ChildItem (Join-Path $root 'together') -File | Copy-Item -Destination $Out  # (together\gamesettings.txt over release's: #65)
 Copy-Item (Join-Path $root 'tools\gamesettings.ps1') $Out  # join.ps1 sets the game's graphics with it (#65)
+Copy-Item (Join-Path $root 'tools\report.ps1') (Join-Path $Out 'report-cleaner.ps1')  # session-report.ps1 cleans with its RepPrivate
 Copy-Item (Join-Path $root 'LICENSE') $Out
 if (Test-Path (Join-Path $root 'THIRD-PARTY-NOTICES.txt')) { Copy-Item (Join-Path $root 'THIRD-PARTY-NOTICES.txt') $Out }
 
