@@ -50,11 +50,24 @@ What a step needs decides when it can run:
 | Split `hands.cpp` (~11k lines) by part | every change there is slow to read; move engine-free pieces out with tests as was done for `grasp.h`, `steer.h`, `holster.h` | desk, one piece per branch |
 | A settings panel in VR (#26) | BF4-VR's `ui/settings_panel` + `common/setting_catalog`: every setting live, no ini editing in the headset | desk, bench |
 
-## 3b. The launcher and testing with other VR players
+## 3b. Multiplayer: the launcher, the directory, testing with other VR players
 
-[LAUNCHER.md](LAUNCHER.md): one window for the campaign and together (BF4-VR's launcher ported), our own server and invited
-servers, and the test steps with other players. First: the together session report and version check (desk). Joining a friend's
-server needs the owner to widen SAFETY.md rule 2 first.
+The owner's goal (2026-12-06, [MULTIPLAYER.md](MULTIPLAYER.md)): a dedicated server on its own machine, players joining from a
+browser; first milestone **M1, a squad of VR players against bots** (#70), the end goal 64 in VR. SAFETY.md rule 2 was widened
+for it the same day. [LAUNCHER.md](LAUNCHER.md) is the one-window launcher's plan (#69).
+
+| Done 2026-12-06 (vu/main 81d92b5) | Checked how |
+| --- | --- |
+| The VR directory `server/vr-directory.ps1` (TCP 47300), the server mod's heartbeat (`vu-server.ps1 directory`), `join.ps1 -Browse` | `tools\vrdirectorytest.ps1` on loopback; **the heartbeat from the real server not yet** |
+| The server mod's version in `bf3vr.log` (`/mod/version/`, `kServerModNeeded`) | builds; **not yet seen live** |
+| The session report (`Make a report.bat`, `together/session-report.ps1`) | `tools\sessionreporttest.ps1`: nothing private in the zip |
+| The gate runs both .ps1 tests | gate green |
+
+Next, in order: (1) **bench**: one run with the server up checks the heartbeat (`vu-server.ps1 directory`, `rcon bfvr.sync
+directory` says `ok`) and the version line (`log` shows "the server runs bfvr-sync 0.2.0"), together with the glance HUD's check
+(section 0). (2) **desk**: notes for the dedicated machine (what to copy, ports UDP 25200/7948 + TCP 47200/47300, the directory as
+a scheduled task), bots on the other team only (fun-bots settings) for M1. (3) **desk**: the launcher window (#69 phases 3-6).
+(4) **owner**: the squad session with the original maintainer (each sends a session report afterwards).
 
 ## 4. The rest of the queue
 
