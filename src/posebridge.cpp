@@ -10,6 +10,8 @@
 #include <cstring>
 #include <mutex>
 #include <string>
+
+#include "buildinfo.h"
 #include <thread>
 
 #include "input.h"
@@ -26,6 +28,8 @@ std::atomic<bool> g_roundOver{false};
 std::atomic<unsigned> g_magOuts{0}, g_magIns{0}, g_reloads{0};
 std::atomic<ULONGLONG> g_polledAt{0};
 // The gun in hand's counts as the client Lua last told them (GET /ammo/state/...): loaded, spare, magazine size; -1 none.
+// The oldest server mod this DLL works with (major, minor): 0.2 tells the grenades in /ammo/state and the directory's heartbeat.
+constexpr int kServerModNeeded[2] = {0, 2};
 std::atomic<int> g_srvLoaded{-1}, g_srvSpare{-1}, g_srvCapacity{-1};
 // The soldier's slots as the client Lua last told them (GET /gun/slots/...; issue #30).
 std::mutex g_slotsLock;
@@ -98,6 +102,27 @@ void Answer(SOCKET client) {
         }
         status = ok ? 200 : 400;
         body = ok ? "slots" : "bad";
+    } else if (std::strncmp(request, "GET /mod/version/", 17) == 0) {
+        // The server's bfvr-sync version, as its client Lua (downloaded from that server) tells it (docs/MULTIPLAYER.md: the same build on
+        // every side). Logged on a change, with this DLL's commit; one older than kServerModNeeded is said loudly: its pose line or paths
+        // may not match this DLL's.
+        char version[17] = {};
+        int n = 0;
+        for (const char* c = request + 17; *c && n < 16 && ((*c >= '0' && *c <= '9') || *c == '.'); ++c)
+            version[n++] = *c;
+        static std::mutex s_versionLock;
+        static std::string s_version;
+        std::lock_guard<std::mutex> hold(s_versionLock);
+        if (n > 0 && s_version != version) {
+            s_version = version;
+            int major = 0, minor = 0;
+            std::sscanf(version, "%d.%d", &major, &minor);
+            const bool old = major * 1000 + minor < kServerModNeeded[0] * 1000 + kServerModNeeded[1];
+            Log("Pose bridge: the server runs bfvr-sync %s; this mod is %s%s", version, BF3VR_BUILD_TEXT,
+                old ? " -- OLDER THAN THIS MOD NEEDS: ask the host to update the server's bfvr-sync (server\\vu-server.ps1 mod bfvr-sync)" : "");
+        }
+        status = n > 0 ? 200 : 400;
+        body = n > 0 ? "version" : "bad";
     } else if (std::strncmp(request, "GET /hit/", 9) == 0) {
         // A hit taken, as the client Lua's health watch saw it (its damage in whole points): a pulse in both hands.
         const int damage = std::atoi(request + 9);

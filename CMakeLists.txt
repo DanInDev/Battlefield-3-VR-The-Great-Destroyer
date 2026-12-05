@@ -119,7 +119,7 @@ add_custom_target(buildinfo
     VERBATIM)
 target_sources(bf3vr PRIVATE src/bf3vr.rc)
 target_include_directories(bf3vr PRIVATE ${BF3VR_GENERATED})
-set_source_files_properties(src/bf3vr.rc src/dllmain.cpp PROPERTIES OBJECT_DEPENDS ${BF3VR_GENERATED}/buildinfo.h)
+set_source_files_properties(src/bf3vr.rc src/dllmain.cpp src/posebridge.cpp PROPERTIES OBJECT_DEPENDS ${BF3VR_GENERATED}/buildinfo.h)
 add_dependencies(bf3vr buildinfo)
 
 # Diagnostic: OpenXR instance creation outside the game.

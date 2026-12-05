@@ -446,6 +446,18 @@ Events:Subscribe('Engine:Update', function(deltaTime)
 	end
 end)
 
+-- The server mod's version for the VR mod (docs/MULTIPLAYER.md: the same build on every side): told every 30 s, the DLL logs a change.
+local MOD_VERSION = '0.2.0' -- in step with mod.json and the server part's
+local versionDue = 0
+
+Events:Subscribe('Engine:Update', function(deltaTime)
+	versionDue = versionDue - deltaTime
+	if versionDue <= 0 then
+		versionDue = 30
+		Net:GetHTTPAsync((string.gsub(config.url, '/pose$', '/mod/version/' .. MOD_VERSION)), function(response) end)
+	end
+end)
+
 -- The soldier's slots for the VR mod (issue #30): which slot is in the hands and each of the ten slots' blueprint name, an empty one for an
 -- empty slot, told on 127.0.0.1 when any changes (GET /gun/slots/<current>/<name 0>|...|<name 9>, or /gun/slots/none with no soldier).
 -- The VR mod can't read them on a server (the campaign's way goes through its own server soldier); this client's soldier has them. Names

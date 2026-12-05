@@ -151,6 +151,18 @@ try {
 		}
 	}
 
+	# The PowerShell tests that need no game (each exits with its count of failures). The others (selftest, lifttest, weapontest ...) need
+	# BF3 running and are never run here.
+	if (-not $Only) {
+		Step 'PowerShell tests (the VR directory, the session report)' {
+			foreach ($name in 'vrdirectorytest', 'sessionreporttest') {
+				$log = Join-Path $out "gate-tests\$name.txt"
+				& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot "$name.ps1") *> $log
+				if ($LASTEXITCODE -ne 0) { "$name : exit $LASTEXITCODE, log build-gate\gate-tests\$name.txt" }
+			}
+		}
+	}
+
 	$result = if ($failed.Count) { 'fail' } else { 'pass' }
 	if ($Only) { "GATE (only $($Only -join ', '), not stamped): $($result.ToUpper())"; Exit-Gate $failed.Count }
 	New-Item -ItemType Directory -Force (Split-Path $stampPath) | Out-Null

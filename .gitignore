@@ -20,3 +20,6 @@ build-gate/
 .claude/gate.json
 .claude/settings.local.json
 .claude/worktrees/
+
+# together\session-report.ps1 run from the checkout writes here
+together/reports/
