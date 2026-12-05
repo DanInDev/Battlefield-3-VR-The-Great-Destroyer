@@ -105,7 +105,7 @@ void Update(const XrPosef& head) {
     if (!g_said) {
         g_said = true;
         Log("Together draw: on ([together] holsters 1): a grip pressed at the sling, the right hip, the left chest or a shoulder draws what the kit "
-            "carries there by its key (keys 1-4; the knife's not known yet)");
+            "carries there by its key (1-4, the knife 6)");
     }
     const unsigned long long now = GetTickCount64();
     g_updatedAt = now;
