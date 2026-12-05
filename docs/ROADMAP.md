@@ -61,6 +61,7 @@ for it the same day. [LAUNCHER.md](LAUNCHER.md) is the one-window launcher's pla
 | The VR directory `server/vr-directory.ps1` (TCP 47300), the server mod's heartbeat (`vu-server.ps1 directory`), `join.ps1 -Browse` | `tools\vrdirectorytest.ps1` on loopback; **the heartbeat from the real server not yet** |
 | The server mod's version in `bf3vr.log` (`/mod/version/`, `kServerModNeeded`) | builds; **not yet seen live** |
 | `server\host.ps1` (a session in one command) and `vu-server.ps1 squad` (players on US, fun-bots on RU only), the dedicated machine's setup in MULTIPLAYER.md (vu/main 9d01f9e) | `host.ps1 -Check`; **squad and host not yet run against the server** |
+| The pose relay by distance, no bots (`src/relayrules.h`, `rcon bfvr.sync relay`); the M1 session checklist (HEADSET-CHECKS rows 37-44) | `relayruletest` (the Lua's numbers checked); **not yet run on the server** |
 | The session report (`Make a report.bat`, `together/session-report.ps1`) | `tools\sessionreporttest.ps1`: nothing private in the zip |
 | The gate runs both .ps1 tests | gate green |
 

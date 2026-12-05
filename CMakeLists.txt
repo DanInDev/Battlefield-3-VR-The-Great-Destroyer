@@ -787,6 +787,10 @@ add_executable(posewiretest tools/posewiretest.cpp)
 # fewer names, a name too long cut, broken lines refused, the request line's end.
 add_executable(gunslotstest tools/gunslotstest.cpp)
 
+# The server's pose relay by distance (src/relayrules.h, docs/MULTIPLAYER.md "Scaling to 64"): no bots, every pose within 30 m, 10 a second to
+# 100 m, 3 past it; the bandwidth sums for the milestones; the server mod's Lua on the same numbers.
+add_executable(relayruletest tools/relayruletest.cpp)
+
 # The open-bolt guns alike on both sides (issue #37): the server mod's list by blueprint name (bfvr-sync's Server Lua, read from the project's
 # folder) and src/pickrules.h's kOpenBolts by the guns' table; the M240B closed on both.
 add_executable(openbolttest tools/openbolttest.cpp src/handpose.cpp)
