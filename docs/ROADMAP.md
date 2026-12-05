@@ -1,0 +1,64 @@
+# Roadmap: the next runs, in order
+
+Written 2026-12-05 after the second headset test, to replace HANDOVER.md's "Order of work" table (left as history). The issues
+hold the detail; this says the order and what each step needs, so a session can pick up the next one without re-reading
+everything. Update it when a step is done. How the code is laid out: [ARCHITECTURE.md](ARCHITECTURE.md).
+
+What a step needs decides when it can run:
+
+- **desk**: code, tests, docs; no game, no server, no focus. Runs any time, even while the owner plays (builds load the CPU
+  for a minute or two; the gate builds into `build-gate\`).
+- **bench**: our server and the VU client on this PC, the game window in front: only when the owner is away and has said
+  the PC's focus may be taken that time (CLAUDE.md "Tool pitfalls").
+- **headset**: the owner in the headset: collected as rows in `docs/HEADSET-CHECKS.md`.
+- **owner**: a decision only the owner makes.
+
+## 0. Waiting to land
+
+| What | Where | Needs |
+| --- | --- | --- |
+| The glance HUD: quicker wrist minimap, ammo card at the magazine with grenades, objectives at the brow | branch `vr/glance-huds` (c0c8849, gate green, pushed) | **bench**: `together-bench.ps1 install`, `start`, `set 'wristtest 2'` then `'wristtest 5'`, `shot`; log lines `Wrist: the ammo card ... drawn at the magazine` and `Wrist: the objectives (WxH ...) drawn`. Then merge into `vu/main`. Headset rows 32-34 |
+| Not merged | `vr/learner-feed` (6 commits, worktree `-32`), `research/server-grenade` (5, `-62`, #62), `vr/mp-actions` (1, `-41`, #41) | desk: rebase on `vu/main`, gate, merge or close |
+| Uncommitted | `bf3-vr-gd-41` (1 file: a log-line fix), `bf3-vr-gd-50` (3 files: #50) | desk: look, commit or drop |
+| Merged and clean (2026-12-05) | worktrees `-34 -35 -55 -59 -60 -61 -bh -n3 -night -night3` and `-50`'s branch | desk: `git worktree remove` each (check their `build\` holds nothing to keep first) |
+
+## 1. The owner's list from the 2026-12-04 headset test (first)
+
+| # | Issue | What | Needs | Lead |
+| --- | --- | --- | --- | --- |
+| 1 | #65 | The together launch never applies `gamesettings.txt` (AA post blurred the picture) | desk, then bench | `tools/gamesettings.ps1` and `tools/launch_vr.ps1` are the campaign's way; call the same from `together\join.ps1` and `start-test.ps1` before the client starts; test: the profile's `AntiAliasingPost` after a launch |
+| 2 | #67 | Letting go never drops the gun: it flies to the sling or holster | desk (rules + test), bench | `hands.cpp`'s pick-up flight run backwards to `bodyzones.h`'s sling place; BF4-VR `weapon/free_hands`, `weapon/magazine_flight`; same for BF4-VR (#171 there) |
+| 3 | #66 | The mirror: hands' turn and gun don't follow, the body jerks | desk (Lua), bench (`mirror me`) | the client Lua's posing (`server/mods/bfvr-sync/ext/Client/skeleton.lua`): the jerk looks like the game's hit/fire animation layered over our `SetLocalTransform`; check the update pass and whether the wrist turns (`leftTurn`, `cant`) reach the hand bones |
+| 4 | #35, #54 | Knife and grenade from the chest as in BF4-VR | bench | rules done (#56, #57, #60); the draw and the grenade in 3D are left (`gunhost` at a body place, #61) |
+| 5 | #68 | More HUD: kill confirmations first | desk (research), bench | **port BF4-VR's widget approach** (`re/notes/hud.md` there): find BF3's `UIWidgetEntity::isVisible` in `build\bf3_mem.exe` (REA), list the HUD's widget classes, then show or place each element on its own (kill confirmations, objectives) instead of cutting rectangles out of the HUD picture |
+| 6 | #17 | Holster hover buzz: stronger (owner: "tune up the buzz on hovering a holster") | desk | `holsters.txt buzz 2` is live in the test install; make it the default if the owner likes it |
+| 7 | #15 | Sharpness | headset | 72 Hz on the Quest (not 120), AA off (done by hand), `[window] size` 2900; then compare with BF4-VR |
+
+## 2. Measure what the glance HUD guessed
+
+- **The objectives' rectangle** (`wristdraw.h` kObjectivesRect): needs a Conquest or Rush map on our server (**owner**: the map
+  list changes), then **bench** `wristtest 5` → `hudgrab.bmp` and `browrect`. Better, after step 1.5: the objective widgets by class.
+- **The magazine's point** (`wristglance::Magazine` offset 12 cm ahead, 3 cm under the grip): from the gun's own magazine bone or
+  draw (`magposes.h` has each gun's magazine for the hands), per gun instead of one guess.
+
+## 3. Architecture work (makes everything after easier)
+
+| What | Why | Needs |
+| --- | --- | --- |
+| Glance panels as OpenXR quad layers | painted into the eyes they are resampled twice; BF4-VR's are sharp quad layers. `xr_runtime.cpp` already submits one quad (the theater); a swapchain per panel, its pose from `wristpanel` Quad | desk, then headset |
+| The HUD by widget (see 1.5) | rectangles are guesses per window shape; widgets are exact and per element | desk (REA), bench |
+| A recorded controller session for the bench (#25) | most bench checks stop where the controllers are needed; BF4-VR has the same gap | desk (research) |
+| Split `hands.cpp` (~11k lines) by part | every change there is slow to read; move engine-free pieces out with tests as was done for `grasp.h`, `steer.h`, `holster.h` | desk, one piece per branch |
+| A settings panel in VR (#26) | BF4-VR's `ui/settings_panel` + `common/setting_catalog`: every setting live, no ini editing in the headset | desk, bench |
+
+## 4. The rest of the queue
+
+`gh issue list -R DanInDev/Battlefield-3-VR-The-Great-Destroyer --label agent-ready`: #33 (Russian arms), #38 (shotguns),
+#39 (launchers), #41 (gadgets, knife, spotting from the controllers), #45 (sight rows), #50, #51 (learned guns held: the pistol
+glued to the face, seen 2026-12-04). `ready-for-check` issues wait for their headset rows. `/work-queue` runs them unattended.
+
+## Saving usage in a run
+
+- Build and run one test: `tools\make.bat <test>` then `build\<test>.exe`; the full gate only before a commit.
+- Read a header's first comment (`grep -m1 '^//' src/*.h`) instead of the file; ARCHITECTURE.md's table says which file.
+- Bench checks: one PowerShell call that installs, sets the weapon.txt line, waits and greps the log, rather than step by step.

@@ -83,6 +83,8 @@ VR mod (DLL, together mode)  --GET /pose (30/s), second line "ammo outs ins relo
 
 ## Order of work (as left)
 
+**Superseded 2026-12-05 by [ROADMAP.md](ROADMAP.md)** (the order now, and what each step needs); the table below is history.
+
 The owner, 2026-12-02: the headset session comes when the work can't move any further without it, not on a schedule and
 with no limit on checks. Until then:
 
