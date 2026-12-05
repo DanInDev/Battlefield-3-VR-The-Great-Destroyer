@@ -25,6 +25,8 @@ bodyzones::Zones g_zones;
 drawrules::Switcher g_switcher;
 bool g_held[2] = {};     // each hand's grip as a press (drawrules::GripHeld)
 bool g_claimed[2] = {};  // each hand's last press began at a place (ClaimsGrip)
+drawrules::HoverTick g_hover;  // a pulse as a hand comes into a place (the owner, 2026-12-04)
+bool g_hoverSaid = false;
 bool g_said = false;
 
 // The bench (weapon.txt "drawtest N", nobody in the headset): a made-up head and gun hand at place N, the grip pressed there once.
@@ -149,6 +151,21 @@ void Update(const XrPosef& head) {
     if (f.headValid && (f.handValid || (f.offHandValid && !f.offBusy)))
         g_zonesAt = GetTickCount64();
     // The grip claimed by a press at a place (BF4-VR holsters' claim): the use key's tap on its let-go skips it (hands.cpp). A press elsewhere frees it.
+    // A hand coming into a place feels it (drawrules HoverTick): the gun hand at every place, the off hand at the shoulders it may draw from.
+    static const unsigned long long since = now;  // (seconds from the first Update: a float of the PC's uptime loses its milliseconds)
+    const float seconds = static_cast<float>(now - since) / 1000.0f;
+    const int zone[2] = {r.offZone == bodyzones::Item::None ? -1 : static_cast<int>(r.offZone),
+                         r.zone == bodyzones::Item::None ? -1 : static_cast<int>(r.zone)};
+    for (int side = 0; side < 2; ++side) {
+        if (g_hover.Update(side, zone[side], seconds)) {
+            input::Buzz(side, drawrules::kHoverAmp, drawrules::kHoverSeconds);
+            if (!g_hoverSaid) {
+                g_hoverSaid = true;
+                Log("Together draw: the %s hand came into %s: a pulse (said once; each place it comes into pulses)", side ? "right" : "left",
+                    PlaceName(side ? r.zone : r.offZone));
+            }
+        }
+    }
     if (pressed[gun])
         g_claimed[gun] = r.zone != bodyzones::Item::None;
     if (pressed[off])
