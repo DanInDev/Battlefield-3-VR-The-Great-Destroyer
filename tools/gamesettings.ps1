@@ -53,3 +53,40 @@ function GsApply([string]$text, $list) {
     }
     return , @($text, $changes, $missing)
 }
+
+# The whole step for the together launches (together\join.ps1, server\vu-server.ps1 join -Mod; issue #65: the together launch never applied
+# gamesettings.txt, and the profile's post anti-aliasing blurred the headset's picture, 2026-12-04). launch_vr.ps1 keeps its own, with the
+# first start's prompts. $settings's values into the game's settings file ($profileFile, Documents\Battlefield 3\settings\PROF_SAVE_profile
+# when not given), the old file kept once beside it as .before-bf3vr. Nothing written with -Check, nor while Battlefield 3 or a VU client
+# is open: the game writes the file back as it closes. Returns the lines to say.
+function GsSetProfile([string]$settings, [string]$profileFile, [switch]$Check) {
+    $say = New-Object System.Collections.Generic.List[string]
+    if (-not $profileFile) { $profileFile = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'Battlefield 3\settings\PROF_SAVE_profile' }
+    $name = Split-Path -Leaf $settings
+    if (-not [IO.File]::Exists($settings)) { $say.Add("No $settings`: Battlefield 3's graphics left as they are."); return , $say }
+    if (-not [IO.File]::Exists($profileFile)) { $say.Add("Battlefield 3 has no settings file yet ($profileFile): its graphics left to the game (start it once to make one)."); return , $say }
+    $latin = [Text.Encoding]::GetEncoding(28591)  # one letter a byte: the file comes back byte for byte but the values set
+    $refused = $null
+    $wanted = GsRead $settings ([ref]$refused)
+    foreach ($r in $refused) { $say.Add("$name`: $r") }
+    $result = GsApply ($latin.GetString([IO.File]::ReadAllBytes($profileFile))) $wanted
+    if ($result[2].Count) { $say.Add(("Battlefield 3's settings file has no line for {0}: left to the game." -f (($result[2] | ForEach-Object { $_ -replace '^GstRender\.', '' }) -join ', '))) }
+    $changes = $result[1]
+    if (-not $changes.Count) { $say.Add("Battlefield 3's graphics already as $name says."); return , $say }
+    if ($Check) { $say.Add(("A real start sets {0} of Battlefield 3's graphics settings: {1}." -f $changes.Count, ($changes -join '; '))); return , $say }
+    $open = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {
+            $_.Name -eq 'bf3.exe' -or ($_.Name -eq 'vu.exe' -and $_.CommandLine -notmatch '(^|\s)-server(\s|$)|-crashserver') })
+    if ($open.Count) {
+        $say.Add(("Battlefield 3's graphics not set ({0} differ: {1}): the game is open and would write its own back as it closes." -f $changes.Count, ($changes -join '; ')))
+        return , $say
+    }
+    $backup = "$profileFile.before-bf3vr"
+    try {
+        if (-not [IO.File]::Exists($backup)) { Copy-Item -LiteralPath $profileFile -Destination $backup -ErrorAction Stop }
+        [IO.File]::WriteAllBytes($profileFile, $latin.GetBytes($result[0]))
+        $say.Add(("Battlefield 3's graphics set from {0} ({1} changed: {2}). The old settings file is kept as {3}." -f $name, $changes.Count, ($changes -join '; '), $backup))
+    } catch {
+        $say.Add(("Battlefield 3's settings file couldn't be changed ({0}): its graphics stay as they are." -f $_.Exception.Message))
+    }
+    return , $say
+}

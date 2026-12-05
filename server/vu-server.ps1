@@ -393,6 +393,13 @@ switch ($Action) {
 				$started = Start-Process -FilePath $injector -ArgumentList '--together' -WorkingDirectory $Mod -WindowStyle Minimized -PassThru
 				Write-Host "Together injector started (pid $($started.Id)); its log: $(Join-Path $Mod 'injector-together.log')"
 			}
+			# Battlefield 3's graphics from the gamesettings.txt beside the mod (#65: the together launch never set them; post AA blurred
+			# the headset), while no client is open (it was closed above): tools\gamesettings.ps1's GsSetProfile.
+			$gs = Join-Path $PSScriptRoot '..\tools\gamesettings.ps1'
+			if (Test-Path -LiteralPath $gs) {
+				. $gs
+				foreach ($l in (GsSetProfile (Join-Path $Mod 'gamesettings.txt'))) { Write-Host $l }
+			}
 		}
 		$process = Start-Process -FilePath $VuPath -ArgumentList "vu://join/$guid/$password" -WorkingDirectory (Split-Path $VuPath) -PassThru
 		Write-Host "VU client started (pid $($process.Id)) with a join link to $guid. Watch: server\vu-server.ps1 rcon admin.listPlayers all"
