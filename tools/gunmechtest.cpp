@@ -1,24 +1,33 @@
 // Every gun as the real one: the rules (src/gunmech.h; #72, #81), without a game.
 //   g1  hold-open: an M416 fired dry locks its bolt back on the last round; the trigger then does nothing (no click)
-//   g2  ride-forward: an AK-74M fired dry closes on an empty chamber; one dry click, then a dead trigger until racked
-//   g3  B per release kind: a button drops the magazine free (or into the hand on it); a paddle unlatches it, still seated; a gun that isn't
-//       drop-free (F2000) unlatches; a pull release (P90) and a belt or tube do nothing; with bOnPaddle off a paddle gun ignores B
-//   g4  the catch: a fresh magazine and the catch chamber a round (30 in the gun); the catch on an empty magazine rides home empty; no catch on
-//       an AK
+//   g2  ride-forward: an AK-74M fired dry closes on an empty chamber; a dry click, then a dead trigger; a short pull past the hammer's reset
+//       recocks it (a second click); a fresh magazine chambers nothing by itself, a rack does
+//   g3  B per release kind: a button drops the magazine free (or into the hand on it); an AK's paddle unlatches it, still seated; a G36's paddle
+//       drops it free; a gun that isn't drop-free (F2000) unlatches; a pull release (P90), a belt or a tube: nothing; with bOnPaddle off a paddle
+//       gun ignores B
+//   g3b an unlatched magazine is off the feed lips: an AK or F2000 after B fires only its chambered round, feeds nothing, and an AR's unlatched
+//       follower holds no bolt back
+//   g4  the catch: a fresh magazine and the catch chamber a round (30 in the gun); the catch on an empty magazine rides home empty; no catch on a
+//       gun without a hold-open even with its bolt held back; the SVD holds open, and only its handle sends the bolt home
 //   g5  the trigger sends a locked bolt home on a fed magazine (the owner's ask), and not with the option off or the magazine empty
 //   g6  tactical against empty: a reload with a round chambered keeps it (30+1)
 //   g7  the handle: short of the full stroke it rides home and feeds nothing; eased back it shows the chamber; past it a live round flies out and
-//       the next one feeds; a full rack on an empty magazine of a hold-open gun leaves the bolt locked back
-//   g8  the AK reload: the paddle or a thumb on it frees the magazine, a pull alone doesn't; a fresh magazine knocks a seated one out and seats
-//       next; an AR's seated magazine isn't knocked out
-//   g9  the pouch: magazines keep their own rounds (a half one stowed comes out half; the fullest is taken first); a dropped one is lost
+//       the next one feeds; a full rack on an empty magazine of a hold-open gun leaves the bolt locked back; a locked bolt slingshot from the
+//       full stroke goes home and feeds a fresh magazine
+//   g8  the AK reload: a thumb on the paddle frees the magazine, a pull alone doesn't; a fresh magazine knocks a seated one out and seats next; an
+//       AR's seated magazine isn't knocked out
+//   g9  the pouch: magazines keep their own rounds (a half one stowed comes out half; the fullest is taken first, wherever it is); a dropped one
+//       is lost
 //   g10 nothing reloads by itself: a gun fired dry and triggered on keeps an empty magazine and the pouch as it was
-//   g11 open bolt (M249): charged once, fires bursts with the bolt caught back; the box run dry slams the bolt home and it must be charged; the
-//       cover won't open with the bolt home (the option), the box comes off only with the cover up, a new belt must be laid before it fires
-//   g12 turn bolt (M40A5): lift, back (the case flies), forward (feeds), down; no shot with the bolt up or before it is worked; straight pull
-//       back and forward only
-//   g13 pump (870 MCS): a short stroke feeds nothing, a full one ejects and feeds; shells one at a time up to the tube's capacity
-//   g14 revolver (.44 Magnum): double action fires each live round and clicks on spent cases; open, empty, a speedloader, close
+//   g11 open bolt (M249): charged once, fires bursts with the bolt caught back; the box run dry slams the bolt home and it must be charged; a
+//       short pull doesn't cock it; the cover kept shut with the bolt home (the drill's option), the box comes off only with the cover up, a new
+//       belt must be laid before it fires
+//   g12 turn bolt (M40A5): lift (cocks), back (the case flies), forward (feeds), down; no shot with the bolt up or before it is worked; lifted and
+//       closed without cycling it falls on the spent case; straight pull back and forward only
+//   g13 pump (870 MCS): the action locked on a cocked gun until the release; a short stroke feeds nothing (the hammer then falls on the spent
+//       case); a full one ejects and feeds; shells one at a time up to the tube's capacity
+//   g14 revolver (.44 Magnum): double action, chamber by chamber: live rounds fire, spent cases and empty chambers click in their turn; open,
+//       empty, a partial speedloader, close: shot, shot, click, click, click, shot
 // The exit code is the failures.
 
 #include <algorithm>
@@ -39,15 +48,17 @@ void Check(bool ok, const char* id, const std::string& what) {
         ++g_failures;
 }
 
-Traits Ar() { return {Feed::kBox, Release::kButton, true, false, Cycle::kNone, 30, true}; }
-Traits Ak() { return {Feed::kRock, Release::kPaddle, false, false, Cycle::kNone, 30, true}; }
-Traits F2000() { return {Feed::kBox, Release::kButton, false, false, Cycle::kNone, 30, false}; }
-Traits P90() { return {Feed::kTop, Release::kPull, false, false, Cycle::kNone, 50, false}; }
-Traits M249() { return {Feed::kBelt, Release::kLever, false, true, Cycle::kNone, 200, true}; }
-Traits M40() { return {Feed::kBox, Release::kButton, false, false, Cycle::kBolt, 5, true}; }
-Traits StraightPull() { return {Feed::kBox, Release::kButton, false, false, Cycle::kStraightPull, 5, true}; }
-Traits Pump() { return {Feed::kTube, Release::kLever, false, false, Cycle::kPump, 7, true}; }
-Traits Magnum() { return {Feed::kCylinder, Release::kLever, false, false, Cycle::kDoubleAction, 6, true}; }
+Traits Ar() { return {Feed::kBox, Release::kButton, true, false, Cycle::kNone, 30, true, true}; }
+Traits Ak() { return {Feed::kRock, Release::kPaddle, false, false, Cycle::kNone, 30, false, true}; }
+Traits G36() { return {Feed::kBox, Release::kPaddle, true, false, Cycle::kNone, 30, true, true}; }
+Traits Svd() { return {Feed::kRock, Release::kPaddle, true, false, Cycle::kNone, 10, false, false}; }
+Traits F2000() { return {Feed::kBox, Release::kButton, false, false, Cycle::kNone, 30, false, true}; }
+Traits P90() { return {Feed::kTop, Release::kPull, false, false, Cycle::kNone, 50, false, true}; }
+Traits M249() { return {Feed::kBelt, Release::kLever, false, true, Cycle::kNone, 200, true, true}; }
+Traits M40() { return {Feed::kBox, Release::kPaddle, false, false, Cycle::kBolt, 5, true, true}; }
+Traits StraightPull() { return {Feed::kBox, Release::kButton, false, false, Cycle::kStraightPull, 5, true, true}; }
+Traits Pump() { return {Feed::kTube, Release::kLever, false, false, Cycle::kPump, 7, true, true}; }
+Traits Magnum() { return {Feed::kCylinder, Release::kLever, false, false, Cycle::kDoubleAction, 6, true, true}; }
 
 // Fires until the gun stops shooting; returns the shots.
 int FireDry(Gun& g) {
@@ -84,25 +95,24 @@ int main() {
     }
     // g2
     {
-        Gun g(Ak());
-        const int shots = FireDry(g);
-        const Event a = g.Trigger(), b = g.Trigger();
-        Check(shots == 31 && !g.state().boltLocked && a == Event::kNone && b == Event::kNone, "g2",
-              "AK-74M: 31 shots, the bolt home on an empty chamber (the last shot's trigger already clicked nothing more)");
-        // (FireDry stopped on the click: the first trigger after the last round.)
         Gun h(Ak());
         h.state().magRounds = 0;
-        const Event click = h.Trigger(), shot = h.Trigger(), dead = h.Trigger();  // the chambered round, then empty
-        Check(click == Event::kShot && shot == Event::kDryClick && dead == Event::kNone, "g2",
-              "one round left: the shot, one dry click, then a dead trigger");
-        h.state().magRounds = 0;
-        h.TakeFromPouch();  // (empty pouch: nothing)
+        const Event shot = h.Trigger(), click = h.Trigger(), dead = h.Trigger();
+        Check(shot == Event::kShot && click == Event::kDryClick && dead == Event::kNone && !h.state().boltLocked, "g2",
+              "AK-74M, one round left: the shot, the bolt home on an empty chamber, one dry click, then a dead trigger");
+        h.PullHandle(0.3), h.LetGoHandle();
+        const Event stillDead = h.Trigger();
+        h.PullHandle(0.5), h.LetGoHandle();
+        const Event recocked = h.Trigger();
+        Check(stillDead == Event::kNone && recocked == Event::kDryClick && h.Rounds() == 0, "g2",
+              "a pull to 30 % doesn't reach the hammer's reset; to 50 % recocks it: a second dry click, nothing fed");
         h.state().pouch = {30};
-        h.PressB(false), h.PressPaddle(), h.GrabMagazine(true), h.LetGo(false), h.TakeFromPouch(), h.Insert();
+        h.PressB(false), h.GrabMagazine(true), h.LetGo(false), h.TakeFromPouch(), h.Insert();
+        const bool nothingChambered = h.state().chamber == Chamber::kEmpty && h.Rounds() == 30;
         const Event still = h.Trigger();
         const Event racked = Rack(h);
-        Check(still == Event::kNone && racked == Event::kChambered && h.Trigger() == Event::kShot, "g2",
-              "a fresh magazine alone doesn't wake the trigger; a rack chambers and it fires");
+        Check(nothingChambered && still == Event::kNone && racked == Event::kChambered && h.Trigger() == Event::kShot, "g2",
+              "a fresh magazine chambers nothing by itself (30 in the gun, the chamber empty), the trigger stays dead; a rack chambers, it fires");
     }
     // g3
     {
@@ -116,7 +126,9 @@ int main() {
         Gun paddle(Ak());
         const Event unlatched = paddle.PressB(false);
         Check(unlatched == Event::kMagazineUnlatched && paddle.state().magIn && !paddle.state().latched, "g3",
-              "paddle: B unlatches, the magazine stays in the well");
+              "AK paddle: B unlatches, the magazine stays in the well");
+        Gun g36(G36());
+        Check(g36.PressB(false) == Event::kMagazineDropped && !g36.state().magIn, "g3", "G36 paddle: the magazine drops free");
         Gun f2000(F2000());
         Check(f2000.PressB(false) == Event::kMagazineUnlatched && f2000.state().magIn && f2000.GrabMagazine(false) == Event::kMagazineOut, "g3",
               "F2000 (not drop-free): B unlatches, the hand pulls it out");
@@ -129,6 +141,30 @@ int main() {
         Gun strict(Ak(), real);
         Check(strict.PressB(false) == Event::kNone && strict.state().latched && strict.PressPaddle() == Event::kMagazineUnlatched, "g3",
               "bOnPaddle off: B leaves an AK latched, the support thumb on the paddle frees it");
+    }
+    // g3b
+    {
+        Gun ak(Ak());
+        ak.PressB(false);
+        const int shots = FireDry(ak);
+        Gun f(F2000());
+        f.PressB(false);
+        const int fShots = FireDry(f);
+        Check(shots == 1 && ak.state().magRounds == 30 && ak.state().chamber == Chamber::kEmpty && fShots == 1 && f.state().magRounds == 30, "g3b",
+              "AK and F2000 after B: the chambered round fires, the unlatched magazine (30) feeds nothing");
+        Gun ar(Ar(), [] {
+            Options o;
+            o.dropKeepsRounds = false;
+            return o;
+        }());
+        ar.state().magRounds = 0;
+        ar.state().latched = false;  // (as if half out)
+        ar.Trigger();
+        Check(!ar.state().boltLocked, "g3b", "an AR's unlatched empty magazine: its follower holds no bolt back");
+        Gun rack(Ak());
+        rack.PressB(false);
+        Rack(rack);
+        Check(rack.state().chamber == Chamber::kEmpty && rack.state().magRounds == 30, "g3b", "a rack on an unlatched magazine feeds nothing");
     }
     // g4
     {
@@ -145,8 +181,18 @@ int main() {
         Check(empty == Event::kRodeHomeEmpty && !e.state().boltLocked && e.Trigger() == Event::kDryClick, "g4",
               "the catch on the empty magazine: the bolt rides home empty, the trigger clicks");
         Gun ak(Ak());
-        FireDry(ak);
-        Check(ak.PressCatch() == Event::kNone, "g4", "an AK has no catch");
+        ak.state().boltLocked = true;  // (held back by hand, say: an AK still has no catch to press)
+        ak.state().chamber = Chamber::kEmpty;
+        Check(ak.PressCatch() == Event::kNone && ak.state().boltLocked, "g4", "a gun without a hold-open has no catch, even with its bolt back");
+        Gun svd(Svd());
+        svd.state().pouch = {10};
+        const int svdShots = FireDry(svd);
+        const bool svdLocked = svd.state().boltLocked;
+        svd.PressPaddle(), svd.GrabMagazine(true), svd.LetGo(false), svd.TakeFromPouch(), svd.Insert();
+        const Event svdCatch = svd.PressCatch(), svdTrigger = svd.Trigger();
+        const Event svdHandle = Rack(svd);
+        Check(svdShots == 11 && svdLocked && svdCatch == Event::kNone && svdTrigger == Event::kNone && svdHandle == Event::kChambered, "g4",
+              "SVD: held open on the empty magazine; no catch and no trigger release, the handle sends it home and feeds");
     }
     // g5
     {
@@ -185,8 +231,7 @@ int main() {
         const int before = g.Rounds();
         const Event shown = g.PullHandle(0.3);
         const Event early = g.LetGoHandle();
-        Check(shown == Event::kChamberShown && early == Event::kHandleRodeHome && g.Rounds() == before &&
-                  g.state().chamber == Chamber::kLive,
+        Check(shown == Event::kChamberShown && early == Event::kHandleRodeHome && g.Rounds() == before && g.state().chamber == Chamber::kLive,
               "g7", "eased back 30 %: the chamber shows; let go short of the stroke: home, nothing fed, nothing lost");
         Gun h(Ar());
         h.PullHandle(0.6);
@@ -202,6 +247,16 @@ int main() {
         e.state().chamber = Chamber::kEmpty;
         const Event locked = Rack(e);
         Check(locked == Event::kBoltLocked && e.state().boltLocked, "g7", "a rack on an empty magazine: the follower holds the bolt back");
+        Gun s(Ar());
+        s.state().pouch = {30};
+        FireDry(s);
+        s.PressB(false), s.TakeFromPouch(), s.Insert();
+        s.PullHandle(0.5);
+        const Event half = s.LetGoHandle();
+        const bool stillLocked = s.state().boltLocked;
+        const Event sling = Rack(s);
+        Check(half == Event::kHandleRodeHome && stillLocked && sling == Event::kChambered && s.Rounds() == 30 && !s.state().boltLocked, "g7",
+              "a locked bolt: a half pull leaves it locked; slingshot from the full stroke, it goes home and feeds (30)");
     }
     // g8
     {
@@ -226,21 +281,18 @@ int main() {
     // g9
     {
         Gun g(Ar());
-        g.state().pouch = {30, 30};
-        for (int i = 0; i < 15; ++i)
-            g.Trigger();
+        g.state().pouch = {12, 30, 20};
+        g.state().magRounds = 15;
         g.PressB(true);
         const int half = g.state().heldRounds;
         g.LetGo(true);
         g.TakeFromPouch();
         const int first = g.state().heldRounds;
         g.Insert();
-        g.PressB(true), g.LetGo(true);  // the full one back
-        g.TakeFromPouch(), g.LetGo(true);
         std::vector<int> pouch = g.state().pouch;
         std::sort(pouch.begin(), pouch.end());
-        Check(half == 15 && first == 30 && pouch.size() == 3 && pouch[0] == 15 && pouch[1] == 30 && pouch[2] == 30, "g9",
-              "the 15-round magazine stowed stays 15; the fullest is taken first; the pouch holds 15, 30, 30");
+        Check(half == 15 && first == 30 && pouch == std::vector<int>({12, 15, 20}), "g9",
+              "pouch 12, 30, 20: the 30 taken first (the middle one), the 15-round magazine stowed stays 15 (12, 15, 20 left)");
         Gun d(Ar());
         d.state().pouch = {30};
         d.TakeFromPouch();
@@ -263,13 +315,17 @@ int main() {
         g.state().cocked = false;  // as found: the bolt home
         const Event nothing = g.Trigger();
         const Event blocked = g.OpenCover();
+        g.PullHandle(0.7), g.LetGoHandle();
+        const bool shortCocked = g.state().cocked;
         const Event cocked = Rack(g);
         int shots = 0;
         for (int i = 0; i < 10; ++i)
             shots += g.Trigger() == Event::kShot;
-        Check(nothing == Event::kNone && blocked == Event::kCoverBlocked && cocked == Event::kBoltCocked && shots == 10 && g.state().cocked &&
-                  g.state().chamber == Chamber::kEmpty,
-              "g11", "M249: dead with the bolt home, the cover won't open; charged once, 10 shots with the bolt caught back, nothing in the chamber");
+        Check(nothing == Event::kNone && blocked == Event::kCoverBlocked && !shortCocked && cocked == Event::kBoltCocked && shots == 10 &&
+                  g.state().cocked && g.state().chamber == Chamber::kEmpty,
+              "g11",
+              "M249: dead with the bolt home, the cover kept shut; a 70 % pull doesn't catch the sear; charged once, 10 shots with the bolt "
+              "caught back, nothing in the chamber");
         g.state().magRounds = 1;
         const Event last = g.Trigger(), slam = g.Trigger();
         Check(last == Event::kShot && slam == Event::kRodeHomeEmpty && !g.state().cocked && g.Trigger() == Event::kNone, "g11",
@@ -308,6 +364,10 @@ int main() {
         Check(first == Event::kShot && again == Event::kNone && pullDown == Event::kNone && upShot == Event::kNone && caseOut == Event::kCaseEjected &&
                   fed == Event::kChambered && early == Event::kNone && down == Event::kBoltClosed && second == Event::kShot,
               "g12", "M40A5: a shot, a dead trigger; the bolt won't come back unlifted; lift, back (the case flies), forward (feeds), down, fires");
+        g.LiftBolt();
+        g.TurnBoltDown();
+        Check(g.Trigger() == Event::kDryClick && g.state().chamber == Chamber::kSpent, "g12",
+              "lifted (cocked) and closed without cycling: the striker falls on the spent case, a click");
         Gun s(StraightPull());
         s.Trigger();
         const Event sOut = s.PullHandle(1.0);
@@ -317,17 +377,26 @@ int main() {
     }
     // g13
     {
+        Gun lockedPump(Pump());
+        const Event refused = lockedPump.PullHandle(1.0);
+        const Event released = lockedPump.PressActionRelease();
+        const Event live = lockedPump.PullHandle(1.0);
+        lockedPump.LetGoHandle();
+        Check(refused == Event::kNone && released == Event::kActionReleased && live == Event::kRoundEjected && lockedPump.state().actionLocked &&
+                  lockedPump.Rounds() == 7,
+              "g13", "870 cocked and unfired: the action is locked; the release frees it, a pump throws the live round out, the action locks again");
         Gun g(Pump());
         g.state().loose = 3;
         g.Trigger();
         g.PullHandle(0.7);
         const Event shortStroke = g.LetGoHandle();
-        const Event stillDead = g.Trigger();
+        const Event onCase = g.Trigger();
         const Event caseOut = g.PullHandle(1.0);
         const Event fed = g.LetGoHandle();
-        Check(shortStroke == Event::kHandleRodeHome && stillDead == Event::kNone && caseOut == Event::kCaseEjected && fed == Event::kChambered &&
+        Check(shortStroke == Event::kHandleRodeHome && onCase == Event::kDryClick && caseOut == Event::kCaseEjected && fed == Event::kChambered &&
                   g.state().magRounds == 6,
-              "g13", "870: a short stroke feeds nothing, the trigger stays dead; a full one throws the case and feeds (6 in the tube)");
+              "g13",
+              "a short stroke feeds nothing (the cocked hammer falls on the spent case: a click); a full one throws the case and feeds (6 in the tube)");
         g.TakeFromPouch();
         const Event loaded = g.Insert();
         g.TakeFromPouch();
@@ -347,14 +416,22 @@ int main() {
         g.TakeFromPouch();
         const Event noRoom = g.Insert();
         g.LetGo(true);
-        const Event emptied = g.EmptyCylinder();
-        g.TakeFromPouch();
-        const Event loaded = g.Insert();
-        const Event closedFire = g.Trigger();
-        g.CloseCylinder();
-        Check(shots == 6 && click == Event::kDryClick && noRoom == Event::kNone && emptied == Event::kCylinderEmptied && loaded == Event::kMagazineIn &&
-                  closedFire == Event::kNone && g.Trigger() == Event::kShot && g.state().magRounds == 5,
-              "g14", ".44 Magnum: 6 shots, a click on spent cases; no room until emptied; a speedloader; no shot open; closed it fires (5 left)");
+        Check(shots == 6 && click == Event::kDryClick && noRoom == Event::kNone && g.Trigger() == Event::kNone, "g14",
+              ".44 Magnum: 6 shots, a click on a spent case; open: no room among the cases, no shot");
+        Gun h(Magnum());
+        h.state().loose = 3;
+        h.Trigger();  // chamber 0 fired
+        h.OpenCylinder();
+        h.EmptyCylinder();  // the five live rounds go too (dropKeepsRounds off)
+        h.TakeFromPouch();  // a speedloader with 3
+        const Event loaded = h.Insert();  // into chambers 0, 1, 2
+        h.CloseCylinder();
+        std::string order;
+        for (int i = 0; i < 6; ++i)
+            order += h.Trigger() == Event::kShot ? 'S' : 'c';
+        Check(loaded == Event::kMagazineIn && order == "SScccS", "g14",
+              "one fired, emptied, three loaded into the first chambers: in turn " + order + " (expected SScccS: chambers 1, 2, then 3-5 empty, "
+              "then 0)");
     }
     std::printf("%s (%d failed)\n", g_failures ? "FAILED" : "ALL PASS", g_failures);
     return g_failures;
