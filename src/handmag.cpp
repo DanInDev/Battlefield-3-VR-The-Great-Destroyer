@@ -105,6 +105,13 @@ float g_gloveBlend = 0.0f, g_gloveInGun[12] = {};
 // A box with a way (BoxWay), just come free: where it was on its way then (on the gun), and that it eases from there into the hand with the glove.
 float g_wayFrom[12] = {};
 bool g_wayEasing = false;
+// The seated one taken by its floorplate (Gun::seatedHold): pinched until it's out, then the fingers eased from the pinch onto the carry (1 the pinch's),
+// the table between them drawn here.
+constexpr int kPinchBones = 23;
+constexpr float kPinchHandover = 0.15f;  // s
+bool g_pinch = false;
+float g_pinchShare = 0.0f;
+float g_pinchTable[kPinchBones][12] = {};
 float g_wayAt = 0.0f;       // how far along its way off the box is, on the gun
 float g_wayMove[3] = {};    // the hand's move from where it took it, last frame
 // A wide box (Gun::wide) taken away from the game's own place on it: held where the hand took it, as the hand was then (the seated box in the glove, as
@@ -553,14 +560,35 @@ const float* LeverHoldFor(const Gun& gun, int side, bool under, float* mirrored,
     const bool fromBelow = under && gun.leverUnderHold;
     const float* table = fromBelow ? gun.leverUnderHold : gun.leverHold;
     *fingers = fromBelow ? gun.leverUnderFingers : gun.leverFingers;
-    if (side != 1)
-        return table;
-    if (OffMiddle(gun.lever[0])) {  // (the right on a lever off the gun's middle: a fist with its real wrist)
+    if (side == 1 && OffMiddle(gun.lever[0])) {  // (the right on a lever off the gun's middle: a fist with its real wrist)
         *fingers = nullptr;
         return nullptr;
     }
+    // (magfit fits it on the gun's frame, as the magazine's hold: a raked well's module works on the well's frame, so turned onto it as HoldFor's. The
+    // mirror is about x, which the turn keeps, so either order.)
+    if (gun.wellTurn != 0.0f) {
+        float turned[12];
+        WellPose(gun, table, turned);
+        if (side == 1)
+            MirrorHold(turned, 0.0f, mirrored);
+        else
+            std::memcpy(mirrored, turned, sizeof(turned));
+        return mirrored;
+    }
+    if (side != 1)
+        return table;
     MirrorHold(table, 0.0f, mirrored);
     return mirrored;
+}
+
+// The pinch on the seated one's floorplate (Gun::seatedHold) as HoldFor's hold: turned onto a raked well's frame, the right's mirrored about the part's middle.
+void SeatedHoldFor(const Gun& gun, float* hold, int side) {
+    float left[12];
+    WellPose(gun, gun.seatedHold, left);
+    if (side == 1)
+        MirrorHold(left, PartMiddle(gun), hold);
+    else
+        std::memcpy(hold, left, sizeof(left));
 }
 
 void HoldFor(const Gun& gun, float* hold, int side) {
@@ -720,7 +748,7 @@ Result Update(const Frame& f) {
     // Where this side's fitted hold has the hand on the seated magazine or box (its grab: the right's mirrored about the part's own middle).
     const float ownGrab[3] = {side == 1 ? 2.0f * PartMiddle(gun) - gun.grab[0] : gun.grab[0], gun.grab[1], gun.grab[2]};
     if (g_state == State::kNone)  // (a wide box held where the hand took it: from a take of it on the gun, below, until it's let go of or home)
-        g_takeOwn = false;
+        g_takeOwn = false, g_pinch = false;  // (and the pinch on a floorplate: only from a take of it on the gun)
     else if (g_takeOwn)
         std::memcpy(hold, g_takeHold, sizeof(hold));
     // A handle in its notch: it stays back, turned up, until it's knocked down. The hand coming down on it (its middle near the handle as it lies in the notch, moving down on the gun), or a
@@ -922,6 +950,9 @@ Result Update(const Frame& f) {
                 InvertRigid(gloveInGun, g_takeHold);
                 std::memcpy(hold, g_takeHold, sizeof(hold));
             }
+            // A pistol's, by its floorplate: pinched until its top's out of the well (Gun::seatedHold).
+            g_pinch = gun.seatedHold && gun.seatedFingers && !g_takeOwn;
+            g_pinchShare = g_pinch ? 1.0f : 0.0f;
             r.grabbed = true;
             r.spentSqueeze = true;
         } else if (f.shoulder) {
@@ -1105,7 +1136,11 @@ Result Update(const Frame& f) {
         g_gloveBlend = std::min(g_gloveBlend + 0.35f, 1.0f);
         // (The lever's place drawn back and swung out with it, a handle that swings.)
         const float c = std::cos(r.leverSwing), s = std::sin(r.leverSwing), px = gun.leverPivot[0], pz = gun.leverPivot[1];
-        const float back[12] = {c, 0, s, px - (c * px + s * pz), 0, 1, 0, 0, -s, 0, c, pz - (-s * px + c * pz) - g_leverPull};
+        float back[12] = {c, 0, s, px - (c * px + s * pz), 0, 1, 0, 0, -s, 0, c, pz - (-s * px + c * pz) - g_leverPull};
+        if (gun.wellTurn != 0.0f) {  // (a pistol's slide, drawn back along the frame's z as skin.cpp's PullLever draws it: on the well's frame (0, sin, cos))
+            back[7] = -g_leverPull * std::sin(gun.wellTurn);
+            back[11] = pz - (-s * px + c * pz) - g_leverPull * std::cos(gun.wellTurn);
+        }
         float mirroredLever[12];
         const float (*leverFingers)[12] = nullptr;
         if (const float* table = LeverHoldFor(gun, side, g_leverUnder, mirroredLever, &leverFingers)) {
@@ -1223,7 +1258,13 @@ Result Update(const Frame& f) {
                 r.mag = true;
                 r.hideSeated = true;
                 r.holding = true;
-                InvertRigid(hold, inverse);
+                // (By its floorplate: the pinch drawn on it, going down with it.)
+                float pinch[12];
+                if (g_pinch) {
+                    SeatedHoldFor(gun, pinch, side);
+                    r.leverFingers = gun.seatedFingers;
+                }
+                InvertRigid(g_pinch ? pinch : hold, inverse);
                 Compose(rock, inverse, g_gloveInGun);
                 g_gloveBlend = std::min(g_gloveBlend + 0.35f, 1.0f);
                 Compose(f.gunPose, g_gloveInGun, r.glove);
@@ -1238,12 +1279,33 @@ Result Update(const Frame& f) {
         ForgetFront();
         g_gripCount = 0;
         r.pulledOut = true;
+        if (g_pinch && !gun.way) {  // (by its floorplate: eased from where its top came out into the carry, as a box off its way)
+            const float out[12] = {1, 0, 0, 0, 0, 1, 0, gun.mouth, 0, 0, 1, 0};
+            std::memcpy(g_wayFrom, out, sizeof(g_wayFrom));
+            g_wayEasing = true;
+        }
         if (gun.belt)
             g_beltLaid = false;  // its belt's gone with it
         easeFromHere();
     }
 
     ++g_heldFrames;
+    // Out by its floorplate: the fingers eased from the pinch onto the carry.
+    if (g_pinch) {
+        g_pinchShare = std::max(g_pinchShare - dt / kPinchHandover, 0.0f);
+        if (g_pinchShare <= 0.0f || !f.gun->fingers) {
+            g_pinch = false;
+        } else {
+            for (int b = 0; b < kPinchBones; ++b) {
+                const float* a = f.gun->fingers[b];
+                const float* c = f.gun->seatedFingers[b];
+                BlendTurn(a, c, g_pinchShare, g_pinchTable[b]);
+                for (int i = 0; i < 3; ++i)
+                    g_pinchTable[b][i * 4 + 3] = a[i * 4 + 3] + (c[i * 4 + 3] - a[i * 4 + 3]) * g_pinchShare;
+            }
+            r.leverFingers = g_pinchTable;
+        }
+    }
     float held[12], inGun[12], top[3], front[3];
     Compose(f.glove, hold, held);
     Compose(gunInverse, held, inGun);
@@ -1350,8 +1412,9 @@ Result Update(const Frame& f) {
         r.gloveBlend = 1.0f;
     }
     // A box just come off its way: eased from where it came free into the hand, as the glove eases off it (about where the hand has it: the game's own
-    // place, or where the hand took a wide box), not jumped to the real hand, which may be a little off the way.
-    if (gun.way && g_wayEasing) {
+    // place, or where the hand took a wide box), not jumped to the real hand, which may be a little off the way. A pistol's magazine drawn out by its
+    // floorplate alike, from where its top came out of the well into the carry.
+    if (g_wayEasing) {
         if (g_gloveBlend > 0.0f && f.gunTracked) {
             float from[12], eased[12], a[3], b[3], turned[3];
             const float* about = g_takeOwn ? g_grabAt : ownGrab;
@@ -1474,6 +1537,8 @@ void Clear() {
     g_gloveBlend = 0.0f;
     g_wayEasing = false;
     g_takeOwn = false;
+    g_pinch = false;
+    g_pinchShare = 0.0f;
     g_lostFor = 0.0f;
     g_leverPull = 0.0f;
     g_leverSpring = -1.0f;

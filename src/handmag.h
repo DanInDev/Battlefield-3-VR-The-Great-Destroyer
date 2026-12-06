@@ -164,6 +164,11 @@ struct Gun {
     // A slide held open on its stop with the gun run dry (a pistol's: boltCatch): the lever drawn this far back while dry, as the game shows it. 0: none
     // (the rifles: their bolt isn't the lever).
     float leverLock = 0.0f;
+    // A magazine taken seated by its floorplate (a pistol's: the grip round all of it but the floorplate, the M1911's 1.4 cm): the hand drawn so (from the
+    // frame to the bind space, as hold; on a raked well's frame turned as hold is) with these fingers while the magazine slides down the well, then, its
+    // top out, eased over kPinchHandover onto the carry (hold and fingers) as the magazine eases into the hand. Null: the carry from the take on.
+    const float* seatedHold = nullptr;
+    const float (*seatedFingers)[12] = nullptr;
 };
 
 // The well's frame from the frame (both 3x4 rows: rotation | translation, into the view's space): the frame turned wellTurn about its x.

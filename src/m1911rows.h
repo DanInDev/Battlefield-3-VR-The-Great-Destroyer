@@ -51,6 +51,10 @@ inline constexpr float kWellTurn = 0.27870f;  // radians
 // 0.0647. The grip's bottom over the well at y -0.0663: 1.4 cm of it (its floorplate) out of the grip, so its top leaves the well 12.1 cm down.
 inline constexpr float kMagTop[3] = {0.0f, 0.0548f, 0.0528f}, kMagHook[3] = {0.0f, 0.0548f, 0.0647f};
 inline constexpr float kMagMiddle[3] = {0.0f, -0.0129f, 0.0531f};
+// Where the hand is taken as on the seated magazine (handmag.h grab: its middle within 9 cm of this): not the magazine's middle, 5.4 cm up inside the
+// grip, but under the grip's bottom, between the carry's hand (its middle at y -0.094 z 0.069 here) and the floorplate pinch's (x 0.060, y -0.147,
+// z 0.013: the palm well under the grip), 3.5 and 8.1 cm from it; on the gun's middle, the right's hold mirrored about it.
+inline constexpr float kMagTake[3] = {0.0f, -0.100f, 0.040f};
 inline constexpr float kMagMouth = -0.1211f;
 // The magazine button on the frame's left behind the trigger guard (the frame's grip panel's edge at x 0.0155, its middle at y -0.005 z 0.040 on the
 // frame); the slide stop's lever on the frame's left above the trigger (x 0.0144, y 0.030, z 0.080 on the frame: the raised strip the mesh has there),
@@ -67,12 +71,15 @@ inline constexpr float kMagBoxMin[3] = {-0.0071f, -0.2275f, 0.0759f}, kMagBoxMax
 inline constexpr unsigned kRoundsCount = 468, kRoundsStart = 9912;
 inline constexpr int kDepthMag = 0, kDepthRound = 5;
 // Its magazine by hand: a button (B drops it free, as the M16's; the hand can draw it straight down the well too), nothing knocks it out (its well is
-// deep and straight); the slide is the lever, racked from its rear; the slide stop is the bolt catch, the slide held open on it while dry. The hand
-// fitted round its magazine (magposes/m1911.h: the game's own empty reload's hold, its lower half in the fist, the thumb along its back).
-inline constexpr handmag::Gun kMag{.top = {kMagTop[0], kMagTop[1], kMagTop[2]}, .grab = {kMagMiddle[0], kMagMiddle[1], kMagMiddle[2]},
+// deep and straight); the slide is the lever, racked from its rear; the slide stop is the bolt catch, the slide held open on it while dry. The hands
+// fitted on it (magposes/m1911.h): round its magazine G2, the index up its front (the user's carry on the train M9), and on its slide S1, overhand on
+// the rear serrations, the fingers over its right side (the M9's too); and its seated magazine, all but its floorplate inside the grip, pinched by
+// that between the thumb and the index until it's out, then eased into the carry.
+inline constexpr handmag::Gun kMag{.top = {kMagTop[0], kMagTop[1], kMagTop[2]}, .grab = {kMagTake[0], kMagTake[1], kMagTake[2]},
                                    .paddle = {kMagButton[0], kMagButton[1], kMagButton[2]}, .hook = {kMagHook[0], kMagHook[1], kMagHook[2]}, .mouth = kMagMouth,
                                    .lever = {kSlideRear[0], kSlideRear[1], kSlideRear[2]}, .leverTravel = kSlideTravel, .rockIn = 0.0f, .handOffset = {0.0f, 0.0f, 0.0f},
-                                   .hold = magposes::kM1911Hold, .fingers = magposes::kM1911Fingers, .button = true, .noKnock = true, .boltCatch = true, .release = {kSlideStop[0], kSlideStop[1], kSlideStop[2]},
-                                   .wellTurn = kWellTurn, .leverLock = kSlideLock};
+                                   .hold = magposes::kM1911Hold, .fingers = magposes::kM1911Fingers, .button = true, .noKnock = true,
+                                   .leverHold = magposes::kM1911SlideHold, .leverFingers = magposes::kM1911SlideFingers, .boltCatch = true, .release = {kSlideStop[0], kSlideStop[1], kSlideStop[2]},
+                                   .wellTurn = kWellTurn, .leverLock = kSlideLock, .seatedHold = magposes::kM1911PinchHold, .seatedFingers = magposes::kM1911PinchFingers};
 
 }  // namespace m1911rows
