@@ -24,8 +24,9 @@ from the labels, the branches and the run report.
 1. Label the issues to work on `agent-ready` (`priority:high` goes first). Each needs a **Monitor check**: a command and
    what it must show, without the headset. The issue templates ask for it. An issue without one is skipped.
 2. Close Battlefield 6 and any EasyAntiCheat game. Close BF3 and VU too, or leave them and accept that the run will not
-   touch them (it then takes only issues that need no game: those labelled `no-game`). Say at the start if the bench
-   may not take the focus (you're playing): the run then takes only `no-game` issues and leaves `bench` ones for later.
+   touch them (it then takes only issues that need no game: those labelled `no-game`). The bench takes the focus
+   whenever it runs (no owner guard since 2026-12-06): say at the start if it may not (you're playing), and the run takes
+   only `no-game` issues, leaving `bench` ones for later.
 3. Start a session **in this folder** (`bf3-vr-gd`, so `.claude/` and its hooks load) in **auto** permission mode and type
    `/work-queue` (optionally with issue numbers). Keep the PC awake (Claude desktop: keep-awake setting).
 
@@ -86,7 +87,6 @@ after the build for a quick look (not stamped).
 | No fetch or merge of upstream, no package or release | `pre-command.ps1` | During a run |
 | The server's setup, invite, bots and mod list stay as they are (bfvr-sync may be installed) | `pre-command.ps1` | During a run |
 | A turn cannot end with the gate red or stale | `tools/agent/stop-check.ps1` | During a run |
-| No click or focus change within 20-30 s of the owner's input | `tools\together-bench.ps1` itself | Always |
 
 "During a run" means between `tools\agent\run.ps1 start` and `stop` (the mark is `.claude\run-active.json`, not
 committed). Outside a run the hooks stay out of the way.

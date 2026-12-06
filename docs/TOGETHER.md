@@ -146,7 +146,7 @@ and the game's rumble out.
 
 ```powershell
 tools\together-bench.ps1 install                 # this build into the test install (%LOCALAPPDATA%\bf3vr-together)
-tools\together-bench.ps1 start                   # server, client with the mod, soldier, deploy (waits for the owner away 30 s)
+tools\together-bench.ps1 start                   # server, client with the mod, soldier, deploy
 tools\together-bench.ps1 click 0.30 0.51         # a click at fractions of the client window (menus; several pairs: one after another)
 tools\together-bench.ps1 wheel 0.30 0.51 -3      # the mouse wheel there: a menu's list scrolled 3 notches down
 tools\together-bench.ps1 key 2 4 1               # the game's keys in the client window: the sidearm, gadget 2, the rifle again (#44)
@@ -159,7 +159,7 @@ tools\together-bench.ps1 status                  # client, player, gun and pouch
 
 `set` writes a line into the mod's live `weapon.txt` (its 180-odd test commands are listed in `src/skin.cpp` near "standin 1");
 `depth` does the same for `depth3d.txt`. `burst` saves frames in a row, but only from the headset's frame loop: it needs SteamVR
-with the headset connected (lying idle is enough). Clicks and a new client window wait until the owner has been away 30 s.
+with the headset connected (lying idle is enough). The bench clicks and takes the focus whenever it's run (no owner guard since 2026-12-06: the owner stops it if it's in the way).
 
 The menus' buttons as fractions of the 16:9 window (CUSTOMIZE, each kit's LOADOUT and ACCESSORIES, every list's arrows, the kit
 icons) are in `docs/research/mp-loadouts.md`. `rcon admin.killPlayer <me>` brings the deploy screen back for the next kit. On

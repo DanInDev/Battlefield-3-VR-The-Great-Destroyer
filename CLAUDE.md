@@ -100,9 +100,10 @@ opened in this folder.
   and gadget that has a feature in reality gets it, to the same bar (gate, monitor check, verifier, headset row): the
   checklist is #71 and its sub-issues.
 - **Working on its own, the night included** (the owner, 2026-12-06): when the owner is away or asleep, Claude keeps going:
-  desk work (code, test programs, research, docs) any time; bench work once the owner has allowed the focus
-  (see "Bench clicks" and the focus pitfalls). An "owner idle 0 s" reading is no reason to stop or wait: the owner may be
-  watching something on another monitor (2026-12-06). The bench script's own guard still refuses when it does; headset rows collected for the next session. A long unattended stretch runs
+  desk work (code, test programs, research, docs) and bench work any time. The bench has no owner guard any more (the owner,
+  2026-12-06: "Remove the guard - as said you are welcome to run it yourself if it is bothersome I will stop it"): it clicks,
+  presses keys and takes the focus whenever it's run, and the owner stops it if it's in the way. An "owner idle 0 s" reading is
+  no reason to stop or wait. Headset rows collected for the next session. A long unattended stretch runs
   under `docs/UNATTENDED.md` (`/work-queue`). It never waits on the owner while other work can move, and every stop leaves
   its state in the issue (what was done, the raw check, what is next).
 - **Claude is the main worker on this repository** (the owner, 2026-12-06): one branch per task, from `vu/main`; it decides
@@ -158,8 +159,8 @@ read and carried along, and a fifth on subagents, most of that on repeat verifie
 - **gh picks the original repository** when no default is set (the `upstream` remote): `gh issue list` showed criminalvictory's
   issues (2026-12-01). The default is set to this fork now; `tools\check-env.ps1` says if it is lost.
 - **Bench clicks:** positions are fractions of the client window, measured per window shape (16:9 menus: the soldier card
-  338/1296, 390/759; DEPLOY 1336/1920, 771/1080). The click guard counts the bench's own last click as input: wait ~25 s
-  after a deploy before the next unchained click.
+  338/1296, 390/759; DEPLOY 1336/1920, 771/1080). (The owner guard that made clicks wait ~25 s is
+  gone, 2026-12-06.)
 - **Focus tests:** don't open Notepad (Windows 11 restored the owner's own tabs, one unsaved); use another window of our own.
 - `givegun`-style tools from BF4-VR don't exist here; the live file is `weapon.txt`.
 - 2026-12-02: after the checkout moved (`hobby\bf3-vr-gd` to `hobby\bf3-vr\bf3-vr-gd`) `build.bat` failed ("CMakeCache.txt directory
@@ -180,13 +181,10 @@ read and carried along, and a fifth on subagents, most of that on repeat verifie
   in its own `powershell -File`.
 - 2026-12-02: "Could not bring the client to the front" from `together-bench.ps1 start`/`pick`: another program held the
   foreground (the owner's own game) and Windows refuses `SetForegroundWindow` from a background process. "Owner idle" counts
-  only mouse and keyboard, so a gamepad player reads as away. Don't force the focus over the owner's program: the VU client's
-  soldier pick needs a click, so bench checks wait (the client closed meanwhile so it doesn't load the GPU). Asked, the owner allowed taking the focus for that one run (2026-12-02): ask again each time.
+  only mouse and keyboard, so a gamepad player reads as away. The bench
+  takes the focus without asking now (the owner, 2026-12-06); if Windows still refuses it, the owner's program is in front: say so.
 - `small` is a Windows macro (`#define small char`, rpcndr.h through d3d11.h): a variable named `small` gave "type 'char' unexpected" (#59,
   2026-12-02). Like `near`/`far`, don't use it as a name in anything that may include windows.h or d3d11.h.
-- 2026-12-03 (#41): the mod's own keys on the bench (a `mpkeys`/`drawtest` line's Tab, Q, F, 6) are input to Windows, so the bench's owner
-  guard reads them as the owner for 30 s ("Refused: the owner used the mouse or keyboard 4 s ago"). Check `status`'s idle time against the
-  log's last `Input:` line before thinking the owner is back; wait the 30 s out after a mod key.
 - The bench's `shot` is too slow for anything under a second (a knife swing): `burstnow` saves nothing with no session. Grab the screen
   in a loop from one PowerShell process instead (the window's rectangle from the log's `Window: fitted ... WxH at (X, Y)`, DPI-aware).
 - 2026-12-06: the bench client runs at ~7 fps (the stream view and HUD cost ~150 ms a frame), so `key`'s 80 ms press fell between frames:
