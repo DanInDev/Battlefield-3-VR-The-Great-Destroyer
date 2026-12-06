@@ -134,6 +134,8 @@ read and carried along, and a fifth on subagents, most of that on repeat verifie
   log read; build, gate and commit). Cut log reads down: `Select-String ... | Select-Object -Last N`, lines trimmed.
 - **One verifier per issue.** After a REJECT, fix it and send the same verifier the fix (SendMessage: the commit range and
   its numbered problems) to re-check only those points. A fresh verifier only when the fix reaches beyond the rejected points.
+  The verifier runs on Sonnet (its frontmatter, a trial from 2026-12-06): if it misses something a review later finds, note it
+  on the issue and in this list, and put it back on the session's model.
 - **Subagents for breadth only.** A survey agent gets a narrow question and answers with the conclusion, not file dumps;
   anything a few Grep/Read calls settle is done inline.
 - **Connectors:** the owner turned off the ones this work never uses (mail, Drive, meetings, Microsoft docs, 2026-12-06).
