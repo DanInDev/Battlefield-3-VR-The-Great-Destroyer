@@ -820,6 +820,10 @@ add_executable(gadgetrulestest tools/gadgetrulestest.cpp)
 # lever stepped and stopping at its ends, the AUG's two-stage trigger, the shots per pull, safe only as an option.
 add_executable(firecontroltest tools/firecontroltest.cpp)
 
+# Sidearm triggers (src/pistolrules.h; #87, #79): single action, DA/SA, striker and revolver break points on the analogue trigger, the reset,
+# the M9's decocker, the G18 on auto, the 93R's folding grip, the M1911's grip safety as an option.
+add_executable(pistolrulestest tools/pistolrulestest.cpp)
+
 # The launcher's Settings page without a window (src/launcher/settingsfile.h; docs/LAUNCHER.md "Settings"): bf3vr.ini read as Windows reads it and
 # edited in place (one line changed, every comment kept, a missing key or section added), the player's input checked against each setting's range,
 # the steps, the shown values, and the catalog against src/config.cpp's reads and the shipped release/settings/bf3vr.ini.
