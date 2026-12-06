@@ -126,7 +126,7 @@ function Invoke-Wheel([double]$FX, [double]$FY, [int]$Notches) {
 	Set-BenchStamp
 }
 
-# One of the game's keys pressed in the client window (issue #44: the sidearm, the gadgets, from the monitor): down 80 ms, up, by its scan
+# One of the game's keys pressed in the client window (issue #44: the sidearm, the gadgets, from the monitor): down 400 ms, up, by its scan
 # code alone (KEYEVENTF_SCANCODE: the key code is ignored), as the game reads its keyboard. Only the keys the bench needs, BF3's defaults: the
 # slots 1-9, E use, F knife, G grenade, Q spot, R reload, Tab the scoreboard, Space jump. Nothing that leaves the game (Escape, Alt, the
 # Windows key) and no letter that opens the chat (J, K) or types elsewhere.
@@ -145,7 +145,7 @@ function Invoke-Key([string]$Key) {
 	[void][Bench]::SetForegroundWindow($h); Start-Sleep -Milliseconds 300
 	if ([Bench]::GetForegroundWindow() -ne $h) { throw 'Could not bring the client to the front.' }
 	$scan = [byte]([Bench]::MapVirtualKey([uint32]$vk, 0))
-	[Bench]::keybd_event([byte]$vk, $scan, 0x8, [UIntPtr]::Zero); Start-Sleep -Milliseconds 80
+	[Bench]::keybd_event([byte]$vk, $scan, 0x8, [UIntPtr]::Zero); Start-Sleep -Milliseconds 400  # (80 ms was under a frame at the bench's 7 fps: 2 never drew the pistol, 2026-12-06)
 	[Bench]::keybd_event([byte]$vk, $scan, 0xA, [UIntPtr]::Zero)
 	Set-BenchStamp
 }

@@ -5037,6 +5037,8 @@ void SetTapInsert(bool on) {
 }
 
 void MagazineTap(bool fromScript) {
+    // The button that asked, for the log's words: B with the left X as the game's menu (together mode, x_menu), X otherwise.
+    const char* button = togetherpolicy::Current() == togetherpolicy::Mode::kTogether && config::Get().togetherXMenu ? "B" : "X";
     // Free hands: nobody holds the rifle (on the ground, or flying into a hand): no magazine out or in, nor the game's reload (F16, the
     // pouch's reach; X's own press stops before it gets here). Put away at its place (holsters) the same, in words of its own.
     if (!hands::HoldsGun()) {
@@ -5054,19 +5056,19 @@ void MagazineTap(bool fromScript) {
         // One with a button drops it, as the M416's.
         if (const handmag::Gun* gun = skin::HeldMagGun(); gun && gun->button) {
             if (skin::MagazineOut())
-                Log("Input: X with the magazine out: take one at the belly");
+                Log("Input: %s with the magazine out: take one at the belly", button);
             else if (skin::EjectMagazine()) {
                 ammo::Eject();
                 hands::PlayGunsOwn("mag_out", "mag_out");
             }
             return;
         }
-        Log("Input: X: this gun has no magazine button: take it out by hand, or knock it out with a fresh one");
+        Log("Input: %s: this gun has no magazine button: take it out by hand, or knock it out with a fresh one", button);
         return;
     }
     // A tube shotgun with its shells by hand: nothing to drop. (A tap sent R before: the game's own reload, with its hidden round still in.)
     if (hands::TubeInHand()) {
-        Log("Input: X: the shotgun has no magazine: its shells from the belly, up the loading port; held, the game's own reload");
+        Log("Input: %s: the shotgun has no magazine: its shells from the belly, up the loading port; held, the game's own reload", button);
         return;
     }
     if (!skin::RifleInHand()) {
@@ -5088,8 +5090,8 @@ void MagazineTap(bool fromScript) {
     }
     if (skin::MagazineOut()) {
         if (!fromScript && !g_tapInsert.load(std::memory_order_relaxed)) {
-            Log("Input: X with the magazine out: take one at the belly (pouch.txt xinsert 1 brings "
-                "the tap back)");
+            Log("Input: %s with the magazine out: take one at the belly (pouch.txt xinsert 1 brings "
+                "the tap back)", button);
             return;
         }
         ammo::Insert();
