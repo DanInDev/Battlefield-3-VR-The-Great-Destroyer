@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cmath>
+
 namespace handmag {
 
 // The guns with no magazine button: a paddle behind the well (the AK family, the SVD, the SKS, the G3, the SG553, the AS Val...; the user,
@@ -153,7 +155,61 @@ struct Gun {
     // lever from under it has it.
     bool wide = false;
     float grabTo = 0.0f;
+    // A raked well (a pistol's grip: the M1911's, 16 degrees, its magazine's top forward of its bottom): this many radians about the frame's x from the
+    // frame to the well's own frame, whose y is the well's line. Every place above (top, grab, paddle, hook, lever, release, back) is then on the well's
+    // frame, and the module works on it as on any straight well: hands.cpp gives it the gun's pose turned so (WellPose) and turns what it gives back
+    // (FrameFromWell, RockOnFrame, OnFrame). The lever is drawn along the well's z, this much off the frame's: a pull straight back reaches its travel
+    // cos(wellTurn) as far (0.96 on the M1911). 0: the frame's y, every gun before it, bit for bit.
+    float wellTurn = 0.0f;
+    // A slide held open on its stop with the gun run dry (a pistol's: boltCatch): the lever drawn this far back while dry, as the game shows it. 0: none
+    // (the rifles: their bolt isn't the lever).
+    float leverLock = 0.0f;
 };
+
+// The well's frame from the frame (both 3x4 rows: rotation | translation, into the view's space): the frame turned wellTurn about its x.
+inline void WellPose(const Gun& gun, const float* framePose, float* out) {
+    for (int i = 0; i < 12; ++i)
+        out[i] = framePose[i];
+    if (gun.wellTurn == 0.0f)
+        return;
+    const float c = std::cos(gun.wellTurn), s = std::sin(gun.wellTurn);
+    for (int r = 0; r < 3; ++r) {  // columns y and z turned: y' = c y + s z, z' = -s y + c z
+        const float y = framePose[r * 4 + 1], z = framePose[r * 4 + 2];
+        out[r * 4 + 1] = c * y + s * z;
+        out[r * 4 + 2] = -s * y + c * z;
+    }
+}
+// Back: where the frame would be for this pose of the well's frame (a magazine's pose with it seated).
+inline void FrameFromWell(const Gun& gun, const float* wellPose, float* out) {
+    Gun back = gun;
+    back.wellTurn = -gun.wellTurn;
+    WellPose(back, wellPose, out);
+}
+// A point on the well's frame onto the frame.
+inline void OnFrame(const Gun& gun, const float* inWell, float* out) {
+    const float c = std::cos(gun.wellTurn), s = std::sin(gun.wellTurn);
+    out[0] = inWell[0];
+    out[1] = gun.wellTurn == 0.0f ? inWell[1] : c * inWell[1] - s * inWell[2];
+    out[2] = gun.wellTurn == 0.0f ? inWell[2] : s * inWell[1] + c * inWell[2];
+}
+// A move of the magazine from its seat on the well's frame (Result::oldRock) as the same move on the frame: turn * rock * turn back.
+inline void RockOnFrame(const Gun& gun, const float* rock, float* out) {
+    for (int i = 0; i < 12; ++i)
+        out[i] = rock[i];
+    if (gun.wellTurn == 0.0f)
+        return;
+    const float c = std::cos(gun.wellTurn), s = std::sin(gun.wellTurn);
+    const float t[9] = {1, 0, 0, 0, c, -s, 0, s, c};  // the well's axes on the frame (columns)
+    float a[12];
+    for (int r = 0; r < 3; ++r)  // t * rock
+        for (int k = 0; k < 4; ++k)
+            a[r * 4 + k] = t[r * 3] * rock[k] + t[r * 3 + 1] * rock[4 + k] + t[r * 3 + 2] * rock[8 + k];
+    for (int r = 0; r < 3; ++r)  // ... * t transposed (the translation column stays)
+        for (int k = 0; k < 3; ++k)
+            out[r * 4 + k] = a[r * 4] * t[k * 3] + a[r * 4 + 1] * t[k * 3 + 1] + a[r * 4 + 2] * t[k * 3 + 2];
+    for (int r = 0; r < 3; ++r)
+        out[r * 4 + 3] = a[r * 4 + 3];
+}
 
 struct Frame {
     float dt = 0.0f;

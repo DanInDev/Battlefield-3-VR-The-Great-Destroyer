@@ -10,6 +10,7 @@
 //   6  the depth pass's bones on its frame bone the colour pass's (the same bones in the same order)
 //   7  the game's palms at rest on it in its recording, within 2 mm of the row's, all through it
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdarg>
 #include <cstdint>
@@ -151,7 +152,7 @@ float Distance3(const float* a, const float* b) {
 void Tables() {
     const std::string skin = ReadText("src\\skin.cpp");
     const bool row = skin.find("{m1911rows::kBody, m1911rows::kFrameBone, m1911rows::kUp,") != std::string::npos &&
-                     skin.find("nullptr, m1911rows::kDepth, m1911rows::kSpreadRow, m1911rows::kShape, m1911rows::kBodyStart}") != std::string::npos;
+                     skin.find("&kM1911Bones, m1911rows::kDepth, m1911rows::kSpreadRow, m1911rows::kShape, m1911rows::kBodyStart}") != std::string::npos;
     const bool spread = skin.find("std::size(kGuns) == m1911rows::kSpreadRow + 1") != std::string::npos &&
                         skin.find("kGuns[m1911rows::kSpreadRow].speed == m1911rows::kSpeed") != std::string::npos;
     Report("1", "skin.cpp: its held-gun row is m1911rows', its spread row the table's last at its speed", !skin.empty() && row && spread,
@@ -321,6 +322,106 @@ void Palms(const std::string& dir) {
     Report("7", "the game's palms on it all through its recording within 2 mm of the row's", most < 0.002f, "%d samples, most apart %.2f mm", n, most * 1000.0);
 }
 
+// 8: its magazine and slide by hand (m1911rows.h kMag, handmag's raked well): the turn there and back, its places against the dump.
+void ByHand(const std::string& dir) {
+    const handmag::Gun& g = m1911rows::kMag;
+    // The well's frame from a frame somewhere, and back: the same frame; its y the seat's line; the slide stop back on the frame where the mesh has it.
+    const float frame[12] = {0.36f, -0.48f, 0.80f, 1.0f, 0.80f, 0.60f, 0.0f, 2.0f, -0.48f, 0.64f, 0.60f, 3.0f};
+    float well[12], back[12], stop[3], ident[12] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0}, wellAxes[12], rock[12];
+    handmag::WellPose(g, frame, well);
+    handmag::FrameFromWell(g, well, back);
+    float most = 0.0f;
+    for (int i = 0; i < 12; ++i)
+        most = std::max(most, std::fabs(back[i] - frame[i]));
+    handmag::WellPose(g, ident, wellAxes);
+    handmag::OnFrame(g, g.release, stop);
+    const float stopOnFrame[3] = {0.0144f, 0.030f, 0.080f};
+    handmag::RockOnFrame(g, ident, rock);
+    float rockOff = 0.0f;
+    for (int i = 0; i < 12; ++i)
+        rockOff = std::max(rockOff, std::fabs(rock[i] - ident[i]));
+    const float rake = std::atan2(wellAxes[9], wellAxes[5]) * 57.29578f;
+    Report("8", "the well's frame and back: the same frame; its y the magazine's line, 16 degrees forward at the top; the slide stop back where the mesh has it",
+           most < 1e-6f && std::fabs(rake - m1911rows::kMagRake) < 0.05f && Distance3(stop, stopOnFrame) < 0.0005f && rockOff < 1e-6f,
+           "back %.2g apart, the line %.2f degrees, the stop %.2f mm off, a still magazine still (%.2g)", most, rake, Distance3(stop, stopOnFrame) * 1000.0, rockOff);
+    // A straight well (every other gun): untouched.
+    handmag::Gun straight;
+    float same[12];
+    handmag::WellPose(straight, frame, same);
+    Report("8", "a straight well's frame is the frame itself, bit for bit", std::memcmp(same, frame, sizeof(same)) == 0, "%s", "compared");
+    const std::string skin = ReadText("src\\skin.cpp");
+    Report("8", "skin.cpp: its row has its magazine by hand (kM1911Bones on m1911rows::kMag, its slide the lever)",
+           skin.find("&kM1911Bones, m1911rows::kDepth") != std::string::npos && skin.find(".gun = &m1911rows::kMag") != std::string::npos &&
+               skin.find(".lever = m1911rows::kSlideBone") != std::string::npos,
+           "%s", "read");
+    Report("8", "a button, nothing to knock it out, the slide stop a catch the slide locks on short of its travel",
+           g.button && g.noKnock && g.boltCatch && g.leverLock > 0.0f && g.leverLock < g.leverTravel && g.mouth < 0.0f, "lock %.1f of %.1f mm, the mouth %.1f cm",
+           g.leverLock * 1000.0, g.leverTravel * 1000.0, g.mouth * 100.0);
+
+    // Against the dump: the seat's turn, the magazine on the well's frame, its own vertices' box.
+    const std::string name = dir + "\\mesh_9828_0_";
+    const auto vb = ReadAll(name + "vb0.bin"), ib = ReadAll(name + "ib.bin");
+    const auto bones = Bones(name + "bones.bin");
+    if (vb.empty() || ib.size() < m1911rows::kBody * 2u || bones.size() < 5) {
+        Skip("8", "no live dump (build\\m1911live\\mesh_9828_0_*): the magazine's places unchecked");
+        return;
+    }
+    const M34 seat = Relative(bones[m1911rows::kFrameBone], bones[m1911rows::kMagBone]);
+    const float turn = std::atan2(seat.m[9], seat.m[5]);
+    std::vector<bool> used(vb.size() / 48, false);
+    for (unsigned i = 0; i < m1911rows::kBody; ++i) {
+        uint16_t v;
+        std::memcpy(&v, &ib[(m1911rows::kBodyStart + i) * 2], 2);
+        if (v < used.size())
+            used[v] = true;
+    }
+    float lo[3] = {1, 1, 1}, hi[3] = {-1, -1, -1}, rawLo[3] = {1, 1, 1}, rawHi[3] = {-1, -1, -1}, gripBottom = 1.0f;
+    const float c = std::cos(m1911rows::kWellTurn), sn = std::sin(m1911rows::kWellTurn);
+    std::vector<std::array<float, 3>> mag, grip;
+    for (size_t v = 0; v < used.size(); ++v) {
+        if (!used[v])
+            continue;
+        const uint8_t* at = &vb[v * 48];
+        uint16_t h[3];
+        std::memcpy(h, at, 6);
+        const float p[3] = {Half(h[0]), Half(h[1]), Half(h[2])};
+        int best = 0;
+        for (int k = 1; k < 4; ++k)
+            if (at[12 + k] > at[12 + best])
+                best = k;
+        const int bone = at[8 + best];
+        if (bone != m1911rows::kMagBone && bone != m1911rows::kFrameBone)
+            continue;
+        float world[3], f[3];
+        Apply(bones[bone], p, world);
+        Into(bones[m1911rows::kFrameBone], world, f);
+        const std::array<float, 3> w = {f[0], c * f[1] + sn * f[2], -sn * f[1] + c * f[2]};
+        if (bone == m1911rows::kMagBone) {
+            mag.push_back(w);
+            for (int k = 0; k < 3; ++k)
+                lo[k] = std::min(lo[k], w[k]), hi[k] = std::max(hi[k], w[k]), rawLo[k] = std::min(rawLo[k], p[k]), rawHi[k] = std::max(rawHi[k], p[k]);
+        } else {
+            grip.push_back(w);
+        }
+    }
+    for (const auto& w : grip)
+        if (std::fabs(w[0]) < 0.006f && w[2] > lo[2] - 0.002f && w[2] < hi[2] + 0.002f)
+            gripBottom = std::min(gripBottom, w[1]);
+    float topLo = 1.0f, topHi = -1.0f;
+    for (const auto& w : mag)
+        if (w[1] > hi[1] - 0.005f)
+            topLo = std::min(topLo, w[2]), topHi = std::max(topHi, w[2]);
+    const float top[3] = {0.0f, hi[1], 0.5f * (topLo + topHi)}, hook[3] = {0.0f, hi[1], topHi}, middle[3] = {0.0f, 0.5f * (lo[1] + hi[1]), 0.5f * (lo[2] + hi[2])};
+    const float mouth = gripBottom - hi[1];
+    Report("8", "the well's turn the seat's", std::fabs(turn - m1911rows::kWellTurn) < 0.0005f, "%.5f, the row %.5f", turn, m1911rows::kWellTurn);
+    Report("8", "the magazine's top, front corner and middle on the well's frame, and where its top leaves the grip, as the row has them",
+           Distance3(top, g.top) < 0.0005f && Distance3(hook, g.hook) < 0.0005f && Distance3(middle, g.grab) < 0.0005f && std::fabs(mouth - g.mouth) < 0.0005f,
+           "top %.2f, front %.2f, middle %.2f mm off; the mouth %.4f (the row %.4f)", Distance3(top, g.top) * 1000.0, Distance3(hook, g.hook) * 1000.0,
+           Distance3(middle, g.grab) * 1000.0, mouth, g.mouth);
+    Report("8", "its own vertices' box as kM1911Bones has it", Distance3(rawLo, m1911rows::kMagBoxMin) < 0.0003f && Distance3(rawHi, m1911rows::kMagBoxMax) < 0.0003f,
+           "%zu vertices, %.2f and %.2f mm off", mag.size(), Distance3(rawLo, m1911rows::kMagBoxMin) * 1000.0, Distance3(rawHi, m1911rows::kMagBoxMax) * 1000.0);
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -328,6 +429,7 @@ int main(int argc, char** argv) {
     Tables();
     Dumps(dir);
     Palms(dir);
+    ByHand(dir);
     std::printf("%d of %d checks failed, %d skipped\n", g_failed, g_counted, g_skipped);
     return g_failed;
 }
