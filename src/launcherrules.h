@@ -25,8 +25,10 @@ constexpr double kLinedUp = 0.94;    // cos 20 degrees: the item's axis along th
 // `gap`: the item's mating end to the load point (m); `cosAxis`: the cosine between the item's axis and the launcher's.
 inline bool Mates(double gap, double cosAxis) { return gap >= 0 && gap <= kMateReach && cosAxis >= kLinedUp; }
 
-enum class Kind { kRpg7, kSmaw, kStinger, kIgla, kJavelin, kM320, kM26 };
+enum class Kind { kRpg7, kSmaw, kStinger, kIgla, kJavelin, kM320, kM26, kUnknown };
 inline Kind KindOf(std::string_view name) {
+    if (name == "SMAW")
+        return Kind::kSmaw;
     if (name == "RPG-7V2")
         return Kind::kRpg7;
     if (name == "FIM-92 Stinger")
@@ -39,7 +41,7 @@ inline Kind KindOf(std::string_view name) {
         return Kind::kM320;
     if (name == "M26 MASS")
         return Kind::kM26;
-    return Kind::kSmaw;  // "SMAW"
+    return Kind::kUnknown;  // (a typo or a launcher not here, the AT4: no launcher's rules by accident)
 }
 
 // ---- RPG-7V2 ----
@@ -155,6 +157,8 @@ public:
     }
     void Update(double dt) { cooled_ += dt; }
     // A lock allowed now: on a live tube, the aerial up (Stinger), cooled (option), the sight at the eye and the tube along the view.
+    // The aerial is BF3's convention, not the real Stinger's: its IFF aerial only asks friend or foe (the seeker's lock needs the battery-coolant
+    // unit), and it belongs to the gripstock. It stands in for BF3's reload, which ends with the hand lifting it.
     // `eyeGap`: the sight to the eye (m); `cosView`: the cosine between the tube's axis and the view.
     bool CanLock(double eyeGap, double cosView) const {
         if (!onTube_ || fired_)
@@ -209,9 +213,10 @@ public:
             angle_ = 0, latched_ = true;
     }
     bool Open() const { return !latched_ && angle_ >= kBreechOpen; }
-    // No extractor: the spent case pulled out by its rim (open), or tipped out with the muzzle up (`cosMuzzleUp`).
+    // No extractor: what is in the open breech, a spent case or a live round (unloading), pulled out by its rim or tipped out with the muzzle
+    // up (`cosMuzzleUp`).
     bool PullCase() {
-        if (!Open() || chamber_ != Chamber::kSpent)
+        if (!Open() || chamber_ == Chamber::kEmpty)
             return false;
         chamber_ = Chamber::kEmpty;
         return true;
