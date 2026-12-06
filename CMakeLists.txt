@@ -812,6 +812,10 @@ target_compile_definitions(launcherhosttest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX
 # knock-out, magazines keeping their rounds, the open-bolt belt-fed, turn bolt and straight pull, the pump's stroke, the double-action cylinder.
 add_executable(gunmechtest tools/gunmechtest.cpp)
 
+# Every multiplayer gun's traits in one table (src/gunfacts.h; #82), from the class issues #73-#77 and #79: all 69, the families agreeing (belt-feds
+# open bolt, rock-in not drop-free, every hold-open gun with a catch or a handle that releases it), spot checks, each gun fired dry through gunmech.
+add_executable(gunfactstest tools/gunfactstest.cpp)
+
 # The launcher's Settings page without a window (src/launcher/settingsfile.h; docs/LAUNCHER.md "Settings"): bf3vr.ini read as Windows reads it and
 # edited in place (one line changed, every comment kept, a missing key or section added), the player's input checked against each setting's range,
 # the steps, the shown values, and the catalog against src/config.cpp's reads and the shipped release/settings/bf3vr.ini.
