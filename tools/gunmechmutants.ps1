@@ -1,5 +1,5 @@
 # gunmechtest against broken rules (#81): each mutant is src\gunmech.h with one rule changed, built with tools\gunmechtest.cpp into build\mutants\,
-# and must FAIL the test. A mutant that passes means a rule the test doesn't hold. Not part of the gate (it builds 8 programs); run it after
+# and must FAIL the test. A mutant that passes means a rule the test doesn't hold. Not part of the gate (it builds 16 programs); run it after
 # changing gunmech.h or its test:  powershell -File tools\gunmechmutants.ps1
 # The first four mutants are the independent verifier's of 2026-12-06 (they passed the first version of the test).
 
@@ -7,7 +7,7 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $out = Join-Path $root 'build\mutants'
 New-Item -ItemType Directory -Force $out | Out-Null
-$header = Get-Content (Join-Path $root 'src\gunmech.h') -Raw
+$header = (Get-Content (Join-Path $root 'src\gunmech.h') -Raw).Replace("`r`n", "`n")  # (line endings vary with the checkout; the mutants use LF)
 $test = (Get-Content (Join-Path $root 'tools\gunmechtest.cpp') -Raw).Replace('"../src/gunmech.h"', '"gunmech.h"')
 $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath
 
@@ -25,13 +25,26 @@ $mutants = [ordered]@{
     'the full stroke at 0.8'                  = @('kFullStroke = 0.9;', 'kFullStroke = 0.8;')
     'hold-open turned inside out'             = @('return t_.holdOpen && t_.feed', 'return !t_.holdOpen && t_.feed')
     'a short pull never recocks'              = @('if (fraction >= kCockStroke && !t_.openBolt)', 'if (fraction >= kFullStroke && !t_.openBolt)')
+    # The second review's (2026-12-06): each passed the test before g15.
+    'a thumb frees any latched magazine'      = @('if (s_.latched && !(thumbOnRelease && (t_.release == Release::kPaddle || t_.release == Release::kPull)))', 'if (s_.latched && !thumbOnRelease)')
+    'fires out of battery'                    = @('if (s_.boltUp || s_.handle > 0)', 'if (s_.boltUp)')
+    'a turn bolt turns down drawn back'       = @('if (t_.cycle != Cycle::kBolt || !s_.boltUp || s_.handle > 0)', 'if (t_.cycle != Cycle::kBolt || !s_.boltUp)')
+    'a belt laid under a shut cover'          = @('|| !s_.coverOpen || !s_.magIn ||', '|| !s_.magIn ||')
+    'B drops an unlatched magazine'           = @('            if (!s_.latched)
+                return Event::kNone;', '            if (!s_.latched)
+                return Drop(TakeSeated());')
+    'a revolver has a handle'                 = @('if (t_.cycle == Cycle::kDoubleAction || t_.feed == Feed::kCylinder)
+            return Event::kNone;', 'if (false)
+            return Event::kNone;')
+    'chamber shown on a locked bolt'          = @('&& fraction < kFullStroke && !s_.boltLocked)', '&& fraction < kFullStroke)')
+    'chamber shown at the full stroke'        = @('&& fraction < kFullStroke && !s_.boltLocked)', '&& !s_.boltLocked)')
 }
 
 $caught = 0
 $i = 0
 foreach ($name in $mutants.Keys) {
     $i++
-    $from, $to = $mutants[$name]
+    $from, $to = $mutants[$name] | ForEach-Object { $_.Replace("`r`n", "`n") }
     if (-not $header.Contains($from)) { Write-Host "MISSING  $name (its text isn't in gunmech.h any more: update this script)"; continue }
     $dir = Join-Path $out "m$i"
     New-Item -ItemType Directory -Force $dir | Out-Null

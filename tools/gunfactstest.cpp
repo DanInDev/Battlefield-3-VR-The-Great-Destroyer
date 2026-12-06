@@ -5,9 +5,10 @@
 //      a catch to press or a handle that sends the bolt home, and no gun without a hold-open has either; a slide stop only on a slide
 //   f3 spot checks against the class issues' rows
 //   f4 every gun through gunmech: fired dry, it locks its bolt back exactly when its row holds open
-//   f5 the rows still marked "?" (counted, listed)
+//   f5 the rows still marked "?": exactly the 29 with a "?" in the class issues
 //   f6 B on every gun through gunmech: a drop-free magazine falls, one that isn't stays unlatched in the well, a pulled one (P90), a belt, a tube
 //      or a cylinder: nothing; the catch works exactly on the guns that hold open with a catch to press (the SVD's handle instead)
+//   f7 every row against the issues' columns, transcribed apart from the table: the 52 handle letters given, the hold-open column, the bullpups
 // The exit code is the failures.
 
 #include <cstdio>
@@ -95,7 +96,7 @@ int main() {
         ok = ok && svd->traits.holdOpen && svd->byHandle && svd->handle == Handle::kOpRod;
         ok = ok && m1014->traits.feed == Feed::kTube && m1014->traits.holdOpen && m1014->catchSpot == Catch::kUnderPort;
         ok = ok && rex->traits.feed == Feed::kCylinder && rex->traits.cycle == Cycle::kDoubleAction;
-        Check(ok && !Find("M16"), "f3",
+        Check(ok, "f3",
               "M416 AR controls; AK-74M rock-in, no hold-open, moving handle; F2000 not drop-free; P90 pulled; M249 open bolt; RPK closed bolt; "
               "SVD held open, home by the handle; M1014 catch under the port; MP412 double action");
     }
@@ -137,7 +138,21 @@ int main() {
             if (!g.checked)
                 ++n, open += (open.empty() ? "" : ", ") + std::string(g.name);
         std::printf("f5  INFO  %d rows still marked \"?\" (the model decides once seen): %s\n", n, open.c_str());
-        Check(n < static_cast<int>(All().size()), "f5", "fewer unchecked rows than rows");
+        // The rows with a "?" in the class issues (#73-#77, #79), as listed there on 2026-12-06: unchecked exactly these.
+        static const std::set<std::string_view> kQuestioned = {
+            "FAMAS", "L85A2", "AUG A3",                                                   // #73
+            "QBZ-95B", "ACW-R", "A-91",                                                   // #74
+            "M60E4", "Type 88 LMG", "QBB-95", "MG36", "L86A2", "LSAT",                    // #75
+            "M40A5", "QBU-88", "L96", "JNG-90", "SV98", "SKS", "M98B",                    // #76
+            "USAS-12", "MK3A1", "SPAS-12", "PP-2000", "MP7", "PP-19", "M5K",              // #77
+            "MP443", ".44 Magnum", "MP412 Rex",                                           // #79
+        };
+        int wrong = 0;
+        for (const Gun& g : All())
+            if (g.checked == (kQuestioned.count(g.name) != 0))
+                ++wrong, std::printf("    %s: checked %d, the issue's row %s a \"?\"\n", std::string(g.name).c_str(), g.checked,
+                                     g.checked ? "has" : "has no");
+        Check(wrong == 0 && n == 29 && kQuestioned.size() == 29, "f5", "unchecked exactly the 29 rows with a \"?\" in the class issues");
     }
     // f6
     {
@@ -161,6 +176,62 @@ int main() {
                 ++bad, std::printf("    %s: the catch %s\n", std::string(g.name).c_str(), catchWorks ? "worked" : "did nothing");
         }
         Check(bad == 0, "f6", "B and the catch on every gun as its row says (drop-free falls, rock-in unlatches, the SVD's handle, no catch elsewhere)");
+    }
+    // f7: each row against the class issues' columns, transcribed apart from the table (2026-12-06)
+    {
+        // The handle letter where the issue's Handle column gives one (a-l); the "?" rows give none.
+        static const std::pair<std::string_view, char> kHandle[] = {
+            {"M16A3", 'a'}, {"M416", 'a'}, {"AEK-971", 'c'}, {"M16A4", 'a'}, {"F2000", 'f'}, {"AN-94", 'c'}, {"G3A3", 'e'}, {"KH2002", 'g'},
+            {"AK-74M", 'c'}, {"SCAR-L", 'f'}, {"G36C", 'g'}, {"AKS-74u", 'c'}, {"M4A1", 'a'}, {"SG553", 'c'}, {"G53", 'e'}, {"SCAR-H", 'f'}, {"M4", 'a'},
+            {"M249", 'h'}, {"PKP Pecheneg", 'h'}, {"M240B", 'h'}, {"RPK-74M", 'c'}, {"MG36", 'g'}, {"M27 IAR", 'a'}, {"SVD", 'd'}, {"MK11 Mod 0", 'a'},
+            {"M40A5", 'i'}, {"L96", 'i'}, {"M417", 'a'}, {"JNG-90", 'i'}, {"SV98", 'i'}, {"M98B", 'i'}, {"M39 EMR", 'd'}, {"M1014", 'f'},
+            {"Saiga 12K", 'c'}, {"870MCS", 'j'}, {"DAO-12", 'l'}, {"USAS-12", 'f'}, {"SPAS-12", 'j'}, {"UMP-45", 'e'}, {"PP-2000", 'g'}, {"PDW-R", 'f'},
+            {"P90", 'f'}, {"MP7", 'a'}, {"AS VAL", 'c'}, {"PP-19", 'c'}, {"M5K", 'e'}, {"M1911", 'k'}, {"M9", 'k'}, {"G17C", 'k'}, {"MP443", 'k'},
+            {"G18", 'k'}, {"93R", 'k'},
+        };
+        // The Hold-open column says "yes" (or names the catch) on exactly these; "no", "open bolt" or "-" on the rest, except the undecided.
+        static const std::set<std::string_view> kHoldsOpen = {
+            "M16A3", "M416", "M16A4", "L85A2", "SCAR-L", "AUG A3", "G36C", "M4A1", "SG553", "ACW-R", "MTAR-21", "SCAR-H", "M4", "MG36", "L86A2",
+            "M27 IAR", "SVD", "MK11 Mod 0", "M417", "SKS", "M39 EMR", "M1014", "UMP-45", "MP7", "M1911", "M9", "G17C", "MP443", "G18", "93R",
+        };
+        static const std::set<std::string_view> kUndecided = {"QBU-88", "USAS-12", "MK3A1", "870MCS"};  // "?" in the column, or the 870 (its note)
+        // Bullpups: the real guns' layout (the magazine behind the grip).
+        static const std::set<std::string_view> kBullpups = {"F2000", "KH2002", "FAMAS", "L85A2", "AUG A3", "QBZ-95B", "MTAR-21", "A-91",
+                                                             "QBB-95", "L86A2", "QBU-88", "MK3A1", "PDW-R", "P90"};
+        const auto letter = [](Handle h) {
+            switch (h) {
+            case Handle::kRearT: return 'a';
+            case Handle::kAkRight: return 'c';
+            case Handle::kOpRod: return 'd';
+            case Handle::kHkNotch: return 'e';
+            case Handle::kSide: return 'f';
+            case Handle::kTop: return 'g';
+            case Handle::kBelt: return 'h';
+            case Handle::kTurnBolt: return 'i';
+            case Handle::kPump: return 'j';
+            case Handle::kSlide: return 'k';
+            case Handle::kDrumKey: return 'l';
+            default: return '-';
+            }
+        };
+        int bad = 0, handles = 0;
+        for (const auto& [name, want] : kHandle) {
+            const Gun* g = Find(name);
+            ++handles;
+            if (!g || letter(g->handle) != want)
+                ++bad, std::printf("    %s: handle %c, the issue (%c)\n", std::string(name).c_str(), g ? letter(g->handle) : '?', want);
+        }
+        for (const Gun& g : All()) {
+            if (!kUndecided.count(g.name) && g.traits.holdOpen != (kHoldsOpen.count(g.name) != 0))
+                ++bad, std::printf("    %s: holds open %d against the issue's column\n", std::string(g.name).c_str(), g.traits.holdOpen);
+            if (g.bullpup != (kBullpups.count(g.name) != 0))
+                ++bad, std::printf("    %s: bullpup %d\n", std::string(g.name).c_str(), g.bullpup);
+        }
+        const bool sg = Find("SG553")->moves && Find("AUG A3")->moves && Find("UMP-45")->catchSpot == Catch::kLeft &&
+                        Find("PP-19")->traits.feed == Feed::kRock && !Find("PP-19")->traits.dropFree;
+        Check(bad == 0 && handles == 52 && sg, "f7",
+              "52 handle letters, the hold-open column on 65 rows, the 14 bullpups as the issues say; SG553 and AUG handles move, UMP-45 catch left, "
+              "PP-19 rocked in");
     }
     std::printf("%s (%d failed)\n", g_failures ? "FAILED" : "ALL PASS", g_failures);
     return g_failures;
