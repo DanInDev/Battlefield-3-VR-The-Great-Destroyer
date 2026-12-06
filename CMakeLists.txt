@@ -816,6 +816,11 @@ add_executable(gunmechtest tools/gunmechtest.cpp)
 # open bolt, rock-in not drop-free, every hold-open gun with a catch or a handle that releases it), spot checks, each gun fired dry through gunmech.
 add_executable(gunfactstest tools/gunfactstest.cpp)
 
+# The attachments used by hand (src/attachrules.h; #83, #78 step 2): the light and laser's thumb switch (tap, momentary hold), the foregrip taken
+# by a closing hand, the bipod rested within its legs' length and swing limits, the Straight Pull Bolt / Extended Mag / tube extension on gunmech's
+# traits, the 13 optics' magnifications.
+add_executable(attachrulestest tools/attachrulestest.cpp)
+
 # The launcher's Settings page without a window (src/launcher/settingsfile.h; docs/LAUNCHER.md "Settings"): bf3vr.ini read as Windows reads it and
 # edited in place (one line changed, every comment kept, a missing key or section added), the player's input checked against each setting's range,
 # the steps, the shown values, and the catalog against src/config.cpp's reads and the shipped release/settings/bf3vr.ini.
