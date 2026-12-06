@@ -102,12 +102,16 @@ public:
     // Each frame: whether each hand holds its paddle, the paddles' places and their speed against each other, the frame's time (s).
     void Update(bool leftHeld, bool rightHeld, const Vec& left, const Vec& right, double relativeSpeed, double dt) {
         both_ = leftHeld && rightHeld;
-        if (!both_)
+        if (!both_) {
+            rubbed_ = 0;
             return;
+        }
         if (!charged_ && Len(Sub(left, right)) <= kRubReach && relativeSpeed >= kRubSpeed) {
             rubbed_ += dt;
             if (rubbed_ >= kChargeTime - 1e-9)  // (frame times summed: 10 x 0.1 s is a hair under 1)
                 charged_ = true, rubbed_ = 0;
+        } else {
+            rubbed_ = 0;  // one rub: parted, slowed or let go, it starts again (the headset may want it otherwise)
         }
     }
     // Both paddles pressed on the downed teammate's chest (`chest` its centre): a shock when charged, both on the body and apart.

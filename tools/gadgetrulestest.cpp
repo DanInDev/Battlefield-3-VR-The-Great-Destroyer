@@ -45,11 +45,15 @@ int main() {
                      LetGo(p, At(0.05, slope40), 0.1, 0).outcome == Outcome::kRefused &&
                      LetGo(p, At(0.05, up, Kind::kVehicle), 0.1, 0).outcome == Outcome::kRefused &&
                      LetGo(p, At(0.5, up), 3.0, 0).outcome == Outcome::kDropped;
+        const Vec slope20{0.3420, 0.9397, 0};
+        const bool edges = LetGo(Placeable::kMine, At(0.05, slope20), 0.1, 0).outcome == Outcome::kSet &&      // 20 degrees: still ground
+                           LetGo(Placeable::kC4, Surface{}, kThrowSpeed - 0.1, 0).outcome == Outcome::kDropped &&  // just under the throw speed
+                           LetGo(Placeable::kC4, Surface{}, kThrowSpeed + 0.1, 0).outcome == Outcome::kThrown;
         const Placed claymore = LetGo(Placeable::kClaymore, At(0.05, up), 0.1, 72.5);
         const bool faced = claymore.outcome == Outcome::kSet && claymore.facingYaw == 72.5 && claymore.legsOut;
-        Check(c4 && ground && faced, "d1",
-              "C4 sticks to a wall, the ground, a vehicle; flies fast, drops slow; mine/T-UGS/beacon/mortar on flat ground only (wall, 40 deg, vehicle "
-              "refused; out of reach dropped); Claymore faced the hand's way, legs out");
+        Check(c4 && ground && edges && faced, "d1",
+              "C4 sticks to a wall, the ground, a vehicle; flies above 1.5 m/s, drops below; mine/T-UGS/beacon/mortar on flat ground only (wall, 40 deg, vehicle "
+              "refused, 20 deg set; out of reach dropped); Claymore faced the hand's way, legs out");
     }
     // d2
     {
@@ -79,17 +83,25 @@ int main() {
         const bool farNot = !d.Charged();
         d.Update(true, true, a, b, 0.1, 2.0);
         const bool slowNot = !d.Charged();
+        for (int i = 0; i < 5; ++i)
+            d.Update(true, true, a, b, 1.0, 0.1);
+        d.Update(true, true, a, Vec{0.5, 1.2, 0.3}, 1.0, 0.1);  // parted: the rub starts again
         for (int i = 0; i < 9; ++i)
             d.Update(true, true, a, b, 1.0, 0.1);
         const bool notYet = !d.Charged();
         d.Update(true, true, a, b, 1.0, 0.1);
         const bool charged = d.Charged();
         const bool together = !d.Press(Vec{0.02, 1.05, 0}, Vec{0.0, 1.05, 0}, chest);
-        const bool offChest = !d.Press(Vec{-0.1, 1.6, 0}, Vec{0.1, 1.6, 0}, chest);
+        const bool offChest = !d.Press(Vec{-0.1, 1.6, 0}, Vec{0.1, 1.6, 0}, chest) && !d.Press(Vec{-0.1, 1.05, 0}, Vec{0.1, 1.6, 0}, chest) &&
+                              !d.Press(Vec{-0.1, 1.6, 0}, Vec{0.1, 0.95, 0}, chest);  // (each paddle off the chest alone)
+        d.Update(true, false, a, b, 0.0, 0.1);
+        const bool onePaddle = !d.Press(Vec{-0.1, 1.05, 0}, Vec{0.1, 0.95, 0}, chest) && d.Charged();  // one let go: no shock, still charged
+        d.Update(true, true, a, b, 0.0, 0.1);
         const bool shock = d.Press(Vec{-0.1, 1.05, 0}, Vec{0.1, 0.95, 0}, chest);
         const bool spent = !d.Charged() && !d.Press(Vec{-0.1, 1.05, 0}, Vec{0.1, 0.95, 0}, chest);
-        Check(oneNot && farNot && slowNot && notYet && charged && together && offChest && shock && spent, "d3",
-              "defib: one paddle, too far, too slow: no charge; 0.9 s not yet, 1 s charged; together or off the chest: nothing; on the chest apart: "
+        Check(oneNot && farNot && slowNot && notYet && charged && together && offChest && onePaddle && shock && spent, "d3",
+              "defib: one paddle, too far, too slow: no charge; a parted rub starts again; 0.9 s not yet, 1 s charged; together, either paddle off the "
+              "chest, or one let go: nothing; on the chest apart: "
               "one shock, then spent");
     }
     // d4
