@@ -169,6 +169,15 @@ struct Gun {
     // top out, eased over kPinchHandover onto the carry (hold and fingers) as the magazine eases into the hand. Null: the carry from the take on.
     const float* seatedHold = nullptr;
     const float (*seatedFingers)[12] = nullptr;
+    // A fresh one pushed in as a pistol's is (the campaign's train M9's, pistolmag.cpp): caught, the hand drawn on it goes over from the carry to the
+    // flat base (the floorplate on the palm, the fingers up the grip) as it glides onto the well's line, turning about the floorplate's middle (base,
+    // on the well's frame as top), then over the last of its way home onto the push (the palm centred under it). Each from the frame to the bind space,
+    // as hold, with its fingers. Null: the carry the whole way, as every gun before it.
+    const float* flatHold = nullptr;
+    const float (*flatFingers)[12] = nullptr;
+    const float* pushHold = nullptr;
+    const float (*pushFingers)[12] = nullptr;
+    float base[3] = {};
 };
 
 // The well's frame from the frame (both 3x4 rows: rotation | translation, into the view's space): the frame turned wellTurn about its x.
@@ -362,6 +371,8 @@ float PartMiddle(const Gun& gun);
 bool OffMiddle(float middle);
 // The side's own table on the lever (over, or from below when under and the gun has one), and its fingers: the left's as fitted; the right's the left's
 // mirrored for a lever on the gun's middle; none (a fist with the real wrist) for the right on a lever off it. mirrored: room for the right's table.
+// A fitted table's hold (Gun::seatedHold, flatHold, pushHold) as HoldFor's: turned onto a raked well's frame, the right's mirrored.
+void TableHoldFor(const Gun& gun, const float* table, float* hold, int side);
 const float* LeverHoldFor(const Gun& gun, int side, bool under, float* mirrored, const float (**fingers)[12]);
 // The point a fist closes round, in that side's glove's bind space (a knob taken with no table goes there): the film rounds' places (freeplaces.cpp).
 void FistPoint(int side, float* out);

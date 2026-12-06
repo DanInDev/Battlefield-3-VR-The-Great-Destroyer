@@ -16,6 +16,8 @@
 //   12 the slide stop by B or the trigger: only open on its stop with a fresh magazine in; asked ahead of the grenade, the magazine and the shot
 //   13 its slide racked overhand (the train M9's S1, fitted on it): the hand on the slide as it's drawn back along the frame, not the raked well
 //   14 its seated magazine pinched out by its floorplate, the pinch drawn on it down the well, then into the carry (G2) without a jump
+//   15 the train M9's own hands: its slide, flat base and push tables as they are, the carry's opened only where it must; pushed in by the
+//      flat base and the push, as the M9's
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -32,6 +34,7 @@
 #include "../src/magsound.h"
 #include "../src/handmag.h"
 #include "../src/m1911rows.h"
+#include "../src/pistolposes.h"
 #include "../src/recoilguns.h"
 #include "../src/workhand.h"
 #include "../src/shaperecipes.h"
@@ -611,7 +614,7 @@ float Most12(const float* a, const float* b) {
 // by leverBack (skin.cpp PullLever), not along the raked well's (16 degrees off: 12 mm off the slide over its travel), the fingers the fit's.
 void SlideHand() {
     const handmag::Gun& g = m1911rows::kMag;
-    const bool wired = g.leverHold == magposes::kM1911SlideHold && g.leverFingers == magposes::kM1911SlideFingers;
+    const bool wired = g.leverHold == magposes::kM1911SlideHold && g.leverFingers == pistolposes::kSlide;
     ResetHeld();
     const float home[12] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
     float glove[12];
@@ -629,7 +632,7 @@ void SlideHand() {
         float want[12];
         GloveOnFrame(magposes::kM1911SlideHold, slide, want);
         most = std::max(most, Most12(r.glove, want));
-        fingers = fingers && r.leverFingers == magposes::kM1911SlideFingers;
+        fingers = fingers && r.leverFingers == pistolposes::kSlide;
         back = r.leverBack;
     }
     Report("13", "its slide racked overhand: the fitted hand on the slide as it's drawn back along the frame", wired && took.leverTaken && back > 0.03f && most < 1e-4f && fingers,
@@ -693,6 +696,75 @@ void FloorplatePinch() {
     ResetHeld();
 }
 
+// 15: the train M9's own hands (the owner, 2026-12-06: "the same finger positions as the m9"): the slide's, the flat base's and the push's fingers are
+// pistolposes.h's own tables; the carry's is kCarryG2 with only the thumb, the index and the middle finger opened (the ring's and the little finger's
+// bones the M9's to the bit, the wrist and palm too). A fresh one caught at the well's mouth and flown home: the hand goes over from the carry to the
+// flat base and ends on the push, as the M9's does, its fingers the M9's push at the seat and its glove where the push has it on the seated magazine.
+void M9Hands() {
+    const handmag::Gun& g = m1911rows::kMag;
+    const bool tables = g.leverFingers == pistolposes::kSlide && g.flatFingers == pistolposes::kFlat && g.pushFingers == pistolposes::kSeated &&
+                        g.flatHold == magposes::kM1911FlatHold && g.pushHold == magposes::kM1911PushHold;
+    // handpose.cpp's bones: 0 the wrist, 1 the palm; which finger each other bone is, by where the carry's differ from the M9's.
+    int same = 0, differ = 0;
+    for (int b = 0; b < 23; ++b) {
+        bool equal = true;
+        for (int i = 0; i < 12; ++i)
+            equal = equal && std::fabs(magposes::kM1911Fingers[b][i] - pistolposes::kCarryG2[b][i]) < 2e-5f;
+        (equal ? same : differ) += 1;
+    }
+    // The fly: a fresh one in the hand with the well empty, its top put at the mouth.
+    ResetHeld();
+    float carry[12], carryInverse[12], glove[12], wellPose[12];
+    handmag::HoldFor(g, carry, 0);
+    Inv34(carry, carryInverse);
+    handmag::WellPose(g, kHeldFrame, wellPose);
+    const float atMouth[12] = {1, 0, 0, 0, 0, 1, 0, g.mouth + 0.01f, 0, 0, 1, 0};
+    float mag[12];
+    Mul34(wellPose, atMouth, mag);
+    Mul34(mag, carryInverse, glove);
+    handmag::Frame f = HeldFrame(glove, 0.0f);
+    f.wellEmpty = true;
+    handmag::Update(f);
+    f.squeeze = 1.0f;
+    f.shoulder = true;
+    const handmag::Result took = handmag::Update(f);
+    f.shoulder = false;
+    bool caught = false, seated = false, wentFlat = false;
+    float endGlove = 1.0f, endFingers = 1.0f;
+    for (int k = 0; k < 80 && !seated; ++k) {
+        const handmag::Result r = handmag::Update(f);
+        caught = caught || r.caught;
+        if (caught && r.leverFingers) {
+            // On the way: nearer the flat base's fingers than the carry's at some frame.
+            float toFlat = 0.0f, toCarry = 0.0f;
+            for (int b = 0; b < 23; ++b)
+                for (int i = 0; i < 12; ++i)
+                    toFlat += std::fabs(r.leverFingers[b][i] - pistolposes::kFlat[b][i]), toCarry += std::fabs(r.leverFingers[b][i] - magposes::kM1911Fingers[b][i]);
+            wentFlat = wentFlat || toFlat < toCarry;
+        }
+        if (r.seated) {
+            seated = true;
+            float push[12], pushInverse[12], want[12];
+            handmag::TableHoldFor(g, g.pushHold, push, 0);
+            Inv34(push, pushInverse);
+            Mul34(wellPose, pushInverse, want);
+            endGlove = Most12(r.glove, want);
+            endFingers = 0.0f;
+            if (r.leverFingers)
+                for (int b = 0; b < 23; ++b)
+                    endFingers = std::max(endFingers, Most12(r.leverFingers[b], pistolposes::kSeated[b]));
+            else
+                endFingers = 1.0f;
+        }
+    }
+    Report("15", "the train M9's own hands: its tables, and a fresh one pushed in by the flat base and the push",
+           tables && differ <= 9 && same >= 14 && took.took && caught && wentFlat && seated && endGlove < 1e-4f && endFingers < 1e-4f,
+           "%s; the carry %d bones the M9's, %d opened; %s, %s, %s, %s; at the seat the glove %.4f mm off the push's, the fingers %.5f off the M9's push",
+           tables ? "the M9's tables wired" : "NOT the M9's tables", same, differ, took.took ? "taken" : "NOT taken", caught ? "caught" : "NOT caught",
+           wentFlat ? "over to the flat base" : "NEVER the flat base", seated ? "seated" : "NOT seated", endGlove * 1000.0, endFingers);
+    ResetHeld();
+}
+
 int main(int argc, char** argv) {
     const std::string dir = argc > 1 ? argv[1] : "build\\m1911live";
     Tables();
@@ -705,6 +777,7 @@ int main(int argc, char** argv) {
     SlideStop();
     SlideHand();
     FloorplatePinch();
+    M9Hands();
     std::printf("%d of %d checks failed, %d skipped\n", g_failed, g_counted, g_skipped);
     return g_failed;
 }

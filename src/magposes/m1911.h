@@ -1,68 +1,51 @@
-// The M1911's magazine in the left glove: G2, the index straight up its front, the thumb on its left side, the other three round its
-// right, the floorplate on the palm's far part: the carry the user chose on the campaign's train M9 (src/pistolposes.h kOnPalmG2 and
-// kCarryG2, 2026-10-31). The two pistols share one rig (m1911rows.h), so the M9's hand sits on this magazine unmoved within 7.5 mm; it's
-// moved 4 mm down and 6 mm forward on the frame, each finger as the M9's (tools/magfit.cpp gripfrom ... asis -0.004 0.006 0, 2026-12-06).
-// The knuckles and the thumb's base stand off the magazine as on the M9; the palm and every finger's tip lie on it.
-// Fitted by tools\magfit.cpp: y -0.110, slide 0.038, tilt 0, yaw 0. Each part's gap to the magazine in mm: palm -0.5; thumb 11.9 16.0 -1.5; index 5.5 -1.5 -1.5; middle 3.7 14.1 -1.5; ring 7.0 13.0 -1.5; little 10.0 11.2 -0.5.
-inline constexpr float kM1911Hold[12] = {-0.88827f, -0.45672f, -0.04877f, 0.48952f, 0.42497f, -0.85749f, 0.29002f, 0.99205f, -0.17427f, 0.23688f, 0.95578f, 0.19656f};
+// The M1911's hands, the campaign's train M9's own (src/pistolposes.h; the owner, 2026-12-06: "have the same finger positions as the m9"). The two
+// pistols share one rig and the arms' and gloves' bind space is one rest pose, so each M9 hand goes on this gun as it is: only where it sits is
+// fitted (tools/magfit.cpp gripfrom ... asis <up> <forward> <across> keep: the hold moved on the frame, each finger kept as the M9 has it unless it
+// would go through, then opened only as far as it must). Where every finger is the M9's, the rows (m1911rows.h) take pistolposes.h's own table.
+
+// The carry, G2 (kOnPalmG2, kCarryG2: the index straight up the magazine's front, the thumb on its left, the other three round its right, the
+// floorplate on the palm's far part; the owner's choice on the M9, 2026-10-31): 8 mm down and 10 mm forward on the frame. This magazine is deeper
+// front to back than the M9's, so wherever it's held the M9's thumb and index tips go 4.5 to 6.5 mm into it: the index opened 13 degrees, the
+// middle 4, the thumb 1; the ring and little fingers the M9's. The palm and every tip on it (-1.5 to 1.0 mm).
+inline constexpr float kM1911Hold[12] = {-0.88827f, -0.45664f, -0.04954f, 0.48805f, 0.42497f, -0.85798f, 0.28857f, 0.98765f, -0.17427f, 0.23527f, 0.95618f, 0.19335f};
 inline constexpr float kM1911Fingers[handpose::kBones][12] = {
     {1.00000f, 0.00000f, 0.00000f, 0.00000f, 0.00000f, 1.00000f, 0.00000f, 0.00000f, 0.00000f, 0.00000f, 1.00000f, 0.00000f},
     {1.00000f, 0.00000f, 0.00000f, 0.00000f, 0.00000f, 1.00000f, 0.00000f, 0.00000f, 0.00000f, 0.00000f, 1.00000f, 0.00000f},
     {0.11700f, -0.99242f, 0.03728f, 1.49816f, 0.39516f, 0.01209f, -0.91852f, 1.09120f, 0.91112f, 0.12220f, 0.39359f, -0.45585f},
-    {-0.39096f, -0.73591f, -0.55278f, 1.65955f, 0.20691f, -0.65548f, 0.72631f, 1.44084f, -0.89684f, 0.16959f, 0.40854f, 0.44101f},
+    {-0.45746f, -0.35014f, -0.81738f, 1.36176f, -0.19155f, -0.85882f, 0.47510f, 1.93670f, -0.86834f, 0.37392f, 0.32581f, 0.23346f},
     {1.00000f, 0.00000f, 0.00000f, 0.00000f, 0.00000f, 1.00000f, 0.00000f, 0.00000f, 0.00000f, 0.00000f, 1.00000f, 0.00000f},
     {1.00000f, 0.00000f, 0.00000f, 0.00000f, 0.00000f, 1.00000f, 0.00000f, 0.00000f, 0.00000f, 0.00000f, 1.00000f, 0.00000f},
     {1.00000f, 0.00000f, 0.00000f, 0.00000f, 0.00000f, 1.00000f, 0.00000f, 0.00000f, 0.00000f, 0.00000f, 1.00000f, 0.00000f},
     {0.88193f, 0.37519f, -0.28538f, -0.27451f, -0.45457f, 0.83718f, -0.30414f, 0.50278f, 0.12479f, 0.39795f, 0.90888f, -0.48081f},
     {1.00000f, 0.00000f, 0.00000f, 0.00000f, 0.00000f, 1.00000f, 0.00000f, 0.00000f, 0.00000f, 0.00000f, 1.00000f, 0.00000f},
-    {0.62981f, 0.53053f, -0.56734f, -0.23970f, -0.76772f, 0.53621f, -0.35082f, 1.01100f, 0.11809f, 0.65651f, 0.74501f, -0.71975f},
-    {-0.23901f, -0.11828f, -0.96378f, 1.05222f, -0.62562f, -0.74033f, 0.24601f, 2.10274f, -0.74261f, 0.66176f, 0.10295f, -0.06166f},
-    {0.79232f, 0.49778f, -0.35274f, -0.34272f, -0.60977f, 0.62719f, -0.48457f, 0.84821f, -0.01998f, 0.59903f, 0.80047f, -0.59015f},
+    {0.60488f, 0.53565f, -0.58923f, -0.22637f, -0.78909f, 0.50265f, -0.35309f, 1.05991f, 0.10704f, 0.67854f, 0.72672f, -0.73335f},
+    {-0.15431f, 0.06497f, -0.98588f, 0.82129f, -0.75696f, -0.64906f, 0.07571f, 2.12643f, -0.63497f, 0.75796f, 0.14934f, -0.23338f},
+    {0.83099f, 0.46785f, -0.30094f, -0.34341f, -0.55615f, 0.68687f, -0.46787f, 0.75026f, -0.01219f, 0.55616f, 0.83098f, -0.55498f},
     {1.00000f, 0.00000f, 0.00000f, 0.00000f, 0.00000f, 1.00000f, 0.00000f, 0.00000f, 0.00000f, 0.00000f, 1.00000f, 0.00000f},
-    {0.53802f, 0.69610f, -0.47536f, -0.39224f, -0.77458f, 0.18584f, -0.60455f, 1.42817f, -0.33250f, 0.69347f, 0.63917f, -0.48493f},
+    {0.65270f, 0.66813f, -0.35717f, -0.45011f, -0.69919f, 0.34971f, -0.62356f, 1.21357f, -0.29172f, 0.65673f, 0.69541f, -0.47955f},
     {1.00000f, 0.00000f, 0.00000f, 0.00000f, 0.00000f, 1.00000f, 0.00000f, 0.00000f, 0.00000f, 0.00000f, 1.00000f, 0.00000f},
-    {0.75295f, 0.48131f, -0.44880f, -0.29001f, -0.63828f, 0.70016f, -0.31997f, 0.75473f, 0.16023f, 0.52738f, 0.83438f, -0.63109f},
-    {-0.39306f, -0.05094f, -0.91809f, 1.03209f, -0.45151f, -0.85910f, 0.24098f, 2.15533f, -0.80101f, 0.50925f, 0.31468f, 0.05226f},
+    {0.68880f, 0.51235f, -0.51290f, -0.27030f, -0.71110f, 0.61516f, -0.34047f, 0.89259f, 0.14107f, 0.59924f, 0.78804f, -0.68533f},
+    {-0.22843f, 0.26432f, -0.93698f, 0.61390f, -0.68446f, -0.72802f, -0.03850f, 2.21144f, -0.69232f, 0.63254f, 0.34722f, -0.14509f},
     {0.20105f, -0.91603f, -0.34703f, 1.47547f, 0.42987f, 0.40083f, -0.80903f, 0.61879f, 0.88021f, 0.01348f, 0.47437f, -0.34300f},
     {0.24383f, -0.82756f, -0.50564f, 1.39137f, 0.43044f, 0.55955f, -0.70824f, 0.41845f, 0.86905f, -0.04496f, 0.49264f, -0.27634f},
-    {0.70765f, 0.50455f, -0.49463f, -0.27538f, -0.69101f, 0.64024f, -0.33553f, 0.85279f, 0.14740f, 0.57924f, 0.80172f, -0.66912f},
-    {0.09788f, 0.37345f, -0.92247f, 0.33075f, -0.91091f, -0.33970f, -0.23418f, 1.98002f, -0.40081f, 0.86322f, 0.30693f, -0.52654f},
+    {0.65729f, 0.52318f, -0.54246f, -0.25515f, -0.74245f, 0.57307f, -0.34692f, 0.95691f, 0.12937f, 0.63077f, 0.76511f, -0.70533f},
+    {0.21120f, 0.45705f, -0.86400f, 0.16552f, -0.92508f, -0.19196f, -0.32768f, 1.85565f, -0.31562f, 0.86848f, 0.38227f, -0.59796f},
     {0.38233f, 0.50562f, -0.77342f, 0.00329f, -0.92112f, 0.14219f, -0.36238f, 1.52203f, -0.07326f, 0.85096f, 0.52010f, -0.74399f},
     {0.00764f, 0.25106f, -0.96794f, 0.54340f, -0.91869f, -0.38050f, -0.10595f, 1.99537f, -0.39490f, 0.89005f, 0.22774f, -0.51462f},
 };
 
-// Its slide racked overhand (S1): the palm on its top over the rear serrations, the fingers over its right side, the thumb down its left: the grip
-// the user called "great" on the campaign's train M9 (src/pistolposes.h kSlide and kSlidePalm, 2026-10-31), its placement inverted into the
-// held guns' convention (from the frame, the slide home, to the bind space) and moved 18 mm to the gun's left, 20 mm down and 16 mm forward
-// onto this narrower, lower slide (tools/magfit.cpp leverfrom, bone 4), each finger then closed onto it. On the frame (bone 1) as it is: the
-// thumb along its left side, nothing more than 2.5 mm into it (the little finger's middle part), 2026-12-06.
-// Fitted by tools\magfit.cpp: y 0.084, slide 0.054, tilt 0, yaw 0. Each part's gap to the magazine in mm: palm -0.5; thumb -0.5 1.0 17.3; index 2.2 1.0 3.0; middle -0.5 -0.5 7.0; ring 3.0 1.0 -0.5; little -0.5 -0.5 -0.5.
-inline constexpr float kM1911SlideHold[12] = {-0.70111f, 0.52516f, 0.48234f, 0.46528f, 0.55312f, 0.82744f, -0.09691f, 1.03478f, -0.45000f, 0.19884f, -0.87061f, 0.23596f};
-inline constexpr float kM1911SlideFingers[handpose::kBones][12] = {
-    {1.00000f, 0.00000f, 0.00000f, 0.00000f, 0.00000f, 1.00000f, 0.00000f, 0.00000f, 0.00000f, 0.00000f, 1.00000f, 0.00000f},
-    {1.00000f, 0.00000f, 0.00000f, 0.00000f, 0.00000f, 1.00000f, 0.00000f, 0.00000f, 0.00000f, 0.00000f, 1.00000f, 0.00000f},
-    {0.73136f, -0.52560f, -0.43457f, 0.80307f, -0.33298f, 0.28090f, -0.90012f, 1.15302f, 0.59518f, 0.80301f, 0.03042f, -0.95644f},
-    {0.39623f, -0.91685f, -0.04892f, 1.27092f, 0.47649f, 0.15980f, 0.86453f, 0.41499f, -0.78482f, -0.36586f, 0.50019f, 0.90255f},
-    {1.00000f, 0.00000f, 0.00000f, 0.00000f, 0.00000f, 1.00000f, 0.00000f, 0.00000f, 0.00000f, 0.00000f, 1.00000f, 0.00000f},
-    {1.00000f, 0.00000f, 0.00000f, 0.00000f, 0.00000f, 1.00000f, 0.00000f, 0.00000f, 0.00000f, 0.00000f, 1.00000f, 0.00000f},
-    {1.00000f, 0.00000f, 0.00000f, 0.00000f, 0.00000f, 1.00000f, 0.00000f, 0.00000f, 0.00000f, 0.00000f, 1.00000f, 0.00000f},
-    {0.33772f, 0.49169f, -0.80261f, 0.02502f, -0.93514f, 0.07830f, -0.34552f, 1.60603f, -0.10705f, 0.86724f, 0.48625f, -0.76166f},
-    {1.00000f, 0.00000f, 0.00000f, 0.00000f, 0.00000f, 1.00000f, 0.00000f, 0.00000f, 0.00000f, 0.00000f, 1.00000f, 0.00000f},
-    {0.44697f, 0.56945f, -0.68989f, -0.15295f, -0.89369f, 0.25062f, -0.37216f, 1.39755f, -0.03903f, 0.78289f, 0.62093f, -0.74243f},
-    {0.37202f, -0.92562f, -0.06957f, 1.29180f, 0.44445f, 0.11182f, 0.88880f, 0.45443f, -0.81490f, -0.36157f, 0.45299f, 0.93151f},
-    {0.34667f, 0.43201f, -0.83258f, 0.08189f, -0.93320f, 0.06927f, -0.35263f, 1.60203f, -0.09467f, 0.89921f, 0.42716f, -0.79082f},
-    {1.00000f, 0.00000f, 0.00000f, 0.00000f, 0.00000f, 1.00000f, 0.00000f, 0.00000f, 0.00000f, 0.00000f, 1.00000f, 0.00000f},
-    {0.31966f, 0.44129f, -0.83850f, 0.07484f, -0.93912f, 0.02990f, -0.34229f, 1.63756f, -0.12597f, 0.89687f, 0.42398f, -0.77808f},
-    {1.00000f, 0.00000f, 0.00000f, 0.00000f, 0.00000f, 1.00000f, 0.00000f, 0.00000f, 0.00000f, 0.00000f, 1.00000f, 0.00000f},
-    {0.26970f, -0.94775f, -0.17034f, 1.40397f, 0.51978f, -0.00562f, 0.85428f, 0.54049f, -0.81061f, -0.31894f, 0.49112f, 0.88704f},
-    {-0.17164f, -0.73298f, -0.65824f, 1.55699f, -0.12280f, -0.64702f, 0.75252f, 1.63615f, -0.97748f, 0.21000f, 0.02105f, 0.52795f},
-    {0.84418f, -0.31678f, -0.43243f, 0.51898f, -0.17711f, 0.59656f, -0.78278f, 0.70046f, 0.50594f, 0.73739f, 0.44751f, -0.95175f},
-    {0.95651f, -0.12054f, -0.26561f, 0.20691f, 0.00113f, 0.91213f, -0.40989f, 0.17621f, 0.29169f, 0.39177f, 0.87260f, -0.55615f},
-    {-0.28030f, -0.58254f, -0.76295f, 1.50433f, -0.16793f, -0.75279f, 0.63648f, 1.78738f, -0.94511f, 0.30653f, 0.11318f, 0.41217f},
-    {-0.16663f, -0.71540f, -0.67856f, 1.55056f, -0.17892f, -0.65482f, 0.73430f, 1.66078f, -0.96965f, 0.24376f, -0.01889f, 0.51652f},
-    {-0.22706f, -0.64573f, -0.72901f, 1.53433f, -0.17592f, -0.70906f, 0.68285f, 1.73191f, -0.95785f, 0.28330f, 0.04740f, 0.46128f},
-    {0.30395f, -0.94337f, -0.13290f, 1.36763f, 0.47727f, 0.03005f, 0.87825f, 0.52177f, -0.82451f, -0.33037f, 0.45938f, 0.90954f},
-};
+// The slide racked overhand, S1 (kSlidePalm inverted, kSlide: the palm on its top over the rear serrations, the fingers over its right side, the
+// thumb down its left; the owner's "great" on the M9): 16 mm down, 28 mm forward and 14 mm to the gun's left onto this narrower, lower slide. Every
+// finger the M9's (pistolposes::kSlide); the palm and every fingertip on the slide (-0.5 to 1.0 mm), the thumb's tip 14 mm off its side; nothing
+// into the frame (bone 1) more than 0.5 mm.
+inline constexpr float kM1911SlideHold[12] = {-0.70111f, 0.52516f, 0.48234f, 0.45459f, 0.55312f, 0.82744f, -0.09691f, 1.03485f, -0.45000f, 0.19884f, -0.87061f, 0.24382f};
+
+// The magazine pushed in: the flat base, B (kOnPalmFlat, kFlat: the floorplate on the palm, the fingers up the grip; the game's own on the M9),
+// 2 mm up and 8 mm to the gun's left: the palm on the floorplate (-0.5 mm), nothing into the magazine or the grip more than 0.5 mm. Then the push
+// home, B2 (kOnPalmSeated, kSeated: the palm centred under the floorplate), 8 mm to the gun's left: the palm and the thumb's base 1.5 mm into it,
+// nothing else in. Every finger the M9's (pistolposes::kFlat, kSeated). Both measured on the magazine seated with the frame (bones 0+1).
+inline constexpr float kM1911FlatHold[12] = {-0.30836f, -0.88194f, 0.35651f, 0.43302f, 0.91568f, -0.37674f, -0.13998f, 1.04263f, 0.25776f, 0.28328f, 0.92375f, 0.20031f};
+inline constexpr float kM1911PushHold[12] = {-0.42094f, -0.80780f, 0.41263f, 0.43464f, 0.83980f, -0.51899f, -0.15932f, 1.03623f, 0.34285f, 0.27946f, 0.89685f, 0.19697f};
 
 // Its seated magazine taken by its floorplate, the 1.4 cm of it out of the grip: the hand upright under the grip, the thumb's tip on the floorplate's
 // right side and the index's on its left, the other three curled out of the way (tools/magfit.cpp pinch 17: the tips 17.2 mm apart), the palm 6 cm
