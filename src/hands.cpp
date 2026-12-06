@@ -8588,6 +8588,12 @@ void Update(const XrPosef& head) {
             hf.gunTracked = t.gun;
             std::memcpy(hf.gunPose, t.launcherPose, sizeof(hf.gunPose));
         }
+        // A raked well (the M1911's grip): the module works on the well's own frame (handmag.h wellTurn); its answers turned back below.
+        if (magGun && magGun->wellTurn != 0.0f) {
+            float frame[12];
+            std::memcpy(frame, hf.gunPose, sizeof(frame));
+            handmag::WellPose(*magGun, frame, hf.gunPose);
+        }
         // That hand's own controller, glove and front place (each its own: a film round's scripted hand too, as SqueezeOf and HandPoseOf give it), its reach
         // to the belly (the pouch is fed the hand at work too), free of the gun's grips.
         XrPosef handGrip{};
@@ -9003,7 +9009,7 @@ void Update(const XrPosef& head) {
         if (magGun) {
             t.mag = heldMag.mag;
             if (heldMag.mag)
-                std::memcpy(t.magPose, heldMag.magPose, sizeof(t.magPose));
+                handmag::FrameFromWell(*magGun, heldMag.magPose, t.magPose);  // (the frame's pose with it seated; a straight well's as it is)
         }
         t.heldMagHidden = heldMag.hideSeated || magazine.hideSeated;
         t.heldLeverBack = heldMag.leverBack;
@@ -9049,9 +9055,16 @@ void Update(const XrPosef& head) {
         const float kick = reload::StepCover(s_heldKick, frameSeconds, false, 0.0f);
         if (magGun && magGun->kickLever > 0.0f)
             t.heldLeverBack = std::fmax(t.heldLeverBack, magGun->kickLever * kick);
+        // A pistol's slide held open on its stop while it's dry (the last round fired, or racked on an empty magazine), till the stop or a rack sends it home.
+        if (magGun && magGun->leverLock > 0.0f && magGun->boltCatch && g_heldDry)
+            t.heldLeverBack = std::fmax(t.heldLeverBack, magGun->leverLock);
         t.heldOldRocked = heldMag.oldRocked;
-        if (heldMag.oldRocked)
-            std::memcpy(t.heldOldRock, heldMag.oldRock, sizeof(t.heldOldRock));
+        if (heldMag.oldRocked) {
+            if (magGun)
+                handmag::RockOnFrame(*magGun, heldMag.oldRock, t.heldOldRock);
+            else
+                std::memcpy(t.heldOldRock, heldMag.oldRock, sizeof(t.heldOldRock));
+        }
         if (heldTesting) {
             std::memcpy(t.leftPose, heldTestGlove, sizeof(t.leftPose));
             Transform(t.leftPose, g_leftAnchor, t.leftWrist);
@@ -10088,7 +10101,9 @@ void Update(const XrPosef& head) {
             InvertRigid(AsHeld(t, t.launcherPose), inverse);  // (the palm on the gun as the hands hold it: a kick isn't a slap)
             Transform(inverse, palm, onGun);
             int loaded = 0, spare = 0;
-            const bool slapped = reload::Slapped(onGun, s_havePalm ? s_palmWas : onGun, s_havePalm ? frameSeconds : 0.0f, touching ? touch : nullptr, s_onRelease, magGun->release, shapeLoaded);
+            float release[3];
+            handmag::OnFrame(*magGun, magGun->release, release);  // (on the frame, as the palm and the touch are)
+            const bool slapped = reload::Slapped(onGun, s_havePalm ? s_palmWas : onGun, s_havePalm ? frameSeconds : 0.0f, touching ? touch : nullptr, s_onRelease, release, shapeLoaded);
             if (slapped && g_heldDry && !heldMag.fist && !skin::MagazineOut() && ammo::Get(loaded, spare) && loaded > 1) {
                 g_heldDry = false;
                 PlayGunsOwn("bolt", "bolt");
@@ -10112,8 +10127,10 @@ void Update(const XrPosef& head) {
             InvertRigid(AsHeld(t, t.launcherPose), inverse);
             Transform(inverse, g_rightPalm, onGun);
             int loaded = 0, spare = 0;
+            float release[3];
+            handmag::OnFrame(*magGun, magGun->release, release);
             const bool slapped = reload::Slapped(onGun, s_havePalm ? s_palmWas : onGun, s_havePalm ? frameSeconds : 0.0f, rightTouching ? rightTouch : nullptr, s_onRelease,
-                                                 magGun->release, shapeLoaded);
+                                                 release, shapeLoaded);
             if (slapped && g_heldDry && !heldMag.fist && !skin::MagazineOut() && ammo::Get(loaded, spare) && loaded > 1) {
                 g_heldDry = false;
                 PlayGunsOwn("bolt", "bolt");

@@ -10030,6 +10030,12 @@ constexpr HeldMagBones kMk11Bones{.gun = &kMk11Mag, .colour = 3, .spareColour = 
 // M240's: the cover up, the box off along its own way (only with the cover up) and taken anywhere along it, a fresh one home by itself along its way on,
 // the belt pinched and laid, the cover shut, the handle over or under; nothing knocks the box out. Its handle's knob on the right (x -0.076 to -0.069, y
 // 0.015 to 0.027, z 0.462 to 0.481).
+// The M1911's (m1911rows.h): its magazine bone 0 in both passes, its top round's draw, the depth pass's round bone 5; its slide, bone 4, the lever.
+constexpr HeldMagBones kM1911Bones{.gun = &m1911rows::kMag, .colour = m1911rows::kMagBone, .spareColour = -1, .roundsCount = m1911rows::kRoundsCount,
+                                   .roundsStart = m1911rows::kRoundsStart, .rounds = 0, .depth = {m1911rows::kDepthMag, m1911rows::kDepthRound}, .spareDepth = -1,
+                                   .lever = m1911rows::kSlideBone,
+                                   .boxMin = {m1911rows::kMagBoxMin[0], m1911rows::kMagBoxMin[1], m1911rows::kMagBoxMin[2]},
+                                   .boxMax = {m1911rows::kMagBoxMax[0], m1911rows::kMagBoxMax[1], m1911rows::kMagBoxMax[2]}};
 constexpr HeldMagBones kM249Bones{.gun = &m249rows::kMag, .colour = -1, .spareColour = -1, .roundsCount = 0, .roundsStart = 0, .rounds = 0, .depth = {m249rows::kDepthBox, -1},
                                   .spareDepth = -1, .lever = m249rows::kHandleBone,
                                   .boxMin = {m249rows::kBoxMin[0], m249rows::kBoxMin[1], m249rows::kBoxMin[2]}, .boxMax = {m249rows::kBoxMax[0], m249rows::kBoxMax[1], m249rows::kBoxMax[2]},
@@ -10146,12 +10152,12 @@ constexpr HeldKind kHeldKinds[] = {
      &kSaiga12kBones, saiga12krows::kDepth, saiga12krows::kSpreadRow, saiga12krows::kShape, saiga12krows::kBodyStart},
     // The M1911 (multiplayer, every US kit's sidearm; measured live 2026-12-06: build\m1911live, docs/research/m1911.md; its numbers in m1911rows.h, which
     // tools/m1911test.cpp holds to the dumps): frame bone 1 in both passes, its depth pass 10380 from 10380. Its iron sights' line 0.13 degrees below z;
-    // its muzzle the bore's ring on the slide's face; its port where its shell effect is in its data; its palms the game's two-handed hold. No magazine
-    // by hand yet (the train M9's rig shares its skeleton: the next step), so no HeldMagBones: the game's own reload.
+    // its muzzle the bore's ring on the slide's face; its port where its shell effect is in its data; its palms the game's two-handed hold. Its magazine
+    // and slide by hand the held guns' way (kM1911Bones: a raked well, the slide the lever, its stop the catch).
     {m1911rows::kBody, m1911rows::kFrameBone, m1911rows::kUp, {m1911rows::kSights[0], m1911rows::kSights[1], m1911rows::kSights[2]},
      {m1911rows::kMuzzle[0], m1911rows::kMuzzle[1], m1911rows::kMuzzle[2]}, {m1911rows::kPort[0], m1911rows::kPort[1], m1911rows::kPort[2]},
      {m1911rows::kRightPalm[0], m1911rows::kRightPalm[1], m1911rows::kRightPalm[2]}, {m1911rows::kLeftPalm[0], m1911rows::kLeftPalm[1], m1911rows::kLeftPalm[2]},
-     nullptr, m1911rows::kDepth, m1911rows::kSpreadRow, m1911rows::kShape, m1911rows::kBodyStart},
+     &kM1911Bones, m1911rows::kDepth, m1911rows::kSpreadRow, m1911rows::kShape, m1911rows::kBodyStart},
 };
 // Each handle drawn apart (handleruns.h) a held gun's of the table above, one with no lever bone (nothing else moves it), on that gun's own two passes'
 // draws, its runs and its stem's top inside them (handleruns::Gaps takes them).

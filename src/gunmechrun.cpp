@@ -9,6 +9,7 @@
 #include "gunmechshadow.h"
 #include "log.h"
 #include "recoilguns.h"
+#include "togetherpolicy.h"
 
 namespace gunmechrun {
 namespace {
@@ -22,6 +23,9 @@ bool g_counted = false;  // the shadow follows a count (else met full, following
 std::atomic<int> g_outs{0}, g_ins{0};
 std::atomic<int> g_ask{static_cast<int>(Ask::kNone)};
 ULONGLONG g_apartSaidAt = 0;
+// A magazine out or in on a server: the server sets the count a moment later (posebridge), so nothing is compared or taken for a shot or the game's own
+// reload till then.
+ULONGLONG g_settleUntil = 0;
 int g_apartQuiet = 0;  // parts not said since the last said (one line a second at most)
 
 const char* Name() { return g_row ? g_row->name : "gun"; }
@@ -89,7 +93,10 @@ void Asked(Ask what) {
 }
 
 void Frame() {
-    const int slot = ammo::HandSlot();
+    // The gun counted: on a server the one the client Lua says is in the hands (the server's count is that gun's; ammo's HandSlot follows the campaign's
+    // soldier, and stayed on slot 0 with the M1911 drawn on the bench, 2026-12-06); in the campaign the hands' slot, whose gun ammo::Get counts.
+    const bool server = !togetherpolicy::On(togetherpolicy::Feature::kAmmoByHand);
+    const int slot = server && ammo::GameSlot() >= 0 ? ammo::GameSlot() : ammo::HandSlot();
     const recoilguns::Row* row = ammo::RowInSlot(slot);
     int loaded = 0, spare = 0;
     const bool counted = row && ammo::Get(loaded, spare);
@@ -123,6 +130,10 @@ void Frame() {
         if (!fact)
             g_unknownSaid = row;
     } else if (g_gun.known() && g_counted) {
+        const ULONGLONG now = GetTickCount64();
+        if (server && (outs || ins))
+            g_settleUntil = now + 1500;
+        const bool settling = now < g_settleUntil;
         if (outs) {
             const gunmech::Event e = g_gun.MagazineOut();
             Say("the magazine out by hand", e);
@@ -136,7 +147,9 @@ void Frame() {
                 Log("Gunmech: the %s: %s; the bolt %s (the rules: the catch or the handle chambers it; the mod's count already has it)", Name(), g_gun.Line().c_str(),
                     g_gun.gun().state().boltLocked ? "locked back" : "forward on an empty chamber");
         }
-        if (!outs && !ins && rounds < g_lastRounds && g_lastRounds - rounds <= 3) {
+        if (settling) {
+            // (The server's count on its way to the magazine's: taken as it comes.)
+        } else if (!outs && !ins && rounds < g_lastRounds && g_lastRounds - rounds <= 3) {
             // The game fired: the trigger, as the rules have it, once a round.
             for (int i = g_lastRounds - rounds; i > 0; --i) {
                 const gunmech::Event e = g_gun.Shot();
@@ -151,7 +164,9 @@ void Frame() {
                 rounds);
             g_gun.Adopt(rounds);
         }
-        if (g_gun.Rounds() != rounds)
+        if (settling && g_gun.Rounds() != rounds && (ins || g_gun.gun().state().magIn))
+            g_gun.Adopt(rounds);  // (the fresh magazine's rounds as the server set them)
+        else if (!settling && g_gun.Rounds() != rounds)
             Apart(rounds, outs ? "the magazine out" : ins ? "the magazine in" : "a shot");
         g_lastRounds = rounds;
     } else {
