@@ -95,6 +95,9 @@ struct App {
     std::filesystem::path shot;  // --shot
     std::vector<std::array<std::wstring, 3>> changes;  // --change <section> <key> <value>: given as if typed on the Settings page
     bool save = false;                                  // --save: then Save pressed
+    HBITMAP backdrop = nullptr;       // the window as Paint last drew it (the wallpaper, the panels), before the controls
+    HBRUSH backdropBrush = nullptr;   // it as a pattern brush: the captions and buttons fill from it, so the wallpaper shows round them
+    bool tray = false;                // the icon in the notification area is up
 } app;
 
 std::wstring Widen(const std::string& text) {
@@ -1550,15 +1553,72 @@ void Paint(HWND dialog, HDC target) {
     RECT footer = ToPixels(dialog, kFooterBand);
     footer.bottom = client.bottom;
     theme::draw_footer(dc, footer);
+    // The owner's wallpaper behind every page, dimmed (theme::draw_wallpaper), between the header and the footer.
+    const RECT page{0, ToPixels(dialog, kHeaderBand).bottom, client.right, footer.top};
+    const bool wallpaper = theme::draw_wallpaper(dc, page);
     if (app.current == kCampaign)
-        theme::draw_art(dc, ToPixels(dialog, kArt));
+        theme::draw_art(dc, ToPixels(dialog, kArt), page);
     for (const RECT& panel : kPanels[app.current])
         if (panel.right > panel.left)
             theme::draw_panel(dc, ToPixels(dialog, panel));
     BitBlt(target, 0, 0, client.right, client.bottom, dc, 0, 0, SRCCOPY);
     SelectObject(dc, old);
-    DeleteObject(bitmap);
     DeleteDC(dc);
+    // Kept as the controls' backdrop (WM_CTLCOLORSTATIC, theme::draw_button): over the wallpaper a solid caption box would hide it.
+    if (app.backdropBrush)
+        DeleteObject(app.backdropBrush);
+    if (app.backdrop)
+        DeleteObject(app.backdrop);
+    app.backdrop = wallpaper ? bitmap : nullptr;
+    app.backdropBrush = wallpaper ? CreatePatternBrush(bitmap) : nullptr;
+    theme::set_backdrop(app.backdropBrush, dialog);
+    if (!wallpaper)
+        DeleteObject(bitmap);
+}
+
+// The icon in the notification area (the exe's own, art/launcher.ico): a click shows or hides the window, its menu Show/Hide and Exit.
+constexpr UINT kTrayMessage = WM_APP + 5;
+constexpr UINT kTrayShow = 1, kTrayExit = 2;
+
+void TrayIcon(HWND dialog, DWORD action) {
+    NOTIFYICONDATAW icon{sizeof(icon)};
+    icon.hWnd = dialog;
+    icon.uID = 1;
+    if (action != NIM_DELETE) {
+        icon.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP;
+        icon.uCallbackMessage = kTrayMessage;
+        icon.hIcon = static_cast<HICON>(LoadImageW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(IDI_APP), IMAGE_ICON,
+                                                   GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON), LR_SHARED));
+        wcscpy_s(icon.szTip, L"BF3 VR launcher");
+    }
+    app.tray = Shell_NotifyIconW(action, &icon) ? action != NIM_DELETE : app.tray && action != NIM_DELETE;
+}
+
+void ShowFromTray(HWND dialog, bool show) {
+    if (show) {
+        ShowWindow(dialog, IsIconic(dialog) ? SW_RESTORE : SW_SHOW);
+        SetForegroundWindow(dialog);
+    } else {
+        ShowWindow(dialog, SW_HIDE);
+    }
+}
+
+void TrayMenu(HWND dialog) {
+    const HMENU menu = CreatePopupMenu();
+    const bool shown = IsWindowVisible(dialog) && !IsIconic(dialog);
+    AppendMenuW(menu, MF_STRING, kTrayShow, shown ? L"Hide the launcher" : L"Show the launcher");
+    AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(menu, MF_STRING, kTrayExit, L"Exit");
+    POINT at{};
+    GetCursorPos(&at);
+    SetForegroundWindow(dialog);  // (else the menu stays open after a click elsewhere: Shell_NotifyIcon's documented quirk)
+    const UINT picked = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_NONOTIFY | TPM_RIGHTBUTTON, at.x, at.y, 0, dialog, nullptr);
+    DestroyMenu(menu);
+    PostMessageW(dialog, WM_NULL, 0, 0);
+    if (picked == kTrayShow)
+        ShowFromTray(dialog, !shown);
+    else if (picked == kTrayExit)
+        PostMessageW(dialog, WM_COMMAND, IDCANCEL, 0);
 }
 
 INT_PTR Answer(HWND dialog, LRESULT result) {
@@ -1610,8 +1670,18 @@ void InitWindow(HWND dialog) {
         }
     });
     theme::frame(dialog);
+    // The owner's icon on the window too (the title bar's and the taskbar's; the exe's own in Explorer is the first icon resource).
+    const HINSTANCE module = GetModuleHandleW(nullptr);
+    SendMessageW(dialog, WM_SETICON, ICON_BIG, reinterpret_cast<LPARAM>(LoadImageW(module, MAKEINTRESOURCEW(IDI_APP), IMAGE_ICON,
+        GetSystemMetrics(SM_CXICON), GetSystemMetrics(SM_CYICON), LR_SHARED)));
+    SendMessageW(dialog, WM_SETICON, ICON_SMALL, reinterpret_cast<LPARAM>(LoadImageW(module, MAKEINTRESOURCEW(IDI_APP), IMAGE_ICON,
+        GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON), LR_SHARED)));
+    if (app.shot.empty())
+        TrayIcon(dialog, NIM_ADD);  // (never for --shot: a picture taken off-screen leaves nothing behind)
     Fit(dialog, true);
 }
+
+const UINT kTaskbarCreated = RegisterWindowMessageW(L"TaskbarCreated");  // (Explorer restarted: the tray icon is put back)
 
 INT_PTR CALLBACK DialogProc(HWND dialog, UINT message, WPARAM wparam, LPARAM lparam) {
     switch (message) {
@@ -1729,6 +1799,18 @@ INT_PTR CALLBACK DialogProc(HWND dialog, UINT message, WPARAM wparam, LPARAM lpa
         const auto dc = reinterpret_cast<HDC>(wparam);
         SetTextColor(dc, InkOf(GetDlgCtrlID(control)));
         SetBkColor(dc, theme::fill(area));
+        wchar_t kind[16]{};
+        GetClassNameW(control, kind, 16);
+        if (app.backdropBrush && _wcsicmp(kind, L"Static") == 0) {  // (a disabled or read-only edit asks here too: it keeps its box)
+            // The window's picture under the caption, aligned to where the caption sits (its DC's own origin counted: PrintWindow's
+            // children draw into the whole window's bitmap, offset), so the wallpaper through the panel runs on behind the words.
+            POINT place{}, origin{};
+            MapWindowPoints(control, dialog, &place, 1);
+            LPtoDP(dc, &origin, 1);
+            SetBrushOrgEx(dc, origin.x - place.x, origin.y - place.y, nullptr);
+            SetBkMode(dc, TRANSPARENT);
+            return reinterpret_cast<INT_PTR>(app.backdropBrush);
+        }
         return reinterpret_cast<INT_PTR>(theme::brush(area));
     }
     case WM_CTLCOLOREDIT:
@@ -1819,11 +1901,38 @@ INT_PTR CALLBACK DialogProc(HWND dialog, UINT message, WPARAM wparam, LPARAM lpa
             break;
         case IDCANCEL:
             KillTimer(dialog, kRefreshTimer);
+            if (app.tray)
+                TrayIcon(dialog, NIM_DELETE);
             EndDialog(dialog, 0);
             break;
         default: return FALSE;
         }
         return TRUE;
+    case kTrayMessage:
+        switch (LOWORD(lparam)) {
+        case WM_LBUTTONUP: ShowFromTray(dialog, !IsWindowVisible(dialog) || IsIconic(dialog)); break;
+        case WM_RBUTTONUP:
+        case WM_CONTEXTMENU: TrayMenu(dialog); break;
+        default: break;
+        }
+        return TRUE;
+    case WM_DESTROY:
+        if (app.tray)
+            TrayIcon(dialog, NIM_DELETE);
+        theme::set_backdrop(nullptr, nullptr);
+        if (app.backdropBrush)
+            DeleteObject(app.backdropBrush);
+        if (app.backdrop)
+            DeleteObject(app.backdrop);
+        app.backdropBrush = nullptr;
+        app.backdrop = nullptr;
+        return FALSE;
+    default:
+        if (message == kTaskbarCreated && kTaskbarCreated && app.shot.empty()) {
+            TrayIcon(dialog, NIM_ADD);
+            return TRUE;
+        }
+        break;
     }
     return FALSE;
 }

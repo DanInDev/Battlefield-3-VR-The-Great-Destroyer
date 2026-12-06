@@ -172,6 +172,11 @@ const Gun kGuns[] = {
     // move, and its two port flaps (1, 5) as it fires; its belt drawn apart. 8.2 kg (the Pecheneg's public figure, empty); a 7.62x54R round with its piece of
     // belt about 26 g; 100 as the game counts its box: 10.8 kg with them (the free hands' line says both). As heavy as the M240 to the ear. No research box.
     {"pkp", "PKP", "Pkp", 23298, 2310, 7, 7, 1u << 0 | 1u << 1 | 1u << 2 | 1u << 3 | 1u << 4 | 1u << 5 | 1u << 8, 8.2f, 0.026f, 100, 0.8f, kHeavy, false, {kPkpBelt}, {}, {}},
+    // The M1911 (multiplayer, every US kit's sidearm; dumped live 2026-12-06, docs/research/m1911.md): frame bone 1 (the frame and grip), its magazine
+    // 0 inside the grip, its slide 4 at home: both kept; its trigger 2 and hammer 3 move. Its two small draws (84/9828 on the slide's top, 468/9912 the
+    // magazine's top round) lie inside it: no part drawn apart. 1.1 kg (the M1911A1's public figure, empty); a .45 ACP round about 21 g; 7 as its
+    // magazine holds them. No research box.
+    {"m1911", "M1911", "M1911", 9828, 0, 1, 1, 1u << 2 | 1u << 3, 1.1f, 0.021f, 8, 1.0f, kMetal, false, {}, {}, {}},
     {"smaw", "SMAW (its case on)", "Smaw", 21756, 21756, 0, 2, 0u, 13.6f, 0.0f, 1, 0.8f, kHeavy, false, {}, {}, {}},
     {"smaw_bare", "SMAW (bare)", "SmawBare", 21756, 21756, 0, 2, 0u, 7.7f, 0.0f, 1, 0.8f, kHeavy, true, {},
      {-0.112f, -0.179f, -0.193f}, {0.083f, 0.181f, 0.641f}},

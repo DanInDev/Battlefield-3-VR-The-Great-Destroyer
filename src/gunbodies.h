@@ -551,6 +551,31 @@ inline constexpr float kPkpHull[22][3] = {
 inline constexpr loose::Spec kPkp{.name = "pkpgun", .boxMin = {-0.0384f, -0.1235f, -0.0790f}, .boxMax = {0.0304f, 0.1155f, 1.1304f}, .sweep = 0.0f, .sag = 0.0f,
     .massEmpty = 8.2000f, .massRound = 0.0260f, .capacity = 100, .bounce = 0.8000f, .keep = true, .hull = kPkpHull, .hullPoints = 22};
 
+// M1911: 9828@0, frame bone 1, core bone 1 (1800 of 3125 vertices), nothing left out;
+// kept 3125 vertices; its middle (0.000 0.013 0.086), its footprint 2.0 cm wide, its keel at x 0.006; 18 hull points, the rest from 10.
+inline constexpr float kM1911Hull[18][3] = {
+    {0.0063f, -0.0862f, 0.0082f},  // keel back
+    {0.0063f, -0.0915f, 0.0514f},  // keel middle
+    {0.0063f, 0.0230f, 0.2258f},  // keel front
+    {0.0063f, -0.0699f, -0.0091f},  // back end
+    {0.0000f, 0.0446f, 0.2284f},  // front end
+    {0.0049f, 0.0667f, 0.0400f},  // gap
+    {-0.0104f, 0.0264f, 0.0044f},  // gap
+    {-0.0005f, 0.0646f, 0.2214f},  // gap
+    {0.0063f, -0.0747f, 0.0213f},  // gap
+    {-0.0146f, -0.0697f, 0.0213f},  // guard
+    {0.0109f, 0.0554f, 0.2258f},  // gap
+    {0.0034f, 0.0384f, -0.0044f},  // gap
+    {-0.0111f, 0.0554f, 0.0266f},  // gap
+    {0.0155f, 0.0289f, 0.0276f},  // gap
+    {-0.0085f, 0.0278f, 0.2258f},  // gap
+    {-0.0104f, -0.0704f, 0.0000f},  // guard
+    {0.0109f, 0.0554f, 0.0266f},  // gap
+    {-0.0070f, -0.0848f, 0.0389f},  // guard
+};
+inline constexpr loose::Spec kM1911{.name = "m1911gun", .boxMin = {-0.0148f, -0.0585f, -0.0324f}, .boxMax = {0.0153f, 0.0849f, 0.2051f}, .sweep = 0.0f, .sag = 0.0f,
+    .massEmpty = 1.1000f, .massRound = 0.0210f, .capacity = 8, .bounce = 1.0000f, .keep = true, .hull = kM1911Hull, .hullPoints = 18};
+
 // SMAW (its case on): 21756@21756, frame bone 0, core bone 2 (3886 of 4163 vertices), nothing left out;
 // kept 4163 vertices; its middle (-0.009 0.071 0.036), its footprint 3.9 cm wide, its keel at x 0.000; 22 hull points, the rest from 21.
 // its case: bone 1's 257 vertices, at home (their middle 5.4 mm from it).
@@ -630,6 +655,7 @@ inline constexpr Body kBodies[] = {
     {"at4", &kAt4, {-0.0797f, -0.0911f, -0.0011f}, {0.0768f, 0.1578f, 0.9985f}, kPolymer, 19},
     {"saiga12k", &kSaiga12k, {-0.0447f, -0.1312f, -0.0122f}, {0.0249f, 0.0897f, 0.8374f}, kMetal, 11},
     {"pkp", &kPkp, {-0.1360f, -0.1859f, 0.0045f}, {0.1539f, 0.1167f, 1.2139f}, kHeavy, 18},
+    {"m1911", &kM1911, {-0.0146f, -0.0915f, -0.0091f}, {0.0155f, 0.0667f, 0.2284f}, kMetal, 10},
     {"smaw", &kSmaw, {-0.1099f, -0.1771f, -0.7259f}, {0.0832f, 0.1792f, 0.6399f}, kHeavy, 21},
     {"smaw_bare", &kSmawBare, {-0.1099f, -0.1771f, -0.1912f}, {0.0832f, 0.1792f, 0.6399f}, kHeavy, 20},
 };

@@ -169,4 +169,7 @@ opened in this folder.
   log's last `Input:` line before thinking the owner is back; wait the 30 s out after a mod key.
 - The bench's `shot` is too slow for anything under a second (a knife swing): `burstnow` saves nothing with no session. Grab the screen
   in a loop from one PowerShell process instead (the window's rectangle from the log's `Window: fitted ... WxH at (X, Y)`, DPI-aware).
+- 2026-12-06: the bench client runs at ~7 fps (the stream view and HUD cost ~150 ms a frame), so `key`'s 80 ms press fell between frames:
+  `key 2` never drew the pistol while `f` sometimes did. `key` now holds 400 ms. A script of your own that presses keys must pick the client by
+  its window title (`Battlefield 3 - Venice*`): the server's console is a `vu.exe` window too, and the first one found took the keys.
 - PowerShell 5.1's `Set-Content -Encoding utf8` writes a BOM: a commit message file made so starts the subject with one. Write it from the Bash tool (`printf ... > file`) or with the Write tool.

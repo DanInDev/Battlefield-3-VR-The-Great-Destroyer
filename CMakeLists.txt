@@ -580,6 +580,13 @@ add_executable(saiga12ktest tools/saiga12ktest.cpp src/handpose.cpp src/loose.cp
 target_compile_definitions(saiga12ktest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 target_link_libraries(saiga12ktest PRIVATE OpenXR::headers)
 
+# The M1911 (multiplayer, every US kit's sidearm), offline: skin.cpp's own rows for it (src/m1911rows.h) against its live dumps (build\m1911live:
+# mesh_9828_0_*, mesh_10380_10380_*, reloadrec.bin; the bench of 2026-12-06): its bones at rest, its sights' line from the rear notch and the front post,
+# the bore round its muzzle, its port on the slide, the depth pass's bones, the game's palms through its recording; and its rows in the shared tables
+# (its held-gun row, its spread row, its shape's recipe, its body), which run everywhere. The dumps' checks skip without them.
+add_executable(m1911test tools/m1911test.cpp src/loose.cpp)
+target_compile_definitions(m1911test PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+
 # The PKP Pecheneg (Operation Swordbreaker), offline: skin.cpp's own rows for it (src/pkprows.h) against its mesh dumps (build\mesh_23298_2310_*, 2310_0, the
 # gloves' 13755_15051), its shape (build\guns\pkp.bin) and its recordings (build\survey\PKP_*.bin), skipped without them; its fitted hands (each its own
 # reload's right hand mirrored onto the left) against its meshes and its shape; its belt reload by hand through handmag on its own table, its box along its
@@ -738,7 +745,10 @@ add_executable(bf3vr_launcher WIN32 src/launcher/main.cpp src/launcher/theme.cpp
     src/launcher/launcher.manifest)
 target_include_directories(bf3vr_launcher PRIVATE ${CMAKE_SOURCE_DIR}/src)
 target_compile_definitions(bf3vr_launcher PRIVATE NOMINMAX UNICODE _UNICODE)
-target_link_libraries(bf3vr_launcher PRIVATE comctl32 shell32 ole32 dwmapi uxtheme windowscodecs winhttp version crypt32)
+target_link_libraries(bf3vr_launcher PRIVATE comctl32 shell32 ole32 dwmapi uxtheme windowscodecs winhttp version crypt32 msimg32)
+# (The art the resources embed: a changed picture rebuilds the exe.)
+set_property(SOURCE src/launcher/launcher.rc APPEND PROPERTY OBJECT_DEPENDS
+    ${CMAKE_SOURCE_DIR}/src/launcher/art/launcher.ico ${CMAKE_SOURCE_DIR}/src/launcher/art/wallpaper.jpg)
 
 # The one case outside the campaign, a VU client joined to a server named in bf3vr.ini [together] servers (src/together.h), and the game
 # base rule (src/gamebase.h): bf3-vr docs/VR-TOGETHER.md.
@@ -815,6 +825,23 @@ add_executable(gunmechtest tools/gunmechtest.cpp)
 # Every multiplayer gun's traits in one table (src/gunfacts.h; #82), from the class issues #73-#77 and #79: all 69, the families agreeing (belt-feds
 # open bolt, rock-in not drop-free, every hold-open gun with a catch or a handle that releases it), spot checks, each gun fired dry through gunmech.
 add_executable(gunfactstest tools/gunfactstest.cpp)
+
+# Gadgets used by hand (src/gadgetrules.h; #86, #80): placeables set where the hand lets go (C4 on anything, the rest on flat ground, the
+# Claymore faced), the clacker's bail and firm squeeze, the defibrillator charged and pressed apart on the chest, the repair tool's heat, bags.
+add_executable(gadgetrulestest tools/gadgetrulestest.cpp)
+
+# Fire selectors as the real ones (src/firecontrol.h; #85, #72): every gun's selector kind and real order, the game's modes and default, the
+# lever stepped and stopping at its ends, the AUG's two-stage trigger, the shots per pull, safe only as an option.
+add_executable(firecontroltest tools/firecontroltest.cpp)
+
+# Sidearm triggers (src/pistolrules.h; #87, #79): single action, DA/SA, striker and revolver break points on the analogue trigger, the reset,
+# the M9's decocker, the G18 on auto, the 93R's folding grip, the M1911's grip safety as an option.
+add_executable(pistolrulestest tools/pistolrulestest.cpp)
+
+# Launchers used by hand as the real ones (src/launcherrules.h; #88, #39): the RPG-7V2 muzzle-loaded and thumb-cocked, the SMAW's container
+# twisted off and on at the back, the Stinger/Igla/Javelin gripstock onto a new tube and the lock only at the eye, the M320's breech (no
+# extractor), the M26 MASS on gunmech's straight pull.
+add_executable(launcherrulestest tools/launcherrulestest.cpp)
 
 # The launcher's Settings page without a window (src/launcher/settingsfile.h; docs/LAUNCHER.md "Settings"): bf3vr.ini read as Windows reads it and
 # edited in place (one line changed, every comment kept, a missing key or section added), the player's input checked against each setting's range,

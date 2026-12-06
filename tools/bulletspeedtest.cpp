@@ -6,7 +6,7 @@
 //       the handcuffs, the dummy)
 //   b3  the rule, every gun at factors 1 to 5: never slower than the game's, never past its round's real speed, its factor's at most; marked when
 //       faster, the game's own read back exactly (Game) whatever factor wrote it, a written speed never a game speed; the game's own where no
-//       faster (the M9, the Glock 18, the .44, the UMP-45, the AS Val); "bulletspeed 1" puts the game's own back to the bit; a new factor taken from
+//       faster (the M9, the M1911, the Glock 18, the .44, the UMP-45, the AS Val); "bulletspeed 1" puts the game's own back to the bit; a new factor taken from
 //       the game's own, never compounded
 //   b4  launchers and scripted things left alone: every row of a launcher's kind or none, at its own speed and at a rifle's, never written; a
 //       rocket's tilted shot (the RPG-7's and the AT4's (0 0.01 1)), a shot taking on the gun's speed, one with a sideways speed: never a bullet's;
@@ -161,7 +161,7 @@ int main() {
                   notBack == 0 && compounded == 0,
               what);
         // The guns the game already fires at their round's speed or faster: as the game has them at every factor.
-        const char* const asGame[] = {"M9", "Glock 18", ".44 Magnum", "UMP-45", "AS Val"};
+        const char* const asGame[] = {"M9", "M1911", "Glock 18", ".44 Magnum", "UMP-45", "AS Val"};
         int changed = 0;
         for (const char* name : asGame) {
             const recoilguns::Row* row = RowNamed(name);
@@ -169,7 +169,7 @@ int main() {
             for (const float f : kFactors)
                 changed += !r || !SameBits(bulletspeed::Wanted(r->game, r->real, f), r->game);
         }
-        std::snprintf(what, sizeof(what), "b3 the M9, the Glock 18, the .44 Magnum, the UMP-45 and the AS Val (the game's own at or past their rounds' real speed): "
+        std::snprintf(what, sizeof(what), "b3 the M9, the M1911, the Glock 18, the .44 Magnum, the UMP-45 and the AS Val (the game's own at or past their rounds' real speed): "
                                           "changed at some factor %d", changed);
         Check(changed == 0, what);
         // The default's own numbers for the guns the campaign puts in the hands most.

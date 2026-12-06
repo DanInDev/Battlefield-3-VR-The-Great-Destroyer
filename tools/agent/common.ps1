@@ -22,8 +22,9 @@ function Get-GateStampPath([string]$root) { Join-Path $root '.claude\gate.json' 
 function Test-RunActive([string]$root) { Test-Path (Get-RunMarkerPath $root) }
 
 # Files that must never be in the repository (docs/SAFETY.md): dumps, executables, game files, screenshots, logs, the
-# server's key and passwords, the join link. pictures/ and docs/img/ hold the project's own chosen pictures.
-$script:ForbiddenPattern = '(?i)\.(dmp|exe|dll|pdb|gpr|i64|idb|rdc|bmp|dds|ebx|res|chunk|sb|toc|cas|cat)$|(^|/)(screenshots|dumps|survey)/|^build[^/]*/|(^|/)bf3_mem|\.log$|(^|/)(server\.key|invite\.txt)$|(^|/)Instance/|(^|/)BF3 VR report\.txt$|^(?!pictures/|docs/img/).*\.(png|jpe?g)$'
+# server's key and passwords, the join link. pictures/ and docs/img/ hold the project's own chosen pictures; src/launcher/art/ the
+# launcher's (the owner's wallpaper and icon, 2026-12-06), beside launcher.rc that embeds them.
+$script:ForbiddenPattern = '(?i)\.(dmp|exe|dll|pdb|gpr|i64|idb|rdc|bmp|dds|ebx|res|chunk|sb|toc|cas|cat)$|(^|/)(screenshots|dumps|survey)/|^build[^/]*/|(^|/)bf3_mem|\.log$|(^|/)(server\.key|invite\.txt)$|(^|/)Instance/|(^|/)BF3 VR report\.txt$|^(?!pictures/|docs/img/|src/launcher/art/).*\.(png|jpe?g)$'
 
 function Get-ForbiddenFiles([string]$root) {
 	$files = & git -C $root ls-files --cached --others --exclude-standard 2>$null
