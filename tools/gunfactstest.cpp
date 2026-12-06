@@ -5,10 +5,11 @@
 //      a catch to press or a handle that sends the bolt home, and no gun without a hold-open has either; a slide stop only on a slide
 //   f3 spot checks against the class issues' rows
 //   f4 every gun through gunmech: fired dry, it locks its bolt back exactly when its row holds open
-//   f5 the rows still marked "?": exactly the 29 with a "?" in the class issues
+//   f5 the rows still marked "?": exactly the 29 with a "?" in the class issues, and the 870 (departs from #77)
 //   f6 B on every gun through gunmech: a drop-free magazine falls, one that isn't stays unlatched in the well, a pulled one (P90), a belt, a tube
 //      or a cylinder: nothing; the catch works exactly on the guns that hold open with a catch to press (the SVD's handle instead)
-//   f7 every row against the issues' columns, transcribed apart from the table: the 52 handle letters given, the hold-open column, the bullpups
+//   f7 the handle letters the issues give (52), the hold-open column, the bullpups
+//   f8 every row's other columns as the issues read: feed, release, drop-free, the handle's side and movement, the catch's spot
 // The exit code is the failures.
 
 #include <cstdio>
@@ -146,13 +147,14 @@ int main() {
             "M40A5", "QBU-88", "L96", "JNG-90", "SV98", "SKS", "M98B",                    // #76
             "USAS-12", "MK3A1", "SPAS-12", "PP-2000", "MP7", "PP-19", "M5K",              // #77
             "MP443", ".44 Magnum", "MP412 Rex",                                           // #79
+            "870MCS",  // no "?" in #77, but the row departs from it (no hold-open, as the real 870) until #77 settles it
         };
         int wrong = 0;
         for (const Gun& g : All())
             if (g.checked == (kQuestioned.count(g.name) != 0))
                 ++wrong, std::printf("    %s: checked %d, the issue's row %s a \"?\"\n", std::string(g.name).c_str(), g.checked,
                                      g.checked ? "has" : "has no");
-        Check(wrong == 0 && n == 29 && kQuestioned.size() == 29, "f5", "unchecked exactly the 29 rows with a \"?\" in the class issues");
+        Check(wrong == 0 && n == 30 && kQuestioned.size() == 30, "f5", "unchecked exactly the 29 rows with a \"?\" in the class issues, and the 870");
     }
     // f6
     {
@@ -232,6 +234,69 @@ int main() {
         Check(bad == 0 && handles == 52 && sg, "f7",
               "52 handle letters, the hold-open column on 65 rows, the 14 bullpups as the issues say; SG553 and AUG handles move, UMP-45 catch left, "
               "PP-19 rocked in");
+    }
+    // f8: the rest of each row's columns, all 69, as the issues' Feed, Handle and Hold-open columns read (checked word by word against each row's
+    // text on 2026-12-06: "box (D)" is the rock-in family; an AR's "catch left" is the catch's side, its handle at the back). Per row six letters:
+    //   feed     X box, R rocked in, T top, D drum, L belt, U tube, C cylinder     release  b button, p paddle, u pull, l lever (cover, gate, latch)
+    //   drop-free d or -                       handle side  L left, R right (or both, or at the back)        handle  m moves with each shot, s still
+    //   catch    - none, l left, g trigger guard, w behind the magwell, t top-left, u under the port, h the trigger hand's thumb, s slide stop
+    {
+        static const std::pair<std::string_view, std::string_view> kColumns[] = {
+            {"M16A3", "XbdRsl"}, {"M416", "XbdRsl"}, {"AEK-971", "Rp-Rm-"}, {"M16A4", "XbdRsl"}, {"F2000", "Xb-Ls-"}, {"AN-94", "Rp-Rm-"},
+            {"G3A3", "XbdLs-"}, {"KH2002", "XbdRs-"}, {"AK-74M", "Rp-Rm-"}, {"FAMAS", "XbdRs-"}, {"L85A2", "XbdRmt"}, {"SCAR-L", "XbdLml"},
+            {"AUG A3", "XbdLmw"}, {"G36C", "XpdRsg"}, {"AKS-74u", "Rp-Rm-"}, {"M4A1", "XbdRsl"}, {"SG553", "XpdRml"}, {"G53", "XbdLs-"},
+            {"QBZ-95B", "XpdRs-"}, {"ACW-R", "XbdLsl"}, {"MTAR-21", "XpdLsw"}, {"SCAR-H", "XbdLml"}, {"M4", "XbdRsl"}, {"A-91", "Rp-Rs-"},
+            {"M249", "LldRs-"}, {"PKP Pecheneg", "LldRs-"}, {"M240B", "LldRs-"}, {"RPK-74M", "Rp-Rm-"}, {"M60E4", "LldRs-"},
+            {"Type 88 LMG", "LldRs-"}, {"QBB-95", "DpdRs-"}, {"MG36", "DpdRsg"}, {"L86A2", "XbdRmt"}, {"LSAT", "LldLs-"}, {"M27 IAR", "XbdRsl"},
+            {"SVD", "Rp-Rm-"}, {"MK11 Mod 0", "XbdRsl"}, {"M40A5", "XpdRs-"}, {"QBU-88", "XpdRm-"}, {"L96", "XpdRs-"}, {"M417", "XbdRsl"},
+            {"JNG-90", "XbdRs-"}, {"SV98", "XbdRs-"}, {"SKS", "XpdRm-"}, {"M98B", "XpdRs-"}, {"M39 EMR", "Rp-Rm-"}, {"M1014", "UldRmu"},
+            {"Saiga 12K", "Rp-Rm-"}, {"870MCS", "UldRs-"}, {"DAO-12", "CldRs-"}, {"USAS-12", "XbdLs-"}, {"MK3A1", "XbdRs-"}, {"SPAS-12", "UldRs-"},
+            {"UMP-45", "XpdLsl"}, {"PP-2000", "XbdRm-"}, {"PDW-R", "XbdRs-"}, {"P90", "Tu-Rs-"}, {"MP7", "XpdRsh"}, {"AS VAL", "Rp-Rm-"},
+            {"PP-19", "Rp-Rm-"}, {"M5K", "XbdLs-"}, {"M1911", "XbdRss"}, {"M9", "XbdRss"}, {"G17C", "XbdRss"}, {"MP443", "XbdRss"},
+            {"G18", "XbdRss"}, {".44 Magnum", "CldRs-"}, {"93R", "XbdRss"}, {"MP412 Rex", "CldRs-"},
+        };
+        const auto code = [](const Gun& g) {
+            std::string c;
+            switch (g.traits.feed) {
+            case Feed::kBox: c += 'X'; break;
+            case Feed::kRock: c += 'R'; break;
+            case Feed::kTop: c += 'T'; break;
+            case Feed::kDrum: c += 'D'; break;
+            case Feed::kBelt: c += 'L'; break;
+            case Feed::kTube: c += 'U'; break;
+            case Feed::kCylinder: c += 'C'; break;
+            }
+            switch (g.traits.release) {
+            case Release::kButton: c += 'b'; break;
+            case Release::kPaddle: c += 'p'; break;
+            case Release::kPull: c += 'u'; break;
+            case Release::kLever: c += 'l'; break;
+            }
+            c += g.traits.dropFree ? 'd' : '-';
+            c += g.left ? 'L' : 'R';
+            c += g.moves ? 'm' : 's';
+            switch (g.catchSpot) {
+            case Catch::kNone: c += '-'; break;
+            case Catch::kLeft: c += 'l'; break;
+            case Catch::kTriggerGuard: c += 'g'; break;
+            case Catch::kBehindMagwell: c += 'w'; break;
+            case Catch::kTopLeft: c += 't'; break;
+            case Catch::kUnderPort: c += 'u'; break;
+            case Catch::kThumb: c += 'h'; break;
+            case Catch::kSlideStop: c += 's'; break;
+            }
+            return c;
+        };
+        int bad = 0, rows = 0;
+        for (const auto& [name, want] : kColumns) {
+            const Gun* g = Find(name);
+            ++rows;
+            const std::string got = g ? code(*g) : std::string("missing");
+            if (got != want)
+                ++bad, std::printf("    %s: %s, the issue %s\n", std::string(name).c_str(), got.c_str(), std::string(want).c_str());
+        }
+        Check(bad == 0 && rows == 69 && rows == static_cast<int>(All().size()), "f8",
+              "all 69 rows: feed, release, drop-free, the handle's side and movement, the catch's spot as the issues' columns read");
     }
     std::printf("%s (%d failed)\n", g_failures ? "FAILED" : "ALL PASS", g_failures);
     return g_failures;
