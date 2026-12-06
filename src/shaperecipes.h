@@ -82,6 +82,8 @@ constexpr Rest kRestM249[] = {{1, {0.0f, -0.08879f, 0.28432f}},
 constexpr Rest kRestPkp[] = {{1, {0.02325f, -0.07788f, 0.46253f}}, {2, {-0.05393f, 0.06248f, 0.21961f}}, {3, {0.00347f, 0.10801f, 0.17749f}},
                               {5, {0.02356f, -0.05616f, 0.33597f}}, {6, {0.0f, 0.03502f, 0.21593f}}, {8, {0.00003f, -0.07554f, 0.42469f}}};
 
+// The M1911's trigger (2) and its slide at home (4), unturned on the frame (bone 1): the live dump of 2026-12-06 (docs/research/m1911.md).
+constexpr Rest kRestM1911[] = {{2, {0.0f, 0.08403f, -0.07382f}}, {4, {0.0f, -0.02380f, -0.29957f}}};
 constexpr Recipe kRecipes[] = {
     // name      frame  left out      cells              count  start  ib      vb      bound from, (a further draw's bones), palette bones, at rest
     {"m416",     2, "4",         {57, 102, 299},  {{12768, 0, 52320, 278592, 0, 0, 0, 5, kRestM416, 3}}, 1},        // its magazine
@@ -120,6 +122,9 @@ constexpr Recipe kRecipes[] = {
     // Its feed cover (8, with 3, 5 and 2 on it) stays in it, shut (it moves only with the hand on it, as the M240's lid); its belt (2310/0) is a draw of its own,
     // never in it. Made from build\mesh_23298_2310_* by gunshape.exe as the row says (pkptest holds the row to it).
     {"pkp",      7, "0,4",       {67, 114, 437},  {{23298, 2310, 102432, 556192, 57888, 0, 0, 9, kRestPkp, 6}}, 1},  // its box, its handle
+    // The M1911 (multiplayer): its slide kept at home in it (a shape of the gun at rest, as every gun's: drawn back, it isn't read back); its
+    // magazine and its hammer (cocked, turned 53 degrees, it moves as it fires) left out. Made from the live dump mesh_9828_0_* by gunshape.exe.
+    {"m1911",    1, "0,3",       {44, 84, 113},   {{9828, 0, 41520, 187984, 0, 0, 0, 5, kRestM1911, 2}}, 1},  // its magazine, its hammer
 };
 
 inline const Recipe* Find(const char* name) {

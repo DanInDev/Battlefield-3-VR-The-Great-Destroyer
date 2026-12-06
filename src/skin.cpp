@@ -88,6 +88,7 @@
 #include "m249rows.h"
 #include "saiga12krows.h"
 #include "pkprows.h"
+#include "m1911rows.h"
 #include "lidride.h"
 #include "headmove.h"
 #include "input.h"
@@ -6187,11 +6188,18 @@ DWORD WINAPI ClearRifleSpread(LPVOID which) {
          {0.5f, 3, 0.12f, 15, 1.5f, 3, 0.12f, 15},
          {4, 7, 0.12f, 15, 5, 7, 0.12f, 15},
          {3, 7, 0.12f, 15, 4, 7, 0.12f, 15}, 560},  // the PKP (its 7.62x54R at 560 m/s)
+        // (Weapons/M1911/M1911's GunSwayData c3918bf9, read from the game's files by gamesounds --dump: standing base, moving, jumping, sprinting, the
+        // two vaults and its recoil; its zoomed, crouched and prone base and moving rows, the crouched and prone its standing ones. 0.2 a shot each.)
+        {{1, 7, 0.2f, 15, 1.5f, 7, 0.2f, 15, 7, 7, 0.2f, 15, 3, 7, 0.2f, 15, 2.5f, 7, 0.2f, 15, 2.5f, 7, 0.2f, 15, 6, 0.7f, -0.1f, 0.1f, 10, 20},
+         {0.5f, 3, 0.2f, 15, 0.5f, 3, 0.2f, 15},
+         {1, 7, 0.2f, 15, 1.5f, 7, 0.2f, 15},
+         {1, 7, 0.2f, 15, 1.5f, 7, 0.2f, 15}, m1911rows::kSpeed},  // the M1911 (its .45 at 300 m/s)
     };
     static_assert(swayown::kMk11Row < std::size(kGuns) && kGuns[swayown::kMk11Row].speed == swayown::kMk11Speed, "swayown.h's Mk11 row is the Mk11's");
-    static_assert(saiga12krows::kSpreadRow + 1 == pkprows::kSpreadRow && std::size(kGuns) == pkprows::kSpreadRow + 1 &&
-                      kGuns[saiga12krows::kSpreadRow].speed == 300.0f && kGuns[pkprows::kSpreadRow].speed == 560.0f,
-                  "the Saiga 12K's row (saiga12krows::kSpreadRow, 300 m/s) and the PKP's after it (pkprows::kSpreadRow, 560 m/s), the table's last");
+    static_assert(saiga12krows::kSpreadRow + 1 == pkprows::kSpreadRow && pkprows::kSpreadRow + 1 == m1911rows::kSpreadRow &&
+                      std::size(kGuns) == m1911rows::kSpreadRow + 1 && kGuns[saiga12krows::kSpreadRow].speed == 300.0f &&
+                      kGuns[pkprows::kSpreadRow].speed == 560.0f && kGuns[m1911rows::kSpreadRow].speed == m1911rows::kSpeed,
+                  "the Saiga 12K's row (saiga12krows::kSpreadRow, 300 m/s), the PKP's after it (pkprows::kSpreadRow, 560 m/s) and the M1911's, the table's last");
     if (wanted >= std::size(kGuns) || (twin && kGuns[wanted].speed != twin->speed)) {
         scanning.Foreground();
         Log("Rifle: no row %zu in the scatter's table, or its speed isn't swayown.h's: its scatter left as the game has it", wanted);
@@ -10128,6 +10136,14 @@ constexpr HeldKind kHeldKinds[] = {
      {saiga12krows::kMuzzle[0], saiga12krows::kMuzzle[1], saiga12krows::kMuzzle[2]}, {saiga12krows::kPort[0], saiga12krows::kPort[1], saiga12krows::kPort[2]},
      {saiga12krows::kRightPalm[0], saiga12krows::kRightPalm[1], saiga12krows::kRightPalm[2]}, {saiga12krows::kLeftPalm[0], saiga12krows::kLeftPalm[1], saiga12krows::kLeftPalm[2]},
      &kSaiga12kBones, saiga12krows::kDepth, saiga12krows::kSpreadRow, saiga12krows::kShape, saiga12krows::kBodyStart},
+    // The M1911 (multiplayer, every US kit's sidearm; measured live 2026-12-06: build\m1911live, docs/research/m1911.md; its numbers in m1911rows.h, which
+    // tools/m1911test.cpp holds to the dumps): frame bone 1 in both passes, its depth pass 10380 from 10380. Its iron sights' line 0.13 degrees below z;
+    // its muzzle the bore's ring on the slide's face; its port where its shell effect is in its data; its palms the game's two-handed hold. No magazine
+    // by hand yet (the train M9's rig shares its skeleton: the next step), so no HeldMagBones: the game's own reload.
+    {m1911rows::kBody, m1911rows::kFrameBone, m1911rows::kUp, {m1911rows::kSights[0], m1911rows::kSights[1], m1911rows::kSights[2]},
+     {m1911rows::kMuzzle[0], m1911rows::kMuzzle[1], m1911rows::kMuzzle[2]}, {m1911rows::kPort[0], m1911rows::kPort[1], m1911rows::kPort[2]},
+     {m1911rows::kRightPalm[0], m1911rows::kRightPalm[1], m1911rows::kRightPalm[2]}, {m1911rows::kLeftPalm[0], m1911rows::kLeftPalm[1], m1911rows::kLeftPalm[2]},
+     nullptr, m1911rows::kDepth, m1911rows::kSpreadRow, m1911rows::kShape, m1911rows::kBodyStart},
 };
 // Each handle drawn apart (handleruns.h) a held gun's of the table above, one with no lever bone (nothing else moves it), on that gun's own two passes'
 // draws, its runs and its stem's top inside them (handleruns::Gaps takes them).
