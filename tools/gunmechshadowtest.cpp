@@ -1,0 +1,165 @@
+// gunmechshadowtest: gunmech.h's rules following the gun in hand from the mod's own events (src/gunmechshadow.h, #72's bench part). An AR (the
+// M16A3) and an AK (the AK-74M) through an empty reload and a tactical one, as #72's monitor check asks; the names the guns' table and the class
+// issues spell otherwise; a belt-fed and a pistol met as the mod counts them. No game needed.
+//   s1 the guns' table's names find their class issue rows (PKP, SG 553, 870 MCS, Glock 18 ...), and a launcher or a knife none
+//   s2 the AR emptied: the last shot locks the bolt back, the trigger then fires nothing; the magazine out, a fresh one in: 30 counted (the mod's
+//      count after Insert), the bolt still back; the catch sends it home: 29+1
+//   s3 the AK emptied: no hold-open, the bolt rides home on the empty chamber and the trigger clicks dry; out, in: 30 in the magazine, nothing
+//      chambered; the catch does nothing (it has none); the handle racked: 29+1
+//   s4 the tactical reload on both: 15+1 out, 30 in, the chambered round kept: 30+1, the bolt never moved
+//   s5 met as the mod counts: an open-bolt belt-fed keeps its chamber empty (200 in the box), a pistol 8+1; Adopt puts the rules back on the
+//      mod's count after the two part
+
+#include <cstdio>
+#include <string>
+
+#include "../src/gunmechshadow.h"
+
+using gunmech::Event;
+using gunmechshadow::Shadow;
+
+namespace {
+
+int g_failures = 0;
+void Check(bool ok, const char* id, const std::string& what) {
+    std::printf("%-4s %s  %s\n", id, ok ? "PASS" : "FAIL", what.c_str());
+    if (!ok)
+        ++g_failures;
+}
+
+Shadow Meet(const char* tableName, int capacity, int rounds) {
+    const gunfacts::Gun* f = gunmechshadow::FactOf(tableName);
+    return f ? Shadow(*f, capacity, rounds) : Shadow();
+}
+
+// Fires until the rules stop; the shots, and the last event.
+int Empty(Shadow& s, Event& last) {
+    int shots = 0;
+    for (int i = 0; i < 200; ++i) {
+        last = s.Shot();
+        if (last != Event::kShot && last != Event::kShotLocked)
+            break;
+        ++shots;
+    }
+    return shots;
+}
+
+}  // namespace
+
+int main() {
+    // ---- s1 ----
+    {
+        const char* const kTable[] = {"PKP", "Type 88", "Glock 18", "MP-443", "SG 553", "870 MCS", "SV-98", "Mk11 Mod 0", "AS Val", "M16A4", "AK-74M", "M1911", "M249"};
+        const char* const kFacts[] = {"PKP Pecheneg", "Type 88 LMG", "G18", "MP443", "SG553", "870MCS", "SV98", "MK11 Mod 0", "AS VAL", "M16A4", "AK-74M", "M1911", "M249"};
+        int right = 0;
+        std::string wrong;
+        for (size_t i = 0; i < std::size(kTable); ++i) {
+            const gunfacts::Gun* f = gunmechshadow::FactOf(kTable[i]);
+            if (f && f->name == kFacts[i])
+                ++right;
+            else
+                wrong += std::string(" ") + kTable[i];
+        }
+        const bool none = !gunmechshadow::FactOf("SMAW") && !gunmechshadow::FactOf("Knife") && !gunmechshadow::FactOf("M82A3") && !gunmechshadow::FactOf(nullptr);
+        // Every row of the guns' table of a gun kind the class issues have (not the campaign's M82A3): its facts found.
+        int rows = 0, found = 0;
+        std::string missing;
+        for (const recoilguns::Row& row : recoilguns::kRows) {
+            const bool gun = row.kind == recoil::Kind::kPistol || row.kind == recoil::Kind::kSmg || row.kind == recoil::Kind::kRifle ||
+                             row.kind == recoil::Kind::kMg || row.kind == recoil::Kind::kShotgun || row.kind == recoil::Kind::kMarksman ||
+                             row.kind == recoil::Kind::kBolt;
+            if (!gun || std::string(row.name) == "M82A3")
+                continue;
+            ++rows;
+            if (gunmechshadow::FactOf(row.name))
+                ++found;
+            else
+                missing += std::string(" ") + row.name;
+        }
+        Check(right == static_cast<int>(std::size(kTable)) && none && found == rows, "s1",
+              "the table's names find their class issue rows (" + std::to_string(right) + " spot names" + (wrong.empty() ? "" : ", wrong:" + wrong) +
+                  "); every gun row of the table " + std::to_string(found) + " of " + std::to_string(rows) + (missing.empty() ? "" : ", missing:" + missing) +
+                  "; a launcher, a knife, the campaign's M82A3 none");
+    }
+
+    // ---- s2: the AR's empty reload ----
+    {
+        Shadow ar = Meet("M16A4", 30, 31);
+        Event last = Event::kNone;
+        const std::string start = ar.Line();
+        const int shots = Empty(ar, last);
+        const bool locked = ar.gun().state().boltLocked && ar.Rounds() == 0;
+        const Event after = ar.Shot();
+        const std::string empty = ar.Line();
+        const Event out = ar.MagazineOut();
+        const Event in = ar.MagazineIn(30);
+        const int counted = ar.Rounds();
+        const bool stillBack = ar.gun().state().boltLocked;
+        const Event home = ar.BoltHome();
+        Check(ar.known() && shots == 31 && locked && after == Event::kNone && out == Event::kMagazineOut && in == Event::kMagazineIn && counted == 30 && stillBack &&
+                  home == Event::kChambered && ar.Line() == "29+1, the bolt forward, a magazine in",
+              "s2", "M16A4 (" + ar.Kind() + "): " + start + "; 31 shots (" + std::to_string(shots) + "), " + empty + ", the trigger then " +
+                        gunmechshadow::EventName(after) + "; out: " + gunmechshadow::EventName(out) + "; in: " + std::to_string(counted) +
+                        " counted, the bolt " + (stillBack ? "still back" : "forward") + "; the catch: " + gunmechshadow::EventName(home) + ", " + ar.Line());
+    }
+
+    // ---- s3: the AK's empty reload ----
+    {
+        Shadow ak = Meet("AK-74M", 30, 31);
+        Event last = Event::kNone;
+        const int shots = Empty(ak, last);
+        const std::string empty = ak.Line();
+        const Event out = ak.MagazineOut();
+        const Event in = ak.MagazineIn(30);
+        const int counted = ak.Rounds();
+        const bool chamberEmpty = ak.gun().state().chamber == gunmech::Chamber::kEmpty;
+        const Event catchPress = ak.gun().traits().boltCatch ? gunmech::Gun(ak.gun()).PressCatch() : Event::kNone;
+        const Event home = ak.BoltHome();
+        Check(ak.known() && shots == 31 && last == Event::kDryClick && !ak.gun().traits().holdOpen && empty == "0+0, the bolt forward, a magazine in" &&
+                  out == Event::kMagazineOut && in == Event::kMagazineIn && counted == 30 && chamberEmpty && catchPress == Event::kNone &&
+                  home == Event::kChambered && ak.Line() == "29+1, the bolt forward, a magazine in",
+              "s3", "AK-74M (" + ak.Kind() + "): 31 shots (" + std::to_string(shots) + "), then " + gunmechshadow::EventName(last) + ": " + empty +
+                        "; out: " + gunmechshadow::EventName(out) + "; in: " + std::to_string(counted) + " counted, " +
+                        (chamberEmpty ? "nothing chambered" : "a round chambered") + "; the catch: " + gunmechshadow::EventName(catchPress) +
+                        "; the handle racked: " + gunmechshadow::EventName(home) + ", " + ak.Line());
+    }
+
+    // ---- s4: the tactical reload ----
+    {
+        bool ok = true;
+        std::string lines;
+        for (const char* name : {"M16A4", "AK-74M"}) {
+            Shadow g = Meet(name, 30, 16);
+            const Event out = g.MagazineOut();
+            const Event in = g.MagazineIn(30);
+            const Event home = g.BoltHome();  // (the game's reload sends nothing: the bolt never moved)
+            ok = ok && g.known() && out == Event::kMagazineOut && in == Event::kMagazineIn && home == Event::kNone && g.Rounds() == 31 &&
+                 g.Line() == "30+1, the bolt forward, a magazine in";
+            lines += std::string(lines.empty() ? "" : "; ") + name + " 15+1 -> " + g.Line();
+        }
+        Check(ok, "s4", "the tactical reload keeps the chambered round: " + lines);
+    }
+
+    // ---- s5: met as the mod counts ----
+    {
+        Shadow belt = Meet("M249", 200, 200);
+        Shadow pistol = Meet("M1911", 8, 9);
+        const bool beltOk = belt.known() && belt.gun().traits().openBolt && belt.gun().state().chamber == gunmech::Chamber::kEmpty && belt.Rounds() == 200;
+        const bool pistolOk = pistol.known() && pistol.Line() == "8+1, the bolt forward, a magazine in";
+        Shadow ar = Meet("M16A4", 30, 31);
+        ar.Shot(), ar.Shot();
+        ar.Adopt(12);
+        const bool adopted = ar.Rounds() == 12 && ar.Line() == "11+1, the bolt forward, a magazine in";
+        Shadow out = Meet("M16A4", 30, 16);
+        out.MagazineOut();
+        out.Adopt(0);
+        const bool outKept = !out.gun().state().magIn && out.Rounds() == 0 && out.Line() == "0+0, the bolt forward, no magazine";
+        Shadow none;
+        Check(beltOk && pistolOk && adopted && outKept && !none.known() && none.Shot() == Event::kNone && none.Line() == "no gun the rules know", "s5",
+              "M249 " + belt.Line() + " (" + belt.Kind() + "); M1911 " + pistol.Line() + "; an AR put back on the mod's 12: " + ar.Line() + "; its magazine out, put on 0: " + out.Line() +
+                  "; no gun: " + none.Line());
+    }
+
+    std::printf("%s (%d failed)\n", g_failures ? "FAILED" : "ALL PASS", g_failures);
+    return g_failures;
+}

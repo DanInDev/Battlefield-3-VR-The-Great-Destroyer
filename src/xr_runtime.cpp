@@ -40,6 +40,7 @@
 #include "bodies.h"
 #include "god.h"
 #include "gputime.h"
+#include "gunmechrun.h"
 #include "hands.h"
 #include "headmove.h"
 #include "headtest.h"
@@ -3419,6 +3420,7 @@ void OnPresent(IDXGISwapChain* swap) {
     // The game's dropped guns (pickups.h), every frame, headset or not: a swap is told to ammo before ammo meets the new gun.
     pickups::OnFrame();
     ammo::Update();
+    gunmechrun::Frame();  // gunmech's rules following the gun in hand (#72): logs only
     input::UpdateM320();
     input::WatchPose();  // (the soldier's pose from the game, headset or not: the stick's stance acts on it, and the stance for the floor below)
     mountseat::Frame();  // (the mounted gun's seat, headset or not: the one state the seat's gates read; off until its rows are measured: mountseat.h)

@@ -15,6 +15,7 @@
 #include "camera.h"
 #include "config.h"
 #include "god.h"
+#include "gunmechrun.h"
 #include "gunprofile.h"
 #include "gunslots.h"
 #include "hands.h"
@@ -1782,6 +1783,7 @@ void Update() {
 }
 
 void Eject() {
+    gunmechrun::MagazineOut();  // (the rules follow it: gunmechrun.h, nothing written by them)
     if (TogetherMagazine(false, "a magazine"))
         return;
     uintptr_t firing = Firing();
@@ -1823,6 +1825,7 @@ static bool TogetherReload(const char* what) {
 }
 
 void Insert() {
+    gunmechrun::MagazineIn();
     if (TogetherReload("a magazine"))
         return;
     uintptr_t firing = Firing();
