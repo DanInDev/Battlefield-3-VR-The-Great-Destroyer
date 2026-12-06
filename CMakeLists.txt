@@ -807,6 +807,11 @@ add_executable(launcherhosttest tools/launcherhosttest.cpp src/launcher/hosting.
 target_include_directories(launcherhosttest PRIVATE ${CMAKE_SOURCE_DIR}/src)
 target_compile_definitions(launcherhosttest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
 
+# Every gun as the real one, the rules without a game (src/gunmech.h; #72, #81): hold-open and ride-forward, one dry click, B per release kind,
+# the catch and the trigger sending the bolt home, tactical +1, the handle's stroke (short rides home, eased shows the chamber), the AK's
+# knock-out, magazines keeping their rounds, the open-bolt belt-fed, turn bolt and straight pull, the pump's stroke, the double-action cylinder.
+add_executable(gunmechtest tools/gunmechtest.cpp)
+
 # The launcher's Settings page without a window (src/launcher/settingsfile.h; docs/LAUNCHER.md "Settings"): bf3vr.ini read as Windows reads it and
 # edited in place (one line changed, every comment kept, a missing key or section added), the player's input checked against each setting's range,
 # the steps, the shown values, and the catalog against src/config.cpp's reads and the shipped release/settings/bf3vr.ini.
