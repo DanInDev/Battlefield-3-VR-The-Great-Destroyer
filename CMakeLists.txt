@@ -738,7 +738,10 @@ add_executable(bf3vr_launcher WIN32 src/launcher/main.cpp src/launcher/theme.cpp
     src/launcher/launcher.manifest)
 target_include_directories(bf3vr_launcher PRIVATE ${CMAKE_SOURCE_DIR}/src)
 target_compile_definitions(bf3vr_launcher PRIVATE NOMINMAX UNICODE _UNICODE)
-target_link_libraries(bf3vr_launcher PRIVATE comctl32 shell32 ole32 dwmapi uxtheme windowscodecs winhttp version crypt32)
+target_link_libraries(bf3vr_launcher PRIVATE comctl32 shell32 ole32 dwmapi uxtheme windowscodecs winhttp version crypt32 msimg32)
+# (The art the resources embed: a changed picture rebuilds the exe.)
+set_property(SOURCE src/launcher/launcher.rc APPEND PROPERTY OBJECT_DEPENDS
+    ${CMAKE_SOURCE_DIR}/src/launcher/art/launcher.ico ${CMAKE_SOURCE_DIR}/src/launcher/art/wallpaper.jpg)
 
 # The one case outside the campaign, a VU client joined to a server named in bf3vr.ini [together] servers (src/together.h), and the game
 # base rule (src/gamebase.h): bf3-vr docs/VR-TOGETHER.md.

@@ -3,6 +3,10 @@
 
 LANGUAGE LANG_ENGLISH, SUBLANG_ENGLISH_US
 
+// The owner's own BF3 VR art (2026-12-06), made for the launcher: the icon first, so Explorer shows it as the exe's.
+IDI_APP ICON "art/launcher.ico"
+IDR_WALLPAPER RCDATA "art/wallpaper.jpg"
+
 // Layout in dialog units, as BF4-VR's launcher.rc (main.cpp's panel rectangles use the same): header 0-22, pages 22-226, footer 226-262.
 IDD_MAIN DIALOGEX 0, 0, 420, 262
 STYLE DS_SHELLFONT | WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_CLIPCHILDREN
