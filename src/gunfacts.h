@@ -196,6 +196,13 @@ inline const std::vector<Gun>& All() {
     return guns;
 }
 
+// The traits gunmech takes for the gun: its row's, with no catch to press where the handle alone sends the bolt home.
+inline gunmech::Traits TraitsOf(const Gun& g) {
+    gunmech::Traits t = g.traits;
+    t.boltCatch = !g.byHandle;
+    return t;
+}
+
 // The gun by its menu name; nullptr for none.
 inline const Gun* Find(std::string_view name) {
     for (const Gun& g : All())

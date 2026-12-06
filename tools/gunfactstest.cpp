@@ -6,6 +6,8 @@
 //   f3 spot checks against the class issues' rows
 //   f4 every gun through gunmech: fired dry, it locks its bolt back exactly when its row holds open
 //   f5 the rows still marked "?" (counted, listed)
+//   f6 B on every gun through gunmech: a drop-free magazine falls, one that isn't stays unlatched in the well, a pulled one (P90), a belt, a tube
+//      or a cylinder: nothing; the catch works exactly on the guns that hold open with a catch to press (the SVD's handle instead)
 // The exit code is the failures.
 
 #include <cstdio>
@@ -101,7 +103,7 @@ int main() {
     {
         int bad = 0;
         for (const Gun& g : All()) {
-            gunmech::Traits t = g.traits;
+            gunmech::Traits t = TraitsOf(g);
             t.capacity = 5;
             gunmech::Gun gun(t);
             gun.state().loose = 0;
@@ -136,6 +138,29 @@ int main() {
                 ++n, open += (open.empty() ? "" : ", ") + std::string(g.name);
         std::printf("f5  INFO  %d rows still marked \"?\" (the model decides once seen): %s\n", n, open.c_str());
         Check(n < static_cast<int>(All().size()), "f5", "fewer unchecked rows than rows");
+    }
+    // f6
+    {
+        int bad = 0;
+        using gunmech::Event;
+        for (const Gun& g : All()) {
+            gunmech::Traits t = TraitsOf(g);
+            t.capacity = 5;
+            gunmech::Gun gun(t);
+            const Event b = gun.PressB(false);
+            const bool magazine = t.feed != Feed::kBelt && t.feed != Feed::kTube && t.feed != Feed::kCylinder && t.release != Release::kPull;
+            const Event expected = !magazine ? Event::kNone : t.dropFree ? Event::kMagazineDropped : Event::kMagazineUnlatched;
+            if (b != expected)
+                ++bad, std::printf("    %s: B gave %d, expected %d\n", std::string(g.name).c_str(), static_cast<int>(b), static_cast<int>(expected));
+            gunmech::Gun dry(t);
+            for (int i = 0; i < 50; ++i)
+                dry.Trigger();
+            const bool catchWorks = dry.PressCatch() != Event::kNone;
+            const bool catchExpected = t.holdOpen && !g.byHandle && t.cycle == Cycle::kNone && !t.openBolt && t.feed != Feed::kCylinder;
+            if (catchWorks != catchExpected)
+                ++bad, std::printf("    %s: the catch %s\n", std::string(g.name).c_str(), catchWorks ? "worked" : "did nothing");
+        }
+        Check(bad == 0, "f6", "B and the catch on every gun as its row says (drop-free falls, rock-in unlatches, the SVD's handle, no catch elsewhere)");
     }
     std::printf("%s (%d failed)\n", g_failures ? "FAILED" : "ALL PASS", g_failures);
     return g_failures;
