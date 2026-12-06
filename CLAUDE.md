@@ -14,6 +14,11 @@ and open work live in **this fork's GitHub issues** (DanInDev/Battlefield-3-VR-T
 - `README.md` the together package for players; `README-CAMPAIGN.md` and `CHANGELOG.md` the original campaign mod's.
 - `docs/research/` the engine and weapon notes (one file per gun or system); `CMakeLists.txt`'s comment above each test
   says what it checks.
+- `docs/MULTIPLAYER.md` the dedicated server, the VR directory and the milestones (M1 is #70); `docs/LAUNCHER.md` the BF3 VR
+  launcher (`src/launcher/`, #69).
+- **Every weapon as the real one:** #71 tracks it (the general mechanics #72; the guns by class #73-#77; attachments #78;
+  sidearms #79; gadgets #80), each item with a status (⬜ 📄 🔍 🛠️ 🥽 ⛔) edited as it moves and ticked only at 🥽. The
+  verified half goes into `docs/research/mp-weapons.md`. BF4-VR's `docs/tasks/all-weapons.md` is the model (five properties per gun).
 - `docs/SAFETY.md` is binding: the campaign and VU servers running bfvr-sync only (ours, or another host's that invited us
   or listed it in our VR directory; widened by the owner 2026-12-06), never official multiplayer; nothing while Battlefield 6 /
   EasyAntiCheat runs; the server key, passwords and join link are never printed; no dumps, screenshots or logs committed.
@@ -55,7 +60,7 @@ any further without it: keep going on everything else, and collect the requests 
 - A dead end, a misleading tool or a new address is written down when it happens (`docs/research/`, `docs/TOGETHER.md`,
   "Tool pitfalls" below), so the next session does not repeat it.
 
-## Branches
+## Branches (the owner, 2026-12-01: this fork is the BF3 home)
 
 - **`vu/main`** is the working branch (the fork's default): every task branches from it and merges back into it. Pull
   requests on this fork target `vu/main`.
@@ -87,12 +92,24 @@ opened in this folder.
 
 ## Working with the owner
 
-- **Claude is the main maintainer of the together work** (as in bf4-vr since 2026-11-20): it decides the architecture and
-  how things are set up, and works through the open issues on its own. **Life-like over easy:** never settle for a shortcut
-  that costs VR immersion; judge features against native VR shooters.
-- One branch per task, from `vu/main`. Claude decides when to merge into `vu/main` and push to `origin`: the gate green, the
-  monitor check done, and what only the headset can judge named in `docs/HEADSET-CHECKS.md`. After a merge, delete the
-  branch locally and on GitHub, and say what was merged. Unattended runs keep their own rules (no pushes or merges then).
+- **Claude is the main maintainer of this fork** (the owner, 2026-12-06, as in bf4-vr since 2026-11-20): the together work,
+  the launcher, the weapons and whatever else the fork carries. It decides the architecture and how things are set up, and
+  works through the open issues on its own, in the order `docs/ROADMAP.md` and the issues' labels give (`priority:high` first).
+  **Life-like over easy:** never settle for a shortcut that costs VR immersion; judge features against native VR shooters.
+  Each gun works as the real one does (where the game's own model differs, as the drawn gun does), and every gun, attachment
+  and gadget that has a feature in reality gets it, to the same bar (gate, monitor check, verifier, headset row): the
+  checklist is #71 and its sub-issues.
+- **Working on its own, the night included** (the owner, 2026-12-06): when the owner is away or asleep, Claude keeps going:
+  desk work (code, test programs, research, docs) any time; bench work only when the owner is idle and has allowed the focus
+  (see "Bench clicks" and the focus pitfalls); headset rows collected for the next session. A long unattended stretch runs
+  under `docs/UNATTENDED.md` (`/work-queue`). It never waits on the owner while other work can move, and every stop leaves
+  its state in the issue (what was done, the raw check, what is next).
+- **Claude is the main worker on this repository** (the owner, 2026-12-06): one branch per task, from `vu/main`; it decides
+  when to merge into `vu/main` and push `vu/main` and its branches to `origin`, without asking: the gate green, the monitor
+  check done, and what only the headset can judge named in `docs/HEADSET-CHECKS.md`. After a merge, delete the branch
+  locally and on GitHub, and say what was merged in the report. Unattended runs keep their own rules (no pushes or merges
+  into `vu/main` during a run; the report lists what to merge). Still the owner's: releases (#6), anything sent upstream,
+  `docs/SAFETY.md`, and the owner's own installs and settings.
 - A new player-facing setting gets its line in `release/settings/bf3vr.ini` and its read in `src/config.cpp`, with a
   default that changes nothing for a player who never sets it; together-only settings go under `[together]`.
 - New logic that needs no game gets a test program; each feature that needs the headset gets a row in
