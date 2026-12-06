@@ -7715,6 +7715,8 @@ void PlayGunsOwn(const char* kind, const char* otherwise) {
     char name[48];
     const char* shape = skin::HeldShape();
     std::snprintf(name, sizeof(name), "%s_%s", kind, shape ? shape : "");
+    if (!sounds::Have(name) && !std::strcmp(otherwise, "lever") && magsound::Pistol(shape))
+        return;  // (a pistol's slide drawn back: no sound of its own in the game, and never the rifles' handle)
     sounds::Play(sounds::Have(name) ? name : otherwise);
 }
 

@@ -9,6 +9,8 @@
 //   5  its port on the slide's right, behind its middle; nothing of the gun ahead of the muzzle
 //   6  the depth pass's bones on its frame bone the colour pass's (the same bones in the same order)
 //   7  the game's palms at rest on it in its recording, within 2 mm of the row's, all through it
+//   9  its sounds and the other pistols': gamesounds.cpp cuts mag_out, mag_in and bolt for the M1911, the G18, the MP443 and the M9 from their
+//      own long reloads; a pistol's slide pull plays nothing of the rifles' (magsound::Pistol, hands.cpp PlayGunsOwn)
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -22,6 +24,7 @@
 #include <vector>
 
 #include "../src/gunbodies.h"
+#include "../src/magsound.h"
 #include "../src/m1911rows.h"
 #include "../src/recoilguns.h"
 #include "../src/shaperecipes.h"
@@ -424,12 +427,39 @@ void ByHand(const std::string& dir) {
 
 }  // namespace
 
+void Sounds() {
+    const std::string cuts = ReadText("tools\\gamesounds.cpp"), hands = ReadText("src\\hands.cpp");
+    if (cuts.empty() || hands.empty()) {
+        Skip("9", "the sources aren't here (run from the project's folder)");
+        return;
+    }
+    int found = 0;
+    std::string missing;
+    for (const char* shape : {"m1911", "glock18", "mp443", "m9"})
+        for (const char* part : {"mag_out", "mag_in", "bolt"}) {
+            const std::string row = std::string("{\"") + part + "\", \"" + shape + "\", k";
+            if (cuts.find(row) != std::string::npos)
+                ++found;
+            else
+                missing += std::string(" ") + part + "_" + shape;
+        }
+    const bool waves = cuts.find("\"m1911/m1911_reload_long_wave\"") != std::string::npos && cuts.find("\"glock18/glock_18_reload_long_wave\"") != std::string::npos &&
+                       cuts.find("\"mp443grach/mp443grach_reload_long_wave\"") != std::string::npos;
+    const bool pistols = magsound::Pistol("m1911") && magsound::Pistol("m9") && magsound::Pistol("glock18") && magsound::Pistol("mp443") &&
+                         !magsound::Pistol("m16a4") && !magsound::Pistol("ump45") && !magsound::Pistol(nullptr);
+    const bool silent = hands.find("!std::strcmp(otherwise, \"lever\") && magsound::Pistol(shape)") != std::string::npos;
+    Report("9", "the pistols' own sounds", found == 12 && waves && pistols && silent, "%d of 12 cuts%s; their own long reloads %s; pistols told %s; the pull %s", found,
+           missing.empty() ? "" : (" missing:" + missing).c_str(), waves ? "named" : "NOT named", pistols ? "apart" : "WRONG",
+           silent ? "silent, not the rifles' handle" : "NOT kept from the rifles' handle");
+}
+
 int main(int argc, char** argv) {
     const std::string dir = argc > 1 ? argv[1] : "build\\m1911live";
     Tables();
     Dumps(dir);
     Palms(dir);
     ByHand(dir);
+    Sounds();
     std::printf("%d of %d checks failed, %d skipped\n", g_failed, g_counted, g_skipped);
     return g_failed;
 }
