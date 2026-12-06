@@ -807,6 +807,11 @@ add_executable(launcherhosttest tools/launcherhosttest.cpp src/launcher/hosting.
 target_include_directories(launcherhosttest PRIVATE ${CMAKE_SOURCE_DIR}/src)
 target_compile_definitions(launcherhosttest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
 
+# The launcher's Settings page without a window (src/launcher/settingsfile.h; docs/LAUNCHER.md "Settings"): bf3vr.ini read as Windows reads it and
+# edited in place (one line changed, every comment kept, a missing key or section added), the player's input checked against each setting's range,
+# the steps, the shown values, and the catalog against src/config.cpp's reads and the shipped release/settings/bf3vr.ini.
+add_executable(launchersettingstest tools/launchersettingstest.cpp)
+
 # The server's pose relay by distance (src/relayrules.h, docs/MULTIPLAYER.md "Scaling to 64"): no bots, every pose within 30 m, 10 a second to
 # 100 m, 3 past it; the bandwidth sums for the milestones; the server mod's Lua on the same numbers.
 add_executable(relayruletest tools/relayruletest.cpp)

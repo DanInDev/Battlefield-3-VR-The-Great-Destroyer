@@ -87,7 +87,8 @@ wallpaper: its own gradient), three pages:
 - **Together:** the VR directory's servers (WinHTTP off the window's thread, `serverlist.h`) and the invites the player added (DPAPI,
   `invites.cpp`, `%LOCALAPPDATA%\bf3vr\invites.dat`): Join runs `join.ps1 -Link` beside it in its own console (an open server by its
   GUID, an invited one with its kept link; an invite-only one without a link says to ask the host). Forget drops an invite.
-- **Settings:** the directory's address (`directory=` under `[together]`), open bf3vr.ini, the folder, Make a report.
+- **Settings:** the directory's address (`directory=` under `[together]`), open bf3vr.ini, the folder, Make a report (a settings
+  view since, below).
 
 Checked: `launcherlisttest` (7/7: the list, links, names, DPAPI with nothing in plain text); `bf3vr_launcher.exe --page together --shot
 x.bmp` draws the window off-screen, never activated (used against a live directory on 127.0.0.1: two servers listed as their lines).
@@ -122,8 +123,28 @@ fake instance with a fake RCON server on 47200 (running, passworded / no passwor
 focus), `bfvr.sync status` on the real server (it needs the server restarted with 0.2.2: `vu-server.ps1 mod bfvr-sync`), and VU's
 serverInfo word order beyond BF3's (the uptime and password flag come after the team scores).
 
+**The Settings page as a settings view (2026-12-06, `launcher/settings`):** BF4-VR's settings view (#26) as the model, built with the
+launcher's own controls (BF4-VR draws its in-VR panel; BF3 VR has none to reuse):
+- a list of 36 player settings from `bf3vr.ini` in five groups (View, Controls, Desktop window, Campaign world, Together), each with its
+  value; the mod's own default muted when the file hasn't the key, a change not saved yet in the accent with a dot;
+- the picked one on the right: its name, `[section] key` and range, what it does (from `src/config.h`'s comments), its value as the kind
+  takes it (a number typed or stepped with - and +, a switch, a choice that goes round, the directory's address), "Use the mod's default",
+  and where the value comes from (bf3vr.ini, bf3vr.player.ini, the default, changed);
+- Save reads the file again and changes only the changed keys' lines (every comment and other key kept; a missing key added at the end of
+  its section), written through a temporary file; Undo drops the changes. `[stereo] game_vertical_fov` and `render_fov` are saved into
+  `bf3vr.player.ini` too when it holds them, since that file goes over `bf3vr.ini` (config.cpp) and the change would never take otherwise;
+- the developer's keys (camera and aim pointers, `[fov]`, `[god]`, `dev_keys`) stay in the file and off the page; the VR directory's
+  address is now one of the settings, and saving it makes the Together page ask the new one.
+The catalog and the in-place editing are `settingsfile.h`, checked by `launchersettingstest` (15/15: read as Windows reads it, a value
+changed with every other byte kept, a missing key or section added, ranges, steps, shown values, every key one `config.cpp` reads, the
+shipped `release/settings/bf3vr.ini` accepted and saved unchanged byte for byte). The launcher's new `--change <section> <key> <value>`
+and `--save` (before `--shot`) drive the page off-screen without a click: renders of the page, of three changes pending, of a refused value
+("Screen distance: 0.5 to 20."), and saves into a copy of the shipped file (`git diff` shows only the changed lines; `pickups=2` added
+under `[world]`) and into a `bf3vr.player.ini` holding the FOV (both files took it). Not checked: the controls by real clicks and typing
+(the owner's focus), and the game reading a file the page saved (it reads it with `GetPrivateProfileString`, as the test reads it).
+
 Next in it: the
-campaign package's copy; an icon; the settings view as BF4-VR's (#26); each script step moved into the launcher itself.
+campaign package's copy; an icon; each script step moved into the launcher itself.
 
 ## Phases (issues)
 1. Together session report and version check (desk) - first, it is needed by every test with others.

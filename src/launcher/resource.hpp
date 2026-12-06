@@ -36,15 +36,22 @@
 #define IDC_T_SEARCH 1218
 #define IDC_T_VRONLY 1219
 
-#define IDC_S_HEADING 1340
-#define IDC_S_DIR_LABEL 1350
-#define IDC_S_HINT 1370
-#define IDC_S_DIR_HINT 1371
-#define IDC_S_DIR 1310
+#define IDC_S_NAME 1340      // the picked setting's name (heading)
+#define IDC_S_KEY 1350       // its [section] key
+#define IDC_S_VALUE_LABEL 1351
+#define IDC_S_NOTE 1370      // what it does
+#define IDC_S_STATE 1371     // where its value comes from
+#define IDC_S_LIST 1310
 #define IDC_S_SAVE 1311
 #define IDC_S_INI 1312
 #define IDC_S_FOLDER 1313
 #define IDC_S_REPORT 1314
+#define IDC_S_VALUE 1315
+#define IDC_S_DOWN 1316
+#define IDC_S_UP 1317
+#define IDC_S_TOGGLE 1318
+#define IDC_S_DEFAULT 1319
+#define IDC_S_UNDO 1320
 
 #define IDC_H_HEADING 1440
 #define IDC_H_SIDE_HEADING 1441
