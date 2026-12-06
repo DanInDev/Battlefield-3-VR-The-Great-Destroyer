@@ -17,8 +17,8 @@ What a step needs decides when it can run:
 
 | What | Where | Needs |
 | --- | --- | --- |
-| The glance HUD: quicker wrist minimap, ammo card at the magazine with grenades, objectives at the brow | branch `vr/glance-huds` (c0c8849, gate green, pushed) | **bench**: `together-bench.ps1 install`, `start`, `set 'wristtest 2'` then `'wristtest 5'`, `shot`; log lines `Wrist: the ammo card ... drawn at the magazine` and `Wrist: the objectives (WxH ...) drawn`. Then merge into `vu/main`. Headset rows 32-34 |
-| Not merged, kept (pushed 2026-12-06) | `vr/learner-feed` (#36, agent-blocked), `research/server-grenade` (#62, agent-blocked), `vr/mp-actions` (#41: unverified, its knife-key log line added) | desk: rebase on `vu/main`, gate, check, merge or close |
+| The glance HUD: quicker wrist minimap, ammo card at the magazine with grenades, objectives at the brow | `vu/main` (merged 2026-12-06; bench: `wristtest 2` drew the ammo card and minimap, `wristtest 5` the objectives) | **bench**: the objectives' rectangle (`browrect`, default `0 0.62 0.17 1`) is a guess: measure it on a Conquest map (`wristtest 3` grabs the HUD to `hudgrab.bmp`); **headset**: rows 53-55 |
+| Merged 2026-12-06 | `vr/learner-feed` (#36, off without `learnguns 1`), `research/server-grenade` (#62, the lab's Lua and its findings), `vr/mp-actions` (#41, headset row 32) into `vu/main`; their issues stay open as they were | |
 | Done 2026-12-06 | all old worktrees removed (only build output in them; `-50`'s uncommitted `fpbatchlog N` saved to `vu/main`, `-41`'s line to `vr/mp-actions`); merged branches deleted | |
 
 ## 1. The owner's list from the 2026-12-04 headset test (first)
