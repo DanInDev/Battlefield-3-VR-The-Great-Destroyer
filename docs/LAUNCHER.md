@@ -80,8 +80,8 @@ What to build for these tests (desk work, no game needed):
 
 ## Built (2026-12-06, vu/main)
 
-`bf3vr_launcher.exe` (`src/launcher/`, in the together package): BF4-VR's launcher window and theme (`theme.cpp` ported as is, no
-wallpaper: its own gradient), three pages:
+`bf3vr_launcher.exe` (`src/launcher/`, in the together package): BF4-VR's launcher window and theme (`theme.cpp` ported; the owner's
+wallpaper and icon since, below), three pages:
 
 - **Campaign:** the mod's build (bf3vr.dll's commit), SteamVR, the game; Start runs `Start BF3 VR.bat` beside it (greyed without).
 - **Together:** the VR directory's servers (WinHTTP off the window's thread, `serverlist.h`) and the invites the player added (DPAPI,
@@ -143,8 +143,24 @@ and `--save` (before `--shot`) drive the page off-screen without a click: render
 under `[world]`) and into a `bf3vr.player.ini` holding the FOV (both files took it). Not checked: the controls by real clicks and typing
 (the owner's focus), and the game reading a file the page saved (it reads it with `GetPrivateProfileString`, as the test reads it).
 
-Next in it: the
-campaign package's copy; an icon; each script step moved into the launcher itself.
+**The owner's art (2026-12-06, `launcher/art`):** the owner's own BF3 VR pictures, made for the launcher, in `src/launcher/art/` and
+embedded by `launcher.rc` (nothing read from outside the exe):
+- `wallpaper.jpg` (1672x941, the soldier walking out of the rain; from the owner's PNG at JPEG quality 88) covers the page band behind
+  every page, dimmed to about half its brightness at the top and less toward the bottom and the sides (`theme::draw_wallpaper`). BF4-VR's
+  `decode_wallpaper` and `cut_wallpaper` (its `theme.cpp`) were already in the port; its cut now covers the whole band, and the Campaign
+  page's key art (`draw_art`) lights its own part of the same crop with BF4-VR's title shading, so the two line up. The panels are smoked
+  glass over it (their colour at 72%, `draw_panel`); the captions and the owner-drawn buttons fill from the window's painted picture (a
+  pattern brush aligned to each control), so the wallpaper runs on behind their words; the server table, the settings list and the edit
+  boxes stay solid. Without the resource the old look comes back (the gradient, solid panels).
+- `launcher.ico` from the owner's rounded-square picture (the black outside the corners made transparent; 16, 24, 32, 48, 64 and 256 px):
+  the exe's icon in Explorer, the title bar's and the taskbar's (`WM_SETICON`), the header's brand mark, and a **tray icon**: a click shows
+  or hides the window, its menu "Show/Hide the launcher" and "Exit"; put back when Explorer restarts; none for `--shot`.
+- The gate's forbidden-files rule (`tools/agent/common.ps1`) refuses PNG and JPEG outside `pictures/` and `docs/img/` (screenshots);
+  `src/launcher/art/` is the third place allowed, for the pictures `launcher.rc` embeds.
+Checked: `--shot` of the four pages (the text, the table and the settings list read over the picture; the key art lines up with the
+page round it). Not checked: the tray icon's clicks and menu (the owner's desktop), the icon at each size in Explorer and the taskbar.
+
+Next in it: the campaign package's copy; each script step moved into the launcher itself.
 
 ## Phases (issues)
 1. Together session report and version check (desk) - first, it is needed by every test with others.

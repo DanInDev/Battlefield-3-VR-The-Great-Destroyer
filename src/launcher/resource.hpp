@@ -4,8 +4,8 @@
 // As BF4-VR's launcher: control IDs 1100-1399 belong to a page (11xx Campaign, 12xx Together, 13xx Settings, 14xx Host), the rest always shown; a caption's
 // style is its tens digit (x4x heading, x5x label, x7x hint, x8x warning).
 #define IDD_MAIN 100
-#define IDI_APP 101        // (no icon yet: Windows' default)
-#define IDR_WALLPAPER 102  // (none: theme::draw_art paints its own)
+#define IDI_APP 101        // art/launcher.ico: the exe's, the window's and the tray's icon (16 to 256 px, the owner's art)
+#define IDR_WALLPAPER 102  // art/wallpaper.jpg: behind the pages (theme::draw_wallpaper), the owner's art
 
 #define IDC_TAB_CAMPAIGN 1001
 #define IDC_TAB_TOGETHER 1002

@@ -1,5 +1,5 @@
-// Ported from BF4-VR (DanInDev/bf4-vr, src/launcher/theme.hpp, theme::create, draw_button, draw_header, draw_footer, draw_panel, draw_art, frame) unchanged:
-// the BF3 VR launcher shares its look. Without a wallpaper resource draw_art paints its own gradient (BF4-VR's picture isn't ours to ship).
+// Ported from BF4-VR (DanInDev/bf4-vr, src/launcher/theme.hpp, theme::create, draw_button, draw_header, draw_footer, draw_panel, draw_art, frame):
+// the BF3 VR launcher shares its look. Its wallpaper (src/launcher/art/wallpaper.jpg, the owner's art) covers the page band: theme.cpp's head.
 #pragma once
 
 // The launcher's look: a dark, borderless window in the Battlefield 4 style (orange accent, uppercase
@@ -78,8 +78,13 @@ namespace bfvr::launcher::theme
 	void set_brand(const wchar_t* game, const wchar_t* title);
 	void draw_header(HDC dc, const RECT& area);
 	void draw_footer(HDC dc, const RECT& area);
+	// The wallpaper, dimmed, over the page band (false without one: the caller keeps its plain background).
+	bool draw_wallpaper(HDC dc, const RECT& page);
 	void draw_panel(HDC dc, const RECT& area);
-	void draw_art(HDC dc, const RECT& area);
+	// The key art in area, lit from the same crop of the wallpaper that draw_wallpaper put over page.
+	void draw_art(HDC dc, const RECT& area, const RECT& page);
+	// The window as last painted, as a pattern brush: owner-drawn buttons fill under their shapes from it (nullptr: their backdrop's colour).
+	void set_backdrop(HBRUSH picture, HWND owner);
 
 	// The borderless window: no system frame, dark DWM attributes, rounded corners on Windows 11.
 	void frame(HWND window);

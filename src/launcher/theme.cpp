@@ -1,5 +1,7 @@
-// Ported from BF4-VR (DanInDev/bf4-vr, src/launcher/theme.cpp, theme::create, draw_button, draw_header, draw_footer, draw_panel, draw_art, frame) unchanged:
-// the BF3 VR launcher shares its look. Without a wallpaper resource draw_art paints its own gradient (BF4-VR's picture isn't ours to ship).
+// Ported from BF4-VR (DanInDev/bf4-vr, src/launcher/theme.cpp, theme::create, draw_button, draw_header, draw_footer, draw_panel, draw_art, frame):
+// the BF3 VR launcher shares its look. The wallpaper (BF4-VR's decode_wallpaper and cut_wallpaper, with the owner's own BF3 VR art in
+// src/launcher/art/wallpaper.jpg) covers the whole page band here, dimmed (draw_wallpaper), with the panels as smoked glass over it and
+// draw_art's key art lit from the same crop; without the resource draw_art paints its own gradient and the panels stay solid, as before.
 #include "launcher/theme.hpp"
 
 #include <commctrl.h>
@@ -23,10 +25,15 @@ namespace bfvr::launcher::theme
 		HBRUSH brushes[3]{};
 		HICON brand_icon{};
 
-		// The decoded wallpaper and its last cropped, darkened copy for the key art panel.
+		// The decoded wallpaper; its last cut to cover the page band (full brightness, its pixels) and that cut dimmed.
 		IWICBitmapSource* wallpaper{};
 		HBITMAP wallpaper_cut{};
+		const BYTE* wallpaper_bits{};
+		HBITMAP wallpaper_dim{};
 		SIZE wallpaper_cut_size{};
+		// The window as painted (main.cpp's Paint): owner-drawn buttons fill their corners from it, aligned to their place.
+		HBRUSH backdrop_brush{};
+		HWND backdrop_owner{};
 
 		template<typename com>
 		void release(com*& object)
@@ -36,6 +43,20 @@ namespace bfvr::launcher::theme
 				object->Release();
 				object = nullptr;
 			}
+		}
+
+		void drop_cuts()
+		{
+			for (HBITMAP* cut : { &wallpaper_cut, &wallpaper_dim })
+			{
+				if (*cut)
+				{
+					DeleteObject(*cut);
+					*cut = nullptr;
+				}
+			}
+			wallpaper_bits = nullptr;
+			wallpaper_cut_size = {};
 		}
 
 		IWICBitmapSource* decode_wallpaper(IWICImagingFactory* factory)
@@ -70,8 +91,10 @@ namespace bfvr::launcher::theme
 			return bitmap;
 		}
 
-		// The wallpaper cropped to cover the panel (anchored left of centre, where the soldier is),
-		// darkened toward the bottom so the title stays readable.
+		// BF3 VR: the wallpaper covers the whole page band (between the header and the footer), not only BF4-VR's key art panel.
+		// cut_wallpaper scales it to cover the band (cropped at the sides or top and bottom, anchored a little above the middle,
+		// where the soldier's head is) and keeps it at full brightness; wallpaper_dim is that copy dimmed for behind the pages,
+		// and draw_art lights its own part of the full copy again with BF4-VR's title shading.
 		HBITMAP cut_wallpaper(int width, int height)
 		{
 			if (!wallpaper || width <= 0 || height <= 0)
@@ -82,11 +105,7 @@ namespace bfvr::launcher::theme
 			{
 				return wallpaper_cut;
 			}
-			if (wallpaper_cut)
-			{
-				DeleteObject(wallpaper_cut);
-				wallpaper_cut = nullptr;
-			}
+			drop_cuts();
 
 			IWICImagingFactory* factory{};
 			if (FAILED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&factory))))
@@ -99,7 +118,7 @@ namespace bfvr::launcher::theme
 			const double zoom = std::max(static_cast<double>(width) / source_w, static_cast<double>(height) / source_h);
 			const int crop_w = std::min(static_cast<int>(source_w), static_cast<int>(width / zoom + 0.5));
 			const int crop_h = std::min(static_cast<int>(source_h), static_cast<int>(height / zoom + 0.5));
-			const WICRect crop{ (static_cast<int>(source_w) - crop_w) * 3 / 10, (static_cast<int>(source_h) - crop_h) / 2, crop_w, crop_h };
+			const WICRect crop{ (static_cast<int>(source_w) - crop_w) / 2, (static_cast<int>(source_h) - crop_h) * 2 / 5, crop_w, crop_h };
 
 			IWICBitmapClipper* clipper{};
 			IWICBitmapScaler* scaler{};
@@ -124,33 +143,43 @@ namespace bfvr::launcher::theme
 				}
 				return nullptr;
 			}
+			wallpaper_cut = result;
+			wallpaper_bits = static_cast<BYTE*>(pixels);
+			wallpaper_cut_size = { width, height };
 
-			const auto smooth = [](double value)
+			// The dimmed copy: about half the picture's brightness at the top, less toward the bottom and the sides,
+			// so the panels' text and the server table read over it (judged on the --shot of each page).
+			void* dim_pixels{};
+			wallpaper_dim = CreateDIBSection(nullptr, &info, DIB_RGB_COLORS, &dim_pixels, nullptr, 0);
+			if (wallpaper_dim)
 			{
-				const double t = std::clamp(value, 0.0, 1.0);
-				return t * t * (3 - 2 * t);
-			};
-			auto* row = static_cast<BYTE*>(pixels);
-			for (int y = 0; y < height; ++y, row += stride)
-			{
-				// 80% brightness at the top, fading to 12% at the bottom, and darker still toward the
-				// lower left where the title sits.
-				const double down = static_cast<double>(y) / height;
-				const double vertical = 0.8 - 0.68 * smooth((down - 0.3) / 0.7);
-				const double title_rows = smooth((down - 0.25) / 0.35);
-				for (int x = 0; x < width; ++x)
+				const BYTE* from = wallpaper_bits;
+				auto* to = static_cast<BYTE*>(dim_pixels);
+				for (int y = 0; y < height; ++y)
 				{
-					const double side = 1 - 0.55 * title_rows * smooth(1 - static_cast<double>(x) / (width * 0.8));
-					const int keep = static_cast<int>(256 * vertical * side);
-					BYTE* pixel = row + x * 4;
-					pixel[0] = static_cast<BYTE>(pixel[0] * keep >> 8);
-					pixel[1] = static_cast<BYTE>(pixel[1] * keep >> 8);
-					pixel[2] = static_cast<BYTE>(pixel[2] * keep >> 8);
+					const double down = static_cast<double>(y) / height;
+					const double vertical = 0.56 - 0.18 * down;
+					for (int x = 0; x < width; ++x, from += 4, to += 4)
+					{
+						const double across = 2.0 * x / width - 1;
+						const int keep = static_cast<int>(256 * vertical * (1 - 0.3 * across * across));
+						to[0] = static_cast<BYTE>(from[0] * keep >> 8);
+						to[1] = static_cast<BYTE>(from[1] * keep >> 8);
+						to[2] = static_cast<BYTE>(from[2] * keep >> 8);
+						to[3] = 0;
+					}
 				}
 			}
-			wallpaper_cut = result;
-			wallpaper_cut_size = { width, height };
 			return wallpaper_cut;
+		}
+
+		void blit(HDC dc, HBITMAP picture, int x, int y, int width, int height, int from_x, int from_y)
+		{
+			const HDC source = CreateCompatibleDC(dc);
+			const HGDIOBJ old = SelectObject(source, picture);
+			BitBlt(dc, x, y, width, height, source, from_x, from_y, SRCCOPY);
+			SelectObject(source, old);
+			DeleteDC(source);
 		}
 
 		struct font_spec
@@ -284,7 +313,11 @@ namespace bfvr::launcher::theme
 
 		void draw_toggle(HDC dc, RECT area, const std::wstring& content, bool on, bool hot, bool disabled, bool focus, COLORREF backdrop)
 		{
-			fill_rect(dc, area, hot && !disabled ? mix(backdrop, color::raised_hot, 1, 3) : backdrop);
+			// (draw_button filled the area with the backdrop already: only the hover's tint goes over it.)
+			if (hot && !disabled)
+			{
+				fill_rect(dc, area, mix(backdrop, color::raised_hot, 1, 3));
+			}
 			if (focus)
 			{
 				SetDCBrushColor(dc, color::accent);
@@ -398,11 +431,7 @@ namespace bfvr::launcher::theme
 			DestroyIcon(brand_icon);
 			brand_icon = nullptr;
 		}
-		if (wallpaper_cut)
-		{
-			DeleteObject(wallpaper_cut);
-			wallpaper_cut = nullptr;
-		}
+		drop_cuts();
 		release(wallpaper);
 		for (HFONT& handle : fonts)
 		{
@@ -461,7 +490,18 @@ namespace bfvr::launcher::theme
 		const bool hot = GetWindowLongPtrW(item.hwndItem, GWLP_USERDATA) & hot_flag;
 		const bool on = checked(item.hwndItem);
 		const COLORREF back = fill(backdrop);
-		fill_rect(dc, area, back);
+		if (backdrop_brush && backdrop_owner)
+		{
+			// The window's own picture under the button (the wallpaper through a panel), so its cut corners show it.
+			POINT place{};
+			MapWindowPoints(item.hwndItem, backdrop_owner, &place, 1);
+			SetBrushOrgEx(dc, -place.x, -place.y, nullptr);
+			FillRect(dc, &area, backdrop_brush);
+		}
+		else
+		{
+			fill_rect(dc, area, back);
+		}
 
 		const UINT centered = DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS;
 		switch (style)
@@ -594,26 +634,110 @@ namespace bfvr::launcher::theme
 		fill_rect(dc, RECT{ area.left, area.top, area.right, area.top + 1 }, color::border);
 	}
 
+	bool draw_wallpaper(HDC dc, const RECT& page)
+	{
+		const int width = page.right - page.left;
+		const int height = page.bottom - page.top;
+		if (!cut_wallpaper(width, height) || !wallpaper_dim)
+		{
+			return false;
+		}
+		blit(dc, wallpaper_dim, page.left, page.top, width, height, 0, 0);
+		return true;
+	}
+
+	void set_backdrop(HBRUSH picture, HWND owner)
+	{
+		backdrop_brush = picture;
+		backdrop_owner = owner;
+	}
+
 	void draw_panel(HDC dc, const RECT& area)
 	{
-		cut_box(dc, area, scale(10), color::surface, color::border);
+		const int cut = scale(10);
+		if (!wallpaper_dim)
+		{
+			cut_box(dc, area, cut, color::surface, color::border);
+		}
+		else
+		{
+			// Over the wallpaper the panel is smoked glass: its colour at 72%, the picture faint through it.
+			const LONG right = area.right - 1;
+			const LONG bottom = area.bottom - 1;
+			const POINT points[] = {
+				{ area.left, area.top }, { right - cut, area.top }, { right, area.top + cut }, { right, bottom }, { area.left, bottom }, { area.left, area.top },
+			};
+			const int saved = SaveDC(dc);
+			const HRGN shape = CreatePolygonRgn(points, 5, WINDING);
+			ExtSelectClipRgn(dc, shape, RGN_AND);
+			DeleteObject(shape);
+			BITMAPINFO info{};
+			info.bmiHeader = { sizeof(BITMAPINFOHEADER), 1, 1, 1, 32, BI_RGB };
+			void* pixel{};
+			const HBITMAP tint = CreateDIBSection(nullptr, &info, DIB_RGB_COLORS, &pixel, nullptr, 0);
+			if (tint)
+			{
+				*static_cast<DWORD*>(pixel) = RGB(GetBValue(color::surface), GetGValue(color::surface), GetRValue(color::surface));
+				const HDC source = CreateCompatibleDC(dc);
+				const HGDIOBJ old = SelectObject(source, tint);
+				const BLENDFUNCTION blend{ AC_SRC_OVER, 0, 184, 0 };
+				AlphaBlend(dc, area.left, area.top, area.right - area.left, area.bottom - area.top, source, 0, 0, 1, 1, blend);
+				SelectObject(source, old);
+				DeleteDC(source);
+				DeleteObject(tint);
+			}
+			RestoreDC(dc, saved);
+			const HGDIOBJ old_pen = SelectObject(dc, GetStockObject(DC_PEN));
+			SetDCPenColor(dc, color::border);
+			Polyline(dc, points, 6);
+			SelectObject(dc, old_pen);
+		}
 		fill_rect(dc, RECT{ area.left, area.top + scale(11), area.left + scale(3), area.top + scale(29) }, color::accent);
 	}
 
-	void draw_art(HDC dc, const RECT& area)
+	void draw_art(HDC dc, const RECT& area, const RECT& page)
 	{
 		const int saved = SaveDC(dc);
 		IntersectClipRect(dc, area.left, area.top, area.right, area.bottom);
 		const int width = area.right - area.left;
 		const int height = area.bottom - area.top;
 
-		if (const HBITMAP picture = cut_wallpaper(width, height))
+		BITMAPINFO info{};
+		info.bmiHeader = { sizeof(BITMAPINFOHEADER), width, -height, 1, 32, BI_RGB };
+		void* pixels{};
+		const HBITMAP picture = cut_wallpaper(page.right - page.left, page.bottom - page.top) && width > 0 && height > 0
+			? CreateDIBSection(nullptr, &info, DIB_RGB_COLORS, &pixels, nullptr, 0) : nullptr;
+		if (picture)
 		{
-			const HDC source = CreateCompatibleDC(dc);
-			const HGDIOBJ old = SelectObject(source, picture);
-			BitBlt(dc, area.left, area.top, width, height, source, 0, 0, SRCCOPY);
-			SelectObject(source, old);
-			DeleteDC(source);
+			// The page's wallpaper at full brightness inside the panel (the same crop, so it lines up with the dimmed page round it),
+			// shaded as BF4-VR's cut_wallpaper shaded its own: 80% at the top fading to 12% at the bottom, darker still toward the
+			// lower left where the title sits.
+			const auto smooth = [](double value)
+			{
+				const double t = std::clamp(value, 0.0, 1.0);
+				return t * t * (3 - 2 * t);
+			};
+			auto* row = static_cast<BYTE*>(pixels);
+			for (int y = 0; y < height; ++y, row += width * 4)
+			{
+				const int from_y = std::clamp(static_cast<int>(area.top - page.top) + y, 0, static_cast<int>(wallpaper_cut_size.cy) - 1);
+				const double down = static_cast<double>(y) / height;
+				const double vertical = 0.8 - 0.68 * smooth((down - 0.3) / 0.7);
+				const double title_rows = smooth((down - 0.25) / 0.35);
+				for (int x = 0; x < width; ++x)
+				{
+					const int from_x = std::clamp(static_cast<int>(area.left - page.left) + x, 0, static_cast<int>(wallpaper_cut_size.cx) - 1);
+					const BYTE* from = wallpaper_bits + (static_cast<std::size_t>(from_y) * wallpaper_cut_size.cx + from_x) * 4;
+					const double side = 1 - 0.55 * title_rows * smooth(1 - static_cast<double>(x) / (width * 0.8));
+					const int keep = static_cast<int>(256 * vertical * side);
+					BYTE* pixel = row + x * 4;
+					pixel[0] = static_cast<BYTE>(from[0] * keep >> 8);
+					pixel[1] = static_cast<BYTE>(from[1] * keep >> 8);
+					pixel[2] = static_cast<BYTE>(from[2] * keep >> 8);
+				}
+			}
+			blit(dc, picture, area.left, area.top, width, height, 0, 0);
+			DeleteObject(picture);
 		}
 		else
 		{
