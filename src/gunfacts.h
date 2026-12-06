@@ -51,7 +51,7 @@ struct Gun {
     bool moves;           // the handle moves with each shot: the hand keeps off it while firing
     bool left;            // the handle (or the bullpup's ejection) on the left
     Catch catchSpot;
-    bool byHandle;        // holds open, and only the handle sends the bolt home (SVD, M39 EMR, SKS)
+    bool byHandle;        // holds open, and only the handle sends the bolt home (SVD, M39 EMR, SKS, QBU-88)
     bool bullpup;
     bool checked;         // no "?" in the class issue's row
     std::string_view note;
@@ -156,7 +156,7 @@ inline const std::vector<Gun>& All() {
         {"M1014", K::kShotgun, T(Feed::kTube, Release::kLever, true, true), H::kSide, true, false, C::kUnderPort, false, false, true,
          "an empty gun loaded through the port"},
         {"Saiga 12K", K::kShotgun, T(Feed::kRock, Release::kPaddle, false, false), H::kAkRight, true, false, C::kNone, false, false, true, ""},
-        {"870MCS", K::kShotgun, T(Feed::kTube, Release::kLever, false, true, Cycle::kPump), H::kPump, false, false, C::kNone, false, false, true,
+        {"870MCS", K::kShotgun, T(Feed::kTube, Release::kLever, false, true, Cycle::kPump), H::kPump, false, false, C::kNone, false, false, false,
          "no hold-open (the real 870: the action closes on an empty tube; #77's \"pump stays back\" is the game's animation, to see); "
          "the slide release behind the trigger guard"},
         {"DAO-12", K::kShotgun, T(Feed::kCylinder, Release::kLever, false, true, Cycle::kDoubleAction), H::kDrumKey, false, false, C::kNone, false,
