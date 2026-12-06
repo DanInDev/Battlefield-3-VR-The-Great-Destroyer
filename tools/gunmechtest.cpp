@@ -28,6 +28,9 @@
 //       case); a full one ejects and feeds; shells one at a time up to the tube's capacity
 //   g14 revolver (.44 Magnum): double action, chamber by chamber: live rounds fire, spent cases and empty chambers click in their turn; open,
 //       empty, a partial speedloader, close: shot, shot, click, click, click, shot
+//   g15 the second review's holes: an AR's latched magazine doesn't come to a thumb; no shot out of battery; a turn bolt doesn't turn down drawn
+//       back; no belt laid under a shut cover; B on an unlatched F2000 magazine does nothing; no handle on a revolver; no "chamber shown" on a
+//       locked bolt or at the full stroke
 // The exit code is the failures.
 
 #include <algorithm>
@@ -432,6 +435,41 @@ int main() {
         Check(loaded == Event::kMagazineIn && order == "SScccS", "g14",
               "one fired, emptied, three loaded into the first chambers: in turn " + order + " (expected SScccS: chambers 1, 2, then 3-5 empty, "
               "then 0)");
+    }
+    // g15 (the second review's holes, 2026-12-06)
+    {
+        Gun ar(Ar());
+        const bool thumbNot = ar.GrabMagazine(true) == Event::kNone && ar.state().magIn && ar.state().latched;  // an AR's magazine needs its button
+        Gun oob(Ar());
+        oob.PullHandle(0.5);
+        const bool outOfBattery = oob.Trigger() == Event::kNone;
+        oob.LetGoHandle();
+        const bool backInBattery = oob.Trigger() == Event::kShot;
+        Gun bolt(M40());
+        bolt.Trigger(), bolt.LiftBolt(), bolt.PullHandle(1.0);
+        const bool noTurnBack = bolt.TurnBoltDown() == Event::kNone && bolt.state().boltUp;  // a Remington 700 can't lock with its bolt drawn back
+        Gun belt(M249());
+        belt.state().beltLaid = false, belt.state().coverOpen = false;
+        const bool shutCover = belt.LayBelt() == Event::kNone;
+        belt.state().coverOpen = true;
+        const bool openCover = belt.LayBelt() == Event::kBeltLaid;
+        Gun f(F2000());
+        f.PressB(false);
+        const bool secondB = f.PressB(false) == Event::kNone && f.state().magIn && !f.state().latched;  // unlatched stays in the well
+        Gun rev(Magnum());
+        const bool noHandle = rev.PullHandle(1.0) == Event::kNone && rev.state().handle == 0 && !rev.state().extracted;
+        Gun locked(Ar());
+        for (int i = 0; i < 40; ++i)
+            locked.Trigger();
+        const bool lockedNoShow = locked.state().boltLocked && locked.PullHandle(0.5) != Event::kChamberShown;
+        Gun full(Ar());
+        full.PullHandle(1.0), full.PullHandle(0.0);
+        const bool fullNoShow = full.PullHandle(1.0) != Event::kChamberShown;
+        Check(thumbNot && outOfBattery && backInBattery && noTurnBack && shutCover && openCover && secondB && noHandle && lockedNoShow && fullNoShow,
+              "g15",
+              "an AR's latched magazine doesn't come to a thumb; no shot out of battery (handle back), one once home; a turn bolt doesn't turn down drawn "
+              "back; no belt laid under a shut cover; B again on an unlatched F2000 magazine: nothing; a revolver has no handle; the chamber isn't "
+              "'shown' on a locked bolt nor at the full stroke");
     }
     std::printf("%s (%d failed)\n", g_failures ? "FAILED" : "ALL PASS", g_failures);
     return g_failures;
