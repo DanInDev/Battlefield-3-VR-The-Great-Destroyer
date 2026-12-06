@@ -149,7 +149,7 @@ int main() {
         int thermal = 0, glint = 0;
         for (const Optic& o : Optics())
             thermal += o.thermal, glint += o.glint;
-        ok = ok && FindOptic("IRNV")->thermal && thermal == 1 && FindOptic("Ballistic")->glint && !FindOptic("ACOG")->glint && !FindOptic("Nope");
+        ok = ok && FindOptic("IRNV")->thermal && thermal == 1 && glint == 1 && FindOptic("Ballistic")->glint && !FindOptic("ACOG")->glint && !FindOptic("Nope");
         Check(ok, "a6", "13 optics: iron, Holo, Kobra, PKA-S, Reflex, IRNV 1x; PK-A, M145 3.4x; ACOG, PSO-1 4x; PKS-07 7x; rifle scope 8x; Ballistic 12x; "
                         "only the IRNV thermal; the Ballistic glints, the ACOG not");
     }
