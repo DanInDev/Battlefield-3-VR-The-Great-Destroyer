@@ -69,19 +69,25 @@ inline V3 PalmNormal(const Pose& grip, int hand) { return Rotate(detail::Normali
 // How far the head looks below the horizon, radians (negative: above).
 inline float HeadPitchDown(const Pose& head) { return std::asin(std::clamp(-detail::Forward(head).y, -1.0f, 1.0f)); }
 
+// What faces the eyes for a glance: the inside of the wrist (the palm's side), or a held gun's side or underside (its magazine looked at,
+// not along its barrel).
+enum class Facing { kPalm, kGunSide };
+
 struct Config {
     int hand = 0;                        // the controller whose axes the grip has: 0 the left, 1 the right
     float offset[3] = {0.0f, 0.0f, 0.08f};  // the glance point (the inner wrist) from the grip pose, grip axes, the left hand's (x mirrored for the right)
     float showCone = 0.35f;              // the gaze within 20 degrees of the point to show
     float hideCone = 0.61f;              // kept within 35 degrees
-    float facing = 0.766f;               // cos of the largest angle between the palm's side and the way to the eyes (40 degrees)
+    float facing = 0.766f;               // kPalm: cos of the largest angle between the palm's side and the way to the eyes (40 degrees)
+                                         // kGunSide: the largest |cos| between the barrel (the grip's -z) and the way to the eyes
     float maxDistance = 0.5f;            // the point at most this far from the eyes, metres
     float minHeadPitch = 0.436f;         // radians the head looks below the horizon (25 degrees); 0: any
     float dwell = 0.25f;                 // seconds the show condition holds before it shows
     float hideDelay = 0.3f;              // seconds outside the stay condition before it hides
+    Facing kind = Facing::kPalm;
 };
 
-// The minimap's wrist (the off hand's: the left, the right when left-handed) and the ammo counter's (the gun hand's).
+// The minimap's wrist (the off hand's: the left, the right when left-handed) and the ammo counter's (the gun hand's): BF4-VR's thresholds.
 inline Config LeftWrist(bool leftHanded = false) {
     Config c;
     c.hand = leftHanded ? 1 : 0;
@@ -93,9 +99,59 @@ inline Config RightWrist(bool leftHanded = false) {
     return c;
 }
 
+// The minimap's wrist, quick (the owner, 2026-12-05: "a lot more responsive and quick than BF4-VR's, where it is a little finicky"): the wrist
+// within 30 degrees of the gaze (BF4-VR 20), the palm's side within 55 degrees of the eyes (40), the head 10 degrees down (25), up to 0.6 m (0.5),
+// shown after 0.08 s (0.25); kept within 45 degrees, hidden 0.25 s after. The left hand on the handguard still never shows it: its palm faces the
+// gun, not the eyes (wristglancetest).
+inline Config QuickWrist(bool leftHanded = false) {
+    Config c = LeftWrist(leftHanded);
+    c.showCone = 0.524f;
+    c.hideCone = 0.785f;
+    c.facing = 0.574f;
+    c.maxDistance = 0.6f;
+    c.minHeadPitch = 0.175f;
+    c.dwell = 0.08f;
+    c.hideDelay = 0.25f;
+    return c;
+}
+
+// The held gun's magazine looked at (the owner, 2026-12-05: "looking at your open magazine shows the HUD element for the gun"): a point 12 cm
+// ahead of the gun hand's grip along the barrel and 3 cm under it (a rifle's magazine well; a pistol's magazine is in the grip, 12 cm short of
+// it, still within the cone at arm's length), within 25 degrees of the gaze and 0.65 m of the eyes, the gun seen from its side or below: the
+// barrel within 55 degrees of square to the way to the eyes, so a gun aimed down its sights (the eyes along the barrel) never shows it. Any head
+// pitch. Shown after 0.12 s, kept within 40 degrees, hidden 0.3 s after.
+inline Config Magazine(bool leftHanded = false) {
+    Config c;
+    c.hand = leftHanded ? 0 : 1;
+    c.offset[0] = 0.0f, c.offset[1] = -0.03f, c.offset[2] = -0.12f;
+    c.showCone = 0.436f;
+    c.hideCone = 0.70f;
+    c.facing = 0.574f;
+    c.maxDistance = 0.65f;
+    c.minHeadPitch = 0.0f;
+    c.dwell = 0.12f;
+    c.hideDelay = 0.3f;
+    c.kind = Facing::kGunSide;
+    return c;
+}
+
 namespace detail {
 inline V3 GlancePoint(const Pose& grip, const Config& c) {
     return TransformPoint(grip, {c.hand == 1 ? -c.offset[0] : c.offset[0], c.offset[1], c.offset[2]});
+}
+}  // namespace detail
+
+namespace detail {
+// Whether the glance's side faces the eyes (toEyes from the point, distance its length): the palm's side within the facing angle, or the
+// gun seen from the side (|cos| of the barrel to the eyes at most facing). loose: the stay condition's (the palm's side merely towards the
+// eyes; the gun's barrel not pointing at them within 25 degrees).
+inline bool Faces(const Pose& grip, const Config& c, const V3& toEyes, float distance, bool loose) {
+    if (c.kind == Facing::kGunSide) {
+        const float along = std::fabs(Dot(Forward(grip), toEyes)) / distance;
+        return along <= (loose ? 0.906f : c.facing);
+    }
+    const float palm = Dot(PalmNormal(grip, c.hand), toEyes) / distance;
+    return loose ? palm > 0.0f : palm >= c.facing;
 }
 }  // namespace detail
 
@@ -104,10 +160,9 @@ inline bool InView(const Pose& head, const Pose& grip, const Config& c) {
     const V3 point = detail::GlancePoint(grip, c);
     const V3 toEyes = detail::Sub(head.position, point);
     const float distance = detail::Length(toEyes);
-    if (distance > c.maxDistance || HeadPitchDown(head) < c.minHeadPitch || distance <= 1e-6f)
+    if (distance > c.maxDistance || (c.minHeadPitch > 0.0f && HeadPitchDown(head) < c.minHeadPitch) || distance <= 1e-6f)
         return false;
-    const V3 n = PalmNormal(grip, c.hand);
-    return GazeAngle(head, point) <= c.showCone && detail::Dot(n, toEyes) / distance >= c.facing;
+    return GazeAngle(head, point) <= c.showCone && detail::Faces(grip, c, toEyes, distance, false);
 }
 
 class Glance {
@@ -122,7 +177,9 @@ public:
         if (tracked && !busy) {
             show = InView(head, grip, config_);
             const V3 point = detail::GlancePoint(grip, config_);
-            stay = GazeAngle(head, point) <= config_.hideCone && detail::Dot(PalmNormal(grip, config_.hand), detail::Sub(head.position, point)) > 0.0f;
+            const V3 toEyes = detail::Sub(head.position, point);
+            const float distance = detail::Length(toEyes);
+            stay = distance > 1e-6f && GazeAngle(head, point) <= config_.hideCone && detail::Faces(grip, config_, toEyes, distance, true);
         }
         Advance(show, stay, std::max(seconds, 0.0f));
         return visible_;

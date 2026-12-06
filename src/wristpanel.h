@@ -11,7 +11,9 @@
 // same on every PC, sharp at the size drawn (two sizes in the atlas, each copied texel for texel), and a test can read them back stroke by stroke.
 //
 // The counter: the rounds loaded big; under it, small, the magazines left in the pouch (the pouch's rounds over the magazine's size, a part one
-// counting) and the magazine's size: "27" over "4/30". Nothing known (no gun, no server mod asking): nothing drawn, the texture see-through.
+// counting) and the magazine's size: "27" over "4/30"; under that, when the server tells it, a grenade's mark and the grenades left ("o2": the
+// owner, 2026-12-05, the magazine glance's card: "ammo, reserve and grenade count"). Nothing known (no gun, no server mod asking): nothing drawn,
+// the texture see-through.
 
 #include <cmath>
 #include <cstdint>
@@ -55,10 +57,10 @@ struct Quad {
     V3 corners[4];  // top left, top right, bottom right, bottom left (as the eyes see it)
 };
 
-// A panel on a forearm: hand 0 the left grip, 1 the right (its side mirrored), facing eye; heightOverWidth the picture's shape.
-inline Quad PanelOn(const Pose& grip, int hand, const V3& eye, float heightOverWidth, const Place& p = {}) {
+// A panel centred on centre, turned to eye with its top edge level (hud_layout::facing), width metres wide; heightOverWidth the picture's shape.
+inline Quad Facing(const V3& centre, const V3& eye, float heightOverWidth, float width) {
     Quad q;
-    q.centre = wristglance::TransformPoint(grip, {hand == 1 ? -p.side : p.side, 0.0f, p.along});
+    q.centre = centre;
     V3 z{eye.x - q.centre.x, eye.y - q.centre.y, eye.z - q.centre.z};
     const float zl = std::sqrt(z.x * z.x + z.y * z.y + z.z * z.z);
     z = zl > 1e-6f ? V3{z.x / zl, z.y / zl, z.z / zl} : V3{0.0f, 0.0f, 1.0f};
@@ -68,13 +70,36 @@ inline Quad PanelOn(const Pose& grip, int hand, const V3& eye, float heightOverW
     x = xl > 1e-4f ? V3{x.x / xl, 0.0f, x.z / xl} : V3{1.0f, 0.0f, 0.0f};
     const V3 y{z.y * x.z - z.z * x.y, z.z * x.x - z.x * x.z, z.x * x.y - z.y * x.x};
     q.right = x, q.up = y;
-    q.width = p.width;
-    q.height = p.width * heightOverWidth;
+    q.width = width;
+    q.height = width * heightOverWidth;
     const float hw = q.width * 0.5f, hh = q.height * 0.5f;
     const float sx[4] = {-hw, hw, hw, -hw}, sy[4] = {hh, hh, -hh, -hh};
     for (int i = 0; i < 4; ++i)
         q.corners[i] = {q.centre.x + x.x * sx[i] + y.x * sy[i], q.centre.y + x.y * sx[i] + y.y * sy[i], q.centre.z + x.z * sx[i] + y.z * sy[i]};
     return q;
+}
+
+// A panel on a forearm: hand 0 the left grip, 1 the right (its side mirrored), facing eye; heightOverWidth the picture's shape.
+inline Quad PanelOn(const Pose& grip, int hand, const V3& eye, float heightOverWidth, const Place& p = {}) {
+    return Facing(wristglance::TransformPoint(grip, {hand == 1 ? -p.side : p.side, 0.0f, p.along}), eye, heightOverWidth, p.width);
+}
+
+// The counter at the held gun's magazine (wristglance::Magazine's point, the gun hand's grip): moved toward from it towards the eye, so it floats
+// in front of the magazine's side rather than inside the gun, width metres wide.
+inline Quad AtMagazine(const Pose& grip, const wristglance::Config& magazine, const V3& eye, float heightOverWidth, float toward = 0.05f,
+                       float width = 0.085f) {
+    V3 c = wristglance::detail::GlancePoint(grip, magazine);
+    const V3 d{eye.x - c.x, eye.y - c.y, eye.z - c.z};
+    const float l = std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
+    if (l > toward + 0.05f)
+        c = {c.x + d.x / l * toward, c.y + d.y / l * toward, c.z + d.z / l * toward};
+    return Facing(c, eye, heightOverWidth, width);
+}
+
+// A panel held in front of the head (the brow gesture's objectives, browglance.h): at local in the head's axes (x right, y up, -z ahead), turned
+// to the eyes, width metres wide. It moves with the head, as a look through binoculars does.
+inline Quad AheadOfHead(const Pose& head, const V3& local, float heightOverWidth, float width) {
+    return Facing(wristglance::TransformPoint(head, local), head.position, heightOverWidth, width);
 }
 
 // The minimap on the off hand's forearm (the left, right-handed), the counter on the gun hand's (wristglance's wrists).
@@ -89,12 +114,13 @@ inline Quad CounterOn(const Pose& left, const Pose& right, const V3& eye, float 
 
 // ---- The counter's picture ----
 
-inline constexpr int kPanelWidth = 128, kPanelHeight = 96;  // the texture (RGBA8, premultiplied alpha)
+inline constexpr int kPanelWidth = 128, kPanelHeight = 124;  // the texture (RGBA8, premultiplied alpha)
 inline constexpr int kBigWidth = 32, kBigHeight = 48;       // a big glyph's cell (the rounds loaded)
 inline constexpr int kSmallWidth = 16, kSmallHeight = 24;   // a small glyph's (the magazines)
-inline constexpr int kGlyphs = 11;                          // 0-9 and '/'
+inline constexpr int kGlyphs = 12;                          // 0-9, '/' and the grenade's mark
+inline constexpr int kSlash = 10, kGrenade = 11;
 inline constexpr int kAtlasWidth = kGlyphs * kBigWidth, kAtlasHeight = kBigHeight + kSmallHeight;  // big glyphs on top, small under (R8 coverage)
-inline constexpr int kBigTop = 6, kSmallTop = 62;           // the lines' tops in the panel
+inline constexpr int kBigTop = 6, kSmallTop = 62, kGrenadeTop = 92;  // the lines' tops in the panel
 
 // The strokes' lines in a cell (fractions of its width and height) and their half-width (of the width).
 inline constexpr float kStrokeLeft = 0.24f, kStrokeRight = 0.76f, kStrokeTop = 0.12f, kStrokeBottom = 0.88f, kStrokeRadius = 0.075f;
@@ -104,16 +130,18 @@ inline constexpr unsigned char kInkFull[3] = {255, 255, 255};
 inline constexpr unsigned char kInkLow[3] = {255, 176, 32};        // amber: a third of the magazine or less
 inline constexpr unsigned char kInkEmpty[3] = {235, 64, 52};       // red: empty
 inline constexpr unsigned char kInkSmall[3] = {210, 214, 220};     // the magazines' line
+inline constexpr unsigned char kInkGrenade[3] = {150, 200, 120};   // the grenades' line: olive green, told apart from the rounds at a glance
 
 struct Counts {
     bool known = false;  // ammo::/posebridge::ServerAmmo said
     int loaded = 0;      // rounds in the gun
     int spare = 0;       // rounds in the pouch
     int capacity = 0;    // a magazine's
+    int grenades = -1;   // hand grenades left (the server's /ammo/state fourth number); -1 not told: no line
 };
 
 struct Glyph {
-    int glyph = 0;  // 0-9, 10 the slash
+    int glyph = 0;  // 0-9, kSlash, kGrenade
     int x = 0, y = 0;  // its cell's top left in the panel
     bool big = false;
     const unsigned char* ink = kInkFull;
@@ -121,10 +149,10 @@ struct Glyph {
 
 struct Layout {
     int count = 0;
-    Glyph glyph[12];
+    Glyph glyph[16];
 };
 
-inline char GlyphChar(int g) { return g >= 0 && g <= 9 ? static_cast<char>('0' + g) : g == 10 ? '/' : '?'; }
+inline char GlyphChar(int g) { return g >= 0 && g <= 9 ? static_cast<char>('0' + g) : g == kSlash ? '/' : g == kGrenade ? 'o' : '?'; }
 
 inline const unsigned char* InkFor(int loaded, int capacity) {
     return loaded <= 0 ? kInkEmpty : loaded * 3 <= capacity ? kInkLow : kInkFull;
@@ -156,7 +184,7 @@ inline Layout LayoutFor(const Counts& c) {
     int big[8], under[16];
     const int nb = detail::Digits(loaded, big);
     int ns = detail::Digits(magazines, under);
-    under[ns++] = 10;
+    under[ns++] = kSlash;
     ns += detail::Digits(capacity, under + ns);
     const unsigned char* ink = InkFor(c.loaded, c.capacity);
     const int bx = (kPanelWidth - nb * kBigWidth) / 2, sx = (kPanelWidth - ns * kSmallWidth) / 2;
@@ -164,6 +192,14 @@ inline Layout LayoutFor(const Counts& c) {
         l.glyph[l.count++] = {big[i], bx + i * kBigWidth, kBigTop, true, ink};
     for (int i = 0; i < ns; ++i)
         l.glyph[l.count++] = {under[i], sx + i * kSmallWidth, kSmallTop, false, kInkSmall};
+    if (c.grenades >= 0) {
+        int line[4];
+        line[0] = kGrenade;
+        const int ng = 1 + detail::Digits(c.grenades > 99 ? 99 : c.grenades, line + 1);
+        const int gx = (kPanelWidth - ng * kSmallWidth) / 2;
+        for (int i = 0; i < ng; ++i)
+            l.glyph[l.count++] = {line[i], gx + i * kSmallWidth, kGrenadeTop, false, c.grenades == 0 ? kInkEmpty : kInkGrenade};
+    }
     return l;
 }
 
@@ -179,14 +215,28 @@ inline void MakeAtlas(std::vector<unsigned char>& atlas) {
     // a b c d e f g lit per digit (bit 0 a ... bit 6 g)
     const unsigned char lit[10] = {0x3F, 0x06, 0x5B, 0x4F, 0x66, 0x6D, 0x7D, 0x07, 0x7F, 0x6F};
     const Seg slash{x1, y0, x0, y1};
+    // The grenade's mark: a round body (an octagon about the cell's lower middle) under a short neck and its lever off to the right.
+    Seg grenade[10];
+    {
+        const float cx = 0.5f, cy = 0.6f, rx = 0.27f, ry = 0.25f;
+        for (int k = 0; k < 8; ++k) {
+            const float a0 = k * 0.785398f, a1 = (k + 1) * 0.785398f;
+            grenade[k] = {cx + rx * std::cos(a0), cy + ry * std::sin(a0), cx + rx * std::cos(a1), cy + ry * std::sin(a1)};
+        }
+        grenade[8] = {cx, cy - ry, cx, 0.2f};
+        grenade[9] = {cx, 0.2f, 0.74f, 0.3f};
+    }
     for (int size = 0; size < 2; ++size) {
         const int w = size == 0 ? kBigWidth : kSmallWidth, h = size == 0 ? kBigHeight : kSmallHeight, top = size == 0 ? 0 : kBigHeight;
         const float r = kStrokeRadius * w;
         for (int g = 0; g < kGlyphs; ++g) {
-            Seg segs[7];
+            Seg segs[10];
             int n = 0;
-            if (g == 10) {
+            if (g == kSlash) {
                 segs[n++] = slash;
+            } else if (g == kGrenade) {
+                for (const Seg& s : grenade)
+                    segs[n++] = s;
             } else {
                 for (int s = 0; s < 7; ++s)
                     if (lit[g] & (1 << s))

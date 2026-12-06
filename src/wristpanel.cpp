@@ -45,7 +45,7 @@ struct PaintVertex {
     float u, v;
 };
 
-constexpr int kMostVertices = 12 * 6;
+constexpr int kMostVertices = 16 * 6;  // (wristpanel Layout's most glyphs)
 
 template <class T>
 void Drop(T*& p) {

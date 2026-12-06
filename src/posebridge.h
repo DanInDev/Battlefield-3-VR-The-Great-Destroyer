@@ -32,6 +32,8 @@ bool ServerAmmo(int& loaded, int& spare, int& capacity);
 // The same as last told, however long ago the Lua last polled the pose: the bench's alone (weapon.txt "wristtest", #22), where "rcon bfvr.sync
 // fake ..." makes the client Lua make up its pose and stop polling the mod's, while it still tells the counts.
 bool ServerAmmoTold(int& loaded, int& spare, int& capacity);
+// The hand grenades left as the server mod last told them with the counts (/ammo/state's fourth number): -1 not told. Any thread.
+int ServerGrenades();
 
 // The soldier's weapon slots as the client Lua last told them (GET /gun/slots/..., told on each change; gunslots.h, issue #30): which slot
 // is in the hands and each slot's blueprint name. False with none told, or the Lua not asking for the pose within 3 s. Any thread.

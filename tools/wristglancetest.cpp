@@ -12,6 +12,10 @@
 //   4  the right wrist: its watch pose shows after the dwell, the back of the hand not; aiming down the sights (the head level along the gun),
 //      the gun held at the low ready and shouldered never show; a sprint's swing through the pose (0.15 s at a time) never shows
 //   5  left-handed: the minimap's glance on the right wrist (hand 1), the counter's on the left (hand 0): each wrist's own pose
+//   6  the quick wrist (QuickWrist, the owner 2026-12-05): shown within 0.1 s, a wrist turned 50 degrees away counts (BF4-VR's doesn't), the back
+//      of the hand still not; bracing the gun and the hand on the handguard at the low ready never
+//   7  the magazine glance (Magazine): the gun across the chest and the gun held up on its side, looked at, show after the dwell and hide after
+//      the delay; aiming down the sights, the low ready, and the same gun with a level head never; an untracked gun hand never
 // Usage: wristglancetest
 
 #include <cmath>
@@ -261,6 +265,80 @@ void LeftHanded() {
     Check(wristglance::InView(a.head, a.watch, ammo) && !wristglance::InView(a.head, a.back, ammo), "the counter's glance at the left wrist");
 }
 
+void QuickWrist() {
+    printf("6  the quick wrist (the owner, 2026-12-05: quicker than BF4-VR's)\n");
+    const wristglance::Config c = wristglance::QuickWrist(), slow = wristglance::LeftWrist();
+    Check(c.hand == 0 && c.dwell < slow.dwell && c.showCone > slow.showCone && c.minHeadPitch < slow.minHeadPitch, "the left wrist, a shorter dwell, a wider cone, less head pitch");
+    wristglance::Glance g(c);
+    const Scene s = Glance(c);
+    const int shown = FramesUntil(g, s.head, s.watch, true, 1.0f, true);
+    Check(shown > 0 && shown * kFrame <= 0.1f, "the watch pose shows within 0.1 s (%.3f s)", shown * kFrame);
+    Check(!wristglance::InView(s.head, s.back, c), "the back of the hand still doesn't");
+    // A quick glance: the head only 15 degrees down, the wrist 25 degrees off the look, the palm's side 50 degrees off the eyes.
+    const V3 point{-0.05f, 1.28f, -0.28f};
+    const Pose shallow = LookAt(kEyes, {0.0f, 1.6f - std::tan(0.26f), -1.0f});
+    const V3 toEyes = Norm(Sub(kEyes, point));
+    const V3 side = Norm(Cross(toEyes, {-1, 0, 0}));
+    const Pose turned = GripWithPoint(point, Add(Mul(toEyes, std::cos(0.87f)), Mul(side, std::sin(0.87f))), {-1, 0, 0}, c.offset);
+    const Pose looked = LookAt(kEyes, Add(point, {0.0f, 0.06f, 0.0f}));
+    Check(wristglance::InView(looked, turned, c) && !wristglance::InView(looked, turned, slow), "the wrist turned 50 degrees away: quick yes, BF4-VR's no");
+    Check(wristglance::GazeAngle(shallow, point) > slow.showCone, "  (the 15-degree look leaves the wrist outside BF4-VR's 20-degree cone)");
+    // Still deliberate: the support hand on the handguard with a level head, and at the low ready (its palm to the gun).
+    const V3 handguard{-0.03f, 1.47f, -0.42f};
+    const Pose brace = GripWithPoint(handguard, Sub(kEyes, handguard), {-0.3f, -0.3f, 1.0f}, c.offset);
+    const Pose level{kEyes, {}};
+    const V3 lowGuard{-0.04f, 1.25f, -0.50f};
+    const Pose lowHead = LookAt(kEyes, {0.0f, 1.6f - std::tan(0.52f), -1.0f});
+    const Pose onGun = GripWithPoint(lowGuard, {1, 0, 0}, {-0.3f, -0.3f, 1.0f}, c.offset);  // the palm's side (+x) towards the gun, square to the eyes
+    bool any = false;
+    g.Reset();
+    for (int i = 0; i < 270; ++i)
+        any |= g.Update(level, brace, true, kFrame) | g.Update(lowHead, onGun, true, kFrame);
+    Check(!any, "bracing with a level head, and the hand on the handguard at the low ready: never in 3 s");
+}
+
+// A right-handed rifle held at the chest, its magazine looked at from the side; aimed down its sights; at the low ready.
+void Magazine() {
+    printf("7  the magazine glance\n");
+    const wristglance::Config c = wristglance::Magazine();
+    Check(c.hand == 1 && c.kind == wristglance::Facing::kGunSide && c.minHeadPitch == 0.0f, "the gun hand's, the gun's side, any head pitch");
+    // The gun turned across the chest, its barrel to the left (the grip's -z: -x), the magazine 35 cm ahead and 35 cm down of the eyes.
+    const V3 mag{0.05f, 1.25f, -0.35f};
+    const Pose across = GripWithPoint(mag, {0, 1, 0}, {1, 0, 0}, c.offset);
+    const Pose look = LookAt(kEyes, mag);
+    Check(wristglance::InView(look, across, c), "the magazine looked at, the gun across the chest: in view");
+    wristglance::Glance g(c);
+    const int shown = FramesUntil(g, look, across, true, 1.0f, true);
+    Check(shown > 0 && Close(shown * kFrame, c.dwell, 2 * kFrame), "shown after %.2f s (%.3f s)", c.dwell, shown * kFrame);
+    // The gun tipped up on its side in front of the face (the magazine turned to the eyes), the head level.
+    const V3 high{0.02f, 1.50f, -0.40f};
+    const Pose tipped = GripWithPoint(high, {0, 0, 1}, {1, 0, 0}, c.offset);
+    Check(wristglance::InView(LookAt(kEyes, high), tipped, c), "the gun held up on its side at eye height, looked at: in view (any pitch)");
+    const Pose away{kEyes, {}};
+    const int hidden = FramesUntil(g, LookAt(kEyes, {1.0f, 1.6f, -1.0f}), across, true, 1.0f, false);
+    Check(hidden > 0 && Close(hidden * kFrame, c.hideDelay, 2 * kFrame), "looking 45 degrees away: hidden after %.2f s (%.3f s)", c.hideDelay, hidden * kFrame);
+    // Aiming down the sights: the hand on the grip at the cheek 30 cm ahead, the barrel straight ahead, the head level along it.
+    const Pose ads = GripWithPoint({0.08f, 1.42f, -0.42f}, {1, 0, 0}, {0, 0, 1}, c.offset);
+    const Pose adsHead = LookAt(kEyes, {0.0f, 1.55f, -1.0f});
+    // The low ready: the barrel forward and 45 degrees down, the head 30 degrees down looking along it.
+    const V3 lowMag{0.10f, 1.10f, -0.45f};
+    const Pose lowReady = GripWithPoint(lowMag, {1, 0, 0}, {0.0f, 0.7f, 0.7f}, c.offset);
+    const Pose lowHead = LookAt(kEyes, lowMag);
+    const struct {
+        const char* what;
+        Pose head, grip;
+    } never[] = {{"aiming down the sights", adsHead, ads}, {"the low ready, the head down at the gun", lowHead, lowReady}, {"the gun across the chest, the head level", away, across}};
+    for (const auto& n : never) {
+        g.Reset();
+        bool any = false;
+        for (int i = 0; i < 270; ++i)
+            any |= g.Update(n.head, n.grip, true, kFrame);
+        Check(!any, "%s: never in 3 s", n.what);
+    }
+    wristglance::Glance lost(c);
+    Check(FramesUntil(lost, look, across, false, 1.0f, true) == -1, "the gun hand not tracked: never");
+}
+
 }  // namespace
 
 int main() {
@@ -269,6 +347,8 @@ int main() {
     Deliberate();
     RightWrist();
     LeftHanded();
+    QuickWrist();
+    Magazine();
     printf("%d of %d passed\n", g_counted - g_failed, g_counted);
     return g_failed;
 }

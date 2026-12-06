@@ -1,6 +1,11 @@
 #pragma once
 
-// The ammo counter on the right wrist in the game (issue #22): the wrist glance (wristglance.h, #58) on the gun hand's wrist, the counter's picture
+// The glance panels (the owner, 2026-12-05: quicker than BF4-VR's, and three of them): the minimap on the left wrist, looked at
+// (wristglance QuickWrist); the ammo card at the held gun's magazine, looked at from the gun's side (wristglance Magazine: the rounds loaded,
+// the magazines left, the grenades; the gun hand the one on the pistol grip, hands::GripHand); the round's objectives ahead of the eyes while
+// either hand is held flat at the brow (browglance.h), from the HUD's own objectives corner (kObjectivesRect, weapon.txt "browrect").
+//
+// Before 2026-12-05: the ammo counter on the right wrist in the game (issue #22): the wrist glance (wristglance.h, #58) on the gun hand's wrist, the counter's picture
 // (wristpanel.h, #59) with the server's counts (posebridge::ServerAmmo: the gun's rounds, the pouch's, the magazine's size), drawn into both eyes'
 // halves of the window as it goes to the headset (from the Present hook, before the headset's copy: xr_runtime.cpp OnPresent), each eye through its
 // own projection (wristview.h; views.h LastCameras, EyeOffset), over the finished picture as the HUD is.
@@ -16,7 +21,8 @@
 // VR player for the server, whose pouch then holds the spare rounds, but the client Lua then polls no pose); "wristtest 2" with made-up counts
 // (27 over 4/30) when the server says none; both show the minimap on a made-up left wrist beside it. "wristtest 3" the whole HUD on the left wrist,
 // opaque, and written once to hudgrab.bmp beside the DLL (research: kMinimapWide/Tall were measured off it); "wristtest 4" both hands held down (no
-// panel, the corner still empty). Every 2 s a line says where each panel's corners landed in each eye (pixels of the window's back buffer), or that
+// panel, the corner still empty); "wristtest 5" a level head with the right hand saluting at the brow: the objectives ahead, their grab written
+// to hudgrab.bmp. In modes 1-3 the right grip is moved so its gun's magazine sits where its wrist was (the ammo card there). Every 2 s a line says where each panel's corners landed in each eye (pixels of the window's back buffer), or that
 // none was drawn. The line taken away stops it.
 
 #include <dxgi.h>
@@ -33,6 +39,13 @@ namespace wristdraw {
 inline constexpr float kMinimapWide = 0.144f, kMinimapTall = 0.115f;
 inline constexpr int kMinimapPixels = 512;
 
+// The objectives' rectangle of the HUD's layout (x0 y0 x1 y1, shares of the HUD viewport, y down; overlay.h SetHudGrab): NOT MEASURED yet (the
+// bench's map list holds only Team Deathmatch). A guess that takes in the bottom-left corner's whole stack, BF3's minimap with the team bars and
+// the Conquest flags' or Rush M-COMs' row above it; "wristtest 5" writes the grab to hudgrab.bmp to measure the real one, and weapon.txt
+// "browrect x0 y0 x1 y1" sets it live ("browrect 0 0 0 0" back to this).
+inline constexpr float kObjectivesRect[4] = {0.0f, 0.62f, 0.17f, 1.0f};
+inline constexpr int kObjectivesPixels = 768;
+
 // From the frame loop with the head the hands are placed from (xr_runtime.cpp, beside hands::Update). Render thread.
 void NoteHead(const XrPosef& head);
 
@@ -41,5 +54,8 @@ void Present(IDXGISwapChain* swap);
 
 // weapon.txt "wristtest N" (0 off).
 void SetTest(int mode);
+
+// weapon.txt "browrect x0 y0 x1 y1" (all 0: kObjectivesRect).
+void SetBrowRect(const float (&rect)[4]);
 
 }  // namespace wristdraw
