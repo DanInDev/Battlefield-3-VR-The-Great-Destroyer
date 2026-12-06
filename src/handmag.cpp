@@ -112,6 +112,10 @@ constexpr float kPinchHandover = 0.15f;  // s
 bool g_pinch = false;
 float g_pinchShare = 0.0f;
 float g_pinchTable[kPinchBones][12] = {};
+// A pistol's fresh one pushed in (Gun::flatHold): the fingers drawn between the carry's, the flat base's and the push's.
+float g_insertTable[kPinchBones][12] = {};
+constexpr float kPushPart = 0.3f;  // of the slide home: the last of it, onto the push
+
 float g_wayAt = 0.0f;       // how far along its way off the box is, on the gun
 float g_wayMove[3] = {};    // the hand's move from where it took it, last frame
 // A wide box (Gun::wide) taken away from the game's own place on it: held where the hand took it, as the hand was then (the seated box in the glove, as
@@ -208,6 +212,31 @@ void BlendTurn(const float* a, const float* b, float s, float* out) {
     for (int i = 0; i < 4; ++i)
         q[i] = qa[i] + (qb[i] - qa[i]) * s;
     FromQuat(q, out);
+}
+
+// One table of fingers between two (s 0 a, 1 b): each bone's turn and place blended.
+void BlendTable(const float (*a)[12], const float (*b)[12], float s, float (*out)[12]) {
+    for (int k = 0; k < kPinchBones; ++k) {
+        BlendTurn(a[k], b[k], s, out[k]);
+        for (int i = 0; i < 3; ++i)
+            out[k][i * 4 + 3] = a[k][i * 4 + 3] + (b[k][i * 4 + 3] - a[k][i * 4 + 3]) * s;
+    }
+}
+
+// A hold between two (from the gun to the bind space; s 0 a, 1 b), the hand turning about this point on the gun (where a has it in the hand).
+void BlendHold(const float* a, const float* b, float s, const float* about, float* out) {
+    float pa[12], pb[12], p[12], qa[3], qb[3], q[3], turned[3];
+    InvertRigid(a, pa);
+    InvertRigid(b, pb);
+    Transform(a, about, q);  // the point in the hand
+    Transform(pa, q, qa);
+    Transform(pb, q, qb);
+    BlendTurn(pa, pb, s, p);
+    p[3] = p[7] = p[11] = 0.0f;
+    Transform(p, q, turned);
+    for (int i = 0; i < 3; ++i)
+        p[i * 4 + 3] = qa[i] + (qb[i] - qa[i]) * s - turned[i];
+    InvertRigid(p, out);
 }
 
 // How far apart two 3x4s' turns are (radians).
@@ -407,7 +436,30 @@ float NearBelt(const BeltGun& b, const float* at) {
 void Fly(const Gun& gun, const Frame& f, const float* hold, float dt, Result& r) {
     g_fly += dt / std::max(g_flyTime.load(std::memory_order_relaxed), 0.001f);
     float pose[12], inverse[12];
-    FlyPose(gun, std::min(g_fly, 1.0f), pose);
+    const float s = std::min(g_fly, 1.0f);
+    FlyPose(gun, s, pose);
+    // A pistol's (Gun::flatHold): the carry going over to the flat base about the floorplate as it glides onto the line, then onto the push over
+    // the last of the slide home; the fingers with it.
+    float insert[12];
+    if (gun.flatHold && gun.pushHold && gun.fingers && gun.flatFingers && gun.pushFingers) {
+        const auto ease = [](float u) { u = std::clamp(u, 0.0f, 1.0f); return u * u * (3.0f - 2.0f * u); };
+        const float over = ease(s / kFlySplit), push = ease((s - (1.0f - kPushPart * (1.0f - kFlySplit))) / (kPushPart * (1.0f - kFlySplit)));
+        float flat[12], pushed[12], base[3];
+        TableHoldFor(gun, gun.flatHold, flat, f.side);
+        TableHoldFor(gun, gun.pushHold, pushed, f.side);
+        std::memcpy(base, gun.base, sizeof(base));
+        if (f.side == 1)
+            base[0] = 2.0f * PartMiddle(gun) - base[0];
+        if (push > 0.0f) {
+            BlendHold(flat, pushed, push, base, insert);
+            BlendTable(gun.flatFingers, gun.pushFingers, push, g_insertTable);
+        } else {
+            BlendHold(hold, flat, over, base, insert);
+            BlendTable(gun.fingers, gun.flatFingers, over, g_insertTable);
+        }
+        hold = insert;
+        r.leverFingers = g_insertTable;
+    }
     InvertRigid(hold, inverse);
     Compose(pose, inverse, g_gloveInGun);
     g_gloveBlend = 1.0f;
@@ -581,7 +633,17 @@ const float* LeverHoldFor(const Gun& gun, int side, bool under, float* mirrored,
     return mirrored;
 }
 
-// The pinch on the seated one's floorplate (Gun::seatedHold) as HoldFor's hold: turned onto a raked well's frame, the right's mirrored about the part's middle.
+// A fitted table's hold (the pinch on the seated one's floorplate, Gun::seatedHold; the flat base, the push) as HoldFor's hold: turned onto a raked
+// well's frame, the right's mirrored about the part's middle.
+void TableHoldFor(const Gun& gun, const float* table, float* hold, int side) {
+    float left[12];
+    WellPose(gun, table, left);
+    if (side == 1)
+        MirrorHold(left, PartMiddle(gun), hold);
+    else
+        std::memcpy(hold, left, sizeof(left));
+}
+
 void SeatedHoldFor(const Gun& gun, float* hold, int side) {
     float left[12];
     WellPose(gun, gun.seatedHold, left);

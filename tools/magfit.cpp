@@ -728,7 +728,18 @@ int main(int argc, char** argv) {
         Compose(inverse, reinterpret_cast<const float*>(own.data()) + magBone * 12, partOnFrame);
         std::printf("its bone %d on %d@%d's frame bone %d: at (%.4f %.4f %.4f)\n", magBone, gunCount, gunStart, frame, partOnFrame[3], partOnFrame[7], partOnFrame[11]);
     }
-    if (!LoadDraw(dir, count, apart ? magBone : frame, {}, g_magMesh, magBone, 0, drawStart)) {
+    // (Bones joined with + ("0+1": the M1911's magazine seated and its frame with the grip): every one of them, the draw's others left out, for a hand on
+    // the seated magazine under the grip, measured against both.)
+    std::vector<int> others;
+    if (!apart && std::strchr(argv[5], '+'))
+        for (int b = 0; b < 16; ++b) {
+            bool named = false;
+            for (const char* at = argv[5]; at && *at; at = std::strchr(at, '+') ? std::strchr(at, '+') + 1 : nullptr)
+                named = named || std::atoi(at) == b;
+            if (!named)
+                others.push_back(b);
+        }
+    if (!LoadDraw(dir, count, apart ? magBone : frame, others, g_magMesh, others.empty() ? magBone : -1, 0, drawStart)) {
         std::fprintf(stderr, "draw %d's mesh isn't in %s\n", count, dir.c_str());
         return 1;
     }
@@ -874,9 +885,11 @@ int main(int argc, char** argv) {
                 return 1;
         }
         // The way down each magazine there, in the gun's y and z.
-        const float turn = (their[2] - slope) * kDegree;  // this matrix lowers a magazine's lean by turn
+        // (A start with no magazine of its own, its three zero: the hold already on this gun's frame, placed as it is: another pistol on the same rig.)
+        const bool asPlaced = their[0] == 0.0f && their[1] == 0.0f && their[2] == 0.0f;
+        const float turn = asPlaced ? 0.0f : (their[2] - slope) * kDegree;  // this matrix lowers a magazine's lean by turn
         const float c = std::cos(turn), s = std::sin(turn);
-        const float move[12] = {1, 0, 0, 0, 0, c, -s, midY - (c * their[0] - s * their[1]), 0, s, c, midZ - (s * their[0] + c * their[1])};
+        const float move[12] = {1, 0, 0, 0, 0, c, -s, asPlaced ? 0.0f : midY - (c * their[0] - s * their[1]), 0, s, c, asPlaced ? 0.0f : midZ - (s * their[0] + c * their[1])};
         float toGun[12], moved[12], newHold[12];
         Invert(hold, toGun);
         Compose(move, toGun, moved);
@@ -898,10 +911,27 @@ int main(int argc, char** argv) {
             };
             report("as it is");
             // Each finger bent as a whole onto the magazine, or back out of it; the thumb only back out, and a little: it stays as it was, round the magazine.
+            //   ... asis <up> <forward> <across> keep: another pistol's fingers kept as they are (the owner, 2026-12-06: "the same finger positions as the m9"),
+            // a finger opened only if it goes through, and only as far as it must.
+            const bool keep = argc > 15 && !std::strcmp(argv[15], "keep");
             float bends[5] = {};
             for (int f = 0; f < 5; ++f) {
                 float best = 0.0f;
                 bool any = false;
+                if (keep) {
+                    for (float bend = 0.0f; bend >= -40.01f; bend -= 1.0f) {
+                        float tried[handpose::kBones][12];
+                        std::memcpy(tried, r.bones, sizeof(tried));
+                        float all[5] = {};
+                        all[f] = bend;
+                        handpose::BendFurther(tried, all);
+                        best = bend;
+                        if (std::min({Gap(there, tried, g_seg[f][1]), Gap(there, tried, g_seg[f][2]), Gap(there, tried, g_seg[f][3])}) >= -kAllowed)
+                            break;
+                    }
+                    bends[f] = best;
+                    continue;
+                }
                 for (float bend = f == 0 ? -20.0f : -30.0f; bend <= (f == 0 ? 0.01f : 30.01f); bend += 1.0f) {
                     float tried[handpose::kBones][12];
                     std::memcpy(tried, r.bones, sizeof(tried));
