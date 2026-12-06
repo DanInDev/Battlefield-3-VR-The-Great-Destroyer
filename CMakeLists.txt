@@ -58,6 +58,7 @@ add_library(bf3vr SHARED
     src/god.cpp
     src/bodies.cpp
     src/ammo.cpp
+    src/gunmechrun.cpp
     src/hands.cpp
     src/handpose.cpp
     src/freetune.cpp
@@ -825,6 +826,11 @@ add_executable(gunmechtest tools/gunmechtest.cpp)
 # Every multiplayer gun's traits in one table (src/gunfacts.h; #82), from the class issues #73-#77 and #79: all 69, the families agreeing (belt-feds
 # open bolt, rock-in not drop-free, every hold-open gun with a catch or a handle that releases it), spot checks, each gun fired dry through gunmech.
 add_executable(gunfactstest tools/gunfactstest.cpp)
+
+# gunmech's rules following the gun in hand from the mod's own events (src/gunmechshadow.h; #72's bench part): the guns' table's names to the
+# class issues' rows, an AR and an AK through an empty and a tactical reload (the bolt locked back or ridden home, the catch or the handle, 30+1
+# kept), a belt-fed and a pistol met as the mod counts them.
+add_executable(gunmechshadowtest tools/gunmechshadowtest.cpp)
 
 # Gadgets used by hand (src/gadgetrules.h; #86, #80): placeables set where the hand lets go (C4 on anything, the rest on flat ground, the
 # Claymore faced), the clacker's bail and firm squeeze, the defibrillator charged and pressed apart on the chest, the repair tool's heat, bags.

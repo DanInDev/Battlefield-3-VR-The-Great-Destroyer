@@ -69,6 +69,7 @@
 #include "at4shot.h"
 #include "barehold.h"
 #include "bulletspeed.h"
+#include "gunmechrun.h"
 #include "barestate.h"
 #include "footsteps.h"
 #include "fpbatch.h"
@@ -1429,6 +1430,8 @@ void ReadWeaponSelection() {
     //                        level (held still 0.5 Hz, 3 Hz faster per radian a second of turning)
     //   "bulletspeed 1.5"    every gun's bullets 1.5 times as fast as the game has them (the default), never past its round's real
     //                        muzzle speed, everyone's who fires that gun; "bulletspeed 1" the game's own, at most 3 (bulletspeed.h, ammo.cpp)
+    //   "gunmech"            say the gun in hand as gunmech's rules follow it (#72; "Gunmech:" lines, nothing written to the game);
+    //                        "gunmech drill" walks a copy of it through an empty reload in the rules, a line a step (gunmechrun.h)
     //   "riflespread 0"      the M416's scatter as the game has it unzoomed (on by default: as it is zoomed; ClearRifleSpread)
     //   "rifleup 0.29"       the M416 raised so far from the aim, so its sights look along it (with "zoom" and "riflelog": measured)
     //   "rifleshot 0"        its bullets left to start from the game's camera (on by default: on the sights' line, at the muzzle)
@@ -2693,6 +2696,11 @@ void ReadWeaponSelection() {
         }
         if (std::strstr(line, "rocketgame")) {  // as X held with the launcher empty: the game's own reload
             g_rocketGame = true;
+            line = next;
+            continue;
+        }
+        if (const char* gm = std::strstr(line, "gunmech")) {  // gunmechrun.h
+            gunmechrun::Asked(std::strstr(gm + 7, "drill") ? gunmechrun::Ask::kDrill : gunmechrun::Ask::kSay);
             line = next;
             continue;
         }
