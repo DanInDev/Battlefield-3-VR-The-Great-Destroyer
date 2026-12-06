@@ -100,8 +100,9 @@ opened in this folder.
   and gadget that has a feature in reality gets it, to the same bar (gate, monitor check, verifier, headset row): the
   checklist is #71 and its sub-issues.
 - **Working on its own, the night included** (the owner, 2026-12-06): when the owner is away or asleep, Claude keeps going:
-  desk work (code, test programs, research, docs) any time; bench work only when the owner is idle and has allowed the focus
-  (see "Bench clicks" and the focus pitfalls); headset rows collected for the next session. A long unattended stretch runs
+  desk work (code, test programs, research, docs) any time; bench work once the owner has allowed the focus
+  (see "Bench clicks" and the focus pitfalls). An "owner idle 0 s" reading is no reason to stop or wait: the owner may be
+  watching something on another monitor (2026-12-06). The bench script's own guard still refuses when it does; headset rows collected for the next session. A long unattended stretch runs
   under `docs/UNATTENDED.md` (`/work-queue`). It never waits on the owner while other work can move, and every stop leaves
   its state in the issue (what was done, the raw check, what is next).
 - **Claude is the main worker on this repository** (the owner, 2026-12-06): one branch per task, from `vu/main`; it decides
@@ -120,6 +121,23 @@ opened in this folder.
   each "try X, tell me how it feels".
 - Report in plain language: what changed, what was verified on the monitor, what still needs the headset.
 - A sudden regression with no code change: diff the live `bf3vr.ini` against its dated backups beside it first.
+
+## Token economy (the owner, 2026-12-06)
+
+One long session (944 calls, 2026-12-06) spent about a third on the instructions re-read each call, a third on whole files
+read and carried along, and a fifth on subagents, most of that on repeat verifier rounds. The rules that follow from it:
+
+- **Read the part, not the file.** `src/skin.cpp` (~13,800 lines), `src/hands.cpp` (~11,100), `tools/holstertest.cpp`
+  (~9,300) and the other big tests are never read whole: Grep for the symbol, then Read with `offset`/`limit` around it.
+  Whole reads only for files under a few hundred lines. Don't re-read a file just edited to check it.
+- **Fewer, bigger steps.** Chain what doesn't need a look in between into one command (the bench's wait, click, sleep and
+  log read; build, gate and commit). Cut log reads down: `Select-String ... | Select-Object -Last N`, lines trimmed.
+- **One verifier per issue.** After a REJECT, fix it and send the same verifier the fix (SendMessage: the commit range and
+  its numbered problems) to re-check only those points. A fresh verifier only when the fix reaches beyond the rejected points.
+- **Subagents for breadth only.** A survey agent gets a narrow question and answers with the conclusion, not file dumps;
+  anything a few Grep/Read calls settle is done inline.
+- **Connectors:** the owner turned off the ones this work never uses (mail, Drive, meetings, Microsoft docs, 2026-12-06).
+  Don't ask for them back unless a task needs one.
 
 ## Testing without a headset
 

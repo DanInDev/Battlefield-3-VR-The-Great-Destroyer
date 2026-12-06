@@ -37,7 +37,8 @@ One issue at a time, each on its own branch from `vu/main`:
 2. Change, then `tools\gate.ps1` green.
 3. Monitor check live, with the raw output kept: a test's lines, or the together bench (`tools\together-bench.ps1`: our
    server with peaceful bots, the client joined with the mod, worked from the monitor).
-4. The `verifier` agent, which has not seen the work, reads the issue, the diff and the evidence.
+4. The `verifier` agent, which has not seen the work, reads the issue, the diff and the evidence. After a rejection the same
+   verifier re-checks the fix (only its rejected points), rather than a fresh one starting over.
 5. Commit, evidence as an issue comment, a row in `docs/HEADSET-CHECKS.md`, label `ready-for-check`.
 6. Merge into `night/<date>`, gate again there.
 

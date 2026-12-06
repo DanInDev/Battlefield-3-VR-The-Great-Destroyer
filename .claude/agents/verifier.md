@@ -28,6 +28,10 @@ Given: a GitHub issue number of this fork (`gh issue view <n> -R DanInDev/Battle
    - Is code taken from somewhere named in its comment? Nothing from Overlord (GPLv3: design only).
    - Is anything claimed that was not checked? A claim without output counts as not checked.
 
+**A re-check** (a message after your REJECT, with the fix's commit range): check only the numbered problems you raised and
+the fix's own diff (`git diff <range>`), and that the gate still passes. Don't redo the whole review unless the fix reaches
+beyond those points; say so if it does.
+
 Answer in this form and nothing else:
 
 ```
