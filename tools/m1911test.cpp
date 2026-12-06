@@ -1,0 +1,322 @@
+// The M1911 (multiplayer: every US kit's sidearm), offline: skin.cpp's own rows for it (src/m1911rows.h) against its live dumps (build\m1911live:
+// mesh_9828_0_*, mesh_10380_10380_*, reloadrec.bin; the bench of 2026-12-06, docs/research/m1911.md), and its rows in the shared tables. Each check
+// on the dumps SKIPs without them (they're the game's meshes: never committed); the tables' checks run everywhere.
+//   1  the tables: its kHeldKinds row in skin.cpp names m1911rows' numbers; its spread row is the table's last, at its speed; its shape's recipe
+//      (shaperecipes.h) and its body (gunbodies.h) are there on its frame bone and draw
+//   2  its bones at rest on the frame as the row says: the trigger, the slide home, the magazine's seat and rake
+//   3  its sights from the mesh: the rear notch's floor and the front post's top on the row's line, the line's drop its kUp
+//   4  its muzzle: the barrel's crown (on the frame bone, the gun's frontmost points) round the row's muzzle, an 11.4 mm bore
+//   5  its port on the slide's right, behind its middle; nothing of the gun ahead of the muzzle
+//   6  the depth pass's bones on its frame bone the colour pass's (the same bones in the same order)
+//   7  the game's palms at rest on it in its recording, within 2 mm of the row's, all through it
+#include <algorithm>
+#include <cmath>
+#include <cstdarg>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include <fstream>
+#include <iterator>
+#include <string>
+#include <vector>
+
+#include "../src/gunbodies.h"
+#include "../src/m1911rows.h"
+#include "../src/shaperecipes.h"
+
+namespace {
+
+int g_failed = 0, g_counted = 0, g_skipped = 0;
+
+void Report(const char* id, const char* what, bool pass, const char* format, ...) {
+    char numbers[512];
+    va_list args;
+    va_start(args, format);
+    std::vsnprintf(numbers, sizeof(numbers), format, args);
+    va_end(args);
+    ++g_counted;
+    if (!pass)
+        ++g_failed;
+    std::printf("%s  %-3s %s: %s\n", pass ? "PASS" : "FAIL", id, what, numbers);
+}
+void Skip(const char* id, const char* what) {
+    ++g_skipped;
+    std::printf("SKIP  %-3s %s\n", id, what);
+}
+
+std::vector<uint8_t> ReadAll(const std::string& path) {
+    std::ifstream f(path, std::ios::binary);
+    return {std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>()};
+}
+std::string ReadText(const std::string& path) {
+    const auto b = ReadAll(path);
+    return std::string(b.begin(), b.end());
+}
+float Half(uint16_t h) {
+    const uint32_t sign = (h & 0x8000u) << 16, exp = (h >> 10) & 0x1F, man = h & 0x3FF;
+    uint32_t bits;
+    if (exp == 0)
+        return (sign ? -1.0f : 1.0f) * std::ldexp(static_cast<float>(man), -24);
+    if (exp == 31)
+        bits = sign | 0x7F800000u | (man << 13);
+    else
+        bits = sign | ((exp + 112) << 23) | (man << 13);
+    float f;
+    std::memcpy(&f, &bits, 4);
+    return f;
+}
+
+// A 3x4 bone (rows, the translation in the last column).
+struct M34 {
+    float m[12];
+};
+void Apply(const M34& a, const float* p, float* o) {
+    for (int r = 0; r < 3; ++r)
+        o[r] = a.m[r * 4] * p[0] + a.m[r * 4 + 1] * p[1] + a.m[r * 4 + 2] * p[2] + a.m[r * 4 + 3];
+}
+// Into a bone's space (its turn orthonormal: every bone's scale is 1 in the dumps).
+void Into(const M34& a, const float* p, float* o) {
+    const float d[3] = {p[0] - a.m[3], p[1] - a.m[7], p[2] - a.m[11]};
+    for (int c = 0; c < 3; ++c)
+        o[c] = a.m[c] * d[0] + a.m[4 + c] * d[1] + a.m[8 + c] * d[2];
+}
+// b's origin and axes in a's space.
+M34 Relative(const M34& a, const M34& b) {
+    M34 out{};
+    const float o[3] = {b.m[3], b.m[7], b.m[11]};
+    float t[3];
+    Into(a, o, t);
+    for (int row = 0; row < 3; ++row)  // a's turn transposed times b's
+        for (int c = 0; c < 3; ++c)
+            out.m[row * 4 + c] = a.m[row] * b.m[c] + a.m[4 + row] * b.m[4 + c] + a.m[8 + row] * b.m[8 + c];
+    out.m[3] = t[0], out.m[7] = t[1], out.m[11] = t[2];
+    return out;
+}
+
+std::vector<M34> Bones(const std::string& file) {
+    const auto b = ReadAll(file);
+    std::vector<M34> out(b.size() / 48);
+    for (size_t k = 0; k < out.size(); ++k)
+        std::memcpy(out[k].m, &b[k * 48], 48);
+    return out;
+}
+
+// The colour pass's vertices on the frame bone, with the bone of most weight.
+struct Vert {
+    float p[3];
+    int bone;
+};
+bool LoadOnFrame(const std::string& dir, std::vector<Vert>& out) {
+    const std::string name = dir + "\\mesh_9828_0_";
+    const auto vb = ReadAll(name + "vb0.bin"), ib = ReadAll(name + "ib.bin");
+    const auto bones = Bones(name + "bones.bin");
+    if (vb.empty() || ib.size() < m1911rows::kBody * 2u || bones.size() < 5)
+        return false;
+    std::vector<bool> used(vb.size() / 48, false);
+    for (unsigned i = 0; i < m1911rows::kBody; ++i) {
+        uint16_t v;
+        std::memcpy(&v, &ib[(m1911rows::kBodyStart + i) * 2], 2);
+        if (v < used.size())
+            used[v] = true;
+    }
+    for (size_t v = 0; v < used.size(); ++v) {
+        if (!used[v])
+            continue;
+        const uint8_t* at = &vb[v * 48];
+        uint16_t h[3];
+        std::memcpy(h, at, 6);
+        const float p[3] = {Half(h[0]), Half(h[1]), Half(h[2])};
+        int best = 0;
+        for (int k = 1; k < 4; ++k)
+            if (at[12 + k] > at[12 + best])
+                best = k;
+        const int bone = at[8 + best];
+        if (bone >= static_cast<int>(bones.size()))
+            return false;
+        float world[3];
+        Vert out1{};
+        Apply(bones[bone], p, world);
+        Into(bones[m1911rows::kFrameBone], world, out1.p);
+        out1.bone = bone;
+        out.push_back(out1);
+    }
+    return !out.empty();
+}
+
+float Distance3(const float* a, const float* b) {
+    return std::sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]) + (a[2] - b[2]) * (a[2] - b[2]));
+}
+
+void Tables() {
+    const std::string skin = ReadText("src\\skin.cpp");
+    const bool row = skin.find("{m1911rows::kBody, m1911rows::kFrameBone, m1911rows::kUp,") != std::string::npos &&
+                     skin.find("nullptr, m1911rows::kDepth, m1911rows::kSpreadRow, m1911rows::kShape, m1911rows::kBodyStart}") != std::string::npos;
+    const bool spread = skin.find("std::size(kGuns) == m1911rows::kSpreadRow + 1") != std::string::npos &&
+                        skin.find("kGuns[m1911rows::kSpreadRow].speed == m1911rows::kSpeed") != std::string::npos;
+    Report("1", "skin.cpp: its held-gun row is m1911rows', its spread row the table's last at its speed", !skin.empty() && row && spread,
+           "read %d, row %d, spread %d", !skin.empty(), row, spread);
+    const shaperecipes::Recipe* r = shaperecipes::Find(m1911rows::kShape);
+    const bool recipe = r && r->frameBone == m1911rows::kFrameBone && r->drawCount == 1 && r->draws[0].count == m1911rows::kBody &&
+                        r->draws[0].start == m1911rows::kBodyStart && !std::strcmp(r->leaveOut, "0,3");
+    Report("1", "its shape's recipe: its frame bone and body draw, the magazine and the hammer left out", recipe, "%s", r ? "found" : "none");
+    const gunbodies::Body* body = nullptr;
+    for (const gunbodies::Body& b : gunbodies::kBodies)
+        if (!std::strcmp(b.shape, m1911rows::kShape))
+            body = &b;
+    Report("1", "its body for the free hands (gunbodies.h), 1.1 kg, 7 rounds", body && body->spec && std::fabs(body->spec->massEmpty - 1.1f) < 1e-4f &&
+           body->spec->capacity == 7, "%s", body ? "found" : "none");
+    if (r)
+        for (int i = 0; i < r->draws[0].restCount; ++i) {
+            const shaperecipes::Rest& rest = r->draws[0].rest[i];
+            const float* want = rest.bone == m1911rows::kTriggerBone ? m1911rows::kTriggerAt : rest.bone == m1911rows::kSlideBone ? m1911rows::kSlideAt : nullptr;
+            Report("1", "the recipe's kept bone at rest where m1911rows has it", want && Distance3(rest.at, want) < 0.0002f, "bone %d, %.2f mm", rest.bone,
+                   want ? Distance3(rest.at, want) * 1000.0 : -1.0);
+        }
+}
+
+void Dumps(const std::string& dir) {
+    const std::string name = dir + "\\mesh_9828_0_";
+    const auto bones = Bones(name + "bones.bin");
+    std::vector<Vert> verts;
+    if (bones.size() < 5 || !LoadOnFrame(dir, verts)) {
+        for (const char* id : {"2", "3", "4", "5", "6"})
+            Skip(id, "no live dump (build\\m1911live\\mesh_9828_0_*): the bench's dumpown 9828 0");
+        return;
+    }
+    const M34& frame = bones[m1911rows::kFrameBone];
+    // 2: its bones at rest.
+    const M34 trig = Relative(frame, bones[m1911rows::kTriggerBone]), slide = Relative(frame, bones[m1911rows::kSlideBone]),
+              mag = Relative(frame, bones[m1911rows::kMagBone]);
+    const float trigAt[3] = {trig.m[3], trig.m[7], trig.m[11]}, slideAt[3] = {slide.m[3], slide.m[7], slide.m[11]}, magAt[3] = {mag.m[3], mag.m[7], mag.m[11]};
+    const float rake = static_cast<float>(std::atan2(mag.m[9], mag.m[5]) * 180.0 / 3.14159265358979);
+    const bool slideStraight = std::fabs(slide.m[0] - 1) < 1e-3f && std::fabs(slide.m[5] - 1) < 1e-3f && std::fabs(slide.m[10] - 1) < 1e-3f;
+    Report("2", "the trigger, the slide home (unturned) and the magazine's seat where the row has them",
+           Distance3(trigAt, m1911rows::kTriggerAt) < 0.0002f && Distance3(slideAt, m1911rows::kSlideAt) < 0.0002f && slideStraight &&
+               Distance3(magAt, m1911rows::kMagAt) < 0.0002f && std::fabs(std::fabs(rake) - m1911rows::kMagRake) < 0.1f,
+           "trigger %.2f mm, slide %.2f mm (straight %d), magazine %.2f mm, raked %.2f degrees", Distance3(trigAt, m1911rows::kTriggerAt) * 1000.0,
+           Distance3(slideAt, m1911rows::kSlideAt) * 1000.0, slideStraight, Distance3(magAt, m1911rows::kMagAt) * 1000.0, rake);
+    // 3: the sights. The rear notch's floor: the slide's highest point within the notch (|x| < 1.2 mm) at the blade (z 0.035 to 0.046); the front
+    // post's top: its highest point at z 0.19 and on.
+    float notch = -1, post = -1, postZ = 0, notchZ = 0, ears = -1;
+    for (const Vert& v : verts) {
+        if (v.bone != m1911rows::kSlideBone)
+            continue;
+        if (v.p[2] > 0.035f && v.p[2] < 0.046f) {
+            if (std::fabs(v.p[0]) < 0.0016f && v.p[1] > notch && v.p[1] < 0.0660f)
+                notch = v.p[1], notchZ = v.p[2];
+            if (v.p[1] > ears)
+                ears = v.p[1];
+        }
+        if (v.p[2] > 0.19f && v.p[1] > post)
+            post = v.p[1], postZ = v.p[2];
+    }
+    const float drop = static_cast<float>(std::atan2(notch - post, postZ - notchZ) * 180.0 / 3.14159265358979);
+    const float atMuzzle = post - (m1911rows::kSights[2] - postZ) * std::tan(drop * 3.14159265f / 180.0f);
+    Report("3", "the rear notch's floor and the front post's top: the row's line and its drop", std::fabs(atMuzzle - m1911rows::kSights[1]) < 0.0003f &&
+           std::fabs(drop - m1911rows::kUp) < 0.05f && ears > notch + 0.001f, "notch %.4f at z %.4f (its ears %.4f), post %.4f at z %.4f: %.3f degrees down, y %.4f at the muzzle",
+           notch, notchZ, ears, post, postZ, drop, atMuzzle);
+    // 4: the muzzle: the gun's frontmost points (within 0.5 mm of its front) are the barrel's crown, on the frame bone: their middle the row's, the
+    // nearest to it the bore's edge (5.7 mm: an 11.4 mm bore, the .45's).
+    float front = -1;
+    for (const Vert& v : verts)
+        front = std::max(front, v.p[2]);
+    float lo[2] = {1, 1}, hi[2] = {-1, -1}, inner = 1;
+    int ring = 0, notFrame = 0;
+    for (const Vert& v : verts)
+        if (v.p[2] > front - 0.0005f) {
+            ++ring;
+            notFrame += v.bone != m1911rows::kFrameBone;
+            lo[0] = std::min(lo[0], v.p[0]), hi[0] = std::max(hi[0], v.p[0]), lo[1] = std::min(lo[1], v.p[1]), hi[1] = std::max(hi[1], v.p[1]);
+            inner = std::min(inner, std::hypot(v.p[0] - m1911rows::kMuzzle[0], v.p[1] - m1911rows::kMuzzle[1]));
+        }
+    const float mid[2] = {(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2};
+    Report("4", "the barrel's crown round the row's muzzle, an 11.4 mm bore", ring >= 8 && !notFrame && std::fabs(mid[0] - m1911rows::kMuzzle[0]) < 0.0005f &&
+           std::fabs(mid[1] - m1911rows::kMuzzle[1]) < 0.0005f && std::fabs(front - m1911rows::kMuzzle[2]) < 0.0005f && std::fabs(inner - 0.0057f) < 0.0005f,
+           "%d points (%d not the frame's), middle (%.4f %.4f), at z %.4f, the bore's edge %.1f mm out", ring, notFrame, mid[0], mid[1], front, inner * 1000.0);
+    // 5: the port on the slide's right (x < 0) behind its middle, within its outline; nothing ahead of the muzzle.
+    float sx[2] = {1, -1}, sy[2] = {1, -1}, sz[2] = {1, -1};
+    for (const Vert& v : verts)
+        if (v.bone == m1911rows::kSlideBone) {
+            sx[0] = std::min(sx[0], v.p[0]), sx[1] = std::max(sx[1], v.p[0]), sy[0] = std::min(sy[0], v.p[1]), sy[1] = std::max(sy[1], v.p[1]);
+            sz[0] = std::min(sz[0], v.p[2]), sz[1] = std::max(sz[1], v.p[2]);
+        }
+    const float* port = m1911rows::kPort;
+    Report("5", "the port on the slide's right behind its middle, nothing ahead of the muzzle", port[0] < 0 && port[0] > sx[0] && port[1] > sy[0] &&
+           port[1] < sy[1] && port[2] > sz[0] && port[2] < (sz[0] + sz[1]) / 2 && front <= m1911rows::kMuzzle[2] + 0.0005f,
+           "slide x %.4f..%.4f y %.4f..%.4f z %.4f..%.4f, port (%.4f %.4f %.4f)", sx[0], sx[1], sy[0], sy[1], sz[0], sz[1], port[0], port[1], port[2]);
+    // 6: the depth pass's bones the colour's.
+    const auto depth = Bones(dir + "\\mesh_10380_10380_bones.bin");
+    if (depth.size() < 5) {
+        Skip("6", "no depth pass dump (build\\m1911live\\mesh_10380_10380_*)");
+    } else {
+        // (Dumped a second apart, the arms moved between: each bone on its own pass's frame bone.)
+        float most = 0;
+        for (int k = 0; k < 5; ++k) {
+            const M34 a = Relative(bones[m1911rows::kFrameBone], bones[k]), b = Relative(depth[m1911rows::kFrameBone], depth[k]);
+            for (int i = 0; i < 12; ++i)
+                most = std::max(most, std::fabs(a.m[i] - b.m[i]));
+        }
+        Report("6", "the depth pass's five bones on its frame bone 1 the colour pass's", most < 1e-3f, "most apart %.6f", most);
+    }
+}
+
+// 7: the gloves' palms (13755/15051: the right on bone 37, the left on bone 1, the mod's points in their bind space, tools\allrec.ps1 -Palm's) on the
+// frame through the recording.
+void Palms(const std::string& dir) {
+    const auto rec = ReadAll(dir + "\\reloadrec.bin");
+    if (rec.size() < 32) {
+        Skip("7", "no recording (build\\m1911live\\reloadrec.bin): the bench's allrec with the pistol drawn");
+        return;
+    }
+    const float kR[3] = {-0.505f, 1.129f, 0.150f}, kL[3] = {0.537f, 1.098f, 0.207f};
+    std::vector<std::pair<int, std::vector<M34>>> gun, glove;
+    for (size_t pos = 0; pos + 32 <= rec.size();) {
+        int32_t head[8];
+        std::memcpy(head, &rec[pos], 32);
+        pos += 32;
+        const size_t bytes = static_cast<size_t>(head[7]) * 48;
+        if (head[7] < 0 || pos + bytes > rec.size())
+            break;
+        std::vector<M34> b(head[7]);
+        if (bytes)
+            std::memcpy(b.data(), &rec[pos], bytes);
+        if (head[0] == static_cast<int32_t>(m1911rows::kBody) && head[3] == 0)
+            gun.emplace_back(head[6], std::move(b));
+        else if (head[0] == 13755 && head[3] == 15051)
+            glove.emplace_back(head[6], std::move(b));
+        pos += bytes;
+    }
+    float most = 0;
+    int n = 0;
+    size_t g = 0;
+    for (const auto& [ms, gl] : glove) {
+        if (gun.empty() || gl.size() < 38)
+            break;
+        while (g + 1 < gun.size() && gun[g + 1].first <= ms)
+            ++g;
+        if (gun[g].second.size() <= static_cast<size_t>(m1911rows::kFrameBone))
+            continue;
+        const M34& frame = gun[g].second[m1911rows::kFrameBone];
+        float w[3], r[3], l[3];
+        Apply(gl[37], kR, w), Into(frame, w, r);
+        Apply(gl[1], kL, w), Into(frame, w, l);
+        most = std::max({most, Distance3(r, m1911rows::kRightPalm), Distance3(l, m1911rows::kLeftPalm)});
+        ++n;
+    }
+    if (!n) {
+        Skip("7", "the recording has no pistol and gloves drawn together");
+        return;
+    }
+    Report("7", "the game's palms on it all through its recording within 2 mm of the row's", most < 0.002f, "%d samples, most apart %.2f mm", n, most * 1000.0);
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+    const std::string dir = argc > 1 ? argv[1] : "build\\m1911live";
+    Tables();
+    Dumps(dir);
+    Palms(dir);
+    std::printf("%d of %d checks failed, %d skipped\n", g_failed, g_counted, g_skipped);
+    return g_failed;
+}

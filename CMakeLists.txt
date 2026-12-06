@@ -580,6 +580,13 @@ add_executable(saiga12ktest tools/saiga12ktest.cpp src/handpose.cpp src/loose.cp
 target_compile_definitions(saiga12ktest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 target_link_libraries(saiga12ktest PRIVATE OpenXR::headers)
 
+# The M1911 (multiplayer, every US kit's sidearm), offline: skin.cpp's own rows for it (src/m1911rows.h) against its live dumps (build\m1911live:
+# mesh_9828_0_*, mesh_10380_10380_*, reloadrec.bin; the bench of 2026-12-06): its bones at rest, its sights' line from the rear notch and the front post,
+# the bore round its muzzle, its port on the slide, the depth pass's bones, the game's palms through its recording; and its rows in the shared tables
+# (its held-gun row, its spread row, its shape's recipe, its body), which run everywhere. The dumps' checks skip without them.
+add_executable(m1911test tools/m1911test.cpp src/loose.cpp)
+target_compile_definitions(m1911test PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+
 # The PKP Pecheneg (Operation Swordbreaker), offline: skin.cpp's own rows for it (src/pkprows.h) against its mesh dumps (build\mesh_23298_2310_*, 2310_0, the
 # gloves' 13755_15051), its shape (build\guns\pkp.bin) and its recordings (build\survey\PKP_*.bin), skipped without them; its fitted hands (each its own
 # reload's right hand mirrored onto the left) against its meshes and its shape; its belt reload by hand through handmag on its own table, its box along its
