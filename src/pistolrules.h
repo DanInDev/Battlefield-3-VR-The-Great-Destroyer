@@ -30,13 +30,25 @@ inline Action ActionOf(std::string_view name) {
     return Action::kStriker;  // G17C, G18
 }
 
+// What one pistol has beyond its action (the real guns, #79): the decocker is the M9's alone (the MP443 Grach has a frame safety, no
+// decocker), the grip safety the M1911's alone (the 93R has none).
+struct Features {
+    Action action = Action::kStriker;
+    bool decocker = false;
+    bool gripSafety = false;
+};
+inline Features FeaturesOf(std::string_view name) {
+    return {ActionOf(name), name == "M9", name == "M1911"};
+}
+
 struct Options {
-    bool gripSafety = false;  // the M1911's (BF3 has none): the owner decides
+    bool gripSafety = false;  // honour the M1911's grip safety (BF3 has none): the owner decides
 };
 
 class Trigger {
 public:
-    explicit Trigger(Action a, const Options& o = {}) : action_(a), o_(o) {}
+    explicit Trigger(const Features& f, const Options& o = {}) : action_(f.action), f_(f), o_(o) {}
+    explicit Trigger(std::string_view name, const Options& o = {}) : Trigger(FeaturesOf(name), o) {}
 
     // Where this pull breaks now.
     double BreakPoint() const {
@@ -54,23 +66,23 @@ public:
     bool Update(double travel, bool gripHeld = true, bool automatic = false) {
         if (travel < kReset)
             reset_ = true;
-        if (o_.gripSafety && action_ == Action::kSingle && !gripHeld)
+        if (o_.gripSafety && f_.gripSafety && !gripHeld)
             return false;
         if (travel >= BreakPoint() && (reset_ || automatic)) {
             reset_ = false;
+            hammerBack_ = false, thumbed_ = false;  // the hammer falls at the break; only a shot's slide cocks it again (Fired)
             return true;
         }
         return false;
     }
-    // The shot's slide cycled: the DA/SA hammer is left cocked; a revolver's thumbed hammer has fallen.
+    // The shot's slide cycled: the DA/SA hammer is left cocked. Not called (an empty chamber, a dud): the next pull is double action.
     void Fired() {
         if (action_ == Action::kDoubleSingle)
             hammerBack_ = true;
-        thumbed_ = false;
     }
     // The M9's decocker: the hammer down without a shot.
     bool Decock() {
-        if (action_ != Action::kDoubleSingle || !hammerBack_)
+        if (!f_.decocker || !hammerBack_)
             return false;
         hammerBack_ = false;
         return true;
@@ -89,6 +101,7 @@ public:
 
 private:
     Action action_;
+    Features f_;
     Options o_;
     bool hammerBack_ = false;  // DA/SA: carried hammer down (the M9 decocked), so the first pull is double action
     bool thumbed_ = false;
