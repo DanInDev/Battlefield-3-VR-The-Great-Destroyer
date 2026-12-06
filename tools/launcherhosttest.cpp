@@ -1,0 +1,225 @@
+// The launcher's Host page without a window or a game (src/launcher/hosting.h, hosting.cpp; docs/LAUNCHER.md "Hosted here").
+//   h1 Startup.txt values as vu-server.ps1's Get-StartupValue reads them: quoted or not, spaces and CR, a name that only starts the same not taken
+//   h2 RCON packets: encoded and read back, split across reads, broken ones refused
+//   h3 the login hash: MD5 of the salt's bytes and the password, upper-case hex (RFC 1321's "abc"); a salt that isn't hex refused
+//   h4 serverInfo's words: name, counts, mode, map, the password flag and uptime after the team scores, a short answer not ok
+//   h5 bfvr-sync's status line; an older server's InvalidArguments not known; the page's game line either way
+//   h5b the heartbeat's status line made short for the page
+//   h6 the live password against Startup.txt's (never shown): as Startup, another, none
+//   h7 the invite link with vu-server.ps1 invite's checks: dashes and capitals in the GUID, a short or odd password refused
+//   h8 a whole session against a fake RCON server on loopback: the login checked by its hash, an event acknowledged on the way, two answers in order
+//   h9 a wrong password refused by that server; nothing listening said plainly
+// The exit code is the failures.
+
+#include <winsock2.h>
+#include <ws2tcpip.h>
+#include <windows.h>
+
+#include <cstdio>
+#include <string>
+#include <thread>
+#include <vector>
+
+#include "../src/launcher/hosting.h"
+
+#pragma comment(lib, "ws2_32.lib")
+
+using namespace hosting;
+
+namespace {
+
+int g_failures = 0;
+void Check(bool ok, const char* id, const std::string& what) {
+    std::printf("%-3s %s  %s\n", id, ok ? "PASS" : "FAIL", what.c_str());
+    if (!ok)
+        ++g_failures;
+}
+
+// A fake VU server's RCON on 127.0.0.1: one connection, the hashed login against `password`, then an event and the answers for serverInfo and
+// bfvr.sync status. `acked` says whether the client acknowledged the event.
+struct FakeServer {
+    SOCKET listener = INVALID_SOCKET;
+    unsigned short port = 0;
+    std::string password;
+    bool acked = false;
+    std::thread worker;
+
+    bool Open() {
+        listener = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+        sockaddr_in at{};
+        at.sin_family = AF_INET, at.sin_addr.s_addr = htonl(INADDR_LOOPBACK), at.sin_port = 0;
+        if (bind(listener, reinterpret_cast<sockaddr*>(&at), sizeof(at)) != 0 || listen(listener, 1) != 0)
+            return false;
+        int size = sizeof(at);
+        getsockname(listener, reinterpret_cast<sockaddr*>(&at), &size);
+        port = ntohs(at.sin_port);
+        worker = std::thread([this] { Serve(); });
+        return true;
+    }
+    void Serve() {
+        const SOCKET c = accept(listener, nullptr, nullptr);
+        std::string pending;
+        const std::string salt = "0a1b2c3d";
+        const auto next = [&](uint32_t& header, std::vector<std::string>& words) {
+            for (;;) {
+                size_t used = 0;
+                if (DecodePacket(pending, header, words, used) == Decoded::kPacket) {
+                    pending.erase(0, used);
+                    return true;
+                }
+                char chunk[1024];
+                const int got = recv(c, chunk, sizeof(chunk), 0);
+                if (got <= 0)
+                    return false;
+                pending.append(chunk, static_cast<size_t>(got));
+            }
+        };
+        const auto reply = [&](uint32_t header, const std::vector<std::string>& words) {
+            const std::string p = EncodePacket((header & kSequence) | kFromServer | kResponse, words);
+            send(c, p.data(), static_cast<int>(p.size()), 0);
+        };
+        uint32_t h = 0;
+        std::vector<std::string> w;
+        bool in = false;
+        while (next(h, w)) {
+            if ((h & kResponse) && w.size() == 1 && w[0] == "OK") {  // (the client's acknowledgement of our event)
+                acked = true;
+                continue;
+            }
+            if (w.size() == 1 && w[0] == "login.hashed") {
+                reply(h, {"OK", salt});
+            } else if (w.size() == 2 && w[0] == "login.hashed") {
+                in = w[1] == LoginHash(salt, password);
+                reply(h, {in ? "OK" : "InvalidPasswordHash"});
+            } else if (!in) {
+                reply(h, {"LogInRequired"});
+            } else if (w.size() == 1 && w[0] == "serverInfo") {
+                // An event first, as a server sends when a player joins: the client must acknowledge it and keep waiting for its answer.
+                const std::string event = EncodePacket(77 | kFromServer, {"player.onJoin", "Someone", "guid"});
+                send(c, event.data(), static_cast<int>(event.size()), 0);
+                reply(h, {"OK", "BF3 VR", "3", "12", "TeamDeathMatch0", "MP_Subway", "0", "1", "2", "10", "20", "100", "", "false", "false",
+                          "true", "5400", "120"});
+            } else if (w.size() == 2 && w[0] == "bfvr.sync" && w[1] == "status") {
+                reply(h, {"OK", "humans=2 bots=8 vr=1 version=0.2.2 directory=on"});
+            } else {
+                reply(h, {"UnknownCommand"});
+            }
+        }
+        closesocket(c);
+    }
+    ~FakeServer() {
+        if (listener != INVALID_SOCKET)
+            closesocket(listener);
+        if (worker.joinable())
+            worker.join();
+    }
+};
+
+}  // namespace
+
+int main() {
+    const std::string startup =
+        "admin.password \"Rcon1234567890ab\"\r\n  vars.gamePassword   \"Game12345678xyz\"  \r\nvars.serverName \"BF3 VR\"\r\nadmin.passwordOld x\r\n";
+    Check(StartupValue(startup, "admin.password") == "Rcon1234567890ab" && StartupValue(startup, "vars.gamePassword") == "Game12345678xyz" &&
+              StartupValue(startup, "vars.serverName") == "BF3 VR" && StartupValue(startup, "vars.missing").empty() &&
+              StartupValue("admin.password unquoted", "admin.password") == "unquoted",
+          "h1", "admin.password, vars.gamePassword (spaces, CR), serverName; a missing one empty; unquoted taken as written");
+
+    const std::string packet = EncodePacket(5, {"serverInfo", "", "a b"});
+    uint32_t header = 0;
+    std::vector<std::string> words;
+    size_t used = 0;
+    const Decoded whole = DecodePacket(packet + "rest", header, words, used);
+    const Decoded part = DecodePacket(std::string_view(packet).substr(0, packet.size() - 1), header, words, used);
+    std::string broken = packet;
+    broken[4] = 8;  // (a size under the header's own 12)
+    const Decoded bad = DecodePacket(broken, header, words, used);
+    DecodePacket(packet, header, words, used);
+    Check(whole == Decoded::kPacket && used == packet.size() && part == Decoded::kNeedMore && bad == Decoded::kBroken && header == 5 &&
+              words.size() == 3 && words[0] == "serverInfo" && words[1].empty() && words[2] == "a b",
+          "h2", "packet of " + std::to_string(packet.size()) + " bytes read back with its empty word; cut short: more needed; bad size refused");
+
+    Check(LoginHash("61", "bc") == "900150983CD24FB0D6963F7D28E17F72" && LoginHash("", "") == "D41D8CD98F00B204E9800998ECF8427E" &&
+              LoginHash("zz", "x").empty() && LoginHash("abc", "x").empty(),
+          "h3", "MD5(\"abc\") from salt 0x61 + \"bc\": " + LoginHash("61", "bc") + "; non-hex or odd salts refused");
+
+    const Info info = ParseServerInfo({"OK", "BF3 VR", "3", "12", "TeamDeathMatch0", "MP_Subway", "0", "1", "2", "10", "20", "100", "", "false",
+                                       "false", "true", "5400", "120"});
+    const Info shortInfo = ParseServerInfo({"OK", "x", "1"});
+    Check(info.ok && info.name == "BF3 VR" && info.players == 3 && info.max == 12 && info.map == "MP_Subway" && info.mode == "TeamDeathMatch0" &&
+              info.passwordKnown && info.passworded && info.uptime == 5400 && !shortInfo.ok,
+          "h4", "BF3 VR, 3/12, MP_Subway, password flag after 2 team scores, uptime 5400 s; a short answer not ok");
+
+    const Sync sync = ParseSyncStatus({"OK", "humans=2 bots=8 vr=1 version=0.2.2 directory=on"});
+    const Sync old = ParseSyncStatus({"InvalidArguments", "bfvr.sync report|stats"});
+    Check(sync.known && sync.humans == 2 && sync.bots == 8 && sync.vr == 1 && sync.version == "0.2.2" && sync.directory && !old.known &&
+              GameLine(info, sync) == "Operation Metro, Team Deathmatch: 2 players (1 in VR), 8 bots of 12" &&
+              GameLine(info, old).find("3 of 12") != std::string::npos,
+          "h5", GameLine(info, sync) + " | older mod: " + GameLine(info, old));
+
+    const std::string shortDir =
+        DirectoryLine("directory http://10.0.0.5:47300 (invite), BF3 VR, the (best), squad, heartbeats sent 42, ok 41, last answer: no answer");
+    Check(shortDir == "http://10.0.0.5:47300 (invite)  \xc2\xb7  42 heartbeats, 41 ok  \xc2\xb7  last: no answer" &&
+              DirectoryLine("directory off (invite), , heartbeats sent 0, ok 0, last answer: off") == "heartbeat off" &&
+              DirectoryLine("something else") == "something else",
+          "h5b", "the heartbeat's line made short (a name with commas and brackets dropped); off; any other answer as it came");
+
+    Check(ComparePassword({"OK", "Game12345678xyz"}, "Game12345678xyz") == Password::kAsStartup &&
+              ComparePassword({"OK", "other"}, "Game12345678xyz") == Password::kOther && ComparePassword({"OK", ""}, "x") == Password::kNone &&
+              ComparePassword({"OK"}, "x") == Password::kNone && ComparePassword({"LogInRequired"}, "x") == Password::kUnknown,
+          "h6", "as Startup.txt, another, none (empty or no word), unknown on an error");
+
+    std::string link, why;
+    const bool good = InviteLink("01234567-89AB-CDEF-0123-456789ABCDEF\r\n", "Game12345678xyz", link, why);
+    std::string l2, w2, l3, w3;
+    const bool shortPw = InviteLink("0123456789abcdef0123456789abcdef", "short", l2, w2);
+    const bool oddPw = InviteLink("0123456789abcdef0123456789abcdef", "has spaces in it", l3, w3);
+    std::string l4, w4;
+    const bool badGuid = InviteLink("1234", "Game12345678xyz", l4, w4);
+    Check(good && link == "vu://join/0123456789abcdef0123456789abcdef/Game12345678xyz", "h7",
+          "the dashed, capital GUID made plain; a link of " + std::to_string(link.size()) + " characters (the test's own made-up password)");
+    Check(!shortPw && l2.empty() && !oddPw && l3.empty() && !badGuid && l4.empty() && !w2.empty() && !w4.empty(), "h7b",
+          "refused: a short password, one with spaces, a short GUID; nothing kept");
+
+    WSADATA wsa{};
+    WSAStartup(MAKEWORD(2, 2), &wsa);
+    {
+        FakeServer server;
+        server.password = "Rcon1234567890ab";
+        const bool open = server.Open();
+        const Answers a = Query(server.port, "Rcon1234567890ab", {{"serverInfo"}, {"bfvr.sync", "status"}});
+        const bool order = a.words.size() == 2 && ParseServerInfo(a.words[0]).name == "BF3 VR" && ParseSyncStatus(a.words[1]).vr == 1;
+        closesocket(server.listener), server.listener = INVALID_SOCKET;
+        if (server.worker.joinable())
+            server.worker.join();
+        Check(open && a.ok && a.listening && order && server.acked, "h8",
+              std::string("logged in by hash, event acknowledged: ") + (server.acked ? "yes" : "no") + ", answers: " + std::to_string(a.words.size()) +
+                  (a.ok ? "" : " (" + a.why + ")"));
+    }
+    {
+        FakeServer server;
+        server.password = "Rcon1234567890ab";
+        server.Open();
+        const Answers wrong = Query(server.port, "not-the-password", {{"serverInfo"}});
+        closesocket(server.listener), server.listener = INVALID_SOCKET;
+        if (server.worker.joinable())
+            server.worker.join();
+        // A port nobody listens on: one just freed.
+        SOCKET probe = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+        sockaddr_in at{};
+        at.sin_family = AF_INET, at.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+        bind(probe, reinterpret_cast<sockaddr*>(&at), sizeof(at));
+        int size = sizeof(at);
+        getsockname(probe, reinterpret_cast<sockaddr*>(&at), &size);
+        const unsigned short free = ntohs(at.sin_port);
+        closesocket(probe);
+        const Answers none = Query(free, "x", {{"serverInfo"}}, 1000);
+        Check(!wrong.ok && wrong.listening && wrong.words.empty() && wrong.why.find("refused the login") != std::string::npos && !none.ok &&
+                  !none.listening && none.why.find("no server") != std::string::npos,
+              "h9", "wrong password: " + wrong.why + "; nothing listening: " + none.why);
+    }
+    WSACleanup();
+
+    std::printf("%s: %d failed\n", g_failures ? "FAIL" : "PASS", g_failures);
+    return g_failures;
+}

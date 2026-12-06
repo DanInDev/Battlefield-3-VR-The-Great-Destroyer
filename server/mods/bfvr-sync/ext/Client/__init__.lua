@@ -447,7 +447,7 @@ Events:Subscribe('Engine:Update', function(deltaTime)
 end)
 
 -- The server mod's version for the VR mod (docs/MULTIPLAYER.md: the same build on every side): told every 30 s, the DLL logs a change.
-local MOD_VERSION = '0.2.1' -- in step with mod.json and the server part's
+local MOD_VERSION = '0.2.2' -- in step with mod.json and the server part's
 local versionDue = 0
 
 Events:Subscribe('Engine:Update', function(deltaTime)

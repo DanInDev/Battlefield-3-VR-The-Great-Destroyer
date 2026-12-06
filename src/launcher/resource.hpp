@@ -1,7 +1,7 @@
 #pragma once
 
 // The BF3 VR launcher's resources (docs/LAUNCHER.md). Plain #defines: the resource compiler reads this too.
-// As BF4-VR's launcher: control IDs 1100-1399 belong to a page (11xx Campaign, 12xx Together, 13xx Settings), the rest always shown; a caption's
+// As BF4-VR's launcher: control IDs 1100-1399 belong to a page (11xx Campaign, 12xx Together, 13xx Settings, 14xx Host), the rest always shown; a caption's
 // style is its tens digit (x4x heading, x5x label, x7x hint, x8x warning).
 #define IDD_MAIN 100
 #define IDI_APP 101        // (no icon yet: Windows' default)
@@ -12,6 +12,7 @@
 #define IDC_TAB_SETTINGS 1003
 #define IDC_MINIMIZE 1004
 #define IDC_MESSAGE 1005
+#define IDC_TAB_HOST 1006
 
 #define IDC_C_HEADING 1140
 #define IDC_C_MOD_LABEL 1150
@@ -44,3 +45,22 @@
 #define IDC_S_INI 1312
 #define IDC_S_FOLDER 1313
 #define IDC_S_REPORT 1314
+
+#define IDC_H_HEADING 1440
+#define IDC_H_SIDE_HEADING 1441
+#define IDC_H_STATE_LABEL 1450
+#define IDC_H_GAME_LABEL 1451
+#define IDC_H_SAFE_LABEL 1452
+#define IDC_H_DIR_LABEL 1453
+#define IDC_H_INST_LABEL 1454
+#define IDC_H_HINT 1470
+#define IDC_H_STATE 1410
+#define IDC_H_GAME 1411
+#define IDC_H_SAFE 1412
+#define IDC_H_DIR 1413
+#define IDC_H_INST 1414
+#define IDC_H_START 1415
+#define IDC_H_SQUAD 1416
+#define IDC_H_INVITE 1417
+#define IDC_H_STOP 1418
+#define IDC_H_FOLDER 1419

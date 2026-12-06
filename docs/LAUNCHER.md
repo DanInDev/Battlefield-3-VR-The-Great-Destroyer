@@ -103,7 +103,26 @@ l8-l10 (10/10). The dark list theme draws its column dividers down the empty spa
 list's post-paint. Seen in `--shot` renders against a directory on 127.0.0.1 with three servers (sorted by players, the toggle, the
 status line, nothing cut). Not checked: sorting, the search and the toggle by real clicks and keys (the owner's focus).
 
-Next in it: the "Hosted here" panel (vu-server.ps1 start/stop/squad, RCON status); the
+**The Host page, "Hosted here" (2026-12-06, `launcher/host`):** a fourth tab for the server on this PC (vu-server.ps1's instance,
+Documents\Battlefield 3\Server, or `[host] instance=` in bf3vr.ini), read every 3 s while shown, off the window's thread:
+- STATE (not set up / stopped / starting / running with its name and uptime), GAME (map, mode, humans, VR players, bots, of max; the
+  server mod's version), SAFETY (the live game password compared with Startup.txt's, never shown: as in Startup.txt, another, or none,
+  red unless the directory lists the server open), VR DIRECTORY (the heartbeat's line made short), INSTANCE (and what's missing in it).
+- Read over RCON on 127.0.0.1:47200 by the launcher itself (`hosting.h`/`hosting.cpp`: the packet, the hashed login, serverInfo), not
+  a PowerShell per look. The humans, bots and VR count come from a new **`bfvr.sync status`** (bfvr-sync **0.2.2**); an older server mod
+  shows serverInfo's total only.
+- Buttons: **Start session** runs `server\host.ps1 -Bots 8` in its own window (directory, server, squad, heartbeat); **Squad vs bots**
+  and **Stop server** (asked first) run `vu-server.ps1` hidden and show its last line; **Copy invite link** builds `vu://join/...` with
+  vu-server.ps1 invite's checks and puts it on the clipboard, never on screen; **Open the instance**. The scripts are found beside the
+  launcher (`server\`) or in the repository when the launcher runs from `build\`; the joiners' package has none, so its Host page says so.
+Checked: `launcherhosttest` 11/11 (Startup.txt read as vu-server.ps1 does, packets, MD5 login, serverInfo, the status and heartbeat
+lines, the password comparison, the invite's checks, a whole session against a fake RCON server on loopback with an event acknowledged and a
+wrong password refused); `--page host --shot` against this PC's real instance (stopped: server.key present, Start enabled) and against a
+fake instance with a fake RCON server on 47200 (running, passworded / no password). Not checked: the buttons by real clicks (the owner's
+focus), `bfvr.sync status` on the real server (it needs the server restarted with 0.2.2: `vu-server.ps1 mod bfvr-sync`), and VU's
+serverInfo word order beyond BF3's (the uptime and password flag come after the team scores).
+
+Next in it: the
 campaign package's copy; an icon; the settings view as BF4-VR's (#26); each script step moved into the launcher itself.
 
 ## Phases (issues)
