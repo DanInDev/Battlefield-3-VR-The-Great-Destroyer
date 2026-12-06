@@ -3,7 +3,6 @@
 #
 #   tools\together-bench.ps1 install              this build (bf3vr.dll, injector.exe, gamesounds.exe) into the test install
 #   tools\together-bench.ps1 start                server up (bots peaceful), the client joined with the mod, soldier picked, deployed
-#                                                 (the client and the clicks wait till the owner has been away 30 s)
 #   tools\together-bench.ps1 pick                 the soldier card and DEPLOY on a client already open (start's last step)
 #   tools\together-bench.ps1 deploy               deploy again (after a death)
 #   tools\together-bench.ps1 click <fx> <fy> ...  clicks at fractions of the client window (the menus: customize, weapons, gadgets)
@@ -22,9 +21,8 @@
 #   tools\together-bench.ps1 status               processes, the player, its gun, the stand-in, the server mod's counts
 #   tools\together-bench.ps1 stop                 the client closed (the server stays)
 #
-# The owner comes first: no click or focus change within 20 s of their mouse or keyboard (refused). The bench's own clicks and wheel
-# turns are told apart by their stamp (bench-input.txt beside the DLL), so a chain of menu clicks needs no 25 s waits. Screenshots and eye pictures
-# stay out of the repository (beside the DLL, or a path outside the checkout).
+# No owner guard (the owner, 2026-12-06: "Remove the guard ... if it is bothersome I will stop it"): the bench clicks, presses keys and
+# takes the focus whenever it's run. Screenshots and eye pictures stay out of the repository (beside the DLL, or a path outside the checkout).
 
 param(
 	[Parameter(Position = 0)][ValidateSet('install', 'start', 'pick', 'deploy', 'click', 'wheel', 'key', 'set', 'depth', 'lines', 'shot', 'burst', 'stand', 'rcon', 'log', 'status', 'stop')]
@@ -80,22 +78,8 @@ function Get-Human {
 }
 function Test-Alive([string]$Name) { "$(Invoke-Rcon bfvr.sync ammo $Name)" -notmatch 'no gun in hand' }
 
-# The bench's own last input (a click or a wheel turn), as Environment.TickCount, so the owner guard can tell it from the owner's:
-# the last input Windows knows of is ours if it came within 1.5 s of our stamp. Without it every click after the first waited 25 s.
-$benchStamp = Join-Path $Install 'bench-input.txt'
-function Set-BenchStamp { [IO.File]::WriteAllText($benchStamp, "$([Environment]::TickCount)") }
-function Test-OwnerAway {
-	$idle = [Bench]::IdleMs()
-	if ($idle -ge 20000) { return $true }
-	$last = [Environment]::TickCount - $idle
-	$ours = if (Test-Path $benchStamp) { [int64]"$(Get-Content $benchStamp -Raw)".Trim() } else { [int64]::MinValue }
-	return [math]::Abs($last - $ours) -lt 1500
-}
-
 # A click at a point given as fractions of the client window (its own pixels: the square window the VR mod makes).
 function Invoke-Click([double]$FX, [double]$FY, [switch]$Chained) {
-	$idle = [Bench]::IdleMs()
-	if (-not $Chained -and -not (Test-OwnerAway)) { throw "Refused: the owner used the mouse or keyboard $([math]::Round($idle / 1000)) s ago." }
 	$client = Get-Client
 	if (-not $client) { throw 'No VU client window.' }
 	$h = $client.MainWindowHandle
@@ -106,12 +90,10 @@ function Invoke-Click([double]$FX, [double]$FY, [switch]$Chained) {
 	$sx = $r.L + [int]($FX * ($r.R - $r.L)); $sy = $r.T + [int]($FY * ($r.B - $r.T))
 	[void][Bench]::SetCursorPos($sx, $sy); Start-Sleep -Milliseconds 150
 	[Bench]::mouse_event(0x2, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 80; [Bench]::mouse_event(0x4, 0, 0, 0, [UIntPtr]::Zero)
-	Set-BenchStamp
 }
 
 # The mouse wheel at a point (fractions of the client window): notches up (+) or down (-), for the menus' lists.
 function Invoke-Wheel([double]$FX, [double]$FY, [int]$Notches) {
-	if (-not (Test-OwnerAway)) { throw "Refused: the owner used the mouse or keyboard $([math]::Round([Bench]::IdleMs() / 1000)) s ago." }
 	$client = Get-Client
 	if (-not $client) { throw 'No VU client window.' }
 	$h = $client.MainWindowHandle
@@ -123,7 +105,6 @@ function Invoke-Wheel([double]$FX, [double]$FY, [int]$Notches) {
 	for ($i = 0; $i -lt [math]::Abs($Notches); $i++) {
 		[Bench]::mouse_event(0x800, 0, 0, [BitConverter]::ToUInt32([BitConverter]::GetBytes([int32]$step), 0), [UIntPtr]::Zero); Start-Sleep -Milliseconds 120
 	}
-	Set-BenchStamp
 }
 
 # One of the game's keys pressed in the client window (issue #44: the sidearm, the gadgets, from the monitor): down 400 ms, up, by its scan
@@ -138,7 +119,6 @@ function Invoke-Key([string]$Key) {
 		'^(?i)space$' { 0x20 }
 		default { throw "Not a key the bench presses: '$Key' (1-9, E, F, G, Q, R, Tab, Space)" }
 	}
-	if (-not (Test-OwnerAway)) { throw "Refused: the owner used the mouse or keyboard $([math]::Round([Bench]::IdleMs() / 1000)) s ago." }
 	$client = Get-Client
 	if (-not $client) { throw 'No VU client window.' }
 	$h = $client.MainWindowHandle
@@ -147,7 +127,6 @@ function Invoke-Key([string]$Key) {
 	$scan = [byte]([Bench]::MapVirtualKey([uint32]$vk, 0))
 	[Bench]::keybd_event([byte]$vk, $scan, 0x8, [UIntPtr]::Zero); Start-Sleep -Milliseconds 400  # (80 ms was under a frame at the bench's 7 fps: 2 never drew the pistol, 2026-12-06)
 	[Bench]::keybd_event([byte]$vk, $scan, 0xA, [UIntPtr]::Zero)
-	Set-BenchStamp
 }
 
 # Where a button is, as fractions of the client window, by the window's shape: the square window the mod made before the 16:9
@@ -210,12 +189,6 @@ switch ($Action) {
 			if ($up -notmatch 'seen=') { throw 'The server did not answer within 3 minutes.' }
 		}
 		foreach ($c in 'funbots.config.BotsAttackPlayers false', 'funbots.config.ShootBackIfHit false', 'vars.idleTimeout 0') { $words = $c -split ' '; $null = Invoke-Rcon @words }
-		# (a new client window takes the focus: only with the owner away 30 s; waits up to 30 min)
-		$deadline = (Get-Date).AddMinutes(30)
-		while ([Bench]::IdleMs() -lt 30000) {
-			if ((Get-Date) -gt $deadline) { throw 'The owner stayed at the PC for 30 min: the client not started.' }
-			Start-Sleep 5
-		}
 		& $vs join -Mod $Install -RestartClient | Out-Null
 		$deadline = (Get-Date).AddSeconds(120)
 		while ((Get-Date) -lt $deadline -and -not (Get-Client)) { Start-Sleep 2 }
@@ -223,12 +196,7 @@ switch ($Action) {
 		& $PSCommandPath pick -Install $Install
 	}
 	'pick' {
-		# The soldier card and DEPLOY, once the owner has been away 30 s (waits up to 30 min for that).
-		$deadline = (Get-Date).AddMinutes(30)
-		while ([Bench]::IdleMs() -lt 30000) {
-			if ((Get-Date) -gt $deadline) { throw 'The owner stayed at the PC for 30 min: no clicks.' }
-			Start-Sleep 5
-		}
+		# The soldier card and DEPLOY.
 		$name = Get-Human
 		if ($name -and (Test-Alive $name)) { "already alive: $name"; break }
 		if (-not $name) { $at = Get-Spot 'soldier'; Invoke-Click $at[0] $at[1] }  # the first soldier card
