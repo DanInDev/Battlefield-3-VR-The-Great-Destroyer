@@ -566,7 +566,11 @@ const float* LeverHoldFor(const Gun& gun, int side, bool under, float* mirrored,
 void HoldFor(const Gun& gun, float* hold, int side) {
     float left[12];
     if (gun.hold) {
-        std::memcpy(left, gun.hold, sizeof(left));
+        // (magfit fits it on the gun's frame; a raked well's magazine is placed on the well's frame, the turn about x: bind <- frame <- well)
+        if (gun.wellTurn != 0.0f)
+            WellPose(gun, gun.hold, left);
+        else
+            std::memcpy(left, gun.hold, sizeof(left));
     } else {
         float m416[12];
         pouch::GetHold(m416);

@@ -11,6 +11,7 @@
 #include <cstddef>
 
 #include "handmag.h"
+#include "magposes.h"
 
 namespace m1911rows {
 
@@ -55,21 +56,23 @@ inline constexpr float kMagMouth = -0.1211f;
 // frame); the slide stop's lever on the frame's left above the trigger (x 0.0144, y 0.030, z 0.080 on the frame: the raised strip the mesh has there),
 // both on the well's frame here. The slide's rear serrations: the middle of its last 2 cm (285 vertices, (0.0012 0.0525 0.0311) on the frame).
 inline constexpr float kMagButton[3] = {0.0155f, 0.0062f, 0.0398f}, kSlideStop[3] = {0.0144f, 0.0509f, 0.0687f}, kSlideRear[3] = {0.0012f, 0.0590f, 0.0155f};
-// Its slide's travel and where it locks on the stop: the train M9's (pistolslide.h, measured from its own reload; the same rig) until the M1911's own
-// reload or shot is recorded.
-inline constexpr float kSlideTravel = 0.0457f, kSlideLock = 0.041f;
+// Its slide's travel: 45.6 mm along the frame's z, as it cycles when fired (build\survey\M1911_fire.bin, bone 4 from -299.6 to -345.2 mm on the
+// frame, every shot alike; 2026-12-06). The game's empty reload draws it back 50.1 mm with no hand on it (an animation's overshoot, not the gun's
+// stop) and never holds it open on the last shot; the real gun does, on the slide stop: where it locks is the train M9's gap short of the full
+// travel (4.7 mm), the game giving none to measure.
+inline constexpr float kSlideTravel = 0.0456f, kSlideLock = 0.0409f;
 // The magazine in its own vertices' space (the dump's, bone 0), and its draws: its colour bone 0, its top round 468/9912 (its own palette's bone 0),
 // the depth pass's bone 0 the magazine and 5 the round.
 inline constexpr float kMagBoxMin[3] = {-0.0071f, -0.2275f, 0.0759f}, kMagBoxMax[3] = {0.0070f, -0.0922f, 0.1189f};
 inline constexpr unsigned kRoundsCount = 468, kRoundsStart = 9912;
 inline constexpr int kDepthMag = 0, kDepthRound = 5;
 // Its magazine by hand: a button (B drops it free, as the M16's; the hand can draw it straight down the well too), nothing knocks it out (its well is
-// deep and straight); the slide is the lever, racked from its rear; the slide stop is the bolt catch, the slide held open on it while dry. No hand
-// fitted round its magazine yet (no reload of the game's recorded: tools/magfit.cpp needs one), so the hand holds it as an unfitted gun's.
+// deep and straight); the slide is the lever, racked from its rear; the slide stop is the bolt catch, the slide held open on it while dry. The hand
+// fitted round its magazine (magposes/m1911.h: the game's own empty reload's hold, its lower half in the fist, the thumb along its back).
 inline constexpr handmag::Gun kMag{.top = {kMagTop[0], kMagTop[1], kMagTop[2]}, .grab = {kMagMiddle[0], kMagMiddle[1], kMagMiddle[2]},
                                    .paddle = {kMagButton[0], kMagButton[1], kMagButton[2]}, .hook = {kMagHook[0], kMagHook[1], kMagHook[2]}, .mouth = kMagMouth,
                                    .lever = {kSlideRear[0], kSlideRear[1], kSlideRear[2]}, .leverTravel = kSlideTravel, .rockIn = 0.0f, .handOffset = {0.0f, 0.0f, 0.0f},
-                                   .button = true, .noKnock = true, .boltCatch = true, .release = {kSlideStop[0], kSlideStop[1], kSlideStop[2]},
+                                   .hold = magposes::kM1911Hold, .fingers = magposes::kM1911Fingers, .button = true, .noKnock = true, .boltCatch = true, .release = {kSlideStop[0], kSlideStop[1], kSlideStop[2]},
                                    .wellTurn = kWellTurn, .leverLock = kSlideLock};
 
 }  // namespace m1911rows

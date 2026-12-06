@@ -21,6 +21,17 @@ inline Stuff Of(const char* shape) {
     return Stuff::kMetal;
 }
 
+// A pistol's slide drawn back: none of the game's pistol sounds has it (their reloads only send the slide home off its stop; gamesounds.cpp's
+// kM1911Long ...), so with no clip of its own the pull plays nothing, never the rifles' charging handle (the G36C's "lever"). By HeldShape.
+inline bool Pistol(const char* shape) {
+    if (!shape)
+        return false;
+    for (const char* pistol : {"m1911", "m9", "glock18", "mp443", "m93r"})
+        if (!std::strcmp(shape, pistol))
+            return true;
+    return false;
+}
+
 // The game's own ammo bag landing (gamesounds.cpp's bag_v0_loose ... bag_v6_loose: Bag_Collision_Wave's seven takes).
 constexpr int kBagTakes = 7;
 

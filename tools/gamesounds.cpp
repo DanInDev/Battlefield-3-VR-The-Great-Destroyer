@@ -1854,6 +1854,13 @@ static const char* const kM240 = "m240/m240_reload_wave";
 static const char* const kStinger = "fim92_stinger/fim92_stinger_reload_wave";
 static const char* const kAksLong = "aks74u/aks74u_reload_1p_long_wave";
 static const char* const kUmpFull = "ump/ump_reload_1p_full_wave";
+// The pistols' long (empty) reloads: the magazine out, the fresh one in, the slide sent home off its stop. None of the game's pistol sounds has
+// the slide drawn back (their reloads release it from the stop; the M9's draw is only a holster's clack), so a pistol's pull plays nothing
+// of its own (hands.cpp: never the rifles' G36C handle).
+static const char* const kM1911Long = "m1911/m1911_reload_long_wave";
+static const char* const kGlockLong = "glock18/glock_18_reload_long_wave";
+static const char* const kMp443Long = "mp443grach/mp443grach_reload_long_wave";
+static const char* const kM9LongCut = "m9/m9_reload_long_wave";
 static const char* const kMk11Long = "mk11/mk11_reload_long_wave";
 static const char* const kM249 = "m249/m249_1p_reload_wave";
 static const char* const kSaigaLong = "saiga20k/saiga20k_reload_long_wave";
@@ -1949,6 +1956,18 @@ static const Cut g_cuts[] = {
     {"mag_in", "kh2002", kKhLong, 2.495, 2.60, "sure", "the click at 2.54; the bones have it home at 2.5; both reloads"},
     {"lever", "kh2002", kKhLong, 3.205, 3.385, "sure", "only in the empty reload; the bones draw the hook from 3.27 to 3.36; correlation 0.11 in the recording, at its exact place but hardly above the noise: see verify.txt"},
     {"bolt", "kh2002", kKhLong, 3.465, 3.63, "sure", "only in the empty reload; the bones let it back 3.47 to 3.56; correlation 0.39 in the recording, at its exact place: see verify.txt"},
+    {"mag_out", "m1911", kM1911Long, 0.225, 0.47, "fairly sure", "the button's click at 0.24 and the magazine sliding out, loudest 0.36, down to -57 by 0.47; the short reload has the same two at 0.23 and 0.34"},
+    {"mag_in", "m1911", kM1911Long, 1.005, 1.30, "fairly sure", "the magazine into the well at 1.02 to 1.07 and seated 1.15 to 1.23 (its loudest, -12), down to -44 by 1.30; the short reload's the same at 1.09 to 1.22"},
+    {"bolt", "m1911", kM1911Long, 1.695, 1.86, "fairly sure", "only in the empty reload: the slide off its stop and home, 1.71 to 1.76, the loudest of the wave (-10); from the quiet at 1.69 (-54) down to -70 by 1.86"},
+    {"mag_out", "glock18", kGlockLong, 0.39, 0.605, "fairly sure", "the button at 0.40, the magazine out 0.43 to 0.46 (its loudest, -17) and its clack at 0.59; the short reload's the same at 0.40 and 0.59 (the G17's reload is the G18's)"},
+    {"mag_in", "glock18", kGlockLong, 0.99, 1.20, "fairly sure", "the magazine into the well at 1.00 to 1.04 and seated 1.10 to 1.13 (-12), down to -50 by 1.20; both reloads"},
+    {"bolt", "glock18", kGlockLong, 1.275, 1.42, "fairly sure", "only in the empty reload: the slide home 1.28 to 1.34 (-9), from the quiet at 1.27 (-52) to -62 by 1.42"},
+    {"mag_out", "mp443", kMp443Long, 0.405, 0.625, "fairly sure", "the button and the magazine out 0.41 to 0.48 (-18), its clack at 0.60; the short reload's at 0.42 and 0.60"},
+    {"mag_in", "mp443", kMp443Long, 1.015, 1.215, "fairly sure", "the magazine into the well at 1.02 and seated 1.10 to 1.17 (-11), down to -46 by 1.22"},
+    {"bolt", "mp443", kMp443Long, 1.275, 1.47, "fairly sure", "only in the empty reload: the slide home 1.28 to 1.33 (-11), down to -64 by 1.49"},
+    {"mag_out", "m9", kM9LongCut, 0.415, 0.625, "fairly sure", "the button and the magazine out 0.42 to 0.48 (-18), its clack at 0.60 (the train pistol's pistol_mag_out is the short reload's take of it)"},
+    {"mag_in", "m9", kM9LongCut, 0.995, 1.175, "fairly sure", "the magazine into the well at 1.00 and seated 1.09 to 1.15 (-14), down to -47 by 1.18"},
+    {"bolt", "m9", kM9LongCut, 1.275, 1.525, "sure", "the slide home 1.28 to 1.33 (-9): the train pistol's pistol_slide, the same cut"},
 
     {"mag_out", "m16a4", kM16Long, 0.2275, 0.595, "sure", "the same cut and level as the liked build\\sounds\\mag_out.wav"},
     {"mag_in", "m16a4", kM16Long, 1.285, 1.5122, "sure", "the same cut and level as the liked build\\sounds\\mag_in.wav"},
