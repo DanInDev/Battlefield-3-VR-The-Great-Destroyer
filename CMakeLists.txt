@@ -843,6 +843,11 @@ add_executable(pistolrulestest tools/pistolrulestest.cpp)
 # extractor), the M26 MASS on gunmech's straight pull.
 add_executable(launcherrulestest tools/launcherrulestest.cpp)
 
+# The attachments used by hand (src/attachrules.h; #83, #78 step 2): the light and laser's thumb switch (tap, momentary hold), the foregrip taken
+# by a closing hand, the bipod rested within its legs' length and swing limits, the Straight Pull Bolt / Extended Mag / tube extension on gunmech's
+# traits, the 13 optics' magnifications.
+add_executable(attachrulestest tools/attachrulestest.cpp)
+
 # The launcher's Settings page without a window (src/launcher/settingsfile.h; docs/LAUNCHER.md "Settings"): bf3vr.ini read as Windows reads it and
 # edited in place (one line changed, every comment kept, a missing key or section added), the player's input checked against each setting's range,
 # the steps, the shown values, and the catalog against src/config.cpp's reads and the shipped release/settings/bf3vr.ini.
