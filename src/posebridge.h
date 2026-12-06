@@ -2,6 +2,10 @@
 
 #include "gunslots.h"
 
+namespace objmarks {
+struct Round;
+}
+
 // Together mode only: this player's pose line (posewire.h) for the game's client Lua (bf3-vr bfvr-sync), served on 127.0.0.1 alone.
 // GET /pose answers the newest line (200), or 503 while there is none newer than half a second (no headset, a hand-off): the Lua
 // then waits 2 s before it asks again, and the others see the game's own animation of this soldier.
@@ -44,6 +48,10 @@ bool GunSlotsTold(gunslots::Slots& out);
 
 // The client Lua asked for the pose within the last ms milliseconds (the server mod is there to take a magazine's count).
 bool PolledWithin(unsigned ms);
+
+// The round's objectives as the client Lua last told them (GET /objectives/..., every 2 s on a change: objmarks.h), told within maxAgeMs
+// (the Lua tells nothing while they stay the same: a long age is fine). Any thread.
+bool Objectives(objmarks::Round& out, unsigned maxAgeMs);
 
 // The round is over, as the server mod last said (GET /round/over, /round/start; issue #7): the flat screen till the next one.
 bool RoundOver();

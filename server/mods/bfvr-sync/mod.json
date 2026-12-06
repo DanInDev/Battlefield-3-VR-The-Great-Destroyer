@@ -3,7 +3,7 @@
 	"Authors": ["bf3-vr"],
 	"Description": "VR players together: each VR player's head, hands and gun shown on their soldier for everyone (docs/VR-TOGETHER.md). Poses come from the VR mod on 127.0.0.1 and go through the server.",
 	"URL": "",
-	"Version": "0.2.2",
+	"Version": "0.2.3",
 	"HasWebUI": false,
 	"HasVeniceEXT": true,
 	"Dependencies": {

@@ -17,7 +17,7 @@ What a step needs decides when it can run:
 
 | What | Where | Needs |
 | --- | --- | --- |
-| The glance HUD: quicker wrist minimap, ammo card at the magazine with grenades, objectives at the brow | `vu/main` (merged 2026-12-06; bench: `wristtest 2` drew the ammo card and minimap, `wristtest 5` the objectives) | **bench**: the objectives' rectangle (`browrect`, default `0 0.62 0.17 1`) is a guess: measure it on a Conquest map (`wristtest 3` grabs the HUD to `hudgrab.bmp`); **headset**: rows 53-55 |
+| The glance HUD: quicker wrist minimap, ammo card at the magazine with grenades, the objectives' markers in the world at the brow | `vu/main` (merged 2026-12-06; bench: `wristtest 2` drew the ammo card and minimap; Damavand Peak Rush: the client Lua's two M-COMs drawn as markers where they lie) | **headset**: rows 53-55. The minimap's corner of the HUD came out empty on the bench 2026-12-06 (Subway and Damavand): the wrist minimap has nothing to show until that is found |
 | Merged 2026-12-06 | `vr/learner-feed` (#36, off without `learnguns 1`), `research/server-grenade` (#62, the lab's Lua and its findings), `vr/mp-actions` (#41, headset row 32) into `vu/main`; their issues stay open as they were | |
 | Done 2026-12-06 | all old worktrees removed (only build output in them; `-50`'s uncommitted `fpbatchlog N` saved to `vu/main`, `-41`'s line to `vr/mp-actions`); merged branches deleted | |
 
@@ -35,8 +35,9 @@ What a step needs decides when it can run:
 
 ## 2. Measure what the glance HUD guessed
 
-- **The objectives' rectangle** (`wristdraw.h` kObjectivesRect): needs a Conquest or Rush map on our server (**owner**: the map
-  list changes), then **bench** `wristtest 5` → `hudgrab.bmp` and `browrect`. Better, after step 1.5: the objective widgets by class.
+- **The minimap's corner** came out empty on the bench 2026-12-06 (`wristtest 3`'s `hudgrab.bmp`, Subway and Damavand Peak: the squad list
+  drawn, the minimap, its team bars and the ammo counter not; `vars.miniMap` on): found on 2026-12-03, gone since. (The objectives' rectangle
+  is gone: the brow draws its own markers from the client Lua's objectives, `objmarks.h`.)
 - **The magazine's point** (`wristglance::Magazine` offset 12 cm ahead, 3 cm under the grip): from the gun's own magazine bone or
   draw (`magposes.h` has each gun's magazine for the hands), per gun instead of one guess.
 

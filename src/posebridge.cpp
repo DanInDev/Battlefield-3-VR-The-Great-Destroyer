@@ -16,6 +16,7 @@
 
 #include "input.h"
 #include "log.h"
+#include "objmarks.h"
 
 namespace {
 
@@ -35,6 +36,10 @@ std::atomic<int> g_srvLoaded{-1}, g_srvSpare{-1}, g_srvCapacity{-1}, g_srvGrenad
 std::mutex g_slotsLock;
 gunslots::Slots g_slots;
 bool g_slotsTold = false;
+// The round's objectives as the client Lua last told them (GET /objectives/...: the scout's look's markers, objmarks.h).
+std::mutex g_objLock;
+objmarks::Round g_objectives;
+ULONGLONG g_objAt = 0;
 
 void Answer(SOCKET client) {
     // The request's first line is enough (GET /pose, /round/..., /ammo/tap from the Lua): read until the headers end or 1 KB.
@@ -89,6 +94,43 @@ void Answer(SOCKET client) {
         }
         status = 200;
         body = "state";
+    } else if (std::strncmp(request, "GET /objectives/", 16) == 0) {
+        // The round's objectives (Conquest's flags, Rush's M-COMs) from the client Lua, told every 2 s on a change; logged when their count, the
+        // counts seen or our team change.
+        objmarks::Round round;
+        const bool ok = objmarks::Parse(request + 16, round);
+        bool changed = false;
+        if (ok) {
+            std::lock_guard<std::mutex> hold(g_objLock);
+            changed = !g_objAt || g_objectives.count != round.count || g_objectives.flagsSeen != round.flagsSeen ||
+                      g_objectives.mcomsSeen != round.mcomsSeen || g_objectives.myTeam != round.myTeam;
+            g_objectives = round;
+            g_objAt = GetTickCount64();
+        }
+        if (ok && changed) {
+            char list[400] = "";
+            size_t used = 0;
+            for (int i = 0; i < round.count && used + 48 < sizeof(list); ++i) {
+                const objmarks::Objective& o = round.item[i];
+                used += std::snprintf(list + used, sizeof(list) - used, "%s%s %c team %d%s at (%.0f, %.0f, %.0f)", i ? "; " : "", o.kind == 'M' ? "M-COM" : "flag",
+                                      o.label, o.team, o.state == 'c' ? " held" : o.state == 'x' ? " contested" : "", o.pos[0], o.pos[1], o.pos[2]);
+            }
+            Log("Pose bridge: the round's objectives from the client Lua: %d (capture points seen %d, M-COM stations %d; we are team %d)%s%s", round.count,
+                round.flagsSeen, round.mcomsSeen, round.myTeam, round.count ? ": " : "", list);
+        }
+        if (!ok) {
+            static ULONGLONG s_said = 0;
+            if (GetTickCount64() - s_said > 5000) {
+                s_said = GetTickCount64();
+                char shown[161] = {};
+                std::strncpy(shown, request + 16, 160);
+                if (char* cut = std::strpbrk(shown, " \r\n"))
+                    *cut = 0;
+                Log("Pose bridge: the client Lua's objectives couldn't be read: \"%s\"", shown);
+            }
+        }
+        status = ok ? 200 : 400;
+        body = ok ? "objectives" : "bad";
     } else if (std::strncmp(request, "GET /gun/slots/", 15) == 0) {
         // The soldier's slots from the client Lua (its own soldier's weaponsComponent): the slot in the hands and each slot's name.
         gunslots::Slots slots;
@@ -253,5 +295,13 @@ bool PolledWithin(unsigned ms) {
 }
 
 bool RoundOver() { return g_roundOver.load(); }
+
+bool Objectives(objmarks::Round& out, unsigned maxAgeMs) {
+    std::lock_guard<std::mutex> hold(g_objLock);
+    if (!g_objAt || GetTickCount64() - g_objAt > maxAgeMs)
+        return false;
+    out = g_objectives;
+    return true;
+}
 
 }  // namespace posebridge

@@ -1,7 +1,7 @@
 #pragma once
 
 // The scout's look (the owner, 2026-12-05): either hand put up to the eyebrow, flat over the eyes as when looking out over a distance, shows
-// the round's objectives (Conquest's flags, Rush's M-COM stations: wristdraw.h's brow panel). Worked out on its own so tools/browglancetest.cpp
+// the round's objectives (Conquest's flags, Rush's M-COM stations: their markers in the world, objmarks.h). Worked out on its own so tools/browglancetest.cpp
 // runs it without the game: no game calls, no logs, header only. Poses as wristglance.h's (the controllers' grip poses and the eyes' midpoint
 // in the room, OpenXR's axes, metres).
 //

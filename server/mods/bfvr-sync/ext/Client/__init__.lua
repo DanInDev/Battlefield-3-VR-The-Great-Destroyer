@@ -11,6 +11,7 @@
 
 local Q = require('qmath')
 local S = require('skeleton')
+local Objectives = require('objectives')
 
 local config = { url = 'http://127.0.0.1:47290/pose', send = true, apply = true, head = true, left = true, right = true, lean = true, stress = false, full = 30,
 	preview = true, fake = nil, wrists = true,
@@ -464,8 +465,16 @@ Events:Subscribe('Engine:Update', function(deltaTime)
 	end
 end)
 
+-- The round's objectives for the VR mod's scout's look (objectives.lua): every 2 s, told on a change.
+Events:Subscribe('Engine:Update', function(deltaTime)
+	pcall(Objectives.Update, deltaTime, config.url)
+end)
+Events:Subscribe('Level:Destroy', function()
+	Objectives.Forget()
+end)
+
 -- The server mod's version for the VR mod (docs/MULTIPLAYER.md: the same build on every side): told every 30 s, the DLL logs a change.
-local MOD_VERSION = '0.2.2' -- in step with mod.json and the server part's
+local MOD_VERSION = '0.2.3' -- in step with mod.json and the server part's
 local versionDue = 0
 
 Events:Subscribe('Engine:Update', function(deltaTime)

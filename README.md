@@ -187,7 +187,7 @@ both hands and your gun.
 | Grip at the left side of your chest | Draw the knife (with `[together] holsters=1`) |
 | Look at your left wrist | The minimap (together, `wrist_panels = 1`) |
 | Look at your gun's magazine | Rounds loaded, magazines left, grenades (not while aiming down the sights) |
-| A hand flat at your brow | The round's objectives ahead of you (Conquest's flags, Rush's M-COMs) |
+| A hand flat at your brow | A marker at each of the round's objectives where it is (Conquest's flags, Rush's M-COMs), with its distance |
 
 There's no aim button: bring the gun up to your eye and look through its sights. Keyboard: **F8** VR or flat view, **F9**
 recenter, **End** god mode (campaign only), **Home** one eye or both on the monitor.

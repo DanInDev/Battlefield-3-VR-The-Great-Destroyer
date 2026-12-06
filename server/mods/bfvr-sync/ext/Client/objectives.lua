@@ -1,0 +1,117 @@
+-- The round's objectives for the VR mod's scout's look (the owner, 2026-12-06: a hand flat at the brow shows the in-world markers; the
+-- DLL's objmarks.h draws them). Every 2 s, and only on a change, told on 127.0.0.1 as
+--   GET /objectives/<my team>/<flags seen>/<M-COMs seen>/<entry>_<entry>_...   (or .../- with none)
+-- an entry "<kind>,<label>,<team>,<state>,<x>,<y>,<z>": kind F a capture point (Conquest's flags; the HQs left out) or M an M-COM (Rush:
+-- the interaction a soldier arms it at), label its letter ('-' unknown: a '?' would start the URL's query), team its owner (0 none), state c held, x contested, n neither
+-- (M-COMs: n), x y z the world's metres. ('_' between entries: VU's HTTP call percent-encodes a '~'.) Read with pcall throughout: a type or field this VU build lacks reads as none, never an error.
+
+local O = {}
+
+local kEvery = 2.0
+local kSame = 3.0 -- M-COM interactions this close are one station (metres)
+
+local state = { due = 0, said = nil, told = 0 }
+
+local function position(entity)
+	local ok, t = pcall(function() return SpatialEntity(entity).transform.trans end)
+	if ok and t ~= nil then
+		return t.x, t.y, t.z
+	end
+	return nil
+end
+
+local function iterate(typeName, each)
+	local ok, iterator = pcall(function() return EntityManager:GetIterator(typeName) end)
+	if not ok or iterator == nil then
+		return
+	end
+	local entity = iterator:Next()
+	local count = 0
+	while entity ~= nil and count < 256 do
+		count = count + 1
+		pcall(each, entity)
+		entity = iterator:Next()
+	end
+end
+
+local function isHq(point)
+	local okData, hq = pcall(function()
+		local data = point.data
+		return data ~= nil and data:Is('CapturePointEntityData') and CapturePointEntityData(data).capturableType == 1
+	end)
+	if okData and hq then
+		return true
+	end
+	local okName, name = pcall(function() return CapturePointEntity(point).name end)
+	return okName and name ~= nil and string.sub(name, -2) == 'HQ'
+end
+
+local function flags(entries)
+	local seen = 0
+	iterate('ClientCapturePointEntity', function(entity)
+		seen = seen + 1
+		if isHq(entity) then
+			return
+		end
+		local point = CapturePointEntity(entity)
+		local x, y, z = position(entity)
+		if x == nil then
+			return
+		end
+		local name = tostring(point.name or '')
+		local label = string.match(name, '([A-Ga-g])$') or '-'
+		local team = tonumber(point.team) or 0
+		local held = point.controlled and 'c' or (point.contested and 'x' or 'n')
+		table.insert(entries, string.format('F,%s,%d,%s,%.1f,%.1f,%.1f', string.upper(label), team, held, x, y, z))
+	end)
+	return seen
+end
+
+local function mcoms(entries)
+	local found = {}
+	iterate('ClientInteractionEntity', function(entity)
+		if entity.data == nil or not entity.data:Is('GameInteractionEntityData') then
+			return
+		end
+		local x, y, z = position(entity)
+		if x == nil then
+			return
+		end
+		for _, p in ipairs(found) do
+			local dx, dy, dz = p[1] - x, p[2] - y, p[3] - z
+			if dx * dx + dy * dy + dz * dz < kSame * kSame then
+				return
+			end
+		end
+		table.insert(found, { x, y, z })
+	end)
+	for _, p in ipairs(found) do
+		table.insert(entries, string.format('M,-,2,n,%.1f,%.1f,%.1f', p[1], p[2], p[3]))
+	end
+	return #found
+end
+
+function O.Update(deltaTime, baseUrl)
+	state.due = state.due - deltaTime
+	if state.due > 0 then
+		return
+	end
+	state.due = kEvery
+	local me = PlayerManager:GetLocalPlayer()
+	local team = (me ~= nil and tonumber(me.teamId)) or 0
+	local entries = {}
+	local okF, nFlags = pcall(flags, entries)
+	local okM, nMcoms = pcall(mcoms, entries)
+	local text = string.format('%d/%d/%d/%s', team, okF and nFlags or -1, okM and nMcoms or -1,
+		#entries > 0 and table.concat(entries, '_') or '-')
+	if text ~= state.said then
+		state.said, state.told = text, state.told + 1
+		Net:GetHTTPAsync((string.gsub(baseUrl, '/pose$', '/objectives/' .. text)), function(response) end)
+	end
+end
+
+function O.Forget()
+	state.said = nil
+end
+
+return O

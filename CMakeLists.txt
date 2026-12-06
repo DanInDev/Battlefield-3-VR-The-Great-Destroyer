@@ -778,6 +778,9 @@ add_executable(wristglancetest tools/wristglancetest.cpp)
 # The scout's look (src/browglance.h, the owner 2026-12-05): either hand flat at the eyebrow shows the objectives after 0.15 s, hidden 0.35 s
 # after it drops; never the gun shouldered, the palm out, above the head, under the eyes' line, a busy or lost hand; moves with the head.
 add_executable(browglancetest tools/browglancetest.cpp)
+# The scout's look's in-world markers (src/objmarks.h, the owner 2026-12-06): the client Lua's objectives line read, each objective's direction
+# from the head camera, its marker 6 m along it at 3.4 degrees wide (none behind, beside or under 4 m), its colour by side, its picture.
+add_executable(objmarkstest tools/objmarkstest.cpp)
 # Drawing by hand in together mode (src/drawrules.h, issue #57; BF4-VR's weapon_swap): each US kit's places to its slots (#28, #44), the keys 1-4,
 # the game's slot checked at 0.6 s, one retry, "no switch" at 1.2 s; the weapon in hand or on the sling needs no key; the knife's key not known.
 add_executable(drawrulestest tools/drawrulestest.cpp)

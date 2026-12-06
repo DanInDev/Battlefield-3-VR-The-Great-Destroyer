@@ -1,5 +1,5 @@
 // The glance panels in the game (wristdraw.h): the minimap on the left wrist (#53), the ammo card at the held gun's magazine (#22), the
-// objectives at the brow (the owner, 2026-12-05).
+// objectives' markers in the world while a hand is at the brow (the owner, 2026-12-05; in-world 2026-12-06: objmarks.h).
 
 #include "wristdraw.h"
 
@@ -8,7 +8,9 @@
 #include <algorithm>
 #include <atomic>
 #include <cmath>
+#include <cstdio>
 #include <mutex>
+#include <vector>
 
 #include "browglance.h"
 #include "config.h"
@@ -16,6 +18,7 @@
 #include "hands.h"
 #include "input.h"
 #include "log.h"
+#include "objmarks.h"
 #include "overlay.h"
 #include "posebridge.h"
 #include "togetherpolicy.h"
@@ -34,9 +37,6 @@ std::mutex g_headMutex;
 wristglance::Pose g_head;
 ULONGLONG g_headAt = 0;
 
-std::mutex g_browMutex;
-float g_browRect[4] = {kObjectivesRect[0], kObjectivesRect[1], kObjectivesRect[2], kObjectivesRect[3]};
-
 // The render thread's alone (Present).
 wristglance::Glance g_counterGlance(wristglance::Magazine());
 wristglance::Glance g_mapGlance(wristglance::QuickWrist());
@@ -51,8 +51,7 @@ bool g_drawnOnce = false;
 ULONGLONG g_lastFrame = 0, g_lastSaid = 0;
 bool g_counterWasShown = false, g_mapWasShown = false;
 std::atomic<bool> g_grabSaved{false};  // wristtest 3 wrote the grab to hudgrab.bmp (once a "wristtest 3")
-int g_grabMode = 0;  // what the HUD grab was last set to: 0 off, 1 the minimap, 2 the whole HUD (wristtest 3), 3 the objectives (the brow)
-float g_grabRect[4] = {};  // the objectives' rectangle it was last set to (a "browrect" line changes it while shown)
+int g_grabMode = 0;  // what the HUD grab was last set to: 0 off, 1 the minimap, 2 the whole HUD (wristtest 3)
 ULONGLONG g_grabSetAt = 0;  // when the grab was last changed (its picture may hold the one before for a frame or two)
 
 wristglance::Pose FromXr(const XrPosef& p) {
@@ -71,15 +70,9 @@ void Drop(T*& p) {
 }
 
 // The HUD grab set for what's wanted: the minimap's corner (kMinimapWide x kMinimapTall, drawn kMinimapPixels wide, left out of the eyes' HUD),
-// the whole HUD (research), the objectives' rectangle (the brow: one grab at a time, so meanwhile the minimap's corner is back in the eyes' HUD
-// and the wrist's minimap waits), or off.
+// the whole HUD (research), or off.
 void WantGrab(int mode) {
-    float rect[4];
-    {
-        std::lock_guard<std::mutex> lock(g_browMutex);
-        std::copy(std::begin(g_browRect), std::end(g_browRect), rect);
-    }
-    if (mode == g_grabMode && (mode != 3 || std::equal(std::begin(rect), std::end(rect), g_grabRect)))
+    if (mode == g_grabMode)
         return;
     g_grabMode = mode;
     g_grabSetAt = GetTickCount64();
@@ -87,8 +80,6 @@ void WantGrab(int mode) {
         overlay::SetHudGrabCorner(kMinimapWide, kMinimapTall, kMinimapPixels, true);
     else if (mode == 2)
         overlay::SetHudGrab(true, 0.0f, 0.0f, 1.0f, 1.0f, 1200);
-    else if (mode == 3)
-        std::copy(std::begin(rect), std::end(rect), g_grabRect), overlay::SetHudGrab(true, rect[0], rect[1], rect[2], rect[3], kObjectivesPixels);
     else
         overlay::SetHudGrab(false, 0, 0, 0, 0, 0);
 }
@@ -100,6 +91,75 @@ void BenchSalute(wristglance::Pose& head, wristglance::Pose& right) {
     head.orientation = {};
     right.position = wristglance::TransformPoint(head, {0.04f, 0.06f, -0.10f});
     right.orientation = {0.0f, 0.0f, 0.70710678f, 0.70710678f};
+}
+
+// The markers' pictures (objmarks.h): one texture each, made on the painter's device, drawn again when its letter, colour or distance changes.
+class MarkerPics {
+public:
+    ~MarkerPics() { Release(); }
+    bool Init(ID3D11Device* device) {
+        Release();
+        D3D11_TEXTURE2D_DESC d{};
+        d.Width = objmarks::kPicWidth;
+        d.Height = objmarks::kPicHeight;
+        d.MipLevels = d.ArraySize = 1;
+        d.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+        d.SampleDesc.Count = 1;
+        d.Usage = D3D11_USAGE_DEFAULT;
+        d.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+        for (int i = 0; i < objmarks::kMost; ++i) {
+            if (FAILED(device->CreateTexture2D(&d, nullptr, &tex_[i])) || FAILED(device->CreateShaderResourceView(tex_[i], nullptr, &srv_[i]))) {
+                Release();
+                return false;
+            }
+        }
+        return true;
+    }
+    void Release() {
+        for (int i = 0; i < objmarks::kMost; ++i) {
+            Drop(srv_[i]);
+            Drop(tex_[i]);
+            key_[i] = -1;
+        }
+    }
+    // Marker i's picture for o at metres (drawn again only when it changed).
+    ID3D11ShaderResourceView* For(ID3D11DeviceContext* ctx, int i, const objmarks::Objective& o, int myTeam, int metres) {
+        if (i < 0 || i >= objmarks::kMost || !tex_[i])
+            return nullptr;
+        const unsigned char* ink = objmarks::Ink(o, myTeam);
+        const long long key = (static_cast<long long>(o.label) << 48) | (static_cast<long long>(ink[0]) << 40) | (static_cast<long long>(ink[1]) << 32) |
+                              (static_cast<long long>(ink[2]) << 24) | static_cast<long long>(metres & 0xFFFFFF);
+        if (key != key_[i]) {
+            objmarks::Composite(o, myTeam, metres, rgba_);
+            ctx->UpdateSubresource(tex_[i], 0, nullptr, rgba_.data(), objmarks::kPicWidth * 4, 0);
+            key_[i] = key;
+        }
+        return srv_[i];
+    }
+
+private:
+    ID3D11Texture2D* tex_[objmarks::kMost] = {};
+    ID3D11ShaderResourceView* srv_[objmarks::kMost] = {};
+    long long key_[objmarks::kMost] = {};
+    std::vector<unsigned char> rgba_;
+};
+MarkerPics g_markers;
+
+// The bench's objectives with none told ("wristtest 5"): two M-COMs of the other side ahead of the head camera, 80 m ahead and 20 m left,
+// 140 m ahead and 25 m right.
+objmarks::Round MadeUpRound(const views::BuiltCameras& c) {
+    objmarks::Round r;
+    r.myTeam = 1;
+    const float ahead[2] = {80.0f, 140.0f}, across[2] = {-20.0f, 25.0f};
+    for (int i = 0; i < 2; ++i) {
+        objmarks::Objective& o = r.item[r.count++];
+        o.kind = 'M';
+        o.label = static_cast<char>('A' + i);
+        o.team = 2;
+        for (int k = 0; k < 3; ++k)
+            o.pos[k] = c.headEye[k] - c.headRows[6 + k] * ahead[i] + c.headRows[k] * across[i] - (k == 1 ? objmarks::kLift : 0.0f);
+    }
+    return r;
 }
 
 struct Eyes {
@@ -146,25 +206,7 @@ void SetTest(int mode) {
                      : mode == 2 ? "a made-up head looking at made-up wrists, made-up counts if the server says none (wristtest 2)"
                      : mode == 3 ? "a made-up head looking at made-up wrists, the whole HUD on the left one (wristtest 3, research)"
                      : mode == 4 ? "a made-up head, both hands held down by the hips: no panel, nor the minimap in the HUD (wristtest 4)"
-                                 : "a made-up level head, the right hand saluting at the brow: the objectives ahead (wristtest 5)");
-}
-
-void SetBrowRect(const float (&rect)[4]) {
-    float r[4];
-    for (int i = 0; i < 4; ++i)
-        r[i] = std::clamp(rect[i], 0.0f, 1.0f);
-    const bool zero = rect[0] == 0.0f && rect[1] == 0.0f && rect[2] == 0.0f && rect[3] == 0.0f;
-    if (zero)
-        std::copy(std::begin(kObjectivesRect), std::end(kObjectivesRect), r);
-    if (!zero && (r[2] <= r[0] || r[3] <= r[1])) {
-        Log("Wrist: browrect %.3f %.3f %.3f %.3f refused (x0 y0 x1 y1, each 0-1, x1 > x0 and y1 > y0)", rect[0], rect[1], rect[2], rect[3]);
-        return;
-    }
-    std::lock_guard<std::mutex> lock(g_browMutex);
-    if (std::equal(std::begin(r), std::end(r), g_browRect))
-        return;
-    std::copy(std::begin(r), std::end(r), g_browRect);
-    Log("Wrist: the objectives' rectangle of the HUD %.3f %.3f to %.3f %.3f%s", r[0], r[1], r[2], r[3], zero ? " (the default)" : "");
+                                 : "a made-up level head, the right hand saluting at the brow: the objectives' markers (wristtest 5)");
 }
 
 void Present(IDXGISwapChain* swap) {
@@ -173,7 +215,7 @@ void Present(IDXGISwapChain* swap) {
     const bool on = test != 0 || (together && config::Get().togetherWristPanels);
     // The HUD grab only while the panels are on: off, the HUD's draws are drawn once each as before. (The brow's objectives below.)
     if (!on || !swap || !views::Active()) {
-        WantGrab(!on ? 0 : test == 3 ? 2 : g_brow.Visible() ? 3 : 1);
+        WantGrab(!on ? 0 : test == 3 ? 2 : 1);
         return;
     }
     const ULONGLONG now = GetTickCount64();
@@ -228,8 +270,7 @@ void Present(IDXGISwapChain* swap) {
     const bool handsTracked[2] = {leftTracked, rightTracked};
     const bool busy[2] = {test == 0 && hands::HoldsSomething(0), test == 0 && hands::HoldsSomething(1)};
     const bool browShown = g_brow.Update(head, grips, handsTracked, busy, seconds);
-    // One HUD grab: the objectives while the brow is saluted, else the minimap (whose glance waits meanwhile).
-    WantGrab(test == 3 ? 2 : browShown ? 3 : 1);
+    WantGrab(test == 3 ? 2 : 1);
     const bool mapShown = g_mapGlance.Update(head, left, leftTracked, seconds) && !browShown;
     if (counterShown != g_counterWasShown) {
         g_counterWasShown = counterShown;
@@ -237,7 +278,7 @@ void Present(IDXGISwapChain* swap) {
     }
     if (browShown != g_browWasShown) {
         g_browWasShown = browShown;
-        Log("Wrist: the objectives %s", browShown ? "shown (a hand at the brow)" : "hidden");
+        Log("Wrist: the objectives' markers %s", browShown ? "shown (a hand at the brow)" : "hidden");
     }
     if (mapShown != g_mapWasShown) {
         g_mapWasShown = mapShown;
@@ -255,9 +296,8 @@ void Present(IDXGISwapChain* swap) {
     const bool counter = counterShown && counts.known && counts.capacity > 0;
     ID3D11ShaderResourceView* map = nullptr;
     int mapW = 0, mapH = 0, mapDraws = 0;
-    // (The grab just switched to the objectives' rectangle may still hold the minimap's picture for a frame or two.)
-    const bool mapReady = (mapShown || browShown) && overlay::HudGrab(&map, &mapW, &mapH, &mapDraws) && mapDraws > 0 && mapW > 0;
-    if (!counter && !mapReady) {
+    const bool mapReady = mapShown && overlay::HudGrab(&map, &mapW, &mapH, &mapDraws) && mapDraws > 0 && mapW > 0;
+    if (!counter && !mapReady && !browShown) {
         if (test != 0 && now - g_lastSaid >= 2000) {
             g_lastSaid = now;
             Log("Wrist: no panel drawn (the magazine %s, the left wrist %s, the brow %s)", counterShown ? "looked at" : "not looked at",
@@ -283,9 +323,9 @@ void Present(IDXGISwapChain* swap) {
     if (device && device != g_madeOn && !g_madeFailed) {
         g_madeOn = device;
         g_drawnOnce = false;
-        if (!g_counter.Init(device) || !g_painter.Init(device)) {
+        if (!g_counter.Init(device) || !g_painter.Init(device) || !g_markers.Init(device)) {
             g_madeFailed = true;
-            Log("Wrist: the counter's picture or its painter couldn't be made: no panels drawn");
+            Log("Wrist: the counter's picture, its painter or the markers' pictures couldn't be made: no panels drawn");
         }
     }
     // (The view is made and let go within the frame: one held across frames keeps a reference on the back buffer and the game's ResizeBuffers
@@ -334,13 +374,10 @@ void Present(IDXGISwapChain* swap) {
             wristpanel::Place place;
             if (test == 3)
                 place.width = 0.24f;  // (research: the whole HUD, big enough to read its layout in a shot)
-            // The objectives 65 cm ahead and 5 cm up, 36 cm wide (about 31 degrees of the view): read at a glance, the look still free under it.
             const float shape = static_cast<float>(mapH) / mapW;
-            const wristpanel::Quad quad = browShown ? wristpanel::AheadOfHead(head, {0.0f, 0.05f, -0.65f}, shape, 0.36f)
-                                                    : wristpanel::MinimapOn(left, right, head.position, shape, false, place);
+            const wristpanel::Quad quad = wristpanel::MinimapOn(left, right, head.position, shape, false, place);
             PaintBoth(e, head, quad, map, px, py, drawn, test == 3);  // (the whole HUD opaque: its layout read off a shot)
-            // The bench: the grab as drawn, once a "wristtest N", to hudgrab.bmp beside the DLL ("wristtest 3": its pixels measured kMinimapWide, Tall;
-            // "wristtest 5": the objectives' rectangle, to check a "browrect" line against).
+            // The bench: the grab as drawn, once a "wristtest N", to hudgrab.bmp beside the DLL ("wristtest 3": its pixels measured kMinimapWide, Tall).
             if (test != 0 && now - g_grabSetAt >= 250 && !g_grabSaved.exchange(true)) {
                 ID3D11Resource* res = nullptr;
                 map->GetResource(&res);
@@ -354,8 +391,41 @@ void Present(IDXGISwapChain* swap) {
             }
             if (say)
                 Log("Wrist: the %s (%dx%d, %d HUD draws) drawn: left eye %s (%.0f,%.0f)-(%.0f,%.0f), right eye %s (%.0f,%.0f)-(%.0f,%.0f)",
-                    test == 3 ? "whole HUD" : browShown ? "objectives" : "minimap", mapW, mapH, mapDraws, drawn[0] ? "drawn" : "not drawn", px[0][0], py[0][0], px[0][2], py[0][2],
+                    test == 3 ? "whole HUD" : "minimap", mapW, mapH, mapDraws, drawn[0] ? "drawn" : "not drawn", px[0][0], py[0][0], px[0][2], py[0][2],
                     drawn[1] ? "drawn" : "not drawn", px[1][0], py[1][0], px[1][2], py[1][2]);
+        }
+        if (browShown) {
+            // The objectives' markers where they are (objmarks.h): each one's direction from the head camera (the world's rows of the head the
+            // eyes were built from), its panel 6 m along it in the room, turned to the eyes, drawn into both.
+            objmarks::Round round;
+            const bool told = posebridge::Objectives(round, 30u * 60u * 1000u) && round.count > 0;
+            if (!told && test == 5)
+                round = MadeUpRound(cams);
+            int shown = 0;
+            char list[400] = "";
+            size_t used = 0;
+            const float shape = static_cast<float>(objmarks::kPicHeight) / objmarks::kPicWidth;
+            for (int i = 0; i < round.count; ++i) {
+                const objmarks::Objective& o = round.item[i];
+                const float lifted[3] = {o.pos[0], o.pos[1] + objmarks::kLift, o.pos[2]};
+                wristpanel::Quad quad;
+                if (!objmarks::MarkerQuad(head, objmarks::ToHead(lifted, cams.headRows, cams.headEye), shape, quad))
+                    continue;
+                const int metres = static_cast<int>(std::lround(objmarks::Distance(o.pos, cams.headEye)));
+                ID3D11ShaderResourceView* pic = g_markers.For(e.ctx, i, o, round.myTeam, metres);
+                if (!pic || !PaintBoth(e, head, quad, pic, px, py, drawn))
+                    continue;
+                ++shown;
+                if (say && used + 72 < sizeof(list))
+                    used += std::snprintf(list + used, sizeof(list) - used, "; %c %d m: left eye (%.0f,%.0f), right eye (%.0f,%.0f)", o.label, metres,
+                                          0.5f * (px[0][0] + px[0][2]), 0.5f * (py[0][0] + py[0][2]), 0.5f * (px[1][0] + px[1][2]),
+                                          0.5f * (py[1][0] + py[1][2]));
+            }
+            if (say)
+                Log("Wrist: the objectives' markers: %d of %d drawn (%s), the head camera at (%.0f, %.0f, %.0f) looking (%.2f, %.2f, %.2f), the game "
+                    "camera's look (%.2f, %.2f, %.2f)%s",
+                    shown, round.count, told ? "told by the client Lua" : test == 5 ? "made up: none told" : "none told", cams.headEye[0], cams.headEye[1],
+                    cams.headEye[2], -cams.headRows[6], -cams.headRows[7], -cams.headRows[8], -cams.gameRows[6], -cams.gameRows[7], -cams.gameRows[8], list);
         }
     }
     Drop(map);

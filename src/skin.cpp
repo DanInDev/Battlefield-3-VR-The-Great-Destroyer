@@ -1453,11 +1453,9 @@ void ReadWeaponSelection() {
     //                        server's counts (wristdraw.h, #22), and the minimap at the left wrist, gone from the HUD's corner (#53);
     //                        "wristtest 2" made-up counts when the server says none; "wristtest 3" the whole HUD on the left wrist and written
     //                        to hudgrab.bmp (research: the minimap's corner measured); "wristtest 4" both hands held down (no panel, and no
-    //                        minimap in the corner either); "wristtest 5" a level head saluting with the right hand: the objectives ahead,
-    //                        their grab written to hudgrab.bmp; in 1-3 the ammo card at the right hand's made-up gun's magazine; its line
+    //                        minimap in the corner either); "wristtest 5" a level head saluting with the right hand: the objectives'
+    //                        markers (two made-up M-COMs ahead with none told); in 1-3 the ammo card at the right hand's made-up gun's magazine; its line
     //                        taken away: off
-    //   "browrect 0 0.62 0.17 1"  the objectives' rectangle of the HUD the brow gesture shows (x0 y0 x1 y1, shares of the HUD, y down; wristdraw.h
-    //                        kObjectivesRect, not measured yet); its line taken away: the default
     //   "drawtest 2"         the bench, together with [together] holsters = 1: a made-up head and gun hand at a place on the body (1 the sling,
     //                        2 the right hip, 3 the left chest, 4 the right shoulder, 5 the left), the grip pressed there once; the draw that
     //                        follows is the real one (togetherdraw.h, #35). Another number (or 0 between) for the next; the line taken away: off
@@ -1532,7 +1530,6 @@ void ReadWeaponSelection() {
     // back in the play after it while the log still said "scopegov 1").
     bool sawScopeGov = false;
     int wristTest = 0;   // "wristtest": the wrist counter's made-up glance (wristdraw.h, #22), off unless a line says otherwise (the line taken away, off)
-    float browRect[4] = {};  // "browrect": the objectives' rectangle (wristdraw.h), the default unless a line says otherwise
     int drawTest = 0;    // "drawtest": the together draw's made-up hand at a place (togetherdraw.h, #35), off unless a line says otherwise
     int mpKeys = 0;      // "mpkeys": the bench's made-up multiplayer action (input::Bench, #41), none unless a line says otherwise
     int benchHands = 0;  // "benchhands": the hands' frame step with no headset session (BenchHands), off unless a line says otherwise
@@ -2591,12 +2588,6 @@ void ReadWeaponSelection() {
             line = next;
             continue;
         }
-        if (const char* br = std::strstr(line, "browrect")) {  // the brow gesture's objectives' rectangle of the HUD (wristdraw.h)
-            if (sscanf_s(br + 8, "%f %f %f %f", &browRect[0], &browRect[1], &browRect[2], &browRect[3]) != 4)
-                browRect[0] = browRect[1] = browRect[2] = browRect[3] = 0.0f;
-            line = next;
-            continue;
-        }
         if (const char* wt = std::strstr(line, "wristtest")) {  // the wrist counter's made-up glance on the bench (wristdraw.h, #22)
             wristTest = 1;
             sscanf_s(wt + 9, "%d", &wristTest);
@@ -3144,7 +3135,6 @@ void ReadWeaponSelection() {
     input::SetBuzzMin(buzzMin);
     input::SetBuzzTest(buzzTest[0], buzzTest[1], buzzTest[2]);
     wristdraw::SetTest(wristTest);
-    wristdraw::SetBrowRect(browRect);
     togetherdraw::SetBench(drawTest);
     input::MpTest(mpKeys);
     benchLook = std::isfinite(benchLook) ? std::clamp(benchLook, -89.0f, 89.0f) : 0.0f;

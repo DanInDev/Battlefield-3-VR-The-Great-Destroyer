@@ -16,3 +16,11 @@ not the eye effects, nor what reads the scene) drawn again, unplaced, into a 120
   the window's shape). That the game lays the HUD out by the height is assumed, not measured: only the 2:1 window was seen.
 - Not the alpha: a theory that the HUD blends by the target's own alpha (so a see-through clear draws nothing) was tried (clear to opaque
   black) and changed nothing; the size change above was the cause. The grab is cleared see-through again and painted premultiplied.
+
+## 2026-12-06: the corner empty
+
+On the bench (VU, our server, Subway TDM and Damavand Peak Rush, US Assault), `wristtest 3`'s `hudgrab.bmp` held the squad list, the kill feed
+and the 3D icons (Rush's M-COM diamonds), but no minimap, no team bars, no compass and no ammo counter, though `vars.miniMap` and `vars.hud`
+are on and neither server mod (bfvr-sync, bfvr-camera) touches the HUD. The wrist minimap's grab (`wristtest 2`) came out empty with it. Not
+found yet. The brow no longer reads the HUD at all: it draws its own markers from the client Lua's objectives (`objmarks.h`), since the
+game's 3D icons can't be put in the head's place in together mode (VU hooks their update itself: `markers.cpp`).
