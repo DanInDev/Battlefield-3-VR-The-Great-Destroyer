@@ -167,6 +167,12 @@ weapons/m9/m9	Crouch	NoZoom	10	0.7	-0.1	0.1	10	20	1	7	0.2	15	1.5	7	0.2	15
 weapons/m9/m9	Crouch	Zoom	10	0.7	-0.1	0.1	10	20	0.5	3	0.2	15	0.5	3	0.2	15
 weapons/m9/m9	Prone	NoZoom	10	0.7	-0.1	0.1	10	20	1	7	0.2	15	1.5	7	0.2	15
 weapons/m9/m9	Prone	Zoom	10	0.7	-0.1	0.1	10	20	0.5	3	0.2	15	0.5	3	0.2	15
+weapons/m1911/m1911	Stand	NoZoom	6	0.7	-0.1	0.1	10	20	1	7	0.2	15	1.5	7	0.2	15
+weapons/m1911/m1911	Stand	Zoom	6	0.7	-0.1	0.1	10	20	0.5	3	0.2	15	0.5	3	0.2	15
+weapons/m1911/m1911	Crouch	NoZoom	6	0.7	-0.1	0.1	10	20	1	7	0.2	15	1.5	7	0.2	15
+weapons/m1911/m1911	Crouch	Zoom	6	0.7	-0.1	0.1	10	20	0.5	3	0.2	15	0.5	3	0.2	15
+weapons/m1911/m1911	Prone	NoZoom	6	0.7	-0.1	0.1	10	20	1	7	0.2	15	1.5	7	0.2	15
+weapons/m1911/m1911	Prone	Zoom	6	0.7	-0.1	0.1	10	20	0.5	3	0.2	15	0.5	3	0.2	15
 weapons/magpulpdr/magpulpdr	Stand	NoZoom	10	0.2	-0.4	0.2	10	18	1.5	7	0.1	15	2	7	0.1	15
 weapons/magpulpdr/magpulpdr	Stand	Zoom	10	0.2	-0.4	0.2	10	18	0.4	3	0.1	15	0.6	3	0.1	15
 weapons/magpulpdr/magpulpdr	Crouch	NoZoom	10	0.2	-0.4	0.2	10	18	1	7	0.1	15	1.5	7	0.1	15

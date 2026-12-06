@@ -176,7 +176,7 @@ const Gun kGuns[] = {
     // 0 inside the grip, its slide 4 at home: both kept; its trigger 2 and hammer 3 move. Its two small draws (84/9828 on the slide's top, 468/9912 the
     // magazine's top round) lie inside it: no part drawn apart. 1.1 kg (the M1911A1's public figure, empty); a .45 ACP round about 21 g; 7 as its
     // magazine holds them. No research box.
-    {"m1911", "M1911", "M1911", 9828, 0, 1, 1, 1u << 2 | 1u << 3, 1.1f, 0.021f, 7, 1.0f, kMetal, false, {}, {}, {}},
+    {"m1911", "M1911", "M1911", 9828, 0, 1, 1, 1u << 2 | 1u << 3, 1.1f, 0.021f, 8, 1.0f, kMetal, false, {}, {}, {}},
     {"smaw", "SMAW (its case on)", "Smaw", 21756, 21756, 0, 2, 0u, 13.6f, 0.0f, 1, 0.8f, kHeavy, false, {}, {}, {}},
     {"smaw_bare", "SMAW (bare)", "SmawBare", 21756, 21756, 0, 2, 0u, 7.7f, 0.0f, 1, 0.8f, kHeavy, true, {},
      {-0.112f, -0.179f, -0.193f}, {0.083f, 0.181f, 0.641f}},

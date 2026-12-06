@@ -574,7 +574,7 @@ inline constexpr float kM1911Hull[18][3] = {
     {-0.0070f, -0.0848f, 0.0389f},  // guard
 };
 inline constexpr loose::Spec kM1911{.name = "m1911gun", .boxMin = {-0.0148f, -0.0585f, -0.0324f}, .boxMax = {0.0153f, 0.0849f, 0.2051f}, .sweep = 0.0f, .sag = 0.0f,
-    .massEmpty = 1.1000f, .massRound = 0.0210f, .capacity = 7, .bounce = 1.0000f, .keep = true, .hull = kM1911Hull, .hullPoints = 18};
+    .massEmpty = 1.1000f, .massRound = 0.0210f, .capacity = 8, .bounce = 1.0000f, .keep = true, .hull = kM1911Hull, .hullPoints = 18};
 
 // SMAW (its case on): 21756@21756, frame bone 0, core bone 2 (3886 of 4163 vertices), nothing left out;
 // kept 4163 vertices; its middle (-0.009 0.071 0.036), its footprint 3.9 cm wide, its keel at x 0.000; 22 hull points, the rest from 21.

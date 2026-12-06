@@ -49,6 +49,15 @@ inline constexpr Row kRows[] = {
      {.back = {0.01f, 0.025f, 0.8f}, .rise = {4.0f, 0.035f, 0.8f}, .lift = {0.0f, 0.1f, 0.7f},
       .roll = 0.5f, .yaw = 0.1f, .jitter = 0.1f, .burstFirst = 1.0f, .heldShare = 0.0f},
      0.0f, {1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f}},
+    // M1911: given, a placeholder: 1.0 cm, 4.0 deg
+    {"M1911", "weapons/m1911/m1911", "m1911", recoil::Kind::kPistol, 9828, 333.0f, 300.0f, 9, 1,
+     {0.7f, -0.1f, 0.1f, 20.0f, 1.0f, 0.2f, 250.0f, 0.35f},
+     {{0.7f, 0.7f}, {0.7f, 0.7f}, {0.7f, 0.7f}}, {{-0.1f, -0.1f}, {-0.1f, -0.1f}, {-0.1f, -0.1f}},
+     {{0.1f, 0.1f}, {0.1f, 0.1f}, {0.1f, 0.1f}}, {{20.0f, 20.0f}, {20.0f, 20.0f}, {20.0f, 20.0f}},
+     6.0f, 10.0f, {0.4f, 0.8f, 0.2f},
+     {.back = {0.01f, 0.025f, 0.8f}, .rise = {4.0f, 0.035f, 0.8f}, .lift = {0.0f, 0.1f, 0.7f},
+      .roll = 0.5f, .yaw = 0.1f, .jitter = 0.1f, .burstFirst = 1.0f, .heldShare = 0.0f},
+     0.0f, {1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f}},
     // MP-443: given, a placeholder: 1.0 cm, 3.8 deg
     {"MP-443", "weapons/mp443/mp443", nullptr, recoil::Kind::kPistol, 0, 400.0f, 320.0f, 18, 1,
      {0.7f, -0.1f, 0.1f, 20.0f, 1.0f, 0.2f, 250.0f, 0.35f},
@@ -648,27 +657,27 @@ inline const Row& Default(recoil::Kind kind) {
     case recoil::Kind::kPistol:
         return kRows[0];  // M9
     case recoil::Kind::kSmg:
-        return kRows[2];  // UMP-45
+        return kRows[3];  // UMP-45
     case recoil::Kind::kRifle:
-        return kRows[13];  // M416
+        return kRows[14];  // M416
     case recoil::Kind::kMg:
-        return kRows[23];  // M240B
+        return kRows[24];  // M240B
     case recoil::Kind::kShotgun:
-        return kRows[29];  // 870 MCS
+        return kRows[30];  // 870 MCS
     case recoil::Kind::kMarksman:
-        return kRows[34];  // Mk11 Mod 0
+        return kRows[35];  // Mk11 Mod 0
     case recoil::Kind::kBolt:
-        return kRows[39];  // M98B
+        return kRows[40];  // M98B
     case recoil::Kind::kM320:
-        return kRows[41];  // M320
+        return kRows[42];  // M320
     case recoil::Kind::kRocket:
-        return kRows[42];  // SMAW
+        return kRows[43];  // SMAW
     case recoil::Kind::kMissile:
-        return kRows[43];  // Stinger
+        return kRows[44];  // Stinger
     case recoil::Kind::kAt4:
-        return kRows[45];  // AT4
+        return kRows[46];  // AT4
     default:
-        return kRows[53];  // Knife
+        return kRows[54];  // Knife
     }
 }
 

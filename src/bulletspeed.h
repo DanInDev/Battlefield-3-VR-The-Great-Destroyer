@@ -44,6 +44,7 @@ struct Round {
 inline constexpr Round kRounds[] = {
     // pistols
     {"M9", 380.0f, 380.0f},          // 9x19 from the M9's 4.9 in (the game's own already)
+    {"M1911", 300.0f, 253.0f},       // .45 ACP 230 gr ball from 5 in (the game's faster)
     {"MP-443", 320.0f, 460.0f},      // 9x19 7N21 from the Grach
     {"Glock 18", 375.0f, 375.0f},    // 9x19 from 4.5 in (the game's own already)
     {".44 Magnum", 460.0f, 440.0f},  // .44 Magnum from 6.5 in (the game's faster)
