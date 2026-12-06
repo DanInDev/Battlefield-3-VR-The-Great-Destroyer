@@ -824,6 +824,11 @@ add_executable(firecontroltest tools/firecontroltest.cpp)
 # the M9's decocker, the G18 on auto, the 93R's folding grip, the M1911's grip safety as an option.
 add_executable(pistolrulestest tools/pistolrulestest.cpp)
 
+# Launchers used by hand as the real ones (src/launcherrules.h; #88, #39): the RPG-7V2 muzzle-loaded and thumb-cocked, the SMAW's container
+# twisted off and on at the back, the Stinger/Igla/Javelin gripstock onto a new tube and the lock only at the eye, the M320's breech (no
+# extractor), the M26 MASS on gunmech's straight pull.
+add_executable(launcherrulestest tools/launcherrulestest.cpp)
+
 # The launcher's Settings page without a window (src/launcher/settingsfile.h; docs/LAUNCHER.md "Settings"): bf3vr.ini read as Windows reads it and
 # edited in place (one line changed, every comment kept, a missing key or section added), the player's input checked against each setting's range,
 # the steps, the shown values, and the catalog against src/config.cpp's reads and the shipped release/settings/bf3vr.ini.
