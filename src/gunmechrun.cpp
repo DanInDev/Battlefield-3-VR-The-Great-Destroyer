@@ -108,7 +108,11 @@ void Frame() {
         const gunfacts::Gun* fact = gunmechshadow::FactOf(row->name);
         // Not counted (together mode with the server mod not asking for this player's pose, as on the bench without a headset; the train pistol and
         // a tube shotgun, which keep their own counts): met with its magazine full and a round chambered, following no shots.
-        const int capacity = ammo::MagazineSize();
+        // Its magazine: the mod's (the game's count), or with none read (MagazineSize falls back to 1) its data's: MagazineCapacity counts the
+        // round chambered on a closed bolt (the M16A4's 31), not on an open bolt's box (the M249's 100).
+        int capacity = ammo::MagazineSize();
+        if (fact && capacity <= 1 && row->magazine > 1)
+            capacity = row->magazine - (fact->traits.openBolt ? 0 : 1);
         g_gun = fact ? gunmechshadow::Shadow(*fact, capacity, counted ? rounds : capacity + 1) : gunmechshadow::Shadow();
         if (fact)
             Log("Gunmech: the %s in hand (slot %d; the class issues' %s: %s%s): %s, %s", row->name, slot, std::string(fact->name).c_str(), g_gun.Kind().c_str(),
