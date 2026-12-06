@@ -22,6 +22,7 @@
 
 #include "../src/gunbodies.h"
 #include "../src/m1911rows.h"
+#include "../src/recoilguns.h"
 #include "../src/shaperecipes.h"
 
 namespace {
@@ -163,8 +164,18 @@ void Tables() {
     for (const gunbodies::Body& b : gunbodies::kBodies)
         if (!std::strcmp(b.shape, m1911rows::kShape))
             body = &b;
-    Report("1", "its body for the free hands (gunbodies.h), 1.1 kg, 7 rounds", body && body->spec && std::fabs(body->spec->massEmpty - 1.1f) < 1e-4f &&
-           body->spec->capacity == 7, "%s", body ? "found" : "none");
+    Report("1", "its body for the free hands (gunbodies.h), 1.1 kg, 8 rounds", body && body->spec && std::fabs(body->spec->massEmpty - 1.1f) < 1e-4f &&
+           body->spec->capacity == 8, "%s", body ? "found" : "none");
+    // Its recoil row (recoilgen.ps1 from tools/recoil): found by its blueprint, its body and its shape alike, the game's own numbers in it.
+    const recoilguns::Row* rr = recoilguns::ByName("Weapons/M1911/M1911");
+    const bool found = rr && rr->body == m1911rows::kBody && rr->shape && !std::strcmp(rr->shape, m1911rows::kShape) && recoilguns::ByBody(m1911rows::kBody) == rr &&
+                       recoilguns::ByShape(m1911rows::kShape) == rr;
+    Report("1", "its recoil row (recoilguns.h), found by its blueprint, body and shape", found, "%s", rr ? rr->name : "none");
+    if (rr)
+        Report("1", "... a pistol at its speed, 9 with the round chambered, 333 a minute; the body's magazine one fewer",
+               rr->kind == recoil::Kind::kPistol && rr->speed == m1911rows::kSpeed && rr->magazine == 9 && rr->rate == 333.0f && body && body->spec &&
+                   body->spec->capacity == rr->magazine - 1 && &recoilguns::Default(recoil::Kind::kPistol) != rr,
+               "%.0f m/s, %d, %.0f a minute", rr->speed, rr->magazine, rr->rate);
     if (r)
         for (int i = 0; i < r->draws[0].restCount; ++i) {
             const shaperecipes::Rest& rest = r->draws[0].rest[i];
