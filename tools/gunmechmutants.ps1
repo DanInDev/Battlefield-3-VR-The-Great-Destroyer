@@ -1,5 +1,5 @@
 # gunmechtest against broken rules (#81): each mutant is src\gunmech.h with one rule changed, built with tools\gunmechtest.cpp into build\mutants\,
-# and must FAIL the test. A mutant that passes means a rule the test doesn't hold. Not part of the gate (it builds 28 programs); run it after
+# and must FAIL the test. A mutant that passes means a rule the test doesn't hold. Not part of the gate (it builds 32 programs); run it after
 # changing gunmech.h or its test:  powershell -File tools\gunmechmutants.ps1
 # The first four mutants are the independent verifier's of 2026-12-06 (they passed the first version of the test).
 
@@ -37,7 +37,27 @@ $mutants = [ordered]@{
             return Event::kNone;', 'if (false)
             return Event::kNone;')
     'chamber shown on a locked bolt'          = @('&& fraction < kFullStroke && !s_.boltLocked)', '&& fraction < kFullStroke)')
-    # #84's (port, single action, the third review's edges).
+    # #84's (port, single action, the third review's edges); the four after this line are its review's (V1, V3, V4, the double feed).
+    'the port shell kept by the handle'       = @('s_.portShell = false, s_.chamber = Chamber::kLive;  // the shell in the port', 's_.chamber = Chamber::kLive;  // the shell in the port')
+    'the port shell kept by the release'      = @('            s_.portShell = false, s_.chamber = Chamber::kLive;
+            return Event::kChambered;
+        }
+        if (Feeds()) {
+            --s_.magRounds;
+            s_.chamber = Chamber::kLive;
+            return Event::kChambered;
+        }
+        return Event::kRodeHomeEmpty;', '            s_.chamber = Chamber::kLive;
+            return Event::kChambered;
+        }
+        if (Feeds()) {
+            --s_.magRounds;
+            s_.chamber = Chamber::kLive;
+            return Event::kChambered;
+        }
+        return Event::kRodeHomeEmpty;')
+    'a second shell into the port'            = @('|| s_.portShell || s_.chamber != Chamber::kEmpty', '|| s_.chamber != Chamber::kEmpty')
+    'a port load over a fed tube'             = @('|| s_.chamber != Chamber::kEmpty || s_.magRounds > 0)', '|| s_.chamber != Chamber::kEmpty)')
     'the port open with the action shut'      = @('const bool open = s_.boltLocked || (s_.extracted && s_.handle >= kFullStroke);', 'const bool open = true;')
     'the port open half way'                  = @('const bool open = s_.boltLocked || (s_.extracted && s_.handle >= kFullStroke);', 'const bool open = s_.boltLocked || s_.handle > 0;')
     'the port shell ignored by the handle'    = @('        s_.boltLocked = false;

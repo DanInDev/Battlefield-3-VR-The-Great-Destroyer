@@ -31,8 +31,8 @@
 //   g15 the second review's holes: an AR's latched magazine doesn't come to a thumb; no shot out of battery; a turn bolt doesn't turn down drawn
 //       back; no belt laid under a shut cover; B on an unlatched F2000 magazine does nothing; no handle on a revolver; no "chamber shown" on a
 //       locked bolt or at the full stroke
-//   g16 a shell through the open port (#84): the 870 with its fore-end back, the M1014 locked back; chambered as the action closes, the tube
-//       untouched; not with the action shut or half open, nor on a magazine gun
+//   g16 a shell through the open port (#84): the 870 with its fore-end back, the M1014 locked back, the tube empty; chambered as the action
+//       closes, once; not with shells in the tube (a double feed), a shell already there, the action shut or half open, nor on a magazine gun
 //   g17 single action (#84): the hammer thumbed back turns the next chamber, the trigger then fires it without turning; the cylinder won't open
 //       with the hammer back; no thumbing an open cylinder or a gun without a spur (DAO-12)
 //   g18 the third review's edges (#84): coverNeedsBoltBack off; an M249 fired with its cover open; the strokes from both sides (0.15, 0.95); a
@@ -489,6 +489,12 @@ int main() {
         const Event home = p.LetGoHandle();
         const bool fromPort = inPort == Event::kShellInPort && home == Event::kChambered && p.state().magRounds == 0 && p.Rounds() == 1 &&
                               !p.state().holding && p.Trigger() == Event::kShot;
+        p.PullHandle(1.0);
+        const bool usedOnce = p.LetGoHandle() == Event::kRodeHomeEmpty && p.Rounds() == 0;  // the port's shell is gone: nothing from nowhere
+        Gun twice(Pump());
+        twice.state().magRounds = 0, twice.state().loose = 2;
+        twice.Trigger(), twice.PullHandle(1.0), twice.TakeFromPouch(), twice.PortLoad(), twice.TakeFromPouch();
+        const bool secondRefused = twice.PortLoad() == Event::kNone && twice.state().holding;
         Gun shut(Pump());
         shut.state().magRounds = 0, shut.state().loose = 2;
         shut.Trigger(), shut.PullHandle(1.0), shut.LetGoHandle();  // the case out, home on an empty tube: an empty chamber, the action shut
@@ -498,8 +504,10 @@ int main() {
         const Event halfOpen = shut.PortLoad();  // short of the full stroke: the port isn't open
         Gun tubeFull(Pump());
         tubeFull.state().magRounds = 3, tubeFull.state().loose = 1;
-        tubeFull.Trigger(), tubeFull.PullHandle(1.0), tubeFull.TakeFromPouch(), tubeFull.PortLoad(), tubeFull.LetGoHandle();
-        const bool tubeKept = tubeFull.state().magRounds == 3 && tubeFull.Rounds() == 4;  // the port's shell chambered, the tube untouched
+        tubeFull.Trigger(), tubeFull.PullHandle(1.0), tubeFull.TakeFromPouch();
+        const Event doubleFeed = tubeFull.PortLoad();  // a shell already on the carrier from the tube: refused, still in the hand
+        const bool tubeKept = doubleFeed == Event::kNone && tubeFull.state().holding && tubeFull.LetGoHandle() == Event::kChambered &&
+                              tubeFull.state().magRounds == 2;  // the tube's shell chambered
         const Traits m1014t{Feed::kTube, Release::kLever, true, false, Cycle::kNone, 7, true, true};
         Gun m(m1014t);
         m.state().magRounds = 0, m.state().loose = 1;
@@ -508,17 +516,19 @@ int main() {
         const Event mPort = m.PortLoad();
         const Event released = m.PressCatch();
         const bool m1014 = lastShot == Event::kShotLocked && mPort == Event::kShellInPort && released == Event::kChambered &&
-                            m.Trigger() == Event::kShotLocked;  // fired, and locked back again on the empty tube
+                            m.Trigger() == Event::kShotLocked &&  // fired, and locked back again on the empty tube
+                            m.PressCatch() == Event::kRodeHomeEmpty && m.Rounds() == 0;  // released again: empty, the port's shell used once
         Gun rifle(Ar());
         for (int i = 0; i < 40; ++i)
             rifle.Trigger();
         rifle.state().pouch = {30};
         rifle.TakeFromPouch();
         const Event notTube = rifle.PortLoad();
-        Check(noShell == Event::kNone && fromPort && closed == Event::kNone && halfOpen == Event::kNone && tubeKept &&
+        Check(noShell == Event::kNone && fromPort && usedOnce && secondRefused && closed == Event::kNone && halfOpen == Event::kNone && tubeKept &&
                   m1014 && notTube == Event::kNone,
               "g16",
-              "870 fore-end back: a shell through the port chambers as it goes home (tube still 0, then 3 kept); not with the action shut or half open"
+              "870 fore-end back, tube empty: a shell through the port chambers as it goes home, once (the next rack is empty, a second shell refused); "
+              "not with shells in the tube (a double feed), the action shut or half open"
               "; M1014 locked back: port, bolt release, shot (locked back again); not on a magazine gun");
     }
     // g17 single action (#84)

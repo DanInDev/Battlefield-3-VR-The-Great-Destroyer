@@ -327,8 +327,10 @@ public:
 
     // A shell in the hand dropped through the ejection port into the open action of a tube shotgun (the 870's fore-end held back at its full
     // stroke, the M1014's bolt locked back on an empty tube), the chamber empty: it lies on the lifter and is chambered when the action closes.
+    // Not with shells in the tube: the open action has let one onto the carrier, and a second through the port would jam it (a double feed);
+    // the shell stays in the hand. Not with one already lying there. A shell in the port isn't in Rounds() until it is chambered.
     Event PortLoad() {
-        if (!s_.holding || t_.feed != Feed::kTube || s_.portShell || s_.chamber != Chamber::kEmpty)
+        if (!s_.holding || t_.feed != Feed::kTube || s_.portShell || s_.chamber != Chamber::kEmpty || s_.magRounds > 0)
             return Event::kNone;
         const bool open = s_.boltLocked || (s_.extracted && s_.handle >= kFullStroke);
         if (!open)
