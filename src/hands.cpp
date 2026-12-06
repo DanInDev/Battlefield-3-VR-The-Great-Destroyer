@@ -3611,6 +3611,10 @@ float g_rocketFingers = 0.0f;
 // left palm sits takes hold; only the grip let go lets go, as the handguard. The glove eases onto the game's own left glove there, as
 // its animation has it just now (Update), and points the launcher as it does the M416 (steer.h; weapon.txt "launchersteer 0" not).
 bool g_heldDry = false;     // a gun with no button (handmag.cpp): run dry, its chamber empty until the lever's pulled
+// A held pistol's slide open on its stop with a fresh magazine in (the owner, 2026-12-06: "B and trigger"): either drops it, as the gun hand's thumb
+// on the slide stop. Ready as the last hands' frame had it; asked by input.cpp (1 B, 2 the trigger) and done on the next hands' frame. Any thread.
+std::atomic<bool> g_slideStopReady{false};
+std::atomic<int> g_slideStopAsk{0};
 int g_heldLoadedWas = -1;   // its count last frame
 uint32_t g_heldFiringWas = 0;  // ... of the hands' slot's firing state then (pickrules::SeeDry: another one there is another gun, never rounds fired)
 
@@ -10142,6 +10146,22 @@ void Update(const XrPosef& head) {
         }
         s_havePalm = have;
     }
+    // A pistol's slide open on its stop, a fresh magazine in: B or the trigger drops it (the thumb on the slide stop; input.cpp asks, and holds that
+    // press back from the grenade, the magazine and the shot: the trigger fires again only once let go).
+    {
+        int loaded = 0, spare = 0;
+        const bool counted = ammo::Get(loaded, spare);
+        const bool ready = magGun && t.gun && workhand::SlideStopReady(magGun->leverLock, magGun->boltCatch, g_heldDry, heldMag.fist, skin::MagazineOut(), counted, loaded);
+        g_slideStopReady.store(ready, std::memory_order_relaxed);
+        const int ask = g_slideStopAsk.exchange(0, std::memory_order_relaxed);
+        if (ask && ready) {
+            g_heldDry = false;
+            PlayGunsOwn("bolt", "bolt");
+            Log("Held magazine: the slide stop pressed by %s: the slide home off its stop, a round chambered", ask == 1 ? "B" : "the trigger");
+        } else if (ask) {
+            Log("Held magazine: the slide stop asked by %s with nothing to drop (the slide not open on it, or no fresh magazine in)", ask == 1 ? "B" : "the trigger");
+        }
+    }
     // Not the M416's charging handle and bolt release with the train pistol in hand, nor the launcher.
     // (Free hands: nor with the left on the rifle's pistol grip, or the frame its squeeze took it up. Either hand, each by its own controller: the right
     // only as the hand at work, free of a magazine or the launcher's round and not just after a seat, by where it really is and its own glove's touch;
@@ -10786,6 +10806,14 @@ int M320HeldBy() {
 
 bool M320Held() {
     return M320HeldBy() >= 0;
+}
+
+bool HeldSlideStopReady() {
+    return g_on && g_slideStopReady.load(std::memory_order_relaxed) && skin::HeldByHand();
+}
+
+void HeldSlideStop(int by) {
+    g_slideStopAsk.store(by, std::memory_order_relaxed);
 }
 
 bool HeldChamberEmpty() {

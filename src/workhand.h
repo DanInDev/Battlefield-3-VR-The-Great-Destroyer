@@ -81,4 +81,11 @@ inline bool HeldMayFire(bool dry, bool beltBlocked, bool notchBlocked) {
     return !dry && !beltBlocked && !notchBlocked;
 }
 
+// A held pistol's slide open on its stop that B or the trigger drops (hands.cpp, the owner's "B and trigger", 2026-12-06): a gun whose slide locks
+// open (leverLock) on a catch, run dry, no fist on the slide, a magazine in with rounds in it (the game's count: its hidden round and one more at
+// least). Not an empty magazine left in: B drops that one, as before.
+inline bool SlideStopReady(float leverLock, bool boltCatch, bool dry, bool fist, bool magazineOut, bool counted, int loaded) {
+    return leverLock > 0.0f && boltCatch && dry && !fist && !magazineOut && counted && loaded > 1;
+}
+
 }  // namespace workhand

@@ -170,6 +170,7 @@ both hands and your gun.
 | | |
 | --- | --- |
 | Right / left trigger | Fire the gun in that hand (on a charging handle or slide: grab it) |
+| B or trigger, a pistol open on its slide stop with a fresh magazine in | Drop the slide (the thumb on the slide stop); fire again once the trigger is let go |
 | Grip | Hold a gun; let go and it drops. The other grip at its front: both hands |
 | Grip at your belly | A fresh magazine (or rocket, shell, 40 mm round) |
 | Grip at a shoulder / open hand there | Draw the gun kept there / put the gun in your hand away |

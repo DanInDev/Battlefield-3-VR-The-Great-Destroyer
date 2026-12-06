@@ -13,6 +13,7 @@
 //      own long reloads; a pistol's slide pull plays nothing of the rifles' (magsound::Pistol, hands.cpp PlayGunsOwn)
 //   10 the hand fitted round its magazine (magposes/m1911.h) wired into kMag and placed through the raked well where magfit had it on the frame
 //   11 its slide's travel from a recording of it fired (build\survey\M1911_fire.bin): back along the frame's z by kSlideTravel, nowhere else
+//   12 the slide stop by B or the trigger: only open on its stop with a fresh magazine in; asked ahead of the grenade, the magazine and the shot
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -30,6 +31,7 @@
 #include "../src/handmag.h"
 #include "../src/m1911rows.h"
 #include "../src/recoilguns.h"
+#include "../src/workhand.h"
 #include "../src/shaperecipes.h"
 
 namespace {
@@ -536,6 +538,31 @@ void SlideTravel(const std::string& dir) {
            m1911rows::kSlideLock * 1000.0);
 }
 
+// 12: the slide stop by B or the trigger (the owner, 2026-12-06): ready only with the slide open on its stop and a fresh magazine in (never with the
+// empty one still in: B drops that); B's tap and the trigger's pull ask for it in input.cpp, ahead of the grenade, the magazine and the shot.
+void SlideStop() {
+    const handmag::Gun& g = m1911rows::kMag;
+    const bool open = workhand::SlideStopReady(g.leverLock, g.boltCatch, true, false, false, true, 9);
+    const bool notDry = !workhand::SlideStopReady(g.leverLock, g.boltCatch, false, false, false, true, 9);
+    const bool emptyIn = !workhand::SlideStopReady(g.leverLock, g.boltCatch, true, false, false, true, 1);
+    const bool magOut = !workhand::SlideStopReady(g.leverLock, g.boltCatch, true, false, true, true, 9);
+    const bool fist = !workhand::SlideStopReady(g.leverLock, g.boltCatch, true, true, false, true, 9);
+    const bool uncounted = !workhand::SlideStopReady(g.leverLock, g.boltCatch, true, false, false, false, 9);
+    const bool rifle = !workhand::SlideStopReady(0.0f, true, true, false, false, true, 31);  // (an M16's catch: slapped, as before)
+    const std::string input = ReadText("src\\input.cpp"), hands = ReadText("src\\hands.cpp");
+    bool wired = true;
+    if (!input.empty() && !hands.empty()) {
+        const size_t b = input.find("if ((b.grenade || b.magazine) && hands::HeldSlideStopReady()) {"), grenade = input.find("    if (b.grenade)\r\n        g_grenadeTapWanted = true;");
+        const size_t pull = input.find("hands::HeldSlideStop(2);"), blocked = input.find("const char* why = down ? FireBlocked() : nullptr;");
+        wired = b != std::string::npos && grenade != std::string::npos && b < grenade && pull != std::string::npos && blocked != std::string::npos && pull < blocked &&
+                hands.find("workhand::SlideStopReady(magGun->leverLock") != std::string::npos;
+    }
+    Report("12", "the slide stop by B or the trigger", open && notDry && emptyIn && magOut && fist && uncounted && rifle && wired,
+           "open on its stop with a fresh magazine: %s; not dry %s, the empty magazine in %s, out %s, a fist on the slide %s, uncounted %s, a rifle %s; %s",
+           open ? "drops" : "NOT", notDry ? "no" : "DROPS", emptyIn ? "no (B drops it)" : "DROPS", magOut ? "no" : "DROPS", fist ? "no" : "DROPS",
+           uncounted ? "no" : "DROPS", rifle ? "no" : "DROPS", wired ? "B before the grenade, the pull before the dry gun's block" : "NOT wired");
+}
+
 int main(int argc, char** argv) {
     const std::string dir = argc > 1 ? argv[1] : "build\\m1911live";
     Tables();
@@ -545,6 +572,7 @@ int main(int argc, char** argv) {
     Sounds();
     FittedHand();
     SlideTravel(dir);
+    SlideStop();
     std::printf("%d of %d checks failed, %d skipped\n", g_failed, g_counted, g_skipped);
     return g_failed;
 }
