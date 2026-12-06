@@ -93,7 +93,17 @@ Checked: `launcherlisttest` (7/7: the list, links, names, DPAPI with nothing in 
 x.bmp` draws the window off-screen, never activated (used against a live directory on 127.0.0.1: two servers listed as their lines).
 Not checked: a click on Join, Add or Start in the real window (needs the owner's focus), the campaign package carrying it.
 
-Next in it: rows on two lines (a long one is cut today); the "Hosted here" panel (vu-server.ps1 start/stop/squad, RCON status); the
+**The Together page as a server browser (2026-12-06, `launcher/browser`):** the list became a table, as a game's server browser:
+- columns Server, Map, Mode, Players, VR, Bots, Access, Version, sorted by a click on any header (again: the other way);
+- a search box (every word in the name, map or mode, the level's own name too) and a "VR only" toggle;
+- the selected server's details on two lines under it; a double-click or Enter joins;
+- the directory asked again when its answer is over 15 s old while the page is open; the status line says how many and how old.
+The directory's servers and the invites are merged in `serverlist.h` (`Merge`, `Cell`, `Less`, `Matches`), checked by `launcherlisttest`
+l8-l10 (10/10). The dark list theme draws its column dividers down the empty space under the rows: that space is painted over in the
+list's post-paint. Seen in `--shot` renders against a directory on 127.0.0.1 with three servers (sorted by players, the toggle, the
+status line, nothing cut). Not checked: sorting, the search and the toggle by real clicks and keys (the owner's focus).
+
+Next in it: the "Hosted here" panel (vu-server.ps1 start/stop/squad, RCON status); the
 campaign package's copy; an icon; the settings view as BF4-VR's (#26); each script step moved into the launcher itself.
 
 ## Phases (issues)

@@ -23,12 +23,7 @@
 #define IDC_C_START 1113
 #define IDC_C_LOG 1114
 
-#define IDC_T_HEADING 1240
-#define IDC_T_SIDE_HEADING 1241
-#define IDC_T_LINK_LABEL 1250
-#define IDC_T_DIR_LABEL 1251
 #define IDC_T_SEL_LABEL 1252
-#define IDC_T_HINT 1270
 #define IDC_T_LIST 1210
 #define IDC_T_LINK 1211
 #define IDC_T_ADD 1212
@@ -37,6 +32,8 @@
 #define IDC_T_JOIN 1215
 #define IDC_T_REFRESH 1216
 #define IDC_T_REMOVE 1217
+#define IDC_T_SEARCH 1218
+#define IDC_T_VRONLY 1219
 
 #define IDC_S_HEADING 1340
 #define IDC_S_DIR_LABEL 1350

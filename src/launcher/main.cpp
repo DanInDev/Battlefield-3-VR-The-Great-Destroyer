@@ -18,6 +18,9 @@
 #include <windowsx.h>
 #include <winhttp.h>
 
+#include <uxtheme.h>
+
+#include <algorithm>
 #include <filesystem>
 #include <fstream>
 #include <map>
@@ -49,19 +52,13 @@ enum Page { kCampaign, kTogether, kSettings, kPageCount };
 constexpr RECT kHeaderBand{0, 0, 420, 22};
 constexpr RECT kFooterBand{0, 226, 420, 262};
 constexpr RECT kArt{10, 32, 260, 218};
-constexpr RECT kPanels[kPageCount][2] = {
+constexpr RECT kPanels[kPageCount][3] = {
     {{270, 32, 410, 178}},
-    {{10, 32, 290, 218}, {300, 32, 410, 218}},
+    {{10, 30, 410, 160}, {10, 164, 290, 222}, {300, 164, 410, 222}},  // the toolbar and the table; the selected server; Join
     {{10, 32, 410, 218}},
 };
 
 enum class Tone { kNormal, kGood, kBad };
-
-// A row of the Together list: a server of the directory (and perhaps invited too), or an invite the directory doesn't list now.
-struct Row {
-    int server = -1;  // index in App::servers
-    int invite = -1;  // index in App::invites
-};
 
 struct App {
     std::filesystem::path dir;  // the launcher's own folder: the package's
@@ -69,7 +66,14 @@ struct App {
     std::map<int, Tone> tones;
     std::vector<serverlist::Server> servers;
     std::vector<invites::Invite> invites;
-    std::vector<Row> rows;
+    std::vector<serverlist::Entry> rows;  // the table as shown: searched, filtered, sorted
+    size_t total = 0;                     // its rows before the search and the filter
+    std::string search;
+    bool vrOnly = false;
+    serverlist::Column sortColumn = serverlist::Column::kPlayers;
+    bool sortDown = true;
+    bool filling = false;     // (the table being refilled: its selection changes are FillList's own)
+    ULONGLONG fetchedAt = 0;  // when the directory last answered (GetTickCount64), 0 never
     std::wstring directory;     // its address, from bf3vr.ini
     std::string directorySaid;  // what it last answered (or why not)
     bool directoryOk = true;
@@ -259,63 +263,325 @@ void StartFetch(HWND dialog) {
     }).detach();
 }
 
-// ---- The Together page ----
+// ---- The Together page: a server browser ----
+// The directory's servers and the player's invites in one table (serverlist::Merge), searched, filtered and sorted by any column as a game's
+// server browser is; the selected server's details and Join under it. Colours are the theme's: the ListView is dark (its scroll bars through
+// Windows' dark Explorer theme), its rows and its header drawn here.
 
-std::wstring RowText(const Row& r) {
-    if (r.server >= 0) {
-        std::string line = serverlist::Line(app.servers[static_cast<size_t>(r.server)]);
-        if (r.invite >= 0)
-            line += ", your invite kept";
-        return Widen(line);
-    }
-    const invites::Invite& v = app.invites[static_cast<size_t>(r.invite)];
-    return Widen(v.name + " - invited (not in the directory now)");
+constexpr serverlist::Column kColumns[] = {serverlist::Column::kName, serverlist::Column::kMap,  serverlist::Column::kMode,
+                                           serverlist::Column::kPlayers, serverlist::Column::kVr, serverlist::Column::kBots,
+                                           serverlist::Column::kAccess, serverlist::Column::kVersion};
+constexpr int kColumnCount = static_cast<int>(std::size(kColumns));
+constexpr int kColumnShare[kColumnCount] = {22, 16, 17, 11, 6, 7, 12, 9};  // of the table's width, the last takes what is left
+constexpr bool kColumnCentred[kColumnCount] = {false, false, false, true, true, true, false, true};
+constexpr ULONGLONG kStaleAfter = 15000;  // the page asks the directory again when its answer is this old (ms)
+// (Not as literals: without /utf-8 the compiler reads this file as the ANSI code page, and a literal middle dot came out as two letters.)
+constexpr wchar_t kDot[] = {L' ', 0x00B7, L' ', 0};
+constexpr wchar_t kArrowDown[] = {0x25BE, 0}, kArrowUp[] = {0x25B4, 0};
+
+HWND ListOf(HWND dialog) { return GetDlgItem(dialog, IDC_T_LIST); }
+
+int InviteOf(const std::string& guid) {
+    for (size_t v = 0; v < app.invites.size(); ++v)
+        if (app.invites[v].link.guid == guid)
+            return static_cast<int>(v);
+    return -1;
 }
 
-void FillList(HWND dialog) {
-    const HWND list = GetDlgItem(dialog, IDC_T_LIST);
-    const int selected = ListBox_GetCurSel(list);
-    app.rows.clear();
-    std::vector<bool> listed(app.invites.size(), false);
-    for (size_t s = 0; s < app.servers.size(); ++s) {
-        Row r;
-        r.server = static_cast<int>(s);
-        for (size_t v = 0; v < app.invites.size(); ++v)
-            if (app.invites[v].link.guid == app.servers[s].guid)
-                r.invite = static_cast<int>(v), listed[v] = true;
-        app.rows.push_back(r);
+const serverlist::Entry* Selected(HWND dialog) {
+    const int i = ListView_GetNextItem(ListOf(dialog), -1, LVNI_SELECTED);
+    return i >= 0 && i < static_cast<int>(app.rows.size()) ? &app.rows[static_cast<size_t>(i)] : nullptr;
+}
+
+bool Joinable(const serverlist::Entry& e) { return e.invited || (e.listed && e.server.join == "open"); }
+
+void UpdateButtons(HWND dialog) {
+    const serverlist::Entry* e = Selected(dialog);
+    EnableWindow(GetDlgItem(dialog, IDC_T_JOIN), e && Joinable(*e) && Exists(Beside(L"join.ps1")));
+    EnableWindow(GetDlgItem(dialog, IDC_T_REMOVE), e && e->invited);
+}
+
+// The toolbar's line: how many servers, how old the answer is, or why there is none.
+void ShowStatus(HWND dialog) {
+    std::wstring text;
+    Tone tone = Tone::kNormal;
+    if (app.directory.empty()) {
+        text = L"No directory: Settings";
+    } else if (app.fetching && app.fetchedAt == 0) {
+        text = L"Asking the directory...";
+    } else if (!app.directoryOk) {
+        text = Widen(app.directorySaid), tone = Tone::kBad;
+    } else {
+        const size_t listed = app.servers.size();
+        text = std::to_wstring(listed) + (listed == 1 ? L" server" : L" servers");
+        if (app.rows.size() != app.total)
+            text = std::to_wstring(app.rows.size()) + L" of " + std::to_wstring(app.total) + L" shown";
+        const ULONGLONG age = (GetTickCount64() - app.fetchedAt) / 1000;
+        text += kDot + (app.fetching ? std::wstring(L"asking") : age < 2 ? std::wstring(L"now") : std::to_wstring(age) + L" s ago");
     }
-    for (size_t v = 0; v < app.invites.size(); ++v)
-        if (!listed[v])
-            app.rows.push_back(Row{-1, static_cast<int>(v)});
-    ListBox_ResetContent(list);
-    for (const Row& r : app.rows)
-        ListBox_AddString(list, RowText(r).c_str());
-    if (selected >= 0 && selected < static_cast<int>(app.rows.size()))
-        ListBox_SetCurSel(list, selected);
-    std::wstring dir = app.directory.empty() ? L"none set (Settings)" : app.directory;
-    if (!app.directory.empty())
-        dir += app.fetching ? L"\r\nasking..." : L"\r\n" + Widen(app.directorySaid);
-    Show(dialog, IDC_T_DIR, dir, app.directoryOk ? Tone::kNormal : Tone::kBad);
+    Show(dialog, IDC_T_DIR, text, tone);
 }
 
 void ShowSelected(HWND dialog) {
-    const int i = ListBox_GetCurSel(GetDlgItem(dialog, IDC_T_LIST));
-    if (i < 0 || i >= static_cast<int>(app.rows.size())) {
-        Show(dialog, IDC_T_SEL, L"Pick a server in the list.", Tone::kNormal);
+    const serverlist::Entry* e = Selected(dialog);
+    UpdateButtons(dialog);
+    if (!e) {
+        Show(dialog, IDC_T_SEL, app.rows.empty() ? L"" : L"Pick a server in the list: a double-click joins it.", Tone::kNormal);
         return;
     }
-    const Row& r = app.rows[static_cast<size_t>(i)];
-    std::string text;
-    if (r.server >= 0) {
-        const serverlist::Server& s = app.servers[static_cast<size_t>(r.server)];
-        text = s.name + "\r\nbfvr-sync " + (s.version.empty() ? "?" : s.version) + ", heard " + std::to_string(s.age) + " s ago\r\n";
-        text += s.join == "open" ? "open: anyone may join" : r.invite >= 0 ? "invite-only: your invite is kept" : "invite-only: add its host's link below";
+    using serverlist::Cell;
+    using serverlist::Column;
+    const serverlist::Server& s = e->server;
+    std::string first = Cell(*e, Column::kName), second;
+    if (e->listed) {
+        first += "  \xc2\xb7  " + Cell(*e, Column::kMap) + ", " + Cell(*e, Column::kMode);
+        second = std::to_string(s.players) + (s.max > 0 ? " of " + std::to_string(s.max) : "") + " players (" + std::to_string(s.vr) + " in VR), " +
+                 std::to_string(s.bots) + (s.bots == 1 ? " bot" : " bots") + "  \xc2\xb7  bfvr-sync " + Cell(*e, Column::kVersion) + "  \xc2\xb7  ";
+        second += s.join == "open" ? "open: anyone may join" : e->invited ? "invite-only: your invite is kept" : "invite-only: paste its host's link below";
     } else {
-        const invites::Invite& v = app.invites[static_cast<size_t>(r.invite)];
-        text = v.name + "\r\n" + serverlist::Shown(v.link) + "\r\nnot in the directory now: it may be down";
+        const int v = InviteOf(s.guid);
+        second = (v >= 0 ? serverlist::Shown(app.invites[static_cast<size_t>(v)].link) : std::string("vu://join/...")) +
+                 "  \xc2\xb7  not in the directory now: it may be down";
     }
-    Show(dialog, IDC_T_SEL, Widen(text), Tone::kNormal);
+    Show(dialog, IDC_T_SEL, Widen(first + "\r\n" + second), e->listed || e->invited ? Tone::kNormal : Tone::kBad);
+}
+
+// The table again from app.servers and app.invites: merged, searched, filtered, sorted. The selection stays on the same server.
+void FillList(HWND dialog) {
+    const HWND list = ListOf(dialog);
+    const serverlist::Entry* before = Selected(dialog);
+    const std::string keep = before ? before->server.guid : std::string();
+
+    std::vector<serverlist::Known> known;
+    for (const invites::Invite& v : app.invites)
+        known.push_back({v.link.guid, v.name});
+    std::vector<serverlist::Entry> all = serverlist::Merge(app.servers, known);
+    app.total = all.size();
+    app.rows.clear();
+    for (serverlist::Entry& e : all)
+        if (serverlist::Matches(e, app.search, app.vrOnly))
+            app.rows.push_back(std::move(e));
+    std::stable_sort(app.rows.begin(), app.rows.end(),
+                     [](const serverlist::Entry& a, const serverlist::Entry& b) { return serverlist::Less(a, b, app.sortColumn, app.sortDown); });
+
+    app.filling = true;
+    SendMessageW(list, WM_SETREDRAW, FALSE, 0);
+    ListView_DeleteAllItems(list);
+    int select = -1;
+    for (size_t r = 0; r < app.rows.size(); ++r) {
+        const serverlist::Entry& e = app.rows[r];
+        for (int c = 0; c < kColumnCount; ++c) {
+            std::wstring text = Widen(serverlist::Cell(e, kColumns[c]));
+            LVITEMW item{};
+            item.iItem = static_cast<int>(r), item.iSubItem = c, item.pszText = text.data();
+            item.mask = LVIF_TEXT;
+            if (c == 0)
+                ListView_InsertItem(list, &item);
+            else
+                ListView_SetItem(list, &item);
+        }
+        if (!keep.empty() && e.server.guid == keep)
+            select = static_cast<int>(r);
+    }
+    if (select < 0 && keep.empty() && !app.rows.empty())
+        select = 0;  // (the first server picked, so its details and Join are ready)
+    if (select >= 0) {
+        ListView_SetItemState(list, select, LVIS_SELECTED | LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED);
+        ListView_EnsureVisible(list, select, FALSE);
+    }
+    ListView_SetColumnWidth(list, kColumnCount - 1, LVSCW_AUTOSIZE_USEHEADER);  // (the last column to the edge, scroll bar or not)
+    SendMessageW(list, WM_SETREDRAW, TRUE, 0);
+    InvalidateRect(list, nullptr, TRUE);
+    app.filling = false;
+    ShowStatus(dialog);
+    ShowSelected(dialog);
+}
+
+void SortBy(HWND dialog, int column) {
+    if (column < 0 || column >= kColumnCount)
+        return;
+    const serverlist::Column c = kColumns[column];
+    if (c == app.sortColumn) {
+        app.sortDown = !app.sortDown;
+    } else {
+        app.sortColumn = c;
+        app.sortDown = kColumnCentred[column];  // (counts start with the most, names from A)
+    }
+    FillList(dialog);
+    InvalidateRect(ListView_GetHeader(ListOf(dialog)), nullptr, TRUE);
+}
+
+// The header: the chrome's colour, small capitals as the page's labels, the sorted column's arrow in the accent.
+LRESULT DrawHeader(HWND header, NMCUSTOMDRAW& draw) {
+    switch (draw.dwDrawStage) {
+    case CDDS_PREPAINT: {
+        RECT all{};
+        GetClientRect(header, &all);
+        FillRect(draw.hdc, &all, theme::brush(theme::surface::chrome));
+        return CDRF_NOTIFYITEMDRAW;
+    }
+    case CDDS_ITEMPREPAINT: {
+        const int c = static_cast<int>(draw.dwItemSpec);
+        RECT cell = draw.rc;
+        FillRect(draw.hdc, &cell, theme::brush(theme::surface::chrome));
+        if (c < 0 || c >= kColumnCount)
+            return CDRF_SKIPDEFAULT;
+        std::wstring name = Widen(serverlist::ColumnName(kColumns[c]));
+        CharUpperBuffW(name.data(), static_cast<DWORD>(name.size()));
+        const bool sorted = kColumns[c] == app.sortColumn;
+        const HGDIOBJ old = SelectObject(draw.hdc, theme::get(theme::font::label));
+        SetBkMode(draw.hdc, TRANSPARENT);
+        SetTextColor(draw.hdc, sorted ? theme::color::text : theme::color::muted);
+        RECT words = cell;
+        InflateRect(&words, -theme::scale(6), 0);
+        const int arrow = sorted ? theme::scale(10) : 0;
+        if (kColumnCentred[c])
+            words.right -= arrow / 2, words.left += arrow / 2;
+        else
+            words.right -= arrow;
+        DrawTextW(draw.hdc, name.c_str(), -1, &words, (kColumnCentred[c] ? DT_CENTER : DT_LEFT) | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+        if (sorted) {
+            RECT measured = words;
+            DrawTextW(draw.hdc, name.c_str(), -1, &measured, DT_CALCRECT | DT_SINGLELINE);
+            const int width = measured.right - measured.left;
+            const int left = kColumnCentred[c] ? (words.left + words.right + width) / 2 + theme::scale(3) : words.left + width + theme::scale(4);
+            RECT mark{left, cell.top, left + arrow, cell.bottom};
+            SetTextColor(draw.hdc, theme::color::accent);
+            DrawTextW(draw.hdc, app.sortDown ? kArrowDown : kArrowUp, -1, &mark, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+        }
+        RECT line{cell.left, cell.bottom - theme::scale(1), cell.right, cell.bottom};
+        SetDCBrushColor(draw.hdc, sorted ? theme::color::accent : theme::color::border);
+        FillRect(draw.hdc, &line, static_cast<HBRUSH>(GetStockObject(DC_BRUSH)));
+        SelectObject(draw.hdc, old);
+        return CDRF_SKIPDEFAULT;
+    }
+    default: return CDRF_DODEFAULT;
+    }
+}
+
+LRESULT CALLBACK ListProc(HWND list, UINT message, WPARAM wparam, LPARAM lparam, UINT_PTR, DWORD_PTR) {
+    if (message == WM_NOTIFY) {
+        auto& note = *reinterpret_cast<NMHDR*>(lparam);
+        if (note.hwndFrom == ListView_GetHeader(list) && note.code == NM_CUSTOMDRAW)
+            return DrawHeader(note.hwndFrom, *reinterpret_cast<NMCUSTOMDRAW*>(lparam));
+    }
+    if (message == WM_NCDESTROY)
+        RemoveWindowSubclass(list, ListProc, 1);
+    return DefSubclassProc(list, message, wparam, lparam);
+}
+
+void SizeColumns(HWND dialog) {
+    const HWND list = ListOf(dialog);
+    RECT area{};
+    GetClientRect(list, &area);
+    const int width = area.right - area.left - GetSystemMetrics(SM_CXVSCROLL);
+    for (int c = 0; c + 1 < kColumnCount; ++c)
+        ListView_SetColumnWidth(list, c, width * kColumnShare[c] / 100);
+    ListView_SetColumnWidth(list, kColumnCount - 1, LVSCW_AUTOSIZE_USEHEADER);
+}
+
+void InitList(HWND dialog) {
+    const HWND list = ListOf(dialog);
+    ListView_SetExtendedListViewStyle(list, LVS_EX_FULLROWSELECT | LVS_EX_DOUBLEBUFFER);
+    SetWindowTheme(list, L"DarkMode_Explorer", nullptr);  // (dark scroll bars; Windows without it keeps its own)
+    ListView_SetBkColor(list, theme::color::surface);
+    ListView_SetTextBkColor(list, theme::color::surface);
+    ListView_SetTextColor(list, theme::color::text);
+    for (int c = 0; c < kColumnCount; ++c) {
+        std::wstring name = Widen(serverlist::ColumnName(kColumns[c]));
+        LVCOLUMNW column{};
+        column.mask = LVCF_TEXT | LVCF_FMT | LVCF_WIDTH | LVCF_SUBITEM;
+        column.fmt = kColumnCentred[c] ? LVCFMT_CENTER : LVCFMT_LEFT;
+        column.cx = 60, column.pszText = name.data(), column.iSubItem = c;
+        ListView_InsertColumn(list, c, &column);
+    }
+    // Taller rows than the font's own, as a browser's: a 1-pixel-wide image list sets the row height.
+    if (HIMAGELIST rows = ImageList_Create(1, theme::scale(24), ILC_COLOR32, 0, 0))
+        ListView_SetImageList(list, rows, LVSIL_SMALL);  // (the list owns it: LVS_SHAREIMAGELISTS isn't set)
+    SetWindowSubclass(list, ListProc, 1, 0);
+    SizeColumns(dialog);
+    SendDlgItemMessageW(dialog, IDC_T_SEARCH, EM_SETCUEBANNER, TRUE, reinterpret_cast<LPARAM>(L"Search servers, maps, modes"));
+    SendDlgItemMessageW(dialog, IDC_T_LINK, EM_SETCUEBANNER, TRUE, reinterpret_cast<LPARAM>(L"Paste an invite link (vu://join/...)"));
+}
+
+// The rows, each painted whole here (the dark theme paints its own grey selection over any colour custom draw asks for): the selected one in
+// the accent, the one under the mouse raised, every other one a shade lighter; VR players in the accent, invites not seen muted. The empty
+// table says why it is empty.
+LRESULT DrawRows(NMLVCUSTOMDRAW& draw) {
+    switch (draw.nmcd.dwDrawStage) {
+    case CDDS_PREPAINT: return CDRF_NOTIFYITEMDRAW | CDRF_NOTIFYPOSTPAINT;
+    case CDDS_ITEMPREPAINT: {
+        const HWND list = draw.nmcd.hdr.hwndFrom;
+        const int r = static_cast<int>(draw.nmcd.dwItemSpec);
+        if (r < 0 || r >= static_cast<int>(app.rows.size()))
+            return CDRF_DODEFAULT;
+        const serverlist::Entry& e = app.rows[static_cast<size_t>(r)];
+        const bool selected = ListView_GetItemState(list, r, LVIS_SELECTED) != 0;
+        const bool hot = (draw.nmcd.uItemState & CDIS_HOT) != 0;
+        RECT row{};
+        ListView_GetItemRect(list, r, &row, LVIR_BOUNDS);
+        SetDCBrushColor(draw.nmcd.hdc, selected ? theme::color::accent : hot ? theme::color::raised : r % 2 ? RGB(33, 36, 40) : theme::color::surface);
+        FillRect(draw.nmcd.hdc, &row, static_cast<HBRUSH>(GetStockObject(DC_BRUSH)));
+        const HGDIOBJ old = SelectObject(draw.nmcd.hdc, reinterpret_cast<HFONT>(SendMessageW(list, WM_GETFONT, 0, 0)));
+        SetBkMode(draw.nmcd.hdc, TRANSPARENT);
+        for (int c = 0; c < kColumnCount; ++c) {
+            RECT cell{};
+            ListView_GetSubItemRect(list, r, c, LVIR_BOUNDS, &cell);
+            if (c == 0)
+                cell.right = cell.left + ListView_GetColumnWidth(list, 0);  // (subitem 0's bounds are the whole row's)
+            InflateRect(&cell, -theme::scale(6), 0);
+            const serverlist::Column column = kColumns[c];
+            SetTextColor(draw.nmcd.hdc, selected                                                              ? theme::color::on_accent
+                                        : !e.listed                                                           ? theme::color::muted
+                                        : column == serverlist::Column::kVr && e.server.vr > 0                ? theme::color::accent
+                                        : column == serverlist::Column::kAccess && !Joinable(e)               ? theme::color::muted
+                                        : column == serverlist::Column::kBots || column == serverlist::Column::kVersion ? theme::color::muted
+                                                                                                              : theme::color::text);
+            const std::wstring text = Widen(serverlist::Cell(e, column));
+            DrawTextW(draw.nmcd.hdc, text.c_str(), -1, &cell,
+                      (kColumnCentred[c] ? DT_CENTER : DT_LEFT) | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
+        }
+        SelectObject(draw.nmcd.hdc, old);
+        return CDRF_SKIPDEFAULT;
+    }
+    case CDDS_POSTPAINT: {
+        // Below the last row the dark Explorer theme draws its column dividers down to the bottom (seen in the --shot of an empty table):
+        // that space is painted the table's own colour, as a game's browser leaves it.
+        const HWND list = draw.nmcd.hdr.hwndFrom;
+        RECT below{};
+        GetClientRect(list, &below);
+        RECT head{};
+        GetWindowRect(ListView_GetHeader(list), &head);
+        below.top += head.bottom - head.top;
+        const int count = ListView_GetItemCount(list);
+        if (count > 0) {
+            RECT last{};
+            ListView_GetItemRect(list, count - 1, &last, LVIR_BOUNDS);
+            below.top = std::max(below.top, last.bottom);
+        }
+        if (below.bottom > below.top) {
+            SetDCBrushColor(draw.nmcd.hdc, theme::color::surface);
+            FillRect(draw.nmcd.hdc, &below, static_cast<HBRUSH>(GetStockObject(DC_BRUSH)));
+        }
+        if (app.rows.empty()) {
+            RECT area = below;
+            InflateRect(&area, -theme::scale(24), 0);
+            const wchar_t* why = app.total > 0 ? L"Nothing matches the search or the filter."
+                                 : app.directory.empty()
+                                     ? L"No servers yet. Set your group's VR directory under Settings, or paste a host's invite link below."
+                                 : app.fetching || app.fetchedAt == 0 ? L"Asking the VR directory..."
+                                 : !app.directoryOk ? L"The VR directory didn't answer: Refresh, or check its address under Settings. Invites you add show here too."
+                                                    : L"No VR server is up in the directory now. Invites you add show here too.";
+            const HGDIOBJ old = SelectObject(draw.nmcd.hdc, theme::get(theme::font::body));
+            SetBkMode(draw.nmcd.hdc, TRANSPARENT);
+            SetTextColor(draw.nmcd.hdc, theme::color::muted);
+            DrawTextW(draw.nmcd.hdc, why, -1, &area, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+            SelectObject(draw.nmcd.hdc, old);
+        }
+        return CDRF_DODEFAULT;
+    }
+    default: return CDRF_DODEFAULT;
+    }
 }
 
 void LoadInvites(HWND dialog) {
@@ -347,45 +613,55 @@ void AddInvite(HWND dialog) {
         Fail(dialog, Widen("The invite wasn't kept: " + why + "."));
         return;
     }
+    // The search and the filter let it go so the new invite shows, selected.
+    app.search.clear(), app.vrOnly = false;
+    SetDlgItemTextW(dialog, IDC_T_SEARCH, L"");
+    theme::set_checked(GetDlgItem(dialog, IDC_T_VRONLY), false);
+    InvalidateRect(GetDlgItem(dialog, IDC_T_VRONLY), nullptr, TRUE);
     FillList(dialog);
+    for (size_t r = 0; r < app.rows.size(); ++r)
+        if (app.rows[r].server.guid == v.link.guid) {
+            ListView_SetItemState(ListOf(dialog), -1, 0, LVIS_SELECTED);
+            ListView_SetItemState(ListOf(dialog), static_cast<int>(r), LVIS_SELECTED | LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED);
+            ListView_EnsureVisible(ListOf(dialog), static_cast<int>(r), FALSE);
+        }
     Show(dialog, IDC_MESSAGE, Widen("Kept: " + v.name + " (" + serverlist::Shown(v.link) + ")."), Tone::kGood);
 }
 
 void ForgetInvite(HWND dialog) {
-    const int i = ListBox_GetCurSel(GetDlgItem(dialog, IDC_T_LIST));
-    if (i < 0 || i >= static_cast<int>(app.rows.size()) || app.rows[static_cast<size_t>(i)].invite < 0) {
+    const serverlist::Entry* e = Selected(dialog);
+    const int v = e ? InviteOf(e->server.guid) : -1;
+    if (v < 0) {
         Say(dialog, L"Pick an invited server to forget (a server the directory lists without your invite has nothing kept).");
         return;
     }
-    const size_t v = static_cast<size_t>(app.rows[static_cast<size_t>(i)].invite);
-    const std::string name = app.invites[v].name;
+    const std::string name = app.invites[static_cast<size_t>(v)].name;
     if (MessageBoxW(dialog, Widen("Forget the invite for " + name + "? Its host would have to send the link again.").c_str(), L"BF3 VR launcher",
                     MB_YESNO | MB_ICONQUESTION) != IDYES)
         return;
-    app.invites.erase(app.invites.begin() + static_cast<std::ptrdiff_t>(v));
+    app.invites.erase(app.invites.begin() + v);
     std::string why;
     if (!invites::Save(invites::DefaultPath(), app.invites, &why))
         Fail(dialog, Widen("Not saved: " + why + "."));
     else
         Say(dialog, Widen("Forgot " + name + "."));
     FillList(dialog);
-    ShowSelected(dialog);
 }
 
 void Join(HWND dialog) {
-    const int i = ListBox_GetCurSel(GetDlgItem(dialog, IDC_T_LIST));
-    if (i < 0 || i >= static_cast<int>(app.rows.size())) {
+    const serverlist::Entry* e = Selected(dialog);
+    if (!e) {
         Say(dialog, L"Pick a server in the list first.");
         return;
     }
-    const Row& r = app.rows[static_cast<size_t>(i)];
     serverlist::Link link;
-    if (r.invite >= 0) {
-        link = app.invites[static_cast<size_t>(r.invite)].link;
-    } else if (app.servers[static_cast<size_t>(r.server)].join == "open") {
-        link.guid = app.servers[static_cast<size_t>(r.server)].guid;
+    const int v = InviteOf(e->server.guid);
+    if (v >= 0) {
+        link = app.invites[static_cast<size_t>(v)].link;
+    } else if (e->listed && e->server.join == "open") {
+        link.guid = e->server.guid;
     } else {
-        Fail(dialog, L"That server is invite-only: ask its host for the invite link and add it below.");
+        Fail(dialog, L"That server is invite-only: ask its host for the invite link and paste it below.");
         return;
     }
     if (Running(L"bf3.exe")) {
@@ -414,7 +690,12 @@ void Refresh(HWND dialog) {
     const bool bf3 = Running(L"bf3.exe"), vu = Running(L"vu.exe");
     Show(dialog, IDC_C_GAME, bf3 ? L"Battlefield 3 is running" : vu ? L"Venice Unleashed is running" : L"not running", bf3 || vu ? Tone::kGood : Tone::kNormal);
     EnableWindow(GetDlgItem(dialog, IDC_C_START), Exists(Beside(L"Start BF3 VR.bat")));
-    EnableWindow(GetDlgItem(dialog, IDC_T_JOIN), Exists(Beside(L"join.ps1")));
+    UpdateButtons(dialog);
+    if (app.current == kTogether) {
+        if (!app.fetching && (app.fetchedAt == 0 || GetTickCount64() - app.fetchedAt > kStaleAfter))
+            StartFetch(dialog);
+        ShowStatus(dialog);
+    }
 }
 
 void StartCampaign(HWND dialog) {
@@ -443,6 +724,7 @@ void SaveDirectory(HWND dialog) {
     app.directory = value;
     app.servers.clear();
     app.directorySaid.clear();
+    app.directoryOk = true, app.fetchedAt = 0;
     Say(dialog, value.empty() ? L"No VR directory: the Together page lists your invites only." : L"Saved. The Together page asks it now.");
     StartFetch(dialog);
     FillList(dialog);
@@ -489,6 +771,7 @@ theme::button StyleOf(int control) {
     case IDCANCEL: return theme::button::close;
     case IDC_C_START:
     case IDC_T_JOIN: return theme::button::launch;
+    case IDC_T_VRONLY: return theme::button::toggle;
     case IDC_T_ADD:
     case IDC_S_SAVE: return theme::button::primary;
     default: return theme::button::normal;
@@ -616,10 +899,10 @@ INT_PTR CALLBACK DialogProc(HWND dialog, UINT message, WPARAM wparam, LPARAM lpa
         InitWindow(dialog);
         app.directory = ReadDirectoryAddress();
         SetDlgItemTextW(dialog, IDC_S_DIR, app.directory.c_str());
+        InitList(dialog);
         LoadInvites(dialog);
-        Refresh(dialog);
         FillList(dialog);
-        ShowSelected(dialog);
+        Refresh(dialog);
         ShowPage(dialog, static_cast<Page>(lparam));
         StartFetch(dialog);
         if (app.shot.empty()) {
@@ -633,6 +916,7 @@ INT_PTR CALLBACK DialogProc(HWND dialog, UINT message, WPARAM wparam, LPARAM lpa
     case kListMessage: {
         std::unique_ptr<std::string> answer(reinterpret_cast<std::string*>(lparam));
         app.fetching = false;
+        app.fetchedAt = GetTickCount64();
         if (!answer->empty() && (*answer)[0] == '!') {
             app.directorySaid = answer->substr(1);
             app.directoryOk = false;
@@ -647,8 +931,27 @@ INT_PTR CALLBACK DialogProc(HWND dialog, UINT message, WPARAM wparam, LPARAM lpa
                 app.directorySaid = "not a VR directory's answer (" + why + ")";
         }
         FillList(dialog);
-        ShowSelected(dialog);
         return TRUE;
+    }
+    case WM_NOTIFY: {
+        const auto& note = *reinterpret_cast<const NMHDR*>(lparam);
+        if (note.idFrom != IDC_T_LIST)
+            return FALSE;
+        switch (note.code) {
+        case NM_CUSTOMDRAW: return Answer(dialog, DrawRows(*reinterpret_cast<NMLVCUSTOMDRAW*>(lparam)));
+        case LVN_COLUMNCLICK: SortBy(dialog, reinterpret_cast<const NMLISTVIEW*>(lparam)->iSubItem); return TRUE;
+        case LVN_ITEMCHANGED: {
+            const auto& change = *reinterpret_cast<const NMLISTVIEW*>(lparam);
+            if (!app.filling && ((change.uNewState ^ change.uOldState) & LVIS_SELECTED))
+                ShowSelected(dialog);
+            return TRUE;
+        }
+        case NM_DBLCLK:
+            if (reinterpret_cast<const NMITEMACTIVATE*>(lparam)->iItem >= 0)
+                Join(dialog);
+            return TRUE;
+        default: return FALSE;
+        }
     }
     case WM_NCCALCSIZE:
         return wparam ? Answer(dialog, 0) : FALSE;
@@ -697,6 +1000,7 @@ INT_PTR CALLBACK DialogProc(HWND dialog, UINT message, WPARAM wparam, LPARAM lpa
         return FALSE;
     case kFitMessage:
         Fit(dialog, false);
+        SizeColumns(dialog);
         InvalidateRect(dialog, nullptr, TRUE);
         return TRUE;
     case WM_COMMAND:
@@ -712,15 +1016,29 @@ INT_PTR CALLBACK DialogProc(HWND dialog, UINT message, WPARAM wparam, LPARAM lpa
             else
                 Say(dialog, L"No bf3vr.log yet: the mod writes it when the game starts with it.");
             break;
-        case IDC_T_LIST:
-            if (HIWORD(wparam) == LBN_SELCHANGE)
-                ShowSelected(dialog);
-            else if (HIWORD(wparam) == LBN_DBLCLK)
+        case IDC_T_SEARCH:
+            if (HIWORD(wparam) != EN_CHANGE)
+                return FALSE;
+            app.search = Narrow(WindowText(dialog, IDC_T_SEARCH));
+            FillList(dialog);
+            break;
+        case IDC_T_VRONLY: {
+            const HWND toggle = GetDlgItem(dialog, IDC_T_VRONLY);
+            app.vrOnly = !theme::checked(toggle);
+            theme::set_checked(toggle, app.vrOnly);
+            InvalidateRect(toggle, nullptr, TRUE);
+            FillList(dialog);
+            break;
+        }
+        case IDC_T_ADD: AddInvite(dialog); break;
+        case IDC_T_JOIN:
+            // (Enter presses the page's default button, Join: in the link box it means Add, in the search box nothing.)
+            if (GetFocus() == GetDlgItem(dialog, IDC_T_LINK))
+                AddInvite(dialog);
+            else if (GetFocus() != GetDlgItem(dialog, IDC_T_SEARCH))
                 Join(dialog);
             break;
-        case IDC_T_ADD: AddInvite(dialog); break;
-        case IDC_T_JOIN: Join(dialog); break;
-        case IDC_T_REFRESH: StartFetch(dialog); FillList(dialog); break;
+        case IDC_T_REFRESH: StartFetch(dialog); ShowStatus(dialog); break;
         case IDC_T_REMOVE: ForgetInvite(dialog); break;
         case IDC_S_SAVE: SaveDirectory(dialog); break;
         case IDC_S_INI: OpenPath(dialog, Ini(), true); break;
@@ -763,7 +1081,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     }
     LocalFree(arguments);
 
-    const INITCOMMONCONTROLSEX controls{sizeof(controls), ICC_STANDARD_CLASSES};
+    const INITCOMMONCONTROLSEX controls{sizeof(controls), ICC_STANDARD_CLASSES | ICC_LISTVIEW_CLASSES};
     InitCommonControlsEx(&controls);
     const HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
     int result = 0;
