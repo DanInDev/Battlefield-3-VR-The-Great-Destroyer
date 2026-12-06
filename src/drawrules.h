@@ -10,8 +10,8 @@
 //
 // The together kit's slots as the client Lua tells them (gunslots.h, #30) and #28/#44's bench (docs/research/mp-loadouts.md): 0 the primary, 1 the
 // sidearm, 2 the Engineer's launcher and the Recon's gadget 1, 4 the Assault's and the Support's gadget 1, 5 every gadget 2, 6 the grenade, 7 the
-// knife. Keys (#44's bench, our server, the default keys): 1 slot 0, 2 slot 1, 3 gadget 1, 4 gadget 2. The knife's key in multiplayer isn't known:
-// the bench pressed 1-4 only (a draw at the knife's place says so; finding it is #41's). The grenade isn't drawn from a place: the off hand takes it (#54).
+// knife. Keys (#44's bench, our server, the default keys): 1 slot 0, 2 slot 1, 3 gadget 1, 4 gadget 2; #41's bench: 5 the grenade (slot 6), 6 the knife
+// (slot 7), 7 and 8 nothing. The grenade isn't drawn from a place: the off hand takes it (#54).
 
 #include "bodyzones.h"
 #include "gunslots.h"
@@ -39,13 +39,15 @@ inline int SlotFor(Item item, const gunslots::Slots& s) {
     return -1;
 }
 
-// The game's key for an item (the number key, 1-4); 0: not known (the knife).
+// The game's key for an item (the number key). Multiplayer's defaults as the bench found them (#41, 2026-12-03, US Support, each key read back on
+// the server): 1 the primary, 2 the sidearm, 3 gadget 1, 4 gadget 2, 5 the M67 grenade held, 6 the knife (7, 8 nothing).
 inline int KeyFor(Item item) {
     switch (item) {
     case Item::Primary: return 1;
     case Item::Secondary: return 2;
     case Item::Gadget1: return 3;
     case Item::Gadget2: return 4;
+    case Item::Knife: return 6;
     default: return 0;
     }
 }
@@ -108,7 +110,7 @@ public:
         o.key = KeyFor(item);
         if (!o.key) {
             o.event = Event::NoSwitch;
-            o.why = "the knife's key in multiplayer isn't known yet";
+            o.why = "no key known for it";
             return o;
         }
         waiting_ = true;

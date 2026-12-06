@@ -878,6 +878,12 @@ target_compile_definitions(openbolttest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 add_executable(shotcounttest tools/shotcounttest.cpp)
 target_compile_definitions(shotcounttest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 
+# Multiplayer's own actions from the controllers in together mode (src/mpactions.h, issue #41): the quick knife's thrust of the gun hand (BF4-VR's
+# melee_gesture ported: ahead only, not when slow, pulled back, sideways or busy, a cooldown and re-arm, turned and pitched heads); the spot's
+# pointed free hand (measured in the head's level frame) and its trigger (one Q tap, the zoom held off for that pull only); the scoreboard's input.
+add_executable(mpactionstest tools/mpactionstest.cpp)
+target_compile_definitions(mpactionstest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+
 # The menu pointer (src/menupointer.h, issue #1): the right controller's ray onto theater mode's flat screen.
 add_executable(menupointertest tools/menupointertest.cpp)
 

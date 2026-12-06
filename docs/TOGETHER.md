@@ -121,6 +121,16 @@ the scoreboard, the round's end, VU's own screens. (Issue #1; the switch is chec
 ConceptThrowGrenade to, tapped 150 ms at the let-go, so a hold for the view never throws; not on the flat screen (issue #40,
 `inputrules.h` StepB, `inputrulestest` 19). A grenade thrown by hand is later work.
 
+**Multiplayer's own actions** (issue #41, `src/mpactions.h`, `mpactionstest`): the pick input (Touch's left menu button, Index's
+left trackpad press) held is **the scoreboard** (Tab; on a server its key 4 was the second gadget, not the campaign's launcher). The
+**free left hand held out ahead and its trigger pulled** taps Q: **spot**. A **fast jab of the gun hand forward** taps F: **the quick
+knife** (BF4-VR's `melee_gesture`, ported). Their keys follow the player's own bindings (`keybind.h`: ConceptScoreboard,
+ConceptCommMenu1, ConceptMeleeAttack, BF3's names from `re/dumps/typeinfo-511c9356.json`). Multiplayer's number keys, read back on the
+server (2026-12-03, US Support): 1 the primary, 2 the sidearm, 3 gadget 1, 4 gadget 2, **5 the M67 held**, **6 the knife**, 7 and 8
+nothing; the left chest's draw presses 6 (`drawrules.h`). On the bench `weapon.txt` `mpkeys N` sends each as the controllers would
+(1 the scoreboard 3 s, 2 spot, 3 the quick knife, 6 the knife). Seen there: the scoreboard is one wide picture cut between the eyes;
+the knife swings within 1.5 s.
+
 **The customize screen's soldier mirrors you** (issue #2): on the deploy screen's CUSTOMIZE tab the soldier on the right turns
 its head, leans and moves its hands and rifle as your mirror image (your right hand is its left). It is a soldier entity no
 player owns, staged below the level; the client poses it with your own pose while you have no soldier. `set preview off`

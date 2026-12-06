@@ -27,6 +27,7 @@
 #include "hands.h"
 #include "heldkeys.h"
 #include "inputrules.h"
+#include "mpactions.h"
 #include "keybindfile.h"
 #include "m320.h"
 #include "headmove.h"
@@ -492,6 +493,9 @@ constexpr WORD kScanSpace = 0x39, kScanCtrl = 0x1D, kScanR = 0x13, kScanE = 0x12
 constexpr WORD kScanShift = 0x2A, kScanG = 0x22, kScan1 = 0x02, kScan2 = 0x03, kScan4 = 0x05;
 constexpr WORD kScanF = 0x21;  // (with Z, the game's quick-time events' other keys: qte.h)
 constexpr WORD kScanX = 0x2D, kScanZ = 0x2C;  // (the game's crouch toggle and its prone toggle, the stick's: UpdateStance)
+// Multiplayer's own actions in together mode (mpactions.h, #41): the scoreboard (Tab), spot (Q), the knife's slot (6: the bench, 2026-12-03); the quick
+// knife (ConceptMeleeAttack) is F as the quick-time F is, so it goes as a name of its own (as kLogQte*: the player's key for that action).
+constexpr WORD kScanTab = 0x0F, kScanQ = 0x10, kScan6 = 0x07, kLogMelee = 0x100 | 0x21;
 // The grips' presses of the quick-time actions proper (qte.h: InteractDrag's E, JumpClimb's Space, CrouchDuck's Z) are names of their own: the game
 // binds them apart from play's use, jump and prone, on its own default keys (keybind.h), the same keys unless a player moved play's.
 constexpr WORD kLogQteE = 0x100 | kScanE, kLogQteSpace = 0x100 | kScanSpace, kLogQteZ = 0x100 | kScanZ;
@@ -857,6 +861,9 @@ int BindingOf(WORD scan) {
     case kScan1: return keybind::kSlot1;
     case kScan2: return keybind::kSlot2;
     case kScan4: return keybind::kSlot5;
+    case kScanTab: return keybind::kScoreboard;
+    case kScanQ: return keybind::kSpot;
+    case kLogMelee: return keybind::kMelee;
     case kScanF: return keybind::kQteFastMelee;
     case kLogQteE: return keybind::kQteInteractDrag;
     case kLogQteSpace: return keybind::kQteJumpClimb;
@@ -2317,6 +2324,60 @@ WORD g_lightScan = 0;
 constexpr WORD kScanEscape = 0x01;
 ULONGLONG g_grenadeUntil = 0;     // the grenade's key down till then (0: not down)
 
+// Multiplayer's own actions in together mode (mpactions.h, #41): the scoreboard held while the pick input is, spot from the free left hand pointed and
+// its trigger, the quick knife from a thrust of the gun hand. Sync's thread (the bench's own test from the Present hook, which is the same thread).
+mpactions::Thrust g_thrust;
+mpactions::Spot g_spot;
+XrPosef g_lastHead{};          // the head as the frame loop last placed the hands from (NoteHead): the gestures are judged against it
+ULONGLONG g_lastHeadAt = 0;    // when (0: never)
+XrTime g_thrustAt = 0;         // the thrust's last step (its seconds)
+bool g_boardDown = false;      // Tab held for the scoreboard
+ULONGLONG g_spotUntil = 0, g_meleeUntil = 0;  // a tapped Q / F let go then (0: not down)
+ULONGLONG g_mpSyncAt = 0;      // the session's Sync last stepped these (the bench's test never runs over it)
+bool g_spotHoldsZoom = false;  // the left trigger's pull is the spot's: the zoom (right mouse) held off for it
+std::atomic<int> g_mpTest{0};  // weapon.txt "mpkeys N" (MpTest): the bench's made-up action
+int g_mpTestRan = 0;
+ULONGLONG g_mpTestAt = 0;
+constexpr ULONGLONG kMpTapMs = 80, kMpTestBoardMs = 3000;
+
+// A tap of spot's or the quick knife's key (let go kMpTapMs on by MpRelease); not while one's down, nor into another window.
+void MpTap(WORD scan, ULONGLONG& until, const char* who, const char* what) {
+    if (until || !GameHasFocus())
+        return;
+    const Sender s(who);
+    SendKey(scan, true);
+    until = GetTickCount64() + kMpTapMs;
+    Log("Input: %s: %s", who, what);
+}
+
+// The scoreboard's Tab held or let go (held only with BF3 in front).
+void MpBoard(bool want, const char* who) {
+    if (want == g_boardDown || (want && !GameHasFocus()))
+        return;
+    const Sender s(who);
+    SendKey(kScanTab, want);
+    g_boardDown = want;
+    Log("Input: %s: the scoreboard %s", who, want ? "shown (Tab held)" : "let go");
+}
+
+// The taps' let-go at their time; everything (all = true: ReleaseAll) at once.
+void MpRelease(bool all) {
+    const ULONGLONG now = GetTickCount64();
+    if (g_spotUntil && (all || now >= g_spotUntil)) {
+        g_spotUntil = 0;
+        SendKey(kScanQ, false);
+    }
+    if (g_meleeUntil && (all || now >= g_meleeUntil)) {
+        g_meleeUntil = 0;
+        SendKey(kLogMelee, false);
+    }
+    if (all && g_boardDown) {
+        const Sender s("everything let go");
+        SendKey(kScanTab, false);
+        g_boardDown = false;
+    }
+}
+
 void ReleaseAll(bool keepCrouch = false, bool keepFire = false, bool keepX = false) {
     // A pick keeps its time with the game in front (the headset off, this runs every frame: the grenade launcher's way back, a frame long, was never taken).
     if (g_selectScan && (!GameHasFocus() || GetTickCount64() >= g_selectUntil)) {
@@ -2342,6 +2403,11 @@ void ReleaseAll(bool keepCrouch = false, bool keepFire = false, bool keepX = fal
         g_lightUntil = 0;
     }
     g_light = inputrules::LightState{};
+    // (#41's keys; on the bench, with no session, this runs every frame: a "mpkeys" test holds them meanwhile, MpBench.)
+    if (!g_mpTestRan || g_mpSyncAt > g_mpTestAt)  // (the test owns them only while no Sync has run since it began)
+        MpRelease(true);
+    g_spot = mpactions::Spot{};
+    g_spotHoldsZoom = false;
     g_bState = inputrules::BState{};
     const bool clutchWas = stance::ClutchHeld(g_stanceState);
     if (const int key = stance::LetGo(g_stanceState, keepCrouch)) {  // (the stick's key let go, its gestures and any change under way dropped)
@@ -4030,6 +4096,36 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
             Log("Input: a film's trigger pulled with the session focused works nothing: %s", filmFireOff);
         }
     }
+    // Multiplayer's own actions (mpactions.h, #41), together mode only and never in a gun's seat: spot from the free left hand pointed and its trigger
+    // pulled (judged before the mappings, so that pull is never the zoom, not even for a frame), the quick knife from a thrust of the gun hand. Both
+    // against the head the hands were last placed from (NoteHead, a frame old); with no head in the last 0.2 s, neither.
+    const bool mpTogether = togetherpolicy::Current() == togetherpolicy::Mode::kTogether && !seated;
+    bool boardWanted = false;  // (the pick input held: the scoreboard, after the mappings)
+    {
+        const ULONGLONG nowMs = GetTickCount64();
+        g_mpSyncAt = nowMs;
+        const bool headKnown = g_lastHeadAt && nowMs - g_lastHeadAt < 200;
+        const float q[4] = {g_lastHead.orientation.x, g_lastHead.orientation.y, g_lastHead.orientation.z, g_lastHead.orientation.w};
+        const float eyes[3] = {g_lastHead.position.x, g_lastHead.position.y, g_lastHead.position.z};
+        const float left[3] = {g_handPoses[0].position.x, g_handPoses[0].position.y, g_handPoses[0].position.z};
+        const mpactions::SpotOut spot = mpactions::StepSpot(g_spot, mpTogether && headKnown, g_handTracked[0], hands::HandEmpty(0),
+                                                            mpactions::Measure(q, eyes, left), g_leftTrigger);
+        g_spotHoldsZoom = spot.holdZoom;
+        if (spot.tap)
+            MpTap(kScanQ, g_spotUntil, "the free left hand pointed, its trigger pulled", "spot (Q tapped)");
+        const int gunHand = hands::GripHand() == 0 ? 0 : 1;
+        const float hand[3] = {g_handPoses[gunHand].position.x, g_handPoses[gunHand].position.y, g_handPoses[gunHand].position.z};
+        const float seconds = g_thrustAt && time > g_thrustAt ? static_cast<float>(static_cast<double>(time - g_thrustAt) / 1e9) : 0.0f;
+        g_thrustAt = time;
+        if (!mpTogether || !headKnown) {
+            g_thrust = mpactions::Thrust{};
+        } else if (mpactions::StepThrust(g_thrust, mpactions::ThrustConfig{}, q, hand, g_handTracked[gunHand],
+                                         !hands::On() || hands::HoldsSomething(gunHand), seconds)) {
+            char what[96];
+            sprintf_s(what, "the quick knife (F tapped): the hand %.1f m/s ahead", g_thrust.forward);
+            MpTap(kLogMelee, g_meleeUntil, gunHand ? "a thrust of the right hand" : "a thrust of the left hand", what);
+        }
+    }
     for (Mapping& m : g_buttons) {
         XrActionStateGetInfo get{XR_TYPE_ACTION_STATE_GET_INFO};
         get.action = *m.action;
@@ -4062,6 +4158,8 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
         // works the charging handle (reload.cpp) and curls the glove's index finger (user,
         // 2026-10-30).
         if (down && m.action == &g_ads && (hands::On() || g_leftSqueeze > 0.5f))
+            down = false;
+        if (down && m.action == &g_ads && g_spotHoldsZoom)  // (a spot's pull, #41; with the mod's hands on it's held off above anyway)
             down = false;
         // weapon.txt "zoom 1": the game's zoom held (the Stinger locks only zoomed; a test before
         // raising the tube to the eye does it, 2026-10-31).
@@ -4098,6 +4196,14 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
             down = true;  // (the right stick's short click)
         if (m.action == &g_jump)
             g_jumpDownNow = down;  // (the stance's belief: a jump stands the soldier up, stance.h)
+        // Together mode: the pick input (Touch's left menu button, Index's left trackpad press, a WMR's D-pad up) is the scoreboard, held while it's held
+        // (mpactions.h, #41): its key 4 there is multiplayer's second gadget (C4 for the Support), not the campaign's launcher. Tab goes after the
+        // mappings (MpBoard), so whatever ends the hold lets it go; a hold carried out of together mode picks nothing till it's let go (m.down).
+        if ((m.action == &g_selectLauncher || m.action == &g_selectSwap) && mpactions::PickIsScoreboard(mpTogether)) {
+            boardWanted = boardWanted || down;
+            m.down = down;
+            continue;
+        }
         // Free hands: the rifle on the ground (or flying into a hand) is drawn only while it's the game's weapon, so no pick till a hand
         // has it (the left's too: a pick then works as ever, and the rifle comes back to the right hand). Put away at its place (holsters:
         // hands::GunStowed) it may be picked: a pick then goes into the right hand (Pick).
@@ -4199,6 +4305,9 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
         SendKey(g_selectScan, false);
         g_selectScan = 0;
     }
+    // #41: the scoreboard as the pick input left it this frame, spot's and the quick knife's taps let go at their time.
+    MpBoard(boardWanted, "the pick input held (together mode)");
+    MpRelease(false);
 
     XrActionStateGetInfo getX{XR_TYPE_ACTION_STATE_GET_INFO};
     getX.action = g_reload;
@@ -4678,11 +4787,46 @@ bool SelectSlot(int slot) {
 
 bool SelectKey(int key) {
     // (Key 3 has no action of the mod's (keybind.h): it goes as the plain 3, the game's default for gadget 1. #44's bench pressed these four.)
-    const WORD scan = key == 1 ? kScan1 : key == 2 ? kScan2 : key == 3 ? WORD{0x04} : key == 4 ? kScan4 : WORD{0};
+    // (6 the knife, #41's bench: as plain as 3. 5 would be the grenade held; nothing draws it from a place yet, #54.)
+    const WORD scan = key == 1 ? kScan1 : key == 2 ? kScan2 : key == 3 ? WORD{0x04} : key == 4 ? kScan4 : key == 6 ? kScan6 : WORD{0};
     if (!scan || !GameHasFocus() || g_m320Shot != M320Shot::kIdle)
         return false;
     HoldSelect(scan);
     return true;
+}
+
+void NoteHead(const XrPosef& head) {
+    g_lastHead = head;
+    g_lastHeadAt = GetTickCount64();
+}
+
+void MpTest(int n) {
+    g_mpTest.store(n, std::memory_order_relaxed);
+}
+
+void Bench() {
+    const ULONGLONG now = GetTickCount64();
+    if (g_mpSyncAt && now - g_mpSyncAt < 500)
+        return;  // (a session's Sync steps these: the bench's test never runs over it)
+    const int test = g_mpTest.load(std::memory_order_relaxed);
+    if (test != g_mpTestRan) {
+        g_mpTestRan = test;
+        g_mpTestAt = now;
+        const char* who = "weapon.txt mpkeys (the bench)";
+        switch (test) {
+        case 0: MpBoard(false, who); break;
+        case 1: MpBoard(true, who); break;
+        case 2: MpTap(kScanQ, g_spotUntil, who, "spot (Q tapped)"); break;
+        case 3: MpTap(kLogMelee, g_meleeUntil, who, "the quick knife (F tapped)"); break;
+        case 6:
+            Log("Input: %s: the knife's key %s", who, SelectKey(6) ? "held as a draw's (6)" : "not pressed (bf3 not in front, or the M320's shot under way)");
+            break;
+        default: Log("Input: %s: %d isn't one (1 the scoreboard, 2 spot, 3 the quick knife, 6 the knife)", who, test); break;
+        }
+    }
+    if (g_mpTestRan == 1 && g_boardDown && now - g_mpTestAt >= kMpTestBoardMs)
+        MpBoard(false, "weapon.txt mpkeys 1 (the bench), 3 s on");
+    MpRelease(false);
 }
 
 unsigned long long LastPickAt(int* slot, unsigned* picks) {

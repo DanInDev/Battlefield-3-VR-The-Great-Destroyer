@@ -2451,6 +2451,7 @@ void BuildStereo(ID3D11Texture2D* back, const D3D11_TEXTURE2D_DESC& desc, XrTime
         }
         camera::SetHandsPose(handsPose);
         hands::Update(head);
+        input::NoteHead(head);  // (the next Sync's spot and quick knife, #41)
         wristdraw::NoteHead(head);  // (the wrist counter, #22: the head the hands are placed from)
         if (togetherpolicy::Current() == togetherpolicy::Mode::kTogether)
             PublishPose(head);
@@ -3337,6 +3338,7 @@ void OnPresent(IDXGISwapChain* swap) {
     // Hotkeys and the camera tools work without a headset.
     PollHotkeys();
     togetherdraw::Bench();  // (weapon.txt "drawtest": the bench's made-up draw, #35)
+    input::Bench();         // (weapon.txt "mpkeys": the bench's made-up scoreboard, spot, quick knife and knife key, #41)
     // weapon.txt "benchhands 1" (the bench: no headset session, nobody in it): the frame loop's hands step (BuildStereo's) run from here with a made-up head,
     // 1.6 m up, level, looking ahead (the room's -z), so "standin 1"'s right hand holds the gun and the hands' draws are placed as with somebody in the headset.
     // Never while a session runs: its own frame loop does this then.
@@ -3351,6 +3353,7 @@ void OnPresent(IDXGISwapChain* swap) {
         input::StandIn(head);
         camera::SetHandsPose(0);
         hands::Update(head);
+        input::NoteHead(head);  // (the next Sync's spot and quick knife, #41)
         static ULONGLONG s_said = 0;
         if (const ULONGLONG now = GetTickCount64(); now - s_said >= 5000) {
             s_said = now;
