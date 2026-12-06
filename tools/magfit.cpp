@@ -1040,7 +1040,9 @@ int main(int argc, char** argv) {
     // gun, the index through the opening over the receiver, round the front of the fin and back past its far side; the other three in a fist outside, the thumb up by the handle. Searched: the hand's turn and place, then the index joint by joint, on the
     // finger's axis first and then on its whole surface, against the lever and against the rest of the gun.
     //   ... pinch: the hand holding something small between the thumb and the pointer (the M240's belt; the user, 2026-11-05: "grab it with his thumb and pointer"), the other three curled loosely out of the way: no gun needed. Prints the point it holds, in the gloves' bind space.
+    //   ... pinch <mm>: the tips that far apart (the M1911's floorplate, 14 mm across, held by its sides; 2026-12-06); also prints both tips and the hand's middle.
     if (argc > 9 && !std::strcmp(argv[9], "pinch")) {
+        const float apart = argc > 10 ? static_cast<float>(std::atof(argv[10])) / 1000.0f : 0.012f;
         handpose::JointPose p;
         p.finger[0][0] = 40.0f, p.finger[0][1] = 45.0f, p.finger[0][2] = 25.0f;
         p.finger[1][0] = 55.0f, p.finger[1][1] = 70.0f, p.finger[1][2] = 45.0f;
@@ -1066,7 +1068,7 @@ int main(int argc, char** argv) {
                             tipOf(bones, 1, c);
                             const float d[3] = {a[0] - c[0], a[1] - c[1], a[2] - c[2]};
                             // The tips about a centimetre apart: what's held is between them.
-                            const float score = std::fabs(std::sqrt(Dot(d, d)) - 0.012f) + (knuckle + last) * 0.00002f;
+                            const float score = std::fabs(std::sqrt(Dot(d, d)) - apart) + (knuckle + last) * 0.00002f;
                             if (score < best)
                                 best = score, chosen = q;
                         }
@@ -1080,6 +1082,7 @@ int main(int argc, char** argv) {
         std::memcpy(r.hold, none, sizeof(none));
         g_magMesh.tris.clear();
         float middle[3] = {(a[0]+c[0])/2, (a[1]+c[1])/2, (a[2]+c[2])/2};
+        std::printf("the thumb's tip {%.4ff, %.4ff, %.4ff}, the index's {%.4ff, %.4ff, %.4ff}, the hand's middle {%.4ff, %.4ff, %.4ff}\n", a[0], a[1], a[2], c[0], c[1], c[2], kMiddle[0], kMiddle[1], kMiddle[2]);
         g_drawSpan = 0.22f;
         Draw(r, argv[2], middle);
         WriteTables(r, argv[7], argv[8]);

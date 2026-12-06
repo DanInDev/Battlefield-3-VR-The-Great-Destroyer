@@ -14,6 +14,8 @@
 //   10 the hand fitted round its magazine (magposes/m1911.h) wired into kMag and placed through the raked well where magfit had it on the frame
 //   11 its slide's travel from a recording of it fired (build\survey\M1911_fire.bin): back along the frame's z by kSlideTravel, nowhere else
 //   12 the slide stop by B or the trigger: only open on its stop with a fresh magazine in; asked ahead of the grenade, the magazine and the shot
+//   13 its slide racked overhand (the train M9's S1, fitted on it): the hand on the slide as it's drawn back along the frame, not the raked well
+//   14 its seated magazine pinched out by its floorplate, the pinch drawn on it down the well, then into the carry (G2) without a jump
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -423,9 +425,9 @@ void ByHand(const std::string& dir) {
     const float mouth = gripBottom - hi[1];
     Report("8", "the well's turn the seat's", std::fabs(turn - m1911rows::kWellTurn) < 0.0005f, "%.5f, the row %.5f", turn, m1911rows::kWellTurn);
     Report("8", "the magazine's top, front corner and middle on the well's frame, and where its top leaves the grip, as the row has them",
-           Distance3(top, g.top) < 0.0005f && Distance3(hook, g.hook) < 0.0005f && Distance3(middle, g.grab) < 0.0005f && std::fabs(mouth - g.mouth) < 0.0005f,
+           Distance3(top, g.top) < 0.0005f && Distance3(hook, g.hook) < 0.0005f && Distance3(middle, m1911rows::kMagMiddle) < 0.0005f && std::fabs(mouth - g.mouth) < 0.0005f,
            "top %.2f, front %.2f, middle %.2f mm off; the mouth %.4f (the row %.4f)", Distance3(top, g.top) * 1000.0, Distance3(hook, g.hook) * 1000.0,
-           Distance3(middle, g.grab) * 1000.0, mouth, g.mouth);
+           Distance3(middle, m1911rows::kMagMiddle) * 1000.0, mouth, g.mouth);
     Report("8", "its own vertices' box as kM1911Bones has it", Distance3(rawLo, m1911rows::kMagBoxMin) < 0.0003f && Distance3(rawHi, m1911rows::kMagBoxMax) < 0.0003f,
            "%zu vertices, %.2f and %.2f mm off", mag.size(), Distance3(rawLo, m1911rows::kMagBoxMin) * 1000.0, Distance3(rawHi, m1911rows::kMagBoxMax) * 1000.0);
 }
@@ -563,6 +565,134 @@ void SlideStop() {
            uncounted ? "no" : "DROPS", rifle ? "no" : "DROPS", wired ? "B before the grenade, the pull before the dry gun's block" : "NOT wired");
 }
 
+// ---- handmag driven frame by frame (13, 14): the gun's frame as hands.cpp has it, the module given it turned onto the well's frame (WellPose) ----
+constexpr float kHeldFrame[12] = {0.36f, -0.48f, 0.80f, 1.0f, 0.80f, 0.60f, 0.0f, 2.0f, -0.48f, 0.64f, 0.60f, 3.0f};
+constexpr float kFrameDt = 1.0f / 90.0f;
+
+handmag::Frame HeldFrame(const float* glove, float squeeze) {
+    handmag::Frame f;
+    f.dt = kFrameDt;
+    f.gun = &m1911rows::kMag;
+    f.gunTracked = true;
+    handmag::WellPose(m1911rows::kMag, kHeldFrame, f.gunPose);
+    std::memcpy(f.glove, glove, sizeof(f.glove));
+    f.left = true;
+    f.spare = true;
+    f.squeeze = squeeze;
+    f.frontGrip[2] = 0.6f;  // (far ahead of the gun: nothing here is the front grip's)
+    return f;
+}
+
+void ResetHeld() {
+    handmag::Clear();
+    const float none[12] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
+    handmag::Frame f = HeldFrame(none, 0.0f);
+    f.gun = nullptr;
+    handmag::Update(f);
+}
+
+// The glove as a fitted hold on the frame has it (hold: from the frame to the bind space), moved by this on the frame first.
+void GloveOnFrame(const float* hold, const float* move, float* glove) {
+    float inverse[12], moved[12];
+    Inv34(hold, inverse);
+    Mul34(move, inverse, moved);
+    Mul34(kHeldFrame, moved, glove);
+}
+
+float Most12(const float* a, const float* b) {
+    float most = 0.0f;
+    for (int i = 0; i < 12; ++i)
+        most = std::max(most, std::fabs(a[i] - b[i]));
+    return most;
+}
+
+// 13: its slide racked overhand (magposes/m1911.h kM1911SlideHold: the train M9's S1 moved onto it), wired as kMag's lever hand; taken with the hand where
+// the fit has it, then drawn back along the frame's z: the glove stays where the fit has it on the slide as drawn, the slide drawn back along the frame's z
+// by leverBack (skin.cpp PullLever), not along the raked well's (16 degrees off: 12 mm off the slide over its travel), the fingers the fit's.
+void SlideHand() {
+    const handmag::Gun& g = m1911rows::kMag;
+    const bool wired = g.leverHold == magposes::kM1911SlideHold && g.leverFingers == magposes::kM1911SlideFingers;
+    ResetHeld();
+    const float home[12] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
+    float glove[12];
+    GloveOnFrame(magposes::kM1911SlideHold, home, glove);
+    handmag::Update(HeldFrame(glove, 0.0f));
+    const handmag::Result took = handmag::Update(HeldFrame(glove, 1.0f));
+    handmag::Result r;
+    float most = 0.0f, back = 0.0f;
+    bool fingers = true;
+    for (int k = 1; k <= 12; ++k) {
+        const float drawn[12] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, -0.0035f * static_cast<float>(k)};
+        GloveOnFrame(magposes::kM1911SlideHold, drawn, glove);
+        r = handmag::Update(HeldFrame(glove, 1.0f));
+        const float slide[12] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, -r.leverBack};
+        float want[12];
+        GloveOnFrame(magposes::kM1911SlideHold, slide, want);
+        most = std::max(most, Most12(r.glove, want));
+        fingers = fingers && r.leverFingers == magposes::kM1911SlideFingers;
+        back = r.leverBack;
+    }
+    Report("13", "its slide racked overhand: the fitted hand on the slide as it's drawn back along the frame", wired && took.leverTaken && back > 0.03f && most < 1e-4f && fingers,
+           "%s; %s; drawn back %.1f mm; the glove off the fit's on the drawn slide by %.4f mm at most; the fingers %s", wired ? "wired into kMag" : "NOT wired",
+           took.leverTaken ? "taken" : "NOT taken", back * 1000.0, most * 1000.0, fingers ? "the fit's" : "NOT the fit's");
+    ResetHeld();
+}
+
+// 14: its seated magazine taken by its floorplate (magposes/m1911.h kM1911PinchHold): taken with the hand where the pinch has it (under the grip, its
+// middle 15 cm from the magazine's), then drawn down the well: the pinch drawn on the magazine as it slides (the glove on it as the fit has it on the
+// frame), the pinch's fingers; its top out of the well, it comes out without a jump and the fingers go over to the carry's (G2) within kPinchHandover.
+void FloorplatePinch() {
+    const handmag::Gun& g = m1911rows::kMag;
+    const bool wired = g.seatedHold == magposes::kM1911PinchHold && g.seatedFingers == magposes::kM1911PinchFingers && g.hold == magposes::kM1911Hold;
+    ResetHeld();
+    float pinchWell[12], pinchInverse[12];
+    handmag::WellPose(g, magposes::kM1911PinchHold, pinchWell);
+    Inv34(pinchWell, pinchInverse);
+    const float home[12] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
+    float glove[12];
+    GloveOnFrame(magposes::kM1911PinchHold, home, glove);
+    handmag::Update(HeldFrame(glove, 0.0f));
+    const handmag::Result took = handmag::Update(HeldFrame(glove, 1.0f));
+    // Down the well's line (on the frame: (0, -cos, -sin) of the turn).
+    const float c = std::cos(g.wellTurn), s = std::sin(g.wellTurn);
+    float most = 0.0f, jump = 0.0f, lastMag[12] = {};
+    bool sliding = false, pinchFingers = true, out = false, handedOver = false, between = true;
+    int slid = 0, afterOut = 0;
+    for (int k = 1; k <= 60 && !handedOver; ++k) {
+        const float d = std::min(0.004f * static_cast<float>(k), 0.16f);
+        const float down[12] = {1, 0, 0, 0, 0, 1, 0, -c * d, 0, 0, 1, -s * d};
+        GloveOnFrame(magposes::kM1911PinchHold, down, glove);
+        const handmag::Result r = handmag::Update(HeldFrame(glove, 1.0f));
+        if (!out && r.hideSeated && r.holding && !r.pulledOut) {
+            sliding = true;
+            ++slid;
+            float magInverse[12], inMag[12];
+            Inv34(r.magPose, magInverse);
+            Mul34(magInverse, r.glove, inMag);
+            most = std::max(most, Most12(inMag, pinchInverse));
+            pinchFingers = pinchFingers && r.leverFingers == magposes::kM1911PinchFingers;
+            std::memcpy(lastMag, r.magPose, sizeof(lastMag));
+        } else if (r.pulledOut) {
+            out = true;
+            jump = std::sqrt((r.magPose[3] - lastMag[3]) * (r.magPose[3] - lastMag[3]) + (r.magPose[7] - lastMag[7]) * (r.magPose[7] - lastMag[7]) +
+                             (r.magPose[11] - lastMag[11]) * (r.magPose[11] - lastMag[11]));
+        } else if (out) {
+            ++afterOut;
+            if (r.leverFingers == nullptr && r.holding)
+                handedOver = true;
+            else if (r.leverFingers == magposes::kM1911PinchFingers || r.leverFingers == magposes::kM1911Fingers)
+                between = false;  // (the hand-over's table is drawn between the two, never either outright while it lasts)
+        }
+    }
+    const int most0 = static_cast<int>(std::ceil(0.15f / kFrameDt)) + 1;
+    Report("14", "its seated magazine pinched out by its floorplate, then into the carry",
+           wired && took.grabbed && sliding && most < 1e-4f && pinchFingers && out && jump < 0.01f && handedOver && between && afterOut <= most0,
+           "%s; %s; %d frames sliding, the glove off the pinch on it by %.4f mm, the fingers %s; %s, %.1f mm from the last frame; the carry's fingers %d frames after",
+           wired ? "wired into kMag" : "NOT wired", took.grabbed ? "taken" : "NOT taken", slid, most * 1000.0, pinchFingers ? "the pinch's" : "NOT the pinch's",
+           out ? "out" : "NEVER out", jump * 1000.0, handedOver ? afterOut : -1);
+    ResetHeld();
+}
+
 int main(int argc, char** argv) {
     const std::string dir = argc > 1 ? argv[1] : "build\\m1911live";
     Tables();
@@ -573,6 +703,8 @@ int main(int argc, char** argv) {
     FittedHand();
     SlideTravel(dir);
     SlideStop();
+    SlideHand();
+    FloorplatePinch();
     std::printf("%d of %d checks failed, %d skipped\n", g_failed, g_counted, g_skipped);
     return g_failed;
 }
