@@ -60,16 +60,23 @@ BEGIN
 	PUSHBUTTON "Open the instance", IDC_H_FOLDER, 304, 136, 100, 14, BS_OWNERDRAW
 	LTEXT "Start runs server\\host.ps1 in its own window: the VR directory, the server, the squad against bots, the heartbeat. The invite link holds the server password: it goes to the clipboard, never on screen.", IDC_H_HINT, 310, 156, 94, 58, SS_NOPREFIX
 
-	// Settings
-	LTEXT "SETTINGS", IDC_S_HEADING, 20, 38, 380, 11
-	LTEXT "The mod's settings are in bf3vr.ini beside the launcher, its live switches in weapon.txt. A settings view as BF4-VR's comes later (#26).", IDC_S_HINT, 20, 52, 380, 20, SS_NOPREFIX
-	LTEXT "VR DIRECTORY", IDC_S_DIR_LABEL, 20, 78, 250, 8
-	EDITTEXT IDC_S_DIR, 20, 88, 250, 13, ES_AUTOHSCROLL | NOT WS_BORDER
-	PUSHBUTTON "Save", IDC_S_SAVE, 276, 88, 60, 13, BS_OWNERDRAW
-	LTEXT "The address your group's VR directory runs at, such as http://<host>:47300 (docs/MULTIPLAYER.md). Saved as directory= under [together] in bf3vr.ini.", IDC_S_DIR_HINT, 20, 104, 380, 18, SS_NOPREFIX
-	PUSHBUTTON "Open bf3vr.ini", IDC_S_INI, 20, 130, 90, 14, BS_OWNERDRAW
-	PUSHBUTTON "Open the folder", IDC_S_FOLDER, 114, 130, 90, 14, BS_OWNERDRAW
-	PUSHBUTTON "Make a report", IDC_S_REPORT, 208, 130, 90, 14, BS_OWNERDRAW
+	// Settings: bf3vr.ini's player settings (settingsfile.h) in a list on the left, the picked one and its value on the right
+	CONTROL "", IDC_S_LIST, "SysListView32", LVS_REPORT | LVS_SINGLESEL | LVS_SHOWSELALWAYS | LVS_NOCOLUMNHEADER | WS_TABSTOP, 16, 38, 228, 154
+	PUSHBUTTON "Open bf3vr.ini", IDC_S_INI, 16, 198, 72, 14, BS_OWNERDRAW
+	PUSHBUTTON "Open the folder", IDC_S_FOLDER, 92, 198, 72, 14, BS_OWNERDRAW
+	PUSHBUTTON "Make a report", IDC_S_REPORT, 168, 198, 76, 14, BS_OWNERDRAW
+	LTEXT "", IDC_S_NAME, 264, 38, 140, 11, SS_NOPREFIX | SS_ENDELLIPSIS
+	LTEXT "", IDC_S_KEY, 264, 51, 140, 8, SS_NOPREFIX
+	LTEXT "", IDC_S_NOTE, 264, 62, 140, 62, SS_NOPREFIX
+	LTEXT "VALUE", IDC_S_VALUE_LABEL, 264, 126, 140, 8
+	EDITTEXT IDC_S_VALUE, 264, 136, 92, 13, ES_AUTOHSCROLL | NOT WS_BORDER
+	PUSHBUTTON "-", IDC_S_DOWN, 360, 136, 20, 13, BS_OWNERDRAW
+	PUSHBUTTON "+", IDC_S_UP, 384, 136, 20, 13, BS_OWNERDRAW
+	PUSHBUTTON "", IDC_S_TOGGLE, 264, 136, 140, 13, BS_OWNERDRAW
+	PUSHBUTTON "Use the mod's default", IDC_S_DEFAULT, 264, 154, 140, 12, BS_OWNERDRAW
+	LTEXT "", IDC_S_STATE, 264, 170, 140, 24, SS_NOPREFIX
+	PUSHBUTTON "Save", IDC_S_SAVE, 264, 198, 68, 14, BS_OWNERDRAW
+	PUSHBUTTON "Undo changes", IDC_S_UNDO, 336, 198, 68, 14, BS_OWNERDRAW
 
 	LTEXT "", IDC_MESSAGE, 12, 230, 396, 28, SS_NOPREFIX
 END

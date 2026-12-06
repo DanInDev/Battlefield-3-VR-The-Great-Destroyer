@@ -3,13 +3,14 @@
 // theme messages, ported; theme.cpp as is). The pages are BF3's own:
 //   Campaign  the mod's state, SteamVR and the game; Start runs "Start BF3 VR.bat" beside the launcher (tools/launch_vr.ps1 stays the engine)
 //   Together  the VR directory's servers and the player's invites (serverlist.h, invites.h); Join runs join.ps1 beside the launcher with the link
-//   Settings  the VR directory's address (bf3vr.ini [together] directory=), bf3vr.ini, the folder, a session report
+//   Settings  bf3vr.ini's player settings, each with what it does and its range (settingsfile.h), edited in place; the folder, a session report
 // What it never does (SAFETY.md): list or join a server that isn't in the VR directory or invited, show or log a password, touch the game's guards.
 // The scripts stay the engine behind each button until the launcher does each step itself (docs/LAUNCHER.md "Phases").
 //
 //   Host      the server on this PC (server/vu-server.ps1's instance) read over RCON (hosting.h); Start runs server\host.ps1, Squad and Stop
 //             vu-server.ps1, the invite link to the clipboard
-// Usage: bf3vr_launcher.exe [--page campaign|together|host|settings] [--shot <file.bmp>]
+// Usage: bf3vr_launcher.exe [--page campaign|together|host|settings] [--change <section> <key> <value>]... [--save] [--shot <file.bmp>]
+//   --change and --save: the Settings page given each value as if typed, then Save pressed (the bench's check of the page without a click).
 //   --shot draws the window off-screen (never activated, never in front of anything), saves it as a bitmap and closes: the bench's look at it.
 
 #include <windows.h>
@@ -23,6 +24,7 @@
 #include <uxtheme.h>
 
 #include <algorithm>
+#include <array>
 #include <filesystem>
 #include <fstream>
 #include <map>
@@ -35,6 +37,7 @@
 #include "launcher/invites.h"
 #include "launcher/resource.hpp"
 #include "launcher/serverlist.h"
+#include "launcher/settingsfile.h"
 #include "launcher/theme.hpp"
 
 #pragma comment(lib, "winhttp.lib")
@@ -61,7 +64,7 @@ constexpr RECT kArt{10, 32, 260, 218};
 constexpr RECT kPanels[kPageCount][3] = {
     {{270, 32, 410, 178}},
     {{10, 30, 410, 160}, {10, 164, 290, 222}, {300, 164, 410, 222}},  // the toolbar and the table; the selected server; Join
-    {{10, 32, 410, 218}},
+    {{10, 32, 250, 218}, {256, 32, 410, 218}},  // the settings; the picked one
     {{10, 32, 290, 218}, {300, 32, 410, 218}},  // the server's state; the session's buttons
 };
 
@@ -90,6 +93,8 @@ struct App {
     bool hostUp = false;         // its RCON answered last time
     bool hostScripts = false;    // server\host.ps1 found (beside the launcher or in the repository)
     std::filesystem::path shot;  // --shot
+    std::vector<std::array<std::wstring, 3>> changes;  // --change <section> <key> <value>: given as if typed on the Settings page
+    bool save = false;                                  // --save: then Save pressed
 } app;
 
 std::wstring Widen(const std::string& text) {
@@ -975,6 +980,433 @@ void CopyInvite(HWND dialog) {
         Fail(dialog, L"The clipboard couldn't be opened: try again.");
 }
 
+// ---- The Settings page: bf3vr.ini's player settings (settingsfile.h), edited in place ----
+// The list shows each setting's value: the file's, bf3vr.player.ini's where that one goes over it, or the mod's own default (muted) when the file
+// hasn't the key; a change not saved yet in the accent. Save reads the file again and changes only the changed keys' lines, so a value the
+// running game wrote meanwhile (F1's gun_flip, F11's pose_lag) stays.
+
+struct SettingsRow {
+    int entry;          // into settingsfile::Catalog(); -1 a group's heading
+    const char* group;
+};
+
+struct SettingsPage {
+    std::string text, player;  // bf3vr.ini and bf3vr.player.ini as last read
+    bool found = false, playerFound = false;
+    std::map<int, std::string> pending;  // entry -> its new value, not saved yet
+    std::vector<SettingsRow> rows;
+    bool filling = false;  // (the page setting its own controls: their notifications are its own)
+    int lastRow = 1;       // the setting's row picked last (a heading passes the pick on away from it)
+    bool toggleIsSwitch = false;  // the value button a switch (drawn with its knob) or a choice's (a plain button)
+} settings;
+
+std::filesystem::path PlayerIni() { return Beside(L"bf3vr.player.ini"); }
+HWND SettingsList(HWND dialog) { return GetDlgItem(dialog, IDC_S_LIST); }
+
+enum class Source { kFile, kPlayer, kDefault, kPending };
+
+std::string SettingValue(int i, Source* source = nullptr) {
+    const settingsfile::Entry& e = settingsfile::Catalog()[static_cast<size_t>(i)];
+    Source from = Source::kDefault;
+    std::string value = e.fallback;
+    if (const auto p = settings.pending.find(i); p != settings.pending.end())
+        value = p->second, from = Source::kPending;
+    else if (e.playerFile && settingsfile::Get(settings.player, "stereo", e.key, value))
+        from = Source::kPlayer;
+    else if (settingsfile::Get(settings.text, e.section, e.key, value))
+        from = Source::kFile;
+    else
+        value = e.fallback;
+    if (source)
+        *source = from;
+    return value;
+}
+
+// What the value stands on without the change: the files' or the default.
+std::string SavedValue(int i) {
+    std::map<int, std::string> keep;
+    keep.swap(settings.pending);
+    const std::string value = SettingValue(i);
+    keep.swap(settings.pending);
+    return value;
+}
+
+int PickedSetting(HWND dialog) {
+    const int r = ListView_GetNextItem(SettingsList(dialog), -1, LVNI_SELECTED);
+    return r >= 0 && r < static_cast<int>(settings.rows.size()) ? settings.rows[static_cast<size_t>(r)].entry : -1;
+}
+
+void ShowSettingRow(HWND dialog, int r) {
+    const SettingsRow& row = settings.rows[static_cast<size_t>(r)];
+    std::wstring name, value;
+    if (row.entry < 0) {
+        name = Widen(row.group);
+    } else {
+        const settingsfile::Entry& e = settingsfile::Catalog()[static_cast<size_t>(row.entry)];
+        name = Widen(e.label), value = Widen(settingsfile::Shown(e, SettingValue(row.entry)));
+    }
+    ListView_SetItemText(SettingsList(dialog), r, 0, name.data());
+    ListView_SetItemText(SettingsList(dialog), r, 1, value.data());
+}
+
+void ShowSettingsButtons(HWND dialog) {
+    const size_t changed = settings.pending.size();
+    EnableWindow(GetDlgItem(dialog, IDC_S_SAVE), changed > 0);
+    EnableWindow(GetDlgItem(dialog, IDC_S_UNDO), changed > 0);
+}
+
+// The right side for the picked setting: its name, its key, what it does, its value in the control its kind takes, where the value comes from.
+void ShowPicked(HWND dialog) {
+    const int i = PickedSetting(dialog);
+    const bool settingsShown = app.current == kSettings;
+    const auto show = [&](int control, bool on) { ShowWindow(GetDlgItem(dialog, control), settingsShown && on ? SW_SHOWNA : SW_HIDE); };
+    if (i < 0) {
+        for (int control : {IDC_S_VALUE, IDC_S_DOWN, IDC_S_UP, IDC_S_TOGGLE, IDC_S_DEFAULT, IDC_S_VALUE_LABEL})
+            show(control, false);
+        SetDlgItemTextW(dialog, IDC_S_NAME, L"");
+        SetDlgItemTextW(dialog, IDC_S_KEY, L"");
+        Show(dialog, IDC_S_NOTE, settings.found ? L"Pick a setting in the list." : L"bf3vr.ini isn't beside the launcher: the list shows the mod's defaults.",
+             settings.found ? Tone::kNormal : Tone::kBad);
+        SetDlgItemTextW(dialog, IDC_S_STATE, L"");
+        ShowSettingsButtons(dialog);
+        return;
+    }
+    const settingsfile::Entry& e = settingsfile::Catalog()[static_cast<size_t>(i)];
+    Source source = Source::kDefault;
+    const std::string value = SettingValue(i, &source);
+    const bool typed = e.kind == settingsfile::Kind::kNumber || e.kind == settingsfile::Kind::kText;
+    show(IDC_S_VALUE_LABEL, true);
+    show(IDC_S_VALUE, typed);
+    {
+        // (An address takes the whole width; a number leaves room for its - and +.)
+        const RECT box = ToPixels(dialog, RECT{264, 136, e.kind == settingsfile::Kind::kText ? 404 : 356, 149});
+        SetWindowPos(GetDlgItem(dialog, IDC_S_VALUE), nullptr, box.left, box.top, box.right - box.left, box.bottom - box.top, SWP_NOZORDER | SWP_NOACTIVATE);
+    }
+    show(IDC_S_DOWN, e.kind == settingsfile::Kind::kNumber);
+    show(IDC_S_UP, e.kind == settingsfile::Kind::kNumber);
+    show(IDC_S_TOGGLE, !typed);
+    show(IDC_S_DEFAULT, true);
+    SetDlgItemTextW(dialog, IDC_S_NAME, Widen(e.label).c_str());
+    std::string key = std::string("[") + e.section + "] " + e.key;
+    if (e.kind == settingsfile::Kind::kNumber) {
+        key += "  \xc2\xb7  " + settingsfile::Number(e.low) + " to " + settingsfile::Number(e.high) + (!*e.unit ? std::string() : std::string(e.unit) == "\xc2\xb0" ? std::string(e.unit) : std::string(" ") + e.unit);
+        if (e.zeroOff)
+            key += ", or 0";
+    }
+    SetDlgItemTextW(dialog, IDC_S_KEY, Widen(key).c_str());
+    Show(dialog, IDC_S_NOTE, Widen(e.note), Tone::kNormal);
+    settings.filling = true;
+    if (typed) {
+        // (A text box shows the number as the file holds it; the list shows it with its unit.)
+        if (GetFocus() != GetDlgItem(dialog, IDC_S_VALUE))  // (never under the player's typing: the caret stays)
+            SetDlgItemTextW(dialog, IDC_S_VALUE, Widen(value).c_str());
+        SendDlgItemMessageW(dialog, IDC_S_VALUE, EM_SETCUEBANNER, TRUE,
+                            reinterpret_cast<LPARAM>(e.kind == settingsfile::Kind::kText ? L"http://<host>:47300" : L""));
+    } else {
+        const HWND toggle = GetDlgItem(dialog, IDC_S_TOGGLE);
+        settings.toggleIsSwitch = e.kind == settingsfile::Kind::kSwitch;
+        const std::wstring shown = Widen(settingsfile::Shown(e, value));
+        SetWindowTextW(toggle, e.kind == settingsfile::Kind::kSwitch ? shown.c_str() : (shown + L"   (click for the next)").c_str());
+        theme::set_checked(toggle, e.kind == settingsfile::Kind::kSwitch && shown == L"On");
+        InvalidateRect(toggle, nullptr, TRUE);
+    }
+    settings.filling = false;
+    const bool isDefault = SettingValue(i) == e.fallback;
+    EnableWindow(GetDlgItem(dialog, IDC_S_DEFAULT), !isDefault);
+    std::wstring state;
+    Tone tone = Tone::kNormal;
+    switch (source) {
+    case Source::kPending:
+        state = L"Changed, not saved yet (was " + Widen(settingsfile::Shown(e, SavedValue(i))) + L").", tone = Tone::kGood;
+        break;
+    case Source::kPlayer: state = L"From bf3vr.player.ini, your own view as Page Up / Page Down left it: it goes over bf3vr.ini, and Save writes both."; break;
+    case Source::kFile: state = isDefault ? L"In bf3vr.ini, at the mod's default." : L"In bf3vr.ini."; break;
+    case Source::kDefault: state = L"Not in bf3vr.ini: the mod's default. Save adds the line."; break;
+    }
+    Show(dialog, IDC_S_STATE, state, tone);
+    ShowSettingsButtons(dialog);
+}
+
+// The value given for the picked setting: kept as a change (or the change dropped, back at the saved value), the list and the right side again.
+void SetPicked(HWND dialog, const std::string& value) {
+    const int i = PickedSetting(dialog);
+    if (i < 0)
+        return;
+    if (value == SavedValue(i))
+        settings.pending.erase(i);
+    else
+        settings.pending[i] = value;
+    for (size_t r = 0; r < settings.rows.size(); ++r)
+        if (settings.rows[r].entry == i)
+            ShowSettingRow(dialog, static_cast<int>(r));
+    ShowPicked(dialog);
+    const size_t n = settings.pending.size();
+    if (n)
+        Say(dialog, std::to_wstring(n) + (n == 1 ? L" change" : L" changes") + L" not saved yet: Save writes them into bf3vr.ini.");
+}
+
+void TypedSetting(HWND dialog) {
+    const int i = PickedSetting(dialog);
+    if (i < 0 || settings.filling)
+        return;
+    const settingsfile::Entry& e = settingsfile::Catalog()[static_cast<size_t>(i)];
+    std::string value, why;
+    if (!settingsfile::Normalize(e, Narrow(WindowText(dialog, IDC_S_VALUE)), value, why)) {
+        Fail(dialog, Widen(std::string(e.label) + ": " + why + "."));
+        return;
+    }
+    // (The box keeps what was typed, "2.50" say, while it has the focus; the list and the file get the value as the file writes it.)
+    if (value == SavedValue(i))
+        settings.pending.erase(i);
+    else
+        settings.pending[i] = value;
+    for (size_t r = 0; r < settings.rows.size(); ++r)
+        if (settings.rows[r].entry == i)
+            ShowSettingRow(dialog, static_cast<int>(r));
+    ShowPicked(dialog);
+    const size_t n = settings.pending.size();
+    Say(dialog, n ? std::to_wstring(n) + (n == 1 ? L" change" : L" changes") + L" not saved yet: Save writes them into bf3vr.ini." : L"No changes.");
+}
+
+void StepSetting(HWND dialog, int direction) {
+    const int i = PickedSetting(dialog);
+    if (i >= 0)
+        SetPicked(dialog, settingsfile::Step(settingsfile::Catalog()[static_cast<size_t>(i)], SettingValue(i), direction));
+}
+
+void LoadSettings(HWND dialog) {
+    settings.found = Exists(Ini());
+    settings.text = settings.found ? ReadText(Ini()) : std::string();
+    settings.playerFound = Exists(PlayerIni());
+    settings.player = settings.playerFound ? ReadText(PlayerIni()) : std::string();
+    const HWND list = SettingsList(dialog);
+    const int picked = PickedSetting(dialog);
+    settings.filling = true;
+    SendMessageW(list, WM_SETREDRAW, FALSE, 0);
+    ListView_DeleteAllItems(list);
+    settings.rows.clear();
+    const auto& catalog = settingsfile::Catalog();
+    for (size_t i = 0; i < catalog.size(); ++i) {
+        if (i == 0 || std::string(catalog[i].group) != catalog[i - 1].group)
+            settings.rows.push_back({-1, catalog[i].group});
+        settings.rows.push_back({static_cast<int>(i), catalog[i].group});
+    }
+    int select = 1;
+    for (size_t r = 0; r < settings.rows.size(); ++r) {
+        LVITEMW item{};
+        item.mask = LVIF_TEXT, item.iItem = static_cast<int>(r), item.pszText = const_cast<wchar_t*>(L"");
+        ListView_InsertItem(list, &item);
+        ShowSettingRow(dialog, static_cast<int>(r));
+        if (settings.rows[r].entry == picked && picked >= 0)
+            select = static_cast<int>(r);
+    }
+    ListView_SetItemState(list, select, LVIS_SELECTED | LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED);
+    ListView_EnsureVisible(list, select, FALSE);
+    SendMessageW(list, WM_SETREDRAW, TRUE, 0);
+    InvalidateRect(list, nullptr, TRUE);
+    settings.filling = false;
+    ShowPicked(dialog);
+}
+
+bool WriteWhole(const std::filesystem::path& path, const std::string& text) {
+    const std::filesystem::path temporary = path.wstring() + L".tmp";
+    {
+        std::ofstream file(temporary, std::ios::binary | std::ios::trunc);
+        file.write(text.data(), static_cast<std::streamsize>(text.size()));
+        if (!file)
+            return false;
+    }
+    return MoveFileExW(temporary.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING) != FALSE;
+}
+
+void SaveSettings(HWND dialog) {
+    if (settings.pending.empty())
+        return;
+    if (!Exists(Ini())) {
+        Fail(dialog, L"bf3vr.ini isn't beside the launcher (the package ships it): unpack the package again, then change the settings here.");
+        return;
+    }
+    // (Read again now: the game may have written a key of its own since the page last read it.)
+    std::string text = ReadText(Ini()), player = Exists(PlayerIni()) ? ReadText(PlayerIni()) : std::string();
+    const std::string playerBefore = player;
+    bool directoryChanged = false;
+    for (const auto& [i, value] : settings.pending) {
+        const settingsfile::Entry& e = settingsfile::Catalog()[static_cast<size_t>(i)];
+        text = settingsfile::Set(text, e.section, e.key, value);
+        std::string held;
+        if (e.playerFile && settingsfile::Get(player, "stereo", e.key, held))
+            player = settingsfile::Set(player, "stereo", e.key, value);
+        directoryChanged = directoryChanged || std::string(e.key) == "directory";
+    }
+    if (!WriteWhole(Ini(), text) || (player != playerBefore && !WriteWhole(PlayerIni(), player))) {
+        Fail(dialog, L"bf3vr.ini beside the launcher couldn't be written (is the folder read-only?). Nothing is lost: Save again.");
+        return;
+    }
+    const size_t n = settings.pending.size();
+    settings.pending.clear();
+    LoadSettings(dialog);
+    std::wstring said = L"Saved " + std::to_wstring(n) + (n == 1 ? L" change" : L" changes") + L" into bf3vr.ini" +
+                        (player != playerBefore ? L" and bf3vr.player.ini." : L".");
+    said += Running(L"bf3.exe") || Running(L"vu.exe") ? L" The game reads them at its next start (F8, F1, F11 and Home change theirs live)."
+                                                      : L" The game reads them when it starts.";
+    Show(dialog, IDC_MESSAGE, said, Tone::kGood);
+    if (directoryChanged) {
+        app.directory = ReadDirectoryAddress();
+        app.servers.clear();
+        app.directorySaid.clear();
+        app.directoryOk = true, app.fetchedAt = 0;
+        StartFetch(dialog);
+        FillList(dialog);
+    }
+}
+
+void UndoSettings(HWND dialog) {
+    settings.pending.clear();
+    LoadSettings(dialog);
+    Say(dialog, L"Changes undone: the list shows bf3vr.ini as it is.");
+}
+
+void InitSettingsList(HWND dialog) {
+    const HWND list = SettingsList(dialog);
+    ListView_SetExtendedListViewStyle(list, LVS_EX_FULLROWSELECT | LVS_EX_DOUBLEBUFFER);
+    SetWindowTheme(list, L"DarkMode_Explorer", nullptr);
+    ListView_SetBkColor(list, theme::color::surface);
+    ListView_SetTextBkColor(list, theme::color::surface);
+    ListView_SetTextColor(list, theme::color::text);
+    for (int c = 0; c < 2; ++c) {
+        LVCOLUMNW column{};
+        column.mask = LVCF_WIDTH | LVCF_SUBITEM;
+        column.cx = 100, column.iSubItem = c;
+        ListView_InsertColumn(list, c, &column);
+    }
+    if (HIMAGELIST rows = ImageList_Create(1, theme::scale(20), ILC_COLOR32, 0, 0))
+        ListView_SetImageList(list, rows, LVSIL_SMALL);
+}
+
+void SizeSettingsColumns(HWND dialog) {
+    const HWND list = SettingsList(dialog);
+    RECT area{};
+    GetClientRect(list, &area);
+    const int width = area.right - area.left - GetSystemMetrics(SM_CXVSCROLL);
+    ListView_SetColumnWidth(list, 0, width * 56 / 100);
+    ListView_SetColumnWidth(list, 1, width - width * 56 / 100);
+}
+
+// A heading row in the page's small capitals on the chrome; a setting's row as the server table's, its value muted at the default, in the
+// accent when changed and not saved.
+LRESULT DrawSettingsRows(NMLVCUSTOMDRAW& draw) {
+    switch (draw.nmcd.dwDrawStage) {
+    case CDDS_PREPAINT: return CDRF_NOTIFYITEMDRAW | CDRF_NOTIFYPOSTPAINT;
+    case CDDS_ITEMPREPAINT: {
+        const HWND list = draw.nmcd.hdr.hwndFrom;
+        const int r = static_cast<int>(draw.nmcd.dwItemSpec);
+        if (r < 0 || r >= static_cast<int>(settings.rows.size()))
+            return CDRF_DODEFAULT;
+        const SettingsRow& row = settings.rows[static_cast<size_t>(r)];
+        RECT whole{};
+        ListView_GetItemRect(list, r, &whole, LVIR_BOUNDS);
+        const HDC dc = draw.nmcd.hdc;
+        SetBkMode(dc, TRANSPARENT);
+        if (row.entry < 0) {
+            FillRect(dc, &whole, theme::brush(theme::surface::chrome));
+            RECT words = whole;
+            InflateRect(&words, -theme::scale(6), 0);
+            const HGDIOBJ old = SelectObject(dc, theme::get(theme::font::label));
+            SetTextColor(dc, theme::color::accent);
+            const std::wstring name = Widen(row.group);
+            DrawTextW(dc, name.c_str(), -1, &words, DT_LEFT | DT_BOTTOM | DT_SINGLELINE | DT_NOPREFIX);
+            SelectObject(dc, old);
+            return CDRF_SKIPDEFAULT;
+        }
+        const settingsfile::Entry& e = settingsfile::Catalog()[static_cast<size_t>(row.entry)];
+        Source source = Source::kDefault;
+        const std::string value = SettingValue(row.entry, &source);
+        const bool selected = ListView_GetItemState(list, r, LVIS_SELECTED) != 0;
+        const bool hot = (draw.nmcd.uItemState & CDIS_HOT) != 0;
+        SetDCBrushColor(dc, selected ? theme::color::accent : hot ? theme::color::raised : theme::color::surface);
+        FillRect(dc, &whole, static_cast<HBRUSH>(GetStockObject(DC_BRUSH)));
+        const HGDIOBJ old = SelectObject(dc, reinterpret_cast<HFONT>(SendMessageW(list, WM_GETFONT, 0, 0)));
+        for (int c = 0; c < 2; ++c) {
+            RECT cell{};
+            ListView_GetSubItemRect(list, r, c, LVIR_BOUNDS, &cell);
+            if (c == 0)
+                cell.right = cell.left + ListView_GetColumnWidth(list, 0);
+            InflateRect(&cell, -theme::scale(c == 0 ? 10 : 6), 0);
+            std::wstring text = c == 0 ? Widen(e.label) : Widen(settingsfile::Shown(e, value));
+            if (c == 1 && source == Source::kPending)
+                text = std::wstring(1, 0x2022) + L" " + text;
+            SetTextColor(dc, selected                                   ? theme::color::on_accent
+                             : c == 1 && source == Source::kPending      ? theme::color::accent
+                             : c == 1 && value == e.fallback             ? theme::color::muted
+                                                                         : theme::color::text);
+            DrawTextW(dc, text.c_str(), -1, &cell, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
+        }
+        SelectObject(dc, old);
+        return CDRF_SKIPDEFAULT;
+    }
+    case CDDS_POSTPAINT: {
+        const HWND list = draw.nmcd.hdr.hwndFrom;
+        RECT below{};
+        GetClientRect(list, &below);
+        const int count = ListView_GetItemCount(list);
+        if (count > 0) {
+            RECT last{};
+            ListView_GetItemRect(list, count - 1, &last, LVIR_BOUNDS);
+            below.top = std::max(below.top, last.bottom);
+        }
+        if (below.bottom > below.top) {
+            SetDCBrushColor(draw.nmcd.hdc, theme::color::surface);
+            FillRect(draw.nmcd.hdc, &below, static_cast<HBRUSH>(GetStockObject(DC_BRUSH)));
+        }
+        return CDRF_DODEFAULT;
+    }
+    default: return CDRF_DODEFAULT;
+    }
+}
+
+// A heading picked (by a click or the arrow keys) passes the pick on to the setting below it, or above it going up.
+void SettingPicked(HWND dialog, const NMLISTVIEW& change) {
+    if (settings.filling || !(change.uNewState & LVIS_SELECTED) || change.iItem < 0 || change.iItem >= static_cast<int>(settings.rows.size()))
+        return;
+    if (settings.rows[static_cast<size_t>(change.iItem)].entry < 0) {
+        const int next = change.iItem + (settings.lastRow > change.iItem && change.iItem > 0 ? -1 : 1);
+        if (next >= 0 && next < static_cast<int>(settings.rows.size())) {
+            ListView_SetItemState(SettingsList(dialog), next, LVIS_SELECTED | LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED);
+            ListView_EnsureVisible(SettingsList(dialog), next, FALSE);
+        }
+        return;
+    }
+    settings.lastRow = change.iItem;
+    ShowPicked(dialog);
+}
+
+// --change and --save (the bench's look at the page without a click, as --shot): each change picked in the list and given as typed, then Save.
+void BenchChanges(HWND dialog) {
+    for (const auto& [section, key, value] : app.changes) {
+        int row = -1;
+        for (size_t r = 0; r < settings.rows.size(); ++r) {
+            const int i = settings.rows[r].entry;
+            if (i >= 0 && Widen(settingsfile::Catalog()[static_cast<size_t>(i)].section) == section && Widen(settingsfile::Catalog()[static_cast<size_t>(i)].key) == key)
+                row = static_cast<int>(r);
+        }
+        if (row < 0) {
+            Fail(dialog, L"--change: no setting [" + section + L"] " + key + L" on the page.");
+            return;
+        }
+        ListView_SetItemState(SettingsList(dialog), row, LVIS_SELECTED | LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED);
+        ListView_EnsureVisible(SettingsList(dialog), row, FALSE);
+        const settingsfile::Entry& e = settingsfile::Catalog()[static_cast<size_t>(settings.rows[static_cast<size_t>(row)].entry)];
+        std::string normal, why;
+        if (!settingsfile::Normalize(e, Narrow(value), normal, why)) {
+            Fail(dialog, Widen(std::string(e.label) + ": " + why + "."));
+            return;
+        }
+        SetPicked(dialog, normal);
+    }
+    if (app.save)
+        SaveSettings(dialog);
+}
+
 // ---- The Campaign page and the status ----
 
 void Refresh(HWND dialog) {
@@ -1010,25 +1442,6 @@ void StartCampaign(HWND dialog) {
     Show(dialog, IDC_MESSAGE, L"Starting the campaign: its window says each step (Battlelog's PLAY CAMPAIGN comes next).", Tone::kGood);
 }
 
-void SaveDirectory(HWND dialog) {
-    const std::wstring value = WindowText(dialog, IDC_S_DIR);
-    if (!value.empty() && value.rfind(L"http://", 0) != 0 && value.rfind(L"https://", 0) != 0) {
-        Fail(dialog, L"The directory's address starts http:// (such as http://<host>:47300).");
-        return;
-    }
-    if (!Exists(Ini()) || !WritePrivateProfileStringW(L"together", L"directory", value.c_str(), Ini().c_str())) {
-        Fail(dialog, L"bf3vr.ini beside the launcher couldn't be written.");
-        return;
-    }
-    app.directory = value;
-    app.servers.clear();
-    app.directorySaid.clear();
-    app.directoryOk = true, app.fetchedAt = 0;
-    Say(dialog, value.empty() ? L"No VR directory: the Together page lists your invites only." : L"Saved. The Together page asks it now.");
-    StartFetch(dialog);
-    FillList(dialog);
-}
-
 // ---- The window (BF4-VR's launcher's, ported) ----
 
 void ShowPage(HWND dialog, Page shown) {
@@ -1045,6 +1458,8 @@ void ShowPage(HWND dialog, Page shown) {
     SendMessageW(dialog, DM_SETDEFID, shown == kCampaign ? IDC_C_START : shown == kTogether ? IDC_T_JOIN : shown == kHost ? IDC_H_START : IDC_S_SAVE, 0);
     if (shown == kHost)
         StartHostLook(dialog);
+    if (shown == kSettings)
+        ShowPicked(dialog);  // (only the picked setting's own value control stays shown)
     InvalidateRect(dialog, nullptr, TRUE);
 }
 
@@ -1076,6 +1491,7 @@ theme::button StyleOf(int control) {
     case IDC_T_JOIN:
     case IDC_H_START: return theme::button::launch;
     case IDC_T_VRONLY: return theme::button::toggle;
+    case IDC_S_TOGGLE: return settings.toggleIsSwitch ? theme::button::toggle : theme::button::normal;
     case IDC_T_ADD:
     case IDC_S_SAVE: return theme::button::primary;
     default: return theme::button::normal;
@@ -1202,12 +1618,15 @@ INT_PTR CALLBACK DialogProc(HWND dialog, UINT message, WPARAM wparam, LPARAM lpa
     case WM_INITDIALOG:
         InitWindow(dialog);
         app.directory = ReadDirectoryAddress();
-        SetDlgItemTextW(dialog, IDC_S_DIR, app.directory.c_str());
         InitList(dialog);
+        InitSettingsList(dialog);
+        SizeSettingsColumns(dialog);
+        LoadSettings(dialog);
         LoadInvites(dialog);
         FillList(dialog);
         Refresh(dialog);
         ShowPage(dialog, static_cast<Page>(lparam));
+        BenchChanges(dialog);
         StartFetch(dialog);
         if (app.shot.empty()) {
             Say(dialog, L"BF3 VR. Campaign: the original mod's single player. Together: VR on bfvr-sync servers, ours or invited (docs/SAFETY.md).");
@@ -1255,6 +1674,13 @@ INT_PTR CALLBACK DialogProc(HWND dialog, UINT message, WPARAM wparam, LPARAM lpa
     }
     case WM_NOTIFY: {
         const auto& note = *reinterpret_cast<const NMHDR*>(lparam);
+        if (note.idFrom == IDC_S_LIST) {
+            if (note.code == NM_CUSTOMDRAW)
+                return Answer(dialog, DrawSettingsRows(*reinterpret_cast<NMLVCUSTOMDRAW*>(lparam)));
+            if (note.code == LVN_ITEMCHANGED)
+                SettingPicked(dialog, *reinterpret_cast<const NMLISTVIEW*>(lparam));
+            return FALSE;
+        }
         if (note.idFrom != IDC_T_LIST)
             return FALSE;
         switch (note.code) {
@@ -1321,6 +1747,7 @@ INT_PTR CALLBACK DialogProc(HWND dialog, UINT message, WPARAM wparam, LPARAM lpa
     case kFitMessage:
         Fit(dialog, false);
         SizeColumns(dialog);
+        SizeSettingsColumns(dialog);
         InvalidateRect(dialog, nullptr, TRUE);
         return TRUE;
     case WM_COMMAND:
@@ -1366,7 +1793,24 @@ INT_PTR CALLBACK DialogProc(HWND dialog, UINT message, WPARAM wparam, LPARAM lpa
             break;
         case IDC_T_REFRESH: StartFetch(dialog); ShowStatus(dialog); break;
         case IDC_T_REMOVE: ForgetInvite(dialog); break;
-        case IDC_S_SAVE: SaveDirectory(dialog); break;
+        case IDC_S_SAVE:
+            if (GetFocus() == GetDlgItem(dialog, IDC_S_VALUE))
+                TypedSetting(dialog);  // (Enter in the value box: the value checked, and saved with the rest)
+            SaveSettings(dialog);
+            break;
+        case IDC_S_UNDO: UndoSettings(dialog); break;
+        case IDC_S_UP: StepSetting(dialog, 1); break;
+        case IDC_S_DOWN: StepSetting(dialog, -1); break;
+        case IDC_S_TOGGLE: StepSetting(dialog, 1); break;
+        case IDC_S_DEFAULT:
+            if (const int i = PickedSetting(dialog); i >= 0)
+                SetPicked(dialog, settingsfile::Catalog()[static_cast<size_t>(i)].fallback);
+            break;
+        case IDC_S_VALUE:
+            if (HIWORD(wparam) != EN_CHANGE)
+                return FALSE;
+            TypedSetting(dialog);
+            break;
         case IDC_S_INI: OpenPath(dialog, Ini(), true); break;
         case IDC_S_FOLDER: OpenPath(dialog, app.dir, false); break;
         case IDC_S_REPORT:
@@ -1403,6 +1847,11 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
             page = _wcsicmp(p, L"together") == 0 ? kTogether : _wcsicmp(p, L"settings") == 0 ? kSettings : _wcsicmp(p, L"host") == 0 ? kHost : kCampaign;
         } else if (_wcsicmp(arguments[i], L"--shot") == 0) {
             app.shot = arguments[++i];
+        } else if (_wcsicmp(arguments[i], L"--change") == 0 && i + 3 < count) {
+            app.changes.push_back({arguments[i + 1], arguments[i + 2], arguments[i + 3]});
+            i += 2;
+        } else if (_wcsicmp(arguments[i], L"--save") == 0) {
+            app.save = true;  // (no value; the loop reads an option only with one more word after it, so --save goes before --shot)
         }
     }
     LocalFree(arguments);
