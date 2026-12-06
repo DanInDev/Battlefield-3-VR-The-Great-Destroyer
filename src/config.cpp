@@ -307,6 +307,9 @@ void Load(HMODULE self) {
     s.togetherHolsters = ReadBool(L"together", L"holsters", s.togetherHolsters);
     s.togetherWristPanels = ReadBool(L"together", L"wrist_panels", s.togetherWristPanels);
     s.togetherHeight = ReadFloat(L"together", L"height", s.togetherHeight);
+    s.togetherXMenu = ReadBool(L"together", L"x_menu", s.togetherXMenu);
+    s.togetherLightTrigger = ReadBool(L"together", L"light_trigger", s.togetherLightTrigger);
+    s.togetherLightKey = std::clamp(static_cast<int>(ReadFloat(L"together", L"light_key", static_cast<float>(s.togetherLightKey))), 1, 0xFF);
     s.renderFovDeg = ReadFloat(L"stereo", L"render_fov", s.renderFovDeg);
     s.renderFovLastDeg = ReadFloat(L"stereo", L"render_fov_last", s.renderFovLastDeg);
     s.detailFovDeg = std::clamp(ReadFloat(L"stereo", L"detail_fov", s.detailFovDeg), 0.0f, 150.0f);

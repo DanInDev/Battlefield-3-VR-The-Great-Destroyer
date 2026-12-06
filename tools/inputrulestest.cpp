@@ -2750,6 +2750,69 @@ void RowGrenade() {
            keybind::ConceptOf(keybind::kGrenade) >= 0, "%s, DIK %02X, concept %d", g.name, g.dik, keybind::ConceptOf(keybind::kGrenade));
 }
 
+// ---- 20: together mode's left X opens the game's menu (StepMenuX), the off hand's trigger the light (StepLight); the owner, 2026-12-06 ----
+void RowMenuLight() {
+    // X pressed in the headset's view: Escape and the flat screen; pressed again there: Escape and back; held over frames: one press.
+    inputrules::MenuXState m;
+    const inputrules::MenuXOut open = inputrules::StepMenuX(m, true, true, false);
+    const inputrules::MenuXOut held = inputrules::StepMenuX(m, true, true, true);
+    inputrules::StepMenuX(m, false, true, true);
+    const inputrules::MenuXOut close = inputrules::StepMenuX(m, true, true, true);
+    inputrules::StepMenuX(m, false, true, false);
+    Report("20", "left X: Escape and the flat screen, again: Escape and back, once a press",
+           open.escape && open.view && !held.escape && !held.view && close.escape && close.view, "open %d/%d, held %d/%d, close %d/%d", open.escape,
+           open.view, held.escape, held.view, close.escape, close.view);
+    // The deploy screen's flat screen (not X's): Escape alone. Back in the headset's view by B after X's switch: the next press opens again.
+    inputrules::MenuXState d;
+    const inputrules::MenuXOut deploy = inputrules::StepMenuX(d, true, true, true);
+    inputrules::MenuXState b;
+    inputrules::StepMenuX(b, true, true, false);
+    inputrules::StepMenuX(b, false, true, true);
+    inputrules::StepMenuX(b, false, true, false);  // (B held: the headset's view again)
+    const inputrules::MenuXOut again = inputrules::StepMenuX(b, true, true, false);
+    Report("20", "a flat screen not X's: Escape alone; after B's switch back X opens again", deploy.escape && !deploy.view && again.escape && again.view,
+           "deploy %d/%d, again %d/%d", deploy.escape, deploy.view, again.escape, again.view);
+    inputrules::MenuXState off;
+    const inputrules::MenuXOut campaign = inputrules::StepMenuX(off, true, false, false);
+    Report("20", "off (the campaign, x_menu=0): nothing", !campaign.escape && !campaign.view, "%d/%d", campaign.escape, campaign.view);
+
+    // The light: a short pull with both hands free on the gun, at its let-go; the edges.
+    const auto pull = [](unsigned long long ms, bool freeAtPress, bool freeLater, bool on = true, float most = 1.0f) {
+        inputrules::LightState s;
+        int taps = 0;
+        unsigned long long t = 7000;
+        for (const unsigned long long from = t; t - from <= ms; t += kStepMs)
+            taps += inputrules::StepLight(s, most, t == from ? freeAtPress : freeLater, t, on);
+        taps += inputrules::StepLight(s, 0.0f, freeLater, t, on);
+        return taps;
+    };
+    const int tap = pull(140, true, true), longPull = pull(inputrules::kLightTapMaxMs + kStepMs, true, true), atEdge = pull(inputrules::kLightTapMaxMs - kStepMs, true, true);
+    Report("20b", "the off hand's short pull switches the light once, at its let-go; held past 0.5 s nothing", tap == 1 && atEdge == 1 && longPull == 0,
+           "140 ms %d, just under %d, just over %d", tap, atEdge, longPull);
+    const int grabbed = pull(140, true, false), before = pull(140, false, true), off2 = pull(140, true, true, false), light = pull(140, true, true, true, 0.5f);
+    Report("20b", "nothing for a pull that grabs something, begun before both hands, off, or under 0.6", grabbed == 0 && before == 0 && off2 == 0 && light == 0,
+           "grabbed %d, begun before %d, off %d, half pull %d", grabbed, before, off2, light);
+    // Nothing on the press itself, frame after frame up; the clock gone back mid-pull: nothing.
+    inputrules::LightState q;
+    int quiet = 0;
+    for (unsigned long long t = 100; t < 2000; t += kStepMs)
+        quiet += inputrules::StepLight(q, 0.0f, true, t, true);
+    const bool press = inputrules::StepLight(q, 1.0f, true, 3000, true);
+    inputrules::LightState c;
+    inputrules::StepLight(c, 1.0f, true, 9000, true);
+    inputrules::StepLight(c, 1.0f, true, 8000, true);
+    const bool back = inputrules::StepLight(c, 0.0f, true, 8050, true);
+    Report("20b", "up: nothing; the press: nothing yet; the clock gone back: nothing", quiet == 0 && !press && !back, "%d over 2 s up, press %d, back %d", quiet,
+           press, back);
+
+    const std::string input = ReadSource("src/input.cpp");
+    const bool xWired = input.find("inputrules::StepMenuX(g_menuX, x, menuX, config::Get().mode == config::Mode::Theater)") != std::string::npos &&
+                        input.find("XButton(menuX ? false : x, now);") != std::string::npos;
+    const bool lightWired = input.find("inputrules::StepLight(g_light, offPull, twoHandsFree, nowLight, lightOn)") != std::string::npos;
+    Report("20c", "input.cpp: X's and the light's rules wired, X's campaign rules not run with the menu on", !input.empty() && xWired && lightWired,
+           "read %d, X %d, light %d", !input.empty(), xWired, lightWired);
+}
+
 }  // namespace
 
 int main() {
@@ -2775,6 +2838,7 @@ int main() {
     RowXDrop();
     RowFilmWiring();
     RowGrenade();
+    RowMenuLight();
     std::printf("%d of %d checks failed\n", g_failed, g_counted);
     return g_failed;
 }

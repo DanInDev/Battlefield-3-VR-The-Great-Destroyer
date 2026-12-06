@@ -2307,6 +2307,13 @@ void QteAlone() {
 // Together mode's right B (NoteViewButton, inputrules.h StepB): its hold, and its grenade tap (issue #40) asked and under way.
 inputrules::BState g_bState;
 bool g_grenadeTapWanted = false;  // (Sync's thread alone: B's tap, sent with the hand's reload in Sync)
+// Together mode's left X as the game's menu and the off hand's trigger as the gun's light (inputrules::StepMenuX, StepLight): their keys down till then
+// (0: not down), the key the light went down on.
+inputrules::MenuXState g_menuX;
+inputrules::LightState g_light;
+ULONGLONG g_menuUntil = 0, g_lightUntil = 0;
+WORD g_lightScan = 0;
+constexpr WORD kScanEscape = 0x01;
 ULONGLONG g_grenadeUntil = 0;     // the grenade's key down till then (0: not down)
 
 void ReleaseAll(bool keepCrouch = false, bool keepFire = false, bool keepX = false) {
@@ -2324,6 +2331,15 @@ void ReleaseAll(bool keepCrouch = false, bool keepFire = false, bool keepX = fal
         g_grenadeUntil = 0;
     }
     g_grenadeTapWanted = false;
+    if (g_menuUntil) {  // (left X's menu tap and the light's: let go with everything else)
+        SendKey(kScanEscape, false);
+        g_menuUntil = 0;
+    }
+    if (g_lightUntil) {
+        SendKey(g_lightScan, false);
+        g_lightUntil = 0;
+    }
+    g_light = inputrules::LightState{};
     g_bState = inputrules::BState{};
     const bool clutchWas = stance::ClutchHeld(g_stanceState);
     if (const int key = stance::LetGo(g_stanceState, keepCrouch)) {  // (the stick's key let go, its gestures and any change under way dropped)
@@ -4187,7 +4203,45 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
         const bool quiet = mountseat::Quiet(mountgun::kReloadKey);
         x = DpadAsX(!quiet && (dpad || hands::ScriptEject()), !quiet && x, now);
     }
-    XButton(x, now);
+    // Together mode's left X: the game's menu (Escape tapped, the flat screen to see it), and none of X's campaign rules (no magazine, no R).
+    const bool together = togetherpolicy::Current() == togetherpolicy::Mode::kTogether;
+    const bool menuX = together && config::Get().togetherXMenu;
+    {
+        const inputrules::MenuXOut mx = inputrules::StepMenuX(g_menuX, x, menuX, config::Get().mode == config::Mode::Theater);
+        if (mx.escape && !g_menuUntil) {
+            const Sender who("the left X");
+            SendKey(kScanEscape, true);
+            g_menuUntil = now + inputrules::kMenuTapMs;
+            Log("Input: the left X: the game's menu (Escape)%s", mx.view ? ", the flat screen switched" : "");
+        }
+        if (mx.view)
+            g_viewToggleWanted.store(true, std::memory_order_relaxed);
+        if (g_menuUntil && now >= g_menuUntil) {
+            g_menuUntil = 0;
+            SendKey(kScanEscape, false);
+        }
+    }
+    // Together mode's light and laser: the gun in both hands, the other hand's short pull taps the game's weapon-light key.
+    {
+        const int grip = hands::GripHand();
+        const int off = grip == 0 ? 1 : grip == 1 ? 0 : -1;
+        const bool lightOn = together && config::Get().togetherLightTrigger && config::Get().mode != config::Mode::Theater;
+        const bool twoHandsFree = off >= 0 && hands::TwoHands() && !hands::M320Held() && !hands::HoldsSomething(off);
+        const float offPull = off >= 0 ? Trigger(off) : 0.0f;
+        const ULONGLONG nowLight = now;
+        if (inputrules::StepLight(g_light, offPull, twoHandsFree, nowLight, lightOn) && !g_lightUntil) {
+            const Sender who("the off hand's trigger");
+            g_lightScan = static_cast<WORD>(config::Get().togetherLightKey);
+            SendKey(g_lightScan, true);
+            g_lightUntil = now + inputrules::kLightKeyMs;
+            Log("Input: the %s trigger with the gun in both hands: the light or laser switched (key %02X)", off == 0 ? "left" : "right", g_lightScan);
+        }
+        if (g_lightUntil && now >= g_lightUntil) {
+            g_lightUntil = 0;
+            SendKey(g_lightScan, false);
+        }
+    }
+    XButton(menuX ? false : x, now);
     if (testX.down)
         g_scriptX = g_xDown;  // (the session out of focus mid-hold: its branch keeps X's state, as a test round's D-pad press)
 

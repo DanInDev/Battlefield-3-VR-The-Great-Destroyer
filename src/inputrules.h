@@ -843,4 +843,71 @@ inline BOut StepB(BState& s, bool down, unsigned long long nowMs, bool together,
     return out;
 }
 
+// Together mode's left X (the owner, 2026-12-06: "open the games menu by pressing the left X", and the reload by X held "is not an item and should
+// be removed"): a press taps the game's menu key (Escape), nothing else: no magazine out, no R held, no pickup. In the headset's view it also switches to
+// the flat screen, where the menu is drawn and the right trigger clicks (MenuPointer); a press on the flat screen that this X switched to switches back.
+// A flat screen not X's own (the deploy screen after a death, B held) only gets Escape. [together] x_menu=0 gives X its campaign rules back. The
+// campaign's X as it was.
+constexpr unsigned long long kMenuTapMs = 150;
+struct MenuXState {
+    bool down = false;
+    bool flatByX = false;  // the flat screen is this X's own switch
+};
+struct MenuXOut {
+    bool escape = false;  // tap the game's menu key now
+    bool view = false;    // switch the flat screen and the headset's view now
+};
+inline MenuXOut StepMenuX(MenuXState& s, bool down, bool on, bool flatScreen) {
+    MenuXOut out;
+    if (!on) {
+        s = MenuXState();
+        return out;
+    }
+    if (!flatScreen)
+        s.flatByX = false;  // (back in the headset's view by B: the next press opens again)
+    if (down && !s.down) {
+        out.escape = true;
+        if (!flatScreen) {
+            out.view = true;
+            s.flatByX = true;
+        } else if (s.flatByX) {
+            out.view = true;
+            s.flatByX = false;
+        }
+    }
+    s.down = down;
+    return out;
+}
+
+// Together mode's light and laser by hand (the owner, 2026-12-06, BF4-VR's accessory_toggle=trigger): with the gun in both hands (its pistol grip and
+// its front), a short pull of the other hand's trigger taps the game's weapon-light key, which switches the gun's light or laser on or off. Told at the
+// let-go, so a pull that grabs a charging handle, a lever or a slide (the hand then carries it) or is held past kLightTapMaxMs switches nothing, nor
+// one begun before both hands were on the gun or with the grenade launcher's grip as the front (its trigger fires it). [together] light_trigger=0: off.
+constexpr unsigned long long kLightTapMaxMs = 500, kLightKeyMs = 120;
+struct LightState {
+    bool down = false;
+    bool spoiled = false;  // something other than both hands free on the gun during this pull
+    unsigned long long since = 0;
+};
+inline bool StepLight(LightState& s, float pull, bool twoHandsFree, unsigned long long nowMs, bool on) {
+    if (!on) {
+        s = LightState();
+        return false;
+    }
+    const bool down = pull > (s.down ? 0.4f : 0.6f);
+    if (down) {
+        if (!s.down) {
+            s.down = true;
+            s.since = nowMs;
+            s.spoiled = !twoHandsFree;
+        } else if (!twoHandsFree || nowMs < s.since) {
+            s.spoiled = true;
+        }
+        return false;
+    }
+    const bool tap = s.down && !s.spoiled && nowMs - s.since <= kLightTapMaxMs;
+    s = LightState();
+    return tap;
+}
+
 }  // namespace inputrules
