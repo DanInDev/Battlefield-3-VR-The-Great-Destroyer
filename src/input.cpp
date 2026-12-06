@@ -2537,6 +2537,12 @@ void NoteViewButton(bool down) {
                                                  config::Get().togetherXMenu && hands::HoldsGun());
     if (b.view)
         g_viewToggleWanted.store(true, std::memory_order_relaxed);
+    // A held pistol's slide open on its stop with a fresh magazine in: B's tap drops the slide (the owner, 2026-12-06: "B and trigger"), not a
+    // grenade nor the magazine.
+    if ((b.grenade || b.magazine) && hands::HeldSlideStopReady()) {
+        hands::HeldSlideStop(1);
+        return;
+    }
     if (b.grenade)
         g_grenadeTapWanted = true;
     if (b.magazine)
@@ -2595,6 +2601,12 @@ bool FireButton(const Mapping& m, bool rightDown, float leftPull, float rightPul
         g_fireHeldOff = true;
         hands::PistolDryPull();
         Log("Input: the trigger didn't fire: nothing in the pistol's chamber (its rounds by hand)");
+    } else if (down && !g_fireHeldOff && hands::HeldSlideStopReady()) {
+        // A held pistol's slide open on its stop with a fresh magazine in: the pull drops it (the thumb on the slide stop) and fires nothing; the
+        // next shot wants the trigger let go and pulled again, as the real one resets.
+        g_fireHeldOff = true;
+        hands::HeldSlideStop(2);
+        Log("Input: the trigger didn't fire: it dropped the pistol's slide off its stop (let go and pull again to fire)");
     } else if (down && !g_fireHeldOff && hands::TubeInHand() && ammo::TubeHiddenOut() && ammo::TubeCount() <= 1 && !hands::TubeDry()) {
         // The shotgun's last shell with its hidden round out of the game's count (its own reload asked for with X): fired so, the game's count hit 0
         // and it began its own reload before the mod's next look. The pull ends the asking and the shot waits, a frame or two, until that round is

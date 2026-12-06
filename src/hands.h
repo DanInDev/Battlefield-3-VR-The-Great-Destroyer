@@ -93,6 +93,11 @@ bool At4Spent();
 void LauncherGameReload();
 // A gun with no magazine button has run dry: nothing fires until a magazine's in and its lever's been pulled.
 bool HeldChamberEmpty();
+// A held pistol (handmag::Gun::leverLock) with its slide open on its stop and a fresh magazine in, as the last hands' frame had it: B or the trigger
+// drops the slide (the owner, 2026-12-06), as the gun hand's thumb on the slide stop. HeldSlideStop asks for it (1 B, 2 the trigger): the next hands'
+// frame sends the slide home and chambers a round. Any thread.
+bool HeldSlideStopReady();
+void HeldSlideStop(int by);
 // The game's own reload (X held) or a new life (newLife: its lid and belt as they come too): a round in a held gun's chamber.
 void HeldChambered(bool newLife);
 // The tube shotgun the mod counted is forgotten (ammo.cpp: a new life, a checkpoint, another level, a swap of the game's, out of the soldier's slots,
