@@ -2,14 +2,15 @@
 //   f1 all 69 (13 assault, 11 carbines, 11 LMGs, 11 snipers, 15 shotguns and PDWs, 8 sidearms), no name twice
 //   f2 the families agree: every belt-fed fires from an open bolt with a cover; only belt-feds have an open bolt; a rock-in magazine never drops
 //      free and has a paddle; turn bolts and pumps don't hold open; a pump has a tube, a cylinder is double action; every gun that holds open has
-//      a catch to press or a handle that sends the bolt home, and no gun without a hold-open has either; a slide stop only on a slide
+//      a catch to press or a handle that sends the bolt home, and no gun without a hold-open has either; a slide stop only on a slide; the turn
+//      bolt and the pump each tied to their handle both ways
 //   f3 spot checks against the class issues' rows
 //   f4 every gun through gunmech: fired dry, it locks its bolt back exactly when its row holds open
 //   f5 the rows still marked "?": exactly the 29 with a "?" in the class issues, and the 870 (departs from #77)
 //   f6 B on every gun through gunmech: a drop-free magazine falls, one that isn't stays unlatched in the well, a pulled one (P90), a belt, a tube
 //      or a cylinder: nothing; the catch works exactly on the guns that hold open with a catch to press (the SVD's handle instead)
 //   f7 the handle letters the issues give (52), the hold-open column, the bullpups
-//   f8 every row's other columns as the issues read: feed, release, drop-free, the handle's side and movement, the catch's spot
+//   f8 every row's other columns as the issues read: feed, release, drop-free, the handle's side, movement and type, the catch's spot
 // The exit code is the failures.
 
 #include <cstdio>
@@ -41,6 +42,24 @@ int CountKit(Kit k) {
 
 }  // namespace
 
+// The class issues' handle letters (a-l), '-' none (a revolver).
+char handleLetter(Handle h) {
+    switch (h) {
+    case Handle::kRearT: return 'a';
+    case Handle::kAkRight: return 'c';
+    case Handle::kOpRod: return 'd';
+    case Handle::kHkNotch: return 'e';
+    case Handle::kSide: return 'f';
+    case Handle::kTop: return 'g';
+    case Handle::kBelt: return 'h';
+    case Handle::kTurnBolt: return 'i';
+    case Handle::kPump: return 'j';
+    case Handle::kSlide: return 'k';
+    case Handle::kDrumKey: return 'l';
+    default: return '-';
+    }
+}
+
 int main() {
     // f1
     {
@@ -66,8 +85,9 @@ int main() {
             rule(!t.openBolt || t.feed == Feed::kBelt, g, "an open bolt only on a belt-fed");
             rule(t.feed != Feed::kRock || (!t.dropFree && t.release == Release::kPaddle), g, "a rock-in magazine: paddle, not drop-free");
             rule(!(t.cycle == Cycle::kBolt || t.cycle == Cycle::kPump) || !t.holdOpen, g, "a turn bolt or pump doesn't hold open");
-            rule(t.cycle != Cycle::kBolt || g.handle == Handle::kTurnBolt, g, "a turn bolt's handle");
-            rule(t.cycle != Cycle::kPump || (t.feed == Feed::kTube && g.handle == Handle::kPump), g, "a pump: tube and fore-end");
+            rule((t.cycle == Cycle::kBolt || t.cycle == Cycle::kStraightPull) == (g.handle == Handle::kTurnBolt), g, "a turn bolt's handle, and only a turn bolt's");
+            rule(t.cycle != Cycle::kPump || t.feed == Feed::kTube, g, "a pump: a tube");
+            rule((t.cycle == Cycle::kPump) == (g.handle == Handle::kPump), g, "a pump by its fore-end, and only a pump");
             rule(t.feed != Feed::kCylinder || t.cycle == Cycle::kDoubleAction, g, "a cylinder: double action");
             rule(!t.holdOpen || g.catchSpot != Catch::kNone || g.byHandle, g, "holds open: a catch or the handle sends it home");
             rule(t.holdOpen || (g.catchSpot == Catch::kNone && !g.byHandle), g, "no hold-open: no catch");
@@ -236,24 +256,26 @@ int main() {
               "PP-19 rocked in");
     }
     // f8: the rest of each row's columns, all 69, as the issues' Feed, Handle and Hold-open columns read (checked word by word against each row's
-    // text on 2026-12-06: "box (D)" is the rock-in family; an AR's "catch left" is the catch's side, its handle at the back). Per row six letters:
+    // text on 2026-12-06: "box (D)" is the rock-in family; an AR's "catch left" is the catch's side, its handle at the back). Per row seven letters:
     //   feed     X box, R rocked in, T top, D drum, L belt, U tube, C cylinder     release  b button, p paddle, u pull, l lever (cover, gate, latch)
     //   drop-free d or -                       handle side  L left, R right (or both, or at the back)        handle  m moves with each shot, s still
     //   catch    - none, l left, g trigger guard, w behind the magwell, t top-left, u under the port, h the trigger hand's thumb, s slide stop
+    //   handle type (a seventh letter, the third review of #82): the issues' letters a-l from their words where a row gives none ("top, under the
+    //            carry handle" g; "right, reciprocating" on a non-Kalashnikov f; a belt-fed's h), - a revolver
     {
         static const std::pair<std::string_view, std::string_view> kColumns[] = {
-            {"M16A3", "XbdRsl"}, {"M416", "XbdRsl"}, {"AEK-971", "Rp-Rm-"}, {"M16A4", "XbdRsl"}, {"F2000", "Xb-Ls-"}, {"AN-94", "Rp-Rm-"},
-            {"G3A3", "XbdLs-"}, {"KH2002", "XbdRs-"}, {"AK-74M", "Rp-Rm-"}, {"FAMAS", "XbdRs-"}, {"L85A2", "XbdRmt"}, {"SCAR-L", "XbdLml"},
-            {"AUG A3", "XbdLmw"}, {"G36C", "XpdRsg"}, {"AKS-74u", "Rp-Rm-"}, {"M4A1", "XbdRsl"}, {"SG553", "XpdRml"}, {"G53", "XbdLs-"},
-            {"QBZ-95B", "XpdRs-"}, {"ACW-R", "XbdLsl"}, {"MTAR-21", "XpdLsw"}, {"SCAR-H", "XbdLml"}, {"M4", "XbdRsl"}, {"A-91", "Rp-Rs-"},
-            {"M249", "LldRs-"}, {"PKP Pecheneg", "LldRs-"}, {"M240B", "LldRs-"}, {"RPK-74M", "Rp-Rm-"}, {"M60E4", "LldRs-"},
-            {"Type 88 LMG", "LldRs-"}, {"QBB-95", "DpdRs-"}, {"MG36", "DpdRsg"}, {"L86A2", "XbdRmt"}, {"LSAT", "LldLs-"}, {"M27 IAR", "XbdRsl"},
-            {"SVD", "Rp-Rm-"}, {"MK11 Mod 0", "XbdRsl"}, {"M40A5", "XpdRs-"}, {"QBU-88", "XpdRm-"}, {"L96", "XpdRs-"}, {"M417", "XbdRsl"},
-            {"JNG-90", "XbdRs-"}, {"SV98", "XbdRs-"}, {"SKS", "XpdRm-"}, {"M98B", "XpdRs-"}, {"M39 EMR", "Rp-Rm-"}, {"M1014", "UldRmu"},
-            {"Saiga 12K", "Rp-Rm-"}, {"870MCS", "UldRs-"}, {"DAO-12", "CldRs-"}, {"USAS-12", "XbdLs-"}, {"MK3A1", "XbdRs-"}, {"SPAS-12", "UldRs-"},
-            {"UMP-45", "XpdLsl"}, {"PP-2000", "XbdRm-"}, {"PDW-R", "XbdRs-"}, {"P90", "Tu-Rs-"}, {"MP7", "XpdRsh"}, {"AS VAL", "Rp-Rm-"},
-            {"PP-19", "Rp-Rm-"}, {"M5K", "XbdLs-"}, {"M1911", "XbdRss"}, {"M9", "XbdRss"}, {"G17C", "XbdRss"}, {"MP443", "XbdRss"},
-            {"G18", "XbdRss"}, {".44 Magnum", "CldRs-"}, {"93R", "XbdRss"}, {"MP412 Rex", "CldRs-"},
+            {"M16A3", "XbdRsla"}, {"M416", "XbdRsla"}, {"AEK-971", "Rp-Rm-c"}, {"M16A4", "XbdRsla"}, {"F2000", "Xb-Ls-f"}, {"AN-94", "Rp-Rm-c"},
+            {"G3A3", "XbdLs-e"}, {"KH2002", "XbdRs-g"}, {"AK-74M", "Rp-Rm-c"}, {"FAMAS", "XbdRs-g"}, {"L85A2", "XbdRmtf"}, {"SCAR-L", "XbdLmlf"},
+            {"AUG A3", "XbdLmwf"}, {"G36C", "XpdRsgg"}, {"AKS-74u", "Rp-Rm-c"}, {"M4A1", "XbdRsla"}, {"SG553", "XpdRmlc"}, {"G53", "XbdLs-e"},
+            {"QBZ-95B", "XpdRs-g"}, {"ACW-R", "XbdLslf"}, {"MTAR-21", "XpdLswf"}, {"SCAR-H", "XbdLmlf"}, {"M4", "XbdRsla"}, {"A-91", "Rp-Rs-f"},
+            {"M249", "LldRs-h"}, {"PKP Pecheneg", "LldRs-h"}, {"M240B", "LldRs-h"}, {"RPK-74M", "Rp-Rm-c"}, {"M60E4", "LldRs-h"},
+            {"Type 88 LMG", "LldRs-h"}, {"QBB-95", "DpdRs-g"}, {"MG36", "DpdRsgg"}, {"L86A2", "XbdRmtf"}, {"LSAT", "LldLs-h"}, {"M27 IAR", "XbdRsla"},
+            {"SVD", "Rp-Rm-d"}, {"MK11 Mod 0", "XbdRsla"}, {"M40A5", "XpdRs-i"}, {"QBU-88", "XpdRm-f"}, {"L96", "XpdRs-i"}, {"M417", "XbdRsla"},
+            {"JNG-90", "XbdRs-i"}, {"SV98", "XbdRs-i"}, {"SKS", "XpdRm-f"}, {"M98B", "XpdRs-i"}, {"M39 EMR", "Rp-Rm-d"}, {"M1014", "UldRmuf"},
+            {"Saiga 12K", "Rp-Rm-c"}, {"870MCS", "UldRs-j"}, {"DAO-12", "CldRs-l"}, {"USAS-12", "XbdLs-f"}, {"MK3A1", "XbdRs-f"}, {"SPAS-12", "UldRs-j"},
+            {"UMP-45", "XpdLsle"}, {"PP-2000", "XbdRm-g"}, {"PDW-R", "XbdRs-f"}, {"P90", "Tu-Rs-f"}, {"MP7", "XpdRsha"}, {"AS VAL", "Rp-Rm-c"},
+            {"PP-19", "Rp-Rm-c"}, {"M5K", "XbdLs-e"}, {"M1911", "XbdRssk"}, {"M9", "XbdRssk"}, {"G17C", "XbdRssk"}, {"MP443", "XbdRssk"},
+            {"G18", "XbdRssk"}, {".44 Magnum", "CldRs--"}, {"93R", "XbdRssk"}, {"MP412 Rex", "CldRs--"},
         };
         const auto code = [](const Gun& g) {
             std::string c;
@@ -285,6 +307,7 @@ int main() {
             case Catch::kThumb: c += 'h'; break;
             case Catch::kSlideStop: c += 's'; break;
             }
+            c += handleLetter(g.handle);
             return c;
         };
         int bad = 0, rows = 0;
@@ -296,7 +319,7 @@ int main() {
                 ++bad, std::printf("    %s: %s, the issue %s\n", std::string(name).c_str(), got.c_str(), std::string(want).c_str());
         }
         Check(bad == 0 && rows == 69 && rows == static_cast<int>(All().size()), "f8",
-              "all 69 rows: feed, release, drop-free, the handle's side and movement, the catch's spot as the issues' columns read");
+              "all 69 rows: feed, release, drop-free, the handle's side, movement and type, the catch's spot as the issues' columns read");
     }
     std::printf("%s (%d failed)\n", g_failures ? "FAILED" : "ALL PASS", g_failures);
     return g_failures;
