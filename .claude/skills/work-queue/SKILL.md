@@ -31,8 +31,8 @@ The rules are in `docs/UNATTENDED.md`; read it first, and `docs/SAFETY.md`. This
 4. Run the issue's monitor check live and keep the raw output. On the bench: `tools\together-bench.ps1 install` first
    (this build), and the owner's 30 s rule holds (the bench waits by itself; never work around it). Put back every
    `weapon.txt` / `depth3d.txt` line and every `rcon` setting you changed; `stand off` at the end.
-5. Start the `verifier` agent with the issue number and the branch. Fix what it rejects; a second rejection of the same
-   point counts as a failed attempt.
+5. Start the `verifier` agent with the issue number and the branch. Fix what it rejects, then send the same verifier the
+   fix's commit range to re-check (SendMessage), not a fresh one; a second rejection of the same point counts as a failed attempt.
 6. Commit on the branch. Comment on the issue: what changed, the gate result, the monitor check with its output, what the
    headset must show. Add its row to `docs/HEADSET-CHECKS.md`. Label `ready-for-check`, remove `agent-ready`.
 7. Merge the branch into `night/<date>` and run the gate there. If it turns red, undo that merge and note the conflict
