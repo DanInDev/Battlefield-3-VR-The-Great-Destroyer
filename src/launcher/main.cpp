@@ -7,7 +7,9 @@
 // What it never does (SAFETY.md): list or join a server that isn't in the VR directory or invited, show or log a password, touch the game's guards.
 // The scripts stay the engine behind each button until the launcher does each step itself (docs/LAUNCHER.md "Phases").
 //
-// Usage: bf3vr_launcher.exe [--page campaign|together|settings] [--shot <file.bmp>]
+//   Host      the server on this PC (server/vu-server.ps1's instance) read over RCON (hosting.h); Start runs server\host.ps1, Squad and Stop
+//             vu-server.ps1, the invite link to the clipboard
+// Usage: bf3vr_launcher.exe [--page campaign|together|host|settings] [--shot <file.bmp>]
 //   --shot draws the window off-screen (never activated, never in front of anything), saves it as a bitmap and closes: the bench's look at it.
 
 #include <windows.h>
@@ -29,6 +31,7 @@
 #include <thread>
 #include <vector>
 
+#include "launcher/hosting.h"
 #include "launcher/invites.h"
 #include "launcher/resource.hpp"
 #include "launcher/serverlist.h"
@@ -45,8 +48,11 @@ namespace theme = bfvr::launcher::theme;
 constexpr UINT_PTR kRefreshTimer = 1;
 constexpr UINT kFitMessage = WM_APP + 1;
 constexpr UINT kListMessage = WM_APP + 2;  // lparam: a std::string* the directory's answer (or "!why"), owned by the receiver
+constexpr UINT kHostMessage = WM_APP + 3;  // lparam: a HostLook* (the Host page's look at this PC's server), owned by the receiver
+constexpr UINT kSaidMessage = WM_APP + 4;  // lparam: a std::wstring* what a hidden script said last, owned by the receiver
 
-enum Page { kCampaign, kTogether, kSettings, kPageCount };
+// (In the order of the controls' hundreds, PageOf: 11xx Campaign, 12xx Together, 13xx Settings, 14xx Host. The tabs' order is launcher.rc's.)
+enum Page { kCampaign, kTogether, kSettings, kHost, kPageCount };
 
 // Dialog units, as in launcher.rc.
 constexpr RECT kHeaderBand{0, 0, 420, 22};
@@ -56,6 +62,7 @@ constexpr RECT kPanels[kPageCount][3] = {
     {{270, 32, 410, 178}},
     {{10, 30, 410, 160}, {10, 164, 290, 222}, {300, 164, 410, 222}},  // the toolbar and the table; the selected server; Join
     {{10, 32, 410, 218}},
+    {{10, 32, 290, 218}, {300, 32, 410, 218}},  // the server's state; the session's buttons
 };
 
 enum class Tone { kNormal, kGood, kBad };
@@ -78,6 +85,10 @@ struct App {
     std::string directorySaid;  // what it last answered (or why not)
     bool directoryOk = true;
     bool fetching = false;
+    bool hostLooking = false;    // a look at this PC's server under way (the Host page)
+    ULONGLONG hostAt = 0;        // when the last one came back
+    bool hostUp = false;         // its RCON answered last time
+    bool hostScripts = false;    // server\host.ps1 found (beside the launcher or in the repository)
     std::filesystem::path shot;  // --shot
 } app;
 
@@ -121,7 +132,7 @@ RECT ToPixels(HWND dialog, RECT area) {
     return area;
 }
 
-int PageOf(int control) { return control >= 1100 && control < 1400 ? control / 100 - 11 : -1; }
+int PageOf(int control) { return control >= 1100 && control < 1500 ? control / 100 - 11 : -1; }
 
 template <typename Visit>
 void ForEachChild(HWND dialog, Visit&& visit) {
@@ -678,6 +689,292 @@ void Join(HWND dialog) {
         Show(dialog, IDC_MESSAGE, L"Joining: the join window sets up the mod, SteamVR and the VU client (" + Widen(serverlist::Shown(link)) + L").", Tone::kGood);
 }
 
+// ---- The Host page: the server on this PC ----
+// server/vu-server.ps1's instance (Documents\Battlefield 3\Server, or [host] instance= in bf3vr.ini), read over RCON on 127.0.0.1 (hosting.h) every
+// few seconds while the page is shown, off the window's thread. Start runs server\host.ps1 in its own window; Squad and Stop run vu-server.ps1
+// hidden and show its last line; the invite link goes to the clipboard. Passwords are read from Startup.txt for the login and the comparison, never
+// shown, logged or kept past the look (SAFETY.md 3).
+
+constexpr unsigned short kRconPort = 47200;  // (vu-server.ps1's -RconPort default)
+constexpr ULONGLONG kHostEvery = 3000;
+constexpr int kSquadBots = 8;  // (host.ps1's -Bots default)
+
+std::filesystem::path InstancePath() {
+    wchar_t value[MAX_PATH]{};
+    GetPrivateProfileStringW(L"host", L"instance", L"", value, MAX_PATH, Ini().c_str());
+    if (value[0])
+        return value;
+    PWSTR documents = nullptr;
+    std::filesystem::path path;
+    if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_Documents, 0, nullptr, &documents)))
+        path = std::filesystem::path(documents) / L"Battlefield 3" / L"Server";
+    CoTaskMemFree(documents);
+    return path;
+}
+
+// server\<name>: beside the launcher (a host's folder), or the repository's when the launcher runs from its build\ folder.
+std::filesystem::path ServerScript(const wchar_t* name) {
+    for (const std::filesystem::path& base : {app.dir / L"server", app.dir.parent_path() / L"server"})
+        if (Exists(base / name))
+            return base / name;
+    return {};
+}
+
+std::string ReadText(const std::filesystem::path& path) {
+    std::ifstream file(path, std::ios::binary);
+    return std::string((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+}
+
+void Wipe(std::string& secret) {
+    if (!secret.empty())
+        SecureZeroMemory(secret.data(), secret.size());
+    secret.clear();
+}
+
+struct HostLook {
+    std::filesystem::path instance;
+    bool setUp = false, key = false, guid = false, vu = false;
+    hosting::Answers rcon;
+    hosting::Info info;
+    hosting::Sync sync;
+    hosting::Password password = hosting::Password::kUnknown;
+    std::string directory;  // bfvr.sync directory's status line (never the token: the server mod doesn't answer it)
+};
+
+// Runs off the window's thread.
+std::unique_ptr<HostLook> LookAtHost(std::filesystem::path instance) {
+    auto look = std::make_unique<HostLook>();
+    look->instance = instance;
+    std::error_code error;
+    const std::filesystem::path startupFile = instance / L"Admin" / L"Startup.txt";
+    look->setUp = !instance.empty() && std::filesystem::exists(startupFile, error);
+    look->key = std::filesystem::file_size(instance / L"server.key", error) > 0 && !error;
+    look->guid = std::filesystem::exists(instance / L"server-guid.txt", error);
+    look->vu = Running(L"vu.exe") || Running(L"vu.com");
+    if (!look->setUp)
+        return look;
+    std::string startup = ReadText(startupFile);
+    std::string admin = hosting::StartupValue(startup, "admin.password"), game = hosting::StartupValue(startup, "vars.gamePassword");
+    Wipe(startup);
+    if (!admin.empty() && admin.rfind("CHANGE_ME", 0) != 0) {
+        look->rcon = hosting::Query(kRconPort, admin, {{"serverInfo"}, {"vars.gamePassword"}, {"bfvr.sync", "status"}, {"bfvr.sync", "directory"}});
+        if (look->rcon.ok && look->rcon.words.size() == 4) {
+            look->info = hosting::ParseServerInfo(look->rcon.words[0]);
+            look->password = hosting::ComparePassword(look->rcon.words[1], game);
+            for (std::string& word : look->rcon.words[1])
+                Wipe(word);
+            look->sync = hosting::ParseSyncStatus(look->rcon.words[2]);
+            if (look->rcon.words[3].size() >= 2 && look->rcon.words[3][0] == "OK")
+                look->directory = look->rcon.words[3][1];
+        }
+    } else {
+        look->rcon.why = "no admin.password in Startup.txt (server\\vu-server.ps1 setup makes one)";
+    }
+    Wipe(admin);
+    Wipe(game);
+    return look;
+}
+
+void StartHostLook(HWND dialog) {
+    if (app.hostLooking)
+        return;
+    app.hostLooking = true;
+    std::thread([dialog, instance = InstancePath()] {
+        HostLook* look = LookAtHost(instance).release();
+        if (!PostMessageW(dialog, kHostMessage, 0, reinterpret_cast<LPARAM>(look)))
+            delete look;
+    }).detach();
+}
+
+std::string Uptime(long seconds) {
+    if (seconds < 0)
+        return "";
+    if (seconds < 3600)
+        return std::to_string(seconds / 60) + " min";
+    return std::to_string(seconds / 3600) + " h " + std::to_string(seconds % 3600 / 60) + " min";
+}
+
+void ShowHost(HWND dialog, const HostLook& look) {
+    using hosting::Password;
+    app.hostUp = look.rcon.ok;
+    app.hostScripts = !ServerScript(L"host.ps1").empty();
+    const std::string dot = "  \xc2\xb7  ";
+    // State
+    if (!look.setUp)
+        Show(dialog, IDC_H_STATE, L"Not set up on this PC: server\\vu-server.ps1 setup -KeyPath <server.key> (docs/TOGETHER.md)", Tone::kNormal);
+    else if (look.rcon.ok)
+        Show(dialog, IDC_H_STATE, Widen("Running: " + look.info.name + (look.info.uptime >= 0 ? dot + "up " + Uptime(look.info.uptime) : "")), Tone::kGood);
+    else if (look.rcon.listening || look.vu)
+        Show(dialog, IDC_H_STATE, Widen(look.rcon.listening ? "Starting, or not answering: " + look.rcon.why
+                                                             : "Stopped (Venice Unleashed is open: the client, or a server still loading)"),
+             Tone::kNormal);
+    else
+        Show(dialog, IDC_H_STATE, L"Stopped", Tone::kNormal);
+    // Game
+    std::wstring game;
+    if (look.rcon.ok) {
+        game = Widen(hosting::GameLine(look.info, look.sync));
+        if (look.sync.known && !look.sync.version.empty())
+            game += Widen(dot + "bfvr-sync " + look.sync.version);
+    }
+    Show(dialog, IDC_H_GAME, game.empty() ? L"-" : game, Tone::kNormal);
+    // Safety: the live password against Startup.txt's, never shown (vu-server.ps1 status' verdict)
+    std::wstring safe = L"-";
+    Tone safeTone = Tone::kNormal;
+    if (look.rcon.ok) {
+        switch (look.password) {
+        case Password::kAsStartup: safe = L"Passworded, as in Startup.txt" + Widen(dot) + L"unlisted"; safeTone = Tone::kGood; break;
+        case Password::kOther: safe = L"Passworded, but not with Startup.txt's: started from another instance?"; break;
+        case Password::kNone:
+            // (An entry the directory lists open runs without one on purpose: vu-server.ps1 directory refuses join=open with a password set.)
+            if (look.directory.find(" (open), ") != std::string::npos)
+                safe = L"No game password: listed open in the VR directory" + Widen(dot) + L"unlisted";
+            else
+                safe = L"NO GAME PASSWORD: anyone who finds it can join", safeTone = Tone::kBad;
+            break;
+        default: safe = L"The password couldn't be read over RCON"; break;
+        }
+    } else if (look.setUp) {
+        safe = look.key ? L"server.key present" : L"No server.key in the instance (https://veniceunleashed.net/keys, then setup -KeyPath)";
+        safeTone = look.key ? Tone::kNormal : Tone::kBad;
+    }
+    Show(dialog, IDC_H_SAFE, safe, safeTone);
+    // Directory
+    std::wstring dir = L"-";
+    if (look.rcon.ok)
+        dir = look.directory.empty() ? L"bfvr-sync didn't say" : Widen(hosting::DirectoryLine(look.directory));
+    Show(dialog, IDC_H_DIR, dir, Tone::kNormal);
+    // Instance
+    std::wstring inst = look.instance.empty() ? L"Documents not found: set [host] instance= in bf3vr.ini" : look.instance.wstring();
+    if (look.setUp && !look.guid)
+        inst += L"\r\nNo server-guid.txt yet: copy the GUID from the server's window into it (the invite and the heartbeat need it)";
+    if (!app.hostScripts)
+        inst += L"\r\nserver\\host.ps1 not found beside the launcher or in the repository: Start and Stop need the server folder";
+    Show(dialog, IDC_H_INST, inst, Tone::kNormal);
+
+    EnableWindow(GetDlgItem(dialog, IDC_H_START), app.hostScripts && look.setUp && !look.rcon.ok && !look.rcon.listening);
+    EnableWindow(GetDlgItem(dialog, IDC_H_SQUAD), app.hostScripts && look.rcon.ok);
+    EnableWindow(GetDlgItem(dialog, IDC_H_STOP), app.hostScripts && (look.rcon.ok || look.rcon.listening));
+    EnableWindow(GetDlgItem(dialog, IDC_H_INVITE), look.setUp && look.guid);
+    EnableWindow(GetDlgItem(dialog, IDC_H_FOLDER), look.setUp);
+}
+
+// A server script hidden, its output read off the window's thread; its last line comes back as the page's message.
+void RunHidden(HWND dialog, const std::filesystem::path& script, const std::wstring& arguments) {
+    std::thread([dialog, script, arguments] {
+        std::wstring said;
+        SECURITY_ATTRIBUTES inherit{sizeof(inherit), nullptr, TRUE};
+        HANDLE read = nullptr, write = nullptr;
+        if (CreatePipe(&read, &write, &inherit, 0)) {
+            SetHandleInformation(read, HANDLE_FLAG_INHERIT, 0);
+            std::wstring command = L"powershell.exe -NoProfile -ExecutionPolicy Bypass -File \"" + script.wstring() + L"\" " + arguments;
+            STARTUPINFOW start{sizeof(start)};
+            start.dwFlags = STARTF_USESTDHANDLES, start.hStdOutput = write, start.hStdError = write;
+            PROCESS_INFORMATION process{};
+            const BOOL ok = CreateProcessW(nullptr, command.data(), nullptr, nullptr, TRUE, CREATE_NO_WINDOW, nullptr, script.parent_path().c_str(),
+                                           &start, &process);
+            CloseHandle(write);
+            std::string out;
+            if (ok) {
+                char chunk[1024];
+                DWORD got = 0;
+                while (ReadFile(read, chunk, sizeof(chunk), &got, nullptr) && got > 0 && out.size() < 65536)
+                    out.append(chunk, got);
+                WaitForSingleObject(process.hProcess, 30000);
+                CloseHandle(process.hThread);
+                CloseHandle(process.hProcess);
+                while (!out.empty() && (out.back() == '\n' || out.back() == '\r' || out.back() == ' '))
+                    out.pop_back();
+                const size_t line = out.find_last_of('\n');
+                said = Widen(line == std::string::npos ? out : out.substr(line + 1));
+                if (said.empty())
+                    said = L"Done.";
+            } else {
+                said = L"!Windows didn't start PowerShell for " + script.filename().wstring() + L".";
+            }
+            CloseHandle(read);
+        } else {
+            said = L"!No pipe for the script's output.";
+        }
+        auto* message = new std::wstring(said);
+        if (!PostMessageW(dialog, kSaidMessage, 0, reinterpret_cast<LPARAM>(message)))
+            delete message;
+    }).detach();
+}
+
+void StartSession(HWND dialog) {
+    const std::filesystem::path script = ServerScript(L"host.ps1");
+    if (script.empty()) {
+        Fail(dialog, L"server\\host.ps1 isn't beside the launcher or in the repository.");
+        return;
+    }
+    // In its own window that stays open (-NoExit): it says each step, and the directory's own window opens beside it.
+    std::wstring command = L"powershell.exe -NoProfile -ExecutionPolicy Bypass -NoExit -File \"" + script.wstring() + L"\" -Bots " +
+                           std::to_wstring(kSquadBots);
+    STARTUPINFOW start{sizeof(start)};
+    PROCESS_INFORMATION process{};
+    if (!CreateProcessW(nullptr, command.data(), nullptr, nullptr, FALSE, CREATE_NEW_CONSOLE, nullptr, script.parent_path().c_str(), &start, &process)) {
+        Fail(dialog, L"Windows didn't start PowerShell for host.ps1.");
+        return;
+    }
+    CloseHandle(process.hThread);
+    CloseHandle(process.hProcess);
+    Show(dialog, IDC_MESSAGE, L"Starting the session: host.ps1's window says each step. The level loads for a minute or two; STATE turns to Running.",
+         Tone::kGood);
+}
+
+void Squad(HWND dialog) {
+    const std::filesystem::path script = ServerScript(L"vu-server.ps1");
+    if (script.empty())
+        return;
+    RunHidden(dialog, script, L"squad " + std::to_wstring(kSquadBots));
+    Say(dialog, L"Asking fun-bots for the squad against bots...");
+}
+
+void StopServer(HWND dialog) {
+    const std::filesystem::path script = ServerScript(L"vu-server.ps1");
+    if (script.empty())
+        return;
+    if (MessageBoxW(dialog, L"Stop the server on this PC? Everyone on it is dropped.", L"BF3 VR launcher", MB_YESNO | MB_ICONQUESTION) != IDYES)
+        return;
+    RunHidden(dialog, script, L"stop");
+    Say(dialog, L"Stopping the server (asked first, forced after 15 s)...");
+}
+
+void CopyInvite(HWND dialog) {
+    const std::filesystem::path instance = InstancePath();
+    std::string startup = ReadText(instance / L"Admin" / L"Startup.txt");
+    std::string password = hosting::StartupValue(startup, "vars.gamePassword");
+    Wipe(startup);
+    std::string link, why;
+    const bool made = hosting::InviteLink(ReadText(instance / L"server-guid.txt"), password, link, why);
+    Wipe(password);
+    if (!made) {
+        Fail(dialog, Widen("No invite link: " + why + "."));
+        return;
+    }
+    std::wstring wide = Widen(link);
+    Wipe(link);
+    bool copied = false;
+    if (OpenClipboard(dialog)) {
+        EmptyClipboard();
+        if (HGLOBAL memory = GlobalAlloc(GMEM_MOVEABLE, (wide.size() + 1) * sizeof(wchar_t))) {
+            memcpy(GlobalLock(memory), wide.c_str(), (wide.size() + 1) * sizeof(wchar_t));
+            GlobalUnlock(memory);
+            copied = SetClipboardData(CF_UNICODETEXT, memory) != nullptr;
+            if (!copied)
+                GlobalFree(memory);
+        }
+        CloseClipboard();
+    }
+    SecureZeroMemory(wide.data(), wide.size() * sizeof(wchar_t));
+    if (copied)
+        Show(dialog, IDC_MESSAGE, L"Invite link copied (not shown). It holds the server password: paste it to your friend privately, never in a public channel.",
+             Tone::kGood);
+    else
+        Fail(dialog, L"The clipboard couldn't be opened: try again.");
+}
+
 // ---- The Campaign page and the status ----
 
 void Refresh(HWND dialog) {
@@ -696,6 +993,8 @@ void Refresh(HWND dialog) {
             StartFetch(dialog);
         ShowStatus(dialog);
     }
+    if (app.current == kHost && !app.hostLooking && (app.hostAt == 0 || GetTickCount64() - app.hostAt > kHostEvery))
+        StartHostLook(dialog);
 }
 
 void StartCampaign(HWND dialog) {
@@ -742,7 +1041,10 @@ void ShowPage(HWND dialog, Page shown) {
     theme::set_checked(GetDlgItem(dialog, IDC_TAB_CAMPAIGN), shown == kCampaign);
     theme::set_checked(GetDlgItem(dialog, IDC_TAB_TOGETHER), shown == kTogether);
     theme::set_checked(GetDlgItem(dialog, IDC_TAB_SETTINGS), shown == kSettings);
-    SendMessageW(dialog, DM_SETDEFID, shown == kCampaign ? IDC_C_START : shown == kTogether ? IDC_T_JOIN : IDC_S_SAVE, 0);
+    theme::set_checked(GetDlgItem(dialog, IDC_TAB_HOST), shown == kHost);
+    SendMessageW(dialog, DM_SETDEFID, shown == kCampaign ? IDC_C_START : shown == kTogether ? IDC_T_JOIN : shown == kHost ? IDC_H_START : IDC_S_SAVE, 0);
+    if (shown == kHost)
+        StartHostLook(dialog);
     InvalidateRect(dialog, nullptr, TRUE);
 }
 
@@ -766,11 +1068,13 @@ theme::button StyleOf(int control) {
     switch (control) {
     case IDC_TAB_CAMPAIGN:
     case IDC_TAB_TOGETHER:
-    case IDC_TAB_SETTINGS: return theme::button::tab;
+    case IDC_TAB_SETTINGS:
+    case IDC_TAB_HOST: return theme::button::tab;
     case IDC_MINIMIZE: return theme::button::minimize;
     case IDCANCEL: return theme::button::close;
     case IDC_C_START:
-    case IDC_T_JOIN: return theme::button::launch;
+    case IDC_T_JOIN:
+    case IDC_H_START: return theme::button::launch;
     case IDC_T_VRONLY: return theme::button::toggle;
     case IDC_T_ADD:
     case IDC_S_SAVE: return theme::button::primary;
@@ -933,6 +1237,22 @@ INT_PTR CALLBACK DialogProc(HWND dialog, UINT message, WPARAM wparam, LPARAM lpa
         FillList(dialog);
         return TRUE;
     }
+    case kHostMessage: {
+        std::unique_ptr<HostLook> look(reinterpret_cast<HostLook*>(lparam));
+        app.hostLooking = false;
+        app.hostAt = GetTickCount64();
+        ShowHost(dialog, *look);
+        return TRUE;
+    }
+    case kSaidMessage: {
+        std::unique_ptr<std::wstring> said(reinterpret_cast<std::wstring*>(lparam));
+        if (!said->empty() && (*said)[0] == L'!')
+            Fail(dialog, said->substr(1));
+        else
+            Say(dialog, *said);
+        app.hostAt = 0;  // (look again now: the squad or the stop changed what the page shows)
+        return TRUE;
+    }
     case WM_NOTIFY: {
         const auto& note = *reinterpret_cast<const NMHDR*>(lparam);
         if (note.idFrom != IDC_T_LIST)
@@ -1008,6 +1328,12 @@ INT_PTR CALLBACK DialogProc(HWND dialog, UINT message, WPARAM wparam, LPARAM lpa
         case IDC_TAB_CAMPAIGN: ShowPage(dialog, kCampaign); break;
         case IDC_TAB_TOGETHER: ShowPage(dialog, kTogether); StartFetch(dialog); break;
         case IDC_TAB_SETTINGS: ShowPage(dialog, kSettings); break;
+        case IDC_TAB_HOST: ShowPage(dialog, kHost); break;
+        case IDC_H_START: StartSession(dialog); break;
+        case IDC_H_SQUAD: Squad(dialog); break;
+        case IDC_H_STOP: StopServer(dialog); break;
+        case IDC_H_INVITE: CopyInvite(dialog); break;
+        case IDC_H_FOLDER: OpenPath(dialog, InstancePath(), false); break;
         case IDC_MINIMIZE: ShowWindow(dialog, SW_MINIMIZE); break;
         case IDC_C_START: StartCampaign(dialog); break;
         case IDC_C_LOG:
@@ -1074,7 +1400,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     for (int i = 1; arguments && i + 1 < count; ++i) {
         if (_wcsicmp(arguments[i], L"--page") == 0) {
             const wchar_t* p = arguments[++i];
-            page = _wcsicmp(p, L"together") == 0 ? kTogether : _wcsicmp(p, L"settings") == 0 ? kSettings : kCampaign;
+            page = _wcsicmp(p, L"together") == 0 ? kTogether : _wcsicmp(p, L"settings") == 0 ? kSettings : _wcsicmp(p, L"host") == 0 ? kHost : kCampaign;
         } else if (_wcsicmp(arguments[i], L"--shot") == 0) {
             app.shot = arguments[++i];
         }
@@ -1092,7 +1418,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         const HWND dialog = CreateDialogParamW(instance, MAKEINTRESOURCEW(IDD_MAIN), nullptr, DialogProc, page);
         if (dialog) {
             ShowWindow(dialog, SW_SHOWNOACTIVATE);
-            for (int k = 0; k < 200 && (k < 20 || app.fetching); ++k) {  // (half a second, longer while the directory is asked: 5 s at most)
+            for (int k = 0; k < 200 && (k < 20 || app.fetching || app.hostLooking); ++k) {  // (half a second, longer while the directory or
+                                                                                           // the server is asked: 5 s at most)
                 MSG msg;
                 while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
                     TranslateMessage(&msg);

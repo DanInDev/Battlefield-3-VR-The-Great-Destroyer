@@ -734,7 +734,7 @@ target_compile_definitions(injector PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE
 
 # The BF3 VR launcher (docs/LAUNCHER.md, #69): one window for the campaign and together, BF4-VR's launcher's look (src/launcher/theme.cpp, ported
 # as is); the scripts beside it stay the engine behind its buttons. "bf3vr_launcher.exe --page together --shot x.bmp" draws it off-screen.
-add_executable(bf3vr_launcher WIN32 src/launcher/main.cpp src/launcher/theme.cpp src/launcher/invites.cpp src/launcher/launcher.rc
+add_executable(bf3vr_launcher WIN32 src/launcher/main.cpp src/launcher/theme.cpp src/launcher/invites.cpp src/launcher/hosting.cpp src/launcher/launcher.rc
     src/launcher/launcher.manifest)
 target_include_directories(bf3vr_launcher PRIVATE ${CMAKE_SOURCE_DIR}/src)
 target_compile_definitions(bf3vr_launcher PRIVATE NOMINMAX UNICODE _UNICODE)
@@ -799,6 +799,13 @@ add_executable(gunslotstest tools/gunslotstest.cpp)
 # links read and shown without their password, BF3's map and mode names, invites kept with DPAPI (no secret in plain text in the file).
 add_executable(launcherlisttest tools/launcherlisttest.cpp src/launcher/invites.cpp)
 target_compile_definitions(launcherlisttest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
+
+# The launcher's Host page without a window or a game (src/launcher/hosting.h, hosting.cpp; docs/LAUNCHER.md "Hosted here"): Startup.txt read as
+# vu-server.ps1 reads it, RCON packets and the hashed login, serverInfo and bfvr-sync's status line, the password compared and never shown, the
+# invite link's checks, and a whole session against a fake RCON server on loopback (an event acknowledged, a wrong password refused).
+add_executable(launcherhosttest tools/launcherhosttest.cpp src/launcher/hosting.cpp)
+target_include_directories(launcherhosttest PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_compile_definitions(launcherhosttest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
 
 # The server's pose relay by distance (src/relayrules.h, docs/MULTIPLAYER.md "Scaling to 64"): no bots, every pose within 30 m, 10 a second to
 # 100 m, 3 past it; the bandwidth sums for the milestones; the server mod's Lua on the same numbers.

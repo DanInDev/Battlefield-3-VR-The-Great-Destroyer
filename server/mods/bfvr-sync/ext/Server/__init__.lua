@@ -7,6 +7,8 @@
 --   bfvr.sync fake <sweep|reach|up|side|look|down|leanleft|leanright|off>   every client makes up its own pose (tests with nobody in a headset)
 --   bfvr.sync set <key> <value>          a client setting for everyone: apply, send, head, left, right, lean, check on/off
 --   bfvr.sync stats                      poses seen, passed on, refused, clamped
+--   bfvr.sync status                     humans, bots, VR players, the mod's version, the heartbeat on or off: one line for the
+--                                        launcher's Host page (src/launcher/hosting.h); no names, no token
 --   bfvr.sync directory <url> <guid> <token> <open|invite> [name] | off   the VR directory's heartbeat (docs/MULTIPLAYER.md)
 --   bfvr.sync ammo [on|off|pouch on|off|<name> [out|in|reload]]  the reload by hand done by the server (issue #10): its state, the
 --                                        VR players' pouch, a player's gun, a test
@@ -557,7 +559,7 @@ end
 -- The VR directory (docs/MULTIPLAYER.md, server/vr-directory.ps1): while set, a heartbeat every 30 s says the server is up: its GUID,
 -- name, map, mode, players, VR players, the mod's version, open or by invite. No password, no address. Set over RCON by
 -- server/vu-server.ps1 directory from a file in the instance's Admin folder; the host's token is never answered back.
-local MOD_VERSION = '0.2.1' -- in step with mod.json
+local MOD_VERSION = '0.2.2' -- in step with mod.json (0.2.2: bfvr.sync status for the launcher's Host page)
 local directory = { url = nil, guid = nil, token = nil, join = 'invite', name = '', due = 0, sent = 0, ok = 0, last = 'off' }
 
 local function urlWord(text)
@@ -576,11 +578,8 @@ local function vrCount()
 	return n
 end
 
-local function heartbeat()
-	local okLevel, level = pcall(function() return SharedUtils:GetLevelName() end)
-	local okMode, mode = pcall(function() return SharedUtils:GetCurrentGameMode() end)
-	local map = okLevel and level and string.match(level, '([^/]+)$') or ''
-	-- (Humans and bots apart: fun-bots' bots are players with no connection, onlineId 0. The launcher's list says "1 player, 11 bots", not 12.)
+-- Humans and bots apart: fun-bots' bots are players with no connection, onlineId 0. The launcher's list says "1 player, 11 bots", not 12.
+local function headcount()
 	local humans, bots = 0, 0
 	for _, p in pairs(PlayerManager:GetPlayers()) do
 		if p.onlineId == 0 then
@@ -589,6 +588,14 @@ local function heartbeat()
 			humans = humans + 1
 		end
 	end
+	return humans, bots
+end
+
+local function heartbeat()
+	local okLevel, level = pcall(function() return SharedUtils:GetLevelName() end)
+	local okMode, mode = pcall(function() return SharedUtils:GetCurrentGameMode() end)
+	local map = okLevel and level and string.match(level, '([^/]+)$') or ''
+	local humans, bots = headcount()
 	local okMax, most = pcall(function() return RCON:SendCommand('vars.maxPlayers')[2] end)
 	local url = string.format('%s/heartbeat?guid=%s&token=%s&name=%s&map=%s&mode=%s&players=%d&bots=%d&max=%s&vr=%d&version=%s&join=%s',
 		directory.url, directory.guid, directory.token, urlWord(directory.name), urlWord(map), urlWord(okMode and mode or ''), humans, bots,
@@ -628,6 +635,11 @@ RCON:RegisterCommand('bfvr.sync', RemoteCommandFlag.RequiresLogin, function(comm
 			table.insert(out, string.format('%s (%d ms ago): %s', name, now - r.at, r.text))
 		end
 		return out
+	elseif what == 'status' then
+		-- (the launcher's Host page reads this one line, src/launcher/hosting.h ParseSyncStatus: keep its keys)
+		local humans, bots = headcount()
+		return { 'OK', string.format('humans=%d bots=%d vr=%d version=%s directory=%s', humans, bots, vrCount(), MOD_VERSION,
+			directory.url ~= nil and 'on' or 'off') }
 	elseif what == 'stats' then
 		local k = stats.kinds
 		return { 'OK', string.format('seen=%d passed=%d refused=%d clamped=%d mirror=%s round=%s (overs %d, starts %d); clamped by kind ' ..
@@ -748,7 +760,7 @@ RCON:RegisterCommand('bfvr.sync', RemoteCommandFlag.RequiresLogin, function(comm
 		NetEvents:Broadcast('bfvr:sync:config', key, value)
 		return { 'OK', string.format('sent %s %s', key, value) }
 	end
-	return { 'InvalidArguments', 'bfvr.sync report|stats|stand|mirror|fake|set|ammo|round|hurt|directory|relay' }
+	return { 'InvalidArguments', 'bfvr.sync report|stats|status|stand|mirror|fake|set|ammo|round|hurt|directory|relay' }
 end)
 
 -- The stand-in keeps the facing it was spawned with (its input's yaw did not turn it, 2026-12-01).
