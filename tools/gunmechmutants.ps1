@@ -1,5 +1,5 @@
 # gunmechtest against broken rules (#81): each mutant is src\gunmech.h with one rule changed, built with tools\gunmechtest.cpp into build\mutants\,
-# and must FAIL the test. A mutant that passes means a rule the test doesn't hold. Not part of the gate (it builds 16 programs); run it after
+# and must FAIL the test. A mutant that passes means a rule the test doesn't hold. Not part of the gate (it builds 32 programs); run it after
 # changing gunmech.h or its test:  powershell -File tools\gunmechmutants.ps1
 # The first four mutants are the independent verifier's of 2026-12-06 (they passed the first version of the test).
 
@@ -37,6 +37,45 @@ $mutants = [ordered]@{
             return Event::kNone;', 'if (false)
             return Event::kNone;')
     'chamber shown on a locked bolt'          = @('&& fraction < kFullStroke && !s_.boltLocked)', '&& fraction < kFullStroke)')
+    # #84's (port, single action, the third review's edges); the four after this line are its review's (V1, V3, V4, the double feed).
+    'the port shell kept by the handle'       = @('s_.portShell = false, s_.chamber = Chamber::kLive;  // the shell in the port', 's_.chamber = Chamber::kLive;  // the shell in the port')
+    'the port shell kept by the release'      = @('            s_.portShell = false, s_.chamber = Chamber::kLive;
+            return Event::kChambered;
+        }
+        if (Feeds()) {
+            --s_.magRounds;
+            s_.chamber = Chamber::kLive;
+            return Event::kChambered;
+        }
+        return Event::kRodeHomeEmpty;', '            s_.chamber = Chamber::kLive;
+            return Event::kChambered;
+        }
+        if (Feeds()) {
+            --s_.magRounds;
+            s_.chamber = Chamber::kLive;
+            return Event::kChambered;
+        }
+        return Event::kRodeHomeEmpty;')
+    'a second shell into the port'            = @('|| s_.portShell || s_.chamber != Chamber::kEmpty', '|| s_.chamber != Chamber::kEmpty')
+    'a port load over a fed tube'             = @('|| s_.chamber != Chamber::kEmpty || s_.magRounds > 0)', '|| s_.chamber != Chamber::kEmpty)')
+    'the port open with the action shut'      = @('const bool open = s_.boltLocked || (s_.extracted && s_.handle >= kFullStroke);', 'const bool open = true;')
+    'the port open half way'                  = @('const bool open = s_.boltLocked || (s_.extracted && s_.handle >= kFullStroke);', 'const bool open = s_.boltLocked || s_.handle > 0;')
+    'the port shell ignored by the handle'    = @('        s_.boltLocked = false;
+        if (s_.portShell) {', '        s_.boltLocked = false;
+        if (false) {')
+    'the port on any gun'                     = @('if (!s_.holding || t_.feed != Feed::kTube || s_.portShell', 'if (!s_.holding || s_.portShell')
+    'single action turns again'               = @('            if (s_.hammerBack)
+                s_.hammerBack = false;', '            if (false)
+                s_.hammerBack = false;')
+    'the cylinder opens with the hammer back' = @('|| s_.cylinderOpen || s_.hammerBack)
+            return Event::kNone;  // (the hammer back', '|| s_.cylinderOpen)
+            return Event::kNone;  // (the hammer back')
+    'a hammer spur on every revolver'         = @('|| !t_.hammerSpur ||', '||')
+    'the cover always needs the bolt back'    = @('if (o_.coverNeedsBoltBack && t_.openBolt && !s_.cocked)', 'if (t_.openBolt && !s_.cocked)')
+    'a belt feeds with the cover open'        = @('return t_.feed != Feed::kBelt || (!s_.coverOpen && s_.beltLaid);', 'return t_.feed != Feed::kBelt || s_.beltLaid;')
+    'the check stroke at 0.1'                 = @('kCheckStroke = 0.2;', 'kCheckStroke = 0.1;')
+    'the full stroke at 1.0'                  = @('kFullStroke = 0.9;', 'kFullStroke = 1.0;')
+    'a paddle on any gun'                     = @('return t_.release == Release::kPaddle && Magazined()', 'return Magazined()')
     'chamber shown at the full stroke'        = @('&& fraction < kFullStroke && !s_.boltLocked)', '&& !s_.boltLocked)')
 }
 

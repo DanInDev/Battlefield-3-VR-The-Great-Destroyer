@@ -57,6 +57,7 @@ struct Traits {
     int capacity = 30;      // the magazine's, the tube's, the belt box's, the cylinder's
     bool dropFree = true;   // a released magazine falls out by its weight (an AK's and the F2000's don't)
     bool boltCatch = true;  // a hold-open gun has a catch to press; false: only the handle sends it home (SVD, M14, SKS)
+    bool hammerSpur = true; // a revolver's hammer can be thumbed back (single action); false: double action only (the DAO-12)
 };
 
 struct Options {
@@ -103,6 +104,8 @@ enum class Event {
     kCylinderOpened,
     kCylinderClosed,
     kCylinderEmptied,
+    kShellInPort,        // a shell dropped into the open action through the ejection port: chambered when the action closes (#84)
+    kHammerBack,         // a revolver's hammer thumbed back, the next chamber turned under it (single action, #84)
 };
 
 enum class Chamber { kEmpty, kLive, kSpent };
@@ -128,6 +131,8 @@ struct State {
     bool cylinderOpen = false;
     std::vector<Chamber> cylinder;  // a revolver's chambers, and the one under the hammer
     int under = 0;
+    bool portShell = false;    // a shell lies in the open action (dropped through the port), chambered when it closes
+    bool hammerBack = false;   // a revolver's hammer thumbed back: the trigger drops it without turning the cylinder
 };
 
 class Gun {
@@ -157,7 +162,10 @@ public:
             // Every pull turns the next chamber under the hammer and drops it: a live round fires, a spent case or an empty chamber clicks.
             if (s_.cylinderOpen || s_.cylinder.empty())
                 return Event::kNone;
-            s_.under = (s_.under + 1) % static_cast<int>(s_.cylinder.size());
+            if (s_.hammerBack)
+                s_.hammerBack = false;  // single action: the chamber was turned under the hammer as it was thumbed back
+            else
+                s_.under = (s_.under + 1) % static_cast<int>(s_.cylinder.size());
             Chamber& c = s_.cylinder[static_cast<size_t>(s_.under)];
             if (c != Chamber::kLive)
                 return Event::kDryClick;
@@ -317,6 +325,32 @@ public:
         return Event::kMagazineIn;
     }
 
+    // A shell in the hand dropped through the ejection port into the open action of a tube shotgun (the 870's fore-end held back at its full
+    // stroke, the M1014's bolt locked back on an empty tube), the chamber empty: it lies on the lifter and is chambered when the action closes.
+    // Not with shells in the tube: the open action has let one onto the carrier, and a second through the port would jam it (a double feed);
+    // the shell stays in the hand. Not with one already lying there. A shell in the port isn't in Rounds() until it is chambered.
+    Event PortLoad() {
+        if (!s_.holding || t_.feed != Feed::kTube || s_.portShell || s_.chamber != Chamber::kEmpty || s_.magRounds > 0)
+            return Event::kNone;
+        const bool open = s_.boltLocked || (s_.extracted && s_.handle >= kFullStroke);
+        if (!open)
+            return Event::kNone;
+        s_.portShell = true;
+        if (--s_.heldRounds <= 0)
+            s_.holding = false, s_.heldRounds = 0;
+        return Event::kShellInPort;
+    }
+
+    // A revolver's hammer thumbed back (single action): the next chamber turns under it. Not with the cylinder open or without a spur.
+    Event ThumbHammer() {
+        if (t_.feed != Feed::kCylinder || t_.cycle != Cycle::kDoubleAction || !t_.hammerSpur || s_.cylinderOpen || s_.hammerBack ||
+            s_.cylinder.empty())
+            return Event::kNone;
+        s_.under = (s_.under + 1) % static_cast<int>(s_.cylinder.size());
+        s_.hammerBack = true;
+        return Event::kHammerBack;
+    }
+
     // ---- The bolt ----
     // The bolt catch's own spot (the AR's left side, the G36's trigger guard): a locked bolt goes home and feeds, or rides home on an empty
     // magazine. Nothing on a gun without a hold-open, without a catch (the SVD: the handle), or with the bolt forward.
@@ -378,6 +412,10 @@ public:
         if (t_.openBolt)
             return Event::kBoltCocked;
         s_.boltLocked = false;
+        if (s_.portShell) {
+            s_.portShell = false, s_.chamber = Chamber::kLive;  // the shell in the port, not one off the tube
+            return Event::kChambered;
+        }
         if (Feeds()) {
             --s_.magRounds;
             s_.chamber = Chamber::kLive;
@@ -427,8 +465,8 @@ public:
         return Event::kBeltLaid;
     }
     Event OpenCylinder() {
-        if (t_.feed != Feed::kCylinder || s_.cylinderOpen)
-            return Event::kNone;
+        if (t_.feed != Feed::kCylinder || s_.cylinderOpen || s_.hammerBack)
+            return Event::kNone;  // (the hammer back locks the cylinder in the frame)
         s_.cylinderOpen = true;
         return Event::kCylinderOpened;
     }
@@ -468,6 +506,10 @@ private:
     Event SendHome() {
         s_.boltLocked = false;
         s_.cocked = true;
+        if (s_.portShell) {
+            s_.portShell = false, s_.chamber = Chamber::kLive;
+            return Event::kChambered;
+        }
         if (Feeds()) {
             --s_.magRounds;
             s_.chamber = Chamber::kLive;

@@ -117,9 +117,10 @@ int main() {
         ok = ok && svd->traits.holdOpen && svd->byHandle && svd->handle == Handle::kOpRod;
         ok = ok && m1014->traits.feed == Feed::kTube && m1014->traits.holdOpen && m1014->catchSpot == Catch::kUnderPort;
         ok = ok && rex->traits.feed == Feed::kCylinder && rex->traits.cycle == Cycle::kDoubleAction;
+        ok = ok && !TraitsOf(*Find("DAO-12")).hammerSpur && TraitsOf(*rex).hammerSpur;  // the DAO-12 double action only (#84)
         Check(ok, "f3",
               "M416 AR controls; AK-74M rock-in, no hold-open, moving handle; F2000 not drop-free; P90 pulled; M249 open bolt; RPK closed bolt; "
-              "SVD held open, home by the handle; M1014 catch under the port; MP412 double action");
+              "SVD held open, home by the handle; M1014 catch under the port; MP412 double action with a spur, DAO-12 without");
     }
     // f4
     {
