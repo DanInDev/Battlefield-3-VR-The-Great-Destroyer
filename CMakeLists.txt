@@ -816,6 +816,10 @@ add_executable(gunmechtest tools/gunmechtest.cpp)
 # Claymore faced), the clacker's bail and firm squeeze, the defibrillator charged and pressed apart on the chest, the repair tool's heat, bags.
 add_executable(gadgetrulestest tools/gadgetrulestest.cpp)
 
+# Fire selectors as the real ones (src/firecontrol.h; #85, #72): every gun's selector kind and real order, the game's modes and default, the
+# lever stepped and stopping at its ends, the AUG's two-stage trigger, the shots per pull, safe only as an option.
+add_executable(firecontroltest tools/firecontroltest.cpp)
+
 # The launcher's Settings page without a window (src/launcher/settingsfile.h; docs/LAUNCHER.md "Settings"): bf3vr.ini read as Windows reads it and
 # edited in place (one line changed, every comment kept, a missing key or section added), the player's input checked against each setting's range,
 # the steps, the shown values, and the catalog against src/config.cpp's reads and the shipped release/settings/bf3vr.ini.
