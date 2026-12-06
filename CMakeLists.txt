@@ -822,6 +822,10 @@ target_compile_definitions(launcherhosttest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX
 # knock-out, magazines keeping their rounds, the open-bolt belt-fed, turn bolt and straight pull, the pump's stroke, the double-action cylinder.
 add_executable(gunmechtest tools/gunmechtest.cpp)
 
+# Every multiplayer gun's traits in one table (src/gunfacts.h; #82), from the class issues #73-#77 and #79: all 69, the families agreeing (belt-feds
+# open bolt, rock-in not drop-free, every hold-open gun with a catch or a handle that releases it), spot checks, each gun fired dry through gunmech.
+add_executable(gunfactstest tools/gunfactstest.cpp)
+
 # Gadgets used by hand (src/gadgetrules.h; #86, #80): placeables set where the hand lets go (C4 on anything, the rest on flat ground, the
 # Claymore faced), the clacker's bail and firm squeeze, the defibrillator charged and pressed apart on the chest, the repair tool's heat, bags.
 add_executable(gadgetrulestest tools/gadgetrulestest.cpp)
