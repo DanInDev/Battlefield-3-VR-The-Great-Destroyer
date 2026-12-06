@@ -201,6 +201,7 @@ inline const std::vector<Gun>& All() {
 inline gunmech::Traits TraitsOf(const Gun& g) {
     gunmech::Traits t = g.traits;
     t.boltCatch = !g.byHandle;
+    t.hammerSpur = g.handle != Handle::kDrumKey;  // the DAO-12: double action only (#84)
     return t;
 }
 

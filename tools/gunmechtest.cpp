@@ -31,6 +31,12 @@
 //   g15 the second review's holes: an AR's latched magazine doesn't come to a thumb; no shot out of battery; a turn bolt doesn't turn down drawn
 //       back; no belt laid under a shut cover; B on an unlatched F2000 magazine does nothing; no handle on a revolver; no "chamber shown" on a
 //       locked bolt or at the full stroke
+//   g16 a shell through the open port (#84): the 870 with its fore-end back, the M1014 locked back; chambered as the action closes, the tube
+//       untouched; not with the action shut or half open, nor on a magazine gun
+//   g17 single action (#84): the hammer thumbed back turns the next chamber, the trigger then fires it without turning; the cylinder won't open
+//       with the hammer back; no thumbing an open cylinder or a gun without a spur (DAO-12)
+//   g18 the third review's edges (#84): coverNeedsBoltBack off; an M249 fired with its cover open; the strokes from both sides (0.15, 0.95); a
+//       paddle pressed on a button gun
 // The exit code is the failures.
 
 #include <algorithm>
@@ -62,6 +68,7 @@ Traits M40() { return {Feed::kBox, Release::kPaddle, false, false, Cycle::kBolt,
 Traits StraightPull() { return {Feed::kBox, Release::kButton, false, false, Cycle::kStraightPull, 5, true, true}; }
 Traits Pump() { return {Feed::kTube, Release::kLever, false, false, Cycle::kPump, 7, true, true}; }
 Traits Magnum() { return {Feed::kCylinder, Release::kLever, false, false, Cycle::kDoubleAction, 6, true, true}; }
+Traits Dao() { return {Feed::kCylinder, Release::kLever, false, false, Cycle::kDoubleAction, 12, true, true, false}; }  // no hammer spur
 
 // Fires until the gun stops shooting; returns the shots.
 int FireDry(Gun& g) {
@@ -470,6 +477,99 @@ int main() {
               "an AR's latched magazine doesn't come to a thumb; no shot out of battery (handle back), one once home; a turn bolt doesn't turn down drawn "
               "back; no belt laid under a shut cover; B again on an unlatched F2000 magazine: nothing; a revolver has no handle; the chamber isn't "
               "'shown' on a locked bolt nor at the full stroke");
+    }
+    // g16 a shell through the open port (#84)
+    {
+        Gun p(Pump());
+        p.state().magRounds = 0, p.state().loose = 2;
+        p.Trigger();  // the chambered shell fired: the action is free
+        const Event noShell = (p.PullHandle(1.0), p.PortLoad());  // nothing in the hand
+        p.TakeFromPouch();
+        const Event inPort = p.PortLoad();
+        const Event home = p.LetGoHandle();
+        const bool fromPort = inPort == Event::kShellInPort && home == Event::kChambered && p.state().magRounds == 0 && p.Rounds() == 1 &&
+                              !p.state().holding && p.Trigger() == Event::kShot;
+        Gun shut(Pump());
+        shut.state().magRounds = 0, shut.state().loose = 2;
+        shut.Trigger(), shut.PullHandle(1.0), shut.LetGoHandle();  // the case out, home on an empty tube: an empty chamber, the action shut
+        shut.TakeFromPouch();
+        const Event closed = shut.PortLoad();  // the action closed
+        shut.PressActionRelease(), shut.PullHandle(0.5);  // (cocked: the release first)
+        const Event halfOpen = shut.PortLoad();  // short of the full stroke: the port isn't open
+        Gun tubeFull(Pump());
+        tubeFull.state().magRounds = 3, tubeFull.state().loose = 1;
+        tubeFull.Trigger(), tubeFull.PullHandle(1.0), tubeFull.TakeFromPouch(), tubeFull.PortLoad(), tubeFull.LetGoHandle();
+        const bool tubeKept = tubeFull.state().magRounds == 3 && tubeFull.Rounds() == 4;  // the port's shell chambered, the tube untouched
+        const Traits m1014t{Feed::kTube, Release::kLever, true, false, Cycle::kNone, 7, true, true};
+        Gun m(m1014t);
+        m.state().magRounds = 0, m.state().loose = 1;
+        const Event lastShot = m.Trigger();
+        m.TakeFromPouch();
+        const Event mPort = m.PortLoad();
+        const Event released = m.PressCatch();
+        const bool m1014 = lastShot == Event::kShotLocked && mPort == Event::kShellInPort && released == Event::kChambered &&
+                            m.Trigger() == Event::kShotLocked;  // fired, and locked back again on the empty tube
+        Gun rifle(Ar());
+        for (int i = 0; i < 40; ++i)
+            rifle.Trigger();
+        rifle.state().pouch = {30};
+        rifle.TakeFromPouch();
+        const Event notTube = rifle.PortLoad();
+        Check(noShell == Event::kNone && fromPort && closed == Event::kNone && halfOpen == Event::kNone && tubeKept &&
+                  m1014 && notTube == Event::kNone,
+              "g16",
+              "870 fore-end back: a shell through the port chambers as it goes home (tube still 0, then 3 kept); not with the action shut or half open"
+              "; M1014 locked back: port, bolt release, shot (locked back again); not on a magazine gun");
+    }
+    // g17 single action (#84)
+    {
+        Gun r(Magnum());
+        const int u0 = r.state().under;
+        const Event back = r.ThumbHammer();
+        const bool turned = r.state().under == (u0 + 1) % 6;
+        const Event again = r.ThumbHammer();
+        const Event noOpen = r.OpenCylinder();
+        const Event sa = r.Trigger();
+        const bool notTurnedAgain = r.state().under == (u0 + 1) % 6 && r.state().cylinder[static_cast<size_t>((u0 + 1) % 6)] == Chamber::kSpent;
+        const Event da = r.Trigger();
+        const bool daTurns = r.state().under == (u0 + 2) % 6;
+        const Event opens = r.OpenCylinder();
+        const Event openNoThumb = r.ThumbHammer();
+        Gun dao(Dao());
+        const Event noSpur = dao.ThumbHammer();
+        Check(back == Event::kHammerBack && turned && again == Event::kNone && noOpen == Event::kNone && sa == Event::kShot && notTurnedAgain &&
+                  da == Event::kShot && daTurns && opens == Event::kCylinderOpened && openNoThumb == Event::kNone && noSpur == Event::kNone,
+              "g17",
+              "revolver: the hammer thumbed back turns the next chamber; the cylinder won't open then; the trigger fires it without turning again; "
+              "double action turns; no thumbing with the cylinder open; no spur (DAO-12), no single action");
+    }
+    // g18 the third review's edges (#84)
+    {
+        Options off;
+        off.coverNeedsBoltBack = false;
+        Gun coverOff(M249(), off);
+        coverOff.state().cocked = false;
+        const Event opened = coverOff.OpenCover();
+        Gun coverOn(M249());
+        coverOn.state().cocked = false;
+        const Event blocked = coverOn.OpenCover();
+        Gun openFire(M249());
+        openFire.state().cocked = true, openFire.state().coverOpen = true;
+        const int before = openFire.state().magRounds;
+        const Event slam = openFire.Trigger();
+        const bool coverFire = slam == Event::kRodeHomeEmpty && openFire.state().magRounds == before;
+        Gun shortPull(Ar());
+        const Event shortOf = shortPull.PullHandle(0.15);  // (numbers, not the constants: they pin kCheckStroke and kFullStroke)
+        shortPull.LetGoHandle();
+        Gun nearFull(Ar());
+        const Event ejected = nearFull.PullHandle(0.95);
+        Gun button(Ar());
+        const bool noPaddle = button.PressPaddle() == Event::kNone && button.state().magIn && button.state().latched;
+        Check(opened == Event::kCoverOpened && blocked == Event::kCoverBlocked && coverFire && shortOf == Event::kNone &&
+                  ejected == Event::kRoundEjected && noPaddle,
+              "g18",
+              "coverNeedsBoltBack off: the cover opens with the bolt home (on: blocked); an M249 fired with its cover open slams home empty; 0.15 shows "
+              "nothing, 0.95 is a full stroke; a paddle pressed on a button gun: nothing");
     }
     std::printf("%s (%d failed)\n", g_failures ? "FAILED" : "ALL PASS", g_failures);
     return g_failures;
