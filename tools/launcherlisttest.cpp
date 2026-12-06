@@ -6,10 +6,14 @@
 //   l5 BF3's levels and modes by their names; a level not known as given; the list's line
 //   l6 invites kept with DPAPI: saved and read back; the file holds no password, GUID or name in plain text; a GUID put again replaces
 //   l7 a broken or foreign file refused, nothing half-read
+//   l8 the browser's table: the directory's servers marked when invited, then the invites it doesn't list; each cell
+//   l9 sorted by a column: numbers as numbers, either way, the not-seen invites last
+//   l10 the search (every word, any case) and the VR players filter
 // The exit code is the failures.
 
 #include <windows.h>
 
+#include <algorithm>
 #include <cstdio>
 #include <fstream>
 #include <iterator>
@@ -113,6 +117,28 @@ int main() {
     std::vector<invites::Invite> missing = {{"left over", a}};
     const bool noFile = invites::Load(path + L".none", missing);
     Check(!junkRead && junk.empty() && !jw.empty() && noFile && missing.empty(), "l7", "a foreign file: " + jw + "; no file: an empty list");
+
+    // The browser's table: the two servers above, one invited, plus an invite the directory doesn't list.
+    const std::vector<Known> known = {{"0123456789abcdef0123456789abcdef", "Dan's squad"}, {"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "Down tonight"}};
+    std::vector<Entry> table = Merge(list, known);
+    Check(table.size() == 3 && table[0].listed && table[0].invited && table[1].listed && !table[1].invited && !table[2].listed && table[2].invited &&
+              Cell(table[0], Column::kPlayers) == "3/12" && Cell(table[0], Column::kAccess) == "Invite kept" && Cell(table[1], Column::kAccess) == "Open" &&
+              Cell(table[2], Column::kAccess) == "Invited, not seen" && Cell(table[2], Column::kMap) == "-" && Cell(table[2], Column::kName) == "Down tonight",
+          "l8", "merged: " + Cell(table[0], Column::kName) + " (" + Cell(table[0], Column::kAccess) + "), " + Cell(table[1], Column::kName) + " (" +
+                    Cell(table[1], Column::kAccess) + "), " + Cell(table[2], Column::kName) + " (" + Cell(table[2], Column::kAccess) + ")");
+
+    std::vector<Entry> byVr = table, byName = table, byPlayersDown = table;
+    std::sort(byVr.begin(), byVr.end(), [](const Entry& x, const Entry& y) { return Less(x, y, Column::kVr); });
+    std::sort(byName.begin(), byName.end(), [](const Entry& x, const Entry& y) { return Less(x, y, Column::kName); });
+    std::sort(byPlayersDown.begin(), byPlayersDown.end(), [](const Entry& x, const Entry& y) { return Less(x, y, Column::kPlayers, true); });
+    Check(byVr[0].server.vr == 1 && byVr[1].server.vr == 2 && !byVr[2].listed && byName[0].server.name == "BF3 VR Squad" && !byName[2].listed &&
+              byPlayersDown[0].server.players == 3 && !byPlayersDown[2].listed,
+          "l9", "sorted by VR up, by name, by players down: numbers as numbers, the not-seen invite last every time");
+
+    Check(Matches(table[0], "metro", false) && Matches(table[0], "SQUAD team", false) && !Matches(table[0], "wake", false) &&
+              Matches(table[1], "wake conquest", false) && Matches(table[1], "XP1_004", false) && Matches(table[0], "", true) &&
+              !Matches(table[2], "", true) && Matches(table[2], "down", false),
+          "l10", "search: every word in the name, map or mode, any case, the level's own name too; VR only: listed with VR players");
 
     DeleteFileW(path.c_str());
     RemoveDirectoryW(path.substr(0, path.find_last_of(L'\\')).c_str());

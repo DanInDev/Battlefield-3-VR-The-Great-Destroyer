@@ -302,4 +302,121 @@ inline std::string Line(const Server& s) {
     return line;
 }
 
+// ---- The browser's table (the launcher's Together page) ----
+
+// A server the player knows by an invite: its GUID and the name it was kept under.
+struct Known {
+    std::string guid, name;
+};
+
+// One row: a server the directory lists (listed), perhaps invited too, or an invite the directory doesn't list now.
+struct Entry {
+    Server server;           // the directory's, or for an invite alone its GUID and kept name
+    bool listed = false;     // in the directory's answer now
+    bool invited = false;    // an invite of the player's is kept for it
+};
+
+// The directory's servers in its order, each marked when invited; then the invites it doesn't list.
+inline std::vector<Entry> Merge(const std::vector<Server>& servers, const std::vector<Known>& known) {
+    std::vector<Entry> out;
+    std::vector<bool> used(known.size(), false);
+    for (const Server& s : servers) {
+        Entry e;
+        e.server = s, e.listed = true;
+        for (size_t k = 0; k < known.size(); ++k)
+            if (known[k].guid == s.guid)
+                e.invited = true, used[k] = true;
+        out.push_back(e);
+    }
+    for (size_t k = 0; k < known.size(); ++k) {
+        if (used[k])
+            continue;
+        Entry e;
+        e.server.guid = known[k].guid, e.server.name = known[k].name, e.server.join = "invite";
+        e.invited = true;
+        out.push_back(e);
+    }
+    return out;
+}
+
+enum class Column { kName, kMap, kMode, kPlayers, kVr, kBots, kAccess, kVersion, kCount };
+
+inline const char* ColumnName(Column c) {
+    switch (c) {
+    case Column::kName: return "Server";
+    case Column::kMap: return "Map";
+    case Column::kMode: return "Mode";
+    case Column::kPlayers: return "Players";
+    case Column::kVr: return "VR";
+    case Column::kBots: return "Bots";
+    case Column::kAccess: return "Access";
+    case Column::kVersion: return "Version";
+    default: return "";
+    }
+}
+
+// What the table shows in a cell. An invite the directory doesn't list has only its name and access ("not seen": it may be down).
+inline std::string Cell(const Entry& e, Column c) {
+    const Server& s = e.server;
+    if (!e.listed && c != Column::kName && c != Column::kAccess)
+        return "-";
+    switch (c) {
+    case Column::kName: return s.name.empty() ? s.guid.substr(0, 8) : s.name;
+    case Column::kMap: return s.map.empty() ? "?" : MapName(s.map);
+    case Column::kMode: return s.mode.empty() ? "?" : ModeName(s.mode);
+    case Column::kPlayers: return std::to_string(s.players) + (s.max > 0 ? "/" + std::to_string(s.max) : "");
+    case Column::kVr: return std::to_string(s.vr);
+    case Column::kBots: return std::to_string(s.bots);
+    case Column::kAccess: return !e.listed ? "Invited, not seen" : s.join == "open" ? "Open" : e.invited ? "Invite kept" : "Invite only";
+    case Column::kVersion: return s.version.empty() ? "?" : s.version;
+    default: return "";
+    }
+}
+
+inline std::string Lower(std::string_view s) {
+    std::string out(s);
+    for (char& ch : out)
+        ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+    return out;
+}
+
+// Before b in the table sorted by c (down: the other way): numbers as numbers, words without case; listed before not seen whatever the sort,
+// ties by name, then GUID (a stable order between refreshes).
+inline bool Less(const Entry& a, const Entry& b, Column c, bool down = false) {
+    if (a.listed != b.listed)
+        return a.listed;
+    int order = 0;
+    const auto number = [](int x, int y) { return x < y ? -1 : x > y ? 1 : 0; };
+    switch (c) {
+    case Column::kPlayers: order = number(a.server.players, b.server.players); break;
+    case Column::kVr: order = number(a.server.vr, b.server.vr); break;
+    case Column::kBots: order = number(a.server.bots, b.server.bots); break;
+    default: {
+        const std::string x = Lower(Cell(a, c)), y = Lower(Cell(b, c));
+        order = x < y ? -1 : x > y ? 1 : 0;
+        break;
+    }
+    }
+    if (order != 0)
+        return down ? order > 0 : order < 0;
+    const std::string x = Lower(Cell(a, Column::kName)), y = Lower(Cell(b, Column::kName));
+    return x != y ? x < y : a.server.guid < b.server.guid;
+}
+
+// Shown under the search (every word in the name, map or mode, any case) and the VR filter (VR players now).
+inline bool Matches(const Entry& e, std::string_view search, bool vrOnly) {
+    if (vrOnly && (!e.listed || e.server.vr <= 0))
+        return false;
+    const std::string hay = Lower(Cell(e, Column::kName) + " " + Cell(e, Column::kMap) + " " + Cell(e, Column::kMode) + " " + e.server.map);
+    const std::string words = Lower(search);
+    for (size_t at = 0; at < words.size();) {
+        const size_t end = words.find(' ', at);
+        const std::string word = words.substr(at, end == std::string::npos ? std::string::npos : end - at);
+        if (!word.empty() && hay.find(word) == std::string::npos)
+            return false;
+        at = end == std::string::npos ? words.size() : end + 1;
+    }
+    return true;
+}
+
 }  // namespace serverlist
