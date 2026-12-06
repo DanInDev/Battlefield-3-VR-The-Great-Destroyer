@@ -23,6 +23,8 @@ namespace magposes {
 #include "magposes/m249.h"
 // The Saiga 12K's box magazine, a mesh of its own (its socket's), from its own reload's hand on it while still seated (tools/magfit.cpp grip ... seated).
 #include "magposes/saiga12k.h"
+// The M1911's magazine, its lower half in the fist and the thumb along its back (a raked well: handmag turns it onto the well's frame).
+#include "magposes/m1911.h"
 // The hand on a side lever that hardly stands off the gun, as the game's own reload has it (the user, 2026-11-05: "exactly positioned with the lever... next to the lever on the right side of the gun"), the fingers closed on the lever.
 #include "magposes/aek971_lever.h"
 #include "magposes/ak74_lever.h"

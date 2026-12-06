@@ -11,6 +11,8 @@
 //   7  the game's palms at rest on it in its recording, within 2 mm of the row's, all through it
 //   9  its sounds and the other pistols': gamesounds.cpp cuts mag_out, mag_in and bolt for the M1911, the G18, the MP443 and the M9 from their
 //      own long reloads; a pistol's slide pull plays nothing of the rifles' (magsound::Pistol, hands.cpp PlayGunsOwn)
+//   10 the hand fitted round its magazine (magposes/m1911.h) wired into kMag and placed through the raked well where magfit had it on the frame
+//   11 its slide's travel from a recording of it fired (build\survey\M1911_fire.bin): back along the frame's z by kSlideTravel, nowhere else
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -25,6 +27,7 @@
 
 #include "../src/gunbodies.h"
 #include "../src/magsound.h"
+#include "../src/handmag.h"
 #include "../src/m1911rows.h"
 #include "../src/recoilguns.h"
 #include "../src/shaperecipes.h"
@@ -453,6 +456,86 @@ void Sounds() {
            silent ? "silent, not the rifles' handle" : "NOT kept from the rifles' handle");
 }
 
+// 3x4 rigid poses (rows: x y z, the translation last in each).
+void Mul34(const float* a, const float* b, float* out) {
+    for (int r = 0; r < 3; ++r)
+        for (int c = 0; c < 4; ++c)
+            out[r * 4 + c] = a[r * 4] * b[c] + a[r * 4 + 1] * b[4 + c] + a[r * 4 + 2] * b[8 + c] + (c == 3 ? a[r * 4 + 3] : 0.0f);
+}
+void Inv34(const float* a, float* out) {
+    for (int r = 0; r < 3; ++r) {
+        for (int c = 0; c < 3; ++c)
+            out[r * 4 + c] = a[c * 4 + r];
+        out[r * 4 + 3] = -(a[r] * a[3] + a[4 + r] * a[7] + a[8 + r] * a[11]);
+    }
+}
+
+// 10: the hand fitted round its magazine (magposes/m1911.h, magfit grip from the game's empty reload): wired into kMag, and placed through the raked
+// well where magfit had it on the frame: handmag's glove from the magazine's pose on the well's frame is the fit's glove from it on the gun's frame.
+void FittedHand() {
+    const handmag::Gun& g = m1911rows::kMag;
+    const bool wired = g.hold == magposes::kM1911Hold && g.fingers == magposes::kM1911Fingers;
+    const float frame[12] = {0.36f, -0.48f, 0.80f, 1.0f, 0.80f, 0.60f, 0.0f, 2.0f, -0.48f, 0.64f, 0.60f, 3.0f};
+    float well[12], glove[12], holdInverse[12], want[12];
+    handmag::WellPose(g, frame, well);
+    handmag::GloveFor(g, well, glove, 0);
+    Inv34(magposes::kM1911Hold, holdInverse);
+    Mul34(frame, holdInverse, want);
+    float most = 0.0f;
+    for (int i = 0; i < 12; ++i)
+        most = std::max(most, std::fabs(glove[i] - want[i]));
+    // A straight well's gun (wellTurn 0) keeps its hold as it is: the M1911's table on a copy with no rake.
+    handmag::Gun straight = g;
+    straight.wellTurn = 0.0f;
+    float straightGlove[12];
+    handmag::GloveFor(straight, frame, straightGlove, 0);
+    float straightMost = 0.0f;
+    for (int i = 0; i < 12; ++i)
+        straightMost = std::max(straightMost, std::fabs(straightGlove[i] - want[i]));
+    Report("10", "the hand fitted round its magazine, placed through the raked well", wired && most < 1e-4f && straightMost < 1e-4f,
+           "%s; the glove off the fit's by %.4f mm through the well; a straight well's %.4f mm", wired ? "wired into kMag" : "NOT wired", most * 1000.0,
+           straightMost * 1000.0);
+}
+
+// 11: its slide's travel from a recording of it fired (build\survey\M1911_fire.bin, the bench's allrec while firing): bone 4 on the frame bone goes
+// back along z by kSlideTravel and nowhere else; the lock short of it.
+void SlideTravel(const std::string& dir) {
+    const auto rec = ReadAll(dir + "\\..\\survey\\M1911_fire.bin");
+    if (rec.size() < 32) {
+        Skip("11", "no recording of it fired (build\\survey\\M1911_fire.bin: the bench's allrec 6 with the M1911 firing)");
+        return;
+    }
+    float lo[3] = {1e9f, 1e9f, 1e9f}, hi[3] = {-1e9f, -1e9f, -1e9f};
+    int n = 0;
+    for (size_t pos = 0; pos + 32 <= rec.size();) {
+        int32_t head[8];
+        std::memcpy(head, &rec[pos], 32);
+        pos += 32;
+        const size_t bytes = static_cast<size_t>(head[7]) * 48;
+        if (head[7] < 0 || pos + bytes > rec.size())
+            break;
+        if (head[0] == static_cast<int32_t>(m1911rows::kBody) && head[3] == 0 && head[7] > m1911rows::kSlideBone) {
+            std::vector<M34> b(head[7]);
+            std::memcpy(b.data(), &rec[pos], bytes);
+            float w[3] = {b[m1911rows::kSlideBone].m[3], b[m1911rows::kSlideBone].m[7], b[m1911rows::kSlideBone].m[11]}, on[3];
+            Into(b[m1911rows::kFrameBone], w, on);
+            for (int k = 0; k < 3; ++k)
+                lo[k] = std::min(lo[k], on[k]), hi[k] = std::max(hi[k], on[k]);
+            ++n;
+        }
+        pos += bytes;
+    }
+    if (!n) {
+        Skip("11", "the recording has no M1911 drawn");
+        return;
+    }
+    const float along = hi[2] - lo[2], off = std::max(hi[0] - lo[0], hi[1] - lo[1]);
+    Report("11", "its slide's travel as it cycles when fired", std::fabs(along - m1911rows::kSlideTravel) < 0.0005f && off < 0.0002f &&
+                                                                 m1911rows::kSlideLock < m1911rows::kSlideTravel,
+           "%d frames: back %.1f mm along z (the row %.1f), %.2f mm across; locked at %.1f", n, along * 1000.0, m1911rows::kSlideTravel * 1000.0, off * 1000.0,
+           m1911rows::kSlideLock * 1000.0);
+}
+
 int main(int argc, char** argv) {
     const std::string dir = argc > 1 ? argv[1] : "build\\m1911live";
     Tables();
@@ -460,6 +543,8 @@ int main(int argc, char** argv) {
     Palms(dir);
     ByHand(dir);
     Sounds();
+    FittedHand();
+    SlideTravel(dir);
     std::printf("%d of %d checks failed, %d skipped\n", g_failed, g_counted, g_skipped);
     return g_failed;
 }
