@@ -807,6 +807,28 @@ add_executable(launcherhosttest tools/launcherhosttest.cpp src/launcher/hosting.
 target_include_directories(launcherhosttest PRIVATE ${CMAKE_SOURCE_DIR}/src)
 target_compile_definitions(launcherhosttest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
 
+# Every gun as the real one, the rules without a game (src/gunmech.h; #72, #81): hold-open and ride-forward, one dry click, B per release kind,
+# the catch and the trigger sending the bolt home, tactical +1, the handle's stroke (short rides home, eased shows the chamber), the AK's
+# knock-out, magazines keeping their rounds, the open-bolt belt-fed, turn bolt and straight pull, the pump's stroke, the double-action cylinder.
+add_executable(gunmechtest tools/gunmechtest.cpp)
+
+# Gadgets used by hand (src/gadgetrules.h; #86, #80): placeables set where the hand lets go (C4 on anything, the rest on flat ground, the
+# Claymore faced), the clacker's bail and firm squeeze, the defibrillator charged and pressed apart on the chest, the repair tool's heat, bags.
+add_executable(gadgetrulestest tools/gadgetrulestest.cpp)
+
+# Fire selectors as the real ones (src/firecontrol.h; #85, #72): every gun's selector kind and real order, the game's modes and default, the
+# lever stepped and stopping at its ends, the AUG's two-stage trigger, the shots per pull, safe only as an option.
+add_executable(firecontroltest tools/firecontroltest.cpp)
+
+# Sidearm triggers (src/pistolrules.h; #87, #79): single action, DA/SA, striker and revolver break points on the analogue trigger, the reset,
+# the M9's decocker, the G18 on auto, the 93R's folding grip, the M1911's grip safety as an option.
+add_executable(pistolrulestest tools/pistolrulestest.cpp)
+
+# Launchers used by hand as the real ones (src/launcherrules.h; #88, #39): the RPG-7V2 muzzle-loaded and thumb-cocked, the SMAW's container
+# twisted off and on at the back, the Stinger/Igla/Javelin gripstock onto a new tube and the lock only at the eye, the M320's breech (no
+# extractor), the M26 MASS on gunmech's straight pull.
+add_executable(launcherrulestest tools/launcherrulestest.cpp)
+
 # The launcher's Settings page without a window (src/launcher/settingsfile.h; docs/LAUNCHER.md "Settings"): bf3vr.ini read as Windows reads it and
 # edited in place (one line changed, every comment kept, a missing key or section added), the player's input checked against each setting's range,
 # the steps, the shown values, and the catalog against src/config.cpp's reads and the shipped release/settings/bf3vr.ini.
