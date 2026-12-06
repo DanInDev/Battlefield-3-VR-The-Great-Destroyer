@@ -6,14 +6,17 @@
 // five properties), then fitted to #72's list:
 //   B on the trigger hand is the magazine release only (BF4-VR's button was also the catch); the catch is its own spot, and the trigger can send
 //   the bolt home from the catch (an option: the owner's ask, 2026-12-06).
-//   A paddle gun's B unlatches the magazine without dropping it (an option until the owner decides; the real gun's paddle is the support hand's);
-//   a gun that isn't drop-free (F2000) unlatches too; the hand pulls the magazine out.
-//   The charging handle has a stroke: past kFullStroke it cycles, short of it it rides home without feeding, and eased back past kCheckStroke it
-//   shows the chamber. A dry click once, then nothing until the gun is cocked again (a single-action hammer or striker).
-//   Open-bolt guns (the belt-feds) stay cocked between bursts and go home on an empty tray; the cover opens with the bolt back (an option).
-//   Turn bolts and straight pulls, pumps with a stroke, and a double-action cylinder.
+//   A released magazine that drops free falls (or into the hand on it); one that doesn't (a rock-in AK's, the F2000's) is unlatched and stays in
+//   the well until the hand pulls it or a fresh one knocks it out. An unlatched magazine has left the feed lips: it feeds nothing, and its
+//   follower holds no bolt back. On a paddle gun B frees it only with bOnPaddle (until the owner decides; the real paddle is the support hand's).
+//   The charging handle has a stroke: past kCockStroke it cocks the hammer, past kFullStroke it extracts and feeds on the way home, short of that
+//   it rides home and feeds nothing; eased past kCheckStroke it shows the chamber. A dry click, then a dead trigger until cocked again.
+//   Open-bolt guns (the belt-feds) stay cocked between bursts and go home on an empty tray; cocking one takes the full stroke.
+//   Turn bolts (cocked on the lift, as a Remington 700) and straight pulls; pumps with a stroke and the action lock (the 870's action release);
+//   a double-action cylinder turning chamber by chamber.
 //   Magazines keep their own rounds in the pouch: a half magazine stowed comes out half (#10).
-// Nothing here reloads by itself: no event refills the gun but a magazine, a shell or a speedloader put in by hand.
+// Nothing here reloads by itself: no event refills the gun but a magazine, a shell or a speedloader put in by hand, and a magazine put in
+// chambers nothing until the catch, the trigger option or the handle.
 
 #include <algorithm>
 #include <vector>
@@ -22,19 +25,19 @@ namespace gunmech {
 
 enum class Feed {
     kBox,       // a box magazine pushed straight in (AR, SCAR, MP7, pistols)
-    kRock,      // hooked at the front and rocked back (AK, SVD, G3): a fresh magazine can knock the old one out
+    kRock,      // hooked at the front and rocked back (AK, SVD, M14): never drop-free; a fresh magazine can knock the old one out
     kTop,       // laid on top (P90)
-    kDrum,      // a drum or a big box used like one (the USAS-12's drum, the MG36's)
+    kDrum,      // a drum or a big box used like one (the MG36's C-Mag)
     kBelt,      // a box under the gun, the belt laid on the tray under a cover
-    kTube,      // shell by shell into a tube (870, M1014, SPAS-12, DAO-12's cylinder counts as one)
+    kTube,      // shell by shell into a tube (870, M1014, SPAS-12)
     kCylinder,  // a revolver
 };
 
 enum class Release {
     kButton,  // a button frees it (AR, SCAR, pistols)
-    kPaddle,  // a paddle or lever behind the magwell (AK, SVD, G3, M14)
+    kPaddle,  // a paddle or lever behind the magwell (AK, SVD, G36, UMP)
     kPull,    // a catch on the magazine itself, pressed as the hand takes it (P90)
-    kLever,   // a cover (belt) or a latch (cylinder): B does nothing
+    kLever,   // a cover (belt) or a latch (cylinder), or a tube: B does nothing
 };
 
 enum class Cycle {
@@ -52,28 +55,31 @@ struct Traits {
     bool openBolt = false;  // fires from an open bolt (the belt-feds)
     Cycle cycle = Cycle::kNone;
     int capacity = 30;      // the magazine's, the tube's, the belt box's, the cylinder's
-    bool dropFree = true;   // a released magazine falls out by its weight (the F2000's doesn't)
+    bool dropFree = true;   // a released magazine falls out by its weight (an AK's and the F2000's don't)
+    bool boltCatch = true;  // a hold-open gun has a catch to press; false: only the handle sends it home (SVD, M14, SKS)
 };
 
 struct Options {
-    bool bOnPaddle = true;           // B unlatches a paddle gun's magazine too (to decide by the owner, #72)
+    bool bOnPaddle = true;           // B frees a paddle gun's magazine too (to decide by the owner, #72)
     bool triggerSendsBolt = true;    // the trigger sends a locked bolt home on a fed magazine (the owner's ask; to decide: setting or always)
-    bool coverNeedsBoltBack = true;  // a belt-fed's cover opens only with the bolt back (real; to decide)
+    bool coverNeedsBoltBack = true;  // the drill, not the mechanism: a belt-fed's cover opened only with the bolt locked back (M249's
+                                     // procedure; the cover itself would open). To decide by the owner.
     bool dropKeepsRounds = false;    // a dropped magazine's rounds go back to the pouch's loose rounds
 };
 
-// The handle's (fore-end's, bolt's) travel, as a fraction of the real gun's stroke.
+// The handle's (fore-end's, bolt's) travel, as a fraction of the real gun's stroke. To tune with the controllers (#72's headset check).
 constexpr double kCheckStroke = 0.2;  // back this far the chamber shows through the port
+constexpr double kCockStroke = 0.4;   // back this far the carrier has cocked the hammer (past the hammer's reset)
 constexpr double kFullStroke = 0.9;   // back this far the bolt clears the magazine: it extracts, and feeds on the way home
 
 enum class Event {
     kNone,               // nothing happened (out of order, or nothing to do)
     kShot,
     kShotLocked,         // shot, and the bolt locked back on the empty magazine
-    kDryClick,           // the hammer fell on an empty chamber: once, then the trigger is dead until cocked
+    kDryClick,           // the hammer fell on an empty chamber (a spent case, in a revolver): then the trigger is dead until cocked
     kRodeHomeEmpty,      // the bolt went home with nothing to feed (an open bolt on an empty tray, the catch on an empty magazine)
-    kMagazineDropped,    // fell out (a button and drop-free), or let go in the air
-    kMagazineUnlatched,  // freed but still in the well: the hand pulls it
+    kMagazineDropped,    // fell out (released and drop-free), or let go in the air
+    kMagazineUnlatched,  // freed but still in the well, off the feed lips: the hand pulls it
     kMagazineOut,        // in the support hand
     kMagazineIn,
     kKnockedOut,         // a fresh magazine knocked the old one out (rock-in); the fresh one is still in the hand
@@ -86,12 +92,13 @@ enum class Event {
     kChamberShown,       // eased back far enough to see the chamber (State::chamber says what is there)
     kHandleRodeHome,     // let go short of the full stroke: back home, nothing fed
     kBoltCocked,         // an open bolt caught back on its sear: ready
-    kBoltOpened,         // a turn bolt lifted out of its lugs
+    kBoltOpened,         // a turn bolt lifted out of its lugs (and its striker cocked)
     kBoltClosed,         // turned down into them: it can fire
+    kActionReleased,     // a pump's action release: the fore-end free to come back
     kShellLoaded,
     kCoverOpened,
     kCoverClosed,
-    kCoverBlocked,       // the cover won't open with the bolt home (coverNeedsBoltBack)
+    kCoverBlocked,       // the cover kept shut with the bolt home (coverNeedsBoltBack)
     kBeltLaid,
     kCylinderOpened,
     kCylinderClosed,
@@ -102,23 +109,25 @@ enum class Chamber { kEmpty, kLive, kSpent };
 
 struct State {
     bool magIn = true;
-    bool latched = true;  // the seated magazine is held by its catch
+    bool latched = true;  // the seated magazine is held by its catch (and so on the feed lips)
     int magRounds = 30;   // in the magazine, the tube, the belt's box; live rounds in a cylinder
     Chamber chamber = Chamber::kLive;
-    bool cocked = true;      // the hammer, striker or open bolt is ready: the trigger has something to let go
-    bool boltLocked = false; // held back by the follower (hold-open), or a handle let go on an empty magazine
-    bool boltUp = false;     // a turn bolt lifted: it doesn't fire
-    double handle = 0;       // the handle's pull now (0 home), and the most since it left home
+    bool cocked = true;        // the hammer, striker or open bolt is ready: the trigger has something to let go
+    bool boltLocked = false;   // held back by the follower (hold-open), or a handle let go on an empty magazine
+    bool boltUp = false;       // a turn bolt lifted: it doesn't fire
+    bool actionLocked = true;  // a pump's: locked with the hammer cocked and the fore-end home, until a shot or the action release
+    double handle = 0;         // the handle's pull now (0 home), and the most since it left home
     double handleMost = 0;
-    bool extracted = false;  // this pull reached the full stroke and the chamber went out
-    bool holding = false;    // the support hand holds a magazine (or a shell, a speedloader)
+    bool extracted = false;    // this pull reached the full stroke and the chamber went out
+    bool holding = false;      // the support hand holds a magazine (or a shell, a speedloader)
     int heldRounds = 0;
-    std::vector<int> pouch;  // magazines (or belt boxes) carried, each with its own rounds
-    int loose = 0;           // loose rounds: shells, revolver rounds
-    bool coverOpen = false;  // belt
-    bool beltLaid = true;    // the belt lies on the tray
+    std::vector<int> pouch;    // magazines (or belt boxes) carried, each with its own rounds
+    int loose = 0;             // loose rounds: shells, revolver rounds
+    bool coverOpen = false;    // belt
+    bool beltLaid = true;      // the belt lies on the tray
     bool cylinderOpen = false;
-    int spent = 0;           // spent cases in a cylinder
+    std::vector<Chamber> cylinder;  // a revolver's chambers, and the one under the hammer
+    int under = 0;
 };
 
 class Gun {
@@ -127,8 +136,11 @@ public:
         s_.magRounds = t_.capacity;
         if (t_.openBolt)
             s_.chamber = Chamber::kEmpty;  // an open bolt keeps nothing in the chamber
-        if (t_.feed == Feed::kCylinder)
-            s_.chamber = Chamber::kEmpty, s_.magRounds = t_.capacity;
+        if (t_.feed == Feed::kCylinder) {
+            s_.chamber = Chamber::kEmpty;
+            s_.cylinder.assign(static_cast<size_t>(std::max(t_.capacity, 1)), Chamber::kLive);
+            s_.under = static_cast<int>(s_.cylinder.size()) - 1;  // the first pull turns chamber 0 under the hammer
+        }
     }
 
     const Traits& traits() const { return t_; }
@@ -142,24 +154,27 @@ public:
     // ---- The trigger ----
     Event Trigger() {
         if (t_.cycle == Cycle::kDoubleAction) {
-            if (s_.cylinderOpen)
+            // Every pull turns the next chamber under the hammer and drops it: a live round fires, a spent case or an empty chamber clicks.
+            if (s_.cylinderOpen || s_.cylinder.empty())
                 return Event::kNone;
-            if (s_.magRounds > 0) {
-                --s_.magRounds, ++s_.spent;
-                return Event::kShot;
-            }
-            return Event::kDryClick;  // (double action: every pull turns the cylinder and falls on a spent case or an empty chamber)
+            s_.under = (s_.under + 1) % static_cast<int>(s_.cylinder.size());
+            Chamber& c = s_.cylinder[static_cast<size_t>(s_.under)];
+            if (c != Chamber::kLive)
+                return Event::kDryClick;
+            c = Chamber::kSpent;
+            --s_.magRounds;
+            return Event::kShot;
         }
         if (s_.boltLocked) {
-            // Held back: no click. The trigger sends it home when the option is on and a fed magazine is in (the owner's ask).
-            if (o_.triggerSendsBolt && s_.magIn && s_.magRounds > 0 && !t_.openBolt)
+            // Held back: no click. The trigger sends it home when the option is on, the gun has a catch, and a fed magazine is in.
+            if (o_.triggerSendsBolt && t_.boltCatch && Feeds())
                 return SendHome();
             return Event::kNone;
         }
         if (t_.openBolt) {
             if (!s_.cocked)
                 return Event::kNone;
-            if (!s_.coverOpen && s_.beltLaid && s_.magIn && s_.magRounds > 0) {
+            if (Feeds()) {
                 --s_.magRounds;  // fired from the tray; the bolt comes back and is caught again
                 return Event::kShot;
             }
@@ -170,24 +185,22 @@ public:
             return Event::kNone;  // a lifted bolt, or a handle held back: the gun is out of battery
         if (!s_.cocked)
             return Event::kNone;  // the hammer is down: a dead trigger
-        if (s_.chamber != Chamber::kLive) {
-            s_.cocked = false;
+        s_.cocked = false;
+        s_.actionLocked = false;  // (a pump: the hammer's fall frees the action)
+        if (s_.chamber != Chamber::kLive)
             return Event::kDryClick;
-        }
         s_.chamber = Chamber::kSpent;
-        if (t_.cycle != Cycle::kNone) {
-            s_.cocked = false;  // the hand works the bolt or the pump before the next
-            return Event::kShot;
-        }
+        if (t_.cycle != Cycle::kNone)
+            return Event::kShot;  // the hand works the bolt or the pump before the next
         // The gun cycles itself: the case out, the next round in, or the bolt held back on an empty magazine, or home on nothing.
         s_.chamber = Chamber::kEmpty;
         s_.cocked = true;
-        if (s_.magIn && s_.magRounds > 0) {
+        if (Feeds()) {
             --s_.magRounds;
             s_.chamber = Chamber::kLive;
             return Event::kShot;
         }
-        if (s_.magIn && t_.holdOpen) {
+        if (FollowerHolds()) {
             s_.boltLocked = true;
             return Event::kShotLocked;
         }
@@ -197,24 +210,19 @@ public:
     // ---- The magazine ----
     // B on the trigger hand. handOnMagazine: the support hand already holds the seated magazine and catches it.
     Event PressB(bool handOnMagazine) {
-        if (t_.feed == Feed::kBelt || t_.feed == Feed::kTube || t_.feed == Feed::kCylinder || !s_.magIn)
+        if (!Magazined() || !s_.magIn)
             return Event::kNone;
         switch (t_.release) {
-        case Release::kButton:
-            if (!t_.dropFree)
-                return Unlatch();
-            if (handOnMagazine && !s_.holding)
-                return Out();
-            return Drop(TakeSeated());
-        case Release::kPaddle: return o_.bOnPaddle ? Unlatch() : Event::kNone;
+        case Release::kButton: return Free(handOnMagazine);
+        case Release::kPaddle: return o_.bOnPaddle ? Free(handOnMagazine) : Event::kNone;
         case Release::kPull:
         case Release::kLever: return Event::kNone;
         }
         return Event::kNone;
     }
 
-    // The support hand's thumb on a paddle (the real way on an AK): the magazine unlatched, still in the well.
-    Event PressPaddle() { return t_.release == Release::kPaddle && s_.magIn ? Unlatch() : Event::kNone; }
+    // The support hand's thumb on a paddle (the real way on an AK or a G36).
+    Event PressPaddle() { return t_.release == Release::kPaddle && Magazined() && s_.magIn ? Free(false) : Event::kNone; }
 
     // The support hand closes on the seated magazine. thumbOnRelease: on the paddle or the magazine's own catch as it takes it (the AK's and the
     // P90's motion). A belt box comes off only with the cover open (its belt lies under the cover).
@@ -268,7 +276,7 @@ public:
         return Drop(rounds);
     }
 
-    // What the support hand holds reaches the magwell (the loading port, the open cylinder).
+    // What the support hand holds reaches the magwell (the loading port, the open cylinder). It never chambers a round by itself.
     Event Insert() {
         if (!s_.holding)
             return Event::kNone;
@@ -280,10 +288,15 @@ public:
             return Event::kShellLoaded;
         }
         if (t_.feed == Feed::kCylinder) {
-            const int room = t_.capacity - s_.magRounds - s_.spent;  // (spent cases hold their chambers until emptied)
-            if (!s_.cylinderOpen || room <= 0)
+            // A speedloader into the open cylinder: a round into each empty chamber, from the first; spent cases hold theirs until emptied.
+            if (!s_.cylinderOpen)
                 return Event::kNone;
-            const int loaded = std::min(room, s_.heldRounds);
+            int loaded = 0;
+            for (Chamber& c : s_.cylinder)
+                if (c == Chamber::kEmpty && loaded < s_.heldRounds)
+                    c = Chamber::kLive, ++loaded;
+            if (loaded == 0)
+                return Event::kNone;
             s_.magRounds += loaded;
             s_.loose += s_.heldRounds - loaded;
             s_.holding = false, s_.heldRounds = 0;
@@ -305,25 +318,37 @@ public:
     }
 
     // ---- The bolt ----
-    // The bolt catch's own spot (the AR's left side, the G36C's trigger guard): a locked bolt goes home and feeds, or rides home on an empty
-    // magazine. Nothing on a gun without a hold-open, or with the bolt forward.
+    // The bolt catch's own spot (the AR's left side, the G36's trigger guard): a locked bolt goes home and feeds, or rides home on an empty
+    // magazine. Nothing on a gun without a hold-open, without a catch (the SVD: the handle), or with the bolt forward.
     Event PressCatch() {
-        if (!t_.holdOpen || !s_.boltLocked || t_.openBolt)
+        if (!t_.holdOpen || !t_.boltCatch || !s_.boltLocked || t_.openBolt)
             return Event::kNone;
         return SendHome();
     }
 
-    // The charging handle (a pump's fore-end, a turn bolt's handle) pulled to `fraction` of its stroke. Reaching the full stroke the extractor
-    // throws out what is in the chamber; eased past kCheckStroke it shows it.
+    // A pump's action release (the 870's lever behind the trigger guard): the fore-end of a cocked gun free to come back.
+    Event PressActionRelease() {
+        if (t_.cycle != Cycle::kPump || !s_.actionLocked)
+            return Event::kNone;
+        s_.actionLocked = false;
+        return Event::kActionReleased;
+    }
+
+    // The charging handle (a pump's fore-end, a turn bolt's handle) pulled to `fraction` of its stroke. Past kCockStroke the hammer is cocked;
+    // reaching the full stroke the extractor throws out what is in the chamber; eased past kCheckStroke it shows it.
     Event PullHandle(double fraction) {
         fraction = std::clamp(fraction, 0.0, 1.0);
         if (t_.cycle == Cycle::kDoubleAction || t_.feed == Feed::kCylinder)
             return Event::kNone;
         if (t_.cycle == Cycle::kBolt && !s_.boltUp)
             return Event::kNone;  // a turn bolt comes back only lifted
+        if (t_.cycle == Cycle::kPump && s_.actionLocked && s_.handle <= 0)
+            return Event::kNone;  // a pump's action is locked until a shot or the release
         const double before = s_.handle;
         s_.handle = fraction;
         s_.handleMost = std::max(s_.handleMost, fraction);
+        if (fraction >= kCockStroke && !t_.openBolt)
+            s_.cocked = true;  // (an open bolt is caught on its sear only at the full stroke: LetGoHandle)
         if (fraction >= kFullStroke && !s_.extracted) {
             s_.extracted = true;
             if (t_.openBolt)
@@ -338,36 +363,39 @@ public:
     }
 
     // The handle let go (slingshot), or pushed home (a pump's fore-end, a bolt). From the full stroke the bolt feeds on its way home, or is held back
-    // by the follower on an empty magazine of a hold-open gun; an open bolt is caught on its sear. Short of it, the bolt rides home and nothing
-    // changes.
+    // by the follower on an empty magazine of a hold-open gun; an open bolt is caught on its sear. Short of it, the bolt rides home and feeds
+    // nothing (cocked if it passed kCockStroke). A locked bolt slingshot from the full stroke goes home and feeds.
     Event LetGoHandle() {
         if (s_.handle <= 0 && s_.handleMost <= 0)
             return Event::kNone;
         const bool full = s_.extracted;
         s_.handle = 0, s_.handleMost = 0, s_.extracted = false;
+        if (t_.cycle == Cycle::kPump && s_.cocked)
+            s_.actionLocked = true;  // home with the hammer cocked: the action locks again
         if (!full)
             return Event::kHandleRodeHome;
         s_.cocked = true;
         if (t_.openBolt)
             return Event::kBoltCocked;
         s_.boltLocked = false;
-        if (s_.magIn && s_.magRounds > 0 && (t_.feed != Feed::kBelt || (!s_.coverOpen && s_.beltLaid))) {
+        if (Feeds()) {
             --s_.magRounds;
             s_.chamber = Chamber::kLive;
             return Event::kChambered;
         }
-        if (s_.magIn && t_.holdOpen && t_.cycle == Cycle::kNone) {
+        if (FollowerHolds() && t_.cycle == Cycle::kNone) {
             s_.boltLocked = true;
             return Event::kBoltLocked;
         }
         return Event::kRodeHomeEmpty;
     }
 
-    // A turn bolt: lifted out of its lugs (it won't fire), turned down into them (locked).
+    // A turn bolt: lifted out of its lugs (which cocks its striker, as a Remington 700's), turned down into them (locked).
     Event LiftBolt() {
         if (t_.cycle != Cycle::kBolt || s_.boltUp)
             return Event::kNone;
         s_.boltUp = true;
+        s_.cocked = true;
         return Event::kBoltOpened;
     }
     Event TurnBoltDown() {
@@ -404,13 +432,18 @@ public:
         s_.cylinderOpen = true;
         return Event::kCylinderOpened;
     }
-    // The ejector pushed (or the gun tipped muzzle up): cases and rounds fall out; live ones back to the loose rounds only with dropKeepsRounds.
+    // The ejector pushed (or the frame broken open): cases and rounds fall out; live ones back to the loose rounds only with dropKeepsRounds.
     Event EmptyCylinder() {
-        if (t_.feed != Feed::kCylinder || !s_.cylinderOpen || s_.magRounds + s_.spent == 0)
+        if (t_.feed != Feed::kCylinder || !s_.cylinderOpen)
+            return Event::kNone;
+        bool any = false;
+        for (Chamber& c : s_.cylinder)
+            any = any || c != Chamber::kEmpty, c = Chamber::kEmpty;
+        if (!any)
             return Event::kNone;
         if (o_.dropKeepsRounds)
             s_.loose += s_.magRounds;
-        s_.magRounds = 0, s_.spent = 0;
+        s_.magRounds = 0;
         return Event::kCylinderEmptied;
     }
     Event CloseCylinder() {
@@ -421,22 +454,38 @@ public:
     }
 
 private:
+    bool Magazined() const { return t_.feed != Feed::kBelt && t_.feed != Feed::kTube && t_.feed != Feed::kCylinder; }
+    // A round can come off the magazine (the tray, the tube) into the chamber: seated, latched (on the feed lips), with rounds; a belt laid under
+    // a shut cover.
+    bool Feeds() const {
+        if (!s_.magIn || !s_.latched || s_.magRounds <= 0)
+            return false;
+        return t_.feed != Feed::kBelt || (!s_.coverOpen && s_.beltLaid);
+    }
+    // The empty magazine's follower catches the bolt: a hold-open gun with its magazine seated and latched (the M1014's tube: its carrier latch).
+    bool FollowerHolds() const { return t_.holdOpen && t_.feed != Feed::kBelt && t_.feed != Feed::kCylinder && s_.magIn && s_.latched; }
     // The locked bolt let go (the catch, the trigger): it feeds, or rides home on an empty magazine.
     Event SendHome() {
         s_.boltLocked = false;
         s_.cocked = true;
-        if (s_.magIn && s_.magRounds > 0) {
+        if (Feeds()) {
             --s_.magRounds;
             s_.chamber = Chamber::kLive;
             return Event::kChambered;
         }
         return Event::kRodeHomeEmpty;
     }
-    Event Unlatch() {
-        if (!s_.latched)
-            return Event::kNone;
-        s_.latched = false;
-        return Event::kMagazineUnlatched;
+    // Released: a drop-free magazine falls (or into the support hand on it); one that isn't stays in the well, unlatched.
+    Event Free(bool handOnMagazine) {
+        if (!t_.dropFree) {
+            if (!s_.latched)
+                return Event::kNone;
+            s_.latched = false;
+            return Event::kMagazineUnlatched;
+        }
+        if (handOnMagazine && !s_.holding)
+            return Out();
+        return Drop(TakeSeated());
     }
     int TakeSeated() {
         const int rounds = s_.magRounds;
