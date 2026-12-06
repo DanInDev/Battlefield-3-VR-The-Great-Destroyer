@@ -1,6 +1,7 @@
 // Fire selectors as the real ones (src/firecontrol.h; #85, #72's selector item).
 //   c1 every gun has one entry: the 69 menu names of src/gunfacts.h (#82), listed here, no name twice; modes and order well formed
-//   c2 the game's modes as the catalog gives them (weapons-catalog.md 4.1.10 and the gun sheets): spot checks, and the defaults (AN-94 2-round
+//   c2 the game's modes as the catalog gives them (weapons-catalog.md 4.1.10 and the gun sheets): every sourced row (45), burst exactly on
+//      4.1.10's guns, and the defaults (AN-94 2-round
 //      burst, KH2002 and M4 burst, the rest auto where they have it)
 //   c3 an AK's lever steps auto then single and stops at the end; back to auto and stops; with the safe option: safe, auto, single
 //   c4 an AR (M416): single, auto; the M16A4 single, burst (no auto); the G36C's 2-round burst the game's extra last position; the SG553's
@@ -66,6 +67,33 @@ int main() {
                               DefaultMode(*Find("SVD")) == Mode::kSingle;
         Check(ok && defaults, "c2", "M416 auto/single, AN-94 2-burst first, AEK 3-burst, KH2002 burst no auto, G36C 2-burst, SG553 3-burst, belts auto, "
                                     "SVD and M40A5 single, M4 burst first");
+        // Every row whose modes are sourced, as the catalog's "BF3 [data]" lines and 4.1.10 (and #73/#74 for the M16A4, the M4 and the AUG)
+        // give them, the default first; transcribed from those lines on 2026-12-06.
+        static const std::pair<std::string_view, std::string_view> kSourced[] = {
+            {"M416", "AS"}, {"AEK-971", "A3S"}, {"M16A4", "3S"}, {"F2000", "AS"}, {"AN-94", "2AS"}, {"G3A3", "AS"}, {"KH2002", "3S"},
+            {"AK-74M", "AS"}, {"AUG A3", "AS"}, {"G36C", "A2S"}, {"AKS-74u", "AS"}, {"M4A1", "AS"}, {"SG553", "A3S"}, {"SCAR-H", "AS"}, {"M4", "3S"},
+            {"M249", "A"}, {"PKP Pecheneg", "A"}, {"M240B", "A"}, {"RPK-74M", "AS"}, {"M60E4", "A"}, {"Type 88 LMG", "A"}, {"M27 IAR", "AS"},
+            {"SVD", "S"}, {"MK11 Mod 0", "S"}, {"M40A5", "S"}, {"L96", "S"}, {"JNG-90", "S"}, {"SV98", "S"}, {"M98B", "S"}, {"M39 EMR", "S"},
+            {"M1014", "S"}, {"Saiga 12K", "S"}, {"870MCS", "S"}, {"DAO-12", "S"}, {"USAS-12", "AS"}, {"PP-2000", "AS"}, {"P90", "AS"}, {"MP7", "AS"},
+            {"AS VAL", "AS"}, {"M1911", "S"}, {"M9", "S"}, {"G17C", "S"}, {"MP443", "S"}, {".44 Magnum", "S"}, {"MP412 Rex", "S"},
+        };
+        int bad = 0, sourced = 0;
+        for (const auto& [name, want] : kSourced) {
+            const Gun* g = Find(name);
+            if (!g || g->modes != want || !g->modesSourced)
+                ++bad, std::printf("    %s: %s, the catalog %s\n", std::string(name).c_str(), g ? std::string(g->modes).c_str() : "missing",
+                                   std::string(want).c_str());
+        }
+        for (const Gun& g : All())
+            sourced += g.modesSourced;
+        // 4.1.10: burst only on the AN-94 (2), AEK-971 (3), KH2002 (3), G36C (2), SG553 (3), UMP-45 and PDW-R; and the M16A4 and M4 (#73, #74).
+        static const std::set<std::string_view> kBurst = {"AN-94", "AEK-971", "KH2002", "G36C", "SG553", "UMP-45", "PDW-R", "M16A4", "M4"};
+        for (const Gun& g : All())
+            if (g.modesSourced || kBurst.count(g.name))
+                if (Has(g, Mode::kBurst) != (kBurst.count(g.name) != 0))
+                    ++bad, std::printf("    %s: burst %d against 4.1.10\n", std::string(g.name).c_str(), Has(g, Mode::kBurst));
+        Check(bad == 0 && sourced == 45, "c2",
+              "all 45 sourced rows' modes as the catalog and issues give them; burst exactly on 4.1.10's guns (UMP-45, PDW-R too) and the M16A4, M4");
     }
     // c3
     {

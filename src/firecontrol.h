@@ -4,7 +4,8 @@
 // selector stepped one position at a time, the AUG's two-stage trigger, and what one pull fires. Engine-free: the hands map an input onto Step().
 //   - A position the BF3 gun lacks is skipped; a mode the game gives that the real selector lacks (the G36C's 2-round burst) is the last position.
 //   - Safe: real selectors have one; BF3 has no safe. Options::withSafe (off) adds it and then the trigger does nothing there (the owner decides).
-//   - `checked` false: the real selector or the game's modes aren't in the catalog or the class issues yet (#73-#77, #79); the bench decides.
+//   - Two flags per row: `modesSourced` (the game's modes) and `selectorSourced` (the real selector's kind) from the catalog or the class issues
+//     (#73-#77, #79); false: a guess for the bench or the real gun's manual to settle.
 // Named by the menu's names, the same as src/gunfacts.h (#82).
 
 #include <array>
@@ -53,87 +54,88 @@ struct Gun {
     Kind kind;
     std::string_view order;  // the real selector's positions in order: '-' safe, '1' single, 'B' burst, 'A' auto
     std::string_view modes;  // the game's modes, the default first: 'A' auto, '2' or '3' a burst of that many, 'S' single
-    bool checked;
+    bool modesSourced;       // the game's modes from the catalog (4.1.10, the gun sheets) or the class issues
+    bool selectorSourced;    // the real selector's kind from the catalog or the class issues (the order where they give it); or nothing to set
 };
 
 inline const std::vector<Gun>& All() {
     using K = Kind;
     static const std::vector<Gun> guns = {
         // ---- #73 assault rifles ----
-        {"M16A3", K::kArLever, "-1A", "AS", false},   // the catalog: the campaign's M16A4 has "the multiplayer M16A3's modes", auto and single
-        {"M416", K::kAmbiLever, "-1A", "AS", true},   // the catalog: auto and single (a 2011 patch removed burst)
-        {"AEK-971", K::kAkLever, "-A1B", "A3S", false},  // modes: the catalog; the real one's selector is on the left (to see)
-        {"M16A4", K::kArLever, "-1B", "3S", false},   // #73: burst and semi
-        {"F2000", K::kTriggerDisc, "-1A", "AS", true},
-        {"AN-94", K::kAkLever, "-1BA", "2AS", true},  // the 2-round burst the default (the catalog); a separate rotary selector on the real one
-        {"G3A3", K::kHkLever, "-1A", "AS", true},
-        {"KH2002", K::kAmbiLever, "-1B", "3S", false},  // modes: the catalog (burst the default, no auto); the real selector to see
-        {"AK-74M", K::kAkLever, "-A1", "AS", true},
-        {"FAMAS", K::kGuardLever, "-1A", "A3S", false},  // a burst selector of its own behind the magazine on the real one
-        {"L85A2", K::kRearSelector, "-1A", "AS", false},
-        {"SCAR-L", K::kAmbiLever, "-1A", "AS", false},
-        {"AUG A3", K::kProgressive, "-1A", "AS", false},  // #73: half pull semi, full auto
+        {"M16A3", K::kArLever, "-1A", "AS", false, true},   // the catalog: the campaign's M16A4 has "the multiplayer M16A3's modes", auto and single
+        {"M416", K::kAmbiLever, "-1A", "AS", true, true},   // the catalog: auto and single (a 2011 patch removed burst)
+        {"AEK-971", K::kAkLever, "-A1B", "A3S", true, false},  // modes: the catalog; the real one's selector is on the left (to see)
+        {"M16A4", K::kArLever, "-1B", "3S", true, true},   // #73: burst and semi
+        {"F2000", K::kTriggerDisc, "-1A", "AS", true, true},
+        {"AN-94", K::kArLever, "-1BA", "2AS", true, true},  // the catalog: a crossbolt safe at the guard, a separate selector at the left rear (its order to see)
+        {"G3A3", K::kHkLever, "-1A", "AS", true, true},
+        {"KH2002", K::kRearSelector, "-1B", "3S", true, true},  // the catalog: burst the default, no auto; the selector at the rear left
+        {"AK-74M", K::kAkLever, "-A1", "AS", true, true},
+        {"FAMAS", K::kGuardLever, "-1A", "A3S", false, false},  // a burst selector of its own behind the magazine on the real one
+        {"L85A2", K::kRearSelector, "-1A", "AS", false, false},
+        {"SCAR-L", K::kAmbiLever, "-1A", "AS", false, false},
+        {"AUG A3", K::kProgressive, "-1A", "AS", true, true},  // #73: half pull semi, full auto
         // ---- #74 carbines ----
-        {"G36C", K::kAmbiLever, "-1A", "A2S", true},  // BF3's 2-round burst: the game's extra position
-        {"AKS-74u", K::kAkLever, "-A1", "AS", true},
-        {"M4A1", K::kArLever, "-1A", "AS", true},
-        {"SG553", K::kAmbiLever, "-1BA", "A3S", true},  // the SIG 550's S, 1, 3, 20
-        {"G53", K::kHkLever, "-1A", "AS", false},
-        {"QBZ-95B", K::kRearSelector, "-1A", "AS", false},
-        {"ACW-R", K::kAmbiLever, "-1A", "AS", false},
-        {"MTAR-21", K::kAmbiLever, "-1A", "AS", false},
-        {"SCAR-H", K::kAmbiLever, "-1A", "AS", true},
-        {"M4", K::kArLever, "-1B", "3S", true},  // #74: burst and semi, starts in burst
-        {"A-91", K::kAmbiLever, "-1A", "AS", false},
+        {"G36C", K::kAmbiLever, "-1A", "A2S", true, false},  // BF3's 2-round burst: the game's extra position
+        {"AKS-74u", K::kAkLever, "-A1", "AS", true, true},
+        {"M4A1", K::kArLever, "-1A", "AS", true, true},
+        {"SG553", K::kAmbiLever, "-1BA", "A3S", true, false},  // the SIG 550's S, 1, 3, 20
+        {"G53", K::kHkLever, "-1A", "AS", false, false},
+        {"QBZ-95B", K::kRearSelector, "-1A", "AS", false, false},
+        {"ACW-R", K::kAmbiLever, "-1A", "AS", false, false},
+        {"MTAR-21", K::kAmbiLever, "-1A", "AS", false, false},
+        {"SCAR-H", K::kAmbiLever, "-1A", "AS", true, true},
+        {"M4", K::kArLever, "-1B", "3S", true, true},  // #74: burst and semi, starts in burst
+        {"A-91", K::kAmbiLever, "-1A", "AS", false, false},
         // ---- #75 LMGs ----
-        {"M249", K::kCrossbolt, "-A", "A", true},
-        {"PKP Pecheneg", K::kCrossbolt, "-A", "A", true},
-        {"M240B", K::kCrossbolt, "-A", "A", true},
-        {"RPK-74M", K::kAkLever, "-A1", "AS", true},
-        {"M60E4", K::kCrossbolt, "-A", "A", true},
-        {"Type 88 LMG", K::kCrossbolt, "-A", "A", true},
-        {"QBB-95", K::kRearSelector, "-1A", "AS", false},
-        {"MG36", K::kAmbiLever, "-1A", "AS", false},
-        {"L86A2", K::kRearSelector, "-1A", "AS", false},
-        {"LSAT", K::kCrossbolt, "-A", "A", false},
-        {"M27 IAR", K::kAmbiLever, "-1A", "AS", true},
+        {"M249", K::kCrossbolt, "-A", "A", true, false},
+        {"PKP Pecheneg", K::kCrossbolt, "-A", "A", true, false},
+        {"M240B", K::kCrossbolt, "-A", "A", true, false},
+        {"RPK-74M", K::kAkLever, "-A1", "AS", true, true},
+        {"M60E4", K::kCrossbolt, "-A", "A", true, false},
+        {"Type 88 LMG", K::kCrossbolt, "-A", "A", true, false},
+        {"QBB-95", K::kRearSelector, "-1A", "AS", false, false},
+        {"MG36", K::kAmbiLever, "-1A", "AS", false, false},
+        {"L86A2", K::kRearSelector, "-1A", "AS", false, false},
+        {"LSAT", K::kCrossbolt, "-A", "A", false, false},
+        {"M27 IAR", K::kAmbiLever, "-1A", "AS", true, true},
         // ---- #76 sniper rifles ----
-        {"SVD", K::kAkLever, "-1", "S", true},
-        {"MK11 Mod 0", K::kArLever, "-1", "S", true},
-        {"M40A5", K::kNone, "1", "S", true},
-        {"QBU-88", K::kRearSelector, "-1", "S", false},
-        {"L96", K::kNone, "1", "S", true},
-        {"M417", K::kAmbiLever, "-1A", "S", false},  // the real one fires auto; BF3's semi only (to see)
-        {"JNG-90", K::kNone, "1", "S", true},
-        {"SV98", K::kNone, "1", "S", true},
-        {"SKS", K::kGuardLever, "-1", "S", false},
-        {"M98B", K::kNone, "1", "S", true},
-        {"M39 EMR", K::kGuardLever, "-1", "S", true},
+        {"SVD", K::kAkLever, "-1", "S", true, false},
+        {"MK11 Mod 0", K::kArLever, "-1", "S", true, true},
+        {"M40A5", K::kNone, "1", "S", true, true},
+        {"QBU-88", K::kRearSelector, "-1", "S", false, false},
+        {"L96", K::kNone, "1", "S", true, true},
+        {"M417", K::kAmbiLever, "-1A", "S", false, false},  // the real one fires auto; BF3's semi only (to see)
+        {"JNG-90", K::kNone, "1", "S", true, true},
+        {"SV98", K::kNone, "1", "S", true, true},
+        {"SKS", K::kGuardLever, "-1", "S", false, false},
+        {"M98B", K::kNone, "1", "S", true, true},
+        {"M39 EMR", K::kGuardLever, "-1", "S", true, false},
         // ---- #77 shotguns and PDWs ----
-        {"M1014", K::kCrossbolt, "-1", "S", true},
-        {"Saiga 12K", K::kAkLever, "-1", "S", false},
-        {"870MCS", K::kCrossbolt, "-1", "S", true},
-        {"DAO-12", K::kNone, "1", "S", true},
-        {"USAS-12", K::kArLever, "-1A", "AS", true},
-        {"MK3A1", K::kCrossbolt, "-A", "A", false},
-        {"SPAS-12", K::kCrossbolt, "-1", "S", false},
-        {"UMP-45", K::kHkLever, "-1A", "A2S", false},  // the catalog: auto, single and burst (its count to see)
-        {"PP-2000", K::kAmbiLever, "-1A", "AS", true},
-        {"PDW-R", K::kAmbiLever, "-1A", "A3S", false},  // the catalog: auto, single and burst (its count to see)
-        {"P90", K::kTriggerDisc, "-1A", "AS", true},
-        {"MP7", K::kAmbiLever, "-1A", "AS", true},
-        {"AS VAL", K::kGuardLever, "-A1", "AS", false},
-        {"PP-19", K::kAkLever, "-A1", "AS", false},
-        {"M5K", K::kHkLever, "-1A", "AS", false},
+        {"M1014", K::kCrossbolt, "-1", "S", true, false},
+        {"Saiga 12K", K::kAkLever, "-1", "S", true, false},
+        {"870MCS", K::kCrossbolt, "-1", "S", true, false},
+        {"DAO-12", K::kNone, "1", "S", true, true},
+        {"USAS-12", K::kArLever, "-1A", "AS", true, false},
+        {"MK3A1", K::kCrossbolt, "-A", "A", false, false},
+        {"SPAS-12", K::kCrossbolt, "-1", "S", false, false},
+        {"UMP-45", K::kHkLever, "-1A", "A2S", false, false},  // the catalog: auto, single and burst (its count to see)
+        {"PP-2000", K::kAmbiLever, "-1A", "AS", true, false},
+        {"PDW-R", K::kAmbiLever, "-1A", "A3S", false, false},  // the catalog: auto, single and burst (its count to see)
+        {"P90", K::kTriggerDisc, "-1A", "AS", true, true},
+        {"MP7", K::kAmbiLever, "-1A", "AS", true, false},
+        {"AS VAL", K::kGuardLever, "-A1", "AS", true, true},
+        {"PP-19", K::kAkLever, "-A1", "AS", false, false},
+        {"M5K", K::kHkLever, "-1A", "AS", false, false},
         // ---- #79 sidearms ----
-        {"M1911", K::kNone, "1", "S", true},
-        {"M9", K::kNone, "1", "S", true},
-        {"G17C", K::kNone, "1", "S", true},
-        {"MP443", K::kNone, "1", "S", true},
-        {"G18", K::kSlideLever, "1A", "AS", false},  // #79: full auto, the selector at the slide's rear left
-        {".44 Magnum", K::kNone, "1", "S", true},
-        {"93R", K::kFrameLever, "1B", "3S", false},
-        {"MP412 Rex", K::kNone, "1", "S", true},
+        {"M1911", K::kNone, "1", "S", true, true},
+        {"M9", K::kNone, "1", "S", true, true},
+        {"G17C", K::kNone, "1", "S", true, true},
+        {"MP443", K::kNone, "1", "S", true, true},
+        {"G18", K::kSlideLever, "1A", "AS", false, true},  // #79: full auto, the selector at the slide's rear left
+        {".44 Magnum", K::kNone, "1", "S", true, true},
+        {"93R", K::kFrameLever, "1B", "3S", false, false},
+        {"MP412 Rex", K::kNone, "1", "S", true, true},
     };
     return guns;
 }
