@@ -112,6 +112,8 @@ void HuntAnswer(bool vanished);
 
 // Every frame: logs the found draw's bone data about once a second.
 void Probe();
+// Guns never seen (gunlearn.h, weapon.txt "learnguns"): the learner's frame on the thread that presents (its readback). Nothing while it's off.
+void LearnFrame(IDXGISwapChain* swap);
 
 // The magazine of the gun the mod knows (the campaign's M16-type rifle): out of the gun, falling
 // to the floor and lying there a while (false if the gun hasn't been drawn yet, or it's already

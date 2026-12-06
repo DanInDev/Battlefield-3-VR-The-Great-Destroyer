@@ -112,6 +112,7 @@
 #include "pad.h"
 #include "postpin.h"
 #include "partkey.h"
+#include "gunlearn.h"
 #include "scopeview.h"
 #include "views.h"
 #include "wristdraw.h"
@@ -1208,6 +1209,8 @@ bool MatchesSelected(const float* bone) {
     return false;
 }
 
+void LearnTestRow(uint32_t bodyIndices);  // (after kHeldKinds: the test gun's row for the learner to check with)
+
 void ReadSelection() {
     static FILETIME lastWrite{};
     wchar_t path[MAX_PATH];
@@ -1474,6 +1477,8 @@ void ReadWeaponSelection() {
     //                        there: without it the game's camera set isn't hooked at all. "fpbatchlog 30": 30 kinds a second logged, not 12 (#50)
     //   "owntrace 5"         research, read-only, for 5 seconds: once a second for each kind of the arms' and held guns' draws, the last
     //                        4096-byte upload (bone 0, own or not, bound or not) and the buffers bound to the vertex shader (issue #29, OwnTrace)
+    //   "learnguns 1"        guns never seen learned (gunlearn.h, issue #36): their body, mesh, frame bone and depth pass, kept in heldguns.txt;
+    //                        "learnguns test 17013" learns that known gun (its colour draw's count) as new and checks it; off without the line
     float shift[3] = {}, floor = 0.0f, wcam[3] = {};
     bool hide = false, watch = false, dump = false, any = false, wcamSet = false;
     UINT hideFx[4] = {};
@@ -1535,6 +1540,8 @@ void ReadWeaponSelection() {
     int fpBatchLog = 0;  // "fpbatchlog": the first-person batches probe, off unless a line says otherwise (the line taken away, off at the next read)
     float buzzMin = input::kBuzzMinDefault;  // "buzzmin": every pulse at least this many ms, 50 unless a line says otherwise (likewise)
     float buzzTest[3] = {0.0f, 1.0f, 0.0f};  // "buzztest": ms, amplitude, hertz of a test pulse once a second, off unless a line says otherwise
+    int learnGuns = 0;          // "learnguns 1": guns never seen learned (gunlearn.h, issue #36); "learnguns test <count>": a known gun learned as new
+    uint32_t learnTest = 0;     // ... its colour draw's index count (likewise off with the line taken away)
     int sceneFacing = 1;  // "scenefacing": a scene's forward where the head faced as it began, on unless a line says otherwise (likewise)
     float bulletSpeed = bulletspeed::kDefault;  // "bulletspeed": every gun's bullets this many times as fast, the default unless a line says otherwise (likewise)
     bool bulletLine = false;
@@ -2614,6 +2621,19 @@ void ReadWeaponSelection() {
             line = next;
             continue;
         }
+        if (const char* lg = std::strstr(line, "learnguns")) {  // guns never seen learned (gunlearn.h, issue #36): off unless a line says otherwise
+            unsigned test = 0;
+            if (sscanf_s(lg + 9, " test %u", &test) == 1 && test) {
+                learnGuns = 1;
+                learnTest = test;
+            } else {
+                learnGuns = 1;
+                sscanf_s(lg + 9, "%d", &learnGuns);
+                learnGuns = learnGuns != 0;
+            }
+            line = next;
+            continue;
+        }
         if (const char* fb = std::strstr(line, "fpbatchlog")) {  // the first-person batches probe (fpbatch.cpp): read-only research
             fpBatchLog = 1;
             sscanf_s(fb + 10, "%d", &fpBatchLog);
@@ -3132,6 +3152,9 @@ void ReadWeaponSelection() {
         Log("Bench hands: the made-up head looking %.0f degrees down (benchlook)", benchLook);
     if (g_benchHands.exchange(benchHands != 0) != (benchHands != 0))
         Log("Bench hands: %s", benchHands ? "the hands' frame step from the Present hook while no headset session runs (benchhands 1)" : "off");
+    if (learnTest && learnTest != gunlearn::TestBody())
+        LearnTestRow(learnTest);
+    gunlearn::Set(learnGuns, learnTest);  // (said only when it changes)
     camera::SetSceneFacing(sceneFacing != 0);  // (said only when it changes)
     ammo::SetBulletSpeed(bulletSpeed, bulletLine);  // (likewise)
     if (g_heldShotOn.exchange(heldShot != 0) != (heldShot != 0))
@@ -4159,9 +4182,10 @@ void HandleUpload(const PendingMap& p) {
             // The gun's draws read only its first bones: those are always kept, for the magazine.
             // Whole uploads (some 600 a frame) only while something else needs them. The draw scan and its recording read the whole
             // palette too (ScanOwnDraw asks for all 4096 bytes): without hands active (no controllers, the bench) it never logged a
-            // draw, which read as "no palette is the player's own" (issue #29, 2026-12-02).
+            // draw, which read as "no palette is the player's own" (issue #29, 2026-12-02). So did the gun learner (LearnDraw asks for all of it):
+            // on the bench, learnguns 1 and the SVD drawn every frame, nothing learned (issue #36, 2026-12-02).
             if (p.size == kGloveUploadSize) {
-                bool whole = g_handShift.load(std::memory_order_relaxed) ||
+                bool whole = gunlearn::On() || g_handShift.load(std::memory_order_relaxed) ||
                              g_weaponShift.load(std::memory_order_relaxed) ||
                              g_weaponWatch.load(std::memory_order_relaxed) ||
                              g_dumpWanted.load(std::memory_order_relaxed) ||
@@ -10333,6 +10357,28 @@ constexpr HeldPart kHeldParts[] = {
 };
 uint32_t g_heldSightFrame[std::size(kHeldSights)] = {};  // the frame its body was last drawn in: its glass's key alone may be something else's
 uint32_t g_heldLensFrame[std::size(kHeldSights)] = {};   // the frame its lens was last drawn in
+// The learner's test (weapon.txt "learnguns test <count>", gunlearn.h): the known gun's row, to check what it learns against. A count no row has: said.
+void LearnTestRow(uint32_t bodyIndices) {
+    for (const HeldKind& k : kHeldKinds) {
+        if (k.bodyIndices != bodyIndices)
+            continue;
+        gunlearn::Check c;
+        c.bodyIndices = k.bodyIndices;
+        c.bodyStart = k.bodyStart;
+        c.depthIndices = k.depthIndices;
+        c.depthStart = k.depthStart ? k.depthStart : k.depthIndices;
+        c.frameBone = k.frameBone;
+        c.depthFrame = k.depthFrame >= 0 ? k.depthFrame : k.frameBone;
+        std::memcpy(c.rightPalm, k.rightPalm, sizeof(c.rightPalm));
+        std::memcpy(c.leftPalm, k.leftPalm, sizeof(c.leftPalm));
+        c.up = k.up;
+        std::memcpy(c.sights, k.sights, sizeof(c.sights));
+        c.shape = k.shape;
+        gunlearn::SetCheck(c);
+        return;
+    }
+    Log("Held gun: learnguns test %u: no held gun's row has that count (the colour draw's index count)", bodyIndices);
+}
 // recoil's sight at the eye (skin::Sight): each of those sights drawn on the held gun in a hand, its glass's middle on the gun's frame as the game draws
 // them (whatever the magnifying's switch says), and the frame its body was last drawn in. Forgotten at a change of gun (RigFor). Under g_handsMutex.
 struct GlassSeen {
@@ -11893,6 +11939,58 @@ void OwnTrace(ID3D11DeviceContext* ctx, UINT count, UINT start, INT base) {
     Log("Own trace: %u/%u/%d (%c): the last 4096-byte upload: %s; bound to the vertex shader: %s", count, start, base, kind, upload, used ? buffers : "nothing");
 }
 
+// Guns never seen (gunlearn.h, issue #36; off unless weapon.txt "learnguns"): what the learner is handed, as its header asks: a first-person draw (stencil
+// 32) with the player's own palette, the whole upload, bound for this very draw; no arm draw, no part of the M416 and none of its passes; and while no
+// gun the mod knows was drawn in the last 2 frames (with "learnguns test", the known gun is the one to learn, so not then). On the drawing thread, no
+// lock of this file's held (the learner's mutex comes after g_handsMutex, never before).
+// (A gun the mod knows is told by its draws' keys here, as fpbatchlog tags them (FpBatchKind 'G', 'W'), not by the hands' own frames: without hands
+// active, the bench, g_heldFrame is never set, and the learner took the M249 for a gun never seen, 2026-12-02.)
+std::atomic<uint32_t> g_learnKnownFrame{0};
+std::atomic<bool> g_learnKnownSeen{false};
+// The test gun's depth pass ("learnguns test <count>"): its row's, by count and start.
+bool LearnTestDepth(const DrawKey& key, uint32_t test) {
+    for (const HeldKind& held : kHeldKinds)
+        if (held.bodyIndices == test && held.depthIndices && key.indexCount == held.depthIndices &&
+            key.startIndex == (held.depthStart ? held.depthStart : held.depthIndices))
+            return true;
+    return false;
+}
+// A held sight's body or depth pass (kHeldSights: fpbatchlog tags none of them): never a gun to learn. The G36C's EoTech (9384/0, a row of its own)
+// reached the learner and went into heldguns.txt as refused for good (the bench, 2026-12-02; the review of #36).
+bool HeldSightDraw(const DrawKey& key) {
+    for (const HeldSight& s : kHeldSights)
+        if (SameDraw(key, s.body) || SameDraw(key, s.depth))
+            return true;
+    return false;
+}
+void LearnDraw(ID3D11DeviceContext* ctx, const DrawKey& key) {
+    if (HeldSightDraw(key))
+        return;
+    const uint32_t frame = g_frameSerial.load(std::memory_order_relaxed);
+    const char kind = FpBatchKind(key);
+    const bool known = kind == 'G' || kind == 'W';
+    if (known) {
+        g_learnKnownFrame.store(frame, std::memory_order_relaxed);
+        g_learnKnownSeen.store(true, std::memory_order_relaxed);
+    }
+    // (gunlearn::Handed: never a tagged draw; nothing while a known gun was drawn lately; the test's known gun let through.)
+    const uint32_t test = gunlearn::TestBody();
+    const bool testGun = test && known && (key.indexCount == test || (kind == 'G' && LearnTestDepth(key, test)));
+    if (!gunlearn::Handed(kind, test, testGun, g_learnKnownSeen.load(std::memory_order_relaxed), g_learnKnownFrame.load(std::memory_order_relaxed), frame))
+        return;
+    ID3D11DepthStencilState* state = nullptr;
+    UINT ref = 0;
+    ctx->OMGetDepthStencilState(&state, &ref);
+    if (state)
+        state->Release();
+    if (!(ref & kFirstPersonStencil))
+        return;
+    if (!t_upload.resource || t_upload.bytes.size() != kGloveUploadSize || !PlayersOwn(t_upload.bytes) || BoundSlot(ctx, t_upload.resource) < 0)
+        return;
+    gunlearn::NoteDraw(ctx, key.indexCount, key.startIndex, key.baseVertex, reinterpret_cast<const float*>(t_upload.bytes.data()), kGloveUploadSize / 48, frame,
+                       g_viewUploads.load(std::memory_order_relaxed));
+}
+
 void DrawIndexed(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, INT base) {
     postpin::Pin pin(ctx, count);  // the vignette's constants held as at 100 degrees for this draw (postpin.h)
     ++t_drawSerial;
@@ -11944,6 +12042,8 @@ void DrawIndexed(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, IN
             const bool own = t_upload.resource && t_upload.bytes.size() == kGloveUploadSize && PlayersOwn(t_upload.bytes) && BoundSlot(ctx, t_upload.resource) >= 0;
             shapemake::NoteDraw(ctx, count, start, base, own ? t_upload.bytes.data() : nullptr, own ? t_upload.bytes.size() : 0);
         }
+        if (gunlearn::On() && count >= gunlearn::kBodyLeast)
+            LearnDraw(ctx, key);
         // What's in the hands, its stock too, is drawn right up to the eye: cut off by the game's near plane, parts of it go invisible aiming down the sights (the user, 2026-11-05). In each of its passes, or the colour pass finds no depth to match.
         const bool uncut = !g_gunNearCut.load(std::memory_order_relaxed);
         if (key == kBarePistol) {
@@ -12761,6 +12861,27 @@ void HuntAnswer(bool vanished) {
     PublishHidden(g_huntRange.begin(), g_huntRange.begin() + (g_huntRange.size() + 1) / 2);
     Log("Draw hunt: arms %s; %zu candidates left, hiding %zu", vanished ? "vanished" : "still there",
         g_huntRange.size(), (g_huntRange.size() + 1) / 2);
+}
+
+// The learner's frame (gunlearn.h), on the thread that presents: its readback with the game's own Map and Unmap past the mod's hooks. Run while it's on, and
+// once more after it's switched off (it puts away what it had in flight then).
+void LearnFrame(IDXGISwapChain* swap) {
+    static bool was = false;
+    const bool on = gunlearn::On();
+    if (!on && !was)
+        return;
+    was = on;
+    ID3D11Device* device = nullptr;
+    if (!swap || FAILED(swap->GetDevice(IID_PPV_ARGS(&device))) || !device)
+        return;
+    ID3D11DeviceContext* immediate = nullptr;
+    device->GetImmediateContext(&immediate);
+    if (immediate) {
+        gunlearn::SetMap(reinterpret_cast<void*>(g_origMap[0]), reinterpret_cast<void*>(g_origUnmap[0]));
+        gunlearn::OnFrame(device, immediate);
+        immediate->Release();
+    }
+    device->Release();
 }
 
 void Probe() {

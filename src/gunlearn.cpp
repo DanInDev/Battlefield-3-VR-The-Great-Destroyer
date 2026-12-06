@@ -1433,21 +1433,43 @@ void SetCheck(const Check& c) {
     g_haveCheck = true;
 }
 
+// The three things a colour draw has and the depth pass (which has more indices than the body) lacks at least one of: render targets, a pixel
+// shader, and a colour write mask on the first target. Render targets alone told them apart in the campaign, where the depth pass has none; in
+// multiplayer it has render targets and a pixel shader bound, and the G36C's depth pass 21525/21525 was taken for a body until the mask was asked
+// (the bench, 2026-12-02). No blend state bound is the default's, which writes every colour. learntest l15 binds each way on a software card.
+bool ColourDraw(ID3D11DeviceContext* ctx) {
+    if (!ctx)
+        return false;
+    bool targets = false;
+    ID3D11RenderTargetView* bound[D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT] = {};
+    ctx->OMGetRenderTargets(D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT, bound, nullptr);
+    for (ID3D11RenderTargetView* t : bound)
+        if (t) {
+            targets = true;
+            t->Release();
+        }
+    if (!targets)
+        return false;
+    ID3D11PixelShader* ps = nullptr;
+    ctx->PSGetShader(&ps, nullptr, nullptr);
+    if (!ps)
+        return false;
+    ps->Release();
+    ID3D11BlendState* blend = nullptr;
+    ctx->OMGetBlendState(&blend, nullptr, nullptr);
+    if (!blend)
+        return true;
+    D3D11_BLEND_DESC desc{};
+    blend->GetDesc(&desc);
+    blend->Release();
+    return desc.RenderTarget[0].RenderTargetWriteMask != 0;
+}
+
 void NoteDraw(ID3D11DeviceContext* ctx, uint32_t count, uint32_t start, int base, const float* palette, uint32_t paletteBones, uint32_t frame, uint32_t view) {
     if (!g_mode.load(std::memory_order_relaxed) || count < kBodyLeast)
         return;
     g_busy.store(true, std::memory_order_relaxed);
-    // A colour draw has render targets; the depth pass, which has more indices than the body, has none.
-    bool colour = false;
-    if (ctx) {
-        ID3D11RenderTargetView* targets[D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT] = {};
-        ctx->OMGetRenderTargets(D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT, targets, nullptr);
-        for (ID3D11RenderTargetView* t : targets)
-            if (t) {
-                colour = true;
-                t->Release();
-            }
-    }
+    const bool colour = ColourDraw(ctx);
     std::lock_guard lock(g_mutex);
     if (!g_mode.load(std::memory_order_relaxed))
         return;  // switched off meanwhile: nothing taken (OnFrame has put away what was)

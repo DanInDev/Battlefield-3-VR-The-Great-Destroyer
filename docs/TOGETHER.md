@@ -131,6 +131,19 @@ nothing; the left chest's draw presses 6 (`drawrules.h`). On the bench `weapon.t
 (1 the scoreboard 3 s, 2 spot, 3 the quick knife, 6 the knife). Seen there: the scoreboard is one wide picture cut between the eyes;
 the knife swings within 1.5 s.
 
+**Guns the mod has never seen** (issue #36): `weapon.txt` `learnguns 1` hands the learner (`src/gunlearn.cpp`, built into the
+DLL now, off without the line) each first-person draw with the player's own palette while no gun the mod knows is drawn: it
+finds the gun's body, reads its mesh back once and learns its frame bone and body ("Held gun: draw N from S's mesh read: frame
+bone ..., its body ... m long"), then its depth pass ("... depth pass found"); refused meshes go into `heldguns.txt` beside the
+DLL. On the bench (2026-12-02) the G36C's body was read: frame bone 0, 0.74 m long; its EoTech (9384/0, a held sight: left out of the feed since) and a 2178-index part refused as no gun. A colour draw
+is one with render targets, a pixel shader and a colour write mask: multiplayer's depth pass has the first two bound (it was taken
+for a body till the mask was asked). Its depth pass is still not found in multiplayer ("21105's depth pass isn't found yet": the
+hunt looks for a depth draw whose palette holds the body's frame matrix; #51). A gun is "learned" (the line "a new gun
+learned ... the hands hold it now", saved) only once the game's palms on it are known too, and those come from the hands' own
+rig: with nobody in the headset that line never comes (#51). `learnguns test <count>` (a known gun, its colour draw's index
+count, the M16A4's 17013) runs the same steps on a known gun and checks the result against its row once it's learned, which
+likewise needs the hands.
+
 **The customize screen's soldier mirrors you** (issue #2): on the deploy screen's CUSTOMIZE tab the soldier on the right turns
 its head, leans and moves its hands and rifle as your mirror image (your right hand is its left). It is a soldier entity no
 player owns, staged below the level; the client poses it with your own pose while you have no soldier. `set preview off`
