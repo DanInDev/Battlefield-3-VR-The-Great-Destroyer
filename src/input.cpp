@@ -2307,6 +2307,7 @@ void QteAlone() {
 // Together mode's right B (NoteViewButton, inputrules.h StepB): its hold, and its grenade tap (issue #40) asked and under way.
 inputrules::BState g_bState;
 bool g_grenadeTapWanted = false;  // (Sync's thread alone: B's tap, sent with the hand's reload in Sync)
+bool g_bMagazineWanted = false;   // (Sync's thread alone: B's tap as the magazine release, with the left X the menu)
 // Together mode's left X as the game's menu and the off hand's trigger as the gun's light (inputrules::StepMenuX, StepLight): their keys down till then
 // (0: not down), the key the light went down on.
 inputrules::MenuXState g_menuX;
@@ -2331,6 +2332,7 @@ void ReleaseAll(bool keepCrouch = false, bool keepFire = false, bool keepX = fal
         g_grenadeUntil = 0;
     }
     g_grenadeTapWanted = false;
+    g_bMagazineWanted = false;
     if (g_menuUntil) {  // (left X's menu tap and the light's: let go with everything else)
         SendKey(kScanEscape, false);
         g_menuUntil = 0;
@@ -2531,11 +2533,14 @@ std::atomic<bool> g_reloadTapWanted{false};  // (TapGameReload: together mode's 
 
 void NoteViewButton(bool down) {
     const inputrules::BOut b = inputrules::StepB(g_bState, down, GetTickCount64(), togetherpolicy::Current() == togetherpolicy::Mode::kTogether,
-                                                 config::Get().mode == config::Mode::Theater);
+                                                 config::Get().mode == config::Mode::Theater,
+                                                 config::Get().togetherXMenu && hands::HoldsGun());
     if (b.view)
         g_viewToggleWanted.store(true, std::memory_order_relaxed);
     if (b.grenade)
         g_grenadeTapWanted = true;
+    if (b.magazine)
+        g_bMagazineWanted = true;
 }
 
 bool FireButton(const Mapping& m, bool rightDown, float leftPull, float rightPull) {
@@ -4170,6 +4175,11 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
         if (g_grenadeUntil && nowTap >= g_grenadeUntil) {
             g_grenadeUntil = 0;
             SendKey(kScanG, false);
+        }
+        // B tapped with a gun in a hand, the left X the menu: the magazine release, as X's tap was (MagazineTap: out, or one part way in out).
+        if (std::exchange(g_bMagazineWanted, false)) {
+            Log("Input: B tapped with a gun in hand: the magazine release");
+            input::MagazineTap();
         }
     }
 

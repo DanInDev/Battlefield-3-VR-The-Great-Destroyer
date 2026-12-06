@@ -34,7 +34,7 @@ struct Settings {
     // [together] height: the player's height in metres, the body's places and their reach fitted to it (bodyzones::SizeFor); 0: the 1.78 m reference.
     float togetherHeight = 0.0f;
     // [together] x_menu (the owner, 2026-12-06): the left X opens the game's menu (Escape, and the flat screen to see it), no magazine or reload by X
-    // (inputrules::StepMenuX). 0: X as in the campaign.
+    // (inputrules::StepMenuX); B tapped with a gun in a hand is then the magazine release (StepB). 0: X as in the campaign, B a grenade.
     bool togetherXMenu = true;
     // [together] light_trigger: the gun in both hands, a short pull of the other hand's trigger switches its light or laser (inputrules::StepLight),
     // by the game's weapon-light key light_key (a DirectInput key number: 20 is T). 0: off.

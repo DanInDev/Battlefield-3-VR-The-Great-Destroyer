@@ -811,6 +811,8 @@ inline bool NoteResult(SessionLoss& l, int result) {
 // (once a hold, as F8 does); let go sooner, it throws a grenade: the game's own throw (ConceptThrowGrenade, G or the key the player moved it to), tapped
 // kGrenadeTapMs. The tap is told at the let-go, so a hold for the view never throws. Not on the flat screen (the deploy screen's and the round's end's
 // menus take no grenade), and nothing in the campaign, whose B stays as it was.
+// With the left X as the game's menu (StepMenuX) and a gun in a hand (`magazine`), the tap is the gun's magazine release instead (the owner, 2026-12-06:
+// "Gun hand's B", #72's plan): the grenade then only with the hands free of the gun (put away, or no gun held).
 constexpr unsigned long long kBViewHoldMs = 700, kGrenadeTapMs = 150;
 struct BState {
     bool down = false;
@@ -820,8 +822,9 @@ struct BState {
 struct BOut {
     bool view = false;     // switch the flat screen and the headset's view now
     bool grenade = false;  // tap the game's grenade throw now
+    bool magazine = false; // the held gun's magazine release now (input::MagazineTap)
 };
-inline BOut StepB(BState& s, bool down, unsigned long long nowMs, bool together, bool flatScreen) {
+inline BOut StepB(BState& s, bool down, unsigned long long nowMs, bool together, bool flatScreen, bool magazine = false) {
     BOut out;
     if (!together) {
         s = BState();
@@ -838,7 +841,9 @@ inline BOut StepB(BState& s, bool down, unsigned long long nowMs, bool together,
         }
         return out;
     }
-    out.grenade = s.down && !s.taken && !flatScreen;
+    const bool tap = s.down && !s.taken && !flatScreen;
+    out.magazine = tap && magazine;
+    out.grenade = tap && !magazine;
     s = BState();
     return out;
 }

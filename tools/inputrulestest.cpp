@@ -2737,7 +2737,8 @@ void RowGrenade() {
 
     const std::string input = ReadSource("src/input.cpp");
     const bool rule = input.find("inputrules::StepB(g_bState, down, GetTickCount64(), togetherpolicy::Current() == togetherpolicy::Mode::kTogether,") != std::string::npos &&
-                      input.find("config::Get().mode == config::Mode::Theater);") != std::string::npos;
+                      input.find("config::Get().mode == config::Mode::Theater,") != std::string::npos &&
+                      input.find("config::Get().togetherXMenu && hands::HoldsGun());") != std::string::npos;
     const bool sent = input.find("if (std::exchange(g_grenadeTapWanted, false) && !g_grenadeUntil) {") != std::string::npos &&
                       input.find("            SendKey(kScanG, true);\n            g_grenadeUntil = nowTap + inputrules::kGrenadeTapMs;") != std::string::npos &&
                       input.find("        if (g_grenadeUntil && nowTap >= g_grenadeUntil) {\n            g_grenadeUntil = 0;\n            SendKey(kScanG, false);") != std::string::npos;
@@ -2775,6 +2776,25 @@ void RowMenuLight() {
     inputrules::MenuXState off;
     const inputrules::MenuXOut campaign = inputrules::StepMenuX(off, true, false, false);
     Report("20", "off (the campaign, x_menu=0): nothing", !campaign.escape && !campaign.view, "%d/%d", campaign.escape, campaign.view);
+    // B with the menu on X and a gun in a hand: its tap the magazine release, never a grenade; held, the view still; on the flat screen nothing.
+    const auto bTap = [](unsigned long long ms, bool magazine, bool flat) {
+        inputrules::BState s;
+        inputrules::BOut sum;
+        int views = 0;
+        unsigned long long t = 4000;
+        for (const unsigned long long from = t; t - from <= ms; t += kStepMs)
+            views += inputrules::StepB(s, true, t, true, flat, magazine).view;
+        const inputrules::BOut up = inputrules::StepB(s, false, t, true, flat, magazine);
+        sum.grenade = up.grenade;
+        sum.magazine = up.magazine;
+        sum.view = views + up.view > 0;
+        return sum;
+    };
+    const inputrules::BOut mag = bTap(140, true, false), noGun = bTap(140, false, false), magHold = bTap(800, true, false), magFlat = bTap(140, true, true);
+    Report("20d", "B: with a gun the tap is the magazine release, without one a grenade; held the view; flat nothing",
+           mag.magazine && !mag.grenade && !noGun.magazine && noGun.grenade && magHold.view && !magHold.magazine && !magFlat.magazine && !magFlat.grenade,
+           "gun %d/%d, none %d/%d, held view %d mag %d, flat %d/%d", mag.magazine, mag.grenade, noGun.magazine, noGun.grenade, magHold.view, magHold.magazine,
+           magFlat.magazine, magFlat.grenade);
 
     // The light: a short pull with both hands free on the gun, at its let-go; the edges.
     const auto pull = [](unsigned long long ms, bool freeAtPress, bool freeLater, bool on = true, float most = 1.0f) {
