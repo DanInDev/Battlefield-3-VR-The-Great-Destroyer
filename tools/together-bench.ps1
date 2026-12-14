@@ -78,15 +78,25 @@ function Get-Human {
 }
 function Test-Alive([string]$Name) { "$(Invoke-Rcon bfvr.sync ammo $Name)" -notmatch 'no gun in hand' }
 
+# The client window in front. Windows refuses SetForegroundWindow from a process that didn't get the last input: with the Claude app in
+# front both tries failed (2026-12-14). An Alt pressed and let go by this process counts as that input, so the third try is allowed.
+function Set-ClientFront([IntPtr]$h) {
+	[void][Bench]::SetForegroundWindow($h); Start-Sleep -Milliseconds 400
+	if ([Bench]::GetForegroundWindow() -ne $h) { [Bench]::SwitchToThisWindow($h, $true); Start-Sleep -Milliseconds 600 }
+	if ([Bench]::GetForegroundWindow() -ne $h) {
+		[Bench]::keybd_event(0x12, 0, 0, [UIntPtr]::Zero); [Bench]::keybd_event(0x12, 0, 2, [UIntPtr]::Zero)
+		[void][Bench]::SetForegroundWindow($h); Start-Sleep -Milliseconds 600
+	}
+	if ([Bench]::GetForegroundWindow() -ne $h) { throw 'Could not bring the client to the front.' }
+}
+
 # A click at a point given as fractions of the client window (its own pixels: the square window the VR mod makes).
 function Invoke-Click([double]$FX, [double]$FY, [switch]$Chained) {
 	$client = Get-Client
 	if (-not $client) { throw 'No VU client window.' }
 	$h = $client.MainWindowHandle
 	$r = New-Object Bench+RECT; [void][Bench]::GetWindowRect($h, [ref]$r)
-	[void][Bench]::SetForegroundWindow($h); Start-Sleep -Milliseconds 400
-	if ([Bench]::GetForegroundWindow() -ne $h) { [Bench]::SwitchToThisWindow($h, $true); Start-Sleep -Milliseconds 600 }
-	if ([Bench]::GetForegroundWindow() -ne $h) { throw 'Could not bring the client to the front.' }
+	Set-ClientFront $h
 	$sx = $r.L + [int]($FX * ($r.R - $r.L)); $sy = $r.T + [int]($FY * ($r.B - $r.T))
 	[void][Bench]::SetCursorPos($sx, $sy); Start-Sleep -Milliseconds 150
 	[Bench]::mouse_event(0x2, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 80; [Bench]::mouse_event(0x4, 0, 0, 0, [UIntPtr]::Zero)
@@ -122,8 +132,7 @@ function Invoke-Key([string]$Key) {
 	$client = Get-Client
 	if (-not $client) { throw 'No VU client window.' }
 	$h = $client.MainWindowHandle
-	[void][Bench]::SetForegroundWindow($h); Start-Sleep -Milliseconds 300
-	if ([Bench]::GetForegroundWindow() -ne $h) { throw 'Could not bring the client to the front.' }
+	Set-ClientFront $h
 	$scan = [byte]([Bench]::MapVirtualKey([uint32]$vk, 0))
 	[Bench]::keybd_event([byte]$vk, $scan, 0x8, [UIntPtr]::Zero); Start-Sleep -Milliseconds 400  # (80 ms was under a frame at the bench's 7 fps: 2 never drew the pistol, 2026-12-06)
 	[Bench]::keybd_event([byte]$vk, $scan, 0xA, [UIntPtr]::Zero)
@@ -137,8 +146,9 @@ function Get-Spot([string]$What) {
 	$r = New-Object Bench+RECT; [void][Bench]::GetWindowRect($client.MainWindowHandle, [ref]$r)
 	$aspect = ($r.R - $r.L) / [math]::Max(1, $r.B - $r.T)
 	$square = @{ soldier = @((100 / 1080), (540 / 1080)); deploy = @((752 / 1080), (670 / 1080)) }
-	# (the soldier card from vu-lab's 1296x759; DEPLOY measured on the mod's own 16:9 deploy screen, 1336,771 of 1920x1080)
-	$wide = @{ soldier = @((338 / 1296), (390 / 759)); deploy = @((1336 / 1920), (771 / 1080)) }
+	# (the soldier card from vu-lab's 1296x759; DEPLOY on the mod's own 16:9 deploy screen: 1336,771 of 1920x1080 until 2026-12-06, then
+	# measured again 2026-12-14 at 1271,730, when 1336,771 fell just under the button and four clicks deployed nothing)
+	$wide = @{ soldier = @((338 / 1296), (390 / 759)); deploy = @((1271 / 1920), (730 / 1080)) }
 	if ([math]::Abs($aspect - 1) -lt 0.08) { return $square[$What] }
 	if ([math]::Abs($aspect - 16 / 9) -lt 0.12) { return $wide[$What] }
 	throw "The client window is $($r.R - $r.L)x$($r.B - $r.T): neither square nor 16:9, no measured spot for '$What'."
