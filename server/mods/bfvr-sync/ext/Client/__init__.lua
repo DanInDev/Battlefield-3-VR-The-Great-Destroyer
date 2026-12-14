@@ -15,7 +15,7 @@ local Objectives = require('objectives')
 
 local config = { url = 'http://127.0.0.1:47290/pose', send = true, apply = true, head = true, left = true, right = true, lean = true, stress = false, full = 30,
 	preview = true, fake = nil, wrists = true,
-	rate = 30, stale = 1000, interp = 'auto', motion = false, aim = true, calm = 0.6, passes = '5', bones = false, fingers = true, seats = true }
+	rate = 30, stale = 1000, interp = 'auto', motion = false, aim = true, calm = 0.6, mark = false, tag = 1.0001, passes = '5', bones = false, fingers = true, seats = true }
 local bridge = { inFlight = false, nextTry = 0, ok = 0, failed = 0, pose = nil, at = 0, lastText = '-' }
 local relay = { since = 0, sent = 0, received = 0 }
 local others = {} -- [name] = { target = pose, shown = pose, at = ms }
@@ -613,6 +613,16 @@ local function poseIn(deltaTime, pass)
 	if S.checking and pass ~= 9 then
 		pcall(probePass, pass)
 	end
+	if config.mark ~= false and config.mark ~= 'off' then
+		-- (research, issue #66: 'set mark <bone>' writes a marker translation into that bone of VR_Stand in every pass, for the VR mod's
+		-- 'posescan 12.3456 -7.6543 3.1416' to find where the game keeps the pose)
+		pcall(function()
+			local st = PlayerManager:GetPlayerByName('VR_Stand')
+			if st ~= nil and st.soldier ~= nil and st.soldier.ragdollComponent ~= nil then
+				st.soldier.ragdollComponent:SetLocalTransform(tonumber(config.mark), QuatTransform(Quat(0, 0, 0, 1), Vec4(12.3456, -7.6543, 3.1416, 1)))
+			end
+		end)
+	end
 	if not config.apply or not passWanted(pass) then
 		return
 	end
@@ -623,6 +633,7 @@ local function poseIn(deltaTime, pass)
 		-- (every posing pass reads the skeleton afresh: in pass 2 of a simulation frame the animation has put its own arm back since pass 5,
 		-- and the lean turns the read bones in place, so a pass reusing pass 5's would lean twice; issue #66)
 		S.newFrame()
+		S.tag = tonumber(config.tag) or 1.0001
 		local me = PlayerManager:GetLocalPlayer()
 		local now = SharedUtils:GetTimeMS()
 		local k = first and math.min(1, frameTime * 15) or 0 -- (a later pass in the same frame: the same pose again, no further step)
@@ -909,7 +920,7 @@ Events:Subscribe('Level:Destroy', function()
 end)
 
 -- The server mod's version for the VR mod (docs/MULTIPLAYER.md: the same build on every side): told every 30 s, the DLL logs a change.
-local MOD_VERSION = '0.2.9' -- in step with mod.json and the server part's
+local MOD_VERSION = '0.2.10' -- in step with mod.json and the server part's
 local versionDue = 0
 
 Events:Subscribe('Engine:Update', function(deltaTime)

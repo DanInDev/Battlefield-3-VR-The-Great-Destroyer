@@ -211,7 +211,9 @@ RCON commands of the server mod (`server\vu-server.ps1 rcon bfvr.sync ...`):
 | `set interp auto` (default), `set interp <ms>`, `set interp off` | how others' poses are shown: `auto` plays them back about 90 ms late, moving straight between the two received poses about that time (snapshot interpolation; the delay follows the arrivals' spacing plus three times their jitter, drifting at most 2% of a frame); a number fixes the delay; `off` eases toward the newest pose as before 0.2.7 |
 | `set motion on` | the report's `motion:` line per posed player: the shown right hand's speed, how much it changes frame to frame (bench 2026-12-14, `fake sweep` on the mirrored VR_Stand: easing 33-40%, `auto` 3-4%, a fixed 100 ms 3%), how late it is shown and how often no next pose had come |
 | `set check on` | the clients report how far the hands ended from their targets (median and 90th percentile over every frame), the frame order (`frame order`: update passes, `o`/`x` whether VR_Stand's hand is ours or the animation's, `W` our write, `E`/`F` the frame's start and end), and `getters`: per pose store of the ragdoll, how often VR_Stand's right hand popped (away one frame and back) / moved / frames, read at the frame's end |
-| `set passes 5` (default), `set passes 2+5`, `set passes sim`, `... +9` | the update passes the poses are written in (any separator; a later pass in the same frame writes the same pose again); `sim` only in pass 2 of a simulation frame; `9` is `Client:PostFrameUpdate`. None of them stops the arms' phasing (2026-12-14, see the note below the table) |
+| `set passes 5` (default), `set passes 2+5`, `set passes sim`, `... +9` | the update passes the poses are written in (any separator; a later pass in the same frame writes the same pose again); `sim` only in pass 2 of a simulation frame; `9` is `Client:PostFrameUpdate`. None of them stopped the arms' phasing (2026-12-14): the VR mod does that now, see the note below the table |
+| `set tag 1.0001` (default), `set tag 1` | the scale the poses are written with: 1.0001 tags them for the VR mod to keep through the game's animation (`remotepose.cpp`); 1 leaves simulation frames to the animation (the A/B for the bench) |
+| `set mark <bone>`, `set mark off` | research: a marker translation (12.3456 -7.6543 3.1416) written into that bone of VR_Stand in every pass, for the VR mod's `posescan` |
 | `set stress on` | each client puts its own pose on every soldier in range (the cost of many VR players) |
 | `set fast on\|off`, `set full <m>` | the optimised posing (default on); full detail within that many metres (default 30) |
 | `report`, `stats` | each client's bridge, sends, receives, what it shows and its cost; the server's counts |
@@ -236,9 +238,18 @@ none with the posing off. The video agreed: still pose, the stand-in's figure po
 0.1-0.3% unposed, the pops on the arms and gun. Writing the world stores ourselves (parent world x local, which rebuilds the
 engine's own to 0.5 cm unposed) cleared the store's pops but not the picture's. `GetRenderTransform` is no per-bone store: it
 gives the same matrix (the soldier's) for every bone, and writing it per bone tore the mesh into spikes. The VU API has no hook
-between the animation and the pose's build (its docs list no animation event or switch), so the fix is native: the VR mod's DLL
-writing the remote players' arms after the animation, or keeping the animation off their arms. The size of a pop is how far the
-animation's arms are from the VR pose, so it shows little where the two agree (the gun level, held in front).
+between the animation and the pose's build (its docs list no animation event or switch), so the fix is native.
+
+**Fixed natively (VR mod `src/remotepose.cpp`, bfvr-sync 0.2.10).** The animation's last step for one character is `0x00520740`
+(VU's `vu.exe` is BF3's image at 0x400000): it copies the blended animation into the character's local pose, `[pose object +
+0xFC]`, one QuatTransform (translation + scale, rotation; 0x20 bytes) per bone, `byte [job + 0x24]` bones (213 for a soldier).
+Found with a marker Lua wrote into a bone (`set mark <bone>`, the VR mod's `posescan x y z`) and a write watch on it
+(`posewatch <hex>`): its store at 0x005207CD was the game's only writer. bfvr-sync writes its bones with a scale of 1.0001 (`set
+tag 1` turns it off); the hook remembers the tagged bones before the copy and puts back the ones the animation overwrote
+(tagged 1.0002, so Lua reads them as its own and the hook never takes them for a fresh write; what isn't written again for 250 ms
+goes back to the animation). Bench, still pose, 4 runs each: the figure's pops 0.57-0.90% of its pixels a frame untagged,
+0.00-0.01% tagged (frames with a pop: 47-57 against 0), the same as an unposed stand-in; a sweeping pose 0.62-0.70% against
+0.01-0.02%, moving smoothly. The world store's hand popped 3 frames of 139 (54 before). `remotepose 0` in `weapon.txt` turns it off.
 
 The VR mod's pose endpoint answers `503` until a headset pose is there (`curl http://127.0.0.1:47290/pose`).
 

@@ -26,6 +26,7 @@ together mode only:
    posebridge (HTTP on 127.0.0.1:47290) ◄──► client Lua (server/mods/bfvr-sync/ext/Client) ◄─NetEvent─► server Lua (ext/Server)
    GET /pose 30/s (posewire.h's line)          poses other VR players' soldiers                 checks, relays, the pouch, RCON bfvr.sync
    /ammo/state, /gun/slots, /hit, /round       tells counts, slots, hits, the round
+   remotepose.cpp: the poses the client Lua writes (tagged scale 1.0001) kept through the game's animation (hook 0x00520740, #66)
 ```
 
 **The one big difference from BF4-VR.** BF4-VR renders each eye with its own camera and hands the runtime separate layers: the
@@ -42,6 +43,7 @@ way to the headset. A panel that must be crisp (text, the minimap) would gain fr
 | Game's main thread | `skin.cpp` (weapon.txt re-read), `hands.cpp` Update, `input.cpp` Sync (inside the XR frame) | game state reads, hands, keys sent |
 | Render thread | `d3d11_hook.cpp` Present → `xr_runtime.cpp` OnPresent, `overlay.cpp`, `wristdraw.cpp` Present | eyes, HUD per eye, panels, the headset's frame |
 | Pose bridge | `posebridge.cpp` (its own thread, together only) | answers the client Lua |
+| The animation's copy | `remotepose.cpp` (the game's animation workers, together only) | puts the tagged bones back over the animation, under a mutex |
 | Scans | `scanthread.h`, `finder.cpp` | memory searches off the frame |
 
 Data between threads goes through atomics or a small mutex per value (see `posebridge.cpp` g_srv*, `wristdraw.cpp` g_head), never

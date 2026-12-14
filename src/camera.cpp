@@ -60,6 +60,11 @@ std::atomic<bool> g_weaponTest{false};
 std::atomic<float> g_weaponTestOffset[3];
 std::atomic<uint32_t> g_hits{0};
 std::atomic<uintptr_t> g_writers[kMaxWriters];
+// weapon.txt "posewatch <hex address>" (issue #66, research): the last slot watches that address instead, its writers kept apart.
+std::atomic<uintptr_t> g_researchWatch{0};
+constexpr int kMaxResearchWriters = 16;
+std::atomic<uintptr_t> g_researchWriters[kMaxResearchWriters];
+std::atomic<uint32_t> g_researchHits{0};
 int g_writersLogged = 0;
 
 // ---- Render FOV ----
@@ -682,6 +687,20 @@ LONG CALLBACK OnException(EXCEPTION_POINTERS* info) {
             continue;
         uintptr_t watched = g_slots[i].load(std::memory_order_relaxed);
         uintptr_t watchOffset = g_slotOffsets[i].load(std::memory_order_relaxed);
+        if (watched && watched == g_researchWatch.load(std::memory_order_relaxed) && DebugRegister(c, i) == watched) {
+#ifdef _WIN64
+            const uintptr_t ip = c->Rip;
+#else
+            const uintptr_t ip = c->Eip;
+#endif
+            for (auto& slot : g_researchWriters) {
+                uintptr_t current = slot.load(std::memory_order_relaxed);
+                if (current == ip || (current == 0 && slot.compare_exchange_strong(current, ip)))
+                    break;
+            }
+            g_researchHits.fetch_add(1, std::memory_order_relaxed);
+            continue;
+        }
         if (!watched || DebugRegister(c, i) != watched + watchOffset) {
             // Left over from a camera address that is no longer current: disarm it in this thread.
             c->Dr7 &= ~EnableBits(i);
@@ -816,6 +835,8 @@ void DesiredSlots(uintptr_t (&out)[kSlots]) {
     if (weapon && camera::Resolve(config::GetAim().gameCamera, weaponAddress) && LooksValid(weaponAddress))
         out[kWeaponSlot] = weaponAddress;
     g_weaponAddress = out[kWeaponSlot] ? weaponAddress : 0;
+    if (const uintptr_t research = g_researchWatch.load())
+        out[kSlots - 1] = research;
 }
 
 // The game's own threads. (A Toolhelp snapshot lists every thread on the PC: 11 ms with SteamVR
@@ -852,7 +873,7 @@ DWORD WINAPI WatchThread(LPVOID) {
         DesiredSlots(desired);
         bool fov = g_renderFov.load() > 0.0f;
         for (int i = 0; i < kSlots; ++i)
-            offsets[i] = WatchOffset(i, fov);
+            offsets[i] = desired[i] && desired[i] == g_researchWatch.load() ? 0 : WatchOffset(i, fov);
         // A camera block often fails validation for a moment while BF3 rewrites it. Keep the
         // breakpoint on it for up to a second rather than re-arming every thread each flicker;
         // the handler checks the block again before every write anyway.
@@ -916,6 +937,22 @@ void LogWatch() {
         any |= slot.load() != 0;
     if (!any)
         return;
+    if (const uintptr_t research = g_researchWatch.load()) {
+        const auto base = gamebase::Base();
+        char list[400] = {};
+        size_t used = 0;
+        for (auto& w : g_researchWriters) {
+            const uintptr_t ip = w.load();
+            if (!ip)
+                break;
+            used += static_cast<size_t>(std::snprintf(list + used, sizeof(list) - used, " %08X(+%X)", static_cast<unsigned>(ip),
+                                                      static_cast<unsigned>(ip - base)));
+            if (used >= sizeof(list))
+                break;
+        }
+        Log("Pose watch: %08X written %u times in the last second, by the instruction before:%s", static_cast<unsigned>(research),
+            g_researchHits.exchange(0), list);
+    }
     uint32_t hits = g_hits.exchange(0);
     Log("Camera watch: %u writes in the last second, eye offset %.3f m", hits, g_eyeOffset.load());
     auto base = gamebase::Base();
@@ -1051,6 +1088,14 @@ void Probe() {
     }
     Log("Camera probe: pos (%.2f, %.2f, %.2f) forward (%.2f, %.2f, %.2f)", t.trans[0], t.trans[1], t.trans[2],
         t.forward[0], t.forward[1], t.forward[2]);
+}
+
+void SetResearchWatch(uintptr_t address) {
+    for (auto& w : g_researchWriters)
+        w = 0;
+    g_researchHits = 0;
+    g_researchWatch = address;
+    Log("Pose watch: %08X", static_cast<unsigned>(address));
 }
 
 void StartWatch() {
