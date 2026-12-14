@@ -205,6 +205,8 @@ RCON commands of the server mod (`server\vu-server.ps1 rcon bfvr.sync ...`):
 | `set seats on\|off` | a seated VR player's head posed (default on; nothing shows yet, #24) |
 | `set fingers on\|off` | the fingers (grip and trigger) sent and shown (default on, #21) |
 | `set bones on` | the report lists the finger bones under each hand, VR_Stand's finger axes measured and the bends it holds now (#21) |
+| `set interp auto` (default), `set interp <ms>`, `set interp off` | how others' poses are shown: `auto` plays them back about 90 ms late, moving straight between the two received poses about that time (snapshot interpolation; the delay follows the arrivals' spacing plus three times their jitter, drifting at most 2% of a frame); a number fixes the delay; `off` eases toward the newest pose as before 0.2.7 |
+| `set motion on` | the report's `motion:` line per posed player: the shown right hand's speed, how much it changes frame to frame (bench 2026-12-14, `fake sweep` on the mirrored VR_Stand: easing 33-40%, `auto` 3-4%, a fixed 100 ms 3%), how late it is shown and how often no next pose had come |
 | `set check on` | the clients report how far the hands ended from their targets (median and 90th percentile over every frame) |
 | `set stress on` | each client puts its own pose on every soldier in range (the cost of many VR players) |
 | `set fast on\|off`, `set full <m>` | the optimised posing (default on); full detail within that many metres (default 30) |
