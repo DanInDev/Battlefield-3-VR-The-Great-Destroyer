@@ -15,7 +15,7 @@ local Objectives = require('objectives')
 
 local config = { url = 'http://127.0.0.1:47290/pose', send = true, apply = true, head = true, left = true, right = true, lean = true, stress = false, full = 30,
 	preview = true, fake = nil, wrists = true,
-	rate = 30, stale = 1000 }
+	rate = 30, stale = 1000, passes = '5' }
 local bridge = { inFlight = false, nextTry = 0, ok = 0, failed = 0, pose = nil, at = 0, lastText = '-' }
 local relay = { since = 0, sent = 0, received = 0 }
 local others = {} -- [name] = { target = pose, shown = pose, at = ms }
@@ -187,10 +187,59 @@ end
 -- 3. On every other VR player's soldier, each frame (in the update pass where SetLocalTransform shows: 5).
 local frameTime = 1 / 60
 local frames = { count = 0, time = 0, fps = 0 }
+local engineFrame, posedFrame = 0, -1
 Events:Subscribe('Engine:Update', function(deltaTime)
 	frameTime = deltaTime
 	frames.count, frames.time = frames.count + 1, frames.time + deltaTime
+	engineFrame = engineFrame + 1
 end)
+
+-- The update passes the poses are put on in (config.passes, 'set passes 5,1'): the first of them in a frame smooths and poses, the later
+-- ones put the same pose on again, in case the animation put its own back in between (issue #66: on the bench it did every third frame).
+local applyIn, applyInFrom = {}, nil
+local function passWanted(pass)
+	if applyInFrom ~= config.passes then
+		applyIn, applyInFrom = {}, config.passes
+		for word in string.gmatch(tostring(config.passes), '%d+') do
+			applyIn[tonumber(word)] = true
+		end
+	end
+	return applyIn[pass] == true
+end
+
+-- The pass probe (with 'set check on'): in each pass, whether VR_Stand's right hand still holds what we wrote (issue #66).
+local probe = {}
+local function probePass(pass)
+	local player = PlayerManager:GetPlayerByName('VR_Stand')
+	local soldier = player ~= nil and player.soldier or nil
+	if soldier == nil then
+		return
+	end
+	local ours = S.handIsOurs(soldier)
+	if ours == nil then
+		return
+	end
+	local p = probe[pass]
+	if p == nil then
+		p = { calls = 0, ours = 0 }
+		probe[pass] = p
+	end
+	p.calls = p.calls + 1
+	if ours then
+		p.ours = p.ours + 1
+	end
+end
+local function probeSummary()
+	local words = {}
+	for pass = 0, 15 do
+		local p = probe[pass]
+		if p ~= nil then
+			table.insert(words, string.format('%d:%d/%d', pass, p.ours, p.calls))
+		end
+	end
+	probe = {}
+	return #words > 0 and table.concat(words, ' ') or '-'
+end
 
 local headOnly = { head = true, lean = false, left = false, right = false }
 
@@ -240,17 +289,24 @@ local clock = (os ~= nil and os.clock ~= nil) and os.clock or function()
 end
 
 Events:Subscribe('UpdateManager:Update', function(deltaTime, pass)
-	if pass ~= 5 or not config.apply then
+	if S.checking then
+		pcall(probePass, pass)
+	end
+	if not config.apply or not passWanted(pass) then
 		return
 	end
+	local first = posedFrame ~= engineFrame
+	posedFrame = engineFrame
 	local started = clock()
 	local ok, problem = pcall(function()
-		S.newFrame()
+		if first then
+			S.newFrame()
+		end
 		local me = PlayerManager:GetLocalPlayer()
 		local now = SharedUtils:GetTimeMS()
-		local k = math.min(1, frameTime * 15)
+		local k = first and math.min(1, frameTime * 15) or 0 -- (a later pass in the same frame: the same pose again, no further step)
 		-- (what was shown, for the report: put together only every 30th frame)
-		local words = applied.frames % 30 == 0 and {} or nil
+		local words = first and applied.frames % 30 == 0 and {} or nil
 		local eye = ClientUtils:GetCameraTransform().trans
 		-- Detail by distance: everything within config.full metres, beyond it the head's turn alone (hands a few pixels wide there).
 		headOnly.head = config.head
@@ -339,7 +395,9 @@ Events:Subscribe('UpdateManager:Update', function(deltaTime, pass)
 				end
 			end
 		end
-		applied.frames = applied.frames + 1
+		if first then
+			applied.frames = applied.frames + 1
+		end
 		if words ~= nil then
 			applied.last = #words > 0 and table.concat(words, ',') or '-'
 		end
@@ -612,6 +670,7 @@ Events:Subscribe('Engine:Update', function(deltaTime)
 	if S.checking then
 		table.insert(lines, string.format('check: the hands off their targets (median/90th percentile) right=%s left=%s', S.checkSummary('right'),
 			S.checkSummary('left')))
+		table.insert(lines, 'jitter: ' .. S.jitterSummary() .. '; passes ' .. tostring(config.passes) .. ', hand ours/seen by pass ' .. probeSummary())
 	end
 	local me = PlayerManager:GetLocalPlayer()
 	local function about(player)
