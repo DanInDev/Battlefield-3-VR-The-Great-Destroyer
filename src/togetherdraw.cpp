@@ -172,8 +172,8 @@ void Update(const XrPosef& head) {
         g_claimed[off] = r.offZone != bodyzones::Item::None;
     if (r.draw == bodyzones::Item::None)
         return;
-    // The primary let go of hangs on the sling as the game's weapon still (#67, hands.cpp): a grab there takes it into the gun hand, no key.
-    const drawrules::Out o = g_switcher.Request(r.draw, known, slots, r.draw == bodyzones::Item::Primary && hands::GunStowed(), now);
+    // The primary or sidearm let go of hangs at the sling or the hip as the game's weapon still (#67, #95, hands.cpp): a grab there takes it into the gun hand, no key.
+    const drawrules::Out o = g_switcher.Request(r.draw, known, slots, hands::GunStowed(), now);
     if (o.event == drawrules::Event::TakeIntoHand)
         hands::SlingDraw(gun);
     PressFor(o, slots);
@@ -228,7 +228,7 @@ void Bench() {
         Log("Together draw (bench): the grip pressed at (%.2f, %.2f, %.2f), %s's place; the zones say %s", f.gunHand.x, f.gunHand.y, f.gunHand.z,
             bodyzones::ItemName(zone.item), bodyzones::ItemName(r.zone));
     if (r.draw != bodyzones::Item::None) {
-        const drawrules::Out o = g_switcher.Request(r.draw, known, slots, r.draw == bodyzones::Item::Primary && hands::GunStowed(), now);
+        const drawrules::Out o = g_switcher.Request(r.draw, known, slots, hands::GunStowed(), now);
         if (o.event == drawrules::Event::TakeIntoHand)
             hands::SlingDraw(1);
         PressFor(o, slots);
