@@ -1049,6 +1049,10 @@ bool ToArms(skin::HandTargets& t, ID3D11DeviceContext* ctx, int* eyeOut = nullpt
         Compose(v, t.slingPose, pose);
         std::memcpy(t.slingPose, pose, sizeof(pose));
     }
+    if (t.hipDrawn) {  // the sidearm at the hip (#95), alike
+        Compose(v, t.hipPose, pose);
+        std::memcpy(t.hipPose, pose, sizeof(pose));
+    }
     // The right glove's own placings (skin::RightGlove): the gun it's drawn on as the game holds it, or its own place.
     if (t.rightGlove == skin::kRightOnGrip) {
         Compose(v, t.rightGunPose, pose);
@@ -10743,21 +10747,38 @@ thread_local bool t_hostAfter = false;  // this draw is the colour or depth draw
 thread_local uint32_t t_hostAfterKind = 0;  // ... that gun's kind (its body's index count, as a hosted gun's)
 // The primary on the sling (#55, SetSling): kept as it's drawn while in the mod's hands (DrawHeldPart), hosted after the player's own first-person draws
 // while another weapon is out (MarkSlingAfter, HostLying).
-std::atomic<uint32_t> g_slingKeep{0}, g_slingHost{0};
-std::mutex g_slingMutex;  // the two below
-uint32_t g_slingPoseKind = 0;
-float g_slingPose[12] = {};
-uint32_t g_slingPoseFrame = 0;  // the frame (g_frameSerial) it was set in: one not set again within kSlingFreshFrames isn't drawn
+// The sidearm at the right hip (#95, SetHang's kHangHip) the same way: each array's [skin::kHangSling] the sling's, [skin::kHangHip] the hip's.
+std::atomic<uint32_t> g_slingKeep[skin::kHangs] = {}, g_slingHost[skin::kHangs] = {};
+std::mutex g_slingMutex;  // the three below
+uint32_t g_slingPoseKind[skin::kHangs] = {};
+float g_slingPose[skin::kHangs][12] = {};
+uint32_t g_slingPoseFrame[skin::kHangs] = {};  // the frame (g_frameSerial) it was set in: one not set again within kSlingFreshFrames isn't drawn
 constexpr uint32_t kSlingFreshFrames = 3;
-hostrules::Once g_slingOnce;  // under g_hostOnceMutex
-std::atomic<uint32_t> g_slingByEye[3] = {};
+hostrules::Once g_slingOnce[skin::kHangs];  // under g_hostOnceMutex
+std::atomic<uint32_t> g_slingByEye[skin::kHangs][3] = {};
+// The game's own draws of that gun left out (hands.cpp: it's the game's weapon still, let go of and put away there, #67): its "never two" guard is off.
+std::atomic<bool> g_hangHidden[skin::kHangs] = {};
 thread_local bool t_slingAfter = false;  // this draw is one of the player's own first-person draws: the sling hosted after it
+
+bool AnyHang() {
+    for (int i = 0; i < skin::kHangs; ++i)
+        if (g_slingHost[i].load(std::memory_order_relaxed))
+            return true;
+    return false;
+}
+
+bool HangKeeps(uint32_t kind) {
+    for (int i = 0; i < skin::kHangs; ++i)
+        if (kind == g_slingKeep[i].load(std::memory_order_relaxed))
+            return true;
+    return false;
+}
 
 // Marks a draw of the player's own first-person picture (its palette the player's, the first-person stencil: DrawHeldPart's test) for the sling's host
 // after it. Only while something hangs there: else one load.
 void MarkSlingAfter(ID3D11DeviceContext* ctx) {
     t_slingAfter = false;
-    if (!g_slingHost.load(std::memory_order_relaxed))
+    if (!AnyHang())
         return;
     const Upload& u = t_upload;
     if (!u.resource || u.bytes.size() != kGloveUploadSize || !PlayersOwn(u.bytes))
@@ -10795,13 +10816,19 @@ void HostLying(int which, ID3D11DeviceContext* ctx) {
     // Lying guns only after the gun the game draws (its kind known: never two), with free hands on, as before. The slung primary after any of the player's
     // own first-person draws (MarkSlingAfter, or that gun's), so a gun the mod doesn't know in hand (the M1911) has it too; never while the game draws it.
     const bool lying = afterGun && g_hostedCount.load(std::memory_order_relaxed) > 0 && g_handsActive.load(std::memory_order_relaxed);
-    uint32_t sling = g_slingHost.load(std::memory_order_relaxed);
     // (Never two: not after the game's own draw of it, nor in a frame the game drew it in hand at all: a switch's frames before the slots say so,
     // the arms' draws coming before the gun's in a pass. The review of dd21f72.)
     const uint32_t frameNow = g_frameSerial.load(std::memory_order_relaxed);
-    if (sling && (drawnKind == sling || (g_heldAtKind.load(std::memory_order_relaxed) == sling && frameNow - g_heldFrame.load(std::memory_order_relaxed) <= 1)))
-        sling = 0;
-    if (!lying && !sling)
+    uint32_t hang[skin::kHangs];
+    bool anyHang = false;
+    for (int i = 0; i < skin::kHangs; ++i) {
+        hang[i] = g_slingHost[i].load(std::memory_order_relaxed);
+        if (hang[i] && !g_hangHidden[i].load(std::memory_order_relaxed) && (drawnKind == hang[i] ||
+                        (g_heldAtKind.load(std::memory_order_relaxed) == hang[i] && frameNow - g_heldFrame.load(std::memory_order_relaxed) <= 1)))
+            hang[i] = 0;
+        anyHang = anyHang || hang[i];
+    }
+    if (!lying && !anyHang)
         return;
     HostedNow hosted[hostrules::kMostHosted];
     int count = 0;
@@ -10810,15 +10837,19 @@ void HostLying(int which, ID3D11DeviceContext* ctx) {
         count = std::min(g_hostedNowCount, hostrules::kMostHosted);
         std::copy(g_hostedNow, g_hostedNow + count, hosted);
     }
-    skin::HandTargets t;  // (this view's way from the world, and the sling's frame into this draw)
-    if (sling) {
+    skin::HandTargets t;  // (this view's way from the world, and the sling's and the hip's frames into this draw)
+    if (anyHang) {
         std::lock_guard lock(g_slingMutex);
-        std::memcpy(t.slingPose, g_slingPose, sizeof(t.slingPose));
         // Only a pose the hands' step set lately: a step that stops (free hands off, a seat, the bench's line taken away) never leaves the gun drawn
         // where the head last had it (the review of dd21f72).
-        t.slingDrawn = g_slingPoseKind == sling && frameNow - g_slingPoseFrame <= kSlingFreshFrames;
+        std::memcpy(t.slingPose, g_slingPose[skin::kHangSling], sizeof(t.slingPose));
+        t.slingDrawn = hang[skin::kHangSling] && g_slingPoseKind[skin::kHangSling] == hang[skin::kHangSling] &&
+                       frameNow - g_slingPoseFrame[skin::kHangSling] <= kSlingFreshFrames;
+        std::memcpy(t.hipPose, g_slingPose[skin::kHangHip], sizeof(t.hipPose));
+        t.hipDrawn = hang[skin::kHangHip] && g_slingPoseKind[skin::kHangHip] == hang[skin::kHangHip] &&
+                     frameNow - g_slingPoseFrame[skin::kHangHip] <= kSlingFreshFrames;
     }
-    if (count <= 0 && !t.slingDrawn)
+    if (count <= 0 && !t.slingDrawn && !t.hipDrawn)
         return;
     int eye = -1;
     if (!ToArms(t, ctx, &eye))
@@ -10834,14 +10865,17 @@ void HostLying(int which, ID3D11DeviceContext* ctx) {
     key.view = gunhost::ViewNow(ctx, fns) ^ static_cast<uintptr_t>(eye + 2);
     const ULONGLONG now = GetTickCount64();
     // (Each its own once a pass of each view: the sling's first host in a pass, after the arms, never takes the lying guns' turn there.)
-    if (t.slingDrawn) {
+    for (int i = 0; i < skin::kHangs; ++i) {
+        const bool drawnHere = i == skin::kHangSling ? t.slingDrawn : t.hipDrawn;
+        if (!drawnHere)
+            continue;
         bool first = false;
         {
             std::lock_guard lock(g_hostOnceMutex);
-            first = g_slingOnce.First(key);
+            first = g_slingOnce[i].First(key);
         }
-        if (first && gunhost::Host(ctx, fns, sling, t.slingPose, now, eye, key.frame).draws > 0)
-            g_slingByEye[std::clamp(eye + 1, 0, 2)].fetch_add(1, std::memory_order_relaxed);
+        if (first && gunhost::Host(ctx, fns, hang[i], i == skin::kHangSling ? t.slingPose : t.hipPose, now, eye, key.frame).draws > 0)
+            g_slingByEye[i][std::clamp(eye + 1, 0, 2)].fetch_add(1, std::memory_order_relaxed);
     }
     if (count <= 0)
         return;
@@ -11376,7 +11410,7 @@ bool DrawHeldPart(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, I
         }
         // The primary in the mod's hands (#55): kept as it's drawn, as a lying gun is (its frame launcherPose here too), for the sling once another weapon
         // is out (hands.cpp SetSling).
-        if (t.gun && kind.bodyIndices && kind.bodyIndices == g_slingKeep.load(std::memory_order_relaxed) && g_lyingHostOn.load(std::memory_order_relaxed)) {
+        if (t.gun && kind.bodyIndices && HangKeeps(kind.bodyIndices) && g_lyingHostOn.load(std::memory_order_relaxed)) {
             hostKeep = true;
             hostKind = kind.bodyIndices;
             std::memcpy(hostPose, t.launcherPose, sizeof(hostPose));
@@ -13795,23 +13829,34 @@ bool LyingHostOn() {
     return g_lyingHostOn.load(std::memory_order_relaxed);
 }
 
-void SetSling(uint32_t keepKind, uint32_t hostKind, const float* pose) {
+void SetHang(int place, uint32_t keepKind, uint32_t hostKind, const float* pose, bool gameDrawHidden) {
+    if (place < 0 || place >= kHangs)
+        return;
+    g_hangHidden[place].store(hostKind && gameDrawHidden, std::memory_order_relaxed);
     if (!pose)
         hostKind = 0;
     {
         std::lock_guard lock(g_slingMutex);
-        g_slingPoseKind = hostKind;
-        g_slingPoseFrame = g_frameSerial.load(std::memory_order_relaxed);
+        g_slingPoseKind[place] = hostKind;
+        g_slingPoseFrame[place] = g_frameSerial.load(std::memory_order_relaxed);
         if (hostKind)
-            std::memcpy(g_slingPose, pose, sizeof(g_slingPose));
+            std::memcpy(g_slingPose[place], pose, sizeof(g_slingPose[place]));
     }
-    g_slingKeep.store(keepKind, std::memory_order_relaxed);
-    g_slingHost.store(hostKind, std::memory_order_relaxed);
+    g_slingKeep[place].store(keepKind, std::memory_order_relaxed);
+    g_slingHost[place].store(hostKind, std::memory_order_relaxed);
+}
+
+void TakeHangPasses(int place, uint32_t (&byEye)[3]) {
+    for (int i = 0; i < 3; ++i)
+        byEye[i] = place >= 0 && place < kHangs ? g_slingByEye[place][i].exchange(0, std::memory_order_relaxed) : 0;
+}
+
+void SetSling(uint32_t keepKind, uint32_t hostKind, const float* pose) {
+    SetHang(kHangSling, keepKind, hostKind, pose);
 }
 
 void TakeSlingPasses(uint32_t (&byEye)[3]) {
-    for (int i = 0; i < 3; ++i)
-        byEye[i] = g_slingByEye[i].exchange(0, std::memory_order_relaxed);
+    TakeHangPasses(kHangSling, byEye);
 }
 
 bool StretchCheck() {

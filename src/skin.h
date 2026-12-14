@@ -379,6 +379,9 @@ struct HandTargets {
     // The primary on the sling (#55): its frame, the view's space as the poses above (SetSling's), into the draw's by ToArms. Only skin.cpp's hosting sets it.
     bool slingDrawn = false;
     float slingPose[12] = {};
+    // The sidearm at the right hip (#95, SetHang's kHangHip), alike.
+    bool hipDrawn = false;
+    float hipPose[12] = {};
 };
 void SetHands(const HandTargets* targets);  // nullptr = off: the game's own arms
 
@@ -540,6 +543,13 @@ bool LyingHostOn();
 // may be null when it's 0. Any thread (hands.cpp's frame step). TakeSlingPasses: passes it was drawn in since the last ask, by eye (not known, left, right).
 void SetSling(uint32_t keepKind, uint32_t hostKind, const float* pose);
 void TakeSlingPasses(uint32_t (&byEye)[3]);
+// The same for every place on the body a kit's weapon hangs at (#95, BF4-VR's layout): kHangSling the primary, kHangHip the sidearm at the right hip.
+// SetSling and TakeSlingPasses are place kHangSling's.
+inline constexpr int kHangSling = 0, kHangHip = 1, kHangs = 2;
+// gameDrawHidden: the gun is the game's weapon still but let go of and put away there, its own draws left out (#67): drawn at its place all the same
+// (otherwise never while the game draws it: never two).
+void SetHang(int place, uint32_t keepKind, uint32_t hostKind, const float* pose, bool gameDrawHidden = false);
+void TakeHangPasses(int place, uint32_t (&byEye)[3]);
 // weapon.txt "stretchcheck 1": the hands' stretch check (hands.cpp, stretch.h: a line a second at most naming the stage that made a stretched hand)
 // without the stand-in too; without the line it runs only while the stand-in holds the gun (weapon.txt standin 1 with the right controller not tracked:
 // input::StandingIn), so it costs real play nothing, a standin 1 left on with the controllers in hand included.

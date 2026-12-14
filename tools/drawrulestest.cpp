@@ -207,7 +207,19 @@ void Sling() {
     Check(drawrules::ToSling(true, true, 0), "the primary let go of on a server with holsters on: to the sling");
     Check(!drawrules::ToSling(false, true, 0), "the campaign: as before (its own holsters)");
     Check(!drawrules::ToSling(true, false, 0), "holsters off: as before");
-    Check(!drawrules::ToSling(true, true, 1) && !drawrules::ToSling(true, true, -1), "the pistol, or nothing known in the hand: as before");
+    Check(!drawrules::ToSling(true, true, 1) && !drawrules::ToSling(true, true, -1), "the pistol, or nothing known in the hand: not to the sling");
+    Check(drawrules::ToHip(true, true, 1) && !drawrules::ToHip(true, true, 0), "the pistol let go of on a server with holsters on: to the hip (#95)");
+    Check(!drawrules::ToHip(false, true, 1) && !drawrules::ToHip(true, false, 1), "the pistol: the campaign, or holsters off: as before");
+    Check(drawrules::PutAway(true, true, 0) && drawrules::PutAway(true, true, 1), "put away: the primary and the sidearm");
+    Check(!drawrules::PutAway(true, true, 2) && !drawrules::PutAway(true, true, 3) && !drawrules::PutAway(true, true, -1),
+          "not put away: gadgets, grenades, nothing known (their own ways)");
+    {
+        // A squeeze at the hip with the pistol put away there (still the game's weapon): into the hand, no key.
+        drawrules::Switcher hip;
+        const gunslots::Slots kit = Kit("1/Weapons/M16A4/M16A4|Weapons/M9/M9");
+        const drawrules::Out h = hip.Request(Item::Secondary, true, kit, true, 0);
+        Check(h.event == Event::TakeIntoHand && h.key == 0, "the pistol put away at the hip, still the game's weapon: into the hand, no key");
+    }
 }
 
 void Hover() {
