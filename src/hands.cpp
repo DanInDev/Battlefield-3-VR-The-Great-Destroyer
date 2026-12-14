@@ -32,6 +32,7 @@
 #include "freetest.h"
 #include "freetune.h"
 #include "grasp.h"
+#include "drawrules.h"
 #include "gunslots.h"
 #include "gunbody.h"
 #include "gunbodies.h"
@@ -2455,6 +2456,11 @@ void GameReloadCase(const skin::HandTargets& t, const float* headPose, float dt,
 // (the "RPG" checkpoint after a miss), hosted, so it's on the floor through the next try too (hostrules::Rehost).
 // The primary on the sling (#55): its kind once the mod's hands held it this life (its body's index count), 0 none (SlingStep, below Update's helpers).
 uint32_t g_slingKind = 0;
+// #67: a squeeze at the sling asks for the primary back into that hand (togetherdraw, any thread; -1 none). The held gun's last pose in the view's space
+// and when (HandTargets), so a let-go flies from there to the sling (SlingStep).
+std::atomic<int> g_slingDrawAsk{-1};
+float g_slingFrom[12] = {};
+ULONGLONG g_slingFromAt = 0;
 
 void HostBeforeStep(const loose::Frame& f) {
     if (!g_lyingGone.on || !g_lyingGone.hosted || !g_lyingGone.rehost || g_lyingGone.hostId)
@@ -6678,6 +6684,12 @@ void FreeHands(skin::HandTargets& t, const float* fromHead, const float* toView,
     if (togetherdraw::On())
         holsterSet.on = false;
     holster::Update(holsterSet, hf, g_holster, hr);
+    // (The game's weapon is the kit's primary now: a let-go of it goes to the sling, #67.)
+    bool togetherPrimary = false;
+    if (togetherdraw::On()) {
+        gunslots::Slots slots;
+        togetherPrimary = posebridge::GunSlots(slots) && drawrules::ToSling(true, true, slots.current);
+    }
     g_holsterTaken = 0;  // (heard: Arrive this frame, if the gun changed, and Update)
     // Flow (b)'s lay-down kept (pickrules::LaidBack): a new life on its level whose kit gives the scene's gun again in its slot (the "RPG" checkpoint after
     // a death at the fire window's end, a late hit's) makes the record again from it, put down where it lay meanwhile (HostBeforeStep) and laid there
@@ -6766,6 +6778,10 @@ void FreeHands(skin::HandTargets& t, const float* fromHead, const float* toView,
         grasp::HandIn& h = f.hand[s];
         trackedWas[s] = h.tracked, busyWas[s] = h.busy, supportWas[s] = h.onSupport;
         h.stows = hr.stows[s];
+        // ([together] holsters, #67: the primary is never dropped. A let-go of it, anywhere, puts it on the sling (grasp: kStowed, not kLoose), where
+        // SlingStep hangs its kept draws after a short flight; a squeeze at the sling takes it back (togetherdraw's TakeIntoHand, SlingDraw).)
+        if (togetherPrimary)
+            h.stows = true;
         // (For the grasp alone: holster.h's own frame keeps the modules' busy. A scene's gift on its way: no take by either hand till it's in the hand. A
         // prompt's use: usepoint's busy, not its spent: held anywhere a squeeze only owned is the grasp's to take within its 0.4 s, the use giving up
         // (the review of babecfd, finding 1); "usereach 1" both are the same, 0.1.14's.)
@@ -6783,6 +6799,11 @@ void FreeHands(skin::HandTargets& t, const float* fromHead, const float* toView,
     }
     f.stowSide = hr.stowSide;
     f.drawSide = hr.drawSide;
+    // A squeeze at the sling with the primary hanging there (togetherdraw, #67): into that hand by its pistol grip, as a draw from a holster.
+    if (const int side = g_slingDrawAsk.exchange(-1); side >= 0 && f.drawSide < 0 && g_grasp.holder == Holder::kStowed && togetherPrimary) {
+        f.drawSide = side;
+        Log("Sling: the primary taken from the sling into the %s hand", kSide[side]);
+    }
     // A draw into an open hand (a pick of the put-away gun's own slot, or holsters turned off with the gun put away): never into a right hand that holds
     // something; a right hand that isn't its own controller seen now (the stand-in, the controller asleep) has it as at a spawn instead, as today.
     if (f.drawSide == 1 && !hr.drawArmed && g_grasp.holder == Holder::kStowed) {
@@ -6813,7 +6834,11 @@ void FreeHands(skin::HandTargets& t, const float* fromHead, const float* toView,
         ha.drawn = r.drawn;
         ha.letGo = r.letGo >= 0 ? r.letGo : r.released >= 0 ? r.released : r.stowed;
         ha.spent[0] = r.spent[0], ha.spent[1] = r.spent[1];
-        holster::Settle(g_holsterSet, hf, ha, g_holster, hr);
+        holster::Settle(holsterSet, hf, ha, g_holster, hr);  // (together: off, as for Update: the campaign's shoulders keep no together stow)
+        if (togetherPrimary && r.stowed >= 0) {
+            sounds::Play("stow", r.stowed ? 0.3f : -0.3f);
+            Log("Sling: the %s hand let go of the primary: it goes to the sling (never dropped in together, #67)", kSide[r.stowed]);
+        }
         if (hr.key >= 0)
             input::SelectSlot(hr.key);  // (false: no key went, bf3 not in front: its line is input's; the draw's wait gives up by itself)
         for (int s = 0; s < 2; ++s)
@@ -7052,6 +7077,10 @@ void FreeHands(skin::HandTargets& t, const float* fromHead, const float* toView,
             Compose(fromHead, g_gunLoose.room, pose);
     }
     drawn = t.gun || now.holder == Holder::kGlide || (now.holder == Holder::kLoose && (g_gunLoose.have || g_gunRelease.want));
+    if (t.gun && Finite(pose, 12)) {  // (#67: where a let-go's flight to the sling starts)
+        std::memcpy(g_slingFrom, pose, sizeof(g_slingFrom));
+        g_slingFromAt = GetTickCount64();
+    }
     lyingNow = now.holder == Holder::kLoose && g_gunLoose.have;
     // Holsters: the gun drawn nowhere (skin.cpp: every draw of the game's weapon left out, what lies and what a hand holds drawn as before): put away
     // at its place, a draw waiting (the key sent and its gun not in the hand yet; a take by a hand not seen), or the hand holding it not seen and
@@ -7784,7 +7813,9 @@ void SlingStep(const XrPosef& head, const float* fromHead, const skin::HeldNowOu
     // The body's yaw follows the head's lazily (bodyzones::Zones' slack), as the draw zones' do.
     const bodyzones::Q4 q{head.orientation.x, head.orientation.y, head.orientation.z, head.orientation.w};
     const float len = std::sqrt(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w);
-    bool hang = g_slingKind && slots.current != 0 && std::isfinite(len) && len > 0.5f && gunhost::Ready(g_slingKind, GetTickCount64());
+    // (Hung while another slot is out, or while the primary itself is the game's weapon but let go of: put on the sling, #67.)
+    const bool letGo = slots.current == 0 && g_stowedNow.load(std::memory_order_relaxed);
+    bool hang = g_slingKind && (slots.current != 0 || letGo) && std::isfinite(len) && len > 0.5f && gunhost::Ready(g_slingKind, GetTickCount64());
     float pose[12];
     if (hang) {
         const bodyzones::Q4 unit{q.x / len, q.y / len, q.z / len, q.w / len};
@@ -7804,9 +7835,31 @@ void SlingStep(const XrPosef& head, const float* fromHead, const skin::HeldNowOu
         hostrules::BodyRoom(point, g_slingState.bodyYaw, hangOn, room);
         Compose(fromHead, room, pose);
         hang = hostrules::Finite(pose, 12);
+        // A let-go flies there (#67), as a gun picked up flies into the hand: from where the hand held it a moment ago, over kSlingFlight seconds, eased.
+        static ULONGLONG s_flightAt = 0;
+        static float s_flightFrom[12];
+        const ULONGLONG nowMs = GetTickCount64();
+        if (hang && !g_slingState.hung) {
+            s_flightAt = letGo && g_slingFromAt && nowMs - g_slingFromAt < 200 ? nowMs : 0;
+            if (s_flightAt)
+                std::memcpy(s_flightFrom, g_slingFrom, sizeof(s_flightFrom));
+        }
+        constexpr float kSlingFlight = 0.3f;
+        if (hang && s_flightAt) {
+            const float k = static_cast<float>(nowMs - s_flightAt) / (kSlingFlight * 1000.0f);
+            if (k >= 1.0f) {
+                s_flightAt = 0;
+            } else {
+                const float e = k * k * (3.0f - 2.0f * k);
+                float mix[12];
+                BlendAbout(s_flightFrom, pose, e, g_slingState.palm, mix);  // (about the palm: the grip flies straight)
+                if (hostrules::Finite(mix, 12))
+                    std::memcpy(pose, mix, sizeof(mix));
+            }
+        }
         if (hang && !g_slingState.hung)
-            Log("Sling: the primary (%s) hung at the sling, slot %d in hand: its palm at (%.2f %.2f %.2f), the eyes at (%.2f %.2f %.2f), the body's yaw %.0f degrees",
-                g_slingState.name, slots.current, point[0], point[1], point[2], eyes.x, eyes.y, eyes.z, g_slingState.bodyYaw * 57.29578f);
+            Log("Sling: the primary (%s) hung at the sling, %s: its palm at (%.2f %.2f %.2f), the eyes at (%.2f %.2f %.2f), the body's yaw %.0f degrees",
+                g_slingState.name, letGo ? "let go of (flying there)" : slots.current == 1 ? "the sidearm in hand" : "another slot in hand", point[0], point[1], point[2], eyes.x, eyes.y, eyes.z, g_slingState.bodyYaw * 57.29578f);
     } else {
         g_slingState.haveYaw = false;
     }
@@ -10858,6 +10911,11 @@ int GripHand() {
 
 bool GunStowed() {
     return g_on && FreshFreeHands() && g_stowedNow.load(std::memory_order_relaxed);
+}
+
+void SlingDraw(int side) {
+    if (side == 0 || side == 1)
+        g_slingDrawAsk.store(side);
 }
 
 bool HoldsSomething(int hand) {

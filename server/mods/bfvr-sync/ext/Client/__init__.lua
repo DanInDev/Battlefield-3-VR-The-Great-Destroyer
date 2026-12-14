@@ -15,7 +15,7 @@ local Objectives = require('objectives')
 
 local config = { url = 'http://127.0.0.1:47290/pose', send = true, apply = true, head = true, left = true, right = true, lean = true, stress = false, full = 30,
 	preview = true, fake = nil, wrists = true,
-	rate = 30, stale = 1000, interp = 'auto', motion = false, aim = true, calm = 0.6, mark = false, tag = 1.0001, passes = '5', bones = false, fingers = true, seats = true }
+	rate = 30, stale = 1000, interp = 'auto', motion = false, aim = true, calm = 0.6, torso = true, sling = true, mark = false, tag = 1.0001, passes = '5', bones = false, fingers = true, seats = true }
 local bridge = { inFlight = false, nextTry = 0, ok = 0, failed = 0, pose = nil, at = 0, lastText = '-' }
 local relay = { since = 0, sent = 0, received = 0 }
 local others = {} -- [name] = { target = pose, shown = pose, at = ms }
@@ -168,6 +168,11 @@ local function fakePose(now)
 	local s = still[config.fake]
 	if s ~= nil then
 		return { head = s[6] or Q.v(0, 0, 0), yaw = s[1], pitch = s[2], roll = s[3], left = s[4], right = s[5], flags = 0 }
+	end
+	-- the gun in neither hand (flag 64): 'sling' the hands at the sides, 'slingreach' held out empty: the gun on the sling either way
+	if config.fake == 'sling' or config.fake == 'slingreach' then
+		local r = config.fake == 'sling' and still.side or still.reach
+		return { head = Q.v(0, 0, 0), yaw = 0, pitch = 0, roll = 0, left = r[4], right = r[5], flags = 3 + 64 }
 	end
 	-- the gun's aim (flag 32): 'point' held out pointing 30 degrees up, 'pointdown' 30 down
 	local aims = { point = 0.5236, pointdown = -0.5236 }
@@ -920,14 +925,30 @@ Events:Subscribe('Level:Destroy', function()
 end)
 
 -- The server mod's version for the VR mod (docs/MULTIPLAYER.md: the same build on every side): told every 30 s, the DLL logs a change.
-local MOD_VERSION = '0.2.10' -- in step with mod.json and the server part's
+local MOD_VERSION = '0.2.11' -- in step with mod.json and the server part's
 local versionDue = 0
+
+-- The server's recoil multiplier (bfvr.sync recoil, the host's launcher): told to the VR mod with the version, and at once when it changes.
+local serverRecoil = nil
+local function tellRecoil()
+	if serverRecoil ~= nil then
+		Net:GetHTTPAsync((string.gsub(config.url, '/pose$', '/recoil/' .. string.format('%.2f', serverRecoil))), function(response) end)
+	end
+end
+NetEvents:Subscribe('bfvr:sync:recoil', function(value)
+	local v = tonumber(value)
+	if v ~= nil and v >= 0 and v <= 3 then
+		serverRecoil = v
+		tellRecoil()
+	end
+end)
 
 Events:Subscribe('Engine:Update', function(deltaTime)
 	versionDue = versionDue - deltaTime
 	if versionDue <= 0 then
 		versionDue = 30
 		Net:GetHTTPAsync((string.gsub(config.url, '/pose$', '/mod/version/' .. MOD_VERSION)), function(response) end)
+		tellRecoil()
 	end
 end)
 

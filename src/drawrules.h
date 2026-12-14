@@ -56,7 +56,7 @@ inline int KeyFor(Item item) {
 inline bool GripHeld(bool was, float squeeze) { return was ? squeeze > 0.4f : squeeze >= 0.6f; }
 
 // A gun let go of in together mode with holsters on: the primary goes to the sling, not to the floor (BF4-VR #38: where a let-go rifle hangs). The
-// gun hanging there is drawn by #55's hosting (#61); wiring the let-go to it is #35's. Until then nothing calls this and a let-go is as before.
+// gun hanging there is drawn by #55's hosting (#61); hands.cpp makes the grasp put it away (kStowed) for this, #67.
 inline bool ToSling(bool together, bool holstersOn, int slotInHand) { return together && holstersOn && slotInHand == 0; }
 
 inline constexpr unsigned long long kCheckMs = 600;   // the game's slot looked at this long after the key (BF4-VR: switches land within 0.25 s)

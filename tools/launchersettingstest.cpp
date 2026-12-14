@@ -5,7 +5,7 @@
 //   s4 what the player types checked: switches, choices, numbers in range (0 where it means the game's own), the directory's address
 //   s5 a step up or down: on the step's grid, held in range, 0 below the lowest where it means the game's own; switches and choices go round
 //   s6 the value as the list shows it (0 as what it stands for in each setting)
-//   s7 the catalog: no key twice, each default one its own check accepts, each key read by src/config.cpp (directory: by the launcher)
+//   s7 the catalog: no key twice, each default one its own check accepts, each key read by src/config.cpp (directory and [host]: by the launcher)
 //   s8 the shipped release/settings/bf3vr.ini: every catalog key it holds passes the page's check, and saving it unchanged changes no byte
 // Run from the repository's root (the gate does): s7 and s8 SKIP without the files. The exit code is the failures.
 
@@ -162,13 +162,13 @@ int main() {
         } else {
             int missing = 0;
             for (const Entry& e : Catalog()) {
-                if (std::string(e.key) == "directory")
-                    continue;
+                if (std::string(e.key) == "directory" || std::string(e.section) == "host")
+                    continue;  // (the launcher's own: [host] is the Host page's, applied to the server over RCON)
                 const std::string read = std::string("L\"") + e.section + "\", L\"" + e.key + "\"";
                 if (config.find(read) == std::string::npos)
                     ++missing, std::printf("    not read by config.cpp: [%s] %s\n", e.section, e.key);
             }
-            Check(missing == 0, "s7", "every key (directory aside) is one src/config.cpp reads");
+            Check(missing == 0, "s7", "every key (directory and [host] aside) is one src/config.cpp reads");
         }
     }
     // s8

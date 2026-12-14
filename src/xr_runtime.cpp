@@ -747,6 +747,7 @@ void PublishPose(const XrPosef& head) {
             wire.grip[i] = input::Squeeze(i), wire.trigger[i] = input::Trigger(i);
     }
     wire.leftOnGun = hands::TwoHands();
+    wire.gunAway = !hands::HoldsGun();  // (on the sling, lying, flying into a hand: the others hang it on the sling; dormant hands hold it)
     static unsigned seq = 0;
     char line[256];
     if (const int n = posewire::Format(line, sizeof(line), ++seq, GetTickCount64(), wire))

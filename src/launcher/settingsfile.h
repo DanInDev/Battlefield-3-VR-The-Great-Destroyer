@@ -126,15 +126,21 @@ inline const std::vector<Entry>& Catalog() {
         add({"TOGETHER", "together", "directory", "VR directory", Kind::kText, "", 0, 0, 0, false, "", {},
              "The address your group's VR directory runs at, such as http://<host>:47300 (docs/MULTIPLAYER.md). Empty: the Together page lists "
              "your invites only."});
-        add({"TOGETHER", "together", "holsters", "Holsters", Kind::kSwitch, "0", 0, 0, 0, false, "", {},
+        add({"TOGETHER", "together", "holsters", "Holsters and sling", Kind::kSwitch, "1", 0, 0, 0, false, "", {},
              "A grip squeezed at a place on the body draws what your kit carries there: the rifle at the sling, the pistol at the right hip, "
-             "gadgets over the shoulders."});
+             "gadgets over the shoulders. Letting go of the rifle puts it on the sling, never on the ground."});
         add({"TOGETHER", "together", "wrist_panels", "Wrist ammo counter", Kind::kSwitch, "0", 0, 0, 0, false, "", {},
              "Look at the inside of your gun hand's wrist and the ammo counter shows there."});
         add({"TOGETHER", "together", "height", "Your height", Kind::kNumber, "0", 1.2, 2.3, 0.01, true, "m", {},
              "Your height in metres: the body's places (holsters, sling) fitted to it. 0 = a 1.78 m body."});
         add({"TOGETHER", "together", "first_person_fov", "Arms FOV", Kind::kNumber, "55", 30, 120, 1, true, "\xc2\xb0", {},
              "The field of view multiplayer draws your arms and gun at. 55 as the campaign's; 0 = the world's."});
+        // ---- Hosting (the Host page applies them to the server on this PC over RCON) ----
+        add({"HOSTING", "host", "soldier_health", "Soldier health", Kind::kNumber, "100", 20, 300, 10, false, "%", {},
+             "Your server: every soldier's health, in percent of the normal 100 points (VU's vars.soldierHealth). Applied while the Host page "
+             "is open and the server runs; it takes hold at the next spawn."});
+        add({"HOSTING", "host", "recoil", "Recoil", Kind::kNumber, "1", 0, 3, 0.1, false, "x", {},
+             "Your server: how hard every VR player's gun kicks (bfvr-sync tells each player's mod). 1 = as the mod's recoil has it, 0 = none."});
         return e;
     }();
     return entries;

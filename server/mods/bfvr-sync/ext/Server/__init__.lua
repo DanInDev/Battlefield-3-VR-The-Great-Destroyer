@@ -244,11 +244,23 @@ Events:Subscribe('Level:Loaded', function()
 	end
 end)
 
--- A player who joins while the round is over hears it too.
+-- The server's recoil multiplier (the owner, 2026-12-14: the host sets it from the launcher; VU has no server var for recoil): every VR
+-- player's mod scales its own kick by it (the client Lua tells its bridge, /recoil/<x>; src/recoilrun.cpp). 'bfvr.sync recoil <0..3>'.
+local recoil = 1.0
+local function recoilText()
+	return string.format('%.2f', recoil)
+end
+
+-- A player who joins while the round is over hears it too; every player hears the recoil.
 Events:Subscribe('Player:Authenticated', function(player)
 	if round.over then
 		NetEvents:SendTo('bfvr:sync:round', player, 'over')
 	end
+	NetEvents:SendTo('bfvr:sync:recoil', player, recoil)
+end)
+-- (and again on each spawn: a client whose bridge came up late, or whose Lua was reloaded, has it within a life)
+Events:Subscribe('Player:Respawn', function(player)
+	NetEvents:SendTo('bfvr:sync:recoil', player, recoil)
 end)
 
 -- ---- The reload by hand (issue #10): the server sets the gun's rounds as the VR player's hands do it ----
@@ -688,7 +700,7 @@ end
 -- The VR directory (docs/MULTIPLAYER.md, server/vr-directory.ps1): while set, a heartbeat every 30 s says the server is up: its GUID,
 -- name, map, mode, players, VR players, the mod's version, open or by invite. No password, no address. Set over RCON by
 -- server/vu-server.ps1 directory from a file in the instance's Admin folder; the host's token is never answered back.
-local MOD_VERSION = '0.2.10' -- in step with mod.json (0.2.2: bfvr.sync status for the launcher's Host page; 0.2.3: the client tells the round's objectives; 0.2.4: the fingers, #21; 0.2.5: a shell at a time, #38; 0.2.6: launchers and the M320's rounds, #39; 0.2.7: others' poses shown by snapshot interpolation; 0.2.8: the aim's pitch, flag 32, and the calm; 0.2.9: posing in several passes fixed, the pose stores probed, #66; 0.2.10: the poses tagged for the VR mod to keep through the animation, #66)
+local MOD_VERSION = '0.2.11' -- in step with mod.json (0.2.2: bfvr.sync status for the launcher's Host page; 0.2.3: the client tells the round's objectives; 0.2.4: the fingers, #21; 0.2.5: a shell at a time, #38; 0.2.6: launchers and the M320's rounds, #39; 0.2.7: others' poses shown by snapshot interpolation; 0.2.8: the aim's pitch, flag 32, and the calm; 0.2.9: posing in several passes fixed, the pose stores probed, #66; 0.2.10: the poses tagged for the VR mod to keep through the animation, #66; 0.2.11: the gun on the sling (flag 64), the torso calmed, the server's recoil multiplier)
 local directory = { url = nil, guid = nil, token = nil, join = 'invite', name = '', due = 0, sent = 0, ok = 0, last = 'off' }
 
 local function urlWord(text)
@@ -767,8 +779,19 @@ RCON:RegisterCommand('bfvr.sync', RemoteCommandFlag.RequiresLogin, function(comm
 	elseif what == 'status' then
 		-- (the launcher's Host page reads this one line, src/launcher/hosting.h ParseSyncStatus: keep its keys)
 		local humans, bots = headcount()
-		return { 'OK', string.format('humans=%d bots=%d vr=%d version=%s directory=%s', humans, bots, vrCount(), MOD_VERSION,
-			directory.url ~= nil and 'on' or 'off') }
+		return { 'OK', string.format('humans=%d bots=%d vr=%d version=%s directory=%s recoil=%s', humans, bots, vrCount(), MOD_VERSION,
+			directory.url ~= nil and 'on' or 'off', recoilText()) }
+	elseif what == 'recoil' then
+		-- (the launcher's Host page sets it from [host] recoil; no number: what it is)
+		if args[2] ~= nil then
+			local v = tonumber(args[2])
+			if v == nil or v ~= v or v < 0 or v > 3 then
+				return { 'InvalidArguments', 'bfvr.sync recoil <0..3> (1 as the mod has it, 0 none)' }
+			end
+			recoil = v
+			NetEvents:Broadcast('bfvr:sync:recoil', recoil)
+		end
+		return { 'OK', 'recoil x' .. recoilText() }
 	elseif what == 'stats' then
 		local k = stats.kinds
 		return { 'OK', string.format('seen=%d passed=%d refused=%d clamped=%d mirror=%s round=%s (overs %d, starts %d); clamped by kind ' ..
@@ -978,7 +1001,7 @@ RCON:RegisterCommand('bfvr.sync', RemoteCommandFlag.RequiresLogin, function(comm
 		NetEvents:Broadcast('bfvr:sync:config', key, value)
 		return { 'OK', string.format('sent %s %s', key, value) }
 	end
-	return { 'InvalidArguments', 'bfvr.sync report|stats|status|stand|mirror|fake|set|ammo|round|hurt|directory|relay' }
+	return { 'InvalidArguments', 'bfvr.sync report|stats|status|recoil|stand|mirror|fake|set|ammo|round|hurt|directory|relay' }
 end)
 
 -- The stand-in keeps the facing it was spawned with (its input's yaw did not turn it, 2026-12-01).

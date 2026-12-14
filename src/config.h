@@ -26,8 +26,9 @@ struct Settings {
     float togetherFirstPersonFovDeg = 55.0f;
 
     // Together mode ([together] holsters, issue #57): a grip pressed at a place on the body (the owner's BF4-VR layout: the sling, the right hip, the
-    // left chest, the shoulders) draws what the kit carries there by the game's key (togetherdraw.h). Off by default: nothing changes.
-    bool togetherHolsters = false;
+    // left chest, the shoulders) draws what the kit carries there by the game's key (togetherdraw.h). On by default since 2026-12-14 (the owner: the
+    // sling is the default setup): a let-go primary hangs on the sling, never dropped (#67). 0 turns it all off.
+    bool togetherHolsters = true;
     // [together] wrist_panels (issue #22): the ammo counter on the inside of the gun hand's wrist, shown when you look at it (wristdraw.h; the
     // minimap on the other wrist is #53's). Off by default: nothing drawn.
     bool togetherWristPanels = false;
