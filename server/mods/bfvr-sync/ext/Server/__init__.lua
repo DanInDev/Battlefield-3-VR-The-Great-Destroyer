@@ -378,6 +378,55 @@ local function magazine(player, kind)
 	NetEvents:SendTo('bfvr:sync:ammo:set', player, kind, weapon.primaryAmmo, spareOf(player, weapon))
 end
 
+-- The tube shotguns (issue #38): loaded a shell at a time, by blueprint name (lower case, a part of it). The 870 MCS, M1014 and DAO-12
+-- are recoilguns.h's names; the SPAS-12's is a guess (not yet seen on the bench). The Saiga and USAS take magazines.
+local tubeGuns = { 'remington870', 'm1014/m1014', 'dao-12', 'spas12' }
+
+local function tubeGun(weapon)
+	local name = string.lower(weapon.name or '')
+	for _, part in ipairs(tubeGuns) do
+		if string.find(name, part, 1, true) ~= nil then
+			return true
+		end
+	end
+	return false
+end
+
+-- One shell pushed into a tube shotgun's loading port: one more in the gun, one less spare, never past the tube (the gun's capacity).
+local function shell(player)
+	if not ammo.on then
+		return tap(player, 'off on this server')
+	end
+	local weapon = gunOf(player)
+	if weapon == nil then
+		ammo.ignored = ammo.ignored + 1
+		ammo.last = player.name .. ': shell, no gun in hand'
+		return
+	end
+	if not tubeGun(weapon) then
+		ammo.ignored = ammo.ignored + 1
+		ammo.last = player.name .. ': shell, ' .. weapon.name .. ' is not a tube shotgun'
+		return
+	end
+	local capacity, why = capacityOf(weapon, player)
+	if capacity == nil then
+		return tap(player, weapon.name .. ': ' .. why)
+	end
+	local loaded, spare = weapon.primaryAmmo, spareOf(player, weapon)
+	if loaded >= capacity or spare < 1 then
+		ammo.ignored = ammo.ignored + 1
+		ammo.last = string.format('%s: shell, %s %s (%d/%d, holds %d)', player.name, weapon.name, loaded >= capacity and 'full' or 'no shells left',
+			loaded, spare, capacity)
+		return
+	end
+	weapon.primaryAmmo = loaded + 1
+	setSpare(player, weapon, spare - 1)
+	ammo.applied = ammo.applied + 1
+	ammo.last = string.format('%s: shell, %s %d/%d -> %d/%d (holds %d%s)', player.name, weapon.name, loaded, spare, weapon.primaryAmmo,
+		spareOf(player, weapon), capacity, pouchOf(player, weapon) and ', pouch' or '')
+	NetEvents:SendTo('bfvr:sync:ammo:set', player, 'shell', weapon.primaryAmmo, spareOf(player, weapon))
+end
+
 -- A magazine by hand ('out', 'in') or X held ('reload') from a VR player: at once, or when its wait is over.
 local function wanted(player, kind)
 	local now, due = SharedUtils:GetTimeMS(), 0
@@ -402,6 +451,8 @@ end
 NetEvents:Subscribe('bfvr:sync:ammo', function(player, kind)
 	if kind == 'out' or kind == 'in' or kind == 'reload' then
 		wanted(player, kind)
+	elseif kind == 'shell' then
+		shell(player)
 	end
 end)
 
@@ -579,7 +630,7 @@ end
 -- The VR directory (docs/MULTIPLAYER.md, server/vr-directory.ps1): while set, a heartbeat every 30 s says the server is up: its GUID,
 -- name, map, mode, players, VR players, the mod's version, open or by invite. No password, no address. Set over RCON by
 -- server/vu-server.ps1 directory from a file in the instance's Admin folder; the host's token is never answered back.
-local MOD_VERSION = '0.2.4' -- in step with mod.json (0.2.2: bfvr.sync status for the launcher's Host page; 0.2.3: the client tells the round's objectives; 0.2.4: the fingers, #21)
+local MOD_VERSION = '0.2.5' -- in step with mod.json (0.2.2: bfvr.sync status for the launcher's Host page; 0.2.3: the client tells the round's objectives; 0.2.4: the fingers, #21; 0.2.5: a shell at a time, #38)
 local directory = { url = nil, guid = nil, token = nil, join = 'invite', name = '', due = 0, sent = 0, ok = 0, last = 'off' }
 
 local function urlWord(text)
@@ -764,6 +815,8 @@ RCON:RegisterCommand('bfvr.sync', RemoteCommandFlag.RequiresLogin, function(comm
 			magazine(player, args[3])
 		elseif args[3] == 'reload' then
 			wanted(player, 'reload')
+		elseif args[3] == 'shell' then
+			shell(player)
 		end
 		local weapon = gunOf(player)
 		if weapon == nil then
@@ -775,6 +828,27 @@ RCON:RegisterCommand('bfvr.sync', RemoteCommandFlag.RequiresLogin, function(comm
 			weapon.primaryAmmo, weapon.secondaryAmmo, capacity and tostring(capacity) or ('? ' .. tostring(why)),
 			p and string.format('%d (cap %d)', p.rounds, p.cap) or '-', tostring(isVr(player)), reloadTimeOf(weapon, true),
 			reloadTimeOf(weapon, false), ammo.last) }
+	elseif what == 'give' then
+		-- (a bench test, issue #38: bfvr.sync give <player> <unlock path, e.g. Weapons/M1014/U_M1014> [slot 0..9]: that gun into the slot and
+		-- in the hands, as the stand-in gets its rifle)
+		local player = PlayerManager:GetPlayerByName(args[2] or '')
+		if player == nil or player.soldier == nil or args[3] == nil then
+			return { 'InvalidArguments', 'bfvr.sync give <living player> <unlock path> [slot]' }
+		end
+		local ok, result = pcall(function()
+			local slot = tonumber(args[4]) or 0
+			local gun = UnlockWeaponAndSlot()
+			gun.slot = WeaponSlot['WeaponSlot_' .. slot]
+			gun.weapon = asset(args[3], SoldierWeaponUnlockAsset)
+			local kit = CustomizeSoldierData()
+			kit.activeSlot = gun.slot
+			kit.removeAllExistingWeapons = false
+			kit.weapons:add(gun)
+			player.soldier:ApplyCustomization(kit)
+			local w = gunOf(player)
+			return w and string.format('%s now holds %s %d/%d', player.name, w.name, w.primaryAmmo, w.secondaryAmmo) or 'given, nothing in hand'
+		end)
+		return { 'OK', ok and result or ('error ' .. tostring(result)) }
 	elseif what == 'hurt' then
 		-- (a bench test of the hit pulse: that player's soldier loses that many points of health, never below 1)
 		local player = args[2] and PlayerManager:GetPlayerByName(args[2]) or nil

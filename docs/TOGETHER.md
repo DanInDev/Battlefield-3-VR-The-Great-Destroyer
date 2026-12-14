@@ -214,9 +214,11 @@ RCON commands of the server mod (`server\vu-server.ps1 rcon bfvr.sync ...`):
 | `ammo` | the reload by hand: on or off, the pouch on or off, counts and the last thing it did |
 | `ammo <player>` | that player's gun as the server has it: loaded/spare, magazine size, pouch, VR or not, the reload times |
 | `ammo <player> out\|in\|reload` | a magazine out or in, or X held, for that player, as their VR mod would send it |
+| `ammo <player> shell` | one shell into a tube shotgun (870 MCS, M1014, DAO-12; the SPAS-12's name a guess): one more loaded, one less spare, never past the tube; anything else refused with a word (#38) |
+| `give <player> <unlock path> [slot]` | that gun into the slot and in the hands (`Weapons/Remington870/U_870`, `Weapons/M1014/U_M1014`, `Weapons/M16A4/U_M16A4`), a bench test |
 | `ammo on\|off`, `ammo pouch on\|off` | the server's reload by hand (off: the game's own reload), the VR players' pouch (off: the game reloads an empty gun by itself) |
 | `hurt <player> [points]` | that player's soldier loses that much health (never below 1): the hit pulse's test |
-| `set magazine out\|in\|reload` | every client sends a magazine out or in (X held) as its VR mod would (the client Lua's path) |
+| `set magazine out\|in\|reload\|shell` | every client sends a magazine out or in (X held), or a shell, as its VR mod would (the client Lua's path) |
 
 The VR mod's pose endpoint answers `503` until a headset pose is there (`curl http://127.0.0.1:47290/pose`).
 

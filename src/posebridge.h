@@ -29,6 +29,8 @@ void NoteMagazine(bool in);
 // X held (the game's own reload): the server reloads from the VR player's pouch after the gun's reload time; R is held as well, which
 // reloads as before when the gun's spare rounds are its own (no pouch: a server without it, or its pouch off).
 void NoteReload();
+// A shell pushed into a tube shotgun by hand (issue #38): the client Lua sends the server one 'shell' per count. Any thread.
+void NoteShell();
 
 // The gun in hand's counts as the server mod last told them (the client's own loaded count, the server's spare rounds: the VR player's
 // pouch, and the magazine's size): false with none (no gun, not a magazine gun, no server mod asking lately). Any thread.
