@@ -31,6 +31,8 @@ void NoteMagazine(bool in);
 void NoteReload();
 // A shell pushed into a tube shotgun by hand (issue #38): the client Lua sends the server one 'shell' per count. Any thread.
 void NoteShell();
+// A round into (in) or out of the grenade launcher under the rifle by hand (issue #39): the Lua sends 'glin' / 'glout'. Any thread.
+void NoteUnderbarrel(bool in);
 
 // The gun in hand's counts as the server mod last told them (the client's own loaded count, the server's spare rounds: the VR player's
 // pouch, and the magazine's size): false with none (no gun, not a magazine gun, no server mod asking lately). Any thread.

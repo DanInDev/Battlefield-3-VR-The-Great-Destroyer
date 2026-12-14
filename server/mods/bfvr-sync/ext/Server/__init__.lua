@@ -357,12 +357,14 @@ local function magazine(player, kind)
 	local loaded, spare = weapon.primaryAmmo, spareOf(player, weapon)
 	local open = openBolt(weapon)
 	if kind == 'out' then
-		local kept = (loaded > 0 and not open) and 1 or 0
+		local kept = (loaded > 0 and not open and capacity > 1) and 1 or 0 -- (a launcher's one round comes out with its 'out', #39)
 		weapon.primaryAmmo = kept
 		setSpare(player, weapon, spare + loaded - kept)
 		ammo.outAt[player.id] = SharedUtils:GetTimeMS()
 	else
-		local full = (loaded > 0 or open) and capacity or capacity - 1
+		-- (a one-round weapon, a launcher or the M320 (#39), has no chamber apart from its load: from empty it takes its one round; the
+		-- chamber's rule of one less gave it 0, and its 'in' was dropped without a word)
+		local full = (loaded > 0 or open or capacity <= 1) and capacity or capacity - 1
 		local take = math.min(full - loaded, spare)
 		if take <= 0 then
 			ammo.ignored = ammo.ignored + 1
@@ -427,6 +429,47 @@ local function shell(player)
 	NetEvents:SendTo('bfvr:sync:ammo:set', player, 'shell', weapon.primaryAmmo, spareOf(player, weapon))
 end
 
+-- The grenade launcher under the rifle (M320, GP-30; issue #39): a round in ('glin') or out ('glout') by hand, found among the soldier's
+-- weapons by name whichever gun is in the hands (an 'in' would fill the rifle's magazine while the rifle is current).
+local function underbarrelOf(player)
+	local soldier = player.soldier
+	if soldier == nil or not soldier.isAlive or soldier.weaponsComponent == nil then
+		return nil
+	end
+	for _, weapon in pairs(soldier.weaponsComponent.weapons) do
+		local name = weapon ~= nil and string.lower(weapon.name or '') or ''
+		if string.find(name, 'm320', 1, true) or string.find(name, 'gp30', 1, true) or string.find(name, 'gp-30', 1, true) then
+			return weapon
+		end
+	end
+	return nil
+end
+
+local function underbarrel(player, kind)
+	if not ammo.on then
+		ammo.ignored = ammo.ignored + 1
+		ammo.last = player.name .. ': ' .. kind .. ', off on this server'
+		return
+	end
+	local weapon = underbarrelOf(player)
+	if weapon == nil then
+		ammo.ignored = ammo.ignored + 1
+		ammo.last = player.name .. ': ' .. kind .. ', no grenade launcher carried'
+		return
+	end
+	local loaded, spare = weapon.primaryAmmo, spareOf(player, weapon)
+	if kind == 'glin' and (loaded >= 1 or spare < 1) or kind == 'glout' and loaded < 1 then
+		ammo.ignored = ammo.ignored + 1
+		ammo.last = string.format('%s: %s, %s already %d/%d', player.name, kind, weapon.name, loaded, spare)
+		return
+	end
+	local step = kind == 'glin' and 1 or -1
+	weapon.primaryAmmo = loaded + step
+	setSpare(player, weapon, spare - step)
+	ammo.applied = ammo.applied + 1
+	ammo.last = string.format('%s: %s, %s %d/%d -> %d/%d', player.name, kind, weapon.name, loaded, spare, weapon.primaryAmmo, spareOf(player, weapon))
+end
+
 -- A magazine by hand ('out', 'in') or X held ('reload') from a VR player: at once, or when its wait is over.
 local function wanted(player, kind)
 	local now, due = SharedUtils:GetTimeMS(), 0
@@ -453,6 +496,8 @@ NetEvents:Subscribe('bfvr:sync:ammo', function(player, kind)
 		wanted(player, kind)
 	elseif kind == 'shell' then
 		shell(player)
+	elseif kind == 'glin' or kind == 'glout' then
+		underbarrel(player, kind)
 	end
 end)
 
@@ -630,7 +675,7 @@ end
 -- The VR directory (docs/MULTIPLAYER.md, server/vr-directory.ps1): while set, a heartbeat every 30 s says the server is up: its GUID,
 -- name, map, mode, players, VR players, the mod's version, open or by invite. No password, no address. Set over RCON by
 -- server/vu-server.ps1 directory from a file in the instance's Admin folder; the host's token is never answered back.
-local MOD_VERSION = '0.2.5' -- in step with mod.json (0.2.2: bfvr.sync status for the launcher's Host page; 0.2.3: the client tells the round's objectives; 0.2.4: the fingers, #21; 0.2.5: a shell at a time, #38)
+local MOD_VERSION = '0.2.6' -- in step with mod.json (0.2.2: bfvr.sync status for the launcher's Host page; 0.2.3: the client tells the round's objectives; 0.2.4: the fingers, #21; 0.2.5: a shell at a time, #38; 0.2.6: launchers and the M320's rounds, #39)
 local directory = { url = nil, guid = nil, token = nil, join = 'invite', name = '', due = 0, sent = 0, ok = 0, last = 'off' }
 
 local function urlWord(text)
@@ -817,6 +862,9 @@ RCON:RegisterCommand('bfvr.sync', RemoteCommandFlag.RequiresLogin, function(comm
 			wanted(player, 'reload')
 		elseif args[3] == 'shell' then
 			shell(player)
+		elseif args[3] == 'glin' or args[3] == 'glout' then
+			underbarrel(player, args[3])
+			return { 'OK', ammo.last }
 		end
 		local weapon = gunOf(player)
 		if weapon == nil then
