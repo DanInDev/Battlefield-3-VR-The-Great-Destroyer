@@ -275,7 +275,7 @@ end)
 -- Anything it can't do (off, no gun, its magazine unknown) answers 'tap': the VR mod presses the game's own reload.
 
 local ammo = { on = true, pouch = true, minSwap = 0.8, applied = 0, taps = 0, ignored = 0, last = '-', outAt = {}, pending = {},
-	vrAt = vrAt, pouches = {}, pouchSince = 0, told = {} }
+	vrAt = vrAt, pouches = {}, pouchSince = 0, told = {}, forceVr = {}, loadedWas = {}, undone = 0 }
 
 local function firingData(weapon)
 	return WeaponFiringData(weapon.weaponFiring.data).primaryFire
@@ -335,8 +335,27 @@ local function gunOf(player)
 end
 
 local function isVr(player)
+	if ammo.forceVr[player.id] then
+		return true -- (a bench test: 'ammo <name> vr on')
+	end
 	local at = ammo.vrAt[player.id]
 	return at ~= nil and SharedUtils:GetTimeMS() - at < 5000
+end
+
+-- The pouch is kept through a gap in the poses (a hitch, a load, the headset briefly off) for as long as this soldier has one: handing the
+-- rounds back after 5 s let the game reload an empty gun by itself (#94). Only 60 s without a pose (the headset put away, a flat player)
+-- gives them back.
+local function pouchKept(player, old)
+	if isVr(player) then
+		return true
+	end
+	local at = ammo.vrAt[player.id]
+	return old ~= nil and at ~= nil and SharedUtils:GetTimeMS() - at < 60000
+end
+
+-- A pouched gun's loaded rounds as last seen or set by this mod: more in it without our doing is the game's own reload (#94).
+local function noteLoaded(weapon)
+	ammo.loadedWas[weapon.instanceId] = weapon.primaryAmmo
 end
 
 -- The pouch of this gun ({ rounds, cap }), or nil when its spare rounds are the gun's own.
@@ -384,6 +403,7 @@ local function magazine(player, kind)
 	if kind == 'out' then
 		local kept = (loaded > 0 and not open and capacity > 1) and 1 or 0 -- (a launcher's one round comes out with its 'out', #39)
 		weapon.primaryAmmo = kept
+		noteLoaded(weapon)
 		setSpare(player, weapon, spare + loaded - kept)
 		ammo.outAt[player.id] = SharedUtils:GetTimeMS()
 	else
@@ -397,6 +417,7 @@ local function magazine(player, kind)
 			return
 		end
 		weapon.primaryAmmo = loaded + take
+		noteLoaded(weapon)
 		setSpare(player, weapon, spare - take)
 	end
 	ammo.applied = ammo.applied + 1
@@ -447,6 +468,7 @@ local function shell(player)
 		return
 	end
 	weapon.primaryAmmo = loaded + 1
+	noteLoaded(weapon)
 	setSpare(player, weapon, spare - 1)
 	ammo.applied = ammo.applied + 1
 	ammo.last = string.format('%s: shell, %s %d/%d -> %d/%d (holds %d%s)', player.name, weapon.name, loaded, spare, weapon.primaryAmmo,
@@ -490,6 +512,7 @@ local function underbarrel(player, kind)
 	end
 	local step = kind == 'glin' and 1 or -1
 	weapon.primaryAmmo = loaded + step
+	noteLoaded(weapon)
 	setSpare(player, weapon, spare - step)
 	ammo.applied = ammo.applied + 1
 	ammo.last = string.format('%s: %s, %s %d/%d -> %d/%d', player.name, kind, weapon.name, loaded, spare, weapon.primaryAmmo, spareOf(player, weapon))
@@ -536,7 +559,7 @@ local function stepPouches()
 		local oldSeen = ammo.mostSeen[player.id]
 		if soldier ~= nil and soldier.isAlive and soldier.weaponsComponent ~= nil then
 			local mine, seenMine = {}, {}
-			local vr = ammo.on and ammo.pouch and isVr(player)
+			local vr = ammo.on and ammo.pouch and pouchKept(player, old)
 			for slot = 1, 2 do
 				local weapon = soldier.weaponsComponent.weapons[slot]
 				if weapon ~= nil then
@@ -554,9 +577,22 @@ local function stepPouches()
 							p.rounds = math.min(p.rounds + weapon.secondaryAmmo, math.max(p.cap, p.rounds))
 							weapon.secondaryAmmo = 0
 						end
+						-- The game's own reload landed anyway (rounds came in between two steps, or a reload begun before the pouch): the
+						-- rounds it put in go back to the pouch, the gun as it was. Only the hand reloads a VR player's gun (#94).
+						local was = ammo.loadedWas[weapon.instanceId]
+						if was ~= nil and weapon.primaryAmmo > was then
+							local gain = weapon.primaryAmmo - was
+							p.rounds = p.rounds + gain
+							weapon.primaryAmmo = was
+							ammo.undone = ammo.undone + 1
+							ammo.last = string.format('%s: the game reloaded %s by itself (+%d): undone, back in the pouch', player.name,
+								weapon.name, gain)
+						end
+						noteLoaded(weapon)
 						mine[weapon.instanceId] = p
 					elseif p ~= nil then
 						weapon.secondaryAmmo = weapon.secondaryAmmo + p.rounds
+						ammo.loadedWas[weapon.instanceId] = nil
 					end
 				end
 			end
@@ -567,6 +603,13 @@ local function stepPouches()
 	end
 	ammo.pouches = keep
 	ammo.mostSeen = seenKeep
+	local loadedKeep = {} -- (only the pouched guns' loaded rounds are kept: a gun gone leaves nothing)
+	for _, mine in pairs(keep) do
+		for id, _ in pairs(mine) do
+			loadedKeep[id] = ammo.loadedWas[id]
+		end
+	end
+	ammo.loadedWas = loadedKeep
 	-- Each VR player told their gun in hand's spare rounds (the pouch, or the gun's own count) and its magazine's size when either
 	-- changes: the VR mod's belly gives a magazine only while there are rounds for one (it can't read the server's counts itself).
 	for _, player in pairs(PlayerManager:GetPlayers()) do
@@ -586,12 +629,15 @@ local function stepPouches()
 	end
 end
 
-Events:Subscribe('Engine:Update', function(deltaTime)
-	ammo.pouchSince = ammo.pouchSince + deltaTime
-	if ammo.pouchSince >= 0.25 then
-		ammo.pouchSince = 0
+-- The pouches every frame, before the simulation (#94): 4 times a second left an ammo box's or a kit's rounds in the gun's own spare count
+-- for up to 250 ms, and the game reloads an empty gun the moment it has spare rounds.
+Events:Subscribe('UpdateManager:Update', function(deltaTime, updatePass)
+	if updatePass == UpdatePass.UpdatePass_PreSim then
 		stepPouches()
 	end
+end)
+
+Events:Subscribe('Engine:Update', function(deltaTime)
 	if #ammo.pending == 0 then
 		return
 	end
@@ -612,6 +658,7 @@ end)
 Events:Subscribe('Player:Left', function(player)
 	ammo.outAt[player.id] = nil
 	ammo.vrAt[player.id] = nil
+	ammo.forceVr[player.id] = nil
 	ammo.pouches[player.id] = nil
 	ammo.told[player.id] = nil
 end)
@@ -893,8 +940,8 @@ RCON:RegisterCommand('bfvr.sync', RemoteCommandFlag.RequiresLogin, function(comm
 			return { 'OK', 'ammo pouch ' .. args[3] }
 		end
 		if args[2] == nil then
-			return { 'OK', string.format('ammo %s pouch %s applied=%d taps=%d ignored=%d pending=%d last=%s', ammo.on and 'on' or 'off',
-				ammo.pouch and 'on' or 'off', ammo.applied, ammo.taps, ammo.ignored, #ammo.pending, ammo.last) }
+			return { 'OK', string.format('ammo %s pouch %s applied=%d taps=%d ignored=%d undone=%d pending=%d last=%s', ammo.on and 'on' or 'off',
+				ammo.pouch and 'on' or 'off', ammo.applied, ammo.taps, ammo.ignored, ammo.undone, #ammo.pending, ammo.last) }
 		end
 		local player = PlayerManager:GetPlayerByName(args[2])
 		if player == nil then
@@ -910,6 +957,20 @@ RCON:RegisterCommand('bfvr.sync', RemoteCommandFlag.RequiresLogin, function(comm
 		elseif args[3] == 'glin' or args[3] == 'glout' then
 			underbarrel(player, args[3])
 			return { 'OK', ammo.last }
+		elseif args[3] == 'vr' and (args[4] == 'on' or args[4] == 'off') then
+			-- (a bench test, #94: the pouch for a player who sends no poses)
+			ammo.forceVr[player.id] = args[4] == 'on' or nil
+		elseif args[3] == 'empty' or args[3] == 'box' then
+			-- (bench tests, #94: the gun in hand emptied; an ammo box's refill, N rounds into the gun's own spare count)
+			local weapon = gunOf(player)
+			if weapon ~= nil then
+				if args[3] == 'empty' then
+					weapon.primaryAmmo = 0
+					noteLoaded(weapon)
+				else
+					weapon.secondaryAmmo = weapon.secondaryAmmo + (tonumber(args[4] or '') or 30)
+				end
+			end
 		end
 		local weapon = gunOf(player)
 		if weapon == nil then
