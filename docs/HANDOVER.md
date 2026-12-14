@@ -38,7 +38,7 @@ VR mod (DLL, together mode)  --GET /pose (30/s), second line "ammo outs ins relo
 ```
 
 - Pose line: `seq ms head(3) yaw pitch roll left(3) right(3) flags [leftTurn(4) cant(4)] [leftGrip leftTrigger rightGrip rightTrigger]`;
-  flags 1 left, 2 right, 4 turns follow, 8 fingers follow (0..1, #21; the server sends identity turns before them), 16 the left hand on the gun.
+  flags 1 left, 2 right, 4 turns follow, 8 fingers follow (0..1, #21; the server sends identity turns before them), 16 the left hand on the gun, 32 the aim's pitch follows, last (radians, up positive; the turns' eight and the fingers' four places always written before it, identity and zeros when their flags are clear): the others' drawn gun points where the right controller points (bfvr-sync 0.2.8).
   Body frame: the gun's flat aim; hands relative to the eyes; turns in the right aim's frame (OpenXR x right, y up, z back).
 - Server: checks (head 0.6 m, hands 1.1 m, angles), relays `bfvr:sync:from` to everyone else (and to `VR_Stand` with `mirror`).
 - Client: poses every other VR player's soldier with `SetLocalTransform` (the only setter that shows) in update pass 5.

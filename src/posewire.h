@@ -48,6 +48,11 @@ struct Wire {
     float grip[2] = {0, 0}, trigger[2] = {0, 0};
     bool hasFingers = false;
     bool leftOnGun = false;  // the left hand holds the gun (hands::TwoHands): its fingers stay as the animation grips it
+    // The aim's pitch (radians, up positive; its yaw is the body frame's forward): the others turn the drawn gun to point exactly where the
+    // right controller points, not where the remote soldier's animation holds it. Sent after the fingers' four places (zeros with flag 8
+    // clear when there are none), the turns' eight before them (identity with flag 4 clear), so each number keeps its place.
+    float aimPitch = 0;
+    bool hasAim = false;
 };
 
 // A pull as sent: 0..1, two decimals (a finger can't show finer), NaN as 0.
@@ -126,6 +131,8 @@ inline bool Make(const Pose& head, const Pose* aim, const Pose* leftHand, const 
         aimPitch = std::atan2(af.y, std::sqrt(af.x * af.x + af.z * af.z));
     }
     out.pitch = headPitch - aimPitch;
+    out.hasAim = aim != nullptr;
+    out.aimPitch = aimPitch;
     // roll: the head's right vector out of the flat (positive: the right ear down)
     out.roll = -std::asin(std::fmax(-1.0f, std::fmin(1.0f, Right(head.q).y)));
     auto rel = [&](const Pose& h, V& v) {
@@ -147,19 +154,28 @@ constexpr V kLeftRest = {0.22f, -0.55f, 0.05f}, kRightRest = {-0.22f, -0.55f, 0.
 
 // The line (flags: bit 0 left tracked, bit 1 right tracked, bit 2 the wrists' turns follow: two quaternions x y z w, the left grip's and
 // the gun's cant, issue #18; bit 3 the fingers follow, after the turns when both: left grip, left trigger, right grip, right trigger, 0..1,
-// issue #21; bit 4 the left hand holds the gun). Returns the length written, 0 if it doesn't fit.
+// issue #21; bit 4 the left hand holds the gun; bit 5 the aim's pitch follows, last, the turns' and fingers' places always written before it
+// (identity and zeros when their bits are clear). Returns the length written, 0 if it doesn't fit.
 inline int Format(char* out, size_t size, unsigned seq, unsigned long long ms, const Wire& w) {
     const V l = w.hasLeft ? w.left : kLeftRest, r = w.hasRight ? w.right : kRightRest;
-    const int flags = (w.hasLeft ? 1 : 0) | (w.hasRight ? 2 : 0) | (w.hasTurns ? 4 : 0) | (w.hasFingers ? 8 : 0) | (w.leftOnGun ? 16 : 0);
+    const int flags = (w.hasLeft ? 1 : 0) | (w.hasRight ? 2 : 0) | (w.hasTurns ? 4 : 0) | (w.hasFingers ? 8 : 0) | (w.leftOnGun ? 16 : 0) |
+                      (w.hasAim ? 32 : 0);
     int n = std::snprintf(out, size, "%u %llu %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %d", seq, ms, w.head.x, w.head.y, w.head.z,
                           w.yaw, w.pitch, w.roll, l.x, l.y, l.z, r.x, r.y, r.z, flags);
-    if (n > 0 && w.hasTurns && static_cast<size_t>(n) < size) {
-        const Qn a = Normal(w.leftTurn), b = Normal(w.rightTurn);
+    if (n > 0 && (w.hasTurns || w.hasAim) && static_cast<size_t>(n) < size) {
+        const Qn a = w.hasTurns ? Normal(w.leftTurn) : Qn{}, b = w.hasTurns ? Normal(w.rightTurn) : Qn{};
         const int more = std::snprintf(out + n, size - n, " %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f", a.x, a.y, a.z, a.w, b.x, b.y, b.z, b.w);
         n = more > 0 ? n + more : -1;
     }
-    if (n > 0 && w.hasFingers && static_cast<size_t>(n) < size) {
-        const int more = std::snprintf(out + n, size - n, " %.2f %.2f %.2f %.2f", Pull(w.grip[0]), Pull(w.trigger[0]), Pull(w.grip[1]), Pull(w.trigger[1]));
+    if (n > 0 && (w.hasFingers || w.hasAim) && static_cast<size_t>(n) < size) {
+        const bool f = w.hasFingers;
+        const int more = std::snprintf(out + n, size - n, " %.2f %.2f %.2f %.2f", f ? Pull(w.grip[0]) : 0.0f, f ? Pull(w.trigger[0]) : 0.0f,
+                                       f ? Pull(w.grip[1]) : 0.0f, f ? Pull(w.trigger[1]) : 0.0f);
+        n = more > 0 ? n + more : -1;
+    }
+    if (n > 0 && w.hasAim && static_cast<size_t>(n) < size) {
+        const float p = std::isfinite(w.aimPitch) ? std::fmax(-1.5708f, std::fmin(1.5708f, w.aimPitch)) : 0.0f;
+        const int more = std::snprintf(out + n, size - n, " %.4f", p);
         n = more > 0 ? n + more : -1;
     }
     return n > 0 && static_cast<size_t>(n) < size ? n : 0;

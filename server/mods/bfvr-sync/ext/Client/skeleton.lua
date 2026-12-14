@@ -844,6 +844,75 @@ end
 
 -- Puts a VR pose on the soldier: { yaw, pitch, roll (relative to the aim), left = vec, right = vec (relative to the eye) }.
 -- parts: { head = bool, left = bool, right = bool }. Returns a short word on what was done.
+-- Slerp-free blend of two turns by k, the shorter way, made unit (close enough for a frame's step).
+local function nlerp(a, b, k)
+	local sign = (a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w) < 0 and -1 or 1
+	return Q.normalize(Q.new(a.x + (sign * b.x - a.x) * k, a.y + (sign * b.y - a.y) * k, a.z + (sign * b.z - a.z) * k, a.w + (sign * b.w - a.w) * k))
+end
+
+-- The calm (config.calm, 0 off .. 1): another soldier's own animation (breathing, the idle sway, the walk's bob, the gun's sway) moved the
+-- VR player's hands and head with it, because the hands are placed from the soldier's animated eye and the head turned on top of the
+-- animated head. With calm the eye's place in the body (feet to eye, in the body frame) and the head's animated turn follow the animation
+-- through a lag of calm * 0.25 s: the slow moves (crouching, a lean) still come through, the shake doesn't. State per pose table (the
+-- shown pose is kept per player).
+local function calmFactor(state, calm)
+	local now = clock()
+	local dt = state.at ~= nil and math.max(0, math.min(0.1, now - state.at)) or 0
+	state.at = now
+	if calm == nil or calm <= 0 then
+		return 1
+	end
+	return 1 - math.exp(-dt / (calm * 0.25))
+end
+
+-- The gun turned to point where the VR player's right controller points (issue #66 follow-up, flag 32): the shortest turn from the
+-- animated gun's forward (Wep_Root's z, measured 2026-12-01) to the aim, whose yaw is the body frame's forward and pitch the one sent.
+-- The game's own aim would point it near there for a real player, but late, with its sway, and not at all on the mirror's stand-in.
+-- Checked 2026-12-14 (fake point / pointdown, seen side on): level with aim off, 30 degrees up and down with it; the chain reads 30.0.
+-- (Seen from in front a gun pointed at the camera foreshortens to a near-vertical line: judge it side on.)
+local function aimFix(m, f, pitch)
+	local g = m[S.ids.weapon]
+	if g == nil or pitch == nil then
+		return nil
+	end
+	local fwd = Q.rotate(g.r, Q.v(0, 0, 1))
+	local dir = Q.add(Q.scale(f.forward, math.cos(pitch)), Q.scale(f.up, math.sin(pitch)))
+	return Q.fromTo(fwd, dir)
+end
+
+-- Shake measure (the report's motion line, 'set motion on'): the drawn right hand's place and the drawn gun's forward as the engine holds
+-- them now, frame to frame: the mean of each frame's distance from the middle of its neighbours (mm; a smooth path gives ~0) and the
+-- same for the gun's direction (degrees).
+S.shake = { n = 0, hand = 0, gun = 0 }
+function S.noteDrawn(soldier)
+	local ragdoll = soldier ~= nil and soldier.ragdollComponent or nil
+	if ragdoll == nil then
+		return
+	end
+	local p = rawWorld(ragdoll, S.ids.righthand)
+	local _, gr = rawWorld(ragdoll, S.ids.weapon)
+	if p == nil or gr == nil then
+		return
+	end
+	local d = Q.rotate(gr, Q.v(0, 0, 1))
+	local h = S.shake
+	h.pitch = math.deg(math.asin(math.max(-1, math.min(1, d.y))))
+	if h.p2 ~= nil then
+		local mid = Q.scale(Q.add(h.p2, p), 0.5)
+		local dm = Q.unit(Q.add(h.d2, d))
+		h.n = h.n + 1
+		h.hand = h.hand + Q.length(Q.sub(h.p1, mid)) * 1000
+		h.gun = h.gun + math.deg(math.acos(math.max(-1, math.min(1, Q.dot(h.d1, dm)))))
+	end
+	h.p2, h.d2, h.p1, h.d1 = h.p1, h.d1, p, d
+end
+function S.shakeSummary()
+	local h = S.shake
+	local text = string.format('drawn gun pitch now %.1f degrees; ', h.pitch or 0) .. (h.n > 0 and string.format('drawn hand shake %.2f mm, gun %.3f degrees a frame (over %d frames)', h.hand / h.n, h.gun / h.n, h.n) or 'no drawn frames')
+	h.n, h.hand, h.gun = 0, 0, 0
+	return text
+end
+
 function S.apply(soldier, pose, parts)
 	local ragdoll = soldier.ragdollComponent
 	if ragdoll == nil then
@@ -873,6 +942,25 @@ function S.apply(soldier, pose, parts)
 		table.insert(done, 'lean')
 	end
 	local eye = body and m[ids.camera].t or nil -- the soldier's eye as its skeleton has it: the VR player's hands are measured from their eyes
+	pose.calmState = pose.calmState or {}
+	local calmState = pose.calmState
+	local ck = calmFactor(calmState, parts.calm and tonumber(parts.calm) or 0)
+	if eye ~= nil and ck < 1 then
+		-- (the eye's place in the body, steadied: see calmFactor)
+		local feet = soldier.worldTransform.trans
+		local rel = Q.sub(eye, Q.v(feet.x, feet.y, feet.z))
+		local v = Q.v(Q.dot(rel, f.left), Q.dot(rel, f.up), Q.dot(rel, f.forward))
+		local e = calmState.eye
+		if e == nil or Q.length(Q.sub(e, v)) > 0.6 then
+			e = v -- (first, or a jump no animation makes: a respawn, a seat)
+		else
+			e = Q.add(e, Q.scale(Q.sub(v, e), ck))
+		end
+		calmState.eye = e
+		eye = Q.add(Q.v(feet.x, feet.y, feet.z), toWorld(f, e))
+	end
+	-- the gun's aim (flag 32): one turn for the right hand, the gun and the left hand's seat on it, under the wrists' own turns
+	local fix = parts.aim ~= false and aimFix(m, f, pose.aim) or nil
 	if S.checking then
 		checkHand(ragdoll, 'right', ids.righthand)
 		checkHand(ragdoll, 'left', ids.lefthand)
@@ -890,9 +978,15 @@ function S.apply(soldier, pose, parts)
 	if parts.right and pose.right ~= nil then
 		local target = Q.add(eye, toWorld(f, pose.right))
 		local turn = parts.wrists ~= false and pose.turns ~= nil and turnInWorld(m, pose.turns[5], pose.turns[6], pose.turns[7], pose.turns[8]) or nil
+		local canted = turn ~= nil
+		if fix ~= nil then
+			turn = turn and Q.normalize(Q.mul(fix, turn)) or fix
+		end
+		-- (on the bench the aim's turn on the hand alone, the gun bone alone and both looked the same, 30 degrees up as the chain read:
+		-- the drawn gun isn't turned twice; both are kept so the hand and gun stay together)
 		local ok, moved = arm(soldier, ragdoll, m, ids.rightarm, ids.rightforearm, ids.righthand, target, turn)
 		if ok then
-			table.insert(done, carryGun(soldier, ragdoll, m, moved, turn) and (turn and 'right+gun+cant' or 'right+gun') or 'right')
+			table.insert(done, carryGun(soldier, ragdoll, m, moved, turn) and ('right+gun' .. (fix and '+aim' or '') .. (canted and '+cant' or '')) or 'right')
 			S.check.right = S.check.right or {}
 			S.check.right.target = target
 		end
@@ -900,6 +994,10 @@ function S.apply(soldier, pose, parts)
 	if parts.left and pose.left ~= nil then
 		local target = Q.add(eye, toWorld(f, pose.left))
 		local turn = parts.wrists ~= false and pose.turns ~= nil and turnInWorld(m, pose.turns[1], pose.turns[2], pose.turns[3], pose.turns[4]) or nil
+		local leftOn = math.floor((pose.flags or 0) / 16) % 2 == 1
+		if fix ~= nil and leftOn then
+			turn = turn and Q.normalize(Q.mul(fix, turn)) or fix -- (the left hand on the gun turns with it)
+		end
 		if arm(soldier, ragdoll, m, ids.leftarm, ids.leftforearm, ids.lefthand, target, turn) then
 			table.insert(done, turn and 'left+turn' or 'left')
 			S.check.left = S.check.left or {}
@@ -909,6 +1007,13 @@ function S.apply(soldier, pose, parts)
 	if parts.fingers ~= false and pose.fingers ~= nil and (parts.right or parts.left) then
 		local leftOnGun = math.floor((pose.flags or 0) / 16) % 2 == 1
 		table.insert(done, 'fingers:' .. fingers(soldier, ragdoll, pose.fingers, leftOnGun))
+	end
+	if parts.head and pose.yaw ~= nil and ck < 1 and m[ids.head] ~= nil then
+		-- (the head's animated turn steadied as the eye is: the bob and sway calmed, the VR player's own turn put on top as before)
+		local h = calmState.head
+		calmState.head = h and nlerp(h, m[ids.head].r, ck) or Q.normalize(m[ids.head].r)
+		local c = calmState.head
+		m[ids.head].r.x, m[ids.head].r.y, m[ids.head].r.z, m[ids.head].r.w = c.x, c.y, c.z, c.w
 	end
 	if parts.head and pose.yaw ~= nil and S.fast then
 		-- yaw about up, then pitch about left, then roll about forward, on the animated head (no tables made: issue #5)
