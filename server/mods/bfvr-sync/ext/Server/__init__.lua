@@ -876,9 +876,17 @@ RCON:RegisterCommand('bfvr.sync', RemoteCommandFlag.RequiresLogin, function(comm
 			weapon.primaryAmmo, weapon.secondaryAmmo, capacity and tostring(capacity) or ('? ' .. tostring(why)),
 			p and string.format('%d (cap %d)', p.rounds, p.cap) or '-', tostring(isVr(player)), reloadTimeOf(weapon, true),
 			reloadTimeOf(weapon, false), ammo.last) }
+	elseif what == 'unlocks' then
+		-- (bfvr.sync unlocks <path> ...: which of these data containers are loaded, '+' found or '-' not: an attachment's unlock path for 'give'
+		-- found by trying the likely names, issue #45; fun-bots' weapon list has the common ones)
+		local out = {}
+		for i = 2, #args do
+			table.insert(out, (ResourceManager:SearchForDataContainer(args[i]) ~= nil and '+' or '-') .. args[i])
+		end
+		return { 'OK', table.concat(out, ' ') }
 	elseif what == 'give' then
-		-- (a bench test, issue #38: bfvr.sync give <player> <unlock path, e.g. Weapons/M1014/U_M1014> [slot 0..9]: that gun into the slot and
-		-- in the hands, as the stand-in gets its rifle)
+		-- (a bench test, issue #38: bfvr.sync give <player> <unlock path, e.g. Weapons/M1014/U_M1014> [slot 0..9] [attachment unlock ...]: that
+		-- gun into the slot and in the hands, as the stand-in gets its rifle; with attachments fitted (issue #45: Weapons/M16A4/U_M16A4_RX01))
 		local player = PlayerManager:GetPlayerByName(args[2] or '')
 		if player == nil or player.soldier == nil or args[3] == nil then
 			return { 'InvalidArguments', 'bfvr.sync give <living player> <unlock path> [slot]' }
@@ -888,13 +896,19 @@ RCON:RegisterCommand('bfvr.sync', RemoteCommandFlag.RequiresLogin, function(comm
 			local gun = UnlockWeaponAndSlot()
 			gun.slot = WeaponSlot['WeaponSlot_' .. slot]
 			gun.weapon = asset(args[3], SoldierWeaponUnlockAsset)
+			local fitted = {}
+			for i = 5, #args do
+				gun.unlockAssets:add(asset(args[i], UnlockAsset))
+				table.insert(fitted, args[i])
+			end
 			local kit = CustomizeSoldierData()
 			kit.activeSlot = gun.slot
 			kit.removeAllExistingWeapons = false
 			kit.weapons:add(gun)
 			player.soldier:ApplyCustomization(kit)
 			local w = gunOf(player)
-			return w and string.format('%s now holds %s %d/%d', player.name, w.name, w.primaryAmmo, w.secondaryAmmo) or 'given, nothing in hand'
+			return w and string.format('%s now holds %s %d/%d%s', player.name, w.name, w.primaryAmmo, w.secondaryAmmo,
+				#fitted > 0 and (' with ' .. table.concat(fitted, ', ')) or '') or 'given, nothing in hand'
 		end)
 		return { 'OK', ok and result or ('error ' .. tostring(result)) }
 	elseif what == 'hurt' then
