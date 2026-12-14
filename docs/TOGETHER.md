@@ -210,7 +210,8 @@ RCON commands of the server mod (`server\vu-server.ps1 rcon bfvr.sync ...`):
 | `rcon bfvr.sync stand move still\|sway\|crouch\|walk [aim degrees]` | the stand-in's own animation made busy: steps left and right every 1.5 s, crouches every 2 s, or both; its game aim's pitch |
 | `set interp auto` (default), `set interp <ms>`, `set interp off` | how others' poses are shown: `auto` plays them back about 90 ms late, moving straight between the two received poses about that time (snapshot interpolation; the delay follows the arrivals' spacing plus three times their jitter, drifting at most 2% of a frame); a number fixes the delay; `off` eases toward the newest pose as before 0.2.7 |
 | `set motion on` | the report's `motion:` line per posed player: the shown right hand's speed, how much it changes frame to frame (bench 2026-12-14, `fake sweep` on the mirrored VR_Stand: easing 33-40%, `auto` 3-4%, a fixed 100 ms 3%), how late it is shown and how often no next pose had come |
-| `set check on` | the clients report how far the hands ended from their targets (median and 90th percentile over every frame) |
+| `set check on` | the clients report how far the hands ended from their targets (median and 90th percentile over every frame), the frame order (`frame order`: update passes, `o`/`x` whether VR_Stand's hand is ours or the animation's, `W` our write, `E`/`F` the frame's start and end), and `getters`: per pose store of the ragdoll, how often VR_Stand's right hand popped (away one frame and back) / moved / frames, read at the frame's end |
+| `set passes 5` (default), `set passes 2+5`, `set passes sim`, `... +9` | the update passes the poses are written in (any separator; a later pass in the same frame writes the same pose again); `sim` only in pass 2 of a simulation frame; `9` is `Client:PostFrameUpdate`. None of them stops the arms' phasing (2026-12-14, see the note below the table) |
 | `set stress on` | each client puts its own pose on every soldier in range (the cost of many VR players) |
 | `set fast on\|off`, `set full <m>` | the optimised posing (default on); full detail within that many metres (default 30) |
 | `report`, `stats` | each client's bridge, sends, receives, what it shows and its cost; the server's counts |
@@ -225,6 +226,19 @@ RCON commands of the server mod (`server\vu-server.ps1 rcon bfvr.sync ...`):
 | `ammo on\|off`, `ammo pouch on\|off` | the server's reload by hand (off: the game's own reload), the VR players' pouch (off: the game reloads an empty gun by itself) |
 | `hurt <player> [points]` | that player's soldier loses that much health (never below 1): the hit pulse's test |
 | `set magazine out\|in\|reload\|shell\|glin\|glout` | every client sends a magazine out or in (X held), or a shell, as its VR mod would (the client Lua's path) |
+
+**Why others' arms and gun phase in and out (#66, bench of 2026-12-14).** A VR player's arms are written into the soldier's
+local pose (`SetLocalTransform`) every frame. On one frame in four (the simulation frames, ~30 Hz at 118 fps) the animation puts
+its own arms back between update passes 1 and 2. On those frames the drawn pose is built from the animation's arms before any
+Lua hook runs again: posing in pass 2, in every pass, or at `Client:PostFrameUpdate` kept the local pose ours at the frame's end,
+yet the active and interpolated world stores (`getters` under `set check on`) still popped on those frames, 50-60 of 240, and
+none with the posing off. The video agreed: still pose, the stand-in's figure popping 1.3-2.3% of its pixels a frame posed,
+0.1-0.3% unposed, the pops on the arms and gun. Writing the world stores ourselves (parent world x local, which rebuilds the
+engine's own to 0.5 cm unposed) cleared the store's pops but not the picture's. `GetRenderTransform` is no per-bone store: it
+gives the same matrix (the soldier's) for every bone, and writing it per bone tore the mesh into spikes. The VU API has no hook
+between the animation and the pose's build (its docs list no animation event or switch), so the fix is native: the VR mod's DLL
+writing the remote players' arms after the animation, or keeping the animation off their arms. The size of a pop is how far the
+animation's arms are from the VR pose, so it shows little where the two agree (the gun level, held in front).
 
 The VR mod's pose endpoint answers `503` until a headset pose is there (`curl http://127.0.0.1:47290/pose`).
 

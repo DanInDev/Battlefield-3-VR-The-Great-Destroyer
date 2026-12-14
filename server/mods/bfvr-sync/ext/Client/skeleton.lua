@@ -216,7 +216,13 @@ local function modelFast(soldier, ragdoll, bones)
 	local function solve(bone)
 		local e = store[bone]
 		if e ~= nil and e.frame == frame then
+			-- (solved earlier this frame, a later pass posing again: its ancestors into out too, which the arms need; before 2026-12-14
+			-- they were left out and a second pass failed at the upper arm, so 'set passes' never posed twice)
 			out[bone] = e
+			local parent = parents[bone]
+			if parent ~= nil and parent >= 0 and out[parent] == nil then
+				solve(parent)
+			end
 			return e
 		end
 		local loc = animated(soldier, ragdoll, bone)
@@ -591,6 +597,70 @@ function S.handIsOurs(soldier)
 	local r, t = qt.rotation, qt.transAndScale
 	return math.abs(t.x - w.t.x) + math.abs(t.y - w.t.y) + math.abs(t.z - w.t.z) < 1e-4 and
 		math.abs(r.x * w.r.x + r.y * w.r.y + r.z * w.r.z + r.w * w.r.w) > 0.99999
+end
+
+-- The getter probe (issue #66, 'set check on'): at the frame's end, the right hand as each of the ragdoll's getters gives it, and how
+-- often each one jumps away for one frame and comes back (a pop). The drawn arm pops though the local pose holds ours every frame:
+-- which store does the drawing read? (2026-12-14: with our pose on, the active and interpolated world stores popped 1 frame in 4,
+-- the simulation frames, whatever pass we posed in; with it off nothing popped. 'Render' is no per-bone store: the same matrix for
+-- every bone, the soldier's own, and writing it tore the mesh.)
+local getterNames = { 'GetLocalTransform', 'GetActiveLocalTransform', 'GetInterpolatedLocalTransform', 'GetWorldTransform',
+	'GetActiveWorldTransform', 'GetInterpolatedWorldTransform', 'GetRenderTransform' }
+local getterStats = {}
+function S.probeGetters(soldier)
+	local ragdoll = soldier ~= nil and soldier.ragdollComponent or nil
+	if ragdoll == nil then
+		return
+	end
+	for _, name in ipairs(getterNames) do
+		local st = getterStats[name]
+		if st == nil then
+			st = { n = 0, moved = 0, pops = 0, fails = 0 }
+			getterStats[name] = st
+		end
+		local ok, qt = pcall(function()
+			return ragdoll[name](ragdoll, S.ids.righthand)
+		end)
+		if not ok or qt == nil then
+			st.fails = st.fails + 1
+		else
+			local r, t = qt.rotation, qt.transAndScale
+			local v = { r.x, r.y, r.z, r.w, t.x, t.y, t.z }
+			if r.w < 0 then
+				v[1], v[2], v[3], v[4] = -r.x, -r.y, -r.z, -r.w
+			end
+			local function d(a, b)
+				local sum = 0
+				for i = 1, 7 do
+					sum = sum + math.abs(a[i] - b[i])
+				end
+				return sum
+			end
+			if st.b ~= nil then
+				st.n = st.n + 1
+				local ab, bc = d(st.a or st.b, st.b), d(st.b, v)
+				if bc > 1e-3 then
+					st.moved = st.moved + 1
+				end
+				if st.a ~= nil and ab > 2e-3 and bc > 2e-3 and d(st.a, v) < 0.5 * math.min(ab, bc) then
+					st.pops = st.pops + 1
+				end
+			end
+			st.a, st.b = st.b, v
+		end
+	end
+end
+function S.getterSummary()
+	local out = {}
+	for _, name in ipairs(getterNames) do
+		local st = getterStats[name]
+		if st ~= nil then
+			table.insert(out, string.format('%s %d/%d/%d%s', string.gsub(string.gsub(name, '^Get', ''), 'Transform$', ''), st.pops, st.moved, st.n,
+				st.fails > 0 and (' fail ' .. st.fails) or ''))
+		end
+	end
+	getterStats = {}
+	return table.concat(out, ', ')
 end
 
 -- 'median/p90 cm over N frames' for a side, and the samples cleared.

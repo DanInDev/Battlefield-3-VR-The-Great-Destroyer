@@ -194,6 +194,18 @@ end
 
 -- 2. To the server.
 Events:Subscribe('Client:PostFrameUpdate', function(deltaTime)
+	if S.noteOrder ~= nil then
+		S.noteOrder('F')
+	end
+	if S.checking then
+		local st = PlayerManager:GetPlayerByName('VR_Stand')
+		if st ~= nil and st.soldier ~= nil then
+			pcall(S.probeGetters, st.soldier)
+		end
+	end
+	if S.poseIn ~= nil then
+		S.poseIn(deltaTime, 9) -- ('set passes 5+9': posing again here, after every update pass; issue #66)
+	end
 	local now = SharedUtils:GetTimeMS()
 	if config.fake == nil then
 		poll(now)
@@ -446,16 +458,29 @@ end
 local frameTime = 1 / 60
 local frames = { count = 0, time = 0, fps = 0 }
 local engineFrame, posedFrame = 0, -1
+local simFrame = false -- (pass 1 ran this frame: a simulation frame, issue #66)
 Events:Subscribe('Engine:Update', function(deltaTime)
+	if S.noteOrder ~= nil then
+		S.noteOrder('E')
+	end
 	frameTime = deltaTime
 	frames.count, frames.time = frames.count + 1, frames.time + deltaTime
 	engineFrame = engineFrame + 1
+	simFrame = false
 end)
 
 -- The update passes the poses are put on in (config.passes, 'set passes 5,1'): the first of them in a frame smooths and poses, the later
 -- ones put the same pose on again, in case the animation put its own back in between (issue #66: on the bench it did every third frame).
 local applyIn, applyInFrom = {}, nil
 local function passWanted(pass)
+	if pass == 1 then
+		simFrame = true
+	end
+	-- 'set passes sim': pose only on simulation frames, in pass 2, just after the animation put its own pose on (passes 4, 0, 1 run
+	-- only on those frames, before it); the engine's own blending between simulation poses draws the frames between
+	if config.passes == 'sim' then
+		return pass == 2 and simFrame
+	end
 	if applyInFrom ~= config.passes then
 		applyIn, applyInFrom = {}, config.passes
 		for word in string.gmatch(tostring(config.passes), '%d+') do
@@ -467,6 +492,38 @@ end
 
 -- The pass probe (with 'set check on'): in each pass, whether VR_Stand's right hand still holds what we wrote (issue #66).
 local probe = {}
+-- The order of a frame's events (issue #66): each update pass with o (the hand is still what we wrote) or x (the animation's again), our
+-- pose written (W), Engine:Update (E) and Client:PostFrameUpdate (F), one string per frame from E to E, counted ('set check on').
+local order = { now = '', counts = {} }
+local function noteOrder(mark)
+	if not S.checking then
+		return
+	end
+	if mark == 'E' then
+		if order.now ~= '' then
+			order.counts[order.now] = (order.counts[order.now] or 0) + 1
+		end
+		order.now = ''
+	end
+	if #order.now < 60 then
+		order.now = order.now .. mark
+	end
+end
+S.noteOrder = noteOrder
+local function orderSummary()
+	local list = {}
+	for k, n in pairs(order.counts) do
+		table.insert(list, { k, n })
+	end
+	table.sort(list, function(a, b) return a[2] > b[2] end)
+	local words = {}
+	for i = 1, math.min(6, #list) do
+		table.insert(words, list[i][1] .. ' x' .. list[i][2])
+	end
+	order.counts = {}
+	return table.concat(words, ', ')
+end
+
 local function probePass(pass)
 	local player = PlayerManager:GetPlayerByName('VR_Stand')
 	local soldier = player ~= nil and player.soldier or nil
@@ -474,6 +531,7 @@ local function probePass(pass)
 		return
 	end
 	local ours = S.handIsOurs(soldier)
+	noteOrder(tostring(pass) .. (ours == nil and '?' or (ours and 'o' or 'x')))
 	if ours == nil then
 		return
 	end
@@ -551,8 +609,8 @@ local clock = (os ~= nil and os.clock ~= nil) and os.clock or function()
 	return SharedUtils:GetTimeMS() / 1000
 end
 
-Events:Subscribe('UpdateManager:Update', function(deltaTime, pass)
-	if S.checking then
+local function poseIn(deltaTime, pass)
+	if S.checking and pass ~= 9 then
 		pcall(probePass, pass)
 	end
 	if not config.apply or not passWanted(pass) then
@@ -562,9 +620,9 @@ Events:Subscribe('UpdateManager:Update', function(deltaTime, pass)
 	posedFrame = engineFrame
 	local started = clock()
 	local ok, problem = pcall(function()
-		if first then
-			S.newFrame()
-		end
+		-- (every posing pass reads the skeleton afresh: in pass 2 of a simulation frame the animation has put its own arm back since pass 5,
+		-- and the lean turns the read bones in place, so a pass reusing pass 5's would lean twice; issue #66)
+		S.newFrame()
 		local me = PlayerManager:GetLocalPlayer()
 		local now = SharedUtils:GetTimeMS()
 		local k = first and math.min(1, frameTime * 15) or 0 -- (a later pass in the same frame: the same pose again, no further step)
@@ -656,6 +714,9 @@ Events:Subscribe('UpdateManager:Update', function(deltaTime, pass)
 						what = 'seat:' .. S.apply(soldier, c, seated)
 					else
 						what = S.apply(soldier, s, partsAt(d))
+						if name == 'VR_Stand' then
+							noteOrder('W')
+						end
 					end
 					if posedNow and first and config.motion == true then
 						S.noteDrawn(soldier)
@@ -721,7 +782,9 @@ Events:Subscribe('UpdateManager:Update', function(deltaTime, pass)
 	end
 	applied.cost = (applied.cost or 0) + (clock() - started)
 	applied.costFrames = (applied.costFrames or 0) + 1
-end)
+end
+S.poseIn = poseIn
+Events:Subscribe('UpdateManager:Update', poseIn)
 
 -- The round's state from the server, passed on to the VR mod on its pose port (issue #7: its end on the flat screen).
 local round = { state = 'start', told = 0, answered = 0 }
@@ -846,7 +909,7 @@ Events:Subscribe('Level:Destroy', function()
 end)
 
 -- The server mod's version for the VR mod (docs/MULTIPLAYER.md: the same build on every side): told every 30 s, the DLL logs a change.
-local MOD_VERSION = '0.2.8' -- in step with mod.json and the server part's
+local MOD_VERSION = '0.2.9' -- in step with mod.json and the server part's
 local versionDue = 0
 
 Events:Subscribe('Engine:Update', function(deltaTime)
@@ -991,6 +1054,8 @@ Events:Subscribe('Engine:Update', function(deltaTime)
 	if S.checking then
 		table.insert(lines, string.format('check: the hands off their targets (median/90th percentile) right=%s left=%s', S.checkSummary('right'),
 			S.checkSummary('left')))
+		table.insert(lines, 'frame order (pass+o ours/x animation, W our write, E Engine:Update, F PostFrameUpdate): ' .. orderSummary())
+		table.insert(lines, 'getters at the frame end, right hand (pops/moved/frames): ' .. S.getterSummary())
 		table.insert(lines, 'jitter: ' .. S.jitterSummary() .. '; passes ' .. tostring(config.passes) .. ', hand ours/seen by pass ' .. probeSummary())
 	end
 	if config.motion == true then
