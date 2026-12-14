@@ -1200,6 +1200,7 @@ bool& g_leftBusyWas = g_busyWasBy[0];
 // nothing with them either, as the grasp doesn't; and the hands whose squeezes the use holds at all (its spent: from the squeeze's first frame, for the
 // grasp and the quick-time step, as before; a module's take before the use is asked still wins, and the use gives up: the review of 2026-11-25).
 std::atomic<bool> g_holdsNow[2] = {};
+std::atomic<bool> g_magazineIn[2] = {};  // (MagazineIn: a magazine in that hand, as this frame's Update left it)
 bool g_useOwnsBy[2] = {};
 bool g_useSpentBy[2] = {};
 // The prompt whose use that hand's squeeze made (the game's entity; 0 none), till that squeeze is let go: once the prompt shows no more (used up,
@@ -7960,6 +7961,7 @@ void Update(const XrPosef& head) {
         ammo::SetLauncherByHand(false);
         for (int s = 0; s < 2; ++s) {  // (the mod's hands off: they hold nothing, take nothing)
             g_holdsNow[s].store(false, std::memory_order_relaxed);
+            g_magazineIn[s].store(false, std::memory_order_relaxed);
             g_emptyNow[s].store(false, std::memory_order_relaxed);  // (nor is either taken as empty: no grip held from before presses E in play)
             g_useOwnsBy[s] = g_useSpentBy[s] = false;
             g_useDoneBy[s] = 0;
@@ -7974,8 +7976,10 @@ void Update(const XrPosef& head) {
         g_launcherEmptyNow = false;
         g_tubeInHand = false, g_tubeBoltHeldNow = false;
         ammo::SetLauncherByHand(false);
-        for (int s = 0; s < 2; ++s)
+        for (int s = 0; s < 2; ++s) {
             g_emptyNow[s].store(false, std::memory_order_relaxed);  // (the seat's handles in both: no grip held from before presses E there)
+            g_magazineIn[s].store(false, std::memory_order_relaxed);  // (no magazine in a hand on the seat: no ammo readout from before it)
+        }
         return;
     }
     // Seconds since the last frame here (the steer's easing; at most 0.1).
@@ -9345,6 +9349,9 @@ void Update(const XrPosef& head) {
     // (Free hands, next frame: a busy hand doesn't take the rifle up.)
     g_busyWasBy[0] = busyBy[0];
     g_busyWasBy[1] = busyBy[1];
+    for (int s = 0; s < 2; ++s)
+        g_magazineIn[s].store((magazine.holding && magazine.side == s) || (heldMag.holding && heldMag.side == s) || (s == 0 && pistolMagazine.holding),
+                              std::memory_order_relaxed);
     // Both hands on the gun: the hold (Support) and the lines the steer turns the gun by, the glove on
     // the handguard. Not with the train pistol in hand (The Great Destroyer: PistolSupport below): the
     // M416's handguard, unseen, would take the left hand and steer the aim.
@@ -10981,6 +10988,10 @@ void SlingDraw(int side) {
 
 bool HoldsSomething(int hand) {
     return (hand == 0 || hand == 1) && g_holdsNow[hand].load(std::memory_order_relaxed);
+}
+
+bool MagazineIn(int hand) {
+    return (hand == 0 || hand == 1) && g_magazineIn[hand].load(std::memory_order_relaxed);
 }
 
 bool HandEmpty(int hand) {

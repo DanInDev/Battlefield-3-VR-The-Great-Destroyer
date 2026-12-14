@@ -115,23 +115,21 @@ inline Config QuickWrist(bool leftHanded = false) {
     return c;
 }
 
-// The held gun's magazine looked at (the owner, 2026-12-05: "looking at your open magazine shows the HUD element for the gun"): a point 12 cm
-// ahead of the gun hand's grip along the barrel and 3 cm under it (a rifle's magazine well; a pistol's magazine is in the grip, 12 cm short of
-// it, still within the cone at arm's length), within 25 degrees of the gaze and 0.65 m of the eyes, the gun seen from its side or below: the
-// barrel within 55 degrees of square to the way to the eyes, so a gun aimed down its sights (the eyes along the barrel) never shows it. Any head
-// pitch. Shown after 0.12 s, kept within 40 degrees, hidden 0.3 s after.
-inline Config Magazine(bool leftHanded = false) {
+// A magazine held in a hand, looked into (the owner, 2026-12-14, #92: the ammo readout shows only so, never for the gun hand alone): the point in the
+// palm, a little ahead of the grip; the gaze close on it (within 17 degrees, kept within 30), the hand near (45 cm at most: brought up to the eyes),
+// the palm's side not turned away from the eyes (90 degrees: any of it seen), any head pitch. Which hand holds one is the caller's (hands::MagazineIn).
+inline Config HeldMagazine(int hand) {
     Config c;
-    c.hand = leftHanded ? 0 : 1;
-    c.offset[0] = 0.0f, c.offset[1] = -0.03f, c.offset[2] = -0.12f;
-    c.showCone = 0.436f;
-    c.hideCone = 0.70f;
-    c.facing = 0.574f;
-    c.maxDistance = 0.65f;
+    c.hand = hand == 0 ? 0 : 1;
+    c.offset[0] = 0.0f, c.offset[1] = -0.02f, c.offset[2] = -0.03f;
+    c.showCone = 0.30f;
+    c.hideCone = 0.52f;
+    c.facing = 0.0f;
+    c.maxDistance = 0.45f;
     c.minHeadPitch = 0.0f;
-    c.dwell = 0.12f;
+    c.dwell = 0.15f;
     c.hideDelay = 0.3f;
-    c.kind = Facing::kGunSide;
+    c.kind = Facing::kPalm;
     return c;
 }
 

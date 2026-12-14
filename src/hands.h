@@ -130,6 +130,9 @@ void SlingDraw(int side);
 // grip, its front, the handguard, a launcher's front grip, the pistol in the hand) don't count: either grip answers, the gun kept in the hand meanwhile
 // (the review of 2026-11-25). False with the mod's hands off. Any thread.
 bool HoldsSomething(int hand);
+// That hand (0 left, 1 right) holds a magazine as the last Update left it: the rifle's, a held gun's (its magazine or box) or the pistol's, out of
+// the gun (#92: the ammo readout shows only for a magazine looked into). False with the mod's hands off. Any thread.
+bool MagazineIn(int hand);
 // That hand holds nothing at all as the last Update left it (qte::Empty: not the gun by its grip or its front, the handguard, a launcher's front grip or
 // the train pistol either, nothing carried); the right never with free hands asleep (the game's gun in it). input.cpp's quick-time step lets such a
 // hand's grip held from before press E in play (an InteractDrag's "hold E": qte.h's HeldMay). False with the mod's hands off. Any thread.

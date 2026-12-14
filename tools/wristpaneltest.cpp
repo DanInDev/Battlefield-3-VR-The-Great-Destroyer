@@ -4,10 +4,10 @@
 // FAIL or SKIP (no WARP here); the exit code is the number failed.
 //   1  the glyphs: each digit's seven strokes lit as a digit should be (read from the atlas at each stroke's middle), "/" its own, the grenade's
 //      mark no digit (a ring and its neck); both sizes
-//   2  the layout: "27" big over "4/30" small (27 loaded, 120 in the pouch, 30 a magazine: 4 magazines), centred; 0, 100, the clamp; the
+//   2  the layout (BF3's readout, #92): "27" big over "/120" small (27 loaded, 120 spare rounds), centred; 0, 100, the clamp; the
 //      grenades' third line ("o2", red at none, none when not told)
 //   3  the counter on WARP: drawn and read back pixel by pixel against the atlas composited by hand (within 2 of 255 a channel); "27" and
-//      "4/30" read back stroke by stroke as those digits; the colour (white, amber at a third, red empty)
+//      "/120" read back stroke by stroke as those digits; the colour (pale cyan-white, orange at a third, red empty)
 //   4  nothing known: nothing drawn (every pixel see-through); the state the test bound before is as it was after
 //   5  the place: the panel's corners for a known forearm and eyes within 1 mm of the corners worked out here; it faces the eyes; the minimap
 //      on the left forearm, the counter on the right; mirrored left-handed (the panels on the other arms, the mirror image); the magazine's card
@@ -111,18 +111,20 @@ void Layouts() {
     int nb = 0, ns = 0;
     for (int i = 0; i < l.count; ++i)
         (l.glyph[i].big ? big[nb++] : under[ns++]) = GlyphChar(l.glyph[i].glyph);
-    Check(std::strcmp(big, "27") == 0 && std::strcmp(under, "4/30") == 0, "27 loaded, 120 in the pouch, 30 a magazine: \"%s\" over \"%s\"", big, under);
+    Check(std::strcmp(big, "27") == 0 && std::strcmp(under, "/120") == 0, "27 loaded, 120 spare rounds (BF3's readout): \"%s\" over \"%s\"", big, under);
     const Glyph& first = l.glyph[0];
     Check(first.big && first.x == (kPanelWidth - 2 * kBigWidth) / 2 && l.glyph[2].x == (kPanelWidth - 4 * kSmallWidth) / 2 &&
               l.glyph[2].y > first.y + kBigHeight,
           "centred, the small line under the big (x %d and %d, y %d and %d)", first.x, l.glyph[2].x, first.y, l.glyph[2].y);
     l = LayoutFor({true, 0, 0, 30});
-    Check(l.count == 1 + 4 && GlyphChar(l.glyph[0].glyph) == '0' && GlyphChar(l.glyph[1].glyph) == '0', "empty, nothing in the pouch: \"0\" over \"0/30\"");
+    Check(l.count == 1 + 2 && GlyphChar(l.glyph[0].glyph) == '0' && GlyphChar(l.glyph[1].glyph) == '/' && GlyphChar(l.glyph[2].glyph) == '0',
+          "empty, nothing spare: \"0\" over \"/0\"");
     l = LayoutFor({true, 100, 200, 100});
-    Check(l.count == 3 + 5, "a belt of 100 and two more: \"100\" over \"2/100\"");
+    Check(l.count == 3 + 4, "a belt of 100 and 200 spare: \"100\" over \"/200\"");
     l = LayoutFor({true, 5000, 99999, 1});
-    Check(l.count == 3 + 4 && GlyphChar(l.glyph[0].glyph) == '9' && GlyphChar(l.glyph[3].glyph) == '9' && GlyphChar(l.glyph[5].glyph) == '/', "past three digits: 999, the magazines 99 (\"99/1\")");
-    Check(LayoutFor({true, 31, 61, 30}).glyph[2].glyph == 3, "61 in the pouch of 30-round magazines: 3 (a part one counts)");
+    Check(l.count == 3 + 4 && GlyphChar(l.glyph[0].glyph) == '9' && GlyphChar(l.glyph[3].glyph) == '/' && GlyphChar(l.glyph[6].glyph) == '9',
+          "past three digits: 999 over \"/999\"");
+    Check(LayoutFor({true, 31, 61, 30}).glyph[3].glyph == 6, "61 spare: \"/61\"");
     Check(LayoutFor({false, 27, 120, 30}).count == 0 && LayoutFor({true, 27, 120, 0}).count == 0, "nothing known, or no magazine size: nothing laid out");
     // The grenades' line (the magazine glance's card, 2026-12-05): under the magazines, centred, its own colour; red at none; not told, no line.
     c.grenades = 2;
@@ -139,7 +141,7 @@ void Layouts() {
     Check(l.count == 8 && l.glyph[7].ink == kInkEmpty && GlyphChar(l.glyph[7].glyph) == '0', "no grenades left: \"o0\" in red");
     Check(LayoutFor({true, 27, 120, 30}).count == 6, "the grenades not told: no third line");
     l = LayoutFor({true, 999, 99999, 999, 150});
-    Check(l.count == 3 + 6 + 3 && l.count <= static_cast<int>(sizeof(l.glyph) / sizeof(l.glyph[0])), "the most glyphs: 999 over 99/999, 99 grenades (%d)", l.count);
+    Check(l.count == 3 + 4 + 3 && l.count <= static_cast<int>(sizeof(l.glyph) / sizeof(l.glyph[0])), "the most glyphs: 999 over /999, 99 grenades (%d)", l.count);
     Check(InkFor(30, 30) == kInkFull && InkFor(10, 30) == kInkLow && InkFor(11, 30) == kInkFull && InkFor(0, 30) == kInkEmpty,
           "white, amber at a third or less, red empty");
 }
@@ -323,7 +325,7 @@ void OnWarp() {
             w, h);
         (g.big ? big[nb++] : under[ns++]) = ch;
     }
-    Check(std::strcmp(big, "27") == 0 && std::strcmp(under, "4/30") == 0, "read from the picture: \"%s\" over \"%s\"", big, under);
+    Check(std::strcmp(big, "27") == 0 && std::strcmp(under, "/120") == 0, "read from the picture: \"%s\" over \"%s\"", big, under);
     const unsigned char* corner = &got[0];
     Check(corner[0] == kCard[0] && corner[1] == kCard[1] && corner[2] == kCard[2] && corner[3] == kCard[3], "the card's corner: %d %d %d %d", corner[0],
           corner[1], corner[2], corner[3]);
@@ -498,8 +500,8 @@ void Place() {
     }
     Check(worst < 0.001f, "the left-handed counter is the right-handed one's mirror image (%.2f mm at most)", worst * 1000.0f);
 
-    // The magazine glance's card (2026-12-05): 5 cm off the magazine's point towards the eyes, 8.5 cm wide, facing them.
-    const wristglance::Config mag = wristglance::Magazine();
+    // The readout at a magazine in hand (#92): 5 cm off the magazine's point towards the eyes, 8.5 cm wide, facing them.
+    const wristglance::Config mag = wristglance::HeldMagazine(1);
     const V3 point = wristglance::detail::GlancePoint(grip, mag);
     const Quad card = AtMagazine(grip, mag, eye, 1.0f);
     const float before = Dist(point, eye), after = Dist(card.centre, eye);
