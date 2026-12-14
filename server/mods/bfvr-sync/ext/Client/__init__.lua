@@ -433,7 +433,9 @@ local function motionSummary()
 	for name, m in pairs(motion) do
 		if m.n > 0 then
 			table.insert(words, string.format('%s %d frames: speed %.2f m/s, frame-to-frame change %.0f%% of it; the next pose %.0f ms ahead, %d frames held (none to go to); poses every %.1f ms, jitter %.1f ms, shown %.0f ms late',
-				name, m.n, m.speed / m.n, 100 * m.change / math.max(1e-6, m.speed), m.ahead / m.n, m.held, m.gap or 0, m.jit or 0, m.delay or 0))
+				name, m.n, m.speed / m.n, 100 * m.change / math.max(1e-6, m.speed), m.ahead / m.n, m.held, m.gap or 0, m.jit or 0, m.delay or 0)
+				.. string.format('; its yaw moved %.2f degrees a frame (max %.2f), its place %.1f mm (max %.1f)', math.deg((m.yawSum or 0) / math.max(1, m.frames2 or 0)),
+					math.deg(m.yawMax or 0), 1000 * (m.posSum or 0) / math.max(1, m.frames2 or 0), 1000 * (m.posMax or 0)))
 		end
 		motion[name] = nil
 	end
@@ -657,6 +659,18 @@ Events:Subscribe('UpdateManager:Update', function(deltaTime, pass)
 					end
 					if posedNow and first and config.motion == true then
 						S.noteDrawn(soldier)
+						-- (the soldier's synced yaw and place, frame to frame: the body frame the pose is put in)
+						local mm = motion[name]
+						if mm ~= nil then
+							local yw, at = soldier.authoritativeYaw or 0, soldier.worldTransform.trans
+							if mm.yw ~= nil then
+								local dy = math.abs(lerpAngle(mm.yw, yw, 1) - mm.yw)
+								mm.yawSum, mm.yawMax = (mm.yawSum or 0) + dy, math.max(mm.yawMax or 0, dy)
+								local dp = math.sqrt((at.x - mm.ax) ^ 2 + (at.z - mm.az) ^ 2)
+								mm.posSum, mm.posMax, mm.frames2 = (mm.posSum or 0) + dp, math.max(mm.posMax or 0, dp), (mm.frames2 or 0) + 1
+							end
+							mm.yw, mm.ax, mm.az = yw, at.x, at.z
+						end
 					end
 					if words ~= nil then
 						table.insert(words, name .. ':' .. what)

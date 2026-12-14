@@ -200,3 +200,7 @@ read and carried along, and a fifth on subagents, most of that on repeat verifie
   the client still played Seine Crossing (the client's objectives line and its position told). A second `runNextRound` changed the level.
 - 2026-12-14: our server crashed ("VU Error" window, a dump in `%LOCALAPPDATA%\VeniceUnleashed\dumps`) as the bench client left and rejoined,
   its soldier last holding a gun given with attachments by `bfvr.sync give`; the cause not proven. `vu-server.ps1 stop`, `start`, then the bench's.
+- 2026-12-14 (#66): a twitch of the others' arms shows only in frames next to each other: `shot`, PrintWindow grabs and the Lua's own reads
+  (it reads back what it wrote) all looked steady while the owner saw it. `tools\twitchcheck.ps1` records the left eye at 60 fps (ffmpeg
+  gdigrab) and `tools\pops.py` scores the frames that jump away and come back. Frame the stand-in whole (a close crop is mostly the viewer's
+  own drift) and compare several runs each: one setting scored 0.12% and 0.38%.
