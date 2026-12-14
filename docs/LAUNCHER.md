@@ -160,6 +160,19 @@ embedded by `launcher.rc` (nothing read from outside the exe):
 Checked: `--shot` of the four pages (the text, the table and the settings list read over the picture; the key art lines up with the
 page round it). Not checked: the tray icon's clicks and menu (the owner's desktop), the icon at each size in Explorer and the taskbar.
 
+**Phase 6, option A, and the host's own directory (2026-12-14, `m1/first-bench`):**
+- An invite keeps its server's **last-known state**: each time the directory lists an invited server, its line (map, mode, version, players,
+  VR players, bots) and the time are kept with the invite (`invites::Remember`; saved only when the line changed or 10 minutes passed). The
+  invites file is version 2 (the same DPAPI blob, the state after the name); version 1 files still read. An invite the directory doesn't
+  list shows its last map, mode and version in the table (its old counts stay "-", they would read as live) and "Not in the directory now
+  · last seen 3 h ago with N players (M in VR)" under it.
+- With no `[together] directory=`, the Together page uses the directory **this PC's own server reports to** (`url=` of
+  `<instance>\Admin\bfvr-directory.txt`, `serverlist::HostDirectory`): the first M1 bench run showed "No directory" on the PC running one.
+Checked: `launcherlisttest` l11-l13 (the url= read; remembered, saved, read back, kept through Put, the step; a version 1 file; the table's
+last-known cells and "ago"); `--page together --shot` against the live server and directory: "1 server · now", the row BF3 VR, Operation
+Metro, Team Deathmatch, 1/12, 1 VR, 9 bots, Invite only, 0.2.3. Not checked: an invite added and the directory then losing it, live (it
+would write into the owner's own invites file).
+
 Next in it: the campaign package's copy; each script step moved into the launcher itself.
 
 ## Phases (issues)
