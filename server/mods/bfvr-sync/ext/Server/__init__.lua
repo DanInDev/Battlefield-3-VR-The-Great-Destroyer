@@ -674,7 +674,47 @@ RCON:RegisterCommand('bfvr.sync', RemoteCommandFlag.RequiresLogin, function(comm
 				return { 'OK', 'stand: ' .. (player and 'no soldier' or 'none') }
 			end
 			local p = player.soldier.worldTransform.trans
-			return { 'OK', string.format('stand: team=%d health=%.1f at %.2f,%.2f,%.2f', player.teamId, player.soldier.health, p.x, p.y, p.z) }
+			return { 'OK', string.format('stand: team=%d health=%.1f at %.2f,%.2f,%.2f controlling a vehicle %s', player.teamId, player.soldier.health, p.x,
+				p.y, p.z, tostring(player.controlledControllable ~= nil)) }
+		end
+		if args[2] == 'seat' or args[2] == 'unseat' then
+			-- (issue #24, a bench test: VR_Stand into seat N, 0 the driver, of the vehicle nearest the human; 'near' also puts the human
+			-- 4 m beside it, facing it, so the bench client sees the seat)
+			local player = PlayerManager:GetPlayerByName(STAND)
+			if player == nil or player.soldier == nil then
+				return { 'OK', 'stand: no soldier (stand on first)' }
+			end
+			if args[2] == 'unseat' then
+				player:ExitVehicle(true, false)
+				return { 'OK', 'stand out of its seat' }
+			end
+			local human = firstHuman()
+			local from = (human or player).soldier.worldTransform.trans
+			local best, bestD, count = nil, math.huge, 0
+			local it = EntityManager:GetIterator('ServerVehicleEntity')
+			local e = it:Next()
+			while e ~= nil do
+				count = count + 1
+				local d = SpatialEntity(e).transform.trans:Distance(from)
+				if d < bestD then
+					best, bestD = e, d
+				end
+				e = it:Next()
+			end
+			if best == nil then
+				return { 'OK', 'stand: no vehicle on this level (a map and mode with vehicles: Conquest)' }
+			end
+			local seat = tonumber(args[3]) or 0
+			local vt = SpatialEntity(best).transform
+			if args[4] == 'near' and human ~= nil then
+				local side = vt.left
+				local at = Vec3(vt.trans.x + side.x * 4, vt.trans.y + 0.5, vt.trans.z + side.z * 4)
+				local back = Vec3(side.x, 0, side.z) -- (facing the vehicle: forward is -side, so 'back' is +side)
+				human.soldier:SetTransform(LinearTransform(Vec3(back.z, 0, -back.x), Vec3(0, 1, 0), back, at))
+			end
+			player:EnterVehicle(ControllableEntity(best), seat)
+			return { 'OK', string.format('stand: %d vehicles, the nearest %.0f m off (%s), seat %d asked: controlling a vehicle %s', count, bestD,
+				best.typeInfo.name, seat, tostring(player.controlledControllable ~= nil)) }
 		end
 		if args[2] == 'off' then
 			local player = PlayerManager:GetPlayerByName(STAND)

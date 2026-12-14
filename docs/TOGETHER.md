@@ -33,6 +33,10 @@ VR player's PC                                   your VU server                 
   gun points where the game aims (the VR gun's direction). A lean turns the lower spine first.
 - **Cost.** About 0.32 ms of Lua a frame for each VR player within 30 m (full detail; was 0.83 before the in-place maths,
   issue #5); beyond 30 m only the head turns (~0.05 ms); beyond 80 m, dead or in a vehicle: the game's own pose.
+  In a seat the client tries the head alone (clamped to yaw 1.2, pitch 0.8, roll 0.4 rad; `set seats off` skips it), but a seated
+  soldier's skeleton can't be reached: on the bench (2026-12-14, Seine Crossing, VR_Stand in a jeep's driver seat by `stand seat 0`)
+  every read of its ragdoll (`GetLocalTransform`, `GetInterpolatedWorldTransform`, `GetActiveWorldTransform`) gave nil, so the report
+  says `seat:no pose` and nothing is written. The seated body is animated elsewhere (#24: where).
 - Players without the VR mod see the VR players too (VU sends them the client script).
 
 ## Host your own server
@@ -197,6 +201,8 @@ RCON commands of the server mod (`server\vu-server.ps1 rcon bfvr.sync ...`):
 | `mirror <player name>` / `mirror off` | that player's poses also shown on VR_Stand: check your own head, hands and gun in the headset |
 | `fake sweep\|reach\|up\|side\|look\|down\|leanleft\|leanright\|twist\|cant\|off` | every client makes up its own pose instead of the VR mod's (`twist`: the left hand turned 90 degrees, `cant`: the gun 30, issue #18; the fingers, issue #21: `fist` and `open` the free left hand, `ready` and `trigger` the gun held with the finger off or pulled, `flex` opening and closing) |
 | `set wrists on\|off` | the wrists' turns sent to the others (default on) |
+| `stand seat [n] [near]` / `stand unseat` | VR_Stand into seat n (0 the driver) of the vehicle nearest the human (`near`: the human moved 4 m beside it); a map with vehicles (`mapList.add MP_011 ConquestSmall0 1`, `runNextRound`; the bench map MP_Subway has none) (#24) |
+| `set seats on\|off` | a seated VR player's head posed (default on; nothing shows yet, #24) |
 | `set fingers on\|off` | the fingers (grip and trigger) sent and shown (default on, #21) |
 | `set bones on` | the report lists the finger bones under each hand, VR_Stand's finger axes measured and the bends it holds now (#21) |
 | `set check on` | the clients report how far the hands ended from their targets (median and 90th percentile over every frame) |
