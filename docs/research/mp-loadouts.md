@@ -213,20 +213,21 @@ slot from the client Lua's own report, #30). Tags as the probe gives them (`L` t
 | --- | --- | --- | --- | --- |
 | every US kit but Recon, 2 | 1 `Weapons/M1911/M1911` | `m1911_1p_Mesh`, `tactical_light_1p_Mesh`, `flashlightbeam_1p_Mesh` | `9828/0`, `10380/10380`, `84/9828`, `468/9912`; with the light `1161/0`, `1161/1305`, `144/1161`, `120/0` (also seen in some runs: `6/0`, `18/0`, whose part not known: the Glock drew them too) | no |
 | Recon, 2 (the menu's "G17C") | 1 `Weapons/Glock18/Glock18` | `glock18_1p_Mesh`, `pistol_laser_1p_Mesh`, `laserbeam_1p_Mesh` | `9144/0`, `9180/9180`, `36/9144`; laser `1158/0`, `1158/1302`, `144/1158`, `12/12`, `12/0` tagged `P` (#46's collision); also `6/0`, `18/0` | no |
-| Assault, 3 | from the pistol: the pistol stayed (its draws recorded again); from the rifle: 4 `Weapons/Gadgets/Medicbag/MedicBag` for 0.7 s, then slot 0 again by itself | not recorded (no batch line in that window) | - | not recorded |
+| Assault, 3 | 4 `Weapons/Gadgets/Medicbag/MedicBag` (#50: put in the hands by `bfvr.sync give <me> Weapons/Gadgets/Medicbag/U_Medkit 4`; the key from the rifle brought it up for 0.7 s on #44's bench, nothing on #50's) | `medicbag_1p_Mesh` | `10155/0`, `10155/10155` | no |
 | Assault, 4 | 5 `Weapons/Gadgets/Defibrillator/Defibrillator` | `defibrillator_1p_Mesh` | `5664/0`, `5664/5664` | no |
 | Engineer, 3 | 2 `Weapons/SMAW/SMAW` | `smaw_1p_Mesh` | `3414/0 L`, `18222/3414 L`, `120/21636 L`, `21756/21756 L` | **yes**: the campaign's SMAW rows, all four |
 | Engineer, 4 | 5 `Weapons/Gadgets/Repairtool/Repairtool` | `repairtool_1p_Mesh` | `3636/0`, `3636/3636` | no |
-| Support, 3 | the pistol stayed (slot 1): the ammo box didn't come up from the pistol (it is in slot 4 by the slots line) | - | - | not recorded |
+| Support, 3 | 4 `Weapons/Gadgets/Ammobag/Ammobag` (#50: `give <me> Weapons/Gadgets/Ammobag/U_Ammobag 4`) | `ammobag_1p_Mesh` | `18420/18420`, and its `N/0` draw in three parts: `10185/0` (twice a frame), `4458/10185`, `3777/14643` (10185 + 4458 + 3777 = 18420) | no |
 | Support, 4 | 5 `Weapons/Gadgets/C4/C4` | `c4_1p_Mesh` | `7239/0`, `8070/7239`, `15309/15309` | no |
-| Recon, 3 | 2 `Weapons/Gadgets/T-UGS/T-UGS` | not named in the first 12 kinds of batch (the probe's limit); many keys of the round's other draws | - | not recorded |
+| Recon, 3 | 2 `Weapons/Gadgets/T-UGS/T-UGS` (#50: `give <me> Weapons/Gadgets/T-UGS/U_UGS 2`) | `t-ugs_1p_Mesh`; also a batch of the world's view (FOV -1, kind 0) with `t-ugs_vehicle_Mesh`, the sensor as placed in the world | `9126/0`, `9126/9126` | no |
 | Recon, 4 | 5 `Weapons/Gadgets/RadioBeacon/Radio_Beacon` | `radio_beacon_1p_Mesh` | `10914/0`, `10914/10914` | no |
 
 So the slots are 0 primary, 1 sidearm, 2 the Engineer's launcher and the Recon's gadget 1, 4 the Assault's and Support's gadget 1, 5 every
-gadget 2, 6 the grenade (M67), 7 the knife (the client Lua's slot lines, quoted raw on #44 and #30). Three of the ten have no draws
-recorded: the medic bag and the ammo box (thrown items: key 3 brings the medic bag up for 0.7 s from the rifle, neither from the pistol)
-and the T-UGS (its batch beyond the probe's first 12 kinds). Recording them needs the key pressed from the primary with the probe's
-limit raised.
+gadget 2, 6 the grenade (M67), 7 the knife (the client Lua's slot lines, quoted raw on #44 and #30). The three #44 couldn't record (the medic bag,
+the ammo box, the T-UGS) were recorded by #50 (bench of 2026-12-14, MP_Subway): each put in the hands by the server (`bfvr.sync give`, unlock
+paths above) with `fpbatchlog 30` (30 kinds of batch a second, not 12). The keys are by the probe's "draws after an upload whose camera
+another kind of batch had too", the same pattern as the defibrillator's and the repair tool's: the gadget's own `N/N` and `N/0`; the `A`
+keys in the same lines are the arms'. Key 3 from the rifle brought nothing up on #50's bench: `give` is the dependable way.
 
 ## Pitfalls met on the bench
 
