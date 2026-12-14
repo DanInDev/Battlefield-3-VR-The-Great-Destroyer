@@ -115,8 +115,21 @@ local function animated(soldier, ragdoll, bone)
 	S.prof.reads = S.prof.reads + 1
 	if entry ~= nil and entry.wrote ~= nil then
 		local w = entry.wrote
-		if math.abs(tx - w.t.x) + math.abs(ty - w.t.y) + math.abs(tz - w.t.z) < 1e-4 and
-			math.abs(rx * w.r.x + ry * w.r.y + rz * w.r.z + rw * w.r.w) > 0.99999 then
+		local own = math.abs(tx - w.t.x) + math.abs(ty - w.t.y) + math.abs(tz - w.t.z) < 1e-4 and
+			math.abs(rx * w.r.x + ry * w.r.y + rz * w.r.z + rw * w.r.w) > 0.99999
+		if S.checking and bone == S.ids.righthand then
+			-- (issue #66: how often the game's animation replaced the hand we wrote the frame before, and how many frames apart)
+			local fr = S.fresh
+			fr.of = fr.of + 1
+			if not own then
+				fr.n = fr.n + 1
+				if fr.at ~= nil and #fr.gaps < 512 then
+					table.insert(fr.gaps, frame - fr.at)
+				end
+				fr.at = frame
+			end
+		end
+		if own then
 			return entry.base -- our own write read back: the animation's pose from before it
 		end
 	end
@@ -512,6 +525,52 @@ local function checkHand(ragdoll, side, bone)
 	end
 end
 
+-- Issue #66 (the mirror's jerk): the animation's refreshes of the hand we write (S.fresh: of = reads of our own hand bone, n = those the
+-- animation had replaced, gaps = frames between them), and the soldier's animated eye in its own body frame, frame to frame (S.eyeJumps, cm).
+S.fresh = { of = 0, n = 0, gaps = {}, at = nil }
+S.eyeJumps = { samples = {}, last = nil }
+
+local function pct(s, p)
+	return s[math.max(1, math.floor(#s * p + 0.5))]
+end
+
+function S.jitterSummary()
+	local fr, e = S.fresh, S.eyeJumps
+	local gaps = 'gaps -'
+	if #fr.gaps > 0 then
+		table.sort(fr.gaps)
+		gaps = string.format('gaps %d/%d/%d frames (min/median/max)', fr.gaps[1], pct(fr.gaps, 0.5), fr.gaps[#fr.gaps])
+	end
+	local eye = 'eye -'
+	if #e.samples > 0 then
+		table.sort(e.samples)
+		eye = string.format('eye moved %.1f/%.1f/%.1fcm a frame (median/p90/max) over %d', pct(e.samples, 0.5), pct(e.samples, 0.9), e.samples[#e.samples], #e.samples)
+	end
+	local text = string.format('animation replaced the hand %d of %d frames, %s; %s', fr.n, fr.of, gaps, eye)
+	S.fresh = { of = 0, n = 0, gaps = {}, at = nil }
+	S.eyeJumps = { samples = {}, last = nil }
+	return text
+end
+
+-- Does the soldier's right hand still hold what we wrote last (true), the animation's pose (false), or was nothing written yet (nil)?
+-- The pass probe (issue #66) asks it in every update pass, to find where in a frame the animation puts its own pose back.
+function S.handIsOurs(soldier)
+	local m = memory[soldier.instanceId]
+	local entry = m ~= nil and m[S.ids.righthand] or nil
+	local w = entry ~= nil and entry.wrote or nil
+	local ragdoll = soldier.ragdollComponent
+	if w == nil or ragdoll == nil then
+		return nil
+	end
+	local qt = ragdoll:GetLocalTransform(S.ids.righthand)
+	if qt == nil then
+		return nil
+	end
+	local r, t = qt.rotation, qt.transAndScale
+	return math.abs(t.x - w.t.x) + math.abs(t.y - w.t.y) + math.abs(t.z - w.t.z) < 1e-4 and
+		math.abs(r.x * w.r.x + r.y * w.r.y + r.z * w.r.z + r.w * w.r.w) > 0.99999
+end
+
 -- 'median/p90 cm over N frames' for a side, and the samples cleared.
 function S.checkSummary(side)
 	local c = S.check[side]
@@ -653,6 +712,16 @@ function S.apply(soldier, pose, parts)
 	if S.checking then
 		checkHand(ragdoll, 'right', ids.righthand)
 		checkHand(ragdoll, 'left', ids.lefthand)
+		if eye ~= nil then
+			local feet = soldier.worldTransform.trans
+			local rel = Q.sub(eye, Q.v(feet.x, feet.y, feet.z))
+			local v = Q.v(Q.dot(rel, f.left), Q.dot(rel, f.up), Q.dot(rel, f.forward))
+			local e = S.eyeJumps
+			if e.last ~= nil and #e.samples < 1024 then
+				table.insert(e.samples, Q.length(Q.sub(v, e.last)) * 100)
+			end
+			e.last = v
+		end
 	end
 	if parts.right and pose.right ~= nil then
 		local target = Q.add(eye, toWorld(f, pose.right))

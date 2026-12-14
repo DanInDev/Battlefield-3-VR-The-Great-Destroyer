@@ -192,3 +192,7 @@ read and carried along, and a fifth on subagents, most of that on repeat verifie
   its window title (`Battlefield 3 - Venice*`): the server's console is a `vu.exe` window too, and the first one found took the keys.
 - PowerShell 5.1's `Set-Content -Encoding utf8` writes a BOM: a commit message file made so starts the subject with one. Write it from the Bash tool (`printf ... > file`) or with the Write tool.
 - 2026-12-03 (#62): on our VU server started **`-Headless`**, server Lua made no entity (not even an explosion) and `TraverseAllEntities` saw none; started windowed (`vu-server.ps1 start`) with no player, after serverInfo said `AcceptingPlayers`, it made grenades and saw 2770 entities. Server Lua that makes or finds entities: run the server windowed. Commands sent before the level loaded (`ConnectedToBackend`) also find nothing. Writing `PhysicsEntity(e).velocity` on a made `ServerGrenadeEntity` crashed the server twice (the first crash was put down to a hot reload; that command pushed too). The server keeps no log of Lua's `print`: answer through RCON.
+- 2026-12-14 (#66): `rcon modList.ReloadExtensions` (to load an edited bfvr-sync) kills the bench soldier, drops VR_Stand and resets fun-bots: bots
+  spawned on both teams after it. Run `vu-server.ps1 squad 8` again, deploy, then `stand on` and `mirror <name>`.
+- 2026-12-14: the bench's focus was refused with **`SearchHost`** (Windows' Start/Search panel) in front while the owner used the PC; an Alt tap
+  doesn't get past it. Nothing to do but wait for the panel to close.
