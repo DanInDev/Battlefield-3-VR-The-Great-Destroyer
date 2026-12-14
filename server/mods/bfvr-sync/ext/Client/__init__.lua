@@ -15,7 +15,7 @@ local Objectives = require('objectives')
 
 local config = { url = 'http://127.0.0.1:47290/pose', send = true, apply = true, head = true, left = true, right = true, lean = true, stress = false, full = 30,
 	preview = true, fake = nil, wrists = true,
-	rate = 30, stale = 1000, passes = '5', bones = false, fingers = true }
+	rate = 30, stale = 1000, passes = '5', bones = false, fingers = true, seats = true }
 local bridge = { inFlight = false, nextTry = 0, ok = 0, failed = 0, pose = nil, at = 0, lastText = '-' }
 local relay = { since = 0, sent = 0, received = 0 }
 local others = {} -- [name] = { target = pose, shown = pose, at = ms }
@@ -277,6 +277,11 @@ local function probeSummary()
 end
 
 local headOnly = { head = true, lean = false, left = false, right = false }
+-- In a seat (issue #24): the head alone, the hands left to the seat's animation (the wheel, the gun), its turn held tighter (a neck in a
+-- seat belt, the shoulders held by the seat): yaw, pitch, roll limits in radians.
+local seated = { head = true, lean = false, left = false, right = false, fingers = false, seat = true }
+local kSeatYaw, kSeatPitch, kSeatRoll = 1.2, 0.8, 0.4
+local seatPose = { head = Q.v(0, 0, 0), left = Q.v(0, 0, 0), right = Q.v(0, 0, 0) }
 
 -- The customize screen's preview soldier (issue #2): a soldier entity no player owns, on the screen's own stage far below the
 -- world origin: (-10, -277.5, -6.3) on MP_Subway and (-10, -280.8, -6.3) on MP_001 (2026-12-01, issue #3). Recognised by being
@@ -345,6 +350,7 @@ Events:Subscribe('UpdateManager:Update', function(deltaTime, pass)
 		local eye = ClientUtils:GetCameraTransform().trans
 		-- Detail by distance: everything within config.full metres, beyond it the head's turn alone (hands a few pixels wide there).
 		headOnly.head = config.head
+		seated.head = config.head
 		local function partsAt(d)
 			return (config.full > 0 and d > config.full) and headOnly or config
 		end
@@ -354,10 +360,11 @@ Events:Subscribe('UpdateManager:Update', function(deltaTime, pass)
 			else
 				local player = PlayerManager:GetPlayerByName(name)
 				local soldier = player ~= nil and player.soldier or nil
-				-- Only a living soldier on foot, within 80 m (farther, a pose can't be seen and costs every frame): a ragdoll, a seat
-				-- or a turret keeps the game's own pose.
+				-- Only a living soldier within 80 m (farther, a pose can't be seen and costs every frame); a ragdoll keeps the game's own
+				-- pose; in a seat the head alone ('set seats off': the seat's own pose, as before issue #24).
 				local d = soldier ~= nil and soldier.worldTransform.trans:Distance(eye) or math.huge
-				local usable = soldier ~= nil and soldier.isAlive and not player.inVehicle and d < 80
+				local inSeat = player ~= nil and player.inVehicle
+				local usable = soldier ~= nil and soldier.isAlive and (not inSeat or config.seats) and d < 80
 				if usable and (me == nil or player.id ~= me.id or name == 'VR_Stand') then
 					local s, t = entry.shown, entry.target
 					if s == t then
@@ -402,7 +409,16 @@ Events:Subscribe('UpdateManager:Update', function(deltaTime, pass)
 							end
 						end
 					end
-					local what = S.apply(soldier, s, partsAt(d))
+					local what
+					if inSeat then
+						local c = seatPose
+						c.yaw = math.max(-kSeatYaw, math.min(kSeatYaw, s.yaw))
+						c.pitch = math.max(-kSeatPitch, math.min(kSeatPitch, s.pitch))
+						c.roll = math.max(-kSeatRoll, math.min(kSeatRoll, s.roll))
+						what = 'seat:' .. S.apply(soldier, c, seated)
+					else
+						what = S.apply(soldier, s, partsAt(d))
+					end
 					if words ~= nil then
 						table.insert(words, name .. ':' .. what)
 					end
@@ -753,6 +769,20 @@ Events:Subscribe('Engine:Update', function(deltaTime)
 		table.insert(lines, string.format('camera %.2f,%.2f,%.2f fwd=%.2f,%.2f,%.2f', c.trans.x, c.trans.y, c.trans.z, c.forward.x, c.forward.y, c.forward.z))
 	end
 	local stand = PlayerManager:GetPlayerByName('VR_Stand')
+	if stand ~= nil and stand.soldier ~= nil and stand.inVehicle then
+		-- (issue #24: what a seated soldier's skeleton gives: each read of its head bone, nil or a value)
+		local rd = stand.soldier.ragdollComponent
+		local probe = { 'seated VR_Stand: ragdoll ' .. tostring(rd ~= nil) }
+		if rd ~= nil then
+			for _, name in ipairs({ 'GetLocalTransform', 'GetInterpolatedWorldTransform', 'GetActiveWorldTransform', 'GetLastWorldTransform' }) do
+				local ok, v = pcall(function() return rd[name](rd, S.ids.head) end)
+				table.insert(probe, name .. '=' .. (ok and (v == nil and 'nil' or 'value') or ('error ' .. tostring(v))))
+			end
+		end
+		local ok, entity = pcall(function() return stand.controlledControllable end)
+		table.insert(probe, 'controlled=' .. (ok and tostring(entity ~= nil) or 'error'))
+		table.insert(lines, table.concat(probe, ' '))
+	end
 	if stand ~= nil and stand.soldier ~= nil then
 		about(stand)
 	end
