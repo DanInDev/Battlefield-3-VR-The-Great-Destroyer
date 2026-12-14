@@ -64,6 +64,7 @@
 #include "sceneview.h"
 #include "streamview.h"
 #include "scopeview.h"
+#include "theaterplace.h"
 #include "views.h"
 #include "wristdraw.h"
 #include "window.h"
@@ -167,6 +168,11 @@ bool g_aimingWithHand = false;
 bool g_turnDirect = false;
 // The picture's body (BuildStereo) kept from before a recenter or a mode switch is stale: started again.
 bool g_bodyStale = true;
+// Together mode's flat screen (#93): placed straight ahead of the head each time it comes up (theaterplace.h), not at the last recenter's
+// ahead. g_theaterAsk: place it at the next frame whose head is located; g_theaterPlaced: g_theaterPose holds (BuildTheater uses it).
+bool g_theaterAsk = false;
+bool g_theaterPlaced = false;
+XrPosef g_theaterPose{{0.0f, 0.0f, 0.0f, 1.0f}, {0.0f, 0.0f, -2.0f}};
 
 // Yaw (turning left positive) and pitch (looking up positive) of where q points: (0, 0, -1) rotated by q.
 void LookAngles(const XrQuaternionf& q, float& yaw, float& pitch) {
@@ -1379,6 +1385,41 @@ void Recenter(XrTime time) {
     sceneview::NewScene(g_scenes);
     g_sceneNumber = g_scenes.number;
     Log("Recentered (yaw %.0f deg)", yaw * 180.0f / kPi);
+    g_theaterAsk = true;  // (a recenter on the flat screen brings it in front again too, #93)
+}
+
+// Together mode's flat screen (#93): on each way into theater mode (a death, the deploy screen, the round's end, the right B or F8 for the pause
+// view) and after a recenter, straight ahead of the head as it is then, at its eyes' height (theaterplace.h). The campaign keeps the recenter's
+// ahead, as the original has it. A frame whose head isn't located keeps asking.
+void PlaceTheater(XrTime time) {
+    const bool together = togetherpolicy::Current() == togetherpolicy::Mode::kTogether;
+    const bool theater = config::Get().mode == config::Mode::Theater;
+    static bool s_theaterWas = false;
+    if (theater && !s_theaterWas)
+        g_theaterAsk = true;
+    s_theaterWas = theater;
+    if (!together) {
+        g_theaterPlaced = false;
+        return;
+    }
+    if (!theater || !g_theaterAsk || g_viewSpace == XR_NULL_HANDLE || g_space == XR_NULL_HANDLE)
+        return;
+    XrSpaceLocation head{XR_TYPE_SPACE_LOCATION};
+    if (XR_FAILED(xrLocateSpace(g_viewSpace, g_space, time, &head)) || !(head.locationFlags & XR_SPACE_LOCATION_ORIENTATION_VALID_BIT) ||
+        !(head.locationFlags & XR_SPACE_LOCATION_POSITION_VALID_BIT))
+        return;
+    const XrQuaternionf& q = head.pose.orientation;
+    const XrVector3f& p = head.pose.position;
+    theaterplace::Pose placed{};
+    if (!theaterplace::InFront({p.x, p.y, p.z}, {q.x, q.y, q.z, q.w}, config::Get().screenDistance, placed))
+        return;
+    g_theaterPose = {{placed.orientation.x, placed.orientation.y, placed.orientation.z, placed.orientation.w},
+                     {placed.position.x, placed.position.y, placed.position.z}};
+    g_theaterPlaced = true;
+    g_theaterAsk = false;
+    Log("Flat screen: placed in front of the head (yaw %.0f deg, %.2f m ahead, at (%.2f %.2f %.2f)), #93",
+        theaterplace::YawOf({q.x, q.y, q.z, q.w}) * 180.0f / kPi, config::Get().screenDistance, placed.position.x, placed.position.y,
+        placed.position.z);
 }
 
 // Copies the game's back buffer into the next image of a swapchain.
@@ -1606,6 +1647,8 @@ void BuildTheater(ID3D11Texture2D* back, const D3D11_TEXTURE2D_DESC& desc, Frame
     out.quad.eyeVisibility = XR_EYE_VISIBILITY_BOTH;
     out.quad.subImage = FullImage(sc);
     out.quad.pose = {{0.0f, 0.0f, 0.0f, 1.0f}, {0.0f, 0.0f, -s.screenDistance}};
+    if (g_theaterPlaced)  // (together mode: in front of the head as it was when the flat screen came up, #93)
+        out.quad.pose = g_theaterPose;
     out.quad.size = {s.screenWidth, s.screenWidth * g_scHeight / g_scWidth};
     out.list[0] = reinterpret_cast<XrCompositionLayerBaseHeader*>(&out.quad);
     out.count = 1;
@@ -3087,6 +3130,7 @@ void RenderFrame(IDXGISwapChain* swap) {
     }
     if (g_recenterPending)
         Recenter(frame.predictedDisplayTime);
+    PlaceTheater(frame.predictedDisplayTime);
     const XrTime locatedFor = frame.predictedDisplayTime + static_cast<XrTime>(camera::PoseTry(2) * 1e6f);  // weapon.txt "poseahead": camera.h
     g_frameShownAt = frame.predictedDisplayTime;  // (the head replay's clock)
     PollHeadTest();

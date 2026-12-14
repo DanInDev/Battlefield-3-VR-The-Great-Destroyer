@@ -810,6 +810,10 @@ add_executable(hudgrabtest tools/hudgrabtest.cpp)
 target_compile_definitions(hudgrabtest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 target_link_libraries(hudgrabtest PRIVATE d3d11 d3dcompiler)
 
+# Together mode's flat screen (src/theaterplace.h, #93): straight ahead of the head when it comes up (a death, the pause view), upright at the
+# eyes' height whatever the look's pitch and roll; turned round or walked, it follows; a lost frame keeps the old place.
+add_executable(theaterplacetest tools/theaterplacetest.cpp)
+
 # The pose line for the server mod (src/posewire.h): the body frame along the gun, the hands from the eyes, the head's turn.
 add_executable(posewiretest tools/posewiretest.cpp)
 
