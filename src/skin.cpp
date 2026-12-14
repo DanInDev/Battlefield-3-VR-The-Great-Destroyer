@@ -95,6 +95,8 @@
 #include "input.h"
 #include "launchreport.h"
 #include "log.h"
+#include "posehunt.h"
+#include "remotepose.h"
 #include "markers.h"
 #include "overlay.h"
 #include "reload.h"
@@ -1683,6 +1685,27 @@ void ReadWeaponSelection() {
             float degrees = 0.0f;
             sscanf_s(st + 10, "%f", &degrees);
             streamview::SetTilt(degrees);
+            line = next;
+            continue;
+        }
+        if (const char* rp = std::strstr(line, "remotepose")) {  // remotepose.h: 0 = the animation's pose on simulation frames again
+            int on = 1;
+            sscanf_s(rp + 10, "%d", &on);
+            remotepose::SetOn(on != 0);
+            line = next;
+            continue;
+        }
+        if (const char* ps = std::strstr(line, "posescan")) {  // issue #66 research: posehunt.h
+            float v[3] = {};
+            if (sscanf_s(ps + 8, "%f %f %f", &v[0], &v[1], &v[2]) == 3)
+                posehunt::Scan(v[0], v[1], v[2]);
+            line = next;
+            continue;
+        }
+        if (const char* pw = std::strstr(line, "posewatch")) {  // issue #66 research: camera::SetResearchWatch
+            unsigned address = 0;
+            sscanf_s(pw + 9, "%x", &address);
+            camera::SetResearchWatch(address);
             line = next;
             continue;
         }

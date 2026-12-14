@@ -94,6 +94,7 @@ for _, b in ipairs({ 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 43, 44, 45, 120, 121, 12
 	constantLength[b] = true
 end
 local frame = 0
+S.tag = 1.0001 -- ('set tag 1' turns the tag off: the VR mod then leaves the pose to the animation on simulation frames)
 function S.newFrame()
 	frame = frame + 1
 end
@@ -135,6 +136,9 @@ local function animated(soldier, ragdoll, bone)
 	end
 	S.prof.tRead = S.prof.tRead + (clock() - c0)
 	S.prof.reads = S.prof.reads + 1
+	if entry ~= nil and entry.base ~= nil and math.abs(qt.transAndScale.w - 1.0002) < 0.00003 then
+		return entry.base -- (a pose of ours the VR mod put back over the animation, remotepose.cpp: not the animation's)
+	end
 	if entry ~= nil and entry.wrote ~= nil then
 		local w = entry.wrote
 		local own = math.abs(tx - w.t.x) + math.abs(ty - w.t.y) + math.abs(tz - w.t.z) < 1e-4 and
@@ -177,7 +181,13 @@ local function write(soldier, ragdoll, bone, r, t, s)
 	end
 	local qx, qy, qz, qw = r.x / n, r.y / n, r.z / n, r.w / n
 	local c0 = clock()
-	ragdoll:SetLocalTransform(bone, QuatTransform(Quat(qx, qy, qz, qw), Vec4(t.x, t.y, t.z, s or 1)))
+	-- (a scale of 1 written as 1.0001, invisible: the VR mod's tag for 'ours', which it keeps through the game's animation on simulation
+	-- frames, remotepose.cpp, issue #66)
+	local scale = s or 1
+	if math.abs(scale - 1) < 0.001 then
+		scale = S.tag
+	end
+	ragdoll:SetLocalTransform(bone, QuatTransform(Quat(qx, qy, qz, qw), Vec4(t.x, t.y, t.z, scale)))
 	S.prof.tWrite = S.prof.tWrite + (clock() - c0)
 	S.prof.writes = S.prof.writes + 1
 	local entry = cur ~= nil and cur[bone] or nil

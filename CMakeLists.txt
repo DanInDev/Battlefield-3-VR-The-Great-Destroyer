@@ -46,6 +46,8 @@ add_library(bf3vr SHARED
     src/xr_runtime.cpp
     src/config.cpp
     src/camera.cpp
+    src/posehunt.cpp
+    src/remotepose.cpp
     src/finder.cpp
     src/aim.cpp
     src/input.cpp

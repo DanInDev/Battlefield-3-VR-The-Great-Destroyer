@@ -207,3 +207,6 @@ read and carried along, and a fifth on subagents, most of that on repeat verifie
 - 2026-12-14 (#66): `twitchcheck.ps1` leaves the last setting in place: a run ending in `apply off` left the next runs measuring an unposed
   stand-in (all zeros). Put `apply on` back. A `modList.ReloadExtensions` killed both soldiers up to a minute after the bench had deployed
   again: wait ~70 s after a reload before deploying. A round's end moved the server to the map list's next level (MP_Subway).
+- 2026-12-14 (#66): VU's client `vu.exe` is BF3's own image at 0x400000 (the log's `bf3.exe+X` offsets and engine addresses hold there).
+  `tools\dumpimage.ps1 -Process vu -Out build\vu_mem.exe` (32-bit PowerShell) dumps it for dumpbin. To find where the game keeps something
+  of another soldier's: write a marker from Lua, `posescan x y z` in weapon.txt to find it, `posewatch <hex>` for its writers.

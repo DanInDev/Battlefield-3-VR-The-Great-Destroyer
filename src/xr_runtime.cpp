@@ -28,6 +28,7 @@
 #include "aim.h"
 #include "ammo.h"
 #include "footsteps.h"
+#include "remotepose.h"
 #include "fpbatch.h"
 #include "ground.h"
 #include "camera.h"
@@ -3435,6 +3436,7 @@ void OnPresent(IDXGISwapChain* swap) {
     input::WatchPose();  // (the soldier's pose from the game, headset or not: the stick's stance acts on it, and the stance for the floor below)
     mountseat::Frame();  // (the mounted gun's seat, headset or not: the one state the seat's gates read; off until its rows are measured: mountseat.h)
     footsteps::OnFrame();
+    remotepose::OnFrame();  // (together mode: others' VR arms kept through the animation's simulation frames, #66)
     fpbatch::OnFrame();  // (weapon.txt "fpbatchlog 1" alone: the first-person batches probe; without it nothing)
     // The game's own ground for things let go of (ground.h): its eye and stance for the feet and the probe, and on foot (no cutscene's or ride's scripted camera)
     // in his body's own pose (the floor the soldier stands on kept where the rays see none, stood.h), then its frame (hooks once asked, the probe, the log).

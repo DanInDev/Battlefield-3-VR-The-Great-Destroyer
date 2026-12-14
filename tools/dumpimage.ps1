@@ -2,7 +2,7 @@
 # as a PE file whose sections sit at their memory offsets, so dumpbin can disassemble it:
 #   dumpbin /disasm:nobytes /range:0x...,0x... build\bf3_mem.exe
 # Unreadable pages are left zero. Read-only for the game. Run with the 32-bit PowerShell.
-param([string]$Out = (Join-Path (Split-Path $PSScriptRoot) 'build\bf3_mem.exe'))
+param([string]$Out = (Join-Path (Split-Path $PSScriptRoot) 'build\bf3_mem.exe'), [string]$Process = 'bf3')  # -Process vu: the Venice Unleashed client (its vu.exe is BF3's image, base 0x400000)
 Add-Type -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;
@@ -23,7 +23,7 @@ public static class Dump {
     }
 }
 '@
-$p = Get-Process bf3 -ErrorAction Stop
+$p = Get-Process $Process -ErrorAction Stop | Where-Object { $Process -ne "vu" -or $_.MainWindowTitle -like "Battlefield 3 - Venice*" } | Select-Object -First 1
 $base = $p.MainModule.BaseAddress.ToInt64()
 $size = $p.MainModule.ModuleMemorySize
 $image = [Dump]::Image($p.Id, $base, $size)
