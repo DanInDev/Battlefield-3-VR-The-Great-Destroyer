@@ -86,6 +86,13 @@ RCON, for example `server\vu-server.ps1 rcon funbots.config.BotsAttackPlayers fa
 saves none set over RCON). **All players on one team against bots:** `server\vu-server.ps1 squad [<bots, 8>]` after each start
 (`off` for fun-bots' defaults), or `server\host.ps1`, which does it (docs/MULTIPLAYER.md "A dedicated server machine").
 
+**A full server** (the owner's headset session, 2026-12-14, Damavand Peak Rush): `rcon vars.maxPlayers 32`, then
+`funbots.config.BotTeam 0`, `SpawnInBothTeams true`, `SpawnMode keep_playercount`, `InitNumberOfBots 30` (and
+`BotsAttackPlayers false`, `ShootBackIfHit false` to test in peace), then `rcon mapList.runNextRound`: fun-bots reads the player
+limit only when a level loads, so before the restart it kept to the old 12. Bots on both teams, 30 of them, the VR player and
+VR_Stand in the two slots left. The VU client started by `vu-server.ps1 join` quit once right away (no log, the mod never
+loaded); the same command again worked.
+
 ## Each VR player
 
 1. Battlefield 3 (EA app or Steam), VU installed and signed in once, SteamVR with the headset.

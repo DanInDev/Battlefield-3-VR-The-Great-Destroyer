@@ -75,6 +75,21 @@ the monitor (`depth3d.txt save N`, eye_both.bmp), a mirrored stand-in with a fak
 | Scope at 2900 per eye | 36-43 frames a second scoped in (before the MSAA was turned off) | #15 |
 | Not reached | Rows 27-31 (holsters, sling, wrist panels, kick), 23, 25, 8/15, 22, 26, 16 | |
 
+## First iteration of seeing another VR character, 2026-12-14 (git tag `together-first-vr-character`; the code as merged in b36b23d)
+
+The owner marked this session as **the first iteration of seeing another VR character**: in the headset, a soldier in the world
+moving with a VR player's own head, hands and gun.
+
+| What | State |
+| --- | --- |
+| Where | Our server, Damavand Peak (MP_013) Rush, full: the owner and 30 fun-bots on both teams (`vars.maxPlayers 32`, see TOGETHER.md "Bots"), the bots peaceful to players |
+| The other VR character | VR_Stand (`bfvr.sync stand on 2.5 0.7`) mirroring the owner's own pose (`mirror Morsien`): the sync mod showed `lean+right+gun+aim+cant+left+turn+fingers:trigger+head`, the bridge 17,701 poses and none failed |
+| In it | Snapshot interpolation (0.2.7), the aim's pitch and the calm (0.2.8), and the arms kept through the game's animation by the VR mod (`remotepose.cpp`, 0.2.10, #66): 360 of the owner's bones a second put back over the animation, spine and fingers among them |
+| Also seen | The hand reload on the full server: a fresh magazine pushed home, 0 to 30 rounds from the pouch |
+| Not yet judged one by one | Rows 59 (smooth motion), 60 (gun points where the controller points; calm) and 61 (no phasing) wait for the owner's word on each |
+
+Next iterations: another person's VR player instead of the owner mirrored (two PCs, #66), and the rows above judged one by one.
+
 ### 2026-12-06 (vu/main)
 
 | # | Check | What should happen | Issue |
