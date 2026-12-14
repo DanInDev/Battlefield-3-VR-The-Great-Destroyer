@@ -123,11 +123,18 @@ end
 local identityTurns = { 0, 0, 0, 1, 0, 0, 0, 1 }
 
 NetEvents:Subscribe('bfvr:sync:pose', function(player, hx, hy, hz, yaw, pitch, roll, lx, ly, lz, rx, ry, rz, flags, a1, a2, a3, a4, b1, b2, b3, b4,
-	f1, f2, f3, f4)
+	f1, f2, f3, f4, aim)
 	local turns = unitTurns({ a1, a2, a3, a4, b1, b2, b3, b4 })
 	local fingers = pulls({ f1, f2, f3, f4 })
 	if fingers ~= nil and turns == nil then
 		turns = identityTurns -- (the fingers ride after the turns: none turned, as the animation has the wrists)
+	end
+	-- The aim's pitch (flag 32, last): held to +-90 degrees; it only turns a gun drawn where the player's own aim points it anyway.
+	if finite(aim) then
+		aim = math.max(-1.5708, math.min(1.5708, aim))
+		turns, fingers = turns or identityTurns, fingers or { 0, 0, 0, 0 }
+	else
+		aim = nil
 	end
 	stats.seen = stats.seen + 1
 	for _, v in ipairs({ hx, hy, hz, yaw, pitch, roll, lx, ly, lz, rx, ry, rz }) do
@@ -166,8 +173,14 @@ NetEvents:Subscribe('bfvr:sync:pose', function(player, hx, hy, hz, yaw, pitch, r
 	vrAt[player.id] = SharedUtils:GetTimeMS()
 	flags = finite(flags) and flags or 0
 	local mirrored = mirror ~= nil and player.name == mirror
+	if aim == nil and math.floor(flags / 32) % 2 == 1 then
+		flags = flags - 32
+	end
 	local function send(to, name)
-		if fingers ~= nil then
+		if aim ~= nil then
+			NetEvents:SendUnreliableOrderedTo('bfvr:sync:from', to, name, hx, hy, hz, yaw, pitch, roll, lx, ly, lz, rx, ry, rz, flags, turns[1], turns[2],
+				turns[3], turns[4], turns[5], turns[6], turns[7], turns[8], fingers[1], fingers[2], fingers[3], fingers[4], aim)
+		elseif fingers ~= nil then
 			NetEvents:SendUnreliableOrderedTo('bfvr:sync:from', to, name, hx, hy, hz, yaw, pitch, roll, lx, ly, lz, rx, ry, rz, flags, turns[1], turns[2],
 				turns[3], turns[4], turns[5], turns[6], turns[7], turns[8], fingers[1], fingers[2], fingers[3], fingers[4])
 		elseif turns ~= nil then
@@ -675,7 +688,7 @@ end
 -- The VR directory (docs/MULTIPLAYER.md, server/vr-directory.ps1): while set, a heartbeat every 30 s says the server is up: its GUID,
 -- name, map, mode, players, VR players, the mod's version, open or by invite. No password, no address. Set over RCON by
 -- server/vu-server.ps1 directory from a file in the instance's Admin folder; the host's token is never answered back.
-local MOD_VERSION = '0.2.7' -- in step with mod.json (0.2.2: bfvr.sync status for the launcher's Host page; 0.2.3: the client tells the round's objectives; 0.2.4: the fingers, #21; 0.2.5: a shell at a time, #38; 0.2.6: launchers and the M320's rounds, #39; 0.2.7: others' poses shown by snapshot interpolation)
+local MOD_VERSION = '0.2.8' -- in step with mod.json (0.2.2: bfvr.sync status for the launcher's Host page; 0.2.3: the client tells the round's objectives; 0.2.4: the fingers, #21; 0.2.5: a shell at a time, #38; 0.2.6: launchers and the M320's rounds, #39; 0.2.7: others' poses shown by snapshot interpolation; 0.2.8: the aim's pitch, flag 32, and the calm)
 local directory = { url = nil, guid = nil, token = nil, join = 'invite', name = '', due = 0, sent = 0, ok = 0, last = 'off' }
 
 local function urlWord(text)
@@ -811,6 +824,15 @@ RCON:RegisterCommand('bfvr.sync', RemoteCommandFlag.RequiresLogin, function(comm
 			player:EnterVehicle(ControllableEntity(best), seat)
 			return { 'OK', string.format('stand: %d vehicles, the nearest %.0f m off (%s), seat %d asked: controlling a vehicle %s', count, bestD,
 				best.typeInfo.name, seat, tostring(player.controlledControllable ~= nil)) }
+		end
+		if args[2] == 'move' then
+			-- (bfvr.sync stand move still|sway|crouch|walk [aim pitch, degrees]: the stand-in's own animation made busy, to see how much of
+			-- it reaches the VR pose put on it: sway steps left and right every 1.5 s, crouch goes down and up every 2 s, walk does both;
+			-- the aim pitch is its game aim's, so the animation holds the gun up or down)
+			stand.move = args[3] or 'still'
+			stand.pitch = math.rad(tonumber(args[4]) or 0)
+			stand.clock = 0
+			return { 'OK', 'stand moves: ' .. stand.move .. string.format(', aim %.0f degrees', math.deg(stand.pitch)) }
 		end
 		if args[2] == 'off' then
 			local player = PlayerManager:GetPlayerByName(STAND)
@@ -963,7 +985,15 @@ end)
 Events:Subscribe('Engine:Update', function(deltaTime)
 	if stand.input ~= nil and stand.yaw ~= nil then
 		stand.input.authoritativeAimingYaw = stand.yaw
-		stand.input.authoritativeAimingPitch = 0
+		stand.input.authoritativeAimingPitch = stand.pitch or 0
+		local move = stand.move or 'still'
+		stand.clock = (stand.clock or 0) + deltaTime
+		local side = (move == 'sway' or move == 'walk') and (math.floor(stand.clock / 1.5) % 2 == 0 and 1 or -1) or 0
+		local down = (move == 'crouch' or move == 'walk') and math.floor(stand.clock / 2) % 2 == 0
+		pcall(function()
+			stand.input:SetLevel(EntryInputActionEnum.EIAStrafe, side)
+			stand.input:SetLevel(EntryInputActionEnum.EIACrouch, down and 1 or 0)
+		end)
 	end
 end)
 

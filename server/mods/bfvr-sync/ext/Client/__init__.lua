@@ -15,7 +15,7 @@ local Objectives = require('objectives')
 
 local config = { url = 'http://127.0.0.1:47290/pose', send = true, apply = true, head = true, left = true, right = true, lean = true, stress = false, full = 30,
 	preview = true, fake = nil, wrists = true,
-	rate = 30, stale = 1000, interp = 'auto', motion = false, passes = '5', bones = false, fingers = true, seats = true }
+	rate = 30, stale = 1000, interp = 'auto', motion = false, aim = true, calm = 0.6, passes = '5', bones = false, fingers = true, seats = true }
 local bridge = { inFlight = false, nextTry = 0, ok = 0, failed = 0, pose = nil, at = 0, lastText = '-' }
 local relay = { since = 0, sent = 0, received = 0 }
 local others = {} -- [name] = { target = pose, shown = pose, at = ms }
@@ -89,13 +89,20 @@ local function parse(text)
 	-- (flag 4: the wrists' turns follow, in the right aim's frame: the left grip's away from its usual seat, the gun's cant; issue #18)
 	local flags = n[15] or 0
 	local after = 16
-	if #n >= 23 and math.floor(flags / 4) % 2 == 1 then
-		pose.turns = { n[16], n[17], n[18], n[19], n[20], n[21], n[22], n[23] }
+	-- (flag 32: the aim's pitch follows, last, the turns' and fingers' places always written before it: posewire.h)
+	local aimed = math.floor(flags / 32) % 2 == 1 and #n >= 28
+	if #n >= 23 and (aimed or math.floor(flags / 4) % 2 == 1) then
+		if math.floor(flags / 4) % 2 == 1 then
+			pose.turns = { n[16], n[17], n[18], n[19], n[20], n[21], n[22], n[23] }
+		end
 		after = 24
 	end
 	-- (flag 8: the fingers follow, issue #21: left grip, left trigger, right grip, right trigger; flag 16: the left hand on the gun)
 	if math.floor(flags / 8) % 2 == 1 and #n >= after + 3 then
 		pose.fingers = { n[after], n[after + 1], n[after + 2], n[after + 3] }
+	end
+	if aimed then
+		pose.aim = n[28]
 	end
 	return pose
 end
@@ -162,10 +169,17 @@ local function fakePose(now)
 	if s ~= nil then
 		return { head = s[6] or Q.v(0, 0, 0), yaw = s[1], pitch = s[2], roll = s[3], left = s[4], right = s[5], flags = 0 }
 	end
+	-- the gun's aim (flag 32): 'point' held out pointing 30 degrees up, 'pointdown' 30 down
+	local aims = { point = 0.5236, pointdown = -0.5236 }
+	if aims[config.fake] ~= nil then
+		local r = still.reach
+		return { head = Q.v(0, 0, 0), yaw = 0, pitch = 0, roll = 0, left = r[4], right = r[5], flags = 3 + 32, aim = aims[config.fake] }
+	end
+	-- (sweep: the gun's aim nods 20 degrees up and down too, flag 32)
 	local a = 2 * math.pi * t / 3
 	return { head = Q.v(0, 0, 0), yaw = 0.7 * math.sin(2 * math.pi * t / 4), pitch = 0.3 * math.sin(2 * math.pi * t / 5), roll = 0,
 		left = Q.v(0.25 + 0.12 * math.cos(a), -0.3 + 0.12 * math.sin(a), 0.35), right = Q.v(-0.25 + 0.12 * math.cos(a + math.pi),
-			-0.3 + 0.12 * math.sin(a + math.pi), 0.4), flags = 0 }
+			-0.3 + 0.12 * math.sin(a + math.pi), 0.4), flags = 32, aim = 0.35 * math.sin(2 * math.pi * t / 3.5) }
 end
 
 local function ownPose(now)
@@ -195,16 +209,32 @@ Events:Subscribe('Client:PostFrameUpdate', function(deltaTime)
 	end
 	local t = (config.wrists and p.turns) or nil
 	local f = (config.fingers and p.fingers) or nil
-	if f ~= nil then
+	local flags = p.flags or 0
+	if t == nil and math.floor(flags / 4) % 2 == 1 then
+		flags = flags - 4
+	end
+	if f == nil and math.floor(flags / 8) % 2 == 1 then
+		flags = flags - 8
+	end
+	local aim = (config.aim ~= false and p.aim) or nil
+	if aim == nil and math.floor(flags / 32) % 2 == 1 then
+		flags = flags - 32
+	end
+	if aim ~= nil then
+		-- (the aim's pitch last, the turns' and fingers' places filled: identity and zeros, their flags saying they're none)
+		t, f = t or { 0, 0, 0, 1, 0, 0, 0, 1 }, f or { 0, 0, 0, 0 }
+		NetEvents:SendUnreliableOrdered('bfvr:sync:pose', p.head.x, p.head.y, p.head.z, p.yaw, p.pitch, p.roll, p.left.x, p.left.y, p.left.z,
+			p.right.x, p.right.y, p.right.z, flags, t[1], t[2], t[3], t[4], t[5], t[6], t[7], t[8], f[1], f[2], f[3], f[4], aim)
+	elseif f ~= nil then
 		t = t or { 0, 0, 0, 1, 0, 0, 0, 1 } -- (the fingers ride after the turns)
 		NetEvents:SendUnreliableOrdered('bfvr:sync:pose', p.head.x, p.head.y, p.head.z, p.yaw, p.pitch, p.roll, p.left.x, p.left.y, p.left.z,
-			p.right.x, p.right.y, p.right.z, p.flags or 0, t[1], t[2], t[3], t[4], t[5], t[6], t[7], t[8], f[1], f[2], f[3], f[4])
+			p.right.x, p.right.y, p.right.z, flags, t[1], t[2], t[3], t[4], t[5], t[6], t[7], t[8], f[1], f[2], f[3], f[4])
 	elseif t ~= nil then
 		NetEvents:SendUnreliableOrdered('bfvr:sync:pose', p.head.x, p.head.y, p.head.z, p.yaw, p.pitch, p.roll, p.left.x, p.left.y, p.left.z,
-			p.right.x, p.right.y, p.right.z, p.flags or 0, t[1], t[2], t[3], t[4], t[5], t[6], t[7], t[8])
+			p.right.x, p.right.y, p.right.z, flags, t[1], t[2], t[3], t[4], t[5], t[6], t[7], t[8])
 	else
 		NetEvents:SendUnreliableOrdered('bfvr:sync:pose', p.head.x, p.head.y, p.head.z, p.yaw, p.pitch, p.roll, p.left.x, p.left.y, p.left.z,
-			p.right.x, p.right.y, p.right.z, p.flags or 0)
+			p.right.x, p.right.y, p.right.z, flags)
 	end
 	relay.sent = relay.sent + 1
 end)
@@ -219,13 +249,18 @@ local function preciseMS()
 end
 
 NetEvents:Subscribe('bfvr:sync:from', function(name, hx, hy, hz, yaw, pitch, roll, lx, ly, lz, rx, ry, rz, flags, a1, a2, a3, a4, b1, b2, b3, b4,
-	f1, f2, f3, f4)
+	f1, f2, f3, f4, aim)
 	local pose = { head = Q.v(hx, hy, hz), yaw = yaw, pitch = pitch, roll = roll, left = Q.v(lx, ly, lz), right = Q.v(rx, ry, rz), flags = flags }
-	if b4 ~= nil then
+	-- (the turns and the fingers by their flags when the aim follows: their places are filled then whether there are any or not)
+	local hasAim = aim ~= nil and math.floor((flags or 0) / 32) % 2 == 1
+	if b4 ~= nil and (not hasAim or math.floor((flags or 0) / 4) % 2 == 1) then
 		pose.turns = { a1, a2, a3, a4, b1, b2, b3, b4 }
 	end
-	if f4 ~= nil then
+	if f4 ~= nil and (not hasAim or math.floor((flags or 0) / 8) % 2 == 1) then
 		pose.fingers = { f1, f2, f3, f4 }
+	end
+	if hasAim then
+		pose.aim = aim
 	end
 	local entry = others[name]
 	if entry == nil then
@@ -329,6 +364,11 @@ local function poseAt(entry, rt)
 		m[part].x, m[part].y, m[part].z = lerp(x.x, y.x, k), lerp(x.y, y.y, k), lerp(x.z, y.z, k)
 	end
 	m.flags = pb.flags
+	if pa.aim ~= nil and pb.aim ~= nil then
+		m.aim = lerp(pa.aim, pb.aim, k)
+	else
+		m.aim = pb.aim
+	end
 	if pa.fingers ~= nil and pb.fingers ~= nil then
 		m.fingers = m.fingers or { 0, 0, 0, 0 }
 		for i = 1, 4 do
@@ -566,6 +606,12 @@ Events:Subscribe('UpdateManager:Update', function(deltaTime, pass)
 					end
 					-- the fingers (issue #21): each pull eased toward the newest, as the hands are; the flags (the left on the gun) as sent
 					s.flags = t.flags
+					-- the gun's aim: eased as the rest
+					if t.aim == nil then
+						s.aim = nil
+					else
+						s.aim = s.aim and lerp(s.aim, t.aim, stepK) or t.aim
+					end
 					if t.fingers == nil then
 						s.fingers = nil
 					else
@@ -598,6 +644,7 @@ Events:Subscribe('UpdateManager:Update', function(deltaTime, pass)
 					if first and config.motion == true then
 						noteMotion(name, s, ahead, entry)
 					end
+					local posedNow = true
 					local what
 					if inSeat then
 						local c = seatPose
@@ -607,6 +654,9 @@ Events:Subscribe('UpdateManager:Update', function(deltaTime, pass)
 						what = 'seat:' .. S.apply(soldier, c, seated)
 					else
 						what = S.apply(soldier, s, partsAt(d))
+					end
+					if posedNow and first and config.motion == true then
+						S.noteDrawn(soldier)
 					end
 					if words ~= nil then
 						table.insert(words, name .. ':' .. what)
@@ -782,7 +832,7 @@ Events:Subscribe('Level:Destroy', function()
 end)
 
 -- The server mod's version for the VR mod (docs/MULTIPLAYER.md: the same build on every side): told every 30 s, the DLL logs a change.
-local MOD_VERSION = '0.2.7' -- in step with mod.json and the server part's
+local MOD_VERSION = '0.2.8' -- in step with mod.json and the server part's
 local versionDue = 0
 
 Events:Subscribe('Engine:Update', function(deltaTime)
@@ -931,7 +981,8 @@ Events:Subscribe('Engine:Update', function(deltaTime)
 	end
 	if config.motion == true then
 		local mode = (config.interp == 'off' or config.interp == false) and 'off: eased toward the newest pose, the late figure what interp would use' or tostring(config.interp)
-		table.insert(lines, string.format('motion (interp %s): %s', mode, motionSummary()))
+		table.insert(lines, string.format('motion (interp %s, calm %s, aim %s): %s; %s', mode, tostring(config.calm), tostring(config.aim), motionSummary(),
+			S.shakeSummary()))
 	end
 	if config.bones == true then
 		table.insert(lines, 'bones under the left hand: ' .. S.below(S.ids.lefthand) .. ' | under the right hand: ' .. S.below(S.ids.righthand))

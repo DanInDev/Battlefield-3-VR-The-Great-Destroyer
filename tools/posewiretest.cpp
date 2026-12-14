@@ -73,12 +73,14 @@ int main() {
     aimDown.q = AboutX(-kPi / 6);
     Check("gun down too: made", posewire::Make(down, &aimDown, nullptr, &rightHand, w));
     Check("gun down too: pitch 0", Near(w.pitch, 0));
+    Check("gun down too: the aim's pitch -30 degrees sent", w.hasAim && Near(w.aimPitch, -kPi / 6));
 
     // 5  no aim: the head's forward is the frame
     Pose headRight = head;
     headRight.q = AboutY(-kPi / 2);  // facing +x
     Check("no aim: made", posewire::Make(headRight, nullptr, nullptr, nullptr, w));
     Check("no aim: yaw 0", Near(w.yaw, 0));
+    Check("no aim: no aim's pitch sent", !w.hasAim);
 
     // 5b the lean: 0.2 m to the right and 0.1 m up in the room -> x -0.2 (right), y 0 (a crouch is the game's own), z 0;
     //    with the room turned the same lean along the gun
@@ -93,6 +95,8 @@ int main() {
     // 6  the line: 15 numbers, flags for the hands, an untracked hand at rest
     posewire::Wire one;
     posewire::Make(head, &aim, nullptr, &rightHand, one);
+    const posewire::Wire aimed = one;
+    one.hasAim = false;  // (the layouts before the aim; the aim's own below, 8c)
     char line[256];
     const int n = posewire::Format(line, sizeof(line), 7, 1234, one);
     Check("line: written", n > 0);
@@ -174,6 +178,32 @@ int main() {
     posewire::Format(line11, sizeof(line11), 1, 2, fingersOnly);
     words(line11, w11);
     Check("line: the left hand on the gun is flag 16 (26), nothing more sent", w11.size() == 19 && w11[14] == "26");
+
+
+    // 8c the aim's pitch (flag 32): after the turns' eight places and the fingers' four (identity and zeros with flags 4 and 8 clear),
+    //    so each number keeps its place; clamped to +-90 degrees; 28 numbers, in 256 bytes with everything and the longest seq and time
+    posewire::Wire aimOnly = aimed;
+    aimOnly.aimPitch = -0.5236f;
+    char line12[256];
+    std::vector<std::string> w12;
+    const int n12 = posewire::Format(line12, sizeof(line12), 1, 2, aimOnly);
+    words(line12, w12);
+    Check("aim: alone, 28 numbers, flags 34, identity turns, zero fingers, the pitch last", n12 > 0 && w12.size() == 28 && w12[14] == "34" &&
+          w12[18] == "1.0000" && w12[22] == "1.0000" && w12[23] == "0.00" && w12[27] == "-0.5236");
+    posewire::Wire aimAll = fingers;
+    aimAll.hasAim = true;
+    aimAll.aimPitch = 9.0f;
+    char line13[256];
+    std::vector<std::string> w13;
+    const int n13 = posewire::Format(line13, sizeof(line13), 4294967295u, 18446744073709551615ull, aimAll);
+    words(line13, w13);
+    Check("aim: with turns and fingers 28 numbers, flags 46, the pulls kept, in 256 bytes", n13 > 0 && w13.size() == 28 && w13[14] == "46" &&
+          w13[23] == "0.33");
+    Check("aim: held to 90 degrees", w13.size() == 28 && w13[27] == "1.5708");
+    aimAll.aimPitch = std::nanf("");
+    posewire::Format(line13, sizeof(line13), 1, 2, aimAll);
+    words(line13, w13);
+    Check("aim: NaN sent as 0", w13.size() == 28 && w13[27] == "0.0000");
 
     std::printf("posewiretest: %d of %d checks passed\n", g_counted - g_failed, g_counted);
     return g_failed;
