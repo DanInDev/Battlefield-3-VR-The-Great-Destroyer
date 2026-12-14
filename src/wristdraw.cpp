@@ -1,4 +1,4 @@
-// The glance panels in the game (wristdraw.h): the minimap on the left wrist (#53), the ammo card at the held gun's magazine (#22), the
+// The glance panels in the game (wristdraw.h): the minimap on the left wrist (#53), BF3's ammo readout at a magazine held and looked into (#92), the
 // objectives' markers in the world while a hand is at the brow (the owner, 2026-12-05; in-world 2026-12-06: objmarks.h).
 
 #include "wristdraw.h"
@@ -38,7 +38,7 @@ wristglance::Pose g_head;
 ULONGLONG g_headAt = 0;
 
 // The render thread's alone (Present).
-wristglance::Glance g_counterGlance(wristglance::Magazine());
+wristglance::Glance g_counterGlance(wristglance::HeldMagazine(1));  // (#92: a magazine held and looked into; the gun hand alone never)
 wristglance::Glance g_mapGlance(wristglance::QuickWrist());
 browglance::Gesture g_brow;
 bool g_browWasShown = false;
@@ -226,17 +226,19 @@ void Present(IDXGISwapChain* swap) {
 
     wristglance::Pose head, right, left;
     bool tracked = false, rightTracked = false, leftTracked = false;
-    // The gun hand: the one on the pistol grip (the right while free hands sleep); none (the gun lying, flying or put away): no magazine to look at.
-    const int gunHand = test != 0 ? 1 : hands::GripHand();
-    if (gunHand >= 0 && g_counterGlance.config().hand != gunHand) {
-        g_counterGlance.Configure(wristglance::Magazine(gunHand == 0));
+    // The hand holding a magazine (#92, the owner 2026-12-14: the readout only for a magazine in hand looked into; looking at the gun hand, a pistol
+    // held one-handed, showed it all the time): the left first (a reload's), else the right; none: nothing to look into. The bench's made-up glance
+    // takes the right to hold one.
+    const int magHand = test != 0 ? 1 : hands::MagazineIn(0) ? 0 : hands::MagazineIn(1) ? 1 : -1;
+    if (magHand >= 0 && g_counterGlance.config().hand != magHand) {
+        g_counterGlance.Configure(wristglance::HeldMagazine(magHand));
         g_counterGlance.Reset();
     }
     if (test != 0) {
         // Both wrists at once, 12 cm apart: the right a little right of the look, the left a little left.
         wristview::BenchPose(head, right, 1, 0.06f);
         wristview::BenchPose(head, left, 0, -0.06f);
-        // The right grip moved so its gun's magazine lands where its inner wrist was: the gun held across, its side to the eyes.
+        // The right grip moved so the magazine in it lands where its inner wrist was: brought up to the eyes, the palm to them.
         const wristglance::Config wrist = wristglance::RightWrist();
         const wristglance::V3 was = wristglance::detail::GlancePoint(right, wrist), mag = wristglance::detail::GlancePoint(right, g_counterGlance.config());
         right.position = {right.position.x + was.x - mag.x, right.position.y + was.y - mag.y, right.position.z + was.z - mag.z};
@@ -263,9 +265,9 @@ void Present(IDXGISwapChain* swap) {
     }
     // (The left hand on the handguard is kept out of the map's glance by the palm's side facing the gun, not the eyes; a level aim out of the
     // magazine's by the eyes along the barrel, wristglancetest 6 and 7. A hand carrying something (a magazine, a grenade) never salutes.)
-    const wristglance::Pose& gunGrip = g_counterGlance.config().hand == 0 ? left : right;
-    const bool gunTracked = g_counterGlance.config().hand == 0 ? leftTracked : rightTracked;
-    const bool counterShown = g_counterGlance.Update(head, gunGrip, gunTracked, seconds, gunHand < 0);
+    const wristglance::Pose& magGrip = g_counterGlance.config().hand == 0 ? left : right;
+    const bool magTracked = g_counterGlance.config().hand == 0 ? leftTracked : rightTracked;
+    const bool counterShown = g_counterGlance.Update(head, magGrip, magTracked, seconds, magHand < 0);
     const wristglance::Pose grips[2] = {left, right};
     const bool handsTracked[2] = {leftTracked, rightTracked};
     const bool busy[2] = {test == 0 && hands::HoldsSomething(0), test == 0 && hands::HoldsSomething(1)};
@@ -274,7 +276,7 @@ void Present(IDXGISwapChain* swap) {
     const bool mapShown = g_mapGlance.Update(head, left, leftTracked, seconds) && !browShown;
     if (counterShown != g_counterWasShown) {
         g_counterWasShown = counterShown;
-        Log("Wrist: the ammo card %s", counterShown ? "shown (the gun's magazine looked at)" : "hidden");
+        Log("Wrist: the ammo readout %s", counterShown ? "shown (a magazine in hand looked into)" : "hidden");
     }
     if (browShown != g_browWasShown) {
         g_browWasShown = browShown;
@@ -360,13 +362,13 @@ void Present(IDXGISwapChain* swap) {
                 g_drawnCounts = counts;
                 g_drawnOnce = true;
             }
-            const wristpanel::Quad quad = wristpanel::AtMagazine(gunGrip, g_counterGlance.config(), head.position,
+            const wristpanel::Quad quad = wristpanel::AtMagazine(magGrip, g_counterGlance.config(), head.position,
                                                                  static_cast<float>(wristpanel::kPanelHeight) / wristpanel::kPanelWidth);
             PaintBoth(e, head, quad, g_counter.View(), px, py, drawn);
             if (say)
-                Log("Wrist: the ammo card %d over %d/%d, %d grenades, drawn at the magazine: left eye %s (%.0f,%.0f)-(%.0f,%.0f), right eye %s "
+                Log("Wrist: the ammo readout %d /%d, %d grenades, drawn at the magazine in hand: left eye %s (%.0f,%.0f)-(%.0f,%.0f), right eye %s "
                     "(%.0f,%.0f)-(%.0f,%.0f) of %ux%u",
-                    counts.loaded, static_cast<int>((counts.spare + counts.capacity - 1) / counts.capacity), counts.capacity, counts.grenades,
+                    counts.loaded, counts.spare, counts.grenades,
                     drawn[0] ? "drawn" : "not drawn", px[0][0], py[0][0], px[0][2], py[0][2], drawn[1] ? "drawn" : "not drawn", px[1][0], py[1][0],
                     px[1][2], py[1][2], bd.Width, bd.Height);
         }
