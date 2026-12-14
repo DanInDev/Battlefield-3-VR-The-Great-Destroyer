@@ -6,8 +6,7 @@
 // on a server, and a squeeze made at a place is the draw's alone: the free hand's use-key tap (hands.cpp, usepoint.h) skips it (BF4-VR
 // holsters' grip claim).
 //
-// Not yet here: a weapon let go of doesn't hang on the sling or the hip (#35's goal, drawn there by #55 step 1 on #61's hosting), so it stays
-// the game's current weapon and a grab at its place does nothing ("already in the hand"); the grenade at the chest (#54, #60); the knife's key
+// The primary let go of hangs on the sling (#67, hands.cpp), taken back by a grab there. Not yet here: the sidearm let go of at the hip; the grenade at the chest (#54, #60); the knife's key
 // in multiplayer (#41: not known, its draw says "no switch" naming it). A right-handed body: this fork has no left-handed setting yet.
 
 #include <openxr/openxr.h>

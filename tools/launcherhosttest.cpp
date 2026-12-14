@@ -9,6 +9,8 @@
 //   h7 the invite link with vu-server.ps1 invite's checks: dashes and capitals in the GUID, a short or odd password refused
 //   h8 a whole session against a fake RCON server on loopback: the login checked by its hash, an event acknowledged on the way, two answers in order
 //   h9 a wrong password refused by that server; nothing listening said plainly
+//   h10 the game's rules ([host] soldier_health, recoil): vars.soldierHealth's answer and the status line's recoil read; only what differs is sent,
+//       only what the server said; out-of-range rules clamped; the page's line
 // The exit code is the failures.
 
 #include <winsock2.h>
@@ -163,6 +165,31 @@ int main() {
               DirectoryLine("directory off (invite), , heartbeats sent 0, ok 0, last answer: off") == "heartbeat off" &&
               DirectoryLine("something else") == "something else",
           "h5b", "the heartbeat's line made short (a name with commas and brackets dropped); off; any other answer as it came");
+
+    {
+        const Sync withRecoil = ParseSyncStatus({"OK", "humans=1 bots=30 vr=1 version=0.2.11 directory=off recoil=0.5"});
+        const Sync badRecoil = ParseSyncStatus({"OK", "humans=1 bots=0 vr=0 version=0.2.11 directory=off recoil=x"});
+        const bool read = withRecoil.known && withRecoil.recoil == 0.5 && sync.recoil < 0 && badRecoil.recoil < 0 && ParseHealth({"OK", "150"}) == 150 &&
+                          ParseHealth({"UnknownCommand"}) == -1 && ParseHealth({"OK"}) == -1;
+        Rules want;
+        want.health = 150, want.recoil = 0.5;
+        const auto both = RuleCommands(want, 100, 1.0);
+        const auto none = RuleCommands(want, 150, 0.5);
+        const auto healthOnly = RuleCommands(want, 100, -1);  // (an older bfvr-sync: its recoil not touched)
+        const auto notSaid = RuleCommands(want, -1, -1);
+        Rules wild;
+        wild.health = 5000, wild.recoil = -2;
+        const auto clamped = RuleCommands(wild, 100, 0.5);
+        const bool sent = both.size() == 2 && both[0] == std::vector<std::string>{"vars.soldierHealth", "150"} &&
+                          both[1] == std::vector<std::string>{"bfvr.sync", "recoil", "0.5"} && none.empty() && healthOnly.size() == 1 &&
+                          healthOnly[0][0] == "vars.soldierHealth" && notSaid.empty() && clamped.size() == 2 && clamped[0][1] == "300" &&
+                          clamped[1][2] == "1";
+        const bool line = RulesLine(150, 0.5) == "soldier health 150%  \xc2\xb7  recoil x0.5" && RulesLine(100, -1) == "soldier health 100%" &&
+                          RulesLine(-1, 1.25) == "recoil x1.25" && Multiplier(2.0) == "2" && Multiplier(0.333) == "0.33";
+        Check(read && sent && line, "h10",
+              "health 150 and recoil 0.5 read; 100/1.0 live: both sent, as wanted: none, an older mod: health alone, nothing said: none; 5000%/-2 "
+              "clamped to 300%/x1; \"" + RulesLine(150, 0.5) + "\"");
+    }
 
     Check(ComparePassword({"OK", "Game12345678xyz"}, "Game12345678xyz") == Password::kAsStartup &&
               ComparePassword({"OK", "other"}, "Game12345678xyz") == Password::kOther && ComparePassword({"OK", ""}, "x") == Password::kNone &&

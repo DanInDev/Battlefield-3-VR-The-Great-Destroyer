@@ -767,7 +767,20 @@ struct HostLook {
     hosting::Sync sync;
     hosting::Password password = hosting::Password::kUnknown;
     std::string directory;  // bfvr.sync directory's status line (never the token: the server mod doesn't answer it)
+    int health = -1;        // vars.soldierHealth as the server answered (after the rules were applied); -1 not known
+    std::string applied;    // the rules this look sent (empty: none differed), or why they couldn't be
 };
+
+// [host] soldier_health and recoil from bf3vr.ini (the Settings page's HOSTING): the rules this PC's server is held to.
+hosting::Rules WantedRules() {
+    wchar_t value[64]{};
+    hosting::Rules r;
+    GetPrivateProfileStringW(L"host", L"soldier_health", L"100", value, 64, Ini().c_str());
+    r.health = _wtoi(value);
+    GetPrivateProfileStringW(L"host", L"recoil", L"1", value, 64, Ini().c_str());
+    r.recoil = _wtof(value);
+    return hosting::ClampRules(r);
+}
 
 // Runs off the window's thread.
 std::unique_ptr<HostLook> LookAtHost(std::filesystem::path instance) {
@@ -785,8 +798,9 @@ std::unique_ptr<HostLook> LookAtHost(std::filesystem::path instance) {
     std::string admin = hosting::StartupValue(startup, "admin.password"), game = hosting::StartupValue(startup, "vars.gamePassword");
     Wipe(startup);
     if (!admin.empty() && admin.rfind("CHANGE_ME", 0) != 0) {
-        look->rcon = hosting::Query(kRconPort, admin, {{"serverInfo"}, {"vars.gamePassword"}, {"bfvr.sync", "status"}, {"bfvr.sync", "directory"}});
-        if (look->rcon.ok && look->rcon.words.size() == 4) {
+        look->rcon = hosting::Query(kRconPort, admin,
+                                    {{"serverInfo"}, {"vars.gamePassword"}, {"bfvr.sync", "status"}, {"bfvr.sync", "directory"}, {"vars.soldierHealth"}});
+        if (look->rcon.ok && look->rcon.words.size() == 5) {
             look->info = hosting::ParseServerInfo(look->rcon.words[0]);
             look->password = hosting::ComparePassword(look->rcon.words[1], game);
             for (std::string& word : look->rcon.words[1])
@@ -794,6 +808,24 @@ std::unique_ptr<HostLook> LookAtHost(std::filesystem::path instance) {
             look->sync = hosting::ParseSyncStatus(look->rcon.words[2]);
             if (look->rcon.words[3].size() >= 2 && look->rcon.words[3][0] == "OK")
                 look->directory = look->rcon.words[3][1];
+            look->health = hosting::ParseHealth(look->rcon.words[4]);
+            // The rules held: what differs sent now, the server's answer to each kept (the next look reads them back).
+            const hosting::Rules want = WantedRules();
+            const auto commands = hosting::RuleCommands(want, look->health, look->sync.recoil);
+            if (!commands.empty()) {
+                const hosting::Answers set = hosting::Query(kRconPort, admin, commands);
+                for (size_t i = 0; i < commands.size(); ++i) {
+                    const bool ok = set.ok && i < set.words.size() && !set.words[i].empty() && set.words[i][0] == "OK";
+                    const bool health = commands[i][0] == "vars.soldierHealth";
+                    const std::string what = health ? hosting::RulesLine(want.health, -1) : hosting::RulesLine(-1, want.recoil);
+                    const std::string answer = i < set.words.size() && !set.words[i].empty() ? set.words[i][0] : set.why;
+                    look->applied += (look->applied.empty() ? "" : ", ") + what + (ok ? "" : " refused (" + answer + ")");
+                    if (ok && health)
+                        look->health = want.health;
+                    else if (ok)
+                        look->sync.recoil = want.recoil;
+                }
+            }
         }
     } else {
         look->rcon.why = "no admin.password in Startup.txt (server\\vu-server.ps1 setup makes one)";
@@ -830,8 +862,15 @@ void ShowHost(HWND dialog, const HostLook& look) {
     // State
     if (!look.setUp)
         Show(dialog, IDC_H_STATE, L"Not set up on this PC: server\\vu-server.ps1 setup -KeyPath <server.key> (docs/TOGETHER.md)", Tone::kNormal);
-    else if (look.rcon.ok)
-        Show(dialog, IDC_H_STATE, Widen("Running: " + look.info.name + (look.info.uptime >= 0 ? dot + "up " + Uptime(look.info.uptime) : "")), Tone::kGood);
+    else if (look.rcon.ok) {
+        // (Its second line: the rules it's held to, [host] in Settings, as the server says them, and what this look changed.)
+        const std::string rules = hosting::RulesLine(look.health, look.sync.recoil);
+        std::string second = rules.empty() && look.applied.empty() ? "" : "\r\n" + rules;
+        if (!look.applied.empty())
+            second += (rules.empty() ? "" : dot) + "set now: " + look.applied;
+        Show(dialog, IDC_H_STATE,
+             Widen("Running: " + look.info.name + (look.info.uptime >= 0 ? dot + "up " + Uptime(look.info.uptime) : "") + second), Tone::kGood);
+    }
     else if (look.rcon.listening || look.vu)
         Show(dialog, IDC_H_STATE, Widen(look.rcon.listening ? "Starting, or not answering: " + look.rcon.why
                                                              : "Stopped (Venice Unleashed is open: the client, or a server still loading)"),

@@ -121,6 +121,9 @@ bool HoldsGun();
 int GripHand();
 // Holsters (src/holster.h): the game's weapon is put away at its place on the body, in no hand and lying nowhere (HoldsGun() false); false while dormant or off.
 bool GunStowed();
+// [together] holsters (#67): the squeeze at the sling of togetherdraw asks for the put-away primary back into that hand (0 left, 1 right); taken at the
+// hands' next frame if the primary is still on the sling. Any thread.
+void SlingDraw(int side);
 // One owner per squeeze (the audit of 2026-11-19): that hand (0 left, 1 right) carries something as the last Update left it: a magazine, a round, a
 // case, the lever fist, the aerial, the charging handle, the train pistol's slide or magazine, a prompt's use under way, the gun in a hand not seen at a
 // holster's place (qte::HoldsForKey). input.cpp's quick-time step never takes such a hand's squeeze for a key in play. The gun's own holds (its pistol

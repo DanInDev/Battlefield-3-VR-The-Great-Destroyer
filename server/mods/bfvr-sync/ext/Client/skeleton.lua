@@ -698,16 +698,40 @@ local function below(bone, ancestor)
 	return false
 end
 
+local function nlerp(a, b, k)
+	local sign = (a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w) < 0 and -1 or 1
+	return Q.normalize(Q.new(a.x + (sign * b.x - a.x) * k, a.y + (sign * b.y - a.y) * k, a.z + (sign * b.z - a.z) * k, a.w + (sign * b.w - a.w) * k))
+end
+
 -- The lean: the lower spine turned so the eye moves by `offset` (world, flat); every bone above it in `m` is carried along, so
 -- the arms and the gun are solved from where the leaning body puts them.
-local function leanBody(soldier, ragdoll, m, offset)
+-- The torso calmed first (the owner, headset 2026-12-14: "the torso sways a lot"): the lower spine's turn in the body frame (the hips' and
+-- the spine's own idle sway, the walk's roll) follows the animation through the calm's lag, as the eye and head do (calmFactor), so the
+-- torso stays steady and still crouches, goes prone and turns with the body (the body frame turns with the soldier's yaw, never lagged).
+-- Returns whether it leaned.
+local function leanBody(soldier, ragdoll, m, offset, f, calmState, ck)
 	local spine = S.ids.spine
-	if m[spine] == nil or Q.length(offset) < 0.01 then
+	if m[spine] == nil or m[parents[spine]] == nil then
 		return false
 	end
+	local leaning = offset ~= nil and Q.length(offset) >= 0.01
+	local q = nil
+	if ck ~= nil and ck < 1 and f ~= nil then
+		local body = Q.axisAngle(0, 1, 0, math.atan(f.forward.x, f.forward.z))
+		local inBody = Q.normalize(Q.mul(Q.conj(body), m[spine].r))
+		local was = calmState.torso
+		calmState.torso = was ~= nil and nlerp(was, inBody, ck) or inBody
+		q = Q.normalize(Q.mul(Q.mul(body, calmState.torso), Q.conj(m[spine].r)))
+	end
+	if not leaning and q == nil then
+		return false
+	end
+	q = q or Q.identity()
 	local p = m[spine].t
-	local toEye = Q.sub(m[S.ids.camera].t, p)
-	local q = Q.fromTo(toEye, Q.add(toEye, offset))
+	if leaning then
+		local toEye = Q.rotate(q, Q.sub(m[S.ids.camera].t, p))
+		q = Q.mul(Q.fromTo(toEye, Q.add(toEye, offset)), q)
+	end
 	write(soldier, ragdoll, spine, Q.mul(Q.conj(m[parents[spine]].r), Q.mul(q, m[spine].r)), m[spine].loc.t, m[spine].loc.s)
 	for bone, e in pairs(m) do
 		if bone == spine or below(bone, spine) then
@@ -715,7 +739,7 @@ local function leanBody(soldier, ragdoll, m, offset)
 			e.r = Q.normalize(Q.mul(q, e.r))
 		end
 	end
-	return true
+	return leaning
 end
 
 -- The gun bone moved with the right hand (when it doesn't hang below it): its world turn kept, its place moved as far as the hand.
@@ -925,10 +949,6 @@ end
 -- Puts a VR pose on the soldier: { yaw, pitch, roll (relative to the aim), left = vec, right = vec (relative to the eye) }.
 -- parts: { head = bool, left = bool, right = bool }. Returns a short word on what was done.
 -- Slerp-free blend of two turns by k, the shorter way, made unit (close enough for a frame's step).
-local function nlerp(a, b, k)
-	local sign = (a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w) < 0 and -1 or 1
-	return Q.normalize(Q.new(a.x + (sign * b.x - a.x) * k, a.y + (sign * b.y - a.y) * k, a.z + (sign * b.z - a.z) * k, a.w + (sign * b.w - a.w) * k))
-end
 
 -- The calm (config.calm, 0 off .. 1): another soldier's own animation (breathing, the idle sway, the walk's bob, the gun's sway) moved the
 -- VR player's hands and head with it, because the hands are placed from the soldier's animated eye and the head turned on top of the
@@ -958,6 +978,37 @@ local function aimFix(m, f, pitch)
 	local fwd = Q.rotate(g.r, Q.v(0, 0, 1))
 	local dir = Q.add(Q.scale(f.forward, math.cos(pitch)), Q.scale(f.up, math.sin(pitch)))
 	return Q.fromTo(fwd, dir)
+end
+
+-- The gun on the sling (flag 64: the VR player's gun is in neither hand: let go of onto the sling, lying, or flying to a hand). The owner,
+-- headset 2026-12-14: the others' gun stayed at the right hand with the hand empty. It hangs where BF4-VR's and our own sling hang it
+-- (bodyzones' kSling, BF4-VR sling_point: 0.10 m right, 0.50 down, 0.12 ahead of the eyes), barrel S.slingPitch degrees down, its top
+-- facing forward, the grip (where the animation's right hand holds it) at that point. grip: the animated right hand on the gun's frame.
+S.slingPoint = Q.v(-0.10, -0.50, 0.12)
+S.slingPitch = 75
+local function gripOnGun(m)
+	local gun, hand = S.ids.weapon, S.ids.righthand
+	if m[gun] == nil or m[hand] == nil then
+		return nil
+	end
+	return Q.rotate(Q.conj(m[gun].r), Q.sub(m[hand].t, m[gun].t))
+end
+local function slingGun(soldier, ragdoll, m, f, eye, grip)
+	local gun = S.ids.weapon
+	if m[gun] == nil or eye == nil or grip == nil or below(gun, S.ids.righthand) then
+		return false
+	end
+	local parent = parents[gun]
+	if m[parent] == nil or parent == S.ids.rightarm or below(parent, S.ids.rightarm) then
+		return false
+	end
+	local body = Q.axisAngle(0, 1, 0, math.atan(f.forward.x, f.forward.z))
+	local r = Q.normalize(Q.mul(Q.axisAngle(f.left.x, f.left.y, f.left.z, math.rad(S.slingPitch)), body))
+	local t = Q.sub(Q.add(eye, toWorld(f, S.slingPoint)), Q.rotate(r, grip))
+	local pR, pT = m[parent].r, m[parent].t
+	write(soldier, ragdoll, gun, Q.mul(Q.conj(pR), r), Q.rotate(Q.conj(pR), Q.sub(t, pT)), m[gun].loc.s)
+	m[gun].r, m[gun].t = r, t
+	return true
 end
 
 -- Shake measure (the report's motion line, 'set motion on'): the drawn right hand's place and the drawn gun's forward as the engine holds
@@ -1018,13 +1069,14 @@ function S.apply(soldier, pose, parts)
 	end
 	local f = frameOf(soldier, parts.byTransform)
 	local done = {}
-	if parts.lean ~= false and pose.head ~= nil and leanBody(soldier, ragdoll, m, toWorld(f, Q.v(pose.head.x, 0, pose.head.z))) then
-		table.insert(done, 'lean')
-	end
-	local eye = body and m[ids.camera].t or nil -- the soldier's eye as its skeleton has it: the VR player's hands are measured from their eyes
 	pose.calmState = pose.calmState or {}
 	local calmState = pose.calmState
 	local ck = calmFactor(calmState, parts.calm and tonumber(parts.calm) or 0)
+	if parts.lean ~= false and leanBody(soldier, ragdoll, m, pose.head ~= nil and toWorld(f, Q.v(pose.head.x, 0, pose.head.z)) or nil, f,
+		calmState, parts.torso ~= false and ck or nil) then
+		table.insert(done, 'lean')
+	end
+	local eye = body and m[ids.camera].t or nil -- the soldier's eye as its skeleton has it: the VR player's hands are measured from their eyes
 	if eye ~= nil and ck < 1 then
 		-- (the eye's place in the body, steadied: see calmFactor)
 		local feet = soldier.worldTransform.trans
@@ -1039,8 +1091,14 @@ function S.apply(soldier, pose, parts)
 		calmState.eye = e
 		eye = Q.add(Q.v(feet.x, feet.y, feet.z), toWorld(f, e))
 	end
-	-- the gun's aim (flag 32): one turn for the right hand, the gun and the left hand's seat on it, under the wrists' own turns
-	local fix = parts.aim ~= false and aimFix(m, f, pose.aim) or nil
+	-- the gun on the sling (flag 64), its grip read before the arm moves; else the gun's aim (flag 32): one turn for the right hand, the gun
+	-- and the left hand's seat on it, under the wrists' own turns
+	local away = parts.sling ~= false and math.floor((pose.flags or 0) / 64) % 2 == 1
+	local grip = away and gripOnGun(m) or nil
+	-- (No aim sent: level ahead. With the VR mod keeping the written bones through the animation (remotepose.cpp, tag 1.0001) the Lua reads its
+	-- own kept values back, so a written bone's "animated" turn is the one it had when posing began: the spawn's lowered rifle hung straight down,
+	-- bench 2026-12-14. A pose with its aim is set outright and never was.)
+	local fix = not away and parts.aim ~= false and aimFix(m, f, pose.aim or 0) or nil
 	if S.checking then
 		checkHand(ragdoll, 'right', ids.righthand)
 		checkHand(ragdoll, 'left', ids.lefthand)
@@ -1065,7 +1123,11 @@ function S.apply(soldier, pose, parts)
 		-- (on the bench the aim's turn on the hand alone, the gun bone alone and both looked the same, 30 degrees up as the chain read:
 		-- the drawn gun isn't turned twice; both are kept so the hand and gun stay together)
 		local ok, moved = arm(soldier, ragdoll, m, ids.rightarm, ids.rightforearm, ids.righthand, target, turn)
-		if ok then
+		if ok and away then
+			table.insert(done, slingGun(soldier, ragdoll, m, f, eye, grip) and 'right+sling' or 'right')
+			S.check.right = S.check.right or {}
+			S.check.right.target = target
+		elseif ok then
 			table.insert(done, carryGun(soldier, ragdoll, m, moved, turn) and ('right+gun' .. (fix and '+aim' or '') .. (canted and '+cant' or '')) or 'right')
 			S.check.right = S.check.right or {}
 			S.check.right.target = target

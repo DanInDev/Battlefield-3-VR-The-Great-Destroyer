@@ -18,6 +18,7 @@
 #include "log.h"
 #include "objmarks.h"
 #include "poserec.h"
+#include "recoilrun.h"
 
 #include <fstream>
 #include <iterator>
@@ -227,6 +228,15 @@ void Answer(SOCKET client) {
         }
         status = n > 0 ? 200 : 400;
         body = n > 0 ? "version" : "bad";
+    } else if (std::strncmp(request, "GET /recoil/", 12) == 0) {
+        // The server's recoil multiplier (bfvr-sync 0.2.11, the host's launcher): told on joining, each spawn, every 30 s and at once on a change.
+        char* end = nullptr;
+        const float scale = std::strtof(request + 12, &end);
+        const bool ok = end && end != request + 12 && (*end == ' ' || *end == '\0') && scale >= 0.0f && scale <= 3.0f;
+        if (ok)
+            recoilrun::SetServerScale(scale);
+        status = ok ? 200 : 400;
+        body = ok ? "recoil" : "bad";
     } else if (std::strncmp(request, "GET /hit/", 9) == 0) {
         // A hit taken, as the client Lua's health watch saw it (its damage in whole points): a pulse in both hands.
         const int damage = std::atoi(request + 9);

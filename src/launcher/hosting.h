@@ -8,6 +8,7 @@
 
 #include <cctype>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 #include <string>
 #include <string_view>
@@ -159,6 +160,7 @@ struct Sync {
     int humans = 0, bots = 0, vr = 0;
     std::string version;
     bool directory = false;
+    double recoil = -1;  // the server's recoil multiplier (bfvr-sync 0.2.11); -1 not said (older)
 };
 
 inline Sync ParseSyncStatus(const std::vector<std::string>& w) {
@@ -185,9 +187,73 @@ inline Sync ParseSyncStatus(const std::vector<std::string>& w) {
             s.version = value;
         else if (key == "directory")
             s.directory = value == "on";
+        else if (key == "recoil") {
+            char* end = nullptr;
+            const double v = std::strtod(value.c_str(), &end);
+            if (end && *end == '\0' && v >= 0 && v <= 10)
+                s.recoil = v;
+        }
     }
     s.known = found == 3;
     return s;
+}
+
+// ---- The game's rules this PC's server is held to: [host] in bf3vr.ini (the Settings page's HOSTING) ----
+// Soldier health: VU's own vars.soldierHealth (BF3's, percent of the normal 100 points; read back 100 on our server, 2026-12-14). Recoil: no server
+// var has one (VU's docs list none), so bfvr-sync carries a multiplier to every VR player's mod (bfvr.sync recoil <x>; the mod's kick scaled).
+constexpr int kHealthLow = 20, kHealthHigh = 300;
+constexpr double kRecoilHigh = 3.0;
+struct Rules {
+    int health = 100;     // percent
+    double recoil = 1.0;  // x
+};
+
+inline Rules ClampRules(Rules r) {
+    r.health = r.health < kHealthLow ? kHealthLow : r.health > kHealthHigh ? kHealthHigh : r.health;
+    r.recoil = !(r.recoil >= 0) ? 1.0 : r.recoil > kRecoilHigh ? kRecoilHigh : r.recoil;
+    return r;
+}
+
+// vars.soldierHealth's answer: OK <percent>; -1 not known.
+inline int ParseHealth(const std::vector<std::string>& w) {
+    if (w.size() < 2 || w[0] != "OK")
+        return -1;
+    const int v = Number(w[1], -1);
+    return v >= 0 && v <= 1000 ? v : -1;
+}
+
+// A multiplier as the commands and the page write it: up to two decimals, no trailing zeros ("1", "0.5", "1.25").
+inline std::string Multiplier(double v) {
+    char text[32];
+    std::snprintf(text, sizeof(text), "%.2f", v);
+    std::string s = text;
+    while (s.size() > 1 && s.back() == '0')
+        s.pop_back();
+    if (!s.empty() && s.back() == '.')
+        s.pop_back();
+    return s;
+}
+
+// The commands that bring the live server to the rules: only what differs, and only what the server said (a health it didn't answer, or a
+// bfvr-sync too old to say its recoil, is left alone).
+inline std::vector<std::vector<std::string>> RuleCommands(const Rules& want, int liveHealth, double liveRecoil) {
+    std::vector<std::vector<std::string>> out;
+    const Rules w = ClampRules(want);
+    if (liveHealth >= 0 && liveHealth != w.health)
+        out.push_back({"vars.soldierHealth", std::to_string(w.health)});
+    if (liveRecoil >= 0 && (liveRecoil - w.recoil > 0.005 || w.recoil - liveRecoil > 0.005))
+        out.push_back({"bfvr.sync", "recoil", Multiplier(w.recoil)});
+    return out;
+}
+
+// The page's rules: "soldier health 150%  ·  recoil x0.5", what the server says (-1: not known, left out).
+inline std::string RulesLine(int health, double recoil) {
+    std::string line;
+    if (health >= 0)
+        line = "soldier health " + std::to_string(health) + "%";
+    if (recoil >= 0)
+        line += (line.empty() ? "" : "  \xc2\xb7  ") + std::string("recoil x") + Multiplier(recoil);
+    return line;
 }
 
 // The live server's game password against Startup.txt's (vu-server.ps1 status): never shown, only whether they agree.

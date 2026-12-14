@@ -11,6 +11,7 @@
 #include <windows.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -1057,6 +1058,22 @@ bool On() {
     return g_values.on;
 }
 
+namespace {
+std::atomic<float> g_serverScale{1.0f};
+}
+
+void SetServerScale(float scale) {
+    if (!std::isfinite(scale) || scale < 0.0f || scale > 3.0f)
+        return;
+    const float was = g_serverScale.exchange(scale);
+    if (std::fabs(was - scale) > 0.004f)
+        Log("Recoil: the server's multiplier x%.2f (was x%.2f): every gun's kick and drift scaled by it", scale, was);
+}
+
+float ServerScale() {
+    return g_serverScale.load();
+}
+
 void Clear() {
     if (g_lastActive)
         LogCleared("a new life, or free hands switched");
@@ -1285,7 +1302,7 @@ const recoil::Output& Step(const In& in) {
     tune.buzz = g_values.buzz ? g_values.buzzScale : 0.0f;
     tune.oneRise = g_values.oneRise, tune.oneBack = g_values.oneBack, tune.pistolOne = g_values.pistolOne;
     tune.eyePivot = g_values.eye, tune.mirror = g_values.mirror, tune.sideSign = g_values.sideSign, tune.liftMost = g_values.lift;
-    tune.gun = GunScaleOf(h.row);
+    tune.gun = GunScaleOf(h.row) * g_serverScale.load(std::memory_order_relaxed);  // (the server's multiplier on top of recoil.txt's gun line)
     tune.buzzHz = g_values.buzzHz;
     tune.release = g_values.release;
     tune.oneHandSpread = g_values.oneHandSpread;

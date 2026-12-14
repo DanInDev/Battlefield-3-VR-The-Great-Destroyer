@@ -53,6 +53,9 @@ struct Wire {
     // clear when there are none), the turns' eight before them (identity with flag 4 clear), so each number keeps its place.
     float aimPitch = 0;
     bool hasAim = false;
+    // The gun in neither hand (the owner, headset 2026-12-14): let go of onto the sling, lying, or flying into a hand. The others hang the
+    // drawn gun on the soldier's sling instead of carrying it with the right hand (skeleton.lua slingGun). A flag only: nothing more is sent.
+    bool gunAway = false;
 };
 
 // A pull as sent: 0..1, two decimals (a finger can't show finer), NaN as 0.
@@ -155,11 +158,11 @@ constexpr V kLeftRest = {0.22f, -0.55f, 0.05f}, kRightRest = {-0.22f, -0.55f, 0.
 // The line (flags: bit 0 left tracked, bit 1 right tracked, bit 2 the wrists' turns follow: two quaternions x y z w, the left grip's and
 // the gun's cant, issue #18; bit 3 the fingers follow, after the turns when both: left grip, left trigger, right grip, right trigger, 0..1,
 // issue #21; bit 4 the left hand holds the gun; bit 5 the aim's pitch follows, last, the turns' and fingers' places always written before it
-// (identity and zeros when their bits are clear). Returns the length written, 0 if it doesn't fit.
+// (identity and zeros when their bits are clear); bit 6 the gun in neither hand (on the sling). Returns the length written, 0 if it doesn't fit.
 inline int Format(char* out, size_t size, unsigned seq, unsigned long long ms, const Wire& w) {
     const V l = w.hasLeft ? w.left : kLeftRest, r = w.hasRight ? w.right : kRightRest;
     const int flags = (w.hasLeft ? 1 : 0) | (w.hasRight ? 2 : 0) | (w.hasTurns ? 4 : 0) | (w.hasFingers ? 8 : 0) | (w.leftOnGun ? 16 : 0) |
-                      (w.hasAim ? 32 : 0);
+                      (w.hasAim ? 32 : 0) | (w.gunAway ? 64 : 0);
     int n = std::snprintf(out, size, "%u %llu %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %d", seq, ms, w.head.x, w.head.y, w.head.z,
                           w.yaw, w.pitch, w.roll, l.x, l.y, l.z, r.x, r.y, r.z, flags);
     if (n > 0 && (w.hasTurns || w.hasAim) && static_cast<size_t>(n) < size) {

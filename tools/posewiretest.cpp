@@ -1,5 +1,6 @@
 // src/posewire.h: the pose line the server mod reads (bf3-vr bfvr-sync). The exit code is the number of failed checks.
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -178,6 +179,25 @@ int main() {
     posewire::Format(line11, sizeof(line11), 1, 2, fingersOnly);
     words(line11, w11);
     Check("line: the left hand on the gun is flag 16 (26), nothing more sent", w11.size() == 19 && w11[14] == "26");
+    // the gun in neither hand (flag 64, the others hang it on the sling): a flag only, nothing more sent, the numbers in their places
+    fingersOnly.gunAway = true;
+    char line11b[256];
+    std::vector<std::string> w11b;
+    posewire::Format(line11b, sizeof(line11b), 1, 2, fingersOnly);
+    words(line11b, w11b);
+    Check("line: the gun in neither hand is flag 64 (90), nothing more sent", w11b.size() == 19 && w11b[14] == "90" && w11b[17] == "0.50");
+    posewire::Wire awayOnly = one;
+    awayOnly.gunAway = true;
+    char line11c[256];
+    std::vector<std::string> w11c;
+    posewire::Format(line11c, sizeof(line11c), 1, 2, awayOnly);
+    words(line11c, w11c);
+    std::vector<std::string> wOne;
+    char lineOne[256];
+    posewire::Format(lineOne, sizeof(lineOne), 1, 2, one);
+    words(lineOne, wOne);
+    Check("line: alone, the 15 numbers as without it but the flags (+64)", w11c.size() == 15 && wOne.size() == 15 &&
+          std::stoi(w11c[14]) == std::stoi(wOne[14]) + 64 && std::equal(w11c.begin(), w11c.begin() + 14, wOne.begin()));
 
 
     // 8c the aim's pitch (flag 32): after the turns' eight places and the fingers' four (identity and zeros with flags 4 and 8 clear),
