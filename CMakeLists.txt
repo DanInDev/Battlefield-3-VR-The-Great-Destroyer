@@ -811,6 +811,10 @@ target_link_libraries(hudgrabtest PRIVATE d3d11 d3dcompiler)
 # The pose line for the server mod (src/posewire.h): the body frame along the gun, the hands from the eyes, the head's turn.
 add_executable(posewiretest tools/posewiretest.cpp)
 
+# Pose recordings (src/poserec.h; #66, #25): the last minute of pose lines the bridge keeps, the file GET /record/save writes, read back
+# (broken files refused), and GET /replay/start's timing: each pose at its own time, looping one median gap after the last.
+add_executable(poserectest tools/poserectest.cpp)
+
 # The soldier's slots as the client Lua tells them (src/gunslots.h, issue #30: GET /gun/slots/<current>/<names>): the bench's US Assault, "none",
 # fewer names, a name too long cut, broken lines refused, the request line's end.
 add_executable(gunslotstest tools/gunslotstest.cpp)

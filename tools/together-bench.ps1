@@ -14,6 +14,8 @@
 #   tools\together-bench.ps1 lines                weapon.txt and depth3d.txt as they are
 #   tools\together-bench.ps1 shot <file.png>      the game window as it is (with "set 'streamview 0'": both eyes side by side)
 #   tools\together-bench.ps1 burst <n> [every]    n frames in a row, one every 'every' frames, as eye_burst_<i>.bmp beside the DLL
+#   tools\together-bench.ps1 poses save|play|stop the headset's last minute of poses saved beside the DLL (poserec.txt), played back as
+#                                                 this player's pose (the headset's motion on the bench), or stopped (#66, #25)
 #   tools\together-bench.ps1 stand [on|off]       VR_Stand ahead of you mirroring your pose; with nobody in the headset a made-up one
 #                                                 ('fake reach', the server mod's)
 #   tools\together-bench.ps1 rcon <words>         the server's RCON (bfvr.sync ..., admin....)
@@ -25,7 +27,7 @@
 # takes the focus whenever it's run. Screenshots and eye pictures stay out of the repository (beside the DLL, or a path outside the checkout).
 
 param(
-	[Parameter(Position = 0)][ValidateSet('install', 'start', 'pick', 'deploy', 'click', 'wheel', 'key', 'set', 'depth', 'lines', 'shot', 'burst', 'stand', 'rcon', 'log', 'status', 'stop')]
+	[Parameter(Position = 0)][ValidateSet('install', 'start', 'pick', 'deploy', 'click', 'wheel', 'key', 'set', 'depth', 'lines', 'shot', 'burst', 'poses', 'stand', 'rcon', 'log', 'status', 'stop')]
 	[string]$Action = 'status',
 	[Parameter(Position = 1, ValueFromRemainingArguments = $true)] [string[]]$Rest = @(),
 	[string]$Install = (Join-Path $env:LOCALAPPDATA 'bf3vr-together')
@@ -269,6 +271,15 @@ switch ($Action) {
 		Start-Sleep 1
 		Set-Lines 'weapon.txt' @('-burstnow') | Out-Null
 		Get-ChildItem $Install -Filter 'eye_burst_*.bmp' | Sort-Object { [int]($_.BaseName -replace '\D', '') } | ForEach-Object { $_.FullName }
+	}
+	'poses' {
+		# The pose bridge's recording (src/poserec.h; #66, #25): save the last minute of the headset's poses beside the DLL, play poserec.txt
+		# back as this player's pose (the fake pose turned off, so the client Lua asks the bridge again), or stop.
+		$what = if ($Rest) { $Rest[0] } else { 'save' }
+		$path = @{ save = 'record/save'; play = 'replay/start'; stop = 'replay/stop' }[$what]
+		if (-not $path) { throw "poses save | play | stop, not '$what'" }
+		if ($what -eq 'play') { $null = Invoke-Rcon bfvr.sync fake off }
+		"$((Invoke-WebRequest -UseBasicParsing "http://127.0.0.1:47290/$path" -TimeoutSec 5).Content)"
 	}
 	'stand' {
 		$name = Get-Human

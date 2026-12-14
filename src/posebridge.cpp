@@ -17,12 +17,69 @@
 #include "input.h"
 #include "log.h"
 #include "objmarks.h"
+#include "poserec.h"
+
+#include <fstream>
+#include <iterator>
+#include <vector>
 
 namespace {
 
 std::mutex g_lock;
 std::string g_line;
 ULONGLONG g_at = 0;
+// The last minute of published lines (poserec.h), and a recording being played back instead of the headset's (under g_lock).
+poserec::Ring g_ring;
+std::vector<poserec::Line> g_replay;
+unsigned long long g_replayLoop = 0;
+ULONGLONG g_replayFrom = 0;
+
+// A file beside this DLL (the live files' folder).
+std::wstring Beside(const wchar_t* name) {
+    HMODULE self = nullptr;
+    wchar_t path[MAX_PATH]{};
+    if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                            reinterpret_cast<LPCWSTR>(&Beside), &self) ||
+        !GetModuleFileNameW(self, path, MAX_PATH))
+        return name;
+    std::wstring dir(path);
+    const size_t slash = dir.find_last_of(L"\\/");
+    return (slash == std::wstring::npos ? std::wstring() : dir.substr(0, slash + 1)) + name;
+}
+
+// GET /record/save, /replay/start, /replay/stop (issue #66, #25): the body says what was done. Under g_lock.
+std::string Recording(const char* request) {
+    char said[200];
+    if (std::strncmp(request, "GET /record/save", 16) == 0) {
+        if (g_ring.Size() == 0)
+            return "nothing to save: no pose published in the last minute (no headset session)";
+        const std::string text = g_ring.Dump();
+        std::ofstream file(Beside(L"poserec.txt"), std::ios::binary | std::ios::trunc);
+        if (!file || !file.write(text.data(), static_cast<std::streamsize>(text.size())))
+            return "poserec.txt couldn't be written";
+        std::snprintf(said, sizeof(said), "saved %zu poses over %.1f s into poserec.txt", g_ring.Size(), g_ring.SpanMs() / 1000.0);
+    } else if (std::strncmp(request, "GET /replay/start", 17) == 0) {
+        std::ifstream file(Beside(L"poserec.txt"), std::ios::binary);
+        const std::string text((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+        std::vector<poserec::Line> lines;
+        std::string why;
+        if (!file.is_open())
+            return "no poserec.txt beside the DLL";
+        if (!poserec::Read(text, lines, &why))
+            return "poserec.txt not played: " + why;
+        g_replay = std::move(lines);
+        g_replayLoop = poserec::LoopMs(g_replay);
+        g_replayFrom = GetTickCount64();
+        std::snprintf(said, sizeof(said), "playing poserec.txt: %zu poses, a %.1f s loop, served as this player's pose", g_replay.size(),
+                      g_replayLoop / 1000.0);
+    } else {
+        const bool was = !g_replay.empty();
+        g_replay.clear();
+        std::snprintf(said, sizeof(said), was ? "replay stopped: the headset's pose again" : "no replay running");
+    }
+    Log("Pose bridge: %s", said);
+    return said;
+}
 std::atomic<unsigned> g_served{0};
 std::atomic<bool> g_started{false};
 std::atomic<bool> g_roundOver{false};
@@ -186,14 +243,19 @@ void Answer(SOCKET client) {
     } else if (std::strncmp(request, "GET /pose", 9) == 0) {
         g_polledAt.store(GetTickCount64());
         std::lock_guard<std::mutex> hold(g_lock);
-        if (!g_line.empty() && GetTickCount64() - g_at < 500) {
+        const bool replaying = !g_replay.empty();
+        if (replaying || (!g_line.empty() && GetTickCount64() - g_at < 500)) {
             char counts[48];
             std::snprintf(counts, sizeof(counts), "\nammo %u %u %u", g_magOuts.load(), g_magIns.load(), g_reloads.load());
-            body = g_line + counts;
+            body = (replaying ? g_replay[poserec::At(g_replay, GetTickCount64() - g_replayFrom, g_replayLoop)].text : g_line) + counts;
             status = 200;
         } else {
             status = 503;
         }
+    } else if (std::strncmp(request, "GET /record/save", 16) == 0 || std::strncmp(request, "GET /replay/", 12) == 0) {
+        std::lock_guard<std::mutex> hold(g_lock);
+        body = Recording(request);
+        status = 200;
     }
     char head[160];
     const int headLength = std::snprintf(head, sizeof(head),
@@ -249,6 +311,7 @@ void Publish(const char* line, int length) {
     std::lock_guard<std::mutex> hold(g_lock);
     g_line.assign(line, static_cast<size_t>(length));
     g_at = GetTickCount64();
+    g_ring.Push(g_at, g_line);
 }
 
 unsigned Served() { return g_served.load(); }
