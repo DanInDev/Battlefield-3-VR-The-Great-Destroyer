@@ -26,6 +26,10 @@
 #include <cstdint>
 #include <string>
 
+namespace bodyfit {
+struct Result;
+}
+
 struct ID3D11Device;
 struct ID3D11DeviceContext;
 namespace loose {
@@ -40,7 +44,7 @@ struct Row {
     bool palms = false; float rightPalm[3] = {}, leftPalm[3] = {};
     bool sightsLearned = false; float up = 0.0f, sights[3] = {}, muzzle[3] = {}, port[3] = {};
     const loose::Spec* body = nullptr; float hullMin[3] = {}, hullMax[3] = {};
-    bool ready = false;  // the frame, the depth pass, the body and the palms known: the hands hold it
+    bool ready = false;  // the frame, the depth pass and the body known: the hands hold it (its palms the game's, learned once it's held, if not yet)
     // Its mesh's key with its body's count and start: its vertex buffer's vertices (ByteWidth / stride) and the FNV-1a of its first 4 KB of indices.
     uint32_t vertices = 0, indexHash = 0;
 };
@@ -64,6 +68,9 @@ void OnFrame(ID3D11Device* device, ID3D11DeviceContext* immediate);
 bool ColourDraw(ID3D11DeviceContext* ctx);
 const Row* Find(uint32_t count, uint32_t start);  // by its colour or depth draw, ready or not; none while it's switched off
 const Row* ByBody(uint32_t bodyIndices);           // none while it's switched off
+// Every row published now, ready or not (count of them; none while it's switched off). The pointer changes whenever the rows do, and what it points to
+// is never freed or changed: a caller may key a cache of its own on it (skin.cpp's learned held kinds).
+const Row* Rows(int& count);
 void NotePalms(uint32_t bodyIndices, const float* right, const float* left);
 void SetSightLearning(bool on);
 void NoteSights(uint32_t bodyIndices, const float* eyeOnFrame, const float* forwardOnFrame);
@@ -84,6 +91,7 @@ constexpr int kWindow = 30, kWindowSeen = 27;  // frames watched, and in how man
 constexpr int kMostBones = 64;                 // a palette's bones read: the frame bone and the depth pass's below this
 constexpr int kMostHull = 22;                  // hull points (loose's)
 constexpr float kGunLeast = 0.30f;             // m: the kept mesh's length along z at least this (grenades and the knife are 0.1-0.25)
+constexpr float kSidearmLeast = 0.15f;         // m: the same with the sidearm's slot in the hands (SetSidearm): the pistols are 0.19-0.30 (the bench, #36)
 
 // skin.cpp's feed (LearnDraw): whether a first-person draw with the player's own palette is handed over, by what fpbatchlog would tag it (kind: 0 none,
 // 'G' or 'W' a gun the mod knows, any other the arms, the M416's parts, the launcher). Never a known gun's draws or anything tagged; nothing while a known
@@ -160,8 +168,16 @@ struct Fitted {
 // does (so its body is the one gunbodyfit fits), fits its body and checks it's gun-sized, and that under a narrow bottom it touches upright on its
 // keel alone (tools/bodytest.cpp b6's rule: it never stands). Reads nothing outside the buffers it's given.
 bool FitCapture(const Capture& c, Fitted& out);
-// A kept mesh's box a gun's: at least kGunLeast long along z, and longer along z than across or up.
-bool GunSized(const float* keptMin, const float* keptMax);
+// A kept mesh's box a gun's: at least kGunLeast long along z (kSidearmLeast for a sidearm), and longer along z than across or up.
+bool GunSized(const float* keptMin, const float* keptMax, bool sidearm = false);
+// skin.cpp, each first-person draw it hands over: whether the slot in the hands is the sidearm's (the client Lua's), so a pistol isn't too short.
+void SetSidearm(bool sidearm);
+// A fitted body that would stand upright on the corners under its narrow bottom (a magazine wider than its receiver): those corners, the hull's points
+// within kBottomBand of its lowest, put on the keel's line (x = keelX), as bodyfit puts what's no wider than the core. Whether it tips over now (#36:
+// the SVD and the PP-2000 were refused for it on the bench, 2026-12-14).
+constexpr float kBottomBand = 0.02f;
+bool OntoKeel(bodyfit::Result& body);
+bool TipsOverForTest(const bodyfit::Result& body);  // learntest: TipsOver itself
 
 // A learned gun as a line of heldguns.txt (its row and its body's numbers; the row's body pointer isn't kept), and a mesh refused for good.
 struct Saved {

@@ -8067,6 +8067,12 @@ void Update(const XrPosef& head) {
         std::memcpy(in.bodyMin, gunbody::kM416HullMin, sizeof(in.bodyMin));
         std::memcpy(in.bodyMax, gunbody::kM416HullMax, sizeof(in.bodyMax));
         in.bodySound = gunbodies::kMetal;
+    } else if (in.held && !held.shape && held.learnedBody) {
+        // A gun the learner learned (#36): its body and box from its row; no attachments' points of its own yet.
+        in.body = held.learnedBody;
+        std::memcpy(in.bodyMin, held.learnedMin, sizeof(in.bodyMin));
+        std::memcpy(in.bodyMax, held.learnedMax, sizeof(in.bodyMax));
+        in.bodySound = gunbodies::kMetal;
     } else if (const gunbodies::Body* b = in.launcher ? gunbodies::For(g_smawCaseOnNow ? "smaw" : "smaw_bare") : in.held ? gunbodies::For(held.shape) : nullptr;
                b && b->spec) {
         in.body = b->spec;
