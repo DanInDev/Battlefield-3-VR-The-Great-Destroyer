@@ -47,6 +47,28 @@ function S.parentOf(bone)
 	return parents[bone]
 end
 
+-- 'id:name<parent' for every bone below `bone` (the fingers' chains, issue #21: found by name, not guessed).
+function S.below(bone)
+	if not loadHierarchy() then
+		return S.error or '?'
+	end
+	local out = {}
+	for id, p in pairs(parents) do
+		local b = p
+		while b ~= nil and b >= 0 and b ~= bone do
+			b = parents[b]
+		end
+		if b == bone then
+			table.insert(out, id)
+		end
+	end
+	table.sort(out)
+	for i, id in ipairs(out) do
+		out[i] = string.format('%d:%s<%d', id, names[id] or '?', parents[id])
+	end
+	return table.concat(out, ' ')
+end
+
 -- Profile (bfvr.sync report 'perf:'): engine reads and writes and the seconds in them, summed until the report takes them.
 S.clockKind = (os ~= nil and os.clock ~= nil) and 'os.clock' or 'ms'
 local clock = (os ~= nil and os.clock ~= nil) and os.clock or function()
@@ -678,6 +700,148 @@ local function turnInWorld(m, x, y, z, w)
 	return Q.normalize(Q.mul(Q.mul(g, local_), Q.conj(g)))
 end
 
+-- The fingers (issue #21): the bending joints of each finger, from VeniceAntSke01 as `set bones on` listed it (2026-12-14): <Finger>0 is the
+-- palm's bone, 1-3 bend, 4 is the tip; the thumb's 1 sits in the palm, 2-3 bend.
+S.fingers = {
+	left = { index = { 31, 32, 33 }, middle = { 16, 17, 18 }, ring = { 21, 22, 23 }, pinky = { 26, 27, 28 }, thumb = { 36, 37 } },
+	right = { index = { 143, 144, 145 }, middle = { 128, 129, 130 }, ring = { 133, 134, 135 }, pinky = { 138, 139, 140 }, thumb = { 148, 149 } },
+}
+-- Each finger bone bends about this axis of its own, closing for a positive angle. Measured on the bench (2026-12-14, `set bones on`'s
+-- 'finger axes' lines): every finger bone lies along its x, and the animation's grip bends the middle and outer joints +33..+89 degrees
+-- about +z on both hands. ('set fingeraxis' overrides it.)
+S.fingerAxis = { 0, 0, 1 }
+-- The joints' bends (degrees about that axis; proximal, middle, outer), set outright rather than added, because the animation's grip
+-- already bends them up to ~90 and more on top folds a finger into the palm. 'anim': the animation's own bend at that joint.
+local kOpenHand = { 5, 5, 5 }
+local kFist = { 80, 95, 65 }
+local kThumbOpen, kThumbClosed = { 5, 5 }, { 35, 50 } -- the thumb's two bending joints (Thumb2, 3: along x, bending about +z as the fingers)
+local kFingerOff = { 8, 10, 5 }           -- the trigger finger laid straight along the receiver, off the trigger
+local kFingerOn = { 'anim+8', 'anim', 'anim' } -- on it and pressed through: the animation's finger on the trigger, the knuckle 8 more
+
+-- The bend of a joint's turn about the axis (the twist of a swing-twist split, swing first), in (-pi, pi].
+local function bendOf(r, ax)
+	local a = 2 * math.atan(r.x * ax[1] + r.y * ax[2] + r.z * ax[3], r.w)
+	if a > math.pi then
+		a = a - 2 * math.pi
+	elseif a <= -math.pi then
+		a = a + 2 * math.pi
+	end
+	return a
+end
+
+-- A target as above: a number, 'anim' or 'anim+N', in radians against the joint's own animated bend.
+local function targetOf(spec, animatedBend)
+	if type(spec) == 'number' then
+		return math.rad(spec)
+	end
+	local more = tonumber(string.match(spec, '^anim([+-]%d+)$') or '0')
+	return animatedBend + math.rad(more)
+end
+
+-- Each joint of `bones` bent to between `from` (k 0) and `to` (k 1), its swing (the spread, the animation's) kept.
+local function curl(soldier, ragdoll, bones, from, to, k)
+	local ax = S.fingerAxis
+	k = math.max(0, math.min(1, k or 0))
+	for i, bone in ipairs(bones) do
+		local base = animated(soldier, ragdoll, bone)
+		if base ~= nil then
+			local now = bendOf(base.r, ax)
+			local a, b = targetOf(from[i] or from[#from], now), targetOf(to[i] or to[#to], now)
+			local want = a + (b - a) * k
+			write(soldier, ragdoll, bone, Q.mul(base.r, Q.axisAngle(ax[1], ax[2], ax[3], want - now)), base.t, base.s)
+		end
+	end
+end
+
+-- Which axis closes a finger (issue #21), measured rather than guessed: forward kinematics of a finger's chain from its palm bone (<F>0)
+-- as the animation has it, then each axis's small curl of the bending joints. The axis along the bone hardly moves the tip; the closing one
+-- moves it the way the finger already curls (the animation's grip), the spreading one across. Per axis: the tip's move in cm for 0.3 rad
+-- and its cosine against the existing curl. `bones` = { palm, 1, 2, 3, tip }.
+function S.fingerProbe(soldier, bones)
+	local ragdoll = soldier.ragdollComponent
+	if ragdoll == nil then
+		return 'no ragdoll'
+	end
+	use(soldier)
+	local locals = {}
+	for i = 2, #bones do
+		local b = animated(soldier, ragdoll, bones[i])
+		if b == nil then
+			return 'no pose for bone ' .. bones[i]
+		end
+		locals[i] = b
+	end
+	local function tip(axis, angle)
+		local p, R = Q.v(0, 0, 0), Q.identity()
+		local at = {}
+		for i = 2, #bones do
+			p = Q.add(p, Q.rotate(R, locals[i].t))
+			at[i] = p
+			local r = locals[i].r
+			if axis ~= nil and i < #bones then
+				r = Q.mul(r, Q.axisAngle(axis[1], axis[2], axis[3], angle))
+			end
+			R = Q.mul(R, r)
+		end
+		return p, at
+	end
+	local t0, at = tip(nil, 0)
+	local seg = Q.sub(at[3], at[2])
+	local sl = math.sqrt(Q.dot(seg, seg))
+	local rel = Q.sub(t0, at[3])
+	local along = Q.dot(rel, seg) / (sl * sl)
+	local curlDir = Q.sub(rel, Q.scale(seg, along))
+	local cl = math.sqrt(Q.dot(curlDir, curlDir))
+	local out = { string.format('curl %.1fcm', cl * 100) }
+	-- each joint's own animated turn (a curled finger's is mostly its bend: the axis with its sign) and the next bone's offset (the length axis)
+	for i = 2, #bones do
+		local r, t = locals[i].r, locals[i].t
+		local s = math.sqrt(r.x * r.x + r.y * r.y + r.z * r.z)
+		local ang = 2 * math.atan(s, r.w) * (r.w < 0 and -1 or 1)
+		table.insert(out, string.format('[%d t %.3f,%.3f,%.3f turn %.0fdeg about %.2f,%.2f,%.2f]', bones[i], t.x, t.y, t.z, math.deg(ang),
+			s > 1e-6 and r.x / s or 0, s > 1e-6 and r.y / s or 0, s > 1e-6 and r.z / s or 0))
+	end
+	for _, a in ipairs({ { 'x', { 1, 0, 0 } }, { 'y', { 0, 1, 0 } }, { 'z', { 0, 0, 1 } } }) do
+		local t1 = tip(a[2], 0.3)
+		local d = Q.sub(t1, t0)
+		local dl = math.sqrt(Q.dot(d, d))
+		local cos = (dl > 1e-6 and cl > 1e-6) and Q.dot(d, curlDir) / (dl * cl) or 0
+		table.insert(out, string.format('%s+ %.1fcm cos %.2f', a[1], dl * 100, cos))
+	end
+	return table.concat(out, ', ')
+end
+
+-- The bends (degrees about S.fingerAxis) the engine holds now at these joints, read raw: what the others see (issue #21's check).
+function S.bendsNow(soldier, bones)
+	local ragdoll = soldier.ragdollComponent
+	if ragdoll == nil then
+		return 'no ragdoll'
+	end
+	local out = {}
+	for _, bone in ipairs(bones) do
+		local qt = ragdoll:GetLocalTransform(bone)
+		table.insert(out, qt == nil and '-' or string.format('%.0f', math.deg(bendOf(qt.rotation, S.fingerAxis))))
+	end
+	return table.concat(out, '/')
+end
+
+-- The fingers by the pulls { left grip, left trigger, right grip, right trigger }: the right's trigger finger follows its trigger (the
+-- others stay on the pistol grip as animated); the left on the gun stays as animated; a free left hand closes with its grip, its index
+-- with its trigger. Returns what was done.
+local function fingers(soldier, ragdoll, pulls, leftOnGun)
+	local f = S.fingers
+	curl(soldier, ragdoll, f.right.index, kFingerOff, kFingerOn, pulls[4])
+	if leftOnGun then
+		return 'trigger'
+	end
+	for _, name in ipairs({ 'middle', 'ring', 'pinky' }) do
+		curl(soldier, ragdoll, f.left[name], kOpenHand, kFist, pulls[1])
+	end
+	curl(soldier, ragdoll, f.left.index, kOpenHand, kFist, pulls[2])
+	curl(soldier, ragdoll, f.left.thumb, kThumbOpen, kThumbClosed, pulls[1])
+	return 'trigger+left'
+end
+
 -- Puts a VR pose on the soldier: { yaw, pitch, roll (relative to the aim), left = vec, right = vec (relative to the eye) }.
 -- parts: { head = bool, left = bool, right = bool }. Returns a short word on what was done.
 function S.apply(soldier, pose, parts)
@@ -741,6 +905,10 @@ function S.apply(soldier, pose, parts)
 			S.check.left = S.check.left or {}
 			S.check.left.target = target
 		end
+	end
+	if parts.fingers ~= false and pose.fingers ~= nil and (parts.right or parts.left) then
+		local leftOnGun = math.floor((pose.flags or 0) / 16) % 2 == 1
+		table.insert(done, 'fingers:' .. fingers(soldier, ragdoll, pose.fingers, leftOnGun))
 	end
 	if parts.head and pose.yaw ~= nil and S.fast then
 		-- yaw about up, then pitch about left, then roll about forward, on the animated head (no tables made: issue #5)

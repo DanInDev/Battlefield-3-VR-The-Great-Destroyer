@@ -15,7 +15,7 @@ local Objectives = require('objectives')
 
 local config = { url = 'http://127.0.0.1:47290/pose', send = true, apply = true, head = true, left = true, right = true, lean = true, stress = false, full = 30,
 	preview = true, fake = nil, wrists = true,
-	rate = 30, stale = 1000, passes = '5' }
+	rate = 30, stale = 1000, passes = '5', bones = false, fingers = true }
 local bridge = { inFlight = false, nextTry = 0, ok = 0, failed = 0, pose = nil, at = 0, lastText = '-' }
 local relay = { since = 0, sent = 0, received = 0 }
 local others = {} -- [name] = { target = pose, shown = pose, at = ms }
@@ -71,8 +71,15 @@ local function parse(text)
 	local pose = { head = Q.v(n[3], n[4], n[5]), yaw = n[6], pitch = n[7], roll = n[8], left = Q.v(n[9], n[10], n[11]),
 		right = Q.v(n[12], n[13], n[14]), flags = n[15] or 0 }
 	-- (flag 4: the wrists' turns follow, in the right aim's frame: the left grip's away from its usual seat, the gun's cant; issue #18)
-	if #n >= 23 and math.floor((n[15] or 0) / 4) % 2 == 1 then
+	local flags = n[15] or 0
+	local after = 16
+	if #n >= 23 and math.floor(flags / 4) % 2 == 1 then
 		pose.turns = { n[16], n[17], n[18], n[19], n[20], n[21], n[22], n[23] }
+		after = 24
+	end
+	-- (flag 8: the fingers follow, issue #21: left grip, left trigger, right grip, right trigger; flag 16: the left hand on the gun)
+	if math.floor(flags / 8) % 2 == 1 and #n >= after + 3 then
+		pose.fingers = { n[after], n[after + 1], n[after + 2], n[after + 3] }
 	end
 	return pose
 end
@@ -116,6 +123,25 @@ local function fakePose(now)
 		local r = still.reach
 		return { head = Q.v(0, 0, 0), yaw = 0, pitch = 0, roll = 0, left = r[4], right = r[5], flags = 7, turns = turned[config.fake] }
 	end
+	-- the fingers (issue #21): { left grip, left trigger, right grip, right trigger }, the left hand free (out to the side) or on the gun
+	local fingered = {
+		fist = { 1, 1, 1, 0, false },     -- the free left hand a fist, the right finger off the trigger
+		open = { 0, 0, 1, 0, false },     -- the free left hand open
+		trigger = { 0, 0, 1, 1, true },   -- both on the gun, the trigger pulled
+		ready = { 0, 0, 1, 0, true },     -- both on the gun, the finger off the trigger
+		flex = nil,                       -- the free left hand opening and closing, the trigger pulled and let go (2 s)
+	}
+	if config.fake == 'flex' then
+		local c = 0.5 + 0.5 * math.sin(2 * math.pi * t / 2)
+		local s = still.side
+		return { head = Q.v(0, 0, 0), yaw = 0, pitch = 0, roll = 0, left = s[4], right = s[5], flags = 8 + 3, fingers = { c, c, 1, c } }
+	end
+	local fg = fingered[config.fake]
+	if fg ~= nil then
+		local s = fg[5] and still.reach or still.side
+		return { head = Q.v(0, 0, 0), yaw = 0, pitch = 0, roll = 0, left = s[4], right = s[5], flags = 8 + 3 + (fg[5] and 16 or 0),
+			fingers = { fg[1], fg[2], fg[3], fg[4] } }
+	end
 	local s = still[config.fake]
 	if s ~= nil then
 		return { head = s[6] or Q.v(0, 0, 0), yaw = s[1], pitch = s[2], roll = s[3], left = s[4], right = s[5], flags = 0 }
@@ -152,7 +178,12 @@ Events:Subscribe('Client:PostFrameUpdate', function(deltaTime)
 		return
 	end
 	local t = (config.wrists and p.turns) or nil
-	if t ~= nil then
+	local f = (config.fingers and p.fingers) or nil
+	if f ~= nil then
+		t = t or { 0, 0, 0, 1, 0, 0, 0, 1 } -- (the fingers ride after the turns)
+		NetEvents:SendUnreliableOrdered('bfvr:sync:pose', p.head.x, p.head.y, p.head.z, p.yaw, p.pitch, p.roll, p.left.x, p.left.y, p.left.z,
+			p.right.x, p.right.y, p.right.z, p.flags or 0, t[1], t[2], t[3], t[4], t[5], t[6], t[7], t[8], f[1], f[2], f[3], f[4])
+	elseif t ~= nil then
 		NetEvents:SendUnreliableOrdered('bfvr:sync:pose', p.head.x, p.head.y, p.head.z, p.yaw, p.pitch, p.roll, p.left.x, p.left.y, p.left.z,
 			p.right.x, p.right.y, p.right.z, p.flags or 0, t[1], t[2], t[3], t[4], t[5], t[6], t[7], t[8])
 	else
@@ -162,10 +193,14 @@ Events:Subscribe('Client:PostFrameUpdate', function(deltaTime)
 	relay.sent = relay.sent + 1
 end)
 
-NetEvents:Subscribe('bfvr:sync:from', function(name, hx, hy, hz, yaw, pitch, roll, lx, ly, lz, rx, ry, rz, flags, a1, a2, a3, a4, b1, b2, b3, b4)
+NetEvents:Subscribe('bfvr:sync:from', function(name, hx, hy, hz, yaw, pitch, roll, lx, ly, lz, rx, ry, rz, flags, a1, a2, a3, a4, b1, b2, b3, b4,
+	f1, f2, f3, f4)
 	local pose = { head = Q.v(hx, hy, hz), yaw = yaw, pitch = pitch, roll = roll, left = Q.v(lx, ly, lz), right = Q.v(rx, ry, rz), flags = flags }
 	if b4 ~= nil then
 		pose.turns = { a1, a2, a3, a4, b1, b2, b3, b4 }
+	end
+	if f4 ~= nil then
+		pose.fingers = { f1, f2, f3, f4 }
 	end
 	local entry = others[name]
 	if entry == nil then
@@ -335,6 +370,16 @@ Events:Subscribe('UpdateManager:Update', function(deltaTime, pass)
 					for _, part in ipairs(partNames) do
 						local a, b = s[part], t[part]
 						a.x, a.y, a.z = lerp(a.x, b.x, k), lerp(a.y, b.y, k), lerp(a.z, b.z, k)
+					end
+					-- the fingers (issue #21): each pull eased toward the newest, as the hands are; the flags (the left on the gun) as sent
+					s.flags = t.flags
+					if t.fingers == nil then
+						s.fingers = nil
+					else
+						s.fingers = s.fingers or { t.fingers[1], t.fingers[2], t.fingers[3], t.fingers[4] }
+						for i = 1, 4 do
+							s.fingers[i] = lerp(s.fingers[i], t.fingers[i], k)
+						end
 					end
 					-- the wrists' turns (issue #18): each pair blended toward the newest in one hemisphere and made unit again
 					if t.turns == nil then
@@ -532,7 +577,7 @@ Events:Subscribe('Level:Destroy', function()
 end)
 
 -- The server mod's version for the VR mod (docs/MULTIPLAYER.md: the same build on every side): told every 30 s, the DLL logs a change.
-local MOD_VERSION = '0.2.3' -- in step with mod.json and the server part's
+local MOD_VERSION = '0.2.4' -- in step with mod.json and the server part's
 local versionDue = 0
 
 Events:Subscribe('Engine:Update', function(deltaTime)
@@ -623,6 +668,13 @@ NetEvents:Subscribe('bfvr:sync:config', function(key, value)
 	elseif key == 'check' then
 		S.checking = (value == 'on')
 		S.check = {}
+	elseif key == 'fingeraxis' then
+		-- (issue #21: which of a finger bone's own axes closes it, 'x+' .. 'z-', found on the bench by eye)
+		local axis, sign = string.match(value or '', '^([xyz])([+-])$')
+		if axis ~= nil then
+			local s = sign == '-' and -1 or 1
+			S.fingerAxis = { axis == 'x' and s or 0, axis == 'y' and s or 0, axis == 'z' and s or 0 }
+		end
 	elseif key == 'scan' then
 		scanWanted = (value == 'on')
 	elseif key == 'magazine' then
@@ -671,6 +723,20 @@ Events:Subscribe('Engine:Update', function(deltaTime)
 		table.insert(lines, string.format('check: the hands off their targets (median/90th percentile) right=%s left=%s', S.checkSummary('right'),
 			S.checkSummary('left')))
 		table.insert(lines, 'jitter: ' .. S.jitterSummary() .. '; passes ' .. tostring(config.passes) .. ', hand ours/seen by pass ' .. probeSummary())
+	end
+	if config.bones == true then
+		table.insert(lines, 'bones under the left hand: ' .. S.below(S.ids.lefthand) .. ' | under the right hand: ' .. S.below(S.ids.righthand))
+		local st = PlayerManager:GetPlayerByName('VR_Stand')
+		if st ~= nil and st.soldier ~= nil then
+			for _, f in ipairs({ { 'right index', { 142, 143, 144, 145, 146 } }, { 'right middle', { 127, 128, 129, 130, 131 } },
+				{ 'left index', { 30, 31, 32, 33, 34 } }, { 'left middle', { 15, 16, 17, 18, 19 } }, { 'left thumb', { 14, 35, 36, 37, 38 } }, { 'right thumb', { 126, 147, 148, 149, 150 } } }) do
+				local ok, text = pcall(S.fingerProbe, st.soldier, f[2])
+				table.insert(lines, 'finger axes, VR_Stand ' .. f[1] .. ': ' .. (ok and text or ('error ' .. tostring(text))))
+			end
+			local F = S.fingers
+			table.insert(lines, string.format('finger bends now, VR_Stand: right index %s, left index %s middle %s thumb %s', S.bendsNow(st.soldier, F.right.index),
+				S.bendsNow(st.soldier, F.left.index), S.bendsNow(st.soldier, F.left.middle), S.bendsNow(st.soldier, F.left.thumb)))
+		end
 	end
 	local me = PlayerManager:GetLocalPlayer()
 	local function about(player)

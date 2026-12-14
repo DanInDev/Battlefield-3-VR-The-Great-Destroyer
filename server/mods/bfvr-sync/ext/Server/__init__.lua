@@ -110,8 +110,25 @@ local function unitTurns(t)
 	return out
 end
 
-NetEvents:Subscribe('bfvr:sync:pose', function(player, hx, hy, hz, yaw, pitch, roll, lx, ly, lz, rx, ry, rz, flags, a1, a2, a3, a4, b1, b2, b3, b4)
+-- The fingers (issue #21): left grip, left trigger, right grip, right trigger, each held to 0..1; nil unless all four are numbers.
+local function pulls(f)
+	for i = 1, 4 do
+		if not finite(f[i]) then
+			return nil
+		end
+		f[i] = math.max(0, math.min(1, f[i]))
+	end
+	return f
+end
+local identityTurns = { 0, 0, 0, 1, 0, 0, 0, 1 }
+
+NetEvents:Subscribe('bfvr:sync:pose', function(player, hx, hy, hz, yaw, pitch, roll, lx, ly, lz, rx, ry, rz, flags, a1, a2, a3, a4, b1, b2, b3, b4,
+	f1, f2, f3, f4)
 	local turns = unitTurns({ a1, a2, a3, a4, b1, b2, b3, b4 })
+	local fingers = pulls({ f1, f2, f3, f4 })
+	if fingers ~= nil and turns == nil then
+		turns = identityTurns -- (the fingers ride after the turns: none turned, as the animation has the wrists)
+	end
 	stats.seen = stats.seen + 1
 	for _, v in ipairs({ hx, hy, hz, yaw, pitch, roll, lx, ly, lz, rx, ry, rz }) do
 		if not finite(v) then
@@ -150,7 +167,10 @@ NetEvents:Subscribe('bfvr:sync:pose', function(player, hx, hy, hz, yaw, pitch, r
 	flags = finite(flags) and flags or 0
 	local mirrored = mirror ~= nil and player.name == mirror
 	local function send(to, name)
-		if turns ~= nil then
+		if fingers ~= nil then
+			NetEvents:SendUnreliableOrderedTo('bfvr:sync:from', to, name, hx, hy, hz, yaw, pitch, roll, lx, ly, lz, rx, ry, rz, flags, turns[1], turns[2],
+				turns[3], turns[4], turns[5], turns[6], turns[7], turns[8], fingers[1], fingers[2], fingers[3], fingers[4])
+		elseif turns ~= nil then
 			NetEvents:SendUnreliableOrderedTo('bfvr:sync:from', to, name, hx, hy, hz, yaw, pitch, roll, lx, ly, lz, rx, ry, rz, flags, turns[1], turns[2],
 				turns[3], turns[4], turns[5], turns[6], turns[7], turns[8])
 		else
@@ -559,7 +579,7 @@ end
 -- The VR directory (docs/MULTIPLAYER.md, server/vr-directory.ps1): while set, a heartbeat every 30 s says the server is up: its GUID,
 -- name, map, mode, players, VR players, the mod's version, open or by invite. No password, no address. Set over RCON by
 -- server/vu-server.ps1 directory from a file in the instance's Admin folder; the host's token is never answered back.
-local MOD_VERSION = '0.2.3' -- in step with mod.json (0.2.2: bfvr.sync status for the launcher's Host page; 0.2.3: the client tells the round's objectives)
+local MOD_VERSION = '0.2.4' -- in step with mod.json (0.2.2: bfvr.sync status for the launcher's Host page; 0.2.3: the client tells the round's objectives; 0.2.4: the fingers, #21)
 local directory = { url = nil, guid = nil, token = nil, join = 'invite', name = '', due = 0, sent = 0, ok = 0, last = 'off' }
 
 local function urlWord(text)

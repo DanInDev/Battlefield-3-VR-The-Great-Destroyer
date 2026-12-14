@@ -43,7 +43,15 @@ struct Wire {
     // away from how it sits when the gun is held normally (GripNormal), the gun's cant (Cant). Identity: as the animation has them.
     Qn leftTurn, rightTurn;
     bool hasTurns = false;
+    // The fingers (issue #21): each hand's grip squeeze and trigger pull, 0..1, so the others see the trigger finger move and a free hand
+    // open and close. Sent only for a hand whose controller is read; the Lua leaves a hand without them as the animation has it.
+    float grip[2] = {0, 0}, trigger[2] = {0, 0};
+    bool hasFingers = false;
+    bool leftOnGun = false;  // the left hand holds the gun (hands::TwoHands): its fingers stay as the animation grips it
 };
+
+// A pull as sent: 0..1, two decimals (a finger can't show finer), NaN as 0.
+inline float Pull(float v) { return std::isfinite(v) ? std::round(std::fmin(1.0f, std::fmax(0.0f, v)) * 100.0f) / 100.0f : 0.0f; }
 
 inline Qn Mul(const Qn& a, const Qn& b) {
     return {a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y, a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
@@ -138,15 +146,20 @@ inline bool Make(const Pose& head, const Pose* aim, const Pose* leftHand, const 
 constexpr V kLeftRest = {0.22f, -0.55f, 0.05f}, kRightRest = {-0.22f, -0.55f, 0.05f};
 
 // The line (flags: bit 0 left tracked, bit 1 right tracked, bit 2 the wrists' turns follow: two quaternions x y z w, the left grip's and
-// the gun's cant, issue #18). Returns the length written, 0 if it doesn't fit.
+// the gun's cant, issue #18; bit 3 the fingers follow, after the turns when both: left grip, left trigger, right grip, right trigger, 0..1,
+// issue #21; bit 4 the left hand holds the gun). Returns the length written, 0 if it doesn't fit.
 inline int Format(char* out, size_t size, unsigned seq, unsigned long long ms, const Wire& w) {
     const V l = w.hasLeft ? w.left : kLeftRest, r = w.hasRight ? w.right : kRightRest;
-    const int flags = (w.hasLeft ? 1 : 0) | (w.hasRight ? 2 : 0) | (w.hasTurns ? 4 : 0);
+    const int flags = (w.hasLeft ? 1 : 0) | (w.hasRight ? 2 : 0) | (w.hasTurns ? 4 : 0) | (w.hasFingers ? 8 : 0) | (w.leftOnGun ? 16 : 0);
     int n = std::snprintf(out, size, "%u %llu %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %d", seq, ms, w.head.x, w.head.y, w.head.z,
                           w.yaw, w.pitch, w.roll, l.x, l.y, l.z, r.x, r.y, r.z, flags);
     if (n > 0 && w.hasTurns && static_cast<size_t>(n) < size) {
         const Qn a = Normal(w.leftTurn), b = Normal(w.rightTurn);
         const int more = std::snprintf(out + n, size - n, " %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f", a.x, a.y, a.z, a.w, b.x, b.y, b.z, b.w);
+        n = more > 0 ? n + more : -1;
+    }
+    if (n > 0 && w.hasFingers && static_cast<size_t>(n) < size) {
+        const int more = std::snprintf(out + n, size - n, " %.2f %.2f %.2f %.2f", Pull(w.grip[0]), Pull(w.trigger[0]), Pull(w.grip[1]), Pull(w.trigger[1]));
         n = more > 0 ? n + more : -1;
     }
     return n > 0 && static_cast<size_t>(n) < size ? n : 0;

@@ -739,6 +739,13 @@ void PublishPose(const XrPosef& head) {
         if (s_leftSeat.Ready() && !std::exchange(s_said, true))
             Log("Pose: the left grip's usual seat on the gun learned (%u frames held the usual way): its turn away from it goes to the others", s_leftSeat.frames);
     }
+    // The fingers (issue #21): each hand's grip and trigger as the controllers read them; none while neither grip is read (no session focus).
+    if (input::SqueezeRead(0) || input::SqueezeRead(1)) {
+        wire.hasFingers = true;
+        for (int i = 0; i < 2; ++i)
+            wire.grip[i] = input::Squeeze(i), wire.trigger[i] = input::Trigger(i);
+    }
+    wire.leftOnGun = hands::TwoHands();
     static unsigned seq = 0;
     char line[256];
     if (const int n = posewire::Format(line, sizeof(line), ++seq, GetTickCount64(), wire))
