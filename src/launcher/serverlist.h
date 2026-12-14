@@ -307,14 +307,31 @@ inline std::string Line(const Server& s) {
 // A server the player knows by an invite: its GUID and the name it was kept under.
 struct Known {
     std::string guid, name;
+    Server last;             // its last-known line (invites::Invite::last), when seen > 0
+    long long seen = 0;      // Unix seconds; 0 never listed while the launcher looked
 };
 
 // One row: a server the directory lists (listed), perhaps invited too, or an invite the directory doesn't list now.
 struct Entry {
-    Server server;           // the directory's, or for an invite alone its GUID and kept name
+    Server server;           // the directory's; for an invite alone its last-known line, or only its GUID and kept name
     bool listed = false;     // in the directory's answer now
     bool invited = false;    // an invite of the player's is kept for it
+    long long seen = 0;      // for an invite alone: when its last-known line was listed (0: never)
 };
+
+// How long ago, as the Together page says it: "just now", "5 min ago", "3 h ago", "2 days ago" (seen and now in Unix seconds; "" for never).
+inline std::string Ago(long long seen, long long now) {
+    if (seen <= 0)
+        return "";
+    const long long s = now > seen ? now - seen : 0;
+    if (s < 60)
+        return "just now";
+    if (s < 3600)
+        return std::to_string(s / 60) + " min ago";
+    if (s < 86400 * 2)
+        return std::to_string(s / 3600) + " h ago";
+    return std::to_string(s / 86400) + " days ago";
+}
 
 // The directory's servers in its order, each marked when invited; then the invites it doesn't list.
 inline std::vector<Entry> Merge(const std::vector<Server>& servers, const std::vector<Known>& known) {
@@ -332,6 +349,8 @@ inline std::vector<Entry> Merge(const std::vector<Server>& servers, const std::v
         if (used[k])
             continue;
         Entry e;
+        if (known[k].seen > 0)
+            e.server = known[k].last, e.seen = known[k].seen;
         e.server.guid = known[k].guid, e.server.name = known[k].name, e.server.join = "invite";
         e.invited = true;
         out.push_back(e);
@@ -355,10 +374,12 @@ inline const char* ColumnName(Column c) {
     }
 }
 
-// What the table shows in a cell. An invite the directory doesn't list has only its name and access ("not seen": it may be down).
+// What the table shows in a cell. An invite the directory doesn't list has its name and access ("not seen": it may be down), and, once it was
+// seen, its last-known map, mode and version; its counts stay "-" (old counts read as live ones).
 inline std::string Cell(const Entry& e, Column c) {
     const Server& s = e.server;
-    if (!e.listed && c != Column::kName && c != Column::kAccess)
+    const bool lastKnown = !e.listed && e.seen > 0 && (c == Column::kMap || c == Column::kMode || c == Column::kVersion);
+    if (!e.listed && !lastKnown && c != Column::kName && c != Column::kAccess)
         return "-";
     switch (c) {
     case Column::kName: return s.name.empty() ? s.guid.substr(0, 8) : s.name;
@@ -417,6 +438,35 @@ inline bool Matches(const Entry& e, std::string_view search, bool vrOnly) {
         at = end == std::string::npos ? words.size() : end + 1;
     }
     return true;
+}
+
+// The directory a host's own server reports to: the url= line of <instance>\Admin\bfvr-directory.txt (vu-server.ps1 directory writes it; key=value
+// lines, '#' or ';' comments). The Together page falls back to it when bf3vr.ini names no directory, so a host sees its own directory's list
+// without typing the address (the first M1 bench run, 2026-12-14: "No directory" on the PC running one). Only http:// and https:// are taken;
+// nothing else of the file (its token=) is read.
+inline std::string HostDirectory(std::string_view file) {
+    size_t i = 0;
+    while (i < file.size()) {
+        size_t end = file.find('\n', i);
+        if (end == std::string_view::npos)
+            end = file.size();
+        std::string_view line = file.substr(i, end - i);
+        i = end + 1;
+        while (!line.empty() && std::isspace(static_cast<unsigned char>(line.front())))
+            line.remove_prefix(1);
+        while (!line.empty() && std::isspace(static_cast<unsigned char>(line.back())))
+            line.remove_suffix(1);
+        if (line.size() < 4 || Lower(line.substr(0, 4)) != "url=")
+            continue;
+        std::string_view value = line.substr(4);
+        while (!value.empty() && std::isspace(static_cast<unsigned char>(value.front())))
+            value.remove_prefix(1);
+        const std::string low = Lower(value);
+        if (low.rfind("http://", 0) == 0 || low.rfind("https://", 0) == 0)
+            return std::string(value);
+        return {};
+    }
+    return {};
 }
 
 }  // namespace serverlist

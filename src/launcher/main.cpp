@@ -25,6 +25,7 @@
 
 #include <algorithm>
 #include <array>
+#include <ctime>
 #include <filesystem>
 #include <fstream>
 #include <map>
@@ -157,10 +158,23 @@ bool Exists(const std::filesystem::path& path) {
 }
 std::filesystem::path Ini() { return Beside(L"bf3vr.ini"); }
 
+std::filesystem::path InstancePath();
+
+// [together] directory= in bf3vr.ini; without one, the directory this PC's own server reports to (serverlist::HostDirectory), so a host's
+// Together page lists its own directory with nothing typed.
 std::wstring ReadDirectoryAddress() {
     wchar_t value[512]{};
     GetPrivateProfileStringW(L"together", L"directory", L"", value, 512, Ini().c_str());
-    return value;
+    if (value[0])
+        return value;
+    const std::filesystem::path instance = InstancePath();
+    if (instance.empty())
+        return {};
+    std::ifstream file(instance / L"Admin" / L"bfvr-directory.txt", std::ios::binary);
+    if (!file)
+        return {};
+    const std::string text((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+    return Widen(serverlist::HostDirectory(text));
 }
 
 bool Running(const wchar_t* exe) {
@@ -356,11 +370,17 @@ void ShowSelected(HWND dialog) {
         first += "  \xc2\xb7  " + Cell(*e, Column::kMap) + ", " + Cell(*e, Column::kMode);
         second = std::to_string(s.players) + (s.max > 0 ? " of " + std::to_string(s.max) : "") + " players (" + std::to_string(s.vr) + " in VR), " +
                  std::to_string(s.bots) + (s.bots == 1 ? " bot" : " bots") + "  \xc2\xb7  bfvr-sync " + Cell(*e, Column::kVersion) + "  \xc2\xb7  ";
-        second += s.join == "open" ? "open: anyone may join" : e->invited ? "invite-only: your invite is kept" : "invite-only: paste its host's link below";
+        second += s.join == "open" ? "open: anyone may join" : e->invited ? "invite-only: your invite is kept" : "invite-only: add the host's link";  // (the longer "paste its host's link below" wrapped and was cut, 2026-12-14)
     } else {
         const int v = InviteOf(s.guid);
-        second = (v >= 0 ? serverlist::Shown(app.invites[static_cast<size_t>(v)].link) : std::string("vu://join/...")) +
-                 "  \xc2\xb7  not in the directory now: it may be down";
+        if (e->seen > 0) {
+            first += "  \xc2\xb7  last " + Cell(*e, Column::kMap) + ", " + Cell(*e, Column::kMode);
+            second = "Not in the directory now  \xc2\xb7  last seen " + serverlist::Ago(e->seen, static_cast<long long>(std::time(nullptr))) +
+                     " with " + std::to_string(s.players) + " players (" + std::to_string(s.vr) + " in VR)";
+        } else {
+            second = (v >= 0 ? serverlist::Shown(app.invites[static_cast<size_t>(v)].link) : std::string("vu://join/...")) +
+                     "  \xc2\xb7  not in the directory now: it may be down";
+        }
     }
     Show(dialog, IDC_T_SEL, Widen(first + "\r\n" + second), e->listed || e->invited ? Tone::kNormal : Tone::kBad);
 }
@@ -373,7 +393,7 @@ void FillList(HWND dialog) {
 
     std::vector<serverlist::Known> known;
     for (const invites::Invite& v : app.invites)
-        known.push_back({v.link.guid, v.name});
+        known.push_back({v.link.guid, v.name, v.last, v.seen});
     std::vector<serverlist::Entry> all = serverlist::Merge(app.servers, known);
     app.total = all.size();
     app.rows.clear();
@@ -1718,9 +1738,12 @@ INT_PTR CALLBACK DialogProc(HWND dialog, UINT message, WPARAM wparam, LPARAM lpa
             std::string why;
             int skipped = 0;
             app.directoryOk = serverlist::ReadDirectory(*answer, app.servers, &why, &skipped);
-            if (app.directoryOk)
+            if (app.directoryOk) {
                 app.directorySaid = std::to_string(app.servers.size()) + (app.servers.size() == 1 ? " server" : " servers") + " listed";
-            else
+                // The invited servers it lists, remembered as last seen (phase 6, option A); saved only when worth it (invites::kSeenStep).
+                if (invites::Remember(app.invites, app.servers, static_cast<long long>(std::time(nullptr))))
+                    invites::Save(invites::DefaultPath(), app.invites);
+            } else
                 app.directorySaid = "not a VR directory's answer (" + why + ")";
         }
         FillList(dialog);

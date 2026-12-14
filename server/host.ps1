@@ -11,7 +11,10 @@ $server = Join-Path $PSScriptRoot 'vu-server.ps1'
 $instanceArgs = if ($InstancePath) { @('-InstancePath', $InstancePath) } else { @() }
 
 function Invoke-Server([string[]]$words) {
-	$out = & powershell -NoProfile -ExecutionPolicy Bypass -File $server @words @instanceArgs 2>&1
+	# Continue, not Stop, here: under Windows PowerShell 5.1 a child's stderr line merged by 2>&1 is an error record, and with Stop the
+	# first "RCON: no server" while the level loads ended the whole script (the first bench run of host.ps1, 2026-12-14).
+	$ErrorActionPreference = 'Continue'
+	$out =& powershell -NoProfile -ExecutionPolicy Bypass -File $server @words @instanceArgs 2>&1
 	return @{ Ok = ($LASTEXITCODE -eq 0); Text = ($out | ForEach-Object { "$_" }) -join "`n" }
 }
 function Test-Listening([int]$port) {

@@ -9,9 +9,13 @@
 //   l8 the browser's table: the directory's servers marked when invited, then the invites it doesn't list; each cell
 //   l9 sorted by a column: numbers as numbers, either way, the not-seen invites last
 //   l10 the search (every word, any case) and the VR players filter
+//   l11 the host's own directory (bfvr-directory.txt's url=), the fallback when bf3vr.ini names none
+//   l12 an invite's last-known state: remembered from the directory, saved encrypted (version 2), read back, kept through Put; a version 1 file read
+//   l13 an unlisted invite in the table: last map, mode and version, never its old counts; "5 min ago"
 // The exit code is the failures.
 
 #include <windows.h>
+#include <dpapi.h>
 
 #include <algorithm>
 #include <cstdio>
@@ -139,6 +143,68 @@ int main() {
               Matches(table[1], "wake conquest", false) && Matches(table[1], "XP1_004", false) && Matches(table[0], "", true) &&
               !Matches(table[2], "", true) && Matches(table[2], "down", false),
           "l10", "search: every word in the name, map or mode, any case, the level's own name too; VR only: listed with VR players");
+
+    // l11: the host's own directory from bfvr-directory.txt (as vu-server.ps1 directory writes it), the fallback for an empty [together] directory=.
+    const std::string hostFile = "# made by vu-server.ps1 directory\r\nname=BF3 VR\r\n  URL= http://127.0.0.1:47300 \r\njoin=invite\r\ntoken=abc123\r\n";
+    Check(HostDirectory(hostFile) == "http://127.0.0.1:47300" && HostDirectory("url=https://dir.example/x\n") == "https://dir.example/x" &&
+              HostDirectory("url=ftp://x\n").empty() && HostDirectory("token=abc\nname=x").empty() && HostDirectory("").empty() &&
+              HostDirectory("url=").empty(),
+          "l11", "the host's directory: url= read in any case with spaces and CRLF, http(s) only, nothing from token=");
+
+    // l12: last-known state (phase 6, option A): remembered from the directory, saved in version 2, read back; Put keeps it; seen moves only
+    // when the line changed or kSeenStep passed.
+    {
+        Server live;
+        live.guid = "0123456789abcdef0123456789abcdef", live.name = "BF3 VR Squad", live.map = "MP_Subway", live.mode = "TeamDeathMatch0";
+        live.version = "0.2.3", live.join = "invite", live.players = 3, live.max = 12, live.vr = 2, live.bots = 8, live.age = 4;
+        std::vector<invites::Invite> mine = {{"Dan's squad", a}, {"Down tonight", Link{"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", ""}}};
+        const bool first = invites::Remember(mine, {live}, 1000000);
+        const bool again = invites::Remember(mine, {live}, 1000000 + 30);                      // same line, 30 s on: nothing to save
+        const long long seenAfterAgain = mine[0].seen;
+        const bool late = invites::Remember(mine, {live}, 1000000 + invites::kSeenStep);       // the step passed
+        Server moved = live;
+        moved.map = "XP1_004";
+        const bool changedLine = invites::Remember(mine, {moved}, 1000000 + invites::kSeenStep + 5);
+        invites::Put(mine, {"Dan's squad (new link)", a});                                     // a new link for it: last-known kept
+        const std::wstring path2 = path + L".v2";
+        std::vector<invites::Invite> read2;
+        const bool rt = invites::Save(path2, mine, nullptr) && invites::Load(path2, read2, nullptr);
+        const std::string bytes2 = FileBytes(path2);
+        Check(first && !again && seenAfterAgain == 1000000 && late && changedLine && mine[1].seen == 0 && rt && read2.size() == 2 &&
+                  read2[0].name == "Dan's squad (new link)" && read2[0].seen == 1000000 + invites::kSeenStep + 5 && read2[0].last.map == "XP1_004" &&
+                  read2[0].last.players == 3 && read2[0].last.vr == 2 && read2[0].last.bots == 8 && read2[0].last.max == 12 &&
+                  read2[0].last.version == "0.2.3" && read2[0].link.password == a.password && read2[1].seen == 0 && read2[1].last.map.empty() &&
+                  bytes2.find("XP1_004") == std::string::npos,
+              "l12", "remembered when listed, saved and read back (version 2, nothing in plain text), kept through Put, seen moved only on a change or the step");
+
+        // A version 1 file (as launchers before 2026-12-14 wrote it) still reads: names, links, nothing last-known.
+        std::string v1 = "bf3vr-invites 1\n0123456789abcdef0123456789abcdef\ts3cretPass99\tOld squad\naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\t\tOld open\n";
+        static const wchar_t kEnt[] = L"bf3vr launcher invites";
+        DATA_BLOB in{static_cast<DWORD>(v1.size()), reinterpret_cast<BYTE*>(v1.data())}, sealed{}, ent{sizeof(kEnt), reinterpret_cast<BYTE*>(const_cast<wchar_t*>(kEnt))};
+        bool wrote = CryptProtectData(&in, L"test", &ent, nullptr, nullptr, CRYPTPROTECT_UI_FORBIDDEN, &sealed) != FALSE;
+        if (wrote) {
+            std::ofstream f(path2, std::ios::binary | std::ios::trunc);
+            f.write(reinterpret_cast<const char*>(sealed.pbData), sealed.cbData);
+            LocalFree(sealed.pbData);
+        }
+        std::vector<invites::Invite> old;
+        const bool oldRead = wrote && invites::Load(path2, old, nullptr);
+        Check(oldRead && old.size() == 2 && old[0].name == "Old squad" && old[0].link.password == "s3cretPass99" && old[0].seen == 0 &&
+                  old[1].name == "Old open" && old[1].link.password.empty(),
+              "l12b", "a version 1 invites file read: names and links, no last-known state");
+        DeleteFileW(path2.c_str());
+
+        // l13: the table shows an unlisted invite's last-known map, mode and version, never its old counts; the "ago" wording.
+        std::vector<Known> k2 = {{read2[0].link.guid, read2[0].name, read2[0].last, read2[0].seen}, {"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "Down tonight"}};
+        std::vector<Entry> t2 = Merge({}, k2);
+        Check(t2.size() == 2 && !t2[0].listed && t2[0].seen == read2[0].seen && Cell(t2[0], Column::kMap) == "Wake Island" &&
+                  Cell(t2[0], Column::kMode) == ModeName("TeamDeathMatch0") && Cell(t2[0], Column::kVersion) == "0.2.3" &&
+                  Cell(t2[0], Column::kPlayers) == "-" && Cell(t2[0], Column::kVr) == "-" && Cell(t2[0], Column::kName) == "Dan's squad (new link)" &&
+                  Cell(t2[1], Column::kMap) == "-" && t2[1].seen == 0 &&
+                  Ago(100, 130) == "just now" && Ago(100, 100 + 300) == "5 min ago" && Ago(100, 100 + 3 * 3600) == "3 h ago" &&
+                  Ago(100, 100 + 3 * 86400) == "3 days ago" && Ago(0, 500).empty(),
+              "l13", "an unlisted invite: last map " + Cell(t2[0], Column::kMap) + ", counts '-'; ago: " + Ago(100, 100 + 3 * 3600));
+    }
 
     DeleteFileW(path.c_str());
     RemoveDirectoryW(path.substr(0, path.find_last_of(L'\\')).c_str());
