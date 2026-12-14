@@ -4,6 +4,8 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <string>
+#include <vector>
 
 #include "../src/posewire.h"
 
@@ -141,6 +143,37 @@ int main() {
     }
     Check("line: 23 numbers with the turns", n8 > 0 && count8 == 23);
     Check("line: flags 6 (right, turns)", flags8 == 6);
+
+    // the fingers (issue #21): 4 more numbers after the turns and flag 8; clamped to 0..1, two decimals; NaN as 0; fits xr_runtime's 256
+    auto words = [](char* text, std::vector<std::string>& out) {
+        out.clear();
+        for (char* p = std::strtok(text, " "); p; p = std::strtok(nullptr, " "))
+            out.push_back(p);
+    };
+    posewire::Wire fingers = turned8;
+    fingers.hasFingers = true;
+    fingers.grip[0] = 0.333f, fingers.trigger[0] = 1.7f, fingers.grip[1] = -0.2f, fingers.trigger[1] = std::nanf("");
+    char line9[256];
+    std::vector<std::string> w9;
+    const int n9 = posewire::Format(line9, sizeof(line9), 4294967295u, 18446744073709551615ull, fingers);
+    words(line9, w9);
+    Check("line: 27 numbers with turns and fingers, in 256 bytes even with the longest seq and time", n9 > 0 && w9.size() == 27);
+    Check("line: flags 14 (right, turns, fingers)", w9.size() == 27 && w9[14] == "14");
+    Check("line: the pulls clamped, two decimals, NaN as 0", w9.size() == 27 && w9[23] == "0.33" && w9[24] == "1.00" && w9[25] == "0.00" && w9[26] == "0.00");
+    posewire::Wire fingersOnly = one;
+    fingersOnly.hasFingers = true;
+    fingersOnly.grip[1] = 0.5f;
+    char line10[256];
+    std::vector<std::string> w10;
+    const int n10 = posewire::Format(line10, sizeof(line10), 1, 2, fingersOnly);
+    words(line10, w10);
+    Check("line: fingers without the turns right after the flags (flags 10)", n10 > 0 && w10.size() == 19 && w10[14] == "10" && w10[17] == "0.50");
+    fingersOnly.leftOnGun = true;
+    char line11[256];
+    std::vector<std::string> w11;
+    posewire::Format(line11, sizeof(line11), 1, 2, fingersOnly);
+    words(line11, w11);
+    Check("line: the left hand on the gun is flag 16 (26), nothing more sent", w11.size() == 19 && w11[14] == "26");
 
     std::printf("posewiretest: %d of %d checks passed\n", g_counted - g_failed, g_counted);
     return g_failed;
