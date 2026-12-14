@@ -21,12 +21,19 @@ local relay = { since = 0, sent = 0, received = 0 }
 local others = {} -- [name] = { target = pose, shown = pose, at = ms }
 local applied = { frames = 0, last = '-', error = nil }
 
-local magazines = { outs = nil, ins = nil, reloads = nil, shells = nil, sent = 0, taps = 0, set = 0, last = '-' }
+local magazines = { outs = nil, ins = nil, reloads = nil, shells = nil, glIns = nil, glOuts = nil, sent = 0, taps = 0, set = 0, last = '-' }
 
 -- The second line's counts: the first seen is where we start; each one more than last time is a magazine to tell the server about.
 local function magazineCounts(line)
-	local outs, ins, reloads, shells = string.match(line or '', '^ammo (%d+) (%d+) (%d+) ?(%d*)')
-	outs, ins, reloads, shells = tonumber(outs), tonumber(ins), tonumber(reloads), tonumber(shells) -- (shells: a DLL from before #38 sends none)
+	local outs, ins, reloads, rest = string.match(line or '', '^ammo (%d+) (%d+) (%d+)(.*)$')
+	outs, ins, reloads = tonumber(outs), tonumber(ins), tonumber(reloads)
+	-- (then a shell pushed into a tube shotgun, #38, and a round into or out of the grenade launcher under the rifle, #39; a DLL from before
+	-- sends fewer)
+	local more = {}
+	for word in string.gmatch(rest or '', '%d+') do
+		table.insert(more, tonumber(word))
+	end
+	local shells, glIns, glOuts = more[1], more[2], more[3]
 	if outs == nil or ins == nil or reloads == nil then
 		return
 	end
@@ -44,14 +51,17 @@ local function magazineCounts(line)
 			NetEvents:Send('bfvr:sync:ammo', 'reload')
 			magazines.sent = magazines.sent + 1
 		end
-		if shells ~= nil and magazines.shells ~= nil then
-			for _ = magazines.shells + 1, shells do
-				NetEvents:Send('bfvr:sync:ammo', 'shell')
-				magazines.sent = magazines.sent + 1
+		for _, c in ipairs({ { 'shells', shells, 'shell' }, { 'glOuts', glOuts, 'glout' }, { 'glIns', glIns, 'glin' } }) do
+			local before = magazines[c[1]]
+			if c[2] ~= nil and before ~= nil then
+				for _ = before + 1, c[2] do
+					NetEvents:Send('bfvr:sync:ammo', c[3])
+					magazines.sent = magazines.sent + 1
+				end
 			end
 		end
 	end
-	magazines.outs, magazines.ins, magazines.reloads, magazines.shells = outs, ins, reloads, shells
+	magazines.outs, magazines.ins, magazines.reloads, magazines.shells, magazines.glIns, magazines.glOuts = outs, ins, reloads, shells, glIns, glOuts
 end
 
 local function parse(text)
@@ -599,7 +609,7 @@ Events:Subscribe('Level:Destroy', function()
 end)
 
 -- The server mod's version for the VR mod (docs/MULTIPLAYER.md: the same build on every side): told every 30 s, the DLL logs a change.
-local MOD_VERSION = '0.2.5' -- in step with mod.json and the server part's
+local MOD_VERSION = '0.2.6' -- in step with mod.json and the server part's
 local versionDue = 0
 
 Events:Subscribe('Engine:Update', function(deltaTime)
@@ -701,7 +711,7 @@ NetEvents:Subscribe('bfvr:sync:config', function(key, value)
 		scanWanted = (value == 'on')
 	elseif key == 'magazine' then
 		-- (a test with nobody in a headset: as if the VR mod had counted a magazine out or in by hand)
-		if value == 'out' or value == 'in' or value == 'reload' or value == 'shell' then
+		if value == 'out' or value == 'in' or value == 'reload' or value == 'shell' or value == 'glin' or value == 'glout' then
 			NetEvents:Send('bfvr:sync:ammo', value)
 			magazines.sent = magazines.sent + 1
 		end

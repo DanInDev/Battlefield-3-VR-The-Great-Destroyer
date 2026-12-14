@@ -2255,7 +2255,23 @@ bool M320GameReload() {
     return true;
 }
 
+// Together mode: the server owns the launcher's rounds (bfvr-sync 'glin'/'glout', issue #39), found there among the soldier's weapons by
+// name. True when it was told (or there is no server mod to tell): the campaign's own write doesn't happen.
+static bool TogetherUnderbarrel(bool in) {
+    if (togetherpolicy::On(togetherpolicy::Feature::kAmmoByHand))
+        return false;
+    if (posebridge::PolledWithin(3000)) {
+        posebridge::NoteUnderbarrel(in);
+        Log("Ammo: a round %s the launcher under the rifle by hand on a server: told to the server mod", in ? "into" : "out of");
+    } else {
+        Log("Ammo: a round %s the launcher under the rifle by hand on a server, no server mod asking for the pose: nothing set", in ? "into" : "out of");
+    }
+    return true;
+}
+
 void M320LoadByHand() {
+    if (TogetherUnderbarrel(true))
+        return;
     const uintptr_t firing = FiringInSlot(kM320Slot);
     int loaded = 0, spare = 0;
     if (!firing || firing != g_m320Firing || !ReadRaw(firing, loaded, spare) || loaded > 1 || spare < 1 || g_m320Rounds >= 1)  // (one in it already: none taken)
@@ -2266,6 +2282,8 @@ void M320LoadByHand() {
 }
 
 void M320Unload() {
+    if (TogetherUnderbarrel(false))
+        return;
     const uintptr_t firing = FiringInSlot(kM320Slot);
     int loaded = 0, spare = 0;
     if (!firing || firing != g_m320Firing || !ReadRaw(firing, loaded, spare) || loaded > 1 || g_m320Rounds < 1)

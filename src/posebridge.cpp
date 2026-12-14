@@ -83,7 +83,7 @@ std::string Recording(const char* request) {
 std::atomic<unsigned> g_served{0};
 std::atomic<bool> g_started{false};
 std::atomic<bool> g_roundOver{false};
-std::atomic<unsigned> g_magOuts{0}, g_magIns{0}, g_reloads{0}, g_shells{0};  // (g_shells: a shell pushed into a tube shotgun, issue #38)
+std::atomic<unsigned> g_magOuts{0}, g_magIns{0}, g_reloads{0}, g_shells{0}, g_glIns{0}, g_glOuts{0};  // (shells #38; the M320's rounds #39)
 std::atomic<ULONGLONG> g_polledAt{0};
 // The gun in hand's counts as the client Lua last told them (GET /ammo/state/...): loaded, spare, magazine size; -1 none.
 // The oldest server mod this DLL works with (major, minor): 0.2 tells the grenades in /ammo/state and the directory's heartbeat.
@@ -245,8 +245,9 @@ void Answer(SOCKET client) {
         std::lock_guard<std::mutex> hold(g_lock);
         const bool replaying = !g_replay.empty();
         if (replaying || (!g_line.empty() && GetTickCount64() - g_at < 500)) {
-            char counts[64];
-            std::snprintf(counts, sizeof(counts), "\nammo %u %u %u %u", g_magOuts.load(), g_magIns.load(), g_reloads.load(), g_shells.load());
+            char counts[96];
+            std::snprintf(counts, sizeof(counts), "\nammo %u %u %u %u %u %u", g_magOuts.load(), g_magIns.load(), g_reloads.load(), g_shells.load(),
+                          g_glIns.load(), g_glOuts.load());
             body = (replaying ? g_replay[poserec::At(g_replay, GetTickCount64() - g_replayFrom, g_replayLoop)].text : g_line) + counts;
             status = 200;
         } else {
@@ -326,6 +327,10 @@ void NoteReload() {
 
 void NoteShell() {
     ++g_shells;
+}
+
+void NoteUnderbarrel(bool in) {
+    ++(in ? g_glIns : g_glOuts);
 }
 
 bool ServerAmmo(int& loaded, int& spare, int& capacity) {
