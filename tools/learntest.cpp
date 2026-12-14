@@ -26,7 +26,8 @@
 //       own thread) taken without an exception, refused till the next launch; a graphics card refusing every read back: 3 tries, then left alone,
 //       the key check likewise; a buffer over 4 MB never read back; the test gun never saved, learned anew once switched off and on; nothing in
 //       flight kept when it's switched off; no frame's work over 16 ms;
-//   l13 under a narrow bottom: a magazine wider than its receiver (bodyfit leaves its corners where they are) would stand the gun on it: refused
+//   l13 under a narrow bottom: a magazine wider than its receiver (bodyfit leaves its corners where they are) would stand the gun on it: its corners put
+//       onto the keel (gunlearn::OntoKeel, #36: refused before, the SVD and the PP-2000 with it), taken, never standing
 //       till the next launch; one no wider, its bottom on the keel: taken.
 //   l14 (issue #36) the learner built into the DLL and fed as its header asks, read from the sources: off unless weapon.txt "learnguns", the
 //       first-person stencil, the player's own palette, no arm or M416 draw, no known gun lately, no lock; its frame from OnPresent
@@ -866,6 +867,32 @@ void SizeChecks() {
     for (const Case& c : cases)
         CheckF(gunlearn::GunSized(c.lo, c.hi) == c.gun, "l6 %s: %s", c.what, gunlearn::GunSized(c.lo, c.hi) ? "a gun" : "not a gun");
     CheckF(!gunlearn::GunSized(nullptr, nullptr), "l6 nothing given: not a gun");
+    // The sidearm's length (#36, the bench 2026-12-14: the M9, MP-443, Glock 18 and .44 were refused as too short): a pistol of 0.19 m is a gun in
+    // the sidearm's slot and not in the primary's; a grenade's 0.10 m in neither.
+    {
+        const float plo[3] = {-0.015f, -0.07f, 0.0f}, phi[3] = {0.015f, 0.05f, 0.19f};
+        const float glo[3] = {-0.03f, -0.03f, 0.0f}, ghi[3] = {0.03f, 0.03f, 0.10f};
+        CheckF(gunlearn::GunSized(plo, phi, true) && !gunlearn::GunSized(plo, phi, false) && !gunlearn::GunSized(glo, ghi, true),
+               "l6 a pistol 0.19 m: a gun as a sidearm (%d), not as a primary (%d); a grenade 0.10 m not even as a sidearm (%d)",
+               gunlearn::GunSized(plo, phi, true), gunlearn::GunSized(plo, phi, false), gunlearn::GunSized(glo, ghi, true));
+    }
+    // A narrow bottom whose two corners stand it upright (the SVD's, the PP-2000's magazine wider than the receiver): onto the keel, it tips over.
+    {
+        bodyfit::Result b;
+        b.keelX = 0.0f;
+        b.centre[0] = 0.01f, b.centre[1] = 0.0f, b.centre[2] = 0.3f;
+        const float pts[][3] = {{-0.02f, -0.25f, 0.30f}, {0.02f, -0.25f, 0.32f}, {0.0f, -0.05f, 0.0f}, {0.0f, -0.05f, 0.7f}, {-0.02f, 0.05f, 0.0f},
+                                {0.02f, 0.05f, 0.7f}, {0.0f, 0.06f, 0.35f}};
+        b.hullPoints = static_cast<int>(std::size(pts));
+        for (int i = 0; i < b.hullPoints; ++i)
+            for (int k = 0; k < 3; ++k)
+                b.hull[i][k] = pts[i][k];
+        const bool before = gunlearn::TipsOverForTest(b);
+        const bool after = gunlearn::OntoKeel(b);
+        CheckF(!before && after && b.hull[0][0] == 0.0f && b.hull[1][0] == 0.0f && b.hull[4][0] == -0.02f,
+               "l6 a body standing on its bottom corners (tips over %d) put onto its keel: tips over %d, the corners at x %.2f %.2f, the top's left alone %.2f",
+               before, after, b.hull[0][0], b.hull[1][0], b.hull[4][0]);
+    }
     const Synthetic grenade = MakeBox(0.07f, 0.07f, 0.25f, 700);
     gunlearn::Fitted f;
     const bool ok = gunlearn::FitCapture(CaptureOf(grenade), f);
@@ -1156,9 +1183,15 @@ void UprightChecks() {
         gunlearn::Fitted f;
         const bool ok = gunlearn::FitCapture(CaptureOf(gun), f);
         const bool wide = half > 0.015f;
-        const bool right = wide ? !ok && !f.forGood && std::strstr(f.why, "stand") : ok;
-        CheckF(right, "l13 a magazine %.1f cm wide under a 2 cm receiver (a narrow bottom): %s%s%s", half * 200.0f,
-               ok ? "taken, upright on its keel alone" : "refused: ", ok ? "" : f.why, ok ? "" : f.forGood ? " (for good)" : " (till the next launch)");
+        // Taken either way; its lowest points (within kBottomBand of the lowest) all on the keel's line, so upright it touches on its keel alone.
+        float lowest = 1e9f;
+        for (int i = 0; i < f.hullPoints; ++i)
+            lowest = std::min(lowest, f.hull[i][1]);
+        int offKeel = 0;
+        for (int i = 0; i < f.hullPoints; ++i)
+            offKeel += f.hull[i][1] < lowest + gunlearn::kBottomBand && f.hull[i][0] != f.keelX ? 1 : 0;
+        CheckF(ok && (!wide || !offKeel), "l13 a magazine %.1f cm wide under a 2 cm receiver (a narrow bottom)%s: %s%s, %d bottom points off its keel", half * 200.0f,
+               wide ? ", its corners put onto the keel" : "", ok ? "taken" : "refused: ", ok ? "" : f.why, offKeel);
     }
 }
 

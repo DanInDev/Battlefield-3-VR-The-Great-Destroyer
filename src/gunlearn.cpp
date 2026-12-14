@@ -319,6 +319,11 @@ struct Hunt {
     int matched = 0;
     uint32_t depthCount = 0, depthStart = 0;
     uint64_t bones = 0;
+    // The body's frame in the latest views that had it (newest at recentNext - 1): in multiplayer the depth pass is drawn in views of its own, never
+    // one with the body's colour draw (the bench, 2026-12-14: 142 views a second with the frame, 284 with depth-only draws, none with both), so a
+    // view without the frame is matched against these.
+    float recent[kViews][12] = {};
+    int recentCount = 0, recentNext = 0;
 };
 Hunt g_hunt;
 
@@ -480,7 +485,9 @@ void TestAgainstTable(const Gun& g) {
 // Everything known: the hands hold it now.
 void CheckReady(Gun& g) {
     Row& r = g.saved.row;
-    if (r.ready || !g.verified || r.frameBone < 0 || !r.depthIndices || r.depthFrame < 0 || !r.palms || !r.body)
+    // (Not its palms: the game's palms on a gun are learned by the hands' rig once it's a held kind (skin.cpp NoteHeldPalms, which hands them back
+    // here), and nothing noted them before it was one: a gun never seen waited for them for good, the bench 2026-12-14, #36.)
+    if (r.ready || !g.verified || r.frameBone < 0 || !r.depthIndices || r.depthFrame < 0 || !r.body)
         return;
     r.ready = true;
     if (g.fromFile) {
@@ -538,6 +545,7 @@ void HuntFor(const Gun& g) {
         s.used = false;
     g_hunt.matched = 0;
     g_hunt.bones = 0;
+    g_hunt.recentCount = g_hunt.recentNext = 0;
 }
 
 // This view's frame matrix, from the body's own draw.
@@ -550,6 +558,9 @@ void HuntBody(const float* palette, uint32_t paletteBones, uint32_t view) {
     ViewSlot& s = SlotFor(view);
     std::memcpy(s.frame, frame, sizeof(s.frame));
     s.haveFrame = true;
+    std::memcpy(g_hunt.recent[g_hunt.recentNext], frame, sizeof(g_hunt.recent[0]));
+    g_hunt.recentNext = (g_hunt.recentNext + 1) % kViews;
+    g_hunt.recentCount = std::min(g_hunt.recentCount + 1, kViews);
     if (static_cast<int32_t>(view - g_hunt.latestView) > 0 || !g_hunt.latestView)
         g_hunt.latestView = view;
 }
@@ -592,14 +603,22 @@ void HuntMatch() {
             continue;
         const ViewDraw* best = nullptr;
         uint64_t bestBones = 0;
+        // The frames to match against: this view's own, or else the latest views' (newest first).
+        const float* frames[kViews];
+        int frameCount = 0;
         if (s.haveFrame)
+            frames[frameCount++] = s.frame;
+        else
+            for (int k = 1; k <= g_hunt.recentCount; ++k)
+                frames[frameCount++] = g_hunt.recent[(g_hunt.recentNext - k + kViews) % kViews];
+        for (int f = 0; f < frameCount; ++f)
             for (int i = 0; i < s.draws; ++i) {
                 const ViewDraw& d = s.draw[i];
                 if (!d.fits || d.count < kBodyLeast || (d.count == g_hunt.count && d.start == g_hunt.start))
                     continue;
                 uint64_t bones = 0;
                 for (uint32_t from = 0; from < d.bones;) {
-                    const int b = MatchBone(s.frame, d.palette[from], d.bones - from);
+                    const int b = MatchBone(frames[f], d.palette[from], d.bones - from);
                     if (b < 0)
                         break;
                     bones |= uint64_t(1) << (from + b);
@@ -609,6 +628,33 @@ void HuntMatch() {
                     best = &d, bestBones = bones;
             }
         s.used = false;
+        // (Said every 10 s while hunting: views closed with the body's frame or without it, with depth-only draws, and how close the nearest bone of
+        // the biggest one came to the frame: #36, the G36C's depth pass never found on the bench, 2026-12-14.)
+        {
+            static int closed, withFrame, withDraws, matchedViews, widest;
+            static float nearest = 1e9f;
+            static ULONGLONG said = 0;
+            ++closed, withFrame += frameCount ? 1 : 0, withDraws += s.draws ? 1 : 0, matchedViews += best ? 1 : 0;
+            for (int i = 0; i < s.draws && frameCount; ++i) {
+                const ViewDraw& d = s.draw[i];
+                if (!d.fits || d.count < kBodyLeast)
+                    continue;
+                widest = std::max(widest, static_cast<int>(d.count));
+                for (uint32_t b = 0; b < d.bones; ++b) {
+                    float off = 0.0f;
+                    for (int k = 0; k < 12; ++k)
+                        off = std::max(off, std::fabs(d.palette[b][k] - frames[0][k]));
+                    nearest = std::min(nearest, off);
+                }
+            }
+            if (Now() - said >= 10000) {  // (every 10 s while it hunts: a gun whose depth pass is never found says why)
+                said = Now();
+                Log("Held gun: %u's depth hunt, views closed in 10 s: %d, with the body's frame %d, with depth-only draws %d, matched %d; the biggest "
+                    "draw %d indices; the nearest bone %.6f off the frame", g_hunt.count, closed, withFrame, withDraws, matchedViews, widest, nearest);
+                closed = withFrame = withDraws = matchedViews = widest = 0;
+                nearest = 1e9f;
+            }
+        }
         if (!best)
             continue;
         if (g_hunt.matched && (best->count != g_hunt.depthCount || best->start != g_hunt.depthStart || !(g_hunt.bones & bestBones))) {
@@ -708,8 +754,12 @@ void LoadNow(const std::wstring& path, uint64_t forgets) {
         Refused r;
         if (ParseRow(line, s))
             guns.push_back(s);
-        else if (ParseRefused(line, r))
+        else if (ParseRefused(line, r)) {
+            // (Refused for good as too short before the sidearm's length (#36, 2026-12-14): every pistol was; read again.)
+            if (std::strstr(line, "too short for a gun"))
+                continue;
             refused.push_back(r);
+        }
         else
             ++broken;
     }
@@ -1125,11 +1175,50 @@ void Watch::Next(uint32_t frame) {
     seenCount = 0;
 }
 
-bool GunSized(const float* keptMin, const float* keptMax) {
+bool GunSized(const float* keptMin, const float* keptMax, bool sidearm) {
     if (!keptMin || !keptMax || !Finite(keptMin, 3) || !Finite(keptMax, 3))
         return false;
     const float x = keptMax[0] - keptMin[0], y = keptMax[1] - keptMin[1], z = keptMax[2] - keptMin[2];
-    return z >= kGunLeast && z >= x && z >= y;
+    return z >= (sidearm ? kSidearmLeast : kGunLeast) && z >= x && z >= y;
+}
+
+std::atomic<bool> g_sidearm{false};
+void SetSidearm(bool sidearm) {
+    g_sidearm.store(sidearm, std::memory_order_relaxed);
+}
+
+bool TipsOverForTest(const bodyfit::Result& body) {
+    return TipsOver(body);
+}
+
+bool OntoKeel(bodyfit::Result& body) {
+    if (body.hullPoints <= 0)
+        return false;
+    float lowest = body.hull[0][1];
+    for (int i = 1; i < body.hullPoints; ++i)
+        lowest = std::min(lowest, body.hull[i][1]);
+    for (int i = 0; i < body.hullPoints; ++i)
+        if (body.hull[i][1] < lowest + kBottomBand)
+            body.hull[i][0] = body.keelX;
+    // Then every point still touching the ground off the keel in one of TipsOver's tilts (the SVD's: its middle 6 mm beside the keel, still standing
+    // after the band, the bench 2026-12-14), a few rounds: each point moved changes the others' reach a little.
+    for (int round = 0; round < 4 && !TipsOver(body); ++round) {
+        bool moved = false;
+        for (int roll = -kUprightRoll; roll <= kUprightRoll; ++roll)
+            for (int pitch = -kUprightPitch; pitch <= kUprightPitch; pitch += kUprightPitchStep) {
+                const float r = static_cast<float>(roll) * kDegree, p = static_cast<float>(pitch) * kDegree;
+                const float down[3] = {std::sin(r) * std::cos(p), -std::cos(r) * std::cos(p), std::sin(p)};
+                float most = -1e9f;
+                for (int i = 0; i < body.hullPoints; ++i)
+                    most = std::max(most, body.hull[i][0] * down[0] + body.hull[i][1] * down[1] + body.hull[i][2] * down[2]);
+                for (int i = 0; i < body.hullPoints; ++i)
+                    if (body.hull[i][0] * down[0] + body.hull[i][1] * down[1] + body.hull[i][2] * down[2] > most - kTouch && body.hull[i][0] != body.keelX)
+                        body.hull[i][0] = body.keelX, moved = true;
+            }
+        if (!moved)
+            break;
+    }
+    return TipsOver(body);
 }
 
 bool FitCapture(const Capture& c, Fitted& out) {
@@ -1270,20 +1359,28 @@ bool FitCapture(const Capture& c, Fitted& out) {
         for (int k = 0; k < 3; ++k)
             points[size_t(v) * 3 + k] = sum[k] / static_cast<float>(r.weights);
     }
-    const bodyfit::Result body = bodyfit::Fit(points.data(), mainBone.data(), n, tris.data(), static_cast<int>(tris.size() / 3));
+    bodyfit::Result body = bodyfit::Fit(points.data(), mainBone.data(), n, tris.data(), static_cast<int>(tris.size() / 3));
     if (!body.ok)
         return refuse(body.why, kThisLaunch);  // (its points as the palette posed them: out of reach, or not numbers)
     std::memcpy(out.keptMin, body.hullMin, sizeof(out.keptMin));
     std::memcpy(out.keptMax, body.hullMax, sizeof(out.keptMax));
-    if (body.hullMax[2] - body.hullMin[2] < kGunLeast)
-        return refuse("too short for a gun", kForGood);
-    if (!GunSized(body.hullMin, body.hullMax))
+    // (Too short only till the next launch: it depends on the slot in the hands, a pistol's 0.19 m is a sidearm's length, a knife's isn't a gun's.)
+    const bool sidearm = g_sidearm.load(std::memory_order_relaxed);
+    if (body.hullMax[2] - body.hullMin[2] < (sidearm ? kSidearmLeast : kGunLeast)) {
+        Log("Held gun: draw %u from %u kept %.3f m long along z (%.3f across, %.3f up), the sidearm's slot %s in the hands", c.count, c.start,
+            body.hullMax[2] - body.hullMin[2], body.hullMax[0] - body.hullMin[0], body.hullMax[1] - body.hullMin[1], sidearm ? "is" : "isn't");
+        return refuse("too short for a gun", kThisLaunch);
+    }
+    if (!GunSized(body.hullMin, body.hullMax, sidearm))
         return refuse("not shaped like a gun (not longest along its z)", kForGood);
     // Under a narrow bottom bodyfit puts on the keel only what's no wider than the core there: a bottom wider than a slim core (a magazine wider
     // than its receiver) keeps its own corners, and the gun could stand on them. Every known gun's body touches upright on its keel alone (bodytest
     // b6); a learned one that wouldn't is refused (as its magazine was posed that once), never left standing on the ground.
-    if (body.footprint < bodyfit::Options{}.standWidth && !TipsOver(body))
+    if (body.footprint < bodyfit::Options{}.standWidth && !TipsOver(body) && !OntoKeel(body)) {
+        Log("Held gun: draw %u from %u: its middle %.4f m beside its keel (at least %.4f to tip), %d hull points, footprint %.3f m", c.count, c.start,
+            body.centre[0] - body.keelX, kKeelBeside, body.hullPoints, body.footprint);
         return refuse("its body would stand on its narrow bottom (upright it touches off its keel)", kThisLaunch);
+    }
     std::memcpy(out.boxMin, body.boxMin, sizeof(out.boxMin));
     std::memcpy(out.boxMax, body.boxMax, sizeof(out.boxMax));
     std::memcpy(out.hullMin, body.hullMin, sizeof(out.hullMin));
@@ -1655,6 +1752,15 @@ const Row* Find(uint32_t count, uint32_t start) {
     return nullptr;
 }
 
+const Row* Rows(int& count) {
+    count = 0;
+    const Table* t = g_mode.load(std::memory_order_relaxed) ? g_table.load(std::memory_order_acquire) : nullptr;
+    if (!t || t->rows.empty())
+        return nullptr;
+    count = static_cast<int>(t->rows.size());
+    return t->rows.data();
+}
+
 const Row* ByBody(uint32_t bodyIndices) {
     if (!g_mode.load(std::memory_order_relaxed))
         return nullptr;
@@ -1672,8 +1778,9 @@ void NotePalms(uint32_t bodyIndices, const float* right, const float* left) {
         return;
     std::lock_guard lock(g_mutex);
     Gun* g = GunByCount(bodyIndices);
-    // Once the hands hold it its palms stay as they are: the gun never jumps in the hands.
-    if (!g || g->saved.row.ready)
+    // Once the hands hold it with its palms known they stay as they are: the gun never jumps in the hands. Held before they were (ready without them),
+    // the first the rig takes are kept, and saved.
+    if (!g || (g->saved.row.ready && g->saved.row.palms))
         return;
     Row& r = g->saved.row;
     if (r.palms && Distance(r.rightPalm, right) < kPalmSame && Distance(r.leftPalm, left) < kPalmSame)
@@ -1681,6 +1788,11 @@ void NotePalms(uint32_t bodyIndices, const float* right, const float* left) {
     std::memcpy(r.rightPalm, right, sizeof(r.rightPalm));
     std::memcpy(r.leftPalm, left, sizeof(r.leftPalm));
     r.palms = true;
+    if (r.ready) {
+        g_saveWanted = true;
+        Log("Held gun: %u's palms learned from the game's hands on it: right (%.3f %.3f %.3f), left (%.3f %.3f %.3f)", r.bodyIndices, right[0], right[1],
+            right[2], left[0], left[1], left[2]);
+    }
     CheckReady(*g);
     Publish();
 }

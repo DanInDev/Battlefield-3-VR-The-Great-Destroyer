@@ -8858,8 +8858,12 @@ void NoteHeldPalms(const float* right, const float* left) {
     const bool taken = heldpalms::Note(g_heldPalms, right, left, GetTickCount64(), input::Sprinting());
     g_heldMoving.store(g_heldPalms.moving);
     g_rigPalmsHome = g_heldPalms.home;
-    if (taken)
+    if (taken) {
         Log("Held gun: the game's palms rest on it at right (%.3f %.3f %.3f), left (%.3f %.3f %.3f)", right[0], right[1], right[2], left[0], left[1], left[2]);
+        // A learned gun's (#36): kept in its row, so the next launch holds it right from the first frame.
+        if (const UINT kind = g_heldKind.load(std::memory_order_relaxed); kind && gunlearn::ByBody(kind))
+            gunlearn::NotePalms(kind, right, left);
+    }
 }
 
 void LearnRig(const ArmDraw& draw, const float* bones, const float* frameInverse) {
@@ -9316,6 +9320,7 @@ std::atomic<uintptr_t> g_at4Shot[8] = {};
 float g_at4ShotLast[std::size(g_at4Shot)][3] = {};  // what was last written at each (under g_at4ShotMutex)
 std::mutex g_at4ShotMutex;                           // the writer (a draw's) and the putting back (Update's): one at a time
 std::atomic<uint32_t> g_at4ShotFrame{0};             // the frame (g_frameSerial) its start was last written in; 0 none since put back
+constexpr size_t kNoSpreadGun = 1002;  // HeldKind's spreadGun: a learned gun (#36): no scan of its scatter yet, the game's own
 constexpr size_t kAt4Gun = 1001;  // HeldKind's spreadGun: this is no rifle; its rocket's start and its scatter are FindAt4's
 constexpr float kAt4ShotStart[3] = {at4shot::kStart[0], at4shot::kStart[1], at4shot::kStart[2]};  // its data's (the SMAW's too)
 
@@ -10030,6 +10035,7 @@ struct HeldKind {
     UINT depthStart = 0; // where its depth pass starts, if not as many indices in as it has
     float right = 0.0f;  // degrees its sights' line lies right of z (toward -x): turned that much too, so they look along the aim (only the AT4's isn't 0;
                          // with 0 every place that turns a gun by its up is as before, bit for bit: hands.cpp's SightsTurn)
+    const gunlearn::Row* learned = nullptr;  // a gun the learner learned (#36, LearnedKinds): its row, its body and box for the hands
 };
 // The AN-94 (reloadrec and the mesh, 2026-11-05): the seated magazine on its frame x +-1.3 cm, y -16.2 to 3.3 cm, z 34.8 to 47.0 cm, curving forward; its lever's knob on the right.
 constexpr handmag::Gun kAn94Mag{{0.0f, 0.033f, 0.386f}, {0.0f, -0.075f, 0.410f}, {0.0f, -0.012f, 0.340f}, {0.0f, 0.005f, 0.424f}, -0.05f, {-0.034f, 0.068f, 0.495f}, 0.113f, 25.0f * 3.14159265f / 180.0f, {0.0f, -0.008f, 0.010f}, magposes::kAn94Hold, magposes::kAn94Fingers, false, false, {{0.023f, 0.348f}, {-0.065f, 0.365f}, {-0.152f, 0.404f}}, magposes::kAn94LeverHold, magposes::kAn94LeverFingers, false, {},0.0f, {}, 0.0f, nullptr, magposes::kAn94LeverUnderHold, magposes::kAn94LeverUnderFingers};
@@ -10271,6 +10277,68 @@ const HeldTube* TubeOf(const HeldKind& kind) {
 // Only those measured. Anything else with the first-person pass's stencil, a knife, a grenade, a Stinger, a gun from another level, stays as the game draws it until it's been measured in its turn: its frame bone isn't
 // known (the RPK's bone 0 is its lever).
 constexpr HeldKind kHeldUnknown{0, 0, 0.0f, {0.0f, 0.09f, 0.75f}, {0.0f, 0.07f, 0.75f}, {-0.017f, 0.05f, 0.25f}, {-0.023f, -0.059f, 0.192f}, {0.002f, -0.018f, 0.561f}, nullptr, 0, 0, nullptr};
+
+// The guns the learner learned (#36, weapon.txt "learnguns 1"), each ready row as a held kind of its own: its frame bone, depth pass, sights' guess and
+// body from the row; no magazine of the mod's (the game's own reload), no scan of its scatter (kNoSpreadGun); its palms the row's once the rig has seen
+// them, till then the unknown gun's (the hands use the game's palms as soon as they're learned: HeldNow). Remade whenever the learner publishes; each
+// one made is kept for good (a draw thread may hold it), as the learner keeps its tables.
+constexpr int kMostLearned = 64;
+struct LearnedKinds {
+    const gunlearn::Row* key = nullptr;  // gunlearn::Rows' pointer these were made from
+    int count = 0;
+    HeldKind kinds[kMostLearned];
+};
+const LearnedKinds& Learned() {
+    static const LearnedKinds s_none{};
+    static std::atomic<const LearnedKinds*> s_now{nullptr};
+    static std::mutex s_making;
+    int rows = 0;
+    const gunlearn::Row* row = gunlearn::Rows(rows);
+    const LearnedKinds* now = s_now.load(std::memory_order_acquire);
+    if (now ? now->key == row : !row)
+        return now ? *now : s_none;
+    std::lock_guard lock(s_making);
+    now = s_now.load(std::memory_order_acquire);
+    if (now ? now->key == row : !row)
+        return now ? *now : s_none;
+    auto* made = new LearnedKinds;
+    made->key = row;
+    for (int i = 0; i < rows && made->count < kMostLearned; ++i) {
+        const gunlearn::Row& r = row[i];
+        if (!r.ready || !r.bodyIndices || r.frameBone < 0 || !r.depthIndices)
+            continue;
+        HeldKind& k = made->kinds[made->count++];
+        k = kHeldUnknown;
+        k.bodyIndices = r.bodyIndices, k.bodyStart = r.bodyStart, k.frameBone = r.frameBone;
+        k.depthIndices = r.depthIndices, k.depthStart = r.depthStart, k.depthFrame = r.depthFrame == r.frameBone ? -1 : r.depthFrame;
+        k.up = r.up;
+        std::memcpy(k.sights, r.sights, sizeof(k.sights));
+        std::memcpy(k.muzzle, r.muzzle, sizeof(k.muzzle));
+        std::memcpy(k.port, r.port, sizeof(k.port));
+        if (r.palms) {
+            std::memcpy(k.rightPalm, r.rightPalm, sizeof(k.rightPalm));
+            std::memcpy(k.leftPalm, r.leftPalm, sizeof(k.leftPalm));
+        }
+        k.spreadGun = kNoSpreadGun;
+        k.learned = &r;
+    }
+    s_now.store(made, std::memory_order_release);
+    if (made->count)
+        Log("Held gun: %d learned guns held as the mod's own (learnguns)", made->count);
+    return *made;
+}
+// Every held kind: the table's, then the learned (#36). fn(kind) true stops at that one, which is returned; none, nullptr.
+template <class Fn>
+const HeldKind* AnyHeldKind(Fn&& fn) {
+    for (const HeldKind& k : kHeldKinds)
+        if (fn(k))
+            return &k;
+    const LearnedKinds& l = Learned();
+    for (int i = 0; i < l.count; ++i)
+        if (fn(l.kinds[i]))
+            return &l.kinds[i];
+    return nullptr;
+}
 // The enemies' magnified sights on a gun held this way: rigid draws of their own with their bone 0 on the gun (found by putting each on the test gun, 2026-11-05): the body's two passes, the glass, and in
 // the sight's own model the glass's middle and radius; the power as the game's own zoom has it, its FOV against the unzoomed 55.
 struct HeldSight {
@@ -10495,10 +10563,8 @@ AttachSeen g_attachSeen[std::size(gunbodies::kAttach)];
 
 const HeldKind& HeldKindNow() {
     const UINT indices = g_heldKind.load(std::memory_order_relaxed);
-    for (const HeldKind& kind : kHeldKinds)
-        if (kind.bodyIndices == indices)
-            return kind;
-    return kHeldUnknown;
+    const HeldKind* kind = AnyHeldKind([&](const HeldKind& k) { return k.bodyIndices == indices; });
+    return kind ? *kind : kHeldUnknown;
 }
 
 // A draw of the gun in hand with a magazine in a hand not drawn, under g_handsMutex: no seat for its magazine's bone (seat), or the game's own moves on the
@@ -10940,12 +11006,13 @@ bool DrawHeldPart(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, I
     // Its body and its depth pass, by their counts; what comes with them, its sights and the rest, goes where they go.
     UINT bodyOfKind = 0;
     bool colour = false, depth = false;
-    for (const HeldKind& held : kHeldKinds) {
+    AnyHeldKind([&](const HeldKind& held) {
         if (start == held.bodyStart && count == held.bodyIndices)
             colour = true, bodyOfKind = held.bodyIndices;
         else if (count == held.depthIndices && start == (held.depthStart ? held.depthStart : held.depthIndices))
             depth = true, bodyOfKind = held.bodyIndices;
-    }
+        return false;  // (every kind: as the loop it was)
+    });
     if (colour || depth) {
         g_heldAtKind = bodyOfKind;  // (before the stamp: once that says a gun is drawn, this says which)
         g_heldAt = now;
@@ -11194,7 +11261,8 @@ bool DrawHeldPart(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, I
                 static int s_firingFrames = 0, s_firingSlot = 0;
                 static bool s_adoptNext = true;  // the next firing state to hold 30 frames is the one the last scan was for
                 bool taken = false;
-                if (t.gun && kind.spreadGun != kStingerGun && kind.spreadGun != kAt4Gun && g_heldShotOn.load(std::memory_order_relaxed) &&
+                if (t.gun && kind.spreadGun != kStingerGun && kind.spreadGun != kAt4Gun && kind.spreadGun != kNoSpreadGun &&
+                    g_heldShotOn.load(std::memory_order_relaxed) &&
                     frameNow != s_firingFrame) {
                     s_firingFrame = frameNow;
                     const int slot = ammo::HandSlot() == 1 ? 1 : 0;
@@ -11221,7 +11289,7 @@ bool DrawHeldPart(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, I
                 static int s_scannedCount = 0;
                 static bool s_scanPending = false;
                 bool scanNow = false;
-                if (t.gun) {
+                if (t.gun && kind.spreadGun != kNoSpreadGun) {  // (a learned gun, #36: no row of its own in the scatter's table; the game's scatter)
                     const ULONGLONG last = s_spread.load();
                     const bool fresh = !last || now - last > 600000 || (now - before > 15000 && now - last > 15000);
                     if (fresh)
@@ -11918,10 +11986,11 @@ static bool SightKey(const HeldSight& sight, const DrawKey& key) {
 char FpBatchKind(const DrawKey& key) {
     if (WeaponPass(key) < kWeaponPassCount)
         return 'W';
-    for (const HeldKind& held : kHeldKinds)
-        if ((key.startIndex == held.bodyStart && key.indexCount == held.bodyIndices) ||
-            (held.depthIndices && key.indexCount == held.depthIndices && key.startIndex == (held.depthStart ? held.depthStart : held.depthIndices)))
-            return 'G';
+    if (AnyHeldKind([&](const HeldKind& held) {
+            return (key.startIndex == held.bodyStart && key.indexCount == held.bodyIndices) ||
+                   (held.depthIndices && key.indexCount == held.depthIndices && key.startIndex == (held.depthStart ? held.depthStart : held.depthIndices));
+        }))
+        return 'G';
     for (const ArmDraw& d : kGunPartDraws)
         if (d.key == key && PartTaken(d))
             return 'P';
@@ -12036,17 +12105,45 @@ void LearnDraw(ID3D11DeviceContext* ctx, const DrawKey& key) {
     // (gunlearn::Handed: never a tagged draw; nothing while a known gun was drawn lately; the test's known gun let through.)
     const uint32_t test = gunlearn::TestBody();
     const bool testGun = test && known && (key.indexCount == test || (kind == 'G' && LearnTestDepth(key, test)));
-    if (!gunlearn::Handed(kind, test, testGun, g_learnKnownSeen.load(std::memory_order_relaxed), g_learnKnownFrame.load(std::memory_order_relaxed), frame))
+    // Why the depth-only draws (the depth pass's hunt wants them) were kept from the learner, said every 30 s (#36: the G36C's depth pass never found
+    // on the bench, 2026-12-14).
+    static std::atomic<uint32_t> s_depthSeen, s_depthTagged, s_depthKnown, s_depthStencil, s_depthPalette, s_depthHanded;
+    static std::atomic<ULONGLONG> s_depthSaid{0};
+    const bool depthOnly = !gunlearn::ColourDraw(ctx);
+    if (depthOnly) {
+        s_depthSeen.fetch_add(1, std::memory_order_relaxed);
+        const ULONGLONG now = GetTickCount64();
+        ULONGLONG said = s_depthSaid.load(std::memory_order_relaxed);
+        if (now - said >= 30000 && s_depthSaid.compare_exchange_strong(said, now))
+            Log("Held gun: the learner's feed, depth-only draws in 30 s: %u, kept out as tagged %u, while a known gun was drawn %u, not first-person %u, "
+                "not the player's palette %u; handed over %u", s_depthSeen.exchange(0), s_depthTagged.exchange(0), s_depthKnown.exchange(0),
+                s_depthStencil.exchange(0), s_depthPalette.exchange(0), s_depthHanded.exchange(0));
+    }
+    if (!gunlearn::Handed(kind, test, testGun, g_learnKnownSeen.load(std::memory_order_relaxed), g_learnKnownFrame.load(std::memory_order_relaxed), frame)) {
+        if (depthOnly)
+            (kind ? s_depthTagged : s_depthKnown).fetch_add(1, std::memory_order_relaxed);
         return;
+    }
     ID3D11DepthStencilState* state = nullptr;
     UINT ref = 0;
     ctx->OMGetDepthStencilState(&state, &ref);
     if (state)
         state->Release();
-    if (!(ref & kFirstPersonStencil))
+    if (!(ref & kFirstPersonStencil)) {
+        if (depthOnly)
+            s_depthStencil.fetch_add(1, std::memory_order_relaxed);
         return;
-    if (!t_upload.resource || t_upload.bytes.size() != kGloveUploadSize || !PlayersOwn(t_upload.bytes) || BoundSlot(ctx, t_upload.resource) < 0)
+    }
+    if (!t_upload.resource || t_upload.bytes.size() != kGloveUploadSize || !PlayersOwn(t_upload.bytes) || BoundSlot(ctx, t_upload.resource) < 0) {
+        if (depthOnly)
+            s_depthPalette.fetch_add(1, std::memory_order_relaxed);
         return;
+    }
+    if (depthOnly)
+        s_depthHanded.fetch_add(1, std::memory_order_relaxed);
+    // (A pistol's length is a sidearm's, not too short, #36: the game's slot as the client Lua says it, else the mod's; HandSlot alone said 0 with the
+    // M9 in hand on the bench, 2026-12-14.)
+    gunlearn::SetSidearm(ammo::GameSlot() == 1 || (ammo::GameSlot() < 0 && ammo::HandSlot() == 1));
     gunlearn::NoteDraw(ctx, key.indexCount, key.startIndex, key.baseVertex, reinterpret_cast<const float*>(t_upload.bytes.data()), kGloveUploadSize / 48, frame,
                        g_viewUploads.load(std::memory_order_relaxed));
 }
@@ -13719,11 +13816,19 @@ void HeldNow(HeldNowOut& out) {
     // Its palms as HeldPalms gives them: measured, for those that are; any other's once known.
     std::memcpy(out.rightPalm, kind.rightPalm, sizeof(out.rightPalm));
     std::memcpy(out.leftPalm, kind.leftPalm, sizeof(out.leftPalm));
-    out.palms = kind.bodyIndices != 0;
+    out.palms = kind.bodyIndices != 0 && !(kind.learned && !kind.learned->palms);
     if (!out.palms && g_heldPalms.known) {
         std::memcpy(out.rightPalm, g_heldPalms.palm[0], sizeof(out.rightPalm));
         std::memcpy(out.leftPalm, g_heldPalms.palm[1], sizeof(out.leftPalm));
         out.palms = true;
+    }
+    // A learned gun (#36) is held at once: the game's palms once the rig has seen them, the unknown gun's till then.
+    if (!out.palms && kind.learned)
+        out.palms = true;
+    if (kind.learned && kind.learned->body) {
+        out.learnedBody = kind.learned->body;
+        std::memcpy(out.learnedMin, kind.learned->hullMin, sizeof(out.learnedMin));
+        std::memcpy(out.learnedMax, kind.learned->hullMax, sizeof(out.learnedMax));
     }
     // But not known before the rig has taken its kind: a gun's first draw says it's drawn a moment before RigFor takes it, and the kind and palms then are
     // the gun's before (after the launcher, none). Read in that moment, it's a switch's frame: no gun in hand yet.

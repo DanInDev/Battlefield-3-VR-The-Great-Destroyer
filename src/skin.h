@@ -9,6 +9,10 @@
 #include "handpose.h"
 #include "shellload.h"
 
+namespace loose {
+struct Spec;  // (HeldNowOut's learned body; declared again below with the rest)
+}
+
 struct ID3D11Resource;
 struct ID3D11DeviceContext;
 struct IDXGISwapChain;
@@ -497,6 +501,9 @@ struct HeldNowOut {
     float up = 0.0f;
     float right = 0.0f;  // its sights' line right of its z, degrees (HeldKind::right: the AT4's 0.68, every other gun's 0)
     const char* shape = nullptr;
+    // A gun the learner learned (#36): its body and hull box from its row (no shape of gunbodies.h's); null for every other.
+    const loose::Spec* learnedBody = nullptr;
+    float learnedMin[3] = {}, learnedMax[3] = {};
 };
 void HeldNow(HeldNowOut& out);
 // The AT4 (Operation Swordbreaker's, kHeldKinds' at4 row) drawn in hand by the mod: drawn last as the held gun and placed by the hands (as HeldAerial

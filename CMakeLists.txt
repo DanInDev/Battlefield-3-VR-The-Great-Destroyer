@@ -378,7 +378,7 @@ add_executable(profiletest tools/profiletest.cpp)
 target_compile_definitions(profiletest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 
 # Guns never seen before learned (src/gunlearn.cpp) from the mesh dumps and on a software graphics card: each one's frame bone, its parked parts, its
-# body against gunbodyfit's, the buffers it reads and refuses, its depth pass, the size of a gun, a saved row, the draw it watches, its table read by
+# body against gunbodyfit's, the buffers it reads and refuses, its depth pass, the size of a gun (a sidearm's shorter), a narrow bottom put onto its keel, a saved row, the draw it watches, its table read by
 # many threads at once and the locks' order. The graphics card is found at run time: nothing more to link.
 add_executable(learntest tools/learntest.cpp src/gunlearn.cpp src/log.cpp)
 target_compile_definitions(learntest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)

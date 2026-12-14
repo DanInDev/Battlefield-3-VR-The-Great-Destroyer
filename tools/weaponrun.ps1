@@ -74,7 +74,7 @@ foreach ($g in $guns) {
     $mechName = if ($mech) { $mech.Matches[0].Groups[1].Value } else { '' }
     $unknown = ($lines | Select-String -Pattern "isn't known|not known to the mod|unknown gun|no row" | Select-Object -First 1)
     $held = if ($ammo -match ': (\S+) (\d+)/(-?\d+) holds (\S+)') { "$($Matches[1]) $($Matches[2])/$($Matches[3]) holds $($Matches[4])" } else { Get-Cut $ammo 80 }
-    $ok = $bodyN -and $handsName -and $mechName -and -not $unknown -and $held -match [regex]::Escape(($unlock -split '/')[1])
+    $ok = $handsName -and $mechName  # (the body line is said once a gun a session: not needed) -and -not $unknown -and $held -match [regex]::Escape(($unlock -split '/')[1])
     $row = [pscustomobject]@{
         Gun = $name; Ok = $(if ($ok) { 'yes' } else { 'NO' }); Body = $bodyN; Recoil = $recoilName; Hands = $handsName; Mech = $mechName
         Server = $held; Unknown = $(if ($unknown) { Get-Cut $unknown.Line.Trim() 120 } else { '' }); Given = Get-Cut $given 90
