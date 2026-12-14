@@ -16,7 +16,8 @@
 //      of the hand still not; bracing the gun and the hand on the handguard at the low ready never
 //   7  (the gun-hand magazine glance, removed with #92: the readout never shows for the gun hand alone)
 //   8  the held magazine (HeldMagazine, #92): a magazine in the left hand brought up 30 cm and looked into shows after its dwell; the same hand at
-//      the hip with the eyes ahead, held out 60 cm, its back to the eyes, or no magazine in it (busy: the caller's) never; the right hand's mirrors
+//      the hip with the eyes ahead, held out 62 cm, its back to the eyes, or the glance told busy never; the right hand's mirrors (whether a hand
+//      holds a magazine is hands::MagazineIn's, checked on the bench: a gun held with no magazine in hand, no readout in 10 s)
 // Usage: wristglancetest
 
 #include <cmath>
@@ -325,7 +326,7 @@ void HeldMagazine() {
             {"at the hip, the eyes ahead", LookAt(kEyes, {0.0f, 1.6f, -1.0f}), GripWithPoint(hip, {0, 0, side}, {0, 1, 0}, c.offset), false},
             {"held out 62 cm and looked at", LookAt(kEyes, far), GripWithPoint(far, {0, 0, side}, {0, 1, 0}, c.offset), false},
             {"its back to the eyes", look, GripWithPoint(mag, {0, 0, -side}, {0, 1, 0}, c.offset), false},
-            {"no magazine in the hand (busy)", look, held, true},
+            {"the glance told busy (as wristdraw tells it with no magazine in a hand: hands::MagazineIn, the bench's check)", look, held, true},
         };
         for (const auto& n : never) {
             g.Reset();

@@ -7976,8 +7976,10 @@ void Update(const XrPosef& head) {
         g_launcherEmptyNow = false;
         g_tubeInHand = false, g_tubeBoltHeldNow = false;
         ammo::SetLauncherByHand(false);
-        for (int s = 0; s < 2; ++s)
+        for (int s = 0; s < 2; ++s) {
             g_emptyNow[s].store(false, std::memory_order_relaxed);  // (the seat's handles in both: no grip held from before presses E there)
+            g_magazineIn[s].store(false, std::memory_order_relaxed);  // (no magazine in a hand on the seat: no ammo readout from before it)
+        }
         return;
     }
     // Seconds since the last frame here (the steer's easing; at most 0.1).
