@@ -6690,6 +6690,11 @@ void FreeHands(skin::HandTargets& t, const float* fromHead, const float* toView,
         gunslots::Slots slots;
         togetherPrimary = posebridge::GunSlots(slots) && drawrules::ToSling(true, true, slots.current);
     }
+    // The campaign's holsters, off for the frame above, give a put-away gun straight back to the right hand ("holsters 0" never leaves a gun
+    // nobody can draw). The primary on the sling is the together holsters' own: it stays there till a squeeze at the sling (SlingDraw) or a key.
+    // The bench, 2026-12-14: without this every let-go hung at the sling for one frame and was "back in the right hand" 12 ms later.
+    if (togetherPrimary && g_grasp.holder == Holder::kStowed && hr.drawSide >= 0 && !hr.drawArmed)
+        hr.drawSide = -1;
     g_holsterTaken = 0;  // (heard: Arrive this frame, if the gun changed, and Update)
     // Flow (b)'s lay-down kept (pickrules::LaidBack): a new life on its level whose kit gives the scene's gun again in its slot (the "RPG" checkpoint after
     // a death at the fire window's end, a late hit's) makes the record again from it, put down where it lay meanwhile (HostBeforeStep) and laid there
