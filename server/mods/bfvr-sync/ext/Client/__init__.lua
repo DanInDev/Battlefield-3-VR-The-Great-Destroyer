@@ -15,7 +15,7 @@ local Objectives = require('objectives')
 
 local config = { url = 'http://127.0.0.1:47290/pose', send = true, apply = true, head = true, left = true, right = true, lean = true, stress = false, full = 30,
 	preview = true, fake = nil, wrists = true,
-	rate = 30, stale = 1000, passes = '5', bones = false, fingers = true, seats = true }
+	rate = 30, stale = 1000, interp = 'auto', motion = false, passes = '5', bones = false, fingers = true, seats = true }
 local bridge = { inFlight = false, nextTry = 0, ok = 0, failed = 0, pose = nil, at = 0, lastText = '-' }
 local relay = { since = 0, sent = 0, received = 0 }
 local others = {} -- [name] = { target = pose, shown = pose, at = ms }
@@ -209,6 +209,15 @@ Events:Subscribe('Client:PostFrameUpdate', function(deltaTime)
 	relay.sent = relay.sent + 1
 end)
 
+-- A clock in ms finer than GetTimeMS' whole milliseconds (an 8 ms frame read to the ms moves a pose 12% unevenly): os.clock where the
+-- sandbox has it (wall time on Windows), else GetTimeMS.
+local function preciseMS()
+	if os ~= nil and os.clock ~= nil then
+		return os.clock() * 1000
+	end
+	return SharedUtils:GetTimeMS()
+end
+
 NetEvents:Subscribe('bfvr:sync:from', function(name, hx, hy, hz, yaw, pitch, roll, lx, ly, lz, rx, ry, rz, flags, a1, a2, a3, a4, b1, b2, b3, b4,
 	f1, f2, f3, f4)
 	local pose = { head = Q.v(hx, hy, hz), yaw = yaw, pitch = pitch, roll = roll, left = Q.v(lx, ly, lz), right = Q.v(rx, ry, rz), flags = flags }
@@ -220,9 +229,34 @@ NetEvents:Subscribe('bfvr:sync:from', function(name, hx, hy, hz, yaw, pitch, rol
 	end
 	local entry = others[name]
 	if entry == nil then
-		others[name] = { target = pose, shown = pose, at = SharedUtils:GetTimeMS() }
+		entry = { target = pose, shown = pose, at = SharedUtils:GetTimeMS(), snaps = {}, gap = 33, jit = 5 }
+		others[name] = entry
 	else
 		entry.target, entry.at = pose, SharedUtils:GetTimeMS()
+	end
+	local now = preciseMS()
+	-- Snapshot interpolation (config.interp): each pose kept with a time on a steadied clock. The arrivals' own times carry the network's
+	-- and the frames' jitter (a pose a frame late, the next on time: a stop and a jump); the steadied time follows the arrivals' mean
+	-- spacing and is pulled a tenth of the way to each real arrival, so a late or early pose moves the clock a little, not the motion.
+	local snaps = entry.snaps
+	local last = snaps[#snaps]
+	local t = now
+	if last ~= nil then
+		local gap = now - (entry.lastArrival or now)
+		if gap > 0 and gap < 500 then
+			entry.jit = entry.jit + (math.abs(gap - entry.gap) - entry.jit) * 0.1
+			entry.gap = entry.gap + (gap - entry.gap) * 0.1
+		end
+		local expected = last.t + entry.gap
+		t = expected + (now - expected) * 0.1
+		if t < last.t + 1 or math.abs(now - t) > 250 then
+			t = math.max(last.t + 1, now - (math.abs(now - t) > 250 and 0 or 250))
+		end
+	end
+	entry.lastArrival = now
+	table.insert(snaps, { t = t, pose = pose })
+	if #snaps > 12 then
+		table.remove(snaps, 1)
 	end
 	relay.received = relay.received + 1
 end)
@@ -233,6 +267,137 @@ end
 
 local function lerpV(a, b, k)
 	return Q.v(lerp(a.x, b.x, k), lerp(a.y, b.y, k), lerp(a.z, b.z, k))
+end
+
+-- An angle's blend by the shorter way round (a yaw from 3.1 to -3.1 turns 0.08 rad, not 6.2).
+local function lerpAngle(a, b, k)
+	local d = (b - a) % (2 * math.pi)
+	if d > math.pi then
+		d = d - 2 * math.pi
+	end
+	return a + d * k
+end
+
+-- The delay a received pose is shown at (ms): the arrivals' mean spacing plus three times their jitter, so the pose after the one being
+-- shown has nearly always arrived; 'set interp <ms>' fixes it, 'set interp off' goes back to easing toward the newest pose. The delay
+-- drifts toward that aim by at most 2% of each frame's time: set afresh each frame, it wobbled with the estimates and the shown hand's speed
+-- changed 13-17% frame to frame against 3% at a fixed delay (bench, 2026-12-14); drifting, the motion is 2% faster or slower at most.
+local function interpDelay(entry, frameMS)
+	local fixed = tonumber(config.interp)
+	if fixed ~= nil then
+		return fixed
+	end
+	local aim = math.max(40, math.min(250, entry.gap + 3 * entry.jit + 8))
+	if entry.delay == nil then
+		entry.delay = aim
+	elseif frameMS ~= nil then
+		local step = 0.02 * frameMS
+		entry.delay = entry.delay + math.max(-step, math.min(step, aim - entry.delay))
+	end
+	return entry.delay
+end
+
+-- The pose at time rt between the two kept poses about it, into entry.mix (made once): positions and angles straight between them, the
+-- wrists' turns and the fingers blended as the easing does; before the oldest the oldest, past the newest the newest (no guessing ahead).
+local function poseAt(entry, rt)
+	local snaps = entry.snaps
+	local a, b = snaps[1], snaps[#snaps]
+	if a == nil then
+		return entry.target, 0
+	end
+	local k = 0
+	if rt >= b.t then
+		a, k = b, 0
+	elseif rt > a.t then
+		for i = #snaps - 1, 1, -1 do
+			if snaps[i].t <= rt then
+				a, b = snaps[i], snaps[i + 1]
+				k = (rt - a.t) / math.max(1, b.t - a.t)
+				break
+			end
+		end
+	end
+	local pa, pb = a.pose, (k > 0 and b.pose or a.pose)
+	local m = entry.mix
+	if m == nil then
+		m = { head = Q.v(0, 0, 0), left = Q.v(0, 0, 0), right = Q.v(0, 0, 0) }
+		entry.mix = m
+	end
+	m.yaw, m.pitch, m.roll = lerpAngle(pa.yaw, pb.yaw, k), lerpAngle(pa.pitch, pb.pitch, k), lerpAngle(pa.roll, pb.roll, k)
+	for _, part in ipairs({ 'head', 'left', 'right' }) do
+		local x, y = pa[part], pb[part]
+		m[part].x, m[part].y, m[part].z = lerp(x.x, y.x, k), lerp(x.y, y.y, k), lerp(x.z, y.z, k)
+	end
+	m.flags = pb.flags
+	if pa.fingers ~= nil and pb.fingers ~= nil then
+		m.fingers = m.fingers or { 0, 0, 0, 0 }
+		for i = 1, 4 do
+			m.fingers[i] = lerp(pa.fingers[i], pb.fingers[i], k)
+		end
+	else
+		m.fingers = pb.fingers
+	end
+	if pa.turns ~= nil and pb.turns ~= nil then
+		m.turns = m.turns or { 0, 0, 0, 1, 0, 0, 0, 1 }
+		for base = 0, 4, 4 do
+			local dot = 0
+			for i = 1, 4 do
+				dot = dot + pa.turns[base + i] * pb.turns[base + i]
+			end
+			local sign, len = dot < 0 and -1 or 1, 0
+			for i = 1, 4 do
+				m.turns[base + i] = lerp(pa.turns[base + i], sign * pb.turns[base + i], k)
+				len = len + m.turns[base + i] * m.turns[base + i]
+			end
+			len = math.sqrt(len)
+			for i = 1, 4 do
+				m.turns[base + i] = len > 1e-6 and m.turns[base + i] / len or (i == 4 and 1 or 0)
+			end
+		end
+	else
+		m.turns = pb.turns
+	end
+	return m, b.t - rt
+end
+
+-- How evenly a shown hand moves (the report's 'motion:' line, per player): its speed each frame, and how much that speed changes from one
+-- frame to the next against the mean speed. Easing toward a pose that steps 30 times a second makes the speed a saw (high change);
+-- moving straight between poses keeps it even. 'ahead': how much later than the shown time the pose being moved toward is (ms, mean).
+local motion = {}
+local function noteMotion(name, s, ahead, entry)
+	local m = motion[name]
+	if m == nil then
+		m = { n = 0, speed = 0, change = 0, ahead = 0, held = 0 }
+		motion[name] = m
+	end
+	m.gap, m.jit, m.delay = entry.gap, entry.jit, interpDelay(entry)
+	local p = s.right
+	local t = preciseMS()
+	local dt = m.t ~= nil and (t - m.t) / 1000 or 0
+	m.t = t
+	if m.x ~= nil and dt > 0 then
+		local v = math.sqrt((p.x - m.x) ^ 2 + (p.y - m.y) ^ 2 + (p.z - m.z) ^ 2) / dt
+		if m.v ~= nil then
+			m.n, m.speed, m.change = m.n + 1, m.speed + v, m.change + math.abs(v - m.v)
+			m.ahead = m.ahead + ahead
+			if ahead <= 0 then
+				m.held = m.held + 1
+			end
+		end
+		m.v = v
+	end
+	m.x, m.y, m.z = p.x, p.y, p.z
+end
+local function motionSummary()
+	local words = {}
+	for name, m in pairs(motion) do
+		if m.n > 0 then
+			table.insert(words, string.format('%s %d frames: speed %.2f m/s, frame-to-frame change %.0f%% of it; the next pose %.0f ms ahead, %d frames held (none to go to); poses every %.1f ms, jitter %.1f ms, shown %.0f ms late',
+				name, m.n, m.speed / m.n, 100 * m.change / math.max(1e-6, m.speed), m.ahead / m.n, m.held, m.gap or 0, m.jit or 0, m.delay or 0))
+		end
+		motion[name] = nil
+	end
+	return table.concat(words, '; ')
 end
 
 -- 3. On every other VR player's soldier, each frame (in the update pass where SetLocalTransform shows: 5).
@@ -383,16 +548,21 @@ Events:Subscribe('UpdateManager:Update', function(deltaTime, pass)
 				local usable = soldier ~= nil and soldier.isAlive and (not inSeat or config.seats) and d < 80
 				if usable and (me == nil or player.id ~= me.id or name == 'VR_Stand') then
 					local s, t = entry.shown, entry.target
-					if s == t then
+					local stepK, ahead = k, 0
+					if config.interp ~= 'off' and config.interp ~= false and entry.snaps ~= nil and first then
+						t, ahead = poseAt(entry, preciseMS() - interpDelay(entry, frameTime * 1000))
+						stepK = 1
+					end
+					if s == t or s == entry.target then
 						s = { head = Q.v(t.head.x, t.head.y, t.head.z), left = Q.v(t.left.x, t.left.y, t.left.z), right = Q.v(t.right.x, t.right.y, t.right.z),
 							yaw = t.yaw, pitch = t.pitch, roll = t.roll }
 						entry.shown = s
 					end
 					-- smoothed in place toward the newest pose (nothing made per frame)
-					s.yaw, s.pitch, s.roll = lerp(s.yaw, t.yaw, k), lerp(s.pitch, t.pitch, k), lerp(s.roll, t.roll, k)
+					s.yaw, s.pitch, s.roll = lerpAngle(s.yaw, t.yaw, stepK), lerpAngle(s.pitch, t.pitch, stepK), lerpAngle(s.roll, t.roll, stepK)
 					for _, part in ipairs(partNames) do
 						local a, b = s[part], t[part]
-						a.x, a.y, a.z = lerp(a.x, b.x, k), lerp(a.y, b.y, k), lerp(a.z, b.z, k)
+						a.x, a.y, a.z = lerp(a.x, b.x, stepK), lerp(a.y, b.y, stepK), lerp(a.z, b.z, stepK)
 					end
 					-- the fingers (issue #21): each pull eased toward the newest, as the hands are; the flags (the left on the gun) as sent
 					s.flags = t.flags
@@ -401,7 +571,7 @@ Events:Subscribe('UpdateManager:Update', function(deltaTime, pass)
 					else
 						s.fingers = s.fingers or { t.fingers[1], t.fingers[2], t.fingers[3], t.fingers[4] }
 						for i = 1, 4 do
-							s.fingers[i] = lerp(s.fingers[i], t.fingers[i], k)
+							s.fingers[i] = lerp(s.fingers[i], t.fingers[i], stepK)
 						end
 					end
 					-- the wrists' turns (issue #18): each pair blended toward the newest in one hemisphere and made unit again
@@ -416,7 +586,7 @@ Events:Subscribe('UpdateManager:Update', function(deltaTime, pass)
 							end
 							local sign, len = dot < 0 and -1 or 1, 0
 							for i = 1, 4 do
-								s.turns[base + i] = lerp(s.turns[base + i], sign * t.turns[base + i], k)
+								s.turns[base + i] = lerp(s.turns[base + i], sign * t.turns[base + i], stepK)
 								len = len + s.turns[base + i] * s.turns[base + i]
 							end
 							len = math.sqrt(len)
@@ -424,6 +594,9 @@ Events:Subscribe('UpdateManager:Update', function(deltaTime, pass)
 								s.turns[base + i] = len > 1e-6 and s.turns[base + i] / len or (i == 4 and 1 or 0)
 							end
 						end
+					end
+					if first and config.motion == true then
+						noteMotion(name, s, ahead, entry)
 					end
 					local what
 					if inSeat then
@@ -609,7 +782,7 @@ Events:Subscribe('Level:Destroy', function()
 end)
 
 -- The server mod's version for the VR mod (docs/MULTIPLAYER.md: the same build on every side): told every 30 s, the DLL logs a change.
-local MOD_VERSION = '0.2.6' -- in step with mod.json and the server part's
+local MOD_VERSION = '0.2.7' -- in step with mod.json and the server part's
 local versionDue = 0
 
 Events:Subscribe('Engine:Update', function(deltaTime)
@@ -755,6 +928,10 @@ Events:Subscribe('Engine:Update', function(deltaTime)
 		table.insert(lines, string.format('check: the hands off their targets (median/90th percentile) right=%s left=%s', S.checkSummary('right'),
 			S.checkSummary('left')))
 		table.insert(lines, 'jitter: ' .. S.jitterSummary() .. '; passes ' .. tostring(config.passes) .. ', hand ours/seen by pass ' .. probeSummary())
+	end
+	if config.motion == true then
+		local mode = (config.interp == 'off' or config.interp == false) and 'off: eased toward the newest pose, the late figure what interp would use' or tostring(config.interp)
+		table.insert(lines, string.format('motion (interp %s): %s', mode, motionSummary()))
 	end
 	if config.bones == true then
 		table.insert(lines, 'bones under the left hand: ' .. S.below(S.ids.lefthand) .. ' | under the right hand: ' .. S.below(S.ids.righthand))
