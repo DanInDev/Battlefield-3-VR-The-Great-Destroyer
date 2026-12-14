@@ -11847,7 +11847,17 @@ void ScanOwnDraw(ID3D11DeviceContext* ctx, UINT count, UINT start, INT base) {
 
 // weapon.txt "fpbatchlog 1" (fpbatch.h): what skin.cpp makes of a draw, one letter for the probe's log. W the M416's passes (kWeaponPasses), G a held gun's
 // body, its colour or depth pass (kHeldKinds), P a part of the M416 placed as its body is (kGunPartDraws: its ACOG, its launcher), A the gloves, the
-// arms and the body (kArmDraws), B the bare arms, their cuffs or their body (barestate.h), L the launcher (kLauncher*); 0 none of these.
+// arms and the body (kArmDraws), B the bare arms, their cuffs or their body (barestate.h), L the launcher (kLauncher*), S a sight of a held gun
+// (kHeldSights: its body, depth, glass, own marks or parts; issue #45, so a multiplayer optic's draws show whether a row knows them); 0 none of these.
+static bool SightKey(const HeldSight& sight, const DrawKey& key) {
+    const DrawKey keys[] = {sight.body, sight.depth, sight.glass, sight.ownMarks, sight.parts[0], sight.parts[1]};
+    // (by count and start, as a held gun's body is: the base vertex is where this level's buffer put the model, measured 0 in the campaign)
+    for (const DrawKey& k : keys)
+        if (k.indexCount && k.indexCount == key.indexCount && k.startIndex == key.startIndex)
+            return true;
+    return false;
+}
+
 char FpBatchKind(const DrawKey& key) {
     if (WeaponPass(key) < kWeaponPassCount)
         return 'W';
@@ -11865,6 +11875,9 @@ char FpBatchKind(const DrawKey& key) {
         return 'B';
     if (key == kLauncherA || key == kLauncherB || key == kLauncherC || key == kLauncherDepth)
         return 'L';
+    for (const HeldSight& sight : kHeldSights)
+        if (SightKey(sight, key))
+            return 'S';
     return 0;
 }
 

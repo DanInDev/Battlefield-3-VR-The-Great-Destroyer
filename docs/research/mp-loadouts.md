@@ -229,6 +229,27 @@ paths above) with `fpbatchlog 30` (30 kinds of batch a second, not 12). The keys
 another kind of batch had too", the same pattern as the defibrillator's and the repair tool's: the gadget's own `N/N` and `N/0`; the `A`
 keys in the same lines are the arms'. Key 3 from the rifle brought nothing up on #50's bench: `give` is the dependable way.
 
+## The optics' draws (#45, bench of 2026-12-14)
+
+Each fitted by the server (`bfvr.sync give Morsien <gun unlock> 0 <optic unlock>`; `bfvr.sync unlocks <path> ...` says which unlock paths
+exist), `fpbatchlog 30`, the keys new against the same gun with no optic. Unlock paths: `Weapons/<gun>/U_<gun>_<name>`, the names (any case)
+`RX01`, `M145`, `IRNV`, `PKA`, `Rifle_Scope`, `Acog`, `EOTech`, `Kobra` (M16A4) and `PSO-1`, `PKS-07`, `Ballistic_Scope` (SVD, M40A5).
+Glass `g/0`, body `N/g`, depth `N/(g+N)` as the known rows have them.
+
+| Optic | Mesh | Keys | Row |
+| --- | --- | --- | --- |
+| Reflex (RX01) | `rx_01_1p_Mesh` | `210/0`, `6642/210`, `6642/7020`; a part `168/6852` (between body and depth) | no |
+| M145 | `m145_1p_Mesh` | `48/0`, `6162/48`, `6162/6210` | no (`48/0` is also the PK-A's glass key) |
+| IRNV | `irnv_1p_Mesh` | `24/0`, `6441/24`, `6441/6465` | no |
+| Ballistic 12x (SVD) | `ballistic_scope_1p_Mesh` | `10077/0` (body first), `84/10077`, `10077/10161` | no |
+| PK-A | `pka_1p_Mesh` | `48/0`, `3723/48`, `3723/3771` | yes, the keys match |
+| PSO-1 (SVD) | `pso-1_1p_Mesh` | `72/0`, `10599/72`, `10599/10671` | yes, the keys match |
+| Rifle scope (M16A4 and SVD: one model) | `rifle_scope_1p_Mesh` | `156/0`, `12642/156`, `12642/12798` | yes, the keys match |
+
+With an optic fitted the gun also draws its mount: the M16A4 `m16_sight_1p_Mesh` (`798/0`, `798/798`), the SVD `sightrail_1p_Mesh`
+(`4689/0`, `4689/4689`). The rows for the four new optics still need their eyepiece, radius, zoomed FOV and marks measured; the campaign's
+rows may cover some of them already (the owner, 2026-12-14: not a priority now).
+
 ## Pitfalls met on the bench
 
 - **The round ends under you.** On TDM the bots reach the kill limit in about 20 min; the level reloads (a black window for

@@ -5,6 +5,7 @@
 //   2  a run of frames as #28's bench saw them: the UMP-45 with its laser (12/0 every frame, no 9273/12): never taken; the M416 with its ACOG (9273/12
 //      then 12/0 each frame): every frame; a switch from the M416 to the UMP-45: taken for the 2 frames after, then never
 //   3  skin.cpp: the lookup (FindArmDraw) and fpbatchlog's tag (FpBatchKind) both by the rule, the body's frame kept at DrawIndexed's first step
+//   4  skin.cpp: fpbatchlog tags every key of a kHeldSights row 'S', after the M416's parts and the launcher (issue #45)
 // Usage: partkeytest (from the project's folder, for 3)
 
 #include <cstdarg>
@@ -99,6 +100,20 @@ void Wiring() {
         ++plain;
     Check(!src.empty() && find && tag && first && plain == 0, "read %d; FindArmDraw by the rule %d; FpBatchKind by it %d; the body's frame kept before either %d; a lookup by key alone left %d",
           !src.empty(), find, tag, first, plain);
+
+    // 4 (issue #45): fpbatchlog tags a sight row's draws 'S': every key of a kHeldSights row (body, depth, glass, own marks, parts), only after
+    // the M416's own parts ('P', its ACOG included) and the launcher, so a key already known as something else keeps its letter.
+    printf("4  skin.cpp: a sight row's draws tagged S\n");
+    const size_t fn = src.find("char FpBatchKind(const DrawKey& key) {");
+    const size_t end = fn == std::string::npos ? fn : src.find("\n}\n", fn);
+    const std::string body = fn == std::string::npos || end == std::string::npos ? std::string() : src.substr(fn, end - fn);
+    const bool keys = src.find("const DrawKey keys[] = {sight.body, sight.depth, sight.glass, sight.ownMarks, sight.parts[0], sight.parts[1]};") != std::string::npos &&
+                      src.find("if (k.indexCount && k.indexCount == key.indexCount && k.startIndex == key.startIndex)") != std::string::npos;
+    const size_t p = body.find("return 'P';"), l = body.find("return 'L';"), sAt = body.find("return 'S';");
+    const bool loop = body.find("for (const HeldSight& sight : kHeldSights)\n        if (SightKey(sight, key))\n            return 'S';") != std::string::npos;
+    Check(!body.empty() && keys && loop && p != std::string::npos && l != std::string::npos && sAt != std::string::npos && p < sAt && l < sAt,
+          "FpBatchKind found %d; every key of a row (empty ones skipped) %d; the rows' loop returns S %d; S after P %d and after L %d", !body.empty(), keys, loop,
+          p != std::string::npos && sAt != std::string::npos && p < sAt, l != std::string::npos && sAt != std::string::npos && l < sAt);
 }
 
 }  // namespace

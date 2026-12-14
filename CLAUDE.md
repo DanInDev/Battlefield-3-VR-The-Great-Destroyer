@@ -196,3 +196,7 @@ read and carried along, and a fifth on subagents, most of that on repeat verifie
   spawned on both teams after it. Run `vu-server.ps1 squad 8` again, deploy, then `stand on` and `mirror <name>`.
 - 2026-12-14: the bench's focus was refused with **`SearchHost`** (Windows' Start/Search panel) in front while the owner used the PC; an Alt tap
   doesn't get past it. Nothing to do but wait for the panel to close.
+- 2026-12-14: RCON `serverInfo` names the map list's map, not the level running: after `mapList.clear`/`add`/`runNextRound` it said MP_Subway while
+  the client still played Seine Crossing (the client's objectives line and its position told). A second `runNextRound` changed the level.
+- 2026-12-14: our server crashed ("VU Error" window, a dump in `%LOCALAPPDATA%\VeniceUnleashed\dumps`) as the bench client left and rejoined,
+  its soldier last holding a gun given with attachments by `bfvr.sync give`; the cause not proven. `vu-server.ps1 stop`, `start`, then the bench's.
