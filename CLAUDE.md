@@ -219,3 +219,6 @@ read and carried along, and a fifth on subagents, most of that on repeat verifie
 - 2026-12-14 (#66): VU's client `vu.exe` is BF3's own image at 0x400000 (the log's `bf3.exe+X` offsets and engine addresses hold there).
   `tools\dumpimage.ps1 -Process vu -Out build\vu_mem.exe` (32-bit PowerShell) dumps it for dumpbin. To find where the game keeps something
   of another soldier's: write a marker from Lua, `posescan x y z` in weapon.txt to find it, `posewatch <hex>` for its writers.
+- 2026-12-16 (#55): the bench's **G key throws** an M67 (hold and release), it doesn't just draw it: after two presses the kit had none left and
+  key 5 drew nothing. Draw it with key 5 and refill with `rcon bfvr.sync give <me> Weapons/M67/U_M67 6`. On the bench the stand-in holds the rifle,
+  so the hands' targets always have `gun` set; the arms' look with a knife or grenade in hand needs the headset.
