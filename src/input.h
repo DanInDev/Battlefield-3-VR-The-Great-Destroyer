@@ -117,6 +117,10 @@ bool SelectKey(int key);
 void NoteHead(const XrPosef& head);
 void Bench();
 void MpTest(int n);
+// A grenade thrown along the arm (#54): the game's grenade put in the hand (G) if it isn't, the throw given to our server (posebridge::NoteThrow:
+// body frame, src/throwwire.h), and once the server has written it into the M67's shot (or 1 s with no answer: a server without it), the game's
+// own throw fired. False while one is under way. Stepped by Sync and, on the bench, by Bench. Any thread that calls it is fine.
+bool ThrowGrenade(const float velocity[3], const float offset[3], const char* who);
 // A scripted prompt's own key for a hand's use of it (hands.cpp, only where the game's own use isn't as read: pickups::UseByKey): R for the reload's
 // action (the AT4's hand-over: pickups::kUseReload) held 300 ms, with no gun in either hand (R with one is its reload); E for the interact's (a door:
 // pickups::kUseInteract) held 200 ms through the use button's own mapping (the player's key for use, as Y presses it) at the next Sync. False for

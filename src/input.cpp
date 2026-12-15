@@ -3253,6 +3253,8 @@ void NoteReachPath(int side, double t) {
 
 namespace input {
 
+void ThrowStep();  // (#54: a grenade thrown along the arm, stepped by Sync and Bench; below MpTest)
+
 bool TapPromptKey(int action, const char* why) {
     // (The interact key's: the use button's own E (Y's: the player's key for use) held kUseTapMs through its mapping, the next Sync; not while it's down
     // already, the player's own press the game's then. A press prompt takes the press, as from Y.)
@@ -4308,6 +4310,7 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
     // #41: the scoreboard as the pick input left it this frame, spot's and the quick knife's taps let go at their time.
     MpBoard(boardWanted, "the pick input held (together mode)");
     MpRelease(false);
+    ThrowStep();
 
     XrActionStateGetInfo getX{XR_TYPE_ACTION_STATE_GET_INFO};
     getX.action = g_reload;
@@ -4804,6 +4807,103 @@ void MpTest(int n) {
     g_mpTest.store(n, std::memory_order_relaxed);
 }
 
+// ---- #54: a grenade thrown along the arm ----
+// kAsked (a throw asked, any thread) -> kSelecting (G tapped till the M67 is in the hands) -> kSent (the throw on the bridge, the server's answer
+// awaited) -> kFiring (the fire button held kThrowFireMs: the game's throw, its hold-and-release let go) -> kIdle.
+enum class GrenadeThrow { kIdle, kAsked, kSelecting, kSent, kFiring };
+std::atomic<int> g_throwState{static_cast<int>(GrenadeThrow::kIdle)};
+float g_throwVelocity[3] = {}, g_throwOffset[3] = {};
+const char* g_throwWho = "";
+ULONGLONG g_throwAt = 0, g_throwKeyUntil = 0;
+unsigned g_throwSeq = 0;
+constexpr ULONGLONG kThrowSelectMs = 1500, kThrowAnswerMs = 1000, kThrowFireMs = 120, kThrowKeyMs = 120;
+
+bool M67InHands() {
+    gunslots::Slots slots;
+    return posebridge::GunSlots(slots) && slots.current >= 0 && slots.current < gunslots::kSlots && std::strstr(slots.name[slots.current], "M67");
+}
+
+void ThrowStep() {
+    const auto state = static_cast<GrenadeThrow>(g_throwState.load());
+    if (state == GrenadeThrow::kIdle)
+        return;
+    const ULONGLONG now = GetTickCount64();
+    auto to = [&](GrenadeThrow next) {
+        g_throwState.store(static_cast<int>(next));
+        g_throwAt = now;
+    };
+    if (g_throwKeyUntil && now >= g_throwKeyUntil) {
+        SendKey(kScanG, false);
+        g_throwKeyUntil = 0;
+    }
+    switch (state) {
+    case GrenadeThrow::kAsked:
+        if (M67InHands()) {
+            to(GrenadeThrow::kSelecting);
+            break;
+        }
+        if (!GameHasFocus()) {
+            Log("Grenade: %s: not thrown (bf3 not in front)", g_throwWho);
+            to(GrenadeThrow::kIdle);
+            break;
+        }
+        {
+            const Sender s(g_throwWho);
+            SendKey(kScanG, true);
+        }
+        g_throwKeyUntil = now + kThrowKeyMs;
+        to(GrenadeThrow::kSelecting);
+        break;
+    case GrenadeThrow::kSelecting:
+        if (M67InHands()) {
+            g_throwSeq = posebridge::NoteThrow(g_throwVelocity[0], g_throwVelocity[1], g_throwVelocity[2], g_throwOffset[0], g_throwOffset[1],
+                                               g_throwOffset[2]);
+            Log("Grenade: %s: the M67 in the hands; throw %u to the server: velocity (%.2f %.2f %.2f) m/s, the hand at (%.2f %.2f %.2f) from the eyes "
+                "(left, up, forward)",
+                g_throwWho, g_throwSeq, g_throwVelocity[0], g_throwVelocity[1], g_throwVelocity[2], g_throwOffset[0], g_throwOffset[1], g_throwOffset[2]);
+            to(GrenadeThrow::kSent);
+        } else if (now - g_throwAt > kThrowSelectMs) {
+            Log("Grenade: %s: no M67 in the hands %llu ms after G (none left?): not thrown", g_throwWho, kThrowSelectMs);
+            to(GrenadeThrow::kIdle);
+        }
+        break;
+    case GrenadeThrow::kSent: {
+        bool written = false;
+        const bool answered = posebridge::ThrowAnswer(&written) == g_throwSeq;
+        const bool noLua = !posebridge::PolledWithin(1500);  // (no server mod asking: nobody to write it, thrown at once)
+        if (answered || noLua || now - g_throwAt > kThrowAnswerMs) {
+            Log("Grenade: throw %u %s after %llu ms: the game's throw fired", g_throwSeq,
+                answered ? (written ? "written into the M67's shot by our server" : "refused by our server (thrown as the game throws)")
+                : noLua  ? "not sent (no server mod asking for the pose: thrown as the game throws)"
+                         : "not answered (a server without grenadethrow.lua: thrown as the game throws)",
+                now - g_throwAt);
+            const Sender s(g_throwWho);
+            SendMouseButton(true, true);
+            to(GrenadeThrow::kFiring);
+        }
+        break;
+    }
+    case GrenadeThrow::kFiring:
+        if (now - g_throwAt >= kThrowFireMs) {
+            const Sender s(g_throwWho);
+            SendMouseButton(true, false);
+            to(GrenadeThrow::kIdle);
+        }
+        break;
+    default: break;
+    }
+}
+
+bool ThrowGrenade(const float velocity[3], const float offset[3], const char* who) {
+    if (g_throwState.load() != static_cast<int>(GrenadeThrow::kIdle))
+        return false;
+    for (int i = 0; i < 3; ++i)
+        g_throwVelocity[i] = velocity[i], g_throwOffset[i] = offset[i];
+    g_throwWho = who;
+    g_throwState.store(static_cast<int>(GrenadeThrow::kAsked));
+    return true;
+}
+
 void Bench() {
     const ULONGLONG now = GetTickCount64();
     if (g_mpSyncAt && now - g_mpSyncAt < 500)
@@ -4827,6 +4927,7 @@ void Bench() {
     if (g_mpTestRan == 1 && g_boardDown && now - g_mpTestAt >= kMpTestBoardMs)
         MpBoard(false, "weapon.txt mpkeys 1 (the bench), 3 s on");
     MpRelease(false);
+    ThrowStep();
 }
 
 unsigned long long LastPickAt(int* slot, unsigned* picks) {

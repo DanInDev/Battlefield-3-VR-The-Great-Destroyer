@@ -80,6 +80,7 @@ public:
     explicit Hands(const Config& config = {}) : config_(config) {}
 
     void Reset() { *this = Hands(config_); }
+    bool Holding() const { return holding_; }
 
     Result Update(const Frame& f) {
         Result r;
@@ -170,8 +171,9 @@ public:
         // Both grips are the grenade's for the whole hold: the holding hand's, and the pin hand's wherever it is (BF4-VR claimed the pin hand's only
         // within the pin's reach; here a grip let go of drops the gun (input.cpp: the right grip holds it), and the pin's own motion is "let go of
         // the gun, close the hand on the way to the ring": the gun must not see that let-go). A hand at the grenade's place claims its grip before.
-        r.offBusy = holding_ || offNear;
-        r.gunBusy = holding_ || gunNear;
+        // (A hand near the place claims only with a grenade there to take: with none, a low-ready hand by the right chest keeps its own grip, #54's review.)
+        r.offBusy = holding_ || (offNear && f.haveGrenade);
+        r.gunBusy = holding_ || (gunNear && f.haveGrenade);
         return r;
     }
 

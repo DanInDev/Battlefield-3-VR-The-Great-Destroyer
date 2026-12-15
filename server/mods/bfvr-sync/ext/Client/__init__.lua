@@ -64,10 +64,45 @@ local function magazineCounts(line)
 	magazines.outs, magazines.ins, magazines.reloads, magazines.shells, magazines.glIns, magazines.glOuts = outs, ins, reloads, shells, glIns, glOuts
 end
 
+-- A grenade's throw from the VR mod (#54, src/throwwire.h): the third line "throw <seq> vl vu vf ol ou of" (body frame). The first seq seen
+-- is where we start; a newer one goes to our server (grenadethrow.lua), which writes it into the M67's shot and answers bfvr:sync:throwready,
+-- told back to the mod (GET /throwready/<seq>/<1|0>) so it fires the game's throw.
+local throws = { seq = nil, pending = nil, sent = 0, answered = 0, last = '-' }
+local function throwLine(line)
+	local seq, rest = string.match(line or '', '^throw (%d+)(.*)$')
+	seq = tonumber(seq)
+	if seq == nil then
+		return
+	end
+	if throws.seq ~= nil and seq > throws.seq then
+		local n = {}
+		for word in string.gmatch(rest, '%S+') do
+			table.insert(n, tonumber(word))
+		end
+		if #n == 6 then
+			throws.pending = seq
+			throws.sent = throws.sent + 1
+			NetEvents:Send('bfvr:sync:throw', n[1], n[2], n[3], n[4], n[5], n[6])
+		end
+	end
+	throws.seq = seq
+end
+
+NetEvents:Subscribe('bfvr:sync:throwready', function(ok, line)
+	local seq = throws.pending or 0
+	throws.pending = nil
+	throws.answered = throws.answered + 1
+	throws.last = tostring(line)
+	Net:GetHTTPAsync((string.gsub(config.url, '/pose$', '/throwready/' .. seq .. '/' .. (ok and 1 or 0))), function(response) end)
+end)
+
 local function parse(text)
 	local first, second = string.match(text, '^([^\n]*)\n?(.*)$')
 	text = first or text
-	magazineCounts(second)
+	-- (the ammo line, then the throw's: a DLL from before #54 sends the ammo line alone)
+	local ammo, third = string.match(second or '', '^([^\n]*)\n?(.*)$')
+	magazineCounts(ammo)
+	throwLine(third)
 	local n = {}
 	for word in string.gmatch(text, '%S+') do
 		local v = tonumber(word)
@@ -120,6 +155,11 @@ local function poll(now)
 		if pose ~= nil then
 			bridge.pose, bridge.at, bridge.ok = pose, t, bridge.ok + 1
 			bridge.lastText = response.body
+		elseif response ~= nil and response.status == 503 and string.find(response.body or '', '^throw ') then
+			-- (the VR mod is there with no pose: no headset session, the bench. Its throw's line alone, asked for 4 times a second, #54)
+			throwLine(response.body)
+			bridge.failed = bridge.failed + 1
+			bridge.nextTry = t + 250
 		else
 			bridge.failed = bridge.failed + 1
 			bridge.nextTry = t + 2000

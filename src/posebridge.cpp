@@ -20,6 +20,7 @@
 #include "radar.h"
 #include "poserec.h"
 #include "recoilrun.h"
+#include "throwwire.h"
 
 #include <fstream>
 #include <iterator>
@@ -87,6 +88,11 @@ std::atomic<bool> g_started{false};
 std::atomic<bool> g_roundOver{false};
 std::atomic<bool> g_pointsShown{true};  // (bfvr.sync points: GET /hud/points/<1|0>)
 std::atomic<unsigned> g_magOuts{0}, g_magIns{0}, g_reloads{0}, g_shells{0}, g_glIns{0}, g_glOuts{0};  // (shells #38; the M320's rounds #39)
+// The grenade's throw (#54): its line under g_lock, the server's answer (the seq answered, and whether written).
+throwwire::Throw g_throw;
+unsigned g_throwSeq = 0;
+std::atomic<unsigned> g_throwAnswered{0};
+std::atomic<bool> g_throwWritten{false};
 std::atomic<ULONGLONG> g_polledAt{0};
 // The gun in hand's counts as the client Lua last told them (GET /ammo/state/...): loaded, spare, magazine size; -1 none.
 // The oldest server mod this DLL works with (major, minor): 0.2 tells the grenades in /ammo/state and the directory's heartbeat.
@@ -280,6 +286,16 @@ void Answer(SOCKET client) {
             Log("Pose bridge: the server %s the game's points and kill messages in the eyes (bfvr.sync points)", v == '1' ? "shows" : "leaves out");
         status = ok ? 200 : 400;
         body = ok ? "points" : "bad";
+    } else if (std::strncmp(request, "GET /throwready/", 16) == 0) {
+        // (#54: the client Lua's answer for a throw: GET /throwready/<seq>/<1|0>, 1 our server wrote it into the M67's shot)
+        unsigned seq = 0;
+        int written = 0;
+        if (std::sscanf(request + 16, "%u/%d", &seq, &written) == 2 && seq) {
+            g_throwWritten.store(written == 1);
+            g_throwAnswered.store(seq);
+        }
+        status = 200;
+        body = "throwready";
     } else if (std::strncmp(request, "GET /hit/", 9) == 0) {
         // A hit taken, as the client Lua's health watch saw it (its damage in whole points): a pulse in both hands.
         const int damage = std::atoi(request + 9);
@@ -298,13 +314,19 @@ void Answer(SOCKET client) {
         std::lock_guard<std::mutex> hold(g_lock);
         const bool replaying = !g_replay.empty();
         if (replaying || (!g_line.empty() && GetTickCount64() - g_at < 500)) {
-            char counts[96];
-            std::snprintf(counts, sizeof(counts), "\nammo %u %u %u %u %u %u", g_magOuts.load(), g_magIns.load(), g_reloads.load(), g_shells.load(),
-                          g_glIns.load(), g_glOuts.load());
+            char counts[192];
+            int n = std::snprintf(counts, sizeof(counts), "\nammo %u %u %u %u %u %u\n", g_magOuts.load(), g_magIns.load(), g_reloads.load(),
+                                  g_shells.load(), g_glIns.load(), g_glOuts.load());
+            if (n <= 0 || !throwwire::Format(counts + n, sizeof(counts) - n, g_throwSeq, g_throw))
+                counts[n > 0 ? n - 1 : 0] = 0;  // (the throw's line only when it fits: the ammo line's as before)
             body = (replaying ? g_replay[poserec::At(g_replay, GetTickCount64() - g_replayFrom, g_replayLoop)].text : g_line) + counts;
             status = 200;
         } else {
             status = 503;
+            // (no pose: no headset session, the bench. The throw's line still goes, alone, so a throw reaches our server without a pose, #54)
+            char line[96];
+            if (throwwire::Format(line, sizeof(line), g_throwSeq, g_throw))
+                body = line;
         }
     } else if (std::strncmp(request, "GET /record/save", 16) == 0 || std::strncmp(request, "GET /replay/", 12) == 0) {
         std::lock_guard<std::mutex> hold(g_lock);
@@ -384,6 +406,18 @@ void NoteShell() {
 
 void NoteUnderbarrel(bool in) {
     ++(in ? g_glIns : g_glOuts);
+}
+
+unsigned NoteThrow(float velocityLeft, float velocityUp, float velocityForward, float offsetLeft, float offsetUp, float offsetForward) {
+    std::lock_guard<std::mutex> hold(g_lock);
+    g_throw = throwwire::Throw{{velocityLeft, velocityUp, velocityForward}, {offsetLeft, offsetUp, offsetForward}};
+    return ++g_throwSeq;
+}
+
+unsigned ThrowAnswer(bool* written) {
+    if (written)
+        *written = g_throwWritten.load();
+    return g_throwAnswered.load();
 }
 
 bool ServerAmmo(int& loaded, int& spare, int& capacity) {
