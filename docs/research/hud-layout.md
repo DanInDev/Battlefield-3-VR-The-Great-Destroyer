@@ -31,3 +31,21 @@ Still empty on 2026-12-14: `wristtest 3`'s grab held only VU's watermark (no squ
 frame. Neither our client Lua nor the profile names a HUD setting; the cause is not found. The wrist minimap no longer waits on it: `radar.h` draws
 one from the client Lua's objectives and teammates (`GET /mates/`, bfvr-sync 0.2.13); the HUD grab now runs only for `wristtest 3`. VU's
 `Net:GetHTTPAsync` percent-encodes a path's commas (`%2C`): every parser of a Lua line must decode `%XX` first (objmarks and radar do).
+
+## 2026-12-15: found: the game drops its soldier HUD past a 5120-wide picture
+
+The owner asked whether the game's own minimap and ammo and grenade counter could go on the wrist instead of the mod's own. Tested on the bench
+(our server, the same map and kit):
+
+- A plain VU client (no mod) on our server: the whole HUD (the minimap with its map picture, team bars and compass; `31 /217`, `Gx1`, health).
+- The mod in theater mode (F8, one view): the whole HUD too. In stereo: none of the soldier's HUD (minimap, compass, team bars, ammo, grenades,
+  health, crosshair), though the log counted ~80 HUD draws a frame.
+- The 2026-12-03 build (7279f8c, the one whose grab measured the minimap) in stereo today: none either. So not a code change: a setting.
+- `[window] size` (each eye's height; the back buffer is twice as wide) went from 2400 to 2900 on 2026-12-04. Back at 2400 the soldier's HUD is
+  there in stereo, and `wristtest 3`'s grab holds the minimap (bottom left) and the ammo and grenade counter (bottom right).
+- By size, the grab's minimap corner (60x70 px, lit pixels): 2400 drawn, **2560 (5120 wide) 348**, **2600 (5200 wide) 0**, 2700 0, 2900 0.
+
+So the game's soldier HUD is drawn only while the back buffer is at most 5120 wide (likely a limit of the game's UI; not looked into). The
+kill feed, the squad list, the commo rose and VU's logo draw at any size. With `size` 2560 or less, the game's own minimap and counter can be
+grabbed for the wrist and the magazine; above it, only the mod's own (radar.h, the readout). Bench note: the deploy screen moves with the size
+(DEPLOY at 0.696, 0.714 at 2400; 0.683, 0.701 at 2560; 0.679, 0.697 at 2600).
