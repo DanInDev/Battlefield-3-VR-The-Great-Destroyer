@@ -458,7 +458,7 @@ void TestAgainstTable(const Gun& g) {
     const bool depthOk = r.depthIndices == c.depthIndices && r.depthStart == depthStartWanted && r.depthFrame == depthBoneWanted;
     const float dr = Distance(r.rightPalm, c.rightPalm), dl = Distance(r.leftPalm, c.leftPalm);
     const bool palmsOk = r.palms && dr <= kPalmsTest && dl <= kPalmsTest;
-    char body[160];
+    char body[320];
     const gunbodies::Body* known = gunbodies::For(c.shape);
     if (!known || !known->spec) {
         std::snprintf(body, sizeof(body), "body: SKIP (no fitted body for \"%s\" in gunbodies.h)", c.shape ? c.shape : "");
