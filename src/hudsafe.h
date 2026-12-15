@@ -47,4 +47,10 @@ inline hudgrab::Rect Band(float margin) {
     return {std::max(0.0f, margin - 0.03f), 0.82f, std::min(1.0f, 1.0f - margin + 0.03f), 0.965f};
 }
 
+// The game's points and kill messages, left out of the eyes while the server's switch has them off (bfvr.sync points off, issue #68): the
+// middle below the crosshair, where BF3 puts its score popups and kill line. NOT MEASURED: the bench gave no kill of the human's
+// (2026-12-15, docs/research/hud-layout.md), so it's the usual place, kept clear of the squad list seen on the bench (x 0.39-0.46, y 0.80-0.83)
+// and of the minimap and counter. The headset's first kill measures it (HEADSET-CHECKS row 70).
+inline constexpr float kPoints[4] = {0.36f, 0.52f, 0.64f, 0.70f};
+
 }  // namespace hudsafe

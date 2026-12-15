@@ -71,3 +71,20 @@ Bench, 2900 at 0.695: both drawn in both eyes from a 4096x316 grab. Not measured
 cap) and vehicles' HUD (other corners).
 
 For every together player, not only those with the wrist panels: `auto` changes the safe area from 0.95 to ~0.70 at size 2900. It is meant: at 0.95 the game's minimap and counter are off the picture in stereo above size ~2400, so with `wrist_panels=0` they now show in the view's corners again, where the game puts them. The rest of the HUD moves in with them (kill feed, squad list, the commo rose), and the flat screen's menus (theater, 16:9) do too: row 68 asks the headset whether that reads well. A number of the player's own in gamesettings.txt wins.
+## 2026-12-15 (later): points and kill messages on the bench (#68), not seen yet
+
+- With the safe area at `auto`, the bench's eyes show more of the soldier HUD in the middle band: four yellow rows low in the middle, at x 0.39-0.46,
+  y 0.80-0.83 of each eye (a class icon and a name per row). They stayed the same in every shot, with no kill of ours, so they are the
+  **squad list**, not points. The kill feed is at the top right of the right eye's picture (killer, weapon, victim; squadmates in yellow).
+- **No kill of the bench soldier's was had**, so the points popup and the kill line were not seen:
+  - `stand on ... enemy`: the server-made stand-in takes no damage (#9, as before).
+  - `bfvr.sync bring` moves the nearest enemy bot 4 m in front of the human along their aim yaw. The bench's clicks fired (the
+    magazine went 31 to 10) but never hit it: without a headset session the camera's turn is not the soldier's aim, and the bot showed off
+    centre or not at all. The squad's bots killed it instead.
+  - Holding it there each tick (6 s) and counting any hit on it as the human's (`Soldier:Damage` hook, a `DamageGiverInfo` with the human as
+    giver, damage 1000): it died as "nobody killed ... (Death)", the human's score 0 (`admin.listPlayers`). Not followed further.
+  - Next to try: the headset's first kill (row 70), or the bench with `benchhands 1` and `standin 1`, so the gun the stand-in hand holds is
+    what aims, the bot brought along that gun's line.
+- The server switch (`bfvr.sync points on|off`, bfvr-sync 0.2.14) reaches the DLL (`/hud/points/<1|0>`). Off, it leaves `hudsafe::kPoints`
+  (x 0.36-0.64, y 0.52-0.70: the usual place below the crosshair, clear of the squad list, minimap and counter) out of the eyes. That
+  rectangle is a guess until the first kill is measured.

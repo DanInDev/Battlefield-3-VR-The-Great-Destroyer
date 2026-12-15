@@ -926,7 +926,7 @@ Events:Subscribe('Level:Destroy', function()
 end)
 
 -- The server mod's version for the VR mod (docs/MULTIPLAYER.md: the same build on every side): told every 30 s, the DLL logs a change.
-local MOD_VERSION = '0.2.13' -- in step with mod.json and the server part's
+local MOD_VERSION = '0.2.14' -- in step with mod.json and the server part's
 local versionDue = 0
 
 -- The server's recoil multiplier (bfvr.sync recoil, the host's launcher): told to the VR mod with the version, and at once when it changes.
@@ -944,12 +944,28 @@ NetEvents:Subscribe('bfvr:sync:recoil', function(value)
 	end
 end)
 
+-- The server's points switch (bfvr.sync points, issue #68): the game's points and kill messages in the VR player's eyes or not; told as
+-- the recoil is.
+local serverPoints = nil
+local function tellPoints()
+	if serverPoints ~= nil then
+		Net:GetHTTPAsync((string.gsub(config.url, '/pose$', '/hud/points/' .. (serverPoints and '1' or '0'))), function(response) end)
+	end
+end
+NetEvents:Subscribe('bfvr:sync:points', function(value)
+	if type(value) == 'boolean' then
+		serverPoints = value
+		tellPoints()
+	end
+end)
+
 Events:Subscribe('Engine:Update', function(deltaTime)
 	versionDue = versionDue - deltaTime
 	if versionDue <= 0 then
 		versionDue = 30
 		Net:GetHTTPAsync((string.gsub(config.url, '/pose$', '/mod/version/' .. MOD_VERSION)), function(response) end)
 		tellRecoil()
+		tellPoints()
 	end
 end)
 

@@ -101,6 +101,17 @@ int main() {
     Check(Inside(hudsafe::Counter(m2900), 1086.0f / 1200, 531.0f / 600, 1132.0f / 1200, 564.0f / 600) &&
               Inside(hudsafe::Counter(m2560), 1078.0f / 1200, 527.0f / 600, 1124.0f / 1200, 559.0f / 600),
           "the counter inside its rectangle at 2900 and 2560");
+    // #68: the points hole in the middle, clear of the squad list (seen on the bench) and of the minimap's and counter's rectangles at any margin.
+    {
+        const float* p = hudsafe::kPoints;
+        const auto apart = [p](const hudgrab::Rect& r) { return p[2] <= r.x0 || r.x1 <= p[0] || p[3] <= r.y0 || r.y1 <= p[1]; };
+        bool clear = p[0] < 0.5f && p[2] > 0.5f && p[1] > 0.5f && p[3] <= 0.80f;
+        for (float m : {m2900, m2560, 0.02f, 0.16f})
+            clear = clear && apart(hudsafe::Minimap(m)) && apart(hudsafe::Counter(m));
+        clear = clear && apart(hudgrab::Rect{0.39f, 0.80f, 0.46f, 0.83f});
+        Check(clear, "the points hole %.2f %.2f to %.2f %.2f: across the middle below the crosshair, clear of the squad list, the minimap and the counter", p[0],
+              p[1], p[2], p[3]);
+    }
     for (float m : {m2900, m2560, 0.02f, 0.16f}) {
         const hudgrab::Rect band = hudsafe::Band(m);
         float uv[4];
