@@ -1118,6 +1118,7 @@ float g_rifleTurnBy[2][9] = {};
 // The free right glove (the right controller with the left's line-up mirrored, as The Great Destroyer's bare right arm has it) in the view's space,
 // its palm (the left's palm point mirrored), and whether the right hand is seen this frame.
 float g_rightFree[12] = {};
+bool g_knifeInHand = false;  // the knife drawn at the right controller (HangStep, BF4-VR's knife_in_hand): the right glove closed round its grip
 float g_rightPalm[3] = {};
 bool g_rightSeen = false;
 // The rifle held by its handguard alone: its place on that hand's grip (the grip's frame -> the gun's model space); flown into a hand from here (the
@@ -7338,6 +7339,23 @@ void RightGlove(skin::HandTargets& t, const float* fromHead, const float* toView
     const grasp::Result& now = g_graspNow;
     // On the charging handle (the right hand has it: reload.cpp), eased in and out as the left's (OnTheLever).
     g_leverBy[1] += ((t.gun && reload::HandleSide() == 1 ? 1.0f : 0.0f) - g_leverBy[1]) * 0.35f;
+    if (!g_freeOn && g_knifeInHand && g_rightSeen) {
+        // The knife in the VR hand (BF4-VR's knife_in_hand): the right glove at its controller, a fist round the knife's grip, never the game's arm swinging it.
+        g_rightBlend = 0.0f;
+        g_holdOutOfReachBy[1] = false;
+        t.rightGlove = skin::kRightOwn;
+        std::memcpy(t.rightGlovePose, g_rightFree, sizeof(t.rightGlovePose));
+        handpose::Fingers fist;
+        for (float& c : fist.curl)
+            c = 0.9f;
+        fist.thumb = 0.8f;
+        float width = 1.0f, slim = 1.0f;
+        freetune::RightWidth(width, slim);
+        fist.slim = slim;
+        handpose::PoseRight(fist, width, t.rightFingers);
+        t.rightOnPistol = false;
+        return;
+    }
     if (!g_freeOn) {
         // Dormant: the right hand on the gun as the game holds it while its controller's seen, the game's own otherwise (as before).
         g_rightBlend = 1.0f;
@@ -7983,6 +8001,11 @@ void HangStep(int i, const XrPosef& head, const float* fromHead, const skin::Hel
     const itemrows::Row* item = nullptr;
     const int slot = place.slot >= 0 ? place.slot : itemrows::SlotFor(i, slots.name, gunslots::kSlots, &item);
     if (slot < 0) {
+        if (i == skin::kHangKnife && g_knifeInHand) {
+            g_knifeInHand = false;
+            skin::SetItemInHand(0);
+            Log("Knife: not in the VR hand (no knife in the kit)");
+        }
         if (kind || st.hung)
             HangForget(i, "not in the kit");
         return;
@@ -8080,23 +8103,59 @@ void HangStep(int i, const XrPosef& head, const float* fromHead, const skin::Hel
     } else {
         st.haveYaw = false;
     }
+    // The knife held by the VR hand (BF4-VR's knife_in_hand, the owner 2026-12-16): while it is the game's weapon, drawn from its kept draws at the right
+    // controller (itemrows::KnifeInHand, weapon.txt "knifehand"), the game's own drawn knife left out (skin::SetItemInHand) and the right glove a fist on it.
+    bool atHand = false;
+    if (i == skin::kHangKnife) {
+        float turn[3], at[3];
+        XrPosef grip, aim;
+        // (Turned by the controller's aim, its ray, as the rifle is (the grip pose tilts along the fist), at the grip's place: BF4-VR's blade along the ray.)
+        const bool byTest = g_test[1].on && g_test[1].step.where != freetest::Where::kStandIn;
+        if (item && kind && slots.current == slot && skin::KnifeHand(turn, at) && HandPoseOf(1, grip) &&
+            (byTest ? input::AimFromGrip(1, grip, aim) : input::AimPose(aim))) {
+            float onGrip[12], controller[12], room[12];
+            itemrows::KnifeInHand(turn, at, onGrip);
+            PoseMatrix(aim, controller);
+            Compose(fromHead, controller, room);  // (the aim in the view's space)
+            // (Its grip in the drawn glove's fist: the aim's frame moved to the glove's own palm point, the view's, as the glove is drawn, not the bare grip.)
+            if (g_rightSeen)
+                for (int r = 0; r < 3; ++r)
+                    room[r * 4 + 3] = g_rightPalm[r];
+            Compose(room, onGrip, pose);
+            atHand = hostrules::Finite(pose, 12);
+        }
+        if (atHand != g_knifeInHand)
+            Log("Knife: %s", atHand ? "in the right hand, drawn at its controller from its kept draws (the game's own knife left out)"
+                                    : "not in the VR hand (put away, not kept yet, knifehand 0, or the right controller not seen)");
+        g_knifeInHand = atHand;
+        skin::SetItemInHand(atHand ? kind : 0);
+    }
     if (!hang && st.hung)
         Log("%s %s off %s (%s)", place.tag, place.what, place.at, slots.current == slot ? "in hand again" : !kind ? "forgotten" : "its kept draws not ready");
     st.hung = hang;
-    skin::SetHang(i, inHand ? kind : 0, hang ? kind : 0, hang ? pose : nullptr, letGo);
-    if (const ULONGLONG now = GetTickCount64(); hang && now - st.saidAt >= 1000) {
+    skin::SetHang(i, inHand ? kind : 0, hang || atHand ? kind : 0, hang || atHand ? pose : nullptr, letGo || atHand);
+    if (const ULONGLONG now = GetTickCount64(); (hang || atHand) && now - st.saidAt >= 1000) {
         st.saidAt = now;
         uint32_t byEye[3] = {};
         skin::TakeHangPasses(i, byEye);
         gunhost::KindInfo info;
         const bool kept = gunhost::Info(kind, info);
-        Log("%s the %s drawn at %s in the second: passes left %u, right %u, eye not known %u; kept: %s", place.tag, st.name, place.at, byEye[1], byEye[2],
+        Log("%s the %s drawn at %s in the second: passes left %u, right %u, eye not known %u; kept: %s", place.tag, st.name,
+            atHand ? "the right hand" : place.at, byEye[1], byEye[2],
             byEye[0], kept ? info.draws : "nothing");
     }
 }
 
 void SlingStep(const XrPosef& head, const float* fromHead, const skin::HeldNowOut& held) {
+    // (The knife in the VR hand only while HangStep finds it so: never left on with the holsters off or no soldier.)
+    auto knifeOff = [](const char* why) {
+        if (g_knifeInHand)
+            Log("Knife: not in the VR hand (%s)", why);
+        g_knifeInHand = false;
+        skin::SetItemInHand(0);
+    };
     if (!togetherdraw::On()) {
+        knifeOff("the together holsters off");
         for (int i = 0; i < skin::kHangs; ++i)
             if (g_hangKind[i] || g_hang[i].hung)
                 HangForget(i, "the together holsters off");
@@ -8104,6 +8163,7 @@ void SlingStep(const XrPosef& head, const float* fromHead, const skin::HeldNowOu
     }
     gunslots::Slots slots;
     if (!posebridge::GunSlots(slots) || slots.current < 0) {
+        knifeOff("no soldier");
         for (int i = 0; i < skin::kHangs; ++i)
             if (g_hangKind[i])
                 HangForget(i, "no soldier: the slots aren't known");
@@ -11063,7 +11123,9 @@ void Update(const XrPosef& head) {
     // the gun is drawn nowhere, put away or its hand taken to be at a place: that would be the game's own arms and gun in front of the eyes.)
     const bool holderLost = !t.gun && ((g_graspNow.holder == grasp::Holder::kHeld && g_graspNow.trigger == 0) || g_graspNow.holder == grasp::Holder::kBarrel);
     t.lyingTwoSided = freetune::TwoSided();
-    const bool handed = t.stowed || (!holderLost && (t.gun || t.gunDrawn || t.launcherDrawn || t.left || t.rightGlove != skin::kRightGame));
+    // (The knife in the VR hand: the right glove its own round it whatever the grasp last held, never the game's arm swinging the knife elsewhere.)
+    const bool knifeHeld = g_knifeInHand && t.rightGlove == skin::kRightOwn;
+    const bool handed = t.stowed || knifeHeld || (!holderLost && (t.gun || t.gunDrawn || t.launcherDrawn || t.left || t.rightGlove != skin::kRightGame));
     // The stretch check's palette stage: each glove drawn by its own pose as handed to the draw (its place composed onto every bone), then the line, once
     // a second at most: which stage made a stretched hand, and each stage's first finding (stretch.h). Measured only: nothing here changes what's drawn.
     if (g_stretchOn && handed && t.left && g_leftPosed) {

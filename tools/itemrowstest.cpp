@@ -138,6 +138,33 @@ void NeverTwo() {
     Check(!itemrows::HangAllowed(0, 0, 0, 5), "nothing hung: nothing hosted");
 }
 
+void InHand() {
+    printf("6 the knife in the hand (BF4-VR's knife_in_hand)\n");
+    const float none[3] = {}, at[3] = {0.0f, 0.0f, -0.04f};
+    float m[12];
+    itemrows::KnifeInHand(none, at, m);
+    auto apply = [&](const float* p, float* o) {
+        for (int r = 0; r < 3; ++r)
+            o[r] = m[r * 4] * p[0] + m[r * 4 + 1] * p[1] + m[r * 4 + 2] * p[2] + m[r * 4 + 3];
+    };
+    const float tip[3] = {0.0f, -0.26f, 0.0f}, pommel[3] = {0.0f, 0.085f, 0.0f};
+    float t[3], p[3];
+    apply(tip, t);
+    apply(pommel, p);
+    Check(std::fabs(t[0]) < 1e-5f && std::fabs(t[1]) < 1e-5f && std::fabs(t[2] + 0.30f) < 1e-5f, "the tip 0.30 m ahead along the ray: (%.3f %.3f %.3f)", t[0], t[1], t[2]);
+    Check(std::fabs(p[2] - 0.045f) < 1e-5f, "the pommel 4.5 cm behind the palm, the grip in the fist: z %.3f", p[2]);
+    const float det = m[0] * (m[5] * m[10] - m[6] * m[9]) - m[1] * (m[4] * m[10] - m[6] * m[8]) + m[2] * (m[4] * m[9] - m[5] * m[8]);
+    Check(std::fabs(det - 1.0f) < 1e-5f, "a turn, never a mirror: determinant %.4f", det);
+    const float up[3] = {30.0f, 0.0f, 0.0f};
+    itemrows::KnifeInHand(up, at, m);
+    apply(tip, t);
+    Check(t[1] > 0.12f && t[1] < 0.14f && t[2] < -0.26f, "pitched 30 degrees: the tip raised 0.13 m (%.3f), still ahead (%.3f)", t[1], t[2]);
+    const float left[3] = {0.0f, 90.0f, 0.0f};
+    itemrows::KnifeInHand(left, none, m);
+    apply(tip, t);
+    Check(t[0] < -0.25f && std::fabs(t[2]) < 1e-5f, "yawed 90 degrees: the tip to the left (%.3f)", t[0]);
+}
+
 }  // namespace
 
 int main() {
@@ -146,6 +173,7 @@ int main() {
     Kits();
     Hang();
     NeverTwo();
+    InHand();
     printf("%d of %d passed\n", g_counted - g_failed, g_counted);
     return g_failed;
 }

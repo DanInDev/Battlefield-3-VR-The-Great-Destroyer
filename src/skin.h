@@ -559,6 +559,11 @@ static_assert(kHangs == sizeof(HandTargets::hangDrawn) / sizeof(bool), "HandTarg
 // (otherwise never while the game draws it: never two).
 void SetHang(int place, uint32_t keepKind, uint32_t hostKind, const float* pose, bool gameDrawHidden = false);
 void TakeHangPasses(int place, uint32_t (&byEye)[3]);
+// The item drawn at the right hand by the mod (the knife in hand, BF4-VR's knife_in_hand; 0 none): the game's own draw of it left out once its draws
+// are kept (KeepItemDraw), the kept one hosted at place kHangKnife's pose. Any thread.
+void SetItemInHand(uint32_t kind);
+// weapon.txt "knifehand": on (true) and the knife's frame turned (pitch yaw roll degrees) and placed (m) in the right controller's aim axes at its grip.
+bool KnifeHand(float* turnDegrees, float* at);
 // weapon.txt "stretchcheck 1": the hands' stretch check (hands.cpp, stretch.h: a line a second at most naming the stage that made a stretched hand)
 // without the stand-in too; without the line it runs only while the stand-in holds the gun (weapon.txt standin 1 with the right controller not tracked:
 // input::StandingIn), so it costs real play nothing, a standin 1 left on with the controllers in hand included.

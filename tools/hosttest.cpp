@@ -1499,13 +1499,18 @@ void GpuChecks() {
     }
     // ---- w13: Sweep ----
     {
+        // (A kind named as hosted is kept Ready all along (its idle clock starts again at each Sweep that names it: a death's wait with the chest items, #55),
+        // and let go of kIdleMs after the last Sweep that named it.)
         const uint32_t hosted[1] = {kGun};
-        gunhost::Sweep(t0 + 200 + hostrules::kIdleMs + 1000, hosted, 1);
-        const bool kept = gunhost::Ready(kGun, t0 + 200);
-        gunhost::Sweep(t0 + 200 + hostrules::kIdleMs + 1000, nullptr, 0);
-        gunhost::KindInfo none;
-        const bool gone = !gunhost::Info(kGun, none);
-        CheckF(kept && gone, "w13 a kind idle %llu s: kept while hosted, let go of once not", hostrules::kIdleMs / 1000);
+        const unsigned long long named = t0 + 200 + hostrules::kIdleMs + 1000;
+        gunhost::Sweep(named, hosted, 1);
+        const bool kept = gunhost::Ready(kGun, t0 + 200) && gunhost::Ready(kGun, named + 1000);
+        gunhost::Sweep(named + 1000, nullptr, 0);
+        gunhost::KindInfo info;
+        const bool notYet = gunhost::Info(kGun, info);
+        gunhost::Sweep(named + hostrules::kIdleMs + 1000, nullptr, 0);
+        const bool gone = !gunhost::Info(kGun, info);
+        CheckF(kept && notYet && gone, "w13 a kind idle %llu s: kept (and Ready) while hosted, let go of that long after it last was", hostrules::kIdleMs / 1000);
     }
     // ---- w14: Clear ----
     {
