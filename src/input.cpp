@@ -4816,7 +4816,7 @@ float g_throwVelocity[3] = {}, g_throwOffset[3] = {};
 const char* g_throwWho = "";
 ULONGLONG g_throwAt = 0, g_throwKeyUntil = 0;
 unsigned g_throwSeq = 0;
-constexpr ULONGLONG kThrowSelectMs = 1500, kThrowAnswerMs = 600, kThrowFireMs = 120, kThrowKeyMs = 120;
+constexpr ULONGLONG kThrowSelectMs = 1500, kThrowAnswerMs = 1000, kThrowFireMs = 120, kThrowKeyMs = 120;
 
 bool M67InHands() {
     gunslots::Slots slots;

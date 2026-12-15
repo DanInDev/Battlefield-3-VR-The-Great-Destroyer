@@ -134,14 +134,15 @@ void Update(const XrPosef& head) {
     for (int side = 0; side < 2; ++side) {
         const bool was = g_held[side];
         g_held[side] = drawrules::GripHeld(was, input::Squeeze(side));
-        pressed[side] = g_held[side] && !was;
+        // (#54: a grip a grenade holds is the grenade's: the pin's open-and-close of the gun hand never draws or puts away at a place)
+        pressed[side] = g_held[side] && !was && !hands::GrenadeHolds(side);
     }
     f.handValid = input::HandPose(gun, p);
     f.gunHand = {p.position.x, p.position.y, p.position.z};
-    f.gunGrip = f.handValid && g_held[gun];
+    f.gunGrip = f.handValid && g_held[gun] && !hands::GrenadeHolds(gun);
     f.offHandValid = input::HandPose(off, p);
     f.offHand = {p.position.x, p.position.y, p.position.z};
-    f.offGrip = f.offHandValid && g_held[off];
+    f.offGrip = f.offHandValid && g_held[off] && !hands::GrenadeHolds(off);
     f.offBusy = hands::HoldsSomething(off);
     f.leftHanded = false;
     f.size = bodyzones::SizeFor({config::Get().togetherHeight, 0.0f, 0.0f});

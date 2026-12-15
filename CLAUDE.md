@@ -211,6 +211,8 @@ read and carried along, and a fifth on subagents, most of that on repeat verifie
   a session), so with together holsters it "lets go" about a second after every key switch and the gun goes to its place. To hold a gun for longer, run
   `freehands.txt` `test 11` (a test hand that squeezes). The body places sit below the game camera's view on the bench: judge them by the log's
   `drawn at the sling/hip in the second: passes ...`, not by `shot`.
+- 2026-12-15 (#54): Git Bash's `sed -i` rewrote `src/input.cpp` with LF endings: m1911test's check 12 (it finds `"    if (b.grenade)\r\n"` in the
+  source) failed in the gate. Edit with python keeping the file's own line ending, or check `grep -c $'\r$'` after a sed.
 - 2026-12-15 (#54): RCON answers come back joined on one line through `together-bench.ps1 rcon`: a per-line filter of `bfvr.grenade track`
   hid every path line. Match the joined text with a regex. In VU Lua, `MakeWritable` is the data container's (`WeaponFiringData`), not a struct's
   inside it (`ShotConfigData`: nil). `bfvr.grenade find` before anyone had spawned found the unlock but read no shot: find again after a spawn.

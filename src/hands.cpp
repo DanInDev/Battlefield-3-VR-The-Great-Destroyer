@@ -1589,11 +1589,20 @@ void GrenadeStep(const XrPosef& head) {
     f.grenade = grenadehands::GrenadePlace(eyes, yaw, false, size);
     f.offGrip = RawSqueezeOf(0) > 0.5f;
     f.gunGrip = RawSqueezeOf(1) > 0.5f;
-    f.haveGrenade = posebridge::ServerGrenades() != 0;  // (-1 not told: maybe)
     f.hasMouth = true;  // (the pin in the teeth, BF4-VR's: the mouth 10 cm below the eyes and 8 cm ahead)
     const bodyzones::V3 mouthAt = bodyzones::Rotate(q, {0.0f, -0.10f, -0.08f});
     f.mouth = {head.position.x + mouthAt.x, head.position.y + mouthAt.y, head.position.z + mouthAt.z};
     f.reachScale = size.scale;
+    // (A death, a respawn or the last grenade gone ends a hold: never a frozen grip waiting on a let-go that would throw nothing, #54's review.)
+    gunslots::Slots before;
+    const bool soldier = posebridge::GunSlots(before);
+    const bool hasM67 = soldier && before.current >= 0 && std::strstr(before.name[6], "M67") && posebridge::ServerGrenades() != 0;
+    if (g_grenadeHands.Holding() && !hasM67) {
+        Log("Grenade: the hold ended (%s)", soldier ? "no M67 left in the kit" : "no soldier: a death or a respawn");
+        g_grenadeHands = grenadehands::Hands{};
+        g_grenadeClaims[0] = g_grenadeClaims[1] = false;
+    }
+    f.haveGrenade = hasM67;  // (the M67 in the kit, the server not saying none are left)
     const grenadehands::Result r = g_grenadeHands.Update(f);
     for (int side = 0; side < 2; ++side) {
         const bool busy = side == 0 ? r.offBusy : r.gunBusy;
@@ -7872,6 +7881,10 @@ void PlaceBareForearms(skin::HandTargets& t, const float* fromHead, const float*
 }
 
 namespace hands {
+
+bool GrenadeHolds(int side) {
+    return GrenadeClaims(side);
+}
 
 void PlayGunsOwn(const char* kind, const char* otherwise) {
     char name[48];

@@ -113,6 +113,8 @@ int FireHand();
 // The gun in two hands as recoil counts them: held by its pistol grip, the other hand's glove on its front (handguard, front grip, the grenade
 // launcher's grip) at least half way. False with free hands off. A film round's trigger fires real rounds only so (input.cpp).
 bool TwoHands();
+// #54: the hand's grip (0 left, 1 right) is a grenade's now (held, or its pin pulled): other readers of the grips leave it alone. Render thread.
+bool GrenadeHolds(int side);
 // A hand has the rifle (by its pistol grip or its handguard alone); false while it lies on the ground, flies into a hand or is put away at its
 // place (GunStowed). True whenever free hands are dormant.
 bool HoldsGun();
