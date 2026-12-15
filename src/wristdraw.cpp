@@ -274,7 +274,7 @@ void Present(IDXGISwapChain* swap) {
     const bool on = test != 0 || (together && config::Get().togetherWristPanels);
     // The HUD grab only while the panels are on: off, the HUD's draws are drawn once each as before. (The brow's objectives below.)
     if (!on || !swap || !views::Active()) {
-        WantGrab(!on ? 0 : test == 3 ? 2 : 1);
+        WantGrab(!on ? 0 : test == 3 ? 2 : 0);  // (the minimap is the mod's own: the grab only for wristtest 3, #89)
         return;
     }
     const ULONGLONG now = GetTickCount64();
