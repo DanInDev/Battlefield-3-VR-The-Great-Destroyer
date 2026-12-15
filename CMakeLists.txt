@@ -783,6 +783,9 @@ add_executable(browglancetest tools/browglancetest.cpp)
 # The scout's look's in-world markers (src/objmarks.h, the owner 2026-12-06): the client Lua's objectives line read, each objective's direction
 # from the head camera, its marker 6 m along it at 3.4 degrees wide (none behind, beside or under 4 m), its colour by side, its picture.
 add_executable(objmarkstest tools/objmarkstest.cpp)
+# A held sidearm cupped by the off hand (src/pistolcup.h, issue #90): taken with the wrists within 16 cm (where the rifle's handguard rule refused
+# every cup), never with a squeeze begun elsewhere, something in the hand, half a squeeze or a primary; kept through a kick, let go under 0.4.
+add_executable(pistolcuptest tools/pistolcuptest.cpp)
 # Drawing by hand in together mode (src/drawrules.h, issue #57; BF4-VR's weapon_swap): each US kit's places to its slots (#28, #44), the keys 1-4,
 # the game's slot checked at 0.6 s, one retry, "no switch" at 1.2 s; the weapon in hand or on the sling needs no key; the knife's key not known.
 add_executable(drawrulestest tools/drawrulestest.cpp)

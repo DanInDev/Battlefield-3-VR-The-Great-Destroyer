@@ -22,6 +22,7 @@
 #include <cstring>
 
 #include "ammo.h"
+#include "pistolcup.h"
 #include "armik.h"
 #include "bodyzones.h"
 #include "barehold.h"
@@ -770,6 +771,7 @@ constexpr float kHandsTogetherBody = 0.03f;
 // Each of these by hand, [0] the left under its old name, [1] the right (free hands: the right on the handguard while the left
 // holds the rifle's pistol grip).
 bool g_supportingBy[2] = {};
+bool g_cuppingBy[2] = {};  // ... and that hold is a sidearm cupped (pistolcup.h, #90), not a handguard
 bool& g_supporting = g_supportingBy[0];
 // The hold lasts until the grip's let go, but an arm has a length: with the hold's place further from the shoulder than an arm goes and the real hands far apart (the right hand far
 // out to one side, the left hand left behind: 1.08 m of a 0.56 m arm, the sleeve stretched across the view, the user's "Mr. Elastic", 2026-11-04; 83-88 cm apart), the glove comes off to where
@@ -3550,6 +3552,44 @@ void Support(skin::HandTargets& t, int side, const float* triggerTurn, const flo
     const float between = Length(apart);
     const float distance = FromGuard(palm);
     const ULONGLONG now = GetTickCount64();
+    // A sidearm in the other hand (#90): cupped, not held by a handguard it hasn't (pistolcup.h). The kit's slot 1 as the game has it (the hands'
+    // own slot read 0 for a pistol in hand on the bench, #36).
+    const int gameSlot = ammo::GameSlot();
+    const bool sidearm = gameSlot == 1 || (gameSlot < 0 && ammo::HandSlot() == 1);
+    if (sidearm || (supporting && g_cuppingBy[side])) {
+        if (supporting && !g_cuppingBy[side] && !g_armTests.guard) {
+            // (A handguard's hold carried through a switch to the sidearm: not a cup; the hand takes the pistol afresh.)
+            supporting = false;
+            fresh = false;
+            Log("Hands: the %s hand let go of the handguard (a sidearm in hand now)", kHandName[side]);
+        }
+        pistolcup::In in;
+        in.sidearm = sidearm;
+        in.squeeze = squeeze;
+        in.fresh = fresh;
+        in.carrying = reload::HandleSide() == side;
+        in.wrists = between;
+        switch (pistolcup::Next(supporting && g_cuppingBy[side], in)) {
+        case pistolcup::Step::kTake:
+            supporting = g_cuppingBy[side] = true;
+            g_onM320By[side] = false;
+            std::memcpy(g_supportPointBy[side], palm, sizeof(palm));
+            g_tookHoldAtBy[side] = now;
+            g_nearestHoldBy[side] = distance;
+            Log("Hands: the %s hand cupped the pistol (the wrists %.0f mm apart, the grip at %.2f)", kHandName[side], between * 1000.0f, squeeze);
+            break;
+        case pistolcup::Step::kLetGo:
+            supporting = g_cuppingBy[side] = false;
+            fresh = false;
+            Log("Hands: the %s hand let go of the pistol (%s)", kHandName[side], sidearm ? "the grip let go" : "no sidearm in hand");
+            break;
+        default:
+            break;
+        }
+        if (supporting)
+            g_seenAtBy[side] = now;
+        return;  // (the hands too close for a line: the gun hand points it, the cupping glove rides on it)
+    }
     float fromM320 = 0.0f;
     // The launcher's grip by either hand (the right's palm measured as the left's mirrored: InM320Zone's points are the left's); the right's only while its own
     // pose is drawn (freehands.txt "rightpose 0": its mechanics off).
@@ -3560,6 +3600,7 @@ void Support(skin::HandTargets& t, int side, const float* triggerTurn, const flo
         between > kHandsTogether) {
         supporting = true;
         g_onM320By[side] = m320Zone;
+        g_cuppingBy[side] = false;
         std::memcpy(g_supportPointBy[side], palm, sizeof(palm));
         g_tookHoldAtBy[side] = now;
         g_nearestHoldBy[side] = distance;
