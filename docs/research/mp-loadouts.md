@@ -285,4 +285,4 @@ The Assault's gadgets, the same way (hung over the shoulders, `kGadget1`/`kGadge
 | Gadget | Draw | Frame bone | Note |
 | --- | --- | --- | --- |
 | Defibrillator (slot 5, key 4) | 5664 from 0 | 0 (732 of 1399 vertices) | z -0.003 to 0.224, y -0.083 to 0.229; kept and hung on the bench |
-| Medic bag (slot 4, key 3) | 10155 from 0 (likely) | 0 (3883 of 3883) | 0.586 m across. Key 3 selects it (the told slot goes to 4), but the game puts the weapon before back within ~2 s, so it's never held the 1 s a hang's kind needs, and its draw was only seen late, by timing |
+| Medic bag (slot 4, key 3) | 10155 from 0 (`medicbag_1p_Mesh`, above) | 0 (3883 of 3883) | 0.586 m across. Given by `bfvr.sync give <me> Weapons/Gadgets/Medicbag/U_Medkit 4` it stays in hand, is kept and hangs over the right shoulder. From the kit's key 3 the told slot went to 4 and the game put the weapon before back within ~2 s (perhaps no bag left to carry: not checked) |

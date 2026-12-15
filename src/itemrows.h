@@ -29,8 +29,9 @@ inline constexpr int kKnifePlace = 2, kGrenadePlace = 3, kGadget1Place = 4, kGad
 
 // The gadgets (bench 2026-12-15, US Assault, `learnguns 1`): the defibrillator (slot 5, key 4) draw 5664 from 0, frame bone 0 with 732 of its 1399
 // vertices (its paddles' other bones kept as they were on it, gunhost's palette relative to the frame); the medic bag (slot 4, key 3) draw 10155 from
-// 0, frame bone 0 with all 3883, 0.586 m across: picked by its timing (the game puts the weapon before back within ~2 s of key 3, so the learner's
-// line came late), not yet seen alone. Every other gadget has no row yet.
+// 0, frame bone 0 with all 3883, 0.586 m across (#44's medicbag_1p_Mesh): given by `bfvr.sync give <me> Weapons/Gadgets/Medicbag/U_Medkit 4` it stays in
+// hand, is kept and hangs over the right shoulder (bench); from the kit's key 3 the game put the weapon before back within ~2 s. Every other gadget has
+// no row yet.
 inline constexpr Row kRows[] = {
     {"Knife_RazorBlade", 4182, 1920, 0, kKnifePlace, "the knife"},
     {"/M67/", 7065, 0, 0, kGrenadePlace, "the M67"},
