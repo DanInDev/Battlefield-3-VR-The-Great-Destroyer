@@ -8014,7 +8014,12 @@ void HangStep(int i, const XrPosef& head, const float* fromHead, const skin::Hel
         HangForget(i, "another weapon in its slot of the kit");
     // A new life (or a kit back) with what this place carried before: hung at once from its kept draws, never waiting for a draw in the hands.
     const HangKnown& known = g_hangKnown[i];
-    if (!kind && known.kind && slots.name[slot][0] && std::strcmp(known.st.name, slots.name[slot]) == 0 && gunhost::Ready(known.kind, GetTickCount64())) {
+    bool knownFree = true;  // (never a kind another place has: one gun can't hang at two)
+    for (int other = 0; other < skin::kHangs; ++other)
+        if (other != i && g_hangKind[other] == known.kind)
+            knownFree = false;
+    if (!kind && known.kind && knownFree && slots.name[slot][0] && std::strcmp(known.st.name, slots.name[slot]) == 0 &&
+        gunhost::Ready(known.kind, GetTickCount64())) {
         kind = known.kind;
         st = known.st;
         Log("%s %s (%s, its body %u indices) taken back from before: hung from the draws kept then, no draw needed", place.tag, place.what, slots.name[slot],
@@ -8111,16 +8116,16 @@ void HangStep(int i, const XrPosef& head, const float* fromHead, const skin::Hel
         XrPosef grip, aim;
         // (Turned by the controller's aim, its ray, as the rifle is (the grip pose tilts along the fist), at the grip's place: BF4-VR's blade along the ray.)
         const bool byTest = g_test[1].on && g_test[1].step.where != freetest::Where::kStandIn;
-        if (item && kind && slots.current == slot && skin::KnifeHand(turn, at) && HandPoseOf(1, grip) &&
+        // (Only where the glove can close round it (RightGlove: free hands asleep, the right controller seen): never a knife at the hand with the game's arm.)
+        if (item && kind && slots.current == slot && !g_freeOn && g_rightSeen && skin::KnifeHand(turn, at) && HandPoseOf(1, grip) &&
             (byTest ? input::AimFromGrip(1, grip, aim) : input::AimPose(aim))) {
             float onGrip[12], controller[12], room[12];
             itemrows::KnifeInHand(turn, at, onGrip);
             PoseMatrix(aim, controller);
             Compose(fromHead, controller, room);  // (the aim in the view's space)
             // (Its grip in the drawn glove's fist: the aim's frame moved to the glove's own palm point, the view's, as the glove is drawn, not the bare grip.)
-            if (g_rightSeen)
-                for (int r = 0; r < 3; ++r)
-                    room[r * 4 + 3] = g_rightPalm[r];
+            for (int r = 0; r < 3; ++r)
+                room[r * 4 + 3] = g_rightPalm[r];
             Compose(room, onGrip, pose);
             atHand = hostrules::Finite(pose, 12);
         }
@@ -8192,6 +8197,11 @@ void Update(const XrPosef& head) {
     ammo::SetTubeByHand(g_on && skin::TubeByHand() && skin::LauncherHands());  // (a tube shotgun's shells by hand: found once it's drawn in the hands)
     freetune::Read();  // build\freehands.txt (free hands on the rifle: "off", its tests)
     recoilrun::Read();  // build\recoil.txt (recoil for every gun: "off", each layer's strength, its tests)
+    if ((!g_on || mountseat::Quiet(mountgun::kFreeHands)) && g_knifeInHand) {
+        g_knifeInHand = false;  // (no step for the knife now: the game's own knife and arms, never a knife left out and hosted nowhere)
+        skin::SetItemInHand(0);
+        Log("Knife: not in the VR hand (the mod's hands off, or in a seat)");
+    }
     if (!g_on) {
         skin::SetHands(nullptr);
         g_launcherEmptyNow = false;

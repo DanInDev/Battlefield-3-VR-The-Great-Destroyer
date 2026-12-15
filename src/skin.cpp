@@ -8166,7 +8166,7 @@ bool DrawArms(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, INT b
     // nowhere (stowed) it still is, by its stamps: the rifle's here, a launcher's or another gun's in DrawLauncherRig. With none of them drawn lately the game's own
     // arms, put away or not (a cutscene's, a knife's, a gun the hands don't know: as always).
     // (The knife held at the right controller by the mod, BF4-VR's knife_in_hand: its arms the mod's too, the right glove round the knife's grip.)
-    const bool knifeHeld = g_itemInHand.load(std::memory_order_relaxed) != 0;
+    const bool knifeHeld = g_itemInHand.load(std::memory_order_relaxed) != 0 && g_lyingHostOn.load(std::memory_order_relaxed);  // (as KeepItemDraw leaves it out)
     if (draw.roles[0] != 'G' && !knifeHeld && !DrawnLately(g_rifleDrawn, g_rifleFrame))
         return false;
     const bool tracing = g_scopeTraceFrames.load(std::memory_order_relaxed) > 0;
