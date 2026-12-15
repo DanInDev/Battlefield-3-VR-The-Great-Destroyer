@@ -2523,10 +2523,19 @@ void Row25(Run& run) {
         freetest::At(1, t, s);
         expect(s[0].where == Where::kNone && s[1].where == Where::kNone && s[1].squeeze == 0.0f, "1 outside its round");
     }
-    freetest::At(15, 1.0f, s);
-    expect(s[0].where == Where::kNone && s[1].where == Where::kNone, "no test 15");
+    freetest::At(16, 1.0f, s);
+    expect(s[0].where == Where::kNone && s[1].where == Where::kNone, "no test 16");
+    // Round 15 (#90): the right holds the sidearm all along; the left at it open, squeezed 1-5 s, open again.
+    freetest::At(15, 0.7f, s);
+    expect(s[R].where == Where::kStandIn && s[R].squeeze == 1.0f && s[L].where == Where::kGuard && s[L].squeeze == 0.0f, "15 at 0.7 s: the left at it, open");
+    freetest::At(15, 3.0f, s);
+    expect(s[L].where == Where::kGuard && s[L].squeeze == 1.0f, "15 at 3 s: the left squeezed round the grip");
+    freetest::At(15, 5.2f, s);
+    expect(s[L].where == Where::kGuard && s[L].squeeze == 0.0f, "15 at 5.2 s: open again");
+    freetest::At(15, 7.0f, s);
+    expect(s[L].where == Where::kNone && s[R].where == Where::kStandIn, "15 at 7 s: the left as the stand-in has it");
     // Rounds 4-9 (and 10, 11, 12, 13, 14).
-    expect(std::size(freetest::kRound) == 15 && freetest::kRound[14] == 24.0f && freetest::kRound[13] == 44.0f && freetest::kRound[12] == 18.0f &&
+    expect(std::size(freetest::kRound) == 16 && freetest::kRound[15] == 8.0f && freetest::kRound[14] == 24.0f && freetest::kRound[13] == 44.0f && freetest::kRound[12] == 18.0f &&
                freetest::kRound[11] == 35.0f && freetest::kRound[10] == 60.0f && freetest::kRound[4] == 22.0f &&
                freetest::kRound[5] == 32.0f && freetest::kRound[6] == 20.0f &&
                freetest::kRound[7] == 26.0f && freetest::kRound[8] == 16.0f && freetest::kRound[9] == 14.0f,
