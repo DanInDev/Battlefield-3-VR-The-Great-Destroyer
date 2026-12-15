@@ -696,6 +696,32 @@ void FloorplatePinch() {
     ResetHeld();
 }
 
+// 16 (#90): a hand cupping the pistol's grip is the other hand's front grip, never the seated magazine's take: the floorplate pinch's hand moved 4 cm
+// and 6 cm up the frame, onto the grip, squeezed, takes nothing (freehands test 15's left on the game's own hold took the seated magazine at every
+// squeeze but the first); 1 cm up, still under the grip's end, it takes it, as 14's from below.
+void CupNotMagazine() {
+    const handmag::Gun& g = m1911rows::kMag;
+    bool upTaken[2] = {}, lowTaken = false;
+    const float ups[2] = {0.04f, 0.06f};
+    for (int k = 0; k < 2; ++k) {
+        ResetHeld();
+        const float up[12] = {1, 0, 0, 0, 0, 1, 0, ups[k], 0, 0, 1, 0};
+        float glove[12];
+        GloveOnFrame(magposes::kM1911PinchHold, up, glove);
+        handmag::Update(HeldFrame(glove, 0.0f));
+        upTaken[k] = handmag::Update(HeldFrame(glove, 1.0f)).grabbed;
+    }
+    ResetHeld();
+    const float low[12] = {1, 0, 0, 0, 0, 1, 0, 0.01f, 0, 0, 1, 0};
+    float glove[12];
+    GloveOnFrame(magposes::kM1911PinchHold, low, glove);
+    handmag::Update(HeldFrame(glove, 0.0f));
+    lowTaken = handmag::Update(HeldFrame(glove, 1.0f)).grabbed;
+    Report("16", "a hand cupping the grip doesn't take the seated magazine; one under its end does", g.seatedHold && !upTaken[0] && !upTaken[1] && lowTaken,
+           "4 cm up the grip: %s; 6 cm: %s; 1 cm: %s", upTaken[0] ? "TAKEN" : "nothing", upTaken[1] ? "TAKEN" : "nothing", lowTaken ? "taken" : "NOT taken");
+    ResetHeld();
+}
+
 // 15: the train M9's own hands (the owner, 2026-12-06: "the same finger positions as the m9"): the slide's, the flat base's and the push's fingers are
 // pistolposes.h's own tables; the carry's is kCarryG2 with only the thumb, the index and the middle finger opened (the ring's and the little finger's
 // bones the M9's to the bit, the wrist and palm too). A fresh one caught at the well's mouth and flown home: the hand goes over from the carry to the
@@ -777,6 +803,7 @@ int main(int argc, char** argv) {
     SlideStop();
     SlideHand();
     FloorplatePinch();
+    CupNotMagazine();
     M9Hands();
     std::printf("%d of %d checks failed, %d skipped\n", g_failed, g_counted, g_skipped);
     return g_failed;

@@ -528,6 +528,11 @@ float LeverAgainstLid(const Gun& gun, const float* gunInverse, const float* glov
 bool OnMagazine(const Gun& gun, const float* from, float palmUp) {
     if (Length(from) > kGrabReach || from[2] > kGrabForward)
         return false;
+    // A pistol's (a magazine taken seated by its floorplate: the grip is round all of it but that): only from below the floorplate. A hand up on the grip,
+    // its palm round it whichever way it faces, is the other hand cupping the pistol, the front grip's (#90: freehands test 15's left on the M1911's
+    // grip, 2.8 cm above its take and 4 cm from it, took the seated magazine at every squeeze but the first, and the pistol stayed in one hand).
+    if (gun.seatedHold)
+        return from[1] < -kGrabLow;
     return from[1] < -kGrabLow || palmUp <= kPalmUp;
 }
 
