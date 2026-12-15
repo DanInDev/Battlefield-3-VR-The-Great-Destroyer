@@ -783,6 +783,15 @@ add_executable(browglancetest tools/browglancetest.cpp)
 # The scout's look's in-world markers (src/objmarks.h, the owner 2026-12-06): the client Lua's objectives line read, each objective's direction
 # from the head camera, its marker 6 m along it at 3.4 degrees wide (none behind, beside or under 4 m), its colour by side, its picture.
 add_executable(objmarkstest tools/objmarkstest.cpp)
+# The wrist minimap the mod draws itself (src/radar.h, issue #89): the client Lua's teammates line read, the heading from the head, a point's place
+# in the round picture (ahead up, turned with the player, past 80 m pinned at the rim), the picture painted: the disc, the squad green, the team blue,
+# the objectives in their side's colour, the player's arrow.
+add_executable(radartest tools/radartest.cpp)
+# The game's soldier HUD in the stereo picture (src/hudsafe.h, 2026-12-15): the safe area "auto" for [window] size, where the minimap and the
+# counter then sit (fitted to the bench's measurements), the rectangles the wrist and the magazine draw them from, and tools/gamesettings.ps1's
+# GsSafeArea saying the same.
+add_executable(hudsafetest tools/hudsafetest.cpp)
+target_compile_definitions(hudsafetest PRIVATE HUDSAFE_PS1="${CMAKE_SOURCE_DIR}/tools/gamesettings.ps1")
 # Drawing by hand in together mode (src/drawrules.h, issue #57; BF4-VR's weapon_swap): each US kit's places to its slots (#28, #44), the keys 1-4,
 # the game's slot checked at 0.6 s, one retry, "no switch" at 1.2 s; the weapon in hand or on the sling needs no key; the knife's key not known.
 add_executable(drawrulestest tools/drawrulestest.cpp)

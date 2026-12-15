@@ -608,6 +608,20 @@ void T18() {
     pickrules::HandSlotIn own = Hands(Drawn::kOwnPath, 3, 0, 1, 3, 2);
     own.last = 1, own.lastSame = true, own.landed = 1;
     Check(HandSlot(own).slot == 0, "T18", "HandSlot: the Stinger, the SMAW or the train pistol: 0 whatever was before");
+    // Together mode (#90): the client Lua's slot, nothing read from memory (weapon 0). The M1911 drawn from slot 1 is slot 1, not the first slot's M16A4;
+    // the rifle in slot 0, 0; the Lua's slot taken only for a gun drawn, and never a slot past the first two (the grenades', the knife's).
+    pickrules::HandSlotIn told = Hands(Drawn::kHeld, 0, 0, 0, -1, -1);
+    told.told = 1;
+    Check(HandSlot(told).slot == 1, "T18", "HandSlot: together mode, the Lua says slot 1 (the M1911 drawn): 1");
+    told.told = 0;
+    Check(HandSlot(told).slot == 0, "T18", "HandSlot: together mode, the Lua says slot 0: 0");
+    told.told = 1, told.drawn = Drawn::kRifle;
+    Check(HandSlot(told).slot == 1, "T18", "HandSlot: together mode, the rifle's path with the Lua's slot 1: 1");
+    told.drawn = Drawn::kOwnPath;
+    Check(HandSlot(told).slot == 0, "T18", "HandSlot: the Stinger, the SMAW or the train pistol keep the first slot, the Lua's slot or not");
+    told.drawn = Drawn::kHeld, told.told = 6, told.last = 1, told.lastSame = true;
+    Check(HandSlot(told).slot == HandSlot(Hands(Drawn::kHeld, 0, 0, 0, -1, -1)).slot, "T18",
+          "HandSlot: the Lua's slot 6 (the knife) is no hands' slot: the rule as without it");
     // The dead soldier's AN-94 in slot 1, the M416 left in slot 0.
     Check(HandSlot(Hands(Drawn::kHeld, 3, 2, 1, 3, 2)).slot == 1 && HandSlot(Hands(Drawn::kHeld, 3, 2, 1, -1, -1)).slot == 1 &&
               HandSlot(Hands(Drawn::kHeld, 3, 2, 1, 2, 0)).slot == 1,

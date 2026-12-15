@@ -1,4 +1,4 @@
-// The glance panels in the game (wristdraw.h): the minimap on the left wrist (#53), the ammo card at the held gun's magazine (#22), the
+// The glance panels in the game (wristdraw.h): the minimap on the left wrist (#53), BF3's ammo readout at a magazine held and looked into (#92), the
 // objectives' markers in the world while a hand is at the brow (the owner, 2026-12-05; in-world 2026-12-06: objmarks.h).
 
 #include "wristdraw.h"
@@ -16,11 +16,15 @@
 #include "config.h"
 #include "depth3d.h"
 #include "hands.h"
+#include "hudgrab.h"
+#include "hudsafe.h"
+#include "keybind.h"
 #include "input.h"
 #include "log.h"
 #include "objmarks.h"
 #include "overlay.h"
 #include "posebridge.h"
+#include "radar.h"
 #include "togetherpolicy.h"
 #include "views.h"
 #include "wristglance.h"
@@ -38,7 +42,7 @@ wristglance::Pose g_head;
 ULONGLONG g_headAt = 0;
 
 // The render thread's alone (Present).
-wristglance::Glance g_counterGlance(wristglance::Magazine());
+wristglance::Glance g_counterGlance(wristglance::HeldMagazine(1));  // (#92: a magazine held and looked into; the gun hand alone never)
 wristglance::Glance g_mapGlance(wristglance::QuickWrist());
 browglance::Gesture g_brow;
 bool g_browWasShown = false;
@@ -51,7 +55,13 @@ bool g_drawnOnce = false;
 ULONGLONG g_lastFrame = 0, g_lastSaid = 0;
 bool g_counterWasShown = false, g_mapWasShown = false;
 std::atomic<bool> g_grabSaved{false};  // wristtest 3 wrote the grab to hudgrab.bmp (once a "wristtest 3")
-int g_grabMode = 0;  // what the HUD grab was last set to: 0 off, 1 the minimap, 2 the whole HUD (wristtest 3)
+int g_grabMode = 0;  // what the HUD grab was last set to: 0 off, 1 the game's bottom band (its minimap and counter), 2 the whole HUD (wristtest 3)
+float g_grabMargin = -1.0f;   // the margin the band was last set for (mode 1)
+bool g_gameStripWas = false;  // the minimap and the counter last the game's own (logged on a change)
+// The game's corners' margin (hudsafe.h) from the profile's safe area and the picture's height; read again every 5 s until it reads.
+float g_safeArea = -1.0f;
+ULONGLONG g_safeReadAt = 0;
+int g_marginSaidFor = -1;  // the picture's height the margin was last logged for
 ULONGLONG g_grabSetAt = 0;  // when the grab was last changed (its picture may hold the one before for a frame or two)
 
 wristglance::Pose FromXr(const XrPosef& p) {
@@ -71,13 +81,19 @@ void Drop(T*& p) {
 
 // The HUD grab set for what's wanted: the minimap's corner (kMinimapWide x kMinimapTall, drawn kMinimapPixels wide, left out of the eyes' HUD),
 // the whole HUD (research), or off.
-void WantGrab(int mode) {
-    if (mode == g_grabMode)
+void WantGrab(int mode, float margin = 0.0f) {
+    if (mode == g_grabMode && (mode != 1 || margin == g_grabMargin))
         return;
     g_grabMode = mode;
+    g_grabMargin = margin;
     g_grabSetAt = GetTickCount64();
-    if (mode == 1)
-        overlay::SetHudGrabCorner(kMinimapWide, kMinimapTall, kMinimapPixels, true);
+    if (mode == 1) {
+        // The game's minimap and counter (2026-12-15): the bottom band between them, left out of the eyes' HUD (on the wrist and the magazine).
+        const hudgrab::Rect band = hudsafe::Band(margin);
+        overlay::SetHudGrab(true, band.x0, band.y0, band.x1, band.y1, kBandPixels);
+        const hudgrab::Rect map = hudsafe::Minimap(margin), counter = hudsafe::Counter(margin);
+        overlay::SetHudGrabHoles({map.x0, map.y0, map.x1, map.y1}, {counter.x0, counter.y0, counter.x1, counter.y1});
+    }
     else if (mode == 2)
         overlay::SetHudGrab(true, 0.0f, 0.0f, 1.0f, 1.0f, 1200);
     else
@@ -145,6 +161,64 @@ private:
 };
 MarkerPics g_markers;
 
+// The wrist minimap's picture (radar.h, #89): painted on the CPU at most 10 times a second and copied up.
+class RadarPic {
+public:
+    ~RadarPic() { Release(); }
+    bool Init(ID3D11Device* device) {
+        Release();
+        D3D11_TEXTURE2D_DESC d{};
+        d.Width = d.Height = radar::kSize;
+        d.MipLevels = d.ArraySize = 1;
+        d.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+        d.SampleDesc.Count = 1;
+        d.Usage = D3D11_USAGE_DEFAULT;
+        d.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+        if (FAILED(device->CreateTexture2D(&d, nullptr, &tex_)) || FAILED(device->CreateShaderResourceView(tex_, nullptr, &srv_))) {
+            Release();
+            return false;
+        }
+        paintedAt_ = 0;
+        return true;
+    }
+    void Release() {
+        Drop(srv_);
+        Drop(tex_);
+    }
+    // The picture for this frame, painted again 100 ms after the last; a head looking straight up or down keeps the last heading.
+    ID3D11ShaderResourceView* For(ID3D11DeviceContext* ctx, const views::BuiltCameras& c, ULONGLONG now, int& mates, int& objectives) {
+        if (!srv_)
+            return nullptr;
+        if (paintedAt_ == 0 || now - paintedAt_ >= 100) {
+            radar::Frame f = radar::FrameFrom(c.headEye, c.headRows, c.headRows + 6);
+            if (f.ok)
+                frame_ = f;
+            else
+                frame_.x = c.headEye[0], frame_.z = c.headEye[2];
+            objmarks::Round round;
+            const bool haveRound = posebridge::Objectives(round, 600000);  // (told on a change only; forgotten with the level)
+            radar::Mates team;
+            const bool haveMates = posebridge::Mates(team, 15000);  // (told on a change and every 5 s: older is a client that stopped)
+            radar::Paint(frame_, haveRound ? &round : nullptr, haveMates ? &team : nullptr, rgba_);
+            ctx->UpdateSubresource(tex_, 0, nullptr, rgba_.data(), radar::kSize * 4, 0);
+            paintedAt_ = now;
+            mates_ = haveMates ? team.count : -1;
+            objectives_ = haveRound ? round.count : -1;
+        }
+        mates = mates_, objectives = objectives_;
+        return srv_;
+    }
+
+private:
+    ID3D11Texture2D* tex_ = nullptr;
+    ID3D11ShaderResourceView* srv_ = nullptr;
+    std::vector<unsigned char> rgba_;
+    radar::Frame frame_;
+    ULONGLONG paintedAt_ = 0;
+    int mates_ = -1, objectives_ = -1;
+};
+RadarPic g_radar;
+
 // The bench's objectives with none told ("wristtest 5"): two M-COMs of the other side ahead of the head camera, 80 m ahead and 20 m left,
 // 140 m ahead and 25 m right.
 objmarks::Round MadeUpRound(const views::BuiltCameras& c) {
@@ -171,14 +245,14 @@ struct Eyes {
 
 // A panel's picture into both eyes; where its corners landed (pixels of the back buffer) for the test's line.
 bool PaintBoth(Eyes& e, const wristglance::Pose& head, const wristpanel::Quad& quad, ID3D11ShaderResourceView* picture, float (&px)[2][4], float (&py)[2][4],
-               bool (&drawn)[2], bool opaque = false) {
+               bool (&drawn)[2], bool opaque = false, const float* part = nullptr) {
     for (int i = 0; i < 2; ++i) {
         float corners[4][4];
         drawn[i] = false;
         if (!wristview::Corners(head, e.eye[i], quad.corners, corners))
             continue;
         const D3D11_VIEWPORT vp{i * e.half, 0.0f, e.half, e.height, 0.0f, 1.0f};
-        drawn[i] = g_painter.Draw(e.ctx, e.rtv, vp, corners, picture, opaque);
+        drawn[i] = g_painter.Draw(e.ctx, e.rtv, vp, corners, picture, opaque, part);
         for (int k = 0; k < 4; ++k) {
             wristview::Clip4 c{corners[k][0], corners[k][1], corners[k][2], corners[k][3]};
             wristview::ToPixel(c, e.half, e.height, px[i][k], py[i][k]);
@@ -213,9 +287,11 @@ void Present(IDXGISwapChain* swap) {
     const int test = g_test.load();
     const bool together = togetherpolicy::Current() == togetherpolicy::Mode::kTogether;
     const bool on = test != 0 || (together && config::Get().togetherWristPanels);
+    // The server's points switch (bfvr.sync points, #68): its messages out of the eyes while it's off, panels or not.
+    overlay::SetHudExtraHole(together && !posebridge::PointsShown() ? hudsafe::kPoints : nullptr);
     // The HUD grab only while the panels are on: off, the HUD's draws are drawn once each as before. (The brow's objectives below.)
     if (!on || !swap || !views::Active()) {
-        WantGrab(!on ? 0 : test == 3 ? 2 : 1);
+        WantGrab(!on ? 0 : test == 3 ? 2 : 0);  // (the minimap is the mod's own: the grab only for wristtest 3, #89)
         return;
     }
     const ULONGLONG now = GetTickCount64();
@@ -226,17 +302,19 @@ void Present(IDXGISwapChain* swap) {
 
     wristglance::Pose head, right, left;
     bool tracked = false, rightTracked = false, leftTracked = false;
-    // The gun hand: the one on the pistol grip (the right while free hands sleep); none (the gun lying, flying or put away): no magazine to look at.
-    const int gunHand = test != 0 ? 1 : hands::GripHand();
-    if (gunHand >= 0 && g_counterGlance.config().hand != gunHand) {
-        g_counterGlance.Configure(wristglance::Magazine(gunHand == 0));
+    // The hand holding a magazine (#92, the owner 2026-12-14: the readout only for a magazine in hand looked into; looking at the gun hand, a pistol
+    // held one-handed, showed it all the time): the left first (a reload's), else the right; none: nothing to look into. The bench's made-up glance
+    // takes the right to hold one.
+    const int magHand = test != 0 ? 1 : hands::MagazineIn(0) ? 0 : hands::MagazineIn(1) ? 1 : -1;
+    if (magHand >= 0 && g_counterGlance.config().hand != magHand) {
+        g_counterGlance.Configure(wristglance::HeldMagazine(magHand));
         g_counterGlance.Reset();
     }
     if (test != 0) {
         // Both wrists at once, 12 cm apart: the right a little right of the look, the left a little left.
         wristview::BenchPose(head, right, 1, 0.06f);
         wristview::BenchPose(head, left, 0, -0.06f);
-        // The right grip moved so its gun's magazine lands where its inner wrist was: the gun held across, its side to the eyes.
+        // The right grip moved so the magazine in it lands where its inner wrist was: brought up to the eyes, the palm to them.
         const wristglance::Config wrist = wristglance::RightWrist();
         const wristglance::V3 was = wristglance::detail::GlancePoint(right, wrist), mag = wristglance::detail::GlancePoint(right, g_counterGlance.config());
         right.position = {right.position.x + was.x - mag.x, right.position.y + was.y - mag.y, right.position.z + was.z - mag.z};
@@ -263,18 +341,39 @@ void Present(IDXGISwapChain* swap) {
     }
     // (The left hand on the handguard is kept out of the map's glance by the palm's side facing the gun, not the eyes; a level aim out of the
     // magazine's by the eyes along the barrel, wristglancetest 6 and 7. A hand carrying something (a magazine, a grenade) never salutes.)
-    const wristglance::Pose& gunGrip = g_counterGlance.config().hand == 0 ? left : right;
-    const bool gunTracked = g_counterGlance.config().hand == 0 ? leftTracked : rightTracked;
-    const bool counterShown = g_counterGlance.Update(head, gunGrip, gunTracked, seconds, gunHand < 0);
+    const wristglance::Pose& magGrip = g_counterGlance.config().hand == 0 ? left : right;
+    const bool magTracked = g_counterGlance.config().hand == 0 ? leftTracked : rightTracked;
+    const bool counterShown = g_counterGlance.Update(head, magGrip, magTracked, seconds, magHand < 0);
     const wristglance::Pose grips[2] = {left, right};
     const bool handsTracked[2] = {leftTracked, rightTracked};
     const bool busy[2] = {test == 0 && hands::HoldsSomething(0), test == 0 && hands::HoldsSomething(1)};
     const bool browShown = g_brow.Update(head, grips, handsTracked, busy, seconds);
-    WantGrab(test == 3 ? 2 : 1);
+    // The game's own minimap and counter (2026-12-15) while they're on the picture: the safe area in the game's profile and the picture's height
+    // say where (hudsafe.h; tools/gamesettings.ps1 sets the safe area for the size). Off it (the usual 0.95 at a big size), the mod's own
+    // (radar.h, the readout). "wristtest 3": the whole HUD, research.
+    if (g_safeArea < 0.0f && now - g_safeReadAt >= 5000) {
+        g_safeReadAt = now;
+        float safe = 0.0f;
+        if (keybind::ProfileNumber("GstRender.ScreenSafeAreaWidth", safe) && safe > 0.1f && safe <= 1.0f)
+            g_safeArea = safe;
+    }
+    DXGI_SWAP_CHAIN_DESC sd{};
+    const int eyeHeight = SUCCEEDED(swap->GetDesc(&sd)) ? static_cast<int>(sd.BufferDesc.Height) : 0;
+    const float margin = g_safeArea > 0.0f && eyeHeight > 0 ? hudsafe::MarginFor(g_safeArea, eyeHeight) : -1.0f;
+    const bool gameHud = config::Get().togetherGameHud && hudsafe::Usable(margin);
+    if (eyeHeight != g_marginSaidFor && g_safeArea > 0.0f) {
+        g_marginSaidFor = eyeHeight;
+        Log("Wrist: the game's minimap and ammo counter %.3f of the width in from the edges (safe area %.2f, the picture %d high): %s", margin,
+            g_safeArea, eyeHeight,
+            gameHud ? "on the wrist and the magazine, left out of the eyes"
+            : !config::Get().togetherGameHud ? "the mod's own instead ([together] game_hud=0)"
+                                             : "off the picture or too far in, so the mod's own (the game's gamesettings.txt ScreenSafeArea auto sets it)");
+    }
+    WantGrab(test == 3 ? 2 : gameHud ? 1 : 0, gameHud ? std::round(margin * 1000.0f) / 1000.0f : 0.0f);
     const bool mapShown = g_mapGlance.Update(head, left, leftTracked, seconds) && !browShown;
     if (counterShown != g_counterWasShown) {
         g_counterWasShown = counterShown;
-        Log("Wrist: the ammo card %s", counterShown ? "shown (the gun's magazine looked at)" : "hidden");
+        Log("Wrist: the ammo readout %s", counterShown ? "shown (a magazine in hand looked into)" : "hidden");
     }
     if (browShown != g_browWasShown) {
         g_browWasShown = browShown;
@@ -293,10 +392,25 @@ void Present(IDXGISwapChain* swap) {
     counts.grenades = counts.known ? posebridge::ServerGrenades() : -1;
     if (!counts.known && test == 2)
         counts = {true, 27, 120, 30, 2};
-    const bool counter = counterShown && counts.known && counts.capacity > 0;
     ID3D11ShaderResourceView* map = nullptr;
     int mapW = 0, mapH = 0, mapDraws = 0;
-    const bool mapReady = mapShown && overlay::HudGrab(&map, &mapW, &mapH, &mapDraws) && mapDraws > 0 && mapW > 0;
+    // The game's band, when it's grabbed and drawn into this frame: each corner's part of it (hudgrab PartOf); else the mod's own.
+    float mapPart[4] = {0, 0, 1, 1}, counterPart[4] = {0, 0, 1, 1};
+    bool gameStrip = false;
+    if (g_grabMode == 1 && (mapShown || counterShown || test != 0) && overlay::HudGrab(&map, &mapW, &mapH, &mapDraws)) {
+        const hudgrab::Rect band = hudsafe::Band(g_grabMargin);
+        gameStrip = mapDraws > 0 && mapW > 0 && mapH > 0 && hudgrab::PartOf(band, hudsafe::Minimap(g_grabMargin), mapPart) &&
+                    hudgrab::PartOf(band, hudsafe::Counter(g_grabMargin), counterPart);
+        if (!gameStrip)
+            Drop(map);
+    }
+    if (gameStrip != g_gameStripWas) {
+        g_gameStripWas = gameStrip;
+        Log("Wrist: the minimap and the ammo counter %s", gameStrip ? "are the game's own (its HUD's bottom band grabbed)" : "are the mod's own");
+    }
+    const bool counter = counterShown && (gameStrip || (counts.known && counts.capacity > 0));
+    const bool ownMap = test != 3 && !gameStrip;
+    const bool mapReady = mapShown && (ownMap || map);
     if (!counter && !mapReady && !browShown) {
         if (test != 0 && now - g_lastSaid >= 2000) {
             g_lastSaid = now;
@@ -323,9 +437,9 @@ void Present(IDXGISwapChain* swap) {
     if (device && device != g_madeOn && !g_madeFailed) {
         g_madeOn = device;
         g_drawnOnce = false;
-        if (!g_counter.Init(device) || !g_painter.Init(device) || !g_markers.Init(device)) {
+        if (!g_counter.Init(device) || !g_painter.Init(device) || !g_markers.Init(device) || !g_radar.Init(device)) {
             g_madeFailed = true;
-            Log("Wrist: the counter's picture, its painter or the markers' pictures couldn't be made: no panels drawn");
+            Log("Wrist: the counter's picture, its painter, the markers' or the minimap's pictures couldn't be made: no panels drawn");
         }
     }
     // (The view is made and let go within the frame: one held across frames keeps a reference on the back buffer and the game's ResizeBuffers
@@ -360,23 +474,36 @@ void Present(IDXGISwapChain* swap) {
                 g_drawnCounts = counts;
                 g_drawnOnce = true;
             }
-            const wristpanel::Quad quad = wristpanel::AtMagazine(gunGrip, g_counterGlance.config(), head.position,
-                                                                 static_cast<float>(wristpanel::kPanelHeight) / wristpanel::kPanelWidth);
-            PaintBoth(e, head, quad, g_counter.View(), px, py, drawn);
+            const float gameShape = (counterPart[3] - counterPart[1]) * mapH / std::max(1e-3f, (counterPart[2] - counterPart[0]) * mapW);
+            const wristpanel::Quad quad = wristpanel::AtMagazine(magGrip, g_counterGlance.config(), head.position,
+                                                                 gameStrip ? gameShape : static_cast<float>(wristpanel::kPanelHeight) / wristpanel::kPanelWidth);
+            if (gameStrip)
+                PaintBoth(e, head, quad, map, px, py, drawn, true, counterPart);  // (the game's HUD opaque: its alpha means nothing in the grab)
+            else
+                PaintBoth(e, head, quad, g_counter.View(), px, py, drawn);
             if (say)
-                Log("Wrist: the ammo card %d over %d/%d, %d grenades, drawn at the magazine: left eye %s (%.0f,%.0f)-(%.0f,%.0f), right eye %s "
+                Log("Wrist: the ammo readout (%s) %d /%d, %d grenades, drawn at the magazine in hand: left eye %s (%.0f,%.0f)-(%.0f,%.0f), right eye %s "
                     "(%.0f,%.0f)-(%.0f,%.0f) of %ux%u",
-                    counts.loaded, static_cast<int>((counts.spare + counts.capacity - 1) / counts.capacity), counts.capacity, counts.grenades,
+                    gameStrip ? "the game's own counter" : "the mod's own", counts.loaded, counts.spare, counts.grenades,
                     drawn[0] ? "drawn" : "not drawn", px[0][0], py[0][0], px[0][2], py[0][2], drawn[1] ? "drawn" : "not drawn", px[1][0], py[1][0],
                     px[1][2], py[1][2], bd.Width, bd.Height);
         }
-        if (mapReady) {
+        int radarMates = -1, radarObjectives = -1;
+        if (mapReady && ownMap) {
+            Drop(map);
+            map = g_radar.For(e.ctx, cams, now, radarMates, radarObjectives);
+            if (map)
+                map->AddRef();  // (dropped at the end with the grab's)
+            mapW = mapH = radar::kSize;
+        }
+        if (mapReady && map) {
             wristpanel::Place place;
             if (test == 3)
                 place.width = 0.24f;  // (research: the whole HUD, big enough to read its layout in a shot)
-            const float shape = static_cast<float>(mapH) / mapW;
+            const float* part = gameStrip ? mapPart : nullptr;
+            const float shape = part ? (part[3] - part[1]) * mapH / std::max(1e-3f, (part[2] - part[0]) * mapW) : static_cast<float>(mapH) / mapW;
             const wristpanel::Quad quad = wristpanel::MinimapOn(left, right, head.position, shape, false, place);
-            PaintBoth(e, head, quad, map, px, py, drawn, test == 3);  // (the whole HUD opaque: its layout read off a shot)
+            PaintBoth(e, head, quad, map, px, py, drawn, !ownMap, part);  // (the game's HUD opaque: its alpha means nothing in the grab)
             // The bench: the grab as drawn, once a "wristtest N", to hudgrab.bmp beside the DLL ("wristtest 3": its pixels measured kMinimapWide, Tall).
             if (test != 0 && now - g_grabSetAt >= 250 && !g_grabSaved.exchange(true)) {
                 ID3D11Resource* res = nullptr;
@@ -384,14 +511,20 @@ void Present(IDXGISwapChain* swap) {
                 ID3D11Texture2D* tex = nullptr;
                 if (res)
                     res->QueryInterface(IID_PPV_ARGS(&tex));
-                Log("Wrist: the HUD grab (%dx%d) %s", mapW, mapH,
-                    tex && depth3d::SaveNow(device, tex, L"hudgrab.bmp") ? "written to hudgrab.bmp" : "could not be written");
+                const wchar_t* file = ownMap ? L"minimap.bmp" : L"hudgrab.bmp";
+                Log("Wrist: the %s (%dx%d) %s", ownMap ? "minimap's picture" : "HUD grab", mapW, mapH,
+                    tex && depth3d::SaveNow(device, tex, file) ? (ownMap ? "written to minimap.bmp" : "written to hudgrab.bmp") : "could not be written");
                 Drop(tex);
                 Drop(res);
             }
-            if (say)
+            if (say && ownMap)
+                Log("Wrist: the minimap (the mod's own, %d teammates, %d objectives) drawn: left eye %s (%.0f,%.0f)-(%.0f,%.0f), right eye %s "
+                    "(%.0f,%.0f)-(%.0f,%.0f)",
+                    radarMates, radarObjectives, drawn[0] ? "drawn" : "not drawn", px[0][0], py[0][0], px[0][2], py[0][2], drawn[1] ? "drawn" : "not drawn",
+                    px[1][0], py[1][0], px[1][2], py[1][2]);
+            else if (say)
                 Log("Wrist: the %s (%dx%d, %d HUD draws) drawn: left eye %s (%.0f,%.0f)-(%.0f,%.0f), right eye %s (%.0f,%.0f)-(%.0f,%.0f)",
-                    test == 3 ? "whole HUD" : "minimap", mapW, mapH, mapDraws, drawn[0] ? "drawn" : "not drawn", px[0][0], py[0][0], px[0][2], py[0][2],
+                    test == 3 ? "whole HUD" : "minimap (the game's own)", mapW, mapH, mapDraws, drawn[0] ? "drawn" : "not drawn", px[0][0], py[0][0], px[0][2], py[0][2],
                     drawn[1] ? "drawn" : "not drawn", px[1][0], py[1][0], px[1][2], py[1][2]);
         }
         if (browShown) {

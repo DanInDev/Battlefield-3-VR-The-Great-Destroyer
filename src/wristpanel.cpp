@@ -343,14 +343,15 @@ void Painter::Release() {
 }
 
 bool Painter::Draw(ID3D11DeviceContext* ctx, ID3D11RenderTargetView* target, const D3D11_VIEWPORT& viewport, const float (&corners)[4][4],
-                   ID3D11ShaderResourceView* picture, bool opaque) {
+                   ID3D11ShaderResourceView* picture, bool opaque, const float* part) {
     if (!ctx || !target || !picture || !vb_)
         return false;
     D3D11_MAPPED_SUBRESOURCE m;
     if (FAILED(ctx->Map(vb_, 0, D3D11_MAP_WRITE_DISCARD, 0, &m)))
         return false;
     // Top left, top right, bottom right, bottom left (Quad's order) with the picture's corners.
-    const float uv[4][2] = {{0.0f, 0.0f}, {1.0f, 0.0f}, {1.0f, 1.0f}, {0.0f, 1.0f}};
+    const float u0 = part ? part[0] : 0.0f, v0 = part ? part[1] : 0.0f, u1 = part ? part[2] : 1.0f, v1 = part ? part[3] : 1.0f;
+    const float uv[4][2] = {{u0, v0}, {u1, v0}, {u1, v1}, {u0, v1}};
     const int order[6] = {0, 1, 2, 0, 2, 3};
     PaintVertex* v = static_cast<PaintVertex*>(m.pData);
     for (int i = 0; i < 6; ++i) {

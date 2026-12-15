@@ -5,6 +5,9 @@
 namespace objmarks {
 struct Round;
 }
+namespace radar {
+struct Mates;
+}
 
 // Together mode only: this player's pose line (posewire.h) for the game's client Lua (bf3-vr bfvr-sync), served on 127.0.0.1 alone.
 // GET /pose answers the newest line (200), or 503 while there is none newer than half a second (no headset, a hand-off): the Lua
@@ -57,7 +60,15 @@ bool PolledWithin(unsigned ms);
 // (the Lua tells nothing while they stay the same: a long age is fine). Any thread.
 bool Objectives(objmarks::Round& out, unsigned maxAgeMs);
 
+// The player's living teammates as the client Lua last told them (GET /mates/..., every 0.5 s on a change: radar.h, the wrist minimap #89), told
+// within maxAgeMs. Any thread.
+bool Mates(radar::Mates& out, unsigned maxAgeMs);
+
 // The round is over, as the server mod last said (GET /round/over, /round/start; issue #7): the flat screen till the next one.
 bool RoundOver();
+
+// The game's points and kill messages in the eyes, as the server's switch last said (bfvr.sync points, GET /hud/points/1 or 0; issue #68): on
+// till a server says otherwise (a server without the switch, the campaign).
+bool PointsShown();
 
 }  // namespace posebridge

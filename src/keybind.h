@@ -534,4 +534,8 @@ inline int Describe(const Table& t, char* text, size_t size) {
     return said;
 }
 
+// A number from the game's settings file (PROF_SAVE_profile: "key value" a line), e.g. GstRender.ScreenSafeAreaWidth (2026-12-15, wristdraw.cpp:
+// where the game's minimap and counter sit). False when the file or the key isn't there. Reads the file: not every frame.
+bool ProfileNumber(const char* key, float& out);
+
 }  // namespace keybind

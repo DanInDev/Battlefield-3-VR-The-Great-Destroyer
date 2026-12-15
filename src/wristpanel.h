@@ -84,8 +84,8 @@ inline Quad PanelOn(const Pose& grip, int hand, const V3& eye, float heightOverW
     return Facing(wristglance::TransformPoint(grip, {hand == 1 ? -p.side : p.side, 0.0f, p.along}), eye, heightOverWidth, p.width);
 }
 
-// The counter at the held gun's magazine (wristglance::Magazine's point, the gun hand's grip): moved toward from it towards the eye, so it floats
-// in front of the magazine's side rather than inside the gun, width metres wide.
+// The readout at a magazine in hand (wristglance::HeldMagazine's point, that hand's grip, #92): moved toward from it towards the eye, so it floats
+// in front of the magazine rather than inside the hand, width metres wide.
 inline Quad AtMagazine(const Pose& grip, const wristglance::Config& magazine, const V3& eye, float heightOverWidth, float toward = 0.05f,
                        float width = 0.085f) {
     V3 c = wristglance::detail::GlancePoint(grip, magazine);
@@ -125,11 +125,13 @@ inline constexpr int kBigTop = 6, kSmallTop = 62, kGrenadeTop = 92;  // the line
 // The strokes' lines in a cell (fractions of its width and height) and their half-width (of the width).
 inline constexpr float kStrokeLeft = 0.24f, kStrokeRight = 0.76f, kStrokeTop = 0.12f, kStrokeBottom = 0.88f, kStrokeRadius = 0.075f;
 
-inline constexpr unsigned char kCard[4] = {22, 26, 31, 200};       // BF4-VR's card 1C2128 at 200 alpha, premultiplied
-inline constexpr unsigned char kInkFull[3] = {255, 255, 255};
-inline constexpr unsigned char kInkLow[3] = {255, 176, 32};        // amber: a third of the magazine or less
+// Battlefield 3's ammo readout (the owner, 2026-12-14, #92): the rounds in the gun large, the spare rounds small after a slash, in the HUD's pale
+// cyan-white on a dark blue-grey backing, orange when low, red when empty.
+inline constexpr unsigned char kCard[4] = {8, 13, 18, 170};        // BF3's HUD backing (a dark blue-grey) at 170 alpha, premultiplied
+inline constexpr unsigned char kInkFull[3] = {214, 238, 245};      // BF3's HUD text: pale cyan-white
+inline constexpr unsigned char kInkLow[3] = {255, 150, 30};        // BF3's warning orange: a third of the magazine or less
 inline constexpr unsigned char kInkEmpty[3] = {235, 64, 52};       // red: empty
-inline constexpr unsigned char kInkSmall[3] = {210, 214, 220};     // the magazines' line
+inline constexpr unsigned char kInkSmall[3] = {165, 200, 212};     // the spare rounds' line: the HUD's dimmer cyan
 inline constexpr unsigned char kInkGrenade[3] = {150, 200, 120};   // the grenades' line: olive green, told apart from the rounds at a glance
 
 struct Counts {
@@ -179,13 +181,13 @@ inline Layout LayoutFor(const Counts& c) {
     const int loaded = c.loaded < 0 ? 0 : c.loaded > 999 ? 999 : c.loaded;
     const int capacity = c.capacity > 999 ? 999 : c.capacity;
     const int spare = c.spare < 0 ? 0 : c.spare;
-    const long long mags = (static_cast<long long>(spare) + capacity - 1) / capacity;
-    const int magazines = mags > 99 ? 99 : static_cast<int>(mags);
+    // (BF3's: the spare rounds themselves, not magazines; capacity only says a magazine's there at all.)
+    (void)capacity;
     int big[8], under[16];
     const int nb = detail::Digits(loaded, big);
-    int ns = detail::Digits(magazines, under);
+    int ns = 0;
     under[ns++] = kSlash;
-    ns += detail::Digits(capacity, under + ns);
+    ns += detail::Digits(spare > 999 ? 999 : spare, under + ns);
     const unsigned char* ink = InkFor(c.loaded, c.capacity);
     const int bx = (kPanelWidth - nb * kBigWidth) / 2, sx = (kPanelWidth - ns * kSmallWidth) / 2;
     for (int i = 0; i < nb; ++i)
@@ -334,7 +336,7 @@ public:
     bool Init(ID3D11Device* device);
     void Release();
     bool Draw(ID3D11DeviceContext* ctx, ID3D11RenderTargetView* target, const D3D11_VIEWPORT& viewport, const float (&corners)[4][4],
-              ID3D11ShaderResourceView* picture, bool opaque = false);
+              ID3D11ShaderResourceView* picture, bool opaque = false, const float* part = nullptr);  // part: u0 v0 u1 v1 of picture, else all
 
 private:
     ID3D11VertexShader* vs_ = nullptr;

@@ -32,6 +32,7 @@ struct Settings {
     // [together] wrist_panels (issue #22): the ammo counter on the inside of the gun hand's wrist, shown when you look at it (wristdraw.h; the
     // minimap on the other wrist is #53's). Off by default: nothing drawn.
     bool togetherWristPanels = false;
+    bool togetherGameHud = true;  // [together] game_hud: the wrist's minimap and the magazine's counter the game's own when on the picture (hudsafe.h)
     // [together] height: the player's height in metres, the body's places and their reach fitted to it (bodyzones::SizeFor); 0: the 1.78 m reference.
     float togetherHeight = 0.0f;
     // [together] x_menu (the owner, 2026-12-06): the left X opens the game's menu (Escape, and the flat screen to see it), no magazine or reload by X

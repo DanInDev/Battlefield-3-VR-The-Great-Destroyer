@@ -17,6 +17,7 @@
 #include "input.h"
 #include "log.h"
 #include "objmarks.h"
+#include "radar.h"
 #include "poserec.h"
 #include "recoilrun.h"
 
@@ -84,6 +85,7 @@ std::string Recording(const char* request) {
 std::atomic<unsigned> g_served{0};
 std::atomic<bool> g_started{false};
 std::atomic<bool> g_roundOver{false};
+std::atomic<bool> g_pointsShown{true};  // (bfvr.sync points: GET /hud/points/<1|0>)
 std::atomic<unsigned> g_magOuts{0}, g_magIns{0}, g_reloads{0}, g_shells{0}, g_glIns{0}, g_glOuts{0};  // (shells #38; the M320's rounds #39)
 std::atomic<ULONGLONG> g_polledAt{0};
 // The gun in hand's counts as the client Lua last told them (GET /ammo/state/...): loaded, spare, magazine size; -1 none.
@@ -98,6 +100,9 @@ bool g_slotsTold = false;
 std::mutex g_objLock;
 objmarks::Round g_objectives;
 ULONGLONG g_objAt = 0;
+// The player's teammates as the client Lua last told them (GET /mates/...: the wrist minimap, radar.h); under g_objLock.
+radar::Mates g_mates;
+ULONGLONG g_matesAt = 0;
 
 void Answer(SOCKET client) {
     // The request's first line is enough (GET /pose, /round/..., /ammo/tap from the Lua): read until the headers end or 1 KB.
@@ -189,6 +194,36 @@ void Answer(SOCKET client) {
         }
         status = ok ? 200 : 400;
         body = ok ? "objectives" : "bad";
+    } else if (std::strncmp(request, "GET /mates/", 11) == 0) {
+        // The living teammates (the wrist minimap, radar.h), told every 0.5 s on a change; their count logged when it changes.
+        radar::Mates mates;
+        const bool ok = radar::ParseMates(request + 11, mates);
+        int before = -1;
+        if (ok) {
+            std::lock_guard<std::mutex> hold(g_objLock);
+            before = g_matesAt ? g_mates.count : -1;
+            g_mates = mates;
+            g_matesAt = GetTickCount64();
+        }
+        if (ok && before != mates.count) {
+            int squad = 0;
+            for (int i = 0; i < mates.count; ++i)
+                squad += mates.item[i].kind == 'S';
+            Log("Pose bridge: the teammates from the client Lua: %d living (%d of them our squad)", mates.count, squad);
+        }
+        if (!ok) {
+            static ULONGLONG s_said = 0;
+            if (GetTickCount64() - s_said > 5000) {
+                s_said = GetTickCount64();
+                char shown[161] = {};
+                std::strncpy(shown, request + 11, 160);
+                if (char* cut = std::strpbrk(shown, " \r\n"))
+                    *cut = 0;
+                Log("Pose bridge: the client Lua's teammates line couldn't be read: \"%s\"", shown);
+            }
+        }
+        status = ok ? 200 : 400;
+        body = ok ? "mates" : "bad";
     } else if (std::strncmp(request, "GET /gun/slots/", 15) == 0) {
         // The soldier's slots from the client Lua (its own soldier's weaponsComponent): the slot in the hands and each slot's name.
         gunslots::Slots slots;
@@ -237,6 +272,14 @@ void Answer(SOCKET client) {
             recoilrun::SetServerScale(scale);
         status = ok ? 200 : 400;
         body = ok ? "recoil" : "bad";
+    } else if (std::strncmp(request, "GET /hud/points/", 16) == 0) {
+        // The server's points switch (bfvr-sync 0.2.14, issue #68): told on joining, each spawn, every 30 s and at once on a change.
+        const char v = request[16];
+        const bool ok = (v == '0' || v == '1') && (request[17] == ' ' || request[17] == '\0');
+        if (ok && g_pointsShown.exchange(v == '1') != (v == '1'))
+            Log("Pose bridge: the server %s the game's points and kill messages in the eyes (bfvr.sync points)", v == '1' ? "shows" : "leaves out");
+        status = ok ? 200 : 400;
+        body = ok ? "points" : "bad";
     } else if (std::strncmp(request, "GET /hit/", 9) == 0) {
         // A hit taken, as the client Lua's health watch saw it (its damage in whole points): a pulse in both hands.
         const int damage = std::atoi(request + 9);
@@ -378,11 +421,21 @@ bool PolledWithin(unsigned ms) {
 
 bool RoundOver() { return g_roundOver.load(); }
 
+bool PointsShown() { return g_pointsShown.load(); }
+
 bool Objectives(objmarks::Round& out, unsigned maxAgeMs) {
     std::lock_guard<std::mutex> hold(g_objLock);
     if (!g_objAt || GetTickCount64() - g_objAt > maxAgeMs)
         return false;
     out = g_objectives;
+    return true;
+}
+
+bool Mates(radar::Mates& out, unsigned maxAgeMs) {
+    std::lock_guard<std::mutex> hold(g_objLock);
+    if (!g_matesAt || GetTickCount64() - g_matesAt > maxAgeMs)
+        return false;
+    out = g_mates;
     return true;
 }
 

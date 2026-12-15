@@ -43,6 +43,12 @@ void SetHudSkipTextures(const uint32_t (&sizes)[4]);
 // The HUD grab (hudgrab.h, issue #53): the rectangle x0 y0 to x1 y1 (shares of the HUD draws' viewport) of the HUD's own layout drawn again, unplaced,
 // into a picture of the mod's own width pixels wide, each frame (the minimap for the left wrist, wristdraw.h). Off: nothing drawn, the picture let go.
 void SetHudGrab(bool on, float x0, float y0, float x1, float y1, int width);
+// With the grab on (SetHudGrab): these two rectangles (x0 y0 x1 y1, shares of the viewport) left out of the eyes' copies of the HUD, not the
+// whole grab (2026-12-15: the game's minimap and counter, on the wrist and the magazine; the rest of the band stays in view).
+void SetHudGrabHoles(const float (&a)[4], const float (&b)[4]);
+// One more rectangle (x0 y0 x1 y1, shares of the HUD's viewport) left out of the eyes' copies of the HUD, grab or not; null: none. Issue #68: the
+// game's points and kill messages while the server's switch has them off (bfvr.sync points off).
+void SetHudExtraHole(const float* rect);
 // The grab on for the layout's bottom-left corner wide x tall in the HUD viewport's heights (hudgrab BottomLeft: the minimap), and with hide that
 // corner left out of the eyes' copies of the HUD (on the wrist instead). SetHudGrab(false, ...) turns it off.
 void SetHudGrabCorner(float wide, float tall, int width, bool hide);

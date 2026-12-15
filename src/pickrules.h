@@ -181,6 +181,9 @@ struct HandSlotIn {
     int current = -1;        // the game's own current weapon: the slot in its soldier's hands as its weapons keep it (-1 not read)
     unsigned handGun = 0;    // bit s: that slot's gun is one the hands work the magazine of: the guns' table has its first-person body, and it is
                              // no launcher and no pistol (the Stinger, the train pistol and a gun not yet measured stay as they were)
+    int told = -1;           // together mode: the slot the client Lua says is in the hands (ammo.cpp ReadToldSlots); the slots are its, none read from
+                             // memory there (weapon 0), so the rest of the rule had nothing to go by and kept the first slot: the M1911 drawn from slot 1
+                             // counted as slot 0's M16A4, and its recoil stayed off (#90, the bench 2026-12-15)
 };
 struct HandSlotOut {
     int slot = 0;
@@ -701,6 +704,8 @@ inline HandSlotOut HandSlot(const HandSlotIn& in) {
     const bool landedOk = (in.landed == 0 || in.landed == 1) && ((in.weapon >> in.landed) & 1u);
     if (in.drawn == Drawn::kOwnPath)
         return answer(0, "the Stinger, the SMAW or the train pistol: the first slot, their counts their own");
+    if ((in.drawn == Drawn::kRifle || in.drawn == Drawn::kHeld) && (in.told == 0 || in.told == 1))
+        return answer(in.told, "the client Lua names it (together mode)");
     if (in.drawn == Drawn::kRifle || in.drawn == Drawn::kHeld) {
         const unsigned named = in.byName & in.weapon & 3u;
         const int sure = WordSlot(in, true), words = WordSlot(in, false);
