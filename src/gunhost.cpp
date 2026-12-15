@@ -166,6 +166,7 @@ struct Kind {
     std::vector<std::unique_ptr<Draw>> draws;
     std::vector<Mesh> meshes;
     unsigned long long keptAt = 0, usedAt = 0;  // its newest note (the newest of its draws' notedAt), its last host
+    unsigned long long namedAt = 0;  // the last Sweep that named it hosted (a body place's, a death's wait: kept Ready, #55; still the first let go for room)
     unsigned long long notingSince = 0;         // noted again from then on after a pause (a new time it lies): its draws let go of only after
                                                 // hostrules::kNotedWithinMs of it (those from before are noted again in its first frame)
     int convention = 0;  // its depth draws' test (hostrules::kLess ...): 0 none seen
@@ -1028,7 +1029,7 @@ HostOut Host(ID3D11DeviceContext* ctx, const Fns& fns, uint32_t kind, const floa
 bool Ready(uint32_t kind, unsigned long long now) {
     std::lock_guard lock(g_mutex);
     const Kind* k = FindKind(kind);
-    if (!k || Age(now, std::max(k->keptAt, k->usedAt)) > hostrules::kIdleMs)
+    if (!k || Age(now, std::max({k->keptAt, k->usedAt, k->namedAt})) > hostrules::kIdleMs)
         return false;
     for (const auto& d : k->draws)
         if (d->haveState && !d->sub.empty() && d->state.pass.colour && hostrules::NotedLately(d->notedAt, k->keptAt))
@@ -1072,7 +1073,9 @@ void Sweep(unsigned long long now, const uint32_t* hosted, int n) {
         bool host = false;
         for (int i = 0; i < n; ++i)
             host = host || hosted[i] == (*it)->kind;
-        if (!host && Age(now, std::max((*it)->keptAt, (*it)->usedAt)) > hostrules::kIdleMs) {
+        if (host)
+            (*it)->namedAt = std::max((*it)->namedAt, now);  // (a kind the hands still name stays Ready however long since it was drawn: a death's wait, #55)
+        if (!host && Age(now, std::max({(*it)->keptAt, (*it)->usedAt, (*it)->namedAt})) > hostrules::kIdleMs) {
             (*it)->Release();
             it = g_kinds.erase(it);
         } else {

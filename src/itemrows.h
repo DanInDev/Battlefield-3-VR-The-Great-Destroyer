@@ -9,6 +9,7 @@
 // 0.345 m long along its y (from -0.260 to 0.085: the blade towards -y, the grip at the bone); the M67 (slot 6, key 5) draw 7065 from 0, 1630 of its
 // 2013 vertices on bone 0, 0.104 m along y. A knife of another blueprint (the default Weapons/Knife) has no row yet: it hangs nowhere till measured.
 
+#include <cmath>
 #include <cstdint>
 #include <cstring>
 
@@ -101,6 +102,34 @@ inline bool HangAllowed(uint32_t hangKind, uint32_t drawnKind, uint32_t drawnFra
 inline void ItemHang(float* out) {
     const float r[12] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
     std::memcpy(out, r, sizeof(r));
+}
+
+// The knife held at the right controller (BF4-VR's knife_in_hand: the blade along the controller's ray), its frame in the controller's aim axes at its grip (OpenXR's aim pose:
+// x right, y up, -z ahead along the ray): the knife's own y (its blade towards -y) back along +z so the blade points ahead, its x the grip's x, its z the
+// grip's -y; then turned by turnDegrees (pitch about x, + the blade up; yaw about y, + to the left; roll about z), and its frame bone placed at at (m:
+// the default (0 0 -0.04) puts its 8.5 cm grip in the fist round the palm, the blade from 4 cm ahead of it).
+inline void KnifeInHand(const float* turnDegrees, const float* at, float* out) {
+    constexpr float kRad = 3.14159265f / 180.0f;
+    const float cp = std::cos(turnDegrees[0] * kRad), sp = std::sin(turnDegrees[0] * kRad);
+    const float cy = std::cos(turnDegrees[1] * kRad), sy = std::sin(turnDegrees[1] * kRad);
+    const float cr = std::cos(turnDegrees[2] * kRad), sr = std::sin(turnDegrees[2] * kRad);
+    const float rx[9] = {1, 0, 0, 0, cp, -sp, 0, sp, cp};
+    const float ry[9] = {cy, 0, sy, 0, 1, 0, -sy, 0, cy};
+    const float rz[9] = {cr, -sr, 0, sr, cr, 0, 0, 0, 1};
+    const float base[9] = {1, 0, 0, 0, 0, -1, 0, 1, 0};  // (columns: the knife's x, y, z in the grip's axes)
+    auto mul = [](const float* a, const float* b, float* o) {
+        for (int i = 0; i < 3; ++i)
+            for (int j = 0; j < 3; ++j)
+                o[i * 3 + j] = a[i * 3] * b[j] + a[i * 3 + 1] * b[3 + j] + a[i * 3 + 2] * b[6 + j];
+    };
+    float a[9], b[9], c[9];
+    mul(rx, ry, a);
+    mul(a, rz, b);
+    mul(b, base, c);
+    for (int i = 0; i < 3; ++i) {
+        out[i * 4] = c[i * 3], out[i * 4 + 1] = c[i * 3 + 1], out[i * 4 + 2] = c[i * 3 + 2];
+        out[i * 4 + 3] = at[i];
+    }
 }
 
 }  // namespace itemrows
