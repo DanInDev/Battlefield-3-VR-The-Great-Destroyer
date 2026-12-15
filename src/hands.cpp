@@ -44,6 +44,7 @@
 #include "heldtest.h"
 #include "holster.h"
 #include "hostrules.h"
+#include "itemrows.h"
 #include "ground.h"
 #include "input.h"
 #include "loose.h"
@@ -7805,7 +7806,7 @@ struct SlingState {
 SlingState g_hang[skin::kHangs];
 
 struct HangPlace {
-    int slot;              // the kit's slot that hangs there
+    int slot;              // the kit's slot that hangs there (-1: an item's, found by its blueprint name: itemrows.h)
     bodyzones::V3 offset;  // bodyzones' place
     const char* tag;       // the log's
     const char* what;
@@ -7814,7 +7815,10 @@ struct HangPlace {
 const HangPlace kHangPlaces[skin::kHangs] = {
     {0, bodyzones::kSling, "Sling:", "the primary", "the sling"},
     {1, bodyzones::kHip, "Hip:", "the sidearm", "the hip"},
+    {-1, bodyzones::kKnife, "Chest:", "the knife", "the left chest"},
+    {-1, bodyzones::kGrenade, "Chest:", "the M67", "the right chest"},
 };
+static_assert(itemrows::kRows[0].place == skin::kHangKnife && itemrows::kRows[1].place == skin::kHangGrenade, "itemrows' places are skin.h's");
 
 void HangForget(int i, const char* why) {
     if (g_hangKind[i])
@@ -7828,34 +7832,46 @@ void HangStep(int i, const XrPosef& head, const float* fromHead, const skin::Hel
     const HangPlace& place = kHangPlaces[i];
     SlingState& st = g_hang[i];
     uint32_t& kind = g_hangKind[i];
-    if (kind && std::strcmp(st.name, slots.name[place.slot]) != 0)
+    // The knife and the M67 (#55): their slot by their blueprint, their kind their row's draw (never a palm: drawn upright, itemrows::ItemHang).
+    const itemrows::Row* item = nullptr;
+    const int slot = place.slot >= 0 ? place.slot : itemrows::SlotFor(i, slots.name, gunslots::kSlots, &item);
+    if (slot < 0) {
+        if (kind || st.hung)
+            HangForget(i, "not in the kit");
+        return;
+    }
+    if (kind && std::strcmp(st.name, slots.name[slot]) != 0)
         HangForget(i, "another weapon in its slot of the kit");
     // Its kind taken only once it has held still in the hands for kHangSettleMs (BF4-VR's sling_primary settle_seconds): at a switch the hands still
     // report the gun before for a few frames (the bench, 2026-12-14: the M1911 kept as the M16A4's body, 17013 indices, the frame its slot came), and
     // never a kind another place has (one gun can't hang at two).
-    bool inHand = slots.current == place.slot && held.held && held.id && held.palms;
+    const uint32_t handKind = item ? item->count : held.id;
+    bool inHand = slots.current == slot && (item || (held.held && held.id && held.palms));
     for (int other = 0; other < skin::kHangs && inHand; ++other)
-        if (other != i && g_hangKind[other] == held.id)
+        if (other != i && g_hangKind[other] == handKind)
             inHand = false;
     const ULONGLONG nowSettle = GetTickCount64();
-    if (!inHand || held.id != st.candidate) {
-        st.candidate = inHand ? held.id : 0;
+    if (!inHand || handKind != st.candidate) {
+        st.candidate = inHand ? handKind : 0;
         st.candidateSince = nowSettle;
     }
     constexpr ULONGLONG kHangSettleMs = 1000;
     inHand = inHand && nowSettle - st.candidateSince >= kHangSettleMs;
-    if (inHand && held.id != kind) {
-        kind = held.id;
-        std::memcpy(st.palm, held.rightPalm, sizeof(st.palm));
-        strcpy_s(st.name, slots.name[place.slot]);
-        Log("%s %s (%s, its body %u indices) in the hands: its draws kept for %s", place.tag, place.what, slots.name[place.slot], held.id, place.at);
+    if (inHand && handKind != kind) {
+        kind = handKind;
+        if (item)
+            std::memset(st.palm, 0, sizeof(st.palm));
+        else
+            std::memcpy(st.palm, held.rightPalm, sizeof(st.palm));
+        strcpy_s(st.name, slots.name[slot]);
+        Log("%s %s (%s, its body %u indices) in the hands: its draws kept for %s", place.tag, place.what, slots.name[slot], handKind, place.at);
     }
     // The body's yaw follows the head's lazily (bodyzones::Zones' slack), as the draw zones' do.
     const bodyzones::Q4 q{head.orientation.x, head.orientation.y, head.orientation.z, head.orientation.w};
     const float len = std::sqrt(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w);
     // (Hung while another slot is out, or while it is the game's weapon itself but let go of: put away there, #67, #95.)
-    const bool letGo = slots.current == place.slot && g_stowedNow.load(std::memory_order_relaxed);
-    bool hang = kind && (slots.current != place.slot || letGo) && std::isfinite(len) && len > 0.5f && gunhost::Ready(kind, GetTickCount64());
+    const bool letGo = !item && slots.current == slot && g_stowedNow.load(std::memory_order_relaxed);
+    bool hang = kind && (slots.current != slot || letGo) && std::isfinite(len) && len > 0.5f && gunhost::Ready(kind, GetTickCount64());
     float pose[12];
     if (hang) {
         const bodyzones::Q4 unit{q.x / len, q.y / len, q.z / len, q.w / len};
@@ -7871,7 +7887,10 @@ void HangStep(int i, const XrPosef& head, const float* fromHead, const skin::Hel
         const bodyzones::V3 at = bodyzones::BodyPoint(eyes, st.bodyYaw, place.offset, false, bodyzones::SizeFor({config::Get().togetherHeight, 0.0f, 0.0f}));
         const float point[3] = {at.x, at.y, at.z};
         float hangOn[12], room[12];
-        hostrules::SlingHang(st.palm, hangOn);  // (BF4-VR: the pistol at the hip in the sling's pose, barrel 75 degrees down)
+        if (item)
+            itemrows::ItemHang(hangOn);  // (the knife and the M67 upright on the chest)
+        else
+            hostrules::SlingHang(st.palm, hangOn);  // (BF4-VR: the pistol at the hip in the sling's pose, barrel 75 degrees down)
         hostrules::BodyRoom(point, st.bodyYaw, hangOn, room);
         Compose(fromHead, room, pose);
         hang = hostrules::Finite(pose, 12);
@@ -7903,7 +7922,7 @@ void HangStep(int i, const XrPosef& head, const float* fromHead, const skin::Hel
         st.haveYaw = false;
     }
     if (!hang && st.hung)
-        Log("%s %s off %s (%s)", place.tag, place.what, place.at, slots.current == place.slot ? "in hand again" : !kind ? "forgotten" : "its kept draws not ready");
+        Log("%s %s off %s (%s)", place.tag, place.what, place.at, slots.current == slot ? "in hand again" : !kind ? "forgotten" : "its kept draws not ready");
     st.hung = hang;
     skin::SetHang(i, inHand ? kind : 0, hang ? kind : 0, hang ? pose : nullptr, letGo);
     if (const ULONGLONG now = GetTickCount64(); hang && now - st.saidAt >= 1000) {

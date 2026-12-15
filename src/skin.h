@@ -380,12 +380,11 @@ struct HandTargets {
     // away, set on every frame of it, a take off the ground's too until the taken gun is the game's: a frame without it, and with no gun, gunDrawn or launcherDrawn, has
     // the game's own draws, at its hold.
     bool stowed = false;
-    // The primary on the sling (#55): its frame, the view's space as the poses above (SetSling's), into the draw's by ToArms. Only skin.cpp's hosting sets it.
-    bool slingDrawn = false;
-    float slingPose[12] = {};
-    // The sidearm at the right hip (#95, SetHang's kHangHip), alike.
-    bool hipDrawn = false;
-    float hipPose[12] = {};
+    // What hangs on the body (#55, #95: SetHang's places, kHangSling the primary on the sling, kHangHip the sidearm at the right hip, kHangKnife and
+    // kHangGrenade the knife and the M67 on the chest): its frame, the view's space as the poses above, into the draw's by ToArms. Only skin.cpp's
+    // hosting sets them.
+    bool hangDrawn[4] = {};
+    float hangPose[4][12] = {};
 };
 void SetHands(const HandTargets* targets);  // nullptr = off: the game's own arms
 
@@ -550,9 +549,11 @@ bool LyingHostOn();
 // may be null when it's 0. Any thread (hands.cpp's frame step). TakeSlingPasses: passes it was drawn in since the last ask, by eye (not known, left, right).
 void SetSling(uint32_t keepKind, uint32_t hostKind, const float* pose);
 void TakeSlingPasses(uint32_t (&byEye)[3]);
-// The same for every place on the body a kit's weapon hangs at (#95, BF4-VR's layout): kHangSling the primary, kHangHip the sidearm at the right hip.
+// The same for every place on the body a kit's weapon hangs at (#95, BF4-VR's layout): kHangSling the primary, kHangHip the sidearm at the right hip,
+// kHangKnife the knife on the left chest and kHangGrenade the M67 on the right (#55: itemrows.h, kept from the game's own draws while in hand).
 // SetSling and TakeSlingPasses are place kHangSling's.
-inline constexpr int kHangSling = 0, kHangHip = 1, kHangs = 2;
+inline constexpr int kHangSling = 0, kHangHip = 1, kHangKnife = 2, kHangGrenade = 3, kHangs = 4;
+static_assert(kHangs == sizeof(HandTargets::hangDrawn) / sizeof(bool), "HandTargets holds every place's pose");
 // gameDrawHidden: the gun is the game's weapon still but let go of and put away there, its own draws left out (#67): drawn at its place all the same
 // (otherwise never while the game draws it: never two).
 void SetHang(int place, uint32_t keepKind, uint32_t hostKind, const float* pose, bool gameDrawHidden = false);

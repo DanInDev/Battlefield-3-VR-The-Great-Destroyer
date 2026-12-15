@@ -1367,8 +1367,10 @@ bool FitCapture(const Capture& c, Fitted& out) {
     // (Too short only till the next launch: it depends on the slot in the hands, a pistol's 0.19 m is a sidearm's length, a knife's isn't a gun's.)
     const bool sidearm = g_sidearm.load(std::memory_order_relaxed);
     if (body.hullMax[2] - body.hullMin[2] < (sidearm ? kSidearmLeast : kGunLeast)) {
-        Log("Held gun: draw %u from %u kept %.3f m long along z (%.3f across, %.3f up), the sidearm's slot %s in the hands", c.count, c.start,
-            body.hullMax[2] - body.hullMin[2], body.hullMax[0] - body.hullMin[0], body.hullMax[1] - body.hullMin[1], sidearm ? "is" : "isn't");
+        Log("Held gun: draw %u from %u kept %.3f m long along z (%.3f across, %.3f up; z %.3f to %.3f, y %.3f to %.3f), frame bone %d (%d of %d "
+            "vertices), the sidearm's slot %s in the hands", c.count, c.start, body.hullMax[2] - body.hullMin[2], body.hullMax[0] - body.hullMin[0],
+            body.hullMax[1] - body.hullMin[1], body.hullMin[2], body.hullMax[2], body.hullMin[1], body.hullMax[1], frame, out.frameVertices, n,
+            sidearm ? "is" : "isn't");  // (the frame bone: #55's chest items, src/itemrows.h)
         return refuse("too short for a gun", kThisLaunch);
     }
     if (!GunSized(body.hullMin, body.hullMax, sidearm))

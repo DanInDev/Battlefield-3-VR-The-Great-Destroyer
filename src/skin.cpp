@@ -82,6 +82,7 @@
 #include "gunprofile.h"
 #include "handleruns.h"
 #include "hostrules.h"
+#include "itemrows.h"
 #include "hands.h"
 #include "heldpalms.h"
 #include "loose.h"
@@ -1045,14 +1046,11 @@ bool ToArms(skin::HandTargets& t, ID3D11DeviceContext* ctx, int* eyeOut = nullpt
         Compose(v, t.rightPose, pose);
         std::memcpy(t.rightPose, pose, sizeof(pose));
     }
-    if (t.slingDrawn) {  // the primary on the sling (#55): moves with the head as the hands do
-        Compose(v, t.slingPose, pose);
-        std::memcpy(t.slingPose, pose, sizeof(pose));
-    }
-    if (t.hipDrawn) {  // the sidearm at the hip (#95), alike
-        Compose(v, t.hipPose, pose);
-        std::memcpy(t.hipPose, pose, sizeof(pose));
-    }
+    for (int i = 0; i < skin::kHangs; ++i)  // what hangs on the body (#55, #95: the sling, the hip, the chest): moves with the head as the hands do
+        if (t.hangDrawn[i]) {
+            Compose(v, t.hangPose[i], pose);
+            std::memcpy(t.hangPose[i], pose, sizeof(pose));
+        }
     // The right glove's own placings (skin::RightGlove): the gun it's drawn on as the game holds it, or its own place.
     if (t.rightGlove == skin::kRightOnGrip) {
         Compose(v, t.rightGunPose, pose);
@@ -10825,6 +10823,8 @@ std::atomic<uint32_t> g_slingByEye[skin::kHangs][3] = {};
 // The game's own draws of that gun left out (hands.cpp: it's the game's weapon still, let go of and put away there, #67): its "never two" guard is off.
 std::atomic<bool> g_hangHidden[skin::kHangs] = {};
 thread_local bool t_slingAfter = false;  // this draw is one of the player's own first-person draws: the sling hosted after it
+// The knife or the M67 last drawn by the game in the player's first person, and in which frame (KeepItemDraw; itemrows::HangAllowed, #55).
+std::atomic<uint32_t> g_itemDrawnKind{0}, g_itemDrawnFrame{0};
 
 bool AnyHang() {
     for (int i = 0; i < skin::kHangs; ++i)
@@ -10892,6 +10892,15 @@ void HostLying(int which, ID3D11DeviceContext* ctx) {
         if (hang[i] && !g_hangHidden[i].load(std::memory_order_relaxed) && (drawnKind == hang[i] ||
                         (g_heldAtKind.load(std::memory_order_relaxed) == hang[i] && frameNow - g_heldFrame.load(std::memory_order_relaxed) <= 1)))
             hang[i] = 0;
+        // (The knife and the M67 alike: never on the chest in a frame the game drew it in hand, or the one after: KeepItemDraw's stamp.)
+        if (hang[i] && !itemrows::HangAllowed(hang[i], g_itemDrawnKind.load(std::memory_order_relaxed), g_itemDrawnFrame.load(std::memory_order_relaxed), frameNow)) {
+            static std::atomic<ULONGLONG> s_saidAt{0};
+            if (const ULONGLONG now = GetTickCount64(); now - s_saidAt.load(std::memory_order_relaxed) >= 1000) {
+                s_saidAt.store(now, std::memory_order_relaxed);
+                Log("Chest: %u left off its place: the game draws it in hand (frame %u; never two)", hang[i], frameNow);
+            }
+            hang[i] = 0;
+        }
         anyHang = anyHang || hang[i];
     }
     if (!lying && !anyHang)
@@ -10903,19 +10912,20 @@ void HostLying(int which, ID3D11DeviceContext* ctx) {
         count = std::min(g_hostedNowCount, hostrules::kMostHosted);
         std::copy(g_hostedNow, g_hostedNow + count, hosted);
     }
-    skin::HandTargets t;  // (this view's way from the world, and the sling's and the hip's frames into this draw)
+    skin::HandTargets t;  // (this view's way from the world, and each hang place's frame into this draw)
     if (anyHang) {
         std::lock_guard lock(g_slingMutex);
         // Only a pose the hands' step set lately: a step that stops (free hands off, a seat, the bench's line taken away) never leaves the gun drawn
         // where the head last had it (the review of dd21f72).
-        std::memcpy(t.slingPose, g_slingPose[skin::kHangSling], sizeof(t.slingPose));
-        t.slingDrawn = hang[skin::kHangSling] && g_slingPoseKind[skin::kHangSling] == hang[skin::kHangSling] &&
-                       frameNow - g_slingPoseFrame[skin::kHangSling] <= kSlingFreshFrames;
-        std::memcpy(t.hipPose, g_slingPose[skin::kHangHip], sizeof(t.hipPose));
-        t.hipDrawn = hang[skin::kHangHip] && g_slingPoseKind[skin::kHangHip] == hang[skin::kHangHip] &&
-                     frameNow - g_slingPoseFrame[skin::kHangHip] <= kSlingFreshFrames;
+        for (int i = 0; i < skin::kHangs; ++i) {
+            std::memcpy(t.hangPose[i], g_slingPose[i], sizeof(t.hangPose[i]));
+            t.hangDrawn[i] = hang[i] && g_slingPoseKind[i] == hang[i] && frameNow - g_slingPoseFrame[i] <= kSlingFreshFrames;
+        }
     }
-    if (count <= 0 && !t.slingDrawn && !t.hipDrawn)
+    bool anyDrawn = false;
+    for (int i = 0; i < skin::kHangs; ++i)
+        anyDrawn = anyDrawn || t.hangDrawn[i];
+    if (count <= 0 && !anyDrawn)
         return;
     int eye = -1;
     if (!ToArms(t, ctx, &eye))
@@ -10932,15 +10942,14 @@ void HostLying(int which, ID3D11DeviceContext* ctx) {
     const ULONGLONG now = GetTickCount64();
     // (Each its own once a pass of each view: the sling's first host in a pass, after the arms, never takes the lying guns' turn there.)
     for (int i = 0; i < skin::kHangs; ++i) {
-        const bool drawnHere = i == skin::kHangSling ? t.slingDrawn : t.hipDrawn;
-        if (!drawnHere)
+        if (!t.hangDrawn[i])
             continue;
         bool first = false;
         {
             std::lock_guard lock(g_hostOnceMutex);
             first = g_slingOnce[i].First(key);
         }
-        if (first && gunhost::Host(ctx, fns, hang[i], i == skin::kHangSling ? t.slingPose : t.hipPose, now, eye, key.frame).draws > 0)
+        if (first && gunhost::Host(ctx, fns, hang[i], t.hangPose[i], now, eye, key.frame).draws > 0)
             g_slingByEye[i][std::clamp(eye + 1, 0, 2)].fetch_add(1, std::memory_order_relaxed);
     }
     if (count <= 0)
@@ -10984,6 +10993,42 @@ public:
 private:
     bool on_;
 };
+
+// The knife and the M67 in the game's hands (#55, itemrows.h): its draw drawn by the mod instead, with the game's own palette as uploaded for it (so it
+// looks the same), and noted for gunhost on the way, its frame its row's bone: kept as the held primary's draws are for the sling, hosted on the chest
+// once another weapon is out (HostLying). Only while hands.cpp keeps that item (SetHang's keepKind), with hosting on, for the player's own palette
+// bound for this draw and the first-person stencil (MarkSlingAfter's test). True: drawn here (the game's draw not made again).
+bool KeepItemDraw(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, INT base) {
+    const itemrows::Row* row = itemrows::ByDraw(count, start);
+    if (!row)
+        return false;
+    const Upload& u = t_upload;
+    if (!u.resource || u.bytes.size() != kGloveUploadSize || !PlayersOwn(u.bytes) || BoundSlot(ctx, u.resource) < 0)
+        return false;
+    ID3D11DepthStencilState* state = nullptr;
+    UINT stencil = 0;
+    ctx->OMGetDepthStencilState(&state, &stencil);
+    if (state)
+        state->Release();
+    if (stencil != kFirstPersonStencil)
+        return false;
+    // The game draws it in hand now: stamped whether or not it's kept, so its hang isn't hosted this frame or the next (never two at a switch, while the
+    // slots line still says another slot: the review of e9c2900).
+    g_itemDrawnKind.store(row->count, std::memory_order_relaxed);
+    g_itemDrawnFrame.store(g_frameSerial.load(std::memory_order_relaxed), std::memory_order_relaxed);
+    if (!HangKeeps(row->count) || !g_lyingHostOn.load(std::memory_order_relaxed) || row->frameBone < 0 ||
+        row->frameBone >= static_cast<int>(kPaletteBones))
+        return false;
+    float pose[12];
+    std::memcpy(pose, u.bytes.data() + static_cast<size_t>(row->frameBone) * 12 * sizeof(float), sizeof(pose));
+    if (!hostrules::Finite(pose, 12))
+        return false;
+    HostNoting noting(true);
+    if (!DrawWithPalette(which, ctx, count, start, base, u.resource, u.bytes.data(), kGloveUploadSize))
+        return false;  // (nothing drawn: the game's own draw goes on; the noting cancelled)
+    noting.End(which, ctx, row->count, count, start, base, pose, u.resource);
+    return true;
+}
 
 bool DrawHeldPart(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, INT base) {
     const Upload& u = t_upload;
@@ -12183,6 +12228,10 @@ void DrawIndexed(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, IN
     }
     if (!g_research.load(std::memory_order_relaxed)) {
         MarkSlingAfter(ctx);  // (the player's own first-person draw: the slung primary hosted after it, #55)
+        if (KeepItemDraw(which, ctx, count, start, base)) {  // (the knife or the M67 in hand, kept for the chest: #55)
+            HostLying(which, ctx);
+            return;
+        }
         // Only the hands' and the gun's own draws matter: a couple of comparisons, no lock.
         if (g_handShift.load(std::memory_order_relaxed)) {
             DrawKey key{count, start, base};
