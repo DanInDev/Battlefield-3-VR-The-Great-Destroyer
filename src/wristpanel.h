@@ -336,7 +336,7 @@ public:
     bool Init(ID3D11Device* device);
     void Release();
     bool Draw(ID3D11DeviceContext* ctx, ID3D11RenderTargetView* target, const D3D11_VIEWPORT& viewport, const float (&corners)[4][4],
-              ID3D11ShaderResourceView* picture, bool opaque = false);
+              ID3D11ShaderResourceView* picture, bool opaque = false, const float* part = nullptr);  // part: u0 v0 u1 v1 of picture, else all
 
 private:
     ID3D11VertexShader* vs_ = nullptr;

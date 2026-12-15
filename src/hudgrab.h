@@ -73,6 +73,18 @@ inline Rect BottomLeft(float wide, float tall, float aspect) {
     return r;
 }
 
+// Where part (shares of the viewport) lies in the picture grabbed of within (shares too): u0 v0 u1 v1, the picture's own 0-1, for drawing that
+// part alone (2026-12-15: the game's minimap and counter from one grab). False when part isn't inside within.
+inline bool PartOf(const Rect& within, const Rect& part, float (&uv)[4]) {
+    const float w = within.x1 - within.x0, h = within.y1 - within.y0;
+    if (!(w > 0.0f) || !(h > 0.0f) || part.x0 < within.x0 - 1e-5f || part.x1 > within.x1 + 1e-5f || part.y0 < within.y0 - 1e-5f ||
+        part.y1 > within.y1 + 1e-5f || !(part.x1 > part.x0) || !(part.y1 > part.y0))
+        return false;
+    uv[0] = (part.x0 - within.x0) / w, uv[1] = (part.y0 - within.y0) / h;
+    uv[2] = (part.x1 - within.x0) / w, uv[3] = (part.y1 - within.y0) / h;
+    return true;
+}
+
 // The rectangle r of viewport vp in its target's pixels, widened to whole pixels.
 inline Pixels InTarget(const View& vp, const Rect& r) {
     return {static_cast<long>(std::floor(vp.x + r.x0 * vp.w)), static_cast<long>(std::floor(vp.y + r.y0 * vp.h)),

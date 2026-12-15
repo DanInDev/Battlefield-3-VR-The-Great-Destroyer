@@ -4,6 +4,9 @@
 # join.ps1 (and server\vu-server.ps1 join -Mod) before the client starts; your old file is kept once as PROF_SAVE_profile.before-bf3vr.
 # Left out: FieldOfView (the game's own: together mode's first-person camera and hands were measured at the player's, #11). MotionBlurEnabled 0:
 # no smearing in a headset.
+# ScreenSafeArea auto (2026-12-15): worked out from [window] size in the bf3vr.ini beside this file, so the game's own minimap and
+# ammo counter stay on the headset's picture (at 0.95 the game lays them out past its edges above size ~2400; the wrist and the magazine
+# show them). A number of your own here wins.
 # To keep one of your own, change its value here or delete its line. Your monitor's resolution and refresh rate are never touched.
 GstRender.AmbientOcclusion 2
 GstRender.AnisotropicFilter 4
@@ -20,8 +23,8 @@ GstRender.MeshQualityOld 0.700000
 GstRender.MotionBlur 0.000000
 GstRender.MotionBlurEnabled 0
 GstRender.OverallGraphicsQuality 5
-GstRender.ScreenSafeAreaHeight 0.950000
-GstRender.ScreenSafeAreaWidth 0.950000
+GstRender.ScreenSafeAreaHeight auto
+GstRender.ScreenSafeAreaWidth auto
 GstRender.ShaderQuality 2.000000
 GstRender.ShadowQuality 3
 GstRender.StereoConvergence 1.000000

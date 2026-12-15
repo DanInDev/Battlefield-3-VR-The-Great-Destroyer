@@ -306,6 +306,7 @@ void Load(HMODULE self) {
     s.togetherFirstPersonFovDeg = ReadFloat(L"together", L"first_person_fov", s.togetherFirstPersonFovDeg);
     s.togetherHolsters = ReadBool(L"together", L"holsters", s.togetherHolsters);
     s.togetherWristPanels = ReadBool(L"together", L"wrist_panels", s.togetherWristPanels);
+    s.togetherGameHud = ReadBool(L"together", L"game_hud", s.togetherGameHud);
     s.togetherHeight = ReadFloat(L"together", L"height", s.togetherHeight);
     s.togetherXMenu = ReadBool(L"together", L"x_menu", s.togetherXMenu);
     s.togetherLightTrigger = ReadBool(L"together", L"light_trigger", s.togetherLightTrigger);
