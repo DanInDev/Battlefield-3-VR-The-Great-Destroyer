@@ -64,7 +64,10 @@ Ruled out on the way: the render FOV (80 degrees, and no widening at all, at 290
 16:9 2900x1630 shows the HUD, but stereo's 2:1 at 2400 does too, partly). `together\gamesettings.txt` now says `ScreenSafeArea... auto`:
 tools/gamesettings.ps1 works it out from `[window] size` (0.825 - 0.00026 (size - 2400), 0.60 to 0.95: 0.695 at 2900, 0.78 at 2560, 0.95 at
 1600 and below), which keeps both ~6% of the width in from the edges at every size 2400-3300. The DLL reads the profile's safe area, works out
-where they are, grabs the bottom band between them (left out of the eyes' HUD) and draws the game's minimap on the left wrist and its counter at
+where they are, grabs the bottom band between them, leaves those two rectangles (not the band: the squad list and anything at the bottom middle stay
+in view) out of the eyes' HUD while the wrist panels are on, and draws the game's minimap on the left wrist and its counter at
 the magazine in hand; with a safe area that puts them off the picture (or `[together] game_hud=0`), the mod's own (radar.h, the readout).
 Bench, 2900 at 0.695: both drawn in both eyes from a 4096x316 grab. Not measured: sizes under 2400 (the fit is extrapolated there; 0.95 is the
 cap) and vehicles' HUD (other corners).
+
+For every together player, not only those with the wrist panels: `auto` changes the safe area from 0.95 to ~0.70 at size 2900. It is meant: at 0.95 the game's minimap and counter are off the picture in stereo above size ~2400, so with `wrist_panels=0` they now show in the view's corners again, where the game puts them. The rest of the HUD moves in with them (kill feed, squad list, the commo rose), and the flat screen's menus (theater, 16:9) do too: row 68 asks the headset whether that reads well. A number of the player's own in gamesettings.txt wins.

@@ -55,13 +55,13 @@ bool g_drawnOnce = false;
 ULONGLONG g_lastFrame = 0, g_lastSaid = 0;
 bool g_counterWasShown = false, g_mapWasShown = false;
 std::atomic<bool> g_grabSaved{false};  // wristtest 3 wrote the grab to hudgrab.bmp (once a "wristtest 3")
-int g_grabMode = 0;
+int g_grabMode = 0;  // what the HUD grab was last set to: 0 off, 1 the game's bottom band (its minimap and counter), 2 the whole HUD (wristtest 3)
 float g_grabMargin = -1.0f;   // the margin the band was last set for (mode 1)
 bool g_gameStripWas = false;  // the minimap and the counter last the game's own (logged on a change)
 // The game's corners' margin (hudsafe.h) from the profile's safe area and the picture's height; read again every 5 s until it reads.
 float g_safeArea = -1.0f;
 ULONGLONG g_safeReadAt = 0;
-int g_marginSaidFor = -1;  // what the HUD grab was last set to: 0 off, 1 the minimap, 2 the whole HUD (wristtest 3)
+int g_marginSaidFor = -1;  // the picture's height the margin was last logged for
 ULONGLONG g_grabSetAt = 0;  // when the grab was last changed (its picture may hold the one before for a frame or two)
 
 wristglance::Pose FromXr(const XrPosef& p) {
@@ -90,7 +90,9 @@ void WantGrab(int mode, float margin = 0.0f) {
     if (mode == 1) {
         // The game's minimap and counter (2026-12-15): the bottom band between them, left out of the eyes' HUD (on the wrist and the magazine).
         const hudgrab::Rect band = hudsafe::Band(margin);
-        overlay::SetHudGrab(true, band.x0, band.y0, band.x1, band.y1, kBandPixels, true);
+        overlay::SetHudGrab(true, band.x0, band.y0, band.x1, band.y1, kBandPixels);
+        const hudgrab::Rect map = hudsafe::Minimap(margin), counter = hudsafe::Counter(margin);
+        overlay::SetHudGrabHoles({map.x0, map.y0, map.x1, map.y1}, {counter.x0, counter.y0, counter.x1, counter.y1});
     }
     else if (mode == 2)
         overlay::SetHudGrab(true, 0.0f, 0.0f, 1.0f, 1.0f, 1200);
