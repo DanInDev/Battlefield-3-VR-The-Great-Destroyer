@@ -1791,9 +1791,15 @@ void NotePalms(uint32_t bodyIndices, const float* right, const float* left) {
     std::memcpy(r.leftPalm, left, sizeof(r.leftPalm));
     r.palms = true;
     if (r.ready) {
-        g_saveWanted = true;
         Log("Held gun: %u's palms learned from the game's hands on it: right (%.3f %.3f %.3f), left (%.3f %.3f %.3f)", r.bodyIndices, right[0], right[1],
             right[2], left[0], left[1], left[2]);
+        // The test gun ("learnguns test <count>") is checked again with them: it was checked as it turned ready, before the hands' rig had handed
+        // its palms back (the bench, 2026-12-15, #51: "palms 289 and 637 mm off FAIL", the distances of the palms learned a second later from zero).
+        // Never saved, as CheckReady has it.
+        if (g->test)
+            TestAgainstTable(*g);
+        else
+            g_saveWanted = true;
     }
     CheckReady(*g);
     Publish();
