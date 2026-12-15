@@ -73,10 +73,11 @@
 //          right's front alone), works the lever the same, takes its grip back, fires with the right on the front, the right lets go of the front, the
 //          left lets go (it falls), the right picks it up. (weapon.txt "heldtest 0" first: the left has no step at times, and a heldtest's scripted
 //          left would start there.)
-// Round 15: a sidearm cupped by the left (pistolcup.h, #90; weapon.txt "standin 1", the pistol drawn: key 2). The right holds it at the stand-in's
-// grip all along; the left goes to where the game's own left hand rests on it (kGuard: on a pistol, round the grip) open, squeezes there (the log:
-// "Hands: the left hand cupped the pistol"), and opens again ("let go of the pistol (the grip let go)").
-//   test 15 (8 s) 0.5-1.0 the left at the pistol open; 1.0-5.0 squeezed: cupped; 5.0-5.5 open: let go; then the left as the stand-in has it
+// Round 15: a sidearm cupped by the left (#90; weapon.txt "standin 1" and "benchhands 1", the pistol drawn: key 2). The right holds it at the stand-in's
+// grip all along; the left goes to where the game's own left hand rests on it (kGuard: on a pistol, round the grip) open, squeezes there (a held gun's
+// front grip, LauncherSupport: "Hands: the left hand took hold of the launcher's front grip", never the seated magazine: handmag's OnMagazine), and
+// opens again ("... let go of the launcher's front grip").
+//   test 15 (8 s) 0.5-1.0 the left at the pistol open; 1.0-5.0 squeezed: held; 5.0-5.5 open: let go; then the left as the stand-in has it
 // The times things are expected (grasptest checks them within 2 frames at 72 Hz; the let-gos 3 frames
 // after the grip opens):
 //   1: 1.04 released by the right; 5.0 picked up by the left; 5.12 arrived; 9.04 the left lets go, held by
