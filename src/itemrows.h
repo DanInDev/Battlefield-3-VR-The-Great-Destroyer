@@ -61,6 +61,13 @@ inline int SlotFor(int place, const char (*names)[N], int slots, const Row** row
     return -1;
 }
 
+// "Never two" (the review of e9c2900): a hung item isn't hosted in a frame the game drew it in the player's own first person, nor the frame after
+// (the slots line lags the game's draw at a switch, as the guns' g_heldAtKind rule has it). drawnKind and drawnFrame: the last such draw's (0: none);
+// frameNow: the frame being drawn (skin.cpp's g_frameSerial, wrapping).
+inline bool HangAllowed(uint32_t hangKind, uint32_t drawnKind, uint32_t drawnFrame, uint32_t frameNow) {
+    return hangKind && !(drawnKind == hangKind && frameNow - drawnFrame <= 1);
+}
+
 // An item's frame at its place (hostrules::BodyRoom's hang: the body's frame x to the side, y up, z back): upright as the game holds it upright, its
 // frame bone at the place, flat to the chest (its thin z along the body's z). The knife's blade points down, the M67 stands on its base.
 inline void ItemHang(float* out) {

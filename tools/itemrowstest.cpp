@@ -8,6 +8,8 @@
 //      them none; a row given back only with its slot
 //   4  the hang: upright (the item's axes the body's), its frame bone at the place; the knife's blade tip (0, -0.26, 0 on its frame) 0.26 m below
 //      the place, never above, turned with the body's yaw
+//   5  never two (the review of e9c2900): a hung item not hosted in the frame the game drew it in hand nor the one after, hosted again two frames on;
+//      another kind's draw stops nothing; across the frame counter's wrap; nothing hung, nothing hosted
 // Usage: itemrowstest
 
 #include <cmath>
@@ -103,6 +105,18 @@ void Hang() {
     }
 }
 
+void NeverTwo() {
+    printf("5 never two\n");
+    const uint32_t knife = 4182, m67 = 7065;
+    Check(!itemrows::HangAllowed(knife, knife, 100, 100), "the knife drawn in hand this frame: not on the chest");
+    Check(!itemrows::HangAllowed(knife, knife, 100, 101), "the frame after: not yet (the slots line lags)");
+    Check(itemrows::HangAllowed(knife, knife, 100, 102), "two frames on: on the chest again");
+    Check(itemrows::HangAllowed(knife, m67, 100, 100), "the M67 drawn in hand: the knife stays on the chest");
+    Check(!itemrows::HangAllowed(m67, m67, 0xFFFFFFFFu, 0u), "across the counter's wrap: still the frame after");
+    Check(itemrows::HangAllowed(knife, 0, 0, 5), "nothing drawn yet: hosted");
+    Check(!itemrows::HangAllowed(0, 0, 0, 5), "nothing hung: nothing hosted");
+}
+
 }  // namespace
 
 int main() {
@@ -110,6 +124,7 @@ int main() {
     Draws();
     Kits();
     Hang();
+    NeverTwo();
     printf("%d of %d passed\n", g_counted - g_failed, g_counted);
     return g_failed;
 }
