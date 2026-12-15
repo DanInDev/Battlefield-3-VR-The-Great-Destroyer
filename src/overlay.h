@@ -42,7 +42,7 @@ void SetHudSkipTextures(const uint32_t (&sizes)[4]);
 
 // The HUD grab (hudgrab.h, issue #53): the rectangle x0 y0 to x1 y1 (shares of the HUD draws' viewport) of the HUD's own layout drawn again, unplaced,
 // into a picture of the mod's own width pixels wide, each frame (the minimap for the left wrist, wristdraw.h). Off: nothing drawn, the picture let go.
-void SetHudGrab(bool on, float x0, float y0, float x1, float y1, int width);
+void SetHudGrab(bool on, float x0, float y0, float x1, float y1, int width, bool hide = false);  // hide: also left out of the eyes' HUD
 // The grab on for the layout's bottom-left corner wide x tall in the HUD viewport's heights (hudgrab BottomLeft: the minimap), and with hide that
 // corner left out of the eyes' copies of the HUD (on the wrist instead). SetHudGrab(false, ...) turns it off.
 void SetHudGrabCorner(float wide, float tall, int width, bool hide);

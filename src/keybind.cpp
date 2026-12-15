@@ -6,6 +6,7 @@
 #include <windows.h>
 
 #include <atomic>
+#include <cstdlib>
 #include <string>
 #include <vector>
 
@@ -156,6 +157,36 @@ DWORD WINAPI Watch(LPVOID) {
 }  // namespace
 
 namespace keybind {
+
+bool ProfileNumber(const char* key, float& out) {
+    const std::wstring path = ProfilePath();
+    if (path.empty())
+        return false;
+    HANDLE f = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0, nullptr);
+    if (f == INVALID_HANDLE_VALUE)
+        return false;
+    std::string text(256 * 1024, '\0');
+    DWORD got = 0;
+    const BOOL ok = ReadFile(f, text.data(), static_cast<DWORD>(text.size()), &got, nullptr);
+    CloseHandle(f);
+    if (!ok)
+        return false;
+    text.resize(got);
+    const std::string want = std::string(key) + " ";
+    for (size_t at = 0; at < text.size();) {
+        size_t end = text.find('\n', at);
+        if (end == std::string::npos)
+            end = text.size();
+        if (text.compare(at, want.size(), want) == 0) {
+            char* stop = nullptr;
+            const std::string value = text.substr(at + want.size(), end - at - want.size());
+            out = std::strtof(value.c_str(), &stop);
+            return stop && stop != value.c_str();
+        }
+        at = end + 1;
+    }
+    return false;
+}
 
 void Start() {
     if (g_started.exchange(true))

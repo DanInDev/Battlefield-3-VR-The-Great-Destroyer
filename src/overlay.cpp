@@ -1620,17 +1620,17 @@ void SetHudFix(int mode) {
         Log("Overlay: HUD experiment %d", mode);
 }
 
-void SetHudGrab(bool on, float x0, float y0, float x1, float y1, int width) {
+void SetHudGrab(bool on, float x0, float y0, float x1, float y1, int width, bool hide) {
     std::lock_guard lock(g_grabMutex);
     const bool changed = g_grabWant.on != on || (on && (g_grabWant.rect.x0 != x0 || g_grabWant.rect.y0 != y0 || g_grabWant.rect.x1 != x1 ||
-                                                       g_grabWant.rect.y1 != y1 || g_grabWant.width != width));
+                                                       g_grabWant.rect.y1 != y1 || g_grabWant.width != width || g_grabWant.hide != hide));
     g_grabWant.on = on;
     if (on)
-        g_grabWant.rect = {x0, y0, x1, y1}, g_grabWant.width = width, g_grabWant.cornerWide = g_grabWant.cornerTall = 0.0f, g_grabWant.hide = false;
+        g_grabWant.rect = {x0, y0, x1, y1}, g_grabWant.width = width, g_grabWant.cornerWide = g_grabWant.cornerTall = 0.0f, g_grabWant.hide = hide;
     if (!on)
         Drop(g_grab.srv), Drop(g_grab.rtv), Drop(g_grab.tex), g_grab.w = g_grab.h = 0, g_grabWant.hide = false;
     if (changed)
-        Log("Overlay: the HUD grab %s", on ? "on" : "off");
+        Log("Overlay: the HUD grab %s%s", on ? "on" : "off", on && hide ? " (its rectangle left out of the eyes' HUD)" : "");
 }
 
 void SetHudGrabCorner(float wide, float tall, int width, bool hide) {

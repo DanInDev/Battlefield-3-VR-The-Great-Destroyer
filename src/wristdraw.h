@@ -25,6 +25,9 @@
 // panel, the corner still empty); "wristtest 5" a level head with the right hand saluting at the brow: the objectives' markers (two made-up
 // M-COMs ahead when the client Lua told none). In modes 1-3 the right grip is moved so its gun's magazine sits where its wrist was (the ammo card there). Every 2 s a line says where each panel's corners landed in each eye (pixels of the window's back buffer), or that
 // none was drawn. The line taken away stops it.
+//
+// The minimap and the counter are the game's own (its HUD's bottom band grabbed, each corner drawn from it, the band left out of the eyes' HUD)
+// while the profile's safe area puts them on the picture (hudsafe.h; together\gamesettings.txt ScreenSafeArea auto); else the mod's own.
 
 #include <dxgi.h>
 #include <openxr/openxr.h>
@@ -39,6 +42,8 @@ namespace wristdraw {
 // the window, the squad list starting at 0.077 (left on the HUD).
 inline constexpr float kMinimapWide = 0.144f, kMinimapTall = 0.115f;
 inline constexpr int kMinimapPixels = 512;
+// The game's bottom band (hudsafe.h Band: its minimap and its counter, 2026-12-15) grabbed this many pixels wide: the counter ~190 px of it.
+inline constexpr int kBandPixels = 4096;
 
 // From the frame loop with the head the hands are placed from (xr_runtime.cpp, beside hands::Update). Render thread.
 void NoteHead(const XrPosef& head);

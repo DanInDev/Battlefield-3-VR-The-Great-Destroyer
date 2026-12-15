@@ -52,3 +52,19 @@ the magazine keep the mod's own (radar.h, #89; the readout, #92). What would bri
 game lay its UI out for the picture it draws into (a 16:9 or square layout size, as the plain client's): where the game takes the UI's layout
 size from is not found yet. The commo rose, the kill feed, the squad list and VU's logo draw at any size (laid out from the middle or the top).
 Bench note: the deploy screen moves with the size (DEPLOY at 0.696, 0.714 at 2400; 0.683, 0.701 at 2560; 0.679, 0.697 at 2600).
+
+## 2026-12-15 (later): the safe area brings it back
+
+The lever is the screen safe area (`GstRender.ScreenSafeAreaWidth`, `Height` in the profile; 0.95 from gamesettings.txt). In stereo the game
+lays the minimap and the counter out against it and pushes them further out the bigger the picture: the counter's right edge, in from the
+picture's (a share of its width), measured in `wristtest 3`'s grab: 2900 at 0.60: 0.121; 2900 at 0.75: 0.025; 2400 at 0.75: 0.108; 2900 at
+0.70: 0.057; 2560 at 0.78: 0.063. Fitted: margin = 0.108 - 0.64 (safe - 0.75) - 0.000166 (size - 2400) (src/hudsafe.h, hudsafetest).
+
+Ruled out on the way: the render FOV (80 degrees, and no widening at all, at 2900: no HUD either) and the shape the game is told (theater's
+16:9 2900x1630 shows the HUD, but stereo's 2:1 at 2400 does too, partly). `together\gamesettings.txt` now says `ScreenSafeArea... auto`:
+tools/gamesettings.ps1 works it out from `[window] size` (0.825 - 0.00026 (size - 2400), 0.60 to 0.95: 0.695 at 2900, 0.78 at 2560, 0.95 at
+1600 and below), which keeps both ~6% of the width in from the edges at every size 2400-3300. The DLL reads the profile's safe area, works out
+where they are, grabs the bottom band between them (left out of the eyes' HUD) and draws the game's minimap on the left wrist and its counter at
+the magazine in hand; with a safe area that puts them off the picture (or `[together] game_hud=0`), the mod's own (radar.h, the readout).
+Bench, 2900 at 0.695: both drawn in both eyes from a 4096x316 grab. Not measured: sizes under 2400 (the fit is extrapolated there; 0.95 is the
+cap) and vehicles' HUD (other corners).
