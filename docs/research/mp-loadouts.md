@@ -264,3 +264,18 @@ rows may cover some of them already (the owner, 2026-12-14: not a priority now).
   the server's status never named it. C4 by key 4 stays. Not known yet whether a bag was dropped (#41, #50).
 - The bench soldier died once with nothing pressed (04:44:39, peaceful bots): a `drawtest` after that finds no slots ("this kit carries nothing
   there"); `pick` deploys again.
+
+## The knife's and the M67's draws (#55, bench 2026-12-15)
+
+US Assault on MP_Subway and Seine Crossing; the told slots `7/...|Weapons/M67/M67|Weapons/XP2_Knife_RazorBlade/Knife_RazorBlade|...`: key 6 the
+knife (slot 7), key 5 the M67 (slot 6). With `learnguns 1` the learner picked their draws in hand and refused them as too short for a gun; its line
+now names the frame bone:
+
+| Item | Draw | Frame bone | Its mesh on that bone |
+| --- | --- | --- | --- |
+| Knife (XP2 RazorBlade) | 4182 from 1920 | 0 (1198 of 1198 vertices) | 0.027 thick (z), 0.047 wide, y from -0.260 to 0.085 |
+| M67 | 7065 from 0 | 0 (1630 of 2013) | z -0.034 to 0.034, y -0.039 to 0.065 |
+
+Both are kept from the game's own draw (the mod draws it instead, with the game's palette: `skin.cpp` KeepItemDraw) and hang on the chest
+(`src/itemrows.h`). Only their colour draw was kept (`kept: 4182/1920 colour`): no separate depth-pass draw of theirs was seen. The default knife
+(`Weapons/Knife/Knife`) isn't measured yet.
