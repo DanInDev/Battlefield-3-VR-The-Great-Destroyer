@@ -458,23 +458,39 @@ void TestAgainstTable(const Gun& g) {
     const bool depthOk = r.depthIndices == c.depthIndices && r.depthStart == depthStartWanted && r.depthFrame == depthBoneWanted;
     const float dr = Distance(r.rightPalm, c.rightPalm), dl = Distance(r.leftPalm, c.leftPalm);
     const bool palmsOk = r.palms && dr <= kPalmsTest && dl <= kPalmsTest;
-    char body[160];
+    char body[320];
     const gunbodies::Body* known = gunbodies::For(c.shape);
     if (!known || !known->spec) {
         std::snprintf(body, sizeof(body), "body: SKIP (no fitted body for \"%s\" in gunbodies.h)", c.shape ? c.shape : "");
     } else {
         const loose::Spec& k = *known->spec;
-        float off = 0.0f;
+        // Each term apart, so a FAIL says which (the bench, 2026-12-15, #51: 827.8 mm, about the gun's length, from one of them unnamed).
+        float box = 0.0f, hullBox = 0.0f;
         for (int i = 0; i < 3; ++i) {
-            off = std::max({off, std::fabs(g.saved.boxMin[i] - k.boxMin[i]), std::fabs(g.saved.boxMax[i] - k.boxMax[i]),
-                            std::fabs(r.hullMin[i] - known->hullMin[i]), std::fabs(r.hullMax[i] - known->hullMax[i])});
+            box = std::max({box, std::fabs(g.saved.boxMin[i] - k.boxMin[i]), std::fabs(g.saved.boxMax[i] - k.boxMax[i])});
+            hullBox = std::max({hullBox, std::fabs(r.hullMin[i] - known->hullMin[i]), std::fabs(r.hullMax[i] - known->hullMax[i])});
         }
-        bool samePoints = g.saved.hullPoints == k.hullPoints;
-        for (int i = 0; samePoints && i < k.hullPoints; ++i)
-            off = std::max(off, Distance(g.saved.hull[i], k.hull[i]));
+        // The hull points as a set (each to the nearest of the other's, both ways): bodyfit's order isn't the table's.
+        const int nLearned = std::clamp(g.saved.hullPoints, 0, kMostHull), nTable = std::clamp(k.hullPoints, 0, kMostHull);
+        float points = 0.0f;
+        const auto nearestFrom = [](const float (*from)[3], int nFrom, const float (*to)[3], int nTo) {
+            float worst = 0.0f;
+            for (int i = 0; i < nFrom; ++i) {
+                float best = 1e9f;
+                for (int j = 0; j < nTo; ++j)
+                    best = std::min(best, Distance(from[i], to[j]));
+                worst = std::max(worst, best);
+            }
+            return worst;
+        };
+        if (nLearned && nTable)
+            points = std::max(nearestFrom(g.saved.hull, nLearned, k.hull, nTable), nearestFrom(k.hull, nTable, g.saved.hull, nLearned));
+        const float off = std::max({box, hullBox, points});
+        const bool samePoints = nLearned == nTable;
         const bool same = samePoints && off <= kBodyTest;
-        std::snprintf(body, sizeof(body), "body within %.1f mm of %s%s %s%s", off * 1000.0f, k.name, samePoints ? "" : " (not as many hull points)",
-                      same ? "PASS" : "FAIL", same ? "" : " (unless gunbodyfit added its parts drawn apart, which the learner doesn't see)");
+        std::snprintf(body, sizeof(body), "body within %.1f mm of %s (box %.1f, hull's box %.1f, hull points %.1f; %d and %d points) %s%s", off * 1000.0f,
+                      k.name, box * 1000.0f, hullBox * 1000.0f, points * 1000.0f, nLearned, nTable, same ? "PASS" : "FAIL",
+                      same ? "" : " (unless gunbodyfit added its parts drawn apart, which the learner doesn't see)");
     }
     Log("Held gun: learned the test gun %u: frame bone %d (the table's %d) %s; depth %u from %u bone %d (the table's %u from %u bone %d) %s; palms %.0f "
         "and %.0f mm off %s; %s",
@@ -1367,8 +1383,10 @@ bool FitCapture(const Capture& c, Fitted& out) {
     // (Too short only till the next launch: it depends on the slot in the hands, a pistol's 0.19 m is a sidearm's length, a knife's isn't a gun's.)
     const bool sidearm = g_sidearm.load(std::memory_order_relaxed);
     if (body.hullMax[2] - body.hullMin[2] < (sidearm ? kSidearmLeast : kGunLeast)) {
-        Log("Held gun: draw %u from %u kept %.3f m long along z (%.3f across, %.3f up), the sidearm's slot %s in the hands", c.count, c.start,
-            body.hullMax[2] - body.hullMin[2], body.hullMax[0] - body.hullMin[0], body.hullMax[1] - body.hullMin[1], sidearm ? "is" : "isn't");
+        Log("Held gun: draw %u from %u kept %.3f m long along z (%.3f across, %.3f up; z %.3f to %.3f, y %.3f to %.3f), frame bone %d (%d of %d "
+            "vertices), the sidearm's slot %s in the hands", c.count, c.start, body.hullMax[2] - body.hullMin[2], body.hullMax[0] - body.hullMin[0],
+            body.hullMax[1] - body.hullMin[1], body.hullMin[2], body.hullMax[2], body.hullMin[1], body.hullMax[1], frame, out.frameVertices, n,
+            sidearm ? "is" : "isn't");  // (the frame bone: #55's chest items, src/itemrows.h)
         return refuse("too short for a gun", kThisLaunch);
     }
     if (!GunSized(body.hullMin, body.hullMax, sidearm))
@@ -1789,9 +1807,15 @@ void NotePalms(uint32_t bodyIndices, const float* right, const float* left) {
     std::memcpy(r.leftPalm, left, sizeof(r.leftPalm));
     r.palms = true;
     if (r.ready) {
-        g_saveWanted = true;
         Log("Held gun: %u's palms learned from the game's hands on it: right (%.3f %.3f %.3f), left (%.3f %.3f %.3f)", r.bodyIndices, right[0], right[1],
             right[2], left[0], left[1], left[2]);
+        // The test gun ("learnguns test <count>") is checked again with them: it was checked as it turned ready, before the hands' rig had handed
+        // its palms back (the bench, 2026-12-15, #51: "palms 289 and 637 mm off FAIL", the distances of the palms learned a second later from zero).
+        // Never saved, as CheckReady has it.
+        if (g->test)
+            TestAgainstTable(*g);
+        else
+            g_saveWanted = true;
     }
     CheckReady(*g);
     Publish();

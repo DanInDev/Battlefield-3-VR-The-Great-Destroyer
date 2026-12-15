@@ -264,3 +264,25 @@ rows may cover some of them already (the owner, 2026-12-14: not a priority now).
   the server's status never named it. C4 by key 4 stays. Not known yet whether a bag was dropped (#41, #50).
 - The bench soldier died once with nothing pressed (04:44:39, peaceful bots): a `drawtest` after that finds no slots ("this kit carries nothing
   there"); `pick` deploys again.
+
+## The knife's and the M67's draws (#55, bench 2026-12-15)
+
+US Assault on MP_Subway and Seine Crossing; the told slots `7/...|Weapons/M67/M67|Weapons/XP2_Knife_RazorBlade/Knife_RazorBlade|...`: key 6 the
+knife (slot 7), key 5 the M67 (slot 6). With `learnguns 1` the learner picked their draws in hand and refused them as too short for a gun; its line
+now names the frame bone:
+
+| Item | Draw | Frame bone | Its mesh on that bone |
+| --- | --- | --- | --- |
+| Knife (XP2 RazorBlade) | 4182 from 1920 | 0 (1198 of 1198 vertices) | 0.027 thick (z), 0.047 wide, y from -0.260 to 0.085 |
+| M67 | 7065 from 0 | 0 (1630 of 2013) | z -0.034 to 0.034, y -0.039 to 0.065 |
+
+Both are kept from the game's own draw (the mod draws it instead, with the game's palette: `skin.cpp` KeepItemDraw) and hang on the chest
+(`src/itemrows.h`). Only their colour draw was kept (`kept: 4182/1920 colour`): no separate depth-pass draw of theirs was seen. The default knife
+(`Weapons/Knife/Knife`) isn't measured yet.
+
+The Assault's gadgets, the same way (hung over the shoulders, `kGadget1`/`kGadget2`, by the kit's gadget slot):
+
+| Gadget | Draw | Frame bone | Note |
+| --- | --- | --- | --- |
+| Defibrillator (slot 5, key 4) | 5664 from 0 | 0 (732 of 1399 vertices) | z -0.003 to 0.224, y -0.083 to 0.229; kept and hung on the bench |
+| Medic bag (slot 4, key 3) | 10155 from 0 (`medicbag_1p_Mesh`, above) | 0 (3883 of 3883) | 0.586 m across. Given by `bfvr.sync give <me> Weapons/Gadgets/Medicbag/U_Medkit 4` it stays in hand, is kept and hangs over the right shoulder. From the kit's key 3 the told slot went to 4 and the game put the weapon before back within ~2 s (perhaps no bag left to carry: not checked) |
