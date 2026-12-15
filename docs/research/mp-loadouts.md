@@ -279,3 +279,10 @@ now names the frame bone:
 Both are kept from the game's own draw (the mod draws it instead, with the game's palette: `skin.cpp` KeepItemDraw) and hang on the chest
 (`src/itemrows.h`). Only their colour draw was kept (`kept: 4182/1920 colour`): no separate depth-pass draw of theirs was seen. The default knife
 (`Weapons/Knife/Knife`) isn't measured yet.
+
+The Assault's gadgets, the same way (hung over the shoulders, `kGadget1`/`kGadget2`, by the kit's gadget slot):
+
+| Gadget | Draw | Frame bone | Note |
+| --- | --- | --- | --- |
+| Defibrillator (slot 5, key 4) | 5664 from 0 | 0 (732 of 1399 vertices) | z -0.003 to 0.224, y -0.083 to 0.229; kept and hung on the bench |
+| Medic bag (slot 4, key 3) | 10155 from 0 (likely) | 0 (3883 of 3883) | 0.586 m across. Key 3 selects it (the told slot goes to 4), but the game puts the weapon before back within ~2 s, so it's never held the 1 s a hang's kind needs, and its draw was only seen late, by timing |

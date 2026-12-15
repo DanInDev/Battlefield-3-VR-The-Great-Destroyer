@@ -10897,7 +10897,7 @@ void HostLying(int which, ID3D11DeviceContext* ctx) {
             static std::atomic<ULONGLONG> s_saidAt{0};
             if (const ULONGLONG now = GetTickCount64(); now - s_saidAt.load(std::memory_order_relaxed) >= 1000) {
                 s_saidAt.store(now, std::memory_order_relaxed);
-                Log("Chest: %u left off its place: the game draws it in hand (frame %u; never two)", hang[i], frameNow);
+                Log("Hang: %u left off its place: the game draws it in hand (frame %u; never two)", hang[i], frameNow);
             }
             hang[i] = 0;
         }

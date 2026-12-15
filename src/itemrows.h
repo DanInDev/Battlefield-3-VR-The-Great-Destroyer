@@ -19,13 +19,23 @@ struct Row {
     uint32_t count;       // its draw: indices, and from where (its kind for gunhost, as a gun's body's index count)
     uint32_t start;
     int frameBone;        // the palette bone its vertices go with: its frame, rigid
-    int place;            // skin::SetHang's place (2 kHangKnife, 3 kHangGrenade)
+    int place;            // skin::SetHang's place (2 kHangKnife, 3 kHangGrenade), or kGadget: over a shoulder by the kit's gadget slot it's in
     const char* what;     // the log's
 };
 
+// The places (skin.h's kHangKnife .. kHangGadget2; hands.cpp asserts they match), and a gadget's: gadget 1 over the right shoulder, gadget 2 over the
+// left (bodyzones' kGadget1, kGadget2; the owner's layout, #35), whichever gadget the kit has there.
+inline constexpr int kKnifePlace = 2, kGrenadePlace = 3, kGadget1Place = 4, kGadget2Place = 5, kGadget = -1;
+
+// The gadgets (bench 2026-12-15, US Assault, `learnguns 1`): the defibrillator (slot 5, key 4) draw 5664 from 0, frame bone 0 with 732 of its 1399
+// vertices (its paddles' other bones kept as they were on it, gunhost's palette relative to the frame); the medic bag (slot 4, key 3) draw 10155 from
+// 0, frame bone 0 with all 3883, 0.586 m across: picked by its timing (the game puts the weapon before back within ~2 s of key 3, so the learner's
+// line came late), not yet seen alone. Every other gadget has no row yet.
 inline constexpr Row kRows[] = {
-    {"Knife_RazorBlade", 4182, 1920, 0, 2, "the knife"},
-    {"/M67/", 7065, 0, 0, 3, "the M67"},
+    {"Knife_RazorBlade", 4182, 1920, 0, kKnifePlace, "the knife"},
+    {"/M67/", 7065, 0, 0, kGrenadePlace, "the M67"},
+    {"Defibrillator", 5664, 0, 0, kGadget, "the defibrillator"},
+    {"Medicbag/MedicBag", 10155, 0, 0, kGadget, "the medic bag"},
 };
 inline constexpr int kCount = static_cast<int>(sizeof(kRows) / sizeof(kRows[0]));
 
@@ -47,11 +57,28 @@ inline const Row* ByDraw(uint32_t count, uint32_t start) {
     return nullptr;
 }
 
-// The kit's slot whose weapon hangs at place (the first whose name has that place's row), -1 none; row: that row, or null.
+// The kit's slot whose weapon hangs at place (the first whose name has that place's row), -1 none; row: that row, or null. A gadget place: the kit's
+// gadget 1 (the lowest filled of slots 2-4, as the game's key 3 goes: drawrules::SlotFor) or gadget 2 (slot 5), if a row knows what's there.
 template <std::size_t N>
 inline int SlotFor(int place, const char (*names)[N], int slots, const Row** row = nullptr) {
     if (row)
         *row = nullptr;
+    if (place == kGadget1Place || place == kGadget2Place) {
+        int s = -1;
+        if (place == kGadget1Place) {
+            for (int k = 2; k <= 4 && k < slots && s < 0; ++k)
+                if (names[k][0])
+                    s = k;
+        } else if (slots > 5 && names[5][0]) {
+            s = 5;
+        }
+        const Row* r = s >= 0 ? ByName(names[s]) : nullptr;
+        if (!r || r->place != kGadget)
+            return -1;
+        if (row)
+            *row = r;
+        return s;
+    }
     for (int s = 0; s < slots; ++s)
         if (const Row* r = ByName(names[s]); r && r->place == place) {
             if (row)
