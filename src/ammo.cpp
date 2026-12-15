@@ -808,6 +808,7 @@ void UpdateHandSlot() {
                   g_slots[was].blueprint == g_blueprint;
     uintptr_t unknownType = 0;
     in.current = ReadGameSlot(unknownType);
+    in.told = g_slotsTold.load(std::memory_order_relaxed) ? g_gameSlot.load(std::memory_order_relaxed) : -1;
     // Holsters' answer (GameSlot): this read while that slot holds a weapon with a firing state as this frame read the slots, else none read.
     const bool currentCarried = in.current >= 0 && g_slots[in.current].firing;
     if (!g_slotsTold.load(std::memory_order_relaxed))  // (together mode: the client Lua's own current slot stands, ReadToldSlots)
