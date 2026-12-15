@@ -4,8 +4,9 @@
 //   1  the names: the bench's knife and M67 blueprints have rows, at the knife's and the grenade's places; the guns, the gadgets, an empty name and
 //      the default knife (not measured) have none
 //   2  the draws: 4182 from 1920 the knife's, 7065 from 0 the M67's; the same counts from another start, and the guns' bodies, none
-//   3  a kit's slots: the US Assault's line puts the knife in slot 7 and the M67 in 6; the sling's and the hip's places take no item; a kit without
-//      them none; a row given back only with its slot
+//   3  a kit's slots: the US Assault's line puts the knife in slot 7 and the M67 in 6, gadget 1 (the medic bag) in 4 and gadget 2 (the
+//      defibrillator) in 5; the sling's and the hip's places take no item; a kit without them none; an Engineer's gadgets (no rows) over neither
+//      shoulder; gadget 1 the lowest filled of slots 2-4; a row given back only with its slot
 //   4  the hang: upright (the item's axes the body's), its frame bone at the place; the knife's blade tip (0, -0.26, 0 on its frame) 0.26 m below
 //      the place, never above, turned with the body's yaw
 //   5  never two (the review of e9c2900): a hung item not hosted in the frame the game drew it in hand nor the one after, hosted again two frames on;
@@ -35,7 +36,10 @@ void Check(bool ok, const char* fmt, ...) {
     g_failed += !ok;
 }
 
-constexpr int kKnifePlace = 2, kGrenadePlace = 3;  // skin.h's kHangKnife and kHangGrenade (hands.cpp asserts the rows match them)
+using itemrows::kGadget1Place;
+using itemrows::kGadget2Place;
+using itemrows::kGrenadePlace;
+using itemrows::kKnifePlace;
 
 constexpr const char* kAssault =
     "7/Weapons/M16A4/M16A4|Weapons/M1911/M1911|||Weapons/Gadgets/Medicbag/MedicBag|Weapons/Gadgets/Defibrillator/Defibrillator|Weapons/M67/M67|"
@@ -47,8 +51,12 @@ void Names() {
     const itemrows::Row* m67 = itemrows::ByName("Weapons/M67/M67");
     Check(knife && knife->place == kKnifePlace && knife->count == 4182, "the RazorBlade knife: its row, at the knife's place");
     Check(m67 && m67->place == kGrenadePlace && m67->count == 7065, "the M67: its row, at the grenade's place");
-    const char* none[] = {"Weapons/M16A4/M16A4", "Weapons/M1911/M1911", "Weapons/Gadgets/Medicbag/MedicBag",
-                          "Weapons/Gadgets/Defibrillator/Defibrillator", "", "Weapons/Knife/Knife", "Weapons/M320/M320"};
+    const itemrows::Row* defib = itemrows::ByName("Weapons/Gadgets/Defibrillator/Defibrillator");
+    const itemrows::Row* bag = itemrows::ByName("Weapons/Gadgets/Medicbag/MedicBag");
+    Check(defib && defib->place == itemrows::kGadget && defib->count == 5664 && bag && bag->place == itemrows::kGadget && bag->count == 10155,
+          "the defibrillator and the medic bag: gadget rows (their place by the kit's slot)");
+    const char* none[] = {"Weapons/M16A4/M16A4", "Weapons/M1911/M1911", "Weapons/Gadgets/Ammobag/AmmoBag", "Weapons/Gadgets/C4/C4", "",
+                          "Weapons/Knife/Knife", "Weapons/M320/M320"};
     for (const char* n : none)
         Check(!itemrows::ByName(n), "no row for \"%s\"", n);
     Check(!itemrows::ByName(nullptr), "no row for no name");
@@ -73,6 +81,19 @@ void Kits() {
     Check(itemrows::SlotFor(kGrenadePlace, s.name, gunslots::kSlots, &row) == 6 && row && row->place == kGrenadePlace, "the M67 in slot 6");
     Check(itemrows::SlotFor(0, s.name, gunslots::kSlots, &row) == -1 && !row, "the sling's place: no item (its slot is the kit's 0)");
     Check(itemrows::SlotFor(1, s.name, gunslots::kSlots, &row) == -1 && !row, "the hip's place: no item");
+    Check(itemrows::SlotFor(kGadget1Place, s.name, gunslots::kSlots, &row) == 4 && row && row->count == 10155, "gadget 1: the medic bag in slot 4");
+    Check(itemrows::SlotFor(kGadget2Place, s.name, gunslots::kSlots, &row) == 5 && row && row->count == 5664, "gadget 2: the defibrillator in slot 5");
+    gunslots::Slots engineer;  // (gadget 1 in slot 2, the bench's Engineer: a launcher, no row; gadget 2 a repair tool, no row)
+    Check(gunslots::Parse("0/Weapons/M4A1/M4A1|Weapons/M9/M9|Weapons/SMAW/SMAW|||Weapons/Gadgets/RepairTool/RepairTool|Weapons/M67/M67", engineer),
+          "an Engineer's line parses");
+    Check(itemrows::SlotFor(kGadget1Place, engineer.name, gunslots::kSlots, &row) == -1 && !row &&
+              itemrows::SlotFor(kGadget2Place, engineer.name, gunslots::kSlots, &row) == -1 && !row,
+          "an Engineer's gadgets (no rows yet): over neither shoulder");
+    gunslots::Slots oddKit;  // the medic bag in slot 2: still gadget 1, the lowest filled of 2-4
+    Check(gunslots::Parse("0/A|B|Weapons/Gadgets/Medicbag/MedicBag|||Weapons/Gadgets/Defibrillator/Defibrillator", oddKit) &&
+              itemrows::SlotFor(kGadget1Place, oddKit.name, gunslots::kSlots) == 2 && itemrows::SlotFor(kGadget2Place, oddKit.name, gunslots::kSlots) == 5,
+          "the medic bag in slot 2: gadget 1 there; the defibrillator gadget 2");
+    Check(itemrows::SlotFor(kKnifePlace, oddKit.name, gunslots::kSlots) == -1, "a gadget is never the knife's");
     gunslots::Slots bare;
     Check(gunslots::Parse("0/Weapons/M16A4/M16A4|Weapons/M1911/M1911", bare), "a kit of two guns parses");
     Check(itemrows::SlotFor(kKnifePlace, bare.name, gunslots::kSlots, &row) == -1 && !row &&

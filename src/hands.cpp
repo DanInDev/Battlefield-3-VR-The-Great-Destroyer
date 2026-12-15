@@ -7817,8 +7817,12 @@ const HangPlace kHangPlaces[skin::kHangs] = {
     {1, bodyzones::kHip, "Hip:", "the sidearm", "the hip"},
     {-1, bodyzones::kKnife, "Chest:", "the knife", "the left chest"},
     {-1, bodyzones::kGrenade, "Chest:", "the M67", "the right chest"},
+    {-1, bodyzones::kGadget1, "Shoulder:", "gadget 1", "the right shoulder"},
+    {-1, bodyzones::kGadget2, "Shoulder:", "gadget 2", "the left shoulder"},
 };
-static_assert(itemrows::kRows[0].place == skin::kHangKnife && itemrows::kRows[1].place == skin::kHangGrenade, "itemrows' places are skin.h's");
+static_assert(itemrows::kKnifePlace == skin::kHangKnife && itemrows::kGrenadePlace == skin::kHangGrenade && itemrows::kGadget1Place == skin::kHangGadget1 &&
+                  itemrows::kGadget2Place == skin::kHangGadget2,
+              "itemrows' places are skin.h's");
 
 void HangForget(int i, const char* why) {
     if (g_hangKind[i])
