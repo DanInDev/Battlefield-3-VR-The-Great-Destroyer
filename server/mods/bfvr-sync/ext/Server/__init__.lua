@@ -251,16 +251,53 @@ local function recoilText()
 	return string.format('%.2f', recoil)
 end
 
--- A player who joins while the round is over hears it too; every player hears the recoil.
+-- Bench aids for the game's kill and points messages (issue #68): the last kills, newest first, and the soldier 'bfvr.sync bring' moved in
+-- front of the bench's human. (Counting any hit on it as the human's, a Soldier:Damage hook, gave no kill of theirs on 2026-12-15 and
+-- was taken out: docs/research/hud-layout.md.)
+local bench = { kills = {}, brought = nil, bringer = nil, hold = 0, at = nil }
+-- (and held there 6 s, put back each tick: a peaceful bot walked off within the second the bench's next click took, 2026-12-15)
+Events:Subscribe('Engine:Update', function(deltaTime)
+	if bench.hold <= 0 or bench.brought == nil or bench.at == nil then
+		return
+	end
+	bench.hold = bench.hold - deltaTime
+	if bench.hold <= 0 then
+		bench.brought = nil
+		return
+	end
+	local p = PlayerManager:GetPlayerByName(bench.brought)
+	if p ~= nil and p.soldier ~= nil and p.soldier.isAlive then
+		p.soldier:SetTransform(bench.at)
+	end
+end)
+Events:Subscribe('Player:Killed', function(player, inflictor, position, weapon, isRoadKill, isHeadShot)
+	local line = string.format('%s killed %s (%s%s)', inflictor and inflictor.name or 'nobody', player and player.name or '?',
+		tostring(weapon), isHeadShot and ', a headshot' or '')
+	table.insert(bench.kills, 1, line)
+	if #bench.kills > 6 then
+		table.remove(bench.kills)
+	end
+	if player ~= nil and player.name == bench.brought then
+		bench.brought = nil
+	end
+end)
+-- The game's points and kill messages in a VR player's eyes (the owner, 2026-12-15, issue #68: "or at least the option server wide to turn
+-- it on"): the host decides; on unless 'bfvr.sync points off'. The client Lua tells its bridge (/hud/points/1 or 0); the VR mod leaves that
+-- part of the game's HUD out of the eyes while it's off.
+local points = true
+
+-- A player who joins while the round is over hears it too; every player hears the recoil and the points switch.
 Events:Subscribe('Player:Authenticated', function(player)
 	if round.over then
 		NetEvents:SendTo('bfvr:sync:round', player, 'over')
 	end
 	NetEvents:SendTo('bfvr:sync:recoil', player, recoil)
+	NetEvents:SendTo('bfvr:sync:points', player, points)
 end)
 -- (and again on each spawn: a client whose bridge came up late, or whose Lua was reloaded, has it within a life)
 Events:Subscribe('Player:Respawn', function(player)
 	NetEvents:SendTo('bfvr:sync:recoil', player, recoil)
+	NetEvents:SendTo('bfvr:sync:points', player, points)
 end)
 
 -- ---- The reload by hand (issue #10): the server sets the gun's rounds as the VR player's hands do it ----
@@ -747,7 +784,7 @@ end
 -- The VR directory (docs/MULTIPLAYER.md, server/vr-directory.ps1): while set, a heartbeat every 30 s says the server is up: its GUID,
 -- name, map, mode, players, VR players, the mod's version, open or by invite. No password, no address. Set over RCON by
 -- server/vu-server.ps1 directory from a file in the instance's Admin folder; the host's token is never answered back.
-local MOD_VERSION = '0.2.13' -- in step with mod.json (0.2.2: bfvr.sync status for the launcher's Host page; 0.2.3: the client tells the round's objectives; 0.2.4: the fingers, #21; 0.2.5: a shell at a time, #38; 0.2.6: launchers and the M320's rounds, #39; 0.2.7: others' poses shown by snapshot interpolation; 0.2.8: the aim's pitch, flag 32, and the calm; 0.2.9: posing in several passes fixed, the pose stores probed, #66; 0.2.10: the poses tagged for the VR mod to keep through the animation, #66; 0.2.11: the gun on the sling (flag 64), the torso calmed, the server's recoil multiplier)
+local MOD_VERSION = '0.2.14' -- in step with mod.json (0.2.2: bfvr.sync status for the launcher's Host page; 0.2.3: the client tells the round's objectives; 0.2.4: the fingers, #21; 0.2.5: a shell at a time, #38; 0.2.6: launchers and the M320's rounds, #39; 0.2.7: others' poses shown by snapshot interpolation; 0.2.8: the aim's pitch, flag 32, and the calm; 0.2.9: posing in several passes fixed, the pose stores probed, #66; 0.2.10: the poses tagged for the VR mod to keep through the animation, #66; 0.2.11: the gun on the sling (flag 64), the torso calmed, the server's recoil multiplier; 0.2.14: the points switch and bring, #68)
 local directory = { url = nil, guid = nil, token = nil, join = 'invite', name = '', due = 0, sent = 0, ok = 0, last = 'off' }
 
 local function urlWord(text)
@@ -839,6 +876,16 @@ RCON:RegisterCommand('bfvr.sync', RemoteCommandFlag.RequiresLogin, function(comm
 			NetEvents:Broadcast('bfvr:sync:recoil', recoil)
 		end
 		return { 'OK', 'recoil x' .. recoilText() }
+	elseif what == 'points' then
+		-- (bfvr.sync points [on|off]: the game's points and kill messages in the VR players' eyes; no word: what it is)
+		if args[2] ~= nil then
+			if args[2] ~= 'on' and args[2] ~= 'off' then
+				return { 'InvalidArguments', 'bfvr.sync points on|off' }
+			end
+			points = args[2] == 'on'
+			NetEvents:Broadcast('bfvr:sync:points', points)
+		end
+		return { 'OK', 'points ' .. (points and 'on' or 'off') }
 	elseif what == 'stats' then
 		local k = stats.kinds
 		return { 'OK', string.format('seen=%d passed=%d refused=%d clamped=%d mirror=%s round=%s (overs %d, starts %d); clamped by kind ' ..
@@ -919,6 +966,42 @@ RCON:RegisterCommand('bfvr.sync', RemoteCommandFlag.RequiresLogin, function(comm
 		stand.enemy = args[5] == 'enemy'
 		local ok, result = pcall(spawnStand, tonumber(args[3]) or 2.5)
 		return { 'OK', 'stand ' .. (ok and result or ('error ' .. tostring(result))) }
+	elseif what == 'bring' then
+		-- (bfvr.sync bring [distance, 4]: a bench test of the game's kill and points messages, #68. The nearest living soldier of another team
+		-- than the first human's (a fun-bot: the server-made stand-in takes no damage, #9) moved that far in front of them, facing them, so the
+		-- bench's centre shot hits it. Peaceful bots walk off again: shoot at once.)
+		local human = firstHuman()
+		if human == nil then
+			return { 'OK', 'bring: no living human' }
+		end
+		local feet = human.soldier.worldTransform.trans
+		local best, bestD = nil, math.huge
+		for _, p in pairs(PlayerManager:GetPlayers()) do
+			if p.teamId ~= human.teamId and p.soldier ~= nil and p.soldier.isAlive and p.name ~= STAND then
+				local d = p.soldier.worldTransform.trans:Distance(feet)
+				if d < bestD then
+					best, bestD = p, d
+				end
+			end
+		end
+		if best == nil then
+			return { 'OK', 'bring: no living soldier on another team' }
+		end
+		local distance = tonumber(args[2]) or 4
+		local fwd = yawForward(human.input.authoritativeAimingYaw)
+		local at = Vec3(feet.x + fwd.x * distance, feet.y, feet.z + fwd.z * distance)
+		local back = Vec3(-fwd.x, 0, -fwd.z)
+		bench.at = LinearTransform(Vec3(back.z, 0, -back.x), Vec3(0, 1, 0), back, at)
+		best.soldier:SetTransform(bench.at)
+		bench.brought, bench.bringer, bench.hold = best.name, human.name, 6
+		return { 'OK', string.format('bring: %s (team %d, %.0f m off) moved %.1f m in front of %s, health %.0f', best.name, best.teamId, bestD,
+			distance, human.name, best.soldier.health) }
+	elseif what == 'kills' then
+		-- (bfvr.sync kills: the last few kills on the server, killer, victim and weapon, newest first: a bench check of #68)
+		if #bench.kills == 0 then
+			return { 'OK', 'kills: none since the mod loaded' }
+		end
+		return { 'OK', 'kills: ' .. table.concat(bench.kills, '; ') }
 	elseif what == 'round' then
 		-- (a test of the clients' and the VR mod's part, as Server:RoundOver / RoundReset would say it: rcon mapList.endRound
 		-- did not end the round on the bench, 2026-12-01)

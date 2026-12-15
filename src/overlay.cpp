@@ -434,6 +434,8 @@ struct GrabWant {
     bool hide = false;  // the rectangle also left out of the eyes' copies (DrawOutside)
     int holeCount = 0;  // > 0: these instead (SetHudGrabHoles)
     hudgrab::Rect holes[2];
+    bool extra = false;  // SetHudExtraHole's, whatever the grab
+    hudgrab::Rect extraHole;
     hudgrab::Rect For(const D3D11_VIEWPORT& vp) const {
         return cornerWide > 0.0f ? hudgrab::BottomLeft(cornerWide, cornerTall, vp.Height > 0.0f ? vp.Width / vp.Height : 0.0f) : rect;
     }
@@ -1014,20 +1016,20 @@ bool DrawPlaced(ID3D11DeviceContext* ctx, const std::function<void()>& draw, con
     return true;
 }
 
-// The rectangles to be left out of the eyes' copies for this draw's viewport (SetHudGrabCorner's hide: its corner; SetHudGrabHoles: those two):
-// how many, 0 none.
-int HolesWanted(const D3D11_VIEWPORT& viewport, hudgrab::Rect (&holes)[2]) {
+// The rectangles to be left out of the eyes' copies for this draw's viewport (SetHudGrabCorner's hide: its corner; SetHudGrabHoles: those two;
+// SetHudExtraHole's after them): how many, 0 none.
+int HolesWanted(const D3D11_VIEWPORT& viewport, hudgrab::Rect (&holes)[3]) {
     std::lock_guard lock(g_grabMutex);
-    if (!g_grabWant.on)
-        return 0;
-    if (g_grabWant.holeCount > 0) {
-        holes[0] = g_grabWant.holes[0], holes[1] = g_grabWant.holes[1];
-        return g_grabWant.holeCount;
+    int n = 0;
+    if (g_grabWant.on && g_grabWant.holeCount > 0) {
+        for (int i = 0; i < g_grabWant.holeCount && i < 2; ++i)
+            holes[n++] = g_grabWant.holes[i];
+    } else if (g_grabWant.on && g_grabWant.hide) {
+        holes[n++] = g_grabWant.For(viewport);
     }
-    if (!g_grabWant.hide)
-        return 0;
-    holes[0] = g_grabWant.For(viewport);
-    return 1;
+    if (g_grabWant.extra)
+        holes[n++] = g_grabWant.extraHole;
+    return n;
 }
 
 // The draw with a rectangle of its layout (shares of the viewport set when it's drawn: an eye's copy, placed or moved) left out (#53: the minimap,
@@ -1655,6 +1657,20 @@ void SetHudGrabHoles(const float (&a)[4], const float (&b)[4]) {
     g_grabWant.holeCount = 2;
 }
 
+void SetHudExtraHole(const float* rect) {
+    std::lock_guard lock(g_grabMutex);
+    const bool want = rect != nullptr;
+    if (want != g_grabWant.extra) {
+        if (want)
+            Log("Overlay: also left out of the eyes' HUD: %.3f %.3f to %.3f %.3f of its viewport", rect[0], rect[1], rect[2], rect[3]);
+        else
+            Log("Overlay: the extra rectangle back in the eyes' HUD");
+    }
+    g_grabWant.extra = want;
+    if (want)
+        g_grabWant.extraHole = {rect[0], rect[1], rect[2], rect[3]};
+}
+
 void SetHudGrabCorner(float wide, float tall, int width, bool hide) {
     std::lock_guard lock(g_grabMutex);
     const bool changed = !g_grabWant.on || g_grabWant.cornerWide != wide || g_grabWant.cornerTall != tall || g_grabWant.width != width ||
@@ -1880,11 +1896,12 @@ bool Draw(ID3D11DeviceContext* ctx, UINT count, const std::function<void()>& dra
     const HudPlace place = hud ? HudPlaceFor(viewport.Height) : HudPlace{};
     const float eyePixels = viewport.Height;
     // The minimap on the left wrist (#53): its corner left out of the eyes' copies of the HUD's own draws into the window (as grabbed: GrabHud).
-    // (Two holes: the draw cut round the second inside each band round the first; the inner DrawOutside takes the band's scissor as its clip.)
-    hudgrab::Rect holes[2];
+    // (Up to three holes: the draw cut round the last inside each band round the one before; an inner DrawOutside takes its band's scissor as its clip.)
+    hudgrab::Rect holes[3];
     const int holeCount = hud && !reads && window ? HolesWanted(viewport, holes) : 0;
     const bool hideHole = holeCount > 0;
-    const std::function<void()> inner = [&] { DrawOutside(ctx, draw, holes[1]); };
+    const std::function<void()> third = [&] { DrawOutside(ctx, draw, holes[2]); };
+    const std::function<void()> inner = [&] { DrawOutside(ctx, holeCount > 2 ? third : draw, holes[1]); };
     const std::function<void()> outside = [&] { DrawOutside(ctx, holeCount > 1 ? inner : draw, holes[0]); };
     const std::function<void()>& eyeDraw = hideHole ? outside : draw;
     // "hudfix": 1 the left eye's copy without the depth-stencil view, 2 no left copy, 3 no right copy.

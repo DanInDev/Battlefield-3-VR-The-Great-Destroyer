@@ -85,6 +85,7 @@ std::string Recording(const char* request) {
 std::atomic<unsigned> g_served{0};
 std::atomic<bool> g_started{false};
 std::atomic<bool> g_roundOver{false};
+std::atomic<bool> g_pointsShown{true};  // (bfvr.sync points: GET /hud/points/<1|0>)
 std::atomic<unsigned> g_magOuts{0}, g_magIns{0}, g_reloads{0}, g_shells{0}, g_glIns{0}, g_glOuts{0};  // (shells #38; the M320's rounds #39)
 std::atomic<ULONGLONG> g_polledAt{0};
 // The gun in hand's counts as the client Lua last told them (GET /ammo/state/...): loaded, spare, magazine size; -1 none.
@@ -271,6 +272,14 @@ void Answer(SOCKET client) {
             recoilrun::SetServerScale(scale);
         status = ok ? 200 : 400;
         body = ok ? "recoil" : "bad";
+    } else if (std::strncmp(request, "GET /hud/points/", 16) == 0) {
+        // The server's points switch (bfvr-sync 0.2.14, issue #68): told on joining, each spawn, every 30 s and at once on a change.
+        const char v = request[16];
+        const bool ok = (v == '0' || v == '1') && (request[17] == ' ' || request[17] == '\0');
+        if (ok && g_pointsShown.exchange(v == '1') != (v == '1'))
+            Log("Pose bridge: the server %s the game's points and kill messages in the eyes (bfvr.sync points)", v == '1' ? "shows" : "leaves out");
+        status = ok ? 200 : 400;
+        body = ok ? "points" : "bad";
     } else if (std::strncmp(request, "GET /hit/", 9) == 0) {
         // A hit taken, as the client Lua's health watch saw it (its damage in whole points): a pulse in both hands.
         const int damage = std::atoi(request + 9);
@@ -411,6 +420,8 @@ bool PolledWithin(unsigned ms) {
 }
 
 bool RoundOver() { return g_roundOver.load(); }
+
+bool PointsShown() { return g_pointsShown.load(); }
 
 bool Objectives(objmarks::Round& out, unsigned maxAgeMs) {
     std::lock_guard<std::mutex> hold(g_objLock);

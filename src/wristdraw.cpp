@@ -287,6 +287,8 @@ void Present(IDXGISwapChain* swap) {
     const int test = g_test.load();
     const bool together = togetherpolicy::Current() == togetherpolicy::Mode::kTogether;
     const bool on = test != 0 || (together && config::Get().togetherWristPanels);
+    // The server's points switch (bfvr.sync points, #68): its messages out of the eyes while it's off, panels or not.
+    overlay::SetHudExtraHole(together && !posebridge::PointsShown() ? hudsafe::kPoints : nullptr);
     // The HUD grab only while the panels are on: off, the HUD's draws are drawn once each as before. (The brow's objectives below.)
     if (!on || !swap || !views::Active()) {
         WantGrab(!on ? 0 : test == 3 ? 2 : 0);  // (the minimap is the mod's own: the grab only for wristtest 3, #89)
