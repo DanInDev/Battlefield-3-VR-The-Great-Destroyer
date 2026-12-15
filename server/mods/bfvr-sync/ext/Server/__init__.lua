@@ -1168,3 +1168,6 @@ print('bfvr-sync: server part loaded')
 
 -- Research for #62 (bfvr.grenade): server/mods/bfvr-sync/ext/Server/grenadelab.lua
 require('grenadelab')
+
+-- A VR player's grenade thrown along the arm (#54): server/mods/bfvr-sync/ext/Server/grenadethrow.lua
+require('grenadethrow')

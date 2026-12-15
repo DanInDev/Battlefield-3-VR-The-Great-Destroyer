@@ -829,6 +829,10 @@ add_executable(theaterplacetest tools/theaterplacetest.cpp)
 # The pose line for the server mod (src/posewire.h): the body frame along the gun, the hands from the eyes, the head's turn.
 add_executable(posewiretest tools/posewiretest.cpp)
 
+# A grenade's throw for the server mod (src/throwwire.h, #54): the arm's velocity and the hand's offset in the pose line's body frame, the
+# caps (30 m/s, 1.5 m), no flat forward refused, the bridge's throw line.
+add_executable(throwwiretest tools/throwwiretest.cpp)
+
 # Pose recordings (src/poserec.h; #66, #25): the last minute of pose lines the bridge keeps, the file GET /record/save writes, read back
 # (broken files refused), and GET /replay/start's timing: each pose at its own time, looping one median gap after the last.
 add_executable(poserectest tools/poserectest.cpp)

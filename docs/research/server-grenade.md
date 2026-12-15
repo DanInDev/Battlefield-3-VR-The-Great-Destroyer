@@ -1,8 +1,36 @@
-# Can our server throw a grenade from the hand? (#62, the server half of #54)
+# Can our server throw a grenade from the hand? (#62, the server half of #54) — yes, 2026-12-15
 
 Measured 2026-12-03 on our own unlisted, passworded VU server alone (MP_Subway, TeamDeathMatch0, **no player joined**, started headless
 by `server\vu-server.ps1 start -Headless`), with the research commands in `server/mods/bfvr-sync/ext/Server/grenadelab.lua` (RCON
 `bfvr.grenade ...`; `bfvr.grenade later <command>` runs it on the next `Engine:Update` instead of in the RCON callback).
+
+## Answer (2026-12-15, the bench: a real player's throw steered) — the way #54 throws
+
+**Our server steers a real player's own grenade exactly: its speed, its direction and where it starts.** On the bench (our server windowed, the
+bench client joined as Morsien, US Assault), the M67 put in the hands (`bfvr.sync give Morsien Weapons/M67/U_M67 6`) and thrown by the game's
+own fire (a click), with the shot's data written just before (`server/mods/bfvr-sync/ext/Server/grenadethrow.lua`, RCON `bfvr.throw`):
+
+- The data: `WeaponFiringData` is the container to `MakeWritable` (the shot is a struct inside it: `lab.shot:MakeWritable()` was nil).
+  `holdAndRelease`: maxHoldTime 9999, min and max power 1.0, delay 0.5; the shot: speed (0, 3, 18), spawnDelay 0.17, forceSpawnToCamera true.
+- Found: the grenade is a `ServerGrenadeEntity`, seen by the `EntityFactory:Create` hook (made at the origin, placed after) and by
+  `EntityManager:GetIterator('ServerGrenadeEntity')`; followed every 0.1 s (`bfvr.grenade watch`, `track`).
+- **Speed:** the default throw left at 18 m/s forward (1.8 m per 0.1 s), and 36 written gave 3.6 m per 0.1 s; it landed about twice as far
+  (~16 m, ~33 m). Raw: `g3 t=0.10 pos (-279.340 61.967 -566.068)`, `g3 t=0.20 pos (-277.897 62.104 -564.993)` (18); `g5 t=0.10 pos
+  (-277.897 61.967 -564.993)`, `g5 t=0.20 pos (-275.010 62.104 -562.842)` (36). The vertical follows 9.8 m/s².
+- **Direction:** a velocity written in the soldier's own axes (left, up, forward) flew so in the world: forward (0.802, 0, 0.597), (0, 3, 10)
+  written, measured 0.574 / 0.819 m per 0.1 s (5.74, 8.19 expected); (6, 3, 8): measured 0.950 / 0.312 (9.51, 3.11 expected). The shot's
+  +x is the soldier's left (Frostbite's `LinearTransform.left`, (f.z, 0, -f.x)).
+- **Start:** `initialPosition` is ignored while `forceSpawnToCamera` is true; with it false, 1 m left moved the start by (0.597, -0.802),
+  1 m right by (-0.597, 0.802), 1 m ahead by (0.802, 0.597): exactly the offset.
+- **Restore:** `Morsien threw (M67 1 -> 0)`, then `put back (thrown)` 0.5 s later; `bfvr.throw state` reads 18 forward, spawnDelay 0.17 again.
+- **The whole pipe** (weapon.txt `throwtest`): the mod puts the M67 in the hands (G), serves the throw on the pose bridge, the client Lua sends
+  it (`bfvr:sync:throw`), our server writes it and answers (`bfvr:sync:throwready`), the mod fires: `Grenade: throw 2 written into the M67's
+  shot by our server after 109 ms: the game's throw fired`, and the grenade left at the velocity sent (above).
+- **Not seen:** a pitched aim (the bench aims level: `authoritativePitch` positive up is assumed in `toShot`); another player throwing in the
+  write's window (it would fly the same way: the shot is every M67's); the client's own drawing of the throw (its prediction).
+
+Tool notes: `bfvr.grenade track`'s RCON answer comes back as one line, so a per-line filter hid the path; match the joined text. A `find` before
+anyone had spawned left the shot unread (now read again on each `find`).
 
 ## Answer (2026-12-03, second run: windowed)
 

@@ -13,6 +13,7 @@
 --                                              makes is seen by an EntityFactory:Create hook and followed every 0.1 s
 --   bfvr.grenade speed [up forward]            the shot's launch speed written (MakeWritable; every M67's): alone, 3 18 put back
 --   bfvr.grenade later <command ...>           the command on the next Engine:Update instead of in the RCON callback (its answer on track)
+--   bfvr.grenade watch [seconds]              any player's throw seen (the hook on for that long, 6 s by default): the bench's own G (#54)
 --   bfvr.grenade track                         what was said and kept (VU's server keeps no log of print: RCON is the record)
 -- Research code: nothing calls it but RCON (its EntityFactory hook is installed only while a throw of its own is watched). Remove or keep as a tool once #54 decides (docs/research/server-grenade.md).
 -- DON'T run push: it crashed the server both times it ran (PhysicsEntity(entity).velocity on a ServerGrenadeEntity, 2026-12-03).
@@ -38,6 +39,7 @@ end
 -- The unlock -> blueprint -> weapon data -> firing -> its primary fire -> the shot.
 local function find()
 	local out = {}
+	lab.shot = nil  -- (read again each time: a first find before anyone had spawned left it unread, 2026-12-15)
 	for _, path in ipairs(M67) do
 		local c = ResourceManager:SearchForDataContainer(path)
 		table.insert(out, path .. ': ' .. (c and c.typeInfo.name or 'not loaded'))
@@ -49,7 +51,15 @@ local function find()
 				local firing = WeaponFiringData(weapon.weaponFiring)
 				local fire = FiringFunctionData(firing.primaryFire)
 				local shot = fire.shot
-				lab.shot, lab.path = shot, path
+				lab.shot, lab.path, lab.firing = shot, path, firing
+				local hok, herr = pcall(function()
+					local h = fire.fireLogic.holdAndRelease
+					table.insert(out, string.format('holdAndRelease: maxHoldTime %s, minPowerModifier %s, maxPowerModifier %s, powerIncreasePerSecond %s, delay %s',
+						tostring(h.maxHoldTime), tostring(h.minPowerModifier), tostring(h.maxPowerModifier), tostring(h.powerIncreasePerSecond), tostring(h.delay)))
+				end)
+				if not hok then
+					table.insert(out, 'holdAndRelease not read: ' .. tostring(herr))
+				end
 				table.insert(out, string.format('shot: initialPosition %s, initialDirection %s, initialSpeed %s, spawnDelay %s, inheritWeaponSpeedAmount %s',
 					v3(shot.initialPosition), v3(shot.initialDirection), v3(shot.initialSpeed), tostring(shot.spawnDelay), tostring(shot.inheritWeaponSpeedAmount)))
 				if shot.projectile ~= nil then
@@ -368,12 +378,41 @@ local function watch(on)
 				table.insert(lab.live, { e = e, id = lab.made, t = 0, from = transform.trans })
 			end
 		end)
-	elseif not on and lab.hook ~= nil then
-		local ok = pcall(function()
-			lab.hook:Uninstall()
+	end
+	-- (the engine may make a soldier's grenade from its blueprint, not its data: that hook too, 2026-12-15, #54)
+	if on and lab.bphook == nil then
+		lab.bphook = Hooks:Install('EntityFactory:CreateFromBlueprint', 1, function(hookCtx, blueprint, transform, variation, parent)
+			if not lab.watching then
+				return
+			end
+			local name = blueprint and blueprint.name or '?'
+			if not (string.find(name, 'Grenade') or string.find(name, 'Projectile') or string.find(name, 'M67')) then
+				return
+			end
+			local bus = hookCtx:Call()
+			lab.made = lab.made + 1
+			local n = bus and bus.entities and #bus.entities or 0
+			note(string.format('blueprint: %s made %d entities at %s, forward %s', name, n, v3(transform.trans), v3(transform.forward)))
+			if bus ~= nil and bus.entities ~= nil then
+				for _, e in ipairs(bus.entities) do
+					if e:Is('SpatialEntity') then
+						table.insert(lab.live, { e = e, id = lab.made, t = 0, from = transform.trans })
+						break
+					end
+				end
+			end
 		end)
-		if ok then
-			lab.hook = nil
+	end
+	if not on then
+		for _, k in ipairs({ 'hook', 'bphook' }) do
+			if lab[k] ~= nil then
+				local ok = pcall(function()
+					lab[k]:Uninstall()
+				end)
+				if ok then
+					lab[k] = nil
+				end
+			end
 		end
 	end
 end
@@ -400,7 +439,8 @@ local function speed(args)
 		return { 'no M67 shot' }
 	end
 	local up, forward = tonumber(args[2]) or 3, tonumber(args[3]) or 18
-	lab.shot:MakeWritable()
+	-- (MakeWritable is the data container's, WeaponFiringData: the shot is a struct inside it, 2026-12-15)
+	lab.firing:MakeWritable()
 	lab.shot.initialSpeed = Vec3(0, up, forward)
 	return { 'shot initialSpeed now ' .. v3(lab.shot.initialSpeed) }
 end
@@ -432,6 +472,72 @@ Events:Subscribe('Level:Destroy', function()
 	lab.live, lab.shot, lab.projectile, lab.data, lab.script, lab.input = {}, nil, nil, nil, nil, nil
 	watch(false)
 end)
+
+-- "bfvr.grenade watch [seconds]": the hook on for a while without the lab's soldier, so a real player's throw (the bench's key G) is
+-- followed the same way: where the engine makes it, its forward, and its path every 0.1 s (#54: does a write to the shot steer it?).
+lab.watchLeft = nil
+Events:Subscribe('Engine:Update', function(deltaTime)
+	if lab.watchLeft == nil then
+		return
+	end
+	lab.watchLeft = lab.watchLeft - deltaTime
+	-- (neither factory hook saw a player's own throw on the bench, 2026-12-15: the grenades are looked for by their class instead)
+	lab.seen = lab.seen or {}
+	local looked, err = pcall(function()
+	for _, kind in ipairs({ 'ServerGrenadeEntity', 'ServerProjectileEntity', 'ServerMeshProjectileEntity' }) do
+		local it = EntityManager:GetIterator(kind)
+		local e = it and it:Next()
+		while e ~= nil do
+			local id = e.instanceId
+			if not lab.seen[id] then
+				lab.seen[id] = true
+				lab.made = lab.made + 1
+				local ok, p = pcall(function()
+					return SpatialEntity(e).transform
+				end)
+				note(string.format('found: %s #%d at %s, forward %s', kind, lab.made, ok and v3(p.trans) or '?', ok and v3(p.forward) or '?'))
+				table.insert(lab.live, { e = e, id = lab.made, t = 0, from = ok and p.trans or nil })
+			end
+			e = it:Next()
+		end
+	end
+	end)
+	if not looked and not lab.lookErr then
+		lab.lookErr = true
+		note('the class search failed: ' .. tostring(err))
+	end
+	if lab.watchLeft <= 0 and lab.script == nil then
+		lab.watchLeft = nil
+		watch(false)
+		note('watch over')
+	end
+end)
+local function watchFor(args)
+	local seconds = tonumber(args[2]) or 6
+	lab.lines = {}
+	lab.watchLeft = seconds
+	watch(true)
+	local out = { string.format('watching every grenade made for %.1f s', seconds) }
+	for _, player in ipairs(PlayerManager:GetPlayers()) do
+		local s = player.soldier
+		if s ~= nil then
+			local t = s.transform
+			local held = {}
+			if not string.find(player.name, '^BOT_') then
+				for i, w in pairs(s.weaponsComponent.weapons) do
+					if w ~= nil then
+						table.insert(held, string.format('%d %s %d/%d', i - 1, w.name, w.primaryAmmo, w.secondaryAmmo))
+					end
+				end
+			end
+			table.insert(out, string.format('%s at %s, forward %s, aim yaw %.3f pitch %.3f%s', player.name, v3(t.trans), v3(t.forward),
+				player.input and player.input.authoritativeAimingYaw or -1, player.input and player.input.authoritativeAimingPitch or -1,
+				#held > 0 and (' [' .. table.concat(held, ', ') .. ']') or ''))
+		end
+	end
+	note(table.concat(out, ' | '))
+	return out
+end
 
 -- "bfvr.grenade later <command ...>": the command run on the next Engine:Update instead of in the RCON callback, its answer noted (track).
 -- (2026-12-03: from the callback, TraverseAllEntities saw 0 entities on a loaded level and the M67's explosion couldn't be made either.)
@@ -492,6 +598,8 @@ dispatch = function(args)
 	elseif what == 'push' then
 		-- Refused: it crashed the server both times (2026-12-03). pushAll stays for reading, not for running.
 		return { 'push refused: PhysicsEntity(e).velocity on a ServerGrenadeEntity crashed the server twice (docs/research/server-grenade.md)' }
+	elseif what == 'watch' then
+		return watchFor(args)
 	elseif what == 'track' then
 		return lab.lines
 	end

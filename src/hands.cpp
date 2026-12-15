@@ -34,6 +34,8 @@
 #include "grasp.h"
 #include "drawrules.h"
 #include "gunslots.h"
+#include "grenadehands.h"
+#include "throwwire.h"
 #include "gunbody.h"
 #include "gunbodies.h"
 #include "gunhost.h"
@@ -1507,10 +1509,21 @@ bool& g_haveLastRoundInGlove = g_haveLastRoundInGloveBy[0];
 
 // Each hand's own grip, whether it was read, its trigger, its thumb on the stick, its grip pose and its sensed speed: its controller's, or the test's
 // while one runs for that hand.
-float SqueezeOf(int side) {
+float RawSqueezeOf(int side) {
     if (g_test[side].on)
         return g_test[side].step.squeeze;
     return side == 0 ? input::LeftSqueeze() : input::Squeeze(1);
+}
+
+// #54: a hand whose grip is the grenade's (holding it, or pulling its pin; grenadehands' offBusy/gunBusy) gives the hands the squeeze it had when the
+// grenade took it, so the gun never sees the pin's "open the hand, close it on the ring" as a let-go (#60's note).
+bool g_grenadeClaims[2] = {};
+float g_grenadeFrozen[2] = {};
+
+float SqueezeOf(int side) {
+    if (g_grenadeClaims[side])
+        return g_grenadeFrozen[side];
+    return RawSqueezeOf(side);
 }
 
 bool ReadOf(int side) {
@@ -1537,6 +1550,105 @@ bool HandPoseOf(int side, XrPosef& out) {
         return true;
     }
     return input::HandPose(side, out);
+}
+
+// ---- #54: grenades by hand in together mode (BF4-VR's grenade_hands and physical_grenade, the throw written by our server) ----
+// The off hand takes a grenade at the right chest (bodyzones' kGrenade): the game's M67 put in the hands (its key, 5). The gun hand pulls the pin (open,
+// close on it within 10 cm, pull 5 cm), the gun held still meanwhile. A let-go throws it along the arm at the hand's speed (input::ThrowGrenade: our
+// server writes the M67's shot, the game throws); slow with the pin out, it falls at the hand; with the pin in, back to the weapon before.
+// [together] holsters only (togetherdraw::On), a right-handed body as the draws'.
+grenadehands::Hands g_grenadeHands;
+ULONGLONG g_grenadeLast = 0, g_grenadeReleaseUntil = 0;
+int g_grenadeSlotBefore = -1;
+
+void GrenadeEnd(int side) {
+    if (g_grenadeClaims[side] && RawSqueezeOf(side) < 0.5f && side == 1 && GetTickCount64() < g_grenadeReleaseUntil)
+        return;  // (the gun hand stays the grenade's until it closes again on the gun, or 1.5 s: #54's note, an open hand isn't a let-go of the gun)
+    g_grenadeClaims[side] = false;
+}
+
+void GrenadeStep(const XrPosef& head) {
+    const ULONGLONG now = GetTickCount64();
+    const float seconds = g_grenadeLast ? std::min(0.1f, (now - g_grenadeLast) / 1000.0f) : 0.0f;
+    g_grenadeLast = now;
+    XrPosef hand[2];
+    float yaw = 0.0f;
+    if (!togetherdraw::On() || !togetherdraw::BodyYaw(yaw) || !HandPoseOf(0, hand[0]) || !HandPoseOf(1, hand[1])) {
+        g_grenadeHands = grenadehands::Hands{};
+        g_grenadeClaims[0] = g_grenadeClaims[1] = false;
+        return;
+    }
+    const bodyzones::Q4 q{head.orientation.x, head.orientation.y, head.orientation.z, head.orientation.w};
+    const bodyzones::V3 eyes = bodyzones::LevelHead({head.position.x, head.position.y, head.position.z}, q);
+    const bodyzones::Size size = bodyzones::SizeFor({config::Get().togetherHeight, 0.0f, 0.0f});
+    grenadehands::Frame f;
+    f.seconds = seconds;
+    f.handsValid = true;
+    f.offHand = {hand[0].position.x, hand[0].position.y, hand[0].position.z};
+    f.gunHand = {hand[1].position.x, hand[1].position.y, hand[1].position.z};
+    f.grenade = grenadehands::GrenadePlace(eyes, yaw, false, size);
+    f.offGrip = RawSqueezeOf(0) > 0.5f;
+    f.gunGrip = RawSqueezeOf(1) > 0.5f;
+    f.haveGrenade = posebridge::ServerGrenades() != 0;  // (-1 not told: maybe)
+    f.hasMouth = true;  // (the pin in the teeth, BF4-VR's: the mouth 10 cm below the eyes and 8 cm ahead)
+    const bodyzones::V3 mouthAt = bodyzones::Rotate(q, {0.0f, -0.10f, -0.08f});
+    f.mouth = {head.position.x + mouthAt.x, head.position.y + mouthAt.y, head.position.z + mouthAt.z};
+    f.reachScale = size.scale;
+    const grenadehands::Result r = g_grenadeHands.Update(f);
+    for (int side = 0; side < 2; ++side) {
+        const bool busy = side == 0 ? r.offBusy : r.gunBusy;
+        if (busy && !g_grenadeClaims[side]) {
+            g_grenadeClaims[side] = true;
+            g_grenadeFrozen[side] = RawSqueezeOf(side);
+        } else if (!busy && g_grenadeClaims[side]) {
+            GrenadeEnd(side);
+        }
+    }
+    gunslots::Slots slots;
+    const bool slotsKnown = posebridge::GunSlots(slots);
+    switch (r.event) {
+    case grenadehands::Event::Taken:
+        g_grenadeSlotBefore = slotsKnown ? slots.current : -1;
+        Log("Grenade: taken at the right chest by the %s hand: the M67's key (5) %s", r.hand ? "gun" : "off",
+            input::SelectKey(5) ? "pressed" : "not sent (bf3 not in front)");
+        break;
+    case grenadehands::Event::PinPulled:
+        Log("Grenade: the pin pulled (%s)", r.pinBitten ? "in the teeth" : "by hand");
+        break;
+    case grenadehands::Event::Thrown:
+    case grenadehands::Event::Dropped: {
+        g_grenadeReleaseUntil = now + 1500;
+        posewire::Pose h, a;
+        h.q = {head.orientation.x, head.orientation.y, head.orientation.z, head.orientation.w};
+        h.p = {head.position.x, head.position.y, head.position.z};
+        XrPosef aimPose;
+        const bool aim = input::AimPose(aimPose);
+        a.q = {aimPose.orientation.x, aimPose.orientation.y, aimPose.orientation.z, aimPose.orientation.w};
+        a.p = {aimPose.position.x, aimPose.position.y, aimPose.position.z};
+        throwwire::Throw t;
+        const bool thrown = r.event == grenadehands::Event::Thrown;
+        if (throwwire::FromRoom(h, aim ? &a : nullptr, {r.velocity.x, r.velocity.y, r.velocity.z}, {r.position.x, r.position.y, r.position.z}, t)) {
+            const float v[3] = {t.velocity.x, t.velocity.y, t.velocity.z}, o[3] = {t.offset.x, t.offset.y, t.offset.z};
+            const bool went = input::ThrowGrenade(v, o, thrown ? "a grenade thrown by hand" : "a grenade let go of slowly, the pin out");
+            Log("Grenade: %s at %.1f m/s%s", thrown ? "thrown" : "dropped at the hand", std::sqrt(posewire::Dot(t.velocity, t.velocity)),
+                went ? "" : " (a throw already under way: this one not sent)");
+        } else {
+            Log("Grenade: let go, but no body frame (no flat forward): not thrown");
+        }
+        break;
+    }
+    case grenadehands::Event::PutBack: {
+        g_grenadeReleaseUntil = now + 1500;
+        const int back = g_grenadeSlotBefore == 0 || g_grenadeSlotBefore == 1 ? g_grenadeSlotBefore + 1 : 1;
+        Log("Grenade: put back (the pin in): the weapon before's key (%d) %s", back, input::SelectKey(back) ? "pressed" : "not sent");
+        break;
+    }
+    default: break;
+    }
+}
+
+bool GrenadeClaims(int side) {
+    return side >= 0 && side < 2 && g_grenadeClaims[side];
 }
 
 bool HandVelocityOf(int side, float* v, float* w) {
@@ -6179,7 +6291,7 @@ void UseFrame(const grasp::Frame& f, const holster::Result& hr, bool enabled, us
         if (testing && out.tap == 0) {
             if (interact())
                 Log("Interact: the use test's hand's click with no prompt the mod sees (%s): no use key tapped (a test's hand never presses it)", words);
-        } else if (togetherdraw::ClaimsGrip(out.tap)) {
+        } else if (togetherdraw::ClaimsGrip(out.tap) || GrenadeClaims(out.tap)) {
             if (interact())
                 Log("Interact: the %s hand's click (%s) began at a place on the body: the draw's, no use key tapped ([together] holsters)", kHand[out.tap],
                     words);
@@ -7960,6 +8072,7 @@ void SlingStep(const XrPosef& head, const float* fromHead, const skin::HeldNowOu
 
 void Update(const XrPosef& head) {
     togetherdraw::Update(head);  // ([together] holsters, #57: first, so a squeeze at a place on the body is the draw's before the hands' paths see it)
+    GrenadeStep(head);           // (#54: a grenade by hand: before the hands' paths read the grips, so a grip the grenade holds is never the gun's)
     g_badStage = nullptr;
     g_badBone = -2;
     g_stretchFrame = stretch::Frame{};  // (this frame's stretch findings: said at the end)
