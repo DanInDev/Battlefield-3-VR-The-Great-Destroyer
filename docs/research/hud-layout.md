@@ -24,3 +24,10 @@ and the 3D icons (Rush's M-COM diamonds), but no minimap, no team bars, no compa
 are on and neither server mod (bfvr-sync, bfvr-camera) touches the HUD. The wrist minimap's grab (`wristtest 2`) came out empty with it. Not
 found yet. The brow no longer reads the HUD at all: it draws its own markers from the client Lua's objectives (`objmarks.h`), since the
 game's 3D icons can't be put in the head's place in together mode (VU hooks their update itself: `markers.cpp`).
+
+## 2026-12-15: the mod's own minimap (#89)
+
+Still empty on 2026-12-14: `wristtest 3`'s grab held only VU's watermark (no squad list either now), though the log counted about 80 HUD draws a
+frame. Neither our client Lua nor the profile names a HUD setting; the cause is not found. The wrist minimap no longer waits on it: `radar.h` draws
+one from the client Lua's objectives and teammates (`GET /mates/`, bfvr-sync 0.2.13); the HUD grab now runs only for `wristtest 3`. VU's
+`Net:GetHTTPAsync` percent-encodes a path's commas (`%2C`): every parser of a Lua line must decode `%XX` first (objmarks and radar do).

@@ -21,6 +21,7 @@
 #include "objmarks.h"
 #include "overlay.h"
 #include "posebridge.h"
+#include "radar.h"
 #include "togetherpolicy.h"
 #include "views.h"
 #include "wristglance.h"
@@ -145,6 +146,64 @@ private:
 };
 MarkerPics g_markers;
 
+// The wrist minimap's picture (radar.h, #89): painted on the CPU at most 10 times a second and copied up.
+class RadarPic {
+public:
+    ~RadarPic() { Release(); }
+    bool Init(ID3D11Device* device) {
+        Release();
+        D3D11_TEXTURE2D_DESC d{};
+        d.Width = d.Height = radar::kSize;
+        d.MipLevels = d.ArraySize = 1;
+        d.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+        d.SampleDesc.Count = 1;
+        d.Usage = D3D11_USAGE_DEFAULT;
+        d.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+        if (FAILED(device->CreateTexture2D(&d, nullptr, &tex_)) || FAILED(device->CreateShaderResourceView(tex_, nullptr, &srv_))) {
+            Release();
+            return false;
+        }
+        paintedAt_ = 0;
+        return true;
+    }
+    void Release() {
+        Drop(srv_);
+        Drop(tex_);
+    }
+    // The picture for this frame, painted again 100 ms after the last; a head looking straight up or down keeps the last heading.
+    ID3D11ShaderResourceView* For(ID3D11DeviceContext* ctx, const views::BuiltCameras& c, ULONGLONG now, int& mates, int& objectives) {
+        if (!srv_)
+            return nullptr;
+        if (paintedAt_ == 0 || now - paintedAt_ >= 100) {
+            radar::Frame f = radar::FrameFrom(c.headEye, c.headRows, c.headRows + 6);
+            if (f.ok)
+                frame_ = f;
+            else
+                frame_.x = c.headEye[0], frame_.z = c.headEye[2];
+            objmarks::Round round;
+            const bool haveRound = posebridge::Objectives(round, 600000);  // (told on a change only; forgotten with the level)
+            radar::Mates team;
+            const bool haveMates = posebridge::Mates(team, 15000);  // (told on a change and every 5 s: older is a client that stopped)
+            radar::Paint(frame_, haveRound ? &round : nullptr, haveMates ? &team : nullptr, rgba_);
+            ctx->UpdateSubresource(tex_, 0, nullptr, rgba_.data(), radar::kSize * 4, 0);
+            paintedAt_ = now;
+            mates_ = haveMates ? team.count : -1;
+            objectives_ = haveRound ? round.count : -1;
+        }
+        mates = mates_, objectives = objectives_;
+        return srv_;
+    }
+
+private:
+    ID3D11Texture2D* tex_ = nullptr;
+    ID3D11ShaderResourceView* srv_ = nullptr;
+    std::vector<unsigned char> rgba_;
+    radar::Frame frame_;
+    ULONGLONG paintedAt_ = 0;
+    int mates_ = -1, objectives_ = -1;
+};
+RadarPic g_radar;
+
 // The bench's objectives with none told ("wristtest 5"): two M-COMs of the other side ahead of the head camera, 80 m ahead and 20 m left,
 // 140 m ahead and 25 m right.
 objmarks::Round MadeUpRound(const views::BuiltCameras& c) {
@@ -215,7 +274,7 @@ void Present(IDXGISwapChain* swap) {
     const bool on = test != 0 || (together && config::Get().togetherWristPanels);
     // The HUD grab only while the panels are on: off, the HUD's draws are drawn once each as before. (The brow's objectives below.)
     if (!on || !swap || !views::Active()) {
-        WantGrab(!on ? 0 : test == 3 ? 2 : 1);
+        WantGrab(!on ? 0 : test == 3 ? 2 : 0);  // (the minimap is the mod's own: the grab only for wristtest 3, #89)
         return;
     }
     const ULONGLONG now = GetTickCount64();
@@ -272,7 +331,9 @@ void Present(IDXGISwapChain* swap) {
     const bool handsTracked[2] = {leftTracked, rightTracked};
     const bool busy[2] = {test == 0 && hands::HoldsSomething(0), test == 0 && hands::HoldsSomething(1)};
     const bool browShown = g_brow.Update(head, grips, handsTracked, busy, seconds);
-    WantGrab(test == 3 ? 2 : 1);
+    // The wrist minimap is the mod's own (radar.h, #89: the game's never reaches the grab on our server); the HUD grab only for "wristtest 3"'s
+    // research (the whole HUD to hudgrab.bmp), so the game's own minimap stays where the game puts it should it ever come back.
+    WantGrab(test == 3 ? 2 : 0);
     const bool mapShown = g_mapGlance.Update(head, left, leftTracked, seconds) && !browShown;
     if (counterShown != g_counterWasShown) {
         g_counterWasShown = counterShown;
@@ -298,7 +359,8 @@ void Present(IDXGISwapChain* swap) {
     const bool counter = counterShown && counts.known && counts.capacity > 0;
     ID3D11ShaderResourceView* map = nullptr;
     int mapW = 0, mapH = 0, mapDraws = 0;
-    const bool mapReady = mapShown && overlay::HudGrab(&map, &mapW, &mapH, &mapDraws) && mapDraws > 0 && mapW > 0;
+    const bool ownMap = test != 3;
+    const bool mapReady = mapShown && (ownMap || (overlay::HudGrab(&map, &mapW, &mapH, &mapDraws) && mapDraws > 0 && mapW > 0));
     if (!counter && !mapReady && !browShown) {
         if (test != 0 && now - g_lastSaid >= 2000) {
             g_lastSaid = now;
@@ -325,9 +387,9 @@ void Present(IDXGISwapChain* swap) {
     if (device && device != g_madeOn && !g_madeFailed) {
         g_madeOn = device;
         g_drawnOnce = false;
-        if (!g_counter.Init(device) || !g_painter.Init(device) || !g_markers.Init(device)) {
+        if (!g_counter.Init(device) || !g_painter.Init(device) || !g_markers.Init(device) || !g_radar.Init(device)) {
             g_madeFailed = true;
-            Log("Wrist: the counter's picture, its painter or the markers' pictures couldn't be made: no panels drawn");
+            Log("Wrist: the counter's picture, its painter, the markers' or the minimap's pictures couldn't be made: no panels drawn");
         }
     }
     // (The view is made and let go within the frame: one held across frames keeps a reference on the back buffer and the game's ResizeBuffers
@@ -372,7 +434,15 @@ void Present(IDXGISwapChain* swap) {
                     drawn[0] ? "drawn" : "not drawn", px[0][0], py[0][0], px[0][2], py[0][2], drawn[1] ? "drawn" : "not drawn", px[1][0], py[1][0],
                     px[1][2], py[1][2], bd.Width, bd.Height);
         }
-        if (mapReady) {
+        int radarMates = -1, radarObjectives = -1;
+        if (mapReady && ownMap) {
+            Drop(map);
+            map = g_radar.For(e.ctx, cams, now, radarMates, radarObjectives);
+            if (map)
+                map->AddRef();  // (dropped at the end with the grab's)
+            mapW = mapH = radar::kSize;
+        }
+        if (mapReady && map) {
             wristpanel::Place place;
             if (test == 3)
                 place.width = 0.24f;  // (research: the whole HUD, big enough to read its layout in a shot)
@@ -386,12 +456,18 @@ void Present(IDXGISwapChain* swap) {
                 ID3D11Texture2D* tex = nullptr;
                 if (res)
                     res->QueryInterface(IID_PPV_ARGS(&tex));
-                Log("Wrist: the HUD grab (%dx%d) %s", mapW, mapH,
-                    tex && depth3d::SaveNow(device, tex, L"hudgrab.bmp") ? "written to hudgrab.bmp" : "could not be written");
+                const wchar_t* file = ownMap ? L"minimap.bmp" : L"hudgrab.bmp";
+                Log("Wrist: the %s (%dx%d) %s", ownMap ? "minimap's picture" : "HUD grab", mapW, mapH,
+                    tex && depth3d::SaveNow(device, tex, file) ? (ownMap ? "written to minimap.bmp" : "written to hudgrab.bmp") : "could not be written");
                 Drop(tex);
                 Drop(res);
             }
-            if (say)
+            if (say && ownMap)
+                Log("Wrist: the minimap (the mod's own, %d teammates, %d objectives) drawn: left eye %s (%.0f,%.0f)-(%.0f,%.0f), right eye %s "
+                    "(%.0f,%.0f)-(%.0f,%.0f)",
+                    radarMates, radarObjectives, drawn[0] ? "drawn" : "not drawn", px[0][0], py[0][0], px[0][2], py[0][2], drawn[1] ? "drawn" : "not drawn",
+                    px[1][0], py[1][0], px[1][2], py[1][2]);
+            else if (say)
                 Log("Wrist: the %s (%dx%d, %d HUD draws) drawn: left eye %s (%.0f,%.0f)-(%.0f,%.0f), right eye %s (%.0f,%.0f)-(%.0f,%.0f)",
                     test == 3 ? "whole HUD" : "minimap", mapW, mapH, mapDraws, drawn[0] ? "drawn" : "not drawn", px[0][0], py[0][0], px[0][2], py[0][2],
                     drawn[1] ? "drawn" : "not drawn", px[1][0], py[1][0], px[1][2], py[1][2]);

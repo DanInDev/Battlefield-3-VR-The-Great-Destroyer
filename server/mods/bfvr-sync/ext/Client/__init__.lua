@@ -919,13 +919,14 @@ end)
 -- The round's objectives for the VR mod's scout's look (objectives.lua): every 2 s, told on a change.
 Events:Subscribe('Engine:Update', function(deltaTime)
 	pcall(Objectives.Update, deltaTime, config.url)
+	pcall(Objectives.Mates, deltaTime, config.url) -- (the wrist minimap's teammates: every 0.5 s, on a change)
 end)
 Events:Subscribe('Level:Destroy', function()
 	Objectives.Forget()
 end)
 
 -- The server mod's version for the VR mod (docs/MULTIPLAYER.md: the same build on every side): told every 30 s, the DLL logs a change.
-local MOD_VERSION = '0.2.11' -- in step with mod.json and the server part's
+local MOD_VERSION = '0.2.13' -- in step with mod.json and the server part's
 local versionDue = 0
 
 -- The server's recoil multiplier (bfvr.sync recoil, the host's launcher): told to the VR mod with the version, and at once when it changes.
