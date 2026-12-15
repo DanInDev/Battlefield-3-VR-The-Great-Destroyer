@@ -1072,6 +1072,8 @@ void Sweep(unsigned long long now, const uint32_t* hosted, int n) {
         bool host = false;
         for (int i = 0; i < n; ++i)
             host = host || hosted[i] == (*it)->kind;
+        if (host)
+            (*it)->usedAt = std::max((*it)->usedAt, now);  // (a kind the hands still name stays Ready however long since it was drawn: a death's wait, #55)
         if (!host && Age(now, std::max((*it)->keptAt, (*it)->usedAt)) > hostrules::kIdleMs) {
             (*it)->Release();
             it = g_kinds.erase(it);

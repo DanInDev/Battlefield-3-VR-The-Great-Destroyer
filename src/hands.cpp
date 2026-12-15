@@ -2580,6 +2580,7 @@ void GameReloadCase(const skin::HandTargets& t, const float* headPose, float dt,
 // The primary on the sling (#55): its kind once the mod's hands held it this life (its body's index count), 0 none (SlingStep, below Update's helpers).
 // The sidearm at the hip alike (#95): g_hangKind[skin::kHangSling] is the sling's, [skin::kHangHip] the hip's.
 uint32_t g_hangKind[skin::kHangs] = {};
+uint32_t g_hangKnownKind[skin::kHangs] = {};  // (each place's kind remembered through a death: g_hangKnown's, for Sweep)
 // #67: a squeeze at the sling asks for the primary back into that hand (togetherdraw, any thread; -1 none). The held gun's last pose in the view's space
 // and when (HandTargets), so a let-go flies from there to the sling (SlingStep).
 std::atomic<int> g_slingDrawAsk{-1};
@@ -2656,7 +2657,7 @@ void HostAfterStep(const loose::Result& r, const loose::Frame& f) {
         }
     }
     skin::HostedPose poses[hostrules::kMostHosted];
-    uint32_t kinds[hostrules::kMostHosted + skin::kHangs] = {};  // (and the slung primary's and the sidearm's at the hip: Sweep never lets them go, #55, #95)
+    uint32_t kinds[hostrules::kMostHosted + 2 * skin::kHangs] = {};  // (and the slung primary's and the sidearm's at the hip: Sweep never lets them go, #55, #95)
     int n = 0;
     for (int i = 0; i < g_hostList.n; ++i) {
         const hostrules::Hosted& h = g_hostList.h[i];
@@ -2674,6 +2675,9 @@ void HostAfterStep(const loose::Result& r, const loose::Frame& f) {
         return;
     s_said = now;
     for (const uint32_t kind : g_hangKind)
+        if (kind)
+            kinds[n++] = kind;
+    for (const uint32_t kind : g_hangKnownKind)  // (what a place carried before a death: kept for the next life, never swept)
         if (kind)
             kinds[n++] = kind;
     gunhost::Sweep(now, kinds, n);
@@ -7929,6 +7933,14 @@ struct SlingState {
     ULONGLONG candidateSince = 0;
 };
 SlingState g_hang[skin::kHangs];
+// What each place last carried, kept through a death and a respawn (the owner, 2026-12-16: "make the objects like grenade and knife persistent"): its
+// kind, blueprint and hang state. A new life with the same thing in that slot of the kit hangs it at once from the draws kept before, no draw needed;
+// Sweep keeps these kinds (gunhost's copies are the mod's own buffers, the game's states held by reference: safe after the game's own let go).
+struct HangKnown {
+    uint32_t kind = 0;
+    SlingState st;
+};
+HangKnown g_hangKnown[skin::kHangs];
 
 struct HangPlace {
     int slot;              // the kit's slot that hangs there (-1: an item's, found by its blueprint name: itemrows.h)
@@ -7950,8 +7962,14 @@ static_assert(itemrows::kKnifePlace == skin::kHangKnife && itemrows::kGrenadePla
               "itemrows' places are skin.h's");
 
 void HangForget(int i, const char* why) {
-    if (g_hangKind[i])
-        Log("%s %s forgotten (%s)", kHangPlaces[i].tag, kHangPlaces[i].what, why);
+    if (g_hangKind[i]) {
+        g_hangKnown[i] = HangKnown{g_hangKind[i], g_hang[i]};
+        g_hangKnownKind[i] = g_hangKind[i];
+        g_hangKnown[i].st.hung = false;
+        g_hangKnown[i].st.flightAt = 0;
+        g_hangKnown[i].st.candidate = 0;
+        Log("%s %s forgotten (%s); remembered for a new life with it in the kit", kHangPlaces[i].tag, kHangPlaces[i].what, why);
+    }
     g_hangKind[i] = 0;
     g_hang[i] = SlingState{};
     skin::SetHang(i, 0, 0, nullptr);
@@ -7971,6 +7989,14 @@ void HangStep(int i, const XrPosef& head, const float* fromHead, const skin::Hel
     }
     if (kind && std::strcmp(st.name, slots.name[slot]) != 0)
         HangForget(i, "another weapon in its slot of the kit");
+    // A new life (or a kit back) with what this place carried before: hung at once from its kept draws, never waiting for a draw in the hands.
+    const HangKnown& known = g_hangKnown[i];
+    if (!kind && known.kind && slots.name[slot][0] && std::strcmp(known.st.name, slots.name[slot]) == 0 && gunhost::Ready(known.kind, GetTickCount64())) {
+        kind = known.kind;
+        st = known.st;
+        Log("%s %s (%s, its body %u indices) taken back from before: hung from the draws kept then, no draw needed", place.tag, place.what, slots.name[slot],
+            kind);
+    }
     // Its kind taken only once it has held still in the hands for kHangSettleMs (BF4-VR's sling_primary settle_seconds): at a switch the hands still
     // report the gun before for a few frames (the bench, 2026-12-14: the M1911 kept as the M16A4's body, 17013 indices, the frame its slot came), and
     // never a kind another place has (one gun can't hang at two).
@@ -7988,6 +8014,8 @@ void HangStep(int i, const XrPosef& head, const float* fromHead, const skin::Hel
     inHand = inHand && nowSettle - st.candidateSince >= kHangSettleMs;
     if (inHand && handKind != kind) {
         kind = handKind;
+        g_hangKnown[i] = HangKnown{};  // (one kind per place kept at most: the one in use now; gunhost keeps kMostKinds, one per place)
+        g_hangKnownKind[i] = 0;
         if (item)
             std::memset(st.palm, 0, sizeof(st.palm));
         else
@@ -8000,7 +8028,9 @@ void HangStep(int i, const XrPosef& head, const float* fromHead, const skin::Hel
     const float len = std::sqrt(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w);
     // (Hung while another slot is out, or while it is the game's weapon itself but let go of: put away there, #67, #95.)
     const bool letGo = !item && slots.current == slot && g_stowedNow.load(std::memory_order_relaxed);
-    bool hang = kind && (slots.current != slot || letGo) && std::isfinite(len) && len > 0.5f && gunhost::Ready(kind, GetTickCount64());
+    // (The M67 with none left, as the server tells the count: off the chest, as a real vest's last grenade gone; kept for when more come.)
+    const bool spent = i == itemrows::kGrenadePlace && posebridge::ServerGrenades() == 0;
+    bool hang = kind && !spent && (slots.current != slot || letGo) && std::isfinite(len) && len > 0.5f && gunhost::Ready(kind, GetTickCount64());
     float pose[12];
     if (hang) {
         const bodyzones::Q4 unit{q.x / len, q.y / len, q.z / len, q.w / len};
