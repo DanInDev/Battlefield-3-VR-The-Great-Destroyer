@@ -252,8 +252,8 @@ local function recoilText()
 end
 
 -- Bench aids for the game's kill and points messages (issue #68): the last kills, newest first, and the soldier 'bfvr.sync bring' moved in
--- front of the bench's human, whom that human's first hit kills (the squad's bots shot it first while the bench's clicks came a second
--- apart, 2026-12-15: none of the kills was the human's).
+-- front of the bench's human. (Counting any hit on it as the human's, a Soldier:Damage hook, gave no kill of theirs on 2026-12-15 and
+-- was taken out: docs/research/hud-layout.md.)
 local bench = { kills = {}, brought = nil, bringer = nil, hold = 0, at = nil }
 -- (and held there 6 s, put back each tick: a peaceful bot walked off within the second the bench's next click took, 2026-12-15)
 Events:Subscribe('Engine:Update', function(deltaTime)
@@ -261,6 +261,10 @@ Events:Subscribe('Engine:Update', function(deltaTime)
 		return
 	end
 	bench.hold = bench.hold - deltaTime
+	if bench.hold <= 0 then
+		bench.brought = nil
+		return
+	end
 	local p = PlayerManager:GetPlayerByName(bench.brought)
 	if p ~= nil and p.soldier ~= nil and p.soldier.isAlive then
 		p.soldier:SetTransform(bench.at)
@@ -277,25 +281,6 @@ Events:Subscribe('Player:Killed', function(player, inflictor, position, weapon, 
 		bench.brought = nil
 	end
 end)
--- (Any hit on it counts as the human's: the bench's clicks don't land, its camera's turn not the soldier's aim, but the squad's bots shoot it.)
-Hooks:Install('Soldier:Damage', 1, function(hook, soldier, info, giverInfo)
-	if bench.brought == nil or soldier.player == nil or soldier.player.name ~= bench.brought then
-		return
-	end
-	local human = PlayerManager:GetPlayerByName(bench.bringer)
-	if human == nil then
-		return
-	end
-	local giver = DamageGiverInfo()
-	giver.giver = human
-	if giverInfo ~= nil then
-		giver.weaponUnlock = giverInfo.weaponUnlock
-		giver.weaponFiring = giverInfo.weaponFiring
-	end
-	info.damage = 1000
-	hook:Pass(soldier, info, giver)
-end)
-
 -- The game's points and kill messages in a VR player's eyes (the owner, 2026-12-15, issue #68: "or at least the option server wide to turn
 -- it on"): the host decides; on unless 'bfvr.sync points off'. The client Lua tells its bridge (/hud/points/1 or 0); the VR mod leaves that
 -- part of the game's HUD out of the eyes while it's off.

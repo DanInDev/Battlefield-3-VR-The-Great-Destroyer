@@ -206,7 +206,7 @@ RCON commands of the server mod (`server\vu-server.ps1 rcon bfvr.sync ...`):
 | --- | --- |
 | `stand on 2.5 0.7` / `stand off` | VR_Stand: a still soldier made by the server, 2.5 m in front of the first player and 0.7 m to their left |
 | `points on\|off` (default on) | the game's points and kill messages in the VR players' eyes: off, every VR client leaves the middle below the crosshair out of its HUD (#68; that rectangle not measured yet, `src/hudsafe.h` kPoints). No word: what it is |
-| `bring [metres, 4]` / `kills` | bench aids for #68: the nearest living enemy moved in front of the first human and held there 6 s, any hit on it counted as theirs; the server's last six kills (killer, victim, weapon). Neither got the human a kill on 2026-12-15 (below) |
+| `bring [metres, 4]` / `kills` | bench aids for #68: the nearest living enemy moved in front of the first human and held there 6 s; the server's last six kills (killer, victim, weapon). Neither got the human a kill on 2026-12-15 (below) |
 | `mirror <player name>` / `mirror off` | that player's poses also shown on VR_Stand: check your own head, hands and gun in the headset |
 | `fake sweep\|reach\|up\|side\|look\|down\|leanleft\|leanright\|twist\|cant\|off` | every client makes up its own pose instead of the VR mod's (`twist`: the left hand turned 90 degrees, `cant`: the gun 30, issue #18; the fingers, issue #21: `fist` and `open` the free left hand, `ready` and `trigger` the gun held with the finger off or pulled, `flex` opening and closing) |
 | `set wrists on\|off` | the wrists' turns sent to the others (default on) |

@@ -82,7 +82,7 @@ For every together player, not only those with the wrist panels: `auto` changes 
     magazine went 31 to 10) but never hit it: without a headset session the camera's turn is not the soldier's aim, and the bot showed off
     centre or not at all. The squad's bots killed it instead.
   - Holding it there each tick (6 s) and counting any hit on it as the human's (`Soldier:Damage` hook, a `DamageGiverInfo` with the human as
-    giver, damage 1000): it died as "nobody killed ... (Death)", the human's score 0 (`admin.listPlayers`). Not followed further.
+    giver, damage 1000): it died as "nobody killed ... (Death)", the human's score 0 (`admin.listPlayers`). The hook was taken out again (it could have handed a real player kills after a `bring`).
   - Next to try: the headset's first kill (row 70), or the bench with `benchhands 1` and `standin 1`, so the gun the stand-in hand holds is
     what aims, the bot brought along that gun's line.
 - The server switch (`bfvr.sync points on|off`, bfvr-sync 0.2.14) reaches the DLL (`/hud/points/<1|0>`). Off, it leaves `hudsafe::kPoints`
