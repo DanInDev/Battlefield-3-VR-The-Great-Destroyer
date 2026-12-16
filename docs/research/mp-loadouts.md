@@ -301,6 +301,20 @@ Those are `itemrows::kPaddles`: the VR glove carries its paddle by the same plac
 palette on its own (`hostrules::PlacePart`). The same two lines measure any other gadget: `learnguns 1` for its bones, `itemgrip <its draw>` for
 the hold (the palm bones are the gloves' own draw's, 13755 from 15051).
 
+**The other gadgets measured the same way (bench 2026-12-16, each by `bfvr.sync give`; no rows yet, #97).** "From the palm" is the gadget's nearest
+bone's origin, not its surface; one reading each, 7 s after the give.
+
+| Gadget (unlock, slot) | Draw | Bones | From the palm, left / right | Reading |
+| --- | --- | --- | --- | --- |
+| Medic bag (`Medicbag/U_Medkit`, 4) | 10155/0 | one, rigid | 0.243 / 0.262 m | a hand at each side of the 0.59 m bag |
+| Ammo box (`Ammobag/U_Ammobag`, 4) | 10185/0, 4458/10185, 3777/14643 | one, rigid | 0.243 / 0.238 m | a hand at each side; three colour draws to keep, not one |
+| Repair tool (`Repairtool/U_Repairtool`, 5) | 3636/0 | one, rigid | 0.378 / 0.072 m | in the right hand alone, 0.40 m long along its y |
+| Radio beacon (`RadioBeacon/U_RadioBeacon`, 5) | 10914/0 | frame bone 4 (3999 of 4184), the aerial 1, 2, 3, 5 | 0.133 / 0.166 m | both hands on one body |
+| T-UGS (`T-UGS/U_UGS`, 2) | 9126/0 | frame bone 0 (1651 of 3512), legs 1 to 6 | 0.064 / 0.160 m (bone 4) | the left hand on the body |
+| C4 (`C4/U_C4`, 5) | 8070/7239 (frame bone 7) and 7239/0 | 8 in the first | not known: 7239/0 read 0.606 / 0.724 m, held by neither | measure again: `itemgrip` reads only draws from 0, so 8070/7239's hold isn't read |
+
+On the right palm bone, the repair tool: `{0.4107f, 0.4246f, 0.8069f, -0.5191f, 0.7245f, 0.3854f, -0.5715f, 1.0608f, -0.5536f, 0.8193f, -0.1493f, 0.1702f}`.
+
 ## The loadout as VU shows it (bfvr.sync mirror probe, bench 2026-12-16)
 
 - `player.weapons[slot+1]`: each slot's weapon unlock (`Weapons/M16A4/U_M16A4`, `Weapons/M1911/U_M1911_Lit`, `Weapons/Gadgets/Medicbag/U_Medkit`, `Weapons/Gadgets/Defibrillator/U_Defib`, `Weapons/M67/U_M67`, `Weapons/XP2_Knife_RazorBlade/U_Knife_Razor`): the knife's and gadgets' unlocks are not `U_` + the weapon's name.
