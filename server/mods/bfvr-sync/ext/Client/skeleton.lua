@@ -1179,7 +1179,7 @@ function S.apply(soldier, pose, parts)
 	-- Off: the gun's forward turned to the aim alone (aimFix), the animation's roll kept, the right wrist's cant on top.
 	local held = parts.held ~= false and parts.aim ~= false and not away
 	local what = math.floor((pose.flags or 0) / 256) % 2 == 1 and 'knife' or (math.floor((pose.flags or 0) / 512) % 2 == 1 and 'grenade' or 'gun')
-	local aimR = held and aimWorld(f, pose.aim or 0, cantOf(pose)) or nil
+	local aimR = held and aimWorld(f, pose.aim or 0, parts.wrists ~= false and cantOf(pose) or 0) or nil -- ('set wrists off': no roll, as before)
 	local fix
 	if held and not inLeft then
 		fix = heldFix(m, aimR, S.heldBase[what])
