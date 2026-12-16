@@ -67,6 +67,8 @@ any further without it: keep going on everything else, and collect the requests 
 - **`main`** mirrors the original's `main` and moves only by `git merge --ff-only upstream/main`
   (`tools/agent/pre-command.ps1` refuses anything else). The original's new work reaches us by merging `main` into
   `vu/main` on a branch `sync/upstream-<date>`, gate green there, then into `vu/main` (as "Merge main (a17eb6f ...)" did).
+  `docs/UPSTREAM-SYNC.md` says which side each mode follows (the campaign the original's, together mode the fork's) and what to
+  check in the next one.
   Check `git fetch upstream` at a session's start and say what is new.
 - **Releases** (a together package, #6) and anything sent to the original repository need the owner's go.
 

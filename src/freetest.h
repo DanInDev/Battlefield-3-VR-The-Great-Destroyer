@@ -73,11 +73,17 @@
 //          right's front alone), works the lever the same, takes its grip back, fires with the right on the front, the right lets go of the front, the
 //          left lets go (it falls), the right picks it up. (weapon.txt "heldtest 0" first: the left has no step at times, and a heldtest's scripted
 //          left would start there.)
-// Round 15: a sidearm cupped by the left (#90; weapon.txt "standin 1" and "benchhands 1", the pistol drawn: key 2). The right holds it at the stand-in's
-// grip all along; the left goes to where the game's own left hand rests on it (kGuard: on a pistol, round the grip) open, squeezes there (a held gun's
-// front grip, LauncherSupport: "Hands: the left hand took hold of the launcher's front grip", never the seated magazine: handmag's OnMagazine), and
-// opens again ("... let go of the launcher's front grip").
-//   test 15 (8 s) 0.5-1.0 the left at the pistol open; 1.0-5.0 squeezed: held; 5.0-5.5 open: let go; then the left as the stand-in has it
+// Round 15: the Javelin's two handgrips side by side (javelinbyhand 1, Guillotine's plaza: grasp.h's Frame::handgrips; docs/research/javelin.md
+// 8.8): either grip alone a full hold. kGuard is each hand's own grip then (the profile's support for that side: the game's own palm on that grip).
+//   test 15 (20 s) the left takes its own grip; the right lets go (handed over: the left holds it alone, its trigger fires it) and the left
+//          fires; the left lets go (the right on no grip: it falls); the left picks it up (its own grip) and holds it alone; the right takes its
+//          own grip; the left lets go (handed over to the right), and the right fires. Put away and drawn by either hand (behind the neck, the
+//          870 at the left shoulder) are holstertest's KG7k, and the film's by the stand-in's hand (8.8).
+// Round 16 (this fork's; 15 until upstream's Javelin took that number, 2026-12-16): a sidearm cupped by the left (#90; weapon.txt "standin 1" and
+// "benchhands 1", the pistol drawn: key 2). The right holds it at the stand-in's grip all along; the left goes to where the game's own left hand rests
+// on it (kGuard: on a pistol, round the grip) open, squeezes there (a held gun's front grip, LauncherSupport: "Hands: the left hand took hold of the
+// launcher's front grip", never the seated magazine: handmag's OnMagazine), and opens again ("... let go of the launcher's front grip").
+//   test 16 (8 s) 0.5-1.0 the left at the pistol open; 1.0-5.0 squeezed: held; 5.0-5.5 open: let go; then the left as the stand-in has it
 // The times things are expected (grasptest checks them within 2 frames at 72 Hz; the let-gos 3 frames
 // after the grip opens):
 //   1: 1.04 released by the right; 5.0 picked up by the left; 5.12 arrived; 9.04 the left lets go, held by
@@ -151,6 +157,9 @@
 //      falls); 10.5 picked up by the left, 10.62 arrived; 11.5 the right takes the front; 12.04 the left lets go, held by the right's front alone;
 //      13.2-16.5 the left's lever as the right's; 17.5 the left takes its pistol grip back, 17.62 arrived; 19.0 the left fires (two hands); 19.5
 //      the right lets go of the front; 20.04 the left lets go (it falls); 21.0 picked up by the right, 21.12 arrived.
+//   15: 1.0 the left on its own grip; 3.04 the right lets go, handed over to the left (its trigger fires it from then: 5.0); 7.04 the left lets go
+//      (it falls); 10.0 picked up by the left, 10.12 arrived; 13.4 the right on its own grip; 15.04 the left lets go, handed over to the right
+//      (its trigger fires it from then: 18.0).
 
 #include <cmath>
 #include <cstdint>
@@ -219,7 +228,7 @@ struct Step {
                                       // guess (Seen::kGuessed, that place the guess)
 };
 
-constexpr float kRound[16] = {0.0f, 26.0f, 50.0f, 12.0f, 22.0f, 32.0f, 20.0f, 26.0f, 16.0f, 14.0f, 60.0f, 35.0f, 18.0f, 44.0f, 24.0f, 8.0f};  // each test's round (seconds); 0: no such test
+constexpr float kRound[17] = {0.0f, 26.0f, 50.0f, 12.0f, 22.0f, 32.0f, 20.0f, 26.0f, 16.0f, 14.0f, 60.0f, 35.0f, 18.0f, 44.0f, 24.0f, 20.0f, 8.0f};  // each test's round (seconds); 0: no such test
 // The launcher's round slid this far back along its barrel has its nose out (m320.cpp's kClear; grasptest checks they agree).
 constexpr float kRoundClear = 0.134f;
 
@@ -1285,6 +1294,32 @@ inline void At(int test, float t, Step out[2]) {
         } else if (in(20.0f, 20.5f))
             set(l, Where::kGrip, 0.0f);  // lets go: it falls
     } else if (test == 15) {
+        if (in(0.0f, 3.0f))
+            set(r, Where::kStandIn, 1.0f);  // holds it by its own grip
+        else if (in(3.0f, 13.0f))
+            set(r, Where::kStandIn, 0.0f);  // lets go: handed over to the left on its grip; later, it lies
+        else if (in(13.0f, 13.4f))
+            set(r, Where::kGuard, 0.0f);
+        else if (in(13.4f, 20.0f)) {
+            set(r, Where::kGuard, 1.0f);  // on its own grip of the Javelin in the left hand; holds it alone from 15.04
+            if (in(17.5f, 18.5f))
+                r.trigger = 1.0f - 2.0f * std::fabs(t - 18.0f);  // the right fires it alone
+        }
+        if (in(0.5f, 1.0f))
+            set(l, Where::kGuard, 0.0f);
+        else if (in(1.0f, 7.0f)) {
+            set(l, Where::kGuard, 1.0f);  // on its own grip; holds it alone from 3.04
+            if (in(4.5f, 5.5f))
+                l.trigger = 1.0f - 2.0f * std::fabs(t - 5.0f);  // the left fires it alone
+        } else if (in(7.0f, 9.0f))
+            set(l, Where::kGuard, 0.0f);  // lets go: the right on no grip, it falls
+        else if (in(10.0f, 10.2f))
+            set(l, Where::kMirror, 1.0f, true);  // picks it up by its own grip
+        else if (in(10.2f, 15.0f))
+            set(l, Where::kMirror, 1.0f);
+        else if (in(15.0f, 17.0f))
+            set(l, Where::kMirror, 0.0f);  // lets go: handed over to the right on its grip
+    } else if (test == 16) {
         // A sidearm cupped by the left (#90): the right holds it all along.
         set(r, Where::kStandIn, 1.0f);
         if (in(0.5f, 1.0f))

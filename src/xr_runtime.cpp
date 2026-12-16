@@ -19,13 +19,16 @@
 #include <cctype>
 #include <cmath>
 #include <condition_variable>
+#include <cstdio>
 #include <cstring>
+#include <functional>
 #include <mutex>
 #include <string>
 #include <thread>
 #include <vector>
 
 #include "aim.h"
+#include "aimrules.h"
 #include "ammo.h"
 #include "footsteps.h"
 #include "remotepose.h"
@@ -37,11 +40,13 @@
 #include "edgefill.h"
 #include "effects.h"
 #include "finder.h"
+#include "filmwatch.h"
 #include "fov.h"
 #include "bodies.h"
 #include "god.h"
 #include "gputime.h"
 #include "gunmechrun.h"
+#include "grenades.h"
 #include "hands.h"
 #include "headmove.h"
 #include "headtest.h"
@@ -65,10 +70,13 @@
 #include "streamview.h"
 #include "scopeview.h"
 #include "theaterplace.h"
+#include "vanknockrun.h"
 #include "views.h"
 #include "wristdraw.h"
+#include "walkturn.h"
 #include "window.h"
 #include "xr_runtime.h"
+#include "xrcheck.h"
 #include "xrpick.h"
 #include "xrprofiles.h"
 #include "spacechange.h"
@@ -238,6 +246,7 @@ bool g_unturnedLogged = false;
 // the look angles alone and the free hands off, as the unturned picture alone did.
 bool g_scriptedLogged = false;
 bool g_cutscene = false;
+bool g_sceneRaw = false;  // this picture's own evidence of a scene (no head's turn, or a scripted view), before the flag's 3-picture run
 // The scenes (sceneview.h): a scripted scene's forward shown where the head faced as it began, its number in every view turn (the view builder
 // takes the straight ahead at a scene's first scripted camera); a new one after a second of play, and at every recenter.
 sceneview::Scenes g_scenes;
@@ -249,8 +258,212 @@ bool Check(XrResult result, const char* what) {
     char name[XR_MAX_RESULT_STRING_SIZE] = "?";
     if (g_instance)
         xrResultToString(g_instance, result, name);
+    else if (const char* known = xrcheck::ResultName(static_cast<int>(result)))  // (no instance to ask: xrCreateInstance's own failure said "?")
+        strcpy_s(name, known);
     Log("%s failed: %s (%d)", what, name, static_cast<int>(result));
     return false;
+}
+
+// The OpenXR runtime and the API layers the loader will take, checked before it takes them and again after it failed (xrcheck.h): what's
+// wrong said in the launch report and the log in plain words, with the one thing to do (a player's report, 2026-12-03: "xrCreateInstance
+// failed: ? (-32)" every 5 s, nothing more; the owner: "Make the mod check itself"). The loader's own lines about them go into the log too.
+struct RuntimeCheck {
+    bool done = false;              // the check before the loader's first start
+    std::wstring manifest;          // the runtime's manifest the loader takes
+    xrcheck::Runtime kind = xrcheck::Runtime::kOther;
+    bool runtimeTested = false;     // its library test-loaded
+    bool layersTested = false;      // the layers' libraries test-loaded
+    std::string problem;            // what stops the runtime, for the launch report's step 3 (empty: nothing found)
+    bool notReady = false;          // the last start's -51 was the runtime's own answer (loaded, not ready yet), not the loader's
+    size_t loaderTold = 0;          // the loader's last story in the log (a hash): the same isn't told again every 5 s
+    std::vector<xrcheck::Layer> layers;
+} g_xrCheck;
+
+std::wstring SteamVr32Manifest();
+
+// A runtime's finding that stops it: a LAUNCH PROBLEM line, and step 3's reason.
+void TellRuntimeProblem(const xrcheck::Finding& f) {
+    launchreport::Warn("%s (%s) can't work in this game: %s. What to do: %s", xrcheck::RuntimeName(g_xrCheck.kind), f.name.c_str(), f.what.c_str(),
+                       f.todo.c_str());
+    g_xrCheck.problem = std::string(xrcheck::RuntimeName(g_xrCheck.kind)) + " can't work: " + f.what;
+}
+
+// VDXR asked for (Start BF3 VR (VDXR).bat) can't load on this PC, by a reason the check found or the loader's own (-51: it couldn't load it at
+// all): SteamVR's own 32-bit runtime is tried instead, once (found as PreferSteamVr finds it: the registry, openvrpaths.vrpath, Steam's folder),
+// never back to VDXR. If that one works, the game plays on SteamVR. Nothing of the SteamVR way changes (this is the VDXR start's alone).
+bool g_vdxrFellBack = false;
+void FallBackFromVdxr(const std::string& why) {
+    if (g_vdxrFellBack || g_xrCheck.kind != xrcheck::Runtime::kVdxr || !launchreport::IsVdxr())
+        return;
+    g_vdxrFellBack = true;
+    const std::wstring steamVr = SteamVr32Manifest();
+    if (steamVr.empty()) {
+        launchreport::Warn("VDXR can't work on this PC (%s), and SteamVR's 32-bit runtime isn't on this PC to try instead. What to do: fix VDXR as "
+                           "said above, or install SteamVR from Steam (free), start it once, and start the game with Start BF3 VR.bat",
+                           why.c_str());
+        return;
+    }
+    const xrcheck::Finding s = xrcheck::CheckRuntime(steamVr, false);
+    if (!s.ok) {
+        launchreport::Warn("VDXR can't work on this PC (%s), and SteamVR's runtime can't either: %s. What to do: %s", why.c_str(), s.what.c_str(),
+                           s.todo.c_str());
+        return;
+    }
+    if (xrcheck::Elevated()) {
+        launchreport::Warn("VDXR can't work on this PC (%s), and SteamVR's runtime can't be put in its place: the game runs as administrator, so "
+                           "the OpenXR loader takes the PC's own runtime. What to do: start Steam, the EA app and the game normally, not as "
+                           "administrator",
+                           why.c_str());
+        return;
+    }
+    SetEnvironmentVariableW(L"XR_RUNTIME_JSON", steamVr.c_str());
+    launchreport::Vdxr(false);
+    g_xrCheck.manifest = steamVr;
+    g_xrCheck.kind = xrcheck::Runtime::kSteamVr;
+    g_xrCheck.runtimeTested = false;
+    g_xrCheck.problem.clear();
+    launchreport::Warn("VDXR can't work on this PC (%s), so the game tries SteamVR's own OpenXR runtime instead, once (%ls). Virtual Desktop "
+                       "plays SteamVR games too: on the headset, connect Virtual Desktop to this PC, and if SteamVR doesn't start by itself, "
+                       "start it from Virtual Desktop's menu. To play on VDXR another time, fix it as said above",
+                       why.c_str(), steamVr.c_str());
+}
+
+// The layer turned off in this game alone (its own disable_environment set for the game: xrcheck::TurnOff), marked so in the list.
+bool TurnLayerOff(const xrcheck::Layer& layer) {
+    if (!xrcheck::TurnOff(layer))
+        return false;
+    for (xrcheck::Layer& l : g_xrCheck.layers)
+        if (l.manifest == layer.manifest) {
+            l.loads = false;
+            l.skipped = "turned off in this game by the mod (" + l.m.disableEnv + " set): it can't load into a 32-bit game";
+        }
+    return true;
+}
+
+// An API layer's finding that stops every start (the loader's -32), and the layer turned off in this game alone: the loader passes it over
+// then, as it does any layer turned off by its own switch, so the runtime can start. A layer that can't load does nothing in this game but
+// stop it: nothing that works is lost.
+void TellLayerProblem(const xrcheck::Layer& layer, const xrcheck::Finding& f) {
+    const bool off = TurnLayerOff(layer);
+    launchreport::Warn("another program's OpenXR add-on (the API layer %s, registered for every 32-bit OpenXR program%s: %ls) can't load into this "
+                       "32-bit game: %s. While it's on, no OpenXR runtime can start in this game (the loader's error -32). %s%s",
+                       f.name.c_str(), layer.user ? " of this Windows user" : "", layer.manifest.c_str(), f.what.c_str(),
+                       off ? "The mod turns it off in this game alone (its own switch, set for the game; nothing on the PC is changed), so the "
+                             "runtime can start. To be rid of it for good: "
+                           : "What to do: ",
+                       f.todo.c_str());
+}
+
+// The check before the loader's first start: the manifest it will take for the runtime (its file, its library there and 32-bit; a test
+// load of the library for any runtime but SteamVR's: the owner's way through SteamVR stays exactly as it was, its library test-loaded only
+// after the loader's own load of it failed), and the implicit API layers it will load into the game.
+void CheckBeforeLoader() {
+    if (g_xrCheck.done)
+        return;
+    g_xrCheck.done = true;
+    const xrcheck::Target t = xrcheck::LoaderTarget();
+    g_xrCheck.manifest = t.manifest;
+    g_xrCheck.kind = xrcheck::RuntimeOf(t.manifest);
+    if (t.envIgnored)
+        launchreport::Warn("the game runs as administrator, so the OpenXR loader ignores the runtime the mod points it at (%ls) and takes this PC's "
+                           "own 32-bit one (%ls). What to do: start Steam, the EA app and the game normally, not as administrator (nothing in "
+                           "their Properties, Compatibility set to run as administrator)",
+                           t.env.c_str(), t.manifest.empty() ? L"none" : t.manifest.c_str());
+    const bool test = !t.manifest.empty() && g_xrCheck.kind != xrcheck::Runtime::kSteamVr;
+    const xrcheck::Finding f = xrcheck::CheckRuntime(t.manifest, test);
+    g_xrCheck.runtimeTested = test;
+    if (f.ok) {
+        Log("OpenXR check: %s (%ls, %s): %s", xrcheck::RuntimeName(g_xrCheck.kind), t.manifest.c_str(), t.from, f.what.c_str());
+    } else {
+        TellRuntimeProblem(f);
+        FallBackFromVdxr(f.what);
+    }
+    g_xrCheck.layers = xrcheck::ImplicitLayers();
+    if (g_xrCheck.layers.empty())
+        Log("OpenXR check: no OpenXR API layer (another program's add-on to every OpenXR program) is registered for 32-bit programs on this PC");
+    const std::vector<xrcheck::Layer> layers = g_xrCheck.layers;
+    for (const xrcheck::Layer& l : layers) {
+        if (!l.loads) {
+            Log("OpenXR check: the API layer %s (%ls): %s", l.m.name.empty() ? "?" : l.m.name.c_str(), l.manifest.c_str(), l.skipped.c_str());
+            continue;
+        }
+        const xrcheck::Finding lf = xrcheck::CheckLayer(l, false);
+        if (lf.ok)
+            Log("OpenXR check: the API layer %s (%ls) loads into every 32-bit OpenXR program, this game too: %s", lf.name.c_str(), l.manifest.c_str(),
+                lf.what.c_str());
+        else
+            TellLayerProblem(l, lf);
+    }
+}
+
+// After each start the loader made (xrCreateInstance): its own lines about the runtime and the layers into the log (a story told once, again
+// only when it changes); after a failure, what it means, and the libraries it couldn't load test-loaded once for Windows' own error.
+void AfterLoader(XrResult made) {
+    const std::vector<std::string> lines = xrcheck::LoaderLines();
+    if (!lines.empty()) {
+        std::string all;
+        for (const std::string& l : lines)
+            all += l + '\n';
+        const size_t story = std::hash<std::string>{}(all);
+        if (story != g_xrCheck.loaderTold) {
+            g_xrCheck.loaderTold = story;
+            for (const std::string& l : lines)
+                Log("OpenXR loader: %s", l.c_str());
+        }
+    }
+    if (XR_SUCCEEDED(made))
+        return;
+    const int result = static_cast<int>(made);
+    g_xrCheck.notReady = false;
+    // (-51: the loader couldn't load the runtime, by its own lines (or there was no runtime to load at all); else the runtime loaded and
+    // answered -51 itself: not ready yet (its program not running, the headset not connected). Then nothing is test-loaded and nothing given
+    // up on: the same runtime is asked again in 5 s, as before. Without the loader's lines (its words not caught), taken for not ready.)
+    const bool loaderFailed = result == XR_ERROR_RUNTIME_UNAVAILABLE && (g_xrCheck.manifest.empty() || xrcheck::LoaderCouldntLoadRuntime(lines));
+    if (result == XR_ERROR_RUNTIME_UNAVAILABLE && !loaderFailed) {
+        g_xrCheck.notReady = true;
+        static bool s_said = false;
+        if (!s_said) {
+            s_said = true;
+            Log("OpenXR check: %s loaded and answered that it isn't available yet (XR_ERROR_RUNTIME_UNAVAILABLE, its own answer: the loader's "
+                "lines %s); asked again every 5 s",
+                xrcheck::RuntimeName(g_xrCheck.kind), xrcheck::Capturing() ? "say no failure to load it" : "weren't caught, so taken for that");
+        }
+    }
+    std::string unavailable = "the OpenXR loader couldn't load it: its own lines in build\\bf3vr.log say why";
+    if (loaderFailed && !g_xrCheck.runtimeTested && !g_xrCheck.manifest.empty()) {
+        g_xrCheck.runtimeTested = true;
+        const xrcheck::Finding f = xrcheck::CheckRuntime(g_xrCheck.manifest, true);
+        if (!f.ok) {
+            TellRuntimeProblem(f);
+            unavailable = f.what;
+        } else {
+            Log("OpenXR check: %s's library loads by itself (a test load, freed at once): the loader's own lines above say why it wasn't taken",
+                xrcheck::RuntimeName(g_xrCheck.kind));
+        }
+    }
+    // (VDXR the loader couldn't load at all: SteamVR's runtime instead, once. Never on VDXR's own -51, not ready yet: the player asked for VDXR
+    // and may connect a moment later. Not for -32, a layer's: turned off below, VDXR tried again.)
+    if (loaderFailed)
+        FallBackFromVdxr(unavailable);
+    if (result == XR_ERROR_FILE_ACCESS_ERROR && !g_xrCheck.layersTested) {
+        g_xrCheck.layersTested = true;
+        int failing = 0;
+        const std::vector<xrcheck::Layer> layers = g_xrCheck.layers;
+        for (const xrcheck::Layer& l : layers) {
+            if (!l.loads)
+                continue;
+            const xrcheck::Finding f = xrcheck::CheckLayer(l, true);
+            if (f.ok)
+                continue;
+            ++failing;
+            TellLayerProblem(l, f);
+        }
+        if (!failing)
+            launchreport::Warn("the OpenXR loader couldn't load an API layer (another program's add-on to every OpenXR program; its error -32), and the "
+                               "mod's own check of the %d registered for 32-bit programs finds none that fails: the loader's own lines in "
+                               "build\\bf3vr.log (\"OpenXR loader: ... skipping layer\") name it. What to do: send build\\bf3vr.log",
+                               static_cast<int>(g_xrCheck.layers.size()));
+    }
 }
 
 // The Steam Frame's controllers have a profile of their own (X and Y on the right hand, a D-pad on
@@ -308,10 +521,28 @@ bool CreateInstance() {
         Log("Controllers: the instance made again without the other controllers' extensions: %s", XR_SUCCEEDED(made) ? "made" : "refused too");
     }
     input::SetProfileExtensions(profileExtensions);
-    if (!Check(made, "xrCreateInstance")) {
-        launchreport::Note(launchreport::kRuntime, launchreport::IsVdxr()
-                               ? "Virtual Desktop's OpenXR runtime (VDXR) wouldn't start (xrCreateInstance failed: is the Virtual Desktop Streamer running?)"
-                               : "the OpenXR runtime wouldn't start (xrCreateInstance failed: is SteamVR installed and running?)");
+    const bool madeIt = Check(made, "xrCreateInstance");
+    AfterLoader(made);
+    if (!madeIt) {
+        // (Step 3's reason: what the check found, else what the loader's result means.)
+        const char* named = xrcheck::ResultName(static_cast<int>(made));
+        if (!g_xrCheck.problem.empty())
+            launchreport::Note(launchreport::kRuntime, "%s (xrCreateInstance: %s)", g_xrCheck.problem.c_str(), named ? named : "?");
+        else if (g_xrCheck.notReady)
+            launchreport::Note(launchreport::kRuntime, launchreport::IsVdxr()
+                                   ? "Virtual Desktop's OpenXR runtime (VDXR) is there and loads, but says it isn't ready yet (xrCreateInstance: %s): start "
+                                     "the Virtual Desktop Streamer on this PC and connect Virtual Desktop on the headset to it; the game asks again every 5 s"
+                                   : "the OpenXR runtime is there and loads, but says it isn't ready yet (xrCreateInstance: %s): start SteamVR and make "
+                                     "sure the headset shows in it; the game asks again every 5 s",
+                               named ? named : "?");
+        else if (made == XR_ERROR_FILE_ACCESS_ERROR)
+            launchreport::Note(launchreport::kRuntime, "%s (xrCreateInstance: %s; the LAUNCH PROBLEM lines above name it)",
+                               xrcheck::CreateInstanceWords(static_cast<int>(made)), named);
+        else
+            launchreport::Note(launchreport::kRuntime, launchreport::IsVdxr()
+                                   ? "Virtual Desktop's OpenXR runtime (VDXR) wouldn't start: %s (xrCreateInstance: %s; is the Virtual Desktop Streamer running?)"
+                                   : "the OpenXR runtime wouldn't start: %s (xrCreateInstance: %s; is SteamVR installed and running?)",
+                               xrcheck::CreateInstanceWords(static_cast<int>(made)), named ? named : "?");
         return false;
     }
 
@@ -415,8 +646,10 @@ bool Init(ID3D11Device* device) {
     return CreateInstance() && CheckGraphicsRequirements(device) && CreateSession(device);
 }
 
-// The OpenXR loader explains why it can't find or load a runtime, but only on stderr.
-// Send that to bf3vr_xr.log, and note any OpenXR/VR settings the game inherited from its launcher.
+// The OpenXR loader explains which runtime and API layers it found and loaded, and why one failed: its errors on stderr, and with
+// XR_LOADER_DEBUG=all everything (its warnings too: a layer it skipped) on stdout, which only stderr was sent on from (to bf3vr_xr.log):
+// a game has no standard output, so the rest was lost. Both now go to bf3vr_xr.log (xrcheck::CaptureLoader), and the lines about the runtime
+// and the layers into bf3vr.log after each start (AfterLoader). And any OpenXR/VR settings the game inherited from its launcher are noted.
 void EnableLoaderDiagnostics() {
     wchar_t path[MAX_PATH];
     HMODULE self = nullptr;
@@ -425,9 +658,10 @@ void EnableLoaderDiagnostics() {
     GetModuleFileNameW(self, path, MAX_PATH);
     if (wchar_t* slash = wcsrchr(path, L'\\'))
         wcscpy_s(slash + 1, MAX_PATH - (slash + 1 - path), L"bf3vr_xr.log");
-    FILE* f = nullptr;
-    if (_wfreopen_s(&f, path, L"w", stderr) == 0)
+    if (xrcheck::CaptureLoader(path))
         SetEnvironmentVariableA("XR_LOADER_DEBUG", "all");
+    else
+        Log("OpenXR loader: its own lines can't be kept (build\\bf3vr_xr.log can't be made: error %lu)", GetLastError());
 
     if (wchar_t* env = GetEnvironmentStringsW()) {
         for (const wchar_t* var = env; *var; var += wcslen(var) + 1) {
@@ -810,6 +1044,7 @@ bool TryInit(IDXGISwapChain* swap) {
         EnableLoaderDiagnostics();
         FixRuntimeOverride();
         PreferSteamVr();
+        CheckBeforeLoader();  // (the runtime and the API layers the loader will take, checked: xrcheck.h)
         diagnosticsOn = true;
     }
     static ULONGLONG nextAttempt = 0;
@@ -1376,6 +1611,8 @@ void PollHotkeys() {
     }
 }
 
+void FilmRoomMoved();  // (the films' block below: a film's screen placed afresh in the moved room)
+
 // Moves the layer space so its origin is under the headset, facing where the player looks (yaw only).
 void Recenter(XrTime time) {
     XrSpaceLocation head{XR_TYPE_SPACE_LOCATION};
@@ -1393,6 +1630,7 @@ void Recenter(XrTime time) {
         return;
     xrDestroySpace(g_space);
     g_space = recentered;
+    FilmRoomMoved();  // (a film on its screen: straight ahead of the head again, from the next frame's eyes located in this space)
     ResetEyes();
     headmove::NoteRecentered();
     g_recenterPending = false;
@@ -1616,7 +1854,9 @@ XrSwapchainSubImage HalfImage(const Swapchain& sc, int eye) {
 // render camera was lost (2026-10-30, after the opening ride) the game drew its own 55 degrees,
 // and showing that over the wide angle magnified everything 1.8x (blurry, gun and arms big).
 // sideBySide: the picture holds both eyes side by side, each half of it.
-XrFovf GameFov(bool sideBySide) {
+// The same for a picture of one eye's width and height in pixels (GameFov's math: the swapchain's size with a session, the back buffer's
+// without one, DrawNoHeadset).
+XrFovf GameFovFor(float width, float height) {
     const config::Settings& s = config::Get();
     float fullV = s.gameVerticalFovDeg * kPi / 180.0f;
     if (s.renderFovDeg > 0.0f) {
@@ -1624,9 +1864,12 @@ XrFovf GameFov(bool sideBySide) {
         fullV = rendered > 0.0f ? rendered : s.renderFovDeg * kPi / 180.0f;
     }
     float halfV = fullV * 0.5f;
-    float width = sideBySide ? g_scWidth / 2.0f : static_cast<float>(g_scWidth);  // one eye's part
-    float halfH = std::atan(std::tan(halfV) * width / g_scHeight);
+    float halfH = std::atan(std::tan(halfV) * width / height);
     return {-halfH, halfH, halfV, -halfV};
+}
+XrFovf GameFov(bool sideBySide) {
+    float width = sideBySide ? g_scWidth / 2.0f : static_cast<float>(g_scWidth);  // one eye's part
+    return GameFovFor(width, static_cast<float>(g_scHeight));
 }
 XrFovf GameFov() {
     return GameFov(g_sideBySide);
@@ -1813,9 +2056,135 @@ void BuildProjection(FrameLayers& out) {
     out.count = 1;
 }
 
-// The eyes as last located, for the headless frames below.
+// The eyes as last located (BuildStereo): a film's screen is placed by them (PlaceFilmScreen, only by this frame's), and the headless frames
+// take their field of view from them (never their place or turn: a standing level head, BuildStereo).
 XrView g_lastViews[2] = {{XR_TYPE_VIEW}, {XR_TYPE_VIEW}};
 bool g_haveLastViews = false;
+
+// ---- The game's films (filmwatch.h; docs\research\films.md) ----
+// Told from play every frame, the screen or not: one picture a frame over the whole window is a film's. With weapon.txt "filmscreen 1" (off by
+// default) the headset gets it on a screen in the room, placed where the head faced as it began (or, begun with the headset not asking or its frames
+// worked headless, at the first frame of it the headset asks for; again after a recenter), both eyes the same picture; the window shows it too.
+filmwatch::State g_film;
+std::atomic<bool> g_filmScreen{false};
+std::atomic<float> g_filmDistance{filmwatch::kDistance}, g_filmWidth{filmwatch::kWidth};
+filmwatch::Pose g_filmPose;
+filmwatch::Placing g_filmPlacing;  // g_filmPose taken for this film (filmwatch.h PlaceNow: only from the head located for the frame it's taken in)
+const char* g_filmPlaceWhen = "";  // for the log: when it's taken
+int g_filmShownFrames = 0;         // this film's frames the headset got on the screen
+// This frame's eyes located from the headset (BuildStereo: the headset asking for the frame, the frame not worked headless): g_lastViews are this
+// frame's, not the last ones seen minutes ago. Set false each frame before the eyes are built.
+bool g_viewsLocatedNow = false;
+
+double FilmClockMs() {
+    static LARGE_INTEGER s_frequency{};
+    if (!s_frequency.QuadPart)
+        QueryPerformanceFrequency(&s_frequency);
+    LARGE_INTEGER now;
+    QueryPerformanceCounter(&now);
+    return 1000.0 * static_cast<double>(now.QuadPart) / static_cast<double>(s_frequency.QuadPart);
+}
+
+// The screen placed where the head faces now, from the eyes located for this very frame (filmwatch.h PlaceNow). False when it isn't placed now: it
+// keeps the place it has, or (none yet: the headset not asking for this frame, or the frame worked headless) waits for a frame the headset asks for.
+bool PlaceFilmScreen() {
+    if (!filmwatch::PlaceNow(g_filmPlacing, g_viewsLocatedNow && g_haveLastViews))
+        return false;
+    const XrPosef& l = g_lastViews[kLeftEye].pose;
+    const XrPosef& r = g_lastViews[kRightEye].pose;
+    const float head[3] = {(l.position.x + r.position.x) * 0.5f, (l.position.y + r.position.y) * 0.5f, (l.position.z + r.position.z) * 0.5f};
+    const float turn[4] = {l.orientation.x, l.orientation.y, l.orientation.z, l.orientation.w};
+    g_filmPose = filmwatch::ScreenPose(head, turn, g_filmDistance.load(std::memory_order_relaxed));
+    return true;
+}
+
+// The screen's place in the log (with the switch on), as it's taken.
+void LogFilmScreen() {
+    if (!g_filmScreen.load(std::memory_order_relaxed))
+        return;
+    const float distance = g_filmDistance.load(), width = g_filmWidth.load();
+    Log("Film: its screen placed %s: %.1f m away, %.1f m across (%.0f degrees), %.0f degrees left of the room's straight ahead, its middle at the head's "
+        "height (%.2f m)",
+        g_filmPlaceWhen, distance, width, filmwatch::WidthDegrees(distance, width), filmwatch::Yaw(g_filmPose.orientation) * 57.2957795f,
+        g_filmPose.position[1]);
+}
+
+// The room's space recentered (Recenter): a film's screen is placed afresh, straight ahead of the head in the moved room, at the next frame the
+// headset asks for (its old numbers in the moved space would have carried it as far again off to the side).
+void FilmRoomMoved() {
+    filmwatch::Forget(g_filmPlacing);
+    g_filmPlaceWhen = "again after a recenter";
+}
+
+// Each frame, at Present: the frame just finished told by its pictures (overlay.h LastFramePictures). counting: per-eye stereo with the right eye drawn
+// at the left, the only time the count means anything, in a level (the player's soldier there).
+void FilmStep(bool counting) {
+    filmwatch::Why why = filmwatch::Why::kNone;
+    const filmwatch::Change change = filmwatch::Step(g_film, counting, overlay::LastFramePictures(), FilmClockMs(), &why);
+    const bool screen = g_filmScreen.load(std::memory_order_relaxed);
+    if (change == filmwatch::Change::kStarted) {
+        launchreport::Film(true);
+        g_filmShownFrames = 0;
+        filmwatch::Forget(g_filmPlacing);
+        g_filmPlaceWhen = "as it began";
+        const bool placed = PlaceFilmScreen();
+        if (!placed)
+            g_filmPlaceWhen = "at the first frame of it the headset asked for";
+        Log("Film: a film plays: the game draws one picture a frame over its whole window, not the two eyes (%d frames in %.1f s so far); %s", g_film.frames,
+            (FilmClockMs() - g_film.since) / 1000.0,
+            !screen ? "the headset gets the window as it always has (weapon.txt filmscreen 1 puts it on a screen in the room)"
+            : placed ? "on a screen in the room for the headset, both eyes the same picture"
+                     : "its screen goes where the head faces at the first frame of it the headset asks for (this frame's head not located: the headset not "
+                       "asking for frames, or the frame worked headless)");
+        if (placed)
+            LogFilmScreen();
+    } else if (change == filmwatch::Change::kEnded) {
+        launchreport::Film(false);
+        streamview::FilmOver();
+        char shown[200] = "";
+        if (screen && g_filmShownFrames)
+            std::snprintf(shown, sizeof(shown), "; the headset had it on its screen for %d frames", g_filmShownFrames);
+        else if (screen)
+            std::snprintf(shown, sizeof(shown), "; none of its frames went to the headset's screen (the headset not asking for frames, or the frames worked headless)");
+        Log("Film: over after %.1f s (%d frames of one picture): %s%s", (FilmClockMs() - g_film.since) / 1000.0, g_film.frames,
+            why == filmwatch::Why::kTwoPictures   ? "the level's two eyes drawn again"
+            : why == filmwatch::Why::kNoFilmFrames ? "no film frame for half a second (a load, or black)"
+                                                   : "the eyes' views no longer the game's split screen, or the level gone",
+            shown);
+        filmwatch::Forget(g_filmPlacing);
+    }
+    overlay::SetFilm(g_film.on && screen);
+}
+
+// The film on its screen: the window's picture into the theater swapchain (the back buffer's size, made with the eyes'), all of it on a quad layer at
+// the screen's place, sized so the film's part (filmwatch.h FilmRect) is the screen's width: the black beside the film stays dark round it, and
+// whatever the game anchors to the window's edges over a film is still there, not cut. Both eyes the same picture. Nothing else of the level: the
+// game draws none of it while a film plays. False: the layers are left as they were (the eyes).
+bool BuildFilm(ID3D11Texture2D* back, const D3D11_TEXTURE2D_DESC& desc, FrameLayers& out) {
+    // (Placed here when the film began with no head located for its frame, or after a recenter: from this frame's head, located just now.)
+    if (PlaceFilmScreen())
+        LogFilmScreen();
+    if (!g_filmPlacing.placed)
+        return false;
+    Swapchain& sc = g_swapchains[kTheater];
+    if (!sc.handle || !SubmitImage(back, desc, sc))
+        return false;
+    float across = 0.0f, tall = 0.0f;
+    if (!filmwatch::ScreenSize(static_cast<int>(g_scWidth), static_cast<int>(g_scHeight), g_filmWidth.load(std::memory_order_relaxed), across, tall))
+        return false;
+    out.quad = {XR_TYPE_COMPOSITION_LAYER_QUAD};
+    out.quad.space = g_space;
+    out.quad.eyeVisibility = XR_EYE_VISIBILITY_BOTH;
+    out.quad.subImage.swapchain = sc.handle;
+    out.quad.subImage.imageRect = {{0, 0}, {static_cast<int32_t>(g_scWidth), static_cast<int32_t>(g_scHeight)}};
+    out.quad.pose.orientation = {g_filmPose.orientation[0], g_filmPose.orientation[1], g_filmPose.orientation[2], g_filmPose.orientation[3]};
+    out.quad.pose.position = {g_filmPose.position[0], g_filmPose.position[1], g_filmPose.position[2]};
+    out.quad.size = {across, tall};
+    out.list[0] = reinterpret_cast<XrCompositionLayerBaseHeader*>(&out.quad);
+    out.count = 1;
+    ++g_filmShownFrames;
+    return true;
+}
 
 // ---- The head replay (build\headtest.txt; headtest.h) ----
 // With nobody in the headset, a made-up head in place of the located one (or of the headless frames' eyes), just before the filter, so everything after it is the code as played: the filter and
@@ -2285,9 +2654,16 @@ void FilterViews(XrView* views, XrTime time) {
 }
 
 // headless: the headset isn't asking for frames (taken off, asleep: the session never got past
-// synchronized), but the stand-in hand is on (weapon.txt "standin 1"): the frame's work is done as
-// usual from the eyes as last seen (or a default standing head), so the aim, the hands and the
-// self-test (tools/selftest.ps1) run overnight; nothing is handed to the headset.
+// synchronized), or weapon.txt "forceheadless 1" says so while it asks, and the stand-in hand is on
+// (weapon.txt "standin 1"): the frame's work is done as usual, so the aim, the hands and the self-test
+// (tools/selftest.ps1) run overnight; nothing is handed to the headset. Its eyes are always a standing
+// level head's: the eyes 1.6 m up and 6.4 cm apart, looking straight ahead along the room's -z, with the
+// field of view as last seen (none seen yet: a default), then "standin"'s pitch and "headwave"'s yaw on
+// top. Never the eyes as last seen: the Steam Frame woke by itself lying face-down (2026-12-09), the
+// game ran 1:45 of real frames from it, and when it slept again the headless frames kept its last eyes,
+// the game's view steeply down at a dark floor where the test scripts' picture checks couldn't judge it.
+// A fresh launch with no real frame has always had this head (the morning's hours of headless runs).
+// Players never run headless: it needs "standin", a test word the shipped weapon.txt never has.
 void BuildStereo(ID3D11Texture2D* back, const D3D11_TEXTURE2D_DESC& desc, XrTime displayTime, FrameLayers& out,
                  bool headless = false) {
     XrViewLocateInfo locate{XR_TYPE_VIEW_LOCATE_INFO};
@@ -2298,14 +2674,11 @@ void BuildStereo(ID3D11Texture2D* back, const D3D11_TEXTURE2D_DESC& desc, XrTime
     XrView views[2] = {{XR_TYPE_VIEW}, {XR_TYPE_VIEW}};
     uint32_t viewCount = 0;
     if (headless) {
-        if (g_haveLastViews) {
-            views[0] = g_lastViews[0], views[1] = g_lastViews[1];
-        } else {
-            for (int e = 0; e < 2; ++e) {
-                views[e].pose.orientation = {0.0f, 0.0f, 0.0f, 1.0f};
-                views[e].pose.position = {e == 0 ? -0.032f : 0.032f, 1.6f, 0.0f};
-                views[e].fov = {-0.87f, 0.87f, 0.87f, -0.87f};
-            }
+        // (Said as each stretch of these frames begins: RenderFrame.)
+        for (int e = 0; e < 2; ++e) {
+            views[e].pose.orientation = {0.0f, 0.0f, 0.0f, 1.0f};
+            views[e].pose.position = {e == 0 ? -0.032f : 0.032f, 1.6f, 0.0f};
+            views[e].fov = g_haveLastViews ? g_lastViews[e].fov : XrFovf{-0.87f, 0.87f, 0.87f, -0.87f};
         }
         // "standin 1 45": the head tilted up that far about its own right (test shots into the sky).
         if (const float pitch = input::StandInPitch(); pitch != 0.0f) {
@@ -2333,6 +2706,7 @@ void BuildStereo(ID3D11Texture2D* back, const D3D11_TEXTURE2D_DESC& desc, XrTime
     } else {
         g_lastViews[0] = views[0], g_lastViews[1] = views[1];
         g_haveLastViews = true;
+        g_viewsLocatedNow = true;  // (this frame's: what a film's screen may be placed by)
     }
     // The head replay (headtest.h): with nobody in the headset, a made-up head in place of this one. Everything from the filter on is as played.
     if (g_replay.wanted)
@@ -2471,6 +2845,13 @@ void BuildStereo(ID3D11Texture2D* back, const D3D11_TEXTURE2D_DESC& desc, XrTime
         static float s_placeWorst = 0.0f, s_turnWorst = 0.0f;
         static uint32_t s_count = 0;
         static ULONGLONG s_logged = 0;
+        static bool s_headless = false;  // (the last frame's eyes were the headless frames' standing head)
+        // The headless frames' standing head and the located one are two heads: the step from the one to the other, as the frames switch, is neither's
+        // moving. Not counted: a headset lying still that sleeps or wakes (or "forceheadless" switched while it's awake) would read for that second as a
+        // head moving like a person's, which tools/selftest.ps1 and the films' guard refuse to run beside.
+        if (headless != s_headless)
+            s_have = 0;
+        s_headless = headless;
         const XrVector3f place{(a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2};
         const XrQuaternionf turn = views[kLeftEye].pose.orientation;
         if (s_have >= 2) {
@@ -2569,7 +2950,30 @@ void BuildStereo(ID3D11Texture2D* back, const D3D11_TEXTURE2D_DESC& desc, XrTime
         // then the drive) never leaves the look angles to be written or looked for in between.
         s_scriptedRun = scripted > 0 ? s_scriptedRun + 1 : 0;
         s_cutsceneRun = none || scripted > 0 ? s_cutsceneRun + 1 : 0;
+        const bool cutsceneWas = g_cutscene;
         g_cutscene = s_cutsceneRun >= 3;
+        g_sceneRaw = s_cutsceneRun > 0;
+        aim::NoteScene(g_sceneRaw);  // (the look kept through a scene is written again only after calm pictures: aim.cpp's ResumeFrame)
+        // weapon.txt "sceneburst N" (a test): N pictures of both eyes from this picture on, the frame a scene's end is known (the burst's first copy is this
+        // Present's picture, below), so the hand-over is seen frame by frame (tools\scenesnapcheck.ps1). Readied as the scene begins (its textures made
+        // then, in the scene, never a stall at the hand-over), taken at its end; one not readied (the word written mid-scene) made and taken at the end.
+        {
+            static bool s_burstReady = false;
+            const int frames = skin::SceneBurst();
+            if (!cutsceneWas && g_cutscene && frames > 0) {
+                depth3d::BurstArm(frames);
+                s_burstReady = true;
+            } else if (cutsceneWas && !g_cutscene && frames > 0) {
+                if (s_burstReady)
+                    depth3d::BurstStart();
+                else
+                    effects::BurstNow(frames, 1, 0);
+                Log("Views: a scene's end: %d pictures of both eyes from this one (weapon.txt sceneburst; the hands' gate %s)", frames,
+                    skin::SceneSnap() ? "opens now (scenesnap 1)" : "as before (scenesnap 0)");
+            }
+            if (cutsceneWas && !g_cutscene)
+                s_burstReady = false;
+        }
         // A second of play after a scene: the next scripted camera begins a new one (sceneview.h), its straight ahead where the head faces then.
         g_sceneNumber = sceneview::StepScenes(g_scenes, GetTickCount64(), g_cutscene);
         if ((s_scriptedRun >= 3) != g_scriptedLogged) {
@@ -2719,18 +3123,36 @@ void BuildStereo(ID3D11Texture2D* back, const D3D11_TEXTURE2D_DESC& desc, XrTime
         // pistol grip): the right controller, as before.
         XrQuaternionf freeAim{0.0f, 0.0f, 0.0f, 1.0f};
         const bool fromHands = config::Get().controllerAim && hands::Aim(freeAim);
-        const bool handAim = config::Get().controllerAim && input::AimPose(hand);
+        // The knife in the left hand (drawn or taken there at the rib cage, weapon.txt "knifehip"; free hands sleep with the knife up): the left controller,
+        // so the knife's own attack goes where the hand that has it points (the review of 1863003); the right controller otherwise, as before.
+        const bool knifeLeft = !fromHands && config::Get().controllerAim && input::KnifeAimPose(hand);
+        const bool handAim = knifeLeft || (config::Get().controllerAim && input::AimPose(hand));
         bool useHand = fromHands || handAim;
-        if (useHand != g_aimingWithHand) {
+        // The session's focus for the aim (before a source switch's reset below): the VR runtime's own menu opening or closing is a hand-over, and with it
+        // up no jump of the game's look yaw is a scripted moment (aimrules.h JudgeJump: the owner's 13 menus of 2026-12-02 each read as one).
+        aim::NoteFocus(g_sessionState == XR_SESSION_STATE_FOCUSED);
+        static bool s_knifeLeftWas = false;
+        if (useHand != g_aimingWithHand || knifeLeft != s_knifeLeftWas) {
             aim::Reset();  // switching source: don't jump by the difference between them
             g_aimingWithHand = useHand;
-            Log("Aiming with %s", useHand ? (fromHands ? "the rifle in the hands (free hands)" : "the right controller") : "the head");
+            s_knifeLeftWas = knifeLeft;
+            Log("Aiming with %s", useHand ? (fromHands ? "the rifle in the hands (free hands)"
+                                             : knifeLeft ? "the left controller (the knife in the left hand)"
+                                                         : "the right controller")
+                                          : "the head");
         }
         float yaw = 0.0f, pitch = 0.0f;
         // With both hands on the gun it points towards the left hand as far as the hands agree
         // (hands.cpp, steer.h).
         XrQuaternionf twoHanded;
         LookAngles(fromHands ? freeAim : useHand ? (hands::AimOrientation(twoHanded) ? twoHanded : hand.orientation) : head, yaw, pitch);
+        // The knife's real swing struck something (knifestrike.h, weapon.txt "knifestrike"): the game aims from the head at the point the blade met until
+        // its attack's hit lands (0.45 s), so the knife's own hit goes there whatever the controller points at; within the aim's limit below as ever.
+        XrQuaternionf strikeAim;
+        if (!fromHands && useHand && hands::KnifeStrikeAim(strikeAim))
+            LookAngles(strikeAim, yaw, pitch);
+        float aimRightDeg = 0.0f, aimUpDeg = 0.0f;  // (the hand's aim off the facing before the limit, and whether it cut in: aim::NoteSource below)
+        bool aimClamped = false;
         if (useHand) {
             // BF3 only draws what's in front of where it aims. With the hand far off to one side,
             // what the head looks at isn't drawn at all, so the aim is kept within a limit of the
@@ -2743,6 +3165,10 @@ void BuildStereo(ID3D11Texture2D* back, const D3D11_TEXTURE2D_DESC& desc, XrTime
                 offset -= 2 * kPi;
             if (offset < -kPi)
                 offset += 2 * kPi;
+            const float pitchOffset = pitch - headPitch;
+            aimRightDeg = -offset * 180.0f / kPi;  // (LookAngles' yaw grows turning left)
+            aimUpDeg = pitchOffset * 180.0f / kPi;
+            aimClamped = std::fabs(offset) > limit || std::fabs(pitchOffset) > limit;
             yaw = headYaw + std::clamp(offset, -limit, limit);
             pitch = headPitch + std::clamp(pitch - headPitch, -limit, limit);
             yaw += aim::TestTurn();  // weapon.txt "aimtest": a gun turn without moving it
@@ -2773,14 +3199,33 @@ void BuildStereo(ID3D11Texture2D* back, const D3D11_TEXTURE2D_DESC& desc, XrTime
             s_haveBody = true;
         }
         const float stick = input::TakeTurn();
-        // In a gun's seat (mountseat.h; never today) the look aims nothing (the game locks it to the seat): nothing written, no search, no mouse aim, as in
-        // a cutscene; the stick's turn is the body's (never the mouse's: below, UpdateTurn).
+        // In a gun's seat (mountseat.h; only with weapon.txt "mountgun 1") the look aims nothing (the game locks it to the seat): nothing written, no search,
+        // no mouse aim, as in a cutscene; the stick's turn is the body's (never the mouse's: below, UpdateTurn). On the gun the seat's own view: the body
+        // fixed to the vehicle, the eye at the gunner's place (mountseat::SeatView, which steers the gun by the hands too).
         const bool seated = mountseat::Quiet(mountgun::kLookWrites);
+        // What the look is taken from this frame, how far the hand's aim lies off the facing before the limit and whether the limit cut in, and whether
+        // the look is meant to be written: the Javelin's lock by the tube reads it (skin.cpp's JavelinFrame: the game locks along the look). (Which of the
+        // hand's aims the look took: hands' two answers above asked again, the same this frame: they only read what hands::Update left.)
+        XrQuaternionf asked;
+        const bool struck = !fromHands && useHand && hands::KnifeStrikeAim(asked);
+        const bool steered = !fromHands && useHand && hands::AimOrientation(asked);
+        aim::NoteSource(!useHand    ? aim::Source::kHead
+                        : struck    ? aim::Source::kKnifeStrike
+                        : fromHands ? aim::Source::kHands
+                        : knifeLeft ? aim::Source::kKnifeLeft
+                        : steered   ? aim::Source::kTwoHands
+                                    : aim::Source::kRightController,
+                        aimRightDeg, aimUpDeg, config::Get().maxAimOffsetDeg, aimClamped, !(g_cutscene || seated));
+        mountseat::View seatView;
         if (g_cutscene || seated) {
             aim::Forget(seated ? "the gunner's seat: the game locks the look to it" : nullptr);
             g_turnDirect = false;
-            if (seated)
+            if (seated) {
                 mountseat::NoteStickTurn(stick);
+                constexpr XrViewStateFlags kHeadKnown = XR_VIEW_STATE_POSITION_VALID_BIT | XR_VIEW_STATE_POSITION_TRACKED_BIT;
+                const float headPlace[3] = {(a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2};
+                seatView = mountseat::SeatView(headPlace, headless || g_replay.thisFrame || (viewState.viewStateFlags & kHeadKnown) == kHeadKnown, g_cutscene);
+            }
         } else {
             g_turnDirect = aim::Update(yaw, pitch, stick, s_haveBody ? &s_body : nullptr);
         }
@@ -2788,25 +3233,16 @@ void BuildStereo(ID3D11Texture2D* back, const D3D11_TEXTURE2D_DESC& desc, XrTime
         // view to the player for 3 s: no cutscene picture, no scripted turn
         // (the user: free hands, but not in the interrogation and its QTEs).
         {
-            static ULONGLONG s_calmSince = 0;
-            const ULONGLONG now = GetTickCount64();
             // Without waiting for the aim: the free arms came 5-10 s after a load, the game's own arms shown
             // meanwhile (the user, 16:08), and on the moving train its search failed for minutes (15:55).
             // Cutscenes and scripted turns still switch them off, which keeps them out of the QTEs.
             // Half a second after a cutscene's picture or a load (the game's own hands showed 3 s longer:
             // "it's not right away", 16:25); 3 s after a scripted turn, which the QTE fight is made of.
-            static bool s_afterScripted = false;
-            const bool calm = !g_cutscene && !aim::Scripted();
-            if (aim::Scripted())
-                s_afterScripted = true;
-            else if (g_cutscene)
-                s_afterScripted = false;
-            if (!calm)
-                s_calmSince = 0;
-            else if (!s_calmSince)
-                s_calmSince = now;
-            const bool allowed = calm && now - s_calmSince > (s_afterScripted ? 3000u : 500u);
-            skin::SetBareHandsAllowed(allowed);
+            // (aimrules.h CalmStep, as it was here: tools/emptyhandstest.cpp runs it through the owner's menus of 2026-12-02. Empty hands go by it too.)
+            // weapon.txt "scenesnap" (on by default since 2026-12-03, the owner: "I want my arms back immediately"): open the frame the scene or the
+            // scripted turn is over, a fist fight's turns kept 3 s as before (tools/scenesnaptest.cpp runs it through the owner's play of 2026-12-03).
+            static aimrules::CalmGate s_calm;
+            skin::SetBareHandsAllowed(aimrules::CalmStep(s_calm, g_cutscene, aim::Scripted(), GetTickCount64(), skin::SceneSnap(), input::QteFightLive(), g_sceneRaw ? 1 : 0));
         }
         // The picture takes the hand's turn back out of the game's camera, which follows the hand
         // only while the look angles are written. Until they are (a new level, a checkpoint), the
@@ -2815,7 +3251,7 @@ void BuildStereo(ID3D11Texture2D* back, const D3D11_TEXTURE2D_DESC& desc, XrTime
         static float s_handYaw = 0.0f;
         if (g_turnDirect || !useHand)
             s_handYaw = yaw;
-        const float viewYaw = s_handYaw;
+        const float viewYaw = seatView.on ? 0.0f : s_handYaw;  // (on a gun no hand's turn: the picture is the body's and the head's)
         // While mouse aim holds its corrections for the search's nudge of a candidate (aim::Nudging), the game's
         // facing keeps the stick's turn but not the hand's: it stays where the hand was as the nudge began. The
         // walk is taken from there, as it was while mouse aim paused outright; the picture takes out the hand's
@@ -2831,7 +3267,13 @@ void BuildStereo(ID3D11Texture2D* back, const D3D11_TEXTURE2D_DESC& desc, XrTime
         // the gap between the camera and the yaw aimed for (up to 82 degrees in The Great Destroyer, 18:31:16) or
         // by the hand's turn while frozen. At a scripted moment from the hand's, as before: the game's turn shows.
         float lookYaw = 0.0f, lookSign = -1.0f;
-        const bool look = useHand && g_turnDirect && aim::LookYaw(lookYaw, lookSign);
+        bool look = useHand && g_turnDirect && aim::LookYaw(lookYaw, lookSign);
+        if (seatView.on) {
+            // On a mounted gun: the picture from the body's yaw, fixed to the vehicle, whatever the game's camera does as the gun turns (PureRows).
+            look = true;
+            lookYaw = seatView.bodyYaw;
+            lookSign = -1.0f;
+        }
         if (look) {
             s_body = std::remainder(lookYaw + viewYaw, 2 * kPi);
             s_viewMode = kViewLook;
@@ -2865,18 +3307,60 @@ void BuildStereo(ID3D11Texture2D* back, const D3D11_TEXTURE2D_DESC& desc, XrTime
             s_viewMode = -1;  // the head aiming, no view turn: started again once the hand aims
         // Walking goes where the head faces, not where the gun points (user, 2026-10-30): the game
         // walks along its own facing, which is the hand's yaw the view turn takes out while the look is
-        // written, and the yaw held while the picture follows the game's camera.
+        // written, as ever. While mouse aim steers toward it (a scripted moment or a scene keep the held yaw, as before), the game's own facing, the
+        // weapon camera as the game wrote it, against the picture's body (walkturn.h): the yaw the mod meant it to face was 90 degrees off a
+        // player's for the 1 min 45 s after Semper Fidelis's climb-out (release 0.1.18, VDXR, 2026-12-03), and he walked sideways.
         if (useHand) {
             float headYaw = 0.0f, headPitch = 0.0f;
             LookAngles(facing, headYaw, headPitch);
-            input::SetMoveTurn(std::remainder(headYaw - (look ? s_facingYaw : s_heldYaw), 2 * kPi));
+            walkturn::Frame walk;
+            walk.head = headYaw;
+            walk.look = look;
+            walk.written = look && (seatView.on || aim::LookWritten());
+            walk.hand = s_facingYaw;
+            walk.held = s_heldYaw;
+            walk.haveBody = s_haveBody && (look || shown);
+            walk.body = s_body;
+            float gamePitch = 0.0f;
+            walk.haveGame = !walk.written && camera::GameWeaponAngles(walk.game, gamePitch);
+            const float walkTurn = walkturn::Turn(walk);
+            input::SetMoveTurn(walkTurn);
+            // Said when the walk's reference changes and the new one has held half a second, and while it goes by the game's facing, every 2 s at
+            // most where the yaw it went by before has been 15 degrees or more off it for a second (longer than a search's hold of mouse aim; the
+            // report's player: about 90).
+            static int s_walkBy = -1, s_walkByNow = -1;
+            static ULONGLONG s_walkBySince = 0, s_walkOffSince = 0, s_walkOffSaid = 0;
+            const ULONGLONG walkNow = GetTickCount64();
+            const int walkBy = walk.written ? 0 : walkturn::ByGame(walk) ? 1 : 2;
+            if (walkBy != s_walkByNow)
+                s_walkByNow = walkBy, s_walkBySince = walkNow;
+            if (walkBy != s_walkBy && walkNow - s_walkBySince >= 500) {
+                s_walkBy = walkBy;
+                Log("Walk: the stick's walk goes where the head looks by %s", walkBy == 0 ? "the look angles written (the yaw written less the hand's)"
+                                                                         : walkBy == 1 ? "the game's own facing (its weapon camera, the look angles not written)"
+                                                                         : look        ? "mouse aim's yaw (the game's facing not read)"
+                                                                                       : "the yaw the view holds (the game's facing not read)");
+            }
+            const float walkOff = std::fabs(std::remainder(walkTurn - walkturn::Before(walk), 2 * kPi)) * 57.29578f;
+            if (walkBy != 1 || walkOff < 15.0f)
+                s_walkOffSince = 0;
+            else if (!s_walkOffSince)
+                s_walkOffSince = walkNow;
+            if (s_walkOffSince && walkNow - s_walkOffSince >= 1000 && walkNow - s_walkOffSaid >= 2000) {
+                s_walkOffSaid = walkNow;
+                Log("Walk: the game faces %.0f degrees from the yaw %s; the walk goes by the game's", walkOff,
+                    look ? "mouse aim steers it to (it hasn't followed it for a second)" : "the view holds out of its camera");
+            }
         } else {
             input::SetMoveTurn(0.0f);
         }
-        if (useHand) {
+        if (useHand || seatView.on) {
             camera::ViewTurn turn{{head.x, head.y, head.z, head.w}, s_heldYaw};
             turn.smoothHead[0] = facing.x, turn.smoothHead[1] = facing.y, turn.smoothHead[2] = facing.z, turn.smoothHead[3] = facing.w;
             turn.currentYaw = viewYaw;
+            turn.seat = seatView.on;
+            for (int i = 0; i < 3; ++i)
+                turn.seatEye[i] = seatView.eye[i];
             g_viewTurnOn = true;
             // A cutscene's picture is kept still where the hand faced (the Views switch above, next frame), as
             // before 2026-10-31 night. Kept where the last picture showed the game's camera instead, the
@@ -3157,12 +3641,28 @@ void RenderFrame(IDXGISwapChain* swap) {
     // the same while it asks (awake on a desk), so a film's head looks where "standin" says.
     const bool headless = (!frame.shouldRender || g_forceHeadless.load(std::memory_order_relaxed)) && g_scWidth && input::StandInOn() &&
                           config::Get().mode == config::Mode::Stereo && g_stereoTest == kTestViews;
+    // Each stretch of headless frames said as it begins (the frame before not worked headless, or none for over a second: the session stopped
+    // meanwhile): their eyes a standing level head's (BuildStereo), wherever the headset last looked.
+    {
+        static ULONGLONG s_headlessAt = 0;  // the last headless frame's time (0: the frame before wasn't one)
+        const ULONGLONG headlessNow = headless ? GetTickCount64() : 0;
+        if (headless && (!s_headlessAt || headlessNow - s_headlessAt > 1000)) {
+            const float up = input::StandInPitch() * (180.0f / kPi);
+            char tilt[64] = "";
+            if (up != 0.0f)
+                std::snprintf(tilt, sizeof(tilt), ", then %.0f degrees %s by standin", std::fabs(up), up > 0.0f ? "up" : "down");
+            Log("Headset: headless frames (%s, the stand-in on) from a standing level head (eyes at 1.6 m, looking ahead%s), not the eyes as last seen",
+                g_forceHeadless.load(std::memory_order_relaxed) ? "weapon.txt forceheadless 1" : "the headset not asking for frames", tilt);
+        }
+        s_headlessAt = headlessNow;
+    }
     // (Today's rule; in a gun's seat UpdateTurn takes the stick directly whatever this says, never as mouse X by the turn thread: the mouse's X turns the
     // ring there. mountgun::RouteStick, tested offline.)
     input::UpdateTurn(g_turnDirect && (frame.shouldRender || headless) && config::Get().mode == config::Mode::Stereo && config::Get().headTracking);
     depth3d::Probe();
 
     FrameLayers layers;
+    g_viewsLocatedNow = false;  // (BuildStereo says so when it locates this frame's eyes)
     if (frame.shouldRender && g_scWidth && !headless) {
         if (config::Get().mode == config::Mode::Stereo) {
             BuildStereo(back, desc, locatedFor, layers);
@@ -3185,6 +3685,14 @@ void RenderFrame(IDXGISwapChain* swap) {
     } else if (g_scWidth && config::Get().mode == config::Mode::Stereo && g_stereoTest == kTestViews) {
         depth3d::SaveIfAsked(g_device, back, L"eye_both.bmp");  // with the headset idle too
     }
+    // The game's films (filmwatch.h): told from play each frame, headset or not; with weapon.txt "filmscreen 1" the headset gets one on a screen in
+    // the room in place of the eyes (the eyes' layers as before when it can't be had: no swapchain, no head located for a frame of this film yet).
+    // (Only in a level, the player's soldier there: never the menus, where the window's picture is what the mouse clicks on.)
+    const bool perEyeViews = config::Get().mode == config::Mode::Stereo && g_stereoTest == kTestViews;
+    FilmStep(perEyeViews && views::RightEyeAtLeft() && god::PlayerClientSoldier() != 0);
+    const bool filmOnScreen = g_film.on && g_filmScreen.load(std::memory_order_relaxed) && perEyeViews;
+    if (filmOnScreen && frame.shouldRender && g_scWidth && !headless)
+        BuildFilm(back, desc, layers);
     gputime::Stamp(gputime::kSubmitted);
 
     QueryPerformanceCounter(&t2);
@@ -3208,9 +3716,15 @@ void RenderFrame(IDXGISwapChain* swap) {
     // idle, the middle of the picture. Its field of view is one eye's half whether or not the headset had the frame
     // (g_sideBySide is set only when it did: idle, the eye was taken for the whole window and the view came out
     // twice as wide as it should, "it looks stretched", the user, 2026-11-01).
-    if (config::Get().mode == config::Mode::Stereo && g_stereoTest == kTestViews && views::Active() && g_scWidth) {
+    if (config::Get().mode == config::Mode::Stereo && g_stereoTest == kTestViews && (views::Active() || filmOnScreen) && g_scWidth) {
         const bool posed = frame.shouldRender && g_sideBySide && g_eyeValid[kLeftEye];
-        streamview::Draw(g_device, back, posed ? &g_eyePose[kLeftEye].orientation : nullptr, GameFov(true));
+        // (A film on its screen: the window shows the film fitted in, not the left eye's half of it.)
+        if (filmOnScreen) {
+            const filmwatch::Rect r = filmwatch::FilmRect(static_cast<int>(desc.Width), static_cast<int>(desc.Height));
+            streamview::DrawFilm(g_device, back, r.x, r.y, r.width, r.height);
+        } else {
+            streamview::Draw(g_device, back, posed ? &g_eyePose[kLeftEye].orientation : nullptr, GameFov(true));
+        }
     }
 
     back->Release();
@@ -3235,6 +3749,44 @@ void RenderFrame(IDXGISwapChain* swap) {
         }
         g_timing = FrameTiming{g_timing.frequency, g_timing.lastFrame};
         g_timing.lastLog = now;
+    }
+}
+
+// No VR session running (none started yet, or the runtime gone): in per-eye stereo (a level) the game's picture holds both eyes side by side,
+// and the window showed them as they are (a player's report, 2026-12-03: VR never started, and his monitor, which Virtual Desktop streamed to
+// him, showed the two eyes: "The game doesn't start in VR"). The window shows the left eye alone instead, as the stream view does with a
+// session (streamview::DrawIdle: the middle of its picture, whatever the stream view's switch), and once 5 s of a level have gone by without a
+// session the launch report says the headset isn't connected yet and what to try. From the session's first frame on, all as before
+// (RenderFrame's own stream view).
+bool PerEyeNoSession() {
+    return config::Get().mode == config::Mode::Stereo && g_stereoTest == kTestViews && views::Active() && g_device && !(g_running && !g_failed);
+}
+
+void DrawNoHeadset(IDXGISwapChain* swap) {
+    static ULONGLONG s_since = 0;  // when a level was first drawn without a session (0: not now)
+    static bool s_asked = false;   // the launch report asked about this stretch without a session (once each)
+    if (!PerEyeNoSession()) {
+        s_since = 0;
+        s_asked = false;
+        return;
+    }
+    ID3D11Texture2D* back = nullptr;
+    if (FAILED(swap->GetBuffer(0, IID_PPV_ARGS(&back))))
+        return;
+    D3D11_TEXTURE2D_DESC desc;
+    back->GetDesc(&desc);
+    streamview::DrawIdle(g_device, back, GameFovFor(desc.Width / 2.0f, static_cast<float>(desc.Height)));
+    back->Release();
+    const ULONGLONG now = GetTickCount64();
+    if (!god::PlayerClientSoldier()) {
+        s_since = 0;
+        return;
+    }
+    if (!s_since)
+        s_since = now;
+    if (now - s_since >= 5000 && !s_asked) {
+        s_asked = true;
+        launchreport::NoHeadsetYet(g_failed);
     }
 }
 
@@ -3398,6 +3950,18 @@ void MenuPointer(IDXGISwapChain* swap) {
     }
 }
 
+void SetFilmScreen(bool on, float distance, float width) {
+    distance = distance > 0.0f ? std::clamp(distance, filmwatch::kLeast, filmwatch::kMostDistance) : filmwatch::kDistance;
+    width = width > 0.0f ? std::clamp(width, filmwatch::kLeast, filmwatch::kMostWidth) : filmwatch::kWidth;
+    const bool was = g_filmScreen.exchange(on);
+    const float wasDistance = g_filmDistance.exchange(distance), wasWidth = g_filmWidth.exchange(width);
+    if (was != on || (on && (wasDistance != distance || wasWidth != width)))
+        Log("Film: %s", on ? "the game's films on a screen in the room for the headset (weapon.txt filmscreen 1), and in the window"
+                           : "the game's films go to the headset as the window has them, the two eyes' halves (filmscreen 0, or no line)");
+    if (on && (was != on || wasDistance != distance || wasWidth != width))
+        Log("Film: the screen %.1f m away and %.1f m across, %.0f degrees wide from there", distance, width, filmwatch::WidthDegrees(distance, width));
+}
+
 void OnPresent(IDXGISwapChain* swap) {
     gputime::Stamp(gputime::kHudEnd);
     overlay::FinishFrame(swap);  // the HUD's done: the enemies' orange markers come off it
@@ -3466,10 +4030,11 @@ void OnPresent(IDXGISwapChain* swap) {
         markers::Update();  // the HUD's world markers and heading: hooked only when weapon.txt asks (markers.h)
         window::SetWide(perEye);
         // The window fitted to the monitor in the shape of the picture it shows: the stream view's while it's drawn
-        // (on, and the headset's frame loop running, which draws it); else both eyes side by side, 2:1 (the review:
-        // without SteamVR, the 2:1 picture was squeezed into a 16:9 window).
+        // (on, and the headset's frame loop running, which draws it; or no session running, when one eye is drawn all
+        // the same: DrawNoHeadset); else both eyes side by side, 2:1 (the review: without SteamVR, the 2:1 picture was
+        // squeezed into a 16:9 window).
         const bool streamDrawn = perEye && streamview::On() && g_running && !g_failed && g_scWidth;
-        window::SetShape(streamDrawn ? streamview::Aspect() : 0.0f);
+        window::SetShape(streamDrawn || PerEyeNoSession() ? streamview::Aspect() : 0.0f);
         // The game's own fullscreen leaves its window to it (window.cpp); looked at twice a second.
         static int s_fullscreenCheck = 0;
         if (++s_fullscreenCheck >= 36) {
@@ -3493,15 +4058,20 @@ void OnPresent(IDXGISwapChain* swap) {
     ammo::Update();
     gunmechrun::Frame();  // gunmech's rules following the gun in hand (#72): logs only
     input::UpdateM320();
+    grenades::OnFrame();  // (grenades by hand, headset or not: grenades.txt, the game's throw under way and its data put back, the probe)
+    // (The mounted gun's seat, headset or not: whether the player sits in a vehicle's seat he controls, which the stance reader next and the look's search
+    // read by weapon.txt "seatfix" (the Humvee's seat by default), and the one state the gun seat's gates read, a gun's only with weapon.txt "mountgun 1": mountseat.h.)
+    mountseat::Frame();
     input::WatchPose();  // (the soldier's pose from the game, headset or not: the stick's stance acts on it, and the stance for the floor below)
-    mountseat::Frame();  // (the mounted gun's seat, headset or not: the one state the seat's gates read; off until its rows are measured: mountseat.h)
     footsteps::OnFrame();
     remotepose::OnFrame();  // (together mode: others' VR arms kept through the animation's simulation frames, #66)
+    vanknock::OnFrame();  // (weapon.txt "vanknock 1" alone: Swordbreaker's van knock-back over both cars' outline; without it nothing)
     fpbatch::OnFrame();  // (weapon.txt "fpbatchlog 1" alone: the first-person batches probe; without it nothing)
     // The game's own ground for things let go of (ground.h): its eye and stance for the feet and the probe, and on foot (no cutscene's or ride's scripted camera)
     // in his body's own pose (the floor the soldier stands on kept where the rays see none, stood.h), then its frame (hooks once asked, the probe, the log).
-    // (A seat: mountseat::Seated is false everywhere until its rows are measured (mountseat.h); what keeps a seat's eye out today is BodyPose's -1, the
-    // player's soldier being no ClientSoldierEntity there (the truck's, 2026-11-26 03:30:48), and the scripted camera of its climb-in.)
+    // (A seat: mountseat::Seated is false unless weapon.txt "mountgun 1" makes it a gun's (mountseat.h); what keeps a gunner seat's eye out is BodyPose's
+    // -1, the pose not read where the player's +0x3D8 is the vehicle (input.cpp: its type check, or mountseat::InVehicle by seatfix; the truck's,
+    // 2026-11-26 03:30:48), and the scripted camera of its climb-in.)
     if (float eye[3]; skin::GameEyeWorld(eye))
         ground::SetEye(eye, input::StanceIndex(), !input::InCutscene() && !mountseat::Seated(), input::BodyPose());
     ground::OnFrame();
@@ -3511,8 +4081,12 @@ void OnPresent(IDXGISwapChain* swap) {
     camera::Probe();
     aim::Probe();
 
+    // (A film's screen holds the overlay's draws over it only for a frame whose film step says so: RenderFrame's FilmStep, below; with no frame
+    // worked, the game's draws as before.)
+    overlay::SetFilm(false);
     if (g_failed || !TryInit(swap)) {
         input::LetGo(SessionLost());  // (lost for good, by its event or a call's result: nothing kept down; otherwise none made yet)
+        DrawNoHeadset(swap);          // (one eye in the window, never both side by side)
         return;
     }
     PollEvents();
@@ -3520,6 +4094,8 @@ void OnPresent(IDXGISwapChain* swap) {
         RenderFrame(swap);
     else
         input::LetGo(SessionLost());
+    if (!g_running)
+        DrawNoHeadset(swap);  // (one eye in the window, never both side by side)
 }
 
 void OnResize() {

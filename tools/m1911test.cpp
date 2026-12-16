@@ -697,7 +697,7 @@ void FloorplatePinch() {
 }
 
 // 16 (#90): a hand cupping the pistol's grip is the other hand's front grip, never the seated magazine's take: the floorplate pinch's hand moved 4 cm
-// and 6 cm up the frame, onto the grip, squeezed, takes nothing (freehands test 15's left on the game's own hold took the seated magazine at every
+// and 6 cm up the frame, onto the grip, squeezed, takes nothing (freehands test 16's left on the game's own hold took the seated magazine at every
 // squeeze but the first); 1 cm up, still under the grip's end, it takes it, as 14's from below.
 void CupNotMagazine() {
     const handmag::Gun& g = m1911rows::kMag;

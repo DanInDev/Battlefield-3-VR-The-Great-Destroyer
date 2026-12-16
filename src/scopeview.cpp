@@ -11,9 +11,12 @@
 
 #include "camera.h"
 #include "framemem.h"
+#include "gamebuild.h"
 #include "gputime.h"
 #include "log.h"
+#include "scopeglare.h"
 #include "scopegov.h"
+#include "scopezoom.h"
 
 // The game's world renderer (bf3.exe 1.6, not relocated, read in the memory image; its one object is made for each level by the factory, 0x48880 bytes). Everything of the frame that belongs to one renderer is
 // in the object: its targets (own size), its passes, its settings. The camera comes in with each dispatch. So a second object is a second picture of the same world: it dispatches first, on the game's client
@@ -25,12 +28,13 @@ std::atomic<bool> g_drawing{false};
 
 namespace {
 
-constexpr uintptr_t kFactory = 0x017C7F10, kDispatchAt = 0x017C7F70, kRenderAt = 0x017CA330, kFrameAt = 0x017C8540, kPostAt = 0x0068F600, kLightsAt = 0x017B3F30, kViewSetupAt = 0x017C22D0, kDestroyAt = 0x017C7B70;
-constexpr uint32_t kRendererVtable = 0x02238B48;
+// (Every address here is the build the mod was made for's, and the code's bytes below: gamebuild.h gives the running build's own.)
+constexpr gamebuild::Va kFactory = 0x017C7F10, kDispatchAt = 0x017C7F70, kRenderAt = 0x017CA330, kFrameAt = 0x017C8540, kPostAt = 0x0068F600, kLightsAt = 0x017B3F30, kViewSetupAt = 0x017C22D0, kDestroyAt = 0x017C7B70;
+constexpr gamebuild::Va kRendererVtable = 0x02238B48;
 // The entity renderers by their vtables: its own occlusion, and the world's light bounce, which is global, aren't shared; the terrain's is watched.
-constexpr uint32_t kOcclusionVtable = 0x02237778, kBounceVtable = 0x02238728, kTerrainVtable = 0x020D3574;
-constexpr uintptr_t kDeviceHolder = 0x023577D4;
-constexpr uintptr_t kDeviceBack = 0x017BBD50;
+constexpr gamebuild::Va kOcclusionVtable = 0x02237778, kBounceVtable = 0x02238728, kTerrainVtable = 0x020D3574;
+constexpr gamebuild::Va kDeviceHolder = 0x023577D4;
+constexpr gamebuild::Va kDeviceBack = 0x017BBD50;
 
 constexpr uint8_t kDispatchStart[] = {0x55, 0x8B, 0xEC, 0x83, 0xE4, 0xF0, 0x83, 0xEC, 0x64, 0x53, 0x56, 0x57};
 constexpr uint8_t kFrameStart[] = {0x55, 0x8B, 0xEC, 0x83, 0xE4, 0xF0, 0xB8, 0x74, 0xA8, 0x00, 0x00, 0xE8};
@@ -120,6 +124,7 @@ struct Line {
     float z[3], y[3], at[3];  // its line, its up, the glass's middle from the eye: right, up, back
     float radius = 0.0f, off = 0.0f, power = 0.0f;
     float focal = 0.0f;  // the eye's picture's pixels per unit of slope (906 at 100 degrees and 2160)
+    bool magnified = false;  // magnified under 1.5 all the same (the Javelin's CLU: NoteLens)
     int eye = -1;
     ULONGLONG when = 0;
     uint32_t frame = 0;  // the eyes' frame its lens was drawn in (the dispatch's own count)
@@ -166,7 +171,7 @@ std::atomic<int> g_shareMask{0x1E};
 // first eye's terrain, made this frame for a wider view round the same place. Its particles likewise: a renderer of its own drew them as flat cards (the user, 2026-11-05: "it's all squares"), so it
 // draws the first eye's, made for the same place and facing the same way. Each borrowed renderer's place in the two lists.
 struct Borrowed {
-    uint32_t vtable;
+    gamebuild::Va vtable;
     const char* name;
     int first = -1, second = -1;
     std::atomic<uint32_t> kept{0}, seen{0};  // the last frame's entries, for the log
@@ -190,14 +195,14 @@ T Read(uintptr_t at) {
     return v;
 }
 
-bool SameCode(uintptr_t at, const uint8_t* code, size_t size) {
+bool SameCode(const gamebuild::Va& at, const uint8_t* code, size_t size) {
     uint8_t now[16];
-    return size <= sizeof(now) && camera::SafeRead(at, now, size) && std::memcmp(now, code, size) == 0;
+    return size <= sizeof(now) && camera::SafeRead(at, now, size) && gamebuild::Same(gamebuild::Key(at), code, now, size);
 }
 
 // Which of the eyes' entity renderers it shares, by what they are, not where they sit in the list (another level's may be in another order): the bit of each in weapon.txt "scopeviewshare".
 constexpr struct {
-    uint32_t vtable;
+    gamebuild::Va vtable;
     int bit;
 } kShareable[] = {{0x02238760, 1}, {0x020D3574, 2}, {0x02246040, 3}, {0x022463D4, 4}};
 
@@ -251,8 +256,9 @@ bool OwnSettings(uint8_t* second) {
     uint8_t* shared = *reinterpret_cast<uint8_t**>(second + 0x8988);
     if (!shared)
         return false;
-    auto clone = reinterpret_cast<CloneFn>(0x00450060);
-    auto release = reinterpret_cast<ReleaseFn>(0x00448320);
+    constexpr gamebuild::Va kCloneAt = 0x00450060, kReleaseAt = 0x00448320;
+    auto clone = reinterpret_cast<CloneFn>(static_cast<uintptr_t>(kCloneAt));
+    auto release = reinterpret_cast<ReleaseFn>(static_cast<uintptr_t>(kReleaseAt));
     uint8_t* own = clone(shared, nullptr, *reinterpret_cast<void**>(second + 0x14), nullptr, nullptr);
     if (!own)
         return false;
@@ -284,6 +290,91 @@ bool OwnSettings(uint8_t* second) {
     if (const int ownSize = g_shadowGameOwn.load(std::memory_order_relaxed); ownSize > 0)
         *reinterpret_cast<int32_t*>(own + 0x50) = ownSize;
     return true;
+}
+
+// A read through a pointer the game's memory gave (not one of the mod's own objects): only from a committed page a program reads, never a guard page
+// nor the graphics card's uncached or write-combined memory (the AMD rule: such reads are slow, and a guard page's are the game's), and guarded (a
+// fault reads as 0).
+template <class T>
+T ReadChecked(uintptr_t at) {
+    MEMORY_BASIC_INFORMATION mbi{};
+    if (at < 0x10000 || !VirtualQuery(reinterpret_cast<LPCVOID>(at), &mbi, sizeof(mbi)) || mbi.State != MEM_COMMIT ||
+        (mbi.Protect & (PAGE_GUARD | PAGE_NOACCESS | PAGE_NOCACHE | PAGE_WRITECOMBINE)) ||
+        !(mbi.Protect & (PAGE_READONLY | PAGE_READWRITE | PAGE_WRITECOPY | PAGE_EXECUTE_READ | PAGE_EXECUTE_READWRITE | PAGE_EXECUTE_WRITECOPY)) ||
+        at + sizeof(T) > reinterpret_cast<uintptr_t>(mbi.BaseAddress) + mbi.RegionSize)
+        return T{};
+    return Read<T>(at);
+}
+
+// A byte of the second's own settings written the same careful way: a page that isn't the program's to write, nothing written (false).
+bool WriteByteChecked(uintptr_t at, uint8_t value) {
+    MEMORY_BASIC_INFORMATION mbi{};
+    if (at < 0x10000 || !VirtualQuery(reinterpret_cast<LPCVOID>(at), &mbi, sizeof(mbi)) || mbi.State != MEM_COMMIT ||
+        (mbi.Protect & (PAGE_GUARD | PAGE_NOACCESS | PAGE_NOCACHE | PAGE_WRITECOMBINE)) || !(mbi.Protect & (PAGE_READWRITE | PAGE_EXECUTE_READWRITE)))
+        return false;
+    __try {
+        *reinterpret_cast<volatile uint8_t*>(at) = value;
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
+// weapon.txt "scopeglare 2" (scopeglare.h): the scope's own picture draws the engine's lens flares, placed, sized and occluded for its own camera. Its
+// settings' +1BE (lens flares) and +1C1 (their occlusion queries), in its own clone at +8988 (OwnSettings made them 0), which the engine copies into
+// the live settings it reads (+8984) at this very dispatch; only with its flare object made (+8BA4: made with the renderer, when the eyes' flares were
+// on) and reading those live settings (the object's +C). Written only on a change; any other mode, or the object not as it should be: 0, as before.
+// Client thread, from the second's dispatch.
+int g_flaresWritten = 0;                 // what the clone holds by the mod's last write (0: as OwnSettings made it)
+std::atomic<uint32_t> g_flareObject{0};  // the flare object while the second's own flares are on (FrameHook: their first drawing's time), else 0
+int g_flaresSaid = -1;                   // the last state said (scopeglare::FlareWhy; -1 none yet)
+bool g_flaresWriteFailSaid = false;
+
+void ApplyOwnFlares(uint8_t* second) {
+    const uintptr_t at = reinterpret_cast<uintptr_t>(second);
+    const int mode = scopezoom::GlareMode();
+    const bool wanted = scopeglare::OwnFlares(mode);  // (not wanted: nothing of the game's read, the clone put back to 0 if the mod had written 1)
+    const uint32_t flare = wanted ? Read<uint32_t>(at + 0x8BA4) : 0;
+    const uint32_t reads = flare ? ReadChecked<uint32_t>(flare + 0xC) : 0;
+    const uint32_t live = wanted ? Read<uint32_t>(at + 0x8984) : 0;
+    const scopeglare::FlareStep step = scopeglare::StepOwnFlares(mode, flare, reads, live, g_flaresWritten);
+    if (step.write) {
+        const uint32_t own = Read<uint32_t>(at + 0x8988);
+        const uint8_t was = static_cast<uint8_t>(g_flaresWritten);
+        const bool first = own && WriteByteChecked(own + 0x1BE, step.value);
+        const bool both = first && WriteByteChecked(own + 0x1C1, step.value);
+        if (!both) {
+            if (first)
+                WriteByteChecked(own + 0x1BE, was);  // (never one without the other)
+            g_flareObject.store(0, std::memory_order_relaxed);
+            if (!g_flaresWriteFailSaid)
+                Log("Scope view: its own lens flares can't be: its settings (%08X) could not be written", own);
+            g_flaresWriteFailSaid = true;
+            return;
+        }
+        g_flaresWritten = step.value;
+    }
+    g_flareObject.store(step.why == scopeglare::FlareWhy::kOn ? flare : 0, std::memory_order_relaxed);
+    const int why = static_cast<int>(step.why);
+    if (why == g_flaresSaid)
+        return;
+    const bool first = g_flaresSaid < 0;
+    g_flaresSaid = why;
+    switch (step.why) {
+    case scopeglare::FlareWhy::kOn:
+        Log("Scope view: its own lens flares on (its settings +1BE and +1C1; flare object %08X, reading settings %08X, its own %08X)", flare, reads, live);
+        break;
+    case scopeglare::FlareWhy::kOff:
+        if (!first)  // (nothing to say before they were ever on: off as before)
+            Log("Scope view: its own lens flares off, as before");
+        break;
+    case scopeglare::FlareWhy::kNoObject:
+        Log("Scope view: its own lens flares can't be: no flare object (the game's flares were off when it was made)");
+        break;
+    case scopeglare::FlareWhy::kOtherSettings:
+        Log("Scope view: its own lens flares can't be: its flare object %08X reads settings %08X, not its own %08X", flare, reads, live);
+        break;
+    }
 }
 
 // The eyes' shadow maps kept at the size asked for, once a frame from their dispatch: written over the game's own number or the mod's last, and the game's own put back when nothing
@@ -337,7 +428,7 @@ void KeepBlurPasses(uint8_t* eyes) {
 }
 
 bool Create(uint8_t* first, int size) {
-    uint8_t* device = *reinterpret_cast<uint8_t**>(kDeviceHolder);
+    uint8_t* device = *static_cast<uint8_t**>(gamebuild::Ptr(kDeviceHolder));
     if (!device)
         return false;
     RendererParams params{};
@@ -349,7 +440,7 @@ bool Create(uint8_t* first, int size) {
     void* const wasBack = *reinterpret_cast<void**>(device + 0x314);
     LARGE_INTEGER t0, t1;
     QueryPerformanceCounter(&t0);
-    uint8_t* second = reinterpret_cast<FactoryFn>(kFactory)(*reinterpret_cast<void**>(first + 0x14), &params);
+    uint8_t* second = reinterpret_cast<FactoryFn>(static_cast<uintptr_t>(kFactory))(*reinterpret_cast<void**>(first + 0x14), &params);
     // The device's callback goes to the newest renderer: back to the eyes'.
     *reinterpret_cast<void**>(device + 0x310) = wasFirst;
     *reinterpret_cast<void**>(device + 0x314) = wasBack;
@@ -375,10 +466,11 @@ bool Create(uint8_t* first, int size) {
         using EmittersFn = void*(__fastcall*)(void* self, void*, void* allocator, void* settings);
         using GetterFn = void*(__fastcall*)(void* self, void*);
         using AddFn = void(__fastcall*)(void* self, void*, void* renderer);
-        uint8_t* owner = *reinterpret_cast<uint8_t**>(0x02384D78);
+        constexpr gamebuild::Va kOwnerAt = 0x02384D78, kAllocAt = 0x0041BE10, kEmittersAt = 0x0187E300;
+        uint8_t* owner = *static_cast<uint8_t**>(gamebuild::Ptr(kOwnerAt));
         void* settings = owner ? reinterpret_cast<GetterFn>(reinterpret_cast<uint32_t*>(*reinterpret_cast<uint32_t*>(owner))[0x38 / 4])(owner, nullptr) : nullptr;
-        void* memory = settings ? reinterpret_cast<AllocFn>(0x0041BE10)(allocator, nullptr, 0x1E550, 16) : nullptr;
-        void* emitters = memory ? reinterpret_cast<EmittersFn>(0x0187E300)(memory, nullptr, allocator, settings) : nullptr;
+        void* memory = settings ? reinterpret_cast<AllocFn>(static_cast<uintptr_t>(kAllocAt))(allocator, nullptr, 0x1E550, 16) : nullptr;
+        void* emitters = memory ? reinterpret_cast<EmittersFn>(static_cast<uintptr_t>(kEmittersAt))(memory, nullptr, allocator, settings) : nullptr;
         if (emitters) {
             reinterpret_cast<AddFn>(reinterpret_cast<uint32_t*>(*reinterpret_cast<uint32_t*>(second))[0x20 / 4])(second, nullptr, emitters);
             Log("Scope view: its own particles' renderer at %08X", reinterpret_cast<uintptr_t>(emitters));
@@ -392,6 +484,8 @@ bool Create(uint8_t* first, int size) {
     QueryPerformanceCounter(&t1);
     g_second = second;
     g_first = first;
+    g_flaresWritten = 0;  // (its clone fresh from OwnSettings: its lens flares off; "scopeglare 2" puts them on at its next dispatch)
+    g_flaresSaid = -1;
     g_warm = true;  // dispatched once now, not drawn: its targets are rebuilt for its own settings at the level's start, not the first time a scope's raised
     Log("Scope view: a second renderer at %08X, %dx%d, made in %.1f ms; the eyes' at %08X", reinterpret_cast<uintptr_t>(second), size, size, static_cast<double>(t1.QuadPart - t0.QuadPart) * 1000.0 / static_cast<double>(g_ticksPerSecond.QuadPart), reinterpret_cast<uintptr_t>(first));
     return true;
@@ -529,6 +623,7 @@ bool Wanted() {
     scopegov::Seen seen;
     seen.ageMs = now - line.when;
     seen.power = line.power, seen.radius = line.radius, seen.off = line.off, seen.focal = line.focal, seen.back = line.at[2];
+    seen.magnified = line.magnified;  // (the Javelin's CLU, 1.43: a magnified sight's rules; every other lens as before)
     const scopegov::Turned turned = scopegov::StepView(s_view, seen, now);
     if (turned == scopegov::Turned::kOn || turned == scopegov::Turned::kOnPastCap) {
         g_on.store(true, std::memory_order_relaxed);
@@ -584,13 +679,15 @@ void __fastcall DispatchHook(uint8_t* self, void*, RenderParams* params, Handle*
             own.descs = g_desc;
             own.dt = own.dt2 = 0.0f;
             Handle a, b;
-            const auto init = reinterpret_cast<HandleInitFn>(0x009E6000);
+            constexpr gamebuild::Va kHandleInitAt = 0x009E6000, kWaitAt = 0x00473C00;
+            const auto init = reinterpret_cast<HandleInitFn>(static_cast<uintptr_t>(kHandleInitAt));
             init(&a, nullptr);
             init(&b, nullptr);
             const uint32_t usedBefore = framemem::Used();
             g_inSecondDispatch.store(true, std::memory_order_release);
+            ApplyOwnFlares(g_second);  // (weapon.txt "scopeglare 2": its own lens flares, copied into its live settings by this dispatch)
             g_dispatch(g_second, nullptr, &own, &a, &b);
-            const auto wait = reinterpret_cast<WaitFn>(0x00473C00);
+            const auto wait = reinterpret_cast<WaitFn>(static_cast<uintptr_t>(kWaitAt));
             wait(&b);
             wait(&a);
             g_inSecondDispatch.store(false, std::memory_order_release);
@@ -683,11 +780,17 @@ void __fastcall FrameHook(uint8_t* self, void*) {
             *reinterpret_cast<uint32_t*>(g_second + kViewFirst + 0x1F2A0) = *reinterpret_cast<const uint32_t*>(self + kViewFirst + 0x1F2A0);
             LARGE_INTEGER t0, t1;
             QueryPerformanceCounter(&t0);
+            // "scopeglare 2": the drawing in which the engine first makes its flares' occlusion queries (their object's +1000 set then) is timed.
+            const uint32_t flare = g_flareObject.load(std::memory_order_relaxed);
+            const bool queriesMade = !flare || ReadChecked<uint8_t>(flare + 0x1000) != 0;
             g_drawing.store(true, std::memory_order_relaxed);
             g_render(g_second, nullptr);
             g_drawing.store(false, std::memory_order_relaxed);
             gputime::Stamp(gputime::kScopeView);
             QueryPerformanceCounter(&t1);
+            if (!queriesMade && ReadChecked<uint8_t>(flare + 0x1000) != 0)
+                Log("Scope view: its own glares' first drawing took %.1f ms on the render thread (the engine made its occlusion queries then)",
+                    static_cast<double>(t1.QuadPart - t0.QuadPart) * 1000.0 / static_cast<double>(g_ticksPerSecond.QuadPart));
             g_renderTicks.fetch_add(t1.QuadPart - t0.QuadPart, std::memory_order_relaxed);
             g_renders.fetch_add(1, std::memory_order_relaxed);
             drawn = true;
@@ -726,6 +829,7 @@ void* __fastcall DestroyHook(uint8_t* self, void*, uint32_t flags) {
         uint8_t* second = g_second;
         g_second = nullptr;
         g_first = nullptr;
+        g_flareObject.store(0, std::memory_order_relaxed);  // (its flare object goes with it)
         g_pictureNow.store(false, std::memory_order_relaxed);
         g_readyFrame.store(0xFFFFFFFFu, std::memory_order_relaxed);
         for (Borrowed& b : g_borrowed)
@@ -746,14 +850,14 @@ bool HookOne(uintptr_t at, void* detour, void** original, const char* name) {
 }
 
 void Hook() {
-    if (g_hooked || g_hookFailed)
+    if (g_hooked || g_hookFailed || !gamebuild::Known())  // (a bf3.exe the mod has no table for: never hooked; said once at the start)
         return;
     if (!SameCode(kDispatchAt, kDispatchStart, sizeof(kDispatchStart)) || !SameCode(kFrameAt, kFrameStart, sizeof(kFrameStart)) || !SameCode(kRenderAt, kRenderStart, sizeof(kRenderStart)) ||
         !SameCode(kPostAt, kPostStart, sizeof(kPostStart)) || !SameCode(kLightsAt, kLightsStart, sizeof(kLightsStart)) || !SameCode(kViewSetupAt, kViewSetupStart, sizeof(kViewSetupStart)) ||
         !SameCode(kDestroyAt, kDestroyStart, sizeof(kDestroyStart)) || !SameCode(kFactory, kFactoryStart, sizeof(kFactoryStart)))
         return;  // the code isn't there yet (it's decrypted at start-up), or it's another version: then never
     QueryPerformanceFrequency(&g_ticksPerSecond);
-    g_render = reinterpret_cast<RenderFn>(kRenderAt);
+    g_render = reinterpret_cast<RenderFn>(static_cast<uintptr_t>(kRenderAt));
     const bool ok = HookOne(kFrameAt, reinterpret_cast<void*>(&FrameHook), reinterpret_cast<void**>(&g_frame), "the frame's passes") &&
                     HookOne(kPostAt, reinterpret_cast<void*>(&PostHook), reinterpret_cast<void**>(&g_post), "the post") &&
                     HookOne(kLightsAt, reinterpret_cast<void*>(&LightsHook), reinterpret_cast<void**>(&g_lights), "the lights") &&
@@ -762,7 +866,7 @@ void Hook() {
                     HookOne(kDispatchAt, reinterpret_cast<void*>(&DispatchHook), reinterpret_cast<void**>(&g_dispatch), "the dispatch");
     // The borrowed renderers' own dispatches, passed over for its view: here with the rest, at start-up, not in the middle of a level's frame. Each checked by its first bytes; one that isn't as read
     // stays unhooked, and its renderer then isn't shared (ShareRenderers).
-    constexpr uintptr_t kBorrowedAt[2] = {0x009C5690, 0x01884A50};
+    constexpr gamebuild::Va kBorrowedAt[2] = {0x009C5690, 0x01884A50};
     static constexpr uint8_t kBorrowedStart[2][12] = {{0x55, 0x8B, 0xEC, 0x83, 0xE4, 0xF0, 0x81, 0xEC, 0xA4, 0x07, 0x00, 0x00}, {0x83, 0xEC, 0x4C, 0x53, 0x55, 0x56, 0x8B, 0xF1, 0xC7, 0x86, 0x40, 0xE5}};
     void* const detours[2] = {reinterpret_cast<void*>(&TerrainDispatchHook), reinterpret_cast<void*>(&ParticlesDispatchHook)};
     for (int k = 0; ok && k < 2; ++k) {
@@ -775,12 +879,12 @@ void Hook() {
             continue;
         }
         void* original = nullptr;
-        if (MH_CreateHook(reinterpret_cast<void*>(kBorrowedAt[k]), detours[k], &original) != MH_OK) {
+        if (MH_CreateHook(gamebuild::Ptr(kBorrowedAt[k]), detours[k], &original) != MH_OK) {
             Log("Scope view: the %s' dispatch couldn't be hooked: not borrowed", g_borrowed[k].name);
             continue;
         }
-        if (MH_EnableHook(reinterpret_cast<void*>(kBorrowedAt[k])) != MH_OK) {
-            MH_RemoveHook(reinterpret_cast<void*>(kBorrowedAt[k]));
+        if (MH_EnableHook(gamebuild::Ptr(kBorrowedAt[k])) != MH_OK) {
+            MH_RemoveHook(gamebuild::Ptr(kBorrowedAt[k]));
             Log("Scope view: the %s' dispatch couldn't be hooked: not borrowed", g_borrowed[k].name);
             continue;
         }
@@ -930,14 +1034,16 @@ bool PictureFrom(int eye, const float* v, float* rows) {
     return true;
 }
 
-void NoteLens(int eye, const float* v, const float* scope, float radiusPixels, float offPixels, float power, float focal) {
+void NoteLens(int eye, const float* v, const float* scope, float radiusPixels, float offPixels, float power, float focal, bool magnified) {
     if (g_size.load(std::memory_order_relaxed) <= 0 || eye < 0 || eye > 1)
         return;
     std::lock_guard lock(g_rowsMutex);
     Line& line = g_line;
     // The eye looking through it: the one with the bigger lens, nearer its line; the other's only when that one's gone. (Another sight's, a reflex sight's, only once that one's gone.)
+    // (A lens magnified under 1.5, the Javelin's CLU, counts as magnified both ways; with none, the rule as it was.)
     const ULONGLONG now = GetTickCount64();
-    if (now - line.when < 40 && ((line.eye != eye && radiusPixels - offPixels < line.radius - line.off) || (power <= 1.5f && line.power > 1.5f)))
+    if (now - line.when < 40 &&
+        ((line.eye != eye && radiusPixels - offPixels < line.radius - line.off) || (power <= 1.5f && !magnified && (line.power > 1.5f || line.magnified))))
         return;
     line.focal = focal;
     for (int c = 0; c < 3; ++c) {
@@ -948,6 +1054,7 @@ void NoteLens(int eye, const float* v, const float* scope, float radiusPixels, f
     line.radius = radiusPixels;
     line.off = offPixels;
     line.power = power;
+    line.magnified = magnified;
     line.eye = eye;
     line.when = now;
     line.frame = g_drawnFrame.load(std::memory_order_relaxed);
@@ -967,8 +1074,8 @@ void SetKickSlack(float radians) {
 // its line and in front of the eye (Wanted's own rule for keeping the view on).
 static bool LensLookedLocked(ULONGLONG now) {
     const Line& line = g_line;
-    return line.when && now - line.when <= kLensGone && line.power > 1.5f && line.radius >= 55.0f && scopegov::LensOnLine(line.off, line.radius, line.focal) &&
-           scopegov::InFront(line.at[2]);
+    return line.when && now - line.when <= kLensGone && (line.power > 1.5f || line.magnified) && line.radius >= 55.0f &&
+           scopegov::LensOnLine(line.off, line.radius, line.focal) && scopegov::InFront(line.at[2]);
 }
 
 void SetGovernor(bool on) {

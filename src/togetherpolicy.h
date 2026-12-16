@@ -41,6 +41,12 @@ enum class Feature {
     kFrameMemory,        // framemem.cpp: the allocator's free hooked (VU hooks the same function: 0x00418290)
     kFootsteps,          // footsteps.cpp: the animation list's pushes hooked (VU hooks the same functions: 0x00525740, 0x00525780)
     kMarkers,            // markers.cpp: the HUD's world markers hooked (VU hooks the same function: 0x0094AB90)
+    // The original mod's own since 0.1.17 that this fork's together work does its own way (docs/UPSTREAM-SYNC.md: the campaign's as the original has
+    // them, together mode's as this fork has them):
+    kCampaignKnife,      // knifehand.h, knifehip.h, knifestrike.h, emptyhands.h: together's knife is itemrows.h's and HangStep's (hands.cpp)
+    kGrenadesByHand,     // grenades.cpp: the grenade's data written on the campaign's server; together's throw goes through the server mod (#54)
+    kVanKnock,           // vanknockrun.cpp: a campaign level's own van (Operation Swordbreaker)
+    kCampaignGuns,       // skin.cpp's opt-in gun rows (KindOn): measured in the campaign, none tried on a server yet (weapon.txt "campaignguns 1")
     kCount
 };
 
@@ -51,8 +57,12 @@ constexpr Kind KindOf(Feature f) {
     case Feature::kRecoilData: return Kind::kOff;
     case Feature::kAmmoByHand:
     case Feature::kPickupsByHand:
+    case Feature::kGrenadesByHand:
     case Feature::kUsePointServer: return Kind::kAuthority;
     case Feature::kServerSoldiers:
+    case Feature::kCampaignKnife:
+    case Feature::kVanKnock:
+    case Feature::kCampaignGuns:
     case Feature::kQte: return Kind::kCampaign;
     case Feature::kWeaponCamera:
     case Feature::kHands:

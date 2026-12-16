@@ -9,6 +9,7 @@
 #include <cstring>
 
 #include "camera.h"
+#include "gamebuild.h"
 #include "headmove.h"
 #include "skin.h"
 #include "input.h"
@@ -23,7 +24,8 @@ namespace {
 // Within a camera block: FOV pair +0x48, aspect +0x58. The first-person views the player's own arms,
 // gun and legs are drawn with aren't made from that block (both eyes' come from one camera, the
 // weapon camera's; turned, the body still moved with the head): skin.cpp turns those as they're uploaded.
-constexpr uintptr_t kBuildViews = 0x01018E70;
+// (Every address here is bf3.exe 1.6.0.0's, and the code's bytes: gamebuild.h gives the running build's own.)
+constexpr gamebuild::Va kBuildViews = 0x01018E70;
 constexpr uint8_t kBuildViewsStart[] = {0x55, 0x8B, 0xEC, 0x83, 0xE4, 0xF0, 0x81, 0xEC, 0x74, 0x0E, 0x00, 0x00};
 constexpr size_t kViewSize = 0x1100;
 constexpr size_t kMainCamera = 0x30, kCullCamera = 0x4B0, kFirstPersonCamera = 0x930, kCameraSize = 0x480;
@@ -32,8 +34,8 @@ constexpr size_t kViewport = 0x10;  // x, y, width, height (int32 each)
 
 // GameRenderSettings, as the view builder reads it: [[bf3.exe+1F84D78]+0x3C], recognised by its
 // vtable; SplitScreenTestViewCount at +0x40 (BF3's type tables).
-constexpr uintptr_t kSettingsOwner = 0x02384D78;
-constexpr uintptr_t kSettingsVtable = 0x02138E50;
+constexpr gamebuild::Va kSettingsOwner = 0x02384D78;
+constexpr gamebuild::Va kSettingsVtable = 0x02138E50;
 constexpr size_t kViewCount = 0x40;
 
 using BuildViewsFn = void(__fastcall*)(void* self, void* edx, void* source, uint32_t* count, uint8_t* views);
@@ -276,15 +278,23 @@ void MakeEyes(uint8_t* views) {
     float headMove[3] = {};
     bool headMoved = false;
     camera::BeginViews();  // one turn for both eyes and their cull cameras
+    // On a mounted gun (weapon.txt "mountgun 1", mountseat.h): the cameras at the gunner's eye, fixed to the vehicle, the head's move on top; never at the
+    // game's camera, which swings on its arm as the gun turns and tilts (mounted_gun.md 4.2). Without it nothing changes here.
+    float seatEye[3] = {};
+    const bool seat = camera::FrameSeatEye(seatEye);
     for (int e = 0; e < 2; ++e) {
         auto main = reinterpret_cast<float*>(eye[e] + kMainCamera);
         auto cull = reinterpret_cast<float*>(eye[e] + kCullCamera);
         auto firstPerson = reinterpret_cast<float*>(eye[e] + kFirstPersonCamera);
         camera::TurnToHead(main, firstPerson);
         camera::TurnToHead(cull);
+        if (seat)
+            for (float* m : {main, cull, firstPerson})
+                for (int i = 0; i < 3; ++i)
+                    m[12 + i] += seatEye[i] - gameEye[i];
         // The head's place in the room moves all of them alike, once a build (headmove.h): the eyes' turns are the same.
         if (e == 0)
-            headMoved = headmove::Build(gameEye, gameBack, rowsStale, headMove);
+            headMoved = headmove::Build(seat ? seatEye : gameEye, gameBack, rowsStale, headMove);
         if (headMoved)
             for (float* m : {main, cull, firstPerson})
                 for (int i = 0; i < 3; ++i)
@@ -360,7 +370,9 @@ void MakeEyes(uint8_t* views) {
         for (int i = 0; i < 3; ++i)
             firstPersonEye[i] = gameEye[i] + (carried ? headMove[i] : 0.0f);
         skin::NoteWorldEye(firstPersonEye);
-        skin::NoteMainCamera(gameEye, reinterpret_cast<const float*>(eye[0] + kMainCamera),
+        // (the game camera's rows only when they are this build's own: rows the mod left there at the build before tell nothing of where the game's camera
+        // looks, the review of lane-seat4-1202, its third finding)
+        skin::NoteMainCamera(gameEye, rowsStale ? nullptr : built.gameRows, reinterpret_cast<const float*>(eye[0] + kMainCamera),
                              reinterpret_cast<const float*>(eye[1] + kMainCamera));
     }
     // Read back: with two views the pointer chain to the render camera leads nowhere, and the
@@ -423,10 +435,10 @@ void __fastcall BuildViewsHook(void* self, void* edx, void* source, uint32_t* co
 // The view builder hooked once its code is there (bf3.exe decrypts itself at start-up).
 void Hook() {
     uint8_t start[sizeof(kBuildViewsStart)];
-    if (!camera::SafeRead(kBuildViews, start, sizeof(start)) ||
-        std::memcmp(start, kBuildViewsStart, sizeof(start)) != 0)
+    if (!gamebuild::Known() || !camera::SafeRead(kBuildViews, start, sizeof(start)) ||
+        !gamebuild::Same(gamebuild::Key(kBuildViews), kBuildViewsStart, start, sizeof(start)))
         return;
-    void* target = reinterpret_cast<void*>(kBuildViews);
+    void* target = gamebuild::Ptr(kBuildViews);
     if (MH_CreateHook(target, reinterpret_cast<void*>(&BuildViewsHook), reinterpret_cast<void**>(&g_buildViews)) !=
             MH_OK ||
         MH_EnableHook(target) != MH_OK) {

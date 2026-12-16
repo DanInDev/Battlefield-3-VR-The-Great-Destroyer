@@ -6,14 +6,18 @@
 #include <algorithm>
 #include <atomic>
 #include <cmath>
+#include <cstdio>
 #include <cstring>
 #include <mutex>
 
 #include "config.h"
 #include "depth3d.h"
 #include "log.h"
+#include "streamsmooth.h"
 
 namespace {
+
+using streamsmooth::Fits;
 
 constexpr float kPi = 3.14159265f;
 // A jump in where the head looks bigger than this from one frame to the next (a recenter, a cut) is gone to at once.
@@ -29,11 +33,14 @@ std::atomic<float> g_aspect{16.0f / 9.0f};
 // The whole eye's picture fitted into that shape, as tall as the view, black at its sides (as seen in the headset:
 // the user, 2026-11-01), instead of the view filled with its middle.
 std::atomic<bool> g_fit{false};
-std::atomic<bool> g_steady{true};
+// 0: as the head moves; 1: steadied with the horizon level (Aim's OneEuro on yaw and pitch); 2: smoothed with the head's tilt kept
+// (streamsmooth.h, Smoothed).
+std::atomic<int> g_steady{1};
 std::atomic<float> g_still{0.5f};    // Hz
 std::atomic<float> g_speedUp{3.0f};  // Hz per radian a second
 std::atomic<float> g_tiltDeg{0.0f};
 std::atomic<bool> g_restart{false};
+bool g_filmSaid = false;  // this film's line said (DrawFilm; FilmOver: again for the next)
 
 // bf3vr.ini's settings, once, before anything changes them (Home, weapon.txt).
 void Load() {
@@ -98,6 +105,11 @@ struct Resources {
     ID3D11ShaderResourceView* eyeView = nullptr;
     UINT eyeWidth = 0, eyeHeight = 0;
     DXGI_FORMAT eyeFormat = DXGI_FORMAT_UNKNOWN;
+    // A film's part of the back buffer, copied out while a film plays (DrawFilm), let go of when it's over.
+    ID3D11Texture2D* film = nullptr;
+    ID3D11ShaderResourceView* filmView = nullptr;
+    UINT filmWidth = 0, filmHeight = 0;
+    DXGI_FORMAT filmFormat = DXGI_FORMAT_UNKNOWN;
 } g_res;
 
 template <class T>
@@ -276,10 +288,17 @@ struct OneEuro {
     }
 };
 
-// The window's camera: its yaw and pitch (LookAngles' sense in xr_runtime.cpp, the yaw not wrapped round), level.
+// The window's camera: its yaw and pitch (LookAngles' sense in xr_runtime.cpp, the yaw not wrapped round), level; or smoothed, its whole turn
+// (streamsmooth.h). started: false starts either afresh.
 struct Steadied {
     bool started = false;
     OneEuro yaw, pitch;
+    int mode = 1;  // the way the last frame was drawn (g_steady's): a switch starts afresh
+    bool level = false;  // smoothed: the last frame's turn level about the room's up alone (a cutscene's picture: streamsmooth.h's Level)
+    streamsmooth::Whole whole;
+    streamsmooth::Pace pace;
+    streamsmooth::Meter meter;
+    ULONGLONG meterSince = 0;  // GetTickCount64 of the meter's last line (0: not yet)
 } g_cam;
 
 // A quaternion's turn as a matrix, m[row][column]: its columns are the turned x, y and z axes.
@@ -310,52 +329,72 @@ void Between(const float eye[3][3], const float stream[3][3], float out[3][3]) {
             out[i][j] = eye[0][i] * stream[0][j] + eye[1][i] * stream[1][j] + eye[2][i] * stream[2][j];
 }
 
-// Whether the window's four corners, seen from a camera turned by toImage from the eye's, land on the eye's
-// picture within inside (its edges a little in, so the reads keep off them). The window's edges land as straight
-// lines between them, so the corners are enough.
-bool Fits(const float toImage[3][3], const float extent[2], const float inside[4]) {
-    for (int c = 0; c < 4; ++c) {
-        const float v[3] = {c & 1 ? extent[0] : -extent[0], c & 2 ? extent[1] : -extent[1], -1.0f};
-        float r[3];
-        for (int i = 0; i < 3; ++i)
-            r[i] = toImage[i][0] * v[0] + toImage[i][1] * v[1] + toImage[i][2] * v[2];
-        if (r[2] > -1e-3f)
-            return false;
-        const float x = r[0] / -r[2], y = r[1] / -r[2];
-        if (x < inside[0] || x > inside[1] || y > inside[2] || y < inside[3])
-            return false;
-    }
-    return true;
+// (Fits: whether the window's four corners, seen from a camera turned by toImage from the eye's, land on the eye's picture within inside:
+// streamsmooth.h's, the same code as was here.)
+
+// The eye's own camera, turned down by tilt about its right, or as much of the tilt as the window fits with (the same as was here, by
+// streamsmooth.h's two halves of it: the smoothed way ends there held still).
+void Plain(float tilt, const float extent[2], const float inside[4], float out[3][3]) {
+    streamsmooth::Tilted(streamsmooth::FitTilt(tilt, extent, inside), out);
 }
 
-// The eye's own camera, turned down by tilt about its right, or as much of the tilt as the window fits with.
-void Plain(float tilt, const float extent[2], const float inside[4], float out[3][3]) {
-    auto tilted = [](float t, float m[3][3]) {
-        const float c = std::cos(t), s = std::sin(t);
-        const float turn[3][3] = {{1.0f, 0.0f, 0.0f}, {0.0f, c, s}, {0.0f, -s, c}};
-        std::memcpy(m, turn, sizeof(turn));
-    };
-    tilted(tilt, out);
-    if (tilt == 0.0f || Fits(out, extent, inside))
-        return;
-    float lo = 0.0f, hi = 1.0f;
-    for (int i = 0; i < 12; ++i) {
-        const float mid = 0.5f * (lo + hi);
-        float m[3][3];
-        tilted(tilt * mid, m);
-        (Fits(m, extent, inside) ? lo : hi) = mid;
+// The smoothed way (weapon.txt "streamsteady 2", streamsmooth.h): the whole turn, its tilt kept, paced by the frames' own interval, its figures
+// in the log once a second.
+void Smoothed(const XrQuaternionf& image, float dt, float tilt, const float extent[2], const float inside[4], float out[3][3]) {
+    const streamsmooth::Quat eye{image.x, image.y, image.z, image.w};
+    // A cutscene's picture, drawn without the head's turn, is handed over level at the yaw the hand faced (xr_runtime.cpp, from its third picture
+    // in a row), and with the head's turn again from the first picture after: a switch between the two is the picture's, not the head's, so it's
+    // gone to at once, the scene shown as the eye's own picture as it begins and as it ends (as "streamsteady 0" shows it). Glided, it was shown
+    // off its middle by the head's pitch, roll and yaw off the hand's (12.3 degrees for a head pitched 10 and rolled 8). (The steadied way as it was.)
+    if (const bool level = streamsmooth::Level(eye); level != g_cam.level) {
+        g_cam.level = level;
+        g_cam.started = false;
     }
-    tilted(tilt * lo, out);
+    const float paced = g_cam.pace.Step(dt);
+    const streamsmooth::Frame frame =
+        streamsmooth::Aim(g_cam.whole, g_cam.started, eye, paced, tilt, g_still.load(), g_speedUp.load(), extent, inside, out);
+    g_cam.meter.Add(frame, paced);
+    const ULONGLONG now = GetTickCount64();
+    if (!g_cam.meterSince) {
+        g_cam.meterSince = now;
+        return;
+    }
+    if (now - g_cam.meterSince < 1000)
+        return;
+    g_cam.meterSince = now;
+    streamsmooth::Line l;
+    if (!g_cam.meter.Take(l))
+        return;
+    char afresh[48] = "";
+    if (l.fresh)
+        std::snprintf(afresh, sizeof(afresh), ", started afresh %d times", l.fresh);
+    Log("Stream view, smoothed: turning %.0f degrees a second; a frame's turn off the last's by %.3f degrees on average, %.3f at the worst (the "
+        "eye's own %.3f, %.3f); %.2f degrees behind the eye on average, %.2f at the worst; held to the picture's edge in %d of %d frames%s",
+        l.turning, l.rough, l.roughWorst, l.eyeRough, l.eyeRoughWorst, l.behind, l.behindWorst, l.held, l.frames, afresh);
 }
 
 // The turn from the window's camera into the eye's for this frame's picture, drawn for image.
 void Aim(const XrQuaternionf* image, float dt, const float extent[2], const float inside[4], float out[3][3]) {
     const float tilt = std::clamp(g_tiltDeg.load(), -30.0f, 30.0f) * kPi / 180.0f;
-    if (g_restart.exchange(false))
+    if (g_restart.exchange(false)) {
         g_cam.started = false;
-    if (!image || !g_steady.load()) {
+        // (Smoothed, afresh on the next frames with a pose too: their pictures can still be drawn with the pose from before a recenter.)
+        g_cam.whole.fresh = streamsmooth::kFresh;
+    }
+    // A switch between the ways starts afresh (weapon.txt read again with the same way doesn't).
+    if (const int mode = g_steady.load(); mode != g_cam.mode) {
+        g_cam.mode = mode;
+        g_cam.started = false;
+        g_cam.meter = {};
+        g_cam.meterSince = 0;
+    }
+    if (!image || g_cam.mode == 0) {
         g_cam.started = false;
         Plain(tilt, extent, inside, out);
+        return;
+    }
+    if (g_cam.mode == 2) {
+        Smoothed(*image, dt, tilt, extent, inside, out);
         return;
     }
     float eye[3][3];
@@ -426,25 +465,13 @@ void Aim(const XrQuaternionf* image, float dt, const float extent[2], const floa
     g_cam.pitch.value = pitch + lo * (g_cam.pitch.value - pitch);
 }
 
-}
-
-namespace streamview {
-
-void Draw(ID3D11Device* device, ID3D11Texture2D* back, const XrQuaternionf* image, const XrFovf& fov) {
-    Load();
-    static bool s_drawing = false;
-    if (!g_on.load()) {
-        if (s_drawing) {
-            s_drawing = false;
-            Log("Stream view: off, the window shows both eyes side by side");
-        }
-        g_cam.started = false;
-        return;
-    }
+// The back buffer drawn over with the left eye's picture (Draw's and DrawIdle's work): true when it was. across and shape: the view's width (a
+// tangent) and shape as drawn, fit whether fitted, for the caller's line.
+bool Paint(ID3D11Device* device, ID3D11Texture2D* back, const XrQuaternionf* image, const XrFovf& fov, float& across, float& shape, bool& fit) {
     D3D11_TEXTURE2D_DESC desc;
     back->GetDesc(&desc);
     if (desc.SampleDesc.Count != 1 || desc.Width != 2 * desc.Height || !CreateFixed(device))
-        return;
+        return false;
     ID3D11RenderTargetView* target = nullptr;
     if (!PrepareEye(device, desc) || FAILED(device->CreateRenderTargetView(back, nullptr, &target))) {
         static bool s_logged = false;
@@ -452,7 +479,7 @@ void Draw(ID3D11Device* device, ID3D11Texture2D* back, const XrQuaternionf* imag
             s_logged = true;
             Log("Stream view: the window's picture (format %d) can't be drawn over; it shows both eyes", desc.Format);
         }
-        return;
+        return false;
     }
 
     static LARGE_INTEGER s_frequency{}, s_last{};
@@ -472,22 +499,21 @@ void Draw(ID3D11Device* device, ID3D11Texture2D* back, const XrQuaternionf* imag
                               std::tan(fov.angleDown)};
     if (!(picture[1] - picture[0] > 0.01f) || !(picture[2] - picture[3] > 0.01f)) {
         target->Release();
-        return;  // no field of view known (nothing to map the window onto)
+        return false;  // no field of view known (nothing to map the window onto)
     }
     const float inside[4] = {picture[0] * 0.99f, picture[1] * 0.99f, picture[2] * 0.99f, picture[3] * 0.99f};
     const float asked = std::tan(0.5f * std::clamp(g_fovDeg.load(), 20.0f, 170.0f) * kPi / 180.0f);
-    const float shape = g_aspect.load() > 0.0f ? std::clamp(g_aspect.load(), 0.5f, 4.0f)
-                                               : static_cast<float>(desc.Width) / static_cast<float>(desc.Height);
-    const bool fit = g_fit.load();
+    shape = g_aspect.load() > 0.0f ? std::clamp(g_aspect.load(), 0.5f, 4.0f) : static_cast<float>(desc.Width) / static_cast<float>(desc.Height);
+    fit = g_fit.load();
     // Fitted: as tall as the picture, the shape's width; what's off the picture to the sides is black. Steadied, the
     // window turns on the picture to keep the horizon level as the head rolls, so the circle its corners turn on
     // must fit in the picture (with an eye picture no wider than the window, it could be level at no roll at all).
+    // Smoothed, as wide: it turns on the picture by the head's roll it trails.
     const float tall = std::min(picture[2], -picture[3]);
     const float smallest = std::min({-inside[0], inside[1], inside[2], -inside[3]});
-    const float room = g_steady.load() ? std::sqrt(1.0f + 1.0f / (shape * shape)) : 1.0f;
-    const float across = fit ? tall * shape
-                             : std::min({asked, -inside[0], inside[1], shape * inside[2], -shape * inside[3],
-                                         smallest / room});
+    const float room = g_steady.load() != 0 ? std::sqrt(1.0f + 1.0f / (shape * shape)) : 1.0f;
+    across = fit ? tall * shape
+                 : std::min({asked, -inside[0], inside[1], shape * inside[2], -shape * inside[3], smallest / room});
     const float extent[2] = {across, across / shape};
     float toImage[3][3];
     if (fit) {
@@ -539,7 +565,28 @@ void Draw(ID3D11Device* device, ID3D11Texture2D* back, const XrQuaternionf* imag
     target->Release();
     context->Release();
     depth3d::SaveFinalIfAsked(device, back, L"stream_view.bmp");  // depth3d.txt "save N"
+    return true;
+}
 
+}  // namespace
+
+namespace streamview {
+
+void Draw(ID3D11Device* device, ID3D11Texture2D* back, const XrQuaternionf* image, const XrFovf& fov) {
+    Load();
+    static bool s_drawing = false;
+    if (!g_on.load()) {
+        if (s_drawing) {
+            s_drawing = false;
+            Log("Stream view: off, the window shows both eyes side by side");
+        }
+        g_cam.started = false;
+        return;
+    }
+    float across = 0.0f, shape = 0.0f;
+    bool fit = false;
+    if (!Paint(device, back, image, fov, across, shape, fit))
+        return;
     static bool s_fitShown = false;
     if (!s_drawing || s_fitShown != fit) {
         s_drawing = true;
@@ -548,12 +595,27 @@ void Draw(ID3D11Device* device, ID3D11Texture2D* back, const XrQuaternionf* imag
             Log("Stream view: the window (and OBS's game capture) shows the left eye's whole picture fitted in, "
                 "drawn %.2f:1, black at its sides; Home switches it",
                 shape);
-        else
+        else {
+            const int mode = g_steady.load();
             Log("Stream view: the window (and OBS's game capture) shows the left eye alone, %.0f degrees across, "
                 "drawn %.2f:1%s%s; Home switches it",
                 2.0f * std::atan(across) * 180.0f / kPi, shape,
-                !g_steady.load() ? ", as the head moves" : image ? ", steadied with the horizon level" : "",
+                mode == 0 ? ", as the head moves" : !image ? "" : mode == 2 ? ", smoothed, the head's tilt kept" : ", steadied with the horizon level",
                 image ? "" : " (no headset frame yet: the middle of the eye's picture)");
+        }
+    }
+}
+
+void DrawIdle(ID3D11Device* device, ID3D11Texture2D* back, const XrFovf& fov) {
+    Load();
+    float across = 0.0f, shape = 0.0f;
+    bool fit = false;
+    static bool s_said = false;
+    if (Paint(device, back, nullptr, fov, across, shape, fit) && !s_said) {
+        s_said = true;
+        Log("Stream view: no VR session running: the window shows the left eye alone (the middle of its picture, %.0f degrees across, drawn "
+            "%.2f:1), never both eyes side by side, until the headset takes the game",
+            2.0f * std::atan(across) * 180.0f / kPi, shape);
     }
 }
 
@@ -593,15 +655,22 @@ void SetFit(bool on) {
     g_fit = on;
 }
 
-void SetSteady(bool on, float still, float speedUp) {
+void SetSteady(int mode, float still, float speedUp) {
     Load();
-    if (still > 0.0f)
+    mode = streamsmooth::SteadyMode(static_cast<float>(mode));
+    // (Numbers that aren't finite are left as they were: "streamsteady 2 0.5 inf" made the cutoff not a number.)
+    if (still > 0.0f && std::isfinite(still))
         g_still = still;
-    if (speedUp >= 0.0f)
+    if (speedUp >= 0.0f && std::isfinite(speedUp))
         g_speedUp = speedUp;
-    g_steady = on;
-    Log("Stream view: %s", on ? "steadied with the horizon level" : "as the head moves");
-    if (on)
+    g_steady = mode;
+    if (mode == 2) {
+        Log("Stream view: smoothed, the head's tilt kept");
+        Log("Stream view: smoothing held still %.2f Hz, %.2f Hz faster per radian a second", g_still.load(), g_speedUp.load());
+        return;
+    }
+    Log("Stream view: %s", mode ? "steadied with the horizon level" : "as the head moves");
+    if (mode)
         Log("Stream view: steadying held still %.2f Hz, %.2f Hz faster per radian a second", g_still.load(),
             g_speedUp.load());
 }
@@ -616,6 +685,91 @@ void SetTilt(float degrees) {
 
 void Reset() {
     g_restart = true;
+}
+
+void DrawFilm(ID3D11Device* device, ID3D11Texture2D* back, int x, int y, int width, int height) {
+    Load();
+    if (!g_on.load())
+        return;
+    D3D11_TEXTURE2D_DESC desc;
+    back->GetDesc(&desc);
+    // The window's shape: its own 2:1 (Aspect 0) already shows the game's picture, the film with its bars, in proportion.
+    const float shape = Aspect();
+    if (shape <= 0.0f || desc.SampleDesc.Count != 1 || width <= 0 || height <= 0 || x < 0 || y < 0 ||
+        static_cast<UINT>(x + width) > desc.Width || static_cast<UINT>(y + height) > desc.Height || !CreateFixed(device))
+        return;
+    const UINT w = static_cast<UINT>(width), h = static_cast<UINT>(height);
+    if (!g_res.film || g_res.filmWidth != w || g_res.filmHeight != h || g_res.filmFormat != desc.Format) {
+        SafeRelease(g_res.filmView);
+        SafeRelease(g_res.film);
+        D3D11_TEXTURE2D_DESC td{};
+        td.Width = w;
+        td.Height = h;
+        td.MipLevels = 1;
+        td.ArraySize = 1;
+        td.Format = desc.Format;
+        td.SampleDesc = {1, 0};
+        td.Usage = D3D11_USAGE_DEFAULT;
+        td.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+        if (FAILED(device->CreateTexture2D(&td, nullptr, &g_res.film)) || FAILED(device->CreateShaderResourceView(g_res.film, nullptr, &g_res.filmView))) {
+            SafeRelease(g_res.filmView);
+            SafeRelease(g_res.film);
+            return;  // (the window as the game drew it)
+        }
+        g_res.filmWidth = w, g_res.filmHeight = h, g_res.filmFormat = desc.Format;
+    }
+    ID3D11RenderTargetView* target = nullptr;
+    if (FAILED(device->CreateRenderTargetView(back, nullptr, &target)))
+        return;
+    // The film's own shape against the window's: it fills the window where they agree, black at the sides (or above and below) where they don't.
+    const float film = static_cast<float>(width) / static_cast<float>(height);
+    Params p{};
+    p.rows[0][0] = p.rows[1][1] = p.rows[2][2] = 1.0f;
+    p.extent[0] = std::max(1.0f, shape / film);
+    p.extent[1] = std::max(1.0f, film / shape);
+    p.edges[0] = -1.0f, p.edges[1] = 1.0f, p.edges[2] = 1.0f, p.edges[3] = -1.0f;
+    ID3D11DeviceContext* context = nullptr;
+    device->GetImmediateContext(&context);
+    const D3D11_BOX box{static_cast<UINT>(x), static_cast<UINT>(y), 0, static_cast<UINT>(x) + w, static_cast<UINT>(y) + h, 1};
+    context->CopySubresourceRegion(g_res.film, 0, 0, 0, 0, back, 0, &box);
+    SavedState saved;
+    saved.Save(context);
+    const D3D11_VIEWPORT viewport{0.0f, 0.0f, static_cast<float>(desc.Width), static_cast<float>(desc.Height), 0.0f, 1.0f};
+    context->RSSetViewports(1, &viewport);
+    context->VSSetShader(g_res.vs, nullptr, 0);
+    context->HSSetShader(nullptr, nullptr, 0);
+    context->DSSetShader(nullptr, nullptr, 0);
+    context->GSSetShader(nullptr, nullptr, 0);
+    context->PSSetShader(g_res.ps, nullptr, 0);
+    context->IASetInputLayout(nullptr);
+    context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+    context->PSSetShaderResources(0, 1, &g_res.filmView);
+    context->PSSetSamplers(0, 1, &g_res.sampler);
+    context->PSSetConstantBuffers(0, 1, &g_res.params);
+    context->OMSetBlendState(g_res.blend, nullptr, 0xFFFFFFFF);
+    context->OMSetDepthStencilState(g_res.noDepth, 0);
+    context->RSSetState(g_res.raster);
+    context->UpdateSubresource(g_res.params, 0, nullptr, &p, 0, 0);
+    context->OMSetRenderTargets(1, &target, nullptr);
+    context->DrawInstanced(3, 1, 0, 0);  // (DrawInstanced, as Draw's: the mod's Draw hook takes a draw over the whole window for an eye's picture)
+    ID3D11ShaderResourceView* none = nullptr;
+    context->PSSetShaderResources(0, 1, &none);
+    saved.Restore(context);
+    target->Release();
+    context->Release();
+    depth3d::SaveFinalIfAsked(device, back, L"stream_view.bmp");  // depth3d.txt "save N"
+    g_cam.started = false;  // (the eye's steadying starts afresh after the film)
+    if (!g_filmSaid) {
+        g_filmSaid = true;
+        Log("Stream view: the window (and OBS's game capture) shows the film, %dx%d of the game's picture, fitted into %.2f:1", width, height, shape);
+    }
+}
+
+void FilmOver() {
+    g_filmSaid = false;
+    SafeRelease(g_res.filmView);
+    SafeRelease(g_res.film);
+    g_res.filmWidth = g_res.filmHeight = 0;
 }
 
 }

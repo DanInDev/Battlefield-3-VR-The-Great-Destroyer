@@ -130,7 +130,7 @@ right B held 0.7 s** switches the flat screen and the VR view by hand (as F8 doe
 the scoreboard, the round's end, VU's own screens. (Issue #1; the switch is checked on the monitor, the pointer is waiting for a headset check.)
 **The right B tapped** (let go before 0.7 s) throws a grenade: the game's own throw, G or the key the player bound
 ConceptThrowGrenade to, tapped 150 ms at the let-go, so a hold for the view never throws; not on the flat screen (issue #40,
-`inputrules.h` StepB, `inputrulestest` 19). A grenade thrown by hand is later work.
+`inputrules.h` StepB, `inputrulestest` 22). A grenade thrown by hand is later work.
 
 **Multiplayer's own actions** (issue #41, `src/mpactions.h`, `mpactionstest`): the pick input (Touch's left menu button, Index's
 left trackpad press) held is **the scoreboard** (Tab; on a server its key 4 was the second gadget, not the campaign's launcher). The

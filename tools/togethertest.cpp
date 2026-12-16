@@ -99,11 +99,13 @@ int main() {
             campaignAll = campaignAll && Allowed(static_cast<F>(i), M::kCampaign);
         Check("campaign: every feature as before", campaignAll);
         const F never[] = {F::kGodMode, F::kBulletSpeed, F::kRecoilData, F::kAmmoByHand, F::kPickupsByHand, F::kUsePointServer,
-                           F::kServerSoldiers, F::kQte, F::kFrameMemory, F::kFootsteps, F::kMarkers};
+                           F::kServerSoldiers, F::kQte, F::kFrameMemory, F::kFootsteps, F::kMarkers, F::kCampaignKnife,
+                           F::kGrenadesByHand, F::kVanKnock, F::kCampaignGuns};
         bool noneOn = true;
         for (F f : never)
             noneOn = noneOn && !Allowed(f, M::kTogether);
-        Check("together: god mode, bullet speed, recoil data, server writes, campaign scripts, frame memory off", noneOn);
+        Check("together: god mode, bullet speed, recoil data, server writes, campaign scripts, frame memory, the original's own knife, grenade, van and untried guns off",
+              noneOn);
         const F always[] = {F::kRecoilDrawn, F::kUsePointKey, F::kLookAngles, F::kWeaponCamera, F::kHands, F::kHeadMove, F::kEyeViews,
                             F::kScope, F::kEffects};
         bool allOn = true;

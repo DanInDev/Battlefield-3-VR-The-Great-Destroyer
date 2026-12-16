@@ -80,6 +80,10 @@ bool TubeInHand();
 bool TubeDry();
 bool TubeBoltHeld();
 void TubeDryPull();
+// A pump action's (the 870 MCS: pump.h): its fore-end off home (out of battery: no shot, said as the handle's is); the hull it fired still chambered (the
+// trigger refused till the fore-end is drawn back and pushed home). States, not times. Any thread.
+bool TubeOutOfBattery();
+bool TubeNeedsPump();
 
 // The launcher loaded by the left hand (rocket.cpp, weapon.txt "launcherhands 0" turns it off): no rocket in it, so the right
 // trigger mustn't fire (input.cpp). False otherwise, and once Update hasn't seen it so for 0.2 s. Render thread.
@@ -127,6 +131,9 @@ int ItemWhat();
 // The hand on the gun's pistol grip: 0 the left, 1 the right, -1 nobody (lying, gliding into a hand, held by its handguard alone).
 // Unlike FireHand, a hand that has just taken it is on it at once. 1 whenever free hands are dormant.
 int GripHand();
+// As GripHand, but -1 whenever free hands are not awake this frame (off, dormant: empty hands, the knife, a gun with no profile, a launcher, the
+// train pistol, seated) or the gun is put away: a hand truly holding the gun by its pistol grip (the right A as X's, input.cpp AAsX).
+int GripHandAwake();
 // Holsters (src/holster.h): the game's weapon is put away at its place on the body, in no hand and lying nowhere (HoldsGun() false); false while dormant or off.
 bool GunStowed();
 // [together] holsters (#67): the squeeze at the sling of togetherdraw asks for the put-away primary back into that hand (0 left, 1 right); taken at the
@@ -178,5 +185,41 @@ bool ScriptEject();
 bool Aim(XrQuaternionf& out);
 // xr_runtime, each frame: a cutscene or a scripted moment (nothing changes hands meanwhile).
 void SetScripted(bool scripted);
+// The knife (knifehip.h): the hand that has the knife as the last Update left it (0 the left, 1 the right; -1 the knife isn't the game's weapon, or the
+// mod's hands are off): the hand that drew it at the rib cage, else the right (B, a script, a kit). input.cpp's swing (knifeswing.h) goes by it. Any thread.
+int KnifeHand();
+// The knife's place at the rib cage while weapon.txt "knifehip" is on (the default; and the mod's hands on): its egg's middle from the neck point in the
+// body's axes (right, up, forward; m): the left rib cage, the right with holsters.txt "mirror 1". False otherwise. input.cpp's swing leaves the reach into
+// it alone. Any thread.
+bool KnifeHipMiddle(float body[3]);
+// weapon.txt "knifehip 0/1" (knifehip.h): the knife drawn and put back at the left rib cage (1, the default since the owner's word of 2026-12-09), or not
+// (0: B, a gun's shoulder and the game's own ways). Said at the first read whatever it is.
+void SetKnifeHip(bool on);
+// weapon.txt "knifeshoulders 0/1/free" (knifehip::Shoulders): with the knife up, a squeeze at a gun's shoulder draws that gun by either hand, the knife's
+// own too (1, the default), by the hand without the knife (free), or not at all (0).
+void SetKnifeShoulders(int mode);
+// weapon.txt "kniferibtest N" (1-6; 0 none): round N of the rib's scripted hands, run with the stand-in on (standin 1), nobody in the headset.
+void SetKnifeRibTest(int round);
+// The knife's real-time swings (knifestrike.h): weapon.txt "knifestrike 0/1/soldiers" (knifestrike::Mode; 0, the default, off), "knifestrike test" (as 1,
+// the stand-in's still hand taken as swinging every 1.5 s: a session with nobody in the headset), and its mode now.
+void SetKnifeStrike(int mode, bool test = false);
+int KnifeStrikeMode();
+// A strike of the knife's real swing since `seen` (its serial, updated): its hand and speed (input.cpp's KnifeStep, or KnifeAlone with the stand-in's
+// "knifestrike test", presses the knife's attack for it). Taken up late (over 0.15 s), or already said never pressed: false, said.
+bool KnifeStrikeNew(uint32_t& seen, int& hand, float& speed);
+// input.cpp's word back on that strike's tap: pressed (the game's takedown watched for from now, a strike on a soldier), or barred (pressed false, why:
+// the aim at what was struck dropped, no takedown watched, said). A strike no tap took up by the next frame's Update is said never pressed by the hands.
+void KnifeStrikePressed(bool pressed, const char* why);
+// The speed-only swing's tap pressed at a prompt (input.cpp): the same swing's blade contacts press nothing more (one press a swing).
+void KnifeStrikeSpend();
+// weapon.txt "knifestrike test" (with a mode on): the stand-in's still hand taken as swinging (hands.cpp), its strikes pressed with nobody in the headset
+// (input.cpp's KnifeAlone).
+bool KnifeStrikeTest();
+// The aim at what a strike met (xr_runtime.cpp, the look's write): the room's look from the head to that point while it holds (knifestrike::kAimMs).
+bool KnifeStrikeAim(XrQuaternionf& out);
+// weapon.txt "gameleft 0/1" (gameleft.h): 1 the game's own left hand on a launcher-pose gun through its own moves (a held gun's reload, the SMAW's own),
+// the left controller tracked or not, and the raise after a scene followed, as before 2026-12-02; 0 (the default): the tracked left hand is never the
+// game's, its hold on the front grip at the gun's rest, the game's moves followed for the gun's own parts only, the raise after a scene not followed.
+void SetGameLeft(bool asBefore);
 
 }

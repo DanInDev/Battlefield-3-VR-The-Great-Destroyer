@@ -217,8 +217,9 @@ A fan-made VR mod for the Battlefield 3 campaign on PC.
 PRE-ALPHA, PLEASE READ
 - God mode is ON by default, on purpose: enemy fire can't kill you, so you can try everything
   without replaying the same fight. End on the keyboard switches it off and on.
-- Not for a normal play-through yet: one mission (Rock and a Hard Place) plays from start to end
-  in VR, the first two have their guns in your hands, most others haven't been played in VR yet.
+- Not for a normal play-through yet: four missions (Semper Fidelis, Operation Swordbreaker,
+  Uprising and Rock and a Hard Place) play from start to end in VR, Operation Guillotine has
+  been played but not yet all the way through, most others haven't been played in VR yet.
   Expect rough edges and the odd crash.
 - The launcher sets the game's graphics settings to the ones the mod was tuned with, at every
   start (build\gamesettings.txt: change a value there to keep one of yours). Your monitor's
@@ -227,8 +228,9 @@ PRE-ALPHA, PLEASE READ
 WHAT YOU NEED
 - Battlefield 3 for PC (Steam or the EA app), started once the normal way first.
 - Steam with SteamVR (SteamVR is free in Steam's Store).
-- A headset that works with SteamVR: Quest 3 or Quest 2 (Steam Link, Virtual Desktop, or Quest
-  Link / Air Link), Valve Index, Steam Frame, and others. Nothing else to install.
+- A headset that works with SteamVR: Quest 3, Quest 2 or Quest Pro (Steam Link, Virtual
+  Desktop, or Quest Link / Air Link), Valve Index, Steam Frame, and others. Nothing else to
+  install.
 
 INSTALL (ONCE)
 1. Before unzipping: right-click the zip, Properties, tick Unblock, OK.
@@ -246,8 +248,8 @@ PLAY
 1. Turn the headset on and connect it to SteamVR (a Quest: Steam Link, Virtual Desktop, or Quest
    Link / Air Link). Set it to 72 Hz (the Index: 80 Hz). With Quest Link or Air Link also click,
    in SteamVR's Settings, OpenXR: "Set SteamVR as OpenXR Runtime".
-   Virtual Desktop players can instead try VDXR, Virtual Desktop's own runtime (no SteamVR;
-   experimental): double-click "Start BF3 VR (VDXR).bat" in step 2.
+   Virtual Desktop players can instead use VDXR, Virtual Desktop's own runtime (no SteamVR;
+   tested on a Quest Pro and a Quest 3): double-click "Start BF3 VR (VDXR).bat" in step 2.
 2. Double-click "Start BF3 VR.bat". If Windows asks, click Run (or More info, Run anyway).
    Leave its window open. The first time it also makes the mod's sounds from your own copy of the
    game (about a minute, once).
@@ -285,16 +287,22 @@ CONTROLS (they work while the game's window is in front on the PC)
                           and hold the grip, or hold X (Index: left A).
   Left stick              walk (click: sprint)
   Right stick             turn; flick down: crouch; flick down and hold: prone; flick up: stand
-  Right stick's click     jump (crouched or prone: stand up); held 1 s: recenter
+  Right stick's click     jump (crouched or prone: stand up); held 1 s: recenter; in the
+                          game's menus: Enter (it picks the row that's lit)
   Magazine button         tap: drop the magazine; hold: the game's own reload, or "HOLD [R]"
-                          (Quest: X; Index: left A; Steam Frame: X)
+                          (Quest: X; Index: left A; Steam Frame: X); on the Quest and the
+                          Index also the right A, with the gun in your right hand by its grip
   Use (the game's E)      Quest: Y; Index: left B; Steam Frame: Y. Hold it 0.7 s: switch weapons
-  Jump (the game's Space) A
+  Jump (the game's Space) the right stick's click (A never jumps)
   Keyboard                F8 VR view / flat screen, F9 recenter, End god mode off / on,
                           Page Up / Page Down held half a second with the headset on: the
                           picture's zoom (double vision, a world too big or small;
                           remembered) (with the game's window in front)
   No aim button: bring the gun up to your eye and look through its sights.
+
+WORTH TRYING
+Operation Swordbreaker's parking lot: stand beside the van, facing it, when the RPG hits it:
+its blast throws you back ("vanknock 0" in build\weapon.txt switches that off).
 
 CAMPAIGN ONLY: the mod refuses to load into multiplayer or co-op. Never use it online. Once in,
 it stays in that game until it closes: close the game before you play online, and never join a

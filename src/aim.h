@@ -16,8 +16,14 @@ namespace aim {
 bool Update(float headYaw, float headPitch, float turn = 0.0f, const float* body = nullptr);
 
 // Forget the last head angles (mode switch, recenter), so the next Update doesn't jump: it starts
-// again from the game's own yaw (a recenter turns the hand and the head together).
+// again from the game's own yaw (a recenter turns the hand and the head together). No hand-over of the jumps': a
+// scripted turn just after is a scene's as before (the runtime's menu is told by NoteFocus; aimrules.h JudgeJump).
 void Reset();
+
+// Each frame before Update: whether the VR session is focused (the game has the controllers). A change is a hand-over (the runtime's own menu
+// opening or closing), and with the session out of focus after it has been focused this launch (the menu up) no jump of the game's look yaw is a
+// scripted moment: put back (aimrules.h JudgeJump; the owner's 117.9 and 166.5 degree misreads of 2026-12-02).
+void NoteFocus(bool focused);
 
 // Drops the look angles found, so they're looked for again: after the game drew from its own camera (a
 // cutscene, the jump onto the train in The Great Destroyer; unturned, or a scripted camera turned to the
@@ -33,6 +39,14 @@ void SetMouseAim(bool on);
 // search; mouse aim's last step; a level view not turned while mouse aim steers; the pitch limits learned only where the game left the yaw alone,
 // forgotten at each find and tried again. On by default; 0: all as before. Logged when it changes.
 void SetFind(bool on);
+
+// weapon.txt "lookresume 0/1": the look angles written up to a cutscene kept through it and written again at its end, taken up once the game's camera is
+// seen following those writes (aim.cpp's ResumeFrame, src/lookresume.h; undone and looked for as before if not); 0: looked for from nothing after every
+// scene, as before. On by default. Logged when it changes.
+void SetResume(bool on);
+// Each stereo picture (xr_runtime.cpp, before Update): whether it has a scene's own evidence (g_sceneRaw). The look kept through a scene is written again
+// only after lookresume::kCalmPictures pictures without.
+void NoteScene(bool raw);
 
 // True while this frame's mouse aim held its corrections for the search's nudge of a candidate: the game's
 // facing then keeps the stick's turn but not the hand's (xr_runtime.cpp turns the walk from where it was).
@@ -56,6 +70,10 @@ float TestTurn();
 // The player's look yaw as BF3 stores it (radians, atan2(x, -z) of the camera's backwards row),
 // and which way it moves for a controller turn to the left (+1 or -1). False if unreadable.
 bool LookYaw(float& radians, float& sign);
+// Whether LookYaw's yaw is the look angles as written (found, the game facing the yaw written), not mouse aim's steering toward them while they aren't
+// found (the game's view turned by the mouse, which it may not follow at once or at all): xr_runtime.cpp's walk goes by the game's own facing then
+// (walkturn.h). Render thread.
+bool LookWritten();
 
 // The look angles as Update last wrote them (radians as the game stores them: yaw 0 to 2 pi, growing turning right; pitch up positive). False
 // before any write, and while none is written (mouse aim, a scripted moment, the angles not found). pitchHeld: how far the game's own pitch
@@ -78,5 +96,21 @@ void Probe();
 // F4 / F2: flip which way a head turn / tilt moves the view, saved to bf3vr.ini.
 void FlipYaw();
 void FlipPitch();
+
+// What the look was taken from in a frame (xr_runtime.cpp's aim block, each frame with head tracking on), for the Javelin's lock by the tube (skin.cpp's
+// JavelinFrame, javelin::TubeNow): free hands' gun (kHands), the right controller steered by both hands (kTwoHands) or alone (kRightController), the left
+// controller with the knife in it (kKnifeLeft), the point a knife's swing struck (kKnifeStrike), or the head (no hand's aim). rightDeg, upDeg: the hand's
+// aim off where the aim's limit faces (the block's own facing: the smooth head beside a pose candidate, else the picture's), before the limit, degrees
+// right and up (0 for the head); limitDeg: that limit (max_aim_offset); clamped: the limit cut in; writes: the block meant to write the look (no
+// cutscene, no gun's seat). Any thread.
+enum class Source : int { kNone = 0, kHead = 1, kRightController = 2, kTwoHands = 3, kHands = 4, kKnifeLeft = 5, kKnifeStrike = 6 };
+void NoteSource(Source source, float rightDeg, float upDeg, float limitDeg, bool clamped, bool writes);
+struct Sourced {
+    Source source = Source::kNone;
+    float rightDeg = 0.0f, upDeg = 0.0f, limitDeg = 30.0f;
+    bool clamped = false, writes = false;
+    unsigned long long at = 0;  // GetTickCount64 of the note (0 never)
+};
+Sourced LastSource();
 
 }

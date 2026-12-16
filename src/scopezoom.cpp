@@ -2,6 +2,7 @@
 
 #include <windows.h>
 #include <d3dcompiler.h>
+#include <share.h>
 
 #include <algorithm>
 #include <atomic>
@@ -9,199 +10,18 @@
 #include <cstdio>
 #include <cstring>
 #include <mutex>
+#include <string>
 #include <vector>
 
+#include "clumarks.h"
+#include "gunshaders.h"
 #include "log.h"
+#include "scopeglare.h"
 #include "scopeview.h"
+#include "shadercache.h"
 #include "shaders.h"
 
 namespace {
-
-const char kShader[] = R"(
-cbuffer Lens : register(b0) {
-    float4x4 vp;          // the arms' space to clip
-    float4x4 inverseVp;
-    float4 scopeX, scopeY, scopeZ;  // its axes in the arms' space (xyz)
-    float4 eye;           // this eye, in the arms' space; w: the power
-    float4 middle;        // the eyepiece's middle in the arms' space; w: its radius
-    float4 view;          // the viewport: x, y, width, height
-    float4 size;          // the copy's width, height; z 1: dark glass
-    float4 marksAt;       // x: the sheet of this sight's markings per unit of slope; y: 1 with any
-    float4 sharpen;       // x: how much its edges are steepened
-    float4 secondX, secondY, secondW;  // with its own picture: a way in the arms' space into that picture (scopeview.h)
-};
-Texture2D picture : register(t0);
-Texture2D marks : register(t1);
-SamplerState linearClamp : register(s0);
-SamplerState marksSampler : register(s1);
-
-// The picture is in light as it is, the sun many times brighter than anything: filters that overshoot are worked in light squeezed into 0-1, or the sun leaves a dark ring round it.
-float3 Squeeze(float3 c) {
-    c = max(c, 0.0);
-    return c / (1.0 + max(max(c.r, c.g), c.b));
-}
-float3 Unsqueeze(float3 c) {
-    return c / max(1.0 - max(max(c.r, c.g), c.b), 0.001);
-}
-float3 Read(float2 uv) {
-    return Squeeze(picture.SampleLevel(linearClamp, uv, 0).rgb);
-}
-
-// The picture a good way nearer: each of its pixels is several of the lens's. A smooth cubic through them looks blurred (the user, 2026-11-05: "way too blurry"), a sharp one shows them as blocks. So an edge-following filter, AMD's FSR 1
-// EASU (MIT licence: Copyright (c) 2021 Advanced Micro Devices, Inc.; this is its float form, in squeezed light): across an edge its kernel's narrow, along it long, so a staircase of pixels comes out a clean line. Twelve texels, by Gather.
-void TapF(inout float3 aC, inout float aW, float2 off, float2 dir, float2 len, float lob, float clp, float3 c) {
-    float2 v = float2(off.x * dir.x + off.y * dir.y, off.x * -dir.y + off.y * dir.x) * len;
-    const float d2 = min(dot(v, v), clp);
-    float wB = 2.0 / 5.0 * d2 - 1.0;
-    float wA = lob * d2 - 1.0;
-    wB *= wB;
-    wA *= wA;
-    wB = 25.0 / 16.0 * wB - (25.0 / 16.0 - 1.0);
-    const float w = wB * wA;
-    aC += c * w;
-    aW += w;
-}
-void SetF(inout float2 dir, inout float len, float w, float lA, float lB, float lC, float lD, float lE) {
-    const float dc = lD - lC, cb = lC - lB;
-    float lenX = 1.0 / max(max(abs(dc), abs(cb)), 1e-5);
-    const float dirX = lD - lB;
-    dir.x += dirX * w;
-    lenX = saturate(abs(dirX) * lenX);
-    len += lenX * lenX * w;
-    const float ec = lE - lC, ca = lC - lA;
-    float lenY = 1.0 / max(max(abs(ec), abs(ca)), 1e-5);
-    const float dirY = lE - lA;
-    dir.y += dirY * w;
-    lenY = saturate(abs(dirY) * lenY);
-    len += lenY * lenY * w;
-}
-float3 Texel(float r, float g, float b) {
-    return Squeeze(float3(r, g, b));
-}
-float3 Nearer(float2 uv) {
-    const float2 texel = 1.0 / size.xy;
-    float2 pp = uv * size.xy - 0.5;
-    const float2 fp = floor(pp);
-    pp -= fp;
-    //    b c
-    //  e f g h
-    //  i j k l
-    //    n o
-    const float2 p0 = (fp + float2(1.0, -1.0)) * texel, p1 = (fp + float2(0.0, 1.0)) * texel, p2 = (fp + float2(2.0, 1.0)) * texel, p3 = (fp + float2(1.0, 3.0)) * texel;
-    const float4 r0 = picture.GatherRed(linearClamp, p0), g0 = picture.GatherGreen(linearClamp, p0), b0 = picture.GatherBlue(linearClamp, p0);
-    const float4 r1 = picture.GatherRed(linearClamp, p1), g1 = picture.GatherGreen(linearClamp, p1), b1 = picture.GatherBlue(linearClamp, p1);
-    const float4 r2 = picture.GatherRed(linearClamp, p2), g2 = picture.GatherGreen(linearClamp, p2), b2 = picture.GatherBlue(linearClamp, p2);
-    const float4 r3 = picture.GatherRed(linearClamp, p3), g3 = picture.GatherGreen(linearClamp, p3), b3 = picture.GatherBlue(linearClamp, p3);
-    const float3 b_ = Texel(r0.x, g0.x, b0.x), c_ = Texel(r0.y, g0.y, b0.y);
-    const float3 i_ = Texel(r1.x, g1.x, b1.x), j_ = Texel(r1.y, g1.y, b1.y), f_ = Texel(r1.z, g1.z, b1.z), e_ = Texel(r1.w, g1.w, b1.w);
-    const float3 k_ = Texel(r2.x, g2.x, b2.x), l_ = Texel(r2.y, g2.y, b2.y), h_ = Texel(r2.z, g2.z, b2.z), g_ = Texel(r2.w, g2.w, b2.w);
-    const float3 o_ = Texel(r3.z, g3.z, b3.z), n_ = Texel(r3.w, g3.w, b3.w);
-    const float3 toLuma = float3(0.5, 1.0, 0.5);
-    const float bL = dot(b_, toLuma), cL = dot(c_, toLuma), iL = dot(i_, toLuma), jL = dot(j_, toLuma), fL = dot(f_, toLuma), eL = dot(e_, toLuma), kL = dot(k_, toLuma), lL = dot(l_, toLuma), hL = dot(h_, toLuma), gL = dot(g_, toLuma), oL = dot(o_, toLuma), nL = dot(n_, toLuma);
-    float2 dir = float2(0.0, 0.0);
-    float len = 0.0;
-    SetF(dir, len, (1.0 - pp.x) * (1.0 - pp.y), bL, eL, fL, gL, jL);
-    SetF(dir, len, pp.x * (1.0 - pp.y), cL, fL, gL, hL, kL);
-    SetF(dir, len, (1.0 - pp.x) * pp.y, fL, iL, jL, kL, nL);
-    SetF(dir, len, pp.x * pp.y, gL, jL, kL, lL, oL);
-    const float dirR = dot(dir, dir);
-    if (dirR < 1.0 / 32768.0)
-        dir = float2(1.0, 0.0);
-    else
-        dir /= sqrt(dirR);
-    len = len * 0.5;
-    len *= len;
-    const float stretch = dot(dir, dir) / max(abs(dir.x), abs(dir.y));
-    const float2 len2 = float2(1.0 + (stretch - 1.0) * len, 1.0 - 0.5 * len);
-    const float lob = 0.5 + ((1.0 / 4.0 - 0.04) - 0.5) * len;
-    const float clp = 1.0 / lob;
-    const float3 min4 = min(min(f_, g_), min(j_, k_)), max4 = max(max(f_, g_), max(j_, k_));
-    float3 aC = float3(0.0, 0.0, 0.0);
-    float aW = 0.0;
-    TapF(aC, aW, float2(0.0, -1.0) - pp, dir, len2, lob, clp, b_);
-    TapF(aC, aW, float2(1.0, -1.0) - pp, dir, len2, lob, clp, c_);
-    TapF(aC, aW, float2(-1.0, 1.0) - pp, dir, len2, lob, clp, i_);
-    TapF(aC, aW, float2(0.0, 1.0) - pp, dir, len2, lob, clp, j_);
-    TapF(aC, aW, float2(0.0, 0.0) - pp, dir, len2, lob, clp, f_);
-    TapF(aC, aW, float2(-1.0, 0.0) - pp, dir, len2, lob, clp, e_);
-    TapF(aC, aW, float2(1.0, 1.0) - pp, dir, len2, lob, clp, k_);
-    TapF(aC, aW, float2(2.0, 1.0) - pp, dir, len2, lob, clp, l_);
-    TapF(aC, aW, float2(2.0, 0.0) - pp, dir, len2, lob, clp, h_);
-    TapF(aC, aW, float2(1.0, 0.0) - pp, dir, len2, lob, clp, g_);
-    TapF(aC, aW, float2(1.0, 2.0) - pp, dir, len2, lob, clp, o_);
-    TapF(aC, aW, float2(0.0, 2.0) - pp, dir, len2, lob, clp, n_);
-    float3 color = clamp(aC / max(aW, 1e-5), min4, max4);
-    // Then steepened a little, by how much it stands out from a picture's pixel round it; less near black or white. No further than what's really next to it, or it rings.
-    if (sharpen.x > 0.0) {
-        const float3 n0 = Read(uv + float2(0.0, -texel.y)), n1 = Read(uv + float2(-texel.x, 0.0)), n2 = Read(uv + float2(texel.x, 0.0)), n3 = Read(uv + float2(0.0, texel.y));
-        const float3 lowest = min(min(min(n0, n1), min(n2, n3)), color), highest = max(max(max(n0, n1), max(n2, n3)), color);
-        const float3 around = (n0 + n1 + n2 + n3) * 0.25;
-        const float3 room = saturate(min(lowest, 1.0 - highest) / max(highest, 0.001));
-        color = clamp(color + (color - around) * sqrt(room) * sharpen.x, lowest, highest);
-    }
-    return Unsqueeze(saturate(color));
-}
-
-float4 PS(float4 pos : SV_Position) : SV_Target {
-    const float2 ndc = float2((pos.x - view.x) / view.z * 2.0 - 1.0, 1.0 - (pos.y - view.y) / view.w * 2.0);
-    float4 far4 = mul(inverseVp, float4(ndc, 0.5, 1.0));
-    const float3 ray = normalize(far4.xyz / far4.w - eye.xyz);
-    // The disc's own mesh gives its shape. From the wrong side nothing is seen through it.
-    const float along = dot(ray, scopeZ.xyz);
-    if (along < 0.2)
-        discard;
-    const float3 toPlane = ray * dot(middle.xyz - eye.xyz, scopeZ.xyz) / along + eye.xyz - middle.xyz;
-    const float off = length(toPlane);
-    // The same way in, with its angle from the scope's line divided by the power: what's seen there.
-    const float2 slope = float2(dot(ray, scopeX.xyz), dot(ray, scopeY.xyz)) / along / eye.w;
-    const float3 way = scopeZ.xyz + scopeX.xyz * slope.x + scopeY.xyz * slope.y;
-#ifdef OWN_PICTURE
-    // A picture really drawn along the sight's line, for this frame: what's looked at where it is. The edge of it dark, past what it was drawn for.
-    const float3 c2 = float3(dot(secondX.xyz, way), dot(secondY.xyz, way), dot(secondW.xyz, way));
-    const float2 uv = c2.z > 0.0 ? float2(c2.x / c2.z * 0.5 + 0.5, 0.5 - c2.y / c2.z * 0.5) : float2(-1.0, -1.0);
-    float3 color = Nearer(uv) * size.w;  // (its light against the eyes')
-    color *= 1.0 - smoothstep(0.96, 1.0, max(abs(uv.x - 0.5), abs(uv.y - 0.5)) * 2.0);
-#else
-    const float4 clip = mul(vp, float4(eye.xyz + way * 1000.0, 1.0));
-    const float2 at = float2(clip.x / clip.w * 0.5 + 0.5, 0.5 - clip.y / clip.w * 0.5);
-    const float2 uv = (view.xy + at * view.zw) / size.xy;
-    float3 color = size.z > 0.5 ? float3(0.0, 0.0, 0.0) : Nearer(uv);
-#endif
-    // Its lines, numbers and aim points, by the same slope: they stay on what's under them as the eye moves.
-    if (marksAt.y > 0.5) {
-        const float2 m = float2(0.5 + slope.x * marksAt.x, 0.5 - slope.y * marksAt.x);
-        const float4 mark = marks.Sample(marksSampler, m);
-        if (m.x >= 0.0 && m.x <= 1.0 && m.y >= 0.0 && m.y <= 1.0)
-            color = color * (1.0 - mark.a) + mark.rgb * 5.0;  // bright ones as the game's: five times their colour
-    }
-    // A scope only shows so wide a view: with the eye well off its line, or looking in from far to one side, what's beyond that is black, as through a real one. Not a reflex sight, which has no such thing.
-    if (eye.w > 1.2)
-        color *= 1.0 - smoothstep(0.30, 0.38, length(slope) * eye.w);
-    // The glass's edge a little dark, as the view's edge through a scope is.
-    return float4(color * lerp(1.0, eye.w > 1.2 ? 0.25 : 1.0, smoothstep(0.82, 1.0, off / middle.w)), 1.0);
-}
-
-// A sight's markings onto a sheet of their own, once: from the game's sheet, each piece where its slope is.
-cbuffer Map : register(b0) {
-    float4 mapScale;  // x: to the sheet's -1..1
-    float4 mapColor;
-};
-Texture2D gameSheet : register(t0);
-SamplerState sheetSampler : register(s0);
-
-void MarkVS(float2 at : POSITION, float2 st : TEXCOORD0, out float4 pos : SV_Position, out float2 uv : TEXCOORD0) {
-    pos = float4(at * mapScale.x, 0.0, 1.0);
-    uv = st;
-}
-float4 DarkPS(float4 pos : SV_Position, float2 uv : TEXCOORD0) : SV_Target {
-    const float t = gameSheet.Sample(sheetSampler, uv).r;
-    return float4(0.0, 0.0, 0.0, t);
-}
-float4 BrightPS(float4 pos : SV_Position, float2 uv : TEXCOORD0) : SV_Target {
-    const float t = gameSheet.Sample(sheetSampler, uv).r;
-    return float4(mapColor.rgb * t, t);
-}
-)";
 
 constexpr float kLeastPixels = 4.0f;  // a lens this small in the picture isn't worth a copy
 constexpr UINT kMapSize = 1024;       // a sight's markings: its reach of slope across half of this
@@ -248,14 +68,14 @@ void SafeRelease(T*& p) {
     p = nullptr;
 }
 
-ID3DBlob* Compile(const char* entry, const char* profile, const D3D_SHADER_MACRO* macros = nullptr) {
-    ID3DBlob* code = nullptr;
-    ID3DBlob* errors = nullptr;
-    if (FAILED(D3DCompile(kShader, sizeof(kShader) - 1, "scopezoom", macros, nullptr, entry, profile, D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, &code, &errors))) {
-        Log("Scope: shader %s failed: %s", entry, errors ? static_cast<const char*>(errors->GetBufferPointer()) : "no message");
-        SafeRelease(code);
-    }
-    SafeRelease(errors);
+// The shader's code (gunshaders.h): with weapon.txt "firsthold 1" compiled ahead on a thread of its own (shadercache.h), so the first sight seen and
+// each new sight's markings no longer compile on the drawing thread (the AKS-74u's Kobra after Uprising's stab: one frame of 368 ms, 2026-12-02);
+// without the line compiled here, as before.
+ID3DBlob* Compile(const shadercache::Shader& shader) {
+    std::string error;
+    ID3DBlob* code = shadercache::Get(shader, &error);
+    if (!code)
+        Log("Scope: shader %s failed: %s", shader.entry, error.c_str());
     return code;
 }
 
@@ -263,11 +83,10 @@ bool CreateFixed(ID3D11Device* device) {
     if (g.tried)
         return g.ok;
     g.tried = true;
-    ID3DBlob* ps = Compile("PS", "ps_5_0");
+    ID3DBlob* ps = Compile(gunshaders::kZoom);
     bool ok = ps && SUCCEEDED(device->CreatePixelShader(ps->GetBufferPointer(), ps->GetBufferSize(), nullptr, &g.ps));
     SafeRelease(ps);
-    const D3D_SHADER_MACRO own[] = {{"OWN_PICTURE", "1"}, {nullptr, nullptr}};
-    ID3DBlob* ownPs = Compile("PS", "ps_5_0", own);
+    ID3DBlob* ownPs = Compile(gunshaders::kZoomOwn);
     ok = ok && ownPs && SUCCEEDED(device->CreatePixelShader(ownPs->GetBufferPointer(), ownPs->GetBufferSize(), nullptr, &g.ownPs));
     SafeRelease(ownPs);
     D3D11_BUFFER_DESC cb{sizeof(Constants), D3D11_USAGE_DEFAULT, D3D11_BIND_CONSTANT_BUFFER, 0, 0, 0};
@@ -347,8 +166,251 @@ struct Kept {
     ID3D11BlendState* blend = nullptr;
     FLOAT factor[4] = {};
     UINT mask = 0;
+    // The glass's depth-stencil state and reference, while its lens is marked (MarkLens): End puts them back.
+    ID3D11DepthStencilState* dss = nullptr;
+    UINT stencilRef = 0;
+    bool marked = false;
 };
 thread_local Kept t_kept;
+
+// ---- The glares kept off a magnified lens (scopeglare.h) ----
+std::atomic<int> g_glareMode{scopeglare::kBuiltIn};
+// The context a lens's mark is open on (compared only): the Draw hooks' first test, without the lock.
+std::atomic<ID3D11DeviceContext*> g_markCtx{nullptr};
+std::mutex g_markMutex;
+scopeglare::Mark g_mark;                // under g_markMutex
+ID3D11Resource* g_markDepth = nullptr;  // the marked depth view's texture, held while the mark is open (under g_markMutex)
+
+// Depth-stencil states made from the game's: each holds the game's state it was made from (a pointer handed out again can't stand for another).
+struct Variant {
+    ID3D11DepthStencilState* from = nullptr;
+    UINT8 bit = 0;
+    ID3D11DepthStencilState* made = nullptr;
+};
+constexpr int kVariants = 8;
+Variant g_markStates[kVariants], g_keptOffStates[kVariants];  // under g_markMutex
+
+// For the once-a-second line and the logs.
+std::atomic<uint32_t> g_marked[2], g_keptOff[2], g_endedByDepth{0}, g_endedAtFrame{0}, g_ownGlares{0};
+std::atomic<bool> g_markSaid[2], g_variantsFullSaid{false};
+std::atomic<uint32_t> g_notMarkedSaid{0}, g_leftAsGameSaid{0};  // each reason once (bits)
+ID3D11PixelShader* g_glareShadersSaid[8] = {};  // the glare quads' pixel shaders named in the log so far (compared only; under g_markMutex)
+
+int EyeSlot(int eye) { return eye == 1 ? 1 : 0; }
+
+// A reason the lens isn't marked, or a glare quad left as the game draws it: once each (reason's bit), into the log.
+void SayOnce(std::atomic<uint32_t>& said, uint32_t bit, const char* what, const char* why) {
+    if (!(said.fetch_or(bit, std::memory_order_relaxed) & bit))
+        Log("Scope glare: %s: %s", what, why);
+}
+
+// The state made from the game's (null: D3D11's default) for this bit, from the list or made now; nullptr when it can't be (then nothing is changed).
+ID3D11DepthStencilState* VariantFor(Variant (&list)[kVariants], ID3D11DeviceContext* c, ID3D11DepthStencilState* game, UINT8 bit,
+                                    const D3D11_DEPTH_STENCIL_DESC& desc, uint32_t sayBit, std::atomic<uint32_t>& said, const char* what) {
+    std::lock_guard lock(g_markMutex);
+    for (const Variant& v : list)
+        if (v.made && v.from == game && v.bit == bit)
+            return v.made;
+    Variant* room = nullptr;
+    for (Variant& v : list)
+        if (!v.made) {
+            room = &v;
+            break;
+        }
+    if (!room) {
+        if (!g_variantsFullSaid.exchange(true, std::memory_order_relaxed))
+            Log("Scope glare: %s: eight of the game's states already varied (no more are made)", what);
+        return nullptr;
+    }
+    ID3D11Device* device = nullptr;
+    c->GetDevice(&device);
+    ID3D11DepthStencilState* made = nullptr;
+    const HRESULT hr = device ? device->CreateDepthStencilState(&desc, &made) : E_FAIL;
+    if (device)
+        device->Release();
+    if (FAILED(hr) || !made) {
+        char why[64];
+        std::snprintf(why, sizeof(why), "its state could not be made (%08X)", static_cast<unsigned>(hr));
+        SayOnce(said, sayBit, what, why);
+        return nullptr;
+    }
+    if (game)
+        game->AddRef();
+    room->from = game;
+    room->bit = bit;
+    room->made = made;
+    return made;
+}
+
+// The game's depth-stencil state as bound, its description (none bound: D3D11's default).
+D3D11_DEPTH_STENCIL_DESC DescOf(ID3D11DepthStencilState* state) {
+    if (!state)
+        return scopeglare::DefaultDesc();
+    D3D11_DEPTH_STENCIL_DESC d{};
+    state->GetDesc(&d);
+    return d;
+}
+
+// The mark closed (the lock held): its depth texture let go.
+void CloseMarkLocked() {
+    g_mark.open = false;
+    g_markCtx.store(nullptr, std::memory_order_relaxed);
+    if (g_markDepth)
+        g_markDepth->Release();
+    g_markDepth = nullptr;
+}
+
+// The lens's glass marked in the stencil as it's drawn (scopeglare.h MarkVariant), between Begin and End: the glass's own state kept, the variant
+// bound with its reference, the mark opened for the glare quads after it. Nothing changed when the mode is off, the sight is a reflex sight, the
+// second renderer is drawing, or the glass's state can't be kept bit for bit (said once a reason).
+void MarkLens(ID3D11DeviceContext* c, ID3D11DepthStencilView* dsv, const scopezoom::Lens& lens, Kept& kept) {
+    kept.marked = false;
+    if (!scopeglare::MarkWanted(g_glareMode.load(std::memory_order_relaxed), lens.power, scopeview::Drawing()) || !dsv)
+        return;
+    const char* const what = "the lens not marked";
+    D3D11_DEPTH_STENCIL_VIEW_DESC vd{};
+    dsv->GetDesc(&vd);
+    if (!scopeglare::DepthCanMark(vd.Format, vd.Flags)) {
+        char why[80];
+        if (vd.Flags & D3D11_DSV_READ_ONLY_STENCIL)
+            std::snprintf(why, sizeof(why), "its stencil is read-only");
+        else
+            std::snprintf(why, sizeof(why), "its depth view has no stencil (format %d)", static_cast<int>(vd.Format));
+        SayOnce(g_notMarkedSaid, vd.Flags & D3D11_DSV_READ_ONLY_STENCIL ? 1u : 2u, what, why);
+        return;
+    }
+    ID3D11DepthStencilState* game = nullptr;
+    UINT ref = 0;
+    c->OMGetDepthStencilState(&game, &ref);
+    const D3D11_DEPTH_STENCIL_DESC g = DescOf(game);
+    const UINT8 bit = scopeglare::EyeBit(lens.eyeIndex);
+    D3D11_DEPTH_STENCIL_DESC m{};
+    UINT mref = 0;
+    const char* why = nullptr;
+    if (!scopeglare::MarkVariant(g, ref, bit, m, mref, why)) {
+        char line[160];
+        std::snprintf(line, sizeof(line), "%s (ops %d/%d/%d, func %d, reference %u)", why, static_cast<int>(g.FrontFace.StencilFailOp),
+                      static_cast<int>(g.FrontFace.StencilDepthFailOp), static_cast<int>(g.FrontFace.StencilPassOp), static_cast<int>(g.FrontFace.StencilFunc), ref);
+        SayOnce(g_notMarkedSaid, 4u, what, line);
+        if (game)
+            game->Release();
+        return;
+    }
+    ID3D11DepthStencilState* variant = VariantFor(g_markStates, c, game, bit, m, 8u, g_notMarkedSaid, what);
+    if (!variant) {
+        if (game)
+            game->Release();
+        return;
+    }
+    c->OMSetDepthStencilState(variant, mref);
+    kept.dss = game;  // (held till End)
+    kept.stencilRef = ref;
+    kept.marked = true;
+    ID3D11Resource* depth = nullptr;
+    dsv->GetResource(&depth);
+    {
+        std::lock_guard lock(g_markMutex);
+        CloseMarkLocked();
+        g_markDepth = depth;  // (held while open)
+        g_mark = scopeglare::Mark{c, depth, bit, lens.eyeIndex, true};
+        g_markCtx.store(c, std::memory_order_relaxed);
+    }
+    const int slot = EyeSlot(lens.eyeIndex);
+    g_marked[slot].fetch_add(1, std::memory_order_relaxed);
+    if (!g_markSaid[slot].exchange(true, std::memory_order_relaxed)) {
+        D3D11_TEXTURE2D_DESC td{};
+        ID3D11Texture2D* texture = nullptr;
+        if (depth && SUCCEEDED(depth->QueryInterface(IID_PPV_ARGS(&texture)))) {
+            texture->GetDesc(&td);
+            texture->Release();
+        }
+        Log("Scope glare: the lens marked in the stencil (bit %02X, eye %d) on depth view %ux%u format %d; the glass's state: stencil %s, read %02X write %02X, "
+            "func %d, pass %d, fail %d, depth-fail %d, ref %u -> write %02X ref %u",
+            bit, lens.eyeIndex, td.Width, td.Height, static_cast<int>(vd.Format), g.StencilEnable ? "on" : "off", g.StencilReadMask, g.StencilWriteMask,
+            static_cast<int>(g.FrontFace.StencilFunc), static_cast<int>(g.FrontFace.StencilPassOp), static_cast<int>(g.FrontFace.StencilFailOp),
+            static_cast<int>(g.FrontFace.StencilDepthFailOp), ref, m.StencilWriteMask, mref);
+    }
+}
+
+// The once-a-second line, and the mode read from weapon.txt when it changes (OnFrame).
+ULONGLONG g_glareLine = 0, g_glareRead = 0;
+FILETIME g_glareWritten{};
+bool g_glareFileSeen = false;
+
+const char* ModeWords(int mode) {
+    switch (mode) {
+    case 0: return "the eyes' glares over a magnified lens as before; the scope's picture without glares";
+    case 1: return "the eyes' glares kept off a magnified lens; the scope's picture without glares";
+    default: return "the eyes' glares kept off a magnified lens; the scope's picture draws its own";
+    }
+}
+
+// weapon.txt beside the DLL, every 300 ms when its time written changes: its first 1023 characters as skin.cpp's ReadWeaponSelection reads them
+// (text mode, the same file). No file, or its line gone: the built-in (nothing sticks).
+void ReadGlareWord(ULONGLONG now) {
+    if (now - g_glareRead < 300)
+        return;
+    g_glareRead = now;
+    wchar_t path[MAX_PATH] = {};
+    HMODULE self = nullptr;
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, reinterpret_cast<LPCWSTR>(&ReadGlareWord), &self);
+    if (!GetModuleFileNameW(self, path, MAX_PATH))
+        return;
+    if (wchar_t* slash = wcsrchr(path, L'\\'))
+        wcscpy_s(slash + 1, MAX_PATH - (slash + 1 - path), L"weapon.txt");
+    WIN32_FILE_ATTRIBUTE_DATA info{};
+    int word = -1;
+    if (GetFileAttributesExW(path, GetFileExInfoStandard, &info)) {
+        if (g_glareFileSeen && CompareFileTime(&info.ftLastWriteTime, &g_glareWritten) == 0)
+            return;
+        FILE* f = _wfsopen(path, L"r", _SH_DENYNO);
+        if (!f)
+            return;  // (being written: tried again in 300 ms)
+        char text[1024] = {};
+        fread(text, 1, sizeof(text) - 1, f);
+        fclose(f);
+        g_glareFileSeen = true;
+        g_glareWritten = info.ftLastWriteTime;
+        word = scopeglare::WordIn(text);
+    } else {
+        g_glareFileSeen = false;  // (back with the same time written: read again)
+    }
+    static int s_lastWord = -2;
+    if (word == s_lastWord)
+        return;
+    s_lastWord = word;
+    const int mode = scopeglare::ModeOf(word);
+    g_glareMode.store(mode, std::memory_order_relaxed);
+    if (word < 0)
+        Log("Scope glare: no scopeglare line: %d, the built-in (%s)", mode, ModeWords(mode));
+    else
+        Log("Scope glare: scopeglare %d (%s)", mode, ModeWords(mode));
+}
+
+// Once a frame (OnFrame, at the frame's end): a mark still open closed (no glare of the next frame is kept off by this one's lens), the word read
+// when weapon.txt changes, and once a second what was done.
+void GlareFrame() {
+    {
+        std::lock_guard lock(g_markMutex);
+        if (g_mark.open) {
+            CloseMarkLocked();
+            g_endedAtFrame.fetch_add(1, std::memory_order_relaxed);
+        }
+    }
+    const ULONGLONG now = GetTickCount64();
+    ReadGlareWord(now);
+    if (now - g_glareLine < 1000)
+        return;
+    g_glareLine = now;
+    const uint32_t markedLeft = g_marked[0].exchange(0, std::memory_order_relaxed), markedRight = g_marked[1].exchange(0, std::memory_order_relaxed);
+    const uint32_t keptLeft = g_keptOff[0].exchange(0, std::memory_order_relaxed), keptRight = g_keptOff[1].exchange(0, std::memory_order_relaxed);
+    const uint32_t byDepth = g_endedByDepth.exchange(0, std::memory_order_relaxed), atFrame = g_endedAtFrame.exchange(0, std::memory_order_relaxed);
+    const uint32_t own = g_ownGlares.exchange(0, std::memory_order_relaxed);
+    if (markedLeft | markedRight | keptLeft | keptRight | byDepth | atFrame | own)
+        Log("Scope glare: the last second: lens marked %u + %u times (left + right), the eyes' glare quads kept off it %u + %u, %u marks ended by the next "
+            "depth view, %u at the frame's end; the scope's own glare quads %u",
+            markedLeft, markedRight, keptLeft, keptRight, byDepth, atFrame, own);
+}
 
 // weapon.txt "glassdump": textures waiting for the frame's own thread to read them.
 struct Pending {
@@ -379,9 +441,9 @@ ID3D11ShaderResourceView* MapFor(const scopemarks::Marks* marks) {
 
 // One sight's markings drawn, on a context of its own, with the game's state as it was afterwards.
 ID3D11ShaderResourceView* DrawMap(ID3D11Device* device, ID3D11DeviceContext* immediate, ID3D11Texture2D* sheet, const scopemarks::Marks& marks) {
-    ID3DBlob* vsCode = Compile("MarkVS", "vs_5_0");
-    ID3DBlob* darkCode = Compile("DarkPS", "ps_5_0");
-    ID3DBlob* brightCode = Compile("BrightPS", "ps_5_0");
+    ID3DBlob* vsCode = Compile(gunshaders::kMarksVs);
+    ID3DBlob* darkCode = Compile(gunshaders::kMarksDark);
+    ID3DBlob* brightCode = Compile(gunshaders::kMarksBright);
     ID3D11VertexShader* vs = nullptr;
     ID3D11PixelShader* darkPs = nullptr;
     ID3D11PixelShader* brightPs = nullptr;
@@ -587,10 +649,14 @@ bool Begin(ID3D11DeviceContext* c, const Lens& lens, bool* marked) {
         // The sight being looked through is what the picture of its own is drawn along.
         if (lensPixels >= kLeastPixels && farSeen && lens.haveView) {
             const float focal = 0.5f * viewport.Height * std::sqrt(lens.vp[4] * lens.vp[4] + lens.vp[5] * lens.vp[5] + lens.vp[6] * lens.vp[6]);
-            scopeview::NoteLens(lens.eyeIndex, lens.viewToArms, lens.scope, lensPixels, std::hypot(atFar[0] - atLens[0], atFar[1] - atLens[1]), lens.power, focal);
+            scopeview::NoteLens(lens.eyeIndex, lens.viewToArms, lens.scope, lensPixels, std::hypot(atFar[0] - atLens[0], atFar[1] - atLens[1]), lens.power, focal,
+                                lens.magnified);
         }
         float secondRows[12];
-        ID3D11ShaderResourceView* const ownPicture = lens.haveView && lens.power > 1.5f && scopeview::PictureFrom(lens.eyeIndex, lens.viewToArms, secondRows) ? scopeview::Picture() : nullptr;
+        // (A lens magnified under 1.5 by its own word, the Javelin's CLU: its own picture as a magnified sight's. Every other lens as before.)
+        ID3D11ShaderResourceView* const ownPicture = lens.haveView && (lens.power > 1.5f || lens.magnified) && scopeview::PictureFrom(lens.eyeIndex, lens.viewToArms, secondRows)
+                                                         ? scopeview::Picture()
+                                                         : nullptr;
         if (lensPixels >= kLeastPixels && (ownPicture || PrepareCopy(device, desc, viewDesc.Format))) {
             D3D11_BOX box{0, 0, 0, 0, 0, 1};
             if (farSeen && !ownPicture) {
@@ -660,6 +726,8 @@ bool Begin(ID3D11DeviceContext* c, const Lens& lens, bool* marked) {
                 c->PSSetConstantBuffers(0, 1, &g.constants);
                 const FLOAT none[4] = {};
                 c->OMSetBlendState(g.blend, none, 0xFFFFFFFF);
+                // weapon.txt "scopeglare": the lens's own pixels marked in the stencil as it's drawn, for the eye's glare quads after it (scopeglare.h).
+                MarkLens(c, dsv, lens, kept);
                 begun = true;
             }
         }
@@ -679,6 +747,9 @@ void End(ID3D11DeviceContext* c) {
     c->PSSetSamplers(0, 2, kept.sampler);
     c->PSSetConstantBuffers(0, 1, &kept.cb);
     c->OMSetBlendState(kept.blend, kept.factor, kept.mask);
+    if (kept.marked)  // (the glass's own depth-stencil state and reference: MarkLens)
+        c->OMSetDepthStencilState(kept.dss, kept.stencilRef);
+    kept.marked = false;
     SafeRelease(kept.ps);
     SafeRelease(kept.srv[0]);
     SafeRelease(kept.srv[1]);
@@ -686,6 +757,115 @@ void End(ID3D11DeviceContext* c) {
     SafeRelease(kept.sampler[1]);
     SafeRelease(kept.cb);
     SafeRelease(kept.blend);
+    SafeRelease(kept.dss);
+}
+
+int GlareMode() {
+    return g_glareMode.load(std::memory_order_relaxed);
+}
+
+GlareGuard::GlareGuard(ID3D11DeviceContext* c, UINT count) {
+    if (count != 6)
+        return;
+    const int mode = g_glareMode.load(std::memory_order_relaxed);
+    if (mode < 1)
+        return;
+    if (scopeview::Drawing()) {
+        // The scope's own picture: its glare quads only counted ("scopeglare 2": the engine's own, for its own camera).
+        if (mode >= 2) {
+            ID3D11DepthStencilState* state = nullptr;
+            UINT ref = 0;
+            c->OMGetDepthStencilState(&state, &ref);
+            if (scopeglare::GlareLike(count, DescOf(state)))
+                g_ownGlares.fetch_add(1, std::memory_order_relaxed);
+            SafeRelease(state);
+        }
+        return;
+    }
+    if (g_markCtx.load(std::memory_order_relaxed) != c)
+        return;
+    ID3D11RenderTargetView* rtv = nullptr;
+    ID3D11DepthStencilView* dsv = nullptr;
+    c->OMGetRenderTargets(1, &rtv, &dsv);
+    ID3D11Resource* depth = nullptr;
+    if (dsv)
+        dsv->GetResource(&depth);
+    bool hdr = false;
+    if (rtv) {
+        D3D11_RENDER_TARGET_VIEW_DESC rd{};
+        rtv->GetDesc(&rd);
+        hdr = rd.Format == DXGI_FORMAT_R16G16B16A16_FLOAT;
+    }
+    ID3D11DepthStencilState* game = nullptr;
+    UINT ref = 0;
+    c->OMGetDepthStencilState(&game, &ref);
+    const D3D11_DEPTH_STENCIL_DESC g = DescOf(game);
+    const bool glareLike = scopeglare::GlareLike(count, g);
+    UINT8 bit = 0;
+    int eye = -1;
+    scopeglare::Verdict verdict;
+    {
+        std::lock_guard lock(g_markMutex);
+        verdict = scopeglare::OnDraw(g_mark, c, depth, glareLike, hdr, false);
+        bit = g_mark.bit;
+        eye = g_mark.eye;
+        if (verdict == scopeglare::kClosed) {
+            CloseMarkLocked();
+            g_endedByDepth.fetch_add(1, std::memory_order_relaxed);
+        }
+    }
+    SafeRelease(depth);
+    SafeRelease(dsv);
+    SafeRelease(rtv);
+    if (verdict != scopeglare::kKeptOff) {
+        // A 6-vertex draw on the marked context and depth that tests the stencil itself is a glare left as the game draws it (said once).
+        if (verdict == scopeglare::kAsTheGame && hdr && g.StencilEnable && g.DepthEnable && g.DepthWriteMask == D3D11_DEPTH_WRITE_MASK_ZERO) {
+            char why[64];
+            std::snprintf(why, sizeof(why), "its state tests the stencil already (func %d)", static_cast<int>(g.FrontFace.StencilFunc));
+            SayOnce(g_leftAsGameSaid, 1u, "a glare quad left as the game draws it", why);
+        }
+        SafeRelease(game);
+        return;
+    }
+    ID3D11DepthStencilState* variant = VariantFor(g_keptOffStates, c, game, bit, scopeglare::KeptOff(g, bit), 2u, g_leftAsGameSaid, "a glare quad left as the game draws it");
+    if (!variant) {
+        SafeRelease(game);
+        return;
+    }
+    c->OMSetDepthStencilState(variant, bit);
+    ctx_ = c;
+    game_ = game;  // (held till the destructor puts it back)
+    ref_ = ref;
+    set_ = true;
+    g_keptOff[EyeSlot(eye)].fetch_add(1, std::memory_order_relaxed);
+    // Which glare quads were kept off: each pixel shader named once (eight at most).
+    ID3D11PixelShader* ps = nullptr;
+    c->PSGetShader(&ps, nullptr, nullptr);
+    if (ps) {
+        bool name = false;
+        {
+            std::lock_guard lock(g_markMutex);
+            for (ID3D11PixelShader*& said : g_glareShadersSaid) {
+                if (said == ps)
+                    break;
+                if (!said) {
+                    said = ps;
+                    name = true;
+                    break;
+                }
+            }
+        }
+        if (name)
+            Log("Scope glare: a glare quad kept off the lens (eye %d): pixel shader %016llx", eye, static_cast<unsigned long long>(shaders::ChecksumOf(ps)));
+        ps->Release();
+    }
+}
+
+GlareGuard::~GlareGuard() {
+    if (!set_)
+        return;
+    ctx_->OMSetDepthStencilState(game_, ref_);
+    SafeRelease(game_);
 }
 
 void NoteMaterial(ID3D11DeviceContext* c, const char* name) {
@@ -788,18 +968,57 @@ void NoteMaterial(ID3D11DeviceContext* c, const char* name) {
     }
 }
 
+// The Javelin CLU's plain marks (clumarks.h), made on the CPU: an immutable texture of every level, nothing drawn and no context's state touched.
+ID3D11ShaderResourceView* CluMap(ID3D11Device* device) {
+    const clumarks::Map map = clumarks::Make();
+    D3D11_TEXTURE2D_DESC td{};
+    td.Width = td.Height = clumarks::kSize;
+    td.MipLevels = static_cast<UINT>(map.levels);
+    td.ArraySize = 1;
+    td.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+    td.SampleDesc.Count = 1;
+    td.Usage = D3D11_USAGE_IMMUTABLE;
+    td.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+    D3D11_SUBRESOURCE_DATA init[16] = {};
+    for (int l = 0; l < map.levels; ++l)
+        init[l] = {map.texels.data() + map.offset[l], static_cast<UINT>(map.side[l]) * 4u, 0};
+    ID3D11Texture2D* texture = nullptr;
+    ID3D11ShaderResourceView* view = nullptr;
+    if (map.levels > 0 && SUCCEEDED(device->CreateTexture2D(&td, init, &texture)))
+        device->CreateShaderResourceView(texture, nullptr, &view);
+    SafeRelease(texture);  // (the view keeps it)
+    return view;
+}
+
 void OnFrame() {
-    // A sight's markings wanted for the first time.
-    const scopemarks::Marks* wanted = nullptr;
+    GlareFrame();  // (weapon.txt "scopeglare": scopeglare.h)
+    // A sight's markings wanted for the first time: the Javelin CLU's whenever they're waiting, wherever they stand among the maps (a sight still
+    // waiting for the game's sheet never holds them back: they need none), and the first other sight's waiting, as always (clumarks::WantedNow).
+    clumarks::Wanted now;
     {
         std::lock_guard lock(g_pendingMutex);
-        for (const Map& m : g_maps)
-            if (!m.view && !m.failed) {
-                wanted = m.marks;
-                break;
-            }
+        now = clumarks::WantedNow(g_maps);
     }
-    if (wanted) {
+    // The Javelin CLU's marks, the mod's own (no sheet of the game's): on the device the lens's own shaders were made on (they were, before any lens
+    // asked for marks).
+    if (now.clu) {
+        ID3D11Device* device = nullptr;
+        if (g.ps)
+            g.ps->GetDevice(&device);
+        ID3D11ShaderResourceView* view = device ? CluMap(device) : nullptr;
+        Log("Scope: the Javelin CLU's plain marks %s: a centre cross and the seek box's corners (5 degrees off its line), reaching %.4f",
+            view ? "made" : "could not be made", clumarks::kMarks.reach);
+        {
+            std::lock_guard lock(g_pendingMutex);
+            for (Map& m : g_maps)
+                if (m.marks == &clumarks::kMarks) {
+                    m.view = view;
+                    m.failed = !view;
+                }
+        }
+        SafeRelease(device);
+    }
+    if (const scopemarks::Marks* const wanted = now.sheet) {
         if (ID3D11Texture2D* sheet = shaders::ScopeSheet()) {
             ID3D11Device* device = nullptr;
             sheet->GetDevice(&device);
