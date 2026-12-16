@@ -1038,7 +1038,7 @@ add_executable(bodyzonetest tools/bodyzonetest.cpp)
 # wrist's the ammo counter; after 0.25 s, hidden 0.3 s after looking away; never while the support hand braces the gun, at the low ready, aiming
 # down the sights, shouldered or in a sprint's swing; mirrored left-handed.
 add_executable(wristglancetest tools/wristglancetest.cpp)
-# The scout's look (src/browglance.h, the owner 2026-12-05; kept 2 s for a hand the cameras lose there, the panels' fade src/glancefade.h): either hand flat at the eyebrow shows the objectives after 0.15 s, hidden 0.35 s
+# The scout's look (src/browglance.h, the owner 2026-12-05; kept 2 s for a hand the cameras lose there, the panels' fade src/glancefade.h): either hand flat at the eyebrow shows the objectives after 0.25 s, hidden 0.35 s
 # after it drops; never the gun shouldered, the palm out, above the head, under the eyes' line, a busy or lost hand; moves with the head.
 add_executable(browglancetest tools/browglancetest.cpp)
 # The scout's look's in-world markers (src/objmarks.h, the owner 2026-12-06): the client Lua's objectives line read, each objective's direction
