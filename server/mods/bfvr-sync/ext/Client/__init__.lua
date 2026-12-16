@@ -15,7 +15,7 @@ local Objectives = require('objectives')
 
 local config = { url = 'http://127.0.0.1:47290/pose', send = true, apply = true, head = true, left = true, right = true, lean = true, stress = false, full = 30,
 	preview = true, fake = nil, wrists = true,
-	rate = 30, stale = 1000, interp = 'auto', motion = false, aim = true, calm = 0.6, torso = true, sling = true, mark = false, tag = 1.0001, passes = '5', bones = false, fingers = true, seats = true, gunseat = true }
+	rate = 30, stale = 1000, interp = 'auto', motion = false, aim = true, calm = 0.6, torso = true, sling = true, mark = false, tag = 1.0001, passes = '5', bones = false, fingers = true, seats = true, gunseat = true, held = true }
 local bridge = { inFlight = false, nextTry = 0, ok = 0, failed = 0, pose = nil, at = 0, lastText = '-' }
 local relay = { since = 0, sent = 0, received = 0 }
 local others = {} -- [name] = { target = pose, shown = pose, at = ms }
@@ -212,6 +212,22 @@ local function fakePose(now)
 	-- the weapon in the left hand (flag 128, #54's M67 in the off hand): 'leftitem' the left held out ahead, the right at the side
 	if config.fake == 'leftitem' then
 		return { head = Q.v(0, 0, 0), yaw = 0, pitch = 0, roll = 0, left = Q.v(0.15, -0.15, 0.45), right = Q.v(-0.22, -0.55, 0.05), flags = 3 + 128 }
+	end
+	-- the knife or the M67 drawn at the controller (flags 256, 512; with the turns 4 and the aim 32): 'knifeup' held out, the blade 45 degrees up;
+	-- 'knifeside' level, the wrist rolled 90 degrees (the blade's edge up on its side); 'grenade' the M67 in the right held out; 'leftgrenade' in the
+	-- left held out, its controller tipped 90 degrees forward (its top ahead), the right at the side
+	local h45 = math.sqrt(0.5)
+	local items = {
+		knifeup = { 3 + 4 + 32 + 256, 0.7854, { 0, 0, 0, 1, 0, 0, 0, 1 } },
+		knifeside = { 3 + 4 + 32 + 256, 0, { 0, 0, 0, 1, 0, 0, h45, h45 } },
+		grenade = { 3 + 4 + 32 + 512, 0, { 0, 0, 0, 1, 0, 0, 0, 1 } },
+		leftgrenade = { 3 + 4 + 32 + 128 + 512, 0, { -h45, 0, 0, h45, 0, 0, 0, 1 } },
+	}
+	local it = items[config.fake]
+	if it ~= nil then
+		local left = config.fake == 'leftgrenade' and Q.v(0.15, -0.15, 0.45) or Q.v(0.25, -0.55, 0.05)
+		local right = config.fake == 'leftgrenade' and Q.v(-0.22, -0.55, 0.05) or Q.v(-0.1, -0.2, 0.5)
+		return { head = Q.v(0, 0, 0), yaw = 0, pitch = 0, roll = 0, left = left, right = right, flags = it[1], turns = it[3], aim = it[2] }
 	end
 	-- the gun in neither hand (flag 64): 'sling' the hands at the sides, 'slingreach' held out empty: the gun on the sling either way
 	if config.fake == 'sling' or config.fake == 'slingreach' then
@@ -970,7 +986,7 @@ Events:Subscribe('Level:Destroy', function()
 end)
 
 -- The server mod's version for the VR mod (docs/MULTIPLAYER.md: the same build on every side): told every 30 s, the DLL logs a change.
-local MOD_VERSION = '0.2.17' -- in step with mod.json and the server part's
+local MOD_VERSION = '0.2.18' -- in step with mod.json and the server part's
 local versionDue = 0
 
 -- The server's recoil multiplier (bfvr.sync recoil, the host's launcher): told to the VR mod with the version, and at once when it changes.
@@ -1156,6 +1172,7 @@ Events:Subscribe('Engine:Update', function(deltaTime)
 		table.insert(lines, string.format('motion (interp %s, calm %s, aim %s): %s; %s', mode, tostring(config.calm), tostring(config.aim), motionSummary(),
 			S.shakeSummary()))
 	end
+	table.insert(lines, 'held: ' .. S.heldSummary())
 	if config.bones == true then
 		table.insert(lines, 'bones under the left hand: ' .. S.below(S.ids.lefthand) .. ' | under the right hand: ' .. S.below(S.ids.righthand))
 		local st = PlayerManager:GetPlayerByName('VR_Stand')

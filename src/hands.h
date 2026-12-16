@@ -121,6 +121,9 @@ bool HoldsGun();
 // The VR hand an item is drawn in (the knife, the M67: hands.cpp's item in hand): 0 the left, 1 the right, -1 none (and whenever free hands are
 // dormant). The pose line's flags follow it: no "gun away" while an item is in a hand, flag 128 while it's in the left.
 int ItemHand();
+// Which item that is, drawn at that controller as the player's own view draws it (itemrows::KnifeInHand, GrenadeInHand): 1 the knife, 2 the M67,
+// 0 none (ItemHand -1). The pose line's flags 256 and 512: the others turn it as the controller is.
+int ItemWhat();
 // The hand on the gun's pistol grip: 0 the left, 1 the right, -1 nobody (lying, gliding into a hand, held by its handguard alone).
 // Unlike FireHand, a hand that has just taken it is on it at once. 1 whenever free hands are dormant.
 int GripHand();

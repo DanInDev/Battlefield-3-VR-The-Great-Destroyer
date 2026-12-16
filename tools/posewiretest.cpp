@@ -207,6 +207,17 @@ int main() {
     words(line11d, w11d);
     Check("line: the weapon in the left hand is flag 128, nothing more sent", w11d.size() == 15 &&
           std::stoi(w11d[14]) == std::stoi(wOne[14]) + 128 && std::equal(w11d.begin(), w11d.begin() + 14, wOne.begin()));
+    // the knife or the M67 drawn at a VR hand's controller (flags 256, 512): flags only, the numbers as without them; both with 128 add up
+    for (const int bit : {256, 512}) {
+        posewire::Wire item = leftItem;
+        (bit == 256 ? item.itemKnife : item.itemGrenade) = true;
+        char lineItem[256];
+        std::vector<std::string> wItem;
+        posewire::Format(lineItem, sizeof(lineItem), 1, 2, item);
+        words(lineItem, wItem);
+        Check(bit == 256 ? "line: the knife at the controller is flag 256, nothing more sent" : "line: the M67 at the controller is flag 512, nothing more sent",
+              wItem.size() == 15 && std::stoi(wItem[14]) == std::stoi(wOne[14]) + 128 + bit && std::equal(wItem.begin(), wItem.begin() + 14, wOne.begin()));
+    }
 
 
     // 8c the aim's pitch (flag 32): after the turns' eight places and the fingers' four (identity and zeros with flags 4 and 8 clear),

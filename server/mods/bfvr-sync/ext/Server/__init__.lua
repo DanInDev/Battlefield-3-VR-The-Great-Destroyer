@@ -751,9 +751,10 @@ local function spawnStand(distance)
 	-- (aside: metres to the human's left, so their own first-person gun on the right doesn't cover it)
 	local aside = stand.aside or 0
 	local at = Vec3(feet.x + fwd.x * distance + fwd.z * aside, feet.y, feet.z + fwd.z * distance - fwd.x * aside)
-	local back = Vec3(-fwd.x, 0, -fwd.z)
+	local tc, ts = math.cos(math.rad(stand.turn or 0)), math.sin(math.rad(stand.turn or 0))
+	local back = Vec3(-fwd.x * tc - fwd.z * ts, 0, fwd.x * ts - fwd.z * tc)
 	local transform = LinearTransform(Vec3(back.z, 0, -back.x), Vec3(0, 1, 0), back, at)
-	stand.yaw = yaw + math.pi
+	stand.yaw = yaw + math.pi - math.rad(stand.turn or 0) -- (turn: degrees from facing the human, the transform's and the aim's alike, 90 side on to judge a held thing's pitch)
 	if player.soldier ~= nil then
 		player.soldier:SetTransform(transform)
 		return string.format('moved %.1f m in front of %s', distance, human.name)
@@ -786,7 +787,7 @@ end
 -- The VR directory (docs/MULTIPLAYER.md, server/vr-directory.ps1): while set, a heartbeat every 30 s says the server is up: its GUID,
 -- name, map, mode, players, VR players, the mod's version, open or by invite. No password, no address. Set over RCON by
 -- server/vu-server.ps1 directory from a file in the instance's Admin folder; the host's token is never answered back.
-local MOD_VERSION = '0.2.17' -- in step with mod.json (0.2.2: bfvr.sync status for the launcher's Host page; 0.2.3: the client tells the round's objectives; 0.2.4: the fingers, #21; 0.2.5: a shell at a time, #38; 0.2.6: launchers and the M320's rounds, #39; 0.2.7: others' poses shown by snapshot interpolation; 0.2.8: the aim's pitch, flag 32, and the calm; 0.2.9: posing in several passes fixed, the pose stores probed, #66; 0.2.10: the poses tagged for the VR mod to keep through the animation, #66; 0.2.11: the gun on the sling (flag 64), the torso calmed, the server's recoil multiplier; 0.2.14: the points switch and bring, #68; 0.2.15: the mirror's kit, the weapon in the left hand, flag 128; 0.2.16: the mirror's attachments; 0.2.17: the left hand seated on the gun)
+local MOD_VERSION = '0.2.18' -- in step with mod.json (0.2.2: bfvr.sync status for the launcher's Host page; 0.2.3: the client tells the round's objectives; 0.2.4: the fingers, #21; 0.2.5: a shell at a time, #38; 0.2.6: launchers and the M320's rounds, #39; 0.2.7: others' poses shown by snapshot interpolation; 0.2.8: the aim's pitch, flag 32, and the calm; 0.2.9: posing in several passes fixed, the pose stores probed, #66; 0.2.10: the poses tagged for the VR mod to keep through the animation, #66; 0.2.11: the gun on the sling (flag 64), the torso calmed, the server's recoil multiplier; 0.2.14: the points switch and bring, #68; 0.2.15: the mirror's kit, the weapon in the left hand, flag 128; 0.2.16: the mirror's attachments; 0.2.17: the left hand seated on the gun; 0.2.18: the held thing turned as the controller is, flags 256 and 512)
 local directory = { url = nil, guid = nil, token = nil, join = 'invite', name = '', due = 0, sent = 0, ok = 0, last = 'off' }
 
 local function urlWord(text)
@@ -1083,7 +1084,8 @@ RCON:RegisterCommand('bfvr.sync', RemoteCommandFlag.RequiresLogin, function(comm
 			return { 'OK', 'stand removed' }
 		end
 		stand.aside = tonumber(args[4]) or 0
-		stand.enemy = args[5] == 'enemy'
+		stand.enemy = args[5] == 'enemy' or args[6] == 'enemy'
+		stand.turn = tonumber(args[5]) or 0
 		local ok, result = pcall(spawnStand, tonumber(args[3]) or 2.5)
 		return { 'OK', 'stand ' .. (ok and result or ('error ' .. tostring(result))) }
 	elseif what == 'bring' then
