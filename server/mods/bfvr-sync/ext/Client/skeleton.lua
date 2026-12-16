@@ -1011,6 +1011,26 @@ local function slingGun(soldier, ragdoll, m, f, eye, grip)
 	return true
 end
 
+-- The weapon in the left hand (flag 128: the VR player's M67 drawn in the off hand, #54): the drawn weapon, which the game holds in the right,
+-- carried with the left instead: where the animation's right hand holds it (grip, gripOnGun) put at the left hand, its animated turn kept and
+-- turned with the left wrist's turn when that follows. moved: how far arm() moved the left hand.
+local function leftCarry(soldier, ragdoll, m, moved, grip, turn)
+	local gun, hand = S.ids.weapon, S.ids.lefthand
+	if m[gun] == nil or m[hand] == nil or grip == nil or below(gun, S.ids.righthand) then
+		return false
+	end
+	local parent = parents[gun]
+	if m[parent] == nil or parent == S.ids.rightarm or below(parent, S.ids.rightarm) or parent == S.ids.leftarm or below(parent, S.ids.leftarm) then
+		return false
+	end
+	local r = turn ~= nil and Q.normalize(Q.mul(turn, m[gun].r)) or m[gun].r
+	local t = Q.sub(Q.add(m[hand].t, moved or Q.v(0, 0, 0)), Q.rotate(r, grip))
+	local pR, pT = m[parent].r, m[parent].t
+	write(soldier, ragdoll, gun, Q.mul(Q.conj(pR), r), Q.rotate(Q.conj(pR), Q.sub(t, pT)), m[gun].loc.s)
+	m[gun].r, m[gun].t = r, t
+	return true
+end
+
 -- Shake measure (the report's motion line, 'set motion on'): the drawn right hand's place and the drawn gun's forward as the engine holds
 -- them now, frame to frame: the mean of each frame's distance from the middle of its neighbours (mm; a smooth path gives ~0) and the
 -- same for the gun's direction (degrees).
@@ -1094,11 +1114,12 @@ function S.apply(soldier, pose, parts)
 	-- the gun on the sling (flag 64), its grip read before the arm moves; else the gun's aim (flag 32): one turn for the right hand, the gun
 	-- and the left hand's seat on it, under the wrists' own turns
 	local away = parts.sling ~= false and math.floor((pose.flags or 0) / 64) % 2 == 1
-	local grip = away and gripOnGun(m) or nil
+	local inLeft = not away and parts.itemleft ~= false and math.floor((pose.flags or 0) / 128) % 2 == 1
+	local grip = (away or inLeft) and gripOnGun(m) or nil
 	-- (No aim sent: level ahead. With the VR mod keeping the written bones through the animation (remotepose.cpp, tag 1.0001) the Lua reads its
 	-- own kept values back, so a written bone's "animated" turn is the one it had when posing began: the spawn's lowered rifle hung straight down,
 	-- bench 2026-12-14. A pose with its aim is set outright and never was.)
-	local fix = not away and parts.aim ~= false and aimFix(m, f, pose.aim or 0) or nil
+	local fix = not away and not inLeft and parts.aim ~= false and aimFix(m, f, pose.aim or 0) or nil
 	if S.checking then
 		checkHand(ragdoll, 'right', ids.righthand)
 		checkHand(ragdoll, 'left', ids.lefthand)
@@ -1123,7 +1144,11 @@ function S.apply(soldier, pose, parts)
 		-- (on the bench the aim's turn on the hand alone, the gun bone alone and both looked the same, 30 degrees up as the chain read:
 		-- the drawn gun isn't turned twice; both are kept so the hand and gun stay together)
 		local ok, moved = arm(soldier, ragdoll, m, ids.rightarm, ids.rightforearm, ids.righthand, target, turn)
-		if ok and away then
+		if ok and inLeft then
+			table.insert(done, 'right')
+			S.check.right = S.check.right or {}
+			S.check.right.target = target
+		elseif ok and away then
 			table.insert(done, slingGun(soldier, ragdoll, m, f, eye, grip) and 'right+sling' or 'right')
 			S.check.right = S.check.right or {}
 			S.check.right.target = target
@@ -1140,8 +1165,10 @@ function S.apply(soldier, pose, parts)
 		if fix ~= nil and leftOn then
 			turn = turn and Q.normalize(Q.mul(fix, turn)) or fix -- (the left hand on the gun turns with it)
 		end
-		if arm(soldier, ragdoll, m, ids.leftarm, ids.leftforearm, ids.lefthand, target, turn) then
-			table.insert(done, turn and 'left+turn' or 'left')
+		local ok, moved = arm(soldier, ragdoll, m, ids.leftarm, ids.leftforearm, ids.lefthand, target, turn)
+		if ok then
+			local carried = inLeft and leftCarry(soldier, ragdoll, m, moved, grip, turn)
+			table.insert(done, (turn and 'left+turn' or 'left') .. (carried and '+item' or ''))
 			S.check.left = S.check.left or {}
 			S.check.left.target = target
 		end

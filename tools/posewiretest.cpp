@@ -198,6 +198,15 @@ int main() {
     words(lineOne, wOne);
     Check("line: alone, the 15 numbers as without it but the flags (+64)", w11c.size() == 15 && wOne.size() == 15 &&
           std::stoi(w11c[14]) == std::stoi(wOne[14]) + 64 && std::equal(w11c.begin(), w11c.begin() + 14, wOne.begin()));
+    // the weapon in hand in the left (flag 128, #54's M67 in the off hand): a flag only, the numbers as without it
+    posewire::Wire leftItem = one;
+    leftItem.itemLeft = true;
+    char line11d[256];
+    std::vector<std::string> w11d;
+    posewire::Format(line11d, sizeof(line11d), 1, 2, leftItem);
+    words(line11d, w11d);
+    Check("line: the weapon in the left hand is flag 128, nothing more sent", w11d.size() == 15 &&
+          std::stoi(w11d[14]) == std::stoi(wOne[14]) + 128 && std::equal(w11d.begin(), w11d.begin() + 14, wOne.begin()));
 
 
     // 8c the aim's pitch (flag 32): after the turns' eight places and the fingers' four (identity and zeros with flags 4 and 8 clear),
