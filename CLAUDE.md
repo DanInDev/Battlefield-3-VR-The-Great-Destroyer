@@ -229,3 +229,7 @@ read and carried along, and a fifth on subagents, most of that on repeat verifie
 - 2026-12-16 (#55): the bench's **G key throws** an M67 (hold and release), it doesn't just draw it: after two presses the kit had none left and
   key 5 drew nothing. Draw it with key 5 and refill with `rcon bfvr.sync give <me> Weapons/M67/U_M67 6`. On the bench the stand-in holds the rifle,
   so the hands' targets always have `gun` set; the arms' look with a knife or grenade in hand needs the headset.
+- 2026-12-16 (#25): a trigger pull or key that does nothing on the bench: look for `Focus: the game's window is not in front` in `bf3vr.log` first. The
+  controllers still move the hands then, so only the shot is missing. `bench-scenario.ps1` says so beside a failed check.
+- 2026-12-16: our server crashed on its own after 40 minutes (a dump in VU's `dumps`, a "VU Error" window left), cause not looked into. The next `start` waited
+  3 minutes and gave up; `vu-server.ps1 start` alone a moment later worked.

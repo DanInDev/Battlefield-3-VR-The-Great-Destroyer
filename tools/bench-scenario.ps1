@@ -50,6 +50,7 @@ $me = $null
 foreach ($file in $files) {
 	$lines = @(Get-Content -LiteralPath $file.FullName | ForEach-Object { ($_ -replace '(^|\s)#.*$', '').Trim() } | Where-Object { $_ })
 	$script:mark = @{ 'bf3vr.log' = (Get-LogEnd 'bf3vr.log'); 'simxr.log' = (Get-LogEnd 'simxr.log') }
+	$began = $script:mark['bf3vr.log']; $failedBefore = $failed
 	function Set-Mark { foreach ($n in 'bf3vr.log', 'simxr.log') { $script:mark[$n] = Get-LogEnd $n } }
 	for ($i = 0; $i -lt $lines.Count; $i++) {
 		$word, $rest = $lines[$i] -split '\s+', 2
@@ -99,6 +100,10 @@ foreach ($file in $files) {
 			}
 			default { throw "$($file.Name): not understood: $($lines[$i])" }
 		}
+	}
+	# (With another window in front the game fires nothing and takes no key: the checks failed for that, not for the mod; 2026-12-16.)
+	if ($failed -gt $failedBefore -and (Read-Since 'bf3vr.log' $began | Where-Object { $_ -match "Focus: the game's window is not in front" })) {
+		"  NOTE the game's window lost the front during this one (somebody at the PC?): run $($file.BaseName) again before believing the failure"
 	}
 }
 "$failed of $checked checks failed"

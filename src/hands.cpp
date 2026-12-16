@@ -7994,18 +7994,23 @@ void FreeHands(skin::HandTargets& t, const float* fromHead, const float* toView,
     f.drawSide = hr.drawSide;
     // The gun a hand drew at its place by the game's key, come put away since the one before was (SlingDrawOnArrival; the simulated headset, 2026-12-16:
     // the rifle let go of, the pistol drawn at the hip, the hand empty till a second squeeze): as a squeeze there again. The game's slot changes a few
-    // frames before its drawn gun does: waited for, so the rifle never jumps into the hand between; one already come is taken after 0.15 s.
+    // frames before its drawn gun does (0.1 s on the bench): waited for, so the rifle never jumps into the hand between; one that came up to 0.25 s before
+    // the ask is taken at once, one whose name never changes (two guns with no profile) after 0.6 s. Never into a hand that holds something, as a pick's.
     {
         static int s_side = -1;
-        static ULONGLONG s_at = 0;
-        static const char* s_nameWas = nullptr;
+        static ULONGLONG s_at = 0, s_changedAt = 0;
+        static const char* s_name = nullptr;
+        const ULONGLONG tick = GetTickCount64();
+        if (g_profile.name != s_name)
+            s_name = g_profile.name, s_changedAt = tick;
         if (const int side = g_arrivalDrawAsk.exchange(-1); side >= 0)
-            s_side = side, s_at = GetTickCount64(), s_nameWas = g_profile.name;
+            s_side = side, s_at = tick;
         if (s_side >= 0) {
-            const ULONGLONG waited = GetTickCount64() - s_at;
-            if (waited > 1000 || g_grasp.holder != Holder::kStowed || SqueezeOf(s_side) < 0.5f) {
-                s_side = -1;  // (in a hand already, let go of meanwhile, or no gun came)
-            } else if (g_profile.name != s_nameWas || waited >= 150) {
+            const holster::HandIn& h = hf.hand[s_side];
+            const ULONGLONG waited = tick - s_at;
+            if (waited > 1000 || g_grasp.holder != Holder::kStowed || SqueezeOf(s_side) < 0.5f || h.magazine || h.round40 || h.rocket) {
+                s_side = -1;  // (in a hand already, let go of meanwhile, the hand full, or no gun came)
+            } else if (s_changedAt + 250 >= s_at || waited >= 600) {
                 g_slingDrawAsk.store(s_side);
                 s_side = -1;
             }
