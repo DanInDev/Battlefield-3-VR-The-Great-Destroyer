@@ -2048,6 +2048,10 @@ void ReadWeaponSelection() {
     int keepFlare = 0;
     float sunGlare = -1.0f;  // (weapon.txt "sunglare": tests only; -1 the built-in amount)
     const bool togetherMode = togetherpolicy::Current() == togetherpolicy::Mode::kTogether;
+    static std::atomic<bool> togetherSaid{false};
+    if (togetherMode && !togetherSaid.exchange(true))
+        Log("Together mode: the knife, the grenades and what's carried are the together ones (the Chest, Shoulder and Grenade lines); the campaign's, whose "
+            "settings the Knife and Empty hands lines name, don't run here");
     int campaignGuns = 0;  // "campaignguns": the campaign's opt-in gun rows in together mode too, off unless a line says otherwise
     int keepCrosshair = 0;
     int keepHitMarkers = togetherMode ? 1 : 0;  // "hitmarkers 1": the game's hit indicator kept (overlay.cpp, hudmarks.h)

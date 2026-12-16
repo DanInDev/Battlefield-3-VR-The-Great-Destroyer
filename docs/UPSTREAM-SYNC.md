@@ -46,6 +46,20 @@ sync, newest first, and what the next one should know.
 - `kNoSpreadGun` is 1100 (1002 is the original's Javelin now).
 - Tests: the fork's `inputrulestest` 19 and 20 are 22 and 23; the original's grenade rows in `hosttest` are h25-h27 and w25-w28.
 
+### Checked on the bench (our server, the client with this build, nobody in the headset)
+
+```
+LAUNCH: bf3.exe build: bf3.exe 1.6.0.0 as the mod was made for it (PE stamp 511C9356) (checksum 01FB8AD7; its code as the mod's table has it at 5 of 5 places, 0.0 s after the mod went in)
+Hands: draws placed for the left eye 2482, the right eye 2482, eye not known 0 (first-person views a frame: 6)         [the M16A4 in hand]
+Free hands: awake (the M16A4 in hand)
+Chest: the Weapons/XP2_Knife_RazorBlade/Knife_RazorBlade drawn at the right hand in the second: passes left 72, right 72, eye not known 0; kept: 4182/1920 colour
+Shoulder: the Weapons/Gadgets/Defibrillator/Defibrillator drawn at both hands in the second: passes left 71, right 71, eye not known 0; kept: 5664/0 colour
+```
+
+Pictures of both eyes agree for the rifle and the two paddles. With the knife out, the blade shows below the hand and a piece of a third
+glove, something orange in its palm, floats ahead of the arms: the build from before this sync draws exactly the same there, so it is
+not this merge's, and it is open.
+
 ### Left out
 
 - `build/port/*` (the original's notes and map of the update's addresses) stays on `main` only: this fork's commit guard refuses
