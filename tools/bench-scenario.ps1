@@ -9,8 +9,11 @@
 #   title <words>                what it shows
 #   bench <action> ...           together-bench.ps1's own: bench key 4, bench set "gadgethand 1"
 #   rcon <words>                 the server's; {me} is the player
-#   sim <line>                   a line of a movement script (tools\simxr\simtrack.h); sim lines one after another are one script, played to its end
+#   answer <regex>               the last rcon's answer matches
+#   sim <line>                   a line of a movement script (tools\simxr\simtrack.h); sim lines one after another are one script, played to its end;
+#                                a time earlier than the line before it begins the next
 #   wait <s>
+#   mark                         from here on: what the logs said before no longer counts (after a wait: a line a second tells of the second before it)
 #   log <s> <regex>              bf3vr.log says it within that long of the last thing done (sim, bench, rcon); a failure if it doesn't
 #   never <s> <regex>            bf3vr.log doesn't say it in that long
 #   simlog <s> <regex>           the same of the simulated headset's own log: the buzzes, the frames
@@ -42,6 +45,7 @@ function Read-Since([string]$Name, [long]$From) {
 }
 
 $failed = 0; $checked = 0
+$inv = [Globalization.CultureInfo]::InvariantCulture
 $me = $null
 foreach ($file in $files) {
 	$lines = @(Get-Content -LiteralPath $file.FullName | ForEach-Object { ($_ -replace '(^|\s)#.*$', '').Trim() } | Where-Object { $_ })
@@ -50,8 +54,9 @@ foreach ($file in $files) {
 	for ($i = 0; $i -lt $lines.Count; $i++) {
 		$word, $rest = $lines[$i] -split '\s+', 2
 		switch ($word) {
+			'mark' { Set-Mark }
 			'title' { "== $($file.BaseName): $rest" }
-			'wait' { Start-Sleep -Milliseconds ([int](1000 * [double]::Parse($rest, [Globalization.CultureInfo]::InvariantCulture))) }
+			'wait' { Start-Sleep -Milliseconds ([int](1000 * [double]::Parse($rest, $inv))) }
 			'bench' {
 				Set-Mark
 				$a = @([regex]::Matches($rest, '"([^"]*)"|(\S+)') | ForEach-Object { if ($_.Groups[1].Success) { $_.Groups[1].Value } else { $_.Groups[2].Value } })
@@ -65,18 +70,28 @@ foreach ($file in $files) {
 				}
 				Set-Mark
 				$words = ($rest -replace '\{me\}', $me) -split '\s+'
-				$null = & $bench rcon -Sim @words
+				$answer = "$(& $bench rcon -Sim @words)"
+			}
+			'answer' {
+				$ok = $answer -match $rest
+				$checked++; if (-not $ok) { $failed++ }
+				"  $(if ($ok) { 'ok  ' } else { 'FAIL' }) answer $rest`n         $($answer.Substring(0, [math]::Min(190, $answer.Length)))"
 			}
 			'sim' {
 				$script = @($rest)
-				while ($i + 1 -lt $lines.Count -and $lines[$i + 1] -match '^sim\s+(.*)$') { $script += $Matches[1]; $i++ }
+				$at = if ($rest -match '^([\d.]+)\s') { [double]::Parse($Matches[1], $inv) } else { 0 }
+				while ($i + 1 -lt $lines.Count -and $lines[$i + 1] -match '^sim\s+((\+?)([\d.]+)\s.*)$') {
+					if (-not $Matches[2] -and [double]::Parse($Matches[3], $inv) -lt $at) { break }
+					$script += $Matches[1]; $i++
+					if (-not $Matches[2]) { $at = [double]::Parse($Matches[3], $inv) }
+				}
 				Set-Mark
 				$null = & $bench sim @script
 			}
 			{ $_ -in 'log', 'never', 'simlog' } {
 				$within, $pattern = $rest -split '\s+', 2
 				$name = if ($word -eq 'simlog') { 'simxr.log' } else { 'bf3vr.log' }
-				$deadline = (Get-Date).AddSeconds([double]::Parse($within, [Globalization.CultureInfo]::InvariantCulture))
+				$deadline = (Get-Date).AddSeconds([double]::Parse($within, $inv))
 				do { $hit = Read-Since $name $script:mark[$name] | Where-Object { $_ -match $pattern } | Select-Object -First 1; if (-not $hit) { Start-Sleep -Milliseconds 200 } } while (-not $hit -and (Get-Date) -lt $deadline)
 				$ok = [bool]$hit -xor ($word -eq 'never')
 				$checked++; if (-not $ok) { $failed++ }

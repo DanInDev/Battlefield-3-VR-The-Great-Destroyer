@@ -131,6 +131,9 @@ read and carried along, and a fifth on subagents, most of that on repeat verifie
 - **Read the part, not the file.** `src/skin.cpp` (~13,800 lines), `src/hands.cpp` (~11,100), `tools/holstertest.cpp`
   (~9,300) and the other big tests are never read whole: Grep for the symbol, then Read with `offset`/`limit` around it.
   Whole reads only for files under a few hundred lines. Don't re-read a file just edited to check it.
+- **Who uses it, where is it:** `python tools\cxx.py refs|def|callers <name>` asks clangd (1-3 s once indexed; the first run about half a minute), and
+  finds every use and no comment. graphify was tried on `src` the same day (2026-12-16) and left: it missed both calls of `skin::SetHang` from
+  `hands.cpp` and all of `itemrows::PartInHand`.
 - **Fewer, bigger steps.** Chain what doesn't need a look in between into one command (the bench's wait, click, sleep and
   log read; build, gate and commit). Cut log reads down: `Select-String ... | Select-Object -Last N`, lines trimmed.
 - **One verifier per issue.** After a REJECT, fix it and send the same verifier the fix (SendMessage: the commit range and
@@ -144,7 +147,9 @@ read and carried along, and a fifth on subagents, most of that on repeat verifie
 
 ## Testing without a headset
 
-- No OpenXR session on the bench: no controllers, so hands aren't placed, `burstnow` saves nothing and
+- **The simulated headset first** (#25, `docs/TOGETHER.md`): `tools\together-bench.ps1 start -Sim`, then `sim '<line>'` moves the head, hands and
+  buttons by script and `tools\bench-scenario.ps1 all` runs the written checks. New behaviour behind the controllers gets a scenario in `tools/scenarios`.
+- Without `-Sim` there is no OpenXR session on the bench: no controllers, so hands aren't placed, `burstnow` saves nothing and
   `input::Sync`/`FeelGame` don't run (#25). Use `set 'streamview 0'` + `shot` (both eyes in the window), the stand-in's
   made-up poses (`stand on`, `fake ...`) and log lines that run outside `Sync`.
 - The campaign: Battlelog's PLAY CAMPAIGN, then `tools\resume.ps1`; `weapon.txt` `standin 1` holds the rifle while the

@@ -113,8 +113,11 @@ void Update(const XrPosef& head) {
     g_updatedAt = now;
     gunslots::Slots slots;
     const bool known = posebridge::GunSlots(slots);
-    // The waiting draw first: the slot the game reports now.
-    PressFor(g_switcher.Step(known, slots, now), slots);
+    // The waiting draw first: the slot the game reports now. A gun goes into the hand that drew it there (a right-handed body's: the right).
+    const drawrules::Out stepped = g_switcher.Step(known, slots, now);
+    PressFor(stepped, slots);
+    if (stepped.event == drawrules::Event::Switched && (stepped.item == bodyzones::Item::Primary || stepped.item == bodyzones::Item::Secondary))
+        hands::SlingDrawOnArrival(1);
 
     bodyzones::Frame f;
     const bodyzones::Q4 q{head.orientation.x, head.orientation.y, head.orientation.z, head.orientation.w};

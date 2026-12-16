@@ -174,6 +174,26 @@ switches it off. Checked on the monitor with the test poses; in the headset the 
 Live (`weapon.txt` beside the DLL): `menuwide 0` leaves the flat screen square, `hitpulse 0` and `gamerumble 0` take the hit pulse
 and the game's rumble out.
 
+## The simulated headset (no headset needed, #25)
+
+`tools/simxr` is an OpenXR runtime of our own: a headset and two Touch controllers moved by a script. The client started on it has a real VR session, so
+the hands follow the controllers, squeezes, holsters and buzzes work, and both eyes' pictures can be saved as they are handed to the headset. It is for
+the bench only and is in no package. What it can't tell: comfort, scale, how anything feels.
+
+```powershell
+tools\together-bench.ps1 install -Sim           # this build into build\simbench (its own install, the settings copied from the together one)
+tools\together-bench.ps1 start -Sim             # the server, the client on the simulated headset, deployed
+tools\together-bench.ps1 sim '0 right 0.2 -0.2 -0.4 0 0 0 over 0.5' '+0.6 right squeeze 1' '+0.5 save held'
+tools\bench-scenario.ps1 all                    # every check in tools\scenarios, pass or fail (list: their titles)
+```
+
+`-Sim` goes with every other action too (`key 4 -Sim`, `log -Sim`). The script's format is at the top of `tools/simxr/simtrack.h`; `build\simbench\simxr.log`
+has what was played, each buzz and a line a second on the frames, and says REFUSED for an OpenXR call the mod makes wrongly.
+
+**Recording a real session:** `weapon.txt` `inputrec 1` in the headset writes the head, hands and buttons into `inputrec.txt` beside the DLL, in the same
+format; `inputrec 0` ends it. `tools\together-bench.ps1 sim <that file>` does it all again on the bench. The world isn't recorded: start from the same
+place with the same kit. (`poses save` is another thing: the pose the other players get, not the controllers.)
+
 ## Test bench (no headset needed)
 
 `tools\together-bench.ps1` (issue #16) runs the VR mod in a VU client on our server from the monitor, as BF4-VR's pipe does:

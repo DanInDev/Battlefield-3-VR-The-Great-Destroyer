@@ -2596,6 +2596,7 @@ uint32_t g_hangKnownKind[skin::kHangs] = {};  // (each place's kind remembered t
 // #67: a squeeze at the sling asks for the primary back into that hand (togetherdraw, any thread; -1 none). The held gun's last pose in the view's space
 // and when (HandTargets), so a let-go flies from there to the sling (SlingStep).
 std::atomic<int> g_slingDrawAsk{-1};
+std::atomic<int> g_arrivalDrawAsk{-1};  // (SlingDrawOnArrival)
 float g_slingFrom[12] = {};
 ULONGLONG g_slingFromAt = 0;
 
@@ -6952,6 +6953,25 @@ void FreeHands(skin::HandTargets& t, const float* fromHead, const float* toView,
     }
     f.stowSide = hr.stowSide;
     f.drawSide = hr.drawSide;
+    // The gun a hand drew at its place by the game's key, come put away since the one before was (SlingDrawOnArrival; the simulated headset, 2026-12-16:
+    // the rifle let go of, the pistol drawn at the hip, the hand empty till a second squeeze): as a squeeze there again. The game's slot changes a few
+    // frames before its drawn gun does: waited for, so the rifle never jumps into the hand between; one already come is taken after 0.15 s.
+    {
+        static int s_side = -1;
+        static ULONGLONG s_at = 0;
+        static const char* s_nameWas = nullptr;
+        if (const int side = g_arrivalDrawAsk.exchange(-1); side >= 0)
+            s_side = side, s_at = GetTickCount64(), s_nameWas = g_profile.name;
+        if (s_side >= 0) {
+            const ULONGLONG waited = GetTickCount64() - s_at;
+            if (waited > 1000 || g_grasp.holder != Holder::kStowed || SqueezeOf(s_side) < 0.5f) {
+                s_side = -1;  // (in a hand already, let go of meanwhile, or no gun came)
+            } else if (g_profile.name != s_nameWas || waited >= 150) {
+                g_slingDrawAsk.store(s_side);
+                s_side = -1;
+            }
+        }
+    }
     // A squeeze at the sling with the primary hanging there (togetherdraw, #67): into that hand by its pistol grip, as a draw from a holster.
     if (const int side = g_slingDrawAsk.exchange(-1); side >= 0 && f.drawSide < 0 && g_grasp.holder == Holder::kStowed && togetherPrimary) {
         f.drawSide = side;
@@ -11318,6 +11338,11 @@ bool GunStowed() {
 void SlingDraw(int side) {
     if (side == 0 || side == 1)
         g_slingDrawAsk.store(side);
+}
+
+void SlingDrawOnArrival(int side) {
+    if (side == 0 || side == 1)
+        g_arrivalDrawAsk.store(side);
 }
 
 bool HoldsSomething(int hand) {

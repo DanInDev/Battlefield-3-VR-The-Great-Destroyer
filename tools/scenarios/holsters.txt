@@ -1,0 +1,62 @@
+title rifle, pistol, knife and gadget drawn at their places on the body and let go of (#67, #95)
+# The places are bodyzones.h's, for a head at 0 0 0 looking ahead.
+# (The rifle at its sling or in the hand, whichever the last check left: a squeeze at the sling has it in the hand either way.)
+bench key 1
+wait 2
+sim 0 head 0 0 0 0 0 0 over 0.4
+sim 0 left -0.25 -0.45 -0.25 0 0 0 over 0.4
+sim 0 right squeeze 0
+sim 0 right 0.10 -0.50 -0.12 0 -20 0 over 0.5
+sim 0.8 right squeeze 1 over 0.1
+sim 1.0 right 0.18 -0.30 -0.45 0 0 0 over 0.4
+sim 1.8 right squeeze 0 over 0.1
+sim 2.8 save rifle_let_go
+log 2 Sling: the right hand let go of the primary: it goes to the sling
+log 2 Sling: .* drawn at the sling in the second
+# the rifle at the sling
+sim 0 right 0.10 -0.50 -0.12 0 -20 0 over 0.5
+sim 0.8 right squeeze 1 over 0.1
+sim 1.1 right 0.15 -0.25 -0.40 0 0 0 over 0.5
+sim 2.2 save rifle_drawn
+log 2 Sling: the primary off the sling
+simlog 1 buzz right
+# it fires
+rcon bfvr.sync ammo {me}
+answer M16A4 \d+/
+sim 0 right trigger 1
+sim 0.12 right trigger 0
+sim 1.0 right squeeze 0
+sim 1.8 say let go
+simlog 1 buzz right
+# the pistol at the right hip
+sim 0 right 0.22 -0.75 0 0 -60 0 over 0.5
+sim 0.8 right squeeze 1 over 0.1
+sim 1.1 right 0.12 -0.20 -0.45 0 0 0 over 0.5
+sim 3.0 save pistol_drawn
+log 2 Together draw: .*right hip\).*switched
+# ... and it is in that hand, not left at the hip for a second squeeze (2026-12-16)
+log 2 Hip: the sidearm taken from the hip into the right hand
+rcon bfvr.sync ammo {me}
+answer OK \S+: Weapons/(?!M16A4)
+sim 0 right squeeze 0
+sim 1.5 say pistol let go
+log 2 Hip: the right hand let go of the sidearm: it goes to the hip
+# the knife on the left chest, the gun hand reaching across
+sim 0 right -0.10 -0.27 -0.10 60 0 0 over 0.5
+sim 0.8 right squeeze 1 over 0.1
+sim 1.1 right 0.10 -0.15 -0.45 0 0 0 over 0.5
+sim 3.0 save knife_drawn
+log 2 Together draw: .*left chest\).*switched
+sim 0 right squeeze 0
+sim 1.0 say knife let go
+# the gadget over the left shoulder, the left hand
+sim 0 left -0.20 0.05 0.15 0 60 0 over 0.5
+sim 0.8 left squeeze 1 over 0.1
+sim 1.1 left -0.15 -0.20 -0.45 0 0 0 over 0.5
+sim 1.1 right 0.15 -0.20 -0.45 0 0 0 over 0.5
+sim 3.2 save gadget_drawn
+log 2 Together draw: .*shoulder\).*switched
+sim 0 left squeeze 0
+sim 0.5 say done
+bench key 1
+wait 2

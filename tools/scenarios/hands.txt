@@ -1,0 +1,12 @@
+title the controllers found, the hands following them, a buzz
+# the head back at the start, the hands out in front
+sim 0 head 0 0 0 0 0 0
+sim 0 right 0.15 -0.25 -0.40 0 0 0
+sim 0 left -0.10 -0.22 -0.60 0 0 0
+sim 1.0 save hands_out
+simlog 1 save hands_out: both eyes
+sim 0 right 0.30 -0.10 -0.40 30 20 0 over 0.5
+sim 0 left -0.35 0.00 -0.45 0 60 0 over 0.5
+sim 1.5 save hands_wide
+simlog 1 save hands_wide: both eyes
+simlog 3 second: .* in stereo, 0 flat, 0 with nothing.* refused so far 0;
