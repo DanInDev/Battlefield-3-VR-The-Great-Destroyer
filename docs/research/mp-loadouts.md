@@ -274,7 +274,7 @@ now names the frame bone:
 | Item | Draw | Frame bone | Its mesh on that bone |
 | --- | --- | --- | --- |
 | Knife (XP2 RazorBlade) | 4182 from 1920 | 0 (1198 of 1198 vertices) | 0.027 thick (z), 0.047 wide, y from -0.260 to 0.085 |
-| M67 | 7065 from 0 | 0 (1630 of 2013) | z -0.034 to 0.034, y -0.039 to 0.065 |
+| M67 | 7065 from 0 (and 7065 from 7065, stride 16, a second draw of the same indices: drawscan 2026-12-16, left out with it while it is in a VR hand) | 0 (1630 of 2013) | z -0.034 to 0.034, y -0.039 to 0.065 |
 
 Both are kept from the game's own draw (the mod draws it instead, with the game's palette: `skin.cpp` KeepItemDraw) and hang on the chest
 (`src/itemrows.h`). Only their colour draw was kept (`kept: 4182/1920 colour`): no separate depth-pass draw of theirs was seen. The default knife
