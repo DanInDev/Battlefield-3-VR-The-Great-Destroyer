@@ -158,6 +158,7 @@ report.bat` and sends the zip to the host; the host adds `-Server`. File them on
 | 82 | Russian arms on our server | On our server on the Russian side, rifle in hand: are both your arms and gloves drawn and following, like on the US side? (The original's 0.1.19 draws them for Dima's missions; not tried on a server) | #33 |
 | 83 | A real session recorded for the bench | On our server, `[together] holsters=1`, standing still in the open: write `inputrec 1` into `weapon.txt`, then for a minute or two draw and let go of the rifle, pistol, knife and each gadget, reload both guns by hand, aim and fire; then `inputrec 0`. Nothing to judge: keep `inputrec.txt` beside the DLL, the bench plays it again after every change | #25 |
 | 84 | The pistol right after the rifle | Same place: let go of the rifle (it hangs at the sling), then one squeeze at the right hip: is the pistol in your hand at once, without a second squeeze? | #95 |
+| 85 | Your hands stay through every draw | Same place: turn your head well to one side and let go of the rifle, draw the pistol, reach across for the knife with your hand turned: do your own hands and arms stay all the time, and does each gun shoot where it points from its first shot? | #98 |
 
 Owner's wishes from this test: dropping the gun should never happen (it goes to the sling, flying there as a picked-up gun flies to the
 hand, #67); the knife and grenades from the chest as in BF4-VR (#35, #54); more of the game's HUD, kill confirmations first (#68).

@@ -28,6 +28,7 @@
 #include "mountseat.h"
 #include "pickups.h"
 #include "skin.h"
+#include "togetherpolicy.h"
 
 namespace {
 
@@ -113,6 +114,7 @@ float g_gameMoveMost = 0.0f;
 // once the session has been focused), nor one with the runtime's menu up: the owner's 13 menus of 2026-12-02, each read as a scripted moment
 // (aimrules.h JudgeJump, its numbers kScriptedMove, kScriptedFrames, kScriptedQuietFrames there).
 aimrules::JumpWatch g_jumps;
+aimrules::OwnYaws g_ownYaws;  // (the yaws Update wrote: one the game holds is no scripted moment, #98)
 constexpr ULONGLONG kScriptedQuiet = 1500;
 std::atomic<bool> g_scriptedOn{true};
 bool g_scripted = false;
@@ -177,7 +179,10 @@ std::atomic<uintptr_t> g_foundFor{0};    // the client soldier they were looked 
 // he walked the wrong way, and the value read back still matched, so nothing looked again (the user, 2026-11-04). All of them are written.
 using aimrules::kSlotStep;      // 0x40
 using aimrules::kSlotsEachWay;  // 36: they aren't always side by side: on two of three loads scanned, the copies were 0x300 to 0x880 from the slot the game read
-std::atomic<uintptr_t> g_slots[8];  // the others found with g_yawAddress (four in the row), 0 past the last
+std::atomic<uintptr_t> g_slots[8 + aimrules::kKnownLooks];  // the others found with g_yawAddress (four in the row), 0 past the last
+std::atomic<uint32_t> g_slotWord[8 + aimrules::kKnownLooks];  // a known look's first word (aimrules::KnownLooks), still there or it isn't written; 0: the row's
+aimrules::KnownLooks g_knownLooks;                             // (Search's own thread)
+bool Together() { return togetherpolicy::Current() == togetherpolicy::Mode::kTogether; }
 std::atomic<bool> g_searching{false};
 ULONGLONG g_searchedAt = 0;              // render thread
 ULONGLONG g_mismatchSince = 0;           // render thread: when they stopped matching the camera
@@ -772,11 +777,38 @@ int FindSlots(uintptr_t found) {
             continue;
         for (auto& slot : g_slots)
             if (!slot.load(std::memory_order_relaxed)) {
+                g_slotWord[&slot - g_slots] = 0;
                 slot = at;
                 break;
             }
     }
     return SlotCount();
+}
+
+// The looks that proved themselves for this soldier before (another weapon's each, anywhere in memory), written with the one found now (together, #98).
+void AddKnownLooks(uintptr_t soldier, uintptr_t found) {
+    uint32_t first = 0;
+    float yaw = 0.0f, pitch = 0.0f;
+    if (SlotShaped(found, yaw, pitch) && camera::SafeRead(found - 0xC, &first, sizeof(first)))
+        g_knownLooks.Add(soldier, found, first);
+    if (g_knownLooks.soldier != soldier)
+        return;
+    int added = 0;
+    for (int k = 0; k < aimrules::kKnownLooks && g_knownLooks.address[k]; ++k) {
+        const uintptr_t at = g_knownLooks.address[k];
+        bool written = at == found;
+        for (const auto& slot : g_slots)
+            written = written || slot.load(std::memory_order_relaxed) == at;
+        for (size_t n = 0; n < std::size(g_slots) && !written; ++n)
+            if (!g_slots[n].load(std::memory_order_relaxed)) {
+                g_slotWord[n] = g_knownLooks.word[k];
+                g_slots[n].store(at, std::memory_order_release);
+                written = true;
+                ++added;
+            }
+    }
+    if (added)
+        Log("Aim: %d looks of the other weapons, proved before, written with them", added);
 }
 
 // The quick tries' answers in the log (with find): for each address tried again (those that proved themselves for this soldier, the last route's), how
@@ -1494,8 +1526,12 @@ void Search(uintptr_t soldier) {
     }
     for (auto& slot : g_slots)  // this soldier's row, not the last's
         slot = 0;
+    for (auto& word : g_slotWord)
+        word = 0;
     if (found) {
         Log("Aim: %d more slots of the look angles found beside them, written with them", FindSlots(found));
+        if (Together())
+            AddKnownLooks(soldier, found);
         g_provenAddress = found;
         g_provenFor = soldier;
         // (Kept whatever "aimfind" says, so it can change at any time. The take as at this search's start: a find made across one counts from before it.
@@ -2142,7 +2178,8 @@ bool Update(float headYaw, float headPitch, float turn, const float* body) {
         }
         const bool armed = skin::RifleInHand() || skin::LauncherInHand() || skin::HeldGunInHand();
         // (The game moves it at its own ticks, 30 a second, so jumps come a frame or two apart: they count until it's been quiet a while.)
-        const aimrules::Jump jump = aimrules::JudgeJump(g_jumps, moved, armed, g_scriptedOn.load(std::memory_order_relaxed), tick);
+        const aimrules::Jump jump = aimrules::JudgeJump(g_jumps, moved, armed, g_scriptedOn.load(std::memory_order_relaxed), tick,
+                                                         Together() && aimrules::IsOwn(g_ownYaws, now, tick));
         if (jump == aimrules::Jump::kHandOver) {
             // Just as the aim is handed over, or with the VR runtime's menu up: the desktop's pointer, not a scene. Put back: the yaw written below goes
             // on from the hand or the head as before, and the game's camera follows it again at its next tick.
@@ -2153,6 +2190,17 @@ bool Update(float headYaw, float headPitch, float turn, const float* body) {
                 Log("Aim: the game jumped the look yaw %.1f degrees in a frame %s%s): put back, no scripted moment", std::fabs(moved) * kRadToDeg,
                     menu ? "with the VR runtime's menu up (the session out of focus" : "within 1.5 s of a hand-over (", menu ? "" : g_jumps.handOverWhy);
             }
+        } else if (jump == aimrules::Jump::kElsewhere) {
+            // (As the end of a scripted moment with a gun in hand below, without the 1.5 s and the hands hidden meanwhile: mouse aim steers till it's found.)
+            Log("Aim: the game holds a look yaw written before, %.1f degrees from the newest: it reads its look somewhere else (another weapon's), looked for "
+                "again; no scripted moment",
+                std::fabs(moved) * kRadToDeg);
+            g_yawAddress = 0;
+            g_lostAt = tick;
+            g_haveTarget = false;
+            g_havePitch = false;
+            g_havePrevious = false;
+            return false;
         } else if (jump == aimrules::Jump::kLone) {
             static ULONGLONG s_logged = 0;
             if (tick - s_logged > 1000) {
@@ -2182,15 +2230,18 @@ bool Update(float headYaw, float headPitch, float turn, const float* body) {
     g_haveTarget = true;
     g_targetIsMouse = false;
     SetTo(yawAddress, yaw);
+    aimrules::NoteOwn(g_ownYaws, yaw, tick);
     NoteWritten(yaw + g_yawOffset);  // (as the camera has it, a vehicle's turn added: what LookYaw gives for this frame's turn)
     written.one = true;
-    for (auto& slot : g_slots)
-        if (const uintptr_t at = slot.load(std::memory_order_relaxed)) {
+    for (size_t n = 0; n < std::size(g_slots); ++n)
+        if (const uintptr_t at = g_slots[n].load(std::memory_order_acquire)) {
             float slotYaw = 0.0f, slotPitch = 0.0f;
-            if (SlotShaped(at, slotYaw, slotPitch)) {
+            const uint32_t first = g_slotWord[n].load(std::memory_order_relaxed);
+            uint32_t word = first;
+            if (SlotShaped(at, slotYaw, slotPitch) && (!first || (camera::SafeRead(at - 0xC, &word, sizeof(word)) && word == first))) {
                 SetTo(at, yaw);
             } else {
-                slot = 0;
+                g_slots[n] = 0;
                 Log("Aim: the look angles' slot at %08X isn't one any more: not written", static_cast<unsigned>(at));
             }
         }

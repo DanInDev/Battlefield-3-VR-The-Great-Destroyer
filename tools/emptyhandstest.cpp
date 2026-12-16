@@ -18,6 +18,7 @@
 //         frames running, the train's curves never, a session never focused as before, a jump 1.6 s after a hand-over, a menu up past its limit,
 //         "scripted 0"); the player's stick turn and a recenter never a jump; each kind of hand-over alone, and a source switch, a recenter and the
 //         window's front in a session never focused none.
+//   A8    the game holding a yaw the mod wrote (#98): its look read elsewhere, no scripted moment; every other turn judged as before.
 //   C1-C2 the bare hands' calm (src/aimrules.h CalmStep, as xr_runtime.cpp runs it): the log's eight "Bare hands: allowed" times reproduced from its
 //         scripted moments and its cutscene; with the new rule the menus never take the hands away, the real cutscene still does, and after the menu
 //         the hands are back the frame the controllers are.
@@ -720,6 +721,7 @@ const char* JumpName(aimrules::Jump j) {
     switch (j) {
     case aimrules::Jump::kNone: return "none";
     case aimrules::Jump::kHandOver: return "put back (a hand-over)";
+    case aimrules::Jump::kElsewhere: return "the look read elsewhere";
     case aimrules::Jump::kLone: return "put back (lone)";
     case aimrules::Jump::kScripted: return "a scripted moment";
     default: return "written over";
@@ -810,6 +812,42 @@ void RowsJumps() {
                "scene %s; ride %s, %s, %s, %s; curves %d jumps; never focused %s; 1.49 s %s, 1.6 s %s; menu 119.99 s %s, 120.01 s %s; scripted 0 %s",
                JumpName(scene), JumpName(ride[0]), JumpName(ride[1]), JumpName(ride[2]), JumpName(ride[3]), curves, JumpName(headless), JumpName(within),
                JumpName(after), JumpName(inMenu), JumpName(longMenu), JumpName(off));
+    }
+    {
+        // The simulated headset's log of 2026-12-16 18:45:33 (#98), degrees: the rifle let go of, the aim going from the hand to the head, the game's
+        // yaw held at the hand's last one. Each frame's newest written, 14 ms apart; armed (the rifle's draws go on a moment).
+        const float wrote[] = {150.84f, 150.84f, 150.84f, 150.62f, 149.98f, 148.99f, 147.70f, 146.12f, 144.38f, 142.46f, 140.46f,
+                               138.39f, 136.28f, 134.27f, 132.37f, 130.60f, 129.03f, 127.71f, 126.80f, 126.20f, 125.90f, 125.84f};
+        const uint64_t t0 = 10'000'000;
+        auto replay = [&](bool told, bool armed) {  // how many frames a scripted moment
+            aimrules::JumpWatch w;
+            aimrules::OwnYaws own;
+            int scripted = 0, elsewhere = 0, f = 0;
+            for (const float yaw : wrote) {
+                const uint64_t ms = t0 + 14 * f++;
+                const aimrules::Jump v = f > 1 ? aimrules::JudgeJump(w, (150.84f - wrote[f - 2]) * kDeg, armed, true, ms,
+                                                                     told && aimrules::IsOwn(own, 150.84f * kDeg, ms))
+                                               : aimrules::Jump::kNone;
+                scripted += v == aimrules::Jump::kScripted, elsewhere += v == aimrules::Jump::kElsewhere;
+                aimrules::NoteOwn(own, yaw * kDeg, ms);
+            }
+            return told ? (elsewhere ? scripted : -1) : scripted;  // (told: -1 if never read as elsewhere)
+        };
+        aimrules::OwnYaws own;
+        for (int f = 0; f < 200; ++f)
+            aimrules::NoteOwn(own, (40.0f + 0.1f * f) * kDeg, t0 + 14 * f);
+        const uint64_t end = t0 + 14 * 199;
+        const bool newest = aimrules::IsOwn(own, 59.9f * kDeg, end), between = aimrules::IsOwn(own, 59.85f * kDeg, end), far_ = aimrules::IsOwn(own, 90.0f * kDeg, end);
+        const bool old = aimrules::IsOwn(own, 45.0f * kDeg, end), held = aimrules::IsOwn(own, 59.9f * kDeg, end + aimrules::kOwnYawMs + 1);
+        aimrules::JumpWatch w;
+        const bool scene = aimrules::JudgeJump(w, 30.0f * kDeg, false, true, end, far_) == aimrules::Jump::kScripted;
+        const bool none = !aimrules::IsOwn(aimrules::OwnYaws{}, 0.0f, 5);
+        Report("A8", "the game holding a yaw the mod wrote is its look read elsewhere (#98), never a scripted moment, a gun in hand or not, where the rule before said one; a "
+                     "yaw never written, one written over 0.5 s ago and one held longer than that are judged as before; a scene's turn still at once",
+               replay(true, true) == 0 && replay(true, false) == 0 && replay(false, true) > 0 && replay(false, false) > 0 && newest && !between && !far_ && !old &&
+                   !held && scene && none,
+               "scripted frames told %d and %d, before %d and %d; newest %d, between two %d, far %d, old %d, held %d, scene %d", replay(true, true),
+               replay(true, false), replay(false, true), replay(false, false), newest, between, far_, old, held, scene);
     }
     {
         // The player's own stick turn and a recenter: the mod writes the yaw with the turn in it (aim.cpp: base + head + the stick's turn) and the game leaves
@@ -1159,7 +1197,7 @@ void RowsSource() {
     }
     {
         const std::string update = BodyOf(aim, "bool Update(float headYaw, float headPitch, float turn, const float* body) {");
-        const bool jumps = Has(update, "const aimrules::Jump jump = aimrules::JudgeJump(g_jumps, moved, armed, g_scriptedOn.load(std::memory_order_relaxed), tick);") &&
+        const bool jumps = Has(update, "const aimrules::Jump jump = aimrules::JudgeJump(g_jumps, moved, armed, g_scriptedOn.load(std::memory_order_relaxed), tick,") &&
                            Has(update, "aimrules::NoteFront(g_jumps, pid == GetCurrentProcessId(), GetTickCount64());") &&
                            Before(update, "aimrules::NoteFront(g_jumps,", "if (!Targets(yawAddress, pitchAddress)) {") &&
                            Has(update, "} else if (jump == aimrules::Jump::kScripted) {\n            g_scripted = true;") &&

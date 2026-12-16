@@ -1,0 +1,10 @@
+title a new life, the head turned a little: the game's look angles found (run it before turned)
+rcon admin.killPlayer {me}
+wait 8
+bench deploy
+sim 0 head 0 0 0 13 -7 0 over 0.5
+sim 8 head 0 0 0 -9 4 0 over 1
+sim 16 head 0 0 0 0 0 0 over 1
+sim 18 say found
+mark
+log 4 Aim: yaw at

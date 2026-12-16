@@ -1,0 +1,40 @@
+title weapons let go of and drawn with the hand or the head turned: no scripted moment, the hands stay (#98)
+# Only with the game's look angles found does the rule run at all: a FAIL on the first line says the rest shows nothing (a new life and a turn of the
+# head find them: rcon admin.killPlayer {me}, together-bench.ps1 deploy -Sim).
+bench key 1
+wait 2
+log 5 Aim: yaw at
+sim 0 head 0 0 0 0 0 0 over 0.4
+sim 0 left -0.25 -0.45 -0.25 0 0 0 over 0.4
+sim 0 right squeeze 0
+sim 0 right 0.10 -0.50 -0.12 0 -20 0 over 0.5
+sim 0.8 right squeeze 1 over 0.1
+sim 1.0 right 0.18 -0.30 -0.45 0 0 0 over 0.4
+# the rifle let go of with the head turned left, 25 degrees from the hand
+sim 1.8 head 0 0 0 25 -10 0 over 0.5
+sim 3.0 right squeeze 0
+sim 5.0 say rifle let go
+never 0 a scripted moment
+# the pistol at the hip, the head still turned
+sim 0 right 0.22 -0.75 0 0 -60 0 over 0.5
+sim 0.8 right squeeze 1 over 0.1
+sim 1.1 right 0.12 -0.20 -0.45 -20 0 0 over 0.5
+sim 3.5 say pistol drawn
+log 1 Hip: the sidearm taken from the hip into the right hand
+never 0 a scripted moment
+sim 0 right squeeze 0
+sim 2.0 say pistol let go
+never 0 a scripted moment
+# the knife, the hand turned 60 degrees as it reaches across
+sim 0 head 0 0 0 0 0 0 over 0.4
+sim 0 right -0.10 -0.27 -0.10 60 0 0 over 0.5
+sim 0.8 right squeeze 1 over 0.1
+sim 1.1 right 0.10 -0.15 -0.45 0 0 0 over 0.5
+sim 3.5 save turned_knife
+log 1 Together draw: .*left chest\).*switched
+never 0 a scripted moment
+never 0 Bare hands: off
+sim 0 right squeeze 0
+sim 1.0 say done
+bench key 1
+wait 2

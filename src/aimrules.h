@@ -1025,6 +1025,7 @@ constexpr uint64_t kMenuMostMs = 120000;
 enum class Jump : uint8_t {
     kNone,      // within kScriptedMove of the yaw written: not a jump (a run of jumps ends after kScriptedQuietFrames such frames)
     kHandOver,  // a jump in a hand-over's window or with the runtime's menu up: put back, never a scripted moment
+    kElsewhere, // the game holds a yaw the mod wrote, kScriptedFrames frames running: it reads its look somewhere else (OwnYaws); kLone till then
     kLone,      // a gun in hand, a jump not yet kept up kScriptedFrames frames: put back
     kScripted,  // the game turned the look itself: a scripted moment begins
     kWritten,   // a jump with weapon.txt "scripted 0": written over, as before
@@ -1068,8 +1069,54 @@ inline bool MenuUp(const JumpWatch& w, uint64_t now) {
 inline bool InHandOver(const JumpWatch& w, uint64_t now) {
     return MenuUp(w, now) || (w.handOverAt && now >= w.handOverAt && now - w.handOverAt < kHandOverMs);
 }
-// This frame's move of the game's own since the yaw written (radians, the shortest way), a gun in hand or not, weapon.txt "scripted" on or off.
-inline Jump JudgeJump(JumpWatch& w, float moved, bool armed, bool scriptedOn, uint64_t now) {
+// Every look that proved itself for this soldier, with the pointer its block began with then (together mode, #98): all still in that shape are written
+// with the one found last, so a weapon drawn before has the aim the moment it is back. Not Proven's: that is the order the search tries, four at most.
+constexpr int kKnownLooks = 12;
+struct KnownLooks {
+    uintptr_t soldier = 0;
+    uintptr_t address[kKnownLooks] = {};  // newest first, 0 past the last
+    uint32_t word[kKnownLooks] = {};
+    void Add(uintptr_t s, uintptr_t at, uint32_t first) {
+        if (s != soldier)
+            *this = KnownLooks{}, soldier = s;
+        if (!at || !first)
+            return;
+        int k = 0;
+        while (k < kKnownLooks - 1 && address[k] && address[k] != at)
+            ++k;
+        for (; k > 0; --k)
+            address[k] = address[k - 1], word[k] = word[k - 1];
+        address[0] = at, word[0] = first;
+    }
+};
+
+// The yaws the mod wrote lately: a look held at one of them is a look the game reads from somewhere else. Each weapon reads a look of its own (Proven),
+// on our VU server scattered: 2026-12-16 18:55 (#98, the simulated headset) the rifle's at ECC69A4C, the pistol's 0x980 on, the knife's 5 MB away. Written
+// to the last one's alone, the game goes on with the yaw its own had, and puts that over every write: as the aim went from the hand to the head 25
+// degrees off, its yaw stayed exactly 150.84 while 149.98 to 127.71 were written, for as long as that went on. Judged as a scripted moment, it hid the
+// player's own hands 1.5 s at each draw. In together mode it is kElsewhere: the look searched for again at once. A yaw the game turned itself is none of
+// ours to the 0.0005 radians its moves are counted by; one held past kOwnYawMs since it was last written is judged as before.
+constexpr int kOwnYaws = 128;  // (more than kOwnYawMs at 144 a second)
+constexpr uint64_t kOwnYawMs = 500;
+struct OwnYaws {
+    float yaw[kOwnYaws] = {};
+    uint64_t at[kOwnYaws] = {};  // 0: none
+    int next = 0;
+};
+inline void NoteOwn(OwnYaws& o, float yaw, uint64_t now) {
+    o.yaw[o.next] = yaw;
+    o.at[o.next] = now ? now : 1;
+    o.next = (o.next + 1) % kOwnYaws;
+}
+inline bool IsOwn(const OwnYaws& o, float yaw, uint64_t now) {
+    for (int i = 0; i < kOwnYaws; ++i)
+        if (o.at[i] && now >= o.at[i] && now - o.at[i] <= kOwnYawMs && std::fabs(yaw - o.yaw[i]) <= 0.0005f)
+            return true;
+    return false;
+}
+// This frame's move of the game's own since the yaw written (radians, the shortest way), a gun in hand or not, weapon.txt "scripted" on or off; own: the
+// yaw it moved to is one the mod wrote (IsOwn; asked in together mode alone).
+inline Jump JudgeJump(JumpWatch& w, float moved, bool armed, bool scriptedOn, uint64_t now, bool own = false) {
     if (!(std::fabs(moved) > kScriptedMove)) {  // (a move not finite: no jump)
         if (++w.quiet >= kScriptedQuietFrames)
             w.strikes = 0;
@@ -1079,6 +1126,12 @@ inline Jump JudgeJump(JumpWatch& w, float moved, bool armed, bool scriptedOn, ui
     if (InHandOver(w, now)) {
         w.strikes = 0;
         return Jump::kHandOver;
+    }
+    if (own) {
+        if (++w.strikes < kScriptedFrames)
+            return Jump::kLone;
+        w.strikes = 0;
+        return Jump::kElsewhere;
     }
     if (armed && ++w.strikes < kScriptedFrames)
         return Jump::kLone;

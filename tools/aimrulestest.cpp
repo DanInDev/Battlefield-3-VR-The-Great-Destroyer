@@ -791,6 +791,24 @@ int main() {
                "one address all life as 40be42d's pair %d; another first %d; the same again to the front %d; the fifth drops the oldest %d; 0 nothing %d; a new soldier %d",
                same, second, front, oldest, none, fresh);
     }
+    {
+        // Every look proved for this soldier (together, #98): the newest first, each once, its block's first word as it was then; another soldier's none.
+        aimrules::KnownLooks t;
+        t.Add(1, 0xECC69A4C, 0xE13326C0), t.Add(1, 0xECC6A3CC, 0xE13326C0), t.Add(1, 0xED17A08C, 0xE1215670);  // (the rifle's, the pistol's, the knife's)
+        const bool three = t.address[0] == 0xED17A08C && t.address[1] == 0xECC6A3CC && t.address[2] == 0xECC69A4C && !t.address[3] && t.word[0] == 0xE1215670;
+        t.Add(1, 0xECC69A4C, 0xE1111111);
+        const bool again = t.address[0] == 0xECC69A4C && t.word[0] == 0xE1111111 && t.address[1] == 0xED17A08C && t.address[2] == 0xECC6A3CC && !t.address[3];
+        t.Add(1, 0, 5), t.Add(1, 0x1000, 0);
+        const bool nothing = t.address[0] == 0xECC69A4C && !t.address[3];
+        for (uintptr_t k = 0; k < 20; ++k)
+            t.Add(1, 0x20000 + k * 0x40, 7);
+        const bool full = t.address[0] == 0x20000 + 19 * 0x40 && t.address[aimrules::kKnownLooks - 1] == 0x20000 + (20 - aimrules::kKnownLooks) * 0x40;
+        t.Add(2, 0x30000, 9);
+        const bool fresh = t.soldier == 2 && t.address[0] == 0x30000 && !t.address[1];
+        Report("8b", "KnownLooks: every look proved for this soldier, the newest first, each once, the oldest dropped when full; another soldier's none",
+               three && again && nothing && full && fresh, "three %d, one again %d, no address or word %d, full %d, another soldier %d", three, again, nothing, full,
+               fresh);
+    }
 
     // ---- 9 ----
     {
