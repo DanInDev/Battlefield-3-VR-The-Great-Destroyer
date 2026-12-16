@@ -20,6 +20,7 @@
 #include <string>
 #include <vector>
 
+#include "../src/inputrec.h"
 #include "simxr/simtrack.h"
 
 namespace {
@@ -95,6 +96,63 @@ void Script() {
     // The room's 0 0 0 was a metre to the left of a head now looking left: ahead of it.
     Check(Near(head.p.x, 0) && Near(head.p.z, 0) && Apart(head.q, {}) < 0.1f && Near(hand.p.z, -1) && Near(hand.p.x, 0), "a recenter: the head at 0 0 0, the room moved",
           "the hand at %.2f %.2f %.2f", hand.p.x, hand.p.y, hand.p.z);
+}
+
+// A recording (src/inputrec.h) of a hand going round and a button, played back: where it was at each frame, its speed steady between them.
+void Recording() {
+    using namespace simtrack;
+    float worstTurn = 0;
+    for (int i = 0; i < 2000; ++i) {
+        const float yaw = std::fmod(i * 37.0f, 360.0f) - 180, pitch = std::fmod(i * 11.0f, 178.0f) - 89, roll = std::fmod(i * 71.0f, 360.0f) - 180;
+        const Quat q = FromAngles(yaw, pitch, roll);
+        const float in[4] = {q.x, q.y, q.z, q.w};
+        float y, p, r;
+        inputrec::Angles(in, y, p, r);
+        worstTurn = std::max(worstTurn, Apart(q, FromAngles(y, p, r)));
+    }
+    Check(worstTurn < 0.2f, "a turn written as angles and back", "%.3f degrees at worst", worstTurn);
+    const Quat aim = FromAngles(20, -30, 40), grip = aim * Quat{0.5f, 0, 0, 0.8660254f};
+    const float g[4] = {grip.x, grip.y, grip.z, grip.w};
+    float a[4];
+    inputrec::AimOfGrip(g, a);
+    Check(Apart(Quat{a[0], a[1], a[2], a[3]}, aim) < 0.1f, "a grip's aim");
+
+    inputrec::Writer writer;
+    std::string text;
+    auto hand = [](double t) { return Vec{0.3f * static_cast<float>(std::cos(t * 3)), 0.3f * static_cast<float>(std::sin(t * 3)), -0.4f}; };
+    for (int i = 0; i <= 144; ++i) {
+        inputrec::Frame f;
+        f.at = 100 + i / 72.0;
+        const Vec p = hand(i / 72.0);
+        f.hand[1].p[0] = p.x, f.hand[1].p[1] = p.y, f.hand[1].p[2] = p.z;
+        f.hand[0].tracked = i < 72;
+        f.control[1][inputrec::kTrigger] = i >= 36 && i < 40 ? 1.0f : 0.0f;
+        text += writer.Add(f);
+        text += writer.Add(f);  // (a frame read twice: once)
+    }
+    std::vector<Step> steps;
+    std::string why;
+    const bool read = Parse(text, steps, why);
+    Check(read && std::fabs(Length(steps) - 2) < 0.001, "a recording is a script", "%zu steps %s", steps.size(), why.c_str());
+    World w;
+    float off = 0, slow = 9, fast = 0;
+    int pulled = 0;
+    bool left[2] = {};
+    size_t next = 0;
+    for (int k = 4; k <= 190; ++k) {
+        const double t = k / 100.0;
+        for (; next < steps.size() && steps[next].at <= t + 0.05; ++next)
+            w.Apply(steps[next], steps[next].at);
+        const Vec d = w.At(kRight, t).p - hand(t);
+        off = std::max(off, std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z));
+        const Vec v = (w.At(kRight, t + 0.002).p - w.At(kRight, t - 0.002).p) * 250.0f;
+        const float speed = std::sqrt(v.x * v.x + v.y * v.y);
+        slow = std::min(slow, speed), fast = std::max(fast, speed);
+        pulled += w.Control(1, "trigger/value", t) > 0.5f;
+        left[k > 100] = w.Seen(0);
+    }
+    Check(off < 0.001f && slow > 0.85f && fast < 0.95f, "played back where it was, at its own speed (0.9 m/s)", "%.2f mm off at most, %.2f to %.2f m/s", off * 1000, slow, fast);
+    Check(pulled >= 4 && pulled <= 7 && !left[1], "the trigger's pull and the left hand lost");
 }
 
 std::wstring Folder() {
@@ -439,6 +497,7 @@ void Runtime() {
 
 int main() {
     Script();
+    Recording();
     Runtime();
     printf("%d of %d failed\n", g_failed, g_checks);
     return g_failed;

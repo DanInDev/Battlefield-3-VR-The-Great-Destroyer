@@ -13,6 +13,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <fstream>
 #include <string>
 #include <utility>
 #include <vector>
@@ -26,6 +27,7 @@
 #include "god.h"
 #include "hands.h"
 #include "heldkeys.h"
+#include "inputrec.h"
 #include "inputrules.h"
 #include "mpactions.h"
 #include "keybindfile.h"
@@ -4995,6 +4997,103 @@ void HitPulse(float damage) {
         return;
     float was = g_hitWaiting.load(std::memory_order_relaxed);
     while (!g_hitWaiting.compare_exchange_weak(was, std::fmin(was + damage, 200.0f), std::memory_order_relaxed)) {
+    }
+}
+
+std::atomic<bool> g_recordInputs{false};
+void SetRecording(bool on) { g_recordInputs.store(on, std::memory_order_relaxed); }
+
+void Record(XrSession session, XrSpace head, XrSpace room, XrTime time) {
+    static std::ofstream s_file;
+    static inputrec::Writer s_writer;
+    constexpr double kMost = 1800.0;  // s: half an hour, some 30 MB
+    static bool s_full = false;
+    const bool on = g_recordInputs.load(std::memory_order_relaxed);
+    if (!on || s_full) {
+        if (s_file.is_open()) {
+            s_file.close();
+            Log("Input recording: ended, %.1f s in inputrec.txt", s_writer.Seconds());
+        }
+        s_full = s_full && on;
+        return;
+    }
+    if (!g_ready || !g_focused)
+        return;  // (nobody in the headset: the recording waits, and goes on with a gap)
+    if (!s_file.is_open()) {
+        std::wstring path = StandInPath();
+        path.resize(path.find_last_of(L'\\') + 1);
+        path += L"inputrec.txt";
+        s_file.open(path, std::ios::trunc);
+        if (!s_file) {
+            s_full = true;
+            Log("Input recording: inputrec.txt couldn't be written");
+            return;
+        }
+        s_writer = {};
+        Log("Input recording: started (inputrec.txt beside the DLL, a script for tools\\simxr)");
+    }
+    inputrec::Frame f;
+    f.at = static_cast<double>(time) / 1e9;
+    auto place = [&](XrSpace space, inputrec::Place& out, bool hand) {
+        XrSpaceLocation l{XR_TYPE_SPACE_LOCATION};
+        constexpr XrSpaceLocationFlags kBoth = XR_SPACE_LOCATION_ORIENTATION_VALID_BIT | XR_SPACE_LOCATION_POSITION_VALID_BIT;
+        out.tracked = XR_SUCCEEDED(xrLocateSpace(space, room, time, &l)) && (l.locationFlags & kBoth) == kBoth;
+        if (!out.tracked)
+            return;
+        const float q[4] = {l.pose.orientation.x, l.pose.orientation.y, l.pose.orientation.z, l.pose.orientation.w};
+        if (hand)
+            inputrec::AimOfGrip(q, out.q);
+        else
+            std::memcpy(out.q, q, sizeof(q));
+        out.p[0] = l.pose.position.x, out.p[1] = l.pose.position.y, out.p[2] = l.pose.position.z;
+    };
+    place(head, f.head, false);
+    if (!f.head.tracked)
+        return;
+    for (int i = 0; i < 2; ++i)
+        place(g_handSpaces[i], f.hand[i], true);
+    const struct {
+        XrAction action;
+        int side;
+        inputrec::Control control;
+        XrActionType type;
+    } read[] = {{g_ads, 0, inputrec::kTrigger, XR_ACTION_TYPE_FLOAT_INPUT},
+                {g_fire, 1, inputrec::kTrigger, XR_ACTION_TYPE_FLOAT_INPUT},
+                {g_squeeze, 0, inputrec::kSqueeze, XR_ACTION_TYPE_FLOAT_INPUT},
+                {g_squeezeRight, 1, inputrec::kSqueeze, XR_ACTION_TYPE_FLOAT_INPUT},
+                {g_jump, 1, inputrec::kA, XR_ACTION_TYPE_BOOLEAN_INPUT},
+                {g_crouch, 1, inputrec::kB, XR_ACTION_TYPE_BOOLEAN_INPUT},
+                {g_reload, 0, inputrec::kX, XR_ACTION_TYPE_BOOLEAN_INPUT},
+                {g_use, 0, inputrec::kY, XR_ACTION_TYPE_BOOLEAN_INPUT},
+                {g_selectSwap, 0, inputrec::kMenu, XR_ACTION_TYPE_BOOLEAN_INPUT},
+                {g_sprint, 0, inputrec::kStickClick, XR_ACTION_TYPE_BOOLEAN_INPUT},
+                {g_recenter, 1, inputrec::kStickClick, XR_ACTION_TYPE_BOOLEAN_INPUT},
+                {g_thumbTouch, 0, inputrec::kThumb, XR_ACTION_TYPE_BOOLEAN_INPUT},
+                {g_thumbTouchRight, 1, inputrec::kThumb, XR_ACTION_TYPE_BOOLEAN_INPUT},
+                {g_move, 0, inputrec::kStickX, XR_ACTION_TYPE_VECTOR2F_INPUT},
+                {g_turn, 1, inputrec::kStickX, XR_ACTION_TYPE_VECTOR2F_INPUT}};
+    for (const auto& r : read) {
+        if (r.action == XR_NULL_HANDLE)
+            continue;
+        XrActionStateGetInfo get{XR_TYPE_ACTION_STATE_GET_INFO};
+        get.action = r.action;
+        float* out = &f.control[r.side][r.control];
+        if (r.type == XR_ACTION_TYPE_FLOAT_INPUT) {
+            XrActionStateFloat s{XR_TYPE_ACTION_STATE_FLOAT};
+            *out = XR_SUCCEEDED(xrGetActionStateFloat(session, &get, &s)) && s.isActive ? s.currentState : 0.0f;
+        } else if (r.type == XR_ACTION_TYPE_BOOLEAN_INPUT) {
+            XrActionStateBoolean s{XR_TYPE_ACTION_STATE_BOOLEAN};
+            *out = XR_SUCCEEDED(xrGetActionStateBoolean(session, &get, &s)) && s.isActive && s.currentState ? 1.0f : 0.0f;
+        } else {
+            XrActionStateVector2f s{XR_TYPE_ACTION_STATE_VECTOR2F};
+            if (XR_SUCCEEDED(xrGetActionStateVector2f(session, &get, &s)) && s.isActive)
+                out[0] = s.currentState.x, out[1] = s.currentState.y;  // (kStickX, kStickY)
+        }
+    }
+    s_file << s_writer.Add(f);
+    if (s_writer.Seconds() > kMost) {
+        s_full = true;
+        Log("Input recording: half an hour, as long as one gets (\"inputrec 0\", then 1, starts another)");
     }
 }
 

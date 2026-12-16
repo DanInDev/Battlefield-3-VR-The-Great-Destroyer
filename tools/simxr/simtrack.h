@@ -4,7 +4,7 @@
 //
 // A script is text, one step a line, '#' starting a comment:
 //
-//   <time> head  <x> <y> <z> [<yaw> <pitch> <roll>] [over <s>]
+//   <time> head  <x> <y> <z> [<yaw> <pitch> <roll>] [over <s> [linear]]     linear: at one speed (a recording's frames, src/inputrec.h)
 //   <time> left|right <x> <y> <z> [<yaw> <pitch> <roll>] [over <s>]    the hand moved there; seen again if it was lost
 //   <time> left|right <control> <value> [over <s>]                     trigger, squeeze, a, b, x, y, menu, thumb, stickclick, trigger.touch ...
 //   <time> left|right <control> tap [<s>]                              1, then 0 after that long (0.15 s)
@@ -24,6 +24,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <deque>
 #include <map>
 #include <string>
 #include <string_view>
@@ -105,13 +106,14 @@ template <class T>
 struct Move {
     T from{}, to{};
     double start = 0, length = 0;
+    bool linear = false;
     float Share(double t) const {
         if (length <= 0 || t >= start + length)
             return 1.0f;
         if (t <= start)
             return 0.0f;
         const float s = static_cast<float>((t - start) / length);
-        return s * s * (3 - 2 * s);
+        return linear ? s : s * s * (3 - 2 * s);
     }
 };
 inline Pose At(const Move<Pose>& m, double t) {
@@ -130,6 +132,7 @@ struct Step {
     bool turned = false;
     float yaw = 0, pitch = 0, roll = 0;
     double over = 0;
+    bool linear = false;
     std::string name;  // the control's OpenXR name after "input/", a save's file, or the words
     float value = 0;
 };
@@ -196,6 +199,10 @@ inline bool Parse(std::string_view text, std::vector<Step>& out, std::string& wh
 
         double over = 0;
         bool hasOver = false;
+        if (w.size() >= 5 && w.back() == "linear" && w[w.size() - 3] == "over") {
+            s.linear = true;
+            w.pop_back();
+        }
         if (w.size() >= 4 && w[w.size() - 2] == "over") {
             if (!number(w.back(), over) || over < 0)
                 return fail("'over' without its seconds");
@@ -289,21 +296,30 @@ inline double Length(const std::vector<Step>& steps) {
 // Where the hands are with no script: held out in front of the belly, pointing ahead, as someone standing at ease with the controllers.
 constexpr Vec kRest[2] = {{-0.18f, -0.45f, -0.30f}, {0.18f, -0.45f, -0.30f}};
 
-// Everything as it is now. Steps are applied in time order (Apply, at the step's own time); poses can be asked for a little ahead of the last one.
+// How far ahead a script's movements are laid down before they begin: a picture asks where the hands will be when it's shown, a frame or two on.
+constexpr double kAhead = 0.1;
+
+// Everything as it is. Steps are applied in time order, each at its own time; movements may be given up to kAhead before they begin.
 class World {
 public:
     World() {
         for (int i = 0; i < 2; ++i)
-            part_[i].from.p = part_[i].to.p = kRest[i];
+            part_[i].front().from.p = part_[i].front().to.p = kRest[i];
     }
     void Apply(const Step& s, double now) {
         if (s.what == Do::kPose) {
-            Move<Pose>& m = part_[s.part];
-            m.from = simtrack::At(m, now);
+            std::deque<Move<Pose>>& moves = part_[s.part];
+            Move<Pose> m;
+            m.from = Along(s.part, now);
+            m.linear = s.linear;
             if (s.turned)
                 yaw_[s.part] = s.yaw, pitch_[s.part] = s.pitch, roll_[s.part] = s.roll;
             m.to = {FromAngles(yaw_[s.part], pitch_[s.part], roll_[s.part]), s.place};
             m.start = now, m.length = s.over;
+            // (kept a second back: nothing asks further)
+            while (moves.size() > 1 && moves[1].start < now - 1.0)
+                moves.pop_front();
+            moves.push_back(m);
             if (s.part != kHead)
                 seen_[s.part] = true;
         } else if (s.what == Do::kControl) {
@@ -311,6 +327,7 @@ public:
             m.from = simtrack::At(m, now);
             m.to = s.value;
             m.start = now, m.length = s.over;
+            m.linear = s.linear;
         } else if (s.what == Do::kSeen) {
             seen_[s.part] = s.value > 0;
         } else if (s.what == Do::kHeadset) {
@@ -323,8 +340,14 @@ public:
             origin_ = origin_ * Pose{{0, std::sin(yaw / 2), 0, std::cos(yaw / 2)}, head.p};
         }
     }
+    // A new script takes over: what the last one had laid down and not begun is gone.
+    void Cut(double now) {
+        for (std::deque<Move<Pose>>& moves : part_)
+            while (moves.size() > 1 && moves.back().start > now)
+                moves.pop_back();
+    }
     // In the room as it is recentered now. A hand's is its aim's turn at its palm's place.
-    Pose At(int part, double t) const { return Inverse(origin_) * simtrack::At(part_[part], t); }
+    Pose At(int part, double t) const { return Inverse(origin_) * Along(part, t); }
     float Control(int side, const std::string& name, double t) const {
         const auto it = control_[side].find(name);
         return it == control_[side].end() ? 0.0f : simtrack::At(it->second, t);
@@ -333,7 +356,16 @@ public:
     bool Worn() const { return worn_; }
 
 private:
-    Move<Pose> part_[kParts];
+    // The last movement begun by then.
+    Pose Along(int part, double t) const {
+        const std::deque<Move<Pose>>& moves = part_[part];
+        size_t i = moves.size() - 1;
+        while (i > 0 && moves[i].start > t)
+            --i;
+        return simtrack::At(moves[i], t);
+    }
+
+    std::deque<Move<Pose>> part_[kParts] = {std::deque<Move<Pose>>(1), std::deque<Move<Pose>>(1), std::deque<Move<Pose>>(1)};
     float yaw_[kParts] = {}, pitch_[kParts] = {}, roll_[kParts] = {};
     std::map<std::string, Move<float>> control_[2];
     bool seen_[2] = {true, true};

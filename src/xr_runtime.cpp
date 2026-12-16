@@ -3151,6 +3151,7 @@ void RenderFrame(IDXGISwapChain* swap) {
     PollHeadTest();
     input::Sync(g_session, g_space, locatedFor);
     input::FeelGame();  // (the game's rumble and the hits taken, in the controllers)
+    input::Record(g_session, g_viewSpace, g_localSpace, locatedFor);  // (weapon.txt "inputrec 1")
     // The headset not asking for frames, with the stand-in hand on: the frame's work goes on
     // headless (BuildStereo), for testing with nobody in the headset. weapon.txt "forceheadless 1" does
     // the same while it asks (awake on a desk), so a film's head looks where "standin" says.

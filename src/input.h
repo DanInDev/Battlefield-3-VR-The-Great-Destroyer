@@ -99,6 +99,10 @@ void SetBuzzTest(float ms, float amplitude, float hertz);
 // The game's own rumble (explosions near, a fall, a vehicle) in the controllers: its heavy motor in the left hand, its light one in the right,
 // as BF4-VR does (pad.h GameRumble). Each frame (Sync, the session's); weapon.txt "gamerumble 0" turns it off.
 void FeelGame();
+// This frame's head, hands and buttons into inputrec.txt beside the DLL, as a script for the bench's simulated headset (inputrec.h, issue #25), while
+// weapon.txt "inputrec 1" is on. room: the runtime's own space, never the recentered one. After Sync.
+void SetRecording(bool on);
+void Record(XrSession session, XrSpace head, XrSpace room, XrTime time);
 void SetGameRumble(bool on);
 // A hit taken (together mode: the client Lua's health watch, posebridge GET /hit/<damage>): a pulse in both hands, stronger and longer for
 // more damage. Any thread (the pulse waits for the next frame's Sync). weapon.txt "hitpulse 0" turns it off.

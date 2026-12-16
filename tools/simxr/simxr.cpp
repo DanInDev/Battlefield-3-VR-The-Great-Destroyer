@@ -139,7 +139,7 @@ std::deque<XrEventDataBuffer> g_events;
 
 simtrack::World g_world;
 std::vector<simtrack::Step> g_steps;
-size_t g_nextStep = 0;
+size_t g_nextStep = 0, g_nextMove = 0;  // (movements are laid down simtrack::kAhead before they begin)
 double g_scriptFrom = 0;
 bool g_scriptOn = false;
 std::string g_saveAs;
@@ -223,6 +223,8 @@ void ReadScript() {
     g_steps = std::move(steps);
     g_nextStep = 0;
     g_scriptFrom = Seconds(Now());
+    g_nextMove = 0;
+    g_world.Cut(g_scriptFrom);
     g_scriptOn = true;
     Say("script started: %zu steps over %.2f s", g_steps.size(), simtrack::Length(g_steps));
 }
@@ -232,9 +234,13 @@ void RunScript() {
     if (!g_scriptOn)
         return;
     const double now = Seconds(Now());
+    for (; g_nextMove < g_steps.size() && g_scriptFrom + g_steps[g_nextMove].at <= now + simtrack::kAhead; ++g_nextMove)
+        if (g_steps[g_nextMove].what == simtrack::Do::kPose)
+            g_world.Apply(g_steps[g_nextMove], g_scriptFrom + g_steps[g_nextMove].at);
     while (g_nextStep < g_steps.size() && g_scriptFrom + g_steps[g_nextStep].at <= now) {
         const simtrack::Step& s = g_steps[g_nextStep++];
-        g_world.Apply(s, now);
+        if (s.what != simtrack::Do::kPose)
+            g_world.Apply(s, g_scriptFrom + s.at);
         if (s.what == simtrack::Do::kSay)
             Say("say: %s", s.name.c_str());
         else if (s.what == simtrack::Do::kSave) {

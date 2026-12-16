@@ -2386,6 +2386,13 @@ void ReadWeaponSelection() {
             line = next;
             continue;
         }
+        if (const char* ir = std::strstr(line, "inputrec")) {  // the head, hands and buttons into inputrec.txt (inputrec.h, #25)
+            int on = 1;
+            sscanf_s(ir + 8, "%d", &on);
+            input::SetRecording(on != 0);
+            line = next;
+            continue;
+        }
         if (const char* fl = std::strstr(line, "forceheadless")) {
             int on = 1;
             sscanf_s(fl + 13, "%d", &on);
