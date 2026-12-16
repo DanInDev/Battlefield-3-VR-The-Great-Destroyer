@@ -47,7 +47,7 @@ What a step needs decides when it can run:
 | --- | --- | --- |
 | Glance panels as OpenXR quad layers | painted into the eyes they are resampled twice; BF4-VR's are sharp quad layers. `xr_runtime.cpp` already submits one quad (the theater); a swapchain per panel, its pose from `wristpanel` Quad | desk, then headset |
 | The HUD by widget (see 1.5) | rectangles are guesses per window shape; widgets are exact and per element | desk (REA), bench |
-| A recorded controller session for the bench (#25) | most bench checks stop where the controllers are needed; BF4-VR has the same gap | desk (research) |
+| A recorded controller session for the bench (#25): built 2026-12-16 | the simulated headset plays hands and buttons by script, `bench-scenario.ps1` checks the logs ([TOGETHER.md](TOGETHER.md)); left: a real session recorded (`inputrec 1`), headset row 83 | headset |
 | Split `hands.cpp` (~11k lines) by part | every change there is slow to read; move engine-free pieces out with tests as was done for `grasp.h`, `steer.h`, `holster.h` | desk, one piece per branch |
 | A settings panel in VR (#26) | BF4-VR's `ui/settings_panel` + `common/setting_catalog`: every setting live, no ini editing in the headset | desk, bench |
 
