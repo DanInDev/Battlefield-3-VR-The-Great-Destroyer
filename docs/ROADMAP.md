@@ -27,8 +27,8 @@ What a step needs decides when it can run:
 | --- | --- | --- | --- | --- |
 | 1 | #65 **done 2026-12-06** (headset row 36) | The together launch never applies `gamesettings.txt` (AA post blurred the picture) | desk, then bench | `tools/gamesettings.ps1` and `tools/launch_vr.ps1` are the campaign's way; call the same from `together\join.ps1` and `start-test.ps1` before the client starts; test: the profile's `AntiAliasingPost` after a launch |
 | 2 | #67 | Letting go never drops the gun: it flies to the sling or holster | #61 first, then desk + bench | **analysed 2026-12-06 (comment on #67):** in together mode `hands.cpp` turns holster.h off, so `grasp`'s `stows` is never set and a let-go goes to `kLoose`. Fix: together let-go sets `HandIn::stows` (to `kStowed`), togetherdraw's `TakeIntoHand` sets `Frame::drawSide`; but `kStowed` is drawn nowhere, so #61 (the gun drawn at the sling) must land first or the gun vanishes |
-| 3 | #66 | The mirror: hands' turn and gun don't follow, the body jerks | desk (Lua), bench (`mirror me`) | the client Lua's posing (`server/mods/bfvr-sync/ext/Client/skeleton.lua`): the jerk looks like the game's hit/fire animation layered over our `SetLocalTransform`; check the update pass and whether the wrist turns (`leftTurn`, `cant`) reach the hand bones |
-| 4 | #35, #54 | Knife and grenade from the chest as in BF4-VR | bench | rules done (#56, #57, #60); the knife and the M67 drawn on the chest (#55, 2026-12-15, headset row 71); the grenade throw by hand left (#54) |
+| 3 | #66 **built 2026-12-16, waits for the headset** (rows 77-79) | The others' view of a VR player: what they hold and how | headset | All in `vu/main`, bfvr-sync 0.2.18 (issue comments have each bench run): the twitch measured and calmed (`tools\twitchcheck.ps1`), the gun on the sling (flag 64), the mirror's stand-in carries your kit and attachments (`mirror kit`), an item in the left hand (flag 128), the left hand seated on the gun (`set gunseat`), the gun, knife (flag 256) and M67 (flag 512) turned as the controller holds them, at the palm (`set held`). Each has an `off` to compare. Next only after the headset: the knife and M67 meshes' axes on remotes (judged from shots only), the pistol's support hand, a possible pop at the seat's 35 cm gate |
+| 4 | #35, #54 **built, waits for the headset** | Knife and grenade from the chest as in BF4-VR | headset | rules done (#56, #57, #60); the knife and the M67 drawn on the chest (#55, headset row 71); the throw by hand (row 73), the knife in the VR hand (row 74), the M67 in the hand (da68d87, row 76), both kept through a death (row 75) |
 | 5 | #68 | More HUD: kill confirmations first | desk (research), bench | **port BF4-VR's widget approach** (`re/notes/hud.md` there): find BF3's `UIWidgetEntity::isVisible` in `build\bf3_mem.exe` (REA), list the HUD's widget classes, then show or place each element on its own (kill confirmations, objectives) instead of cutting rectangles out of the HUD picture |
 | 6 | #17 **done 2026-12-06** | Hover buzz at the body's places: together mode had none (only the campaign's holsters ticked); now one pulse a place (headset row 35) | | |
 | 7 | #15 | Sharpness | headset | 72 Hz on the Quest (not 120), AA off (done by hand), `[window] size` 2900; then compare with BF4-VR |
@@ -73,6 +73,9 @@ and list as `invite` for now; an open server for anyone with a headset and the g
 (each sends a session report afterwards).
 
 ## 4. The rest of the queue
+
+**Where it stands, 2026-12-16** (the others' view, #66, finished on the monitor): the open `agent-ready` issues below are free to take; nothing of #66 or #54 is
+left for the bench. The main checkout had `vr/defib-hands` checked out with uncommitted work in `src/gunlearn.cpp` (another session's, not #66's): leave it to its owner.
 
 `gh issue list -R DanInDev/Battlefield-3-VR-The-Great-Destroyer --label agent-ready`: #33 (Russian arms), #38 (shotguns),
 #39 (launchers), #41 (gadgets, knife, spotting from the controllers), #45 (sight rows), #50, #51 (learned guns held: the pistol
