@@ -1134,6 +1134,7 @@ function S.apply(soldier, pose, parts)
 			e.last = v
 		end
 	end
+	local rightAt, rightTurn, gunCarried = nil, nil, false
 	if parts.right and pose.right ~= nil then
 		local target = Q.add(eye, toWorld(f, pose.right))
 		local turn = parts.wrists ~= false and pose.turns ~= nil and turnInWorld(m, pose.turns[5], pose.turns[6], pose.turns[7], pose.turns[8]) or nil
@@ -1144,6 +1145,11 @@ function S.apply(soldier, pose, parts)
 		-- (on the bench the aim's turn on the hand alone, the gun bone alone and both looked the same, 30 degrees up as the chain read:
 		-- the drawn gun isn't turned twice; both are kept so the hand and gun stay together)
 		local ok, moved = arm(soldier, ragdoll, m, ids.rightarm, ids.rightforearm, ids.righthand, target, turn)
+		if ok and moved ~= nil and m[ids.righthand] ~= nil then
+			-- (where the right hand and the gun went, for the left hand's seat on the gun below; moved is scratch, reused by the next arm)
+			rightAt = Q.add(m[ids.righthand].t, Q.v(moved.x, moved.y, moved.z))
+			rightTurn = turn
+		end
 		if ok and inLeft then
 			table.insert(done, 'right')
 			S.check.right = S.check.right or {}
@@ -1153,7 +1159,8 @@ function S.apply(soldier, pose, parts)
 			S.check.right = S.check.right or {}
 			S.check.right.target = target
 		elseif ok then
-			table.insert(done, carryGun(soldier, ragdoll, m, moved, turn) and ('right+gun' .. (fix and '+aim' or '') .. (canted and '+cant' or '')) or 'right')
+			gunCarried = carryGun(soldier, ragdoll, m, moved, turn)
+			table.insert(done, gunCarried and ('right+gun' .. (fix and '+aim' or '') .. (canted and '+cant' or '')) or 'right')
 			S.check.right = S.check.right or {}
 			S.check.right.target = target
 		end
@@ -1165,10 +1172,25 @@ function S.apply(soldier, pose, parts)
 		if fix ~= nil and leftOn then
 			turn = turn and Q.normalize(Q.mul(fix, turn)) or fix -- (the left hand on the gun turns with it)
 		end
+		-- The left hand on the gun seated where the game's own animation grips this gun (its handguard, or the foregrip when one is fitted),
+		-- carried with the gun as the right hand moved and turned it, instead of at the controller's place: the others' gun isn't the VR
+		-- player's to the millimetre, and a hand beside it looked off. Only when that seat is near the controller's place (the animation's left
+		-- hand on the gun, not off at a reload or a gesture); 'set gunseat off' for the controller's place as before. seat: the gap in cm.
+		local seated, gapSeen = nil, nil
+		if leftOn and gunCarried and rightAt ~= nil and parts.gunseat ~= false and m[ids.lefthand] ~= nil then
+			local rel = Q.sub(m[ids.lefthand].t, m[ids.righthand].t)
+			local seat = Q.add(rightAt, rightTurn ~= nil and Q.rotate(rightTurn, rel) or rel)
+			local gap = Q.length(Q.sub(seat, target))
+			gapSeen = gap
+			if gap < 0.35 then
+				target, turn, seated = seat, rightTurn, gap
+			end
+		end
 		local ok, moved = arm(soldier, ragdoll, m, ids.leftarm, ids.leftforearm, ids.lefthand, target, turn)
 		if ok then
 			local carried = inLeft and leftCarry(soldier, ragdoll, m, moved, grip, turn)
-			table.insert(done, (turn and 'left+turn' or 'left') .. (carried and '+item' or ''))
+			table.insert(done, (turn and 'left+turn' or 'left') .. (carried and '+item' or '') ..
+				(seated and string.format('+seat%.0fcm', seated * 100) or (gapSeen and string.format('+free%.0fcm', gapSeen * 100) or '')))
 			S.check.left = S.check.left or {}
 			S.check.left.target = target
 		end
