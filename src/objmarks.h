@@ -23,8 +23,10 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <string>
 #include <vector>
 
+#include "worldmarks.h"
 #include "wristpanel.h"
 
 namespace objmarks {
@@ -35,7 +37,13 @@ using wristglance::Pose;
 // parts by name"): what the client Lua takes off the HUD when the scout's look has them instead. "-" for none: nobody who leaves the settings as they
 // come loses anything.
 inline constexpr char kWithout[] = "CapturepointManager";
-inline const char* Without(bool wristPanels, bool scoutLook) { return wristPanels && scoutLook ? kWithout : "-"; }
+// With them the parts worldmarks.h draws elsewhere or the owner wants gone (its kGone), and, with the brow's marks for them, the names over people.
+inline std::string Without(bool wristPanels, bool scoutLook) {
+    if (!wristPanels)
+        return "-";
+    const std::string s = worldmarks::kGone;
+    return scoutLook ? s + " " + kWithout + " " + worldmarks::kNames : s;
+}
 using wristglance::V3;
 
 inline constexpr int kMost = 16;

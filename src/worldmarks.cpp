@@ -1,0 +1,401 @@
+// The rest of the HUD where it belongs, drawn (worldmarks.h says what; issue #100). Over the finished picture, no depth test: marks over people and hits
+// show through what is in front of them, as BF3's own do; the points alone are hidden by the gun (SeenPast, worked out for each eye).
+
+#include "worldmarks_draw.h"
+
+#include <d3d11.h>
+
+#include <algorithm>
+#include <atomic>
+#include <cmath>
+#include <mutex>
+#include <vector>
+
+#include "config.h"
+#include "glancefade.h"
+#include "hands.h"
+#include "log.h"
+#include "objmarks.h"
+#include "posebridge.h"
+#include "skin.h"
+#include "textpic.h"
+#include "worldmarks.h"
+#include "wristpanel.h"
+
+#pragma comment(lib, "gdi32.lib")
+
+namespace worldmarks {
+namespace {
+
+constexpr int kScoreW = 256, kScoreH = 128;
+constexpr int kPromptW = 512, kPromptH = 88;
+constexpr unsigned char kWhite[3] = {245, 245, 245}, kGold[3] = {255, 205, 70};
+constexpr uint64_t kPromptKept = 2500;  // ms: the Lua tells it again every second
+
+std::mutex g_lock;  // all told below
+Crowd g_crowd;
+Hits g_hits;
+Score g_score;
+Prompt g_prompt;
+uint64_t g_promptAt = 0;
+bool g_peopleAny = false;
+std::atomic<bool> g_brow{false};
+
+// The render thread's.
+struct Pic {
+    ID3D11Texture2D* tex = nullptr;
+    ID3D11ShaderResourceView* view = nullptr;
+    void Release() {
+        if (view)
+            view->Release();
+        if (tex)
+            tex->Release();
+        view = nullptr, tex = nullptr;
+    }
+    bool Make(ID3D11Device* device, int w, int h, const unsigned char* rgba) {
+        Release();
+        D3D11_TEXTURE2D_DESC d{};
+        d.Width = w, d.Height = h, d.MipLevels = d.ArraySize = 1;
+        d.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+        d.SampleDesc.Count = 1;
+        d.Usage = D3D11_USAGE_DEFAULT;
+        d.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+        const D3D11_SUBRESOURCE_DATA data{rgba, static_cast<UINT>(w) * 4, 0};
+        return SUCCEEDED(device->CreateTexture2D(&d, rgba ? &data : nullptr, &tex)) && SUCCEEDED(device->CreateShaderResourceView(tex, nullptr, &view));
+    }
+};
+ID3D11Device* g_madeOn = nullptr;  // (compared only)
+bool g_made = false;
+wristpanel::Painter g_painter;
+Pic g_person[3], g_hit[2], g_scorePic[2], g_promptPic;
+std::vector<unsigned char> g_scoreRgba, g_masked;
+std::string g_scoreSays, g_promptSays;
+glancefade::Fade g_promptFade(0.15f, 0.20f);
+Prompt g_promptShown;
+uint64_t g_saidScore = 0, g_saidHit = 0, g_saidPrompt = 0, g_saidPeople = 0;
+
+bool Make(ID3D11Device* device) {
+    if (device == g_madeOn)
+        return g_made;
+    g_madeOn = device;
+    g_scoreSays.clear(), g_promptSays.clear();
+    unsigned char rgba[kMark * kMark * 4];
+    g_made = g_painter.Init(device);
+    const unsigned char* people[3] = {kSquadInk, kTeamInk, kEnemyInk};
+    for (int i = 0; i < 3; ++i) {
+        PersonPicture(people[i], rgba);
+        g_made = g_made && g_person[i].Make(device, kMark, kMark, rgba);
+    }
+    for (int i = 0; i < 2; ++i) {
+        HitPicture(i ? kKillInk : kHitInk, rgba);
+        g_made = g_made && g_hit[i].Make(device, kMark, kMark, rgba) && g_scorePic[i].Make(device, kScoreW, kScoreH, nullptr);
+    }
+    g_made = g_made && g_promptPic.Make(device, kPromptW, kPromptH, nullptr);
+    if (!g_made)
+        Log("World marks: their pictures couldn't be made: none drawn");
+    return g_made;
+}
+
+bool Paint(const Frame& f, int eye, const wristpanel::Quad& quad, ID3D11ShaderResourceView* view, float level, float (&middle)[2]) {
+    float corners[4][4];
+    if (!wristview::Corners(f.head, f.eye[eye], quad.corners, corners))
+        return false;
+    middle[0] = middle[1] = 0.0f;
+    for (int k = 0; k < 4; k += 2) {
+        float x = 0.0f, y = 0.0f;
+        wristview::ToPixel({corners[k][0], corners[k][1], corners[k][2], corners[k][3]}, f.half, f.height, x, y);
+        middle[0] += 0.5f * x, middle[1] += 0.5f * y;
+    }
+    const D3D11_VIEWPORT vp{eye * f.half, 0.0f, f.half, f.height, 0.0f, 1.0f};
+    return g_painter.Draw(f.ctx, f.target, vp, corners, view, false, nullptr, level);
+}
+bool PaintBoth(const Frame& f, const wristpanel::Quad& quad, ID3D11ShaderResourceView* view, float level, float (&at)[2][2]) {
+    const bool left = Paint(f, 0, quad, view, level, at[0]), right = Paint(f, 1, quad, view, level, at[1]);
+    return left || right;
+}
+
+V3 InHead(const Frame& f, const float (&world)[3]) { return objmarks::ToHead(world, f.cams->headRows, f.cams->headEye); }
+
+void DrawPeople(const Frame& f) {
+    Crowd::Shown shown[kMostPeople];
+    int n = 0;
+    {
+        std::lock_guard<std::mutex> hold(g_lock);
+        n = g_crowd.Now(f.now, f.seconds, shown);
+    }
+    if (f.brow <= 0.0f)
+        return;
+    int drawn[3] = {};
+    float at[2][2] = {}, enemyAt[2] = {};
+    for (int i = 0; i < n; ++i) {
+        const int which = shown[i].kind == 'S' ? 0 : shown[i].kind == 'T' ? 1 : 2;
+        const float over[3] = {shown[i].pos[0], shown[i].pos[1] + kOverHead, shown[i].pos[2]};
+        const V3 local = InHead(f, over);
+        wristpanel::Quad quad;
+        if (!QuadAt(f.head, local, PersonDegrees(objmarks::Distance(over, f.cams->headEye)), 1.0f, 1.0f, quad))
+            continue;
+        if (PaintBoth(f, quad, g_person[which].view, f.brow * shown[i].level, at)) {
+            ++drawn[which];
+            if (which == 2)
+                enemyAt[0] = at[0][0], enemyAt[1] = at[0][1];
+        }
+    }
+    if (f.now - g_saidPeople >= 5000 && f.brow >= 1.0f) {
+        g_saidPeople = f.now;
+        Log("World marks: at the brow %d of our squad, %d of our team, %d spotted enemies in view (of %d told)%s", drawn[0], drawn[1], drawn[2], n, "");
+        if (drawn[2])
+            Log("World marks: the last spotted enemy's mark in the left eye at (%.0f, %.0f)", enemyAt[0], enemyAt[1]);
+    }
+}
+
+void DrawHits(const Frame& f) {
+    struct Now {
+        Hit hit;
+        float level;
+    } now[Hits::kMost];
+    int n = 0;
+    {
+        std::lock_guard<std::mutex> hold(g_lock);
+        for (int i = 0; i < Hits::kMost; ++i) {
+            const float level = g_hits.Level(i, f.now);
+            if (level > 0.0f)
+                now[n++] = {g_hits.At(i), level};
+        }
+    }
+    for (int i = 0; i < n; ++i) {
+        wristpanel::Quad quad;
+        float at[2][2] = {};
+        const bool drawn = QuadAt(f.head, InHead(f, now[i].hit.pos), now[i].hit.kill ? 2.4f : 1.9f, 1.0f, 0.5f, quad) &&
+                           PaintBoth(f, quad, g_hit[now[i].hit.kill ? 1 : 0].view, now[i].level, at);
+        if (now[i].hit.at != g_saidHit) {
+            g_saidHit = now[i].hit.at;
+            Log("World marks: a %s at (%.1f, %.1f, %.1f), %.1f m: %s, left eye (%.0f, %.0f), right eye (%.0f, %.0f)", now[i].hit.kill ? "kill" : "hit", now[i].hit.pos[0],
+                now[i].hit.pos[1], now[i].hit.pos[2], objmarks::Distance(now[i].hit.pos, f.cams->headEye), drawn ? "drawn" : "out of view", at[0][0], at[0][1],
+                at[1][0], at[1][1]);
+        }
+    }
+}
+
+// The drawn gun's muzzle and the way from it to the stock, in the room, and the gun's length; false: no gun drawn in a hand.
+bool Barrel(const Frame& f, V3& muzzle, V3& back, float& length) {
+    float d[16], m[3], body[12];
+    if (hands::FireHand() < 0 || !skin::GunDeltaWorld(d) || !skin::GameGunMuzzle(m) || !skin::GameGunBody(body))
+        return false;
+    const auto moved = [&](const float (&p)[3], float w, float (&out)[3]) {
+        for (int r = 0; r < 3; ++r)
+            out[r] = d[r * 4] * p[0] + d[r * 4 + 1] * p[1] + d[r * 4 + 2] * p[2] + d[r * 4 + 3] * w;
+    };
+    const float along[3] = {-body[2], -body[6], -body[10]}, root[3] = {body[3], body[7], body[11]};
+    float at[3], way[3];
+    moved(m, 1.0f, at);
+    moved(along, 0.0f, way);
+    const V3 local = InHead(f, at);
+    const float tail[3] = {at[0] + way[0], at[1] + way[1], at[2] + way[2]};
+    const V3 tailLocal = InHead(f, tail);
+    muzzle = wristglance::TransformPoint(f.head, local);
+    const V3 end = wristglance::TransformPoint(f.head, tailLocal);
+    back = {end.x - muzzle.x, end.y - muzzle.y, end.z - muzzle.z};
+    const float l = std::sqrt(back.x * back.x + back.y * back.y + back.z * back.z);
+    length = objmarks::Distance(m, root);
+    if (!(l > 0.5f) || !(l < 2.0f) || !(objmarks::Distance(at, f.cams->headEye) < 3.0f))  // (a gun let go of and lying about, or places not yet known)
+        return false;
+    back = {back.x / l, back.y / l, back.z / l};
+    return true;
+}
+
+void DrawScore(const Frame& f) {
+    float level = 0.0f;
+    std::string big, under;
+    {
+        std::lock_guard<std::mutex> hold(g_lock);
+        level = g_score.Level(f.now), big = g_score.Big(), under = g_score.Small();
+    }
+    if (level <= 0.0f || !posebridge::PointsShown())
+        return;
+    const int hand = hands::FireHand() == 0 ? 0 : 1;
+    const std::string says = big + "/" + under + (hand ? "R" : "L");
+    if (says != g_scoreSays) {
+        g_scoreSays = says;
+        // Against the barrel's side: the text starts past what is tucked behind it.
+        const textpic::Align align = hand ? textpic::Align::kLeft : textpic::Align::kRight;
+        std::vector<unsigned char> top, bottom;
+        textpic::Draw(top, kScoreW, kScoreH, big, 8, kScoreW - 8, 6, 72, align);
+        textpic::Draw(bottom, kScoreW, kScoreH, under, 10, kScoreW - 10, 80, 36, align);
+        g_scoreRgba.assign(static_cast<size_t>(kScoreW) * kScoreH * 4, 0);
+        textpic::Ink(top, kScoreW, kScoreH, kWhite, 3, g_scoreRgba);
+        textpic::Ink(bottom, kScoreW, kScoreH, kGold, 3, g_scoreRgba);
+    }
+    const float shape = static_cast<float>(kScoreH) / kScoreW;
+    V3 muzzle, back;
+    float length = 0.0f, at[2][2] = {};
+    const bool gun = Barrel(f, muzzle, back, length);
+    int hidden[2] = {};
+    bool drawn[2] = {};
+    // (No gun in hand, a grenade's or a vehicle's kill: low in the view, an arm's length off.)
+    const wristpanel::Quad quad = gun ? ScoreQuad(muzzle, back, f.head.position, hand, length, shape) : wristpanel::AheadOfHead(f.head, {0.0f, -0.16f, -0.7f}, shape, kScoreWidth);
+    for (int e = 0; e < 2; ++e) {
+        const unsigned char* picture = g_scoreRgba.data();
+        if (gun) {
+            // What this eye sees of it past the gun, on a grid of 4 pixels, smooth between.
+            const V3 eye = wristglance::TransformPoint(f.head, {f.eye[e].offset, 0.0f, 0.0f});
+            constexpr int kStep = 4, kW = kScoreW / kStep + 1, kH = kScoreH / kStep + 1;
+            float seen[kH][kW];
+            for (int y = 0; y < kH; ++y)
+                for (int x = 0; x < kW; ++x) {
+                    const float u = static_cast<float>(x) / (kW - 1) - 0.5f, v = 0.5f - static_cast<float>(y) / (kH - 1);
+                    const V3 p{quad.centre.x + quad.right.x * quad.width * u + quad.up.x * quad.height * v,
+                               quad.centre.y + quad.right.y * quad.width * u + quad.up.y * quad.height * v,
+                               quad.centre.z + quad.right.z * quad.width * u + quad.up.z * quad.height * v};
+                    seen[y][x] = SeenPast(eye, p, muzzle, back, length);
+                    hidden[e] += seen[y][x] < 0.5f;
+                }
+            g_masked = g_scoreRgba;
+            for (int y = 0; y < kScoreH; ++y)
+                for (int x = 0; x < kScoreW; ++x) {
+                    const int gx = x / kStep, gy = y / kStep;
+                    const float fx = static_cast<float>(x % kStep) / kStep, fy = static_cast<float>(y % kStep) / kStep;
+                    const float s = (seen[gy][gx] * (1 - fx) + seen[gy][gx + 1] * fx) * (1 - fy) + (seen[gy + 1][gx] * (1 - fx) + seen[gy + 1][gx + 1] * fx) * fy;
+                    if (s < 1.0f)
+                        for (int k = 0; k < 4; ++k) {
+                            unsigned char& c = g_masked[(static_cast<size_t>(y) * kScoreW + x) * 4 + k];
+                            c = static_cast<unsigned char>(c * s);
+                        }
+                }
+            hidden[e] = hidden[e] * 100 / (kW * kH);
+            picture = g_masked.data();
+        }
+        f.ctx->UpdateSubresource(g_scorePic[e].tex, 0, nullptr, picture, kScoreW * 4, 0);
+        drawn[e] = Paint(f, e, quad, g_scorePic[e].view, level, at[e]);
+    }
+    if (f.now - g_saidScore >= 1000) {
+        g_saidScore = f.now;
+        Log("World marks: \"%s %s\" %s: left eye %s (%.0f, %.0f) %d%% behind the gun, right eye %s (%.0f, %.0f) %d%%", big.c_str(), under.c_str(),
+            !gun ? "low in the view (no gun in a hand)" : hand ? "right of the barrel's end" : "left of the barrel's end", drawn[0] ? "drawn" : "not drawn", at[0][0], at[0][1],
+            hidden[0], drawn[1] ? "drawn" : "not drawn", at[1][0], at[1][1], hidden[1]);
+    }
+}
+
+void DrawPrompt(const Frame& f) {
+    bool here = false;
+    {
+        std::lock_guard<std::mutex> hold(g_lock);
+        here = g_prompt.kind != 0 && f.now - g_promptAt < kPromptKept;
+        if (here)
+            g_promptShown = g_prompt;
+    }
+    const float level = g_promptFade.Step(here, f.seconds);
+    if (level <= 0.0f || !g_promptShown.kind)
+        return;
+    const std::string button = Button(g_promptShown), words = Words(g_promptShown);
+    if (button + words != g_promptSays) {
+        g_promptSays = button + words;
+        // A dark card as wide as its words, the button's letter in a ring at its left.
+        std::vector<unsigned char> text, letter;
+        const int width = textpic::Draw(text, kPromptW, kPromptH, words, 0, kPromptW, 22, 44, textpic::Align::kLeft);
+        const int whole = std::min(kPromptW - 4, width + 108), left = (kPromptW - whole) / 2;
+        text.clear();
+        textpic::Draw(text, kPromptW, kPromptH, words, left + 84, kPromptW, 22, 44, textpic::Align::kLeft);
+        textpic::Draw(letter, kPromptW, kPromptH, button, left + 12, left + 72, 24, 42, textpic::Align::kMiddle);
+        std::vector<unsigned char> rgba(static_cast<size_t>(kPromptW) * kPromptH * 4, 0);
+        for (int y = 0; y < kPromptH; ++y)
+            for (int x = left; x < left + whole; ++x) {
+                const float r = 16.0f, px = x + 0.5f, py = y + 0.5f;
+                const float cx = std::clamp(px, left + r, left + whole - r), cy = std::clamp(py, r, kPromptH - r);
+                const float in = Unit(r - std::hypot(px - cx, py - cy) + 0.5f);
+                const float ring = Unit(2.5f - std::fabs(std::hypot(px - (left + 42.0f), py - kPromptH * 0.5f) - 27.0f) + 0.5f);
+                unsigned char* p = &rgba[(static_cast<size_t>(y) * kPromptW + x) * 4];
+                const float card[4] = {14.0f, 17.0f, 21.0f, 175.0f};
+                for (int k = 0; k < 4; ++k)
+                    p[k] = static_cast<unsigned char>(card[k] * in * (1.0f - ring) + 245.0f * ring);
+            }
+        textpic::Ink(text, kPromptW, kPromptH, kWhite, 0, rgba);
+        textpic::Ink(letter, kPromptW, kPromptH, kWhite, 0, rgba);
+        f.ctx->UpdateSubresource(g_promptPic.tex, 0, nullptr, rgba.data(), kPromptW * 4, 0);
+        g_saidPrompt = 0;
+    }
+    wristpanel::Quad quad;
+    float at[2][2] = {};
+    const bool drawn = QuadAt(f.head, InHead(f, g_promptShown.pos), 14.0f, static_cast<float>(kPromptH) / kPromptW, 0.35f, quad) &&
+                       PaintBoth(f, quad, g_promptPic.view, level, at);
+    if (here && (!g_saidPrompt || f.now - g_saidPrompt >= 5000)) {
+        g_saidPrompt = f.now;
+        Log("World marks: the prompt \"%s  %s\" at (%.1f, %.1f, %.1f), %.1f m: %s, left eye (%.0f, %.0f), right eye (%.0f, %.0f)", button.c_str(), words.c_str(),
+            g_promptShown.pos[0], g_promptShown.pos[1], g_promptShown.pos[2], objmarks::Distance(g_promptShown.pos, f.cams->headEye), drawn ? "drawn" : "out of view",
+            at[0][0], at[0][1], at[1][0], at[1][1]);
+    }
+}
+
+void SayBad(const char* request) {
+    static std::atomic<uint64_t> s_said{0};
+    const uint64_t now = GetTickCount64();
+    if (now - s_said.load() < 5000)
+        return;
+    s_said = now;
+    Log("World marks: a line of the client Lua's couldn't be read: \"%.120s\"", Decoded(request + 4).c_str());
+}
+
+}  // namespace
+
+bool Answer(const char* request, int& status, std::string& body) {
+    const bool people = std::strncmp(request, "GET /people/", 12) == 0;
+    if (!people && std::strncmp(request, "GET /mark/", 10) != 0)
+        return false;
+    const uint64_t now = GetTickCount64();
+    bool ok = false;
+    if (people) {
+        People told;
+        ok = ParsePeople(request + 12, told);
+        std::lock_guard<std::mutex> hold(g_lock);
+        if (ok)
+            g_crowd.Tell(told, now), g_peopleAny = told.count > 0;
+        body = g_brow.load() ? "brow" : "calm";
+    } else {
+        const char* what = request + 10;
+        float pos[3];
+        char word = 0;
+        std::lock_guard<std::mutex> hold(g_lock);
+        if (std::strncmp(what, "hit/", 4) == 0) {
+            ok = ParsePoint(what + 4, pos);
+            if (ok)
+                g_hits.Add(pos, false, now);
+        } else if (std::strncmp(what, "kill/", 5) == 0) {
+            ok = ParsePoint(what + 5, pos, &word);
+            if (ok)
+                g_hits.Add(pos, true, now), g_score.Kill(word == 'h', now);
+        } else if (std::strncmp(what, "points/", 7) == 0) {
+            int points = 0;
+            ok = std::sscanf(Decoded(what + 7).c_str(), "%d", &points) == 1;
+            if (ok)
+                g_score.Add(points, now);
+        } else if (std::strncmp(what, "prompt/", 7) == 0) {
+            Prompt p;
+            ok = ParsePrompt(what + 7, p);
+            if (ok)
+                g_prompt = p, g_promptAt = now;
+        }
+        body = ok ? "mark" : "bad";
+    }
+    if (!ok)
+        SayBad(request);
+    status = ok ? 200 : 400;
+    return true;
+}
+
+void NoteBrow(bool shown) { g_brow = shown; }
+
+bool Wanted(float brow) {
+    const uint64_t now = GetTickCount64();
+    std::lock_guard<std::mutex> hold(g_lock);
+    return (brow > 0.0f && g_peopleAny) || g_hits.Any() || g_score.Level(now) > 0.0f || (g_prompt.kind && now - g_promptAt < kPromptKept) || g_promptFade.Level() > 0.0f;
+}
+
+void Draw(const Frame& f) {
+    if (!f.cams || !f.ctx || !f.target || !Make(f.device))
+        return;
+    DrawPrompt(f);
+    DrawPeople(f);
+    DrawHits(f);
+    DrawScore(f);
+}
+
+}  // namespace worldmarks

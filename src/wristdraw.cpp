@@ -28,6 +28,7 @@
 #include "radar.h"
 #include "togetherpolicy.h"
 #include "views.h"
+#include "worldmarks_draw.h"
 #include "wristglance.h"
 #include "wristpanel.h"
 #include "wristview.h"
@@ -306,7 +307,8 @@ void Present(IDXGISwapChain* swap) {
     const bool together = togetherpolicy::Current() == togetherpolicy::Mode::kTogether;
     const bool on = test != 0 || (together && config::Get().togetherWristPanels);
     // The server's points switch (bfvr.sync points, #68): its messages out of the eyes while it's off, panels or not.
-    overlay::SetHudExtraHole(together && !posebridge::PointsShown() ? hudsafe::kPoints : nullptr);
+    // With the panels on they're beside the gun (worldmarks.h): the game's line of words out too.
+    overlay::SetHudExtraHole(!together ? nullptr : !posebridge::PointsShown() ? hudsafe::kPoints : config::Get().togetherWristPanels ? hudsafe::kPointsWords : nullptr);
     // The HUD grab only while the panels are on: off, the HUD's draws are drawn once each as before. (The brow's objectives below.)
     if (!on || !swap || !views::Active()) {
         WantGrab(!on ? 0 : test == 3 ? 2 : 0);  // (the minimap is the mod's own: the grab only for wristtest 3, #89)
@@ -368,6 +370,7 @@ void Present(IDXGISwapChain* swap) {
     const bool bothOnGun = test == 0 && hands::TwoHands(), scout = test != 0 || config::Get().togetherScoutLook;
     const bool busy[2] = {!scout || bothOnGun || (test == 0 && hands::HoldsSomething(0)), !scout || bothOnGun || (test == 0 && hands::HoldsSomething(1))};
     const bool browShown = g_brow.Update(head, grips, handsTracked, busy, seconds);
+    worldmarks::NoteBrow(browShown);
     const float browLevel = g_browFade.Step(browShown, seconds), counterLevel = g_counterFade.Step(counterShown, seconds);
     // The game's own minimap and counter (2026-12-15) while they're on the picture: the safe area in the game's profile and the picture's height
     // say where (hudsafe.h; tools/gamesettings.ps1 sets the safe area for the size). Off it (the usual 0.95 at a big size), the mod's own
@@ -435,7 +438,8 @@ void Present(IDXGISwapChain* swap) {
     const bool counter = counterLevel > 0.0f && (gameStrip || (counts.known && counts.capacity > 0));
     const bool ownMap = test != 3 && !gameStrip;
     const bool mapReady = mapLevel > 0.0f && (ownMap || map);
-    if (!counter && !mapReady && browLevel <= 0.0f) {
+    const bool marks = worldmarks::Wanted(browLevel);  // (people at the brow, hits, points, the prompt: worldmarks.h)
+    if (!counter && !mapReady && browLevel <= 0.0f && !marks) {
         if (test != 0 && now - g_lastSaid >= 2000) {
             g_lastSaid = now;
             Log("Wrist: no panel drawn (the magazine %s, the left wrist %s, the brow %s)", counterShown ? "looked at" : "not looked at",
@@ -486,6 +490,16 @@ void Present(IDXGISwapChain* swap) {
             e.eye[i].tanHalfFovY = std::tan(cams.eyeFov * 0.5f);
             e.eye[i].aspect = cams.eyeAspect > 0.0f ? cams.eyeAspect : e.half / e.height;
             e.eye[i].nearPlane = cams.nearPlane > 0.0f ? cams.nearPlane : 0.06f;
+        }
+        // (Under the panels: first.)
+        if (marks) {
+            worldmarks::Frame f;
+            f.device = device, f.ctx = e.ctx, f.target = e.rtv;
+            f.half = e.half, f.height = e.height;
+            f.eye[0] = e.eye[0], f.eye[1] = e.eye[1];
+            f.head = head, f.cams = &cams;
+            f.now = now, f.seconds = seconds, f.brow = browLevel;
+            worldmarks::Draw(f);
         }
         const bool say = test != 0 && now - g_lastSaid >= 2000;
         if (say)

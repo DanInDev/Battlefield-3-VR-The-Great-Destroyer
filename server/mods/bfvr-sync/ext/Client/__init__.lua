@@ -13,6 +13,7 @@ local Q = require('qmath')
 local S = require('skeleton')
 local Objectives = require('objectives')
 local HudElements = require('hudelements')
+local WorldMarks = require('worldmarks')
 
 local config = { url = 'http://127.0.0.1:47290/pose', send = true, apply = true, head = true, left = true, right = true, lean = true, stress = false, full = 30,
 	preview = true, fake = nil, wrists = true,
@@ -980,15 +981,20 @@ end)
 -- The round's objectives for the VR mod's scout's look (objectives.lua): every 2 s, told on a change.
 Events:Subscribe('Engine:Update', function(deltaTime)
 	pcall(HudElements.Update, deltaTime, config.url) -- (which of the HUD's parts the player has by a gesture instead)
+	local okMarks, errorMarks = pcall(WorldMarks.Update, deltaTime, config.url) -- (people, hits, points, the prompt)
+	if not okMarks then
+		WorldMarks.error = tostring(errorMarks)
+	end
 	pcall(Objectives.Update, deltaTime, config.url)
 	pcall(Objectives.Mates, deltaTime, config.url) -- (the wrist minimap's teammates: every 0.5 s, on a change)
 end)
 Events:Subscribe('Level:Destroy', function()
 	Objectives.Forget()
+	WorldMarks.Forget()
 end)
 
 -- The server mod's version for the VR mod (docs/MULTIPLAYER.md: the same build on every side): told every 30 s, the DLL logs a change.
-local MOD_VERSION = '0.2.19' -- in step with mod.json and the server part's
+local MOD_VERSION = '0.2.20' -- in step with mod.json and the server part's
 local versionDue = 0
 
 -- The server's recoil multiplier (bfvr.sync recoil, the host's launcher): told to the VR mod with the version, and at once when it changes.

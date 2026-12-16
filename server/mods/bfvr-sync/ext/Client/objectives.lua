@@ -73,6 +73,11 @@ end
 
 local function mcoms(entries)
 	local found = {}
+	-- (Only in Rush: the levels keep the stations' interactions in the other modes too, and Team Deathmatch on Operation Metro showed an A and a B,
+	-- 2026-12-17.)
+	if not string.match(tostring(SharedUtils:GetCurrentGameMode()), 'Rush') then
+		return 0
+	end
 	iterate('ClientInteractionEntity', function(entity)
 		if entity.data == nil or not entity.data:Is('GameInteractionEntityData') then
 			return

@@ -381,6 +381,45 @@ local function isVr(player)
 	return at ~= nil and SharedUtils:GetTimeMS() - at < 5000
 end
 
+-- A VR player's own hits, kills and points, told to them alone (issue #100: their mod draws the hit on the enemy and the points beside the gun; the
+-- client Lua's worldmarks.lua). The server's own word: where the bullet struck, who died, what it scored.
+local function markFor(player)
+	return player ~= nil and player.onlineId ~= 0 and isVr(player)
+end
+Hooks:Install('Soldier:Damage', 1, function(hook, soldier, info, giverInfo)
+	local giver = giverInfo ~= nil and giverInfo.giver or nil
+	if giver == nil or info.damage <= 0 or soldier.player == nil or giver.teamId == soldier.player.teamId or not markFor(giver) then
+		return
+	end
+	local at = info.position
+	NetEvents:SendTo('bfvr:sync:mark', giver, 'hit', at.x, at.y, at.z)
+end)
+local vehicleToldAt = {}
+Events:Subscribe('Vehicle:Damage', function(vehicle, damage, giverInfo)
+	local giver = giverInfo ~= nil and giverInfo.giver or nil
+	if giver == nil or damage <= 0 or not markFor(giver) then
+		return
+	end
+	-- (No place is told for a vehicle's hit: its middle. At most 8 a second.)
+	local now, team = SharedUtils:GetTimeMS(), ControllableEntity(vehicle).teamId
+	if team == giver.teamId or now - (vehicleToldAt[giver.id] or -1000) < 125 then
+		return
+	end
+	vehicleToldAt[giver.id] = now
+	local at = SpatialEntity(vehicle).transform.trans
+	NetEvents:SendTo('bfvr:sync:mark', giver, 'hit', at.x, at.y + 1.2, at.z)
+end)
+Events:Subscribe('Player:Killed', function(player, inflictor, position, weapon, isRoadKill, isHeadShot)
+	if player ~= nil and inflictor ~= nil and inflictor.id ~= player.id and inflictor.teamId ~= player.teamId and markFor(inflictor) then
+		NetEvents:SendTo('bfvr:sync:mark', inflictor, 'kill', position.x, position.y, position.z, isHeadShot == true)
+	end
+end)
+Events:Subscribe('Player:Score', function(player, scoring, score)
+	if score ~= 0 and markFor(player) then
+		NetEvents:SendTo('bfvr:sync:mark', player, 'points', score)
+	end
+end)
+
 -- The pouch is kept through a gap in the poses (a hitch, a load, the headset briefly off) for as long as this soldier has one: handing the
 -- rounds back after 5 s let the game reload an empty gun by itself (#94). Only 60 s without a pose (the headset put away, a flat player)
 -- gives them back.
@@ -787,7 +826,7 @@ end
 -- The VR directory (docs/MULTIPLAYER.md, server/vr-directory.ps1): while set, a heartbeat every 30 s says the server is up: its GUID,
 -- name, map, mode, players, VR players, the mod's version, open or by invite. No password, no address. Set over RCON by
 -- server/vu-server.ps1 directory from a file in the instance's Admin folder; the host's token is never answered back.
-local MOD_VERSION = '0.2.19' -- in step with mod.json (0.2.2: bfvr.sync status for the launcher's Host page; 0.2.3: the client tells the round's objectives; 0.2.4: the fingers, #21; 0.2.5: a shell at a time, #38; 0.2.6: launchers and the M320's rounds, #39; 0.2.7: others' poses shown by snapshot interpolation; 0.2.8: the aim's pitch, flag 32, and the calm; 0.2.9: posing in several passes fixed, the pose stores probed, #66; 0.2.10: the poses tagged for the VR mod to keep through the animation, #66; 0.2.11: the gun on the sling (flag 64), the torso calmed, the server's recoil multiplier; 0.2.14: the points switch and bring, #68; 0.2.15: the mirror's kit, the weapon in the left hand, flag 128; 0.2.16: the mirror's attachments; 0.2.17: the left hand seated on the gun; 0.2.18: the held thing turned as the controller is, flags 256 and 512; 0.2.19: the objectives told again every 10 s, the flags' state right, the game's own objective icons off the HUD for a VR player who has them at the brow)
+local MOD_VERSION = '0.2.20' -- in step with mod.json (0.2.2: bfvr.sync status for the launcher's Host page; 0.2.3: the client tells the round's objectives; 0.2.4: the fingers, #21; 0.2.5: a shell at a time, #38; 0.2.6: launchers and the M320's rounds, #39; 0.2.7: others' poses shown by snapshot interpolation; 0.2.8: the aim's pitch, flag 32, and the calm; 0.2.9: posing in several passes fixed, the pose stores probed, #66; 0.2.10: the poses tagged for the VR mod to keep through the animation, #66; 0.2.11: the gun on the sling (flag 64), the torso calmed, the server's recoil multiplier; 0.2.14: the points switch and bring, #68; 0.2.15: the mirror's kit, the weapon in the left hand, flag 128; 0.2.16: the mirror's attachments; 0.2.17: the left hand seated on the gun; 0.2.18: the held thing turned as the controller is, flags 256 and 512; 0.2.19: the objectives told again every 10 s, the flags' state right, the game's own objective icons off the HUD for a VR player who has them at the brow; 0.2.20: a VR player's own hits, kills and points told to them, #100)
 local directory = { url = nil, guid = nil, token = nil, join = 'invite', name = '', due = 0, sent = 0, ok = 0, last = 'off' }
 
 local function urlWord(text)

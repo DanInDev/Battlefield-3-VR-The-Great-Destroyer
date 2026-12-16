@@ -208,9 +208,10 @@ void TestInk() {
     o.team = 1;
     o.state = 'x';
     Check(objmarks::Ink(o, 1) == objmarks::kInkContested, "changing hands: yellow");
-    Check(!std::strcmp(objmarks::Without(true, true), "CapturepointManager") && !std::strcmp(objmarks::Without(false, true), "-") &&
-              !std::strcmp(objmarks::Without(true, false), "-") && !std::strcmp(objmarks::Without(false, false), "-"),
-          "the game's own icons taken off the HUD with wrist_panels and scout_look on, and not otherwise");
+    const std::string gone = worldmarks::kGone;
+    Check(objmarks::Without(true, true) == gone + " CapturepointManager Nametags" && objmarks::Without(true, false) == gone &&
+              objmarks::Without(false, true) == "-" && objmarks::Without(false, false) == "-",
+          "the game's own parts taken off the HUD with wrist_panels on, the objectives' icons and the names with scout_look too, and not otherwise");
 }
 
 void TestPicture() {

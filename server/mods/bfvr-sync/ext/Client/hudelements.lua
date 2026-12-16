@@ -38,12 +38,24 @@ function H.Update(deltaTime, baseUrl)
 	end)
 end
 
+-- Whether the player has that part elsewhere or off (a widget's stem, or "Nametags": the names over people, which are no widget).
+function H.Leaves(stem)
+	for _, s in ipairs(H.without or {}) do
+		if s == stem then
+			return true
+		end
+	end
+	return false
+end
+
 local function take(screen)
 	if H.without == nil or #H.without == 0 then
 		return
 	end
 	local asset = UIGraphAsset(screen)
-	if not string.match(tostring(asset.name), '/Hud%w*Screen$') then
+	-- (The HUD's own screens, the chat's and the soldier's crosshair's: the last two are screens of their own.)
+	local screenName = tostring(asset.name)
+	if not (string.match(screenName, '/Hud%w*Screen$') or string.match(screenName, '/ChatLogScreen$') or string.match(screenName, '/CrosshairDefault$')) then
 		return
 	end
 	for i = #asset.nodes, 1, -1 do

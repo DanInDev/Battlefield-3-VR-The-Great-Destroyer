@@ -47,6 +47,7 @@ add_library(bf3vr SHARED
     src/togetherdraw.cpp
     src/wristdraw.cpp
     src/wristpanel.cpp
+    src/worldmarks.cpp
     src/d3d11_hook.cpp
     src/xr_runtime.cpp
     src/config.cpp
@@ -1045,6 +1046,11 @@ add_executable(browglancetest tools/browglancetest.cpp)
 # from the head camera, its marker 6 m along it at 4.8 degrees wide (none under 4 m), pinned at the view's edge with an arrow when out of it (several
 # there in their letters' order), its colour by side, its picture.
 add_executable(objmarkstest tools/objmarkstest.cpp)
+# The rest of the HUD where it belongs (src/worldmarks.h and its words, src/textpic.h; the owner 2026-12-16, issue #100): the client Lua's lines, people
+# carried smoothly between tellings, a hit's mark and a kill's, points summed, their panel beside the barrel and what the gun hides of it, the prompt.
+add_executable(worldmarkstest tools/worldmarkstest.cpp)
+target_compile_definitions(worldmarkstest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+target_link_libraries(worldmarkstest PRIVATE gdi32)
 # The wrist minimap the mod draws itself (src/radar.h, issue #89): the client Lua's teammates line read, the heading from the head, a point's place
 # in the round picture (ahead up, turned with the player, past 80 m pinned at the rim), the picture painted: the disc, the squad green, the team blue,
 # the objectives in their side's colour, the player's arrow.

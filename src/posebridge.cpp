@@ -18,6 +18,7 @@
 #include "input.h"
 #include "log.h"
 #include "objmarks.h"
+#include "worldmarks_draw.h"
 #include "radar.h"
 #include "poserec.h"
 #include "recoilrun.h"
@@ -231,6 +232,8 @@ void Answer(SOCKET client) {
         }
         status = ok ? 200 : 400;
         body = ok ? "mates" : "bad";
+    } else if (worldmarks::Answer(request, status, body)) {
+        // (people, hits, points and the prompt: worldmarks.h)
     } else if (std::strncmp(request, "GET /gun/slots/", 15) == 0) {
         // The soldier's slots from the client Lua (its own soldier's weaponsComponent): the slot in the hands and each slot's name.
         gunslots::Slots slots;

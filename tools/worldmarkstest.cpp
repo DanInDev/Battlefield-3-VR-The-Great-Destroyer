@@ -1,0 +1,226 @@
+// The rest of the HUD where it belongs (src/worldmarks.h, src/textpic.h; the owner 2026-12-16, issue #100), without the game. Each check prints PASS or
+// FAIL; the exit code is the number failed.
+//   1  the lines: people (percent-encoded too, a broken one skipped), a hit's place, a kill's word, the prompt and its name; broken ones refused
+//   2  people: carried between two tellings without a jump, a new life far off not slid across the map, faded in and out, gone when nothing is told
+//   3  hits: a mark whole at once and gone in time; a kill turns its enemy's mark red, its own late hit adds none; two enemies, two marks
+//   4  points: a kill and its headshot one sum, a later one a new sum; its words
+//   5  the panel beside the barrel: on the holding hand's side as seen, its near edge behind the barrel and that part alone hidden, from both eyes;
+//      nothing in front of the gun hidden; the same for the left hand
+//   6  sizes: a panel at a place keeps its size in the view, none behind the head
+//   7  pictures: a person's arrowhead points down; the hit's strokes leave the middle open; words drawn, against the side asked for
+// Usage: worldmarkstest
+
+#include "../src/textpic.h"
+#include "../src/worldmarks.h"
+
+#include <cstdarg>
+#include <cstdio>
+#include <vector>
+
+namespace {
+
+using namespace worldmarks;
+
+int g_failed = 0;
+void Check(bool ok, const char* fmt, ...) {
+    char text[512];
+    va_list args;
+    va_start(args, fmt);
+    vsnprintf(text, sizeof(text), fmt, args);
+    va_end(args);
+    printf("  %s  %s\n", ok ? "PASS" : "FAIL", text);
+    g_failed += !ok;
+}
+bool Close(float a, float b, float tolerance) { return std::fabs(a - b) <= tolerance; }
+
+void Lines() {
+    printf("1  the lines\n");
+    People p;
+    Check(ParsePeople("S%2C3%2C1.5%2C2%2C-3_junk_E,7,10,20,30 HTTP/1.1", p) && p.count == 2 && p.item[0].kind == 'S' && p.item[0].id == 3 && Close(p.item[0].pos[2], -3, 1e-4f) &&
+              p.item[1].kind == 'E' && Close(p.item[1].pos[2], 30, 1e-4f),
+          "a squad mate and an enemy read, the broken one skipped: %d", p.count);
+    Check(ParsePeople("- HTTP/1.1", p) && p.count == 0, "\"-\": nobody");
+    Check(!ParsePeople("X,1,2,3,4 HTTP/1.1", p), "an unknown kind refused");
+    float at[3];
+    char word = 0;
+    Check(ParsePoint("-166.9_65.07_-509.5 HTTP/1.1", at) && Close(at[0], -166.9f, 1e-3f) && Close(at[2], -509.5f, 1e-3f), "a hit's place");
+    Check(ParsePoint("1_2_3_h HTTP/1.1", at, &word) && word == 'h', "a headshot's kill");
+    Check(!ParsePoint("1_2 HTTP/1.1", at) && !ParsePoint("nan_1_2 HTTP/1.1", at), "half a place and no number refused");
+    Prompt q;
+    bool ok = ParsePrompt("V_1_2_3_BMP2 HTTP/1.1", q);
+    Check(ok && q.kind == 'V' && Words(q) == "Enter BMP-2M" && std::string(Button(q)) == "Y", "a vehicle: %s %s", Button(q), Words(q).c_str());
+    ok = ParsePrompt("K_1_2_3_ HTTP/1.1", q);
+    Check(ok && std::string(Button(q)) == "X", "a kit: %s %s", Button(q), Words(q).c_str());
+    Check(ParsePrompt("V_1_2_3_A_B%22%25 HTTP/1.1", q) && q.name == "A B", "a name kept to letters: \"%s\"", q.name.c_str());
+    Check(ParsePrompt("- HTTP/1.1", q) && q.kind == 0 && !ParsePrompt("Z_1_2_3_x", q), "none, and an unknown kind refused");
+}
+
+People One(char kind, int id, float x) {
+    People p;
+    p.count = 1;
+    p.item[0].kind = kind, p.item[0].id = id, p.item[0].pos[0] = x;
+    return p;
+}
+
+void Crowds() {
+    printf("2  people between tellings\n");
+    Crowd c;
+    Crowd::Shown s[kMostPeople];
+    uint64_t t = 1000;
+    c.Tell(One('T', 4, 0.0f), t);
+    c.Now(t, 0.01f, s);
+    float most = 0.0f, last = 0.0f;
+    // A soldier running at 5 m/s, told every 100 ms, drawn at 90 a second.
+    for (int i = 1; i <= 180; ++i) {
+        const uint64_t now = t + i * 11;
+        if (i % 9 == 0)
+            c.Tell(One('T', 4, (now - t) * 0.005f), now);
+        const int n = c.Now(now, 0.011f, s);
+        if (i > 20)
+            most = std::fmax(most, std::fabs(s[0].pos[0] - last));
+        last = s[0].pos[0];
+        if (n != 1)
+            most = 99.0f;
+    }
+    Check(most > 0.02f && most < 0.09f, "the largest step between frames %.3f m (5 m/s: 0.055 a frame)", most);
+    Check(Close(s[0].level, 1.0f, 1e-4f), "faded in");
+    c.Tell(One('T', 4, 500.0f), 3000);
+    c.Now(3001, 0.011f, s);
+    Check(Close(s[0].pos[0], 500.0f, 0.01f), "a new life 490 m off: there at once (%.1f)", s[0].pos[0]);
+    People none;
+    c.Tell(none, 3100);
+    c.Now(3110, 0.05f, s);
+    Check(s[0].level > 0.1f && s[0].level < 0.9f, "no longer told: fading (%.2f)", s[0].level);
+    Check(c.Now(3400, 0.3f, s) == 0, "and gone");
+    c.Tell(One('E', 9, 1.0f), 4000);
+    c.Now(4010, 0.2f, s);
+    c.Now(8000, 0.3f, s);
+    Check(c.Now(8010, 0.1f, s) == 0, "nothing told for 4 s: gone");
+}
+
+int Alive(Hits& h, uint64_t now, int* kills = nullptr) {
+    int n = 0;
+    for (int i = 0; i < Hits::kMost; ++i)
+        if (h.Level(i, now) > 0.0f) {
+            ++n;
+            if (kills && h.At(i).kill)
+                ++*kills;
+        }
+    return n;
+}
+
+void Marks() {
+    printf("3  hits\n");
+    Hits h;
+    const float a[3] = {0, 1, 0}, b[3] = {5, 1, 0}, a2[3] = {0.3f, 1.4f, 0};
+    h.Add(a, false, 100);
+    Check(Alive(h, 100) == 1 && Close(h.Level(0, 100), 1.0f, 1e-4f), "whole at once");
+    Check(h.Level(0, 100 + kHitMs - 50) < 0.5f && Alive(h, 100 + kHitMs) == 0, "faded and gone after %d ms", static_cast<int>(kHitMs));
+    h.Add(a, false, 1000), h.Add(b, false, 1010), h.Add(a2, true, 1020);
+    int kills = 0;
+    Check(Alive(h, 1030, &kills) == 2 && kills == 1, "two enemies, one killed: two marks, one red");
+    h.Add(a2, false, 1040);
+    kills = 0;
+    Check(Alive(h, 1050, &kills) == 2 && kills == 1, "the kill's own hit told after it: no third");
+    for (int i = 0; i < 30; ++i)
+        h.Add(b, false, 2000 + i);
+    Check(Alive(h, 2030) == Hits::kMost && h.Any(), "thirty at once: the newest %d", Hits::kMost);
+}
+
+void Points() {
+    printf("4  points\n");
+    Score s;
+    Check(s.Level(5) == 0.0f, "none yet");
+    s.Add(100, 1000), s.Add(10, 1000), s.Kill(true, 1020);
+    Check(s.Big() == "+110" && s.Small() == "HEADSHOT" && Close(s.Level(1200), 1.0f, 1e-4f), "a headshot: %s %s", s.Big().c_str(), s.Small().c_str());
+    s.Add(100, 2000), s.Kill(false, 2010);
+    Check(s.Big() == "+210" && s.Small() == "2 KILLS", "another within its time: %s %s", s.Big().c_str(), s.Small().c_str());
+    Check(s.Level(2010 + Score::kShow) == 0.0f, "gone after %d ms", static_cast<int>(Score::kShow));
+    s.Add(50, 9000);
+    Check(s.Big() == "+50" && s.Small().empty(), "a flag's later: %s alone", s.Big().c_str());
+}
+
+void Beside() {
+    printf("5  beside the barrel\n");
+    // Eyes at the origin looking along -z; a rifle held at the shoulder, its muzzle 80 cm ahead, 12 cm down.
+    const V3 muzzle{0.05f, -0.12f, -0.80f}, eyes[2] = {{-0.032f, 0, 0}, {0.032f, 0, 0}};
+    V3 back{0.02f, 0.04f, 1.0f};
+    const float l = std::sqrt(back.x * back.x + back.y * back.y + back.z * back.z);
+    back = {back.x / l, back.y / l, back.z / l};
+    for (int hand = 1; hand >= 0; --hand) {
+        const wristpanel::Quad q = ScoreQuad(muzzle, back, {0, 0, 0}, hand, 0.78f, 0.5f);
+        Check((q.centre.x > muzzle.x) == (hand == 1) && std::fabs(q.centre.x - muzzle.x) > 0.03f, "the %s hand's: its middle %.0f mm to the %s", hand ? "right" : "left",
+              1000 * std::fabs(q.centre.x - muzzle.x), q.centre.x > muzzle.x ? "right" : "left");
+        for (int e = 0; e < 2; ++e) {
+            int hidden = 0, hiddenFar = 0, all = 0;
+            for (int y = 0; y < 20; ++y)
+                for (int x = 0; x < 40; ++x) {
+                    const float u = (x + 0.5f) / 40 - 0.5f, v = 0.5f - (y + 0.5f) / 20;
+                    const V3 p{q.centre.x + q.right.x * q.width * u + q.up.x * q.height * v, q.centre.y + q.right.y * q.width * u + q.up.y * q.height * v,
+                               q.centre.z + q.right.z * q.width * u + q.up.z * q.height * v};
+                    const bool gone = SeenPast(eyes[e], p, muzzle, back, 0.78f) < 0.5f;
+                    hidden += gone, ++all;
+                    hiddenFar += gone && (hand ? u > 0.25f : u < -0.25f);
+                }
+            Check(hidden * 100 > all * 3 && hidden * 100 < all * 45 && hiddenFar == 0, "  the %s eye: %d percent behind the gun, its outer quarter: %d", e ? "right" : "left",
+                  hidden * 100 / all, hiddenFar);
+        }
+    }
+    // Held out at arm's length, the stock between the eyes and the barrel's end (the bench's one-handed hold): hidden by the stock too.
+    const V3 far_{0.02f, -0.10f, -1.15f}, level{0, 0, 1};
+    Check(SeenPast({0, 0, 0}, {0.03f, -0.13f, -1.20f}, far_, level, 0.78f) < 0.01f, "the gun held out: what its stock covers hidden");
+    Check(SeenPast({0, 0, 0}, {0.0f, 0.0f, -5.0f}, {0, -0.06f, -0.6f}, level, 0.78f) > 0.99f, "the stock at the cheek, looking along the sights: nothing hidden");
+    Check(SeenPast({0, 0, 0}, {0.05f, -0.12f, -0.5f}, muzzle, {0, 0, -1}, 0.78f) > 0.99f, "a point nearer than the gun: seen");
+    float s = 0.0f;
+    Check(Close(Apart({0, 0, 0}, {0, 0, -2}, {-1, 0.3f, -1}, {1, 0.3f, -1}, &s), 0.3f, 1e-4f) && Close(s, 0.5f, 1e-4f), "two crossing stretches 0.3 apart, half way along");
+}
+
+void Sizes() {
+    printf("6  sizes\n");
+    const Pose head;
+    wristpanel::Quad a, b;
+    const bool both = QuadAt(head, {0, 0, -5}, 2.0f, 1.0f, 0.5f, a) && QuadAt(head, {0, 0, -50}, 2.0f, 1.0f, 0.5f, b);
+    Check(both && Close(a.width / 5, b.width / 50, 1e-5f), "2 degrees at 5 m and at 50: %.2f and %.2f m",
+          a.width, b.width);
+    Check(!QuadAt(head, {0, 0, 5}, 2.0f, 1.0f, 0.5f, a) && !QuadAt(head, {0, 0, -0.2f}, 2.0f, 1.0f, 0.5f, a), "none behind the head or in the face");
+    Check(PersonDegrees(5) > PersonDegrees(60) && Close(PersonDegrees(300), 1.1f, 1e-4f), "a person's %.2f degrees at 5 m, %.2f at 60, never under 1.1", PersonDegrees(5), PersonDegrees(60));
+}
+
+void Pictures() {
+    printf("7  pictures\n");
+    static unsigned char rgba[kMark * kMark * 4];
+    const auto alpha = [&](int x, int y) { return static_cast<int>(rgba[(y * kMark + x) * 4 + 3]); };
+    PersonPicture(kEnemyInk, rgba);
+    Check(alpha(32, 48) > 200 && alpha(14, 14) > 200 && alpha(14, 48) == 0 && alpha(0, 0) == 0, "an arrowhead, wide above, its point below");
+    HitPicture(kHitInk, rgba);
+    Check(alpha(32, 32) == 0 && alpha(46, 46) > 200 && alpha(18, 46) > 200 && alpha(32, 6) == 0, "four strokes, the middle open");
+    std::vector<unsigned char> cover, out;
+    const int w = textpic::Draw(cover, 256, 128, "+110", 8, 248, 6, 72, textpic::Align::kLeft);
+    int left = 256, right = 0;
+    for (int y = 0; y < 128; ++y)
+        for (int x = 0; x < 256; ++x)
+            if (cover[y * 256 + x] > 128)
+                left = x < left ? x : left, right = x > right ? x : right;
+    Check(w > 80 && w < 240 && left >= 8 && left < 24 && right < 8 + w + 2, "\"+110\" %d pixels wide, drawn from %d to %d", w, left, right);
+    const unsigned char ink[3] = {255, 255, 255};
+    textpic::Ink(cover, 256, 128, ink, 3, out);
+    int bright = 0, dark = 0;
+    for (size_t i = 0; i < out.size(); i += 4)
+        bright += out[i] > 200, dark += out[i] < 20 && out[i + 3] > 100;
+    Check(bright > 500 && dark > 300, "inked with a dark edge: %d bright pixels, %d dark", bright, dark);
+}
+
+}  // namespace
+
+int main() {
+    printf("worldmarkstest: the rest of the HUD where it belongs (#100)\n");
+    Lines();
+    Crowds();
+    Marks();
+    Points();
+    Beside();
+    Sizes();
+    Pictures();
+    printf("%s (%d failed)\n", g_failed ? "FAIL" : "PASS", g_failed);
+    return g_failed;
+}

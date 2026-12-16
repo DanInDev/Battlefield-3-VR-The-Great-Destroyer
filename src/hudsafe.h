@@ -48,9 +48,10 @@ inline hudgrab::Rect Band(float margin) {
 }
 
 // The game's points and kill messages, left out of the eyes while the server's switch has them off (bfvr.sync points off, issue #68): the
-// middle below the crosshair, where BF3 puts its score popups and kill line. NOT MEASURED: the bench gave no kill of the human's
-// (2026-12-15, docs/research/hud-layout.md), so it's the usual place, kept clear of the squad list seen on the bench (x 0.39-0.46, y 0.80-0.83)
-// and of the minimap and counter. The headset's first kill measures it (HEADSET-CHECKS row 70).
-inline constexpr float kPoints[4] = {0.36f, 0.52f, 0.64f, 0.70f};
+// middle below the crosshair down to its line of words ("ENEMY KILLED 100"). Measured 2026-12-16 at the bench's first kill of the human's own: that line
+// at y 0.763, who killed whom with what at 0.826 (below it: the squad list, x 0.39-0.46, y 0.80-0.83, and the killer's name stay).
+inline constexpr float kPoints[4] = {0.36f, 0.52f, 0.64f, 0.795f};
+// That line of words alone, while the points are shown beside the gun instead (worldmarks.h): its widget is one other messages share.
+inline constexpr float kPointsWords[4] = {0.36f, 0.735f, 0.64f, 0.795f};
 
 }  // namespace hudsafe
