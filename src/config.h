@@ -75,7 +75,9 @@ struct Settings {
     float streamFovDeg = 85.0f;
     float streamAspect = 16.0f / 9.0f;
     bool streamFit = false;  // stream_fit: the whole eye's picture fitted in, black at its sides
-    bool streamSteady = true;
+    // stream_steady: 1 steadied with the horizon level, 2 smoothed with the head's tilt kept (streamsmooth.h), 0 as the head moves; any other
+    // number 1 (streamsmooth::SteadyMode).
+    int streamSteady = 1;
     float streamTiltDeg = 0.0f;
 
     // Stereo mode head tracking: head turns and tilts are added to the player's look angles,
@@ -135,6 +137,9 @@ struct Settings {
     // SteamVR's 32-bit OpenXR runtime for the game whenever the PC has it and the active one is another
     // ([general] prefer_steamvr; xrpick.h). false: the OpenXR loader's own choice.
     bool preferSteamVr = true;
+    // On Virtual Desktop's runtime (VDXR) the game's exit ends the process at once, before the libraries' own clean-up, where Virtual Desktop's
+    // 32-bit library crashes ([general] vdxr_quick_exit; exitrules.h). false: the exit as before.
+    bool vdxrQuickExit = true;
 
     // Windowed mode: keep BF3's window this many pixels square (0 = leave it alone).
     int windowSize = 1600;

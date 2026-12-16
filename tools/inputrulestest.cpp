@@ -31,7 +31,7 @@
 //      state left at focused, steps nothing), a gap in the frames counting a hold afresh (two knocks seen across a load's stall are no hold), both
 //      keys stepping at one frame moving nothing (ViewKeysStep)
 //  10  the right stick's click (StepClick, input.cpp's Sync; the owner, 2026-11-26: "zero latency or delay", "preferably one" second to recenter): a
-//      quick click standing jumps the frame it goes down (0 ms; the rule before, copied below: on its let-go, 168 ms after the press), as A's does;
+//      quick click standing jumps the frame it goes down (0 ms; the rule before, copied below: on its let-go, 168 ms after the press), as A's did;
 //      held, the recenter at 1 s (was 1.5), once a hold, and standing in play one jump at its press; in a cutscene's camera held no jump, a quick
 //      click a jump as it's let go (as before: a prompt's Space); a slip of the thumb in the hold no second jump and no new wait, a let-go over 0.2 s a
 //      fresh click; the stick pushed over (a turn, a crouch held), coming back, or swinging out through the click (a flick) no jump, a click's own
@@ -86,12 +86,24 @@
 //      (XHoldDrops, with input.cpp's X tap modelled): a real X tap let go on the frame a refused hold is cut kept, a test's own hold cut short dropped
 //      with nothing tapped, a real X still down never dropped, a hold over before a frame took it never down; 18g input.cpp dropping it so in both
 //      branches, hands.cpp's stretch check while the stand-in holds the gun
+//  19  weapon.txt "zoom 1" with nobody in the headset (ZoomAlone; Uprising's run of 2026-12-02: the word logged "held" and the FOV stayed 55): the right
+//      mouse button held by the mod itself only with the word, the stand-in on and the game in front (one of the 8 ways); 19b input.cpp asks it so in
+//      Sync's not-focused branch, lets it go in ReleaseAll, hands it to the zoom's mapping as the session focuses again (HandAloneButtons)
+//  20  the session of 2026-12-02 (the 870 by hand): FireButton's TubeDry branch holds the pump's pull that fired off without a word (TubeDrySaid: refused
+//      aloud in the shot's own millisecond before), a fresh pull said, the M1014's as before; a film's pull begins on its first frame held
+//      (FilmPullBegins); 20c input.cpp lets FireButton's latches go as a film's pull begins while its pulls are the fire button's, and gives a film
+//      dropped mid-pull one frame let go (the next film's pull pressed nothing before)
+// The owner, 2026-12-03 evening ("The jump button's only the joystick"):
+//  21  A never jumps: the jump mapping's down (ejectkey::JumpMappingDown) the right stick's click's timed press alone, never in a seat, no A to read;
+//      21b input.cpp: A read through the jump action goes to AAsX alone (no value back), the mapping's down then false and set from the stick's
+//      press by JumpMappingDown before the stance's belief reads it; no AJumps anywhere; the actions' names kept ("jump", "recenter") and their
+//      names on SteamVR's screen saying what they do now; no profile's words calling A or a trackpad's click a jump
 // Together mode (issue #40):
-//  19  the right B (StepB, input.cpp's NoteViewButton): a tap throws a grenade at its let-go (the game's G, the player's key for ConceptThrowGrenade),
+//  22  the right B (StepB, input.cpp's NoteViewButton): a tap throws a grenade at its let-go (the game's G, the player's key for ConceptThrowGrenade),
 //      held 0.7 s the view switch once and no grenade, 0.69 s still a grenade; never on the flat screen or in the campaign; held through a clock gone
-//      back; 19b input.cpp sending it so (G down by the rule, let go kGrenadeTapMs later and by ReleaseAll), and keybind.h's G the game's default for
+//      back; 22b input.cpp sending it so (G down by the rule, let go kGrenadeTapMs later and by ReleaseAll), and keybind.h's G the game's default for
 //      ConceptThrowGrenade, a player's own key for it followed
-// Usage: inputrulestest (from the project's folder, for rows 9k, 11c, 13d, 14c, 14d, 15c, 15d, 15e, 16e, 17b, 18g, 19b)
+// Usage: inputrulestest (from the project's folder, for rows 9k, 11c, 13d, 14c, 14d, 15c, 15d, 15e, 16e, 17b, 18g, 19b, 20c, 21b, 22b, 23c)
 // The exit code is the number of failed checks.
 
 #include <windows.h>
@@ -105,7 +117,9 @@
 #include <cstring>
 #include <limits>
 #include <string>
+#include <type_traits>
 
+#include "../src/ejectkey.h"
 #include "../src/heldkeys.h"
 #include "../src/inputrules.h"
 #include "../src/keybind.h"
@@ -1852,7 +1866,7 @@ void RowPrompts() {
         bool anywhere = true;  // the hands' rule in use (usepoint.h's Frame::anywhere; false: pickups.txt "usereach 1")
     } kLive[] = {
         {"ID_H_INT_SP_BANK_TO_CLIMB (Operation Guillotine, the bridge)", usepoint::kActionJump, 0.0f, 3.0f, "right stick"},
-        {"ID_H_INT_SP_BANK_CLIMB_OVER (the plaza's wall)", usepoint::kActionJump, 0.0f, 2.0f, "A, or a short click"},
+        {"ID_H_INT_SP_BANK_CLIMB_OVER (the plaza's wall)", usepoint::kActionJump, 0.0f, 2.0f, "a short click of the right stick"},
         {"ID_H_INT_SP_BANK_JUMP_IN_WINDOW (the ladder's window)", usepoint::kActionJump, 0.0f, 2.0f, "Space"},
         {"ID_H_INT_SP_FINALE_JUMP_OUT_OF_WINDOW (The Great Destroyer)", usepoint::kActionJump, 0.0f, 2.0f, "jump"},
         {"ID_H_INT_SP_SNIPER_TO_CLIMB_WALL (Night Shift)", usepoint::kActionJump, 0.0f, 3.0f, "jump"},
@@ -2691,7 +2705,137 @@ void RowFilmWiring() {
            input.empty() || hands.empty() ? " (src\\input.cpp or src\\hands.cpp not read: run from the project's folder)" : "");
 }
 
-// ---- 19: together mode's right B (inputrules.h StepB, input.cpp's NoteViewButton; issue #40) ----
+// ---- 19: weapon.txt "zoom 1" with nobody in the headset (ZoomAlone) ----
+void RowZoomAlone() {
+    int held = 0, ways = 0;
+    bool onlyAll = true;
+    for (int w = 0; w < 8; ++w, ++ways) {
+        const bool word = (w & 1) != 0, standIn = (w & 2) != 0, front = (w & 4) != 0;
+        const bool on = inputrules::ZoomAlone(word, standIn, front);
+        held += on;
+        onlyAll = onlyAll && on == (word && standIn && front);
+    }
+    Report("19a", "weapon.txt zoom with nobody in the headset: the right mouse button held only with the word, the stand-in on and the game in front",
+           onlyAll && held == 1, "held in %d of %d ways", held, ways);
+    const std::string input = ReadSource("src\\input.cpp");
+    if (!input.empty() && input.find("void ZoomAlone() {") == std::string::npos) {
+        // (A tree from before ZoomAlone, such as the project's main read from the project's folder while this lane isn't merged: nothing to check there.)
+        std::printf("19b  SKIP  src\\input.cpp has no ZoomAlone (a tree from before it): its wiring not checked\n");
+        return;
+    }
+    const std::string sync = Squashed(BodyOf(input, "void Sync(XrSession session")), release = Squashed(BodyOf(input, "void ReleaseAll(")),
+                      hand = Squashed(BodyOf(input, "void HandAloneButtons() {")), zoom = Squashed(BodyOf(input, "void ZoomAlone() {"));
+    const size_t knife = sync.find("KnifeAlone();");
+    const bool asked = knife != std::string::npos && sync.find("ZoomAlone();", knife) != std::string::npos;
+    const bool rule = zoom.find("if (!inputrules::ZoomAlone(g_holdZoom.load(std::memory_order_relaxed), g_standIn.load(std::memory_order_relaxed), GameHasFocus())) {") !=
+                      std::string::npos;
+    const bool letGo = release.find("!inputrules::ZoomAlone(g_holdZoom.load(std::memory_order_relaxed), g_standIn.load(std::memory_order_relaxed), GameHasFocus())) ZoomAloneUp();") !=
+                       std::string::npos;
+    const bool handed = hand.find("|| g_zoomAloneDown;") != std::string::npos && hand.find("g_zoomAloneDown = false;") != std::string::npos;
+    Report("19b", "input.cpp: ZoomAlone in Sync's not-focused branch after the tests' own, by the rule; ReleaseAll lets it go by the rule; HandAloneButtons hands "
+                  "it to the zoom's mapping",
+           !input.empty() && asked && rule && letGo && handed, "asked %d, by the rule %d, let go %d, handed %d%s", asked, rule, letGo, handed,
+           input.empty() ? " (src\\input.cpp not read: run from the project's folder)" : "");
+}
+
+// ---- 20: a tube shotgun's pull with nothing to fire (TubeDrySaid) and a film's pull a fresh pull (FilmPullBegins): the session of 2026-12-02 ----
+void RowTubeDryFilmFresh() {
+    // 20a: the pump's pull that fired, still held, held off without a word; a fresh pull said; the M1014's said whatever the pull (as before).
+    int said = 0;
+    bool rule = true;
+    for (int w = 0; w < 4; ++w) {
+        const bool sent = (w & 1) != 0, pump = (w & 2) != 0;
+        const bool s = inputrules::TubeDrySaid(sent, pump);
+        said += s;
+        rule = rule && s == !(sent && pump);
+    }
+    Report("20a", "FireButton's TubeDry branch: the pump's pull that fired held off without a word (the session's 11:28:04.902: refused aloud in the shot's "
+                  "own millisecond), a fresh pull said, the M1014's said whatever the pull",
+           rule && said == 3 && !inputrules::TubeDrySaid(true, true) && inputrules::TubeDrySaid(true, false), "said in %d of 4 ways", said);
+    // 20b: which frame a film's pull begins, from FilmPullStep's pull last said (its number twice, plus 1 while held; -1 none): the first held frame of
+    // each pull, never a held frame after it, a let-go frame or none; a film begun again after one dropped (said back to -1) begins afresh.
+    const int saidSeq[] = {-1, 1, 1, 1, 2, 2, 3, 3, 4, -1, -1, 1, 1, -1, 3};
+    const bool begins[] = {false, true, false, false, false, false, true, false, false, false, false, true, false, false, true};
+    int right = 0, began = 0;
+    for (size_t i = 1; i < std::size(saidSeq); ++i) {
+        const bool b = inputrules::FilmPullBegins(saidSeq[i - 1], saidSeq[i]);
+        right += b == begins[i];
+        began += b;
+    }
+    Report("20b", "a film's pull begins on its first frame held: once a pull, never held on, let go or none; again after a film dropped", right == 14 && began == 4,
+           "%d of 14 frames right, %d pulls begun", right, began);
+    // 20c: input.cpp: FilmPullStep says the frame a pull begins and gives a begun film dropped mid-pull one frame let go; Sync lets FireButton's latches
+    // go (FilmPullFresh) as a pull begins, only while the film's pulls are the fire button's (FireAlone's, with nobody in the headset; FilmPullFocused's,
+    // focused), before FireButton runs. (The second of the session's film pulls, at 11:28:08.568, pressed nothing and said nothing: the first's drop at
+    // .918 had left the latches set.)
+    const std::string input = ReadSource("src\\input.cpp");
+    if (!input.empty() && input.find("void FilmPullFresh() {") == std::string::npos) {
+        // (A tree from before it, such as the project's main read from the project's folder while this lane isn't merged: nothing to check there.)
+        std::printf("20c  SKIP  src\\input.cpp has no FilmPullFresh (a tree from before it): its wiring not checked\n");
+        return;
+    }
+    const std::string step = Squashed(BodyOf(input, "bool FilmPullStep() {")), sync = Squashed(BodyOf(input, "void Sync(XrSession session")),
+                      fresh = Squashed(BodyOf(input, "void FilmPullFresh() {"));
+    const size_t dropped = step.find("if (begun) {");
+    const bool says = step.find("const bool begins = inputrules::FilmPullBegins(g_filmPullSaid.load(std::memory_order_relaxed), said);") != std::string::npos &&
+                      step.find("return begins;") != std::string::npos;
+    const bool letGo = dropped != std::string::npos && step.find("input::SetFilmTrigger(hand, 0.0f);", dropped) != std::string::npos &&
+                       step.find("input::SetFilmTrigger(hand, 0.0f);", dropped) < step.find("dropped during its pulls", dropped);
+    const size_t asked = sync.find("const bool filmPullBegins = FilmPullStep();"), alone = sync.find("if (fireAlone && filmPullBegins) FilmPullFresh();"),
+                 aloneFire = sync.find("if (fireAlone) FireAlone(filmPull);"), focused = sync.find("if (filmFire && filmPullBegins) FilmPullFresh();"),
+                 loop = sync.find("for (Mapping& m : g_buttons) {");
+    const bool wired = asked != std::string::npos && alone != std::string::npos && aloneFire != std::string::npos && asked < alone && alone < aloneFire &&
+                       focused != std::string::npos && loop != std::string::npos && focused < loop && sync.find("const bool filmFire = !filmFireOff;") < focused;
+    const bool latches = fresh.find("g_fireHeldOff = false, g_pullSent = false") != std::string::npos;
+    Report("20c", "input.cpp: FilmPullStep says the frame a pull begins and gives a film dropped mid-pull one frame let go; Sync lets FireButton's latches go "
+                  "as a pull begins, only while the film's pulls are the fire button's, before it runs",
+           !input.empty() && says && letGo && wired && latches, "says %d, let go at a drop %d, wired %d, latches %d%s", says, letGo, wired, latches,
+           input.empty() ? " (src\\input.cpp not read: run from the project's folder)" : "");
+}
+
+// ---- 21: A never jumps (the owner, 2026-12-03 evening: "The jump button's only the joystick") ----
+void RowANeverJumps() {
+    // 21a: the jump mapping's down: the right stick's click's timed press, on foot; nothing else, and no A to read (its type).
+    static_assert(std::is_same<decltype(&ejectkey::JumpMappingDown), bool (*)(bool, bool)>::value, "the jump mapping's down has no A to read");
+    Report("21a", "the jump mapping's down: the right stick's click's press on foot, never in a seat, never without it",
+           ejectkey::JumpMappingDown(true, false) && !ejectkey::JumpMappingDown(true, true) && !ejectkey::JumpMappingDown(false, false) &&
+               !ejectkey::JumpMappingDown(false, true),
+           "%d %d %d %d", ejectkey::JumpMappingDown(true, false), ejectkey::JumpMappingDown(true, true), ejectkey::JumpMappingDown(false, false),
+           ejectkey::JumpMappingDown(false, true));
+    // 21b: input.cpp's Sync, word for word: A read through the jump action goes to AAsX alone (which gives nothing back), the mapping's down then
+    // false; set again only by JumpMappingDown from the stick's press, after every rule of play and before the stance's belief reads it (the grips'
+    // quick-time Space after, QteButton). The actions' names kept for players' saved bindings; their names on SteamVR's screen say what they do.
+    const std::string input = ReadSource("src\\input.cpp"), eject = ReadSource("src\\ejectkey.h"), profiles = ReadSource("src\\xrprofiles.h");
+    if (!input.empty() && input.find("JumpMappingDown") == std::string::npos) {
+        // (A tree from before it, such as the project's main read from the project's folder while this lane isn't merged: nothing to check there.)
+        std::printf("21b  SKIP  src\\input.cpp has no JumpMappingDown (a tree from before it): its wiring not checked\n");
+        return;
+    }
+    const std::string sync = Squashed(BodyOf(input, "void Sync(XrSession session"));
+    const size_t aRead = sync.find("if (m.action == &g_jump) { AAsX(down, seated);"),
+                 set = sync.find("if (m.action == &g_jump) down = ejectkey::JumpMappingDown(GetTickCount64() < g_stickJumpUntil, seated);"),
+                 belief = sync.find("if (m.action == &g_jump) g_jumpDownNow = down;"), qte = sync.find("const bool qteDown = QteButton(m, qteMerged);");
+    const size_t cleared = aRead == std::string::npos ? std::string::npos : sync.find("down = false;", aRead);
+    const bool order = aRead != std::string::npos && cleared != std::string::npos && cleared < sync.find('}', aRead) && set != std::string::npos &&
+                       belief != std::string::npos && qte != std::string::npos && aRead < set && set < belief && belief < qte;
+    const bool once = Occurrences(sync, "AAsX(") == 1 && Occurrences(sync, "JumpMappingDown(") == 1 && Occurrences(sync, "< g_stickJumpUntil") == 1;
+    const bool noBack = input.find("void AAsX(bool a, bool seated) {") != std::string::npos && Occurrences(input, "AJumps") == 0 &&
+                        Occurrences(eject, "AJumps") == 0;
+    const bool names = input.find("MakeAction(XR_ACTION_TYPE_BOOLEAN_INPUT, \"jump\", \"Right A: magazine (gun in the right hand)\", g_jump)") !=
+                           std::string::npos &&
+                       input.find("MakeAction(XR_ACTION_TYPE_BOOLEAN_INPUT, \"recenter\", \"Jump (right stick's click; hold: recenter)\",") !=
+                           std::string::npos &&
+                       Occurrences(input, "\"Jump\", g_jump") == 0;
+    const bool words = !profiles.empty() && profiles.find("trackpad's click a jump") == std::string::npos &&
+                       profiles.find("kJump,        // A\n") == std::string::npos;
+    Report("21b", "input.cpp: A goes to AAsX alone, the jump mapping's down set by JumpMappingDown from the stick's press before the stance and the "
+                  "quick-time presses; no AJumps; the actions' names kept, their screen names what they do; no profile calls A a jump",
+           !input.empty() && order && once && noBack && names && words, "in order %d, once %d, nothing given back %d, names %d, the profiles' words %d%s",
+           order, once, noBack, names, words, input.empty() ? " (src\\input.cpp not read: run from the project's folder)" : "");
+}
+
+
+// ---- 22: together mode's right B (inputrules.h StepB, input.cpp's NoteViewButton; issue #40) ----
 struct BRun {
     int views = 0, grenades = 0;
 };
@@ -2712,13 +2856,13 @@ BRun BHold(unsigned long long ms, bool together = true, bool flat = false) {
 }
 void RowGrenade() {
     const BRun tap = BHold(140), justUnder = BHold(686), hold = BHold(700), longHold = BHold(3000);
-    Report("19", "a tap of B throws a grenade, at its let-go", tap.grenades == 1 && tap.views == 0, "140 ms: %d grenade, %d view switch", tap.grenades, tap.views);
-    Report("19", "held 0.7 s: the view switch once, no grenade", hold.views == 1 && hold.grenades == 0 && longHold.views == 1 && longHold.grenades == 0,
+    Report("22", "a tap of B throws a grenade, at its let-go", tap.grenades == 1 && tap.views == 0, "140 ms: %d grenade, %d view switch", tap.grenades, tap.views);
+    Report("22", "held 0.7 s: the view switch once, no grenade", hold.views == 1 && hold.grenades == 0 && longHold.views == 1 && longHold.grenades == 0,
            "0.7 s: %d view, %d grenade; 3 s: %d view, %d grenade", hold.views, hold.grenades, longHold.views, longHold.grenades);
-    Report("19", "a frame under 0.7 s: still a grenade", justUnder.grenades == 1 && justUnder.views == 0, "0.686 s: %d grenade, %d view", justUnder.grenades,
+    Report("22", "a frame under 0.7 s: still a grenade", justUnder.grenades == 1 && justUnder.views == 0, "0.686 s: %d grenade, %d view", justUnder.grenades,
            justUnder.views);
     const BRun flat = BHold(140, true, true), campaign = BHold(140, false), campaignHold = BHold(3000, false);
-    Report("19", "never on the flat screen or in the campaign", flat.grenades == 0 && campaign.grenades == 0 && campaign.views == 0 && campaignHold.views == 0,
+    Report("22", "never on the flat screen or in the campaign", flat.grenades == 0 && campaign.grenades == 0 && campaign.views == 0 && campaignHold.views == 0,
            "flat screen %d, campaign tap %d grenade %d view, campaign hold %d view", flat.grenades, campaign.grenades, campaign.views, campaignHold.views);
     // Nothing from B up, frame after frame; a press's first frame alone not a throw.
     inputrules::BState s;
@@ -2728,12 +2872,12 @@ void RowGrenade() {
         quiet += o.view + o.grenade;
     }
     const inputrules::BOut first = inputrules::StepB(s, true, 3000, true, false);
-    Report("19", "B up: nothing; its press: nothing yet", quiet == 0 && !first.view && !first.grenade, "%d outputs over 2 s up", quiet);
+    Report("22", "B up: nothing; its press: nothing yet", quiet == 0 && !first.view && !first.grenade, "%d outputs over 2 s up", quiet);
     // The clock going back mid-hold: the hold counted afresh (no view switch from a wrapped difference), its let-go a tap.
     inputrules::BState c;
     inputrules::StepB(c, true, 9000, true, false);
     const inputrules::BOut back = inputrules::StepB(c, true, 8000, true, false), backUp = inputrules::StepB(c, false, 8100, true, false);
-    Report("19", "the clock gone back mid-hold: counted afresh", !back.view && backUp.grenade, "view %d, grenade at the let-go %d", back.view, backUp.grenade);
+    Report("22", "the clock gone back mid-hold: counted afresh", !back.view && backUp.grenade, "view %d, grenade at the let-go %d", back.view, backUp.grenade);
 
     const std::string input = ReadSource("src/input.cpp");
     const bool rule = input.find("inputrules::StepB(g_bState, down, GetTickCount64(), togetherpolicy::Current() == togetherpolicy::Mode::kTogether,") != std::string::npos &&
@@ -2744,14 +2888,14 @@ void RowGrenade() {
                       input.find("        if (g_grenadeUntil && nowTap >= g_grenadeUntil) {\n            g_grenadeUntil = 0;\n            SendKey(kScanG, false);") != std::string::npos;
     const bool released = input.find("    if (g_grenadeUntil) {  // (B's grenade tap: let go with everything else; a tap asked meanwhile dropped)\n        SendKey(kScanG, false);") != std::string::npos;
     const bool mapped = input.find("    case kScanG: return keybind::kGrenade;") != std::string::npos;
-    Report("19b", "input.cpp: B's rule, G down and let go, by ReleaseAll too", !input.empty() && rule && sent && released && mapped,
+    Report("22b", "input.cpp: B's rule, G down and let go, by ReleaseAll too", !input.empty() && rule && sent && released && mapped,
            "read %d, rule %d, sent %d, ReleaseAll %d, G the grenade's binding %d", !input.empty(), rule, sent, released, mapped);
     const keybind::KeyInfo& g = keybind::kKeys[keybind::kGrenade];
-    Report("19b", "keybind.h: the grenade is ConceptThrowGrenade, G by default", std::strcmp(g.name, "ConceptThrowGrenade") == 0 && g.dik == 0x22 &&
+    Report("22b", "keybind.h: the grenade is ConceptThrowGrenade, G by default", std::strcmp(g.name, "ConceptThrowGrenade") == 0 && g.dik == 0x22 &&
            keybind::ConceptOf(keybind::kGrenade) >= 0, "%s, DIK %02X, concept %d", g.name, g.dik, keybind::ConceptOf(keybind::kGrenade));
 }
 
-// ---- 20: together mode's left X opens the game's menu (StepMenuX), the off hand's trigger the light (StepLight); the owner, 2026-12-06 ----
+// ---- 23: together mode's left X opens the game's menu (StepMenuX), the off hand's trigger the light (StepLight); the owner, 2026-12-06 ----
 void RowMenuLight() {
     // X pressed in the headset's view: Escape and the flat screen; pressed again there: Escape and back; held over frames: one press.
     inputrules::MenuXState m;
@@ -2760,7 +2904,7 @@ void RowMenuLight() {
     inputrules::StepMenuX(m, false, true, true);
     const inputrules::MenuXOut close = inputrules::StepMenuX(m, true, true, true);
     inputrules::StepMenuX(m, false, true, false);
-    Report("20", "left X: Escape and the flat screen, again: Escape and back, once a press",
+    Report("23", "left X: Escape and the flat screen, again: Escape and back, once a press",
            open.escape && open.view && !held.escape && !held.view && close.escape && close.view, "open %d/%d, held %d/%d, close %d/%d", open.escape,
            open.view, held.escape, held.view, close.escape, close.view);
     // The deploy screen's flat screen (not X's): Escape alone. Back in the headset's view by B after X's switch: the next press opens again.
@@ -2771,11 +2915,11 @@ void RowMenuLight() {
     inputrules::StepMenuX(b, false, true, true);
     inputrules::StepMenuX(b, false, true, false);  // (B held: the headset's view again)
     const inputrules::MenuXOut again = inputrules::StepMenuX(b, true, true, false);
-    Report("20", "a flat screen not X's: Escape alone; after B's switch back X opens again", deploy.escape && !deploy.view && again.escape && again.view,
+    Report("23", "a flat screen not X's: Escape alone; after B's switch back X opens again", deploy.escape && !deploy.view && again.escape && again.view,
            "deploy %d/%d, again %d/%d", deploy.escape, deploy.view, again.escape, again.view);
     inputrules::MenuXState off;
     const inputrules::MenuXOut campaign = inputrules::StepMenuX(off, true, false, false);
-    Report("20", "off (the campaign, x_menu=0): nothing", !campaign.escape && !campaign.view, "%d/%d", campaign.escape, campaign.view);
+    Report("23", "off (the campaign, x_menu=0): nothing", !campaign.escape && !campaign.view, "%d/%d", campaign.escape, campaign.view);
     // B with the menu on X and a gun in a hand: its tap the magazine release, never a grenade; held, the view still; on the flat screen nothing.
     const auto bTap = [](unsigned long long ms, bool magazine, bool flat) {
         inputrules::BState s;
@@ -2791,7 +2935,7 @@ void RowMenuLight() {
         return sum;
     };
     const inputrules::BOut mag = bTap(140, true, false), noGun = bTap(140, false, false), magHold = bTap(800, true, false), magFlat = bTap(140, true, true);
-    Report("20d", "B: with a gun the tap is the magazine release, without one a grenade; held the view; flat nothing",
+    Report("23d", "B: with a gun the tap is the magazine release, without one a grenade; held the view; flat nothing",
            mag.magazine && !mag.grenade && !noGun.magazine && noGun.grenade && magHold.view && !magHold.magazine && !magFlat.magazine && !magFlat.grenade,
            "gun %d/%d, none %d/%d, held view %d mag %d, flat %d/%d", mag.magazine, mag.grenade, noGun.magazine, noGun.grenade, magHold.view, magHold.magazine,
            magFlat.magazine, magFlat.grenade);
@@ -2807,10 +2951,10 @@ void RowMenuLight() {
         return taps;
     };
     const int tap = pull(140, true, true), longPull = pull(inputrules::kLightTapMaxMs + kStepMs, true, true), atEdge = pull(inputrules::kLightTapMaxMs - kStepMs, true, true);
-    Report("20b", "the off hand's short pull switches the light once, at its let-go; held past 0.5 s nothing", tap == 1 && atEdge == 1 && longPull == 0,
+    Report("23b", "the off hand's short pull switches the light once, at its let-go; held past 0.5 s nothing", tap == 1 && atEdge == 1 && longPull == 0,
            "140 ms %d, just under %d, just over %d", tap, atEdge, longPull);
     const int grabbed = pull(140, true, false), before = pull(140, false, true), off2 = pull(140, true, true, false), light = pull(140, true, true, true, 0.5f);
-    Report("20b", "nothing for a pull that grabs something, begun before both hands, off, or under 0.6", grabbed == 0 && before == 0 && off2 == 0 && light == 0,
+    Report("23b", "nothing for a pull that grabs something, begun before both hands, off, or under 0.6", grabbed == 0 && before == 0 && off2 == 0 && light == 0,
            "grabbed %d, begun before %d, off %d, half pull %d", grabbed, before, off2, light);
     // Nothing on the press itself, frame after frame up; the clock gone back mid-pull: nothing.
     inputrules::LightState q;
@@ -2822,14 +2966,14 @@ void RowMenuLight() {
     inputrules::StepLight(c, 1.0f, true, 9000, true);
     inputrules::StepLight(c, 1.0f, true, 8000, true);
     const bool back = inputrules::StepLight(c, 0.0f, true, 8050, true);
-    Report("20b", "up: nothing; the press: nothing yet; the clock gone back: nothing", quiet == 0 && !press && !back, "%d over 2 s up, press %d, back %d", quiet,
+    Report("23b", "up: nothing; the press: nothing yet; the clock gone back: nothing", quiet == 0 && !press && !back, "%d over 2 s up, press %d, back %d", quiet,
            press, back);
 
     const std::string input = ReadSource("src/input.cpp");
     const bool xWired = input.find("inputrules::StepMenuX(g_menuX, x, menuX, config::Get().mode == config::Mode::Theater)") != std::string::npos &&
                         input.find("XButton(menuX ? false : x, now);") != std::string::npos;
     const bool lightWired = input.find("inputrules::StepLight(g_light, offPull, twoHandsFree, nowLight, lightOn)") != std::string::npos;
-    Report("20c", "input.cpp: X's and the light's rules wired, X's campaign rules not run with the menu on", !input.empty() && xWired && lightWired,
+    Report("23c", "input.cpp: X's and the light's rules wired, X's campaign rules not run with the menu on", !input.empty() && xWired && lightWired,
            "read %d, X %d, light %d", !input.empty(), xWired, lightWired);
 }
 
@@ -2857,6 +3001,9 @@ int main() {
     RowXHold();
     RowXDrop();
     RowFilmWiring();
+    RowZoomAlone();
+    RowTubeDryFilmFresh();
+    RowANeverJumps();
     RowGrenade();
     RowMenuLight();
     std::printf("%d of %d checks failed\n", g_failed, g_counted);

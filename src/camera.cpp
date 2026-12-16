@@ -20,8 +20,10 @@
 #include <mutex>
 #include <vector>
 
+#include "gamebuild.h"
 #include "headtest.h"
 #include "log.h"
+#include "mountseat.h"
 #include "views.h"
 #include "togetherpolicy.h"
 #include "viewturn.h"
@@ -53,6 +55,9 @@ std::atomic<uintptr_t> g_weaponAddress{0};
 // look angles store theirs), before the mod turns it, and when (GetTickCount64).
 std::atomic<float> g_weaponYaw{0.0f}, g_weaponPitch{0.0f};  // pitch: -asin of the back row's y, as stored
 std::atomic<ULONGLONG> g_weaponYawAt{0};
+std::atomic<float> g_weaponUp[3] = {};  // its second row (its up: its roll), stored with the angles in the same build (GameWeaponFrame)
+// One more at each build of the weapon camera, before its angles are stored and after (odd between): GameWeaponBuild reads a build whole.
+std::atomic<uint32_t> g_weaponBuilds{0};
 std::atomic<bool> g_gunFlip{false};
 // weapon.txt "wcam x y z" (SetWeaponTest): the camera the gun is placed from moved along its own
 // axes, to see what follows it: the gun, its muzzle flash, the casings, the eye.
@@ -73,11 +78,21 @@ int g_writersLogged = 0;
 // rebuilt every frame. Its FOV comes from the game camera's view at bf3.exe+1F8B480 (same
 // layout), itself rewritten every frame: a write test found that changing bf3.exe+1F8B4F8 changes
 // the render view's FOV. The campaign renders 55 degrees whatever the menu says.
-constexpr uintptr_t kFovSource = 0x1F8B4F8;    // bf3.exe offset
+constexpr gamebuild::Rva kFovSource = 0x1F8B4F8;  // bf3.exe offset (the build the mod was made for's: gamebuild.h gives the running one's)
 constexpr uintptr_t kFovFromTransform = 0x48;  // a view's FOV pair, relative to its transform
 constexpr uintptr_t kProjectionFromTransform = 0x2C0;
 std::atomic<float> g_renderFov{0.0f};          // radians, 0 = the game's own
-uintptr_t g_fovSource = 0;                     // absolute, set by StartWatch
+// Where the game keeps its FOV (absolute): the running build's place once gamebuild.h knows the build, 0 till then (and in a bf3.exe it has no
+// table for).
+uintptr_t FovSource() {
+    static std::atomic<uintptr_t> s_at{0};
+    uintptr_t at = s_at.load(std::memory_order_relaxed);
+    if (!at && gamebuild::Known()) {
+        at = reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr)) + kFovSource;
+        s_at.store(at, std::memory_order_relaxed);
+    }
+    return at;
+}
 // A breakpoint on the source never fired (its writer may be a thread hidden from debug
 // registers), and the source code is wrapped on disk. The render and cull views, though, are
 // filled by one block copy each frame, transform first, FOV after. With the wider view on, their
@@ -740,9 +755,13 @@ LONG CALLBACK OnException(EXCEPTION_POINTERS* info) {
             ViewTurnLocal(m, view.turn, local);
         if (watched == g_weaponAddress.load(std::memory_order_relaxed)) {
             // As the game wrote it, built from the real look angles (aim.cpp tells them by it).
+            g_weaponBuilds.fetch_add(1, std::memory_order_acq_rel);
             g_weaponYaw.store(std::atan2(m[8], -m[10]), std::memory_order_relaxed);
             g_weaponPitch.store(-std::asin(std::clamp(m[9], -1.0f, 1.0f)), std::memory_order_relaxed);
+            for (int k = 0; k < 3; ++k)
+                g_weaponUp[k].store(m[4 + k], std::memory_order_relaxed);
             g_weaponYawAt.store(GetTickCount64(), std::memory_order_relaxed);
+            g_weaponBuilds.fetch_add(1, std::memory_order_release);
             // BF3 places the gun from the weapon camera relative to the picture's camera, so
             // turning the weapon camera the opposite way keeps the gun with the hand. Which way
             // is "opposite" is confirmed in game (F1 flips it).
@@ -970,7 +989,7 @@ void LogWatch() {
     constexpr float kDeg = 57.29578f;
     auto fromScale = [](float scale) { return scale > 0.0f ? 2.0f * std::atan(1.0f / scale) * kDeg : 0.0f; };
     float source = 0.0f, view[2] = {}, cull[2] = {}, scale = 0.0f, firstPerson[2] = {}, firstScale = 0.0f;
-    camera::SafeRead(g_fovSource, &source, sizeof(source));
+    camera::SafeRead(FovSource(), &source, sizeof(source));
     if (uintptr_t render = g_slots[0].load()) {
         camera::SafeRead(render + kFovFromTransform, view, sizeof(view));
         camera::SafeRead(render + kProjectionFromTransform, &scale, sizeof(scale));
@@ -1014,9 +1033,12 @@ bool SafeRead(uintptr_t address, void* out, size_t size) {
 }
 
 bool Resolve(const config::CameraPointer& pointer, uintptr_t& address) {
-    if (!pointer.base)
+    // The ini's base, an offset from bf3.exe as the build the mod was made for has it (the shipped bf3vr.ini's) or as the finder saved it in this
+    // one: the running build's (gamebuild.h; 0 in a build the mod has no table for, so nothing is read).
+    const uintptr_t base = pointer.base ? gamebuild::IniBase(static_cast<uint32_t>(pointer.base)) : 0;
+    if (!base)
         return false;
-    address = gamebase::Base() + pointer.base;
+    address = gamebase::Base() + base;
     for (uintptr_t offset : pointer.offsets) {
         uintptr_t next = 0;
         if (!SafeRead(address, &next, sizeof(next)) || !next)
@@ -1099,7 +1121,6 @@ void SetResearchWatch(uintptr_t address) {
 }
 
 void StartWatch() {
-    g_fovSource = gamebase::Base() + kFovSource;
     AddVectoredExceptionHandler(1, OnException);
     if (HANDLE t = CreateThread(nullptr, 0, WatchThread, nullptr, 0, nullptr))
         CloseHandle(t);
@@ -1390,6 +1411,13 @@ void BeginViews() {
     }
     g_buildKinds[0] = g_buildKinds[1] = g_buildKinds[2] = 0;
     g_frameView = g_view[g_viewIndex.load(std::memory_order_acquire)];
+    // A mounted gun's eye (ViewTurn::seat) only while the seat is still the gun's (mountseat::State, kept each frame by mountseat::Frame, the headset on
+    // or not): with the headset idle and no stand-in nothing publishes a turn (xr_runtime.cpp's BuildStereo doesn't run), and a seat left meanwhile
+    // (Uprising's rocket moving the player out) had kept every camera, the window's and OBS's picture and the game's culling at the old gunner's place
+    // till the headset asked for frames again (the review of lane-mount50-1202, its fifth finding). On the gun, a turn not published lately is still
+    // the gunner's eye, as it should be.
+    if (g_frameView.turn.seat && mountseat::State() != mountgun::State::kGun)
+        g_frameView.turn.seat = false;
     g_frameLatched = true;
     g_frameFirst = true;
     g_refCameraYaw = g_lastCameraYaw;
@@ -1402,6 +1430,17 @@ void BeginViews() {
     g_bodyNoted = false;  // the build's main camera goes to the body lock (NoteBodyTurn)
     g_frameBodyHave = false;
     g_buildPoseNoted = false;
+}
+
+bool FrameSeatEye(float* eye) {
+    if (!g_frameLatched || !g_frameView.active || !g_frameView.turn.seat)
+        return false;
+    for (int i = 0; i < 3; ++i)
+        if (!std::isfinite(g_frameView.turn.seatEye[i]))
+            return false;
+    for (int i = 0; i < 3; ++i)
+        eye[i] = g_frameView.turn.seatEye[i];
+    return true;
 }
 
 void NoteDrawnView(const float* rows, const double* eye, uint32_t uploads) {
@@ -1816,11 +1855,49 @@ void LogTurns(int seconds) {
 }
 
 bool GameWeaponAngles(float& yaw, float& pitch) {
-    if (GetTickCount64() - g_weaponYawAt.load(std::memory_order_relaxed) > 200)
+    return GameWeaponAnglesWithin(yaw, pitch, 200);
+}
+
+bool GameWeaponAnglesWithin(float& yaw, float& pitch, unsigned freshMs) {
+    if (GetTickCount64() - g_weaponYawAt.load(std::memory_order_relaxed) > freshMs)
         return false;
     yaw = g_weaponYaw.load(std::memory_order_relaxed);
     pitch = g_weaponPitch.load(std::memory_order_relaxed);
     return std::isfinite(yaw) && std::isfinite(pitch);
+}
+
+bool GameWeaponBuild(uint32_t& number, float& yaw, float& pitch) {
+    for (int tries = 0; tries < 4; ++tries) {
+        const uint32_t before = g_weaponBuilds.load(std::memory_order_acquire);
+        if (before & 1)
+            continue;
+        yaw = g_weaponYaw.load(std::memory_order_relaxed);
+        pitch = g_weaponPitch.load(std::memory_order_relaxed);
+        std::atomic_thread_fence(std::memory_order_acquire);
+        if (g_weaponBuilds.load(std::memory_order_relaxed) != before)
+            continue;
+        number = before / 2;
+        return before != 0 && GetTickCount64() - g_weaponYawAt.load(std::memory_order_relaxed) <= 200 && std::isfinite(yaw) && std::isfinite(pitch);
+    }
+    return false;
+}
+
+bool GameWeaponFrame(float& yaw, float& pitch, float* up) {
+    for (int tries = 0; tries < 4; ++tries) {
+        const uint32_t before = g_weaponBuilds.load(std::memory_order_acquire);
+        if (before & 1)
+            continue;
+        yaw = g_weaponYaw.load(std::memory_order_relaxed);
+        pitch = g_weaponPitch.load(std::memory_order_relaxed);
+        for (int k = 0; k < 3; ++k)
+            up[k] = g_weaponUp[k].load(std::memory_order_relaxed);
+        std::atomic_thread_fence(std::memory_order_acquire);
+        if (g_weaponBuilds.load(std::memory_order_relaxed) != before)
+            continue;
+        return before != 0 && GetTickCount64() - g_weaponYawAt.load(std::memory_order_relaxed) <= 200 && std::isfinite(yaw) && std::isfinite(pitch) &&
+               std::isfinite(up[0]) && std::isfinite(up[1]) && std::isfinite(up[2]);
+    }
+    return false;
 }
 
 uint32_t TakeCameraBuilds() {
@@ -1843,12 +1920,14 @@ bool ProjectionDepth(float& nearPlane, float& depthScale) {
 
 float SourceFov() {
     float fov = 0.0f;
-    return g_fovSource && SafeRead(g_fovSource, &fov, sizeof(fov)) && LooksLikeFov(fov) ? fov : 0.0f;
+    const uintptr_t at = FovSource();
+    return at && SafeRead(at, &fov, sizeof(fov)) && LooksLikeFov(fov) ? fov : 0.0f;
 }
 
 float SourceFovRaw() {
     float fov = 0.0f;
-    return g_fovSource && SafeRead(g_fovSource, &fov, sizeof(fov)) ? fov : 0.0f;
+    const uintptr_t at = FovSource();
+    return at && SafeRead(at, &fov, sizeof(fov)) ? fov : 0.0f;
 }
 
 float RenderedFov() {

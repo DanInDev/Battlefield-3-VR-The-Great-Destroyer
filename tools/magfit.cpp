@@ -3,20 +3,30 @@
 // So: the magazine's own mesh as a distance field. The thumb keeps the formation they liked (the M416's, pouch.cpp and hands.cpp's kOnMag). The hand goes to the middle of the part of the magazine below the
 // well, turned to lie along it where it curves, its palm brought up until it meets the magazine; then each finger closes joint by joint until each of its parts is on the surface, as a hand closing does.
 //   magfit <build folder> <out.bmp> <colour indices> <frame bone> <magazine bone> <below the well, y> <name> <out.h>
+//   magfit ... <name> <out.h> base shape <build\guns\gun.bin> [add ...] [give <mm>] [span <m>] [corner back] [threads <n>] [plate] [weights <h> <l> <b>]
+//          [roots <mm>] [creases <mm>] [lower <mm>] [fist <mm>] [try <a> <g> <roll> <along> <across>]: the magazine held by its base in the fist instead (the
+//          owner's grip of 2026-12-09: "The magazine by its base" below; docs/research/mag-base-grip.md has each gun's line), its tables
+//          src/magposes/<gun>_base.h
 // Writes the tables for src/magposes.h: the magazine in the glove and each of the left glove's bones, and prints each part's gap to the surface in millimetres.
 // A magazine drawn apart on a palette of its own (the M249's box, 987@27099: its bone 0 is the box) takes its frame from the gun's own draw: the frame
 // bone as <bone>@<count>@<start> (3@24291@2808), the two dumps' palettes taken in the same frame; its mesh and its seat are then on that frame.
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <atomic>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "../src/gunshape.h"
+#include "../src/leftlike.h"
+#include "magbase.h"
 #include "meshdump.h"
+#include "refit.h"
 
 using namespace meshdump;
 
@@ -24,7 +34,12 @@ namespace {
 
 constexpr float kMiddle[3] = {0.537f, 1.098f, 0.207f};
 constexpr int8_t kDepth[handpose::kBones] = {0, 0, 3, 3, 0, 0, 0, 1, 0, 1, 3, 1, 0, 1, 0, 3, 2, 2, 1, 2, 2, 2, 3};
-constexpr float kWidth = 1.15f;      // the user's palm width (hands.cpp g_leftWidth)
+// The glove the hand is fitted on: the new hand, every glove's since the owner's word of 2026-12-09 ("Well this new hand has to be the default now"):
+// the glove's own width, its fingers whole (handpose's own unspecified slim). "oldhand" anywhere among the arguments: the old left glove the tables
+// before 2026-12-09 were fitted on, its palm 1.15 across (hands.cpp's g_leftWidth then) and its fingers at 0.88 (leftlike::kOldSlim, set as
+// handpose's unspecified slim), to make such a table again bit for bit. docs/research/left-hand-like-right.md sections 12 and 13.
+float g_width = 1.0f;
+bool g_oldHand = false;
 constexpr float kAllowed = 0.0015f;  // a glove's soft: this far into the magazine at most
 constexpr float kPi = 3.14159265f;
 constexpr float kDegree = kPi / 180.0f;
@@ -103,7 +118,7 @@ bool Close(const float* toGun, handpose::JointPose& pose, float& angle, float lo
     float last = low;
     for (float a = low; a <= high; a += 2.0f) {
         angle = a;
-        handpose::PoseJoints(pose, kWidth, bones);
+        handpose::PoseJoints(pose, g_width, bones);
         if (Gap(toGun, bones, part) < -kAllowed) {
             if (a <= low)
                 return false;
@@ -111,7 +126,7 @@ bool Close(const float* toGun, handpose::JointPose& pose, float& angle, float lo
             for (int i = 0; i < 5; ++i) {
                 const float m = (l + h) / 2;
                 angle = m;
-                handpose::PoseJoints(pose, kWidth, bones);
+                handpose::PoseJoints(pose, g_width, bones);
                 (Gap(toGun, bones, part) < -kAllowed ? h : l) = m;
             }
             angle = l;
@@ -141,7 +156,7 @@ bool LayFinger(const float* toGun, int k, handpose::JointPose& pose, float gaps[
             continue;
         if (!Close(toGun, p, p.finger[k][2], 2.0f, 90.0f, g_seg[f][3]))
             continue;
-        handpose::PoseJoints(p, kWidth, bones);
+        handpose::PoseJoints(p, g_width, bones);
         float g[3], sum = 0.0f;
         for (int d = 1; d <= 3; ++d) {
             g[d - 1] = Gap(toGun, bones, g_seg[f][d]) * 1000.0f;
@@ -176,7 +191,7 @@ struct Result {
 // The thumb's bones (2, 17, 18), as hands.cpp poses the formation they like.
 void ThumbBones(const handpose::Fingers& fingers, float press, float (*out)[12]) {
     float posed[handpose::kBones][12];
-    handpose::Pose(fingers, kWidth, posed);
+    handpose::Pose(fingers, g_width, posed);
     const float bend[5] = {press, 0.0f, 0.0f, 0.0f, 0.0f};
     handpose::BendFurther(posed, bend);
     for (const int b : {2, 17, 18})
@@ -214,7 +229,7 @@ bool Place(float y, float tiltDeg, float yawDeg, float slide, float* hold, float
     float m[12];
     float posed[handpose::kBones][12];
     handpose::JointPose open;
-    handpose::PoseJoints(open, kWidth, posed);
+    handpose::PoseJoints(open, g_width, posed);
     float low = 0.0f, high = 0.08f;
     for (int i = 0; i < 12; ++i) {
         const float mid = (low + high) / 2;
@@ -249,7 +264,7 @@ bool FitAt(float y, float tilt, float yaw, float slide, Result& r) {
                 float bones[handpose::kBones][12];
                 handpose::JointPose open = pose;
                 open.finger[k][0] = -20.0f, open.finger[k][1] = open.finger[k][2] = 2.0f;
-                handpose::PoseJoints(open, kWidth, bones);
+                handpose::PoseJoints(open, g_width, bones);
                 std::printf("finger %d won't lie on it: with it open, its parts %.1f %.1f %.1f mm off\n", k, Gap(toGun, bones, g_seg[k + 1][1]) * 1000.0f, Gap(toGun, bones, g_seg[k + 1][2]) * 1000.0f, Gap(toGun, bones, g_seg[k + 1][3]) * 1000.0f);
             }
             return false;
@@ -261,7 +276,7 @@ bool FitAt(float y, float tilt, float yaw, float slide, Result& r) {
     }
     // The thumb: the formation they like, its fine turn searched so its pad lies on the far side.
     float bones[handpose::kBones][12];
-    handpose::PoseJoints(pose, kWidth, bones);
+    handpose::PoseJoints(pose, g_width, bones);
     handpose::Fingers fingers;
     fingers.spread = 0.314f;
     fingers.thumb = kThumb;
@@ -339,7 +354,8 @@ void Draw(const Result& r, const char* path, float* mid) {
     std::printf("saved %s\n", path);
 }
 
-void WriteTables(const Result& r, const char* name, const char* path);
+// note: a second comment line under the first (the base grip's place and measures); none: the file as it always was.
+void WriteTables(const Result& r, const char* name, const char* path, const char* note = nullptr);
 
 // How far a joint of this posed finger is already bent (degrees, positive towards the palm), so it isn't opened past straight.
 void JointBends(const float (*bones)[12], int f, float* out) {
@@ -676,7 +692,7 @@ void Grip(const float* vanillaHold, const float (*vanillaFingers)[12], float wel
     WriteTables(r, name, out);
 }
 
-void WriteTables(const Result& r, const char* name, const char* path) {
+void WriteTables(const Result& r, const char* name, const char* path, const char* note) {
     FILE* f = nullptr;
     if (fopen_s(&f, path, "w") || !f) {
         std::printf("can't write %s\n", path);
@@ -684,6 +700,8 @@ void WriteTables(const Result& r, const char* name, const char* path) {
     }
     std::fprintf(f, "// Fitted by tools\\magfit.cpp: y %.3f, slide %.3f, tilt %.0f, yaw %.0f. Each part's gap to the magazine in mm: palm %.1f; thumb %.1f %.1f %.1f; index %.1f %.1f %.1f; middle %.1f %.1f %.1f; ring %.1f %.1f %.1f; little %.1f %.1f %.1f.\n", r.y, r.slide,
                  r.tilt, r.yaw, r.palmGap, r.gaps[0][0], r.gaps[0][1], r.gaps[0][2], r.gaps[1][0], r.gaps[1][1], r.gaps[1][2], r.gaps[2][0], r.gaps[2][1], r.gaps[2][2], r.gaps[3][0], r.gaps[3][1], r.gaps[3][2], r.gaps[4][0], r.gaps[4][1], r.gaps[4][2]);
+    if (note)
+        std::fprintf(f, "// %s\n", note);
     std::fprintf(f, "inline constexpr float k%sHold[12] = {", name);
     for (int k = 0; k < 12; ++k)
         std::fprintf(f, "%.5ff%s", r.hold[k], k == 11 ? "};\n" : ", ");
@@ -698,11 +716,1207 @@ void WriteTables(const Result& r, const char* name, const char* path) {
     std::printf("wrote %s\n", path);
 }
 
+// ---- The magazine standing on the palm by its floor plate (the owner, 2026-12-09; docs/research/mag-base-grip.md) ----
+// His words at 19:50, after the first grip of the day (the magazine through the fist along the knuckles, the palm on its front, its plate at the little
+// finger: "holding it from the side ... I never wanted that ... and he's holding it in reverse too"): "the bottom of the magazine is on his palm ...
+// They're resting on the palm of his hand ... he's using the palm of his hand as like a stabilizer": the magazine standing on the palm, the fingers
+// and the thumb closed round its lower part from its sides, the magazine out of the hand square to the palm. So: the floor plate's middle on the hand's middle (magbase::kHandMiddle), the palm under it facing up the magazine's
+// axis, the fingers and the thumb laid on the magazine's lower few centimetres; fitted on the seated magazine with the hand under it as it would push
+// it home, the forearm coming from behind the magazine (the player's side) and below, never from the muzzle's side, so the magazine in the hand is the
+// right way round wherever the hand is (handmag draws it glove * hold).
+// The hand turned about the plate by three angles: psi, the fingers' way about the magazine's axis (0: straight across to the gun's right, the forearm
+// from its left; 90: forward to the muzzle, the forearm from straight behind; the right hand is the left's mirror image, handmag::MirrorHold); tau, the
+// fingers lifted (the palm tipped to face up and back: the forearm from below); rho, a roll about the fingers' way. The plate's middle moved along and
+// across the palm from the hand's middle; the open hand brought up its palm's way till the palm meets the plate. On the best places: the thumb's six
+// angles searched, then each part laid on the magazine, none into the thumb or a finger laid before it where it can lie otherwise (LayClear; the
+// thumb's next best tried where the first is into a finger); finer about the best three; the best twelve's fingers joint by joint, the best of those
+// with no finger into another (magbase::FingersInto). No part of the hand further into the gun's own shape than give (mm), the magazine seated. What
+// tools/magbasetest.cpp holds every table to is magbase.h's (kPlateOffMost ... kIntoMost).
+
+// The search (degrees; mm).
+constexpr float kPsiFrom = 0.0f, kPsiTo = 70.0f, kPsiStep = 10.0f;
+constexpr float kTauFrom = -5.0f, kTauTo = 25.0f, kTauStep = 7.5f;
+constexpr float kRhoFrom = -15.0f, kRhoTo = 15.0f, kRhoStep = 7.5f;
+constexpr float kSlideMost = 12.0f, kSlideStep = 4.0f;
+// Wanted: the fingers' way (psi) between these, the four fingers up the magazine's right face and the thumb up its left (its sides, the magazine's two
+// broad faces), the forearm from behind and the left (the left hand); the magazine's axis no further off the palm's normal than
+// kAxisWanted (degrees), the plate's middle within kOffWanted of the hand's middle (mm). Past them a little dearer; past magbase.h's limits kLimitCost a
+// unit. (A first try wanted psi 30 to 65: the M4A1's best at 55 had the fingers round the plate's front corner, the index and the little finger 8 to 9
+// mm off the magazine, the middle finger straight up its front 66 mm; at 15 to 40 its best was 20, the forearm mostly from the gun's left, z -0.26.
+// The thumb on one broad face and the fingers on the other, the forearm from the player's side: on a magazine (its broad faces its
+// sides) the fingers up its right side, the thumb up its left, psi 0, has the forearm from the gun's left; 30 to 50 keeps the thumb and the fingers on
+// the sides' back and front halves with the forearm from behind.)
+constexpr float kPsiWanted[2] = {30.0f, 50.0f};
+// The forearm wanted from below too (the owner's: from behind and below, the hand under the magazine): its way's height on the gun's frame at most kForearmDown, past it
+// kForearmCost a unit. (At psi 15 to 40 the AKS-74u's best had it level, -0.06: the elbow out at the well's height.)
+constexpr float kForearmDown = -0.30f, kForearmCost = 12.0f;
+float kPsiCost = 0.3f;  // a degree of psi outside kPsiWanted ("psicost <cost>")
+constexpr float kAxisWanted = 12.0f, kOffWanted = 6.0f;
+// A degree of the axis past kAxisWanted (the whole grip's worth). 0.1 till the fingers were kept out of each other: then the M4A1's thumb, out of the
+// index's way up the magazine's side, had the hand turned 18 degrees off square for a little less air under the index (the owner's: 11).
+constexpr float kAxisCost = 1.0f;
+// Each part's height above the plate (mm), least and most wanted: the thumb's tip, each finger's last part; round the magazine's lower part.
+// ("lower <mm>" takes the four fingers' bands that far down: a magazine short below its well, the Mk11's 59 mm.)
+float kBand[5][2] = {{20.0f, 65.0f}, {15.0f, 65.0f}, {15.0f, 65.0f}, {12.0f, 62.0f}, {8.0f, 58.0f}};
+// The thumb's six angles (handpose::JointPose): least, the coarse step, most.
+constexpr float kThumbGrid[6][3] = {{-40.0f, 10.0f, 60.0f}, {0.0f, 10.0f, 80.0f}, {-30.0f, 15.0f, 60.0f}, {0.0f, 10.0f, 40.0f}, {15.0f, 7.5f, 30.0f}, {10.0f, 7.5f, 25.0f}};
+float kHeightCost = 1.0f;
+constexpr float kLimitCost = 5.0f;
+// No finger into another (the owner, 2026-12-09 night, on the M4A1's: "the orange finger is clipping through the red thumb": the index 12.6 mm into
+// the thumb, the right hand's 13.6; the M16A4's and the UMP-45's as deep, the AS Val's 2.3): how far beyond the glove as made, magbase::FingersInto,
+// both gloves as hands.cpp draws them. The search measures points every 4 mm over the skins and wants at most kIntoFit, past it kIntoCost a mm; the
+// pick of the last kFinals is the best measured every 1.5 mm at most magbase::kIntoMost (tools/magbasetest.cpp's b8). (Each finger was laid on its
+// own with the thumb wherever its own worth put it: nothing kept them out of each other.)
+constexpr float kIntoFit = 0.5f, kIntoCost = 20.0f;
+// The thumb's best few (ThumbScore's) tried with the fingers laid, where the first goes into one.
+constexpr int kThumbTries = 6;
+constexpr int kFinals = 12;
+
+struct BaseTry {
+    float psi = 0.0f, tau = 0.0f, rho = 0.0f, along = 0.0f, across = 0.0f;  // degrees; the plate's middle moved from the hand's middle, mm
+    float hold[12] = {}, toGun[12] = {};
+    float palm = 0.0f, place = -1e30f, score = -1e30f, gunLeast = 0.0f;
+    handpose::JointPose pose;
+    float angles[5][3] = {}, gaps[5][3] = {}, whole[5] = {}, height[5] = {};
+    float into = 0.0f;  // mm: the fingers into each other beyond the glove as made, the most of both hands (the search's points)
+    magbase::Stand stand;
+};
+
+struct BaseContext {
+    magbase::Plate plate;
+    float F[3] = {}, A[3] = {}, N[3] = {};  // the hand's axes in the bind space (magbase::HandAxes)
+    float give = 1.0f;                       // mm
+    handpose::JointPose seedPose;
+    float seed[handpose::kBones][12] = {};
+};
+BaseContext g_base;
+magbase::GloveSets g_sets;
+std::vector<int> g_hand;        // every vertex of the glove on the hand's own bones
+// The palm's skin between its vertices (its triangles are wide in the middle: 3 vertices within 15 mm of the hand's middle): points over each of its
+// triangles (the three corners on the palm, not the cuff), each a corner and two of its edges' shares, posed as the corners are.
+struct FacePoint {
+    int a, b, c;
+    float u, v;
+};
+std::vector<FacePoint> g_palmFaces;
+// The fingers' skins of the left glove (g_glove) and the right's (its own vertices, magbase::LoadRightGlove): points every 4 mm for the search, every
+// 1.5 mm for the end.
+std::vector<GloveVertex> g_right;
+std::vector<int> g_rightTris;
+magbase::FingerSkins g_skins[2], g_skinsFine[2];
+
+// How far the fingers go into each other beyond the glove as made (mm, the most of both hands), the hand posed by bones (a left glove's table):
+// with finger 0 to 4, only between it and those of with (the thumb's, 1; the index's, 2; ...; null: all of them); fine, every 1.5 mm and whole.
+std::atomic<long long> g_intoCalls{0}, g_intoMicros{0};
+float Into(const float (*bones)[12], int finger = -1, const bool* with = nullptr, bool fine = false, magbase::Into* out = nullptr) {
+    const auto start = std::chrono::steady_clock::now();
+    bool pairs[5][5] = {};
+    for (int g = 0; g < 5; ++g)
+        for (int f = 0; f < 5; ++f)
+            pairs[g][f] = f != g && (finger < 0 || ((g == finger && (!with || with[f])) || (f == finger && (!with || with[g]))));
+    float most = 0.0f;
+    std::vector<float> posed;
+    for (int side = 0; side < 2; ++side) {
+        magbase::PoseByTable(side ? g_right : g_glove, side == 1, bones, posed);
+        magbase::Into in;
+        magbase::FingersInto(fine ? g_skinsFine[side] : g_skins[side], posed, in, pairs, !fine);
+        most = std::max(most, in.Most());
+        if (out)
+            out[side] = in;
+    }
+    ++g_intoCalls;
+    g_intoMicros += std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - start).count();
+    return most;
+}
+std::atomic<int> g_intoTries{0};  // thumbs tried past the first, the first's into the fingers
+
+// The nearest the palm's skin comes to the magazine (m, negative in it), over its faces.
+float PalmGap(const float* toGun, const float (*bones)[12]) {
+    float least = 1.0f;
+    int lastA = -1, lastB = -1, lastC = -1;
+    float pa[3], pb[3], pc[3];
+    for (const FacePoint& f : g_palmFaces) {
+        if (f.a != lastA || f.b != lastB || f.c != lastC) {
+            float q[3];
+            PosePoint(bones, f.a, q);
+            Apply(toGun, q, pa);
+            PosePoint(bones, f.b, q);
+            Apply(toGun, q, pb);
+            PosePoint(bones, f.c, q);
+            Apply(toGun, q, pc);
+            lastA = f.a, lastB = f.b, lastC = f.c;
+        }
+        float p[3];
+        for (int k = 0; k < 3; ++k)
+            p[k] = pa[k] + f.u * (pb[k] - pa[k]) + f.v * (pc[k] - pa[k]);
+        least = std::min(least, g_mag.At(p));
+    }
+    return least;
+}
+std::atomic<int> g_baseWhy[4];  // left out: the palm, cuff or a seed finger in the gun; the thumb nowhere clear of it; a part in it; the limits
+
+float Outside(float v, float least, float most) {
+    return v < least ? least - v : v > most ? v - most : 0.0f;
+}
+
+// The deepest of these vertices into the gun's shape with the magazine seated (mm, negative inside; off its grid: clear).
+float GunLeast(const float* toGun, const float (*bones)[12], const std::vector<int>& set) {
+    float least = 50.0f;
+    for (int i : set) {
+        float q[3], p[3], d = 0.05f;
+        PosePoint(bones, i, q);
+        Apply(toGun, q, p);
+        if (gunshape::Distance(p, d))
+            least = std::min(least, d * 1000.0f);
+    }
+    return least;
+}
+
+// The hold's turn (the gun's frame to the bind space): the hand's frame on the gun F1 (along), A2 (across), N2 (the palm's way) onto the bind's F, A, N.
+// F0 = cos psi (-X) + sin psi Z, N0 = Y (the plate's: X the gun's x, Y the magazine's axis at its base, Z forward along the plate), A0 = F0 x N0; lifted
+// by tau about A0 (F1 = cos tau F0 + sin tau N0, N1 = cos tau N0 - sin tau F0), rolled by rho about F1 (N2 = cos rho N1 + sin rho A0, A2 = F1 x N2).
+void BaseTurn(float psi, float tau, float rho, float* R) {
+    const magbase::Plate& p = g_base.plate;
+    const float cp = std::cos(psi * kDegree), sp = std::sin(psi * kDegree), ct = std::cos(tau * kDegree), st = std::sin(tau * kDegree);
+    const float cr = std::cos(rho * kDegree), sr = std::sin(rho * kDegree);
+    float F0[3], N0[3], A0[3], F1[3], N1[3], N2[3], A2[3];
+    for (int k = 0; k < 3; ++k)
+        F0[k] = -cp * p.X[k] + sp * p.Z[k], N0[k] = p.Y[k];
+    Cross(F0, N0, A0);
+    for (int k = 0; k < 3; ++k) {
+        F1[k] = ct * F0[k] + st * N0[k];
+        N1[k] = ct * N0[k] - st * F0[k];
+    }
+    for (int k = 0; k < 3; ++k)
+        N2[k] = cr * N1[k] + sr * A0[k];
+    Cross(F1, N2, A2);
+    const float* F = g_base.F;
+    const float* A = g_base.A;
+    const float* N = g_base.N;
+    for (int i = 0; i < 3; ++i) {
+        for (int j = 0; j < 3; ++j)
+            R[i * 4 + j] = F[i] * F1[j] + A[i] * A2[j] + N[i] * N2[j];
+        R[i * 4 + 3] = 0.0f;
+    }
+}
+
+// The hand at this turn and place: the plate's middle on the hand's middle moved along and across the palm, the open seed hand's palm brought up its way
+// till it meets the magazine; its worth as a place (the turn and the move against what's wanted, the palm's air). False: the palm, the cuff or a seed
+// finger in the gun.
+bool BasePlace(BaseTry& t) {
+    float R[12];
+    BaseTurn(t.psi, t.tau, t.rho, R);
+    const float* C = g_base.plate.centre;
+    float rc[3], target[3];
+    for (int k = 0; k < 3; ++k) {
+        rc[k] = R[k * 4] * C[0] + R[k * 4 + 1] * C[1] + R[k * 4 + 2] * C[2];
+        target[k] = magbase::kHandMiddle[k] + t.along * 0.001f * g_base.F[k] + t.across * 0.001f * g_base.A[k];
+    }
+    auto at = [&](float s) {
+        std::memcpy(t.hold, R, sizeof(R));
+        for (int k = 0; k < 3; ++k)
+            t.hold[k * 4 + 3] = target[k] + s * g_base.N[k] - rc[k];
+        Invert(t.hold, t.toGun);
+    };
+    // (s: the plate's middle out from the hand's middle along the palm's normal; the least with the palm no further into the magazine than a glove gives.)
+    float low = -0.02f, high = 0.06f;
+    for (int i = 0; i < 14; ++i) {
+        const float mid = (low + high) / 2;
+        at(mid);
+        (PalmGap(t.toGun, g_base.seed) < -kAllowed ? low : high) = mid;
+    }
+    at(high);
+    t.palm = PalmGap(t.toGun, g_base.seed) * 1000.0f;
+    for (int f = 0; f < 6; ++f)
+        if (f != 1 && GunLeast(t.toGun, g_base.seed, g_part[f]) < -g_base.give) {
+            ++g_baseWhy[0];
+            return false;
+        }
+    magbase::StandOf(t.hold, g_base.plate.centre, g_base.plate.Y, t.stand);
+    t.place = -0.08f * (std::fabs(t.along) + std::fabs(t.across)) - 0.03f * Outside(t.psi, kPsiWanted[0], kPsiWanted[1]) - 0.02f * std::fabs(t.rho) -
+              0.05f * std::max(t.stand.axisOff - kAxisWanted, 0.0f) - std::max(t.palm, 0.0f) * 0.3f - 0.3f * kForearmCost * std::max(t.stand.forearm[1] - kForearmDown, 0.0f);
+    return true;
+}
+
+// The thumb's worth: its three parts on the magazine, none sunk; its pad facing it; its tip at its band's height.
+float ThumbScore(const float* toGun, const float (*bones)[12], float* g) {
+    float s = 0.0f;
+    for (int d = 0; d < 3; ++d) {
+        g[d] = Gap(toGun, bones, g_seg[0][d + 1]) * 1000.0f;
+        s -= std::max(g[d] - 1.5f, 0.0f) * (d == 0 ? 0.3f : d == 1 ? 1.0f : 1.2f) + std::max(-g[d] - kAllowed * 1000.0f, 0.0f) * 6.0f;
+    }
+    s -= kLimitCost * (std::max(g[2] - magbase::kTouching, 0.0f) + std::max(-g[2] - magbase::kPartsIn, 0.0f));
+    const magbase::Plate& pl = g_base.plate;
+    float p[3], tip[3];
+    magbase::JointOf(bones, g_sets.joints, 0, 3, p);
+    Apply(toGun, p, tip);
+    const float h = (Dot(tip, pl.Y) - pl.level) * 1000.0f;
+    s -= kHeightCost * Outside(h, kBand[0][0], kBand[0][1]) + kLimitCost * std::max(h - magbase::kHeightMost, 0.0f);
+    // (The pad towards the magazine's line at the tip's height.)
+    float pad[3], padGun[3], toLine[3];
+    magbase::ThumbPad(bones, pad);
+    for (int k = 0; k < 3; ++k)
+        padGun[k] = toGun[k * 4] * pad[0] + toGun[k * 4 + 1] * pad[1] + toGun[k * 4 + 2] * pad[2];
+    for (int k = 0; k < 3; ++k)
+        toLine[k] = pl.centre[k] + (h * 0.001f) * pl.Y[k] - tip[k];
+    const float along = Dot(toLine, pl.Y);
+    for (int k = 0; k < 3; ++k)
+        toLine[k] -= along * pl.Y[k];
+    Normalize(toLine);
+    s -= std::max(0.3f - Dot(padGun, toLine), 0.0f) * 10.0f;
+    return s;
+}
+
+float& ThumbAngle(handpose::JointPose& p, int i) {
+    switch (i) {
+        case 0: return p.thumbSpread;
+        case 1: return p.thumbOut;
+        case 2: return p.thumbRoll;
+        case 3: return p.thumbBase;
+        case 4: return p.thumbKnuckle;
+        default: return p.thumbLast;
+    }
+}
+
+struct ThumbTry {
+    float score;
+    handpose::JointPose pose;
+};
+
+void KeepBest(std::vector<ThumbTry>& top, const ThumbTry& t, size_t most) {
+    if (top.size() == most && t.score <= top.back().score)
+        return;
+    top.insert(std::upper_bound(top.begin(), top.end(), t, [](const ThumbTry& x, const ThumbTry& y) { return x.score > y.score; }), t);
+    if (top.size() > most)
+        top.pop_back();
+}
+
+// The whole grip's worth with these angles: each part's air (the first part less), sinking six times, the bends; the palm on the plate; each part's
+// height; the plate on the palm's middle, the magazine square out of it, the forearm from behind; past magbase.h's limits kLimitCost a unit. False:
+// the forearm not from behind (kForearmBack), or some of the hand further into the gun than give.
+bool BaseScore(BaseTry& t) {
+    float bones[handpose::kBones][12];
+    handpose::PoseJoints(t.pose, g_width, bones);
+    for (int f = 0; f < 5; ++f)
+        handpose::BendFingerJoints(bones, f, t.angles[f]);
+    magbase::StandOf(t.hold, g_base.plate.centre, g_base.plate.Y, t.stand);
+    if (-t.stand.forearm[2] < magbase::kForearmBack) {
+        ++g_baseWhy[3];
+        return false;
+    }
+    t.palm = PalmGap(t.toGun, bones) * 1000.0f;
+    float s = -std::max(t.palm, 0.0f) * 0.5f - kLimitCost * Outside(t.palm, -magbase::kPartsIn, magbase::kTouching);
+    for (int f = 0; f < 5; ++f) {
+        for (int d = 0; d < 3; ++d)
+            t.gaps[f][d] = Gap(t.toGun, bones, g_seg[f][d + 1]) * 1000.0f;
+        s -= std::max(t.gaps[f][0], 0.0f) * (f == 0 ? 0.3f : 0.5f) + std::max(t.gaps[f][1], 0.0f) + std::max(t.gaps[f][2], 0.0f) * 1.2f;
+        for (float gi : t.gaps[f])
+            s -= std::max(-gi - kAllowed * 1000.0f, 0.0f) * 6.0f + kLimitCost * std::max(-gi - magbase::kPartsIn, 0.0f);
+        s -= kLimitCost * std::max(t.gaps[f][2] - magbase::kTouching, 0.0f);
+        s -= (f == 0 ? 0.02f : 0.01f) * (std::fabs(t.angles[f][0]) + std::fabs(t.angles[f][1]) + std::fabs(t.angles[f][2])) + 0.02f * std::fabs(t.angles[f][1] - t.angles[f][2]);
+        // (The finger whole, its joints' creases too.)
+        t.whole[f] = Gap(t.toGun, bones, g_part[f + 1]) * 1000.0f;
+        s -= kLimitCost * std::max(-t.whole[f] - magbase::kWholeIn, 0.0f);
+    }
+    magbase::Heights(g_sets, t.toGun, bones, g_base.plate, t.height);
+    for (int f = 0; f < 5; ++f)
+        s -= kHeightCost * Outside(t.height[f], kBand[f][0], kBand[f][1]) + kLimitCost * std::max(t.height[f] - magbase::kHeightMost, 0.0f);
+    {
+        float g[3];
+        s += ThumbScore(t.toGun, bones, g) * 0.5f;  // (its pad and height again, half: the parts' air is above)
+    }
+    s -= 0.3f * std::max(t.stand.off - kOffWanted, 0.0f) + kLimitCost * std::max(t.stand.off - magbase::kPlateOffMost, 0.0f);
+    s -= kLimitCost * Outside(t.stand.up, magbase::kPlateUp[0], magbase::kPlateUp[1]);
+    s -= kAxisCost * std::max(t.stand.axisOff - kAxisWanted, 0.0f) + kLimitCost * std::max(t.stand.axisOff - magbase::kAxisOffMost, 0.0f);
+    s -= kPsiCost * Outside(t.psi, kPsiWanted[0], kPsiWanted[1]) + kForearmCost * std::max(t.stand.forearm[1] - kForearmDown, 0.0f);
+    t.gunLeast = GunLeast(t.toGun, bones, g_hand);
+    if (t.gunLeast < -g_base.give) {
+        ++g_baseWhy[2];
+        return false;
+    }
+    // (No finger into another: last, the dearest to measure.)
+    t.into = Into(bones);
+    s -= kIntoCost * std::max(t.into - kIntoFit, 0.0f);
+    t.score = s;
+    return true;
+}
+
+// A finger laid on the magazine as LayOnMag lays it (its knuckle's angle across its range, the joints past it closed onto the magazine), the ways it
+// can lie tried in turn: the one with the least air; where that's in the gun, it opened a quarter at a time (LayOnMag's laying before); where it's
+// into the thumb or a finger laid before it, the other ways from the least air, then it opened. The first clear of the gun and no further into those
+// than kIntoFit; else, of those clear of the gun, the least into them. hand: the thumb and the fingers laid so far, this one as the base has it. False:
+// in the gun every way.
+bool LayClear(const float* toGun, const float (*hand)[12], int f, const bool* laidBefore, float* angles, float* gaps) {
+    float bent[3];
+    JointBends(hand, f, bent);
+    float low[3];
+    for (int j = 0; j < 3; ++j)
+        low[j] = std::max(-45.0f, -bent[j] - 2.0f);
+    struct Way {
+        float score, a[3], g[3];
+    };
+    std::vector<Way> ways;
+    float bones[handpose::kBones][12];
+    auto gapsOf = [&](Way& w) {
+        std::memcpy(bones, hand, sizeof(bones));
+        handpose::BendFingerJoints(bones, f, w.a);
+        for (int d = 0; d < 3; ++d)
+            w.g[d] = Gap(toGun, bones, g_seg[f][d + 1]) * 1000.0f;
+    };
+    for (float a1 = low[0]; a1 <= 50.0f; a1 += 4.0f) {
+        Way w{};
+        w.a[0] = a1, w.a[1] = low[1], w.a[2] = low[2];
+        if (!CloseJoint(toGun, hand, f, w.a, 1, low[1], 70.0f, g_seg[f][2]))
+            w.a[1] = low[1];
+        if (!CloseJoint(toGun, hand, f, w.a, 2, low[2], 70.0f, g_seg[f][3]))
+            w.a[2] = low[2];
+        gapsOf(w);
+        float sunk = 0.0f;
+        for (float gi : w.g)
+            sunk += std::max(-gi - kAllowed * 1000.0f, 0.0f);
+        // (LayOnMag's worth.)
+        w.score = -sunk * 6.0f - (std::max(w.g[0], 0.0f) * 0.6f + std::max(w.g[1], 0.0f) + std::max(w.g[2], 0.0f) * 1.2f) - 0.02f * (std::fabs(w.a[0]) + std::fabs(w.a[1]) + std::fabs(w.a[2])) -
+                  0.03f * std::fabs(w.a[1] - w.a[2]);
+        ways.push_back(w);
+    }
+    if (ways.empty())
+        return false;
+    std::stable_sort(ways.begin(), ways.end(), [](const Way& x, const Way& y) { return x.score > y.score; });
+    std::vector<Way> opened;
+    for (float k = 0.75f; k >= -0.01f; k -= 0.25f) {
+        Way w = ways.front();
+        for (int j = 0; j < 3; ++j)
+            w.a[j] = ways.front().a[j] * k;
+        gapsOf(w);
+        opened.push_back(w);
+    }
+    std::memcpy(bones, hand, sizeof(bones));
+    handpose::BendFingerJoints(bones, f, ways.front().a);
+    std::vector<Way> order{ways.front()};
+    if (GunLeast(toGun, bones, g_part[f + 1]) < -g_base.give) {
+        order.insert(order.end(), opened.begin(), opened.end());
+        order.insert(order.end(), ways.begin() + 1, ways.end());
+    } else {
+        order.insert(order.end(), ways.begin() + 1, ways.end());
+        order.insert(order.end(), opened.begin(), opened.end());
+    }
+    bool any = false;
+    float least = 1e9f;
+    for (const Way& w : order) {
+        std::memcpy(bones, hand, sizeof(bones));
+        handpose::BendFingerJoints(bones, f, w.a);
+        if (GunLeast(toGun, bones, g_part[f + 1]) < -g_base.give)
+            continue;
+        const float into = Into(bones, f, laidBefore);
+        if (!any || into < least - 0.05f || into <= kIntoFit) {
+            std::copy(w.a, w.a + 3, angles);
+            std::copy(w.g, w.g + 3, gaps);
+            least = std::min(least, into), any = true;
+        }
+        if (into <= kIntoFit)
+            break;
+    }
+    return any;
+}
+
+// The thumb laid on the magazine where that's better, then each finger (LayClear: clear of the gun, and of the thumb and the fingers laid before it
+// where it can be). base: the hand with the thumb's six angles. False: a finger in the gun every way. thumbInto: how far the thumb is into a finger,
+// all laid (mm).
+bool LayHand(BaseTry& t, const float (*base)[12], float& thumbInto) {
+    float ang[3] = {}, g[3];
+    if (LayOnMag(t.toGun, base, 0, ang, g)) {
+        float bent[handpose::kBones][12], g0[3], g1[3];
+        std::memcpy(bent, base, sizeof(bent));
+        handpose::BendFingerJoints(bent, 0, ang);
+        if (ThumbScore(t.toGun, bent, g1) <= ThumbScore(t.toGun, base, g0) || GunLeast(t.toGun, bent, g_part[1]) < -g_base.give)
+            ang[0] = ang[1] = ang[2] = 0.0f;
+    } else {
+        ang[0] = ang[1] = ang[2] = 0.0f;
+    }
+    std::copy(ang, ang + 3, t.angles[0]);
+    float hand[handpose::kBones][12];  // the thumb and the fingers laid so far
+    std::memcpy(hand, base, sizeof(hand));
+    handpose::BendFingerJoints(hand, 0, t.angles[0]);
+    bool laidBefore[5] = {true, false, false, false, false};
+    for (int f = 1; f < 5; ++f) {
+        if (!LayClear(t.toGun, hand, f, laidBefore, t.angles[f], t.gaps[f])) {
+            ++g_baseWhy[2];
+            return false;
+        }
+        handpose::BendFingerJoints(hand, f, t.angles[f]);
+        laidBefore[f] = true;
+    }
+    thumbInto = Into(hand, 0);
+    return true;
+}
+
+// The hand on a place: the thumb's six angles (the whole grid, then half steps about the best; or half steps about around), the first of its best clear
+// of the gun, the hand laid on the magazine (LayHand); where the thumb is then in a finger, the next of its best too, up to kThumbTries of them: the
+// best hand of those.
+bool BaseHand(BaseTry& t, const handpose::JointPose* around) {
+    std::vector<ThumbTry> top;
+    auto tryPose = [&](const handpose::JointPose& q) {
+        float bones[handpose::kBones][12], g[3];
+        handpose::PoseJoints(q, g_width, bones);
+        const float score = ThumbScore(t.toGun, bones, g);
+        if (top.size() == 20 && score <= top.back().score)
+            return;
+        if (GunLeast(t.toGun, bones, g_part[1]) < -g_base.give)
+            return;
+        KeepBest(top, {score, q}, 20);
+    };
+    if (!around) {
+        int n[6], idx[6] = {};
+        for (int i = 0; i < 6; ++i)
+            n[i] = static_cast<int>(std::floor((kThumbGrid[i][2] - kThumbGrid[i][0]) / kThumbGrid[i][1] + 1e-3f)) + 1;
+        for (;;) {
+            handpose::JointPose q = g_base.seedPose;
+            for (int i = 0; i < 6; ++i)
+                ThumbAngle(q, i) = kThumbGrid[i][0] + idx[i] * kThumbGrid[i][1];
+            tryPose(q);
+            int i = 0;
+            while (i < 6 && ++idx[i] == n[i])
+                idx[i++] = 0;
+            if (i == 6)
+                break;
+        }
+    }
+    if (top.empty() && !around) {
+        ++g_baseWhy[1];
+        return false;
+    }
+    handpose::JointPose centre = around ? *around : top.front().pose;
+    {
+        int idx[6] = {};
+        for (;;) {
+            handpose::JointPose q = g_base.seedPose;
+            for (int i = 0; i < 6; ++i)
+                ThumbAngle(q, i) = std::clamp(ThumbAngle(centre, i) + (idx[i] - 1) * kThumbGrid[i][1] * 0.5f, kThumbGrid[i][0], kThumbGrid[i][2]);
+            tryPose(q);
+            int i = 0;
+            while (i < 6 && ++idx[i] == 3)
+                idx[i++] = 0;
+            if (i == 6)
+                break;
+        }
+    }
+    BaseTry best;
+    bool clearOfGun = false, any = false;
+    int tries = 0;
+    std::vector<handpose::JointPose> tried;
+    for (const ThumbTry& c : top) {
+        // (Past the first, a thumb at least most of a step of the coarse grid off each tried in one of its angles: the best few are neighbours.)
+        bool near = false;
+        for (const handpose::JointPose& q : tried) {
+            handpose::JointPose a = c.pose, b = q;
+            bool all = true;
+            for (int i = 0; i < 6 && all; ++i)
+                all = std::fabs(ThumbAngle(a, i) - ThumbAngle(b, i)) < kThumbGrid[i][1] * 0.75f;
+            near = near || all;
+        }
+        if (near)
+            continue;
+        float base[handpose::kBones][12];
+        handpose::PoseJoints(c.pose, g_width, base);
+        if (GunLeast(t.toGun, base, g_part[1]) < -g_base.give || GunLeast(t.toGun, base, g_part[0]) < -g_base.give)
+            continue;
+        clearOfGun = true;
+        tried.push_back(c.pose);
+        BaseTry u = t;
+        u.pose = c.pose;
+        float thumbInto = 1e9f;
+        if (!LayHand(u, base, thumbInto))
+            return false;  // (a finger in the gun however open: whatever the thumb)
+        const bool scored = BaseScore(u);
+        if (scored && (!any || u.score > best.score))
+            best = u, any = true;
+        if ((scored && thumbInto <= kIntoFit) || ++tries >= kThumbTries)
+            break;
+        ++g_intoTries;
+    }
+    if (!clearOfGun) {
+        ++g_baseWhy[1];
+        return false;
+    }
+    if (!any)
+        return false;
+    t = best;
+    return true;
+}
+
+// Each finger once more, every bend of its three joints tried (two passes, the second near the others': a hand, not four strangers), none into the gun,
+// each whole no deeper in the magazine than magbase::kWholeIn where it can be, none into the thumb or another finger (the hand as it is, the thumb's
+// and the other fingers' bends on) where it can be.
+void BaseFingersFine(BaseTry& t) {
+    float base[handpose::kBones][12];
+    handpose::PoseJoints(t.pose, g_width, base);
+    for (int pass = 0; pass < 2; ++pass)
+        for (int f = 1; f < 5; ++f) {
+            float hand[handpose::kBones][12];  // (the others' bends on; this finger's from the base)
+            std::memcpy(hand, base, sizeof(hand));
+            for (int g = 0; g < 5; ++g)
+                if (g != f)
+                    handpose::BendFingerJoints(hand, g, t.angles[g]);
+            float bent[3];
+            JointBends(base, f, bent);
+            float low[3];
+            for (int j = 0; j < 3; ++j)
+                low[j] = std::max(-40.0f, -bent[j] - 2.0f);
+            float others[3] = {};
+            for (int j = 0; j < 3; ++j) {
+                float v[4] = {t.angles[1][j], t.angles[2][j], t.angles[3][j], t.angles[4][j]};
+                std::sort(v, v + 4);
+                others[j] = (v[1] + v[2]) / 2;
+            }
+            const float together = pass == 1 ? 0.06f : 0.0f;
+            float top = -1e30f;
+            float bones[handpose::kBones][12];
+            for (float a1 = low[0]; a1 <= 55.0f; a1 += 4.0f)
+                for (float a2 = low[1]; a2 <= 65.0f; a2 += 4.0f)
+                    for (float a3 = low[2]; a3 <= 60.0f; a3 += 4.0f) {
+                        const float a[3] = {a1, a2, a3};
+                        std::memcpy(bones, hand, sizeof(bones));
+                        handpose::BendFingerJoints(bones, f, a);
+                        const float g1 = Gap(t.toGun, bones, g_seg[f][1]) * 1000.0f;
+                        const float g2 = Gap(t.toGun, bones, g_seg[f][2]) * 1000.0f;
+                        const float g3 = Gap(t.toGun, bones, g_seg[f][3]) * 1000.0f;
+                        const float sunk = std::max(-g1 - kAllowed * 1000.0f, 0.0f) + std::max(-g2 - kAllowed * 1000.0f, 0.0f) + std::max(-g3 - kAllowed * 1000.0f, 0.0f);
+                        // (Its last part up the magazine's side at its band's height, not curled under the plate: BaseScore's.)
+                        float height[5];
+                        magbase::Heights(g_sets, t.toGun, bones, g_base.plate, height);
+                        float score = -sunk * 6.0f - (std::max(g1, 0.0f) * 0.5f + std::max(g2, 0.0f) + std::max(g3, 0.0f) * 1.2f) - 0.01f * (std::fabs(a1) + std::fabs(a2) + std::fabs(a3)) -
+                                      0.03f * std::fabs(a2 - a3) - together * (std::fabs(a1 - others[0]) + std::fabs(a2 - others[1]) + std::fabs(a3 - others[2])) -
+                                      kLimitCost * std::max(g3 - magbase::kTouching, 0.0f) - kHeightCost * Outside(height[f], kBand[f][0], kBand[f][1]);
+                        if (score <= top)
+                            continue;
+                        score -= kLimitCost * std::max(-Gap(t.toGun, bones, g_part[f + 1]) * 1000.0f - magbase::kWholeIn, 0.0f);
+                        if (score <= top || GunLeast(t.toGun, bones, g_part[f + 1]) < -g_base.give)
+                            continue;
+                        score -= kIntoCost * std::max(Into(bones, f) - kIntoFit, 0.0f);
+                        if (score <= top)
+                            continue;
+                        top = score;
+                        t.angles[f][0] = a1, t.angles[f][1] = a2, t.angles[f][2] = a3;
+                    }
+        }
+}
+
+template <class Fn>
+void Spread(int n, int threads, const Fn& fn) {
+    std::atomic<int> next{0};
+    std::vector<std::thread> pool;
+    for (int k = 0; k < threads; ++k)
+        pool.emplace_back([&] {
+            for (int i = next++; i < n; i = next++)
+                fn(i);
+        });
+    for (std::thread& t : pool)
+        t.join();
+}
+
+void PrintBase(const char* what, const BaseTry& t) {
+    std::printf("%s: psi %.1f tau %.1f rho %.2f, the plate moved %.1f mm along %.1f across | the plate's middle %.1f mm up from the hand's middle, %.1f off it | the axis %.0f degrees off "
+                "the palm's normal | the forearm (%+.2f %+.2f %+.2f) | palm %.1f mm | thumb %.1f %.1f %.1f index %.1f %.1f %.1f middle %.1f %.1f %.1f ring %.1f %.1f %.1f little %.1f %.1f %.1f | "
+                "whole %.1f %.1f %.1f %.1f %.1f | heights %.0f %.0f %.0f %.0f %.0f | clear of the gun %.1f mm | fingers into each other %.1f mm | %.2f\n",
+                what, t.psi, t.tau, t.rho, t.along, t.across, t.stand.up, t.stand.off, t.stand.axisOff, t.stand.forearm[0], t.stand.forearm[1], t.stand.forearm[2], t.palm,
+                t.gaps[0][0], t.gaps[0][1], t.gaps[0][2], t.gaps[1][0], t.gaps[1][1], t.gaps[1][2], t.gaps[2][0], t.gaps[2][1], t.gaps[2][2], t.gaps[3][0], t.gaps[3][1],
+                t.gaps[3][2], t.gaps[4][0], t.gaps[4][1], t.gaps[4][2], t.whole[0], t.whole[1], t.whole[2], t.whole[3], t.whole[4], t.height[0], t.height[1],
+                t.height[2], t.height[3], t.height[4], t.gunLeast, t.into, t.score);
+}
+
+int BaseMode(int argc, char** argv, const std::string& dir, int count, int drawStart, int frame, int magBone, bool apart, const float* hi) {
+    const char* shape = nullptr;
+    bool plateOnly = false, tryIt = false;
+    float tried[5] = {};
+    int threads = 2;
+    float span = 0.30f;
+    for (int i = 10; i < argc; ++i) {
+        magbase::Piece piece;
+        int used = 0;
+        if (magbase::ParsePiece(argc, argv, i, piece, used)) {  // (added with the magazine already)
+            i += used - 1;
+            continue;
+        }
+        if (!std::strcmp(argv[i], "shape") && i + 1 < argc)
+            shape = argv[++i];
+        else if (!std::strcmp(argv[i], "give") && i + 1 < argc)
+            g_base.give = static_cast<float>(std::atof(argv[++i]));
+        else if (!std::strcmp(argv[i], "threads") && i + 1 < argc)
+            threads = std::clamp(std::atoi(argv[++i]), 1, 16);
+        else if (!std::strcmp(argv[i], "span") && i + 1 < argc)
+            span = static_cast<float>(std::atof(argv[++i]));
+        else if (!std::strcmp(argv[i], "plate"))
+            plateOnly = true;
+        else if (!std::strcmp(argv[i], "try") && i + 5 < argc) {
+            tryIt = true;
+            for (float& v : tried)
+                v = static_cast<float>(std::atof(argv[++i]));
+        } else if (!std::strcmp(argv[i], "psicost") && i + 1 < argc) {
+            kPsiCost = static_cast<float>(std::atof(argv[++i]));
+        } else if (!std::strcmp(argv[i], "lower") && i + 1 < argc) {
+            const float lower = static_cast<float>(std::atof(argv[++i]));
+            for (int f = 0; f < 5; ++f)
+                for (float& v : kBand[f])
+                    v -= lower;
+        } else {
+            std::fprintf(stderr, "base: what's \"%s\"?\n", argv[i]);
+            return 1;
+        }
+    }
+    if (!shape || !gunshape::Load(std::wstring(shape, shape + std::strlen(shape)).c_str())) {
+        std::fprintf(stderr, "base: the gun's shape (shape <build\\guns\\gun.bin>) is needed%s\n", shape ? ": it didn't load" : "");
+        return 1;
+    }
+    const std::vector<float> pts = magbase::FacePoints(g_magMesh);
+    // The frame: the magazine's top in the well, as the gun's shape has the well. Off it: the magazine and the shape aren't on the same frame.
+    {
+        std::vector<float> d;
+        for (size_t i = 0; i + 2 < pts.size(); i += 3)
+            if (pts[i + 1] > hi[1] - 0.005f) {
+                float dd = 0.05f;
+                if (!gunshape::Distance(&pts[i], dd))
+                    dd = 0.05f;
+                d.push_back(dd);
+            }
+        std::sort(d.begin(), d.end());
+        const float median = d.empty() ? 1.0f : d[d.size() / 2];
+        size_t close = 0;
+        for (float x : d)
+            close += x <= 0.004f ? 1 : 0;
+        std::printf("the magazine's top 5 mm against the gun's shape: %zu points, the median %.1f mm from it (negative: in it), %.0f%% within 4 mm\n", d.size(), median * 1000.0f,
+                    d.empty() ? 0.0 : 100.0 * static_cast<double>(close) / static_cast<double>(d.size()));
+        // (Within a centimetre: a deep well's hollow round the magazine's top is that wide, the UMP-45's 8 mm; a shape on another frame is centimetres off.)
+        if (median > 0.010f) {
+            std::printf("the magazine isn't where the gun's shape has its well (not the same frame): stopped\n");
+            return 1;
+        }
+    }
+    if (!magbase::FindPlate(pts, false, g_base.plate, true)) {
+        std::printf("no floor plate found\n");
+        return 1;
+    }
+    auto loadContext = [&] {
+        if (apart) {
+            int gunCount = 0, gunStart = 0;
+            ParseDraw(std::strchr(argv[4], '@') + 1, gunCount, gunStart);
+            LoadDraw(dir, gunCount, frame, {}, g_context, -1, 0, gunStart);
+        } else {
+            LoadDraw(dir, count, frame, {magBone}, g_context, -1, 0, drawStart);
+        }
+    };
+    if (plateOnly) {  // (the magazine on its gun, a mark at the plate's middle)
+        loadContext();
+        const float* c = g_base.plate.centre;
+        for (int axis = 0; axis < 3; ++axis) {
+            const int base = static_cast<int>(g_context.pos.size() / 3);
+            for (int k = 0; k < 4; ++k) {
+                float p[3] = {c[0], c[1], c[2]};
+                p[axis] += (k < 2 ? -0.015f : 0.015f);
+                p[(axis + 1) % 3] += (k % 2 ? 0.001f : -0.001f);
+                g_context.pos.insert(g_context.pos.end(), p, p + 3);
+                g_context.part.push_back(-3);
+            }
+            const int quad[6] = {base, base + 1, base + 2, base + 1, base + 3, base + 2};
+            g_context.tris.insert(g_context.tris.end(), quad, quad + 6);
+        }
+        Result r;
+        const float away[12] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 10.0f};  // (the glove far out of the picture)
+        std::memcpy(r.hold, away, sizeof(away));
+        handpose::JointPose open;
+        handpose::PoseJoints(open, g_width, r.bones);
+        g_drawSpan = span;
+        float mid[3] = {g_base.plate.centre[0], g_base.plate.centre[1] + 0.05f, g_base.plate.centre[2]};
+        Draw(r, argv[2], mid);
+        return 0;
+    }
+    magbase::HandAxes(g_base.F, g_base.A, g_base.N);
+    // The seed: the fingers a little curled, together, as a hand comes up under something to hold it.
+    for (int k = 0; k < 4; ++k) {
+        g_base.seedPose.finger[k][0] = 35.0f, g_base.seedPose.finger[k][1] = 50.0f, g_base.seedPose.finger[k][2] = 30.0f;
+        g_base.seedPose.fingerApart[k] = (3.0f - k * 2.3f) * 0.6f;
+    }
+    handpose::PoseJoints(g_base.seedPose, g_width, g_base.seed);
+    magbase::BuildSets(g_glove, g_sets);
+    if (!magbase::LoadRightGlove(dir, g_right, g_rightTris) || !magbase::BuildSkins(g_glove, g_gloveTris, false, g_skins[0], 0.004f) ||
+        !magbase::BuildSkins(g_right, g_rightTris, true, g_skins[1], 0.004f) || !magbase::BuildSkins(g_glove, g_gloveTris, false, g_skinsFine[0]) ||
+        !magbase::BuildSkins(g_right, g_rightTris, true, g_skinsFine[1])) {
+        std::printf("the gloves' fingers aren't each one skin open at the palm in the dump: no measure of them into each other\n");
+        return 1;
+    }
+    for (size_t i = 0; i < g_glove.size(); ++i)
+        if (g_glove[i].finger >= -1)
+            g_hand.push_back(static_cast<int>(i));
+    {
+        std::vector<char> palm(g_glove.size(), 0);
+        for (int i : g_palmOnly)
+            palm[i] = 1;
+        for (size_t t = 0; t + 2 < g_gloveTris.size(); t += 3) {
+            const int a = g_gloveTris[t], b = g_gloveTris[t + 1], c = g_gloveTris[t + 2];
+            if (!palm[a] || !palm[b] || !palm[c])
+                continue;
+            float span = 0.0f;
+            for (int k = 0; k < 3; ++k)
+                span = std::max({span, std::fabs(g_glove[b].pos[k] - g_glove[a].pos[k]), std::fabs(g_glove[c].pos[k] - g_glove[a].pos[k]),
+                                 std::fabs(g_glove[c].pos[k] - g_glove[b].pos[k])});
+            const int steps = std::clamp(static_cast<int>(span / 0.003f), 1, 12);
+            for (int i = 0; i <= steps; ++i)
+                for (int j = 0; i + j <= steps; ++j)
+                    g_palmFaces.push_back({a, b, c, static_cast<float>(i) / steps, static_cast<float>(j) / steps});
+        }
+    }
+    // (The glove's palm skin at the hand's middle, along the palm's normal: where a plate standing on it is. Over its faces, within 5 mm of it across.)
+    {
+        float lo = 1.0f, hi2 = -1.0f;
+        int n = 0;
+        for (const FacePoint& f : g_palmFaces) {
+            float p[3];
+            for (int k = 0; k < 3; ++k)
+                p[k] = g_glove[f.a].pos[k] + f.u * (g_glove[f.b].pos[k] - g_glove[f.a].pos[k]) + f.v * (g_glove[f.c].pos[k] - g_glove[f.a].pos[k]);
+            const float d[3] = {p[0] - magbase::kHandMiddle[0], p[1] - magbase::kHandMiddle[1], p[2] - magbase::kHandMiddle[2]};
+            if (std::hypot(Dot(d, g_base.F), Dot(d, g_base.A)) > 0.005f)
+                continue;
+            ++n;
+            lo = std::min(lo, Dot(d, g_base.N)), hi2 = std::max(hi2, Dot(d, g_base.N));
+        }
+        std::printf("the palm's skin within 5 mm of the hand's middle: %d points over its faces (%zu in all), %.1f to %.1f mm out along the palm's normal\n", n,
+                    g_palmFaces.size(), lo * 1000.0f, hi2 * 1000.0f);
+    }
+    std::printf("give %.1f mm, %d threads\n", g_base.give, threads);
+    auto finish = [&](BaseTry& t) {
+        Result r;
+        handpose::PoseJoints(t.pose, g_width, r.bones);
+        for (int f = 0; f < 5; ++f)
+            handpose::BendFingerJoints(r.bones, f, t.angles[f]);
+        std::memcpy(r.hold, t.hold, sizeof(r.hold));
+        std::memcpy(r.gaps, t.gaps, sizeof(r.gaps));
+        r.palmGap = t.palm;
+        return r;
+    };
+    if (tryIt) {  // (one place, to look at: try <psi> <tau> <rho> <along> <across>)
+        BaseTry t;
+        t.psi = tried[0], t.tau = tried[1], t.rho = tried[2], t.along = tried[3], t.across = tried[4];
+        if (!BasePlace(t)) {
+            std::printf("the palm, the cuff or a seed finger in the gun there\n");
+            return 1;
+        }
+        std::printf("the place: palm %.1f mm, the plate %.1f up, %.1f off, the axis %.0f degrees off; %.2f\n", t.palm, t.stand.up, t.stand.off, t.stand.axisOff, t.place);
+        const bool fitted = BaseHand(t, nullptr);
+        PrintBase(fitted ? "the hand there" : "the hand there (left out)", t);
+        if (fitted) {
+            BaseTry laid = t;
+            BaseFingersFine(t);
+            if (!BaseScore(t) || t.score < laid.score)
+                t = laid;
+            PrintBase("each finger joint by joint", t);
+            float bones[handpose::kBones][12];
+            handpose::PoseJoints(t.pose, g_width, bones);
+            for (int f = 0; f < 5; ++f)
+                handpose::BendFingerJoints(bones, f, t.angles[f]);
+            std::printf("the fingers into each other measured every 1.5 mm: %.1f mm\n", Into(bones, -1, nullptr, true));
+        }
+        Result r = finish(t);
+        float place[3];
+        Apply(t.toGun, kMiddle, place);
+        loadContext();
+        g_drawSpan = span;
+        Draw(r, argv[2], place);
+        return 0;
+    }
+    // The hand's turns and places, each palm brought up to the plate.
+    std::vector<float> psis, taus, rhos;
+    for (float v = kPsiFrom; v <= kPsiTo + 0.01f; v += kPsiStep)
+        psis.push_back(v);
+    for (float v = kTauFrom; v <= kTauTo + 0.01f; v += kTauStep)
+        taus.push_back(v);
+    for (float v = kRhoFrom; v <= kRhoTo + 0.01f; v += kRhoStep)
+        rhos.push_back(v);
+    const int np = static_cast<int>(psis.size()), nt = static_cast<int>(taus.size());
+    const int turns = np * nt * static_cast<int>(rhos.size());
+    int places = 0;
+    for (float a = -kSlideMost; a <= kSlideMost + 0.01f; a += kSlideStep)
+        for (float c = -kSlideMost; c <= kSlideMost + 0.01f; c += kSlideStep)
+            ++places;
+    std::vector<BaseTry> ofTurn(turns);
+    Spread(turns, threads, [&](int i) {
+        BaseTry best;
+        for (float along = -kSlideMost; along <= kSlideMost + 0.01f; along += kSlideStep)
+            for (float across = -kSlideMost; across <= kSlideMost + 0.01f; across += kSlideStep) {
+                BaseTry t;
+                t.psi = psis[i % np], t.tau = taus[(i / np) % nt], t.rho = rhos[i / (np * nt)], t.along = along, t.across = across;
+                if (BasePlace(t) && t.place > best.place)
+                    best = t;
+            }
+        ofTurn[i] = best;
+    });
+    std::sort(ofTurn.begin(), ofTurn.end(), [](const BaseTry& x, const BaseTry& y) { return x.place > y.place; });
+    // The best 24, and the best 3 of each psi not among them (a place's worth knows nothing of the fingers yet).
+    std::vector<BaseTry> hands;
+    for (const BaseTry& t : ofTurn)
+        if (t.place > -1e29f && hands.size() < 24)
+            hands.push_back(t);
+    for (float psi : psis) {
+        int have = 0;
+        for (const BaseTry& t : hands)
+            have += std::fabs(t.psi - psi) < 0.01f;
+        for (size_t i = 24; i < ofTurn.size() && have < 3; ++i)
+            if (ofTurn[i].place > -1e29f && std::fabs(ofTurn[i].psi - psi) < 0.01f) {
+                hands.push_back(ofTurn[i]);
+                ++have;
+            }
+    }
+    std::printf("%d turns x %d places tried (%d with the palm, the cuff or a seed finger in the gun); %d hands tried\n", turns, places, g_baseWhy[0].load(),
+                static_cast<int>(hands.size()));
+    if (hands.empty()) {
+        std::printf("nowhere for the palm clear of the gun: try give\n");
+        return 1;
+    }
+    Spread(static_cast<int>(hands.size()), threads, [&](int i) {
+        if (!BaseHand(hands[i], nullptr))
+            hands[i].score = -1e30f;
+    });
+    std::sort(hands.begin(), hands.end(), [](const BaseTry& x, const BaseTry& y) { return x.score > y.score; });
+    std::printf("the hand on them (left out: %d the thumb nowhere clear of the gun, %d a part in the gun, %d the forearm not from behind; %d more thumbs tried, the first's "
+                "into a finger):\n", g_baseWhy[1].load(), g_baseWhy[2].load(), g_baseWhy[3].load(), g_intoTries.load());
+    for (size_t i = 0; i < hands.size() && i < 6; ++i)
+        if (hands[i].score > -1e29f)
+            PrintBase("  ", hands[i]);
+    if (hands.front().score < -1e29f) {
+        std::printf("no hand fitted: try give\n");
+        return 1;
+    }
+    // Finer about the best three: half a step every way.
+    std::vector<BaseTry> fine;
+    for (size_t c = 0; c < hands.size() && c < 3 && hands[c].score > -1e29f; ++c)
+        for (int k = 0; k < 243; ++k) {
+            int d[5], r = k;
+            for (int j = 0; j < 5; ++j)
+                d[j] = r % 3 - 1, r /= 3;
+            BaseTry t = hands[c];
+            t.psi += d[0] * kPsiStep * 0.5f, t.tau += d[1] * kTauStep * 0.5f, t.rho += d[2] * kRhoStep * 0.5f, t.along += d[3] * kSlideStep * 0.5f,
+                t.across += d[4] * kSlideStep * 0.5f;
+            fine.push_back(t);
+        }
+    Spread(static_cast<int>(fine.size()), threads, [&](int i) {
+        BaseTry& t = fine[i];
+        const handpose::JointPose around = t.pose;
+        t.score = -1e30f;
+        if (!BasePlace(t) || !BaseHand(t, &around))
+            t.score = -1e30f;
+    });
+    // The best kFinals of all (the coarse and the finer, no two the same turn and place), each finger joint by joint on each, the best of those. (Six
+    // before the fingers were kept out of each other; a finger opened off the thumb, joint by joint lies on the magazine again: twelve.)
+    std::vector<BaseTry> all(hands.begin(), hands.end());
+    all.insert(all.end(), fine.begin(), fine.end());
+    std::sort(all.begin(), all.end(), [](const BaseTry& x, const BaseTry& y) { return x.score > y.score; });
+    std::vector<BaseTry> finals;
+    for (const BaseTry& t : all) {
+        if (t.score < -1e29f || finals.size() == static_cast<size_t>(kFinals))
+            break;
+        bool same = false;
+        for (const BaseTry& u : finals)
+            same = same || (u.psi == t.psi && u.tau == t.tau && u.rho == t.rho && u.along == t.along && u.across == t.across);
+        if (!same)
+            finals.push_back(t);
+    }
+    PrintBase("the best, finer", finals.front());
+    std::vector<BaseTry> laid = finals;
+    Spread(static_cast<int>(finals.size()), threads, [&](int i) {
+        BaseFingersFine(finals[i]);
+        if (!BaseScore(finals[i]) || finals[i].score < laid[i].score)
+            finals[i] = laid[i];
+    });
+    // The best of them with no finger into another beyond magbase::kIntoMost, measured every 1.5 mm (tools/magbasetest.cpp's b8).
+    std::vector<float> fineInto(finals.size());
+    Spread(static_cast<int>(finals.size()), threads, [&](int i) {
+        float bones[handpose::kBones][12];
+        handpose::PoseJoints(finals[i].pose, g_width, bones);
+        for (int f = 0; f < 5; ++f)
+            handpose::BendFingerJoints(bones, f, finals[i].angles[f]);
+        fineInto[i] = Into(bones, -1, nullptr, true);
+    });
+    int pick = -1, top = 0;
+    for (size_t i = 0; i < finals.size(); ++i) {
+        PrintBase("  joint by joint", finals[i]);
+        std::printf("    the fingers into each other measured every 1.5 mm: %.1f mm\n", fineInto[i]);
+        if (finals[i].score > finals[top].score)
+            top = static_cast<int>(i);
+        if (fineInto[i] <= magbase::kIntoMost && (pick < 0 || finals[i].score > finals[pick].score))
+            pick = static_cast<int>(i);
+    }
+    if (pick < 0) {
+        std::printf("WARNING: every one of them has a finger into another beyond %.1f mm: the best kept, magbasetest's b8 will fail it\n", magbase::kIntoMost);
+        pick = top;
+    }
+    BaseTry best = finals[pick];
+    PrintBase("each finger joint by joint", best);
+    std::printf("(the fingers into each other measured %lld times, %.1f s of the threads')\n", g_intoCalls.load(), g_intoMicros.load() / 1e6);
+    magbase::Into into[2];
+    {
+        float bones[handpose::kBones][12];
+        handpose::PoseJoints(best.pose, g_width, bones);
+        for (int f = 0; f < 5; ++f)
+            handpose::BendFingerJoints(bones, f, best.angles[f]);
+        Into(bones, -1, nullptr, true, into);
+        for (int side = 0; side < 2; ++side) {
+            std::printf("the %s hand's fingers into each other beyond the glove as made (mm, every 1.5 mm):", side ? "right" : "left");
+            for (int a = 0; a < 5; ++a)
+                for (int b = a + 1; b < 5; ++b)
+                    std::printf(" %s-%s %.1f", magbase::FingerName(a), magbase::FingerName(b), into[side].Pair(a, b));
+            std::printf("\n");
+        }
+    }
+    // The tables, the measures, the picture.
+    Result r = finish(best);
+    float place[3];
+    Apply(best.toGun, kMiddle, place);
+    r.y = place[1], r.slide = place[2], r.tilt = g_base.plate.phi, r.yaw = 0.0f;
+    float clear[6];
+    for (int p = 0; p < 6; ++p)
+        clear[p] = GunLeast(best.toGun, r.bones, g_part[p]);
+    char note[1800];
+    std::snprintf(note, sizeof(note),
+                  "The magazine standing on the palm by its floor plate (magfit base, 2026-12-09 evening): the hand's middle on the frame at (%.4f %.4f %.4f); the plate leans %.1f "
+                  "degrees (the tilt above); turned psi %.1f, tau %.1f, rho %.2f, the plate's middle moved %.1f mm along the hand and %.1f across from the hand's middle; the plate's middle "
+                  "%.1f mm out from the hand's middle along the palm's normal, %.1f mm from it in the palm's plane; the magazine's axis %.0f degrees off the palm's normal; the forearm "
+                  "(%.2f %.2f %.2f) on the frame (back: the player's side); above the plate (mm): the thumb's tip %.0f, index %.0f, middle %.0f, ring %.0f, little %.0f; each finger "
+                  "whole into the magazine at most (mm): thumb %.1f, index %.1f, middle %.1f, ring %.1f, little %.1f; clear of the gun's shape (mm): palm %.1f, thumb %.1f, index "
+                  "%.1f, middle %.1f, ring %.1f, little %.1f (give %.1f); the fingers into each other beyond the glove as made at most (mm, magbase::FingersInto): the left "
+                  "hand %.1f, the right %.1f (the thumb and the index %.1f, %.1f).",
+                  place[0], place[1], place[2], g_base.plate.phi, best.psi, best.tau, best.rho, best.along, best.across, best.stand.up, best.stand.off, best.stand.axisOff,
+                  best.stand.forearm[0], best.stand.forearm[1], best.stand.forearm[2], best.height[0], best.height[1], best.height[2], best.height[3], best.height[4],
+                  best.whole[0], best.whole[1], best.whole[2], best.whole[3], best.whole[4], clear[0], clear[1], clear[2], clear[3], clear[4], clear[5], g_base.give,
+                  into[0].Most(), into[1].Most(), into[0].Pair(0, 1), into[1].Pair(0, 1));
+    std::printf("%s\n", note);
+    loadContext();
+    g_drawSpan = span;
+    Draw(r, argv[2], place);
+    WriteTables(r, argv[7], argv[8], note);
+    // The floor plate's middle and the magazine's axis at it on the frame (FindPlate's: the points within 2 mm of the magazine's lowest along its axis
+    // there): handmag's base grip measures along the magazine from the middle (Gun::basePlate); tools/magbasetest.cpp holds the grip to both.
+    FILE* f = nullptr;
+    if (!fopen_s(&f, argv[8], "a") && f) {
+        const float* c = g_base.plate.centre;
+        const float* y = g_base.plate.Y;
+        std::fprintf(f, "// The floor plate's middle on the frame (the magazine seated): handmag's Gun::basePlate. And the magazine's axis there (up it).\n");
+        std::fprintf(f, "inline constexpr float k%sPlate[3] = {%.4ff, %.4ff, %.4ff};\n", argv[7], c[0], c[1], c[2]);
+        std::fprintf(f, "inline constexpr float k%sPlateAxis[3] = {%.5ff, %.5ff, %.5ff};\n", argv[7], y[0], y[1], y[2]);
+        fclose(f);
+    } else {
+        std::printf("can't add the plate to %s\n", argv[8]);
+        return 1;
+    }
+    return 0;
+}
+
+// ---- A table fitted on the old glove fitted again for the new hand (2026-12-09, tools/refit.h) ----
+//   magfit <build folder> <out.bmp> <colour indices> <frame bone> <magazine bone> <below the well, y> <name> <out.h> refit <its header now>
+//          [shape <build\guns\gun.bin>] [parts <bones>] [mirror <x>] [add ...] [threads <n>] [span <m>]
+// The table k<name>Fingers (and its hold, kept) read from its header; what it holds as tools/wholefit.cpp measures it: the part it was fitted on (the
+// magazine bone, its other draws added as base adds them), with "shape" the gun's collision shape, with "parts" those bones of the gun's draw (a
+// handle's or a magazine's gun: the ones its shape leaves out, src/shaperecipes.h), with "mirror" the right hand's too (the hand mirrored about that
+// x: the part's middle, as handmag mirrors a hold). Drawn as fitted on the old glove (<out>_made.bmp), drawn whole as the game draws it today
+// (<out>_before.bmp) and fitted again (<out.bmp>); the header written again to out.h: its first line's gaps the new table's on its part, a line on the
+// refit under its comments, the hold and the rest as they were.
+int RefitMode(int argc, char** argv, const std::string& dir, int count, int drawStart, int frame, int magBone, bool apart) {
+    if (argc < 11) {
+        std::fprintf(stderr, "refit: its header is needed (refit <src\\magposes\\gun.h>)\n");
+        return 1;
+    }
+    const char* from = argv[10];
+    const char* shape = nullptr;
+    const char* parts = nullptr;
+    float mirror = std::nanf(""), span = 0.26f;
+    int threads = 2;
+    for (int i = 11; i < argc; ++i) {
+        magbase::Piece piece;
+        int used = 0;
+        if (magbase::ParsePiece(argc, argv, i, piece, used)) {  // (added with the magazine already)
+            i += used - 1;
+            continue;
+        }
+        if (!std::strcmp(argv[i], "shape") && i + 1 < argc)
+            shape = argv[++i];
+        else if (!std::strcmp(argv[i], "parts") && i + 1 < argc)
+            parts = argv[++i];
+        else if (!std::strcmp(argv[i], "mirror") && i + 1 < argc)
+            mirror = static_cast<float>(std::atof(argv[++i]));
+        else if (!std::strcmp(argv[i], "threads") && i + 1 < argc)
+            threads = std::clamp(std::atoi(argv[++i]), 1, 5);
+        else if (!std::strcmp(argv[i], "span") && i + 1 < argc)
+            span = static_cast<float>(std::atof(argv[++i]));
+        else {
+            std::fprintf(stderr, "refit: what's \"%s\"?\n", argv[i]);
+            return 1;
+        }
+    }
+    std::string text;
+    {
+        FILE* f = nullptr;
+        if (fopen_s(&f, from, "rb") || !f) {
+            std::fprintf(stderr, "refit: can't read %s\n", from);
+            return 1;
+        }
+        char buffer[4096];
+        for (size_t n; (n = std::fread(buffer, 1, sizeof(buffer), f)) > 0;)
+            text.append(buffer, n);
+        fclose(f);
+    }
+    const std::string name = argv[7];
+    float hold[12], old[handpose::kBones][12];
+    if (!refit::ReadNumbers(text, "k" + name + "Hold", hold, 12) || !refit::ReadNumbers(text, "k" + name + "Fingers", &old[0][0], handpose::kBones * 12)) {
+        std::fprintf(stderr, "refit: k%sHold and k%sFingers aren't both in %s\n", name.c_str(), name.c_str(), from);
+        return 1;
+    }
+    const bool haveShape = shape && gunshape::Load(std::wstring(shape, shape + std::strlen(shape)).c_str());
+    if (shape && !haveShape) {
+        std::fprintf(stderr, "refit: the gun's shape %s didn't load\n", shape);
+        return 1;
+    }
+    Field others;
+    if (parts) {
+        if (apart) {
+            std::fprintf(stderr, "refit: parts on a magazine drawn apart: not done\n");
+            return 1;
+        }
+        Mesh gun, mesh;
+        if (!LoadDraw(dir, count, frame, {}, gun, -1, 0, drawStart)) {
+            std::fprintf(stderr, "refit: draw %d's mesh isn't in %s\n", count, dir.c_str());
+            return 1;
+        }
+        std::vector<int> wanted;
+        for (const char* c = parts; *c;) {
+            wanted.push_back(std::atoi(c));
+            while (*c && *c != ',')
+                ++c;
+            if (*c == ',')
+                ++c;
+        }
+        mesh.pos = gun.pos;
+        mesh.part = gun.part;
+        float plo[3] = {1e9f, 1e9f, 1e9f}, phi[3] = {-1e9f, -1e9f, -1e9f};
+        for (size_t t = 0; t + 2 < gun.tris.size(); t += 3) {
+            if (std::find(wanted.begin(), wanted.end(), gun.part[gun.tris[t]]) == wanted.end())
+                continue;
+            for (int c = 0; c < 3; ++c) {
+                mesh.tris.push_back(gun.tris[t + c]);
+                for (int k = 0; k < 3; ++k)
+                    plo[k] = std::min(plo[k], gun.pos[gun.tris[t + c] * 3 + k]), phi[k] = std::max(phi[k], gun.pos[gun.tris[t + c] * 3 + k]);
+            }
+        }
+        if (mesh.tris.empty()) {
+            std::fprintf(stderr, "refit: no triangles of the parts %s in draw %d\n", parts, count);
+            return 1;
+        }
+        float pfrom[3], pto[3];
+        for (int k = 0; k < 3; ++k)
+            pfrom[k] = plo[k] - 0.03f, pto[k] = phi[k] + 0.03f;
+        others.solid.Build(mesh, pfrom, pto, 0.001f, -1);
+        others.distance = DistanceField(others.solid);
+    }
+    auto one = [&](const float* p) {
+        float d = g_mag.At(p);
+        if (parts)
+            d = std::min(d, others.At(p));
+        if (haveShape) {
+            float s = 0.05f;
+            if (!gunshape::Distance(p, s))
+                s = 0.05f;
+            d = std::min(d, s);
+        }
+        return d;
+    };
+    const refit::Distance distance = [&](const float* p) {
+        float d = one(p);
+        if (!std::isnan(mirror)) {
+            const float q[3] = {2.0f * mirror - p[0], p[1], p[2]};
+            d = std::min(d, one(q));
+        }
+        return d;
+    };
+    std::printf("refit k%sFingers from %s: what it holds its part%s%s%s%s%s\n", name.c_str(), from, parts ? ", the parts " : "", parts ? parts : "",
+                haveShape ? ", the gun's shape" : "", std::isnan(mirror) ? "" : ", either hand (mirrored about x ", std::isnan(mirror) ? "" : (std::to_string(mirror) + ")").c_str());
+    float toGun[12];
+    Invert(hold, toGun);
+    const refit::Fit fit = refit::Refit(old, toGun, distance, g_glove, kAllowed * 1000.0f, threads);
+    refit::Print(fit);
+    // (The hand moved on the magazine: its hold the moved place's inverse.)
+    const bool moved = fit.move[0] != 0.0f || fit.move[1] != 0.0f || fit.move[2] != 0.0f;
+    float newHold[12];
+    Invert(fit.place, newHold);
+    // The pictures: as fitted, drawn whole (today's), fitted again.
+    if (apart) {
+        int gunCount = 0, gunStart = 0;
+        ParseDraw(std::strchr(argv[4], '@') + 1, gunCount, gunStart);
+        LoadDraw(dir, gunCount, frame, {}, g_context, -1, 0, gunStart);
+    } else {
+        LoadDraw(dir, count, frame, {magBone}, g_context, -1, 0, drawStart);
+    }
+    g_drawSpan = span;
+    Result r;
+    std::memcpy(r.hold, hold, sizeof(hold));
+    float palmAt[3], mid[3];
+    Apply(fit.bones[1], kMiddle, palmAt);
+    Apply(toGun, palmAt, mid);
+    const std::string out = argv[2];
+    const std::string stem = out.size() > 4 && out.compare(out.size() - 4, 4, ".bmp") == 0 ? out.substr(0, out.size() - 4) : out;
+    std::memcpy(r.bones, old, sizeof(old));
+    Draw(r, (stem + "_made.bmp").c_str(), mid);
+    handpose::SkinTable(old, r.bones);
+    Draw(r, (stem + "_before.bmp").c_str(), mid);
+    std::memcpy(r.bones, fit.bones, sizeof(fit.bones));
+    std::memcpy(r.hold, newHold, sizeof(newHold));
+    Draw(r, out.c_str(), mid);
+    // The header: its first line's gaps the new table's on its part (as the fit measures them), the refit's line under its comments.
+    float gaps[5][3], palm = std::min(Gap(fit.place, fit.bones, g_palmOnly) * 1000.0f, 50.0f);
+    for (int f = 0; f < 5; ++f)
+        for (int d = 0; d < 3; ++d)
+            gaps[f][d] = std::min(Gap(fit.place, fit.bones, g_seg[f][d + 1]) * 1000.0f, 50.0f);
+    const std::string first = "// Fitted by tools\\magfit.cpp:";
+    const size_t inMm = text.find("in mm: "), lineEnd = text.find('\n');
+    if (text.compare(0, first.size(), first) == 0 && inMm != std::string::npos && inMm < lineEnd) {
+        char g[512];
+        std::snprintf(g, sizeof(g), "palm %.1f; thumb %.1f %.1f %.1f; index %.1f %.1f %.1f; middle %.1f %.1f %.1f; ring %.1f %.1f %.1f; little %.1f %.1f %.1f.", palm,
+                      gaps[0][0], gaps[0][1], gaps[0][2], gaps[1][0], gaps[1][1], gaps[1][2], gaps[2][0], gaps[2][1], gaps[2][2], gaps[3][0], gaps[3][1], gaps[3][2],
+                      gaps[4][0], gaps[4][1], gaps[4][2]);
+        const size_t cr = text[lineEnd - 1] == '\r' ? lineEnd - 1 : lineEnd;
+        text.replace(inMm + 7, cr - (inMm + 7), g);
+    }
+    char how[160];
+    std::snprintf(how, sizeof(how), "refit (on its part%s%s%s)", parts ? " and the gun's others" : "", haveShape ? ", the gun's shape" : "",
+                  std::isnan(mirror) ? "" : ", either hand");
+    const size_t holdAt = text.find("inline constexpr float k" + name + "Hold");
+    if (holdAt == std::string::npos || !refit::ReplaceTable(text, "k" + name + "Fingers", fit.bones) ||
+        (moved && !refit::ReplaceNumbers(text, "k" + name + "Hold", newHold, 12))) {
+        std::fprintf(stderr, "refit: can't write the table into the header's text\n");
+        return 1;
+    }
+    text.insert(holdAt, refit::LinesLike(refit::Comment(refit::Note(fit, "tools\\magfit.cpp", how)), text));
+    FILE* f = nullptr;
+    if (fopen_s(&f, argv[8], "wb") || !f) {
+        std::printf("can't write %s\n", argv[8]);
+        return 1;
+    }
+    std::fwrite(text.data(), 1, text.size(), f);
+    fclose(f);
+    std::printf("wrote %s\n", argv[8]);
+    return 0;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
+    // "oldhand": the old left glove (g_width above), the word taken out of the arguments wherever it is.
+    for (int i = 1; i < argc; ++i)
+        if (!std::strcmp(argv[i], "oldhand")) {
+            g_oldHand = true;
+            g_width = 1.15f;
+            handpose::Tune("slim", &leftlike::kOldSlim, 1);
+            for (int j = i; j + 1 < argc; ++j)
+                argv[j] = argv[j + 1];
+            --argc, --i;
+        }
     if (argc < 9) {
-        std::fprintf(stderr, "usage: magfit <build folder> <out.bmp> <colour indices> <frame bone> <magazine bone> <below the well, y> <name> <out.h>\n");
+        std::fprintf(stderr, "usage: magfit <build folder> <out.bmp> <colour indices> <frame bone> <magazine bone> <below the well, y> <name> <out.h> [oldhand]\n");
         return 1;
     }
     std::setvbuf(stdout, nullptr, _IONBF, 0);
@@ -743,6 +1957,17 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "draw %d's mesh isn't in %s\n", count, dir.c_str());
         return 1;
     }
+    // ... base: the magazine's other draws ("add", magbase.h), in the space its first draw was loaded in, before it's put on the frame.
+    if (argc > 9 && (!std::strcmp(argv[9], "base") || !std::strcmp(argv[9], "refit")))
+        for (int i = 10; i < argc; ++i) {
+            magbase::Piece piece;
+            int used = 0;
+            if (!magbase::ParsePiece(argc, argv, i, piece, used))
+                continue;
+            if (!magbase::AddPiece(dir, piece, count, drawStart, apart ? magBone : frame, g_magMesh))
+                return 1;
+            i += used - 1;
+        }
     if (apart)
         for (size_t v = 0; v + 2 < g_magMesh.pos.size(); v += 3) {
             float onFrame[3];
@@ -820,6 +2045,14 @@ int main(int argc, char** argv) {
     const float slope = bands ? std::atan2((zFrontDown + zBackDown - zFrontUp - zBackUp) / 2, band * 1.5f) / kDegree : 0.0f;
     const float midZ = bands ? (zFrontUp + zBackUp + zFrontDown + zBackDown) / 4 : (lo[2] + hi[2]) / 2;
     std::printf("the middle below the well: y %.3f, z %.3f; it leans %.0f degrees forward there; %.1f cm from back to front\n", midY, midZ, slope, ((zFrontUp - zBackUp + zFrontDown - zBackDown) / 2) * 100.0f);
+    // The magazine standing on the palm by its floor plate (the owner, 2026-12-09):
+    //   ... base shape <gun.bin> [give <mm>] [add <count>@<start> <its bone> <first draw's bone> [in <count>@<start> at <vertex>]]... [threads <n>] [span <m>] [lower <mm>]
+    //   [plate] [try <psi> <tau> <rho> <along> <across>]
+    if (argc > 9 && !std::strcmp(argv[9], "base"))
+        return BaseMode(argc, argv, dir, count, drawStart, frame, magBone, apart, hi);
+    // A table fitted on the old glove fitted again for the new hand:   ... refit <its header> [shape <gun.bin>] [parts <bones>] [mirror <x>] [add ...]
+    if (argc > 9 && !std::strcmp(argv[9], "refit"))
+        return RefitMode(argc, argv, dir, count, drawStart, frame, magBone, apart);
     // The hand as the game's own reload holds a magazine (vanilla first), each finger closed onto the mesh from there:
     //   ... vanilla <its allrec> <from ms> <to ms> [up, m] [forward, m]
     // Or moved to the middle of the magazine and laid on it finger by finger (the user: "really pressed against the magazine", "not holding the magazine too low"):
@@ -866,11 +2099,12 @@ int main(int argc, char** argv) {
                 r2[2] = r0[0] * r1[1] - r0[1] * r1[0];
             }
             handpose::Fingers on{};
-            constexpr float kOnMag[4] = {0.306f, 0.281f, 0.219f, 0.156f};
+            // (The belly magazine's curls as hands.cpp poses them: on the new hand leftlike.h's, fitted again for it; with oldhand the old left's.)
+            constexpr float kOldOnMag[4] = {0.306f, 0.281f, 0.219f, 0.156f};
             for (int i = 0; i < 4; ++i)
-                on.curl[i] = kOnMag[i];
+                on.curl[i] = g_oldHand ? kOldOnMag[i] : leftlike::kOnMag[i];
             on.thumb = 0.905f, on.spread = 0.314f, on.thumbOut = 45.63f, on.thumbRoll = 52.72f;
-            handpose::Pose(on, 1.15f, fingers);
+            handpose::Pose(on, g_width, fingers);
             const float press[5] = {-15.49f, 0.0f, 0.0f, 0.0f, 0.0f};
             handpose::BendFurther(fingers, press);
         } else {
@@ -1052,7 +2286,7 @@ int main(int argc, char** argv) {
             on.curl[i] = kCurl[i], on.apart[i] = kApart[i];
         on.thumb = 0.30f, on.spread = 0.4f;
         Result r;
-        handpose::Pose(on, kWidth, r.bones);
+        handpose::Pose(on, g_width, r.bones);
         Invert(toGun, r.hold);
         for (int f = 0; f < 5; ++f)
             for (int d = 0; d < 3; ++d)
@@ -1093,7 +2327,7 @@ int main(int argc, char** argv) {
                             handpose::JointPose q = p;
                             q.thumbOut = out, q.thumbSpread = spread, q.thumbBase = base, q.thumbKnuckle = knuckle, q.thumbLast = last;
                             float bones[handpose::kBones][12], a[3], c[3];
-                            handpose::PoseJoints(q, kWidth, bones);
+                            handpose::PoseJoints(q, g_width, bones);
                             tipOf(bones, 0, a);
                             tipOf(bones, 1, c);
                             const float d[3] = {a[0] - c[0], a[1] - c[1], a[2] - c[2]};
@@ -1103,7 +2337,7 @@ int main(int argc, char** argv) {
                                 best = score, chosen = q;
                         }
         Result r;
-        handpose::PoseJoints(chosen, kWidth, r.bones);
+        handpose::PoseJoints(chosen, g_width, r.bones);
         float a[3], c[3];
         tipOf(r.bones, 0, a);
         tipOf(r.bones, 1, c);
@@ -1171,7 +2405,7 @@ int main(int argc, char** argv) {
         {
             handpose::JointPose open;
             float bones[handpose::kBones][12];
-            handpose::PoseJoints(open, kWidth, bones);
+            handpose::PoseJoints(open, g_width, bones);
             for (int d = 1; d <= 3; ++d) {
                 const float* b = boneOf(bones, 1, d);
                 float a[3], c[3];
@@ -1205,7 +2439,7 @@ int main(int argc, char** argv) {
         std::vector<Try> tops;
         handpose::JointPose base;
         float baseBones[handpose::kBones][12];
-        handpose::PoseJoints(base, kWidth, baseBones);
+        handpose::PoseJoints(base, g_width, baseBones);
         float knuckleBind[3];
         Apply(boneOf(baseBones, 1, 1), g_joints[1][0], knuckleBind);
         size_t step = std::max<size_t>(1, g_palmOnly.size() / 60);
@@ -1261,7 +2495,7 @@ int main(int argc, char** argv) {
                                             ++tried;
                                             p.finger[0][0] = a1, p.finger[0][1] = a2, p.finger[0][2] = a3;
                                             float bones[handpose::kBones][12];
-                                            handpose::PoseJoints(p, kWidth, bones);
+                                            handpose::PoseJoints(p, g_width, bones);
                                             float sweep = 0.0f, angleWas = 0.0f, nearest[2] = {1.0f, 1.0f}, away = 0.0f;
                                             bool haveAngle = false, clear = true;
                                             for (int d = 1; d <= 3 && clear; ++d) {
@@ -1333,7 +2567,7 @@ int main(int argc, char** argv) {
                         if (p.finger[0][1] < 0.0f || p.finger[0][2] < 0.0f)
                             continue;
                         float bones[handpose::kBones][12];
-                        handpose::PoseJoints(p, kWidth, bones);
+                        handpose::PoseJoints(p, g_width, bones);
                         float sunk = 0.0f, air = 1e9f;
                         for (int d = 1; d <= 3; ++d) {
                             const float g1 = Gap(t.toGun, bones, g_seg[1][d]) * 1000.0f, g2 = gapGun(t.toGun, bones, g_seg[1][d]) * 1000.0f;
@@ -1364,7 +2598,7 @@ int main(int argc, char** argv) {
                             handpose::JointPose q = p;
                             q.finger[k][0] = a1, q.finger[k][1] = a2, q.finger[k][2] = a3;
                             float bones[handpose::kBones][12];
-                            handpose::PoseJoints(q, kWidth, bones);
+                            handpose::PoseJoints(q, g_width, bones);
                             float in = 1.0f;
                             for (int d = 1; d <= 3; ++d)
                                 in = std::min({in, gapGun(t.toGun, bones, g_seg[k + 1][d]), Gap(t.toGun, bones, g_seg[k + 1][d])});
@@ -1392,7 +2626,7 @@ int main(int argc, char** argv) {
                             handpose::JointPose q = p;
                             q.thumbOut = out, q.thumbSpread = spread, q.thumbKnuckle = knuckle, q.thumbLast = last;
                             float bones[handpose::kBones][12];
-                            handpose::PoseJoints(q, kWidth, bones);
+                            handpose::PoseJoints(q, g_width, bones);
                             float in = 1.0f;
                             for (int d = 1; d <= 3; ++d)
                                 in = std::min({in, gapGun(t.toGun, bones, g_seg[0][d]), Gap(t.toGun, bones, g_seg[0][d])});
@@ -1402,7 +2636,7 @@ int main(int argc, char** argv) {
                         }
             p = bestThumb;
             Result r;
-            handpose::PoseJoints(p, kWidth, r.bones);
+            handpose::PoseJoints(p, g_width, r.bones);
             float in = 1.0f, sunk = 0.0f;
             for (int f = 0; f < 5; ++f)
                 for (int d = 1; d <= 3; ++d) {

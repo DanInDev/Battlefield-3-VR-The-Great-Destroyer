@@ -39,6 +39,7 @@ enum Key : uint8_t {
     kSprint,                         // Left Shift: the left stick's click
     kGrenade,                        // G
     kSlot1, kSlot2, kSlot5,          // 1, 2, 4: the rifle, the second gun, the launcher
+    kSlot4, kSlot7,                  // 3, 6: the claymore's slot and the knife's, B's (slotkeys.h)
     kScoreboard,                     // Tab: the scoreboard (together mode: the pick input held, mpactions.h, #41)
     kSpot,                           // Q: spot, ConceptCommMenu1 (together mode: the free left hand pointed, its trigger)
     kMelee,                          // F: the quick knife, ConceptMeleeAttack (together mode: a thrust of the gun hand)
@@ -72,6 +73,8 @@ constexpr KeyInfo kKeys[kKeyCount] = {
     {"ConceptSelectInventoryItem1", -1, 0x02, "the first weapon"},
     {"ConceptSelectInventoryItem2", -1, 0x03, "the second weapon"},
     {"ConceptSelectInventoryItem5", -1, 0x05, "the launcher"},
+    {"ConceptSelectInventoryItem4", -1, 0x04, "the claymore (slot 4)"},
+    {"ConceptSelectInventoryItem7", -1, 0x07, "the knife (slot 7)"},
     {"ConceptScoreboard", -1, 0x0F, "the scoreboard"},
     {"ConceptCommMenu1", -1, 0x10, "spot"},
     {"ConceptMeleeAttack", -1, 0x21, "the quick knife"},
@@ -85,8 +88,8 @@ constexpr KeyInfo kKeys[kKeyCount] = {
 constexpr const char* kConcepts[] = {
     "ConceptMoveFB", "ConceptMoveLR", "ConceptJump", "ConceptCrouchOnHold", "ConceptCrouch", "ConceptProne", "ConceptInteract",
     "ConceptReload", "ConceptSprint", "ConceptThrowGrenade", "ConceptSelectInventoryItem1", "ConceptSelectInventoryItem2",
-    "ConceptSelectInventoryItem5", "ConceptScoreboard", "ConceptCommMenu1", "ConceptMeleeAttack", "ConceptQuicktimeInteractDrag",
-    "ConceptQuicktimeFastMelee", "ConceptQuicktimeJumpClimb",
+    "ConceptSelectInventoryItem5", "ConceptSelectInventoryItem4", "ConceptSelectInventoryItem7", "ConceptScoreboard", "ConceptCommMenu1",
+    "ConceptMeleeAttack", "ConceptQuicktimeInteractDrag", "ConceptQuicktimeFastMelee", "ConceptQuicktimeJumpClimb",
     "ConceptQuicktimeCrouchDuck", "ConceptFire", "ConceptZoom",
 };
 constexpr int kConceptCount = static_cast<int>(sizeof(kConcepts) / sizeof(kConcepts[0]));

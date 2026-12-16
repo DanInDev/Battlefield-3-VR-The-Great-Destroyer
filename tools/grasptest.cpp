@@ -37,7 +37,7 @@
 //   23 a fresh squeeze spent only on the frame it takes the rifle
 //   24 the game's aim: at the head within 0.25 s of a drop, back to the gun over a pickup's glide
 //   25 freehands.txt's tests 1, 2 and 3 (src/freetest.h) through the machine with the hands as hands.cpp places
-//      them, two rounds each: every expected event, in order, within 2 frames; the scripts' own steps, 1 to 14
+//      them, two rounds each: every expected event, in order, within 2 frames; the scripts' own steps, 1 to 15
 //   26 the time: 1e5 updates under 50 ms
 //   27-32 tests 4 to 9 through the machine, two rounds each, the hands at their real places (src/freeplaces.cpp,
 //      build\grip.txt's line-up when it has one) and a squeeze claimed as hands.cpp claims it (the free hand on
@@ -82,13 +82,18 @@
 //      with the gun lying far off and a candidate's box round the hand: the lying gun
 //   55 the game's switch as on 2026-11-12: the seated tell 0.24-0.74 s after a hand's take, its gun given from 0.28 s:
 //      with pickrules::SeatedSleeps no return and the arrival; by the tell alone back in the right hand at 0.24 s
-// The Frame's left D-pad right as X (src/ejectkey.h, input.cpp; row 59 is free):
+// The Frame's left D-pad right as X (src/ejectkey.h, input.cpp), and the right A as X on the Touch and the Index:
 //   56 test 12 (src/freetest.h) through the machine, two rounds on its real places: every expected event in order, within 2 frames, and no
 //      other, the same with the magnet on; no place of freeplaces's, no module pressed; through each D-pad window the rifle held by its
 //      pistol grip, by the left for the first five and by the right for the sixth (what the gate reads)
 //   57 the rounds' D-pad level at 72 Hz: test 12's left exactly in its six windows (to a frame), its right never; rounds 1-11 never
 //   58 ejectkey::Step: counts only with the gun in the left hand by its pistol grip as it goes down ("dpadeject 1"), kept until let go,
 //      judged afresh after; 0 never, 2 always, any other number as 1; a reset state's next press is new; never a press without the D-pad
+//   59 ejectkey::StepA: the right A counts only with the gun in the right hand by its pistol grip as it goes down, on the Touch or the Index,
+//      "aeject" and free hands on, no quick-time prompt up, on foot; kept until let go; otherwise it does nothing (the Frame and every other
+//      controller); a reset state's next press is new; never anything without A; A never jumps (the owner, 2026-12-03 evening: "The jump
+//      button's only the joystick"): the jump mapping's down (ejectkey::JumpMappingDown) is the right stick's click's timed press alone, not in
+//      a seat, and has no A to read
 // The magnet (Frame::magnet), the rifle lying flat at a standing soldier's feet:
 //   60 the magnet on, not reaching down: 34.9 cm from its box takes it, 35.1 doesn't; a take at 20 cm is today's, 0.12 s
 //   61 the column: 85 cm straight down, picked up (the magnet's), its glide 0.12 s and 0.1 s a metre past 25 cm (within a frame), armed,
@@ -134,6 +139,13 @@
 //   85 test 14 (the owner, 2026-11-19): a held gun's lever by the hand at work while the other holds the gun by its front alone, both ways, on its
 //      real places (src/freeplaces.cpp's kLeverOver and kLeverUnder on an AN-94's knob) with the squeezes on the lever claimed as handmag::Claims
 //      has them: every expected event, in order, within 2 frames, and no other (the lever's squeezes never regrip; the regrips not forced)
+//   87 two handgrips side by side (the Javelin's, Frame::handgrips): the trigger hand lets go with the other on its own grip: handed over (that hand
+//      holds it alone, armed, its trigger firing it), nothing falls; held so 2 s; both let go: it falls; the other's trigger squeezed at the
+//      hand-over fires only once it has been under 0.4 (the review of 2026-12-09), unread never; the other not seen: it falls; handed back; and
+//      the control, handgrips false: the front held alone, as before
+//   88 test 15 (src/freetest.h), the Javelin's two handgrips, two rounds: handed over to the left as the right lets go, it falls as the left lets go
+//      with the right on no grip, the left's take, handed over back to the right: every expected event, in order, within 2 frames, and no other;
+//      the trigger of the hand that holds it fires it, nothing while it lies
 
 #include <algorithm>
 #include <chrono>
@@ -145,6 +157,7 @@
 #include <iterator>
 #include <limits>
 #include <string>
+#include <type_traits>
 #include <vector>
 
 #include "loadscale.h"
@@ -153,6 +166,8 @@
 #include "../src/freeplaces.h"
 #include "../src/freetest.h"
 #include "../src/grasp.h"
+#include "../src/gunbodies.h"
+#include "../src/javelin.h"
 #include "../src/m320.h"
 #include "../src/pickrules.h"
 #include "../src/pouch.h"
@@ -736,6 +751,7 @@ grasp::Result MirrorResult(const grasp::Result& in) {
     r.reachedFor = Other(in.reachedFor), r.pending = Other(in.pending), r.gameGave = Other(in.gameGave);
     r.missed = Other(in.missed);
     r.stowed = Other(in.stowed), r.drawn = Other(in.drawn);
+    r.handedOver = Other(in.handedOver);
     for (int i = 0; i < 2; ++i)
         r.armed[i] = in.armed[1 - i], r.spent[i] = in.spent[1 - i];
     return r;
@@ -760,7 +776,8 @@ const char* Name(Holder h) {
 
 bool Quiet(const grasp::Result& r) {
     return r.letGo < 0 && r.toBarrel < 0 && r.released < 0 && r.pickedUp < 0 && r.regrip < 0 && r.arrived < 0 &&
-           !r.returned && !r.spent[0] && !r.spent[1] && r.reachedFor < 0 && r.gameGave < 0 && !r.pendingLapsed && r.stowed < 0 && r.drawn < 0;
+           !r.returned && !r.spent[0] && !r.spent[1] && r.reachedFor < 0 && r.gameGave < 0 && !r.pendingLapsed && r.stowed < 0 && r.drawn < 0 &&
+           r.handedOver < 0;
 }
 
 std::string Describe(const grasp::Result& r) {
@@ -783,6 +800,10 @@ std::string Describe(const grasp::Result& r) {
         std::snprintf(b, sizeof(b), " | put away by %d, drawn into %d", r.stowed, r.drawn);
         s += b;
     }
+    if (r.handedOver >= 0) {
+        std::snprintf(b, sizeof(b), " | handed over to %d", r.handedOver);
+        s += b;
+    }
     return s;
 }
 
@@ -796,7 +817,7 @@ bool Same(const grasp::Result& a, const grasp::Result& b) {
            std::strcmp(a.why, b.why) == 0 && a.reachedFor == b.reachedFor && a.candidate == b.candidate && a.pending == b.pending &&
            a.gameGave == b.gameGave && a.pendingLapsed == b.pendingLapsed && a.magnet == b.magnet && close(a.glideFor, b.glideFor) &&
            close(a.reachDepth, b.reachDepth) && close(a.reachOff, b.reachOff) && a.arrivedByMagnet == b.arrivedByMagnet && a.missed == b.missed &&
-           close(a.missOff, b.missOff) && close(a.missDepth, b.missDepth) && a.stowed == b.stowed && a.drawn == b.drawn;
+           close(a.missOff, b.missOff) && close(a.missDepth, b.missDepth) && a.stowed == b.stowed && a.drawn == b.drawn && a.handedOver == b.handedOver;
 }
 
 // The states' rules, every frame (cleared: a new life, lost or free hands off this frame; physRight: the right
@@ -868,8 +889,11 @@ const char* Broken(const grasp::Result& r, bool cleared, int physRight) {
         return "regrip: gliding into that hand from the other's hold";
     if (r.arrived >= 0 && !(r.holder == Holder::kHeld && r.trigger == r.arrived))
         return "arrived: held by that hand";
-    if (r.letGo >= 0 && r.released != r.letGo && r.toBarrel != 1 - r.letGo && r.stowed != r.letGo)
-        return "let go: released by that hand, held by the other's hold or put away";
+    if (r.handedOver >= 0 && !(r.handedOver <= 1 && r.holder == Holder::kHeld && r.trigger == r.handedOver && r.letGo == 1 - r.handedOver &&
+                               r.released < 0 && r.toBarrel < 0 && r.stowed < 0 && !r.armed[1 - r.handedOver]))
+        return "handed over (two handgrips): held by that hand's own grip, the other let go, nothing else";
+    if (r.letGo >= 0 && r.released != r.letGo && r.toBarrel != 1 - r.letGo && r.stowed != r.letGo && r.handedOver != 1 - r.letGo)
+        return "let go: released by that hand, held by the other's hold, handed over to the other's grip (two handgrips) or put away";
     if (r.returned != (cleared && r.returned) || (r.returned && !*r.why))
         return "returned only on a return, with why";
     if (cleared && !(r.holder == Holder::kHeld && r.trigger == physRight && !r.armed[0] && !r.armed[1] &&
@@ -2056,7 +2080,7 @@ void Row24(Run& run) {
 struct Event {
     double t;
     char kind;  // g let go, r released, b to barrel, p picked up, R regrip, a arrived, x returned; q reached for a dropped gun of the
-                // game's, G the game gave it, L the take waiting lapsed; s put away, d drawn from its place
+                // game's, G the game gave it, L the take waiting lapsed; s put away, d drawn from its place; h handed over (two handgrips)
     int side;
 };
 
@@ -2085,6 +2109,8 @@ void Events(const grasp::Result& r, double t, std::vector<Event>& out) {
         out.push_back({t, 's', r.stowed});
     if (r.drawn >= 0)
         out.push_back({t, 'd', r.drawn});
+    if (r.handedOver >= 0)
+        out.push_back({t, 'h', r.handedOver});
 }
 
 // ---- Rounds 4-9's places (src/freeplaces.cpp) and the claim, as hands.cpp has them ----
@@ -2260,11 +2286,23 @@ std::vector<Event> Film(Run& run, int test, int rounds, std::vector<grasp::Frame
     const Pose head = test == 11 ? Moved(Identity(), {0.0f, 1.6f, 0.0f}) : kFilmHead;
     const Pose standIn = kFilmStandIn;  // head space
     const Pose front = Moved(standIn, {0.12f, -0.15f, -0.30f});
-    const float guard[2][3] = {{0.02f, -0.03f, 0.55f}, {-0.02f, -0.03f, 0.55f}};  // each side's hold on the handguard (model)
+    float guard[2][3] = {{0.02f, -0.03f, 0.55f}, {-0.02f, -0.03f, 0.55f}};  // each side's hold on the handguard (model)
     const Pose floor = test == 11 ? FlatAt(0.0f, -0.45f) : Floor();
     const bool real = test >= 4;
     const double lieAfter = real ? 0.0 : 0.6;
     grasp::Frame f = Base();
+    // (Test 15, the Javelin's two handgrips, Frame::handgrips: each hand's grip point its own grip's stand-in palm (javelin.h, as the held row has
+    // them till its palms are measured), its hold on the other grip that grip's own (the profile's support for that side), its hull's box.)
+    if (test == 15) {
+        f.handgrips = true;
+        const gunbodies::Body* body = gunbodies::For(javelin::kShape);
+        for (int i = 0; i < 3; ++i) {
+            f.gripPoint[R][i] = guard[R][i] = javelin::kStandInRightPalm[i];
+            f.gripPoint[L][i] = guard[L][i] = javelin::kStandInLeftPalm[i];
+            f.boxMin[i] = body ? body->hullMin[i] : kHullMin[i];
+            f.boxMax[i] = body ? body->hullMax[i] : kHullMax[i];
+        }
+    }
     Put(f.lyingRoom, floor);
     Pose hand[2] = {Mul(head, Mirror(standIn)), Mul(head, standIn)};
     Where was[2] = {Where::kNone, Where::kNone};
@@ -2523,23 +2561,34 @@ void Row25(Run& run) {
         freetest::At(1, t, s);
         expect(s[0].where == Where::kNone && s[1].where == Where::kNone && s[1].squeeze == 0.0f, "1 outside its round");
     }
-    freetest::At(16, 1.0f, s);
-    expect(s[0].where == Where::kNone && s[1].where == Where::kNone, "no test 16");
-    // Round 15 (#90): the right holds the sidearm all along; the left at it open, squeezed 1-5 s, open again.
-    freetest::At(15, 0.7f, s);
-    expect(s[R].where == Where::kStandIn && s[R].squeeze == 1.0f && s[L].where == Where::kGuard && s[L].squeeze == 0.0f, "15 at 0.7 s: the left at it, open");
-    freetest::At(15, 3.0f, s);
-    expect(s[L].where == Where::kGuard && s[L].squeeze == 1.0f, "15 at 3 s: the left squeezed round the grip");
-    freetest::At(15, 5.2f, s);
-    expect(s[L].where == Where::kGuard && s[L].squeeze == 0.0f, "15 at 5.2 s: open again");
-    freetest::At(15, 7.0f, s);
-    expect(s[L].where == Where::kNone && s[R].where == Where::kStandIn, "15 at 7 s: the left as the stand-in has it");
-    // Rounds 4-9 (and 10, 11, 12, 13, 14).
-    expect(std::size(freetest::kRound) == 16 && freetest::kRound[15] == 8.0f && freetest::kRound[14] == 24.0f && freetest::kRound[13] == 44.0f && freetest::kRound[12] == 18.0f &&
+    freetest::At(17, 1.0f, s);
+    expect(s[0].where == Where::kNone && s[1].where == Where::kNone, "no test 17");
+    // Round 15, the Javelin's two handgrips: the left on its own grip (the guard's place) while the right holds it, the right's grip open at 3 s,
+    // the left's trigger at 5 s, the left's take at 10 s, the right's trigger at 18 s.
+    freetest::At(15, 2.0f, s);
+    expect(s[L].where == Where::kGuard && s[L].squeeze == 1.0f && s[R].where == Where::kStandIn && s[R].squeeze == 1.0f, "15 at 2 s");
+    freetest::At(15, 5.0f, s);
+    expect(s[L].trigger == 1.0f && s[R].squeeze == 0.0f && s[R].trigger == 0.0f, "15 at 5 s: the left's trigger, the right's grip open");
+    freetest::At(15, 10.1f, s);
+    expect(s[L].where == Where::kMirror && s[L].forceTake && s[L].squeeze == 1.0f, "15 at 10.1 s: the left's take");
+    freetest::At(15, 18.0f, s);
+    expect(s[R].where == Where::kGuard && s[R].trigger == 1.0f && s[L].where == Where::kNone, "15 at 18 s: the right's trigger, the left gone");
+    // Round 16 (#90): the right holds the sidearm all along; the left at it open, squeezed 1-5 s, open again.
+    freetest::At(16, 0.7f, s);
+    expect(s[R].where == Where::kStandIn && s[R].squeeze == 1.0f && s[L].where == Where::kGuard && s[L].squeeze == 0.0f, "16 at 0.7 s: the left at it, open");
+    freetest::At(16, 3.0f, s);
+    expect(s[L].where == Where::kGuard && s[L].squeeze == 1.0f, "16 at 3 s: the left squeezed round the grip");
+    freetest::At(16, 5.2f, s);
+    expect(s[L].where == Where::kGuard && s[L].squeeze == 0.0f, "16 at 5.2 s: open again");
+    freetest::At(16, 7.0f, s);
+    expect(s[L].where == Where::kNone && s[R].where == Where::kStandIn, "16 at 7 s: the left as the stand-in has it");
+    // Rounds 4-9 (and 10 to 16).
+    expect(std::size(freetest::kRound) == 17 && freetest::kRound[16] == 8.0f && freetest::kRound[15] == 20.0f && freetest::kRound[14] == 24.0f && freetest::kRound[13] == 44.0f &&
+               freetest::kRound[12] == 18.0f &&
                freetest::kRound[11] == 35.0f && freetest::kRound[10] == 60.0f && freetest::kRound[4] == 22.0f &&
                freetest::kRound[5] == 32.0f && freetest::kRound[6] == 20.0f &&
                freetest::kRound[7] == 26.0f && freetest::kRound[8] == 16.0f && freetest::kRound[9] == 14.0f,
-           "the rounds 22, 32, 20, 26, 16, 14, 60, 35, 18, 44, 24 s");
+           "the rounds 22, 32, 20, 26, 16, 14, 60, 35, 18, 44, 24, 20, 8 s");
     freetest::At(14, 3.8f, s);
     expect(s[R].where == Where::kLeverOver && Near(s[R].along, 0.42f, 1e-4f) && s[R].trigger == 1.0f && s[R].squeeze == 0.0f && s[L].where == Where::kGuard &&
                s[L].squeeze == 1.0f,
@@ -3906,6 +3955,150 @@ void Row58(Run&) {
                 }
             }
         Check("58h", "1000 frames without the D-pad, every mode and grip: never a press, an edge or a let-go", bad == 0, "%d frames otherwise", bad);
+    }
+}
+
+// The right A (ejectkey::StepA). Args: a, on ("aeject" and free hands), abProfile (the Touch or the Index), gripHand, qte, elsewhere (a seat, a vehicle).
+void Row59(Run&) {
+    using ejectkey::JumpMappingDown;
+    using ejectkey::Out;
+    using ejectkey::State;
+    using ejectkey::StepA;
+    // a: the Touch/Index, the right on the pistol grip: X's press each frame held, one edge, the let-go counted (never a jump: 59i).
+    {
+        State s;
+        int presses = 0, edges = 0;
+        for (int i = 0; i < 4; ++i) {
+            const Out o = StepA(s, true, true, true, 1, false, false);
+            presses += o.press, edges += o.edge;
+        }
+        const Out up = StepA(s, false, true, true, 1, false, false);
+        Check("59a", "the Touch/Index, the right on the pistol grip: X's press each frame held, one edge, its let-go counted",
+              presses == 4 && edges == 1 && up.letGo && up.counts && !up.press, "%d presses, %d edges", presses, edges);
+    }
+    // b: every way it doesn't count (the Frame or another controller; the left on the grip, nobody; a quick-time prompt; a seat or a vehicle; "aeject 0"
+    // or free hands off): A does nothing, held or not: no press of X (and never a jump: 59i).
+    {
+        struct Case {
+            const char* name;
+            bool on, ab;
+            int grip;
+            bool qte, elsewhere;
+        };
+        const Case cases[] = {{"the Frame", true, false, 1, false, false},          {"the gun in the left hand", true, true, 0, false, false},
+                              {"nobody on the pistol grip", true, true, -1, false, false}, {"a quick-time prompt up", true, true, 1, true, false},
+                              {"a seat or a vehicle", true, true, 1, false, true},        {"aeject 0", false, true, 1, false, false}};
+        std::string wrong;
+        for (const Case& c : cases) {
+            State s;
+            bool ok = true;
+            const bool pattern[] = {false, true, true, true, false, true, false, false};
+            for (const bool a : pattern) {
+                const Out o = StepA(s, a, c.on, c.ab, c.grip, c.qte, c.elsewhere);
+                ok = ok && !o.press && !o.counts;
+            }
+            if (!ok)
+                wrong += std::string(c.name) + "; ";
+        }
+        Check("59b", "the Frame, the left's grip, nobody's, a quick-time prompt, a seat, aeject 0: A does nothing, never X", wrong.empty(), "%s",
+              wrong.empty() ? "as written" : wrong.c_str());
+    }
+    // c: judged as it goes down: the gun to the left hand (or let go) during a counted press keeps it X's until let go; and a quick-time prompt
+    // coming up meanwhile neither.
+    {
+        State s;
+        bool all = StepA(s, true, true, true, 1, false, false).press;
+        for (const int grip : {0, -1, 0})
+            all = all && StepA(s, true, true, true, grip, false, false).press;
+        all = all && StepA(s, true, true, true, 0, true, false).press;
+        const Out up = StepA(s, false, true, true, 0, false, false);
+        Check("59c", "the gun out of the right's grip, a prompt up, during a counted press: X's until let go", all && !up.press && up.counts, "%s",
+              all ? "held throughout" : "cut");
+    }
+    // d: the other way: the right takes the gun during a press that didn't count: it does nothing on until let go; the next press judged afresh counts.
+    {
+        State s;
+        bool nothingOn = !StepA(s, true, true, true, 0, false, false).press;
+        for (int i = 0; i < 4; ++i)
+            nothingOn = nothingOn && !StepA(s, true, true, true, 1, false, false).press;
+        StepA(s, false, true, true, 1, false, false);
+        const Out again = StepA(s, true, true, true, 1, false, false);
+        Check("59d", "the gun into the right's grip during a press that didn't count: nothing until let go; the next press is X's",
+              nothingOn && again.press && again.edge, "%s; the next %s", nothingOn ? "nothing throughout" : "X's midway", again.press ? "X's" : "not X's");
+    }
+    // e: a reset state (ReleaseAll) with A still down: the next frame a new press, judged afresh.
+    {
+        State s;
+        StepA(s, true, true, true, 0, false, false);
+        s = State{};
+        const Out o = StepA(s, true, true, true, 1, false, false);
+        Check("59e", "a reset state with A still down: the next frame a new press, judged afresh", o.edge && o.press, "edge %d, press %d", o.edge, o.press);
+    }
+    // f: nothing by accident: A never down, every way: never a press, an edge or a let-go.
+    {
+        int bad = 0;
+        for (const bool on : {false, true})
+            for (const bool ab : {false, true})
+                for (const int grip : {0, 1, -1})
+                    for (const bool qte : {false, true}) {
+                        State s;
+                        for (int i = 0; i < 200; ++i) {
+                            const Out o = StepA(s, false, on, ab, grip, qte, false);
+                            bad += o.press || o.edge || o.letGo || o.counts;
+                        }
+                    }
+        Check("59f", "frames without A, every way: never a press, an edge or a let-go", bad == 0, "%d frames otherwise", bad);
+    }
+    // g: the D-pad's Step untouched by A's: the same state type, its own rule (the left's grip), a press of A never one of the D-pad's.
+    {
+        State d, a;
+        const Out od = ejectkey::Step(d, true, 1, 1), oa = StepA(a, true, true, true, 1, false, false);
+        Check("59g", "the right's grip: the D-pad's right nothing (dpadeject 1), A X's", !od.press && oa.press, "D-pad %d, A %d", od.press, oa.press);
+    }
+    // h: free hands dormant (empty hands, the knife, a gun with no profile, a launcher: the grasp cleared to the right, GripHand 1) or the gun put
+    // away: AGripHand gives -1, so A does nothing and never presses X; awake with the right on the grip it counts.
+    {
+        bool ok = true;
+        for (const bool stowed : {false, true}) {
+            State s;
+            for (const bool a : {true, true, false, true, false}) {
+                const Out o = StepA(s, a, true, true, ejectkey::AGripHand(false, stowed, 1), false, false);
+                ok = ok && !o.press && !o.counts;
+            }
+            State t;
+            const Out o = StepA(t, true, true, true, ejectkey::AGripHand(true, true, 1), false, false);
+            ok = ok && !o.press;
+        }
+        State w;
+        const Out awake = StepA(w, true, true, true, ejectkey::AGripHand(true, false, 1), false, false);
+        Check("59h", "free hands dormant (grip reported 1) or the gun put away: A does nothing, never X; awake with the right on the grip: X's",
+              ok && awake.press, "dormant %s, awake %s", ok ? "nothing" : "X's", awake.press ? "X's" : "nothing");
+    }
+    // i: A never jumps (the owner, 2026-12-03 evening: "The jump button's only the joystick"). The jump mapping's down (JumpMappingDown) takes only
+    // the right stick's click's timed press and the seat: A is no input to it, by its very type. With A pressed and judged every way StepA can
+    // (each controller, grip, prompt, seat, aeject; held, tapped, let go), the jump is the stick's alone: pressed with the stick's press on foot,
+    // never in a seat, never without it.
+    {
+        static_assert(std::is_same<decltype(&JumpMappingDown), bool (*)(bool, bool)>::value,
+                      "the jump mapping's down reads the stick's press and the seat only: no A");
+        int wrong = 0, cases = 0;
+        for (const bool on : {false, true})
+            for (const bool ab : {false, true})
+                for (const int grip : {0, 1, -1})
+                    for (const bool qte : {false, true})
+                        for (const bool elsewhere : {false, true})
+                            for (const bool stick : {false, true}) {
+                                State s;
+                                for (const bool a : {true, true, true, false, true, false, false, true}) {
+                                    StepA(s, a, on, ab, grip, qte, elsewhere);
+                                    const bool seated = elsewhere;
+                                    wrong += JumpMappingDown(stick, seated) != (stick && !seated);
+                                    ++cases;
+                                }
+                            }
+        Check("59i", "A never jumps: the jump mapping's down is the right stick's press alone (on foot), whatever A does, every way",
+              wrong == 0 && JumpMappingDown(true, false) && !JumpMappingDown(true, true) && !JumpMappingDown(false, false) && !JumpMappingDown(false, true),
+              "%d of %d frames otherwise", wrong, cases);
     }
 }
 
@@ -5799,6 +5992,145 @@ void Row86(Run& run) {
                  "hands.cpp)", r.pickedUp == L, "%s", Describe(r).c_str());
 }
 
+// ---- Row 87: two handgrips side by side (the Javelin's, Frame::handgrips): either grip alone a full hold ----
+void Row87(Run& run) {
+    // (a) The right lets go with the left on its own grip, the left's trigger off: the left holds it, its trigger fires it at once; nothing falls.
+    grasp::Frame f = Base();
+    f.handgrips = true;
+    f.hand[L].onSupport = true;
+    f.hand[L].squeeze = 0.9f;
+    const grasp::Result over = Drop(run, f, R);
+    Check("87a", "two handgrips: the right lets go with the left on its own grip (its trigger off): the left holds it alone by its own grip, armed, its "
+                 "trigger firing it; nothing falls, no front held alone",
+          over.letGo == R && over.handedOver == L && over.holder == Holder::kHeld && over.trigger == L && over.armed[L] && over.fireHand == L &&
+              over.released == -1 && over.toBarrel == -1,
+          "%s", Describe(over).c_str());
+    f.hand[L].onSupport = false;  // (hands.cpp: its hold on the other grip over, it holds the gun now)
+    const Span kept = Hold(run, f, 144);
+    Check("87b", "... held by the left alone for 2 s, its grip squeezed: stays, its trigger fires it", kept.changed == 0 && kept.fires == 144,
+          "%d frames otherwise, %d firing", kept.changed, kept.fires);
+    // (c) Both let go: the left lets go too, the right not on its grip: it falls.
+    const grasp::Result fall = Drop(run, f, L);
+    Check("87c", "... the left lets go too, the right on no grip: it falls (both let go)", fall.letGo == L && fall.released == L && fall.holder == Holder::kLoose,
+          "%s", Describe(fall).c_str());
+
+    // (d) The review of 2026-12-09: the left's trigger squeezed at the hand-over never fires then (its latch re-armed by its last time off, before the
+    // squeeze, would have fired it at once); only once it has been under kArm again.
+    run.Reset();
+    f = Base();
+    f.handgrips = true;
+    f.hand[L].onSupport = true;
+    f.hand[L].squeeze = 0.9f;
+    f.hand[L].trigger = 0.1f;
+    run.Steps(f, 5);  // (its trigger off a while: its latch re-armed)
+    f.hand[L].trigger = 0.9f;
+    const grasp::Result squeezed = Drop(run, f, R);
+    f.hand[L].onSupport = false;
+    const Span held = Hold(run, f, 36);
+    f.hand[L].trigger = 0.1f;
+    const grasp::Result off = run.Step(f);
+    f.hand[L].trigger = 0.9f;
+    const grasp::Result again = run.Step(f);
+    Check("87d", "the left's trigger squeezed as the right lets go: handed over, never firing at the hand-over nor while it stays squeezed (0.5 s); let "
+                 "off under 0.4, it fires: the trigger's latch as at a take",
+          squeezed.handedOver == L && squeezed.fireHand == -1 && held.fires == 0 && held.changed == 0 && off.fireHand == L && again.fireHand == L,
+          "%s; %d frames firing while squeezed; let off: fires %d; squeezed again: fires %d", Describe(squeezed).c_str(), held.fires, off.fireHand,
+          again.fireHand);
+
+    // (e) The left's trigger unread at the hand-over (its controller's trigger not a number): not re-armed till it's read under kArm.
+    run.Reset();
+    f = Base();
+    f.handgrips = true;
+    f.hand[L].onSupport = true;
+    f.hand[L].squeeze = 0.9f;
+    f.hand[L].trigger = std::nanf("");
+    const grasp::Result unread = Drop(run, f, R);
+    Check("87e", "the left's trigger unread as the right lets go: handed over, nothing fires", unread.handedOver == L && unread.fireHand == -1,
+          "%s", Describe(unread).c_str());
+
+    // (f) The left on its own grip not seen as the right lets go: it falls, as from any hold (a hand not seen holds nothing new).
+    run.Reset();
+    f = Base();
+    f.handgrips = true;
+    f.hand[L].onSupport = true;
+    f.hand[L].tracked = false;
+    const grasp::Result unseen = Drop(run, f, R);
+    Check("87f", "the left's grip not seen as the right lets go: it falls, nothing handed over", unseen.released == R && unseen.handedOver == -1 &&
+              unseen.holder == Holder::kLoose, "%s", Describe(unseen).c_str());
+
+    // (g) The control, every other gun (handgrips false): the same let-go leaves the gun on the left's front alone, nothing fires (row 7).
+    run.Reset();
+    f = Base();
+    f.hand[L].onSupport = true;
+    f.hand[L].squeeze = 0.9f;
+    const grasp::Result front = Drop(run, f, R);
+    Check("87g", "without handgrips (every other gun): held by the left's front alone, nothing fires, as before", front.toBarrel == L &&
+              front.handedOver == -1 && front.holder == Holder::kBarrel && front.fireHand == -1, "%s", Describe(front).c_str());
+
+    // (h) Handed over twice: the left lets go with the right back on its own grip: the right holds it again.
+    run.Reset();
+    f = Base();
+    f.handgrips = true;
+    f.hand[L].onSupport = true;
+    f.hand[L].squeeze = 0.9f;
+    Drop(run, f, R);
+    f.hand[L].onSupport = false;
+    run.Steps(f, 36);
+    f.hand[R].onSupport = true;
+    f.hand[R].squeeze = 0.9f;
+    run.Steps(f, 10);
+    const grasp::Result back = Drop(run, f, L);
+    Check("87h", "... the right back on its own grip, the left lets go: handed back to the right, its trigger firing it", back.letGo == L &&
+              back.handedOver == R && back.holder == Holder::kHeld && back.trigger == R && back.fireHand == R, "%s", Describe(back).c_str());
+}
+
+// ---- Row 88: round 15, the Javelin's two handgrips (src/freetest.h), two rounds: every expected event, and which trigger fires it ----
+void Row88(Run& run) {
+    const std::vector<Expected> want = {{3.04, 'g', R}, {3.04, 'h', L}, {7.04, 'g', L}, {7.04, 'r', L},
+                                        {10.0, 'p', L}, {10.12, 'a', L}, {15.04, 'g', L}, {15.04, 'h', R}};
+    run.Reset();
+    std::vector<grasp::Result> results;
+    std::vector<grasp::Frame> made;
+    const std::vector<Event> got = Film(run, 15, 2, &made, nullptr, true, &results);
+    const double round = freetest::kRound[15];
+    std::vector<Expected> all;
+    for (int k = 0; k < 2; ++k)
+        for (const Expected& e : want)
+            all.push_back({e.t + k * round, e.kind, e.side});
+    bool ok = got.size() == all.size();
+    double worst = 0.0;
+    for (size_t i = 0; i < got.size() && i < all.size(); ++i) {
+        ok = ok && got[i].kind == all[i].kind && got[i].side == all[i].side;
+        worst = std::max(worst, std::fabs(got[i].t - all[i].t));
+    }
+    ok = ok && worst <= 2.0 / 72.0 + 1e-6;
+    bool handgrips = !made.empty();
+    for (const grasp::Frame& f : made)
+        handgrips = handgrips && f.handgrips;
+    Check("88a", "test 15 (the Javelin's two handgrips), two rounds of 20 s: handed over to the left as the right lets go, it falls as the left lets go "
+                 "with the right on no grip, the left's take, handed over to the right: every expected event, in order, within 2 frames, and no other",
+          ok && handgrips, "%zu events (%zu expected), the worst %.3f s off, handgrips on every frame %d%s%s", got.size(), all.size(), worst, handgrips,
+          ok ? "" : ": ", ok ? "" : List(got).c_str());
+    // Which trigger fires it: the right's while it holds it, the left's alone from the hand-over (its trigger off then: at once), none while it lies,
+    // the left's again after its take, the right's from the hand-over back; each pull of a trigger (5 s, 18 s) by the hand that holds it.
+    int wrong = 0, firstWrong = -1, pulls = 0;
+    for (size_t n = 0; n < results.size(); ++n) {
+        const double into = std::fmod(n / 72.0, round);
+        const int want = into > 3.1 && into < 6.9 ? L : into > 7.1 && into < 9.9 ? -1 : into > 10.2 && into < 14.9 ? L : into > 15.1 && into < 19.9 ? R
+                       : into > 0.1 && into < 2.9 ? R : -2;
+        if (want == -2)
+            continue;
+        if (results[n].fireHand != want && !wrong++)
+            firstWrong = static_cast<int>(n);
+        pulls += (std::fabs(into - 5.0) < 0.2 && results[n].fireHand == L) || (std::fabs(into - 18.0) < 0.2 && results[n].fireHand == R);
+    }
+    Check("88b", "test 15: the trigger of the hand that holds it fires it, by its own grip alone (the right's, the left's after the hand-over and after its "
+                 "take, the right's after the hand-over back), nothing while it lies; each pull by that hand",
+          wrong == 0 && pulls == 2 * 2 * 29, "%d frames otherwise%s; %d frames of the pulls by the hand that holds it (%d expected)", wrong,
+          firstWrong >= 0 ? (" (the first at " + std::to_string(firstWrong / 72.0) + " s: " + Describe(results[firstWrong]) + ")").c_str() : "", pulls,
+          2 * 2 * 29);
+}
+
 void Row(const char* id, void (*row)(Run&)) {
     Run a(false), b(true);
     g_mirrored = false;
@@ -5883,6 +6215,7 @@ int main() {
     Row("56", Row56);
     Row("57", Row57);
     Row("58", Row58);
+    Row("59", Row59);
     Row("60", Row60);
     Row("61", Row61);
     Row("62", Row62);
@@ -5912,6 +6245,8 @@ int main() {
     Row("84", Row84);
     Row("85", Row85);
     Row("86", Row86);
+    Row("87", Row87);
+    Row("88", Row88);
     std::printf("%d of %d checks failed\n", g_failed, g_counted);
     return g_failed;
 }

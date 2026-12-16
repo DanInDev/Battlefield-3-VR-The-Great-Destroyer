@@ -20,7 +20,7 @@ namespace m1911rows {
 inline constexpr unsigned kBody = 9828, kBodyStart = 0, kDepth = 10380;
 inline constexpr int kFrameBone = 1, kMagBone = 0, kTriggerBone = 2, kHammerBone = 3, kSlideBone = 4;
 // Its row in ClearRifleSpread's table (its own GunSwayData in Weapons/M1911/M1911, c3918bf9), and its collision shape's name (shaperecipes.h).
-inline constexpr size_t kSpreadRow = 17;
+inline constexpr size_t kSpreadRow = 26;  // after the P90's (25), the original's last; skin.cpp asserts it is the table's last
 inline constexpr const char* kShape = "m1911";
 inline constexpr float kSpeed = 300.0f;  // its bullets' InitialSpeed (m/s), the same file
 

@@ -27,7 +27,8 @@
 //   t8  its holster (holster.h): the AT4 in slot 0 with the Mk11 in slot 1 (the scene's kit on Swordbreaker): behind the neck, the Mk11 at the left
 //       shoulder; with no secondary: the left shoulder
 //   t9  the game's use (SKIP without build\bf3_mem.exe): every row pickups.cpp checks it by (its code's FNV-1a 64, its bytes, its words) as the image
-//       has them, and each row word for word in src/pickups.cpp
+//       has them, and each row word for word in src/pickups.cpp; t9b the same rows against build\bf3_mem_20261210_update.exe (the 2026-12-10
+//       update), each at that build's own place with its own hash, bytes and word (gamebuild.h)
 //   t10 its rocket's start (src/at4shot.h, SKIP without build\survey\AT4R_R10_scan.txt): the roof's dump of its FiringFunctionData is its own; the
 //       same with the SMAW's, the RPG-7's or the enemies' RPG-7's numbers, or another class, never; its start as last written there, never another's
 //   t10b the SMAW's alike (skin.cpp's ClearLauncherSpread, its writer and its putting back): the roof's two exact matches the AT4's and the
@@ -81,6 +82,22 @@
 //       one something of the hands' takes in its first frame or has by its next, one begun at a place or by a hand holding something, any bar, a
 //       prompt's gap, asleep, "usereach 1" or an unread hand; TapBarOf's bars and their order; the belly with a gun in a hand only in its own zone (the
 //       owner's nine squeezes at the cellar's door the door's now, the pouch's two takes the belly's); hands.cpp's, input.cpp's and pickups.cpp's lines
+//   t20 the rocket along the tube's sights (at4shot.h's DirectionAlong, SightsLineOnFrame, ShotOurs with a direction written; the owner's misses of
+//       2026-12-03, the roof's raise swinging the game's view off the tube as its Fire opens): the tube on the view: the data's own direction at every
+//       yaw and pitch, with or without the camera's up; the owner's second shot replayed (the view 6.3 degrees off the look, 2.65 at the shot): the
+//       flight put into the world by the game's own eye is the look's line with the data's lift over it, to 1e-5; a rolled eye alike (its up row), a
+//       row turned over the same, one 70 degrees off taken as none; no line or eye: refused; the sights' line on the frame the mesh's to 0.02 degrees
+//       and SightsTurn's turn onto z; a direction written there its own only as last written; skin.cpp's, camera.cpp's, aim.cpp's and hands.cpp's lines
+//   t21 a click near the gun (usepoint.h's Ask::kNear; the owner, 2026-12-09: "I should be able to not even hold grip, but click grip, and it should
+//       activate the scripted event"): door 1 (the left's click by the gun; the front click whose hold isn't taken again) and door 2 (the right's click,
+//       its regrip click let go again) replayed, asked as they're let go; the mortar's clicks (the carrier's, the left's moving a little by the belly)
+//       asked, one held from before by the belly never; a hold by the gun the gun's (32 frames down asked, 33 never); a belly magazine, a module's take
+//       (a magazine pulled free, the lever drawn to chamber, the handle, a shell, the M320's barrel and round, the aerial), a shoulder's draw, the
+//       grenade, the knife, a fist held walking past, the gift prompt and no prompt: never; one use for both hands; the undo (the gun dropped, kept,
+//       squeezed again first); the trigger pulled; carried 8 cm; the prompt's gaps; a moment's failure; why a grip doesn't answer; the front click's
+//       fallbacks; the review of its first build: the grenade launcher's grip no front (no tap, a hold never the door), a held gun's seated magazine
+//       or lever taken and let go in place asked (pulled free, drawn to chamber, the lid, held: never), a place of the hands' after a click's let-go
+//       never; hands.cpp's lines, handmag.cpp's kLeverToCharge
 // Usage: at4test [<folder with the mesh dumps and bf3_mem.exe> [<folder with the recordings>]] (build and build\survey by default, from the project's
 // folder). Reads only.
 
@@ -1165,33 +1182,37 @@ int main(int argc, char** argv) {
               what);
     }
 
-    // ---- t9: the game's use against the image ----
-    {
+    // ---- t9: the game's use against the image; t9b: against the 2026-12-10 update's, by its own places and values (gamebuild.h) ----
+    for (const gamebuild::Build build : {gamebuild::kOriginal, gamebuild::kUpdate1210}) {
+        const bool original = build == gamebuild::kOriginal;
+        const char* const file = original ? "bf3_mem.exe" : "bf3_mem_20261210_update.exe";
+        const char* const id = original ? "t9" : "t9b";
         Image image;
-        if (!image.Load(dir + "\\bf3_mem.exe")) {
-            Skip("t9 the game's use (bf3_mem.exe not there)");
-        } else {
-            const std::string pickups = ReadText("src\\pickups.cpp");
-            int code = 0, bytes = 0, words = 0, written = 0;
-            for (const CodeRow& r : kUseCode) {
-                std::vector<uint8_t> b(r.size);
-                code += image.Read(r.at, b.data(), b.size()) && Fnv(b.data(), b.size()) == r.fnv;
-                written += !pickups.empty() && pickups.find(r.text) != std::string::npos;
-            }
-            for (const BytesRow& r : kUseBytes) {
-                std::vector<uint8_t> b(r.size);
-                bytes += image.Read(r.at, b.data(), b.size()) && std::memcmp(b.data(), r.bytes, r.size) == 0;
-            }
-            for (const WordRow& r : kUseWords) {
-                uint32_t v = 0;
-                words += image.Read(r.at, &v, r.size) && v == r.value;
-                written += !pickups.empty() && pickups.find(r.text) != std::string::npos;
-            }
-            const int codes = static_cast<int>(std::size(kUseCode)), byteRows = static_cast<int>(std::size(kUseBytes)), wordRows = static_cast<int>(std::size(kUseWords));
-            std::snprintf(what, sizeof(what), "t9 the game's use as bf3_mem.exe has it: %d of %d pieces of code by their FNV-1a 64, %d of %d runs of bytes, %d of %d words; %d of %d rows word for word in src\\pickups.cpp",
-                          code, codes, bytes, byteRows, words, wordRows, written, codes + wordRows);
-            Check(code == codes && bytes == byteRows && words == wordRows && written == codes + wordRows, what);
+        if (!image.Load(dir + "\\" + file)) {
+            std::snprintf(what, sizeof(what), "%s the game's use (%s not there)", id, file);
+            Skip(what);
+            continue;
         }
+        const std::string pickups = ReadText("src\\pickups.cpp");
+        int code = 0, bytes = 0, words = 0, written = 0;
+        for (const CodeRow& r : kUseCode) {
+            std::vector<uint8_t> b(r.size);
+            code += image.Read(gamebuild::MapVa(build, r.at), b.data(), b.size()) && Fnv(b.data(), b.size()) == gamebuild::Fnv(build, r.at, r.size, r.fnv);
+            written += !pickups.empty() && pickups.find(r.text) != std::string::npos;
+        }
+        for (const BytesRow& r : kUseBytes) {
+            std::vector<uint8_t> b(r.size);
+            bytes += image.Read(gamebuild::MapVa(build, r.at), b.data(), b.size()) && gamebuild::Same(build, r.at, r.bytes, b.data(), r.size);
+        }
+        for (const WordRow& r : kUseWords) {
+            uint32_t v = 0, is = 0;
+            words += image.Read(gamebuild::MapVa(build, r.at), &v, r.size) && gamebuild::Word(build, r.at, r.value, is) && v == is;
+            written += !pickups.empty() && pickups.find(r.text) != std::string::npos;
+        }
+        const int codes = static_cast<int>(std::size(kUseCode)), byteRows = static_cast<int>(std::size(kUseBytes)), wordRows = static_cast<int>(std::size(kUseWords));
+        std::snprintf(what, sizeof(what), "%s the game's use as %s has it (%s): %d of %d pieces of code by their FNV-1a 64, %d of %d runs of bytes, %d of %d words; %d of %d rows word for word in src\\pickups.cpp",
+                      id, file, gamebuild::Name(build), code, codes, bytes, byteRows, words, wordRows, written, codes + wordRows);
+        Check(code == codes && bytes == byteRows && words == wordRows && written == codes + wordRows, what);
     }
 
     // ---- t10: its rocket's start written in its own firing data alone (at4shot.h), against the roof's dump ----
@@ -2022,7 +2043,8 @@ int main(int argc, char** argv) {
                 "        const bool within = d < reach || (f.magnet && hand.settled && atRest && d < sphere);\n        float rank = -1.0f, depth = 0.0f, off = 0.0f;\n"
                 "        if (!within && f.magnet && hand.reachDown && hand.settled && atRest &&\n            !grasp::MagnetReach(",
                 "            rank = -1.0f;\n        return usepoint::LyingFirst(point, target, d, within, rank, reach);\n    };",
-                "        const bool yieldWanted = uf.point.on || (!was.down && in.squeeze >= usepoint::kSqueezeOn) || (was.owned && !was.asked) || was.tap;\n"
+                "        const bool yieldWanted = uf.point.on || (!was.down && in.squeeze >= usepoint::kSqueezeOn) || (was.owned && !was.asked) || was.tap ||\n"
+                "                                 was.nearClick || was.nearLet;\n"
                 "        u.yield = yieldWanted && UseYields(s, f, in, hr, uf.point, uf.gunHeld, anywhere, &yieldWhy[s]);",
             };
             int found = 0;
@@ -2382,7 +2404,7 @@ int main(int argc, char** argv) {
                 "    const bool anywhere = !pickups::Tuning().useReach;",
                 "    uf.asleep = anywhere ? f.newLife || g_bridging || input::QteFightLive() : !enabled || f.frozen || f.newLife;",
                 "    uf.point.on = shown && (anywhere || placed);",
-                "(holder == Holder::kBarrel && g_grasp.barrel == s) ||\n                              (s == 1 && !enabled);",
+                "(holder == Holder::kBarrel && g_grasp.barrel == s) ||\n                              (s == (knifeHand == 0 ? 0 : 1) && !enabled);",
                 "        const bool onPistol = s == 0 && (g_pistolSupport || g_pistolBlend > 0.0f || SlideHeld() || pistolmag::Holding());\n"
                 "        u.empty = !holdsGun && !in.busy && !in.onSupport && !onPistol;",
                 "    const bool testing = UseTestHand(f, hr, uf, anywhere, now, &yieldWhy[0]);\n    usepoint::Update(uf, g_usePoint, out);",
@@ -2391,7 +2413,7 @@ int main(int argc, char** argv) {
                 "    } else if (usepoint::Transient(why) && usepoint::Rearm(g_usePoint, side)) {",
                 "        g_useDoneBy[side] = g_useAsked.entity;",
                 "        c.use = g_useSpentBy[s] && !UseDoneGone(s, GetTickCount64());",
-                "        g_emptyNow[s].store(qte::Empty(c) && !(s == 1 && !g_freeOn), std::memory_order_relaxed);",
+                "        g_emptyNow[s].store(qte::Empty(c) && !(s == gameHand && !g_freeOn), std::memory_order_relaxed);",
                 "        if (!uo.spent[s])\n            g_useDoneBy[s] = 0;",
                 "constexpr float kUseTestAt[3] = {-0.35f, -0.15f, 0.40f};",
             };
@@ -2696,7 +2718,7 @@ int main(int argc, char** argv) {
                     usedHeld = usepoint::GripOf(f, st, 1);
             }
             bool words = true;
-            for (int g = 0; g <= static_cast<int>(usepoint::Grip::kFrontLost); ++g)
+            for (int g = 0; g <= static_cast<int>(usepoint::Grip::kBodyHeld); ++g)
                 words = words && std::strlen(usepoint::GripWord(static_cast<usepoint::Grip>(g))) > 0;
             const bool byHand = !usepoint::ByHand(35, 0, 0.0f, 5.0f, false) && usepoint::ByHand(35, 0, 0.0f, 3.0f, false) &&
                                 !usepoint::ByHand(35, 0, 0.0f, 3.01f, false) && usepoint::ByHand(35, 0, 0.0f, 5.0f, true) && usepoint::ByHand(35, 0, 0.0f, 5.0f) &&
@@ -2723,7 +2745,7 @@ int main(int argc, char** argv) {
                     "        } else if (scripted) {\n",
                     "            if (input::TapPromptKey(up.action, \"a scripted moment: its own key, the game's input deciding\")) {\n"
                     "                MadeUse(out.use, up, up.action, atPrompt ? handWorld : nullptr);\n                g_useDoneBy[out.use] = up.entity;",
-                    "        h.busy = h.busy || hr.busy[s] || uo.busy[s] || giftWay;",
+                    "        h.busy = h.busy || hr.busy[s] || uo.busy[s] || giftWay || g_knifeBusy[s];",
                     "    h.busy = g.busy || g_useOwnsBy[side];",
                     "        unanswered = unanswered || (grip[0] == G::kHolds && grip[1] == G::kHolds);",
                     "constexpr ULONGLONG kUseGoneMs = 300;",
@@ -3026,6 +3048,7 @@ int main(int argc, char** argv) {
             } else {
                 const char* const lines[] = {
                     "        u.otherGrip = enabled ? (holder == Holder::kHeld && g_grasp.trigger == 1 - s) : s == 0;\n"
+                    "        u.otherFront = enabled && holder == Holder::kBarrel && g_grasp.barrel == 1 - s;\n"
                     "        u.front = u.otherGrip && ((in.onSupport && !g_onM320By[s]) || (!enabled && s == 0 && g_pistolSupport));",
                     "    tapIn.on = anywhere && pickups::UseByHandOn() && pickups::Tuning().interactTap;\n    tapIn.fight = input::QteFightLive();\n"
                     "    tapIn.awake = enabled && !f.newLife && !g_bridging;\n    tapIn.quickTime = input::QteAnyLive();\n"
@@ -3211,15 +3234,24 @@ int main(int argc, char** argv) {
                           given, runs, asked, taps, slowAt37, slowRuns);
             Check(runs == 18 && given == runs && asked == 0 && taps == 0 && slowRuns == 6 && slowAt37 == slowRuns, what);
         }
-        // c. Finding 2, the click on the gun's front asked only once its hold on the front is taken again: the left lets go of the handguard at 20 and
-        // squeezes again at 23 10 cm toward the magazine well, where it takes a magazine instead (not empty from 24, no front): given up (kTook), never
-        // asked; nothing takes its hold again (empty, no front: the hand floats): given up after kFrontWait (30), never asked, GripOf "not taken again";
-        // the gun gone from the right hand the frame after the squeeze (dropped): given up; let go again before its hold was taken: nothing.
+        // c. Finding 2, the click on the gun's front asked only once its hold on the front is taken again, never on the squeeze's own frame: the left lets
+        // go of the handguard at 20 and squeezes again at 23 10 cm toward the magazine well (by the gun: its yield the gun's nearness, Hand::nearGun),
+        // where it takes a magazine instead (not empty from 24, no front, nothing of the gun's own hold): given up (kTook), never asked; nothing takes its
+        // hold again (empty, no front: the hand floats): after kFrontWait (30) a click near the gun (lane-doorclick-1209: the owner's door 1, 2026-12-09
+        // 06:11:23, its front grip past LauncherSupport's reach), held on past kClickMost dropped (55), never asked, GripOf a click near the gun at 40;
+        // the gun gone from the right hand the frame after the squeeze (dropped): given up; let go again (25) before its hold was taken: a click near the
+        // gun, asked as it's let go (Ask::kNear, 25: 01a5132's "nothing" was for a click asked before its let-go; at4test t21r has the rest).
         {
             const float onFront[3] = {0.0f, 1.0f, 0.4f}, toWell[3] = {0.0f, 1.0f, 0.3f};
-            const auto run = [&](int kind, int* asks, int* gaveAt, G* grip) {
+            struct Run {
+                int asks = 0, gaveAt = -1, beganAt = -1, endedAt = -1, askedAt = -1;
+                usepoint::NearEnd ended = usepoint::NearEnd::kNone;
+                usepoint::Ask how = usepoint::Ask::kNone;
+                G grip = G::kOpen;
+            };
+            const auto run = [&](int kind) {
                 usepoint::Clear(st);
-                *asks = 0, *gaveAt = -1;
+                Run r;
                 for (int i = 0; i < 70; ++i) {
                     const bool open = i >= 20 && i < 23;
                     usepoint::Frame f = UseFrameAt(point, i >= 23 ? toWell : onFront, away, 1.0f, 1.0f, true);
@@ -3227,29 +3259,37 @@ int main(int argc, char** argv) {
                     for (int s = 0; s < 2; ++s)
                         f.hand[s].yield = true, f.hand[s].clear = false;
                     usepoint::Hand& u = f.hand[0];
+                    u.nearGun = true;
                     u.squeeze = open || (kind == 3 && i >= 25 && i < 30) ? 0.0f : 1.0f;
                     u.otherGrip = !(kind == 2 && i >= 24);
                     u.front = u.otherGrip && i < 20;
                     u.empty = i >= 20 && !(kind == 0 && i >= 24);
+                    u.gunHold = !u.empty && u.front ? usepoint::GunHold::kFront : usepoint::GunHold::kNone;
                     f.hand[1].empty = !(kind == 2 && i >= 24) ? false : true;
                     usepoint::Update(f, st, o);
-                    *asks += o.use == 0;
-                    if ((o.given[0] || o.yielded[0]) && *gaveAt < 0)
-                        *gaveAt = i;
-                    if (i == 40 && grip)
-                        *grip = usepoint::GripOf(f, st, 0);
+                    r.asks += o.use == 0;
+                    if (o.use == 0 && r.askedAt < 0)
+                        r.askedAt = i, r.how = o.how[0];
+                    if ((o.given[0] || o.yielded[0]) && r.gaveAt < 0)
+                        r.gaveAt = i;
+                    if (o.nearBegan[0] != usepoint::NearFrom::kNone && r.beganAt < 0)
+                        r.beganAt = i;
+                    if (o.nearEnded[0] != usepoint::NearEnd::kNone && r.endedAt < 0)
+                        r.endedAt = i, r.ended = o.nearEnded[0];
+                    if (i == 40)
+                        r.grip = usepoint::GripOf(f, st, 0);
                 }
+                return r;
             };
-            int magAsks = 0, magGave = 0, floatAsks = 0, floatGave = 0, dropAsks = 0, dropGave = 0, letAsks = 0, letGave = 0;
-            G floatGrip = G::kOpen;
-            run(0, &magAsks, &magGave, nullptr);
-            run(1, &floatAsks, &floatGave, &floatGrip);
-            run(2, &dropAsks, &dropGave, nullptr);
-            run(3, &letAsks, &letGave, nullptr);
+            const Run mag = run(0), floating = run(1), drop = run(2), let = run(3);
             std::snprintf(what, sizeof(what), "t19c a click on the gun's front: its squeeze a magazine's: asked %d, given up at %d (0, 24); the hold not taken again: asked %d, "
-                                              "given up at %d (0, 30), GripOf %d; the gun dropped: asked %d, given up at %d (0, 24); let go before its hold: asked %d (0)",
-                          magAsks, magGave, floatAsks, floatGave, static_cast<int>(floatGrip), dropAsks, dropGave, letAsks);
-            Check(magAsks == 0 && magGave == 24 && floatAsks == 0 && floatGave == 30 && floatGrip == G::kFrontLost && dropAsks == 0 && dropGave == 24 && letAsks == 0,
+                                              "given up at %d, a click near the gun at %d, dropped at %d (%d) (0, -1, 30, 55 held), GripOf %d; the gun dropped: asked %d, "
+                                              "given up at %d (0, 24); let go before its hold: asked at %d how %d (25, near)",
+                          mag.asks, mag.gaveAt, floating.asks, floating.gaveAt, floating.beganAt, floating.endedAt, static_cast<int>(floating.ended),
+                          static_cast<int>(floating.grip), drop.asks, drop.gaveAt, let.askedAt, static_cast<int>(let.how));
+            Check(mag.asks == 0 && mag.gaveAt == 24 && mag.beganAt < 0 && floating.asks == 0 && floating.gaveAt < 0 && floating.beganAt == 30 &&
+                      floating.endedAt == 55 && floating.ended == usepoint::NearEnd::kHeld && floating.grip == G::kNearClick && drop.asks == 0 &&
+                      drop.gaveAt == 24 && drop.beganAt < 0 && let.asks == 1 && let.askedAt == 25 && let.how == usepoint::Ask::kNear,
                   what);
         }
         // d. Finding 3, a use asked again only for the prompt it was for: a free hand's use (12) not made for a moment (Rearm), the squeeze held on, the
@@ -3506,6 +3546,1096 @@ int main(int argc, char** argv) {
             std::snprintf(what, sizeof(what), "t19i a grip held from before taps %d (0); one held into the prompt, asked as held from before %d; hands.cpp's lines %d", taps,
                           heldOwn, lines);
             Check(taps == 0 && heldOwn && lines, what);
+        }
+    }
+
+    // ---- t20: the rocket along the tube's sights (at4shot.h; skin.cpp's writer). The game's eye at yaw, pitch (camera.cpp's: forward (-sin yaw cos
+    // pitch, sin pitch, cos yaw cos pitch)); the game puts the data's direction into the world by that eye's axes (left, up, forward), its roll too. ----
+    {
+        struct Eye {
+            float f[3], up[3], left[3];
+        };
+        auto cross = [](const float* a, const float* b, float* o) {
+            o[0] = a[1] * b[2] - a[2] * b[1], o[1] = a[2] * b[0] - a[0] * b[2], o[2] = a[0] * b[1] - a[1] * b[0];
+        };
+        auto dot3 = [](const float* a, const float* b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; };
+        auto norm3 = [&](float* v) {
+            const float n = std::sqrt(dot3(v, v));
+            v[0] /= n, v[1] /= n, v[2] /= n;
+        };
+        // The eye as the game has it: level (ShotStart's axes), then rolled by rollDeg about its forward.
+        auto eyeAt = [&](float yaw, float pitch, float rollDeg) {
+            Eye e{};
+            const float cp = std::cos(pitch);
+            e.f[0] = -std::sin(yaw) * cp, e.f[1] = std::sin(pitch), e.f[2] = std::cos(yaw) * cp;
+            float level[3] = {e.f[2], 0.0f, -e.f[0]};
+            norm3(level);
+            float up[3];
+            cross(e.f, level, up);
+            const float r = rollDeg * 3.14159265f / 180.0f;
+            for (int i = 0; i < 3; ++i)
+                e.up[i] = std::cos(r) * up[i] + std::sin(r) * level[i];
+            cross(e.up, e.f, e.left);
+            return e;
+        };
+        auto world = [&](const Eye& e, const float* d, float* w) {
+            for (int i = 0; i < 3; ++i)
+                w[i] = d[0] * e.left[i] + d[1] * e.up[i] + d[2] * e.f[i];
+            norm3(w);
+        };
+        // What the flight should be: the line with the data's lift over it, the eye's up made square to the line.
+        auto wanted = [&](const Eye& e, const float* line, float* w) {
+            float l[3] = {line[0], line[1], line[2]};
+            norm3(l);
+            const float k = dot3(e.up, l);
+            float lift[3] = {e.up[0] - k * l[0], e.up[1] - k * l[1], e.up[2] - k * l[2]};
+            norm3(lift);
+            for (int i = 0; i < 3; ++i)
+                w[i] = l[i] + at4shot::kLift * lift[i];
+            norm3(w);
+        };
+        // (By the turn's sine and cosine both: a float's acos can't tell apart less than 0.02 degrees.)
+        auto apart = [&](const float* a, const float* b) {
+            float c[3];
+            cross(a, b, c);
+            return std::atan2(std::sqrt(dot3(c, c)), dot3(a, b)) * 180.0f / 3.14159265f;
+        };
+        // t20a: the tube along the view: the data's own, at every yaw and pitch, with no up and with the eye's own.
+        float worst = 0.0f;
+        int refused = 0;
+        for (int iy = -10; iy <= 10; ++iy)
+            for (int ip = -10; ip <= 10; ++ip) {
+                const float yaw = 0.31f * iy, pitch = 0.13f * ip;
+                const Eye e = eyeAt(yaw, pitch, 0.0f);
+                for (const float* up : {static_cast<const float*>(nullptr), static_cast<const float*>(e.up)}) {
+                    float d[3] = {9, 9, 9};
+                    if (!at4shot::DirectionAlong(e.f, yaw, pitch, up, d)) {
+                        ++refused;
+                        continue;
+                    }
+                    for (int i = 0; i < 3; ++i)
+                        worst = std::max(worst, std::fabs(d[i] - at4shot::kDirection[i]));
+                }
+            }
+        std::snprintf(what, sizeof(what), "t20a the tube on the game's view: its data's own direction (worst %.2g off), at every yaw and pitch, with and without its up (%d refused)",
+                      worst, refused);
+        Check(worst < 2e-6f && refused == 0, what);
+
+        // t20b: the owner's second shot (2026-12-03 23:19:30.195): the look written yaw 1.4337 pitch 0.0157 (the tube's line), the game's view yaw
+        // 1.5186 pitch -0.0536 (its raise); at the shot 2.65 aside and 0.90 over.
+        {
+            const Eye look = eyeAt(1.4337f, 0.0157f, 0.0f), view = eyeAt(1.5186f, -0.0536f, 0.0f);
+            float d[3], w[3], want[3], vanilla[3];
+            const bool took = at4shot::DirectionAlong(look.f, 1.5186f, -0.0536f, view.up, d);
+            world(view, d, w);
+            wanted(view, look.f, want);  // (the lift by the game's eye's up made square to the line, as DirectionAlong has it)
+            world(view, at4shot::kDirection, vanilla);
+            const float before = apart(vanilla, look.f), after = apart(w, want), lift = apart(w, look.f), off = at4shot::DegreesOff(d),
+                        viewOff = apart(view.f, look.f);
+            std::snprintf(what, sizeof(what),
+                          "t20b the owner's second shot replayed: as it was the rocket %.2f degrees off the tube's line, now %.6f off the line with its lift "
+                          "(%.3f over it, the data's 0.573); the view %.2f degrees off it said (%.2f)",
+                          before, after, lift, off, viewOff);
+            Check(took && before > 5.0f && after < 1e-3f && std::fabs(lift - 0.573f) < 0.01f && std::fabs(off - viewOff) < 0.05f, what);
+        }
+        // t20c: a rolled eye (the raise may roll it): the camera's own up row taken, the flight right in the world; without it, off by the roll.
+        {
+            float worstRolled = 0.0f, worstNone = 0.0f;
+            for (const float roll : {-20.0f, -8.0f, 3.0f, 12.0f, 25.0f})
+                for (const float aside : {-0.3f, -0.07f, 0.05f, 0.2f}) {
+                    const float yaw = 0.8f, pitch = -0.2f;
+                    const Eye e = eyeAt(yaw, pitch, roll), lineEye = eyeAt(yaw + aside, pitch + 0.5f * aside, 0.0f);
+                    float d[3], dn[3], w[3], wn[3], want[3];
+                    at4shot::DirectionAlong(lineEye.f, yaw, pitch, e.up, d);
+                    at4shot::DirectionAlong(lineEye.f, yaw, pitch, nullptr, dn);
+                    world(e, d, w);
+                    world(e, dn, wn);
+                    wanted(e, lineEye.f, want);
+                    worstRolled = std::max(worstRolled, apart(w, want));
+                    // (Its lift aside, the line's own direction: without the roll the flight is turned about the view by it.)
+                    worstNone = std::max(worstNone, apart(wn, lineEye.f));
+                }
+            float flipped[3], d1[3], d2[3], wide[3], dnone[3];
+            const Eye e = eyeAt(0.3f, 0.1f, 10.0f), line = eyeAt(0.35f, 0.12f, 0.0f), tilted = eyeAt(0.3f, 0.1f, 70.0f);
+            for (int i = 0; i < 3; ++i)
+                flipped[i] = -e.up[i];
+            at4shot::DirectionAlong(line.f, 0.3f, 0.1f, e.up, d1);
+            at4shot::DirectionAlong(line.f, 0.3f, 0.1f, flipped, d2);
+            at4shot::DirectionAlong(line.f, 0.3f, 0.1f, tilted.up, wide);
+            at4shot::DirectionAlong(line.f, 0.3f, 0.1f, nullptr, dnone);
+            const bool turnedOver = std::fabs(d1[0] - d2[0]) < 1e-6f && std::fabs(d1[1] - d2[1]) < 1e-6f && std::fabs(d1[2] - d2[2]) < 1e-6f;
+            const bool farNone = std::fabs(wide[0] - dnone[0]) < 1e-6f && std::fabs(wide[1] - dnone[1]) < 1e-6f && std::fabs(wide[2] - dnone[2]) < 1e-6f;
+            float roll = 0.0f, dr[3];
+            at4shot::DirectionAlong(line.f, 0.3f, 0.1f, e.up, dr, &roll);
+            std::snprintf(what, sizeof(what),
+                          "t20c a rolled eye (-20 to 25 degrees, the line 4 to 17 off): the flight right to %.5f degrees with its up (without it off by up to %.2f); "
+                          "its up row turned over the same (%d); one 70 degrees off taken as none (%d); the roll said %.2f (10)",
+                          worstRolled, worstNone, turnedOver, farNone, std::fabs(roll));
+            Check(worstRolled < 2e-3f && worstNone > 0.5f && turnedOver && farNone && std::fabs(std::fabs(roll) - 10.0f) < 0.01f, what);
+        }
+        // t20d: refused, the direction untouched: no line, a line of zeros or not finite, an eye not finite.
+        {
+            float d[3] = {7, 8, 9};
+            const float zero[3] = {0, 0, 0}, bad[3] = {NAN, 0, 1}, line[3] = {0, 0, 1};
+            const bool none = !at4shot::DirectionAlong(nullptr, 0, 0, nullptr, d) && !at4shot::DirectionAlong(zero, 0, 0, nullptr, d) &&
+                              !at4shot::DirectionAlong(bad, 0, 0, nullptr, d) && !at4shot::DirectionAlong(line, NAN, 0, nullptr, d) &&
+                              !at4shot::DirectionAlong(line, 0, INFINITY, nullptr, d);
+            std::snprintf(what, sizeof(what), "t20d no line, zeros, not finite, an eye not finite: refused (%d), the direction untouched (%g %g %g)", none, d[0], d[1], d[2]);
+            Check(none && d[0] == 7 && d[1] == 8 && d[2] == 9, what);
+        }
+        // t20e: the sights' line on the frame: the mesh's (at4_measured.md 4.5: (-0.01172 -0.00801 0.99990)) to 0.02 degrees by the row's up and
+        // right (0.47, 0.68: skin.cpp's row), and SightsTurn's raise and turn take it onto z.
+        {
+            float onFrame[3], turn[9];
+            at4shot::SightsLineOnFrame(0.47f, 0.68f, onFrame);
+            const float mesh[3] = {-0.01172f, -0.00801f, 0.99990f};
+            gunprofile::SightsTurn(0.47f, 0.68f, turn);
+            float z[3];
+            for (int i = 0; i < 3; ++i)
+                z[i] = turn[i * 3] * onFrame[0] + turn[i * 3 + 1] * onFrame[1] + turn[i * 3 + 2] * onFrame[2];
+            const float zAxis[3] = {0, 0, 1};
+            const float toMesh = apart(onFrame, mesh), toZ = apart(z, zAxis);
+            float plain[3], zp[3];
+            at4shot::SightsLineOnFrame(1.0f, 0.0f, plain);
+            gunprofile::SightsTurn(1.0f, 0.0f, turn);
+            for (int i = 0; i < 3; ++i)
+                zp[i] = turn[i * 3] * plain[0] + turn[i * 3 + 1] * plain[1] + turn[i * 3 + 2] * plain[2];
+            std::snprintf(what, sizeof(what), "t20e the sights' line on the frame %.4f degrees from the mesh's; SightsTurn takes it onto z (%.6f off; a rifle's, right 0: %.6f)",
+                          toMesh, toZ, apart(zp, zAxis));
+            Check(toMesh < 0.02f && toZ < 1e-3f && apart(zp, zAxis) < 1e-3f, what);
+        }
+        // t20f: a direction written there is its own only as last written (ShotOurs); the data's own always; the start's rule as before.
+        {
+            float shot[11] = {-0.3f, -0.1f, 2.0f, 0.0f, 0.0f, 0.01f, 1.0f, 0.0f, 0.0f, 0.0f, 40.0f};
+            const float written[3] = {0.031f, -0.012f, 0.9993f}, other[3] = {0.031f, -0.012f, 0.9994f}, start[3] = {-0.06f, -0.08f, 0.52f};
+            const bool data = at4shot::ShotOurs(shot, nullptr) && at4shot::ShotOurs(shot, nullptr, written);
+            std::memcpy(shot + 4, written, sizeof(written));
+            const bool asWritten = at4shot::ShotOurs(shot, nullptr, written), notOther = !at4shot::ShotOurs(shot, nullptr, other),
+                       notNone = !at4shot::ShotOurs(shot, nullptr, nullptr);
+            std::memcpy(shot, start, sizeof(start));
+            const bool both = at4shot::ShotOurs(shot, start, written) && !at4shot::ShotOurs(shot, nullptr, written) && !at4shot::ShotOurs(shot, start, nullptr);
+            shot[10] = 41.0f;
+            const bool speed = !at4shot::ShotOurs(shot, start, written);
+            std::snprintf(what, sizeof(what), "t20f the data's direction its own (%d); one written its own as last written (%d), never another (%d) or none (%d); start and "
+                          "direction each by its own (%d); another speed never (%d)", data, asWritten, notOther, notNone, both, speed);
+            Check(data && asWritten && notOther && notNone && both && speed, what);
+        }
+        // t20g: the lines that run it, word for word.
+        {
+            std::string skin = ReadText("src\\skin.cpp"), cam = ReadText("src\\camera.cpp"), aim = ReadText("src\\aim.cpp"), hands = ReadText("src\\hands.cpp");
+            if (skin.empty() || cam.empty() || aim.empty() || hands.empty()) {
+                Skip("t20g the sources' lines (run from the project's folder)");
+            } else if (skin.find("g_at4DirectionLast") == std::string::npos) {
+                Skip("t20g the sources' lines (sources older than the rocket along the sights: run it from a folder that has them)");
+            } else {
+                size_t thereUses = 0;
+                for (size_t at = 0; (at = skin.find("At4ShotThere(place, g_at4ShotLast[n], g_at4DirectionLast[n])", at)) != std::string::npos; ++at)
+                    ++thereUses;
+                const bool lines =
+                    skin.find("at4shot::SightsLineOnFrame(heldUp, kind.right, onFrame);") != std::string::npos &&
+                    skin.find("along = at4shot::DirectionAlong(line, yaw, pitch, withUp ? up : nullptr, direction, &roll);") != std::string::npos &&
+                    skin.find("reinterpret_cast<void*>(place + 4 * sizeof(float)), direction, sizeof(direction), nullptr)") != std::string::npos &&
+                    skin.find("reinterpret_cast<void*>(place + 4 * sizeof(float)), kAt4ShotDirection, sizeof(kAt4ShotDirection), nullptr)") != std::string::npos &&
+                    skin.find("std::strstr(line, \"at4line\")") != std::string::npos && thereUses == 3 &&
+                    cam.find("g_weaponUp[k].store(m[4 + k], std::memory_order_relaxed);") != std::string::npos &&
+                    aim.find("const ULONGLONG offFor = skin::At4Held() ? 4000 : 1000;") != std::string::npos &&
+                    aim.find("if (!g_mismatchSince || now - g_mismatchSince < offFor) {") != std::string::npos &&
+                    hands.find("if (const float off = skin::At4LineOff(); off >= 0.0f)") != std::string::npos;
+                std::snprintf(what, sizeof(what), "t20g skin.cpp's writer, its checks (%zu of 3) and its putting back, camera.cpp's up, aim.cpp's 4 s with the AT4, hands.cpp's shot line: %d",
+                              thereUses, lines);
+                Check(lines, what);
+            }
+        }
+    }
+
+    // ---- t21: a click near the gun (usepoint.h's Ask::kNear; lane-doorclick-1209: the owner, 2026-12-09, after the bank's breach and the laundry
+    // room's door, where his clicks by the gun did nothing: "I should be able to not even hold grip, but click grip, and it should activate the scripted
+    // event"; "This has to be for every door ... This has to be for everything"). A click (down kClickMost at most, within kClickCarry of where it
+    // squeezed) of a hand that isn't on the gun's pistol grip, by the gun too, the other hand holding the gun: the prompt's use as it's let go, once the
+    // gun's own hold it took is let go again (kUndoWait); a hold stays the gun's, and so does anything a module takes. At 72 Hz, frames from 0. "No Out":
+    // spent, took, busy, claimed, support, refused and the tap never that hand's on any frame (its use and its tick only as it's asked). ----
+    {
+        const float point[3] = {1.0f, 0.0f, 2.0f};
+        const float byGunAt[3] = {-0.09f, 1.05f, 0.30f}, gunHandAt[3] = {0.05f, 1.0f, 0.35f};
+        using G = usepoint::Grip;
+        using E = usepoint::NearEnd;
+        using A = usepoint::Ask;
+        using H = usepoint::GunHold;
+        using N = usepoint::NearFrom;
+        usepoint::State st;
+        usepoint::Out o;
+        // What came of one hand's squeezes, frame by frame (the first of each).
+        struct Seen {
+            int asks = 0, askedAt = -1, ticks = 0, outAt = -1, beganAt = -1, endedAt = -1, givenAt = -1, yieldedAt = -1, taps = 0, tapGoneAt = -1;
+            A how = A::kNone;
+            H hold = H::kNone;
+            N began = N::kNone;
+            E ended = E::kNone;
+            float age = 0.0f;
+            std::vector<G> grip;
+        };
+        // A frame of hand `side` by the gun (its yield the gun's nearness alone: Hand::nearGun; not clear; empty) at `at`, squeezed `squeeze`, the other
+        // hand holding the gun by its pistol grip (other 1) or by its front alone (2), held from before (0: no gun, both empty).
+        const auto byGun = [&](int side, int other, const float* at, float squeeze) {
+            usepoint::Frame f = UseFrameAt(point, side == 0 ? at : gunHandAt, side == 0 ? gunHandAt : at, side == 0 ? squeeze : (other ? 1.0f : 0.0f),
+                                           side == 0 ? (other ? 1.0f : 0.0f) : squeeze, true);
+            f.gunHeld = other != 0;
+            usepoint::Hand& u = f.hand[side];
+            u.yield = u.nearGun = true;
+            u.clear = false;
+            u.otherGrip = other == 1;
+            u.otherFront = other == 2;
+            usepoint::Hand& g = f.hand[1 - side];
+            g.empty = other == 0;
+            g.clear = false;
+            g.gunHold = other != 0 ? H::kGrip : H::kNone;
+            return f;
+        };
+        // `frames` frames of make(i), each Update's Out for hand `side` noted, after(i) once each has run (hands.cpp's NoteUse: Rearm).
+        const auto run = [&](int side, int frames, const auto& make, const auto& after) {
+            usepoint::Clear(st);
+            Seen r;
+            for (int i = 0; i < frames; ++i) {
+                const usepoint::Frame f = make(i);
+                usepoint::Update(f, st, o);
+                r.grip.push_back(usepoint::GripOf(f, st, side));
+                if (o.use == side) {
+                    if (r.askedAt < 0)
+                        r.askedAt = i, r.how = o.how[side], r.hold = o.nearHold[side], r.age = o.age[side];
+                    ++r.asks;
+                }
+                r.ticks += o.entered[side];
+                if ((o.spent[side] || o.took[side] || o.busy[side] || o.claimed[side] || o.support[side] || o.refused[side] || o.tap == side) && r.outAt < 0)
+                    r.outAt = i;
+                if (o.nearBegan[side] != N::kNone && r.beganAt < 0)
+                    r.beganAt = i, r.began = o.nearBegan[side];
+                if (o.nearEnded[side] != E::kNone && r.endedAt < 0)
+                    r.endedAt = i, r.ended = o.nearEnded[side];
+                if (o.given[side] && r.givenAt < 0)
+                    r.givenAt = i;
+                if (o.yielded[side] && r.yieldedAt < 0)
+                    r.yieldedAt = i;
+                r.taps += o.tap == side;
+                if (o.tapGone[side] && r.tapGoneAt < 0)
+                    r.tapGoneAt = i;
+                after(i);
+            }
+            return r;
+        };
+        const auto none = [](int) {};
+        const auto down = [](int i, int from, int to) { return i >= from && i < to ? 1.0f : 0.0f; };  // (squeezed from..to-1, let go at to)
+        const auto quiet = [](const Seen& r) { return r.asks == 0 && r.ticks == 0 && r.outAt < 0 && r.givenAt < 0 && r.yieldedAt < 0 && r.taps == 0; };
+
+        // a. Door 1 replayed (the bank's breach, 2026-12-09 06:11:21.5: the M4A1 in the right by its pistol grip, the left's click by it, nothing came
+        // of it): the left's click (5-25, let go at 26): asked kNear at 26, once, a tick, nothing of the gun's taken; no Out before; GripOf a click near the
+        // gun at 15. Free and moving 1.6 cm at its start by the belly: asked as it's let go (kLetGo, 26). The front click (06:11:23.4: the front let go
+        // at 5, squeezed again at 26 10 cm from there, Out::support; its hold never taken again: the front grip past LauncherSupport's reach): a click
+        // near the gun at 33 (kFrontWait), let go at 55 asked kNear at 55; held on, dropped at 58 (held), never. The 24.263 click (14 frames down):
+        // asked as it's let go (19).
+        {
+            const Seen click = run(0, 60, [&](int i) { return byGun(0, 1, byGunAt, down(i, 5, 26)); }, none);
+            const Seen moving = run(0, 60, [&](int i) {
+                const float at[3] = {byGunAt[0], byGunAt[1] - 0.3f, byGunAt[2] + 0.004f * static_cast<float>(std::clamp(i - 5, 0, 4))};
+                usepoint::Frame f = byGun(0, 1, at, down(i, 5, 26));
+                f.hand[0].yield = f.hand[0].nearGun = false;  // (free: by the belly, not in its own zone)
+                f.hand[0].nearBody = true;
+                return f;
+            }, none);
+            const auto front = [&](int letGoAt) {
+                return run(0, 100, [&, letGoAt](int i) {
+                    const float at[3] = {byGunAt[0], byGunAt[1], byGunAt[2] + (i >= 26 ? 0.10f : 0.0f)};
+                    usepoint::Frame f = byGun(0, 1, at, i < 5 || (i >= 26 && i < letGoAt) ? 1.0f : 0.0f);
+                    usepoint::Hand& u = f.hand[0];
+                    u.front = i < 5;
+                    u.empty = i >= 5;
+                    u.gunHold = i < 5 ? H::kFront : H::kNone;
+                    return f;
+                }, none);
+            };
+            const Seen front55 = front(55), frontHeld = front(1000);
+            const Seen short14 = run(0, 40, [&](int i) { return byGun(0, 1, byGunAt, down(i, 5, 19)); }, none);
+            std::snprintf(what, sizeof(what), "t21a door 1: the left's click by the gun asked at %d how %d (26, near) %d time(s), ticks %d, held %.3f s (0.292), its hold %d "
+                                              "(none), began %d (5), first Out %d (none), GripOf at 15 %d (a click near the gun); free and moving by the belly: asked at %d "
+                                              "how %d (26, let go); the front click: Out at %d (26), a click near the gun at %d how %d (33, front), asked at %d how %d (55, "
+                                              "near); held on: dropped at %d why %d (58, held), asked %d; 14 frames: asked at %d (19)",
+                          click.askedAt, static_cast<int>(click.how), click.asks, click.ticks, static_cast<double>(click.age), static_cast<int>(click.hold),
+                          click.beganAt, click.outAt, static_cast<int>(click.grip[15]), moving.askedAt, static_cast<int>(moving.how), front55.outAt,
+                          front55.beganAt, static_cast<int>(front55.began), front55.askedAt, static_cast<int>(front55.how), frontHeld.endedAt,
+                          static_cast<int>(frontHeld.ended), frontHeld.asks, short14.askedAt);
+            Check(click.askedAt == 26 && click.how == A::kNear && click.asks == 1 && click.ticks == 1 && std::fabs(click.age - 21.0f / 72.0f) < 1e-3f &&
+                      click.hold == H::kNone && click.beganAt == 5 && click.began == N::kBy && click.outAt < 0 && click.grip[15] == G::kNearClick &&
+                      moving.askedAt == 26 && moving.how == A::kLetGo && moving.asks == 1 && front55.outAt == 26 && front55.beganAt == 33 &&
+                      front55.began == N::kFront && front55.askedAt == 55 && front55.how == A::kNear && front55.asks == 1 && frontHeld.endedAt == 58 &&
+                      frontHeld.ended == E::kHeld && frontHeld.asks == 0 && short14.askedAt == 19 && short14.how == A::kNear && short14.asks == 1,
+                  what);
+        }
+        // b. Door 2 replayed (the laundry room, 06:13:45-48: the M4A1 in the left by its handguard alone). The right's click (5-23, let go at 24): asked
+        // kNear at 24. Its regrip click (the grasp's regrip from 20, the pistol grip in the right; let go at 24, the gun back in the left's front alone at
+        // 27, the grasp's 3 frames): asked kNear at 27, "the gun's pistol grip it took let go again"; given back only at 35: dropped at 34 (the gun not
+        // as before), never. The left's click at 48.092 by the belly (the gun in the right by its pistol grip; still 16 frames, then 0.2 m/s, let go at
+        // 24): asked as it's let go (kLetGo, 24; given up at 22 before, as moved by the belly).
+        {
+            const Seen right = run(1, 60, [&](int i) { return byGun(1, 2, byGunAt, down(i, 5, 24)); }, none);
+            const auto regrip = [&](int backAt) {
+                return run(1, 70, [&, backAt](int i) {
+                    usepoint::Frame f = byGun(1, 2, byGunAt, down(i, 5, 24));
+                    usepoint::Hand& u = f.hand[1];
+                    const bool held = i >= 20 && i < backAt;  // (the right holds the gun by its pistol grip: the left on its front alone no more)
+                    u.empty = !held;
+                    u.gunHold = held ? H::kGrip : H::kNone;
+                    u.otherFront = !held;
+                    return f;
+                }, none);
+            };
+            const Seen regrip27 = regrip(27), regrip35 = regrip(35);
+            const Seen belly = run(0, 60, [&](int i) {
+                const float at[3] = {byGunAt[0], byGunAt[1] - 0.3f, byGunAt[2] + 0.2f / 72.0f * static_cast<float>(std::clamp(i - 20, 0, 4))};
+                usepoint::Frame f = byGun(0, 1, at, down(i, 5, 24));
+                f.hand[0].yield = f.hand[0].nearGun = false;
+                f.hand[0].nearBody = true;
+                return f;
+            }, none);
+            std::snprintf(what, sizeof(what), "t21b door 2: the right's click asked at %d how %d (24, near); its regrip click asked at %d how %d, its hold %d (27, near, the pistol "
+                                              "grip), first Out %d (none), GripOf at 22 %d (a click near the gun); given back at 35: dropped at %d why %d (34, the gun), "
+                                              "asked %d; the left's click by the belly: asked at %d how %d (24, let go), given up %d (never)",
+                          right.askedAt, static_cast<int>(right.how), regrip27.askedAt, static_cast<int>(regrip27.how), static_cast<int>(regrip27.hold),
+                          regrip27.outAt, static_cast<int>(regrip27.grip[22]), regrip35.endedAt, static_cast<int>(regrip35.ended), regrip35.asks,
+                          belly.askedAt, static_cast<int>(belly.how), belly.yieldedAt);
+            Check(right.askedAt == 24 && right.how == A::kNear && right.asks == 1 && regrip27.askedAt == 27 && regrip27.how == A::kNear && regrip27.asks == 1 &&
+                      regrip27.hold == H::kGrip && regrip27.outAt < 0 && regrip27.grip[22] == G::kNearClick && regrip35.endedAt == 34 &&
+                      regrip35.ended == E::kGun && regrip35.asks == 0 && regrip35.outAt < 0 && belly.askedAt == 24 && belly.how == A::kLetGo &&
+                      belly.asks == 1 && belly.yieldedAt < 0,
+                  what);
+        }
+        // c. The mortar replayed (Guillotine, 06:18:26-30: the M224 carried in the right, free hands asleep, the grasp's gun the right's: a gun in a hand):
+        // the right empty for the use (hands.cpp's gear hand), down 5-22, not clear: asked as it's let go (kLetGo, 23: his 26.942). The left moving
+        // 0.2 m/s over 5-8 by the belly (Hand::nearBody, not the belly's own zone), down 5-20: asked as it's let go (kLetGo, 21: his 29.055; given up as it
+        // moved before). The left's squeeze held from before (2), moved by the body, the prompt from 10: never; GripOf "the body's" from 21.
+        {
+            const float rightAt[3] = {0.25f, 1.0f, 0.3f}, leftAt[3] = {-0.1f, 0.85f, 0.2f};
+            const Seen carrier = run(1, 50, [&](int i) {
+                usepoint::Frame f = UseFrameAt(point, leftAt, rightAt, 0.0f, down(i, 5, 23), true);
+                f.gunHeld = true;
+                f.hand[1].clear = false;
+                return f;
+            }, none);
+            const Seen left = run(0, 50, [&](int i) {
+                const float at[3] = {leftAt[0], leftAt[1], leftAt[2] + 0.2f / 72.0f * static_cast<float>(std::clamp(i - 5, 0, 3))};
+                usepoint::Frame f = UseFrameAt(point, at, rightAt, down(i, 5, 21), 0.0f, true);
+                f.gunHeld = true;
+                f.hand[0].clear = false;
+                f.hand[0].nearBody = true;
+                return f;
+            }, none);
+            const Seen held = run(0, 60, [&](int i) {
+                const float at[3] = {leftAt[0], leftAt[1], leftAt[2] + 0.3f / 72.0f * static_cast<float>(std::clamp(i - 3, 0, 5))};
+                usepoint::Frame f = UseFrameAt(point, at, rightAt, i >= 2 ? 1.0f : 0.0f, 0.0f, true);
+                f.point.on = i >= 10;
+                f.gunHeld = true;
+                f.hand[0].clear = false;
+                f.hand[0].nearBody = true;
+                return f;
+            }, none);
+            bool bodyHeld = true;
+            for (int i = 21; i < 60; ++i)
+                bodyHeld = bodyHeld && held.grip[i] == G::kBodyHeld;
+            std::snprintf(what, sizeof(what), "t21c the mortar: the carrier's click asked at %d how %d (23, let go); the left's moving by the belly asked at %d how %d (21, let "
+                                              "go), given up %d (never); the left's held from before: asked %d (0), GripOf the body's from 21 %d",
+                          carrier.askedAt, static_cast<int>(carrier.how), left.askedAt, static_cast<int>(left.how), left.yieldedAt, held.asks, bodyHeld);
+            Check(carrier.askedAt == 23 && carrier.how == A::kLetGo && carrier.asks == 1 && left.askedAt == 21 && left.how == A::kLetGo && left.asks == 1 &&
+                      left.yieldedAt < 0 && held.asks == 0 && bodyHeld,
+                  what);
+        }
+        // d. A hold by the gun is the gun's, never the door: the right's regrip held 2 s (the grasp's from 7), the left's handguard held 1 s (Support's
+        // from 6), a squeeze by the gun nothing takes held 1 s: no Out on any frame, GripOf a click near the gun 6-36, dropped at 37 (held), "no click"
+        // after, its let-go nothing. The bound: 32 frames down asked as it's let go (37), 33 never (dropped at 37).
+        {
+            const auto hold = [&](int side, int takeAt, H take, int letGoAt) {
+                return run(side, letGoAt + 30, [&, side, takeAt, take, letGoAt](int i) {
+                    usepoint::Frame f = byGun(side, side == 1 ? 2 : 1, byGunAt, down(i, 5, letGoAt));
+                    usepoint::Hand& u = f.hand[side];
+                    const bool held = takeAt >= 0 && i >= takeAt && i < letGoAt + 3;  // (the grasp's or Support's let-go 3 frames on)
+                    u.empty = !held;
+                    u.gunHold = held ? take : H::kNone;
+                    if (side == 1 && held)
+                        u.otherFront = false;
+                    return f;
+                }, none);
+            };
+            const auto gunsHold = [&](const Seen& r, int letGoAt) {
+                bool grips = true;
+                for (int i = 6; i <= 36; ++i)
+                    grips = grips && r.grip[i] == G::kNearClick;
+                for (int i = 37; i < letGoAt; ++i)
+                    grips = grips && r.grip[i] == G::kNearLost;
+                return quiet(r) && r.beganAt == 5 && r.endedAt == 37 && r.ended == E::kHeld && grips && r.grip[letGoAt] == G::kOpen;
+            };
+            const Seen regrip = hold(1, 7, H::kGrip, 149), handguard = hold(0, 6, H::kFront, 77), nothing = hold(0, -1, H::kNone, 77);
+            const Seen at32 = run(0, 60, [&](int i) { return byGun(0, 1, byGunAt, down(i, 5, 37)); }, none);
+            const Seen at33 = run(0, 60, [&](int i) { return byGun(0, 1, byGunAt, down(i, 5, 38)); }, none);
+            std::snprintf(what, sizeof(what), "t21d a hold by the gun the gun's: the regrip held 2 s %d, the handguard 1 s %d, nothing taken 1 s %d (each: no Out, a click near "
+                                              "the gun 6-36, dropped held at 37, no click after, its let-go nothing); 32 frames down asked at %d (37), 33: asked %d, "
+                                              "dropped at %d why %d (0, 37, held)",
+                          gunsHold(regrip, 149), gunsHold(handguard, 77), gunsHold(nothing, 77), at32.askedAt, at33.asks, at33.endedAt, static_cast<int>(at33.ended));
+            Check(gunsHold(regrip, 149) && gunsHold(handguard, 77) && gunsHold(nothing, 77) && at32.askedAt == 37 && at32.how == A::kNear && at33.asks == 0 &&
+                      at33.endedAt == 37 && at33.ended == E::kHeld,
+                  what);
+        }
+        // e. A reload's belly magazine is never the door: the left's squeeze in the belly's own zone (BellyTakes: its yield the belly's, not the gun's) at
+        // 5, the magazine in it from 6, carried 30 cm up to the well (by the gun from 15: its yield the gun's), seated at 30 (empty again), let go at 40:
+        // never, no click near the gun, no Out. Begun by the gun and carried to the belly: dropped as it's carried past 8 cm (10); 6 cm on, as the belly's
+        // zone has it (kElse, 12) or the magazine it takes (kTook, 12): never. (t19a's reaches and the owner's nine clicks at the cellar run as before.)
+        {
+            const Seen reload = run(0, 60, [&](int i) {
+                const float u = std::clamp((i - 6) / 24.0f, 0.0f, 1.0f);
+                const float at[3] = {byGunAt[0], byGunAt[1] - 0.3f * (1.0f - u), byGunAt[2]};
+                usepoint::Frame f = byGun(0, 1, at, down(i, 5, 40));
+                usepoint::Hand& h = f.hand[0];
+                h.empty = !(i >= 6 && i < 30);
+                h.nearGun = i >= 15;
+                h.nearBody = i < 15;
+                return f;
+            }, none);
+            const auto toBelly = [&](int kind) {  // (0 carried 30 cm in 0.25 s; 1 the belly's zone 6 cm on, at 12; 2 a magazine 6 cm on, at 12)
+                return run(0, 60, [&, kind](int i) {
+                    const float span = kind == 0 ? 0.3f : 0.06f;
+                    const float u = std::clamp((i - 5) / (kind == 0 ? 18.0f : 7.0f), 0.0f, 1.0f);
+                    const float at[3] = {byGunAt[0], byGunAt[1] - span * u, byGunAt[2]};
+                    usepoint::Frame f = byGun(0, 1, at, down(i, 5, 40));
+                    usepoint::Hand& h = f.hand[0];
+                    if (kind == 1 && i >= 12)
+                        h.nearGun = false, h.nearBody = true;
+                    if (kind == 2 && i >= 12)
+                        h.empty = false;
+                    if (kind == 0 && i >= 23)
+                        h.nearGun = false, h.nearBody = true, h.empty = i < 24;  // (the belly's zone, its magazine the frame after)
+                    return f;
+                }, none);
+            };
+            const Seen carried = toBelly(0), zone = toBelly(1), magazine = toBelly(2);
+            std::snprintf(what, sizeof(what), "t21e the belly's magazine carried to the well: asked %d, a click near the gun %d (never), first Out %d (none); begun by the gun: "
+                                              "carried, dropped at %d why %d (10, carried); the belly's zone: at %d why %d (12, else); a magazine: at %d why %d (12, took); "
+                                              "asked %d %d %d (never)",
+                          reload.asks, reload.beganAt, reload.outAt, carried.endedAt, static_cast<int>(carried.ended), zone.endedAt, static_cast<int>(zone.ended),
+                          magazine.endedAt, static_cast<int>(magazine.ended), carried.asks, zone.asks, magazine.asks);
+            Check(quiet(reload) && reload.beganAt < 0 && carried.endedAt == 10 && carried.ended == E::kCarried && quiet(carried) && zone.endedAt == 12 &&
+                      zone.ended == E::kElse && quiet(zone) && magazine.endedAt == 12 && magazine.ended == E::kTook && quiet(magazine),
+                  what);
+        }
+        // f. A magazine pulled out is never the door, nor the lever drawn to chamber (short of that, the gun's own part: t21u), the M416's handle, a
+        // shell, the M320's barrel or round, the aerial (each a module's, HandIn::busy: not empty, no gun's own hold): begun by the gun at 5, taken
+        // at 6-12 by kind, let go 6 frames on, empty a frame after that: no click (kTook as it takes), never. A one-frame squeeze (5) whose magazine
+        // is seen at 6-7: no click (kTook in the undo, 6), never.
+        {
+            const char* const takes[] = {"a magazine", "the lever drawn to chamber", "the handle", "a shell", "the M320's barrel", "a 40 mm round",
+                                         "the aerial"};
+            int right = 0;
+            std::string wrong;
+            for (int k = 0; k < static_cast<int>(std::size(takes)); ++k) {
+                const int takeAt = 6 + k;
+                const Seen r = run(0, 40, [&, takeAt](int i) {
+                    usepoint::Frame f = byGun(0, 1, byGunAt, down(i, 5, takeAt + 6));
+                    f.hand[0].empty = !(i >= takeAt && i < takeAt + 7);
+                    return f;
+                }, none);
+                const bool ok = r.beganAt == 5 && r.endedAt == takeAt && r.ended == E::kTook && quiet(r);
+                right += ok;
+                if (!ok)
+                    wrong += std::string(" [") + takes[k] + "]";
+            }
+            const Seen oneFrame = run(0, 30, [&](int i) {
+                usepoint::Frame f = byGun(0, 1, byGunAt, down(i, 5, 6));
+                f.hand[0].empty = !(i >= 6 && i < 8);
+                return f;
+            }, none);
+            std::snprintf(what, sizeof(what), "t21f a module's take by the gun never the door: %d of %d (no click as it takes, never asked)%s; a one-frame squeeze, its magazine seen "
+                                              "after: dropped at %d why %d (6, took), asked %d",
+                          right, static_cast<int>(std::size(takes)), wrong.c_str(), oneFrame.endedAt, static_cast<int>(oneFrame.ended), oneFrame.asks);
+            Check(right == static_cast<int>(std::size(takes)) && oneFrame.endedAt == 6 && oneFrame.ended == E::kTook && quiet(oneFrame), what);
+        }
+        // g. A shoulder's draw is never the door: begun by the gun and carried 20 cm to the shoulder (its place's yield from 17, the gun drawn in the hand
+        // from 18): dropped as it's carried past 8 cm (10), never; from 6 cm off the shoulder: as its place has it (kElse, 17), never. The grenade at the
+        // left chest 6 cm on (12) and the knife at its holster 5 cm on (14): as their places have them, never.
+        {
+            const auto toPlace = [&](float span, int there) {
+                return run(0, 50, [&, span, there](int i) {
+                    const float u = std::clamp((i - 5) / static_cast<float>(there - 5), 0.0f, 1.0f);
+                    const float at[3] = {byGunAt[0], byGunAt[1] + span * u, byGunAt[2]};
+                    usepoint::Frame f = byGun(0, 1, at, down(i, 5, 35));
+                    usepoint::Hand& h = f.hand[0];
+                    h.nearGun = i < there;  // (the place's own yield there)
+                    h.empty = i < there + 1;  // (what it drew, the frame after)
+                    return f;
+                }, none);
+            };
+            const Seen shoulder = toPlace(0.20f, 17), near6 = toPlace(0.06f, 17), grenade = toPlace(0.06f, 12), knife = toPlace(0.05f, 14);
+            std::snprintf(what, sizeof(what), "t21g a shoulder's draw never the door: carried 20 cm dropped at %d why %d (10, carried); from 6 cm off at %d why %d (17, else); "
+                                              "the grenade at %d why %d (12, else); the knife at %d why %d (14, else); asked %d %d %d %d (never)",
+                          shoulder.endedAt, static_cast<int>(shoulder.ended), near6.endedAt, static_cast<int>(near6.ended), grenade.endedAt,
+                          static_cast<int>(grenade.ended), knife.endedAt, static_cast<int>(knife.ended), shoulder.asks, near6.asks, grenade.asks, knife.asks);
+            Check(shoulder.endedAt == 10 && shoulder.ended == E::kCarried && quiet(shoulder) && near6.endedAt == 17 && near6.ended == E::kElse && quiet(near6) &&
+                      grenade.endedAt == 12 && grenade.ended == E::kElse && quiet(grenade) && knife.endedAt == 14 && knife.ended == E::kElse && quiet(knife),
+                  what);
+        }
+        // h. Walking past with a fist held (t19g's rows run as before): a fist held by the gun from 2, the prompt showing 10-12, or 10-100 with the fist's
+        // let-go at 60: never (held from before, begun by the gun: never the prompt's); a fresh click by the gun at 85 (85-90) while it shows: asked as
+        // it's let go (91).
+        {
+            const auto walk = [&](int showTo) {
+                return run(0, 120, [&, showTo](int i) {
+                    usepoint::Frame f = byGun(0, 1, byGunAt, i >= 2 && i < 60 ? 1.0f : down(i, 85, 91));
+                    f.point.on = i >= 10 && i < showTo;
+                    return f;
+                }, none);
+            };
+            const Seen brief = walk(13), longer = walk(101);
+            std::snprintf(what, sizeof(what), "t21h a fist held by the gun walking past: the prompt 10-12: asked %d, first Out %d (never); 10-100: asked at %d (91: the fresh "
+                                              "click at 85 alone) %d time(s), a click near the gun at %d (85)",
+                          brief.asks, brief.outAt, longer.askedAt, longer.asks, longer.beganAt);
+            Check(quiet(brief) && brief.beganAt < 0 && longer.askedAt == 91 && longer.asks == 1 && longer.how == A::kNear && longer.beganAt == 85, what);
+        }
+        // i. The gift prompt (it gives a gun, a gun in a hand: barred): a click by the gun, a regrip click, a click on the gun's front let go early and one
+        // its hold never takes again: never asked, never refused (no double click), no Out, no click near the gun (t16k's and t18b's AT4 rows as before).
+        {
+            int still = 0;
+            for (int kind = 0; kind < 4; ++kind) {
+                const Seen r = run(kind == 1 ? 1 : 0, 70, [&, kind](int i) {
+                    usepoint::Frame f;
+                    if (kind == 0) {
+                        f = byGun(0, 1, byGunAt, down(i, 5, 20));
+                    } else if (kind == 1) {
+                        f = byGun(1, 2, byGunAt, down(i, 5, 24));
+                        const bool held = i >= 20 && i < 27;
+                        f.hand[1].empty = !held, f.hand[1].gunHold = held ? H::kGrip : H::kNone, f.hand[1].otherFront = !held;
+                    } else {  // (the front let go at 20, squeezed again at 23: let go at 25 (2), or held on (3); its hold never taken again)
+                        f = byGun(0, 1, byGunAt, i < 20 || (i >= 23 && (kind == 3 || i < 25)) ? 1.0f : 0.0f);
+                        f.hand[0].front = i < 20;
+                        f.hand[0].empty = i >= 20;
+                        f.hand[0].gunHold = i < 20 ? H::kFront : H::kNone;
+                    }
+                    f.point.gives = true;
+                    return f;
+                }, none);
+                still += quiet(r) && r.beganAt < 0;
+            }
+            std::snprintf(what, sizeof(what), "t21i the gift prompt with a gun in a hand: a click by the gun, a regrip click, a front click let go early, one never taken again: "
+                                              "nothing of any %d of 4", still);
+            Check(still == 4, what);
+        }
+        // j. No prompt showing (the use key's tap, Frame::tap kNone): a click by the gun, a regrip click and a click by the belly moving a little tap
+        // nothing (the belly's click the body's as it moves, Out::tapGone at 7, as before; t18c, t18d, t19e and t19h run as before).
+        {
+            const auto noPrompt = [&](int kind) {
+                return run(kind == 1 ? 1 : 0, 50, [&, kind](int i) {
+                    usepoint::Frame f;
+                    if (kind == 0) {
+                        f = byGun(0, 1, byGunAt, down(i, 5, 20));
+                    } else if (kind == 1) {
+                        f = byGun(1, 2, byGunAt, down(i, 5, 24));
+                        const bool held = i >= 20 && i < 27;
+                        f.hand[1].empty = !held, f.hand[1].gunHold = held ? H::kGrip : H::kNone, f.hand[1].otherFront = !held;
+                    } else {
+                        const float at[3] = {byGunAt[0], byGunAt[1] - 0.3f, byGunAt[2] + 0.004f * static_cast<float>(std::clamp(i - 5, 0, 4))};
+                        f = byGun(0, 1, at, down(i, 5, 20));
+                        f.hand[0].yield = f.hand[0].nearGun = false;
+                        f.hand[0].nearBody = true;
+                    }
+                    f.point.on = false;
+                    f.tap = usepoint::TapBar::kNone;
+                    return f;
+                }, none);
+            };
+            const Seen tapNear = noPrompt(0), tapRegrip = noPrompt(1), tapBelly = noPrompt(2);
+            std::snprintf(what, sizeof(what), "t21j no prompt: taps by the gun %d, by a regrip %d, by the belly %d (0, 0, 0); the belly's click gone at %d (7); a click near the gun "
+                                              "%d %d (never)",
+                          tapNear.taps, tapRegrip.taps, tapBelly.taps, tapBelly.tapGoneAt, tapNear.beganAt, tapRegrip.beganAt);
+            Check(quiet(tapNear) && tapNear.tapGoneAt < 0 && tapNear.beganAt < 0 && quiet(tapRegrip) && tapRegrip.tapGoneAt < 0 && tapRegrip.beganAt < 0 &&
+                      tapBelly.taps == 0 && tapBelly.tapGoneAt == 7 && tapBelly.asks == 0,
+                  what);
+        }
+        // k. One use (the state machine's rule): both hands let go at 20, the left's a free hand's click (asked as it's let go), the right's a click near
+        // the gun: no use of its own (the other hand's); the right's click near the gun asked at 15 with the left's squeeze the prompt's, not asked yet:
+        // asked and claimed with it, never asked on its own; a click by the gun while the other hand's squeeze that used the prompt is held: never begun,
+        // GripOf "the other hand's squeeze used this prompt".
+        {
+            const auto leftFree = [](usepoint::Frame& f, float squeeze, bool clear) {
+                usepoint::Hand& l = f.hand[0];
+                l.squeeze = squeeze;
+                l.empty = true;
+                l.yield = false;
+                l.clear = clear;
+                l.gunHold = H::kNone;
+            };
+            usepoint::Clear(st);
+            int leftAt = -1, rightEndAt = -1;
+            A leftHow = A::kNone;
+            E rightWhy = E::kNone;
+            for (int i = 0; i < 40; ++i) {
+                usepoint::Frame f = byGun(1, 1, byGunAt, down(i, 5, 20));
+                leftFree(f, down(i, 5, 20), false);
+                usepoint::Update(f, st, o);
+                if (o.use == 0 && leftAt < 0)
+                    leftAt = i, leftHow = o.how[0];
+                if (o.nearEnded[1] != E::kNone && rightEndAt < 0)
+                    rightEndAt = i, rightWhy = o.nearEnded[1];
+            }
+            usepoint::Clear(st);
+            int rightAt = -1, leftClaimedAt = -1, leftAsks = 0;
+            for (int i = 0; i < 50; ++i) {
+                usepoint::Frame f = byGun(1, 1, byGunAt, down(i, 5, 15));
+                leftFree(f, down(i, 5, 30), false);
+                usepoint::Update(f, st, o);
+                if (o.use == 1 && rightAt < 0)
+                    rightAt = i;
+                if (o.claimed[0] && leftClaimedAt < 0)
+                    leftClaimedAt = i;
+                leftAsks += o.use == 0;
+            }
+            usepoint::Clear(st);
+            int leftUsedAt = -1, rightAsks = 0, rightBegan = 0;
+            G rightGrip = G::kOpen;
+            for (int i = 0; i < 60; ++i) {
+                usepoint::Frame f = byGun(1, 1, byGunAt, down(i, 20, 30));
+                leftFree(f, down(i, 5, 50), true);
+                usepoint::Update(f, st, o);
+                if (o.use == 0 && leftUsedAt < 0)
+                    leftUsedAt = i;
+                rightAsks += o.use == 1;
+                rightBegan += o.nearBegan[1] != N::kNone;
+                if (i == 25)
+                    rightGrip = usepoint::GripOf(f, st, 1);
+            }
+            std::snprintf(what, sizeof(what), "t21k one use: both let go at 20: the left's asked at %d how %d (20, let go), the right's click near the gun ended at %d why %d (20, "
+                                              "the other's); the right's asked at %d (15), the left's claimed with it at %d (15), asked on its own %d (0); the left's used "
+                                              "at %d (12) and held: the right's click by the gun asked %d, begun %d (0, 0), GripOf %d (the other hand's)",
+                          leftAt, static_cast<int>(leftHow), rightEndAt, static_cast<int>(rightWhy), rightAt, leftClaimedAt, leftAsks, leftUsedAt, rightAsks,
+                          rightBegan, static_cast<int>(rightGrip));
+            Check(leftAt == 20 && leftHow == A::kLetGo && rightEndAt == 20 && rightWhy == E::kOther && rightAt == 15 && leftClaimedAt == 15 && leftAsks == 0 &&
+                      leftUsedAt == 12 && rightAsks == 0 && rightBegan == 0 && rightGrip == G::kOtherUsed,
+                  what);
+        }
+        // l. The undo (b's regrip, the gun in the left by its pistol grip or its front alone): the left drops the gun mid-click (15; let go at 20): dropped at
+        // 30 (the gun not as before), never; the grasp keeps the gun in the right after its let-go (20): dropped at 30, never; squeezed again first (the
+        // regrip's let-go at 20 a squeeze of 0.37 the grasp keeps, squeezed again at 27 on the pistol grip): dropped at 27, its own let-go nothing; the
+        // gun back in the left's front alone at 40, a later click by the gun (50-55) is its own: asked as it's let go (56).
+        {
+            const Seen dropped = run(1, 50, [&](int i) {
+                usepoint::Frame f = byGun(1, 1, byGunAt, down(i, 5, 20));
+                if (i >= 15) {  // (the gun let go of by the left: no gun in a hand, no near-gun yield)
+                    f.hand[1].otherGrip = false;
+                    f.hand[1].yield = f.hand[1].nearGun = false;
+                    f.hand[0].squeeze = 0.0f, f.hand[0].empty = true, f.hand[0].gunHold = H::kNone;
+                    f.gunHeld = false;
+                }
+                return f;
+            }, none);
+            const Seen kept = run(1, 50, [&](int i) {
+                usepoint::Frame f = byGun(1, 2, byGunAt, down(i, 5, 20));
+                const bool held = i >= 10;  // (the grasp's regrip from 10, kept after the let-go)
+                f.hand[1].empty = !held, f.hand[1].gunHold = held ? H::kGrip : H::kNone, f.hand[1].otherFront = !held;
+                return f;
+            }, none);
+            const Seen again = run(1, 80, [&](int i) {
+                const float squeeze = i >= 5 && i < 20 ? 1.0f : i >= 20 && i < 27 ? 0.37f : i >= 27 && i < 35 ? 1.0f : i >= 35 && i < 40 ? 0.37f : down(i, 50, 56);
+                usepoint::Frame f = byGun(1, 2, byGunAt, squeeze);
+                const bool held = i >= 10 && i < 40;
+                f.hand[1].empty = !held, f.hand[1].gunHold = held ? H::kGrip : H::kNone, f.hand[1].otherFront = !held;
+                return f;
+            }, none);
+            std::snprintf(what, sizeof(what), "t21l the undo: the gun dropped by the other hand: dropped at %d why %d (30, the gun), asked %d; the grasp keeps it: at %d why %d (30, "
+                                              "the gun), asked %d; squeezed again first: at %d why %d (27, the gun), the later click asked at %d %d time(s) (56, once)",
+                          dropped.endedAt, static_cast<int>(dropped.ended), dropped.asks, kept.endedAt, static_cast<int>(kept.ended), kept.asks, again.endedAt,
+                          static_cast<int>(again.ended), again.askedAt, again.asks);
+            Check(dropped.endedAt == 30 && dropped.ended == E::kGun && quiet(dropped) && kept.endedAt == 30 && kept.ended == E::kGun && quiet(kept) &&
+                      again.endedAt == 27 && again.ended == E::kGun && again.askedAt == 56 && again.asks == 1 && again.how == A::kNear,
+                  what);
+        }
+        // m. The trigger pulled with the pistol grip a click took (the regrip from 7, the trigger past 0.4 at 10: hands.cpp's gunHold none): no click
+        // (kTook, 10), never.
+        {
+            const Seen trigger = run(1, 40, [&](int i) {
+                usepoint::Frame f = byGun(1, 2, byGunAt, down(i, 5, 20));
+                const bool held = i >= 7 && i < 23;
+                f.hand[1].empty = !held, f.hand[1].gunHold = held && i < 10 ? H::kGrip : H::kNone, f.hand[1].otherFront = !held;
+                return f;
+            }, none);
+            std::snprintf(what, sizeof(what), "t21m the trigger pulled in a regrip click: dropped at %d why %d (10, took), asked %d", trigger.endedAt,
+                          static_cast<int>(trigger.ended), trigger.asks);
+            Check(trigger.endedAt == 10 && trigger.ended == E::kTook && quiet(trigger), what);
+        }
+        // n. Carried: 9 cm from where it squeezed (over 6-16, let go at 21): no click (kCarried as it passes 8 cm, 15), never; 7 cm: asked as it's let go
+        // (21); still, then 9 cm off on its let-go's own frame (20): no click (kCarried, 20), never.
+        {
+            const auto carry = [&](float span, int from, int to, int letGoAt) {
+                return run(0, 40, [&, span, from, to, letGoAt](int i) {
+                    const float u = to > from ? std::clamp((i - from) / static_cast<float>(to - from), 0.0f, 1.0f) : (i >= from ? 1.0f : 0.0f);
+                    const float at[3] = {byGunAt[0] + span * u, byGunAt[1], byGunAt[2]};
+                    return byGun(0, 1, at, down(i, 5, letGoAt));
+                }, none);
+            };
+            const Seen nine = carry(0.09f, 6, 16, 21), seven = carry(0.07f, 6, 16, 21), jump = carry(0.09f, 20, 20, 20);
+            std::snprintf(what, sizeof(what), "t21n carried: 9 cm dropped at %d why %d (15, carried), asked %d; 7 cm asked at %d (21); 9 cm on the let-go's frame dropped at %d why "
+                                              "%d (20, carried), asked %d",
+                          nine.endedAt, static_cast<int>(nine.ended), nine.asks, seven.askedAt, jump.endedAt, static_cast<int>(jump.ended), jump.asks);
+            Check(nine.endedAt == 15 && nine.ended == E::kCarried && quiet(nine) && seven.askedAt == 21 && seven.how == A::kNear && seven.asks == 1 &&
+                      jump.endedAt == 20 && jump.ended == E::kCarried && quiet(jump),
+                  what);
+        }
+        // o. The prompt's gaps (the game's rescan): a click by the gun let go at 24 in a gap 20-30: owed as a click near the gun (HandState::dueHow), asked
+        // at 31 (kNear); held into a gap past kGapMost (the prompt gone from 10): no click (kGone, 31), never, nor once it's back; another prompt showing
+        // at 15: no click (kGone, 15), never.
+        {
+            bool owed = false;
+            const Seen gap = run(0, 50, [&](int i) {
+                usepoint::Frame f = byGun(0, 1, byGunAt, down(i, 5, 24));
+                f.point.on = !(i >= 20 && i <= 30);
+                return f;
+            }, [&](int i) {
+                if (i == 25)
+                    owed = st.hand[0].due && st.hand[0].dueHow == A::kNear;
+            });
+            const Seen past = run(0, 70, [&](int i) {
+                usepoint::Frame f = byGun(0, 1, byGunAt, down(i, 5, 36));
+                f.point.on = i < 10 || i >= 45;
+                return f;
+            }, none);
+            const Seen other = run(0, 40, [&](int i) {
+                usepoint::Frame f = byGun(0, 1, byGunAt, down(i, 5, 20));
+                f.point.id = i < 15 ? 7u : 9u;
+                return f;
+            }, none);
+            std::snprintf(what, sizeof(what), "t21o gaps: let go in a gap: owed as a click near the gun %d, asked at %d how %d (31, near); held past the gap: dropped at %d why %d "
+                                              "(31, gone), asked %d; another prompt: at %d why %d (15, gone), asked %d",
+                          owed, gap.askedAt, static_cast<int>(gap.how), past.endedAt, static_cast<int>(past.ended), past.asks, other.endedAt,
+                          static_cast<int>(other.ended), other.asks);
+            Check(owed && gap.askedAt == 31 && gap.how == A::kNear && gap.asks == 1 && past.endedAt == 31 && past.ended == E::kGone && quiet(past) &&
+                      other.endedAt == 15 && other.ended == E::kGone && quiet(other),
+                  what);
+        }
+        // p. A moment's failure (Rearm: hands.cpp's NoteUse): a click near the gun asked at 24 and not made: asked again 36 frames on (60, 96: kAgain),
+        // twice at most (a third Rearm refused).
+        {
+            std::vector<int> at;
+            std::vector<A> how;
+            std::vector<bool> rearmed;
+            const Seen rearm = run(0, 160, [&](int i) { return byGun(0, 1, byGunAt, down(i, 5, 24)); }, [&](int i) {
+                if (o.use == 0) {
+                    at.push_back(i);
+                    how.push_back(o.how[0]);
+                    rearmed.push_back(usepoint::Rearm(st, 0));
+                }
+            });
+            const bool times = at.size() == 3 && at[0] == 24 && at[1] == 60 && at[2] == 96;
+            const bool hows = how.size() == 3 && how[0] == A::kNear && how[1] == A::kAgain && how[2] == A::kAgain;
+            const bool rearms = rearmed.size() == 3 && rearmed[0] && rearmed[1] && !rearmed[2];
+            std::snprintf(what, sizeof(what), "t21p a moment's failure: asked %zu times (3: 24, 60, 96) at the right frames %d, near then again %d, a third Rearm refused %d, ticks %d (1)",
+                          at.size(), times, hows, rearms, rearm.ticks);
+            Check(times && hows && rearms && rearm.ticks == 1, what);
+        }
+        // q. Why a grip doesn't answer (the "Use grips:" lines): a click near the gun while the regrip holds the pistol grip (not "it holds something");
+        // dropped held: "no click", its word with the time; every word of GripWord and NearEndWord (but kNone's) said.
+        {
+            const Seen regrip = run(1, 40, [&](int i) {
+                usepoint::Frame f = byGun(1, 2, byGunAt, down(i, 5, 24));
+                const bool held = i >= 10 && i < 27;
+                f.hand[1].empty = !held, f.hand[1].gunHold = held ? H::kGrip : H::kNone, f.hand[1].otherFront = !held;
+                return f;
+            }, none);
+            const Seen held = run(0, 60, [&](int i) { return byGun(0, 1, byGunAt, down(i, 5, 55)); }, none);
+            char word[200];
+            std::snprintf(word, sizeof(word), usepoint::NearEndWord(E::kHeld), 0.46);
+            bool words = std::strlen(usepoint::NearEndWord(E::kNone)) == 0;
+            for (int e = 1; e <= static_cast<int>(E::kUnseen); ++e)
+                words = words && std::strlen(usepoint::NearEndWord(static_cast<E>(e))) > 0;
+            for (int g = 0; g <= static_cast<int>(G::kBodyHeld); ++g)
+                words = words && std::strlen(usepoint::GripWord(static_cast<G>(g))) > 0;
+            std::snprintf(what, sizeof(what), "t21q why a grip doesn't answer: during the regrip %d (a click near the gun, not holds), dropped held %d (no click): \"%s\"; every word %d",
+                          static_cast<int>(regrip.grip[15]), static_cast<int>(held.grip[45]), word, words);
+            Check(regrip.grip[15] == G::kNearClick && held.grip[45] == G::kNearLost &&
+                      std::strcmp(word, "held 0.46 s: a hold, the gun's, not a click (0.45 s at most)") == 0 && words,
+                  what);
+        }
+        // r. The click on the gun's front, its fallbacks (t19c's rows): the left lets go of the handguard at 20 and squeezes again at 23 10 cm toward the
+        // magazine well; its hold never taken again: a click near the gun at 30 (kFrontWait), held on dropped at 55 (held), never, GripOf a click near the
+        // gun at 40; let go at 40: asked kNear at 40; let go at 25 (before kFrontWait): a click near the gun as it's let go, asked kNear at 25; a magazine
+        // taken at 24: given up (24), never; the gun gone from the right at 24: given up (24), never.
+        {
+            const float onFront[3] = {0.0f, 1.0f, 0.4f}, toWell[3] = {0.0f, 1.0f, 0.3f};
+            const auto frontRun = [&](int kind, int letGoAt) {  // (kind 0 a magazine at 24, 1 nothing, 2 the gun dropped at 24)
+                return run(0, 70, [&, kind, letGoAt](int i) {
+                    const bool open = (i >= 20 && i < 23) || i >= letGoAt;
+                    usepoint::Frame f = byGun(0, 1, i >= 23 ? toWell : onFront, open ? 0.0f : 1.0f);
+                    usepoint::Hand& u = f.hand[0];
+                    u.otherGrip = !(kind == 2 && i >= 24);
+                    u.front = u.otherGrip && i < 20;
+                    u.empty = i >= 20 && !(kind == 0 && i >= 24);
+                    u.gunHold = u.front && !u.empty ? H::kFront : H::kNone;
+                    if (kind == 2 && i >= 24)
+                        f.hand[1].empty = true, f.hand[1].gunHold = H::kNone, f.hand[1].squeeze = 0.0f;
+                    return f;
+                }, none);
+            };
+            const Seen floating = frontRun(1, 1000), at40 = frontRun(1, 40), at25 = frontRun(1, 25), mag = frontRun(0, 1000), drop = frontRun(2, 1000);
+            std::snprintf(what, sizeof(what), "t21r the front click's fallbacks: not taken again: a click near the gun at %d how %d (30, front), dropped at %d why %d (55, held), "
+                                              "asked %d, GripOf at 40 %d; let go at 40: asked at %d how %d (40, near); let go at 25: begun %d how %d (25, let go first), "
+                                              "asked at %d how %d (25, near); a magazine: given up at %d (24), asked %d; the gun dropped: given up at %d (24), asked %d",
+                          floating.beganAt, static_cast<int>(floating.began), floating.endedAt, static_cast<int>(floating.ended), floating.asks,
+                          static_cast<int>(floating.grip[40]), at40.askedAt, static_cast<int>(at40.how), at25.beganAt, static_cast<int>(at25.began),
+                          at25.askedAt, static_cast<int>(at25.how), mag.givenAt, mag.asks, drop.yieldedAt, drop.asks);
+            Check(floating.beganAt == 30 && floating.began == N::kFront && floating.endedAt == 55 && floating.ended == E::kHeld && floating.asks == 0 &&
+                      floating.grip[40] == G::kNearClick && at40.askedAt == 40 && at40.how == A::kNear && at40.asks == 1 && at25.beganAt == 25 &&
+                      at25.began == N::kFrontLetGo && at25.askedAt == 25 && at25.how == A::kNear && at25.asks == 1 && mag.givenAt == 24 && mag.asks == 0 &&
+                      mag.beganAt < 0 && drop.yieldedAt == 24 && drop.asks == 0 && drop.beganAt < 0,
+                  what);
+        }
+        // t. The grenade launcher's grip is no front (hands.cpp's Hand::front, 6b92603; the review of the door click's first build, finding 2): on it the
+        // hand holds the gun's own hold (Hand::gunHold kFront: Support's, HandIn::onSupport) and never Hand::front, so a let-go there and a squeeze again
+        // is no click on the front. The left on the M320's grip let go at 20, squeezed again in place at 23, its grip taken again at 24 (each hold seen a
+        // frame on, as HandIn::onSupport is last frame's); the left moved from the handguard to the M320's grip (6 cm back) in the same frames; the
+        // handguard re-gripped so. No prompt: the M320's re-grip taps nothing (no click: its grip never the front), the move's click on the front gone at
+        // 24 (Out::tapGone: the grip it took isn't the front), the handguard's taps once (as before). With a prompt: the move held on is a click near
+        // the gun from 24 (the gun's own hold taken instead, NearFrom::kFront), dropped at 55 (held), never asked; let go at 30, asked kNear at 31; the
+        // M320's re-grip a click by the gun from 23 (NearFrom::kBy) alike: held on dropped at 55, never; let go at 30, asked kNear at 31.
+        {
+            const float onFront[3] = {0.0f, 1.0f, 0.4f}, onM320[3] = {0.0f, 1.0f, 0.34f};
+            const auto grips = [&](int kind, bool prompt, int letGoAt) {  // (kind 0 the M320's grip re-gripped, 1 the handguard to it, 2 the handguard)
+                return run(0, 70, [&, kind, prompt, letGoAt](int i) {
+                    const bool launcher = kind == 0 || (kind == 1 && i >= 23);
+                    const bool held = i <= 20 || (i >= 24 && i <= letGoAt);
+                    usepoint::Frame f = byGun(0, 1, launcher ? onM320 : onFront, i < 20 || (i >= 23 && i < letGoAt) ? 1.0f : 0.0f);
+                    usepoint::Hand& u = f.hand[0];
+                    u.empty = !held;
+                    u.front = held && !launcher;               // (hands.cpp: in.onSupport && !g_onM320By[s])
+                    u.gunHold = held ? H::kFront : H::kNone;  // (... and the launcher's grip the gun's own hold: in.onSupport)
+                    if (!prompt) {
+                        f.point.on = false;
+                        f.tap = usepoint::TapBar::kNone;
+                    }
+                    return f;
+                }, none);
+            };
+            const Seen launcherTap = grips(0, false, 1000), moveTap = grips(1, false, 1000), frontTap = grips(2, false, 1000);
+            const Seen moveHeld = grips(1, true, 1000), moveClick = grips(1, true, 30);
+            const Seen launcherHeld = grips(0, true, 1000), launcherClick = grips(0, true, 30);
+            std::snprintf(what, sizeof(what), "t21t the grenade launcher's grip no front: no prompt: taps of its re-grip %d, of the move to it %d (0, 0), the move's click gone at "
+                                              "%d (24), the handguard's re-grip taps %d (1); a prompt: the move held a click near the gun from %d how %d (24, front), dropped "
+                                              "at %d why %d (55, held), asked %d; let go at 30 asked at %d how %d (31, near); its re-grip from %d how %d (23, by), held dropped "
+                                              "at %d why %d (55, held), asked %d; let go at 30 asked at %d how %d (31, near)",
+                          launcherTap.taps, moveTap.taps, moveTap.tapGoneAt, frontTap.taps, moveHeld.beganAt, static_cast<int>(moveHeld.began),
+                          moveHeld.endedAt, static_cast<int>(moveHeld.ended), moveHeld.asks, moveClick.askedAt, static_cast<int>(moveClick.how),
+                          launcherHeld.beganAt, static_cast<int>(launcherHeld.began), launcherHeld.endedAt, static_cast<int>(launcherHeld.ended),
+                          launcherHeld.asks, launcherClick.askedAt, static_cast<int>(launcherClick.how));
+            Check(quiet(launcherTap) && launcherTap.tapGoneAt < 0 && launcherTap.beganAt < 0 && moveTap.taps == 0 && moveTap.tapGoneAt == 24 &&
+                      moveTap.asks == 0 && frontTap.taps == 1 && frontTap.tapGoneAt < 0 && frontTap.asks == 0 && moveHeld.beganAt == 24 &&
+                      moveHeld.began == N::kFront && moveHeld.endedAt == 55 && moveHeld.ended == E::kHeld && moveHeld.asks == 0 && moveClick.askedAt == 31 &&
+                      moveClick.how == A::kNear && moveClick.asks == 1 && launcherHeld.beganAt == 23 && launcherHeld.began == N::kBy &&
+                      launcherHeld.endedAt == 55 && launcherHeld.ended == E::kHeld && launcherHeld.asks == 0 && launcherClick.askedAt == 31 &&
+                      launcherClick.how == A::kNear && launcherClick.asks == 1,
+                  what);
+        }
+        // u. A held gun's own part (GunHold::kPart; usepoint::PartStep, hands.cpp's g_usePartBy from handmag's Result: the review of the door click's
+        // first build, finding 1). The left's click by the gun takes the seated magazine at its first frame (5: handmag's take, after the use; seen
+        // from 6, as hands.cpp's HandIn::busy is last frame's), let go in place at 20 (handmag lets go on that frame, it stays in): asked kNear at 21,
+        // its hold the part; pulled free at 12 (in the hand from there): dropped at 13 (took), never; the lever taken at 5 and let go at 20, drawn 0 mm
+        // or 3 cm of its 7: asked at 21; drawn 1 cm a frame from 5, past half its travel at 9 (a round chambered as it's let go): dropped at 10 (took),
+        // never; the lid's fist (no lever taken): dropped at 6 (took), never; the magazine held past kClickMost: dropped at 37 (held), never. PartStep:
+        // another hand's nothing; a lever with no travel, or drawn not a number, nothing; past half and pushed home again nothing for that take, a new
+        // take its part again.
+        {
+            constexpr float kTravel = 0.07f;
+            struct Mod {  // (what handmag leaves at a frame, after the use)
+                bool seated = false, holding = false, pulledOut = false, leverTaken = false, fist = false;
+                float leverBack = 0.0f;
+            };
+            const auto partRun = [&](int letGoAt, const auto& module) {
+                usepoint::PartWatch watch;
+                bool busyWas = false, partWas = false;
+                return run(0, 60, [&, letGoAt](int i) {
+                    usepoint::Frame f = byGun(0, 1, byGunAt, down(i, 5, letGoAt));
+                    f.hand[0].empty = !busyWas;  // (hands.cpp: not empty while busy, last frame's)
+                    f.hand[0].gunHold = busyWas && partWas ? H::kPart : H::kNone;
+                    return f;
+                }, [&](int i) {
+                    const Mod m = module(i);
+                    partWas = usepoint::PartStep(watch, true, m.seated && m.holding && !m.pulledOut, m.leverTaken, m.fist, m.leverBack, kTravel);
+                    busyWas = m.holding || m.fist;
+                });
+            };
+            const auto seatedTill = [](int letGoAt) {
+                return [letGoAt](int i) {
+                    Mod m;
+                    m.seated = m.holding = i >= 5 && i < letGoAt;
+                    return m;
+                };
+            };
+            const auto leverTo = [](float most) {
+                return [most](int i) {
+                    Mod m;
+                    m.leverTaken = i == 5;
+                    m.fist = i >= 5 && i < 20;
+                    m.leverBack = m.fist ? std::fmin(0.01f * static_cast<float>(i - 5), most) : 0.0f;
+                    return m;
+                };
+            };
+            const Seen seated = partRun(20, seatedTill(20)), held = partRun(50, seatedTill(50));
+            const Seen pulled = partRun(20, [](int i) {
+                Mod m;
+                m.seated = i >= 5 && i < 12;
+                m.holding = i >= 5 && i < 20;
+                m.pulledOut = i == 12;
+                return m;
+            });
+            const Seen lever0 = partRun(20, leverTo(0.0f)), lever3 = partRun(20, leverTo(0.03f)), charged = partRun(20, leverTo(kTravel));
+            const Seen lid = partRun(20, [](int i) {
+                Mod m;
+                m.fist = i >= 5 && i < 20;
+                return m;
+            });
+            usepoint::PartWatch w1, w2, w3, w4;
+            const bool notMine = usepoint::PartStep(w1, false, true, true, true, 0.0f, kTravel);
+            const bool noTravel = usepoint::PartStep(w2, true, false, true, true, 0.0f, 0.0f) ||
+                                  usepoint::PartStep(w2, true, false, false, true, 0.0f, std::nanf(""));
+            const bool nanBack = usepoint::PartStep(w3, true, false, true, true, std::nanf(""), kTravel);
+            const bool take = usepoint::PartStep(w4, true, false, true, true, 0.0f, kTravel);
+            const bool past = usepoint::PartStep(w4, true, false, false, true, 0.04f, kTravel);
+            const bool home = usepoint::PartStep(w4, true, false, false, true, 0.0f, kTravel);
+            const bool let = usepoint::PartStep(w4, true, false, false, false, 0.0f, kTravel);
+            const bool again = usepoint::PartStep(w4, true, false, true, true, 0.0f, kTravel);
+            std::snprintf(what, sizeof(what), "t21u a held gun's own part: the seated magazine let go in place asked at %d how %d hold %d (21, near, part); pulled free dropped at "
+                                              "%d why %d (13, took), asked %d; the lever at 0 and 3 cm asked at %d %d (21 21), its hold %d; drawn to chamber dropped at %d why "
+                                              "%d (10, took), asked %d; the lid dropped at %d why %d (6, took); held dropped at %d why %d (37, held), asked %d; PartStep "
+                                              "%d%d%d %d%d%d%d%d (000 10001)",
+                          seated.askedAt, static_cast<int>(seated.how), static_cast<int>(seated.hold), pulled.endedAt, static_cast<int>(pulled.ended),
+                          pulled.asks, lever0.askedAt, lever3.askedAt, static_cast<int>(lever0.hold), charged.endedAt, static_cast<int>(charged.ended),
+                          charged.asks, lid.endedAt, static_cast<int>(lid.ended), held.endedAt, static_cast<int>(held.ended), held.asks, notMine, noTravel,
+                          nanBack, take, past, home, let, again);
+            Check(seated.beganAt == 5 && seated.began == N::kBy && seated.askedAt == 21 && seated.how == A::kNear && seated.hold == H::kPart &&
+                      seated.asks == 1 && pulled.endedAt == 13 && pulled.ended == E::kTook && quiet(pulled) && lever0.askedAt == 21 && lever0.how == A::kNear &&
+                      lever0.hold == H::kPart && lever0.asks == 1 && lever3.askedAt == 21 && lever3.asks == 1 && charged.endedAt == 10 &&
+                      charged.ended == E::kTook && quiet(charged) && lid.endedAt == 6 && lid.ended == E::kTook && quiet(lid) && held.endedAt == 37 &&
+                      held.ended == E::kHeld && quiet(held) && !notMine && !noTravel && !nanBack && take && !past && !home && !let && again,
+                  what);
+        }
+        // v. A place of the hands' ends a click near the gun let go too (the review of the door click's first build, finding 3; Hand::yield for anything
+        // but the gun's nearness, as at a click's let-go by the gun): the front click let go before its hold was taken again (t21r's at 25) at a place
+        // from its squeeze again (23): never begun, never asked; by the gun alone: asked kNear at 25. The left's click by the gun let go at 20, the gun
+        // gliding in the right 20-22 (not on its pistol grip: the undo waits), the left at a place from 21: dropped at 21 (else), never; not at a place:
+        // asked kNear at 23.
+        {
+            const float onFront[3] = {0.0f, 1.0f, 0.4f}, toWell[3] = {0.0f, 1.0f, 0.3f};
+            const auto frontLet = [&](bool place) {
+                return run(0, 70, [&, place](int i) {
+                    usepoint::Frame f = byGun(0, 1, i >= 23 ? toWell : onFront, (i >= 20 && i < 23) || i >= 25 ? 0.0f : 1.0f);
+                    usepoint::Hand& u = f.hand[0];
+                    u.front = i < 20;
+                    u.empty = i >= 20;
+                    u.gunHold = i < 20 ? H::kFront : H::kNone;
+                    if (place && i >= 23)
+                        u.nearGun = false;  // (its yield a place's: a holster's, the knife's, the belly's)
+                    return f;
+                }, none);
+            };
+            const auto undo = [&](bool place) {
+                return run(0, 60, [&, place](int i) {
+                    usepoint::Frame f = byGun(0, 1, byGunAt, down(i, 5, 20));
+                    f.hand[0].otherGrip = !(i >= 20 && i < 23);
+                    if (place && i >= 21)
+                        f.hand[0].nearGun = false;
+                    return f;
+                }, none);
+            };
+            const Seen frontPlace = frontLet(true), frontGun = frontLet(false), undoPlace = undo(true), undoGun = undo(false);
+            std::snprintf(what, sizeof(what), "t21v a place of the hands' after a click's let-go: the front click let go there begun %d asked %d (never, 0), by the gun alone asked "
+                                              "at %d how %d (25, near); the undo there dropped at %d why %d (21, else), asked %d; not there asked at %d how %d (23, near)",
+                          frontPlace.beganAt, frontPlace.asks, frontGun.askedAt, static_cast<int>(frontGun.how), undoPlace.endedAt,
+                          static_cast<int>(undoPlace.ended), undoPlace.asks, undoGun.askedAt, static_cast<int>(undoGun.how));
+            Check(frontPlace.beganAt < 0 && frontPlace.asks == 0 && frontGun.beganAt == 25 && frontGun.began == N::kFrontLetGo && frontGun.askedAt == 25 &&
+                      frontGun.how == A::kNear && frontGun.asks == 1 && undoPlace.endedAt == 21 && undoPlace.ended == E::kElse && undoPlace.asks == 0 &&
+                      undoGun.askedAt == 23 && undoGun.how == A::kNear && undoGun.asks == 1,
+                  what);
+        }
+        // s. hands.cpp's lines, word for word: the near-gun rule UseYields' last (after the lying guns', before UseClear), none while a hand carries the
+        // scene's gear, its words kNearGunWhy; UseClear's alike; the use test's hand; the gear hand; the other hand's holds and the front (never the
+        // grenade launcher's grip: 6b92603's, as on main); the gun's own hold (a held gun's part: g_usePartBy, its watch after the busy flags, from
+        // handmag's Result); yieldWanted; the "Use grips:" lines' 16 a prompt; howWords' kNear and its part; handmag.cpp's kLeverToCharge as
+        // usepoint.h's (a lever drawn so far and let go chambers a round: no part of the gun's own hold from there).
+        {
+            std::string hands = ReadText("src\\hands.cpp");
+            hands.erase(std::remove(hands.begin(), hands.end(), '\r'), hands.end());
+            if (hands.empty()) {
+                Skip("t21s hands.cpp's lines (run from the project's folder)");
+            } else {
+                const size_t dropped = hands.find("            return yields(\"on a dropped gun nearer than the prompt (a take off the ground)\");");
+                const size_t nearRule = hands.find(
+                    "    if (UseGearHand() < 0 && (holder == Holder::kHeld || holder == Holder::kBarrel || holder == Holder::kGlide) && f.haveGun && Finite(f.gunRoom, 12)) {\n"
+                    "        grasp::ToModel(f.gunRoom, at, m);\n"
+                    "        if (grasp::BoxDistance(m, f.boxMin, f.boxMax) < kUseNearGun)\n"
+                    "            return yields(kNearGunWhy);\n"
+                    "    }\n"
+                    "    return false;\n"
+                    "}");
+                const size_t clearFn = hands.find("bool UseClear(int side, const grasp::Frame& f, const grasp::HandIn& hand, const holster::Result& hr, bool gunHeld) {");
+                const bool last = dropped != std::string::npos && nearRule != std::string::npos && clearFn != std::string::npos && dropped < nearRule &&
+                                  nearRule < clearFn;
+                const char* const lines[] = {
+                    "constexpr const char* kNearGunWhy = \"within 25 cm of the gun in hand (its handguard, magazine or handle, a regrip): the gun's while held, a "
+                    "click there the \"\n                                    \"prompt's\";",
+                    "int UseGearHand() { return !g_freeOn && (g_gearCarrierWas == 0 || g_gearCarrierWas == 1) ? g_gearCarrierWas : -1; }",
+                    "    if (UseGearHand() < 0 && (holder == Holder::kHeld || holder == Holder::kBarrel || holder == Holder::kGlide) && f.haveGun && Finite(f.gunRoom, 12)) {\n"
+                    "        grasp::ToModel(f.gunRoom, at, m);\n"
+                    "        if (grasp::BoxDistance(m, f.boxMin, f.boxMax) < kUseNearGun + kUseClearMore)\n"
+                    "            return false;",
+                    "    u.nearGun = u.yield && why && *why == kNearGunWhy;\n    u.gunHold = usepoint::GunHold::kNone;\n    u.otherFront = false;",
+                    "        const bool gearHand = s == UseGearHand();\n        if (gearHand && !in.busy && !in.onSupport && !onPistol)\n            u.empty = true;",
+                    "        u.otherGrip = enabled ? (holder == Holder::kHeld && g_grasp.trigger == 1 - s) : s == 0;\n"
+                    "        u.otherFront = enabled && holder == Holder::kBarrel && g_grasp.barrel == 1 - s;\n"
+                    "        u.front = u.otherGrip && ((in.onSupport && !g_onM320By[s]) || (!enabled && s == 0 && g_pistolSupport));",
+                    "        const bool gunGrip = enabled && (((holder == Holder::kHeld || holder == Holder::kGlide) && g_grasp.trigger == s) ||\n"
+                    "                                         (holder == Holder::kBarrel && g_grasp.barrel == s));\n"
+                    "        const bool part = g_usePartBy[s] && reload::HandleSide() != s && !(s == 0 && g_lining) && !QteHand(s);\n"
+                    "        const bool clean = (!in.busy || part) && !(s == 0 && (SlideHeld() || pistolmag::Holding())) && g_grasp.pendingSide != s &&\n"
+                    "                           in.trigger < usepoint::kSqueezeOff && !(skin::HeldTubePump() && g_pumpDrawn > 0.0f);\n"
+                    "        u.gunHold = u.empty || !clean ? usepoint::GunHold::kNone\n"
+                    "                    : gunGrip         ? usepoint::GunHold::kGrip\n"
+                    "                    : (in.onSupport || (s == 0 && (g_pistolSupport || g_pistolBlend > 0.0f))) ? usepoint::GunHold::kFront\n"
+                    "                    : part                                                                    ? usepoint::GunHold::kPart\n"
+                    "                                                                                                : usepoint::GunHold::kNone;",
+                    "    for (int s = 0; s < 2; ++s) {\n"
+                    "        const bool mine = heldMag.side == s;\n"
+                    "        const bool part = usepoint::PartStep(g_usePartWatch[s], mine, mine && heldMag.hideSeated && heldMag.holding && !heldMag.pulledOut,\n"
+                    "                                             mine && heldMag.leverTaken, mine && heldMag.fist, heldMag.leverBack, magGun ? magGun->leverTravel : 0.0f);\n"
+                    "        const bool other = (magazine.holding && magazine.side == s) || (m320Out.holding && m320Out.side == s) || (shellOut.holding && shellOut.side == s) ||\n"
+                    "                           grenades::Holding(s) ||\n"
+                    "                           (s == 0 && (pistolMagazine.holding || rocketOut.holding || rocketOut.took || rocketOut.grabbed || heldFlap.holding));\n"
+                    "        g_usePartBy[s] = part && !other;\n"
+                    "    }",
+                    "        const bool yieldWanted = uf.point.on || (!was.down && in.squeeze >= usepoint::kSqueezeOn) || (was.owned && !was.asked) || was.tap ||\n"
+                    "                                 was.nearClick || was.nearLet;\n"
+                    "        u.yield = yieldWanted && UseYields(s, f, in, hr, uf.point, uf.gunHeld, anywhere, &yieldWhy[s]);\n"
+                    "        u.nearGun = u.yield && yieldWhy[s] == kNearGunWhy;",
+                    "        constexpr int kLinesAPrompt = 16, kMostLines = 1000;",
+                    "        case usepoint::Ask::kNear:\n"
+                    "            snprintf(words, size, \"a click near the gun, let go %.0f ms from its squeeze (%s)\", ms,",
+                    "                     : out.nearHold[s] == usepoint::GunHold::kPart  ? \"the gun's seated magazine or lever it took let go again, the gun as it was\"",
+                };
+                int found = 0;
+                std::string missing;
+                for (const char* l : lines) {
+                    const bool here = hands.find(l) != std::string::npos;
+                    found += here;
+                    if (!here && missing.size() < 200)
+                        missing += std::string(" [") + std::string(l).substr(0, 60) + "]";
+                }
+                std::string handmag = ReadText("src\\handmag.cpp");
+                handmag.erase(std::remove(handmag.begin(), handmag.end(), '\r'), handmag.end());
+                const bool charge = handmag.find("kLeverToCharge = 0.5f;") != std::string::npos &&
+                                    handmag.find("r.charged = g_leverMost >= gun.leverTravel * kLeverToCharge;") != std::string::npos &&
+                                    usepoint::kLeverToCharge == 0.5f;
+                std::snprintf(what, sizeof(what), "t21s hands.cpp's lines: the near-gun rule UseYields' last %d, the rest %d of %d%s; handmag.cpp's kLeverToCharge "
+                                                  "usepoint.h's %d",
+                              last, found, static_cast<int>(std::size(lines)), missing.c_str(), charge);
+                Check(last && found == static_cast<int>(std::size(lines)) && charge, what);
+            }
         }
     }
 

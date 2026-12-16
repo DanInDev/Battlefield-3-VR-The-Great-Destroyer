@@ -12,7 +12,13 @@
 //     reload's: up past the lifter, tilting forward, then along the tube: Gun::keyBase, keyTilt) and from then on moves only as the hand pushes it, the
 //     hand riding it; no magnet. Its last centimetre and a half goes by itself (a finish): the latch's click, counted. It goes onto the way up to 3 cm
 //     short of the mouth: there it is where the hand has it down the port's line. Pulled back 4.5 cm past the mouth it comes out into the hand, and goes
-//     in again only after the hand has taken it 6 cm away. A full tube: it stops at the lifter with a knock and stays in the hand.
+//     in again only after the hand has taken it 6 cm away. A full tube: it stops at the lifter with a knock and stays in the hand. (That is the M1014's,
+//     the first build's. A gun may have a catch of its own, Gun::enterReach: the 870's, after the owner's first try, 2026-12-03, "a little hard getting
+//     [the shells] in": the nose within 5 cm of the mouth, the shell turned up to 75 degrees from the way (50 to the side), never from over the receiver; caught at the
+//     mouth (or where its nose already is in the port, at most 1 cm up: a push always takes it home; never from beside the receiver's walls or under
+//     the front of the port, nor from the ejection port's side while that port takes a shell) and pushed on by the hand's way along the port's line
+//     from there, whatever its angle in the hand; 2 cm in, it goes home by itself at the game's own pace. Out again 4.5 cm back along the port's line
+//     or 6 cm across it.)
 //   - The ejection port, on the gun's right side, only with the bolt held open on an empty chamber: the shell brought to it, nose forward, drops onto
 //     the carrier and lies there (counted when the bolt takes it).
 //   - The bolt release, the button under the port: a hand arriving on it, or poking it, with the bolt held open sends the bolt home (not for 0.3 s
@@ -40,13 +46,27 @@ struct Gun {
     float portBase[3];  // a shell lying in the ejection port on the carrier: its base's middle (its nose along +z)
     float portAt[3];    // where a shell in the hand is brought to for it: between the carrier and the port's opening
     float portReach;    // ... within this of it (the shell's middle), m
-    float release[3];   // the bolt release button
+    float release[3];   // the bolt release button (releaseReach 0: none, the 870's)
     float releaseReach;
-    float handle[3];    // the bolt handle's knob with the bolt home
+    float handle[3];    // the bolt handle's knob with the bolt home (handleReach 0: none, the 870's: its slide is pump.h's)
     float handleReach;
     float travel;       // the bolt's way back, m
+    // The loading port's catch, the gun's own (none: the first build's, the M1014's, bit for bit). With enterReach: the shell's nose within it of the
+    // way's first 3 cm goes onto the way, the shell turned at most acos(enterCos) from it there and 50 degrees to the gun's side, the nose never more
+    // than 1.5 cm over it; onto the way at the mouth, or up the way only with the nose within 1.5 cm of it there (in the port already) and never within
+    // 1 cm of catchAt (so never from beside the receiver's walls or under the front of the port, and never home with no push); with the ejection port
+    // taking a shell, never a nose more than 1.2 cm to the gun's right of the mouth's (that port's side); then pushed on by the nose's way along the
+    // port's line (the way's first stretch) since, out again 4.5 cm back along that line or 6 cm across it, in again only enterReach + 3 cm from the
+    // mouth; pushed catchAt along the way it goes home by itself at `finish`.
+    float enterReach = 0.0f;  // m (0: none of its own)
+    float enterCos = 0.0f;
+    float catchAt = 0.0f;     // m along the way (0: `latch` short of its end)
+    float finish = 0.0f;      // m/s (0: the first build's 0.5)
 };
 extern const Gun kM1014;
+// The shell's base's middle on its bone in the hold as it was fitted (SetHold: the M1014's shell, shellposes.h). Another gun's shell (the 870's: the same
+// mesh 6.7 mm further back on its bone) is held by the same base: its bone in the glove is the hold's moved by the difference.
+extern const float kHoldBase[3];
 
 // One hand as hands.cpp has it this frame.
 struct HandIn {
@@ -78,8 +98,9 @@ struct Frame {
     Take take = Take::kYes;      // may a hand take a shell from the belly now
     bool canLoad = false;        // a shell pushed up the tube now would go in (room, and a shell behind it)
     bool tubeFull = false;       // ... the tube is full
-    bool portOpen = false;       // a shell laid into the ejection port now would lie there (the bolt held open, the chamber empty, none there)
-    bool locked = false;         // the bolt held open
+    bool portOpen = false;       // a shell laid into the ejection port now would lie there (the bolt held open, or the pump's action open with nothing
+                                 // on its carrier; the chamber empty, none there)
+    bool locked = false;         // the bolt held open (never the pump's: it has no hold)
     bool gameReload = false;     // the game's own reload is asked for (X held): nothing goes onto the loading path meanwhile
 };
 
@@ -142,7 +163,8 @@ float PathLength(const Gun& gun);
 void ShellOnPath(const Gun& gun, float u, float* out);
 // ... lying in the ejection port.
 void ShellInPort(const Gun& gun, float* out);
-// The glove of this side that holds a shell whose bone is at shellView (the view's space), as the hold has it.
+// The glove of this side that holds a shell whose bone is at shellView (the view's space), as the hold has it (for the last gun Update had; the M1014's
+// before any).
 void GloveFor(int side, const float* shellView, float* glove);
 extern const float kHandInGlove[3];  // the hand's middle in the left glove's bind space (pouch.cpp's): the handle is reached for with it
 

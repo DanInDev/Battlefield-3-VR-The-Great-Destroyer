@@ -191,6 +191,30 @@ inline const char* FilmPullHeldOff(bool standIn, bool lookWritten, float lookPit
     return nullptr;
 }
 
+// Each pull of a film's is a fresh pull (input.cpp's FilmPullStep says which frame one begins, Sync lets FireButton's latches go then, while the film's
+// pulls are the fire button's: FireAlone with nobody in the headset, FilmPullFocused with the session focused). Between a film's own pulls its let-go
+// frames let them go, as a real trigger's let-go does; a film's pulls dropped mid-pull (the look guard above: the shot's kick lifted the look written
+// past 45 degrees down) never gave one, so FireButton's latches stayed set and the next film's pull pressed nothing and said nothing (the session of
+// 2026-12-02: the 870's second pull at 11:28:08.568, after the first was dropped at 11:28:04.918). A film dropped once its pulls had begun now gives one
+// frame let go, as one that ends does. saidBefore, saidNow: FilmPullStep's pull last said, before this frame and now (its number twice, plus 1 while
+// held; -1 none under way): a pull begins on the frame it's first said held.
+inline bool FilmPullBegins(int saidBefore, int saidNow) {
+    return saidNow >= 0 && (saidNow & 1) != 0 && saidNow != saidBefore;
+}
+
+// ---- A tube shotgun's pull with nothing to fire (input.cpp's FireButton, its TubeDry branch) ----
+//
+// Whether the pull held off there is refused aloud (its "didn't fire" line and hands::TubeDryPull: the count's words, and on an empty chamber its click)
+// or held off without a word. pullSent: this pull went to the game as its fire button (FireButton's g_pullSent, till the trigger's let go); pump: the
+// counted tube is a pump action (the 870's, weapon.txt pumpbyhand 1). The pump's pull that fired, still held as the count sees what its shot left, is held
+// off without a word, as the hull's branch before it holds it: the frame after the shot the count's TubeDry is that frame's while the hands' TubeNeedsPump
+// is a frame old, so that frame came here and refused the pull that fired aloud in its own millisecond (the session of 2026-12-02, 11:28:04.902: "nothing
+// to fire in the shotgun" and "the hull it fired is still chambered" beside the shot's own line). A fresh pull is said. The M1014's (pump false) as
+// before: said whatever the pull (its last shell's pull says its bolt is held open, as it always has).
+inline bool TubeDrySaid(bool pullSent, bool pump) {
+    return !(pullSent && pump);
+}
+
 // ---- A free hands round's real rounds, either session state (input.cpp's FilmFireDown) ----
 //
 // RoundFireRefused's rules (asked for, two hands on the gun, the stand-in's head 45 degrees down) and FilmPullHeldOff's too (the stand-in on, the look the
@@ -234,6 +258,17 @@ inline const char* FilmPullFocusedOff(bool given, bool standIn, bool standingIn,
 }
 inline bool FilmPullFocused(bool given, bool standIn, bool standingIn, bool rightGrip, bool rightAim, bool leftGrip, bool forceHeadless, bool front) {
     return !FilmPullFocusedOff(given, standIn, standingIn, rightGrip, rightAim, leftGrip, forceHeadless, front);
+}
+
+// ---- weapon.txt "zoom 1" with nobody in the headset (input.cpp's ZoomAlone) ----
+//
+// The word holds the zoom's mapping down (Sync's focused branch, the buttons), and with the session out of focus no mapping runs: Uprising's run of
+// 2026-12-02 saw "Input: the game's zoom held (weapon.txt zoom)" with the game's FOV at 55 for 5 s, while the right mouse button sent by SendInput zoomed
+// it within a second. So with the session out of focus the right mouse button is held by the mod itself, only while the word asks for it, the stand-in
+// is on (the test words' own state: nobody in the headset) and the game is in front (never a button held into another window). False: let go (and with
+// the session focused again the zoom's mapping has it: HandAloneButtons).
+inline bool ZoomAlone(bool word, bool standIn, bool front) {
+    return word && standIn && front;
 }
 
 // ---- weapon.txt "xhold 2": a test's X held that long (input.cpp's Sync) ----
@@ -555,10 +590,11 @@ inline const char* UseTapWord(UseTapNo n) {
 //
 // The user's design (2026-11-05): the click jumps, held it recenters the view with no jump, and a click with the stick pushed over is no jump (pushing
 // it down to crouch or go prone, or turning). Until 2026-11-26 the jump went as the click was let go, once it had stayed let go 50 ms, and only for a
-// click let go within 0.3 s with the stick under half pushed all through it: a quick click jumped 0.1 to 0.2 s after it went down, while A jumps the
-// moment it's pressed (the owner, in the headset: "the way it's fast when you press A to jump ... zero latency or delay. It should be like that with
-// the controllers too"). Now, with the soldier standing (ClickIn::standing: stance.h's Standing, on the game's own pose), the jump goes the frame the
-// click is first read down, as A's does, through the jump's own mapping (Space held kJumpPressMs):
+// click let go within 0.3 s with the stick under half pushed all through it: a quick click jumped 0.1 to 0.2 s after it went down, while A then jumped
+// the moment it was pressed (the owner, in the headset: "the way it's fast when you press A to jump ... zero latency or delay. It should be like that
+// with the controllers too"). Now, with the soldier standing (ClickIn::standing: stance.h's Standing, on the game's own pose), the jump goes the frame
+// the click is first read down, as A's did, through the jump's own mapping (Space held kJumpPressMs). Since 2026-12-03 it's the only jump: A never
+// jumps (the owner: "The jump button's only the joystick"; ejectkey::JumpMappingDown).
 //   - the stick still at its middle: pushed under kJumpStillMost and moved since the frame before by under kJumpStillPerSecond's share of the frame (a
 //     click's own small wobble); pushed over (kJumpStickMost) now or the frame before, no jump (a crouch, prone or a turn held, or coming back);
 //   - the stick moving as the click goes down (a push or a flick beginning, or a click's bigger wobble): watched kJumpWatchMs (three frames at 72 Hz):

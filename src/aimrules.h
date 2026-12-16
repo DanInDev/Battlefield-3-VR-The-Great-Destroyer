@@ -992,4 +992,145 @@ inline void HeldShotLine(const float* sights, float upDegrees, const float* glas
     out[2] = z;
 }
 
+// ---- A jump of the look yaw the game made itself (aim.cpp's Update): a scripted moment, or a hand-over's ----
+//
+// A scripted moment (a cutscene's camera, a QTE, a vehicle) turns the look yaw itself, by up to 178 degrees a frame: moved more than kScriptedMove
+// since the yaw written, nothing is written until the game leaves it alone (aim.cpp's kScriptedQuiet), the game's camera the body and the head looking
+// about it. With a gun in hand a jump counts only if the game keeps doing it kScriptedFrames frames running (51 lone jumps in a run of Rock and a Hard
+// Place took the aim from the hand: the user, 2026-11-02); with none, at once.
+// But a jump the game makes just as the aim is handed over is no scene's. The owner's headset session of 2026-12-02 (build\logs\bf3vr_1202owner_1356.log):
+// SteamVR's menu opened 13 times; each time the game lost the controllers ("Aiming with the head", the session out of focus) and its window lost or
+// got back the front, and 0.01 to 0.13 s later the game's look yaw jumped 38 to 166 degrees in one frame (the desktop's pointer, moved by the menu,
+// read by the game as a mouse turn): taken for a scripted moment each time ("the game turned the look yaw itself by 117.9 degrees", 13:53:32.929,
+// 0.10 s after "Aiming with the head"; "by 166.5 degrees", 13:53:44.693, 47 ms after bf3 came back to the front with the menu still up), which
+// stopped the aim 2.5 to 5 s and the bare hands 3 s more after each. So a jump is put back (the look written from the hand or the head as before, the
+// game's camera follows it again at its next tick), never a scripted moment:
+//   - within kHandOverMs of a hand-over: the VR session's focus lost or got back (the runtime's own menu, the headset off or on), or, once the session
+//     has been in focus this launch, the game's window gone from the front or come back to it (the desktop's pointer moved meanwhile);
+//   - while the VR session is out of focus after it has been in focus this launch (the runtime's menu holds the controllers: the game's own turns
+//     come from the desktop's pointer then), kMenuMostMs at most (the owner's longest menu that day: 46 s; longer, the headset is likely off and an
+//     agent's films may follow in the same launch: as before). A session never focused this launch (nobody in the headset, the stand-in's films) is
+//     as before, the window's front included (an agent's step bringing the game to the front is no hand-over).
+// Not a source switch of the aim's alone (the head and a controller, the knife's left), a recenter or a mode switch (aim::Reset): none moves the
+// desktop's pointer, and a real scripted turn just after one (a controller lost a moment in a fight) is a scene's at once, as before. The owner's 34
+// "Aiming with ..." of that day each came with a focus change within 25 ms, so every one of their menu jumps is put back by the focus alone (the review
+// of 2026-12-02).
+// The player's own stick turn never shows as a jump: aim.cpp adds it to the yaw it writes, and the game leaves that as written. Neither does a recenter's
+// turn: the head's yaw jumps with it, the yaw written with it, the game's own move nil.
+constexpr float kScriptedMove = 10.0f / 57.2957795f;  // 10 degrees a frame: the moving train's curves turn it about 2 (the user's knife fight, 16:21)
+constexpr int kScriptedFrames = 4;
+constexpr int kScriptedQuietFrames = 8;
+constexpr uint64_t kHandOverMs = 1500;
+constexpr uint64_t kMenuMostMs = 120000;
+enum class Jump : uint8_t {
+    kNone,      // within kScriptedMove of the yaw written: not a jump (a run of jumps ends after kScriptedQuietFrames such frames)
+    kHandOver,  // a jump in a hand-over's window or with the runtime's menu up: put back, never a scripted moment
+    kLone,      // a gun in hand, a jump not yet kept up kScriptedFrames frames: put back
+    kScripted,  // the game turned the look itself: a scripted moment begins
+    kWritten,   // a jump with weapon.txt "scripted 0": written over, as before
+};
+struct JumpWatch {
+    int strikes = 0, quiet = 0;      // a gun in hand: the run of jumps, the quiet frames since the last one
+    uint64_t handOverAt = 0;         // the latest hand-over (0: none yet)
+    const char* handOverWhy = "";    // ... what it was, for the log
+    bool focusSeen = false;          // the VR session has been in focus this launch
+    bool focused = false;            // ... and is now (NoteFocus)
+    uint64_t focusLostAt = 0;        // ... when it last went out of focus
+    bool front = false, frontKnown = false;  // the game's window in front, as last noted (NoteFront)
+};
+inline void HandOver(JumpWatch& w, uint64_t now, const char* why) {
+    w.handOverAt = now ? now : 1;
+    w.handOverWhy = why ? why : "";
+    w.strikes = 0;
+}
+// The VR session's focus, each frame: a change is a hand-over (the runtime's menu opening or closing, the headset off or on).
+inline void NoteFocus(JumpWatch& w, bool focused, uint64_t now) {
+    if (focused != w.focused) {
+        HandOver(w, now, focused ? "the VR session focused again (the runtime's menu closed)" : "the VR session out of focus (the runtime's menu open, or the headset off)");
+        if (!focused)
+            w.focusLostAt = now ? now : 1;
+    }
+    w.focused = focused;
+    w.focusSeen = w.focusSeen || focused;
+}
+// The game's window in front, each frame: a change is a hand-over once the VR session has been in focus this launch (its first note isn't: nothing to
+// compare with; a session never focused, the stand-in's films, as before).
+inline void NoteFront(JumpWatch& w, bool front, uint64_t now) {
+    if (w.focusSeen && w.frontKnown && front != w.front)
+        HandOver(w, now, front ? "the game's window back in front" : "the game's window gone from the front");
+    w.front = front;
+    w.frontKnown = true;
+}
+// The runtime's menu up: the session out of focus after it has been in focus this launch, kMenuMostMs at most.
+inline bool MenuUp(const JumpWatch& w, uint64_t now) {
+    return w.focusSeen && !w.focused && now >= w.focusLostAt && now - w.focusLostAt < kMenuMostMs;
+}
+inline bool InHandOver(const JumpWatch& w, uint64_t now) {
+    return MenuUp(w, now) || (w.handOverAt && now >= w.handOverAt && now - w.handOverAt < kHandOverMs);
+}
+// This frame's move of the game's own since the yaw written (radians, the shortest way), a gun in hand or not, weapon.txt "scripted" on or off.
+inline Jump JudgeJump(JumpWatch& w, float moved, bool armed, bool scriptedOn, uint64_t now) {
+    if (!(std::fabs(moved) > kScriptedMove)) {  // (a move not finite: no jump)
+        if (++w.quiet >= kScriptedQuietFrames)
+            w.strikes = 0;
+        return Jump::kNone;
+    }
+    w.quiet = 0;
+    if (InHandOver(w, now)) {
+        w.strikes = 0;
+        return Jump::kHandOver;
+    }
+    if (armed && ++w.strikes < kScriptedFrames)
+        return Jump::kLone;
+    if (!scriptedOn)
+        return Jump::kWritten;
+    w.strikes = 0;
+    return Jump::kScripted;
+}
+
+// The bare hands' gate (xr_runtime.cpp, each frame; skin::SetBareHandsAllowed; empty hands go by it too): the player's own hands only once the game has
+// left the view to the player a while: kCalmAfterCutsceneMs after a cutscene's picture or a load (the game's own hands showed 3 s longer: "it's not right
+// away", the user, 2026-10-31 16:25), kCalmAfterScriptedMs after a scripted turn, which a QTE fight is made of. So a jump read as a scripted moment hides
+// the hands 1.5 s (the game's quiet) and 3 s more: the owner's menus of 2026-12-02 (JudgeJump above).
+// snap (weapon.txt "scenesnap", on by default since 2026-12-03): the owner after Semper Fidelis and Swordbreaker in the headset, "like once the whatever
+// animation you're going through is over, like I want my arms back immediately ... as quick as a snap": his log had the game's own arms 503-529 ms past
+// every one of 15 scene ends (the train's, the defuse, the breach), each scene's gun raised by the game's arms meanwhile, and 4.5 s past each scripted
+// turn. With it the gate opens the frame the scene's flag or the scripted turn is down (the next picture is the player's own hands), but for a scripted
+// turn that ends while a fist fight runs (fight: input::QteFightLive): the fight's own turns come and go, so its calm stays kCalmAfterScriptedMs, as
+// before. Without it (snap false, "scenesnap 0") all as before. A frame the flag is up is never calm, either way.
+// Settled 2026-12-03: while a fist fight is live the snap waits, after a scene's camera as after a turn (a fight's scene ended at 03:06:18.893 with its
+// triggers read till 19.271: the snap alone gave the player's arms 378 ms into a live fight); the gate opens the frame the fight is over, or by the
+// old timing. And the snap opens only once the scene's own evidence (sceneRaw: xr_runtime.cpp's per-picture "no head's turn or a scripted view", the
+// flag's 3-picture run before it) has been down kSnapConfirmFrames pictures in a row: the flag drops on one picture without it, so a camera cut inside
+// a scene showed the player's arms for the 3 pictures the flag takes to come back. That costs a real end one picture (14 ms at 72 a second). Once open
+// it stays open till the flag or a turn is up again. sceneRaw < 0: the flag itself.
+constexpr uint64_t kCalmAfterCutsceneMs = 500, kCalmAfterScriptedMs = 3000;
+constexpr int kSnapConfirmFrames = 2;
+struct CalmGate {
+    uint64_t calmSince = 0;
+    bool afterScripted = false;
+    int rawDown = 0;       // pictures in a row without the scene's own evidence
+    bool snapped = false;  // the snap opened since the flag or a turn was last up
+};
+inline bool CalmStep(CalmGate& g, bool cutscene, bool scripted, uint64_t now, bool snap = false, bool fight = false, int sceneRaw = -1) {
+    const bool calm = !cutscene && !scripted;
+    if (scripted)
+        g.afterScripted = true;
+    else if (cutscene)
+        g.afterScripted = false;
+    if (!calm)
+        g.calmSince = 0;
+    else if (!g.calmSince)
+        g.calmSince = now;
+    const bool raw = sceneRaw < 0 ? cutscene : sceneRaw != 0;
+    g.rawDown = raw ? 0 : (g.rawDown < 1000 ? g.rawDown + 1 : g.rawDown);
+    if (!calm)
+        g.snapped = false;
+    else if (snap && !fight && g.rawDown >= kSnapConfirmFrames)
+        g.snapped = true;
+    if (calm && snap && g.snapped)
+        return true;
+    return calm && now - g.calmSince > (g.afterScripted ? kCalmAfterScriptedMs : kCalmAfterCutsceneMs);
+}
+
 }  // namespace aimrules

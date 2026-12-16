@@ -4,6 +4,431 @@ Every upload to GitHub gets an entry here: what changed since the last one, and 
 project is at. Stages: pre-alpha, alpha, beta, release. A change of stage is also marked as a
 GitHub release.
 
+## 2026-12-12: BF3 VR 0.1.24-prealpha, the Javelin in your own hands (stage: pre-alpha, experimental)
+
+**Operation Guillotine's Javelin is now held in your own hands, with a sight you can look through.** Before 0.1.24 the plaza's
+Javelin was the game's own, which locks only when zoomed in, so the plaza's tank fight was very hard in VR.
+
+- Take it off the ground with the grip, like any gun.
+- Raise its sight (the CLU, the box with the eyepiece) to your eye. You see the world magnified a little (1.43x, as the game's own
+  Javelin view), with a cross in the middle and the four corners of the lock box around it.
+- Hold the cross on a tank. You hear the tracking tone, then after about 2.5 s the steady locked tone. Fire, and the missile climbs
+  and comes down on the tank. It only fires once it's locked.
+- It works with free hands like any gun: either hand, let go of it, take it up again, put it on the left shoulder.
+- Tried in the headset in the plaza: picked up, aimed through the sight, locked, fired, and it hit the T-90. The sight's picture
+  costs under a millisecond a frame, and the game held 72 frames a second.
+- Not tried in the headset yet: the plaza's second and third tanks, and holding it in the left hand.
+
+**If you'd rather not:** each of these goes on a line of its own in `build\weapon.txt`.
+
+- `cluscope 0`: the sight without its own picture, and the aim along the tube instead.
+- `javelinbyhand 0`: the game's own Javelin, as before 0.1.24.
+
+## 2026-12-11: BF3 VR 0.1.23-prealpha, the mod repaired after EA's Battlefield 3 update (stage: pre-alpha, experimental)
+
+**EA's update of Battlefield 3 on December 10, 2026 broke the mod, and 0.1.23 repairs it.** If your Battlefield 3 has updated since
+December 10 (Steam updates it by itself), 0.1.22 and every version before it no longer work with it: the game starts and the headset
+connects, but the mod can't find the level, so there's no VR view and no gun in your hands. Download 0.1.23, unzip it into a new
+folder and start from there.
+
+**What happened**
+
+- The update (Steam build 27127625) rebuilt the game's program, `bf3.exe`. It's still version 1.6.0.0 and the same game, and none of
+  its data layouts changed, but almost all of its code moved to new places.
+- The mod finds the game's camera, soldier, guns, controls and scripted scenes at fixed places in that code, so after the update it
+  found none of them.
+
+**What 0.1.23 does**
+
+- Every place the mod uses in the game, 1,132 of them, was found again in the updated game, and each one was then checked a second
+  time on its own, against both versions of the game. None was missing.
+- The mod tells the two versions of `bf3.exe` apart as it starts and uses the right places for each, so 0.1.23 works on the updated
+  game and on the game as it was before the update. `build\launch.log` and "BF3 VR report.txt" say which one it found.
+- If the game is updated again to a version the mod doesn't know, the mod switches off everything that reads the game and says so in
+  its log and report ("bf3.exe build not known"): the game can't crash because of it, and the headset still starts. A new release of
+  the mod will then be needed.
+- Tried on the updated game in Operation Guillotine: the level, the guns in your slots, your stance, both eyes drawn at 72 frames a
+  second, and the mod's own in-game self-test (the game aiming where the gun points, the view staying still while the gun turns,
+  turning with the stick, the HUD in both eyes, the gun let go of and taken up again): all passed, as they did before the update.
+- The README and the release page now link the project's Ko-fi page, for anyone who'd like to support the work on the mod.
+
+**Also changed**
+
+- **The magazine held by its base is off again for everyone** (it was on by default in 0.1.22). It needs more work and comes back
+  in the polishing stage. Magazines are held by their middle, as before 0.1.22; `magbase 1` on a line of its own in
+  `build\weapon.txt` still turns it on, for anyone who'd like to try it as it is.
+
+## 2026-12-10: BF3 VR 0.1.22-prealpha, a fresh magazine standing on your palm by its base (stage: pre-alpha, experimental)
+
+The first download since 0.1.21, with one change: the magazine held by its base, off in 0.1.21 unless you turned it on, is now on for
+everyone. The owner tried it in the headset on the M4A1 in Operation Guillotine on 2026-12-10 and asked for it in this download. Only the
+M4A1 has been tried in the game; on the other guns the grip is fitted and checked outside the game. If something's off, double-click
+`Make a report.bat` and send the report.
+
+Everything else is as in 0.1.21: Semper Fidelis, Operation Swordbreaker, Uprising and Rock and a Hard Place play from start to end in VR,
+Operation Guillotine has been played in VR up to its Javelin fight, and Comrades isn't playable in VR yet.
+
+**New**
+
+- **A magazine held by its base, for everyone.** On the AK-74M, AEK-971, AN-94, RPK-74M, AKS-74u, G3A3, KH2002, M16A4, M4A1, UMP-45,
+  Mk11 and Saiga 12K (and Comrades' AS Val, with `asval 1`) the magazine stands on your palm by its floor plate, your thumb up one side
+  and your fingers round its lower part, its front forward, in either hand. A fresh one from your belly is always held this way; push it
+  home from there (near the empty well it flies in as before). The seated one, taken out by hand (pulled off, or straight down out of the
+  well on the guns with a magazine button), is taken by its base when your hand comes up under it palm up from behind (your forearm back
+  along the gun, or from the hand's own side), and by its middle from the side as before; with your forearm from the muzzle's side it's
+  never taken by its base. Out of the gun it eases from where it was into your hand over three frames. In 0.1.21 it was off unless
+  `magbase 1`, and tried in the headset it held the magazine wrong; since then each gun's grip was made again as the owner holds a
+  magazine and fitted on that gun's own magazine, with no finger through another. `magbase 0` on a line of its own in
+  `build\weapon.txt` brings back the old way, the magazine held by its middle. The M416, the SCAR-H, the street guns, the belt boxes,
+  the pistols, the shotgun shells and the launchers hold theirs as before.
+
+**Known**
+
+- Only the M4A1's grip has been seen in the headset. If a magazine sits wrong in your hand on another gun, `magbase 0` on a line of its
+  own in `build\weapon.txt` brings back the old grip; please send a report too.
+
+## 2026-12-09: BF3 VR 0.1.21-prealpha, a click by your gun opens the door, the knife at your left rib cage, your left glove like your right, Operation Guillotine up to its Javelin fight (stage: pre-alpha, experimental)
+
+The first download since 0.1.20. Asked for after the owner's runs on the Steam Frame on 2026-12-09: Operation Guillotine up to its
+Javelin fight, then the start of Comrades. The door click (four of Operation Guillotine's prompts, two of them right by the gun) and the new left
+glove (an evening of Operation Guillotine) were tried in the headset before this upload; the knife's new place, the Javelin's picks and
+the quick-time change were checked outside the game. If something's off, double-click `Make a report.bat` and send the report.
+
+Semper Fidelis, Operation Swordbreaker, Uprising and Rock and a Hard Place play from start to end in VR. Operation Guillotine has been
+played in VR up to its Javelin fight, where the held Javelin (`javelinbyhand 1`, below) locked on and hit, but not yet all the way
+through. **Comrades isn't playable in VR yet:** Dima's AS Val and the guns you pick up in its streets are still being tried, so they're
+off unless you turn them on (below), and without them they're the game's own, drawn flat at your view. Dima's own hands (0.1.19) were
+tried in the headset there.
+
+**New**
+
+- **A click by your gun opens the door.** At every scripted prompt for **E** or **R** (a door, a breach, a wire, a climb, Operation
+  Guillotine's mortar, on every level), a quick click of the grip of the hand that isn't on your gun's pistol grip uses it, wherever that
+  hand is, right by your gun too. Your rifle in the right hand: click the left grip by its handguard. Your rifle in the left hand by its
+  handguard: click the right grip, even on the pistol grip (the gun goes back to your left hand as it was, then the door opens, about a
+  twentieth of a second after you let go). A click is a squeeze under half a second, the hand kept in place. Held half a second or more,
+  a squeeze by your gun is your gun's as ever (a regrip, the handguard), and a reload's magazine, a draw from a shoulder, a grenade or the
+  knife never open the door. A click that takes hold of your gun's magazine or lever and lets go again, nothing pulled out or loaded, opens
+  it too; pulling the magazine out or drawing the lever far enough to load a round never does. The hand on your rifle's front, let go and
+  squeezed again, opens it as you let go even if it doesn't take the front again (the front grip under an underbarrel launcher too). On
+  Operation Guillotine's mortar a click of either hand sets it up, the right hand carrying the mortar too (a click never drops it).
+  Tried in the headset: the mortar set up, a wall climbed, a breach and the prompt after it, each by a click, the climb and the breach
+  right by the gun. With no prompt the mod sees (a vehicle's "press E"), nothing changed. `build\bf3vr.log` says more about a squeeze
+  at a prompt that did nothing (its `Use grips:` lines).
+- **The knife at your left rib cage, for everyone, in either hand.** With your gun on a shoulder, squeeze either grip at your left side,
+  just under your chest, to draw the knife (your right hand reaches across your body); bring it back there and let go to put it away, and
+  your gun is back, on its shoulder where you left it (in your hand, if the game put the knife there while you held the gun). With the
+  knife in one hand, the other hand's squeeze there takes it over, and a squeeze at a gun's shoulder with either hand draws that gun (the
+  knife goes back by itself). In your left hand you aim it with the left controller and the left trigger attacks with it. After a scene
+  that puts the knife in your hand (Operation Guillotine's bathroom fight) it stays there until you put it back. It was at your left hip,
+  off unless you turned it on; now it's on for everyone, and `knifehip 0` on a line of its own in `build\weapon.txt` takes it away. Not
+  yet tried in the headset.
+- **Your left glove like your right.** Since the first weeks the left glove was drawn widened, its fingers slimmed; now it's posed as the
+  right one is, at the glove's own width with its fingers their whole width, and the holds of its fingers on magazines, handles and levers
+  were fitted again for it, so they don't sink into what they hold. Worn in the headset through an evening of Operation Guillotine.
+  `leftlikeright 0` on a line of its own in `build\weapon.txt` brings back the old left glove.
+- **The log tells Operation Guillotine's Javelin:** its lock given, withheld (with why) and given again, each press of the trigger with a
+  round in it, each launch, and each weapon pick, naming the gun and why. A test word, `javelinlockwatch 1`, logs the game's own lock
+  data while it locks, to measure it (log lines only).
+- **`START HERE.txt` names one thing worth trying:** Operation Swordbreaker's van knock-back (stand beside the van, facing it, when the
+  RPG hits it).
+
+**Fixed**
+
+- **The launcher pick brings the launcher you carry; with none, your second gun.** On Operation Guillotine's plaza (the M4A1, the 870 and
+  the Javelin) the launcher pick (the D-pad, the trackpad, Y held) raised the 870, and nothing brought the Javelin back. Now it raises the
+  Javelin, and the rifle's pick pressed twice quickly (within half a second) with the M4A1 in your hand brings the 870; pressed again a
+  second later it keeps the M4A1, and with the M4A1 put away on your shoulder it draws it there into your hand. Holding Y goes round the
+  three on the plaza: the M4A1, the Javelin, the 870 (on the Quest holding Y is the only switch, so it reaches the 870 too). Every other
+  mission picks as before. A pick refused while your gun is on the ground names that gun (it said "the rifle" whatever it was). Checked
+  outside the game.
+- **A fist fight the game leaves running no longer holds your buttons.** Comrades' corridor fight, Uprising's rat and Kaffarov's ending
+  leave their quick-time keys live after the fight; after 10 s of play with only those left, B's pause menu, the right A as the magazine
+  button and a free hand's click with no prompt work again, until a prompt, a key the game waits for or a scripted moment. Every
+  quick-time event is answered as before. Checked outside the game.
+
+**Being tried (off unless you add its line to `build\weapon.txt`)**
+
+- `magbase 1`: **a fresh magazine held by its base.** On the AK-74M, AEK-971, AN-94, RPK-74M, AKS-74u, G3A3, KH2002, M16A4, M4A1,
+  UMP-45, Mk11 and Saiga 12K the magazine from your belly sits in your fist by its base, its floor plate in your palm, the thumb up one
+  side and the fingers up the other; the seated one, taken out by hand, is held by its base when your hand closes on its bottom (not on
+  the KH2002, the Mk11 and the Saiga 12K, whose old grip is round the bottom already). Tried in the headset on 2026-12-09 (the M4A1,
+  Comrades' AS Val): it held the magazine wrong, so it's being fitted again. Without the line, magazines are held by their middle, as in
+  0.1.20.
+- `asval 1`: **Comrades' AS Val in Dima's hands**, his starting gun, with its magazine and its bolt handle by hand, the AK family's way.
+  Tried briefly in the headset on 2026-12-09: its magazine was held wrong, not fixed yet.
+- `f2000 1`, `sg553 1`, `mp7 1`, `g36c 1`, `p90 1`: **Comrades' street guns in your hands:** the F2000 and the MP7 the PLR carry from
+  the parking deck on, the G36C, the SG 553 and the P90 the police and the GIGN drop in the street fight (the MP7, the F2000 and the SG
+  553 come back in later missions too), each with its own hold and sights and its magazine and handle by hand (the MP7's reload stays the
+  game's own for now). Built from recordings of the game; nobody has held them in the headset yet.
+- `javelinbyhand 1`: **Operation Guillotine's Javelin in your own hands**, by its two handgrips, and its own body when it lies on the
+  ground. Held and fired in the headset on 2026-12-09 (two rounds, locked along the tube); not ready for everyone yet.
+- `javelinlock 1`: **the Javelin's lock with no zoom, along the tube.** Point the tube at a tank, your head toward it too, and hold it
+  there 2.5 s before you fire. It's given only while the game aims along the Javelin in your hand: not while the tube points past the
+  aim's limit beside your head, nor in scripted turns and cutscenes; a quarter of a second after, it's given again. With
+  `javelinbyhand 1` it's on without its line. In the headset on 2026-12-09 the game's own tones told the lock: its tracking tone, then its locked tone.
+- `scopeglare 1`: **the glares of lights kept off a magnified scope's lens**, where they showed at the wrong size and place for the
+  magnification (outside the lens every glare is the game's own); `scopeglare 2` also gives the scope's own picture the game's lens
+  flares, placed for its own view. Not yet tried in the headset.
+- `streamsteady 2` (or `stream_steady=2` under `[stereo]` in `build\bf3vr.ini`): **the stream view smoothed** (the monitor, OBS and
+  Discord): it follows your head's whole turn with its tilt kept, smoothed. The default is still the steadied view, the horizon kept
+  level. Not yet tried with a stream.
+- In `build\grenades.txt`, the test of **grenades by hand** (`grenades 1`, DanInDev's method): **the pin pulled with your teeth** is on
+  now: hold the grenade at your mouth a moment, then pull it away (the other hand's trigger at the ring still works). `teeth 0` on a line
+  of its own in that file turns it off. The grenade isn't drawn in your hand yet: that waits for its hold to be measured in the game.
+
+**Known**
+
+- The frame drop in the first tank fight on Operation Guillotine's plaza isn't the Javelin's lock (it began 16 s after the lock was given
+  and outlasted it; the mod's own drawing stayed flat): most likely the scene itself.
+
+## 2026-12-04: the README lists the missions that play from start to end in VR (no new download: 0.1.20 is the latest)
+
+Semper Fidelis, Operation Swordbreaker, Uprising and Rock and a Hard Place play from start to end in VR (played through in the
+headset); Operation Guillotine has been played in VR, but not yet all the way through, and The Great Destroyer, which goes on from
+Semper Fidelis, only as far as the train. The README says so at its top, in its pre-alpha notes and in its
+mission-by-mission table, which also tells of Operation Swordbreaker's walk after the APC ride (the game itself holds your guns there
+for a while). The launcher no longer calls VDXR experimental (it says tested on a Quest Pro and a Quest 3), and the 0.1.20 zip on
+the Releases page was rebuilt with these texts in its `START HERE.txt` and launcher. No code changed.
+
+## 2026-12-04: BF3 VR 0.1.20-prealpha, VDXR tested and its exit crash fixed, the right A as the magazine button, the AT4 where you aim (stage: pre-alpha, experimental)
+
+Fixes asked for after playing Operation Swordbreaker and Uprising on Virtual Desktop's VDXR, on a Meta Quest Pro and then a Meta
+Quest 3, and a player's report. The VDXR exit, the right A, a gun's first draw (the M4A1 and the Mk11) and the AT4's rocket (a hit
+from the hotel roof) were tried in the headset before this upload; the walk after a scene was checked outside the game, and the aim
+after a cutscene hasn't worked in the headset yet. If something's off, double-click `Make a report.bat` and send the report.
+
+**New**
+
+- **Virtual Desktop's VDXR is tested, and it works.** The owner played Operation Swordbreaker and Uprising with
+  `Start BF3 VR (VDXR).bat` through Virtual Desktop, first on a Meta Quest Pro, then on a Meta Quest 3: every launch step OK, and no
+  crash while playing. The only crash was as the game closed: fixed below. Set the headset to 72 Hz in Virtual Desktop's settings (at
+  90 Hz the game made about 70 pictures a second). `Start BF3 VR.bat` (SteamVR) plays as before.
+- **The right A is the magazine button on the Quest and the Index, and no longer jumps on any controller.** With your gun in your right
+  hand by its pistol grip, the right A does what the left hand's magazine button does (X on the Quest, A on the Index): tap to drop the
+  magazine, hold for the game's own reload, or to pick something up at **HOLD [R]**. Otherwise (your right hand empty, the gun in your
+  left hand, the knife, a launcher, a gun the mod doesn't know yet, a seat or a vehicle, or while the game shows a quick-time key) A
+  does nothing, and on the Steam Frame and the other controllers it does nothing at all. The jump is the right stick's click alone, and
+  in the game's menus that click works as Enter (it picks the row that's lit). `aeject 0` on a line of its own in `build\freehands.txt`
+  makes A do nothing at all.
+- **Your aim back at once after a cutscene, a first try:** after each scene the mod needed about 2 seconds to find the game's aim
+  again, and steered it more loosely meanwhile. Now it keeps hold of it through the scene and tries to take it up again as the scene
+  ends. In the headset it hasn't managed that yet: each time it gave up, and your aim came back the old way. `lookresume 0` on a line
+  of its own in `build\weapon.txt` turns it off.
+- **The player report** (`Make a report.bat`) names Virtual Desktop's Streamer version and the version and date of its 32-bit library.
+
+**Fixed**
+
+- **No crash when the game closes on VDXR.** Closing the game on Virtual Desktop's VDXR crashed inside Virtual Desktop's own 32-bit
+  library (`VirtualDesktop.LibOVRRT32_1.dll`) as it cleaned up (once on our PC, and most likely in a player's report too). Now, when you close the game on VDXR, the mod ends it at once, before
+  that clean-up (tried in the headset: the game closed in 0.6 s, no crash). The crashes players reported in that library before were
+  most likely this one. If the game still crashes during play on VDXR, double-click `Make a report.bat` right away, send the report,
+  and play with `Start BF3 VR.bat` (SteamVR) meanwhile. SteamVR's exit is as before. `vdxr_quick_exit=0` under `[general]` in
+  `build\bf3vr.ini` turns it off.
+- **The AT4's rocket flies where the tube points** (Operation Swordbreaker's hotel roof). As the game lets you fire, its scripted raise
+  swung the game's own aim up to 17 degrees off the tube in your hands for a second or two, and the rocket flew along that aim (the
+  owner missed twice). Now it flies along the tube's sights as your hands hold them, and the mod keeps your aim through the raise.
+  Tried in the headset: the raise still swung the game's aim, the rocket flew where the tube pointed, and it hit. `at4line 0` on a
+  line of its own in `build\weapon.txt` sends it along the game's aim again.
+- **A gun's first draw after the game starts:** the first time you drew each gun after starting the game (the owner's Mk11 from the
+  left shoulder in Operation Swordbreaker), your right glove waited as a fist, then jumped onto the gun, and both gloves rode the game's
+  raise for about 2 seconds. Now your hands stay your own until the game's hands are on its grips, then ease on, as on every later
+  draw. Tried in the headset: your gloves were on the M4A1 about a tenth of a second after the game's hands reached it, and on the
+  Mk11 about four tenths (it was almost 4 seconds before).
+- **Walking after a scene goes where you look:** after some scenes, while the mod was still finding the game's aim again, the left
+  stick walked sideways, about 90 degrees off where you looked (a player, after Semper Fidelis's climb-out, for almost two minutes).
+  Now it walks where you look; scenes, scripted moments and seats walk as before. `build\bf3vr.log` says why when finding the aim
+  takes long.
+
+**Known**
+
+- **Operation Swordbreaker, the walk right after the APC ride:** the game itself holds your guns there (no switching, firing or
+  grenades) until you follow your squad a little way down the street, so the Mk11 doesn't come off your left shoulder until then.
+  After that it does, as always. The mod leaves this as the game has it.
+
+## 2026-12-03: BF3 VR 0.1.19-prealpha, the van knock-back for everyone, your own hands as Dima (stage: pre-alpha, experimental)
+
+Two more from the same night as 0.1.18. The van knock-back was tried in the headset (it threw the owner back from beside the van);
+Dima's hands were checked outside the game only. If something's off, double-click `Make a report.bat` and send the report.
+
+**New**
+
+- **Operation Swordbreaker's van knock-back, on by default:** in the parking lot, when the RPG hits the van and you're within about
+  2.5 m of the van or the car beside it, facing it, the game's own blast throws you back (never into the van), as the game does when
+  you stand in its own spot behind the van. The two cars now sit where the game really draws them (they were 3.85 m off in the
+  level's data, measured in the game). `vanknock 0` on a line of its own in `build\weapon.txt` turns it off.
+- **Your own hands as Dima, on by default** (Comrades, and Kaffarov's start): the mod knew only the Marines' gloves, so when you play
+  Dima the game's flat arms were stuck to your view. Now his hands, wrists and sleeves follow your controllers like the Marines' do,
+  with his guns in your hands. Not yet tried in the game: if his hands look wrong, `dimaarms 0` gives the game's own arms back, and
+  please send a report. His AS Val is still the game's own for now.
+
+## 2026-12-03: BF3 VR 0.1.18-prealpha, VR that starts on more PCs, your arms back the moment a scene ends, Guillotine's mortar in your hands (stage: pre-alpha, experimental)
+
+The first download since 0.1.16, so it has everything in 0.1.17 below too. The mortar carry and the SCAR-H and the 870 in your hands
+were tried in the headset before this upload; the rest was checked outside the game. If something's
+off, double-click `Make a report.bat` and send the report.
+
+**New**
+
+- **VR starts on more PCs, by itself.** Some programs (overlays, performance tools, ReShade) install OpenXR add-ons that every VR game
+  loads. Battlefield 3 is a 32-bit game, and an add-on it can't load (a 64-bit one, or a broken one) stopped VR from starting at all:
+  you saw both eyes side by side on your monitor instead. The mod now checks every add-on before VR starts and leaves out of the game
+  any it can't load (only inside Battlefield 3: your PC and your other games keep it), tries once more with all of them out if VR still
+  won't start, and the launch report names the add-on. Virtual Desktop's own runtime (`Start BF3 VR (VDXR).bat`) switches to SteamVR
+  by itself if it can't start.
+- **One picture on your monitor until the headset connects,** never both eyes side by side, and a line in the launch report saying the
+  headset isn't connected yet.
+- **Your arms back the moment a scripted moment ends** (scenes, climbs, doors, the defuse, the breach, fights, getting in and out of a
+  seat): no more half a second of the game's arms raising your gun before your own hands come back. `scenesnap 0` on a line of its own
+  in `build\weapon.txt` brings back the old hand-over.
+- **Operation Guillotine's mortar in your hands:** at the start you carry the M224 in your right hand, as the game's own hand holds it;
+  squeeze the left grip by its tube to hold it with both hands; at the wall the grip still sets it up. `gearcarry 0` hides it again.
+- **The SCAR-H in your hands, on by default** (Operation Guillotine), with its ACOG, its magazine and its left-side charging handle by
+  hand: X drops the magazine, take a fresh one from your belly; when it ran dry the bolt stays back: slap the release or pull the handle.
+  The fingers on the magazine and the handle are still being fitted. `scarh 0` gives the game's own SCAR-H back.
+- **The 870 in your hands, on by default** (Uprising's Parking Lot, Operation Guillotine): pull the fore-end back and push it home after
+  each shot. It only moves when you mean it (a pull of 3 cm, 4.5 cm on the locked action), never from turning or walking, and your aim
+  has no drag. Its shells go in by the game's own reload for now. `pumpbyhand 0` gives the game's own 870 back.
+- **The player report** (`Make a report.bat`) now lists the VR runtimes and add-ons a 32-bit game sees and Virtual Desktop's own log,
+  so a problem like this shows at once.
+
+**Fixed**
+
+- **The mod's reload sounds now play for everyone.** They stayed silent when the mod's folder was inside the game's folder, or in a
+  folder Windows won't let a normal user write to. Now they're made in the mod's own folder, or, if that can't be written, in your own
+  user folder (`%LOCALAPPDATA%\BF3 VR\sounds`), and the launch report says if anything stops them.
+
+**Being tried (off unless you add its line to `build\weapon.txt`)**
+
+- `vanknock 1`: Operation Swordbreaker's parking lot. When the RPG hits the van and you're within about 2.5 m of the van or the car
+  beside it, facing it, the game's own blast throws you back (never into the van).
+
+**Known**
+
+- In Operation Guillotine, the 870's laser dot shows 30 to 50 cm above the gun in your hands.
+
+**What's next**
+
+- Operation Guillotine's other guns (the M98B, the M320, the Javelin) and the SCAR-H's fingers.
+- Comrades with your own hands as Dima.
+
+## 2026-12-03: BF3 VR 0.1.17-prealpha, the knife in your hand, the .50 gunner's arms in 3D, the game's menu on B (stage: pre-alpha, experimental)
+
+Fixes asked for after playing Uprising in the headset. The knife's place in your hand and both .50 gunner seats (Uprising's Humvee,
+Operation Swordbreaker's truck) were tried in the headset before this upload; the rest was checked outside the game: if something's off,
+double-click `Make a report.bat` and send the report. Much more is in, off until you switch it on: see **Being tried** below.
+
+**New**
+
+- **The knife in your hand, on by default.** With the knife up and no gun in your hands (Uprising's start, before the stab gives you a
+  gun), the knife sits in your right hand at the controller and goes wherever your hand goes, the fingers closed firmly round its handle,
+  instead of the game's arm holding it in front of your face and turning with your head. Your other hand is your own too: the wrists bend
+  and twist, the arms follow, and the fingers close with the trigger, the grip and your thumb. The trigger is still the game's own slash,
+  where your right hand points, and the knife stays put in your fist through it. While the headset can't see the knife's hand you get
+  both your own hands, without the knife, until it can; a hand it can't see is hidden. `knifehand 0` on a line of its own in
+  `build\weapon.txt` gives you your own empty hands with the knife not drawn; `emptyhands 0` as well brings back the game's arm.
+- **The .50 gunner's arms in 3D, on by default** (Uprising's Humvee, and Operation Swordbreaker's truck at the mission's end): the game
+  draws the gunner's hands from one place for both eyes, so they looked flat and far off, floating away from the grips. Now each eye sees
+  them from where it is, on the grips. The gun still turns and fires by the game's own controls. `seatarms 0` on a line of its own in
+  `build\weapon.txt` brings back the game's flat arms.
+- **The game's menu on B, on by default:** hold **B** (right hand) for 1.5 seconds for the game's own menu (RETURN TO GAME, LOAD LAST
+  CHECKPOINT, RESTART MISSION, OPTIONS, EXIT TO MENU, QUIT); hold it again to close it. Pick a row with the mouse, or the arrow keys and
+  Enter (the right trigger still clicks wherever the game's mouse pointer is). Not during a quick-time event, a prompt or a cutscene, nor
+  while you're crouched for real (stand up, or crouch with the stick). The Steam button isn't it: that opens SteamVR's own menu, and the
+  game loses your controllers while it's open. Windows Mixed Reality's and the Vive's controllers have no B: press Escape. `pausebutton 0`
+  turns it off.
+- **The knife's stab by the grips too:** where the game wants a stab with the knife up (Uprising's guard behind the bazaar's door, the
+  prompt that gives you your first gun; Night Shift's stairs guard), pull the trigger as before, or squeeze either grip (one you're
+  already holding counts, a moment after the prompt appears). The prompt lasts only a few seconds; one stab a squeeze. With a gun in your
+  hands the grips never press the game's fire. `knifeprompt 0` leaves it to the trigger.
+
+**Fixed**
+
+- **Your left hand stays yours on your gun** when the game moves the gun by itself (a gun fired dry, the raise after a cutscene): it
+  used to jump to the game's own left hand, 26 cm in one frame on the KH2002. The game's left hand comes back only while your left
+  controller isn't tracked, and the gun's own parts (the magazine, the SMAW's rocket) still move as the game moves them. `gameleft 1`
+  brings back the old way.
+- **After SteamVR's menu** your aim and your hands are back the moment your controllers are (they could stay gone up to 8 seconds after
+  it closed), and the view no longer swings round by itself (38 to 166 degrees in one frame).
+- **The Kobra red dot's reticle is the game's own size** on every gun that has one (measured in the game: it was drawn 20 % too large).
+  `kobrafov 15` brings back the old size.
+- **The G3A3's optics** (Uprising): with the RX01 red dot on it your rounds go through the middle of its glass (its body hides the iron
+  sights), and the RX01 and the rail under the G3A3's optics stay on the gun when you drop or throw it.
+- **The launch report** no longer says the game's picture stays black when a mission's opening film gives way to its dark first scene:
+  it takes 20 seconds of black in a row now, and a film doesn't count.
+
+**Changed**
+
+- **No hit markers:** the X the game flashes round the middle of your view when your rounds hit (on foot and in a vehicle's seat) is left
+  out, as the crosshair already was: in a headset it sits in the middle of your view, not where your gun points. `hitmarkers 1` keeps it.
+- **In the .50's seat** (the Humvee's, the truck's): the view no longer hops every couple of seconds (3.5 to 5.3 cm at a time), turning the
+  gun no longer stalls for up to a second, and the right stick's crouch and prone press nothing there (they pressed the vehicle's own
+  keys). `seatfix 0` brings back the old seat.
+
+**Being tried (off unless you add its line to `build\weapon.txt`)**
+
+Each on a line of its own; take the line out to switch it off again. Most haven't been played in the headset yet; the mortar carry, the SCAR-H and the 870 were tried on the night of this upload and are being finished.
+
+- `knifehip 1`: the knife at your left hip: with your gun on a shoulder and both hands empty, squeeze either hand's grip there to draw it,
+  and let go of it there to put it back.
+- `knifeswing 2`: with the knife up, a quick stab or slash (2.0 m/s: about 8 cm in a tenth of a second) presses the game's own knife
+  attack once, and stabs at the stab prompts (`knifeswing 1`: the prompts only; `knifeswing 2 2.4` sets the speed).
+- `knifestrike 1`: a fast swing whose blade meets an enemy or a wall in front of you (within 30 degrees of where you look) lands right
+  there: his hit, or the game's own spark and sound on the wall, 0.3 s later; from behind an unaware enemy the game may play its own
+  takedown (`knifestrike soldiers` leaves walls alone).
+- `slotkeys 1`: tap **B** (right hand) for the knife, and again for your gun back (holding B for the claymore does nothing yet).
+- `grenades 1` in a new file, `build\grenades.txt`: **grenades by hand, after DanInDev's method** (used with his permission). Squeeze an
+  empty hand's grip at your left chest to take one (your gun stays in the other hand), bring it to your other hand and pull that hand's
+  trigger to hook the ring, pull your hands 5 cm apart for the pin, then throw (1.8 m/s or faster as you let go) and the game throws its
+  own grenade; let go with the pin in and it goes back to your chest. It flies where your gun points; `steer 1` on another line of that
+  file sends it where your hand threw it, and `teeth 1` adds DanInDev's one-handed pin (hold it at your mouth, then pull it away).
+- `mountgun 1`: Uprising's Humvee .50 turned by both hands: squeeze your grips and carry the gun round with your hands; either trigger
+  fires while its own grip is squeezed, and the right stick turns you and the gun at 90 degrees a second (`mountturn 60` for another
+  speed, 20 to 270). Not on the truck yet.
+- `seatfold 1`: in a .50's seat, your soldier's chest kept out of each eye's sight, as the game keeps it out of its own camera's, so no
+  sleeve stretches into a spike with the gun pushed all the way down.
+- `emptygear 1`: your own hands while you carry the mortar at Operation Guillotine's start, the mortar not drawn (without it the game's
+  arms carry it, flat and stuck to your view).
+- `scarh 1`: Operation Guillotine's SCAR-H in your hands, on the game's own grip, with its ACOG; its reload stays the game's own for now
+  (hold X).
+- `pumpbyhand 1`: the 870 pump shotgun (a drop in Uprising's Parking Lot, Operation Guillotine's kit) in your hands: after each shot pull
+  its fore-end back and push it home with your other hand (no shot till you do); its shells still go in by the game's reload (hold X).
+- `filmscreen 1`: each mission's film on a screen in the room, 3 m ahead of where you faced as it began and 3.4 m across, the same picture
+  in both eyes (without it each eye gets half the film); `filmscreen 1 4 5` sets the metres away and across.
+- `firsthold 1`: no frozen moment the first time a gun comes into your hands (Uprising's AKS-74u after the stab stopped the picture for
+  0.37 s).
+- `qtegrips 1`: in a quick-time event the grips press only that event's own key: a grip you're already squeezing pushes Uprising's van,
+  and a squeeze never fires your gun with it.
+- `kobraline 1`: the AKS-74u's Kobra aims where the game's own zoom looks through it (without it, its rounds land about 23 cm higher
+  against the reticle at 50 m than in the game).
+- `rx01lens 1`: the G3A3's RX01 red dot gets its dot (the game draws it only zoomed, which VR never does: without the line its glass shows
+  just a thin ring).
+- `suppressor 1`: a fitted suppressor (the AKS-74u's) moves the flash, the smoke and where the bullets start to its front, and a dropped
+  suppressed gun rolls onto its side instead of resting balanced on its sight.
+
+**Known**
+
+- **Operation Swordbreaker, after the cellar fist fight: don't load the last checkpoint.** The game's own bug (also without the mod) locks
+  the street door after that reload. Walk straight out after the fight.
+- **The .50s** still turn and fire by the game's own controls (both hands on the Humvee's: `mountgun 1` above). With the gun pushed all
+  the way down and your head turned, a sleeve can stretch into a spike in front of you (`seatfold 1` above); on the truck your left glove
+  can sit a few centimetres off its grip.
+- **Uprising's van push** (the Parking Lot): a grip you were already squeezing when it begins does nothing there; let go and squeeze again.
+- **No control raises the knife** unless you add `knifehip 1` or `slotkeys 1` (above); it's in your hand whenever the game raises it.
+- **Operation Guillotine:** its kit's SCAR-H and 870 stay in the game's own hands unless you add their words above, and the plaza's Javelin
+  locks only while zoomed. If the mission stops after the canal (no enemy comes, your squad waits), look away from the
+  machine-gun nest and wait: its next gunner can take up to 10 minutes, as the mod keeps bodies that long (`corpse_seconds=600` under
+  `[world]` in `build\bf3vr.ini`; `0` there, set with the game closed, is the game's own 15 seconds). The most likely cause found, not yet
+  proven in the game.
+
+**What's next**
+
+- Operation Guillotine's guns tried in the game and switched on (the SCAR-H, the 870, the M98B, the M320, the Javelin), and your own
+  hands with its mortar.
+- The knife's swings and grenades by hand tried in the headset.
+- The .50s turned with both hands.
+- Operation Swordbreaker's van knock-back from anywhere around the van.
+
 ## 2026-11-30: BF3 VR 0.1.16-prealpha, faster bullets, the grip as the interact button, an instant stick (stage: pre-alpha, experimental)
 
 Fixes asked for after playing Operation Swordbreaker in the headset, and a player's request. Checked outside the game, not yet played in the

@@ -8,6 +8,7 @@
 #include <string>
 
 #include "log.h"
+#include "streamsmooth.h"
 #include "togetherpolicy.h"
 
 namespace {
@@ -64,7 +65,8 @@ const char kDefaultIni[] =
     "; both eyes side by side. Home switches it in game. stream_fov: degrees across. stream_aspect: the shape\n"
     "; it's drawn for, squeezed into the window: 1.7778 (16:9) looks right with OBS's \"stretch to screen\" on a\n"
     "; 16:9 canvas; 0 = the window's own shape. stream_fit: 1 = the whole eye's picture as the headset shows it,\n"
-    "; black at its sides. stream_steady: 1 = the head's small shakes and tilt taken out, the horizon level.\n"
+    "; black at its sides. stream_steady: 1 = the head's small shakes and tilt taken out, the horizon level;\n"
+    "; 2 = smoothed, the head's tilt kept (its small shakes taken out); 0 = as the head moves.\n"
     "; stream_tilt: degrees below where you look.\n"
     "stream_view=1\n"
     "stream_fov=85\n"
@@ -327,7 +329,7 @@ void Load(HMODULE self) {
     s.streamFovDeg = ReadFloat(L"stereo", L"stream_fov", s.streamFovDeg);
     s.streamAspect = ReadFloat(L"stereo", L"stream_aspect", s.streamAspect);
     s.streamFit = ReadBool(L"stereo", L"stream_fit", s.streamFit);
-    s.streamSteady = ReadBool(L"stereo", L"stream_steady", s.streamSteady);
+    s.streamSteady = streamsmooth::SteadyMode(ReadFloat(L"stereo", L"stream_steady", static_cast<float>(s.streamSteady)));
     s.streamTiltDeg = ReadFloat(L"stereo", L"stream_tilt", s.streamTiltDeg);
     s.controllerAim = ReadBool(L"controllers", L"aim", true);
     s.turnDegrees = ReadFloat(L"controllers", L"turn_degrees", s.turnDegrees);
@@ -360,6 +362,7 @@ void Load(HMODULE self) {
     s.motionBlurPasses = ReadFloat(L"world", L"motion_blur_passes", static_cast<float>(s.motionBlurPasses)) != 0.0f ? 1 : 0;
     s.asyncHandover = ReadBool(L"stereo", L"async_handover", false);
     s.preferSteamVr = ReadBool(L"general", L"prefer_steamvr", true);
+    s.vdxrQuickExit = ReadBool(L"general", L"vdxr_quick_exit", true);
     s.desktopVsync = ReadBool(L"window", L"vsync", false);
     {
         const std::wstring u = ReadString(L"render", L"upload_copy");

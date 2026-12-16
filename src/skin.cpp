@@ -69,42 +69,82 @@
 #include "at4shot.h"
 #include "barehold.h"
 #include "bulletspeed.h"
+#include "shotplace.h"
 #include "gunmechrun.h"
 #include "barestate.h"
+#include "dimaarms.h"
 #include "footsteps.h"
 #include "fpbatch.h"
 #include "togetherdraw.h"
 #include "camera.h"
+#include "clumarks.h"
 #include "effects.h"
+#include "g3a3sights.h"
+#include "grenade.h"
+#include "grenadedraw.h"
+#include "grenaderows.h"
+#include "grenades.h"
 #include "ground.h"
 #include "gunbodies.h"
 #include "gunhost.h"
 #include "gunprofile.h"
+#include "gunshaders.h"
+#include "gunshape.h"
 #include "handleruns.h"
 #include "hostrules.h"
 #include "itemrows.h"
 #include "hands.h"
 #include "heldpalms.h"
+#include "javelin.h"
+#include "emptyhands.h"
+#include "knifehand.h"
+#include "kniferows.h"
+#include "knifestrike.h"
+#include "kobrafov.h"
+#include "leftlike.h"
+#include "lensaxes.h"
+#include "m320alone.h"
 #include "loose.h"
 #include "m320.h"
 #include "m249rows.h"
+#include "m67rows.h"
 #include "saiga12krows.h"
 #include "pkprows.h"
 #include "m1911rows.h"
+#include "r870rows.h"
+#include "scarhrows.h"
+#include "m224hold.h"
+#include "sidehandles.h"
+#include "m98brows.h"
+#include "asvalrows.h"
+#include "f2000rows.h"
+#include "sg553rows.h"
+#include "mp7rows.h"
+#include "g36crows.h"
+#include "p90rows.h"
 #include "lidride.h"
+#include "togetherpolicy.h"
 #include "headmove.h"
 #include "input.h"
+#include "qtewatch.h"
 #include "launchreport.h"
 #include "log.h"
 #include "posehunt.h"
 #include "remotepose.h"
 #include "markers.h"
+#include "shadercache.h"
 #include "overlay.h"
 #include "reload.h"
 #include "magposes.h"
+#include "mountseat.h"
+#include "rigsettle.h"
+#include "rx01.h"
 #include "scanthread.h"
 #include "scopezoom.h"
+#include "sightlines.h"
+#include "sightpick.h"
 #include "seatrest.h"
+#include "suppressors.h"
 #include "xr_runtime.h"
 #include "shaders.h"
 #include "shapemake.h"
@@ -117,6 +157,8 @@
 #include "partkey.h"
 #include "gunlearn.h"
 #include "scopeview.h"
+#include "seatbody.h"
+#include "vanknockrun.h"
 #include "views.h"
 #include "wristdraw.h"
 #include "viewturn.h"
@@ -405,6 +447,7 @@ struct MainCamera {
     ULONGLONG at = 0;
     float gameEye[3] = {};
     float toWorld[12] = {};
+    seatbody::Build seat;  // the same build's cameras as the gunner's arms in a seat go by (SeatBody): each view's eye, their rows, the game's camera
 };
 constexpr int kMainCameras = 4;
 constexpr ULONGLONG kMainCameraFresh = 250;  // ms: older ones are from before a load or a cutscene
@@ -467,6 +510,7 @@ std::atomic<float> g_rifleShotBy[3] = {};  // weapon.txt "rifleshotby 2 0 0": it
 std::atomic<bool> g_reticleFar{true};  // weapon.txt "reticlefar 0": the scope's reticle where its model has it, not as far off as a real one
 std::atomic<bool> g_launcherZoom{false};  // "launcherzoom 1": the game's zoom held with it
 std::atomic<bool> g_launcherSpawn{true};  // "launcherspawn 0": its rocket left to start from the game's camera
+std::atomic<bool> g_at4Line{true};  // "at4line 0": the AT4's rocket left to fly along the game's view, not the tube's sights (at4shot::DirectionAlong)
 std::atomic<uintptr_t> g_launcherShot[16] = {};  // its ShotConfigDatas' InitialPosition (ClearLauncherSpread): the SMAW's own firing data's only
 std::atomic<bool> g_launcherLog{false};  // "launcherlog": the view on its frame, each second
 std::atomic<bool> g_rifleLog{false};  // "riflelog": the view on the rifle's body, each second; with "zoom", the sights' line
@@ -491,6 +535,26 @@ std::atomic<bool> g_heldLog{false};
 // weapon.txt "heldshot 0": a held gun's bullets from its own sights' line whatever sight is on it, and its data looked for again only for another kind
 // of gun, as before (on: on the line through its sight's glass, aimrules::HeldShotLine; its data looked for again after a take of the same kind too).
 std::atomic<bool> g_heldShotOn{true};
+// weapon.txt "sightsline 1": every held sight's lens along its gun's sights' line, the line its bullets fly (HeldSight::gunsLine for every row), for the
+// in-game check of it (docs/research/g3a3-sights.md R5); 0 or no line: each row as set, as before (the ACOG's and the RX01's along it, the rest along
+// the gun's z).
+std::atomic<bool> g_sightsLineAll{false};
+// weapon.txt "kobraline 1": a Kobra on a gun whose line through it the game's zoom was measured on (src/sightlines.h: the AKS-74u's) aims along that
+// line (the gun raised by it, its bullets along it), its lens and its marks go along it, its marks baked from that gun's own zoomed eye, and recoil's eye
+// at the sight is that eye; 0 or no line: the gun's own row (its irons' line), the Kobra's lens along the gun's z with its marks of every gun, as before.
+// Off till a film has shown its marks on its rounds (docs/research/aks74u-attachments.md).
+std::atomic<bool> g_kobraLine{false};
+// weapon.txt "rx01lens 1": the RX01's lens (its dot) on a gun whose RX01 row is measured (src/rx01.h: the G3A3's); 0 or no line: refused there too, as
+// before, the RX01 drawn as the game draws it (docs/research/g3a3-sights.md R5 films it before it goes on).
+std::atomic<bool> g_rx01Lens{false};
+// weapon.txt "suppressor 1": a suppressor drawn on a held gun with a row (src/suppressors.h: the AKS-74u's) moves its muzzle to the suppressor's front:
+// the flash and smoke's place and the region moved with the gun, its bullets' start, and its tube in the gun's hull (its front face first, never its box:
+// suppressors::HullWith); 0 or no line: the bare muzzle's, as before (docs/research/aks74u-attachments.md).
+std::atomic<bool> g_suppressorOn{false};
+// weapon.txt "kobrafov 15": the Kobra's marks of every gun as baked before 2026-12-02, at 7.596 (FOV 15, never read off its draw: 20 % larger than the
+// game's), for K1's comparison film and as the way back should that film fail (docs/research/aks74u-attachments.md 1); any other number or no line: the
+// game's own 6.314 (FOV 18), scopemarks::kKobra. A gun on its measured line ("kobraline 1") keeps that line's own marks either way.
+std::atomic<bool> g_kobraFov15{false};
 // weapon.txt "handleruns": a held gun's handle with no bone of its own (handleruns.h: the Mk11's T handle) drawn with the hand as it's pulled, 2 with the
 // shaft out of the receiver behind it (the default, with no line), 1 without the shaft, 0 not at all: the handle stays home as the game draws it, as before.
 std::atomic<int> g_handleRuns{2};
@@ -514,6 +578,7 @@ std::atomic<bool> g_stretchCheck{false};  // weapon.txt "stretchcheck 1": the ha
 std::atomic<bool> g_lyingHostExact{false};
 std::atomic<int> g_heldTest{0};  // weapon.txt "heldtest": skin::HeldTest
 std::atomic<bool> g_gunNearCut{false};  // weapon.txt "gunnearcut 1": what's in the hands cut off 6 cm in front of the eye again, as the game has it
+std::atomic<int> g_seatFold{0};  // weapon.txt "seatfold 1": the soldier's own body folded onto each eye in a gun's seat (SeatFoldDraw; off without its line)
 std::atomic<float> g_scopePower{3.44f};  // the ACOG: the game's own zoom, FOV 17.2 against the unzoomed 55  // weapon.txt "scopepower 0": the rifle's scope not magnifying, as the game draws it; another number, that power
 // The ACOG's eyepiece in its own model, and its radius (weapon.txt "scopelens x y z r").
 // (Placed by eye against the scope's rear ring, from both eyes, 2026-11-05: at 0.065 it floated in front of the scope, nearer the stock: the user saw it. That's past the end of the mesh's own numbers.)
@@ -525,13 +590,258 @@ bool g_haveAcogFrame = false;
 std::atomic<int> g_glassDump{0};            // weapon.txt "glassdump N": NoteGlass
 std::atomic<bool> g_scopeGlassOver{false};  // weapon.txt "scopeglass 1": the game's own glass drawn as well, over what's seen through it
 // Any of the enemies' sights' lens moved from its table's place (weapon.txt "sightlens n x y z r"), to place it by eye.
-float g_sightLensOff[8][4] = {};
+float g_sightLensOff[12][4] = {};
 // In hand: drawn within the last so many frames. Frames, not milliseconds: a stall of the game or the headset (a hitch, a picture saved) isn't the gun going away. By the
 // clock a rocket in the hand was lost with it and the arms were left at the game's place for a frame (the review, 2026-11-04).
 constexpr uint32_t kGoneFrames = 30;
 bool DrawnLately(const std::atomic<ULONGLONG>& at, const std::atomic<uint32_t>& frame) {
     return at.load(std::memory_order_relaxed) && g_frameSerial.load(std::memory_order_relaxed) - frame.load(std::memory_order_relaxed) <= kGoneFrames;
 }
+// ---- The knife in the hand (knifehand.h; weapon.txt "knifehand 0/1/test [left]", "knifehold N") ----
+// The mode (knifehand::Mode: 0 off, "knifehand 0", the old way; 1 on, the default and with no line since the owner's look of 2026-12-02 (knifehand::
+// kDefault), which hands.cpp's gate lets through only with kniferows.h's hold row ready; 2 the measuring session's test), the test's left hand, the
+// measuring lines' end, the knife's hand while hands.cpp has the knife drawn in it (SetHands: HandTargets::knifeHand; -1 none: every draw as before).
+std::atomic<int> g_knifeHandMode{static_cast<int>(knifehand::kDefault)};
+std::atomic<bool> g_knifeTestLeft{false};
+// The knife held still in the hand at its rest (knifehand::Hold::kSteady, the default: the owner's "I want my knife to be in my hand no matter what",
+// 2026-12-02), or following the game's own path in the fingers ("knifehand path": kPath, the 2026-12-02 test's way, for a comparison film).
+std::atomic<bool> g_knifeHandPath{knifehand::kHoldDefault == knifehand::Hold::kPath};
+// The fingers firm round the handle (kniferows.h kGrip, the default: the owner's "have the fingers really grip the grip of the knife", 2026-12-02), or
+// the game's own idle fingers as it has them ("knifehand loose": the comparison picture, and the way back if a finger looks wrong in the headset).
+std::atomic<bool> g_knifeHandLoose{false};
+std::atomic<ULONGLONG> g_knifeHoldUntil{0};
+std::atomic<int> g_knifeHandsNow{-1};
+// The knife's draws drawn nowhere (hands.cpp's knifehand::Hide, SetHands: HandTargets::knifeHide): with the knife in the hand on, the knife wanted in a hand
+// that can't hold it this frame (a switch's gun still drawn, its first pair not taken, its put-away after a gun came): never at the view as the game draws it.
+std::atomic<bool> g_knifeHideNow{false};
+std::atomic<uint32_t> g_knifeHandsFrame{0};  // the frame SetHands last gave the targets in
+// The knife in a hand by the hands' targets of this frame or the two before (a gun's own draws are drawn nowhere then: a switch's first frame of the gun
+// comes before the hands have it, and was drawn in the knife's hand; the second session's R_knife2gun film). Stale targets (Update not run) say nothing.
+bool KnifeInAHand() {
+    return g_knifeHandsNow.load(std::memory_order_relaxed) >= 0 &&
+           g_frameSerial.load(std::memory_order_relaxed) - g_knifeHandsFrame.load(std::memory_order_relaxed) <= 2;
+}
+std::atomic<uint32_t> g_knifeSeenFrame{0};  // the frame a draw of the knife (its own frame bone, the player's own palette) was last seen in (0 never)
+// The game's own right hand as its gloves' colour draw had it (as sent), and the knife's frame on its palm, under g_knifeMutex: read on the draw threads,
+// taken by hands.cpp at its Update (KnifeGameHand) and by the knife's own draws (DrawKnifePart).
+std::mutex g_knifeMutex;
+struct GameRightHand {
+    uint32_t frame = 0;                         // the frame (g_frameSerial) the gloves' colour draw was read in
+    bool have = false;
+    float wrist[12] = {};                       // their bone 37 (the grenade's hold is said on it: GrenadeFirstPerson)
+    float palm[12] = {};                        // their bone 32: the knife's hold is taken on it (knifehand.h kAnchor)
+    float bones[knifehand::kBones][12] = {};    // their bones 23-44
+};
+GameRightHand g_knifeGameHand;
+struct KnifeKept {
+    uint32_t frame = 0;     // the frame its frame bone was last seen in
+    bool have = false;
+    float frameBone[12] = {};  // the knife's frame as the game drew it then (bone 0 of its colour or depth draw)
+    // Its place on the game's palm (the knife's colour draw with the gloves' of that frame: the pair, with that frame's hand), and the one place every
+    // draw of a frame is put by (the pair standing at the frame's first knife draw: knifehand.h's "One place a frame").
+    knifehand::Keep keep;
+    // Since when it's been shown with no pair standing (knifehand::NoteShown): the limit on knifehand::Hide's wait for a first pair (KnifeUnpairedFrames).
+    knifehand::Unpaired unpaired;
+};
+KnifeKept g_knifeKept;
+knifehand::Meter g_knifeMeter;  // weapon.txt "knifehold": the game's own hold measured, under g_knifeMutex
+// The knife's draws and the gloves' are watched (the gloves' palette copied once a draw) only while something asks: "knifehand" not 0, "knifehold" on,
+// or the knife drawn in the last 30 frames (so its hand is known the frame it's wanted), or a grenade's hold measured (grenadeprobe).
+bool KnifeWatching() {
+    return g_knifeHandMode.load(std::memory_order_relaxed) != 0 || g_knifeHoldUntil.load(std::memory_order_relaxed) > GetTickCount64() ||
+           (g_knifeSeenFrame.load(std::memory_order_relaxed) && g_frameSerial.load(std::memory_order_relaxed) - g_knifeSeenFrame.load(std::memory_order_relaxed) <= kGoneFrames);
+}
+// weapon.txt "knifehand": its mode, the test's left hand, the knife's path in the fingers and the fingers loose, said when they change, and the mode
+// said once at the first read whatever it is (no line: the default, which would otherwise never be said).
+void SetKnifeHand(int mode, bool left, bool path = knifehand::kHoldDefault == knifehand::Hold::kPath, bool loose = false) {
+    mode = mode < 0 ? 0 : mode > 2 ? 2 : mode;
+    const int was = g_knifeHandMode.exchange(mode, std::memory_order_relaxed);
+    const bool leftWas = g_knifeTestLeft.exchange(left, std::memory_order_relaxed);
+    const bool pathWas = g_knifeHandPath.exchange(path, std::memory_order_relaxed);
+    const bool looseWas = g_knifeHandLoose.exchange(loose, std::memory_order_relaxed);
+    if (pathWas != path && mode != static_cast<int>(knifehand::Mode::kOff))
+        Log("Knife: %s", path ? "in the hand it follows the game's own slash in the fingers as the game has them (weapon.txt knifehand path: the "
+                                "2026-12-02 test's way)"
+                              : "held still in the hand at its rest through the game's own attack, the fingers round it (the default)");
+    if (looseWas != loose && mode != static_cast<int>(knifehand::Mode::kOff))
+        Log("Knife: %s", loose ? "the fingers on it as the game has them, not made firmer (weapon.txt knifehand loose)"
+                               : "the fingers made firm round the handle (kniferows.h kGrip, the default)");
+    static bool s_said = false;
+    if (was == mode && leftWas == left && s_said)
+        return;
+    s_said = true;
+    if (mode == static_cast<int>(knifehand::Mode::kOff))
+        Log("Knife: the knife not in the hand (weapon.txt knifehand 0: the old way, your own empty hands with the knife up, the knife not drawn)");
+    else if (mode == static_cast<int>(knifehand::Mode::kOn))
+        Log("Knife: the knife in the hand that holds it, the game's own hand on it (weapon.txt knifehand 1, the default with no line since the owner's "
+            "look of 2026-12-02: kniferows.h's hold row measured and approved); your own empty hands whenever it can't be drawn in the hand");
+    else
+        Log("Knife: the knife in the hand, A TEST for the measuring session (weapon.txt knifehand test%s): the game's own hand on it, its hold not yet "
+            "approved for players",
+            left ? " left: in the left hand" : "");
+}
+// weapon.txt "machetehand": Dima's machete in the hand (Comrades; knifehand.h's MacheteOn, kniferows.h's machete rows). No line (knifehand::
+// kMacheteFollow, the default): kniferows.h kMacheteApproval decides (null till the owner approves its pictures: the game's own ways as before, Dima's
+// own empty hands with it up); 1, in the hand for the films whatever the approval; 0, never. Said when it changes, and once at the first read.
+std::atomic<int> g_macheteHandWord{knifehand::kMacheteFollow};
+void SetMacheteHand(int word) {
+    word = word < 0 ? knifehand::kMacheteFollow : word ? 1 : 0;
+    const int was = g_macheteHandWord.exchange(word, std::memory_order_relaxed);
+    static bool s_said = false;
+    if (was == word && s_said)
+        return;
+    s_said = true;
+    if (word == 1)
+        Log("Knife: Dima's machete in the hand that holds it, weapon.txt machetehand 1: FOR THE FILMS (its hold %s: kniferows.h kMacheteApproval)",
+            kniferows::MacheteHoldReady() ? "approved" : "not approved for players yet");
+    else if (word == 0)
+        Log("Knife: Dima's machete not in the hand (weapon.txt machetehand 0): the game's own ways with it up, as before");
+    else if (knifehand::MacheteOn(word))
+        Log("Knife: Dima's machete in the hand that holds it (its hold approved: kniferows.h kMacheteApproval; no machetehand line)");
+    else
+        Log("Knife: Dima's machete not in the hand till the owner approves its pictures (kniferows.h kMacheteApproval; weapon.txt machetehand 1 films "
+            "it): the game's own ways with it up, as before");
+}
+// weapon.txt "knifehold N": the game's own hold measured for N seconds from now (0: stopped), the meter started afresh. The same line read again
+// (weapon.txt written for something else meanwhile: a picture's burstnow) changes nothing, running or over: only a new number, or the line taken out
+// and put back, starts it again.
+void StartKnifeHold(float seconds) {
+    static float s_line = 0.0f;  // the number of the line last read (0: none)
+    const float n = seconds > 0.0f && std::isfinite(seconds) ? seconds : 0.0f;
+    if (n == s_line)
+        return;
+    s_line = n;
+    const ULONGLONG until = n > 0.0f ? GetTickCount64() + static_cast<ULONGLONG>(std::fmin(n, 600.0f) * 1000.0f) : 0;
+    const ULONGLONG was = g_knifeHoldUntil.exchange(until, std::memory_order_relaxed);
+    if (!until) {
+        if (was > GetTickCount64())
+            Log("Knife hold: stopped (weapon.txt knifehold's line taken out)");
+        return;
+    }
+    {
+        std::lock_guard lock(g_knifeMutex);
+        g_knifeMeter = knifehand::Meter{};
+    }
+    Log("Knife hold: for %.0f s, the knife's frame on the game's own right palm (bone 32), frame-paired (the knife up, its colour draw and the gloves' of "
+        "the same frame): hold it still a second for the rest, then Fire (slashes) for its path on the palm (kniferows.h kSlashPath, the recording's)",
+        static_cast<double>(seconds));
+}
+// ---- Empty hands (emptyhands.h; weapon.txt "emptyhands 0/1", 1 the default with no line) ----
+// The mode, and what SetHands was last given (HandTargets::emptyHands, hideKnife): both gloves the player's own though no gun is drawn (DrawArms), the
+// player's own first-person knife not drawn (DrawKnifePart). The knife's draws left out so, counted for hands.cpp's line.
+std::atomic<int> g_emptyHandsMode{static_cast<int>(emptyhands::kDefault)};
+std::atomic<bool> g_emptyHandsNow{false}, g_knifeHiddenNow{false};
+std::atomic<uint32_t> g_knifeHiddenDraws{0};
+// Carried gear (emptyhands::kGear, the M224 mortar): its own draws left out while empty hands are on with it (HandTargets::hideGear), counted; the frame
+// its draws were last seen (the player's own palette, the first-person stencil), for the gate (GearDrawnFramesAgo).
+std::atomic<bool> g_gearHiddenNow{false};
+std::atomic<uint32_t> g_gearHiddenDraws{0};
+std::atomic<uint32_t> g_gearSeenFrame{0};
+// weapon.txt "emptygear" (ON by default since the owner's play of 2026-12-03: his own hands and the grip's set-down approved, docs/research/m224-carry.md
+// section 8; "emptygear 0" off): carried gear the hands don't know (emptyhands.h kGear, the M224 mortar) gets empty hands too; off, the carry is the
+// game's own, as before.
+std::atomic<bool> g_emptyGear{true};
+// weapon.txt "gearcarry" (on by default; "gearcarry 0" off): the carried gear drawn in those hands (m224hold.h: the right hand carrying it as the game's own
+// right hand holds it, the left on its tube by its grip); off, left out (the 2026-12-03 build's way: "the mortar disappears", the owner). Its draws
+// drawn so are counted (DrawGearCarried).
+std::atomic<bool> g_gearCarry{true};
+std::atomic<uint32_t> g_gearCarriedDraws{0};
+// The frame the Marines' gloves' colour draw (kArmDraws[0], 13755 from 15051) was last drawn with the player's own palette, as the game sent it (0 never):
+// the arms the mod can draw at the controllers. So is Dima's gloves' draw (dimaarms.h kGloves: Comrades, Kaffarov's start) while his arms are drawn by
+// the Marines' rows (weapon.txt "dimaarms", on by default); with "dimaarms 0" his level has none: its own arm and knife stay the game's there, never an
+// empty fist of the game's at the view (empty hands' gate: skin::MarineGlovesLately).
+std::atomic<uint32_t> g_marineGlovesFrame{0};
+// ---- Dima's arms (dimaarms.h) ----
+// weapon.txt "dimaarms" (on by default; "dimaarms 0" off): Dima's first-person arms drawn by the Marines' rows, the player's own hands, wrists and arms
+// on his levels; off, the game's own arms there, as before.
+std::atomic<bool> g_dimaArms{true};
+// weapon.txt "leftlikeright" (on by default; "leftlikeright 0" off): the left glove posed as the right one is (leftlike.h, hands.cpp: the palm the glove's
+// own width, the fingers their whole width, every fitted hand without the widening it was made with); off, widened as before 2026-12-09 (grip.txt
+// leftwidth, the fingers slimmed to 0.88), every fitted hand drawn as it is (those fitted again for the new hand that day whole: leftlike.h). Said at
+// its first read and on each change (SetLeftLikeRight).
+std::atomic<bool> g_leftLikeRight{leftlike::kDefault};
+void SetLeftLikeRight(bool on) {
+    static std::atomic<bool> s_said{false};
+    const bool was = g_leftLikeRight.exchange(on, std::memory_order_relaxed);
+    if (was == on && s_said.exchange(true, std::memory_order_relaxed))
+        return;
+    s_said.store(true, std::memory_order_relaxed);
+    Log(on ? "Hands: the left glove posed as the right one is (weapon.txt leftlikeright 1, the default): palm at the glove's own width, fingers their "
+             "whole width, fitted hands without the widening they were made with"
+           : "Hands: the left glove widened as before (weapon.txt leftlikeright 0): palm grip.txt's leftwidth, fingers slimmed to 0.88, fitted hands as they "
+             "are (those fitted again for the new hand whole)");
+}
+// The frame one of Dima's draws was last drawn with the player's own palette (0 never): his arms are this level's (with "dimaarms" on, the machete
+// counts as the knife for empty hands then: skin::DimaArmsLately; with "dimaarms 0" it never does).
+std::atomic<uint32_t> g_dimaFrame{0};
+// His bones as the game drew them, kept across his draws (dimaarms::Cache), under g_dimaMutex; his draws drawn by the rows and as the game sent them
+// since the last log (the 10 s lines).
+std::mutex g_dimaMutex;
+dimaarms::Cache g_dimaCache;
+std::atomic<uint32_t> g_dimaMoved{0}, g_dimaGame{0};
+void SetEmptyHands(int mode) {
+    mode = mode ? 1 : 0;
+    if (g_emptyHandsMode.exchange(mode, std::memory_order_relaxed) == mode)
+        return;
+    if (mode)
+        Log("Empty hands: with the knife up and no gun in hand, your own hands at the controllers (the wrists, forearms and fingers following yours), the "
+            "knife not drawn till it can be drawn in the hand (weapon.txt emptyhands 1, the default)");
+    else
+        Log("Empty hands: off (weapon.txt emptyhands 0): with the knife up and no gun in hand, the game's own arm and knife in front of the eyes, as before");
+}
+// ---- The hand-over after a scripted moment (weapon.txt "scenesnap 0/1", 1 the default with no line; aimrules.h CalmStep, xr_runtime.cpp) ----
+// On: the player's own hands from the frame the game hands play back (a scene's camera gone, a scripted turn over), no half second of the game's
+// arms raising its gun (the owner, 2026-12-03, after Semper Fidelis and Swordbreaker: "I want my arms back immediately"). Off: as before (0.5 s after
+// a scene, 3 s after a scripted turn). "sceneburst N" (a test, off with no line): N pictures of both eyes from the frame each scene's end is known
+// (build\eye_burst_0.bmp on; the next scene's write over them: tools\scenesnapcheck.ps1 copies each set away).
+std::atomic<bool> g_sceneSnap{true};
+std::atomic<int> g_sceneBurst{0};
+void SetSceneSnap(bool on) {
+    if (g_sceneSnap.exchange(on, std::memory_order_relaxed) == on)
+        return;
+    if (on)
+        Log("Hands: after a scripted moment your own hands come back the frame the game hands play back: a scene's camera gone, a scripted turn over (a "
+            "fist fight's turns keep the game's arms 3 s, as before) (weapon.txt scenesnap 1, the default)");
+    else
+        Log("Hands: after a scripted moment the game's own arms a while longer, as before: 0.5 s after a scene, 3 s after a scripted turn (weapon.txt "
+            "scenesnap 0)");
+}
+void SetSceneBurst(int frames) {
+    frames = std::clamp(frames, 0, 16);
+    if (g_sceneBurst.exchange(frames, std::memory_order_relaxed) == frames)
+        return;
+    if (frames)
+        Log("Hands: %d pictures of both eyes will be saved from each scene's end, as the game hands play back (weapon.txt sceneburst %d: a test; "
+            "build\\eye_burst_0.bmp on, the next scene's over them)", frames, frames);
+    else
+        Log("Hands: no pictures at a scene's end (sceneburst off)");
+}
+// ---- Grenades by hand: what's seen through the game's own throw (grenades.txt "throwview", grenades::ThrowViewHands) ----
+// From the frame the mod's throw goes to the game (its key) till it's over and the game draws the gun again (at most grenades.txt "hide": grenade::
+// ViewHeld): the arms keep being drawn as the hands hold the gun they held as it began (the rifle's or a launcher-pose gun's rig, a rig only with
+// "launcher" on), though the game draws no gun for 0.87 s of it (Uprising's second session, 2026-12-02: from about +0.35 s to +1.22 s; the first
+// run's "+0.72 s to +2.6 s" was the mod's own 30 frames of "in hand" and its picture burst's 1.47 s stall: grenade.h's probe::), no game arm left as
+// sent meanwhile (a hand not seen folded away: DrawArms); and the game's own grenade drawn in first person (the M67's 7065 from 0 and its depth
+// pass, measured 2026-12-02) is left out only while the mod drew the arms so (g_throwArmsFrame: this frame or the last). So the
+// game's own throw arm never shows at the view without its grenade: where the arms aren't the mod's (Dima's levels, whose arms it has no table for; a
+// gun's rig it can't draw), its throw stays whole, its grenade in its arm (the review of 2026-12-02). Latched at Update from what was drawn last as the
+// throw began.
+std::atomic<bool> g_throwHold{false}, g_throwHoldRig{false}, g_throwHoldRifle{false};
+std::atomic<uint32_t> g_throwHoldFrames{0}, g_throwHidden{0};  // (frames held, the grenade's draws left out: said as it ends)
+// The gun on the rig as hands.cpp had it at the throw's key, latched with g_throwHoldRig: a held gun's whole HeldNow (under g_handsMutex), or the
+// launcher; kept for the hands while the game draws no gun (HeldNow; skin::ThrowHoldsLauncher, which hands.cpp takes as the SMAW in hand for the hands
+// alone: its rockets and reload by what's drawn). Uprising's second session (2026-12-02, its throw's
+// pictures 06-08 at +0.82 to +1.10 s): 30 frames after the gun's last draw (kGoneFrames: at +0.71 s, the grenade out at +0.97 s) HeldDrawnLast went
+// false mid-throw, and hands.cpp took the held gun for none: it placed the gun by the launcher's own grip and raise instead of the AKS-74u's (its grip
+// (-0.031 -0.080 0.193) against (-0.026 -0.141 0.061): the gun's frame 14.5 cm out along its own axes), every hand on it 14.5 cm off its controller (the
+// right's arm reaching on from the lower right), and let go of the game's left hand's solved arm ("its arm gone with it": its bare forearm drawn whole on
+// the moved gun, no upper arm).
+skin::HeldNowOut g_throwHeldNow;
+bool g_throwHeldLatched = false;
+std::atomic<bool> g_throwHoldLauncher{false};
+// The frame the arms' draw (the gloves' colour draw, kArmDraws[0]: DrawLauncherRig's or DrawArms'; the bare arms' on a gun's rig) was last drawn by the
+// mod through the throw (g_throwHold), 0 never: the game's grenade is left out only then (GrenadeFirstPerson).
+std::atomic<uint32_t> g_throwArmsFrame{0};
 // weapon.txt "pslog <checksum>": the next three frames' draws with that pixel shader (LogByShader).
 std::atomic<int> g_psLogFrames{0};
 std::atomic<uint64_t> g_psLogSum{0};
@@ -891,6 +1201,22 @@ void WorldViewLocked(const float* v, float* out, float* origin, bool& haveOrigin
 
 // Hand draws per eye since the last log (not known or one view, left, right).
 std::atomic<uint32_t> g_drawsByEye[3];
+// The knife's scene watched (skin::WatchSceneDraws: hands.cpp, from the knife up in a scripted moment till 2 s after the moment's end; Guillotine's
+// bathroom had draws placed in the right eye alone in its last seconds): each placed draw counted by eye and by what it draws, by the key of the draw
+// under way on this thread (t_sceneKey, DrawIndexed's), said once a second by Probe ("Scene draws:").
+std::atomic<bool> g_sceneDrawsOn{false};
+std::atomic<ULONGLONG> g_sceneWatchFrom{0};  // (when it began: never on past kSceneWatchMostMs, whatever hands.cpp does)
+constexpr ULONGLONG kSceneWatchMostMs = 130000;
+thread_local DrawKey t_sceneKey{};
+// DrawIndexed's draw on this thread while it's drawn (the scene watch's key), the one before it back after it.
+struct SceneKeyNow {
+    SceneKeyNow(UINT count, UINT start, INT base) : was(t_sceneKey) { t_sceneKey = DrawKey{count, start, base}; }
+    ~SceneKeyNow() { t_sceneKey = was; }
+    SceneKeyNow(const SceneKeyNow&) = delete;
+    SceneKeyNow& operator=(const SceneKeyNow&) = delete;
+    DrawKey was;
+};
+void NoteSceneDraw(int eye);  // (by the draws' tables, below FpBatchKind)
 
 // The hands' targets, from the view's space into the arms' space with the view this draw is drawn
 // with (the latest, if its constant buffer isn't known). False until a view has been seen.
@@ -952,6 +1278,8 @@ bool ToArms(skin::HandTargets& t, ID3D11DeviceContext* ctx, int* eyeOut = nullpt
         if (eyeOut)
             *eyeOut = eye;
         ++g_drawsByEye[eye + 1];
+        if (g_sceneDrawsOn.load(std::memory_order_relaxed))
+            NoteSceneDraw(eye);
         if (float offset = views::EyeOffset(eye); eye >= 0 && offset != 0.0f)
             for (int i = 0; i < 3; ++i)
                 v[i * 4 + 3] -= v[i * 4] * offset;
@@ -1075,6 +1403,10 @@ bool ToArms(skin::HandTargets& t, ID3D11DeviceContext* ctx, int* eyeOut = nullpt
     } else if (t.rightGlove == skin::kRightOwn) {
         Compose(v, t.rightGlovePose, pose);
         std::memcpy(t.rightGlovePose, pose, sizeof(pose));
+    }
+    if (t.gearCarry) {  // the carried gear in the hands (m224hold.h): in the view's space as the gloves holding it, converted alike
+        Compose(v, t.gearPose, pose);
+        std::memcpy(t.gearPose, pose, sizeof(pose));
     }
     if (t.mag) {
         Compose(v, t.magPose, pose);
@@ -1291,6 +1623,89 @@ std::atomic<bool> g_benchHands{false};  // weapon.txt "benchhands 1": the hands'
 std::atomic<float> g_benchLook{0.0f};    // weapon.txt "benchlook 60": that made-up head looking this many degrees down (BenchLook)
 std::atomic<bool> g_m320Log{false};   // weapon.txt "m320log 1": the reload by hand's state each frame
 std::atomic<bool> g_tubeByHand{true};  // weapon.txt "tubebyhand 0": a tube shotgun's shells the game's own again (skin::TubeByHand)
+// weapon.txt "pumpbyhand": the 870 MCS held and worked by the mod (its hold, its pump and its shells by hand: r870rows.h). ON without the line since the
+// owner tried it in the headset and wanted it (Operation Guillotine, 2026-12-03: "the pump feels good"; docs/research/r870.md, section 9.4); "pumpbyhand 0"
+// gives the 870 back to the game (drawn and reloaded by the game, as before it; the M1014's shells by hand untouched either way). Its shells by hand still
+// wait for their own fitted hand (kShellHoldFitted: the game's own reload by X held, but for "unfitted 1"); its hold and its pump are the mod's.
+std::atomic<bool> g_pumpByHand{true};
+// weapon.txt "scarh": the SCAR-H held and worked by the mod (its hold, its magazine by hand, its handle, its bolt held open: scarhrows.h). ON by default
+// since 2026-12-03 (the owner played it in the headset with "scarh 1": "the scope is nice. Yeah, it works. And the handling is good too"); "scarh 0"
+// gives the game's own SCAR-H back, as before it (drawn and reloaded by the game; the line taken away, on again at the next read). Its magazine, handle
+// and bolt by hand wait for its own reload's hands besides (HeldKind::reloadUnfitted, g_unfitted below).
+std::atomic<bool> g_scarh{true};
+// weapon.txt "asval": the AS Val held and worked by the mod (its hold, its magazine by hand, its handle: asvalrows.h; Comrades' starting gun, Dima's).
+// OFF by default for now (asvalrows::kOnByDefault, false since 2026-12-09's evening: the owner found its magazine held wrong): without it Comrades
+// plays flat, the game drawing its own arms and gun at the head (the owner, 2026-12-09: "I can't play Comrades because it's not in VR"); "asval 1"
+// gives the mod's, "asval 0" the game's own AS Val, as before it (the line taken away, the default again at the next read). The default is
+// asvalrows::kOnByDefault alone: this flag, its reset with no weapon.txt and a read with no line all take it. Its hands, its magazine and its handle
+// are fitted from its own recorded reloads (docs/research/as-val.md).
+std::atomic<bool> g_asVal{asvalrows::kOnByDefault};
+// weapon.txt "f2000": the F2000 held and worked by the mod (its hold, its kick, its sights' line, its magazine and handle by hand: f2000rows.h; a
+// Comrades street gun, lane-streetguns-1209). Its default is f2000rows::kOnByDefault alone (this flag, its reset with no weapon.txt and a read with no
+// line all take it): off till its runbook passes in the game (the review of 2026-12-09: nothing of it had run there; f2000rows.h says what must pass),
+// the game's own F2000 drawn flat as before it; "f2000 1" gives the mod's, "f2000 0" the game's own (the line taken away, the default again at the next
+// read). Its hands, its magazine's way and its handle are fitted from its own recorded reloads (docs/research/street-guns.md); its zoomed eye isn't
+// measured yet (the runbook's Z1).
+std::atomic<bool> g_f2000{f2000rows::kOnByDefault};
+// weapon.txt "sg553": the SG 553 held and worked by the mod (its hold, its kick, its sights' line, its magazine rocked by hand, its bolt release and
+// handle: sg553rows.h; a Comrades street gun, the GIGN's and the police's drop, and The Great Destroyer's kit). Its default is sg553rows::kOnByDefault
+// alone: off till its runbook passes (the review of 2026-12-09); "sg553 1" gives the mod's, "sg553 0" the game's own SG 553, as before it (the line
+// taken away, the default again at the next read). Its hands fitted from its own recorded reloads, its release where its own empty reload slaps it
+// (docs/research/street-guns.md); its zoomed eye isn't measured yet (the runbook's Z1), its handle's travel is its mesh's (flagged in its line).
+std::atomic<bool> g_sg553{sg553rows::kOnByDefault};
+// weapon.txt "mp7": the MP7 held by the mod (its hold, its kick, its sights' line: mp7rows.h; the PLR's from Comrades' parking deck on, and Kaffarov's,
+// The Great Destroyer's, Night Shift's). Its default is mp7rows::kOnByDefault alone: off till its runbook passes (the review of 2026-12-09); "mp7 1"
+// gives the mod's, "mp7 0" the game's own MP7, as before it (the line taken away, the default again at the next read). Its palms and its zoomed eye on
+// its irons measured (docs/research/street-guns.md); its magazine by hand waits for its own recorded reload (mp7rows.h kReloadMeasured: the runbook's
+// Z2), its reload the game's own meanwhile.
+std::atomic<bool> g_mp7{mp7rows::kOnByDefault};
+// weapon.txt "g36c": the G36C held and worked by the mod (its hold, its kick, its sights' line and zoomed eye, its magazine rocked by hand, its folding
+// charging handle swung out and drawn back: g36crows.h; a Comrades street gun, the police's drop). Its default is g36crows::kOnByDefault alone: off
+// till its runbook passes (the review of 2026-12-09); "g36c 1" gives the mod's, "g36c 0" the game's own G36C, as before it (the line taken away, the
+// default again at the next read). Its hands fitted (docs/research/street-guns.md, the G36C).
+std::atomic<bool> g_g36c{g36crows::kOnByDefault};
+// weapon.txt "p90": the P90 held and worked by the mod (its hold, its kick, its sights' line and zoomed eye, its magazine off the top and on along its
+// own reload's way, its cocking knobs: p90rows.h; a Comrades street gun, the police's drop). Its default is p90rows::kOnByDefault alone: off till its
+// runbook passes (the review of 2026-12-09); "p90 1" gives the mod's, "p90 0" the game's own P90, as before it (the line taken away, the default again
+// at the next read). Its hands fitted from its own recorded reloads (docs/research/street-guns.md, the P90).
+std::atomic<bool> g_p90{p90rows::kOnByDefault};
+std::atomic<bool> g_campaignGuns{false};  // weapon.txt "campaignguns 1": the opt-in rows in together mode too (KindOn), for the bench
+// weapon.txt "unfitted 1", a measuring session's test word only (never a player's): the magazine, handle and bolt by hand of a held gun whose reload's
+// hands aren't fitted from its own recorded reload yet (HeldKind::reloadUnfitted: the SCAR-H's), and the shells by hand of a tube gun whose hand on a
+// shell isn't (HeldTube::holdUnfitted: the 870's), worked all the same, with the stand-in hands, for a scripted test with nobody in the headset
+// (docs/research/scar-h.md 10.3, r870.md 7.2). Off without the line (the line taken away, off again at the next read): such a gun's reload is then the
+// game's own.
+std::atomic<bool> g_unfitted{false};
+// weapon.txt "javelinbyhand": Operation Guillotine's FGM-148 Javelin held in the hands (javelin.h's row, from the game's own files). On without the
+// line since 0.1.24 (javelin::kByHandByDefault: the owner's try of 2026-12-11, held, aimed through its CLU's own picture, locked, fired and hit);
+// "javelinbyhand 0": the game's own Javelin, as before it. Its own loose body (64 hull points) and shape give it free hands: either hand, let go,
+// taken up, the left shoulder by hand.
+// "javelinlock 1": its lock by the aim with no zoom (its unzoomed slot given its zoomed radar lock while it's in the hands, put back half a second
+// after), whether the mod holds it or the game draws it; "javelinlock 0" never; no "javelinlock" line (-1): as javelinbyhand (so on without the
+// line too since 0.1.24). docs/research/javelin.md sections 8 and 11.
+std::atomic<bool> g_javelinByHand{javelin::kByHandByDefault};
+std::atomic<int> g_javelinLock{-1};
+// weapon.txt "javelinlockwatch 1": the Javelin's lock watch (M1 of docs/research/javelin.md section 8: the objects holding its lock's data found once a
+// stretch and their changes logged while it's the game's weapon; log lines only, nothing written). Off without the line; never in the owner's or a
+// release's weapon.txt.
+std::atomic<bool> g_javelinLockWatch{false};
+// weapon.txt "cluscope": the Javelin's CLU with its own picture (javelin.h's CluOn, clumarks.h, docs/research/javelin.md section 11): with no line (-1)
+// or "cluscope 1", its eyepiece shows the second renderer's picture along the CLU's line, magnified as the game's own Javelin view (1.43), whenever
+// "javelinbyhand" is on, and the aim (and the lock) goes along that line; "cluscope 0": neither, the aim the tube's, exactly as before. Read live.
+std::atomic<int> g_cluScope{-1};
+// The Javelin's CLU picture wanted now (javelin.h's rule: its row on, its picture not turned off, the magnifying on). Any thread.
+bool CluPictureOn() {
+    return javelin::CluOn(g_cluScope.load(std::memory_order_relaxed), g_javelinByHand.load(std::memory_order_relaxed),
+                          g_scopePower.load(std::memory_order_relaxed));
+}
+// weapon.txt "m320alone 1": the standalone M320 (Guillotine's pickup: Weapons/Gadgets/M320/M320 in slot 0 or 1) held in the hands (m320alone.h's row:
+// from the game's own files, never run in the game; its count and its reload the game's). Off without the line: the game's own, as before it.
+std::atomic<bool> g_m320Alone{false};
+// weapon.txt "m98b 1": the M98B held by the mod (its hold, its trigger, its kick, its ballistic scope's line: m98brows.h). Off without the line (the line
+// taken away, off again at the next read): built from the game's files, never run in the game, so a player's M98B stays the game's own, as before it
+// (drawn, fired, bolted and reloaded by the game), till it has been measured and tried (docs/research/m98b.md, the runbook). With it, its bolt and its
+// reload are still the game's own: the bolt by hand (turnbolt.h) isn't wired into play till its lift and travel are measured (m98brows::kBoltMeasured).
+std::atomic<bool> g_m98b{false};
 std::atomic<int> g_shellTest{0};       // weapon.txt "shelltest N": hands.cpp's scripted hand on the shotgun (skin::ShellTest)
 std::atomic<bool> g_shellLog{false};   // weapon.txt "shelllog 1": the shells' state each frame
 std::atomic<bool> g_looseOn{true};  // magazines let go of as rigid bodies in the world (loose.h); weapon.txt "loose 0" the old straight fall
@@ -1311,7 +1726,35 @@ void ReadWeaponSelection() {
         fpbatch::SetLog(false);
         input::SetBuzzMin(input::kBuzzMinDefault);
         input::SetBuzzTest(0.0f, 1.0f, 0.0f);
+        grenades::SetProbe(0);  // (grenades by hand's probe lines likewise)
         ammo::SetBulletSpeed(bulletspeed::kDefault, false);  // (the bullets' speed too)
+        mountseat::SetGun(false);  // (the gunner's seat as before: "mountgun" off without its line)
+        mountseat::SetTurnMost(0.0f);
+        mountseat::SetSeatFix(mountgun::FixSeats::kNamed);  // (the plain fixes in the Humvee's gunner seat alone without the line: "seatfix 0" off)
+        mountseat::SetSeatArms(1, false);  // (the Humvee gunner's arms for each eye: on by default, "seatarms 0" off)
+        g_seatFold.store(0, std::memory_order_relaxed);  // (the soldier's body in the seat as the game draws it: "seatfold" off without its line)
+        mountseat::StartTest(0.0f, false);  // (a seat's test asked, or running, stopped with its line)
+        SetKnifeHand(static_cast<int>(knifehand::kDefault), false);  // (the knife in the hand as with no line: on; its measuring stopped)
+        SetMacheteHand(knifehand::kMacheteFollow);  // (Dima's machete as with no line: kniferows.h kMacheteApproval decides)
+        hands::SetKnifeStrike(knifestrike::kModeOff);  // (the knife's real-time swings off, as with no line)
+        StartKnifeHold(0.0f);
+        SetEmptyHands(static_cast<int>(emptyhands::kDefault));  // (empty hands as with no line: on)
+        g_emptyGear.store(true, std::memory_order_relaxed);  // (carried gear in your own hands as with no line: "emptygear" on)
+        g_dimaArms.store(true, std::memory_order_relaxed);  // (Dima's arms the player's own as with no line: "dimaarms" on)
+        SetLeftLikeRight(leftlike::kDefault);  // (the left glove posed as the right one is, as with no line: "leftlikeright" on)
+        g_gearCarry.store(true, std::memory_order_relaxed);  // (... and drawn in them: "gearcarry" on)
+        g_scarh.store(true, std::memory_order_relaxed);  // (the SCAR-H the mod's as with no line: "scarh" on)
+        g_asVal.store(asvalrows::kOnByDefault, std::memory_order_relaxed);  // (the AS Val as with no line: asvalrows::kOnByDefault)
+        g_f2000.store(f2000rows::kOnByDefault, std::memory_order_relaxed);  // (the F2000 as with no line: f2000rows::kOnByDefault)
+        g_sg553.store(sg553rows::kOnByDefault, std::memory_order_relaxed);  // (the SG 553 as with no line: sg553rows::kOnByDefault)
+        g_mp7.store(mp7rows::kOnByDefault, std::memory_order_relaxed);  // (the MP7 as with no line: mp7rows::kOnByDefault)
+        g_g36c.store(g36crows::kOnByDefault, std::memory_order_relaxed);  // (the G36C as with no line: g36crows::kOnByDefault)
+        g_p90.store(p90rows::kOnByDefault, std::memory_order_relaxed);  // (the P90 as with no line: p90rows::kOnByDefault)
+        vanknock::SetOn(true);  // (Swordbreaker's van knock-back as with no line: "vanknock" on since the owner's try of 2026-12-03)
+        handmag::SetBaseGrip(false, 0.5f);  // (the base grip as with no line: "magbase" off again since 0.1.23: the owner, 2026-12-11, "it needs more work", for the polishing stage)
+        g_javelinByHand.store(javelin::kByHandByDefault, std::memory_order_relaxed);  // (the Javelin held by hand as with no line: on since 0.1.24)
+        g_javelinLock.store(-1, std::memory_order_relaxed);  // (its lock with no zoom as with no line: as javelinbyhand)
+        g_cluScope.store(-1, std::memory_order_relaxed);  // (its CLU's own picture as with no line: with javelinbyhand)
         // The file back with the write time it had (a Recycle Bin restore, a copy or move that keeps it) is read again: its lines were let go of above
         // (the review of the fix of finding 5: a weapon.txt with "scopegov 1" deleted and restored so stayed unread, the guard only watching, nothing said).
         lastWrite = {};
@@ -1362,6 +1805,13 @@ void ReadWeaponSelection() {
     //   "qtefight 0"         a fist fight's prompts not read: its six quick-time triggers press nothing ("qtefight 1", the default:
     //                        its open prompt read from its prefab's gates, its one key pressed alone, every other quick-time
     //                        key the mod would send held up while it's open; qtefight.h, qtewatch.cpp, input.cpp)
+    //   "qtegrips 1"         the quick-time grips' rules of 2026-12-02 (Uprising's run; docs/research/qte-grips.md): play's own keys
+    //                        riding along in a scripted moment (a fire check's Fire) never pressed by the grips, a grip held from
+    //                        before pressing the event's own key; a grip the event owns set free once its hand has gone unseen a
+    //                        second (half with the event over), the event's again if it comes back still squeezed; the trigger
+    //                        list read on with the headset out of focus; a prompt's squeeze refused for being
+    //                        the event's said ("qtegrips 0", the default till the game proves it: as before; qte.h, qtelist.h,
+    //                        qtewatch.cpp, input.cpp, hands.cpp)
     //   "qtetest 1.5"        a test: the left grip as let go 0.3 s and then squeezed 1.5 s, by the same rules, with nobody
     //                        in the headset too (the stand-in on, the game in front); with version 2, for 1.5 s the grip is
     //                        squeezed from 0.3 s after the game awaits a key until it awaits none
@@ -1370,6 +1820,70 @@ void ReadWeaponSelection() {
     //                        0.3 s after a scripted prompt a hand uses shows (a door, the wire, the AT4) till it shows no more:
     //                        the game's own use asked as a player's would be (usepoint.h, hands.cpp); "usetest 60 held": its
     //                        grip held the whole time from 0.3 s on (a grip held from before the prompt: its 0.4 s settle)
+    //   "knifeprompt 0"      a prompt on the game's Fire with the knife up (Uprising's stab, Night Shift's stairs guard): the trigger
+    //                        alone ("knifeprompt 1", the default: either grip taps Fire too; knifeprompt.h, input.cpp)
+    //   "knifetest 60"       a test: for 60 s the left grip let go, and squeezed from 0.3 s after the grips may answer such a prompt
+    //                        until they may not, with nobody in the headset too (the stand-in on, the game in front); "knifetest 60
+    //                        held": held the whole test from 0.3 s on (a grip held as the prompt comes: its tap 0.15 s on)
+    //   "slotkeys 1"         B tapped the knife, held 0.7 s the claymore (nothing while its key is unmeasured), again the gun back
+    //                        ("slotkeys 0", the default: B does nothing, as before; slotkeys.h, input.cpp)
+    //   "knifehip 0"         nothing at the rib cage (the default since 2026-12-09, no line or "knifehip 1": the knife drawn by
+    //                        either empty hand's squeeze at the left rib cage (the right with holsters.txt mirror 1), put back by
+    //                        letting go of it there, taken there by the other hand; knifehip.h, hands.cpp)
+    //   "knifeshoulders free" with the knife up, a squeeze at a gun's shoulder draws that gun by the hand without the knife only
+    //                        ("1", the default: by either hand, the knife's own too; "0": none)
+    //   "kniferibtest N"     a test (the stand-in on, nobody in the headset): round N (1-6) of the rib's scripted hands
+    //   "knifeswing 2"       a fast swing of the knife's hand presses the knife's own attack (its Fire) in play and answers the
+    //                        prompts on Fire; "knifeswing 1" the prompts alone; "knifeswing 2 2.4" its speed in m/s (2.0, 1.2-5.0);
+    //                        each move of the knife's hand said as it ends ("knifeswing 0", the default: none; knifeswing.h,
+    //                        input.cpp). "knifetest 60 swing": a test swing instead of a grip (input.cpp)
+    //   "knifehand 0"        the old way: with the knife up and no gun in hand, the player's own empty hands, the knife not drawn
+    //                        ("knifehand 1", the default with no line since the owner's look of 2026-12-02: the knife drawn in the hand
+    //                        that holds it (the hip's, else the right), the game's own hand on it, both gloves the player's, kniferows.h's
+    //                        hold row measured and approved; "knifehand test" the same for a measuring session whatever the row says;
+    //                        "knifehand test left" in the left hand; "knifehand path" (with 1 or test) the knife following the game's own
+    //                        slash in the fingers, the 2026-12-02 test's way, for a comparison film; without it the knife held still at its
+    //                        rest in the hand through the game's attack; "knifehand loose" (alone or with the others) the fingers as the
+    //                        game has them, not made firm round the handle; knifehand.h, hands.cpp)
+    //   "knifestrike 1"      the knife's real-time swings: the blade in the hand cast through the game's world each frame of a fast move,
+    //                        and meeting a soldier or the world at a swing's speed (knifeswing's: 2.0 m/s) presses the knife's own attack
+    //                        aimed at that point, once a swing: the game's own hit, its impact effect and sound for the material;
+    //                        "knifestrike soldiers" soldiers alone; "knifestrike test" as 1 with the stand-in's still hand taken as
+    //                        swinging every 1.5 s, for a session with nobody in the headset ("knifestrike 0", the default: off;
+    //                        knifestrike.h, hands.cpp, input.cpp, ground.cpp)
+    //   "knifehold 20"       for 20 s the knife's frame on the game's own right wrist, frame-paired, said once a second, its rest and how
+    //                        far it moves on the hand through a slash: kniferows.h's hold row's numbers (knifehand.h's Meter)
+    //   "emptyhands 0"       with the knife up and no gun in hand, the game's own arm and knife in front of the eyes as before ("emptyhands
+    //                        1", the default with no line: the player's own hands at the controllers, the arms solved, the knife not drawn
+    //                        till it can be drawn in the hand; emptyhands.h, hands.cpp)
+    //   "leftlikeright 0"    the left glove widened as before 2026-12-09: its palm at grip.txt's leftwidth (1.15), its fingers slimmed to 0.88,
+    //                        its cuff and forearm widened, the fitted hands drawn as they are: the 25 fitted again for the new hand that day
+    //                        whole, at the glove's own width, as the old look's rigid holds always were (at the wrist the old look's own:
+    //                        leftliketest l13) ("leftlikeright 1", the default with no line: the left glove posed as the right one is, the
+    //                        palm and forearm the glove's own width, the fingers their whole width, every fitted hand without the widening it
+    //                        was made with; read live; leftlike.h, hands.cpp)
+    //   "javelinbyhand 0"    the game's own FGM-148 Javelin (Guillotine's plaza), as before; no line or "javelinbyhand 1" (on
+    //                        by default since 0.1.24, javelin.h's kByHandByDefault): held in the hands, the game's own arms
+    //                        on it, placed by its rest learned in play; free hands by its own body (either hand, let go,
+    //                        taken up, the left shoulder by hand)
+    //   "javelinlock 1"      its lock by the aim with no zoom (its unzoomed slot given its zoomed radar lock while it's in
+    //                        the hands and the game's aim is the tube's line, put back after) whether the mod holds it or the
+    //                        game draws it; "javelinlock 0" the game's own (zoomed only); no line: as javelinbyhand (javelin.h)
+    //   "javelinlockwatch 1" its lock's live state watched: the objects holding its lock's data found once a stretch, their
+    //                        changes logged (M1 of docs/research/javelin.md section 8; log lines only, off without the line)
+    //   "cluscope 0"         the Javelin's CLU without its own picture, its aim the tube's line as before; no line or
+    //                        "cluscope 1": its eyepiece shows the world magnified as the game's Javelin view (1.43) along
+    //                        the CLU's line, the aim (and the lock) along that line, whenever "javelinbyhand" is on; read
+    //                        live (javelin.h's CluOn, docs/research/javelin.md section 11)
+    //   "pickpress launcher" a test's press of a pick ("rifle", "swap", "y" alike) through the buttons' own, only with the
+    //                        stand-in on, neither controller tracked and the game in front (input.cpp; written once, taken out)
+    //   "m320alone 1"        the standalone M320 (Guillotine's pickup) held in the hands, its count and reload the game's
+    //                        ("m320alone 0", the default: the game's own, as before; m320alone.h)
+    //   "scenesnap 0"        after a scripted moment the game's own arms a while longer, as before: 0.5 s after a scene, 3 s
+    //                        after a scripted turn ("scenesnap 1", the default: the player's own hands the frame the game hands
+    //                        play back; aimrules.h CalmStep)
+    //   "sceneburst 10"      a test: 10 pictures of both eyes from each scene's end (build\eye_burst_N.bmp; off with no line;
+    //                        tools\scenesnapcheck.ps1)
     //   "cutsceneturn 0"     a scripted camera (a cutscene's or a ride's) not turned to the head: the picture
     //                        held still in the room as before ("cutsceneturn 1", the default, turns it; camera.cpp)
     //   "scenefacing 0"      a scripted scene's forward shown at the room's straight ahead, wherever the head is, as
@@ -1449,7 +1963,9 @@ void ReadWeaponSelection() {
     //   "flashsurvey 3000"   every kind of draw for that many ms from the next press of the fire button, with what it places near
     //                        the game's gun: one line a kind when it's over (what isn't moved with the gun yet shows there)
     //   "flashscan"          for 800 ms from the next press of the fire button, every blended draw logged (a stall)
-    //   "flashburst 16"      that many frames from the next press saved, as they were (build\eye_burst_N.bmp); "burstnow 1" at once
+    //   "flashburst 16"      that many frames from the next press saved, as they were (build\eye_burst_N.bmp); "burstnow 1" at once;
+    //                        "burstnow 16 2 96": 16 pictures 2 frames apart, the first 96 frames after the read (timed beside what's written with it)
+    //   "drawburst 16 5"     16 pictures 5 frames apart from the next draw of a gun from its place on the body (the arms as it comes off a shoulder)
     //   "gunpartlog"         twice a second, each part of the rifle against its body, as the game has them
     //   "partshift 7848 1 x y z" that part's bone moved so far before anything looks at it (a pose of the game's, tried on foot); "partpin 0": seated, the parts left as the game has them
     //   "streamview 0"       the desktop window (and OBS) shows both eyes side by side, not the left eye alone
@@ -1458,7 +1974,8 @@ void ReadWeaponSelection() {
     //   "streamaspect 1.7778" the shape it's drawn for, squeezed into the window (0: the window's own)
     //   "streamfit 1"        the whole eye's picture fitted in as the headset shows it, black at its sides
     //   "streamsteady 0"     the stream view as the head moves; "streamsteady 1 0.5 3" steadied, the horizon
-    //                        level (held still 0.5 Hz, 3 Hz faster per radian a second of turning)
+    //                        level (held still 0.5 Hz, 3 Hz faster per radian a second of turning); "streamsteady 2 0.5 3"
+    //                        smoothed, the head's tilt kept (its whole turn followed, the same numbers: streamsmooth.h)
     //   "bulletspeed 1.5"    every gun's bullets 1.5 times as fast as the game has them (the default), never past its round's real
     //                        muzzle speed, everyone's who fires that gun; "bulletspeed 1" the game's own, at most 3 (bulletspeed.h, ammo.cpp)
     //   "gunmech"            say the gun in hand as gunmech's rules follow it (#72; "Gunmech:" lines, nothing written to the game);
@@ -1530,7 +2047,10 @@ void ReadWeaponSelection() {
     int keepOrange = 0;
     int keepFlare = 0;
     float sunGlare = -1.0f;  // (weapon.txt "sunglare": tests only; -1 the built-in amount)
+    const bool togetherMode = togetherpolicy::Current() == togetherpolicy::Mode::kTogether;
+    int campaignGuns = 0;  // "campaignguns": the campaign's opt-in gun rows in together mode too, off unless a line says otherwise
     int keepCrosshair = 0;
+    int keepHitMarkers = togetherMode ? 1 : 0;  // "hitmarkers 1": the game's hit indicator kept (overlay.cpp, hudmarks.h)
     uint64_t flarePs[8] = {};
     int flarePsCount = 0;
     float steerCone[2] = {-1.0f, -1.0f};  // the body decides (hands.cpp) unless "steer 35 65"
@@ -1548,7 +2068,10 @@ void ReadWeaponSelection() {
     DrawKey dumpKey = kWeapon;
     PassSelection selected[kWeaponPassCount] = {};
     int partShifts = 0;
-    int aimFind = 1, heldShot = 1;  // "aimfind", "heldshot": on unless a line says otherwise (the line taken away, on again at the next read)
+    int aimFind = 1, heldShot = 1, lookResume = 1;  // "aimfind", "heldshot": on unless a line says otherwise (the line taken away, on again at the next read)
+    int sightsLine = 0;             // "sightsline": off unless a line says otherwise (the line taken away, off again at the next read)
+    int kobraLine = 0, rx01Lens = 0, suppressorOn = 0;  // "kobraline", "rx01lens", "suppressor": likewise, off unless a line says otherwise
+    int kobraFov = 18;                                  // "kobrafov": the game's 18 unless a line says 15 (the line taken away, 18 again)
     int handleRuns = 2;             // "handleruns": likewise, 2 unless a line says otherwise
     int lyingHost = 1, lyingHostExact = 0;  // "lyinghost", "lyinghostexact": on, and relaxed, unless a line says otherwise (the line taken away, as so again)
     int knifeHand = 1;                      // "knifehand": the knife at the right controller (BF4-VR), on unless a line says otherwise
@@ -1558,9 +2081,46 @@ void ReadWeaponSelection() {
     int grenadeHand = 1;  // "grenadehand": the M67 in the VR hand holding it, on unless a line says otherwise
     float grenadeTurn[3] = {}, grenadeAt[3] = {};
     int stretchCheck = 0;                   // "stretchcheck": off unless a line says otherwise (the line taken away, off again)
+    int pumpByHand = 1;                     // "pumpbyhand": the 870 the mod's, ON unless a line says 0 (the owner tried it, 2026-12-03)
+    int mountGun = 0;                       // "mountgun": the gunner's seat steered by the hands, off unless a line says otherwise (likewise)
+    float mountTurn = 0.0f;                 // "mountturn": the seat's stick turn, its default unless a line says otherwise (likewise)
+    int seatFix = -1;                       // "seatfix": the plain fixes; -1 without its line (the Humvee's gunner seat alone), 1 every seat he controls, 0 off
+    int seatArms = 1;                       // "seatarms": the gunner's own arms placed for each eye in the Humvee's seat (2: said only), ON unless a line says 0
+    bool seatArmsAny = false;               // ... "any" after it: in any seat the player controls, not only one told by its vehicle's measured name
+    int seatFold = 0;                       // "seatfold": the soldier's own body folded onto each eye in a gun's seat, off unless a line says otherwise
+    bool sawMountTest = false;              // ("mounttest": its line taken away stops the seat's test, or drops one asked, at the next read)
+    int scarh = 1;                          // "scarh": the SCAR-H the mod's, on unless a line says otherwise ("scarh 0"; the line taken away, on again)
+    int asval = asvalrows::kOnByDefault ? 1 : 0;  // "asval": the AS Val's default (asvalrows::kOnByDefault: the game's) unless a line says otherwise (the
+                                                  // line taken away, the default again)
+    int f2000 = f2000rows::kOnByDefault ? 1 : 0;  // "f2000": its default (f2000rows::kOnByDefault) unless a line says otherwise (the
+                                                  // line taken away, the default again)
+    int sg553 = sg553rows::kOnByDefault ? 1 : 0;  // "sg553": its default (sg553rows::kOnByDefault) unless a line says otherwise (the
+                                                  // line taken away, the default again)
+    int mp7 = mp7rows::kOnByDefault ? 1 : 0;  // "mp7": its default (mp7rows::kOnByDefault) unless a line says otherwise (the
+                                              // line taken away, the default again)
+    int g36c = g36crows::kOnByDefault ? 1 : 0;  // "g36c": its default (g36crows::kOnByDefault) unless a line says otherwise (the
+                                                // line taken away, the default again)
+    int p90 = p90rows::kOnByDefault ? 1 : 0;  // "p90": its default (p90rows::kOnByDefault) unless a line says otherwise (the
+                                              // line taken away, the default again)
+    int unfitted = 0;                       // "unfitted": a reload by hand with unfitted hands worked for a test, off unless a line says otherwise (likewise)
+    int javelinByHand = javelin::kByHandByDefault ? 1 : 0, javelinLock = -1;  // "javelinbyhand" (on with no line since 0.1.24), "javelinlock": the
+                                              // Javelin the mod's, and its lock with no zoom (-1: as javelinbyhand)
+    int javelinLockWatch = 0;                 // "javelinlockwatch": its lock's holders watched (M1), off unless a line says otherwise
+    int cluScope = -1;                        // "cluscope": the CLU's own picture (-1: no line, with javelinbyhand)
+    int m320Alone = 0;                        // "m320alone": the standalone M320 the mod's, off unless a line says otherwise (likewise)
+    int m98b = 0;                           // "m98b": the M98B the mod's, off unless a line says otherwise (likewise)
+    // "filmscreen 1 [metres away] [metres across]": the game's films on a screen in the room (filmwatch.h), off unless a line says otherwise
+    // (likewise: the line taken away, the eyes as before at the next read).
+    int filmScreen = 0;
+    float filmAt = 0.0f, filmAcross = 0.0f;
+    // "firsthold 1": a gun's first moments without the frozen frame (its shaders compiled ahead on a thread of their own, its shape read on another:
+    // shadercache.h, gunshape::UseSoon); off unless a line says otherwise (likewise: the line taken away, both on the drawing thread as before at the
+    // next read). Never run in the game yet: docs/research/missions/uprising.md section 7.1 says what the session must prove before it goes on.
+    int firstHold = 0;
     // "qte", "qtemash", "qtetest", "qtefight": a line taken away is its default again at the next read (version 2, mashing on, no test, the fights'
     // reader on): a test's "qte 0" or its grip left over from a headless run must not carry into the player's game.
     bool sawQte = false, sawQteMash = false, sawQteTest = false, sawQteFight = false;
+    bool sawQteGrips = false;  // ("qtegrips": likewise, its line taken away is "qtegrips 0" again)
     bool sawUseTest = false;  // ("usetest": likewise, its line taken away stops it at the next read)
     // "scopegov": likewise, its line taken away (or the whole file) is "scopegov 0" again, the scope's frame-rate guard only watching (the review of
     // d32a39b, finding 5: a test's "scopegov 1", its line taken out after, kept the guard acting till the game was restarted, the Mk11's own picture held
@@ -1573,11 +2133,31 @@ void ReadWeaponSelection() {
     float throwTestAt[6] = {};
     int benchHands = 0;  // "benchhands": the hands' frame step with no headset session (BenchHands), off unless a line says otherwise
     float benchLook = 0.0f;  // "benchlook": its made-up head looking down this many degrees, level unless a line says otherwise
+    bool sawKnifePrompt = false, sawKnifeTest = false, sawSlotKeys = false;  // ("knifeprompt", "knifetest", "slotkeys": likewise, each its default again)
+    bool sawKnifeHip = false, sawKnifeSwing = false;                        // ("knifehip", "knifeswing": likewise)
+    bool sawKnifeShoulders = false, sawKnifeRibTest = false;                // ("knifeshoulders", "kniferibtest": likewise)
+    bool sawKnifeStrike = false;                                            // ("knifestrike": off again)
+    bool sawGameLeft = false;                                               // ("gameleft": likewise, 0 again: the tracked left never the game's)
+    bool sawSceneSnap = false, sawSceneBurst = false;                       // ("scenesnap": likewise, 1 again; "sceneburst": off again)
+    bool sawPauseButton = false;                                            // ("pausebutton": likewise, 1 again: B held opens the pause menu)
+    bool sawKnifeHand = false, sawKnifeHold = false;                        // ("knifehand", "knifehold": likewise, off again)
+    bool sawMacheteHand = false;                                            // ("machetehand": likewise, no line again: kMacheteApproval decides)
+    bool sawEmptyHands = false;                                             // ("emptyhands": likewise, its default again: on)
+    int emptyGear = 1;                                                      // "emptygear": carried gear's own hands, on unless a line says otherwise
+    int dimaArms = 1;                                                       // "dimaarms": Dima's arms drawn by the Marines' rows, on unless a line says otherwise
+    int leftLikeRight = leftlike::kDefault ? 1 : 0;                         // "leftlikeright": the left glove posed as the right one is, on unless a line says 0
+    int gearCarry = 1;                                                      // "gearcarry": ... drawn in them, on unless a line says otherwise
+    int vanKnock = 1;  // "vanknock": Swordbreaker's van knock-back over both cars' whole outline (vanknock.h), on unless a line says otherwise ("vanknock 0"; the owner approved it in the headset 2026-12-03)
+    int magBase = 0;   // "magbase": magazines held standing on the palm by their base too (handmag.h SetBaseGrip), off unless a line says "magbase 1" (off
+                       // again since 0.1.23, the owner 2026-12-11: "it needs more work", for the polishing stage; on by default in 0.1.22 only)
+    float magBaseSplit = 0.5f;  // ... "magbase 1 0.6": the split
+    bool vanKnockBurst = false;  // ... "vanknock 1 burst": with the eyes' pictures through each throw (a test's)
     int fpBatchLog = 0;  // "fpbatchlog": the first-person batches probe, off unless a line says otherwise (the line taken away, off at the next read)
     float buzzMin = input::kBuzzMinDefault;  // "buzzmin": every pulse at least this many ms, 50 unless a line says otherwise (likewise)
     float buzzTest[3] = {0.0f, 1.0f, 0.0f};  // "buzztest": ms, amplitude, hertz of a test pulse once a second, off unless a line says otherwise
     int learnGuns = 0;          // "learnguns 1": guns never seen learned (gunlearn.h, issue #36); "learnguns test <count>": a known gun learned as new
     uint32_t learnTest = 0;     // ... its colour draw's index count (likewise off with the line taken away)
+    int grenadeProbe = 0;  // "grenadeprobe": grenades by hand's probe lines, likewise
     int sceneFacing = 1;  // "scenefacing": a scene's forward where the head faced as it began, on unless a line says otherwise (likewise)
     float bulletSpeed = bulletspeed::kDefault;  // "bulletspeed": every gun's bullets this many times as fast, the default unless a line says otherwise (likewise)
     bool bulletLine = false;
@@ -1618,6 +2198,43 @@ void ReadWeaponSelection() {
             float seconds = 0.0f;
             sscanf_s(xh + 5, "%f", &seconds);
             input::StartXHold(seconds);
+            line = next;
+            continue;
+        }
+        // A test's press of a pick (input.cpp: "pickpress launcher|rifle|swap|y", the word where it stands alone), early too: one press at the next frame
+        // for each read with the line in it (written once and taken out: docs/research/javelin.md's runbook).
+        if (const char* pp = weaponwords::WordAt(line, "pickpress")) {
+            input::StartPickPress(pp + 9);
+            line = next;
+            continue;
+        }
+        // Grenades by hand's probe (grenades.cpp; docs/research/grenades.md), early, each word standing alone ("grenadesteer" and the like never meet
+        // "steer" below): its lines' level (set by each read, 0 again with the line gone: below the loop), a test throw by numbers and one through the
+        // hand's path (acted on once a read with the line in it, the stand-in on).
+        if (const char* gp = weaponwords::WordAt(line, "grenadeprobe")) {
+            int level = 1;
+            sscanf_s(gp + 12, "%d", &level);
+            grenadeProbe = level;
+            line = next;
+            continue;
+        }
+        if (const char* gt = weaponwords::WordAt(line, "grenadethrow")) {
+            grenades::TestThrow(gt + 12);
+            line = next;
+            continue;
+        }
+        if (const char* gh = weaponwords::WordAt(line, "grenadehand")) {
+            if (togetherMode) {  // together mode's own (itemrows.h): "grenadehand 0" the M67 where the game animates it, as before
+                sscanf_s(gh + 11, "%d %f %f %f %f %f %f", &grenadeHand, &grenadeTurn[0], &grenadeTurn[1], &grenadeTurn[2], &grenadeAt[0], &grenadeAt[1], &grenadeAt[2]);
+                line = next;
+                continue;
+            }
+            grenades::TestHand(gh + 11);
+            line = next;
+            continue;
+        }
+        if (const char* gd = weaponwords::WordAt(line, "grenadehold")) {
+            grenades::TestHold(gd + 11);  // (the M67 held still in a hand for pictures, the stand-in on: grenadedraw.h)
             line = next;
             continue;
         }
@@ -1714,7 +2331,7 @@ void ReadWeaponSelection() {
             int on = 1;
             float still = -1.0f, speedUp = -1.0f;
             sscanf_s(ss + 12, "%d %f %f", &on, &still, &speedUp);
-            streamview::SetSteady(on != 0, still, speedUp);
+            streamview::SetSteady(on, still, speedUp);  // (0, 1, or 2 smoothed; any other number 1)
             line = next;
             continue;
         }
@@ -1817,6 +2434,12 @@ void ReadWeaponSelection() {
             line = next;
             continue;
         }
+        if (const char* hm = weaponwords::WordAt(line, "hitmarkers")) {
+            keepHitMarkers = 1;
+            sscanf_s(hm + 10, "%d", &keepHitMarkers);
+            line = next;
+            continue;
+        }
         if (const char* sg = std::strstr(line, "sunglare")) {
             sunGlare = 1.0f;
             sscanf_s(sg + 8, "%f", &sunGlare);
@@ -1835,6 +2458,12 @@ void ReadWeaponSelection() {
                                    &c[5], &c[6], &c[7]);
             for (int i = 0; i < n && flarePsCount < 8; ++i)
                 flarePs[flarePsCount++] = c[i];
+            line = next;
+            continue;
+        }
+        // "scopeglare" (the eyes' glares kept off a magnified lens) is read by scopezoom.cpp itself (scopeglare.h): taken here only so the bones' list
+        // at the chain's end never reads its number as the M416's bones.
+        if (weaponwords::WordAt(line, "scopeglare")) {
             line = next;
             continue;
         }
@@ -1927,6 +2556,194 @@ void ReadWeaponSelection() {
             line = next;
             continue;
         }
+        if (const char* kp = std::strstr(line, "knifeprompt")) {  // a prompt on Fire with the knife up answered by the grips too (input.cpp, knifeprompt.h)
+            int on = 1;
+            sscanf_s(kp + 11, "%d", &on);
+            input::SetKnifePrompt(on != 0);
+            sawKnifePrompt = true;
+            line = next;
+            continue;
+        }
+        if (const char* kt = std::strstr(line, "knifetest")) {  // a test's squeeze of a grip at such a prompt; "knifetest 60 held": held throughout
+            float seconds = 0.0f;
+            sscanf_s(kt + 9, "%f", &seconds);
+            input::StartKnifeTest(seconds, std::strstr(kt + 9, "held") != nullptr, weaponwords::WordAt(kt + 9, "swing") != nullptr);
+            sawKnifeTest = true;
+            line = next;
+            continue;
+        }
+        if (const char* sk = std::strstr(line, "slotkeys")) {  // B: the knife's and the claymore's slots (input.cpp, slotkeys.h)
+            int on = 1;
+            sscanf_s(sk + 8, "%d", &on);
+            input::SetSlotKeys(on != 0);
+            sawSlotKeys = true;
+            line = next;
+            continue;
+        }
+        if (const char* kh = weaponwords::WordAt(line, "knifehip")) {  // the knife at the left rib cage (knifehip.h, hands.cpp): on by default
+            int on = 1;
+            sscanf_s(kh + 8, "%d", &on);
+            hands::SetKnifeHip(on != 0);
+            sawKnifeHip = true;
+            line = next;
+            continue;
+        }
+        if (const char* ks = weaponwords::WordAt(line, "knifeshoulders")) {  // with the knife up, a gun drawn at its shoulder: 1 (default), free, 0
+            const char* v = ks + 14;
+            while (*v == ' ' || *v == '\t')
+                ++v;
+            hands::SetKnifeShoulders(*v == '0' ? 0 : (*v == 'f' || *v == 'F' || *v == '2') ? 2 : 1);
+            sawKnifeShoulders = true;
+            line = next;
+            continue;
+        }
+        if (const char* kr = weaponwords::WordAt(line, "kniferibtest")) {  // a test: round N of the rib's scripted hands (the stand-in on)
+            int round = 0;
+            sscanf_s(kr + 12, "%d", &round);
+            hands::SetKnifeRibTest(round);
+            sawKnifeRibTest = true;
+            line = next;
+            continue;
+        }
+        if (const char* pb = weaponwords::WordAt(line, "pausebutton")) {  // B held 1.5 s: the game's pause menu (pausemenu.h, input.cpp): "pausebutton 0" off
+            int on = 1;
+            sscanf_s(pb + 11, "%d", &on);
+            input::SetPauseButton(on != 0);
+            sawPauseButton = true;
+            line = next;
+            continue;
+        }
+        if (const char* gl = weaponwords::WordAt(line, "gameleft")) {  // the game's own left hand on a held gun through its moves, as before (gameleft.h)
+            int on = 1;
+            sscanf_s(gl + 8, "%d", &on);
+            hands::SetGameLeft(on != 0);
+            sawGameLeft = true;
+            line = next;
+            continue;
+        }
+        if (const char* ss = weaponwords::WordAt(line, "scenesnap")) {  // the player's own hands the frame a scene or a scripted turn is over (aimrules.h CalmStep)
+            int on = 1;
+            sscanf_s(ss + 9, "%d", &on);
+            SetSceneSnap(on != 0);
+            sawSceneSnap = true;
+            line = next;
+            continue;
+        }
+        if (const char* sb = weaponwords::WordAt(line, "sceneburst")) {  // a test: pictures of the first frames after each scene's end (xr_runtime.cpp)
+            int frames = 10;
+            sscanf_s(sb + 10, "%d", &frames);
+            SetSceneBurst(frames);
+            sawSceneBurst = true;
+            line = next;
+            continue;
+        }
+        if (const char* kst = weaponwords::WordAt(line, "knifestrike")) {  // the knife's real-time swings (knifestrike.h, hands.cpp): "knifestrike 1"
+            const char* rest = kst + 11;
+            int mode = knifestrike::kModeAll;
+            if (weaponwords::WordAt(rest, "soldiers"))
+                mode = knifestrike::kModeSoldiers;
+            else if (sscanf_s(rest, "%d", &mode) == 1)
+                mode = mode ? knifestrike::kModeAll : knifestrike::kModeOff;
+            hands::SetKnifeStrike(mode, weaponwords::WordAt(rest, "test") != nullptr);
+            sawKnifeStrike = true;
+            line = next;
+            continue;
+        }
+        if (const char* ks = weaponwords::WordAt(line, "knifeswing")) {  // the knife's swing (knifeswing.h, input.cpp): "knifeswing 2 2.4"
+            int mode = 2;
+            float speed = 2.0f;
+            sscanf_s(ks + 10, "%d %f", &mode, &speed);
+            input::SetKnifeSwing(mode, speed);
+            sawKnifeSwing = true;
+            line = next;
+            continue;
+        }
+        if (const char* qg = weaponwords::WordAt(line, "qtegrips")) {  // the quick-time grips' rules of 2026-12-02 (before "qte", which it contains)
+            int on = 1;
+            sscanf_s(qg + 8, "%d", &on);
+            input::SetQteGrips(on != 0);
+            sawQteGrips = true;
+            line = next;
+            continue;
+        }
+        if (const char* kn = weaponwords::WordAt(line, "knifehand")) {  // the knife in the hand (knifehand.h, hands.cpp): "knifehand 0/1/test [left] [path] [loose]"
+            const char* rest = kn + 9;
+            if (togetherMode) {  // together mode's own (itemrows.h, BF4-VR's knife_in_hand): "knifehand 0" the knife where the game animates it, as before
+                sscanf_s(rest, "%d %f %f %f %f %f %f", &knifeHand, &knifeTurn[0], &knifeTurn[1], &knifeTurn[2], &knifeAt[0], &knifeAt[1], &knifeAt[2]);
+                line = next;
+                continue;
+            }
+            int mode = static_cast<int>(knifehand::kDefault);
+            if (weaponwords::WordAt(rest, "test"))
+                mode = static_cast<int>(knifehand::Mode::kTest);
+            else if (sscanf_s(rest, "%d", &mode) == 1)
+                mode = mode ? static_cast<int>(knifehand::Mode::kOn) : static_cast<int>(knifehand::Mode::kOff);
+            SetKnifeHand(mode, mode == static_cast<int>(knifehand::Mode::kTest) && weaponwords::WordAt(rest, "left") != nullptr,
+                         weaponwords::WordAt(rest, "path") != nullptr, weaponwords::WordAt(rest, "loose") != nullptr);
+            sawKnifeHand = true;
+            line = next;
+            continue;
+        }
+        if (const char* mh = weaponwords::WordAt(line, "machetehand")) {  // Dima's machete in the hand (knifehand.h's MacheteOn): "machetehand 0/1"
+            int word = 1;
+            sscanf_s(mh + 11, "%d", &word);
+            SetMacheteHand(word ? 1 : 0);
+            sawMacheteHand = true;
+            line = next;
+            continue;
+        }
+        if (const char* kd = weaponwords::WordAt(line, "knifehold")) {  // the game's own hold on the knife measured (knifehand.h's Meter): "knifehold 20"
+            float seconds = 20.0f;
+            sscanf_s(kd + 9, "%f", &seconds);
+            StartKnifeHold(seconds);
+            sawKnifeHold = true;
+            line = next;
+            continue;
+        }
+        if (const char* vk = weaponwords::WordAt(line, "vanknock")) {  // Swordbreaker's van knock-back within 2.5 m of either car (vanknock.h): "vanknock 1"
+            int on = 1;
+            sscanf_s(vk + 8, "%d", &on);
+            vanKnock = on;
+            vanKnockBurst = weaponwords::WordAt(vk + 8, "burst") != nullptr;  // "vanknock 1 burst": the throw's eye pictures too
+            line = next;
+            continue;
+        }
+        if (const char* eg = weaponwords::WordAt(line, "emptygear")) {  // carried gear's own empty hands (emptyhands.h kGear): "emptygear 0", on without it
+            int on = 1;
+            sscanf_s(eg + 9, "%d", &on);
+            emptyGear = on;
+            line = next;
+            continue;
+        }
+        if (const char* da = weaponwords::WordAt(line, "dimaarms")) {  // Dima's arms drawn by the Marines' rows (dimaarms.h): "dimaarms 0", on without it
+            int on = 1;
+            sscanf_s(da + 8, "%d", &on);
+            dimaArms = on;
+            line = next;
+            continue;
+        }
+        if (const char* lr = weaponwords::WordAt(line, "leftlikeright")) {  // the left glove posed as the right one is (leftlike.h): "leftlikeright 0", on without it
+            int on = 1;
+            sscanf_s(lr + 13, "%d", &on);
+            leftLikeRight = on;
+            line = next;
+            continue;
+        }
+        if (const char* gc = weaponwords::WordAt(line, "gearcarry")) {  // ... the gear drawn in them (m224hold.h): "gearcarry 0", on without it
+            int on = 1;
+            sscanf_s(gc + 9, "%d", &on);
+            gearCarry = on;
+            line = next;
+            continue;
+        }
+        if (const char* eh = weaponwords::WordAt(line, "emptyhands")) {  // the player's own hands with the knife up, no gun in hand (emptyhands.h): "emptyhands 0/1"
+            int on = 1;
+            sscanf_s(eh + 10, "%d", &on);
+            SetEmptyHands(on);
+            sawEmptyHands = true;
+            line = next;
+            continue;
+        }
         if (const char* qf = std::strstr(line, "qtefight")) {  // a fist fight's prompt read from its gates (before "qte", which it contains)
             int on = 1;
             sscanf_s(qf + 8, "%d", &on);
@@ -1992,6 +2809,65 @@ void ReadWeaponSelection() {
             line = next;
             continue;
         }
+        // The mounted gun (mountseat.h, docs/research/mounted_gun.md): "mountgun 1" the gun in a gunner's seat steered by the hands (off without the line);
+        // "mountturn 90" the stick's turn in the seat, degrees a second; "mountlog 10" a line a frame on the gun for that many seconds; "mounttest 20 fire"
+        // that many seconds of scripted hands on the gun ("fire": the right trigger pulled twice), 0 stops it. Each word where it stands alone.
+        if (const char* mg = weaponwords::WordAt(line, "mountgun")) {
+            mountGun = 1;
+            sscanf_s(mg + 8, "%d", &mountGun);
+            line = next;
+            continue;
+        }
+        if (const char* mt = weaponwords::WordAt(line, "mountturn")) {
+            sscanf_s(mt + 9, "%f", &mountTurn);
+            line = next;
+            continue;
+        }
+        if (const char* ml = weaponwords::WordAt(line, "mountlog")) {
+            float seconds = 10.0f;
+            sscanf_s(ml + 8, "%f", &seconds);
+            mountseat::SetLog(seconds);
+            line = next;
+            continue;
+        }
+        if (const char* ms = weaponwords::WordAt(line, "mounttest")) {
+            float seconds = 0.0f;
+            sscanf_s(ms + 9, "%f", &seconds);
+            mountseat::StartTest(seconds, weaponwords::WordAt(ms + 9, "fire") != nullptr);
+            sawMountTest = true;
+            line = next;
+            continue;
+        }
+        // "seatfix 1": the plain fixes in every vehicle's seat whose vehicle the player controls (mountseat::InVehicle: no look search, no nudge and no
+        // view tilt there; the stance never read from the vehicle at the soldier's place); without the line only in the Humvee's gunner seat (told by its
+        // vehicle's measured name: where they were run and the owner felt them, "easier to maneuver", 2026-12-02), the truck's, the jet's and the tank's
+        // as before; "seatfix 0" none (docs/research/mounted_gun.md 12.1, 16.4, 17).
+        if (const char* sf = weaponwords::WordAt(line, "seatfix")) {
+            seatFix = 1;
+            sscanf_s(sf + 7, "%d", &seatFix);
+            line = next;
+            continue;
+        }
+        // "seatarms 1": in a vehicle's seat the player controls told by its vehicle's measured name (the Humvee's), the gunner's own first-person arms
+        // (which the game draws from one place for both eyes) seen from each eye's own place (mountseat::ArmsMode, skin.cpp SeatBody); "seatarms 2": worked
+        // out and said, nothing moved; "any" after the number: in any seat the player controls (a test); on by default since 2026-12-02 in the Humvee's
+        // seat alone, "seatarms 0" brings back the game's flat arms (docs/research/mounted_gun.md 14, 16).
+        if (const char* sa = weaponwords::WordAt(line, "seatarms")) {
+            seatArms = 1;
+            sscanf_s(sa + 8, "%d", &seatArms);
+            seatArmsAny = weaponwords::WordAt(sa + 8, "any") != nullptr;
+            line = next;
+            continue;
+        }
+        // "seatfold 1": in a gun's seat with the gunner's arms placed for each eye (seatarms 1), the soldier's own body draws (the chest and sleeves, the
+        // body's depth, the legs) drawn with their body's bones folded onto each eye's own place, as the game keeps them from its own camera's sight: the
+        // arm spike at the nose-down stop (docs/research/mounted_gun.md 19); off without the line till its moving-head check passes.
+        if (const char* sd = weaponwords::WordAt(line, "seatfold")) {
+            seatFold = 1;
+            sscanf_s(sd + 8, "%d", &seatFold);
+            line = next;
+            continue;
+        }
         if (const char* vl = std::strstr(line, "viewlog")) {
             int seconds = 10;
             sscanf_s(vl + 7, "%d", &seconds);
@@ -2047,9 +2923,9 @@ void ReadWeaponSelection() {
             continue;
         }
         if (const char* bn = std::strstr(line, "burstnow")) {  // pictures without a press (the launcher held off, a menu)
-            int frames = 1, every = 1;
-            sscanf_s(bn + 8, "%d %d", &frames, &every);
-            effects::BurstNow(frames, every);
+            int frames = 1, every = 1, after = 0;  // (a third number: that many frames before the first picture; without it at once, as before)
+            sscanf_s(bn + 8, "%d %d %d", &frames, &every, &after);
+            effects::BurstNow(frames, every, after);
             line = next;
             continue;
         }
@@ -2057,6 +2933,13 @@ void ReadWeaponSelection() {
             int frames = 12;
             sscanf_s(fb + 10, "%d", &frames);
             effects::FlashBurst(frames);
+            line = next;
+            continue;
+        }
+        if (const char* db = std::strstr(line, "drawburst")) {  // pictures from the next draw of a gun from its place (the arms as it comes off)
+            int frames = 16, every = 5, after = 0;
+            sscanf_s(db + 9, "%d %d %d", &frames, &every, &after);
+            effects::DrawBurst(frames, every, after);
             line = next;
             continue;
         }
@@ -2120,6 +3003,11 @@ void ReadWeaponSelection() {
             line = next;
             continue;
         }
+        if (const char* lr = std::strstr(line, "lookresume")) {  // the look angles kept through a cutscene, taken up at its end (aim.cpp): "lookresume 0" as before
+            sscanf_s(lr + 10, "%d", &lookResume);
+            line = next;
+            continue;
+        }
         if (const char* af = std::strstr(line, "aimfind")) {  // the look angles' search, mouse aim's last step, the learned pitch limits (aim.cpp): "aimfind 0" as before
             sscanf_s(af + 7, "%d", &aimFind);
             line = next;
@@ -2127,6 +3015,31 @@ void ReadWeaponSelection() {
         }
         if (const char* hs = std::strstr(line, "heldshot")) {  // a held gun's bullets on its sight's line, its data looked for again at a take: "heldshot 0" as before
             sscanf_s(hs + 8, "%d", &heldShot);
+            line = next;
+            continue;
+        }
+        if (const char* sl = std::strstr(line, "sightsline")) {  // every held sight's lens along its gun's sights' line: "sightsline 1" (0, the default, as before)
+            sscanf_s(sl + 10, "%d", &sightsLine);
+            line = next;
+            continue;
+        }
+        if (const char* kl = std::strstr(line, "kobraline")) {  // a Kobra on its gun's measured line (sightlines.h): "kobraline 1" (0, the default, as before)
+            sscanf_s(kl + 9, "%d", &kobraLine);
+            line = next;
+            continue;
+        }
+        if (const char* rl = std::strstr(line, "rx01lens")) {  // the RX01's lens where its row is measured (rx01.h): "rx01lens 1" (0, the default, as before)
+            sscanf_s(rl + 8, "%d", &rx01Lens);
+            line = next;
+            continue;
+        }
+        if (const char* su = std::strstr(line, "suppressor")) {  // a fitted suppressor's muzzle (suppressors.h): "suppressor 1" (0, the default, as before)
+            sscanf_s(su + 10, "%d", &suppressorOn);
+            line = next;
+            continue;
+        }
+        if (const char* kf = std::strstr(line, "kobrafov")) {  // the Kobra's marks at FOV 15 as before 2026-12-02: "kobrafov 15" (18, the default, the game's)
+            sscanf_s(kf + 8, "%d", &kobraFov);
             line = next;
             continue;
         }
@@ -2148,16 +3061,6 @@ void ReadWeaponSelection() {
         }
         if (const char* ig = std::strstr(line, "itemgrip")) {  // how the game's hands hold an item, measured
             sscanf_s(ig + 8, "%u", &itemGrip);
-            line = next;
-            continue;
-        }
-        if (const char* gh = std::strstr(line, "grenadehand")) {  // "grenadehand 0": the M67 where the game animates it, as before
-            sscanf_s(gh + 11, "%d %f %f %f %f %f %f", &grenadeHand, &grenadeTurn[0], &grenadeTurn[1], &grenadeTurn[2], &grenadeAt[0], &grenadeAt[1], &grenadeAt[2]);
-            line = next;
-            continue;
-        }
-        if (const char* kh = std::strstr(line, "knifehand")) {  // "knifehand 0": the knife where the game animates it, as before
-            sscanf_s(kh + 9, "%d %f %f %f %f %f %f", &knifeHand, &knifeTurn[0], &knifeTurn[1], &knifeTurn[2], &knifeAt[0], &knifeAt[1], &knifeAt[2]);
             line = next;
             continue;
         }
@@ -2305,7 +3208,7 @@ void ReadWeaponSelection() {
         if (const char* sg = std::strstr(line, "sightlens")) {
             int n = 0;
             float off[4] = {};
-            if (sscanf_s(sg + 9, "%d %f %f %f %f", &n, &off[0], &off[1], &off[2], &off[3]) == 5 && n >= 0 && n < 8)
+            if (sscanf_s(sg + 9, "%d %f %f %f %f", &n, &off[0], &off[1], &off[2], &off[3]) == 5 && n >= 0 && n < static_cast<int>(std::size(g_sightLensOff)))
                 std::memcpy(g_sightLensOff[n], off, sizeof(off));
             line = next;
             continue;
@@ -2390,6 +3293,20 @@ void ReadWeaponSelection() {
             int on = 1;
             sscanf_s(fl + 13, "%d", &on);
             vr::SetForceHeadless(on != 0);
+            line = next;
+            continue;
+        }
+        // A gun's first moments without the frozen frame (shadercache.h, gunshape::UseSoon): "firsthold 1" (or the word alone); "firsthold 0" as before.
+        if (const char* fh = weaponwords::WordAt(line, "firsthold")) {
+            firstHold = 1;
+            sscanf_s(fh + 9, "%d", &firstHold);
+            line = next;
+            continue;
+        }
+        // The game's films on a screen in the room (filmwatch.h, xr_runtime.cpp): "filmscreen 1", or "filmscreen 1 3 3.4" (metres away, metres across).
+        if (const char* fs = weaponwords::WordAt(line, "filmscreen")) {
+            filmScreen = 1;
+            sscanf_s(fs + 10, "%d %f %f", &filmScreen, &filmAt, &filmAcross);
             line = next;
             continue;
         }
@@ -2548,6 +3465,120 @@ void ReadWeaponSelection() {
             sscanf_s(tb + 10, "%d", &on);
             if (g_tubeByHand.exchange(on != 0) != (on != 0))
                 Log("Shotgun: its shells by hand %s (weapon.txt tubebyhand)", on ? "on" : "off: the game's own reload");
+            line = next;
+            continue;
+        }
+        // "pumpbyhand 0": the 870 MCS the game's own again (g_pumpByHand: the mod's without the line; the word where it stands alone, on).
+        if (const char* pb = weaponwords::WordAt(line, "pumpbyhand")) {
+            pumpByHand = 1;
+            sscanf_s(pb + 10, "%d", &pumpByHand);
+            line = next;
+            continue;
+        }
+        // "scarh 1": the SCAR-H held and worked by the mod (g_scarh; the word where it stands alone).
+        if (const char* sh = weaponwords::WordAt(line, "scarh")) {
+            scarh = 1;
+            sscanf_s(sh + 5, "%d", &scarh);
+            line = next;
+            continue;
+        }
+        // "asval 0": the AS Val the game's own again; "asval 1", the mod's (g_asVal: asvalrows::kOnByDefault without the line; the word where it stands
+        // alone, on).
+        if (const char* av = weaponwords::WordAt(line, "asval")) {
+            asval = 1;
+            sscanf_s(av + 5, "%d", &asval);
+            line = next;
+            continue;
+        }
+        // "f2000 1": the F2000 the mod's; "f2000 0", the game's own (g_f2000: f2000rows::kOnByDefault without the line; the word where it stands alone, on).
+        if (const char* fw = weaponwords::WordAt(line, "f2000")) {
+            f2000 = 1;
+            sscanf_s(fw + 5, "%d", &f2000);
+            line = next;
+            continue;
+        }
+        // "sg553 1": the SG 553 the mod's; "sg553 0", the game's own (g_sg553: sg553rows::kOnByDefault without the line; the word where it stands alone, on).
+        if (const char* sw = weaponwords::WordAt(line, "sg553")) {
+            sg553 = 1;
+            sscanf_s(sw + 5, "%d", &sg553);
+            line = next;
+            continue;
+        }
+        // "mp7 1": the MP7 the mod's; "mp7 0", the game's own (g_mp7: mp7rows::kOnByDefault without the line; the word where it stands alone, on).
+        if (const char* mw = weaponwords::WordAt(line, "mp7")) {
+            mp7 = 1;
+            sscanf_s(mw + 3, "%d", &mp7);
+            line = next;
+            continue;
+        }
+        // "g36c 1": the G36C the mod's; "g36c 0", the game's own (g_g36c: g36crows::kOnByDefault without the line; the word where it stands alone, on).
+        if (const char* gw = weaponwords::WordAt(line, "g36c")) {
+            g36c = 1;
+            sscanf_s(gw + 4, "%d", &g36c);
+            line = next;
+            continue;
+        }
+        // "p90 1": the P90 the mod's; "p90 0", the game's own (g_p90: p90rows::kOnByDefault without the line; the word where it stands alone, on).
+        if (const char* cg = weaponwords::WordAt(line, "campaignguns")) {
+            campaignGuns = 1;
+            sscanf_s(cg + 12, "%d", &campaignGuns);
+            line = next;
+            continue;
+        }
+        if (const char* pw = weaponwords::WordAt(line, "p90")) {
+            p90 = 1;
+            sscanf_s(pw + 3, "%d", &p90);
+            line = next;
+            continue;
+        }
+        // "unfitted 1": a test's reload by hand with hands not fitted yet (g_unfitted; the word where it stands alone).
+        if (const char* uf = weaponwords::WordAt(line, "unfitted")) {
+            unfitted = 1;
+            sscanf_s(uf + 8, "%d", &unfitted);
+            line = next;
+            continue;
+        }
+        // "javelinbyhand 1": the Javelin held in the hands; "javelinlock 1" / "javelinlock 0": its lock with no zoom (g_javelinByHand, g_javelinLock; the
+        // words where they stand alone).
+        if (const char* jb = weaponwords::WordAt(line, "javelinbyhand")) {
+            javelinByHand = 1;
+            sscanf_s(jb + 13, "%d", &javelinByHand);
+            line = next;
+            continue;
+        }
+        if (const char* jl = weaponwords::WordAt(line, "javelinlock")) {
+            javelinLock = 1;
+            sscanf_s(jl + 11, "%d", &javelinLock);
+            javelinLock = javelinLock != 0 ? 1 : 0;
+            line = next;
+            continue;
+        }
+        // "javelinlockwatch 1": its lock's holders watched (g_javelinLockWatch; the word where it stands alone, never "javelinlock" above).
+        if (const char* jw = weaponwords::WordAt(line, "javelinlockwatch")) {
+            javelinLockWatch = 1;
+            sscanf_s(jw + 16, "%d", &javelinLockWatch);
+            line = next;
+            continue;
+        }
+        // "cluscope 0": the Javelin's CLU without its own picture, its aim the tube's (g_cluScope; the word where it stands alone).
+        if (const char* jc = weaponwords::WordAt(line, "cluscope")) {
+            cluScope = 1;
+            sscanf_s(jc + 8, "%d", &cluScope);
+            cluScope = cluScope != 0 ? 1 : 0;
+            line = next;
+            continue;
+        }
+        // "m320alone 1": the standalone M320 held in the hands (g_m320Alone; the word where it stands alone).
+        if (const char* ma = weaponwords::WordAt(line, "m320alone")) {
+            m320Alone = 1;
+            sscanf_s(ma + 9, "%d", &m320Alone);
+            line = next;
+            continue;
+        }
+        // "m98b 1": the M98B held by the mod (g_m98b; the word where it stands alone, so never in a clip's name: "sound bolt_up_m98b" is the sound's).
+        if (const char* mb = weaponwords::WordAt(line, "m98b")) {
+            m98b = 1;
+            sscanf_s(mb + 4, "%d", &m98b);
             line = next;
             continue;
         }
@@ -2799,6 +3830,16 @@ void ReadWeaponSelection() {
             line = next;
             continue;
         }
+        // The base grip (off without the line again since 0.1.23, as in 0.1.21: magazines held only the old way, by their middle; on by default in 0.1.22):
+        // "magbase 1" (the word alone too) holds a fresh one from the belly standing on the palm by its floor plate, and the seated one so when the hand
+        // closes on it palm up under its plate, its forearm from where that grip's comes; "magbase 0" as with no line; "magbase 1 <split>" tunes how near
+        // the hand's turn must be to that grip's (BaseShare's share; 0.5: the palm about 56 degrees off it, the heading about 81). Applied after the lines.
+        if (const char* mb = weaponwords::WordAt(line, "magbase")) {
+            magBase = 1;
+            sscanf_s(mb + 7, "%d %f", &magBase, &magBaseSplit);
+            line = next;
+            continue;
+        }
         if (const char* hl = std::strstr(line, "heldlog")) {
             int on = 1;
             sscanf_s(hl + 7, "%d", &on);
@@ -2849,6 +3890,14 @@ void ReadWeaponSelection() {
             int on = 1;
             sscanf_s(ls + 13, "%d", &on);
             g_launcherSpawn = on != 0;
+            line = next;
+            continue;
+        }
+        if (const char* al = std::strstr(line, "at4line")) {
+            int on = 1;
+            sscanf_s(al + 7, "%d", &on);
+            if (g_at4Line.exchange(on != 0) != (on != 0))
+                Log("AT4: its rocket flies along %s (weapon.txt at4line %d)", on ? "the tube's sights as the hands hold it" : "the game's view, as its data has it", on);
             line = next;
             continue;
         }
@@ -3196,6 +4245,7 @@ void ReadWeaponSelection() {
     shaders::SetLensFlare(keepFlare != 0, flarePs, flarePsCount);
     effects::SetSunGlare(sunGlare);
     overlay::SetKeepCrosshair(keepCrosshair != 0);
+    overlay::SetKeepHitMarkers(keepHitMarkers != 0);
     hands::SetSteerCone(steerCone[0], steerCone[1]);
     views::SetOffCentre(offCentre[0], offCentre[1]);
     camera::SetTestFov(testFov);
@@ -3206,6 +4256,7 @@ void ReadWeaponSelection() {
     input::SetTriggerTest(std::clamp(fingerTest, 0.0f, 1.0f));
     effects::SetCasings(casings != 0, casingReach[0], casingReach[1]);
     aim::SetFind(aimFind != 0);
+    aim::SetResume(lookResume != 0);
     if (!sawQte)
         input::SetQte(2);
     if (!sawQteMash)
@@ -3214,6 +4265,8 @@ void ReadWeaponSelection() {
         input::StartQteTest(0.0f);
     if (!sawQteFight)
         input::SetQteFight(true);
+    if (!sawQteGrips)
+        input::SetQteGrips(false);
     if (!sawUseTest)
         hands::StartUseTest(0.0f);
     if (!sawScopeGov)
@@ -3242,6 +4295,66 @@ void ReadWeaponSelection() {
     if (g_gadgetHandOn.exchange(gadgetHand != 0) != (gadgetHand != 0))
         Log("Gadget: %s", gadgetHand ? "one both hands hold (the defibrillator) drawn in the VR hands, the game's own left out"
                                      : "where the game animates it (gadgethand 0)");
+    if (!sawKnifePrompt)
+        input::SetKnifePrompt(true);
+    if (!sawKnifeTest)
+        input::StartKnifeTest(0.0f);
+    if (!sawSlotKeys)
+        input::SetSlotKeys(false);
+    if (!sawKnifeHip)
+        hands::SetKnifeHip(true);  // (the knife's holster at the left rib cage, on for every player: the owner, 2026-12-09)
+    if (!sawKnifeShoulders)
+        hands::SetKnifeShoulders(1);  // (1: either hand, the knife's own too; the game's forced knife is the right hand's)
+    if (!sawKnifeRibTest)
+        hands::SetKnifeRibTest(0);
+    if (!sawGameLeft)
+        hands::SetGameLeft(false);
+    if (!sawSceneSnap)
+        SetSceneSnap(true);
+    if (!sawSceneBurst)
+        SetSceneBurst(0);
+    if (!sawPauseButton)
+        input::SetPauseButton(true);
+    if (!sawKnifeSwing)
+        input::SetKnifeSwing(0, 2.0f);
+    if (!sawKnifeStrike)
+        hands::SetKnifeStrike(knifestrike::kModeOff);
+    if (!sawKnifeHand)
+        SetKnifeHand(static_cast<int>(knifehand::kDefault), false);
+    if (!sawMacheteHand)
+        SetMacheteHand(knifehand::kMacheteFollow);
+    if (!sawKnifeHold)
+        StartKnifeHold(0.0f);
+    if (!sawEmptyHands)
+        SetEmptyHands(static_cast<int>(emptyhands::kDefault));
+    if (g_emptyGear.exchange(emptyGear != 0, std::memory_order_relaxed) != (emptyGear != 0))
+        Log("Empty hands: %s", emptyGear ? "carried gear the hands don't know (the M224 mortar) gets your own hands too, never the game's carry at the view "
+                                           "(weapon.txt emptygear 1, the default since the owner's play of 2026-12-03: docs/research/m224-carry.md section 8)"
+                                         : "carried gear (the M224 mortar) as the game carries it (weapon.txt emptygear 0)");
+    if (g_gearCarry.exchange(gearCarry != 0, std::memory_order_relaxed) != (gearCarry != 0))
+        Log("Empty hands: carried gear %s", gearCarry ? "drawn in your hands: the M224 mortar in the right hand as the game's own hand holds it, the left on "
+                                                        "its tube by its grip (weapon.txt gearcarry 1, the default: m224hold.h)"
+                                                      : "not drawn while your hands are your own (weapon.txt gearcarry 0: the 2026-12-03 build's way)");
+    if (g_dimaArms.exchange(dimaArms != 0, std::memory_order_relaxed) != (dimaArms != 0))
+        Log("Dima's arms: %s", dimaArms ? "drawn by the Marines' rows on his levels (Comrades, Kaffarov's start): your own hands, wrists and arms as his "
+                                          "(weapon.txt dimaarms 1, the default: dimaarms.h)"
+                                        : "the game's own on his levels, as before (weapon.txt dimaarms 0)");
+    SetLeftLikeRight(leftLikeRight != 0);  // (said at its first read and when it changes)
+    vanknock::SetOn(vanKnock != 0, vanKnockBurst);  // (said only when it changes)
+    if (!std::isfinite(magBaseSplit))
+        magBaseSplit = 0.5f;
+    magBaseSplit = std::clamp(magBaseSplit, 0.0f, 1.0f);
+    // (Said only when it changes: with no line, the default since 0.1.23, nothing at the first read, handmag's own start being off too; with "magbase 1",
+    // at the first read.)
+    if (handmag::BaseGripOn() != (magBase != 0) || handmag::BaseGripSplit() != magBaseSplit) {
+        handmag::SetBaseGrip(magBase != 0, magBaseSplit);
+        Log("Magazines: %s (weapon.txt magbase %d %.2f%s)", magBase != 0 ? "a fresh one from the belly held standing on the palm by its floor plate, the seated one "
+                                                                           "so when the hand closes on it palm up under its plate, turned as that grip has it, by its middle otherwise"
+                                                                         : "held only the old way, by the middle",
+            magBase != 0 ? 1 : 0, magBaseSplit,
+            magBase != 0 ? "" : ", or no line: the default since 0.1.23; \"magbase 1\" holds them by their base too");
+    }
+    grenades::SetProbe(grenadeProbe);  // (said only when it changes)
     camera::SetSceneFacing(sceneFacing != 0);  // (said only when it changes)
     ammo::SetBulletSpeed(bulletSpeed, bulletLine);  // (likewise)
     if (g_heldShotOn.exchange(heldShot != 0) != (heldShot != 0))
@@ -3268,6 +4381,23 @@ void ReadWeaponSelection() {
                 g_knifeHandOn ? "held at the right controller, the game's own drawn knife left out (BF4-VR's)" : "where the game animates it (knifehand 0)",
                 knifeTurn[0], knifeTurn[1], knifeTurn[2], knifeAt[0], knifeAt[1], knifeAt[2]);
     }
+    if (g_sightsLineAll.exchange(sightsLine != 0) != (sightsLine != 0))
+        Log("Held gun: every sight's lens %s", sightsLine ? "along its gun's sights' line, its bullets' (sightsline 1)"
+                                                          : "as its row has it, as before (the ACOG's and the RX01's along the gun's sights' line, the rest along its z)");
+    if (g_kobraLine.exchange(kobraLine != 0) != (kobraLine != 0))
+        Log("Held gun: a Kobra %s", kobraLine ? "on a gun with its line measured (the AKS-74u's) aims, shows its lens and marks along that line, its marks baked from "
+                                                "that gun's own zoomed eye, recoil's eye there (kobraline 1)"
+                                              : "on any gun as before: the gun's own irons' line, its lens along the gun's z, its marks every gun's (kobraline 0)");
+    if (g_rx01Lens.exchange(rx01Lens != 0) != (rx01Lens != 0))
+        Log("Held gun: the RX01's lens %s", rx01Lens ? "drawn on a gun whose RX01 row is measured (the G3A3's), its dot baked on its line (rx01lens 1)"
+                                                     : "refused on every gun, as before: drawn as the game draws it (rx01lens 0)");
+    if (g_suppressorOn.exchange(suppressorOn != 0) != (suppressorOn != 0))
+        Log("Held gun: a fitted suppressor %s", suppressorOn ? "moves its gun's muzzle to its front (the flash and smoke's place and region, the bullets' start, "
+                                                               "its tube in the gun's hull, its front face first: suppressor 1)"
+                                                             : "changes nothing, as before: the bare muzzle's (suppressor 0)");
+    if (g_kobraFov15.exchange(kobraFov == 15) != (kobraFov == 15))
+        Log("Held gun: the Kobra's marks %s", kobraFov == 15 ? "as baked before 2026-12-02, at FOV 15 (7.596): 20 % larger than the game's (kobrafov 15)"
+                                                             : "at the game's own FOV 18 (6.314) (kobrafov 18, the default)");
     if (g_lyingHostOn.exchange(lyingHost != 0) != (lyingHost != 0)) {
         Log("Host: a gun let go of %s", lyingHost ? "drawn by the mod where it lies while the game draws another gun (the roof's rifle while the AT4 is out, the "
                                                     "spent AT4 after)"
@@ -3283,6 +4413,147 @@ void ReadWeaponSelection() {
     if (g_stretchCheck.exchange(stretchCheck != 0) != (stretchCheck != 0))
         Log("Hands: the stretch check %s", stretchCheck ? "on without the stand-in too (weapon.txt stretchcheck 1: a line a second at most when a hand is stretched)"
                                                         : "only while the stand-in holds the gun (as without the line)");
+    vr::SetFilmScreen(filmScreen != 0, filmAt, filmAcross);  // (said in the log when it changes)
+    if (shadercache::Ahead() != (firstHold != 0)) {
+        shadercache::SetAhead(firstHold != 0);
+        gunshape::SetSoon(firstHold != 0);
+        // The warm-up started the first time the line turns it on (minutes before a gun is held: weapon.txt is read from the menus on), never without it.
+        static bool s_warmed = false;
+        if (firstHold && !s_warmed) {
+            s_warmed = true;
+            shadercache::Warm(gunshaders::kAll, sizeof(gunshaders::kAll) / sizeof(gunshaders::kAll[0]));
+        }
+        Log("Held gun: a gun's first moments %s", firstHold ? "with its shaders compiled ahead on a thread of their own and its shape read on another (weapon.txt "
+                                                              "firsthold 1; never run in the game before: docs/research/missions/uprising.md, section 7.1)"
+                                                            : "as before 2026-12-02 (no firsthold line, or firsthold 0): its shaders compiled and its shape read on "
+                                                              "the drawing thread, the first sight seen stalling it");
+    }
+    if (g_pumpByHand.exchange(pumpByHand != 0) != (pumpByHand != 0))
+        Log("Shotgun: the 870 MCS %s", pumpByHand ? "held and worked by the mod (its hold, its pump and its shells by hand, measured from the game's own; on "
+                                                    "without a line since the owner tried it, 2026-12-03: docs/research/r870.md, section 9)"
+                                                  : "the game's own, as before it (its hold, its pump and its reload: weapon.txt pumpbyhand 0)");
+    mountseat::SetGun(mountGun != 0);  // (said as it changes)
+    mountseat::SetTurnMost(mountTurn);
+    mountseat::SetSeatFix(seatFix < 0    ? mountgun::FixSeats::kNamed
+                          : seatFix != 0 ? mountgun::FixSeats::kEvery
+                                         : mountgun::FixSeats::kOff);  // (said as it changes)
+    mountseat::SetSeatArms(seatArms, seatArmsAny);  // (said as it changes)
+    if (g_seatFold.exchange(seatFold ? 1 : 0, std::memory_order_relaxed) != (seatFold ? 1 : 0))
+        Log("Seat arms: %s", seatFold ? "the soldier's own body draws in a gun's seat (the chest and sleeves, the body's depth, the legs) with their body's bones "
+                                        "folded onto each eye's own place (weapon.txt seatfold 1: a test till its moving-head check passes, "
+                                        "docs/research/mounted_gun.md 19)"
+                                      : "the soldier's own body draws in a gun's seat as the game draws them (seatfold 0, or no line)");
+    if (!sawMountTest)
+        mountseat::StartTest(0.0f, false);  // (the line taken away: a test running stopped, one asked dropped)
+    if (g_scarh.exchange(scarh != 0) != (scarh != 0))
+        Log("Held gun: the SCAR-H %s", !scarh                      ? "the game's own, as before it (its hold and its reload: weapon.txt scarh 0)"
+                                       : scarhrows::kReloadMeasured ? "held and worked by the mod (weapon.txt scarh 1, the default: its hold, its magazine by hand, "
+                                                                      "its handle and its bolt held open: docs/research/scar-h.md, section 12)"
+                                       : scarhrows::kStandInReload  ? "held and worked by the mod (weapon.txt scarh 1, the default since the owner's play of "
+                                                                      "2026-12-03: its hold, its trigger, its kick, its scope, and its magazine, its handle and its "
+                                                                      "bolt held open by hand on stand-in hands till its own reload is recorded, no reload by "
+                                                                      "itself: scarhrows.h kStandInReload, docs/research/scar-h.md, sections 12.1 and 12.2)"
+                                                                    : "held by the mod (weapon.txt scarh 1, the default since the owner's play of 2026-12-03: its "
+                                                                      "hold, its trigger, its kick, its scope: docs/research/scar-h.md, section 12); its reload the "
+                                                                      "game's own till its own reload's hands are fitted (scarhrows.h kReloadMeasured; a test's \"unfitted 1\" "
+                                                                      "works it by hand meanwhile)");
+    if (g_asVal.exchange(asval != 0) != (asval != 0)) {
+        // ("the default" said of the way asvalrows::kOnByDefault sets, whichever that is.)
+        const char* const byDefault = (asval != 0) == asvalrows::kOnByDefault ? (asval ? ", the default" : ", or no line: the default") : "";
+        if (asval)
+            Log("Held gun: the AS Val held and worked by the mod (weapon.txt asval 1%s: its hold, its magazine by hand, its handle, its hands fitted from "
+                "its own reloads: docs/research/as-val.md)",
+                byDefault);
+        else
+            Log("Held gun: the AS Val the game's own, as before it (its hold and its reload: weapon.txt asval 0%s)", byDefault);
+    }
+    if (g_f2000.exchange(f2000 != 0) != (f2000 != 0)) {
+        // ("the default" said of the way f2000rows::kOnByDefault sets, whichever that is; likewise the other street guns'.)
+        const char* const byDefault = (f2000 != 0) == f2000rows::kOnByDefault ? (f2000 ? ", the default" : ", or no line: the default") : "";
+        if (f2000)
+            Log("Held gun: the F2000 held and worked by the mod (weapon.txt f2000 1%s: its hold, its kick, its sights' line, its magazine and handle by "
+                "hand: docs/research/street-guns.md)",
+                byDefault);
+        else
+            Log("Held gun: the F2000 the game's own, as before it (its hold and its reload: weapon.txt f2000 0%s)", byDefault);
+    }
+    if (g_sg553.exchange(sg553 != 0) != (sg553 != 0)) {
+        const char* const byDefault = (sg553 != 0) == sg553rows::kOnByDefault ? (sg553 ? ", the default" : ", or no line: the default") : "";
+        if (sg553)
+            Log("Held gun: the SG 553 held and worked by the mod (weapon.txt sg553 1%s: its hold, its kick, its sights' line, its magazine rocked by "
+                "hand, its bolt release, its handle (its travel the mesh's): docs/research/street-guns.md)",
+                byDefault);
+        else
+            Log("Held gun: the SG 553 the game's own, as before it (its hold and its reload: weapon.txt sg553 0%s)", byDefault);
+    }
+    if (g_mp7.exchange(mp7 != 0) != (mp7 != 0)) {
+        const char* const byDefault = (mp7 != 0) == mp7rows::kOnByDefault ? (mp7 ? ", the default" : ", or no line: the default") : "";
+        if (!mp7)
+            Log("Held gun: the MP7 the game's own, as before it (its hold and its reload: weapon.txt mp7 0%s)", byDefault);
+        else if (mp7rows::kReloadMeasured)
+            Log("Held gun: the MP7 held and worked by the mod (weapon.txt mp7 1%s: its hold, its kick, its sights' line, its magazine by hand: "
+                "docs/research/street-guns.md)",
+                byDefault);
+        else
+            Log("Held gun: the MP7 held by the mod (weapon.txt mp7 1%s: its hold, its kick, its sights' line: docs/research/street-guns.md); its magazine "
+                "by hand waiting for its own recorded reload (mp7rows.h kReloadMeasured), its reload the game's own",
+                byDefault);
+    }
+    if (g_g36c.exchange(g36c != 0) != (g36c != 0)) {
+        const char* const byDefault = (g36c != 0) == g36crows::kOnByDefault ? (g36c ? ", the default" : ", or no line: the default") : "";
+        if (g36c)
+            Log("Held gun: the G36C held and worked by the mod (weapon.txt g36c 1%s: its hold, its kick, its sights' line and zoomed eye, its magazine "
+                "rocked by hand, its folding handle swung out and drawn back: docs/research/street-guns.md)",
+                byDefault);
+        else
+            Log("Held gun: the G36C the game's own, as before it (its hold and its reload: weapon.txt g36c 0%s)", byDefault);
+    }
+    if (g_campaignGuns.exchange(campaignGuns != 0) != (campaignGuns != 0))
+        Log("Held gun: in together mode the campaign's opt-in guns (the 870, the SCAR-H, the P90 and the rest) %s (campaignguns)",
+            campaignGuns ? "held as the mod's, each by its own word" : "left to the learner and the game, as no server check has been run on them");
+    if (g_p90.exchange(p90 != 0) != (p90 != 0)) {
+        const char* const byDefault = (p90 != 0) == p90rows::kOnByDefault ? (p90 ? ", the default" : ", or no line: the default") : "";
+        if (p90)
+            Log("Held gun: the P90 held and worked by the mod (weapon.txt p90 1%s: its hold, its kick, its sights' line and zoomed eye, its magazine "
+                "off the top and on along its own reload's way, its cocking knobs: docs/research/street-guns.md)",
+                byDefault);
+        else
+            Log("Held gun: the P90 the game's own, as before it (its hold and its reload: weapon.txt p90 0%s)", byDefault);
+    }
+    if (g_unfitted.exchange(unfitted != 0) != (unfitted != 0))
+        Log("Held gun: a gun whose reload's hands aren't fitted from its own animation yet (%s) %s",
+            scarhrows::kStandInReload ? "the 870 MCS's shells; the SCAR-H's magazine is by hand for every player already, on its stand-ins: scarhrows.h "
+                                        "kStandInReload"
+                                      : "the SCAR-H's magazine, the 870 MCS's shells",
+            unfitted ?"has its reload by hand all the same, on stand-in hands (weapon.txt unfitted 1: a measuring session's scripted test only, never a "
+                       "player's)"
+                     : "has the game's own reload (unfitted 0, or no line)");
+    if (g_javelinByHand.exchange(javelinByHand != 0) != (javelinByHand != 0))
+        Log("Javelin: %s", javelinByHand ? "held in the hands (no javelinbyhand line, on by default since 0.1.24, or javelinbyhand 1: the game's own arms on "
+                                           "it, its rest learned in play; docs/research/javelin.md)"
+                                         : "the game's own, as before it (weapon.txt javelinbyhand 0)");
+    if (g_javelinLock.exchange(javelinLock) != javelinLock)
+        Log("Javelin: its lock %s", javelinLock > 0    ? "by the aim with no zoom whenever it's in the hands (weapon.txt javelinlock 1)"
+                                    : javelinLock == 0 ? "the game's own: zoomed only (weapon.txt javelinlock 0)"
+                                                       : "by the aim with no zoom only while the mod holds it (no javelinlock line: as javelinbyhand)");
+    if (g_javelinLockWatch.exchange(javelinLockWatch != 0) != (javelinLockWatch != 0))
+        Log("Javelin: its lock watch %s", javelinLockWatch ? "on (weapon.txt javelinlockwatch 1: the objects holding its lock's data found once a stretch "
+                                                             "in the hands, their changes logged; log lines only)"
+                                                           : "off (javelinlockwatch 0, or no line)");
+    if (g_cluScope.exchange(cluScope) != cluScope)
+        Log("Javelin: its CLU %s", cluScope == 0 ? "without its own picture, its aim the tube's line as before (weapon.txt cluscope 0)"
+                                   : cluScope > 0 ? "with its own picture while it's held with javelinbyhand, its aim the CLU's line (weapon.txt cluscope 1)"
+                                                  : "with its own picture while it's held with javelinbyhand, its aim the CLU's line (no cluscope line)");
+    if (g_m320Alone.exchange(m320Alone != 0) != (m320Alone != 0))
+        Log("M320: the standalone one %s", m320Alone ? "held in the hands (weapon.txt m320alone 1: its rest learned in play, its count and reload the game's; "
+                                                       "never run in the game before: docs/research/javelin.md, the M320's section)"
+                                                     : "the game's own, as before it (m320alone 0, or no line)");
+    if (g_m98b.exchange(m98b != 0) != (m98b != 0))
+        Log("Held gun: the M98B %s", m98b ? "held by the mod (weapon.txt m98b 1: its hold, its trigger, its kick, its ballistic scope's line; never run in the "
+                                            "game before: docs/research/m98b.md, the runbook); its bolt and its reload the game's own (the bolt by hand isn't "
+                                            "wired into play till its lift and travel are measured: m98brows.h kBoltMeasured), its scope's lens drawn as the "
+                                            "game draws it till its zoomed eye is measured"
+                                          : "the game's own, as before it (its hold, its bolt and its reload: m98b 0, or no line)");
     if (g_handleRuns.exchange(handleRuns) != handleRuns)
         Log("Held gun: a handle with no bone of its own (the Mk11's) %s", handleRuns >= 2 ? "drawn with the hand, its shaft out of the receiver behind it (handleruns 2)"
                                                                           : handleRuns == 1 ? "drawn with the hand, without its shaft (handleruns 1)"
@@ -4242,6 +5513,263 @@ void LogBodyLock() {
     }
 }
 
+// ---- The gunner's own arms in a vehicle's seat, each eye's (weapon.txt "seatarms"; seatbody.h, docs/research/mounted_gun.md 14 and 16) ----
+// In a seat whose vehicle the player controls, told by its vehicle's measured name (mountseat::ArmsMode: the Humvee's gunner; with "seatarms N any" any
+// such seat, the truck's, the jet's; never a ride where he keeps his own soldier), in an ordinary picture (a scripted one is the body lock's), each
+// per-view upload read as it comes, before anything else reads it: the gunner's own first-person views, which the game makes from its weapon camera at one
+// place for both eyes (no depth of their own), told by their place (seatbody::BodyPlace) and moved to the eye of the view their pass draws ("seatarms 1"),
+// or worked out and said with nothing moved ("seatarms 2"); the same camera's view-projection in the world (80 bytes) told likewise and only counted,
+// never moved (what the game draws with it isn't known: docs/research/mounted_gun.md 17). Under g_bodyMutex: the frame's eye pictures are the body lock's
+// (BodyLatch, skin::NoteEyePicture).
+struct SeatArmsStats {
+    uint32_t verdicts[seatbody::kVerdicts] = {};
+    uint32_t sources[seatbody::kSources] = {};   // the body's views by the place they were made from
+    uint32_t movedTo[2] = {};                    // moved (or, seatarms 2, to be moved) to the first view's eye, the second's
+    uint32_t byPlace = 0;                        // the body's views told by the place proof (not the exact one: their rows the weapon camera's own)
+    double placeMost = 0.0;                      // ... their place's miss (m)
+    uint32_t rowsSet = 0;                        // the body's views given their frame's build's turned rows (the picture's own: theirs not its to 0.01 degrees)
+    double angleSum = 0.0, angleMost = 0.0;      // ... their own rows off the picture's (radians)
+    uint32_t passView[2][2] = {};                // the main views seen: [pass][the view whose eye they were at]
+    uint32_t worldVp[seatbody::kVerdicts] = {};  // the 80-byte view-projections, likewise (only counted: the weapon camera's said, kWouldMove, never moved)
+    uint32_t worldVpTo[2] = {};                  // ... the weapon camera's in the first view's pass, the second's
+    uint32_t worldVpOtherFov = 0;                // ... at a place of the body's, looking its way, at another field of view (seatbody::FovFits)
+    uint32_t worldVpInArms = 0;                  // ... in the arms' space (none seen)
+    double vpAcross = 0.0, vpUp = 0.0;           // ... the last of the weapon camera's or at another field of view: its scales across and up (1/tan)
+    uint32_t noPicture = 0;                      // the body's with no pass told because the eye pictures weren't counted the frame before
+    uint32_t frames = 0;                         // frames ended in the seat, and each pass's word from each (seatbody::Passes: [pass][none, the
+    uint32_t words[2][3] = {};                   // first view, the second view]): steady, the first pass the first view's, the second the second's
+    double moveMost = 0.0;                       // the longest move (m)
+    double nearest = 1e30;                       // among those at no place: the nearest place of a fresh build, off whole metres (m)
+    double origin[3] = {};                       // the arms' space's origin as last found (whole metres)
+    bool haveOrigin = false;
+    // The soldier's own body draws in the seat (kArmDraws' chest and sleeves 8529/0, the body's depth 21189/28806, the legs 4506/8529: the player's own
+    // palette, the first-person stencil), whatever "seatfold" says: seen; drawn with their body's bones folded onto their eye; with seatfold on left
+    // unfolded, no placed gunner view of their pass before them this frame (seatbody.h FoldEyes, FoldBody, docs/research/mounted_gun.md 19).
+    uint32_t bodyDraws = 0, bodyFolded = 0, bodyNoEye = 0;
+};
+SeatArmsStats g_seatStats;
+// weapon.txt "seatfold 1" (OFF by default till its moving-head check passes: docs/research/mounted_gun.md 19): with the gunner's arms placed for each eye
+// (seatarms 1), the soldier's own body draws drawn with their body's bones ('c') folded onto the eye of the view they're drawn from (SeatFoldDraw). That
+// eye, for each pass: its last gunner view this frame, only while SeatBody placed it (moved to its pass's eye, or there already), in the arms' space where
+// the palette is; a gunner view of the pass left as the game made it takes it away (seatbody.h FoldEyes: the review of lane-next-1202, its first and fifth
+// findings). Under g_bodyMutex.
+seatbody::FoldEyes g_seatFoldEyes;
+seatbody::Passes g_seatPasses;
+ULONGLONG g_seatArmsAt = 0;   // the last upload looked at: a gap of 2 s is another seat, whose first body view is said again
+bool g_seatArmsSaid = false;
+bool g_seatVpSaid = false;    // this seat's first view-projection of the weapon camera's (or at a place of it, another field of view) dumped
+
+// The gunner's arms' mode (mountseat::ArmsMode); with none, 1 through Operation Swordbreaker's van knock-back (vanknock::InScene: weapon.txt "vanknock 1"
+// alone, the throw's 4.5 s): there the game draws the soldier's own first-person arms and legs, thrown, from ONE camera for both eyes as it does in a
+// gunner's seat, and its views are placed for each eye the same way, told by where they are (a scripted camera's are the body lock's: SeatBody leaves
+// those). The soldier's own body's fold (SeatFoldDraw, "seatfold") stays a seat's alone.
+int SeatArmsMode() {
+    const int mode = mountseat::ArmsMode();
+    return mode ? mode : vanknock::InScene() ? 1 : 0;
+}
+
+bool SeatArmsWanted() {
+    return SeatArmsMode() != 0 && views::Active();
+}
+
+// A small upload of size bytes (352: per-view constants; 80: a view-projection in the world), before the FOV fix and before anything else reads it.
+void SeatBody(uint8_t* data, UINT size) {
+    const int mode = SeatArmsMode();
+    if (!mode || !views::Active() || camera::BodyTurnWanted())
+        return;
+    seatbody::Build builds[kMainCameras];
+    int count = 0;
+    {
+        std::lock_guard fp(g_fpMutex);
+        const ULONGLONG now = GetTickCount64();
+        for (int k = 1; k <= kMainCameras; ++k) {  // the newest first
+            const MainCamera& c = g_mainCameras[(g_mainCameraNext - k + kMainCameras) % kMainCameras];
+            if (c.seat.have && now - c.at <= kMainCameraFresh)
+                builds[count++] = c.seat;
+        }
+    }
+    if (!count) {
+        // No fresh build: nothing is placed, so no body draw after this view is folded ("seatfold 1": both passes' eyes taken away, seatbody.h FoldEyes).
+        if (mode == 1 && size == viewturn::kPerViewBytes) {
+            std::lock_guard lock(g_bodyMutex);
+            g_seatFoldEyes = seatbody::FoldEyes{};
+        }
+        return;
+    }
+    auto* f = reinterpret_cast<float*>(data);
+    const bool perView = size == viewturn::kPerViewBytes;
+    float made[viewturn::kPerViewBytes / 4] = {};
+    if (perView)
+        std::memcpy(made, f, sizeof(made));
+    std::lock_guard lock(g_bodyMutex);
+    BodyLatch& l = g_bodyLatch;
+    BeginBodyFrame(l);
+    SeatArmsStats& s = g_seatStats;
+    const ULONGLONG now = GetTickCount64();
+    if (now - g_seatArmsAt > 2000) {  // (another seat, or this one after 2 s away: its first body view said again, its passes learned again)
+        g_seatArmsSaid = false;
+        g_seatVpSaid = false;
+        g_seatPasses = seatbody::Passes{};
+    }
+    g_seatArmsAt = now;
+    // Each pass's word from the frame just ended (its main views' whole count), counted for the per-second line.
+    if (seatbody::BeginFrame(g_seatPasses, g_frameSerial.load(std::memory_order_relaxed))) {
+        ++s.frames;
+        for (int i = 0; i < 2; ++i)
+            ++s.words[i][g_seatPasses.lastWord[i] + 1];
+    }
+    // The pass: the eyes' pictures gone onto the window so far this frame (each ends its eye's pass), told only while the last frame counted both.
+    const int pass = seatbody::PassOfPictures(l.pictures, l.lastPictures);
+    using seatbody::Verdict;
+    const auto isBody = [](Verdict v) { return v == Verdict::kNoPass || v == Verdict::kAtItsEye || v == Verdict::kWouldMove || v == Verdict::kMoved; };
+    if (!perView) {
+        // The weapon camera's view-projection in the world (6 a frame in the seat, from the game's camera place or the eyes' middle): told as the body's
+        // views are (at a place of a build's, looking its way, at the game's field of view or the picture's by its up row: the FOV fix's two; another
+        // camera's at the gunner's place, a reflection's face, isn't) and only COUNTED, never moved, in every mode: nothing names what the game draws with
+        // it (the review of lane-seat4-1202, its first and fifth findings: at the game's 55 degrees up a part drawn with it would show 2.3 times too big in
+        // the 105.9-degree picture). The first of them in each seat dumped once, so its projection is known (docs/research/mounted_gun.md 17).
+        const float scales[2] = {g_gameScale.load(std::memory_order_relaxed), g_wideScale.load(std::memory_order_relaxed)};
+        const seatbody::Placed w = seatbody::PlaceViewProjection(f, builds, count, pass, g_seatPasses, false, scales, 2);
+        ++s.worldVp[static_cast<int>(w.verdict)];
+        const bool weapon = isBody(w.verdict);
+        if (weapon && w.view >= 0)
+            ++s.worldVpTo[w.view];
+        s.worldVpOtherFov += w.otherFov;
+        s.worldVpInArms += w.inArms;
+        if (weapon || w.otherFov) {
+            s.vpAcross = w.scaleAcross, s.vpUp = w.scaleUp;
+            if (!g_seatVpSaid) {
+                g_seatVpSaid = true;
+                const auto degrees = [](double scale) { return scale > 1e-6 ? 2.0 * std::atan(1.0 / scale) * 57.29578 : 0.0; };
+                Log("Seat arms (seatarms %d): the weapon camera's view-projection in the world (80 bytes, this seat's first: only counted, never moved): its "
+                    "eye (%.3f %.3f %.3f), made from %s, %.1f mm off it; its field of view %.1f degrees across (scale %.5f) and %.1f up (%.5f), the game's "
+                    "%.1f and the picture's %.1f: %s; as the game uploaded it:",
+                    mode, w.eye[0], w.eye[1], w.eye[2], seatbody::SourceName(w.source), w.placeOff * 1000.0, degrees(w.scaleAcross), w.scaleAcross,
+                    degrees(w.scaleUp), w.scaleUp, degrees(scales[0]), degrees(scales[1]),
+                    w.otherFov ? "neither (another camera's, or the FOV fix off)" : "told as the weapon camera's");
+                for (int r = 0; r < 5; ++r)
+                    Log("Seat arms:   +%2d: %14.6f %14.6f %14.6f %14.6f", r * 16, f[4 * r], f[4 * r + 1], f[4 * r + 2], f[4 * r + 3]);
+            }
+        }
+        return;
+    }
+    const seatbody::Placed p = seatbody::PlacePerView(f, builds, count, pass, g_seatPasses, mode == 1);
+    ++s.verdicts[static_cast<int>(p.verdict)];
+    // The eye the gunner's own draws after this view are drawn from (each pass's draws follow its own views): where SeatFoldDraw folds the body of this
+    // pass, kept only while its last gunner view was placed (a view of it left as the game made it takes it away: seatbody.h FoldEyes).
+    if (mode == 1)
+        seatbody::NoteFoldView(g_seatFoldEyes, p, pass, g_frameSerial.load(std::memory_order_relaxed));
+    if (p.verdict == Verdict::kMainView && pass >= 0)
+        ++s.passView[pass][p.source == seatbody::Source::kView0 ? 0 : 1];
+    const bool body = isBody(p.verdict);
+    if (body) {
+        ++s.sources[static_cast<int>(p.source)];
+        std::memcpy(s.origin, p.origin, sizeof(s.origin));
+        s.haveOrigin = true;
+        if (p.byPlace) {
+            ++s.byPlace;
+            s.placeMost = std::max(s.placeMost, p.placeOff);
+        }
+        if (p.rowsSet) {
+            ++s.rowsSet;
+            s.angleSum += p.rowsAngle;
+            s.angleMost = std::max(s.angleMost, p.rowsAngle);
+        }
+    }
+    if (p.verdict == Verdict::kNoPass && pass < 0)
+        ++s.noPicture;
+    const double moved = std::sqrt(p.moved[0] * p.moved[0] + p.moved[1] * p.moved[1] + p.moved[2] * p.moved[2]);
+    if ((p.verdict == Verdict::kMoved || p.verdict == Verdict::kWouldMove) && p.view >= 0) {
+        ++s.movedTo[p.view];
+        s.moveMost = std::max(s.moveMost, moved);
+    }
+    if (p.verdict == Verdict::kNoPlace)
+        s.nearest = std::min(s.nearest, p.nearest.off);
+    // This seat's first body view said (what it was made from, where it went), and with weapon.txt "dumpview" (which waits for a first-person view at the
+    // game's own field of view: none comes in the seat) the next view in the arms' space whole, as the game made it.
+    const bool arms = body || p.verdict == Verdict::kNoPlace || p.verdict == Verdict::kOtherRows;
+    const bool dump = arms && g_dumpView.exchange(false);
+    if ((body && !g_seatArmsSaid) || dump) {
+        if (body)
+            g_seatArmsSaid = true;
+        if (body)
+            Log("Seat arms (seatarms %d): the gunner's first-person view (352 bytes, the arms' space) made from %s, told by %s, its rows %.2f degrees off its "
+                "frame's view build's turned rows (%s): its eye (%.3f %.3f %.3f) in the arms' space, %.1f mm off that place, the arms' space's origin (%.0f %.0f "
+                "%.0f), whole metres; the pass %d draws the %s view: %s %.1f mm (%+.1f %+.1f %+.1f mm, the world's axes)",
+                mode, seatbody::SourceName(p.source), p.byPlace ? "its place" : "its rows and its place exactly", p.rowsAngle * 57.29578,
+                p.rowsSet ? "the build's put on it" : "its own kept", p.eye[0], p.eye[1], p.eye[2], p.placeOff * 1000.0, p.origin[0], p.origin[1], p.origin[2],
+                pass, p.view == 0 ? "first" : p.view == 1 ? "second" : "(not known)", seatbody::VerdictName(p.verdict), moved * 1000.0, p.moved[0] * 1000.0,
+                p.moved[1] * 1000.0, p.moved[2] * 1000.0);
+        else if (p.verdict == Verdict::kNoPlace)
+            // (the nearest place all the same, and the whole metres it gives: R6's arms' space origin where no place is near)
+            Log("Seat arms (seatarms %d): a first-person view in the arms' space at no place of a view build (none within %.0f mm): its eye (%.3f %.3f %.3f); "
+                "the nearest place %s, %.1f mm off less whole metres (%.0f %.0f %.0f) (the arms' space's origin it gives): left as the game made it",
+                mode, seatbody::kNear * 1000.0, p.eye[0], p.eye[1], p.eye[2], seatbody::SourceName(p.nearest.source), p.nearest.off * 1000.0,
+                p.nearest.origin[0], p.nearest.origin[1], p.nearest.origin[2]);
+        else
+            Log("Seat arms (seatarms %d): a first-person view in the arms' space at a place of the body's but looking more than 60 degrees from the view build's "
+                "turned forward and the game camera's own (another camera's: a light's, a reflection's): its eye (%.3f %.3f %.3f): left as the game made it",
+                mode, p.eye[0], p.eye[1], p.eye[2]);
+        if (dump) {
+            Log("Seat arms: the view as the game uploaded it (weapon.txt dumpview; the view +48, the projection +112, the view-projection +176, the eye +320):");
+            for (int r = 0; r < 22; ++r)
+                Log("Seat arms:   +%3d: %12.5f %12.5f %12.5f %12.5f", r * 16, made[4 * r], made[4 * r + 1], made[4 * r + 2], made[4 * r + 3]);
+        }
+    }
+}
+
+// Once a second (Probe), while seatarms is on in a seat (or through the van's knock-back: SeatArmsMode): what became of the gunner's views.
+void LogSeatArms() {
+    const int mode = SeatArmsMode();
+    SeatArmsStats s;
+    ULONGLONG lastAt = 0;  // (read under the lock: a 64-bit number isn't read whole at once in a 32-bit build)
+    {
+        std::lock_guard lock(g_bodyMutex);
+        s = g_seatStats;
+        g_seatStats = SeatArmsStats{};
+        lastAt = g_seatArmsAt;
+    }
+    if (!mode || GetTickCount64() - lastAt > 1500)
+        return;
+    using seatbody::Verdict;
+    const auto v = [&s](Verdict w) { return s.verdicts[static_cast<int>(w)]; };
+    const auto src = [&s](seatbody::Source w) { return s.sources[static_cast<int>(w)]; };
+    const uint32_t body = v(Verdict::kNoPass) + v(Verdict::kAtItsEye) + v(Verdict::kWouldMove) + v(Verdict::kMoved);
+    char origin[64] = "not found";
+    if (s.haveOrigin)
+        std::snprintf(origin, sizeof(origin), "(%.0f %.0f %.0f)", s.origin[0], s.origin[1], s.origin[2]);
+    char nearest[48] = "";
+    if (v(Verdict::kNoPlace))
+        std::snprintf(nearest, sizeof(nearest), " (the nearest %.1f mm off)", s.nearest * 1000.0);
+    const auto w = [&s](Verdict x) { return s.worldVp[static_cast<int>(x)]; };
+    const uint32_t weaponVp = w(Verdict::kNoPass) + w(Verdict::kAtItsEye) + w(Verdict::kWouldMove) + w(Verdict::kMoved);
+    const auto degrees = [](double scale) { return scale > 1e-6 ? 2.0 * std::atan(1.0 / scale) * 57.29578 : 0.0; };
+    // (the counts the next session reads: "this second N of the gunner's first-person views: N moved", "0 with their pass not known", "0 at no place of a view
+    // build", "0 at a place of the body's but looking elsewhere"; the world's view-projections "V of the weapon camera's", never moved:
+    // docs/research/mounted_gun.md 16.5, 17)
+    Log("Seat arms (seatarms %d%s): this second %u of the gunner's first-person views: %u %s (%u to the first view's eye, %u to the second's; the longest "
+        "%.1f mm), %u at their eye already; %u of them told by their place alone (their place %.1f mm off at the worst), %u given the picture's own "
+        "rows (theirs, the weapon camera's, %.2f degrees off on average, %.2f at the worst); made from the eyes' middle %u, the game's camera %u, the first "
+        "view's eye %u, the second's %u; the arms' space's origin %s; left as the game made them: %u with their pass not known (%u of them with the eyes' "
+        "pictures not counted the frame before), %u at no place of a view build%s, %u at a place of the body's but looking elsewhere; the passes' main views: the first "
+        "pass at the first view's eye %u, at the second's %u, the second pass %u and %u; %u frames, each pass's word from its main views: the first pass the "
+        "first view %u, the second %u, none %u; the second pass the first %u, the second %u, none %u; %u views in the world from the eyes' middle; "
+        "view-projections (80 bytes, only counted, never moved): %u of the weapon camera's in the world (%u in the first view's pass, %u in the second's, "
+        "%u with their pass not known; %.1f degrees across and %.1f up, the last), %u at a place of the body's at another field of view, %u at a place but "
+        "looking elsewhere, %u at an eye (main views), %u in the arms' space, %u not the seat's (far off, or not a view-projection); the soldier's own "
+        "body draws (the chest and sleeves 8529/0, the body's depth 21189/28806, the legs 4506/8529): %u seen, %u with their body's bones folded onto "
+        "their eye, %u left unfolded with seatfold on: no placed gunner view of their pass before them this frame (seatfold %d)",
+        mode, mode == 1 ? ": placed for each eye" : ": said, nothing moved", body, mode == 1 ? v(Verdict::kMoved) : v(Verdict::kWouldMove),
+        mode == 1 ? "moved to their pass's eye" : "to be moved to their pass's eye", s.movedTo[0], s.movedTo[1], s.moveMost * 1000.0, v(Verdict::kAtItsEye),
+        s.byPlace, s.placeMost * 1000.0, s.rowsSet, s.rowsSet ? s.angleSum / s.rowsSet * 57.29578 : 0.0, s.angleMost * 57.29578, src(seatbody::Source::kMiddle),
+        src(seatbody::Source::kGame), src(seatbody::Source::kView0), src(seatbody::Source::kView1), origin, v(Verdict::kNoPass), s.noPicture,
+        v(Verdict::kNoPlace), nearest, v(Verdict::kOtherRows), s.passView[0][0], s.passView[0][1], s.passView[1][0], s.passView[1][1], s.frames,
+        s.words[0][1], s.words[0][2], s.words[0][0], s.words[1][1], s.words[1][2], s.words[1][0], v(Verdict::kWorldLeft), weaponVp, s.worldVpTo[0],
+        s.worldVpTo[1], w(Verdict::kNoPass), degrees(s.vpAcross), degrees(s.vpUp), s.worldVpOtherFov, w(Verdict::kOtherRows), w(Verdict::kMainView),
+        s.worldVpInArms, w(Verdict::kNotView) - s.worldVpOtherFov - s.worldVpInArms, s.bodyDraws, s.bodyFolded, s.bodyNoEye,
+        g_seatFold.load(std::memory_order_relaxed));
+}
+
 void HandleUpload(const PendingMap& p) {
     auto data = static_cast<uint8_t*>(p.data);
     bool research = g_research.load(std::memory_order_relaxed);
@@ -4270,6 +5798,9 @@ void HandleUpload(const PendingMap& p) {
             // In a scripted picture the body's own views turned with the head, before anything else reads them.
             if (p.size == viewturn::kPerViewBytes || p.size == viewturn::kWorldViewBytes)
                 LockBody(data, p.size);
+            // In a vehicle's seat the player controls, with weapon.txt "seatarms": the gunner's own arms' views at each eye's own place (SeatBody).
+            if ((p.size == viewturn::kPerViewBytes || p.size == viewturn::kWorldViewBytes) && SeatArmsWanted())
+                SeatBody(data, p.size);
             // At any field of view: a scripted picture's body comes at the picture's already, the FOV fix finding nothing in it.
             if (p.size == viewturn::kPerViewBytes || p.size == viewturn::kWorldViewBytes) {
                 float* view = reinterpret_cast<float*>(data) + (p.size == viewturn::kPerViewBytes ? 44 : 0);
@@ -4490,9 +6021,20 @@ void PaletteSlots(ID3D11DeviceContext* ctx, ID3D11Resource* resource, unsigned& 
 
 // everySlot (weapon.txt "partcopy 1", a test on a magazine's own draw): the mod's palette also in every other slot of the vertex and pixel shaders holding the
 // game's, all put back after.
+// A Marines' row drawn for one of Dima's draws (DrawDimaArms): the palette it would be drawn with is taken here instead (kGloveUploadSize bytes), nothing
+// drawn. Null: drawn, as ever. t_noLearn: that row's palette has a bone of the frame before (dimaarms::RowPalette's fresh false): placed as ever, but
+// nothing learned from it (the game's hold judged, its offsets on the gun or the rig): never a bone of the frame before against this frame's gun. False
+// for every draw of the Marines'.
+thread_local uint8_t* t_capture = nullptr;
+thread_local bool t_noLearn = false;
+thread_local bool t_dimaRow = false;  // a Marines' row being drawn for one of Dima's draws (its gloves' row kept for later again in a view: not a miss)
 bool DrawWithPalette(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, INT base,
                      ID3D11Resource* original, const uint8_t* bytes, UINT size, bool patchGloves = false,
                      int extra = 0, bool everySlot = false) {
+    if (t_capture) {
+        std::memcpy(t_capture, bytes, size < kGloveUploadSize ? size : kGloveUploadSize);
+        return true;
+    }
     int slot = BoundSlot(ctx, original);
     ID3D11Buffer* own = slot < 0 ? nullptr : OwnBuffer(ctx, size);
     D3D11_MAPPED_SUBRESOURCE mapped;
@@ -5827,7 +7369,8 @@ bool StartLooseMagazine(bool fromHand, const float* velocityView, float spin, bo
         Compose(gunInverse, first, onGun);
         float axisOut[3] = {-onGun[1], -onGun[5], -onGun[9]};
         Normalize(axisOut);
-        // How far it slides from its seat to clear of the well's mouth, as measured on each gun (the M416's: pouch.cpp); any other 10 cm.
+        // How far it slides from its seat to clear of the well's mouth, as measured on each gun (the M416's: pouch.cpp; the F2000's its way's free
+        // length, its top then clear of the stock's well: f2000rows.h); any other 10 cm.
         const char* shape = held ? skin::HeldShape() : "m416";
         const float well = !shape                              ? 0.10f
                            : std::strcmp(shape, "m416") == 0   ? 0.087f
@@ -5835,6 +7378,9 @@ bool StartLooseMagazine(bool fromHand, const float* velocityView, float spin, bo
                            : std::strcmp(shape, "m4a1") == 0   ? 0.077f
                            : std::strcmp(shape, "mk11") == 0   ? 0.032f
                            : std::strcmp(shape, "kh2002") == 0 ? 0.05f
+                           : std::strcmp(shape, "scarh") == 0  ? -scarhrows::kMouth
+                           : std::strcmp(shape, "f2000") == 0  ? -f2000rows::kMag.mouth
+                           : std::strcmp(shape, "mp7") == 0    ? -mp7rows::kMag.mouth
                                                                : 0.10f;
         id = loose::Eject(*spec, kind, onGun, axisOut, well, 0.0f, 0, *frame);
     }
@@ -6021,8 +7567,8 @@ void KeepForLater(const ArmDraw& draw, const float* bones, uint32_t view) {
     auto it = std::find_if(g_pendingArms.begin(), g_pendingArms.end(), [&](const PendingArms& p) { return p.draw == &draw; });
     if (it == g_pendingArms.end())
         it = g_pendingArms.insert(g_pendingArms.end(), PendingArms{&draw});
-    else if (it->waiting && draw.rightRoot >= 0)
-        ++g_notJudged;  // the gloves kept before never met the gun's body
+    else if (it->waiting && draw.rightRoot >= 0 && !(t_dimaRow && it->view == view))
+        ++g_notJudged;  // the gloves kept before never met the gun's body (kept again in the same view by Dima's next draw making the gloves' row: not missed)
     size_t used = 0;
     while (used < kPaletteBones && draw.roles[used])
         ++used;
@@ -6227,9 +7773,14 @@ void StepHoldSpread(bool oneHand, ULONGLONG now, ULONGLONG settle) {
 bool IsBulletSpeed(float v) {
     v = bulletspeed::Game(v);
     // (440 the AKS-74u's, 320 the UMP-45's; 300 the M1014's buckshot, 450 its flechettes, the Saiga 12K's both too; 550 the Mk11's, no other gun's; 620
-    // the M249's, no other gun's; 560 the PKP's, as the M60's and the M82A3's, neither of them on a level it's taken on)
+    // the M249's, no other gun's; 560 the PKP's, as the M60's and the M82A3's, neither of them on a level it's taken on; 333 the AS Val's, no other gun's)
+    // (The Comrades street guns, lane-streetguns-1209: the F2000's 600 and the G36C's 500 are above; 430 the SG 553's, 390 the MP7's. The P90's 420 is the
+    // SCAR-H's speed too, which this list has never had, so the SCAR-H's start is dropped at its first write, as on main: 420 is taken only while the
+    // P90's row is the gun in hand, at the two writes (shotplace.h's TakeOf), never here.)
+    if (v == 430.0f || v == 390.0f)
+        return true;
     return v == 600.0f || v == 580.0f || v == 650.0f || v == 500.0f || v == 610.0f || v == 440.0f || v == 320.0f || v == 300.0f || v == 450.0f || v == 550.0f ||
-           v == 620.0f || v == 560.0f;
+           v == 620.0f || v == 560.0f || v == asvalrows::kSpeed;
 }
 
 // A weapon of the soldier's own, by its slot (swayown.h): the GunSwayData its WeaponFiringData names and its FiringFunctionData's speed, read now. The
@@ -6351,6 +7902,64 @@ DWORD WINAPI ClearRifleSpread(LPVOID which) {
          {0.5f, 3, 0.12f, 15, 1.5f, 3, 0.12f, 15},
          {4, 7, 0.12f, 15, 5, 7, 0.12f, 15},
          {3, 7, 0.12f, 15, 4, 7, 0.12f, 15}, 560},  // the PKP (its 7.62x54R at 560 m/s)
+        // (Venice-EBX, Weapons/Remington870/870_GunSway: the M1014's numbers but its recoil's climb a shot (1.0), its decrease (10) and its zoomed least
+        // angle (0.1); its crouched and prone rows the same numbers, as the M1014's. Its pellets' own cone stays the game's.)
+        {{1.5f, 7, 0.6f, 15, 2, 7, 0.6f, 15, 7, 7, 0.6f, 15, 4, 7, 0.6f, 15, 4, 7, 0.6f, 15, 4, 7, 0.6f, 15, 10, 1.0f, -0.3f, -0.1f, 10, 10},
+         {0.1f, 2, 0.6f, 15, 0.8f, 7, 0.6f, 15},
+         {1, 7, 0.6f, 15, 1.5f, 7, 0.6f, 15},
+         {1, 7, 0.6f, 15, 1.5f, 7, 0.6f, 15}, 300, 450},  // the 870 MCS (r870rows::kSpreadRow; its buckshot and slugs 300 m/s, its flechettes 450)
+        // (The game's own files, Weapons/SCAR-H/SCAR-H's GunSwayData #4: standing base, moving, jumping, sprinting, the two vaults and its recoil; its
+        // zoomed, crouched and prone base and moving rows; tools/recoil/stances.tsv has them from the install, and no other gun's are its numbers. 0.12 a
+        // shot each, as the G3A3's; its 7.62 carbine round at 420 m/s, the P90's and the A-91's speed too, their numbers not these.)
+        {{2.5f, 7, 0.12f, 15, 3, 7, 0.12f, 15, 7, 7, 0.12f, 15, 4, 7, 0.12f, 15, 2.5f, 7, 0.12f, 15, 2.5f, 7, 0.12f, 15, 10, 0.5f, -0.2f, 0.2f, 10, 13},
+         {0.3f, 3, 0.12f, 15, 1.2f, 3, 0.12f, 15},
+         {2, 7, 0.12f, 15, 2.5f, 7, 0.12f, 15},
+         {1.5f, 7, 0.12f, 15, 2, 7, 0.12f, 15}, scarhrows::kSpeed},  // the SCAR-H (scarhrows::kSpreadRow)
+        // (The game's own files, Weapons/Model98B/Model_98B's GunSwayData #3: standing base 5 to 7, moving 6, jumping and sprinting 7, both vaults 5,
+        // 1.2 a shot each, and its recoil 10, 2 a shot, none sideways, 10, 15; zoomed 0 to 2 with none a shot, moving 1.5; crouched 4 and 5, prone 3 and
+        // 4. tools/recoil/stances.tsv has them from the install: its unzoomed rows no other gun's (its zoomed ones the SV-98's, whose unzoomed differ);
+        // its .338 Lapua Magnum at 650 m/s, the KH2002's and the M16A4's speed too (both on Guillotine): its shot data is found by speed with theirs, as
+        // the 600 m/s guns' is with each other's, and the bullets' start written into all of them; its own sway numbers tell its scatter rows apart.)
+        {{5, 7, 1.2f, 15, 6, 7, 1.2f, 15, 7, 7, 1.2f, 15, 7, 7, 1.2f, 15, 5, 7, 1.2f, 15, 5, 7, 1.2f, 15, 10, 2, 0, 0, 10, 15},
+         {0, 2, 0, 15, 1.5f, 7, 1.2f, 15},
+         {4, 7, 1.2f, 15, 5, 7, 1.2f, 15},
+         {3, 7, 1.2f, 15, 4, 7, 1.2f, 15}, m98brows::kSpeed},  // the M98B (m98brows::kSpreadRow)
+        // (The game's own files, Weapons/ASVal/ASVal's GunSwayData #5, the player's (WeaponFiringData #53; the AI's #54 with #6 another): standing base
+        // 2.5 to 7, moving 3, jumping 7, sprinting 4, both vaults 2.5, 0.1 a shot each, and its recoil 10, 0.4 a shot, -0.3 to 0.2 sideways, 10, 18;
+        // zoomed 0 to 3 and moving 1.5 to 3; crouched 2 and 2.5, prone 1.5 and 2. tools/recoil/stances.tsv has them from the install, no other gun's;
+        // its 9x39 at 333 m/s, no other gun's speed.)
+        {{2.5f, 7, 0.1f, 15, 3, 7, 0.1f, 15, 7, 7, 0.1f, 15, 4, 7, 0.1f, 15, 2.5f, 7, 0.1f, 15, 2.5f, 7, 0.1f, 15, 10, 0.4f, -0.3f, 0.2f, 10, 18},
+         {0, 3, 0.1f, 15, 1.5f, 3, 0.1f, 15},
+         {2, 7, 0.1f, 15, 2.5f, 7, 0.1f, 15},
+         {1.5f, 7, 0.1f, 15, 2, 7, 0.1f, 15}, asvalrows::kSpeed},  // the AS Val (asvalrows::kSpreadRow)
+        // The Comrades street guns (lane-streetguns-1209, docs/research/street-guns.md), each its own GunSwayData from its blueprint, in the order of
+        // their rows' headers' kSpreadRow (the street chain below). The F2000 (its GunSwayData #4: tools/recoil/stances.tsv; 600 m/s, as the M416's:
+        // its sway numbers tell its rows apart).
+        {{2, 7, 0.1f, 15, 2.5f, 7, 0.1f, 15, 7, 7, 0.1f, 15, 4, 7, 0.1f, 15, 2.5f, 7, 0.1f, 15, 2.5f, 7, 0.1f, 15, 10, 0.26f, -0.4f, 0.5f, 10, 18},
+         {0.4f, 3, 0.1f, 15, 0.7f, 3, 0.1f, 15},
+         {1.5f, 7, 0.1f, 15, 2, 7, 0.1f, 15},
+         {1, 7, 0.1f, 15, 1.5f, 7, 0.1f, 15}, f2000rows::kSpeed},  // the F2000 (f2000rows::kSpreadRow)
+        // The SG 553 (its GunSwayData #4: tools/recoil/stances.tsv; 430 m/s, the PDW-R's too, which no level it's on loads: its sway tells them apart).
+        {{2, 7, 0.1f, 15, 2.5f, 7, 0.1f, 15, 7, 7, 0.1f, 15, 3, 7, 0.1f, 15, 2.5f, 7, 0.1f, 15, 2.5f, 7, 0.1f, 15, 10, 0.25f, -0.4f, 0.2f, 10, 18},
+         {0.4f, 3, 0.1f, 15, 0.8f, 3, 0.1f, 15},
+         {1.5f, 7, 0.1f, 15, 2, 7, 0.1f, 15},
+         {1, 7, 0.1f, 15, 1.5f, 7, 0.1f, 15}, sg553rows::kSpeed},  // the SG 553 (sg553rows::kSpreadRow)
+        // The MP7 (its GunSwayData: tools/recoil/stances.tsv; 390 m/s, no other gun's).
+        {{1, 7, 0.06f, 15, 1.5f, 7, 0.06f, 15, 7, 7, 0.06f, 15, 3, 7, 0.06f, 15, 2.5f, 7, 0.06f, 15, 2.5f, 7, 0.06f, 15, 10, 0.12f, -0.45f, 0.45f, 10, 20},
+         {0.5f, 3, 0.06f, 15, 0.5f, 3, 0.06f, 15},
+         {1, 7, 0.06f, 15, 1.25f, 7, 0.06f, 15},
+         {1, 7, 0.06f, 15, 1.25f, 7, 0.06f, 15}, mp7rows::kSpeed},  // the MP7 (mp7rows::kSpreadRow)
+        // The G36C (its GunSwayData #4: tools/recoil/stances.tsv; 500 m/s, the G3A3's too: its sway tells them apart).
+        {{2, 7, 0.1f, 15, 2.5f, 7, 0.1f, 15, 7, 7, 0.1f, 15, 3, 7, 0.1f, 15, 2.5f, 7, 0.1f, 15, 2.5f, 7, 0.1f, 15, 10, 0.28f, -0.3f, 0.3f, 10, 18},
+         {0.4f, 3, 0.1f, 15, 0.8f, 3, 0.1f, 15},
+         {1.5f, 7, 0.1f, 15, 2, 7, 0.1f, 15},
+         {1, 7, 0.1f, 15, 1.5f, 7, 0.1f, 15}, g36crows::kSpeed},  // the G36C (g36crows::kSpreadRow)
+        // The P90 (its GunSwayData #4: tools/recoil/stances.tsv; 420 m/s, the SCAR-H's too: its sway tells them apart; taken only with its row in hand,
+        // shotplace.h).
+        {{1, 7, 0.06f, 15, 1.5f, 7, 0.06f, 15, 7, 7, 0.06f, 15, 3, 7, 0.06f, 15, 2.5f, 7, 0.06f, 15, 2.5f, 7, 0.06f, 15, 10, 0.18f, -0.4f, 0.4f, 10, 20},
+         {0.5f, 3, 0.06f, 15, 0.5f, 3, 0.06f, 15},
+         {1, 7, 0.06f, 15, 1.25f, 7, 0.06f, 15},
+         {1, 7, 0.06f, 15, 1.25f, 7, 0.06f, 15}, p90rows::kSpeed},  // the P90 (p90rows::kSpreadRow)
         // (Weapons/M1911/M1911's GunSwayData c3918bf9, read from the game's files by gamesounds --dump: standing base, moving, jumping, sprinting, the
         // two vaults and its recoil; its zoomed, crouched and prone base and moving rows, the crouched and prone its standing ones. 0.2 a shot each.)
         {{1, 7, 0.2f, 15, 1.5f, 7, 0.2f, 15, 7, 7, 0.2f, 15, 3, 7, 0.2f, 15, 2.5f, 7, 0.2f, 15, 2.5f, 7, 0.2f, 15, 6, 0.7f, -0.1f, 0.1f, 10, 20},
@@ -6358,11 +7967,55 @@ DWORD WINAPI ClearRifleSpread(LPVOID which) {
          {1, 7, 0.2f, 15, 1.5f, 7, 0.2f, 15},
          {1, 7, 0.2f, 15, 1.5f, 7, 0.2f, 15}, m1911rows::kSpeed},  // the M1911 (its .45 at 300 m/s)
     };
+    static_assert(r870rows::kSpreadRow < std::size(kGuns) && kGuns[r870rows::kSpreadRow].stand[29] == 10.0f && kGuns[r870rows::kSpreadRow].zoom[0] == 0.1f,
+                  "r870rows.h's spread row is the 870's");
+    static_assert(scarhrows::kSpreadRow < std::size(kGuns) && kGuns[scarhrows::kSpreadRow].speed == scarhrows::kSpeed &&
+                      kGuns[scarhrows::kSpreadRow].stand[25] == 0.5f && kGuns[scarhrows::kSpreadRow].stand[29] == 13.0f,
+                  "scarhrows.h's spread row is the SCAR-H's");
+    static_assert(m98brows::kSpreadRow < std::size(kGuns) && kGuns[m98brows::kSpreadRow].speed == m98brows::kSpeed &&
+                      kGuns[m98brows::kSpreadRow].stand[0] == 5.0f && kGuns[m98brows::kSpreadRow].stand[25] == 2.0f &&
+                      kGuns[m98brows::kSpreadRow].stand[29] == 15.0f && kGuns[m98brows::kSpreadRow].zoom[1] == 2.0f,
+                  "m98brows.h's spread row is the M98B's");
+    static_assert(asvalrows::kSpreadRow < std::size(kGuns) && kGuns[asvalrows::kSpreadRow].speed == asvalrows::kSpeed &&
+                      kGuns[asvalrows::kSpreadRow].stand[0] == 2.5f && kGuns[asvalrows::kSpreadRow].stand[25] == 0.4f &&
+                      kGuns[asvalrows::kSpreadRow].stand[29] == 18.0f && kGuns[asvalrows::kSpreadRow].zoom[1] == 3.0f,
+                  "asvalrows.h's spread row is the AS Val's");
     static_assert(swayown::kMk11Row < std::size(kGuns) && kGuns[swayown::kMk11Row].speed == swayown::kMk11Speed, "swayown.h's Mk11 row is the Mk11's");
-    static_assert(saiga12krows::kSpreadRow + 1 == pkprows::kSpreadRow && pkprows::kSpreadRow + 1 == m1911rows::kSpreadRow &&
-                      std::size(kGuns) == m1911rows::kSpreadRow + 1 && kGuns[saiga12krows::kSpreadRow].speed == 300.0f &&
-                      kGuns[pkprows::kSpreadRow].speed == 560.0f && kGuns[m1911rows::kSpreadRow].speed == m1911rows::kSpeed,
-                  "the Saiga 12K's row (saiga12krows::kSpreadRow, 300 m/s), the PKP's after it (pkprows::kSpreadRow, 560 m/s) and the M1911's, the table's last");
+    static_assert(saiga12krows::kSpreadRow + 1 == pkprows::kSpreadRow && pkprows::kSpreadRow + 1 == r870rows::kSpreadRow &&
+                      r870rows::kSpreadRow + 1 == scarhrows::kSpreadRow && scarhrows::kSpreadRow + 1 == m98brows::kSpreadRow &&
+                      m98brows::kSpreadRow + 1 == asvalrows::kSpreadRow &&
+                      kGuns[saiga12krows::kSpreadRow].speed == 300.0f && kGuns[pkprows::kSpreadRow].speed == 560.0f,
+                  "the Saiga 12K's row (saiga12krows::kSpreadRow, 300 m/s), the PKP's after it (pkprows::kSpreadRow, 560 m/s), the 870's, the SCAR-H's, "
+                  "the M98B's, and the AS Val's (the street guns' after it: their own chain, below)");
+    // The Comrades street guns' rows (lane-streetguns-1209): each its own, and their chain after the AS Val's, the last of them the table's last. A street
+    // gun added: its row appended above, its header's kSpreadRow the last one's + 1, an assert of its own as the F2000's, and the chain's size its.
+    static_assert(f2000rows::kSpreadRow < std::size(kGuns) && kGuns[f2000rows::kSpreadRow].speed == f2000rows::kSpeed &&
+                      kGuns[f2000rows::kSpreadRow].stand[0] == 2.0f && kGuns[f2000rows::kSpreadRow].stand[25] == 0.26f &&
+                      kGuns[f2000rows::kSpreadRow].stand[27] == 0.5f && kGuns[f2000rows::kSpreadRow].zoom[0] == 0.4f,
+                  "f2000rows.h's spread row is the F2000's");
+    static_assert(sg553rows::kSpreadRow < std::size(kGuns) && kGuns[sg553rows::kSpreadRow].speed == sg553rows::kSpeed &&
+                      kGuns[sg553rows::kSpreadRow].stand[0] == 2.0f && kGuns[sg553rows::kSpreadRow].stand[25] == 0.25f &&
+                      kGuns[sg553rows::kSpreadRow].stand[27] == 0.2f && kGuns[sg553rows::kSpreadRow].zoom[4] == 0.8f,
+                  "sg553rows.h's spread row is the SG 553's");
+    static_assert(mp7rows::kSpreadRow < std::size(kGuns) && kGuns[mp7rows::kSpreadRow].speed == mp7rows::kSpeed &&
+                      kGuns[mp7rows::kSpreadRow].stand[0] == 1.0f && kGuns[mp7rows::kSpreadRow].stand[25] == 0.12f &&
+                      kGuns[mp7rows::kSpreadRow].stand[27] == 0.45f && kGuns[mp7rows::kSpreadRow].zoom[0] == 0.5f,
+                  "mp7rows.h's spread row is the MP7's");
+    static_assert(g36crows::kSpreadRow < std::size(kGuns) && kGuns[g36crows::kSpreadRow].speed == g36crows::kSpeed &&
+                      kGuns[g36crows::kSpreadRow].stand[0] == 2.0f && kGuns[g36crows::kSpreadRow].stand[25] == 0.28f &&
+                      kGuns[g36crows::kSpreadRow].stand[27] == 0.3f && kGuns[g36crows::kSpreadRow].zoom[4] == 0.8f,
+                  "g36crows.h's spread row is the G36C's");
+    static_assert(p90rows::kSpreadRow < std::size(kGuns) && kGuns[p90rows::kSpreadRow].speed == p90rows::kSpeed &&
+                      kGuns[p90rows::kSpreadRow].stand[0] == 1.0f && kGuns[p90rows::kSpreadRow].stand[25] == 0.18f &&
+                      kGuns[p90rows::kSpreadRow].stand[27] == 0.4f && kGuns[p90rows::kSpreadRow].zoom[0] == 0.5f,
+                  "p90rows.h's spread row is the P90's");
+    static_assert(asvalrows::kSpreadRow + 1 == f2000rows::kSpreadRow && f2000rows::kSpreadRow + 1 == sg553rows::kSpreadRow &&
+                      sg553rows::kSpreadRow + 1 == mp7rows::kSpreadRow && mp7rows::kSpreadRow + 1 == g36crows::kSpreadRow &&
+                      g36crows::kSpreadRow + 1 == p90rows::kSpreadRow && p90rows::kSpreadRow + 1 == m1911rows::kSpreadRow &&
+                      std::size(kGuns) == m1911rows::kSpreadRow + 1 && kGuns[m1911rows::kSpreadRow].speed == m1911rows::kSpeed,
+                  "the street guns' rows after the AS Val's, in their headers' order: the F2000's, the SG 553's, the MP7's, the G36C's, the P90's "
+                  "(p90rows::kSpreadRow), then multiplayer's M1911 (m1911rows::kSpreadRow, this fork's), the table's last");
+    static_assert(shotplace::kP90Speed == p90rows::kSpeed, "shotplace.h's 420, taken only with the P90's row in hand, is the P90's own speed");
     if (wanted >= std::size(kGuns) || (twin && kGuns[wanted].speed != twin->speed)) {
         scanning.Foreground();
         Log("Rifle: no row %zu in the scatter's table, or its speed isn't swayown.h's: its scatter left as the game has it", wanted);
@@ -6499,6 +8152,10 @@ bool DrawGun(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, INT ba
         g_rifleBodyFrame.store(g_frameSerial.load(std::memory_order_relaxed), std::memory_order_relaxed);
         g_rifleBodySeen.store(true, std::memory_order_relaxed);
     }
+    // The knife still in a hand (knifehand, a switch's first gun frame: the hands' targets are the frame before's, the gun not in them yet): drawn nowhere
+    // this frame, never in the knife's hand nor at the view. The stamps above say it's drawn, so the next frame's gate gives the hands to it.
+    if (KnifeInAHand())
+        return true;
     bool out = g_magOut.load(std::memory_order_relaxed), shown = g_dropShown.load(std::memory_order_relaxed);
     // Whole palettes as big as BF3's buffer; the gun reads only its first bones.
     thread_local std::vector<uint8_t> t_gun, t_dropped, t_held;
@@ -6617,13 +8274,19 @@ bool DrawGun(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, INT ba
                         const uintptr_t place = g_rifleShot[n].load(std::memory_order_relaxed);
                         if (!place)
                             continue;
-                        // Only over its own data, as it was left: a load can move it, and this memory is then something else's.
+                        // Only over its own data, as it was left: a load can move it, and this memory is then something else's. (420 m/s, the P90's, only
+                        // while its row is in hand: shotplace.h; the M416 in hand keeps such a place unwritten.)
                         float there[11];
                         SIZE_T got = 0;
-                        const bool ours = ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<LPCVOID>(place), there, sizeof(there), &got) && got == sizeof(there) && there[4] == 0.0f && there[5] == 0.0f &&
-                                          there[6] == 1.0f && there[8] == 0.0f && there[9] == 0.0f && IsBulletSpeed(there[10]) &&
-                                          ((there[0] == 0.0f && there[1] == 0.0f && there[2] == 0.0f) || std::memcmp(there, g_rifleShotLast[n], sizeof(g_rifleShotLast[n])) == 0);
-                        if (!ours) {
+                        const bool read = ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<LPCVOID>(place), there, sizeof(there), &got) && got == sizeof(there);
+                        const bool startNone = read && there[0] == 0.0f && there[1] == 0.0f && there[2] == 0.0f;
+                        const bool shaped = read && there[4] == 0.0f && there[5] == 0.0f && there[6] == 1.0f && there[8] == 0.0f && there[9] == 0.0f &&
+                                            (startNone || std::memcmp(there, g_rifleShotLast[n], sizeof(g_rifleShotLast[n])) == 0);
+                        const shotplace::Take take = shotplace::TakeOf(shaped, startNone, shaped && IsBulletSpeed(there[10]),
+                                                                       shaped ? bulletspeed::Game(there[10]) : 0.0f, false, false);
+                        if (take == shotplace::Take::kKeep)
+                            continue;
+                        if (take == shotplace::Take::kDrop) {
                             g_rifleShot[n] = 0;
                             Log("Rifle: its bullets' start at %p isn't there any more: not written", reinterpret_cast<void*>(place));
                             continue;
@@ -6974,6 +8637,7 @@ bool DrawBareArms(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, I
     t_bare = u.bytes;
     auto* bones = reinterpret_cast<float*>(t_bare.data());
     bool moved = false;
+    bool rigArms = false;  // the arms themselves placed on the gun's rig (PlaceOnRig: each hand on the gun, at its controller or folded away)
     {
         std::lock_guard lock(g_handsMutex);
         if (!g_handsOn)
@@ -7059,6 +8723,7 @@ bool DrawBareArms(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, I
             g_bareRigRightHere[view] = rig.here[1];
             g_bareRigRightSolved[view] = placed.solved[1];
             g_bareRigFrame[view] = frameNow;
+            rigArms = true;
             if (static ULONGLONG s_said = 0; GetTickCount64() - s_said >= 1000) {
                 s_said = GetTickCount64();
                 auto how = [&](int side) {
@@ -7221,6 +8886,10 @@ bool DrawBareArms(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, I
         g_bareDraws.fetch_add(1, std::memory_order_relaxed);
         if (!cuff)
             g_bareMovedAt = GetTickCount64();
+        // (The bare arms on the gun's rig through the mod's grenade throw: the game's own grenade may be left out, GrenadeFirstPerson. Not the arms
+        // each at its controller with the game's own pose: the game's throw arm moved, its grenade stays with it.)
+        if (rigArms && g_throwHold.load(std::memory_order_relaxed))
+            g_throwArmsFrame.store(std::max<uint32_t>(g_frameSerial.load(std::memory_order_relaxed), 1), std::memory_order_relaxed);
     }
     return drawn;
 }
@@ -8174,8 +9843,10 @@ bool ViewOfDraw(ID3D11DeviceContext* ctx, float* vp, int& eye, float* viewToArms
     return found;
 }
 
-// The lens as this draw's eye sees it, once for each eye in a frame. gun: the arms' space; through: the eyepiece's middle there; fall: how much the sights' line falls along the gun.
-bool ScopeLens(ID3D11DeviceContext* ctx, const skin::HandTargets& t, const float* gun, const float* through, float fall, float radius, float power, scopezoom::Lens& lens, bool once = true) {
+// The lens as this draw's eye sees it, once for each eye in a frame. gun: the arms' space; through: the eyepiece's middle there; fall: how much the sights' line falls along the gun;
+// reflex: a red dot's or a holographic sight's lens (the sight's own kind, never the magnifying asked for: lensaxes.h).
+bool ScopeLens(ID3D11DeviceContext* ctx, const skin::HandTargets& t, const float* gun, const float* through, float fall, float radius, float power, bool reflex, scopezoom::Lens& lens,
+               bool once = true) {
     int eye = -1;
     if (!ViewOfDraw(ctx, lens.vp, eye, lens.viewToArms))
         return false;
@@ -8186,14 +9857,13 @@ bool ScopeLens(ID3D11DeviceContext* ctx, const skin::HandTargets& t, const float
     s_done[eye + 1] = frame;
     lens.eyeIndex = eye;
     lens.haveView = eye == 0 || eye == 1;
-    float z[3];
-    for (int i = 0; i < 3; ++i)
-        z[i] = gun[i * 4 + 2] - fall * gun[i * 4 + 1];
-    const float length = Length3(z[0], z[1], z[2]);
+    // Its axes (lensaxes.h): its line the gun's z falling by fall; a reflex sight's y made square to that line (its glass shows what's round it).
+    float x[3], y[3], z[3];
+    lensaxes::Axes(gun, fall, reflex, x, y, z);
     for (int i = 0; i < 3; ++i) {
-        lens.scope[i * 4] = gun[i * 4];
-        lens.scope[i * 4 + 1] = gun[i * 4 + 1];
-        lens.scope[i * 4 + 2] = z[i] / length;
+        lens.scope[i * 4] = x[i];
+        lens.scope[i * 4 + 1] = y[i];
+        lens.scope[i * 4 + 2] = z[i];
         lens.scope[i * 4 + 3] = through[i];
         lens.eye[i] = t.eyeInArms[i];
         lens.middle[i] = 0.0f;
@@ -8210,10 +9880,18 @@ bool DrawArms(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, INT b
     const Upload& u = t_upload;
     // The gun the mod knows isn't in hand. (Its parts only ever come with it: in the frame it comes back, its first depth pass is before its colour says so.) Drawn
     // nowhere (stowed) it still is, by its stamps: the rifle's here, a launcher's or another gun's in DrawLauncherRig. With none of them drawn lately the game's own
-    // arms, put away or not (a cutscene's, a knife's, a gun the hands don't know: as always).
-    // (The knife held at the right controller by the mod, BF4-VR's knife_in_hand: its arms the mod's too, the right glove round the knife's grip.)
+    // arms, put away or not (a cutscene's, a knife's, a gun the hands don't know: as always). But the knife drawn in a hand (knifehand.h: hands.cpp's
+    // HandTargets::knifeHand, weapon.txt "knifehand"), both gloves the player's own, the knife's with the game's own hand on it; and the hands held over
+    // the mod's grenade throw (g_throwHold: the game draws no gun from about +0.35 s to +1.22 s of it), the rifle's as they hold it, and a rig's whenever
+    // DrawLauncherRig can't place them (its gun's hand not seen: the gun in no hand, drawn nowhere), each hand at its controller or folded away.
+    // And empty hands (emptyhands.h; hands.cpp's gate, HandTargets::emptyHands): the knife the game's weapon and no gun in hand, both gloves the player's
+    // own at their controllers with the arms solved, a hand not seen folded away: never the game's own arm of its knife pose locked to the view (the
+    // owner, 2026-12-02: "It's like I'm playing a flat screen game ... I can't twist and turn my hand").
+    const bool throwHold = g_throwHold.load(std::memory_order_relaxed);
+    const bool emptyHands = g_emptyHandsNow.load(std::memory_order_relaxed);
+    // (Together mode: the knife held at the right controller by the mod, BF4-VR's knife_in_hand: its arms the mod's too, the right glove round the knife's grip.)
     const bool knifeHeld = g_itemInHand.load(std::memory_order_relaxed) != 0 && g_lyingHostOn.load(std::memory_order_relaxed);  // (as KeepItemDraw leaves it out)
-    if (draw.roles[0] != 'G' && !knifeHeld && !DrawnLately(g_rifleDrawn, g_rifleFrame))
+    if (draw.roles[0] != 'G' && !knifeHeld && !DrawnLately(g_rifleDrawn, g_rifleFrame) && g_knifeHandsNow.load(std::memory_order_relaxed) < 0 && !throwHold && !emptyHands)
         return false;
     const bool tracing = g_scopeTraceFrames.load(std::memory_order_relaxed) > 0;
     auto trace = [&](const char* outcome) {
@@ -8226,6 +9904,11 @@ bool DrawArms(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, INT b
                                                                 : "left in place: someone else's bones");
         return false;
     }
+    // A part of the player's own rifle while the knife is still in a hand (a switch's first frame of it): drawn nowhere, as its body (DrawGun). Only
+    // after the check above: another soldier's sight or launcher tube, or any other draw with one of these keys (the reticle's 12 indices from 0), is
+    // drawn as the game draws it whatever the knife does (the review of fd7d996: before it they all went while the knife was held).
+    if (draw.roles[0] == 'G' && KnifeInAHand())
+        return true;
     bool zoomWanted = false, windowWanted = false;
     LONG window[4] = {};
     scopezoom::Lens zoomLens;
@@ -8292,10 +9975,13 @@ bool DrawArms(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, INT b
         // Offsets learned from the game's gun body drawn earlier in this view, or once it's drawn
         // (the bones as the game sent them, before they're moved below).
         const uint32_t view = g_viewUploads.load();
-        if (float gunInverse[12]; g_haveGunBodyOrig && g_gunBodyView == view && Invert(g_gunBodyOrig, gunInverse))
+        if (t_noLearn) {
+            // (A row made for Dima's draw with a bone of the frame before: placed by what's learned, nothing learned from it. Never the Marines'.)
+        } else if (float gunInverse[12]; g_haveGunBodyOrig && g_gunBodyView == view && Invert(g_gunBodyOrig, gunInverse)) {
             LearnArms(draw, bones, gunInverse, false);
-        else
+        } else {
             KeepForLater(draw, bones, view);
+        }
         Learned& learned = g_learned[draw.key];
         // Where each side's arm folds: the middle of its forearm, inside the forearm drawn whole
         // (kForearmMiddle); the hand's palm until that's known.
@@ -8337,9 +10023,15 @@ bool DrawArms(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, INT b
             std::memcpy(mid, t.chest, sizeof(mid));
         // A hand that isn't seen and is folded away (the right glove kRightHidden; the game's left hand over the rifle lying or put away, the left not seen) folds
         // where the body does: its grip point then is none (the eye), and a triangle mixing it with the body and a seen arm would run through the eye.
-        if (t.rightGlove == skin::kRightHidden)
+        // (Through the mod's grenade throw no game arm is left as sent: the game's own is its throw arm, its grenade left out (GrenadeFirstPerson). The
+        // right glove the game's (its controller not seen) folds away as a hidden one, the left not seen too: the review of 2026-12-02.)
+        const bool rightFolds = t.rightGlove == skin::kRightHidden || (throwHold && t.rightGlove == skin::kRightGame);
+        if (rightFolds)
             std::memcpy(fold[1], mid, sizeof(fold[1]));
-        if (!t.left && (t.gunLying || t.stowed))
+        // (The knife drawn in the right hand, the left not seen: the game's own left hand of its knife pose is no hand of the player's: folded away too. So
+        // with empty hands.)
+        const bool leftFolds = t.gunLying || t.stowed || t.knifeHand >= 0 || throwHold || t.emptyHands;
+        if (!t.left && leftFolds)
             std::memcpy(fold[0], mid, sizeof(fold[0]));
         for (size_t k = 0; draw.roles[k] && k < kPaletteBones; ++k) {
             float* bone = bones + k * 12;
@@ -8361,8 +10053,8 @@ bool DrawArms(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, INT b
                         int g = !draw.leftBones ? static_cast<int>(k) : k < draw.leftBoneCount ? draw.leftBones[k] : -1;
                         Compose(t.leftPose, t.leftFingers[g >= 0 && g < handpose::kBones ? g : 0], bone);
                     }
-                } else if (t.gunLying || t.stowed) {
-                    Collapse(bone, fold[0]);  // no game left hand at its hold over the rifle lying on the ground, or put away (drawn nowhere)
+                } else if (leftFolds) {
+                    Collapse(bone, fold[0]);  // no game left hand at its hold over the rifle lying on the ground, or put away (drawn nowhere), or with the knife
                 }
                 break;
             case 'R':
@@ -8391,7 +10083,9 @@ bool DrawArms(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, INT b
                 case skin::kRightHidden:
                     Collapse(bone, fold[1]);  // not seen while the rifle is drawn elsewhere: folded away
                     break;
-                default:  // kRightGame: as the game sent it
+                default:  // kRightGame: as the game sent it (through the mod's grenade throw folded away: rightFolds)
+                    if (rightFolds)
+                        Collapse(bone, fold[1]);
                     break;
                 }
                 break;
@@ -8429,13 +10123,13 @@ bool DrawArms(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, INT b
             case 'l':
                 if (t.arm[0] && armPart >= 0 && armPart <= 4)
                     std::memcpy(bone, t.forearm[0][armPart], sizeof(t.forearm[0][armPart]));
-                else if (t.left || t.gunLying || t.stowed)
+                else if (t.left || leftFolds)
                     Collapse(bone, fold[0]);
                 break;
             case 'r':
                 if (t.arm[1] && armPart >= 0 && armPart <= 4)
                     std::memcpy(bone, t.forearm[1][armPart], sizeof(t.forearm[1][armPart]));
-                else if (t.rightGlove != skin::kRightGame)
+                else if (t.rightGlove != skin::kRightGame || rightFolds)
                     Collapse(bone, fold[1]);
                 break;
             case 'c':
@@ -8483,7 +10177,7 @@ bool DrawArms(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, INT b
                 float at[3], onGun[3];
                 TransformPoint(it->second.rel[0], g_acogEyepiece, onGun);
                 TransformPoint(t.gunPose, onGun, at);
-                zoomWanted = ScopeLens(ctx, t, t.gunPose, at, kSightsFall, g_acogEyepieceRadius, power, zoomLens);
+                zoomWanted = ScopeLens(ctx, t, t.gunPose, at, kSightsFall, g_acogEyepieceRadius, power, false, zoomLens);  // (a magnified sight's axes at any "scopepower")
                 zoomLens.marks = &scopemarks::kAcog;
                 if (g_glassDump.load(std::memory_order_relaxed)) {
                     float toGun[12], toScope[12], eyeOnGun[3], eyeInScope[3];
@@ -8910,6 +10604,8 @@ struct RigSet {
 };
 RigSet g_rigNext, g_rigNow, g_rigRest;
 bool g_rigFrozen = false;  // g_rigRest is the game's arms at rest
+// Before it is (a gun's first draw in a launch): whether the game's hands are still on it yet, through its raise (rigsettle.h). Under g_handsMutex.
+rigsettle::State g_rigSettle;
 uint32_t g_launcherFrameView = 0;
 std::vector<PendingArms> g_pendingRig;
 // How the rest is known: both palms on their usual hold on the frame (measured 2026-11-04, the same to a millimetre at each rest), the middle of
@@ -8940,16 +10636,30 @@ const float* RigLeftHand(const RigSet& rig) {
     return nullptr;
 }
 void RigFor(uint32_t kind);  // each gun keeps its own rest
+bool RigSettleRest(float (*rest)[3]);  // where the game's palms rest on the rig's gun, if known (rigsettle.h's grips)
 
 // Any other gun: where the game's palms rest on it isn't known beforehand. Taken when they've stayed within a centimetre of one place on it for a while, the first time after a second; its
 // own moves, a reload above all, take them off it, and till they're back its hands are followed (HeldGameMoving). The rule is heldpalms.h's (tools\magseattest.cpp runs it as it is).
 // Under g_handsMutex; its moving also in g_heldMoving, for the readers off that lock.
 heldpalms::State g_heldPalms;
 std::atomic<bool> g_heldMoving{false};
+// g_heldPalms.known as last set under g_handsMutex, for the readers off that lock (HeldMagGun: a gun whose palms are learned in play, the SCAR-H's, has
+// its magazine by hand and its count the mod's only once they are).
+std::atomic<bool> g_heldPalmsKnown{false};
+
+// A pump action's own pump after each shot (the game's BoltActionTime, 0.48 s for the 870, and its hands' way back after it: 0.35 s more, the mod's own
+// allowance; the 870's own animation is settled 0.71 s after the shot, r870rows.h's kGamePumpSettled): its left hand works its fore-end, which is the game's own move on its gun no more than a sprint
+// is: the real hands never follow it, and no rest is taken in it.
+const pump::Gun* HeldPumpGunAny();
+bool GamePumping() {
+    const pump::Gun* gun = HeldPumpGunAny();
+    return gun && ammo::TubePump() && ammo::TubeSinceShot() < static_cast<unsigned long long>(gun->gamePump * 1000.0f) + 350;
+}
 
 void NoteHeldPalms(const float* right, const float* left) {
-    const bool taken = heldpalms::Note(g_heldPalms, right, left, GetTickCount64(), input::Sprinting());
+    const bool taken = heldpalms::Note(g_heldPalms, right, left, GetTickCount64(), input::Sprinting() || GamePumping());
     g_heldMoving.store(g_heldPalms.moving);
+    g_heldPalmsKnown.store(g_heldPalms.known);
     g_rigPalmsHome = g_heldPalms.home;
     if (taken) {
         Log("Held gun: the game's palms rest on it at right (%.3f %.3f %.3f), left (%.3f %.3f %.3f)", right[0], right[1], right[2], left[0], left[1], left[2]);
@@ -9035,6 +10745,19 @@ void TakeFrameOfRig() {
             s_refused = 0;
         }
     }
+    // (This frame's right and left palms on the frame, as LearnRig measures them, for rigsettle.h below: are the game's hands on a gun drawn the first
+    // time yet?)
+    bool freshHands = false;
+    float handsAt[2][3] = {};
+    {
+        constexpr size_t kRightRoot = 37, kLeftHand = 1;
+        const auto next = g_rigNext.bones.find(kArmDraws[0].key);
+        if (next != g_rigNext.bones.end() && next->second.have[kRightRoot] && next->second.have[kLeftHand]) {
+            TransformPoint(next->second.rel[kRightRoot], kRightPalm, handsAt[0]);
+            TransformPoint(next->second.rel[kLeftHand], kLeftPalm, handsAt[1]);
+            freshHands = true;
+        }
+    }
     const bool freshFold = g_rigNext.haveFold;
     for (auto& [key, next] : g_rigNext.bones) {
         Learned& now = g_rigNow.bones[key];
@@ -9061,6 +10784,39 @@ void TakeFrameOfRig() {
         const bool same = std::memcmp(g_rigLastFold, g_rigNow.fold, sizeof(g_rigLastFold)) == 0;
         std::memcpy(g_rigLastFold, g_rigNow.fold, sizeof(g_rigLastFold));
         g_rigStillSince = !same ? 0 : g_rigStillSince ? g_rigStillSince : now;
+    }
+    // (A gun drawn the first time in a launch: the gloves go onto the game's hands once they're at its grips, or still on it, before its rest is kept;
+    // never through its raise. A stay not a paused game's: rigsettle.h.)
+    if (freshHands && !g_rigFrozen) {
+        const bool was = g_rigSettle.settled;
+        const bool paused = g_rigStillSince && now - g_rigStillSince > 250;
+        float rest[2][3];
+        const bool haveRest = RigSettleRest(rest);
+        const float* restRight = haveRest ? rest[0] : nullptr;
+        const float* restLeft = haveRest ? rest[1] : nullptr;
+        float mm[2];
+        rigsettle::FromRest(handsAt[0], handsAt[1], restRight, restLeft, mm);
+        if (rigsettle::Note(g_rigSettle, handsAt[0], handsAt[1], now, paused, restRight, restLeft) && !was) {
+            if (g_rigSettle.byHome)
+                Log("Held gun: the game's palms at its grips for %llu ms (%.0f and %.0f mm from where they rest on it), %llu ms after its hands were first "
+                    "seen on it: the gloves go onto them, before its rest is kept",
+                    static_cast<unsigned long long>(rigsettle::kHomeFor), mm[0], mm[1], static_cast<unsigned long long>(now - g_rigSettle.begun));
+            else
+                Log("Held gun: the game's hands still on it for %llu ms, %llu ms after they were first seen on it (%s): the gloves go onto them, before its "
+                    "rest is kept",
+                    static_cast<unsigned long long>(rigsettle::kStillFor), static_cast<unsigned long long>(now - g_rigSettle.begun),
+                    haveRest ? "away from where they rest on it" : "where they rest on it not known");
+        } else if (!g_rigSettle.settled) {
+            // (Till then, once a second: how far off its grips the game's palms are, for the log.)
+            static ULONGLONG s_said = 0;
+            if (now - s_said >= 1000 && now - g_rigSettle.begun >= 500) {
+                s_said = now;
+                Log("Held gun: its first draw, the gloves not on it yet (%llu ms): the game's palms %.0f and %.0f mm from where they rest on it (-1: not "
+                    "known), still %llu ms%s",
+                    static_cast<unsigned long long>(now - g_rigSettle.begun), mm[0], mm[1],
+                    static_cast<unsigned long long>(g_rigSettle.since ? now - g_rigSettle.since : 0), paused ? ", the game paused" : "");
+            }
+        }
     }
     if (!freshFold || (g_rigStillSince && now - g_rigStillSince > 250) || input::Sprinting() || g_hands.launcherGameHands) {
         g_rigHaveSteady = false;
@@ -9413,17 +11169,26 @@ std::atomic<uintptr_t> g_at4Shot[8] = {};
 float g_at4ShotLast[std::size(g_at4Shot)][3] = {};  // what was last written at each (under g_at4ShotMutex)
 std::mutex g_at4ShotMutex;                           // the writer (a draw's) and the putting back (Update's): one at a time
 std::atomic<uint32_t> g_at4ShotFrame{0};             // the frame (g_frameSerial) its start was last written in; 0 none since put back
-constexpr size_t kNoSpreadGun = 1002;  // HeldKind's spreadGun: a learned gun (#36): no scan of its scatter yet, the game's own
+constexpr size_t kNoSpreadGun = 1100;  // HeldKind's spreadGun (never the launchers' own numbers, 1000-1003): a learned gun (#36): no scan of its scatter yet, the game's own
 constexpr size_t kAt4Gun = 1001;  // HeldKind's spreadGun: this is no rifle; its rocket's start and its scatter are FindAt4's
 constexpr float kAt4ShotStart[3] = {at4shot::kStart[0], at4shot::kStart[1], at4shot::kStart[2]};  // its data's (the SMAW's too)
+constexpr float kAt4ShotDirection[3] = {at4shot::kDirection[0], at4shot::kDirection[1], at4shot::kDirection[2]};  // its data's (the SMAW's too)
+// Its direction last written at each (under g_at4ShotMutex), the data's till then: the rocket along the tube's sights (at4shot::DirectionAlong; the
+// owner's misses of 2026-12-03, the scene's raise turning the game's view off the tube as its Fire opens).
+float g_at4DirectionLast[std::size(g_at4Shot)][3] = {
+    {0.0f, at4shot::kDirection[1], at4shot::kDirection[2]}, {0.0f, at4shot::kDirection[1], at4shot::kDirection[2]},
+    {0.0f, at4shot::kDirection[1], at4shot::kDirection[2]}, {0.0f, at4shot::kDirection[1], at4shot::kDirection[2]},
+    {0.0f, at4shot::kDirection[1], at4shot::kDirection[2]}, {0.0f, at4shot::kDirection[1], at4shot::kDirection[2]},
+    {0.0f, at4shot::kDirection[1], at4shot::kDirection[2]}, {0.0f, at4shot::kDirection[1], at4shot::kDirection[2]}};
+std::atomic<float> g_at4LineOff{-1.0f};  // degrees its flight was last turned off the game's view (-1: along the view, as the data has it)
 
 // Its own FiringFunctionData's shot at place (its ShotConfigData: the firing data starts at4shot::kShotAt before it), read now: the AT4's own, its
-// start as its data has it or as last (null: the data's alone).
-bool At4ShotThere(uintptr_t place, const float* last) {
+// start and its direction as its data has them or as last written (null: the data's alone).
+bool At4ShotThere(uintptr_t place, const float* last, const float* lastDirection) {
     uint8_t firing[at4shot::kFiringBytes];
     SIZE_T got = 0;
     return place > at4shot::kShotAt && ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<LPCVOID>(place - at4shot::kShotAt), firing, sizeof(firing), &got) &&
-           got == sizeof(firing) && at4shot::FiringOurs(firing, last);
+           got == sizeof(firing) && at4shot::FiringOurs(firing, last, lastDirection);
 }
 
 // The AT4 out of the hands for half a second (Update, each frame): its rocket's start back as its data has it, wherever it was written (nothing of
@@ -9436,20 +11201,29 @@ void RestoreAt4Shot() {
     int back = 0;
     for (size_t n = 0; n < std::size(g_at4Shot); ++n) {
         const uintptr_t place = g_at4Shot[n].load(std::memory_order_relaxed);
-        if (!place || std::memcmp(g_at4ShotLast[n], kAt4ShotStart, sizeof(kAt4ShotStart)) == 0)
+        const bool startOurs = std::memcmp(g_at4ShotLast[n], kAt4ShotStart, sizeof(kAt4ShotStart)) != 0,
+                   directionOurs = std::memcmp(g_at4DirectionLast[n], kAt4ShotDirection, sizeof(kAt4ShotDirection)) != 0;
+        if (!place || (!startOurs && !directionOurs))
             continue;
-        if (!At4ShotThere(place, g_at4ShotLast[n])) {
+        if (!At4ShotThere(place, g_at4ShotLast[n], g_at4DirectionLast[n])) {
             g_at4Shot[n] = 0;
             continue;
         }
-        if (WriteProcessMemory(GetCurrentProcess(), reinterpret_cast<void*>(place), kAt4ShotStart, sizeof(kAt4ShotStart), nullptr)) {
+        bool put = false;
+        if (startOurs && WriteProcessMemory(GetCurrentProcess(), reinterpret_cast<void*>(place), kAt4ShotStart, sizeof(kAt4ShotStart), nullptr)) {
             std::memcpy(g_at4ShotLast[n], kAt4ShotStart, sizeof(kAt4ShotStart));
-            ++back;
+            put = true;
         }
+        if (directionOurs && WriteProcessMemory(GetCurrentProcess(), reinterpret_cast<void*>(place + 4 * sizeof(float)), kAt4ShotDirection, sizeof(kAt4ShotDirection), nullptr)) {
+            std::memcpy(g_at4DirectionLast[n], kAt4ShotDirection, sizeof(kAt4ShotDirection));
+            put = true;
+        }
+        back += put;
     }
     g_at4ShotFrame = 0;
+    g_at4LineOff = -1.0f;
     if (back)
-        Log("AT4: out of the hands: its rocket's start put back as its data has it (%d place%s)", back, back == 1 ? "" : "s");
+        Log("AT4: out of the hands: its rocket's start and direction put back as its data has them (%d place%s)", back, back == 1 ? "" : "s");
 }
 
 DWORD WINAPI FindAt4(LPVOID) {
@@ -9568,6 +11342,900 @@ DWORD WINAPI FindAt4(LPVOID) {
     return 0;
 }
 
+// The Javelin's data (javelin.h: Venice-EBX's FGM148_SP; Operation Guillotine's plaza), found by FindJavelin once a stretch in the hands (javelin::Seek:
+// held by the mod, "javelinbyhand 1", whatever the lock's word; or in the hands with its lock the mod's, "javelinlock 1" or as javelinbyhand): its
+// missile's start (its own FiringFunctionData alone: the class's vtable, RateOfFire 60, ReloadTime 3.0, its shot's direction and speed), and the
+// ZoomLevelLock arrays of its two locking controllers (its seven floats, the pointer before them). While it's in the hands with its lock the mod's
+// (JavelinFrame, each frame): the unzoomed slot of the array that reads {LockNever, LockOnRadar} is given LockOnRadar (javelin::LockWord: never one
+// that reads otherwise), put back half a second out of the hands or at once when the word goes off. While the mod holds it its missile's start is the
+// tube's front opening (as the AT4's, the draw's writer), put back half a second after the last write whatever the words say then (RestoreJavelinShot).
+// Nothing of the mod's left in the game's data once it's out of the hands: the marine's Javelin shares it. A new stretch (a load may have moved it:
+// javelin::Seek) puts back what was written and forgets what was known before looking again. Exact numbers only, read through ReadProcessMemory (plain
+// read-write memory: never what the game mapped for writing, AMD's slow reads).
+constexpr size_t kJavelinGun = 1002;    // HeldKind's spreadGun: no rifle; its start and lock FindJavelin's, its scatter the launchers' (ClearLauncherSpread)
+constexpr size_t kM320AloneGun = 1003;  // ... the standalone M320's: its scatter the launchers', its grenade's start the game's (as the underbarrel's)
+std::atomic<uintptr_t> g_javelinShot[8] = {};
+float g_javelinShotLast[std::size(g_javelinShot)][3] = {};  // what was last written at each (under g_javelinMutex); all 0: never written
+std::atomic<uintptr_t> g_javelinLocks[4] = {};               // its controllers' ZoomLevelLock arrays (javelin::ZoomLocks read 4 bytes before each)
+std::mutex g_javelinMutex;                                   // the writer (a draw's), the lock words, the putting back and forgetting: one at a time
+std::atomic<uint32_t> g_javelinShotFrame{0};                 // the frame (g_frameSerial) its start was last written in; 0 none since put back
+std::atomic<int> g_javelinLocksGiven{0};                     // javelin::GivenAfter's: given since the last putting back; -1 read, none to give
+std::atomic<bool> g_javelinFound{false};                     // the last FindJavelin kept something (a start's place or a lock's array)
+javelin::When g_javelinWhen;                                 // the lock's want (Update's thread)
+javelin::Seek g_javelinSeek;                                 // when its data is looked for (Update's thread)
+constexpr float kJavelinShotStart[3] = {javelin::kStart[0], javelin::kStart[1], javelin::kStart[2]};
+constexpr float kJavelinNever[3] = {};                       // a place's last written start before any write
+// The lock by the tube (javelin::TubeNow, TubeNext; docs/research/javelin.md section 8) and its lines (Update's thread): the first give after a put-back
+// that wasn't the tube's (its data's numbers as read), each withhold (at most one line a second, the rest counted), each give again after a withhold
+// said; the game's own launches and the trigger's presses (javelin::ShotsNext).
+javelin::Tube g_javelinTube;
+javelin::Shots g_javelinShots;
+float g_javelinLockRead[7] = {};          // its lock data's seven floats as FindJavelin read them (under g_javelinMutex; all 0 none read)
+ULONGLONG g_javelinGivenAt = 0;           // the lock last given (0: not given since the last put-back)
+int g_javelinBack = 0;                    // the last put-back: 0 out of the hands or the word off (its give again says the lock's numbers), 1 a tube's
+                                          // withhold said (its give again says so), 2 one not said (nor its give again)
+ULONGLONG g_javelinWithheldSaidAt = 0;    // the last withheld line said
+ULONGLONG g_javelinWithheldUnsaid[16] = {};  // withholds since, not said (each one's time; 0 none)
+// Its lock's live state (weapon.txt "javelinlockwatch 1": M1 of docs/research/javelin.md section 8, log lines only): its lock data's own address D
+// (FindJavelin, javelin::LockDataAt), the objects holding it (FindJavelinHolders' walk, once a stretch while the watch is on: the player's own told by
+// Route 1, reached from its Javelin's weapon object; once its fields are measured, without the word, Route 1 alone, FindJavelinRoute: no walk), each
+// one's window watched each frame the Javelin is the game's weapon. Every read guarded (JavelinReader: heap pages only private and exactly read-write,
+// type names only through bf3.exe's image).
+std::atomic<uint32_t> g_javelinLockData{0};       // D (0 none)
+std::atomic<uint32_t> g_javelinLockWeapon{0};     // the player's Javelin's weapon object, given before the holders' walk (Route 1)
+std::atomic<bool> g_javelinHoldersLooked{false};  // the holders' walk made this stretch
+struct JavelinHolder {
+    uint32_t at = 0, dWord = 0, bytes = 0;  // its start, D's word in it, its window
+    char type[48] = {};
+    bool mine = false;                      // reached from the player's own weapon object
+};
+std::mutex g_javelinHoldersMutex;
+JavelinHolder g_javelinHolders[4];        // under g_javelinHoldersMutex
+unsigned g_javelinHoldersSerial = 0;      // ... one more at each new set (or forgetting)
+
+// bf3.exe's image and its executable sections (javelin::Image: the watch's type names read only through them), from its own headers in memory.
+javelin::Image MakeJavelinImage() {
+    javelin::Image image;
+    const auto base = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr)));
+    IMAGE_DOS_HEADER dos{};
+    IMAGE_NT_HEADERS32 nt{};
+    if (!base || !camera::SafeRead(base, &dos, sizeof(dos)) || dos.e_magic != IMAGE_DOS_SIGNATURE || dos.e_lfanew <= 0 || dos.e_lfanew > 0x1000 ||
+        !camera::SafeRead(base + static_cast<uint32_t>(dos.e_lfanew), &nt, sizeof(nt)) || nt.Signature != IMAGE_NT_SIGNATURE ||
+        nt.OptionalHeader.SizeOfImage < 0x2000 || nt.OptionalHeader.SizeOfImage > 0x10000000)
+        return image;
+    image.begin = base;
+    image.end = base + nt.OptionalHeader.SizeOfImage;
+    const uint32_t first = base + static_cast<uint32_t>(dos.e_lfanew) + static_cast<uint32_t>(offsetof(IMAGE_NT_HEADERS32, OptionalHeader)) +
+                           nt.FileHeader.SizeOfOptionalHeader;
+    for (unsigned i = 0; i < nt.FileHeader.NumberOfSections && i < 32 && image.codeCount < 8; ++i) {
+        IMAGE_SECTION_HEADER section{};
+        if (!camera::SafeRead(first + i * static_cast<uint32_t>(sizeof(section)), &section, sizeof(section)))
+            break;
+        if (!(section.Characteristics & (IMAGE_SCN_MEM_EXECUTE | IMAGE_SCN_CNT_CODE)))
+            continue;
+        const uint32_t begin = base + section.VirtualAddress, end = begin + section.Misc.VirtualSize;
+        if (begin < image.begin || end <= begin || end > image.end)
+            continue;
+        image.code[image.codeCount][0] = begin;
+        image.code[image.codeCount++][1] = end;
+    }
+    return image;
+}
+const javelin::Image& JavelinImage() {
+    static const javelin::Image image = MakeJavelinImage();
+    return image;
+}
+
+// The watch's heap reads (the review of 2026-12-09, the AMD rule): a page only where VirtualQuery shows it committed, private and exactly read-write
+// (javelin::HeapPage), every page a read touches; each page's answer kept a second, all forgotten at a new life (ammo::LifeSerial). One per thread (the
+// holders' walk's own, the render thread's own).
+struct JavelinPages {
+    struct Page {
+        uint32_t page = 0, at = 0;
+        bool ok = false;
+    };
+    Page pages[64];
+    unsigned life = ~0u;
+    bool Readable(uint32_t at, size_t n) {
+        if (!n || n > 0x10000 || at < 0x10000 || at > 0xFFFFFFFFu - static_cast<uint32_t>(n))
+            return false;
+        if (const unsigned now = ammo::LifeSerial(); now != life) {
+            for (Page& p : pages)
+                p = Page{};
+            life = now;
+        }
+        const uint32_t now = static_cast<uint32_t>(GetTickCount64()) | 1u;
+        for (uint32_t page = at >> 12; page <= (at + static_cast<uint32_t>(n) - 1) >> 12; ++page) {
+            Page& p = pages[page & 63];
+            if (p.page != page || now - p.at >= 1000) {
+                MEMORY_BASIC_INFORMATION info{};
+                p.page = page;
+                p.at = now;
+                p.ok = VirtualQuery(reinterpret_cast<LPCVOID>(static_cast<uintptr_t>(page) << 12), &info, sizeof(info)) == sizeof(info) &&
+                       javelin::HeapPage(info.State, info.Type, info.Protect);
+            }
+            if (!p.ok)
+                return false;
+        }
+        return true;
+    }
+};
+struct JavelinReader {
+    JavelinPages* pages;
+    const javelin::Image* image;
+    bool Heap(uint32_t at, void* out, size_t n) const {
+        return pages->Readable(at, n) && camera::SafeRead(at, out, n);
+    }
+    bool Image(uint32_t at, void* out, size_t n) const {
+        return image->Holds(at, static_cast<uint32_t>(n)) && camera::SafeRead(at, out, n);
+    }
+};
+
+// Its own FiringFunctionData's shot at place (the firing data starts at4shot::kShotAt before it), read now: the Javelin's own, its start as its data has
+// it or as last written (null: the data's alone).
+bool JavelinShotThere(uintptr_t place, const float* last) {
+    uint8_t firing[at4shot::kFiringBytes];
+    SIZE_T got = 0;
+    return place > at4shot::kShotAt && ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<LPCVOID>(place - at4shot::kShotAt), firing, sizeof(firing), &got) &&
+           got == sizeof(firing) && javelin::FiringOurs(firing, last);
+}
+
+// Its lock's unzoomed slot at each array found: given LockOnRadar (give) where it reads {LockNever, LockOnRadar}, or put back to LockNever where it reads
+// {LockOnRadar, LockOnRadar}. How many were written; kept: how many arrays it still knows after (each read as its own: written, given already or
+// put back already). An array it can't read is let go of; one that reads as neither (another's now, or its secondary's {LockNever, LockNever}: not the
+// array kept) is said and let go of. Under g_javelinMutex.
+int JavelinLockWords(bool give, int* kept = nullptr) {
+    const HANDLE self = GetCurrentProcess();
+    int written = 0, left = 0;
+    for (std::atomic<uintptr_t>& slot : g_javelinLocks) {
+        const uintptr_t array = slot.load(std::memory_order_relaxed);
+        if (!array)
+            continue;
+        javelin::ZoomLocks z;
+        SIZE_T got = 0;
+        if (!ReadProcessMemory(self, reinterpret_cast<LPCVOID>(array - 4), &z, sizeof(z), &got) || got != sizeof(z)) {
+            slot = 0;
+            continue;
+        }
+        const javelin::Lock word = javelin::LockWord(z);
+        if (word == javelin::Lock::kNotOurs || word == javelin::Lock::kSecondary) {
+            Log("Javelin: its lock's array at %p reads {%u, %u} (count %u), not the array kept: let go of, nothing written", reinterpret_cast<void*>(array),
+                z.type0, z.type1, z.count);
+            slot = 0;
+            continue;
+        }
+        ++left;
+        const uint32_t want = give ? javelin::kLockOnRadar : javelin::kLockNever;
+        if ((give && word == javelin::Lock::kWrite) || (!give && javelin::LockPutBack(z)))
+            if (WriteProcessMemory(self, reinterpret_cast<void*>(array + 4), &want, sizeof(want), nullptr))
+                ++written;
+    }
+    if (kept)
+        *kept = left;
+    return written;
+}
+
+// Its missile's start back as its data has it wherever the mod wrote it (a place never written, all 0, or as its data has it already, isn't touched:
+// the review of 2026-12-02 found a put-back said for a start never written). How many places. Under g_javelinMutex.
+int PutJavelinShotBack() {
+    int back = 0;
+    for (size_t n = 0; n < std::size(g_javelinShot); ++n) {
+        const uintptr_t place = g_javelinShot[n].load(std::memory_order_relaxed);
+        if (!place || std::memcmp(g_javelinShotLast[n], kJavelinShotStart, sizeof(kJavelinShotStart)) == 0 ||
+            std::memcmp(g_javelinShotLast[n], kJavelinNever, sizeof(kJavelinNever)) == 0)
+            continue;  // (as its data has it, or never written)
+        if (!JavelinShotThere(place, g_javelinShotLast[n])) {
+            g_javelinShot[n] = 0;  // (not its data any more: a load moved it)
+            continue;
+        }
+        if (WriteProcessMemory(GetCurrentProcess(), reinterpret_cast<void*>(place), kJavelinShotStart, sizeof(kJavelinShotStart), nullptr)) {
+            std::memcpy(g_javelinShotLast[n], kJavelinShotStart, sizeof(kJavelinShotStart));
+            ++back;
+        }
+    }
+    return back;
+}
+
+// The places a look found, added to those known (under g_javelinMutex: a place and its last written start go together, a new one's never written). How
+// many are known.
+size_t AddJavelinShots(const std::vector<uintptr_t>& found) {
+    std::lock_guard lock(g_javelinMutex);
+    for (const uintptr_t place : found) {
+        bool have = false;
+        for (const auto& k : g_javelinShot)
+            have = have || k.load(std::memory_order_relaxed) == place;
+        if (have)
+            continue;
+        for (size_t n = 0; n < std::size(g_javelinShot); ++n)
+            if (!g_javelinShot[n].load(std::memory_order_relaxed)) {
+                std::memcpy(g_javelinShotLast[n], kJavelinNever, sizeof(kJavelinNever));
+                g_javelinShot[n].store(place, std::memory_order_relaxed);
+                break;
+            }
+    }
+    size_t count = 0;
+    for (const auto& k : g_javelinShot)
+        count += k.load(std::memory_order_relaxed) != 0;
+    return count;
+}
+
+// Its missile's start back once nothing has written it for half a second (36 frames: the AT4's and the SMAW's rule; Update, each frame), whatever the
+// words say now: the writer writes while a hand holds it, so this is half a second after it leaves the hands (or after "javelinbyhand 0").
+void RestoreJavelinShot() {
+    const uint32_t frame = g_javelinShotFrame.load(std::memory_order_relaxed);
+    if (!frame || static_cast<int32_t>(g_frameSerial.load(std::memory_order_relaxed) - frame) < 36)
+        return;  // (a signed difference: a frame stored ahead of this one is no half second out of the hands)
+    std::lock_guard lock(g_javelinMutex);
+    if (g_javelinShotFrame.load(std::memory_order_relaxed) != frame)
+        return;  // (written again meanwhile)
+    const int back = PutJavelinShotBack();
+    g_javelinShotFrame = 0;
+    if (back)
+        Log("Javelin: out of the hands: its missile's start put back as its data has it (%d place%s)", back, back == 1 ? "" : "s");
+}
+
+// Its lock's want over (javelin::Next's kPutBack: half a second out of the hands, its word turned off, or withheld by the tube at once): its unzoomed
+// slot back to LockNever where the mod gave it. why: the line's reason ("out of the hands", "its lock the game's own again", or "the lock withheld:
+// <the tube's words>"); said only with say (the withholds' at most one line a second), tail after it. How many arrays went back. Takes g_javelinMutex.
+int RestoreJavelinLock(const char* why, bool say = true, const char* tail = "") {
+    std::lock_guard lock(g_javelinMutex);
+    const int locks = JavelinLockWords(false);
+    g_javelinLocksGiven = 0;
+    if (locks && say)
+        Log("Javelin: %s: its lock zoomed only again (%d array%s)%s", why, locks, locks == 1 ? "" : "s", tail);
+    return locks;
+}
+
+// A new stretch in the hands (javelin::Seek: after 15 s out of them, or a new life: a load may have moved its data): what the mod wrote put back where
+// it's still its data, then everything known forgotten, so a look finds it afresh. Takes g_javelinMutex.
+void ForgetJavelin() {
+    std::lock_guard lock(g_javelinMutex);
+    const int back = PutJavelinShotBack();
+    const int locks = JavelinLockWords(false);
+    int known = 0;
+    for (std::atomic<uintptr_t>& place : g_javelinShot)
+        known += place.exchange(0, std::memory_order_relaxed) != 0;
+    for (std::atomic<uintptr_t>& array : g_javelinLocks)
+        known += array.exchange(0, std::memory_order_relaxed) != 0;
+    std::memset(g_javelinShotLast, 0, sizeof(g_javelinShotLast));
+    g_javelinShotFrame = 0;
+    g_javelinLocksGiven = 0;
+    std::memset(g_javelinLockRead, 0, sizeof(g_javelinLockRead));
+    // (The lock watch's too: its data's address and the objects holding it, looked for again in the new stretch.)
+    known += g_javelinLockData.exchange(0, std::memory_order_relaxed) != 0;
+    g_javelinHoldersLooked = false;
+    {
+        std::lock_guard holders(g_javelinHoldersMutex);
+        for (JavelinHolder& h : g_javelinHolders)
+            h = JavelinHolder{};
+        ++g_javelinHoldersSerial;
+    }
+    if (known || back || locks)
+        Log("Javelin: in the hands afresh (15 s out of them, or a new life): %d place%s it knew forgotten, to be looked for again (%d start%s and %d "
+            "lock%s put back first)", known, known == 1 ? "" : "s", back, back == 1 ? "" : "s", locks, locks == 1 ? "" : "s");
+}
+
+DWORD WINAPI FindJavelin(LPVOID) {
+    ScanThread scanning(g_scansRunning);  // (StartScan's: the lowest priority through its walk, one at a time)
+    const ULONGLONG began = GetTickCount64();
+    const HANDLE self = GetCurrentProcess();
+    std::vector<float> chunk(256 * 1024);
+    const SIZE_T chunkBytes = chunk.size() * sizeof(float);
+    const auto own = reinterpret_cast<uintptr_t>(chunk.data());
+    std::vector<uintptr_t> shots;
+    std::vector<uint32_t> arrays, arrayPlaces;  // each array, and where its seven floats lay (the lock watch's D: javelin::LockDataAt)
+    std::vector<float> arrayFloats;              // ... and its seven floats as read there, seven for each array
+    constexpr size_t kBefore = at4shot::kShotAt / sizeof(float), kFiringFloats = at4shot::kFiringBytes / sizeof(float);
+    constexpr size_t kSeam = kFiringFloats + 16;  // (its whole FiringFunctionData, or its seven floats and the pointer before them, seen in one chunk)
+    MEMORY_BASIC_INFORMATION info;
+    for (uintptr_t at = 0x10000; VirtualQuery(reinterpret_cast<LPCVOID>(at), &info, sizeof(info)) == sizeof(info);) {
+        const uintptr_t end = reinterpret_cast<uintptr_t>(info.BaseAddress) + info.RegionSize;
+        if (info.State == MEM_COMMIT && info.Protect == PAGE_READWRITE) {
+            for (uintptr_t from = reinterpret_cast<uintptr_t>(info.BaseAddress); from + kSeam * sizeof(float) <= end;) {
+                const SIZE_T want = std::min<SIZE_T>(chunkBytes, end - from);
+                SIZE_T got = 0;
+                if (!ReadProcessMemory(self, reinterpret_cast<LPCVOID>(from), chunk.data(), want, &got) || got < kSeam * sizeof(float))
+                    break;
+                const size_t floats = got / sizeof(float);
+                for (size_t i = 1; i + 12 <= floats; ++i) {
+                    const uintptr_t place = from + i * sizeof(float);
+                    if (place >= own && place < own + chunkBytes)
+                        continue;
+                    if (i >= kBefore && i - kBefore + kFiringFloats <= floats && std::fabs(chunk[i] - kJavelinShotStart[0]) < 1e-4f &&
+                        std::fabs(chunk[i + 1] - kJavelinShotStart[1]) < 1e-4f && chunk[i + 2] == 0.0f &&
+                        javelin::FiringOurs(reinterpret_cast<const uint8_t*>(&chunk[i - kBefore]), nullptr) && shots.size() < 16 &&
+                        std::find(shots.begin(), shots.end(), place) == shots.end())
+                        shots.push_back(place);
+                    if (javelin::LockFloats(&chunk[i])) {
+                        uint32_t array = 0;
+                        std::memcpy(&array, &chunk[i - 1], sizeof(array));
+                        if (array >= 0x10000 && arrays.size() < 16 && std::find(arrays.begin(), arrays.end(), array) == arrays.end()) {
+                            arrays.push_back(array);
+                            arrayPlaces.push_back(static_cast<uint32_t>(place));
+                            arrayFloats.insert(arrayFloats.end(), chunk.begin() + i, chunk.begin() + i + 7);
+                        }
+                    }
+                }
+                if (got < want || want < chunkBytes)
+                    break;
+                from += want - kSeam * sizeof(float);  // (across the seam)
+            }
+        }
+        if (end <= at)
+            break;
+        at = end;
+    }
+    scanning.Foreground();  // (the walk over: what follows logs, locks and writes, at the thread's own priority)
+    const size_t known = AddJavelinShots(shots);
+    if (!shots.empty())
+        Log("Javelin: its missile's start found in %zu places, %zu known", shots.size(), known);
+    else if (!known)
+        Log("Javelin: its missile's start not found: the missile starts as the game has it, from its eye (-0.15 -0.30 0)");
+    // Its two controllers' arrays: the one that reads {LockNever, LockOnRadar} (or given already) kept; its secondary's ({LockNever, LockNever}) said and
+    // left; any other read said and left (the enum isn't as the strings' order has it, or it isn't the Javelin's: nothing written).
+    int kept = 0, added = 0, secondary = 0, other = 0;
+    uint32_t keptPlace = 0;  // the first kept array's floats' place (the lock watch's D)
+    {
+        std::lock_guard lock(g_javelinMutex);
+        for (size_t n = 0; n < arrays.size(); ++n) {
+            const uint32_t array = arrays[n];
+            javelin::ZoomLocks z;
+            SIZE_T got = 0;
+            if (!ReadProcessMemory(self, reinterpret_cast<LPCVOID>(static_cast<uintptr_t>(array) - 4), &z, sizeof(z), &got) || got != sizeof(z))
+                continue;
+            const javelin::Lock word = javelin::LockWord(z);
+            if (word == javelin::Lock::kSecondary) {
+                ++secondary;
+                continue;
+            }
+            if (word == javelin::Lock::kNotOurs) {
+                ++other;
+                Log("Javelin: a lock's array like its own at %p reads {%u, %u} (count %u; its data's {4, 1}): left alone", reinterpret_cast<void*>(static_cast<uintptr_t>(array)),
+                    z.type0, z.type1, z.count);
+                continue;
+            }
+            bool have = false;
+            for (const std::atomic<uintptr_t>& slot : g_javelinLocks)
+                have = have || slot.load(std::memory_order_relaxed) == array;
+            for (std::atomic<uintptr_t>& slot : g_javelinLocks)
+                if (!have && !slot.load(std::memory_order_relaxed)) {
+                    slot = array;
+                    have = true;
+                    ++added;
+                }
+            kept += have ? 1 : 0;
+            if (have && !keptPlace) {
+                keptPlace = arrayPlaces[n];
+                std::copy(arrayFloats.begin() + n * 7, arrayFloats.begin() + n * 7 + 7, g_javelinLockRead);  // (its first give's line quotes them)
+            }
+        }
+        // (An array kept anew is given at the next frame's want, whatever an earlier give read: javelin::GivenAfter's -1 is for arrays read before.)
+        if (added)
+            g_javelinLocksGiven = 0;
+    }
+    Log("Javelin: its lock found in %d place%s (%d its secondary controller's, left alone; %d other%s), %llu ms", kept, kept == 1 ? "" : "s", secondary, other,
+        other == 1 ? "" : "s", GetTickCount64() - began);
+    // The lock watch's D (weapon.txt "javelinlockwatch 1", M1): the data object its floats lie in, named by its type within 0x20 bytes before them
+    // (javelin::LockDataAt, every read guarded); none named: said, and no watch this stretch.
+    if (keptPlace && (g_javelinLockWatch.load(std::memory_order_relaxed) || javelin::kLockFieldsMeasured)) {
+        JavelinPages pages;
+        const JavelinReader reader{&pages, &JavelinImage()};
+        const uint32_t d = javelin::LockDataAt(reader, JavelinImage(), keptPlace - 4);
+        g_javelinLockData = d;
+        if (d)
+            Log("Javelin: lock watch: its lock's data at %08X (a LockingControllerData, its floats %u bytes in): the objects holding it to be looked for",
+                d, keptPlace - d);
+        else
+            Log("Javelin: lock watch: no LockingControllerData named within 0x%X bytes before its lock's floats at %08X: no watch this stretch",
+                javelin::kDataBack + 4, keptPlace);
+    }
+    // (Kept nothing, or only arrays it refused: not looked for again this stretch, javelin::SeekNext; something kept: again only once it has all gone.)
+    g_javelinFound = known > 0 || kept > 0;
+    return 0;
+}
+
+// The objects holding its lock's data (weapon.txt "javelinlockwatch 1", M1 of docs/research/javelin.md section 8; once a stretch, D known): one walk of
+// the game's private read-write memory (javelin::HeapPage: committed, private, exactly PAGE_READWRITE, so nothing mapped for the graphics card) for
+// aligned words equal to D, at the lowest priority as every scan; then, at the thread's own, each hit's holder named (javelin::HolderOf, every read
+// guarded: JavelinReader), the player's own told by Route 1 (the review of 2026-12-09: the marines' Javelins share the data): a holder whose address
+// lies in the player's Javelin's weapon object (its first 0x400 bytes) or in an object one of those words points to (its first 0x100). At most four
+// kept, the player's first.
+DWORD WINAPI FindJavelinHolders(LPVOID) {
+    ScanThread scanning(g_scansRunning);  // (StartScan's: the lowest priority through its walk, one at a time)
+    const ULONGLONG began = GetTickCount64();
+    const uint32_t d = g_javelinLockData.load(std::memory_order_relaxed);
+    const HANDLE self = GetCurrentProcess();
+    std::vector<uint32_t> chunk(64 * 1024);
+    const SIZE_T chunkBytes = chunk.size() * sizeof(uint32_t);
+    const auto own = reinterpret_cast<uintptr_t>(chunk.data());
+    std::vector<uint32_t> hits;
+    MEMORY_BASIC_INFORMATION info;
+    for (uintptr_t at = 0x10000; VirtualQuery(reinterpret_cast<LPCVOID>(at), &info, sizeof(info)) == sizeof(info);) {
+        const uintptr_t end = reinterpret_cast<uintptr_t>(info.BaseAddress) + info.RegionSize;
+        if (d && javelin::HeapPage(info.State, info.Type, info.Protect)) {
+            for (uintptr_t from = reinterpret_cast<uintptr_t>(info.BaseAddress); from < end;) {
+                const SIZE_T want = std::min<SIZE_T>(chunkBytes, end - from);
+                SIZE_T got = 0;
+                if (!ReadProcessMemory(self, reinterpret_cast<LPCVOID>(from), chunk.data(), want, &got) || got < sizeof(uint32_t))
+                    break;
+                for (size_t i = 0; i < got / sizeof(uint32_t); ++i) {
+                    const uintptr_t place = from + i * sizeof(uint32_t);
+                    if (chunk[i] == d && (place < own || place >= own + chunkBytes) && hits.size() < 64)
+                        hits.push_back(static_cast<uint32_t>(place));
+                }
+                if (got < want)
+                    break;
+                from += want;
+            }
+        }
+        if (end <= at)
+            break;
+        at = end;
+    }
+    scanning.Foreground();  // (the walk over: what follows reads, logs and locks at the thread's own priority)
+    JavelinPages pages;
+    const javelin::Image& image = JavelinImage();
+    const JavelinReader reader{&pages, &image};
+    // Route 1: the words of the player's Javelin's weapon object, and of each object one of them points to.
+    std::vector<uint32_t> reach;
+    const uint32_t weapon = g_javelinLockWeapon.load(std::memory_order_relaxed);
+    uint32_t words[0x400 / 4] = {};
+    if (weapon && reader.Heap(weapon, words, sizeof(words))) {
+        reach.assign(std::begin(words), std::end(words));
+        for (const uint32_t w : words) {
+            uint32_t inner[0x100 / 4];
+            if (w >= 0x10000 && !(w & 3) && reader.Heap(w, inner, sizeof(inner)))
+                reach.insert(reach.end(), std::begin(inner), std::end(inner));
+        }
+    }
+    JavelinHolder found[8];
+    int count = 0;
+    for (const uint32_t hit : hits) {
+        JavelinHolder h;
+        h.at = javelin::HolderOf(reader, image, hit, h.type, sizeof(h.type));
+        if (!h.at)
+            continue;
+        bool have = false;
+        for (int k = 0; k < count; ++k)
+            have = have || found[k].at == h.at;
+        if (have || count >= static_cast<int>(std::size(found)))
+            continue;
+        h.dWord = hit;
+        h.bytes = javelin::WatchBytes(h.at, hit);
+        h.mine = std::find(reach.begin(), reach.end(), h.at) != reach.end();
+        found[count++] = h;
+    }
+    std::stable_sort(found, found + count, [](const JavelinHolder& a, const JavelinHolder& b) { return a.mine && !b.mine; });
+    const int keep = std::min(count, static_cast<int>(std::size(g_javelinHolders)));
+    {
+        std::lock_guard lock(g_javelinHoldersMutex);
+        for (int k = 0; k < static_cast<int>(std::size(g_javelinHolders)); ++k)
+            g_javelinHolders[k] = k < keep ? found[k] : JavelinHolder{};
+        ++g_javelinHoldersSerial;
+    }
+    char list[640] = "";
+    size_t used = 0;
+    for (int k = 0; k < keep && used + 1 < sizeof(list); ++k) {
+        const int n = std::snprintf(list + used, sizeof(list) - used, "%sa %s at %08X (+0x%02X, %s)", k ? ", " : "", found[k].type, found[k].at,
+                                    found[k].dWord - found[k].at,
+                                    found[k].mine ? "the player's: reached from its Javelin's weapon"
+                                                  : "not reached from the player's weapon: another soldier's, or the client's own");
+        used += n > 0 ? static_cast<size_t>(n) : 0;
+    }
+    Log("Javelin: lock watch: its lock's data at %08X held by %d object%s (%zu word%s equal to it; %d kept, the player's weapon %08X%s): %s, %llu ms", d, count,
+        count == 1 ? "" : "s", hits.size(), hits.size() == 1 ? "" : "s", keep, weapon, weapon && reach.empty() ? " not read" : "", keep ? list : "none",
+        GetTickCount64() - began);
+    return 0;
+}
+
+// Once javelin::kLockFieldsMeasured, without "javelinlockwatch 1" (every player's: once a stretch, D known, the Javelin the game's weapon): the player's
+// own lock holder by Route 1 alone (javelin::RouteHolder: the words of his Javelin's weapon object and of the objects they point to, every read guarded),
+// no walk of memory; kept as the one holder JavelinWatchFrame decodes each frame (its lock's lines and tones). Said once a stretch.
+DWORD WINAPI FindJavelinRoute(LPVOID) {
+    ScanThread scanning(g_scansRunning);  // (StartScan's: one at a time)
+    const ULONGLONG began = GetTickCount64();
+    const uint32_t d = g_javelinLockData.load(std::memory_order_relaxed), weapon = g_javelinLockWeapon.load(std::memory_order_relaxed);
+    JavelinPages pages;
+    const javelin::Image& image = JavelinImage();
+    const JavelinReader reader{&pages, &image};
+    JavelinHolder h;
+    h.at = javelin::RouteHolder(reader, image, weapon, d, h.dWord, h.type, sizeof(h.type));
+    h.bytes = h.at ? javelin::WatchBytes(h.at, h.dWord) : 0;
+    h.mine = h.at != 0;
+    scanning.Foreground();  // (the reads over: the lock and the line at the thread's own priority)
+    {
+        std::lock_guard lock(g_javelinHoldersMutex);
+        for (JavelinHolder& k : g_javelinHolders)
+            k = JavelinHolder{};
+        g_javelinHolders[0] = h;
+        ++g_javelinHoldersSerial;
+    }
+    if (h.at)
+        Log("Javelin: its lock's holder found from the player's Javelin (its weapon %08X): a %s at %08X (its lock's data at +0x%02X), %llu ms: its lock "
+            "said as it's made and lost", weapon, h.type, h.at, h.dWord - h.at, GetTickCount64() - began);
+    else
+        Log("Javelin: its lock's holder not found from the player's Javelin (its weapon %08X, its lock's data at %08X), %llu ms: no lock lines or tones "
+            "this stretch (weapon.txt javelinlockwatch 1 walks memory for it)", weapon, d, GetTickCount64() - began);
+    return 0;
+}
+
+// The lock by the tube's facts this frame (javelin::TubeIn): the aim's source as xr_runtime.cpp's aim block last noted it (aim::LastSource: within
+// kTubeStaleMs, else nothing known and the lock as it is), a hand holding it (hands::HoldsGun: free hands' own, or true while they're dormant, the game's
+// own Javelin at the right controller), the look written (no cutscene or gun's seat, and aim::LastWritten).
+javelin::TubeIn JavelinTubeIn(bool wasPast, ULONGLONG now) {
+    javelin::TubeIn in;
+    const aim::Sourced s = aim::LastSource();
+    in.known = s.at && now >= s.at && now - s.at <= javelin::kTubeStaleMs;
+    in.held = hands::HoldsGun();
+    in.handAim = s.source == aim::Source::kHands || s.source == aim::Source::kTwoHands || s.source == aim::Source::kRightController;
+    float yaw = 0.0f, pitch = 0.0f;
+    in.written = s.writes && aim::LastWritten(yaw, pitch);
+    in.wasPast = wasPast;
+    in.rightDeg = s.rightDeg;
+    in.upDeg = s.upDeg;
+    in.limitDeg = s.limitDeg;
+    return in;
+}
+
+// The lock as it stands, for the launch and press lines: "the lock by the tube given 3.4 s", "the lock withheld: <reason>", "its lock the game's own
+// (zoomed only)", "its lock not found".
+void JavelinLockNowWords(char* out, size_t size, bool on, ULONGLONG now) {
+    bool anyLock = false;
+    for (const std::atomic<uintptr_t>& array : g_javelinLocks)
+        anyLock = anyLock || array.load(std::memory_order_relaxed);
+    if (!on)
+        std::snprintf(out, size, "its lock the game's own (zoomed only)");
+    else if (g_javelinTube.off != javelin::TubeOff::kNone)
+        std::snprintf(out, size, "the lock withheld: %s", javelin::TubeWords(g_javelinTube.off));
+    else if (g_javelinGivenAt)
+        std::snprintf(out, size, "the lock by the tube given %.1f s", static_cast<double>(now - g_javelinGivenAt) / 1000.0);
+    else
+        std::snprintf(out, size, "%s", anyLock ? "the lock by the tube not given yet" : "its lock not found");
+}
+
+// Each frame the Javelin is the game's weapon with the lock watch on (weapon.txt "javelinlockwatch 1", M1; log lines only), or once its lock's fields
+// are measured (javelin.h kLockFieldsMeasured) for every player: its holders asked for once a stretch (D known: with the word the walk of memory,
+// FindJavelinHolders; without it the player's own by Route 1 alone, FindJavelinRoute), then each holder's window read (JavelinReader, every read
+// guarded). With the word its changed words said, at most four lines a second and 600 a stretch, and a holder no longer holding D forgotten, said. Once
+// measured: the player's own holder decoded (javelin::Decode), its lock made and lost said with what and how far, on by default with a budget of its
+// own (JavelinLockLine: whatever the watch says), and lost too as the Javelin leaves the hands mid-lock; its tones played (javelin::ToneNext) only
+// once M2 measures the game silent with no zoom (javelin::kModTones). Render thread.
+struct JavelinWatched {
+    JavelinHolder h;
+    uint8_t last[0x200] = {};
+    bool have = false;
+};
+JavelinWatched g_javelinWatched[4];
+unsigned g_javelinWatchedSerial = ~0u;
+int g_javelinWatchLines = 0, g_javelinWatchSecondLines = 0;
+ULONGLONG g_javelinWatchSecond = 0;
+javelin::LockTrack g_javelinLockTrack;
+int g_javelinLockLines = 0, g_javelinLockSecondLines = 0;  // the lock's own lines (made, lost): their budget, a stretch's and a second's
+ULONGLONG g_javelinLockSecond = 0;
+javelin::Tones g_javelinTones;
+bool g_javelinTonesSaid = false;  // the first tone of a stretch said (or the clips missing said)
+bool JavelinWatchLine() {
+    const ULONGLONG now = GetTickCount64();
+    if (now - g_javelinWatchSecond >= 1000)
+        g_javelinWatchSecond = now, g_javelinWatchSecondLines = 0;
+    if (g_javelinWatchLines >= 600 || g_javelinWatchSecondLines >= 4)
+        return false;
+    ++g_javelinWatchLines, ++g_javelinWatchSecondLines;
+    return true;
+}
+bool JavelinLockLine() {
+    const ULONGLONG now = GetTickCount64();
+    if (now - g_javelinLockSecond >= 1000)
+        g_javelinLockSecond = now, g_javelinLockSecondLines = 0;
+    if (g_javelinLockLines >= 600 || g_javelinLockSecondLines >= 4)
+        return false;
+    ++g_javelinLockLines, ++g_javelinLockSecondLines;
+    return true;
+}
+// What a pointer the lock holds is (seatread.h's measured path for a vehicle: its data +0x14, the data's Mesh +0x170, its name at +0x8; else its type):
+// "a ClientVehicleEntity (vehicles/t90/t90_Mesh)", "a ClientSoldierEntity", "00000000".
+void JavelinWhat(const JavelinReader& reader, uint32_t target, char* out, size_t size) {
+    char type[48];
+    if (!javelin::TypeNameOf(reader, *reader.image, target, type, sizeof(type))) {
+        std::snprintf(out, size, "%08X", target);
+        return;
+    }
+    uint32_t data = 0, mesh = 0, text = 0;
+    char name[64] = {};
+    if (std::strstr(type, "VehicleEntity") && reader.Heap(target + 0x14, &data, 4) && reader.Heap(data + 0x170, &mesh, 4) && reader.Heap(mesh + 0x8, &text, 4) &&
+        (reader.Heap(text, name, sizeof(name) - 1) || reader.Image(text, name, sizeof(name) - 1)) && name[0]) {
+        name[sizeof(name) - 1] = 0;
+        std::snprintf(out, size, "a %s (%s)", type, name);
+        return;
+    }
+    std::snprintf(out, size, "a %s", type);
+}
+// The player's lock this frame as its holder's window decodes it (seen; why: what ended it when it isn't seen, null while it is): its line at each event
+// (locking on and locked on: what, how far; the lock lost on: what, why, how long after locking began), its tones (javelin::kModTones) while the mod
+// holds it (no zoom then: ADS is blocked under free hands; the game's own Javelin may be zoomed, where the game plays its own). Once measured only.
+void JavelinLockSeen(const JavelinReader& reader, const javelin::LockSeen& seen, const char* why, ULONGLONG now) {
+    if constexpr (javelin::kLockFieldsMeasured) {
+        const uint32_t target = seen.state != javelin::LockState::kNone ? seen.target : g_javelinLockTrack.target;
+        const javelin::LockEvent e = javelin::LockNext(g_javelinLockTrack, seen, now);
+        if (e != javelin::LockEvent::kNothing && JavelinLockLine()) {
+            char what[128], away[64] = "how far not measured";
+            JavelinWhat(reader, target, what, sizeof(what));
+            views::BuiltCameras cams;
+            if (seen.havePlace && views::LastCameras(cams))
+                std::snprintf(away, sizeof(away), "%.0f m", std::sqrt((seen.place[0] - cams.gameEye[0]) * (seen.place[0] - cams.gameEye[0]) +
+                                                                    (seen.place[1] - cams.gameEye[1]) * (seen.place[1] - cams.gameEye[1]) +
+                                                                    (seen.place[2] - cams.gameEye[2]) * (seen.place[2] - cams.gameEye[2])));
+            if (e == javelin::LockEvent::kLost)
+                Log("Javelin: the lock lost on %s, %.1f s after its locking began%s%s%s", what, static_cast<double>(now - g_javelinLockTrack.since) / 1000.0,
+                    why ? " (" : "", why ? why : "", why ? ")" : "");
+            else
+                Log("Javelin: %s %s, %s", e == javelin::LockEvent::kLocking ? "locking on" : "locked on", what, away);
+        }
+        if constexpr (javelin::kModTones) {
+            const javelin::Tone tone = javelin::ToneNext(g_javelinTones, skin::JavelinHeld() ? seen.state : javelin::LockState::kNone, now);
+            if (tone != javelin::Tone::kNone) {
+                const char* const clip = tone == javelin::Tone::kTracking ? javelin::kToneTrackingClip : javelin::kToneLockedClip;
+                const bool have = sounds::Have(clip);
+                if (!g_javelinTonesSaid && have)
+                    Log("Javelin: its lock's tones played by the mod (%s.wav: the game's own wave; the game plays none with no zoom, M2)", clip);
+                else if (!g_javelinTonesSaid)
+                    Log("Javelin: its lock's tones: build\\sounds\\%s.wav isn't there (gamesounds.exe makes it at the next start): none played", clip);
+                g_javelinTonesSaid = true;
+                if (have)
+                    sounds::Play(clip, 0.0f);
+            }
+        }
+    } else {
+        (void)reader, (void)seen, (void)why, (void)now;
+    }
+}
+void JavelinWatchFrame(bool current, int slot, ULONGLONG now) {
+    static JavelinPages pages;
+    const JavelinReader reader{&pages, &JavelinImage()};
+    const uint32_t d = g_javelinLockData.load(std::memory_order_relaxed);
+    const bool watch = g_javelinLockWatch.load(std::memory_order_relaxed);
+    if (!current || !d) {
+        JavelinLockSeen(reader, javelin::LockSeen{}, !current ? "out of the hands" : "its lock's data forgotten", now);  // (a lock under way: lost, said)
+        return;
+    }
+    if (!g_javelinHoldersLooked.load(std::memory_order_relaxed) && !ScanRunning()) {
+        uint32_t weapon = 0, blueprint = 0;
+        ammo::SlotIdentity(slot, weapon, blueprint);
+        g_javelinLockWeapon = weapon;
+        g_javelinHoldersLooked = true;
+        g_javelinWatchLines = 0;
+        g_javelinLockLines = 0;
+        g_javelinTonesSaid = false;
+        if (StartScan(watch ? FindJavelinHolders : FindJavelinRoute, nullptr) && watch)
+            Log("Javelin: lock watch: the objects holding its lock's data at %08X looked for (weapon.txt javelinlockwatch 1; the player's Javelin's weapon "
+                "%08X, slot %d)", d, weapon, slot);
+        return;
+    }
+    {
+        std::lock_guard lock(g_javelinHoldersMutex);
+        if (g_javelinHoldersSerial != g_javelinWatchedSerial) {
+            for (size_t k = 0; k < std::size(g_javelinWatched); ++k)
+                g_javelinWatched[k] = JavelinWatched{g_javelinHolders[k]};
+            g_javelinWatchedSerial = g_javelinHoldersSerial;
+        }
+    }
+    bool decoded = false;
+    for (JavelinWatched& w : g_javelinWatched) {
+        if (!w.h.at)
+            continue;
+        uint8_t now8[0x200];
+        uint32_t still = 0;
+        if (!reader.Heap(w.h.dWord, &still, 4) || still != d || !reader.Heap(w.h.at, now8, w.h.bytes)) {
+            if (watch ? JavelinWatchLine() : JavelinLockLine())
+                Log("Javelin: %s the %s at %08X holds its lock's data no more (or can't be read): forgotten", watch ? "lock watch:" : "its lock's holder:",
+                    w.h.type, w.h.at);
+            w = JavelinWatched{};
+            continue;
+        }
+        if (watch && w.have) {
+            char line[1024];
+            size_t n = 0;
+            const auto add = [&line, &n](const char* format, auto... args) {
+                const int wrote = n + 1 < sizeof(line) ? std::snprintf(line + n, sizeof(line) - n, format, args...) : 0;
+                n = wrote > 0 ? std::min(n + static_cast<size_t>(wrote), sizeof(line) - 1) : n;
+            };
+            add("Javelin: lock watch: %s at %08X (%s)", w.h.type, w.h.at, w.h.mine ? "the player's" : "another's");
+            int changes = 0;
+            for (uint32_t o = 0; o + 4 <= w.h.bytes && changes < 8 && n + 200 < sizeof(line); o += 4) {
+                uint32_t a = 0, b = 0;
+                std::memcpy(&a, w.last + o, 4), std::memcpy(&b, now8 + o, 4);
+                if (a == b)
+                    continue;
+                float fa = 0.0f, fb = 0.0f;
+                std::memcpy(&fa, &a, 4), std::memcpy(&fb, &b, 4);
+                const auto plain = [](float f) { return f == 0.0f || (std::isfinite(f) && std::fabs(f) >= 1e-4f && std::fabs(f) <= 1e6f); };
+                char what[96] = "";
+                if (b >= 0x10000 && !(b & 3) && !plain(fb)) {
+                    char named[80];
+                    JavelinWhat(reader, b, named, sizeof(named));
+                    if (named[0] == 'a')
+                        std::snprintf(what, sizeof(what), " (%s)", named);
+                }
+                if (plain(fa) && plain(fb) && !what[0])
+                    add("%s +0x%02X %.3f -> %.3f", changes ? "," : "", o, static_cast<double>(fa), static_cast<double>(fb));
+                else
+                    add("%s +0x%02X %08X -> %08X%s", changes ? "," : "", o, a, b, what);
+                ++changes;
+            }
+            if (changes && JavelinWatchLine())
+                Log("%s", line);
+        }
+        std::memcpy(w.last, now8, w.h.bytes);
+        w.have = true;
+        // Once measured (javelin.h kLockFieldsMeasured): the player's own live lock, made and lost, and its tones.
+        if constexpr (javelin::kLockFieldsMeasured) {
+            if (!decoded && w.h.mine && std::strcmp(w.h.type, javelin::kLockerType) == 0) {
+                decoded = true;
+                JavelinLockSeen(reader, javelin::Decode(now8, w.h.bytes), nullptr, now);
+            }
+        }
+    }
+    if (!decoded)
+        JavelinLockSeen(reader, javelin::LockSeen{}, "its lock's holder not read", now);  // (none decoded this frame: a lock under way lost, said)
+}
+
+// Each frame (Update): its missile's start put back half a second after the last write (whatever the words); whether the Javelin is in the hands (held
+// by the mod, or the game's own current weapon by its name) with its lock the mod's (javelinlock, or as javelinbyhand): its lock given while it is and
+// the game's aim is the tube's line (javelin::TubeNow, docs/research/javelin.md section 8), put back half a second out of the hands, at once when the
+// word goes off or the tube's rule withholds it, given again after 250 ms of the tube's line; its data looked for once a stretch while the lock or the
+// start's writer wants it (javelin::SeekNext: afresh after 15 s out of the hands or in a new life, a load may have moved it). Its launches and the
+// trigger's presses said (javelin::ShotsNext); with weapon.txt "javelinlockwatch 1", its lock's holders watched (JavelinWatchFrame), and once its lock's
+// fields are measured (javelin.h kLockFieldsMeasured) for every player: its lock made and lost said, its tones where the game plays none (kModTones).
+// The Javelin's CLU picture said as it starts (at once) and as it stops (after half a second without it, so a frame's gap says nothing), with why
+// (JavelinFrame, Update's thread).
+void CluPictureFrame(bool held, bool byHand, ULONGLONG now) {
+    static bool s_on = false;
+    static ULONGLONG s_offSince = 0;
+    if (held && CluPictureOn()) {
+        s_offSince = 0;
+        if (!s_on) {
+            s_on = true;
+            Log("Javelin: its CLU picture on: its eyepiece shows the world along the CLU's line, magnified %.2f as the game's own Javelin view (field of "
+                "view %.0f of %.0f), a centre cross and the seek box's corners (5 degrees); the aim and its lock along the CLU's line (weapon.txt cluscope 0: "
+                "off)", javelin::kCluPower, javelin::kCluFov, javelin::kUnzoomedFov);
+        }
+        return;
+    }
+    if (!s_on)
+        return;
+    if (!s_offSince)
+        s_offSince = now ? now : 1;
+    if (now - s_offSince < 500)
+        return;
+    s_on = false;
+    s_offSince = 0;
+    const bool word = !byHand || g_cluScope.load(std::memory_order_relaxed) == 0 || g_scopePower.load(std::memory_order_relaxed) <= 1.0f;
+    Log("Javelin: its CLU picture off (%s)%s", !byHand ? "javelinbyhand 0" : g_cluScope.load(std::memory_order_relaxed) == 0 ? "weapon.txt cluscope 0"
+                                                : word ? "weapon.txt scopepower 0: no lens on any sight" : "out of the hands",
+        word && held ? ": the aim and its lock along the tube's line, as before" : "");
+}
+
+void JavelinFrame() {
+    RestoreJavelinShot();
+    const int lockLine = g_javelinLock.load(std::memory_order_relaxed);
+    const bool byHand = g_javelinByHand.load(std::memory_order_relaxed);
+    const bool on = javelin::LockOn(lockLine, byHand);
+    const int slot = ammo::GameSlot();
+    const bool current = slot >= 0 && javelin::IsJavelinName(ammo::NameInSlot(slot));
+    // (With the lock the mod's only through javelinbyhand, it's wanted only while the mod holds it: the game's own Javelin zooms as before.)
+    const bool held = skin::JavelinHeld();
+    const bool inHands = byHand && lockLine < 0 ? held : held || current;
+    const ULONGLONG now = GetTickCount64();
+    CluPictureFrame(held, byHand, now);  // (its CLU's own picture said as it starts and stops)
+    // The lock by the tube: wanted only while the game's aim is the tube's line (withheld at once or after 400 ms by its reason, given again after 250 ms).
+    bool byTube = true;
+    javelin::TubeIn tube;
+    if (on && inHands) {
+        tube = JavelinTubeIn(g_javelinTube.off == javelin::TubeOff::kPastLimit, now);
+        byTube = javelin::TubeNext(g_javelinTube, javelin::TubeNow(tube), now);
+    } else {
+        g_javelinTube = javelin::Tube{};
+    }
+    const javelin::Step step = javelin::Next(g_javelinWhen, on && byTube, inHands, now);
+    if (step == javelin::Step::kPutBack) {
+        if (!on || !inHands) {
+            if (RestoreJavelinLock(!on ? "its lock the game's own again" : "out of the hands"))
+                g_javelinBack = 0;
+        } else {
+            // Withheld by the tube: at most one line a second, the withholds unsaid meanwhile counted (those of the last 10 s) in the next one.
+            char words[256], why[288], tail[64] = "";
+            javelin::TubeLine(g_javelinTube.off, tube.rightDeg, tube.upDeg, tube.limitDeg, words, sizeof(words));
+            std::snprintf(why, sizeof(why), "the lock withheld: %s", words);
+            const bool say = now - g_javelinWithheldSaidAt >= 1000;
+            int unsaid = 0;
+            for (const ULONGLONG at : g_javelinWithheldUnsaid)
+                unsaid += at && now - at < 10000 ? 1 : 0;
+            if (say && unsaid)
+                std::snprintf(tail, sizeof(tail), " (%d more withhold%s in the last 10 s)", unsaid, unsaid == 1 ? "" : "s");
+            if (RestoreJavelinLock(why, say, tail)) {
+                if (say) {
+                    g_javelinWithheldSaidAt = now;
+                    std::memset(g_javelinWithheldUnsaid, 0, sizeof(g_javelinWithheldUnsaid));
+                } else {
+                    ULONGLONG* oldest = &g_javelinWithheldUnsaid[0];
+                    for (ULONGLONG& at : g_javelinWithheldUnsaid)
+                        oldest = at < *oldest ? &at : oldest;
+                    *oldest = now;
+                }
+                g_javelinBack = say ? 1 : 2;
+            }
+        }
+        g_javelinGivenAt = 0;
+    }
+    // Its data: for the lock while it's wanted (the tube's withholds don't end the stretch: the old want), and for the start's writer while the mod holds
+    // it (javelinbyhand 1 with javelinlock 0 too).
+    bool known = false, anyLock = false;
+    for (const std::atomic<uintptr_t>& place : g_javelinShot)
+        known = known || place.load(std::memory_order_relaxed);
+    for (const std::atomic<uintptr_t>& array : g_javelinLocks)
+        anyLock = anyLock || array.load(std::memory_order_relaxed);
+    const javelin::SeekStep seek = javelin::SeekNext(g_javelinSeek, (on && inHands) || held, ammo::LifeSerial(), now, known || anyLock,
+                                                     g_javelinFound.load(std::memory_order_relaxed), ScanRunning());
+    if (seek.forget) {
+        ForgetJavelin();
+        anyLock = false;
+    }
+    if (seek.look) {
+        g_javelinFound = false;
+        StartScan(FindJavelin, nullptr);
+        Log("Javelin: in the hands (%s): its data looked for (%s)", held ? "held by the mod" : "the game's own",
+            on && inHands ? held ? "its missile's start, and its lock by the aim with no zoom" : "its lock by the aim with no zoom"
+                          : "its missile's start; its lock the game's own, javelinlock 0");
+        return;
+    }
+    if (step == javelin::Step::kWant && anyLock && g_javelinLocksGiven.load(std::memory_order_relaxed) == 0) {
+        std::lock_guard lock(g_javelinMutex);
+        int kept = 0;
+        const int given = JavelinLockWords(true, &kept);
+        g_javelinLocksGiven = javelin::GivenAfter(given, kept);  // (-1: read, none to give: not read again till put back or another is kept)
+        if (given) {
+            if (g_javelinBack == 1)
+                Log("Javelin: the lock given again: the game's aim is the tube's line again (withheld %.1f s)",
+                    static_cast<double>(now - g_javelinTube.withheldAt) / 1000.0);
+            else if (g_javelinBack == 0)
+                Log("Javelin: its lock works with no zoom (%d array%s): hold the tube on a tank %g s, within %g degrees, up to %g m (its data: LockTime %g, "
+                    "AcceptanceAngle %g, RayLength %g, HoldStillThreshold %g)",
+                    given, given == 1 ? "" : "s", g_javelinLockRead[0], g_javelinLockRead[6], g_javelinLockRead[5], g_javelinLockRead[0], g_javelinLockRead[6],
+                    g_javelinLockRead[5], g_javelinLockRead[4]);
+            g_javelinBack = 0;
+            g_javelinGivenAt = now;
+        }
+    }
+    // Its launches and the trigger's presses, said apart (javelin::ShotsNext): the game's own Javelin's launch (the held one's said by hands.cpp's shot),
+    // each press of the game's Fire with a round in it, and no launch within 2 s of the last press. Log lines only.
+    if (current) {
+        int loaded = 0;
+        const bool read = ammo::LoadedInSlot(slot, loaded);
+        bool fireRead = false;
+        const bool fire = qtewatch::FireDown(&fireRead);
+        const javelin::ShotsOut o = javelin::ShotsNext(g_javelinShots, read, loaded, ammo::LifeSerial(), ammo::CountWrites(), fireRead, fire, now);
+        if (o.launched || o.pressed || o.noLaunch) {
+            char lock[160];
+            JavelinLockNowWords(lock, sizeof(lock), on, now);
+            if (o.launched && !held) {
+                char after[64] = "";
+                if (o.sincePress)
+                    std::snprintf(after, sizeof(after), ", %.2f s after the last press", static_cast<double>(o.sincePress) / 1000.0);
+                Log("Javelin: launched (the game's own Javelin, slot %d: its count 1 -> 0%s; %s)", slot, after, lock);
+            }
+            if (o.pressed)
+                Log("Javelin: the game's Fire pressed with a round in it (%s Javelin, slot %d; %s)", held ? "the held" : "the game's own", slot, lock);
+            if (o.noLaunch)
+                Log("Javelin: no launch within %.0f s of the last press of Fire (its count %d; not locked, most likely; %s)", javelin::kNoLaunchMs / 1000.0,
+                    read ? loaded : -1, lock);
+        }
+    } else {
+        g_javelinShots = javelin::Shots{};
+    }
+    if (g_javelinLockWatch.load(std::memory_order_relaxed) || javelin::kLockFieldsMeasured)
+        JavelinWatchFrame(current, slot, now);
+}
+
 // A held kind's data its last scan found, still where it was (the audit of 2026-11-19: each swap between the M4A1, the Mk11 and the M249 scanned all of
 // the game's memory again, 0.6-1.1 s of a core, to find again what was known): every row of its scatter reads as the game's numbers or as written, and
 // for the AT4 a place of its rocket's start is still its own (At4ShotThere, as its writer reads it). Read with ReadProcessMemory (never a pointer the
@@ -9577,10 +12245,20 @@ bool KindDataThere(size_t kind) {
     if (kind == kAt4Gun) {
         std::lock_guard lock(g_at4ShotMutex);
         for (size_t n = 0; n < std::size(g_at4Shot); ++n)
-            if (const uintptr_t place = g_at4Shot[n].load(std::memory_order_relaxed); place && At4ShotThere(place, g_at4ShotLast[n]))
+            if (const uintptr_t place = g_at4Shot[n].load(std::memory_order_relaxed); place && At4ShotThere(place, g_at4ShotLast[n], g_at4DirectionLast[n]))
                 return true;
         return false;
     }
+    if (kind == kJavelinGun) {
+        // (Its sway is the launchers' (ClearLauncherSpread's rows, kept apart from the rifles'): its own start still where it was is enough.)
+        std::lock_guard lock(g_javelinMutex);
+        for (size_t n = 0; n < std::size(g_javelinShot); ++n)
+            if (const uintptr_t place = g_javelinShot[n].load(std::memory_order_relaxed); place && JavelinShotThere(place, g_javelinShotLast[n]))
+                return true;
+        return false;
+    }
+    if (kind == kM320AloneGun)
+        return false;  // (its sway's scan again at each swap back to it: ClearLauncherSpread keeps no rows of its own here)
     std::lock_guard lock(g_rifleSpreadMutex);
     int rows = 0;
     for (const SpreadRow& row : g_rifleSpreadRows) {
@@ -9620,6 +12298,9 @@ bool DrawLauncher(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, I
     } else if (!DrawnLately(g_launcherAt, g_launcherFrame)) {
         return false;
     }
+    // The knife still in a hand (knifehand, a switch's first frame of the launcher): drawn nowhere this frame (DrawGun's reason).
+    if (KnifeInAHand())
+        return true;
     if (!g_launcherOn.load(std::memory_order_relaxed))
         return false;
     // Once for each level's data: its addresses are new after a load, which a long gap without it may have been (as the rifle's), or as soon as they're seen not to be its.
@@ -9850,14 +12531,16 @@ bool DrawLauncherRig(int which, ID3D11DeviceContext* ctx, UINT count, UINT start
     {
         std::lock_guard lock(g_handsMutex);
         const ULONGLONG now = GetTickCount64();
-        if (!g_handsOn || (!DrawnLately(g_launcherAt, g_launcherFrame) && !DrawnLately(g_heldAt, g_heldFrame)))
+        // (Held over the mod's grenade throw too, g_throwHold: the game draws no gun from about +0.35 s to +1.22 s of it, the hands as they hold the gun.)
+        if (!g_handsOn || (!DrawnLately(g_launcherAt, g_launcherFrame) && !DrawnLately(g_heldAt, g_heldFrame) &&
+                           !(g_throwHold.load(std::memory_order_relaxed) && g_throwHoldRig.load(std::memory_order_relaxed))))
             return false;
         skin::HandTargets t = g_hands;
         // In a hand (gun), or with none on it (launcherDrawn: free hands, flying into a hand or lying where it fell), or put away (stowed: drawn nowhere, the hands
         // free); without any, the game's own arms.
         if (!ToArms(t, ctx) || !(t.gun || t.launcherDrawn || t.stowed))
             return false;
-        if (!PlaceOnRig(t, draw, bones, now))
+        if (!PlaceOnRig(t, draw, bones, now, !t_noLearn))  // (t_noLearn: a row made for Dima's draw with a bone of the frame before: placed, nothing learned)
             return false;
     }
     DumpArmPalette(draw.key, t_rig.data(), t_rig.size());
@@ -9867,10 +12550,11 @@ bool DrawLauncherRig(int which, ID3D11DeviceContext* ctx, UINT count, UINT start
     return true;
 }
 
-// A launcher-pose gun in hand as this frame began, and drawn lately: the arms' draws go by its rig.
+// A launcher-pose gun in hand as this frame began, and drawn lately (or held over the mod's grenade throw: g_throwHold): the arms' draws go by its rig.
 bool RigDrawnLately() {
     return g_launcherOn.load(std::memory_order_relaxed) && g_rigThisFrame.load(std::memory_order_relaxed) &&
-           (DrawnLately(g_launcherAt, g_launcherFrame) || DrawnLately(g_heldAt, g_heldFrame));
+           (DrawnLately(g_launcherAt, g_launcherFrame) || DrawnLately(g_heldAt, g_heldFrame) ||
+            (g_throwHold.load(std::memory_order_relaxed) && g_throwHoldRig.load(std::memory_order_relaxed)));
 }
 
 // An arms' draw's palette (bones, as the game sent it, changed in place) placed on the gun in hand: DrawLauncherRig's own placing, under g_handsMutex, t already
@@ -10106,10 +12790,47 @@ struct HeldMagBones {
     // feed arm on its right, which the game also turns its own way: not by hand), turned up with it by the hand as the lid's own bone is, in each pass; -1
     // none (every other gun: bit for bit as before).
     int lidAlso[3] = {-1, -1, -1}, lidAlsoDepth[3] = {-1, -1, -1};
+    // A magazine that's a mesh of its own which the hand works only while the game draws that very one (the MP7's: its regular magazine 576/468, a socket
+    // of its own): with partRequired, HeldMagGun refuses the magazine by hand while the regular one (partCount, partStart) hasn't been drawn with it in the
+    // last 2 s, or while another of its magazines is (alt: the MP7's extended one, 816/0, its rounds 468/816, its depth pass 1284/1284, on the same bones:
+    // partBone, rounds, and altPartDepth its depth pass's two). The alt draws are the gun's own as the regular one's are (drawn seated with it, never at the
+    // view), never worked by hand. false and 0: none, every other gun (bit for bit as before).
+    bool partRequired = false;
+    UINT altPartCount = 0, altPartStart = 0, altRoundsCount = 0, altRoundsStart = 0, altPartDepthCount = 0, altPartDepthStart = 0;
+    int altPartDepth[2] = {-1, -1};
+    // Where its gun's refused reload by hand is told (HeldMagGun's line, the row's reloadUnfitted): its own research note (the street guns'); nullptr
+    // the SCAR-H's, docs/research/scar-h.md 10.2, as before.
+    const char* reloadDoc = nullptr;
+    // A handle that rides a bone of its own (the G36C's: its folding charging handle on its bolt carrier, the carrier's own bone seen in the port):
+    // leverAlso drawn back with the handle as far as the hand draws it (never swung: only the handle swings out on its hinge), in each pass
+    // (leverAlsoDepth its depth pass's, if another); and with leverFromRest both drawn from their rests on the frame while the hand has the handle
+    // (leverRest, leverAlsoRest, the frame's: the game draws them 94 mm back in its own empty reload, a look of its own, so a pull is drawn from home
+    // whatever the game's last look was). -1 and false: none, every other gun (bit for bit as before).
+    int leverAlso = -1, leverAlsoDepth = -1;
+    bool leverFromRest = false;
+    float leverRest[3] = {}, leverAlsoRest[3] = {};
 };
-// The draw is a magazine's own: its other piece (partCount), or that piece's own depth pass (partDepthCount).
+// The draw is one of its other magazine's (HeldMagBones' alt draws: the MP7's extended magazine).
+bool IsAltMagDraw(const HeldMagBones& mag, UINT count, UINT start) {
+    return (mag.altPartCount && count == mag.altPartCount && start == mag.altPartStart) ||
+           (mag.altRoundsCount && count == mag.altRoundsCount && start == mag.altRoundsStart) ||
+           (mag.altPartDepthCount && count == mag.altPartDepthCount && start == mag.altPartDepthStart);
+}
+// The draw is a magazine's own: its other piece (partCount), or that piece's own depth pass (partDepthCount), or one of its other magazine's draws.
 bool IsMagPart(const HeldMagBones& mag, UINT count, UINT start) {
-    return (mag.partCount && count == mag.partCount && start == mag.partStart) || (mag.partDepthCount && count == mag.partDepthCount && start == mag.partDepthStart);
+    return (mag.partCount && count == mag.partCount && start == mag.partStart) || (mag.partDepthCount && count == mag.partDepthCount && start == mag.partDepthStart) ||
+           IsAltMagDraw(mag, count, start);
+}
+// When the held gun's own magazine (partCount) and one of its other magazines (the alt draws) were last drawn with it in the first-person pass: only a row
+// with partRequired notes them (the MP7's), HeldMagGun reads them. 0: not yet.
+std::atomic<ULONGLONG> g_magPartSeenAt{0}, g_magAltSeenAt{0};
+void NoteMagDraws(const HeldMagBones& mag, UINT count, UINT start, ULONGLONG now) {
+    if (!mag.partRequired)
+        return;
+    if (mag.partCount && count == mag.partCount && start == mag.partStart)
+        g_magPartSeenAt.store(now, std::memory_order_relaxed);
+    else if (IsAltMagDraw(mag, count, start))
+        g_magAltSeenAt.store(now, std::memory_order_relaxed);
 }
 struct HeldKind {
     UINT bodyIndices;   // its colour pass's index count
@@ -10128,33 +12849,61 @@ struct HeldKind {
     UINT depthStart = 0; // where its depth pass starts, if not as many indices in as it has
     float right = 0.0f;  // degrees its sights' line lies right of z (toward -x): turned that much too, so they look along the aim (only the AT4's isn't 0;
                          // with 0 every place that turns a gun by its up is as before, bit for bit: hands.cpp's SightsTurn)
+    // A gun not measured in play yet (the SCAR-H's; the 870's was till 2026-12-02, r870rows.h). palmsLearned: its row's palms are a stand-in (where the gun is
+    // drawn in the hand till its rest is learned), never its rest: the game's own rest is taken in play (heldpalms.h, as for a gun the mod doesn't know)
+    // and the hands take the gun only once it is. eyeUnmeasured: the game's zoomed eye on it isn't known (no kHeldEyes row): Sight gives recoil none.
+    // optIn: the row is the mod's only with its weapon.txt word (kOptInPump: "pumpbyhand 1", the 870's; kOptInScarh: "scarh 1", the SCAR-H's;
+    // kOptInJavelin: "javelinbyhand 1", the Javelin's; kOptInM320Alone: "m320alone 1", the standalone M320's; kOptInM98b: "m98b 1", the M98B's;
+    // kOptInAsVal: "asval", the AS Val's, asvalrows::kOnByDefault without the line, off; the Comrades street guns' kOptInF2000 to kOptInP90, "f2000"
+    // and the rest, each its header's kOnByDefault without its line, off till its runbook passes):
+    // without it the gun is one the mod doesn't know (KindOn). 0: always the mod's, every other row.
+    // reloadUnfitted: the hands of its reload by hand aren't fitted from its own recorded reload (the SCAR-H's: scarhrows::kReloadMeasured false; its
+    // hand on the magazine another gun's moved onto it, its release and its handle's travel derived from the mesh): its magazine, handle and bolt by
+    // hand are refused (HeldMagGun gives none: its reload is the game's own, and the mod doesn't count it), but for the measuring session's scripted
+    // tests (weapon.txt "unfitted 1"). Every row whose magazine has no fitted hand is one (UnfittedRowsRefused): a guessed hand is never in play, but for
+    // standInReload: its reload by hand on its stand-in hands all the same, for players (the owner's ask of 2026-12-03, the SCAR-H's alone:
+    // scarhrows::kStandInReload, StandInReloadScarhOnly), its line saying what of it is the game's, what its mesh's, what a stand-in (HeldMagGun).
+    bool palmsLearned = false;
+    bool eyeUnmeasured = false;
+    int optIn = 0;
+    bool reloadUnfitted = false;
+    bool standInReload = false;
     const gunlearn::Row* learned = nullptr;  // a gun the learner learned (#36, LearnedKinds): its row, its body and box for the hands
 };
+constexpr int kOptInPump = 1, kOptInScarh = 2, kOptInJavelin = 3, kOptInM320Alone = 4;
+constexpr int kOptInM98b = 5;  // "m98b 1", the M98B's (m98brows.h; after the launchers' 3 and 4)
+constexpr int kOptInAsVal = 6;  // "asval", the AS Val's (asvalrows.h): asvalrows::kOnByDefault (off) without the line, "asval 0" the game's own
+// The Comrades street guns (lane-streetguns-1209, docs/research/street-guns.md), each its header's kOnByDefault without its line (false till its
+// runbook passes: the game's own), the mod's with "<word> 1" and the game's own with "<word> 0": "f2000" (f2000rows.h), "g36c", "sg553", "mp7",
+// "p90". A row each once its rows are in (StreetRowsOneEach: the table kStreetGuns below names the rows in).
+constexpr int kOptInF2000 = kOptInAsVal + 1, kOptInG36c = kOptInF2000 + 1, kOptInSg553 = kOptInG36c + 1, kOptInMp7 = kOptInSg553 + 1,
+              kOptInP90 = kOptInMp7 + 1;
+constexpr bool StreetRow(int optIn) { return optIn >= kOptInF2000 && optIn <= kOptInP90; }
 // The AN-94 (reloadrec and the mesh, 2026-11-05): the seated magazine on its frame x +-1.3 cm, y -16.2 to 3.3 cm, z 34.8 to 47.0 cm, curving forward; its lever's knob on the right.
-constexpr handmag::Gun kAn94Mag{{0.0f, 0.033f, 0.386f}, {0.0f, -0.075f, 0.410f}, {0.0f, -0.012f, 0.340f}, {0.0f, 0.005f, 0.424f}, -0.05f, {-0.034f, 0.068f, 0.495f}, 0.113f, 25.0f * 3.14159265f / 180.0f, {0.0f, -0.008f, 0.010f}, magposes::kAn94Hold, magposes::kAn94Fingers, false, false, {{0.023f, 0.348f}, {-0.065f, 0.365f}, {-0.152f, 0.404f}}, magposes::kAn94LeverHold, magposes::kAn94LeverFingers, false, {},0.0f, {}, 0.0f, nullptr, magposes::kAn94LeverUnderHold, magposes::kAn94LeverUnderFingers};
+constexpr handmag::Gun kAn94Mag = handmag::WithBase(handmag::Gun{{0.0f, 0.033f, 0.386f}, {0.0f, -0.075f, 0.410f}, {0.0f, -0.012f, 0.340f}, {0.0f, 0.005f, 0.424f}, -0.05f, {-0.034f, 0.068f, 0.495f}, 0.113f, 25.0f * 3.14159265f / 180.0f, {0.0f, -0.008f, 0.010f}, magposes::kAn94Hold, magposes::kAn94Fingers, false, false, {{0.023f, 0.348f}, {-0.065f, 0.365f}, {-0.152f, 0.404f}}, magposes::kAn94LeverHold, magposes::kAn94LeverFingers, false, {},0.0f, {}, 0.0f, nullptr, magposes::kAn94LeverUnderHold, magposes::kAn94LeverUnderFingers}, magposes::kAn94BaseHold, magposes::kAn94BaseFingers, magposes::kAn94BasePlate);
 constexpr HeldMagBones kAn94Bones{&kAn94Mag, 4, 5, 312, 16278, 0, {4, 6}, 5, 2, {-0.013f, -0.266f, 0.070f}, {0.013f, -0.071f, 0.192f}};
 // The RPK-74M: its body is bone 3, bone 0 its lever; the long magazine on its frame x +-1.8 cm, y -21.7 to 1.3 cm, z 37.1 to 58.2 cm, curving forward. No spare copy: its own reload pulls the one off
 // and brings it back.
-constexpr handmag::Gun kRpkMag{{0.0f, 0.013f, 0.414f}, {0.0f, -0.10f, 0.46f}, {0.0f, -0.03f, 0.36f}, {0.0f, -0.01f, 0.45f}, -0.05f, {-0.05f, 0.04f, 0.48f}, 0.10f, 25.0f * 3.14159265f / 180.0f, {0.0f, -0.015f, 0.06f}, magposes::kRpkHold, magposes::kRpkFingers, false, false, {{0.001f, 0.378f}, {-0.102f, 0.414f}, {-0.205f, 0.524f}}, magposes::kRpkLeverOverHold, magposes::kRpkLeverOverFingers, false, {},0.0f, {}, 0.08f, nullptr, magposes::kRpkLeverUnderHold, magposes::kRpkLeverUnderFingers};
+constexpr handmag::Gun kRpkMag = handmag::WithBase(handmag::Gun{{0.0f, 0.013f, 0.414f}, {0.0f, -0.10f, 0.46f}, {0.0f, -0.03f, 0.36f}, {0.0f, -0.01f, 0.45f}, -0.05f, {-0.05f, 0.04f, 0.48f}, 0.10f, 25.0f * 3.14159265f / 180.0f, {0.0f, -0.015f, 0.06f}, magposes::kRpkHold, magposes::kRpkFingers, false, false, {{0.001f, 0.378f}, {-0.102f, 0.414f}, {-0.205f, 0.524f}}, magposes::kRpkLeverOverHold, magposes::kRpkLeverOverFingers, false, {},0.0f, {}, 0.08f, nullptr, magposes::kRpkLeverUnderHold, magposes::kRpkLeverUnderFingers}, magposes::kRpkBaseHold, magposes::kRpkBaseFingers, magposes::kRpkBasePlate);
 constexpr HeldMagBones kRpkBones{&kRpkMag, 1, -1, 312, 24492, 0, {1, 4}, -1, 0, {-0.018f, -0.307f, 0.061f}, {0.018f, -0.077f, 0.272f}};
 // The AEK-971 (reloadrec and the mesh): knocks its magazine out in its own reload, as the AN-94: bone 3 is the spare that flies off, parked behind the gun till then. Its lever's knob on the right.
-constexpr handmag::Gun kAek971Mag{{0.0f, 0.014f, 0.415f}, {0.0f, -0.088f, 0.436f}, {0.0f, -0.031f, 0.370f}, {0.0f, -0.014f, 0.453f}, -0.05f, {-0.031f, 0.054f, 0.451f}, 0.092f, 25.0f * 3.14159265f / 180.0f, {0.0f, 0.0f, 0.0f}, magposes::kAek971Hold, magposes::kAek971Fingers, false, false, {{0.005f, 0.378f}, {-0.082f, 0.395f}, {-0.169f, 0.433f}}, magposes::kAek971LeverHold, magposes::kAek971LeverFingers, false, {},0.0f, {}, 0.0f, nullptr, magposes::kAek971LeverUnderHold, magposes::kAek971LeverUnderFingers};
+constexpr handmag::Gun kAek971Mag = handmag::WithBase(handmag::Gun{{0.0f, 0.014f, 0.415f}, {0.0f, -0.088f, 0.436f}, {0.0f, -0.031f, 0.370f}, {0.0f, -0.014f, 0.453f}, -0.05f, {-0.031f, 0.054f, 0.451f}, 0.092f, 25.0f * 3.14159265f / 180.0f, {0.0f, 0.0f, 0.0f}, magposes::kAek971Hold, magposes::kAek971Fingers, false, false, {{0.005f, 0.378f}, {-0.082f, 0.395f}, {-0.169f, 0.433f}}, magposes::kAek971LeverHold, magposes::kAek971LeverFingers, false, {},0.0f, {}, 0.0f, nullptr, magposes::kAek971LeverUnderHold, magposes::kAek971LeverUnderFingers}, magposes::kAek971BaseHold, magposes::kAek971BaseFingers, magposes::kAek971BasePlate);
 constexpr HeldMagBones kAek971Bones{&kAek971Mag, 0, 3, 318, 21615, 0, {0, 5}, 3, 2, {-0.013f, -0.282f, 0.068f}, {0.013f, -0.089f, 0.189f}};
 // The AK-74M: its magazine in two draws, the rounds a third; pulled off and brought back in its own reload, no spare. The long bar along its right side is its lever, the knob at its front.
-constexpr handmag::Gun kAk74Mag{{0.0f, -0.002f, 0.417f}, {0.0f, -0.102f, 0.438f}, {0.0f, -0.047f, 0.372f}, {0.0f, -0.030f, 0.455f}, -0.05f, {-0.037f, 0.036f, 0.497f}, 0.099f, 25.0f * 3.14159265f / 180.0f, {0.0f, 0.0f, 0.0f}, magposes::kAk74Hold, magposes::kAk74Fingers, false, false, {{-0.012f, 0.380f}, {-0.099f, 0.396f}, {-0.187f, 0.435f}}, magposes::kAk74LeverHold, magposes::kAk74LeverFingers, false, {},0.0f, {}, 0.0f, nullptr, magposes::kAk74LeverUnderHold, magposes::kAk74LeverUnderFingers};
+constexpr handmag::Gun kAk74Mag = handmag::WithBase(handmag::Gun{{0.0f, -0.002f, 0.417f}, {0.0f, -0.102f, 0.438f}, {0.0f, -0.047f, 0.372f}, {0.0f, -0.030f, 0.455f}, -0.05f, {-0.037f, 0.036f, 0.497f}, 0.099f, 25.0f * 3.14159265f / 180.0f, {0.0f, 0.0f, 0.0f}, magposes::kAk74Hold, magposes::kAk74Fingers, false, false, {{-0.012f, 0.380f}, {-0.099f, 0.396f}, {-0.187f, 0.435f}}, magposes::kAk74LeverHold, magposes::kAk74LeverFingers, false, {},0.0f, {}, 0.0f, nullptr, magposes::kAk74LeverUnderHold, magposes::kAk74LeverUnderFingers}, magposes::kAk74BaseHold, magposes::kAk74BaseFingers, magposes::kAk74BasePlate);
 constexpr HeldMagBones kAk74Bones{&kAk74Mag, 3, -1, 312, 21723, 0, {3, 4}, -1, 1, {-0.013f, -0.287f, 0.070f}, {0.013f, -0.092f, 0.191f}, 894, 22035};
 // The G3A3: a straight wide magazine, held as the M416's (the fit starts from that hold), rocked in only a little. Its cocking handle is on its LEFT, far forward over the handguard: 17 cm of travel in its reload.
-constexpr handmag::Gun kG3Mag{{0.0f, 0.033f, 0.481f}, {0.0f, -0.055f, 0.450f}, {0.0f, -0.012f, 0.429f}, {0.0f, 0.005f, 0.525f}, -0.05f, {0.022f, 0.078f, 0.770f}, 0.17f, 10.0f * 3.14159265f / 180.0f, {0.0f, 0.0f, 0.0f}, magposes::kG3a3Hold, magposes::kG3a3Fingers, false, false, {{0.026f, 0.438f}, {-0.045f, 0.441f}, {-0.115f, 0.460f}}, magposes::kG3a3LeverHold, magposes::kG3a3LeverFingers, false, {},53.0f * 3.14159265f / 180.0f, {0.001f, 0.738f}};
+constexpr handmag::Gun kG3Mag = handmag::WithBase(handmag::Gun{{0.0f, 0.033f, 0.481f}, {0.0f, -0.055f, 0.450f}, {0.0f, -0.012f, 0.429f}, {0.0f, 0.005f, 0.525f}, -0.05f, {0.022f, 0.078f, 0.770f}, 0.17f, 10.0f * 3.14159265f / 180.0f, {0.0f, 0.0f, 0.0f}, magposes::kG3a3Hold, magposes::kG3a3Fingers, false, false, {{0.026f, 0.438f}, {-0.045f, 0.441f}, {-0.115f, 0.460f}}, magposes::kG3a3LeverHold, magposes::kG3a3LeverFingers, false, {},53.0f * 3.14159265f / 180.0f, {0.001f, 0.738f}}, magposes::kG3a3BaseHold, magposes::kG3a3BaseFingers, magposes::kG3a3BasePlate);
 constexpr HeldMagBones kG3Bones{&kG3Mag, 1, -1, 0, 0, 0, {1, -1}, -1, 3, {-0.016f, -0.240f, 0.058f}, {0.015f, -0.084f, 0.149f}};
 // The KH2002: a bullpup with a magazine button: its magazine behind its grip, its charging handle a hook on top, under the carrying handle.
-constexpr handmag::Gun kKh2002Mag{{0.0f, -0.010f, 0.159f}, {0.0f, -0.060f, 0.150f}, {0.0f, -0.055f, 0.123f}, {0.0f, -0.038f, 0.187f}, -0.05f, {0.0f, 0.058f, 0.392f}, 0.085f, 0.0f, {0.0f, 0.0f, 0.0f}, magposes::kKh2002Hold, magposes::kKh2002Fingers, true, false, {}, magposes::kKh2002LeverHold, magposes::kKh2002LeverFingers};
+constexpr handmag::Gun kKh2002Mag = handmag::WithBase(handmag::Gun{{0.0f, -0.010f, 0.159f}, {0.0f, -0.060f, 0.150f}, {0.0f, -0.055f, 0.123f}, {0.0f, -0.038f, 0.187f}, -0.05f, {0.0f, 0.058f, 0.392f}, 0.085f, 0.0f, {0.0f, 0.0f, 0.0f}, magposes::kKh2002Hold, magposes::kKh2002Fingers, true, false, {}, magposes::kKh2002LeverHold, magposes::kKh2002LeverFingers}, magposes::kKh2002BaseHold, magposes::kKh2002BaseFingers, magposes::kKh2002BasePlate);
 constexpr HeldMagBones kKh2002Bones{&kKh2002Mag, 1, -1, 312, 15237, 0, {1, 4}, -1, 2, {-0.013f, -0.189f, 0.068f}, {0.013f, -0.088f, 0.123f}};
 // The M16A4 and the M4A1: the M416's family: magazine buttons, straight in; the T handle at the back of the receiver is the lever, pulled with its two fingers; a bolt that locks back, slapped home on the left side; the port's cover. Their
 // rounds come first in the buffer. Flat tops: no iron sights of their own.
 constexpr float kPortCoverShut = 195.0f * 3.14159265f / 180.0f;  // from hanging straight down to lying on the receiver's side, which leans in about 15 degrees there (the mesh)
-constexpr handmag::Gun kM16Mag{{0.0f, 0.016f, 0.451f}, {0.0f, -0.136f, 0.464f}, {0.0f, -0.029f, 0.407f}, {0.0f, -0.012f, 0.487f}, -0.075f, {0.0f, 0.05f, 0.292f}, 0.08f, 0.0f, {0.0f, 0.0f, 0.0f}, magposes::kM16a4Hold, magposes::kM16a4Fingers, true, false, {}, magposes::kM16a4LeverHold, magposes::kM16a4LeverFingers, true, {0.03f, -0.015f, 0.406f}};
+constexpr handmag::Gun kM16Mag = handmag::WithBase(handmag::Gun{{0.0f, 0.016f, 0.451f}, {0.0f, -0.136f, 0.464f}, {0.0f, -0.029f, 0.407f}, {0.0f, -0.012f, 0.487f}, -0.075f, {0.0f, 0.05f, 0.292f}, 0.08f, 0.0f, {0.0f, 0.0f, 0.0f}, magposes::kM16a4Hold, magposes::kM16a4Fingers, true, false, {}, magposes::kM16a4LeverHold, magposes::kM16a4LeverFingers, true, {0.03f, -0.015f, 0.406f}}, magposes::kM16a4BaseHold, magposes::kM16a4BaseFingers, magposes::kM16a4BasePlate);
 constexpr HeldMagBones kM16Bones{&kM16Mag, 2, -1, 312, 0, 0, {0, 1}, -1, 0, {-0.017f, -0.322f, 0.076f}, {0.017f, -0.093f, 0.173f}, 0, 0, 2, 0, 0, 0, -1, -1, {-0.0175f, 0.0193f}, 204, 2949, 24393};
-constexpr handmag::Gun kM4Mag{{0.0f, 0.016f, 0.451f}, {0.0f, -0.133f, 0.461f}, {0.0f, -0.029f, 0.407f}, {0.0f, -0.012f, 0.487f}, -0.077f, {0.0f, 0.05f, 0.292f}, 0.08f, 0.0f, {0.0f, 0.0f, 0.0f}, magposes::kM4a1Hold, magposes::kM4a1Fingers, true, false, {}, magposes::kM4a1LeverHold, magposes::kM4a1LeverFingers, true, {0.03f, -0.015f, 0.406f}};
+constexpr handmag::Gun kM4Mag = handmag::WithBase(handmag::Gun{{0.0f, 0.016f, 0.451f}, {0.0f, -0.133f, 0.461f}, {0.0f, -0.029f, 0.407f}, {0.0f, -0.012f, 0.487f}, -0.077f, {0.0f, 0.05f, 0.292f}, 0.08f, 0.0f, {0.0f, 0.0f, 0.0f}, magposes::kM4a1Hold, magposes::kM4a1Fingers, true, false, {}, magposes::kM4a1LeverHold, magposes::kM4a1LeverFingers, true, {0.03f, -0.015f, 0.406f}}, magposes::kM4a1BaseHold, magposes::kM4a1BaseFingers, magposes::kM4a1BasePlate);
 constexpr HeldMagBones kM4Bones{&kM4Mag, 3, -1, 312, 0, 0, {0, 4}, -1, 0, {-0.013f, -0.313f, 0.076f}, {0.013f, -0.093f, 0.172f}, 0, 0, 1, 0, 0, 0, 1, 2, {-0.0175f, 0.0177f}};
 // The M240: belt fed. Its ammunition box by hand as a magazine, no button, nothing to knock it out with: the box pulled off, a fresh one up into its place; the belt goes and comes with the box; its lever on the right, 13 cm.
 constexpr handmag::BeltGun kM240Belt{{0.068f, 0.568f}, 103.0f * 3.14159265f / 180.0f, {0.048f, 0.087f, 0.335f}, magposes::kM240LidHold, magposes::kM240LidFingers, magposes::kM240BeltHanging, magposes::kM240BeltLaid, {0.4884f, 1.0245f, 0.2538f}, magposes::kBeltPinchFingers, {0.012f, 0.0535f, 0.519f}, {0.085f, -0.035f, 0.52f},
@@ -10165,14 +12914,70 @@ constexpr HeldMagBones kM240Bones{&kM240Mag, 4, -1, 60, 2304, 0, {5, -1}, -1, 2,
 // The AKS-74u (Semper Fidelis, measured 2026-11-18; docs/research/aks74u.md): the AK-74M's short sister. Its magazine in two draws (bone 3 of the body, and 894 more on that bone), the rounds a
 // third; rocked off forward and brought back in its own reload, no spare. Its bolt and the bolt's handle on its right are bone 0, which the game moves as it fires (9.4 cm); its own empty reload
 // reaches over the top and draws it 6.4 to 6.8 cm.
-constexpr handmag::Gun kAks74uMag{{0.0f, 0.011f, 0.410f}, {0.0f, -0.092f, 0.430f}, {0.0f, -0.034f, 0.365f}, {0.0f, -0.017f, 0.447f}, -0.05f, {-0.037f, 0.036f, 0.4715f}, 0.094f, 25.0f * 3.14159265f / 180.0f, {0.0f, 0.0f, 0.0f}, magposes::kAks74uHold, magposes::kAks74uFingers, false, false, {{0.001f, 0.378f}, {-0.084f, 0.390f}, {-0.169f, 0.428f}}, magposes::kAks74uLeverHold, magposes::kAks74uLeverFingers, false, {},0.0f, {}, 0.0f, nullptr, magposes::kAks74uLeverUnderHold, magposes::kAks74uLeverUnderFingers};
+constexpr handmag::Gun kAks74uMag = handmag::WithBase(handmag::Gun{{0.0f, 0.011f, 0.410f}, {0.0f, -0.092f, 0.430f}, {0.0f, -0.034f, 0.365f}, {0.0f, -0.017f, 0.447f}, -0.05f, {-0.037f, 0.036f, 0.4715f}, 0.094f, 25.0f * 3.14159265f / 180.0f, {0.0f, 0.0f, 0.0f}, magposes::kAks74uHold, magposes::kAks74uFingers, false, false, {{0.001f, 0.378f}, {-0.084f, 0.390f}, {-0.169f, 0.428f}}, magposes::kAks74uLeverHold, magposes::kAks74uLeverFingers, false, {},0.0f, {}, 0.0f, nullptr, magposes::kAks74uLeverUnderHold, magposes::kAks74uLeverUnderFingers}, magposes::kAks74uBaseHold, magposes::kAks74uBaseFingers, magposes::kAks74uBasePlate);
 constexpr HeldMagBones kAks74uBones{&kAks74uMag, 3, -1, 312, 18957, 0, {3, 4}, -1, 0, {-0.0144f, -0.278f, 0.077f}, {0.0146f, -0.088f, 0.196f}, 894, 18063};
+// The AS Val (Comrades, Dima's own gun, measured 2026-12-09: asvalrows.h, docs/research/as-val.md): the AK family's block, its magazine curved, rocked
+// off its front hook and back about it as its own reloads do, no button, no spare; its rounds a draw of their own on its magazine (312/15012, as the
+// AKS-74u's); its bolt handle the slide bone's knob on its right, drawn 10 cm in its own empty reload, the left hand over the top.
+constexpr HeldMagBones kAsValBones{.gun = &asvalrows::kMag, .colour = asvalrows::kMagBone, .spareColour = -1, .roundsCount = asvalrows::kRoundsCount,
+                                   .roundsStart = asvalrows::kRoundsStart, .rounds = 0, .depth = {asvalrows::kMagBone, asvalrows::kDepthRounds},
+                                   .spareDepth = -1, .lever = asvalrows::kSlideBone,
+                                   .boxMin = {asvalrows::kBoxMin[0], asvalrows::kBoxMin[1], asvalrows::kBoxMin[2]},
+                                   .boxMax = {asvalrows::kBoxMax[0], asvalrows::kBoxMax[1], asvalrows::kBoxMax[2]}};
+// The F2000 (Comrades' street, measured 2026-12-09: f2000rows.h, docs/research/street-guns.md): its magazine behind the grip in the stock (a bullpup),
+// its rounds a draw of their own on their own bone 0; its depth pass the colour's five bones in order, then the rounds (5). Its charging handle on its
+// left, forward on its top, a part of its own (bone 1, Wep_Slide).
+constexpr HeldMagBones kF2000Bones{.gun = &f2000rows::kMag, .colour = f2000rows::kMagBone, .spareColour = -1, .roundsCount = f2000rows::kRoundsCount,
+                                   .roundsStart = f2000rows::kRoundsStart, .rounds = 0, .depth = {f2000rows::kMagBone, f2000rows::kDepthRounds},
+                                   .spareDepth = -1, .lever = f2000rows::kHandleBone,
+                                   .boxMin = {f2000rows::kBoxMin[0], f2000rows::kBoxMin[1], f2000rows::kBoxMin[2]},
+                                   .boxMax = {f2000rows::kBoxMax[0], f2000rows::kBoxMax[1], f2000rows::kBoxMax[2]}};
+// The SG 553 (Comrades' street, measured 2026-12-09: sg553rows.h, docs/research/street-guns.md): its curved magazine rocked off its front hook, the AK
+// way; its rounds a draw of their own on their own bone 0; its depth pass the colour's four bones in order, then the rounds (4). Its charging handle on
+// its right (bone 0, Wep_Slide), never moved by the game.
+constexpr HeldMagBones kSg553Bones{.gun = &sg553rows::kMag, .colour = sg553rows::kMagBone, .spareColour = -1, .roundsCount = sg553rows::kRoundsCount,
+                                   .roundsStart = sg553rows::kRoundsStart, .rounds = 0, .depth = {sg553rows::kMagBone, sg553rows::kDepthRounds},
+                                   .spareDepth = -1, .lever = sg553rows::kHandleBone,
+                                   .boxMin = {sg553rows::kBoxMin[0], sg553rows::kBoxMin[1], sg553rows::kBoxMin[2]},
+                                   .boxMax = {sg553rows::kBoxMax[0], sg553rows::kBoxMax[1], sg553rows::kBoxMax[2]}, .reloadDoc = sg553rows::kReloadDoc};
+// The MP7 (mp7rows.h): its magazine a socket of its own up its grip (the Saiga 12K's form): the regular one 576/468 on its own bone 0, its rounds
+// 468/0 on theirs, its depth pass 1044/1044 (the rounds 0, the magazine 1); the extended one's three draws the alt ones. Its reload by hand refused
+// till its own recorded reload (reloadUnfitted), and only ever with its regular magazine drawn (partRequired).
+constexpr HeldMagBones kMp7Bones{.gun = &mp7rows::kMag, .colour = -1, .spareColour = -1, .roundsCount = mp7rows::kRoundsCount,
+                                 .roundsStart = mp7rows::kRoundsStart, .rounds = mp7rows::kRoundsBone, .depth = {-1, -1}, .spareDepth = -1,
+                                 .lever = mp7rows::kHandleBone, .boxMin = {mp7rows::kBoxMin[0], mp7rows::kBoxMin[1], mp7rows::kBoxMin[2]},
+                                 .boxMax = {mp7rows::kBoxMax[0], mp7rows::kBoxMax[1], mp7rows::kBoxMax[2]}, .partCount = mp7rows::kMagCount,
+                                 .partStart = mp7rows::kMagStart, .partBone = mp7rows::kMagBone, .partDepthCount = mp7rows::kMagDepthCount,
+                                 .partDepthStart = mp7rows::kMagDepthStart, .partDepth = {mp7rows::kDepthMagBone, mp7rows::kDepthRoundsBone},
+                                 .partRequired = true, .altPartCount = mp7rows::kExtMagCount, .altPartStart = mp7rows::kExtMagStart,
+                                 .altRoundsCount = mp7rows::kExtRoundsCount, .altRoundsStart = mp7rows::kExtRoundsStart,
+                                 .altPartDepthCount = mp7rows::kExtDepthCount, .altPartDepthStart = mp7rows::kExtDepthStart,
+                                 .altPartDepth = {mp7rows::kExtDepthMagBone, mp7rows::kExtDepthRoundsBone}, .reloadDoc = mp7rows::kReloadDoc};
+static_assert(mp7rows::kExtMagBone == mp7rows::kMagBone && mp7rows::kExtRoundsBone == mp7rows::kRoundsBone,
+              "the MP7's extended magazine on the regular one's bones (HeldMagBones' alt draws: partBone and rounds)");
+// The G36C (Comrades' street, measured 2026-12-09: g36crows.h, docs/research/street-guns.md): its curved magazine rocked off its front hook, the AK
+// way; its rounds a draw of their own on their own bone 0; its depth pass the colour's five bones in order, then the rounds (5). Its folding charging
+// handle (bone 2) on its bolt carrier (bone 3): the hand swings the handle out and draws both back (leverAlso), from their rests (leverFromRest).
+constexpr HeldMagBones kG36cBones{.gun = &g36crows::kMag, .colour = g36crows::kMagBone, .spareColour = -1, .roundsCount = g36crows::kRoundsCount,
+                                  .roundsStart = g36crows::kRoundsStart, .rounds = 0, .depth = {g36crows::kMagBone, g36crows::kDepthRounds},
+                                  .spareDepth = -1, .lever = g36crows::kHandleBone,
+                                  .boxMin = {g36crows::kBoxMin[0], g36crows::kBoxMin[1], g36crows::kBoxMin[2]},
+                                  .boxMax = {g36crows::kBoxMax[0], g36crows::kBoxMax[1], g36crows::kBoxMax[2]}, .reloadDoc = g36crows::kReloadDoc,
+                                  .leverAlso = g36crows::kCarrierBone, .leverFromRest = true,
+                                  .leverRest = {g36crows::kHandleRest[0], g36crows::kHandleRest[1], g36crows::kHandleRest[2]},
+                                  .leverAlsoRest = {g36crows::kCarrierRest[0], g36crows::kCarrierRest[1], g36crows::kCarrierRest[2]}};
+// The P90 (Comrades' street, measured 2026-12-09: p90rows.h, docs/research/street-guns.md): its magazine along its top, a bone of its body (0), its
+// rounds part of it (no draw of their own); its depth pass the colour's four bones in order. Its cocking knobs (bone 1), drawn straight back.
+constexpr HeldMagBones kP90Bones{.gun = &p90rows::kMag, .colour = p90rows::kMagBone, .spareColour = -1, .roundsCount = 0, .roundsStart = 0, .rounds = 0,
+                                 .depth = {p90rows::kMagBone, -1}, .spareDepth = -1, .lever = p90rows::kKnobsBone,
+                                 .boxMin = {p90rows::kBoxMin[0], p90rows::kBoxMin[1], p90rows::kBoxMin[2]},
+                                 .boxMax = {p90rows::kBoxMax[0], p90rows::kBoxMax[1], p90rows::kBoxMax[2]}, .reloadDoc = p90rows::kReloadDoc};
 // The UMP-45 (Semper Fidelis, measured 2026-11-18; docs/research/ump45.md): a straight box magazine in a deep well (5.4 cm of it inside), no button: drawn straight down by the hand, as its own
 // reload does (22 cm down, then away). Its cocking handle on its LEFT over the handguard, the HK way: its own empty reload draws it 8.3 cm back, turns it 52 degrees up into its notch (about the
 // gun's z through x 0, y 0.0564; it rests 6.6 cm back there) while the magazine is changed, then knocks it down. Its rounds come first in the buffer; its depth pass orders its bones its own way
 // (0 the rounds, 1 the magazine, 2 the handle, 3 the frame). No knock: a fresh magazine doesn't strike this one out (its own reload never does, the well is deep and straight, and the
 // user's list of guns for that has no UMP: asked in the catalogue's decisions). Its back edge, were it wanted: {y, z} (0.017 0.417), (-0.093 0.436), (-0.2025 0.4565).
-constexpr handmag::Gun kUmp45Mag{{0.0f, 0.027f, 0.436f}, {0.0f, -0.120f, 0.461f}, {0.0f, -0.018f, 0.408f}, {0.0f, -0.001f, 0.456f}, -0.054f, {0.026f, 0.061f, 0.5715f}, 0.083f, 0.0f, {0.0f, 0.0f, 0.0f}, magposes::kUmp45Hold, magposes::kUmp45Fingers, false, true, {}, magposes::kUmp45LeverHold, magposes::kUmp45LeverFingers, false, {},0.0f, {}, 0.0f, nullptr, nullptr, nullptr, true, 51.8f * 3.14159265f / 180.0f, {0.0f, 0.0564f}, 0.0655f};
+constexpr handmag::Gun kUmp45Mag = handmag::WithBase(handmag::Gun{{0.0f, 0.027f, 0.436f}, {0.0f, -0.120f, 0.461f}, {0.0f, -0.018f, 0.408f}, {0.0f, -0.001f, 0.456f}, -0.054f, {0.026f, 0.061f, 0.5715f}, 0.083f, 0.0f, {0.0f, 0.0f, 0.0f}, magposes::kUmp45Hold, magposes::kUmp45Fingers, false, true, {}, magposes::kUmp45LeverHold, magposes::kUmp45LeverFingers, false, {},0.0f, {}, 0.0f, nullptr, nullptr, nullptr, true, 51.8f * 3.14159265f / 180.0f, {0.0f, 0.0564f}, 0.0655f}, magposes::kUmp45BaseHold, magposes::kUmp45BaseFingers, magposes::kUmp45BasePlate);
 constexpr HeldMagBones kUmp45Bones{&kUmp45Mag, 0, -1, 234, 0, 0, {1, 0}, -1, 1, {-0.019f, -0.309f, 0.074f}, {0.019f, -0.067f, 0.127f}, 0, 0, 2};
 // The Mk11 Mod 0 (Operation Swordbreaker, measured 2026-11-18; docs/research/mk11.md): an AR-10, so the M16 family's block: a magazine button, the magazine straight down and up (its own
 // reload: 0.4 s down, the fresh one seated 1.2 s after), the T handle at the back of the receiver (its ears at y 0.046 to 0.0565, z 0.269 to 0.278), a bolt that locks back on an empty
@@ -10182,7 +12987,7 @@ constexpr HeldMagBones kUmp45Bones{&kUmp45Mag, 0, -1, 234, 0, 0, {1, 0}, -1, 1, 
 // (14670 = 1902 + 312 + 12456): bone 0 the frame, 1 and 2 the magazine, 3 the trigger, 4 the port's cover.
 // Not as the M4A1's: no bone for its T handle (it's the frame's, so no lever bone here: the hand draws it, and it's drawn moving with the hand apart from the body, its runs
 // in handleruns.h), and its port's cover is drawn shut by the game, on a bone that never moves, so it's left as it is (no cover fields).
-constexpr handmag::Gun kMk11Mag{{0.0f, -0.026f, 0.450f}, {0.0f, -0.090f, 0.450f}, {0.0f, -0.071f, 0.400f}, {0.0f, -0.054f, 0.492f}, -0.032f, {0.0f, 0.051f, 0.274f}, 0.08f, 0.0f, {0.0f, 0.0f, 0.0f}, magposes::kMk11Hold, magposes::kMk11Fingers, true, false, {}, magposes::kMk11LeverHold, magposes::kMk11LeverFingers, true, {0.024f, 0.005f, 0.401f}};
+constexpr handmag::Gun kMk11Mag = handmag::WithBase(handmag::Gun{{0.0f, -0.026f, 0.450f}, {0.0f, -0.090f, 0.450f}, {0.0f, -0.071f, 0.400f}, {0.0f, -0.054f, 0.492f}, -0.032f, {0.0f, 0.051f, 0.274f}, 0.08f, 0.0f, {0.0f, 0.0f, 0.0f}, magposes::kMk11Hold, magposes::kMk11Fingers, true, false, {}, magposes::kMk11LeverHold, magposes::kMk11LeverFingers, true, {0.024f, 0.005f, 0.401f}}, magposes::kMk11BaseHold, magposes::kMk11BaseFingers, magposes::kMk11BasePlate);
 constexpr HeldMagBones kMk11Bones{.gun = &kMk11Mag, .colour = 3, .spareColour = -1, .roundsCount = 312, .roundsStart = 1902, .rounds = 0, .depth = {1, 2}, .spareDepth = -1, .lever = -1,
                                   .boxMin = {-0.015f, -0.189f, 0.023f}, .boxMax = {0.013f, -0.093f, 0.107f}, .partCount = 1902, .partStart = 0, .partBone = 1};
 // The M249 (Operation Swordbreaker, measured 2026-11-18; docs/research/m249.md): belt fed, the M240's block on its own numbers, its rows in m249rows.h (which
@@ -10234,6 +13039,34 @@ constexpr HeldMagBones kPkpBones{.gun = &pkprows::kMag, .colour = pkprows::kBoxB
                                  .beltDepthBones = pkprows::kDepthBeltBones, .lid = pkprows::kCoverBone, .lidDepth = pkprows::kDepthCover,
                                  .lidAlso = {pkprows::kCoverAlso[0], pkprows::kCoverAlso[1], pkprows::kCoverAlso[2]},
                                  .lidAlsoDepth = {pkprows::kDepthCoverAlso[0], pkprows::kDepthCoverAlso[1], pkprows::kDepthCoverAlso[2]}};
+// The SCAR-H (Operation Guillotine's kit; from the game's own files, NOT measured in play: scarhrows.h, docs/research/scar-h.md): a straight box of
+// twenty with a button on each side above the trigger guard (X drops it; the hand takes it straight down the well, 6 cm to clear the mouth's back), its
+// bolt held open on an empty magazine (sent home at the release on the receiver's left, or by the handle), its charging handle a knob on the LEFT,
+// forward, on the slide bone (the carrier rides it), drawn straight back (scarhrows::kMag). Its hand on the magazine is the M416's hold moved onto this
+// one's middle below the well, and on the knob a fist with the real wrist (no fitted hand yet: scar-h.md 10.2 step 5); its handle's travel and its
+// release's place are DERIVED from the mesh till the game's own are recorded. So all of it is refused in play till they are (its kHeldKinds row's
+// reloadUnfitted: HeldMagGun), but for a scripted test's "unfitted 1". Its rounds are a draw of their own on its magazine (312/15030, as the KH2002's).
+constexpr HeldMagBones kScarhBones{.gun = &scarhrows::kMag, .colour = scarhrows::kMagBone, .spareColour = -1, .roundsCount = scarhrows::kRoundsCount,
+                                   .roundsStart = scarhrows::kRoundsStart, .rounds = 0, .depth = {scarhrows::kMagBone, scarhrows::kDepthRounds},
+                                   .spareDepth = -1, .lever = scarhrows::kSlideBone,
+                                   .boxMin = {scarhrows::kBoxMin[0], scarhrows::kBoxMin[1], scarhrows::kBoxMin[2]},
+                                   .boxMax = {scarhrows::kBoxMax[0], scarhrows::kBoxMax[1], scarhrows::kBoxMax[2]}};
+// Its handle is the side handle family's SCAR-H row (sidehandles.h): the knob the hand closes on lies on that row's knob, on its slide bone.
+static_assert(sidehandles::kHandles[0].body == scarhrows::kBody && sidehandles::kHandles[0].slideBone == scarhrows::kSlideBone &&
+                  scarhrows::kKnob[0] >= sidehandles::kHandles[0].knobMin[0] && scarhrows::kKnob[0] <= sidehandles::kHandles[0].knobMax[0] &&
+                  scarhrows::kKnob[1] >= sidehandles::kHandles[0].knobMin[1] && scarhrows::kKnob[1] <= sidehandles::kHandles[0].knobMax[1] &&
+                  scarhrows::kKnob[2] >= sidehandles::kHandles[0].knobMin[2] && scarhrows::kKnob[2] <= sidehandles::kHandles[0].knobMax[2],
+              "the SCAR-H's lever knob is on its side handle row's knob (sidehandles.h)");
+// The F2000's likewise, the family's F2000 row (its paddle out of the gun's left, a part of its own on its slide bone), its rest the row's to 0.1 mm.
+static_assert(sidehandles::kHandles[1].body == f2000rows::kBody && sidehandles::kHandles[1].slideBone == f2000rows::kHandleBone &&
+                  f2000rows::kKnob[0] >= sidehandles::kHandles[1].knobMin[0] && f2000rows::kKnob[0] <= sidehandles::kHandles[1].knobMax[0] &&
+                  f2000rows::kKnob[1] >= sidehandles::kHandles[1].knobMin[1] && f2000rows::kKnob[1] <= sidehandles::kHandles[1].knobMax[1] &&
+                  f2000rows::kKnob[2] >= sidehandles::kHandles[1].knobMin[2] && f2000rows::kKnob[2] <= sidehandles::kHandles[1].knobMax[2] &&
+                  f2000rows::kHandleRest[1] - sidehandles::kHandles[1].slideRest[1] < 0.0001f &&
+                  sidehandles::kHandles[1].slideRest[1] - f2000rows::kHandleRest[1] < 0.0001f &&
+                  f2000rows::kHandleRest[2] - sidehandles::kHandles[1].slideRest[2] < 0.0001f &&
+                  sidehandles::kHandles[1].slideRest[2] - f2000rows::kHandleRest[2] < 0.0001f,
+              "the F2000's lever knob is on its side handle row's knob (sidehandles.h), its handle's rest that row's");
 constexpr HeldKind kHeldKinds[] = {
     // Zoomed, the view on its frame is at (0 0.086 0.126) looking straight along z.
     {24492, 3, 0.0f, {0.0f, 0.086f, 1.12f}, {0.0f, 0.06f, 1.12f}, {-0.015f, 0.05f, 0.30f}, {-0.032f, -0.080f, 0.192f}, {-0.001f, -0.029f, 0.585f}, &kRpkBones, 24840, 2, "rpk"},
@@ -10321,7 +13154,248 @@ constexpr HeldKind kHeldKinds[] = {
      {m1911rows::kMuzzle[0], m1911rows::kMuzzle[1], m1911rows::kMuzzle[2]}, {m1911rows::kPort[0], m1911rows::kPort[1], m1911rows::kPort[2]},
      {m1911rows::kRightPalm[0], m1911rows::kRightPalm[1], m1911rows::kRightPalm[2]}, {m1911rows::kLeftPalm[0], m1911rows::kLeftPalm[1], m1911rows::kLeftPalm[2]},
      &kM1911Bones, m1911rows::kDepth, m1911rows::kSpreadRow, m1911rows::kShape, m1911rows::kBodyStart},
+    // The 870 MCS (Uprising's Parking Lot, measured 2026-12-02 from the game's own animation: build\survey\R870_*.bin; r870rows.h, docs/research/r870.md): a
+    // pump action, its shells by hand (kHeldTubes), no HeldMagBones. Frame bone 3 in both passes (0 the trigger, 1 the carrier, 2 the slide: the fore-end
+    // with its bolt, 4 the depth pass's shell). Zoomed (FOV 25) the view on its frame is at (-0.0002 0.1358 0.1766) looking 0.35 degrees down, across the
+    // tops of its rear sight and front post; its muzzle; its port's hole; its palms the game's at rest (R870_rest.bin). Not with weapon.txt "pumpbyhand 0"
+    // (optIn; on without the line since 2026-12-03): then the game's own 870, as before it.
+    {r870rows::kBody, r870rows::kFrameBone, r870rows::kUp, {r870rows::kSights[0], r870rows::kSights[1], r870rows::kSights[2]},
+     {r870rows::kMuzzle[0], r870rows::kMuzzle[1], r870rows::kMuzzle[2]}, {r870rows::kPort[0], r870rows::kPort[1], r870rows::kPort[2]},
+     {r870rows::kRightPalm[0], r870rows::kRightPalm[1], r870rows::kRightPalm[2]}, {r870rows::kLeftPalm[0], r870rows::kLeftPalm[1], r870rows::kLeftPalm[2]},
+     nullptr, r870rows::kDepth, r870rows::kSpreadRow, r870rows::kShape, r870rows::kBodyStart, -1, 0, 0.0f, !r870rows::kPalmsMeasured, !r870rows::kEyeMeasured,
+     kOptInPump},
+    // The SCAR-H (Operation Guillotine's kit primary; read from the game's own files, NOT measured in play: scarhrows.h, docs/research/scar-h.md): the
+    // KH2002's layout of bones (0 the trigger, 1 the magazine, 2 the slide: the carrier's side in the port and the handle's knob on the left, 3 the frame;
+    // the depth pass's 4 the rounds), its rounds a draw of their own on the magazine (312/15030). Its irons' line from the rear aperture to the front
+    // post's dot, 0.05 degrees below z (with the kit's ACOG the irons aren't drawn: the ACOG's line falls with it); its muzzle the flash hider's end; its
+    // port its shell effect's place. Its palms the game's own at rest and its zoomed eye through the kit's ACOG, both measured in the Guillotine run of
+    // 2026-12-02 (scarhrows.h: the held line, its recording; palmsLearned and eyeUnmeasured false, its kHeldEyes row). Its reload's hands aren't fitted from
+    // its own recorded reload (reloadUnfitted), worked all the same on its stand-ins for players (standInReload: the owner's ask of 2026-12-03). The
+    // mod's with weapon.txt "scarh" on, the default (optIn): "scarh 0" the game's own SCAR-H, as before it.
+    {scarhrows::kBody, scarhrows::kFrameBone, scarhrows::kUp, {scarhrows::kSights[0], scarhrows::kSights[1], scarhrows::kSights[2]},
+     {scarhrows::kMuzzle[0], scarhrows::kMuzzle[1], scarhrows::kMuzzle[2]}, {scarhrows::kPort[0], scarhrows::kPort[1], scarhrows::kPort[2]},
+     {scarhrows::kRightPalm[0], scarhrows::kRightPalm[1], scarhrows::kRightPalm[2]},
+     {scarhrows::kLeftPalm[0], scarhrows::kLeftPalm[1], scarhrows::kLeftPalm[2]}, &kScarhBones, scarhrows::kDepth, scarhrows::kSpreadRow,
+     scarhrows::kShape, scarhrows::kBodyStart, -1, 0, 0.0f, !scarhrows::kPalmsMeasured, !scarhrows::kEyeMeasured, kOptInScarh, !scarhrows::kReloadMeasured,
+     scarhrows::kStandInReload},
+    // The FGM-148 Javelin (Operation Guillotine's plaza; read from the game's own files, NOT measured in play: javelin.h, docs/research/javelin.md): one
+    // bone, rigid; its body 72 indices in (after its two lenses), its depth pass from 22770. Its sights' line javelin.h's choice: the tube's axis (14.93
+    // degrees above z, the row's) while no CLU picture is drawn, the CLU's line while one is (live: HeldUp, RowRight, RowSights; the review of 2026-12-09,
+    // with no picture a VR player points the tube he sees), its muzzle the tube's front opening, its ejection port's place the rear end cap (the back
+    // blast). Its palms a stand-in (its two handgrips' middles 2 cm behind them) till the game's own rest is learned in play; no zoomed eye. Only with
+    // weapon.txt "javelinbyhand 1".
+    {javelin::kBody, javelin::kFrameBone, javelin::kUp, {javelin::kSights[0], javelin::kSights[1], javelin::kSights[2]},
+     {javelin::kMuzzle[0], javelin::kMuzzle[1], javelin::kMuzzle[2]}, {javelin::kRear[0], javelin::kRear[1], javelin::kRear[2]},
+     {javelin::kStandInRightPalm[0], javelin::kStandInRightPalm[1], javelin::kStandInRightPalm[2]},
+     {javelin::kStandInLeftPalm[0], javelin::kStandInLeftPalm[1], javelin::kStandInLeftPalm[2]}, nullptr, javelin::kDepth, kJavelinGun, javelin::kShape,
+     javelin::kBodyStart, -1, 0, javelin::kRight, !javelin::kPalmsMeasured, !javelin::kEyeMeasured, kOptInJavelin},
+    // The standalone M320 (Operation Guillotine's pickup; read from the game's own files, NOT measured in play: m320alone.h): frame bone 0 (skeleton 1)
+    // in both passes; its barrel 2, the piece under it 1, its leaf sight 3, the round 4 in the depth pass (its own draw 1440/12450 in the colour). Its
+    // sights' line its bore's (the leaf's raise unmeasured), its palms a stand-in till learned, no zoomed eye, its count and reload the game's (no
+    // magazine row: nothing of it by hand yet). Only with weapon.txt "m320alone 1".
+    {m320alone::kBody, m320alone::kFrameBone, m320alone::kUp, {m320alone::kSights[0], m320alone::kSights[1], m320alone::kSights[2]},
+     {m320alone::kMuzzle[0], m320alone::kMuzzle[1], m320alone::kMuzzle[2]}, {m320alone::kPort[0], m320alone::kPort[1], m320alone::kPort[2]},
+     {m320alone::kStandInRightPalm[0], m320alone::kStandInRightPalm[1], m320alone::kStandInRightPalm[2]},
+     {m320alone::kStandInLeftPalm[0], m320alone::kStandInLeftPalm[1], m320alone::kStandInLeftPalm[2]}, nullptr, m320alone::kDepth, kM320AloneGun,
+     m320alone::kShape, m320alone::kBodyStart, -1, 0, 0.0f, !m320alone::kPalmsMeasured, !m320alone::kEyeMeasured, kOptInM320Alone},
+    // The M98B (Operation Guillotine's bank, a pickup; read from the game's own files, NOT measured in play: m98brows.h, docs/research/m98b.md): a turn
+    // bolt gun, frame bone 3 in both passes (0 the magazine, 1 the trigger, 2 the bolt with its handle out of the right, 3 the frame; the depth pass's 4
+    // the rounds, 5 Wep_Physic1). Its sights are its ballistic scope (kHeldSights), along z: up 0, its line at the muzzle's distance; its muzzle the flash
+    // suppressor's front; its port the opening in its receiver's right (no casings: the case is the bolt's). Its palms and zoomed eye are not known
+    // (palmsLearned: the game's own rest taken in play, the M4A1's measured rest a stand-in till then, its grip the M4A1's to a centimetre; eyeUnmeasured).
+    // No HeldMagBones: its magazine by hand isn't built (it goes in with the bolt by hand, refused till measured: m98brows::kBoltMeasured), so its bolt
+    // and reload are the game's own and the mod doesn't count it. Only with weapon.txt "m98b 1" (optIn): else the game's own M98B, as before it.
+    {m98brows::kBody, m98brows::kFrameBone, m98brows::kUp, {m98brows::kSights[0], m98brows::kSights[1], m98brows::kSights[2]},
+     {m98brows::kMuzzle[0], m98brows::kMuzzle[1], m98brows::kMuzzle[2]}, {m98brows::kPort[0], m98brows::kPort[1], m98brows::kPort[2]},
+     {m98brows::kStandInRightPalm[0], m98brows::kStandInRightPalm[1], m98brows::kStandInRightPalm[2]},
+     {m98brows::kStandInLeftPalm[0], m98brows::kStandInLeftPalm[1], m98brows::kStandInLeftPalm[2]}, nullptr, m98brows::kDepth, m98brows::kSpreadRow,
+     m98brows::kShape, m98brows::kBodyStart, -1, 0, 0.0f, !m98brows::kPalmsMeasured, !m98brows::kEyeMeasured, kOptInM98b},
+    // The AS Val (Comrades' starting gun, Dima's slot 0 with its Kobra; measured 2026-12-09 in Comrades: asvalrows.h, docs/research/as-val.md): frame bone
+    // 1 in both passes (0 the slide: the carrier's side and the bolt handle's knob on the right, 2 the trigger, 3 the magazine; the depth pass's 4 the
+    // rounds), its depth pass from 15450, its rounds a draw of their own on the magazine (312/15012). Zoomed (FOV 40) the view on its frame is at (0 0.104
+    // 0.153) looking along z through its Kobra: its line at the muzzle's distance; its muzzle the built-in suppressor's front face; its port its shell
+    // effect's place. Its palms the game's own at rest and its zoomed eye, both measured (palmsLearned and eyeUnmeasured false, its kHeldEyes row); its
+    // reload's hands fitted from its own recorded reloads. The mod's with weapon.txt "asval" on, the default (optIn; asvalrows::kOnByDefault): "asval 0"
+    // the game's own AS Val, as before it.
+    {asvalrows::kBody, asvalrows::kFrameBone, asvalrows::kUp, {asvalrows::kSights[0], asvalrows::kSights[1], asvalrows::kSights[2]},
+     {asvalrows::kMuzzle[0], asvalrows::kMuzzle[1], asvalrows::kMuzzle[2]}, {asvalrows::kPort[0], asvalrows::kPort[1], asvalrows::kPort[2]},
+     {asvalrows::kRightPalm[0], asvalrows::kRightPalm[1], asvalrows::kRightPalm[2]},
+     {asvalrows::kLeftPalm[0], asvalrows::kLeftPalm[1], asvalrows::kLeftPalm[2]}, &kAsValBones, asvalrows::kDepth, asvalrows::kSpreadRow,
+     asvalrows::kShape, asvalrows::kBodyStart, -1, 0, asvalrows::kRight, !asvalrows::kPalmsMeasured, !asvalrows::kEyeMeasured, kOptInAsVal,
+     !asvalrows::kReloadMeasured},
+    // The Comrades street guns (lane-streetguns-1209, docs/research/street-guns.md: their rows each in a header of its own; StreetRowsOneEach holds
+    // them). The F2000 (f2000rows.h, measured in Comrades 2026-12-09 in Dima's hands): its frame bone 4, its sights its own sight's line, level, at
+    // the muzzle's distance, its muzzle the flash hider's front, its port the forward ejection tube's mouth (its shell effect's place). Its palms the
+    // game's own at rest, measured (palmsLearned false); its zoomed eye not yet (eyeUnmeasured: no kHeldEyes row till the runbook's Z1). Its reload's
+    // hands fitted from its own recorded reloads. The mod's with weapon.txt "f2000" on, the default: "f2000 0" the game's own F2000, as before it.
+    {f2000rows::kBody, f2000rows::kFrameBone, f2000rows::kUp, {f2000rows::kSights[0], f2000rows::kSights[1], f2000rows::kSights[2]},
+     {f2000rows::kMuzzle[0], f2000rows::kMuzzle[1], f2000rows::kMuzzle[2]}, {f2000rows::kPort[0], f2000rows::kPort[1], f2000rows::kPort[2]},
+     {f2000rows::kRightPalm[0], f2000rows::kRightPalm[1], f2000rows::kRightPalm[2]},
+     {f2000rows::kLeftPalm[0], f2000rows::kLeftPalm[1], f2000rows::kLeftPalm[2]}, &kF2000Bones, f2000rows::kDepth, f2000rows::kSpreadRow,
+     f2000rows::kShape, f2000rows::kBodyStart, -1, 0, f2000rows::kRight, !f2000rows::kPalmsMeasured, !f2000rows::kEyeMeasured, kOptInF2000,
+     !f2000rows::kReloadMeasured},
+    // The SG 553 (sg553rows.h, measured in Comrades 2026-12-09 in Dima's hands): its frame bone 3, its sights its irons' line, level, at the muzzle's
+    // distance (its bore 2.4 mm right of the frame's middle), its muzzle the flash hider's front, its port its shell effect's place. Its palms the game's
+    // own at rest, measured; its zoomed eye not yet (eyeUnmeasured: no kHeldEyes row till the runbook's Z1). Its reload's hands fitted from its own
+    // recorded reload, its release where its own empty reload slaps it. "sg553 0" the game's own SG 553, as before it.
+    {sg553rows::kBody, sg553rows::kFrameBone, sg553rows::kUp, {sg553rows::kSights[0], sg553rows::kSights[1], sg553rows::kSights[2]},
+     {sg553rows::kMuzzle[0], sg553rows::kMuzzle[1], sg553rows::kMuzzle[2]}, {sg553rows::kPort[0], sg553rows::kPort[1], sg553rows::kPort[2]},
+     {sg553rows::kRightPalm[0], sg553rows::kRightPalm[1], sg553rows::kRightPalm[2]},
+     {sg553rows::kLeftPalm[0], sg553rows::kLeftPalm[1], sg553rows::kLeftPalm[2]}, &kSg553Bones, sg553rows::kDepth, sg553rows::kSpreadRow,
+     sg553rows::kShape, sg553rows::kBodyStart, -1, 0, sg553rows::kRight, !sg553rows::kPalmsMeasured, !sg553rows::kEyeMeasured, kOptInSg553,
+     !sg553rows::kReloadMeasured},
+    // The MP7 (mp7rows.h, measured in Comrades 2026-12-09 in Dima's hands): its frame bone 3, its sights its irons' two dots' line, level, at the
+    // muzzle's distance, its muzzle the barrel's front, its port its shell effect's place. Its palms the game's own at rest, and its zoomed eye on its
+    // irons (its kHeldEyes row), measured. Its magazine by hand refused till its own recorded reload (reloadUnfitted, its line naming its own note),
+    // and only with its regular magazine drawn (kMp7Bones' partRequired). "mp7 0" the game's own MP7, as before it.
+    {mp7rows::kBody, mp7rows::kFrameBone, mp7rows::kUp, {mp7rows::kSights[0], mp7rows::kSights[1], mp7rows::kSights[2]},
+     {mp7rows::kMuzzle[0], mp7rows::kMuzzle[1], mp7rows::kMuzzle[2]}, {mp7rows::kPort[0], mp7rows::kPort[1], mp7rows::kPort[2]},
+     {mp7rows::kRightPalm[0], mp7rows::kRightPalm[1], mp7rows::kRightPalm[2]},
+     {mp7rows::kLeftPalm[0], mp7rows::kLeftPalm[1], mp7rows::kLeftPalm[2]}, &kMp7Bones, mp7rows::kDepth, mp7rows::kSpreadRow,
+     mp7rows::kShape, mp7rows::kBodyStart, -1, 0, mp7rows::kRight, !mp7rows::kPalmsMeasured, !mp7rows::kEyeMeasured, kOptInMp7,
+     !mp7rows::kReloadMeasured},
+    // The G36C (g36crows.h, measured in Comrades 2026-12-09 in Dima's hands): its frame bone 0, its sights its carry handle's irons' line at the muzzle's
+    // distance, its muzzle the flash hider's front, its port its shell effect's place. Its palms the game's own at rest, its zoomed eye on its irons
+    // (its kHeldEyes row), its kick, its magazine rocked by hand and its folding handle: measured. "g36c 0" the game's own G36C, as before it.
+    {g36crows::kBody, g36crows::kFrameBone, g36crows::kUp, {g36crows::kSights[0], g36crows::kSights[1], g36crows::kSights[2]},
+     {g36crows::kMuzzle[0], g36crows::kMuzzle[1], g36crows::kMuzzle[2]}, {g36crows::kPort[0], g36crows::kPort[1], g36crows::kPort[2]},
+     {g36crows::kRightPalm[0], g36crows::kRightPalm[1], g36crows::kRightPalm[2]},
+     {g36crows::kLeftPalm[0], g36crows::kLeftPalm[1], g36crows::kLeftPalm[2]}, &kG36cBones, g36crows::kDepth, g36crows::kSpreadRow,
+     g36crows::kShape, g36crows::kBodyStart, -1, 0, g36crows::kRight, !g36crows::kPalmsMeasured, !g36crows::kEyeMeasured, kOptInG36c,
+     !g36crows::kReloadMeasured},
+    // The P90 (p90rows.h, measured in Comrades 2026-12-09 in Dima's hands): its frame bone 3, its sights its irons' dots' line (the shared sights'),
+    // at the muzzle's distance, its muzzle the barrel's front, its port its shell effect's place under it. Its palms the game's own at rest, its zoomed
+    // eye (its kHeldEyes row), its kick, its magazine along its own way and its knobs: measured. "p90 0" the game's own P90, as before it.
+    {p90rows::kBody, p90rows::kFrameBone, p90rows::kUp, {p90rows::kSights[0], p90rows::kSights[1], p90rows::kSights[2]},
+     {p90rows::kMuzzle[0], p90rows::kMuzzle[1], p90rows::kMuzzle[2]}, {p90rows::kPort[0], p90rows::kPort[1], p90rows::kPort[2]},
+     {p90rows::kRightPalm[0], p90rows::kRightPalm[1], p90rows::kRightPalm[2]},
+     {p90rows::kLeftPalm[0], p90rows::kLeftPalm[1], p90rows::kLeftPalm[2]}, &kP90Bones, p90rows::kDepth, p90rows::kSpreadRow,
+     p90rows::kShape, p90rows::kBodyStart, -1, 0, p90rows::kRight, !p90rows::kPalmsMeasured, !p90rows::kEyeMeasured, kOptInP90,
+     !p90rows::kReloadMeasured},
 };
+// The SCAR-H's stand-in palms are the M4A1's measured rest (scarhrows.h: its grip the M4A1's to the half millimetre): its numbers there are the M4A1's
+// row's here.
+constexpr bool StandInFromM4a1() {
+    for (const HeldKind& k : kHeldKinds)
+        if (k.bodyIndices == 22194)
+            return k.rightPalm[0] == scarhrows::kM4a1RightPalm[0] && k.rightPalm[1] == scarhrows::kM4a1RightPalm[1] &&
+                   k.rightPalm[2] == scarhrows::kM4a1RightPalm[2] && k.leftPalm[0] == scarhrows::kM4a1LeftPalm[0] &&
+                   k.leftPalm[1] == scarhrows::kM4a1LeftPalm[1] && k.leftPalm[2] == scarhrows::kM4a1LeftPalm[2];
+    return false;
+}
+static_assert(StandInFromM4a1(), "scarhrows.h's kM4a1RightPalm and kM4a1LeftPalm are the M4A1's measured palms in kHeldKinds");
+// The M98B's stand-in palms are the M4A1's measured rest too (m98brows.h: its grip the M4A1's to a centimetre; its left raised to its fore-end): its
+// numbers there are the M4A1's row's here.
+constexpr bool M98bStandInFromM4a1() {
+    for (const HeldKind& k : kHeldKinds)
+        if (k.bodyIndices == 22194)
+            return k.rightPalm[0] == m98brows::kM4a1RightPalm[0] && k.rightPalm[1] == m98brows::kM4a1RightPalm[1] &&
+                   k.rightPalm[2] == m98brows::kM4a1RightPalm[2] && k.leftPalm[0] == m98brows::kM4a1LeftPalm[0] &&
+                   k.leftPalm[1] == m98brows::kM4a1LeftPalm[1] && k.leftPalm[2] == m98brows::kM4a1LeftPalm[2];
+    return false;
+}
+static_assert(M98bStandInFromM4a1(), "m98brows.h's kM4a1RightPalm and kM4a1LeftPalm are the M4A1's measured palms in kHeldKinds");
+// The rows that are the mod's now: an opt-in row only with its weapon.txt word (the 870's: pumpbyhand 1; the SCAR-H's: scarh 1; the Javelin's:
+// javelinbyhand 1; the standalone M320's: m320alone 1; the M98B's: m98b 1); without it, the gun is one the mod doesn't know (kHeldUnknown: drawn
+// and reloaded by the game, as before the row was added).
+bool KindOn(const HeldKind& kind) {
+    // (Together mode: none of the campaign's opt-in rows till each is tried on a server, but with weapon.txt "campaignguns 1": docs/UPSTREAM-SYNC.md.)
+    if (kind.optIn && !g_campaignGuns.load(std::memory_order_relaxed) && !togetherpolicy::On(togetherpolicy::Feature::kCampaignGuns))
+        return false;
+    switch (kind.optIn) {
+    case 0:
+        return true;
+    case kOptInPump:
+        return g_pumpByHand.load(std::memory_order_relaxed);
+    case kOptInScarh:
+        return g_scarh.load(std::memory_order_relaxed);
+    case kOptInJavelin:
+        return g_javelinByHand.load(std::memory_order_relaxed);
+    case kOptInM320Alone:
+        return g_m320Alone.load(std::memory_order_relaxed);
+    case kOptInM98b:
+        return g_m98b.load(std::memory_order_relaxed);
+    case kOptInAsVal:
+        return g_asVal.load(std::memory_order_relaxed);
+    case kOptInF2000:
+        return g_f2000.load(std::memory_order_relaxed);
+    case kOptInSg553:
+        return g_sg553.load(std::memory_order_relaxed);
+    case kOptInMp7:
+        return g_mp7.load(std::memory_order_relaxed);
+    case kOptInG36c:
+        return g_g36c.load(std::memory_order_relaxed);
+    case kOptInP90:
+        return g_p90.load(std::memory_order_relaxed);
+    default:
+        return false;
+    }
+}
+// Every opt-in row is a gun not yet tried in the hands with the mod running, one row a word (its own word turns it on, never the other's), its palms
+// and zoomed eye either both the game's own, measured from its recordings (the 870's since 2026-12-02: r870rows.h), or both not known: learned in play,
+// no eye given to recoil (the SCAR-H's, the Javelin's, the standalone M320's and the M98B's, read from the game's files). Never one without the other.
+// (The Javelin's row is exempt from the palms-and-eye rule: its eye is never used, Sight gives none for kJavelinGun, so its palms measured in play
+// (javelin.h kPalmsMeasured, R2) can land alone while kEyeMeasured stays false.)
+constexpr bool OptInRowsOneEach() {
+    int pump = 0, scarh = 0, javelin = 0, m320 = 0, m98b = 0, asval = 0;
+    for (const HeldKind& k : kHeldKinds) {
+        // (A street gun's palms are measured with its eye still to measure, the F2000's: its own assert, StreetRowsOneEach, holds those rows.)
+        if (k.optIn && k.optIn != kOptInJavelin && !StreetRow(k.optIn) && k.palmsLearned != k.eyeUnmeasured)
+            return false;
+        pump += k.optIn == kOptInPump, scarh += k.optIn == kOptInScarh;
+        javelin += k.optIn == kOptInJavelin, m320 += k.optIn == kOptInM320Alone, m98b += k.optIn == kOptInM98b;
+        asval += k.optIn == kOptInAsVal;
+    }
+    if (asval != 1)  // (the AS Val's, measured in Comrades 2026-12-09: asvalrows.h)
+        return false;
+    return pump == 1 && scarh == 1 && javelin == 1 && m320 == 1 && m98b == 1;
+}
+static_assert(OptInRowsOneEach(), "the opt-in rows (the 870's, the SCAR-H's, the Javelin's, the standalone M320's, the M98B's, the AS Val's) are one "
+                                  "each, their palms and eye both measured or both not known (but the Javelin's, whose eye is never used; the "
+                                  "street guns' rows: StreetRowsOneEach)");
+// The M98B's row has no magazine by hand (its bolt by hand isn't wired: m98brows::kBoltMeasured), so nothing of its reload is the mod's to refuse: its
+// reload and its bolt are the game's own. A magazine row for it comes only with the bolt's (the bolt chambers after a magazine).
+constexpr bool M98bReloadTheGames() {
+    for (const HeldKind& k : kHeldKinds)
+        if (k.bodyIndices == m98brows::kBody)
+            return k.optIn == kOptInM98b && !k.mag && !k.reloadUnfitted && !m98brows::kMagByHand && !m98brows::kBoltMeasured;
+    return false;
+}
+static_assert(M98bReloadTheGames(), "the M98B's held row works no magazine or bolt by hand till its bolt is measured (m98brows.h)");
+// An opt-in row's body is no other row's: skin::HeldBodyOn tells free hands, holsters and pickups by it whether the gun is the mod's now.
+constexpr bool OptInBodiesOwn() {
+    for (const HeldKind& k : kHeldKinds)
+        for (const HeldKind& other : kHeldKinds)
+            if (k.optIn && &other != &k && other.bodyIndices == k.bodyIndices)
+                return false;
+    return true;
+}
+static_assert(OptInBodiesOwn(), "an opt-in row's body is its own");
+// A magazine with no hand fitted round it from its own gun's recorded reload (its handmag row's hold null: another gun's hold moved onto it) is never
+// worked by hand in play: its row refuses it (reloadUnfitted, HeldMagGun), its reload the game's own (the owner's rule, 2026-12-02: the hands from the
+// game's own animation, never guessed). And a row refuses it only with a magazine of its own to refuse.
+constexpr bool UnfittedRowsRefused() {
+    for (const HeldKind& k : kHeldKinds) {
+        const bool unfitted = k.mag && k.mag->gun && !k.mag->gun->hold;
+        if ((unfitted && !k.reloadUnfitted) || (k.reloadUnfitted && !(k.mag && k.mag->gun)))
+            return false;
+    }
+    return true;
+}
+static_assert(UnfittedRowsRefused(), "every held row whose magazine has no fitted hand refuses its reload by hand (reloadUnfitted)");
+// ... but for the reload by hand on stand-in hands for players (standInReload): the SCAR-H's alone (the owner's ask of 2026-12-03), and only on a row
+// that refuses it otherwise (reloadUnfitted). The 870's shells are its tube row's (TubeShellsRefused): as they are.
+constexpr bool StandInReloadScarhOnly() {
+    int rows = 0;
+    for (const HeldKind& k : kHeldKinds)
+        if (k.standInReload) {
+            if (k.optIn != kOptInScarh || !k.reloadUnfitted || !(k.mag && k.mag->gun))
+                return false;
+            ++rows;
+        }
+    return rows <= 1;
+}
+static_assert(StandInReloadScarhOnly(), "the reload by hand on stand-in hands is the SCAR-H's alone, on its unfitted row");
 // Each handle drawn apart (handleruns.h) a held gun's of the table above, one with no lever bone (nothing else moves it), on that gun's own two passes'
 // draws, its runs and its stem's top inside them (handleruns::Gaps takes them).
 constexpr bool HandleRowsFit() {
@@ -10350,6 +13424,11 @@ static_assert(HandleRowsFit(), "a handle drawn apart (handleruns.h) is a held gu
 // the depth pass and where that bone is on the frame with the bolt home (its turn the frame's own: the recordings); its shell's draw (the shell on that
 // draw's bone 0) and the shell's bone in the depth pass, which draws the shell with the body (the M1014's 14151 = 13377 + 324 + 450: bones 0 to 3 the
 // body's, 4 the shell's).
+// A pump action's (the 870's: pump set): its bolt group is its slide, the fore-end with the bolt it works, drawn where the hand has it always (the game
+// pumps its own after every shot: its draw isn't taken), and its carrier (lifter) held at its rest the same way.
+// holdUnfitted: the hand on its shell isn't fitted from its own animation (the 870's: the M1014's pinch moved onto its shell, while the game's own hand
+// holds it otherwise, r870rows.h kShellHoldFitted): its shells by hand are refused in play (TubeShellsRefused: its reload the game's own by X held, its
+// fore-end still by hand), but for a measuring session's scripted test (weapon.txt "unfitted 1"). TubeHoldsFitted holds every row but the M1014's so.
 struct HeldTube {
     UINT kind;
     const shellload::Gun* gun;
@@ -10357,10 +13436,28 @@ struct HeldTube {
     float boltRest[3];
     UINT shellCount, shellStart;
     int shellDepth;
+    const pump::Gun* pump = nullptr;
+    int lifter = -1, lifterDepth = -1;
+    float lifterRest[3] = {};
+    bool holdUnfitted = false;
 };
 constexpr HeldTube kHeldTubes[] = {
     {13377, &shellload::kM1014, 0, 0, {0.001f, -0.042f, 0.301f}, 450, 13701, 4},
+    {r870rows::kBody, &r870rows::kShells, r870rows::kSlideBone, r870rows::kSlideBone, {r870rows::kSlideRest[0], r870rows::kSlideRest[1], r870rows::kSlideRest[2]},
+     r870rows::kShellCount, r870rows::kShellStart, r870rows::kDepthShell, &r870rows::kSlide, r870rows::kLifterBone, r870rows::kLifterBone,
+     {r870rows::kLifterRest[0], r870rows::kLifterRest[1], r870rows::kLifterRest[2]}, !r870rows::kShellHoldFitted},
 };
+// The one fitted hand on a shell is the M1014's (shellposes.h, fitted on its own shell; shellload holds every gun's shell by it, moved to its base):
+// every other tube row refuses its shells by hand in play (holdUnfitted) till a hand of its own is fitted from the game's frames and given to shellload
+// for it (the owner's rule, 2026-12-02: the hands from the game's own animation, never one he finds wrong). r870rows.h's kShellHoldFitted set true
+// without that fails here.
+constexpr bool TubeHoldsFitted() {
+    for (const HeldTube& tube : kHeldTubes)
+        if (tube.gun != &shellload::kM1014 && !tube.holdUnfitted)
+            return false;
+    return true;
+}
+static_assert(TubeHoldsFitted(), "every tube row but the M1014's (its fitted pinch) refuses its shells by hand till its own hand on a shell is fitted (holdUnfitted)");
 const HeldTube* TubeOf(const HeldKind& kind) {
     for (const HeldTube& tube : kHeldTubes)
         if (kind.bodyIndices && tube.kind == kind.bodyIndices)
@@ -10420,11 +13517,11 @@ const LearnedKinds& Learned() {
         Log("Held gun: %d learned guns held as the mod's own (learnguns)", made->count);
     return *made;
 }
-// Every held kind: the table's, then the learned (#36). fn(kind) true stops at that one, which is returned; none, nullptr.
+// Every held kind that's the mod's now (KindOn: an opt-in row only with its word): the table's, then the learned (#36). fn(kind) true stops at that one, which is returned; none, nullptr.
 template <class Fn>
 const HeldKind* AnyHeldKind(Fn&& fn) {
     for (const HeldKind& k : kHeldKinds)
-        if (fn(k))
+        if (KindOn(k) && fn(k))
             return &k;
     const LearnedKinds& l = Learned();
     for (int i = 0; i < l.count; ++i)
@@ -10444,9 +13541,39 @@ struct HeldSight {
     DrawKey parts[2] = {};
     // Its line falls as the gun's own sights' line does (HeldKind::up), as the M416's ACOG's falls with the rifle's (kSightsFall): the middle of its picture
     // and of its reticle on the line its bullets start on and fly along (aimrules::HeldShotLine). Without: along the gun's z, as the rows measured on the
-    // AN-94 (its line along z) and since have it.
+    // AN-94 (its line along z) and since have it. Set on the ACOG's row (the bridge M249's, the G3A3's) and the RX01's; weapon.txt "sightsline 1" sets it
+    // for every row, for the in-game check (docs/research/g3a3-sights.md R5). Off, a gun raised by its up has its bullets up degrees off a reticle drawn
+    // along its z: the AKS-74u's Kobra -0.42 (7.3 mrad, 37 cm at 50 m), the KH2002's sights -0.47 (8.2), the AEK-971's 0.21 (3.7), the M240's 0.22
+    // (3.8), the PKP's 0.14 (2.4), the UMP-45's 0.05 (0.9), the AK-74M's 0.03 (0.5); on a gun whose up is 0 (the AN-94, the RPK, the M16A4, the M4A1,
+    // the Mk11, the M1014, the Saiga 12K) the same either way, bit for bit.
     bool gunsLine = false;
+    // A sight whose lens needs numbers of the gun it's on (rx01.h: the zoomed eye in its dot's bone, the projections): its marks on a gun, by the gun's
+    // colour draw (nullptr: none there), and why none (nullptr: drawn). On a gun where it has none its lens is refused (drawn as the game draws it,
+    // power 1 for recoil; its draws still its own and its glass still the bullets' line: those are its mesh's), said once a launch for each gun. With
+    // these, marks is nullptr.
+    const scopemarks::Marks* (*marksOn)(unsigned gunBody) = nullptr;
+    const char* (*unmeasuredOn)(unsigned gunBody) = nullptr;
+    // A sight only one gun carries, by that gun's colour draw (0: on any gun): on every other gun in hand, lying or flying, its draws are no sight's and
+    // no attachment's (SightOn, AttachOn), drawn as before its row. The ballistic scope's, the M98B's: that gun's row is opt-in (weapon.txt "m98b 1"),
+    // so without its word the game's own M98B's scope is the mod's on no gun, as before its row was added (the review of 2026-12-02: in a switch's 30
+    // frames from a held gun to the game's own M98B, its scope was taken for that gun's sight and attachment, drawn where that gun lay and kept for
+    // hosting with it).
+    unsigned onlyOn = 0;
 };
+// The ballistic scope's marks on a gun (HeldSight::marksOn): none till the zoomed eye is measured on it (m98brows::kScopeEyeMeasured, the M98B's: its
+// zoomed model's flat marks are baked as seen from that eye, tools/scopemarks.ps1), and why none (unmeasuredOn), never both.
+constexpr const scopemarks::Marks* BallisticMarksOn(unsigned) {
+    return nullptr;
+}
+constexpr const char* BallisticWhyNot(unsigned gunBody) {
+    return gunBody == m98brows::kBody
+               ? "its zoomed eye on the M98B isn't measured yet, so its marks aren't baked (zoom 1 with drawscan and glassdump: docs/research/m98b.md, the "
+                 "runbook)"
+               : "its zoomed eye on this gun isn't measured (the campaign's only gun with it is the M98B: docs/research/m98b.md)";
+}
+static_assert(!m98brows::kScopeEyeMeasured && BallisticMarksOn(m98brows::kBody) == nullptr && BallisticWhyNot(m98brows::kBody) != nullptr &&
+                  BallisticWhyNot(0) != nullptr,
+              "the ballistic scope's lens is refused on every gun till the M98B's zoomed eye is measured and its marks baked from it");
 constexpr HeldSight kHeldSights[] = {
     {{10599, 72, 0}, {10599, 10671, 0}, {72, 0, 0}, {0.0f, 0.033f, -0.104f}, 0.014f, 3.44f, &scopemarks::kPso1, {}},                 // the PSO-1: FOV 17.2
     {{9084, 57, 0}, {9084, 9141, 0}, {57, 0, 0}, {0.0f, 0.035f, -0.126f}, 0.014f, 6.0f, &scopemarks::kPks07, {}},                    // the PKS-07: FOV 9.9
@@ -10474,9 +13601,97 @@ constexpr HeldSight kHeldSights[] = {
     {{acog::kBody[0], acog::kBody[1], 0}, {acog::kDepth[0], acog::kDepth[1], 0}, {acog::kGlass[0], acog::kGlass[1], 0}, {acog::kEyepiece[0], acog::kEyepiece[1], acog::kEyepiece[2]},
      acog::kRadius, acog::kPower, &scopemarks::kAcog, {acog::kChevron[0], acog::kChevron[1], 0},
      {{acog::kFibre[0][0], acog::kFibre[0][1], 0}, {acog::kFibre[1][0], acog::kFibre[1][1], 0}}, true},
+    // The RX01 (Uprising's G3A3 drops, from the game's own files 2026-11-25: src/rx01.h): a red dot the game draws only zoomed, so every mark is the mod's;
+    // its ring inside the glass drawn with it. Its dot's numbers are the gun's (rx01::kOnGuns): on a gun not measured (every gun but the G3A3, measured
+    // 2026-12-02: the runbook's R3) its lens is refused (rx01::WhyNot), it's drawn as the game draws it and its glass is the bullets' line; on the G3A3 too
+    // till weapon.txt "rx01lens 1" (R5 films it first).
+    {{rx01::kBody[0], rx01::kBody[1], 0}, {rx01::kDepth[0], rx01::kDepth[1], 0}, {rx01::kGlass[0], rx01::kGlass[1], 0}, {rx01::kEyepiece[0], rx01::kEyepiece[1], rx01::kEyepiece[2]},
+     rx01::kRadius, rx01::kPower, nullptr, {}, {{rx01::kRing[0], rx01::kRing[1], 0}, {}}, true, rx01::MarksOn, rx01::WhyNot},
+    // The ballistic scope (Operation Guillotine's M98B, from the game's own files 2026-12-02: m98brows.h): a closed tube, its glass's draw both lenses, the
+    // lens the eyepiece (flat at z -0.1271, 2.05 cm round (0.0001 0.0348) in its bone); the game zooms it from 55 to 5.8, 10.28 times. Its marks are those
+    // the game swaps in zoomed (480/552 dark, 282/1032 in their colour), baked only from the zoomed eye in its bone, which isn't measured on any gun: its
+    // lens is refused (BallisticWhyNot) and it's drawn as the game draws it, its glass the bullets' line along the gun's z, till the M98B's zoomed eye is
+    // measured (docs/research/m98b.md, the runbook). Only on a held M98B (weapon.txt "m98b 1"): the campaign's only gun with it (onlyOn).
+    {{m98brows::kScopeBody[0], m98brows::kScopeBody[1], 0}, {m98brows::kScopeDepth[0], m98brows::kScopeDepth[1], 0},
+     {m98brows::kScopeGlass[0], m98brows::kScopeGlass[1], 0}, {m98brows::kScopeEyepiece[0], m98brows::kScopeEyepiece[1], m98brows::kScopeEyepiece[2]},
+     m98brows::kScopeRadius, m98brows::kScopePower, nullptr, {}, {}, false, BallisticMarksOn, BallisticWhyNot, m98brows::kBody},
 };
-constexpr const char* kHeldSightNames[] = {"PSO-1", "PKS-07", "PK-A", "PK-AS", "Kobra", "EoTech", "rifle scope", "ACOG"};  // kHeldSights' rows, for the log
+// Whether a sight's row is one on this gun (its colour draw's index count): every row on every gun but a row only its own gun carries (HeldSight::onlyOn).
+constexpr bool SightOn(const HeldSight& s, unsigned gunBody) {
+    return !s.onlyOn || s.onlyOn == gunBody;
+}
+// A sight only its own gun carries names a held row's gun. The ballistic scope's is the M98B's, an opt-in row whose body is no other row's
+// (OptInBodiesOwn): with "m98b" off HeldKindNow never gives a gun with that body, so the scope's draws are no table's on any gun, as before its row.
+constexpr bool SightsOnlyOnHeldGuns() {
+    for (const HeldSight& s : kHeldSights) {
+        bool held = !s.onlyOn;
+        for (const HeldKind& k : kHeldKinds)
+            held = held || k.bodyIndices == s.onlyOn;
+        if (!held)
+            return false;
+    }
+    return true;
+}
+static_assert(SightsOnlyOnHeldGuns(), "a sight only its own gun carries (HeldSight::onlyOn) names a held row's gun");
+// An attachment drawn with a gun (gunbodies::AttachFor: a sight drawn apart, its points in the gun's body), on this gun (its colour draw's index count):
+// none where it's the body of a sight only another gun carries (HeldSight::onlyOn: the ballistic scope's 8 points only on the M98B).
+const gunbodies::Attach* AttachOn(UINT count, UINT start, INT base, unsigned gunBody) {
+    const gunbodies::Attach* a = gunbodies::AttachFor(count, start, base);
+    if (a)
+        for (const HeldSight& s : kHeldSights)
+            if (!SightOn(s, gunBody) && s.body.indexCount == a->count && s.body.startIndex == a->start && s.body.baseVertex == a->base)
+                return nullptr;
+    return a;
+}
+// A sight whose lens waits for its weapon.txt word though measured on the gun (by its body): off, refused there with why. The RX01's, "rx01lens 1".
+struct LensWord {
+    DrawKey body;
+    const std::atomic<bool>* on;
+    const char* off;
+};
+const LensWord kLensWords[] = {
+    {{rx01::kBody[0], rx01::kBody[1], 0}, &g_rx01Lens,
+     "its dot is measured on this gun but not yet filmed in the game: weapon.txt \"rx01lens 1\" draws it (docs/research/g3a3-sights.md R5)"},
+};
+constexpr const char* kHeldSightNames[] = {"PSO-1", "PKS-07", "PK-A", "PK-AS", "Kobra", "EoTech", "rifle scope", "ACOG", "RX01",
+                                           "ballistic scope"};  // kHeldSights' rows, for the log
+// A row's marks: its own, or by the gun it's on with why not there (HeldSight::marksOn), never both or neither.
+constexpr bool SightRowsSayWhy() {
+    for (const HeldSight& s : kHeldSights)
+        if (s.marksOn ? (s.marks != nullptr || !s.unmeasuredOn) : (!s.marks || s.unmeasuredOn))
+            return false;
+    return true;
+}
+static_assert(SightRowsSayWhy(), "a held sight has its marks, or its marks by the gun with why not, never both or neither");
+// A sight's own line measured on the gun it's on (sightlines.h: every row a Kobra's), with weapon.txt "kobraline 1"; nullptr: none there, or the word off.
+const sightlines::Line* MeasuredLine(const HeldSight& s, unsigned gunBody) {
+    return g_kobraLine.load(std::memory_order_relaxed) ? sightlines::On(gunBody, s.body.indexCount, s.body.startIndex) : nullptr;
+}
+// A held sight's marks on the gun it's on (its colour draw's index count): baked from that gun's own zoomed view where its line is measured (and its word
+// on), else its row's (the Kobra's as baked before 2026-12-02 with weapon.txt "kobrafov 15": kobrafov.h); and why its lens is refused there (nullptr:
+// drawn): a number not measured on the gun, or measured but its word off.
+const scopemarks::Marks* SightMarks(const HeldSight& s, unsigned gunBody) {
+    if (const sightlines::Line* line = MeasuredLine(s, gunBody))
+        return sightlines::MarksOf(line);
+    if (s.marks == &scopemarks::kKobra && g_kobraFov15.load(std::memory_order_relaxed))
+        return &kobrafov::kBeforeMarks;
+    return s.marksOn ? s.marksOn(gunBody) : s.marks;
+}
+const char* SightRefused(const HeldSight& s, unsigned gunBody) {
+    if (const char* why = s.unmeasuredOn ? s.unmeasuredOn(gunBody) : nullptr)
+        return why;
+    for (const LensWord& w : kLensWords)
+        if (w.body == s.body && !w.on->load(std::memory_order_relaxed))
+            return w.off;
+    return nullptr;
+}
+// A reflex sight's lens (a red dot, a holographic sight: drawn at 1x, the eye's own picture through its glass), by the row's own power, the game's
+// (lensaxes.h): never by weapon.txt's "scopepower".
+constexpr bool SightReflex(const HeldSight& s) {
+    return s.power < lensaxes::kReflexBelow;
+}
 static_assert(std::size(kHeldSightNames) == std::size(kHeldSights));
+static_assert(std::size(kHeldSights) <= 10, "a held sight's row number is below 10: SightNow::sight 10 is the M416's own ACOG on the M416");
 static_assert(std::size(kHeldSights) <= std::size(g_sightLensOff), "weapon.txt \"sightlens n\" has a row for each sight");
 constexpr bool SameDraw(const DrawKey& a, const DrawKey& b) {
     return a.indexCount == b.indexCount && a.startIndex == b.startIndex && a.baseVertex == b.baseVertex;
@@ -10532,6 +13747,53 @@ constexpr HeldPart kHeldParts[] = {
     {17991, 72, 17991},    // the AKS-74u's: after its body, on its frame: a strip along its sights' line
     {19314, 90, 19548},    // the UMP-45's: after its body, on its frame: the same kind of strip
     {13377, 324, 13377},   // the M1014's: its sight's three dots, on the frame (its shell's draw, 450/13701, is the tube's: kHeldTubes)
+    {r870rows::kBody, r870rows::kDotsCount, r870rows::kDotsStart},  // the 870's: its sights' two dots, on the frame (its shell's draw is the tube's)
+    {23064, g3a3sights::kRail[0], g3a3sights::kRail[1]},            // the G3A3's claw rail, under any optic on it (g3a3sights.h)
+    {23064, g3a3sights::kRailDepth[0], g3a3sights::kRailDepth[1]},  // ... and its depth pass
+    // The SCAR-H's iron sights, a mesh of their own on its frame, drawn only with no optic on it (scarhrows.h): the sights, the front post's aiming dot,
+    // their depth pass. (Guillotine's kit SCAR-H has the ACOG: these come with a bare one, Kaffarov's drops.)
+    {scarhrows::kBody, scarhrows::kIronsCount, scarhrows::kIronsStart},
+    {scarhrows::kBody, scarhrows::kIronsDotCount, scarhrows::kIronsDotStart},
+    {scarhrows::kBody, scarhrows::kIronsDepth, scarhrows::kIronsDepth},
+    {javelin::kBody, javelin::kGlassCount, javelin::kGlassStart},     // the Javelin's: its CLU's two lenses, before its body, on its one bone
+    {m320alone::kBody, m320alone::kRoundCount, m320alone::kRoundStart},  // the standalone M320's: its round, on a palette of its own (skeleton 8)
+    // The M98B's flash suppressor, a mesh of its own (rigid on its own bone 0, its socket on the gun's root) and its depth pass, and its bipod (the shared
+    // bipod mesh, the RPK's, skinned to the gun's own Wep_Bipod bones) and its depth pass (m98brows.h): its from its first draw, as the SCAR-H's irons.
+    {m98brows::kBody, m98brows::kFlashDraw[0], m98brows::kFlashDraw[1]},
+    {m98brows::kBody, m98brows::kFlashDepth[0], m98brows::kFlashDepth[1]},
+    {m98brows::kBody, m98brows::kBipodDraw[0], m98brows::kBipodDraw[1]},
+    {m98brows::kBody, m98brows::kBipodDepth[0], m98brows::kBipodDepth[1]},
+    // ... and its rounds' own draw (the magazine's top round on Wep_Mag_Ammo, the round in its port on Wep_Physic1), which no magazine row names: it has
+    // none (its magazine by hand isn't built). Without it here the rounds were its own only once seen still on it half a second (kRigidDraws), so not
+    // while it flew to a hand before any hold, nor once the game's reload had carried the top round out with the magazine (NoteHeldRigid's moved, for
+    // the rest of the hold): lying, their colour draw was left out while the depth pass, which has them too, was drawn (the review of 2026-12-02).
+    {m98brows::kBody, m98brows::kRoundsCount, m98brows::kRoundsStart},
+    // The AS Val's irons' three dots (on the frame, after its rounds: asvalrows.h), and its sight rail (the AN-94's own mesh, rigid on its own bone 0 in
+    // a buffer of its own) and that one's depth pass, under its Kobra: its from its first draw, as the AN-94's.
+    {asvalrows::kBody, asvalrows::kIronsCount, asvalrows::kIronsStart},
+    {asvalrows::kBody, asvalrows::kRailCount, asvalrows::kRailStart},
+    {asvalrows::kBody, asvalrows::kRailDepth, asvalrows::kRailDepth},
+    // The Comrades street guns' (lane-streetguns-1209). The F2000's own 1x sight (f2000rows.h: a mesh of its own, rigid on its own bone 0 in a buffer
+    // of its own, drawn only with no other optic on the gun): its body, its dot, its depth pass; its from its first draw, as the AS Val's rail.
+    {f2000rows::kBody, f2000rows::kSightCount, f2000rows::kSightStart},
+    {f2000rows::kBody, f2000rows::kSightDotCount, f2000rows::kSightDotStart},
+    {f2000rows::kBody, f2000rows::kSightDepth, f2000rows::kSightDepth},
+    // The SG 553's irons (sg553rows.h: a mesh of their own, rigid on their own bone 0 in a buffer of their own, drawn only with no other optic on the
+    // gun): their body, their front dot, their depth pass. The MP7's irons' two dots (after its body, on its frame: mp7rows.h).
+    {sg553rows::kBody, sg553rows::kSightCount, sg553rows::kSightStart},
+    {sg553rows::kBody, sg553rows::kSightDotCount, sg553rows::kSightDotStart},
+    {sg553rows::kBody, sg553rows::kSightDepth, sg553rows::kSightDepth},
+    {mp7rows::kBody, mp7rows::kDotsCount, mp7rows::kDotsStart},
+    // The G36C's irons' dots (g36crows.h: a draw of their own after its body, on the frame; its carry handle's sights are its body's own mesh).
+    {g36crows::kBody, g36crows::kDotsCount, g36crows::kDotsStart},
+    // The P90's irons: the shared back sight (its body, its two dots, its depth pass) and front sight (likewise), drawn with no optic of another's on
+    // the gun (p90rows.h; NoOptics).
+    {p90rows::kBody, p90rows::kBackSightCount, p90rows::kBackSightStart},
+    {p90rows::kBody, p90rows::kBackDotsCount, p90rows::kBackDotsStart},
+    {p90rows::kBody, p90rows::kBackSightDepth, p90rows::kBackSightDepth},
+    {p90rows::kBody, p90rows::kFrontSightCount, p90rows::kFrontSightStart},
+    {p90rows::kBody, p90rows::kFrontDotCount, p90rows::kFrontDotStart},
+    {p90rows::kBody, p90rows::kFrontSightDepth, p90rows::kFrontSightDepth},
 };
 uint32_t g_heldSightFrame[std::size(kHeldSights)] = {};  // the frame its body was last drawn in: its glass's key alone may be something else's
 uint32_t g_heldLensFrame[std::size(kHeldSights)] = {};   // the frame its lens was last drawn in
@@ -10557,6 +13819,45 @@ void LearnTestRow(uint32_t bodyIndices) {
     }
     Log("Held gun: learnguns test %u: no held gun's row has that count (the colour draw's index count)", bodyIndices);
 }
+// No sight's own draw (its glass, its own marks, its other parts) is any row's body or depth pass, so a draw is one or the other: which row a sight's own
+// draw belongs to (SightOwnRow) is the same before and after the rows' bodies seen in that draw.
+constexpr bool OwnDrawsAreNoBodies() {
+    for (const HeldSight& s : kHeldSights) {
+        const DrawKey own[] = {s.glass, s.ownMarks, s.parts[0], s.parts[1]};
+        for (const DrawKey& k : own)
+            if (k.indexCount)
+                for (const HeldSight& b : kHeldSights)
+                    if (SameDraw(k, b.body) || SameDraw(k, b.depth))
+                        return false;
+    }
+    return true;
+}
+static_assert(OwnDrawsAreNoBodies(), "a held sight's glass, marks and parts are no sight's body or depth pass");
+// Which row a sight's own draw is (its glass, its own marks, its other parts), with its body or depth pass drawn in the last two frames: of the rows it
+// is a draw of on this gun (SightOn), the one whose body was drawn last (sightpick.h: the Kobra's glass and the RX01's are one key, 210/0); -1 none.
+// Under the draw's thread, as g_heldSightFrame.
+int SightOwnRow(const DrawKey& key, uint32_t frameNow, unsigned gunBody) {
+    bool theirs[std::size(kHeldSights)];
+    for (size_t n = 0; n < std::size(kHeldSights); ++n) {
+        const HeldSight& s = kHeldSights[n];
+        theirs[n] = SightOn(s, gunBody) && (key == s.glass || (s.ownMarks.indexCount && key == s.ownMarks) || SightPart(s, key));
+    }
+    return sightpick::Latest(std::size(kHeldSights), theirs, g_heldSightFrame, frameNow, 2);
+}
+// A held sight's lens refused on a gun (SightRefused) is said once a launch for each sight and gun: whether this is the first time (16 of them at most;
+// past that, never again).
+bool SayRefusedOnce(size_t row, unsigned gunBody) {
+    static std::atomic<uint32_t> s_said[16] = {};
+    const uint32_t key = static_cast<uint32_t>(row + 1) << 24 | (gunBody & 0xFFFFFFu);
+    for (std::atomic<uint32_t>& slot : s_said) {
+        uint32_t was = slot.load(std::memory_order_relaxed);
+        if (was == 0 && slot.compare_exchange_strong(was, key))
+            return true;
+        if (was == key)
+            return false;
+    }
+    return false;
+}
 // recoil's sight at the eye (skin::Sight): each of those sights drawn on the held gun in a hand, its glass's middle on the gun's frame as the game draws
 // them (whatever the magnifying's switch says), and the frame its body was last drawn in. Forgotten at a change of gun (RigFor). Under g_handsMutex.
 struct GlassSeen {
@@ -10572,6 +13873,60 @@ int HeldGlass(uint32_t frameNow) {
         if (g_glassSeen[n].have && frameNow - g_glassSeen[n].frame <= 2)
             return static_cast<int>(n);
     return -1;
+}
+// The measured line (sightlines.h, weapon.txt "kobraline 1") of a sight of the table drawn on the held gun in a hand lately (as HeldGlass); nullptr: none
+// (the gun's own row: its irons' line, as before). Under g_handsMutex.
+const sightlines::Line* HeldLine(const HeldKind& kind, uint32_t frameNow) {
+    if (!kind.bodyIndices || !g_kobraLine.load(std::memory_order_relaxed))
+        return nullptr;
+    for (size_t n = 0; n < std::size(g_glassSeen); ++n) {
+        if (!g_glassSeen[n].have || frameNow - g_glassSeen[n].frame > 2)
+            continue;
+        if (const sightlines::Line* line = MeasuredLine(kHeldSights[n], kind.bodyIndices))
+            return line;
+    }
+    return nullptr;
+}
+// The held row's own line (HeldKind::up, ::right, ::sights), the Javelin's chosen live (javelin.h's aim line): the CLU's while its eyepiece shows the
+// CLU's own picture (CluPictureOn: "cluscope", "javelinbyhand", "scopepower"), so the aim, and the lock, go along the line through that picture's
+// middle; else its row's, the tube's, as before (HeldUp, RowRight, RowSights). Every other row its own, as before.
+bool CluLine(const HeldKind& kind) {
+    return kind.optIn == kOptInJavelin && CluPictureOn();
+}
+float RowRight(const HeldKind& kind) {
+    return CluLine(kind) ? javelin::kCluRight : kind.right;
+}
+const float* RowSights(const HeldKind& kind) {
+    return CluLine(kind) ? javelin::kCluSights : kind.sights;
+}
+// Degrees the held gun's line lies below its z (HeldKind::up's sense) with what's on it: the Javelin's CLU's while its picture is on (CluLine); a
+// measured sight's line (HeldLine), else its own row's. Under g_handsMutex.
+float HeldUp(const HeldKind& kind, uint32_t frameNow) {
+    if (CluLine(kind))
+        return javelin::kCluUp;
+    const sightlines::Line* line = HeldLine(kind, frameNow);
+    return line ? sightlines::Up(*line) : kind.up;
+}
+// A fitted suppressor (suppressors.h) last drawn on the held gun: the frame and that gun's kind (the draw sets them, a hand on it or not). Under g_handsMutex.
+uint32_t g_suppressorFrame = 0;
+UINT g_suppressorKind = 0;
+// The held gun's fitted suppressor, drawn on it within 2 frames, with weapon.txt "suppressor 1"; nullptr: none, or the word off (its bare muzzle, as
+// before). Under g_handsMutex.
+const suppressors::Fitted* HeldSuppressor(const HeldKind& kind, uint32_t frameNow) {
+    if (!kind.bodyIndices || !g_suppressorOn.load(std::memory_order_relaxed) || g_suppressorKind != kind.bodyIndices || !g_suppressorFrame ||
+        frameNow - g_suppressorFrame > 2)
+        return nullptr;
+    return suppressors::On(kind.bodyIndices);
+}
+// The held gun's muzzle with what's on it (a fitted suppressor's front, HeldSuppressor), on its frame. Under g_handsMutex.
+const float* HeldMuzzle(const HeldKind& kind, uint32_t frameNow) {
+    const suppressors::Fitted* s = HeldSuppressor(kind, frameNow);
+    return s ? s->muzzle : kind.muzzle;
+}
+// Its sights' line at that muzzle's distance (where its bullets start, aimrules::HeldShotLine's sights): the row's own point, or with a suppressor on the
+// same line (falling by up) as far on as its front.
+void HeldSightsAtMuzzle(const HeldKind& kind, float up, uint32_t frameNow, float* out) {
+    suppressors::SightsAt(RowSights(kind), up, HeldSuppressor(kind, frameNow), out);
 }
 // The game's zoomed eye on each held gun's frame along z (kHeldKinds' notes: the view on its frame, zoomed), and the nearest of the gun itself on its
 // sights' line toward the eye (skin::Sight's rearZ, with no sight of the table above on it): from its collision shape (build\guns\<shape>.bin), where its
@@ -10598,7 +13953,75 @@ constexpr HeldEye kHeldEyes[] = {
     {m249rows::kBody, m249rows::kEyeZ, m249rows::kRearZ},  // the M249: its rear aperture's ring on the feed cover (from its mesh: the first of it within 1 cm of the line)
     {saiga12krows::kBody, saiga12krows::kEyeZ, saiga12krows::kRearZ},  // the Saiga 12K: its rear sight's ears on the rail's back block (from its mesh)
     {pkprows::kBody, pkprows::kEyeZ, pkprows::kRearZ},     // the PKP: no rear sight on its line; its front sight's hood (from its mesh: the first of it within 1 cm)
+    {r870rows::kBody, r870rows::kEyeZ, r870rows::kRearZ},  // the 870 MCS: its rear sight's block (from its mesh: the first of it within 1 cm of the game's line)
+    {scarhrows::kBody, scarhrows::kEyeZ, scarhrows::kRearZ},  // the SCAR-H: a flat top, nothing of it within 2.9 cm of the line: the rear of its rail
+    {asvalrows::kBody, asvalrows::kEyeZ, asvalrows::kRearZ},  // the AS Val: nothing of it within 4 cm of the line: the rear of its sight rail
+    {mp7rows::kBody, mp7rows::kEyeZ, mp7rows::kRearZ},  // the MP7: its rear sight's ears (from its mesh: the first of it within 1 cm of its dots' line)
+    {g36crows::kBody, g36crows::kEyeZ, g36crows::kRearZ},  // the G36C: its carry handle's rear (from its mesh: the first of it within 1 cm of its dots' line)
+    {p90rows::kBody, p90rows::kEyeZ, p90rows::kRearZ},  // the P90: its back sight (from its meshes: the first of them within 1 cm of its dots' line)
 };
+// An opt-in gun's eye row is there exactly when its row says its zoomed eye is measured (the SCAR-H's since the Guillotine run, 2026-12-02).
+constexpr bool ScarhEyeRow() {
+    int rows = 0;
+    for (const HeldEye& e : kHeldEyes)
+        rows += e.bodyIndices == scarhrows::kBody;
+    return rows == (scarhrows::kEyeMeasured ? 1 : 0) && scarhrows::kRearZ > scarhrows::kEyeZ;
+}
+static_assert(ScarhEyeRow(), "the SCAR-H's kHeldEyes row with its zoomed eye measured (scarhrows.h), none without");
+// The AS Val's likewise (measured in Comrades, 2026-12-09: asvalrows.h).
+constexpr bool AsValEyeRow() {
+    int rows = 0;
+    for (const HeldEye& e : kHeldEyes)
+        rows += e.bodyIndices == asvalrows::kBody;
+    return rows == (asvalrows::kEyeMeasured ? 1 : 0) && asvalrows::kRearZ > asvalrows::kEyeZ;
+}
+static_assert(AsValEyeRow(), "the AS Val's kHeldEyes row with its zoomed eye measured (asvalrows.h), none without");
+// The Comrades street guns' rows (lane-streetguns-1209: each gun's rows a header of its own, docs/research/street-guns.md): which are in, by word and
+// body, and whether each one's zoomed eye and reload are measured. Each row of kHeldKinds with a street word is one of these, exactly one each, its
+// body its own; its palms measured (palmsLearned false: the hands take it by them at once; a street gun is in only with them), no stand-in reload;
+// its eye and reload flags its header's, and its kHeldEyes row there exactly when its eye is measured. A street gun added: a line here, its rows in.
+struct StreetGun {
+    int optIn;
+    UINT body;
+    bool eyeMeasured, reloadMeasured;
+};
+constexpr StreetGun kStreetGuns[] = {
+    {kOptInF2000, f2000rows::kBody, f2000rows::kEyeMeasured, f2000rows::kReloadMeasured},
+    {kOptInSg553, sg553rows::kBody, sg553rows::kEyeMeasured, sg553rows::kReloadMeasured},
+    {kOptInMp7, mp7rows::kBody, mp7rows::kEyeMeasured, mp7rows::kReloadMeasured},
+    {kOptInG36c, g36crows::kBody, g36crows::kEyeMeasured, g36crows::kReloadMeasured},
+    {kOptInP90, p90rows::kBody, p90rows::kEyeMeasured, p90rows::kReloadMeasured},
+};
+constexpr bool StreetRowsOneEach() {
+    for (const StreetGun& g : kStreetGuns) {
+        if (!StreetRow(g.optIn))
+            return false;
+        int rows = 0, eyes = 0;
+        for (const HeldKind& k : kHeldKinds)
+            if (k.optIn == g.optIn) {
+                ++rows;
+                if (k.bodyIndices != g.body || k.palmsLearned || k.standInReload || k.eyeUnmeasured == g.eyeMeasured || k.reloadUnfitted == g.reloadMeasured)
+                    return false;
+            }
+        for (const HeldEye& e : kHeldEyes)
+            eyes += e.bodyIndices == g.body;
+        if (rows != 1 || eyes != (g.eyeMeasured ? 1 : 0))
+            return false;
+        for (const StreetGun& other : kStreetGuns)
+            if (&other != &g && (other.optIn == g.optIn || other.body == g.body))
+                return false;
+    }
+    for (const HeldKind& k : kHeldKinds) {
+        bool listed = !StreetRow(k.optIn);
+        for (const StreetGun& g : kStreetGuns)
+            listed = listed || g.optIn == k.optIn;
+        if (!listed)
+            return false;
+    }
+    return true;
+}
+static_assert(StreetRowsOneEach(), "the street guns' rows (the F2000's, the SG 553's, the MP7's, the G36C's, the P90's) are one each, by their own words and bodies, their "
+                                   "palms measured, their eye's kHeldEyes row exactly when measured (kStreetGuns)");
 // The gun in hand's magazine's bones on the frame, seated (as kMagazineBones: colour, rounds, depth, depth), and each gun's as RigFor kept them at a change
 // of gun (seatrest.h's Seats, Kept, Change). Under g_handsMutex
 seatrest::Seats g_heldSeats;
@@ -10660,6 +14083,33 @@ const HeldKind& HeldKindNow() {
     return kind ? *kind : kHeldUnknown;
 }
 
+// Where the game's palms rest on the rig's gun, right and left on its frame (rigsettle.h: at its grips, the gloves go onto a gun drawn the first time):
+// the launcher's usual hold (kRigRightPalm, measured the same to a millimetre at each rest); a held gun's row, measured; one learned in play (heldpalms.h:
+// a gun whose row has none, the SCAR-H's, or one the mod doesn't know). False while none is known. Under g_handsMutex.
+bool RigSettleRest(float (*rest)[3]) {
+    if (!g_rigKind) {
+        std::memcpy(rest[0], kRigRightPalm, sizeof(kRigRightPalm));
+        std::memcpy(rest[1], kRigLeftPalm, sizeof(kRigLeftPalm));
+        return true;
+    }
+    if (const HeldKind& kind = HeldKindNow(); kind.bodyIndices && kind.bodyIndices == g_rigKind && !kind.palmsLearned) {
+        std::memcpy(rest[0], kind.rightPalm, sizeof(kind.rightPalm));
+        std::memcpy(rest[1], kind.leftPalm, sizeof(kind.leftPalm));
+        return true;
+    }
+    if (!g_heldPalms.known)
+        return false;
+    std::memcpy(rest[0], g_heldPalms.palm[0], sizeof(g_heldPalms.palm[0]));
+    std::memcpy(rest[1], g_heldPalms.palm[1], sizeof(g_heldPalms.palm[1]));
+    return true;
+}
+
+// The held kind's pump (a pump action's fore-end, kHeldTubes), whether it's drawn in a hand or not; null for any other gun.
+const pump::Gun* HeldPumpGunAny() {
+    const HeldTube* tube = TubeOf(HeldKindNow());
+    return tube ? tube->pump : nullptr;
+}
+
 // A draw of the gun in hand with a magazine in a hand not drawn, under g_handsMutex: no seat for its magazine's bone (seat), or the game's own moves on the
 // gun followed (followed: its reload, or its palms off their rest; the magazine's part of the draw isn't run then). Each counted once a frame, said at once
 // at most every 2 s (which gun, whether its palms are known, what the stance says), and every 10 s as the frames there were (Update).
@@ -10693,17 +14143,35 @@ void RigFor(uint32_t kind) {
     g_rigNow = RigSet{};
     g_rigNext = RigSet{};
     g_rigHaveSteady = false;
+    rigsettle::Forget(g_rigSettle);  // (nothing seen of this gun's hands yet: rigsettle.h)
     seatrest::Change(g_heldSeatsKept, g_heldSeats, g_rigKind, kind);  // (the magazine's seats: each gun's its own)
+    // A gun whose row has no palms (palmsLearned, the SCAR-H's): the rest the game's hands showed on it is kept through switches, as its rig's is, so after
+    // its first second at rest in a launch the hands take it from the first frame of each draw (as a measured gun's). Any other's forgotten as before.
+    static std::unordered_map<uint32_t, heldpalms::State> s_learnedRest;
+    auto learnedKind = [](uint32_t k) {
+        for (const HeldKind& held : kHeldKinds)
+            if (held.bodyIndices == k)
+                return held.palmsLearned;
+        return false;
+    };
+    if (g_rigKind && g_heldPalms.known && learnedKind(g_rigKind))
+        s_learnedRest[g_rigKind] = g_heldPalms;
     g_rigKind = kind;
     if (kind) {
         heldpalms::Forget(g_heldPalms);
         g_heldMoving = false;
+        if (const auto kept = s_learnedRest.find(kind); kept != s_learnedRest.end() && learnedKind(kind)) {
+            std::memcpy(g_heldPalms.palm, kept->second.palm, sizeof(g_heldPalms.palm));
+            g_heldPalms.known = true;
+        }
+        g_heldPalmsKnown = g_heldPalms.known;
     }
     g_heldKind = kind;
     std::fill(std::begin(g_heldSeatRest), std::end(g_heldSeatRest), seatrest::Watch{});
     g_heldKept.clear();  // (the gun before's draws as last held, and which of them were its own)
     std::fill(std::begin(g_attachSeen), std::end(g_attachSeen), AttachSeen{});
     std::fill(std::begin(g_glassSeen), std::end(g_glassSeen), GlassSeen{});
+    g_suppressorFrame = 0, g_suppressorKind = 0;
 }
 
 // A held gun's draw seen held, by a frame drawn in its own view: whether its bone 0 stays put on the frame (HeldKept). Under g_handsMutex.
@@ -10731,7 +14199,7 @@ void NoteHeldRigid(HeldKept& kept, const float* inverse, const float* bone0) {
 // attachment, a draw that stayed put on it while held. Anything else (another model's arms the mod doesn't know) would lie on the ground with it. Under
 // g_handsMutex.
 bool HeldOwnDraw(const DrawKey& key, bool body, const HeldKind& kind, const HeldKept& kept, uint32_t frameNow) {
-    if (body || gunbodies::AttachFor(key.indexCount, key.startIndex, key.baseVertex) || (kept.haveBone0 && !kept.moved && kept.steady >= kRigidDraws))
+    if (body || AttachOn(key.indexCount, key.startIndex, key.baseVertex, kind.bodyIndices) || (kept.haveBone0 && !kept.moved && kept.steady >= kRigidDraws))
         return true;
     for (const HeldPart& part : kHeldParts)
         if (kind.bodyIndices && part.kind == kind.bodyIndices && key.indexCount == part.count && key.startIndex == part.start)
@@ -10743,6 +14211,8 @@ bool HeldOwnDraw(const DrawKey& key, bool body, const HeldKind& kind, const Held
     bool own = false;
     for (size_t n = 0; n < std::size(kHeldSights); ++n) {
         const HeldSight& sight = kHeldSights[n];
+        if (!SightOn(sight, kind.bodyIndices))
+            continue;  // (a sight only another gun carries: not this one's)
         if (key == sight.body || key == sight.depth) {
             g_heldSightFrame[n] = frameNow;  // (its glass and its marks come after it)
             own = true;
@@ -10755,11 +14225,13 @@ bool HeldOwnDraw(const DrawKey& key, bool body, const HeldKind& kind, const Held
 
 // A held sight's own draw after its body: its glass, its own marks, its other parts (the ACOG's glass, chevron and fibre), its body or depth pass drawn in
 // the last two frames. The game draws them in its see-through pass, which comes with a first-person view of its own (the picture order: three a frame
-// for each eye, that pass the last, after the shadow views), so never in the view the gun's body was drawn in; their bone 0 is their body's.
-bool HeldSightsOwn(const DrawKey& key, uint32_t frameNow) {
+// for each eye, that pass the last, after the shadow views), so never in the view the gun's body was drawn in; their bone 0 is their body's. Only a
+// sight on this gun (SightOn).
+bool HeldSightsOwn(const DrawKey& key, uint32_t frameNow, unsigned gunBody) {
     for (size_t n = 0; n < std::size(kHeldSights); ++n) {
         const HeldSight& sight = kHeldSights[n];
-        if ((key == sight.glass || (sight.ownMarks.indexCount && key == sight.ownMarks) || SightPart(sight, key)) && frameNow - g_heldSightFrame[n] <= 2)
+        if (SightOn(sight, gunBody) && (key == sight.glass || (sight.ownMarks.indexCount && key == sight.ownMarks) || SightPart(sight, key)) &&
+            frameNow - g_heldSightFrame[n] <= 2)
             return true;
     }
     return false;
@@ -10782,6 +14254,13 @@ void HeldSeats(const HeldMagBones& mag, bool colour, bool depth, UINT count, UIN
         // A magazine that's a mesh of its own: its own depth pass gives the depth pass's seats.
         seatBone[0] = mag.partDepth[0], seatIndex[0] = 2;
         seatBone[1] = mag.partDepth[1], seatIndex[1] = 3;
+    } else if (mag.altPartCount && count == mag.altPartCount && start == mag.altPartStart) {
+        seatBone[0] = mag.partBone, seatIndex[0] = 0;  // its other magazine (the MP7's extended one): the regular one's bones and seats
+    } else if (mag.altRoundsCount && count == mag.altRoundsCount && start == mag.altRoundsStart) {
+        seatBone[0] = mag.rounds, seatIndex[0] = 1;
+    } else if (mag.altPartDepthCount && count == mag.altPartDepthCount && start == mag.altPartDepthStart) {
+        seatBone[0] = mag.altPartDepth[0], seatIndex[0] = 2;
+        seatBone[1] = mag.altPartDepth[1], seatIndex[1] = 3;
     }
 }
 
@@ -11230,6 +14709,10 @@ bool DrawHeldPart(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, I
     } else if (!DrawnLately(g_heldAt, g_heldFrame) || !g_heldKind.load(std::memory_order_relaxed)) {
         return false;
     }
+    // The knife still in a hand (knifehand, a switch's first frame of this gun): drawn nowhere this frame (DrawGun's reason; the second session's
+    // R_knife2gun film).
+    if (KnifeInAHand())
+        return true;
     thread_local std::vector<uint8_t> t_rig, t_heldMag, t_fallen;
     t_rig = u.bytes;
     auto* bones = reinterpret_cast<float*>(t_rig.data());
@@ -11258,6 +14741,7 @@ bool DrawHeldPart(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, I
     bool partSay = false;
     const auto everySlot = [&] { return partDraw && g_partCopy.load(std::memory_order_relaxed) == 1; };
     LONG window[4] = {};
+    bool cluWindow = false;  // the Javelin's body or depth pass with its CLU's window (its own way out below)
     scopezoom::Lens zoomLens;
     WorldPlacing placing;  // this draw's, for the magazine kept in the world
     bool twoSided = false;  // lying, drawn with both faces (freehands.txt "twosided 1")
@@ -11469,8 +14953,8 @@ bool DrawHeldPart(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, I
                 static int s_firingFrames = 0, s_firingSlot = 0;
                 static bool s_adoptNext = true;  // the next firing state to hold 30 frames is the one the last scan was for
                 bool taken = false;
-                if (t.gun && kind.spreadGun != kStingerGun && kind.spreadGun != kAt4Gun && kind.spreadGun != kNoSpreadGun &&
-                    g_heldShotOn.load(std::memory_order_relaxed) &&
+                if (t.gun && kind.spreadGun != kStingerGun && kind.spreadGun != kAt4Gun && kind.spreadGun != kJavelinGun && kind.spreadGun != kM320AloneGun &&
+                    kind.spreadGun != kNoSpreadGun && g_heldShotOn.load(std::memory_order_relaxed) &&
                     frameNow != s_firingFrame) {
                     s_firingFrame = frameNow;
                     const int slot = ammo::HandSlot() == 1 ? 1 : 0;
@@ -11548,6 +15032,10 @@ bool DrawHeldPart(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, I
                         // (Its own scan alone: not ClearLauncherSpread, whose 40mm_GunSway match would take the AT4's prone transitions, and on a
                         // level without the SMAW finds nothing else of its own.)
                         StartScan(FindAt4, nullptr);
+                    } else if (kind.spreadGun == kJavelinGun || kind.spreadGun == kM320AloneGun) {
+                        // (The launchers' one sway entry, 40mm_GunSway, which the Javelin and the M320 share with the SMAW and the Stinger. The Javelin's
+                        // start and lock are FindJavelin's, which JavelinFrame starts once this one is over: one scan at a time.)
+                        StartScan(ClearLauncherSpread, nullptr);
                     } else {
                         StartScan(ClearRifleSpread, reinterpret_cast<LPVOID>(kind.spreadGun));
                     }
@@ -11558,7 +15046,12 @@ bool DrawHeldPart(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, I
                 // the AN-94's and RPK-74M's rounds went 3.1 to 4.6 cm under the reticle of each optic they carry, at every range.
                 float shotLine[3];
                 const int glassSight = g_heldShotOn.load(std::memory_order_relaxed) ? HeldGlass(frameNow) : -1;
-                aimrules::HeldShotLine(kind.sights, kind.up, glassSight >= 0 ? g_glassSeen[glassSight].onFrame : nullptr, shotLine);
+                // (Its line and muzzle with what's on it: a sight's measured line, weapon.txt "kobraline 1"; a fitted suppressor's front, "suppressor 1".
+                // Neither: its row's, as before.)
+                const float heldUp = HeldUp(kind, frameNow);
+                float sightsAt[3];
+                HeldSightsAtMuzzle(kind, heldUp, frameNow, sightsAt);
+                aimrules::HeldShotLine(sightsAt, heldUp, glassSight >= 0 ? g_glassSeen[glassSight].onFrame : nullptr, shotLine);
                 static uint32_t s_bulletFrame = 0;
                 // Its missile starts from the game's eye plus its data's numbers: made the tube's end, over its own data only, as the SMAW's.
                 if (t.gun && kind.spreadGun == kStingerGun) {
@@ -11583,15 +15076,37 @@ bool DrawHeldPart(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, I
                     }
                 } else if (t.gun && kind.spreadGun == kAt4Gun) {
                     // The AT4's rocket from the tube's end (its front ring), as the SMAW's and the Stinger's: over its own FiringFunctionData only, as read
-                    // again each time (At4ShotThere: its vtable, rate and reload, its shot's direction and speed, its start the data's or the last written).
+                    // again each time (At4ShotThere: its vtable, rate and reload, its shot's speed, its start and direction the data's or the last written).
                     if (float start[3]; s_bulletFrame != frameNow && g_launcherSpawn.load(std::memory_order_relaxed) && ShotStart(t, t.launcherSeen, kind.muzzle, start) && Length3(start[0], start[1], start[2]) < 3.0f) {
                         s_bulletFrame = frameNow;
+                        // And its flight along the tube's sights as the hands hold them, not the game's view (at4shot.h's DirectionAlong: the roof's raise
+                        // swings that view up to 17 degrees off the hands' aim as its Fire opens; the owner's misses of 2026-12-03). Its line on the frame
+                        // as SightsTurn turns it onto the aim (its row's up and right), into the world by the tube where the picture shows it, into the
+                        // game's eye's own axes with its roll. "at4line 0", or no eye read: the data's direction, along the view.
+                        float direction[3] = {kAt4ShotDirection[0], kAt4ShotDirection[1], kAt4ShotDirection[2]};
+                        float roll = 0.0f;
+                        bool along = false;
+                        if (g_at4Line.load(std::memory_order_relaxed)) {
+                            float yaw = 0.0f, pitch = 0.0f, up[3] = {};
+                            const bool withUp = camera::GameWeaponFrame(yaw, pitch, up);
+                            if (withUp || camera::GameWeaponAngles(yaw, pitch)) {
+                                float onFrame[3], line[3];
+                                at4shot::SightsLineOnFrame(heldUp, kind.right, onFrame);
+                                for (int i = 0; i < 3; ++i)
+                                    line[i] = t.launcherSeen[i * 4] * onFrame[0] + t.launcherSeen[i * 4 + 1] * onFrame[1] + t.launcherSeen[i * 4 + 2] * onFrame[2];
+                                along = at4shot::DirectionAlong(line, yaw, pitch, withUp ? up : nullptr, direction, &roll);
+                                if (!along)
+                                    std::memcpy(direction, kAt4ShotDirection, sizeof(direction));
+                            }
+                        }
+                        const float off = along ? at4shot::DegreesOff(direction) : -1.0f;
+                        int placed = 0;  // its places whose rocket now flies this way (written just now, or already so)
                         std::lock_guard lock(g_at4ShotMutex);
                         for (size_t n = 0; n < std::size(g_at4Shot); ++n) {
                             const uintptr_t place = g_at4Shot[n].load(std::memory_order_relaxed);
                             if (!place)
                                 continue;
-                            if (!At4ShotThere(place, g_at4ShotLast[n])) {
+                            if (!At4ShotThere(place, g_at4ShotLast[n], g_at4DirectionLast[n])) {
                                 g_at4Shot[n] = 0;
                                 Log("AT4: its rocket's start at %p isn't there any more: not written", reinterpret_cast<void*>(place));
                                 continue;
@@ -11600,12 +15115,57 @@ bool DrawHeldPart(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, I
                                 std::memcpy(g_at4ShotLast[n], start, sizeof(start));
                                 g_at4ShotFrame = frameNow ? frameNow : 1;
                             }
+                            if (std::memcmp(g_at4DirectionLast[n], direction, sizeof(direction)) != 0 &&
+                                WriteProcessMemory(GetCurrentProcess(), reinterpret_cast<void*>(place + 4 * sizeof(float)), direction, sizeof(direction), nullptr)) {
+                                std::memcpy(g_at4DirectionLast[n], direction, sizeof(direction));
+                                g_at4ShotFrame = frameNow ? frameNow : 1;
+                            }
+                            if (std::memcmp(g_at4DirectionLast[n], direction, sizeof(direction)) == 0)
+                                ++placed;
                         }
+                        // The shot's log line says the rocket flew along the sights only where that direction is really in place (2026-12-04: it was
+                        // said with nothing written, no place found yet); with none, the rocket flies as its data has it, along the view.
+                        g_at4LineOff = placed > 0 ? off : -1.0f;
                         if (static ULONGLONG s_said = 0; g_launcherLog.load(std::memory_order_relaxed) && now - s_said >= 1000) {
                             s_said = now;
                             Log("AT4: the rocket starts at (%.2f %.2f %.2f) from the game's eye (left, up, forward)", start[0], start[1], start[2]);
                         }
+                        // (Said once a second while the game's view is a degree or more off the tube: the roof's raise, as its Fire opens.)
+                        if (static ULONGLONG s_offSaid = 0; along && placed > 0 && off >= 1.0f && now - s_offSaid >= 1000) {
+                            s_offSaid = now;
+                            Log("AT4: the game's view %.1f degrees off the tube's sights (its roll %.1f): the rocket flies along the sights, (%.4f %.4f %.4f) from "
+                                "the game's eye (left, up, forward)",
+                                off, roll, direction[0], direction[1], direction[2]);
+                        }
                     }
+                } else if (t.gun && kind.spreadGun == kJavelinGun) {
+                    // The Javelin's missile from the tube's front opening, as the AT4's rocket: over its own FiringFunctionData only, as read again each
+                    // time (JavelinShotThere: its vtable, rate and reload, its shot's direction and speed, its start the data's or the last written).
+                    if (float start[3]; s_bulletFrame != frameNow && g_launcherSpawn.load(std::memory_order_relaxed) && ShotStart(t, t.launcherSeen, kind.muzzle, start) &&
+                                        javelin::StartFits(start)) {
+                        s_bulletFrame = frameNow;
+                        std::lock_guard lock(g_javelinMutex);
+                        for (size_t n = 0; n < std::size(g_javelinShot); ++n) {
+                            const uintptr_t place = g_javelinShot[n].load(std::memory_order_relaxed);
+                            if (!place)
+                                continue;
+                            if (!JavelinShotThere(place, g_javelinShotLast[n])) {
+                                g_javelinShot[n] = 0;
+                                Log("Javelin: its missile's start at %p isn't there any more: not written", reinterpret_cast<void*>(place));
+                                continue;
+                            }
+                            if (WriteProcessMemory(GetCurrentProcess(), reinterpret_cast<void*>(place), start, sizeof(start), nullptr)) {
+                                std::memcpy(g_javelinShotLast[n], start, sizeof(start));
+                                g_javelinShotFrame = frameNow ? frameNow : 1;
+                            }
+                        }
+                        if (static ULONGLONG s_said = 0; g_launcherLog.load(std::memory_order_relaxed) && now - s_said >= 1000) {
+                            s_said = now;
+                            Log("Javelin: the missile starts at (%.2f %.2f %.2f) from the game's eye (left, up, forward)", start[0], start[1], start[2]);
+                        }
+                    }
+                } else if (t.gun && kind.spreadGun == kM320AloneGun) {
+                    // (The standalone M320's grenade starts from the game's eye along the aim, as the underbarrel's: nothing of its data written.)
                 } else if (float bullet[3]; t.gun && s_bulletFrame != frameNow && g_rifleShotOn.load(std::memory_order_relaxed) && ShotStart(t, t.launcherSeen, shotLine, bullet) &&
                     Length3(bullet[0], bullet[1], bullet[2]) < 3.0f) {
                     s_bulletFrame = frameNow;
@@ -11613,14 +15173,34 @@ bool DrawHeldPart(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, I
                         const uintptr_t place = g_rifleShot[n].load(std::memory_order_relaxed);
                         if (!place)
                             continue;
-                        // Only over its own data, as it was left (DrawGun).
+                        // Only over its own data, as it was left (DrawGun). 420 m/s, the P90's, only while its row is the gun in hand: the SCAR-H's in hand
+                        // drops such a place as on main (a start the P90's row wrote there first given back to the game), any other gun keeps it unwritten
+                        // (shotplace.h, the street guns' lane).
                         float there[11];
                         SIZE_T got = 0;
-                        const bool ours = ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<LPCVOID>(place), there, sizeof(there), &got) && got == sizeof(there) && there[4] == 0.0f && there[5] == 0.0f &&
-                                          there[6] == 1.0f && there[8] == 0.0f && there[9] == 0.0f && IsBulletSpeed(there[10]) &&
-                                          ((there[0] == 0.0f && there[1] == 0.0f && there[2] == 0.0f) || std::memcmp(there, g_rifleShotLast[n], sizeof(g_rifleShotLast[n])) == 0);
-                        if (!ours) {
+                        const bool read = ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<LPCVOID>(place), there, sizeof(there), &got) && got == sizeof(there);
+                        const bool startNone = read && there[0] == 0.0f && there[1] == 0.0f && there[2] == 0.0f;
+                        const bool shaped = read && there[4] == 0.0f && there[5] == 0.0f && there[6] == 1.0f && there[8] == 0.0f && there[9] == 0.0f &&
+                                            (startNone || std::memcmp(there, g_rifleShotLast[n], sizeof(g_rifleShotLast[n])) == 0);
+                        const shotplace::Take take = shotplace::TakeOf(shaped, startNone, shaped && IsBulletSpeed(there[10]),
+                                                                       shaped ? bulletspeed::Game(there[10]) : 0.0f, kind.optIn == kOptInP90,
+                                                                       kind.optIn == kOptInScarh);
+                        if (take == shotplace::Take::kKeep)
+                            continue;
+                        if (take == shotplace::Take::kRestore) {
+                            const float none[3] = {};
+                            const bool back = WriteProcessMemory(GetCurrentProcess(), reinterpret_cast<void*>(place), none, sizeof(none), nullptr) != FALSE;
+                            std::memset(g_rifleShotLast[n], 0, sizeof(g_rifleShotLast[n]));
                             g_rifleShot[n] = 0;
+                            Log("Held gun: its bullets' start at %p (420 m/s, the P90's, with the SCAR-H in hand) %s: not written", reinterpret_cast<void*>(place),
+                                back ? "given back to the game" : "not given back");
+                            continue;
+                        }
+                        if (take == shotplace::Take::kDrop) {
+                            g_rifleShot[n] = 0;
+                            // (Said as the M416's own path says it: a place dropped is one the bullets no longer start from. The AS Val's runbook, R4,
+                            // reads it: docs/research/as-val.md.)
+                            Log("Held gun: its bullets' start at %p isn't there any more: not written", reinterpret_cast<void*>(place));
                             continue;
                         }
                         if (WriteProcessMemory(GetCurrentProcess(), reinterpret_cast<void*>(place), bullet, sizeof(bullet), nullptr))
@@ -11716,8 +15296,14 @@ bool DrawHeldPart(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, I
                 Compose(lyingDelta, kept.game[k], bones + k * 12);
             drawnFrom = &kept.game[0][0];
         }
-        // An attachment drawn with it (gunbodies::kAttach): its bone 0 on the frame, for its points in the gun's body (skin::AttachmentsOnGun).
-        if (const gunbodies::Attach* a = gunbodies::AttachFor(count, start, base)) {
+        // A suppressor drawn on it (suppressors.h: on a gun with a row), in a hand or not: its muzzle the suppressor's front while it's drawn (HeldSuppressor).
+        if (!colour && !depth && kind.bodyIndices && suppressors::IsDraw(count, start, base) && suppressors::On(kind.bodyIndices)) {
+            g_suppressorFrame = frameNow ? frameNow : 1;
+            g_suppressorKind = kind.bodyIndices;
+        }
+        // An attachment drawn with it (gunbodies::kAttach, on this gun: AttachOn): its bone 0 on the frame, for its points in the gun's body
+        // (skin::AttachmentsOnGun).
+        if (const gunbodies::Attach* a = AttachOn(count, start, base, kind.bodyIndices)) {
             AttachSeen& seen = g_attachSeen[a - gunbodies::kAttach];
             if (float rel0[12]; t.gun && (exact || !seen.sameView || frameNow - seen.relFrame > 2)) {
                 Compose(inverse, game, rel0);
@@ -11735,7 +15321,7 @@ bool DrawHeldPart(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, I
         if (t.gun && !colour && !depth) {
             const DrawKey here{count, start, base};
             for (size_t n = 0; n < std::size(kHeldSights); ++n) {
-                if (!(here == kHeldSights[n].body))
+                if (!(here == kHeldSights[n].body) || !SightOn(kHeldSights[n], kind.bodyIndices))
                     continue;
                 GlassSeen& seen = g_glassSeen[n];
                 seen.frame = frameNow;
@@ -11755,7 +15341,7 @@ bool DrawHeldPart(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, I
             }
         }
         // A magnified sight on it: as the rifle's scope (DrawArms). Its glass isn't drawn, its body has a window in it. (Only in a hand: lying or flying,
-        // its body, glass and marks are drawn moved with it as any part.) A sight whose line falls with the gun's own (HeldSight::gunsLine: the ACOG) has its
+        // its body, glass and marks are drawn moved with it as any part.) A sight whose line falls with the gun's own (HeldSight::gunsLine: the ACOG, the RX01) has its
         // lens and window along that line, as the M416's ACOG's go along the rifle's; its other draws (its fibre) are round the window with its body. On a gun
         // whose feed cover carries what's on it (the M249's: its sight rides the cover, lidride.h), with the cover up by hand or the game's own moves playing
         // on it (g_heldMoving, its palms off their rest: its reload, whose cover goes up), nothing is looked through a sight: no lens, no window, its glass and
@@ -11764,18 +15350,32 @@ bool DrawHeldPart(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, I
                              (t.heldLid > 0.0f || g_heldMoving.load(std::memory_order_relaxed));
         if (const float scopeOn = g_scopePower.load(std::memory_order_relaxed); t.gun && scopeOn > 1.0f && !colour && !depth) {
             const DrawKey here{count, start, base};
+            // Which row a sight's own draw is (the row whose body was drawn last, of those it's a draw of: the Kobra's glass and the RX01's are one key).
+            // No such draw is a body (OwnDrawsAreNoBodies), so the bodies noted below never change it. A sight only another gun carries isn't this
+            // one's (SightOn): its draws as the game draws them, its body never noted.
+            const int ownRow = SightOwnRow(here, frameNow, kind.bodyIndices);
             for (size_t n = 0; n < std::size(kHeldSights); ++n) {
                 const HeldSight& sight = kHeldSights[n];
+                if (!SightOn(sight, kind.bodyIndices))
+                    continue;
                 const bool body = here == sight.body || here == sight.depth;
                 if (body)
                     g_heldSightFrame[n] = frameNow;
-                const bool glass = !coverUp && here == sight.glass && frameNow - g_heldSightFrame[n] <= 2 && scopezoom::InScene(ctx);
-                const bool part = !body && SightPart(sight, here) && frameNow - g_heldSightFrame[n] <= 2;
+                const bool mine = ownRow == static_cast<int>(n);
+                const bool glass = !coverUp && here == sight.glass && mine && scopezoom::InScene(ctx);
+                const bool part = !body && SightPart(sight, here) && mine;
                 // Its own reticle, with its lens showing the real one.
-                if (sight.ownMarks.indexCount && here == sight.ownMarks && frameNow - g_heldSightFrame[n] <= 2 && frameNow - g_heldLensFrame[n] <= 1)
+                if (sight.ownMarks.indexCount && here == sight.ownMarks && mine && frameNow - g_heldLensFrame[n] <= 1)
                     return true;
                 if (coverUp || (!glass && !body && !part))
                     continue;
+                // A number its lens needs not measured on this gun (rx01.h): no lens nor window, drawn as the game draws it; said once a launch for each gun,
+                // with why.
+                if (const char* why = SightRefused(sight, kind.bodyIndices)) {
+                    if (glass && SayRefusedOnce(n, kind.bodyIndices))
+                        Log("Scope: the %s on the %s has no lens yet: %s", kHeldSightNames[n], gunprofile::NameOf(kind.shape), why);
+                    continue;
+                }
                 if (glass)
                     lensSight = static_cast<int>(n);
                 float at[3], vp[16], lensAt[3];
@@ -11785,16 +15385,51 @@ bool DrawHeldPart(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, I
                 for (int i = 0; i < 3; ++i)
                     lensAt[i] = sight.eyepiece[i] + lensOff[i];
                 TransformPoint(bones, lensAt, at);
-                const float fall = sight.gunsLine ? std::tan(kind.up * 3.14159265f / 180.0f) : 0.0f;  // (down per metre along the gun's z)
+                // Its line along the gun's sights' (its row's gunsLine, or weapon.txt "sightsline 1" for every row) or along the gun's z.
+                const bool gunsLine = sight.gunsLine || g_sightsLineAll.load(std::memory_order_relaxed);
+                const float fall = gunsLine ? std::tan(kind.up * 3.14159265f / 180.0f) : 0.0f;  // (down per metre along the gun's z)
+                // Its own line measured on this gun (sightlines.h, weapon.txt "kobraline 1"): along that line, the one the gun aims along with it on (HeldUp),
+                // its marks baked from that very view (SightMarks). Else as above.
+                const sightlines::Line* measured = MeasuredLine(sight, kind.bodyIndices);
+                const float lineFall = measured ? std::tan(sightlines::Up(*measured) * 3.14159265f / 180.0f) : fall;
                 if (glass) {
                     // Its glass comes in the lit picture's own pass, as the ACOG's: what's seen through it is already there.
-                    zoomWanted = ScopeLens(ctx, t, t.launcherPose, at, fall, radius, sight.power, zoomLens);
-                    zoomLens.marks = sight.marks;
+                    zoomWanted = ScopeLens(ctx, t, t.launcherPose, at, lineFall, radius, sight.power, SightReflex(sight), zoomLens);
+                    zoomLens.marks = SightMarks(sight, kind.bodyIndices);
                     NoteGlass(ctx, here);
                 } else if (sight.power > 1.5f) {
                     windowWanted = ViewOfDraw(ctx, vp, eye) && !(scopeview::PictureNow() && sight.power > 1.5f && (eye == 0 || eye == 1)) &&
-                                   ScopeWindow(ctx, vp, t.eyeInArms, t.launcherPose, at, fall, radius, sight.power, window);
+                                   ScopeWindow(ctx, vp, t.eyeInArms, t.launcherPose, at, lineFall, radius, sight.power, window);
                     if (windowWanted)
+                        NoteLensHole(eye, window);
+                }
+            }
+        }
+        // The Javelin's CLU with its own picture (javelin.h's CluOn: weapon.txt "cluscope", "javelinbyhand", "scopepower"; docs/research/javelin.md
+        // section 11). Its glass draw (both its lenses: the objective, at the CLU's far end, is behind its body from an eye at the eyepiece) is the lens,
+        // along the CLU's line (javelin.h's CluFrame on the frame: the line the aim goes along meanwhile, HeldUp), magnified as the game's own Javelin view
+        // (kCluPower, 1.43), with the mod's plain marks (clumarks.h); its body and depth pass have a window where that line goes while this eye has no
+        // picture of the second renderer's (the lens then magnifies the eye's own picture, as any scope's). Only in a hand; with the picture off, or for
+        // any other gun, nothing of it.
+        if (t.gun && kind.optIn == kOptInJavelin && CluPictureOn()) {
+            const bool cluGlass = !colour && !depth && count == javelin::kGlassCount && start == javelin::kGlassStart && scopezoom::InScene(ctx);
+            const bool cluBody = (colour || depth) && bodyOfKind == javelin::kBody;
+            if (cluGlass || cluBody) {
+                float clu[12], cluArms[12], at[3];
+                javelin::CluFrame(clu);
+                Compose(t.launcherPose, clu, cluArms);
+                TransformPoint(bones, javelin::kEyepiece, at);  // (where its glass is drawn: the frame's bone)
+                if (cluGlass) {
+                    zoomWanted = ScopeLens(ctx, t, cluArms, at, 0.0f, javelin::kEyepieceRadius, javelin::kCluPower, false, zoomLens);
+                    zoomLens.marks = &clumarks::kMarks;
+                    zoomLens.magnified = true;  // (1.43: its own picture all the same, scopezoom.h)
+                    NoteGlass(ctx, DrawKey{count, start, base});
+                } else {
+                    float vp[16];
+                    int eye = -1;
+                    cluWindow = ViewOfDraw(ctx, vp, eye) && !(scopeview::PictureNow() && (eye == 0 || eye == 1)) &&
+                                ScopeWindow(ctx, vp, t.eyeInArms, cluArms, at, 0.0f, javelin::kEyepieceRadius, javelin::kCluPower, window);
+                    if (cluWindow)
                         NoteLensHole(eye, window);
                 }
             }
@@ -11822,9 +15457,18 @@ bool DrawHeldPart(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, I
         // game's own animation has it at (the game's count keeps its hidden round, so its own bolt went home). In its depth pass the game's own shell
         // goes with its shell's draw (above).
         if (tube && (colour || depth)) {
-            if (t.heldTube && t.heldBoltBack > 0.0f) {
-                const float on[12] = {1, 0, 0, tube->boltRest[0], 0, 1, 0, tube->boltRest[1], 0, 0, 1, tube->boltRest[2] - t.heldBoltBack};
+            // (A pump action's slide and carrier in a hand: always where the hand has them, the slide home too: the game pumps its own after every shot,
+            // a pump the hand never made. But while the game's own reload runs, its own: its hands work the slide then. Not for X held on a full gun
+            // alone, which starts nothing: the hand works the fore-end then, pump.h.)
+            const bool pumpHeld = tube->pump && t.heldTube && t.gun && !t.heldPumpGame;
+            if ((t.heldTube && t.heldBoltBack > 0.0f) || pumpHeld) {
+                const float back = std::fmax(t.heldBoltBack, 0.0f);
+                const float on[12] = {1, 0, 0, tube->boltRest[0], 0, 1, 0, tube->boltRest[1], 0, 0, 1, tube->boltRest[2] - back};
                 Compose(t.launcherPose, on, bones + (depth ? tube->boltDepth : tube->bolt) * 12);
+            }
+            if (pumpHeld && tube->lifter >= 0) {
+                const float on[12] = {1, 0, 0, tube->lifterRest[0], 0, 1, 0, tube->lifterRest[1], 0, 0, 1, tube->lifterRest[2]};
+                Compose(t.launcherPose, on, bones + (depth ? tube->lifterDepth : tube->lifter) * 12);
             }
             if (depth && !shellOwn)
                 std::memset(bones + tube->shellDepth * 12, 0, 48);  // all on one point
@@ -11857,6 +15501,8 @@ bool DrawHeldPart(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, I
         }
         // Its magazine by hand (handmag.cpp), unless the game's own reload is playing, which moves them all itself. (With no hand on it, never: its parts are
         // drawn as a hand last held it, its spare hidden, and what hands.cpp drives, as the launcher's are: DrawLauncher.)
+        if (mag)
+            NoteMagDraws(*mag, count, start, now);  // (a row with partRequired alone: the MP7's)
         if (mag && (!t.launcherGameHands || !t.gun)) {
             HeldSeats(*mag, colour, depth, count, start, seatBone, seatIndex);
             partDraw = IsMagPart(*mag, count, start);
@@ -11874,9 +15520,24 @@ bool DrawHeldPart(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, I
                 std::memset(bones + spare * 12, 0, 48);  // all on one point
             spareHide = spare >= 0;
             const bool leverPulled = t.heldLeverBack > 0.0f || t.heldLeverSwing != 0.0f || t.heldLeverNotch != 0.0f;
-            if ((colour || depth) && mag->lever >= 0 && leverPulled)
-                PullLever(bones + (depth && mag->leverDepth >= 0 ? mag->leverDepth : mag->lever) * 12, *mag->gun, t.heldLeverNotch, t.heldLeverSwing, t.heldLeverBack,
-                          t.launcherPose);
+            if ((colour || depth) && mag->lever >= 0 && leverPulled) {
+                float* leverBone = bones + (depth && mag->leverDepth >= 0 ? mag->leverDepth : mag->lever) * 12;
+                // A handle on a bone of its own (HeldMagBones::leverAlso, the G36C's carrier): drawn back as far, never swung; with leverFromRest both
+                // from their rests on this pass's frame bone, not where the game's last look had them.
+                const int also = mag->leverAlso < 0 ? -1 : depth && mag->leverAlsoDepth >= 0 ? mag->leverAlsoDepth : mag->leverAlso;
+                if (mag->leverFromRest) {
+                    const float* frameBone = bones + (depth && kind.depthFrame >= 0 ? kind.depthFrame : kind.frameBone) * 12;
+                    const float leverAt[12] = {1, 0, 0, mag->leverRest[0], 0, 1, 0, mag->leverRest[1], 0, 0, 1, mag->leverRest[2]};
+                    Compose(frameBone, leverAt, leverBone);
+                    if (also >= 0) {
+                        const float alsoAt[12] = {1, 0, 0, mag->leverAlsoRest[0], 0, 1, 0, mag->leverAlsoRest[1], 0, 0, 1, mag->leverAlsoRest[2]};
+                        Compose(frameBone, alsoAt, bones + also * 12);
+                    }
+                }
+                PullLever(leverBone, *mag->gun, t.heldLeverNotch, t.heldLeverSwing, t.heldLeverBack, t.launcherPose);
+                if (also >= 0)
+                    PullLever(bones + also * 12, *mag->gun, 0.0f, 0.0f, t.heldLeverBack, t.launcherPose);
+            }
             // A handle with no bone of its own (handleruns.h: the Mk11's T handle, a part of its frame), on this pass's own draw of its body: drawn apart from the
             // body below, its runs with the frame's bone pulled as a lever's bone is. (weapon.txt "handleruns 0": left home, as before.)
             if ((colour || depth) && mag->lever < 0 && leverPulled && g_handleRuns.load(std::memory_order_relaxed) > 0) {
@@ -11940,7 +15601,7 @@ bool DrawHeldPart(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, I
                     Compose(frameInverse, drawnFrom + mag->lid * 12, g_heldLidOnFrame);
                     g_heldLidFrame = frameNow;
                     g_heldLidKind = kind.bodyIndices;
-                } else if (!depth && t.heldLid > 0.0f && lidride::Tried(exact, drawnFrom != game, HeldSightsOwn(thisDraw, frameNow)) && g_heldLidKind == kind.bodyIndices &&
+                } else if (!depth && t.heldLid > 0.0f && lidride::Tried(exact, drawnFrom != game, HeldSightsOwn(thisDraw, frameNow, kind.bodyIndices)) && g_heldLidKind == kind.bodyIndices &&
                            frameNow - g_heldLidFrame <= 2 &&
                            !(mag->beltCount && count == mag->beltCount && start == mag->beltStart) && !IsMagPart(*mag, count, start) &&
                            !(mag->roundsCount && count == mag->roundsCount && start == mag->roundsStart)) {
@@ -12027,6 +15688,13 @@ bool DrawHeldPart(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, I
     }
     if (windowWanted && DrawWithWindow(which, ctx, count, start, base, u.resource, t_rig.data(), window)) {
         ++g_handsMovedDraws;
+        return true;
+    }
+    // The Javelin's body with its CLU's window: then what its draw brings after it, as below (its copies, its shells).
+    if (cluWindow && DrawWithWindow(which, ctx, count, start, base, u.resource, t_rig.data(), window)) {
+        ++g_handsMovedDraws;
+        drawCopies(shown);
+        drawShells();
         return true;
     }
     HostNoting noting(hostKeep);  // (lying: the mod's draws of it below noted, then kept with this draw's state; any way out between, nothing kept)
@@ -12178,9 +15846,644 @@ void ScanOwnDraw(ID3D11DeviceContext* ctx, UINT count, UINT start, INT base) {
     }
 }
 
+// ---- The knife in the hand (knifehand.h): the game's own right hand read for it, and the knife's draws on the hand that holds it ----
+// The gloves' colour draw (the player's own palette): its wrist (bone 37), palm (32, the knife's hold's anchor) and right hand (23-44) as the game sent
+// them, for this frame's knife and hands.cpp's next Update. Only while KnifeWatching (or a grenade's hold is measured: grenadeprobe), before anything
+// moves the gloves.
+void NoteKnifeGameHand(const DrawKey& key) {
+    if (key.indexCount != knifehand::kGlovesCount || key.startIndex != knifehand::kGlovesStart || key.baseVertex != 0 ||
+        !(KnifeWatching() || grenades::ProbeLevel() >= 1))
+        return;
+    const Upload& u = t_upload;
+    if (!u.resource || u.bytes.size() != kGloveUploadSize || !PlayersOwn(u.bytes))
+        return;
+    const auto* b = reinterpret_cast<const float*>(u.bytes.data());
+    std::lock_guard lock(g_knifeMutex);
+    GameRightHand& h = g_knifeGameHand;
+    h.frame = g_frameSerial.load(std::memory_order_relaxed);
+    h.have = true;
+    std::memcpy(h.wrist, b + knifehand::kWrist * 12, sizeof(h.wrist));
+    std::memcpy(h.palm, b + knifehand::kAnchor * 12, sizeof(h.palm));
+    std::memcpy(h.bones, b + knifehand::kFirst * 12, sizeof(h.bones));
+}
+
+// weapon.txt "knifehold": this frame's pair measured on the game's palm (knifehand::Note on the anchor) and said, its lines into said (under g_knifeMutex:
+// built here, said after); the knife on the wrist bone 37 said beside it (the second session's: it sways there, the game's wrist bending). Once a frame:
+// both eyes' colour draws of a frame have the same bones (a second sample of it would be no move of the knife's).
+int KnifeHoldLines(const float* palm, const float* wrist, const float* knife, uint32_t frame, ULONGLONG now, char (*said)[720]) {
+    static ULONGLONG s_lineAt = 0;
+    static uint32_t s_frame = 0;
+    if (frame == s_frame)
+        return 0;
+    s_frame = frame;
+    knifehand::Sample s;
+    if (!knifehand::Note(g_knifeMeter, palm, knife, now, s)) {
+        // (A knife the game hides, its frame scaled, or a wrist not rigid: no hold, as DrawKnifePart pairs none of it. Said once a second.)
+        if (now - s_lineAt < 1000)
+            return 0;
+        s_lineAt = now;
+        std::snprintf(said[0], 720, "Knife hold: the knife's frame not rigid this frame (hidden by the game?): left out, as the knife in the hand leaves it (%u "
+                                    "frames left out, %u paired)",
+                      g_knifeMeter.refused, g_knifeMeter.frames);
+        return 1;
+    }
+    int n = 0;
+    const float* r = s.rel;
+    if (s.rested)
+        std::snprintf(said[n++], 720,
+                      "Knife hold: at rest (1 s within 2 mm and 1 degree on the game's right palm): kniferows.h kHold's numbers: rel {%.4ff, %.4ff, %.4ff, "
+                      "%.4ff, %.4ff, %.4ff, %.4ff, %.4ff, %.4ff, %.4ff, %.4ff, %.4ff}, palmOnKnife {%.4ff, %.4ff, %.4ff}, tipInHand {%.4ff, %.4ff, %.4ff}",
+                      r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9], r[10], r[11], s.palmOnKnife[0], s.palmOnKnife[1], s.palmOnKnife[2],
+                      s.tipInHand[0], s.tipInHand[1], s.tipInHand[2]);
+    if (now - s_lineAt >= 1000) {
+        s_lineAt = now;
+        const knifehand::Meter& m = g_knifeMeter;
+        char since[320];
+        if (m.rested)
+            std::snprintf(since, sizeof(since),
+                          "on the palm since the rest: idle within %.1f mm and %.1f degrees (the rest holds: %s), moving up to %.1f mm and %.1f degrees (its "
+                          "grip's middle %.1f mm, its tip %.1f mm) over %.2f m of the knife's own travel (%s)",
+                          m.idleMm, m.idleDeg, knifehand::RestHolds(m) ? "yes" : "NO", m.moveMm, m.moveDeg, m.moveGripMm, m.moveTipMm, m.knifeTravel,
+                          knifehand::PathSeen(m) ? "a slash seen: its path the game's, followed frame by frame" : "no slash seen yet");
+        else
+            std::snprintf(since, sizeof(since), "no rest yet (the knife still a second)");
+        // (The game's wrist bone 37 on its palm: bent from the bind pose by this much. The first session took the hold on it, and the knife swayed with
+        // it: the hold is taken on the palm since.)
+        float wristOnPalm[12], wristMm = 0.0f, wristDeg = -1.0f;
+        if (knifehand::Rel(palm, wrist, wristOnPalm)) {
+            const float identity[12] = {1, 0, 0, wristOnPalm[3], 0, 1, 0, wristOnPalm[7], 0, 0, 1, wristOnPalm[11]};
+            knifehand::Apart(wristOnPalm, identity, &wristMm, &wristDeg);
+        }
+        std::snprintf(said[n++], 720,
+                      "Knife hold: the knife's frame on the game's right palm at (%.1f %.1f %.1f) cm, its blade's back (y) (%.3f %.3f %.3f), its flat's normal "
+                      "(z) (%.3f %.3f %.3f); the right palm's middle on the knife at (%.1f %.1f %.1f) cm; the tip in the hand at (%.1f %.1f %.1f) cm; this "
+                      "frame's move of the knife %.0f mm; %s; the game's wrist bone 37 bent %.1f degrees on the palm; %u frames paired, %u left out (not rigid)",
+                      r[3] * 100.0f, r[7] * 100.0f, r[11] * 100.0f, r[1], r[5], r[9], r[2], r[6], r[10], s.palmOnKnife[0] * 100.0f, s.palmOnKnife[1] * 100.0f,
+                      s.palmOnKnife[2] * 100.0f, s.tipInHand[0] * 100.0f, s.tipInHand[1] * 100.0f, s.tipInHand[2] * 100.0f, s.stepMm, since, wristDeg,
+                      m.frames, m.refused);
+    }
+    return n;
+}
+
+// The knife's draws while the mod's hands weren't handed this frame (SetHands(nullptr): no controller seen and empty hands off, a frame's gap): its frame
+// noted all the same, as DrawKnifePart notes it (its colour or depth draw, measured, the player's own palette, the first-person stencil), so empty hands'
+// gate knows the game draws its knife (skin::KnifeDrawnFramesAgo) whether or not the hands were the mod's the frame before. Drawn as the game draws it.
+void NoteKnifeDrawn(ID3D11DeviceContext* ctx, int d) {
+    const knifehand::Draw& draw = knifehand::kDraws[d];
+    const Upload& u = t_upload;
+    // (The machete's only on Dima's levels: his knife there, MacheteOnDima.)
+    if (!draw.frame || (draw.machete && !skin::DimaArmsLately()) || !u.resource || u.bytes.size() != kGloveUploadSize || !PlayersOwn(u.bytes))
+        return;
+    ID3D11DepthStencilState* state = nullptr;
+    UINT stencil = 0;
+    ctx->OMGetDepthStencilState(&state, &stencil);
+    if (state)
+        state->Release();
+    if (stencil != kFirstPersonStencil)
+        return;
+    const uint32_t frame = g_frameSerial.load(std::memory_order_relaxed);
+    g_knifeSeenFrame.store(frame ? frame : 1, std::memory_order_relaxed);
+}
+
+// The carried gear in the hands (m224hold.h; HandTargets::gearCarry, hands.cpp's GearCarryStep): every bone of its draw by one rigid move, the game's
+// own frame bone (the body's and the depth pass's bone 0, the same matrix in both: the recording) onto the place the hands give it (gearPose, into this
+// draw's arms' space by ToArms, per eye), so its parts (the folded bipod, the sight, the collar) ride it as the game has them; the depth pass's round
+// (its bone 7) folded to nothing, the round's own colour draw never drawn (the game parks it 1.1 m off the frame: never floating by the hands). One
+// place for every draw of a frame: the targets' (both eyes, both passes alike, the gloves drawn by the same targets). False: no place (the carry off,
+// no hand carrying it, no view known, the game hiding its frame): the caller leaves it out.
+bool DrawGearCarried(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, INT base) {
+    if (count == m224hold::kRoundCount && start == m224hold::kRoundStart)
+        return false;
+    const bool depth = count == m224hold::kDepthCount && start == m224hold::kDepthStart;
+    if (!depth && !(count == m224hold::kBodyCount && start == m224hold::kBodyStart))
+        return false;
+    const Upload& u = t_upload;
+    float place[12];
+    {
+        std::lock_guard lock(g_handsMutex);
+        if (!g_handsOn || !g_hands.gearCarry)
+            return false;
+        skin::HandTargets t = g_hands;
+        if (!ToArms(t, ctx))
+            return false;  // (no view known: left out this draw)
+        std::memcpy(place, t.gearPose, sizeof(place));
+    }
+    thread_local std::vector<uint8_t> t_gear;
+    t_gear = u.bytes;
+    if (!m224hold::PlaceBones(place, reinterpret_cast<float*>(t_gear.data()), depth))
+        return false;
+    NoNearCut nearEye(ctx, !g_gunNearCut.load(std::memory_order_relaxed));
+    if (!DrawWithPalette(which, ctx, count, start, base, u.resource, t_gear.data(), kGloveUploadSize))
+        return false;
+    ++g_handsMovedDraws;
+    return true;
+}
+
+// A draw of carried gear's (emptyhands::kGear: the M224 mortar's body, its round, its depth pass): the player's own (its palette within reach of the arms'
+// space's origin, PlayersOwn; the first-person stencil: never a mortar of anyone else's or one in the world), its frame noted for empty hands' gate
+// (GearDrawnFramesAgo), and, while empty hands are on with it (HandTargets::hideGear), drawn in the hands carrying it (DrawGearCarried: weapon.txt
+// "gearcarry", on by default) or else left out (true either way: never the game's carry at the view without the hands on it). Anything else: false,
+// drawn as the game draws it.
+bool GearPart(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, INT base, bool hideWanted) {
+    const Upload& u = t_upload;
+    if (!u.resource || u.bytes.size() != kGloveUploadSize || !PlayersOwn(u.bytes))
+        return false;
+    ID3D11DepthStencilState* state = nullptr;
+    UINT stencil = 0;
+    ctx->OMGetDepthStencilState(&state, &stencil);
+    if (state)
+        state->Release();
+    if (stencil != kFirstPersonStencil)
+        return false;
+    const uint32_t frame = g_frameSerial.load(std::memory_order_relaxed);
+    g_gearSeenFrame.store(frame ? frame : 1, std::memory_order_relaxed);
+    if (!hideWanted || !g_gearHiddenNow.load(std::memory_order_relaxed))
+        return false;
+    if (DrawGearCarried(which, ctx, count, start, base)) {
+        g_gearCarriedDraws.fetch_add(1, std::memory_order_relaxed);
+        return true;
+    }
+    g_gearHiddenDraws.fetch_add(1, std::memory_order_relaxed);
+    return true;
+}
+
+// A draw of the knife's (knifehand::kDraws): its frame noted (its colour and depth draws), its place on the game's palm taken from its colour draw with
+// the gloves' of the same frame (and measured with weapon.txt "knifehold"), and while hands.cpp has the knife drawn in a hand (g_knifeHandsNow: weapon.txt
+// "knifehand" and knifehand::Step's gate), every bone of it placed on that hand's glove (knifehand::Place): the knife where the game's own hand holds it,
+// the hand at the controller. Every draw of a frame by ONE place, the pair standing at its first knife draw (the frame before's: its depth pass comes
+// before its colour pass, and the glove's fingers drawn this frame are that pair's hand), so both passes, both eyes and the fingers always agree, rigid
+// hold or not (knifehand::Keep; the review of 2026-12-02). While the knife in the hand waits for it (knifehand::Hide) or has no place this frame: drawn
+// nowhere (true), never at the view. False: drawn as the game draws it, as before (knifehand 0, the old way). Dima's machete's draws the same way, by its
+// own rest on the palm (kniferows.h kMacheteHold), only with its switch on and on his levels (skin::MacheteInHand, DimaArmsLately); else MacheteOnDima's.
+// The machete's draws (knifehand::kDraws: measured in Comrades, 2026-12-09) while it isn't to be in a hand (its switch off: skin::MacheteInHand, kniferows.h
+// kMacheteApproval; or not on Dima's levels), on Dima's levels (skin::DimaArmsLately: Comrades, Kaffarov's start, where it's his knife), the player's own
+// palette, the first-person stencil: its frame noted as the knife's is (empty hands' gate: hands.cpp takes the machete for the knife there), and left out
+// while empty hands are on (never the game's machete at the view with no hand on it). True: left out. False: as the game draws it (anywhere else, or empty
+// hands off). With its switch on, on his levels, DrawKnifePart draws it the knife's way, in the hand that holds it, by its own rows.
+bool MacheteOnDima(ID3D11DeviceContext* ctx, const knifehand::Draw& draw) {
+    const Upload& u = t_upload;
+    if (!skin::DimaArmsLately() || !u.resource || u.bytes.size() != kGloveUploadSize || !PlayersOwn(u.bytes))
+        return false;
+    ID3D11DepthStencilState* state = nullptr;
+    UINT stencil = 0;
+    ctx->OMGetDepthStencilState(&state, &stencil);
+    if (state)
+        state->Release();
+    if (stencil != kFirstPersonStencil)
+        return false;
+    if (draw.frame) {
+        const uint32_t frame = g_frameSerial.load(std::memory_order_relaxed);
+        g_knifeSeenFrame.store(frame ? frame : 1, std::memory_order_relaxed);
+    }
+    if (g_knifeHandsNow.load(std::memory_order_relaxed) < 0 && g_knifeHiddenNow.load(std::memory_order_relaxed)) {
+        g_knifeHiddenDraws.fetch_add(1, std::memory_order_relaxed);
+        return true;
+    }
+    return false;
+}
+
+bool DrawKnifePart(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, INT base, int d) {
+    const knifehand::Draw& draw = knifehand::kDraws[d];
+    const Upload& u = t_upload;
+    if (draw.machete && !(skin::MacheteInHand() && skin::DimaArmsLately()))
+        return MacheteOnDima(ctx, draw);  // (the machete not to be in a hand: only on Dima's levels, his knife there, as before)
+    if (!draw.measured)
+        return false;
+    if (!u.resource || u.bytes.size() != kGloveUploadSize || !PlayersOwn(u.bytes))
+        return false;
+    ID3D11DepthStencilState* state = nullptr;
+    UINT stencil = 0;
+    ctx->OMGetDepthStencilState(&state, &stencil);
+    if (state)
+        state->Release();
+    if (stencil != kFirstPersonStencil)
+        return false;
+    const auto* game = reinterpret_cast<const float*>(u.bytes.data());
+    const uint32_t frame = g_frameSerial.load(std::memory_order_relaxed);
+    const ULONGLONG now = GetTickCount64();
+    float knife[12] = {}, rel[12] = {};
+    bool haveKnife = false, haveRel = false;
+    char said[2][720];
+    int saidCount = 0;
+    {
+        std::lock_guard lock(g_knifeMutex);
+        KnifeKept& k = g_knifeKept;
+        // (This frame's place latched at its first knife draw, before any pairing of its own: the pair the glove's fingers are drawn with.)
+        knifehand::BeginDraw(k.keep, frame);
+        if (draw.frame) {
+            std::memcpy(k.frameBone, game, sizeof(k.frameBone));
+            k.frame = frame;
+            k.have = true;
+            g_knifeSeenFrame.store(frame ? frame : 1, std::memory_order_relaxed);
+        }
+        // Its colour draw with the gloves' colour draw of this frame: the knife's place on the game's palm, for the next frame's draws and fingers.
+        const GameRightHand& h = g_knifeGameHand;
+        if (draw.frame && start == 0 && h.have && h.frame == frame) {
+            float r[12];
+            // (Only a knife the game shows: one it hides, scaled to 1e-4, isn't its place; the last one stays.)
+            if (knifehand::IsRigid(game) && knifehand::Rel(h.palm, game, r) && knifehand::IsRigid(r))
+                knifehand::Take(k.keep, frame, r, h.palm, h.bones);
+            if (g_knifeHoldUntil.load(std::memory_order_relaxed) > now)
+                saidCount = KnifeHoldLines(h.palm, h.wrist, game, frame, now, said);
+        }
+        // (Its colour draw of a knife the game shows, after its own pairing: shown with no pair standing counted, for Hide's limit on the wait for a first
+        // pair: KnifeUnpairedFrames.)
+        if (draw.frame && start == 0 && knifehand::IsRigid(game))
+            knifehand::NoteShown(k.unpaired, k.keep.pair, frame);
+        if (k.have && k.frame == frame) {
+            std::memcpy(knife, k.frameBone, sizeof(knife));
+            haveKnife = true;
+        }
+        haveRel = knifehand::DrawRel(k.keep, frame, rel);
+    }
+    // (The knife held still in the hand: every draw at its rest on the palm, whatever the game's attack does to it; "knifehand path" the pair's own. The
+    // machete's draws at its own rest, kMacheteHold's.)
+    if (haveRel)
+        knifehand::HeldRel(g_knifeHandPath.load(std::memory_order_relaxed) ? knifehand::Hold::kPath : knifehand::Hold::kSteady, rel, rel, draw.machete);
+    for (int i = 0; i < saidCount; ++i)
+        Log("%s", said[i]);
+    const int side = g_knifeHandsNow.load(std::memory_order_relaxed);
+    // Empty hands (emptyhands.h: the player's own hands at the controllers with the knife up, or free hands drawn on a gun drawn in the last 30 frames
+    // with the knife already the game's weapon): the player's own first-person knife not drawn at all, never floating at the view while the hands are
+    // the mod's, till its hold is measured and the knife in the hand approved. (Noted and paired above all the same: "knifehold", "knifehand".)
+    if (side < 0 && g_knifeHiddenNow.load(std::memory_order_relaxed)) {
+        g_knifeHiddenDraws.fetch_add(1, std::memory_order_relaxed);
+        return true;
+    }
+    // Not in a hand: as the game draws it, or drawn nowhere while the knife in the hand waits for it (knifehand::Hide: a switch's gun still drawn, its
+    // first pair, its put-away after a gun came; never at the view then: the second session's switch films).
+    if (side < 0)
+        return g_knifeHideNow.load(std::memory_order_relaxed);
+    // In a hand but with no place for this frame (no pair in the two frames before it), or a knife the game hides this frame (its frame bone scaled to
+    // 1e-4): drawn nowhere, never at the view where the game draws it.
+    if (!haveKnife || !haveRel || !knifehand::IsRigid(knife))
+        return true;
+    float hand[12];
+    {
+        std::lock_guard lock(g_handsMutex);
+        if (!g_handsOn)
+            return false;
+        skin::HandTargets t = g_hands;
+        if (t.knifeHand != side)
+            return t.knifeHand >= 0 || t.knifeHide;  // (the targets changed since the hand was read: as they have it now, never at the view)
+        if (!ToArms(t, ctx))
+            return false;  // (no view known: the arms are the game's own this draw too)
+        if (side == 1) {
+            if (t.rightGlove != skin::kRightOwn)
+                return true;  // (its glove not drawn: nor the knife)
+            std::memcpy(hand, t.rightGlovePose, sizeof(hand));
+        } else {
+            if (!t.left)
+                return true;
+            std::memcpy(hand, t.leftPose, sizeof(hand));
+        }
+    }
+    // Every bone onto the palm by the knife's place there (rel * inverse(its frame now) * bone), then onto the hand.
+    float inverse[12], onPalm[12];
+    if (!knifehand::Invert(knife, inverse))
+        return false;
+    knifehand::Compose(rel, inverse, onPalm);
+    thread_local std::vector<uint8_t> t_knife;
+    t_knife = u.bytes;
+    auto* bones = reinterpret_cast<float*>(t_knife.data());
+    for (UINT b = 0; b < kPaletteBones; ++b) {
+        float r[12];
+        knifehand::Compose(onPalm, bones + b * 12, r);
+        knifehand::Place(side, hand, r, bones + b * 12);
+    }
+    NoNearCut nearEye(ctx, !g_gunNearCut.load(std::memory_order_relaxed));
+    if (!DrawWithPalette(which, ctx, count, start, base, u.resource, t_knife.data(), kGloveUploadSize))
+        return false;
+    ++g_handsMovedDraws;
+    return true;
+}
+
+// ---- The grenade in the hand and the instant throw (grenadedraw.h; grenades.cpp latches what's drawn once a frame; docs/research/grenade-hand.md) ----
+// The game's own M67 first-person draw (grenade.h draws: colour 7065 from 0, depth 7065 from 7065) kept as the game drew it (gunhost::KeepAsDrawn, pinned
+// for the run: every later take shows it, every level) and drawn at the mod's bones: the body in the hand that holds it, its pin and ring, the copy
+// flying from the let-go. Exactly once in each frame, eye and pass (grenadedraw::FirstWins): hosted right after the arms' own draw there (DrawGrenade),
+// or the game's own M67 draw redrawn at those bones when it comes first in that pass (GrenadeFirstPerson, the knife's way); the game's own M67 left out
+// wherever ours is drawn. Nothing of it with grenades off, "show 0" or the hold not measured (grenades::ShowsHold false, the latch empty): the game's
+// M67 as before then. The run's first take before the game ever drew its M67 (Layer 2, m67kit) isn't built: nothing kept, nothing drawn till then.
+constexpr uint32_t kM67Kind = 0x80000000u | grenade::draws::kM67Count;  // (a gun's kind is its body's index count: never this)
+std::mutex g_m67Mutex;                    // g_m67Wins
+grenadedraw::FirstWins g_m67Wins;
+std::atomic<uint32_t> g_m67Hosted{0}, g_m67Redrawn{0}, g_m67LeftOut{0}, g_m67Missed{0};  // the last 10 s (said with the hands' lines)
+// The frame (g_frameSerial) the copy in flight was last put among the parts: the game's own grenade first drawn near it in the world (the handover,
+// grenades::CopyHandedOver) after the copy was already drawn in an eye or a pass of that frame leaves it in for the rest of that frame, so both eyes
+// see the same; from the next frame the latch has it no more. Handed over before any of its draws in a frame (the world drawn first): left out of it.
+std::atomic<uint32_t> g_m67CopyFrame{0};
+
+// What of the M67 is drawn in this draw's space this frame: up to three draws of its mesh, bones 0 and 1 each (the rest zero: hostrules::BonesPalette).
+struct M67Parts {
+    int n = 0;
+    float bones[3][24] = {};
+    bool inHand[3] = {};  // drawn with no near cut (in a hand, nearer the eye than the near plane); the copy and a lying ring cut as the world is
+    int eye = -1;
+    bool body = false;    // the body in a hand among them (with its pin and ring while the pin is in)
+    bool copy = false;    // the copy in flight among them
+};
+// From the hands' targets of this view (ToArms) and the latch: the body in the holding hand only with that hand's glove drawn (the right's own pose, the
+// left tracked), the ring by its mode, the copy at its place in the world (FrameInDraw). The body drawn in the hand is noted for the copy's start
+// (grenades::NoteBodyDrawn: no jump at the let-go). False: nothing of ours to draw in this view.
+bool M67PartsNow(ID3D11DeviceContext* ctx, const grenadedraw::Latched& d, M67Parts& out) {
+    skin::HandTargets t;
+    {
+        std::lock_guard lock(g_handsMutex);
+        if (!g_handsOn)
+            return false;
+        t = g_hands;
+    }
+    int eye = -1;
+    if (!ToArms(t, ctx, &eye))
+        return false;
+    out = M67Parts{};
+    out.eye = eye;
+    float body[12];
+    bool haveBody = false;
+    // (The palm and the ring's index as the glove draws them, its widening and slimming taken off as handpose puts them on, grenadedraw::HandBone: the
+    // left with weapon.txt "leftlikeright 0" has its palm 1.15 wide about the hand's middle and its fingers at 0.88.)
+    if (d.hand == 1 && t.rightGlove == skin::kRightOwn) {
+        float palm[12];
+        grenadedraw::HandBone(t.rightGlovePose, 32, t.rightFingers[32 - handpose::kRightFirst], palm);
+        grenadedraw::BodyInHand(1, palm, grenaderows::kHoldRel, grenaderows::kMirror, body);
+        haveBody = grenadedraw::Finite(body, 12);
+    } else if (d.hand == 0 && t.left) {
+        float palm[12];
+        grenadedraw::HandBone(t.leftPose, 1, t.leftFingers[1], palm);
+        grenadedraw::BodyInHand(0, palm, grenaderows::kHoldRel, d.leftInverted ? grenaderows::kMirrorInverted : grenaderows::kMirror, body);
+        haveBody = grenadedraw::Finite(body, 12);
+    }
+    const bool world = t.haveDrawnFromWorld && t.seenHaveOrigin;
+    if (haveBody && world) {
+        float inverse[12], arms[12];
+        if (grenadedraw::Invert(t.drawnFromWorld, inverse)) {
+            grenadedraw::Compose(inverse, body, arms);
+            const int origin[3] = {static_cast<int>(std::lround(t.seenOrigin[0])), static_cast<int>(std::lround(t.seenOrigin[1])),
+                                   static_cast<int>(std::lround(t.seenOrigin[2]))};
+            for (int i = 0; i < 3; ++i)
+                arms[i * 4 + 3] += t.seenOrigin[i] - static_cast<float>(origin[i]);
+            grenades::NoteBodyDrawn(d.hand, arms, origin);
+        }
+    }
+    grenadedraw::RingIn ri;
+    // (Onto the ring hand's index only where that hand's own glove is drawn; the right on the gun's pistol grip, the game's own hand there, keeps the ring
+    // at the pin's place on the body, hooked or out: grenadedraw::RingShown.)
+    const bool fingerDrawn = d.ringHand == 1 ? t.rightGlove == skin::kRightOwn : d.ringHand == 0 && t.left;
+    ri.mode = grenadedraw::RingShown(d.ring, fingerDrawn);
+    ri.body = haveBody ? body : nullptr;
+    ri.slide = d.ringSlide;
+    std::memcpy(ri.pinAxis, grenaderows::kMesh.pinAxis, sizeof(ri.pinAxis));
+    ri.pinLength = grenaderows::kMesh.pinLength;
+    float finger[12], loose[12];
+    if (ri.mode == grenadedraw::Ring::kOnFinger) {
+        if (d.ringHand == 1 && t.rightGlove == skin::kRightOwn) {
+            grenadedraw::HandBone(t.rightGlovePose, 31, t.rightFingers[31 - handpose::kRightFirst], finger);
+            ri.finger = finger;
+            ri.fingerSide = 1;
+        } else if (d.ringHand == 0 && t.left) {
+            grenadedraw::HandBone(t.leftPose, 15, t.leftFingers[15], finger);
+            ri.finger = finger;
+            ri.fingerSide = 0;
+        }
+    }
+    ri.onIndex = grenaderows::kRingOnIndex;
+    ri.ringMirror = grenaderows::kRingMirror;
+    ri.blend = d.ringBlend;
+    if (d.ring == grenadedraw::Ring::kLoose && d.ringLoose && world) {
+        hostrules::FrameInDraw(t.drawnFromWorld, d.ringWorld, d.ringOrigin, t.seenOrigin, loose);
+        ri.loose = loose;
+    }
+    float ring[12];
+    const bool haveRing = grenadedraw::RingPose(ri, ring) && grenadedraw::Finite(ring, 12);
+    float palettes[2][grenadedraw::kBones * 12];
+    int part[2] = {};
+    const int n = grenadedraw::Palettes(d.pinIn && haveBody, haveBody ? body : nullptr, haveRing ? ring : nullptr, palettes, part);
+    for (int k = 0; k < n && out.n < 3; ++k) {
+        std::memcpy(out.bones[out.n], palettes[k], sizeof(out.bones[out.n]));
+        out.inHand[out.n] = part[k] == 0 || d.ring != grenadedraw::Ring::kLoose;
+        out.body = out.body || part[k] == 0;
+        ++out.n;
+    }
+    // The copy in flight, till the game's own grenade is drawn near it (grenades::CopyHandedOver: noted by the world's draws as they come, while the
+    // latch is the last Present's): left out from that draw on (the world drawn before the first person: never both grenades in a frame), unless it was
+    // drawn already in an earlier eye or pass of this frame (g_m67CopyFrame): then kept for the frame's rest, both eyes alike, and gone from the next.
+    const uint32_t frame = g_frameSerial.load(std::memory_order_relaxed);
+    if (d.copy && world && out.n < 3 && (!grenades::CopyHandedOver() || g_m67CopyFrame.load(std::memory_order_relaxed) == frame)) {
+        float copy[12];
+        hostrules::FrameInDraw(t.drawnFromWorld, d.copyWorld, d.copyOrigin, t.seenOrigin, copy);
+        if (grenadedraw::Finite(copy, 12)) {
+            std::memset(out.bones[out.n], 0, sizeof(out.bones[out.n]));
+            std::memcpy(out.bones[out.n], copy, sizeof(copy));
+            out.inHand[out.n] = false;
+            out.copy = true;
+            ++out.n;
+            g_m67CopyFrame.store(frame, std::memory_order_relaxed);
+        }
+    }
+    return out.n > 0;
+}
+
+// The key of this frame, eye and pass for first-wins: the pass's hash (gunhost::PassNow, 0: no depth target) and its view's constants with the eye.
+struct M67Key {
+    uint32_t frame = 0, pass = 0;
+    int eye = -1;
+    uintptr_t view = 0;
+};
+bool M67KeyNow(ID3D11DeviceContext* ctx, const gunhost::Fns& fns, int eye, M67Key& key) {
+    key.pass = gunhost::PassNow(ctx);
+    if (!key.pass)
+        return false;
+    key.frame = g_frameSerial.load(std::memory_order_relaxed);
+    key.eye = eye;
+    key.view = gunhost::ViewNow(ctx, fns) ^ static_cast<uintptr_t>(eye + 2);
+    return true;
+}
+
+// Right after the arms' own draw (the gloves' colour or depth, the body's depth, the bare arms, Dima's gloves and depth passes), on its context: ours
+// hosted in this pass unless drawn here already (the game's own M67 redrawn at our bones came first). Never in the scope's view.
+void DrawGrenade(int which, ID3D11DeviceContext* ctx) {
+    if (!grenades::ShowsHold() || scopeview::Drawing() || !g_handsActive.load(std::memory_order_relaxed))
+        return;
+    grenadedraw::Latched d;
+    grenades::DrawNow(d);
+    if (!d.any)
+        return;
+    if (!gunhost::KeptAsDrawn(kM67Kind)) {
+        g_m67Missed.fetch_add(1, std::memory_order_relaxed);  // (the run's first take: the game hasn't drawn its M67 yet)
+        return;
+    }
+    M67Parts parts;
+    if (!M67PartsNow(ctx, d, parts))
+        return;
+    const gunhost::Fns fns = HostFns(which);
+    M67Key key;
+    if (!M67KeyNow(ctx, fns, parts.eye, key))
+        return;
+    {
+        std::lock_guard lock(g_m67Mutex);
+        if (g_m67Wins.Claimed(key.frame, key.eye, key.pass, key.view))
+            return;
+    }
+    const ULONGLONG now = GetTickCount64();
+    int drawn = 0;
+    for (int k = 0; k < parts.n; ++k)
+        drawn += gunhost::HostBones(ctx, fns, kM67Kind, parts.bones[k], 2, parts.inHand[k], now, parts.eye, key.frame).draws;
+    if (drawn > 0) {
+        std::lock_guard lock(g_m67Mutex);
+        g_m67Wins.Claim(key.frame, key.eye, key.pass, key.view);
+        g_m67Hosted.fetch_add(1, std::memory_order_relaxed);
+    }
+}
+
+// The game's own grenade in first person (grenade.h's draws: the M67's 7065 from 0 and its depth 7065 from 7065, measured 2026-12-02), the player's own
+// palette, the first-person stencil. With grenadeprobe on, its colour draw's frame on the game's right wrist said (four times a second at most: the hold
+// a grenade in the hand would be drawn with, docs/research/grenades.md); with grenadeprobe 3 the hold recorded frame by frame (grenades::RecordHold:
+// build\m67\record.txt). With the hold shown (grenades::ShowsHold): kept as the game drew it, pinned for the run; drawn at our bones where it comes first
+// in its pass, left out where ours was drawn already. Through the mod's throw (grenades.txt "throwview hands", the instant copy), left out (true).
+bool GrenadeFirstPerson(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, INT base) {
+    if (!grenade::draws::IsM67(count, start, base))
+        return false;
+    const Upload& u = t_upload;
+    if (!u.resource || u.bytes.size() != kGloveUploadSize || !PlayersOwn(u.bytes))
+        return false;
+    ID3D11DepthStencilState* state = nullptr;
+    UINT stencil = 0;
+    ctx->OMGetDepthStencilState(&state, &stencil);
+    if (state)
+        state->Release();
+    if (stencil != kFirstPersonStencil)
+        return false;
+    const auto* game = reinterpret_cast<const float*>(u.bytes.data());
+    const uint32_t frame = g_frameSerial.load(std::memory_order_relaxed);
+    if (grenades::ProbeLevel() >= 1 && start == grenade::draws::kM67Start) {
+        char line[720] = "";
+        {
+            std::lock_guard lock(g_knifeMutex);
+            const GameRightHand& h = g_knifeGameHand;
+            static ULONGLONG s_at = 0;
+            const ULONGLONG now = GetTickCount64();
+            float r[12];
+            // (grenadeprobe 3: every frame's pair, the M67's bones with the game's right palm and hand of the same frame: the hold's record.)
+            if (grenades::ProbeLevel() >= 3 && h.have && h.frame == frame)
+                grenades::RecordHold(frame, game, h.palm, h.bones);
+            if (h.have && h.frame == frame && now - s_at >= 250 && knifehand::Rel(h.wrist, game, r)) {
+                s_at = now;
+                float inverse[12], palm[3], onGrenade[3] = {};
+                knifehand::Transform(h.wrist, knifehand::kRightPalm, palm);
+                if (knifehand::Invert(game, inverse))
+                    knifehand::Transform(inverse, palm, onGrenade);
+                float b1[3] = {}, b2[3] = {};
+                for (int k = 1; k <= 2; ++k) {
+                    float on[12];
+                    if (knifehand::Invert(game, inverse)) {
+                        knifehand::Compose(inverse, game + k * 12, on);
+                        float* p = k == 1 ? b1 : b2;
+                        p[0] = on[3], p[1] = on[7], p[2] = on[11];
+                    }
+                }
+                std::snprintf(line, sizeof(line),
+                              "Grenade hold: the M67's frame (its bone 0) on the game's right wrist at (%.1f %.1f %.1f) cm, its y (%.3f %.3f %.3f), its z "
+                              "(%.3f %.3f %.3f); the right palm's middle on it at (%.1f %.1f %.1f) cm; its bones 1 and 2 on its frame at (%.1f %.1f %.1f) "
+                              "and (%.1f %.1f %.1f) cm",
+                              r[3] * 100.0f, r[7] * 100.0f, r[11] * 100.0f, r[1], r[5], r[9], r[2], r[6], r[10], onGrenade[0] * 100.0f,
+                              onGrenade[1] * 100.0f, onGrenade[2] * 100.0f, b1[0] * 100.0f, b1[1] * 100.0f, b1[2] * 100.0f, b2[0] * 100.0f,
+                              b2[1] * 100.0f, b2[2] * 100.0f);
+            }
+        }
+        if (line[0])
+            Log("%s", line);
+    }
+    // Kept as the game drew it (its mesh copied on the card, its state held), pinned for the run: only while ours can be drawn or the record is taken.
+    const bool shows = grenades::ShowsHold();
+    if ((shows || grenades::ProbeLevel() >= 3) && g_handsActive.load(std::memory_order_relaxed)) {
+        const gunhost::Fns fns = HostFns(which);
+        gunhost::KeepAsDrawn(ctx, fns, kM67Kind, count, start, base, u.resource, u.bytes.data(), static_cast<UINT>(u.bytes.size()), GetTickCount64());
+        gunhost::Pin(kM67Kind);
+    }
+    // Ours in this frame, eye and pass: this draw redrawn at our bones where it comes first; left out where ours was hosted already. Only with the body
+    // in a hand or the copy among ours: the ring alone (on the finger after a throw, no copy) never takes the game's own M67 draw (its throw arm's
+    // grenade would go, only the ring left: an empty game arm); it's hosted after the arms' draw (DrawGrenade: this pass's key left unclaimed), and the
+    // game's own as below. Nothing of ours to draw in this view: the game's own as below, never an empty game arm.
+    if (shows && g_handsActive.load(std::memory_order_relaxed)) {
+        grenadedraw::Latched d;
+        grenades::DrawNow(d);
+        M67Parts parts;
+        if (d.any && M67PartsNow(ctx, d, parts) && (parts.body || parts.copy)) {
+            const gunhost::Fns fns = HostFns(which);
+            M67Key key;
+            bool first = true;  // (no key for this pass: DrawGrenade can't host here either, so this draw is ours: never left out with nothing drawn)
+            if (M67KeyNow(ctx, fns, parts.eye, key)) {
+                std::lock_guard lock(g_m67Mutex);
+                first = g_m67Wins.Claim(key.frame, key.eye, key.pass, key.view);
+            }
+            if (!first) {
+                g_m67LeftOut.fetch_add(1, std::memory_order_relaxed);
+                return true;
+            }
+            thread_local std::vector<uint8_t> t_m67;
+            t_m67.resize(kGloveUploadSize);
+            for (int k = 0; k < parts.n; ++k) {
+                hostrules::BonesPalette(parts.bones[k], 2, u.bytes.data() + hostrules::kBones * 48, t_m67.data());
+                NoNearCut nearEye(ctx, parts.inHand[k]);
+                DrawWithPalette(which, ctx, count, start, base, u.resource, t_m67.data(), kGloveUploadSize);
+            }
+            g_m67Redrawn.fetch_add(1, std::memory_order_relaxed);
+            return true;
+        }
+    }
+    // Left out only while the mod draws the arms through the throw (held on the gun: g_throwHold) and did draw them this frame or the last
+    // (g_throwArmsFrame: the gloves by DrawLauncherRig or DrawArms, the bare arms on a gun's rig): else the game's throw arm is what's drawn (Dima's
+    // levels, arms the mod has no table for; a hand it can't place), and its grenade stays in it, whole as the game has it (never an empty game arm).
+    if (!grenade::draws::LeaveOut(grenades::ThrowViewHands(), g_throwHold.load(std::memory_order_relaxed), g_throwArmsFrame.load(std::memory_order_relaxed),
+                                  g_frameSerial.load(std::memory_order_relaxed)))
+        return false;
+    g_throwHidden.fetch_add(1, std::memory_order_relaxed);
+    return true;
+}
+
+// The world's draws while a copy flies (grenades::WatchingWorld: from the key till the out and half a second, only then): the projectile's own (m67rows.h's
+// fingerprint, none measured yet) each told (grenades::NoteGameGrenadeDrawn: one first drawn near the copy, where none was drawn before, hands it over:
+// ours drawn no more from this draw on); with grenadeprobe 3 every draw whose first bone lies within 3 m of the copy recorded (the fingerprint's search:
+// build\m67\record.txt). Its place read from the mod's own copy of the game's upload (t_upload), never from memory the game mapped, and only for a draw
+// drawn with that very upload (bound in its vertex shader's constant buffers, as shapemake's reads are): t_upload is the last palette this thread
+// uploaded, so an unskinned draw, or one before the frame's first skinned draw, would read another draw's bones (the last frame's first person's, at the
+// hand where the copy starts). That's asked only of a draw that would count (the fingerprint's, the search's within 3 m); one compare a draw otherwise.
+void WatchWorldDraw(ID3D11DeviceContext* ctx, UINT count, UINT start, INT base) {
+    const bool print = m67rows::IsProjectile(count, start, base);
+    const bool search = grenades::ProbeLevel() >= 3;
+    if (!print && !search)
+        return;
+    const Upload& u = t_upload;
+    if (!u.resource || u.bytes.size() < 48)
+        return;
+    const auto* b = reinterpret_cast<const float*>(u.bytes.data());
+    const float at[3] = {b[3], b[7], b[11]};
+    float world[3], arms[3];
+    if (!grenadedraw::Finite(at, 3) || !grenades::CopyPlace(world, arms))
+        return;
+    const float dw[3] = {at[0] - world[0], at[1] - world[1], at[2] - world[2]}, da[3] = {at[0] - arms[0], at[1] - arms[1], at[2] - arms[2]};
+    const float apartWorld = grenadedraw::Length3(dw), apartArms = grenadedraw::Length3(da);
+    const float apart = std::min(apartWorld, apartArms);
+    const bool record = search && apart <= 3.0f;
+    if ((!print && !record) || BoundSlot(ctx, u.resource) < 0)
+        return;
+    if (print) {
+        // (Every one told, near the copy or not: one lying in the world is learnt before the copy passes it. Its place taken as the world's, or as the
+        // arms' space's where that's the nearer reading: put back into the world by the copy's own two places, so its distance from the copy is the
+        // nearer reading's.)
+        float place[3];
+        for (int i = 0; i < 3; ++i)
+            place[i] = apartArms < apartWorld ? at[i] + (world[i] - arms[i]) : at[i];
+        grenades::NoteGameGrenadeDrawn(place);
+    }
+    if (record)
+        grenades::RecordWorldDraw(count, start, base, at, apart);
+}
+
 // weapon.txt "fpbatchlog 1" (fpbatch.h): what skin.cpp makes of a draw, one letter for the probe's log. W the M416's passes (kWeaponPasses), G a held gun's
 // body, its colour or depth pass (kHeldKinds), P a part of the M416 placed as its body is (kGunPartDraws: its ACOG, its launcher), A the gloves, the
-// arms and the body (kArmDraws), B the bare arms, their cuffs or their body (barestate.h), L the launcher (kLauncher*), S a sight of a held gun
+// arms and the body (kArmDraws; Dima's, dimaarms.h), B the bare arms, their cuffs or their body (barestate.h), L the launcher (kLauncher*), S a sight of a held gun
 // (kHeldSights: its body, depth, glass, own marks or parts; issue #45, so a multiplayer optic's draws show whether a row knows them); 0 none of these.
 static bool SightKey(const HeldSight& sight, const DrawKey& key) {
     const DrawKey keys[] = {sight.body, sight.depth, sight.glass, sight.ownMarks, sight.parts[0], sight.parts[1]};
@@ -12190,7 +16493,6 @@ static bool SightKey(const HeldSight& sight, const DrawKey& key) {
             return true;
     return false;
 }
-
 char FpBatchKind(const DrawKey& key) {
     if (WeaponPass(key) < kWeaponPassCount)
         return 'W';
@@ -12205,6 +16507,8 @@ char FpBatchKind(const DrawKey& key) {
     for (const ArmDraw& d : kArmDraws)
         if (d.key == key)
             return 'A';
+    if (dimaarms::DrawOf(key.indexCount, key.startIndex, key.baseVertex) >= 0)
+        return 'A';  // (Dima's arms: drawn by the Marines' rows, dimaarms.h)
     if (barestate::KindOf(key.indexCount, key.startIndex, key.baseVertex) != barestate::kNone)
         return 'B';
     if (key == kLauncherA || key == kLauncherB || key == kLauncherC || key == kLauncherDepth)
@@ -12356,6 +16660,185 @@ void LearnDraw(ID3D11DeviceContext* ctx, const DrawKey& key) {
                        g_viewUploads.load(std::memory_order_relaxed));
 }
 
+// The knife's scene watch (g_sceneDrawsOn): what a placed draw draws, by its key (FpBatchKind's, the knife's own and the bare arms' parts), for the
+// ToArms caller that placed it: the game's rifle in a pass of its own (DrawGun, the stowed gun's too), a held gun (DrawHeldPart), the gun's other parts
+// (DrawArms' kGunPartDraws: the M416's model and its ACOG's six), the arms (DrawArms' kArmDraws, Dima's), the bare arms and their cuff (DrawBareArms),
+// the body drawn with them (DrawBareSleeves), a launcher, the knife (DrawKnifePart), another draw, or none (placed outside a draw).
+enum SceneKind : int { kSceneRifle, kSceneHeld, kSceneParts, kSceneArms, kSceneBare, kSceneBareBody, kSceneLauncher, kSceneKnife, kSceneOther, kSceneNone,
+                       kSceneKinds };
+constexpr const char* kSceneKindWords[kSceneKinds] = {"the rifle's pass", "a held gun", "gun parts", "the arms", "the bare arms", "the bare body",
+                                                      "a launcher", "the knife", "other draws", "no draw"};
+std::atomic<uint32_t> g_sceneDraws[3][kSceneKinds];  // since Probe's last line, by eye (none known, left, right)
+std::atomic<uint32_t> g_sceneTotals[3];              // since the watch began
+
+int SceneKindOf(const DrawKey& key) {
+    if (!key.indexCount)
+        return kSceneNone;
+    if (knifehand::DrawOf(key.indexCount, key.startIndex, key.baseVertex) >= 0)
+        return kSceneKnife;
+    switch (FpBatchKind(key)) {
+    case 'W': return kSceneRifle;
+    case 'G': return kSceneHeld;
+    case 'P': return kSceneParts;
+    case 'A': return kSceneArms;
+    case 'B': return barestate::KindOf(key.indexCount, key.startIndex, key.baseVertex) == barestate::kBody ? kSceneBareBody : kSceneBare;
+    case 'L': return kSceneLauncher;
+    default: return kSceneOther;
+    }
+}
+
+void NoteSceneDraw(int eye) {
+    const int e = std::clamp(eye + 1, 0, 2);
+    g_sceneDraws[e][SceneKindOf(t_sceneKey)].fetch_add(1, std::memory_order_relaxed);
+    g_sceneTotals[e].fetch_add(1, std::memory_order_relaxed);
+}
+
+// Once a second from Probe: the second's placed draws by eye and by what they draw ("Scene draws:"), while the watch is on or with any counted.
+void SaySceneDraws() {
+    uint32_t n[3][kSceneKinds];
+    uint32_t sum[3] = {};
+    for (int e = 0; e < 3; ++e)
+        for (int k = 0; k < kSceneKinds; ++k)
+            sum[e] += n[e][k] = g_sceneDraws[e][k].exchange(0, std::memory_order_relaxed);
+    if (!g_sceneDrawsOn.load(std::memory_order_relaxed) && !sum[0] && !sum[1] && !sum[2])
+        return;
+    if (g_sceneDrawsOn.load(std::memory_order_relaxed) && GetTickCount64() - g_sceneWatchFrom.load(std::memory_order_relaxed) > kSceneWatchMostMs) {
+        g_sceneDrawsOn.store(false, std::memory_order_relaxed);  // (the knife's step didn't end it: the hands off since, say)
+        Log("Scene draws: the watch off after %llu s (not ended by the knife's step)", static_cast<unsigned long long>(kSceneWatchMostMs / 1000));
+    }
+    char by[3][320];
+    for (int e = 0; e < 3; ++e) {
+        int used = 0;
+        by[e][0] = 0;
+        for (int k = 0; k < kSceneKinds; ++k)
+            if (n[e][k] && used < static_cast<int>(sizeof(by[e])) - 1)
+                used += std::snprintf(by[e] + used, sizeof(by[e]) - used, "%s%s %u", used ? ", " : " (", kSceneKindWords[k], n[e][k]);
+        if (used && used < static_cast<int>(sizeof(by[e])) - 1)
+            std::snprintf(by[e] + used, sizeof(by[e]) - used, ")");
+    }
+    Log("Scene draws (the knife up in a scripted moment, till 2 s after it): placed for the left eye %u%s, the right eye %u%s, eye not known %u%s%s",
+        sum[1], by[1], sum[2], by[2], sum[0], by[0], sum[1] != sum[2] ? ": NOT the same in both eyes" : "");
+}
+
+// A draw of the soldier's own body in a gun's seat with the gunner's arms placed for each eye (mountseat::ArmsMode 1, never a scripted picture's: the body
+// lock's): kArmDraws' chest and sleeves (8529/0), the body's depth (21189/28806), the legs (4506/8529), the player's own palette, the first-person
+// stencil. Counted for the Seat arms line whatever "seatfold" says; with "seatfold 1" drawn with a copy of its palette whose body entries ('c') are
+// folded onto the eye of the view it's drawn from: its pass's last gunner view this frame, placed (seatbody::FoldEyeOf, seatbody::FoldBody): the game's
+// chest kept out of sight from each eye, as from its own camera (docs/research/mounted_gun.md 19). True: drawn so. False: as the game draws it (another
+// draw, the switch off, its pass not known, its pass's last gunner view left as the game made it or none this frame: counted).
+bool SeatFoldDraw(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, INT base, const DrawKey& key) {
+    const ArmDraw* draw = key == kArmDraws[3].key ? &kArmDraws[3] : key == kArmDraws[4].key ? &kArmDraws[4] : key == kArmDraws[5].key ? &kArmDraws[5] : nullptr;
+    if (!draw || mountseat::ArmsMode() != 1 || camera::BodyTurnWanted())
+        return false;
+    const Upload& u = t_upload;
+    if (!u.resource || u.bytes.size() != kGloveUploadSize || !PlayersOwn(u.bytes))
+        return false;
+    ID3D11DepthStencilState* state = nullptr;
+    UINT stencil = 0;
+    ctx->OMGetDepthStencilState(&state, &stencil);
+    if (state)
+        state->Release();
+    if (stencil != kFirstPersonStencil)
+        return false;
+    const bool fold = g_seatFold.load(std::memory_order_relaxed) != 0;
+    double eye[3] = {};
+    bool haveEye = false;
+    {
+        std::lock_guard lock(g_bodyMutex);
+        ++g_seatStats.bodyDraws;
+        // This draw's pass as SeatBody tells its views' (the eyes' pictures so far; none yet this frame when the latch is the frame before's).
+        const uint32_t frame = g_frameSerial.load(std::memory_order_relaxed);
+        const BodyLatch& l = g_bodyLatch;
+        const bool latched = l.frame == frame;
+        const int pass = seatbody::PassOfPictures(latched ? l.pictures : 0, latched ? l.lastPictures : l.pictures);
+        haveEye = seatbody::FoldEyeOf(g_seatFoldEyes, pass, frame, eye);
+        if (fold && !haveEye)
+            ++g_seatStats.bodyNoEye;
+    }
+    if (!fold || !haveEye)
+        return false;
+    thread_local std::vector<uint8_t> t_fold;
+    t_fold = u.bytes;
+    seatbody::FoldBody(reinterpret_cast<float*>(t_fold.data()), static_cast<int>(kPaletteBones), draw->roles, eye);
+    if (!DrawWithPalette(which, ctx, count, start, base, u.resource, t_fold.data(), kGloveUploadSize))
+        return false;
+    std::lock_guard lock(g_bodyMutex);
+    ++g_seatStats.bodyFolded;
+    return true;
+}
+
+// One of Dima's arms' draws (dimaarms.h: Comrades, Kaffarov's start) with free hands on: drawn as the Marines' rows it needs would be (dimaarms::RowsOf),
+// each of them through the Marines' own way with a palette made from his bones (dimaarms::RowPalette): the rig's (DrawLauncherRig: a held gun, its
+// rest, the game's left hand on it) or the rifle's and the free hands' (DrawArms: empty hands, a hand folded away, the arms solved), every rule of theirs
+// as on the Marines' levels, the gloves' row noted as the gloves' draw is (the game's own right hand for the knife, the arms the mod can draw for empty
+// hands, the arms drawn through the mod's grenade throw); each row's palette taken (t_capture), not drawn, and the moved entries put in his draw's own
+// order (dimaarms::FromRows), then his draw drawn so. False: drawn as the game sends it (a row not drawn the mod's way: the hands off, no gun or knife or
+// throw to place them by, another soldier's draw), as on the Marines' levels.
+bool DrawDimaArms(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, INT base, int d) {
+    const dimaarms::Draw& draw = dimaarms::kDraws[d];
+    Upload& u = t_upload;
+    if (!u.resource || u.bytes.size() != kGloveUploadSize || !PlayersOwn(u.bytes))
+        return false;
+    const unsigned rows = dimaarms::RowsOf(draw);
+    thread_local std::vector<uint8_t> t_rowIn[dimaarms::kRowCount], t_rowOut[dimaarms::kRowCount];
+    bool fresh[dimaarms::kRowCount] = {};
+    {
+        // (Its own bones noted first: this frame's, the same in every draw of it, for the rows its other draws make.)
+        const auto* palette = reinterpret_cast<const float*>(u.bytes.data());
+        const uint32_t frame = g_frameSerial.load(std::memory_order_relaxed);
+        std::lock_guard lock(g_dimaMutex);
+        dimaarms::Note(g_dimaCache, draw, palette, frame);
+        for (int r = 0; r < dimaarms::kRowCount; ++r) {
+            if (!(rows >> r & 1u))
+                continue;
+            t_rowIn[r] = u.bytes;  // (the block's rest as the game sent it with this draw)
+            if (!dimaarms::RowPalette(g_dimaCache, r, draw, palette, reinterpret_cast<float*>(t_rowIn[r].data()), frame, &fresh[r]))
+                return false;  // (one of the row's bones not drawn yet since the game started: the game's own draw, as before)
+        }
+    }
+    const float* rowOut[dimaarms::kRowCount] = {};
+    bool all = true;
+    for (int r = 0; r < dimaarms::kRowCount && all; ++r) {
+        if (!(rows >> r & 1u))
+            continue;
+        const ArmDraw& row = kArmDraws[r];
+        t_rowOut[r].assign(kGloveUploadSize, 0);
+        u.bytes.swap(t_rowIn[r]);  // (the row's palette as the upload the Marines' way reads; his own back below)
+        if (&row == &kArmDraws[0]) {
+            // As the gloves' own draw: the arms the mod can draw at the controllers (empty hands' gate), the game's own right hand for the knife (this
+            // frame's bones only).
+            g_marineGlovesFrame.store(std::max<uint32_t>(g_frameSerial.load(std::memory_order_relaxed), 1), std::memory_order_relaxed);
+            if (fresh[r])
+                NoteKnifeGameHand(row.key);
+        }
+        t_capture = t_rowOut[r].data();
+        t_noLearn = !fresh[r];
+        t_dimaRow = true;
+        const bool rig = g_knifeHandsNow.load(std::memory_order_relaxed) < 0 && DrawLauncherRig(which, ctx, count, start, base, row);
+        const bool moved = rig || DrawArms(which, ctx, count, start, base, row);
+        t_capture = nullptr;
+        t_noLearn = t_dimaRow = false;
+        u.bytes.swap(t_rowIn[r]);
+        if (moved && &row == &kArmDraws[0] && g_throwHold.load(std::memory_order_relaxed))
+            g_throwArmsFrame.store(std::max<uint32_t>(g_frameSerial.load(std::memory_order_relaxed), 1), std::memory_order_relaxed);
+        all = moved;
+        rowOut[r] = reinterpret_cast<const float*>(t_rowOut[r].data());
+    }
+    if (!all) {
+        g_dimaGame.fetch_add(1, std::memory_order_relaxed);
+        return false;
+    }
+    thread_local std::vector<uint8_t> t_dima;
+    t_dima = u.bytes;
+    if (!dimaarms::FromRows(draw, rowOut, reinterpret_cast<float*>(t_dima.data())) ||
+        !DrawWithPalette(which, ctx, count, start, base, u.resource, t_dima.data(), kGloveUploadSize)) {
+        g_dimaGame.fetch_add(1, std::memory_order_relaxed);
+        return false;
+    }
+    g_dimaMoved.fetch_add(1, std::memory_order_relaxed);
+    return true;
+}
+
 void DrawIndexed(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, INT base) {
     postpin::Pin pin(ctx, count);  // the vignette's constants held as at 100 degrees for this draw (postpin.h)
     ++t_drawSerial;
@@ -12363,6 +16846,7 @@ void DrawIndexed(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, IN
         g_scopeBodyFrame.store(g_frameSerial.load(std::memory_order_relaxed), std::memory_order_relaxed);
         g_scopeBodySeen.store(true, std::memory_order_relaxed);
     }
+    const SceneKeyNow sceneKey(count, start, base);  // (this draw's key while it's drawn: the knife's scene watch, NoteSceneDraw)
     // The first-person batches probe: this draw counted for the batch whose camera this thread's last per-view upload was, if it's drawn with it.
     if (fpbatch::On() && fpbatch::Tagged())
         fpbatch::NoteDraw(ctx, count, start, base, FpBatchKind(DrawKey{count, start, base}));
@@ -12407,6 +16891,23 @@ void DrawIndexed(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, IN
         DrawKey key{count, start, base};
         if (g_dumpWanted.load(std::memory_order_acquire) && key == g_dumpKey)
             CaptureMesh(ctx, key);
+        // The Marines' gloves drawn this frame with the player's own palette, as the game sent them: the arms empty hands can draw at the controllers
+        // (skin::MarineGlovesLately; another level's arm mesh, Dima's, has none).
+        if (key == kArmDraws[0].key && t_upload.resource && t_upload.bytes.size() == kGloveUploadSize && PlayersOwn(t_upload.bytes))
+            g_marineGlovesFrame.store(std::max<uint32_t>(g_frameSerial.load(std::memory_order_relaxed), 1), std::memory_order_relaxed);
+        // Dima's arms (dimaarms.h), the player's own palette: his level's (skin::DimaArmsLately); with "dimaarms" on, his gloves' draw is as the Marines'
+        // gloves' for empty hands' gate (the arms the mod can draw at the controllers: drawn by their rows, DrawDimaArms).
+        const int dimaDraw = dimaarms::DrawOf(count, start, base);
+        if (dimaDraw >= 0 && t_upload.resource && t_upload.bytes.size() == kGloveUploadSize && PlayersOwn(t_upload.bytes)) {
+            const uint32_t frame = std::max<uint32_t>(g_frameSerial.load(std::memory_order_relaxed), 1);
+            g_dimaFrame.store(frame, std::memory_order_relaxed);
+            if (dimaDraw == dimaarms::kGloves && g_dimaArms.load(std::memory_order_relaxed))
+                g_marineGlovesFrame.store(frame, std::memory_order_relaxed);
+        }
+        // In a gun's seat with the gunner's arms placed for each eye: the soldier's own body draws counted, and with weapon.txt "seatfold 1" drawn with their
+        // body's bones folded onto their eye (SeatFoldDraw).
+        if (SeatFoldDraw(which, ctx, count, start, base, key))
+            return;
         // A held gun with no collision shape yet: its mesh is taken once, to make the shape from on this PC (shapemake.h).
         // Only with the player's own palette, the whole upload, bound for this very draw (as ScanOwnDraw has it: a dump took another draw's bones otherwise).
         if (shapemake::Wants(count, start)) {
@@ -12435,9 +16936,15 @@ void DrawIndexed(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, IN
                 if (const int state = barestate::ArmsState(count, start, base); state >= 0 && g_bareArmsState.exchange(state, std::memory_order_relaxed) != state)
                     Log("Bare arms: drawn %s (%u indices from %u)", barestate::kStates[state].name, count, start);
             }
-            NoNearCut nearEye(ctx, uncut);
-            if (DrawBareArms(which, ctx, count, start, base, bare == barestate::kCuff))
+            bool moved = false;
+            {
+                NoNearCut nearEye(ctx, uncut);
+                moved = DrawBareArms(which, ctx, count, start, base, bare == barestate::kCuff);
+            }
+            if (moved) {
+                DrawGrenade(which, ctx);  // (the M67 in the hand, its ring, the copy: after the arms in this pass, grenadedraw.h)
                 return;
+            }
         }
         if (bare == barestate::kBody) {
             // The torso with its sleeves and the strip over the shoulders: on the arms as they were just drawn. Everything else of the body (and those two without an
@@ -12452,6 +16959,8 @@ void DrawIndexed(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, IN
         }
         if (key == kScope && g_weaponWatch.load(std::memory_order_relaxed))
             ProbeScope(ctx);
+        if (grenades::WatchingWorld())
+            WatchWorldDraw(ctx, count, start, base);  // (the game's grenade first drawn near the copy: the handover, grenadedraw.h)
         // The grenade launcher's tube with the player's bones, the mod's hands on or not: it's on this rifle (skin::RifleM320Seen).
         if (key == DrawKey{7848, 0, 0} && t_upload.resource && t_upload.bytes.size() == kGloveUploadSize && PlayersOwn(t_upload.bytes)) {
             g_m320MetAt.store(GetTickCount64(), std::memory_order_relaxed);
@@ -12468,13 +16977,39 @@ void DrawIndexed(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, IN
             if (DrawGun(which, ctx, count, start, base, pass))
                 return;
         } else if (g_handsActive.load(std::memory_order_relaxed)) {
+            // The knife's own draws (knifehand.h): noted, measured ("knifehold"), and drawn in the hand that holds it while hands.cpp has it there
+            // ("knifehand"); else on as before.
+            if (const int kd = knifehand::DrawOf(count, start, base); kd >= 0 && DrawKnifePart(which, ctx, count, start, base, kd))
+                return;
+            // Carried gear's draws (emptyhands::kGear: the M224 mortar): noted, and while empty hands are on with it drawn in the hands carrying it
+            // (gearcarry) or left out.
+            if (emptyhands::GearDrawOf(count, start) >= 0 && GearPart(which, ctx, count, start, base, true))
+                return;
+            // The game's own grenade in first person through the mod's throw (grenades.txt "throwview hands", grenades on): left out.
+            if (GrenadeFirstPerson(which, ctx, count, start, base))
+                return;
             // The M416's own ACOG's draws with a held gun drawn last (the bridge M249's ACOG): that gun's sight (kHeldSights' ACOG row), DrawHeldPart's as every
             // draw with it is, never the rifle's parts (placed by the rifle's learned offsets they floated where the game holds its gun, in both eyes: the owner,
             // 2026-11-19); not taken there, as the game draws it. With the rifle drawn last, or no held gun, the rifle's as before. Whichever held gun it's on
             // (the M4A1 after Guillotine's bridge carries the same ACOG, a G3A3 in Uprising...: no gun's row names it), and only till the M416's body is drawn
             // again in any pass, by the frames shown (acog::ToHeldSight: a button's switch back to the M416 drew its ACOG's depth on the gun before for a
             // frame, the review of d32a39b's finding 9).
+            // Dima's arms (dimaarms.h, weapon.txt "dimaarms", on by default): drawn as the Marines' rows they need would be (DrawDimaArms); else as the game
+            // sends them, on as before (a held gun's parts' way: DrawHeldPart).
+            if (dimaDraw >= 0 && g_dimaArms.load(std::memory_order_relaxed)) {
+                bool moved = false;
+                {
+                    NoNearCut nearEye(ctx, uncut);
+                    moved = DrawDimaArms(which, ctx, count, start, base, dimaDraw);
+                }
+                if (moved && (dimaDraw == dimaarms::kGloves || dimaDraw == dimaarms::kDrawCount - 1 || dimaDraw == dimaarms::kDrawCount - 2))
+                    DrawGrenade(which, ctx);  // (the M67 in the hand, its ring, the copy: after the arms in this pass, grenadedraw.h)
+                if (moved)
+                    return;
+            }
             const ArmDraw* arms = FindArmDraw(key);
+            if (arms == &kArmDraws[0])
+                NoteKnifeGameHand(key);  // (the game's own right hand, for the knife in the hand: before anything moves the gloves)
             if (arms && AcogDraw(*arms) &&
                 acog::ToHeldSight(HeldDrawnLast(), g_heldFrame.load(std::memory_order_relaxed), g_rifleBodyFrame.load(std::memory_order_relaxed),
                                   g_rifleBodySeen.load(std::memory_order_relaxed)))
@@ -12483,9 +17018,16 @@ void DrawIndexed(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, IN
                 bool rig = false, moved = false;
                 {
                     NoNearCut nearEye(ctx, uncut);
-                    rig = DrawLauncherRig(which, ctx, count, start, base, *arms);
+                    // (The knife drawn in a hand: the gloves the player's own by DrawArms, never a gun's rig drawn lately before it.)
+                    rig = g_knifeHandsNow.load(std::memory_order_relaxed) < 0 && DrawLauncherRig(which, ctx, count, start, base, *arms);
                     moved = rig || DrawArms(which, ctx, count, start, base, *arms);
                 }
+                // (Through the mod's grenade throw: the arms drawn by the mod this frame, so the game's own grenade may be left out: GrenadeFirstPerson.)
+                if (moved && arms == &kArmDraws[0] && g_throwHold.load(std::memory_order_relaxed))
+                    g_throwArmsFrame.store(std::max<uint32_t>(g_frameSerial.load(std::memory_order_relaxed), 1), std::memory_order_relaxed);
+                // (The M67 in the hand, its ring, the copy: after the arms in this pass, once a pass and eye: grenadedraw.h.)
+                if (moved && (arms == &kArmDraws[0] || arms == &kArmDraws[1] || arms == &kArmDraws[4]))
+                    DrawGrenade(which, ctx);
                 if (g_armTrace.load(std::memory_order_relaxed) > 0) {
                     const auto* b = t_upload.bytes.size() >= 48 ? reinterpret_cast<const float*>(t_upload.bytes.data()) : nullptr;
                     Log("Arm trace: frame %u view %u: %u %u: %s; upload %u bytes, own %d, bone 0 (%.2f %.2f %.2f), rig %d, rifle %llu ms ago, launcher %llu ms ago",
@@ -12503,6 +17045,10 @@ void DrawIndexed(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, IN
                 HostLying(which, ctx);  // (a gun the mod hosts, in this pass, after the gun the game draws: only after its colour or depth draw)
                 return;
             }
+        } else if (const int kd = knifehand::DrawOf(count, start, base); kd >= 0) {
+            NoteKnifeDrawn(ctx, kd);  // (the mod's hands not handed this frame: the knife's draws noted for empty hands' gate all the same, drawn as the game draws them)
+        } else if (emptyhands::GearDrawOf(count, start) >= 0) {
+            GearPart(which, ctx, count, start, base, false);  // (likewise the carried gear's: noted, drawn as the game draws it)
         }
         if (g_fpProbeFrames.load(std::memory_order_relaxed) > 0)
             ProbeFirstPerson(ctx, count, start, base);
@@ -12846,6 +17392,10 @@ bool BareHold() {
     return g_bareHold.load(std::memory_order_relaxed);
 }
 
+bool LeftLikeRight() {
+    return g_leftLikeRight.load(std::memory_order_relaxed);
+}
+
 bool BareOnRig() {
     return g_bareHold.load(std::memory_order_relaxed) && BareArmsLately() && RigDrawnLately() && !PistolHeld();
 }
@@ -12860,6 +17410,60 @@ int BareCap() {
 
 bool BareSleeves() {
     return g_bareSleeves.load(std::memory_order_relaxed);
+}
+
+bool BareHandsAllowedNow() {
+    return g_bareAllowed.load(std::memory_order_relaxed);
+}
+
+bool SceneSnap() {
+    return g_sceneSnap.load(std::memory_order_relaxed);
+}
+
+int SceneBurst() {
+    return g_sceneBurst.load(std::memory_order_relaxed);
+}
+
+int EmptyHandsMode() {
+    if (!togetherpolicy::On(togetherpolicy::Feature::kCampaignKnife))
+        return 0;  // (together mode's knife and empty hands are this fork's own: HangStep)
+    return g_emptyHandsMode.load(std::memory_order_relaxed);
+}
+
+bool EmptyGearOn() {
+    return g_emptyGear.load(std::memory_order_relaxed);
+}
+
+bool GearCarryOn() {
+    return g_gearCarry.load(std::memory_order_relaxed);
+}
+
+uint32_t TakeGearCarriedDraws() {
+    return g_gearCarriedDraws.exchange(0, std::memory_order_relaxed);
+}
+
+bool KnifeHoldMeasuring() {
+    return g_knifeHoldUntil.load(std::memory_order_relaxed) > GetTickCount64();
+}
+
+bool MarineGlovesLately() {
+    const uint32_t at = g_marineGlovesFrame.load(std::memory_order_relaxed);
+    return at && g_frameSerial.load(std::memory_order_relaxed) - at <= kGoneFrames;
+}
+
+bool DimaArmsLately() {
+    if (!g_dimaArms.load(std::memory_order_relaxed))  // "dimaarms 0": the game's own arms and machete on his levels, as before (never the knife)
+        return false;
+    const uint32_t at = g_dimaFrame.load(std::memory_order_relaxed);
+    return at && g_frameSerial.load(std::memory_order_relaxed) - at <= kGoneFrames;
+}
+
+uint32_t TakeKnifeHiddenDraws() {
+    return g_knifeHiddenDraws.exchange(0, std::memory_order_relaxed);
+}
+
+uint32_t TakeGearHiddenDraws() {
+    return g_gearHiddenDraws.exchange(0, std::memory_order_relaxed);
 }
 
 void SetBareHandsAllowed(bool allowed) {
@@ -13278,6 +17882,7 @@ void Probe() {
         Log("Hands: draws placed for the left eye %u, the right eye %u, eye not known %u (first-person views a "
             "frame: %u)",
             left, right, unknown, g_armsUploadsBefore);
+    SaySceneDraws();  // (the knife's scene watch: by eye and by what's drawn)
     if (g_wideScale.load() > 0.0f) {
         LARGE_INTEGER frequency;
         QueryPerformanceFrequency(&frequency);
@@ -13304,6 +17909,7 @@ void Probe() {
         Log("First-person FOV: uploads by size:%s", sizes);
     }
     LogBodyLock();
+    LogSeatArms();
     if (g_weaponShift.load())
         Log("Weapon: last second's gun draws: %u shifted, %u left alone (another soldier's)",
             g_weaponShifted.exchange(0), g_weaponFar.exchange(0));
@@ -13487,6 +18093,7 @@ void Update() {
     ++g_frameSerial;
     RestoreAt4Shot();  // (the AT4 half a second out of the hands: its rocket's start back as its data has it)
     RestoreLauncherShot();  // (the SMAW's alike)
+    JavelinFrame();  // (the Javelin in the hands: its lock with no zoom, its data looked for; half a second out, both put back)
     scopezoom::OnFrame();
     scopeview::OnFrame();
     // The next frame's draws all learn the game's hands by this frame's verdict (see g_holdNormal).
@@ -13496,7 +18103,94 @@ void Update() {
         TakeFrameOfHands();
         TakeFrameOfRig();
     }
-    g_rigThisFrame.store(LauncherDrawnLast() || HeldDrawnLast(), std::memory_order_relaxed);
+    // Grenades by hand: through the mod's throw (grenades.txt "throwview hands"; "game" the default) the arms held on the gun the hands held as it
+    // began (its rig, or the rifle's), latched here once a throw from what was drawn last then (the gun is still drawn at its key: the game lowers it till
+    // about +0.35 s, and the mod keeps it "in hand" 30 frames more), till the throw's over and the gun's drawn again (at most "hide"); the game's own
+    // grenade in first person left out (GrenadeFirstPerson). Said as it begins and ends.
+    {
+        static bool s_latched = false;
+        if (grenades::ThrowViewHands()) {
+            if (!s_latched) {
+                s_latched = true;
+                // (A rig only as RigDrawnLately has one: with weapon.txt "launcher 0" no rig is drawn, the game's own arms hold such a gun, and so its
+                // throw stays whole: the review of 2026-12-02.)
+                const bool rig = g_launcherOn.load(std::memory_order_relaxed) && (LauncherDrawnLast() || HeldDrawnLast());
+                const bool rifle = !rig && DrawnLately(g_rifleDrawn, g_rifleFrame);
+                // (The rig's gun as hands.cpp has it now, kept for it through the throw: HeldNow's whole answer for a held gun, or the launcher.)
+                const bool heldLatch = rig && HeldDrawnLast();
+                HeldNowOut heldNow;
+                if (heldLatch)
+                    HeldNow(heldNow);
+                {
+                    std::lock_guard lock(g_handsMutex);
+                    g_throwHeldNow = heldNow;
+                    g_throwHeldLatched = heldLatch && heldNow.held;
+                }
+                g_throwHoldLauncher.store(rig && !heldLatch && LauncherDrawnLast(), std::memory_order_relaxed);
+                g_throwHoldRig.store(rig, std::memory_order_relaxed);
+                g_throwHoldRifle.store(rifle, std::memory_order_relaxed);
+                g_throwHold.store(rig || rifle, std::memory_order_relaxed);
+                g_throwHoldFrames = 0;
+                g_throwHidden = 0;
+                Log("Grenade: through the game's own throw the hands are drawn as they hold %s, its own grenade and throw arm left out (grenades.txt "
+                    "throwview hands; the game draws no gun from about +0.35 s to +1.22 s of it, held till it's drawn again)",
+                    rig ? "the gun in hand (its rig)" : rifle ? "the rifle" : "nothing (no gun drawn as it began: the game's own arms)");
+            }
+            if (g_throwHold.load(std::memory_order_relaxed))
+                g_throwHoldFrames.fetch_add(1, std::memory_order_relaxed);
+        } else if (s_latched) {
+            s_latched = false;
+            Log("Grenade: the throw over: %u frames drawn on the gun the hands held, the game's own grenade left out of %u draws", g_throwHoldFrames.load(),
+                g_throwHidden.load());
+            g_throwHold.store(false, std::memory_order_relaxed);
+            g_throwHoldRig.store(false, std::memory_order_relaxed);
+            g_throwHoldRifle.store(false, std::memory_order_relaxed);
+            g_throwHoldLauncher.store(false, std::memory_order_relaxed);
+            std::lock_guard lock(g_handsMutex);
+            g_throwHeldLatched = false;
+        }
+    }
+    g_rigThisFrame.store(LauncherDrawnLast() || HeldDrawnLast() || (g_throwHold.load(std::memory_order_relaxed) && g_throwHoldRig.load(std::memory_order_relaxed)),
+                         std::memory_order_relaxed);
+    // The knife's hold measured ("knifehold N"): the window's end said with what it found, once.
+    {
+        static bool s_holdWas = false;
+        const bool hold = g_knifeHoldUntil.load(std::memory_order_relaxed) > GetTickCount64();
+        if (s_holdWas && !hold) {
+            knifehand::Meter m;
+            {
+                std::lock_guard lock(g_knifeMutex);
+                m = g_knifeMeter;
+            }
+            const float* r = m.rest;
+            if (!m.frames)
+                Log("Knife hold: over: the knife's colour draw never met the gloves' of its frame (the knife up? the stand-in on, the hands drawn?)%s",
+                    m.refused ? " (some met them hidden: its frame not rigid, left out)" : "");
+            else if (!m.rested)
+                Log("Knife hold: over, %u frames paired (%u left out: the knife hidden, not rigid), no rest taken (the knife never held still 1 s): nothing for "
+                    "kniferows.h",
+                    m.frames, m.refused);
+            else {
+                // (Against kniferows.h's row, taken from the second session's recording: the rest within 2 mm and 1 degree of it is the same hold.)
+                float restMm = 0.0f, restDeg = 0.0f;
+                knifehand::Apart(m.rest, kniferows::kHold.rel, &restMm, &restDeg);
+                Log("Knife hold: over, %u frames paired (%u left out: the knife hidden, not rigid): the rest on the game's palm {%.4f, %.4f, %.4f, %.4f, %.4f, "
+                    "%.4f, %.4f, %.4f, %.4f, %.4f, %.4f, %.4f}, %.1f mm and %.2f degrees from kniferows.h kHold's (%s); at idle since it within %.1f mm and "
+                    "%.1f degrees (the rest holds: %s)",
+                    m.frames, m.refused, r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9], r[10], r[11], restMm * 1000.0f, restDeg,
+                    restMm * 1000.0f <= knifehand::kRestMm && restDeg <= knifehand::kRestDeg ? "the same hold" : "NOT the same hold", m.idleMm, m.idleDeg,
+                    knifehand::RestHolds(m) ? "yes" : "NO");
+                if (knifehand::PathSeen(m))
+                    Log("Knife hold: through the slashes the knife moved on the palm as the game animates it: its frame up to %.1f mm and %.1f degrees, its "
+                        "grip's middle %.1f mm, its tip %.1f mm, over %.2f m of its own travel (kniferows.h's recorded path: up to %.1f mm and %.1f degrees; "
+                        "the hand follows it frame by frame)",
+                        m.moveMm, m.moveDeg, m.moveGripMm, m.moveTipMm, m.knifeTravel, kniferows::kHold.slashMm, kniferows::kHold.slashDeg);
+                else
+                    Log("Knife hold: no slash seen since the rest (%.2f m of the knife's own travel; Fire, then again)", m.knifeTravel);
+            }
+        }
+        s_holdWas = hold;
+    }
     // recoil's one hand on the gun for its scatter lapses with no call for half a second (recoil switched off, or not stepped): both hands' again.
     if (g_spreadOneHand.load(std::memory_order_relaxed))
         if (const ULONGLONG now = GetTickCount64(); now - g_spreadAskedAt.load() > 500)
@@ -13523,12 +18217,25 @@ void Update() {
             Log("Hands: the last 10 s, the game's hold judged %u times in the gloves' draw, %u at the gun's after them; "
                 "%u gloves draws had no gun body in their view",
                 here, later, never);
+        // The M67 in the hand (grenadedraw.h): passes hosted after the arms, the game's own draws redrawn at the hand, left out, and passes with nothing
+        // kept to draw it with yet (the run's first take before the game drew its M67).
+        const uint32_t m67Hosted = g_m67Hosted.exchange(0), m67Redrawn = g_m67Redrawn.exchange(0), m67Out = g_m67LeftOut.exchange(0),
+                       m67Missed = g_m67Missed.exchange(0);
+        if (m67Hosted || m67Redrawn || m67Out || m67Missed)
+            Log("Grenade in the hand: the last 10 s, drawn in %u passes after the arms, %u of the game's own M67 draws drawn at the hand, %u left out (ours "
+                "drawn there already); %u passes with nothing kept of the game's M67 yet",
+                m67Hosted, m67Redrawn, m67Out, m67Missed);
         if (const uint32_t heldDraws = g_heldMagDraws.exchange(0))  // (either hand's: the text kept as the reload check's filter knows it)
             Log("Magazine: drawn in the left hand %u times in the last 10 s", heldDraws);
         if (const uint32_t missed = g_heldMagMissed.exchange(0))
             Log("Magazine: in a hand but not drawn in %u frames of the last 10 s (no seat known for it on the gun in hand)", missed);
         if (const uint32_t followed = g_heldMagFollowed.exchange(0))
             Log("Magazine: in a hand but not drawn in %u frames of the last 10 s (the game's own moves on the gun in hand followed)", followed);
+        // Dima's arms (dimaarms.h): his draws drawn by the Marines' rows (your own hands), and as the game sent them while free hands were on (a row not
+        // drawn the mod's way: no gun, knife or throw to place them by).
+        const uint32_t dimaMoved = g_dimaMoved.exchange(0), dimaGame = g_dimaGame.exchange(0);
+        if (dimaMoved || dimaGame)
+            Log("Dima's arms: the last 10 s, %u of his draws drawn by the Marines' rows (your own hands), %u as the game sent them", dimaMoved, dimaGame);
     }
     if (int frames = g_fpProbeFrames.load(std::memory_order_relaxed); frames > 0)
         g_fpProbeFrames.store(frames - 1, std::memory_order_relaxed);
@@ -13545,8 +18252,9 @@ bool Watching() {
 }
 
 bool EyePictureWanted() {
-    return g_bodyLock.load(std::memory_order_relaxed) && g_bodyStereo.load(std::memory_order_relaxed) &&
-           camera::BodyTurnWanted();
+    return (g_bodyLock.load(std::memory_order_relaxed) && g_bodyStereo.load(std::memory_order_relaxed) &&
+            camera::BodyTurnWanted()) ||
+           SeatArmsWanted();  // (weapon.txt "seatarms" in a seat the player controls: the gunner's views go by the eyes' pictures too, SeatBody)
 }
 
 void NoteEyePicture() {
@@ -13629,7 +18337,9 @@ bool GameGunMuzzle(float (&world)[3]) {
     // On the frame bone (the pistol's flash starts at 0, 5.6 cm above it, and its fireball is 28 cm along it) or the rifle's
     // body bone (its barrel's end, the mesh dump).
     const bool pistol = body == g_pistolFrameOrig, launcher = body == g_launcherFrameOrig, held = launcher && g_heldKind.load(std::memory_order_relaxed);
-    const float local[3] = {0.0f, held ? HeldKindNow().muzzle[1] : launcher ? 0.0f : pistol ? 0.056f : 0.04f, held ? HeldKindNow().muzzle[2] : launcher ? kLauncherMuzzle : pistol ? 0.2f : 0.78f};
+    // (A held gun's with what's on it: a fitted suppressor's front with weapon.txt "suppressor 1", where the game starts its smoke; else its row's.)
+    const float* heldMuzzle = HeldMuzzle(HeldKindNow(), g_frameSerial.load(std::memory_order_relaxed));
+    const float local[3] = {0.0f, held ? heldMuzzle[1] : launcher ? 0.0f : pistol ? 0.056f : 0.04f, held ? heldMuzzle[2] : launcher ? kLauncherMuzzle : pistol ? 0.2f : 0.78f};
     std::lock_guard fp(g_fpMutex);
     const float* origin = EffectOrigin();
     for (int r = 0; r < 3; ++r)
@@ -13642,7 +18352,7 @@ void NoteWorldEye(const float* eye) {
     NoteWorldEyeLocked(eye);
 }
 
-void NoteMainCamera(const float* gameEye, const float* leftEye, const float* rightEye) {
+void NoteMainCamera(const float* gameEye, const float* gameRows, const float* leftEye, const float* rightEye) {
     std::lock_guard lock(g_fpMutex);
     MainCamera& c = g_mainCameras[g_mainCameraNext];
     g_mainCameraNext = (g_mainCameraNext + 1) % kMainCameras;
@@ -13651,7 +18361,20 @@ void NoteMainCamera(const float* gameEye, const float* leftEye, const float* rig
         c.gameEye[i] = gameEye[i];
         c.toWorld[i * 4] = leftEye[i], c.toWorld[i * 4 + 1] = leftEye[4 + i], c.toWorld[i * 4 + 2] = leftEye[8 + i];
         c.toWorld[i * 4 + 3] = (leftEye[12 + i] + rightEye[12 + i]) * 0.5f;
+        // (the first view's and the second's eyes as views.cpp placed them: leftEye and rightEye are its eye[0] and eye[1])
+        c.seat.rows[i] = leftEye[i], c.seat.rows[3 + i] = leftEye[4 + i], c.seat.rows[6 + i] = leftEye[8 + i];
+        c.seat.eye[0][i] = leftEye[12 + i], c.seat.eye[1][i] = rightEye[12 + i];
+        c.seat.game[i] = gameEye[i];
     }
+    // The game's own camera's rows as it built it (before the mod's turn): the weapon camera not yet turned to the head looks along them (seatbody.h Facing).
+    // None when the build's rows were the mod's own from the build before (views.cpp's rowsStale).
+    c.seat.haveGameRows = gameRows != nullptr;
+    if (gameRows)
+        std::memcpy(c.seat.gameRows, gameRows, sizeof(c.seat.gameRows));
+    // The build's own count: the frame's main views name it (seatbody.h FrameBuild: a body view told by its place is made that build's view).
+    static uint32_t s_seatSerial = 0;
+    c.seat.serial = ++s_seatSerial;
+    c.seat.have = true;
 }
 
 bool GameGunPlaces(float (&world)[3], float (&arms)[3]) {
@@ -13773,7 +18496,10 @@ bool LauncherZoomWanted() {
 }
 
 float LauncherUp() {
-    return HeldDrawnLast() ? HeldKindNow().up : g_launcherUp.load(std::memory_order_relaxed);
+    if (!HeldDrawnLast())
+        return g_launcherUp.load(std::memory_order_relaxed);
+    std::lock_guard lock(g_handsMutex);  // (a held gun's with what's on it: a sight's measured line, HeldUp; else its row's, as before)
+    return HeldUp(HeldKindNow(), g_frameSerial.load(std::memory_order_relaxed));
 }
 
 bool HeldGunInHand() {
@@ -13793,14 +18519,33 @@ bool At4Held() {
     return HeldDrawnLast() && g_launcherHands.load(std::memory_order_relaxed) && HeldKindNow().spreadGun == kAt4Gun;
 }
 
+float At4LineOff() {
+    return g_at4LineOff.load(std::memory_order_relaxed);
+}
+
+bool JavelinHeld() {
+    return HeldDrawnLast() && g_launcherHands.load(std::memory_order_relaxed) && HeldKindNow().spreadGun == kJavelinGun;
+}
+
+bool M320AloneHeld() {
+    return HeldDrawnLast() && g_launcherHands.load(std::memory_order_relaxed) && HeldKindNow().spreadGun == kM320AloneGun;
+}
+
+bool HeldHandgrips() {
+    // (The Javelin's two handgrips under its CLU, one each side of its line: each hand on its own grip as the game holds it, never the right's mirrored
+    // across the gun's x = 0, which is its tube's middle; and no steer by the hand on the other grip, which lies beside the trigger hand, not ahead of it.)
+    return JavelinHeld();
+}
+
 bool HeldPalms(float* right, float* left) {
     std::lock_guard lock(g_handsMutex);
     // Measured, for those that are, so it isn't a jump when the rest is found; any other's as soon as it is, till then about where most hold a gun.
     const HeldKind& kind = HeldKindNow();
     std::memcpy(right, kind.rightPalm, sizeof(kind.rightPalm));
     std::memcpy(left, kind.leftPalm, sizeof(kind.leftPalm));
-    if (kind.bodyIndices)
+    if (kind.bodyIndices && !kind.palmsLearned)
         return true;
+    // (A gun not measured in play (palmsLearned, the SCAR-H's): its row's palms are a stand-in: the game's own rest as learned, as a gun the mod doesn't know.)
     if (!g_heldPalms.known)
         return false;
     std::memcpy(right, g_heldPalms.palm[0], sizeof(g_heldPalms.palm[0]));
@@ -13808,11 +18553,81 @@ bool HeldPalms(float* right, float* left) {
     return true;
 }
 
+bool HeldPalmsKnown() {
+    std::lock_guard lock(g_handsMutex);
+    const HeldKind& kind = HeldKindNow();
+    return (kind.bodyIndices && !kind.palmsLearned) || g_heldPalms.known;
+}
+
+bool PumpByHand() {
+    return g_pumpByHand.load(std::memory_order_relaxed);
+}
+
 const handmag::Gun* HeldMagGun() {
     if (!HeldDrawnLast() || !g_launcherHands.load(std::memory_order_relaxed))
         return nullptr;
-    const HeldMagBones* mag = HeldKindNow().mag;
+    const HeldKind& kind = HeldKindNow();
+    // (A gun whose palms are learned in play, the SCAR-H's: its magazine by hand, and the mod's count of it with its hidden round, only once the game's own
+    // hands have rested on it and the hands hold it; till then its reload is the game's, as the 870's shells waited before its palms were measured. Every
+    // other gun as before, bit for bit.)
+    if (kind.palmsLearned && !g_heldPalmsKnown.load(std::memory_order_relaxed))
+        return nullptr;
+    // (A gun whose reload's hands aren't fitted from its own recorded reload: no magazine, handle or bolt by hand, so no guessed hand is on it in play;
+    // its reload the game's own, uncounted by the mod (no hidden round), till its rows are fitted, but for a measuring session's "unfitted 1", and for a
+    // row the owner asked to have it on its stand-ins (standInReload: the SCAR-H's since 2026-12-03, scarhrows.h kStandInReload). Said once a gun, while
+    // the hands hold it.)
+    static std::atomic<UINT> s_unfittedSaid{0}, s_standInSaid{0};
+    if (kind.reloadUnfitted && !kind.standInReload && !g_unfitted.load(std::memory_order_relaxed)) {
+        if (s_unfittedSaid.exchange(kind.bodyIndices, std::memory_order_relaxed) != kind.bodyIndices)
+            Log("Held gun: the %s's magazine, handle and bolt by hand wait for its own reload's hands (not fitted from its recorded reload yet: "
+                "%s): its reload is the game's own (X gives the game's reload; weapon.txt unfitted 1 works it by hand for a scripted test)",
+                gunprofile::NameOf(kind.shape), kind.mag && kind.mag->reloadDoc ? kind.mag->reloadDoc : "docs/research/scar-h.md 10.2");
+        return nullptr;
+    }
+    if (kind.reloadUnfitted)
+        s_unfittedSaid.store(0, std::memory_order_relaxed);  // (said again once "unfitted" is taken away)
+    // (A gun whose reload by hand is the player's on its stand-in hands, the SCAR-H's since the owner's ask of 2026-12-03: said once a gun while the hands
+    // hold it, what of it is the game's, what its mesh's, what a stand-in.)
+    if (kind.reloadUnfitted && kind.standInReload) {
+        if (s_standInSaid.exchange(kind.bodyIndices, std::memory_order_relaxed) != kind.bodyIndices)
+            Log("Held gun: the %s's magazine, handle and bolt by hand are yours (scarhrows.h kStandInReload, the owner's ask of 2026-12-03). From the "
+                "game: its palms at rest and its handle's travel, %.1f cm (its fire's recording). From its mesh: its magazine's box, its grab below the "
+                "well and the %.1f cm to clear the well's mouth, its knob on the left, the bolt release's place (where the real gun has it). Stand-ins "
+                "till its own reload is recorded: the hand on its magazine (the M416's hold moved onto it) and a fist on the knob. X drops the "
+                "magazine; the bolt holds open on an empty one, sent home by the release or the handle drawn all the way",
+                gunprofile::NameOf(kind.shape), static_cast<double>(scarhrows::kHandleTravel) * 100.0, static_cast<double>(-scarhrows::kMouth) * 100.0);
+    } else {
+        s_standInSaid.store(0, std::memory_order_relaxed);  // (said again when it's back in the hands)
+    }
+    const HeldMagBones* mag = kind.mag;
+    // (A magazine that's a socket of its own, the MP7's: worked by hand only while the game draws the very magazine its row knows with it, its regular one,
+    // and none of its others (HeldMagBones::partRequired, the alt draws): never a magazine the row doesn't know worked unseen, the extended one, or none
+    // drawn at all, as in a swap that carried another gun's unlock. Said once a launch; X held is the game's reload meanwhile. Every other gun as before.)
+    if (mag && mag->partRequired) {
+        const ULONGLONG now = GetTickCount64(), part = g_magPartSeenAt.load(std::memory_order_relaxed), alt = g_magAltSeenAt.load(std::memory_order_relaxed);
+        if (!part || now - part > 2000 || (alt && now - alt <= 2000)) {
+            static std::atomic<bool> s_partSaid{false};
+            if (!s_partSaid.exchange(true, std::memory_order_relaxed))
+                Log("Held gun: the %s's magazine by hand waits for its own magazine's draw (%u/%u not drawn on this one for 2 s: the extended one, or one "
+                    "the swap carried): X held reloads it",
+                    gunprofile::NameOf(kind.shape), mag->partCount, mag->partStart);
+            return nullptr;
+        }
+    }
     return mag ? mag->gun : nullptr;
+}
+
+// Whether the gun whose colour draw has this many indices (a profile's id: recoilguns.h's Row::body) is one the mod holds as things are: false only for an
+// opt-in row (the 870's "pumpbyhand", the SCAR-H's "scarh", the Javelin's "javelinbyhand", the standalone M320's "m320alone", the M98B's "m98b":
+// HeldKind::optIn) whose weapon.txt word is off (KindOn), true for every other. hands.cpp asks it before free hands, holsters and pickups take a gun's row for one they know
+// (ProfileIdOfRow), and ammo.cpp before a slot's gun is one the hands work the magazine of: with the word off the gun is one they don't know, as
+// before its row was added. (The review of 2026-12-02: with "scarh" off, a hand's take of a SCAR-H landed as a known
+// gun's and waited 1.5 s for an arrival the hands could never make, a squeeze at its shoulder pressed its key, and the 870 with "pumpbyhand" off the same.)
+bool HeldBodyOn(uint32_t body) {
+    for (const HeldKind& kind : kHeldKinds)
+        if (kind.optIn && kind.bodyIndices == body)
+            return KindOn(kind);
+    return true;
 }
 
 bool HeldByHand() {
@@ -13824,6 +18639,38 @@ const shellload::Gun* HeldTubeGun() {
         return nullptr;
     const HeldTube* tube = TubeOf(HeldKindNow());
     return tube ? tube->gun : nullptr;
+}
+
+const pump::Gun* HeldPumpGun() {
+    if (!HeldDrawnLast() || !g_launcherHands.load(std::memory_order_relaxed))
+        return nullptr;
+    return HeldPumpGunAny();
+}
+
+bool HeldTubePump() {
+    return HeldPumpGun() != nullptr;
+}
+
+bool TubeShellsRefused() {
+    if (!HeldDrawnLast() || !g_launcherHands.load(std::memory_order_relaxed))
+        return false;
+    const HeldKind& kind = HeldKindNow();
+    const HeldTube* tube = TubeOf(kind);
+    if (!tube || !tube->holdUnfitted)
+        return false;
+    // (A tube gun whose hand on a shell isn't fitted from its own animation, the 870's: no shells by hand, so no hand the game's own doesn't match is ever
+    // on one in play; its reload the game's own by X held, its fore-end still by hand; but for a measuring session's "unfitted 1". Said once a gun while
+    // the hands hold it, again once "unfitted" is taken away.)
+    static std::atomic<UINT> s_said{0};
+    if (g_unfitted.load(std::memory_order_relaxed)) {
+        s_said.store(0, std::memory_order_relaxed);
+        return false;
+    }
+    if (s_said.exchange(kind.bodyIndices, std::memory_order_relaxed) != kind.bodyIndices)
+        Log("Shotgun: the %s's shells by hand wait for its own hand on a shell (the game's own hold of its shell isn't fitted yet: docs/research/r870.md, "
+            "section 3): its reload is the game's own (X held), its fore-end still by hand (weapon.txt unfitted 1 works its shells by hand for a scripted test)",
+            gunprofile::NameOf(kind.shape));
+    return true;
 }
 
 bool TubeByHand() {
@@ -13883,9 +18730,12 @@ bool TakeRocketGameTest() {
     return g_rocketGame.exchange(false);
 }
 
-bool LauncherLeftGrip(float (*bones)[12]) {
+bool LauncherLeftGrip(float (*bones)[12], bool atRest) {
     std::lock_guard lock(g_handsMutex);
-    const RigSet& rig = RigInUse();
+    // (The player's own left hand on a gun drawn the first time: not onto the game's through its raise, only once it's still there: rigsettle.h.)
+    if (atRest && !g_rigFrozen && !g_rigSettle.settled)
+        return false;
+    const RigSet& rig = atRest && g_rigFrozen ? g_rigRest : RigInUse();
     if (!rig.haveLeft)
         return false;
     std::memcpy(bones, rig.left, sizeof(rig.left));
@@ -13906,25 +18756,41 @@ bool Sight(SightNow& out) {
             // Not the Stinger nor the AT4 (their sights are the launchers': recoil keeps no eye off them), nor a gun the mod hasn't measured, nor a
             // switch's frame (its kind still the gun's before).
             const HeldKind& kind = HeldKindNow();
-            if (!kind.bodyIndices || kind.spreadGun == kStingerGun || kind.spreadGun == kAt4Gun || g_heldAtKind.load(std::memory_order_relaxed) != kind.bodyIndices)
+            if (!kind.bodyIndices || kind.spreadGun == kStingerGun || kind.spreadGun == kAt4Gun || kind.spreadGun == kJavelinGun || kind.spreadGun == kM320AloneGun ||
+                g_heldAtKind.load(std::memory_order_relaxed) != kind.bodyIndices)
                 return false;
+            // (Its zoomed eye not measured (eyeUnmeasured, the SCAR-H's): no eye guessed for it. Said once.)
+            if (kind.eyeUnmeasured) {
+                static UINT s_said = 0;
+                if (s_said != kind.bodyIndices) {
+                    s_said = kind.bodyIndices;
+                    Log("Recoil: the %s's zoomed eye isn't measured (a draw scan held zoomed): no eye at its sights given to the recoil", gunprofile::NameOf(kind.shape));
+                }
+                return false;
+            }
             out.id = kind.bodyIndices;
-            std::memcpy(out.line, kind.sights, sizeof(out.line));
-            out.up = kind.up;
+            // (Its line and muzzle with what's on it, as its bullets' in DrawHeldPart: a sight's measured line, weapon.txt "kobraline 1", the game's zoomed
+            // eye on it the eye here; a fitted suppressor's front, "suppressor 1". Neither: its row's, as before.)
+            out.up = HeldUp(kind, frameNow);
+            float sightsAt[3];
+            HeldSightsAtMuzzle(kind, out.up, frameNow, sightsAt);
+            std::memcpy(out.line, sightsAt, sizeof(out.line));
             out.rearZ = kind.sights[2];  // (one not in kHeldEyes: nothing known on its line short of its muzzle)
             for (const HeldEye& e : kHeldEyes)
                 if (e.bodyIndices == kind.bodyIndices)
                     out.eyeZ = e.eyeZ, out.rearZ = e.rearZ;
+            if (const sightlines::Line* line = HeldLine(kind, frameNow))
+                out.eyeZ = line->eye[2];
             // A sight of the table on it: looked through, the line goes through its glass, along the gun's own.
             for (size_t n = 0; n < std::size(kHeldSights); ++n) {
                 const GlassSeen& seen = g_glassSeen[n];
                 if (!seen.have || frameNow - seen.frame > 2)
                     continue;
                 const float* glass = seen.onFrame;
-                aimrules::HeldShotLine(kind.sights, out.up, glass, out.line);  // (the line its bullets start on too: DrawHeldPart)
+                aimrules::HeldShotLine(sightsAt, out.up, glass, out.line);  // (the line its bullets start on too: DrawHeldPart)
                 out.glassZ = out.rearZ = glass[2];
                 out.haveGlass = true;
-                out.power = scopeOn > 1.0f ? kHeldSights[n].power : 1.0f;
+                out.power = scopeOn > 1.0f && !SightRefused(kHeldSights[n], kind.bodyIndices) ? kHeldSights[n].power : 1.0f;  // (no lens drawn on it: nothing magnified)
                 out.sight = static_cast<int>(n);
                 break;
             }
@@ -13985,14 +18851,17 @@ void HoldSpread(bool oneHand) {
 
 // The rig's kept rest only, never its frame of now: through the game's own reload its hands move (the M240's right hand works its lever), and a hand
 // mirrored from one moving would leave the grip. Each gun keeps its own rest (RigFor), so one seen before has it at once.
+// Before that (a gun's first draw in a launch), its frame of now only while the game's hands are at its grips or still on it (rigsettle.h: never
+// through its raise).
 bool RigRestRight(float (*bones)[12], uint32_t& kind, float* palm) {
     std::lock_guard lock(g_handsMutex);
     kind = g_rigKind;
-    if (!g_rigFrozen)
+    if (!g_rigFrozen && !g_rigSettle.still)
         return false;
+    const RigSet& rig = g_rigFrozen ? g_rigRest : g_rigNow;
     const ArmDraw& gloves = kArmDraws[0];
-    const auto it = g_rigRest.bones.find(gloves.key);
-    if (it == g_rigRest.bones.end())
+    const auto it = rig.bones.find(gloves.key);
+    if (it == rig.bones.end())
         return false;
     for (int b = 0; b < handpose::kRightBones; ++b)
         if (!it->second.have[handpose::kRightFirst + b])
@@ -14030,7 +18899,23 @@ void HeldNow(HeldNowOut& out) {
     // Its palms as HeldPalms gives them: measured, for those that are; any other's once known.
     std::memcpy(out.rightPalm, kind.rightPalm, sizeof(out.rightPalm));
     std::memcpy(out.leftPalm, kind.leftPalm, sizeof(out.leftPalm));
-    out.palms = kind.bodyIndices != 0 && !(kind.learned && !kind.learned->palms);
+    out.palms = kind.bodyIndices != 0 && !kind.palmsLearned && !(kind.learned && !kind.learned->palms);
+    // (A gun whose row has only a stand-in for its palms, the Javelin's, the standalone M320's and the M98B's (the 870's and the SCAR-H's were till
+    // 2026-12-02: measured since): none known till the game's own rest is learned in play; the hands don't take it till then, and it's drawn in the hand
+    // on the stand-in, the game's own hands on it. Said once a gun, naming where its stand-in came from: another gun's measured rest (the M4A1's for the
+    // M98B), or the launchers' grips' middles from their own meshes.)
+    if (kind.palmsLearned && !g_heldPalms.known) {
+        static UINT s_said = 0;
+        if (out.held && s_said != kind.bodyIndices) {
+            s_said = kind.bodyIndices;
+            Log("Held gun: the %s's palms aren't measured: the hands take it once the game's own hands have rested on it a second (heldpalms.h); till "
+                "then it's drawn in the right hand on a stand-in grip (%s), the game's own hands on it, its trigger and reload the game's",
+                gunprofile::NameOf(kind.shape),
+                kind.optIn == kOptInJavelin || kind.optIn == kOptInM320Alone                 ? "its grips' middles from its mesh"
+                : kind.bodyIndices == scarhrows::kBody || kind.bodyIndices == m98brows::kBody ? "the M4A1's measured rest"
+                                                                                              : "the M1014's measured rest");
+        }
+    }
     if (!out.palms && g_heldPalms.known) {
         std::memcpy(out.rightPalm, g_heldPalms.palm[0], sizeof(out.rightPalm));
         std::memcpy(out.leftPalm, g_heldPalms.palm[1], sizeof(out.leftPalm));
@@ -14048,13 +18933,26 @@ void HeldNow(HeldNowOut& out) {
     // the gun's before (after the launcher, none). Read in that moment, it's a switch's frame: no gun in hand yet.
     if (!indices || g_heldAtKind.load(std::memory_order_relaxed) != indices)
         out.palms = false;
-    out.up = kind.up;
-    out.right = kind.right;
+    out.up = HeldUp(kind, g_frameSerial.load(std::memory_order_relaxed));  // (a sight's measured line on it, weapon.txt "kobraline 1"; else its row's)
+    out.right = RowRight(kind);  // (the Javelin's the CLU's while its picture is on: RowRight; every other row's its own)
     out.shape = kind.shape;
+    // Through the mod's grenade throw with "throwview hands" (g_throwHold, its rig a held gun's): once the game's own 30 frames of "in hand" after the
+    // gun's last draw are over, the gun as it was in hand at the key (the same gun: its kind unchanged), so the hands hold it as they did, on its own
+    // grip, the game's left hand's arm whole (g_throwHeldNow's note).
+    if (!out.held && g_throwHeldLatched && g_throwHold.load(std::memory_order_relaxed) && g_throwHoldRig.load(std::memory_order_relaxed) &&
+        g_throwHeldNow.id == indices)
+        out = g_throwHeldNow;
 }
 
-int AttachmentsOnGun(float (*points)[3], int most, uint32_t& set) {
+bool ThrowHoldsLauncher() {
+    return g_throwHold.load(std::memory_order_relaxed) && g_throwHoldRig.load(std::memory_order_relaxed) &&
+           g_throwHoldLauncher.load(std::memory_order_relaxed);
+}
+
+int AttachmentsOnGun(float (*points)[3], int most, uint32_t& set, const suppressors::Fitted** tube) {
     set = 0;
+    if (tube)
+        *tube = nullptr;
     if (!points)
         most = 0;
     std::lock_guard lock(g_handsMutex);
@@ -14070,6 +18968,13 @@ int AttachmentsOnGun(float (*points)[3], int most, uint32_t& set) {
         set = set * 31u + static_cast<uint32_t>(i + 1);
         for (int p = 0; p < a.points && p < static_cast<int>(std::size(a.point)) && n < most; ++p, ++n)
             TransformPoint(seen.rel0, a.point[p], points[n]);
+    }
+    // A fitted suppressor drawn on it, with weapon.txt "suppressor 1" (suppressors.h): its row in *tube and in the set, never among the points: the hull
+    // takes its tube's front face first and leaves out the gun's points it wraps (suppressors::HullWith, hands.cpp), and the gun's box isn't grown by it.
+    if (const suppressors::Fitted* s = HeldSuppressor(HeldKindNow(), frameNow)) {
+        set = set * 31u + static_cast<uint32_t>(std::size(gunbodies::kAttach) + 1);
+        if (tube)
+            *tube = s;
     }
     return n;
 }
@@ -14207,6 +19112,80 @@ bool StretchCheck() {
     return g_stretchCheck.load(std::memory_order_relaxed);
 }
 
+int KnifeHandMode() {
+    if (!togetherpolicy::On(togetherpolicy::Feature::kCampaignKnife))
+        return 0;  // (together mode's knife is this fork's own: itemrows.h, HangStep)
+    return g_knifeHandMode.load(std::memory_order_relaxed);
+}
+
+bool KnifeTestLeft() {
+    return g_knifeTestLeft.load(std::memory_order_relaxed);
+}
+
+bool KnifeHandPath() {
+    return g_knifeHandPath.load(std::memory_order_relaxed);
+}
+
+bool KnifeHandLoose() {
+    return g_knifeHandLoose.load(std::memory_order_relaxed);
+}
+
+int MacheteHandWord() {
+    return g_macheteHandWord.load(std::memory_order_relaxed);
+}
+
+bool MacheteInHand() {
+    return g_knifeHandMode.load(std::memory_order_relaxed) != static_cast<int>(knifehand::Mode::kOff) &&
+           knifehand::MacheteOn(g_macheteHandWord.load(std::memory_order_relaxed));
+}
+
+bool KnifeGameHand(float (*table)[12]) {
+    // The latest pair's own hand (the knife's colour draw and the gloves' of the same frame), the frame about to be drawn's: hands.cpp's Update comes
+    // between frames' draws, and that frame's knife draws latch this very pair (knifehand::Keep), so the fingers and the knife are of one frame.
+    knifehand::Pair pair;
+    {
+        std::lock_guard lock(g_knifeMutex);
+        pair = g_knifeKept.keep.pair;
+    }
+    float out[knifehand::kBones][12];
+    if (!knifehand::PairHand(pair, g_frameSerial.load(std::memory_order_relaxed), out))
+        return false;
+    std::memcpy(table, out, sizeof(out));
+    return true;
+}
+
+bool KnifePaired() {
+    std::lock_guard lock(g_knifeMutex);
+    return knifehand::Paired(g_knifeKept.keep.pair, g_frameSerial.load(std::memory_order_relaxed));
+}
+
+bool KnifeGlovesSeen() {
+    std::lock_guard lock(g_knifeMutex);
+    return g_knifeGameHand.have && g_frameSerial.load(std::memory_order_relaxed) - g_knifeGameHand.frame <= knifehand::kPairFrames;
+}
+
+int KnifeUnpairedFrames() {
+    std::lock_guard lock(g_knifeMutex);
+    return knifehand::UnpairedFrames(g_knifeKept.unpaired, g_knifeKept.keep.pair, g_frameSerial.load(std::memory_order_relaxed));
+}
+
+void WatchSceneDraws(bool on) {
+    if (on && !g_sceneDrawsOn.load(std::memory_order_relaxed)) {
+        for (auto& e : g_sceneDraws)
+            for (auto& k : e)
+                k.store(0, std::memory_order_relaxed);
+        for (auto& t : g_sceneTotals)
+            t.store(0, std::memory_order_relaxed);
+        g_sceneWatchFrom.store(GetTickCount64(), std::memory_order_relaxed);
+    }
+    g_sceneDrawsOn.store(on, std::memory_order_relaxed);
+}
+
+void SceneDrawTotals(uint32_t (&byEye)[3]) {
+    for (int i = 0; i < 3; ++i)
+        byEye[i] = g_sceneTotals[i].load(std::memory_order_relaxed);
+}
+
 void TakeHostedPasses(uint32_t (&byEye)[3]) {
     for (int i = 0; i < 3; ++i)
         byEye[i] = g_hostedByEye[i].exchange(0, std::memory_order_relaxed);
@@ -14228,6 +19207,58 @@ bool GameEyeWorld(float* out) {
     for (int i = 0; i < 3; ++i)
         out[i] = g_viewToArms[i * 4 + 3] + g_fpOrigin[i];
     return true;
+}
+
+bool GameShotEye(float* out) {
+    std::lock_guard lock(g_fpMutex);
+    const ULONGLONG now = GetTickCount64();
+    const MainCamera& c = g_mainCameras[(g_mainCameraNext - 1 + kMainCameras) % kMainCameras];  // (the newest build's)
+    if (!c.at || now - c.at > kMainCameraFresh)
+        return false;
+    for (int i = 0; i < 3; ++i)
+        out[i] = c.gameEye[i];
+    return std::isfinite(out[0]) && std::isfinite(out[1]) && std::isfinite(out[2]);
+}
+
+int GunDrawnFramesAgo() {
+    const uint32_t now = g_frameSerial.load(std::memory_order_relaxed);
+    int best = -1;
+    const auto take = [&](const std::atomic<ULONGLONG>& at, const std::atomic<uint32_t>& frame) {
+        if (!at.load(std::memory_order_relaxed))
+            return;
+        const uint32_t ago = now - frame.load(std::memory_order_relaxed);
+        const int a = ago > 1000000u ? 1000000 : static_cast<int>(ago);
+        best = best < 0 || a < best ? a : best;
+    };
+    take(g_rifleDrawn, g_rifleFrame);
+    take(g_heldAt, g_heldFrame);
+    take(g_launcherAt, g_launcherFrame);
+    return best;
+}
+
+int KnifeDrawnFramesAgo() {
+    const uint32_t at = g_knifeSeenFrame.load(std::memory_order_relaxed);
+    if (!at)
+        return -1;
+    const uint32_t ago = g_frameSerial.load(std::memory_order_relaxed) - at;
+    return ago > 1000000u ? 1000000 : static_cast<int>(ago);
+}
+
+int GearDrawnFramesAgo() {
+    const uint32_t at = g_gearSeenFrame.load(std::memory_order_relaxed);
+    if (!at)
+        return -1;
+    const uint32_t ago = g_frameSerial.load(std::memory_order_relaxed) - at;
+    return ago > 1000000u ? 1000000 : static_cast<int>(ago);
+}
+
+void ProbeFirstPersonDraws(int frames) {
+    {
+        std::lock_guard lock(g_fpProbeMutex);
+        g_fpProbeSeen.clear();
+    }
+    g_fpProbeFrames = frames;
+    Log("First-person probe: the next %d frames' first-person draws the mod leaves in place (grenades' probe)", frames);
 }
 
 bool LooseOn() {
@@ -14299,6 +19330,12 @@ void SetHands(const HandTargets* targets) {
         g_haveGunDelta = false;
     }
     g_handsActive = g_handsOn;
+    g_knifeHandsNow.store(targets && (targets->knifeHand == 0 || targets->knifeHand == 1) ? targets->knifeHand : -1, std::memory_order_relaxed);
+    g_knifeHideNow.store(targets && targets->knifeHide, std::memory_order_relaxed);
+    g_knifeHandsFrame.store(g_frameSerial.load(std::memory_order_relaxed), std::memory_order_relaxed);
+    g_emptyHandsNow.store(targets && targets->emptyHands, std::memory_order_relaxed);  // (empty hands: emptyhands.h)
+    g_knifeHiddenNow.store(targets && (targets->emptyHands || targets->hideKnife), std::memory_order_relaxed);
+    g_gearHiddenNow.store(targets && targets->hideGear, std::memory_order_relaxed);
     NoteStowed(g_handsOn && g_hands.stowed);
 }
 

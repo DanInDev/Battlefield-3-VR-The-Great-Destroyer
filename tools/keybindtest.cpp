@@ -232,6 +232,7 @@ constexpr uint8_t kToday[keybind::kKeyCount] = {
     0x12, 0x13,              // E, R
     0x2A, 0x22,              // Left Shift, G
     0x02, 0x03, 0x05,        // 1, 2, 4
+    0x04, 0x07,              // 3, 6: B's claymore and knife (slotkeys.h)
     0x0F, 0x10, 0x21,        // Tab, Q, F (#41: the scoreboard, spot, the quick knife)
     0x12, 0x21, 0x39, 0x2C,  // the quick-time E, F, Space, Z
 };
@@ -283,7 +284,7 @@ void Defaults() {
         int same = 0;
         for (int k = 0; k < keybind::kKeyCount; ++k)
             same += keybind::kKeys[k].dik == kToday[k];
-        Report("0", "keybind.h's defaults are input.cpp's keys as they were (W S A D, Space, Left Ctrl, X, Z, E, R, Left Shift, G, 1, 2, 4; E F Space Z)",
+        Report("0", "keybind.h's defaults are input.cpp's keys as they were (W S A D, Space, Left Ctrl, X, Z, E, R, Left Shift, G, 1, 2, 4, B's 3 and 6; E F Space Z)",
                same == keybind::kKeyCount, "%d of %d", same, keybind::kKeyCount);
     }
     const keybind::Table t = TableOf(kDefaultFile);
@@ -294,7 +295,8 @@ void Defaults() {
         (t.key[k].source == keybind::Source::kPlayer ? players : defaults) += t.key[k].source != keybind::Source::kNone;
     Report("1a", "the game's default bindings (the settings file as the game writes it): every key today's", DiffersFromToday(t) == 0,
            "%d differ; keys: %s", DiffersFromToday(t), Keys(t).c_str());
-    Report("1b", "... the play actions' from the file, the quick-time actions', the scoreboard's and spot's the game's own (no lines for them)", players == 16 && defaults == 6,
+    // (The file as this test has it holds the claymore's slot-4 key and not the knife's slot-7 one: the knife's the game's own.)
+    Report("1b", "... the play actions' from the file, the quick-time actions', the scoreboard's and spot's the game's own (no lines for them)", players == 17 && defaults == 7,
            "%d from the file, %d the game's own; %d lines read, %d not understood", players, defaults, t.bindings.lines, t.bindings.bad);
     Report("1c", "... nothing for the log to say (no key moved, Fire and Zoom on their mouse buttons), no line not understood",
            n == 0 && t.bindings.bad == 0 && keybind::OnMouseButton(t.bindings, keybind::kFire, 0) && keybind::OnMouseButton(t.bindings, keybind::kZoom, 1),
@@ -633,11 +635,11 @@ void Guard() {
     const bool useHeld = HeldUpAt(useOnF, keybind::kInteract, qte::kKeyE), useSent = !HeldUpAt(useOnF, keybind::kInteract, qte::kKeyF);
     Report("12b", "use moved onto F: Y's F held up at an E prompt (InteractDrag: a wrong key, the fight failed), sent at an F prompt", useOnF.key[keybind::kInteract].dik == 0x21 &&
            useHeld && useSent, "use %02X; E prompt %s, F prompt %s", useOnF.key[keybind::kInteract].dik, useHeld ? "held up" : "SENT", useSent ? "sent" : "held up");
-    // 12c: jump on E (use moved to R): A at a Space prompt held up (E is InteractDrag's), at an E prompt sent.
+    // 12c: jump on E (use moved to R): the jump (the right stick's click) at a Space prompt held up (E is InteractDrag's), at an E prompt sent.
     const keybind::Table jumpOnE = TableOf(Edited({{"GstKeyBinding.infantry.ConceptJump.1.button", "18"},
                                                    {"GstKeyBinding.infantry.ConceptInteract.0.button", "19"}}));
     const bool jumpHeld = HeldUpAt(jumpOnE, keybind::kJump, qte::kKeySpace), jumpSent = !HeldUpAt(jumpOnE, keybind::kJump, qte::kKeyE);
-    Report("12c", "jump moved onto E: A's E held up at a Space prompt (JumpClimb), sent at an E prompt", jumpOnE.key[keybind::kJump].dik == 0x12 && jumpHeld &&
+    Report("12c", "jump moved onto E: the stick's click's E held up at a Space prompt (JumpClimb), sent at an E prompt", jumpOnE.key[keybind::kJump].dik == 0x12 && jumpHeld &&
            jumpSent, "jump %02X; Space prompt %s, E prompt %s", jumpOnE.key[keybind::kJump].dik, jumpHeld ? "held up" : "SENT", jumpSent ? "sent" : "held up");
     // 12d: use on K and prone on P (no quick-time key): never held up, whatever the prompt (no quick-time key: it can't fail a fight); the mod's own
     // quick-time presses still their prompts' answers and the others' wrong keys.
