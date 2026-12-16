@@ -14,8 +14,9 @@ sync, newest first, and what the next one should know.
 
 - **VU's client is the original build.** Its memory (`build\vu_mem.exe`, a dump of the running client) has stamp 511C9356, checksum
   01FB8AD7, and its code is as the table has it at all 5 sites the mod judges by. Of the table's 247 byte checks, hashes and words
-  there, none differs but under a hook's jump: VU's own at 00418290, 00525740, 00525780, 0094AB90 and 0041BE10, the rest the mod's
-  (the dump was taken with the mod in). So every address the together code uses stays as written. `gamebuildtest` 9b and 9c check it
+  there, none differs but under a hook's jump: VU's own at 00418290, 00525740, 00525780, 0094AB90 and 0041BE10 (their jumps go to
+  607DC3D0-608677C0), the other nine the mod's (to 6A0D1D10-6A108AD0: the dump was taken with the mod in). 0041BE10's hash check
+  (`pickparts.cpp`) fails there, as it did before this sync, and its feature stays off. So every address the together code uses stays as written. `gamebuildtest` 9b and 9c check it
   (SKIP without the dump).
 - **But `vu.exe`'s own file has another stamp (62D9C6A3)**: the header becomes BF3's as the client loads the game. The original's
   check makes a stamp it doesn't know final at once, which would have switched every game read off had the mod been in before that.
@@ -35,7 +36,9 @@ sync, newest first, and what the next one should know.
 | Guns the original added switched off ("870 1", "scarh 1", ... in `weapon.txt`) | as the original has them | off, whatever their word says, till each is tried on our server; `campaignguns 1` lets them in | `kCampaignGuns`, `KindOn` |
 | Hit marker | hidden (the original's default) | kept | `skin.cpp` |
 | Operation Swordbreaker's van knock | on | off | `kVanKnock` |
-| The left glove like the right, sight lines, suppressors, texture smoothing, the exit guard, your own hands as Dima | on | on | - |
+| The left glove like the right, the exit guard, your own hands as Dima | on | on | - |
+| `sightsline`, `kobraline`, `rx01lens`, `suppressor` | off without their word | the same | the reader in `skin.cpp` |
+| The weapon picks (Y held, the rifle and launcher picks) | the original's slot rules (`slotkeys.h`) | the same, the launcher pick being the scoreboard; not pressed on our server yet | `PickAsked` in `input.cpp` |
 
 ### Numbers that moved
 
@@ -57,8 +60,8 @@ Shoulder: the Weapons/Gadgets/Defibrillator/Defibrillator drawn at both hands in
 ```
 
 Pictures of both eyes agree for the rifle and the two paddles. With the knife out, the blade shows below the hand and a piece of a third
-glove, something orange in its palm, floats ahead of the arms: the build from before this sync draws exactly the same there, so it is
-not this merge's, and it is open.
+glove, something orange in its palm, floats ahead of the arms: the build from before this sync shows the same two things (at another
+place on the map), so it is not this merge's, and it is open.
 
 ### Left out
 
