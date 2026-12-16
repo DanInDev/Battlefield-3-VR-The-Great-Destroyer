@@ -753,7 +753,11 @@ void PublishPose(const XrPosef& head) {
             wire.grip[i] = input::Squeeze(i), wire.trigger[i] = input::Trigger(i);
     }
     wire.leftOnGun = hands::TwoHands();
-    wire.gunAway = !hands::HoldsGun();  // (on the sling, lying, flying into a hand: the others hang it on the sling; dormant hands hold it)
+    // (on the sling, lying, flying into a hand: the others hang it on the sling; dormant hands hold it. Not while the knife or M67 is drawn in a VR
+    // hand: the rifle hangs then, but the game's weapon is that item, and the others hung it on the chest, bench 2026-12-16)
+    const int itemHand = hands::ItemHand();
+    wire.gunAway = !hands::HoldsGun() && itemHand < 0;
+    wire.itemLeft = itemHand == 0;
     static unsigned seq = 0;
     char line[256];
     if (const int n = posewire::Format(line, sizeof(line), ++seq, GetTickCount64(), wire))

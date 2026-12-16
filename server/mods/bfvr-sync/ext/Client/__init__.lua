@@ -209,6 +209,10 @@ local function fakePose(now)
 	if s ~= nil then
 		return { head = s[6] or Q.v(0, 0, 0), yaw = s[1], pitch = s[2], roll = s[3], left = s[4], right = s[5], flags = 0 }
 	end
+	-- the weapon in the left hand (flag 128, #54's M67 in the off hand): 'leftitem' the left held out ahead, the right at the side
+	if config.fake == 'leftitem' then
+		return { head = Q.v(0, 0, 0), yaw = 0, pitch = 0, roll = 0, left = Q.v(0.15, -0.15, 0.45), right = Q.v(-0.22, -0.55, 0.05), flags = 3 + 128 }
+	end
 	-- the gun in neither hand (flag 64): 'sling' the hands at the sides, 'slingreach' held out empty: the gun on the sling either way
 	if config.fake == 'sling' or config.fake == 'slingreach' then
 		local r = config.fake == 'sling' and still.side or still.reach
@@ -966,7 +970,7 @@ Events:Subscribe('Level:Destroy', function()
 end)
 
 -- The server mod's version for the VR mod (docs/MULTIPLAYER.md: the same build on every side): told every 30 s, the DLL logs a change.
-local MOD_VERSION = '0.2.14' -- in step with mod.json and the server part's
+local MOD_VERSION = '0.2.15' -- in step with mod.json and the server part's
 local versionDue = 0
 
 -- The server's recoil multiplier (bfvr.sync recoil, the host's launcher): told to the VR mod with the version, and at once when it changes.

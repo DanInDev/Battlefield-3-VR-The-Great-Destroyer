@@ -2,7 +2,8 @@
 -- what a body allows (SAFETY.md rule 4: no advantage) and handed to every other player. Test helpers over RCON:
 --   bfvr.sync report                     each client's last report
 --   bfvr.sync stand <on [m] [aside m] [enemy]|off>  VR_Stand, a still soldier made by the server in front of the first human
---   bfvr.sync mirror <name|off>          that player's poses also shown on VR_Stand (to everyone, the sender too)
+--   bfvr.sync mirror <name|off|kit>      that player's poses also shown on VR_Stand (to everyone, the sender too), with their weapons and the one
+--                                        in hand (kit: what the copy last did)
 --   bfvr.sync relay [all|distance]   the pose relay by distance (src/relayrules.h) or every pose to everyone; its counts
 --   bfvr.sync fake <sweep|reach|up|side|look|down|leanleft|leanright|off>   every client makes up its own pose (tests with nobody in a headset)
 --   bfvr.sync set <key> <value>          a client setting for everyone: apply, send, head, left, right, lean, check on/off
@@ -784,7 +785,7 @@ end
 -- The VR directory (docs/MULTIPLAYER.md, server/vr-directory.ps1): while set, a heartbeat every 30 s says the server is up: its GUID,
 -- name, map, mode, players, VR players, the mod's version, open or by invite. No password, no address. Set over RCON by
 -- server/vu-server.ps1 directory from a file in the instance's Admin folder; the host's token is never answered back.
-local MOD_VERSION = '0.2.14' -- in step with mod.json (0.2.2: bfvr.sync status for the launcher's Host page; 0.2.3: the client tells the round's objectives; 0.2.4: the fingers, #21; 0.2.5: a shell at a time, #38; 0.2.6: launchers and the M320's rounds, #39; 0.2.7: others' poses shown by snapshot interpolation; 0.2.8: the aim's pitch, flag 32, and the calm; 0.2.9: posing in several passes fixed, the pose stores probed, #66; 0.2.10: the poses tagged for the VR mod to keep through the animation, #66; 0.2.11: the gun on the sling (flag 64), the torso calmed, the server's recoil multiplier; 0.2.14: the points switch and bring, #68)
+local MOD_VERSION = '0.2.15' -- in step with mod.json (0.2.2: bfvr.sync status for the launcher's Host page; 0.2.3: the client tells the round's objectives; 0.2.4: the fingers, #21; 0.2.5: a shell at a time, #38; 0.2.6: launchers and the M320's rounds, #39; 0.2.7: others' poses shown by snapshot interpolation; 0.2.8: the aim's pitch, flag 32, and the calm; 0.2.9: posing in several passes fixed, the pose stores probed, #66; 0.2.10: the poses tagged for the VR mod to keep through the animation, #66; 0.2.11: the gun on the sling (flag 64), the torso calmed, the server's recoil multiplier; 0.2.14: the points switch and bring, #68; 0.2.15: the mirror's kit, the weapon in the left hand, flag 128)
 local directory = { url = nil, guid = nil, token = nil, join = 'invite', name = '', due = 0, sent = 0, ok = 0, last = 'off' }
 
 local function urlWord(text)
@@ -840,7 +841,84 @@ local function heartbeat()
 	end
 end
 
+-- ---- The mirror's kit: VR_Stand carries the mirrored player's weapons and holds the one in their hands (so the others' view of a VR
+-- player's gun, pistol, knife or grenade can be checked on the stand-in; before, it always held its own M16A4) ----
+
+local mirrorKit = { due = 0, key = nil, copies = 0, skipped = 0, last = 'none', missing = {} }
+
+-- A weapon's unlock from its name: 'Weapons/M16A4/M16A4' -> 'Weapons/M16A4/U_M16A4' (the give command's paths, server-grenade.md).
+local function unlockOf(name)
+	local dir, base = string.match(name or '', '^(.*)/([^/]+)$')
+	if dir == nil then
+		return nil
+	end
+	local container = ResourceManager:SearchForDataContainer(dir .. '/U_' .. base)
+	return container ~= nil and SoldierWeaponUnlockAsset(container) or nil
+end
+
+local function stepMirrorKit(deltaTime)
+	mirrorKit.due = mirrorKit.due - deltaTime
+	if mirror == nil or mirrorKit.due > 0 then
+		return
+	end
+	mirrorKit.due = 0.2
+	local from, stand = PlayerManager:GetPlayerByName(mirror), PlayerManager:GetPlayerByName(STAND)
+	if from == nil or stand == nil or from.soldier == nil or stand.soldier == nil or not from.soldier.isAlive or not stand.soldier.isAlive or
+		from.soldier.weaponsComponent == nil then
+		mirrorKit.key = nil
+		return
+	end
+	local wc = from.soldier.weaponsComponent
+	local names = {}
+	for slot = 0, 9 do
+		local w = wc.weapons[slot + 1]
+		names[#names + 1] = w ~= nil and (slot .. '=' .. (w.name or '?')) or nil
+	end
+	local active = wc.currentWeaponSlot
+	local key = table.concat(names, ' ') .. ' @' .. tostring(active)
+	if key == mirrorKit.key then
+		return
+	end
+	mirrorKit.key = key
+	local ok, err = pcall(function()
+		local kit = CustomizeSoldierData()
+		kit.removeAllExistingWeapons = true
+		kit.activeSlot = active
+		local n = 0
+		for slot = 0, 9 do
+			local w = wc.weapons[slot + 1]
+			-- (the player's own loadout first: the knife's and gadgets' unlocks aren't named after the weapon, bench 2026-12-16)
+			local unlock = nil
+			if w ~= nil then
+				local okOwn, own = pcall(function() return from.weapons[slot + 1] end)
+				unlock = (okOwn and own ~= nil) and SoldierWeaponUnlockAsset(own) or unlockOf(w.name)
+				if okOwn and own ~= nil then
+					mirrorKit.fromLoadout = (mirrorKit.fromLoadout or 0) + 1
+				end
+			end
+			if unlock ~= nil then
+				local gun = UnlockWeaponAndSlot()
+				gun.slot = WeaponSlot['WeaponSlot_' .. slot]
+				gun.weapon = unlock
+				kit.weapons:add(gun)
+				n = n + 1
+			elseif w ~= nil then
+				mirrorKit.skipped = mirrorKit.skipped + 1
+				mirrorKit.missing[slot .. '=' .. tostring(w.name)] = true
+			end
+		end
+		stand.soldier:ApplyCustomization(kit)
+		local held = stand.soldier.weaponsComponent.currentWeapon
+		mirrorKit.last = string.format('%d weapons, %s in slot %s, %s holds %s', n, mirror, tostring(active), STAND, held and held.name or 'nothing')
+	end)
+	mirrorKit.copies = mirrorKit.copies + 1
+	if not ok then
+		mirrorKit.last = 'failed: ' .. tostring(err)
+	end
+end
+
 Events:Subscribe('Engine:Update', function(deltaTime)
+	stepMirrorKit(deltaTime)
 	if directory.url == nil then
 		return
 	end
@@ -1111,7 +1189,17 @@ RCON:RegisterCommand('bfvr.sync', RemoteCommandFlag.RequiresLogin, function(comm
 		player.soldier.health = math.max(1, before - points)
 		return { 'OK', string.format('%s: health %.1f -> %.1f', player.name, before, player.soldier.health) }
 	elseif what == 'mirror' then
+		if args[2] == 'kit' then
+			-- (what the mirror's kit copy last did: VR_Stand given the mirrored player's weapons, the one in hand)
+			local missing = {}
+			for k in pairs(mirrorKit.missing) do
+				table.insert(missing, k)
+			end
+			return { 'OK', string.format('kit copies %d, unlocks from the loadout %d, weapons without an unlock %d (%s), last: %s', mirrorKit.copies,
+				mirrorKit.fromLoadout or 0, mirrorKit.skipped, table.concat(missing, ' '), mirrorKit.last) }
+		end
 		mirror = (args[2] ~= nil and args[2] ~= 'off') and args[2] or nil
+		mirrorKit.key = nil
 		return { 'OK', 'mirror ' .. (mirror or 'off') }
 	elseif what == 'relay' then
 		-- relay all | distance | (status): every pose to every player, or thinned by distance (src/relayrules.h); bots get none either way.
