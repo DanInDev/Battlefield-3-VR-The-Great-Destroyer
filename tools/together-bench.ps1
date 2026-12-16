@@ -23,18 +23,29 @@
 #   tools\together-bench.ps1 status               processes, the player, its gun, the stand-in, the server mod's counts
 #   tools\together-bench.ps1 stop                 the client closed (the server stays)
 #
+# With a simulated headset and controllers (tools\simxr, issue #25): -Sim with any of the above. The client then runs on our own OpenXR runtime, not
+# SteamVR, from an install of its own (build\simbench: what the mod learns from made-up hands never reaches the one the owner plays from).
+#   tools\together-bench.ps1 install -Sim         this build and the runtime there, its settings copied from the together install
+#   tools\together-bench.ps1 start -Sim           as start, in the simulated headset
+#   tools\together-bench.ps1 sim <file.txt>       a script of head, hands and buttons (tools\simxr\simtrack.h says how it's written) played to its end
+#   tools\together-bench.ps1 sim '<line>' ...     the same, its lines given here: sim '0 left -0.2 -0.1 0.1 over 0.4' '+0.5 left squeeze 1'
+#                                                 pictures it saves: build\simbench\<name>_left.bmp, _right.bmp, as the headset would get them
+#
 # No owner guard (the owner, 2026-12-06: "Remove the guard ... if it is bothersome I will stop it"): the bench clicks, presses keys and
 # takes the focus whenever it's run. Screenshots and eye pictures stay out of the repository (beside the DLL, or a path outside the checkout).
 
 param(
-	[Parameter(Position = 0)][ValidateSet('install', 'start', 'pick', 'deploy', 'click', 'wheel', 'key', 'set', 'depth', 'lines', 'shot', 'burst', 'poses', 'stand', 'rcon', 'log', 'status', 'stop')]
+	[Parameter(Position = 0)][ValidateSet('install', 'start', 'pick', 'deploy', 'click', 'wheel', 'key', 'set', 'depth', 'lines', 'shot', 'burst', 'poses', 'stand', 'rcon', 'log', 'status', 'stop', 'sim')]
 	[string]$Action = 'status',
 	[Parameter(Position = 1, ValueFromRemainingArguments = $true)] [string[]]$Rest = @(),
-	[string]$Install = (Join-Path $env:LOCALAPPDATA 'bf3vr-together')
+	[string]$Install,
+	[switch]$Sim
 )
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
+if ($Action -eq 'sim') { $Sim = $true }
+if (-not $Install) { $Install = if ($Sim) { Join-Path $root 'build\simbench' } else { Join-Path $env:LOCALAPPDATA 'bf3vr-together' } }
 $vs = Join-Path $root 'server\vu-server.ps1'
 $log = Join-Path $Install 'bf3vr.log'
 
@@ -190,6 +201,13 @@ switch ($Action) {
 		New-Item -ItemType Directory -Force $Install | Out-Null
 		if (Get-Client) { throw 'Close the client first (tools\together-bench.ps1 stop): its DLL is in use.' }
 		foreach ($f in 'bf3vr.dll', 'injector.exe', 'gamesounds.exe') { Copy-Item (Join-Path $root "build\$f") $Install -Force }
+		if ($Sim) {
+			foreach ($f in 'simxr.dll', 'simxr.json') { Copy-Item (Join-Path $root "build\$f") $Install -Force }
+			# (the settings the owner plays with; the live files stay out: their stand-in hands would take the simulated ones' place)
+			$from = Join-Path $env:LOCALAPPDATA 'bf3vr-together'
+			foreach ($f in 'bf3vr.ini', 'gamesettings.txt') { if (Test-Path (Join-Path $from $f)) { Copy-Item (Join-Path $from $f) $Install -Force } }
+			foreach ($f in 'weapon.txt', 'simxr.txt') { [IO.File]::WriteAllText((Join-Path $Install $f), '') }
+		}
 		"installed into $Install"
 		if (-not (Test-Path (Join-Path $Install 'bf3vr.ini'))) { 'No bf3vr.ini there yet: run together\join.ps1 -IniOnly from that folder once.' }
 	}
@@ -202,11 +220,17 @@ switch ($Action) {
 			if ($up -notmatch 'seen=') { throw 'The server did not answer within 3 minutes.' }
 		}
 		foreach ($c in 'funbots.config.BotsAttackPlayers false', 'funbots.config.ShootBackIfHit false', 'vars.idleTimeout 0') { $words = $c -split ' '; $null = Invoke-Rcon @words }
-		& $vs join -Mod $Install -RestartClient | Out-Null
+		# (the injector of the other install would put its own build into the client first)
+		Get-Process injector -ErrorAction SilentlyContinue | Where-Object { $_.Path -and (Split-Path (Split-Path $_.Path -Parent) -Leaf) -in 'bf3vr-together', 'simbench' -and (Split-Path $_.Path) -ne (Resolve-Path $Install).Path } | Stop-Process -Force
+		if ($Sim) {
+			[IO.File]::WriteAllText((Join-Path $Install 'simxr.txt'), '')
+			$env:XR_RUNTIME_JSON = Join-Path $Install 'simxr.json'  # (this process's alone: the client inherits it)
+		}
+		try { & $vs join -Mod $Install -RestartClient | Out-Null } finally { if ($Sim) { Remove-Item Env:\XR_RUNTIME_JSON } }
 		$deadline = (Get-Date).AddSeconds(120)
 		while ((Get-Date) -lt $deadline -and -not (Get-Client)) { Start-Sleep 2 }
 		Start-Sleep 12
-		& $PSCommandPath pick -Install $Install
+		& $PSCommandPath pick -Install $Install -Sim:$Sim
 	}
 	'pick' {
 		# The soldier card and DEPLOY.
@@ -291,6 +315,27 @@ switch ($Action) {
 			# (no pose from a headset: the client makes one up, so there's something to mirror)
 			if ("$(Invoke-Rcon bfvr.sync report)" -match 'bridge ok=\d+ failed=[1-9]') { "$(Invoke-Rcon bfvr.sync fake reach)" }
 		}
+	}
+	'sim' {
+		# A script played in the simulated headset: written whole under another name, then moved into place (the runtime reads it as it changes), and
+		# waited for in its log.
+		if (-not $Rest) { throw "Usage: together-bench.ps1 sim <file.txt> | '<line>' ..." }
+		$lines = if ($Rest.Count -eq 1 -and (Test-Path -LiteralPath $Rest[0] -PathType Leaf)) { [IO.File]::ReadAllLines((Resolve-Path -LiteralPath $Rest[0]).Path) } else { $Rest }
+		$simLog = Join-Path $Install 'simxr.log'
+		if (-not (Get-Client) -or -not (Test-Path $simLog)) { throw 'No client in the simulated headset (together-bench.ps1 start -Sim).' }
+		function Read-Shared([string]$Path) {
+			$f = [IO.File]::Open($Path, 'Open', 'Read', 'ReadWrite'); $r = New-Object IO.StreamReader($f)
+			try { , @($r.ReadToEnd() -split "`r?`n" | Where-Object { $_ }) } finally { $r.Dispose() }
+		}
+		$before = (Read-Shared $simLog).Count
+		$part = Join-Path $Install 'simxr.part'
+		[IO.File]::WriteAllText($part, ($lines -join "`n") + "`n")
+		Move-Item -LiteralPath $part -Destination (Join-Path $Install 'simxr.txt') -Force
+		$deadline = (Get-Date).AddSeconds(120)
+		do { Start-Sleep -Milliseconds 100; $new = @((Read-Shared $simLog) | Select-Object -Skip $before) } while (-not ($new -match 'script done|NOT UNDERSTOOD') -and (Get-Date) -lt $deadline)
+		$new | Where-Object { $_ -notmatch '\] second: ' }
+		if ($new -match 'NOT UNDERSTOOD') { throw 'The script was not understood (the line above).' }
+		if (-not ($new -match 'script done')) { throw 'The script did not end within 120 s.' }
 	}
 	'rcon' { Invoke-Rcon @Rest }
 	'log' {

@@ -1,0 +1,7 @@
+{
+    "file_format_version": "1.0.0",
+    "runtime": {
+        "name": "BF3 VR simulated headset (bench)",
+        "library_path": ".\\simxr.dll"
+    }
+}

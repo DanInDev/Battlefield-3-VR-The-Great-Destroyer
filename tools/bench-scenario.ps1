@@ -1,0 +1,90 @@
+# The bench's checks written down once and run again after any change (issue #25): each file in tools\scenarios is one, played in the simulated headset
+# (tools\simxr) on a client started by "tools\together-bench.ps1 start -Sim".
+#
+#   tools\bench-scenario.ps1 all                  every scenario, in their names' order
+#   tools\bench-scenario.ps1 paddles holsters     these alone
+#   tools\bench-scenario.ps1 list                 their titles
+#
+# A scenario is text, one thing a line, '#' starting a comment:
+#   title <words>                what it shows
+#   bench <action> ...           together-bench.ps1's own: bench key 4, bench set "gadgethand 1"
+#   rcon <words>                 the server's; {me} is the player
+#   sim <line>                   a line of a movement script (tools\simxr\simtrack.h); sim lines one after another are one script, played to its end
+#   wait <s>
+#   log <s> <regex>              bf3vr.log says it within that long of the last thing done (sim, bench, rcon); a failure if it doesn't
+#   never <s> <regex>            bf3vr.log doesn't say it in that long
+#   simlog <s> <regex>           the same of the simulated headset's own log: the buzzes, the frames
+#
+# Pictures a script saves are beside the DLL (build\simbench\<name>_left.bmp): looked at by whoever runs it, checked by nothing here.
+# The exit code is the checks that failed.
+
+param([Parameter(Mandatory = $true, Position = 0, ValueFromRemainingArguments = $true)][string[]]$Names)
+
+$ErrorActionPreference = 'Stop'
+$root = Split-Path $PSScriptRoot
+$bench = Join-Path $PSScriptRoot 'together-bench.ps1'
+$install = Join-Path $root 'build\simbench'
+$folder = Join-Path $PSScriptRoot 'scenarios'
+$files = @(Get-ChildItem $folder -Filter '*.txt' | Sort-Object Name)
+if ($Names[0] -eq 'list') {
+	foreach ($f in $files) { '{0,-14} {1}' -f $f.BaseName, ((Select-String -LiteralPath $f.FullName -Pattern '^title\s+(.*)$' | Select-Object -First 1).Matches[0].Groups[1].Value) }
+	exit 0
+}
+if ($Names[0] -ne 'all') {
+	$files = @(foreach ($n in $Names) { $f = $files | Where-Object { $_.BaseName -eq $n }; if (-not $f) { throw "No scenario '$n' (tools\bench-scenario.ps1 list)." }; $f })
+}
+
+# A log's length now, and what it got since (the game and the runtime hold them open).
+function Get-LogEnd([string]$Name) { $p = Join-Path $install $Name; if (Test-Path $p) { (Get-Item $p).Length | Out-Null; $s = [IO.File]::Open($p, 'Open', 'Read', 'ReadWrite'); try { $s.Length } finally { $s.Dispose() } } else { 0 } }
+function Read-Since([string]$Name, [long]$From) {
+	$s = [IO.File]::Open((Join-Path $install $Name), 'Open', 'Read', 'ReadWrite')
+	try { [void]$s.Seek($From, 'Begin'); $r = New-Object IO.StreamReader($s); @($r.ReadToEnd() -split "`r?`n" | Where-Object { $_ }) } finally { $s.Dispose() }
+}
+
+$failed = 0; $checked = 0
+$me = $null
+foreach ($file in $files) {
+	$lines = @(Get-Content -LiteralPath $file.FullName | ForEach-Object { ($_ -replace '(^|\s)#.*$', '').Trim() } | Where-Object { $_ })
+	$script:mark = @{ 'bf3vr.log' = (Get-LogEnd 'bf3vr.log'); 'simxr.log' = (Get-LogEnd 'simxr.log') }
+	function Set-Mark { foreach ($n in 'bf3vr.log', 'simxr.log') { $script:mark[$n] = Get-LogEnd $n } }
+	for ($i = 0; $i -lt $lines.Count; $i++) {
+		$word, $rest = $lines[$i] -split '\s+', 2
+		switch ($word) {
+			'title' { "== $($file.BaseName): $rest" }
+			'wait' { Start-Sleep -Milliseconds ([int](1000 * [double]::Parse($rest, [Globalization.CultureInfo]::InvariantCulture))) }
+			'bench' {
+				Set-Mark
+				$a = @([regex]::Matches($rest, '"([^"]*)"|(\S+)') | ForEach-Object { if ($_.Groups[1].Success) { $_.Groups[1].Value } else { $_.Groups[2].Value } })
+				$action, $words = $a
+				$null = & $bench $action -Sim @words
+			}
+			'rcon' {
+				if ($rest -match '\{me\}' -and -not $me) {
+					# (the one player who is neither a bot nor the stand-in: the bench's own status line says it)
+					$me = [regex]::Match("$(& $bench status -Sim)", 'player: (\S+)').Groups[1].Value
+				}
+				Set-Mark
+				$words = ($rest -replace '\{me\}', $me) -split '\s+'
+				$null = & $bench rcon -Sim @words
+			}
+			'sim' {
+				$script = @($rest)
+				while ($i + 1 -lt $lines.Count -and $lines[$i + 1] -match '^sim\s+(.*)$') { $script += $Matches[1]; $i++ }
+				Set-Mark
+				$null = & $bench sim @script
+			}
+			{ $_ -in 'log', 'never', 'simlog' } {
+				$within, $pattern = $rest -split '\s+', 2
+				$name = if ($word -eq 'simlog') { 'simxr.log' } else { 'bf3vr.log' }
+				$deadline = (Get-Date).AddSeconds([double]::Parse($within, [Globalization.CultureInfo]::InvariantCulture))
+				do { $hit = Read-Since $name $script:mark[$name] | Where-Object { $_ -match $pattern } | Select-Object -First 1; if (-not $hit) { Start-Sleep -Milliseconds 200 } } while (-not $hit -and (Get-Date) -lt $deadline)
+				$ok = [bool]$hit -xor ($word -eq 'never')
+				$checked++; if (-not $ok) { $failed++ }
+				"  $(if ($ok) { 'ok  ' } else { 'FAIL' }) $word $pattern$(if ($hit) { "`n         $($hit.Substring(0, [math]::Min(190, $hit.Length)))" })"
+			}
+			default { throw "$($file.Name): not understood: $($lines[$i])" }
+		}
+	}
+}
+"$failed of $checked checks failed"
+exit $failed

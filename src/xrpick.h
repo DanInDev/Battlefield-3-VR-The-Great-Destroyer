@@ -33,6 +33,9 @@ inline bool IsSteamVr32(const std::wstring& manifest) { return FileName(manifest
 // Virtual Desktop's 32-bit runtime manifest (VDXR), by its file's name.
 inline bool IsVdxr32(const std::wstring& manifest) { return FileName(manifest) == L"virtualdesktop-openxr-32.json"; }
 
+// The bench's simulated headset (tools/simxr, issue #25; never shipped), by its file's name: asked for in XR_RUNTIME_JSON by the bench alone.
+inline bool IsSimulated(const std::wstring& manifest) { return FileName(manifest) == L"simxr.json"; }
+
 struct Choice {
     bool set = false;          // point XR_RUNTIME_JSON at `manifest`
     std::wstring manifest;     // SteamVR's 32-bit manifest, or VDXR's, when set
@@ -48,6 +51,10 @@ struct Choice {
 inline Choice Pick(const std::wstring& override, const std::wstring& active, const std::wstring& steamVr, bool prefer,
                    bool vdxr = false, const std::wstring& vd = std::wstring()) {
     Choice c;
+    if (IsSimulated(override)) {
+        c.why = "the bench's simulated headset (XR_RUNTIME_JSON names simxr.json)";
+        return c;
+    }
     if (vdxr) {
         if (!vd.empty()) {
             c.set = true;

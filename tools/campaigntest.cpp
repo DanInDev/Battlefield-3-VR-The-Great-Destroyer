@@ -552,6 +552,10 @@ void RowRuntime() {
         {"VDXR asked for but not there, no SteamVR", L"", meta, L"", true, false, true, L"", false, true},
         {"VDXR not asked for, VDXR's active, SteamVR installed: SteamVR's as before", L"", vd, steam, true, true},
         {"VDXR not asked for, VDXR's active, prefer_steamvr=0: left", L"", vd, steam, false, false},
+        // The bench's simulated headset: left alone, whatever else is on the PC.
+        {"the simulated headset named, SteamVR's active", L"C:\\x\\simxr.json", steam, steam, true, false},
+        {"the simulated headset named, VDXR asked for and there", L"C:\\x\\simxr.json", steam, steam, true, false, true, vd},
+        {"the simulated headset the PC's active one, not named: SteamVR's", L"", L"C:\\x\\simxr.json", steam, true, true},
     };
     int right = 0;
     std::string wrong;
