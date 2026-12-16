@@ -81,6 +81,7 @@ public:
 
     void Reset() { *this = Hands(config_); }
     bool Holding() const { return holding_; }
+    int Holder() const { return holder_; }  // the hand holding it while Holding: 0 the off hand, 1 the gun hand
 
     Result Update(const Frame& f) {
         Result r;

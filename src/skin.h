@@ -564,6 +564,8 @@ void TakeHangPasses(int place, uint32_t (&byEye)[3]);
 void SetItemInHand(uint32_t kind);
 // weapon.txt "knifehand": on (true) and the knife's frame turned (pitch yaw roll degrees) and placed (m) in the right controller's aim axes at its grip.
 bool KnifeHand(float* turnDegrees, float* at);
+// weapon.txt "grenadehand": the same for the M67 in the hand holding it (#54).
+bool GrenadeHand(float* turnDegrees, float* at);
 // weapon.txt "stretchcheck 1": the hands' stretch check (hands.cpp, stretch.h: a line a second at most naming the stage that made a stretched hand)
 // without the stand-in too; without the line it runs only while the stand-in holds the gun (weapon.txt standin 1 with the right controller not tracked:
 // input::StandingIn), so it costs real play nothing, a standin 1 left on with the controllers in hand included.

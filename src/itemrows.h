@@ -132,4 +132,28 @@ inline void KnifeInHand(const float* turnDegrees, const float* at, float* out) {
     }
 }
 
+// The M67 held in a hand: its frame in that controller's aim axes at the glove's palm, upright as the controller is (its y up the aim's y), turned by
+// turnDegrees (as KnifeInHand's, no base turn: the grenade stands as it does on the chest) and its frame bone placed at at (m; the default (0 0 0), the bench's
+// test fist round it, 2026-12-16).
+inline void GrenadeInHand(const float* turnDegrees, const float* at, float* out) {
+    constexpr float kRad = 3.14159265f / 180.0f;
+    const float cp = std::cos(turnDegrees[0] * kRad), sp = std::sin(turnDegrees[0] * kRad);
+    const float cy = std::cos(turnDegrees[1] * kRad), sy = std::sin(turnDegrees[1] * kRad);
+    const float cr = std::cos(turnDegrees[2] * kRad), sr = std::sin(turnDegrees[2] * kRad);
+    const float rx[9] = {1, 0, 0, 0, cp, -sp, 0, sp, cp};
+    const float ry[9] = {cy, 0, sy, 0, 1, 0, -sy, 0, cy};
+    const float rz[9] = {cr, -sr, 0, sr, cr, 0, 0, 0, 1};
+    float a[9], c[9];
+    for (int i = 0; i < 3; ++i)
+        for (int j = 0; j < 3; ++j)
+            a[i * 3 + j] = rx[i * 3] * ry[j] + rx[i * 3 + 1] * ry[3 + j] + rx[i * 3 + 2] * ry[6 + j];
+    for (int i = 0; i < 3; ++i)
+        for (int j = 0; j < 3; ++j)
+            c[i * 3 + j] = a[i * 3] * rz[j] + a[i * 3 + 1] * rz[3 + j] + a[i * 3 + 2] * rz[6 + j];
+    for (int i = 0; i < 3; ++i) {
+        out[i * 4] = c[i * 3], out[i * 4 + 1] = c[i * 3 + 1], out[i * 4 + 2] = c[i * 3 + 2];
+        out[i * 4 + 3] = at[i];
+    }
+}
+
 }  // namespace itemrows
