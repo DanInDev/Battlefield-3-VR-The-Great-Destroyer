@@ -927,6 +927,9 @@ local function stepMirrorKit(deltaTime)
 				gun.slot = WeaponSlot['WeaponSlot_' .. slot]
 				gun.weapon = unlock
 				local fitted, fittedNames = fittedOf(from, slot)
+				if mirrorKit.bare then
+					fitted, fittedNames = {}, {}
+				end
 				for _, a in ipairs(fitted) do
 					gun.unlockAssets:add(a)
 				end
@@ -948,7 +951,11 @@ local function stepMirrorKit(deltaTime)
 	end)
 	mirrorKit.copies = mirrorKit.copies + 1
 	if not ok then
-		mirrorKit.last = 'failed: ' .. tostring(err)
+		mirrorKit.last = 'failed: ' .. tostring(err) .. (mirrorKit.bare and '' or '; again without the attachments')
+		if not mirrorKit.bare then
+			-- (an unlock VU refuses on its gun: the weapons copied bare rather than the stand-in left on the last one; the verifier, 2026-12-16)
+			mirrorKit.bare, mirrorKit.key = true, nil
+		end
 	end
 end
 
@@ -1289,7 +1296,7 @@ RCON:RegisterCommand('bfvr.sync', RemoteCommandFlag.RequiresLogin, function(comm
 				mirrorKit.fromLoadout or 0, mirrorKit.skipped, table.concat(missing, ' '), mirrorKit.last) }
 		end
 		mirror = (args[2] ~= nil and args[2] ~= 'off') and args[2] or nil
-		mirrorKit.key, mirrorKit.missing, mirrorKit.fromLoadout, mirrorKit.skipped, mirrorKit.copies = nil, {}, 0, 0, 0
+		mirrorKit.key, mirrorKit.missing, mirrorKit.fromLoadout, mirrorKit.skipped, mirrorKit.copies, mirrorKit.bare = nil, {}, 0, 0, 0, false
 		return { 'OK', 'mirror ' .. (mirror or 'off') }
 	elseif what == 'relay' then
 		-- relay all | distance | (status): every pose to every player, or thinned by distance (src/relayrules.h); bots get none either way.
