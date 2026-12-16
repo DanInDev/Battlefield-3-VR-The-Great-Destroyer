@@ -1122,6 +1122,7 @@ float g_rightFree[12] = {};
 // holding it (the off hand unless the gun hand took it). g_itemHand: that hand (-1 none; 1: the right glove closed round it), as SlingStep last chose.
 int g_itemHand = -1;
 std::atomic<int> g_itemHandNow{-1};  // g_itemHand for other threads (ItemHand: the pose line's flag 128, the others' view)
+std::atomic<int> g_itemWhatNow{0};   // which item that is (ItemWhat: 1 the knife, 2 the M67, 0 none; the pose line's flags 256, 512)
 bool g_itemAtHand[6] = {};  // this frame's, by body place (the knife's, the M67's): SlingStep picks one
 int g_itemAtSide[6] = {};
 uint32_t g_itemAtKind[6] = {};
@@ -8178,6 +8179,7 @@ void SlingStep(const XrPosef& head, const float* fromHead, const skin::HeldNowOu
             Log("Item: none in a VR hand (%s)", why);
         g_itemHand = -1;
         g_itemHandNow.store(-1, std::memory_order_relaxed);
+        g_itemWhatNow.store(0, std::memory_order_relaxed);
         std::memset(g_itemAtHand, 0, sizeof(g_itemAtHand));
         skin::SetItemInHand(0);
     };
@@ -8200,13 +8202,14 @@ void SlingStep(const XrPosef& head, const float* fromHead, const skin::HeldNowOu
         HangStep(i, head, fromHead, held, slots);
     // The item in a hand this frame (the knife's place first, then the M67's: the game has one weapon out): its hand for the gloves, its kind left out of
     // the game's draws.
-    int hand = -1;
+    int hand = -1, what = 0;
     uint32_t inHand = 0;
     for (const int i : {skin::kHangKnife, skin::kHangGrenade})
         if (g_itemAtHand[i] && hand < 0)
-            hand = g_itemAtSide[i], inHand = g_itemAtKind[i];
+            hand = g_itemAtSide[i], inHand = g_itemAtKind[i], what = i == skin::kHangKnife ? 1 : 2;
     g_itemHand = hand;
     g_itemHandNow.store(hand, std::memory_order_relaxed);
+    g_itemWhatNow.store(what, std::memory_order_relaxed);
     skin::SetItemInHand(inHand);
 }
 
@@ -8232,6 +8235,7 @@ void Update(const XrPosef& head) {
     if ((!g_on || mountseat::Quiet(mountgun::kFreeHands)) && g_itemHand >= 0) {
         g_itemHand = -1;  // (no step for it now: the game's own knife or grenade and arms, never one left out and hosted nowhere)
         g_itemHandNow.store(-1, std::memory_order_relaxed);
+        g_itemWhatNow.store(0, std::memory_order_relaxed);
         std::memset(g_itemAtHand, 0, sizeof(g_itemAtHand));
         skin::SetItemInHand(0);
         Log("Item: none in a VR hand (the mod's hands off, or in a seat)");
@@ -11262,6 +11266,10 @@ bool HoldsGun() {
 
 int ItemHand() {
     return g_on && FreshFreeHands() ? g_itemHandNow.load(std::memory_order_relaxed) : -1;
+}
+
+int ItemWhat() {
+    return ItemHand() >= 0 ? g_itemWhatNow.load(std::memory_order_relaxed) : 0;
 }
 
 int GripHand() {

@@ -758,6 +758,16 @@ void PublishPose(const XrPosef& head) {
     const int itemHand = hands::ItemHand();
     wire.gunAway = !hands::HoldsGun() && itemHand < 0;
     wire.itemLeft = itemHand == 0;
+    const int itemWhat = hands::ItemWhat();
+    wire.itemKnife = itemWhat == 1;
+    wire.itemGrenade = itemWhat == 2;
+    // (The item in the left: its turn is the left controller's aim in the right one's frame, as hands.cpp draws it at the left's aim (AimFromGrip, the
+    // grip itself when that isn't learned yet), not the grip's turn from its seat on a gun it isn't holding.)
+    if (wire.itemLeft && itemWhat && aim && tracked[0]) {
+        XrPosef leftAim;
+        const posewire::Qn lq = input::AimFromGrip(0, hand[0], leftAim) ? posewire::Qn{leftAim.orientation.x, leftAim.orientation.y, leftAim.orientation.z, leftAim.orientation.w} : l.q;
+        wire.leftTurn = posewire::Normal(posewire::Mul(posewire::Conj(a.q), lq));
+    }
     static unsigned seq = 0;
     char line[256];
     if (const int n = posewire::Format(line, sizeof(line), ++seq, GetTickCount64(), wire))

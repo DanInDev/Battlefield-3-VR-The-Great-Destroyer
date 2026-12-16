@@ -81,6 +81,23 @@ function Q.fromTo(a, b)
 	return Q.normalize({ x = ay * bz - az * by, y = az * bx - ax * bz, z = ax * by - ay * bx, w = 1 + d })
 end
 
+-- The turn taking the axes x, y, z (unit and square to each other, right-handed) to the given vectors: the rotation whose columns they are.
+function Q.fromBasis(x, y, z)
+	local tr = x.x + y.y + z.z
+	if tr > 0 then
+		local s = 2 * math.sqrt(1 + tr)
+		return Q.normalize({ x = (y.z - z.y) / s, y = (z.x - x.z) / s, z = (x.y - y.x) / s, w = s / 4 })
+	elseif x.x > y.y and x.x > z.z then
+		local s = 2 * math.sqrt(math.max(1e-12, 1 + x.x - y.y - z.z))
+		return Q.normalize({ x = s / 4, y = (y.x + x.y) / s, z = (z.x + x.z) / s, w = (y.z - z.y) / s })
+	elseif y.y > z.z then
+		local s = 2 * math.sqrt(math.max(1e-12, 1 + y.y - x.x - z.z))
+		return Q.normalize({ x = (y.x + x.y) / s, y = s / 4, z = (z.y + y.z) / s, w = (z.x - x.z) / s })
+	end
+	local s = 2 * math.sqrt(math.max(1e-12, 1 + z.z - x.x - y.y))
+	return Q.normalize({ x = (z.x + x.z) / s, y = (z.y + y.z) / s, z = s / 4, w = (x.y - y.x) / s })
+end
+
 function Q.v(x, y, z)
 	return { x = x, y = y, z = z }
 end

@@ -743,7 +743,8 @@ local function leanBody(soldier, ragdoll, m, offset, f, calmState, ck)
 end
 
 -- The gun bone moved with the right hand (when it doesn't hang below it): its world turn kept, its place moved as far as the hand.
-local function carryGun(soldier, ragdoll, m, moved, turn)
+-- place: where the weapon bone goes instead (an item held at the palm, heldPlace), its turn still turn's.
+local function carryGun(soldier, ragdoll, m, moved, turn, place)
 	local gun, hand = S.ids.weapon, S.ids.righthand
 	if m[gun] == nil or below(gun, hand) then
 		return false
@@ -761,6 +762,7 @@ local function carryGun(soldier, ragdoll, m, moved, turn)
 		t = Q.add(handAt, Q.rotate(turn, Q.sub(m[gun].t, m[hand].t)))
 		r = Q.mul(turn, r)
 	end
+	t = place or t
 	write(soldier, ragdoll, gun, Q.mul(Q.conj(pR), r), Q.rotate(Q.conj(pR), Q.sub(t, pT)), m[gun].loc.s)
 	return true
 end
@@ -980,6 +982,57 @@ local function aimFix(m, f, pitch)
 	return Q.fromTo(fwd, dir)
 end
 
+-- The VR player's controller as the pose line gives it (the body frame's forward is the right controller's ray flattened, the aim its pitch, the
+-- cant its roll: posewire.h Make and Cant) as the turn taking its aim axes (OpenXR's: x right, y up, z back) to the world. cant: radians, the
+-- right axis turned toward the up (posewire::Cant's alpha).
+local function aimWorld(f, pitch, cant)
+	local fwd = Q.add(Q.scale(f.forward, math.cos(pitch)), Q.scale(f.up, math.sin(pitch)))
+	local back = Q.scale(fwd, -1)
+	local r0 = Q.scale(f.left, -1) -- (level, square to the ray: the ray turns about it)
+	local u0 = Q.cross(back, r0)
+	local c, s = math.cos(cant or 0), math.sin(cant or 0)
+	return Q.fromBasis(Q.add(Q.scale(r0, c), Q.scale(u0, s)), Q.sub(Q.scale(u0, c), Q.scale(r0, s)), back)
+end
+-- The held thing's own frame in the controller's aim axes, as the VR player's own view draws it there: the gun's Wep_Root (x left, y up, z to the
+-- muzzle) along the ray, its top up (half a turn about y); the knife's frame (its blade towards -y) with the blade along the ray, its x the
+-- controller's x and its z the controller's down (itemrows.h KnifeInHand: a quarter turn about x); the M67 upright in the controller's frame
+-- (GrenadeInHand: as it is). The remote's weapon bone has the 1P draw's frame bone's axes (shotgun-shells.md: x left, y up, z to the muzzle).
+S.heldBase = { gun = Q.new(0, 1, 0, 0), knife = Q.axisAngle(1, 0, 0, math.pi / 2), grenade = Q.identity() }
+-- The cant the pose line sends (the right wrist's turn, flag 4: a turn about the aim's z), as its angle.
+local function cantOf(pose)
+	local t = pose.turns
+	if t == nil or t[7] == nil or t[8] == nil then
+		return 0
+	end
+	return 2 * math.atan(t[7], t[8])
+end
+-- The turn that takes the drawn weapon from its animated frame to the controller's frame with what's held in it (base): its whole turn, the
+-- ray's yaw and pitch and the wrist's roll, not the animation's roll and yaw kept as the shortest turn of its forward (aimFix) kept them. The
+-- hand turned by it too keeps its animated grip on it. aim: aimWorld's (the left controller's for an item in the left).
+local function heldFix(m, aim, base)
+	local g = m[S.ids.weapon]
+	if g == nil or aim == nil then
+		return nil
+	end
+	return Q.normalize(Q.mul(Q.mul(aim, base), Q.conj(g.r)))
+end
+-- Where the item's frame bone goes: as the VR player's own view puts it, at the glove's palm and moved in the controller's aim axes (itemrows.h: the
+-- knife's 4 cm ahead, its grip in the fist and the blade from there; the M67 at the palm). The animation's own place for it, carried with the hand
+-- as a gun's is, floated 15-20 cm off the fist (the knife) and 10 cm ahead of it (the M67), bench 2026-12-16 side on. The palm: S.palmK of the way
+-- from the wrist to the middle finger's first knuckle, as the hand now is (handAt, the hand's world turn's change turn).
+S.heldAt = { knife = Q.v(0, 0, -0.04), grenade = Q.v(0, 0, 0) }
+S.palmK = 0.7
+local function heldPlace(m, hand, knuckle, handAt, turn, aim, what)
+	if m[knuckle] == nil or m[hand] == nil or handAt == nil or aim == nil or S.heldAt[what] == nil then
+		return nil
+	end
+	local rel = Q.sub(m[knuckle].t, m[hand].t)
+	if turn ~= nil then
+		rel = Q.rotate(turn, rel)
+	end
+	return Q.add(Q.add(handAt, Q.scale(rel, S.palmK)), Q.rotate(aim, S.heldAt[what]))
+end
+
 -- The gun on the sling (flag 64: the VR player's gun is in neither hand: let go of onto the sling, lying, or flying to a hand). The owner,
 -- headset 2026-12-14: the others' gun stayed at the right hand with the hand empty. It hangs where BF4-VR's and our own sling hang it
 -- (bodyzones' kSling, BF4-VR sling_point: 0.10 m right, 0.50 down, 0.12 ahead of the eyes), barrel S.slingPitch degrees down, its top
@@ -1014,7 +1067,7 @@ end
 -- The weapon in the left hand (flag 128: the VR player's M67 drawn in the off hand, #54): the drawn weapon, which the game holds in the right,
 -- carried with the left instead: where the animation's right hand holds it (grip, gripOnGun) put at the left hand, its animated turn kept and
 -- turned with the left wrist's turn when that follows. moved: how far arm() moved the left hand.
-local function leftCarry(soldier, ragdoll, m, moved, grip, turn)
+local function leftCarry(soldier, ragdoll, m, moved, grip, turn, place)
 	local gun, hand = S.ids.weapon, S.ids.lefthand
 	if m[gun] == nil or m[hand] == nil or grip == nil or below(gun, S.ids.righthand) then
 		return false
@@ -1024,7 +1077,7 @@ local function leftCarry(soldier, ragdoll, m, moved, grip, turn)
 		return false
 	end
 	local r = turn ~= nil and Q.normalize(Q.mul(turn, m[gun].r)) or m[gun].r
-	local t = Q.sub(Q.add(m[hand].t, moved or Q.v(0, 0, 0)), Q.rotate(r, grip))
+	local t = place or Q.sub(Q.add(m[hand].t, moved or Q.v(0, 0, 0)), Q.rotate(r, grip))
 	local pR, pT = m[parent].r, m[parent].t
 	write(soldier, ragdoll, gun, Q.mul(Q.conj(pR), r), Q.rotate(Q.conj(pR), Q.sub(t, pT)), m[gun].loc.s)
 	m[gun].r, m[gun].t = r, t
@@ -1078,10 +1131,12 @@ function S.apply(soldier, pose, parts)
 	if parts.right then
 		table.insert(need, ids.righthand)
 		table.insert(need, ids.weapon)
+		table.insert(need, S.fingers.right.middle[1]) -- (the palm of an item in the hand: heldPlace)
 	end
 	if parts.left then
 		table.insert(need, ids.lefthand)
 		table.insert(need, ids.weapon) -- (the left wrist's turn goes through the gun's frame: issue #18)
+		table.insert(need, S.fingers.left.middle[1])
 	end
 	local m = S.model(soldier, ragdoll, need)
 	if m == nil then
@@ -1119,7 +1174,26 @@ function S.apply(soldier, pose, parts)
 	-- (No aim sent: level ahead. With the VR mod keeping the written bones through the animation (remotepose.cpp, tag 1.0001) the Lua reads its
 	-- own kept values back, so a written bone's "animated" turn is the one it had when posing began: the spawn's lowered rifle hung straight down,
 	-- bench 2026-12-14. A pose with its aim is set outright and never was.)
-	local fix = not away and not inLeft and parts.aim ~= false and aimFix(m, f, pose.aim or 0) or nil
+	-- The held thing turned as the controller holds it (parts.held, on unless 'set held off'): the gun along the ray with the wrist's roll; the knife
+	-- (flag 256) with its blade along the ray and the M67 (flag 512) upright in the hand, as the VR player's own view draws them at the controller.
+	-- Off: the gun's forward turned to the aim alone (aimFix), the animation's roll kept, the right wrist's cant on top.
+	local held = parts.held ~= false and parts.aim ~= false and not away
+	local what = math.floor((pose.flags or 0) / 256) % 2 == 1 and 'knife' or (math.floor((pose.flags or 0) / 512) % 2 == 1 and 'grenade' or 'gun')
+	local aimR = held and aimWorld(f, pose.aim or 0, cantOf(pose)) or nil
+	local fix
+	if held and not inLeft then
+		fix = heldFix(m, aimR, S.heldBase[what])
+	else
+		fix = not away and not inLeft and parts.aim ~= false and aimFix(m, f, pose.aim or 0) or nil
+	end
+	local leftFix = nil -- (the item in the left, flag 128 with 256 or 512: the left controller's frame, its turn from the right one's sent as the left's)
+	if held and inLeft and what ~= 'gun' and pose.turns ~= nil and pose.turns[4] ~= nil then
+		local rel = Q.normalize(Q.new(pose.turns[1], pose.turns[2], pose.turns[3], pose.turns[4]))
+		leftFix = heldFix(m, Q.mul(aimR, rel), S.heldBase[what])
+		S.heldLast = leftFix and { soldier = soldier, what = what, target = Q.mul(Q.mul(aimR, rel), S.heldBase[what]), at = clock() } or S.heldLast
+	elseif fix ~= nil and held then
+		S.heldLast = { soldier = soldier, what = what, target = Q.mul(aimR, S.heldBase[what]), at = clock() }
+	end
 	if S.checking then
 		checkHand(ragdoll, 'right', ids.righthand)
 		checkHand(ragdoll, 'left', ids.lefthand)
@@ -1139,7 +1213,9 @@ function S.apply(soldier, pose, parts)
 		local target = Q.add(eye, toWorld(f, pose.right))
 		local turn = parts.wrists ~= false and pose.turns ~= nil and turnInWorld(m, pose.turns[5], pose.turns[6], pose.turns[7], pose.turns[8]) or nil
 		local canted = turn ~= nil
-		if fix ~= nil then
+		if fix ~= nil and held then
+			turn = fix -- (the cant in it already)
+		elseif fix ~= nil then
 			turn = turn and Q.normalize(Q.mul(fix, turn)) or fix
 		end
 		-- (on the bench the aim's turn on the hand alone, the gun bone alone and both looked the same, 30 degrees up as the chain read:
@@ -1159,8 +1235,9 @@ function S.apply(soldier, pose, parts)
 			S.check.right = S.check.right or {}
 			S.check.right.target = target
 		elseif ok then
-			gunCarried = carryGun(soldier, ragdoll, m, moved, turn)
-			table.insert(done, gunCarried and ('right+gun' .. (fix and '+aim' or '') .. (canted and '+cant' or '')) or 'right')
+			local place = held and what ~= 'gun' and fix ~= nil and heldPlace(m, ids.righthand, S.fingers.right.middle[1], rightAt, turn, aimR, what) or nil
+			gunCarried = carryGun(soldier, ragdoll, m, moved, turn, place)
+			table.insert(done, gunCarried and ('right+' .. what .. (fix and (held and '+held' or '+aim') or '') .. (canted and '+cant' or '')) or 'right')
 			S.check.right = S.check.right or {}
 			S.check.right.target = target
 		end
@@ -1169,7 +1246,9 @@ function S.apply(soldier, pose, parts)
 		local target = Q.add(eye, toWorld(f, pose.left))
 		local turn = parts.wrists ~= false and pose.turns ~= nil and turnInWorld(m, pose.turns[1], pose.turns[2], pose.turns[3], pose.turns[4]) or nil
 		local leftOn = math.floor((pose.flags or 0) / 16) % 2 == 1
-		if fix ~= nil and leftOn then
+		if leftFix ~= nil then
+			turn = leftFix
+		elseif fix ~= nil and leftOn then
 			turn = turn and Q.normalize(Q.mul(fix, turn)) or fix -- (the left hand on the gun turns with it)
 		end
 		-- The left hand on the gun seated where the game's own animation grips this gun (its handguard, or the foregrip when one is fitted),
@@ -1188,8 +1267,13 @@ function S.apply(soldier, pose, parts)
 		end
 		local ok, moved = arm(soldier, ragdoll, m, ids.leftarm, ids.leftforearm, ids.lefthand, target, turn)
 		if ok then
-			local carried = inLeft and leftCarry(soldier, ragdoll, m, moved, grip, turn)
-			table.insert(done, (turn and 'left+turn' or 'left') .. (carried and '+item' or '') ..
+			local place = nil
+			if leftFix ~= nil and moved ~= nil then
+				local rel = Q.normalize(Q.new(pose.turns[1], pose.turns[2], pose.turns[3], pose.turns[4]))
+				place = heldPlace(m, ids.lefthand, S.fingers.left.middle[1], Q.add(m[ids.lefthand].t, Q.v(moved.x, moved.y, moved.z)), turn, Q.mul(aimR, rel), what)
+			end
+			local carried = inLeft and leftCarry(soldier, ragdoll, m, moved, grip, turn, place)
+			table.insert(done, (turn and 'left+turn' or 'left') .. (carried and ('+' .. (leftFix and what .. '+held' or 'item')) or '') ..
 				(seated and string.format('+seat%.0fcm', seated * 100) or (gapSeen and string.format('+free%.0fcm', gapSeen * 100) or '')))
 			S.check.left = S.check.left or {}
 			S.check.left.target = target
@@ -1228,6 +1312,31 @@ function S.apply(soldier, pose, parts)
 end
 
 -- Diagnostics: model-space positions of the main bones, and the chain's names.
+-- The held line of the report: the drawn weapon bone as the engine has it now against the frame written for it last (held, flag 256/512), and
+-- where its pointing axis points (the gun's muzzle z, the knife's blade -y, the M67's top y): degrees up and left of the body's forward.
+S.heldAxis = { gun = Q.v(0, 0, 1), knife = Q.v(0, -1, 0), grenade = Q.v(0, 1, 0) }
+function S.heldSummary()
+	local h = S.heldLast
+	if h == nil or clock() - h.at > 2 then
+		return 'nothing held posed in the last 2 s'
+	end
+	local ok, ragdoll = pcall(function() return h.soldier.ragdollComponent end)
+	if not ok or ragdoll == nil then
+		return 'no ragdoll'
+	end
+	local _, r = rawWorld(ragdoll, S.ids.weapon)
+	if r == nil then
+		return 'no weapon bone'
+	end
+	local off = math.deg(2 * math.acos(math.min(1, math.abs(Q.dot(r, h.target) + r.w * h.target.w))))
+	local f = frameOf(h.soldier)
+	local function where(q)
+		local d = Q.rotate(q, S.heldAxis[h.what])
+		return string.format('%.0f up %.0f left', math.deg(math.asin(math.max(-1, math.min(1, Q.dot(d, f.up))))), math.deg(math.atan(Q.dot(d, f.left), Q.dot(d, f.forward))))
+	end
+	return string.format('%s: drawn %.1f degrees off the frame written; points %s (written %s)', h.what, off, where(r), where(h.target))
+end
+
 function S.describe(soldier)
 	local ragdoll = soldier.ragdollComponent
 	if ragdoll == nil then
