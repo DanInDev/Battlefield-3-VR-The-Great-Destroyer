@@ -385,6 +385,8 @@ struct HandTargets {
     // hosting sets them.
     bool hangDrawn[6] = {};
     float hangPose[6][12] = {};
+    int hangPartBone[6] = {-1, -1, -1, -1, -1, -1};  // a bone of it with a place of its own (the defibrillator's left paddle in the left hand), and where
+    float hangPart[6][12] = {};
 };
 void SetHands(const HandTargets* targets);  // nullptr = off: the game's own arms
 
@@ -557,7 +559,8 @@ inline constexpr int kHangSling = 0, kHangHip = 1, kHangKnife = 2, kHangGrenade 
 static_assert(kHangs == sizeof(HandTargets::hangDrawn) / sizeof(bool), "HandTargets holds every place's pose");
 // gameDrawHidden: the gun is the game's weapon still but let go of and put away there, its own draws left out (#67): drawn at its place all the same
 // (otherwise never while the game draws it: never two).
-void SetHang(int place, uint32_t keepKind, uint32_t hostKind, const float* pose, bool gameDrawHidden = false);
+// partBone, part: one bone of it with a pose of its own in the same space (#97: the paddle in the other hand); -1 none.
+void SetHang(int place, uint32_t keepKind, uint32_t hostKind, const float* pose, bool gameDrawHidden = false, int partBone = -1, const float* part = nullptr);
 void TakeHangPasses(int place, uint32_t (&byEye)[3]);
 // The item drawn at the right hand by the mod (the knife in hand, BF4-VR's knife_in_hand; 0 none): the game's own draw of it left out once its draws
 // are kept (KeepItemDraw), the kept one hosted at place kHangKnife's pose. Any thread.
@@ -566,6 +569,8 @@ void SetItemInHand(uint32_t kind);
 bool KnifeHand(float* turnDegrees, float* at);
 // weapon.txt "grenadehand": the same for the M67 in the hand holding it (#54).
 bool GrenadeHand(float* turnDegrees, float* at);
+// weapon.txt "gadgethand": a gadget both hands hold (the defibrillator, #97) drawn in them, on by default.
+bool GadgetHand();
 // weapon.txt "stretchcheck 1": the hands' stretch check (hands.cpp, stretch.h: a line a second at most naming the stage that made a stretched hand)
 // without the stand-in too; without the line it runs only while the stand-in holds the gun (weapon.txt standin 1 with the right controller not tracked:
 // input::StandingIn), so it costs real play nothing, a standin 1 left on with the controllers in hand included.

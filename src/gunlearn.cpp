@@ -1382,15 +1382,39 @@ bool FitCapture(const Capture& c, Fitted& out) {
     std::memcpy(out.keptMax, body.hullMax, sizeof(out.keptMax));
     // (Too short only till the next launch: it depends on the slot in the hands, a pistol's 0.19 m is a sidearm's length, a knife's isn't a gun's.)
     const bool sidearm = g_sidearm.load(std::memory_order_relaxed);
+    // An item that's no gun (#97's gadgets, #55's chest items): what each of its bones carries, in its frame bone's axes, so a row can say which part a
+    // bone is (the defibrillator's two paddles: which goes with which hand).
+    const auto sayBones = [&] {
+        for (uint32_t b = 0; b < bones; ++b) {
+            int count = 0;
+            float lo[3] = {1e9f, 1e9f, 1e9f}, hi[3] = {-1e9f, -1e9f, -1e9f};
+            for (int v = 0; v < n; ++v) {
+                if (mainBone[size_t(v)] != static_cast<int>(b))
+                    continue;
+                ++count;
+                for (int k = 0; k < 3; ++k)
+                    lo[k] = std::min(lo[k], points[size_t(v) * 3 + k]), hi[k] = std::max(hi[k], points[size_t(v) * 3 + k]);
+            }
+            if (!count)
+                continue;
+            const float* m = &onFrame[size_t(b) * 12];
+            Log("Held gun: draw %u from %u bone %u: %d of %d vertices, x %.3f to %.3f, y %.3f to %.3f, z %.3f to %.3f; the bone at (%.3f %.3f %.3f), its "
+                "axes x (%.2f %.2f %.2f) y (%.2f %.2f %.2f) z (%.2f %.2f %.2f)", c.count, c.start, b, count, n, lo[0], hi[0], lo[1], hi[1], lo[2], hi[2],
+                m[3], m[7], m[11], m[0], m[4], m[8], m[1], m[5], m[9], m[2], m[6], m[10]);
+        }
+    };
     if (body.hullMax[2] - body.hullMin[2] < (sidearm ? kSidearmLeast : kGunLeast)) {
+        sayBones();
         Log("Held gun: draw %u from %u kept %.3f m long along z (%.3f across, %.3f up; z %.3f to %.3f, y %.3f to %.3f), frame bone %d (%d of %d "
             "vertices), the sidearm's slot %s in the hands", c.count, c.start, body.hullMax[2] - body.hullMin[2], body.hullMax[0] - body.hullMin[0],
             body.hullMax[1] - body.hullMin[1], body.hullMin[2], body.hullMax[2], body.hullMin[1], body.hullMax[1], frame, out.frameVertices, n,
             sidearm ? "is" : "isn't");  // (the frame bone: #55's chest items, src/itemrows.h)
         return refuse("too short for a gun", kThisLaunch);
     }
-    if (!GunSized(body.hullMin, body.hullMax, sidearm))
+    if (!GunSized(body.hullMin, body.hullMax, sidearm)) {
+        sayBones();
         return refuse("not shaped like a gun (not longest along its z)", kForGood);
+    }
     // Under a narrow bottom bodyfit puts on the keel only what's no wider than the core there: a bottom wider than a slim core (a magazine wider
     // than its receiver) keeps its own corners, and the gun could stand on them. Every known gun's body touches upright on its keel alone (bodytest
     // b6); a learned one that wouldn't is refused (as its magazine was posed that once), never left standing on the ground.

@@ -508,6 +508,8 @@ bool g_knifeHandOn = true;
 float g_knifeHandTurn[3] = {}, g_knifeHandAt[3] = {0.0f, 0.0f, -0.04f};
 bool g_grenadeHandOn = true;  // weapon.txt "grenadehand on [p y r] [x y z]": the M67 drawn in the hand holding it (#54), as the knife
 float g_grenadeHandTurn[3] = {}, g_grenadeHandAt[3] = {};
+std::atomic<bool> g_gadgetHandOn{true};  // weapon.txt "gadgethand": a gadget both hands hold drawn in them (#97, the defibrillator's paddles)
+std::atomic<uint32_t> g_itemGripCount{0};  // weapon.txt "itemgrip <indices>": how the game's hands hold that item, measured (NoteItemGrip, #97)
 std::atomic<bool> g_stretchCheck{false};  // weapon.txt "stretchcheck 1": the hands' stretch check (hands.cpp, stretch.h) with the stand-in off too
 std::atomic<bool> g_lyingHostExact{false};
 std::atomic<int> g_heldTest{0};  // weapon.txt "heldtest": skin::HeldTest
@@ -1059,6 +1061,10 @@ bool ToArms(skin::HandTargets& t, ID3D11DeviceContext* ctx, int* eyeOut = nullpt
         if (t.hangDrawn[i]) {
             Compose(v, t.hangPose[i], pose);
             std::memcpy(t.hangPose[i], pose, sizeof(pose));
+            if (t.hangPartBone[i] >= 0) {
+                Compose(v, t.hangPart[i], pose);
+                std::memcpy(t.hangPart[i], pose, sizeof(pose));
+            }
         }
     // The right glove's own placings (skin::RightGlove): the gun it's drawn on as the game holds it, or its own place.
     if (t.rightGlove == skin::kRightOnGrip) {
@@ -1384,6 +1390,10 @@ void ReadWeaponSelection() {
     //   "standin 1"          a stand-in right hand holds the rifle while the controller sleeps
     //                        (input.cpp; stays as set until "standin 0")
     //   "pull 30"            the charging handle held 30 mm back (reload.cpp), to see the cover
+    //   "itemgrip 5664"      how the game's own hands hold the item with that draw (5664 the defibrillator's), a line a second: each hand's palm bone,
+    //                        the item's bone nearest it and that bone's place on the palm (itemrows.h's HandPart rows are written from it; 0 off)
+    //   "gadgethand 0"       the defibrillator where the game animates it, as before (on by default, together holsters only: a paddle in each VR hand, held
+    //                        as the game's own hands hold it; itemrows::kPaddles)
     //   "grenadehand 0"      the M67 where the game animates it, as before (on by default, together holsters only: drawn in the hand holding it, the off
     //                        hand unless the gun hand took it; "grenadehand 1 p y r x y z" as knifehand's; itemrows::GrenadeInHand)
     //   "knifehand 0"        the knife where the game animates it, as before (on by default, together holsters only: the knife drawn at the right
@@ -1543,6 +1553,8 @@ void ReadWeaponSelection() {
     int lyingHost = 1, lyingHostExact = 0;  // "lyinghost", "lyinghostexact": on, and relaxed, unless a line says otherwise (the line taken away, as so again)
     int knifeHand = 1;                      // "knifehand": the knife at the right controller (BF4-VR), on unless a line says otherwise
     float knifeTurn[3] = {}, knifeAt[3] = {0.0f, 0.0f, -0.04f};
+    int gadgetHand = 1;     // "gadgethand": a gadget both hands hold in the VR hands, on unless a line says otherwise
+    unsigned itemGrip = 0;  // "itemgrip": off unless a line says otherwise
     int grenadeHand = 1;  // "grenadehand": the M67 in the VR hand holding it, on unless a line says otherwise
     float grenadeTurn[3] = {}, grenadeAt[3] = {};
     int stretchCheck = 0;                   // "stretchcheck": off unless a line says otherwise (the line taken away, off again)
@@ -2126,6 +2138,16 @@ void ReadWeaponSelection() {
         }
         if (const char* le = std::strstr(line, "lyinghostexact")) {  // (before "lyinghost": its name starts with it)
             sscanf_s(le + 14, "%d", &lyingHostExact);
+            line = next;
+            continue;
+        }
+        if (const char* dh = std::strstr(line, "gadgethand")) {  // "gadgethand 0": the defibrillator where the game animates it, as before
+            sscanf_s(dh + 10, "%d", &gadgetHand);
+            line = next;
+            continue;
+        }
+        if (const char* ig = std::strstr(line, "itemgrip")) {  // how the game's hands hold an item, measured
+            sscanf_s(ig + 8, "%u", &itemGrip);
             line = next;
             continue;
         }
@@ -3216,6 +3238,10 @@ void ReadWeaponSelection() {
     if (learnTest && learnTest != gunlearn::TestBody())
         LearnTestRow(learnTest);
     gunlearn::Set(learnGuns, learnTest);  // (said only when it changes)
+    g_itemGripCount.store(itemGrip, std::memory_order_relaxed);
+    if (g_gadgetHandOn.exchange(gadgetHand != 0) != (gadgetHand != 0))
+        Log("Gadget: %s", gadgetHand ? "one both hands hold (the defibrillator) drawn in the VR hands, the game's own left out"
+                                     : "where the game animates it (gadgethand 0)");
     camera::SetSceneFacing(sceneFacing != 0);  // (said only when it changes)
     ammo::SetBulletSpeed(bulletSpeed, bulletLine);  // (likewise)
     if (g_heldShotOn.exchange(heldShot != 0) != (heldShot != 0))
@@ -4267,7 +4293,7 @@ void HandleUpload(const PendingMap& p) {
             // draw, which read as "no palette is the player's own" (issue #29, 2026-12-02). So did the gun learner (LearnDraw asks for all of it):
             // on the bench, learnguns 1 and the SVD drawn every frame, nothing learned (issue #36, 2026-12-02).
             if (p.size == kGloveUploadSize) {
-                bool whole = gunlearn::On() || g_handShift.load(std::memory_order_relaxed) ||
+                bool whole = gunlearn::On() || g_itemGripCount.load(std::memory_order_relaxed) || g_handShift.load(std::memory_order_relaxed) ||
                              g_weaponShift.load(std::memory_order_relaxed) ||
                              g_weaponWatch.load(std::memory_order_relaxed) ||
                              g_dumpWanted.load(std::memory_order_relaxed) ||
@@ -10885,6 +10911,8 @@ std::atomic<uint32_t> g_slingKeep[skin::kHangs] = {}, g_slingHost[skin::kHangs] 
 std::mutex g_slingMutex;  // the three below
 uint32_t g_slingPoseKind[skin::kHangs] = {};
 float g_slingPose[skin::kHangs][12] = {};
+int g_slingPartBone[skin::kHangs] = {-1, -1, -1, -1, -1, -1};  // a bone of it with a pose of its own (#97), and that pose
+float g_slingPart[skin::kHangs][12] = {};
 uint32_t g_slingPoseFrame[skin::kHangs] = {};  // the frame (g_frameSerial) it was set in: one not set again within kSlingFreshFrames isn't drawn
 constexpr uint32_t kSlingFreshFrames = 3;
 hostrules::Once g_slingOnce[skin::kHangs];  // under g_hostOnceMutex
@@ -10988,6 +11016,8 @@ void HostLying(int which, ID3D11DeviceContext* ctx) {
         // where the head last had it (the review of dd21f72).
         for (int i = 0; i < skin::kHangs; ++i) {
             std::memcpy(t.hangPose[i], g_slingPose[i], sizeof(t.hangPose[i]));
+            std::memcpy(t.hangPart[i], g_slingPart[i], sizeof(t.hangPart[i]));
+            t.hangPartBone[i] = g_slingPartBone[i];
             t.hangDrawn[i] = hang[i] && g_slingPoseKind[i] == hang[i] && frameNow - g_slingPoseFrame[i] <= kSlingFreshFrames;
         }
     }
@@ -11018,7 +11048,7 @@ void HostLying(int which, ID3D11DeviceContext* ctx) {
             std::lock_guard lock(g_hostOnceMutex);
             first = g_slingOnce[i].First(key);
         }
-        if (first && gunhost::Host(ctx, fns, hang[i], t.hangPose[i], now, eye, key.frame).draws > 0)
+        if (first && gunhost::Host(ctx, fns, hang[i], t.hangPose[i], now, eye, key.frame, t.hangPartBone[i], t.hangPart[i]).draws > 0)
             g_slingByEye[i][std::clamp(eye + 1, 0, 2)].fetch_add(1, std::memory_order_relaxed);
     }
     if (count <= 0)
@@ -11062,6 +11092,58 @@ public:
 private:
     bool on_;
 };
+
+// weapon.txt "itemgrip <indices>" (#97): how the game's own hands hold an item, the measure itemrows.h's HandPart rows are written from. The gloves' draw
+// and the item's, in one view (g_viewUploads: their palettes share that view's arms' space): for each hand, the item's bone nearest its palm and that
+// bone in the palm bone's space (palm^-1 bone), which the mod's own glove carries it by. A line a second for each hand. Nothing drawn differently.
+void NoteItemGrip(ID3D11DeviceContext* ctx, UINT count, UINT start) {
+    constexpr int kMostItemBones = 8;
+    constexpr size_t kPalmBone[2] = {1, 32};  // the gloves' hand bones, left and right (RigLeftHand)
+    struct Seen {
+        uint32_t view = 0;
+        bool have = false;
+        float bones[kMostItemBones][12] = {};
+    };
+    static std::mutex s_mutex;
+    static Seen s_palms, s_item;
+    static ULONGLONG s_saidAt = 0;
+    const bool gloves = kArmDraws[0].key == DrawKey{count, start, 0};
+    const bool item = count == g_itemGripCount.load(std::memory_order_relaxed) && start == 0;
+    const Upload& u = t_upload;
+    if ((!gloves && !item) || !u.resource || u.bytes.size() != kGloveUploadSize || !PlayersOwn(u.bytes) || BoundSlot(ctx, u.resource) < 0)
+        return;
+    const auto* bones = reinterpret_cast<const float*>(u.bytes.data());
+    const uint32_t view = g_viewUploads.load(std::memory_order_relaxed);
+    std::lock_guard lock(s_mutex);
+    Seen& seen = gloves ? s_palms : s_item;
+    seen.view = view, seen.have = true;
+    for (int k = 0; k < (gloves ? 2 : kMostItemBones); ++k)
+        std::memcpy(seen.bones[k], bones + (gloves ? kPalmBone[k] : static_cast<size_t>(k)) * 12, sizeof(seen.bones[k]));
+    const ULONGLONG now = GetTickCount64();
+    if (!s_palms.have || !s_item.have || s_palms.view != s_item.view || now - s_saidAt < 1000)
+        return;
+    s_saidAt = now;
+    for (int side = 0; side < 2; ++side) {
+        float inverse[12], palm[3], best[12] = {};
+        if (!Invert(s_palms.bones[side], inverse))
+            continue;
+        TransformPoint(s_palms.bones[side], side ? kRightPalm : kLeftPalm, palm);
+        int nearest = -1;
+        float nearestAt = 1e9f;
+        for (int k = 0; k < kMostItemBones; ++k) {
+            const float* b = s_item.bones[k];
+            const float d = Length3(b[3] - palm[0], b[7] - palm[1], b[11] - palm[2]);
+            if (!hostrules::Finite(b, 12) || hostrules::AllZero(b) || d >= nearestAt)
+                continue;
+            nearest = k, nearestAt = d;
+            Compose(inverse, b, best);
+        }
+        if (nearest >= 0)
+            Log("Item grip: draw %u in the game's %s hand: bone %d, %.3f m from its palm; on the palm bone {%.4ff, %.4ff, %.4ff, %.4ff, %.4ff, %.4ff, %.4ff, "
+                "%.4ff, %.4ff, %.4ff, %.4ff, %.4ff}", g_itemGripCount.load(std::memory_order_relaxed), side ? "right" : "left", nearest, nearestAt, best[0],
+                best[1], best[2], best[3], best[4], best[5], best[6], best[7], best[8], best[9], best[10], best[11]);
+    }
+}
 
 // The knife and the M67 in the game's hands (#55, itemrows.h): its draw drawn by the mod instead, with the game's own palette as uploaded for it (so it
 // looks the same), and noted for gunhost on the way, its frame its row's bone: kept as the held primary's draws are for the sling, hosted on the chest
@@ -12309,6 +12391,8 @@ void DrawIndexed(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, IN
     }
     if (!g_research.load(std::memory_order_relaxed)) {
         MarkSlingAfter(ctx);  // (the player's own first-person draw: the slung primary hosted after it, #55)
+        if (g_itemGripCount.load(std::memory_order_relaxed))
+            NoteItemGrip(ctx, count, start);
         if (KeepItemDraw(which, ctx, count, start, base)) {  // (the knife or the M67 in hand, kept for the chest: #55)
             HostLying(which, ctx);
             return;
@@ -14064,7 +14148,7 @@ bool LyingHostOn() {
     return g_lyingHostOn.load(std::memory_order_relaxed);
 }
 
-void SetHang(int place, uint32_t keepKind, uint32_t hostKind, const float* pose, bool gameDrawHidden) {
+void SetHang(int place, uint32_t keepKind, uint32_t hostKind, const float* pose, bool gameDrawHidden, int partBone, const float* part) {
     if (place < 0 || place >= kHangs)
         return;
     g_hangHidden[place].store(hostKind && gameDrawHidden, std::memory_order_relaxed);
@@ -14076,6 +14160,9 @@ void SetHang(int place, uint32_t keepKind, uint32_t hostKind, const float* pose,
         g_slingPoseFrame[place] = g_frameSerial.load(std::memory_order_relaxed);
         if (hostKind)
             std::memcpy(g_slingPose[place], pose, sizeof(g_slingPose[place]));
+        g_slingPartBone[place] = hostKind && part ? partBone : -1;
+        if (g_slingPartBone[place] >= 0)
+            std::memcpy(g_slingPart[place], part, sizeof(g_slingPart[place]));
     }
     g_slingKeep[place].store(keepKind, std::memory_order_relaxed);
     g_slingHost[place].store(hostKind, std::memory_order_relaxed);
@@ -14083,6 +14170,10 @@ void SetHang(int place, uint32_t keepKind, uint32_t hostKind, const float* pose,
 
 void SetItemInHand(uint32_t kind) {
     g_itemInHand.store(kind, std::memory_order_relaxed);
+}
+
+bool GadgetHand() {
+    return g_gadgetHandOn.load(std::memory_order_relaxed);
 }
 
 bool GrenadeHand(float* turnDegrees, float* at) {

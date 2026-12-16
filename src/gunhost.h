@@ -73,8 +73,9 @@ struct HostOut {
 };
 // Every kept draw of kind of the pass ctx is in, drawn as above, its gun's frame at frameInDraw (hostrules::FrameInDraw: this draw's space). eye: the
 // view's (-1 not known, 0 left, 1 right: skin.cpp ToArms's); frame: the frame it's drawn for (skin.cpp's g_frameSerial): its depth draws wait on its
-// colour draws in that eye (hostrules::DepthAfterColour).
-HostOut Host(ID3D11DeviceContext* ctx, const Fns& fns, uint32_t kind, const float* frameInDraw, unsigned long long now, int eye, uint32_t frame);
+// colour draws in that eye (hostrules::DepthAfterColour). partBone, partInDraw: a bone of it with a place of its own there (hostrules::PlacePart; -1 none).
+HostOut Host(ID3D11DeviceContext* ctx, const Fns& fns, uint32_t kind, const float* frameInDraw, unsigned long long now, int eye, uint32_t frame,
+             int partBone = -1, const float* partInDraw = nullptr);
 
 // A colour draw of kind kept (with its state, noted lately: hostrules::NotedLately), not idle (kept again or hosted within hostrules::kIdleMs).
 bool Ready(uint32_t kind, unsigned long long now);

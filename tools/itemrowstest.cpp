@@ -178,6 +178,41 @@ void InHand() {
     Check(std::fabs(tp[2] - 0.104f) < 1e-5f && std::fabs(tp[1]) < 1e-5f, "pitched 90 degrees: its top towards +z (%.3f)", tp[2]);
 }
 
+void InBothHands() {
+    printf("7 the defibrillator's paddles, one in each hand (#97)\n");
+    int withHands = 0;
+    for (const itemrows::Row& r : itemrows::kRows)
+        withHands += r.hands ? 1 : 0;
+    const itemrows::Row* defib = itemrows::ByName("Weapons/Gadgets/Defibrillator/Defibrillator");
+    Check(defib && defib->hands && withHands == 1, "only the defibrillator has a part for each hand");
+    if (!defib || !defib->hands)
+        return;
+    Check(defib->hands[1].bone == defib->frameBone && defib->hands[0].bone == 1, "the right hand's is its frame bone (0), the left's its other (1)");
+    // Each palm's middle in the gloves' bind space (skin.cpp's kLeftPalm, kRightPalm) and how far the bench read its paddle's bone from it.
+    const float palm[2][3] = {{0.537f, 1.098f, 0.207f}, {-0.505f, 1.129f, 0.150f}}, measured[2] = {0.155f, 0.096f};
+    // A glove turned 90 degrees about y and moved: the part goes with it whole.
+    const float glove[12] = {0, 0, 1, 0.3f, 0, 1, 0, -0.2f, -1, 0, 0, -0.5f};
+    for (int side = 0; side < 2; ++side) {
+        const float* m = defib->hands[side].onHand;
+        float worst = 0.0f;
+        for (int a = 0; a < 3; ++a)
+            for (int b = 0; b < 3; ++b) {
+                const float dot = m[a] * m[b] + m[4 + a] * m[4 + b] + m[8 + a] * m[8 + b];
+                worst = std::fmax(worst, std::fabs(dot - (a == b ? 1.0f : 0.0f)));
+            }
+        const float det = m[0] * (m[5] * m[10] - m[6] * m[9]) - m[1] * (m[4] * m[10] - m[6] * m[8]) + m[2] * (m[4] * m[9] - m[5] * m[8]);
+        Check(worst < 1e-3f && det > 0.999f, "%s: rigid (%.5f off), never mirrored (determinant %.4f)", side ? "right" : "left", worst, det);
+        const float away = std::sqrt((m[3] - palm[side][0]) * (m[3] - palm[side][0]) + (m[7] - palm[side][1]) * (m[7] - palm[side][1]) +
+                                     (m[11] - palm[side][2]) * (m[11] - palm[side][2]));
+        Check(std::fabs(away - measured[side]) < 0.001f, "%s: its bone %.3f m from the palm, as the bench read it", side ? "right" : "left", away);
+        float out[12];
+        itemrows::PartInHand(defib->hands[side], glove, out);
+        const bool moved = std::fabs(out[3] - (m[11] + 0.3f)) < 1e-5f && std::fabs(out[7] - (m[7] - 0.2f)) < 1e-5f && std::fabs(out[11] - (-m[3] - 0.5f)) < 1e-5f;
+        const bool turned = std::fabs(out[0] - m[8]) < 1e-5f && std::fabs(out[5] - m[5]) < 1e-5f && std::fabs(out[10] + m[2]) < 1e-5f;
+        Check(moved && turned, "%s: carried whole by a glove turned and moved", side ? "right" : "left");
+    }
+}
+
 }  // namespace
 
 int main() {
@@ -187,6 +222,7 @@ int main() {
     Hang();
     NeverTwo();
     InHand();
+    InBothHands();
     printf("%d of %d passed\n", g_counted - g_failed, g_counted);
     return g_failed;
 }

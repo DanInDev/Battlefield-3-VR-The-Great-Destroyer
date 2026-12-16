@@ -287,6 +287,20 @@ The Assault's gadgets, the same way (hung over the shoulders, `kGadget1`/`kGadge
 | Defibrillator (slot 5, key 4) | 5664 from 0 | 0 (732 of 1399 vertices) | z -0.003 to 0.224, y -0.083 to 0.229; kept and hung on the bench |
 | Medic bag (slot 4, key 3) | 10155 from 0 (`medicbag_1p_Mesh`, above) | 0 (3883 of 3883) | 0.586 m across. Given by `bfvr.sync give <me> Weapons/Gadgets/Medicbag/U_Medkit 4` it stays in hand, is kept and hangs over the right shoulder. From the kit's key 3 the told slot went to 4 and the game put the weapon before back within ~2 s (perhaps no bag left to carry: not checked) |
 
+**The defibrillator in both hands (#97, bench 2026-12-16).** Its one draw is two rigid pieces with no cable: bone 0 (732 vertices) the right hand's
+paddle, bone 1 (667) the left's (the learner's new per-bone lines, `learnguns 1`: `draw 5664 from 0 bone 1: 667 of 1399 vertices ...`). How the
+game's hands hold each was measured with weapon.txt `itemgrip 5664` (the gloves' palm bones 1 and 32 and the item's bones in one view,
+`palm^-1 bone`), the same to 0.2 mm over four seconds:
+
+```
+Item grip: draw 5664 in the game's left hand: bone 1, 0.155 m from its palm; on the palm bone {0.6351f, -0.5345f, 0.5577f, 0.3947f, ...}
+Item grip: draw 5664 in the game's right hand: bone 0, 0.096 m from its palm; on the palm bone {0.8535f, 0.3892f, -0.3465f, -0.5075f, ...}
+```
+
+Those are `itemrows::kPaddles`: the VR glove carries its paddle by the same place (`PartInHand`), the second paddle's bone put in the kept draw's
+palette on its own (`hostrules::PlacePart`). The same two lines measure any other gadget: `learnguns 1` for its bones, `itemgrip <its draw>` for
+the hold (the palm bones are the gloves' own draw's, 13755 from 15051).
+
 ## The loadout as VU shows it (bfvr.sync mirror probe, bench 2026-12-16)
 
 - `player.weapons[slot+1]`: each slot's weapon unlock (`Weapons/M16A4/U_M16A4`, `Weapons/M1911/U_M1911_Lit`, `Weapons/Gadgets/Medicbag/U_Medkit`, `Weapons/Gadgets/Defibrillator/U_Defib`, `Weapons/M67/U_M67`, `Weapons/XP2_Knife_RazorBlade/U_Knife_Razor`): the knife's and gadgets' unlocks are not `U_` + the weapon's name.

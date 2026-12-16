@@ -797,6 +797,7 @@ target_compile_definitions(hudsafetest PRIVATE HUDSAFE_PS1="${CMAKE_SOURCE_DIR}/
 add_executable(drawrulestest tools/drawrulestest.cpp)
 # The knife and the M67 on the chest (src/itemrows.h, #55): the bench's blueprints and draws to their rows and places, a kit's slots (the knife 7,
 # the M67 6), none for the guns or the default knife, and the hang upright, the knife's blade 0.26 m straight below its place at any body yaw.
+# The knife and the M67 in a hand (#41, #54), and the defibrillator's paddles, one carried by each glove as the game's hands hold them (#97).
 add_executable(itemrowstest tools/itemrowstest.cpp)
 # Grenades by hand without the game (src/grenadehands.h, issue #60; BF4-VR's grenade_hands and its reload_test grenade cases): taken at the right
 # chest, the pin pulled 5 cm within 10 cm, an overarm and an underarm throw at the hand's speed (5 percent), a slow let-go dropped, the pin in or

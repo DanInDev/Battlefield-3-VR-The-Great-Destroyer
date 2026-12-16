@@ -121,6 +121,20 @@ void PureChecks() {
         CheckF(ok && worst < 2e-6f, "h1 a palette's bones on the gun's frame and placed again by the same pose: back within %.1e (2e-6)", worst);
         CheckF(hostrules::AllZero(rel + 7 * 12) && hostrules::AllZero(back + 7 * 12), "h1 ... a bone all zeros (a part folded onto one point) stays all zeros");
         CheckF(MaxDiff(rel + 9 * 12, hidden, 12) < 1e-6f, "h1 ... the game's hidden part (a scale of 1e-4) kept as it was on the frame (%.1e off)", MaxDiff(rel + 9 * 12, hidden, 12));
+        // One bone with a place of its own (#97: the defibrillator's other paddle in the other hand): that bone alone, never one folded away or out of range.
+        float other[12];
+        Pose(other, axis, -0.6f, 3.0f, -1.0f, 2.0f);
+        std::vector<float> was(back, back + hostrules::kBones * 12);
+        hostrules::PlacePart(other, 1, rel, hostrules::kBones, back);
+        const bool own = std::memcmp(back + 12, other, sizeof(other)) == 0;
+        std::memcpy(back + 12, was.data() + 12, sizeof(other));
+        const bool alone = std::memcmp(back, was.data(), was.size() * sizeof(float)) == 0;
+        hostrules::PlacePart(other, 7, rel, hostrules::kBones, back);
+        hostrules::PlacePart(other, -1, rel, hostrules::kBones, back);
+        hostrules::PlacePart(other, hostrules::kBones, rel, hostrules::kBones, back);
+        hostrules::PlacePart(nullptr, 1, rel, hostrules::kBones, back);
+        CheckF(own && alone && std::memcmp(back, was.data(), was.size() * sizeof(float)) == 0,
+               "h1 ... one bone put somewhere of its own: it alone; a folded one, none, one past the palette and no pose change nothing");
         float flat[12] = {1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0};
         CheckF(!hostrules::Rel(flat, bones, 1, rel), "h1 ... a pose that can't be inverted (flat): nothing");
         float broken[12];
