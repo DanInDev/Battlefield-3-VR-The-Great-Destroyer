@@ -163,6 +163,19 @@ void InHand() {
     itemrows::KnifeInHand(left, none, m);
     apply(tip, t);
     Check(t[0] < -0.25f && std::fabs(t[2]) < 1e-5f, "yawed 90 degrees: the tip to the left (%.3f)", t[0]);
+    // The M67 in the hand: upright with the controller, its 10 cm body round the palm by default.
+    const float down[3] = {0.0f, -0.05f, 0.0f};
+    itemrows::GrenadeInHand(none, down, m);
+    const float top[3] = {0.0f, 0.104f, 0.0f}, base[3] = {};
+    float tp[3], bs[3];
+    apply(top, tp);
+    apply(base, bs);
+    Check(std::fabs(bs[1] + 0.05f) < 1e-5f && std::fabs(tp[1] - 0.054f) < 1e-5f && std::fabs(tp[0]) < 1e-6f && std::fabs(tp[2]) < 1e-6f,
+          "the M67 upright, its base 5 cm below the palm and its top 5.4 cm above (%.3f, %.3f)", bs[1], tp[1]);
+    const float tilt[3] = {90.0f, 0.0f, 0.0f};
+    itemrows::GrenadeInHand(tilt, none, m);
+    apply(top, tp);
+    Check(std::fabs(tp[2] - 0.104f) < 1e-5f && std::fabs(tp[1]) < 1e-5f, "pitched 90 degrees: its top towards +z (%.3f)", tp[2]);
 }
 
 }  // namespace

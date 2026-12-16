@@ -506,6 +506,8 @@ std::atomic<uint32_t> g_itemInHand{0};
 std::mutex g_knifeHandMutex;
 bool g_knifeHandOn = true;
 float g_knifeHandTurn[3] = {}, g_knifeHandAt[3] = {0.0f, 0.0f, -0.04f};
+bool g_grenadeHandOn = true;  // weapon.txt "grenadehand on [p y r] [x y z]": the M67 drawn in the hand holding it (#54), as the knife
+float g_grenadeHandTurn[3] = {}, g_grenadeHandAt[3] = {};
 std::atomic<bool> g_stretchCheck{false};  // weapon.txt "stretchcheck 1": the hands' stretch check (hands.cpp, stretch.h) with the stand-in off too
 std::atomic<bool> g_lyingHostExact{false};
 std::atomic<int> g_heldTest{0};  // weapon.txt "heldtest": skin::HeldTest
@@ -1382,6 +1384,8 @@ void ReadWeaponSelection() {
     //   "standin 1"          a stand-in right hand holds the rifle while the controller sleeps
     //                        (input.cpp; stays as set until "standin 0")
     //   "pull 30"            the charging handle held 30 mm back (reload.cpp), to see the cover
+    //   "grenadehand 0"      the M67 where the game animates it, as before (on by default, together holsters only: drawn in the hand holding it, the off
+    //                        hand unless the gun hand took it; "grenadehand 1 p y r x y z" as knifehand's; itemrows::GrenadeInHand)
     //   "knifehand 0"        the knife where the game animates it, as before (on by default, together holsters only: the knife drawn at the right
     //                        controller, its blade along the ray, the right glove a fist round it; "knifehand 1 p y r x y z" turns it (degrees: pitch
     //                        + the blade up, yaw + left, roll) and places it (m) in the controller's aim axes at the glove's palm; itemrows::KnifeInHand)
@@ -1539,6 +1543,8 @@ void ReadWeaponSelection() {
     int lyingHost = 1, lyingHostExact = 0;  // "lyinghost", "lyinghostexact": on, and relaxed, unless a line says otherwise (the line taken away, as so again)
     int knifeHand = 1;                      // "knifehand": the knife at the right controller (BF4-VR), on unless a line says otherwise
     float knifeTurn[3] = {}, knifeAt[3] = {0.0f, 0.0f, -0.04f};
+    int grenadeHand = 1;  // "grenadehand": the M67 in the VR hand holding it, on unless a line says otherwise
+    float grenadeTurn[3] = {}, grenadeAt[3] = {};
     int stretchCheck = 0;                   // "stretchcheck": off unless a line says otherwise (the line taken away, off again)
     // "qte", "qtemash", "qtetest", "qtefight": a line taken away is its default again at the next read (version 2, mashing on, no test, the fights'
     // reader on): a test's "qte 0" or its grip left over from a headless run must not carry into the player's game.
@@ -2120,6 +2126,11 @@ void ReadWeaponSelection() {
         }
         if (const char* le = std::strstr(line, "lyinghostexact")) {  // (before "lyinghost": its name starts with it)
             sscanf_s(le + 14, "%d", &lyingHostExact);
+            line = next;
+            continue;
+        }
+        if (const char* gh = std::strstr(line, "grenadehand")) {  // "grenadehand 0": the M67 where the game animates it, as before
+            sscanf_s(gh + 11, "%d %f %f %f %f %f %f", &grenadeHand, &grenadeTurn[0], &grenadeTurn[1], &grenadeTurn[2], &grenadeAt[0], &grenadeAt[1], &grenadeAt[2]);
             line = next;
             continue;
         }
@@ -3214,6 +3225,15 @@ void ReadWeaponSelection() {
         std::lock_guard lock(g_knifeHandMutex);
         const bool was = g_knifeHandOn;
         const bool moved = std::memcmp(g_knifeHandTurn, knifeTurn, sizeof(knifeTurn)) != 0 || std::memcmp(g_knifeHandAt, knifeAt, sizeof(knifeAt)) != 0;
+        const bool grenadeWas = g_grenadeHandOn;
+        const bool grenadeMoved = std::memcmp(g_grenadeHandTurn, grenadeTurn, sizeof(grenadeTurn)) != 0 || std::memcmp(g_grenadeHandAt, grenadeAt, sizeof(grenadeAt)) != 0;
+        g_grenadeHandOn = grenadeHand != 0;
+        std::memcpy(g_grenadeHandTurn, grenadeTurn, sizeof(grenadeTurn));
+        std::memcpy(g_grenadeHandAt, grenadeAt, sizeof(grenadeAt));
+        if (grenadeWas != g_grenadeHandOn || grenadeMoved)
+            Log("Grenade: %s (turned %.0f %.0f %.0f degrees, at %.3f %.3f %.3f m in the aim's axes at the palm)",
+                g_grenadeHandOn ? "the M67 drawn in the VR hand holding it, the game's own left out" : "the M67 where the game animates it (grenadehand 0)",
+                grenadeTurn[0], grenadeTurn[1], grenadeTurn[2], grenadeAt[0], grenadeAt[1], grenadeAt[2]);
         g_knifeHandOn = knifeHand != 0;
         std::memcpy(g_knifeHandTurn, knifeTurn, sizeof(knifeTurn));
         std::memcpy(g_knifeHandAt, knifeAt, sizeof(knifeAt));
@@ -11048,12 +11068,24 @@ private:
 // once another weapon is out (HostLying). Only while hands.cpp keeps that item (SetHang's keepKind), with hosting on, for the player's own palette
 // bound for this draw and the first-person stencil (MarkSlingAfter's test). True: drawn here (the game's draw not made again).
 bool KeepItemDraw(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, INT base) {
+    const Upload& u = t_upload;
+    // Its second draw of the same indices from their end (the M67's 7065 from 7065, stride 16: the bench's drawscan, 2026-12-16), the player's own, while
+    // it's held in a VR hand: left out too (it showed the grenade where the game holds it, beside the one in the hand).
+    if (const uint32_t held = g_itemInHand.load(std::memory_order_relaxed); held && count == held && start == count &&
+        g_lyingHostOn.load(std::memory_order_relaxed) && u.resource && u.bytes.size() == kGloveUploadSize && PlayersOwn(u.bytes) &&
+        BoundSlot(ctx, u.resource) >= 0 && gunhost::Ready(held, GetTickCount64()))
+        return true;
     const itemrows::Row* row = itemrows::ByDraw(count, start);
     if (!row)
         return false;
-    const Upload& u = t_upload;
     if (!u.resource || u.bytes.size() != kGloveUploadSize || !PlayersOwn(u.bytes) || BoundSlot(ctx, u.resource) < 0)
         return false;
+    // Held in a VR hand by the mod (hands.cpp's knife or M67 in hand): the game's own draw left out once its draws are kept, in every pass of the player's own
+    // (the M67 also comes in a pass without the first-person stencil: left in, it showed where the game holds it), the kept one hosted at the hand
+    // (HostLying), never stamped as drawn in hand.
+    if (row->count == g_itemInHand.load(std::memory_order_relaxed) && g_lyingHostOn.load(std::memory_order_relaxed) &&
+        gunhost::Ready(row->count, GetTickCount64()))
+        return true;
     ID3D11DepthStencilState* state = nullptr;
     UINT stencil = 0;
     ctx->OMGetDepthStencilState(&state, &stencil);
@@ -11061,11 +11093,6 @@ bool KeepItemDraw(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, I
         state->Release();
     if (stencil != kFirstPersonStencil)
         return false;
-    // Held at the right controller by the mod (hands.cpp's knife in hand): the game's own draw left out once its draws are kept, the kept one hosted at the
-    // hand after this (HostLying), never stamped as drawn in hand.
-    if (row->count == g_itemInHand.load(std::memory_order_relaxed) && g_lyingHostOn.load(std::memory_order_relaxed) &&
-        gunhost::Ready(row->count, GetTickCount64()))
-        return true;
     // The game draws it in hand now: stamped whether or not it's kept, so its hang isn't hosted this frame or the next (never two at a switch, while the
     // slots line still says another slot: the review of e9c2900).
     g_itemDrawnKind.store(row->count, std::memory_order_relaxed);
@@ -14056,6 +14083,13 @@ void SetHang(int place, uint32_t keepKind, uint32_t hostKind, const float* pose,
 
 void SetItemInHand(uint32_t kind) {
     g_itemInHand.store(kind, std::memory_order_relaxed);
+}
+
+bool GrenadeHand(float* turnDegrees, float* at) {
+    std::lock_guard lock(g_knifeHandMutex);
+    std::memcpy(turnDegrees, g_grenadeHandTurn, sizeof(g_grenadeHandTurn));
+    std::memcpy(at, g_grenadeHandAt, sizeof(g_grenadeHandAt));
+    return g_grenadeHandOn;
 }
 
 bool KnifeHand(float* turnDegrees, float* at) {
