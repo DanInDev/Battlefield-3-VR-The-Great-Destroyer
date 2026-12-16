@@ -2,6 +2,8 @@
 // there (the minimap on the left, #53; the ammo counter on the right, #22). BF4-VR's tests/gestures_test.cpp (test_helpers, test_forearm_glance,
 // test_watch_glance_is_deliberate) carried over, and the right wrist's own. Synthetic poses at 90 frames a second. Each check prints PASS or FAIL;
 // the exit code is the number failed.
+//   0  the grip's axes (2026-12-16): a controller pointing straight ahead with its thumb up has the elbow straight behind it, the palm's side right
+//      for the left hand; GripAlong puts the elbow and the palm's side where asked
 //   1  the helpers: the gaze angle, a point carried by a pose, the palm's side (+x of the left grip, -x of the right), the head's pitch
 //   2  the left wrist: the watch pose in view, the back of the hand not; shown after the 0.25 s dwell, kept within the hide cone, hidden 0.3 s
 //      after looking away; a short glance does nothing; too far; a lost hand never shows, and a lost hand while shown hides 0.3 s later (a
@@ -95,9 +97,12 @@ Pose LookAt(V3 position, V3 target) {
     return {position, FromAxes(right, back)};
 }
 
-// A grip whose point at offset lands on target, with the given x and z axes.
-Pose GripWithPoint(V3 target, V3 x, V3 z, const float (&offset)[3]) {
-    const Q4 r = FromAxes(x, z);
+// A grip whose point at offset lands on target, its +x along x, the forearm back towards elbow: worked out here, apart from GripAlong. Straight back from
+// where a Touch controller points is 60 degrees from its handle's +z about x, so +z is 60 degrees from the elbow's way: e cos 60 - (e x x) sin 60.
+Pose GripWithPoint(V3 target, V3 x, V3 elbow, const float (&offset)[3]) {
+    x = Norm(x);
+    const V3 e = Norm(Sub(elbow, Mul(x, Dot(elbow, x))));
+    const Q4 r = FromAxes(x, Sub(Mul(e, 0.5f), Mul(Cross(e, x), 0.8660254f)));
     return {Sub(target, wristglance::Rotate(r, {offset[0], offset[1], offset[2]})), r};
 }
 
@@ -338,7 +343,28 @@ void HeldMagazine() {
     }
 }
 
+void GripAxes() {
+    printf("0  the grip's axes\n");
+    // The aim straight ahead (-z), the thumb up: the grip is the aim turned 60 degrees up about x (the mod's learned Touch: simxr.cpp kGripFromAim).
+    const Pose ahead{{0.0f, 1.2f, -0.4f}, {0.5f, 0.0f, 0.0f, 0.8660254f}};
+    const V3 wrist = wristglance::detail::GlancePoint(ahead, wristglance::LeftWrist());
+    Check(std::fabs(wrist.x) < 1e-4f && std::fabs(wrist.y - 1.2f) < 1e-3f && std::fabs(wrist.z + 0.32f) < 1e-3f,
+          "pointing ahead: the wrist 8 cm straight behind the grip (%.3f %.3f %.3f)", wrist.x, wrist.y, wrist.z);
+    const V3 ways[4][2] = {{{0, 0, 1}, {-1, 0, 0}}, {{0, 1, 0}, {0, 0, 1}}, {{0.3f, 0.8f, 0.5f}, {-0.9f, -0.2f, 0.3f}}, {{-1, 0, 0}, {0, -0.4f, 0.9f}}};
+    float worst = 0.0f;
+    for (const auto& w : ways) {
+        const V3 x = Norm(w[0]), e = Norm(Sub(w[1], Mul(x, Dot(w[1], x))));
+        const Q4 q = wristglance::GripAlong(w[0], w[1]);
+        const float* k = wristglance::kToElbow;
+        const V3 dx = Sub(wristglance::Rotate(q, {1, 0, 0}), x), de = Sub(wristglance::Rotate(q, {k[0], k[1], k[2]}), e);
+        worst = std::fmax(worst, std::fmax(std::sqrt(Dot(dx, dx)), std::sqrt(Dot(de, de))));
+        worst = std::fmax(worst, std::fabs(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w - 1.0f));
+    }
+    Check(worst < 1e-3f, "GripAlong: the palm's side and the elbow where asked, four ways (%.5f off at most)", worst);
+}
+
 int main() {
+    GripAxes();
     Helpers();
     LeftWrist();
     Deliberate();

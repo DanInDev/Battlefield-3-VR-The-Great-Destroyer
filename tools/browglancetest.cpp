@@ -1,10 +1,14 @@
 // The scout's look (src/browglance.h, the owner 2026-12-05): either hand put up flat to the eyebrow shows the round's objectives. Synthetic poses
 // at 90 frames a second, the eyes 1.6 m up looking along -z. Each check prints PASS or FAIL; the exit code is the number failed.
 //   1  the brow moves with the head; a salute (the grip 6.5 cm from the brow, above the eyes' line, the palm down) counts, either hand
-//   2  shown after the 0.15 s dwell; kept while the hand stays near (even turned); hidden 0.35 s after it drops; a 0.1 s brush never shows
+//   2  shown after the 0.25 s dwell; kept while the hand stays near (even turned); hidden 0.35 s after it drops; a 0.2 s brush never shows
 //   3  never: the gun shouldered (the grip under the cheek), the palm turned out, the hand above the head (18 cm off), the hand at the eye but
 //      under the eyes' line, a busy hand, an untracked hand
 //   4  the head pitched 30 degrees down and turned 60 degrees left: the same salute in the head's axes still counts
+//   5  a hand lost at the brow (the headset's cameras don't see it there): kept 2 s, then hidden; seen again at the brow, kept on; seen elsewhere, or lost
+//      away from the brow: hidden after the delay; it never starts the look
+//   6  the fade (src/glancefade.h): up in 0.12 s, down in 0.2 s, no step over a frame's share, turned back half way from where it was
+//   7  reaching for what's worn: the gadgets over either shoulder, the chest, the sling, the hip; the hands' way there and back passes no brow
 // Usage: browglancetest
 
 #include <cmath>
@@ -12,6 +16,7 @@
 #include <cstdio>
 
 #include "../src/browglance.h"
+#include "../src/glancefade.h"
 
 namespace {
 
@@ -144,15 +149,15 @@ void Timing() {
     Check(FramesUntil(g, kLevel, kept, 2.0f, false) == -1, "kept 2 s while the hand stays near, turned");
     const int hidden = FramesUntil(g, kLevel, Rest(), 1.0f, false);
     Check(hidden > 0 && Close(hidden * kFrame, c.hideDelay, 2 * kFrame), "the hand dropped: hidden after %.2f s (%.3f s)", c.hideDelay, hidden * kFrame);
-    // A brush past the brow, 0.1 s, then away.
+    // A brush past the brow, 0.2 s, then away.
     browglance::Gesture brush;
     bool any = false;
-    for (int i = 0; i < 9; ++i)
+    for (int i = 0; i < 18; ++i)
         any |= brush.Update(kLevel, h.grips, h.tracked, h.busy, kFrame);
     const Hands rest = Rest();
     for (int i = 0; i < 90; ++i)
         any |= brush.Update(kLevel, rest.grips, rest.tracked, rest.busy, kFrame);
-    Check(!any, "a 0.1 s brush past the brow never shows");
+    Check(!any, "a 0.2 s brush past the brow never shows");
     // The left hand alone.
     Hands left = Rest();
     left.grips[0] = Salute(kLevel, 0);
@@ -207,6 +212,84 @@ void Pitched() {
     Check(!EverIn(head, stale, 1.0f), "the level head's salute, the head turned away: never");
 }
 
+void Lost() {
+    printf("5  a hand lost at the brow\n");
+    const browglance::Config c;
+    Hands at = Rest(), lost = Rest();
+    at.grips[1] = lost.grips[1] = Salute(kLevel, 1);
+    lost.tracked[1] = false;
+    browglance::Gesture g;
+    FramesUntil(g, kLevel, at, 1.0f, true);
+    const int hidden = FramesUntil(g, kLevel, lost, 5.0f, false);
+    Check(hidden > 0 && Close(hidden * kFrame, c.lostStay + c.hideDelay, 3 * kFrame), "lost there: hidden %.2f s later (%.1f s and the delay)", hidden * kFrame, c.lostStay);
+    browglance::Gesture again;
+    FramesUntil(again, kLevel, at, 1.0f, true);
+    bool kept = true;
+    for (int round = 0; round < 4; ++round)
+        kept = kept && FramesUntil(again, kLevel, lost, 1.5f, false) == -1 && FramesUntil(again, kLevel, at, 0.1f, false) == -1;
+    Check(kept, "lost 1.5 s and seen again, four times: kept all along");
+    FramesUntil(again, kLevel, lost, 1.0f, false);
+    const int away = FramesUntil(again, kLevel, Rest(), 3.0f, false);
+    Check(away > 0 && Close(away * kFrame, c.hideDelay, 2 * kFrame), "seen again down by the hip: hidden after the delay (%.2f s)", away * kFrame);
+    Hands restLost = Rest();
+    restLost.tracked[0] = restLost.tracked[1] = false;
+    FramesUntil(again, kLevel, at, 1.0f, true);
+    FramesUntil(again, kLevel, Rest(), 0.1f, false);
+    const int gone = FramesUntil(again, kLevel, restLost, 3.0f, false);
+    Check(gone > 0 && gone * kFrame < c.hideDelay, "lost on its way down, away from the brow: hidden after the delay");
+    Hands busy = lost;
+    busy.busy[1] = true;
+    FramesUntil(again, kLevel, at, 1.0f, true);
+    const int held = FramesUntil(again, kLevel, busy, 3.0f, false);
+    Check(held > 0 && Close(held * kFrame, c.hideDelay, 2 * kFrame), "busy while lost: hidden after the delay");
+}
+
+void FadeChecks() {
+    printf("6  the fade\n");
+    glancefade::Fade f;
+    int up = 0;
+    float before = 0.0f, step = 0.0f;
+    while (f.Level() < 1.0f && up < 100) {
+        f.Step(true, kFrame);
+        step = std::fmax(step, f.Level() - before), before = f.Level(), ++up;
+    }
+    Check(Close(up * kFrame, 0.12f, 1.5f * kFrame) && step < 0.1f, "all there after %.3f s, at most %.2f a frame", up * kFrame, step);
+    for (int i = 0; i < 9; ++i)
+        f.Step(false, kFrame);
+    const float half = f.Level();
+    Check(Close(half, 0.5f, 0.02f), "0.1 s after it ends half there (%.2f)", half);
+    Check(Close(f.Step(true, kFrame), half + kFrame / 0.12f, 1e-4f), "shown again half way: on from there");
+    for (int i = 0; i < 30; ++i)
+        f.Step(false, kFrame);
+    Check(f.Level() == 0.0f && f.Step(false, -1.0f) == 0.0f, "gone, and stays gone");
+}
+
+void Reaches() {
+    printf("7  reaching for what's worn\n");
+    // Each hand from the hip to a place and back, 0.35 s each way, 0.6 s there, its palm down or in as it comes (the turns that would count at the brow).
+    struct Reach {
+        const char* what;
+        V3 at;
+    };
+    const Reach reaches[] = {{"over the right shoulder", {0.17f, 1.50f, 0.08f}}, {"over the left shoulder", {-0.17f, 1.50f, 0.08f}}, {"the left chest", {-0.12f, 1.28f, -0.14f}},
+                             {"the sling", {0.12f, 1.10f, -0.15f}}, {"the sights at the eye, the grip under the cheek", {0.04f, 1.50f, -0.22f}}};
+    const Hands rest = Rest();
+    for (const Reach& r : reaches)
+        for (int hand = 0; hand < 2; ++hand) {
+            browglance::Gesture g;
+            bool any = false;
+            const V3 from = rest.grips[hand].position;
+            for (float t = 0.0f; t < 1.3f; t += kFrame) {
+                const float k = t < 0.35f ? t / 0.35f : t < 0.95f ? 1.0f : (1.3f - t) / 0.35f;
+                Hands h = rest;
+                h.grips[hand] = Salute(kLevel, hand);
+                h.grips[hand].position = {from.x + (r.at.x - from.x) * k, from.y + (r.at.y - from.y) * k, from.z + (r.at.z - from.z) * k};
+                any |= g.Update(kLevel, h.grips, h.tracked, h.busy, kFrame);
+            }
+            Check(!any, "the %s hand to %s and back: never", hand ? "right" : "left", r.what);
+        }
+}
+
 }  // namespace
 
 int main() {
@@ -214,6 +297,9 @@ int main() {
     Timing();
     Never();
     Pitched();
+    Lost();
+    FadeChecks();
+    Reaches();
     printf("%s: %d failed\n", g_failed ? "FAIL" : "PASS", g_failed);
     return g_failed;
 }

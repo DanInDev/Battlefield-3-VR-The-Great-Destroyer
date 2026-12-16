@@ -12,6 +12,7 @@
 #include <string>
 
 #include "buildinfo.h"
+#include "config.h"
 #include <thread>
 
 #include "input.h"
@@ -182,7 +183,7 @@ void Answer(SOCKET client) {
             for (int i = 0; i < round.count && used + 48 < sizeof(list); ++i) {
                 const objmarks::Objective& o = round.item[i];
                 used += std::snprintf(list + used, sizeof(list) - used, "%s%s %c team %d%s at (%.0f, %.0f, %.0f)", i ? "; " : "", o.kind == 'M' ? "M-COM" : "flag",
-                                      o.label, o.team, o.state == 'c' ? " held" : o.state == 'x' ? " contested" : "", o.pos[0], o.pos[1], o.pos[2]);
+                                      o.label, o.team, o.state == 'c' ? " held" : o.state == 'x' ? " changing hands" : "", o.pos[0], o.pos[1], o.pos[2]);
             }
             Log("Pose bridge: the round's objectives from the client Lua: %d (capture points seen %d, M-COM stations %d; we are team %d)%s%s", round.count,
                 round.flagsSeen, round.mcomsSeen, round.myTeam, round.count ? ": " : "", list);
@@ -278,6 +279,14 @@ void Answer(SOCKET client) {
             recoilrun::SetServerScale(scale);
         status = ok ? 200 : 400;
         body = ok ? "recoil" : "bad";
+    } else if (std::strncmp(request, "GET /hud/without", 16) == 0) {
+        // The HUD's own parts this player has by a gesture instead (objmarks.h kWithout): the client Lua takes them off the game's screens as they
+        // come up (hudelements.lua).
+        status = 200;
+        body = objmarks::Without(config::Get().togetherWristPanels, config::Get().togetherScoutLook);
+        static std::atomic<bool> s_said{false};
+        if (!s_said.exchange(true))
+            Log("Pose bridge: the client Lua asked which parts of the game's HUD to leave out: %s", body.c_str());
     } else if (std::strncmp(request, "GET /hud/points/", 16) == 0) {
         // The server's points switch (bfvr-sync 0.2.14, issue #68): told on joining, each spawn, every 30 s and at once on a change.
         const char v = request[16];

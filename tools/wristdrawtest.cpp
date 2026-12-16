@@ -10,6 +10,7 @@
 //      outside the panel untouched; inside, each pixel against the counter's picture worked out by hand (Composite) at the point its eye's ray
 //      meets the panel (not flipped, not mirrored, perspective-correct): where the picture is flat within 4, everywhere 97 percent within 16
 //   4  the state the caller had bound (its target, viewport, pixel shader view and sampler, blend) is as it was after a paint
+//   5  a panel fading: painted at half its opacity it is half way between what was there and the panel whole; at none, nothing
 // Usage: wristdrawtest
 
 #include <d3d11.h>
@@ -366,6 +367,38 @@ void GpuChecks() {
               eye == 0 ? 'c' : 'd', eye == 0 ? "left" : "right", inside, flat, flatOff, worstFlat, near16);
     }
     dev.ctx->Unmap(staging, 0);
+
+    // 5: a panel fading: the left eye's again at each opacity over the clear colour, its middle between the clear's and the whole panel's.
+    wristview::Eye e;
+    e.offset = -kOffset;
+    e.tanHalfFovY = kTan;
+    float corners[4][4];
+    const D3D11_VIEWPORT vp{0.0f, 0.0f, static_cast<float>(kHalf), static_cast<float>(kHeight), 0.0f, 1.0f};
+    wristview::Corners(head, e, q.corners, corners);
+    for (const bool opaque : {false, true}) {
+        const float levels[3] = {1.0f, 0.5f, 0.0f};
+        std::vector<unsigned char> seen[3];
+        for (int i = 0; i < 3; ++i) {
+            dev.ctx->ClearRenderTargetView(rtv, clear);
+            painter.Draw(dev.ctx, rtv, vp, corners, counter.View(), opaque, nullptr, levels[i]);
+            dev.ctx->CopyResource(staging, target);
+            dev.ctx->Map(staging, 0, D3D11_MAP_READ, 0, &m);
+            for (int y = 0; y < kHeight; ++y)
+                for (int x = 0; x < kHalf; ++x)
+                    for (int k = 0; k < 3; ++k)
+                        seen[i].push_back(static_cast<unsigned char>(px(x, y, k)));
+            dev.ctx->Unmap(staging, 0);
+        }
+        int touched = 0, changed = 0, off = 0;
+        for (size_t i = 0; i < seen[0].size(); ++i) {
+            const int bare = i % 3 == 2 ? 255 : 0;
+            touched += seen[2][i] != bare;
+            changed += seen[0][i] != bare;
+            off += std::abs(2 * seen[1][i] - seen[0][i] - bare) > 4;
+        }
+        Check(changed > 2000 && touched == 0 && off == 0, "5   %s at 1, 0.5 and 0: %d values drawn, %d not half way at 0.5, %d touched at 0",
+              opaque ? "the game's HUD (opaque)" : "the counter", changed, off, touched);
+    }
     for (IUnknown* u : {static_cast<IUnknown*>(staging), static_cast<IUnknown*>(rtv), static_cast<IUnknown*>(target), static_cast<IUnknown*>(otherRtv),
                         static_cast<IUnknown*>(otherTex), static_cast<IUnknown*>(callerSrv), static_cast<IUnknown*>(viewTex),
                         static_cast<IUnknown*>(callerSampler), static_cast<IUnknown*>(callerBlend)})

@@ -46,7 +46,7 @@ using wristglance::V3;
 
 struct Place {
     float along = 0.12f;  // metres from the grip towards the elbow (BF4-VR hud_watch_along 12 cm)
-    float side = 0.03f;   // metres round the arm (hud_watch_side 3 cm; mirrored on the right arm)
+    float side = 0.03f;   // metres off the arm, out of the palm's side (hud_watch_side 3 cm; mirrored on the right arm)
     float width = 0.12f;  // metres (hud_watch_width)
 };
 
@@ -81,7 +81,8 @@ inline Quad Facing(const V3& centre, const V3& eye, float heightOverWidth, float
 
 // A panel on a forearm: hand 0 the left grip, 1 the right (its side mirrored), facing eye; heightOverWidth the picture's shape.
 inline Quad PanelOn(const Pose& grip, int hand, const V3& eye, float heightOverWidth, const Place& p = {}) {
-    return Facing(wristglance::TransformPoint(grip, {hand == 1 ? -p.side : p.side, 0.0f, p.along}), eye, heightOverWidth, p.width);
+    const float* e = wristglance::kToElbow;
+    return Facing(wristglance::TransformPoint(grip, {hand == 1 ? -p.side : p.side, p.along * e[1], p.along * e[2]}), eye, heightOverWidth, p.width);
 }
 
 // The readout at a magazine in hand (wristglance::HeldMagazine's point, that hand's grip, #92): moved toward from it towards the eye, so it floats
@@ -336,7 +337,8 @@ public:
     bool Init(ID3D11Device* device);
     void Release();
     bool Draw(ID3D11DeviceContext* ctx, ID3D11RenderTargetView* target, const D3D11_VIEWPORT& viewport, const float (&corners)[4][4],
-              ID3D11ShaderResourceView* picture, bool opaque = false, const float* part = nullptr);  // part: u0 v0 u1 v1 of picture, else all
+              ID3D11ShaderResourceView* picture, bool opaque = false, const float* part = nullptr,  // part: u0 v0 u1 v1 of picture, else all
+              float opacity = 1.0f);  // (a panel fading in or out: the whole picture, its card too, that much over what's there)
 
 private:
     ID3D11VertexShader* vs_ = nullptr;

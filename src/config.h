@@ -29,9 +29,10 @@ struct Settings {
     // left chest, the shoulders) draws what the kit carries there by the game's key (togetherdraw.h). On by default since 2026-12-14 (the owner: the
     // sling is the default setup): a let-go primary hangs on the sling, never dropped (#67). 0 turns it all off.
     bool togetherHolsters = true;
-    // [together] wrist_panels (issue #22): the ammo counter on the inside of the gun hand's wrist, shown when you look at it (wristdraw.h; the
-    // minimap on the other wrist is #53's). Off by default: nothing drawn.
+    // [together] wrist_panels (#53, #92): the glance panels, each shown by its gesture: the minimap on the left wrist looked at, the ammo readout at a
+    // magazine in hand looked into, the objectives' markers with a hand at the brow (wristdraw.h). Off by default: nothing drawn.
     bool togetherWristPanels = false;
+    bool togetherScoutLook = true;  // [together] scout_look (#91): with wrist_panels on, the hand at the brow shows the objectives; 0: it does nothing
     bool togetherGameHud = true;  // [together] game_hud: the wrist's minimap and the magazine's counter the game's own when on the picture (hudsafe.h)
     // [together] height: the player's height in metres, the body's places and their reach fitted to it (bodyzones::SizeFor); 0: the 1.78 m reference.
     float togetherHeight = 0.0f;

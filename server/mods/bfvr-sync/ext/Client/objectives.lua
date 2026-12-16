@@ -1,16 +1,18 @@
 -- The round's objectives for the VR mod's scout's look (the owner, 2026-12-06: a hand flat at the brow shows the in-world markers; the
--- DLL's objmarks.h draws them). Every 2 s, and only on a change, told on 127.0.0.1 as
+-- DLL's objmarks.h draws them). Every 2 s on a change, and every 10 s regardless (a line lost on its way, the VR mod not listening yet, was never told
+-- again: Rush's stations don't change for a whole stage; 2026-12-16), told on 127.0.0.1 as
 --   GET /objectives/<my team>/<flags seen>/<M-COMs seen>/<entry>_<entry>_...   (or .../- with none)
 -- an entry "<kind>,<label>,<team>,<state>,<x>,<y>,<z>": kind F a capture point (Conquest's flags; the HQs left out) or M an M-COM (Rush:
--- the interaction a soldier arms it at), label its letter ('-' unknown: a '?' would start the URL's query), team its owner (0 none), state c held, x contested, n neither
+-- the interaction a soldier arms it at), label its letter ('-' unknown: a '?' would start the URL's query), team its owner (0 none), state c held, x changing hands, n neither
 -- (M-COMs: n), x y z the world's metres. ('_' between entries: VU's HTTP call percent-encodes a '~'.) Read with pcall throughout: a type or field this VU build lacks reads as none, never an error.
 
 local O = {}
 
 local kEvery = 2.0
+local kAgain = 10.0
 local kSame = 3.0 -- M-COM interactions this close are one station (metres)
 
-local state = { due = 0, said = nil, told = 0 }
+local state = { due = 0, said = nil, told = 0, sinceTold = 0 }
 
 local function position(entity)
 	local ok, t = pcall(function() return SpatialEntity(entity).transform.trans end)
@@ -61,7 +63,9 @@ local function flags(entries)
 		local name = tostring(point.name or '')
 		local label = string.match(name, '([A-Ga-g])$') or '-'
 		local team = tonumber(point.team) or 0
-		local held = point.controlled and 'c' or (point.contested and 'x' or 'n')
+		-- (What a point reads, watched through captures on Grand Bazaar, 2026-12-16: nobody's yet: team 0, contested TRUE, controlled false; its flag on
+		-- the way up or down: that flag's team, contested false, controlled false, location 0 to 1; held: controlled true.)
+		local held = point.controlled and 'c' or (team ~= 0 and 'x' or 'n')
 		table.insert(entries, string.format('F,%s,%d,%s,%.1f,%.1f,%.1f', string.upper(label), team, held, x, y, z))
 	end)
 	return seen
@@ -93,6 +97,7 @@ end
 
 function O.Update(deltaTime, baseUrl)
 	state.due = state.due - deltaTime
+	state.sinceTold = state.sinceTold + deltaTime
 	if state.due > 0 then
 		return
 	end
@@ -104,8 +109,8 @@ function O.Update(deltaTime, baseUrl)
 	local okM, nMcoms = pcall(mcoms, entries)
 	local text = string.format('%d/%d/%d/%s', team, okF and nFlags or -1, okM and nMcoms or -1,
 		#entries > 0 and table.concat(entries, '_') or '-')
-	if text ~= state.said then
-		state.said, state.told = text, state.told + 1
+	if text ~= state.said or state.sinceTold >= kAgain then
+		state.said, state.told, state.sinceTold = text, state.told + 1, 0
 		Net:GetHTTPAsync((string.gsub(baseUrl, '/pose$', '/objectives/' .. text)), function(response) end)
 	end
 end

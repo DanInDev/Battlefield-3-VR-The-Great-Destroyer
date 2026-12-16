@@ -31,6 +31,19 @@ struct Plan {
     float originX = 0.0f, originY = 0.0f;  // the rectangle's top left in the target's pixels
 };
 
+// The viewport the game laid the HUD out for. That is always the window both eyes are in, twice as wide as high, but on some starts of the game it
+// draws it into one eye's square of it instead (2026-12-16, on the bench four starts in a row: the HUD whole in each eye, squeezed to half its
+// width; the grab was black and the corners stayed in the eyes). The shares of the layout are the same either way, so a grab planned for this one
+// holds the same picture; the square's scissor rectangles are stretched with it.
+inline bool Squeezed(const View& vp) { return vp.h > 0.0f && std::fabs(vp.w - vp.h) <= 1.0f; }
+inline View LaidOut(const View& vp) { return Squeezed(vp) ? View{vp.x, vp.y, 2.0f * vp.h, vp.h} : vp; }
+inline Pixels LaidOut(const View& vp, const Pixels& p) {
+    if (!Squeezed(vp))
+        return p;
+    const auto x = [&](long v) { return static_cast<long>(std::lround(vp.x + 2.0f * (static_cast<float>(v) - vp.x))); };
+    return {x(p.left), p.top, x(p.right), p.bottom};
+}
+
 // The picture's size and the draw's viewport in it, for a rectangle of the draw's viewport vp drawn width pixels wide (its height kept in
 // proportion, the target's pixels square). False for a rectangle without area or a viewport without size.
 inline bool PlanFor(const View& vp, const Rect& r, int width, Plan& out) {

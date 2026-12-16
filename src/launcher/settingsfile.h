@@ -129,8 +129,11 @@ inline const std::vector<Entry>& Catalog() {
         add({"TOGETHER", "together", "holsters", "Holsters and sling", Kind::kSwitch, "1", 0, 0, 0, false, "", {},
              "A grip squeezed at a place on the body draws what your kit carries there: the rifle at the sling, the pistol at the right hip, "
              "gadgets over the shoulders. Letting go of the rifle puts it on the sling, never on the ground."});
-        add({"TOGETHER", "together", "wrist_panels", "Wrist ammo counter", Kind::kSwitch, "0", 0, 0, 0, false, "", {},
-             "Look at the inside of your gun hand's wrist and the ammo counter shows there."});
+        add({"TOGETHER", "together", "wrist_panels", "HUD by gesture", Kind::kSwitch, "0", 0, 0, 0, false, "", {},
+             "The HUD shown by a natural movement: look at the inside of your left wrist for the minimap, into a magazine you hold for your ammo, "
+             "and hold a hand flat at your brow for the objectives."});
+        add({"TOGETHER", "together", "scout_look", "Objectives at the brow", Kind::kSwitch, "1", 0, 0, 0, false, "", {},
+             "With HUD by gesture on: a hand held flat at your brow shows the flags or M-COMs where they are, with their distance."});
         add({"TOGETHER", "together", "height", "Your height", Kind::kNumber, "0", 1.2, 2.3, 0.01, true, "m", {},
              "Your height in metres: the body's places (holsters, sling) fitted to it. 0 = a 1.78 m body."});
         add({"TOGETHER", "together", "first_person_fov", "Arms FOV", Kind::kNumber, "55", 30, 120, 1, true, "\xc2\xb0", {},

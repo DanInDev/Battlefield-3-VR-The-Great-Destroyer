@@ -8,10 +8,16 @@
 //
 //   - Parse: the Lua's line into the objectives (at most kMost);
 //   - ToHead: a world point into the head camera's axes (views.h BuiltCameras headRows, headEye: right, up, back rows; x right, y up, -z ahead);
-//   - MarkerQuad: the marker's panel kAt metres along that direction from the eyes, kMarkerWidth wide (a constant size in the view, about 3.4
-//     degrees), turned to the eyes; nothing for an objective behind the head or under kNear metres away;
+//   - Spots: where each one's marker goes in the view: where it is, while that is within an ellipse of kEdgeX by kEdgeY round the look's middle;
+//     else pinned at its edge on the side to turn to, an arrow outside it, as BF3 pins its own icons to the screen's edge (2026-12-16: without it a
+//     salute showed nothing unless you happened to face an objective already, the owner's "the markers are mostly gone", #91). Those pinned on one side
+//     stand under each other in their letters' order; of those in view that would cover each other the nearest stays where it is and the farther ones
+//     stand above it. Nothing for one under kNear metres away;
+//   - MarkerQuad, ArrowQuad: the marker's panel kAt metres that way from the eyes, kMarkerWidth wide (a constant size in the view, about 4.8
+//     degrees), turned to the eyes, and its arrow's;
 //   - Ink, Composite: its picture (kPicWidth x kPicHeight RGBA8, premultiplied): orange an objective of the other side, blue our own, white nobody's,
-//     yellow contested.
+//     yellow changing hands (a team's, but its flag on the way up or down). The game's own small icons of them, left floating in the view, are
+//     taken off the HUD while the scout's look is on: kWithout, which the client Lua asks for (GET /hud/without, hudelements.lua).
 
 #include <cmath>
 #include <cstdio>
@@ -24,6 +30,12 @@
 namespace objmarks {
 
 using wristglance::Pose;
+
+// The HUD's widgets the game draws the objectives with, by the stem of their names in its own screens (docs/research/hud-layout.md, "The HUD's
+// parts by name"): what the client Lua takes off the HUD when the scout's look has them instead. "-" for none: nobody who leaves the settings as they
+// come loses anything.
+inline constexpr char kWithout[] = "CapturepointManager";
+inline const char* Without(bool wristPanels, bool scoutLook) { return wristPanels && scoutLook ? kWithout : "-"; }
 using wristglance::V3;
 
 inline constexpr int kMost = 16;
@@ -32,7 +44,7 @@ struct Objective {
     char kind = 'F';   // F a capture point, M an M-COM
     char label = '?';  // its letter A-G, '?' unknown
     int team = 0;      // its owner (0 nobody)
-    char state = 'n';  // c held, x contested, n neither
+    char state = 'n';  // c held, x changing hands, n neither
     float pos[3] = {};  // the world's metres
 };
 
@@ -107,7 +119,12 @@ inline bool Parse(const char* line, Round& out) {
 // ---- Where ----
 
 inline constexpr float kAt = 6.0f;      // the marker's panel this far along its direction, metres
-inline constexpr float kMarkerWidth = 0.36f;  // ... this wide: about 3.4 degrees of the view
+inline constexpr float kMarkerWidth = 0.50f;  // ... this wide: about 4.8 degrees of the view (3.4 till 2026-12-16: its distance was 10 pixels high in the headset's picture)
+inline constexpr float kEdgeX = 0.65f;  // the view's part the markers stay in, tangents from its middle: 33 degrees to each side,
+inline constexpr float kEdgeY = 0.445f;  // 24 up and down (both eyes see all of it)
+inline constexpr float kArrowWidth = 0.15f;  // a pinned marker's arrow, metres
+inline constexpr float kApartX = 0.075f;  // two in view closer than this across (a diamond's width, 0.066, and a little) would cover each other
+inline constexpr float kGapY = 0.125f;  // pinned ones under each other at least this far apart (a marker's height, 0.111, and a little)
 inline constexpr float kNear = 4.0f;    // an objective nearer than this gets none (the player is at it)
 inline constexpr float kLift = 2.5f;    // the marker this far above the objective's point (over a flag's pole, a station's top)
 
@@ -123,20 +140,108 @@ inline float Distance(const float (&world)[3], const float* eye) {
     return std::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
 }
 
-// The marker's panel for an objective at local (the head's axes, from ToHead of its lifted point); false behind the head or too near.
-inline bool MarkerQuad(const Pose& head, const V3& local, float heightOverWidth, wristpanel::Quad& out) {
+// Where an objective's marker goes in the view: tangents right and up of the look's middle (shown false: none).
+struct Spot {
+    bool shown = false;
+    bool pinned = false;        // out of the view: at its edge, with an arrow
+    float x = 0.0f, y = 0.0f;   // tangents
+    float ax = 0.0f, ay = 0.0f;  // pinned: the arrow's way (a unit vector, right and up)
+};
+
+// One objective's, at local in the head's axes (ToHead of its lifted point).
+inline Spot SpotFor(const V3& local) {
+    Spot s;
     const float l = std::sqrt(local.x * local.x + local.y * local.y + local.z * local.z);
-    if (!(l >= kNear) || local.z > -0.05f * l)  // (ahead: -z; a point beside or behind the head has no place in the view)
-        return false;
-    const V3 at{local.x / l * kAt, local.y / l * kAt, local.z / l * kAt};
-    out = wristpanel::AheadOfHead(head, at, heightOverWidth, kMarkerWidth);
-    return true;
+    if (!(l >= kNear) || !std::isfinite(l))
+        return s;
+    s.shown = true;
+    const float ahead = -local.z / l;  // 1 straight ahead, 0 beside, -1 behind
+    if (ahead > 0.05f) {
+        s.x = local.x / -local.z, s.y = local.y / -local.z;
+        if ((s.x / kEdgeX) * (s.x / kEdgeX) + (s.y / kEdgeY) * (s.y / kEdgeY) <= 1.0f)
+            return s;
+    }
+    // Out of the view: to the edge the way it lies. From 60 degrees off its height counts less and beside and behind not at all: there it's the turn that
+    // finds it, and one behind a head looking down would be pinned at the bottom. Straight behind: to the right.
+    s.pinned = true;
+    const float w = ahead >= 0.5f ? 1.0f : ahead <= 0.0f ? 0.0f : 2.0f * ahead;
+    float dx = local.x / l, dy = local.y / l * w;
+    if (dx * dx + dy * dy < 1e-6f)
+        dx = 1.0f, dy = 0.0f;
+    const float k = 1.0f / std::sqrt((dx / kEdgeX) * (dx / kEdgeX) + (dy / kEdgeY) * (dy / kEdgeY));
+    s.x = dx * k, s.y = dy * k;
+    const float d = std::sqrt(dx * dx + dy * dy);
+    s.ax = dx / d, s.ay = dy / d;
+    return s;
+}
+
+// All of them (count at most kMost): those pinned at one side under each other in their letters' order, kGapY apart at least, round where they were;
+// those in view the nearest first, each raised over what it would cover (flags down one street lay on top of each other, their distances one blot of
+// digits: Grand Bazaar on the bench, 2026-12-16).
+inline void Spots(const Round& round, const V3* local, Spot* out) {
+    for (int i = 0; i < round.count; ++i)
+        out[i] = SpotFor(local[i]);
+    for (int side = -1; side <= 1; side += 2) {
+        int at[kMost], n = 0;
+        float middle = 0.0f;
+        for (int i = 0; i < round.count; ++i) {
+            if (!out[i].shown || !out[i].pinned || out[i].x * side < 0.5f * kEdgeX)
+                continue;  // (one pinned at the top or the bottom stays there)
+            int k = n++;
+            for (; k > 0 && round.item[at[k - 1]].label > round.item[i].label; --k)
+                at[k] = at[k - 1];
+            at[k] = i;
+            middle += out[i].y;
+        }
+        if (n < 2)
+            continue;
+        middle /= n;
+        const float half = 0.5f * kGapY * (n - 1), most = half < kEdgeY ? kEdgeY - half : 0.0f;
+        middle = middle > most ? most : middle < -most ? -most : middle;
+        for (int k = 0; k < n; ++k) {
+            Spot& s = out[at[k]];
+            s.y = middle + half - kGapY * k;
+            const float in = 1.0f - (s.y / kEdgeY) * (s.y / kEdgeY);
+            s.x = side * kEdgeX * std::sqrt(in > 0.3f ? in : 0.3f);
+            s.ax = static_cast<float>(side), s.ay = 0.0f;
+        }
+    }
+    int near_[kMost], n = 0;
+    const auto far2 = [&](int i) { return local[i].x * local[i].x + local[i].y * local[i].y + local[i].z * local[i].z; };
+    for (int i = 0; i < round.count; ++i) {
+        if (!out[i].shown || out[i].pinned)
+            continue;
+        int k = n++;
+        for (; k > 0 && far2(near_[k - 1]) > far2(i); --k)
+            near_[k] = near_[k - 1];
+        near_[k] = i;
+    }
+    for (int k = 1; k < n; ++k) {
+        Spot& s = out[near_[k]];
+        for (int tries = 0; tries < n; ++tries) {
+            bool raised = false;
+            for (int b = 0; b < k; ++b) {
+                const Spot& o = out[near_[b]];
+                if (std::fabs(o.x - s.x) < kApartX && std::fabs(o.y - s.y) < kGapY - 1e-4f)
+                    s.y = o.y + kGapY, raised = true;
+            }
+            if (!raised)
+                break;
+        }
+    }
+}
+
+// A spot's panel in the room, for the head its tangents are of.
+inline wristpanel::Quad MarkerQuad(const Pose& head, const Spot& s, float heightOverWidth) {
+    const float l = std::sqrt(s.x * s.x + s.y * s.y + 1.0f);
+    return wristpanel::AheadOfHead(head, {s.x / l * kAt, s.y / l * kAt, -kAt / l}, heightOverWidth, kMarkerWidth);
 }
 
 // ---- The picture ----
 
 inline constexpr int kPicWidth = 96, kPicHeight = 128;
 inline constexpr int kDiamondX = 48, kDiamondY = 44, kDiamondHalf = 38, kDiamondEdge = 5;
+inline constexpr int kArrowSize = 32;  // the arrow's picture, square, pointing right
 inline constexpr int kLetterLeft = 34, kLetterTop = 26, kLetterWidth = 28, kLetterHeight = 36;
 inline constexpr int kDistanceTop = 96;
 
@@ -212,6 +317,44 @@ inline float LetterCover(char c, float px, float py, float cellW, float cellH, f
             best = d < best ? d : best;
         }
     return radius + 0.5f - best;
+}
+
+// A pinned marker's arrow: outside its diamond the arrow's way, its picture's right turned to it (marker: MarkerQuad's of the same spot).
+inline wristpanel::Quad ArrowQuad(const Pose& head, const Spot& s, const wristpanel::Quad& marker) {
+    // The arrow's way in the room, and along the panel's own right and up (the panel is level, the head may be tipped).
+    const V3 way = wristglance::Rotate(wristglance::detail::Normalized(head.orientation), {s.ax, s.ay, 0.0f});
+    float r = wristglance::detail::Dot(way, marker.right), u = wristglance::detail::Dot(way, marker.up);
+    const float l = std::sqrt(r * r + u * u);
+    r = l > 1e-6f ? r / l : 1.0f, u = l > 1e-6f ? u / l : 0.0f;
+    const auto mix = [](const V3& a, float ka, const V3& b, float kb) { return V3{a.x * ka + b.x * kb, a.y * ka + b.y * kb, a.z * ka + b.z * kb}; };
+    const float pixel = marker.width / kPicWidth;
+    const float out = kDiamondHalf * pixel + 0.5f * kArrowWidth, lift = (0.5f * kPicHeight - kDiamondY) * pixel;
+    wristpanel::Quad q;
+    q.right = mix(marker.right, r, marker.up, u);
+    q.up = mix(marker.up, r, marker.right, -u);
+    const V3 off = mix(q.right, out, marker.up, lift);
+    q.centre = {marker.centre.x + off.x, marker.centre.y + off.y, marker.centre.z + off.z};
+    q.width = q.height = kArrowWidth;
+    const float h = 0.5f * kArrowWidth, sx[4] = {-h, h, h, -h}, sy[4] = {h, h, -h, -h};
+    for (int i = 0; i < 4; ++i) {
+        const V3 c = mix(q.right, sx[i], q.up, sy[i]);
+        q.corners[i] = {q.centre.x + c.x, q.centre.y + c.y, q.centre.z + c.z};
+    }
+    return q;
+}
+
+// The arrow's picture (kArrowSize square RGBA8, premultiplied): a white ">" with a dark rim, so it reads against the sky and the ground.
+inline void ArrowPicture(std::vector<unsigned char>& rgba) {
+    rgba.assign(static_cast<size_t>(kArrowSize) * kArrowSize * 4, 0);
+    const unsigned char dark[3] = {16, 18, 22};
+    for (int y = 0; y < kArrowSize; ++y)
+        for (int x = 0; x < kArrowSize; ++x) {
+            const float a = detail::SegmentDistance(x + 0.5f, y + 0.5f, 10.0f, 6.0f, 22.0f, 16.0f), b = detail::SegmentDistance(x + 0.5f, y + 0.5f, 22.0f, 16.0f, 10.0f, 26.0f);
+            const float d = a < b ? a : b;
+            unsigned char* p = &rgba[(static_cast<size_t>(y) * kArrowSize + x) * 4];
+            detail::Blend(p, dark, 5.5f - d);
+            detail::Blend(p, kInkNobody, 3.3f - d);
+        }
 }
 
 // The marker's picture: the diamond's inside, its edge and the letter in ink, the distance (whole metres, at most 9999) under it.

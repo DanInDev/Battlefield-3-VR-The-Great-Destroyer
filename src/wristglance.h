@@ -15,7 +15,8 @@
 //     aimed down the sights (the head's pitch keeps a level aim out anyway: wristglancetest 4).
 //
 // Poses are the controllers' grip poses and the eyes' midpoint in the room (OpenXR LOCAL as the tracking gives it), metres. The grip's axes are
-// OpenXR's: -z along the handle away from the wrist; +x is the palm's normal out of the left palm and into the right one (for both hands held
+// OpenXR's: -z along the handle, from the little finger to the thumb (NOT away from the wrist, as this said till 2026-12-16 and BF4-VR took it: the
+// map then hung under the little finger, 10 cm off the drawn wrist, in the simulated headset's pictures); the elbow's way is kToElbow below; +x is the palm's normal out of the left palm and into the right one (for both hands held
 // naturally +x points to the player's right). BF4-VR's note: check on SteamVR's Touch bindings in the headset that the palm's side isn't flipped
 // (then the glance becomes the back of the hand: one sign).
 
@@ -69,13 +70,43 @@ inline V3 PalmNormal(const Pose& grip, int hand) { return Rotate(detail::Normali
 // How far the head looks below the horizon, radians (negative: above).
 inline float HeadPitchDown(const Pose& head) { return std::asin(std::clamp(-detail::Forward(head).y, -1.0f, 1.0f)); }
 
+// The way from the grip to the elbow in the grip's axes, the wrist straight: straight back from where the controller points. A Touch controller's aim is
+// its handle's -z turned 60 degrees down about x (the mod's learned grip to aim, tools/simxr kGripFromAim), so back along the aim is (0, sin 60, cos 60).
+inline constexpr float kToElbow[3] = {0.0f, 0.8660254f, 0.5f};
+
+// A grip's orientation with its +x along x and the elbow along elbow (made square to x): the bench's made-up poses.
+inline Q4 GripAlong(V3 x, V3 elbow) {
+    const auto unit = [](V3 v) {
+        const float l = std::sqrt(v.x * v.x + v.y * v.y + v.z * v.z);
+        return l > 1e-9f ? V3{v.x / l, v.y / l, v.z / l} : V3{1.0f, 0.0f, 0.0f};
+    };
+    x = unit(x);
+    const float along = detail::Dot(x, elbow);
+    elbow = unit({elbow.x - x.x * along, elbow.y - x.y * along, elbow.z - x.z * along});
+    // The grip's y and z from the elbow's way e and s = e x x: e = y sin 60 + z cos 60, s = y cos 60 - z sin 60.
+    const V3 s{elbow.y * x.z - elbow.z * x.y, elbow.z * x.x - elbow.x * x.z, elbow.x * x.y - elbow.y * x.x};
+    const V3 y{elbow.x * kToElbow[1] + s.x * kToElbow[2], elbow.y * kToElbow[1] + s.y * kToElbow[2], elbow.z * kToElbow[1] + s.z * kToElbow[2]};
+    const V3 z{elbow.x * kToElbow[2] - s.x * kToElbow[1], elbow.y * kToElbow[2] - s.y * kToElbow[1], elbow.z * kToElbow[2] - s.z * kToElbow[1]};
+    // The quaternion of the rotation whose columns are x, y, z (Shepperd's way, the largest of the four first).
+    const float t[4] = {x.x + y.y + z.z, x.x - y.y - z.z, y.y - x.x - z.z, z.z - x.x - y.y};
+    const int most = static_cast<int>(std::max_element(t, t + 4) - t);
+    const float r = std::sqrt(std::max(0.0f, 1.0f + t[most])), h = 0.5f / r;
+    switch (most) {
+    case 0: return {(y.z - z.y) * h, (z.x - x.z) * h, (x.y - y.x) * h, 0.5f * r};
+    case 1: return {0.5f * r, (x.y + y.x) * h, (z.x + x.z) * h, (y.z - z.y) * h};
+    case 2: return {(x.y + y.x) * h, 0.5f * r, (y.z + z.y) * h, (z.x - x.z) * h};
+    default: return {(z.x + x.z) * h, (y.z + z.y) * h, 0.5f * r, (x.y - y.x) * h};
+    }
+}
+
 // What faces the eyes for a glance: the inside of the wrist (the palm's side), or a held gun's side or underside (its magazine looked at,
 // not along its barrel).
 enum class Facing { kPalm, kGunSide };
 
 struct Config {
     int hand = 0;                        // the controller whose axes the grip has: 0 the left, 1 the right
-    float offset[3] = {0.0f, 0.0f, 0.08f};  // the glance point (the inner wrist) from the grip pose, grip axes, the left hand's (x mirrored for the right)
+    float offset[3] = {0.0f, 0.08f * kToElbow[1], 0.08f * kToElbow[2]};  // the glance point (the inner wrist, 8 cm towards the elbow) from the grip
+                                         // pose, grip axes, the left hand's (x mirrored for the right)
     float showCone = 0.35f;              // the gaze within 20 degrees of the point to show
     float hideCone = 0.61f;              // kept within 35 degrees
     float facing = 0.766f;               // kPalm: cos of the largest angle between the palm's side and the way to the eyes (40 degrees)

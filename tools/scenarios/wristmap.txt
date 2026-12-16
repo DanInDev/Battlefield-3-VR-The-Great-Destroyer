@@ -1,0 +1,42 @@
+title the left wrist looked at shows the minimap there; not a level look, not the back of the hand, not a two-handed gun
+# Needs wrist_panels=1 under [together] (the bench's copied settings). The pictures: wrist_map (the map beside the drawn wrist), wrist_plain (none).
+bench key 1
+wait 2
+sim 0 head 0 0 0 0 0 0 over 0.4
+sim 0 left -0.25 -0.45 -0.25 0 0 0 over 0.4
+sim 0 right squeeze 0
+sim 0 right 0.22 -0.45 -0.25 0 0 0 over 0.4
+sim 1.5 save wrist_plain
+sim 1.6 say at rest
+mark
+# the wrist held up as if to read a watch, the head level: no map
+sim 0 left -0.02 -0.25 -0.32 -90 0 45 over 0.4
+sim 2.0 say level
+never 0 Wrist: the minimap shown
+# the head bent down to it: the map
+sim 0 head 0 0 0 0 -35 0 over 0.4
+sim 2.5 save wrist_map
+sim 2.8 say looked at
+log 1 Wrist: the minimap shown
+log 1 Wrist: the .*(minimap|HUD grab).* drawn: left eye
+# the hand turned over: gone, and it stays gone
+sim 0 left -0.02 -0.25 -0.32 -90 0 -135 over 0.4
+sim 1.5 say turned over
+log 1 Wrist: the minimap hidden
+mark
+sim 1.5 say still turned over
+never 0 Wrist: the minimap shown
+# both hands on the rifle, looking down at it
+sim 0 left -0.25 -0.45 -0.25 0 0 0 over 0.3
+sim 0 right 0.10 -0.50 -0.12 0 -20 0 over 0.5
+sim 0.8 right squeeze 1 over 0.1
+sim 1.1 right 0.12 -0.28 -0.25 0 0 0 over 0.5
+sim 1.8 left 0.02 -0.25 -0.55 0 0 0 over 0.4
+sim 2.4 left squeeze 1 over 0.1
+sim 4.5 save wrist_twohands
+sim 4.8 say both hands on the rifle, looking down
+never 0 Wrist: the minimap shown
+sim 0 left squeeze 0
+sim 0 head 0 0 0 0 0 0 over 0.4
+sim 0.3 right squeeze 0
+sim 1.0 say done

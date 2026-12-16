@@ -25,13 +25,13 @@ float4 PS(P p) : SV_Target {
 
 // The painter's: the corners in clip space as given (w kept, so the picture is perspective-correct), the picture sampled linearly, clamped.
 const char kPaintShader[] = R"(
-struct V { float4 pos : POSITION; float2 uv : TEXCOORD; };
-struct P { float4 pos : SV_Position; float2 uv : TEXCOORD; };
-P VS(V v) { P p; p.pos = v.pos; p.uv = v.uv; return p; }
+struct V { float4 pos : POSITION; float3 uv : TEXCOORD; };
+struct P { float4 pos : SV_Position; float2 uv : TEXCOORD; nointerpolation float opacity : OPACITY; };
+P VS(V v) { P p; p.pos = v.pos; p.uv = v.uv.xy; p.opacity = v.uv.z; return p; }
 Texture2D picture : register(t0);
 SamplerState linearClamp : register(s0);
-float4 PS(P p) : SV_Target { return picture.Sample(linearClamp, p.uv); }
-float4 PSOpaque(P p) : SV_Target { return float4(picture.Sample(linearClamp, p.uv).rgb, 1.0); }
+float4 PS(P p) : SV_Target { return picture.Sample(linearClamp, p.uv) * p.opacity; }
+float4 PSOpaque(P p) : SV_Target { return float4(picture.Sample(linearClamp, p.uv).rgb, 1.0) * p.opacity; }
 )";
 
 struct Vertex {
@@ -42,7 +42,7 @@ struct Vertex {
 
 struct PaintVertex {
     float x, y, z, w;
-    float u, v;
+    float u, v, opacity;
 };
 
 constexpr int kMostVertices = 16 * 6;  // (wristpanel Layout's most glyphs)
@@ -305,7 +305,7 @@ bool Painter::Init(ID3D11Device* device) {
         po->Release();
     const D3D11_INPUT_ELEMENT_DESC elements[] = {
         {"POSITION", 0, DXGI_FORMAT_R32G32B32A32_FLOAT, 0, 0, D3D11_INPUT_PER_VERTEX_DATA, 0},
-        {"TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT, 0, 16, D3D11_INPUT_PER_VERTEX_DATA, 0},
+        {"TEXCOORD", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, 16, D3D11_INPUT_PER_VERTEX_DATA, 0},
     };
     ok = ok && SUCCEEDED(device->CreateInputLayout(elements, 2, vs->GetBufferPointer(), vs->GetBufferSize(), &layout_));
     if (vs)
@@ -343,7 +343,7 @@ void Painter::Release() {
 }
 
 bool Painter::Draw(ID3D11DeviceContext* ctx, ID3D11RenderTargetView* target, const D3D11_VIEWPORT& viewport, const float (&corners)[4][4],
-                   ID3D11ShaderResourceView* picture, bool opaque, const float* part) {
+                   ID3D11ShaderResourceView* picture, bool opaque, const float* part, float opacity) {
     if (!ctx || !target || !picture || !vb_)
         return false;
     D3D11_MAPPED_SUBRESOURCE m;
@@ -356,7 +356,7 @@ bool Painter::Draw(ID3D11DeviceContext* ctx, ID3D11RenderTargetView* target, con
     PaintVertex* v = static_cast<PaintVertex*>(m.pData);
     for (int i = 0; i < 6; ++i) {
         const int k = order[i];
-        v[i] = {corners[k][0], corners[k][1], corners[k][2], corners[k][3], uv[k][0], uv[k][1]};
+        v[i] = {corners[k][0], corners[k][1], corners[k][2], corners[k][3], uv[k][0], uv[k][1], opacity};
     }
     ctx->Unmap(vb_, 0);
 

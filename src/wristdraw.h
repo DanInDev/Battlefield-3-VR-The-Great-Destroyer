@@ -4,7 +4,9 @@
 // (wristglance QuickWrist); the ammo card at the held gun's magazine, looked at from the gun's side (wristglance Magazine: the rounds loaded,
 // the magazines left, the grenades; the gun hand the one on the pistol grip, hands::GripHand); the round's objectives' markers while
 // either hand is held flat at the brow (browglance.h): since 2026-12-06 (the owner: "the in-world markers") a marker at each objective where it
-// is in the world (objmarks.h: its letter, its side's colour, its distance), from the client Lua's list (posebridge::Objectives), not the HUD.
+// is in the world (objmarks.h: its letter, its side's colour, its distance), from the client Lua's list (posebridge::Objectives), not the HUD; one out
+// of the view waits at its edge with an arrow ([together] scout_look 0: no markers). Each fades in and out (glancefade.h), and while both hands are on
+// the gun neither the wrist nor the brow counts.
 //
 // Before 2026-12-05: the ammo counter on the right wrist in the game (issue #22): the wrist glance (wristglance.h, #58) on the gun hand's wrist, the counter's picture
 // (wristpanel.h, #59) with the server's counts (posebridge::ServerAmmo: the gun's rounds, the pouch's, the magazine's size), drawn into both eyes'

@@ -3,9 +3,12 @@
 //   1  the line: flags and M-COMs with team, state and place; "-" none; a broken entry skipped, a broken line refused; the request's
 //      " HTTP/1.1" not read; Rush's M-COMs lettered A, B across the map
 //   2  a world point into the head camera's axes: a level head looking along -z, and one turned 90 degrees left
-//   3  the marker's panel: 6 m along the objective's direction, 0.36 m wide (3.4 degrees), turned to the eyes; none behind the head, beside it or
-//      under 4 m away
-//   4  the colours: the other side's orange, ours blue, nobody's white, contested yellow
+//   3  the marker's panel: 6 m along the objective's direction, 0.50 m wide (4.8 degrees), turned to the eyes; none under 4 m away
+//   3b out of the view (45 degrees off, beside, behind, above): at the view's edge on the side to turn to, an arrow that way; no jump as the head turns
+//   3c several at one edge: under each other in their letters' order, inside the view
+//   3e several in view behind each other: the nearest where it is, the farther ones above it, none covering another; those apart left alone
+//   3d the arrow: outside the diamond, its tip the way to turn, with the head tipped too; its picture
+//   4  the colours: the other side's orange, ours blue, nobody's white, changing hands yellow; the game's own icons left out only with both settings on
 //   5  the picture: the diamond's edge in ink, its inside dark and see-through, the letter's strokes, the distance's digits, the corners empty
 // Usage: objmarkstest
 
@@ -76,28 +79,122 @@ void TestToHead() {
     Check(Close(objmarks::Distance(ahead, eye), std::sqrt(2504.0f), 1e-3f), "its distance %.2f m", objmarks::Distance(ahead, eye));
 }
 
+// The angle off the look's middle and its sides, degrees, of a panel's centre seen from the head.
+struct Seen {
+    float right, up, away;
+};
+Seen See(const Pose& head, const V3& at) {
+    const V3 d{at.x - head.position.x, at.y - head.position.y, at.z - head.position.z};
+    const V3 l = wristglance::Rotate({-head.orientation.x, -head.orientation.y, -head.orientation.z, head.orientation.w}, d);
+    return {std::atan2(l.x, -l.z) * 57.2957795f, std::atan2(l.y, std::sqrt(l.x * l.x + l.z * l.z)) * 57.2957795f, std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z)};
+}
+
+objmarks::Round Flags(int n) {
+    objmarks::Round r;
+    r.count = n;
+    for (int i = 0; i < n; ++i)
+        r.item[i].label = static_cast<char>('A' + i);
+    return r;
+}
+
 void TestQuad() {
     printf("3  the marker's panel\n");
     Pose head;
     head.position = {0.0f, 1.6f, 0.0f};
     head.orientation = {};
     const float shape = static_cast<float>(objmarks::kPicHeight) / objmarks::kPicWidth;
-    wristpanel::Quad q;
-    bool ok = objmarks::MarkerQuad(head, {0.0f, 0.0f, -100.0f}, shape, q);
-    Check(ok && Close(q.centre.x, 0.0f, 1e-4f) && Close(q.centre.y, 1.6f, 1e-4f) && Close(q.centre.z, -objmarks::kAt, 1e-4f), "ahead: its centre 6 m ahead (%.2f %.2f %.2f)",
-          q.centre.x, q.centre.y, q.centre.z);
+    objmarks::Spot s = objmarks::SpotFor({0.0f, 0.0f, -100.0f});
+    wristpanel::Quad q = objmarks::MarkerQuad(head, s, shape);
+    Check(s.shown && !s.pinned && Close(q.centre.x, 0.0f, 1e-4f) && Close(q.centre.y, 1.6f, 1e-4f) && Close(q.centre.z, -objmarks::kAt, 1e-4f),
+          "ahead: its centre 6 m ahead (%.2f %.2f %.2f), no arrow", q.centre.x, q.centre.y, q.centre.z);
     const float degrees = 2.0f * std::atan(0.5f * q.width / objmarks::kAt) * 57.2957795f;
-    Check(Close(q.width, objmarks::kMarkerWidth, 1e-5f) && Close(degrees, 3.4f, 0.1f) && Close(q.height, q.width * shape, 1e-5f), "%.2f m wide, %.2f degrees",
+    Check(Close(q.width, objmarks::kMarkerWidth, 1e-5f) && Close(degrees, 4.8f, 0.1f) && Close(q.height, q.width * shape, 1e-5f), "%.2f m wide, %.2f degrees",
           q.width, degrees);
     Check(Close(q.corners[0].x, -q.width / 2, 1e-4f) && q.corners[0].y > q.corners[3].y && Close(q.corners[0].z, -objmarks::kAt, 1e-4f), "turned to the eyes, its top up");
-    ok = objmarks::MarkerQuad(head, {30.0f, 10.0f, -40.0f}, shape, q);
-    const float l = std::sqrt(30.0f * 30.0f + 10.0f * 10.0f + 40.0f * 40.0f);
-    V3 d{q.centre.x - head.position.x, q.centre.y - head.position.y, q.centre.z - head.position.z};
+    s = objmarks::SpotFor({20.0f, 8.0f, -40.0f});
+    q = objmarks::MarkerQuad(head, s, shape);
+    const float l = std::sqrt(20.0f * 20.0f + 8.0f * 8.0f + 40.0f * 40.0f);
+    const V3 d{q.centre.x - head.position.x, q.centre.y - head.position.y, q.centre.z - head.position.z};
     const float dl = std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
-    Check(ok && Close(dl, objmarks::kAt, 1e-3f) && Close(d.x / dl, 30.0f / l, 1e-4f) && Close(d.y / dl, 10.0f / l, 1e-4f), "up and right: along its direction");
-    Check(!objmarks::MarkerQuad(head, {0.0f, 0.0f, 50.0f}, shape, q), "behind the head: none");
-    Check(!objmarks::MarkerQuad(head, {50.0f, 0.0f, 0.0f}, shape, q), "beside the head: none");
-    Check(!objmarks::MarkerQuad(head, {0.0f, 0.0f, -2.0f}, shape, q), "2 m away: none (the player is at it)");
+    Check(s.shown && !s.pinned && Close(dl, objmarks::kAt, 1e-3f) && Close(d.x / dl, 20.0f / l, 1e-4f) && Close(d.y / dl, 8.0f / l, 1e-4f), "up and right: along its direction");
+    Check(!objmarks::SpotFor({0.0f, 0.0f, -2.0f}).shown, "2 m away: none (the player is at it)");
+
+    printf("3b out of the view: pinned at its edge\n");
+    struct Case {
+        const char* what;
+        V3 at;
+        float right, up, ax, ay;
+    };
+    const Case cases[] = {{"45 degrees right", {50, 0, -50}, 33, 0, 1, 0}, {"beside, to the left", {-80, 0, 0}, -33, 0, -1, 0}, {"beside, 40 m up", {80, 40, 0}, 33, 0, 1, 0},
+                          {"behind, a little left", {-5, 10, 90}, -33, 0, -1, 0}, {"straight behind", {0, 0, 90}, 33, 0, 1, 0},
+                          {"a roof 60 degrees up ahead", {0, 87, -50}, 0, 24, 0, 1}};
+    for (const Case& c : cases) {
+        s = objmarks::SpotFor(c.at);
+        const Seen at = See(head, objmarks::MarkerQuad(head, s, shape).centre);
+        Check(s.shown && s.pinned && Close(at.right, c.right, 0.5f) && Close(at.up, c.up, 0.5f) && Close(s.ax, c.ax, 0.02f) && Close(s.ay, c.ay, 0.02f),
+              "%s: %.0f degrees right, %.0f up, the arrow (%.2f %.2f)", c.what, at.right, at.up, s.ax, s.ay);
+    }
+    // All the way round, level and 20 degrees up: never a jump as the head turns (but behind, from one side to the other), never out of the edge.
+    float jump = 0.0f, out = 0.0f;
+    for (const float height : {0.0f, 36.0f}) {
+        objmarks::Spot last = objmarks::SpotFor({0.0f, height, -100.0f});
+        for (float a = 0.25f; a < 180.0f; a += 0.25f) {
+            s = objmarks::SpotFor({100.0f * std::sin(a / 57.2957795f), height, -100.0f * std::cos(a / 57.2957795f)});
+            jump = std::fmax(jump, std::hypot(s.x - last.x, s.y - last.y));
+            out = std::fmax(out, (s.x / objmarks::kEdgeX) * (s.x / objmarks::kEdgeX) + (s.y / objmarks::kEdgeY) * (s.y / objmarks::kEdgeY));
+            if (!s.shown)
+                jump = 1.0f;
+            last = s;
+        }
+    }
+    Check(jump < 0.02f && out < 1.001f, "turning half round: %.3f of a step at most a quarter degree, %.3f of the edge at most", jump, out);
+
+    printf("3c several at one edge\n");
+    const objmarks::Round five = Flags(5);
+    const V3 right[5] = {{90, 0, 10}, {80, 2, 30}, {70, -3, -5}, {90, 0, 12}, {60, 1, 60}};
+    objmarks::Spot spots[objmarks::kMost];
+    objmarks::Spots(five, right, spots);
+    bool ordered = true, inside = true;
+    for (int i = 0; i < 5; ++i) {
+        inside = inside && spots[i].pinned && spots[i].x > 0.3f && spots[i].x <= objmarks::kEdgeX + 1e-4f && std::fabs(spots[i].y) <= objmarks::kEdgeY + 1e-3f && spots[i].ax == 1.0f;
+        ordered = ordered && (i == 0 || Close(spots[i - 1].y - spots[i].y, objmarks::kGapY, 1e-4f));
+    }
+    Check(ordered && inside, "five to the right: A to E down the right edge, a marker's height apart (%.2f to %.2f)", spots[0].y, spots[4].y);
+    const V3 both[3] = {{90, 0, 10}, {0, 0, -100}, {-90, 0, 10}};
+    objmarks::Spots(Flags(3), both, spots);
+    Check(spots[0].x > 0.6f && !spots[1].pinned && spots[1].x == 0.0f && spots[2].x < -0.6f && spots[0].y == 0.0f && spots[2].y == 0.0f, "one each side, one ahead: each where it was");
+
+    printf("3e several in view behind each other\n");
+    const V3 street[5] = {{4, 0, -280}, {0, 1, -120}, {-3, 0, -135}, {60, 0, -200}, {-70, 2, -210}};
+    objmarks::Spots(Flags(5), street, spots);
+    bool apart = true;
+    for (int i = 0; i < 5; ++i)
+        for (int k = 0; k < i; ++k)
+            apart = apart && (std::fabs(spots[i].x - spots[k].x) >= objmarks::kApartX || std::fabs(spots[i].y - spots[k].y) >= objmarks::kGapY - 1e-3f);
+    Check(apart && Close(spots[1].y, 1.0f / 120, 1e-5f) && spots[2].y > spots[1].y && spots[0].y > spots[2].y, "three down one street: the nearest where it is, the next above (%.3f, %.3f, %.3f)",
+          spots[1].y, spots[2].y, spots[0].y);
+    Check(Close(spots[3].x, 0.3f, 1e-5f) && spots[3].y == 0.0f && Close(spots[4].x, -1.0f / 3, 1e-5f), "those to the sides left where they are");
+
+    printf("3d the arrow\n");
+    for (int roll = 0; roll < 2; ++roll) {
+        if (roll)
+            head.orientation = {0.0f, 0.0f, std::sin(0.175f), std::cos(0.175f)};  // the head tipped 20 degrees to the left
+        s = objmarks::SpotFor({-80, 0, 10});
+        q = objmarks::MarkerQuad(head, s, shape);
+        const wristpanel::Quad a = objmarks::ArrowQuad(head, s, q);
+        const float pixel = q.width / objmarks::kPicWidth;
+        const V3 diamond{q.centre.x + q.up.x * 20 * pixel, q.centre.y + q.up.y * 20 * pixel, q.centre.z + q.up.z * 20 * pixel};
+        const V3 off{a.centre.x - diamond.x, a.centre.y - diamond.y, a.centre.z - diamond.z};
+        const float far_ = std::sqrt(off.x * off.x + off.y * off.y + off.z * off.z);
+        const V3 tip{(a.corners[1].x + a.corners[2].x) / 2, (a.corners[1].y + a.corners[2].y) / 2, (a.corners[1].z + a.corners[2].z) / 2};
+        const Seen t = See(head, tip), c = See(head, a.centre);
+        Check(far_ > objmarks::kDiamondHalf * pixel && t.right < c.right - 0.5f && Close(t.up, c.up, 0.4f), "%s: outside the diamond (%.2f m), its tip further left",
+              roll ? "the head tipped" : "level", far_);
+    }
+    std::vector<unsigned char> arrow;
+    objmarks::ArrowPicture(arrow);
+    const auto at = [&](int x, int y) { return &arrow[(static_cast<size_t>(y) * objmarks::kArrowSize + x) * 4]; };
+    Check(at(21, 16)[0] > 200 && at(21, 16)[3] > 200 && at(8, 16)[3] == 0 && at(0, 0)[3] == 0, "its picture: white at the tip, open behind it");
 }
 
 void TestInk() {
@@ -110,7 +207,10 @@ void TestInk() {
     Check(objmarks::Ink(o, 1) == objmarks::kInkNobody, "nobody's: white");
     o.team = 1;
     o.state = 'x';
-    Check(objmarks::Ink(o, 1) == objmarks::kInkContested, "contested: yellow");
+    Check(objmarks::Ink(o, 1) == objmarks::kInkContested, "changing hands: yellow");
+    Check(!std::strcmp(objmarks::Without(true, true), "CapturepointManager") && !std::strcmp(objmarks::Without(false, true), "-") &&
+              !std::strcmp(objmarks::Without(true, false), "-") && !std::strcmp(objmarks::Without(false, false), "-"),
+          "the game's own icons taken off the HUD with wrist_panels and scout_look on, and not otherwise");
 }
 
 void TestPicture() {

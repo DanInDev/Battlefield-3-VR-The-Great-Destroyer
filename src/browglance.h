@@ -10,8 +10,10 @@
 //     shades the eyes), and the hand above the eyes' line (not the gun shouldered: its grip is under the cheek, wristglancetest's aim);
 //   - the palm's side turned down or towards the face (cos 0.3 with the head's down or its back): a hand rubbing the brow from the side, the
 //     palm facing out, doesn't count;
-//   - held 0.15 s before it shows; kept while the grip stays within 18 cm and above the eyes' line; hidden 0.35 s after that fails;
-//   - a hand that isn't tracked, or is busy (holding a magazine or a grenade: the caller's), counts as away. Either hand does it.
+//   - held 0.25 s before it shows (0.15 s till 2026-12-16: a hand wiping past the brow on the bench brought the markers up); kept while the grip stays within 18 cm and above the eyes' line; hidden 0.35 s after that fails;
+//   - a hand that is busy (holding a magazine or a grenade, both hands on the gun: the caller's) counts as away. Either hand does it;
+//   - a hand that isn't tracked counts as away, but one lost while it was at the brow stays for 2 s more: a controller held against the headset is
+//     where its cameras don't see it (2026-12-16; the owner's test of 2026-12-06 saw the markers "mostly gone").
 
 #include "wristglance.h"
 
@@ -26,8 +28,9 @@ struct Config {
     float stayRadius = 0.18f;               // kept within this
     float minAbove = 0.0f;                  // the grip at least this far above the eyes' line (the head's y), metres
     float palm = 0.3f;                      // cos: the palm's side at least this towards the head's down or back
-    float dwell = 0.15f;                    // seconds held before it shows
+    float dwell = 0.25f;                    // seconds held before it shows
     float hideDelay = 0.35f;                // seconds away before it hides
+    float lostStay = 2.0f;                  // seconds a hand lost at the brow still counts as there
 };
 
 namespace detail {
@@ -67,14 +70,24 @@ public:
 
     // Whether the objectives are shown after this frame. hands[0] the left grip, [1] the right; tracked and busy per hand.
     bool Update(const Pose& head, const Pose (&grips)[2], const bool (&tracked)[2], const bool (&busy)[2], float seconds) {
+        seconds = seconds > 0.0f ? seconds : 0.0f;
         bool show = false, stay = false;
         for (int h = 0; h < 2; ++h) {
-            if (!tracked[h] || busy[h])
+            if (busy[h]) {
+                there_[h] = false;
                 continue;
+            }
+            if (!tracked[h]) {
+                lost_[h] += seconds;
+                there_[h] = there_[h] && lost_[h] <= config_.lostStay;
+                stay = stay || there_[h];
+                continue;
+            }
+            lost_[h] = 0.0f;
             show = show || HandAtBrow(head, grips[h], h, config_, config_.showRadius, true);
-            stay = stay || HandAtBrow(head, grips[h], h, config_, config_.stayRadius, false);
+            there_[h] = HandAtBrow(head, grips[h], h, config_, config_.stayRadius, false);
+            stay = stay || there_[h];
         }
-        seconds = seconds > 0.0f ? seconds : 0.0f;
         if (!visible_) {
             timer_ = show ? timer_ + seconds : 0.0f;
             if (show && timer_ >= config_.dwell) {
@@ -96,6 +109,8 @@ private:
     Config config_;
     bool visible_ = false;
     float timer_ = 0.0f;
+    bool there_[2] = {};   // each hand within the stay radius when last seen
+    float lost_[2] = {};   // seconds since it was seen
 };
 
 }  // namespace browglance

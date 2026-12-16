@@ -926,13 +926,15 @@ void GrabHud(ID3D11DeviceContext* ctx, const std::function<void()>& draw, const 
     std::lock_guard lock(g_grabMutex);
     if (!g_grabWant.on || g_grab.failed)
         return;
-    // Only the draws into the window (both eyes side by side: twice as wide as high). Some of the HUD's draws go into a 1024x1024 picture of its own
-    // first (the bench 2026-12-03, likely the minimap's): grabbed too, the picture was made again at each change of size and so cleared, a black grab.
-    if (!(viewport.Width > 0.0f) || std::fabs(viewport.Width - 2.0f * viewport.Height) > 1.0f)
+    // Only the draws into the window (the caller's OnWindow), laid out for both eyes side by side or squeezed into one eye's square of it (hudgrab
+    // LaidOut). Some of the HUD's draws go into a 1024x1024 picture of its own first (the bench 2026-12-03, likely the minimap's): grabbed too, the
+    // picture was made again at each change of size and so cleared, a black grab.
+    const hudgrab::View drawn{viewport.TopLeftX, viewport.TopLeftY, viewport.Width, viewport.Height}, laid = hudgrab::LaidOut(drawn);
+    if (!(laid.w > 0.0f) || std::fabs(laid.w - 2.0f * laid.h) > 1.0f)
         return;
     hudgrab::Plan plan;
     const hudgrab::Rect want = g_grabWant.For(viewport);
-    if (!hudgrab::PlanFor({viewport.TopLeftX, viewport.TopLeftY, viewport.Width, viewport.Height}, want, g_grabWant.width, plan))
+    if (!hudgrab::PlanFor(laid, want, g_grabWant.width, plan))
         return;
     ID3D11RenderTargetView* rtvs[D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT] = {};
     ID3D11DepthStencilView* dsv = nullptr;
@@ -996,8 +998,8 @@ void GrabHud(ID3D11DeviceContext* ctx, const std::function<void()>& draw, const 
     bool inside = true;
     D3D11_RECT cut{};
     if (scissorOn) {
-        const hudgrab::Pixels s = hudgrab::ScissorFor(plan, savedCount ? hudgrab::Pixels{saved[0].left, saved[0].top, saved[0].right, saved[0].bottom}
-                                                                        : hudgrab::Pixels{});
+        const hudgrab::Pixels s = hudgrab::ScissorFor(
+            plan, savedCount ? hudgrab::LaidOut(drawn, {saved[0].left, saved[0].top, saved[0].right, saved[0].bottom}) : hudgrab::Pixels{});
         cut = {s.left, s.top, s.right, s.bottom};
         inside = s.left < s.right && s.top < s.bottom;
     }
@@ -1976,7 +1978,9 @@ bool Draw(ID3D11DeviceContext* ctx, UINT count, const std::function<void()>& dra
     // The minimap on the left wrist (#53): its corner left out of the eyes' copies of the HUD's own draws into the window (as grabbed: GrabHud).
     // (Up to three holes: the draw cut round the last inside each band round the one before; an inner DrawOutside takes its band's scissor as its clip.)
     hudgrab::Rect holes[3];
-    const int holeCount = hud && !reads && window ? HolesWanted(viewport, holes) : 0;
+    // (The game's own pictures it draws the HUD from, a 1024x1024 one, are square too: only what goes onto the window.)
+    const bool ontoWindow = hud && !reads && (window || OnWindow(ctx));
+    const int holeCount = ontoWindow ? HolesWanted(viewport, holes) : 0;
     const bool hideHole = holeCount > 0;
     const std::function<void()> third = [&] { DrawOutside(ctx, draw, holes[2]); };
     const std::function<void()> inner = [&] { DrawOutside(ctx, holeCount > 2 ? third : draw, holes[1]); };
@@ -1999,7 +2003,7 @@ bool Draw(ID3D11DeviceContext* ctx, UINT count, const std::function<void()>& dra
             DrawMovedRight(ctx, eyeDraw, viewport);
     }
     // The HUD grab (#53): the HUD's own draws (not what reads the scene) once more, unplaced, into the mod's picture of a part of its layout.
-    if (hud && !reads)
+    if (ontoWindow)
         GrabHud(ctx, draw, viewport);
     if (fix != 2)
         ++g_hudDraws;

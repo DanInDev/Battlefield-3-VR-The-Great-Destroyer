@@ -11,6 +11,8 @@
 //      point in the window isn't on a square's edge has the window's colour there (the corner's square in, the one beside it out)
 //   5  on WARP: a quad over the whole window drawn once for each band round the hole (additive): the hole untouched, every other pixel drawn
 //      exactly once, for the window's own viewport, an eye's copy moved right, and a game scissor rectangle on
+//   6  the HUD drawn into one eye's square of the window: planned for the whole window it was laid out for, so a point of the layout lands on the same
+//      picture pixel as from the window's own viewport, its scissor rectangle too; a viewport of another shape is left as it is
 // Usage: hudgrabtest
 
 #include <d3d11.h>
@@ -351,11 +353,28 @@ void HoleOnGpu(Gpu& g) {
 
 }  // namespace
 
+void SqueezedChecks() {
+    using namespace hudgrab;
+    const Rect band{0.03f, 0.82f, 0.97f, 0.965f};
+    const View window{0, 0, 5800, 2900}, eye{0, 0, 2900, 2900};
+    Plan w, e;
+    const bool ok = PlanFor(LaidOut(window), band, 4096, w) && PlanFor(LaidOut(eye), band, 4096, e);
+    Check(ok && w.width == e.width && w.height == e.height && w.height == 316 && std::fabs(w.viewport.x - e.viewport.x) < 0.01f &&
+              std::fabs(w.viewport.w - e.viewport.w) < 0.01f && std::fabs(w.viewport.y - e.viewport.y) < 0.01f,
+          "6  an eye's square planned as the window: %dx%d, the viewport the same", e.width, e.height);
+    const Pixels a = ScissorFor(w, LaidOut(window, {400, 2500, 800, 2800})), b = ScissorFor(e, LaidOut(eye, {200, 2500, 400, 2800}));
+    Check(a.left == b.left && a.right == b.right && a.top == b.top && a.bottom == b.bottom && a.left < a.right, "6  its scissor rectangle the same: %ld-%ld, %ld-%ld",
+          b.left, b.right, b.top, b.bottom);
+    const View wide = LaidOut(View{0, 0, 2900, 1630});
+    Check(wide.w == 2900 && wide.h == 1630 && !Squeezed({0, 0, 0, 0}), "6  a 16:9 viewport left as it is");
+}
+
 int main() {
     printf("hudgrabtest: the HUD grab and its hole (src/hudgrab.h, #53)\n");
     PlanChecks();
     CornerAndScissorChecks();
     HoleChecks();
+    SqueezedChecks();
     Gpu g;
     if (!MakeGpu(g)) {
         Skip("4, 5  no software graphics card (WARP) here");

@@ -1,0 +1,63 @@
+title a hand at the brow shows the objectives' markers, in the world or at the view's edge; aiming and reaching for a holster don't
+# Needs wrist_panels=1 under [together], and a round with objectives (Conquest or Rush). The pictures: scout_left (the left hand; a
+# marker out of the view stands at its edge with an arrow), scout_right (the right hand), scout_aim (aiming: none).
+bench key 1
+wait 2
+sim 0 head 0 0 0 0 0 0 over 0.4
+sim 0 left -0.25 -0.45 -0.25 0 0 0 over 0.4
+sim 0 right squeeze 0
+sim 0 right 0.22 -0.45 -0.25 0 0 0 over 0.4
+sim 1.2 say at rest
+mark
+# a hand waved past the brow on its way up: no markers
+sim 0 left -0.04 0.06 -0.10 -90 15 -80 over 0.3
+sim 0.32 left -0.25 -0.45 -0.25 0 0 0 over 0.3
+sim 1.2 say brushed past
+never 0 Wrist: the objectives' markers shown
+# the left hand at the brow, flat over the eyes
+sim 0 left -0.04 0.06 -0.10 -90 15 -80 over 0.4
+sim 2.0 save scout_left
+sim 2.3 say left at the brow
+log 1 Wrist: the objectives' markers shown
+log 1 Wrist: the objectives' markers: [1-9]\d* of \d+ drawn
+# lost there (the headset's cameras don't see a hand at the brow): they stay a while, and go when it isn't seen again
+mark
+sim 0 left lost
+sim 1.2 say lost a second
+never 0 Wrist: the objectives' markers hidden
+sim 2.5 say lost for good
+log 1 Wrist: the objectives' markers hidden
+sim 0 left -0.25 -0.45 -0.25 0 0 0 over 0.4
+sim 0.5 left seen
+sim 1.2 say down
+# the right hand
+mark
+sim 0 right 0.04 0.06 -0.10 90 15 80 over 0.4
+sim 2.0 save scout_right
+sim 2.3 say right at the brow
+log 1 Wrist: the objectives' markers shown
+sim 0 right 0.22 -0.45 -0.25 0 0 0 over 0.4
+sim 1.5 say right down
+log 1 Wrist: the objectives' markers hidden
+mark
+# the right hand over the shoulder, at the chest and at the hip
+sim 0 right 0.18 0.02 0.12 0 60 0 over 0.5
+sim 1.2 right -0.10 -0.27 -0.10 60 0 0 over 0.5
+sim 2.2 right 0.22 -0.75 0 0 -60 0 over 0.5
+sim 3.2 say reached for what is worn
+never 0 Wrist: the objectives' markers shown
+# the rifle shouldered, both hands on it, the eye at the sights
+sim 0 right 0.10 -0.50 -0.12 0 -20 0 over 0.5
+sim 0.8 right squeeze 1 over 0.1
+sim 1.1 right 0.04 -0.10 -0.22 0 0 0 over 0.5
+sim 1.8 left 0.02 -0.07 -0.55 0 0 0 over 0.4
+sim 2.4 left squeeze 1 over 0.1
+sim 4.5 save scout_aim
+sim 4.8 say aiming
+never 0 Wrist: the objectives' markers shown
+never 0 Wrist: the minimap shown
+sim 0 left squeeze 0
+sim 0.3 right squeeze 0
+sim 0.5 left -0.25 -0.45 -0.25 0 0 0 over 0.3
+sim 0.5 right 0.22 -0.45 -0.25 0 0 0 over 0.3
+sim 1.2 say done

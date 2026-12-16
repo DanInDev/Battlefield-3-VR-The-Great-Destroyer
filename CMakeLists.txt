@@ -1038,11 +1038,12 @@ add_executable(bodyzonetest tools/bodyzonetest.cpp)
 # wrist's the ammo counter; after 0.25 s, hidden 0.3 s after looking away; never while the support hand braces the gun, at the low ready, aiming
 # down the sights, shouldered or in a sprint's swing; mirrored left-handed.
 add_executable(wristglancetest tools/wristglancetest.cpp)
-# The scout's look (src/browglance.h, the owner 2026-12-05): either hand flat at the eyebrow shows the objectives after 0.15 s, hidden 0.35 s
+# The scout's look (src/browglance.h, the owner 2026-12-05; kept 2 s for a hand the cameras lose there, the panels' fade src/glancefade.h): either hand flat at the eyebrow shows the objectives after 0.15 s, hidden 0.35 s
 # after it drops; never the gun shouldered, the palm out, above the head, under the eyes' line, a busy or lost hand; moves with the head.
 add_executable(browglancetest tools/browglancetest.cpp)
 # The scout's look's in-world markers (src/objmarks.h, the owner 2026-12-06): the client Lua's objectives line read, each objective's direction
-# from the head camera, its marker 6 m along it at 3.4 degrees wide (none behind, beside or under 4 m), its colour by side, its picture.
+# from the head camera, its marker 6 m along it at 4.8 degrees wide (none under 4 m), pinned at the view's edge with an arrow when out of it (several
+# there in their letters' order), its colour by side, its picture.
 add_executable(objmarkstest tools/objmarkstest.cpp)
 # The wrist minimap the mod draws itself (src/radar.h, issue #89): the client Lua's teammates line read, the heading from the head, a point's place
 # in the round picture (ahead up, turned with the player, past 80 m pinned at the rim), the picture painted: the disc, the squad green, the team blue,
@@ -1079,7 +1080,7 @@ target_link_libraries(wristdrawtest PRIVATE d3d11 d3dcompiler)
 # A rectangle of the HUD's layout grabbed into a picture of its own and left out of the eyes' copies (src/hudgrab.h, issue #53: the minimap on the
 # left wrist): the plan for the whole window and the measured corner (512x409 as on the bench), the corner by window shape, the game's scissor moved,
 # the bands round a hole against every pixel of 400 random cases; on WARP the corner's picture against the window it was drawn from, and a quad drawn
-# through the bands: the hole untouched, everything else drawn once.
+# through the bands: the hole untouched, everything else drawn once; the HUD drawn into one eye's square planned as the window it was laid out for.
 add_executable(hudgrabtest tools/hudgrabtest.cpp)
 target_compile_definitions(hudgrabtest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 target_link_libraries(hudgrabtest PRIVATE d3d11 d3dcompiler)

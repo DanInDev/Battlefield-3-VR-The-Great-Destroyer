@@ -236,3 +236,6 @@ read and carried along, and a fifth on subagents, most of that on repeat verifie
   controllers still move the hands then, so only the shot is missing. `bench-scenario.ps1` says so beside a failed check.
 - 2026-12-16: our server crashed on its own after 40 minutes (a dump in VU's `dumps`, a "VU Error" window left), cause not looked into. The next `start` waited
   3 minutes and gave up; `vu-server.ps1 start` alone a moment later worked.
+- 2026-12-16 (#100): **Conquest's round restarts about 30 s after the first player joins** an empty server, and puts everyone back on the deploy screen: pictures and scenarios
+  run then show only the menu. `together-bench.ps1 deploy -Sim` a second time and it holds. `together-bench.ps1 start` right after `vu-server.ps1 start` fails: wait till
+  `vu-server.ps1 rcon bfvr.sync stats` answers `seen=`. In PowerShell a helper function named `R` runs `Invoke-History` instead (an alias).

@@ -88,3 +88,46 @@ For every together player, not only those with the wrist panels: `auto` changes 
 - The server switch (`bfvr.sync points on|off`, bfvr-sync 0.2.14) reaches the DLL (`/hud/points/<1|0>`). Off, it leaves `hudsafe::kPoints`
   (x 0.36-0.64, y 0.52-0.70: the usual place below the crosshair, clear of the squad list, minimap and counter) out of the eyes. That
   rectangle is a guess until the first kill is measured.
+
+## 2026-12-16: the HUD's parts by name (#100)
+
+The game names every part of its HUD. At VeniceEXT's hook `UI:PushScreen` the screen is a `UIGraphAsset`; its `nodes` that are `WidgetNode`s carry an
+`instanceName`. Read on our server (VU build 21097, bfvr-sync 0.2.19 and a probe telling a listener on 127.0.0.1), on foot:
+
+| Screen (`UI/Flow/Screen/...`) | Its parts |
+|---|---|
+| `HudScreen` | `DamageIndicator_01`, `LogMessage_01` (the kill feed), `InteractionManager_01` (the use prompts), `HudMessage_02`, `ObjectiveMessage_01`, `TooltipMessage_01`, `AlertManager_01` |
+| `HudMPScreen` | `Hitindicator_01`, `HudMessage_01` `02` `04` `05`, `Health_01`, `PassangerList_01`, `VehicleHealth_01`, `Ammo_01`, `HudAlertMessage_01` `02`, `SupportIconManager_01`, `ScoreAggregator_01` (the points), `LatencyIndicator_01` |
+| `HudConquestScreen` | `TicketCounter_01`, `CapturepointManager_01`, `ObjectiveBar_01`, `MapmarkerManager_01`, `HudBackgroundWidget_01`, `Minimap_01`, `Compass_01`, `SquadList_00`, `HudMessage_00` |
+| `HudRushScreen` | the same without `CapturepointManager_01` |
+| `HudTDMScreen` | the same as Rush's without `ObjectiveBar_01` |
+| `Chat/ChatLogScreen` | `ChatLog_01`, `TextField_01` |
+| `Weapon/CrosshairDefault` | `Crosshair_01` |
+| `Vehicle/DefaultTrackingScreen` | `TrackingAndLockingManager_01` `02` |
+
+What each part is comes from its name, but for three seen on the bench: the squad list's four yellow rows went with `SquadList_00`, the small flag icons
+in the view with `CapturepointManager_01`, and the icons stayed with `MapmarkerManager_01` gone.
+
+**Taking one off:** `asset:MakeWritable()`, `asset.nodes:erase(i)` in the hook, before the screen is made. It stays off till the client loads the level again;
+a round's restart keeps it off. `ext/Client/hudelements.lua` does it for the parts the DLL names (`GET /hud/without`, `objmarks.h` kWithout):
+`CapturepointManager`, with `wrist_panels` and `scout_look` both on. Rush needs none: as defender and as attacker the game drew no M-COM icon in
+the view in any direction (Seine Crossing; it does mark them on its minimap).
+
+**A flag's state** (`CapturePointEntity`, watched through captures): nobody's: `team` 0, `contested` TRUE, `controlled` false; changing hands: `team` the flag on the
+pole's, `contested` false, `controlled` false, `location` 0 to 1 its height; held: `controlled` true. (`contested` alone read every neutral flag as fought over.)
+
+## 2026-12-16: the HUD drawn into one eye's square
+
+The layout is always the one for both eyes' window (2:1), but the game draws it through one of two viewports, the same for a whole level: the whole
+window (5800x2900), or one eye's square of it (2900x2900), squeezed to half its width. Which one changes from start to start and level to level; what decides it is not found.
+With the square one the HUD is whole in each eye (narrow); with the wide one each eye shows its left half. Till this day the grab took only the wide one: on the others
+the wrist's map was a black card ("1 HUD draws" in the log instead of ~110) and the game's minimap and counter stayed in the eyes. A corner's share of the
+viewport is the same in both, so `hudgrab::LaidOut` plans the square one as the window.
+
+## 2026-12-16: why the markers at the brow were "mostly gone" (#91), and the map off the wrist
+
+- The markers were drawn only where an objective was in view: with Rush's two stations 70-100 degrees aside the log said "0 of 2 drawn". Now one out of the view waits
+  at its edge with an arrow. Also: a hand against the headset is where its cameras don't see it, so a hand lost at the brow counts as there for 2 s; and the objectives
+  are told again every 10 s (a line lost before the DLL listened was never told again).
+- The map hung under the little finger, 10 cm off the drawn wrist: OpenXR's grip -z runs from the little finger to the thumb, not along the forearm. The way to the
+  elbow in the grip's axes is (0, sin 60, cos 60) for a Touch controller (`wristglance::kToElbow`).

@@ -447,12 +447,12 @@ float Dist(V3 a, V3 b) { return std::sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y
 void Place() {
     printf("5  the place\n");
     using namespace wristpanel;
-    // The right forearm held across in front of the chest: the grip at (0.15, 1.10, -0.35), its handle (-z) pointing left (turned 90 degrees about y),
-    // the eyes at (0, 1.60, 0).
+    // The right forearm held across in front of the chest: the grip at (0.15, 1.10, -0.35), the controller pointing left (turned 90 degrees about y), so
+    // the elbow to the right (+x), the thumb up; the eyes at (0, 1.60, 0). A Touch grip is its aim turned 60 degrees about its own x (wristglance kToElbow).
     Pose grip;
     grip.position = {0.15f, 1.10f, -0.35f};
     const float h = 0.70710678f;
-    grip.orientation = {0.0f, h, 0.0f, h};  // +90 degrees about y: -z (the handle) to -x, +z (towards the elbow) to +x, +x to -z
+    grip.orientation = {0.5f * h, 0.8660254f * h, -0.5f * h, 0.8660254f * h};  // +90 degrees about y (+x to -z), then +60 about x
     const V3 eye{0.0f, 1.60f, 0.0f};
     const Quad q = PanelOn(grip, 1, eye, 0.75f);
     // Worked out here: the centre 12 cm towards the elbow (+x) and 3 cm round the arm (the right hand: -x of the grip, here +z).

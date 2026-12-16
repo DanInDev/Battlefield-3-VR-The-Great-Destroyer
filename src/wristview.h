@@ -78,16 +78,11 @@ inline void BenchPose(Pose& head, Pose& grip, int hand = 1, float side = 0.0f) {
     head.orientation = {std::sin(half), 0.0f, 0.0f, std::cos(half)};
     const V3 look = wristglance::Rotate(head.orientation, {0.0f, 0.0f, -1.0f});
     const V3 point{head.position.x + look.x * 0.35f + side, head.position.y + look.y * 0.35f, head.position.z + look.z * 0.35f};
-    // The grip's axes: x along the look (so -x, the right palm's side, faces the eyes), z the room's +x, y = z x x; the left's both turned round y.
+    // The grip's x along the look (so -x, the right palm's side, faces the eyes; the left's turned round), the elbow along the room's +x (the left's -x).
     const float m = hand == 0 ? -1.0f : 1.0f;
-    const V3 x{look.x * m, look.y * m, look.z * m}, z{m, 0.0f, 0.0f};
-    const V3 y{z.y * x.z - z.z * x.y, z.z * x.x - z.x * x.z, z.x * x.y - z.y * x.x};
-    // The quaternion of the rotation whose columns are x, y, z (Shepperd's way, the trace's branch: it is positive here).
-    const float trace = x.x + y.y + z.z;
-    const float s = std::sqrt(trace + 1.0f) * 2.0f;
-    grip.orientation = {(y.z - z.y) / s, (z.x - x.z) / s, (x.y - y.x) / s, 0.25f * s};
-    // The glance point sits 8 cm along +z from the grip (wristglance Config's offset).
-    grip.position = {point.x - z.x * 0.08f, point.y - z.y * 0.08f, point.z - z.z * 0.08f};
+    grip.orientation = wristglance::GripAlong({look.x * m, look.y * m, look.z * m}, {m, 0.0f, 0.0f});
+    // The glance point sits 8 cm towards the elbow from the grip (wristglance Config's offset).
+    grip.position = {point.x - m * 0.08f, point.y, point.z};
 }
 
 // The pixel (from the eye picture's top left) a clip point lands on, in a picture width x height.
