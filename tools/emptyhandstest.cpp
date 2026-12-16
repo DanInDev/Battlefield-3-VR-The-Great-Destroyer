@@ -841,7 +841,9 @@ void RowsJumps() {
         const bool old = aimrules::IsOwn(own, 45.0f * kDeg, end), held = aimrules::IsOwn(own, 59.9f * kDeg, end + aimrules::kOwnYawMs + 1);
         aimrules::JumpWatch w;
         const bool scene = aimrules::JudgeJump(w, 30.0f * kDeg, false, true, end, far_) == aimrules::Jump::kScripted;
-        const bool none = !aimrules::IsOwn(aimrules::OwnYaws{}, 0.0f, 5);
+        aimrules::OwnYaws north;
+        aimrules::NoteOwn(north, 359.99f * kDeg, t0);
+        const bool none = !aimrules::IsOwn(aimrules::OwnYaws{}, 0.0f, 5) && aimrules::IsOwn(north, 0.005f * kDeg, t0 + 14);  // (and across north)
         Report("A8", "the game holding a yaw the mod wrote is its look read elsewhere (#98), never a scripted moment, a gun in hand or not, where the rule before said one; a "
                      "yaw never written, one written over 0.5 s ago and one held longer than that are judged as before; a scene's turn still at once",
                replay(true, true) == 0 && replay(true, false) == 0 && replay(false, true) > 0 && replay(false, false) > 0 && newest && !between && !far_ && !old &&
@@ -1197,7 +1199,7 @@ void RowsSource() {
     }
     {
         const std::string update = BodyOf(aim, "bool Update(float headYaw, float headPitch, float turn, const float* body) {");
-        const bool jumps = Has(update, "const aimrules::Jump jump = aimrules::JudgeJump(g_jumps, moved, armed, g_scriptedOn.load(std::memory_order_relaxed), tick,") &&
+        const bool jumps = Has(update, "const aimrules::Jump jump = aimrules::JudgeJump(g_jumps, moved, armed, g_scriptedOn.load(std::memory_order_relaxed), tick,") && Has(update, "Together() && aimrules::IsOwn(g_ownYaws, now, tick));") &&
                            Has(update, "aimrules::NoteFront(g_jumps, pid == GetCurrentProcessId(), GetTickCount64());") &&
                            Before(update, "aimrules::NoteFront(g_jumps,", "if (!Targets(yawAddress, pitchAddress)) {") &&
                            Has(update, "} else if (jump == aimrules::Jump::kScripted) {\n            g_scripted = true;") &&

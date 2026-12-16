@@ -1110,7 +1110,7 @@ inline void NoteOwn(OwnYaws& o, float yaw, uint64_t now) {
 }
 inline bool IsOwn(const OwnYaws& o, float yaw, uint64_t now) {
     for (int i = 0; i < kOwnYaws; ++i)
-        if (o.at[i] && now >= o.at[i] && now - o.at[i] <= kOwnYawMs && std::fabs(yaw - o.yaw[i]) <= 0.0005f)
+        if (o.at[i] && now >= o.at[i] && now - o.at[i] <= kOwnYawMs && std::fabs(std::remainder(yaw - o.yaw[i], 6.2831853f)) <= 0.0005f)
             return true;
     return false;
 }
@@ -1127,7 +1127,7 @@ inline Jump JudgeJump(JumpWatch& w, float moved, bool armed, bool scriptedOn, ui
         w.strikes = 0;
         return Jump::kHandOver;
     }
-    if (own) {
+    if (own && scriptedOn) {
         if (++w.strikes < kScriptedFrames)
             return Jump::kLone;
         w.strikes = 0;

@@ -775,10 +775,10 @@ int FindSlots(uintptr_t found) {
         if (known || !SlotShaped(at, slotYaw, slotPitch) || std::fabs(slotPitch) < kNotZero || YawApart(slotYaw, 0.0f) < kNotZero || YawApart(slotYaw, yaw) >= 0.05f ||
             std::fabs(slotPitch - pitch) >= 0.05f)
             continue;
-        for (auto& slot : g_slots)
-            if (!slot.load(std::memory_order_relaxed)) {
-                g_slotWord[&slot - g_slots] = 0;
-                slot = at;
+        for (size_t n = 0; n < (Together() ? std::size(g_slots) : 8); ++n)  // (the campaign's eight, as before)
+            if (!g_slots[n].load(std::memory_order_relaxed)) {
+                g_slotWord[n] = 0;
+                g_slots[n] = at;
                 break;
             }
     }
@@ -2241,7 +2241,8 @@ bool Update(float headYaw, float headPitch, float turn, const float* body) {
             if (SlotShaped(at, slotYaw, slotPitch) && (!first || (camera::SafeRead(at - 0xC, &word, sizeof(word)) && word == first))) {
                 SetTo(at, yaw);
             } else {
-                g_slots[n] = 0;
+                uintptr_t was = at;  // (only this one: the search's thread may have put another there meanwhile)
+                g_slots[n].compare_exchange_strong(was, 0);
                 Log("Aim: the look angles' slot at %08X isn't one any more: not written", static_cast<unsigned>(at));
             }
         }
