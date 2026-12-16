@@ -48,7 +48,7 @@ What a step needs decides when it can run:
 | Glance panels as OpenXR quad layers | painted into the eyes they are resampled twice; BF4-VR's are sharp quad layers. `xr_runtime.cpp` already submits one quad (the theater); a swapchain per panel, its pose from `wristpanel` Quad | desk, then headset |
 | The HUD by widget (see 1.5) | rectangles are guesses per window shape; widgets are exact and per element | desk (REA), bench |
 | A recorded controller session for the bench (#25): built 2026-12-16 | the simulated headset plays hands and buttons by script, `bench-scenario.ps1` checks the logs ([TOGETHER.md](TOGETHER.md)); left: a real session recorded (`inputrec 1`), headset row 83 | headset |
-| Split `hands.cpp` (~11k lines) by part | every change there is slow to read; move engine-free pieces out with tests as was done for `grasp.h`, `steer.h`, `holster.h` | desk, one piece per branch |
+| `hands.cpp` and `skin.cpp` by part: the fork's own blocks moved out 2026-12-16 (`src/hands_*.inl`, `src/skin_*.inl`) | 95% of both is the original's, with 117 commits of theirs in four weeks: moving that would make every upstream merge hand work, so it stays. New fork code goes into an `.inl` or, better, an engine-free header with a test | nothing left but that rule |
 | A settings panel in VR (#26) | BF4-VR's `ui/settings_panel` + `common/setting_catalog`: every setting live, no ini editing in the headset | desk, bench |
 
 ## 3b. Multiplayer: the launcher, the directory, testing with other VR players

@@ -83,6 +83,9 @@ opened in this folder.
 
 ## Conventions
 
+- **The fork's own code stays out of the original's big files:** `hands.cpp` and `skin.cpp` are 95% the original's and change there daily. A new block of
+  ours goes into an engine-free header with a test, or, where it needs their state, into `src/hands_<part>.inl` / `src/skin_<part>.inl` included where it
+  would have stood (2026-12-16). Never move the original's own code: each upstream merge would then be hand work.
 - C++20, MSVC, x86 (`build.bat`; `x64` only on request), the original's style: 4 spaces, comments that say why and what
   was measured. Keep the original's files recognisable so upstream merges stay easy: new together code in its own files
   (`together*.h`, `posewire.h`, `posebridge.cpp`, `menupointer.h` ...), a small call in the shared ones.
@@ -130,7 +133,7 @@ opened in this folder.
 One long session (944 calls, 2026-12-06) spent about a third on the instructions re-read each call, a third on whole files
 read and carried along, and a fifth on subagents, most of that on repeat verifier rounds. The rules that follow from it:
 
-- **Read the part, not the file.** `src/skin.cpp` (~13,800 lines), `src/hands.cpp` (~11,100), `tools/holstertest.cpp`
+- **Read the part, not the file.** `src/skin.cpp` (~19,100 lines), `src/hands.cpp` (~13,400), `tools/holstertest.cpp`
   (~9,300) and the other big tests are never read whole: Grep for the symbol, then Read with `offset`/`limit` around it.
   Whole reads only for files under a few hundred lines. Don't re-read a file just edited to check it.
 - **Who uses it, where is it:** `python tools\cxx.py refs|def|callers <name>` asks clangd (1-3 s once indexed; the first run about half a minute), and

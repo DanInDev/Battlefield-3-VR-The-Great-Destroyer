@@ -11,6 +11,7 @@ in build\\clangd\\.cache. tools\\ is left out unless --tools is given.
 import argparse
 import json
 import pathlib
+import re
 import shutil
 import subprocess
 import sys
@@ -151,7 +152,17 @@ def main():
     scope = args.name[: -len(bare)].rstrip(":")
     found = [s for s in c.ask("workspace/symbol", {"query": args.name, "limit": 0}) if s["name"] == bare and (s.get("containerName") or "").endswith(scope)]
     if not found:
-        sys.exit(f"no '{args.name}' in the index")
+        # (clangd keeps no name from an unnamed namespace in an included file: src\\*_*.inl, parts of hands.cpp and skin.cpp. Those by text, comments left out.)
+        hits = []
+        for path in sorted(p for p in (ROOT / "src").rglob("*") if p.suffix in (".cpp", ".h", ".inl")):
+            for n, line in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+                if re.search(rf"\b{re.escape(bare)}\b", line.split("//")[0]):
+                    hits.append(f"  {path.relative_to(ROOT).as_posix()}:{n}: {line.strip()[:150]}")
+        if not any(".inl:" in h for h in hits):
+            sys.exit(f"no '{args.name}' in the index")
+        print(f"== {args.name}, by text (clangd doesn't index an .inl's unnamed namespace)")
+        print("\n".join(hits))
+        sys.exit(0)
     opened = {first}
     for s in found:
         at = s["location"]

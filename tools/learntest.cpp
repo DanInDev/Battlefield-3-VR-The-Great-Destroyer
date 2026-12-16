@@ -1753,8 +1753,9 @@ void WiringChecks() {
     const bool off = skin.find("    int learnGuns = 0;") != std::string::npos && skin.find("    gunlearn::Set(learnGuns, learnTest);") != std::string::npos &&
                      skin.find("std::strstr(line, \"learnguns\")") != std::string::npos;
     CheckF(off, "l14 weapon.txt \"learnguns\": off unless a line says so, set from each read");
-    const size_t from = skin.find("void LearnDraw(ID3D11DeviceContext* ctx, const DrawKey& key) {"), to = skin.find("\n}\n", from);
-    const std::string body = from != std::string::npos && to != std::string::npos ? skin.substr(from, to - from) : "";
+    const std::string learn = ReadAll("src/skin_gunlearn.inl");  // (a part of skin.cpp, included there)
+    const size_t from = learn.find("void LearnDraw(ID3D11DeviceContext* ctx, const DrawKey& key) {"), to = learn.find("\n}\n", from);
+    const std::string body = from != std::string::npos && to != std::string::npos ? learn.substr(from, to - from) : "";
     // (Known guns by their draws' keys, FpBatchKind, not by the hands' frames: on the bench, no hands active, g_heldFrame is never set and the M249 was
     // learned as new, 2026-12-02.)
     const bool rules = body.find("const char kind = FpBatchKind(key);") != std::string::npos && body.find("const bool known = kind == 'G' || kind == 'W';") != std::string::npos &&
