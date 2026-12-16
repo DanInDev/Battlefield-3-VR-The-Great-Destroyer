@@ -809,6 +809,43 @@ int main() {
                three && again && nothing && full && fresh, "three %d, one again %d, no address or word %d, full %d, another soldier %d", three, again, nothing, full,
                fresh);
     }
+    {
+        // What is written is always an angle when read back (#99): the smoothing's way down to exactly level, as the head comes to rest.
+        int refused = 0, refusedBefore = 0;
+        float most = 0.0f;
+        for (const float from : {-0.12f, 0.12f})
+            for (float v = from; std::fabs(v) > 1e-12f; v *= 0.8f) {
+                const float w = aimrules::AngleToWrite(v);
+                refused += !aimrules::LooksLikeAngle(w, true) || std::signbit(w) != std::signbit(v);
+                refusedBefore += !aimrules::LooksLikeAngle(v, true);
+                most = std::max(most, std::fabs(w - v));
+            }
+        const bool rest = aimrules::AngleToWrite(0.0f) == 0.0f && aimrules::AngleToWrite(-0.1054f) == -0.1054f && aimrules::AngleToWrite(6.28f) == 6.28f &&
+                          aimrules::LooksLikeAngle(aimrules::AngleToWrite(-9.8774e-07f), true);
+        Report("8c", "an angle written is one when it's read back, all the way down to level; every other as it was", refused == 0 && refusedBefore > 0 && rest && most <= 2e-6f,
+               "refused %d, as it was before %d; moved by %g at most", refused, refusedBefore, static_cast<double>(most));
+        // A proved look's neighbours kept (#99): after the proved ones, each once, and the first to go when a new one proves itself with the list full.
+        aimrules::KnownLooks row;
+        row.Add(1, 0x1000, 7);
+        row.Keep(0x1040, 7);
+        row.Keep(0x1040, 7);
+        row.Keep(0x1000, 7);
+        row.Keep(0x1080, 0);
+        const bool kept = row.address[0] == 0x1000 && row.address[1] == 0x1040 && row.word[1] == 7 && !row.address[2];
+        for (uintptr_t k = 2; k < 40; ++k)
+            row.Keep(0x1000 + k * 0x40, 7);
+        const bool room = row.address[0] == 0x1000 && row.address[aimrules::kKnownLooks - 1] == 0x1000 + (aimrules::kKnownLooks - 1) * 0x40;
+        row.Add(1, 0x900000, 9);
+        const bool front = row.address[0] == 0x900000 && row.address[1] == 0x1000 && row.address[2] == 0x1040;
+        Report("8e", "KnownLooks::Keep: a proved look's neighbours kept after it, never in a proved one's place", kept && room && front, "kept %d, full %d, a new proof first %d",
+               kept, room, front);
+        // The slots' keys (SlotKey): the pistol (0x101) drawn for the first time, the rifle's look (0x100) proved: it isn't waited for; back to the rifle, it is.
+        const bool first = !aimrules::KnownLikely(true, false, 0, 0.0f, aimrules::Proven::OtherWeapon(0x100, 0x101)),
+                   back = aimrules::KnownLikely(true, false, 0, 0.0f, aimrules::Proven::OtherWeapon(0x100, 0x100)),
+                   before = aimrules::KnownLikely(true, false, 0, 0.0f, aimrules::Proven::OtherWeapon(0, 0));
+        Report("8d", "together: the slot told is the gun's key, so another gun's look doesn't hold the search back", first && back && before,
+               "another gun %s, the same %s, none told (before) %s", first ? "not waited for" : "waited for", back ? "waited for" : "not", before ? "waited for" : "not");
+    }
 
     // ---- 9 ----
     {

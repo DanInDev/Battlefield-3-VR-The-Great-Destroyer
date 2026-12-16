@@ -25,6 +25,12 @@ inline bool LooksLikeAngle(float v, bool pitch) {
     const float size = std::fabs(v);
     return (size == 0.0f || size >= 1e-6f) && size <= (pitch ? 1.6f : 1000.0f);
 }
+// An angle as it is written: never one LooksLikeAngle then refuses. The head coming to rest exactly level, its smoothing left the pitch at -9.87e-07 (the
+// simulated headset, 2026-12-16 19:22:44, each time the head came back level): the mod's own write read back as no angle, the look given up and searched
+// for 0.8 to 8 s (#99). A real head seldom rests there.
+inline float AngleToWrite(float v) {
+    return v != 0.0f && std::fabs(v) < 2e-6f ? std::copysign(2e-6f, v) : v;
+}
 
 inline float YawApart(float a, float b) {
     float d = std::fmod(a - b, 2.0f * kPi);
@@ -1087,6 +1093,19 @@ struct KnownLooks {
         for (; k > 0; --k)
             address[k] = address[k - 1], word[k] = word[k - 1];
         address[0] = at, word[0] = first;
+    }
+    // One written but never proved itself (a proved one's neighbour, #99): after all the others, and only where there's room.
+    void Keep(uintptr_t at, uint32_t first) {
+        if (!at || !first)
+            return;
+        for (int k = 0; k < kKnownLooks; ++k) {
+            if (address[k] == at)
+                return;
+            if (!address[k]) {
+                address[k] = at, word[k] = first;
+                return;
+            }
+        }
     }
 };
 

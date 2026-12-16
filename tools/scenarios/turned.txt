@@ -34,6 +34,8 @@ sim 3.5 save turned_knife
 log 1 Together draw: .*left chest\).*switched
 never 0 a scripted moment
 never 0 Bare hands: off
+# the head back at exactly level: the mod's own write read back as no angle, the aim given up (#99)
+never 0 given up: not angles
 sim 0 right squeeze 0
 sim 1.0 say done
 bench key 1

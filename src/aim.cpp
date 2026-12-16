@@ -27,6 +27,7 @@
 #include "lookresume.h"
 #include "mountseat.h"
 #include "pickups.h"
+#include "posebridge.h"
 #include "skin.h"
 #include "togetherpolicy.h"
 
@@ -183,6 +184,12 @@ std::atomic<uintptr_t> g_slots[8 + aimrules::kKnownLooks];  // the others found 
 std::atomic<uint32_t> g_slotWord[8 + aimrules::kKnownLooks];  // a known look's first word (aimrules::KnownLooks), still there or it isn't written; 0: the row's
 aimrules::KnownLooks g_knownLooks;                             // (Search's own thread)
 bool Together() { return togetherpolicy::Current() == togetherpolicy::Mode::kTogether; }
+// The gun in hand where the game's own current weapon's object isn't read (VU: the slot is known, its object 0): the slot the client Lua tells, as a key of its own (no object lies there). With
+// none, every look counted as the gun's in hand, and the last gun's held the search back at the first draw of another (#99). 0: not told, or the campaign.
+uintptr_t SlotKey() {
+    gunslots::Slots slots;
+    return Together() && posebridge::GunSlots(slots) && slots.current >= 0 ? 0x100 + static_cast<uintptr_t>(slots.current) : 0;
+}
 std::atomic<bool> g_searching{false};
 ULONGLONG g_searchedAt = 0;              // render thread
 ULONGLONG g_mismatchSince = 0;           // render thread: when they stopped matching the camera
@@ -785,6 +792,20 @@ int FindSlots(uintptr_t found) {
     return SlotCount();
 }
 
+// The slots written till now kept with the known looks, before the list is made anew (together, #99): the row beside a look found before has other weapons'
+// too. The pistol's, 0x40 from the rifle's, was dropped as the knife's was found 4 MB away, and searched for 1.6 s at its next draw.
+void KeepSlots(uintptr_t soldier) {
+    if (g_knownLooks.soldier != soldier)
+        return;
+    for (const auto& slot : g_slots) {
+        const uintptr_t at = slot.load(std::memory_order_relaxed);
+        uint32_t first = 0;
+        float yaw = 0.0f, pitch = 0.0f;
+        if (at && SlotShaped(at, yaw, pitch) && camera::SafeRead(at - 0xC, &first, sizeof(first)))
+            g_knownLooks.Keep(at, first);
+    }
+}
+
 // The looks that proved themselves for this soldier before (another weapon's each, anywhere in memory), written with the one found now (together, #98).
 void AddKnownLooks(uintptr_t soldier, uintptr_t found) {
     uint32_t first = 0;
@@ -808,7 +829,7 @@ void AddKnownLooks(uintptr_t soldier, uintptr_t found) {
             }
     }
     if (added)
-        Log("Aim: %d looks of the other weapons, proved before, written with them", added);
+        Log("Aim: %d looks of the other weapons, known before, written with them", added);
 }
 
 // The quick tries' answers in the log (with find): for each address tried again (those that proved themselves for this soldier, the last route's), how
@@ -1069,7 +1090,9 @@ void Search(uintptr_t soldier) {
         if (!first) {
             g_quickSince = since;
             first = since;
-            Log("Aim: trying the last look angles again every %llu ms", kQuickAgain);
+            Log("Aim: trying the last look angles again every %llu ms (the gun in hand %08X, the newest proved with %08X, %d strikes; the route %08X, %d strikes)",
+                kQuickAgain, static_cast<unsigned>(weaponAtStart), static_cast<unsigned>(g_proven.entry[0].weapon), g_proven.entry[0].strikes,
+                static_cast<unsigned>(byRoute), g_routeTrust.strikes);
         }
         if (since - first < kQuickFor) {
             g_searchAgain = kQuickAgain;
@@ -1524,6 +1547,8 @@ void Search(uintptr_t soldier) {
             "alone)%s",
             GetTickCount64() - searchStart, g_heldMs, g_nudged, byPitch, tail);
     }
+    if (Together())
+        KeepSlots(soldier);
     for (auto& slot : g_slots)  // this soldier's row, not the last's
         slot = 0;
     for (auto& word : g_slotWord)
@@ -1565,7 +1590,7 @@ bool Targets(uintptr_t& yawAddress, uintptr_t& pitchAddress) {
         // The gun in hand, the game's own current weapon's object (ammo.h, this frame's read; 0 none read): kept with what the search proves.
         uint32_t weapon = 0, blueprint = 0;
         const int slot = ammo::GameSlot();
-        g_weaponKey.store(slot >= 0 && ammo::SlotIdentity(slot, weapon, blueprint) ? weapon : 0, std::memory_order_relaxed);
+        g_weaponKey.store(slot >= 0 && ammo::SlotIdentity(slot, weapon, blueprint) && weapon ? weapon : SlotKey(), std::memory_order_relaxed);
     }
     float yaw = 0.0f, pitch = 0.0f, cameraYaw = 0.0f, cameraPitch = 0.0f;
     if (soldier && soldier == g_foundFor.load() && found && camera::SafeRead(found, &yaw, sizeof(yaw)) &&
@@ -1621,6 +1646,19 @@ bool Targets(uintptr_t& yawAddress, uintptr_t& pitchAddress) {
         g_mismatchSince = 0;
         g_lostAt = now;
     }
+    // The address given up with no word of why (#99): not matched above, since it wasn't even compared.
+    if (static uintptr_t s_saidFor = 0; found && found != s_saidFor && g_yawAddress.load() == found) {
+        s_saidFor = found;
+        float a[4] = {};
+        const bool read = camera::SafeRead(found, a, sizeof(a));
+        uint32_t w[7] = {};
+        camera::SafeRead(found - 0xC, w, sizeof(w));
+        Log("Aim: the look angles at %08X given up: %s (yaw %g, pitch %g; %08X %08X %08X, %08X %08X; the soldier %08X, found for %08X)",
+            static_cast<unsigned>(found), soldier != g_foundFor.load() ? "another soldier" : !read ? "not readable" : "not angles any more", a[0], a[3], w[0],
+            w[1], w[2], w[4], w[5], static_cast<unsigned>(soldier), static_cast<unsigned>(g_foundFor.load()));
+    } else if (!found) {
+        s_saidFor = 0;
+    }
     // No search in a vehicle's seat the player controls (mountseat::InVehicle, by seatfix: the Humvee's seat by default; a ride where he keeps his own gun is searched
     // as on foot): it would only walk the vehicle's memory (the player's +0x3D8 is the vehicle there) and nudge
     // nothing (Proves); mouse aim steers meanwhile, as while the angles aren't found. Said once a seat; searched again once the seat is left.
@@ -1641,7 +1679,7 @@ bool Targets(uintptr_t& yawAddress, uintptr_t& pitchAddress) {
 }
 
 void SetTo(uintptr_t address, float value) {
-    if (SafeWrite(address, value))
+    if (SafeWrite(address, aimrules::AngleToWrite(value)))
         ++g_writes;
 }
 
@@ -1930,7 +1968,7 @@ lookresume::Step ResumeFrame(float headYaw, float headPitch, float turn, float s
     {
         uint32_t weapon = 0, blueprint = 0;
         const int slot = ammo::GameSlot();
-        g_weaponKey.store(slot >= 0 && ammo::SlotIdentity(slot, weapon, blueprint) ? weapon : 0, std::memory_order_relaxed);
+        g_weaponKey.store(slot >= 0 && ammo::SlotIdentity(slot, weapon, blueprint) && weapon ? weapon : SlotKey(), std::memory_order_relaxed);
     }
     g_mouseQuiet = true;
     const bool aimed = MouseAim(headYaw, headPitch, turn, sign, body, lookedLast);
