@@ -921,9 +921,11 @@ uintptr_t ViewNow(ID3D11DeviceContext* ctx, const Fns& fns) {
     return view;
 }
 
-HostOut Host(ID3D11DeviceContext* ctx, const Fns& fns, uint32_t kind, const float* frameInDraw, unsigned long long now, int eye, uint32_t frame) {
+HostOut Host(ID3D11DeviceContext* ctx, const Fns& fns, uint32_t kind, const float* frameInDraw, unsigned long long now, int eye, uint32_t frame,
+             int partBone, const float* partInDraw) {
     HostOut out;
-    if (!ctx || !fns.draw || !fns.map || !fns.unmap || !frameInDraw || !hostrules::Finite(frameInDraw, 12)) {
+    if (!ctx || !fns.draw || !fns.map || !fns.unmap || !frameInDraw || !hostrules::Finite(frameInDraw, 12) ||
+        (partBone >= 0 && (!partInDraw || !hostrules::Finite(partInDraw, 12)))) {
         out.why = "nothing to draw with";
         return out;
     }
@@ -994,6 +996,7 @@ HostOut Host(ID3D11DeviceContext* ctx, const Fns& fns, uint32_t kind, const floa
         Bind(ctx, d.state, vsCbs, psCbs, DepthFor(ctx, d.state, convention));
         for (const Sub& sub : d.sub) {
             hostrules::Place(frameInDraw, sub.rel, kBones, reinterpret_cast<float*>(t_bytes.data()));
+            hostrules::PlacePart(partInDraw, partBone, sub.rel, kBones, reinterpret_cast<float*>(t_bytes.data()));
             std::memcpy(t_bytes.data() + kBoneBytes, sub.tail, sizeof(sub.tail));
             D3D11_MAPPED_SUBRESOURCE mapped{};
             if (FAILED(fns.map(ctx, palette, 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped)) || !mapped.pData) {

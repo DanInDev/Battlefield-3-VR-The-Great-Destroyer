@@ -103,6 +103,13 @@ inline void Place(const float* pose, const float* rel, int bones, float* palette
     }
 }
 
+// One bone of a placed palette put somewhere of its own (#97: the defibrillator's second paddle, in the other hand), in the draw's space; a bone the kept
+// draw folded away (all zeros) stays so, one out of range is left alone.
+inline void PlacePart(const float* pose, int bone, const float* rel, int bones, float* palette) {
+    if (pose && bone >= 0 && bone < bones && !AllZero(rel + bone * 12))
+        std::memcpy(palette + bone * 12, pose, 12 * sizeof(float));
+}
+
 // The hosted gun's frame in a draw's space: loose's pose (its frame into the arms' space with origin, whole metres) moved to the draw's own origin
 // (seenOrigin), then through that draw's way from the world (drawnFromWorld): skin.cpp ToArms's lying launcher, exactly.
 inline void FrameInDraw(const float* drawnFromWorld, const float* bone, const int* origin, const float* seenOrigin, float* out) {

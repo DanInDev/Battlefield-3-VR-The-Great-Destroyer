@@ -15,6 +15,20 @@
 
 namespace itemrows {
 
+// A part of an item each hand holds (#97: the defibrillator's two paddles, each rigid on a bone of its own): the palette bone, and its place in the
+// glove's bind space (the palm bone there: no finger moves it), as the game's own hand holds it (palm^-1 bone, weapon.txt "itemgrip").
+struct HandPart {
+    int bone;
+    float onHand[12];
+};
+
+// The defibrillator's paddles, left hand then right (bench 2026-12-16, MP_Subway, `itemgrip 5664`: the same to 0.2 mm over four seconds). Its mesh is
+// two rigid pieces: bone 0 (732 of its 1399 vertices) the right hand's, bone 1 (667) the left's, no cable between them.
+inline constexpr HandPart kPaddles[2] = {
+    {1, {0.6351f, -0.5343f, 0.5578f, 0.3946f, 0.7643f, 0.3309f, -0.5534f, 1.1560f, 0.1111f, 0.7778f, 0.6186f, 0.2291f}},
+    {0, {0.8535f, 0.3891f, -0.3466f, -0.5075f, -0.5209f, 0.6230f, -0.5835f, 1.0728f, -0.0111f, 0.6786f, 0.7344f, 0.2280f}},
+};
+
 struct Row {
     const char* nameHas;  // in the slot's blueprint name (the client Lua's slots line)
     uint32_t count;       // its draw: indices, and from where (its kind for gunhost, as a gun's body's index count)
@@ -22,6 +36,7 @@ struct Row {
     int frameBone;        // the palette bone its vertices go with: its frame, rigid
     int place;            // skin::SetHang's place (2 kHangKnife, 3 kHangGrenade), or kGadget: over a shoulder by the kit's gadget slot it's in
     const char* what;     // the log's
+    const HandPart* hands = nullptr;  // an item in both hands: the left's part and the right's (the right's its frame bone); null: none yet
 };
 
 // The places (skin.h's kHangKnife .. kHangGadget2; hands.cpp asserts they match), and a gadget's: gadget 1 over the right shoulder, gadget 2 over the
@@ -36,7 +51,7 @@ inline constexpr int kKnifePlace = 2, kGrenadePlace = 3, kGadget1Place = 4, kGad
 inline constexpr Row kRows[] = {
     {"Knife_RazorBlade", 4182, 1920, 0, kKnifePlace, "the knife"},
     {"/M67/", 7065, 0, 0, kGrenadePlace, "the M67"},
-    {"Defibrillator", 5664, 0, 0, kGadget, "the defibrillator"},
+    {"Defibrillator", 5664, 0, 0, kGadget, "the defibrillator", kPaddles},
     {"Medicbag/MedicBag", 10155, 0, 0, kGadget, "the medic bag"},
 };
 inline constexpr int kCount = static_cast<int>(sizeof(kRows) / sizeof(kRows[0]));
@@ -130,6 +145,14 @@ inline void KnifeInHand(const float* turnDegrees, const float* at, float* out) {
         out[i * 4] = c[i * 3], out[i * 4 + 1] = c[i * 3 + 1], out[i * 4 + 2] = c[i * 3 + 2];
         out[i * 4 + 3] = at[i];
     }
+}
+
+// A part held by a glove: glove, the gloves' bind space into the view's (hands.cpp's leftPose, its free right glove's), times the part's place on the hand.
+inline void PartInHand(const HandPart& part, const float* glove, float* out) {
+    for (int r = 0; r < 3; ++r)
+        for (int c = 0; c < 4; ++c)
+            out[r * 4 + c] = glove[r * 4] * part.onHand[c] + glove[r * 4 + 1] * part.onHand[4 + c] + glove[r * 4 + 2] * part.onHand[8 + c] +
+                             (c == 3 ? glove[r * 4 + 3] : 0.0f);
 }
 
 // The M67 held in a hand: its frame in that controller's aim axes at the glove's palm, upright as the controller is (its y up the aim's y), turned by

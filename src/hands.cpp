@@ -1123,6 +1123,8 @@ float g_rightFree[12] = {};
 int g_itemHand = -1;
 std::atomic<int> g_itemHandNow{-1};  // g_itemHand for other threads (ItemHand: the pose line's flag 128, the others' view)
 std::atomic<int> g_itemWhatNow{0};   // which item that is (ItemWhat: 1 the knife, 2 the M67, 0 none; the pose line's flags 256, 512)
+bool g_itemBoth = false;             // an item in both hands (#97: a paddle of the defibrillator in each; g_itemHand is 1 then): the left glove closed too
+float g_gloveNow[2][12] = {};        // each glove's place (the gloves' bind space into the view's) as last handed to the draw: the left's, the free right's
 bool g_itemAtHand[6] = {};  // this frame's, by body place (the knife's, the M67's): SlingStep picks one
 int g_itemAtSide[6] = {};
 uint32_t g_itemAtKind[6] = {};
@@ -8121,8 +8123,25 @@ void HangStep(int i, const XrPosef& head, const float* fromHead, const skin::Hel
     // drawn from its kept draws at that hand's controller (itemrows::KnifeInHand, GrenadeInHand; weapon.txt "knifehand", "grenadehand"), the game's own draw
     // of it left out (skin::SetItemInHand, SlingStep's pick). The knife in the right; the M67 in the hand holding it (the off hand unless the gun hand took it).
     bool atHand = false;
-    int side = 1;
-    if (i == skin::kHangKnife || i == skin::kHangGrenade) {
+    int side = 1, partBone = -1;
+    float part[12] = {};
+    if (item && item->hands) {
+        // A gadget both hands hold (#97: the defibrillator's paddles): while it is the game's weapon, each part on its own hand's glove as the game's hand
+        // holds it (itemrows::PartInHand), the right's its frame. Only with both gloves the player's own: else the game's arms and paddles, as before.
+        if (kind && slots.current == slot && skin::GadgetHand() && !g_freeOn && g_rightSeen && g_leftPalmHave) {
+            itemrows::PartInHand(item->hands[1], g_gloveNow[1], pose);
+            itemrows::PartInHand(item->hands[0], g_gloveNow[0], part);
+            partBone = item->hands[0].bone;
+            atHand = hostrules::Finite(pose, 12) && hostrules::Finite(part, 12);
+        }
+        if (atHand != g_itemAtHand[i])
+            Log("%s %s %s", place.tag, item->what,
+                atHand ? "in both hands: a part drawn at each glove from its kept draws (the game's own left out)"
+                       : "not in the VR hands (put away, not kept yet, gadgethand 0, or a glove not the player's)");
+        g_itemAtHand[i] = atHand;
+        g_itemAtSide[i] = side;
+        g_itemAtKind[i] = atHand ? kind : 0;
+    } else if (i == skin::kHangKnife || i == skin::kHangGrenade) {
         const bool knife = i == skin::kHangKnife;
         side = knife ? 1 : g_grenadeHands.Holding() ? g_grenadeHands.Holder() : 0;
         float turn[3], at[3];
@@ -8155,11 +8174,14 @@ void HangStep(int i, const XrPosef& head, const float* fromHead, const skin::Hel
         g_itemAtHand[i] = atHand;
         g_itemAtSide[i] = side;
         g_itemAtKind[i] = atHand ? kind : 0;
+    } else {
+        g_itemAtHand[i] = false;
     }
     if (!hang && st.hung)
         Log("%s %s off %s (%s)", place.tag, place.what, place.at, slots.current == slot ? "in hand again" : !kind ? "forgotten" : "its kept draws not ready");
     st.hung = hang;
-    skin::SetHang(i, inHand ? kind : 0, hang || atHand ? kind : 0, hang || atHand ? pose : nullptr, letGo || atHand);
+    skin::SetHang(i, inHand ? kind : 0, hang || atHand ? kind : 0, hang || atHand ? pose : nullptr, letGo || atHand,
+                  atHand ? partBone : -1, atHand && partBone >= 0 ? part : nullptr);
     if (const ULONGLONG now = GetTickCount64(); (hang || atHand) && now - st.saidAt >= 1000) {
         st.saidAt = now;
         uint32_t byEye[3] = {};
@@ -8167,7 +8189,7 @@ void HangStep(int i, const XrPosef& head, const float* fromHead, const skin::Hel
         gunhost::KindInfo info;
         const bool kept = gunhost::Info(kind, info);
         Log("%s the %s drawn at %s in the second: passes left %u, right %u, eye not known %u; kept: %s", place.tag, st.name,
-            atHand ? (side == 1 ? "the right hand" : "the left hand") : place.at, byEye[1], byEye[2],
+            atHand ? (partBone >= 0 ? "both hands" : side == 1 ? "the right hand" : "the left hand") : place.at, byEye[1], byEye[2],
             byEye[0], kept ? info.draws : "nothing");
     }
 }
@@ -8178,6 +8200,7 @@ void SlingStep(const XrPosef& head, const float* fromHead, const skin::HeldNowOu
         if (g_itemHand >= 0)
             Log("Item: none in a VR hand (%s)", why);
         g_itemHand = -1;
+        g_itemBoth = false;
         g_itemHandNow.store(-1, std::memory_order_relaxed);
         g_itemWhatNow.store(0, std::memory_order_relaxed);
         std::memset(g_itemAtHand, 0, sizeof(g_itemAtHand));
@@ -8200,13 +8223,17 @@ void SlingStep(const XrPosef& head, const float* fromHead, const skin::HeldNowOu
     }
     for (int i = 0; i < skin::kHangs; ++i)
         HangStep(i, head, fromHead, held, slots);
-    // The item in a hand this frame (the knife's place first, then the M67's: the game has one weapon out): its hand for the gloves, its kind left out of
+    // The item in a hand this frame (the knife's place first, then the M67's and the gadgets': the game has one weapon out): its hand for the gloves, its kind left out of
     // the game's draws.
     int hand = -1, what = 0;
     uint32_t inHand = 0;
-    for (const int i : {skin::kHangKnife, skin::kHangGrenade})
-        if (g_itemAtHand[i] && hand < 0)
-            hand = g_itemAtSide[i], inHand = g_itemAtKind[i], what = i == skin::kHangKnife ? 1 : 2;
+    bool both = false;
+    for (const int i : {skin::kHangKnife, skin::kHangGrenade, skin::kHangGadget1, skin::kHangGadget2})
+        if (g_itemAtHand[i] && hand < 0) {
+            hand = g_itemAtSide[i], inHand = g_itemAtKind[i], what = i == skin::kHangKnife ? 1 : i == skin::kHangGrenade ? 2 : 0;
+            both = i == skin::kHangGadget1 || i == skin::kHangGadget2;
+        }
+    g_itemBoth = both;
     g_itemHand = hand;
     g_itemHandNow.store(hand, std::memory_order_relaxed);
     g_itemWhatNow.store(what, std::memory_order_relaxed);
@@ -8233,6 +8260,7 @@ void Update(const XrPosef& head) {
     freetune::Read();  // build\freehands.txt (free hands on the rifle: "off", its tests)
     recoilrun::Read();  // build\recoil.txt (recoil for every gun: "off", each layer's strength, its tests)
     if ((!g_on || mountseat::Quiet(mountgun::kFreeHands)) && g_itemHand >= 0) {
+        g_itemBoth = false;
         g_itemHand = -1;  // (no step for it now: the game's own knife or grenade and arms, never one left out and hosted nowhere)
         g_itemHandNow.store(-1, std::memory_order_relaxed);
         g_itemWhatNow.store(0, std::memory_order_relaxed);
@@ -10648,6 +10676,11 @@ void Update(const XrPosef& head) {
             handpose::SkinTable(table, skinTable);
             return skinTable;
         };
+        if (g_itemBoth) {  // (a paddle in this hand: a fist round its handle, as RightGlove's round the other)
+            for (float& c : fingers.curl)
+                c = 0.9f;
+            fingers.thumb = 0.8f;
+        }
         if (bareHands) {
             handpose::Fingers skinFingers = fingers;
             skinFingers.slim = 1.0f;
@@ -11193,6 +11226,8 @@ void Update(const XrPosef& head) {
     }
     std::memcpy(g_leftPalmNow, t.leftWrist, sizeof(g_leftPalmNow));  // (the M67 in the left hand: at this glove's palm, HangStep)
     g_leftPalmHave = t.left && !g_scriptOn;
+    std::memcpy(g_gloveNow[0], t.leftPose, sizeof(g_gloveNow[0]));  // (a paddle in each hand, HangStep)
+    std::memcpy(g_gloveNow[1], g_rightFree, sizeof(g_gloveNow[1]));
     SlingStep(head, fromHead, held);  // (#55: the primary at the sling while another weapon is out, whether or not the hands hold anything now)
     skin::SetHands(handed ? &t : nullptr);
 }
