@@ -16,11 +16,17 @@ local H = require('hudelements')
 
 local W = { error = nil, spotted = 0, people = 0, prompt = '-' }
 
-local soldiers = {} -- { soldier = Entity, spot = SpottingTargetComponent }
+local soldiers = {} -- by the record itself: { soldier = Entity, spot = SpottingTargetComponent }; only of soldiers the game still has
 local making = {}
 
+-- Soldiers are kept while the DLL wants the people told, and till it has said (those made as we join come before its answer). Each leaves the list as the
+-- game takes it away (its deinit callback): a gone entity's fields must never be read, pcall wouldn't catch that.
+local function keeping()
+	return H.without == nil or H.Leaves('Nametags')
+end
+
 Hooks:Install('EntityFactory:Create', 1, function(hook, data, transform)
-	if data == nil then
+	if data == nil or not keeping() then
 		return
 	end
 	if data:Is('SoldierEntityData') then
@@ -28,7 +34,11 @@ Hooks:Install('EntityFactory:Create', 1, function(hook, data, transform)
 		local entity = hook:Call()
 		local made = table.remove(making)
 		if entity ~= nil and made.spot ~= nil then
-			table.insert(soldiers, { soldier = entity, spot = made.spot })
+			local record = { soldier = entity, spot = made.spot }
+			entity:RegisterDeinitCallback(function()
+				soldiers[record] = nil
+			end)
+			soldiers[record] = true
 		end
 	elseif #making > 0 and data:Is('SpottingTargetComponentData') then
 		local entity = hook:Call()
@@ -41,22 +51,19 @@ Hooks:Install('EntityFactory:Create', 1, function(hook, data, transform)
 	end
 end)
 
--- The spotted players' ids. A soldier that's gone raises an error: dropped from the list.
+-- The spotted players' ids.
 local function spottedIds()
 	local ids = {}
-	for i = #soldiers, 1, -1 do
-		local ok = pcall(function()
-			local kind = soldiers[i].spot.spotType
+	for record in pairs(soldiers) do
+		pcall(function()
+			local kind = record.spot.spotType
 			if kind == 1 or kind == 3 then
-				local player = SoldierEntity(soldiers[i].soldier).player
+				local player = SoldierEntity(record.soldier).player
 				if player ~= nil then
 					ids[player.id] = true
 				end
 			end
 		end)
-		if not ok then
-			table.remove(soldiers, i)
-		end
 	end
 	return ids
 end
@@ -276,6 +283,9 @@ function W.Update(deltaTime, baseUrl)
 		tellPeople(baseUrl, me)
 	end
 	prompt.due = prompt.due - deltaTime
+	if next(soldiers) ~= nil and not keeping() then
+		soldiers = {}
+	end
 	if prompt.due <= 0 and H.Leaves('InteractionManager') then
 		prompt.due = 0.2
 		tellPrompt(baseUrl, me, 0.2)
@@ -318,6 +328,15 @@ Hooks:Install('UI:CreateKillMessage', 1, function(hook)
 		hook:Return()
 	end
 end)
+
+-- (The bench: how many soldiers are kept; as many as the game has.)
+function W.Kept()
+	local n = 0
+	for _ in pairs(soldiers) do
+		n = n + 1
+	end
+	return n
+end
 
 function W.Forget()
 	soldiers, making = {}, {}

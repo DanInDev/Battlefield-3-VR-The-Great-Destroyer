@@ -143,7 +143,8 @@ Where each part went is the owner's table on #100. What was measured for it (our
   widget other messages share, so its strip (`hudsafe::kPointsWords`) is left out of the eyes; the line under it goes by the hook `UI:CreateKilledOtherMessage`.
   Who killed us (`UI:CreateSelfKilledMessage`) stays.
 - **Spotted:** `SpottingTargetComponent.spotType` 1 spotted with Q, 2 only looked at, 3 by a sensor. Had only as it is made (`EntityFactory:Create`): iterating
-  `ClientSpottingTargetComponent` gives untyped objects and reading one crashed the client.
+  `ClientSpottingTargetComponent` gives untyped objects and reading one crashed the client. A kept entity is dropped in its `RegisterDeinitCallback`: the list
+  equalled the game's `ClientSoldierEntity` count through 16 rounds of killing every bot, 2 to 8 of them.
 - **What the use key gets into:** each seat's own place (`EntryComponentData`, its transform through its parents') within its `entryRadius` of the feet and less than 90
   degrees off the look, level. TOW (radius 2.00): in at 1.86 m, not at 2.13. Humvee: in with a seat 82 degrees off, not with the nearest 97. LAV-25 from where one can
   stand, 12 tries: the prompt and the key agreed in 11 (one turned 127 from its middle, a seat 86 off: both yes); once the key worked at 3.36 m of a 3.00 seat with no
