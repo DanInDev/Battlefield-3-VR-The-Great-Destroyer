@@ -30,7 +30,8 @@ struct Settings {
     // sling is the default setup): a let-go primary hangs on the sling, never dropped (#67). 0 turns it all off.
     bool togetherHolsters = true;
     // [together] wrist_panels (#53, #92): the glance panels, each shown by its gesture: the minimap on the left wrist looked at, the ammo readout at a
-    // magazine in hand looked into, the objectives' markers with a hand at the brow (wristdraw.h). Off by default: nothing drawn.
+    // magazine in hand looked into, the objectives' markers with a hand at the brow (wristdraw.h), and the rest of the HUD where it belongs (#100,
+    // worldmarks.h: people at the brow, hits on the enemy, points at the muzzle, the use prompt at its object). Off by default: nothing drawn.
     bool togetherWristPanels = false;
     bool togetherScoutLook = true;  // [together] scout_look (#91): with wrist_panels on, the hand at the brow shows the objectives; 0: it does nothing
     bool togetherGameHud = true;  // [together] game_hud: the wrist's minimap and the magazine's counter the game's own when on the picture (hudsafe.h)

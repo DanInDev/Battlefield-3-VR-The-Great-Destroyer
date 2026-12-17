@@ -315,7 +315,7 @@ void DrawPrompt(const Frame& f) {
     }
     wristpanel::Quad quad;
     float at[2][2] = {};
-    const bool drawn = QuadAt(f.head, InHead(f, g_promptShown.pos), 14.0f, static_cast<float>(kPromptH) / kPromptW, 0.35f, quad) &&
+    const bool drawn = QuadAt(f.head, InHead(f, g_promptShown.pos), 22.0f, static_cast<float>(kPromptH) / kPromptW, 0.35f, quad) &&
                        PaintBoth(f, quad, g_promptPic.view, level, at);
     if (here && (!g_saidPrompt || f.now - g_saidPrompt >= 5000)) {
         g_saidPrompt = f.now;

@@ -131,7 +131,8 @@ inline const std::vector<Entry>& Catalog() {
              "gadgets over the shoulders. Letting go of the rifle puts it on the sling, never on the ground."});
         add({"TOGETHER", "together", "wrist_panels", "HUD by gesture", Kind::kSwitch, "0", 0, 0, 0, false, "", {},
              "The HUD shown by a natural movement: look at the inside of your left wrist for the minimap, into a magazine you hold for your ammo, "
-             "and hold a hand flat at your brow for the objectives."});
+             "and hold a hand flat at your brow for the objectives, friends and spotted enemies. Hits are marked on the enemy, points come up beside the barrel; "
+             "the squad list, kill feed, chat, crosshair and name tags are out of the view."});
         add({"TOGETHER", "together", "scout_look", "Objectives at the brow", Kind::kSwitch, "1", 0, 0, 0, false, "", {},
              "With HUD by gesture on: a hand held flat at your brow shows the flags or M-COMs where they are, with their distance."});
         add({"TOGETHER", "together", "height", "Your height", Kind::kNumber, "0", 1.2, 2.3, 0.01, true, "m", {},

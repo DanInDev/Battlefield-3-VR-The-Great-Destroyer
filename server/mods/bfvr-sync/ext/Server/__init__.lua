@@ -1130,7 +1130,7 @@ RCON:RegisterCommand('bfvr.sync', RemoteCommandFlag.RequiresLogin, function(comm
 	elseif what == 'bring' then
 		-- (bfvr.sync bring [distance, 4]: a bench test of the game's kill and points messages, #68. The nearest living soldier of another team
 		-- than the first human's (a fun-bot: the server-made stand-in takes no damage, #9) moved that far in front of them, facing them, so the
-		-- bench's centre shot hits it. Peaceful bots walk off again: shoot at once.)
+		-- bench's centre shot hits it. One in a vehicle can't be moved: not it. Peaceful bots walk off again: shoot at once.)
 		local human = firstHuman()
 		if human == nil then
 			return { 'OK', 'bring: no living human' }
@@ -1138,7 +1138,7 @@ RCON:RegisterCommand('bfvr.sync', RemoteCommandFlag.RequiresLogin, function(comm
 		local feet = human.soldier.worldTransform.trans
 		local best, bestD = nil, math.huge
 		for _, p in pairs(PlayerManager:GetPlayers()) do
-			if p.teamId ~= human.teamId and p.soldier ~= nil and p.soldier.isAlive and p.name ~= STAND then
+			if p.teamId ~= human.teamId and p.soldier ~= nil and p.soldier.isAlive and p.name ~= STAND and p.attachedControllable == nil then
 				local d = p.soldier.worldTransform.trans:Distance(feet)
 				if d < bestD then
 					best, bestD = p, d
@@ -1146,7 +1146,7 @@ RCON:RegisterCommand('bfvr.sync', RemoteCommandFlag.RequiresLogin, function(comm
 			end
 		end
 		if best == nil then
-			return { 'OK', 'bring: no living soldier on another team' }
+			return { 'OK', 'bring: no living soldier on foot on another team' }
 		end
 		local distance = tonumber(args[2]) or 4
 		local fwd = yawForward(human.input.authoritativeAimingYaw)

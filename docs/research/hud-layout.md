@@ -131,3 +131,27 @@ viewport is the same in both, so `hudgrab::LaidOut` plans the square one as the 
   are told again every 10 s (a line lost before the DLL listened was never told again).
 - The map hung under the little finger, 10 cm off the drawn wrist: OpenXR's grip -z runs from the little finger to the thumb, not along the forearm. The way to the
   elbow in the grip's axes is (0, sin 60, cos 60) for a Touch controller (`wristglance::kToElbow`).
+
+## 2026-12-16/17: the rest of the HUD in the world (#100, `worldmarks.h`, bfvr-sync 0.2.20)
+
+Where each part went is the owner's table on #100. What was measured for it (our server, VU build 21097; four kills by the owner playing flat, the rest on the bench):
+
+- **Our own shots, on the server:** `Soldier:Damage` has the bullet's place, the damage and the giver, for each hit; `Player:Killed` the place and whether a headshot;
+  `Player:Score` 100 a kill and 10 more for a headshot, just before `Player:Killed`. `Vehicle:Damage` has no place: the mark goes to the vehicle's middle.
+- **`ScoringSystem:StatEvent` 44 is suppression, not a hit; 109 is the hit.** Reading 44 as one cost hours of "hits that hurt nothing".
+- **Widgets that aren't enough:** with `LogMessage` and `ScoreAggregator` gone the game still wrote "ENEMY KILLED 100" low in the middle. It comes through a
+  widget other messages share, so its strip (`hudsafe::kPointsWords`) is left out of the eyes; the line under it goes by the hook `UI:CreateKilledOtherMessage`.
+  Who killed us (`UI:CreateSelfKilledMessage`) stays.
+- **Spotted:** `SpottingTargetComponent.spotType` 1 spotted with Q, 2 only looked at, 3 by a sensor. Had only as it is made (`EntityFactory:Create`): iterating
+  `ClientSpottingTargetComponent` gives untyped objects and reading one crashed the client.
+- **What the use key gets into:** each seat's own place (`EntryComponentData`, its transform through its parents') within its `entryRadius` of the feet and less than 90
+  degrees off the look, level. TOW (radius 2.00): in at 1.86 m, not at 2.13. Humvee: in with a seat 82 degrees off, not with the nearest 97. LAV-25 from where one can
+  stand, 12 tries: the prompt and the key agreed in 11 (one turned 127 from its middle, a seat 86 off: both yes); once the key worked at 3.36 m of a 3.00 seat with no
+  prompt. Teleported inside its hull in a round's first minute, 3 of 5 prompts weren't kept: not looked into. `Client:AimTargetChanged` is the
+  look's alone: no prompt at a level gaze beside a TOW the key then got into.
+- **Kits** dropped are `ClientPickupEntity` with `KitPickupEntityData`. **M-COMs** are `ClientInteractionEntity` with `GameInteractionEntityData`, which the levels keep in
+  every mode: Team Deathmatch on Operation Metro showed an A and a B at the brow until both lists asked for Rush.
+- **A camera's `transform.forward` points backwards.**
+
+Known limits: the points are hidden by a made-up outline of the gun (barrel, handguard, stock), not the drawn one; marks are drawn over the gun; the M-COM's button is shown
+to both teams; with `InteractionManager` gone the game's other prompts are too (reviving, repairing: not looked at).

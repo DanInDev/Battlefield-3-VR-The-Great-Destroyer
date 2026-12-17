@@ -18,7 +18,8 @@ What a step needs decides when it can run:
 | What | Where | Needs |
 | --- | --- | --- |
 | The glance HUD: quicker wrist minimap, ammo card at the magazine with grenades, the objectives' markers in the world at the brow | `vu/main` (merged 2026-12-06; bench: `wristtest 2` drew the ammo card and minimap; Damavand Peak Rush: the client Lua's two M-COMs drawn as markers where they lie) | **headset**: rows 53-55. The minimap's corner of the HUD came out empty on the bench 2026-12-06 (Subway and Damavand): the wrist minimap has nothing to show until that is found |
-| The HUD by natural movements (#100): the map on the wrist itself, the objectives at the brow found wherever you face, the game's flag icons gone from the view | `vu/main` (2026-12-16; bench: `bench-scenario.ps1 wristmap scout` on Conquest and Rush) | **headset**: rows 86, 87. The owner: where the rest of the HUD goes (#100's table) |
+| The HUD by natural movements (#100): the map on the wrist itself, the objectives at the brow found wherever you face, the game's flag icons gone from the view | `vu/main` (2026-12-16; bench: `bench-scenario.ps1 wristmap scout` on Conquest and Rush) | **headset**: rows 86, 87 |
+| The rest of the HUD in the world (#100, the owner's table of 2026-12-16): hit marks, points at the muzzle, people at the brow, the use prompt at its object; squad list, kill feed, chat, crosshair, name tags off | `vu/main` (2026-12-17; bench: `bench-scenario.ps1 worldmarks`, the prompt at a Humvee, TOW, kit and M-COM) | **headset**: rows 88-91 |
 | Merged 2026-12-06 | `vr/learner-feed` (#36, off without `learnguns 1`), `research/server-grenade` (#62, the lab's Lua and its findings), `vr/mp-actions` (#41, headset row 32) into `vu/main`; their issues stay open as they were | |
 | Done 2026-12-06 | all old worktrees removed (only build output in them; `-50`'s uncommitted `fpbatchlog N` saved to `vu/main`, `-41`'s line to `vr/mp-actions`); merged branches deleted | |
 

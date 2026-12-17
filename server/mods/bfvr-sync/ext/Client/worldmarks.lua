@@ -3,7 +3,7 @@
 --                                                     the DLL answers "brow" (a hand at the brow shows them)
 --   GET /mark/hit/<x>_<y>_<z>, /mark/kill/<x>_<y>_<z>_<h|b>, /mark/points/<n>   the server's word on our own shots (its Soldier:Damage, Player:Killed
 --                                                     and Player:Score)
---   GET /mark/prompt/<V|K|M>_<x>_<y>_<z>_<name>   or /mark/prompt/-     a vehicle looked at, a dropped kit, an M-COM in reach: on a change, and each
+--   GET /mark/prompt/<V|K|M>_<x>_<y>_<z>_<name>   or /mark/prompt/-     a vehicle to get into, a dropped kit, an M-COM in reach: on a change, and each
 --                                                     second while there is one
 -- Which of it: asked of hudelements.lua, which has it from the DLL (GET /hud/without). Nobody without the VR mod, or with the setting off, sends or
 -- loses anything.
@@ -109,40 +109,87 @@ end
 
 -- ---- The prompt ----
 
-local aimed = nil -- the vehicle the game says is aimed at
 local prompt = { due = 0, said = '-', since = 0, x = nil, y = nil, z = nil, what = nil }
-local kReach, kKit, kStation = 5.0, 1.8, 2.2 -- metres: a vehicle's side from the eye, a kit from the feet, an M-COM likewise
+local kKit, kStation = 1.8, 2.2 -- metres from the feet: a dropped kit, an M-COM
 
-Events:Subscribe('Client:AimTargetChanged', function(entity, hasFriend, hasEnemy, hasVehicle, hasSoldier)
-	aimed = (entity ~= nil and entity:Is('ClientVehicleEntity')) and entity or nil
-end)
+-- The seats of a kind of vehicle, from its data: where each is got into, from the vehicle's own place, and from how near (EntryComponentData.entryRadius:
+-- the game's use key took the TOW at 1.86 m from the feet to that place and not at 2.13 m, its radius 2.00; and the Humvee with a seat's place 82 degrees
+-- off the look, not with the nearest 97 off, 2026-12-17).
+local seatsOf = {}
+local function seats(vehicle)
+	local data = VehicleEntityData(vehicle.data)
+	local key = tostring(data.controllableType or '')
+	if seatsOf[key] ~= nil then
+		return seatsOf[key]
+	end
+	local found = {}
+	local function walk(list, parent, depth)
+		for i = 1, #list do
+			local c = list[i]
+			if c ~= nil and c:Is('ComponentData') then
+				local here = parent ~= nil and ComponentData(c).transform * parent or ComponentData(c).transform
+				if c:Is('EntryComponentData') then
+					local entry = EntryComponentData(c)
+					found[#found + 1] = { at = here:Clone(), radius = entry.entryRadius, id = entry.entryOrderNumber }
+				end
+				if depth < 10 then
+					walk(ComponentData(c).components, here, depth + 1)
+				end
+			end
+		end
+	end
+	walk(data.components, nil, 0)
+	seatsOf[key] = found
+	return found
+end
 
+-- The nearest vehicle the use key would put us in: a free seat within its radius of the feet, its place ahead of us.
 local function vehiclePrompt(me)
-	if aimed == nil then
-		return nil
-	end
 	local camera = ClientUtils:GetCameraTransform()
-	local a, f = camera.trans, camera.forward -- (forward points backwards: the look is its negative)
-	local hit = RaycastManager:Raycast(a, Vec3(a.x - f.x * kReach, a.y - f.y * kReach, a.z - f.z * kReach), RayCastFlags.DontCheckWater | RayCastFlags.DontCheckCharacter)
-	if hit == nil then
+	local eye, back = camera.trans, camera.forward -- (forward points backwards: the look is its negative)
+	local feet = me.soldier.worldTransform.trans
+	local best, seat, whose = 1e9, nil, nil
+	local iterator = EntityManager:GetIterator('ClientVehicleEntity')
+	local entity = iterator ~= nil and iterator:Next() or nil
+	local count = 0
+	while entity ~= nil and count < 256 do
+		count = count + 1
+		local place = SpatialEntity(entity).transform
+		if place.trans:Distance(feet) < 15.0 then
+			local vehicle = ControllableEntity(entity)
+			local team = tonumber(vehicle.teamId) or 0
+			if team == 0 or team == tonumber(me.teamId) then
+				for _, s in ipairs(seats(entity)) do
+					local at = (s.at * place).trans
+					local d = at:Distance(feet)
+					local ahead = (at.x - eye.x) * back.x + (at.z - eye.z) * back.z < 0
+					if ahead and d <= s.radius and d < best and s.id < vehicle.entryCount and vehicle:GetPlayerInEntry(s.id) == nil then
+						best, seat, whose = d, at, entity
+					end
+				end
+			end
+		end
+		entity = iterator:Next()
+	end
+	if seat == nil then
 		return nil
 	end
-	local vehicle = ControllableEntity(aimed)
-	local team = tonumber(vehicle.teamId) or 0
-	if team ~= 0 and team ~= tonumber(me.teamId) then
-		return nil
+	local name = string.match(tostring(VehicleEntityData(whose.data).controllableType or ''), '([^/]*)$')
+	-- (Where the look meets it; looking past it, on its near side, where the way to the seat meets it. A hand's breadth out.)
+	local flags = RayCastFlags.DontCheckWater | RayCastFlags.DontCheckCharacter
+	local hit = RaycastManager:Raycast(eye, Vec3(eye.x - back.x * 5, eye.y - back.y * 5, eye.z - back.z * 5), flags)
+	if hit ~= nil then
+		local box, q = SpatialEntity(whose).aabb, SpatialEntity(whose).transform:Inverse() * hit.position
+		local grown = 0.25
+		if q.x < box.min.x - grown or q.x > box.max.x + grown or q.y < box.min.y - grown or q.y > box.max.y + grown or q.z < box.min.z - grown or q.z > box.max.z + grown then
+			hit = nil
+		end
 	end
-	local free = false
-	for i = 0, vehicle.entryCount - 1 do
-		free = free or vehicle:GetPlayerInEntry(i) == nil
-	end
-	if not free then
-		return nil
-	end
-	local name = string.match(tostring(VehicleEntityData(aimed.data).controllableType or ''), '([^/]*)$')
-	-- (A hand's breadth off its side, towards the eye.)
-	local p = hit.position
-	return 'V', p.x + f.x * 0.15, p.y + f.y * 0.15, p.z + f.z * 0.15, name
+	hit = hit or RaycastManager:Raycast(eye, seat, flags)
+	local p = hit ~= nil and hit.position or seat
+	local x, y, z = eye.x - p.x, eye.y - p.y, eye.z - p.z
+	local out = 0.15 / math.max(0.3, math.sqrt(x * x + y * y + z * z))
+	return 'V', p.x + x * out, p.y + y * out, p.z + z * out, name
 end
 
 -- The nearest entity of a type within reach of the feet whose data is of dataType.
@@ -174,7 +221,6 @@ local function findPrompt(me)
 	local ok, kind, x, y, z, name = pcall(vehiclePrompt, me)
 	if not ok then
 		W.error = tostring(kind)
-		aimed = nil
 	elseif kind ~= nil then
 		return kind, x, y, z, name
 	end
@@ -195,10 +241,16 @@ end
 local function tellPrompt(baseUrl, me, passed)
 	local kind, x, y, z, name = findPrompt(me)
 	local what = kind ~= nil and (kind .. (name or '')) or nil
-	-- (It stays where it came up while the same thing is meant and the place hasn't moved far: a sign on the thing, not one that follows the look.)
+	-- (It stays where it came up while the same thing is meant: a sign on the thing, not one that follows the look. A vehicle's moves once it's 35 degrees
+	-- off the look, or left behind as the vehicle drives.)
 	if what ~= nil and what == prompt.what then
+		local camera = ClientUtils:GetCameraTransform()
+		local eye, back = camera.trans, camera.forward
+		local ex, ey, ez = prompt.x - eye.x, prompt.y - eye.y, prompt.z - eye.z
+		local far = math.sqrt(ex * ex + ey * ey + ez * ez)
 		local dx, dy, dz = x - prompt.x, y - prompt.y, z - prompt.z
-		if dx * dx + dy * dy + dz * dz < 1.2 * 1.2 then
+		local inSight = -(ex * back.x + ey * back.y + ez * back.z) > 0.82 * far
+		if dx * dx + dy * dy + dz * dz < (kind == 'V' and inSight and 4.0 or 0.09) then
 			x, y, z = prompt.x, prompt.y, prompt.z
 		end
 	end
@@ -268,7 +320,7 @@ Hooks:Install('UI:CreateKillMessage', 1, function(hook)
 end)
 
 function W.Forget()
-	aimed, soldiers, making = nil, {}, {}
+	soldiers, making = {}, {}
 	prompt.said, prompt.what = '-', nil
 end
 

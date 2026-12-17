@@ -55,7 +55,9 @@ Requires your own copy of Battlefield 3 on PC. The mod ships only its own code.
 - **Feel it:** a hit taken buzzes both hands; the game's own rumble (explosions near) goes to the controllers.
 - **The HUD where you look for it** (`[together] wrist_panels = 1`): glance at the inside of your left wrist for the minimap,
   at your gun's magazine for the rounds, the magazines left and your grenades, and hold a hand flat at your brow, as when
-  scanning the distance, for the round's objectives (`scout_look = 0` switches that one off).
+  scanning the distance, for the round's objectives (`scout_look = 0` switches those off), your squad (green), your team (blue) and the enemies spotted
+  (orange). A cross marks where your shot hit an enemy, red for a kill; a kill's points come up beside the barrel's end; the button for a vehicle, a
+  kit or an M-COM is on the thing itself. BF3's squad list, kill feed, chat, crosshair and name tags are then out of your view.
 - Menus on a 16:9 flat screen in the headset, pointed at with the right controller; red bands in the picture when the game's
   window has lost the focus (its keys then go nowhere).
 - One folder and one double-click to join (**`Join BF3 VR.bat`** plus the host's link), one script to host
@@ -187,7 +189,7 @@ both hands and your gun.
 | Grip at the left side of your chest | Draw the knife (with `[together] holsters=1`) |
 | Look at your left wrist | The minimap (together, `wrist_panels = 1`) |
 | Look at your gun's magazine | Rounds loaded, magazines left, grenades (not while aiming down the sights) |
-| A hand flat at your brow | A marker at each of the round's objectives where it is (Conquest's flags, Rush's M-COMs), with its distance; one out of your view waits at its edge with an arrow |
+| A hand flat at your brow | A marker at each of the round's objectives where it is (Conquest's flags, Rush's M-COMs), with its distance; one out of your view waits at its edge with an arrow; your squad, your team and the spotted enemies |
 
 There's no aim button: bring the gun up to your eye and look through its sights. Keyboard: **F8** VR or flat view, **F9**
 recenter, **End** god mode (campaign only), **Home** one eye or both on the monitor.

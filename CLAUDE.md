@@ -239,3 +239,8 @@ read and carried along, and a fifth on subagents, most of that on repeat verifie
 - 2026-12-16 (#100): **Conquest's round restarts about 30 s after the first player joins** an empty server, and puts everyone back on the deploy screen: pictures and scenarios
   run then show only the menu. `together-bench.ps1 deploy -Sim` a second time and it holds. `together-bench.ps1 start` right after `vu-server.ps1 start` fails: wait till
   `vu-server.ps1 rcon bfvr.sync stats` answers `seen=`. In PowerShell a helper function named `R` runs `Invoke-History` instead (an alias).
+- 2026-12-16 (#100): `modList.ReloadExtensions` with the client connected froze the client: stop the client, reload, start it. Red bands at the picture's top and bottom are the
+  mod's "window not in front" warning, and shots don't go out then. `vars.roundStartPlayerCount` above 1 restarts a one-player Team Deathmatch over and over ("too few players").
+- 2026-12-17 (#100): `bring` on sloping ground leaves the bot hanging from its parachute and the shots pass under it: stand on level ground. On Conquest it took a bot sitting in a vehicle and
+  said "moved" though nothing stood there (fixed the same day). A prompt or a use key tried in
+  Conquest's first 40 s fails (the round is restarting).
