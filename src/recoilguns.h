@@ -581,6 +581,24 @@ inline constexpr Row kRows[] = {
      {.back = {0.0f, 0.03f, 0.75f}, .rise = {0.0f, 0.05f, 0.75f}, .lift = {0.0f, 0.1f, 0.7f},
       .roll = 0.0f, .yaw = 0.0f, .jitter = 0.0f, .burstFirst = 1.0f, .heldShare = 0.0f},
      0.0f, {1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f}},
+    // L85A2 and ACW-R (Back to Karkand, Close Quarters): the A-91's placeholder rows, at the table's end (Default() takes rows by place); their rate the class issues', 600 m/s and the magazine as our server
+    // gives them (bfvr.sync give, 2026-12-18) till their own files are read; named so the mechanics (gunfacts) know them in hand.
+    {"L85A2", "weapons/xp1_l85a2/l85a2", nullptr, recoil::Kind::kRifle, 0, 650.0f, 600.0f, 31, 1,
+     {0.2f, -0.5f, 0.5f, 18.0f, 3.0f, 0.1f, 250.0f, 0.35f},
+     {{0.2f, 0.2f}, {0.2f, 0.2f}, {0.2f, 0.2f}}, {{-0.5f, -0.5f}, {-0.5f, -0.5f}, {-0.5f, -0.5f}},
+     {{0.5f, 0.5f}, {0.5f, 0.5f}, {0.5f, 0.5f}}, {{18.0f, 18.0f}, {18.0f, 18.0f}, {18.0f, 18.0f}},
+     10.0f, 10.0f, {0.2f, 1.0f, 0.12f},
+     {.back = {0.015f, 0.03f, 0.75f}, .rise = {1.8f, 0.05f, 0.75f}, .lift = {0.0f, 0.1f, 0.7f},
+      .roll = 0.9f, .yaw = 0.25f, .jitter = 0.1f, .burstFirst = 1.0f},
+     0.0f, {1.0f, 1.0f, 1.0f, 0.75f, 0.75f, 0.5f, 0.75f, 0.5f}},
+    {"ACW-R", "weapons/xp2_acr/acr", nullptr, recoil::Kind::kRifle, 0, 700.0f, 600.0f, 27, 1,
+     {0.2f, -0.5f, 0.5f, 18.0f, 3.0f, 0.1f, 250.0f, 0.35f},
+     {{0.2f, 0.2f}, {0.2f, 0.2f}, {0.2f, 0.2f}}, {{-0.5f, -0.5f}, {-0.5f, -0.5f}, {-0.5f, -0.5f}},
+     {{0.5f, 0.5f}, {0.5f, 0.5f}, {0.5f, 0.5f}}, {{18.0f, 18.0f}, {18.0f, 18.0f}, {18.0f, 18.0f}},
+     10.0f, 10.0f, {0.2f, 1.0f, 0.12f},
+     {.back = {0.015f, 0.03f, 0.75f}, .rise = {1.8f, 0.05f, 0.75f}, .lift = {0.0f, 0.1f, 0.7f},
+      .roll = 0.9f, .yaw = 0.25f, .jitter = 0.1f, .burstFirst = 1.0f},
+     0.0f, {1.0f, 1.0f, 1.0f, 0.75f, 0.75f, 0.5f, 0.75f, 0.5f}},
 };
 inline constexpr int kRowCount = static_cast<int>(sizeof(kRows) / sizeof(kRows[0]));
 

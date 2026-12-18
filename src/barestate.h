@@ -132,4 +132,12 @@ constexpr Kind KindOf(uint32_t count, uint32_t start, int32_t base) {
     return PartOf(count, start, base) != kPartNone ? kBody : kNone;
 }
 
+// The train pistol's depth-only copy is the M9's own depth pass in multiplayer (the same mesh: 11970 from 0, its depth 11970 from 11970). Tagged
+// as the bare scene's while that scene's arms are drawn; else a gun's, for the learner (#36: the M9 was never learned, its depth pass kept out as
+// tagged, the bench 2026-12-18).
+inline constexpr Draw kPistolDepth{11970, 11970};
+constexpr bool SceneOnly(uint32_t count, uint32_t start, int32_t base, bool bareArmsLately) {
+    return bareArmsLately || base != 0 || !Same(kPistolDepth, count, start);
+}
+
 }  // namespace barestate

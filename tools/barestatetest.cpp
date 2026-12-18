@@ -309,6 +309,12 @@ int main(int argc, char** argv) {
                 Skip("b6 no aks_test_idle.bin");
         }
     }
+    // b7: the train pistol's depth copy is the M9's depth pass in multiplayer (#36, the bench 2026-12-18): the scene's only while its arms are drawn.
+    Check(barestate::KindOf(11970, 11970, 0) == barestate::kBody, "b7 the pistol's depth copy is still the bare scene's body draw");
+    Check(barestate::SceneOnly(11970, 11970, 0, true), "b7 with the bare arms drawn lately: the scene's");
+    Check(!barestate::SceneOnly(11970, 11970, 0, false), "b7 with no bare arms drawn (multiplayer's M9): a gun's depth pass, for the learner");
+    Check(barestate::SceneOnly(3492, 3492, 0, false) && barestate::SceneOnly(11970, 11970, 64, false) && barestate::SceneOnly(222, 13149, 0, false),
+          "b7 the chain's depth copy, another base and the strip stay the scene's");
     std::printf("%d checks, %d failed, %d skipped\n", g_checks, g_failed, g_skipped);
     return g_failed;
 }
