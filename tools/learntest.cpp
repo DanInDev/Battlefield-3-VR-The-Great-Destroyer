@@ -1758,7 +1758,8 @@ void WiringChecks() {
     const std::string body = from != std::string::npos && to != std::string::npos ? learn.substr(from, to - from) : "";
     // (Known guns by their draws' keys, FpBatchKind, not by the hands' frames: on the bench, no hands active, g_heldFrame is never set and the M249 was
     // learned as new, 2026-12-02.)
-    const bool rules = body.find("const char kind = FpBatchKind(key);") != std::string::npos && body.find("const bool known = kind == 'G' || kind == 'W';") != std::string::npos &&
+    const bool rules = body.find("char kind = FpBatchKind(key);") != std::string::npos &&
+                       body.find("barestate::SceneOnly(key.indexCount, key.startIndex, key.baseVertex,") != std::string::npos && body.find("const bool known = kind == 'G' || kind == 'W';") != std::string::npos &&
                        body.find("    if (HeldSightDraw(key))\n        return;") != std::string::npos &&
                        body.find("if (!gunlearn::Handed(kind, test, testGun, g_learnKnownSeen.load(") != std::string::npos &&
                        body.find("g_heldFrame") == std::string::npos && body.find("ref & kFirstPersonStencil") != std::string::npos &&

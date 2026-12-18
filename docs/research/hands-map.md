@@ -1,0 +1,84 @@
+# The hands map: every multiplayer gun, launcher, gadget and attachment, and how far each is in the VR hands
+
+The one table of #71 by stage, measured on the bench (2026-12-18, `vu/main` after the gadget rows; `tools\weaponrun.ps1`, `bfvr.sync give`,
+`learnguns 1`, `itemgrip`). The class issues (#72-#80, #97) keep each item's own status; this page is where a session finds what's next.
+The stages, in the order every item goes through them:
+
+1. **Drawn known**: the mod tells its draws from the rest (a hand-made row, a learned one, or an item row).
+2. **In the hands**: drawn at the VR glove as the game's hand holds it (a gun's grip and palms; an item's part at each holding hand).
+3. **Its own numbers**: weight, magazine, recoil, bullet speed, mechanics row: the gun's own, not a kind's placeholder.
+4. **Worked by hand**: the real one's actions done with the controllers (magazine, bolt, slide, pump, pin, aerial, button ...; #72).
+5. **Attachments**: each it can carry drawn on it and used as the real one (#78).
+6. **Headset**: approved by the owner (`docs/HEADSET-CHECKS.md`), the only stage that ticks a box.
+
+## Guns (45, #73-#77, #79): stage 2 reached by all
+
+`weaponrun.ps1` 2026-12-18: **45 of 45 drawn and held** (it was 17 on 2026-12-14). 17 by their hand-made rows (`kHeldKinds`, the body named),
+28 by rows the learner made (`heldguns.txt`, #36/#51: the body, its depth pass and the game's palms read from the draws). Two fixes made the
+last ones: the M9's depth pass was taken for the train scene's pistol (`barestate::SceneOnly`), and the ACR and L85A2 had no row in the
+guns' table (`recoilguns.h`), so the mechanics never knew them.
+
+| Class | Hand-made row | Learned row | Stage 3 gaps |
+| --- | --- | --- | --- |
+| Sidearms (#79) | M1911 | M9, MP-443, Glock 18, .44 Magnum | learned: placeholder weight and magazine |
+| PDWs (#73) | UMP-45 | MP7, P90, PP-2000, PDW-R, AS Val | the same |
+| Carbines (#74) | AKS-74u, M4A1 | SCAR-H, G36C, SG 553, ACR | ACR: placeholder recoil and speed (its files unread) |
+| Assault rifles (#74) | AK-74M, AN-94, AEK-971, KH2002, G3A3, M16A4 | F2000, A-91, L85A2; M416 as the generic rifle | L85A2 the same as the ACR |
+| LMGs (#75) | RPK-74M, M240B, M249, PKP | Type 88, M60E4, M27 IAR | learned: placeholder weight |
+| Shotguns (#76) | M1014, Saiga 12K | 870 MCS, USAS-12, DAO-12 | the same |
+| Sniper rifles (#77) | Mk11, M98B | M39 EMR, SVD, M40A5, SV-98 | the same |
+
+Stage 4: only the M1911 slice is built (magazine and slide by hand, slide stop; #72). Every gun's mechanics row exists (`gunfacts.h`,
+the shadow logs them), none acts yet but the M1911's.
+
+## Launchers and underbarrels (#80): stage 2 reached by all seven
+
+| Item | Held by |
+| --- | --- |
+| SMAW | its row (`smawgun`) |
+| FIM-92 Stinger | its row (`fim92gun`) |
+| RPG-7V2, SA-18 Igla, FGM-148 Javelin | learned (17694/0, 22617/294, 22698/72) |
+| M320 (alone, HE) | learned (12450/0) |
+| M26 MASS | learned (16203/0) |
+
+The Javelin's and the lone M320's draws are the campaign rows' (`recoilguns.h` bodies 22698, 12450), yet multiplayer reached the learner:
+their campaign rows don't host there. The crossbows have no unlock on our server (`XP4_Crossbow*` missing).
+
+## Gadgets (#80, #97): stage 2 reached by ten
+
+| Gadget | Kit, slot | Draw (frame bone) | In the hands |
+| --- | --- | --- | --- |
+| Defibrillator | Assault, 5 | its paddles | both hands, a paddle each |
+| Medic bag | Assault, 2-4 | 10155/0 (0) | right, 0.262 m from the palm |
+| Repair tool | Engineer, 5 | 3636/0 (0) | right |
+| M15 AT mine | Engineer, 5 | 6234/0 (0) | right, 0.244 m (held at its rim) |
+| EOD bot | Engineer, 5 | its tablet not seen | none yet |
+| Ammo box | Support, 4 | 10185/0 + 4458/10185 + 3777/14643 (0) | right, 0.238 m |
+| C4 | Support, 5 | 8070/7239 (7) | right, 0.078 m |
+| M18 Claymore | Support, 5 | 8124/0 (0) | right, 0.172 m |
+| M224 mortar | Support, 5 | 13155/0 | none: held by neither hand (0.57 m and more), set down |
+| T-UGS | Recon, 2 | 9126/0 (0) | **left**, 0.064 m (the first left-only item) |
+| SOFLAM | Recon, 2 | 6972/30 (0) | right, 0.167 m |
+| MAV | Recon, 2 | its tablet not seen | none yet |
+| Radio beacon | Recon, 5 | 10914/0 (4; 1, 2, 3, 5 its aerial) | right, 0.166 m |
+
+The knife and the M67 are on the chest and in the hand (#35, #54, #55).
+
+## Attachments (#78): stage 1 for four optics
+
+Rows for the ACOG, Holographic, Kobra and PKA-S (#45); none for the Reflex, IRNV, PK-A, M145, PSO-1, PKS-07, the rifle and ballistic scopes,
+or any underbarrel or barrel part. Nothing yet says, gun by gun, which attachments its learned body carries. `weaponrun.ps1 -Fit <unlock>`
+is the run for it.
+
+## The plan, end to end (one end first: stage by stage, a class at a time)
+
+1. **Done 2026-12-18: everything in the hands** (stage 2): 45 guns, 7 launchers, 10 gadgets.
+2. **Their own numbers** (stage 3), desk work from the game's files: each learned gun's weight and magazine from `recoilguns.h` and
+   `gunfacts.h` instead of the generic 3.5 kg and 30 rounds; the ACR's and L85A2's recoil and speed.
+3. **Mechanics by family** (stage 4, #72), the M1911 slice made general: pistols' magazine and slide first (M9, MP-443, Glock 18), the .44's
+   cylinder; then the box-magazine rifles (release, insert, charging handle) a class at a time; belt LMGs; tube shotguns (shell by shell,
+   pump); bolt actions. Each needs its magazine's seat on the learned body (the game's hands at reload, as `magposes` were read).
+4. **Gadgets' own actions**: the beacon's aerial, the C4's detonator, the claymore's and M15's placing, the bags thrown down, the repair
+   tool's welding, the defibrillator's paddles; the MAV's and EOD bot's tablets found (their draws).
+5. **Attachments** (stage 5, #78): the `-Fit` run per optic and part over the guns that take it; rows for the optics without one.
+6. **Headset** (stage 6): the rows in `docs/HEADSET-CHECKS.md`, foundations first.

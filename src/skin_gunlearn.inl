@@ -91,7 +91,10 @@ void LearnDraw(ID3D11DeviceContext* ctx, const DrawKey& key) {
     if (HeldSightDraw(key))
         return;
     const uint32_t frame = g_frameSerial.load(std::memory_order_relaxed);
-    const char kind = FpBatchKind(key);
+    char kind = FpBatchKind(key);
+    if (kind == 'B' && !barestate::SceneOnly(key.indexCount, key.startIndex, key.baseVertex,
+                                                     GetTickCount64() - g_bareSeenAt.load(std::memory_order_relaxed) < 250))
+        kind = 0;  // (the M9's depth pass, the train pistol's depth copy: barestate.h SceneOnly)
     const bool known = kind == 'G' || kind == 'W';
     if (known) {
         g_learnKnownFrame.store(frame, std::memory_order_relaxed);

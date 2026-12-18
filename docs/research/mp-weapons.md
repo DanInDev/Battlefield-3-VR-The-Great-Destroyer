@@ -4,6 +4,14 @@ The verified half of #71's checklist. Each row is from a bench run, never from t
 `tools\weaponrun.ps1` (#96): every multiplayer gun given to the bench soldier in turn by `bfvr.sync give`, then the log
 and the server read back. Re-run it after any change to the gun tables.
 
+## Run of 2026-12-18: 45 of 45 drawn and known
+
+`weaponrun.ps1` with `learnguns 1` (25 s a gun for the last seven): every gun is held, 17 by hand-made rows and 28 by learned ones
+(`heldguns.txt`). The M9 needed `barestate::SceneOnly` (its depth pass, 11970 from 11970, was tagged as the train scene's pistol); the ACR
+(ACW-R) and L85A2 rows in `recoilguns.h` (no mechanics before). At 9 s a gun the run missed four that hold fine (SCAR-H, G36C, F2000,
+A-91): give a learned gun 25 s. The launchers too (SMAW, Stinger by rows; RPG-7, Igla, Javelin, M320, M26 learned). The stage of
+every item, gadgets and attachments included: [hands-map.md](hands-map.md).
+
 ## Run of 2026-12-14 (vu/main fa560b4, guns without attachments)
 
 Bench: our server, `standin 1`, `benchhands 1`, 7 s a gun. "Body" is the log's `Held gun: N indices in hand` (the
