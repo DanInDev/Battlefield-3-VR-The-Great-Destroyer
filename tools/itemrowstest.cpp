@@ -57,7 +57,7 @@ void Names() {
           "the defibrillator and the medic bag: gadget rows (their place by the kit's slot)");
     const itemrows::Row* box = itemrows::ByName("Weapons/Gadgets/Ammobag/Ammobag");  // (the game's spelling: the bench's slots line, 2026-12-18)
     Check(box && box->place == itemrows::kGadget && box->count == 10185, "the ammo box: a gadget row");
-    const char* none[] = {"Weapons/M16A4/M16A4", "Weapons/M1911/M1911", "Weapons/Gadgets/C4/C4", "",
+    const char* none[] = {"Weapons/M16A4/M16A4", "Weapons/M1911/M1911", "",
                           "Weapons/Knife/Knife", "Weapons/M320/M320"};
     for (const char* n : none)
         Check(!itemrows::ByName(n), "no row for \"%s\"", n);
@@ -103,8 +103,8 @@ void Kits() {
     gunslots::Slots support;  // (the bench's Support: the ammo box in slot 4, gadget 1, over the right shoulder)
     Check(gunslots::Parse("0/Weapons/M249/M249|Weapons/M1911/M1911|||Weapons/Gadgets/Ammobag/Ammobag|Weapons/Gadgets/C4/C4|M67|Knife", support) &&
               itemrows::SlotFor(kGadget1Place, support.name, gunslots::kSlots, &row) == 4 && row && row->count == 10185 &&
-              itemrows::SlotFor(kGadget2Place, support.name, gunslots::kSlots) == -1,
-          "a Support kit: the ammo box gadget 1 (slot 4), the C4 no row yet");
+              itemrows::SlotFor(kGadget2Place, support.name, gunslots::kSlots, &row) == 5 && row && row->count == 8070 && row->start == 7239,
+          "a Support kit: the ammo box gadget 1 (slot 4), the C4 gadget 2 (slot 5, its piece in hand 8070 from 7239)");
     gunslots::Slots oddKit;  // the medic bag in slot 2: still gadget 1, the lowest filled of 2-4
     Check(gunslots::Parse("0/A|B|Weapons/Gadgets/Medicbag/MedicBag|||Weapons/Gadgets/Defibrillator/Defibrillator", oddKit) &&
               itemrows::SlotFor(kGadget1Place, oddKit.name, gunslots::kSlots) == 2 && itemrows::SlotFor(kGadget2Place, oddKit.name, gunslots::kSlots) == 5,
@@ -256,27 +256,34 @@ void InRightHand() {
     const float palm[3] = {-0.505f, 1.129f, 0.150f};  // the right palm's middle in the gloves' bind space (skin.cpp's kRightPalm)
     const float away = std::sqrt((m[3] - palm[0]) * (m[3] - palm[0]) + (m[7] - palm[1]) * (m[7] - palm[1]) + (m[11] - palm[2]) * (m[11] - palm[2]));
     Check(std::fabs(away - 0.072f) < 0.001f, "its bone %.3f m from the right palm, as the bench read it (0.072)", away);
-    // The medic bag and the ammo box the same way (bench 2026-12-18, itemgrip: 0.262 and 0.238 m from the right palm).
+    // Every other gadget held in one hand (bench 2026-12-18, itemgrip: each one's distance from that hand's palm as read; side 0 the left).
     struct Bag {
         const char* name;
+        int side;
         float measured;
     };
-    const Bag bags[] = {{"Weapons/Gadgets/Medicbag/MedicBag", 0.262f}, {"Weapons/Gadgets/Ammobag/Ammobag", 0.238f}};
+    const Bag bags[] = {{"Weapons/Gadgets/Medicbag/MedicBag", 1, 0.262f}, {"Weapons/Gadgets/Ammobag/Ammobag", 1, 0.238f},
+                        {"Weapons/Gadgets/RadioBeacon/Radio_Beacon", 1, 0.166f}, {"Weapons/Gadgets/C4/C4", 1, 0.078f},
+                        {"Weapons/Gadgets/SOFLAM/SOFLAM_PDA", 1, 0.167f}, {"Weapons/Gadgets/Claymore/Claymore", 1, 0.172f},
+                        {"Weapons/Gadgets/M15/M15", 1, 0.244f}, {"Weapons/Gadgets/T-UGS/T-UGS", 0, 0.064f}};
+    const float palms[2][3] = {{0.537f, 1.098f, 0.207f}, {-0.505f, 1.129f, 0.150f}};  // skin.cpp's kLeftPalm, kRightPalm
     for (const Bag& b : bags) {
         const itemrows::Row* r = itemrows::ByName(b.name);
-        if (!r || !r->hands || itemrows::BothHands(r->hands)) {
-            Check(false, "%s: held by the right hand alone", b.name);
+        if (!r || itemrows::OneHand(r->hands) != b.side) {
+            Check(false, "%s: held by the %s hand alone", b.name, b.side ? "right" : "left");
             continue;
         }
-        const float* h = r->hands[1].onHand;
+        const float* bp = palms[b.side];
+        const float* h = r->hands[b.side].onHand;
         float off = 0.0f;
         for (int a = 0; a < 3; ++a)
             for (int c = 0; c < 3; ++c)
                 off = std::fmax(off, std::fabs(h[a] * h[c] + h[4 + a] * h[4 + c] + h[8 + a] * h[8 + c] - (a == c ? 1.0f : 0.0f)));
         const float dt = h[0] * (h[5] * h[10] - h[6] * h[9]) - h[1] * (h[4] * h[10] - h[6] * h[8]) + h[2] * (h[4] * h[9] - h[5] * h[8]);
-        const float at = std::sqrt((h[3] - palm[0]) * (h[3] - palm[0]) + (h[7] - palm[1]) * (h[7] - palm[1]) + (h[11] - palm[2]) * (h[11] - palm[2]));
-        Check(r->hands[1].bone == r->frameBone && off < 1e-3f && dt > 0.999f && std::fabs(at - b.measured) < 0.002f,
-              "%s: the right hand alone, rigid (%.5f off, determinant %.4f), %.3f m from the palm (bench %.3f)", r->what, off, dt, at, b.measured);
+        const float at = std::sqrt((h[3] - bp[0]) * (h[3] - bp[0]) + (h[7] - bp[1]) * (h[7] - bp[1]) + (h[11] - bp[2]) * (h[11] - bp[2]));
+        Check(r->hands[b.side].bone == r->frameBone && off < 1e-3f && dt > 0.999f && std::fabs(at - b.measured) < 0.002f,
+              "%s: the %s hand alone, rigid (%.5f off, determinant %.4f), %.3f m from the palm (bench %.3f)", r->what, b.side ? "right" : "left", off,
+              dt, at, b.measured);
     }
 }
 

@@ -186,9 +186,13 @@ void HangStep(int i, const XrPosef& head, const float* fromHead, const skin::Hel
         // A gadget in the VR hands (#97: the defibrillator's paddles, one in each; the repair tool in the right alone): while it is the game's weapon, each
         // part on its own hand's glove as the game's hand holds it (itemrows::PartInHand), the right's its frame. Only with each holding glove the player's
         // own: else the game's arms and item, as before.
+        // (The T-UGS in the left alone (#97): its frame on the left glove, the right hand free; the gun hand's glove and controller not needed for it.)
         const bool both = itemrows::BothHands(item->hands);
-        if (kind && slots.current == slot && skin::GadgetHand() && !g_freeOn && g_rightSeen && (!both || g_leftPalmHave)) {
-            itemrows::PartInHand(item->hands[1], g_gloveNow[1], pose);
+        const bool leftOnly = itemrows::OneHand(item->hands) == 0;
+        side = leftOnly ? 0 : 1;
+        const bool gloves = leftOnly ? g_leftPalmHave : g_rightSeen && (!both || g_leftPalmHave);
+        if (kind && slots.current == slot && skin::GadgetHand() && !g_freeOn && gloves) {
+            itemrows::PartInHand(item->hands[side], g_gloveNow[side], pose);
             atHand = hostrules::Finite(pose, 12);
             if (both) {
                 itemrows::PartInHand(item->hands[0], g_gloveNow[0], part);
@@ -198,9 +202,10 @@ void HangStep(int i, const XrPosef& head, const float* fromHead, const skin::Hel
         }
         if (atHand != g_itemAtHand[i])
             Log("%s %s %s", place.tag, item->what,
-                !atHand ? "not in the VR hands (put away, not kept yet, gadgethand 0, or a glove not the player's)"
-                : both  ? "in both hands: a part drawn at each glove from its kept draws (the game's own left out)"
-                        : "in the right hand: drawn at its glove from its kept draws (the game's own left out)");
+                !atHand   ? "not in the VR hands (put away, not kept yet, gadgethand 0, or a glove not the player's)"
+                : both    ? "in both hands: a part drawn at each glove from its kept draws (the game's own left out)"
+                : leftOnly ? "in the left hand: drawn at its glove from its kept draws (the game's own left out)"
+                           : "in the right hand: drawn at its glove from its kept draws (the game's own left out)");
         g_itemAtBoth[i] = both;
         g_itemAtHand[i] = atHand;
         g_itemAtSide[i] = side;
