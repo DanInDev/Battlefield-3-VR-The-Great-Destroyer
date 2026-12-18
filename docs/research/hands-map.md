@@ -13,22 +13,25 @@ The stages, in the order every item goes through them:
 
 ## Guns (45, #73-#77, #79): stage 2 reached by all
 
-`weaponrun.ps1` 2026-12-18: **45 of 45 drawn and held** (it was 17 on 2026-12-14). 17 by their hand-made rows (`kHeldKinds`, the body named),
-28 by rows the learner made (`heldguns.txt`, #36/#51: the body, its depth pass and the game's palms read from the draws). Two fixes made the
+`weaponrun.ps1` 2026-12-18: **45 of 45 drawn and held** (it was 17 on 2026-12-14). 26 by their hand-made rows (`kHeldKinds`, the body named),
+19 by rows the learner made (`heldguns.txt`, #36/#51: the body, its depth pass and the game's palms read from the draws). Two fixes made the
 last ones: the M9's depth pass was taken for the train scene's pistol (`barestate::SceneOnly`), and the ACR and L85A2 had no row in the
-guns' table (`recoilguns.h`), so the mechanics never knew them.
+guns' table (`recoilguns.h`), so the mechanics never knew them. Nine hand-made campaign rows were off in together mode by design ("none
+tried on a server yet"): tried on the bench the same day, each held by its own row, they're the mod's there by default now
+(`togetherpolicy::ServerTriedRow`; weapon.txt `serverguns 0` gives them back to the learner).
 
 | Class | Hand-made row | Learned row | Stage 3 gaps |
 | --- | --- | --- | --- |
 | Sidearms (#79) | M1911 | M9, MP-443, Glock 18, .44 Magnum | learned: placeholder weight and magazine |
-| PDWs (#73) | UMP-45 | MP7, P90, PP-2000, PDW-R, AS Val | the same |
-| Carbines (#74) | AKS-74u, M4A1 | SCAR-H, G36C, SG 553, ACR | ACR: placeholder recoil and speed (its files unread) |
-| Assault rifles (#74) | AK-74M, AN-94, AEK-971, KH2002, G3A3, M16A4 | F2000, A-91, L85A2; M416 as the generic rifle | L85A2 the same as the ACR |
+| PDWs (#73) | UMP-45, MP7, P90, AS Val | PP-2000, PDW-R | the same |
+| Carbines (#74) | AKS-74u, M4A1, SCAR-H, G36C, SG 553 | ACR | ACR: placeholder recoil and speed (its files unread) |
+| Assault rifles (#74) | AK-74M, AN-94, AEK-971, KH2002, G3A3, M16A4, F2000 | A-91, L85A2; M416 as the generic rifle | L85A2 the same as the ACR |
 | LMGs (#75) | RPK-74M, M240B, M249, PKP | Type 88, M60E4, M27 IAR | learned: placeholder weight |
-| Shotguns (#76) | M1014, Saiga 12K | 870 MCS, USAS-12, DAO-12 | the same |
+| Shotguns (#76) | M1014, Saiga 12K, 870 MCS | USAS-12, DAO-12 | the same |
 | Sniper rifles (#77) | Mk11, M98B | M39 EMR, SVD, M40A5, SV-98 | the same |
 
-Stage 4: only the M1911 slice is built (magazine and slide by hand, slide stop; #72). Every gun's mechanics row exists (`gunfacts.h`,
+Stage 4: the hand-made rows carry their campaign mechanics (magazines, handles, bolts, the 870's shells) where those were fitted; in
+together mode the M1911 slice was the only one tried, the others' by hand wait for the headset (row 96). Every gun's mechanics row exists (`gunfacts.h`,
 the shadow logs them), none acts yet but the M1911's.
 
 ## Launchers and underbarrels (#80): stage 2 reached by all seven

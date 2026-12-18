@@ -1670,6 +1670,7 @@ std::atomic<bool> g_g36c{g36crows::kOnByDefault};
 // runbook passes (the review of 2026-12-09); "p90 1" gives the mod's, "p90 0" the game's own P90, as before it (the line taken away, the default again
 // at the next read). Its hands fitted from its own recorded reloads (docs/research/street-guns.md, the P90).
 std::atomic<bool> g_p90{p90rows::kOnByDefault};
+std::atomic<bool> g_serverGuns{true};     // weapon.txt "serverguns 0": the rows tried on our server (togetherpolicy::ServerTriedRow) left to the learner
 std::atomic<bool> g_campaignGuns{false};  // weapon.txt "campaignguns 1": the opt-in rows in together mode too (KindOn), for the bench
 // weapon.txt "unfitted 1", a measuring session's test word only (never a player's): the magazine, handle and bolt by hand of a held gun whose reload's
 // hands aren't fitted from its own recorded reload yet (HeldKind::reloadUnfitted: the SCAR-H's), and the shells by hand of a tube gun whose hand on a
@@ -2053,6 +2054,7 @@ void ReadWeaponSelection() {
     if (togetherMode && !togetherSaid.exchange(true))
         Log("Together mode: the knife, the grenades and what's carried are the together ones (the Chest, Shoulder and Grenade lines); the campaign's, whose "
             "settings the Knife and Empty hands lines name, don't run here");
+    int serverGuns = 1;    // "serverguns": the opt-in gun rows tried on our server, the mod's in together mode unless a line says 0
     int campaignGuns = 0;  // "campaignguns": the campaign's opt-in gun rows in together mode too, off unless a line says otherwise
     int keepCrosshair = 0;
     int keepHitMarkers = togetherMode ? 1 : 0;  // "hitmarkers 1": the game's hit indicator kept (overlay.cpp, hudmarks.h)
@@ -3531,6 +3533,12 @@ void ReadWeaponSelection() {
             continue;
         }
         // "p90 1": the P90 the mod's; "p90 0", the game's own (g_p90: p90rows::kOnByDefault without the line; the word where it stands alone, on).
+        if (const char* sg = weaponwords::WordAt(line, "serverguns")) {
+            serverGuns = 1;
+            sscanf_s(sg + 10, "%d", &serverGuns);
+            line = next;
+            continue;
+        }
         if (const char* cg = weaponwords::WordAt(line, "campaignguns")) {
             campaignGuns = 1;
             sscanf_s(cg + 12, "%d", &campaignGuns);
@@ -4521,6 +4529,9 @@ void ReadWeaponSelection() {
         else
             Log("Held gun: the G36C the game's own, as before it (its hold and its reload: weapon.txt g36c 0%s)", byDefault);
     }
+    if (g_serverGuns.exchange(serverGuns != 0) != (serverGuns != 0))
+        Log("Held gun: in together mode the opt-in guns tried on our server (the 870, SCAR-H, M98B, AS Val, F2000, G36C, SG 553, MP7, P90) %s (serverguns)",
+            serverGuns ? "held by their own rows, the default" : "left to the learner and the game");
     if (g_campaignGuns.exchange(campaignGuns != 0) != (campaignGuns != 0))
         Log("Held gun: in together mode the campaign's opt-in guns (the 870, the SCAR-H, the P90 and the rest) %s (campaignguns)",
             campaignGuns ? "held as the mod's, each by its own word" : "left to the learner and the game, as no server check has been run on them");
@@ -12892,6 +12903,10 @@ constexpr int kOptInAsVal = 6;  // "asval", the AS Val's (asvalrows.h): asvalrow
 constexpr int kOptInF2000 = kOptInAsVal + 1, kOptInG36c = kOptInF2000 + 1, kOptInSg553 = kOptInG36c + 1, kOptInMp7 = kOptInSg553 + 1,
               kOptInP90 = kOptInMp7 + 1;
 constexpr bool StreetRow(int optIn) { return optIn >= kOptInF2000 && optIn <= kOptInP90; }
+static_assert(togetherpolicy::ServerTriedRow(kOptInPump) && togetherpolicy::ServerTriedRow(kOptInScarh) && togetherpolicy::ServerTriedRow(kOptInM98b) &&
+                  togetherpolicy::ServerTriedRow(kOptInAsVal) && togetherpolicy::ServerTriedRow(kOptInF2000) && togetherpolicy::ServerTriedRow(kOptInP90) &&
+                  !togetherpolicy::ServerTriedRow(kOptInJavelin) && !togetherpolicy::ServerTriedRow(kOptInM320Alone) && kOptInP90 == 11,
+              "togetherpolicy::ServerTriedRow's numbers are these kOptIn's");
 // The AN-94 (reloadrec and the mesh, 2026-11-05): the seated magazine on its frame x +-1.3 cm, y -16.2 to 3.3 cm, z 34.8 to 47.0 cm, curving forward; its lever's knob on the right.
 constexpr handmag::Gun kAn94Mag = handmag::WithBase(handmag::Gun{{0.0f, 0.033f, 0.386f}, {0.0f, -0.075f, 0.410f}, {0.0f, -0.012f, 0.340f}, {0.0f, 0.005f, 0.424f}, -0.05f, {-0.034f, 0.068f, 0.495f}, 0.113f, 25.0f * 3.14159265f / 180.0f, {0.0f, -0.008f, 0.010f}, magposes::kAn94Hold, magposes::kAn94Fingers, false, false, {{0.023f, 0.348f}, {-0.065f, 0.365f}, {-0.152f, 0.404f}}, magposes::kAn94LeverHold, magposes::kAn94LeverFingers, false, {},0.0f, {}, 0.0f, nullptr, magposes::kAn94LeverUnderHold, magposes::kAn94LeverUnderFingers}, magposes::kAn94BaseHold, magposes::kAn94BaseFingers, magposes::kAn94BasePlate);
 constexpr HeldMagBones kAn94Bones{&kAn94Mag, 4, 5, 312, 16278, 0, {4, 6}, 5, 2, {-0.013f, -0.266f, 0.070f}, {0.013f, -0.071f, 0.192f}};
@@ -13312,9 +13327,14 @@ static_assert(M98bStandInFromM4a1(), "m98brows.h's kM4a1RightPalm and kM4a1LeftP
 // javelinbyhand 1; the standalone M320's: m320alone 1; the M98B's: m98b 1); without it, the gun is one the mod doesn't know (kHeldUnknown: drawn
 // and reloaded by the game, as before the row was added).
 bool KindOn(const HeldKind& kind) {
-    // (Together mode: none of the campaign's opt-in rows till each is tried on a server, but with weapon.txt "campaignguns 1": docs/UPSTREAM-SYNC.md.)
-    if (kind.optIn && !g_campaignGuns.load(std::memory_order_relaxed) && !togetherpolicy::On(togetherpolicy::Feature::kCampaignGuns))
-        return false;
+    // (Together mode: the campaign's opt-in rows tried on our server are the mod's by default, whatever their campaign word (togetherpolicy::
+    // ServerTriedRow; weapon.txt "serverguns 0" not); the others only with "campaignguns 1": docs/UPSTREAM-SYNC.md.)
+    if (kind.optIn && !togetherpolicy::On(togetherpolicy::Feature::kCampaignGuns)) {
+        if (g_serverGuns.load(std::memory_order_relaxed) && togetherpolicy::ServerTriedRow(kind.optIn))
+            return true;
+        if (!g_campaignGuns.load(std::memory_order_relaxed))
+            return false;
+    }
     switch (kind.optIn) {
     case 0:
         return true;
