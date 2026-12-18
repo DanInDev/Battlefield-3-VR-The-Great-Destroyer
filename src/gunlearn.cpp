@@ -23,6 +23,7 @@
 #include <vector>
 
 #include "gunbodies.h"
+#include "gunweights.h"
 #include "log.h"
 #include "loose.h"
 
@@ -1813,6 +1814,20 @@ const Row* ByBody(uint32_t bodyIndices) {
         if (r.bodyIndices == bodyIndices)
             return &r;
     return nullptr;
+}
+
+void Weigh(uint32_t bodyIndices, const char* name, int magazine) {
+    const gunweights::Weight* w = gunweights::Find(name);
+    const Row* r = w ? ByBody(bodyIndices) : nullptr;
+    if (!r || !r->body || magazine < 1 || magazine > 200)
+        return;
+    std::lock_guard<std::mutex> lock(g_mutex);
+    // (row.body points into g_specs, MakeSpec's, which this file owns and never frees; each field is one aligned float or int, written once a gun.)
+    loose::Spec& spec = const_cast<loose::Spec&>(*r->body);
+    if (spec.massEmpty == w->empty && spec.massRound == w->round && spec.capacity == magazine)
+        return;
+    spec.massEmpty = w->empty, spec.massRound = w->round, spec.capacity = magazine;
+    Log("Gun learner: the %s's body (%u) weighs its own now: %.1f kg empty, %d rounds of %.0f g", name, bodyIndices, w->empty, magazine, w->round * 1000.0f);
 }
 
 void NotePalms(uint32_t bodyIndices, const float* right, const float* left) {

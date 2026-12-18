@@ -6,6 +6,8 @@
 #include <string>
 
 #include "ammo.h"
+#include "gunlearn.h"
+#include "skin.h"
 #include "gunmechshadow.h"
 #include "log.h"
 #include "recoilguns.h"
@@ -92,6 +94,15 @@ void Asked(Ask what) {
     g_ask.store(static_cast<int>(what), std::memory_order_relaxed);
 }
 
+// The held body and its slot's row as last seen, since when, and whether that pair has been weighed (gunlearn::Weigh: a learned body's own weight).
+// A switch changes the slot's row and the body drawn a few frames apart (the row first on the bench, 2026-12-18: the M9's body was weighed as the
+// .44), so only a pair unchanged for kWeighSteady is weighed.
+constexpr ULONGLONG kWeighSteady = 1000;  // ms
+uint32_t g_pairBody = 0;
+const recoilguns::Row* g_pairRow = nullptr;
+ULONGLONG g_pairSince = 0;
+bool g_pairWeighed = false;
+
 void Frame() {
     // The gun counted: on a server the one the client Lua says is in the hands (the server's count is that gun's; ammo's HandSlot follows the campaign's
     // soldier, and stayed on slot 0 with the M1911 drawn on the bench, 2026-12-06); in the campaign the hands' slot, whose gun ammo::Get counts.
@@ -102,6 +113,13 @@ void Frame() {
     const bool counted = row && ammo::Get(loaded, spare);
     const int rounds = loaded - 1;  // (the mod's hidden round out: ammo.h Get)
     const int outs = g_outs.exchange(0, std::memory_order_relaxed), ins = g_ins.exchange(0, std::memory_order_relaxed);
+    // A gun held by a learned row weighs its own (gunweights.h) once its slot's row names it and the two have held still together.
+    if (const uint32_t body = row ? skin::HeldBody() : 0; body != g_pairBody || row != g_pairRow) {
+        g_pairBody = body, g_pairRow = row, g_pairSince = GetTickCount64(), g_pairWeighed = false;
+    } else if (body && !g_pairWeighed && GetTickCount64() - g_pairSince >= kWeighSteady) {
+        g_pairWeighed = true;
+        gunlearn::Weigh(body, row->name, row->magazine);
+    }
     if (!row) {
         // (No gun the guns' table knows in the hands' slot: none, or one it doesn't know. Met afresh when one comes back.)
         g_row = nullptr;

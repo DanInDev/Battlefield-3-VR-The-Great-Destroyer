@@ -18521,6 +18521,10 @@ const char* HeldShape() {
     return HeldKindNow().shape;
 }
 
+uint32_t HeldBody() {
+    return g_heldKind.load(std::memory_order_relaxed);
+}
+
 void PullMagazine() {
     if (!g_magOut.exchange(true))
         Log("Magazine: pulled out by hand");

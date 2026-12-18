@@ -68,6 +68,9 @@ void OnFrame(ID3D11Device* device, ID3D11DeviceContext* immediate);
 bool ColourDraw(ID3D11DeviceContext* ctx);
 const Row* Find(uint32_t count, uint32_t start);  // by its colour or depth draw, ready or not; none while it's switched off
 const Row* ByBody(uint32_t bodyIndices);           // none while it's switched off
+// gunmechrun.cpp, once the gun in the hand is named (the guns' table's row of its slot): a learned body's loose weight and magazine become that gun's own
+// (gunweights.h, and the game's magazine) in place of the rifle-sized placeholder. A body with no learned row, or a gun not in gunweights.h: nothing.
+void Weigh(uint32_t bodyIndices, const char* name, int magazine);
 // Every row published now, ready or not (count of them; none while it's switched off). The pointer changes whenever the rows do, and what it points to
 // is never freed or changed: a caller may key a cache of its own on it (skin.cpp's learned held kinds).
 const Row* Rows(int& count);
