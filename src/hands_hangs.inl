@@ -183,18 +183,25 @@ void HangStep(int i, const XrPosef& head, const float* fromHead, const skin::Hel
     int side = 1, partBone = -1;
     float part[12] = {};
     if (item && item->hands) {
-        // A gadget both hands hold (#97: the defibrillator's paddles): while it is the game's weapon, each part on its own hand's glove as the game's hand
-        // holds it (itemrows::PartInHand), the right's its frame. Only with both gloves the player's own: else the game's arms and paddles, as before.
-        if (kind && slots.current == slot && skin::GadgetHand() && !g_freeOn && g_rightSeen && g_leftPalmHave) {
+        // A gadget in the VR hands (#97: the defibrillator's paddles, one in each; the repair tool in the right alone): while it is the game's weapon, each
+        // part on its own hand's glove as the game's hand holds it (itemrows::PartInHand), the right's its frame. Only with each holding glove the player's
+        // own: else the game's arms and item, as before.
+        const bool both = itemrows::BothHands(item->hands);
+        if (kind && slots.current == slot && skin::GadgetHand() && !g_freeOn && g_rightSeen && (!both || g_leftPalmHave)) {
             itemrows::PartInHand(item->hands[1], g_gloveNow[1], pose);
-            itemrows::PartInHand(item->hands[0], g_gloveNow[0], part);
-            partBone = item->hands[0].bone;
-            atHand = hostrules::Finite(pose, 12) && hostrules::Finite(part, 12);
+            atHand = hostrules::Finite(pose, 12);
+            if (both) {
+                itemrows::PartInHand(item->hands[0], g_gloveNow[0], part);
+                partBone = item->hands[0].bone;
+                atHand = atHand && hostrules::Finite(part, 12);
+            }
         }
         if (atHand != g_itemAtHand[i])
             Log("%s %s %s", place.tag, item->what,
-                atHand ? "in both hands: a part drawn at each glove from its kept draws (the game's own left out)"
-                       : "not in the VR hands (put away, not kept yet, gadgethand 0, or a glove not the player's)");
+                !atHand ? "not in the VR hands (put away, not kept yet, gadgethand 0, or a glove not the player's)"
+                : both  ? "in both hands: a part drawn at each glove from its kept draws (the game's own left out)"
+                        : "in the right hand: drawn at its glove from its kept draws (the game's own left out)");
+        g_itemAtBoth[i] = both;
         g_itemAtHand[i] = atHand;
         g_itemAtSide[i] = side;
         g_itemAtKind[i] = atHand ? kind : 0;
@@ -288,7 +295,7 @@ void SlingStep(const XrPosef& head, const float* fromHead, const skin::HeldNowOu
     for (const int i : {skin::kHangKnife, skin::kHangGrenade, skin::kHangGadget1, skin::kHangGadget2})
         if (g_itemAtHand[i] && hand < 0) {
             hand = g_itemAtSide[i], inHand = g_itemAtKind[i], what = i == skin::kHangKnife ? 1 : i == skin::kHangGrenade ? 2 : 0;
-            both = i == skin::kHangGadget1 || i == skin::kHangGadget2;
+            both = (i == skin::kHangGadget1 || i == skin::kHangGadget2) && g_itemAtBoth[i];
         }
     g_itemBoth = both;
     g_itemHand = hand;

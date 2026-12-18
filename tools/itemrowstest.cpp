@@ -180,11 +180,11 @@ void InHand() {
 
 void InBothHands() {
     printf("7 the defibrillator's paddles, one in each hand (#97)\n");
-    int withHands = 0;
+    int withBoth = 0;
     for (const itemrows::Row& r : itemrows::kRows)
-        withHands += r.hands ? 1 : 0;
+        withBoth += itemrows::BothHands(r.hands) ? 1 : 0;
     const itemrows::Row* defib = itemrows::ByName("Weapons/Gadgets/Defibrillator/Defibrillator");
-    Check(defib && defib->hands && withHands == 1, "only the defibrillator has a part for each hand");
+    Check(defib && itemrows::BothHands(defib->hands) && withBoth == 1, "only the defibrillator has a part for each hand");
     if (!defib || !defib->hands)
         return;
     Check(defib->hands[1].bone == defib->frameBone && defib->hands[0].bone == 1, "the right hand's is its frame bone (0), the left's its other (1)");
@@ -213,6 +213,35 @@ void InBothHands() {
     }
 }
 
+void InRightHand() {
+    printf("8 the repair tool, in the right hand alone (#97)\n");
+    const itemrows::Row* tool = itemrows::ByName("Weapons/Gadgets/Repairtool/Repairtool");
+    Check(tool && tool->hands && !itemrows::BothHands(tool->hands), "the repair tool has a row, held by the right hand alone");
+    Check(!itemrows::BothHands(nullptr), "no parts: held by neither");
+    if (!tool || !tool->hands)
+        return;
+    Check(tool->count == 3636 && tool->start == 0 && tool->place == itemrows::kGadget, "its draw 3636 from 0, a gadget's place (the bench's)");
+    Check(tool->hands[0].bone < 0 && tool->hands[1].bone == tool->frameBone, "the left holds no part; the right its frame bone");
+    // In an Engineer's kit it is found in gadget slot 5 and hangs over the shoulder that slot goes with, as the defibrillator does.
+    gunslots::Slots kit;
+    const bool parsed = gunslots::Parse("0/Weapons/G36C/G36C|Weapons/M1911/M1911_Tactical|Weapons/SMAW/SMAW|||Weapons/Gadgets/Repairtool/Repairtool|Weapons/M67/M67|", kit);
+    const itemrows::Row* found = nullptr;
+    const int slot = parsed ? itemrows::SlotFor(itemrows::kGadget2Place, kit.name, gunslots::kSlots, &found) : -1;
+    Check(slot == 5 && found == tool, "an Engineer's kit: found in slot 5 (slot %d)", slot);
+    const float* m = tool->hands[1].onHand;
+    float worst = 0.0f;
+    for (int a = 0; a < 3; ++a)
+        for (int b = 0; b < 3; ++b) {
+            const float dot = m[a] * m[b] + m[4 + a] * m[4 + b] + m[8 + a] * m[8 + b];
+            worst = std::fmax(worst, std::fabs(dot - (a == b ? 1.0f : 0.0f)));
+        }
+    const float det = m[0] * (m[5] * m[10] - m[6] * m[9]) - m[1] * (m[4] * m[10] - m[6] * m[8]) + m[2] * (m[4] * m[9] - m[5] * m[8]);
+    Check(worst < 1e-3f && det > 0.999f, "rigid (%.5f off), never mirrored (determinant %.4f)", worst, det);
+    const float palm[3] = {-0.505f, 1.129f, 0.150f};  // the right palm's middle in the gloves' bind space (skin.cpp's kRightPalm)
+    const float away = std::sqrt((m[3] - palm[0]) * (m[3] - palm[0]) + (m[7] - palm[1]) * (m[7] - palm[1]) + (m[11] - palm[2]) * (m[11] - palm[2]));
+    Check(std::fabs(away - 0.072f) < 0.001f, "its bone %.3f m from the right palm, as the bench read it (0.072)", away);
+}
+
 }  // namespace
 
 int main() {
@@ -223,6 +252,7 @@ int main() {
     NeverTwo();
     InHand();
     InBothHands();
+    InRightHand();
     printf("%d of %d passed\n", g_counted - g_failed, g_counted);
     return g_failed;
 }

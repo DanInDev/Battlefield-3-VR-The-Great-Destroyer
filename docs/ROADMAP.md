@@ -77,8 +77,8 @@ and list as `invite` for now; an open server for anyone with a headset and the g
 ## 4. The rest of the queue
 
 **Where it stands, 2026-12-16** (the others' view, #66, finished on the monitor): the open `agent-ready` issues below are free to take; nothing of #66 or #54 is
-left for the bench. #97 is under way: the defibrillator's paddles are in the VR hands (headset row 80); next the repair tool (right hand alone), then the
-medic bag, ammo box, radio beacon and T-UGS (measured, `docs/research/mp-loadouts.md`); the C4's hold still to be read.
+left for the bench. #97 is under way: the defibrillator's paddles (headset row 80) and the repair tool (right hand alone, row 92, 2026-12-18) are in the VR hands; next
+the medic bag, ammo box, radio beacon and T-UGS (measured, `docs/research/mp-loadouts.md`); the C4's hold still to be read.
 
 `gh issue list -R DanInDev/Battlefield-3-VR-The-Great-Destroyer --label agent-ready`: #33 (Russian arms), #38 (shotguns),
 #39 (launchers), #41 (gadgets, knife, spotting from the controllers), #45 (sight rows), #50, #51 (learned guns held: the pistol

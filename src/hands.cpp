@@ -1248,6 +1248,7 @@ float g_gloveNow[2][12] = {};        // each glove's place (the gloves' bind spa
 bool g_itemAtHand[6] = {};  // this frame's, by body place (the knife's, the M67's): SlingStep picks one
 int g_itemAtSide[6] = {};
 uint32_t g_itemAtKind[6] = {};
+bool g_itemAtBoth[6] = {};  // a gadget's parts in both hands (the defibrillator), not the right alone (the repair tool): the left glove closed for it
 float g_leftPalmNow[3] = {};  // the left glove's palm point, the view's, as last handed to the draw (t.leftWrist), and whether it was the player's own
 bool g_leftPalmHave = false;
 float g_rightPalm[3] = {};
