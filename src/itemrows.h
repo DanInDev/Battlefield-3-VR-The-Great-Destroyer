@@ -29,6 +29,21 @@ inline constexpr HandPart kPaddles[2] = {
     {0, {0.8535f, 0.3891f, -0.3466f, -0.5075f, -0.5209f, 0.6230f, -0.5835f, 1.0728f, -0.0111f, 0.6786f, 0.7344f, 0.2280f}},
 };
 
+// A hand that holds no part of an item (bone -1): the left of a gadget held in the right hand alone.
+inline constexpr HandPart kNoPart = {-1, {}};
+
+// The repair tool, in the right hand alone (bench 2026-12-16, `itemgrip 3636`, docs/research/mp-loadouts.md): one rigid piece, bone 0 with all its
+// vertices, 0.40 m long along its y; its bone 0.072 m from the right palm (0.378 m from the left: not held by it).
+inline constexpr HandPart kRepairTool[2] = {
+    kNoPart,
+    {0, {0.4107f, 0.4246f, 0.8069f, -0.5191f, 0.7245f, 0.3854f, -0.5715f, 1.0608f, -0.5536f, 0.8193f, -0.1493f, 0.1702f}},
+};
+
+// Whether both hands hold a part of it (the left's part a bone of its own), or the right alone.
+inline constexpr bool BothHands(const HandPart* hands) {
+    return hands && hands[0].bone >= 0;
+}
+
 struct Row {
     const char* nameHas;  // in the slot's blueprint name (the client Lua's slots line)
     uint32_t count;       // its draw: indices, and from where (its kind for gunhost, as a gun's body's index count)
@@ -36,7 +51,7 @@ struct Row {
     int frameBone;        // the palette bone its vertices go with: its frame, rigid
     int place;            // skin::SetHang's place (2 kHangKnife, 3 kHangGrenade), or kGadget: over a shoulder by the kit's gadget slot it's in
     const char* what;     // the log's
-    const HandPart* hands = nullptr;  // an item in both hands: the left's part and the right's (the right's its frame bone); null: none yet
+    const HandPart* hands = nullptr;  // an item in the VR hands: the left's part (kNoPart: the right alone) and the right's (its frame bone); null: none yet
 };
 
 // The places (skin.h's kHangKnife .. kHangGadget2; hands.cpp asserts they match), and a gadget's: gadget 1 over the right shoulder, gadget 2 over the
@@ -46,13 +61,14 @@ inline constexpr int kKnifePlace = 2, kGrenadePlace = 3, kGadget1Place = 4, kGad
 // The gadgets (bench 2026-12-15, US Assault, `learnguns 1`): the defibrillator (slot 5, key 4) draw 5664 from 0, frame bone 0 with 732 of its 1399
 // vertices (its paddles' other bones kept as they were on it, gunhost's palette relative to the frame); the medic bag (slot 4, key 3) draw 10155 from
 // 0, frame bone 0 with all 3883, 0.586 m across (#44's medicbag_1p_Mesh): given by `bfvr.sync give <me> Weapons/Gadgets/Medicbag/U_Medkit 4` it stays in
-// hand, is kept and hangs over the right shoulder (bench); from the kit's key 3 the game put the weapon before back within ~2 s. Every other gadget has
-// no row yet.
+// hand, is kept and hangs over the right shoulder (bench); from the kit's key 3 the game put the weapon before back within ~2 s. The repair tool
+// (Engineer, slot 5) draw 3636 from 0, frame bone 0 (bench 2026-12-16, #97). Every other gadget has no row yet.
 inline constexpr Row kRows[] = {
     {"Knife_RazorBlade", 4182, 1920, 0, kKnifePlace, "the knife"},
     {"/M67/", 7065, 0, 0, kGrenadePlace, "the M67"},
     {"Defibrillator", 5664, 0, 0, kGadget, "the defibrillator", kPaddles},
     {"Medicbag/MedicBag", 10155, 0, 0, kGadget, "the medic bag"},
+    {"Repairtool/Repairtool", 3636, 0, 0, kGadget, "the repair tool", kRepairTool},
 };
 inline constexpr int kCount = static_cast<int>(sizeof(kRows) / sizeof(kRows[0]));
 
