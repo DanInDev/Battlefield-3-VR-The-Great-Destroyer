@@ -17,7 +17,7 @@ void NoteItemGrip(ID3D11DeviceContext* ctx, UINT count, UINT start) {
     static Seen s_palms, s_item;
     static ULONGLONG s_saidAt = 0;
     const bool gloves = kArmDraws[0].key == DrawKey{count, start, 0};
-    const bool item = count == g_itemGripCount.load(std::memory_order_relaxed) && start == 0;
+    const bool item = count == g_itemGripCount.load(std::memory_order_relaxed) && start == g_itemGripStart.load(std::memory_order_relaxed);
     const Upload& u = t_upload;
     if ((!gloves && !item) || !u.resource || u.bytes.size() != kGloveUploadSize || !PlayersOwn(u.bytes) || BoundSlot(ctx, u.resource) < 0)
         return;

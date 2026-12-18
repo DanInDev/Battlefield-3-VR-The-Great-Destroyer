@@ -574,6 +574,7 @@ bool g_grenadeHandOn = true;  // weapon.txt "grenadehand on [p y r] [x y z]": th
 float g_grenadeHandTurn[3] = {}, g_grenadeHandAt[3] = {};
 std::atomic<bool> g_gadgetHandOn{true};  // weapon.txt "gadgethand": a gadget both hands hold drawn in them (#97, the defibrillator's paddles)
 std::atomic<uint32_t> g_itemGripCount{0};  // weapon.txt "itemgrip <indices>": how the game's hands hold that item, measured (NoteItemGrip, #97)
+std::atomic<uint32_t> g_itemGripStart{0};  // "itemgrip <indices> <start>": that draw's start (the C4's piece in hand, 8070 from 7239); 0 unless given
 std::atomic<bool> g_stretchCheck{false};  // weapon.txt "stretchcheck 1": the hands' stretch check (hands.cpp, stretch.h) with the stand-in off too
 std::atomic<bool> g_lyingHostExact{false};
 std::atomic<int> g_heldTest{0};  // weapon.txt "heldtest": skin::HeldTest
@@ -1904,7 +1905,7 @@ void ReadWeaponSelection() {
     //   "standin 1"          a stand-in right hand holds the rifle while the controller sleeps
     //                        (input.cpp; stays as set until "standin 0")
     //   "pull 30"            the charging handle held 30 mm back (reload.cpp), to see the cover
-    //   "itemgrip 5664"      how the game's own hands hold the item with that draw (5664 the defibrillator's), a line a second: each hand's palm bone,
+    //   "itemgrip 5664"      how the game's own hands hold the item with that draw (5664 the defibrillator's; "itemgrip 8070 7239" one drawn from 7239), a line a second: each hand's palm bone,
     //                        the item's bone nearest it and that bone's place on the palm (itemrows.h's HandPart rows are written from it; 0 off)
     //   "gadgethand 0"       the defibrillator where the game animates it, as before (on by default, together holsters only: a paddle in each VR hand, held
     //                        as the game's own hands hold it; itemrows::kPaddles)
@@ -2081,7 +2082,7 @@ void ReadWeaponSelection() {
     int knifeHand = 1;                      // "knifehand": the knife at the right controller (BF4-VR), on unless a line says otherwise
     float knifeTurn[3] = {}, knifeAt[3] = {0.0f, 0.0f, -0.04f};
     int gadgetHand = 1;     // "gadgethand": a gadget both hands hold in the VR hands, on unless a line says otherwise
-    unsigned itemGrip = 0;  // "itemgrip": off unless a line says otherwise
+    unsigned itemGrip = 0, itemGripStart = 0;  // "itemgrip": off unless a line says otherwise; from index 0 unless it gives a start
     int grenadeHand = 1;  // "grenadehand": the M67 in the VR hand holding it, on unless a line says otherwise
     float grenadeTurn[3] = {}, grenadeAt[3] = {};
     int stretchCheck = 0;                   // "stretchcheck": off unless a line says otherwise (the line taken away, off again)
@@ -3064,7 +3065,7 @@ void ReadWeaponSelection() {
             continue;
         }
         if (const char* ig = std::strstr(line, "itemgrip")) {  // how the game's hands hold an item, measured
-            sscanf_s(ig + 8, "%u", &itemGrip);
+            sscanf_s(ig + 8, "%u %u", &itemGrip, &itemGripStart);
             line = next;
             continue;
         }
@@ -4303,6 +4304,7 @@ void ReadWeaponSelection() {
         LearnTestRow(learnTest);
     gunlearn::Set(learnGuns, learnTest);  // (said only when it changes)
     g_itemGripCount.store(itemGrip, std::memory_order_relaxed);
+    g_itemGripStart.store(itemGripStart, std::memory_order_relaxed);
     if (g_gadgetHandOn.exchange(gadgetHand != 0) != (gadgetHand != 0))
         Log("Gadget: %s", gadgetHand ? "one both hands hold (the defibrillator) drawn in the VR hands, the game's own left out"
                                      : "where the game animates it (gadgethand 0)");

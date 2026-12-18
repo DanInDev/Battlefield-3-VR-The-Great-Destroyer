@@ -51,9 +51,49 @@ inline constexpr HandPart kAmmoBox[2] = {
     {0, {0.3182f, 0.8284f, -0.4610f, -0.4152f, -0.5825f, -0.2128f, -0.7845f, 0.9099f, -0.7480f, 0.5182f, 0.4148f, 0.1314f}},
 };
 
-// Whether both hands hold a part of it (the left's part a bone of its own), or the right alone.
+// The other gadgets (bench 2026-12-18, MP_Subway, given by `bfvr.sync give`, `itemgrip <draw> [start]`; the bones from `learnguns 1`'s lines). Each in
+// the hand the game holds it nearest with, by that hand's reading:
+//   the radio beacon 10914 from 0: its body bone 4 (3999 of 4184 vertices; 1, 2, 3, 5 the aerial), 0.166 m from the right palm (0.133 the left);
+//   the C4 8070 from 7239: the brick on bone 7 (1087 of 2541), 0.078 m from the right palm (7239 from 0 is held by neither: 0.6-0.7 m, left alone);
+//   the SOFLAM's tablet 6972 from 30: one rigid piece, 0.167 m from the right palm (the left's reading came out degenerate);
+//   the claymore 8124 from 0: one rigid piece, 0.172 m from the right palm (0.133 the left: both hands on it, as the bags);
+//   the M15 mine 6234 from 0: its body bone 0 (964 of 1594), 0.244 m from the right palm (0.177 the left; a 0.31 m disc held at its rim);
+//   the T-UGS 9126 from 0: its body bone 0 (1651 of 3512; 1-6 the legs) in the LEFT hand, 0.064 m from its palm (the right only reaches a leg).
+// The MAV's and the EOD bot's tablets (MAV_PDA, EODBot_PDA) weren't seen by the learner: no draw known, no row. The mortar (13155 from 0) is held
+// by neither hand (0.57 m and more): set down, never carried in a hand, no row.
+inline constexpr HandPart kRadioBeacon[2] = {
+    kNoPart,
+    {4, {0.4731f, 0.5848f, -0.6589f, -0.4963f, -0.8810f, 0.3240f, -0.3449f, 0.9768f, 0.0118f, 0.7437f, 0.6685f, 0.2161f}},
+};
+inline constexpr HandPart kC4[2] = {
+    kNoPart,
+    {7, {0.7034f, 0.2041f, 0.6808f, -0.5119f, 0.6673f, 0.1402f, -0.7315f, 1.0695f, -0.2447f, 0.9689f, -0.0376f, 0.1994f}},
+};
+inline constexpr HandPart kSoflam[2] = {
+    kNoPart,
+    {0, {0.7034f, 0.2040f, 0.6809f, -0.5343f, 0.6674f, 0.1400f, -0.7314f, 1.0405f, -0.2446f, 0.9689f, -0.0377f, 0.2884f}},
+};
+inline constexpr HandPart kClaymore[2] = {
+    kNoPart,
+    {0, {0.4934f, 0.3549f, -0.7941f, -0.4613f, -0.8674f, 0.2685f, -0.4189f, 0.9915f, 0.0646f, 0.8955f, 0.4403f, 0.2430f}},
+};
+inline constexpr HandPart kM15[2] = {
+    kNoPart,
+    {0, {0.6591f, 0.2887f, 0.6944f, -0.4871f, -0.7419f, 0.4011f, 0.5374f, 0.9146f, -0.1235f, -0.8693f, 0.4785f, 0.2654f}},
+};
+// (The left hand's part, the right holding none: a gadget in the left hand alone.)
+inline constexpr HandPart kTugs[2] = {
+    {0, {0.8630f, -0.3805f, 0.3323f, 0.5205f, 0.4716f, 0.3708f, -0.8001f, 1.0421f, 0.1812f, 0.8472f, 0.4995f, 0.1814f}},
+    kNoPart,
+};
+
+// Whether both hands hold a part of it (the left's part a bone of its own and the right's too), or one alone.
 inline constexpr bool BothHands(const HandPart* hands) {
-    return hands && hands[0].bone >= 0;
+    return hands && hands[0].bone >= 0 && hands[1].bone >= 0;
+}
+// The hand that holds it alone (0 left, 1 right), or -1: both, or neither.
+inline constexpr int OneHand(const HandPart* hands) {
+    return !hands || BothHands(hands) ? -1 : hands[1].bone >= 0 ? 1 : hands[0].bone >= 0 ? 0 : -1;
 }
 
 // A further draw of an item's (its indices and from where), kept and hosted with the row's own under the row's kind: the ammo box is three.
@@ -95,6 +135,12 @@ inline constexpr Row kRows[] = {
     {"Repairtool/Repairtool", 3636, 0, 0, kGadget, "the repair tool", kRepairTool},
     {"Ammobag/Ammobag", 10185, 0, 0, kGadget, "the ammo box", kAmmoBox, kAmmoBoxDraws,
      static_cast<int>(sizeof(kAmmoBoxDraws) / sizeof(kAmmoBoxDraws[0]))},
+    {"RadioBeacon/Radio_Beacon", 10914, 0, 4, kGadget, "the radio beacon", kRadioBeacon},
+    {"Gadgets/C4/C4", 8070, 7239, 7, kGadget, "the C4", kC4},
+    {"SOFLAM/SOFLAM_PDA", 6972, 30, 0, kGadget, "the SOFLAM", kSoflam},
+    {"Claymore/Claymore", 8124, 0, 0, kGadget, "the claymore", kClaymore},
+    {"Gadgets/M15/M15", 6234, 0, 0, kGadget, "the M15 mine", kM15},
+    {"T-UGS/T-UGS", 9126, 0, 0, kGadget, "the T-UGS", kTugs},
 };
 inline constexpr int kCount = static_cast<int>(sizeof(kRows) / sizeof(kRows[0]));
 
