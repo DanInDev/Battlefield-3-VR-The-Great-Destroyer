@@ -840,6 +840,13 @@ add_executable(m1911test tools/m1911test.cpp src/loose.cpp src/handmag.cpp src/p
 target_compile_definitions(m1911test PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 target_link_libraries(m1911test PRIVATE OpenXR::headers)
 
+# The M9 (multiplayer; src/m9rows.h, 2026-12-18): its rows on the M1911's rig (the well's turn, the slide's travel), its magazine's top, base and middle
+# from its box through the seat, its by-hand row on the M1911's hands, its kHeldKinds row together mode only (kOptInM9); and against its dump
+# (build\m9live, skipped without it) the magazine inside the box and the slide's front behind the muzzle.
+add_executable(m9test tools/m9test.cpp src/handmag.cpp src/pouch.cpp)
+target_compile_definitions(m9test PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+target_link_libraries(m9test PRIVATE OpenXR::headers)
+
 # The PKP Pecheneg (Operation Swordbreaker), offline: skin.cpp's own rows for it (src/pkprows.h) against its mesh dumps (build\mesh_23298_2310_*, 2310_0, the
 # gloves' 13755_15051), its shape (build\guns\pkp.bin) and its recordings (build\survey\PKP_*.bin), skipped without them; its fitted hands (each its own
 # reload's right hand mirrored onto the left) against its meshes and its shape; its belt reload by hand through handmag on its own table, its box along its

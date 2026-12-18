@@ -1,0 +1,102 @@
+// The M9 (multiplayer), offline: skin.cpp's rows for it (src/m9rows.h) against its live dump (build\m9live: mesh_11970_0_*, the bench of
+// 2026-12-18: "dumpown 11970 0" with it in hand on our server) and the M1911's rig (src/m1911rows.h). The dump's checks SKIP without it (the game's
+// mesh: never committed); the rest run everywhere.
+//   1  the rig: its trigger and slide at rest where the M1911's are, its magazine at the train M9's seat, the well turned as the M1911's
+//   2  its magazine on the well's frame: the box in its own space put through the seat is the row's top, base and middle, its hook ahead of its top
+//   3  its by-hand row (handmag::Gun) is its own places on the M1911's hands, its slide's travel and stop the rig's
+//   4  skin.cpp: its row in kHeldKinds together mode only (kOptInM9, togetherpolicy::ServerTriedRow), its magazine bones its own
+//   5  (the dump) the magazine's vertices on the well's frame inside the row's box to 0.5 mm, and the slide's front at the muzzle's z less 1 cm
+#include <cmath>
+#include <cstdarg>
+#include <cstdio>
+#include <fstream>
+#include <iterator>
+#include <string>
+
+#include "../src/m9rows.h"
+#include "../src/togetherpolicy.h"
+#include "meshdump.h"
+
+namespace {
+int g_checks = 0, g_failed = 0, g_skipped = 0;
+void Check(bool ok, const char* fmt, ...) {
+    ++g_checks;
+    g_failed += ok ? 0 : 1;
+    std::printf("  %s  ", ok ? "PASS" : "FAIL");
+    va_list a;
+    va_start(a, fmt);
+    std::vprintf(fmt, a);
+    va_end(a);
+    std::printf("\n");
+}
+void Skip(const char* why) {
+    ++g_skipped;
+    std::printf("  SKIP  %s\n", why);
+}
+bool Near(float a, float b, float tol) { return std::fabs(a - b) <= tol; }
+// The well's frame: the frame turned by the seat (16 degrees about x).
+void ToWell(float y, float z, float& wy, float& wz) {
+    const float c = 0.96137f, s = 0.27524f;
+    wy = c * y + s * z, wz = -s * y + c * z;
+}
+std::string ReadAll(const char* path) {
+    std::ifstream f(path, std::ios::binary);
+    return std::string(std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>());
+}
+}  // namespace
+
+int main() {
+    std::printf("1 the rig\n");
+    Check(m9rows::kWellTurn == m1911rows::kWellTurn && m9rows::kSlideTravel == m1911rows::kSlideTravel && m9rows::kSlideLock == m1911rows::kSlideLock,
+          "the well's turn and the slide's travel and lock are the M1911's");
+    float seatY, seatZ;
+    ToWell(m9rows::kMagAt[1], m9rows::kMagAt[2], seatY, seatZ);
+    Check(Near(seatY, 0.1256f, 0.0005f) && Near(seatZ, -0.0616f, 0.0005f), "its seat on the well's frame (%.4f %.4f)", seatY, seatZ);
+
+    std::printf("2 the magazine on the well\n");
+    const float lowY = m9rows::kMagBoxMin[1] + seatY, highY = m9rows::kMagBoxMax[1] + seatY;
+    const float lowZ = m9rows::kMagBoxMin[2] + seatZ, highZ = m9rows::kMagBoxMax[2] + seatZ, midZ = (lowZ + highZ) / 2;
+    Check(Near(m9rows::kMagTop[1], highY, 0.0005f) && Near(m9rows::kMagBase[1], lowY, 0.0005f) && Near(m9rows::kMagMiddle[1], (lowY + highY) / 2, 0.0005f),
+          "its top %.4f, base %.4f and middle are the box's (y %.4f to %.4f)", m9rows::kMagTop[1], m9rows::kMagBase[1], lowY, highY);
+    Check(Near(m9rows::kMagTop[2], midZ, 0.0005f) && m9rows::kMagHook[2] > m9rows::kMagTop[2] && m9rows::kMagHook[2] < highZ,
+          "its top on the box's middle z %.4f, its hook ahead of it within the box (%.4f < %.4f)", midZ, m9rows::kMagHook[2], highZ);
+    Check(m9rows::kMagMouth < -(highY - lowY) * 0.8f && m9rows::kMagMouth > -(highY - lowY),
+          "its top leaves the well %.1f cm down: most of its %.1f cm inside the grip", -m9rows::kMagMouth * 100, (highY - lowY) * 100);
+
+    std::printf("3 by hand\n");
+    const handmag::Gun& g = m9rows::kMag;
+    Check(g.top[1] == m9rows::kMagTop[1] && g.base[1] == m9rows::kMagBase[1] && g.lever[2] == m9rows::kSlideRear[2] && g.button && g.noKnock && g.boltCatch &&
+              g.hold == m1911rows::kMag.hold && g.leverHold == m1911rows::kMag.leverHold && g.pushHold == m1911rows::kMag.pushHold,
+          "its own places on the M1911's hands: a button, no knock, the slide stop its catch");
+
+    std::printf("4 skin.cpp\n");
+    const std::string skin = ReadAll("src/skin.cpp");
+    Check(skin.find("&kM9Bones, m9rows::kDepth, m9rows::kSpreadRow, m9rows::kShape, m9rows::kBodyStart, -1, 0, 0.0f, false, false, kOptInM9}") != std::string::npos &&
+              skin.find("constexpr HeldMagBones kM9Bones{.gun = &m9rows::kMag") != std::string::npos,
+          "its kHeldKinds row and its magazine bones");
+    Check(togetherpolicy::ServerTriedRow(12) && skin.find("constexpr int kOptInM9 = kOptInP90 + 1;") != std::string::npos,
+          "together mode only: its opt-in (12) tried on our server, no campaign word");
+
+    std::printf("5 the dump\n");
+    meshdump::Mesh m;
+    if (!meshdump::LoadDraw("build\\m9live", m9rows::kBody, m9rows::kFrameBone, {}, m, -1, m9rows::kBody, m9rows::kBodyStart)) {
+        Skip("build\\m9live (the M9's dump) not here");
+    } else {
+        float worst = 0.0f, slideFront = -1.0f;
+        for (size_t i = 0; i < m.pos.size(); i += 3) {
+            if (m.part[i / 3] == m9rows::kSlideBone)
+                slideFront = std::fmax(slideFront, m.pos[i + 2]);
+            if (m.part[i / 3] != m9rows::kMagBone)
+                continue;
+            float wy, wz;
+            ToWell(m.pos[i + 1], m.pos[i + 2], wy, wz);
+            worst = std::fmax(worst, std::fmax(std::fmax(lowY - wy, wy - highY), std::fmax(lowZ - wz, wz - highZ)));
+            worst = std::fmax(worst, std::fmax(m9rows::kMagBoxMin[0] - m.pos[i], m.pos[i] - m9rows::kMagBoxMax[0]));
+        }
+        Check(worst <= 0.0005f, "its magazine's vertices inside the row's box on the well (worst %.2f mm out)", worst * 1000);
+        Check(slideFront > m9rows::kMuzzle[2] - 0.01f && slideFront < m9rows::kMuzzle[2], "the slide's front %.4f within 1 cm behind the muzzle %.4f", slideFront,
+              m9rows::kMuzzle[2]);
+    }
+    std::printf("%d checks, %d failed, %d skipped\n", g_checks, g_failed, g_skipped);
+    return g_failed;
+}

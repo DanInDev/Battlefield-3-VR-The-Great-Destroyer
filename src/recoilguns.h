@@ -42,7 +42,7 @@ struct Row {
 
 inline constexpr Row kRows[] = {
     // M9: given, a placeholder: 1.0 cm, 4.0 deg
-    {"M9", "weapons/m9/m9", nullptr, recoil::Kind::kPistol, 1, 400.0f, 380.0f, 16, 1,
+    {"M9", "weapons/m9/m9", "m9", recoil::Kind::kPistol, 1, 400.0f, 380.0f, 16, 1,
      {0.7f, -0.1f, 0.1f, 20.0f, 1.0f, 0.2f, 150.0f, 0.35f},
      {{0.7f, 0.7f}, {0.7f, 0.7f}, {0.7f, 0.7f}}, {{-0.1f, -0.1f}, {-0.1f, -0.1f}, {-0.1f, -0.1f}},
      {{0.1f, 0.1f}, {0.1f, 0.1f}, {0.1f, 0.1f}}, {{20.0f, 20.0f}, {20.0f, 20.0f}, {20.0f, 20.0f}},

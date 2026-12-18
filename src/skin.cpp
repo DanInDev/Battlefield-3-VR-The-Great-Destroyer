@@ -111,6 +111,7 @@
 #include "saiga12krows.h"
 #include "pkprows.h"
 #include "m1911rows.h"
+#include "m9rows.h"
 #include "r870rows.h"
 #include "scarhrows.h"
 #include "m224hold.h"
@@ -12902,10 +12903,12 @@ constexpr int kOptInAsVal = 6;  // "asval", the AS Val's (asvalrows.h): asvalrow
 // "p90". A row each once its rows are in (StreetRowsOneEach: the table kStreetGuns below names the rows in).
 constexpr int kOptInF2000 = kOptInAsVal + 1, kOptInG36c = kOptInF2000 + 1, kOptInSg553 = kOptInG36c + 1, kOptInMp7 = kOptInSg553 + 1,
               kOptInP90 = kOptInMp7 + 1;
+constexpr int kOptInM9 = kOptInP90 + 1;  // the M9 (m9rows.h): together mode only, never the campaign's (its train scene's pistol is this mesh)
 constexpr bool StreetRow(int optIn) { return optIn >= kOptInF2000 && optIn <= kOptInP90; }
 static_assert(togetherpolicy::ServerTriedRow(kOptInPump) && togetherpolicy::ServerTriedRow(kOptInScarh) && togetherpolicy::ServerTriedRow(kOptInM98b) &&
                   togetherpolicy::ServerTriedRow(kOptInAsVal) && togetherpolicy::ServerTriedRow(kOptInF2000) && togetherpolicy::ServerTriedRow(kOptInP90) &&
-                  !togetherpolicy::ServerTriedRow(kOptInJavelin) && !togetherpolicy::ServerTriedRow(kOptInM320Alone) && kOptInP90 == 11,
+                  !togetherpolicy::ServerTriedRow(kOptInJavelin) && !togetherpolicy::ServerTriedRow(kOptInM320Alone) && kOptInP90 == 11 &&
+                  togetherpolicy::ServerTriedRow(kOptInM9) && kOptInM9 == 12,
               "togetherpolicy::ServerTriedRow's numbers are these kOptIn's");
 // The AN-94 (reloadrec and the mesh, 2026-11-05): the seated magazine on its frame x +-1.3 cm, y -16.2 to 3.3 cm, z 34.8 to 47.0 cm, curving forward; its lever's knob on the right.
 constexpr handmag::Gun kAn94Mag = handmag::WithBase(handmag::Gun{{0.0f, 0.033f, 0.386f}, {0.0f, -0.075f, 0.410f}, {0.0f, -0.012f, 0.340f}, {0.0f, 0.005f, 0.424f}, -0.05f, {-0.034f, 0.068f, 0.495f}, 0.113f, 25.0f * 3.14159265f / 180.0f, {0.0f, -0.008f, 0.010f}, magposes::kAn94Hold, magposes::kAn94Fingers, false, false, {{0.023f, 0.348f}, {-0.065f, 0.365f}, {-0.152f, 0.404f}}, magposes::kAn94LeverHold, magposes::kAn94LeverFingers, false, {},0.0f, {}, 0.0f, nullptr, magposes::kAn94LeverUnderHold, magposes::kAn94LeverUnderFingers}, magposes::kAn94BaseHold, magposes::kAn94BaseFingers, magposes::kAn94BasePlate);
@@ -13032,6 +13035,11 @@ constexpr HeldMagBones kM1911Bones{.gun = &m1911rows::kMag, .colour = m1911rows:
                                    .lever = m1911rows::kSlideBone,
                                    .boxMin = {m1911rows::kMagBoxMin[0], m1911rows::kMagBoxMin[1], m1911rows::kMagBoxMin[2]},
                                    .boxMax = {m1911rows::kMagBoxMax[0], m1911rows::kMagBoxMax[1], m1911rows::kMagBoxMax[2]}};
+// The M9's (m9rows.h): the M1911's rig on its own places; its magazine bone 0 in both passes, no draw of its top round; its slide, bone 4, the lever.
+constexpr HeldMagBones kM9Bones{.gun = &m9rows::kMag, .colour = m9rows::kMagBone, .spareColour = -1, .roundsCount = 0, .roundsStart = 0, .rounds = 0,
+                                .depth = {m9rows::kDepthMag, -1}, .spareDepth = -1, .lever = m9rows::kSlideBone,
+                                .boxMin = {m9rows::kMagBoxMin[0], m9rows::kMagBoxMin[1], m9rows::kMagBoxMin[2]},
+                                .boxMax = {m9rows::kMagBoxMax[0], m9rows::kMagBoxMax[1], m9rows::kMagBoxMax[2]}};
 constexpr HeldMagBones kM249Bones{.gun = &m249rows::kMag, .colour = -1, .spareColour = -1, .roundsCount = 0, .roundsStart = 0, .rounds = 0, .depth = {m249rows::kDepthBox, -1},
                                   .spareDepth = -1, .lever = m249rows::kHandleBone,
                                   .boxMin = {m249rows::kBoxMin[0], m249rows::kBoxMin[1], m249rows::kBoxMin[2]}, .boxMax = {m249rows::kBoxMax[0], m249rows::kBoxMax[1], m249rows::kBoxMax[2]},
@@ -13182,6 +13190,13 @@ constexpr HeldKind kHeldKinds[] = {
      {m1911rows::kMuzzle[0], m1911rows::kMuzzle[1], m1911rows::kMuzzle[2]}, {m1911rows::kPort[0], m1911rows::kPort[1], m1911rows::kPort[2]},
      {m1911rows::kRightPalm[0], m1911rows::kRightPalm[1], m1911rows::kRightPalm[2]}, {m1911rows::kLeftPalm[0], m1911rows::kLeftPalm[1], m1911rows::kLeftPalm[2]},
      &kM1911Bones, m1911rows::kDepth, m1911rows::kSpreadRow, m1911rows::kShape, m1911rows::kBodyStart},
+    // The M9 (multiplayer; its dump 2026-12-18, build\m9live; m9rows.h, tools/m9test.cpp): the M1911's rig, frame bone 3 in both passes, its depth pass
+    // 11970 from 11970; its palms the learner's read of the game's hands. Together mode only (kOptInM9): the campaign's train scene draws this mesh in
+    // Blackburn's bare hands, its own pistol code (kBarePistol).
+    {m9rows::kBody, m9rows::kFrameBone, m9rows::kUp, {m9rows::kSights[0], m9rows::kSights[1], m9rows::kSights[2]},
+     {m9rows::kMuzzle[0], m9rows::kMuzzle[1], m9rows::kMuzzle[2]}, {m9rows::kPort[0], m9rows::kPort[1], m9rows::kPort[2]},
+     {m9rows::kRightPalm[0], m9rows::kRightPalm[1], m9rows::kRightPalm[2]}, {m9rows::kLeftPalm[0], m9rows::kLeftPalm[1], m9rows::kLeftPalm[2]},
+     &kM9Bones, m9rows::kDepth, m9rows::kSpreadRow, m9rows::kShape, m9rows::kBodyStart, -1, 0, 0.0f, false, false, kOptInM9},
     // The 870 MCS (Uprising's Parking Lot, measured 2026-12-02 from the game's own animation: build\survey\R870_*.bin; r870rows.h, docs/research/r870.md): a
     // pump action, its shells by hand (kHeldTubes), no HeldMagBones. Frame bone 3 in both passes (0 the trigger, 1 the carrier, 2 the slide: the fore-end
     // with its bolt, 4 the depth pass's shell). Zoomed (FOV 25) the view on its frame is at (-0.0002 0.1358 0.1766) looking 0.35 degrees down, across the
