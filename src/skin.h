@@ -534,6 +534,8 @@ int ShellTest();
 bool ShellLog();
 // Its collision shape's name (gunshape::Use); null if it hasn't one.
 const char* HeldShape();
+// Its body (its colour draw's index count, as gunlearn's rows and recoilguns.h's Row::body), 0 with no gun held.
+uint32_t HeldBody();
 // Its seated magazine has come free in the hand (none falls), or been knocked out by a fresh one: it flies at this speed (the view's space), tumbling.
 void PullMagazine();
 void FlickMagazine(const float* velocityView);

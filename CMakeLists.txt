@@ -847,6 +847,11 @@ add_executable(m9test tools/m9test.cpp src/handmag.cpp src/pouch.cpp)
 target_compile_definitions(m9test PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 target_link_libraries(m9test PRIVATE OpenXR::headers)
 
+# The learned guns' own weights (src/gunweights.h, 2026-12-18): a line for each gun of recoilguns.h with no hand-made row and none for one with,
+# each naming a row once, the figures within a gun's; gunlearn.cpp's Weigh writes them to the learned body and gunmechrun.cpp calls it with the held
+# body and its slot's row.
+add_executable(gunweightstest tools/gunweightstest.cpp)
+
 # The PKP Pecheneg (Operation Swordbreaker), offline: skin.cpp's own rows for it (src/pkprows.h) against its mesh dumps (build\mesh_23298_2310_*, 2310_0, the
 # gloves' 13755_15051), its shape (build\guns\pkp.bin) and its recordings (build\survey\PKP_*.bin), skipped without them; its fitted hands (each its own
 # reload's right hand mirrored onto the left) against its meshes and its shape; its belt reload by hand through handmag on its own table, its box along its

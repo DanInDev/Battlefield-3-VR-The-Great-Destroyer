@@ -75,6 +75,11 @@ is the run for it.
 
 ## The plan, end to end (one end first: stage by stage, a class at a time)
 
+**Start here next (2026-12-18, paused by the owner):** the learned guns' own weights (`gunweights.h`, gunmechrun.cpp's steady pair) are merged with the
+gate green but their bench run unfinished: run `tools\weaponrun.ps1 -Wait 20 -Only 'PP-2000','SVD','M60E4','USAS-12','.44 Magnum','M9'` and expect one
+`Gun learner: the <gun>'s body (<its own body>) weighs its own now` line per learned gun, none for the M9 (11970). Then the .44 Magnum's cylinder (a
+revolver; dumped, `build\taurus44live`, frame bone 6), then step 3's rifles by family.
+
 1. **Done 2026-12-18: everything in the hands** (stage 2): 45 guns, 7 launchers, 10 gadgets.
 2. **Their own numbers** (stage 3), desk work from the game's files: each learned gun's weight and magazine from `recoilguns.h` and
    `gunfacts.h` instead of the generic 3.5 kg and 30 rounds; the ACR's and L85A2's recoil and speed.
