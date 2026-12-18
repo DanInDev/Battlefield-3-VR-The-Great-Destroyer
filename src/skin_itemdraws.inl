@@ -74,8 +74,10 @@ bool KeepItemDraw(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, I
     // Held in a VR hand by the mod (hands.cpp's knife or M67 in hand): the game's own draw left out once its draws are kept, in every pass of the player's own
     // (the M67 also comes in a pass without the first-person stencil: left in, it showed where the game holds it), the kept one hosted at the hand
     // (HostLying), never stamped as drawn in hand.
+    // (An item of several draws, the ammo box: each left out once it is kept itself. On the first one's word the others were left out before they were
+    // ever kept, and the box in the hand was a third of itself: the bench, 2026-12-18.)
     if (row->count == g_itemInHand.load(std::memory_order_relaxed) && g_lyingHostOn.load(std::memory_order_relaxed) &&
-        gunhost::Ready(row->count, GetTickCount64()))
+        (row->moreCount == 0 ? gunhost::Ready(row->count, GetTickCount64()) : gunhost::ReadyDraw(row->count, count, start, GetTickCount64())))
         return true;
     ID3D11DepthStencilState* state = nullptr;
     UINT stencil = 0;

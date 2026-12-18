@@ -1421,6 +1421,18 @@ bool Ready(uint32_t kind, unsigned long long now) {
     return false;
 }
 
+bool ReadyDraw(uint32_t kind, uint32_t count, uint32_t start, unsigned long long now) {
+    std::lock_guard lock(g_mutex);
+    const Kind* k = FindKind(kind);
+    if (!k || Age(now, std::max({k->keptAt, k->usedAt, k->namedAt})) > hostrules::kIdleMs)
+        return false;
+    for (const auto& d : k->draws)
+        if (d->count == count && d->start == start && d->haveState && !d->sub.empty() && d->state.pass.colour &&
+            hostrules::NotedLately(d->notedAt, k->keptAt))
+            return true;
+    return false;
+}
+
 bool Info(uint32_t kind, KindInfo& out) {
     out = KindInfo{};
     std::lock_guard lock(g_mutex);
