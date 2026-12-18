@@ -79,6 +79,9 @@ HostOut Host(ID3D11DeviceContext* ctx, const Fns& fns, uint32_t kind, const floa
 
 // A colour draw of kind kept (with its state, noted lately: hostrules::NotedLately), not idle (kept again or hosted within hostrules::kIdleMs).
 bool Ready(uint32_t kind, unsigned long long now);
+// As Ready, for one draw of kind (its indices and start): an item of several draws (#97: the ammo box's three) leaves each of the game's out only once that
+// one is kept, never on the first one's word.
+bool ReadyDraw(uint32_t kind, uint32_t count, uint32_t start, unsigned long long now);
 struct KindInfo {
     int colour = 0, depth = 0, subs = 0;   // its kept draws that write colour, that don't; the mod's draws noted for them
     int meshCopied = 0, meshHeld = 0;      // its buffers copied on the card, held as the game's

@@ -313,7 +313,11 @@ bone's origin, not its surface; one reading each, 7 s after the give.
 | T-UGS (`T-UGS/U_UGS`, 2) | 9126/0 | frame bone 0 (1651 of 3512), legs 1 to 6 | 0.064 / 0.160 m (bone 4) | the left hand on the body |
 | C4 (`C4/U_C4`, 5) | 8070/7239 (frame bone 7) and 7239/0 | 8 in the first | not known: 7239/0 read 0.606 / 0.724 m, held by neither | measure again: `itemgrip` reads only draws from 0, so 8070/7239's hold isn't read |
 
-The repair tool has its row since 2026-12-18 (`itemrows::kRepairTool`: the right hand's part only, `kNoPart` for the left). On the right palm bone, the repair tool: `{0.4107f, 0.4246f, 0.8069f, -0.5191f, 0.7245f, 0.3854f, -0.5715f, 1.0608f, -0.5536f, 0.8193f, -0.1493f, 0.1702f}`.
+The repair tool has its row since 2026-12-18 (`itemrows::kRepairTool`: the right hand's part only, `kNoPart` for the left), and so have the
+medic bag and the ammo box (`kMedicBag`, `kAmmoBox`: each carried by the game's right-hand hold, `itemgrip 10155` / `10185` the same day:
+0.262 and 0.238 m from the right palm; the left hand's reading, 0.243 m, was the same for both to 0.1 mm). The ammo box's three colour draws
+are kept as one kind (`Row::more`); the game's draw of each is left out only once that one is kept (`gunhost::ReadyDraw`): on the first's word
+alone the other two were left out before they were ever kept, and the box in hand lacked its lid and its rounds. On the right palm bone, the repair tool: `{0.4107f, 0.4246f, 0.8069f, -0.5191f, 0.7245f, 0.3854f, -0.5715f, 1.0608f, -0.5536f, 0.8193f, -0.1493f, 0.1702f}`.
 
 ## The loadout as VU shows it (bfvr.sync mirror probe, bench 2026-12-16)
 
