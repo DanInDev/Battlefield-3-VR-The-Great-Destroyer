@@ -70,6 +70,13 @@ any further without it: keep going on everything else, and collect the requests 
   `docs/UPSTREAM-SYNC.md` says which side each mode follows (the campaign the original's, together mode the fork's) and what to
   check in the next one.
   Check `git fetch upstream` at a session's start and say what is new.
+- **Consolidate at a session's start** (the owner, 2026-12-18; always, without asking): `hobby\bf3-vr` should hold only this
+  checkout (beside its own `CLAUDE.md` and `.claude`). For every other folder there (task worktrees such as `bf3-vr-<task>`, empty folders, loose notes): if its work is
+  merged into `vu/main` (`git merge-base --is-ancestor <its head> vu/main`) and it has no uncommitted change, remove it
+  (`git worktree remove --force`, then `git worktree prune`). If it isn't merged, merge it (its own branch, the gate green)
+  or, when it's a dead end, keep its history as a local `archive/<name>` branch, then remove it. Loose notes already on an
+  issue or in a commit go; others go into the issue they belong to first. The local `archive/*` branches (the old RE repo,
+  the original author's notes pack of 2026-11-13) are never pushed.
 - **Releases** (a together package, #6) and anything sent to the original repository need the owner's go.
 
 ## Unattended runs
@@ -97,7 +104,7 @@ opened in this folder.
 
 ## Working with the owner
 
-- **Claude is the main maintainer of this fork** (the owner, 2026-12-06, as in bf4-vr since 2026-11-20): the together work,
+- **Claude is the only maintainer of this fork** (the owner, 2026-12-06, as in bf4-vr since 2026-11-20; "the only maintainer", 2026-12-18): the together work,
   the launcher, the weapons and whatever else the fork carries. It decides the architecture and how things are set up, and
   works through the open issues on its own, in the order `docs/ROADMAP.md` and the issues' labels give (`priority:high` first).
   **Life-like over easy:** never settle for a shortcut that costs VR immersion; judge features against native VR shooters.
