@@ -60,7 +60,7 @@ inline constexpr Row kRows[] = {
       .roll = 0.5f, .yaw = 0.1f, .jitter = 0.1f, .burstFirst = 1.0f, .heldShare = 0.0f},
      0.0f, {1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f}},
     // MP-443: given, a placeholder: 1.0 cm, 3.8 deg
-    {"MP-443", "weapons/mp443/mp443", nullptr, recoil::Kind::kPistol, 0, 400.0f, 320.0f, 18, 1,
+    {"MP-443", "weapons/mp443/mp443", "mp443", recoil::Kind::kPistol, 0, 400.0f, 320.0f, 18, 1,
      {0.7f, -0.1f, 0.1f, 20.0f, 1.0f, 0.2f, 250.0f, 0.35f},
      {{0.7f, 0.7f}, {0.7f, 0.7f}, {0.7f, 0.7f}}, {{-0.1f, -0.1f}, {-0.1f, -0.1f}, {-0.1f, -0.1f}},
      {{0.1f, 0.1f}, {0.1f, 0.1f}, {0.1f, 0.1f}}, {{20.0f, 20.0f}, {20.0f, 20.0f}, {20.0f, 20.0f}},
@@ -483,7 +483,7 @@ inline constexpr Row kRows[] = {
       .roll = 0.9f, .yaw = 0.25f, .jitter = 0.1f, .burstFirst = 1.0f, .heldShare = 0.0f},
      0.0f, {1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f}},
     // Glock 18: given, a placeholder: 1.0 cm, 4.0 deg
-    {"Glock 18", "weapons/glock18/glock18", nullptr, recoil::Kind::kPistol, 0, 900.0f, 375.0f, 20, 1,
+    {"Glock 18", "weapons/glock18/glock18", "glock18", recoil::Kind::kPistol, 0, 900.0f, 375.0f, 20, 1,
      {0.7f, -0.4f, 0.4f, 30.0f, 2.4f, 1.0f, 150.0f, 0.35f},
      {{0.7f, 0.7f}, {0.7f, 0.7f}, {0.7f, 0.7f}}, {{-0.4f, -0.4f}, {-0.4f, -0.4f}, {-0.4f, -0.4f}},
      {{0.4f, 0.4f}, {0.4f, 0.4f}, {0.4f, 0.4f}}, {{30.0f, 30.0f}, {30.0f, 30.0f}, {30.0f, 30.0f}},

@@ -112,6 +112,8 @@
 #include "pkprows.h"
 #include "m1911rows.h"
 #include "m9rows.h"
+#include "mp443rows.h"
+#include "glock18rows.h"
 #include "r870rows.h"
 #include "scarhrows.h"
 #include "m224hold.h"
@@ -12903,12 +12905,13 @@ constexpr int kOptInAsVal = 6;  // "asval", the AS Val's (asvalrows.h): asvalrow
 // "p90". A row each once its rows are in (StreetRowsOneEach: the table kStreetGuns below names the rows in).
 constexpr int kOptInF2000 = kOptInAsVal + 1, kOptInG36c = kOptInF2000 + 1, kOptInSg553 = kOptInG36c + 1, kOptInMp7 = kOptInSg553 + 1,
               kOptInP90 = kOptInMp7 + 1;
-constexpr int kOptInM9 = kOptInP90 + 1;  // the M9 (m9rows.h): together mode only, never the campaign's (its train scene's pistol is this mesh)
+constexpr int kOptInM9 = kOptInP90 + 1, kOptInMp443 = kOptInM9 + 1, kOptInGlock18 = kOptInMp443 + 1;  // the M9 (m9rows.h): together mode only, never the campaign's (its train scene's pistol is this mesh)
 constexpr bool StreetRow(int optIn) { return optIn >= kOptInF2000 && optIn <= kOptInP90; }
 static_assert(togetherpolicy::ServerTriedRow(kOptInPump) && togetherpolicy::ServerTriedRow(kOptInScarh) && togetherpolicy::ServerTriedRow(kOptInM98b) &&
                   togetherpolicy::ServerTriedRow(kOptInAsVal) && togetherpolicy::ServerTriedRow(kOptInF2000) && togetherpolicy::ServerTriedRow(kOptInP90) &&
                   !togetherpolicy::ServerTriedRow(kOptInJavelin) && !togetherpolicy::ServerTriedRow(kOptInM320Alone) && kOptInP90 == 11 &&
-                  togetherpolicy::ServerTriedRow(kOptInM9) && kOptInM9 == 12,
+                  togetherpolicy::ServerTriedRow(kOptInM9) && kOptInM9 == 12 && togetherpolicy::ServerTriedRow(kOptInGlock18) && kOptInGlock18 == 14 &&
+                  !togetherpolicy::ServerTriedRow(kOptInGlock18 + 1),
               "togetherpolicy::ServerTriedRow's numbers are these kOptIn's");
 // The AN-94 (reloadrec and the mesh, 2026-11-05): the seated magazine on its frame x +-1.3 cm, y -16.2 to 3.3 cm, z 34.8 to 47.0 cm, curving forward; its lever's knob on the right.
 constexpr handmag::Gun kAn94Mag = handmag::WithBase(handmag::Gun{{0.0f, 0.033f, 0.386f}, {0.0f, -0.075f, 0.410f}, {0.0f, -0.012f, 0.340f}, {0.0f, 0.005f, 0.424f}, -0.05f, {-0.034f, 0.068f, 0.495f}, 0.113f, 25.0f * 3.14159265f / 180.0f, {0.0f, -0.008f, 0.010f}, magposes::kAn94Hold, magposes::kAn94Fingers, false, false, {{0.023f, 0.348f}, {-0.065f, 0.365f}, {-0.152f, 0.404f}}, magposes::kAn94LeverHold, magposes::kAn94LeverFingers, false, {},0.0f, {}, 0.0f, nullptr, magposes::kAn94LeverUnderHold, magposes::kAn94LeverUnderFingers}, magposes::kAn94BaseHold, magposes::kAn94BaseFingers, magposes::kAn94BasePlate);
@@ -13040,6 +13043,15 @@ constexpr HeldMagBones kM9Bones{.gun = &m9rows::kMag, .colour = m9rows::kMagBone
                                 .depth = {m9rows::kDepthMag, -1}, .spareDepth = -1, .lever = m9rows::kSlideBone,
                                 .boxMin = {m9rows::kMagBoxMin[0], m9rows::kMagBoxMin[1], m9rows::kMagBoxMin[2]},
                                 .boxMax = {m9rows::kMagBoxMax[0], m9rows::kMagBoxMax[1], m9rows::kMagBoxMax[2]}};
+// The MP-443's and the Glock 18's (mp443rows.h, glock18rows.h): the M9's way on their own places.
+constexpr HeldMagBones kMp443Bones{.gun = &mp443rows::kMag, .colour = mp443rows::kMagBone, .spareColour = -1, .roundsCount = 0, .roundsStart = 0, .rounds = 0,
+                                .depth = {mp443rows::kDepthMag, -1}, .spareDepth = -1, .lever = mp443rows::kSlideBone,
+                                .boxMin = {mp443rows::kMagBoxMin[0], mp443rows::kMagBoxMin[1], mp443rows::kMagBoxMin[2]},
+                                .boxMax = {mp443rows::kMagBoxMax[0], mp443rows::kMagBoxMax[1], mp443rows::kMagBoxMax[2]}};
+constexpr HeldMagBones kGlock18Bones{.gun = &glock18rows::kMag, .colour = glock18rows::kMagBone, .spareColour = -1, .roundsCount = 0, .roundsStart = 0, .rounds = 0,
+                                .depth = {glock18rows::kDepthMag, -1}, .spareDepth = -1, .lever = glock18rows::kSlideBone,
+                                .boxMin = {glock18rows::kMagBoxMin[0], glock18rows::kMagBoxMin[1], glock18rows::kMagBoxMin[2]},
+                                .boxMax = {glock18rows::kMagBoxMax[0], glock18rows::kMagBoxMax[1], glock18rows::kMagBoxMax[2]}};
 constexpr HeldMagBones kM249Bones{.gun = &m249rows::kMag, .colour = -1, .spareColour = -1, .roundsCount = 0, .roundsStart = 0, .rounds = 0, .depth = {m249rows::kDepthBox, -1},
                                   .spareDepth = -1, .lever = m249rows::kHandleBone,
                                   .boxMin = {m249rows::kBoxMin[0], m249rows::kBoxMin[1], m249rows::kBoxMin[2]}, .boxMax = {m249rows::kBoxMax[0], m249rows::kBoxMax[1], m249rows::kBoxMax[2]},
@@ -13197,6 +13209,15 @@ constexpr HeldKind kHeldKinds[] = {
      {m9rows::kMuzzle[0], m9rows::kMuzzle[1], m9rows::kMuzzle[2]}, {m9rows::kPort[0], m9rows::kPort[1], m9rows::kPort[2]},
      {m9rows::kRightPalm[0], m9rows::kRightPalm[1], m9rows::kRightPalm[2]}, {m9rows::kLeftPalm[0], m9rows::kLeftPalm[1], m9rows::kLeftPalm[2]},
      &kM9Bones, m9rows::kDepth, m9rows::kSpreadRow, m9rows::kShape, m9rows::kBodyStart, -1, 0, 0.0f, false, false, kOptInM9},
+    // The MP-443 and the Glock 18 (multiplayer; their dumps 2026-12-18, build\mp443live and glock18live): the M9's way, together mode only.
+    {mp443rows::kBody, mp443rows::kFrameBone, mp443rows::kUp, {mp443rows::kSights[0], mp443rows::kSights[1], mp443rows::kSights[2]},
+     {mp443rows::kMuzzle[0], mp443rows::kMuzzle[1], mp443rows::kMuzzle[2]}, {mp443rows::kPort[0], mp443rows::kPort[1], mp443rows::kPort[2]},
+     {mp443rows::kRightPalm[0], mp443rows::kRightPalm[1], mp443rows::kRightPalm[2]}, {mp443rows::kLeftPalm[0], mp443rows::kLeftPalm[1], mp443rows::kLeftPalm[2]},
+     &kMp443Bones, mp443rows::kDepth, mp443rows::kSpreadRow, mp443rows::kShape, mp443rows::kBodyStart, -1, 0, 0.0f, false, false, kOptInMp443},
+    {glock18rows::kBody, glock18rows::kFrameBone, glock18rows::kUp, {glock18rows::kSights[0], glock18rows::kSights[1], glock18rows::kSights[2]},
+     {glock18rows::kMuzzle[0], glock18rows::kMuzzle[1], glock18rows::kMuzzle[2]}, {glock18rows::kPort[0], glock18rows::kPort[1], glock18rows::kPort[2]},
+     {glock18rows::kRightPalm[0], glock18rows::kRightPalm[1], glock18rows::kRightPalm[2]}, {glock18rows::kLeftPalm[0], glock18rows::kLeftPalm[1], glock18rows::kLeftPalm[2]},
+     &kGlock18Bones, glock18rows::kDepth, glock18rows::kSpreadRow, glock18rows::kShape, glock18rows::kBodyStart, -1, 0, 0.0f, false, false, kOptInGlock18},
     // The 870 MCS (Uprising's Parking Lot, measured 2026-12-02 from the game's own animation: build\survey\R870_*.bin; r870rows.h, docs/research/r870.md): a
     // pump action, its shells by hand (kHeldTubes), no HeldMagBones. Frame bone 3 in both passes (0 the trigger, 1 the carrier, 2 the slide: the fore-end
     // with its bolt, 4 the depth pass's shell). Zoomed (FOV 25) the view on its frame is at (-0.0002 0.1358 0.1766) looking 0.35 degrees down, across the

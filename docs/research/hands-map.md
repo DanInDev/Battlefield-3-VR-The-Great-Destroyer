@@ -13,8 +13,8 @@ The stages, in the order every item goes through them:
 
 ## Guns (45, #73-#77, #79): stage 2 reached by all
 
-`weaponrun.ps1` 2026-12-18: **45 of 45 drawn and held** (it was 17 on 2026-12-14). 27 by their hand-made rows (`kHeldKinds`, the body named),
-18 by rows the learner made (`heldguns.txt`, #36/#51: the body, its depth pass and the game's palms read from the draws). Two fixes made the
+`weaponrun.ps1` 2026-12-18: **45 of 45 drawn and held** (it was 17 on 2026-12-14). 29 by their hand-made rows (`kHeldKinds`, the body named),
+16 by rows the learner made (`heldguns.txt`, #36/#51: the body, its depth pass and the game's palms read from the draws). Two fixes made the
 last ones: the M9's depth pass was taken for the train scene's pistol (`barestate::SceneOnly`), and the ACR and L85A2 had no row in the
 guns' table (`recoilguns.h`), so the mechanics never knew them. Nine hand-made campaign rows were off in together mode by design ("none
 tried on a server yet"): tried on the bench the same day, each held by its own row, they're the mod's there by default now
@@ -22,7 +22,7 @@ tried on a server yet"): tried on the bench the same day, each held by its own r
 
 | Class | Hand-made row | Learned row | Stage 3 gaps |
 | --- | --- | --- | --- |
-| Sidearms (#79) | M1911, M9 (its own row on the M1911's rig, `m9rows.h`) | MP-443, Glock 18, .44 Magnum | learned: placeholder weight and magazine |
+| Sidearms (#79) | M1911, M9, MP-443, Glock 18 (their own rows on the M1911's rig: `m9rows.h`, `mp443rows.h`, `glock18rows.h`) | .44 Magnum (a revolver: its cylinder swings out, no magazine; dumped, `build\taurus44live`) | learned: placeholder weight and magazine |
 | PDWs (#73) | UMP-45, MP7, P90, AS Val | PP-2000, PDW-R | the same |
 | Carbines (#74) | AKS-74u, M4A1, SCAR-H, G36C, SG 553 | ACR | ACR: placeholder recoil and speed (its files unread) |
 | Assault rifles (#74) | AK-74M, AN-94, AEK-971, KH2002, G3A3, M16A4, F2000 | A-91, L85A2; M416 as the generic rifle | L85A2 the same as the ACR |

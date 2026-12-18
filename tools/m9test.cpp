@@ -6,6 +6,9 @@
 //   3  its by-hand row (handmag::Gun) is its own places on the M1911's hands, its slide's travel and stop the rig's
 //   4  skin.cpp: its row in kHeldKinds together mode only (kOptInM9, togetherpolicy::ServerTriedRow), its magazine bones its own
 //   5  (the dump) the magazine's vertices on the well's frame inside the row's box to 0.5 mm, and the slide's front at the muzzle's z less 1 cm
+//   6  the MP-443 and the Glock 18 (mp443rows.h, glock18rows.h, their dumps build\mp443live and glock18live), the same way: the magazine's top,
+//      base and middle the box's through the seat, its mouth inside the grip, the by-hand row its own places on the M1911's hands, their kHeldKinds
+//      rows together mode only (opt-ins 13 and 14); the dumps' magazines inside the boxes, the sights on the slide's top, the muzzle at the gun's front
 #include <cmath>
 #include <cstdarg>
 #include <cstdio>
@@ -13,7 +16,9 @@
 #include <iterator>
 #include <string>
 
+#include "../src/glock18rows.h"
 #include "../src/m9rows.h"
+#include "../src/mp443rows.h"
 #include "../src/togetherpolicy.h"
 #include "meshdump.h"
 
@@ -39,6 +44,55 @@ void ToWell(float y, float z, float& wy, float& wz) {
     const float c = 0.96137f, s = 0.27524f;
     wy = c * y + s * z, wz = -s * y + c * z;
 }
+// A pistol's rows as the M9's (section 6).
+struct Pistol {
+    const char* name;
+    const char* dump;
+    unsigned body;
+    int frame, mag, slide;
+    const float *magAt, *boxMin, *boxMax, *top, *base, *middle, *hook, *sights, *muzzle;
+    float mouth;
+    const handmag::Gun* gun;
+};
+void CheckPistol(const Pistol& p) {
+    std::printf("6 the %s\n", p.name);
+    float sy, sz;
+    ToWell(p.magAt[1], p.magAt[2], sy, sz);
+    const float lowY = p.boxMin[1] + sy, highY = p.boxMax[1] + sy, lowZ = p.boxMin[2] + sz, highZ = p.boxMax[2] + sz;
+    Check(Near(p.top[1], highY, 0.0005f) && Near(p.base[1], lowY, 0.0005f) && Near(p.middle[1], (lowY + highY) / 2, 0.0005f) &&
+              Near(p.top[2], (lowZ + highZ) / 2, 0.0005f) && p.hook[2] > p.top[2] && p.hook[2] < highZ,
+          "its magazine's top %.4f, base %.4f, middle and hook from its box through the seat", p.top[1], p.base[1]);
+    Check(p.mouth < -(highY - lowY) * 0.7f && p.mouth > -(highY - lowY), "its top leaves the well %.1f cm down of its %.1f cm", -p.mouth * 100,
+          (highY - lowY) * 100);
+    Check(p.gun->top[1] == p.top[1] && p.gun->base[1] == p.base[1] && p.gun->button && p.gun->boltCatch && p.gun->hold == m1911rows::kMag.hold &&
+              p.gun->wellTurn == m1911rows::kWellTurn,
+          "its by-hand row: its own places on the M1911's hands and well");
+    meshdump::Mesh m;
+    if (!meshdump::LoadDraw(p.dump, p.body, p.frame, {}, m, -1, p.body, 0)) {
+        Skip("its dump not here");
+        return;
+    }
+    float worst = 0.0f, slideTop = -1.0f, front = -1.0f;
+    for (size_t i = 0; i < m.pos.size(); i += 3) {
+        const int part = m.part[i / 3];
+        if (part == p.slide)
+            slideTop = std::fmax(slideTop, m.pos[i + 1]);
+        if (part == p.frame || part == p.slide)
+            front = std::fmax(front, m.pos[i + 2]);
+        if (part != p.mag)
+            continue;
+        float wy, wz;
+        ToWell(m.pos[i + 1], m.pos[i + 2], wy, wz);
+        worst = std::fmax(worst, std::fmax(std::fmax(lowY - wy, wy - highY), std::fmax(lowZ - wz, wz - highZ)));
+        worst = std::fmax(worst, std::fmax(p.boxMin[0] - m.pos[i], m.pos[i] - p.boxMax[0]));
+    }
+    Check(worst <= 0.0005f, "its magazine's vertices inside the row's box on the well (worst %.2f mm out)", worst * 1000);
+    Check(Near(p.sights[1], slideTop, 0.0005f) && p.muzzle[1] < slideTop && p.muzzle[2] <= front + 0.0005f && p.muzzle[2] > front - 0.005f,
+          "its sights on the slide's top %.4f, its muzzle at the gun's front %.4f (row %.4f)", slideTop, front, p.muzzle[2]);
+}
+#define PISTOL(ns, label, dir)                                                                                                                  \
+    Pistol { label, dir, ns::kBody, ns::kFrameBone, ns::kMagBone, ns::kSlideBone, ns::kMagAt, ns::kMagBoxMin, ns::kMagBoxMax, ns::kMagTop,    \
+             ns::kMagBase, ns::kMagMiddle, ns::kMagHook, ns::kSights, ns::kMuzzle, ns::kMagMouth, &ns::kMag }
 std::string ReadAll(const char* path) {
     std::ifstream f(path, std::ios::binary);
     return std::string(std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>());
@@ -74,7 +128,7 @@ int main() {
     Check(skin.find("&kM9Bones, m9rows::kDepth, m9rows::kSpreadRow, m9rows::kShape, m9rows::kBodyStart, -1, 0, 0.0f, false, false, kOptInM9}") != std::string::npos &&
               skin.find("constexpr HeldMagBones kM9Bones{.gun = &m9rows::kMag") != std::string::npos,
           "its kHeldKinds row and its magazine bones");
-    Check(togetherpolicy::ServerTriedRow(12) && skin.find("constexpr int kOptInM9 = kOptInP90 + 1;") != std::string::npos,
+    Check(togetherpolicy::ServerTriedRow(12) && skin.find("constexpr int kOptInM9 = kOptInP90 + 1,") != std::string::npos,
           "together mode only: its opt-in (12) tried on our server, no campaign word");
 
     std::printf("5 the dump\n");
@@ -97,6 +151,11 @@ int main() {
         Check(slideFront > m9rows::kMuzzle[2] - 0.01f && slideFront < m9rows::kMuzzle[2], "the slide's front %.4f within 1 cm behind the muzzle %.4f", slideFront,
               m9rows::kMuzzle[2]);
     }
+    CheckPistol(PISTOL(mp443rows, "MP-443", "build\\mp443live"));
+    CheckPistol(PISTOL(glock18rows, "Glock 18", "build\\glock18live"));
+    Check(togetherpolicy::ServerTriedRow(13) && togetherpolicy::ServerTriedRow(14) && !togetherpolicy::ServerTriedRow(15) &&
+              skin.find("&kMp443Bones, mp443rows::kDepth") != std::string::npos && skin.find("&kGlock18Bones, glock18rows::kDepth") != std::string::npos,
+          "the MP-443's and Glock 18's kHeldKinds rows, together mode only (13, 14)");
     std::printf("%d checks, %d failed, %d skipped\n", g_checks, g_failed, g_skipped);
     return g_failed;
 }

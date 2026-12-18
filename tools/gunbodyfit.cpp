@@ -184,6 +184,10 @@ const Gun kGuns[] = {
     // The M9 (multiplayer; dumped live 2026-12-18, build\m9live, m9rows.h): the M1911's rig on frame bone 3, its magazine 0 and slide 4 kept, its hammer
     // 1 and trigger 2 moving. 0.95 kg (the M9's public figure, empty); a 9 mm round about 12 g; 15 in its magazine.
     {"m9", "M9", "M9", 11970, 0, 3, 3, 1u << 1 | 1u << 2, 0.95f, 0.012f, 15, 1.0f, kMetal, false, {}, {}, {}},
+    // The MP-443 and the Glock 18 (multiplayer; dumped live 2026-12-18, mp443rows.h, glock18rows.h): the MP-443 the M1911's rig on frame bone 4 (its
+    // hammer 1 and trigger 2 moving), 0.95 kg, 18 rounds; the Glock 18 on frame bone 0 (its trigger 2 moving), 0.62 kg, 19 rounds of 9 mm (public figures).
+    {"mp443", "MP-443", "MP443", 8265, 0, 4, 4, 1u << 1 | 1u << 2, 0.95f, 0.012f, 18, 1.0f, kMetal, false, {}, {}, {}},
+    {"glock18", "Glock 18", "Glock18", 9144, 0, 0, 0, 1u << 2, 0.62f, 0.012f, 19, 1.0f, kMetal, false, {}, {}, {}},
     // The 870 MCS (src/r870rows.h: from the game's own files, never dumped in play): frame bone 3; its carrier 1 and its slide 2 (the fore-end and its
     // bolt) move; its sights' dots (24/12696) lie inside its box and its shells are in its tube, so no part drawn apart is added. Its dump is the mesh
     // as gamesounds --mesh writes it, its palette the skeleton at rest (pumptest --rest). 3.4 kg (the 870 MCS's public figure with its 18-inch barrel);
