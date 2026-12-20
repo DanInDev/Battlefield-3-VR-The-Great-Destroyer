@@ -75,14 +75,12 @@ is the run for it.
 
 ## The plan, end to end (one end first: stage by stage, a class at a time)
 
-**Start here next (2026-12-18, paused by the owner):** the learned guns' own weights (`gunweights.h`, gunmechrun.cpp's steady pair) are merged with the
-gate green but their bench run unfinished: run `tools\weaponrun.ps1 -Wait 20 -Only 'PP-2000','SVD','M60E4','USAS-12','.44 Magnum','M9'` and expect one
-`Gun learner: the <gun>'s body (<its own body>) weighs its own now` line per learned gun, none for the M9 (11970). Then the .44 Magnum's cylinder (a
-revolver; dumped, `build\taurus44live`, frame bone 6), then step 3's rifles by family.
+The learned guns' own weights (`gunweights.h`) were checked on the bench on 2026-12-20: one `weighs its own` line for each learned gun, on its
+own body (the .44's 7032, the PP-2000's 12819, the M60E4's 25248, the USAS-12's 14136, the SVD's 17529), and none for the M9.
 
 1. **Done 2026-12-18: everything in the hands** (stage 2): 45 guns, 7 launchers, 10 gadgets.
-2. **Their own numbers** (stage 3), desk work from the game's files: each learned gun's weight and magazine from `recoilguns.h` and
-   `gunfacts.h` instead of the generic 3.5 kg and 30 rounds; the ACR's and L85A2's recoil and speed.
+2. **Their own numbers** (stage 3): done 2026-12-20 for weight and magazine (`gunweights.h`, the game's magazine); left: the ACR's and
+   L85A2's recoil and speed.
 3. **Mechanics by family** (stage 4, #72), the M1911 slice made general: pistols' magazine and slide first (M9, MP-443, Glock 18), the .44's
    cylinder; then the box-magazine rifles (release, insert, charging handle) a class at a time; belt LMGs; tube shotguns (shell by shell,
    pump); bolt actions. Each needs its magazine's seat on the learned body (the game's hands at reload, as `magposes` were read).
