@@ -88,6 +88,10 @@ own body (the .44's 7032, the PP-2000's 12819, the M60E4's 25248, the USAS-12's 
    pump); bolt actions. Each needs its magazine's seat on the learned body (the game's hands at reload, as `magposes` were read).
    Done 2026-12-20: the M9, MP-443 and Glock 18 on their own rows (`m9rows.h` ...; headset rows 97, 98), the .44 Magnum's own row and its
    cylinder by hand (`taurus44rows.h`, `cylinder.h`, `hands_cylinder.inl`; the bench's `cylindertest 1` with the server's counts; row 100).
+   The ACR, the first learned rifle made a row of its own (2026-12-20, `acrrows.h`, `tools/acrtest.cpp`; row 101): dumped and its own reloads
+   recorded on our server (`build\acrlive`: `allrec` after `bfvr.sync ammo <me> out`, the bench's `key R`; an empty one after firing the round left),
+   its magazine's hand fitted by `magfit ... grip` on the game's hand bringing the fresh one (the seated one's hand is still on the handguard), its
+   handle a fist (the game never moves it), its spread its own live numbers. The way for each learned rifle: dump, record, fit, a row and its test.
 4. **Gadgets' own actions**: the beacon's aerial, the C4's detonator, the claymore's and M15's placing, the bags thrown down, the repair
    tool's welding, the defibrillator's paddles; the MAV's and EOD bot's tablets found (their draws).
 5. **Attachments** (stage 5, #78): the `-Fit` run per optic and part over the guns that take it; rows for the optics without one.

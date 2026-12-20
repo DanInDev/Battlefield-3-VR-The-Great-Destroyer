@@ -1091,6 +1091,16 @@ RCON:RegisterCommand('bfvr.sync', RemoteCommandFlag.RequiresLogin, function(comm
 						at(sway, base .. '.baseValue.minAngle'), at(sway, base .. '.baseValue.maxAngle'), at(sway, base .. '.baseValue.increasePerShot'),
 						at(sway, base .. '.baseValue.decreasePerSecond'), at(sway, base .. '.moving.minAngle'), at(sway, base .. '.moving.maxAngle'),
 						at(sway, base .. '.moving.increasePerShot'), at(sway, base .. '.moving.decreasePerSecond')))
+					if zoom == 'noZoom' then
+						-- (two of the middle four of the stand's thirty in skin.cpp's spread table, min/max/inc/dec each; the two vaults have no field by
+						-- these names here, and the census's rows have them equal to the base value)
+						local more = {}
+						for _, what in ipairs({ 'jumping', 'sprinting' }) do
+							table.insert(more, string.format('%s=%s/%s/%s/%s', what, at(sway, base .. '.' .. what .. '.minAngle'), at(sway, base .. '.' .. what .. '.maxAngle'),
+								at(sway, base .. '.' .. what .. '.increasePerShot'), at(sway, base .. '.' .. what .. '.decreasePerSecond')))
+						end
+						table.insert(out, stance .. ' ' .. table.concat(more, ' '))
+					end
 				end
 			end
 		else

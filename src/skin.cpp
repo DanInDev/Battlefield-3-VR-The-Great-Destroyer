@@ -114,6 +114,7 @@
 #include "m9rows.h"
 #include "mp443rows.h"
 #include "glock18rows.h"
+#include "acrrows.h"
 #include "taurus44rows.h"
 #include "r870rows.h"
 #include "scarhrows.h"
@@ -8014,6 +8015,13 @@ DWORD WINAPI ClearRifleSpread(LPVOID which) {
          {0.5f, 3, 0.2f, 15, 0.5f, 3, 0.2f, 15},
          {1, 7, 0.2f, 15, 1.5f, 7, 0.2f, 15},
          {1, 7, 0.2f, 15, 1.5f, 7, 0.2f, 15}, m1911rows::kSpeed},  // the M1911 (its .45 at 300 m/s)
+        // (Weapons/XP2_ACR/ACR's GunSwayData, read live on our server: bfvr.sync gundata, 2026-12-20, tools/recoil/stances.tsv: standing base 2.25,
+        // moving 2.75, jumping 7, sprinting 5, the two vaults its base (no field read; every census row's are), 0.1 a shot each; its recoil 10, 0.2 a
+        // shot, -0.3 to 0.1 sideways, 10, 18; zoomed 0.3 and 0.9; crouched 2 and 2.5; prone 1.5 and 1.75.)
+        {{2.25f, 7, 0.1f, 15, 2.75f, 7, 0.1f, 15, 7, 7, 0.1f, 15, 5, 7, 0.1f, 15, 2.25f, 7, 0.1f, 15, 2.25f, 7, 0.1f, 15, 10, 0.2f, -0.3f, 0.1f, 10, 18},
+         {0.3f, 3, 0.1f, 15, 0.9f, 3, 0.1f, 15},
+         {2, 7, 0.1f, 15, 2.5f, 7, 0.1f, 15},
+         {1.5f, 7, 0.1f, 15, 1.75f, 7, 0.1f, 15}, 500},  // the ACR (acrrows::kSpreadRow)
     };
     static_assert(r870rows::kSpreadRow < std::size(kGuns) && kGuns[r870rows::kSpreadRow].stand[29] == 10.0f && kGuns[r870rows::kSpreadRow].zoom[0] == 0.1f,
                   "r870rows.h's spread row is the 870's");
@@ -8060,9 +8068,10 @@ DWORD WINAPI ClearRifleSpread(LPVOID which) {
     static_assert(asvalrows::kSpreadRow + 1 == f2000rows::kSpreadRow && f2000rows::kSpreadRow + 1 == sg553rows::kSpreadRow &&
                       sg553rows::kSpreadRow + 1 == mp7rows::kSpreadRow && mp7rows::kSpreadRow + 1 == g36crows::kSpreadRow &&
                       g36crows::kSpreadRow + 1 == p90rows::kSpreadRow && p90rows::kSpreadRow + 1 == m1911rows::kSpreadRow &&
-                      std::size(kGuns) == m1911rows::kSpreadRow + 1 && kGuns[m1911rows::kSpreadRow].speed == m1911rows::kSpeed,
+                      m1911rows::kSpreadRow + 1 == acrrows::kSpreadRow && kGuns[m1911rows::kSpreadRow].speed == m1911rows::kSpeed &&
+                      std::size(kGuns) == acrrows::kSpreadRow + 1 && kGuns[acrrows::kSpreadRow].speed == 500.0f && kGuns[acrrows::kSpreadRow].stand[12] == 5.0f,
                   "the street guns' rows after the AS Val's, in their headers' order: the F2000's, the SG 553's, the MP7's, the G36C's, the P90's "
-                  "(p90rows::kSpreadRow), then multiplayer's M1911 (m1911rows::kSpreadRow, this fork's), the table's last");
+                  "(p90rows::kSpreadRow), then multiplayer's M1911 (m1911rows::kSpreadRow, this fork's), then the ACR's (acrrows::kSpreadRow), the table's last");
     static_assert(shotplace::kP90Speed == p90rows::kSpeed, "shotplace.h's 420, taken only with the P90's row in hand, is the P90's own speed");
     if (wanted >= std::size(kGuns) || (twin && kGuns[wanted].speed != twin->speed)) {
         scanning.Foreground();
@@ -12926,13 +12935,15 @@ constexpr int kOptInAsVal = 6;  // "asval", the AS Val's (asvalrows.h): asvalrow
 // "p90". A row each once its rows are in (StreetRowsOneEach: the table kStreetGuns below names the rows in).
 constexpr int kOptInF2000 = kOptInAsVal + 1, kOptInG36c = kOptInF2000 + 1, kOptInSg553 = kOptInG36c + 1, kOptInMp7 = kOptInSg553 + 1,
               kOptInP90 = kOptInMp7 + 1;
-constexpr int kOptInM9 = kOptInP90 + 1, kOptInMp443 = kOptInM9 + 1, kOptInGlock18 = kOptInMp443 + 1, kOptInTaurus44 = kOptInGlock18 + 1;  // the M9 (m9rows.h): together mode only, never the campaign's (its train scene's pistol is this mesh)
+constexpr int kOptInM9 = kOptInP90 + 1, kOptInMp443 = kOptInM9 + 1, kOptInGlock18 = kOptInMp443 + 1, kOptInTaurus44 = kOptInGlock18 + 1,
+              kOptInAcr = kOptInTaurus44 + 1;  // the M9 (m9rows.h): together mode only, never the campaign's (its train scene's pistol is this mesh)
 constexpr bool StreetRow(int optIn) { return optIn >= kOptInF2000 && optIn <= kOptInP90; }
 static_assert(togetherpolicy::ServerTriedRow(kOptInPump) && togetherpolicy::ServerTriedRow(kOptInScarh) && togetherpolicy::ServerTriedRow(kOptInM98b) &&
                   togetherpolicy::ServerTriedRow(kOptInAsVal) && togetherpolicy::ServerTriedRow(kOptInF2000) && togetherpolicy::ServerTriedRow(kOptInP90) &&
                   !togetherpolicy::ServerTriedRow(kOptInJavelin) && !togetherpolicy::ServerTriedRow(kOptInM320Alone) && kOptInP90 == 11 &&
                   togetherpolicy::ServerTriedRow(kOptInM9) && kOptInM9 == 12 && togetherpolicy::ServerTriedRow(kOptInGlock18) && kOptInGlock18 == 14 &&
-                  togetherpolicy::ServerTriedRow(kOptInTaurus44) && kOptInTaurus44 == 15 && !togetherpolicy::ServerTriedRow(kOptInTaurus44 + 1),
+                  togetherpolicy::ServerTriedRow(kOptInTaurus44) && kOptInTaurus44 == 15 && togetherpolicy::ServerTriedRow(kOptInAcr) && kOptInAcr == 16 &&
+                  !togetherpolicy::ServerTriedRow(kOptInAcr + 1),
               "togetherpolicy::ServerTriedRow's numbers are these kOptIn's");
 // The AN-94 (reloadrec and the mesh, 2026-11-05): the seated magazine on its frame x +-1.3 cm, y -16.2 to 3.3 cm, z 34.8 to 47.0 cm, curving forward; its lever's knob on the right.
 constexpr handmag::Gun kAn94Mag = handmag::WithBase(handmag::Gun{{0.0f, 0.033f, 0.386f}, {0.0f, -0.075f, 0.410f}, {0.0f, -0.012f, 0.340f}, {0.0f, 0.005f, 0.424f}, -0.05f, {-0.034f, 0.068f, 0.495f}, 0.113f, 25.0f * 3.14159265f / 180.0f, {0.0f, -0.008f, 0.010f}, magposes::kAn94Hold, magposes::kAn94Fingers, false, false, {{0.023f, 0.348f}, {-0.065f, 0.365f}, {-0.152f, 0.404f}}, magposes::kAn94LeverHold, magposes::kAn94LeverFingers, false, {},0.0f, {}, 0.0f, nullptr, magposes::kAn94LeverUnderHold, magposes::kAn94LeverUnderFingers}, magposes::kAn94BaseHold, magposes::kAn94BaseFingers, magposes::kAn94BasePlate);
@@ -13073,6 +13084,12 @@ constexpr HeldMagBones kGlock18Bones{.gun = &glock18rows::kMag, .colour = glock1
                                 .depth = {glock18rows::kDepthMag, -1}, .spareDepth = -1, .lever = glock18rows::kSlideBone,
                                 .boxMin = {glock18rows::kMagBoxMin[0], glock18rows::kMagBoxMin[1], glock18rows::kMagBoxMin[2]},
                                 .boxMax = {glock18rows::kMagBoxMax[0], glock18rows::kMagBoxMax[1], glock18rows::kMagBoxMax[2]}};
+// The ACR's (acrrows.h): its magazine bone 2 and the depth pass's top round 4 with it, its handle bone 1, no rounds drawn apart.
+constexpr HeldMagBones kAcrBones{.gun = &acrrows::kMag, .colour = acrrows::kMagBone, .spareColour = -1, .roundsCount = 0, .roundsStart = 0, .rounds = 0,
+                                 .depth = {acrrows::kMagBone, acrrows::kDepthRound}, .spareDepth = -1, .lever = acrrows::kHandleBone,
+                                 .boxMin = {acrrows::kBoxMin[0], acrrows::kBoxMin[1], acrrows::kBoxMin[2]},
+                                 .boxMax = {acrrows::kBoxMax[0], acrrows::kBoxMax[1], acrrows::kBoxMax[2]},
+                                 .reloadDoc = "src/acrrows.h"};
 constexpr HeldMagBones kM249Bones{.gun = &m249rows::kMag, .colour = -1, .spareColour = -1, .roundsCount = 0, .roundsStart = 0, .rounds = 0, .depth = {m249rows::kDepthBox, -1},
                                   .spareDepth = -1, .lever = m249rows::kHandleBone,
                                   .boxMin = {m249rows::kBoxMin[0], m249rows::kBoxMin[1], m249rows::kBoxMin[2]}, .boxMax = {m249rows::kBoxMax[0], m249rows::kBoxMax[1], m249rows::kBoxMax[2]},
@@ -13245,6 +13262,12 @@ constexpr HeldKind kHeldKinds[] = {
      {taurus44rows::kMuzzle[0], taurus44rows::kMuzzle[1], taurus44rows::kMuzzle[2]}, {taurus44rows::kPort[0], taurus44rows::kPort[1], taurus44rows::kPort[2]},
      {taurus44rows::kRightPalm[0], taurus44rows::kRightPalm[1], taurus44rows::kRightPalm[2]}, {taurus44rows::kLeftPalm[0], taurus44rows::kLeftPalm[1], taurus44rows::kLeftPalm[2]},
      nullptr, taurus44rows::kDepth, taurus44rows::kSpreadRow, taurus44rows::kShape, taurus44rows::kBodyStart, -1, taurus44rows::kDepthStart, 0.0f, false, false, kOptInTaurus44},
+    // The ACR (multiplayer's ACW-R; its dump and the game's own reloads recorded 2026-12-20, acrrows.h): frame bone 3 in both passes, its depth pass
+    // after two draws of its own (15108 from 15108); its magazine's hand fitted from its own reload. Together mode only.
+    {acrrows::kBody, acrrows::kFrameBone, acrrows::kUp, {acrrows::kSights[0], acrrows::kSights[1], acrrows::kSights[2]},
+     {acrrows::kMuzzle[0], acrrows::kMuzzle[1], acrrows::kMuzzle[2]}, {acrrows::kPort[0], acrrows::kPort[1], acrrows::kPort[2]},
+     {acrrows::kRightPalm[0], acrrows::kRightPalm[1], acrrows::kRightPalm[2]}, {acrrows::kLeftPalm[0], acrrows::kLeftPalm[1], acrrows::kLeftPalm[2]},
+     &kAcrBones, acrrows::kDepth, acrrows::kSpreadRow, acrrows::kShape, acrrows::kBodyStart, -1, acrrows::kDepthStart, 0.0f, false, false, kOptInAcr},
     // The 870 MCS (Uprising's Parking Lot, measured 2026-12-02 from the game's own animation: build\survey\R870_*.bin; r870rows.h, docs/research/r870.md): a
     // pump action, its shells by hand (kHeldTubes), no HeldMagBones. Frame bone 3 in both passes (0 the trigger, 1 the carrier, 2 the slide: the fore-end
     // with its bolt, 4 the depth pass's shell). Zoomed (FOV 25) the view on its frame is at (-0.0002 0.1358 0.1766) looking 0.35 degrees down, across the
