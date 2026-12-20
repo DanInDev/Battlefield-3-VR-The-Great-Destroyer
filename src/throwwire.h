@@ -5,8 +5,9 @@
 // turns that into the M67's shot (its frame the soldier's aim, pitched) and the game's own throw then leaves from the hand, along the arm. The
 // body frame is the soldier's because the game's aim yaw is the one the pose line's forward follows. Pure: tools/throwwiretest.cpp checks it.
 //
-// The line the pose bridge serves after the ammo line:  throw <seq> <vl> <vu> <vf> <ol> <ou> <of> [<what>]   (seq counts throws; 0 none yet; what 1 a
-// bag (#97, bagthrow.h: the server finds it among the soldier's weapons, its own idea of the weapon out lagging the client's), left out for a grenade)
+// The line the pose bridge serves after the ammo line:  throw <seq> <vl> <vu> <vf> <ol> <ou> <of> [<what>]   (seq counts throws; 0 none yet; what a
+// gadget's kind (#97, bagthrow.h's GadgetOf: the server finds it among the soldier's weapons, its own idea of the weapon out lagging the client's),
+// left out for a grenade)
 
 #include <cmath>
 #include <cstdio>
@@ -21,7 +22,7 @@ constexpr float kMaxOffset = 1.5f;   // m from the eyes
 struct Throw {
     posewire::V velocity;  // body frame, m/s
     posewire::V offset;    // body frame, m from the eyes' middle
-    int what = 0;          // 0 the M67, 1 a bag
+    int what = 0;          // 0 the M67, else bagthrow's kind
 };
 
 inline posewire::V Capped(const posewire::V& v, float most) {

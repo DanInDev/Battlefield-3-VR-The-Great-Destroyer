@@ -45,6 +45,14 @@ down; opened at the right shoulder: no throw, key 1 drew the rifle. Two findings
 was drawn (a first try wrote the M67's shot), so the client says which kind it throws and the server looks among the soldier's weapons; and a bag swung
 forward was the quick knife's thrust of an empty hand till the hand's held item counted (qte's Carry::item, `g_itemHand`).
 
+**The start at the hand, C4 and the mines (2026-12-20, later):** the kind is the throw line's seventh word now (bagthrow's `GadgetOf`: 1 the medic bag,
+2 the ammo box, 3 C4, 4 the claymore, 5 the M15), and the gadgets' start is written as the M67's (initialPosition, forceSpawnToCamera off), their own
+values saved before the first write and put back. Two bags let go at rest from hand offsets 1.17 m apart (1.0 sideways, 0.6 forward) were made 1.16 m
+apart: the start is the hand's. A claymore let go (a mine is never thrown: `SetDown`, sent at 0 m/s) was made at the hand, an ExplosionPack, and fell
+1.6 m straight to the ground; the M15 the same. **C4 not thrown on the bench:** given into slot 5 of the Assault soldier and drawn by the hand, the write
+went through but the game kept the C4 in hand for the mod's fire, the sim trigger held 0.7 s and a real click alike (the claymore and the M15, given the
+same way, left). Not looked into further: try it in a real Support kit.
+
 ## Answer (2026-12-15, the bench: a real player's throw steered) — the way #54 throws
 
 **Our server steers a real player's own grenade exactly: its speed, its direction and where it starts.** On the bench (our server windowed, the

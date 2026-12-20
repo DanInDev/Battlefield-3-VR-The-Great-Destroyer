@@ -66,7 +66,7 @@ local function magazineCounts(line)
 	magazines.outs, magazines.ins, magazines.reloads, magazines.shells, magazines.glIns, magazines.glOuts = outs, ins, reloads, shells, glIns, glOuts
 end
 
--- A grenade's throw from the VR mod (#54, src/throwwire.h): the third line "throw <seq> vl vu vf ol ou of [what]" (body frame; what 1 a bag, #97). The first seq seen
+-- A grenade's throw from the VR mod (#54, src/throwwire.h): the third line "throw <seq> vl vu vf ol ou of [what]" (body frame; what a gadget's kind, #97). The first seq seen
 -- is where we start; a newer one goes to our server (grenadethrow.lua), which writes it into the M67's shot and answers bfvr:sync:throwready,
 -- told back to the mod (GET /throwready/<seq>/<1|0>) so it fires the game's throw.
 local throws = { seq = nil, pending = nil, sent = 0, answered = 0, last = '-' }

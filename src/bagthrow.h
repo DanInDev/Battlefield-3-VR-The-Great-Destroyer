@@ -1,6 +1,8 @@
 #pragma once
 
-// The medic bag and the ammo box let go of by hand (#97, gadgetrules' LetGoBag): engine-free, the hands feed it a frame at a time.
+// The medic bag, the ammo box, C4 and the mines let go of by hand (#97, gadgetrules' LetGoBag and LetGo): engine-free, the hands feed it a frame at a
+// time. (C4 as a bag: thrown or let go at the hand, sticking where it lands; the claymore and the M15 are never thrown: let go, they're set down
+// at the hand and fall to the ground below it, SetDown.)
 // A bag in a VR hand (the game's weapon, drawn at that glove: itemrows' kMedicBag, kAmmoBox) is held while that hand's grip is: the grip closed
 // on it as it came into the hand (drawn from the shoulder with the grip held) or closed again later. Opening the grip:
 //   - back within placeReach of its own place (the shoulder it hangs at): put back, the weapon before taken again;
@@ -163,8 +165,19 @@ private:
     int count_ = 0, next_ = 0;
 };
 
-// A bag's blueprint by its slot name (the told slots): 1 the medic bag, 2 the ammo box, 0 neither.
-inline int BagOf(const char* name) {
+// The gadgets let go of by hand, by kind (the throw line's seventh word, grenadethrow.lua's bags[]).
+enum Kind { kNone = 0, kMedicBag = 1, kAmmoBox = 2, kC4 = 3, kClaymore = 4, kM15 = 5, kKinds = 6 };
+inline const char* NameOf(int kind) {
+    static const char* const names[kKinds] = {"nothing", "the medic bag", "the ammo box", "the C4", "the claymore", "the M15 mine"};
+    return kind > 0 && kind < kKinds ? names[kind] : names[0];
+}
+// Set down, never thrown: a mine let go at any speed leaves the hand at 0 m/s (gadgetrules::LetGo: a placeable out of reach drops).
+inline bool SetDown(int kind) {
+    return kind == kClaymore || kind == kM15;
+}
+
+// A gadget's kind by its slot name (the told slots; itemrows' names), kNone for anything else.
+inline int GadgetOf(const char* name) {
     if (!name)
         return 0;
     auto has = [&](const char* part) {
@@ -178,7 +191,12 @@ inline int BagOf(const char* name) {
         }
         return false;
     };
-    return has("Medicbag/MedicBag") ? 1 : has("Ammobag/Ammobag") ? 2 : 0;
+    return has("Medicbag/MedicBag")   ? kMedicBag
+           : has("Ammobag/Ammobag")   ? kAmmoBox
+           : has("Gadgets/C4/C4")     ? kC4
+           : has("Claymore/Claymore") ? kClaymore
+           : has("Gadgets/M15/M15")   ? kM15
+                                      : kNone;
 }
 
 }  // namespace bagthrow
