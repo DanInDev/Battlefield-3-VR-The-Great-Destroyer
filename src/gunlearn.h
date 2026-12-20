@@ -111,6 +111,14 @@ inline bool Handed(char kind, uint32_t test, bool testGun, bool knownSeen, uint3
     return !(knownSeen && (knownAt >= frameNow || frameNow - knownAt <= kKnownFrames));
 }
 
+// The test gun's body against its table's (#51, TestAgainstTable): the same body when its box and its hull's box are within boxTolerance (1 mm) and its
+// hull points, compared as a set (each to the nearest of the other's), within the fit's own merge distance (bodyfit's Options::merge, 15 mm): the fit
+// keeps one point of any closer than that, so two hulls of one mesh that differ by less are the same hull at its resolution (the bench, 2026-12-20: the
+// learned M16A4 and its table, box 0.2 mm, hull's box 0.0 mm, points 11.7 mm in each of four runs: the extreme vertices picked a little differently).
+inline bool SameBody(float box, float hullBox, float points, int nLearned, int nTable, float boxTolerance, float merge) {
+    return nLearned == nTable && nLearned > 0 && box <= boxTolerance && hullBox <= boxTolerance && points <= merge;
+}
+
 // FNV-1a (32-bit) of at most the first 4 KB of a draw's indices, from its start: with its vertex count, its mesh's key.
 uint32_t IndexHash(const uint8_t* indices, uint32_t bytes);
 // The first bone of the palette equal to frame, each of its 12 numbers within tolerance, or -1: the depth pass's frame bone.

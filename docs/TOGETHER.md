@@ -155,7 +155,12 @@ hunt looks for a depth draw whose palette holds the body's frame matrix; #51). A
 learned ... the hands hold it now", saved) only once the game's palms on it are known too, and those come from the hands' own
 rig: with nobody in the headset that line never comes (#51). `learnguns test <count>` (a known gun, its colour draw's index
 count, the M16A4's 17013) runs the same steps on a known gun and checks the result against its row once it's learned, which
-likewise needs the hands.
+likewise needs the hands. **Passes on the plain bench (2026-12-20)** with `standin 1` + `benchhands 1` and a bare M16A4 (`rcon bfvr.sync give <me>
+Weapons/M16A4/U_M16A4 0`): frame, depth, palms 0 and 1 mm, body, in three runs out of three. The kit's M16A4 carries a foregrip, and the game's left hand
+then sits 40 mm from the table's row (every run): give the bare gun before checking against a row. On the sim bench the palms never come (no game hands
+read). The palms reach the learner whenever the rest is known and the hands are at it now (skin.cpp's NoteHeldPalms), not only at the moment it's taken:
+before, a gun learned after its rest was taken waited for the hands to leave it and come back. The body's hull points are compared within the fit's own
+merge (15 mm, `gunlearn::SameBody`): the learned M16A4's are 11.7 mm from its table's in every run, the same hull picked a little differently.
 
 **The customize screen's soldier mirrors you** (issue #2): on the deploy screen's CUSTOMIZE tab the soldier on the right turns
 its head, leans and moves its hands and rifle as your mirror image (your right hand is its left). It is a soldier entity no
