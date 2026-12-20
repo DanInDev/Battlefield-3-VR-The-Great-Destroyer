@@ -37,6 +37,14 @@ So the M67's way (write the shot just before the player's own throw, put it back
 so hold with a short script (`'0 right squeeze 1'`) rather than a long last step. A gadget's throw by the trigger puts the primary back in hand at
 once, so a second pull fires the rifle: read the server's count before taking a missing entity for a missing throw.
 
+**Thrown by hand (2026-12-20, the sim bench, #97):** `src/bagthrow.h` and `hands_bagthrow.inl` hold the bag while the grip is, and a let-go sends
+`throw <seq> ... 1` (the seventh word: a bag's). `grenadethrow.lua` writes the speed and spawnDelay 0 into the carried bag's shot, puts the stock back
+(0 0 5, 0.26, delay 0) 1 s later. The scripted right hand swung forward 0.3 m up and 0.55 m on in 0.15 s and opened: throw at 5.4 m/s, written in 31 ms,
+and the watch saw the bag leave at 0.47 m per 0.1 s level then fall (the written (0 2.58 4.73)); held still and opened: it left at 0 m/s and fell straight
+down; opened at the right shoulder: no throw, key 1 drew the rifle. Two findings: the server's `currentWeapon` still named the rifle 2 s after the bag
+was drawn (a first try wrote the M67's shot), so the client says which kind it throws and the server looks among the soldier's weapons; and a bag swung
+forward was the quick knife's thrust of an empty hand till the hand's held item counted (qte's Carry::item, `g_itemHand`).
+
 ## Answer (2026-12-15, the bench: a real player's throw steered) — the way #54 throws
 
 **Our server steers a real player's own grenade exactly: its speed, its direction and where it starts.** On the bench (our server windowed, the

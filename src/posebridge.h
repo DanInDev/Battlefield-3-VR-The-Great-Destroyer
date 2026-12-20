@@ -38,7 +38,7 @@ void NoteShell();
 void NoteUnderbarrel(bool in);
 // A grenade's throw for the server mod to write into the M67's shot (#54, src/throwwire.h): served as the pose's third line ("throw <seq> ..."),
 // the client Lua sends it on and answers GET /throwready/<seq>/<1|0> once our server has written it. Returns the throw's seq. Any thread.
-unsigned NoteThrow(float velocityLeft, float velocityUp, float velocityForward, float offsetLeft, float offsetUp, float offsetForward);
+unsigned NoteThrow(float velocityLeft, float velocityUp, float velocityForward, float offsetLeft, float offsetUp, float offsetForward, int what = 0);
 // The last throw's answer: its seq (0 none yet) and whether the server wrote it. Any thread.
 unsigned ThrowAnswer(bool* written);
 

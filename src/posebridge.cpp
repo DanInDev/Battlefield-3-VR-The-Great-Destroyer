@@ -420,9 +420,9 @@ void NoteUnderbarrel(bool in) {
     ++(in ? g_glIns : g_glOuts);
 }
 
-unsigned NoteThrow(float velocityLeft, float velocityUp, float velocityForward, float offsetLeft, float offsetUp, float offsetForward) {
+unsigned NoteThrow(float velocityLeft, float velocityUp, float velocityForward, float offsetLeft, float offsetUp, float offsetForward, int what) {
     std::lock_guard<std::mutex> hold(g_lock);
-    g_throw = throwwire::Throw{{velocityLeft, velocityUp, velocityForward}, {offsetLeft, offsetUp, offsetForward}};
+    g_throw = throwwire::Throw{{velocityLeft, velocityUp, velocityForward}, {offsetLeft, offsetUp, offsetForward}, what};
     return ++g_throwSeq;
 }
 
