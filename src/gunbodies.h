@@ -1005,6 +1005,34 @@ inline constexpr float kGlock18Hull[16][3] = {
 inline constexpr loose::Spec kGlock18{.name = "glock18gun", .boxMin = {-0.0168f, -0.0655f, -0.0352f}, .boxMax = {0.0171f, 0.0774f, 0.1859f}, .sweep = 0.0f, .sag = 0.0f,
     .massEmpty = 0.6200f, .massRound = 0.0120f, .capacity = 19, .bounce = 1.0000f, .keep = true, .hull = kGlock18Hull, .hullPoints = 16};
 
+// .44 Magnum: 7032@0, frame bone 6, core bone 6 (1653 of 2591 vertices), left out: bone 4;
+// kept 2337 vertices; its middle (0.000 -0.007 0.095), its footprint 3.4 cm wide, its keel at x 0.006; 21 hull points, the rest from 10.
+inline constexpr float kTaurus44Hull[21][3] = {
+    {0.0060f, -0.1043f, -0.0279f},  // keel back
+    {0.0060f, -0.1043f, 0.0073f},  // keel middle
+    {0.0060f, -0.0015f, 0.2500f},  // keel front
+    {0.0050f, 0.0231f, 0.2610f},  // front end
+    {0.0086f, 0.0436f, 0.0433f},  // gap
+    {-0.0223f, 0.0095f, 0.0604f},  // gap
+    {-0.0009f, 0.0443f, 0.2600f},  // gap
+    {-0.0168f, -0.0975f, -0.0004f},  // guard
+    {0.0225f, 0.0094f, 0.1063f},  // gap
+    {-0.0073f, -0.0018f, 0.0002f},  // gap
+    {0.0060f, -0.0682f, -0.0208f},  // gap
+    {-0.0088f, 0.0434f, 0.0433f},  // gap
+    {0.0168f, -0.0971f, -0.0153f},  // guard
+    {-0.0135f, -0.0873f, -0.0279f},  // guard
+    {0.0225f, 0.0095f, 0.0604f},  // gap
+    {0.0157f, -0.0413f, -0.0087f},  // gap
+    {0.0096f, -0.0877f, -0.0320f},  // guard
+    {-0.0218f, 0.0022f, 0.1063f},  // gap
+    {-0.0014f, 0.0267f, 0.0202f},  // gap
+    {-0.0159f, -0.0308f, -0.0019f},  // gap
+    {-0.0116f, -0.0663f, -0.0244f},  // gap
+};
+inline constexpr loose::Spec kTaurus44{.name = "taurus44gun", .boxMin = {-0.0212f, -0.0815f, -0.0527f}, .boxMax = {0.0211f, 0.0672f, 0.2423f}, .sweep = 0.0f, .sag = 0.0f,
+    .massEmpty = 1.5000f, .massRound = 0.0230f, .capacity = 6, .bounce = 1.0000f, .keep = true, .hull = kTaurus44Hull, .hullPoints = 21};
+
 // SMAW (its case on): 21756@21756, frame bone 0, core bone 2 (3886 of 4163 vertices), nothing left out;
 // kept 4163 vertices; its middle (-0.009 0.071 0.036), its footprint 3.9 cm wide, its keel at x 0.000; 22 hull points, the rest from 21.
 // its case: bone 1's 257 vertices, at home (their middle 5.4 mm from it).
@@ -1099,6 +1127,7 @@ inline constexpr Body kBodies[] = {
     {"m9", &kM9, {-0.0188f, -0.0858f, -0.0121f}, {0.0201f, 0.0705f, 0.2424f}, kMetal, 13},
     {"mp443", &kMP443, {-0.0171f, -0.0853f, -0.0073f}, {0.0171f, 0.0689f, 0.2076f}, kMetal, 9},
     {"glock18", &kGlock18, {-0.0167f, -0.0914f, -0.0302f}, {0.0172f, 0.0578f, 0.2000f}, kMetal, 11},
+    {"taurus44", &kTaurus44, {-0.0223f, -0.1043f, -0.0340f}, {0.0226f, 0.0443f, 0.2610f}, kMetal, 10},
     {"smaw", &kSmaw, {-0.1099f, -0.1771f, -0.7259f}, {0.0832f, 0.1792f, 0.6399f}, kHeavy, 21},
     {"smaw_bare", &kSmawBare, {-0.1099f, -0.1771f, -0.1912f}, {0.0832f, 0.1792f, 0.6399f}, kHeavy, 20},
 };

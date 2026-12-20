@@ -17,7 +17,6 @@ struct Weight {
 };
 
 inline constexpr Weight kWeights[] = {
-    {".44 Magnum", 1.5f, 0.023f},   // a .44 Magnum revolver of its 6.5-inch barrel (the Raging Bull's 1.5 kg); .44 Magnum about 23 g
     {"PP-2000", 1.4f, 0.012f},      // 9x19 mm
     {"PDW-R", 2.0f, 0.012f},        // Magpul's PDR (a prototype: its published 2.0 kg); 5.56 mm
     {"ACW-R", 3.2f, 0.012f},        // the ACR (Remington's, 14.5-inch: 3.2 kg)

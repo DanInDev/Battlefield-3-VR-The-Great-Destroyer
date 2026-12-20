@@ -188,6 +188,9 @@ const Gun kGuns[] = {
     // hammer 1 and trigger 2 moving), 0.95 kg, 18 rounds; the Glock 18 on frame bone 0 (its trigger 2 moving), 0.62 kg, 19 rounds of 9 mm (public figures).
     {"mp443", "MP-443", "MP443", 8265, 0, 4, 4, 1u << 1 | 1u << 2, 0.95f, 0.012f, 18, 1.0f, kMetal, false, {}, {}, {}},
     {"glock18", "Glock 18", "Glock18", 9144, 0, 0, 0, 1u << 2, 0.62f, 0.012f, 19, 1.0f, kMetal, false, {}, {}, {}},
+    // The .44 Magnum (multiplayer; dumped live 2026-12-18, taurus44rows.h): frame bone 6, its trigger 0 and hammer 1 moving, its speedloader 4 parked a
+    // metre away (never the body's); its crane, rod and cylinder kept (closed). 1.5 kg (the Raging Bull's 6.5-inch); a .44 Magnum round about 23 g; 6.
+    {"taurus44", ".44 Magnum", "Taurus44", 7032, 0, 6, 6, 1u << 0 | 1u << 1 | 1u << 4, 1.5f, 0.023f, 6, 1.0f, kMetal, false, {}, {}, {}},
     // The 870 MCS (src/r870rows.h: from the game's own files, never dumped in play): frame bone 3; its carrier 1 and its slide 2 (the fore-end and its
     // bolt) move; its sights' dots (24/12696) lie inside its box and its shells are in its tube, so no part drawn apart is added. Its dump is the mesh
     // as gamesounds --mesh writes it, its palette the skeleton at rest (pumptest --rest). 3.4 kg (the 870 MCS's public figure with its 18-inch barrel);
