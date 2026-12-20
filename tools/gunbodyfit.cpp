@@ -197,6 +197,9 @@ const Gun kGuns[] = {
     // The M27 IAR (dumped live 2026-12-20, build\m27live, m27rows.h): frame bone 2, its trigger 1 moving, its handle 0, port cover 3 and magazine 4
     // kept. 3.6 kg (gunweights.h's figure, the IAR's published empty weight); a 5.56 round 12.3 g; 45 in its magazine as the game counts it.
     {"m27", "M27 IAR", "M27", 13392, 0, 2, 2, 1u << 1, 3.6f, 0.0123f, 45, 1.0f, kMetal, false, {}, {}, {}},
+    // The L85A2 (dumped live 2026-12-20, build\l85live, l85a2rows.h): frame bone 3, its trigger 0 moving, its handle 1 and magazine 2 kept. 3.8 kg
+    // (gunweights.h's figure, without its SUSAT); a 5.56 round 12.3 g; 30 in its magazine as the game counts it.
+    {"l85a2", "L85A2", "L85a2", 18435, 0, 3, 3, 1u << 0, 3.8f, 0.0123f, 30, 1.0f, kMetal, false, {}, {}, {}},
     // The 870 MCS (src/r870rows.h: from the game's own files, never dumped in play): frame bone 3; its carrier 1 and its slide 2 (the fore-end and its
     // bolt) move; its sights' dots (24/12696) lie inside its box and its shells are in its tube, so no part drawn apart is added. Its dump is the mesh
     // as gamesounds --mesh writes it, its palette the skeleton at rest (pumptest --rest). 3.4 kg (the 870 MCS's public figure with its 18-inch barrel);

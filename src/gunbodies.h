@@ -1087,6 +1087,30 @@ inline constexpr float kM27Hull[21][3] = {
 inline constexpr loose::Spec kM27{.name = "m27gun", .boxMin = {-0.0346f, -0.0909f, -0.1085f}, .boxMax = {0.0337f, 0.1129f, 0.8639f}, .sweep = 0.0f, .sag = 0.0f,
     .massEmpty = 3.6000f, .massRound = 0.0123f, .capacity = 45, .bounce = 1.0000f, .keep = true, .hull = kM27Hull, .hullPoints = 21};
 
+// L85A2: 18435@0, frame bone 3, core bone 3 (6144 of 6926 vertices), nothing left out;
+// kept 6926 vertices; its middle (0.000 -0.016 0.282), its footprint 2.2 cm wide, its keel at x 0.006; 17 hull points, the rest from 13.
+inline constexpr float kL85a2Hull[17][3] = {
+    {0.0064f, -0.1957f, 0.1599f},  // keel back
+    {0.0064f, -0.1796f, 0.2187f},  // keel front
+    {0.0138f, 0.0339f, -0.0452f},  // back end
+    {0.0000f, 0.0053f, 0.7354f},  // front end
+    {-0.0157f, -0.0685f, -0.0332f},  // gap
+    {-0.0277f, 0.0514f, 0.1937f},  // gap
+    {0.0351f, -0.0055f, 0.5176f},  // gap
+    {-0.0157f, 0.0407f, -0.0392f},  // gap
+    {0.0157f, -0.0702f, -0.0315f},  // gap
+    {0.0094f, 0.0439f, 0.5029f},  // gap
+    {0.0000f, 0.0228f, 0.7354f},  // gap
+    {-0.0111f, -0.1902f, 0.1611f},  // guard
+    {-0.0237f, -0.0064f, 0.5884f},  // gap
+    {0.0161f, 0.0418f, 0.0085f},  // gap
+    {0.0308f, 0.0159f, 0.5054f},  // gap
+    {-0.0067f, 0.0454f, 0.5029f},  // gap
+    {-0.0292f, -0.0043f, 0.4075f},  // gap
+};
+inline constexpr loose::Spec kL85a2{.name = "l85a2gun", .boxMin = {-0.0318f, -0.1075f, -0.1080f}, .boxMax = {0.0325f, 0.0762f, 0.6725f}, .sweep = 0.0f, .sag = 0.0f,
+    .massEmpty = 3.8000f, .massRound = 0.0123f, .capacity = 30, .bounce = 1.0000f, .keep = true, .hull = kL85a2Hull, .hullPoints = 17};
+
 // SMAW (its case on): 21756@21756, frame bone 0, core bone 2 (3886 of 4163 vertices), nothing left out;
 // kept 4163 vertices; its middle (-0.009 0.071 0.036), its footprint 3.9 cm wide, its keel at x 0.000; 22 hull points, the rest from 21.
 // its case: bone 1's 257 vertices, at home (their middle 5.4 mm from it).
@@ -1184,6 +1208,7 @@ inline constexpr Body kBodies[] = {
     {"taurus44", &kTaurus44, {-0.0223f, -0.1043f, -0.0340f}, {0.0226f, 0.0443f, 0.2610f}, kMetal, 10},
     {"acr", &kAcr, {-0.0301f, -0.1851f, 0.0063f}, {0.0293f, 0.0570f, 0.9072f}, kMetal, 13},
     {"m27", &kM27, {-0.0402f, -0.2147f, -0.0179f}, {0.0281f, 0.0815f, 0.9546f}, kMetal, 14},
+    {"l85a2", &kL85a2, {-0.0292f, -0.1957f, -0.0452f}, {0.0351f, 0.0515f, 0.7354f}, kMetal, 13},
     {"smaw", &kSmaw, {-0.1099f, -0.1771f, -0.7259f}, {0.0832f, 0.1792f, 0.6399f}, kHeavy, 21},
     {"smaw_bare", &kSmawBare, {-0.1099f, -0.1771f, -0.1912f}, {0.0832f, 0.1792f, 0.6399f}, kHeavy, 20},
 };

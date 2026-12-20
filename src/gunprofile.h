@@ -97,7 +97,7 @@ inline constexpr const char* kNames[][2] = {{"an94", "AN-94"}, {"rpk", "RPK-74M"
                                             {"sg553", "SG 553"}, {"mp7", "MP7"},  // (the street guns' next: sg553rows.h, mp7rows.h, rows 25 and 26)
                                             {"g36c", "G36C"}, {"p90", "P90"},  // (the street guns' last: g36crows.h, p90rows.h, rows 27 and 28)
                                             {"m1911", "M1911"},  // (multiplayer's sidearm, this fork's: after the original's, whose rows' numbers are fixed)
-                                            {"m9", "M9"}, {"mp443", "MP-443"}, {"glock18", "Glock 18"}, {"taurus44", ".44 Magnum"}, {"acr", "ACW-R"}, {"m27", "M27 IAR"}};  // (multiplayer's M9, m9rows.h: the M1911's rig, its collision shape and loose body the M1911's till its own)
+                                            {"m9", "M9"}, {"mp443", "MP-443"}, {"glock18", "Glock 18"}, {"taurus44", ".44 Magnum"}, {"acr", "ACW-R"}, {"m27", "M27 IAR"}, {"l85a2", "L85A2"}};  // (multiplayer's M9, m9rows.h: the M1911's rig, its collision shape and loose body the M1911's till its own)
 constexpr int kStingerRow = 9;  // the Stinger's row: held by its front grip, in slot 1
 constexpr int kAt4Row = 15;     // the AT4's (Operation Swordbreaker's, given by the scene in the M4A1's slot 0): held by its folding front grip, its slot
                                 // found by its name (hands.cpp's SlotOfProfile goes by name for every launcher)

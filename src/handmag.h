@@ -190,6 +190,10 @@ struct Gun {
     // The floor plate's middle on the frame with the magazine seated (the fit's, k<Gun>BasePlate beside the tables). Null: the seated one is never
     // taken by its base (a fresh one still is).
     const float* basePlate = nullptr;
+    // A bullpup's (the L85A2's, 2026-12-20): its magazine behind the pistol grip, the handguard 27 cm ahead of it. A hand taking the seated one may be this
+    // far forward of its middle below the well, where every other gun's handguard starts at kGrabForward (4.5 cm): its own reload's hand closes round the
+    // magazine from in front, its middle 6.1 cm ahead of it. 0: kGrabForward, every gun before it.
+    float grabForward = 0.0f;
 };
 // A row with its base grip (skin.cpp's positional rows: the row as it was, these three added).
 constexpr Gun WithBase(Gun gun, const float* hold, const float (*fingers)[12], const float* plate) {

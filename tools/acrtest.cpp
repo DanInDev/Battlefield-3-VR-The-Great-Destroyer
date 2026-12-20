@@ -4,7 +4,7 @@
 //   1  its rows: the box is the seated magazine's taken off its seat, the top and hook on the box's top, the grab below the well's lip, the mouth
 //      the lip's depth under the top, its hand fitted (a hold of its own), a button, a catch, a fist on the knob, straight down the well
 //   2  skin.cpp: its kHeldKinds row together mode only (kOptInAcr 16, togetherpolicy::ServerTriedRow), its magazine bones its own, its spread row
-//      the table's last at 500 m/s
+//      at 500 m/s
 //   3  (the dump) the magazine's vertices inside the row's box through the seat, the knob inside the handle bone's vertices that stand out of the
 //      receiver on its left, the muzzle at the frame's front, nothing of the frame round the well lower than the lip at the well's front
 //   4  (the recordings) the magazine at its seat whenever near it, the old one's top straight down the well (turned 1.5 degrees at most) till it's out,
