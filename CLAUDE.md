@@ -260,3 +260,5 @@ read and carried along, and a fifth on subagents, most of that on repeat verifie
 - 2026-12-20: one client crash, C0000005 reading 0 at `vu.exe+D8C3E2` (stack `vu.exe+D978DC`, `+C69399`, `+CC96C4`), a moment after the F2000 was given
   with both sim controllers lost and the stand-in on ("Launcher: the game's arms at rest on it: kept"). The same steps after a restart didn't crash.
   Not looked into; if it comes again, note what was given and held.
+- 2026-12-20 (#33): to play the Russian side on the bench, `admin.movePlayer <me> 2 0 true` answers OK but fun-bots' squad setting (`BotTeam 2`) moves the
+  human straight back to US. Set `funbots.config.BotTeam 1` first, move, `deploy -Sim`; put `BotTeam 2` back and move to 1 after.
