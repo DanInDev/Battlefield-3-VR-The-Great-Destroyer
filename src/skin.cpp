@@ -14128,11 +14128,11 @@ int SightOwnRow(const DrawKey& key, uint32_t frameNow, unsigned gunBody) {
     }
     return sightpick::Latest(std::size(kHeldSights), theirs, g_heldSightFrame, frameNow, 2);
 }
-// A held sight's lens refused on a gun (SightRefused) is said once a launch for each sight and gun: whether this is the first time (64 of them at most;
-// past that, never again: 16 ran out in the weapon run's first pass with every gun's RX01, #96, 2026-12-20).
+// A held sight's lens refused on a gun (SightRefused) is said once a launch for each sight and gun: whether this is the first time (512 of them at most,
+// every sight on every gun; past that, never again: 16 ran out in the weapon run's first pass with every gun's RX01, then 64 in its third optic, #96, 2026-12-20).
 bool SayRefusedOnce(size_t row, unsigned gunBody, bool lens = false) {
     // (lens: its own set, for "its lens drawn": the weapon run's sight column, #96)
-    static std::atomic<uint32_t> s_said[2][64] = {};
+    static std::atomic<uint32_t> s_said[2][512] = {};
     const uint32_t key = static_cast<uint32_t>(row + 1) << 24 | (gunBody & 0xFFFFFFu);
     for (std::atomic<uint32_t>& slot : s_said[lens ? 1 : 0]) {
         uint32_t was = slot.load(std::memory_order_relaxed);
