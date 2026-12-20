@@ -487,10 +487,11 @@ void TestAgainstTable(const Gun& g) {
         if (nLearned && nTable)
             points = std::max(nearestFrom(g.saved.hull, nLearned, k.hull, nTable), nearestFrom(k.hull, nTable, g.saved.hull, nLearned));
         const float off = std::max({box, hullBox, points});
-        const bool samePoints = nLearned == nTable;
-        const bool same = samePoints && off <= kBodyTest;
-        std::snprintf(body, sizeof(body), "body within %.1f mm of %s (box %.1f, hull's box %.1f, hull points %.1f; %d and %d points) %s%s", off * 1000.0f,
-                      k.name, box * 1000.0f, hullBox * 1000.0f, points * 1000.0f, nLearned, nTable, same ? "PASS" : "FAIL",
+        const float merge = bodyfit::Options{}.merge;
+        const bool same = SameBody(box, hullBox, points, nLearned, nTable, kBodyTest, merge);
+        std::snprintf(body, sizeof(body), "body within %.1f mm of %s (box %.1f, hull's box %.1f, both within %.0f mm; hull points %.1f, within the fit's merge "
+                      "%.0f mm; %d and %d points) %s%s", off * 1000.0f, k.name, box * 1000.0f, hullBox * 1000.0f, kBodyTest * 1000.0f, points * 1000.0f,
+                      merge * 1000.0f, nLearned, nTable, same ? "PASS" : "FAIL",
                       same ? "" : " (unless gunbodyfit added its parts drawn apart, which the learner doesn't see)");
     }
     Log("Held gun: learned the test gun %u: frame bone %d (the table's %d) %s; depth %u from %u bone %d (the table's %u from %u bone %d) %s; palms %.0f "

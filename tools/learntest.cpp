@@ -1179,6 +1179,17 @@ void M240Checks(const Dump& m240, const gunlearn::Fitted& m240Fit) {
            m240Fit.keptMax[2] - m240Fit.keptMin[2], m240Fit.hullPoints);
 }
 
+// The test gun's body verdict (#51): box and hull's box within 1 mm, the hull points within the fit's merge (15 mm).
+void SameBodyChecks() {
+    std::printf("the test gun's body against its table's\n");
+    Check(gunlearn::SameBody(0.0002f, 0.0f, 0.0117f, 22, 22, 0.001f, 0.015f), "the bench's learned M16A4 (box 0.2, hull's box 0.0, points 11.7 mm): the same");
+    Check(!gunlearn::SameBody(0.0002f, 0.0f, 0.020f, 22, 22, 0.001f, 0.015f), "hull points 20 mm apart, past the merge: not the same");
+    Check(!gunlearn::SameBody(0.004f, 0.0f, 0.001f, 22, 22, 0.001f, 0.015f), "a box 4 mm off: not the same");
+    Check(!gunlearn::SameBody(0.0f, 0.002f, 0.001f, 22, 22, 0.001f, 0.015f), "a hull's box 2 mm off: not the same");
+    Check(!gunlearn::SameBody(0.0f, 0.0f, 0.0f, 21, 22, 0.001f, 0.015f) && !gunlearn::SameBody(0.0f, 0.0f, 0.0f, 0, 0, 0.001f, 0.015f),
+          "a point more or less, or none: not the same");
+}
+
 void ShortGunChecks() {
     for (const float length : {0.32f, 0.29f}) {
         const Synthetic gun = MakeBox(0.04f, 0.10f, length, 700);
@@ -1808,6 +1819,7 @@ int main(int argc, char** argv) {
     ThreadChecks(fits[1]);
     M240Checks(dumps[8], fits[8]);
     ShortGunChecks();
+    SameBodyChecks();
     UprightChecks();
     CardChecks(dumps[1], fits[1]);
     FeedChecks();

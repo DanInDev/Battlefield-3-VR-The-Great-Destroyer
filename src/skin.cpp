@@ -10812,12 +10812,14 @@ void NoteHeldPalms(const float* right, const float* left) {
     g_heldMoving.store(g_heldPalms.moving);
     g_heldPalmsKnown.store(g_heldPalms.known);
     g_rigPalmsHome = g_heldPalms.home;
-    if (taken) {
+    if (taken)
         Log("Held gun: the game's palms rest on it at right (%.3f %.3f %.3f), left (%.3f %.3f %.3f)", right[0], right[1], right[2], left[0], left[1], left[2]);
-        // A learned gun's (#36): kept in its row, so the next launch holds it right from the first frame.
+    // A learned gun's (#36): kept in its row, so the next launch holds it right from the first frame. Handed over while the rest is known and the
+    // palms are at it, not only as it's taken: a gun learned after its rest was taken (held for a while first, as the bench's test gun of 2026-12-20, #51)
+    // got none till the hands next left it and came back. (NotePalms keeps the first and returns at once after.)
+    if (g_heldPalms.known && g_heldPalms.home)
         if (const UINT kind = g_heldKind.load(std::memory_order_relaxed); kind && gunlearn::ByBody(kind))
-            gunlearn::NotePalms(kind, right, left);
-    }
+            gunlearn::NotePalms(kind, g_heldPalms.palm[0], g_heldPalms.palm[1]);
 }
 
 void LearnRig(const ArmDraw& draw, const float* bones, const float* frameInverse) {
