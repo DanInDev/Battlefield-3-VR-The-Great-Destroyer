@@ -103,10 +103,10 @@ inline bool On(Feature f) { return Allowed(f, Current()); }
 // The campaign's opt-in gun rows (skin.cpp's kOptIn numbers) tried on our server (the bench, 2026-12-18: tools\weaponrun.ps1 with each held by
 // its own row, its body, weight and mechanics row named): the mod's in together mode by default (weapon.txt "serverguns 0": back to the learner).
 // The 870 (1), the SCAR-H (2), the M98B (5), the AS Val (6), the F2000, G36C, SG 553, MP7 and P90 (7-11); not the Javelin (3) or the lone M320
-// (4), which the learner holds (their campaign draws aren't multiplayer's to host): those only with "campaignguns 1". And the M9, MP-443 and Glock 18
-// (12-14), measured on our server (m9rows.h, mp443rows.h, glock18rows.h), never the campaign's.
+// (4), which the learner holds (their campaign draws aren't multiplayer's to host): those only with "campaignguns 1". And the M9, MP-443, Glock 18 and
+// .44 Magnum (12-15), measured on our server (m9rows.h, mp443rows.h, glock18rows.h, taurus44rows.h), never the campaign's.
 constexpr bool ServerTriedRow(int optIn) {
-    return optIn == 1 || optIn == 2 || (optIn >= 5 && optIn <= 14);
+    return optIn == 1 || optIn == 2 || (optIn >= 5 && optIn <= 15);
 }
 inline const char* ModeWords(Mode m) { return m == Mode::kTogether ? "together (a VU client on our own server)" : "the campaign"; }
 
