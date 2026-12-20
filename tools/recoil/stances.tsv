@@ -299,3 +299,15 @@ weapons/usas-12/usas-12	Crouch	NoZoom	10	1.5	-0.4	0.4	10	6	1	7	0.6	15	1.5	7	0.6	
 weapons/usas-12/usas-12	Crouch	Zoom	10	1.5	-0.4	0.4	10	6	0.6	2	0.6	15	1.2	7	0.6	15
 weapons/usas-12/usas-12	Prone	NoZoom	10	1.5	-0.4	0.4	10	6	1	7	0.6	15	1.5	7	0.6	15
 weapons/usas-12/usas-12	Prone	Zoom	10	1.5	-0.4	0.4	10	6	0.6	2	0.6	15	1.2	7	0.6	15
+weapons/xp1_l85a2/l85a2	Stand	NoZoom	10	0.2	-0.28	0.28	10	18	2	7	0.1	15	2.5	7	0.1	15
+weapons/xp1_l85a2/l85a2	Stand	Zoom	10	0.2	-0.28	0.28	10	18	0.2	3	0.1	15	0.7	3	0.1	15
+weapons/xp1_l85a2/l85a2	Crouch	NoZoom	10	0.2	-0.28	0.28	10	18	1.5	7	0.1	15	2	7	0.1	15
+weapons/xp1_l85a2/l85a2	Crouch	Zoom	10	0.2	-0.28	0.28	10	18	0.2	3	0.1	15	0.7	3	0.1	15
+weapons/xp1_l85a2/l85a2	Prone	NoZoom	10	0.2	-0.28	0.28	10	18	1	7	0.1	15	1.5	7	0.1	15
+weapons/xp1_l85a2/l85a2	Prone	Zoom	10	0.2	-0.28	0.28	10	18	0.2	3	0.1	15	0.7	3	0.1	15
+weapons/xp2_acr/acr	Stand	NoZoom	10	0.2	-0.3	0.1	10	18	2.25	7	0.1	15	2.75	7	0.1	15
+weapons/xp2_acr/acr	Stand	Zoom	10	0.2	-0.3	0.1	10	18	0.3	3	0.1	15	0.9	3	0.1	15
+weapons/xp2_acr/acr	Crouch	NoZoom	10	0.2	-0.3	0.1	10	18	2	7	0.1	15	2.5	7	0.1	15
+weapons/xp2_acr/acr	Crouch	Zoom	10	0.2	-0.3	0.1	10	18	0.3	3	0.1	15	0.9	3	0.1	15
+weapons/xp2_acr/acr	Prone	NoZoom	10	0.2	-0.3	0.1	10	18	1.5	7	0.1	15	1.75	7	0.1	15
+weapons/xp2_acr/acr	Prone	Zoom	10	0.2	-0.3	0.1	10	18	0.3	3	0.1	15	1	3	0.1	15

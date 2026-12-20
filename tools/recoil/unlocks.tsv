@@ -784,3 +784,5 @@ weapons/usas-12/usas-12	usas-12/u_usas-12_extendedmag	Magazine,AnimType
 weapons/usas-12/usas-12	usas-12/u_usas-12_flashsuppressor	FiringEffects					
 weapons/usas-12/usas-12	common/ai_unlock	FiringData				#61	
 weapons/usas-12/usas-12	usas-12/u_usas-12_silencer	FiringEffects,Misc,Sound,Shot					EnableBreathControl=false,CanBeInSupportedShooting=false,IsSilenced=true,UnZoomOnBoltAction=false,HoldBoltActionUntilZoomRelease=false
+weapons/xp1_l85a2/l85a2	xp1_l85a2/u_l85a2_acog	-	0.75	-	-		
+weapons/xp2_acr/acr	xp2_acr/u_acr_acog	-	0.75	-	-		

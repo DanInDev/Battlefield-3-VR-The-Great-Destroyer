@@ -1042,6 +1042,61 @@ RCON:RegisterCommand('bfvr.sync', RemoteCommandFlag.RequiresLogin, function(comm
 		local humans, bots = headcount()
 		return { 'OK', string.format('humans=%d bots=%d vr=%d version=%s directory=%s recoil=%s', humans, bots, vrCount(), MOD_VERSION,
 			directory.url ~= nil and 'on' or 'off', recoilText()) }
+	elseif what == 'gundata' then
+		-- (research, tools/recoil: bfvr.sync gundata <player>: the gun in that player's hands, its firing and sway data as the game has it loaded, in
+		-- guns.tsv's and stances.tsv's words, '?' for a field not read. For the guns the census of the install's files missed: the expansions' ACW-R and
+		-- L85A2, 2026-12-20)
+		local player = args[2] and PlayerManager:GetPlayerByName(args[2]) or nil
+		local weapon = player and gunOf(player) or nil
+		if weapon == nil then
+			return { 'InvalidArguments', 'bfvr.sync gundata <living player with a gun in hand>' }
+		end
+		local function at(object, path)
+			local ok, value = pcall(function()
+				local v = object
+				for part in string.gmatch(path, '[^%.]+') do
+					v = v[part]
+				end
+				return v
+			end)
+			if not ok or value == nil then
+				return '?'
+			end
+			if type(value) == 'number' then
+				return string.format('%.6g', value)
+			end
+			return tostring(value)
+		end
+		local okFiring, firing = pcall(function() return WeaponFiringData(weapon.weaponFiring.data) end)
+		if not okFiring or firing == nil then
+			return { 'OK', weapon.name .. ': no firing data' }
+		end
+		local pf = firing.primaryFire
+		local okSway, sway = pcall(function() return GunSwayData(firing.weaponSway) end)
+		local out = { 'OK', string.format('%s rof=%s rof_burst=%s fire_logic=%s bullets_per_shell=%s speed=%s mag=%s', weapon.name,
+			at(pf, 'fireLogic.rateOfFire'), at(pf, 'fireLogic.rateOfFireForBurst'), at(pf, 'fireLogic.fireLogicType'),
+			at(pf, 'shot.numberOfBulletsPerShell'), at(pf, 'shot.initialSpeed.z'), at(pf, 'ammo.magazineCapacity')) }
+		if okSway and sway ~= nil then
+			table.insert(out, string.format('first_shot_mult=%s shooting_dec_scale=%s cam_spring=%s cam_damping=%s cam_minthr=%s dev_zoom=%s gdev_zoom=%s dev_nozoom=%s gdev_nozoom=%s',
+				at(sway, 'firstShotRecoilMultiplier'), at(sway, 'shootingRecoilDecreaseScale'), at(sway, 'cameraRecoil.springConstant'),
+				at(sway, 'cameraRecoil.springDamping'), at(sway, 'cameraRecoil.springMinThresholdAngle'), at(sway, 'deviationScaleFactorZoom'),
+				at(sway, 'gameplayDeviationScaleFactorZoom'), at(sway, 'deviationScaleFactorNoZoom'), at(sway, 'gameplayDeviationScaleFactorNoZoom')))
+			for _, stance in ipairs({ 'stand', 'crouch', 'prone' }) do
+				for _, zoom in ipairs({ 'noZoom', 'zoom' }) do
+					local base = stance .. '.' .. zoom
+					table.insert(out, string.format('%s %s rec_max=%s rec_inc=%s horiz_min=%s horiz_max=%s horiz_max_amp=%s rec_dec=%s base=%s/%s/%s/%s move=%s/%s/%s/%s',
+						stance, zoom, at(sway, base .. '.recoil.recoilAmplitudeMax'), at(sway, base .. '.recoil.recoilAmplitudeIncPerShot'),
+						at(sway, base .. '.recoil.horizontalRecoilAmplitudeIncPerShotMin'), at(sway, base .. '.recoil.horizontalRecoilAmplitudeIncPerShotMax'),
+						at(sway, base .. '.recoil.horizontalRecoilAmplitudeMax'), at(sway, base .. '.recoil.recoilAmplitudeDecreaseFactor'),
+						at(sway, base .. '.baseValue.minAngle'), at(sway, base .. '.baseValue.maxAngle'), at(sway, base .. '.baseValue.increasePerShot'),
+						at(sway, base .. '.baseValue.decreasePerSecond'), at(sway, base .. '.moving.minAngle'), at(sway, base .. '.moving.maxAngle'),
+						at(sway, base .. '.moving.increasePerShot'), at(sway, base .. '.moving.decreasePerSecond')))
+				end
+			end
+		else
+			table.insert(out, 'no sway data')
+		end
+		return out
 	elseif what == 'recoil' then
 		-- (the launcher's Host page sets it from [host] recoil; no number: what it is)
 		if args[2] ~= nil then
