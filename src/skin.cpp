@@ -14128,12 +14128,13 @@ int SightOwnRow(const DrawKey& key, uint32_t frameNow, unsigned gunBody) {
     }
     return sightpick::Latest(std::size(kHeldSights), theirs, g_heldSightFrame, frameNow, 2);
 }
-// A held sight's lens refused on a gun (SightRefused) is said once a launch for each sight and gun: whether this is the first time (16 of them at most;
-// past that, never again).
-bool SayRefusedOnce(size_t row, unsigned gunBody) {
-    static std::atomic<uint32_t> s_said[16] = {};
+// A held sight's lens refused on a gun (SightRefused) is said once a launch for each sight and gun: whether this is the first time (64 of them at most;
+// past that, never again: 16 ran out in the weapon run's first pass with every gun's RX01, #96, 2026-12-20).
+bool SayRefusedOnce(size_t row, unsigned gunBody, bool lens = false) {
+    // (lens: its own set, for "its lens drawn": the weapon run's sight column, #96)
+    static std::atomic<uint32_t> s_said[2][64] = {};
     const uint32_t key = static_cast<uint32_t>(row + 1) << 24 | (gunBody & 0xFFFFFFu);
-    for (std::atomic<uint32_t>& slot : s_said) {
+    for (std::atomic<uint32_t>& slot : s_said[lens ? 1 : 0]) {
         uint32_t was = slot.load(std::memory_order_relaxed);
         if (was == 0 && slot.compare_exchange_strong(was, key))
             return true;
@@ -15562,8 +15563,11 @@ bool DrawHeldPart(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, I
                         Log("Scope: the %s on the %s has no lens yet: %s", kHeldSightNames[n], gunprofile::NameOf(kind.shape), why);
                     continue;
                 }
-                if (glass)
+                if (glass) {
                     lensSight = static_cast<int>(n);
+                    if (SayRefusedOnce(n, kind.bodyIndices, true))  // (once a launch for each gun: tools\weaponrun.ps1 reads it, #96)
+                        Log("Scope: the %s on the %s: its lens drawn (its row's)", kHeldSightNames[n], gunprofile::NameOf(kind.shape));
+                }
                 float at[3], vp[16], lensAt[3];
                 int eye = -1;
                 const float* lensOff = g_sightLensOff[n];

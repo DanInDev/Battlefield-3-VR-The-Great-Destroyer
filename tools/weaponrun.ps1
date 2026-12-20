@@ -3,14 +3,17 @@
 # Markdown table for the class issues. Needs the bench started (tools\together-bench.ps1 start), the soldier alive, and weapon.txt's
 # 'standin 1' and 'benchhands 1' (the hands' step, which logs the body and rows, runs only with them on the bench).
 #
-#   tools\weaponrun.ps1 [-Player Morsien] [-Only M16A4,M9] [-Wait 7] [-Out file.md]
+#   tools\weaponrun.ps1 [-Player Morsien] [-Only M16A4,M9] [-Wait 7] [-Out file.md] [-Fit <unlock>] [-FitSuffix _RX01]
 #
-# Attachments: -Fit '<unlock>' adds one unlock to every gun (e.g. a sight's); the attachment run per gun is #96's next step.
+# Attachments: -Fit '<unlock>' adds one unlock to every gun; -FitSuffix '_RX01' each gun's own (its unlock and the suffix: Weapons/M16A4/U_M16A4_RX01,
+# the names 'bfvr.sync unlocks' finds: RX01, M145, IRNV, PKA, Rifle_Scope, Acog, EOTech, Kobra, PSO-1, PKS-07, Ballistic_Scope, Foregrip ...). A gun
+# without it says so in its give. The Sight column: the mod's "Scope:" line for a held sight (its lens drawn, or why not), once a launch for each gun.
 param(
     [string]$Player = 'Morsien',
     [string[]]$Only = @(),
     [int]$Wait = 7,
     [string]$Fit = '',
+    [string]$FitSuffix = '',
     [string]$Out = ''
 )
 $ErrorActionPreference = 'Stop'
@@ -40,6 +43,7 @@ $guns = @(
     @('Mk11 Mod 0', 'Weapons/MK11/U_MK11', 0), @('M39 EMR', 'Weapons/M39EBR/U_M39EBR', 0), @('SVD', 'Weapons/SVD/U_SVD', 0),
     @('M40A5', 'Weapons/M40A5/U_M40A5', 0), @('M98B', 'Weapons/Model98B/U_M98B', 0), @('SV-98', 'Weapons/SV98/U_SV98', 0)
 )
+$Only = @($Only | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })  # (powershell -File hands an array over as one string)
 if ($Only.Count) { $guns = $guns | Where-Object { $Only -contains $_[0] } }
 
 function Invoke-Rcon([string[]]$words) {
@@ -54,7 +58,14 @@ foreach ($g in $guns) {
     $mark = (Get-Item $log).Length
     $words = @('bfvr.sync', 'give', $Player, $unlock, "$slot")
     if ($Fit) { $words += $Fit }
+    if ($FitSuffix) { $words += "$unlock$FitSuffix" }
     $given = Invoke-Rcon $words
+    $noUnlock = ''
+    if ($FitSuffix -and $given -match 'not loaded: ') {
+        # (No such unlock for this gun: the give fails whole and the soldier keeps the last gun, so the bare gun is given instead and checked.)
+        $noUnlock = "no $unlock$FitSuffix"
+        $given = Invoke-Rcon @('bfvr.sync', 'give', $Player, $unlock, "$slot")
+    }
     Start-Sleep -Seconds $Wait
     $ammo = Invoke-Rcon @('bfvr.sync', 'ammo', $Player)
     # The log written since the give (read from its byte mark; the log is ASCII).
@@ -72,22 +83,25 @@ foreach ($g in $guns) {
     $handsName = if ($hands) { $hands.Matches[0].Groups[1].Value } else { '' }
     $mech = ($lines | Select-String -Pattern 'Gunmech: the (.+?) in hand \(slot \d+; the class issues' | Select-Object -First 1)
     $mechName = if ($mech) { $mech.Matches[0].Groups[1].Value } else { '' }
-    $unknown = ($lines | Select-String -Pattern "isn't known|not known to the mod|unknown gun|no row" | Select-Object -First 1)
+    $unknown = ($lines | Where-Object { $_ -notmatch 'Scope: ' } | Select-String -Pattern "isn't known|not known to the mod|unknown gun|no row" | Select-Object -First 1)
+    $scope = ($lines | Select-String -Pattern 'Scope: the (.+?) on the .+?(: its lens drawn| has no lens yet: .*)' | Select-Object -First 1)
+    $sight = if ($scope) { Get-Cut ($scope.Matches[0].Groups[1].Value + ($scope.Matches[0].Groups[2].Value -replace '^: its lens drawn.*', ': lens' -replace '^ has no lens yet: ', ': no lens, ')) 90 } else { '' }
     $held = if ($ammo -match ': (\S+) (\d+)/(-?\d+) holds (\S+)') { "$($Matches[1]) $($Matches[2])/$($Matches[3]) holds $($Matches[4])" } else { Get-Cut $ammo 80 }
     $ok = $handsName -and $mechName  # (the body line is said once a gun a session: not needed) -and -not $unknown -and $held -match [regex]::Escape(($unlock -split '/')[1])
     $row = [pscustomobject]@{
         Gun = $name; Ok = $(if ($ok) { 'yes' } else { 'NO' }); Body = $bodyN; Recoil = $recoilName; Hands = $handsName; Mech = $mechName
-        Server = $held; Unknown = $(if ($unknown) { Get-Cut $unknown.Line.Trim() 120 } else { '' }); Given = Get-Cut $given 90
+        Server = $held; Unknown = $(if ($unknown) { Get-Cut $unknown.Line.Trim() 120 } else { '' }); Given = Get-Cut $given 90; Sight = $(if ($noUnlock) { $noUnlock } else { $sight })
     }
     $rows += $row
-    Write-Output ("{0,-11} {1,-3} body {2,-6} recoil '{3}' hands '{4}' mech '{7}' server: {5}{6}" -f $name, $row.Ok, $bodyN, $recoilName, $handsName, $held,
-        $(if ($row.Unknown) { "; $($row.Unknown)" } else { '' }), $mechName)
+    Write-Output (("{0,-11} {1,-3} body {2,-6} recoil '{3}' hands '{4}' mech '{7}' server: {5}{6}" -f $name, $row.Ok, $bodyN, $recoilName, $handsName, $held,
+        $(if ($row.Unknown) { "; $($row.Unknown)" } else { '' }), $mechName) + $(if ($Fit -or $FitSuffix) { " sight: '$sight'" } else { '' }))
     if ($given -notmatch 'now holds') { Write-Output "    give: $given" }
 }
 
-$md = @('| Gun | Drawn and known | Body (indices) | Recoil row | Hands row | Mechanics row | Server: gun rounds/spare, holds |', '|---|---|---|---|---|---|---|')
+$md = @('| Gun | Drawn and known | Body (indices) | Recoil row | Hands row | Mechanics row | Server: gun rounds/spare, holds | Sight |', '|---|---|---|---|---|---|---|---|')
 foreach ($r in $rows) {
-    $md += "| $($r.Gun) | $(if ($r.Ok -eq 'yes') { 'yes' } else { 'no ' + $r.Unknown }) | $($r.Body) | $($r.Recoil) | $($r.Hands) | $($r.Mech) | $($r.Server) |"
+    $sightCell = if ($r.Given -notmatch 'now holds') { 'not fitted: ' + $r.Given } else { $r.Sight }
+    $md += "| $($r.Gun) | $(if ($r.Ok -eq 'yes') { 'yes' } else { 'no ' + $r.Unknown }) | $($r.Body) | $($r.Recoil) | $($r.Hands) | $($r.Mech) | $($r.Server) | $sightCell |"
 }
 if ($Out) { $md | Set-Content -Path $Out -Encoding utf8 }
 Write-Output ("{0} of {1} guns drawn and known" -f @($rows | Where-Object { $_.Ok -eq 'yes' }).Count, $rows.Count)
