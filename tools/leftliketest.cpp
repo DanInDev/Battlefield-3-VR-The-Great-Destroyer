@@ -1310,7 +1310,7 @@ int main(int argc, char** argv) {
                                  CountOf(hands, "handpose::LeftToRight(leftlike::Skinned(skinRight, work.shell->fingers, skinTable), flipped);") == 1 &&
                                  CountOf(hands, "const bool skinM320 = m320Side == 0 ? g_leftLike : leftlike::WholeRight(g_leftLike, rightWidth, rightSlim);") == 1 &&
                                  CountOf(hands, "leftlike::Skinned(skinM320, m320Out.fingers, ") == 1 && CountOf(hands, "leftlike::Skinned(skinM320, m320Out.fingersAlt, ") == 1 &&
-                                 CountOf(hands, "const leftlike::Table pinch = leftlike::Skinned(g_leftLike, shellOut.fingers, skinPinch);") == 1 &&
+                                 CountOf(hands, "const leftlike::Table pinch = leftlike::Skinned(g_leftLike, pinchTable, skinPinch);") == 1 &&  // (the shotgun shell's or the .44 speedloader's)
                                  CountOf(hands, "leftlike::Skinned(") == 6 && CountOf(hands, "const bool bareSkin = skin::BareHold() && skin::BareArmsLately();") == 0;
             const bool skinOk = CountOf(skin, "WordAt(line, \"leftlikeright\")") == 1 && CountOf(skin, "SetLeftLikeRight(leftLikeRight != 0);") == 1 &&
                                 CountOf(skin, "SetLeftLikeRight(leftlike::kDefault);") == 1 && CountOf(skin, "bool LeftLikeRight() {") == 1 &&

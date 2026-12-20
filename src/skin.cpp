@@ -1627,6 +1627,8 @@ std::atomic<int> g_m320TestMode{0};   // weapon.txt "m320test N" (m320.h Frame::
 std::atomic<bool> g_benchHands{false};  // weapon.txt "benchhands 1": the hands' frame step from the Present hook with no headset session (BenchHands)
 std::atomic<float> g_benchLook{0.0f};    // weapon.txt "benchlook 60": that made-up head looking this many degrees down (BenchLook)
 std::atomic<bool> g_m320Log{false};   // weapon.txt "m320log 1": the reload by hand's state each frame
+std::atomic<bool> g_cylinderByHand{true};  // weapon.txt "cylinderbyhand 0": the .44's cylinder the game's own again (skin_cylinder.inl)
+std::atomic<int> g_cylinderTest{0};        // ... "cylindertest N": a scripted hand (hands_cylinder.inl)
 std::atomic<bool> g_tubeByHand{true};  // weapon.txt "tubebyhand 0": a tube shotgun's shells the game's own again (skin::TubeByHand)
 // weapon.txt "pumpbyhand": the 870 MCS held and worked by the mod (its hold, its pump and its shells by hand: r870rows.h). ON without the line since the
 // owner tried it in the headset and wanted it (Operation Guillotine, 2026-12-03: "the pump feels good"; docs/research/r870.md, section 9.4); "pumpbyhand 0"
@@ -3472,6 +3474,24 @@ void ReadWeaponSelection() {
             int on = 1;
             sscanf_s(ml + 7, "%d", &on);
             g_m320Log = on != 0;
+            line = next;
+            continue;
+        }
+        // The .44's cylinder by hand (cylinder.h): "cylinderbyhand 0" the game's own again; "cylindertest N" a scripted hand with nobody in the headset
+        // (hands_cylinder.inl: 1 the whole reload, 0 off).
+        if (const char* cb = weaponwords::WordAt(line, "cylinderbyhand")) {
+            int on = 1;
+            sscanf_s(cb + 14, "%d", &on);
+            if (g_cylinderByHand.exchange(on != 0) != (on != 0))
+                Log(".44: its cylinder by hand %s (weapon.txt cylinderbyhand)", on ? "on" : "off: the game's own reload");
+            line = next;
+            continue;
+        }
+        if (const char* ct = weaponwords::WordAt(line, "cylindertest")) {
+            int n = 0;
+            sscanf_s(ct + 12, "%d", &n);
+            if (g_cylinderTest.exchange(n) != n)
+                Log(".44: cylindertest %d", n);
             line = next;
             continue;
         }
@@ -13540,6 +13560,8 @@ const HeldTube* TubeOf(const HeldKind& kind) {
             return &tube;
     return nullptr;
 }
+
+#include "skin_cylinder.inl"  // the .44's cylinder by hand drawn: its crane, rod, cylinder and speedloader (cylinder.h)
 // Only those measured. Anything else with the first-person pass's stencil, a knife, a grenade, a Stinger, a gun from another level, stays as the game draws it until it's been measured in its turn: its frame bone isn't
 // known (the RPK's bone 0 is its lever).
 constexpr HeldKind kHeldUnknown{0, 0, 0.0f, {0.0f, 0.09f, 0.75f}, {0.0f, 0.07f, 0.75f}, {-0.017f, 0.05f, 0.25f}, {-0.023f, -0.059f, 0.192f}, {0.002f, -0.018f, 0.561f}, nullptr, 0, 0, nullptr};
@@ -15451,6 +15473,9 @@ bool DrawHeldPart(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, I
             if (depth && !shellOwn)
                 std::memset(bones + tube->shellDepth * 12, 0, 48);  // all on one point
         }
+        // The .44's cylinder by hand (cylinder.h, hands_cylinder.inl): its crane, rod and cylinder where the hands have them, its speedloader too.
+        if ((colour || depth) && t.heldCylinder && t.gun && kind.optIn == kOptInTaurus44)
+            PoseCylinder(t, bones);
         // The port's cover, turned up from where the mesh has it hanging by as much as it's shut. (Under the game's own reload too, which knows nothing of it.)
         if (mag && (colour || depth) && (mag->cover >= 0 || mag->coverCount) && t.heldCover < 1.0f) {
             const float angle = (t.heldCover - 1.0f) * kPortCoverShut, c = std::cos(angle), s = std::sin(angle), hx = mag->coverHinge[0], hy = mag->coverHinge[1];
@@ -18514,6 +18539,20 @@ bool TubeShellsRefused() {
 
 bool TubeByHand() {
     return g_tubeByHand.load(std::memory_order_relaxed);
+}
+
+const cylinder::Gun* HeldCylinderGun() {
+    if (!HeldDrawnLast() || !g_launcherHands.load(std::memory_order_relaxed))
+        return nullptr;
+    return HeldKindNow().optIn == kOptInTaurus44 ? &cylinder::kTaurus44 : nullptr;
+}
+
+bool CylinderByHand() {
+    return g_cylinderByHand.load(std::memory_order_relaxed);
+}
+
+int CylinderTest() {
+    return g_cylinderTest.load(std::memory_order_relaxed);
 }
 
 int ShellTest() {

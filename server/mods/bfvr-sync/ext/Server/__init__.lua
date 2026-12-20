@@ -335,6 +335,23 @@ local function openBolt(weapon)
 	return false
 end
 
+-- The revolvers (the .44 Magnum, src/cylinder.h, 2026-12-20): no chamber apart from the cylinder's six, so as an open bolt's gun: the ejector
+-- throws every round out (none kept), a speedloader fills all six. By blueprint name, lower case, a part of it (recoilguns.h's).
+local revolvers = { 'taurus44' }
+
+local function noChamber(weapon)
+	if openBolt(weapon) then
+		return true
+	end
+	local name = string.lower(weapon.name or '')
+	for _, part in ipairs(revolvers) do
+		if string.find(name, part, 1, true) ~= nil then
+			return true
+		end
+	end
+	return false
+end
+
 -- The most rounds seen in each of a living player's two guns (by player, then the gun's instance; stepPouches, 4 times a second, rebuilt
 -- each step as the pouches are, so a gun no longer carried, a dead soldier or a player gone leaves nothing behind): a gun comes full, so this
 -- is its box even when an attachment makes it bigger than its data says (the Extended Mag: 200 in the M249 where the data says 100, the
@@ -477,7 +494,7 @@ local function magazine(player, kind)
 		return tap(player, weapon.name .. ': ' .. why)
 	end
 	local loaded, spare = weapon.primaryAmmo, spareOf(player, weapon)
-	local open = openBolt(weapon)
+	local open = noChamber(weapon)
 	if kind == 'out' then
 		local kept = (loaded > 0 and not open and capacity > 1) and 1 or 0 -- (a launcher's one round comes out with its 'out', #39)
 		weapon.primaryAmmo = kept
