@@ -23,12 +23,12 @@ tried on a server yet"): tried on the bench the same day, each held by its own r
 | Class | Hand-made row | Learned row | Stage 3 gaps |
 | --- | --- | --- | --- |
 | Sidearms (#79) | M1911, M9, MP-443, Glock 18 (their own rows on the M1911's rig: `m9rows.h`, `mp443rows.h`, `glock18rows.h`) | .44 Magnum (a revolver: its cylinder swings out, no magazine; dumped, `build\taurus44live`) | learned: placeholder weight and magazine |
-| PDWs (#73) | UMP-45, MP7, P90, AS Val | PP-2000, PDW-R | the same |
+| PDWs (#77) | UMP-45, MP7, P90, AS Val | PP-2000, PDW-R | the same |
 | Carbines (#74) | AKS-74u, M4A1, SCAR-H, G36C, SG 553 | ACR | ACR: placeholder recoil and speed (its files unread) |
-| Assault rifles (#74) | AK-74M, AN-94, AEK-971, KH2002, G3A3, M16A4, F2000 | A-91, L85A2; M416 as the generic rifle | L85A2 the same as the ACR |
+| Assault rifles (#73) | AK-74M, AN-94, AEK-971, KH2002, G3A3, M16A4, F2000 | A-91, L85A2; M416 as the generic rifle | L85A2 the same as the ACR |
 | LMGs (#75) | RPK-74M, M240B, M249, PKP | Type 88, M60E4, M27 IAR | learned: placeholder weight |
-| Shotguns (#76) | M1014, Saiga 12K, 870 MCS | USAS-12, DAO-12 | the same |
-| Sniper rifles (#77) | Mk11, M98B | M39 EMR, SVD, M40A5, SV-98 | the same |
+| Shotguns (#77) | M1014, Saiga 12K, 870 MCS | USAS-12, DAO-12 | the same |
+| Sniper rifles (#76) | Mk11, M98B | M39 EMR, SVD, M40A5, SV-98 | the same |
 
 Stage 4: the hand-made rows carry their campaign mechanics (magazines, handles, bolts, the 870's shells) where those were fitted; in
 together mode the M1911 slice was the only one tried, the others' by hand wait for the headset (row 96). Every gun's mechanics row exists (`gunfacts.h`,
@@ -112,6 +112,13 @@ own body (the .44's 7032, the PP-2000's 12819, the M60E4's 25248, the USAS-12's 
    every frame of the empty reload) and the game sends it home by drawing the handle 2.2 cm further and letting go: no release. In handmag that's
    `boltCatch` with no `release` place (`handmag::HasRelease` false: neither slap nor the slide stop sends it home) and `leverLock` the held-open
    distance, as a pistol's slide. Its 530 m/s is no other gun's: `IsBulletSpeed` has it by `svdrows::kSpeed`.
+   The M39 EMR next (`m39rows.h`, `tools/m39test.cpp`; row 106; `build\m39live`): its magazine sits turned 5 degrees in its well, so it's the first
+   rifle on a raked well (`handmag::Gun::wellTurn`, the M1911's): every place measured on the well's frame (scratchpad `wellmeasure.py`'s way, which
+   gave the SVD's row back exactly). Its depth pass has its bones in another order (`depthFrame`, `leverDepth`). The drawn gun doesn't hold open (the
+   last shot's 14.7 cm and home), so its row has no catch though the real M14 has one; the game's hand locks the handle 7 cm back through every
+   magazine change. Its hand fitted on the game's take of a fresh one (the seated one's take fit nowhere), its grab point moved to that hand.
+   The class issues, as their titles say: #73 assault rifles, #74 carbines, #75 LMGs, #76 sniper rifles, #77 shotguns and PDWs (this table had them
+   shifted till 2026-12-20).
 4. **Gadgets' own actions**: the beacon's aerial, the C4's detonator, the claymore's and M15's placing, the bags thrown down, the repair
    tool's welding, the defibrillator's paddles; the MAV's and EOD bot's tablets found (their draws).
 5. **Attachments** (stage 5, #78): the `-Fit` run per optic and part over the guns that take it; rows for the optics without one.

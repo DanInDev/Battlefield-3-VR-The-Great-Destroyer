@@ -366,7 +366,7 @@ inline constexpr Row kRows[] = {
       .roll = 0.9f, .yaw = 0.25f, .jitter = 0.1f, .burstFirst = 1.0f, .heldShare = 0.0f},
      0.0f, {1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f}},
     // M39 EMR: physics, a placeholder: 1.5 sqrt(1.9) = 2.1 cm, 1.8 sqrt(2.8 / 1.2) = 2.7 deg
-    {"M39 EMR", "weapons/m39ebr/m39ebr", nullptr, recoil::Kind::kMarksman, 0, 300.0f, 570.0f, 11, 1,
+    {"M39 EMR", "weapons/m39ebr/m39ebr", "m39", recoil::Kind::kMarksman, 25074, 300.0f, 570.0f, 11, 1,
      {1.2f, -0.2f, 0.2f, 6.0f, 1.0f, 0.34f, 250.0f, 0.35f},
      {{1.2f, 1.2f}, {1.2f, 1.2f}, {1.2f, 1.2f}}, {{-0.2f, -0.2f}, {-0.2f, -0.2f}, {-0.2f, -0.2f}},
      {{0.2f, 0.2f}, {0.2f, 0.2f}, {0.2f, 0.2f}}, {{6.0f, 6.0f}, {6.0f, 6.0f}, {6.0f, 6.0f}},

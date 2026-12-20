@@ -206,6 +206,9 @@ const Gun kGuns[] = {
     // The SVD (dumped live 2026-12-20, build\svdlive, svdrows.h): frame bone 2, its trigger 1 moving, its handle 0 and magazine 3 kept. 4.3 kg
     // (gunweights.h's figure); a 7.62x54R round 22 g; 10 in its magazine as the game counts it (11 with the chambered one).
     {"svd", "SVD", "Svd", 17529, 0, 2, 2, 1u << 1, 4.3f, 0.022f, 10, 1.0f, kMetal, false, {}, {}, {}},
+    // The M39 EMR (dumped live 2026-12-20, build\m39live, m39rows.h): frame bone 3, its trigger 2 moving, its handle 0 and magazine 1 kept.
+    // Its weight gunweights.h's, 6.6 kg; a 7.62x51 round 25.4 g; 10 in its magazine as the game counts it (11 with the chambered one).
+    {"m39", "M39 EMR", "M39", 25074, 312, 3, 3, 1u << 2, 6.6f, 0.0254f, 10, 1.0f, kMetal, false, {}, {}, {}},
     // The 870 MCS (src/r870rows.h: from the game's own files, never dumped in play): frame bone 3; its carrier 1 and its slide 2 (the fore-end and its
     // bolt) move; its sights' dots (24/12696) lie inside its box and its shells are in its tube, so no part drawn apart is added. Its dump is the mesh
     // as gamesounds --mesh writes it, its palette the skeleton at rest (pumptest --rest). 3.4 kg (the 870 MCS's public figure with its 18-inch barrel);

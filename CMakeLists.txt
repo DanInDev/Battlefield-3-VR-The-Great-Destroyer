@@ -880,6 +880,13 @@ target_link_libraries(a91test PRIVATE OpenXR::headers)
 add_executable(svdtest tools/svdtest.cpp)
 target_compile_definitions(svdtest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 target_link_libraries(svdtest PRIVATE OpenXR::headers)
+# The M39 EMR (src/m39rows.h, 2026-12-20), as svdtest the SVD but on a raked well (the magazine's places on the well's frame): its rows (a paddle,
+# rocked in 29 degrees, its well raked 5, no hold-open: the drawn gun's), its kHeldKinds row together mode only (kOptInM39) with its depth pass's own
+# frame and its spread row the table's last at 570; against its dump and the game's own reloads (build\m39live, skipped without them) the seat's turn,
+# the magazine inside the box, its top's front, its back edge, the knob, the muzzle, the lip, the seat, the rock out, the handle's lock and charge.
+add_executable(m39test tools/m39test.cpp)
+target_compile_definitions(m39test PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+target_link_libraries(m39test PRIVATE OpenXR::headers)
 
 # The learned guns' own weights (src/gunweights.h, 2026-12-18): a line for each gun of recoilguns.h with no hand-made row and none for one with,
 # each naming a row once, the figures within a gun's; gunlearn.cpp's Weigh writes them to the learned body and gunmechrun.cpp calls it with the held
