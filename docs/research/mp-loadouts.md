@@ -251,6 +251,28 @@ With an optic fitted the gun also draws its mount: the M16A4 `m16_sight_1p_Mesh`
 the M98B's scope), each kept to the guns it was measured on; the M145 and the IRNV have none, and need their eyepiece, radius, zoomed FOV and marks
 measured (the owner, 2026-12-14: not a priority now).
 
+### Each gun with each optic (the weapon run, #96, 2026-12-20)
+
+`tools\weaponrun.ps1 -FitSuffix _<optic>` on the plain bench (`standin 1`, `benchhands 1`): every gun given with its own unlock of that optic, the Sight
+column read from the mod's `Scope:` line (said once a launch for each sight and gun). "lens": the mod draws its lens; "refused": its row is there but
+a number on that gun isn't measured (the reason in the line); "silent": no `Scope:` line; "no unlock": the gun has no such unlock (it's given bare).
+
+| Optic | lens | refused | silent | no unlock |
+| --- | --- | --- | --- | --- |
+| RX01 | 0 | 26 (every gun: its zoomed eye not measured; the G3A3's measured but not yet filmed) | 7 | 12 |
+| ACOG | 30 | 0 | 9 | 6 |
+| EoTech | 29 | 0 | 10 (the M16A4 among them, see below) | 6 |
+| Kobra | 30 | 0 | 9 | 6 |
+| PK-A | 31 (the .44 Magnum too) | 0 | 9 | 5 |
+| Rifle scope | 24 | 0 | 8 | 13 |
+| M145, IRNV | 0 | 0 | 39 (no row) | 6 |
+
+The silent guns besides the M145's and IRNV's: those the hands have no row for (PP-2000, PDW-R, Type 88, M60E4, USAS-12, DAO-12, M40A5,
+SV-98: the held-gun sight table runs only for a held row) and the M416, the campaign's own rifle, which skin.cpp draws by the original's rifle
+path with its own ACOG, never through that table. **Open: the M16A4's EoTech** has no lens (rechecked alone, the M4A1's EoTech beside it drew
+one): its three draws are there with it held (`9384/0`, `9384/9534`, `150/9384`, `fpbatchlog 30`), its ACOG, Kobra, PK-A and rifle scope draw
+their lens, and nothing in the code singles it out. Not looked into further.
+
 ## Pitfalls met on the bench
 
 - **The round ends under you.** On TDM the bots reach the kill limit in about 20 min; the level reloads (a black window for
