@@ -92,6 +92,8 @@ own body (the .44's 7032, the PP-2000's 12819, the M60E4's 25248, the USAS-12's 
    recorded on our server (`build\acrlive`: `allrec` after `bfvr.sync ammo <me> out`, the bench's `key R`; an empty one after firing the round left),
    its magazine's hand fitted by `magfit ... grip` on the game's hand bringing the fresh one (the seated one's hand is still on the handguard), its
    handle a fist (the game never moves it), its spread its own live numbers. The way for each learned rifle: dump, record, fit, a row and its test.
+   The M27 IAR the same way the same day (`m27rows.h`, `tools/m27test.cpp`; row 102; `build\m27live`): its T-handle at the receiver's back, its
+   45-round box 9 cm out of the well; in its empty reload the fresh one waits a second 9 mm short before the game's hand slaps it home.
 4. **Gadgets' own actions**: the beacon's aerial, the C4's detonator, the claymore's and M15's placing, the bags thrown down, the repair
    tool's welding, the defibrillator's paddles; the MAV's and EOD bot's tablets found (their draws).
 5. **Attachments** (stage 5, #78): the `-Fit` run per optic and part over the guns that take it; rows for the optics without one.

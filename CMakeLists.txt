@@ -855,6 +855,12 @@ target_link_libraries(m9test PRIVATE OpenXR::headers)
 add_executable(acrtest tools/acrtest.cpp)
 target_compile_definitions(acrtest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 target_link_libraries(acrtest PRIVATE OpenXR::headers)
+# The M27 IAR (src/m27rows.h, 2026-12-20), as acrtest the ACR: its rows, its kHeldKinds row together mode only (kOptInM27) and its spread row the
+# table's last; against its dump and the game's own reloads (build\m27live, skipped without them) the magazine inside the box, its top's front, the T,
+# the muzzle, the lip, the seat, the straight pull, the handle never moved.
+add_executable(m27test tools/m27test.cpp)
+target_compile_definitions(m27test PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+target_link_libraries(m27test PRIVATE OpenXR::headers)
 
 # The learned guns' own weights (src/gunweights.h, 2026-12-18): a line for each gun of recoilguns.h with no hand-made row and none for one with,
 # each naming a row once, the figures within a gun's; gunlearn.cpp's Weigh writes them to the learned body and gunmechrun.cpp calls it with the held
