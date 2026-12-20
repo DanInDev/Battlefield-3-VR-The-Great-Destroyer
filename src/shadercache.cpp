@@ -6,6 +6,7 @@
 #include <atomic>
 #include <condition_variable>
 #include <cstdio>
+#include <cstring>
 #include <deque>
 #include <map>
 #include <mutex>
@@ -182,8 +183,17 @@ ID3DBlob* Get(const Shader& shader, std::string* error) {
             *error = e->error;
         return nullptr;
     }
-    e->code->AddRef();
-    return e->code;
+    // A copy of its own for the caller, not the cache's blob with a reference more: the compiler's blobs don't count their references safely across
+    // threads, and a caller's Release on one thread with another's AddRef in Get freed the cache's blob under a third (AddressSanitizer: a
+    // heap-use-after-free in Get, firstholdtest s6's eight threads; its heap corruption 1 run in 25, #101). (Under the lock: the cache's own read only.)
+    ID3DBlob* copy = nullptr;
+    if (FAILED(D3DCreateBlob(e->code->GetBufferSize(), &copy)) || !copy) {
+        if (error)
+            *error = "no memory for a copy of its code";
+        return nullptr;
+    }
+    std::memcpy(copy->GetBufferPointer(), e->code->GetBufferPointer(), e->code->GetBufferSize());
+    return copy;
 }
 
 void Warm(const Shader* const* list, size_t count) {

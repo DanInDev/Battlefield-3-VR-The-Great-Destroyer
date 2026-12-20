@@ -32,7 +32,7 @@ struct Shader {
 };
 
 // The shader's code, compiled once for the game's life: at once when the warm-up has it ready; waited for while the warm-up is compiling it;
-// compiled here when nothing had asked for it before. The caller releases it. Null when it doesn't compile: *error (if given) has the compiler's
+// compiled here when nothing had asked for it before. A copy of its own the caller releases (never the cache's blob: #101). Null when it doesn't compile: *error (if given) has the compiler's
 // words then.
 ID3DBlob* Get(const Shader& shader, std::string* error = nullptr);
 
