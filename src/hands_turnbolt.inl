@@ -1,5 +1,5 @@
-// The M98B's turn bolt by hand in the game (turnbolt.h; included in hands.cpp's unnamed namespace after hands_cylinder.inl, whose helpers it shares).
-// Once a frame with the M98B drawn and its bolt by hand on (skin::HeldTurnBoltGun): the hand not holding the gun closes on the knob (its grip or its
+// A turn bolt by hand in the game (turnbolt.h, turnboltrows.h: the M98B, the M40A5, the SV-98; included in hands.cpp's unnamed namespace after hands_cylinder.inl, whose helpers it shares).
+// Once a frame with one drawn and its bolt by hand on (skin::HeldTurnBolt): the hand not holding the gun closes on the knob (its grip or its
 // trigger, within turnbolt's reach), turns it up, draws the bolt back, pushes it home and turns it down (TurnBoltFrame); the drawing's half
 // (TurnBoltTargets) poses the bolt and the round at its face (skin_turnbolt.inl). For input.cpp: no shot unless the bolt is home and turned down on a
 // live round, nor till the game's own cycle after the last shot is over (TurnBoltWhyNot).
@@ -23,16 +23,25 @@ int g_boltTestWas = 0;
 turnbolt::Result TurnBoltFrame(const skin::HandTargets& t, const float* tracked, bool trackedLeft, bool gunLeftHands, float dt, bool* scripted,
                                float* scriptGlove) {
     *scripted = false;
-    const turnbolt::Gun* gun = skin::HeldTurnBoltGun();
+    const turnboltrows::Row* row = skin::HeldTurnBolt();
+    const turnbolt::Gun* gun = row ? &row->gun : nullptr;
+    const char* name = row ? row->name : "";
     int loaded = 0, spare = 0;
-    // (Why it's off, said as it changes while the M98B is the mod's: the count above all, which it follows.)
+    // (Why it's off, said as it changes while the gun is the mod's: the count above all, which it follows.)
     const char* off = !g_on ? "the hands off" : !gun ? nullptr : !t.gun ? "the gun not in the hands" : gunLeftHands ? "the gun left the hands"
                     : !ammo::Get(loaded, spare) ? "its count isn't read (the server mod's)" : nullptr;
     static const char* s_offSaid = nullptr;
+    static const turnboltrows::Row* s_rowWas = nullptr;
+    if (row != s_rowWas) {
+        // (Another turn bolt gun drawn: its count read afresh, its bolt home as the game has it.)
+        s_rowWas = row;
+        g_boltLoadedWas = -1;
+        g_boltShotAt = 0;
+    }
     if (gun && off != s_offSaid) {
         s_offSaid = off;
         if (off)
-            Log("M98B: its bolt by hand waits: %s", off);
+            Log("%s: its bolt by hand waits: %s", name, off);
     }
     // (ammo::Get's count is one more than the gun has, the campaign's hidden round: 1 is empty.)
     loaded = std::max(loaded - 1, 0);
@@ -41,22 +50,21 @@ turnbolt::Result TurnBoltFrame(const skin::HandTargets& t, const float* tracked,
             turnbolt::LetGo();
         g_boltLoadedWas = -1;
         g_boltWhyNot.store(0, std::memory_order_relaxed);
-        g_boltTestClock = -1.0f;
-        g_boltTestWas = 0;
+        // (The scripted hand's word kept as it is: a frame without the gun, as when it's drawn, doesn't start it again.)
         return turnbolt::Result{};
     }
     // ---- The game's count, followed ----
     const unsigned long long now = GetTickCount64();
     if (g_boltLoadedWas < 0) {
         turnbolt::Reset(loaded > 0 ? turnbolt::Chamber::kLive : turnbolt::Chamber::kEmpty);
-        Log("M98B: its bolt by hand, home and turned down on %s (%d loaded, %d spare)", loaded > 0 ? "a live round" : "an empty chamber", loaded, spare);
+        Log("%s: its bolt by hand, home and turned down on %s (%d loaded, %d spare)", name, loaded > 0 ? "a live round" : "an empty chamber", loaded, spare);
     } else if (loaded < g_boltLoadedWas) {
         const bool fired = turnbolt::Fire();
         g_boltShotAt = now;
-        Log("M98B: a shot (%d loaded): %s", loaded, fired ? "the round a fired case in the chamber (work the bolt)" : "but the bolt wasn't locked on a round (the count's)");
+        Log("%s: a shot (%d loaded): %s", name, loaded, fired ? "the round a fired case in the chamber (work the bolt)" : "but the bolt wasn't locked on a round (the count's)");
     } else if (loaded > g_boltLoadedWas) {
         turnbolt::Reset(turnbolt::Chamber::kLive);
-        Log("M98B: the game's own reload (%d loaded): the bolt home on a round", loaded);
+        Log("%s: the game's own reload (%d loaded): the bolt home on a round", name, loaded);
     }
     g_boltLoadedWas = loaded;
     // ---- The hand at work ----
@@ -102,7 +110,7 @@ turnbolt::Result TurnBoltFrame(const skin::HandTargets& t, const float* tracked,
         g_boltTestClock = test == 1 || test == 2 ? 0.0f : -1.0f;
         g_boltTestWas = test;
         if (test == 1 || test == 2)
-            Log("M98B: bolttest %d: the scripted left hand's bolt cycle begins (%d loaded)", test, loaded);
+            Log("%s: bolttest %d: the scripted left hand's bolt cycle begins (%d loaded)", name, test, loaded);
     }
     if ((test == 1 || test == 2) && g_boltTestClock >= 0.0f) {
         const float clock = g_boltTestClock += dt;
@@ -133,7 +141,7 @@ turnbolt::Result TurnBoltFrame(const skin::HandTargets& t, const float* tracked,
         if (c >= 3.4f) {
             g_boltTestClock = -1.0f;
             const turnbolt::Result r = turnbolt::Now();
-            Log("M98B: bolttest %d: done (lift %.1f degrees, back %.1f mm, %s, %s)", test, r.lift * 57.29578f, r.back * 1000.0f, r.locked ? "locked" : "not locked",
+            Log("%s: bolttest %d: done (lift %.1f degrees, back %.1f mm, %s, %s)", name, test, r.lift * 57.29578f, r.back * 1000.0f, r.locked ? "locked" : "not locked",
                 r.canFire ? "a live round chambered" : "nothing to fire");
         }
     }
@@ -156,7 +164,7 @@ turnbolt::Result TurnBoltFrame(const skin::HandTargets& t, const float* tracked,
     if (side < 0) {
         if (was.held) {
             turnbolt::LetGo();
-            Log("M98B: the bolt let go of (the hand busy or lost) at %.1f degrees up, %.0f mm back", was.lift * 57.29578f, was.back * 1000.0f);
+            Log("%s: the bolt let go of (the hand busy or lost) at %.1f degrees up, %.0f mm back", name, was.lift * 57.29578f, was.back * 1000.0f);
         }
         r = turnbolt::Now();
     } else {
@@ -172,46 +180,46 @@ turnbolt::Result TurnBoltFrame(const skin::HandTargets& t, const float* tracked,
     if (r.taken) {
         g_freshBy[hand] = false;  // (the squeeze is the knob's: nothing else of the gun takes it)
         input::Buzz(hand, 0.2f, 0.020f);
-        Log("M98B: the %s hand on the bolt's knob (%.1f degrees up, %.0f mm back)", kHandName[hand], r.lift * 57.29578f, r.back * 1000.0f);
+        Log("%s: the %s hand on the bolt's knob (%.1f degrees up, %.0f mm back)", name, kHandName[hand], r.lift * 57.29578f, r.back * 1000.0f);
     }
     if (r.letGo)
-        Log("M98B: the bolt let go of at %.1f degrees up, %.0f mm back%s", r.lift * 57.29578f, r.back * 1000.0f, r.locked ? " (locked)" : "");
+        Log("%s: the bolt let go of at %.1f degrees up, %.0f mm back%s", name, r.lift * 57.29578f, r.back * 1000.0f, r.locked ? " (locked)" : "");
     if (r.unlocked) {
         PlayTube("bolt_up");
         input::Buzz(hand, 0.4f, 0.030f);
-        Log("M98B: the bolt turned up: unlocked");
+        Log("%s: the bolt turned up: unlocked", name);
     }
     if (r.blocked) {
         input::Buzz(hand, 0.25f, 0.030f);
-        Log("M98B: the bolt doesn't go: %s", r.back > 0.0f ? "turned down off home" : "pulled back still turned down (turn it up first)");
+        Log("%s: the bolt doesn't go: %s", name, r.back > 0.0f ? "turned down off home" : "pulled back still turned down (turn it up first)");
     }
     if (r.thrown) {
         PlayTube("bolt_back");
         input::Buzz(hand, 0.5f, 0.040f);
         input::Buzz(gunSide, 0.3f, 0.030f);
-        Log("M98B: %s out of the port", r.thrownWhat == turnbolt::Chamber::kFired ? "the fired case flies" : "a live round flies (the game's count keeps it)");
+        Log("%s: %s out of the port", name, r.thrownWhat == turnbolt::Chamber::kFired ? "the fired case flies" : "a live round flies (the game's count keeps it)");
     }
     if (r.fed)
-        Log("M98B: the magazine's top round up in front of the bolt (%d left under it)", std::max(f.magazine - 1, 0));
+        Log("%s: the magazine's top round up in front of the bolt (%d left under it)", name, std::max(f.magazine - 1, 0));
     if (r.home) {
         PlayTube("bolt_fwd");
         input::Buzz(hand, 0.4f, 0.030f);
-        Log("M98B: the bolt home%s", r.chambered ? ", a round chambered" : "");
+        Log("%s: the bolt home%s", name, r.chambered ? ", a round chambered" : "");
     }
     if (r.turnedDown) {
         PlayTube("bolt_down");
         input::Buzz(hand, 0.5f, 0.030f);
         input::Buzz(gunSide, 0.3f, 0.020f);
-        Log("M98B: the bolt turned down: locked%s", r.canFire ? " on a live round" : "");
+        Log("%s: the bolt turned down: locked%s", name, r.canFire ? " on a live round" : "");
     }
-    const bool cycling = g_boltShotAt && now - g_boltShotAt < static_cast<unsigned long long>(m98brows::kGameCycle * 1000.0f);
+    const bool cycling = g_boltShotAt && now - g_boltShotAt < static_cast<unsigned long long>(row->gameCycle * 1000.0f);
     g_boltWhyNot.store(!r.canFire ? 1 : cycling ? 2 : 0, std::memory_order_relaxed);
     return r;
 }
 
 // The drawing's half: the bolt where the hand has it, and whether a round or case is at its face.
 void TurnBoltTargets(skin::HandTargets& t, const turnbolt::Result& r) {
-    if (g_boltLoadedWas < 0 || !skin::HeldTurnBoltGun())
+    if (g_boltLoadedWas < 0 || !skin::HeldTurnBolt())
         return;
     t.heldTurnBolt = true;
     t.heldBoltLift = r.lift;

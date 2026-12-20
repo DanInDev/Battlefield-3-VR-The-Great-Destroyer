@@ -337,9 +337,10 @@ add_executable(scarhtest tools/scarhtest.cpp src/handmag.cpp src/pouch.cpp)
 target_compile_definitions(scarhtest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 target_link_libraries(scarhtest PRIVATE OpenXR::headers)
 
-# The M98B as a held gun and the turn bolt by hand, offline (Operation Guillotine's bank; src/m98brows.h, src/turnbolts.h: the mod's only with weapon.txt
-# "m98b 1"; src/turnbolt.cpp, the bolt by hand, not wired into play): its rows in order, the turn bolt family's table, the bolt's lift, back, forward and
-# down by either hand through its own module, the sources that keep it opt-in and the bolt unwired, and its rows against the gun's own mesh, its
+# The M98B as a held gun and the turn bolt by hand (Operation Guillotine's bank; src/m98brows.h, src/turnbolts.h: the M98B's row the mod's only with
+# weapon.txt "m98b 1"; src/turnbolt.cpp, the bolt by hand, in play for the M98B, the M40A5 and the SV-98: src/turnboltrows.h): its rows in order, the turn
+# bolt family's table, the three bolts against their recordings, the bolt's lift, back, forward and down by either hand through its own module, the
+# sources that keep it opt-in and wire the bolt, and its rows against the gun's own mesh, its
 # attachments', the M4A1's grip and the family's other meshes (build\mesh_17274_0_*, build\gamemesh\*: made by gamesounds --mesh; skipped, and named,
 # without). m98btest --rest writes its dumps at rest.
 add_executable(m98btest tools/m98btest.cpp src/turnbolt.cpp)

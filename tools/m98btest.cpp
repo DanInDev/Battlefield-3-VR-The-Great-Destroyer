@@ -8,6 +8,9 @@
 //       its fore-end); every row it can't know yet unmeasured
 //   T2  the family's table: three guns, each its own body, its handle out of the right, the game's own bolt cycle after a shot and its empty reload in
 //       order in their waves, the feed's travel; the M98B's row the rows' own
+//   T3  the turn bolts in play (turnboltrows.h): the M98B's row m98brows.h's; the M40A5's and the SV-98's bolt bone moved by the module as their own
+//       recordings had it, turned up (its origin swung about the bore) and at the stop, within 1.5 mm; each a whole cycle in turnbolt (thrown, fed,
+//       chambered, locked on a live round)
 //   B1  the bolt by the right hand on its knob: turned up (unlocked once), drawn back (the fired case thrown at the case's length, the next round up at
 //       the feed), its stop; home (chambered), turned down (locked): it fires once, then not
 //   B2  the same by the left hand reaching over the top (either hand), its fist's middle off the knob's
@@ -55,6 +58,7 @@
 #include "../src/gunprofile.h"
 #include "../src/m98brows.h"
 #include "../src/turnbolt.h"
+#include "../src/turnboltrows.h"
 #include "../src/turnbolts.h"
 
 namespace {
@@ -116,6 +120,69 @@ void T1() {
                   kKnob[0], kKnob[1], kKnob[2], knob, kCaseOut, kRoundOut, kFeedFrom, kTravel, order, bolt, upAt[0], upAt[1], upAt[2], stopAt[2], kSights[1], kSights[2], sights, kMuzzle[2],
                   muzzle, kScopePower, power, scope, palms, port, unmeasured);
     Check(knob && order && bolt && sights && muzzle && scope && palms && port && unmeasured, "T1", what);
+}
+
+void T3() {
+    struct Seen {
+        const char* name;
+        float up[3];  // the bolt's bone's origin turned up, at home (the recording)
+        float stopZ;  // ... its z at the stop
+    };
+    const Seen seen[] = {{"M98B", {-0.0696f, 0.0424f, 0.0313f}, -0.1209f}, {"M40A5", {-0.0748f, 0.0200f, 0.0334f}, -0.0494f},
+                         {"SV-98", {-0.0640f, 0.0072f, 0.0059f}, -0.0968f}};
+    bool ok = std::size(turnboltrows::kRows) == 3 && turnboltrows::For(m98brows::kBody) == &turnboltrows::kRows[0] &&
+              turnboltrows::kRows[0].gun.lift == m98brows::kBolt.lift && turnboltrows::kRows[0].gun.travel == m98brows::kBolt.travel;
+    std::string what;
+    for (size_t n = 0; n < std::size(seen); ++n) {
+        const turnboltrows::Row& row = turnboltrows::kRows[n];
+        float up[12], stop[12], upAt[3], stopAt[3];
+        turnbolt::BoltMove(row.gun, row.gun.lift, 0.0f, up);
+        turnbolt::BoltMove(row.gun, row.gun.lift, row.gun.travel, stop);
+        for (int i = 0; i < 3; ++i) {
+            upAt[i] = up[i * 4] * row.boltRest[0] + up[i * 4 + 1] * row.boltRest[1] + up[i * 4 + 2] * row.boltRest[2] + up[i * 4 + 3];
+            stopAt[i] = stop[i * 4] * row.boltRest[0] + stop[i * 4 + 1] * row.boltRest[1] + stop[i * 4 + 2] * row.boltRest[2] + stop[i * 4 + 3];
+        }
+        bool here = std::strcmp(row.name, seen[n].name) == 0 && turnboltrows::For(row.body) == &row;
+        for (int i = 0; i < 3; ++i)
+            here = here && Near(upAt[i], seen[n].up[i], 0.0015f);
+        here = here && Near(stopAt[2], seen[n].stopZ, 0.0015f) && Near(stopAt[0], upAt[0], 1e-5f);
+        // A whole cycle in the module on a fired case, by the right hand at the knob.
+        turnbolt::LetGo();
+        turnbolt::Reset(turnbolt::Chamber::kLive);
+        turnbolt::Fire();
+        turnbolt::Frame f;
+        f.gun = &row.gun;
+        f.side = 1;
+        f.magazine = 3;
+        const float identity[12] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
+        std::memcpy(f.gunPose, identity, sizeof(f.gunPose));
+        int thrown = 0, fed = 0, chambered = 0;
+        auto step = [&](float lift, float back, float squeeze) {
+            turnbolt::KnobAt(row.gun, lift, back, f.hand);
+            f.squeeze = squeeze;
+            const turnbolt::Result r = turnbolt::Update(f);
+            thrown += r.thrown, fed += r.fed, chambered += r.chambered;
+        };
+        step(0.0f, 0.0f, 0.0f);
+        for (int i = 0; i <= 20; ++i)
+            step(row.gun.lift * i / 20.0f, 0.0f, 1.0f);
+        for (int i = 0; i <= 40; ++i)
+            step(row.gun.lift, row.gun.travel * i / 40.0f, 1.0f);
+        for (int i = 40; i >= 0; --i)
+            step(row.gun.lift, row.gun.travel * i / 40.0f, 1.0f);
+        for (int i = 20; i >= 0; --i)
+            step(row.gun.lift * i / 20.0f, 0.0f, 1.0f);
+        step(0.0f, 0.0f, 0.0f);
+        const turnbolt::Result last = turnbolt::Now();
+        here = here && thrown == 1 && fed == 1 && chambered == 1 && last.canFire && !last.held;
+        ok = ok && here;
+        char line[300];
+        std::snprintf(line, sizeof(line), "%s%s up at (%.4f %.4f %.4f), the stop z %.4f, a cycle thrown %d fed %d chambered %d, fires %d: %d", n ? "; " : "",
+                      row.name, upAt[0], upAt[1], upAt[2], stopAt[2], thrown, fed, chambered, last.canFire, here);
+        what += line;
+    }
+    turnbolt::LetGo();
+    Check(ok, "T3", what.c_str());
 }
 
 void T2() {
@@ -819,7 +886,7 @@ int main(int argc, char** argv) {
         return WriteRest(argv[2]);
     const std::string dir = argc > 1 ? argv[1] : "build";
     const std::string src = argc > 2 ? argv[2] : OwnSources();
-    T1(), T2();
+    T1(), T2(), T3();
     B1B2(1, m98brows::kKnob[0] < 0.0f ? kOnKnob : kOverTop, "B1");
     B1B2(0, kOverTop, "B2");
     B3(), B4(), B5(), B6(), B7(), B8(), B9();
