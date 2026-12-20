@@ -86,6 +86,7 @@
 #include "rocketposes.h"
 #include "shellload.h"
 #include "shellposes.h"
+#include "loaderposes.h"
 #include "skin.h"
 #include "sounds.h"
 #include "steer.h"
@@ -3428,6 +3429,8 @@ void GlovePoint(int side, const float* glove, const float* bind, float* out) {
     const float at[3] = {side == 1 ? -bind[0] : bind[0], bind[1], bind[2]};
     Transform(glove, at, out);
 }
+
+#include "hands_cylinder.inl"  // the .44 Magnum's cylinder by hand (cylinder.h)
 
 // tracked: the left glove as its controller holds it; gunLeftHands: the gun has left the hands (lying, flying into a hand, put away). scripted (weapon.txt
 // "shelltest N", nobody in the headset): the stand-in left hand's glove for this frame, written to scriptGlove.
@@ -9667,6 +9670,7 @@ void Update(const XrPosef& head) {
         EmptyHandsOff("the mod's hands are off");  // (nor empty hands: from nothing again once the hands are back)
         g_launcherEmptyNow = false;
         g_tubeInHand = false, g_tubeBoltHeldNow = false;
+        g_cylinderInHand = false, g_cylinderUnlatchedNow = false;
         g_at4Tube = holster::TubeLatch{}, g_at4SpentNow = false;
         ammo::SetLauncherByHand(false);
         for (int s = 0; s < 2; ++s) {  // (the mod's hands off: they hold nothing, take nothing)
@@ -11176,6 +11180,16 @@ void Update(const XrPosef& head) {
         t.left = true;
         StretchPlace(0, stretch::Stage::kFit, "the shotgun test's scripted hand", t.leftPose);
     }
+    // The .44's cylinder by hand (hands_cylinder.inl): the latch, the crane, the ejector, a speedloader from the belly.
+    bool cylinderTesting = false;
+    float cylinderTestGlove[12];
+    const cylinder::Result cylOut = CylinderFrame(t, headPose, tracked, trackedLeft, gunLeftHands, frameSeconds, &cylinderTesting, cylinderTestGlove);
+    if (cylinderTesting) {
+        std::memcpy(t.leftPose, cylinderTestGlove, sizeof(t.leftPose));
+        Transform(t.leftPose, g_leftAnchor, t.leftWrist);
+        t.left = true;
+        StretchPlace(0, stretch::Stage::kFit, "the .44 test's scripted hand", t.leftPose);
+    }
     PistolRounds(pistolHeld);
     PistolReload(t, pistolHeld);
     const pistolmag::Result pistolMagazine =
@@ -11194,9 +11208,10 @@ void Update(const XrPosef& head) {
     // left out with the train pistol in hand anyway, but its "in hand" drops for a moment now and then).
     // By hand (free hands: the right's own magazine, a held gun's magazine or box in it, or the launcher's round or barrel in the right hand at work).
     const bool busyBy[2] = {holding || pistolMagazine.holding || (m320Out.holding && m320Out.side == 0) ||  // (a round or the launcher's barrel in the hand alike)
-                                (shellOut.holding && shellOut.side == 0) || grenades::Holding(0),           // (a shotgun's shell, or its bolt handle; a grenade)
+                                (shellOut.holding && shellOut.side == 0) || grenades::Holding(0) ||         // (a shotgun's shell, or its bolt handle; a grenade)
+                                (cylOut.holding && cylOut.side == 0),                                        // (the .44's crane or speedloader)
                             (magazine.holding && magazine.side == 1) || (heldMag.holding && heldMag.side == 1) || (m320Out.holding && m320Out.side == 1) ||
-                                (shellOut.holding && shellOut.side == 1) || grenades::Holding(1)};
+                                (shellOut.holding && shellOut.side == 1) || grenades::Holding(1) || (cylOut.holding && cylOut.side == 1)};
     const bool busyWithMag = busyBy[0];
     // (Free hands, next frame: a busy hand doesn't take the rifle up.)
     g_busyWasBy[0] = busyBy[0];
@@ -12040,6 +12055,16 @@ void Update(const XrPosef& head) {
         Transform(t.leftPose, g_leftAnchor, t.leftWrist);
         NoteBad(t, "the shotgun's shell or handle (the glove)");
     }
+    // The .44's speedloader seated on its cylinder in the left hand: the glove on the gun with it (cylinder.h).
+    if (cylOut.active && cylOut.side == 0 && cylOut.gloveBlend > 0.0f && t.left) {
+        float onGun[12], blended[12];
+        Compose(t.launcherPose, cylOut.gloveOnGun, onGun);
+        StretchPlace(0, stretch::Stage::kFit, "the .44's speedloader (the glove)", onGun);
+        BlendAbout(t.leftPose, onGun, cylOut.gloveBlend, g_leftAnchor, blended);
+        std::memcpy(t.leftPose, blended, sizeof(blended));
+        Transform(t.leftPose, g_leftAnchor, t.leftWrist);
+        NoteBad(t, "the .44's speedloader (the glove)");
+    }
     // The hand on the Stinger's aerial, drawn as the game has it there.
     if (heldFlap.gloveBlend > 0.0f && t.left) {
         float blended[12];
@@ -12318,6 +12343,18 @@ void Update(const XrPosef& head) {
             }
         }
         NoteBad(t, "the shotgun shell's fingers");
+        // The .44's speedloader in the left hand: its knob's fitted pinch (loaderposes.h).
+        if (cylOut.active && cylOut.side == 0 && cylOut.fingers && cylOut.fingersShare > 0.001f) {
+            const float (*const table)[12] = onSkin(cylOut.fingers);
+            StretchTable(0, stretch::Stage::kFit, "the .44 speedloader's fitted pinch", table);
+            for (int b = 0; b < handpose::kBones; ++b) {
+                float pivot[3], blended[12];
+                handpose::Pivot(b, pivot);
+                BlendAbout(t.leftFingers[b], table[b], cylOut.fingersShare, pivot, blended);
+                std::memcpy(t.leftFingers[b], blended, sizeof(blended));
+            }
+        }
+        NoteBad(t, "the .44 speedloader's fingers");
         // The M67 in the left hand (grenaderows.h kHandLeft: every finger and the thumb closed onto its body by the fit, by the owner's photos), in by its
         // own share (grenades::GripShare: 0 till the fit's rows are measured, GripReady); the pin hand's index hooked in its ring (kPinHook, HookShare).
         // Posed at the width the left is posed at this frame (LeftWidth(): the glove's own with weapon.txt leftlikeright on, grip.txt's leftwidth with it
@@ -12520,20 +12557,23 @@ void Update(const XrPosef& head) {
     // With the new hand (weapon.txt leftlikeright on, leftlike.h) the pinch without the glove's widening it was made with (SkinTable), every bone rigid as
     // the skin's own: relative to its own widened palm alone its fingers were drawn at 0.77 of their width (the slimming over the palm's 1.15). With the
     // word off, as before.
-    if (t.left && !pistolHeld && !skin::BareOnRig() && shellOut.side == 0 && shellOut.fingers && shellOut.fingersShare > 0.001f) {
+    const cylinder::Result* const pinchOf = cylOut.active && cylOut.side == 0 && cylOut.fingers && cylOut.fingersShare > 0.001f ? &cylOut : nullptr;
+    const float (*const pinchTable)[12] = pinchOf ? cylOut.fingers : shellOut.fingers;
+    const float pinchShare = pinchOf ? cylOut.fingersShare : shellOut.fingersShare;
+    if (t.left && !pistolHeld && !skin::BareOnRig() && (pinchOf || (shellOut.side == 0 && shellOut.fingers && shellOut.fingersShare > 0.001f))) {
         handpose::Fingers bare = fingers;
         bare.slim = 1.0f;
         float posed[handpose::kBones][12], palmInverse[12], tableInverse[12], skinPinch[handpose::kBones][12];
         handpose::Pose(bare, 1.0f, posed);
         InvertRigid(posed[1], palmInverse);
-        const leftlike::Table pinch = leftlike::Skinned(g_leftLike, shellOut.fingers, skinPinch);
+        const leftlike::Table pinch = leftlike::Skinned(g_leftLike, pinchTable, skinPinch);  // (the .44's speedloader's, or the shotgun shell's)
         if (Invert(pinch[1], tableInverse)) {
             for (int b = 0; b < handpose::kBones; ++b) {
                 float own[12], target[12], pivot[3];
                 Compose(palmInverse, posed[b], own);
                 Compose(tableInverse, pinch[b], target);
                 handpose::Pivot(b, pivot);
-                BlendAbout(own, target, shellOut.fingersShare, pivot, t.bareLeftFingers[b]);
+                BlendAbout(own, target, pinchShare, pivot, t.bareLeftFingers[b]);
             }
             t.bareLeftOn = Finite(&t.bareLeftFingers[0][0], handpose::kBones * 12);
         }
@@ -12665,6 +12705,8 @@ void Update(const XrPosef& head) {
             add(false, inHand);
         }
     }
+    // The .44's crane, rod, cylinder and speedloader as drawn (skin_cylinder.inl), the loader in the glove as it's finally drawn.
+    CylinderTargets(t, cylOut);
     // The launcher's left hand and its case (with nobody in the headset, the game's own hold on it, unless it's a test's hand). In the game's own reload the left is
     // the game's only while the right holds the pistol grip: with the left on it, or the gun lying or flying, both gloves stay the player's, its parts alone move.
     // (Here, before the arms: the game's own left hand on the gun has its arm solved with them.)
@@ -13362,6 +13404,21 @@ bool TubeOutOfBattery() {
 
 bool TubeNeedsPump() {
     return TubeInHand() && g_tubeNeedsPumpNow.load(std::memory_order_relaxed);
+}
+
+bool CylinderInHand() {
+    return g_on && g_cylinderInHand.load(std::memory_order_relaxed) && skin::HeldCylinderGun() != nullptr;
+}
+
+bool CylinderOpen() {
+    return CylinderInHand() && g_cylinderUnlatchedNow.load(std::memory_order_relaxed);
+}
+
+bool CylinderRelease() {
+    if (!CylinderInHand())
+        return false;
+    g_cylinderReleaseUntil.store(GetTickCount64() + kReleaseHold, std::memory_order_relaxed);
+    return true;
 }
 
 void TubeDryPull() {

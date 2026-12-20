@@ -3507,6 +3507,9 @@ const char* FireBlocked() {
     // A pump action (the 870): its fore-end off home, or the hull it fired still chambered.
     if (hands::TubeOutOfBattery())
         return "the shotgun's fore-end is off home";
+    // The .44's cylinder not latched home (cylinder.h): the hammer would fall on nothing.
+    if (hands::CylinderOpen())
+        return "the .44's cylinder is open: swing it home till it latches";
     if (hands::TubeNeedsPump())
         return "the shotgun's fired hull is still chambered: draw the fore-end back and push it home";
     if (hands::TubeDry())
@@ -3659,6 +3662,10 @@ bool FireButton(const Mapping& m, bool rightDown, float leftPull, float rightPul
         // (Held off until the trigger's let go, as the pistol's slide: a trigger held as the handle's let go doesn't fire.)
         g_fireHeldOff = true;
         Log("Input: the trigger didn't fire: the shotgun's bolt handle is held back");
+    } else if (down && !g_fireHeldOff && hands::CylinderOpen()) {
+        // The .44's cylinder not latched home (cylinder.h): no shot (held off till the trigger's let go).
+        g_fireHeldOff = true;
+        Log("Input: the trigger didn't fire: the .44's cylinder is open (swing it home till it latches)");
     } else if (down && !g_fireHeldOff && hands::TubeOutOfBattery()) {
         // A pump action's fore-end off home (pump.h): out of battery, as the handle's (held off till the trigger's let go).
         g_fireHeldOff = true;
@@ -6715,6 +6722,11 @@ void MagazineTap(bool fromScript) {
     // A tube shotgun with its shells by hand: nothing to drop. (A tap sent R before: the game's own reload, with its hidden round still in.)
     if (hands::TubeInHand()) {
         Log("Input: %s: the shotgun has no magazine: its shells from the belly, up the loading port; held, the game's own reload", button);
+        return;
+    }
+    // The .44 with its cylinder by hand: the button is its cylinder's release (hands_cylinder.inl).
+    if (hands::CylinderRelease()) {
+        Log("Input: %s: the .44's cylinder release pushed", button);
         return;
     }
     if (!skin::RifleInHand()) {

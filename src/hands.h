@@ -84,6 +84,12 @@ void TubeDryPull();
 // trigger refused till the fore-end is drawn back and pushed home). States, not times. Any thread.
 bool TubeOutOfBattery();
 bool TubeNeedsPump();
+// The .44 Magnum with its cylinder by hand (cylinder.h, hands_cylinder.inl), as the last Update had it: in a hand; its cylinder not latched home (no
+// shot: input.cpp holds the trigger off); the magazine button's tap as the cylinder's release (the thumb on its latch a moment: tip or flick it out, or
+// take it by the other hand). CylinderRelease is false (nothing done) without the .44 so. Any thread.
+bool CylinderInHand();
+bool CylinderOpen();
+bool CylinderRelease();
 
 // The launcher loaded by the left hand (rocket.cpp, weapon.txt "launcherhands 0" turns it off): no rocket in it, so the right
 // trigger mustn't fire (input.cpp). False otherwise, and once Update hasn't seen it so for 0.2 s. Render thread.

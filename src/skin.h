@@ -4,6 +4,7 @@
 #include <functional>
 #include <vector>
 
+#include "cylinder.h"
 #include "flap.h"
 #include "handmag.h"
 #include "handpose.h"
@@ -282,6 +283,17 @@ struct HandTargets {
     // reload pushed up by its hand) is drawn only while the game's own reload plays (heldShellGame); the shell's mesh is drawn again at each of
     // heldShells places, the bone of its own draw there: on the gun's frame (heldShellOnGun: on the loading port's way, lying in the ejection port)
     // or in the view's space (in a hand; ToArms takes those on into the draw's). Loose shells lying or falling are drawn with them (loose).
+    // The .44 Magnum's cylinder by hand (cylinder.h; set by hands.cpp's hands_cylinder.inl only with the .44 held and its cylinder by hand on): its crane,
+    // ejector rod and cylinder drawn moved on the frame (each the part's move from home, cylinder::CraneMove ...), whatever the game's animation has them
+    // at; its speedloader (heldLoader) at heldLoaderPose: on the frame (heldLoaderOnGun: seated on the cylinder) or in the view's space (in a hand).
+    // Without heldLoader, the game's own loader where it parks it.
+    bool heldCylinder = false;
+    float heldCraneMove[12] = {};
+    float heldRodMove[12] = {};
+    float heldCylinderMove[12] = {};
+    bool heldLoader = false;
+    bool heldLoaderOnGun = false;
+    float heldLoaderPose[12] = {};
     bool heldTube = false;
     float heldBoltBack = 0.0f;
     bool heldShellGame = false;
@@ -508,6 +520,12 @@ const flap::Aerial* HeldAerial();
 bool HeldByHand();
 // It's a tube shotgun whose shells go in by hand (the M1014; shellload.h): its places on its frame; null otherwise (or with launcherhands 0).
 const shellload::Gun* HeldTubeGun();
+// It's the .44 Magnum (taurus44rows.h), its cylinder by hand (weapon.txt "cylinderbyhand", on without the line): its numbers (cylinder.h); null otherwise
+// (or with launcherhands 0).
+const cylinder::Gun* HeldCylinderGun();
+bool CylinderByHand();
+// ... weapon.txt "cylindertest N": a scripted hand with nobody in the headset (hands_cylinder.inl); 0 none.
+int CylinderTest();
 // ... and a pump action (the 870 MCS): its fore-end's numbers (pump.h); null for any other (the M1014's bolt is its own).
 const pump::Gun* HeldPumpGun();
 bool HeldTubePump();
