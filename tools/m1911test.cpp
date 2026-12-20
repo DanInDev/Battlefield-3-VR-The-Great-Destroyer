@@ -166,7 +166,8 @@ void Tables() {
     const std::string skin = ReadText("src\\skin.cpp");
     const bool row = skin.find("{m1911rows::kBody, m1911rows::kFrameBone, m1911rows::kUp,") != std::string::npos &&
                      skin.find("&kM1911Bones, m1911rows::kDepth, m1911rows::kSpreadRow, m1911rows::kShape, m1911rows::kBodyStart}") != std::string::npos;
-    const bool spread = skin.find("std::size(kGuns) == m1911rows::kSpreadRow + 1") != std::string::npos &&
+    const bool spread = (skin.find("std::size(kGuns) == m1911rows::kSpreadRow + 1") != std::string::npos ||
+                         skin.find("m1911rows::kSpreadRow + 1 == acrrows::kSpreadRow") != std::string::npos) &&  // (the ACR's after it since 2026-12-20)
                         skin.find("kGuns[m1911rows::kSpreadRow].speed == m1911rows::kSpeed") != std::string::npos;
     Report("1", "skin.cpp: its held-gun row is m1911rows', its spread row the table's last at its speed", !skin.empty() && row && spread,
            "read %d, row %d, spread %d", !skin.empty(), row, spread);

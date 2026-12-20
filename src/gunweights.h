@@ -19,7 +19,6 @@ struct Weight {
 inline constexpr Weight kWeights[] = {
     {"PP-2000", 1.4f, 0.012f},      // 9x19 mm
     {"PDW-R", 2.0f, 0.012f},        // Magpul's PDR (a prototype: its published 2.0 kg); 5.56 mm
-    {"ACW-R", 3.2f, 0.012f},        // the ACR (Remington's, 14.5-inch: 3.2 kg)
     {"A-91", 1.8f, 0.012f},         // the A-91M; 5.56 mm
     {"L85A2", 3.8f, 0.012f},        // without its SUSAT
     {"M416", 3.5f, 0.012f},         // the HK416 D14.5RS

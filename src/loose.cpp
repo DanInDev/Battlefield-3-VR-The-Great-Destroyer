@@ -441,6 +441,8 @@ const Spec kSpecs[] = {
     // (its mesh's back edge: straight down to 8 cm under the well, then forward); about 0.127 kg empty (an approximate published figure for HK's 30-round
     // polymer magazine); hollow plastic, the AK family's bounce. Off with weapon.txt "g36c 0" (its held row).
     {"g36c", {-0.0167f, -0.2839f, 0.0428f}, {0.0171f, -0.0928f, 0.1444f}, 0.026f, 0.0095f, 0.127f, 0.0123f, 30, 1.15f},
+    // The ACR's (acrrows.h kBoxMin/kBoxMax: its own box, curved forward as the M4A1's): a 30-round polymer box, the game counting 27.
+    {"acr", {-0.0131f, -0.2780f, 0.0745f}, {0.0130f, -0.0866f, 0.1620f}, 0.030f, 0.0f, 0.130f, 0.0123f, 27, 1.15f},
     // The P90's: a see-through polymer box of fifty 5.7x28 rounds (6.2 g a round), 27.3 cm long, 5.4 cm across, 3.2 cm tall (p90rows.h's box, skin.cpp's
     // kP90Bones), straight; about 0.10 kg empty (an approximate figure); hollow plastic, the AK family's bounce. Off with weapon.txt "p90 0" (its held row).
     {"p90", {-0.0272f, -0.1298f, -0.0665f}, {0.0272f, -0.0755f, 0.2078f}, 0.0f, 0.0f, 0.10f, 0.0062f, 50, 1.15f},

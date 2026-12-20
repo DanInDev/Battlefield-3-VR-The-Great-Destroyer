@@ -1033,6 +1033,32 @@ inline constexpr float kTaurus44Hull[21][3] = {
 inline constexpr loose::Spec kTaurus44{.name = "taurus44gun", .boxMin = {-0.0212f, -0.0815f, -0.0527f}, .boxMax = {0.0211f, 0.0672f, 0.2423f}, .sweep = 0.0f, .sag = 0.0f,
     .massEmpty = 1.5000f, .massRound = 0.0230f, .capacity = 6, .bounce = 1.0000f, .keep = true, .hull = kTaurus44Hull, .hullPoints = 21};
 
+// ACW-R: 14619@0, frame bone 3, core bone 3 (4672 of 5850 vertices), nothing left out;
+// kept 5850 vertices; its middle (0.000 -0.006 0.423), its footprint 2.6 cm wide, its keel at x 0.006; 19 hull points, the rest from 13.
+inline constexpr float kAcrHull[19][3] = {
+    {0.0061f, -0.0925f, 0.0152f},  // keel back
+    {0.0061f, -0.1851f, 0.3990f},  // keel middle
+    {-0.0058f, 0.0170f, 0.9072f},  // front end
+    {-0.0029f, 0.0371f, 0.0152f},  // gap
+    {0.0293f, 0.0470f, 0.5499f},  // gap
+    {-0.0100f, 0.0539f, 0.6719f},  // gap
+    {-0.0301f, 0.0055f, 0.6934f},  // gap
+    {-0.0123f, -0.0801f, 0.0063f},  // gap
+    {0.0106f, 0.0084f, 0.9048f},  // gap
+    {0.0123f, 0.0212f, 0.0063f},  // gap
+    {-0.0069f, 0.0570f, 0.2499f},  // gap
+    {-0.0131f, -0.1787f, 0.4039f},  // guard
+    {-0.0123f, 0.0212f, 0.0063f},  // gap
+    {0.0065f, 0.0570f, 0.6709f},  // gap
+    {0.0123f, -0.0801f, 0.0063f},  // gap
+    {-0.0301f, 0.0190f, 0.4817f},  // gap
+    {0.0292f, 0.0050f, 0.6934f},  // gap
+    {0.0099f, 0.0542f, 0.2532f},  // gap
+    {0.0061f, -0.1658f, 0.4635f},  // gap
+};
+inline constexpr loose::Spec kAcr{.name = "acrgun", .boxMin = {-0.0296f, -0.1054f, -0.0271f}, .boxMax = {0.0298f, 0.0928f, 0.8738f}, .sweep = 0.0f, .sag = 0.0f,
+    .massEmpty = 3.2000f, .massRound = 0.0123f, .capacity = 27, .bounce = 1.0000f, .keep = true, .hull = kAcrHull, .hullPoints = 19};
+
 // SMAW (its case on): 21756@21756, frame bone 0, core bone 2 (3886 of 4163 vertices), nothing left out;
 // kept 4163 vertices; its middle (-0.009 0.071 0.036), its footprint 3.9 cm wide, its keel at x 0.000; 22 hull points, the rest from 21.
 // its case: bone 1's 257 vertices, at home (their middle 5.4 mm from it).
@@ -1128,6 +1154,7 @@ inline constexpr Body kBodies[] = {
     {"mp443", &kMP443, {-0.0171f, -0.0853f, -0.0073f}, {0.0171f, 0.0689f, 0.2076f}, kMetal, 9},
     {"glock18", &kGlock18, {-0.0167f, -0.0914f, -0.0302f}, {0.0172f, 0.0578f, 0.2000f}, kMetal, 11},
     {"taurus44", &kTaurus44, {-0.0223f, -0.1043f, -0.0340f}, {0.0226f, 0.0443f, 0.2610f}, kMetal, 10},
+    {"acr", &kAcr, {-0.0301f, -0.1851f, 0.0063f}, {0.0293f, 0.0570f, 0.9072f}, kMetal, 13},
     {"smaw", &kSmaw, {-0.1099f, -0.1771f, -0.7259f}, {0.0832f, 0.1792f, 0.6399f}, kHeavy, 21},
     {"smaw_bare", &kSmawBare, {-0.1099f, -0.1771f, -0.1912f}, {0.0832f, 0.1792f, 0.6399f}, kHeavy, 20},
 };

@@ -848,6 +848,14 @@ add_executable(m9test tools/m9test.cpp src/handmag.cpp src/pouch.cpp)
 target_compile_definitions(m9test PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 target_link_libraries(m9test PRIVATE OpenXR::headers)
 
+# The ACR (multiplayer's ACW-R; src/acrrows.h, 2026-12-20): its rows (the box, top, hook, grab and mouth from its seat and the well's lip; its fitted
+# hold, a button, the catch, a fist on the knob), its kHeldKinds row together mode only (kOptInAcr) and its spread row; against its dump and the
+# game's own reloads (build\acrlive, skipped without them) the magazine inside the box, the knob, the muzzle, the lip, the seat, the straight pull, the
+# handle never moved.
+add_executable(acrtest tools/acrtest.cpp)
+target_compile_definitions(acrtest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+target_link_libraries(acrtest PRIVATE OpenXR::headers)
+
 # The learned guns' own weights (src/gunweights.h, 2026-12-18): a line for each gun of recoilguns.h with no hand-made row and none for one with,
 # each naming a row once, the figures within a gun's; gunlearn.cpp's Weigh writes them to the learned body and gunmechrun.cpp calls it with the held
 # body and its slot's row.
