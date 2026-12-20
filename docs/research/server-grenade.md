@@ -52,7 +52,10 @@ apart: the start is the hand's. A claymore let go (a mine is never thrown: `SetD
 1.6 m straight to the ground; the M15 the same. **C4 not thrown on the bench:** given into slot 5 of the Assault soldier and drawn by the hand, the write
 went through but the game kept the C4 in hand for the mod's fire, the sim trigger held 0.7 s and a real click alike (the claymore and the M15, given the
 same way, left). Not looked into further: try it in a real Support kit. Also tried and ruled out: C4 in slot 4 instead of 5, the server's ammo and pouch
-off, the hand not gripping it, `gadgethand 0` (the game's own C4, not drawn at the glove): a click left it in the hand each time.
+off, the hand not gripping it, `gadgethand 0` (the game's own C4, not drawn at the glove): a click left it in the hand each time. **And a real Support
+kit's own C4** (the plain bench, deployed as Support from the deploy screen: the kit buttons under "DEPLOY AS" at x 620, 664, 708, 752 of 1920, y 690
+of 1080; Support's loadout M249, M1911, ammo box, C4): key 4 drew it (`C4/C4 1/2`), and neither an 80 ms click nor the left button held 1.5 s threw it, the
+mod's log saying nothing of it. So it isn't the given gadget nor the mod's hand; what the game wants for C4's throw is still open.
 
 **The radio beacon (the same evening):** the mod's 120 ms fire (three times, the beacon drawn at the glove and written) and the sim trigger held 1.4 s
 placed nothing; a real 80 ms click a little later placed it (the stock shot: a VehicleProjectile made at the eyes' height that didn't fall, the rifle back
