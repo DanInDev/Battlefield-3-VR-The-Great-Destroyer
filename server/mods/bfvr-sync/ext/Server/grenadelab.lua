@@ -387,7 +387,8 @@ local function watch(on)
 				return
 			end
 			local name = blueprint and blueprint.name or '?'
-			if not (string.find(name, 'Grenade') or string.find(name, 'Projectile') or string.find(name, 'M67')) then
+			-- (and the placed gadgets' vehicles, the beacon, T-UGS and mortar, by their blueprints' folder: 2026-12-20, #97)
+			if not (string.find(name, 'Grenade') or string.find(name, 'Projectile') or string.find(name, 'M67') or string.find(name, 'Gadgets')) then
 				return
 			end
 			local bus = hookCtx:Call()
