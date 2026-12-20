@@ -74,6 +74,15 @@ void Draws() {
     Check(box && itemrows::ByDraw(10185, 0) == box && itemrows::ByDraw(4458, 10185) == box && itemrows::ByDraw(3777, 14643) == box,
           "the ammo box's three draws (10185 from 0, 4458 from 10185, 3777 from 14643): all its row's");
     Check(!itemrows::ByDraw(4458, 0) && !itemrows::ByDraw(18420, 18420), "its parts from another start, and its whole 18420: none");
+    {
+        // The three tablets, one draw (the sim bench, 2026-12-20): each name its own row, the draw the SOFLAM's, all held the same.
+        const itemrows::Row* soflam = itemrows::ByName("Weapons/Gadgets/SOFLAM/SOFLAM_PDA");
+        const itemrows::Row* mav = itemrows::ByName("Weapons/Gadgets/MAV/MAV_PDA");
+        const itemrows::Row* eod = itemrows::ByName("Weapons/Gadgets/EODBot/EODBot_PDA");
+        Check(soflam && mav && eod && mav != soflam && eod != soflam && itemrows::ByDraw(6972, 30) == soflam && mav->count == 6972 &&
+                  eod->count == 6972 && mav->start == 30 && eod->start == 30 && mav->hands == soflam->hands && eod->hands == soflam->hands,
+              "the MAV's and the EOD bot's tablets: rows of their own on the SOFLAM's draw 6972 from 30 and its hold");
+    }
     Check(box && box->moreCount == 2 && 10185 + box->more[0].count + box->more[1].count == 18420 && box->more[0].start == 10185 &&
               box->more[1].start == 10185 + 4458,
           "its draws follow each other through its 18420 indices");
@@ -265,7 +274,8 @@ void InRightHand() {
     const Bag bags[] = {{"Weapons/Gadgets/Medicbag/MedicBag", 1, 0.262f}, {"Weapons/Gadgets/Ammobag/Ammobag", 1, 0.238f},
                         {"Weapons/Gadgets/RadioBeacon/Radio_Beacon", 1, 0.166f}, {"Weapons/Gadgets/C4/C4", 1, 0.078f},
                         {"Weapons/Gadgets/SOFLAM/SOFLAM_PDA", 1, 0.167f}, {"Weapons/Gadgets/Claymore/Claymore", 1, 0.172f},
-                        {"Weapons/Gadgets/M15/M15", 1, 0.244f}, {"Weapons/Gadgets/T-UGS/T-UGS", 0, 0.064f}};
+                        {"Weapons/Gadgets/M15/M15", 1, 0.244f}, {"Weapons/Gadgets/T-UGS/T-UGS", 0, 0.064f},
+                        {"Weapons/Gadgets/MAV/MAV_PDA", 1, 0.167f}, {"Weapons/Gadgets/EODBot/EODBot_PDA", 1, 0.167f}};
     const float palms[2][3] = {{0.537f, 1.098f, 0.207f}, {-0.505f, 1.129f, 0.150f}};  // skin.cpp's kLeftPalm, kRightPalm
     for (const Bag& b : bags) {
         const itemrows::Row* r = itemrows::ByName(b.name);

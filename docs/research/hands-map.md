@@ -57,7 +57,7 @@ the shadow logs them), none acts yet but the M1911's.
 The Javelin's and the lone M320's draws are the campaign rows' (`recoilguns.h` bodies 22698, 12450), yet multiplayer reached the learner:
 their campaign rows don't host there. The crossbows have no unlock on our server (`XP4_Crossbow*` missing).
 
-## Gadgets (#80, #97): stage 2 reached by ten
+## Gadgets (#80, #97): stage 2 reached by twelve
 
 | Gadget | Kit, slot | Draw (frame bone) | In the hands |
 | --- | --- | --- | --- |
@@ -65,14 +65,14 @@ their campaign rows don't host there. The crossbows have no unlock on our server
 | Medic bag | Assault, 2-4 | 10155/0 (0) | right, 0.262 m from the palm |
 | Repair tool | Engineer, 5 | 3636/0 (0) | right |
 | M15 AT mine | Engineer, 5 | 6234/0 (0) | right, 0.244 m (held at its rim) |
-| EOD bot | Engineer, 5 | its tablet not seen | none yet |
+| EOD bot | Engineer, 5 | its tablet: the SOFLAM's 6972/30 (0) | right, 0.167 m (2026-12-20) |
 | Ammo box | Support, 4 | 10185/0 + 4458/10185 + 3777/14643 (0) | right, 0.238 m |
 | C4 | Support, 5 | 8070/7239 (7) | right, 0.078 m |
 | M18 Claymore | Support, 5 | 8124/0 (0) | right, 0.172 m |
 | M224 mortar | Support, 5 | 13155/0 | none: held by neither hand (0.57 m and more), set down |
 | T-UGS | Recon, 2 | 9126/0 (0) | **left**, 0.064 m (the first left-only item) |
 | SOFLAM | Recon, 2 | 6972/30 (0) | right, 0.167 m |
-| MAV | Recon, 2 | its tablet not seen | none yet |
+| MAV | Recon, 2 | its tablet: the SOFLAM's 6972/30 (0) | right, 0.167 m (2026-12-20) |
 | Radio beacon | Recon, 5 | 10914/0 (4; 1, 2, 3, 5 its aerial) | right, 0.166 m |
 
 The knife and the M67 are on the chest and in the hand (#35, #54, #55).
@@ -130,6 +130,6 @@ own body (the .44's 7032, the PP-2000's 12819, the M60E4's 25248, the USAS-12's 
    The class issues, as their titles say: #73 assault rifles, #74 carbines, #75 LMGs, #76 sniper rifles, #77 shotguns and PDWs (this table had them
    shifted till 2026-12-20).
 4. **Gadgets' own actions**: the beacon's aerial, the C4's detonator, the claymore's and M15's placing, the bags thrown down, the repair
-   tool's welding, the defibrillator's paddles; the MAV's and EOD bot's tablets found (their draws).
+   tool's welding, the defibrillator's paddles; the MAV's and EOD bot's tablets found (their draws: the SOFLAM's, 2026-12-20).
 5. **Attachments** (stage 5, #78): the `-Fit` run per optic and part over the guns that take it; rows for the optics without one.
 6. **Headset** (stage 6): the rows in `docs/HEADSET-CHECKS.md`, foundations first.

@@ -59,8 +59,11 @@ inline constexpr HandPart kAmmoBox[2] = {
 //   the claymore 8124 from 0: one rigid piece, 0.172 m from the right palm (0.133 the left: both hands on it, as the bags);
 //   the M15 mine 6234 from 0: its body bone 0 (964 of 1594), 0.244 m from the right palm (0.177 the left; a 0.31 m disc held at its rim);
 //   the T-UGS 9126 from 0: its body bone 0 (1651 of 3512; 1-6 the legs) in the LEFT hand, 0.064 m from its palm (the right only reaches a leg).
-// The MAV's and the EOD bot's tablets (MAV_PDA, EODBot_PDA) weren't seen by the learner: no draw known, no row. The mortar (13155 from 0) is held
-// by neither hand (0.57 m and more): set down, never carried in a hand, no row.
+// The MAV's and the EOD bot's tablets (MAV_PDA, EODBot_PDA) are the SOFLAM's: the same draw 6972 from 30, and the same hold to 0.1 mm (the sim bench,
+// 2026-12-20, `itemgrip 6972 30` with the EOD bot's in hand; the learner's "draw 6972 from 30 not learned: too short for a gun"). One draw for three
+// rows: ByDraw gives the first, the SOFLAM's, and everything it's used for (the kept kind, the hold) is the same; no kit carries two of them (the
+// SOFLAM and the MAV are both the Recon's slot 2). The mortar (13155 from 0) is held by neither hand (0.57 m and more): set down, never carried in a
+// hand, no row.
 inline constexpr HandPart kRadioBeacon[2] = {
     kNoPart,
     {4, {0.4731f, 0.5848f, -0.6589f, -0.4963f, -0.8810f, 0.3240f, -0.3449f, 0.9768f, 0.0118f, 0.7437f, 0.6685f, 0.2161f}},
@@ -138,6 +141,8 @@ inline constexpr Row kRows[] = {
     {"RadioBeacon/Radio_Beacon", 10914, 0, 4, kGadget, "the radio beacon", kRadioBeacon},
     {"Gadgets/C4/C4", 8070, 7239, 7, kGadget, "the C4", kC4},
     {"SOFLAM/SOFLAM_PDA", 6972, 30, 0, kGadget, "the SOFLAM", kSoflam},
+    {"MAV/MAV_PDA", 6972, 30, 0, kGadget, "the MAV's tablet", kSoflam},
+    {"EODBot/EODBot_PDA", 6972, 30, 0, kGadget, "the EOD bot's tablet", kSoflam},
     {"Claymore/Claymore", 8124, 0, 0, kGadget, "the claymore", kClaymore},
     {"Gadgets/M15/M15", 6234, 0, 0, kGadget, "the M15 mine", kM15},
     {"T-UGS/T-UGS", 9126, 0, 0, kGadget, "the T-UGS", kTugs},
