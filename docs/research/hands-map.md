@@ -107,6 +107,11 @@ own body (the .44's 7032, the PP-2000's 12819, the M60E4's 25248, the USAS-12's 
    **Two box guns draw their magazine apart from the body, with no palette:** the PDW-R (432 indices, 432/0 and 432/432) and the USAS-12 (714/0, 714/714);
    their bodies have no magazine bone (the PDW-R's 3 bones: trigger, handle, frame). Moving those by hand needs the draw's own transform: not done.
    Probed for the next ones: the SV-98's body has its magazine (bone 3) and bolt (1); the PP-2000's none that's clearly its magazine.
+   The SVD next (`svdrows.h`, `tools/svdtest.cpp`; row 105; `build\svdlive`): an AK-pattern magazine rocked 28 degrees, its hand fitted by `magfit grip`
+   on the game's own take of the seated one (palm and fingers within 1.5 mm). Its bolt holds open on the empty magazine (the handle 11.3 cm back in
+   every frame of the empty reload) and the game sends it home by drawing the handle 2.2 cm further and letting go: no release. In handmag that's
+   `boltCatch` with no `release` place (`handmag::HasRelease` false: neither slap nor the slide stop sends it home) and `leverLock` the held-open
+   distance, as a pistol's slide. Its 530 m/s is no other gun's: `IsBulletSpeed` has it by `svdrows::kSpeed`.
 4. **Gadgets' own actions**: the beacon's aerial, the C4's detonator, the claymore's and M15's placing, the bags thrown down, the repair
    tool's welding, the defibrillator's paddles; the MAV's and EOD bot's tablets found (their draws).
 5. **Attachments** (stage 5, #78): the `-Fit` run per optic and part over the guns that take it; rows for the optics without one.

@@ -195,6 +195,10 @@ struct Gun {
     // magazine from in front, its middle 6.1 cm ahead of it. 0: kGrabForward, every gun before it.
     float grabForward = 0.0f;
 };
+
+// A bolt catch with a release to slap (the M4's, the M27's ...): its place set. The SVD's catch has none (svdrows.h, 2026-12-20): its bolt held open on
+// an empty magazine goes home only by its handle drawn and let go, as the real one's.
+constexpr bool HasRelease(const Gun& gun) { return gun.boltCatch && (gun.release[0] != 0.0f || gun.release[1] != 0.0f || gun.release[2] != 0.0f); }
 // A row with its base grip (skin.cpp's positional rows: the row as it was, these three added).
 constexpr Gun WithBase(Gun gun, const float* hold, const float (*fingers)[12], const float* plate) {
     gun.baseHold = hold;

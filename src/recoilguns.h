@@ -375,7 +375,7 @@ inline constexpr Row kRows[] = {
       .roll = 0.9f, .yaw = 0.25f, .jitter = 0.1f, .burstFirst = 1.0f, .heldShare = 0.0f},
      0.0f, {1.0f, 1.0f, 1.0f, 0.75f, 0.75f, 0.5f, 0.75f, 0.5f}},
     // SVD: physics, a placeholder: 1.5 sqrt(2.2) = 2.2 cm, 1.8 sqrt(3.4 / 1.2) = 3.0 deg
-    {"SVD", "weapons/svd/svd", nullptr, recoil::Kind::kMarksman, 0, 260.0f, 530.0f, 11, 1,
+    {"SVD", "weapons/svd/svd", "svd", recoil::Kind::kMarksman, 17529, 260.0f, 530.0f, 11, 1,
      {1.5f, -0.3f, -0.1f, 6.0f, 1.0f, 0.34f, 250.0f, 0.35f},
      {{1.5f, 1.5f}, {1.5f, 1.5f}, {1.5f, 1.5f}}, {{-0.3f, -0.3f}, {-0.3f, -0.3f}, {-0.3f, -0.3f}},
      {{-0.1f, -0.1f}, {-0.1f, -0.1f}, {-0.1f, -0.1f}}, {{6.0f, 6.0f}, {6.0f, 6.0f}, {6.0f, 6.0f}},
