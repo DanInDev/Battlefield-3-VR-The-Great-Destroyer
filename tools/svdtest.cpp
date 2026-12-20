@@ -100,11 +100,11 @@ int main() {
                   std::string::npos &&
               skin.find("constexpr HeldMagBones kSvdBones{.gun = &svdrows::kMag") != std::string::npos,
           "its kHeldKinds row and its magazine bones");
-    Check(togetherpolicy::ServerTriedRow(20) && !togetherpolicy::ServerTriedRow(21) && skin.find("kOptInSvd = kOptInA91 + 1;") != std::string::npos,
+    Check(togetherpolicy::ServerTriedRow(20) && skin.find("kOptInSvd = kOptInA91 + 1") != std::string::npos,
           "together mode only: its opt-in (20) tried on our server, no campaign word");
-    Check(skin.find("std::size(kGuns) == svdrows::kSpreadRow + 1 && kGuns[svdrows::kSpreadRow].speed == svdrows::kSpeed") != std::string::npos &&
+    Check(skin.find("kGuns[svdrows::kSpreadRow].speed == svdrows::kSpeed") != std::string::npos &&
               skin.find("    if (v == svdrows::kSpeed)\r\n        return true;") != std::string::npos,
-          "its spread row the table's last, at its 530 m/s, which IsBulletSpeed has by its row");
+          "its spread row, at its 530 m/s, which IsBulletSpeed has by its row");
 
     std::printf("3 the dump\n");
     meshdump::Mesh m;

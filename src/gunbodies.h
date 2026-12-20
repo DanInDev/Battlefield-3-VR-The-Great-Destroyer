@@ -1168,6 +1168,35 @@ inline constexpr float kSvdHull[21][3] = {
 inline constexpr loose::Spec kSvd{.name = "svdgun", .boxMin = {-0.0252f, -0.0643f, -0.0964f}, .boxMax = {0.0238f, 0.1036f, 1.1273f}, .sweep = 0.0f, .sag = 0.0f,
     .massEmpty = 4.3000f, .massRound = 0.0220f, .capacity = 10, .bounce = 1.0000f, .keep = true, .hull = kSvdHull, .hullPoints = 21};
 
+// M39 EMR: 25074@312, frame bone 3, core bone 3 (9231 of 9637 vertices), nothing left out;
+// kept 9637 vertices; its middle (0.000 0.021 0.503), its footprint 3.7 cm wide, its keel at x 0.006; 22 hull points, the rest from 20.
+inline constexpr float kM39Hull[22][3] = {
+    {0.0060f, -0.1104f, -0.0481f},  // keel back
+    {0.0060f, -0.1343f, 0.2124f},  // keel middle
+    {0.0060f, -0.1141f, 0.5278f},  // keel front
+    {0.0145f, 0.0379f, -0.0481f},  // back end
+    {0.0060f, 0.0438f, 1.2627f},  // front end
+    {-0.0192f, 0.0961f, 0.3643f},  // gap
+    {-0.0073f, 0.0963f, 1.1621f},  // gap
+    {-0.0439f, 0.0111f, 0.0548f},  // gap
+    {-0.0166f, 0.0751f, -0.0029f},  // gap
+    {0.0334f, 0.0886f, 0.3655f},  // gap
+    {-0.0350f, -0.0241f, -0.0481f},  // gap
+    {-0.0388f, 0.0294f, 0.9209f},  // gap
+    {0.0350f, -0.0241f, -0.0481f},  // gap
+    {0.0269f, 0.0703f, 0.0119f},  // gap
+    {0.0388f, 0.0303f, 0.9209f},  // gap
+    {-0.0114f, 0.0546f, 1.2627f},  // gap
+    {-0.0187f, -0.1254f, 0.2163f},  // guard
+    {0.0035f, 0.0654f, 1.2627f},  // gap
+    {0.0060f, -0.0886f, -0.0481f},  // gap
+    {-0.0226f, -0.0836f, -0.0481f},  // guard
+    {0.0439f, 0.0111f, 0.0548f},  // gap
+    {-0.0381f, 0.0575f, 0.0331f},  // gap
+};
+inline constexpr loose::Spec kM39{.name = "m39gun", .boxMin = {-0.0450f, -0.0964f, -0.1529f}, .boxMax = {0.0450f, 0.1375f, 1.1579f}, .sweep = 0.0f, .sag = 0.0f,
+    .massEmpty = 6.6000f, .massRound = 0.0254f, .capacity = 10, .bounce = 1.0000f, .keep = true, .hull = kM39Hull, .hullPoints = 22};
+
 // SMAW (its case on): 21756@21756, frame bone 0, core bone 2 (3886 of 4163 vertices), nothing left out;
 // kept 4163 vertices; its middle (-0.009 0.071 0.036), its footprint 3.9 cm wide, its keel at x 0.000; 22 hull points, the rest from 21.
 // its case: bone 1's 257 vertices, at home (their middle 5.4 mm from it).
@@ -1268,6 +1297,7 @@ inline constexpr Body kBodies[] = {
     {"l85a2", &kL85a2, {-0.0292f, -0.1957f, -0.0452f}, {0.0351f, 0.0515f, 0.7354f}, kMetal, 13},
     {"a91", &kA91, {-0.0295f, -0.2030f, -0.0062f}, {0.0361f, 0.0869f, 0.6538f}, kMetal, 11},
     {"svd", &kSvd, {-0.0319f, -0.0831f, 0.0361f}, {0.0211f, 0.0879f, 1.2598f}, kMetal, 14},
+    {"m39", &kM39, {-0.0498f, -0.1343f, -0.0481f}, {0.0450f, 0.0996f, 1.2627f}, kMetal, 20},
     {"smaw", &kSmaw, {-0.1099f, -0.1771f, -0.7259f}, {0.0832f, 0.1792f, 0.6399f}, kHeavy, 21},
     {"smaw_bare", &kSmawBare, {-0.1099f, -0.1771f, -0.1912f}, {0.0832f, 0.1792f, 0.6399f}, kHeavy, 20},
 };

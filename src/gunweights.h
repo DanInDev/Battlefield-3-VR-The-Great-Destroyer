@@ -24,7 +24,6 @@ inline constexpr Weight kWeights[] = {
     {"M60E4", 10.0f, 0.025f},       // 7.62 mm NATO, belted
     {"USAS-12", 5.5f, 0.045f},      // 12 gauge
     {"DAO-12", 4.2f, 0.045f},       // the Armsel Striker
-    {"M39 EMR", 6.6f, 0.025f},      // without its scope (7.5 kg with it); 7.62 mm NATO
     {"M40A5", 6.6f, 0.025f},        // without its scope
     {"SV-98", 5.8f, 0.022f},        // without its scope; 7.62x54R
     {"M82A3", 14.0f, 0.114f},       // without its scope; .50 BMG
