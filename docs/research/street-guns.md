@@ -19,6 +19,26 @@ before this lane; `f2000 1`, `sg553 1`, `mp7 1`, `g36c 1`, `p90 1` give the mod'
 | G36C | `g36c` | `src/g36crows.h` | 21105/0 | **Built 2026-12-09** (builder 3), off by default (`g36c 1` on), `tools/g36ctest.cpp` 31 checks pass, its zoomed eye proven offline (Z1's `G36C_zoom2.txt`); **not yet run in the game** (section 5) |
 | P90 | `p90` | `src/p90rows.h` | 16398/0 | **Built 2026-12-09** (builder 3), off by default (`p90 1` on), `tools/p90test.cpp` 32 checks pass, its zoomed eye proven offline (`P90_zoom.txt`); **not yet run in the game** (section 6) |
 
+**Run in together mode, 2026-12-20 (the sim bench, `vu/main` 5ad5607).** The same five meshes are the multiplayer guns' (each body among the learned
+ones: 18720, 17937, 24186, 21105, 16398; the AS Val's 15012 too), so with its word on each gun's row takes over from the learned one on our server.
+Run as CLAUDE.md's pitfall of that day says (both sim controllers lost so the stand-in holds the gun and `heldtest`'s left hand runs, the poses still
+going to the server; `ammo <me> empty` for a dry gun; the bots set peaceful). The runbook's L steps 1, 3 to 7 (the hand's), by the log:
+
+| Gun | Step 1 | `heldtest 1` on a dry gun | `heldtest 2` | `heldtest 3`, `4` | `heldtest 6` |
+| --- | --- | --- | --- | --- | --- |
+| F2000 | 18720 in hand, scatter in 1 place, "zoomed eye isn't measured" | out, fresh, home, handle 100 mm, **a round chambered** | no knock | 100 mm each | X: "ejected, out of its well and falling" |
+| G36C | 21105, scatter 1, no zoomed-eye line | the same, chambered | knocked the old out at 2.01 m/s | 100 mm | hand only (no button) |
+| SG 553 | 17937, scatter 1, "zoomed eye isn't measured" | the same, the handle 80 mm (its stop), chambered | knocked out at 2.09 m/s | 80 mm | "touched the old one at 0.71 m/s: too gently" |
+| P90 | 16398, scatter 1, no zoomed-eye line | the same (off along its way and on), chambered | no knock (`noKnock`) | 100 mm | hand only |
+| AS Val | 15012, scatter 1, its eye's line | the same, chambered | | 100 mm | |
+| MP7 | 24186, scatter 1, its eye's line | nothing (its reload by hand refused, as built) | | | X held: the server's reload, 0/168 -> 20/148 |
+
+Each reload by hand reached the server: "in, ... 0/217 -> 30/187" (the F2000), and so on for each. The F2000's step 3 expects "drawn 142 mm" (its
+handle's 141.6 mm travel), but the scripted hand draws 10 cm, as the other guns' steps say: 100 mm chambers it. The first run of this table found the
+dry-gun fault fixed that day (a server's count after the hand's magazine taken for the game's reload: #72's comment, picktest T26). **Not run:** the
+stills and films in both eyes (step 8 and the release rule's hold), the dry fire at a target, the NoOptics scans, the campaign's street pickups; nor
+any of it in the campaign. So each default stays off.
+
 Everything under "In VR" below comes from the rows and the offline tests: nobody has held any of the five in the headset yet. The runbook (all five)
 is section 7, what the owner checks section 8, the merge notes section 9, what the next builder must know section 10.
 
