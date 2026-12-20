@@ -280,6 +280,7 @@ struct DryIn {
     bool nameWithIt = true;     // the slot's name (otherGun's) read with this very firing state (ammo's read of the slot this frame holds it)
     bool magOut = false;        // its magazine out (skin's)
     bool seated = false;        // a magazine seated by hand this frame
+    bool seatedLately = false;  // ... or within kSeatCountsMs: on a server its count rises when the server mod fills the gun, a moment after the seat
 };
 struct DryOut {
     DrySeen what = DrySeen::kNone;
@@ -777,6 +778,11 @@ template <class Row> inline bool OtherGun(const Row* drawn, const Row* inSlot) {
     return drawn && inSlot && drawn != inSlot;
 }
 
+// How long after a magazine seated by hand its count may still rise (DryIn::seatedLately): on a server the server mod fills the gun when the hand's
+// "in" reaches it, held back up to 0.8 s (bfvr-sync's ammo.minSwap) and then told back over the network; a rise in that time is the hand's magazine,
+// never the game's reload, which would chamber a round the lever never did (the sim bench's F2000, 2026-12-20: picktest T26).
+constexpr unsigned long long kSeatCountsMs = 3000;
+
 inline DryOut SeeDry(const DryIn& in) {
     DryOut out;
     if (!in.nameWithIt) {
@@ -797,7 +803,7 @@ inline DryOut SeeDry(const DryIn& in) {
     }
     if (in.was > 1 && in.now <= 1 && !in.magOut)
         out.what = DrySeen::kRunDry;
-    else if (in.was >= 0 && in.now > in.was + 4 && !in.seated)
+    else if (in.was >= 0 && in.now > in.was + 4 && !in.seated && !in.seatedLately)
         out.what = DrySeen::kReloaded;
     return out;
 }

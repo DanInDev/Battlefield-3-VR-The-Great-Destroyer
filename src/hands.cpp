@@ -10880,6 +10880,9 @@ void Update(const XrPosef& head) {
                 if (workhand::LeverChambers(heldMag.charged, g_heldDry, skin::MagazineOut(), heldMag.beltReady, counted, loaded)) {
                     g_heldDry = false;
                     Log("Held magazine: a round chambered");
+                } else if (g_heldDry) {
+                    // (Why a dry gun's lever chambered nothing: the bench's sim run of the street guns, 2026-12-20, had no word of it.)
+                    Log("Held magazine: nothing chambered: %s", workhand::WhyNotChambered(skin::MagazineOut(), heldMag.beltReady, counted, loaded));
                 }
                 // (A bolt that locks back stays there with nothing to chamber: not the sound of it going home.)
                 if (!magGun || !magGun->boltCatch || !g_heldDry)
@@ -10929,6 +10932,7 @@ void Update(const XrPosef& head) {
             d.otherGun = pickrules::OtherGun(drawnRow, slotRow);
             d.nameWithIt = ammo::SlotFiringRead(dryHandSlot) == dryFiring || s_nameWaits >= 72;
             d.magOut = skin::MagazineOut(), d.seated = heldMag.seated;
+            d.seatedLately = g_seatedAt && GetTickCount64() - g_seatedAt < pickrules::kSeatCountsMs;
             const pickrules::DryOut dry = pickrules::SeeDry(d);
             s_nameWaits = dry.what == pickrules::DrySeen::kWaiting ? s_nameWaits + 1 : 0;
             static bool s_saidOther = false;

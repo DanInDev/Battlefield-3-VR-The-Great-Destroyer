@@ -75,6 +75,18 @@ inline bool NoLongerAtWork(int busy, int work, bool freeOn, bool lying) {
 inline bool LeverChambers(bool charged, bool dry, bool magazineOut, bool beltReady, bool counted, int loaded) {
     return charged && dry && !magazineOut && beltReady && counted && loaded > 1;
 }
+// Why a lever drawn far enough on a dry gun chambered nothing (LeverChambers' own conditions, the first that failed), for the log.
+inline const char* WhyNotChambered(bool magazineOut, bool beltReady, bool counted, int loaded) {
+    if (magazineOut)
+        return "the magazine is out";
+    if (!beltReady)
+        return "the belt isn't laid with the lid shut";
+    if (!counted)
+        return "the gun's count isn't known (on a server: none told lately)";
+    if (loaded <= 1)
+        return "nothing in the magazine to chamber";
+    return "the gun had a round already";
+}
 
 // A held gun fires (hands.cpp's HeldChamberEmpty the other way round): a round chambered, its belt laid and its lid shut, no handle resting in its notch.
 inline bool HeldMayFire(bool dry, bool beltBlocked, bool notchBlocked) {

@@ -1129,6 +1129,23 @@ void T25() {
 
 }  // namespace
 
+// T26: on a server the hand's magazine fills the gun a moment after it seats (the server mod sets the count: 0.8 s at most held back, then the
+// network): SeeDry takes that rise for the hand's own magazine, not the game's reload, so a dry gun stays dry till its lever is pulled. (The sim bench,
+// 2026-12-20: the F2000 emptied, heldtest 1's magazine out and in, its count 0 -> 30 a frame after "rocked home": kReloaded cleared the dry gun,
+// and the lever drawn 100 mm chambered nothing, as the gun counted a round in the chamber already.)
+void T26() {
+    pickrules::DryIn d;
+    d.was = 1, d.now = 1, d.firingWas = 7, d.firing = 7;
+    Check(pickrules::SeeDry(d).what == pickrules::DrySeen::kNone, "T26", "a dry gun's count unchanged: nothing seen");
+    d.now = 31;
+    Check(pickrules::SeeDry(d).what == pickrules::DrySeen::kReloaded, "T26", "its count up by a whole magazine with no hand's seat near: the game's own reload (chambers)");
+    d.seated = true;
+    Check(pickrules::SeeDry(d).what == pickrules::DrySeen::kNone, "T26", "... in the very frame a hand seated one (the campaign's own count, written at the seat): not a reload, as before");
+    d.seated = false, d.seatedLately = true;
+    Check(pickrules::SeeDry(d).what == pickrules::DrySeen::kNone, "T26", "... a moment after a hand seated one (a server's count, told back later): not a reload either");
+    Check(pickrules::kSeatCountsMs >= 2000 && pickrules::kSeatCountsMs <= 5000, "T26", "the window a seat's count may come in: 2 to 5 s (the server's 0.8 s hold, then the network)");
+}
+
 int main() {
     T1();
     T2();
@@ -1155,6 +1172,7 @@ int main() {
     T23();
     T24();
     T25();
+    T26();
     std::printf("%d of %d checks failed\n", g_failed, g_counted);
     return g_failed;
 }
