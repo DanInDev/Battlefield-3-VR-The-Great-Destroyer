@@ -251,3 +251,12 @@ read and carried along, and a fifth on subagents, most of that on repeat verifie
 - 2026-12-17 (#100): `bring` on sloping ground leaves the bot hanging from its parachute and the shots pass under it: stand on level ground. On Conquest it took a bot sitting in a vehicle and
   said "moved" though nothing stood there (fixed the same day). A prompt or a use key tried in
   Conquest's first 40 s fails (the round is restarting).
+- 2026-12-20: **a reload by hand checked end to end on a server** (the server's count too) needs the sim bench: the plain bench sends no pose, and the
+  magazine counts ride the pose reply (posebridge's `GET /pose`, only with a pose under 500 ms old), so the server never hears the hand's magazine
+  there. `heldtest N`'s scripted left hand needs the stand-in (`input::StandInLeftPose`), which steps in only while the controllers aren't tracked: on the
+  sim bench `set 'standin 1' '<gun word> 1'`, `sim '0 left lost' '0 right lost'`, give the gun, `rcon bfvr.sync ammo <me> empty` for a dry one, then
+  `heldtest 1`. `install -Sim` writes a fresh `weapon.txt`: set its lines again after each. The sim trigger doesn't fire the M60E4 or the F2000 (the count
+  stays): empty a gun with `ammo <me> empty`. With `ammo off` a VR soldier's `out` is ignored (`tap (off on this server)`).
+- 2026-12-20: one client crash, C0000005 reading 0 at `vu.exe+D8C3E2` (stack `vu.exe+D978DC`, `+C69399`, `+CC96C4`), a moment after the F2000 was given
+  with both sim controllers lost and the stand-in on ("Launcher: the game's arms at rest on it: kept"). The same steps after a restart didn't crash.
+  Not looked into; if it comes again, note what was given and held.
