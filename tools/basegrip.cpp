@@ -65,6 +65,10 @@ constexpr float kDeg = kPi / 180.0f;
 float kLine[2] = {0.0003f, -0.0584f};
 float kBaseZ = 0.2795f, kNoseZ = 0.3984f;
 bool g_shell12g = false;
+// "loader44" among the arguments: the same pinch on the .44 Magnum's speedloader by its knob (its draw 7032 from 0, bone 4, on that bone: its line x -0.0001,
+// y -0.1330, its knob's end at z 0.1058, its rounds' side at 0.1391: src/taurus44rows.h), its outline as it is (the knob 17 mm across, then the 44 mm body:
+// no hull over the step, so the fingers find the knob). Its gloves' dump, mesh_13755_15051_*, with it in the folder (weapon.txt "dumpown 13755 15051").
+bool g_loader44 = false;
 // The game's own pinch on the round's rim (src/m320.cpp kBones7350): its palm, bone 1, from the gloves' bind space into the round's bone. The round is turned about
 // its own length as near that as goes (tools/roundfit.cpp's RoundTurn), so going over from the game's pinch to this grip swings it without spinning it.
 constexpr float kPinchPalm[12] = {0.715837f, 0.657457f, -0.235217f, -0.987313f, -0.607637f, 0.752485f, 0.254053f, -0.632581f, 0.344026f, -0.038934f, 0.938152f, -0.097090f};
@@ -112,7 +116,9 @@ Mesh g_round;
 std::vector<int> g_roundUsed;  // the vertices its triangles use (its buffer holds others)
 
 bool MeasureRound(const std::string& dir) {
-    if (!(g_shell12g ? LoadDraw(dir, 450, 0, {}, g_round, -1, 0, 13701) : LoadDraw(dir, 1440, 0, {}, g_round, -1, 0, 7848)))
+    if (!(g_loader44  ? LoadDraw(dir, 7032, 4, {}, g_round, 4, 0, 0)
+          : g_shell12g ? LoadDraw(dir, 450, 0, {}, g_round, -1, 0, 13701)
+                       : LoadDraw(dir, 1440, 0, {}, g_round, -1, 0, 7848)))
         return false;
     std::vector<char> used(g_round.pos.size() / 3, 0);
     for (int t : g_round.tris)
@@ -139,6 +145,24 @@ bool MeasureRound(const std::string& dir) {
         if (used[v])
             pts.push_back({g_round.pos[v * 3 + 2], std::hypot(g_round.pos[v * 3] - p.axis[0], g_round.pos[v * 3 + 1] - p.axis[1])});
     std::sort(pts.begin(), pts.end());
+    if (g_loader44) {
+        // (Its outline by the millimetre: each slice's widest, kept as steps, the knob's and the body's.)
+        for (float z0 = lo; z0 <= hi; z0 += 0.001f) {
+            float r = -1.0f;
+            for (const auto& q : pts)
+                if (q.first >= z0 && q.first < z0 + 0.001f + (z0 + 0.001f > hi ? 1.0f : 0.0f))
+                    r = std::max(r, q.second);
+            if (r >= 0.0f)
+                p.z.push_back(z0), p.r.push_back(r);
+        }
+        if (p.z.empty())
+            return false;
+        p.body = p.r[0], p.bodyEnd = p.z[0];
+        for (size_t i = 1; i < p.z.size(); ++i)
+            if (p.r[i] >= p.body - 0.0002f)
+                p.bodyEnd = p.z[i], p.body = std::max(p.body, p.r[i]);
+        return true;
+    }
     std::vector<std::pair<float, float>> hull;
     for (const auto& q : pts) {
         while (hull.size() >= 2) {
@@ -1433,6 +1457,9 @@ int main(int argc, char** argv) {
         if (!std::strcmp(argv[i], "shell12g")) {
             g_shell12g = true;
             kLine[0] = -0.0013f, kLine[1] = -0.1026f, kBaseZ = 0.049f, kNoseZ = 0.113f;
+        } else if (!std::strcmp(argv[i], "loader44")) {
+            g_loader44 = g_shell12g = true;  // (the shell's names and pinch otherwise)
+            kLine[0] = -0.0001f, kLine[1] = -0.1330f, kBaseZ = 0.1058f, kNoseZ = 0.1391f;
         }
     if (!Setup(dir))
         return 1;

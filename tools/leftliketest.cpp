@@ -109,6 +109,7 @@
 #include "../src/pistolposes.h"
 #include "../src/rocketposes.h"
 #include "../src/sg553rows.h"
+#include "../src/loaderposes.h"
 #include "../src/shellposes.h"
 #include "meshdump.h"
 #include "leverv.h"
@@ -779,6 +780,7 @@ const Named kShipped[] = {
     {"magposes::kFim92LiftFingers[6]", magposes::kFim92LiftFingers[6]},
     {"shellposes::kFingers", shellposes::kFingers}, {"rocketposes::kFingers", rocketposes::kFingers}, {"m320carry::kFingers", m320carry::kFingers},
     {"m224hold::kLeftHand", m224hold::kLeftHand},
+    {"loaderposes::kFingers", loaderposes::kFingers},  // (the .44's speedloader by its knob, 2026-12-20: basegrip's pinch fitted on the new glove)
     // Merged into int-1209 on 2026-12-09, fitted on the old glove that day (the palm 1.15 across, the fingers at 0.88): the AS Val's magazine and
     // its two levers (lane-asval-1209: the magazine and the lever over the top rigid, the lever from below widened) and every gun's magazine held by
     // its base (lane-magbase-1209, all twelve widened). The widened ones fitted again at the glove's own width the same day (rigid now; l9).
@@ -1439,7 +1441,8 @@ int main(int argc, char** argv) {
                                     {"pistolposes.h", "kFlat"},        {"pistolposes.h", "kSeated"},        {"pistolposes.h", "kGamePinch"},
                                     {"pistolposes.h", "kCarryG2"},     {"pistolposes.h", "kSlide"},         {"pistolposes.h", "kSlideLeft"},
                                     {"pistolposes.h", "kSlidePinch"},  {"rocketposes.h", "kFingers"},       {"shellposes.h", "kFingers"},
-                                    {"m320.cpp", "kBones7350"},        {"m320.cpp", "kBones7433"},          {"m320.cpp", "kBones7469"}};
+                                    {"m320.cpp", "kBones7350"},        {"m320.cpp", "kBones7433"},          {"m320.cpp", "kBones7469"},
+                                    {"loaderposes.h", "kFingers"}};
         std::vector<std::string> outsideFiles;
         for (const char* pattern : {"src\\*.h", "src\\*.cpp"}) {
             WIN32_FIND_DATAA source{};
