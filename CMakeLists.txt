@@ -102,6 +102,7 @@ add_library(bf3vr SHARED
     src/pickparts.cpp
     src/m320.cpp
     src/shellload.cpp
+    src/cylinder.cpp
     src/pump.cpp
     src/rocket.cpp
     src/pistolmag.cpp
@@ -851,6 +852,12 @@ target_link_libraries(m9test PRIVATE OpenXR::headers)
 # each naming a row once, the figures within a gun's; gunlearn.cpp's Weigh writes them to the learned body and gunmechrun.cpp calls it with the held
 # body and its slot's row.
 add_executable(gunweightstest tools/gunweightstest.cpp)
+
+# The .44 Magnum's cylinder by hand (src/cylinder.h, 2026-12-20) on scripted frames: its rig against the game's own reload as recorded (the crane's stop, the
+# speedloader's seat), the latch, the crane as a hinge (gravity, a flick, the other hand's squeeze and push), the ejector, the speedloader from the belly onto
+# the axis, shots turning it, the game's own reload; against its dump (build\taurus44live, skipped without it) the cylinder, bore and rod.
+add_executable(cylindertest tools/cylindertest.cpp src/cylinder.cpp)
+target_compile_definitions(cylindertest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 
 # The PKP Pecheneg (Operation Swordbreaker), offline: skin.cpp's own rows for it (src/pkprows.h) against its mesh dumps (build\mesh_23298_2310_*, 2310_0, the
 # gloves' 13755_15051), its shape (build\guns\pkp.bin) and its recordings (build\survey\PKP_*.bin), skipped without them; its fitted hands (each its own
