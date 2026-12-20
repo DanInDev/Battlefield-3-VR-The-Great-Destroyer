@@ -3666,6 +3666,21 @@ bool FireButton(const Mapping& m, bool rightDown, float leftPull, float rightPul
         // The .44's cylinder not latched home (cylinder.h): no shot (held off till the trigger's let go).
         g_fireHeldOff = true;
         Log("Input: the trigger didn't fire: the .44's cylinder is open (swing it home till it latches)");
+    } else if (down && !g_fireHeldOff && hands::TurnBoltWhyNot() == 1) {
+        // The M98B's bolt by hand (turnbolt.h) not home and turned down on a live round: no shot (held off till the trigger's let go: the pull that fired,
+        // still held as the count sees the shot, comes here too, and is held off without a word).
+        g_fireHeldOff = true;
+        if (!g_pullSent)
+            Log("Input: the trigger didn't fire: the M98B's bolt isn't home and turned down on a live round (work the bolt)");
+    } else if (down && !g_fireHeldOff && hands::TurnBoltWhyNot() == 2) {
+        // ... home on a live round, but the game's own bolt cycle after the last shot (1.3 s, played unseen) isn't over: it fires nothing till then, so the
+        // shot waits for it (not held off: it goes as soon as it may, the trigger still pulled).
+        static ULONGLONG s_saidAt = 0;
+        if (const ULONGLONG at = GetTickCount64(); at - s_saidAt > 1000) {
+            s_saidAt = at;
+            Log("Input: the trigger waits: the game's own bolt cycle after the M98B's last shot isn't over");
+        }
+        down = false;
     } else if (down && !g_fireHeldOff && hands::TubeOutOfBattery()) {
         // A pump action's fore-end off home (pump.h): out of battery, as the handle's (held off till the trigger's let go).
         g_fireHeldOff = true;

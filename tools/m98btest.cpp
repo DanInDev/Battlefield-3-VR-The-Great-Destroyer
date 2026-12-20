@@ -26,8 +26,8 @@
 //       draw or an attachment asks SightOn or AttachOn, so with m98b off the scope is no gun's, as before its rows); its flash suppressor, bipod and
 //       rounds' draw in kHeldParts; its name (gunprofile.h's row 22, after the SCAR-H's 19, the Javelin's 20
 //       and the standalone M320's 21), its recoil row (body 17274, shape m98b), its kick row, its shape recipe, its body and gunbodyfit's row; its clips
-//       in gamesounds' cuts at m98brows.h's times; the bolt module called by nothing in play (hands.cpp and skin.cpp never call turnbolt::Update) and
-//       refused by m98brows.h's static_assert
+//       in gamesounds' cuts at m98brows.h's times; the bolt module in play (hands.cpp's hands_turnbolt.inl updates it, skin.cpp's skin_turnbolt.inl
+//       draws it, input.cpp holds the trigger off by it) on its measured numbers (m98brows.h's static_assert)
 //   M1  the rows against its mesh (build\mesh_17274_0_*, mesh_552_17274_*, mesh_17826_17826_*: gamesounds --mesh, then m98btest --rest): its draws and
 //       their bones, its magazine's box, its trigger, its knob, its bolt's front, the bore, the muzzle brake's front, the port's opening, its rounds
 //   M2  its attachments' own meshes (build\gamemesh\<mesh>\: the ballistic scope's glass, the flash suppressor's length, the bipod's bones and legs, the
@@ -83,10 +83,22 @@ void T1() {
     const turnbolts::Bolt* b = turnbolts::For("M98B");
     const bool knob = b && kKnob[0] >= b->knobMin[0] && kKnob[0] <= b->knobMax[0] && kKnob[1] >= b->knobMin[1] && kKnob[1] <= b->knobMax[1] &&
                       kKnob[2] >= b->knobMin[2] && kKnob[2] <= b->knobMax[2] && kKnob[0] < -0.05f;  // (on the ball, out of the gun's RIGHT)
-    const bool order = kCaseOut < kRoundOut && kRoundOut <= kFeedFrom && kFeedFrom < kTravel && Near(kFeedFrom, kBoltFront - kTopRoundBase, 1e-6f) &&
-                       Near(kTravel - kFeedFrom, 0.005f, 1e-6f) && Near(kCaseOut, kRoundLength * 0.740f, 1e-6f) && kRoundOut == kRoundLength;
-    const bool bolt = kBolt.axis[0] == kBore[0] && kBolt.axis[1] == kBore[1] && kBolt.knob[2] == kKnob[2] && Near(kBolt.lift * kDegrees, 60.0f, 0.01f) &&
-                      kBolt.travel == kTravel && kBolt.caseOut == kCaseOut && kBolt.roundOut == kRoundOut && kBolt.feedFrom == kFeedFrom;
+    // (Measured from the shot's recording: the face back past the top round's base, 10.7 cm, long before the stop; what's chambered out by it.)
+    const bool order = kCaseOut < kRoundOut && kRoundOut <= kFeedFrom && kFeedFrom < kTravel && kFeedFrom > kBoltFront - kTopRoundBase &&
+                       kCaseOut > kRoundLength && Near(kTravel, 0.1524f, 1e-6f);
+    // The bolt's bone moved by the module as the game's own cycle had it (the recording, bone 2 on the frame): turned up 66.6 degrees, its origin at
+    // (-0.0696 0.0424 0.0313); then at its stop, z -0.1209 (within 1.5 mm).
+    float up[12], stop[12], upAt[3], stopAt[3];
+    turnbolt::BoltMove(kBolt, kBolt.lift, 0.0f, up);
+    turnbolt::BoltMove(kBolt, kBolt.lift, kTravel, stop);
+    for (int i = 0; i < 3; ++i) {
+        upAt[i] = up[i * 4] * kBoltRest[0] + up[i * 4 + 1] * kBoltRest[1] + up[i * 4 + 2] * kBoltRest[2] + up[i * 4 + 3];
+        stopAt[i] = stop[i * 4] * kBoltRest[0] + stop[i * 4 + 1] * kBoltRest[1] + stop[i * 4 + 2] * kBoltRest[2] + stop[i * 4 + 3];
+    }
+    const bool recorded = Near(upAt[0], -0.0696f, 0.0015f) && Near(upAt[1], 0.0424f, 0.0015f) && Near(upAt[2], 0.0313f, 0.0015f) &&
+                          Near(stopAt[0], -0.0696f, 0.0015f) && Near(stopAt[1], 0.0424f, 0.0015f) && Near(stopAt[2], -0.1209f, 0.0015f);
+    const bool bolt = kBolt.axis[0] == kBore[0] && kBolt.axis[1] == kBore[1] && kBolt.knob[2] == kKnob[2] && Near(kBolt.lift * kDegrees, 66.6f, 0.01f) &&
+                      kBolt.travel == kTravel && kBolt.caseOut == kCaseOut && kBolt.roundOut == kRoundOut && kBolt.feedFrom == kFeedFrom && recorded;
     const bool sights = kUp == 0.0f && Near(kSights[1], kScopeSocket[1] + kScopeEyepiece[1], 0.0002f) && kSights[2] == kMuzzle[2];
     const bool muzzle = Near(kMuzzle[2], kFlashSocket[2] + kFlashLength, 0.0002f) && Near(kMuzzle[1], kFlashSocket[1], 0.001f) &&
                         kMuzzle[2] > kBareMuzzle[2] && Near(kBareMuzzle[1], kBore[1], 0.0005f);
@@ -96,12 +108,12 @@ void T1() {
     const bool palms = std::memcmp(kStandInRightPalm, kM4a1RightPalm, sizeof(kM4a1RightPalm)) == 0 && kStandInLeftPalm[0] == kM4a1LeftPalm[0] &&
                        kStandInLeftPalm[2] == kM4a1LeftPalm[2] && Near(kStandInLeftPalm[1] - kForeEndBottom, kM4a1LeftPalm[1] - kM4a1HandguardBottom, 1e-6f);
     const bool port = kPort[2] > kPortRear && kPort[2] < kPortFront && Near(kPort[2], (kPortRear + kPortFront) * 0.5f, 0.0005f) && kPort[0] < 0.0f;
-    const bool unmeasured = !kPalmsMeasured && !kEyeMeasured && !kKickMeasured && !kBoltMeasured && !kMagByHand && !kScopeEyeMeasured;
-    char what[700];
+    const bool unmeasured = !kPalmsMeasured && !kEyeMeasured && !kKickMeasured && kBoltMeasured && !kMagByHand && !kScopeEyeMeasured;
+    char what[900];
     std::snprintf(what, sizeof(what), "the knob (%.4f %.4f %.4f) on the family's ball %d; a case out at %.4f, a round %.4f, the next up %.4f, the stop %.4f %d; the "
-                                      "bolt's row %d; its sights the scope's line y %.4f at z %.4f, up 0 %d; its muzzle the flash suppressor's front %.4f %d; the "
+                                      "bolt's row %d (the recording: up at %.4f %.4f %.4f, the stop %.4f); its sights the scope's line y %.4f at z %.4f, up 0 %d; its muzzle the flash suppressor's front %.4f %d; the "
                                       "scope %.2fx (the game's zoom %.3f) %d; the stand-in palms %d; the port %d; unmeasured %d",
-                  kKnob[0], kKnob[1], kKnob[2], knob, kCaseOut, kRoundOut, kFeedFrom, kTravel, order, bolt, kSights[1], kSights[2], sights, kMuzzle[2],
+                  kKnob[0], kKnob[1], kKnob[2], knob, kCaseOut, kRoundOut, kFeedFrom, kTravel, order, bolt, upAt[0], upAt[1], upAt[2], stopAt[2], kSights[1], kSights[2], sights, kMuzzle[2],
                   muzzle, kScopePower, power, scope, palms, port, unmeasured);
     Check(knob && order && bolt && sights && muzzle && scope && palms && port && unmeasured, "T1", what);
 }
@@ -465,15 +477,18 @@ void S1(const std::string& src) {
     bool clips = Has(sounds, "kM98bBolt = \"sound/m98b_reload_bolt_wave\"") && Has(sounds, "kM98bShort = \"sound/m98b_reload_short_wave\"");
     for (const auto& c : cut)
         clips = clips && Has(sounds, c);
-    // The bolt by hand: built, tested here, called by nothing in play (its numbers derived: m98brows::kBoltMeasured and its static_assert).
-    const bool unwired = !Has(hands, "turnbolt::") && !Has(skin, "turnbolt::Update") && !Has(skin, "turnbolt::Fire") &&
-                         Has(ReadText(src + "\\m98brows.h"), "static_assert(!kBoltMeasured, ");
+    // The bolt by hand in play (its lift and travel measured: m98brows::kBoltMeasured and its static_assert): hands.cpp's hands_turnbolt.inl updates it,
+    // skin.cpp's skin_turnbolt.inl draws it, input.cpp holds the trigger off by it; skin.cpp itself never works it.
+    const std::string boltHands = ReadText(src + "\\hands_turnbolt.inl"), input = ReadText(src + "\\input.cpp");
+    const bool unwired = Has(hands, "#include \"hands_turnbolt.inl\"") && Has(boltHands, "turnbolt::Update(f)") && Has(boltHands, "turnbolt::Fire()") &&
+                         Has(skin, "#include \"skin_turnbolt.inl\"") && !Has(skin, "turnbolt::Update") && Has(input, "hands::TurnBoltWhyNot() == 1") &&
+                         Has(ReadText(src + "\\m98brows.h"), "static_assert(kBoltMeasured, ");
     char what[800];
     std::snprintf(what, sizeof(what), "%s: the row opt-in, no magazine, its reload the game's %d; KindOn by its own word %d; the word read alone, said, off without the "
                                       "line %d; one opt-in row each of the five, its value 5 %d; its spread row the table's last %d; the ballistic scope's row refused till its "
                                       "eye, its name %d; its rows only with the M98B in hand (no bare AttachFor: %zu) %d; its flash suppressor, bipod and rounds with it "
                                       "%d; its name (row 22: %d), recoil row, kick row, shape recipe, body, gunbodyfit's rows, no casings %d; "
-                                      "its six clips at its times %d; the bolt by hand called by nothing in play, refused by its static_assert %d",
+                                      "its six clips at its times %d; the bolt by hand in play (hands, skin, input), its static_assert %d",
                   src.c_str(), row, kindOn, word, counted, spread, sight, bare, onlyOn, parts, name, others, clips, unwired);
     Check(row && kindOn && word && counted && spread && sight && onlyOn && parts && others && clips && unwired, "S1", what);
 }
