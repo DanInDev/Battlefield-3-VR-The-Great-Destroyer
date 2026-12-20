@@ -4,6 +4,39 @@ Measured 2026-12-03 on our own unlisted, passworded VU server alone (MP_Subway, 
 by `server\vu-server.ps1 start -Headless`), with the research commands in `server/mods/bfvr-sync/ext/Server/grenadelab.lua` (RCON
 `bfvr.grenade ...`; `bfvr.grenade later <command>` runs it on the next `Engine:Update` instead of in the RCON callback).
 
+## The thrown gadgets are shots too (2026-12-20, #97)
+
+`bfvr.grenade find <unlock>` (the lab's find on any unlock) on our server, the sim bench joined: each placeable or thrown gadget is a hold-and-release
+shot with a projectile, as the M67 is, so the same write (speed, start, `forceSpawnToCamera` off) can throw or set each from the hand.
+
+| Unlock | holdAndRelease (max hold, power min-max, per s) | Shot: initialSpeed, spawnDelay, inheritWeaponSpeed | Projectile, its data |
+| --- | --- | --- | --- |
+| `Weapons/Gadgets/Medicbag/U_Medkit` | 10, 1.0-2.0, 0.1 | (0 0 5), 0.26, 1.0 | `Medicbag/MedicCrate_Projectile`, SupplySphereEntityData |
+| `Weapons/Gadgets/Ammobag/U_Ammobag` | 10, 1.0-2.0, 0.1 | (0 0 5), 0.26, 1.0 | `Ammobag/Ammobag_Projectile`, SupplySphereEntityData |
+| `Weapons/Gadgets/C4/U_C4` | 10, 0.0-1.0, 0.5 | (0 0 4), 0.30, 0.4 | `C4/C4_Projectile`, ExplosionPackEntityData |
+| `Weapons/Gadgets/Claymore/U_Claymore` | 10, 1.0-2.0, 0.1 | (0 -2 1), 0.35, 0.0 | `Claymore/Claymore_projectile`, ExplosionPackEntityData |
+| `Weapons/Gadgets/M15/U_M15` | 10, 1.0-2.0, 0.1 | (0 -2 0.1), 0.45, 0.0 | `M15/M15Projectile`, ExplosionPackEntityData |
+| `Weapons/Gadgets/RadioBeacon/U_RadioBeacon` | 3, 1.0-1.75, 0.25, delay 0.75 | (0 0 0), 0.30, 0.0; position (0 0 0.2), direction (0 1 0.1) | none, VehicleProjectileEntityData |
+| `Weapons/Gadgets/T-UGS/U_UGS` | 3, 1.0-1.75, 0.25, delay 0.75 | (0 0 0), 0.27, 0.0; position (0 0 1.5) | none, VehicleProjectileEntityData |
+| `Weapons/Gadgets/M224/U_M224` (the mortar) | 10, 1.0-2.0, 0.1 | (0 0 0), 1.60, 0.0; position (0 0 1.5) | none, VehicleProjectileEntityData |
+
+(initialPosition (0 0 0) and initialDirection (0 0 1) unless said.) The bags and C4 are thrown (5 and 4 m/s ahead); the claymore and the M15 are
+dropped at the feet (2 m/s down); the beacon, the T-UGS and the mortar are made where they stand (no speed, a vehicle's projectile data: set, not
+thrown). (`U_T-UGS` and `Mortar/U_Mortar` aren't the names.)
+
+**The medic bag steered (the sim bench, 2026-12-20):** given to slot 4, held by the right grip, thrown by the trigger (the game's own fire; it then
+goes back to the primary, as BF3 does after a throw; the bag's count stays 1/0). The lab's watch (its hook now takes `SupplySphere` and
+`ExplosionPack` data too) saw `factory: SupplySphereEntityData made ServerSupplySphereEntity`, followed every 0.1 s:
+- stock (0 0 5): `t=0.30 pos (-258.761 65.385 -506.517)`, `t=0.40 pos (-258.332 65.026 -506.774)`: 0.50 m per 0.1 s, 5 m/s; landed 2.6 m out at 0.6 s.
+- written (0 3 15) (`bfvr.grenade find <the medkit's unlock>`, then `speed 3 15`): `t=0.30 pos (-256.185 66.285 -508.063)`, `t=0.40 pos (-254.900
+  66.226 -508.836)`: 1.50 m per 0.1 s, 15 m/s; it rose first and landed about 11 m out at 1.0 s.
+So the M67's way (write the shot just before the player's own throw, put it back after) throws a bag at the hand's speed too: gadgetrules'
+`LetGoBag` has its server half. Not tried: the start (initialPosition with forceSpawnToCamera off, as the M67's) on a bag; the C4 and mines.
+
+**Bench pitfall found on the way:** `together-bench.ps1 sim` waits for its script's end (up to 120 s), and what a script left held stays held after it,
+so hold with a short script (`'0 right squeeze 1'`) rather than a long last step. A gadget's throw by the trigger puts the primary back in hand at
+once, so a second pull fires the rifle: read the server's count before taking a missing entity for a missing throw.
+
 ## Answer (2026-12-15, the bench: a real player's throw steered) — the way #54 throws
 
 **Our server steers a real player's own grenade exactly: its speed, its direction and where it starts.** On the bench (our server windowed, the
