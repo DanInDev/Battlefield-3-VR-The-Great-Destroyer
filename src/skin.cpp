@@ -1635,6 +1635,8 @@ std::atomic<float> g_benchLook{0.0f};    // weapon.txt "benchlook 60": that made
 std::atomic<bool> g_m320Log{false};   // weapon.txt "m320log 1": the reload by hand's state each frame
 std::atomic<bool> g_cylinderByHand{true};  // weapon.txt "cylinderbyhand 0": the .44's cylinder the game's own again (skin_cylinder.inl)
 std::atomic<int> g_cylinderTest{0};        // ... "cylindertest N": a scripted hand (hands_cylinder.inl)
+std::atomic<bool> g_boltByHand{true};      // weapon.txt "boltbyhand 0": the M98B's bolt the game's own again (skin_turnbolt.inl)
+std::atomic<int> g_boltTest{0};            // ... "bolttest N": a scripted hand (hands_turnbolt.inl)
 std::atomic<bool> g_tubeByHand{true};  // weapon.txt "tubebyhand 0": a tube shotgun's shells the game's own again (skin::TubeByHand)
 // weapon.txt "pumpbyhand": the 870 MCS held and worked by the mod (its hold, its pump and its shells by hand: r870rows.h). ON without the line since the
 // owner tried it in the headset and wanted it (Operation Guillotine, 2026-12-03: "the pump feels good"; docs/research/r870.md, section 9.4); "pumpbyhand 0"
@@ -1717,8 +1719,8 @@ bool CluPictureOn() {
 std::atomic<bool> g_m320Alone{false};
 // weapon.txt "m98b 1": the M98B held by the mod (its hold, its trigger, its kick, its ballistic scope's line: m98brows.h). Off without the line (the line
 // taken away, off again at the next read): built from the game's files, never run in the game, so a player's M98B stays the game's own, as before it
-// (drawn, fired, bolted and reloaded by the game), till it has been measured and tried (docs/research/m98b.md, the runbook). With it, its bolt and its
-// reload are still the game's own: the bolt by hand (turnbolt.h) isn't wired into play till its lift and travel are measured (m98brows::kBoltMeasured).
+// (drawn, fired, bolted and reloaded by the game), till it has been measured and tried (docs/research/m98b.md, the runbook). With it, its bolt is
+// worked by hand (turnbolt.h, hands_turnbolt.inl; weapon.txt "boltbyhand 0" the game's own again) and its reload is still the game's own.
 std::atomic<bool> g_m98b{false};
 std::atomic<int> g_shellTest{0};       // weapon.txt "shelltest N": hands.cpp's scripted hand on the shotgun (skin::ShellTest)
 std::atomic<bool> g_shellLog{false};   // weapon.txt "shelllog 1": the shells' state each frame
@@ -3485,6 +3487,24 @@ void ReadWeaponSelection() {
         }
         // The .44's cylinder by hand (cylinder.h): "cylinderbyhand 0" the game's own again; "cylindertest N" a scripted hand with nobody in the headset
         // (hands_cylinder.inl: 1 the whole reload, 0 off).
+        // The M98B's bolt by hand (turnbolt.h): "boltbyhand 0" the game's own again; "bolttest N" a scripted hand with nobody in the headset
+        // (hands_turnbolt.inl: 1 one whole cycle, 0 off).
+        if (const char* bb = weaponwords::WordAt(line, "boltbyhand")) {
+            int on = 1;
+            sscanf_s(bb + 10, "%d", &on);
+            if (g_boltByHand.exchange(on != 0) != (on != 0))
+                Log("M98B: its bolt by hand %s (weapon.txt boltbyhand)", on ? "on" : "off: the game's own cycle");
+            line = next;
+            continue;
+        }
+        if (const char* bt = weaponwords::WordAt(line, "bolttest")) {
+            int n = 0;
+            sscanf_s(bt + 8, "%d", &n);
+            if (g_boltTest.exchange(n) != n)
+                Log("M98B: bolttest %d", n);
+            line = next;
+            continue;
+        }
         if (const char* cb = weaponwords::WordAt(line, "cylinderbyhand")) {
             int on = 1;
             sscanf_s(cb + 14, "%d", &on);
@@ -4604,8 +4624,8 @@ void ReadWeaponSelection() {
                                                      : "the game's own, as before it (m320alone 0, or no line)");
     if (g_m98b.exchange(m98b != 0) != (m98b != 0))
         Log("Held gun: the M98B %s", m98b ? "held by the mod (weapon.txt m98b 1: its hold, its trigger, its kick, its ballistic scope's line; never run in the "
-                                            "game before: docs/research/m98b.md, the runbook); its bolt and its reload the game's own (the bolt by hand isn't "
-                                            "wired into play till its lift and travel are measured: m98brows.h kBoltMeasured), its scope's lens drawn as the "
+                                            "game before: docs/research/m98b.md, the runbook); its bolt by hand (boltbyhand 0: the game's own), its reload the "
+                                            "game's own, its scope's lens drawn as the "
                                             "game draws it till its zoomed eye is measured"
                                           : "the game's own, as before it (its hold, its bolt and its reload: m98b 0, or no line)");
     if (g_handleRuns.exchange(handleRuns) != handleRuns)
@@ -13440,8 +13460,8 @@ constexpr HeldKind kHeldKinds[] = {
     // the rounds, 5 Wep_Physic1). Its sights are its ballistic scope (kHeldSights), along z: up 0, its line at the muzzle's distance; its muzzle the flash
     // suppressor's front; its port the opening in its receiver's right (no casings: the case is the bolt's). Its palms and zoomed eye are not known
     // (palmsLearned: the game's own rest taken in play, the M4A1's measured rest a stand-in till then, its grip the M4A1's to a centimetre; eyeUnmeasured).
-    // No HeldMagBones: its magazine by hand isn't built (it goes in with the bolt by hand, refused till measured: m98brows::kBoltMeasured), so its bolt
-    // and reload are the game's own and the mod doesn't count it. Only with weapon.txt "m98b 1" (optIn): else the game's own M98B, as before it.
+    // No HeldMagBones: its magazine by hand isn't built (m98brows::kMagByHand), so its reload is the game's own and the mod doesn't count it; its bolt is
+    // the hand's (hands_turnbolt.inl), following the game's count. Only with weapon.txt "m98b 1" (optIn): else the game's own M98B, as before it.
     {m98brows::kBody, m98brows::kFrameBone, m98brows::kUp, {m98brows::kSights[0], m98brows::kSights[1], m98brows::kSights[2]},
      {m98brows::kMuzzle[0], m98brows::kMuzzle[1], m98brows::kMuzzle[2]}, {m98brows::kPort[0], m98brows::kPort[1], m98brows::kPort[2]},
      {m98brows::kStandInRightPalm[0], m98brows::kStandInRightPalm[1], m98brows::kStandInRightPalm[2]},
@@ -13595,15 +13615,15 @@ constexpr bool OptInRowsOneEach() {
 static_assert(OptInRowsOneEach(), "the opt-in rows (the 870's, the SCAR-H's, the Javelin's, the standalone M320's, the M98B's, the AS Val's) are one "
                                   "each, their palms and eye both measured or both not known (but the Javelin's, whose eye is never used; the "
                                   "street guns' rows: StreetRowsOneEach)");
-// The M98B's row has no magazine by hand (its bolt by hand isn't wired: m98brows::kBoltMeasured), so nothing of its reload is the mod's to refuse: its
-// reload and its bolt are the game's own. A magazine row for it comes only with the bolt's (the bolt chambers after a magazine).
+// The M98B's row has no magazine by hand (m98brows::kMagByHand), so nothing of its reload is the mod's to refuse: its reload is the game's own (its bolt
+// the hand's, which follows the game's count: hands_turnbolt.inl). A magazine row for it comes only with the bolt's (the bolt chambers after a magazine).
 constexpr bool M98bReloadTheGames() {
     for (const HeldKind& k : kHeldKinds)
         if (k.bodyIndices == m98brows::kBody)
-            return k.optIn == kOptInM98b && !k.mag && !k.reloadUnfitted && !m98brows::kMagByHand && !m98brows::kBoltMeasured;
+            return k.optIn == kOptInM98b && !k.mag && !k.reloadUnfitted && !m98brows::kMagByHand;
     return false;
 }
-static_assert(M98bReloadTheGames(), "the M98B's held row works no magazine or bolt by hand till its bolt is measured (m98brows.h)");
+static_assert(M98bReloadTheGames(), "the M98B's held row works no magazine by hand: its reload is the game's (m98brows.h kMagByHand)");
 // An opt-in row's body is no other row's: skin::HeldBodyOn tells free hands, holsters and pickups by it whether the gun is the mod's now.
 constexpr bool OptInBodiesOwn() {
     for (const HeldKind& k : kHeldKinds)
@@ -13708,6 +13728,7 @@ const HeldTube* TubeOf(const HeldKind& kind) {
 }
 
 #include "skin_cylinder.inl"  // the .44's cylinder by hand drawn: its crane, rod, cylinder and speedloader (cylinder.h)
+#include "skin_turnbolt.inl"  // the M98B's bolt by hand drawn: the bolt and what rides its face (turnbolt.h)
 // Only those measured. Anything else with the first-person pass's stencil, a knife, a grenade, a Stinger, a gun from another level, stays as the game draws it until it's been measured in its turn: its frame bone isn't
 // known (the RPK's bone 0 is its lever).
 constexpr HeldKind kHeldUnknown{0, 0, 0.0f, {0.0f, 0.09f, 0.75f}, {0.0f, 0.07f, 0.75f}, {-0.017f, 0.05f, 0.25f}, {-0.023f, -0.059f, 0.192f}, {0.002f, -0.018f, 0.561f}, nullptr, 0, 0, nullptr};
@@ -15622,6 +15643,9 @@ bool DrawHeldPart(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, I
         // The .44's cylinder by hand (cylinder.h, hands_cylinder.inl): its crane, rod and cylinder where the hands have them, its speedloader too.
         if ((colour || depth) && t.heldCylinder && t.gun && kind.optIn == kOptInTaurus44)
             PoseCylinder(t, bones);
+        // The M98B's bolt by hand (turnbolt.h, hands_turnbolt.inl): the bolt where the hand has it, the round or case at its face riding it.
+        if (t.heldTurnBolt && t.gun && kind.optIn == kOptInM98b)
+            PoseTurnBolt(t, colour, depth, count, start, bones);
         // The port's cover, turned up from where the mesh has it hanging by as much as it's shut. (Under the game's own reload too, which knows nothing of it.)
         if (mag && (colour || depth) && (mag->cover >= 0 || mag->coverCount) && t.heldCover < 1.0f) {
             const float angle = (t.heldCover - 1.0f) * kPortCoverShut, c = std::cos(angle), s = std::sin(angle), hx = mag->coverHinge[0], hy = mag->coverHinge[1];
@@ -18699,6 +18723,20 @@ bool CylinderByHand() {
 
 int CylinderTest() {
     return g_cylinderTest.load(std::memory_order_relaxed);
+}
+
+const turnbolt::Gun* HeldTurnBoltGun() {
+    if (!g_boltByHand.load(std::memory_order_relaxed) || !HeldDrawnLast() || !g_launcherHands.load(std::memory_order_relaxed))
+        return nullptr;
+    return HeldKindNow().optIn == kOptInM98b ? &m98brows::kBolt : nullptr;
+}
+
+bool BoltByHand() {
+    return g_boltByHand.load(std::memory_order_relaxed);
+}
+
+int BoltTest() {
+    return g_boltTest.load(std::memory_order_relaxed);
 }
 
 int ShellTest() {

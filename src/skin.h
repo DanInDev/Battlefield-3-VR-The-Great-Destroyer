@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "cylinder.h"
+#include "turnbolt.h"
 #include "flap.h"
 #include "handmag.h"
 #include "handpose.h"
@@ -294,6 +295,13 @@ struct HandTargets {
     bool heldLoader = false;
     bool heldLoaderOnGun = false;
     float heldLoaderPose[12] = {};
+    // The M98B's turn bolt by hand (turnbolt.h; set by hands.cpp's hands_turnbolt.inl with the M98B held and its bolt by hand on): its bolt bone drawn
+    // turned up heldBoltLift (radians) and drawn back heldTurnBack (m) from home on the frame, whatever the game's own cycle has it at; what's in front of
+    // its face (heldBoltRound: a live round, a fired case or a round off the magazine) riding it back, else none.
+    bool heldTurnBolt = false;
+    float heldBoltLift = 0.0f;
+    float heldTurnBack = 0.0f;
+    bool heldBoltRound = false;
     bool heldTube = false;
     float heldBoltBack = 0.0f;
     bool heldShellGame = false;
@@ -526,6 +534,11 @@ const cylinder::Gun* HeldCylinderGun();
 bool CylinderByHand();
 // ... weapon.txt "cylindertest N": a scripted hand with nobody in the headset (hands_cylinder.inl); 0 none.
 int CylinderTest();
+// It's the M98B (m98brows.h), its bolt by hand (weapon.txt "boltbyhand", on without the line): its bolt's numbers (turnbolt.h); null otherwise (or with
+// launcherhands 0). "bolttest N": a scripted hand with nobody in the headset (hands_turnbolt.inl); 0 none.
+const turnbolt::Gun* HeldTurnBoltGun();
+bool BoltByHand();
+int BoltTest();
 // ... and a pump action (the 870 MCS): its fore-end's numbers (pump.h); null for any other (the M1014's bolt is its own).
 const pump::Gun* HeldPumpGun();
 bool HeldTubePump();

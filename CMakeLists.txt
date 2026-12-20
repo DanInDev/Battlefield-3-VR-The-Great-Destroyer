@@ -103,6 +103,7 @@ add_library(bf3vr SHARED
     src/m320.cpp
     src/shellload.cpp
     src/cylinder.cpp
+    src/turnbolt.cpp
     src/pump.cpp
     src/rocket.cpp
     src/pistolmag.cpp

@@ -46,6 +46,14 @@ inline constexpr float kTriggerRest[3] = {0.0f, 0.0715573f, 0.238062f};
 inline constexpr float kBoltRest[3] = {0.000940968f, -0.00386873f, 0.0314523f};
 inline constexpr float kRoundsRest[3] = {0.0f, 0.17797f, 0.423608f};
 inline constexpr float kPhysicRest[3] = {0.000284742f, -0.0320686f, 0.502489f};
+// The rounds' draw's Wep_Physic1 bone (the round in the chamber, then its fired case) as the game poses it on the frame at rest, read from the shot's
+// recording (build\m98blive\m98b_shot.bin, 0 to 3.9 s, every record the same): turned 34.7 degrees about z, at (-0.0644 -0.0157 0.6105). Its bone in
+// the rounds' own draw is 1 (that draw's palette: the rounds 0, it 1), in the depth pass kDepthPhysic. The bolt by hand draws it there, moved back with
+// the bolt (skin_turnbolt.inl).
+inline constexpr float kPhysicAt[12] = {0.82189f, 0.56965f, 0.0f, -0.06437f, -0.56965f, 0.82189f, 0.0f, -0.01571f, 0.0f, 0.0f, 1.0f, 0.61054f};
+inline constexpr int kRoundsPhysic = 1;
+// The game's own bolt cycle after a shot (its BoltActionTime: turnbolts.h's row), which it plays unseen with the bolt by hand: it fires nothing till over.
+inline constexpr float kGameCycle = 1.3f;
 // Its row in ClearRifleSpread's table (its own GunSwayData, the blueprint's #3: standing 5 to 7 degrees, 1.2 a shot, 15 a second; moving 6, jumping 7,
 // sprinting 7, both vaults 5; its recoil 10, 2 a shot, none sideways, 10, 15; zoomed 0 to 2, none a shot, moving 1.5 to 7; crouched 4 and 5 to 7;
 // prone 3 and 4 to 7; tools/recoil/stances.tsv, no other gun's: its zoomed rows are the SV-98's, its unzoomed its own), and its collision shape.
@@ -112,23 +120,26 @@ inline constexpr bool kMagByHand = false;
 inline constexpr float kBore[2] = {0.0f, 0.0730f};
 inline constexpr float kKnob[3] = {-0.0620f, 0.0482f, 0.4362f};
 inline constexpr float kBoltFront = 0.5891f, kTopRoundBase = 0.4821f, kRoundLength = 0.0995f;
-// DERIVED, refused in play (kBoltMeasured): how far the handle turns up (60 degrees: the real Barrett 98B's three rows of lugs; the game's own turn is in
-// its BoltAction clip, not decoded), how far the bolt comes back (its face behind the top round's base, 10.7 cm, and 5 mm on to its stop: 11.2 cm),
-// where a fired case is out of the chamber (the real .338 Lapua Magnum's case is 0.740 of its round: 7.36 cm of the mesh's round) and a live round
-// (the whole round, 9.95 cm), and where the next round rises (the face behind its base: 10.7 cm). A recording of the game's own bolt cycle (allrec of a
-// shot and its bolt: bone 2's turn and z against the frame) measures them: docs/research/m98b.md, the runbook's step 4.
-inline constexpr float kLiftDegrees = 60.0f;
-inline constexpr float kFeedFrom = kBoltFront - kTopRoundBase;   // 0.1070
-inline constexpr float kTravel = kFeedFrom + 0.005f;             // 0.1120
-inline constexpr float kCaseOut = kRoundLength * 0.740f;         // 0.0736
-inline constexpr float kRoundOut = kRoundLength;                 // 0.0995
+// MEASURED 2026-12-20 on our server (build\m98blive\m98b_shot.bin: allrec of a shot and the game's own bolt cycle after it, every 16 ms; bone 2
+// against the frame): the handle turned up 66.6 degrees about the bore's line (its origin swung round (0 0.073) at 7.6 cm, the bore as above; 3.98 to
+// 4.08 s), drawn straight back 15.24 cm to its stop (4.14 to 4.22 s), held 250 ms, pushed home (4.47 to 4.55 s) and turned down (4.69 to 4.75 s). The
+// fired case (the rounds' draw's Wep_Physic1 bone) rode the bolt's face back and flew out to the right only at the stop (4.27 s); the magazine's top
+// round never moved. So in the game a full stroke throws what's chambered and feeds the next, and a short one does neither: what's chambered is out
+// 1.2 cm short of the stop (a live round, longer, 7 mm short), and the next round rises 4 mm short of it (feedFrom: after the case is out, which the
+// module needs). The derived numbers they replace: 60 degrees (the real 98B's three rows of lugs), 11.2 cm (its face behind the top round's base and
+// 5 mm on), 7.36 and 9.95 cm (the real case's and the mesh's round's lengths).
+inline constexpr float kLiftDegrees = 66.6f;
+inline constexpr float kTravel = 0.1524f;
+inline constexpr float kCaseOut = kTravel - 0.012f;               // 0.1404
+inline constexpr float kRoundOut = kTravel - 0.007f;              // 0.1454
+inline constexpr float kFeedFrom = kTravel - 0.004f;              // 0.1484
 inline constexpr float kKnobReach = 0.08f;                       // the fist's middle this near the knob takes it (the mod's own, forgiving)
 inline constexpr turnbolt::Gun kBolt{{kBore[0], kBore[1]}, {kKnob[0], kKnob[1], kKnob[2]}, kLiftDegrees * 3.14159265f / 180.0f, kTravel, kCaseOut,
                                      kRoundOut, kFeedFrom, kKnobReach};
-// The bolt by hand is refused in play till a recording measures its lift and travel and the hand on it is fitted from the game's own (its BoltAction
-// clip): set true only with those rows in, and the wiring into hands.cpp with it (docs/research/m98b.md section 3).
-inline constexpr bool kBoltMeasured = false;
-static_assert(!kBoltMeasured, "the M98B's bolt by hand isn't wired into play: its lift and travel are derived (docs/research/m98b.md, the runbook)");
+// Its lift and travel measured (above): the bolt by hand is in play (hands_turnbolt.inl, skin_turnbolt.inl; weapon.txt "boltbyhand 0" the game's own
+// again). The hand on the knob is a fist where the controller is (no fitted hand of the game's yet); its magazine is still the game's (kMagByHand).
+inline constexpr bool kBoltMeasured = true;
+static_assert(kBoltMeasured, "the M98B's bolt by hand is wired into play on its measured lift and travel (docs/research/m98b.md section 7)");
 static_assert(kCaseOut < kRoundOut && kRoundOut <= kFeedFrom && kFeedFrom < kTravel,
               "a case is out before a live round, both before the next round rises, and that before the bolt's stop");
 
@@ -179,7 +190,8 @@ constexpr bool FamilyRowIsThis() {
            b.slideRest[1] == kBoltRest[1] && b.slideRest[2] == kBoltRest[2] && kKnob[0] >= b.knobMin[0] && kKnob[0] <= b.knobMax[0] &&
            kKnob[1] >= b.knobMin[1] && kKnob[1] <= b.knobMax[1] && kKnob[2] >= b.knobMin[2] && kKnob[2] <= b.knobMax[2] && b.boltFront == kBoltFront &&
            b.bore[0] == kBore[0] && b.bore[1] == kBore[1] && b.topRound[0] == kTopRoundBase && b.roundsRest[0] == kRoundsRest[0] &&
-           b.roundsRest[1] == kRoundsRest[1] && b.roundsRest[2] == kRoundsRest[2] && b.speed == kSpeed && b.capacity == 6;
+           b.roundsRest[1] == kRoundsRest[1] && b.roundsRest[2] == kRoundsRest[2] && b.speed == kSpeed && b.capacity == 6 &&
+           b.boltTime == kGameCycle;
 }
 static_assert(FamilyRowIsThis(), "the turn bolt family's M98B row (turnbolts.h) is m98brows.h's");
 

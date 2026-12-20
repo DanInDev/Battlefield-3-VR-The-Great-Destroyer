@@ -68,6 +68,7 @@
 #include "m320alone.h"
 #include "m320carry.h"
 #include "m224hold.h"
+#include "m98brows.h"
 #include "log.h"
 #include "mountseat.h"
 #include "pickrules.h"
@@ -3431,6 +3432,7 @@ void GlovePoint(int side, const float* glove, const float* bind, float* out) {
 }
 
 #include "hands_cylinder.inl"  // the .44 Magnum's cylinder by hand (cylinder.h)
+#include "hands_turnbolt.inl"  // the M98B's turn bolt by hand (turnbolt.h)
 
 // tracked: the left glove as its controller holds it; gunLeftHands: the gun has left the hands (lying, flying into a hand, put away). scripted (weapon.txt
 // "shelltest N", nobody in the headset): the stand-in left hand's glove for this frame, written to scriptGlove.
@@ -11190,6 +11192,16 @@ void Update(const XrPosef& head) {
         t.left = true;
         StretchPlace(0, stretch::Stage::kFit, "the .44 test's scripted hand", t.leftPose);
     }
+    // The M98B's turn bolt by hand (hands_turnbolt.inl): the knob turned up, the bolt drawn back and pushed home, turned down.
+    bool boltTesting = false;
+    float boltTestGlove[12];
+    const turnbolt::Result boltOut = TurnBoltFrame(t, tracked, trackedLeft, gunLeftHands, frameSeconds, &boltTesting, boltTestGlove);
+    if (boltTesting) {
+        std::memcpy(t.leftPose, boltTestGlove, sizeof(t.leftPose));
+        Transform(t.leftPose, g_leftAnchor, t.leftWrist);
+        t.left = true;
+        StretchPlace(0, stretch::Stage::kFit, "the M98B bolt test's scripted hand", t.leftPose);
+    }
     PistolRounds(pistolHeld);
     PistolReload(t, pistolHeld);
     const pistolmag::Result pistolMagazine =
@@ -11209,9 +11221,10 @@ void Update(const XrPosef& head) {
     // By hand (free hands: the right's own magazine, a held gun's magazine or box in it, or the launcher's round or barrel in the right hand at work).
     const bool busyBy[2] = {holding || pistolMagazine.holding || (m320Out.holding && m320Out.side == 0) ||  // (a round or the launcher's barrel in the hand alike)
                                 (shellOut.holding && shellOut.side == 0) || grenades::Holding(0) ||         // (a shotgun's shell, or its bolt handle; a grenade)
-                                (cylOut.holding && cylOut.side == 0),                                        // (the .44's crane or speedloader)
+                                (cylOut.holding && cylOut.side == 0) || (boltOut.held && boltOut.side == 0), // (the .44's crane or speedloader; the M98B's bolt)
                             (magazine.holding && magazine.side == 1) || (heldMag.holding && heldMag.side == 1) || (m320Out.holding && m320Out.side == 1) ||
-                                (shellOut.holding && shellOut.side == 1) || grenades::Holding(1) || (cylOut.holding && cylOut.side == 1)};
+                                (shellOut.holding && shellOut.side == 1) || grenades::Holding(1) || (cylOut.holding && cylOut.side == 1) ||
+                                (boltOut.held && boltOut.side == 1)};
     const bool busyWithMag = busyBy[0];
     // (Free hands, next frame: a busy hand doesn't take the rifle up.)
     g_busyWasBy[0] = busyBy[0];
@@ -12707,6 +12720,7 @@ void Update(const XrPosef& head) {
     }
     // The .44's crane, rod, cylinder and speedloader as drawn (skin_cylinder.inl), the loader in the glove as it's finally drawn.
     CylinderTargets(t, cylOut);
+    TurnBoltTargets(t, boltOut);
     // The launcher's left hand and its case (with nobody in the headset, the game's own hold on it, unless it's a test's hand). In the game's own reload the left is
     // the game's only while the right holds the pistol grip: with the left on it, or the gun lying or flying, both gloves stay the player's, its parts alone move.
     // (Here, before the arms: the game's own left hand on the gun has its arm solved with them.)
@@ -13412,6 +13426,10 @@ bool CylinderInHand() {
 
 bool CylinderOpen() {
     return CylinderInHand() && g_cylinderUnlatchedNow.load(std::memory_order_relaxed);
+}
+
+int TurnBoltWhyNot() {
+    return g_on && skin::HeldTurnBoltGun() ? g_boltWhyNot.load(std::memory_order_relaxed) : 0;
 }
 
 bool CylinderRelease() {
