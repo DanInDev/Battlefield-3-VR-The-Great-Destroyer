@@ -133,7 +133,9 @@ ConceptThrowGrenade to, tapped 150 ms at the let-go, so a hold for the view neve
 `inputrules.h` StepB, `inputrulestest` 22). A grenade thrown by hand is later work.
 
 **Multiplayer's own actions** (issue #41, `src/mpactions.h`, `mpactionstest`): the pick input (Touch's left menu button, Index's
-left trackpad press) held is **the scoreboard** (Tab; on a server its key 4 was the second gadget, not the campaign's launcher). The
+left trackpad press) held is **the scoreboard** (Tab; on a server its key 4 was the second gadget, not the campaign's launcher). **No button
+switches weapons** with `[together] holsters=1` (#95, the owner's rule of 2026-12-14; `mpactions::PickByButton`): the rifle's pick and Y held pick
+nothing, and the log says to reach for the item at its place on the body; with the holsters off they pick as in the campaign. The
 **free left hand held out ahead and its trigger pulled** taps Q: **spot**. A **fast jab of the gun hand forward** taps F: **the quick
 knife** (BF4-VR's `melee_gesture`, ported). Their keys follow the player's own bindings (`keybind.h`: ConceptScoreboard,
 ConceptCommMenu1, ConceptMeleeAttack, BF3's names from `re/dumps/typeinfo-511c9356.json`). Multiplayer's number keys, read back on the
