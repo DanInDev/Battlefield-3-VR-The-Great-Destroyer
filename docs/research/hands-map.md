@@ -98,6 +98,15 @@ own body (the .44's 7032, the PP-2000's 12819, the M60E4's 25248, the USAS-12's 
    seated one from in front (the fresh one's fit left the palm 14 mm off), which needed a reach forward of its own (`handmag::Gun::grabForward`: the
    handguard's 4.5 cm limit is the pistol grip's place on a bullpup). Its handle rides the carrier: 9.3 cm back on the last shot, read frame by frame
    (a 31 ms step showed 7.5); every frame is recorded twice, once per eye.
+   The A-91 next (`a91rows.h`, `tools/a91test.cpp`; row 104; `build\a91live`): a bullpup with an AK's curved magazine, a paddle, rocked in 4.5 degrees
+   by the game; its hand fitted by `magfit gripfrom` the L85A2's take (its own reload's grips fit nowhere: the fresh one is held by its floor plate);
+   the game charges its handle 10.7 cm after an empty reload. Its bullets fly at 420 m/s, the P90's speed: shotplace.h takes 420 with either row in hand.
+   **Sway rows: the vaults are not always the base.** gundata reads them "?"; the ACR's and M27's matched at their base, the L85A2's and A-91's are 2.5
+   (the log says "no scatter's numbers left to change" when a row doesn't match). Read the whole row in the client's memory (32-bit PowerShell,
+   ReadProcessMemory over its writable pages for the base and moving floats followed by jumping) and pick the one with the census recoil numbers.
+   **Two box guns draw their magazine apart from the body, with no palette:** the PDW-R (432 indices, 432/0 and 432/432) and the USAS-12 (714/0, 714/714);
+   their bodies have no magazine bone (the PDW-R's 3 bones: trigger, handle, frame). Moving those by hand needs the draw's own transform: not done.
+   Probed for the next ones: the SV-98's body has its magazine (bone 3) and bolt (1); the PP-2000's none that's clearly its magazine.
 4. **Gadgets' own actions**: the beacon's aerial, the C4's detonator, the claymore's and M15's placing, the bags thrown down, the repair
    tool's welding, the defibrillator's paddles; the MAV's and EOD bot's tablets found (their draws).
 5. **Attachments** (stage 5, #78): the `-Fit` run per optic and part over the guns that take it; rows for the optics without one.

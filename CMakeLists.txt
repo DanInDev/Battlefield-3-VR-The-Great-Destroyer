@@ -867,6 +867,12 @@ target_link_libraries(m27test PRIVATE OpenXR::headers)
 add_executable(l85a2test tools/l85a2test.cpp)
 target_compile_definitions(l85a2test PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 target_link_libraries(l85a2test PRIVATE OpenXR::headers)
+# The A-91 (src/a91rows.h, 2026-12-20), as acrtest the ACR: its rows (a paddle, rocked in, its back edge, a bullpup's reach), its kHeldKinds row together
+# mode only (kOptInA91) and its spread row the table's last at 420; against its dump and the game's own reloads (build\a91live, skipped without them)
+# the magazine inside the box, its top's front, its back edge, the knob, the muzzle, the lip, the seat, the pull along its curve, the handle never moved.
+add_executable(a91test tools/a91test.cpp)
+target_compile_definitions(a91test PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+target_link_libraries(a91test PRIVATE OpenXR::headers)
 
 # The learned guns' own weights (src/gunweights.h, 2026-12-18): a line for each gun of recoilguns.h with no hand-made row and none for one with,
 # each naming a row once, the figures within a gun's; gunlearn.cpp's Weigh writes them to the learned body and gunmechrun.cpp calls it with the held

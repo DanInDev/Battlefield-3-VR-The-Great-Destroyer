@@ -7,7 +7,7 @@
 // line said), as ever. One speed besides: 420 m/s, the P90's, which is the SCAR-H's too and has never been on that list: the SCAR-H's start is dropped
 // at its first write and its bullets start where the game starts them (the main session's decision of 2026-12-09: "the SCAR-H stays exactly as on
 // main"; adding 420 to the list would change it, a separate fix for later, to be proven by a hit test in Operation Guillotine). So 420 is taken only
-// while the P90's row is the gun in hand:
+// while the P90's row is the gun in hand (or the A-91's, 2026-12-20: its bullets fly at 420 too, a91rows.h; p90InHand is either):
 //   the P90's row in hand: written;
 //   the SCAR-H's in hand: dropped, as on main; one whose start the P90's row wrote (none on main) is first given its game's own start back (none:
 //     the scan takes only those), so the SCAR-H's bullets start where the game starts them, exactly as on main, whichever gun's data it is (both

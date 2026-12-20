@@ -19,7 +19,6 @@ struct Weight {
 inline constexpr Weight kWeights[] = {
     {"PP-2000", 1.4f, 0.012f},      // 9x19 mm
     {"PDW-R", 2.0f, 0.012f},        // Magpul's PDR (a prototype: its published 2.0 kg); 5.56 mm
-    {"A-91", 1.8f, 0.012f},         // the A-91M; 5.56 mm
     {"M416", 3.5f, 0.012f},         // the HK416 D14.5RS
     {"Type 88", 6.0f, 0.013f},      // the QJY-88 on its bipod; 5.8x42 mm
     {"M60E4", 10.0f, 0.025f},       // 7.62 mm NATO, belted
