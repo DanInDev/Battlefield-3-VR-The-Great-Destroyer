@@ -238,17 +238,18 @@ Glass `g/0`, body `N/g`, depth `N/(g+N)` as the known rows have them.
 
 | Optic | Mesh | Keys | Row |
 | --- | --- | --- | --- |
-| Reflex (RX01) | `rx_01_1p_Mesh` | `210/0`, `6642/210`, `6642/7020`; a part `168/6852` (between body and depth) | no |
+| Reflex (RX01) | `rx_01_1p_Mesh` | `210/0`, `6642/210`, `6642/7020`; a part `168/6852` (between body and depth) | yes: the campaign's RX01 (`src/rx01.h`, the same four keys; `168/6852` its ring), its lens only on a gun whose dot is measured (the G3A3) |
 | M145 | `m145_1p_Mesh` | `48/0`, `6162/48`, `6162/6210` | no (`48/0` is also the PK-A's glass key) |
 | IRNV | `irnv_1p_Mesh` | `24/0`, `6441/24`, `6441/6465` | no |
-| Ballistic 12x (SVD) | `ballistic_scope_1p_Mesh` | `10077/0` (body first), `84/10077`, `10077/10161` | no |
+| Ballistic 12x (SVD) | `ballistic_scope_1p_Mesh` | `10077/0` (body first), `84/10077`, `10077/10161` | yes: the M98B's ballistic scope (`m98brows.h`, the same keys), held only on the M98B (`onlyOn`) and its lens refused till its zoomed eye is measured |
 | PK-A | `pka_1p_Mesh` | `48/0`, `3723/48`, `3723/3771` | yes, the keys match |
 | PSO-1 (SVD) | `pso-1_1p_Mesh` | `72/0`, `10599/72`, `10599/10671` | yes, the keys match |
 | Rifle scope (M16A4 and SVD: one model) | `rifle_scope_1p_Mesh` | `156/0`, `12642/156`, `12642/12798` | yes, the keys match |
 
 With an optic fitted the gun also draws its mount: the M16A4 `m16_sight_1p_Mesh` (`798/0`, `798/798`), the SVD `sightrail_1p_Mesh`
-(`4689/0`, `4689/4689`). The rows for the four new optics still need their eyepiece, radius, zoomed FOV and marks measured; the campaign's
-rows may cover some of them already (the owner, 2026-12-14: not a priority now).
+(`4689/0`, `4689/4689`). Checked against the rows 2026-12-20: the Reflex and the Ballistic 12x are the campaign's own meshes with rows already (RX01,
+the M98B's scope), each kept to the guns it was measured on; the M145 and the IRNV have none, and need their eyepiece, radius, zoomed FOV and marks
+measured (the owner, 2026-12-14: not a priority now).
 
 ## Pitfalls met on the bench
 
