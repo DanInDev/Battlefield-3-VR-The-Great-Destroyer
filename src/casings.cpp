@@ -231,6 +231,8 @@ constexpr Emitter kEmitters[] = {
     {"l85a2", casings::k556, {-0.016f, 0.025f, 0.160f}, {0.0f, 0.0f, 0.0f}, {0.0f, 9.0f, 0.0f}, {-1.0f, 0.8f, -0.3f}, {-0.8f, 1.0f, -0.2f}, 1.5f, 3.0f, 1.0f, 4.0f, 0.75f},
     // The A-91 (a91rows.h kPort, derived: on the receiver's right over the magazine; its shell effect not read: the M416's _M, a 5.56 as gunweights.h's A-91M).
     {"a91", casings::k556, {-0.017f, 0.030f, 0.190f}, {0.0f, 0.0f, 0.0f}, {0.0f, 9.0f, 0.0f}, {-1.0f, 0.8f, -0.3f}, {-0.8f, 1.0f, -0.2f}, 1.5f, 3.0f, 1.0f, 4.0f, 0.75f},
+    // The SVD (svdrows.h kPort, derived: the receiver's right over the magazine; its shell effect not read: the PKP's 7.62x54R).
+    {"svd", casings::k762, {-0.017f, 0.040f, 0.500f}, {0.0f, 0.0f, 0.0f}, {0.0f, 9.0f, 0.0f}, {-1.0f, 0.8f, -0.3f}, {-0.8f, 1.0f, -0.2f}, 1.5f, 3.0f, 1.0f, 4.0f, 1.0f},
     // The P90 (the game's own files, Weapons/P90/P90, 2026-12-09; p90rows.h; the street guns' lane): FX_ShellEjection_46mm, the MP7's own effect, at
     // (0 -0.05 0.2), turned (0 -15 90): its throw, the MP7's, turned down out of the bottom behind the grip, as the real P90 throws them; not turned again
     // zoomed (UseZoomRotation false). Its brass as the 9 mm's, the nearest the table has to the 5.7x28 (FLAGGED: a 5.7 case is bottlenecked, 9 mm

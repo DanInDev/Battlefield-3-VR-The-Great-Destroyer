@@ -12161,7 +12161,7 @@ void Update(const XrPosef& head) {
     {
         static float s_palmWas[3] = {};
         static bool s_havePalm = false, s_onRelease = false;
-        const bool have = magGun && magGun->boltCatch && t.gun && trackedLeft && !busy && !g_leftOnGrip;  // (not the hand on its pistol grip)
+        const bool have = magGun && handmag::HasRelease(*magGun) && t.gun && trackedLeft && !busy && !g_leftOnGrip;  // (not the hand on its pistol grip)
         float onGun[3] = {};
         if (have) {
             float inverse[12];
@@ -12186,7 +12186,7 @@ void Update(const XrPosef& head) {
         static float s_palmWas[3] = {};
         static bool s_havePalm = false, s_onRelease = false;
         const bool rightBusy = busyBy[1] || GetTickCount64() - g_seatedAt < 300;
-        const bool have = magGun && magGun->boltCatch && t.gun && g_workHand == 1 && g_rightWorks && !rightBusy && !g_onGripBy[1] && !g_spentBy[1] &&
+        const bool have = magGun && handmag::HasRelease(*magGun) && t.gun && g_workHand == 1 && g_rightWorks && !rightBusy && !g_onGripBy[1] && !g_spentBy[1] &&
                           !g_onLauncherBy[1];
         float onGun[3] = {};
         if (have) {
@@ -12212,7 +12212,7 @@ void Update(const XrPosef& head) {
     {
         int loaded = 0, spare = 0;
         const bool counted = ammo::Get(loaded, spare);
-        const bool ready = magGun && t.gun && workhand::SlideStopReady(magGun->leverLock, magGun->boltCatch, g_heldDry, heldMag.fist, skin::MagazineOut(), counted, loaded);
+        const bool ready = magGun && t.gun && workhand::SlideStopReady(magGun->leverLock, handmag::HasRelease(*magGun), g_heldDry, heldMag.fist, skin::MagazineOut(), counted, loaded);
         g_slideStopReady.store(ready, std::memory_order_relaxed);
         const int ask = g_slideStopAsk.exchange(0, std::memory_order_relaxed);
         if (ask && ready) {
