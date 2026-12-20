@@ -1,6 +1,6 @@
 -- Research for issue #62 (the server half of #54): can our server throw an M67 from a given place at a given velocity?
 -- RCON (login needed), our unlisted, passworded server only (docs/SAFETY.md):
---   bfvr.grenade find                          the M67's data from its unlock: the firing's shot (InitialPosition, InitialDirection,
+--   bfvr.grenade find [unlock]                 the M67's data from its unlock (or another's: a thrown gadget's, the medic bag's): the firing's shot (InitialPosition, InitialDirection,
 --                                              InitialSpeed), its projectile blueprint and data (speed, fuse, gravity)
 --   bfvr.grenade throw <x y z> <vx vy vz> [blueprint|bpnet|bpt|bpobj|data|datanet|datat]
 --                                              one made there (from the shot's ProjectileBlueprint, or its GrenadeEntityData alone),
@@ -37,10 +37,10 @@ local function note(line)
 end
 
 -- The unlock -> blueprint -> weapon data -> firing -> its primary fire -> the shot.
-local function find()
+local function find(other)
 	local out = {}
 	lab.shot = nil  -- (read again each time: a first find before anyone had spawned left it unread, 2026-12-15)
-	for _, path in ipairs(M67) do
+	for _, path in ipairs(other and { other } or M67) do
 		local c = ResourceManager:SearchForDataContainer(path)
 		table.insert(out, path .. ': ' .. (c and c.typeInfo.name or 'not loaded'))
 		if c ~= nil and lab.shot == nil then
@@ -368,7 +368,8 @@ local function watch(on)
 				return
 			end
 			local name = entityData.typeInfo.name
-			if not (string.find(name, 'Grenade') or string.find(name, 'Projectile')) then
+			-- (the thrown gadgets too: the bags' SupplySphereEntityData, the C4's and mines' ExplosionPackEntityData, 2026-12-20, #97)
+			if not (string.find(name, 'Grenade') or string.find(name, 'Projectile') or string.find(name, 'SupplySphere') or string.find(name, 'ExplosionPack')) then
 				return
 			end
 			local e = hookCtx:Call()
@@ -580,7 +581,7 @@ end)
 dispatch = function(args)
 	local what = args and args[1] or 'find'
 	if what == 'find' then
-		return find()
+		return find(args[2])
 	elseif what == 'throw' then
 		return throw(args, args[8])
 	elseif what == 'boom' then
