@@ -31,7 +31,17 @@ tried on a server yet"): tried on the bench the same day, each held by its own r
 | Sniper rifles (#76) | Mk11, M98B | M39 EMR, SVD, M40A5, SV-98 | the same |
 
 Stage 4: the hand-made rows carry their campaign mechanics (magazines, handles, bolts, the 870's shells) where those were fitted; in
-together mode the M1911 slice was the only one tried, the others' by hand wait for the headset (row 96). Every gun's mechanics row exists (`gunfacts.h`,
+together mode the M1911 slice was the only one tried till 2026-12-20, the others' by hand wait for the headset (row 96).
+
+**On our server, 2026-12-20 (the sim bench, the scripted left hand: CLAUDE.md's pitfall of that day).** Each gun given, emptied (`ammo <me> empty`),
+then `heldtest 1` (a magazine) or `heldtest 7` (a belt): the old one out, a fresh one from the belly, home, the handle drawn, and the server's count after.
+- **Out, home, chambered, the server's count right:** UMP-45 (handle 83 mm), AKS-74u (94), M4A1 (80), AK-74M (99), AN-94 (100), AEK-971 (92),
+  KH2002 (85), G3A3 (100), M16A4 (80), SCAR-H (100), RPK-74M (100), Saiga 12K (100), Mk11 (80); the street guns F2000, G36C, SG 553, P90 and AS Val
+  (`docs/research/street-guns.md`, with their words on). Each "in, 0/<spare> -> <holds-1>/..." on the server.
+- **The belts' whole reload** (lid up, box out, a new one, the belt in the feed, lid shut, the handle 110 mm, chambered): M240B (99 on the server: a
+  closed bolt, the owner's call), M249 and PKP (100: open bolts).
+- **Not by a scripted hand:** the M416 (the generic rifle, no magazine by hand), the MP7 (refused till its reload is recorded: X reloads it from the
+  pouch), the M1014 and 870 MCS (shells one at a time: no scripted test loads a tube), the learned guns (none has a magazine by hand). Every gun's mechanics row exists (`gunfacts.h`,
 the shadow logs them), none acts yet but the M1911's.
 
 ## Launchers and underbarrels (#80): stage 2 reached by all seven
