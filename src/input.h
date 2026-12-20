@@ -173,6 +173,9 @@ void MpTest(int n);
 // body frame, src/throwwire.h), and once the server has written it into the M67's shot (or 1 s with no answer: a server without it), the game's
 // own throw fired. False while one is under way. Stepped by Sync and, on the bench, by Bench. Any thread that calls it is fine.
 bool ThrowGrenade(const float velocity[3], const float offset[3], const char* who);
+// A medic bag or ammo box let go of by hand (#97, bagthrow.h): the same way, with the bag already in the hand (no G): our server writes the bag's shot,
+// the game's own throw fires. False while a throw is under way.
+bool ThrowBag(const float velocity[3], const float offset[3], const char* who);
 // Grenades by hand (grenades.cpp): the game's own grenade throw (the player's own key for "throw a grenade", G by default) down or up. Down only with
 // bf3 in front and a key for it in the game's controls (false otherwise: nothing sent); a press of it held at most 2 s, let go with bf3 out of front
 // too (ReleaseAll), and at bf3's end with every key of the mod's (heldkeys.h). by: what presses it, for the fights' guard's line. Render thread.

@@ -1,0 +1,184 @@
+#pragma once
+
+// The medic bag and the ammo box let go of by hand (#97, gadgetrules' LetGoBag): engine-free, the hands feed it a frame at a time.
+// A bag in a VR hand (the game's weapon, drawn at that glove: itemrows' kMedicBag, kAmmoBox) is held while that hand's grip is: the grip closed
+// on it as it came into the hand (drawn from the shoulder with the grip held) or closed again later. Opening the grip:
+//   - back within placeReach of its own place (the shoulder it hangs at): put back, the weapon before taken again;
+//   - faster than throwSpeed (gadgetrules::kThrowSpeed): thrown at the hand's speed (our server writes the bag's shot, as the M67's: the bench of
+//     2026-12-20 had a bag leave at exactly the 15 m/s written);
+//   - slower: let go at the hand (the game's throw at that small speed: it falls there).
+// The hand's speed is grenadehands' (BF4-VR's release_velocity): the fastest 80 ms of the last 0.15 s, as hands slow just before the fingers open.
+// Tracking lost while held: nothing thrown from a stale pose. Pure: tools/bagthrowtest.cpp checks it.
+
+#include <cmath>
+
+#include "bodyzones.h"
+#include "gadgetrules.h"
+
+namespace bagthrow {
+
+using V3 = bodyzones::V3;
+
+struct Config {
+    float throwSpeed = static_cast<float>(gadgetrules::kThrowSpeed);  // m/s at the let-go that makes a throw
+    float placeReach = 0.20f;      // m: let go this close to its place, it's put back (tuning)
+    float velocityWindow = 0.08f;  // s of the hand's motion in one velocity
+    float releaseLookback = 0.15f;  // s: the throw is the fastest such velocity this long before the let-go
+};
+
+enum class Event { None, Held, Thrown, Dropped, PutBack, Lost };
+
+struct Frame {
+    float seconds = 0.0f;   // since the last Update
+    bool bagInHand = false;  // a bag is the game's weapon and drawn at this hand
+    bool handValid = false;  // the hand tracked
+    V3 hand;                 // its grip point (room)
+    bool grip = false;       // its grip closed
+    V3 place;                // the bag's own place on the body (room)
+};
+
+struct Result {
+    Event event = Event::None;
+    V3 velocity;  // Thrown, Dropped: the hand's at the let-go (room, m/s)
+    V3 position;  // where it left the hand
+    bool holding = false;
+};
+
+inline const char* EventName(Event e) {
+    switch (e) {
+    case Event::None: return "none";
+    case Event::Held: return "held";
+    case Event::Thrown: return "thrown";
+    case Event::Dropped: return "let go at the hand";
+    case Event::PutBack: return "put back";
+    case Event::Lost: return "tracking lost";
+    }
+    return "?";
+}
+
+class Hand {
+public:
+    explicit Hand(const Config& config = {}) : config_(config) {}
+
+    bool Holding() const { return holding_; }
+
+    Result Update(const Frame& f) {
+        Result r;
+        clock_ += f.seconds > 0.0f && std::isfinite(f.seconds) ? f.seconds : 0.0f;
+        const bool gripPressed = f.grip && !lastGrip_, bagCame = f.bagInHand && !lastBag_;
+        lastGrip_ = f.grip;
+        lastBag_ = f.bagInHand;
+        if (!f.bagInHand) {
+            holding_ = false;  // (thrown, put away or switched by a key: nothing of it left to let go of)
+            count_ = 0;
+            r.holding = false;
+            return r;
+        }
+        if (!f.handValid || !Finite(f.hand)) {
+            if (holding_)
+                r.event = Event::Lost;
+            holding_ = false;
+            count_ = 0;
+            return r;
+        }
+        if (!holding_ && f.grip && (gripPressed || bagCame)) {
+            holding_ = true;
+            count_ = 0;
+            r.event = Event::Held;
+        }
+        if (holding_)
+            Note(f.hand);
+        if (holding_ && !f.grip) {
+            holding_ = false;
+            r.position = f.hand;
+            const V3 d{f.hand.x - f.place.x, f.hand.y - f.place.y, f.hand.z - f.place.z};
+            if (Finite(f.place) && Length(d) < config_.placeReach) {
+                r.event = Event::PutBack;
+            } else {
+                r.velocity = ReleaseVelocity();
+                r.event = Length(r.velocity) >= config_.throwSpeed ? Event::Thrown : Event::Dropped;
+            }
+            count_ = 0;
+        }
+        r.holding = holding_;
+        return r;
+    }
+
+private:
+    struct Sample {
+        float time = 0.0f;
+        V3 at;
+    };
+    static constexpr int kHistory = 64;
+
+    static bool Finite(const V3& v) { return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z); }
+    static float Length(const V3& a) { return std::sqrt(a.x * a.x + a.y * a.y + a.z * a.z); }
+
+    void Note(const V3& at) {
+        samples_[next_] = {clock_, at};
+        next_ = (next_ + 1) % kHistory;
+        if (count_ < kHistory)
+            ++count_;
+    }
+    const Sample& Back(int back) const { return samples_[(next_ + kHistory - 1 - back) % kHistory]; }
+
+    // The hand's mean velocity over velocityWindow, ending at the sample back samples old (0 the newest).
+    V3 VelocityEnding(int back) const {
+        if (count_ - back < 2)
+            return {};
+        const Sample& newest = Back(back);
+        const Sample* oldest = &newest;
+        for (int i = back + 1; i < count_; ++i) {
+            oldest = &Back(i);
+            if (newest.time - oldest->time >= config_.velocityWindow)
+                break;
+        }
+        const float dt = newest.time - oldest->time;
+        if (!(dt > 1e-4f))
+            return {};
+        return {(newest.at.x - oldest->at.x) / dt, (newest.at.y - oldest->at.y) / dt, (newest.at.z - oldest->at.z) / dt};
+    }
+
+    // Hands slow down just before the fingers open: the fastest motion shortly before the let-go.
+    V3 ReleaseVelocity() const {
+        if (count_ == 0)
+            return {};
+        const float now = Back(0).time;
+        V3 best;
+        float bestSpeed = -1.0f;
+        for (int back = 0; back < count_; ++back) {
+            if (now - Back(back).time > config_.releaseLookback)
+                break;
+            const V3 v = VelocityEnding(back);
+            if (const float s = Length(v); s > bestSpeed)
+                bestSpeed = s, best = v;
+        }
+        return best;
+    }
+
+    Config config_;
+    bool holding_ = false, lastGrip_ = false, lastBag_ = false;
+    float clock_ = 0.0f;
+    Sample samples_[kHistory];
+    int count_ = 0, next_ = 0;
+};
+
+// A bag's blueprint by its slot name (the told slots): 1 the medic bag, 2 the ammo box, 0 neither.
+inline int BagOf(const char* name) {
+    if (!name)
+        return 0;
+    auto has = [&](const char* part) {
+        for (const char* p = name; *p; ++p) {
+            const char* a = p;
+            const char* b = part;
+            while (*a && *b && *a == *b)
+                ++a, ++b;
+            if (!*b)
+                return true;
+        }
+        return false;
+    };
+    return has("Medicbag/MedicBag") ? 1 : has("Ammobag/Ammobag") ? 2 : 0;
+}
+
+}  // namespace bagthrow

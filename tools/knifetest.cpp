@@ -3125,7 +3125,7 @@ void RowWiring() {
            triggerReads, oldRead, tapAlone, focused, unsaid);
     // C7: hands.cpp: the quick-time step's empty hand and its holds by the knife's hand and its claim; a gun on the ground within reach into the rib
     // cage's step; its middle for the swing (input.cpp asks it).
-    const bool carry = hands.find("c.item = g_busyWasBy[s] || g_knifeBusy[s];") != std::string::npos &&
+    const bool carry = hands.find("c.item = g_busyWasBy[s] || g_knifeBusy[s] || g_itemHand == s;") != std::string::npos &&
                        hands.find("!(s == gameHand && !g_freeOn)") != std::string::npos && hands.find("!(s == 1 && !g_freeOn)") == std::string::npos;
     const bool floor = hands.find("k.floor = FloorTakeNear(f, f.hand[s]);") != std::string::npos;
     const bool hipMiddle = hands.find("bool KnifeHipMiddle(float body[3])") != std::string::npos && input.find("hands::KnifeHipMiddle(hipBody)") != std::string::npos;

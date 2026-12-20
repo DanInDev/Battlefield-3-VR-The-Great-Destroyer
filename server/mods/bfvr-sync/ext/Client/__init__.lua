@@ -66,7 +66,7 @@ local function magazineCounts(line)
 	magazines.outs, magazines.ins, magazines.reloads, magazines.shells, magazines.glIns, magazines.glOuts = outs, ins, reloads, shells, glIns, glOuts
 end
 
--- A grenade's throw from the VR mod (#54, src/throwwire.h): the third line "throw <seq> vl vu vf ol ou of" (body frame). The first seq seen
+-- A grenade's throw from the VR mod (#54, src/throwwire.h): the third line "throw <seq> vl vu vf ol ou of [what]" (body frame; what 1 a bag, #97). The first seq seen
 -- is where we start; a newer one goes to our server (grenadethrow.lua), which writes it into the M67's shot and answers bfvr:sync:throwready,
 -- told back to the mod (GET /throwready/<seq>/<1|0>) so it fires the game's throw.
 local throws = { seq = nil, pending = nil, sent = 0, answered = 0, last = '-' }
@@ -81,10 +81,10 @@ local function throwLine(line)
 		for word in string.gmatch(rest, '%S+') do
 			table.insert(n, tonumber(word))
 		end
-		if #n == 6 then
+		if #n == 6 or #n == 7 then
 			throws.pending = seq
 			throws.sent = throws.sent + 1
-			NetEvents:Send('bfvr:sync:throw', n[1], n[2], n[3], n[4], n[5], n[6])
+			NetEvents:Send('bfvr:sync:throw', n[1], n[2], n[3], n[4], n[5], n[6], n[7] or 0)
 		end
 	end
 	throws.seq = seq

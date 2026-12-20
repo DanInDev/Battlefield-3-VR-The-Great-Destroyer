@@ -4,7 +4,7 @@
 //   2  the hand's offset from the eyes
 //   3  caps: 30 m/s, 1.5 m
 //   4  no flat forward: refused; a NaN refused
-//   5  the line
+//   5  the line (a grenade's six numbers; a bag's a seventh, 1)
 
 #include <cmath>
 #include <cstdio>
@@ -87,6 +87,9 @@ void Line() {
     Check(n > 0 && std::strcmp(line, "throw 3 0.50 3.00 10.00 -0.25 -0.30 0.40") == 0, "throw 3 0.50 3.00 10.00 -0.25 -0.30 0.40");
     char small_[12];
     Check(throwwire::Format(small_, sizeof(small_), 3, t) == 0, "too short a buffer: 0");
+    t.what = 1;  // (#97: a bag's throw says so at the end; a grenade's line as before)
+    Check(throwwire::Format(line, sizeof(line), 4, t) > 0 && std::strcmp(line, "throw 4 0.50 3.00 10.00 -0.25 -0.30 0.40 1") == 0,
+          "a bag's: throw 4 0.50 3.00 10.00 -0.25 -0.30 0.40 1");
 }
 
 }  // namespace

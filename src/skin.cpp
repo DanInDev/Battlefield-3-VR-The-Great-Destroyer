@@ -2024,6 +2024,8 @@ void ReadWeaponSelection() {
     //   "mpkeys 1"           the bench (together mode, no headset session): multiplayer's own actions sent as the controllers would (input::Bench, #41):
     //                        1 the scoreboard (Tab) held 3 s, 2 spot (Q) tapped, 3 the quick knife (F) tapped, 6 the knife's key held as a draw's.
     //                        Each once as the number changes (0 between for the same again); the line taken away: off
+    //   "bagtest 1 0 3 15 0.2 -0.3 0.4"  the bench: the bag in hand let go of at that velocity (body frame, m/s: left, up, forward) and hand offset from
+    //                        the eyes (input::ThrowBag, #97): our server writes its shot, the game throws it; a new N throws again
     //   "throwtest 1 0 3 10 0.2 -0.3 0.4"  the bench: a grenade thrown along a made-up arm (input::ThrowGrenade, #54): the M67 put in the hands, the
     //                        velocity (m/s) and the hand's offset from the eyes (m), both left, up, forward, given to our server, then the game's throw.
     //                        Once each time the first number changes (not 0)
@@ -2153,6 +2155,8 @@ void ReadWeaponSelection() {
     int mpKeys = 0;      // "mpkeys": the bench's made-up multiplayer action (input::Bench, #41), none unless a line says otherwise
     int throwTest = 0;   // "throwtest": the bench's made-up throw along the arm (#54), its count and six numbers
     float throwTestAt[6] = {};
+    int bagTest = 0;     // "bagtest": the bench's made-up let-go of the bag in hand (#97), as throwtest
+    float bagTestAt[6] = {};
     int benchHands = 0;  // "benchhands": the hands' frame step with no headset session (BenchHands), off unless a line says otherwise
     float benchLook = 0.0f;  // "benchlook": its made-up head looking down this many degrees, level unless a line says otherwise
     bool sawKnifePrompt = false, sawKnifeTest = false, sawSlotKeys = false;  // ("knifeprompt", "knifetest", "slotkeys": likewise, each its default again)
@@ -3783,6 +3787,12 @@ void ReadWeaponSelection() {
             line = next;
             continue;
         }
+        if (const char* bt = std::strstr(line, "bagtest")) {  // the bench's made-up let-go of the bag in hand (input::ThrowBag, #97), as throwtest's
+            bagTest = 0;
+            sscanf_s(bt + 7, "%d %f %f %f %f %f %f", &bagTest, &bagTestAt[0], &bagTestAt[1], &bagTestAt[2], &bagTestAt[3], &bagTestAt[4], &bagTestAt[5]);
+            line = next;
+            continue;
+        }
         if (const char* mk = std::strstr(line, "mpkeys")) {  // the bench's made-up multiplayer action (input::Bench, #41)
             mpKeys = 0;
             sscanf_s(mk + 6, "%d", &mpKeys);
@@ -4353,6 +4363,12 @@ void ReadWeaponSelection() {
         s_throwTest = throwTest;
         if (throwTest && !input::ThrowGrenade(throwTestAt, throwTestAt + 3, "weapon.txt throwtest (the bench)"))
             Log("Grenade: weapon.txt throwtest %d: a throw is already under way", throwTest);
+    }
+    static int s_bagTest = 0;
+    if (bagTest != s_bagTest) {
+        s_bagTest = bagTest;
+        if (bagTest && !input::ThrowBag(bagTestAt, bagTestAt + 3, "weapon.txt bagtest (the bench)"))
+            Log("Bag: weapon.txt bagtest %d: a throw is already under way", bagTest);
     }
     benchLook = std::isfinite(benchLook) ? std::clamp(benchLook, -89.0f, 89.0f) : 0.0f;
     if (g_benchLook.exchange(benchLook) != benchLook)

@@ -38,6 +38,7 @@
 #include "grasp.h"
 #include "drawrules.h"
 #include "gunslots.h"
+#include "bagthrow.h"
 #include "grenadehands.h"
 #include "throwwire.h"
 #include "grenaderows.h"
@@ -1696,6 +1697,7 @@ bool HandPoseOf(int side, XrPosef& out) {
 }
 
 #include "hands_grenades.inl"  // grenades by hand in together mode (#54)
+#include "hands_bagthrow.inl"  // a bag let go of by hand in together mode (#97)
 
 bool HandVelocityOf(int side, float* v, float* w) {
     if (g_test[side].on) {
@@ -9640,6 +9642,7 @@ bool KnifeBridgeOff() {
 void Update(const XrPosef& head) {
     togetherdraw::Update(head);  // ([together] holsters, #57: first, so a squeeze at a place on the body is the draw's before the hands' paths see it)
     GrenadeStep(head);           // (#54: a grenade by hand: before the hands' paths read the grips, so a grip the grenade holds is never the gun's)
+    BagStep(head);               // (#97: a bag in a VR hand let go of: thrown, let go at the hand or put back)
     g_badStage = nullptr;
     g_badBone = -2;
     g_stretchFrame = stretch::Frame{};  // (this frame's stretch findings: said at the end)
@@ -12957,7 +12960,9 @@ void Update(const XrPosef& head) {
         c.launcherFront = g_onLauncherBy[s];
         c.pistol = s == 1 && pistolHeld;
         c.pistolBoth = s == 0 && g_pistolSupport;
-        c.item = g_busyWasBy[s] || g_knifeBusy[s];
+        // (An item drawn at that hand counts too (SlingStep's g_itemHand: a gadget, the M67): a bag swung forward to throw it was the quick knife's
+        // thrust of an empty hand, the bench of 2026-12-20, #97.)
+        c.item = g_busyWasBy[s] || g_knifeBusy[s] || g_itemHand == s;
         c.handle = reload::HandleSide() == s;
         c.slide = s == 0 && SlideHeld();
         c.pistolMag = s == 0 && pistolmag::Holding();
