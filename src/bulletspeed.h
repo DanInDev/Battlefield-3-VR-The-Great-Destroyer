@@ -70,8 +70,8 @@ inline constexpr Round kRounds[] = {
     {"F2000", 600.0f, 900.0f},    // 5.56
     {"M16A4", 650.0f, 945.0f},    // 5.56 from 20 in
     {"A-91", 420.0f, 860.0f},     // 5.56
-    {"L85A2", 600.0f, 940.0f},    // 5.56 from 20.4 in (the game's speed a placeholder, recoilguns.h)
-    {"ACW-R", 600.0f, 880.0f},    // 5.56 from 14.5 in (the same)
+    {"L85A2", 600.0f, 940.0f},    // 5.56 from 20.4 in (the game's speed read live on our server, bfvr.sync gundata, 2026-12-20)
+    {"ACW-R", 500.0f, 880.0f},    // 5.56 from 14.5 in (the same)
     // machine guns
     {"RPK-74M", 600.0f, 960.0f},  // 5.45 from 23 in
     {"M240B", 610.0f, 850.0f},    // 7.62 NATO

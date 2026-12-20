@@ -79,11 +79,15 @@ The learned guns' own weights (`gunweights.h`) were checked on the bench on 2026
 own body (the .44's 7032, the PP-2000's 12819, the M60E4's 25248, the USAS-12's 14136, the SVD's 17529), and none for the M9.
 
 1. **Done 2026-12-18: everything in the hands** (stage 2): 45 guns, 7 launchers, 10 gadgets.
-2. **Their own numbers** (stage 3): done 2026-12-20 for weight and magazine (`gunweights.h`, the game's magazine); left: the ACR's and
-   L85A2's recoil and speed.
+2. **Their own numbers** (stage 3): done 2026-12-20 for weight and magazine (`gunweights.h`, the game's magazine), and the ACR's and L85A2's
+   recoil and speed: read live on our server (`bfvr.sync gundata <player>`: the held gun's firing and sway data in the census's words; the A-91's
+   and M416's read the same as `tools/recoil` has them), into `tools/recoil/*.tsv` and `recoilguns.h` by `recoilgen.ps1` (the ACR 850 rpm, 500 m/s;
+   the L85A2 650 rpm, 600 m/s). A learned gun now takes its slot's row by name (`recoilrun.cpp`: "its slot's name"), not the class default.
 3. **Mechanics by family** (stage 4, #72), the M1911 slice made general: pistols' magazine and slide first (M9, MP-443, Glock 18), the .44's
    cylinder; then the box-magazine rifles (release, insert, charging handle) a class at a time; belt LMGs; tube shotguns (shell by shell,
    pump); bolt actions. Each needs its magazine's seat on the learned body (the game's hands at reload, as `magposes` were read).
+   Done 2026-12-20: the M9, MP-443 and Glock 18 on their own rows (`m9rows.h` ...; headset rows 97, 98), the .44 Magnum's own row and its
+   cylinder by hand (`taurus44rows.h`, `cylinder.h`, `hands_cylinder.inl`; the bench's `cylindertest 1` with the server's counts; row 100).
 4. **Gadgets' own actions**: the beacon's aerial, the C4's detonator, the claymore's and M15's placing, the bags thrown down, the repair
    tool's welding, the defibrillator's paddles; the MAV's and EOD bot's tablets found (their draws).
 5. **Attachments** (stage 5, #78): the `-Fit` run per optic and part over the guns that take it; rows for the optics without one.

@@ -684,8 +684,11 @@ void SetUp(Held& h, const Key& key, const char* shape, int slot, bool m320) {
         kept = nullptr;
         h.sway = 0;
     }
-    h.row = byName ? byName : byBody ? byBody : bySig ? bySig : byShape;
-    const char* by = byName ? "by name" : byBody ? "its body" : bySig ? "its data" : byShape ? "its shape" : "the class default";
+    // (A drawn gun the table doesn't know by its body or shape, a learned one's (heldguns.txt: the ACW-R, the L85A2 ...), with nothing of its data read:
+    // its slot's own gun by name, the one drawn, since nothing drawn names another. A change of the slot's gun sets it up again (the caller's slotRow).)
+    const recoilguns::Row* bySlotAlone = !drawnRow && !bySig ? bySlot : nullptr;
+    h.row = byName ? byName : byBody ? byBody : bySig ? bySig : byShape ? byShape : bySlotAlone;
+    const char* by = byName ? "by name" : byBody ? "its body" : bySig ? "its data" : byShape ? "its shape" : bySlotAlone ? "its slot's name" : "the class default";
     const recoil::Kind kind = h.row ? h.row->kind : Guess(key, l, m320);
     h.name = h.row ? h.row->name : "gun";  // (a gun not known: "the gun" in the logs, its class's numbers)
     if (!m320 && Once(h.name, "set up", l.data))
