@@ -6,7 +6,8 @@
 -- the bench of 2026-12-15 measured a real player's grenade leaving at exactly the written speed, 18 and 36 m/s forward).
 --
 --   NetEvent bfvr:sync:throw (vl vu vf ol ou of what)  from the client: the throw's velocity (m/s) and the hand's offset from the eyes (m), body frame;
---                                                     what 1 a bag (#97), 0 or none the M67
+--                                                     what the gadget's kind (#97, bagthrow.h's GadgetOf: 1 the medic bag, 2 the ammo
+--                                                     box, 3 C4, 4 the claymore, 5 the M15), 0 or none the M67
 --   NetEvent bfvr:sync:throwready (ok, why)           to that client: the shot is written, fire now (or why not)
 --   RCON bfvr.throw <name> <vl vu vf> [ol ou of]       the same from RCON, for the bench (then the player's fire throws it)
 --   RCON bfvr.throw state                             what's written and the shot's own values
@@ -15,10 +16,9 @@
 -- player's M67 count drops (+ kSettle s for the grenade to be made), or after kWait s if no throw comes. Another player's grenade thrown in
 -- that window flies the same way: a fraction of a second, accepted.
 --
--- The medic bag and the ammo box (#97, src/bagthrow.h) the same way, when one is the player's weapon out as the throw comes: their shots are
--- hold-and-release ones too (docs/research/server-grenade.md, 2026-12-20: a bag written 15 m/s left at exactly that). Only the speed is written for
--- a bag (its start stays the game's, at the camera: its forceSpawnToCamera not read yet), and its count never drops (a bag comes back), so it's
--- put back kBagSettle s after the write.
+-- The bags, C4 and the mines (#97, src/bagthrow.h) the same way, the kind the client names: their shots are hold-and-release ones too
+-- (docs/research/server-grenade.md, 2026-12-20: a bag written 15 m/s left at exactly that). Speed and start are written as the M67's; their
+-- counts don't always drop (a bag comes back), so they're put back kBagSettle s after the write, to the values read before the first write.
 
 local kMaxSpeed = 30.0   -- m/s (BF4-VR's cap: a hard throw is about 25)
 local kMaxOffset = 1.5   -- m from the head
@@ -29,15 +29,15 @@ local kBagSettle = 1.0   -- s a bag's written shot stays (the client fires on th
 
 local throw = { firing = nil, shot = nil, logic = nil, saved = nil, armed = nil, lines = {} }
 
--- The bags (#97): unlock, a part of the weapon's name, and their own values as read on our server (2026-12-20, bfvr.grenade find): speed (0 0 5),
--- spawnDelay 0.26, the hold's delay 0.
+-- The gadgets let go of by hand (#97), by the client's kind: unlock, a part of the weapon's name. Their own values are read before the first write
+-- (saved): the stock speeds read on our server, 2026-12-20, were (0 0 5) for the bags, (0 0 4) C4, (0 -2 1) the claymore, (0 -2 0.1) the M15.
 local bags = {
 	{ unlock = 'Weapons/Gadgets/Medicbag/U_Medkit', name = 'Medicbag/MedicBag', what = 'the medic bag' },
 	{ unlock = 'Weapons/Gadgets/Ammobag/U_Ammobag', name = 'Ammobag/Ammobag', what = 'the ammo box' },
+	{ unlock = 'Weapons/Gadgets/C4/U_C4', name = 'Gadgets/C4/C4', what = 'the C4' },
+	{ unlock = 'Weapons/Gadgets/Claymore/U_Claymore', name = 'Claymore/Claymore', what = 'the claymore' },
+	{ unlock = 'Weapons/Gadgets/M15/U_M15', name = 'Gadgets/M15/M15', what = 'the M15 mine' },
 }
-local function bagStock()
-	return { speed = Vec3(0, 0, 5), spawnDelay = 0.26, delay = 0.0 }
-end
 
 -- The M67's own values (read on the bench, 2026-12-15: bfvr.grenade find), put back after every throw and on load: a Lua reload while a throw was
 -- written (modList.ReloadExtensions) loses what was saved, and the shot, shared by every M67, must never stay written (#54's review).
@@ -144,6 +144,14 @@ local function bagData(bag)
 		local firing = WeaponFiringData(weapon.weaponFiring)
 		local fire = FiringFunctionData(firing.primaryFire)
 		bag.firing, bag.shot, bag.logic = firing, fire.shot, fire.fireLogic.holdAndRelease
+		if bag.saved == nil then
+			local force = true
+			pcall(function()
+				force = bag.shot.forceSpawnToCamera
+			end)
+			bag.saved = { speed = bag.shot.initialSpeed:Clone(), position = bag.shot.initialPosition:Clone(), spawnDelay = bag.shot.spawnDelay,
+				delay = bag.logic.delay, force = force }
+		end
 	end)
 	if not ok then
 		bag.firing, bag.shot, bag.logic = nil, nil, nil
@@ -152,17 +160,18 @@ local function bagData(bag)
 	return true
 end
 
--- The bag the soldier carries (the client says it's a bag's throw: the server's own idea of the weapon out lags the client's by a moment, the bench
--- of 2026-12-20 had a bag drawn 2 s before taken for the rifle), or nil.
-local function bagOut(soldier)
+-- The gadget of that kind if the soldier carries it (the client names the kind: the server's own idea of the weapon out lags the client's by a moment,
+-- the bench of 2026-12-20 had a bag drawn 2 s before taken for the rifle; and a Support carries the ammo box and C4 at once), or nil.
+local function bagOut(soldier, what)
+	local bag = bags[what]
+	if bag == nil then
+		return nil
+	end
 	local found = nil
 	pcall(function()
 		for _, w in pairs(soldier.weaponsComponent.weapons) do
-			local name = w and w.name or ''
-			for _, bag in ipairs(bags) do
-				if found == nil and string.find(name, bag.name, 1, true) ~= nil then
-					found = bag
-				end
+			if w ~= nil and string.find(w.name or '', bag.name, 1, true) ~= nil then
+				found = bag
 			end
 		end
 	end)
@@ -173,16 +182,24 @@ local function restoreBag(bag, why)
 	if bag.shot == nil then
 		return
 	end
-	local stock = bagStock()
+	local stock = bag.saved
+	if stock == nil then
+		return
+	end
 	bag.firing:MakeWritable()
 	bag.shot.initialSpeed = stock.speed
+	bag.shot.initialPosition = stock.position
 	bag.shot.spawnDelay = stock.spawnDelay
 	bag.logic.delay = stock.delay
+	pcall(function()
+		bag.shot.forceSpawnToCamera = stock.force
+	end)
 	note('put back ' .. bag.what .. ' (' .. why .. ')')
 end
 
--- Write one player's throw. velocity and offset are world axes; what 1 a bag's; returns ok and a line.
+-- Write one player's throw. velocity and offset are body frame; what the gadget's kind (0 the M67); returns ok and a line.
 local function arm(player, velocity, offset, what)
+	what = tonumber(what) or 0  -- (RCON's bfvr.throw names none: the M67)
 	local soldier = player and player.soldier
 	if soldier == nil then
 		return false, 'no soldier'
@@ -190,24 +207,29 @@ local function arm(player, velocity, offset, what)
 	if throw.armed ~= nil and throw.armed.player ~= player.name then
 		return false, 'another throw is written (' .. throw.armed.player .. ')'
 	end
-	local bag = what == 1 and bagOut(soldier) or nil
-	if what == 1 and bag == nil then
-		return false, 'no bag to throw'
-	end
-	if bag ~= nil then
+	if what ~= 0 then
+		local bag = bagOut(soldier, what)
+		if bag == nil then
+			return false, 'no gadget of kind ' .. tostring(what) .. ' carried'
+		end
 		local ok, err = bagData(bag)
 		if not ok then
 			return false, err
 		end
-		velocity = clamp(velocity, kMaxSpeed)
+		velocity, offset = clamp(velocity, kMaxSpeed), clamp(offset, kMaxOffset)
 		local pitch = aimPitch(soldier)
-		local speed = toShot(velocity, pitch)
+		local speed, position = toShot(velocity, pitch), toShot(offset, pitch)
 		bag.firing:MakeWritable()
 		bag.shot.initialSpeed = speed
+		bag.shot.initialPosition = position
 		bag.shot.spawnDelay = 0
 		bag.logic.delay = 0
+		local forced = pcall(function()
+			bag.shot.forceSpawnToCamera = false
+		end)
 		throw.armed = { player = player.name, bag = bag, settle = kBagSettle }
-		local line = string.format('%s: %s, velocity %s -> shot speed %s, pitch %.3f (its start the game\'s)', player.name, bag.what, v3(velocity), v3(speed), pitch)
+		local line = string.format('%s: %s, velocity %s -> shot speed %s, offset %s -> shot position %s, pitch %.3f', player.name, bag.what,
+			v3(velocity), v3(speed), v3(offset), v3(position), pitch) .. (forced and '' or ', forceSpawnToCamera not writable')
 		note(line)
 		return true, line
 	end

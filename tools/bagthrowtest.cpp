@@ -12,6 +12,7 @@
 #include <cmath>
 #include <cstdarg>
 #include <cstdio>
+#include <string>
 
 #include "../src/bagthrow.h"
 
@@ -129,11 +130,16 @@ void Lost() {
 
 void Names() {
     printf("6  the names\n");
-    Check(bagthrow::BagOf("Weapons/Gadgets/Medicbag/MedicBag") == 1 && bagthrow::BagOf("Weapons/Gadgets/Ammobag/Ammobag") == 2,
-          "the medic bag 1, the ammo box 2");
-    Check(!bagthrow::BagOf("Weapons/M67/M67") && !bagthrow::BagOf("Weapons/Gadgets/Defibrillator/Defibrillator") && !bagthrow::BagOf(nullptr) &&
-              !bagthrow::BagOf(""),
-          "the M67, the defibrillator, none: 0");
+    Check(bagthrow::GadgetOf("Weapons/Gadgets/Medicbag/MedicBag") == 1 && bagthrow::GadgetOf("Weapons/Gadgets/Ammobag/Ammobag") == 2 &&
+              bagthrow::GadgetOf("Weapons/Gadgets/C4/C4") == 3 && bagthrow::GadgetOf("Weapons/Gadgets/Claymore/Claymore") == 4 &&
+              bagthrow::GadgetOf("Weapons/Gadgets/M15/M15") == 5,
+          "the medic bag 1, the ammo box 2, C4 3, the claymore 4, the M15 5 (grenadethrow.lua's bags[])");
+    Check(!bagthrow::GadgetOf("Weapons/M67/M67") && !bagthrow::GadgetOf("Weapons/Gadgets/Defibrillator/Defibrillator") && !bagthrow::GadgetOf(nullptr) &&
+              !bagthrow::GadgetOf("") && !bagthrow::GadgetOf("Weapons/Gadgets/T-UGS/T-UGS"),
+          "the M67, the defibrillator, the T-UGS, none: 0");
+    Check(bagthrow::SetDown(4) && bagthrow::SetDown(5) && !bagthrow::SetDown(1) && !bagthrow::SetDown(3) &&
+              std::string(bagthrow::NameOf(3)) == "the C4" && std::string(bagthrow::NameOf(9)) == "nothing",
+          "the mines set down, never thrown; C4 and the bags thrown; the names");
 }
 
 }  // namespace

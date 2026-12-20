@@ -6092,7 +6092,7 @@ enum class GrenadeThrow { kIdle, kAsked, kSelecting, kSent, kFiring };
 std::atomic<int> g_throwState{static_cast<int>(GrenadeThrow::kIdle)};
 float g_throwVelocity[3] = {}, g_throwOffset[3] = {};
 const char* g_throwWho = "";
-bool g_throwBag = false;  // (#97: a bag's throw: already in the hand, no G; "Bag:" in the log)
+int g_throwKind = 0;  // (#97: a gadget's throw, bagthrow's kind: already in the hand, no G; "Gadget:" in the log. 0 the M67)
 ULONGLONG g_throwAt = 0, g_throwKeyUntil = 0;
 unsigned g_throwSeq = 0;
 constexpr ULONGLONG kThrowSelectMs = 1500, kThrowAnswerMs = 1000, kThrowFireMs = 120, kThrowKeyMs = 120;
@@ -6102,14 +6102,15 @@ bool M67InHands() {
     return posebridge::GunSlots(slots) && slots.current >= 0 && slots.current < gunslots::kSlots && std::strstr(slots.name[slots.current], "M67");
 }
 
-bool BagInHands() {
+int GadgetInHands() {
     gunslots::Slots slots;
-    return posebridge::GunSlots(slots) && slots.current >= 0 && slots.current < gunslots::kSlots && bagthrow::BagOf(slots.name[slots.current]) != 0;
+    return posebridge::GunSlots(slots) && slots.current >= 0 && slots.current < gunslots::kSlots ? bagthrow::GadgetOf(slots.name[slots.current])
+                                                                                                    : bagthrow::kNone;
 }
 
-// What this throw throws is in the hands: the M67, or the bag.
+// What this throw throws is in the hands: the M67, or that gadget.
 bool ThrowableInHands() {
-    return g_throwBag ? BagInHands() : M67InHands();
+    return g_throwKind ? GadgetInHands() == g_throwKind : M67InHands();
 }
 
 void ThrowStep() {
@@ -6131,8 +6132,8 @@ void ThrowStep() {
             to(GrenadeThrow::kSelecting);
             break;
         }
-        if (g_throwBag) {
-            Log("Bag: %s: not thrown (no bag in the hands any more)", g_throwWho);
+        if (g_throwKind) {
+            Log("Gadget: %s: not let go (%s not in the hands any more)", g_throwWho, bagthrow::NameOf(g_throwKind));
             to(GrenadeThrow::kIdle);
             break;
         }
@@ -6151,10 +6152,10 @@ void ThrowStep() {
     case GrenadeThrow::kSelecting:
         if (ThrowableInHands()) {
             g_throwSeq = posebridge::NoteThrow(g_throwVelocity[0], g_throwVelocity[1], g_throwVelocity[2], g_throwOffset[0], g_throwOffset[1],
-                                               g_throwOffset[2], g_throwBag ? 1 : 0);
+                                               g_throwOffset[2], g_throwKind);
             Log("%s: %s: %s in the hands; throw %u to the server: velocity (%.2f %.2f %.2f) m/s, the hand at (%.2f %.2f %.2f) from the eyes "
                 "(left, up, forward)",
-                g_throwBag ? "Bag" : "Grenade", g_throwWho, g_throwBag ? "the bag" : "the M67", g_throwSeq, g_throwVelocity[0], g_throwVelocity[1], g_throwVelocity[2], g_throwOffset[0], g_throwOffset[1], g_throwOffset[2]);
+                g_throwKind ? "Gadget" : "Grenade", g_throwWho, g_throwKind ? bagthrow::NameOf(g_throwKind) : "the M67", g_throwSeq, g_throwVelocity[0], g_throwVelocity[1], g_throwVelocity[2], g_throwOffset[0], g_throwOffset[1], g_throwOffset[2]);
             to(GrenadeThrow::kSent);
         } else if (now - g_throwAt > kThrowSelectMs) {
             Log("Grenade: %s: no M67 in the hands %llu ms after G (none left?): not thrown", g_throwWho, kThrowSelectMs);
@@ -6166,7 +6167,7 @@ void ThrowStep() {
         const bool answered = posebridge::ThrowAnswer(&written) == g_throwSeq;
         const bool noLua = !posebridge::PolledWithin(1500);  // (no server mod asking: nobody to write it, thrown at once)
         if (answered || noLua || now - g_throwAt > kThrowAnswerMs) {
-            Log("%s: throw %u %s after %llu ms: the game's throw fired", g_throwBag ? "Bag" : "Grenade", g_throwSeq,
+            Log("%s: throw %u %s after %llu ms: the game's throw fired", g_throwKind ? "Gadget" : "Grenade", g_throwSeq,
                 answered ? (written ? "written into its shot by our server" : "refused by our server (thrown as the game throws)")
                 : noLua  ? "not sent (no server mod asking for the pose: thrown as the game throws)"
                          : "not answered (a server without grenadethrow.lua: thrown as the game throws)",
@@ -6194,18 +6195,20 @@ bool ThrowGrenade(const float velocity[3], const float offset[3], const char* wh
     for (int i = 0; i < 3; ++i)
         g_throwVelocity[i] = velocity[i], g_throwOffset[i] = offset[i];
     g_throwWho = who;
-    g_throwBag = false;
+    g_throwKind = 0;
     g_throwState.store(static_cast<int>(GrenadeThrow::kAsked));
     return true;
 }
 
-bool ThrowBag(const float velocity[3], const float offset[3], const char* who) {
-    if (g_throwState.load() != static_cast<int>(GrenadeThrow::kIdle))
+bool ThrowGadget(int kind, const float velocity[3], const float offset[3], const char* who) {
+    if (kind <= 0)
+        kind = GadgetInHands();  // (the bench's bagtest: whatever gadget is out)
+    if (kind <= 0 || g_throwState.load() != static_cast<int>(GrenadeThrow::kIdle))
         return false;
     for (int i = 0; i < 3; ++i)
         g_throwVelocity[i] = velocity[i], g_throwOffset[i] = offset[i];
     g_throwWho = who;
-    g_throwBag = true;
+    g_throwKind = kind;
     g_throwState.store(static_cast<int>(GrenadeThrow::kAsked));
     return true;
 }

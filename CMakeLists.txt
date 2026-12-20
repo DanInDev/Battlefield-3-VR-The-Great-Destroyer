@@ -1132,9 +1132,9 @@ add_executable(itemrowstest tools/itemrowstest.cpp)
 # chest, the pin pulled 5 cm within 10 cm, an overarm and an underarm throw at the hand's speed (5 percent), a slow let-go dropped, the pin in or
 # tracking lost put back, a grip far from the grenade pulling nothing, the teeth, either hand, the place turned and sized with the player.
 add_executable(grenadehandstest tools/grenadehandstest.cpp)
-# The medic bag and the ammo box let go of by hand (src/bagthrow.h, #97; gadgetrules' LetGoBag): held while the grip is (drawn with it held, or
+# The medic bag, the ammo box, C4 and the mines let go of by hand (src/bagthrow.h, #97; gadgetrules' LetGoBag): held while the grip is (drawn with it held, or
 # closed on it later), a 4 m/s swing thrown at its speed along it (5 percent), stopped 0.1 s before still thrown, slow let go at the hand, opened
-# near its shoulder put back, tracking lost or the bag gone throwing nothing; the two bags' blueprint names.
+# near its shoulder put back, tracking lost or the bag gone throwing nothing; the five gadgets' kinds by name, the mines set down and never thrown.
 add_executable(bagthrowtest tools/bagthrowtest.cpp)
 # The ammo counter and the wrist panels' places (src/wristpanel.*, issue #59; BF4-VR's forearm minimap, hud_layout::on_body): the counter's
 # stroked digits drawn on a software graphics card (WARP) and read back pixel by pixel and stroke by stroke ("27" over "4/30"), nothing drawn with

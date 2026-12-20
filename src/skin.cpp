@@ -2024,8 +2024,8 @@ void ReadWeaponSelection() {
     //   "mpkeys 1"           the bench (together mode, no headset session): multiplayer's own actions sent as the controllers would (input::Bench, #41):
     //                        1 the scoreboard (Tab) held 3 s, 2 spot (Q) tapped, 3 the quick knife (F) tapped, 6 the knife's key held as a draw's.
     //                        Each once as the number changes (0 between for the same again); the line taken away: off
-    //   "bagtest 1 0 3 15 0.2 -0.3 0.4"  the bench: the bag in hand let go of at that velocity (body frame, m/s: left, up, forward) and hand offset from
-    //                        the eyes (input::ThrowBag, #97): our server writes its shot, the game throws it; a new N throws again
+    //   "bagtest 1 0 3 15 0.2 -0.3 0.4"  the bench: the gadget in hand (a bag, C4, a mine) let go of at that velocity (body frame, m/s: left, up,
+    //                        forward) and hand offset from the eyes (input::ThrowGadget, #97): our server writes its shot, the game throws it; a new N again
     //   "throwtest 1 0 3 10 0.2 -0.3 0.4"  the bench: a grenade thrown along a made-up arm (input::ThrowGrenade, #54): the M67 put in the hands, the
     //                        velocity (m/s) and the hand's offset from the eyes (m), both left, up, forward, given to our server, then the game's throw.
     //                        Once each time the first number changes (not 0)
@@ -3787,7 +3787,7 @@ void ReadWeaponSelection() {
             line = next;
             continue;
         }
-        if (const char* bt = std::strstr(line, "bagtest")) {  // the bench's made-up let-go of the bag in hand (input::ThrowBag, #97), as throwtest's
+        if (const char* bt = std::strstr(line, "bagtest")) {  // the bench's made-up let-go of the bag in hand (input::ThrowGadget, #97), as throwtest's
             bagTest = 0;
             sscanf_s(bt + 7, "%d %f %f %f %f %f %f", &bagTest, &bagTestAt[0], &bagTestAt[1], &bagTestAt[2], &bagTestAt[3], &bagTestAt[4], &bagTestAt[5]);
             line = next;
@@ -4367,8 +4367,8 @@ void ReadWeaponSelection() {
     static int s_bagTest = 0;
     if (bagTest != s_bagTest) {
         s_bagTest = bagTest;
-        if (bagTest && !input::ThrowBag(bagTestAt, bagTestAt + 3, "weapon.txt bagtest (the bench)"))
-            Log("Bag: weapon.txt bagtest %d: a throw is already under way", bagTest);
+        if (bagTest && !input::ThrowGadget(0, bagTestAt, bagTestAt + 3, "weapon.txt bagtest (the bench)"))
+            Log("Gadget: weapon.txt bagtest %d: no gadget out, or a throw already under way", bagTest);
     }
     benchLook = std::isfinite(benchLook) ? std::clamp(benchLook, -89.0f, 89.0f) : 0.0f;
     if (g_benchLook.exchange(benchLook) != benchLook)
