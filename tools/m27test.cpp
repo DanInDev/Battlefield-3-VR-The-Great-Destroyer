@@ -4,8 +4,8 @@
 //   1  its rows: the box is the seated magazine's taken off its seat, the top and hook on the box's top (the hook at the top's front: the box's own front
 //      is its bottom, curved forward), the grab below the well's lip, the mouth the lip's depth under the top, its hand fitted, a button, a catch, a fist
 //      on the T, straight down the well
-//   2  skin.cpp: its kHeldKinds row together mode only (kOptInM27 17, togetherpolicy::ServerTriedRow), its magazine bones its own, its spread row the
-//      table's last at 650 m/s
+//   2  skin.cpp: its kHeldKinds row together mode only (kOptInM27 17, togetherpolicy::ServerTriedRow), its magazine bones its own, its spread row at
+//      650 m/s
 //   3  (the dump) the magazine's vertices inside the row's box through the seat, the top's front at the hook, the T inside the handle bone's back
 //      vertices, the muzzle at the frame's front, the well's walls beside the magazine lowest at the lip
 //   4  (the recordings) the magazine at its seat whenever near it, the old one's top straight down the well (turned 1.5 degrees at most) till it's out,
@@ -100,10 +100,10 @@ int main() {
                   std::string::npos &&
               skin.find("constexpr HeldMagBones kM27Bones{.gun = &m27rows::kMag") != std::string::npos,
           "its kHeldKinds row and its magazine bones");
-    Check(togetherpolicy::ServerTriedRow(17) && !togetherpolicy::ServerTriedRow(18) && skin.find("kOptInM27 = kOptInAcr + 1;") != std::string::npos,
+    Check(togetherpolicy::ServerTriedRow(17) && skin.find("kOptInM27 = kOptInAcr + 1") != std::string::npos,
           "together mode only: its opt-in (17) tried on our server, no campaign word");
-    Check(skin.find("std::size(kGuns) == m27rows::kSpreadRow + 1 && kGuns[m27rows::kSpreadRow].speed == 650.0f") != std::string::npos,
-          "its spread row the table's last, at its 650 m/s");
+    Check(skin.find("kGuns[m27rows::kSpreadRow].speed == 650.0f") != std::string::npos,
+          "its spread row, at its 650 m/s");
 
     std::printf("3 the dump\n");
     meshdump::Mesh m;

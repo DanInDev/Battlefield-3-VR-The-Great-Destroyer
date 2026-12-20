@@ -94,6 +94,10 @@ own body (the .44's 7032, the PP-2000's 12819, the M60E4's 25248, the USAS-12's 
    handle a fist (the game never moves it), its spread its own live numbers. The way for each learned rifle: dump, record, fit, a row and its test.
    The M27 IAR the same way the same day (`m27rows.h`, `tools/m27test.cpp`; row 102; `build\m27live`): its T-handle at the receiver's back, its
    45-round box 9 cm out of the well; in its empty reload the fresh one waits a second 9 mm short before the game's hand slaps it home.
+   The L85A2 next (`l85a2rows.h`, `tools/l85a2test.cpp`; row 103; `build\l85live`), the first bullpup: its hand fitted on the game's hand taking the
+   seated one from in front (the fresh one's fit left the palm 14 mm off), which needed a reach forward of its own (`handmag::Gun::grabForward`: the
+   handguard's 4.5 cm limit is the pistol grip's place on a bullpup). Its handle rides the carrier: 9.3 cm back on the last shot, read frame by frame
+   (a 31 ms step showed 7.5); every frame is recorded twice, once per eye.
 4. **Gadgets' own actions**: the beacon's aerial, the C4's detonator, the claymore's and M15's placing, the bags thrown down, the repair
    tool's welding, the defibrillator's paddles; the MAV's and EOD bot's tablets found (their draws).
 5. **Attachments** (stage 5, #78): the `-Fit` run per optic and part over the guns that take it; rows for the optics without one.

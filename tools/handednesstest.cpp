@@ -86,6 +86,7 @@
 #include "../src/g36crows.h"
 #include "../src/acrrows.h"
 #include "../src/m27rows.h"
+#include "../src/l85a2rows.h"
 #include "../src/grasp.h"
 #include "../src/grenade.h"
 #include "../src/grenadedraw.h"
@@ -382,6 +383,7 @@ const Named kLeftTables[] = {
     {"src/magposes/g36c.h", "kG36cFingers", magposes::kG36cFingers},
     {"src/magposes/acr.h", "kAcrFingers", magposes::kAcrFingers},
     {"src/magposes/m27.h", "kM27Fingers", magposes::kM27Fingers},
+    {"src/magposes/l85a2.h", "kL85a2Fingers", magposes::kL85a2Fingers},
     {"src/magposes/g36c_lever.h", "kG36cLeverFingers", magposes::kG36cLeverFingers},
     {"src/magposes/p90.h", "kP90Fingers", magposes::kP90Fingers},
     {"src/magposes/p90_lever.h", "kP90LeverFingers", magposes::kP90LeverFingers},
@@ -472,6 +474,7 @@ const NamedHold kHolds[] = {
     {"src/magposes/g36c.h", "kG36cHold", magposes::kG36cHold},
     {"src/magposes/acr.h", "kAcrHold", magposes::kAcrHold},
     {"src/magposes/m27.h", "kM27Hold", magposes::kM27Hold},
+    {"src/magposes/l85a2.h", "kL85a2Hold", magposes::kL85a2Hold},
     {"src/magposes/g36c_lever.h", "kG36cLeverHold", magposes::kG36cLeverHold},
     {"src/magposes/p90.h", "kP90Hold", magposes::kP90Hold},
     {"src/magposes/p90_lever.h", "kP90LeverHold", magposes::kP90LeverHold},
@@ -506,6 +509,7 @@ const GunRow kGuns[] = {
     {"F2000", &f2000rows::kMag}, {"SG 553", &sg553rows::kMag}, {"G36C", &g36crows::kMag}, {"P90", &p90rows::kMag},  // (the street guns: their headers')
     {"ACR", &acrrows::kMag},  // (multiplayer's ACR: acrrows.h)
     {"M27 IAR", &m27rows::kMag},  // (m27rows.h)
+    {"L85A2", &l85a2rows::kMag},  // (l85a2rows.h)
     {"M1911", &m1911rows::kMag},  // (the fork's, multiplayer's US sidearm)
 };
 
