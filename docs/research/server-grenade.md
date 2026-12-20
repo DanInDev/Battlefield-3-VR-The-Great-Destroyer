@@ -51,7 +51,14 @@ values saved before the first write and put back. Two bags let go at rest from h
 apart: the start is the hand's. A claymore let go (a mine is never thrown: `SetDown`, sent at 0 m/s) was made at the hand, an ExplosionPack, and fell
 1.6 m straight to the ground; the M15 the same. **C4 not thrown on the bench:** given into slot 5 of the Assault soldier and drawn by the hand, the write
 went through but the game kept the C4 in hand for the mod's fire, the sim trigger held 0.7 s and a real click alike (the claymore and the M15, given the
-same way, left). Not looked into further: try it in a real Support kit.
+same way, left). Not looked into further: try it in a real Support kit. Also tried and ruled out: C4 in slot 4 instead of 5, the server's ammo and pouch
+off, the hand not gripping it, `gadgethand 0` (the game's own C4, not drawn at the glove): a click left it in the hand each time.
+
+**The radio beacon (the same evening):** the mod's 120 ms fire (three times, the beacon drawn at the glove and written) and the sim trigger held 1.4 s
+placed nothing; a real 80 ms click a little later placed it (the stock shot: a VehicleProjectile made at the eyes' height that didn't fall, the rifle back
+in hand). Not settled what differed (the beacon had left the glove by then; the stock hold delay 0.75 was back). The beacon, the T-UGS and the mortar
+stay out of the hand's let-go till a written start is seen to place them on the ground, not in the air at the hand. The lab's watch now also takes
+blueprints under `Gadgets` (their vehicles).
 
 ## Answer (2026-12-15, the bench: a real player's throw steered) — the way #54 throws
 
