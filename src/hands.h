@@ -90,9 +90,9 @@ bool TubeNeedsPump();
 bool CylinderInHand();
 bool CylinderOpen();
 bool CylinderRelease();
-// The M98B with its bolt by hand (turnbolt.h, hands_turnbolt.inl), as the last Update had it: 0 it may fire; 1 its bolt isn't home and turned down on a
+// A turn bolt gun (turnboltrows.h) with its bolt by hand (turnbolt.h, hands_turnbolt.inl), as the last Update had it: 0 it may fire; 1 its bolt isn't home and turned down on a
 // live round (input.cpp holds the trigger off till it's let go); 2 the game's own bolt cycle after the last shot isn't over (the shot waits). 0 without
-// the M98B so. Any thread.
+// one so. Any thread.
 int TurnBoltWhyNot();
 
 // The launcher loaded by the left hand (rocket.cpp, weapon.txt "launcherhands 0" turns it off): no rocket in it, so the right

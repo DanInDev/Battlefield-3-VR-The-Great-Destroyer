@@ -6,6 +6,9 @@
 
 #include "cylinder.h"
 #include "turnbolt.h"
+namespace turnboltrows {
+struct Row;
+}
 #include "flap.h"
 #include "handmag.h"
 #include "handpose.h"
@@ -534,9 +537,9 @@ const cylinder::Gun* HeldCylinderGun();
 bool CylinderByHand();
 // ... weapon.txt "cylindertest N": a scripted hand with nobody in the headset (hands_cylinder.inl); 0 none.
 int CylinderTest();
-// It's the M98B (m98brows.h), its bolt by hand (weapon.txt "boltbyhand", on without the line): its bolt's numbers (turnbolt.h); null otherwise (or with
-// launcherhands 0). "bolttest N": a scripted hand with nobody in the headset (hands_turnbolt.inl); 0 none.
-const turnbolt::Gun* HeldTurnBoltGun();
+// It's a turn bolt gun of turnboltrows.h (the M98B, the M40A5, the SV-98), its bolt by hand (weapon.txt "boltbyhand", on without the line): its row;
+// null otherwise (or with launcherhands 0). "bolttest N": a scripted hand with nobody in the headset (hands_turnbolt.inl); 0 none.
+const turnboltrows::Row* HeldTurnBolt();
 bool BoltByHand();
 int BoltTest();
 // ... and a pump action (the 870 MCS): its fore-end's numbers (pump.h); null for any other (the M1014's bolt is its own).

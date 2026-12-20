@@ -68,7 +68,7 @@
 #include "m320alone.h"
 #include "m320carry.h"
 #include "m224hold.h"
-#include "m98brows.h"
+#include "turnboltrows.h"
 #include "log.h"
 #include "mountseat.h"
 #include "pickrules.h"
@@ -13429,7 +13429,7 @@ bool CylinderOpen() {
 }
 
 int TurnBoltWhyNot() {
-    return g_on && skin::HeldTurnBoltGun() ? g_boltWhyNot.load(std::memory_order_relaxed) : 0;
+    return g_on && skin::HeldTurnBolt() ? g_boltWhyNot.load(std::memory_order_relaxed) : 0;
 }
 
 bool CylinderRelease() {

@@ -126,6 +126,7 @@
 #include "m224hold.h"
 #include "sidehandles.h"
 #include "m98brows.h"
+#include "turnboltrows.h"
 #include "asvalrows.h"
 #include "f2000rows.h"
 #include "sg553rows.h"
@@ -3487,13 +3488,13 @@ void ReadWeaponSelection() {
         }
         // The .44's cylinder by hand (cylinder.h): "cylinderbyhand 0" the game's own again; "cylindertest N" a scripted hand with nobody in the headset
         // (hands_cylinder.inl: 1 the whole reload, 0 off).
-        // The M98B's bolt by hand (turnbolt.h): "boltbyhand 0" the game's own again; "bolttest N" a scripted hand with nobody in the headset
+        // A turn bolt by hand (turnbolt.h, turnboltrows.h): "boltbyhand 0" the game's own again; "bolttest N" a scripted hand with nobody in the headset
         // (hands_turnbolt.inl: 1 one whole cycle, 0 off).
         if (const char* bb = weaponwords::WordAt(line, "boltbyhand")) {
             int on = 1;
             sscanf_s(bb + 10, "%d", &on);
             if (g_boltByHand.exchange(on != 0) != (on != 0))
-                Log("M98B: its bolt by hand %s (weapon.txt boltbyhand)", on ? "on" : "off: the game's own cycle");
+                Log("Turn bolt: the bolt by hand %s (weapon.txt boltbyhand: the M98B, the M40A5, the SV-98)", on ? "on" : "off: the game's own cycle");
             line = next;
             continue;
         }
@@ -3501,7 +3502,7 @@ void ReadWeaponSelection() {
             int n = 0;
             sscanf_s(bt + 8, "%d", &n);
             if (g_boltTest.exchange(n) != n)
-                Log("M98B: bolttest %d", n);
+                Log("Turn bolt: bolttest %d", n);
             line = next;
             continue;
         }
@@ -15644,8 +15645,8 @@ bool DrawHeldPart(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, I
         if ((colour || depth) && t.heldCylinder && t.gun && kind.optIn == kOptInTaurus44)
             PoseCylinder(t, bones);
         // The M98B's bolt by hand (turnbolt.h, hands_turnbolt.inl): the bolt where the hand has it, the round or case at its face riding it.
-        if (t.heldTurnBolt && t.gun && kind.optIn == kOptInM98b)
-            PoseTurnBolt(t, colour, depth, count, start, bones);
+        if (const turnboltrows::Row* bolt = turnboltrows::For(kind.bodyIndices); bolt && t.heldTurnBolt && t.gun)
+            PoseTurnBolt(*bolt, t, colour, depth, count, start, bones);
         // The port's cover, turned up from where the mesh has it hanging by as much as it's shut. (Under the game's own reload too, which knows nothing of it.)
         if (mag && (colour || depth) && (mag->cover >= 0 || mag->coverCount) && t.heldCover < 1.0f) {
             const float angle = (t.heldCover - 1.0f) * kPortCoverShut, c = std::cos(angle), s = std::sin(angle), hx = mag->coverHinge[0], hy = mag->coverHinge[1];
@@ -18725,10 +18726,10 @@ int CylinderTest() {
     return g_cylinderTest.load(std::memory_order_relaxed);
 }
 
-const turnbolt::Gun* HeldTurnBoltGun() {
+const turnboltrows::Row* HeldTurnBolt() {
     if (!g_boltByHand.load(std::memory_order_relaxed) || !HeldDrawnLast() || !g_launcherHands.load(std::memory_order_relaxed))
         return nullptr;
-    return HeldKindNow().optIn == kOptInM98b ? &m98brows::kBolt : nullptr;
+    return turnboltrows::For(HeldKindNow().bodyIndices);
 }
 
 bool BoltByHand() {
