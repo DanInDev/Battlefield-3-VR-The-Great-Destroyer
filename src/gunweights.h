@@ -24,7 +24,6 @@ inline constexpr Weight kWeights[] = {
     {"M416", 3.5f, 0.012f},         // the HK416 D14.5RS
     {"Type 88", 6.0f, 0.013f},      // the QJY-88 on its bipod; 5.8x42 mm
     {"M60E4", 10.0f, 0.025f},       // 7.62 mm NATO, belted
-    {"M27 IAR", 3.6f, 0.012f},
     {"USAS-12", 5.5f, 0.045f},      // 12 gauge
     {"DAO-12", 4.2f, 0.045f},       // the Armsel Striker
     {"M39 EMR", 6.6f, 0.025f},      // without its scope (7.5 kg with it); 7.62 mm NATO

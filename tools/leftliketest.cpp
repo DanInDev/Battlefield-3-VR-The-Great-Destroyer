@@ -96,7 +96,8 @@
 
 #include "../src/f2000rows.h"  // (the street guns' fitted tables come with their headers, not through magposes.h: lane-streetguns-1209)
 #include "../src/g36crows.h"
-#include "../src/acrrows.h"  // (its fitted magazine table comes with its header, as the street guns')
+#include "../src/acrrows.h"
+#include "../src/m27rows.h"  // (its fitted magazine table comes with its header, as the street guns')
 #include "../src/grenaderows.h"
 #include "../src/handpose.h"
 #include "../src/kniferows.h"
@@ -804,7 +805,8 @@ const Named kShipped[] = {
     {"magposes::kF2000Fingers", magposes::kF2000Fingers}, {"magposes::kF2000LeverFingers", magposes::kF2000LeverFingers},
     {"magposes::kF2000LeverUnderFingers", magposes::kF2000LeverUnderFingers}, {"magposes::kSg553Fingers", magposes::kSg553Fingers},
     {"magposes::kSg553LeverFingers", magposes::kSg553LeverFingers}, {"magposes::kSg553LeverUnderFingers", magposes::kSg553LeverUnderFingers},
-    {"magposes::kAcrFingers", magposes::kAcrFingers},  // (the ACR's magazine, fitted 2026-12-20 from its own reload on the new glove)
+    {"magposes::kAcrFingers", magposes::kAcrFingers},
+    {"magposes::kM27Fingers", magposes::kM27Fingers},  // (the M27's magazine, fitted 2026-12-20 from its own reload)  // (the ACR's magazine, fitted 2026-12-20 from its own reload on the new glove)
     {"magposes::kG36cFingers", magposes::kG36cFingers}, {"magposes::kG36cLeverFingers", magposes::kG36cLeverFingers},
     {"magposes::kP90Fingers", magposes::kP90Fingers}, {"magposes::kP90LeverFingers", magposes::kP90LeverFingers},
     // The fork's M1911 (multiplayer's US sidearm, src/m1911rows.h).

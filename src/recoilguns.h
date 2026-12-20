@@ -303,7 +303,7 @@ inline constexpr Row kRows[] = {
       .roll = 0.9f, .yaw = 0.25f, .jitter = 0.1f, .burstFirst = 1.0f},
      0.0f, {1.0f, 1.0f, 1.0f, 0.75f, 0.75f, 0.5f, 0.75f, 0.5f}},
     // M27 IAR: physics, a placeholder: 1.5 sqrt(1.2) = 1.6 cm, 1.8 sqrt(1.4 / 1.2) = 1.9 deg
-    {"M27 IAR", "weapons/m27iar/m27iar", nullptr, recoil::Kind::kMg, 0, 750.0f, 650.0f, 46, 1,
+    {"M27 IAR", "weapons/m27iar/m27iar", "m27", recoil::Kind::kMg, 13392, 750.0f, 650.0f, 46, 1,
      {0.35f, -0.3f, 0.1f, 13.0f, 2.2f, 0.1f, 250.0f, 0.35f},
      {{0.35f, 0.35f}, {0.35f, 0.35f}, {0.35f, 0.35f}}, {{-0.3f, -0.3f}, {-0.3f, -0.3f}, {-0.3f, -0.3f}},
      {{0.1f, 0.1f}, {0.1f, 0.1f}, {0.1f, 0.1f}}, {{13.0f, 13.0f}, {13.0f, 13.0f}, {13.0f, 13.0f}},
