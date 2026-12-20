@@ -56,6 +56,7 @@
 #include "slotkeys.h"
 #include "sounds.h"
 #include "stance.h"
+#include "togetherdraw.h"
 #include "togetherpolicy.h"
 #include "tracking.h"
 #include "usepoint.h"
@@ -5353,6 +5354,13 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
         // on the ground or flies into a hand, the left's too: free hands draw it there only while it's the game's weapon, and put away at its place,
         // holsters' hands::GunStowed, it may be picked: a pick then goes into the right hand, Pick). Its slot by slotkeys.h's rules (LauncherSlot).
         if (m.action == &g_selectLauncher || m.action == &g_selectRifle || m.action == &g_selectSwap) {
+            // (#95: in together mode with the holsters, weapons are switched only at their places on the body: the button picks nothing.)
+            if (!mpactions::PickByButton(mpTogether, togetherdraw::On())) {
+                if (down && !m.down)
+                    Log("Input: no weapon picked by a button in together mode: reach for it at its place on the body (the holsters, #95)");
+                m.down = down;
+                continue;
+            }
             if (down && !m.down)
                 PickAsked(m.action == &g_selectLauncher ? PickAsk::kLauncher : m.action == &g_selectRifle ? PickAsk::kRifle : PickAsk::kSwap);
             m.down = down;
@@ -5369,7 +5377,10 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
                 g_useSwapped = true;  // (once a hold: in a gun's seat Y held picks nothing, the keys would select the vehicle's weapons)
             } else if (!g_useSwapped && since - g_useSince >= kHoldToSwap) {
                 g_useSwapped = true;  // (once a hold; the gun on the ground refused there, as the picks above)
-                PickAsked(PickAsk::kY);
+                if (mpactions::PickByButton(mpTogether, togetherdraw::On()))
+                    PickAsked(PickAsk::kY);
+                else
+                    Log("Input: Y held: no weapon picked by a button in together mode: reach for it at its place on the body (the holsters, #95)");
             }
         }
         // (A hand's use of a prompt on the interact key where the game's own use isn't as read: the use button's own E held a moment, the player's key

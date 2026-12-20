@@ -127,6 +127,10 @@ int main() {
     }
     // The scoreboard's input.
     Check(mpactions::PickIsScoreboard(true) && !mpactions::PickIsScoreboard(false), "b1 the pick input is the scoreboard in together mode only");
+    // No pick by a button where the holsters switch (#95).
+    Check(!mpactions::PickByButton(true, true), "h1 together mode with the holsters: no weapon picked by a button");
+    Check(mpactions::PickByButton(true, false) && mpactions::PickByButton(false, true) && mpactions::PickByButton(false, false),
+          "h2 the holsters off, or the campaign: the buttons pick as before");
     std::printf("%d of %d checks failed\n", g_failures, g_checks);
     return g_failures ? 1 : 0;
 }

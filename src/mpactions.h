@@ -136,4 +136,11 @@ inline SpotOut StepSpot(Spot& s, bool together, bool tracked, bool empty, const 
 // Whether the pick input is the scoreboard's: together mode only; elsewhere it's the campaign's pick as before.
 inline bool PickIsScoreboard(bool together) { return together; }
 
+// --- No weapon picked by a button where the holsters switch (#95) ---
+
+// The owner, 2026-12-14: in together mode weapons are switched only through the holsters (a squeeze at the item's place on the body), never by a
+// controller button. So with [together] holsters on, the rifle's pick and Y held pick nothing; with them off (a player who turned them off), or in
+// the campaign, the buttons pick as before.
+inline bool PickByButton(bool together, bool holsters) { return !(together && holsters); }
+
 }  // namespace mpactions
