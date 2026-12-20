@@ -1334,9 +1334,9 @@ void S1(const std::string& src) {
     // Its 420: never IsBulletSpeed's (the SCAR-H's start dropped as on main), taken at the held write only with its row in hand, asserted its own.
     const std::string speeds = Function(skin, "bool IsBulletSpeed(float v) {");
     const bool listed = !speeds.empty() && !Has(speeds, "420.0f") && !Has(speeds, "p90rows::kSpeed");
-    const bool p90Write = Has(skin, "shaped ? bulletspeed::Game(there[10]) : 0.0f, kind.optIn == kOptInP90,") &&
-                          Has(skin, "static_assert(shotplace::kP90Speed == p90rows::kSpeed, \"shotplace.h's 420, taken only with the P90's row in hand, is the "
-                                    "P90's own speed\");");
+    const bool p90Write = Has(skin, "shaped ? bulletspeed::Game(there[10]) : 0.0f, kind.optIn == kOptInP90 || kind.optIn == kOptInA91,")  /* (the A-91's too, 2026-12-20) */ &&
+                          Has(skin, "static_assert(shotplace::kP90Speed == p90rows::kSpeed && shotplace::kP90Speed == a91rows::kSpeed,") &&
+                          Has(skin, "\"shotplace.h's 420, taken only with the P90's or the A-91's row in hand, is each one's own speed\");");
     char what[700];
     std::snprintf(what, sizeof(what), "skin.cpp: its kHeldKinds row of its header's constants %d, its HeldMagBones %d, the word's nine sites (its default "
                                       "p90rows::kOnByDefault, %s, in the flag, its reset and a read with no line, never a bare value; its change line's \"the default\" "

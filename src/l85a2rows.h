@@ -24,8 +24,8 @@ namespace l85a2rows {
 // Its draws (index count, start) and their bones.
 inline constexpr unsigned kBody = 18435, kBodyStart = 0, kDepth = 19119, kDepthStart = 19119;
 inline constexpr int kFrameBone = 3, kTriggerBone = 0, kHandleBone = 1, kMagBone = 2, kDepthRound = 4;
-// Its scatter row: its own GunSwayData read live (bfvr.sync gundata: tools/recoil/stances.tsv, its jumping 7 and sprinting 4; its vaults its base, as
-// every census row's), at its bullets' 600 m/s (IsBulletSpeed has it). Its name in the held guns' (gunprofile.h kNames "l85a2"); its collision shape
+// Its scatter row: its own GunSwayData read live (bfvr.sync gundata: tools/recoil/stances.tsv, its jumping 7 and sprinting 4; its vaults 2.5, read
+// in the client's memory: not its base, as the ACR's and M27's were), at its bullets' 600 m/s (IsBulletSpeed has it). Its name in the held guns' (gunprofile.h kNames "l85a2"); its collision shape
 // made on the player's PC once it's held (shapemake.h), its loose body in gunbodies.h (gunbodyfit, from build\l85live).
 inline constexpr size_t kSpreadRow = 29;  // after the M27's (28): skin.cpp asserts it is the table's last
 inline constexpr const char* kShape = "l85a2";

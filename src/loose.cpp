@@ -449,6 +449,9 @@ const Spec kSpecs[] = {
     // The L85A2's (l85a2rows.h kBoxMin/kBoxMax): a 30-round box, 18.6 cm tall, its bottom 1.5 cm forward of its top; about 0.12 kg empty (an
     // approximate figure for an aluminium STANAG box); metal, the M4A1's bounce.
     {"l85a2", {-0.0119f, -0.2773f, 0.0439f}, {0.0122f, -0.0913f, 0.1256f}, 0.015f, 0.0f, 0.120f, 0.0123f, 30, 1.15f},
+    // The A-91's (a91rows.h kBoxMin/kBoxMax): a curved 30-round box, 20.2 cm tall, its bottom 4 cm forward of its top (the AK-74's sweep); about 0.2 kg
+    // empty (an approximate figure); the AK-74's bounce.
+    {"a91", {-0.0134f, -0.2828f, 0.0352f}, {0.0141f, -0.0811f, 0.1469f}, 0.040f, 0.0f, 0.200f, 0.0123f, 30, 1.15f},
     // The P90's: a see-through polymer box of fifty 5.7x28 rounds (6.2 g a round), 27.3 cm long, 5.4 cm across, 3.2 cm tall (p90rows.h's box, skin.cpp's
     // kP90Bones), straight; about 0.10 kg empty (an approximate figure); hollow plastic, the AK family's bounce. Off with weapon.txt "p90 0" (its held row).
     {"p90", {-0.0272f, -0.1298f, -0.0665f}, {0.0272f, -0.0755f, 0.2078f}, 0.0f, 0.0f, 0.10f, 0.0062f, 50, 1.15f},

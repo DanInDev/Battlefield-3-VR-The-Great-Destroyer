@@ -1011,7 +1011,7 @@ void S1(const std::string& src) {
     const bool listed = Has(speeds, "if (v == 430.0f || v == 390.0f)") && !Has(speeds, "420.0f") && Has(speeds, "v == asvalrows::kSpeed;");
     const bool writes = Times(skin, "const shotplace::Take take = shotplace::TakeOf(shaped, startNone, shaped && IsBulletSpeed(there[10]),") == 2 &&
                         Has(skin, "shaped ? bulletspeed::Game(there[10]) : 0.0f, false, false);") &&
-                        Has(skin, "shaped ? bulletspeed::Game(there[10]) : 0.0f, kind.optIn == kOptInP90,") &&
+                        Has(skin, "shaped ? bulletspeed::Game(there[10]) : 0.0f, kind.optIn == kOptInP90 || kind.optIn == kOptInA91,")  /* (the A-91's too, 2026-12-20) */ &&
                         Has(skin, "kind.optIn == kOptInScarh);") && Has(skin, "Log(\"Held gun: its bullets' start at %p isn't there any more: not written\"") &&
                         Has(skin, "Log(\"Rifle: its bullets' start at %p isn't there any more: not written\"");
     const bool knob = Has(skin, "\"the F2000's lever knob is on its side handle row's knob (sidehandles.h), its handle's rest that row's\"");
