@@ -145,6 +145,9 @@ inline const std::vector<Entry>& Catalog() {
              "is open and the server runs; it takes hold at the next spawn."});
         add({"HOSTING", "host", "recoil", "Recoil", Kind::kNumber, "1", 0, 3, 0.1, false, "x", {},
              "Your server: how hard every VR player's gun kicks (bfvr-sync tells each player's mod). 1 = as the mod's recoil has it, 0 = none."});
+        add({"HOSTING", "host", "bot_health", "Bot health", Kind::kNumber, "100", 20, 300, 10, false, "%", {},
+             "Your server: the bots' health, in percent of a soldier's (bfvr-sync 0.2.25 divides their damage by it). 200 = they take twice the "
+             "hits. Applied while the Host page is open and the server runs; the bots' difficulty is the Host page's Bots button."});
         return e;
     }();
     return entries;
