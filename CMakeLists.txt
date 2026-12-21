@@ -1112,6 +1112,9 @@ add_executable(objmarkstest tools/objmarkstest.cpp)
 add_executable(worldmarkstest tools/worldmarkstest.cpp)
 target_compile_definitions(worldmarkstest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 target_link_libraries(worldmarkstest PRIVATE gdi32)
+# The menu pointer drawn as a laser (src/menulaser.h, #105, #20): the beam from the controller to the spot the cursor goes to, facing the eye, the
+# dot on the screen, a screen placed in front of the head, pointing past it.
+add_executable(menulasertest tools/menulasertest.cpp)
 # Together mode's flat view follows the game's menu (src/menuview.h, #102): the screens' names, opened and closed any way (RESUME, a suicide), a view
 # the player switched by hand left alone.
 add_executable(menuviewtest tools/menuviewtest.cpp)

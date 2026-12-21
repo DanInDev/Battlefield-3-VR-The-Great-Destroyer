@@ -43,6 +43,8 @@ struct Settings {
     // [together] y_menu (the owner, 2026-12-21): the menu on the left Y instead (Escape and the flat screen, as x_menu's), and the left X the game's
     // interact (E), where the Y was. Over x_menu while on.
     bool togetherYMenu = true;
+    // [together] menu_laser (#105, #20): on the flat screen, a beam from the right controller to where it points and a dot there (menulaser.h). 0: none.
+    bool togetherMenuLaser = true;
     // [together] a_firemode (the owner, 2026-12-21): the right A tapped switches the fire mode (V); held 0.5 s, the game's own reload (R).
     bool togetherAFireMode = true;
     // [controllers] stick_step_up (the owner, 2026-12-21): the right stick up goes up one stance: prone to a crouch, a crouch to standing, standing a jump.
