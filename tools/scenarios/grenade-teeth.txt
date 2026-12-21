@@ -1,0 +1,40 @@
+title a grenade armed with the teeth: held below the eyes at the mouth, pulled away, thrown (the owner 2026-12-21)
+# The grenade's place is bodyzones' right chest (0.11 -0.27 -0.10 from the eyes); the mouth 10 cm below the eyes and 8 cm ahead (grenadehands::MouthPoint).
+rcon bfvr.sync give {me} Weapons/M67/U_M67 6
+bench key 1
+wait 2
+sim 0 head 0 0 0 0 0 0
+sim 0 right 0.15 -0.25 -0.40 0 0 0
+sim 0 right squeeze 1
+sim 0 left -0.25 -0.45 -0.25 0 0 0
+sim 0 left squeeze 0
+sim 1.0 say the rifle in the right
+# the left takes one at the right chest
+sim 0 left 0.10 -0.27 -0.10 0 0 0 over 0.5
+sim 0.8 left squeeze 1 over 0.1
+sim 1.4 say left took
+log 2 Grenade: taken at the right chest by the (left|off)
+# swept past the mouth on the way: no bite
+mark
+sim 0 left 0.0 -0.10 -0.10 0 0 0 over 0.08
+sim 0.08 left -0.20 -0.30 -0.40 0 0 0 over 0.08
+sim 0.8 say swept past
+never 1 Grenade: the pin in the teeth
+# held at the mouth: the teeth have the pin (a tick in the left hand)
+sim 0 left 0.0 -0.10 -0.10 0 0 0 over 0.4
+sim 1.0 say at the mouth
+log 2 Grenade: the pin in the teeth \(the left hand's grenade at the mouth\)
+simlog 2 buzz left
+# pulled away: the pin out, said as the teeth's (the pin's sound, a firm buzz)
+sim 0 left -0.20 -0.35 -0.35 0 0 0 over 0.25
+sim 0.8 say pulled away
+log 2 Grenade: the pin pulled \(in the teeth\)
+simlog 2 buzz left
+# thrown: a fast swing forward and up, let go at its end
+sim 0 left -0.25 -0.10 0.10 0 0 0 over 0.4
+sim 0.5 left -0.20 0.05 -0.60 0 0 0 over 0.12
+sim 0.6 left squeeze 0
+sim 1.4 say thrown
+log 2 Grenade: thrown at \d+\.\d m/s
+wait 3
+sim 0 right squeeze 0
