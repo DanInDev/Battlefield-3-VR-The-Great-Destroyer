@@ -47,8 +47,9 @@ the shadow logs them), none acts yet but the M1911's.
 **The MP7 on our server, 2026-12-21 (#117).** Given by `bfvr.sync give Morsien Weapons/MP7/U_MP7 0` with `mp7 1`: held by its own row ("Held gun: the MP7
 held by the mod ... its reload the game's own"), but a 20-frame `drawscan` shows its body 24186/0, its dots 108/24186 and its depth 24294/24294 and **no
 magazine**: neither the regular one's 576/468 (nor its rounds 468/0) nor the extended one's 816/0. `dumpown 576 468` and `dumpown 468 0` wrote nothing.
-So `partRequired` refuses its magazine by hand before `kReloadMeasured` is even asked, and Z2 (its own reload recorded with `allrec`) can't be taken on
-our server till a magazine is drawn: the bare unlock path likely gives the gun with no magazine accessory (`Weapons/Common/NoSecondaryAccessory` draws
+Two blockers, in `HeldMagGun`'s order (`skin.cpp` ~18650 then ~18671): `reloadUnfitted` (`kReloadMeasured` false, `mp7rows.h`) refuses its hand first,
+and even past that `partRequired` would refuse it with no magazine drawn. And Z2 (its own reload recorded with `allrec`) can't be taken on our server
+till a magazine is drawn: the bare unlock path likely gives the gun with no magazine accessory (`Weapons/Common/NoSecondaryAccessory` draws
 the regular one, street-guns.md). Next: give it with its accessory (the server mod's `give` takes one unlock path), or record it in the campaign
 (the PLR SMG men's). Headset row 125.
 
