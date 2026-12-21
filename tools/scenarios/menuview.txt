@@ -1,0 +1,30 @@
+title the flat view follows the game's menu: opened by the left Y, closed by RESUME, by Y, by a suicide; the hands back in the new life (#102)
+# (the right controller out of sight: it steers the cursor the clicks need)
+sim 0 head 0 0 0 0 0 0
+sim 0 left -0.15 -0.25 -0.40 0 0 0
+sim 0 right lost
+sim 0.3 left y tap 0.15
+log 2 Mode -> theater \(together: the game's menu is up\)
+wait 1.5
+bench click 0.335 0.349
+log 2 Mode -> stereo \(together: the game's menu closed\)
+wait 1
+sim 0 left y tap 0.15
+log 2 Mode -> theater \(together: the game's menu is up\)
+wait 1
+sim 0 left y tap 0.15
+log 2 Mode -> stereo \(together: the game's menu closed\)
+wait 1
+sim 0 left y tap 0.15
+log 2 Mode -> theater \(together: the game's menu is up\)
+wait 1.5
+bench click 0.335 0.415
+wait 1
+bench click 0.483 0.583
+log 4 Mode -> theater \(together: no living soldier
+wait 6
+bench deploy
+log 1 Mode -> stereo \(together: spawned
+sim 0 right 0.15 -0.25 -0.40 0 0 0
+sim 2 say hands back
+log 4 Hands: draws placed for the left eye [1-9]\d*, the right eye [1-9]

@@ -1112,6 +1112,9 @@ add_executable(objmarkstest tools/objmarkstest.cpp)
 add_executable(worldmarkstest tools/worldmarkstest.cpp)
 target_compile_definitions(worldmarkstest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 target_link_libraries(worldmarkstest PRIVATE gdi32)
+# Together mode's flat view follows the game's menu (src/menuview.h, #102): the screens' names, opened and closed any way (RESUME, a suicide), a view
+# the player switched by hand left alone.
+add_executable(menuviewtest tools/menuviewtest.cpp)
 # The wrist minimap the mod draws itself (src/radar.h, issue #89): the client Lua's teammates line read, the heading from the head, a point's place
 # in the round picture (ahead up, turned with the player, past 80 m pinned at the rim), the picture painted: the disc, the squad green, the team blue,
 # the objectives in their side's colour, the player's arrow.
