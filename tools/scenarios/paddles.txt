@@ -1,4 +1,7 @@
 title the defibrillator's paddles in both fists, and away again (#97, headset row 80)
+# (whatever kit the scenario before left: run after kitsweep it held the repair tool, 2026-12-21)
+rcon bfvr.sync give {me} Weapons/Gadgets/Defibrillator/U_Defib 5
+wait 2
 sim 0 head 0 0 0 0 0 0
 sim 0 right 0.15 -0.25 -0.40 0 0 0
 sim 0 left -0.15 -0.25 -0.40 0 0 0

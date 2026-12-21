@@ -62,7 +62,8 @@ inline void MeanRigid(const std::vector<std::vector<float>>& ms, float* out) {
 }
 // The idle frames: before the recording's first slash (its press less 100 ms). A finger bone's table entry is rigid only if its bone is (the game's
 // fingers are): the mean of rigid entries made rigid again.
-inline bool LoadIdle(const char* path, Idle& out) {
+// (Another knife's recording by its own colour draw: count from start, its frames before untilMs: the multiplayer's, src/razorhold.h.)
+inline bool LoadIdle(const char* path, Idle& out, int count = 4380, int start = 0, int untilMs = kniferows::kSlashPressMs - 100) {
     FILE* f = nullptr;
     if (fopen_s(&f, path, "rb") || !f)
         return false;
@@ -84,7 +85,7 @@ inline bool LoadIdle(const char* path, Idle& out) {
         body.resize(static_cast<size_t>(bones) * 48);
         if (bones && std::fread(body.data(), body.size(), 1, f) != 1)
             break;
-        if (kind == 4380 && pass == 0 && bones >= 1 && frame != lastKnife) {
+        if (kind == count && pass == start && bones >= 1 && frame != lastKnife) {
             Knife k;
             k.frame = frame, k.ms = ms;
             std::memcpy(k.m, body.data(), sizeof(k.m));
@@ -101,7 +102,7 @@ inline bool LoadIdle(const char* path, Idle& out) {
     std::vector<std::vector<float>> rels, hands[knifehand::kBones];
     size_t j = 0;
     for (const Knife& k : knives) {
-        if (k.ms >= kniferows::kSlashPressMs - 100)
+        if (k.ms >= untilMs)
             continue;
         while (j < gloves.size() && gloves[j].first < k.frame)
             ++j;

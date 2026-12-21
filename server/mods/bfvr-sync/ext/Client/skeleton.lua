@@ -994,10 +994,10 @@ local function aimWorld(f, pitch, cant)
 	return Q.fromBasis(Q.add(Q.scale(r0, c), Q.scale(u0, s)), Q.sub(Q.scale(u0, c), Q.scale(r0, s)), back)
 end
 -- The held thing's own frame in the controller's aim axes, as the VR player's own view draws it there: the gun's Wep_Root (x left, y up, z to the
--- muzzle) along the ray, its top up (half a turn about y); the knife's frame (its blade towards -y) with the blade along the ray, its x the
--- controller's x and its z the controller's down (itemrows.h KnifeInHand: a quarter turn about x); the M67 upright in the controller's frame
+-- muzzle) along the ray, its top up (half a turn about y); the knife's frame (its blade towards -y) as the game's
+-- hand holds it, the blade out past the little finger (razorhold.h, #119: the mod's log says it, "Knife: held at ... its axes"); the M67 upright in the controller's frame
 -- (GrenadeInHand: as it is). The remote's weapon bone has the 1P draw's frame bone's axes (shotgun-shells.md: x left, y up, z to the muzzle).
-S.heldBase = { gun = Q.new(0, 1, 0, 0), knife = Q.axisAngle(1, 0, 0, math.pi / 2), grenade = Q.identity() }
+S.heldBase = { gun = Q.new(0, 1, 0, 0), knife = Q.fromBasis(Q.v(0.069, 0.330, 0.941), Q.v(0.162, 0.927, -0.337), Q.v(-0.984, 0.176, 0.011)), grenade = Q.identity() }
 -- The cant the pose line sends (the right wrist's turn, flag 4: a turn about the aim's z), as its angle.
 local function cantOf(pose)
 	local t = pose.turns
@@ -1017,10 +1017,11 @@ local function heldFix(m, aim, base)
 	return Q.normalize(Q.mul(Q.mul(aim, base), Q.conj(g.r)))
 end
 -- Where the item's frame bone goes: as the VR player's own view puts it, at the glove's palm and moved in the controller's aim axes (itemrows.h: the
--- knife's 4 cm ahead, its grip in the fist and the blade from there; the M67 at the palm). The animation's own place for it, carried with the hand
+-- knife's frame where the game's hold has it, razorhold.h; the M67 at the palm). The animation's own place for it, carried with the hand
 -- as a gun's is, floated 15-20 cm off the fist (the knife) and 10 cm ahead of it (the M67), bench 2026-12-16 side on. The palm: S.palmK of the way
 -- from the wrist to the middle finger's first knuckle, as the hand now is (handAt, the hand's world turn's change turn).
-S.heldAt = { knife = Q.v(0, 0, -0.04), grenade = Q.v(0, 0, 0) }
+-- (The knife: its frame bone from that point of the VR glove in the game's hold, kniferows.h kHold, handpose.cpp kRightJoint, armik.h kWrist.)
+S.heldAt = { knife = Q.v(-0.025, -0.016, -0.012), grenade = Q.v(0, 0, 0) }
 S.palmK = 0.7
 local function heldPlace(m, hand, knuckle, handAt, turn, aim, what)
 	if m[knuckle] == nil or m[hand] == nil or handAt == nil or aim == nil or S.heldAt[what] == nil then

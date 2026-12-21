@@ -253,6 +253,7 @@ void HangStep(int i, const XrPosef& head, const float* fromHead, const skin::Hel
         const bool knife = i == skin::kHangKnife;
         side = knife ? 1 : g_grenadeHands.Holding() ? g_grenadeHands.Holder() : 0;
         float turn[3], at[3];
+        bool hold = false;
         XrPosef grip, aim;
         // (Turned by the controller's aim, its ray, as the rifle is (the grip pose tilts along the fist), at the drawn glove's own palm point, the view's. The
         // right only where its glove can close round it (RightGlove: free hands asleep, its controller seen); the left only while its glove is the player's.)
@@ -262,7 +263,10 @@ void HangStep(int i, const XrPosef& head, const float* fromHead, const skin::Hel
         if (item && kind && slots.current == slot && !g_sweeping && gloveFollows && on && HandPoseOf(side, grip) &&
             (side == 1 && !byTest ? input::AimPose(aim) : input::AimFromGrip(side, grip, aim))) {
             float onGrip[12], controller[12], room[12];
-            if (knife)
+            if (knife && !skin::KnifeOnRay()) {
+                razorhold::Place(g_gloveNow[1], pose);  // (as the game holds it, on the glove: its fingers RightGlove's, #119)
+                hold = true;
+            } else if (knife)
                 itemrows::KnifeInHand(turn, at, onGrip);
             else
                 itemrows::GrenadeInHand(turn, at, onGrip);
@@ -271,8 +275,15 @@ void HangStep(int i, const XrPosef& head, const float* fromHead, const skin::Hel
             const float* palm = side == 1 ? g_rightPalm : g_leftPalmNow;
             for (int r = 0; r < 3; ++r)
                 room[r * 4 + 3] = palm[r];
-            Compose(room, onGrip, pose);
+            if (!hold)
+                Compose(room, onGrip, pose);
             atHand = hostrules::Finite(pose, 12);
+            float back[12], in[12];
+            if (hold && atHand && !g_itemAtHand[i] && knifehand::Invert(room, back)) {  // (what the others see it held by: skeleton.lua heldBase, heldAt)
+                Compose(back, pose, in);
+                Log("Knife: held at %.3f %.3f %.3f m in the aim axes at the palm, its axes %.3f %.3f %.3f / %.3f %.3f %.3f / %.3f %.3f %.3f", in[3], in[7], in[11],
+                    in[0], in[4], in[8], in[1], in[5], in[9], in[2], in[6], in[10]);
+            }
         }
         if (atHand != g_itemAtHand[i])
             Log("%s %s %s", place.tag, place.what,
@@ -345,6 +356,23 @@ void KitSweepStep(const gunslots::Slots* slots, const skin::HeldNowOut& held) {
     skin::SetSweepHidden(hidden);
 }
 
+// An item of the kit takes the hands (FreeHands, as KnifeTakesHands for the campaign's knife): the game draws it, or has it in hand kept, and no gun for
+// more than two frames: free hands sleep for it at once, not 30 frames after the gun's last draw (the game's whole arm and knife at the view till then: #118).
+bool ItemTakesHands() {
+    if (!g_on || !togetherdraw::On() || g_sweeping)
+        return false;
+    const int gunAgo = skin::GunDrawnFramesAgo();
+    if (gunAgo >= 0 && gunAgo <= knifehand::kGunFrames)
+        return false;
+    const uint32_t drawn = skin::ItemDrawnNow();
+    if (!itemrows::Holdable(drawn))
+        return false;
+    for (const int i : {skin::kHangKnife, skin::kHangGrenade, skin::kHangGadget1, skin::kHangGadget2})
+        if (g_hangKind[i] == drawn)
+            return true;
+    return false;
+}
+
 void SlingStep(const XrPosef& head, const float* fromHead, const skin::HeldNowOut& held) {
     // (An item in a VR hand only while HangStep finds it so: never left on with the holsters off or no soldier.)
     auto knifeOff = [](const char* why) {
@@ -358,6 +386,8 @@ void SlingStep(const XrPosef& head, const float* fromHead, const skin::HeldNowOu
         skin::SetItemInHand(0);
     };
     if (!togetherdraw::On()) {
+        skin::SetItemsHosted(false);
+        g_itemTakes = false;
         KitSweepStep(nullptr, held);
         knifeOff("the together holsters off");
         for (int i = 0; i < skin::kHangs; ++i)
@@ -367,6 +397,8 @@ void SlingStep(const XrPosef& head, const float* fromHead, const skin::HeldNowOu
     }
     gunslots::Slots slots;
     if (!posebridge::GunSlots(slots) || slots.current < 0) {
+        skin::SetItemsHosted(false);
+        g_itemTakes = false;
         KitSweepStep(nullptr, held);
         knifeOff("no soldier");
         for (int i = 0; i < skin::kHangs; ++i)
@@ -392,4 +424,11 @@ void SlingStep(const XrPosef& head, const float* fromHead, const skin::HeldNowOu
     g_itemHandNow.store(hand, std::memory_order_relaxed);
     g_itemWhatNow.store(what, std::memory_order_relaxed);
     skin::SetItemInHand(inHand);
+    // The game's own draws of the kit's items left out through the switches too (itemrows::Hosts, #118), where this item can be held in a VR hand at all.
+    static itemrows::Hosts s_hosts;
+    const itemrows::Row* up = slots.name[slots.current][0] ? itemrows::ByName(slots.name[slots.current]) : nullptr;
+    float turn[3], at[3];
+    const bool words = skin::KnifeHand(turn, at) && skin::GrenadeHand(turn, at) && skin::GadgetHand();
+    skin::SetItemsHosted(s_hosts.Step(words && g_rightSeen && !g_sweeping, up != nullptr, hand >= 0, GetTickCount64()));
+    g_itemTakes = ItemTakesHands();
 }
