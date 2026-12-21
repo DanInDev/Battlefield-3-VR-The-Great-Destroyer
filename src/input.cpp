@@ -5538,7 +5538,9 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
     const bool menuY = YMenuOn();
     const bool menuX = together && (config::Get().togetherXMenu || menuY);
     {
-        const inputrules::MenuXOut mx = inputrules::StepMenuX(g_menuX, menuY ? g_yAsRead : x, menuX, config::Get().mode == config::Mode::Theater);
+        inputrules::MenuXOut mx = inputrules::StepMenuX(g_menuX, menuY ? g_yAsRead : x, menuX, config::Get().mode == config::Mode::Theater);
+        if (posebridge::ScreensTold())
+            mx.view = false;  // (the view follows the game's menu itself: xr_runtime.cpp's PollHotkeys, menuview.h, #102)
         if (mx.escape && !g_menuUntil) {
             const Sender who(menuY ? "the left Y" : "the left X");
             SendKey(kScanEscape, true);

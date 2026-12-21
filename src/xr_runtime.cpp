@@ -56,6 +56,7 @@
 #include "log.h"
 #include "markers.h"
 #include "menupointer.h"
+#include "menuview.h"
 #include "mountseat.h"
 #include "posebridge.h"
 #include "posewire.h"
@@ -1407,6 +1408,15 @@ void PollHotkeys() {
                     alive ? "spawned, the headset's view"
                           : roundOver ? "the round is over, its end on the flat screen" : "no living soldier, the deploy screen on the flat screen");
             }
+        }
+        // (The game's menu up: the flat screen to see it on, and back however it closes. menuview.h, #102)
+        static menuview::State s_menuView;
+        config::Settings& now = config::Mutable();
+        const menuview::Do menu = menuview::Step(s_menuView, posebridge::MenuOpen(), alive, now.mode == config::Mode::Theater);
+        if (menu != menuview::Do::kNothing) {
+            now.mode = menu == menuview::Do::kFlat ? config::Mode::Theater : config::Mode::Stereo;
+            ResetEyes();
+            Log("Mode -> %s (together: the game's menu %s)", menu == menuview::Do::kFlat ? "theater" : "stereo", menu == menuview::Do::kFlat ? "is up" : "closed");
         }
     }
     if (!s_autoStereo && god::PlayerClientSoldier()) {

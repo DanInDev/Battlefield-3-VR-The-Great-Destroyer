@@ -86,7 +86,9 @@
 #include "grenades.h"
 #include "ground.h"
 #include "gunbodies.h"
+#include "god.h"
 #include "gunhost.h"
+#include "handsgone.h"
 #include "gunprofile.h"
 #include "gunshaders.h"
 #include "gunshape.h"
@@ -17979,10 +17981,18 @@ void Probe() {
     lastLog = now;
     if (uint32_t left = g_drawsByEye[1].exchange(0), right = g_drawsByEye[2].exchange(0),
         unknown = g_drawsByEye[0].exchange(0);
-        views::Active())
+        views::Active()) {
         Log("Hands: draws placed for the left eye %u, the right eye %u, eye not known %u (first-person views a "
             "frame: %u)",
             left, right, unknown, g_armsUploadsBefore);
+        static handsgone::State s_gone;  // (handsgone.h, #102: together mode's, where it was seen)
+        if (handsgone::Step(s_gone, togetherpolicy::Current() == togetherpolicy::Mode::kTogether && god::PlayerClientSoldier() != 0, left + right + unknown)) {
+            Log("Hands: none placed for %d s with the player alive in the headset's view (in a vehicle's seat that's right; on foot it's #102): what the game "
+                "draws of the player's own, drawscan's and owntrace's lines, follows", handsgone::kSeconds);
+            g_drawScan = handsgone::kScanFrames;
+            g_ownTraceUntil = GetTickCount64() + handsgone::kTraceMs;
+        }
+    }
     SaySceneDraws();  // (the knife's scene watch: by eye and by what's drawn)
     if (g_wideScale.load() > 0.0f) {
         LARGE_INTEGER frequency;

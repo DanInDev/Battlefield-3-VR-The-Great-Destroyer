@@ -23,6 +23,7 @@ local function wanted(text)
 end
 
 function H.Update(deltaTime, baseUrl)
+	H.url = baseUrl
 	H.due = H.due - deltaTime
 	if H.due > 0 or H.asking then
 		return
@@ -74,7 +75,20 @@ local function take(screen)
 	end
 end
 
+-- The screen the game brings up, told to the VR mod (issue #102: its flat view follows the game's menu, not presses counted), as
+--   GET /ui/screen/<the screen's name without its folder>
+local function tell(screen)
+	if H.url == nil then
+		return
+	end
+	local name = string.match(tostring(UIGraphAsset(screen).name), '([%w_]+)$')
+	if name ~= nil then
+		Net:GetHTTPAsync((string.gsub(H.url, '/pose$', '/ui/screen/' .. name)), function() end)
+	end
+end
+
 Hooks:Install('UI:PushScreen', 1, function(hook, screen)
+	pcall(tell, screen)
 	local ok, err = pcall(take, screen)
 	if not ok then
 		H.error = tostring(err)

@@ -1,3 +1,4 @@
+#include "menuview.h"
 #include "posebridge.h"
 
 #include <winsock2.h>
@@ -96,6 +97,7 @@ unsigned g_throwSeq = 0;
 std::atomic<unsigned> g_throwAnswered{0};
 std::atomic<bool> g_throwWritten{false};
 std::atomic<ULONGLONG> g_polledAt{0};
+std::atomic<bool> g_menuOpen{false}, g_screensTold{false};  // (GET /ui/screen/...: menuview.h, #102)
 // The gun in hand's counts as the client Lua last told them (GET /ammo/state/...): loaded, spare, magazine size; -1 none.
 // The oldest server mod this DLL works with (major, minor): 0.2 tells the grenades in /ammo/state and the directory's heartbeat.
 constexpr int kServerModNeeded[2] = {0, 2};
@@ -137,6 +139,16 @@ void Answer(SOCKET client) {
             Log("Pose bridge: the server mod says the round %s", over ? "is over (the flat screen)" : "has started");
         status = 200;
         body = over ? "over" : "start";
+    } else if (std::strncmp(request, "GET /ui/screen/", 15) == 0) {
+        // The game's screen that came up, from the client Lua (hudelements.lua, issue #102).
+        char name[64] = {};
+        sscanf_s(request + 15, "%63[A-Za-z0-9_]", name, static_cast<unsigned>(sizeof(name)));
+        g_screensTold = true;
+        const menuview::Screen kind = menuview::Of(name);
+        if (kind != menuview::Screen::kOther && g_menuOpen.exchange(kind == menuview::Screen::kMenu) != (kind == menuview::Screen::kMenu))
+            Log("Pose bridge: the game's menu %s (its screen %s)", kind == menuview::Screen::kMenu ? "is up" : "is closed", name);
+        status = 200;
+        body = "ok";
     } else if (std::strncmp(request, "GET /ammo/tap", 13) == 0) {
         // The server mod couldn't set the gun's rounds (its reload off, or the gun's magazine not known there): the game's own reload.
         input::TapGameReload();
@@ -466,6 +478,8 @@ bool PolledWithin(unsigned ms) {
 }
 
 bool RoundOver() { return g_roundOver.load(); }
+bool MenuOpen() { return g_menuOpen.load(); }
+bool ScreensTold() { return g_screensTold.load(); }
 
 bool PointsShown() { return g_pointsShown.load(); }
 

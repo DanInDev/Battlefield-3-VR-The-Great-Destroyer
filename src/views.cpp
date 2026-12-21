@@ -238,8 +238,10 @@ void MakeEyes(uint8_t* views) {
         const auto* first = reinterpret_cast<const int32_t*>(eye[0] + kViewport);
         const uint32_t w = first[2] > 0 && first[2] <= 16384 ? static_cast<uint32_t>(first[2]) : 0u;
         const uint32_t h = first[3] > 0 && first[3] <= 16384 ? static_cast<uint32_t>(first[3]) : 0u;
-        const uint64_t size = w && h ? (static_cast<uint64_t>(w) << 32 | h) : 0u;
-        g_eyeSize.store(size, std::memory_order_relaxed);
+        // (A view the game is still filling in has stray numbers there, 4 x 32 or 4 x 61: one frame at a spawn or a switch, #102. No picture is that small.)
+        const uint64_t size = w >= 64 && h >= 64 ? (static_cast<uint64_t>(w) << 32 | h) : 0u;
+        if (size || !w || !h)
+            g_eyeSize.store(size, std::memory_order_relaxed);
         static uint64_t s_said = 0;
         if (size && size != s_said) {
             s_said = size;
