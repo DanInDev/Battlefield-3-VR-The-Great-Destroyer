@@ -1,0 +1,18 @@
+title a reload asked for (X held) and the gun switched before it fell due: cancelled, neither gun filled; without the switch it fills (#42)
+# (the rifle in hand, part of its magazine fired)
+bench key 1
+wait 2
+sim 0 right 0.15 -0.25 -0.40 0 0 0
+sim 0.3 right trigger 1
+sim 1.3 right trigger 0
+rcon bfvr.sync ammo {me} reload
+bench key 2
+wait 4
+rcon bfvr.sync ammo
+answer cancelled=[1-9].* last=\S+: in for \S+ cancelled \(\S*M1911\S* in the hands now\)
+bench key 1
+wait 2
+rcon bfvr.sync ammo {me} reload
+wait 4
+rcon bfvr.sync ammo
+answer last=\S+: in, \S+ (\d+)/\d+ -> \d+/\d+ \(holds

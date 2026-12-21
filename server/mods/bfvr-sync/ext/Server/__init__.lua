@@ -314,7 +314,7 @@ end)
 -- Anything it can't do (off, no gun, its magazine unknown) answers 'tap': the VR mod presses the game's own reload.
 
 local ammo = { on = true, pouch = true, minSwap = 0.8, applied = 0, taps = 0, ignored = 0, last = '-', outAt = {}, pending = {},
-	vrAt = vrAt, pouches = {}, pouchSince = 0, told = {}, forceVr = {}, loadedWas = {}, undone = 0, downAt = {}, kits = {}, carried = 0 }
+	vrAt = vrAt, pouches = {}, pouchSince = 0, told = {}, forceVr = {}, loadedWas = {}, undone = 0, cancelled = 0, downAt = {}, kits = {}, carried = 0 }
 
 local function firingData(weapon)
 	return WeaponFiringData(weapon.weaponFiring.data).primaryFire
@@ -628,7 +628,9 @@ local function wanted(player, kind)
 		kind = 'in'
 	end
 	if due > now then
-		table.insert(ammo.pending, { id = player.id, kind = kind, due = due })
+		-- (with the gun it's for: a switch before it falls due cancels it, #42; it filled whichever gun was current then)
+		local weapon = gunOf(player)
+		table.insert(ammo.pending, { id = player.id, kind = kind, due = due, gun = weapon ~= nil and weapon.name or nil })
 		return
 	end
 	magazine(player, kind)
@@ -783,7 +785,14 @@ Events:Subscribe('Engine:Update', function(deltaTime)
 		if p.due <= now then
 			local player = PlayerManager:GetPlayerById(p.id)
 			if player ~= nil then
-				magazine(player, p.kind)
+				local weapon = gunOf(player)
+				local current = weapon ~= nil and weapon.name or nil
+				if p.gun ~= nil and current ~= p.gun then
+					ammo.cancelled = ammo.cancelled + 1
+					ammo.last = string.format('%s: %s for %s cancelled (%s in the hands now)', player.name, p.kind, p.gun, current or 'nothing')
+				else
+					magazine(player, p.kind)
+				end
 			end
 		else
 			table.insert(waiting, p)
@@ -885,7 +894,7 @@ end
 -- The VR directory (docs/MULTIPLAYER.md, server/vr-directory.ps1): while set, a heartbeat every 30 s says the server is up: its GUID,
 -- name, map, mode, players, VR players, the mod's version, open or by invite. No password, no address. Set over RCON by
 -- server/vu-server.ps1 directory from a file in the instance's Admin folder; the host's token is never answered back.
-local MOD_VERSION = '0.2.22' -- in step with mod.json (0.2.2: bfvr.sync status for the launcher's Host page; 0.2.3: the client tells the round's objectives; 0.2.4: the fingers, #21; 0.2.5: a shell at a time, #38; 0.2.6: launchers and the M320's rounds, #39; 0.2.7: others' poses shown by snapshot interpolation; 0.2.8: the aim's pitch, flag 32, and the calm; 0.2.9: posing in several passes fixed, the pose stores probed, #66; 0.2.10: the poses tagged for the VR mod to keep through the animation, #66; 0.2.11: the gun on the sling (flag 64), the torso calmed, the server's recoil multiplier; 0.2.14: the points switch and bring, #68; 0.2.15: the mirror's kit, the weapon in the left hand, flag 128; 0.2.16: the mirror's attachments; 0.2.17: the left hand seated on the gun; 0.2.18: the held thing turned as the controller is, flags 256 and 512; 0.2.19: the objectives told again every 10 s, the flags' state right, the game's own objective icons off the HUD for a VR player who has them at the brow; 0.2.20: a VR player's own hits, kills and points told to them, #100; 0.2.21: the knife shown as the game's hand holds it, #119; 0.2.22: the game's screens told, #102)
+local MOD_VERSION = '0.2.23' -- in step with mod.json (0.2.2: bfvr.sync status for the launcher's Host page; 0.2.3: the client tells the round's objectives; 0.2.4: the fingers, #21; 0.2.5: a shell at a time, #38; 0.2.6: launchers and the M320's rounds, #39; 0.2.7: others' poses shown by snapshot interpolation; 0.2.8: the aim's pitch, flag 32, and the calm; 0.2.9: posing in several passes fixed, the pose stores probed, #66; 0.2.10: the poses tagged for the VR mod to keep through the animation, #66; 0.2.11: the gun on the sling (flag 64), the torso calmed, the server's recoil multiplier; 0.2.14: the points switch and bring, #68; 0.2.15: the mirror's kit, the weapon in the left hand, flag 128; 0.2.16: the mirror's attachments; 0.2.17: the left hand seated on the gun; 0.2.18: the held thing turned as the controller is, flags 256 and 512; 0.2.19: the objectives told again every 10 s, the flags' state right, the game's own objective icons off the HUD for a VR player who has them at the brow; 0.2.20: a VR player's own hits, kills and points told to them, #100; 0.2.21: the knife shown as the game's hand holds it, #119; 0.2.22: the game's screens told, #102; 0.2.23: a pending reload cancelled by a gun switch, #42)
 local directory = { url = nil, guid = nil, token = nil, join = 'invite', name = '', due = 0, sent = 0, ok = 0, last = 'off' }
 
 local function urlWord(text)
@@ -1308,9 +1317,9 @@ RCON:RegisterCommand('bfvr.sync', RemoteCommandFlag.RequiresLogin, function(comm
 			return { 'OK', 'ammo pouch ' .. args[3] }
 		end
 		if args[2] == nil then
-			return { 'OK', string.format('ammo %s pouch %s applied=%d taps=%d ignored=%d undone=%d carried=%d pending=%d last=%s',
+			return { 'OK', string.format('ammo %s pouch %s applied=%d taps=%d ignored=%d undone=%d carried=%d pending=%d cancelled=%d last=%s',
 				ammo.on and 'on' or 'off', ammo.pouch and 'on' or 'off', ammo.applied, ammo.taps, ammo.ignored, ammo.undone, ammo.carried,
-				#ammo.pending, ammo.last) }
+				#ammo.pending, ammo.cancelled, ammo.last) }
 		end
 		local player = PlayerManager:GetPlayerByName(args[2])
 		if player == nil then
