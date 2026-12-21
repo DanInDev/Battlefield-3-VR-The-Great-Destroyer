@@ -156,6 +156,29 @@ void Points() {
           "the kill's and headshot's own say nothing; the rest their words");
 }
 
+void Notices() {
+    printf("4b a gun the hands don't fully know (#107)\n");
+    Notice n;
+    n.Hands("G36C", "", 1000);
+    Check(n.Level(1500) == 0.0f, "a gun that's done: nothing");
+    n.Hands("SVD", "GAME RELOAD ONLY", 2000);
+    Check(Close(n.Level(2500), 1.0f, 1e-4f) && n.Big() == "SVD" && n.Small() == "GAME RELOAD ONLY", "the SVD drawn: %s %s", n.Big().c_str(), n.Small().c_str());
+    n.Hands("SVD", "GAME RELOAD ONLY", 2100);
+    Check(n.Level(2000 + Notice::kShow) == 0.0f, "held on: gone after %d ms", static_cast<int>(Notice::kShow));
+    n.Hands("M1911", "", 9000), n.Hands("SVD", "GAME RELOAD ONLY", 10000);
+    Check(n.Level(10500) == 0.0f, "back to it within a minute: not said again");
+    n.Hands("M9", "HAND RELOAD UNTRIED", 11000);
+    Check(n.Level(11500) > 0.9f && n.Small() == "HAND RELOAD UNTRIED", "another gun: said");
+    n.Hands("", "", 20000), n.Hands("SVD", "GAME RELOAD ONLY", 2000 + Notice::kAgain + 1);
+    Check(n.Level(2000 + Notice::kAgain + 500) > 0.9f, "the SVD after a minute: said again");
+    // The longest name and words fit the 256-wide panel between its margins at the notice's sizes.
+    std::vector<unsigned char> cover;
+    const int name = textpic::Draw(cover, 256, 128, "ACW-R (ACR)", 8, 248, 20, kNoticeBig, textpic::Align::kLeft);
+    cover.clear();
+    const int words = textpic::Draw(cover, 256, 128, "HAND RELOAD UNTRIED", 10, 246, 84, kNoticeSmall, textpic::Align::kLeft);
+    Check(name > 0 && name <= 240 && words > 0 && words <= 236, "\"ACW-R (ACR)\" %d and \"HAND RELOAD UNTRIED\" %d pixels: inside the panel", name, words);
+}
+
 void Beside() {
     printf("5  beside the barrel\n");
     // Eyes at the origin looking along -z; a rifle held at the shoulder, its muzzle 80 cm ahead, 12 cm down.
@@ -234,6 +257,7 @@ int main() {
     Crowds();
     Marks();
     Points();
+    Notices();
     Beside();
     Sizes();
     Pictures();

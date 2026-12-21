@@ -45,6 +45,8 @@ struct Settings {
     bool togetherYMenu = true;
     // [together] menu_laser (#105, #20): on the flat screen, a beam from the right controller to where it points and a dot there (menulaser.h). 0: none.
     bool togetherMenuLaser = true;
+    // [together] gun_notes (#107): a gun the hands don't fully know says so beside the barrel as it's drawn ("GAME RELOAD ONLY"). 0: never.
+    bool togetherGunNotes = true;
     // [together] a_firemode (the owner, 2026-12-21): the right A tapped switches the fire mode (V); held 0.5 s, the game's own reload (R).
     bool togetherAFireMode = true;
     // [controllers] stick_step_up (the owner, 2026-12-21): the right stick up goes up one stance: prone to a crouch, a crouch to standing, standing a jump.

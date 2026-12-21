@@ -1275,7 +1275,7 @@ target_compile_definitions(mpactionstest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 add_executable(menupointertest tools/menupointertest.cpp)
 
 # The players' weapons table (src/gunstatus.h, #107): 45 guns once each, the reloads by hand the 2026-12-20 server run measured, no learned gun
-# claiming one, and docs/WEAPONS.md's table the header's (gunstatustest --write writes it).
+# claiming one, docs/WEAPONS.md's table the header's (gunstatustest --write writes it), and in game each gun of recoilguns.h finding its row and words.
 add_executable(gunstatustest tools/gunstatustest.cpp)
 
 # The campaign-only rule (src/campaign.h, header only, as the injector and dllmain.cpp run it) without the game: Battlelog's

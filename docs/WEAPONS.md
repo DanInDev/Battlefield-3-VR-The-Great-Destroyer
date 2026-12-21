@@ -14,6 +14,8 @@ still to come for most of them.
 - **Gadgets and launchers:** the seven launchers and every kit's gadgets but the M224 mortar (set down, held by neither hand) are held
   (`docs/research/hands-map.md`); the defibrillator's paddles one in each hand. On the bench the medic bag and ammo box are thrown, let go of or
   put back by hand, and the claymore and M15 mine set down from the hand (headset row 108 still to judge them).
+- **In game:** a gun whose reload is still the game's, or by hand but not yet tried on a server, says so beside the barrel for 3 s as it's
+  drawn ("GAME RELOAD ONLY", "HAND RELOAD UNTRIED"), at most once a minute a gun. `[together] gun_notes=0` turns it off.
 
 <!-- gunstatus table: written by gunstatustest --write from src/gunstatus.h -->
 | Gun | Class | In the hands | Reload | Note |

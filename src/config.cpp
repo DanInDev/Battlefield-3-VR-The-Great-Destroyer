@@ -314,6 +314,7 @@ void Load(HMODULE self) {
     s.togetherXMenu = ReadBool(L"together", L"x_menu", s.togetherXMenu);
     s.togetherYMenu = ReadBool(L"together", L"y_menu", s.togetherYMenu);
     s.togetherMenuLaser = ReadBool(L"together", L"menu_laser", s.togetherMenuLaser);
+    s.togetherGunNotes = ReadBool(L"together", L"gun_notes", s.togetherGunNotes);
     s.togetherAFireMode = ReadBool(L"together", L"a_firemode", s.togetherAFireMode);
     s.stickStepUp = ReadBool(L"controllers", L"stick_step_up", s.stickStepUp);
     s.togetherLightTrigger = ReadBool(L"together", L"light_trigger", s.togetherLightTrigger);

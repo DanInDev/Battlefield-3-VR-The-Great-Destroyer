@@ -11,14 +11,18 @@
 #include <mutex>
 #include <vector>
 
+#include "ammo.h"
 #include "config.h"
 #include "glancefade.h"
+#include "gunstatus.h"
 #include "hands.h"
 #include "log.h"
 #include "objmarks.h"
 #include "posebridge.h"
+#include "recoilguns.h"
 #include "skin.h"
 #include "textpic.h"
+#include "togetherpolicy.h"
 #include "worldmarks.h"
 #include "wristpanel.h"
 
@@ -36,6 +40,7 @@ std::mutex g_lock;  // all told below
 Crowd g_crowd;
 Hits g_hits;
 Score g_score;
+Notice g_notice;  // (the render thread's: DrawScore)
 Prompt g_prompt;
 uint64_t g_promptAt = 0;
 bool g_peopleAny = false;
@@ -203,6 +208,25 @@ bool Barrel(const Frame& f, V3& muzzle, V3& back, float& length) {
     return true;
 }
 
+// A gun the hands don't fully know, as it comes into them (#107, gunstatus.h): told to the notice each frame (Wanted, before the marks are drawn or
+// not). By the game's own slot in the hands (the gadgets' too, which find no row); a frame it isn't read changes nothing. Render thread.
+void WatchGun(uint64_t now) {
+    if (togetherpolicy::Current() != togetherpolicy::Mode::kTogether || !config::Get().togetherGunNotes)
+        return;
+    static int s_slot = -2;
+    static const recoilguns::Row* s_row = nullptr;
+    const int slot = ammo::GameSlot();
+    const recoilguns::Row* row = slot >= 0 ? ammo::RowInSlot(slot) : nullptr;
+    const gunstatus::Gun* g = row ? gunstatus::Find(row->name) : nullptr;
+    if (slot != s_slot || row != s_row) {  // (said as it changes)
+        s_slot = slot, s_row = row;
+        Log("World marks: the game's slot in the hands %d, its gun %s%s%s%s", slot, row ? row->name : "(none the guns' table knows)", g ? ": \"" : "",
+            g ? gunstatus::Limit(*g) : "", g ? "\"" : "");
+    }
+    if (slot >= 0)
+        g_notice.Hands(g ? g->name : (row ? row->name : ""), g ? gunstatus::Limit(*g) : "", now);
+}
+
 void DrawScore(const Frame& f) {
     float level = 0.0f;
     std::string big, under;
@@ -210,17 +234,22 @@ void DrawScore(const Frame& f) {
         std::lock_guard<std::mutex> hold(g_lock);
         level = g_score.Level(f.now), big = g_score.Big(), under = g_score.Small();
     }
-    if (level <= 0.0f || !posebridge::PointsShown())
+    // A gun the hands don't fully know (#107, WatchGun): said here while no points are.
+    bool notice = false;
+    if (!(level > 0.0f && posebridge::PointsShown()) && g_notice.Level(f.now) > 0.0f)
+        level = g_notice.Level(f.now), big = g_notice.Big(), under = g_notice.Small(), notice = true;
+    if (level <= 0.0f || (!notice && !posebridge::PointsShown()))
         return;
     const int hand = hands::FireHand() == 0 ? 0 : 1;
-    const std::string says = big + "/" + under + (hand ? "R" : "L");
+    const std::string says = big + "/" + under + (hand ? "R" : "L") + (notice ? "N" : "");
     if (says != g_scoreSays) {
         g_scoreSays = says;
         // Against the barrel's side: the text starts past what is tucked behind it.
         const textpic::Align align = hand ? textpic::Align::kLeft : textpic::Align::kRight;
         std::vector<unsigned char> top, bottom;
-        textpic::Draw(top, kScoreW, kScoreH, big, 8, kScoreW - 8, 6, 72, align);
-        textpic::Draw(bottom, kScoreW, kScoreH, under, 10, kScoreW - 10, 80, 36, align);
+        // (a gun's notice smaller: its name and its words, "HAND RELOAD UNTRIED", fit the panel: worldmarkstest 4b)
+        textpic::Draw(top, kScoreW, kScoreH, big, 8, kScoreW - 8, notice ? 20 : 6, notice ? kNoticeBig : 72, align);
+        textpic::Draw(bottom, kScoreW, kScoreH, under, 10, kScoreW - 10, notice ? 84 : 80, notice ? kNoticeSmall : 36, align);
         g_scoreRgba.assign(static_cast<size_t>(kScoreW) * kScoreH * 4, 0);
         textpic::Ink(top, kScoreW, kScoreH, kWhite, 3, g_scoreRgba);
         textpic::Ink(bottom, kScoreW, kScoreH, kGold, 3, g_scoreRgba);
@@ -235,7 +264,7 @@ void DrawScore(const Frame& f) {
     const wristpanel::Quad quad = gun ? ScoreQuad(muzzle, back, f.head.position, hand, length, shape) : wristpanel::AheadOfHead(f.head, {0.0f, -0.16f, -0.7f}, shape, kScoreWidth);
     for (int e = 0; e < 2; ++e) {
         const unsigned char* picture = g_scoreRgba.data();
-        if (gun) {
+        if (gun && !notice) {  // (a gun's notice is read, not glanced at: never tucked behind the gun, #107)
             // What this eye sees of it past the gun, on a grid of 4 pixels, smooth between.
             const V3 eye = wristglance::TransformPoint(f.head, {f.eye[e].offset, 0.0f, 0.0f});
             constexpr int kStep = 4, kW = kScoreW / kStep + 1, kH = kScoreH / kStep + 1;
@@ -385,6 +414,9 @@ void NoteBrow(bool shown) { g_brow = shown; }
 
 bool Wanted(float brow) {
     const uint64_t now = GetTickCount64();
+    WatchGun(now);
+    if (g_notice.Level(now) > 0.0f)
+        return true;
     std::lock_guard<std::mutex> hold(g_lock);
     return (brow > 0.0f && g_peopleAny) || g_hits.Any() || g_score.Level(now) > 0.0f || (g_prompt.kind && now - g_promptAt < kPromptKept) || g_promptFade.Level() > 0.0f;
 }
