@@ -187,6 +187,7 @@ report.bat` and sends the zip to the host; the host adds `-Server`. File them on
 | 111 | The together buttons of 2026-12-21 | On our server: the left Y opens and closes the menu, the left X uses (E: a door, a revive prompt); the right A tapped switches the fire mode, held half a second the game's reload; the right stick up from prone crouches, from a crouch stands, standing jumps. Each off by its setting (`y_menu`, `a_firemode`, `stick_step_up`) |
 | 112 | A reload by hand after a revive | Go down, be revived by a bot medic or `bfvr.sync revive`, and reload the rifle from the pouch: the magazine comes out and goes in as before the death |
 | 113 | The menu pointer after a death facing away | Die facing well to the side of where you recentered: the flat screen comes up in front of you, and the right controller's pointer moves the cursor on it; DEPLOY by the trigger |
+| 120 | The slow turn with the defibrillator (#111) | Not reproduced on the bench (the defibrillator drawn, its paddles in both fists, charging: 86-90 degrees a second like every other item). Draw the defibrillator in play, turn with the stick, and if it turns slowly note when (just drawn, after a revive, near a downed mate); send the log's `Turn: the stick turns ...` and `Aim: the game ...` lines from that moment |
 
 Owner's wishes from this test: dropping the gun should never happen (it goes to the sling, flying there as a picked-up gun flies to the
 hand, #67); the knife and grenades from the chest as in BF4-VR (#35, #54); more of the game's HUD, kill confirmations first (#68).
