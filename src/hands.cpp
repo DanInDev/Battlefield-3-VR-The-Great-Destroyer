@@ -82,6 +82,7 @@
 #include "qte.h"
 #include "ammozone.h"
 #include "recoilrun.h"
+#include "pistolrules.h"
 #include "recoilguns.h"
 #include "reload.h"
 #include "rocket.h"
@@ -4041,6 +4042,19 @@ void LauncherSupport(skin::HandTargets& t, int side, const float* triggerTurn, c
     // the steer was kept as it was while the fore-end was off home: the owner's "resistance to my aim", 2026-12-03). Any other gun: as before.
     if (skin::HeldTubePump())
         pump::Slide(model, between);
+    // (A pistol, or a hold too near the trigger hand to point it by: held, not steered, #114.)
+    const recoilguns::Row* heldRow = recoilguns::ByBody(skin::HeldBody());
+    const bool pistol = heldRow && heldRow->kind == recoil::Kind::kPistol;
+    const bool steers = pistolrules::SupportSteers(true, pistol, Length(model));
+    static bool s_saidHeldOnly[2] = {};
+    if (steers != !s_saidHeldOnly[side]) {
+        s_saidHeldOnly[side] = !steers;
+        Log("Hands: the %s hand's hold %s (%s, %.0f mm from the trigger hand's)", kHandName[side],
+            steers ? "steers the gun again" : "holds the gun without steering it: the trigger hand points it (#114)", pistol ? "a pistol" : "not a pistol",
+            Length(model) * 1000.0f);
+    }
+    if (!steers)
+        return;
     GiveSteer(model, apart, between, triggerTurn, headTurn);
 }
 
