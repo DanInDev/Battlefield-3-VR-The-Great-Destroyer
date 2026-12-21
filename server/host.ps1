@@ -1,10 +1,10 @@
 # Everything a host machine runs for a VR session, in one command (docs/MULTIPLAYER.md "A dedicated server machine"): the VR directory,
 # the VU server, then, once its RCON answers, the squad against bots (M1) and the directory's heartbeat. Each piece is skipped when it
 # is already up, so running it again after a crash is safe.
-#   server\host.ps1 [-Bots 8] [-NoSquad] [-NoDirectory] [-Headless] [-InstancePath <dir>]
+#   server\host.ps1 [-Bots 8] [-Difficulty peaceful|easy|medium|hard|extreme] [-NoSquad] [-NoDirectory] [-Headless] [-InstancePath <dir>]
 #   server\host.ps1 -Check     what would run, nothing started
 # The server's own steps are server\vu-server.ps1's (each in its own PowerShell: it ends with exit). Windows PowerShell 5.1.
-param([int]$Bots = 8, [switch]$NoSquad, [switch]$NoDirectory, [switch]$Headless, [string]$InstancePath, [switch]$Check, [int]$DirectoryPort = 47300)
+param([int]$Bots = 8, [string]$Difficulty, [switch]$NoSquad, [switch]$NoDirectory, [switch]$Headless, [string]$InstancePath, [switch]$Check, [int]$DirectoryPort = 47300)
 
 $ErrorActionPreference = 'Stop'
 $server = Join-Path $PSScriptRoot 'vu-server.ps1'
@@ -54,6 +54,12 @@ Write-Host 'Server: RCON answers.'
 # 4. The squad against bots, then the heartbeat.
 if ($NoSquad) { Write-Host 'Squad: skipped (-NoSquad): fun-bots as it is set' }
 else { $r = Invoke-Server @('squad', "$Bots"); Write-Host "Squad: $($r.Text)" }
+# The bots' difficulty (#113): the one asked for, else the one last set on this instance (fun-bots keeps none over a restart).
+$r = if ($Difficulty) { Invoke-Server @('difficulty', $Difficulty) } else { Invoke-Server @('difficulty') }
+if ($Difficulty -or $r.Text -notmatch '^No bot difficulty') {
+	if (-not $Difficulty -and $r.Text -match "difficulty: (\w+)") { $r = Invoke-Server @('difficulty', $Matches[1]) }
+	Write-Host "Bots: $($r.Text)"
+}
 if ($NoDirectory) { Write-Host 'Heartbeat: skipped (-NoDirectory)' }
 else { $r = Invoke-Server @('directory'); Write-Host "Heartbeat: $($r.Text)" }
 Write-Host 'Up. Players: together\join.ps1 -Browse -Directory http://<this machine''s address>:47300, or the host''s invite link.'

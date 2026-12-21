@@ -6,11 +6,11 @@
 // in the room, OpenXR's axes, metres).
 //
 //   - the brow: 7 cm above the eyes and 5 cm ahead of them, in the head's own axes, so it moves with the head;
-//   - a grip within 12 cm of it (a controller held at the brow: its grip pose sits in the fist, a few cm under the back of the hand that
+//   - a grip within 15 cm of it (12 till #109, the owner 2026-12-21: "a little more generous on the scouting move"; a controller held at the brow: its grip pose sits in the fist, a few cm under the back of the hand that
 //     shades the eyes), and the hand above the eyes' line (not the gun shouldered: its grip is under the cheek, wristglancetest's aim);
-//   - the palm's side turned down or towards the face (cos 0.3 with the head's down or its back): a hand rubbing the brow from the side, the
+//   - the palm's side turned down or towards the face (cos 0.1 with the head's down or its back, 0.3 till #109): a hand rubbing the brow from the side, the
 //     palm facing out, doesn't count;
-//   - held 0.25 s before it shows (0.15 s till 2026-12-16: a hand wiping past the brow on the bench brought the markers up); kept while the grip stays within 18 cm and above the eyes' line; hidden 0.35 s after that fails;
+//   - held 0.25 s before it shows (0.15 s till 2026-12-16: a hand wiping past the brow on the bench brought the markers up); kept while the grip stays within 22 cm (18 till #109) and above the eyes' line; hidden 0.35 s after that fails;
 //   - a hand that is busy (holding a magazine or a grenade, both hands on the gun: the caller's) counts as away. Either hand does it;
 //   - a hand that isn't tracked counts as away, but one lost while it was at the brow stays for 2 s more: a controller held against the headset is
 //     where its cameras don't see it (2026-12-16; the owner's test of 2026-12-06 saw the markers "mostly gone").
@@ -24,10 +24,10 @@ using wristglance::V3;
 
 struct Config {
     float brow[3] = {0.0f, 0.07f, -0.05f};  // the brow from the eyes' midpoint, the head's axes (x right, y up, -z ahead)
-    float showRadius = 0.12f;               // a grip within this of the brow to show, metres
-    float stayRadius = 0.18f;               // kept within this
+    float showRadius = 0.15f;               // a grip within this of the brow to show, metres (#109: 0.12 before)
+    float stayRadius = 0.22f;               // kept within this (#109: 0.18 before)
     float minAbove = 0.0f;                  // the grip at least this far above the eyes' line (the head's y), metres
-    float palm = 0.3f;                      // cos: the palm's side at least this towards the head's down or back
+    float palm = 0.1f;                      // cos: the palm's side at least this towards the head's down or back (#109: 0.3 before)
     float dwell = 0.25f;                    // seconds held before it shows
     float hideDelay = 0.35f;                // seconds away before it hides
     float lostStay = 2.0f;                  // seconds a hand lost at the brow still counts as there

@@ -262,3 +262,5 @@ read and carried along, and a fifth on subagents, most of that on repeat verifie
   Not looked into; if it comes again, note what was given and held.
 - 2026-12-20 (#33): to play the Russian side on the bench, `admin.movePlayer <me> 2 0 true` answers OK but fun-bots' squad setting (`BotTeam 2`) moves the
   human straight back to US. Set `funbots.config.BotTeam 1` first, move, `deploy -Sim`; put `BotTeam 2` back and move to 1 after.
+- 2026-12-21 (#110): `tools\make.bat <test>` leaves the old exe in `build\` when the compile fails, so a broken test (a merge's missing `}`) ran as
+  the old one and passed. Delete `build\<test>.exe` before building one alone; the gate builds fresh (`build-gate\`) and caught it.

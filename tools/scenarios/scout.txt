@@ -30,6 +30,13 @@ log 1 Wrist: the objectives' markers hidden
 sim 0 left -0.25 -0.45 -0.25 0 0 0 over 0.4
 sim 0.5 left seen
 sim 1.2 say down
+# (#109) a sloppy salute: the left fist 14.6 cm from the brow (out of the 12 cm before, in the 15 now), up and a little back: shown
+mark
+sim 0 left -0.10 0.15 0.02 -90 15 -80 over 0.4
+sim 2.0 say a sloppy salute
+log 1 Wrist: the objectives' markers shown
+sim 0 left -0.25 -0.45 -0.25 0 0 0 over 0.4
+sim 1.2 say down again
 # the right hand
 mark
 sim 0 right 0.04 0.06 -0.10 90 15 80 over 0.4

@@ -1,0 +1,96 @@
+# The bots' difficulties (#113): fun-bots settings set over RCON (funbots.config.<name> <value>) by `server\vu-server.ps1 difficulty <level>`
+# and by the launcher's Host page. Every level sets every setting below, so a level is the same whichever one was set before.
+# fun-bots keeps no RCON setting over a restart or a mod reload: vu-server.ps1 remembers the last level and sets it again after both.
+# Medium is fun-bots' own defaults (its ext/Shared/Config.lua, 3.6). Easy is the owner's set of 2026-12-21. Aim errors are milliradians at 25 m.
+#
+# level     setting               value
+
+peaceful   BotsAttackPlayers     false
+peaceful   ShootBackIfHit        false
+peaceful   DamageFactorAssault   1.0
+peaceful   DamageFactorCarabine  1.0
+peaceful   DamageFactorLMG       1.0
+peaceful   DamageFactorPDW       1.0
+peaceful   DamageFactorSniper    1.0
+peaceful   DamageFactorShotgun   1.0
+peaceful   DamageFactorPistol    1.0
+peaceful   DamageFactorKnife     1.5
+peaceful   DamageFactorVehicles  1.0
+peaceful   BotAimError           6.0
+peaceful   BotSniperAimError     3.0
+peaceful   BotSupportAimError    8.0
+peaceful   ReactionTime          0.25
+peaceful   AimForHead            false
+peaceful   AimForHeadSupport     false
+
+easy       BotsAttackPlayers     true
+easy       ShootBackIfHit        true
+easy       DamageFactorAssault   0.3
+easy       DamageFactorCarabine  0.3
+easy       DamageFactorLMG       0.3
+easy       DamageFactorPDW       0.3
+easy       DamageFactorSniper    0.3
+easy       DamageFactorShotgun   0.3
+easy       DamageFactorPistol    0.3
+easy       DamageFactorKnife     0.5
+easy       DamageFactorVehicles  0.3
+easy       BotAimError           24.0
+easy       BotSniperAimError     12.0
+easy       BotSupportAimError    32.0
+easy       ReactionTime          1.0
+easy       AimForHead            false
+easy       AimForHeadSupport     false
+
+medium     BotsAttackPlayers     true
+medium     ShootBackIfHit        true
+medium     DamageFactorAssault   1.0
+medium     DamageFactorCarabine  1.0
+medium     DamageFactorLMG       1.0
+medium     DamageFactorPDW       1.0
+medium     DamageFactorSniper    1.0
+medium     DamageFactorShotgun   1.0
+medium     DamageFactorPistol    1.0
+medium     DamageFactorKnife     1.5
+medium     DamageFactorVehicles  1.0
+medium     BotAimError           6.0
+medium     BotSniperAimError     3.0
+medium     BotSupportAimError    8.0
+medium     ReactionTime          0.25
+medium     AimForHead            false
+medium     AimForHeadSupport     false
+
+hard       BotsAttackPlayers     true
+hard       ShootBackIfHit        true
+hard       DamageFactorAssault   1.0
+hard       DamageFactorCarabine  1.0
+hard       DamageFactorLMG       1.0
+hard       DamageFactorPDW       1.0
+hard       DamageFactorSniper    1.0
+hard       DamageFactorShotgun   1.0
+hard       DamageFactorPistol    1.0
+hard       DamageFactorKnife     1.5
+hard       DamageFactorVehicles  1.0
+hard       BotAimError           3.0
+hard       BotSniperAimError     1.5
+hard       BotSupportAimError    4.0
+hard       ReactionTime          0.15
+hard       AimForHead            false
+hard       AimForHeadSupport     false
+
+extreme    BotsAttackPlayers     true
+extreme    ShootBackIfHit        true
+extreme    DamageFactorAssault   1.0
+extreme    DamageFactorCarabine  1.0
+extreme    DamageFactorLMG       1.0
+extreme    DamageFactorPDW       1.0
+extreme    DamageFactorSniper    1.0
+extreme    DamageFactorShotgun   1.0
+extreme    DamageFactorPistol    1.0
+extreme    DamageFactorKnife     1.5
+extreme    DamageFactorVehicles  1.0
+extreme    BotAimError           1.0
+extreme    BotSniperAimError     0.5
+extreme    BotSupportAimError    2.0
+extreme    ReactionTime          0.08
+extreme    AimForHead            true
+extreme    AimForHeadSupport     true

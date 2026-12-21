@@ -1,0 +1,69 @@
+# Which weapons work in VR (together mode)
+
+What the VR hands do with each multiplayer gun today, from the bench runs (`docs/research/hands-map.md`: 2026-12-18, all 45 drawn and held;
+2026-12-20, each reload by hand on our server with the server's count checked). The owner's headset checks (`docs/HEADSET-CHECKS.md`) are
+still to come for most of them.
+
+- **In the hands:** every gun is drawn in the VR hands. "Its own fit" guns have a hand-made row (grip, palms, weight, magazine). "Learned"
+  ones have a row the mod made from the game's own draws: held right, but with a kind's placeholder weight and magazine.
+- **Reload:** "by hand" is the real one's actions with the controllers (the old magazine out, a fresh one from the belly pouch, home, the
+  charging handle). "Game reload only" is the right A held (with `[together] a_firemode=1`, the default): the game's own reload from the
+  pouch, the hands not taking part.
+- **Sights:** the lens is drawn for the ACOG, Holographic, Kobra and PKA-S (#45); other optics show the game's flat sight picture. No
+  underbarrel or barrel attachment works by hand yet (#78).
+- **Gadgets and launchers:** the seven launchers and every kit's gadgets but the M224 mortar (set down, held by neither hand) are held
+  (`docs/research/hands-map.md`); the defibrillator's paddles one in each hand. On the bench the medic bag and ammo box are thrown, let go of or
+  put back by hand, and the claymore and M15 mine set down from the hand (headset row 108 still to judge them).
+
+<!-- gunstatus table: written by gunstatustest --write from src/gunstatus.h -->
+| Gun | Class | In the hands | Reload | Note |
+|---|---|---|---|---|
+| M1911 | Sidearm | yes, its own fit | by hand | slide and magazine by hand (the first gun tried on a server) |
+| M9 | Sidearm | yes, its own fit | by hand, not yet tried on a server | on the M1911's rig |
+| MP-443 | Sidearm | yes, its own fit | by hand, not yet tried on a server | on the M1911's rig |
+| Glock 18 | Sidearm | yes, its own fit | by hand, not yet tried on a server | on the M1911's rig |
+| .44 Magnum | Sidearm | yes, learned (placeholder weight) | game reload only (right A held) | a revolver: its cylinder not worked by hand yet |
+| UMP-45 | PDW | yes, its own fit | by hand |  |
+| MP7 | PDW | yes, its own fit | game reload only (right A held) | its reload not recorded yet |
+| P90 | PDW | yes, its own fit | by hand |  |
+| AS Val | PDW | yes, its own fit | by hand |  |
+| PP-2000 | PDW | yes, learned (placeholder weight) | game reload only (right A held) |  |
+| PDW-R | PDW | yes, learned (placeholder weight) | game reload only (right A held) |  |
+| AKS-74u | Carbine | yes, its own fit | by hand |  |
+| M4A1 | Carbine | yes, its own fit | by hand |  |
+| SCAR-H | Carbine | yes, its own fit | by hand |  |
+| G36C | Carbine | yes, its own fit | by hand |  |
+| SG 553 | Carbine | yes, its own fit | by hand |  |
+| ACW-R (ACR) | Carbine | yes, learned (placeholder weight) | game reload only (right A held) | placeholder recoil and bullet speed |
+| AK-74M | Assault rifle | yes, its own fit | by hand |  |
+| AN-94 | Assault rifle | yes, its own fit | by hand |  |
+| AEK-971 | Assault rifle | yes, its own fit | by hand |  |
+| KH2002 | Assault rifle | yes, its own fit | by hand |  |
+| G3A3 | Assault rifle | yes, its own fit | by hand |  |
+| M16A4 | Assault rifle | yes, its own fit | by hand |  |
+| F2000 | Assault rifle | yes, its own fit | by hand |  |
+| A-91 | Assault rifle | yes, learned (placeholder weight) | game reload only (right A held) |  |
+| L85A2 | Assault rifle | yes, learned (placeholder weight) | game reload only (right A held) | placeholder recoil and bullet speed |
+| M416 | Assault rifle | yes, as a generic rifle | game reload only (right A held) |  |
+| RPK-74M | LMG | yes, its own fit | by hand |  |
+| M240B | LMG | yes, its own fit | by hand (the belt) |  |
+| M249 | LMG | yes, its own fit | by hand (the belt) |  |
+| PKP | LMG | yes, its own fit | by hand (the belt) |  |
+| Type 88 | LMG | yes, learned (placeholder weight) | game reload only (right A held) |  |
+| M60E4 | LMG | yes, learned (placeholder weight) | game reload only (right A held) |  |
+| M27 IAR | LMG | yes, learned (placeholder weight) | game reload only (right A held) |  |
+| M1014 | Shotgun | yes, its own fit | by hand, not yet tried on a server | shells one at a time |
+| Saiga 12K | Shotgun | yes, its own fit | by hand |  |
+| 870 MCS | Shotgun | yes, its own fit | by hand, not yet tried on a server | shells one at a time, the pump by hand |
+| USAS-12 | Shotgun | yes, learned (placeholder weight) | game reload only (right A held) |  |
+| DAO-12 | Shotgun | yes, learned (placeholder weight) | game reload only (right A held) |  |
+| Mk11 Mod 0 | Sniper rifle | yes, its own fit | by hand |  |
+| M98B | Sniper rifle | yes, its own fit | by hand, not yet tried on a server |  |
+| M39 EMR | Sniper rifle | yes, learned (placeholder weight) | game reload only (right A held) |  |
+| SVD | Sniper rifle | yes, learned (placeholder weight) | game reload only (right A held) |  |
+| M40A5 | Sniper rifle | yes, learned (placeholder weight) | game reload only (right A held) |  |
+| SV-98 | Sniper rifle | yes, learned (placeholder weight) | game reload only (right A held) |  |
+<!-- /gunstatus table -->
+
+Change a gun in `src/gunstatus.h`, then `build\gunstatustest.exe --write` from the project's folder: the gate fails while this table and the
+header differ.

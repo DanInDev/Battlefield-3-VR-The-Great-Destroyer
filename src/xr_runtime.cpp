@@ -3918,15 +3918,27 @@ void MenuPointer(IDXGISwapChain* swap) {
     if (togetherpolicy::Current() != togetherpolicy::Mode::kTogether || config::Get().mode != config::Mode::Theater || !g_session ||
         !g_scWidth || !g_scHeight)
         return;
+    // Which gate holds the pointer, said as it changes (#112: the headset's log names why it seemed dead after a switch).
+    static const char* s_held = nullptr;
+    const auto say = [](const char* held) {
+        if (held == s_held)
+            return;
+        s_held = held;
+        Log("Menu pointer: %s", held ? held : "moves the cursor again");
+    };
     XrPosef aim;
-    if (!input::AimPose(aim))
+    if (!input::AimPose(aim)) {
+        say(menupointer::Held(false, true, true, true));
         return;
+    }
     DXGI_SWAP_CHAIN_DESC desc{};
     if (FAILED(swap->GetDesc(&desc)) || !desc.OutputWindow)
         return;
     g_outputWindow = desc.OutputWindow;
-    if (GetForegroundWindow() != desc.OutputWindow)
+    if (GetForegroundWindow() != desc.OutputWindow) {
+        say(menupointer::Held(true, false, true, true));
         return;
+    }
     const config::Settings& s = config::Get();
     menupointer::V from{aim.position.x, aim.position.y, aim.position.z};
     menupointer::Qn turn{aim.orientation.x, aim.orientation.y, aim.orientation.z, aim.orientation.w};
@@ -3943,8 +3955,12 @@ void MenuPointer(IDXGISwapChain* swap) {
     const ULONGLONG now = GetTickCount64();
     const double dt = last ? (now - last) / 1000.0 : 0.0;
     last = now;
-    if (!menupointer::Moving(still, spot, dt))
+    if (!menupointer::Moving(still, spot, dt)) {
+        if (!spot.on)  // (the hand held still is ordinary, every rest of it: not said)
+            say(menupointer::Held(true, true, false, false));
         return;
+    }
+    say(nullptr);
     RECT client{};
     GetClientRect(desc.OutputWindow, &client);
     POINT at{static_cast<LONG>(spot.u * (client.right - 1)), static_cast<LONG>(spot.v * (client.bottom - 1))};

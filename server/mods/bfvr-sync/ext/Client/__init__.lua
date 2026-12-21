@@ -13,6 +13,7 @@ local Q = require('qmath')
 local S = require('skeleton')
 local Objectives = require('objectives')
 local HudElements = require('hudelements')
+local EmptySwitch = require('__shared/emptyswitch')
 local WorldMarks = require('worldmarks')
 
 local config = { url = 'http://127.0.0.1:47290/pose', send = true, apply = true, head = true, left = true, right = true, lean = true, stress = false, full = 30,
@@ -534,6 +535,13 @@ Events:Subscribe('Engine:Update', function(deltaTime)
 	frames.count, frames.time = frames.count + 1, frames.time + deltaTime
 	engineFrame = engineFrame + 1
 	simFrame = false
+	-- (#106: the guns this soldier carries, their switch to the primary on empty off here too, every 2 s or so: each gun once.)
+	if engineFrame % 120 == 0 then
+		local me = PlayerManager:GetLocalPlayer()
+		if me ~= nil and me.soldier ~= nil and me.soldier.weaponsComponent ~= nil then
+			EmptySwitch.Sweep(me.soldier.weaponsComponent.weapons)
+		end
+	end
 end)
 
 -- The update passes the poses are put on in (config.passes, 'set passes 5,1'): the first of them in a frame smooths and poses, the later

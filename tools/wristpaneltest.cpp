@@ -520,6 +520,18 @@ void Place() {
 
 }  // namespace
 
+// The counter at a held magazine: the game's own only while the server tells no counts (#103).
+void CounterSource() {
+    printf("counter source (#103)\n");
+    wristpanel::Counts told;
+    told.known = true, told.loaded = 12, told.spare = 90, told.capacity = 30;
+    Check(!wristpanel::CounterFromGame(true, told), "the server's counts told, the game's band grabbed: the mod's own card (the spare rounds the server's)");
+    Check(!wristpanel::CounterFromGame(false, told), "the server's counts told, no band: the mod's own card");
+    const wristpanel::Counts none;
+    Check(wristpanel::CounterFromGame(true, none), "no counts told, the band grabbed: the game's own counter");
+    Check(!wristpanel::CounterFromGame(false, none), "no counts, no band: not the game's");
+}
+
 int main() {
     std::vector<unsigned char> atlas;
     wristpanel::MakeAtlas(atlas);
@@ -527,6 +539,7 @@ int main() {
     Layouts();
     OnWarp();
     Place();
+    CounterSource();
     printf("%d of %d passed\n", g_counted - g_failed, g_counted);
     return g_failed;
 }

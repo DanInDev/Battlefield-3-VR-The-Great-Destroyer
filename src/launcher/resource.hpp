@@ -71,3 +71,4 @@
 #define IDC_H_INVITE 1417
 #define IDC_H_STOP 1418
 #define IDC_H_FOLDER 1419
+#define IDC_H_BOTS 1420

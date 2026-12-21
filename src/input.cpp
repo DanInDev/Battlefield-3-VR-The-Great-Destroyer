@@ -5893,6 +5893,19 @@ void UpdateTurn(bool direct) {
     // sent as mouse X by the turn thread, since the mouse's X turns the ring there (the mounted gun's review: with the look's writes quiet, today's rule
     // alone would have sent it to the mouse). On foot and in every other seat exactly today's.
     const mountgun::StickRoute route = mountgun::RouteStick(mountseat::State(), direct, x);
+    {
+        // Which way the stick's turn goes while it turns, said as it changes (#111, the owner 2026-12-21: with the defibrillator the smooth turn
+        // was very slow; on the bench it turned 90 degrees a second either way with it). The direct turn is the look yaw written each frame; the mouse
+        // is the fallback while the look isn't ours to write (the game moving it itself, a scripted moment, the look not found), and runs at
+        // turn_speed in mouse counts, which the game scales by the item's own mouse sensitivity.
+        static int s_said = -1;
+        const int now = TurnAmount(x) == 0.0f ? -1 : route.direct ? 1 : 0;
+        if (now >= 0 && now != s_said)
+            Log("Turn: the stick turns %s", now == 1 ? "directly (the look yaw written each frame)"
+                                                     : "by the mouse (the look not ours to write this moment: aim's lines say why; the item's mouse sensitivity sets the speed)");
+        if (now >= 0)
+            s_said = now;
+    }
     SetMouseTurn(route.mouse);
     g_directTurn = route.turn;
     if (route.direct && TurnAmount(x) > 0.0f)

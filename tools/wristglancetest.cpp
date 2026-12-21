@@ -14,17 +14,23 @@
 //   4  the right wrist: its watch pose shows after the dwell, the back of the hand not; aiming down the sights (the head level along the gun),
 //      the gun held at the low ready and shouldered never show; a sprint's swing through the pose (0.15 s at a time) never shows
 //   5  left-handed: the minimap's glance on the right wrist (hand 1), the counter's on the left (hand 0): each wrist's own pose
-//   6  the quick wrist (QuickWrist, the owner 2026-12-05): shown within 0.1 s, a wrist turned 50 degrees away counts (BF4-VR's doesn't), the back
+//   6  the quick wrist (QuickWrist, the owner 2026-12-05): shown within 0.3 s (0.1 before #110), a wrist turned 50 degrees away counts (BF4-VR's doesn't), the back
 //      of the hand still not; bracing the gun and the hand on the handguard at the low ready never
 //   7  (the gun-hand magazine glance, removed with #92: the readout never shows for the gun hand alone)
 //   8  the held magazine (HeldMagazine, #92): a magazine in the left hand brought up 30 cm and looked into shows after its dwell; the same hand at
 //      the hip with the eyes ahead, held out 62 cm, its back to the eyes, or the glance told busy never; the right hand's mirrors (whether a hand
 //      holds a magazine is hands::MagazineIn's, checked on the bench: a gun held with no magazine in hand, no readout in 10 s)
+//   9  the magazine check made easier (#103): a magazine looked at 22 degrees off the look's middle, held 50 cm out, or turned over so the palm
+//      is 100 degrees off the eyes now shows; Refusal names each failed condition (too far, not looked at, the palm turned away) and none when shown
+//  10  the map only with the hand free (#110): MapHandBusy for the gun in two hands, something or a magazine in the hand; a busy hand at the
+//      watch pose never shows the map in 3 s; the watch pose swept through for 0.15 s (a hand moving on the gun) doesn't show it, held 0.3 s does
 // Usage: wristglancetest
 
 #include <cmath>
 #include <cstdarg>
 #include <cstdio>
+#include <cstring>
+#include <string>
 
 #include "../src/wristglance.h"
 
@@ -279,7 +285,7 @@ void QuickWrist() {
     wristglance::Glance g(c);
     const Scene s = Glance(c);
     const int shown = FramesUntil(g, s.head, s.watch, true, 1.0f, true);
-    Check(shown > 0 && shown * kFrame <= 0.1f, "the watch pose shows within 0.1 s (%.3f s)", shown * kFrame);
+    Check(shown > 0 && shown * kFrame <= 0.3f, "the watch pose shows within 0.3 s (%.3f s; 0.1 before #110)", shown * kFrame);
     Check(!wristglance::InView(s.head, s.back, c), "the back of the hand still doesn't");
     // A quick glance: the head only 15 degrees down, the wrist 25 degrees off the look, the palm's side 50 degrees off the eyes.
     const V3 point{-0.05f, 1.28f, -0.28f};
@@ -312,7 +318,7 @@ void HeldMagazine() {
     for (int hand = 0; hand < 2; ++hand) {
         const wristglance::Config c = wristglance::HeldMagazine(hand);
         const float side = hand == 0 ? 1.0f : -1.0f;  // (the palm's side: +x of the left grip, -x of the right)
-        Check(c.hand == hand && c.kind == wristglance::Facing::kPalm && c.minHeadPitch == 0.0f && c.maxDistance <= 0.5f,
+        Check(c.hand == hand && c.kind == wristglance::Facing::kPalm && c.minHeadPitch == 0.0f && c.maxDistance <= 0.6f,
               "hand %d: its own, the palm's side, any head pitch, near", hand);
         const V3 mag{-0.04f * side, 1.45f, -0.30f};
         const Pose held = GripWithPoint(mag, {0, 0, side}, {0, 1, 0}, c.offset);
@@ -363,6 +369,93 @@ void GripAxes() {
     Check(worst < 1e-3f, "GripAlong: the palm's side and the elbow where asked, four ways (%.5f off at most)", worst);
 }
 
+// The magazine check's wider glance and its refusal reasons (#103).
+void MagazineCheck() {
+    printf("9  the magazine check made easier\n");
+    const wristglance::Config c = wristglance::HeldMagazine(0);
+    const V3 mag{0.04f, 1.45f, -0.30f};
+    const Pose held = GripWithPoint(mag, {0, 0, 1}, {0, 1, 0}, c.offset);
+    Check(wristglance::Refusal(LookAt(kEyes, mag), held, c) == nullptr, "looked into: no refusal");
+    // About 20 degrees off the look's middle (the old cone was 17): the look kept on where the magazine was, the magazine 12 cm aside.
+    const V3 aside{mag.x + 0.12f, mag.y, mag.z};
+    const Pose asideHeld = GripWithPoint(aside, {0, 0, 1}, {0, 1, 0}, c.offset);
+    const float asideAngle = wristglance::GazeAngle(LookAt(kEyes, mag), wristglance::detail::GlancePoint(asideHeld, c));
+    Check(asideAngle > 0.30f && wristglance::InView(LookAt(kEyes, mag), asideHeld, c), "%.0f degrees off the look's middle: read",
+          asideAngle * 57.3f);
+    // 50 cm out (the old limit was 45).
+    const V3 out{0.04f, 1.45f, -0.48f};
+    Check(wristglance::InView(LookAt(kEyes, out), GripWithPoint(out, {0, 0, 1}, {0, 1, 0}, c.offset), c), "held 50 cm out: read");
+    // The palm 100 degrees off the way to the eyes (the old rule wanted it within 90: a magazine turned over to read its top tips it past).
+    const float tip = 1.745f;
+    const Pose turned = GripWithPoint(mag, {0, std::sin(tip), std::cos(tip)}, {0, 0, 1}, c.offset);
+    Check(wristglance::InView(LookAt(kEyes, mag), turned, c), "the palm 100 degrees off: read");
+    {
+        // Held so for 3 s: shown once and never hidden again (the stay condition was stricter than the show: a flicker every 0.45 s).
+        wristglance::Glance g(c);
+        int changes = 0;
+        bool was = false;
+        for (int i = 0; i < 270; ++i) {
+            const bool now = g.Update(LookAt(kEyes, mag), turned, true, kFrame);
+            changes += now != was;
+            was = now;
+        }
+        Check(was && changes == 1, "the palm 100 degrees off held 3 s: shown once, never hidden (%d changes)", changes);
+    }
+    // Each refusal named.
+    const V3 far{0.04f, 1.40f, -0.70f};
+    const char* tooFar = wristglance::Refusal(LookAt(kEyes, far), GripWithPoint(far, {0, 0, 1}, {0, 1, 0}, c.offset), c);
+    Check(tooFar != nullptr && std::strstr(tooFar, "far") != nullptr, "70 cm out: \"%s\"", tooFar ? tooFar : "(none)");
+    const char* away = wristglance::Refusal(LookAt(kEyes, {0.0f, 1.6f, -1.0f}), held, c);
+    Check(away != nullptr && std::strstr(away, "looked at") != nullptr, "the eyes ahead: \"%s\"", away ? away : "(none)");
+    const char* back = wristglance::Refusal(LookAt(kEyes, mag), GripWithPoint(mag, {0, 0, -1}, {0, 1, 0}, c.offset), c);
+    Check(back != nullptr && std::strstr(back, "palm") != nullptr, "its back to the eyes: \"%s\"", back ? back : "(none)");
+}
+
+// The map only with the hand free (#110).
+void MapHandFree() {
+    printf("10 the map only with the hand free\n");
+    Check(!wristglance::MapHandBusy(false, false, false, false), "a free hand: not busy");
+    Check(wristglance::MapHandBusy(true, false, false, false) && wristglance::MapHandBusy(false, true, false, false) &&
+              wristglance::MapHandBusy(false, false, true, false) && wristglance::MapHandBusy(false, false, false, true),
+          "the gun in two hands, something in the hand, a magazine in it, the hand on the gun alone: each busy");
+    {
+        // The wiring (the verifier's REJECT: the handguard alone, a regrip, the grip in the left were none of the first three): wristdraw passes
+        // the left hand's every hold, the gun's own included.
+        FILE* f = nullptr;
+        std::string src;
+        if (fopen_s(&f, "src/wristdraw.cpp", "rb") == 0 && f) {
+            char buf[4096];
+            size_t n;
+            while ((n = fread(buf, 1, sizeof buf, f)) > 0)
+                src.append(buf, n);
+            fclose(f);
+        }
+        Check(!src.empty() && src.find("wristglance::MapHandBusy(hands::TwoHands(), hands::HoldsSomething(0), hands::MagazineIn(0), hands::HandInUse(0))") !=
+                                  std::string::npos,
+              "wristdraw.cpp passes HandInUse(0) (the gun's own holds of the left)");
+    }
+    const wristglance::Config c = wristglance::QuickWrist();
+    const Scene s = Glance(c);
+    wristglance::Glance g(c);
+    bool any = false;
+    for (int i = 0; i < 270; ++i)
+        any |= g.Update(s.head, s.watch, true, kFrame, true);
+    Check(!any, "busy at the watch pose: never in 3 s");
+    // Swept through: 0.15 s at the pose, 0.3 s away, over and over.
+    g.Reset();
+    any = false;
+    for (int round = 0; round < 6; ++round) {
+        for (int i = 0; i < 13; ++i)
+            any |= g.Update(s.head, s.watch, true, kFrame);
+        for (int i = 0; i < 27; ++i)
+            any |= g.Update(s.head, s.back, true, kFrame);
+    }
+    Check(!any, "the watch pose swept through for 0.15 s at a time: never");
+    g.Reset();
+    const int shown = FramesUntil(g, s.head, s.watch, true, 1.0f, true);
+    Check(shown > 0 && shown * kFrame <= 0.3f, "held at the pose: shown at %.2f s", shown * kFrame);
+}
+
 int main() {
     GripAxes();
     Helpers();
@@ -372,6 +465,8 @@ int main() {
     LeftHanded();
     QuickWrist();
     HeldMagazine();
+    MagazineCheck();
+    MapHandFree();
     printf("%d of %d passed\n", g_counted - g_failed, g_counted);
     return g_failed;
 }

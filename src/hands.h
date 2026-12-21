@@ -165,6 +165,9 @@ bool MagazineIn(int hand);
 // the train pistol either, nothing carried); the right never with free hands asleep (the game's gun in it). input.cpp's quick-time step lets such a
 // hand's grip held from before press E in play (an InteractDrag's "hold E": qte.h's HeldMay). False with the mod's hands off. Any thread.
 bool HandEmpty(int hand);
+// That hand holds anything, the gun's own holds included (its grip, its front, the handguard alone, a regrip's glide, a launcher's front grip):
+// HandEmpty's opposite while the mod's hands are fresh; false with them off or stale (nothing known: not busy). The wrist map's (#110). Any thread.
+bool HandInUse(int hand);
 // weapon.txt "usetest N" (src/usepoint.h, UseFrame): for N seconds (900 at most), with nobody in the headset (the stand-in on, the left controller not
 // tracked), a test left hand, free, 40 cm ahead of the neck point and 35 cm to its left: its grip let go, and squeezed 0.3 s after a prompt a hand uses
 // shows till it shows no more; "usetest N held" (heldThroughout): squeezed the whole test from 0.3 s on (a grip held from before the prompt). 0 stops
