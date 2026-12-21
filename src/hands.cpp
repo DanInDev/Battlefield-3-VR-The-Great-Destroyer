@@ -13118,6 +13118,10 @@ bool MagazineIn(int hand) {
     return (hand == 0 || hand == 1) && g_magazineIn[hand].load(std::memory_order_relaxed);
 }
 
+bool HandInUse(int hand) {
+    return g_on && FreshFreeHands() && (hand == 0 || hand == 1) && !g_emptyNow[hand].load(std::memory_order_relaxed);
+}
+
 bool HandEmpty(int hand) {
     return g_on && FreshFreeHands() && (hand == 0 || hand == 1) && g_emptyNow[hand].load(std::memory_order_relaxed);
 }

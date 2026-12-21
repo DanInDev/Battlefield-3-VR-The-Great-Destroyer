@@ -148,10 +148,11 @@ inline Config QuickWrist(bool leftHanded = false) {
     return c;
 }
 
-// The wrist map's hand is busy (#110): the gun in two hands, or the map's hand holding something (an item, a gadget, a grenade) or a magazine.
-// A busy hand never shows the map, and hides it after the glance's delay.
-inline bool MapHandBusy(bool twoHands, bool holds, bool magazine) {
-    return twoHands || holds || magazine;
+// The wrist map's hand is busy (#110): the gun in two hands, the map's hand holding something (an item, a gadget, a grenade) or a magazine, or
+// on the gun in any way (inUse: the handguard alone with the right away, a regrip, the grip in that hand; the verifier, 2026-12-21). A busy hand
+// never shows the map, and hides it after the glance's delay.
+inline bool MapHandBusy(bool twoHands, bool holds, bool magazine, bool inUse) {
+    return twoHands || holds || magazine || inUse;
 }
 
 // A magazine held in a hand, looked into (the owner, 2026-12-14, #92: the ammo readout shows only so, never for the gun hand alone): the point in the

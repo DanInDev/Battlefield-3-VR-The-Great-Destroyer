@@ -46,6 +46,11 @@ sim 0 left -0.02 -0.25 -0.32 -90 0 45 over 0.3
 sim 0 head 0 0 0 0 -35 0 over 0.3
 sim 2.5 say the wrist looked at with the left still holding the gun
 never 0 Wrist: the minimap shown
+# (#110, the verifier) the right lets go: the rifle in the left alone, by its handguard, the wrist still looked at: no map
+sim 0 right squeeze 0
+sim 2.5 say the rifle in the left hand alone, the wrist looked at
+never 0 Wrist: the minimap shown
+sim 0 right squeeze 1
 sim 0 left squeeze 0
 sim 0 head 0 0 0 0 0 0 over 0.4
 # (#110) a magazine taken at the belly, the wrist turned up and looked at: no map

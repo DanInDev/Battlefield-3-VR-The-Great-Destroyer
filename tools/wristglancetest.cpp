@@ -27,6 +27,7 @@
 #include <cmath>
 #include <cstdarg>
 #include <cstdio>
+#include <string>
 
 #include "../src/wristglance.h"
 
@@ -368,9 +369,26 @@ void GripAxes() {
 // The map only with the hand free (#110).
 void MapHandFree() {
     printf("10 the map only with the hand free\n");
-    Check(!wristglance::MapHandBusy(false, false, false), "a free hand: not busy");
-    Check(wristglance::MapHandBusy(true, false, false) && wristglance::MapHandBusy(false, true, false) && wristglance::MapHandBusy(false, false, true),
-          "the gun in two hands, something in the hand, a magazine in it: each busy");
+    Check(!wristglance::MapHandBusy(false, false, false, false), "a free hand: not busy");
+    Check(wristglance::MapHandBusy(true, false, false, false) && wristglance::MapHandBusy(false, true, false, false) &&
+              wristglance::MapHandBusy(false, false, true, false) && wristglance::MapHandBusy(false, false, false, true),
+          "the gun in two hands, something in the hand, a magazine in it, the hand on the gun alone: each busy");
+    {
+        // The wiring (the verifier's REJECT: the handguard alone, a regrip, the grip in the left were none of the first three): wristdraw passes
+        // the left hand's every hold, the gun's own included.
+        FILE* f = nullptr;
+        std::string src;
+        if (fopen_s(&f, "src/wristdraw.cpp", "rb") == 0 && f) {
+            char buf[4096];
+            size_t n;
+            while ((n = fread(buf, 1, sizeof buf, f)) > 0)
+                src.append(buf, n);
+            fclose(f);
+        }
+        Check(!src.empty() && src.find("wristglance::MapHandBusy(hands::TwoHands(), hands::HoldsSomething(0), hands::MagazineIn(0), hands::HandInUse(0))") !=
+                                  std::string::npos,
+              "wristdraw.cpp passes HandInUse(0) (the gun's own holds of the left)");
+    }
     const wristglance::Config c = wristglance::QuickWrist();
     const Scene s = Glance(c);
     wristglance::Glance g(c);
