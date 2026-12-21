@@ -13907,6 +13907,12 @@ constexpr HeldSight kHeldSights[] = {
     {{m98brows::kScopeBody[0], m98brows::kScopeBody[1], 0}, {m98brows::kScopeDepth[0], m98brows::kScopeDepth[1], 0},
      {m98brows::kScopeGlass[0], m98brows::kScopeGlass[1], 0}, {m98brows::kScopeEyepiece[0], m98brows::kScopeEyepiece[1], m98brows::kScopeEyepiece[2]},
      m98brows::kScopeRadius, m98brows::kScopePower, nullptr, {}, {}, false, BallisticMarksOn, BallisticWhyNot, m98brows::kBody},
+    // The M145 (the multiplayer's "3.4x", measured 2026-12-21 on our server's M16A4, #45; its meshes weapons/accessories/m145/m145_1p_mesh and
+    // m145_zoom_1p_mesh as gamesounds --mesh writes them): a closed tube with no bones. Its glass (Zoom_Glass, 48/0: a disc of 16 round a middle) flat at
+    // z -0.0489, 14.4 mm round (0 0.0366): the lens, on the zoomed view's own line (glassdump: the view in its bone 0 at (-0.0001 0.0366 -0.2411)). The game
+    // zooms it from 55 to 20 on the M16A4, tan(27.5) / tan(10) = 2.95 times. Zoomed it swaps in its reticle (480/4281, multiplied in): unzoomed it draws
+    // none, so every mark is the mod's (scopemarks::kM145). Its glass key is the PK-A's too (48/0): sightpick gives it to the row whose body came last.
+    {{6162, 48, 0}, {6162, 6210, 0}, {48, 0, 0}, {0.0f, 0.0366f, -0.0489f}, 0.0144f, 2.95f, &scopemarks::kM145, {}},
 };
 // Whether a sight's row is one on this gun (its colour draw's index count): every row on every gun but a row only its own gun carries (HeldSight::onlyOn).
 constexpr bool SightOn(const HeldSight& s, unsigned gunBody) {
@@ -13946,7 +13952,7 @@ const LensWord kLensWords[] = {
      "its dot is measured on this gun but not yet filmed in the game: weapon.txt \"rx01lens 1\" draws it (docs/research/g3a3-sights.md R5)"},
 };
 constexpr const char* kHeldSightNames[] = {"PSO-1", "PKS-07", "PK-A", "PK-AS", "Kobra", "EoTech", "rifle scope", "ACOG", "RX01",
-                                           "ballistic scope"};  // kHeldSights' rows, for the log
+                                           "ballistic scope", "M145"};  // kHeldSights' rows, for the log
 // A row's marks: its own, or by the gun it's on with why not there (HeldSight::marksOn), never both or neither.
 constexpr bool SightRowsSayWhy() {
     for (const HeldSight& s : kHeldSights)
@@ -13983,7 +13989,7 @@ constexpr bool SightReflex(const HeldSight& s) {
     return s.power < lensaxes::kReflexBelow;
 }
 static_assert(std::size(kHeldSightNames) == std::size(kHeldSights));
-static_assert(std::size(kHeldSights) <= 10, "a held sight's row number is below 10: SightNow::sight 10 is the M416's own ACOG on the M416");
+static_assert(std::size(kHeldSights) <= skin::kM416AcogSight, "a held sight's row number is below skin::kM416AcogSight, the M416's own ACOG on the M416");
 static_assert(std::size(kHeldSights) <= std::size(g_sightLensOff), "weapon.txt \"sightlens n\" has a row for each sight");
 constexpr bool SameDraw(const DrawKey& a, const DrawKey& b) {
     return a.indexCount == b.indexCount && a.startIndex == b.startIndex && a.baseVertex == b.baseVertex;
@@ -18910,7 +18916,7 @@ bool Sight(SightNow& out) {
                     out.glassZ = out.rearZ = onGun[2];
                     out.haveGlass = true;
                     out.power = scopeOn > 1.0f ? scopeOn : 1.0f;
-                    out.sight = 10;
+                    out.sight = skin::kM416AcogSight;
                 }
             }
             name = "M416";
@@ -18935,7 +18941,7 @@ bool Sight(SightNow& out) {
     if (say) {
         char tail[96];
         if (out.sight >= 0)
-            std::snprintf(tail, sizeof(tail), "the %s (%.2fx), its glass at z %.3f", out.sight == 10 ? "ACOG" : kHeldSightNames[out.sight], out.power, out.glassZ);
+            std::snprintf(tail, sizeof(tail), "the %s (%.2fx), its glass at z %.3f", out.sight == skin::kM416AcogSight ? "ACOG" : kHeldSightNames[out.sight], out.power, out.glassZ);
         else
             std::snprintf(tail, sizeof(tail), "irons, the nearest of it on the line at z %.3f", out.rearZ);
         Log("Recoil: the sights at the eye on the %s: its line at the muzzle (%.3f %.3f %.3f), %.2f degrees below its z, the game's zoomed eye at z %.3f; %s", name,

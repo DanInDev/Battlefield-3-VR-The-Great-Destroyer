@@ -499,7 +499,7 @@ void S1(const std::string& src) {
                          Has(skin, "m98brows::kSpreadRow + 1 == asvalrows::kSpreadRow")) &&  // (the AS Val's row after it since 2026-12-09)
                         Has(skin, "scarhrows::kSpreadRow + 1 == m98brows::kSpreadRow");
     const bool sight = Has(skin, "m98brows::kScopeRadius, m98brows::kScopePower, nullptr, {}, {}, false, BallisticMarksOn, BallisticWhyNot, m98brows::kBody},") &&
-                       Has(skin, "\"ballistic scope\"};") && Has(skin, "constexpr const scopemarks::Marks* BallisticMarksOn(unsigned) {\n    return nullptr;");
+                       Has(skin, "\"ballistic scope\", \"M145\"};") && Has(skin, "constexpr const scopemarks::Marks* BallisticMarksOn(unsigned) {\n    return nullptr;");
     // The ballistic scope's sight row and its points in gunbodies::kAttach only with the M98B the gun in hand, lying or flying (HeldSight::onlyOn, its
     // body): with "m98b" off no gun is, so in a switch's 30 frames from a held gun to the game's own M98B its scope is no sight and no attachment of
     // that gun's, as before its rows (the review of 2026-12-02). Every place that takes a sight's draw or an attachment asks it: the lying gun's own

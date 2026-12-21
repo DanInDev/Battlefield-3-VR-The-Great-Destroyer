@@ -143,9 +143,22 @@ Each class's list as the ACCESSORIES page cycles it. "Row" is a sight row (`kHel
 | PSO-1 | 4x | yes | - |
 | Rifle Scope | 6x / 8x | yes (the Mk11's, 6.84x) | - |
 | Reflex (RX01) | 1x | **no** | `6642/210`, `6642/7020` |
-| M145 | 3.4x | **no** | `6162/48`, `6162/6210`, `48/0` |
+| M145 | 3.4x | yes (2026-12-21, #45: 2.95x, FOV 20 on the M16A4) | `6162/48`, `6162/6210`, its glass `48/0` (the PK-A's key too); zoomed `3921/360`, `3921/4761`, its reticle `480/4281`, `150/0`, `210/150` |
 | IRNV | 1x | **no** | - |
 | Ballistic | 12x | **no** | - |
+
+**The M145's row, 2026-12-21 (#45).** Every number from the game's files or our server, none guessed. Its meshes are
+`weapons/accessories/m145/m145_1p_mesh` and `m145_zoom_1p_mesh`, as `gamesounds --mesh` writes them (`build\m145files`). The bench's `dumpown`
+writes nothing for its draws, which are stride 32 with no bones.
+- **Glass:** `48/0`, a disc of 16 round a middle, flat at z -0.0489, 14.4 mm round (0, 0.0366).
+- **Zoom:** on the M16A4, from 48.5 to FOV 20. `glassdump 1` with `zoom 1` gave the view in its bone 0 at (-0.0001 0.0366 -0.2411) and the weapon's projection 7.596.
+- **Power:** tan(27.5) / tan(10) = 2.95.
+- **Marks:** its reticle `480/4281` is multiplied in (blend dest*src), its texture coordinates at byte 28, baked by `tools\scopemarks.ps1` (kM145: 480 dark, reach 0.078).
+- **Kick at the eye:** it takes the PK-A's column, its counterpart at the same 3.4x (derived).
+- **Shared glass key:** the PK-A's is `48/0` too, and `sightpick.h` tells them apart by the body drawn last. Both were checked on the bench: "the M145 on the M16A4: its lens drawn", "the PK-A on the AK-74M: its lens drawn".
+- **Row number:** the M145 is `kHeldSights` row 10. The M416's own ACOG moved from sight number 10 to `skin::kM416AcogSight` (20).
+
+The IRNV is still without a row: a night sight whose picture is the game's own post-process, not a reticle on glass. It needs its own look.
 
 ## Sidearms (18, every kit)
 
