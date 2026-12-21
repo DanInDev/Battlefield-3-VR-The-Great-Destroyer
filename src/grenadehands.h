@@ -77,7 +77,8 @@ struct Result {
 
 struct Config {
     float reachTake = 0.10f;      // the grenade's place (times Frame::reachScale)
-    float reachPin = 0.10f;       // the other hand this close to the grenade takes the pin
+    float reachPin = 0.13f;       // the other hand this close to the grenade takes the pin (13 cm since #124: at 10 the owner couldn't find it, and two
+                                  // controllers' rings bump before their grip points are 10 cm apart)
     float pinPull = 0.05f;        // pulled this far = the pin out
     float pinPressGrace = 0.4f;   // a squeeze this recent still takes the pin on arriving (not one held on the gun)
     float throwSpeed = 1.5f;      // m/s at the let-go that makes a throw
@@ -86,6 +87,46 @@ struct Config {
     float mouthReach = 0.10f;     // the holding hand this close to the mouth ...
     float biteSeconds = 0.15f;    // ... this long: the pin in the teeth
     float mouthPull = 0.18f;      // then this far from the mouth: the pin out
+    // The launch (#124: "it does not throw very far at all": seven throws in the headset left the hand at 3.9-6.9 m/s and went to the game as they were,
+    // where a real throw leaves at 15-20 and the game's own at 18): a throw's hand speed times throwScale, never past throwMost. A drop stays as slow as
+    // the hand (LaunchVelocity).
+    float throwScale = 2.5f;
+    float throwMost = 18.25f;     // m/s: the game's own throw (its data's (0, 3, 18))
+};
+
+// The velocity the game is given for a let-go: a throw's scaled (Config::throwScale) and capped (throwMost), a drop's as the hand gave it.
+inline V3 LaunchVelocity(const V3& hand, bool thrown, const Config& c = {}) {
+    if (!thrown)
+        return hand;
+    V3 v{hand.x * c.throwScale, hand.y * c.throwScale, hand.z * c.throwScale};
+    const float speed = std::sqrt(v.x * v.x + v.y * v.y + v.z * v.z);
+    if (speed > c.throwMost && speed > 0.0f) {
+        const float k = c.throwMost / speed;
+        v = {v.x * k, v.y * k, v.z * k};
+    }
+    return v;
+}
+
+// A grip as the grenade reads it (#124: taken, then "put back (the pin in)" 0.5 s later, twice in the headset): closed past kOn, open only once under kOff
+// for kFrames frames in a row. A grip resting near half-closed read as open for one frame and let the grenade go. The campaign's grenade.h has the same
+// numbers (kTake, kLetGo, letGoFrames).
+struct GripLatch {
+    static constexpr float kOn = 0.6f, kOff = 0.35f;
+    static constexpr int kFrames = 2;
+    bool closed = false;
+    int under = 0;
+    bool Step(float squeeze) {
+        if (!closed) {
+            closed = squeeze > kOn;
+            under = 0;
+        } else if (squeeze < kOff) {
+            if (++under >= kFrames)
+                closed = false, under = 0;
+        } else {
+            under = 0;
+        }
+        return closed;
+    }
 };
 
 class Hands {

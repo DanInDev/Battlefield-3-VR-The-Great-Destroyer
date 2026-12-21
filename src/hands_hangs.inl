@@ -156,7 +156,10 @@ void HangStep(int i, const XrPosef& head, const float* fromHead, const skin::Hel
     const bool letGo = !item && slots.current == slot && g_stowedNow.load(std::memory_order_relaxed);
     // (The M67 with none left, as the server tells the count: off the chest, as a real vest's last grenade gone; kept for when more come.)
     const bool spent = i == itemrows::kGrenadePlace && posebridge::ServerGrenades() == 0;
-    bool hang = kind && !spent && (slots.current != slot || letGo) && std::isfinite(len) && len > 0.5f && gunhost::Ready(kind, GetTickCount64());
+    // (#124: the M67 in a VR hand from the grab on, the game still bringing it out: off the chest, drawn in that hand at once, not a bare fist for its
+    // switch; and in a hand only while one holds it: the game's M67 left out after a throw is in neither, so that hand is free for the next.)
+    const bool grenadeHeld = i == skin::kHangGrenade && g_grenadeHands.Holding();
+    bool hang = kind && !spent && ((slots.current != slot && !grenadeHeld) || letGo) && std::isfinite(len) && len > 0.5f && gunhost::Ready(kind, GetTickCount64());
     float pose[12];
     // (The kit sweep: the primary stays at the right hand while the items' keys have another weapon out, never put on the sling for it.)
     const bool sweepHeld = hang && i == skin::kHangSling && g_sweeping && slots.current != slot;
@@ -260,7 +263,7 @@ void HangStep(int i, const XrPosef& head, const float* fromHead, const skin::Hel
         const bool byTest = g_test[side].on && g_test[side].step.where != freetest::Where::kStandIn;
         const bool gloveFollows = side == 1 ? !g_freeOn && g_rightSeen : g_leftPalmHave;
         const bool on = knife ? skin::KnifeHand(turn, at) : skin::GrenadeHand(turn, at);
-        if (item && kind && slots.current == slot && !g_sweeping && gloveFollows && on && HandPoseOf(side, grip) &&
+        if (item && kind && (knife ? slots.current == slot : grenadeHeld) && !g_sweeping && gloveFollows && on && HandPoseOf(side, grip) &&
             (side == 1 && !byTest ? input::AimPose(aim) : input::AimFromGrip(side, grip, aim))) {
             float onGrip[12], controller[12], room[12];
             if (knife && !skin::KnifeOnRay()) {
