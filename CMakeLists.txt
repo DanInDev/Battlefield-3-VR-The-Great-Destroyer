@@ -1128,6 +1128,10 @@ add_executable(drawrulestest tools/drawrulestest.cpp)
 # the M67 6), none for the guns or the default knife, and the hang upright, the knife's blade 0.26 m straight below its place at any body yaw.
 # The knife and the M67 in a hand (#41, #54), and the defibrillator's paddles, one carried by each glove as the game's hands hold them (#97).
 add_executable(itemrowstest tools/itemrowstest.cpp)
+# The kit swept at a life's start (src/kitsweep.h, the owner 2026-12-21: every item in 3D at its body place from the first spawn): each item not kept
+# yet selected by its key in turn (2, 6, 5, 3, 4) once the primary is in the hands and kept, the next once it's kept, the primary's 1 at the end; a key
+# again after 0.9 s, an item given up after 3 s; nothing with everything kept; the player's pick stops it; a new life sweeps what's missing.
+add_executable(kitsweeptest tools/kitsweeptest.cpp)
 # Grenades by hand without the game (src/grenadehands.h, issue #60; BF4-VR's grenade_hands and its reload_test grenade cases): taken at the right
 # chest, the pin pulled 5 cm within 10 cm, an overarm and an underarm throw at the hand's speed (5 percent), a slow let-go dropped, the pin in or
 # tracking lost put back, a grip far from the grenade pulling nothing, the teeth, either hand, the place turned and sized with the player.

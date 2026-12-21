@@ -763,6 +763,10 @@ bool KnifeHand(float* turnDegrees, float* at);
 bool GrenadeHand(float* turnDegrees, float* at);
 // weapon.txt "gadgethand": a gadget both hands hold (the defibrillator, #97) drawn in them, on by default.
 bool GadgetHand();
+// weapon.txt "kitsweep": the kit swept at a life's start (kitsweep.h), on by default. SetSweepHidden: the item being kept by it now (its itemrows row's
+// count, 0 none): its game draws kept for its place as KeepItemDraw keeps any, but drawn writing nothing (never seen where the game holds it).
+bool KitSweep();
+void SetSweepHidden(uint32_t kind);
 // weapon.txt "stretchcheck 1": the hands' stretch check (hands.cpp, stretch.h: a line a second at most naming the stage that made a stretched hand)
 // without the stand-in too; without the line it runs only while the stand-in holds the gun (weapon.txt standin 1 with the right controller not tracked:
 // input::StandingIn), so it costs real play nothing, a standin 1 left on with the controllers in hand included.

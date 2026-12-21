@@ -61,7 +61,9 @@ foreach ($file in $files) {
 			'bench' {
 				Set-Mark
 				$a = @([regex]::Matches($rest, '"([^"]*)"|(\S+)') | ForEach-Object { if ($_.Groups[1].Success) { $_.Groups[1].Value } else { $_.Groups[2].Value } })
-				$action, $words = $a
+				# (Its words an array even when there's one: a lone string splatted went letter by letter, "lyinghost 0" a line a letter, 2026-12-21.)
+				$action = $a[0]
+				$words = @($a | Select-Object -Skip 1)
 				$null = & $bench $action -Sim @words
 			}
 			'rcon' {

@@ -584,6 +584,12 @@ bool g_knifeHandOn = true;
 float g_knifeHandTurn[3] = {}, g_knifeHandAt[3] = {0.0f, 0.0f, -0.04f};
 bool g_grenadeHandOn = true;  // weapon.txt "grenadehand on [p y r] [x y z]": the M67 drawn in the hand holding it (#54), as the knife
 float g_grenadeHandTurn[3] = {}, g_grenadeHandAt[3] = {};
+std::atomic<bool> g_kitSweepOn{true};  // weapon.txt "kitsweep": every kit item kept for its body place at a life's start (kitsweep.h)
+std::atomic<uint32_t> g_sweepHiddenKind{0};  // ... the item being kept now (its row's count): its draws kept writing nothing, never seen (KeepItemDraw)
+std::atomic<ULONGLONG> g_sweepHiddenAt{0};   // ... said then (SetSweepHidden each frame of the hands' step: a step that stops never leaves it hidden)
+uint32_t SweepHidden() {
+    return GetTickCount64() - g_sweepHiddenAt.load(std::memory_order_relaxed) < 300 ? g_sweepHiddenKind.load(std::memory_order_relaxed) : 0;
+}
 std::atomic<bool> g_gadgetHandOn{true};  // weapon.txt "gadgethand": a gadget both hands hold drawn in them (#97, the defibrillator's paddles)
 std::atomic<uint32_t> g_itemGripCount{0};  // weapon.txt "itemgrip <indices>": how the game's hands hold that item, measured (NoteItemGrip, #97)
 std::atomic<uint32_t> g_itemGripStart{0};  // "itemgrip <indices> <start>": that draw's start (the C4's piece in hand, 8070 from 7239); 0 unless given
@@ -1924,6 +1930,8 @@ void ReadWeaponSelection() {
     //   "pull 30"            the charging handle held 30 mm back (reload.cpp), to see the cover
     //   "itemgrip 5664"      how the game's own hands hold the item with that draw (5664 the defibrillator's; "itemgrip 8070 7239" one drawn from 7239), a line a second: each hand's palm bone,
     //                        the item's bone nearest it and that bone's place on the palm (itemrows.h's HandPart rows are written from it; 0 off)
+    //   "kitsweep 0"         no sweep at a life's start: each item hangs at its body place only once the player has drawn it this run (on by default,
+    //                        together holsters only: each item not kept yet selected by its key for a moment, hidden, the primary held meanwhile; kitsweep.h)
     //   "gadgethand 0"       the defibrillator where the game animates it, as before (on by default, together holsters only: a paddle in each VR hand, held
     //                        as the game's own hands hold it; itemrows::kPaddles)
     //   "grenadehand 0"      the M67 where the game animates it, as before (on by default, together holsters only: drawn in the hand holding it, the off
@@ -2101,6 +2109,7 @@ void ReadWeaponSelection() {
     int lyingHost = 1, lyingHostExact = 0;  // "lyinghost", "lyinghostexact": on, and relaxed, unless a line says otherwise (the line taken away, as so again)
     int knifeHand = 1;                      // "knifehand": the knife at the right controller (BF4-VR), on unless a line says otherwise
     float knifeTurn[3] = {}, knifeAt[3] = {0.0f, 0.0f, -0.04f};
+    int kitSweep = 1;       // "kitsweep": the kit swept at a life's start, on unless a line says otherwise
     int gadgetHand = 1;     // "gadgethand": a gadget both hands hold in the VR hands, on unless a line says otherwise
     unsigned itemGrip = 0, itemGripStart = 0;  // "itemgrip": off unless a line says otherwise; from index 0 unless it gives a start
     int grenadeHand = 1;  // "grenadehand": the M67 in the VR hand holding it, on unless a line says otherwise
@@ -3085,6 +3094,11 @@ void ReadWeaponSelection() {
         }
         if (const char* le = std::strstr(line, "lyinghostexact")) {  // (before "lyinghost": its name starts with it)
             sscanf_s(le + 14, "%d", &lyingHostExact);
+            line = next;
+            continue;
+        }
+        if (const char* ks = std::strstr(line, "kitsweep")) {  // "kitsweep 0": no sweep at a life's start
+            sscanf_s(ks + 8, "%d", &kitSweep);
             line = next;
             continue;
         }
@@ -4388,6 +4402,8 @@ void ReadWeaponSelection() {
     gunlearn::Set(learnGuns, learnTest);  // (said only when it changes)
     g_itemGripCount.store(itemGrip, std::memory_order_relaxed);
     g_itemGripStart.store(itemGripStart, std::memory_order_relaxed);
+    if (g_kitSweepOn.exchange(kitSweep != 0) != (kitSweep != 0))
+        Log("Kit sweep: %s", kitSweep ? "on: each kit item kept for its body place at a life's start" : "off (kitsweep 0): each item kept at its first draw");
     if (g_gadgetHandOn.exchange(gadgetHand != 0) != (gadgetHand != 0))
         Log("Gadget: %s", gadgetHand ? "one both hands hold (the defibrillator) drawn in the VR hands, the game's own left out"
                                      : "where the game animates it (gadgethand 0)");
@@ -14920,6 +14936,7 @@ bool DrawHeldPart(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, I
     // This draw of a gun lying (no hand on it, placed from the world), kept for hosting as it's drawn below (HostNoting): its kind, and its frame where
     // this draw places it.
     bool hostKeep = false;
+    bool sweepHide = false;  // the kit sweep's sidearm (kitsweep.h): drawn writing nothing while it's kept (SweepMute)
     uint32_t hostKind = 0;
     float hostPose[12] = {};
     bool magHide = false, magDraw = false, spareHide = false, zoomWanted = false, windowWanted = false, coverMoved = false;
@@ -15467,6 +15484,7 @@ bool DrawHeldPart(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, I
         }
         // The primary in the mod's hands (#55): kept as it's drawn, as a lying gun is (its frame launcherPose here too), for the sling once another weapon
         // is out (hands.cpp SetSling).
+        sweepHide = t.gun && kind.bodyIndices && kind.bodyIndices == SweepHidden();
         if (t.gun && kind.bodyIndices && HangKeeps(kind.bodyIndices) && g_lyingHostOn.load(std::memory_order_relaxed)) {
             hostKeep = true;
             hostKind = kind.bodyIndices;
@@ -15908,6 +15926,7 @@ bool DrawHeldPart(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, I
         return true;
     }
     HostNoting noting(hostKeep);  // (lying: the mod's draws of it below noted, then kept with this draw's state; any way out between, nothing kept)
+    SweepMute mute(sweepHide ? ctx : nullptr);
     {
         NoCull bothFaces(ctx, twoSided);
         const bool coverIsRun = coverMoved && coverRunCount && coverRun >= start && coverRun + coverRunCount <= start + count;
@@ -15977,6 +15996,7 @@ bool DrawHeldPart(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, I
             DrawWithPalette(which, ctx, count, start, base, u.resource, t_coverOther.data(), kGloveUploadSize);
         }
     }
+    mute.Restore();  // (the game's own states back before they're kept with it)
     noting.End(which, ctx, hostKind, count, start, base, hostPose, u.resource);
     drawCopies(shown);
     drawShells();
@@ -19186,6 +19206,15 @@ void SetItemInHand(uint32_t kind) {
 
 bool GadgetHand() {
     return g_gadgetHandOn.load(std::memory_order_relaxed);
+}
+
+bool KitSweep() {
+    return g_kitSweepOn.load(std::memory_order_relaxed);
+}
+
+void SetSweepHidden(uint32_t kind) {
+    g_sweepHiddenKind.store(kind, std::memory_order_relaxed);
+    g_sweepHiddenAt.store(GetTickCount64(), std::memory_order_relaxed);
 }
 
 bool GrenadeHand(float* turnDegrees, float* at) {

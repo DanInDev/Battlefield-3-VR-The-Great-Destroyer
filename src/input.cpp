@@ -1249,7 +1249,18 @@ const char* MappingWho(const Mapping& m) {
                                    : "a button";
 }
 
+// The kit sweep (kitsweep.h, hands_hangs.inl): while an item is the game's weapon for its draws to be kept, the right trigger's fire isn't sent (the M67
+// would be thrown, the medic bag let go), only noted: the sweep gives the primary back at once. Only while the hands' step says so each frame: a step
+// that stops (the deploy screen, a seat) never leaves the fire held back (kFireHeldBackMs).
+std::atomic<ULONGLONG> g_fireHeldBackAt{0};
+constexpr ULONGLONG kFireHeldBackMs = 300;
+std::atomic<ULONGLONG> g_fireAskedAt{0};
+
 void Press(const Mapping& m, bool down) {
+    if (down && m.action == &g_fire && GetTickCount64() - g_fireHeldBackAt.load(std::memory_order_relaxed) < kFireHeldBackMs) {
+        g_fireAskedAt.store(GetTickCount64(), std::memory_order_relaxed);
+        return;
+    }
     const Sender who(g_sender ? g_sender : MappingWho(m));
     if (m.output == Output::Key)
         SendKey(m.scan, down);
@@ -6131,12 +6142,27 @@ bool SelectSlot(int slot) {
 
 bool SelectKey(int key) {
     // (Key 3 has no action of the mod's (keybind.h): it goes as the plain 3, the game's default for gadget 1. #44's bench pressed these four.)
-    // (6 the knife, #41's bench: as plain as 3. 5 would be the grenade held; nothing draws it from a place yet, #54.)
-    const WORD scan = key == 1 ? kScan1 : key == 2 ? kScan2 : key == 3 ? kScan3 : key == 4 ? kScan4 : key == 6 ? kScan6 : WORD{0};
+    // (6 the knife, #41's bench: as plain as 3. 5 the M67 drawn (the bench's key 5, #55: G throws it), for the kit sweep's keep of its draws.)
+    constexpr WORD kScan5 = 0x06;
+    const WORD scan = key == 1   ? kScan1
+                      : key == 2 ? kScan2
+                      : key == 3 ? kScan3
+                      : key == 4 ? kScan4
+                      : key == 5 ? kScan5
+                      : key == 6 ? kScan6
+                                 : WORD{0};
     if (!scan || !GameHasFocus() || g_m320Shot != M320Shot::kIdle)
         return false;
     HoldSelect(scan);
     return true;
+}
+
+void HoldBackFire(bool on) {
+    g_fireHeldBackAt.store(on ? GetTickCount64() : 0, std::memory_order_relaxed);
+}
+
+unsigned long long FireAskedAt() {
+    return g_fireAskedAt.load(std::memory_order_relaxed);
 }
 
 void NoteHead(const XrPosef& head) {
