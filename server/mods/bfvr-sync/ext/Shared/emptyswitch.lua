@@ -5,9 +5,9 @@
 -- Turned off for every gun as its data loads (Partition:Loaded), and on the guns a soldier carries (Sweep), for a mod loaded mid-round.
 -- Required by the client's and the server's scripts alike: the switch may be either side's decision, so both have it off.
 
-local E = { changed = 0, seen = 0, failed = 0, last = '-' }
+local E = { changed = 0, seen = 0, failed = 0, last = '-', byLoad = 0, bySweep = 0 }
 
-local function apply(instance)
+local function apply(instance, how)
 	if instance == nil or not instance:Is('SoldierWeaponData') then
 		return
 	end
@@ -18,6 +18,11 @@ local function apply(instance)
 			data:MakeWritable()
 			data.switchToPrimaryWhenOutOfAmmo = false
 			E.changed = E.changed + 1
+			if how == 'load' then
+				E.byLoad = E.byLoad + 1
+			else
+				E.bySweep = E.bySweep + 1
+			end
 			E.last = tostring(data.name)
 		end
 	end)
@@ -33,27 +38,26 @@ Events:Subscribe('Partition:Loaded', function(partition)
 		return
 	end
 	for _, instance in pairs(partition.instances) do
-		apply(instance)
+		apply(instance, 'load')
 	end
 end)
 
--- A soldier's carried guns (a weapons component's weapons): their data, as Partition:Loaded would have had it. Each gun once.
-local swept = {}
+-- A soldier's carried guns (a weapons component's weapons): their data, as Partition:Loaded would have had it. apply writes only a gun
+-- whose switch is still on, so a sweep of guns already done costs a read each and keeps nothing.
 function E.Sweep(weapons)
 	if weapons == nil then
 		return
 	end
 	for _, weapon in pairs(weapons) do
-		if weapon ~= nil and weapon.data ~= nil and not swept[weapon.instanceId] then
-			swept[weapon.instanceId] = true
-			apply(weapon.data)
+		if weapon ~= nil and weapon.data ~= nil then
+			apply(weapon.data, 'sweep')
 		end
 	end
 end
 
 function E.Report()
-	return string.format('emptyswitch: %d of %d soldier weapons had the switch to the primary on empty, turned off; %d failed; last %s', E.changed,
-		E.seen, E.failed, E.last)
+	return string.format('emptyswitch: %d soldier weapons had the switch to the primary on empty, turned off (%d as their data loaded, %d carried); %d looked at; %d failed; last %s',
+		E.changed, E.byLoad, E.bySweep, E.seen, E.failed, E.last)
 end
 
 return E
