@@ -7,11 +7,13 @@ still to come for most of them.
 - **In the hands:** every gun is drawn in the VR hands. "Its own fit" guns have a hand-made row (grip, palms, weight, magazine). "Learned"
   ones have a row the mod made from the game's own draws: held right, but with a kind's placeholder weight and magazine.
 - **Reload:** "by hand" is the real one's actions with the controllers (the old magazine out, a fresh one from the belly pouch, home, the
-  charging handle). "Game reload only" is the right A held: the game's own reload from the pouch, the hands not taking part.
+  charging handle). "Game reload only" is the right A held (with `[together] a_firemode=1`, the default): the game's own reload from the
+  pouch, the hands not taking part.
 - **Sights:** the lens is drawn for the ACOG, Holographic, Kobra and PKA-S (#45); other optics show the game's flat sight picture. No
   underbarrel or barrel attachment works by hand yet (#78).
-- **Gadgets and launchers:** every kit's gadgets and the seven launchers are held (see `docs/research/hands-map.md`); none is worked by hand
-  beyond holding it (the defibrillator's paddles one in each hand).
+- **Gadgets and launchers:** the seven launchers and every kit's gadgets but the M224 mortar (set down, held by neither hand) are held
+  (`docs/research/hands-map.md`); the defibrillator's paddles one in each hand. On the bench the medic bag and ammo box are thrown, let go of or
+  put back by hand, and the claymore and M15 mine set down from the hand (headset row 108 still to judge them).
 
 <!-- gunstatus table: written by gunstatustest --write from src/gunstatus.h -->
 | Gun | Class | In the hands | Reload | Note |

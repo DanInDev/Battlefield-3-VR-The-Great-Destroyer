@@ -50,6 +50,7 @@ int main(int argc, char** argv) {
     std::stringstream ss;
     ss << in.rdbuf();
     std::string doc = ss.str();
+    const bool crlf = doc.find("\r\n") != std::string::npos;  // (--write keeps the file's own line ends)
     for (size_t at; (at = doc.find('\r')) != std::string::npos;)
         doc.erase(at, 1);
     const size_t open = doc.find(kOpen), close = doc.find(kClose);
@@ -61,8 +62,11 @@ int main(int argc, char** argv) {
         const std::string table = gunstatus::Table();
         if (write) {
             doc = doc.substr(0, from) + table + doc.substr(close);
+            std::string back;
+            for (char c : doc)
+                back += c == '\n' && crlf ? std::string("\r\n") : std::string(1, c);
             std::ofstream out("docs/WEAPONS.md", std::ios::binary);
-            out << doc;
+            out << back;
             std::printf("docs/WEAPONS.md written (%zu guns)\n", count);
         }
         Check("4: docs/WEAPONS.md's table is src/gunstatus.h's (else: gunstatustest --write)", write || doc.substr(from, close - from) == table);
