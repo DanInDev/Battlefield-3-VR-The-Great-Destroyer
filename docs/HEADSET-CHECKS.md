@@ -187,6 +187,7 @@ report.bat` and sends the zip to the host; the host adds `-Server`. File them on
 | 111 | The together buttons of 2026-12-21 | On our server: the left Y opens and closes the menu, the left X uses (E: a door, a revive prompt); the right A tapped switches the fire mode, held half a second the game's reload; the right stick up from prone crouches, from a crouch stands, standing jumps. Each off by its setting (`y_menu`, `a_firemode`, `stick_step_up`) |
 | 112 | A reload by hand after a revive | Go down, be revived by a bot medic or `bfvr.sync revive`, and reload the rifle from the pouch: the magazine comes out and goes in as before the death |
 | 113 | The menu pointer after a death facing away | Die facing well to the side of where you recentered: the flat screen comes up in front of you, and the right controller's pointer moves the cursor on it; DEPLOY by the trigger |
+| 117 | The wrist map only with the hand free (#110) | Play a while with the gun in two hands, reloading and throwing: the map never comes up. Then let go with the left and look at the wrist: it shows after a short moment (0.2 s). Say if it is now too slow, or still shows while using the gun (the log's `Wrist: the left hand in use` / `free` lines say what the mod thought) |
 
 Owner's wishes from this test: dropping the gun should never happen (it goes to the sling, flying there as a picked-up gun flies to the
 hand, #67); the knife and grenades from the chest as in BF4-VR (#35, #54); more of the game's HUD, kill confirmations first (#68).
