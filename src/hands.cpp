@@ -39,6 +39,7 @@
 #include "drawrules.h"
 #include "gunslots.h"
 #include "bagthrow.h"
+#include "grenadefree.h"
 #include "grenadehands.h"
 #include "throwwire.h"
 #include "grenaderows.h"
@@ -13007,7 +13008,8 @@ void Update(const XrPosef& head) {
         c.pistolBoth = s == 0 && g_pistolSupport;
         // (An item drawn at that hand counts too (SlingStep's g_itemHand: a gadget, the M67): a bag swung forward to throw it was the quick knife's
         // thrust of an empty hand, the bench of 2026-12-20, #97.)
-        c.item = g_busyWasBy[s] || g_knifeBusy[s] || g_itemHand == s;
+        // (An item in both hands counts in both: the defibrillator's left paddle; grenadefree.h, the owner 2026-12-21.)
+        c.item = g_busyWasBy[s] || g_knifeBusy[s] || grenadefree::ItemHolds(g_itemHand, g_itemBoth, s);
         c.handle = reload::HandleSide() == s;
         c.slide = s == 0 && SlideHeld();
         c.pistolMag = s == 0 && pistolmag::Holding();

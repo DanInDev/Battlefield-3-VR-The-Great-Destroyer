@@ -34,6 +34,9 @@ struct Frame {
     bool haveGrenade = true;  // the game still has one to throw
     // The gun away (dropped, on the sling): the gun hand may take the grenade too; it then holds and throws, and the off hand pulls the pin.
     bool eitherHand = false;
+    // The off hand free to take one (grenadefree::MayTake: nothing in it; BF4-VR's off_holds_gun, made general). Together mode sets both from
+    // hands.cpp's record: eitherHand the gun hand's, offFree the off hand's (the owner 2026-12-21: either hand, as long as it's a true free hand).
+    bool offFree = true;
     // The mouth: a grenade held there a moment takes its pin in the teeth; yanked away, the pin comes out (BF4-VR, the owner's idea 2026-11-14).
     bool hasMouth = false;
     V3 mouth;
@@ -106,7 +109,7 @@ public:
         }
 
         const float reach = config_.reachTake * (f.reachScale > 0.0f && std::isfinite(f.reachScale) ? f.reachScale : 1.0f);
-        const bool offNear = Length(Minus(f.offHand, f.grenade)) < reach;
+        const bool offNear = f.offFree && Length(Minus(f.offHand, f.grenade)) < reach;
         const bool gunNear = f.eitherHand && Length(Minus(f.gunHand, f.grenade)) < reach;
         if (!holding_ && f.haveGrenade && ((offPressed && offNear) || (gunPressed && gunNear))) {
             holding_ = true;

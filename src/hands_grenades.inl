@@ -10,6 +10,8 @@
 grenadehands::Hands g_grenadeHands;
 ULONGLONG g_grenadeLast = 0, g_grenadeReleaseUntil = 0;
 int g_grenadeSlotBefore = -1;
+bool g_grenadeFreeWas[2] = {};
+bool g_grenadeSqueezeWas[2] = {};  // (each hand's raw squeeze last frame: a fresh one at the chest that took nothing is said)  // (each hand free to take, as last said: the log's line when it changes)
 
 void GrenadeEnd(int side) {
     if (g_grenadeClaims[side] && RawSqueezeOf(side) < 0.5f && side == 1 && GetTickCount64() < g_grenadeReleaseUntil)
@@ -37,6 +39,27 @@ void GrenadeStep(const XrPosef& head) {
     f.offHand = {hand[0].position.x, hand[0].position.y, hand[0].position.z};
     f.gunHand = {hand[1].position.x, hand[1].position.y, hand[1].position.z};
     f.grenade = grenadehands::GrenadePlace(eyes, yaw, false, size);
+    // Either hand takes, if it's a true free hand (the owner 2026-12-21; grenadefree.h): nothing in it by hands.cpp's own record as the last Update
+    // left it (g_emptyNow: no pistol grip, handguard, front, magazine, knife or gadget part; the defibrillator's both). A hand on the gun lets go
+    // first: the right's gun goes to the sling, the left's handguard is let go of; then its squeeze at the chest takes.
+    const bool freeHand[2] = {g_emptyNow[0].load(std::memory_order_relaxed), g_emptyNow[1].load(std::memory_order_relaxed)};
+    f.offFree = freeHand[0];
+    f.eitherHand = freeHand[1];
+    if (!g_grenadeHands.Holding() && (freeHand[0] != g_grenadeFreeWas[0] || freeHand[1] != g_grenadeFreeWas[1]))
+        Log("Grenade: free to take one at the right chest: the left %s, the right %s", freeHand[0] ? "yes" : "no (it holds something)",
+            freeHand[1] ? "yes" : "no (it holds something)");
+    g_grenadeFreeWas[0] = freeHand[0];
+    g_grenadeFreeWas[1] = freeHand[1];
+    // (A fresh squeeze at the grenade's place by a hand that holds something takes nothing: said, so a player's "it won't take" has its reason.)
+    for (int side = 0; side < 2; ++side) {
+        const bool squeezed = RawSqueezeOf(side) > 0.5f;
+        const XrVector3f& at = hand[side].position;
+        const float dx = at.x - f.grenade.x, dy = at.y - f.grenade.y, dz = at.z - f.grenade.z;
+        if (squeezed && !g_grenadeSqueezeWas[side] && !freeHand[side] && !g_grenadeHands.Holding() && posebridge::ServerGrenades() != 0 &&
+            std::sqrt(dx * dx + dy * dy + dz * dz) < grenadehands::Config{}.reachTake * size.scale)
+            Log("Grenade: the %s hand squeezed at the right chest and took nothing: it holds something (grenadefree.h)", side ? "right" : "left");
+        g_grenadeSqueezeWas[side] = squeezed;
+    }
     f.offGrip = RawSqueezeOf(0) > 0.5f;
     f.gunGrip = RawSqueezeOf(1) > 0.5f;
     f.hasMouth = true;  // (the pin in the teeth, BF4-VR's: the mouth 10 cm below the eyes and 8 cm ahead)
@@ -68,7 +91,7 @@ void GrenadeStep(const XrPosef& head) {
     switch (r.event) {
     case grenadehands::Event::Taken:
         g_grenadeSlotBefore = slotsKnown ? slots.current : -1;
-        Log("Grenade: taken at the right chest by the %s hand: the M67's key (5) %s", r.hand ? "gun" : "off",
+        Log("Grenade: taken at the right chest by the %s hand: the M67's key (5) %s", r.hand ? "right (gun)" : "left (off)",
             input::SelectKey(5) ? "pressed" : "not sent (bf3 not in front)");
         break;
     case grenadehands::Event::PinPulled:
