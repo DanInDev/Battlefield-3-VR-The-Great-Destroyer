@@ -1251,6 +1251,10 @@ target_compile_definitions(mpactionstest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 # The menu pointer (src/menupointer.h, issue #1): the right controller's ray onto theater mode's flat screen.
 add_executable(menupointertest tools/menupointertest.cpp)
 
+# The players' weapons table (src/gunstatus.h, #107): 45 guns once each, the reloads by hand the 2026-12-20 server run measured, no learned gun
+# claiming one, and docs/WEAPONS.md's table the header's (gunstatustest --write writes it).
+add_executable(gunstatustest tools/gunstatustest.cpp)
+
 # The campaign-only rule (src/campaign.h, header only, as the injector and dllmain.cpp run it) without the game: Battlelog's
 # campaign start against multiplayer and co-op starts and broken lines, the split against the system's own, a running process's
 # command line read as the injector reads it (injector/cmdline.h: its 32-bit PEB, and by asking), the injector itself with
