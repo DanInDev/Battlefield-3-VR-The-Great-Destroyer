@@ -364,6 +364,22 @@ void Present(IDXGISwapChain* swap) {
     const wristglance::Pose& magGrip = g_counterGlance.config().hand == 0 ? left : right;
     const bool magTracked = g_counterGlance.config().hand == 0 ? leftTracked : rightTracked;
     const bool counterShown = g_counterGlance.Update(head, magGrip, magTracked, seconds, magHand < 0);
+    {
+        // Why a magazine in hand isn't read (#103: "I can barely if at all get the magazine check working"): the reason, as it changes and at most
+        // once a second, while a magazine is held and the readout not shown.
+        static const char* s_why = nullptr;
+        static ULONGLONG s_whyAt = 0;
+        const char* why = nullptr;
+        if (magHand >= 0 && !counterShown)
+            why = !magTracked ? "the hand not tracked" : wristglance::Refusal(head, magGrip, g_counterGlance.config());
+        if (why == nullptr && magHand >= 0 && !counterShown)
+            why = "waiting out the look's dwell";
+        if (why != s_why && now - s_whyAt >= 1000) {
+            s_why = why, s_whyAt = now;
+            if (why != nullptr)
+                Log("Wrist: the magazine in the %s hand not read: %s", magHand == 0 ? "left" : "right", why);
+        }
+    }
     const wristglance::Pose grips[2] = {left, right};
     const bool handsTracked[2] = {leftTracked, rightTracked};
     // (Both hands on the gun: neither salutes, however high it's held.)
@@ -435,7 +451,18 @@ void Present(IDXGISwapChain* swap) {
         g_gameStripWas = gameStrip;
         Log("Wrist: the minimap and the ammo counter %s", gameStrip ? "are the game's own (its HUD's bottom band grabbed)" : "are the mod's own");
     }
-    const bool counter = counterLevel > 0.0f && (gameStrip || (counts.known && counts.capacity > 0));
+    const bool counterGame = wristpanel::CounterFromGame(gameStrip, counts);
+    {
+        // What the readout reads, each time it's shown (#103: the reserve wanted, not only the gun's rounds).
+        static bool s_wasShown = false;
+        if (counterShown && !s_wasShown)
+            Log("Wrist: the ammo readout reads %s", counterGame ? "the game's own counter (no counts from the server)"
+                                                                : counts.known ? "the server's counts (the mod's card)" : "nothing yet (no counts)");
+        if (counterShown && !s_wasShown && !counterGame && counts.known)
+            Log("Wrist: the ammo readout: %d in the gun / %d spare in the pouch, a magazine holds %d", counts.loaded, counts.spare, counts.capacity);
+        s_wasShown = counterShown;
+    }
+    const bool counter = counterLevel > 0.0f && (counterGame || (counts.known && counts.capacity > 0));
     const bool ownMap = test != 3 && !gameStrip;
     const bool mapReady = mapLevel > 0.0f && (ownMap || map);
     const bool marks = worldmarks::Wanted(browLevel);  // (people at the brow, hits, points, the prompt: worldmarks.h)
@@ -514,15 +541,15 @@ void Present(IDXGISwapChain* swap) {
             }
             const float gameShape = (counterPart[3] - counterPart[1]) * mapH / std::max(1e-3f, (counterPart[2] - counterPart[0]) * mapW);
             const wristpanel::Quad quad = wristpanel::AtMagazine(magGrip, g_counterGlance.config(), head.position,
-                                                                 gameStrip ? gameShape : static_cast<float>(wristpanel::kPanelHeight) / wristpanel::kPanelWidth);
-            if (gameStrip)
+                                                                 counterGame ? gameShape : static_cast<float>(wristpanel::kPanelHeight) / wristpanel::kPanelWidth);
+            if (counterGame)
                 PaintBoth(e, head, quad, map, px, py, drawn, counterLevel, true, counterPart);  // (the game's HUD opaque: its alpha means nothing in the grab)
             else
                 PaintBoth(e, head, quad, g_counter.View(), px, py, drawn, counterLevel);
             if (say)
                 Log("Wrist: the ammo readout (%s) %d /%d, %d grenades, drawn at the magazine in hand: left eye %s (%.0f,%.0f)-(%.0f,%.0f), right eye %s "
                     "(%.0f,%.0f)-(%.0f,%.0f) of %ux%u",
-                    gameStrip ? "the game's own counter" : "the mod's own", counts.loaded, counts.spare, counts.grenades,
+                    counterGame ? "the game's own counter" : "the mod's own, the server's spare rounds", counts.loaded, counts.spare, counts.grenades,
                     drawn[0] ? "drawn" : "not drawn", px[0][0], py[0][0], px[0][2], py[0][2], drawn[1] ? "drawn" : "not drawn", px[1][0], py[1][0],
                     px[1][2], py[1][2], bd.Width, bd.Height);
         }

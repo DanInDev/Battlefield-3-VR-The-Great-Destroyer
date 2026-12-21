@@ -153,10 +153,12 @@ inline Config HeldMagazine(int hand) {
     Config c;
     c.hand = hand == 0 ? 0 : 1;
     c.offset[0] = 0.0f, c.offset[1] = -0.02f, c.offset[2] = -0.03f;
-    c.showCone = 0.30f;
-    c.hideCone = 0.52f;
-    c.facing = 0.0f;
-    c.maxDistance = 0.45f;
+    // (#103, the owner 2026-12-21: "I can barely if at all get the magazine check working": the look 17 degrees and the palm square to the eyes
+    // were too narrow for a magazine turned over to read its top. Now 26 degrees, the palm up to 107 degrees off, 55 cm.)
+    c.showCone = 0.45f;
+    c.hideCone = 0.62f;
+    c.facing = -0.3f;
+    c.maxDistance = 0.55f;
     c.minHeadPitch = 0.0f;
     c.dwell = 0.15f;
     c.hideDelay = 0.3f;
@@ -180,7 +182,9 @@ inline bool Faces(const Pose& grip, const Config& c, const V3& toEyes, float dis
         return along <= (loose ? 0.906f : c.facing);
     }
     const float palm = Dot(PalmNormal(grip, c.hand), toEyes) / distance;
-    return loose ? palm > 0.0f : palm >= c.facing;
+    // (The stay condition never stricter than the show condition: with the magazine's facing below 0 (#103) a palm 90-107 degrees off showed,
+    // failed to stay, hid 0.3 s later and showed again, a flicker on the bench. 0.2 looser than the show's, 0 at most as before.)
+    return loose ? palm > std::min(0.0f, c.facing - 0.2f) : palm >= c.facing;
 }
 }  // namespace detail
 
@@ -192,6 +196,22 @@ inline bool InView(const Pose& head, const Pose& grip, const Config& c) {
     if (distance > c.maxDistance || (c.minHeadPitch > 0.0f && HeadPitchDown(head) < c.minHeadPitch) || distance <= 1e-6f)
         return false;
     return GazeAngle(head, point) <= c.showCone && detail::Faces(grip, c, toEyes, distance, false);
+}
+
+// Why the show condition fails this frame, for the log (#103): nullptr when it holds.
+inline const char* Refusal(const Pose& head, const Pose& grip, const Config& c) {
+    const V3 point = detail::GlancePoint(grip, c);
+    const V3 toEyes = detail::Sub(head.position, point);
+    const float distance = detail::Length(toEyes);
+    if (distance <= 1e-6f || distance > c.maxDistance)
+        return "too far from the eyes";
+    if (c.minHeadPitch > 0.0f && HeadPitchDown(head) < c.minHeadPitch)
+        return "the head not tipped down enough";
+    if (GazeAngle(head, point) > c.showCone)
+        return "not looked at (off the look's middle)";
+    if (!detail::Faces(grip, c, toEyes, distance, false))
+        return c.kind == Facing::kGunSide ? "the gun not seen from its side" : "the palm turned away";
+    return nullptr;
 }
 
 class Glance {

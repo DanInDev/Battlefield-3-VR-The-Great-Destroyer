@@ -143,6 +143,13 @@ struct Counts {
     int grenades = -1;   // hand grenades left (the server's /ammo/state fourth number); -1 not told: no line
 };
 
+// The counter at a held magazine: the game's own HUD counter only while the server tells no counts (#103, the owner 2026-12-21: "it only shows
+// what was in the gun, not every bullet that was left in reserve"): with the pouch the spare rounds are the server's, and the game's counter,
+// which knows only the gun's own, reads 0 after the slash.
+inline bool CounterFromGame(bool gameStrip, const Counts& counts) {
+    return gameStrip && !(counts.known && counts.capacity > 0);
+}
+
 struct Glyph {
     int glyph = 0;  // 0-9, kSlash, kGrenade
     int x = 0, y = 0;  // its cell's top left in the panel
