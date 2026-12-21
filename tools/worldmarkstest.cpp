@@ -138,6 +138,22 @@ void Points() {
     Check(s.Level(2010 + Score::kShow) == 0.0f, "gone after %d ms", static_cast<int>(Score::kShow));
     s.Add(50, 9000);
     Check(s.Big() == "+50" && s.Small().empty(), "a flag's later: %s alone", s.Big().c_str());
+    // (#104: the reason for points other than a kill's, by the game's StatEvent)
+    s.Add(100, 20000, 63);
+    Check(s.Big() == "+100" && s.Small() == "REVIVE", "a revive: %s %s", s.Big().c_str(), s.Small().c_str());
+    s.Add(10, 30000, 70), s.Add(10, 30500, 70);
+    Check(s.Big() == "+20" && s.Small() == "RESUPPLY", "two resupplies together: %s %s", s.Big().c_str(), s.Small().c_str());
+    s.Add(200, 40000, 80), s.Add(50, 40100, 81);
+    Check(s.Big() == "+250" && s.Small() == "CAPTURE ASSIST", "a capture and its assist: the last said, %s %s", s.Big().c_str(), s.Small().c_str());
+    s.Add(20, 50000, 73), s.Add(100, 50100, 0), s.Kill(false, 50100);
+    Check(s.Big() == "+120" && s.Small() == "KILL", "an assist then a kill: the kill's word, %s %s", s.Big().c_str(), s.Small().c_str());
+    s.Add(30, 60000, 57);
+    Check(s.Small() == "SPOT ASSIST", "a spot: %s", s.Small().c_str());
+    s.Add(25, 70000, 9999), s.Add(5, 70000, -1);
+    Check(s.Big() == "+30" && s.Small().empty(), "an unknown reason, or none told: the points alone");
+    Check(std::string(Reason(0)).empty() && std::string(Reason(50)).empty() && std::string(Reason(63)) == "REVIVE" &&
+              std::string(Reason(80)) == "FLAG CAPTURED" && std::string(Reason(88)) == "M-COM DESTROYED",
+          "the kill's and headshot's own say nothing; the rest their words");
 }
 
 void Beside() {

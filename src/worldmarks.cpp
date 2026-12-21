@@ -363,10 +363,10 @@ bool Answer(const char* request, int& status, std::string& body) {
             if (ok)
                 g_hits.Add(pos, true, now), g_score.Kill(word == 'h', now);
         } else if (std::strncmp(what, "points/", 7) == 0) {
-            int points = 0;
-            ok = std::sscanf(Decoded(what + 7).c_str(), "%d", &points) == 1;
+            int points = 0, stat = -1;
+            ok = std::sscanf(Decoded(what + 7).c_str(), "%d_%d", &points, &stat) >= 1;
             if (ok)
-                g_score.Add(points, now);
+                g_score.Add(points, now, stat);
         } else if (std::strncmp(what, "prompt/", 7) == 0) {
             Prompt p;
             ok = ParsePrompt(what + 7, p);

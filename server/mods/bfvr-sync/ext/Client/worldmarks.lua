@@ -300,7 +300,10 @@ NetEvents:Subscribe('bfvr:sync:mark', function(kind, x, y, z, head)
 	end
 	if kind == 'points' then
 		if H.Leaves('ScoreAggregator') then
-			send(W.url, string.format('/mark/points/%d', math.floor(tonumber(x) or 0)))
+			-- (with the reason's StatEvent when the server tells it, #104: an older DLL reads the number alone)
+			local stat = tonumber(y)
+			send(W.url, stat ~= nil and stat >= 0 and string.format('/mark/points/%d_%d', math.floor(tonumber(x) or 0), math.floor(stat))
+				or string.format('/mark/points/%d', math.floor(tonumber(x) or 0)))
 		end
 	elseif (kind == 'hit' or kind == 'kill') and H.Leaves('Hitindicator') then
 		local text = string.format('/mark/%s/%.2f_%.2f_%.2f', kind, x, y, z)

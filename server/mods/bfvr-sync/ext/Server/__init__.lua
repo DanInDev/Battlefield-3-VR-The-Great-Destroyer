@@ -431,9 +431,32 @@ Events:Subscribe('Player:Killed', function(player, inflictor, position, weapon, 
 		NetEvents:SendTo('bfvr:sync:mark', inflictor, 'kill', position.x, position.y, position.z, isHeadShot == true)
 	end
 end)
+-- What a Player:Score's scoring is, as far as Lua can say (#104; bfvr.sync points says the last).
+local scored = {} -- (the last six, newest first)
+local function scoringText(scoring)
+	if scoring == nil then
+		return 'nil'
+	end
+	local parts = { tostring(scoring) }
+	local function try(label, f)
+		local ok, v = pcall(f)
+		table.insert(parts, label .. '=' .. (ok and tostring(v) or 'x'))
+	end
+	try('type', function() return scoring.typeInfo.name end)
+	try('measuring', function() return ScoringTypeData(scoring).measuring end)
+	try('sid', function() return ScoringTypeData(scoring).descriptionSid end)
+	return table.concat(parts, ' ')
+end
+-- Its StatEvent (a revive, a capture ...): the reason the VR mod writes under the points (#104). -1 when it can't be read.
+local function scoringStat(scoring)
+	local ok, v = pcall(function() return ScoringTypeData(scoring).measuring end)
+	return ok and tonumber(v) or -1
+end
 Events:Subscribe('Player:Score', function(player, scoring, score)
+	table.insert(scored, 1, string.format('%s %+d: %s', player ~= nil and player.name or '?', score, scoringText(scoring)))
+	scored[7] = nil
 	if score ~= 0 and markFor(player) then
-		NetEvents:SendTo('bfvr:sync:mark', player, 'points', score)
+		NetEvents:SendTo('bfvr:sync:mark', player, 'points', score, scoringStat(scoring))
 	end
 end)
 
@@ -894,7 +917,7 @@ end
 -- The VR directory (docs/MULTIPLAYER.md, server/vr-directory.ps1): while set, a heartbeat every 30 s says the server is up: its GUID,
 -- name, map, mode, players, VR players, the mod's version, open or by invite. No password, no address. Set over RCON by
 -- server/vu-server.ps1 directory from a file in the instance's Admin folder; the host's token is never answered back.
-local MOD_VERSION = '0.2.23' -- in step with mod.json (0.2.2: bfvr.sync status for the launcher's Host page; 0.2.3: the client tells the round's objectives; 0.2.4: the fingers, #21; 0.2.5: a shell at a time, #38; 0.2.6: launchers and the M320's rounds, #39; 0.2.7: others' poses shown by snapshot interpolation; 0.2.8: the aim's pitch, flag 32, and the calm; 0.2.9: posing in several passes fixed, the pose stores probed, #66; 0.2.10: the poses tagged for the VR mod to keep through the animation, #66; 0.2.11: the gun on the sling (flag 64), the torso calmed, the server's recoil multiplier; 0.2.14: the points switch and bring, #68; 0.2.15: the mirror's kit, the weapon in the left hand, flag 128; 0.2.16: the mirror's attachments; 0.2.17: the left hand seated on the gun; 0.2.18: the held thing turned as the controller is, flags 256 and 512; 0.2.19: the objectives told again every 10 s, the flags' state right, the game's own objective icons off the HUD for a VR player who has them at the brow; 0.2.20: a VR player's own hits, kills and points told to them, #100; 0.2.21: the knife shown as the game's hand holds it, #119; 0.2.22: the game's screens told, #102; 0.2.23: a pending reload cancelled by a gun switch, #42)
+local MOD_VERSION = '0.2.24' -- in step with mod.json (0.2.2: bfvr.sync status for the launcher's Host page; 0.2.3: the client tells the round's objectives; 0.2.4: the fingers, #21; 0.2.5: a shell at a time, #38; 0.2.6: launchers and the M320's rounds, #39; 0.2.7: others' poses shown by snapshot interpolation; 0.2.8: the aim's pitch, flag 32, and the calm; 0.2.9: posing in several passes fixed, the pose stores probed, #66; 0.2.10: the poses tagged for the VR mod to keep through the animation, #66; 0.2.11: the gun on the sling (flag 64), the torso calmed, the server's recoil multiplier; 0.2.14: the points switch and bring, #68; 0.2.15: the mirror's kit, the weapon in the left hand, flag 128; 0.2.16: the mirror's attachments; 0.2.17: the left hand seated on the gun; 0.2.18: the held thing turned as the controller is, flags 256 and 512; 0.2.19: the objectives told again every 10 s, the flags' state right, the game's own objective icons off the HUD for a VR player who has them at the brow; 0.2.20: a VR player's own hits, kills and points told to them, #100; 0.2.21: the knife shown as the game's hand holds it, #119; 0.2.22: the game's screens told, #102; 0.2.23: a pending reload cancelled by a gun switch, #42; 0.2.24: the points' reason told, #104)
 local directory = { url = nil, guid = nil, token = nil, join = 'invite', name = '', due = 0, sent = 0, ok = 0, last = 'off' }
 
 local function urlWord(text)
@@ -1178,7 +1201,7 @@ RCON:RegisterCommand('bfvr.sync', RemoteCommandFlag.RequiresLogin, function(comm
 			points = args[2] == 'on'
 			NetEvents:Broadcast('bfvr:sync:points', points)
 		end
-		return { 'OK', 'points ' .. (points and 'on' or 'off') }
+		return { 'OK', 'points ' .. (points and 'on' or 'off') .. '; last scored: ' .. (#scored > 0 and table.concat(scored, '; ') or '-') }
 	elseif what == 'stats' then
 		local k = stats.kinds
 		return { 'OK', string.format('seen=%d passed=%d refused=%d clamped=%d mirror=%s round=%s (overs %d, starts %d); clamped by kind ' ..
