@@ -55,6 +55,7 @@
 #include "launchreport.h"
 #include "log.h"
 #include "markers.h"
+#include "menulaser.h"
 #include "menupointer.h"
 #include "menuview.h"
 #include "mountseat.h"
@@ -1902,7 +1903,8 @@ struct FrameLayers {
     XrCompositionLayerProjection projection{XR_TYPE_COMPOSITION_LAYER_PROJECTION};
     XrCompositionLayerProjectionView views[2] = {{XR_TYPE_COMPOSITION_LAYER_PROJECTION_VIEW},
                                                  {XR_TYPE_COMPOSITION_LAYER_PROJECTION_VIEW}};
-    const XrCompositionLayerBaseHeader* list[1] = {};
+    XrCompositionLayerQuad laser[2] = {{XR_TYPE_COMPOSITION_LAYER_QUAD}, {XR_TYPE_COMPOSITION_LAYER_QUAD}};  // the menu laser's beam and dot (MenuLaser)
+    const XrCompositionLayerBaseHeader* list[3] = {};
     uint32_t count = 0;
 };
 
@@ -1920,6 +1922,94 @@ void BuildTheater(ID3D11Texture2D* back, const D3D11_TEXTURE2D_DESC& desc, Frame
     out.quad.size = {s.screenWidth, s.screenWidth * g_scHeight / g_scWidth};
     out.list[0] = reinterpret_cast<XrCompositionLayerBaseHeader*>(&out.quad);
     out.count = 1;
+}
+
+// The menu laser (#105, #20; menulaser.h): its beam and dot as quads over the flat screen, from one small picture of a round spot (the beam takes a strip
+// of its middle). The picture is the same every frame: made into each of the swapchain's images once. Off for the rest of the game if the headset ever
+// refuses a frame that had it (g_laserOff, said in the log).
+Swapchain g_laserChain;
+bool g_laserReady = false;
+std::atomic<bool> g_laserOff{false};
+constexpr UINT kLaserSize = 32;
+
+bool PrepareLaser() {
+    if (g_laserReady)
+        return true;
+    if (g_laserOff || !CreateSwapchain(kLaserSize, kLaserSize, g_laserChain)) {
+        g_laserOff = true;
+        return false;
+    }
+    const bool bgr = g_scFormat == DXGI_FORMAT_B8G8R8A8_UNORM || g_scFormat == DXGI_FORMAT_B8G8R8A8_UNORM_SRGB;
+    uint8_t pixels[kLaserSize * kLaserSize * 4];
+    for (UINT y = 0; y < kLaserSize; ++y)
+        for (UINT x = 0; x < kLaserSize; ++x) {
+            const float dx = x + 0.5f - kLaserSize * 0.5f, dy = y + 0.5f - kLaserSize * 0.5f;
+            const float a = std::clamp(kLaserSize * 0.5f - std::sqrt(dx * dx + dy * dy), 0.0f, 1.0f);  // (a round spot, its edge smoothed over a pixel)
+            const float colour[3] = {0.55f, 0.85f, 1.0f};  // (premultiplied, as OpenXR takes it)
+            uint8_t* p = pixels + 4 * (y * kLaserSize + x);
+            for (int c = 0; c < 3; ++c)
+                p[bgr ? 2 - c : c] = static_cast<uint8_t>(colour[c] * a * 255.0f + 0.5f);
+            p[3] = static_cast<uint8_t>(a * 255.0f + 0.5f);
+        }
+    ID3D11DeviceContext* context = nullptr;
+    g_device->GetImmediateContext(&context);
+    for (const XrSwapchainImageD3D11KHR& image : g_laserChain.images)
+        context->UpdateSubresource(image.texture, 0, nullptr, pixels, kLaserSize * 4, 0);
+    context->Release();
+    g_laserReady = true;
+    Log("Menu laser: on the flat screen, the right controller's beam and a dot where it points (together menu_laser=1)");
+    return true;
+}
+
+// After BuildTheater, together mode: the beam and the dot into out, when the right controller is tracked and the head located at displayTime.
+void MenuLaser(FrameLayers& out, XrTime displayTime) {
+    if (out.count != 1 || togetherpolicy::Current() != togetherpolicy::Mode::kTogether || !config::Get().togetherMenuLaser || g_laserOff ||
+        g_viewSpace == XR_NULL_HANDLE)
+        return;
+    XrPosef aim;
+    XrSpaceLocation head{XR_TYPE_SPACE_LOCATION};
+    if (!input::AimPose(aim) || XR_FAILED(xrLocateSpace(g_viewSpace, g_space, displayTime, &head)) || !(head.locationFlags & XR_SPACE_LOCATION_POSITION_VALID_BIT))
+        return;
+    const XrPosef& sp = out.quad.pose;
+    const menulaser::Laser l = menulaser::Make({aim.position.x, aim.position.y, aim.position.z}, {aim.orientation.x, aim.orientation.y, aim.orientation.z, aim.orientation.w},
+                                               {sp.position.x, sp.position.y, sp.position.z}, {sp.orientation.x, sp.orientation.y, sp.orientation.z, sp.orientation.w},
+                                               out.quad.size.width, out.quad.size.height, {head.pose.position.x, head.pose.position.y, head.pose.position.z});
+    if (!l.beam.on || !PrepareLaser())
+        return;
+    uint32_t index = 0;
+    XrSwapchainImageAcquireInfo acquire{XR_TYPE_SWAPCHAIN_IMAGE_ACQUIRE_INFO};
+    XrSwapchainImageWaitInfo wait{XR_TYPE_SWAPCHAIN_IMAGE_WAIT_INFO};
+    wait.timeout = XR_INFINITE_DURATION;
+    XrSwapchainImageReleaseInfo release{XR_TYPE_SWAPCHAIN_IMAGE_RELEASE_INFO};
+    if (!Check(xrAcquireSwapchainImage(g_laserChain.handle, &acquire, &index), "xrAcquireSwapchainImage (menu laser)"))
+        return;
+    const bool waited = Check(xrWaitSwapchainImage(g_laserChain.handle, &wait), "xrWaitSwapchainImage (menu laser)");
+    if (!Check(xrReleaseSwapchainImage(g_laserChain.handle, &release), "xrReleaseSwapchainImage (menu laser)") || !waited)
+        return;
+    const menulaser::Quad* quads[2] = {&l.beam, &l.dot};
+    for (const menulaser::Quad* q : quads) {
+        if (!q->on)
+            continue;
+        XrCompositionLayerQuad& layer = out.laser[out.count - 1];
+        layer = {XR_TYPE_COMPOSITION_LAYER_QUAD};
+        layer.layerFlags = XR_COMPOSITION_LAYER_BLEND_TEXTURE_SOURCE_ALPHA_BIT;
+        layer.space = g_space;
+        layer.eyeVisibility = XR_EYE_VISIBILITY_BOTH;
+        layer.subImage.swapchain = g_laserChain.handle;
+        // (the beam: a strip down the spot's middle, wholly inside it; the dot: all of it)
+        layer.subImage.imageRect = q == &l.beam ? XrRect2Di{{static_cast<int32_t>(kLaserSize / 2 - 2), 4}, {4, static_cast<int32_t>(kLaserSize - 8)}}
+                                                : XrRect2Di{{0, 0}, {static_cast<int32_t>(kLaserSize), static_cast<int32_t>(kLaserSize)}};
+        layer.pose = {{q->turn.x, q->turn.y, q->turn.z, q->turn.w}, {q->at.x, q->at.y, q->at.z}};
+        layer.size = {q->width, q->height};
+        out.list[out.count++] = reinterpret_cast<XrCompositionLayerBaseHeader*>(&layer);
+    }
+}
+
+// A frame with the laser refused: the laser off for good, so the flat screen goes on without it.
+void LaserRefused(const FrameLayers& layers, bool ended) {
+    if (ended || layers.count < 2 || g_laserOff.exchange(true))
+        return;
+    Log("Menu laser: the headset refused a frame with it: off for the rest of the game (the cursor still follows the controller)");
 }
 
 // The edge carried this much further than the headset's own field (degrees): what's left of the picture's lag on the head still turns it away from the view.
@@ -3483,6 +3573,8 @@ void CopyLayers(const FrameLayers& from, FrameLayers& to) {
         to.list[0] = reinterpret_cast<XrCompositionLayerBaseHeader*>(&to.projection);
     else if (from.count)
         to.list[0] = reinterpret_cast<XrCompositionLayerBaseHeader*>(&to.quad);
+    for (uint32_t i = 1; i < from.count && i < 3; ++i)  // (the menu laser's, after the screen)
+        to.list[i] = reinterpret_cast<XrCompositionLayerBaseHeader*>(&to.laser[i - 1]);
 }
 
 void HandoverThread() {
@@ -3499,7 +3591,7 @@ void HandoverThread() {
         lock.unlock();
         LARGE_INTEGER a, b;
         QueryPerformanceCounter(&a);
-        Check(xrEndFrame(g_session, &endInfo), "xrEndFrame");
+        LaserRefused(g_handover.layers, Check(xrEndFrame(g_session, &endInfo), "xrEndFrame"));
         QueryPerformanceCounter(&b);
         lock.lock();
         g_handover.busy = false;
@@ -3678,6 +3770,7 @@ void RenderFrame(IDXGISwapChain* swap) {
             BuildStereo(back, desc, locatedFor, layers);
         } else {
             BuildTheater(back, desc, layers);
+            MenuLaser(layers, locatedFor);
             // Together mode on the flat screen (the deploy and customize screens): the pose still goes out, for the customize
             // screen's soldier that mirrors the player (issue #2). The head located here, as BuildStereo locates it for its eyes.
             if (togetherpolicy::Current() == togetherpolicy::Mode::kTogether && g_viewSpace != XR_NULL_HANDLE) {
@@ -3715,7 +3808,7 @@ void RenderFrame(IDXGISwapChain* swap) {
         endInfo.layerCount = layers.count;
         endInfo.layers = layers.list;
         launchreport::Inside(launchreport::kHandingOver);
-        Check(xrEndFrame(g_session, &endInfo), "xrEndFrame");
+        LaserRefused(layers, Check(xrEndFrame(g_session, &endInfo), "xrEndFrame"));
         launchreport::Inside(launchreport::kInGame);
     }
     if (layers.count)
