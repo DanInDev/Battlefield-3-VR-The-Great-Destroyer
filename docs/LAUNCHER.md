@@ -114,7 +114,9 @@ Documents\Battlefield 3\Server, or `[host] instance=` in bf3vr.ini), read every 
   shows serverInfo's total only.
 - Buttons: **Start session** runs `server\host.ps1 -Bots 8` in its own window (directory, server, squad, heartbeat); **Squad vs bots**
   and **Stop server** (asked first) run `vu-server.ps1` hidden and show its last line; **Copy invite link** builds `vu://join/...` with
-  vu-server.ps1 invite's checks and puts it on the clipboard, never on screen; **Open the instance**. The scripts are found beside the
+  vu-server.ps1 invite's checks and puts it on the clipboard, never on screen; **Open the instance**; **Bots: <difficulty>** (#113)
+  steps through peaceful, easy, medium, hard and extreme (`server\bot-difficulty.txt`), set at once with `vu-server.ps1 difficulty` while
+  the server answers, and passed to the next Start (`host.ps1 -Difficulty`) either way; it shows the instance's remembered one. The scripts are found beside the
   launcher (`server\`) or in the repository when the launcher runs from `build\`; the joiners' package has none, so its Host page says so.
 Checked: `launcherhosttest` 11/11 (Startup.txt read as vu-server.ps1 does, packets, MD5 login, serverInfo, the status and heartbeat
 lines, the password comparison, the invite's checks, a whole session against a fake RCON server on loopback with an event acknowledged and a

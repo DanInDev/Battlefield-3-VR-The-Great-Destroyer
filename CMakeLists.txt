@@ -1228,6 +1228,11 @@ add_executable(attachrulestest tools/attachrulestest.cpp)
 # the steps, the shown values, and the catalog against src/config.cpp's reads and the shipped release/settings/bf3vr.ini.
 add_executable(launchersettingstest tools/launchersettingstest.cpp)
 
+# The bots' difficulties (#113; server/bot-difficulty.txt, src/launcher/botlevels.h): the table's rows, the same 17 fun-bots settings in each of the
+# five levels, the levels as the owner asked (peaceful never attacks, easy the owner's nerf, medium fun-bots' defaults, harder from there), the
+# launcher's names and button, and vu-server.ps1, host.ps1 and the launcher wired to it (run from the project's folder).
+add_executable(botlevelstest tools/botlevelstest.cpp)
+
 # The server's pose relay by distance (src/relayrules.h, docs/MULTIPLAYER.md "Scaling to 64"): no bots, every pose within 30 m, 10 a second to
 # 100 m, 3 past it; the bandwidth sums for the milestones; the server mod's Lua on the same numbers.
 add_executable(relayruletest tools/relayruletest.cpp)

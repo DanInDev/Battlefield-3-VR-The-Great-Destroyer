@@ -62,7 +62,8 @@ BEGIN
 	PUSHBUTTON "Copy invite link", IDC_H_INVITE, 304, 100, 100, 14, BS_OWNERDRAW
 	PUSHBUTTON "Stop server", IDC_H_STOP, 304, 118, 100, 14, BS_OWNERDRAW
 	PUSHBUTTON "Open the instance", IDC_H_FOLDER, 304, 136, 100, 14, BS_OWNERDRAW
-	LTEXT "Start runs server\\host.ps1 in its own window: the VR directory, the server, the squad against bots, the heartbeat. The invite link holds the server password: it goes to the clipboard, never on screen.", IDC_H_HINT, 310, 156, 94, 58, SS_NOPREFIX
+	PUSHBUTTON "Bots: as set", IDC_H_BOTS, 304, 154, 100, 14, BS_OWNERDRAW
+	LTEXT "Start runs server\\host.ps1 in its own window. Bots: click for the next difficulty, set at once and at each start. The invite link goes to the clipboard only.", IDC_H_HINT, 310, 172, 94, 42, SS_NOPREFIX
 
 	// Settings: bf3vr.ini's player settings (settingsfile.h) in a list on the left, the picked one and its value on the right
 	CONTROL "", IDC_S_LIST, "SysListView32", LVS_REPORT | LVS_SINGLESEL | LVS_SHOWSELALWAYS | LVS_NOCOLUMNHEADER | WS_TABSTOP, 16, 38, 228, 154

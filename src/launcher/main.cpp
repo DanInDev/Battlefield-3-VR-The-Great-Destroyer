@@ -34,6 +34,7 @@
 #include <thread>
 #include <vector>
 
+#include "launcher/botlevels.h"
 #include "launcher/hosting.h"
 #include "launcher/invites.h"
 #include "launcher/resource.hpp"
@@ -92,6 +93,8 @@ struct App {
     bool hostLooking = false;    // a look at this PC's server under way (the Host page)
     ULONGLONG hostAt = 0;        // when the last one came back
     bool hostUp = false;         // its RCON answered last time
+    int botLevel = -1;           // the Bots button's difficulty (botlevels.h), -1 none chosen: the instance's remembered one when it has one
+    bool botPicked = false;      // clicked here: kept over the instance's file till that file says the same (vu-server.ps1 writes it a moment later)
     bool hostScripts = false;    // server\host.ps1 found (beside the launcher or in the repository)
     std::filesystem::path shot;  // --shot
     std::vector<std::array<std::wstring, 3>> changes;  // --change <section> <key> <value>: given as if typed on the Settings page
@@ -924,6 +927,19 @@ void ShowHost(HWND dialog, const HostLook& look) {
     EnableWindow(GetDlgItem(dialog, IDC_H_STOP), app.hostScripts && (look.rcon.ok || look.rcon.listening));
     EnableWindow(GetDlgItem(dialog, IDC_H_INVITE), look.setUp && look.guid);
     EnableWindow(GetDlgItem(dialog, IDC_H_FOLDER), look.setUp);
+    // The bots' difficulty (#113): the one vu-server.ps1 remembered on this instance, unless one was picked here and the file doesn't say it
+    // yet (the look ran before vu-server.ps1 wrote it: the button showed the old one again, 2026-12-21), or the server was down to set it.
+    if (!look.instance.empty()) {
+        std::ifstream file(look.instance / L"Admin" / L"bfvr-bot-difficulty.txt", std::ios::binary);
+        std::string word;
+        const int remembered = file >> word ? botlevels::Find(word.c_str()) : -1;
+        if (app.botPicked && remembered == app.botLevel)
+            app.botPicked = false;
+        if (!app.botPicked)
+            app.botLevel = remembered;
+    }
+    SetWindowTextW(GetDlgItem(dialog, IDC_H_BOTS), Widen(botlevels::Label(app.botLevel)).c_str());
+    EnableWindow(GetDlgItem(dialog, IDC_H_BOTS), app.hostScripts && look.setUp);
 }
 
 // A server script hidden, its output read off the window's thread; its last line comes back as the page's message.
@@ -978,6 +994,8 @@ void StartSession(HWND dialog) {
     // In its own window that stays open (-NoExit): it says each step, and the directory's own window opens beside it.
     std::wstring command = L"powershell.exe -NoProfile -ExecutionPolicy Bypass -NoExit -File \"" + script.wstring() + L"\" -Bots " +
                            std::to_wstring(kSquadBots);
+    if (app.botLevel >= 0)  // (#113: the Bots button's difficulty; none chosen: host.ps1 sets the instance's remembered one)
+        command += L" -Difficulty " + Widen(botlevels::kLevels[app.botLevel]);
     STARTUPINFOW start{sizeof(start)};
     PROCESS_INFORMATION process{};
     if (!CreateProcessW(nullptr, command.data(), nullptr, nullptr, FALSE, CREATE_NEW_CONSOLE, nullptr, script.parent_path().c_str(), &start, &process)) {
@@ -996,6 +1014,24 @@ void Squad(HWND dialog) {
         return;
     RunHidden(dialog, script, L"squad " + std::to_wstring(kSquadBots));
     Say(dialog, L"Asking fun-bots for the squad against bots...");
+}
+
+// The Bots button (#113): the next difficulty, set at once when the server answers (vu-server.ps1 difficulty, which remembers it on the
+// instance), else kept for the next Start (host.ps1 -Difficulty).
+void NextBotLevel(HWND dialog) {
+    app.botLevel = botlevels::Next(app.botLevel);
+    const std::wstring name = Widen(botlevels::kLevels[app.botLevel]);
+    SetWindowTextW(GetDlgItem(dialog, IDC_H_BOTS), Widen(botlevels::Label(app.botLevel)).c_str());
+    const std::filesystem::path script = ServerScript(L"vu-server.ps1");
+    if (script.empty())
+        return;
+    app.botPicked = true;
+    if (IsWindowEnabled(GetDlgItem(dialog, IDC_H_SQUAD))) {  // (Squad is enabled exactly while the server's RCON answers)
+        RunHidden(dialog, script, L"difficulty " + name);
+        Say(dialog, L"Setting the bots to " + name + L"...");
+    } else {
+        Say(dialog, L"The bots will be " + name + L" from the next Start.");
+    }
 }
 
 void StopServer(HWND dialog) {
@@ -1905,6 +1941,7 @@ INT_PTR CALLBACK DialogProc(HWND dialog, UINT message, WPARAM wparam, LPARAM lpa
         case IDC_H_STOP: StopServer(dialog); break;
         case IDC_H_INVITE: CopyInvite(dialog); break;
         case IDC_H_FOLDER: OpenPath(dialog, InstancePath(), false); break;
+        case IDC_H_BOTS: NextBotLevel(dialog); break;
         case IDC_MINIMIZE: ShowWindow(dialog, SW_MINIMIZE); break;
         case IDC_C_START: StartCampaign(dialog); break;
         case IDC_C_LOG:
