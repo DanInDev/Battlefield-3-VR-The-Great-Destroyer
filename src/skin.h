@@ -581,6 +581,8 @@ int HeldTest();
 bool LauncherHands();
 // "launchersteer 0": the left hand on its front grip doesn't point it.
 bool LauncherSteer();
+// "pistolsteer 1": a pistol's support hold steers it as before #114 (a comparison on the bench); off without the line.
+bool PistolSteer();
 // The right hand's frame (the gloves' bone 32) as the game holds the gun that's in hand this frame: on its body (the rifle) or on its frame (launcher set: the launcher). False: not known yet.
 bool RightHandOnGun(float* rel, bool& launcher);
 // The game's own left hand's frame (the gloves' bone 1, the right's 32 mirrored) on the frame of the launcher-pose gun in hand, as this frame's draws of the arms place it

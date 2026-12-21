@@ -12,9 +12,12 @@
 //   p9 the reset at 0.25 exactly: let out to 0.25, no reset; to 0.24, reset
 //   p10 the decocker is the M9's alone (the MP443 has none); a DA/SA pull that breaks without a shot (Fired not called) leaves the hammer
 //      down, the next pull long; a thumbed revolver that breaks is long again
+//   p11 (#114) two hands on a pistol hold it, never steer it; a hold under 15 cm from the trigger hand steers nothing; wired in hands.cpp
 // The exit code is the failures.
 
 #include <cstdio>
+#include <fstream>
+#include <sstream>
 #include <string>
 
 #include "../src/pistolrules.h"
@@ -172,6 +175,24 @@ int main() {
         rex.ThumbBack();
         const bool rexFell = rex.Update(0.5) && rex.BreakPoint() == kBreakDouble;
         Check(noDecocker && dud && rexFell, "p10", "MP443 has no decocker; a DA/SA break without a shot leaves the hammer down; a thumbed revolver long after the break");
+    }
+    // p11 (#114): two hands on a pistol hold it, never steer it; a rifle's handguard 30 cm out steers; any hold nearer than 15 cm doesn't; the
+    // wiring in hands.cpp's LauncherSupport, before its GiveSteer.
+    {
+        const bool pistolHeld = !SupportSteers(true, true, 0.06f) && !SupportSteers(true, true, 0.40f);
+        const bool rifle = SupportSteers(true, false, 0.30f) && SupportSteers(true, false, kLeastSteerApart);
+        const bool near = !SupportSteers(true, false, kLeastSteerApart - 0.001f);
+        const bool off = !SupportSteers(false, false, 0.30f);
+        std::ifstream in("src/hands.cpp");
+        std::stringstream all;
+        all << in.rdbuf();
+        const std::string src = all.str();
+        const size_t rule = src.find("const bool steers = skin::PistolSteer() || pistolrules::SupportSteers(true, pistol, Length(model));");
+        const size_t give = rule == std::string::npos ? rule : src.find("GiveSteer(model, apart, between, triggerTurn, headTurn);", rule);
+        const bool wired = rule != std::string::npos && give != std::string::npos && give - rule < 700 && src.find("if (!steers)\n        return;", rule) < give;
+        Check(pistolHeld && rifle && near && off && wired, "p11",
+              "two hands on a pistol: held, not steered; a rifle's hold 30 cm out steers, one under 15 cm doesn't; wired before GiveSteer (" +
+                  std::to_string(pistolHeld) + std::to_string(rifle) + std::to_string(near) + std::to_string(off) + std::to_string(wired) + ")");
     }
     std::printf("%s (%d failed)\n", g_failures ? "FAILED" : "ALL PASS", g_failures);
     return g_failures;

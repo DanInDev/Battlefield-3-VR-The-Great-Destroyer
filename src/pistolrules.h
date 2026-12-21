@@ -126,4 +126,14 @@ private:
     bool out_ = false, held_ = false;
 };
 
+// Two hands on a pistol (#114; the owner, 2026-12-21 in the headset: "as soon as you put your off hand up ... if you just take your left hand a
+// LITTLE away or do anything with it, the whole gun spazzes"). Together mode holds a pistol as a held gun, by the held guns' front grip, and that hold
+// pointed the gun along the line from the trigger hand to the hold: a pistol's two hands are a few centimetres apart, so a centimetre of the off hand
+// turned it by tens of degrees. The support hand steers only a gun that is not a pistol and whose hold sits at least kLeastSteerApart from the trigger
+// hand's; otherwise it holds and the trigger hand alone points it, as the campaign's M9 (hands.cpp PistolSupport).
+constexpr float kLeastSteerApart = 0.15f;
+inline bool SupportSteers(bool steer, bool pistol, float holdApart) {
+    return steer && !pistol && holdApart >= kLeastSteerApart;
+}
+
 }  // namespace pistolrules

@@ -509,6 +509,7 @@ std::atomic<bool> g_rifleSpread{true};  // weapon.txt "riflespread 0": the M416'
 void ApplyRifleSpread(bool on);
 std::atomic<bool> g_launcherHands{true};  // weapon.txt "launcherhands 0": LauncherHands
 std::atomic<bool> g_launcherSteer{true};  // "launchersteer 0": LauncherSteer
+std::atomic<bool> g_pistolSteer{false};   // "pistolsteer 1": PistolSteer
 std::atomic<int> g_rocketTest{0};         // "rockettest 1": RocketTest
 std::atomic<bool> g_rocketGame{false};    // "rocketgame": TakeRocketGameTest
 std::atomic<bool> g_launcherOn{true};  // weapon.txt "launcher 0": as the game places it (DrawLauncher)
@@ -2546,6 +2547,13 @@ void ReadWeaponSelection() {
             float degrees = 20.0f;
             sscanf_s(at + 7, "%f", &degrees);
             aim::StartTest(degrees);
+            line = next;
+            continue;
+        }
+        if (const char* ps = std::strstr(line, "pistolsteer")) {  // (before "steer", which it contains)
+            int on = 0;
+            sscanf_s(ps + 11, "%d", &on);
+            g_pistolSteer = on != 0;
             line = next;
             continue;
         }
@@ -18809,6 +18817,10 @@ bool LauncherHands() {
 
 bool LauncherSteer() {
     return g_launcherSteer.load(std::memory_order_relaxed);
+}
+
+bool PistolSteer() {
+    return g_pistolSteer.load(std::memory_order_relaxed);
 }
 
 int RocketTest() {

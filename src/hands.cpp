@@ -82,6 +82,7 @@
 #include "qte.h"
 #include "ammozone.h"
 #include "recoilrun.h"
+#include "pistolrules.h"
 #include "recoilguns.h"
 #include "reload.h"
 #include "rocket.h"
@@ -4041,6 +4042,19 @@ void LauncherSupport(skin::HandTargets& t, int side, const float* triggerTurn, c
     // the steer was kept as it was while the fore-end was off home: the owner's "resistance to my aim", 2026-12-03). Any other gun: as before.
     if (skin::HeldTubePump())
         pump::Slide(model, between);
+    // (A pistol, or a hold too near the trigger hand to point it by: held, not steered, #114.)
+    const recoilguns::Row* heldRow = recoilguns::ByBody(skin::HeldBody());
+    const bool pistol = heldRow && heldRow->kind == recoil::Kind::kPistol;
+    const bool steers = skin::PistolSteer() || pistolrules::SupportSteers(true, pistol, Length(model));
+    static bool s_saidHeldOnly[2] = {};
+    if (steers != !s_saidHeldOnly[side]) {
+        s_saidHeldOnly[side] = !steers;
+        Log("Hands: the %s hand's hold %s (%s, %.0f mm from the trigger hand's)", kHandName[side],
+            steers ? "steers the gun again" : "holds the gun without steering it: the trigger hand points it (#114)", pistol ? "a pistol" : "not a pistol",
+            Length(model) * 1000.0f);
+    }
+    if (!steers)
+        return;
     GiveSteer(model, apart, between, triggerTurn, headTurn);
 }
 
@@ -4933,11 +4947,18 @@ void NoteSteer(const steer::Output& s, bool holding, float apart, float squeeze)
 // left hand was doing then.
 // gunRoom nullptr: no gun in the right hand this frame; the next one starts afresh, as NoteJump's (the Mk11 drawn 25 s after the M4A1 was put away was
 // compared with the M4A1's last line: "worst 74.08" then "75.00" with no turn at all, 2026-12-03).
-void NoteGunRough(const float* gunRoom, float steered, float apart) {
+void NoteGunRough(const float* gunRoom, float steered, float apart, int holder = -1, bool held = false) {
     static float s_before[3] = {}, s_last[3] = {};
     static int s_have = 0, s_frames = 0;
     static float s_turned = 0.0f, s_rough = 0.0f, s_worst = 0.0f, s_steered = 0.0f, s_apart = 0.0f;
     static ULONGLONG s_since = 0;
+    static int s_holders = 0;  // (the grasp's holders seen in the second, a bit each: a hold that flips between them shows here, #114)
+    static bool s_held = false;
+    if (gunRoom) {
+        if (holder >= 0 && holder < 30)
+            s_holders |= 1 << holder;
+        s_held = held;
+    }
     if (!gunRoom) {
         s_have = 0;
         return;
@@ -4963,9 +4984,11 @@ void NoteGunRough(const float* gunRoom, float steered, float apart) {
     s_since = now;
     if (s_frames > 10) {
         const float n = static_cast<float>(s_frames);
-        Log("Gun rough: its line turned %.2f degrees a frame, %.3f off a straight line (worst %.2f); the left hand steering it %.0f%%, the hands %.0f cm apart", s_turned / n, s_rough / n,
-            s_worst, s_steered / n * 100.0f, s_apart / n * 100.0f);
+        Log("Gun rough: its line turned %.2f degrees a frame, %.3f off a straight line (worst %.2f); the left hand steering it %.0f%%, the hands %.0f cm apart; "
+            "%s, the grasp's holders 0x%X", s_turned / n, s_rough / n, s_worst, s_steered / n * 100.0f, s_apart / n * 100.0f,
+            s_held ? "a held gun (its own pose)" : "the rifle's pose", s_holders);
     }
+    s_holders = 0;
     s_frames = 0;
     s_turned = s_rough = s_worst = s_steered = s_apart = 0.0f;
 }
@@ -11527,6 +11550,24 @@ void Update(const XrPosef& head) {
     // other takes the pistol grip), whether that hold points the rifle, whether it's what holds the rifle up, and the trigger hand it steers from. Dormant, or held by
     // the right: the left, from the right hand, as before.
     const grasp::Result& grasped = g_graspNow;
+    {
+        // Who holds the gun, said as it changes (at most 20 lines a 10 s): a hold flipping between the hands shows here (#114).
+        static int s_was = -1;
+        static ULONGLONG s_windowAt = 0;
+        static int s_inWindow = 0;
+        const int now = static_cast<int>(grasped.holder) * 100 + (grasped.trigger + 1) * 10 + (grasped.barrel + 1);
+        if (now != s_was) {
+            s_was = now;
+            const ULONGLONG at = GetTickCount64();
+            if (at - s_windowAt > 10000)
+                s_windowAt = at, s_inWindow = 0;
+            static const char* const kHolders[] = {"held by its grip", "held by its handguard alone", "gliding between the hands", "loose", "stowed"};
+            const int h = static_cast<int>(grasped.holder);
+            if (s_inWindow++ < 20)
+                Log("Grasp: the gun %s; the grip hand %s, the handguard hand %s", h >= 0 && h < 5 ? kHolders[h] : "?",
+                    grasped.trigger == 0 ? "left" : grasped.trigger == 1 ? "right" : "none", grasped.barrel == 0 ? "left" : grasped.barrel == 1 ? "right" : "none");
+        }
+    }
     const bool heldByGrip = grasped.holder == grasp::Holder::kHeld;
     // (A regrip's glide: the hand on the handguard steers from the hand taking the pistol grip already, as it will once the rifle's there: no swing at the arrival.)
     const bool regripGlide = grasped.holder == grasp::Holder::kGlide && !grasped.glideFromWorld && grasped.trigger >= 0 && grasped.barrel >= 0;
@@ -11747,7 +11788,11 @@ void Update(const XrPosef& head) {
             if (gunHand == 1) {
                 NoteSteer(s, g_steerIn.holding && !g_steerIn.coast, g_steerIn.apart, input::LeftSqueeze());
                 NoteJump(gunRoom, aim, rightGrip, s.weight);
-                NoteGunRough(gunRoom, s.weight, g_steerIn.apart);
+                // (A held gun, a pistol among them, is drawn by its own pose (launcherPose), not the rifle's: its steadiness is that one's. It read the rifle's
+                // and said 0.00 for a pistol whatever the hands did, #114.)
+                float drawnRoom[12];
+                Compose(headPose, launcherHands ? t.launcherPose : t.gunPose, drawnRoom);
+                NoteGunRough(drawnRoom, s.weight, g_steerIn.apart, static_cast<int>(grasped.holder), launcherHands);
             } else {
                 NoteJump(nullptr, aim, rightGrip, 0.0f);  // (the right controller's jumps: not the left-held gun's)
                 NoteGunRough(nullptr, 0.0f, 0.0f);
