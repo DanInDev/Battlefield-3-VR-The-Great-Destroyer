@@ -33,9 +33,9 @@ struct Gun {
 
 inline constexpr Gun kGuns[] = {
     {"M1911", "Sidearm", Held::kOwnRow, Reload::kByHand, "slide and magazine by hand (the first gun tried on a server)"},
-    {"M9", "Sidearm", Held::kOwnRow, Reload::kUntried, "on the M1911's rig"},
-    {"MP-443", "Sidearm", Held::kOwnRow, Reload::kUntried, "on the M1911's rig"},
-    {"Glock 18", "Sidearm", Held::kOwnRow, Reload::kUntried, "on the M1911's rig"},
+    {"M9", "Sidearm", Held::kOwnRow, Reload::kUntried, "on the M1911's rig; no scripted bench check reaches it yet (#115)"},
+    {"MP-443", "Sidearm", Held::kOwnRow, Reload::kUntried, "on the M1911's rig; no scripted bench check reaches it yet (#115)"},
+    {"Glock 18", "Sidearm", Held::kOwnRow, Reload::kUntried, "on the M1911's rig; no scripted bench check reaches it yet (#115)"},
     {".44 Magnum", "Sidearm", Held::kLearned, Reload::kGame, "a revolver: its cylinder not worked by hand yet"},
     {"UMP-45", "PDW", Held::kOwnRow, Reload::kByHand, ""},
     {"MP7", "PDW", Held::kOwnRow, Reload::kGame, "its reload not recorded yet"},
@@ -72,7 +72,7 @@ inline constexpr Gun kGuns[] = {
     {"USAS-12", "Shotgun", Held::kLearned, Reload::kGame, ""},
     {"DAO-12", "Shotgun", Held::kLearned, Reload::kGame, ""},
     {"Mk11 Mod 0", "Sniper rifle", Held::kOwnRow, Reload::kByHand, ""},
-    {"M98B", "Sniper rifle", Held::kOwnRow, Reload::kUntried, ""},
+    {"M98B", "Sniper rifle", Held::kOwnRow, Reload::kGame, "its magazine and bolt by hand not built yet (m98brows.h)"},
     {"M39 EMR", "Sniper rifle", Held::kLearned, Reload::kGame, ""},
     {"SVD", "Sniper rifle", Held::kLearned, Reload::kGame, ""},
     {"M40A5", "Sniper rifle", Held::kLearned, Reload::kGame, ""},

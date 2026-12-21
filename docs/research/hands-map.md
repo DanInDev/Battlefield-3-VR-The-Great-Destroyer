@@ -44,6 +44,17 @@ then `heldtest 1` (a magazine) or `heldtest 7` (a belt): the old one out, a fres
   pouch), the M1014 and 870 MCS (shells one at a time: no scripted test loads a tube), the learned guns (none has a magazine by hand). Every gun's mechanics row exists (`gunfacts.h`,
 the shadow logs them), none acts yet but the M1911's.
 
+**The six left untried, 2026-12-21 (#115).** The same scripted run (`standin 1`, `benchhands 1`, both sim controllers lost, the gun given into its
+slot: `bfvr.sync give <me> <unlock> <slot>`, a sidearm in 1, else the give replaces slot 0; `ammo <me> empty`, `heldtest 1`), the M4A1 first as the control
+(0/124 -> 30/94 on the server):
+- **M98B:** held by its own row, but its row has no magazine by hand (`m98brows.h`: not built, it goes in with the bolt), so the game's reload only: the
+  table said "by hand, untried" wrongly.
+- **M9, MP-443, Glock 18:** held by their own rows (`Free hands: the M9 in hand ... m9gun`), but `heldtest 1` stops after its first squeeze ("left for the
+  front grip") and goes no further, the palms seen at rest or not; `heldtest 6` (the button) does nothing. The stand-in's scripted hand is a rifle's (the
+  fresh one rocked in 0.4 rad from under the well); a pistol's straight push up the grip has no script. Their reload by hand waits on the headset (row 123)
+  or a pistol script for `heldtest`.
+- **M1014, 870 MCS:** tubes, #38.
+
 ## Launchers and underbarrels (#80): stage 2 reached by all seven
 
 | Item | Held by |

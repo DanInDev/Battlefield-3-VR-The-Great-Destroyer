@@ -19,9 +19,9 @@ still to come for most of them.
 | Gun | Class | In the hands | Reload | Note |
 |---|---|---|---|---|
 | M1911 | Sidearm | yes, its own fit | by hand | slide and magazine by hand (the first gun tried on a server) |
-| M9 | Sidearm | yes, its own fit | by hand, not yet tried on a server | on the M1911's rig |
-| MP-443 | Sidearm | yes, its own fit | by hand, not yet tried on a server | on the M1911's rig |
-| Glock 18 | Sidearm | yes, its own fit | by hand, not yet tried on a server | on the M1911's rig |
+| M9 | Sidearm | yes, its own fit | by hand, not yet tried on a server | on the M1911's rig; no scripted bench check reaches it yet (#115) |
+| MP-443 | Sidearm | yes, its own fit | by hand, not yet tried on a server | on the M1911's rig; no scripted bench check reaches it yet (#115) |
+| Glock 18 | Sidearm | yes, its own fit | by hand, not yet tried on a server | on the M1911's rig; no scripted bench check reaches it yet (#115) |
 | .44 Magnum | Sidearm | yes, learned (placeholder weight) | game reload only (right A held) | a revolver: its cylinder not worked by hand yet |
 | UMP-45 | PDW | yes, its own fit | by hand |  |
 | MP7 | PDW | yes, its own fit | game reload only (right A held) | its reload not recorded yet |
@@ -58,7 +58,7 @@ still to come for most of them.
 | USAS-12 | Shotgun | yes, learned (placeholder weight) | game reload only (right A held) |  |
 | DAO-12 | Shotgun | yes, learned (placeholder weight) | game reload only (right A held) |  |
 | Mk11 Mod 0 | Sniper rifle | yes, its own fit | by hand |  |
-| M98B | Sniper rifle | yes, its own fit | by hand, not yet tried on a server |  |
+| M98B | Sniper rifle | yes, its own fit | game reload only (right A held) | its magazine and bolt by hand not built yet (m98brows.h) |
 | M39 EMR | Sniper rifle | yes, learned (placeholder weight) | game reload only (right A held) |  |
 | SVD | Sniper rifle | yes, learned (placeholder weight) | game reload only (right A held) |  |
 | M40A5 | Sniper rifle | yes, learned (placeholder weight) | game reload only (right A held) |  |
