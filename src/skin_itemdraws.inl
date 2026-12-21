@@ -54,6 +54,72 @@ void NoteItemGrip(ID3D11DeviceContext* ctx, UINT count, UINT start) {
     }
 }
 
+// The kit sweep's keep (kitsweep.h): the game's draw of the item being kept drawn writing nothing (no colour target, no depth, no stencil) while its
+// draws are noted, so it is kept as any other and never seen where the game holds it. The states made once a device; the game's put back after.
+class SweepMute {
+public:
+    explicit SweepMute(ID3D11DeviceContext* ctx) : ctx_(ctx) {
+        if (!ctx_)
+            return;
+        ID3D11Device* device = nullptr;
+        ctx_->GetDevice(&device);
+        static std::mutex s_mutex;
+        static ID3D11Device* s_device = nullptr;
+        static ID3D11BlendState* s_blend = nullptr;
+        static ID3D11DepthStencilState* s_depth = nullptr;
+        ID3D11BlendState* blend = nullptr;
+        ID3D11DepthStencilState* depth = nullptr;
+        {
+            std::lock_guard lock(s_mutex);
+            if (device && device != s_device) {
+                if (s_blend)
+                    s_blend->Release();
+                if (s_depth)
+                    s_depth->Release();
+                s_blend = nullptr, s_depth = nullptr;
+                D3D11_BLEND_DESC b{};
+                b.RenderTarget[0].RenderTargetWriteMask = 0;  // (IndependentBlendEnable off: every target as the first, none written)
+                D3D11_DEPTH_STENCIL_DESC d{};
+                d.DepthEnable = FALSE, d.StencilEnable = FALSE, d.DepthWriteMask = D3D11_DEPTH_WRITE_MASK_ZERO, d.DepthFunc = D3D11_COMPARISON_ALWAYS;
+                if (SUCCEEDED(device->CreateBlendState(&b, &s_blend)) && SUCCEEDED(device->CreateDepthStencilState(&d, &s_depth)))
+                    s_device = device;
+            }
+            blend = s_device == device ? s_blend : nullptr;
+            depth = s_device == device ? s_depth : nullptr;
+        }
+        if (device)
+            device->Release();
+        if (!blend || !depth) {
+            ctx_ = nullptr;
+            return;
+        }
+        ctx_->OMGetBlendState(&blend_, factor_, &mask_);
+        ctx_->OMGetDepthStencilState(&depth_, &ref_);
+        ctx_->OMSetBlendState(blend, factor_, mask_);
+        ctx_->OMSetDepthStencilState(depth, ref_);
+    }
+    bool muted() const { return ctx_ != nullptr; }
+    void Restore() {
+        if (!ctx_)
+            return;
+        ctx_->OMSetBlendState(blend_, factor_, mask_);
+        ctx_->OMSetDepthStencilState(depth_, ref_);
+        if (blend_)
+            blend_->Release();
+        if (depth_)
+            depth_->Release();
+        blend_ = nullptr, depth_ = nullptr, ctx_ = nullptr;
+    }
+    ~SweepMute() { Restore(); }
+
+private:
+    ID3D11DeviceContext* ctx_;
+    ID3D11BlendState* blend_ = nullptr;
+    ID3D11DepthStencilState* depth_ = nullptr;
+    FLOAT factor_[4] = {};
+    UINT mask_ = 0, ref_ = 0;
+};
+
 // The knife and the M67 in the game's hands (#55, itemrows.h): its draw drawn by the mod instead, with the game's own palette as uploaded for it (so it
 // looks the same), and noted for gunhost on the way, its frame its row's bone: kept as the held primary's draws are for the sling, hosted on the chest
 // once another weapon is out (HostLying). Only while hands.cpp keeps that item (SetHang's keepKind), with hosting on, for the player's own palette
@@ -84,22 +150,28 @@ bool KeepItemDraw(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, I
     ctx->OMGetDepthStencilState(&state, &stencil);
     if (state)
         state->Release();
+    // (The kit sweep's item: none of its draws of the player's own seen while it's kept, any pass; the keep below drawn muted.)
+    const bool hidden = SweepHidden() == row->count;
     if (stencil != kFirstPersonStencil)
-        return false;
+        return hidden;
     // The game draws it in hand now: stamped whether or not it's kept, so its hang isn't hosted this frame or the next (never two at a switch, while the
     // slots line still says another slot: the review of e9c2900).
     g_itemDrawnKind.store(row->count, std::memory_order_relaxed);
     g_itemDrawnFrame.store(g_frameSerial.load(std::memory_order_relaxed), std::memory_order_relaxed);
     if (!HangKeeps(row->count) || !g_lyingHostOn.load(std::memory_order_relaxed) || row->frameBone < 0 ||
         row->frameBone >= static_cast<int>(kPaletteBones))
-        return false;
+        return hidden;
     float pose[12];
     std::memcpy(pose, u.bytes.data() + static_cast<size_t>(row->frameBone) * 12 * sizeof(float), sizeof(pose));
     if (!hostrules::Finite(pose, 12))
-        return false;
+        return hidden;
     HostNoting noting(true);
+    SweepMute mute(hidden ? ctx : nullptr);
+    if (hidden && !mute.muted())
+        return true;  // (no muting states: left out, not kept this frame)
     if (!DrawWithPalette(which, ctx, count, start, base, u.resource, u.bytes.data(), kGloveUploadSize))
-        return false;  // (nothing drawn: the game's own draw goes on; the noting cancelled)
+        return hidden;  // (nothing drawn: the game's own draw goes on, unless it's the sweep's; the noting cancelled)
+    mute.Restore();  // (the game's own states back before they're kept with it)
     noting.End(which, ctx, row->count, count, start, base, pose, u.resource);
     return true;
 }

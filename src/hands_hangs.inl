@@ -30,6 +30,38 @@ struct HangKnown {
 };
 HangKnown g_hangKnown[skin::kHangs];
 
+// The kit swept at a life's start (kitsweep.h, the owner 2026-12-21: every item in 3D at its body place from the first spawn): each item not kept yet
+// selected by its key for a moment, its draws kept hidden (skin::SetSweepHidden), the primary held at the right hand meanwhile, the fire held back.
+// g_sweeping: last frame's word (HangStep runs before the sweep's step): the primary at the hand, the items' VR-hand drawing off, the hang's settle short.
+kitsweep::Sweep g_kitSweep;
+bool g_sweeping = false;
+constexpr ULONGLONG kSweepSettleMs = 300;  // an item's kind is its row's (never a lagging hand's): kept once its slot has been current this long
+
+// The primary at the right hand while the sweep has another weapon out: the gun along the controller's aim ray (its barrel, the gun's z, ahead: the aim's
+// -z; its top, y, up the aim's y), its right palm (palmOnGun, on its frame) at the drawn glove's palm, as the knife in hand is placed (KnifeInHand); with
+// free hands awake (their grasp has the swept item, the bench's sidearm) at the right controller's grip point instead.
+bool SweepPrimaryPose(const float* fromHead, const float* palmOnGun, float* pose) {
+    XrPosef aim, grip;
+    if (!input::AimPose(aim))
+        return false;
+    float controller[12], room[12], palm[3];
+    if (!g_freeOn && g_rightSeen) {
+        std::memcpy(palm, g_rightPalm, sizeof(palm));
+    } else if (HandPoseOf(1, grip)) {
+        const float at[3] = {grip.position.x, grip.position.y, grip.position.z};
+        Transform(fromHead, at, palm);
+    } else {
+        return false;
+    }
+    PoseMatrix(aim, controller);
+    Compose(fromHead, controller, room);
+    for (int r = 0; r < 3; ++r)
+        room[r * 4 + 3] = palm[r];
+    const float onPalm[12] = {-1, 0, 0, palmOnGun[0], 0, 1, 0, -palmOnGun[1], 0, 0, -1, palmOnGun[2]};  // (R = diag(-1, 1, -1); -R palm)
+    Compose(room, onPalm, pose);
+    return hostrules::Finite(pose, 12);
+}
+
 struct HangPlace {
     int slot;              // the kit's slot that hangs there (-1: an item's, found by its blueprint name: itemrows.h)
     bodyzones::V3 offset;  // bodyzones' place
@@ -105,7 +137,7 @@ void HangStep(int i, const XrPosef& head, const float* fromHead, const skin::Hel
         st.candidateSince = nowSettle;
     }
     constexpr ULONGLONG kHangSettleMs = 1000;
-    inHand = inHand && nowSettle - st.candidateSince >= kHangSettleMs;
+    inHand = inHand && nowSettle - st.candidateSince >= (g_sweeping && i != skin::kHangSling ? kSweepSettleMs : kHangSettleMs);
     if (inHand && handKind != kind) {
         kind = handKind;
         g_hangKnown[i] = HangKnown{};  // (one kind per place kept at most: the one in use now; gunhost keeps kMostKinds, one per place)
@@ -126,7 +158,14 @@ void HangStep(int i, const XrPosef& head, const float* fromHead, const skin::Hel
     const bool spent = i == itemrows::kGrenadePlace && posebridge::ServerGrenades() == 0;
     bool hang = kind && !spent && (slots.current != slot || letGo) && std::isfinite(len) && len > 0.5f && gunhost::Ready(kind, GetTickCount64());
     float pose[12];
-    if (hang) {
+    // (The kit sweep: the primary stays at the right hand while the items' keys have another weapon out, never put on the sling for it.)
+    const bool sweepHeld = hang && i == skin::kHangSling && g_sweeping && slots.current != slot;
+    if (sweepHeld) {
+        hang = SweepPrimaryPose(fromHead, st.palm, pose);
+        if (hang && !st.hung)
+            Log("%s %s (%s) held at the right hand while the kit sweep keeps the items (another weapon the game's)", place.tag, place.what, st.name);
+        st.haveYaw = false;
+    } else if (hang) {
         const bodyzones::Q4 unit{q.x / len, q.y / len, q.z / len, q.w / len};
         const bodyzones::V3 forward = bodyzones::Rotate(unit, {0.0f, 0.0f, -1.0f});
         const float headYaw = std::atan2(-forward.x, -forward.z);
@@ -191,7 +230,7 @@ void HangStep(int i, const XrPosef& head, const float* fromHead, const skin::Hel
         const bool leftOnly = itemrows::OneHand(item->hands) == 0;
         side = leftOnly ? 0 : 1;
         const bool gloves = leftOnly ? g_leftPalmHave : g_rightSeen && (!both || g_leftPalmHave);
-        if (kind && slots.current == slot && skin::GadgetHand() && !g_freeOn && gloves) {
+        if (kind && slots.current == slot && skin::GadgetHand() && !g_freeOn && gloves && !g_sweeping) {
             itemrows::PartInHand(item->hands[side], g_gloveNow[side], pose);
             atHand = hostrules::Finite(pose, 12);
             if (both) {
@@ -220,7 +259,7 @@ void HangStep(int i, const XrPosef& head, const float* fromHead, const skin::Hel
         const bool byTest = g_test[side].on && g_test[side].step.where != freetest::Where::kStandIn;
         const bool gloveFollows = side == 1 ? !g_freeOn && g_rightSeen : g_leftPalmHave;
         const bool on = knife ? skin::KnifeHand(turn, at) : skin::GrenadeHand(turn, at);
-        if (item && kind && slots.current == slot && gloveFollows && on && HandPoseOf(side, grip) &&
+        if (item && kind && slots.current == slot && !g_sweeping && gloveFollows && on && HandPoseOf(side, grip) &&
             (side == 1 && !byTest ? input::AimPose(aim) : input::AimFromGrip(side, grip, aim))) {
             float onGrip[12], controller[12], room[12];
             if (knife)
@@ -263,6 +302,49 @@ void HangStep(int i, const XrPosef& head, const float* fromHead, const skin::Hel
     }
 }
 
+// The kit sweep's step (kitsweep.h), after every place's HangStep: what's kept now, the key to press, the item hidden. slots null: no soldier (or the
+// holsters off): the sweep let go of, the next life sweeps again.
+void KitSweepStep(const gunslots::Slots* slots, const skin::HeldNowOut& held) {
+    kitsweep::In in;
+    in.on = slots && togetherdraw::On() && skin::KitSweep();
+    in.life = slots != nullptr;
+    if (slots) {
+        in.current = slots->current;
+        in.primarySlot = skin::kHangSling;  // (the kit's slot 0: kHangPlaces[0].slot)
+        for (int i = 0; i < skin::kHangs; ++i) {
+            const int s = kHangPlaces[i].slot >= 0 ? kHangPlaces[i].slot : itemrows::SlotFor(i, slots->name, gunslots::kSlots);
+            in.slot[i] = s >= 0 && slots->name[s][0] ? s : -1;
+            in.kept[i] = g_hangKind[i] && gunhost::Ready(g_hangKind[i], GetTickCount64());
+        }
+        in.primaryKept = in.kept[skin::kHangSling];
+    }
+    in.pickAt = input::LastPickAt();
+    in.fireAt = input::FireAskedAt();
+    in.now = GetTickCount64();
+    const kitsweep::Out o = g_kitSweep.Step(in);
+    if (o.said) {
+        const int p = o.donePlace;
+        Log("Kit sweep: %s%s%s", p >= 0 ? kHangPlaces[p].what : "", p >= 0 ? " " : "", o.said);
+    }
+    if (o.key) {
+        const bool sent = input::SelectKey(o.key);
+        Log("Kit sweep: key %d %s (%s)", o.key, sent ? "pressed" : "not sent (bf3 not in front, or the launcher's shot under way)",
+            o.place >= 0 ? kHangPlaces[o.place].what : "the primary back");
+    }
+    g_sweeping = o.sweeping;
+    input::HoldBackFire(o.sweeping);
+    // (The item being kept hidden: an item's its row's draw; the sidearm's the gun in the hands now once it isn't the primary's.)
+    uint32_t hidden = 0;
+    if (o.place >= 0 && slots) {
+        const itemrows::Row* row = nullptr;
+        if (kHangPlaces[o.place].slot < 0 && itemrows::SlotFor(o.place, slots->name, gunslots::kSlots, &row) >= 0 && row)
+            hidden = row->count;
+        else if (o.place == skin::kHangHip && slots->current == kHangPlaces[o.place].slot && held.id && held.id != g_hangKind[skin::kHangSling])
+            hidden = held.id;
+    }
+    skin::SetSweepHidden(hidden);
+}
+
 void SlingStep(const XrPosef& head, const float* fromHead, const skin::HeldNowOut& held) {
     // (An item in a VR hand only while HangStep finds it so: never left on with the holsters off or no soldier.)
     auto knifeOff = [](const char* why) {
@@ -276,6 +358,7 @@ void SlingStep(const XrPosef& head, const float* fromHead, const skin::HeldNowOu
         skin::SetItemInHand(0);
     };
     if (!togetherdraw::On()) {
+        KitSweepStep(nullptr, held);
         knifeOff("the together holsters off");
         for (int i = 0; i < skin::kHangs; ++i)
             if (g_hangKind[i] || g_hang[i].hung)
@@ -284,6 +367,7 @@ void SlingStep(const XrPosef& head, const float* fromHead, const skin::HeldNowOu
     }
     gunslots::Slots slots;
     if (!posebridge::GunSlots(slots) || slots.current < 0) {
+        KitSweepStep(nullptr, held);
         knifeOff("no soldier");
         for (int i = 0; i < skin::kHangs; ++i)
             if (g_hangKind[i])
@@ -292,6 +376,7 @@ void SlingStep(const XrPosef& head, const float* fromHead, const skin::HeldNowOu
     }
     for (int i = 0; i < skin::kHangs; ++i)
         HangStep(i, head, fromHead, held, slots);
+    KitSweepStep(&slots, held);
     // The item in a hand this frame (the knife's place first, then the M67's and the gadgets': the game has one weapon out): its hand for the gloves, its kind left out of
     // the game's draws.
     int hand = -1, what = 0;

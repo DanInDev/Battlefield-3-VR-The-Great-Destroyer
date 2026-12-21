@@ -55,6 +55,7 @@
 #include "javelin.h"
 #include "hostrules.h"
 #include "itemrows.h"
+#include "kitsweep.h"
 #include "ground.h"
 #include "input.h"
 #include "knifehand.h"

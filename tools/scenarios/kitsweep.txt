@@ -1,0 +1,21 @@
+title every kit item at its body place within seconds of a spawn with nothing kept, none drawn by the player first (the kit sweep, kitsweep.h)
+# A first spawn of a run without restarting the client: lyinghost 0 lets go of every kept draw (gunhost::Clear), so the next life has nothing kept,
+# as a fresh run's first spawn has. Nothing is drawn by hand or by key here: the mod's own sweep selects each item for a moment, hidden.
+bench set "lyinghost 0"
+bench set "lyinghost 1"
+rcon admin.killPlayer {me}
+wait 8
+bench deploy
+# (the checks count from the deploy's start: the deploy returns once the life has begun, the sweep under way or done)
+log 6 Kit sweep: keeping
+log 12 Kit sweep: .*kept
+log 14 Chest: the Weapons/XP2_Knife_RazorBlade/Knife_RazorBlade drawn at the left chest in the second: passes left [1-9]
+log 14 Chest: the Weapons/M67/M67 drawn at the right chest in the second: passes left [1-9]
+log 14 Shoulder: the \S+ drawn at the left shoulder in the second: passes left [1-9]
+log 14 Hip: the \S+ drawn at the hip in the second: passes left [1-9]
+log 14 Kit sweep: done: the primary back in the hands
+# (no draw by hand: the player's own draws say "Together draw:")
+never 1 Together draw: .*switched
+# the primary in the hands again, the fire no longer held back
+rcon bfvr.sync ammo {me}
+answer OK \S+: Weapons/(?!M1911|M9/|M67|Gadgets|XP2_Knife|Knife)\S+ \d+/
