@@ -9,6 +9,8 @@
 //      away from the brow: hidden after the delay; it never starts the look
 //   6  the fade (src/glancefade.h): up in 0.12 s, down in 0.2 s, no step over a frame's share, turned back half way from where it was
 //   7  reaching for what's worn: the gadgets over either shoulder, the chest, the sling, the hip; the hands' way there and back passes no brow
+//   8  more generous (#109): a sloppy salute, the fist 14.6 cm from the brow and the palm 80 degrees off the head's down, shows after the dwell; with the
+//      old radius and palm (12 cm, cos 0.3) it didn't; the "never" cases of 3 and the reaches of 7 still never
 // Usage: browglancetest
 
 #include <cmath>
@@ -206,10 +208,13 @@ void Pitched() {
         browglance::Gesture g;
         Check(FramesUntil(g, head, h, 1.0f, true) > 0, "%s hand's salute in the head's axes shows", hand == 1 ? "the right" : "the left");
     }
-    // The level head's salute left where it was while the head turns 60 degrees left: the brow has moved away from it.
+    // The level head's salute left where it was while the head turns 90 degrees left (and 30 down): the brow has moved away from it. (60 degrees
+    // till #109: that moves the brow only 12.6 cm from the old salute, inside the 15 cm the scout's look now allows.)
+    const Q4 farYaw{0.0f, std::sin(0.785f), 0.0f, std::cos(0.785f)};
+    const Pose turnedAway{kEyes, Mul(farYaw, pitch)};
     Hands stale = Rest();
     stale.grips[1] = Salute(kLevel, 1);
-    Check(!EverIn(head, stale, 1.0f), "the level head's salute, the head turned away: never");
+    Check(!EverIn(turnedAway, stale, 1.0f), "the level head's salute, the head turned 90 degrees away: never");
 }
 
 void Lost() {
@@ -292,6 +297,22 @@ void Reaches() {
 
 }  // namespace
 
+void Generous() {
+    printf("8  more generous (#109)\n");
+    // The fist 10 cm aside, 15 cm up and 2 cm behind the eyes: 14.6 cm from the brow; the palm's side (the right grip's -x) turned 80 degrees
+    // off straight down, out to the side.
+    const float tip = 1.396f;
+    const Pose sloppy = InHead(kLevel, {0.10f, 0.15f, 0.02f}, {std::sin(tip), std::cos(tip), 0.0f}, {0.0f, 0.0f, 1.0f});
+    const browglance::Config c;
+    browglance::Config old;
+    old.showRadius = 0.12f, old.palm = 0.3f;
+    Check(browglance::HandAtBrow(kLevel, sloppy, 1, c, c.showRadius, true), "the sloppy salute counts now");
+    Check(!browglance::HandAtBrow(kLevel, sloppy, 1, old, old.showRadius, true), "  (with 12 cm and cos 0.3 it didn't)");
+    Hands h = Rest();
+    h.grips[1] = sloppy;
+    Check(EverIn(kLevel, h, 1.0f), "the sloppy salute held: shown");
+}
+
 int main() {
     Helpers();
     Timing();
@@ -300,6 +321,7 @@ int main() {
     Lost();
     FadeChecks();
     Reaches();
+    Generous();
     printf("%s: %d failed\n", g_failed ? "FAIL" : "PASS", g_failed);
     return g_failed;
 }
