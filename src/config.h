@@ -40,6 +40,13 @@ struct Settings {
     // [together] x_menu (the owner, 2026-12-06): the left X opens the game's menu (Escape, and the flat screen to see it), no magazine or reload by X
     // (inputrules::StepMenuX); B tapped with a gun in a hand is then the magazine release (StepB). 0: X as in the campaign, B a grenade.
     bool togetherXMenu = true;
+    // [together] y_menu (the owner, 2026-12-21): the menu on the left Y instead (Escape and the flat screen, as x_menu's), and the left X the game's
+    // interact (E), where the Y was. Over x_menu while on.
+    bool togetherYMenu = true;
+    // [together] a_firemode (the owner, 2026-12-21): the right A tapped switches the fire mode (V); held 0.5 s, the game's own reload (R).
+    bool togetherAFireMode = true;
+    // [controllers] stick_step_up (the owner, 2026-12-21): the right stick up goes up one stance: prone to a crouch, a crouch to standing, standing a jump.
+    bool stickStepUp = true;
     // [together] light_trigger: the gun in both hands, a short pull of the other hand's trigger switches its light or laser (inputrules::StepLight),
     // by the game's weapon-light key light_key (a DirectInput key number: 20 is T). 0: off.
     bool togetherLightTrigger = true;

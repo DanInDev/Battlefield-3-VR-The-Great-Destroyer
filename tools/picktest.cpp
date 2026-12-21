@@ -618,6 +618,19 @@ void T18() {
     Check(HandSlot(told).slot == 0, "T18", "HandSlot: together mode, the Lua says slot 0: 0");
     told.told = 1, told.drawn = Drawn::kRifle;
     Check(HandSlot(told).slot == 1, "T18", "HandSlot: together mode, the rifle's path with the Lua's slot 1: 1");
+    {
+        // After a revive (the headset, 2026-12-21): the Lua says slot 1 (the M1911) while the M16A4 of slot 0 is drawn: its name wins; a name in both
+        // slots, or a gun the table doesn't know, leaves the Lua's slot.
+        pickrules::HandSlotIn revived = Hands(Drawn::kHeld, 0, 0, 0, -1, -1);
+        revived.told = 1, revived.known = true, revived.byName = 1u;
+        Check(HandSlot(revived).slot == 0, "T18", "HandSlot: together mode, the M16A4 drawn by its name in slot 0, the Lua's slot 1: 0");
+        revived.byName = 2u;
+        Check(HandSlot(revived).slot == 1, "T18", "HandSlot: together mode, the name and the Lua's slot agree: 1");
+        revived.byName = 3u;
+        Check(HandSlot(revived).slot == 1, "T18", "HandSlot: together mode, two of its kind: the Lua's slot 1");
+        revived.byName = 1u, revived.known = false;
+        Check(HandSlot(revived).slot == 1, "T18", "HandSlot: together mode, a gun the table doesn't know: the Lua's slot 1");
+    }
     told.drawn = Drawn::kOwnPath;
     Check(HandSlot(told).slot == 0, "T18", "HandSlot: the Stinger, the SMAW or the train pistol keep the first slot, the Lua's slot or not");
     told.drawn = Drawn::kHeld, told.told = 6, told.last = 1, told.lastSame = true;

@@ -3928,9 +3928,16 @@ void MenuPointer(IDXGISwapChain* swap) {
     if (GetForegroundWindow() != desc.OutputWindow)
         return;
     const config::Settings& s = config::Get();
-    const menupointer::Spot spot =
-        menupointer::Aim({aim.position.x, aim.position.y, aim.position.z}, {aim.orientation.x, aim.orientation.y, aim.orientation.z, aim.orientation.w},
-                         s.screenDistance, s.screenWidth, s.screenWidth * g_scHeight / g_scWidth);
+    menupointer::V from{aim.position.x, aim.position.y, aim.position.z};
+    menupointer::Qn turn{aim.orientation.x, aim.orientation.y, aim.orientation.z, aim.orientation.w};
+    float distance = s.screenDistance;
+    if (g_theaterPlaced) {  // (the screen where BuildTheater draws it: in front of the head as the flat view came up, #93)
+        const XrPosef& sp = g_theaterPose;
+        menupointer::InScreen({sp.position.x, sp.position.y, sp.position.z}, {sp.orientation.x, sp.orientation.y, sp.orientation.z, sp.orientation.w}, from,
+                              turn);
+        distance = 0.0f;
+    }
+    const menupointer::Spot spot = menupointer::Aim(from, turn, distance, s.screenWidth, s.screenWidth * g_scHeight / g_scWidth);
     static menupointer::Stillness still;
     static ULONGLONG last = 0;
     const ULONGLONG now = GetTickCount64();

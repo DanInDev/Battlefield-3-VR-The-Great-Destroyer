@@ -25,6 +25,28 @@ int main() {
     const float d = 2.5f, w = 3.2f, h = 3.2f;  // the default screen: 2.5 m ahead, 3.2 m wide, square (a 2400x2400 picture)
 
     auto centre = Aim({0, 0, 0}, {}, d, w, h);
+
+    // A screen placed behind the room's forward (#93: the head turned 180 degrees at a death), 2.5 m away at +z, facing the player (-z): the aim
+    // turned the same way meets its centre; the old fixed screen's math found nothing there.
+    {
+        const menupointer::Qn half{0, 1, 0, 0};  // 180 degrees about y
+        menupointer::V from{0, 0, 0};
+        menupointer::Qn turn = half;
+        const bool oldMissed = !Aim(from, turn, d, w, h).on;
+        menupointer::InScreen({0, 0, d}, half, from, turn);
+        const menupointer::Spot placed = Aim(from, turn, 0, w, h);
+        Check("a screen placed behind the room's forward: the aim turned to it meets its centre, the fixed screen's math missed",
+              oldMissed && placed.on && std::fabs(placed.u - 0.5f) < 1e-3f && std::fabs(placed.v - 0.5f) < 1e-3f);
+        // 90 degrees to the right, the aim a little up and left of centre on it.
+        const float s = std::sqrt(0.5f);
+        const menupointer::Qn right{0, -s, 0, s};  // -90 degrees about y: forward (-z) turns to +x
+        menupointer::V f2{0.2f, 0.3f, -0.4f};
+        menupointer::Qn t2 = right;
+        menupointer::InScreen({d, 0.3f, 0.0f}, right, f2, t2);
+        const menupointer::Spot side = Aim(f2, t2, 0, w, h);
+        Check("a screen placed to the right, the hand 0.4 m left of the head: the spot left of centre, level",
+              side.on && side.u < 0.5f && std::fabs(side.v - 0.5f) < 1e-3f);
+    }
     Check("straight ahead from the middle: the centre", centre.on && Near(centre.u, 0.5f) && Near(centre.v, 0.5f));
 
     auto shifted = Aim({0.8f, 0.4f, 0}, {}, d, w, h);

@@ -128,6 +128,9 @@ struct Frame {
     bool fightGuard = false;   // a fist fight's prompt is up
     bool headHold = false;     // the head's real crouch holds the game's crouch-and-hold (Left Ctrl) now (never the stick's own: ClutchHeld)
     bool clutch = false;       // a prompt on the game's crouch-and-hold (Left Ctrl) is up: the game targets it, on, not used up (usepoint::ClutchPrompt)
+    // A flick up goes up one stance (the owner, 2026-12-21 in the headset: "if crouched stand up, if prone -> go crouch, if standing -> jump"): from prone
+    // to a crouch, from a crouch to standing, standing a jump (Out::jump). Off: up stands from either, as before ([controllers] stick_step_up).
+    bool stepUp = false;
 };
 
 enum class Ev : uint8_t {
@@ -159,6 +162,7 @@ struct Event {
 struct Out {
     int press = kNoKey, release = kNoKey;  // a key to press now (held till its let-go), a key to let go now
     bool heldUp = false;                   // a change left undone for a fight's prompt (the caller says it, once a prompt)
+    bool jump = false;                     // Frame::stepUp, a flick up standing: tap the game's jump now
     int pose = kStand;                     // the stance as taken now: the game's (read) or the mod's belief
     bool fromRead = false;
     bool prone = false;                    // prone, or still on its way out of it
@@ -429,12 +433,14 @@ inline Out Step(State& s, const Frame& f) {
     if (s.upHeld && f.stickY < 0.5f)
         s.upHeld = false;
     if (gesture >= 0) {
-        const int want = gesture == kFlickDown ? kCrouch : gesture == kHeldDown ? kProne : kStand;
         const int from = s.want >= 0 ? s.want : StickPose(s, now);
+        const int want = gesture == kFlickDown ? kCrouch : gesture == kHeldDown ? kProne : f.stepUp && from == kProne ? kCrouch : kStand;
         if (f.noSoldier) {
             if (!s.noSoldierSaid)
                 Say(o, Ev::kNoSoldier, gesture);
             s.noSoldierSaid = true;
+        } else if (want == from && gesture == kFlickUp && f.stepUp && !f.cutscene && !f.fightGuard) {
+            o.jump = true;  // (standing: up one more is a jump)
         } else if (want == from) {
             if (s.want < 0)
                 Say(o, Ev::kAlready, gesture, from, HeadHolds(s, now) ? 1 : 0, s.pose, 0, r.ok);

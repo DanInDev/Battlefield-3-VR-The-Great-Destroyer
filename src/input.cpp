@@ -554,6 +554,17 @@ ULONGLONG g_ejectSince = 0;
 // hand's profile in use is one with only A and B there (Sync).
 ejectkey::State g_aEject;
 bool g_aPressNow = false;
+// Together mode's buttons as the owner set them, 2026-12-21: the menu on the left Y, the game's interact (E) on the left X, the right A the fire mode
+// (a tap) or the game's reload (held), the right stick up a jump when standing. g_yAsRead: the left Y (the use action) as read this frame, for the menu;
+// g_xForUse: the left X as read last frame, given to the use mapping (E) while the menu is on Y. Their timed key taps let go at ...Until.
+bool g_yAsRead = false, g_xForUse = false;
+inputrules::TogetherAState g_togetherA;
+WORD g_aTapScan = 0;
+ULONGLONG g_aTapUntil = 0;
+constexpr WORD kScanV = 0x2F;
+bool YMenuOn() {
+    return togetherpolicy::Current() == togetherpolicy::Mode::kTogether && config::Get().togetherYMenu;
+}
 bool g_aProfile = false;
 ULONGLONG g_aSince = 0;
 // A test round's D-pad press under way with nobody in the headset (Sync's not-focused branch works X for it, as FireAlone the trigger).
@@ -2122,8 +2133,13 @@ void UpdateStance(XrVector2f stick, bool cutscene, bool turn) {
     if (g_clutchPromptUp)
         g_clutchPrompt = up;
     f.clutch = g_clutchPromptUp;
+    f.stepUp = config::Get().stickStepUp;
     const bool clutchWas = stance::ClutchHeld(g_stanceState);
     const stance::Out o = stance::Step(g_stanceState, f);
+    if (o.jump && now >= g_stickJumpUntil) {
+        g_stickJumpUntil = now + inputrules::kJumpPressMs;  // (the jump mapping holds Space that long, as for the stick's click)
+        Log("Input: the right stick flicked up, standing: a jump");
+    }
     if (o.release && (o.release == stance::kKeyX || o.release == stance::kKeyZ)) {
         const Sender who("the right stick's stance");
         SendKey(o.release == stance::kKeyX ? kScanX : kScanZ, false);
@@ -5266,7 +5282,28 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
         }
         if (m.action == &g_crouch)
             bAsRead = down;
-        if (m.action == &g_jump) {
+        if (m.action == &g_use) {
+            g_yAsRead = down;  // (the menu's, while it's on Y: the use mapping's E is the left X's then)
+            if (YMenuOn())
+                down = g_xForUse;
+        }
+        if (m.action == &g_jump && togetherpolicy::Current() == togetherpolicy::Mode::kTogether && config::Get().togetherAFireMode && !seated) {
+            const ULONGLONG nowA = GetTickCount64();
+            const inputrules::TogetherAOut a = inputrules::StepTogetherA(g_togetherA, down, nowA, true);
+            g_aPressNow = false;  // (never X's while it's the fire mode's)
+            if ((a.fireMode || a.reload) && !g_aTapUntil) {
+                const Sender who("the right A");
+                g_aTapScan = a.fireMode ? kScanV : kScanR;
+                SendKey(g_aTapScan, true);
+                g_aTapUntil = nowA + inputrules::kAKeyMs;
+                Log("Input: the right A %s", a.fireMode ? "tapped: the fire mode switched (V)" : "held: the game's own reload (R)");
+            }
+            if (g_aTapUntil && nowA >= g_aTapUntil) {
+                g_aTapUntil = 0;
+                SendKey(g_aTapScan, false);
+            }
+            down = false;
+        } else if (m.action == &g_jump) {
             AAsX(down, seated);  // (the right A, read through the jump action: X's with the gun in the right hand by its pistol grip on the Touch and the
             down = false;        // Index, otherwise nothing; never the jump's: the jump mapping's down is set below from the right stick's click alone)
         }
@@ -5464,6 +5501,7 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
     bool x = (XR_SUCCEEDED(xrGetActionStateBoolean(session, &getX, &xState)) && xState.isActive &&
               xState.currentState) ||
              g_aPressNow;  // (the right A while it's X's: AAsX, A read through the jump action above; a real X as X itself is)
+    g_xForUse = YMenuOn() && x;  // (the left X the game's interact while the menu is on Y: the use mapping's E next frame)
     ULONGLONG now = GetTickCount64();
     // A test's X held (weapon.txt xhold): X as read, only with neither controller tracked (this frame's own read: the stand-in's hand comes after Sync).
     // Cut short after it held X, with no real X down: let go with nothing tapped (inputrules::XHoldDrops; refused at its first step, X is XButton's).
@@ -5486,14 +5524,15 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
     }
     // Together mode's left X: the game's menu (Escape tapped, the flat screen to see it), and none of X's campaign rules (no magazine, no R).
     const bool together = togetherpolicy::Current() == togetherpolicy::Mode::kTogether;
-    const bool menuX = together && config::Get().togetherXMenu;
+    const bool menuY = YMenuOn();
+    const bool menuX = together && (config::Get().togetherXMenu || menuY);
     {
-        const inputrules::MenuXOut mx = inputrules::StepMenuX(g_menuX, x, menuX, config::Get().mode == config::Mode::Theater);
+        const inputrules::MenuXOut mx = inputrules::StepMenuX(g_menuX, menuY ? g_yAsRead : x, menuX, config::Get().mode == config::Mode::Theater);
         if (mx.escape && !g_menuUntil) {
-            const Sender who("the left X");
+            const Sender who(menuY ? "the left Y" : "the left X");
             SendKey(kScanEscape, true);
             g_menuUntil = now + inputrules::kMenuTapMs;
-            Log("Input: the left X: the game's menu (Escape)%s", mx.view ? ", the flat screen switched" : "");
+            Log("Input: the left %s: the game's menu (Escape)%s", menuY ? "Y" : "X", mx.view ? ", the flat screen switched" : "");
         }
         if (mx.view)
             g_viewToggleWanted.store(true, std::memory_order_relaxed);
