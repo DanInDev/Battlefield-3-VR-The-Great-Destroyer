@@ -314,7 +314,7 @@ end)
 -- Anything it can't do (off, no gun, its magazine unknown) answers 'tap': the VR mod presses the game's own reload.
 
 local ammo = { on = true, pouch = true, minSwap = 0.8, applied = 0, taps = 0, ignored = 0, last = '-', outAt = {}, pending = {},
-	vrAt = vrAt, pouches = {}, pouchSince = 0, told = {}, forceVr = {}, loadedWas = {}, undone = 0 }
+	vrAt = vrAt, pouches = {}, pouchSince = 0, told = {}, forceVr = {}, loadedWas = {}, undone = 0, downAt = {} }
 
 local function firingData(weapon)
 	return WeaponFiringData(weapon.weaponFiring.data).primaryFire
@@ -694,6 +694,23 @@ local function stepPouches()
 			if next(mine) ~= nil then
 				keep[player.id] = mine
 			end
+			ammo.downAt[player.id] = nil
+		elseif old ~= nil then
+			-- Down (no living soldier): the pouch is kept for a revive, as the game keeps a revived soldier's guns and rounds. Dropped here it
+			-- came back empty: the rifle 0 spare after a revive and nothing for the hand to take (the headset, 2026-12-21). A respawn's guns are
+			-- new instances, so whatever is kept doesn't match them and goes at the next living step; kept at most a minute.
+			local now = SharedUtils:GetTimeMS() / 1000
+			local since = ammo.downAt[player.id] or now
+			ammo.downAt[player.id] = since
+			if now - since < 60 then
+				keep[player.id] = old
+				seenKeep[player.id] = oldSeen
+			end
+		end
+	end
+	for id, _ in pairs(ammo.downAt) do
+		if keep[id] == nil then
+			ammo.downAt[id] = nil
 		end
 	end
 	ammo.pouches = keep
