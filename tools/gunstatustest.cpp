@@ -8,6 +8,7 @@
 #include <string>
 
 #include "../src/gunstatus.h"
+#include "../src/recoilguns.h"
 
 static int g_counted = 0, g_failed = 0;
 
@@ -71,6 +72,30 @@ int main(int argc, char** argv) {
         }
         Check("4: docs/WEAPONS.md's table is src/gunstatus.h's (else: gunstatustest --write)", write || doc.substr(from, close - from) == table);
     }
+
+    // 5. In game (#107): every gun of the guns' table that is a gun (no launcher, gadget, grenade, knife or dummy) finds its row by the table's name, and
+    // the words beside the barrel say what isn't done yet, nothing for a gun that's done.
+    int found = 0, missing = 0;
+    std::string missed;
+    for (const recoilguns::Row& r : recoilguns::kRows) {
+        const char* b = r.blueprint;
+        if (std::strstr(b, "gadgets/") || std::strstr(b, "smaw") || std::strstr(b, "fim92") || std::strstr(b, "fgm148") || std::strstr(b, "m136") ||
+            std::strstr(b, "rpg7") || std::strstr(b, "m67") || std::strstr(b, "knife") || std::strstr(b, "machete") || std::strstr(b, "handcuff") ||
+            std::strstr(b, "dummy") || std::strstr(b, "m82a3"))
+            continue;
+        if (gunstatus::Find(r.name))
+            ++found;
+        else
+            ++missing, missed += std::string(" ") + r.name;
+    }
+    if (missing)
+        std::printf("  not found:%s\n", missed.c_str());
+    Check("5a: each gun of the guns' table finds its row (ACW-R's by its bracket too)", missing == 0 && found == 45);
+    const gunstatus::Gun *svd = gunstatus::Find("SVD"), *m9 = gunstatus::Find("M9"), *g36 = gunstatus::Find("G36C"), *m249 = gunstatus::Find("M249");
+    Check("5b: the SVD says GAME RELOAD ONLY, the M9 HAND RELOAD UNTRIED, the G36C and the M249 nothing",
+          svd && m9 && g36 && m249 && std::strcmp(gunstatus::Limit(*svd), "GAME RELOAD ONLY") == 0 && std::strcmp(gunstatus::Limit(*m9), "HAND RELOAD UNTRIED") == 0 &&
+              !*gunstatus::Limit(*g36) && !*gunstatus::Limit(*m249));
+    Check("5c: no row for a name not there, or a part of one", !gunstatus::Find("Knife") && !gunstatus::Find("ACW") && !gunstatus::Find("") && !gunstatus::Find(nullptr));
 
     std::printf("gunstatustest: %d of %d checks passed\n", g_counted - g_failed, g_counted);
     return g_failed;

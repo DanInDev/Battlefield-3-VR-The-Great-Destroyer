@@ -335,6 +335,48 @@ private:
     uint64_t at_ = 0, from_ = 0;
 };
 
+// A gun the hands don't fully know, said where the points go as it comes into the hands (#107, the owner: "it is fairly unclear which weapons work
+// currently"): its name, and under it what isn't done yet (gunstatus::Limit). The same gun again within kAgain is not said again, so a switch back and
+// forth doesn't keep saying it; points won meanwhile take the place (worldmarks.cpp draws them first).
+class Notice {
+public:
+    static constexpr uint64_t kShow = 3000, kFade = 400, kAgain = 60000;
+    // Each frame: the gun in the hands (its name, its words; "" for none or one that's done).
+    void Hands(const std::string& name, const char* limit, uint64_t now) {
+        if (name == held_)
+            return;
+        held_ = name;
+        if (name.empty() || !limit || !*limit)
+            return;
+        for (const Said& s : said_)
+            if (s.name == name && now - s.at < kAgain)
+                return;
+        said_[next_++ % 4] = {name, now};
+        name_ = name, limit_ = limit, at_ = now;
+    }
+    float Level(uint64_t now) const {
+        if (!at_ || now - at_ >= kShow)
+            return 0.0f;
+        const float in = static_cast<float>(now - at_) / 80.0f, out = static_cast<float>(kShow - (now - at_)) / kFade;
+        const float l = in < out ? in : out;
+        return l > 1.0f ? 1.0f : l;
+    }
+    const std::string& Big() const { return name_; }
+    const std::string& Small() const { return limit_; }
+
+private:
+    struct Said {
+        std::string name;
+        uint64_t at = 0;
+    };
+    Said said_[4];
+    unsigned next_ = 0;
+    std::string held_, name_, limit_;
+    uint64_t at_ = 0;
+};
+
+inline constexpr int kNoticeBig = 44, kNoticeSmall = 24;  // its two lines' heights in the points' 256 by 128 picture
+
 inline constexpr float kScoreWidth = 0.15f;    // the points' panel, metres
 inline constexpr float kScoreBack = 0.05f;     // ... its middle this far back from the muzzle along the barrel
 inline constexpr float kScoreTucked = 0.016f;  // ... its near edge this far behind the gun's outline

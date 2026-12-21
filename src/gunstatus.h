@@ -4,6 +4,7 @@
 // test fails when the two differ: change a gun here, never in the doc. Engine-free.
 #pragma once
 
+#include <cstring>
 #include <string>
 
 namespace gunstatus {
@@ -94,6 +95,28 @@ inline const char* ReloadWords(Reload r) {
     case Reload::kGame: return "game reload only (right A held)";
     }
     return "";
+}
+
+// In game (#107): the row of the gun in the hands, by the guns' table's name for it (recoilguns.h's Row::name, ammo::RowInSlot): the same name, or
+// this table's with a word in brackets after it ("ACW-R (ACR)"). nullptr for a gun not here (a gadget, a launcher, the knife).
+inline const Gun* Find(const char* name) {
+    if (!name || !*name)
+        return nullptr;
+    const size_t n = std::strlen(name);
+    for (const Gun& g : kGuns)
+        if (std::strcmp(g.name, name) == 0 || (std::strncmp(g.name, name, n) == 0 && std::strncmp(g.name + n, " (", 2) == 0))
+            return &g;
+    return nullptr;
+}
+
+// The few words said beside the barrel when it comes into the hands (worldmarks.cpp's notice), for a gun the hands don't fully know: its reload is the
+// game's, or by hand but not yet shown on a server. "" for one that's done.
+inline const char* Limit(const Gun& g) {
+    switch (g.reload) {
+    case Reload::kGame: return "GAME RELOAD ONLY";
+    case Reload::kUntried: return "HAND RELOAD UNTRIED";
+    default: return "";
+    }
 }
 
 // docs/WEAPONS.md's table, row for row.
