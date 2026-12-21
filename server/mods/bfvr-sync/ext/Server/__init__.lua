@@ -646,6 +646,8 @@ end)
 
 -- The pouches, 4 times a second: a VR player's magazine guns (the first two slots, magazines of 2 rounds or more) keep their spare rounds
 -- here; anyone else's go back into their guns.
+local EmptySwitch = require('__shared/emptyswitch')
+
 local function stepPouches()
 	local keep, seenKeep = {}, {}
 	for _, player in pairs(PlayerManager:GetPlayers()) do
@@ -655,6 +657,7 @@ local function stepPouches()
 		if soldier ~= nil and soldier.isAlive and soldier.weaponsComponent ~= nil then
 			local mine, seenMine = {}, {}
 			local vr = ammo.on and ammo.pouch and pouchKept(player, old)
+			EmptySwitch.Sweep(soldier.weaponsComponent.weapons) -- (#106: a mod loaded mid-round: the carried guns' switch on empty off)
 			local wasDown = ammo.downAt[player.id] ~= nil
 			local kit = ammo.kits[player.id] or {}
 			ammo.kits[player.id] = kit
@@ -1348,6 +1351,8 @@ RCON:RegisterCommand('bfvr.sync', RemoteCommandFlag.RequiresLogin, function(comm
 			weapon.primaryAmmo, weapon.secondaryAmmo, capacity and tostring(capacity) or ('? ' .. tostring(why)),
 			p and string.format('%d (cap %d)', p.rounds, p.cap) or '-', tostring(isVr(player)), reloadTimeOf(weapon, true),
 			reloadTimeOf(weapon, false), ammo.last) }
+	elseif what == 'emptyswitch' then
+		return { 'OK', EmptySwitch.Report() }
 	elseif what == 'unlocks' then
 		-- (bfvr.sync unlocks <path> ...: which of these data containers are loaded, '+' found or '-' not: an attachment's unlock path for 'give'
 		-- found by trying the likely names, issue #45; fun-bots' weapon list has the common ones)
