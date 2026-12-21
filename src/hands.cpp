@@ -57,6 +57,7 @@
 #include "hostrules.h"
 #include "itemrows.h"
 #include "kitsweep.h"
+#include "razorhold.h"
 #include "ground.h"
 #include "input.h"
 #include "knifehand.h"
@@ -7374,6 +7375,8 @@ bool KnifeTakesHands() {
     return knifehand::TakesHands(in);
 }
 
+bool g_itemTakes = false;  // hands_hangs.inl ItemTakesHands, as the frame before ended
+
 void FreeHands(skin::HandTargets& t, const float* fromHead, const float* toView, float dt) {
     using grasp::Holder;
     static const char* const kSide[2] = {"left", "right"};
@@ -7392,7 +7395,7 @@ void FreeHands(skin::HandTargets& t, const float* fromHead, const float* toView,
     NoteSwaps();
     const bool seatedNow = pickrules::SeatedSleeps(skin::RifleSeated(), g_pickTookAt, GetTickCount64());
     const bool knifeTakes = KnifeTakesHands();  // (weapon.txt "knifehand" on only: never by default)
-    const bool enabled = freetune::On() && p.pose != gunprofile::Pose::kNone && !skin::TrainPistolInHand() && !seatedNow && skin::LooseOn() &&
+    const bool enabled = !g_itemTakes && freetune::On() && p.pose != gunprofile::Pose::kNone && !skin::TrainPistolInHand() && !seatedNow && skin::LooseOn() &&
                          skin::LatestSeenFrom(seenFrom, seenOrigin) && !knifeTakes;
     // Said once each way, with what stops it (a film once found the hands asleep for minutes with nothing in the log to say why).
     {
@@ -7413,7 +7416,7 @@ void FreeHands(skin::HandTargets& t, const float* fromHead, const float* toView,
                 Log("Free hands: asleep:%s%s%s%s%s%s%s", freetune::On() ? "" : " off in freehands.txt;", p.pose == gunprofile::Pose::kNone ? g_profileWhy : "",
                     skin::TrainPistolInHand() ? " the train pistol in hand;" : "", seated, skin::LooseOn() ? "" : " loose things off;",
                     skin::LatestSeenFrom(from, origin) ? "" : " the rifle's drawn place not known;",
-                    knifeTakes ? " the knife takes the hands (weapon.txt knifehand: its draws pair with the game's hand, no gun drawn);" : "");
+                    g_itemTakes ? " an item of the kit takes the hands (#118);" : knifeTakes ? " the knife takes the hands (weapon.txt knifehand: its draws pair with the game's hand, no gun drawn);" : "");
             }
         }
     }
@@ -8399,6 +8402,8 @@ void RightGlove(skin::HandTargets& t, const float* fromHead, const float* toView
         freetune::RightWidth(width, slim);
         fist.slim = slim;
         handpose::PoseRight(fist, width, t.rightFingers);
+        if (g_itemHand == 1 && g_itemWhatNow.load(std::memory_order_relaxed) == 1 && !skin::KnifeOnRay())
+            razorhold::Hand(t.rightFingers);  // (the knife: the game's own hand on it, the fingers on its handle, #119)
         t.rightOnPistol = false;
         return;
     }

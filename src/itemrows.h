@@ -209,6 +209,36 @@ inline bool HangAllowed(uint32_t hangKind, uint32_t drawnKind, uint32_t drawnFra
     return hangKind && !(drawnKind == hangKind && frameNow - drawnFrame <= 1);
 }
 
+// A draw of the player's own first person that is no item's row, while the mod draws an item itself (in a VR hand, or the kit sweep keeping it): the
+// item's other draws, its depth pass above all (the knife's 5802 from 6102, which cut a see-through knife out of the picture where the game holds it:
+// #118) and its trimmings (the knife's dog tags). Left out, unless it's the arms' or a gun was drawn within the last frame (a switch: its own then).
+inline constexpr bool LeftOut(bool itemIsTheMods, bool arms, int gunFramesAgo) {
+    return itemIsTheMods && !arms && !(gunFramesAgo >= 0 && gunFramesAgo <= 1);
+}
+
+// Whether a VR hand can hold the item of that draw count at all (the knife, the M67, a gadget with its hands' rows: every row now). Any other stays the
+// game's, in its own arms, from the first frame.
+inline bool Holdable(uint32_t count) {
+    for (const Row& r : kRows)
+        if (r.count == count)
+            return r.hands || r.place != kGadget;
+    return false;
+}
+
+// Whether the game's own draws of a kept item are left out though it's in no VR hand yet, or no longer (#118: the switch, where the game's whole arm and
+// knife flashed at the view till the hand took it): always while the hands can hold items, but not once the item has been up for kStuckMs in no hand.
+struct Hosts {
+    static constexpr unsigned long long kStuckMs = 1000;
+    unsigned long long waitingSince = 0;
+    bool Step(bool handsCan, bool itemUp, bool inHand, unsigned long long now) {
+        if (!itemUp || inHand)
+            waitingSince = 0;
+        else if (!waitingSince)
+            waitingSince = now;
+        return handsCan && !(waitingSince && now - waitingSince > kStuckMs);
+    }
+};
+
 // An item's frame at its place (hostrules::BodyRoom's hang: the body's frame x to the side, y up, z back): upright as the game holds it upright, its
 // frame bone at the place, flat to the chest (its thin z along the body's z). The knife's blade points down, the M67 stands on its base.
 inline void ItemHang(float* out) {

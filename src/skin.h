@@ -757,6 +757,13 @@ void TakeHangPasses(int place, uint32_t (&byEye)[3]);
 // The item drawn at the right hand by the mod (the knife in hand, BF4-VR's knife_in_hand; 0 none): the game's own draw of it left out once its draws
 // are kept (KeepItemDraw), the kept one hosted at place kHangKnife's pose. Any thread.
 void SetItemInHand(uint32_t kind);
+// The game's own draws of any kept item left out, in a VR hand or not (itemrows::Hosts, #118), and the arms the mod's while it draws one: said each
+// frame of the hands' step (300 ms after the last, off).
+void SetItemsHosted(bool on);
+// The item (its itemrows row's count) the game drew, or would have, in the player's first person in the last two frames; 0 none.
+uint32_t ItemDrawnNow();
+// weapon.txt "knifehand ray" or a turn given: the knife along the controller's ray as before #119, not held as the game holds it.
+bool KnifeOnRay();
 // weapon.txt "knifehand": on (true) and the knife's frame turned (pitch yaw roll degrees) and placed (m) in the right controller's aim axes at its grip.
 bool KnifeHand(float* turnDegrees, float* at);
 // weapon.txt "grenadehand": the same for the M67 in the hand holding it (#54).

@@ -1128,6 +1128,10 @@ add_executable(drawrulestest tools/drawrulestest.cpp)
 # the M67 6), none for the guns or the default knife, and the hang upright, the knife's blade 0.26 m straight below its place at any body yaw.
 # The knife and the M67 in a hand (#41, #54), and the defibrillator's paddles, one carried by each glove as the game's hands hold them (#97).
 add_executable(itemrowstest tools/itemrowstest.cpp)
+# The multiplayer's knife held as the game holds it, every finger on its own handle (src/razorhold.h, #119: measured on the glove's and the knife's
+# dumps), and nothing of an item left where the game holds it (itemrows.h LeftOut and Hosts, #118): its depth pass and trimmings, and through a switch.
+add_executable(razorholdtest tools/razorholdtest.cpp src/handpose.cpp)
+target_compile_definitions(razorholdtest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 # The kit swept at a life's start (src/kitsweep.h, the owner 2026-12-21: every item in 3D at its body place from the first spawn): each item not kept
 # yet selected by its key in turn (2, 6, 5, 3, 4) once the primary is in the hands and kept, the next once it's kept, the primary's 1 at the end; a key
 # again after 0.9 s, an item given up after 3 s; nothing with everything kept; the player's pick stops it; a new life sweeps what's missing.

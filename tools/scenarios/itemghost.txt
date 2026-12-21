@@ -1,0 +1,16 @@
+title nothing of the knife left where the game holds it, the knife in the hand as the game holds it, through the draw from the chest (#118, #119)
+bench key 1
+wait 2
+# the knife drawn from the left chest by the right hand, then the hand held out
+sim 0 head 0 0 0 0 0 0
+sim 0 left -0.35 -0.55 -0.10 0 0 0
+sim 0 right squeeze 0
+sim 0 right -0.10 -0.27 -0.10 60 0 0 over 0.3
+sim 0.8 right squeeze 1 over 0.05
+sim 1.1 right 0.12 -0.20 -0.45 0 0 0 over 0.5
+sim 3.5 save knife_held
+log 3 Together draw: the knife .*switched
+log 3 Chest: the knife in the right hand
+log 3 Chest: the Weapons/XP2_Knife_RazorBlade/Knife_RazorBlade drawn at the right hand in the second: passes left [1-9]
+# the free hands asleep for it at once and the knife kept in the hand (pictures itemghost_*: nothing at the view's lower right but the hand)
+never 1 Chest: the knife not in a VR hand

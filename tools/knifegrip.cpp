@@ -13,6 +13,8 @@
 //             [--thumbbase degrees]
 //     the machete in Dima's right hand (Comrades): the game's own hold from the recording (kniferows.h kMacheteHold, kMacheteSlashPath,
 //     kMacheteHoldHand) and his own hand from the game's files fitted on its handle (kMacheteGrip), with the clearances (Machete below)
+//   knifegrip --razor [--rec ...] [--knife build/razor] [...]
+//     the multiplayer's knife (XP2_Knife_RazorBlade, src/razorhold.h kGrip): its own mesh and the game's hold on it, recorded on our server
 // The exit code: 0 fitted, 1 a file missing.
 
 #include <windows.h>
@@ -22,6 +24,7 @@
 #include <string>
 #include <vector>
 
+#include "../src/razorhold.h"
 #include "knifegripfit.h"
 
 using namespace knifegrip;
@@ -368,15 +371,16 @@ int Machete(const std::string& rec, const std::string& handDir, const std::strin
 
 int main(int argc, char** argv) {
     std::string rec = "build\\survey\\s2_knife_allrec14.bin", gloves = "build", knifeDir = "build\\knife", bmp, hand = "build\\gamemesh\\arms1p_rus_mesh";
-    bool detail = false, rows = false, machete = false, recGiven = false, knifeGiven = false;
+    bool detail = false, rows = false, machete = false, razor = false, recGiven = false, knifeGiven = false;
     float thumbBase = -1.0f;  // (not given: the knife's 0, the machete's kMacheteThumbBase)
     for (int i = 1; i < argc; ++i) {
         detail = detail || !std::strcmp(argv[i], "--detail");
         rows = rows || !std::strcmp(argv[i], "--rows");
         machete = machete || !std::strcmp(argv[i], "--machete");
+        razor = razor || !std::strcmp(argv[i], "--razor");
     }
     for (int i = 1; i + 1 < argc; i += 2) {
-        if (!std::strcmp(argv[i], "--detail") || !std::strcmp(argv[i], "--rows") || !std::strcmp(argv[i], "--machete")) {
+        if (!std::strcmp(argv[i], "--detail") || !std::strcmp(argv[i], "--rows") || !std::strcmp(argv[i], "--machete") || !std::strcmp(argv[i], "--razor")) {
             --i;
             continue;
         }
@@ -396,11 +400,16 @@ int main(int argc, char** argv) {
     if (machete)
         return Machete(recGiven ? rec : std::string("build\\survey\\Machete_idle_slash.bin"), hand, knifeGiven ? knifeDir : std::string("build\\machete"),
                        bmp, rows, detail, thumbBase >= 0.0f ? thumbBase : kMacheteThumbBase);
+    if (razor && !recGiven)
+        rec = "build/survey/Razor_idle.bin";
+    if (razor && !knifeGiven)
+        knifeDir = "build/razor";
+    const kniferows::Mesh& mesh = razor ? razorhold::kMesh : kniferows::kKnife;
     Idle idle;
     std::vector<Vertex> glove;
     std::vector<int> tris;
     Knife knife;
-    if (!LoadIdle(rec.c_str(), idle)) {
+    if (!(razor ? LoadIdle(rec.c_str(), idle, mesh.colourCount, mesh.colourStart, 1 << 30) : LoadIdle(rec.c_str(), idle))) {
         std::printf("the recording %s couldn't be read\n", rec.c_str());
         return 1;
     }
@@ -408,7 +417,7 @@ int main(int argc, char** argv) {
         std::printf("the gloves' dump %s\\mesh_13755_15051_* couldn't be read\n", gloves.c_str());
         return 1;
     }
-    if (!LoadKnife(knifeDir, knife)) {
+    if (!LoadKnife(knifeDir, knife, mesh)) {
         std::printf("the knife's dump %s\\mesh_4380_0_* couldn't be read (gamesounds --mesh weapons/knife/knife_1p_mesh --out %s)\n", knifeDir.c_str(),
                     knifeDir.c_str());
         return 1;

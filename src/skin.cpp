@@ -581,6 +581,7 @@ std::atomic<bool> g_lyingHostOn{true};
 std::atomic<uint32_t> g_itemInHand{0};
 std::mutex g_knifeHandMutex;
 bool g_knifeHandOn = true;
+bool g_knifeOnRay = false;  // "knifehand ray", or a turn given: along the ray as before #119 (else as the game holds it, razorhold.h)
 float g_knifeHandTurn[3] = {}, g_knifeHandAt[3] = {0.0f, 0.0f, -0.04f};
 bool g_grenadeHandOn = true;  // weapon.txt "grenadehand on [p y r] [x y z]": the M67 drawn in the hand holding it (#54), as the knife
 float g_grenadeHandTurn[3] = {}, g_grenadeHandAt[3] = {};
@@ -1937,7 +1938,8 @@ void ReadWeaponSelection() {
     //   "grenadehand 0"      the M67 where the game animates it, as before (on by default, together holsters only: drawn in the hand holding it, the off
     //                        hand unless the gun hand took it; "grenadehand 1 p y r x y z" as knifehand's; itemrows::GrenadeInHand)
     //   "knifehand 0"        the knife where the game animates it, as before (on by default, together holsters only: the knife drawn at the right
-    //                        controller, its blade along the ray, the right glove a fist round it; "knifehand 1 p y r x y z" turns it (degrees: pitch
+    //                        glove as the game holds it, the fingers on its handle: razorhold.h, #119; "knifehand ray": its blade along the controller's
+    //                        ray, the glove a fist, as before; "knifehand 1 p y r x y z" that way too, turned (degrees: pitch
     //                        + the blade up, yaw + left, roll) and places it (m) in the controller's aim axes at the glove's palm; itemrows::KnifeInHand)
     //   "lyinghost 0"        a held gun let go of drawn only while it's the game's weapon, as before hosting (on by default, with no line: one lying
     //                        stays drawn by the mod where it lies while the game draws another gun: the roof's rifle while the scene's AT4 is out,
@@ -2107,6 +2109,7 @@ void ReadWeaponSelection() {
     int kobraFov = 18;                                  // "kobrafov": the game's 18 unless a line says 15 (the line taken away, 18 again)
     int handleRuns = 2;             // "handleruns": likewise, 2 unless a line says otherwise
     int lyingHost = 1, lyingHostExact = 0;  // "lyinghost", "lyinghostexact": on, and relaxed, unless a line says otherwise (the line taken away, as so again)
+    bool knifeRay = false;  // "knifehand ray"
     int knifeHand = 1;                      // "knifehand": the knife at the right controller (BF4-VR), on unless a line says otherwise
     float knifeTurn[3] = {}, knifeAt[3] = {0.0f, 0.0f, -0.04f};
     int kitSweep = 1;       // "kitsweep": the kit swept at a life's start, on unless a line says otherwise
@@ -2712,7 +2715,8 @@ void ReadWeaponSelection() {
         if (const char* kn = weaponwords::WordAt(line, "knifehand")) {  // the knife in the hand (knifehand.h, hands.cpp): "knifehand 0/1/test [left] [path] [loose]"
             const char* rest = kn + 9;
             if (togetherMode) {  // together mode's own (itemrows.h, BF4-VR's knife_in_hand): "knifehand 0" the knife where the game animates it, as before
-                sscanf_s(rest, "%d %f %f %f %f %f %f", &knifeHand, &knifeTurn[0], &knifeTurn[1], &knifeTurn[2], &knifeAt[0], &knifeAt[1], &knifeAt[2]);
+                knifeRay = weaponwords::WordAt(rest, "ray") != nullptr;
+                knifeRay = sscanf_s(rest, "%d %f %f %f %f %f %f", &knifeHand, &knifeTurn[0], &knifeTurn[1], &knifeTurn[2], &knifeAt[0], &knifeAt[1], &knifeAt[2]) > 1 || knifeRay;
                 line = next;
                 continue;
             }
@@ -4486,6 +4490,9 @@ void ReadWeaponSelection() {
                 g_grenadeHandOn ? "the M67 drawn in the VR hand holding it, the game's own left out" : "the M67 where the game animates it (grenadehand 0)",
                 grenadeTurn[0], grenadeTurn[1], grenadeTurn[2], grenadeAt[0], grenadeAt[1], grenadeAt[2]);
         g_knifeHandOn = knifeHand != 0;
+        if (g_knifeOnRay != knifeRay)
+            Log("Knife: %s", knifeRay ? "along the controller's ray (knifehand ray), as before #119" : "held as the game holds it, the fingers on its handle");
+        g_knifeOnRay = knifeRay;
         std::memcpy(g_knifeHandTurn, knifeTurn, sizeof(knifeTurn));
         std::memcpy(g_knifeHandAt, knifeAt, sizeof(knifeAt));
         if (was != g_knifeHandOn || moved)
@@ -10048,6 +10055,9 @@ bool ScopeLens(ID3D11DeviceContext* ctx, const skin::HandTargets& t, const float
     return true;
 }
 
+uint32_t ItemTheMods();  // skin_itemdraws.inl
+bool ItemArms() { return ItemTheMods() != 0; }
+
 // One of the first-person arms' draws with free hands on: each hand's bones moved with it, the
 // arms, sleeves and body folded away. False: draw as usual. (Other soldiers' copies of the scope
 // share its draws, their bones far out in the world: those are left as the game draws them.)
@@ -10065,7 +10075,7 @@ bool DrawArms(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, INT b
     const bool throwHold = g_throwHold.load(std::memory_order_relaxed);
     const bool emptyHands = g_emptyHandsNow.load(std::memory_order_relaxed);
     // (Together mode: the knife held at the right controller by the mod, BF4-VR's knife_in_hand: its arms the mod's too, the right glove round the knife's grip.)
-    const bool knifeHeld = g_itemInHand.load(std::memory_order_relaxed) != 0 && g_lyingHostOn.load(std::memory_order_relaxed);  // (as KeepItemDraw leaves it out)
+    const bool knifeHeld = ItemArms();  // (as KeepItemDraw leaves it out, a switch's frames too)
     if (draw.roles[0] != 'G' && !knifeHeld && !DrawnLately(g_rifleDrawn, g_rifleFrame) && g_knifeHandsNow.load(std::memory_order_relaxed) < 0 && !throwHold && !emptyHands)
         return false;
     const bool tracing = g_scopeTraceFrames.load(std::memory_order_relaxed) > 0;
@@ -19202,6 +19212,19 @@ void SetHang(int place, uint32_t keepKind, uint32_t hostKind, const float* pose,
 
 void SetItemInHand(uint32_t kind) {
     g_itemInHand.store(kind, std::memory_order_relaxed);
+}
+
+void SetItemsHosted(bool on) {
+    g_itemsHostedAt.store(on ? GetTickCount64() : 0, std::memory_order_relaxed);
+}
+
+uint32_t ItemDrawnNow() {
+    return ItemSeenNow();
+}
+
+bool KnifeOnRay() {
+    std::lock_guard lock(g_knifeHandMutex);
+    return g_knifeOnRay;
 }
 
 bool GadgetHand() {

@@ -120,6 +120,50 @@ private:
     UINT mask_ = 0, ref_ = 0;
 };
 
+// The item the game draws in the player's first person now (its row's count) and in which frame, whether or not it's left out (ItemDrawnNow).
+std::atomic<uint32_t> g_itemSeenKind{0}, g_itemSeenFrame{0};
+std::atomic<ULONGLONG> g_itemsHostedAt{0};  // SetItemsHosted's last "on"
+bool ItemsHosted() {
+    return GetTickCount64() - g_itemsHostedAt.load(std::memory_order_relaxed) < 300 && g_lyingHostOn.load(std::memory_order_relaxed);
+}
+uint32_t ItemSeenNow() {
+    const uint32_t kind = g_itemSeenKind.load(std::memory_order_relaxed);
+    return kind && g_frameSerial.load(std::memory_order_relaxed) - g_itemSeenFrame.load(std::memory_order_relaxed) <= 2 ? kind : 0;
+}
+// The item the mod draws itself instead of the game: in a VR hand, or up while the game's own is left out (a switch); 0 none.
+uint32_t ItemTheMods() {
+    if (!g_lyingHostOn.load(std::memory_order_relaxed))
+        return 0;
+    if (const uint32_t held = g_itemInHand.load(std::memory_order_relaxed))
+        return held;
+    const uint32_t seen = ItemSeenNow();
+    return seen && ItemsHosted() && itemrows::Holdable(seen) && gunhost::Ready(seen, GetTickCount64()) ? seen : 0;
+}
+char FpBatchKind(const DrawKey& key);  // skin.cpp: the arms, a gun, its parts or its sight; 0 none of them
+// The draws that come with an item's own (itemrows::LeftOut), each said once. The item drawn in the last two frames, never a gun's or the arms' own draws.
+bool LeaveItemPart(ID3D11DeviceContext* ctx, UINT count, UINT start, INT base) {
+    const uint32_t swept = SweepHidden(), mods = ItemTheMods();
+    const bool sweptItem = swept && ItemSeenNow() == swept;
+    if (!sweptItem && !(mods && ItemSeenNow() == mods && gunhost::Ready(mods, GetTickCount64())))
+        return false;
+    const DrawKey key{count, start, base};
+    if (!itemrows::LeftOut(true, FpBatchKind(key) != 0, skin::GunDrawnFramesAgo()))
+        return false;
+    ID3D11DepthStencilState* state = nullptr;
+    UINT stencil = 0;
+    ctx->OMGetDepthStencilState(&state, &stencil);
+    if (state)
+        state->Release();
+    if (stencil != kFirstPersonStencil)
+        return false;
+    static std::mutex s_mutex;
+    static std::unordered_set<uint64_t> s_said;
+    std::lock_guard lock(s_mutex);
+    if (s_said.size() < 64 && s_said.insert((static_cast<uint64_t>(count) << 32) | start).second)
+        Log("Item: the game's draw %u from %u that comes with the item %u left out (its depth pass or a trimming: #118)", count, start, sweptItem ? swept : mods);
+    return true;
+}
+
 // The knife and the M67 in the game's hands (#55, itemrows.h): its draw drawn by the mod instead, with the game's own palette as uploaded for it (so it
 // looks the same), and noted for gunhost on the way, its frame its row's bone: kept as the held primary's draws are for the sling, hosted on the chest
 // once another weapon is out (HostLying). Only while hands.cpp keeps that item (SetHang's keepKind), with hosting on, for the player's own palette
@@ -133,15 +177,21 @@ bool KeepItemDraw(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, I
         BoundSlot(ctx, u.resource) >= 0 && gunhost::Ready(held, GetTickCount64()))
         return true;
     const itemrows::Row* row = itemrows::ByDraw(count, start);
-    if (!row)
+    if (!row && !g_itemInHand.load(std::memory_order_relaxed) && !SweepHidden() && !ItemSeenNow())
         return false;
     if (!u.resource || u.bytes.size() != kGloveUploadSize || !PlayersOwn(u.bytes) || BoundSlot(ctx, u.resource) < 0)
         return false;
+    if (!row)
+        return LeaveItemPart(ctx, count, start, base);
     // Held in a VR hand by the mod (hands.cpp's knife or M67 in hand): the game's own draw left out once its draws are kept, in every pass of the player's own
     // (the M67 also comes in a pass without the first-person stencil: left in, it showed where the game holds it), the kept one hosted at the hand
     // (HostLying), never stamped as drawn in hand.
     // (An item of several draws, the ammo box: each left out once it is kept itself. On the first one's word the others were left out before they were
     // ever kept, and the box in the hand was a third of itself: the bench, 2026-12-18.)
+    if (row->count == g_itemInHand.load(std::memory_order_relaxed)) {
+        g_itemSeenKind.store(row->count, std::memory_order_relaxed);
+        g_itemSeenFrame.store(g_frameSerial.load(std::memory_order_relaxed), std::memory_order_relaxed);
+    }
     if (row->count == g_itemInHand.load(std::memory_order_relaxed) && g_lyingHostOn.load(std::memory_order_relaxed) &&
         (row->moreCount == 0 ? gunhost::Ready(row->count, GetTickCount64()) : gunhost::ReadyDraw(row->count, count, start, GetTickCount64())))
         return true;
@@ -150,6 +200,14 @@ bool KeepItemDraw(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, I
     ctx->OMGetDepthStencilState(&state, &stencil);
     if (state)
         state->Release();
+    if (stencil == kFirstPersonStencil) {
+        g_itemSeenKind.store(row->count, std::memory_order_relaxed);
+        g_itemSeenFrame.store(g_frameSerial.load(std::memory_order_relaxed), std::memory_order_relaxed);
+        // (Up but in no VR hand yet, or no longer: never at the view where the game holds it, once it's kept. #118)
+        if (SweepHidden() != row->count && ItemsHosted() && itemrows::Holdable(row->count) &&
+            (row->moreCount == 0 ? gunhost::Ready(row->count, GetTickCount64()) : gunhost::ReadyDraw(row->count, count, start, GetTickCount64())))
+            return true;
+    }
     // (The kit sweep's item: none of its draws of the player's own seen while it's kept, any pass; the keep below drawn muted.)
     const bool hidden = SweepHidden() == row->count;
     if (stencil != kFirstPersonStencil)

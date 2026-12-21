@@ -313,8 +313,22 @@ now names the frame bone:
 | M67 | 7065 from 0 (and 7065 from 7065, stride 16, a second draw of the same indices: drawscan 2026-12-16, left out with it while it is in a VR hand) | 0 (1630 of 2013) | z -0.034 to 0.034, y -0.039 to 0.065 |
 
 Both are kept from the game's own draw (the mod draws it instead, with the game's palette: `skin.cpp` KeepItemDraw) and hang on the chest
-(`src/itemrows.h`). Only their colour draw was kept (`kept: 4182/1920 colour`): no separate depth-pass draw of theirs was seen. The default knife
+(`src/itemrows.h`). Only their colour draw is kept (`kept: 4182/1920 colour`). The default knife
 (`Weapons/Knife/Knife`) isn't measured yet.
+
+**Corrected 2026-12-21 (#118):** this said no separate depth-pass draw of theirs was seen. There is one: with the knife out the game also draws
+**5802 from 6102** (stride 16, depth only: the knife and its tags) and the dog tags **1620 from 0** and **300 from 1620** (stride 48), all with the
+player's own palette and stencil 32 (`drawscan`). Only the colour draw was left out, so the depth pass went on cutting a see-through knife out of the
+picture where the game holds it. The M67's is 7065 from 7065, the defibrillator's 3636 from 3636. While the mod draws an item itself every such draw is left
+out now, by rule and not by a list (`itemrows::LeftOut`, `skin_itemdraws.inl` LeaveItemPart; each said once in the log, `Item: the game's draw ...`), never
+an arms' or a known gun's (`FpBatchKind`). A second cause was the switch: free hands slept only 30 frames after the gun's last draw, and till then the
+game's whole arm and knife stood at the view. They sleep at once now (`ItemTakesHands`), and the game's own item is left out through the switch
+(`itemrows::Hosts`).
+
+**The knife's hold (#119):** `itemgrip 4182 1920` and an idle recording (359 frames) put its rest on the palm within 0.07 mm of the campaign knife's
+(`kniferows::kHold`), its fingers `kHoldHand`'s. So it is held as that one is, the fingers closed on its own handle (`src/razorhold.h`, `tools\knifegrip
+--razor`, `razorholdtest`): the middle and last segments of every finger within 1.5 mm of the surface. The palm and the fingers' first segments are inside
+the handle by about 1 cm in the game's own hold too, out of sight in the fist.
 
 The Assault's gadgets, the same way (hung over the shoulders, `kGadget1`/`kGadget2`, by the kit's gadget slot):
 
