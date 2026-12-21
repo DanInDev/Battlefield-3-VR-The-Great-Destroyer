@@ -141,9 +141,18 @@ inline Config QuickWrist(bool leftHanded = false) {
     c.facing = 0.574f;
     c.maxDistance = 0.6f;
     c.minHeadPitch = 0.175f;
-    c.dwell = 0.08f;
+    // (#110, the owner 2026-12-21: the map "often appears when you are just using the weapon": 0.08 s let a wrist swept past the eyes show it.
+    // Held a moment now; the hand's being free is the caller's, MapHandBusy.)
+    c.dwell = 0.2f;  // (a moment, still under BF4-VR's 0.25)
     c.hideDelay = 0.25f;
     return c;
+}
+
+// The wrist map's hand is busy (#110): the gun in two hands, the map's hand holding something (an item, a gadget, a grenade) or a magazine, or
+// on the gun in any way (inUse: the handguard alone with the right away, a regrip, the grip in that hand; the verifier, 2026-12-21). A busy hand
+// never shows the map, and hides it after the glance's delay.
+inline bool MapHandBusy(bool twoHands, bool holds, bool magazine, bool inUse) {
+    return twoHands || holds || magazine || inUse;
 }
 
 // A magazine held in a hand, looked into (the owner, 2026-12-14, #92: the ammo readout shows only so, never for the gun hand alone): the point in the

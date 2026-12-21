@@ -410,7 +410,16 @@ void Present(IDXGISwapChain* swap) {
                                              : "off the picture or too far in, so the mod's own (the game's gamesettings.txt ScreenSafeArea auto sets it)");
     }
     WantGrab(test == 3 ? 2 : gameHud ? 1 : 0, gameHud ? std::round(margin * 1000.0f) / 1000.0f : 0.0f);
-    const bool mapShown = g_mapGlance.Update(head, left, leftTracked, seconds) && !browShown;
+    // (#110: never while the left hand is in use: the gun in both hands, something or a magazine in the left, the left on the gun in any way.)
+    const bool mapBusy = test == 0 && wristglance::MapHandBusy(hands::TwoHands(), hands::HoldsSomething(0), hands::MagazineIn(0), hands::HandInUse(0));
+    const bool mapShown = g_mapGlance.Update(head, left, leftTracked, seconds, mapBusy) && !browShown;
+    {
+        static bool s_busyWas = false;
+        if (mapBusy != s_busyWas) {
+            s_busyWas = mapBusy;
+            Log("Wrist: the left hand %s", mapBusy ? "in use (the gun in both hands, or something in it): no minimap" : "free: the minimap at a look");
+        }
+    }
     const float mapLevel = g_mapFade.Step(mapShown, seconds);
     if (counterShown != g_counterWasShown) {
         g_counterWasShown = counterShown;

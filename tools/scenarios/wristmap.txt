@@ -1,4 +1,4 @@
-title the left wrist looked at shows the minimap there; not a level look, not the back of the hand, not a two-handed gun
+title the left wrist looked at shows the minimap there; not a level look, not the back of the hand, not a two-handed gun, not a left hand in use (#110)
 # Needs wrist_panels=1 under [together] (the bench's copied settings). The pictures: wrist_map (the map beside the drawn wrist), wrist_plain (none).
 bench key 1
 wait 2
@@ -37,6 +37,34 @@ sim 4.5 save wrist_twohands
 sim 4.8 say both hands on the rifle, looking down
 never 0 Wrist: the minimap shown
 sim 0 left squeeze 0
+# (#110) the gun in both hands, the left wrist turned up and looked at: the left hand in use, no map
+mark
+sim 1.0 left squeeze 1 over 0.1
+log 1 Wrist: the left hand in use
+sim 1.5 say the left back on the handguard
+sim 0 left -0.02 -0.25 -0.32 -90 0 45 over 0.3
+sim 0 head 0 0 0 0 -35 0 over 0.3
+sim 2.5 say the wrist looked at with the left still holding the gun
+never 0 Wrist: the minimap shown
+# (#110, the verifier) the right lets go: the rifle in the left alone, by its handguard, the wrist still looked at: no map
+sim 0 right squeeze 0
+sim 2.5 say the rifle in the left hand alone, the wrist looked at
+never 0 Wrist: the minimap shown
+sim 0 right squeeze 1
+sim 0 left squeeze 0
+sim 0 head 0 0 0 0 0 0 over 0.4
+# (#110) a magazine taken at the belly, the wrist turned up and looked at: no map
+sim 0 left 0.0 -0.50 -0.15 0 -60 0 over 0.4
+sim 0.7 left squeeze 1
+mark
+sim 0.5 left -0.02 -0.25 -0.32 -90 0 45 over 0.3
+sim 0 head 0 0 0 0 -35 0 over 0.3
+sim 2.5 say a magazine in the left, the wrist looked at
+never 0 Wrist: the minimap shown
+sim 0 left squeeze 0
+# (#110) the hand let go and still looked at: the map again
+sim 2.0 say the hand free again
+log 1 Wrist: the minimap shown
 sim 0 head 0 0 0 0 0 0 over 0.4
 sim 0.3 right squeeze 0
 sim 1.0 say done
