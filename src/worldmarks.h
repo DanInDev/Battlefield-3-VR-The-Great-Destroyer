@@ -9,7 +9,7 @@
 //   GET /people/<S|T|E>,<player id>,<x>,<y>,<z>_...   or /people/-     squad, team, a spotted enemy; the soldier's feet, world metres
 //   GET /mark/hit/<x>_<y>_<z>                                          our shot struck an enemy there
 //   GET /mark/kill/<x>_<y>_<z>_<h|b>                                   ... and killed them (h: a headshot)
-//   GET /mark/points/<n>                                               points won
+//   GET /mark/points/<n>[_<why>]                                       points won; why: the game's StatEvent behind them (ScoringTypeData.measuring, #104)
 //   GET /mark/prompt/<V|K|M>_<x>_<y>_<z>_<name>   or /mark/prompt/-    a vehicle, a dropped kit, an M-COM in reach
 
 #include <cmath>
@@ -232,15 +232,75 @@ inline bool ParsePoint(const char* line, float (&pos)[3], char* word = nullptr) 
 
 // ---- Points ----
 
-// Points won close together are one sum, as the game's own (a kill's 100 and its headshot's 10: 110).
+// The words for points other than a kill's (#104: "a revive, a resupply, a capture, an assist, a spot ... show the points without the reason"), by the
+// game's StatEvent (VU's enum: docs.veniceunleashed.net/vext/ref/fb/statevent), as the game's own HUD names them. Nothing for a kill's own and its
+// headshot's (Score::Kill says those) and for one not known here (the points alone, as before).
+inline const char* Reason(int stat) {
+    switch (stat) {
+    case 4: return "DISTANCE BONUS";
+    case 8: return "AVENGER KILL";
+    case 9: return "SAVIOR KILL";
+    case 10: case 11: case 12: return "DRIVER ASSIST";
+    case 13: case 14: case 15: return "PASSENGER ASSIST";
+    case 16: case 143: return "ROAD KILL";
+    case 18: case 116: return "DOUBLE KILL";
+    case 19: return "TRIPLE KILL";
+    case 20: return "MULTI KILL";
+    case 21: return "POST MORTEM";
+    case 22: case 23: return "KILL STREAK";
+    case 25: return "COMEBACK";
+    case 26: return "SQUAD WIPE";
+    case 27: case 28: return "NEMESIS KILL";
+    case 34: case 35: case 36: case 37: case 38: return "DESTROYED";
+    case 39: return "EXPLOSIVE DESTROYED";
+    case 40: return "DISABLED";
+    case 42: return "DAMAGE ASSIST";
+    case 54: return "BEST SQUAD";
+    case 57: case 58: case 118: return "SPOT ASSIST";
+    case 59: return "SUPPRESSION ASSIST";
+    case 60: case 61: case 62: case 133: return "HEAL";
+    case 63: case 64: case 65: case 66: case 67: case 68: case 69: return "REVIVE";
+    case 70: case 71: case 72: return "RESUPPLY";
+    case 73: return "KILL ASSIST";
+    case 74: case 75: case 76: return "REPAIR";
+    case 77: return "DESTROY ASSIST";
+    case 80: case 111: case 120: return "FLAG CAPTURED";
+    case 81: case 112: case 122: return "CAPTURE ASSIST";
+    case 82: case 113: return "FLAG NEUTRALIZED";
+    case 83: case 114: return "NEUTRALIZE ASSIST";
+    case 84: return "FLAG DEFEND";
+    case 85: return "FLAG ATTACK";
+    case 86: return "M-COM ARMED";
+    case 87: return "M-COM DISARMED";
+    case 88: return "M-COM DESTROYED";
+    case 89: return "M-COM DEFEND";
+    case 90: return "M-COM ATTACK";
+    case 91: case 92: case 93: case 94: return "ORDER FOLLOWED";
+    case 95: return "RANK UP";
+    case 97: case 98: case 141: return "DOG TAG";
+    case 99: case 100: return "SQUAD SPAWN";
+    case 102: return "AWARD";
+    case 123: return "FLAG PICKED UP";
+    case 125: return "FLAG RETURNED";
+    case 126: case 127: return "CARRIER ASSIST";
+    case 129: return "CARRIER SAVIOR";
+    case 131: return "CARRIER KILL";
+    default: return "";
+    }
+}
+
+// Points won close together are one sum, as the game's own (a kill's 100 and its headshot's 10: 110). Under them a kill's words, or else the last
+// reason told (Reason).
 class Score {
 public:
     static constexpr uint64_t kShow = 2000, kFade = 400, kJoin = 1500;
-    void Add(int points, uint64_t now) {
+    void Add(int points, uint64_t now, int stat = -1) {
         if (points == 0 || points < -10000 || points > 10000)
             return;
         Open(now);
         points_ += points;
+        if (*Reason(stat))
+            reason_ = Reason(stat);
     }
     void Kill(bool head, uint64_t now) {
         Open(now);
@@ -261,16 +321,17 @@ public:
         std::snprintf(t, sizeof(t), "%+d", points_);
         return t;
     }
-    std::string Small() const { return kills_ > 1 ? std::to_string(kills_) + " KILLS" : head_ ? "HEADSHOT" : kills_ ? "KILL" : ""; }
+    std::string Small() const { return kills_ > 1 ? std::to_string(kills_) + " KILLS" : head_ ? "HEADSHOT" : kills_ ? "KILL" : reason_; }
 
 private:
     void Open(uint64_t now) {
         if (!at_ || now - at_ >= kJoin)
-            points_ = kills_ = 0, head_ = false, from_ = now;
+            points_ = kills_ = 0, head_ = false, from_ = now, reason_.clear();
         at_ = now;
     }
     int points_ = 0, kills_ = 0;
     bool head_ = false;
+    std::string reason_;
     uint64_t at_ = 0, from_ = 0;
 };
 
