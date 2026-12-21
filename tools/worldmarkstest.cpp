@@ -176,6 +176,17 @@ void Notices() {
     const int name = textpic::Draw(cover, 256, 128, "ACW-R (ACR)", 8, 248, 20, kNoticeBig, textpic::Align::kLeft);
     cover.clear();
     const int words = textpic::Draw(cover, 256, 128, "HAND RELOAD UNTRIED", 10, 246, 84, kNoticeSmall, textpic::Align::kLeft);
+    // (#123: the longest of the points' reasons at the points' own size: made smaller to fit, inside the panel's margins, nothing past them)
+    for (const char* reason : {"SUPPRESSION ASSIST", "EXPLOSIVE DESTROYED", "NEUTRALIZE ASSIST", "FLAG NEUTRALIZED"}) {
+        std::vector<unsigned char> c;
+        const int wide = textpic::Draw(c, 256, 128, reason, 10, 246, 80, 36, textpic::Align::kLeft);
+        int inkLeft = 256, inkRight = -1;
+        for (int y = 0; y < 128; ++y)
+            for (int x = 0; x < 256; ++x)
+                if (c[y * 256 + x] > 64)
+                    inkLeft = x < inkLeft ? x : inkLeft, inkRight = x > inkRight ? x : inkRight;
+        Check(wide > 150 && wide <= 236 && inkLeft >= 9 && inkRight <= 247, "\"%s\" fits: %d pixels, ink from %d to %d", reason, wide, inkLeft, inkRight);
+    }
     Check(name > 0 && name <= 240 && words > 0 && words <= 236, "\"ACW-R (ACR)\" %d and \"HAND RELOAD UNTRIED\" %d pixels: inside the panel", name, words);
 }
 
