@@ -67,6 +67,16 @@ and even past that `partRequired` would refuse it with no magazine drawn. And Z2
 till a magazine is drawn: the bare unlock path likely gives the gun with no magazine accessory (`Weapons/Common/NoSecondaryAccessory` draws
 the regular one, street-guns.md). Next: give it with its accessory (the server mod's `give` takes one unlock path), or record it in the campaign
 (the PLR SMG men's). Headset row 125.
+Later the same day: **given with `Weapons/Common/NoSecondaryAccessory`** (`bfvr.sync give Morsien Weapons/MP7/U_MP7 0 Weapons/Common/NoSecondaryAccessory`),
+its regular magazine is drawn (576/468, its rounds 468/0, depth 1044/1044), so the bare unlock was the cause. Its own reload is recorded in
+`build\mp7live\MP7_partial.bin` (`allrec 9` with `ammo pouch off`, `ammo <me> out`, the bench's `key R`: 1/125 -> 21/105; the magazine out by 5.0 s,
+the fresh one up 5.5-6.0 s, full by 6.0 s), with the body and magazine dumped in one pose (`build\mp7live`, the gloves' 13755/15051 copied from
+`build\acrlive`). Copy the recording out before weapon.txt is written again: a write with `allrec` gone still starts another 9 s that overwrites it.
+`magfit ... 576@468 3@24186@0 0 <lip> Mp7 ... grip MP7_partial.bin 5300 5950` puts the magazine where `mp7rows.h` has it (y -0.112..-0.034, z
+0.292..0.339) but fits nowhere: the game's hand is UNDER the magazine (its middle at y -0.147, the base at -0.112), pushing it up into the grip, so
+its hold is magfit's `base` grip, which needs `guns\mp7.bin`. The sim bench never makes a gun's shape: its install has no `build\gunshape.exe`
+("no gun's shape can be made on this PC"), a gap in `together-bench.ps1 install`. Next: the shape (copy `build\gunshape.exe` into the bench's
+`build`, hold the MP7), `magfit ... base shape guns\mp7.bin`, `boxway` for its way out and in, then `kReloadMeasured` and its hold, way and test.
 
 ## Launchers and underbarrels (#80): stage 2 reached by all seven
 
