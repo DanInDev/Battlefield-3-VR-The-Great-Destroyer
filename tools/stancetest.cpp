@@ -388,6 +388,8 @@ struct Run {
     // The controllers.
     float stickX = 0.0f, stickY = 0.0f;
     bool sprint = false, jump = false, cutscene = false, turn = false, fightGuard = false, headWanted = false;
+    bool stepUp = false;  // Frame::stepUp ([controllers] stick_step_up)
+    int jumps = 0;        // Out::jump taps
     float forward = 0.0f;
     // input.cpp's crouch mapping: its key as last left (m.down: let go by everything let go, ReleaseAll), the head's part of it as last held
     // (g_headCrouchDown: written only by the mapping loop), the stick's crouch-and-hold's as last frame, and when that last let go.
@@ -474,7 +476,9 @@ struct Run {
         f.fightGuard = fightGuard;
         f.headHold = headDown;
         f.clutch = g.promptOn && g.promptUses < g.promptMax;  // (usepoint::ClutchPrompt: the game targets it, on, not used up)
+        f.stepUp = stepUp;
         const stance::Out o = stance::Step(s, f);
+        jumps += o.jump;
         ctrlAsKey += o.release == stance::kKeyCtrl || o.press == stance::kKeyCtrl;
         if (o.release == stance::kKeyX || o.release == stance::kKeyZ)
             (o.release == stance::kKeyX ? g.kx : g.kz) = false;
@@ -1233,6 +1237,38 @@ struct PoseLog {
         return s.empty() ? "none" : s;
     }
 };
+
+// 22: up one stance a flick (the owner, 2026-12-21: "If crouched stand up, if prone -> go crouch, if standing -> Jump"): prone, up, a crouch; up again,
+// standing; up again, a jump and no key. With the game's pose read and without (the old way is the model of the code before the read: never stepUp).
+// Off, up from prone stands, as before.
+void StepUp() {
+    for (Way w : {Way::kRead, Way::kNoRead}) {
+        Run r(w);
+        r.stepUp = true;
+        r.HoldDown();  // prone
+        r.FlickUp();   // a crouch
+        r.FlickUp();   // standing
+        const int jumpsBefore = r.jumps;
+        r.FlickUp();   // a jump
+        Report("22a", "up one stance a flick: prone, crouched, standing, then a jump", r.poses == "PCSS" && jumpsBefore == 0 && r.jumps == 1,
+               "way %d: poses %s (wanted PCSS), jumps %d before the last flick (wanted 0), %d after (wanted 1)", static_cast<int>(w), r.poses.c_str(), jumpsBefore,
+               r.jumps);
+    }
+    {
+        Run r(Way::kRead);
+        r.HoldDown();
+        r.FlickUp();
+        Report("22b", "stick_step_up off: up from prone stands, no jump, as before", r.poses == "PS" && r.jumps == 0, "poses %s (wanted PS), jumps %d",
+               r.poses.c_str(), r.jumps);
+    }
+    {
+        Run r(Way::kRead);
+        r.stepUp = true;
+        r.cutscene = true;
+        r.FlickUp();
+        Report("22c", "a flick up standing in a cutscene: no jump", r.jumps == 0, "jumps %d (wanted 0)", r.jumps);
+    }
+}
 
 void PoseLines() {
     using stance::kCrouch, stance::kProne, stance::kStand;
@@ -2213,6 +2249,7 @@ int main() {
     Proofs();
     ReviewCases();
     PoseLines();
+    StepUp();
     GestureTiming();
     ClutchPrompts();
     ClutchReview();

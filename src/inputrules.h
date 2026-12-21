@@ -920,6 +920,37 @@ inline MenuXOut StepMenuX(MenuXState& s, bool down, bool on, bool flatScreen) {
     return out;
 }
 
+// Together mode's right A (the owner, 2026-12-21 in the headset: "Right A should be to toggle firemode, and ... it starts the reload animation for
+// the gun if you hold it in (such as still experimental weapons)"): let go before kAReloadMs, the game's fire mode key (V) tapped; held that long,
+// the game's own reload (R) tapped once, as the hold reaches it, nothing at the let-go. [together] a_firemode=0: A as before (X's with the gun by its
+// pistol grip, else nothing).
+constexpr unsigned long long kAReloadMs = 500, kAKeyMs = 120;
+struct TogetherAState {
+    bool down = false, used = false;
+    unsigned long long since = 0;
+};
+struct TogetherAOut {
+    bool fireMode = false;  // tap V now
+    bool reload = false;    // tap R now
+};
+inline TogetherAOut StepTogetherA(TogetherAState& s, bool down, unsigned long long nowMs, bool on) {
+    TogetherAOut out;
+    if (!on) {
+        s = TogetherAState();
+        return out;
+    }
+    if (down && !s.down) {
+        s.down = true, s.used = false, s.since = nowMs;
+    } else if (down && !s.used && nowMs - s.since >= kAReloadMs) {
+        s.used = true;
+        out.reload = true;
+    } else if (!down && s.down) {
+        out.fireMode = !s.used;
+        s = TogetherAState();
+    }
+    return out;
+}
+
 // Together mode's light and laser by hand (the owner, 2026-12-06, BF4-VR's accessory_toggle=trigger): with the gun in both hands (its pistol grip and
 // its front), a short pull of the other hand's trigger taps the game's weapon-light key, which switches the gun's light or laser on or off. Told at the
 // let-go, so a pull that grabs a charging handle, a lever or a slide (the hand then carries it) or is held past kLightTapMaxMs switches nothing, nor

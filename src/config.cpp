@@ -312,6 +312,9 @@ void Load(HMODULE self) {
     s.togetherScoutLook = ReadBool(L"together", L"scout_look", s.togetherScoutLook);
     s.togetherHeight = ReadFloat(L"together", L"height", s.togetherHeight);
     s.togetherXMenu = ReadBool(L"together", L"x_menu", s.togetherXMenu);
+    s.togetherYMenu = ReadBool(L"together", L"y_menu", s.togetherYMenu);
+    s.togetherAFireMode = ReadBool(L"together", L"a_firemode", s.togetherAFireMode);
+    s.stickStepUp = ReadBool(L"controllers", L"stick_step_up", s.stickStepUp);
     s.togetherLightTrigger = ReadBool(L"together", L"light_trigger", s.togetherLightTrigger);
     s.togetherLightKey = std::clamp(static_cast<int>(ReadFloat(L"together", L"light_key", static_cast<float>(s.togetherLightKey))), 1, 0xFF);
     s.renderFovDeg = ReadFloat(L"stereo", L"render_fov", s.renderFovDeg);

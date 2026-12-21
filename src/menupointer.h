@@ -3,6 +3,10 @@
 // The menu pointer (issue #1): the right controller's aim ray onto the flat screen of theater mode, as a spot on the game's
 // window. The flat screen is xr_runtime.cpp's quad: in the room space (LOCAL, recentered), centred at (0, 0, -distance),
 // facing +z, `width` wide and `height` high. The spot: u from the left, v from the top, 0..1 across the picture.
+// Together mode places the screen in front of the head instead (#93: xr_runtime.cpp's g_theaterPose): InScreen takes the aim into that screen's own
+// frame (its centre the origin, facing +z), where Aim with a distance of 0 finds the spot. Without it the pointer aimed at the old screen straight
+// ahead of the recenter, and after a death facing elsewhere the ray met nothing and the cursor never moved (the owner, 2026-12-21: "often times after
+// death ... you cannot use the pointer").
 // Pure: tools/menupointertest.cpp checks it.
 
 #include <cmath>
@@ -24,6 +28,18 @@ struct Spot {
 inline V Rotate(const Qn& q, const V& v) {
     const float tx = 2 * (q.y * v.z - q.z * v.y), ty = 2 * (q.z * v.x - q.x * v.z), tz = 2 * (q.x * v.y - q.y * v.x);
     return {v.x + q.w * tx + (q.y * tz - q.z * ty), v.y + q.w * ty + (q.z * tx - q.x * tz), v.z + q.w * tz + (q.x * ty - q.y * tx)};
+}
+
+inline Qn Conj(const Qn& q) { return {-q.x, -q.y, -q.z, q.w}; }
+inline Qn Mul(const Qn& a, const Qn& b) {
+    return {a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y, a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
+            a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w, a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z};
+}
+// The aim (from, turn, in the room) in the frame of a screen at screenAt turned by screenTurn.
+inline void InScreen(const V& screenAt, const Qn& screenTurn, V& from, Qn& turn) {
+    const Qn back = Conj(screenTurn);
+    from = Rotate(back, {from.x - screenAt.x, from.y - screenAt.y, from.z - screenAt.z});
+    turn = Mul(back, turn);
 }
 
 // from: the aim pose's place; turn: its orientation (OpenXR: it points along -z).

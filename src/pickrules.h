@@ -705,8 +705,14 @@ inline HandSlotOut HandSlot(const HandSlotIn& in) {
     const bool landedOk = (in.landed == 0 || in.landed == 1) && ((in.weapon >> in.landed) & 1u);
     if (in.drawn == Drawn::kOwnPath)
         return answer(0, "the Stinger, the SMAW or the train pistol: the first slot, their counts their own");
-    if ((in.drawn == Drawn::kRifle || in.drawn == Drawn::kHeld) && (in.told == 0 || in.told == 1))
+    if ((in.drawn == Drawn::kRifle || in.drawn == Drawn::kHeld) && (in.told == 0 || in.told == 1)) {
+        // (The drawn gun's name in one slot of the two, not the Lua's: that slot. After a revive the Lua's current slot stayed the M1911's while the
+        // M16A4 was drawn, so the rifle's magazine and pouch were the pistol's and its reload by hand was refused, the headset 2026-12-21.)
+        const unsigned named = in.byName & 3u;
+        if (in.known && (named == 1u || named == 2u) && (named == 1u ? 0 : 1) != in.told)
+            return answer(named == 1u ? 0 : 1, "by its name, not the client Lua's slot (together mode)");
         return answer(in.told, "the client Lua names it (together mode)");
+    }
     if (in.drawn == Drawn::kRifle || in.drawn == Drawn::kHeld) {
         const unsigned named = in.byName & in.weapon & 3u;
         const int sure = WordSlot(in, true), words = WordSlot(in, false);

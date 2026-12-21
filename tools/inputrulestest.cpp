@@ -2970,7 +2970,8 @@ void RowMenuLight() {
            press, back);
 
     const std::string input = ReadSource("src/input.cpp");
-    const bool xWired = input.find("inputrules::StepMenuX(g_menuX, x, menuX, config::Get().mode == config::Mode::Theater)") != std::string::npos &&
+    const bool xWired = input.find("inputrules::StepMenuX(g_menuX, menuY ? g_yAsRead : x, menuX, config::Get().mode == config::Mode::Theater)") != std::string::npos &&
+                        input.find("g_xForUse = YMenuOn() && x;") != std::string::npos &&
                         input.find("XButton(menuX ? false : x, now);") != std::string::npos;
     const bool lightWired = input.find("inputrules::StepLight(g_light, offPull, twoHandsFree, nowLight, lightOn)") != std::string::npos;
     Report("23c", "input.cpp: X's and the light's rules wired, X's campaign rules not run with the menu on", !input.empty() && xWired && lightWired,
@@ -2979,7 +2980,31 @@ void RowMenuLight() {
 
 }  // namespace
 
+// ---- 24: together mode's right A: a tap the fire mode, held 0.5 s the game's reload (StepTogetherA); the owner, 2026-12-21 ----
+void RowTogetherA() {
+    using inputrules::StepTogetherA;
+    inputrules::TogetherAState a;
+    const auto press = StepTogetherA(a, true, 1000, true);
+    const auto held = StepTogetherA(a, true, 1200, true);
+    const auto tap = StepTogetherA(a, false, 1300, true);
+    Report("24", "right A tapped: the fire mode at the let-go, nothing before", !press.fireMode && !press.reload && !held.fireMode && !held.reload &&
+           tap.fireMode && !tap.reload, "press %d/%d, held %d/%d, let go %d/%d", press.fireMode, press.reload, held.fireMode, held.reload, tap.fireMode, tap.reload);
+    inputrules::TogetherAState b;
+    StepTogetherA(b, true, 0, true);
+    const auto reach = StepTogetherA(b, true, inputrules::kAReloadMs, true);
+    const auto more = StepTogetherA(b, true, inputrules::kAReloadMs + 300, true);
+    const auto letGo = StepTogetherA(b, false, inputrules::kAReloadMs + 400, true);
+    Report("24", "right A held 0.5 s: the game's reload once, as the hold reaches it; no fire mode at the let-go",
+           reach.reload && !reach.fireMode && !more.reload && !letGo.fireMode && !letGo.reload, "reach %d, again %d, let go %d/%d", reach.reload, more.reload,
+           letGo.fireMode, letGo.reload);
+    inputrules::TogetherAState c;
+    StepTogetherA(c, true, 0, true);
+    const auto off = StepTogetherA(c, false, 100, false);
+    Report("24", "a_firemode off: nothing", !off.fireMode && !off.reload, "%d/%d", off.fireMode, off.reload);
+}
+
 int main() {
+    RowTogetherA();
     RowRelease();
     RowSay();
     RowRoundFire();

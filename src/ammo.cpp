@@ -835,6 +835,11 @@ void UpdateHandSlot() {
         if (camera::SafeRead(firing + kInHandState, &word, sizeof(word)))
             in.word[s] = word;
     }
+    // Together mode: no firing state behind a slot (ReadToldSlots), so the names are the client Lua's, matched the same way.
+    if (g_slotsTold.load(std::memory_order_relaxed) && row)
+        for (int s = 0; s < 2; ++s)
+            if (const char* name = g_slotNames[s].name; name[0] && recoilguns::SameName(name, row->blueprint))
+                in.byName |= 1u << s;
     const int was = g_handSlot.load(std::memory_order_relaxed);
     // (A pick since the last take: two guns of one kind, or one the table doesn't know, go where the game was last told to raise one.)
     if (const int picked = g_handPicked.exchange(-1, std::memory_order_relaxed); picked == 0 || picked == 1)
