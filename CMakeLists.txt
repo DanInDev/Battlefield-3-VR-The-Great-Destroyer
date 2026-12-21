@@ -1132,6 +1132,10 @@ add_executable(itemrowstest tools/itemrowstest.cpp)
 # chest, the pin pulled 5 cm within 10 cm, an overarm and an underarm throw at the hand's speed (5 percent), a slow let-go dropped, the pin in or
 # tracking lost put back, a grip far from the grenade pulling nothing, the teeth, either hand, the place turned and sized with the player.
 add_executable(grenadehandstest tools/grenadehandstest.cpp)
+# Which hand may take a grenade in together mode (src/grenadefree.h, the owner 2026-12-21: either hand, as long as it's a true free hand): the
+# table of everything a player holds (the guns one- and two-handed, the pistol, a magazine, every itemrows row) and each hand's answer; the
+# defibrillator takes both, the T-UGS the left alone; a new itemrows row without a decision fails.
+add_executable(grenadefreetest tools/grenadefreetest.cpp)
 # The medic bag, the ammo box, C4 and the mines let go of by hand (src/bagthrow.h, #97; gadgetrules' LetGoBag): held while the grip is (drawn with it held, or
 # closed on it later), a 4 m/s swing thrown at its speed along it (5 percent), stopped 0.1 s before still thrown, slow let go at the hand, opened
 # near its shoulder put back, tracking lost or the bag gone throwing nothing; the five gadgets' kinds by name, the mines set down and never thrown.

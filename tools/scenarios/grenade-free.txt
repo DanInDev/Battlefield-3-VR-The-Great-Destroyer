@@ -1,0 +1,51 @@
+title a grenade taken by either free hand, never by a hand that holds something (grenadefree.h, the owner 2026-12-21)
+# The grenade's place is bodyzones' right chest (0.11 -0.27 -0.10 from the eyes, sized with the player), for a head at 0 0 0 looking ahead.
+# The free line is said when it changes: the run starts from the defibrillator (neither hand free), so every state after is a change.
+rcon bfvr.sync give {me} Weapons/M67/U_M67 6
+rcon bfvr.sync give {me} Weapons/Gadgets/Defibrillator/U_Defib 5
+sim 0 head 0 0 0 0 0 0
+sim 0 right 0.15 -0.25 -0.40 0 0 0
+sim 0 left -0.15 -0.25 -0.40 0 0 0
+sim 0 right squeeze 1
+sim 0 left squeeze 1
+bench key 4
+sim 2.5 say paddles up
+log 5 Grenade: free to take one at the right chest: the left no \(it holds something\), the right no
+# a paddle's hand at the chest takes nothing
+mark
+sim 0 left squeeze 0 over 0.1
+sim 0.3 left 0.10 -0.27 -0.10 0 0 0 over 0.4
+sim 0.9 left squeeze 1 over 0.1
+sim 1.6 say left squeezed at the chest
+log 2 Grenade: the left hand squeezed at the right chest and took nothing
+never 1 Grenade: taken at the right chest
+sim 0 left squeeze 0
+sim 0 left -0.25 -0.45 -0.25 0 0 0 over 0.4
+sim 0.5 say left away
+# the rifle, one-handed in the right: the left is free and takes it, and puts it back (the pin in)
+bench key 1
+wait 2
+log 4 Grenade: free to take one at the right chest: the left yes, the right no
+sim 0 left 0.10 -0.27 -0.10 0 0 0 over 0.5
+sim 0.8 left squeeze 1 over 0.1
+sim 1.6 say left took
+log 2 Grenade: taken at the right chest by the left \(off\) hand
+sim 0 left -0.25 -0.45 -0.25 0 0 0 over 0.4
+sim 0.6 left squeeze 0 over 0.1
+sim 1.2 say left let go
+log 2 Grenade: put back
+wait 2
+# the right lets go of the rifle (to the sling): now both are free, and the right takes it
+sim 0 right squeeze 0 over 0.1
+sim 1.0 say right let go
+log 3 Grenade: free to take one at the right chest: the left yes, the right yes
+sim 0 right 0.11 -0.27 -0.10 0 0 0 over 0.5
+sim 0.8 right squeeze 1 over 0.1
+sim 1.6 say right took
+log 2 Grenade: taken at the right chest by the right \(gun\) hand
+sim 0 right 0.15 -0.25 -0.40 0 0 0 over 0.4
+sim 0.6 right squeeze 0 over 0.1
+sim 1.2 say right let go
+log 2 Grenade: put back
+wait 2
+bench key 1

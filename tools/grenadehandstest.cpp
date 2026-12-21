@@ -12,6 +12,7 @@
 //   4  the teeth (BF4-VR's): held at the mouth a moment, yanked away arms it; swept past doesn't
 //   5  either hand: with the gun away the gun hand takes it, the off hand pulls the pin, the gun hand throws; with the gun in hand never
 //   6  the place: bodyzones' grenade place in the room, turned and sized with the player: the left hand there takes, 15 cm off it doesn't
+//   7  the free-hand rule: a hand holding something (offFree, eitherHand false) neither takes nor claims; the other free one takes
 // Usage: grenadehandstest
 
 #include <cmath>
@@ -358,6 +359,43 @@ void Place() {
     Check(big.Step().event == Event::Taken, "a player 1.2 times the reference: the reach 1.2 times too (11 cm takes)");
 }
 
+void FreeHand() {
+    printf("7  the free-hand rule (grenadefree.h, the owner 2026-12-21): a hand that holds something takes nothing, and claims no grip\n");
+    Rig held;
+    held.frame.offFree = false;  // (the left on the handguard, or the defibrillator's paddle)
+    held.frame.offHand = held.frame.grenade;
+    grenadehands::Result r = held.Step();
+    Check(!r.offBusy, "the left holding something at the grenade: its grip not claimed");
+    held.frame.offGrip = true;
+    r = held.Step();
+    Check(r.event == Event::None && !r.holding, "its squeeze takes nothing");
+    Rig right;
+    right.frame.offFree = false;
+    right.frame.eitherHand = true;  // (the T-UGS in the left, the right free)
+    right.frame.gunHand = right.frame.grenade;
+    right.Step();
+    right.frame.gunGrip = true;
+    r = right.Step();
+    Check(r.event == Event::Taken && r.hand == 1, "the left busy, the right free: the right takes it");
+    Rig both;
+    both.frame.offFree = true;
+    both.frame.eitherHand = true;
+    both.frame.offHand = both.frame.grenade;
+    both.Step();
+    both.frame.offGrip = true;
+    r = both.Step();
+    Check(r.event == Event::Taken && r.hand == 0, "both free (the gun slung): the left takes as before");
+    Rig neither;
+    neither.frame.offFree = false;
+    neither.frame.eitherHand = false;  // (the rifle two-handed, the defibrillator)
+    neither.frame.offHand = neither.frame.grenade;
+    neither.frame.gunHand = neither.frame.grenade;
+    neither.Step();
+    neither.frame.offGrip = neither.frame.gunGrip = true;
+    r = neither.Step();
+    Check(r.event == Event::None && !r.offBusy && !r.gunBusy, "neither free: nothing taken, no grip claimed");
+}
+
 }  // namespace
 
 int main() {
@@ -367,6 +405,7 @@ int main() {
     Teeth();
     EitherHand();
     Place();
+    FreeHand();
     printf("%d of %d passed\n", g_counted - g_failed, g_counted);
     return g_failed;
 }
