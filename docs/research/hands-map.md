@@ -44,6 +44,40 @@ then `heldtest 1` (a magazine) or `heldtest 7` (a belt): the old one out, a fres
   pouch), the M1014 and 870 MCS (shells one at a time: no scripted test loads a tube), the learned guns (none has a magazine by hand). Every gun's mechanics row exists (`gunfacts.h`,
 the shadow logs them), none acts yet but the M1911's.
 
+**The six left untried, 2026-12-21 (#115).** The same scripted run (`standin 1`, `benchhands 1`, both sim controllers lost, the gun given into its
+slot: `bfvr.sync give <me> <unlock> <slot>`, a sidearm in 1, else the give replaces slot 0; `ammo <me> empty`, `heldtest 1`), the M4A1 first as the control
+(0/124 -> 30/94 on the server):
+- **M98B:** held by its own row, but its row has no magazine by hand (`m98brows.h`: not built, it goes in with the bolt), so the game's reload only: the
+  table said "by hand, untried" wrongly.
+- **M9, MP-443, Glock 18:** held by their own rows (`Free hands: the M9 in hand ... m9gun`), but `heldtest 1` stops after its first squeeze ("left for the
+  front grip") and goes no further, the palms seen at rest or not; `heldtest 6` (the button) does nothing. The stand-in's scripted hand is a rifle's (the
+  fresh one rocked in 0.4 rad from under the well); a pistol's straight push up the grip has no script. Their reload by hand waits on the headset (row 123)
+  or a pistol script for `heldtest`.
+- **M1014, 870 MCS:** tubes, #38.
+**The M416, 2026-12-21 (#116).** Not a generic rifle: it's the campaign's own rifle (`Free hands: the rifle in hand ... its body m416gun (3.9 kg
+empty ...)`, `Recoil: the M416 set up from slot 0 (pose 1, body 12768)`), held by the campaign's fit, and its magazine is the campaign's pouch path
+(`pouch.cpp`, "Pouch:" lines), not `handmag`'s. So `heldtest` (handmag's scripted hand) never touches it, and `pouch.txt` `test 3` (the seated one drawn
+down) then `test 2` (a fresh one pushed up) with the gun empty on our server logged only "Pouch: on ... (a test's hand)": no magazine out, the server's
+0/0 unchanged. Why the pouch's test hand doesn't act on a server isn't traced yet (`hands.cpp` ~10262, `pouch::Update`). Headset row 124.
+**The MP7 on our server, 2026-12-21 (#117).** Given by `bfvr.sync give Morsien Weapons/MP7/U_MP7 0` with `mp7 1`: held by its own row ("Held gun: the MP7
+held by the mod ... its reload the game's own"), but a 20-frame `drawscan` shows its body 24186/0, its dots 108/24186 and its depth 24294/24294 and **no
+magazine**: neither the regular one's 576/468 (nor its rounds 468/0) nor the extended one's 816/0. `dumpown 576 468` and `dumpown 468 0` wrote nothing.
+Two blockers, in `HeldMagGun`'s order (`skin.cpp` ~18650 then ~18671): `reloadUnfitted` (`kReloadMeasured` false, `mp7rows.h`) refuses its hand first,
+and even past that `partRequired` would refuse it with no magazine drawn. And Z2 (its own reload recorded with `allrec`) can't be taken on our server
+till a magazine is drawn: the bare unlock path likely gives the gun with no magazine accessory (`Weapons/Common/NoSecondaryAccessory` draws
+the regular one, street-guns.md). Next: give it with its accessory (the server mod's `give` takes one unlock path), or record it in the campaign
+(the PLR SMG men's). Headset row 125.
+Later the same day: **given with `Weapons/Common/NoSecondaryAccessory`** (`bfvr.sync give Morsien Weapons/MP7/U_MP7 0 Weapons/Common/NoSecondaryAccessory`),
+its regular magazine is drawn (576/468, its rounds 468/0, depth 1044/1044), so the bare unlock was the cause. Its own reload is recorded in
+`build\mp7live\MP7_partial.bin` (`allrec 9` with `ammo pouch off`, `ammo <me> out`, the bench's `key R`: 1/125 -> 21/105; the magazine out by 5.0 s,
+the fresh one up 5.5-6.0 s, full by 6.0 s), with the body and magazine dumped in one pose (`build\mp7live`, the gloves' 13755/15051 copied from
+`build\acrlive`). Copy the recording out before weapon.txt is written again: a write with `allrec` gone still starts another 9 s that overwrites it.
+`magfit ... 576@468 3@24186@0 0 <lip> Mp7 ... grip MP7_partial.bin 5300 5950` puts the magazine where `mp7rows.h` has it (y -0.112..-0.034, z
+0.292..0.339) but fits nowhere: the game's hand is UNDER the magazine (its middle at y -0.147, the base at -0.112), pushing it up into the grip, so
+its hold is magfit's `base` grip, which needs `guns\mp7.bin`. The sim bench never makes a gun's shape: its install has no `build\gunshape.exe`
+("no gun's shape can be made on this PC"), a gap in `together-bench.ps1 install`. Next: the shape (copy `build\gunshape.exe` into the bench's
+`build`, hold the MP7), `magfit ... base shape guns\mp7.bin`, `boxway` for its way out and in, then `kReloadMeasured` and its hold, way and test.
+
 ## Launchers and underbarrels (#80): stage 2 reached by all seven
 
 | Item | Held by |

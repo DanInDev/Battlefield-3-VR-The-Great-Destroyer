@@ -326,7 +326,7 @@ bool Same(const FakeSway& a, const FakeSway& b) { return std::memcmp(&a, &b, siz
 void Acog() {
     g_sight = skin::SightNow{};
     g_sight.line[0] = 0.0f, g_sight.line[1] = 0.109f, g_sight.line[2] = 0.78f;
-    g_sight.up = 0.29f, g_sight.eyeZ = 0.148f, g_sight.power = 3.44f, g_sight.sight = 10;
+    g_sight.up = 0.29f, g_sight.eyeZ = 0.148f, g_sight.power = 3.44f, g_sight.sight = skin::kM416AcogSight;
     g_sight.glassZ = 0.349f, g_sight.haveGlass = true, g_sight.rearZ = 0.349f, g_sight.id = 12768;
 }
 // The sights' line's height at z (model).
@@ -1190,12 +1190,13 @@ int main() {
             s.sight = sight, s.power = power;
             return static_cast<int>(std::lround((recoilrun::EyeFactor(&row, s) - 1.0f) * 10.0f));
         };
-        const int heldAcog = columnOf(7, 3.44f), heldAcogOff = columnOf(7, 1.0f), m416Acog = columnOf(10, 3.44f), irons = columnOf(-1, 1.0f);
+        const int heldAcog = columnOf(7, 3.44f), heldAcogOff = columnOf(7, 1.0f), m416Acog = columnOf(skin::kM416AcogSight, 3.44f), irons = columnOf(-1, 1.0f);
         const bool others = columnOf(0, 3.44f) == 4 && columnOf(1, 6.0f) == 5 && columnOf(2, 2.95f) == 3 && columnOf(3, 1.82f) == 2 && columnOf(4, 1.0f) == 1 &&
-                            columnOf(5, 1.0f) == 2 && columnOf(6, 6.84f) == 7 && columnOf(8, 1.0f) == 1;  // (8 the RX01: the red dots' column, the Kobra's)
+                            columnOf(5, 1.0f) == 2 && columnOf(6, 6.84f) == 7 && columnOf(8, 1.0f) == 1 &&
+                            columnOf(10, 2.95f) == 3;  // (8 the RX01: the red dots' column, the Kobra's; 10 the M145: the PK-A's)
         Expect(heldAcog == 6 && heldAcogOff == 6 && m416Acog == 6 && irons == 0 && others,
-               "23 the held ACOG (kHeldSights' row 7, the bridge M249's) the ACOG's column as the M416's ACOG (10), its magnifying off too; every other row's as "
-               "before; irons the gun's own",
+               "23 the held ACOG (kHeldSights' row 7, the bridge M249's) the ACOG's column as the M416's ACOG (kM416AcogSight), its magnifying off too; every other row's "
+               "as before, the M145 (row 10) the PK-A's; irons the gun's own",
                "held ACOG %d (off %d), M416's %d, irons %d, the others as before %d", heldAcog, heldAcogOff, m416Acog, irons, others);
     }
 
