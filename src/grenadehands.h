@@ -24,6 +24,15 @@ inline V3 GrenadePlace(const V3& head, float yaw, bool leftHanded, const bodyzon
     return bodyzones::BodyPoint(head, yaw, bodyzones::kGrenade, leftHanded, size);
 }
 
+// The mouth, where the pin is bitten (the owner 2026-12-21: "bring the grenade below your eyes, near the mouth, to arm it"; BF4-VR's point, 2026-11-14):
+// 10 cm below the eyes and 8 cm ahead of them, in the head's own frame (y up, -z ahead), so it turns and tips with the head. Its place in the room
+// for the head's pose (eyes: the headset's own point between the eyes, not levelled: a head bowed brings its mouth down and forward with it).
+inline constexpr V3 kMouthFromEyes{0.0f, -0.10f, -0.08f};
+inline V3 MouthPoint(const V3& eyes, const bodyzones::Q4& q) {
+    const V3 m = bodyzones::Rotate(q, kMouthFromEyes);
+    return {eyes.x + m.x, eyes.y + m.y, eyes.z + m.z};
+}
+
 struct Frame {
     float seconds = 0.0f;  // since the last Update
     bool handsValid = false;
@@ -63,6 +72,7 @@ struct Result {
     int hand = 0;           // the hand holding it: 0 the off hand, 1 the gun hand (eitherHand)
     bool pinBitten = false;  // the pin in the teeth: yank the grenade away to pull it
     bool biteNow = false;    // this Update the teeth took it (a tick)
+    bool byTeeth = false;    // PinPulled: by the teeth (pinBitten is already false on that Update: the pin is out of them)
 };
 
 struct Config {
@@ -143,6 +153,7 @@ public:
                     armed_ = true;
                     bitten_ = pinHeld_ = false;
                     r.event = Event::PinPulled;
+                    r.byTeeth = true;
                 }
             }
             if (!armed_) {

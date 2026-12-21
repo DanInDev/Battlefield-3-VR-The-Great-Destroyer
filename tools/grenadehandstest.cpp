@@ -289,6 +289,66 @@ void Teeth() {
         pulled += r.event == Event::PinPulled;
     }
     Check(pulled == 1 && r.armed, "yanked away: the pin out, its event once (for the sound): %d", pulled);
+
+    // The owner 2026-12-21: "below your eyes, near the mouth". The mouth's place from the head (MouthPoint), the pull said as the teeth's.
+    const bodyzones::Q4 level{};
+    const V3 eyes{0.3f, 1.65f, -0.2f};
+    const V3 m = grenadehands::MouthPoint(eyes, level);
+    Check(Close(m.x, 0.3f, 1e-5f) && Close(m.y, 1.55f, 1e-5f) && Close(m.z, -0.28f, 1e-5f), "level head: the mouth 10 cm below the eyes, 8 cm ahead (%.2f %.2f %.2f)",
+          m.x, m.y, m.z);
+    const float s45 = 0.70710678f, c45 = 0.70710678f;  // (half of 90 degrees)
+    const V3 turned = grenadehands::MouthPoint(eyes, {0.0f, s45, 0.0f, c45});  // turned 90 degrees left: ahead is -x
+    Check(Close(turned.x, 0.22f, 1e-4f) && Close(turned.z, -0.2f, 1e-4f) && Close(turned.y, 1.55f, 1e-4f),
+          "head turned left 90 degrees: the mouth turns with it (%.3f %.3f %.3f)", turned.x, turned.y, turned.z);
+    const float s30 = 0.5f, c30 = 0.86602540f;  // (half of 60 degrees about x: looking down 60)
+    const V3 bowed = grenadehands::MouthPoint(eyes, {-s30, 0.0f, 0.0f, c30});
+    // (Bowed, the face turns down: the chin drops and comes back towards the neck, the mouth with it: lower, and less far ahead than level.)
+    Check(bowed.y < m.y - 0.01f && bowed.z > m.z + 0.03f, "looking down 60 degrees: the mouth tips with the head (y %.3f, z %.3f)", bowed.y, bowed.z);
+
+    // Where it is not: at the forehead (6 cm above the eyes), at the ear (12 cm to the side), at the chin's front (15 cm ahead): no bite.
+    const V3 notMouth[3] = {{0.0f, 0.06f, -0.04f}, {0.12f, -0.05f, 0.0f}, {0.0f, -0.10f, -0.25f}};
+    const char* names[3] = {"at the forehead", "at the ear", "a hand's width in front of the chin"};
+    for (int k = 0; k < 3; ++k) {
+        Rig h;
+        h.frame.hasMouth = true;
+        h.frame.mouth = grenadehands::MouthPoint({0.0f, 0.0f, 0.0f}, level);
+        h.frame.offHand = h.frame.grenade;
+        h.Step();
+        h.frame.offGrip = true;
+        h.Step();
+        h.Move(notMouth[k], 0.2f);
+        for (int i = 0; i < 45; ++i)
+            r = h.Step();
+        Check(!r.pinBitten && !r.armed, "held 0.5 s %s: no bite", names[k]);
+    }
+
+    // Either hand: the right holds it (the gun away) and bites; the pull is said as the teeth's (byTeeth), the bite ticked once.
+    Rig right;
+    right.frame.hasMouth = true;
+    right.frame.eitherHand = true;
+    right.frame.mouth = grenadehands::MouthPoint({0.0f, 0.0f, 0.0f}, level);
+    right.frame.gunHand = right.frame.grenade;
+    right.Step();
+    right.frame.gunGrip = true;
+    right.Step();
+    right.Move({0.0f, -0.10f, -0.10f}, 0.2f, true);
+    int bites = 0;
+    for (int i = 0; i < 27; ++i)
+        bites += right.Step().biteNow;
+    bool byTeeth = false;
+    pulled = 0;
+    for (int i = 1; i <= 14; ++i) {
+        right.frame.gunHand = {0.25f * i / 14.0f, -0.10f - 0.21f * i / 14.0f, -0.10f - 0.23f * i / 14.0f};
+        r = right.Step();
+        if (r.event == Event::PinPulled)
+            ++pulled, byTeeth = r.byTeeth;
+    }
+    Check(bites == 1 && pulled == 1 && byTeeth && r.armed && r.hand == 1, "the right hand's grenade: bitten once (%d), pulled by the teeth (said so: %d)", bites,
+          byTeeth);
+    // A pin pulled by hand is never said as the teeth's.
+    Rig hand;
+    hand.TakeArmed();
+    Check(hand.frame.offGrip && !hand.Step().byTeeth, "the pin by hand: byTeeth stays false");
 }
 
 void EitherHand() {

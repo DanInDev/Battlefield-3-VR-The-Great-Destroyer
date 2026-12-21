@@ -62,9 +62,8 @@ void GrenadeStep(const XrPosef& head) {
     }
     f.offGrip = RawSqueezeOf(0) > 0.5f;
     f.gunGrip = RawSqueezeOf(1) > 0.5f;
-    f.hasMouth = true;  // (the pin in the teeth, BF4-VR's: the mouth 10 cm below the eyes and 8 cm ahead)
-    const bodyzones::V3 mouthAt = bodyzones::Rotate(q, {0.0f, -0.10f, -0.08f});
-    f.mouth = {head.position.x + mouthAt.x, head.position.y + mouthAt.y, head.position.z + mouthAt.z};
+    f.hasMouth = true;  // (the pin in the teeth, BF4-VR's: the mouth 10 cm below the eyes and 8 cm ahead, turning and tipping with the head)
+    f.mouth = grenadehands::MouthPoint({head.position.x, head.position.y, head.position.z}, q);
     f.reachScale = size.scale;
     // (A death, a respawn or the last grenade gone ends a hold: never a frozen grip waiting on a let-go that would throw nothing, #54's review.)
     gunslots::Slots before;
@@ -88,6 +87,10 @@ void GrenadeStep(const XrPosef& head) {
     }
     gunslots::Slots slots;
     const bool slotsKnown = posebridge::GunSlots(slots);
+    if (r.biteNow) {
+        input::Buzz(r.hand, 0.4f, 0.03f);  // (a tick: the teeth have the pin; pull the grenade away to pull it)
+        Log("Grenade: the pin in the teeth (the %s hand's grenade at the mouth): pull it away to pull the pin", r.hand ? "right" : "left");
+    }
     switch (r.event) {
     case grenadehands::Event::Taken:
         g_grenadeSlotBefore = slotsKnown ? slots.current : -1;
@@ -95,7 +98,11 @@ void GrenadeStep(const XrPosef& head) {
             input::SelectKey(5) ? "pressed" : "not sent (bf3 not in front)");
         break;
     case grenadehands::Event::PinPulled:
-        Log("Grenade: the pin pulled (%s)", r.pinBitten ? "in the teeth" : "by hand");
+        // (The M67's own pin sound, cut from the player's game files at the mod's start, as the campaign's grenades play it; a firm buzz in the
+        // holding hand: the pin is out, the grenade is live.)
+        sounds::Play("pin_m67");
+        input::Buzz(r.hand, 0.8f, 0.06f);
+        Log("Grenade: the pin pulled (%s)", r.byTeeth ? "in the teeth" : "by hand");
         break;
     case grenadehands::Event::Thrown:
     case grenadehands::Event::Dropped: {
