@@ -409,6 +409,8 @@ void MagazineCheck() {
     Check(away != nullptr && std::strstr(away, "looked at") != nullptr, "the eyes ahead: \"%s\"", away ? away : "(none)");
     const char* back = wristglance::Refusal(LookAt(kEyes, mag), GripWithPoint(mag, {0, 0, -1}, {0, 1, 0}, c.offset), c);
     Check(back != nullptr && std::strstr(back, "palm") != nullptr, "its back to the eyes: \"%s\"", back ? back : "(none)");
+}
+
 // The map only with the hand free (#110).
 void MapHandFree() {
     printf("10 the map only with the hand free\n");
