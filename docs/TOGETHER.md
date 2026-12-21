@@ -85,6 +85,9 @@ Bots spawn once a player has joined; don't spawn them by hand on an empty server
 RCON, for example `server\vu-server.ps1 rcon funbots.config.BotsAttackPlayers false`. They last until the server stops (fun-bots
 saves none set over RCON). **All players on one team against bots:** `server\vu-server.ps1 squad [<bots, 8>]` after each start
 (`off` for fun-bots' defaults), or `server\host.ps1`, which does it (docs/MULTIPLAYER.md "A dedicated server machine").
+**The bots' difficulty** (#113): `server\vu-server.ps1 difficulty peaceful|easy|medium|hard|extreme` sets all 17 fun-bots settings of
+`server\bot-difficulty.txt` (peaceful: they never attack the player; easy: the owner's nerf; medium: fun-bots' own), remembers the level in
+`<instance>\Admin\bfvr-bot-difficulty.txt` and sets it again after `rcon modList.ReloadExtensions` and at each `host.ps1` start.
 
 **A full server** (the owner's headset session, 2026-12-14, Damavand Peak Rush): `rcon vars.maxPlayers 32`, then
 `funbots.config.BotTeam 0`, `SpawnInBothTeams true`, `SpawnMode keep_playercount`, `InitNumberOfBots 30` (and

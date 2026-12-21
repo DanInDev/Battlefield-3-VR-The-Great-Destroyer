@@ -8,6 +8,9 @@
 #   server\vu-server.ps1 status                                process, instance files, key present, RCON serverInfo
 #   server\vu-server.ps1 bots                                  add fun-bots to ModList.txt (after it is unpacked)
 #   server\vu-server.ps1 squad [<bots>] | off               M1: players on US, fun-bots on RU only (after each start)
+#   server\vu-server.ps1 difficulty [peaceful|easy|medium|hard|extreme]   the bots' difficulty (server\bot-difficulty.txt, #113);
+#                                                   remembered in <instance>\Admin\bfvr-bot-difficulty.txt and set again after
+#                                                   'rcon modList.ReloadExtensions' (fun-bots forgets it); alone: says the remembered one
 #   server\vu-server.ps1 mod <name>                            copy server\mods\<name> into the instance and add it to
 #                                                   ModList.txt (a restart or 'rcon modList.ReloadExtensions' loads it)
 #   server\vu-server.ps1 rcon <word> [<word> ...]              one RCON command on 127.0.0.1:47200
@@ -26,7 +29,7 @@
 # The passwords setup generates go into Admin\Startup.txt in the instance folder (outside the repository).
 
 param(
-	[Parameter(Position = 0)][ValidateSet('setup', 'command', 'start', 'stop', 'status', 'bots', 'mod', 'rcon', 'join', 'invite', 'directory', 'squad')] [string]$Action = 'status',
+	[Parameter(Position = 0)][ValidateSet('setup', 'command', 'start', 'stop', 'status', 'bots', 'mod', 'rcon', 'join', 'invite', 'directory', 'squad', 'difficulty')] [string]$Action = 'status',
 	[Parameter(Position = 1, ValueFromRemainingArguments = $true)] [string[]]$Words,
 	[string]$InstancePath = (Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'Battlefield 3\Server'),
 	[string]$KeyPath,
@@ -208,6 +211,37 @@ function Get-RconPassword {
 	return $password
 }
 
+# The bots' difficulties (#113): server\bot-difficulty.txt's rows, "<level> <fun-bots setting> <value>", by level.
+function Get-BotLevels {
+	$file = Join-Path $PSScriptRoot 'bot-difficulty.txt'
+	if (-not (Test-Path -LiteralPath $file)) { throw "Not found: $file" }
+	$levels = [ordered]@{}
+	foreach ($line in Get-Content -LiteralPath $file) {
+		$t = $line.Trim()
+		if (-not $t -or $t.StartsWith('#')) { continue }
+		$parts = $t -split '\s+'
+		if ($parts.Count -ne 3) { throw "bot-difficulty.txt: not '<level> <setting> <value>': $t" }
+		if (-not $levels.Contains($parts[0])) { $levels[$parts[0]] = [ordered]@{} }
+		$levels[$parts[0]][$parts[1]] = $parts[2]
+	}
+	return $levels
+}
+
+function Get-BotLevelFile { Join-Path $InstancePath 'Admin\bfvr-bot-difficulty.txt' }
+
+# Sets a level's every setting over RCON; $null when all took, else what fun-bots refused.
+function Set-BotLevel([string]$Level, [string]$Password) {
+	$levels = Get-BotLevels
+	if (-not $levels.Contains($Level)) { throw "No bot difficulty '$Level' (bot-difficulty.txt has: $($levels.Keys -join ', '))." }
+	$bad = @()
+	foreach ($name in $levels[$Level].Keys) {
+		$answer = (Invoke-Rcon @("funbots.config.$name", $levels[$Level][$name]) $Password) -join ' '
+		if ($answer -ne 'OK') { $bad += "$name $($levels[$Level][$name]): $answer" }
+	}
+	if ($bad) { return ($bad -join '; ') }
+	return $null
+}
+
 switch ($Action) {
 	'setup' {
 		if (-not (Test-Path -LiteralPath $template)) { throw "Template not found: $template" }
@@ -361,9 +395,34 @@ switch ($Action) {
 		if ($off) { Write-Host 'fun-bots back to its defaults (bots in both teams, balanced).' }
 		else { Write-Host "Squad against bots: players on US (team 1), $bots bots on RU (team 2) and 2 more a further player. A player already on RU switches team once." }
 	}
+	'difficulty' {
+		$file = Get-BotLevelFile
+		if (-not $Words -or -not $Words.Count) {
+			$was = if (Test-Path -LiteralPath $file) { "$(Get-Content -LiteralPath $file -Raw)".Trim() } else { '' }
+			Write-Host $(if ($was) { "The bots' difficulty: $was (set again after a mod reload)." } else { "No bot difficulty set: fun-bots as it is (its own, or the squad's)." })
+			break
+		}
+		if (-not ((Get-ModNames) -contains 'fun-bots')) { throw 'fun-bots is not in ModList.txt (server\vu-server.ps1 bots, docs/TOGETHER.md "Bots").' }
+		$level = $Words[0].ToLowerInvariant()
+		$bad = Set-BotLevel $level (Get-RconPassword)
+		if ($bad) { Write-Host "fun-bots refused: $bad"; exit 1 }
+		[IO.File]::WriteAllText($file, $level, (New-Object Text.UTF8Encoding($false)))
+		Write-Host "The bots' difficulty: $level ($((Get-BotLevels)[$level].Count) fun-bots settings set)."
+	}
 	'rcon' {
 		if (-not $Words -or -not $Words.Count) { throw 'Usage: server\vu-server.ps1 rcon <command> [<argument> ...]' }
-		(Invoke-Rcon $Words (Get-RconPassword)) -join ' '
+		$password = Get-RconPassword
+		(Invoke-Rcon $Words $password) -join ' '
+		# A mod reload resets fun-bots' settings (#66, #113): the remembered difficulty again once it has loaded.
+		$file = Get-BotLevelFile
+		if ($Words[0] -eq 'modList.ReloadExtensions' -and (Test-Path -LiteralPath $file)) {
+			$level = "$(Get-Content -LiteralPath $file -Raw)".Trim()
+			if ($level) {
+				Start-Sleep -Seconds 15
+				$bad = Set-BotLevel $level $password
+				Write-Host $(if ($bad) { "The bots' difficulty ($level) not set again: $bad" } else { "The bots' difficulty ($level) set again after the reload." })
+			}
+		}
 	}
 	'directory' {
 		# The VR directory's heartbeat (docs/MULTIPLAYER.md): bfvr-sync told over RCON where to send it. The file is the host's, in the
