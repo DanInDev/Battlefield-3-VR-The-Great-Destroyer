@@ -187,7 +187,7 @@ int main() {
         std::stringstream all;
         all << in.rdbuf();
         const std::string src = all.str();
-        const size_t rule = src.find("const bool steers = pistolrules::SupportSteers(true, pistol, Length(model));");
+        const size_t rule = src.find("const bool steers = skin::PistolSteer() || pistolrules::SupportSteers(true, pistol, Length(model));");
         const size_t give = rule == std::string::npos ? rule : src.find("GiveSteer(model, apart, between, triggerTurn, headTurn);", rule);
         const bool wired = rule != std::string::npos && give != std::string::npos && give - rule < 700 && src.find("if (!steers)\n        return;", rule) < give;
         Check(pistolHeld && rifle && near && off && wired, "p11",
