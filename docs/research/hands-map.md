@@ -54,6 +54,11 @@ slot: `bfvr.sync give <me> <unlock> <slot>`, a sidearm in 1, else the give repla
   fresh one rocked in 0.4 rad from under the well); a pistol's straight push up the grip has no script. Their reload by hand waits on the headset (row 123)
   or a pistol script for `heldtest`.
 - **M1014, 870 MCS:** tubes, #38.
+**The M416, 2026-12-21 (#116).** Not a generic rifle: it's the campaign's own rifle (`Free hands: the rifle in hand ... its body m416gun (3.9 kg
+empty ...)`, `Recoil: the M416 set up from slot 0 (pose 1, body 12768)`), held by the campaign's fit, and its magazine is the campaign's pouch path
+(`pouch.cpp`, "Pouch:" lines), not `handmag`'s. So `heldtest` (handmag's scripted hand) never touches it, and `pouch.txt` `test 3` (the seated one drawn
+down) then `test 2` (a fresh one pushed up) with the gun empty on our server logged only "Pouch: on ... (a test's hand)": no magazine out, the server's
+0/0 unchanged. Why the pouch's test hand doesn't act on a server isn't traced yet (`hands.cpp` ~10262, `pouch::Update`). Headset row 124.
 
 ## Launchers and underbarrels (#80): stage 2 reached by all seven
 

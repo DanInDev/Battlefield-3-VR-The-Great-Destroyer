@@ -44,7 +44,7 @@ still to come for most of them.
 | F2000 | Assault rifle | yes, its own fit | by hand |  |
 | A-91 | Assault rifle | yes, learned (placeholder weight) | game reload only (right A held) |  |
 | L85A2 | Assault rifle | yes, learned (placeholder weight) | game reload only (right A held) | placeholder recoil and bullet speed |
-| M416 | Assault rifle | yes, as a generic rifle | game reload only (right A held) |  |
+| M416 | Assault rifle | yes, its own fit | by hand, not yet tried on a server | the campaign's own rifle: its magazine by the campaign's pouch path (#116) |
 | RPK-74M | LMG | yes, its own fit | by hand |  |
 | M240B | LMG | yes, its own fit | by hand (the belt) |  |
 | M249 | LMG | yes, its own fit | by hand (the belt) |  |

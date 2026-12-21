@@ -12,14 +12,13 @@ namespace gunstatus {
 enum class Held {
     kOwnRow,   // a hand-made row: its grip, palms and numbers fitted by hand
     kLearned,  // a row the learner made (heldguns.txt): held right, with a kind's placeholder weight and magazine
-    kGeneric,  // the generic rifle's row: held, its own shape not known
 };
 
 // Its reload in the hands, on our server.
 enum class Reload {
     kByHand,   // magazine out, a fresh one from the belly, home, the handle: the server's count right after (2026-12-20)
     kBelt,     // the belt's whole reload by hand: lid, box, belt, lid, handle (2026-12-20)
-    kUntried,  // its own row carries the campaign's reload by hand, not yet tried on a server
+    kUntried,  // its own row or the campaign's carries a reload by hand, not yet shown on a server
     kGame,     // the game's reload only (right A held, from the pouch): no reload by hand for it yet
 };
 
@@ -58,7 +57,7 @@ inline constexpr Gun kGuns[] = {
     {"F2000", "Assault rifle", Held::kOwnRow, Reload::kByHand, ""},
     {"A-91", "Assault rifle", Held::kLearned, Reload::kGame, ""},
     {"L85A2", "Assault rifle", Held::kLearned, Reload::kGame, "placeholder recoil and bullet speed"},
-    {"M416", "Assault rifle", Held::kGeneric, Reload::kGame, ""},
+    {"M416", "Assault rifle", Held::kOwnRow, Reload::kUntried, "the campaign's own rifle: its magazine by the campaign's pouch path (#116)"},
     {"RPK-74M", "LMG", Held::kOwnRow, Reload::kByHand, ""},
     {"M240B", "LMG", Held::kOwnRow, Reload::kBelt, ""},
     {"M249", "LMG", Held::kOwnRow, Reload::kBelt, ""},
@@ -83,7 +82,6 @@ inline const char* HeldWords(Held h) {
     switch (h) {
     case Held::kOwnRow: return "yes, its own fit";
     case Held::kLearned: return "yes, learned (placeholder weight)";
-    case Held::kGeneric: return "yes, as a generic rifle";
     }
     return "";
 }
