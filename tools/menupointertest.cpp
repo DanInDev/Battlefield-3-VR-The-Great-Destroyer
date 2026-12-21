@@ -2,6 +2,7 @@
 
 #include <cmath>
 #include <cstdio>
+#include <string>
 
 #include "../src/menupointer.h"
 
@@ -77,6 +78,13 @@ int main() {
     Check("still past 2 s: no longer", !still);
     Check("moved again: takes it back", menupointer::Moving(s, b, 0.011));
     Check("off the screen: no", !menupointer::Moving(s, menupointer::Spot{}, 0.011));
+
+    // #112: the gate named as MenuPointer logs it, the first that holds.
+    Check("Held: all clear, nothing named", menupointer::Held(true, true, true, true) == nullptr);
+    Check("Held: no aim named first", std::string(menupointer::Held(false, false, false, false)).find("aim not known") != std::string::npos);
+    Check("Held: another window in front", std::string(menupointer::Held(true, false, true, true)).find("not in front") != std::string::npos);
+    Check("Held: the ray off the screen", std::string(menupointer::Held(true, true, false, true)).find("misses the flat screen") != std::string::npos);
+    Check("Held: still", std::string(menupointer::Held(true, true, true, false)).find("held still") != std::string::npos);
 
     std::printf("menupointertest: %d of %d checks passed\n", g_counted - g_failed, g_counted);
     return g_failed;

@@ -80,4 +80,19 @@ inline bool Moving(Stillness& s, const Spot& spot, double dt, double after = 2.0
     return s.stillFor < after;
 }
 
+// Why the pointer leaves the cursor alone this frame, or nullptr while it moves it (#112, the owner 2026-12-21: after switching between the flat view and
+// VR the pointer "very often" didn't work; on the bench it worked after every switch, by the right B, the menu on Y and a death). MenuPointer logs it
+// as it changes, so a headset log says which gate held it. In order: the first that holds is the one named.
+inline const char* Held(bool aimKnown, bool gameInFront, bool spotOn, bool moving) {
+    if (!aimKnown)
+        return "the right controller's aim not known (not tracked, or the session not running)";
+    if (!gameInFront)
+        return "the game's window not in front (another window has the focus: the cursor and clicks would go there)";
+    if (!spotOn)
+        return "the controller's ray misses the flat screen (pointed away from it: B held twice places it in front again)";
+    if (!moving)
+        return "the controller held still over 2 s (the cursor left where it is, for the mouse; a move takes it back)";
+    return nullptr;
+}
+
 }  // namespace menupointer
