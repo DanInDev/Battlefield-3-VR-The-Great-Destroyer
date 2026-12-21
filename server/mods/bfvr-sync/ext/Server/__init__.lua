@@ -314,7 +314,7 @@ end)
 -- Anything it can't do (off, no gun, its magazine unknown) answers 'tap': the VR mod presses the game's own reload.
 
 local ammo = { on = true, pouch = true, minSwap = 0.8, applied = 0, taps = 0, ignored = 0, last = '-', outAt = {}, pending = {},
-	vrAt = vrAt, pouches = {}, pouchSince = 0, told = {}, forceVr = {}, loadedWas = {}, undone = 0, downAt = {} }
+	vrAt = vrAt, pouches = {}, pouchSince = 0, told = {}, forceVr = {}, loadedWas = {}, undone = 0, downAt = {}, kits = {}, carried = 0 }
 
 local function firingData(weapon)
 	return WeaponFiringData(weapon.weaponFiring.data).primaryFire
@@ -655,10 +655,26 @@ local function stepPouches()
 		if soldier ~= nil and soldier.isAlive and soldier.weaponsComponent ~= nil then
 			local mine, seenMine = {}, {}
 			local vr = ammo.on and ammo.pouch and pouchKept(player, old)
+			local wasDown = ammo.downAt[player.id] ~= nil
+			local kit = ammo.kits[player.id] or {}
+			ammo.kits[player.id] = kit
 			for slot = 1, 2 do
 				local weapon = soldier.weaponsComponent.weapons[slot]
 				if weapon ~= nil then
 					local p = old ~= nil and old[weapon.instanceId] or nil
+					-- A revive: the game hands the soldier new guns, empty (the rifle 30/94 went down, came back 0/0 three seconds later, the
+					-- headset 2026-12-21), so the pouch kept by the old guns matched nothing. Up from down, a gun in the slot it had, by the same
+					-- name and with nothing in it (a respawn's kit comes full): the old one's magazine and pouch go into it.
+					local was = kit[slot]
+					if p == nil and wasDown and vr and was ~= nil and was.name == weapon.name and weapon.primaryAmmo == 0 and
+						weapon.secondaryAmmo == 0 then
+						p = was.p
+						weapon.primaryAmmo = was.loaded
+						noteLoaded(weapon)
+						ammo.carried = ammo.carried + 1
+						ammo.last = string.format('%s: revived, %s carried over: %d loaded, %d in the pouch', player.name, weapon.name, was.loaded,
+							p.rounds)
+					end
 					local seen = oldSeen ~= nil and oldSeen[weapon.instanceId] or nil
 					seenMine[weapon.instanceId] = (seen ~= nil and seen > weapon.primaryAmmo) and seen or weapon.primaryAmmo
 					seenKeep[player.id] = seenMine
@@ -685,6 +701,7 @@ local function stepPouches()
 						end
 						noteLoaded(weapon)
 						mine[weapon.instanceId] = p
+						kit[slot] = { name = weapon.name, p = p, loaded = weapon.primaryAmmo }
 					elseif p ~= nil then
 						weapon.secondaryAmmo = weapon.secondaryAmmo + p.rounds
 						ammo.loadedWas[weapon.instanceId] = nil
@@ -711,6 +728,11 @@ local function stepPouches()
 	for id, _ in pairs(ammo.downAt) do
 		if keep[id] == nil then
 			ammo.downAt[id] = nil
+		end
+	end
+	for id, _ in pairs(ammo.kits) do
+		if keep[id] == nil and ammo.downAt[id] == nil then
+			ammo.kits[id] = nil -- (gone or down too long: a respawn's kit is its own)
 		end
 	end
 	ammo.pouches = keep
@@ -1283,8 +1305,9 @@ RCON:RegisterCommand('bfvr.sync', RemoteCommandFlag.RequiresLogin, function(comm
 			return { 'OK', 'ammo pouch ' .. args[3] }
 		end
 		if args[2] == nil then
-			return { 'OK', string.format('ammo %s pouch %s applied=%d taps=%d ignored=%d undone=%d pending=%d last=%s', ammo.on and 'on' or 'off',
-				ammo.pouch and 'on' or 'off', ammo.applied, ammo.taps, ammo.ignored, ammo.undone, #ammo.pending, ammo.last) }
+			return { 'OK', string.format('ammo %s pouch %s applied=%d taps=%d ignored=%d undone=%d carried=%d pending=%d last=%s',
+				ammo.on and 'on' or 'off', ammo.pouch and 'on' or 'off', ammo.applied, ammo.taps, ammo.ignored, ammo.undone, ammo.carried,
+				#ammo.pending, ammo.last) }
 		end
 		local player = PlayerManager:GetPlayerByName(args[2])
 		if player == nil then
