@@ -601,6 +601,8 @@ bool LauncherLeftGrip(float (*bones)[12], bool atRest = false);
 // The gun in hand's sights as its own row has them, for recoil's sight at the eye (design 6): the M416's, a held gun's (kHeldKinds). False for
 // none (the SMAW, the Stinger, the train pistol, a gun not drawn by the mod, a gun no hand holds). Render thread, from the last drawn frames (under
 // g_handsMutex); logged once a gun and sight.
+// SightNow::sight for the M416's own ACOG on the M416: not a row of skin.cpp's kHeldSights (it was 10 till the M145 took row 10, 2026-12-21).
+inline constexpr int kM416AcogSight = 20;
 struct SightNow {
     float line[3] = {};      // its sights' line at its muzzle (model): where its bullets start (kRifleSightsAtMuzzle, HeldKind::sights); on a held gun
                              // with a sight of kHeldSights drawn on it, that sight's line instead (through its glass, along the gun's)
@@ -608,8 +610,8 @@ struct SightNow {
     float eyeZ = 0.13f;      // the game's zoomed eye along z (the M416 0.148; the held guns 0.122-0.134)
     float power = 1.0f;      // the magnified sight drawn on it last frame (1: irons or a reflex, or the magnifying switched off)
     int sight = -1;          // which: kHeldSights' row (0 PSO-1, 1 PKS-07, 2 PK-A, 3 PK-AS, 4 Kobra, 5 EoTech, 6 the rifle scope, 7 the ACOG on a held gun: the
-                             // bridge M249's, the G3A3's; 8 the RX01; 9 the ballistic scope, the M98B's), 10 the M416's ACOG on the M416 (row 10 of the
-                             // table is free: a row 10 needs another number for the M416's), -1 none (irons)
+                             // bridge M249's, the G3A3's; 8 the RX01; 9 the ballistic scope, the M98B's; 10 the M145), kM416AcogSight the M416's ACOG on the
+                             // M416 (above every row), -1 none (irons)
     float glassZ = 0.0f;     // its rear glass along z (model), when haveGlass: any sight with glass drawn on it, magnifying or not (the Kobra's too)
     bool haveGlass = false;
     float rearZ = 0.0f;      // the gun's nearest point on that line toward the eye, along z (model): its rear glass; with none, where the gun itself
