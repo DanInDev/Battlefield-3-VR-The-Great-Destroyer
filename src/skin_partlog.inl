@@ -27,7 +27,7 @@ inline void NotePartPath(char path, UINT kindBody, UINT count, UINT start) {
 // gun's parts by its body's; put away or with the knife in the hand it is drawn nowhere, as the gun is. Lying or flying (no fresh move) it stays as before.
 // True: drawn (or hidden) here. Called for a first-person draw of the player's own palette while the rifle was drawn this frame or the last two.
 bool RideRiflePart(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, INT base, const Upload& u, uint32_t frameNow) {
-    // Only a draw learned as the M416's: seen in kRiflePartFrames frames with it drawn. Another gun's body, a gadget or arms the mod doesn't know, drawn
+    // Only a draw learned as the M416's: seen in kRiflePartFrames frames in a row with it drawn. Another gun's body, a gadget or arms the mod doesn't know, drawn
     // in the frame or two a switch has both, never get there, and keep the game's place as before.
     constexpr int kRiflePartFrames = 30;
     static std::unordered_map<uint64_t, std::pair<uint32_t, int>> s_seen;  // the draw: the last frame counted, how many frames
@@ -36,8 +36,12 @@ bool RideRiflePart(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, 
     {
         std::lock_guard lock(g_handsMutex);
         auto& [last, frames] = s_seen[(static_cast<uint64_t>(count) << 32) | start];
-        if (last != frameNow && frames < kRiflePartFrames)
-            last = frameNow, ++frames;
+        // Frames in a row (a part is drawn every frame the M416 is; another gun's draws overlap it a switch's 1-3 frames, again and again over a
+        // match): a gap of more than a frame starts the count again. Once learned it stays so for the launch.
+        if (last != frameNow && frames < kRiflePartFrames) {
+            frames = last && frameNow - last <= 1 ? frames + 1 : 1;
+            last = frameNow;
+        }
         if (frames < kRiflePartFrames)
             return false;
         // Put away (or the knife in the hand) newer than the hand's last move of it: drawn nowhere, as the gun is. (Not the 100 ms after it's taken in
