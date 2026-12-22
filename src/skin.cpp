@@ -13144,8 +13144,8 @@ constexpr HeldMagBones kSg553Bones{.gun = &sg553rows::kMag, .colour = sg553rows:
                                    .boxMin = {sg553rows::kBoxMin[0], sg553rows::kBoxMin[1], sg553rows::kBoxMin[2]},
                                    .boxMax = {sg553rows::kBoxMax[0], sg553rows::kBoxMax[1], sg553rows::kBoxMax[2]}, .reloadDoc = sg553rows::kReloadDoc};
 // The MP7 (mp7rows.h): its magazine a socket of its own up its grip (the Saiga 12K's form): the regular one 576/468 on its own bone 0, its rounds
-// 468/0 on theirs, its depth pass 1044/1044 (the rounds 0, the magazine 1); the extended one's three draws the alt ones. Its reload by hand refused
-// till its own recorded reload (reloadUnfitted), and only ever with its regular magazine drawn (partRequired).
+// 468/0 on theirs, its depth pass 1044/1044 (the rounds 0, the magazine 1); the extended one's three draws the alt ones. Its reload by hand measured
+// (#117, 2026-12-22: its own fitted hold and recorded way), and only ever with its regular magazine drawn (partRequired).
 constexpr HeldMagBones kMp7Bones{.gun = &mp7rows::kMag, .colour = -1, .spareColour = -1, .roundsCount = mp7rows::kRoundsCount,
                                  .roundsStart = mp7rows::kRoundsStart, .rounds = mp7rows::kRoundsBone, .depth = {-1, -1}, .spareDepth = -1,
                                  .lever = mp7rows::kHandleBone, .boxMin = {mp7rows::kBoxMin[0], mp7rows::kBoxMin[1], mp7rows::kBoxMin[2]},
@@ -13559,7 +13559,7 @@ constexpr HeldKind kHeldKinds[] = {
      !sg553rows::kReloadMeasured},
     // The MP7 (mp7rows.h, measured in Comrades 2026-12-09 in Dima's hands): its frame bone 3, its sights its irons' two dots' line, level, at the
     // muzzle's distance, its muzzle the barrel's front, its port its shell effect's place. Its palms the game's own at rest, and its zoomed eye on its
-    // irons (its kHeldEyes row), measured. Its magazine by hand refused till its own recorded reload (reloadUnfitted, its line naming its own note),
+    // irons (its kHeldEyes row), measured. Its magazine by hand its own (#117, 2026-12-22: its fitted hold and recorded way),
     // and only with its regular magazine drawn (kMp7Bones' partRequired). "mp7 0" the game's own MP7, as before it.
     {mp7rows::kBody, mp7rows::kFrameBone, mp7rows::kUp, {mp7rows::kSights[0], mp7rows::kSights[1], mp7rows::kSights[2]},
      {mp7rows::kMuzzle[0], mp7rows::kMuzzle[1], mp7rows::kMuzzle[2]}, {mp7rows::kPort[0], mp7rows::kPort[1], mp7rows::kPort[2]},

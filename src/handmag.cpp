@@ -571,7 +571,7 @@ bool OnMagazine(const Gun& gun, const float* from, float palmUp) {
     // A pistol's (a magazine taken seated by its floorplate: the grip is round all of it but that): only from below the floorplate. A hand up on the grip,
     // its palm round it whichever way it faces, is the other hand cupping the pistol, the front grip's (#90: freehands test 16's left on the M1911's
     // grip, 2.8 cm above its take and 4 cm from it, took the seated magazine at every squeeze but the first, and the pistol stayed in one hand).
-    if (gun.seatedHold)
+    if (gun.seatedHold || gun.inGrip)
         return from[1] < -kGrabLow;
     return from[1] < -kGrabLow || palmUp <= kPalmUp;
 }
@@ -1142,7 +1142,8 @@ static Result Step(const Frame& f) {
             Transform(gunInverse, f.palm, palmOnGun);
         const float toFront = FrontApart(onGun, g_frontByPalm ? palmOnGun : nullptr, f.frontGrip);
         // The trigger isn't the front grip's: near enough is enough. The grip, only with the hand on the magazine or the lever and not on its way to the gun.
-        const bool onMagazine = (crossedGrip ? OnMagazine(gun, from, palmFaces[1]) : Length(from) <= kGrabReach && from[2] <= GrabForward(gun)) || baseTakes;
+        const bool onMagazine = (crossedGrip ? OnMagazine(gun, from, palmFaces[1]) : Length(from) <= kGrabReach && from[2] <= GrabForward(gun) &&
+                                                                                          (!gun.inGrip || from[1] < -kGrabLow)) || baseTakes;
         const bool onLever = crossedGrip ? toLever < kLeverReachGrip && toLever < toFront : toLever < kLeverReach;
         // A wide box taken anywhere along it (Gun::wide): by its far end it's under the lever's knob (the M249's pouch's right end, 9.9 cm under its
         // handle's), and the nearer of the two is taken there, not the lever first; but only a hand on the box, below its top, its palm not up as a

@@ -584,7 +584,7 @@ void M3(const std::string& dir) {
 void B1() {
     // HeldMagGun: a row with reloadUnfitted and no standInReload gives no magazine but for "unfitted 1". The MP7's reload measured (#117, 2026-12-22:
     // its hold fitted by its base, its way its own reload's): its row no longer reloadUnfitted, so HeldMagGun gives it, and X held / its button its own.
-    const bool hand = kMag.hold != nullptr && kMag.fingers != nullptr && kMag.way != nullptr;
+    const bool hand = kMag.hold != nullptr && kMag.fingers != nullptr && kMag.way != nullptr && kMag.inGrip;  // (inGrip: taken from below its plate only)
     const bool reloadUnfitted = !kReloadMeasured, standInReload = false;
     const auto heldMagGun = [&](bool unfitted) { return reloadUnfitted && !standInReload && !unfitted ? nullptr : &kMag; };
     const bool given = heldMagGun(false) == &kMag && heldMagGun(true) == &kMag;

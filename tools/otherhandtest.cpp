@@ -142,7 +142,7 @@ const Rig kRigs[] = {
      {f2000rows::kLeftPalm[0], f2000rows::kLeftPalm[1], f2000rows::kLeftPalm[2]}},
     // The SG 553 (sg553rows.h, Comrades' street, measured 2026-12-09, the street guns' lane: on unless weapon.txt says "sg553 0"): an AK's magazine on
     // its own hook with a bolt catch (its release on the left), its handle a knob on the gun's right with fitted hands over the top and from below; its
-    // palms its own measured rest. (The MP7's reload by hand is refused till its own recorded reload, mp7rows.h kReloadMeasured: not here till then.)
+    // palms its own measured rest. (The MP7's reload by hand measured since #117, 2026-12-22: not in this list yet.)
     {"SG 553", &sg553rows::kMag, {sg553rows::kRightPalm[0], sg553rows::kRightPalm[1], sg553rows::kRightPalm[2]},
      {sg553rows::kLeftPalm[0], sg553rows::kLeftPalm[1], sg553rows::kLeftPalm[2]}},
     // The G36C (g36crows.h, Comrades' police, measured 2026-12-09, the street guns' lane: on unless weapon.txt says "g36c 0"): a curved magazine on its

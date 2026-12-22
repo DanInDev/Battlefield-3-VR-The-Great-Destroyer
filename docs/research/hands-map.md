@@ -83,7 +83,7 @@ its hold is magfit's `base` grip, which needs `guns\mp7.bin`. The sim bench neve
 MP7_partial.bin 24186@0 3 576@468 0 0 -0.104 0.319 0 -0.073 0.3155 4000 4610 5300 6200 Mp7 src\magposes\mp7_way.h free 0.08 onstart 5450`: out straight down
 8 cm then tipped away, in from 7 cm below turned 9.6 degrees in 0.27 s. The MP7's only hold is that base table (its magazine is inside the grip but
 its plate: no middle grip, no second base grip). `kReloadMeasured` true. Sim bench, `mp7 1`, `heldtest 1` on an emptied MP7: the seated one out of
-the grip, a fresh one from the belly home, the T handle drawn 60 mm; the server 0/0 -> 20/148.
+the grip, a fresh one from the belly home, the T handle drawn 60 mm; the server 0/0 -> 20/148. Its take only from below the plate (`Gun::inGrip`, the pistols' rule): the take is the grip's foot, where the other hand wraps the grip.
 
 ## Launchers and underbarrels (#80): stage 2 reached by all seven
 
