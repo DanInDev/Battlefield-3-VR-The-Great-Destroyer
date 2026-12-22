@@ -151,6 +151,38 @@ void Points() {
     Check(s.Small() == "SPOT ASSIST", "a spot: %s", s.Small().c_str());
     s.Add(25, 70000, 9999), s.Add(5, 70000, -1);
     Check(s.Big() == "+30" && s.Small().empty(), "an unknown reason, or none told: the points alone");
+    {
+        // (#127: the column, each event a line, the newest flying in on top)
+        Score c;
+        Score::Placed col[Score::kLines + 1];
+        c.Add(100, 1000), c.Add(10, 1000), c.Kill(true, 1020);
+        int n = c.Column(1020, col);
+        Check(n == 1 && col[0].text == "HEADSHOT +110" && col[0].fly < 0.3f, "a headshot's points and word one line, just flying in: %s (%.2f)", n ? col[0].text.c_str() : "-", n ? col[0].fly : 0.0f);
+        n = c.Column(1300, col);
+        Check(n == 1 && col[0].fly == 1.0f && col[0].slot == 0.0f && col[0].alpha == 1.0f, "in place after %d ms", static_cast<int>(Score::kFly));
+        c.Add(25, 1500, 59);
+        n = c.Column(1500, col);
+        Check(n == 2 && col[0].text == "SUPPRESSION ASSIST +25" && col[0].alpha == 0.0f && col[1].slot == 0.0f, "a new one comes on top; the older not moved yet");
+        n = c.Column(1590, col);
+        Check(n == 2 && col[1].slot > 0.5f && col[1].slot < 1.0f && col[0].fly > 0.5f && col[0].fly < 1.0f, "halfway: the older %.2f lines down, the new %.2f in", n == 2 ? col[1].slot : 0.0f, n ? col[0].fly : 0.0f);
+        c.Kill(false, 2000), c.Add(100, 2050);
+        c.Add(10, 2500, 70), c.Add(10, 2700, 70);
+        n = c.Column(3000, col);
+        Check(n == 4 && col[0].text == "RESUPPLY +20" && col[1].text == "KILL +100" && col[3].text == "HEADSHOT +110" && col[3].slot == 3.0f,
+              "a kill's word first then its points one line; a resupply again adds to its line: %s / %s / %s / %s", col[0].text.c_str(), col[1].text.c_str(),
+              col[2].text.c_str(), col[3].text.c_str());
+        c.Add(50, 3100, 80);
+        n = c.Column(3100 + Score::kFly / 2, col);
+        Check(n == 5 && col[4].text == "HEADSHOT +110" && col[4].alpha > 0.2f && col[4].alpha < 0.8f && col[4].slot > 3.0f, "a fifth pushes the oldest out, fading (%.2f)", n == 5 ? col[4].alpha : -1.0f);
+        c.Add(20, 3400, 81);
+        n = c.Column(3700, col);
+        Check(n == 5 && col[4].text == "SUPPRESSION ASSIST +25" && col[4].alpha == 0.0f, "a sixth: the oldest gone, the next one out");
+        Check(c.Column(3400 + Score::kShow, col) == 0 && c.Big() == "+325", "the column gone with the sum (%s)", c.Big().c_str());
+        Score fresh;
+        fresh.Add(100, 10);
+        n = fresh.Column(200, col);
+        Check(n == 1 && col[0].text == "+100", "points with no word: the number alone");
+    }
     Check(std::string(Reason(0)).empty() && std::string(Reason(50)).empty() && std::string(Reason(63)) == "REVIVE" &&
               std::string(Reason(80)) == "FLAG CAPTURED" && std::string(Reason(88)) == "M-COM DESTROYED",
           "the kill's and headshot's own say nothing; the rest their words");

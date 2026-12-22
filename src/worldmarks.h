@@ -291,21 +291,74 @@ inline const char* Reason(int stat) {
 
 // Points won close together are one sum, as the game's own (a kill's 100 and its headshot's 10: 110). Under them a kill's words, or else the last
 // reason told (Reason).
+// And the column (#127, the owner 2026-12-22: "make the text stack in a column when new text flies in"): under the sum, each event of the burst a
+// line of its own ("HEADSHOT 110", "SUPPRESSION ASSIST 25"), the newest on top flying in from the side, the older pushed down a line; the oldest past
+// kLines slides out fading. A kill's points and its word are one line (they come within kPair of each other, either first); a reason told again
+// soon after adds to its line (two resupplies: RESUPPLY 20).
 class Score {
 public:
     static constexpr uint64_t kShow = 2000, kFade = 400, kJoin = 1500;
+    static constexpr int kLines = 4;
+    static constexpr uint64_t kFly = 180, kPair = 300;
+    struct Line {
+        std::string words;  // a kill's word or the reason; "" points with none (yet)
+        int points = 0;
+        bool kill = false;
+        uint64_t at = 0;    // when it came (merges don't move it)
+    };
+    // A line's place in the column now: slot 0 the newest's (under the sum), fractions while they move; fly 0 still coming in from the side, 1 in
+    // place; alpha its own (the column's as a whole is Level's).
+    struct Placed {
+        std::string text;
+        float slot = 0.0f, fly = 1.0f, alpha = 1.0f;
+    };
     void Add(int points, uint64_t now, int stat = -1) {
         if (points == 0 || points < -10000 || points > 10000)
             return;
         Open(now);
         points_ += points;
-        if (*Reason(stat))
-            reason_ = Reason(stat);
+        const char* why = Reason(stat);
+        if (*why)
+            reason_ = why;
+        Line* last = count_ ? &lines_[0] : nullptr;
+        if (!*why && last && now - last->at <= kPair && (last->words.empty() || last->kill))
+            last->points += points;  // (a kill's points with its word, either first, and a headshot's bonus with them)
+        else if (*why && last && last->words == why && !last->kill)
+            last->points += points;
+        else
+            Push({why, points, false, now});
     }
     void Kill(bool head, uint64_t now) {
         Open(now);
         ++kills_;
         head_ = head_ || head;
+        Line* last = count_ ? &lines_[0] : nullptr;
+        if (last && now - last->at <= kPair && last->words.empty()) {
+            last->words = head ? "HEADSHOT" : "KILL";
+            last->kill = true;
+        } else {
+            Push({head ? "HEADSHOT" : "KILL", 0, true, now});
+        }
+    }
+    // The column now: up to kLines + 1 lines (the last one sliding out), newest first.
+    int Column(uint64_t now, Placed (&out)[kLines + 1]) const {
+        if (!at_ || now - at_ >= kShow)
+            return 0;
+        auto ease = [](float t) { return t <= 0.0f ? 0.0f : t >= 1.0f ? 1.0f : 1.0f - (1.0f - t) * (1.0f - t); };
+        const float push = count_ ? ease(static_cast<float>(now - lines_[0].at) / kFly) : 1.0f;
+        int n = 0;
+        for (int i = 0; i < count_; ++i) {
+            const Line& l = lines_[i];
+            Placed& p = out[n];
+            p.text = l.points ? (l.words.empty() ? "" : l.words + " ") + (l.points > 0 ? "+" : "") + std::to_string(l.points) : l.words;
+            if (p.text.empty())
+                continue;
+            p.fly = i == 0 ? push : 1.0f;
+            p.slot = i == 0 ? 0.0f : static_cast<float>(i) - 1.0f + push;
+            p.alpha = i == 0 ? push : i == kLines ? 1.0f - push : 1.0f;
+            ++n;
+        }
+        return n;
     }
     float Level(uint64_t now) const {
         if (!at_ || (points_ == 0 && kills_ == 0) || now - at_ >= kShow)
@@ -326,9 +379,17 @@ public:
 private:
     void Open(uint64_t now) {
         if (!at_ || now - at_ >= kJoin)
-            points_ = kills_ = 0, head_ = false, from_ = now, reason_.clear();
+            points_ = kills_ = 0, head_ = false, from_ = now, reason_.clear(), count_ = 0;
         at_ = now;
     }
+    void Push(const Line& l) {
+        for (int i = (count_ < kLines + 1 ? count_ : kLines); i > 0; --i)
+            lines_[i] = lines_[i - 1];
+        lines_[0] = l;
+        count_ = count_ < kLines + 1 ? count_ + 1 : kLines + 1;
+    }
+    Line lines_[kLines + 1];
+    int count_ = 0;
     int points_ = 0, kills_ = 0;
     bool head_ = false;
     std::string reason_;
