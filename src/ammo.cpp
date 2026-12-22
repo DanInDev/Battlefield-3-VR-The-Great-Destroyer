@@ -1687,7 +1687,7 @@ bool RoundsInHand(int& loaded) {
         return true;
     // A tube shotgun the mod counts, in the hands' slot (its count is its own: Firing leaves it out).
     if (const uintptr_t tube = g_tubeFiringNow.load(std::memory_order_relaxed);
-        tube && g_tubeSlotNow.load(std::memory_order_relaxed) == g_handSlot.load(std::memory_order_relaxed) && !skin::TrainPistolInHand() && skin::HeldTubeGun())
+        tube && tube != kTogetherTube && g_tubeSlotNow.load(std::memory_order_relaxed) == g_handSlot.load(std::memory_order_relaxed) && !skin::TrainPistolInHand() && skin::HeldTubeGun())
         return ReadRaw(tube, loaded, spare);
     // The train's pistol (docs/research/pistol-manual-reload.md): the list's first slot, or the one the mod counts it in.
     const uintptr_t firing = FiringInSlot(g_pistol.firing ? g_pistol.slot : kRifleSlot);
@@ -2199,6 +2199,10 @@ void SetTubeByHand(bool on) {
 
 bool TubeLive() {
     return g_tubeLive.load(std::memory_order_relaxed);
+}
+
+bool TubeOnServer() {
+    return g_tubeFiringNow.load(std::memory_order_relaxed) == kTogetherTube;
 }
 
 bool TubeDry() {

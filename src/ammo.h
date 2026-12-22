@@ -143,6 +143,8 @@ pistolammo::Pull PistolPull(bool slideByHand);
 void SetTubeByHand(bool on);
 // Counted by the mod just now (the answers below mean something). Any thread.
 bool TubeLive();
+// The tube counted from the server's word (#38, ammo_tubetogether.inl): its reload by X held is the server's, as any gun's there (input.cpp).
+bool TubeOnServer();
 // ... and it is the gun drawn in the hands (the hands' slot, that slot's row the drawn gun's): the hands work it. Another tube shotgun drawn (the 870 and
 // the M1014 carried together) isn't worked on this one's count: UpdateTube puts this one away as it is and counts that one. Render thread.
 bool TubeDrawn();
