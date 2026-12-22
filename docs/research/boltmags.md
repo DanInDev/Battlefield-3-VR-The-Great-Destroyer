@@ -52,11 +52,13 @@ out by hand, a fresh one seated, the server's count 0/55 to 10/45, "a magazine s
 bolttest 1: "the fired case flies out of the port", "the magazine's top round up in front of the bolt (9 left under it)", "locked on a live round";
 the trigger: "the fire button down sent", the server's count 10 to 9. Bolt again, then heldtest 1 with rounds left: "the magazine out by hand (1
 loaded): the chamber as it was" (no shot taken), the count 1/53 to 11/43; the trigger then sent the shot with no refusal ("the fire button down
-sent", the bolt's "didn't fire" line absent), but the server's count stayed 11: the game's window had lost the focus at 13:42:21 and again
-at 13:45:20 (another program in front), so that last shot is the mod's side only. The SV-98: heldtest 1 the same, 0/55 to 10/45, the chamber kept.
+sent" at 13:45:01, the game's window in front since 13:44:57, the bolt's "didn't fire" line absent), but the server's count stayed 11 and
+no shot or recoil line followed: **unexplained, not checked**. A re-run (13:49) never joined: the client's window was refused the focus
+(another program in front) and stayed on the soldier screen. Next on the bench: a full M40A5 fired, the bolt worked, a reload with rounds
+left, the trigger, and the server's count. The SV-98: heldtest 1 the same, 0/55 to 10/45, the chamber kept.
 
 The verifier's first round (2026-12-22) found two faults, both fixed in this branch: a turn bolt gun run dry stayed "dry" by the lever's rule (no
-lever clears it on these), so after a reload by hand and the bolt worked the trigger was refused ("the chamber is empty: pull the lever"); and the
+lever clears it on these; with "boltbyhand 0", the game's bolt, too: a row with no handle is never held dry either), so after a reload by hand and the bolt worked the trigger was refused ("the chamber is empty: pull the lever"); and the
 server's count falling to the chambered round as the magazine came out was taken for a shot, losing the live round of a reload with rounds left.
 
 Not checked: how either hold feels in the headset (row 161); the M40A5's paddle and the SV-98's catch are placed from the real guns, not measured.

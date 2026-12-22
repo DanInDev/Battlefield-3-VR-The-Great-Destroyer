@@ -215,8 +215,12 @@ int main() {
               bolt.find("loaded < g_boltLoadedWas && skin::MagazineOut()") < bolt.find("const bool fired = turnbolt::Fire();"),
           "the magazine out by hand is no shot: a live round chambered stays live through a reload with rounds left");
     const std::string hands = ReadAll("src/hands.cpp");
-    Check(Has(hands, "if (magGun && skin::HeldTurnBolt())\r\n            g_heldDry = false;") || Has(hands, "if (magGun && skin::HeldTurnBolt())\n            g_heldDry = false;"),
-          "a turn bolt gun is never held dry by the lever's rule (its trigger is turnbolt's): it fires again once the bolt is worked after a reload by hand");
+    const char* noDry = "if (magGun && (skin::HeldTurnBolt() || magGun->leverTravel <= 0.0f))";
+    const size_t noDryAt = hands.find(noDry);
+    Check(noDryAt != std::string::npos && hands.find("g_heldDry = false;", noDryAt) < noDryAt + std::strlen(noDry) + 20 && m40a5rows::kMag.leverTravel <= 0.0f &&
+              sv98rows::kMag.leverTravel <= 0.0f,
+          "a turn bolt gun, and a row with no handle (these two, the bolt by hand on or off), never held dry by the lever's rule: it fires again after a "
+          "reload by hand");
     const std::string mag = ReadAll("src/handmag.cpp");
     Check(Has(mag, "const bool onLever = gun.leverTravel > 0.0f && (crossedGrip") && Has(mag, "if (gun.leverTravel > 0.0f && toLever < kLeverReachGrip"),
           "no handle to take on a gun with none (leverTravel 0): a fist at the frame's origin chambered a round on the sim bench before");
