@@ -2659,7 +2659,7 @@ std::atomic<int> g_slingDrawAsk{-1};
 std::atomic<int> g_arrivalDrawAsk{-1};  // (SlingDrawOnArrival)
 std::atomic<int> g_drawAtHandSlot{-1};  // (#131: DrawAtHand's slot, -1 none) and since when
 std::atomic<ULONGLONG> g_drawAtHandAt{0};
-constexpr ULONGLONG kDrawAtHandMs = 1500;
+constexpr ULONGLONG kDrawAtHandMs = 2000;  // (a retried key's switch at 1.2 s, the arrival's wait up to 0.6 s after: within it)
 float g_slingFrom[12] = {};
 ULONGLONG g_slingFromAt = 0;
 
