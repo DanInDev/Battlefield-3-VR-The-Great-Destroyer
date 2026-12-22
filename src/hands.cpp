@@ -104,6 +104,7 @@
 #include "vanknockrun.h"
 #include "views.h"
 #include "workhand.h"
+#include "worldmarks_draw.h"
 
 namespace {
 
@@ -4837,6 +4838,8 @@ pistolmag::Result PistolMagazine(skin::HandTargets& t, const pouch::Result& pouc
             Log("Pistol reload: a magazine taken at the belly, carried %s", g_pistolCarry->name);
         } else if (f.reached && *r.note) {
             Log("Pistol reload: the squeeze at the belly took nothing: %s", r.note);
+            if (std::strstr(r.note, "no rounds left"))
+                worldmarks::SayEmpty();
         }
         // One line each: what the magnetic catch did (to set its reach and angle from), and a near miss once it's out
         // of reach again.
@@ -10401,6 +10404,8 @@ void Update(const XrPosef& head) {
                 Log("Pouch: the %s hand let go of the seated magazine: it stays in (%s)", kHandName[heldSide], why);
         }
         const int magSide = magazine.side == 1 ? 1 : 0;  // whose hand its events are
+        if (magazine.squeezed && magazine.reached && !pistolMag && std::strstr(magazine.note, "no rounds left"))
+            worldmarks::SayEmpty();
         if (magazine.squeezed)
             Log("Pouch: the %s grip squeezed %.0f cm right, %.0f cm up, %.0f cm forward of the neck "
                 "(%.2f of the zone's size; %s): %s",
@@ -10819,8 +10824,11 @@ void Update(const XrPosef& head) {
                 Log("Held magazine: the %s hand works the %s's magazine, lever and the rest now", kHandName[heldSide], g_profile.name);
             s_heldSideWas = heldSide;
         }
-        if (heldMag.note && *heldMag.note)
+        if (heldMag.note && *heldMag.note) {
             Log("Held magazine: a squeeze at the belly took nothing%s: %s", byHand, heldMag.note);
+            if (std::strstr(heldMag.note, "no rounds left"))
+                worldmarks::SayEmpty();
+        }
         if (heldMag.spentSqueeze)
             g_freshBy[heldBy] = false;  // (the left's g_freshSqueeze)
         if (heldMag.took)

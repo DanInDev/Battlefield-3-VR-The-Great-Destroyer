@@ -31,6 +31,9 @@ struct Frame {
 bool Answer(const char* request, int& status, std::string& body);
 // The hand at the brow now: the Lua then tells people faster (its answer to /people/). Render thread.
 void NoteBrow(bool shown);
+// A squeeze for a magazine (or a round) that found none left: the gun's card says so for a few seconds (NO MAGAZINES, "the pouch is empty").
+// Any thread.
+void SayEmpty();
 // Anything to draw this frame. Render thread.
 bool Wanted(float brow);
 void Draw(const Frame& frame);
