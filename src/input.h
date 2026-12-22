@@ -222,6 +222,8 @@ float StandInPitch();  // radians
 void SetZoomHold(bool on);
 // weapon.txt "steadyhands 0": the controllers' tracking jumps left in.
 void SetSteadyHands(bool on);
+// weapon.txt "kitgrab 0": a dropped kit on a server not taken by reaching for it and gripping (#23, kitgrab.h; on by default): X held only.
+void SetKitGrab(bool on);
 // weapon.txt "forcehand 1": a test: the stand-in hand holds the gun even with the right controller awake.
 void SetForceHand(bool on);
 // Sprint is held (the left stick's click), or was let go of less than a second ago: the game's
