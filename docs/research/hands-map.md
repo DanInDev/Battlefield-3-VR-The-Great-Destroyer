@@ -22,13 +22,13 @@ tried on a server yet"): tried on the bench the same day, each held by its own r
 
 | Class | Hand-made row | Learned row | Stage 3 gaps |
 | --- | --- | --- | --- |
-| Sidearms (#79) | M1911, M9, MP-443, Glock 18 (their own rows on the M1911's rig: `m9rows.h`, `mp443rows.h`, `glock18rows.h`) | .44 Magnum (a revolver: its cylinder swings out, no magazine; dumped, `build\taurus44live`) | learned: placeholder weight and magazine |
+| Sidearms (#79) | M1911, M9, MP-443, Glock 18 (their own rows on the M1911's rig: `m9rows.h`, `mp443rows.h`, `glock18rows.h`); .44 Magnum (its cylinder by hand, `taurus44rows.h`, 2026-12-20) | none | |
 | PDWs (#77) | UMP-45, MP7, P90, AS Val | PP-2000, PDW-R | the same |
-| Carbines (#74) | AKS-74u, M4A1, SCAR-H, G36C, SG 553 | ACR | ACR: placeholder recoil and speed (its files unread) |
-| Assault rifles (#73) | AK-74M, AN-94, AEK-971, KH2002, G3A3, M16A4, F2000 | A-91, L85A2; M416 as the generic rifle | L85A2 the same as the ACR |
-| LMGs (#75) | RPK-74M, M240B, M249, PKP | Type 88, M60E4, M27 IAR | learned: placeholder weight |
+| Carbines (#74) | AKS-74u, M4A1, SCAR-H, G36C, SG 553, ACR (`acrrows.h`, 2026-12-20) | none | |
+| Assault rifles (#73) | AK-74M, AN-94, AEK-971, KH2002, G3A3, M16A4, F2000, A-91, L85A2 (2026-12-20) | M416 as the generic rifle | |
+| LMGs (#75) | RPK-74M, M240B, M249, PKP, M27 IAR (2026-12-20) | Type 88, M60E4 | learned: placeholder weight |
 | Shotguns (#77) | M1014, Saiga 12K, 870 MCS | USAS-12, DAO-12 | the same |
-| Sniper rifles (#76) | Mk11, M98B | M39 EMR, SVD, M40A5, SV-98 | the same |
+| Sniper rifles (#76) | Mk11, M98B, M39 EMR, SVD (2026-12-20) | M40A5, SV-98 | the same |
 
 Stage 4: the hand-made rows carry their campaign mechanics (magazines, handles, bolts, the 870's shells) where those were fitted; in
 together mode the M1911 slice was the only one tried till 2026-12-20, the others' by hand wait for the headset (row 96).
