@@ -13,6 +13,7 @@ namespace textpic {
 enum class Align { kLeft, kMiddle, kRight };
 
 // text added into cover (w by h), its cell from top on, tall pixels high, between left and right. Returns its width in pixels (0: nothing drawn).
+// Words wider than left to right are drawn smaller, till they fit, in the middle of their cell (#123: "SUPPRESSION ASSIST" ran off the points' panel).
 inline int Draw(std::vector<unsigned char>& cover, int w, int h, const std::string& text, int left, int right, int top, int tall, Align align, int weight = FW_BOLD) {
     cover.resize(static_cast<size_t>(w) * h, 0);
     if (text.empty())
@@ -37,6 +38,20 @@ inline int Draw(std::vector<unsigned char>& cover, int w, int h, const std::stri
         SetTextColor(dc, RGB(255, 255, 255));
         SIZE size{};
         GetTextExtentPoint32A(dc, text.c_str(), static_cast<int>(text.size()), &size);
+        for (int tries = 0; size.cx > right - left && right > left && tries < 4; ++tries) {
+            const int smaller = tall * (right - left) / size.cx - tries;  // (the font's width isn't quite in step with its height: a pixel less each try)
+            if (smaller < 6)
+                break;
+            SelectObject(dc, wasFont);
+            DeleteObject(font);
+            font = CreateFontW(smaller, 0, 0, 0, weight, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_TT_PRECIS, CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY,
+                               DEFAULT_PITCH | FF_SWISS, L"Bahnschrift");
+            if (!font)
+                break;
+            SelectObject(dc, font);
+            top += (tall - smaller) / 2, tall = smaller;
+            GetTextExtentPoint32A(dc, text.c_str(), static_cast<int>(text.size()), &size);
+        }
         width = size.cx;
         const int x = align == Align::kLeft ? left : align == Align::kRight ? right - width : left + (right - left - width) / 2;
         TextOutA(dc, x, top, text.c_str(), static_cast<int>(text.size()));

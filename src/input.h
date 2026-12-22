@@ -180,6 +180,8 @@ bool ThrowGrenade(const float velocity[3], const float offset[3], const char* wh
 // A gadget let go of by hand (#97, bagthrow.h's kind: the bags, C4, the mines; 0 whatever gadget is out): the same way, already in the hand (no G):
 // our server writes that gadget's shot (speed and start), the game's own throw fires. False while a throw is under way or no such gadget is out.
 bool ThrowGadget(int kind, const float velocity[3], const float offset[3], const char* who);
+// A throw (ThrowGrenade, ThrowGadget) still under way: its key, its answer or its fire not yet done.
+bool ThrowUnderWay();
 // Grenades by hand (grenades.cpp): the game's own grenade throw (the player's own key for "throw a grenade", G by default) down or up. Down only with
 // bf3 in front and a key for it in the game's controls (false otherwise: nothing sent); a press of it held at most 2 s, let go with bf3 out of front
 // too (ReleaseAll), and at bf3's end with every key of the mod's (heldkeys.h). by: what presses it, for the fights' guard's line. Render thread.

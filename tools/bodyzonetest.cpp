@@ -93,6 +93,10 @@ void Places() {
               DrawAt(z, f, {-0.48f, 0.05f, 0.15f}) == Item::Gadget2,
           "the shoulders are big: 28 cm above, far out and back still the gadgets");
     Check(DrawAt(z, f, {-0.22f, -0.72f, 0.02f}) == Item::None, "the left hip: nothing (the magazines' side)");
+    // (#131: the larger sling reaches up toward the grenade's place at the right chest; the nearer of the two has the hand)
+    Check(DrawAt(z, f, {0.10f, -0.65f, -0.12f}) == Item::Primary, "15 cm under the sling's centre: still the primary (20 cm now)");
+    Check(DrawAt(z, f, {0.10f, -0.42f, -0.12f}) == Item::Primary, "between the sling and the grenade, nearer the sling: the primary");
+    Check(DrawAt(z, f, {0.105f, -0.36f, -0.11f}) == Item::None, "between them, nearer the grenade's place: nothing drawn (the grenade's)");
     Check(DrawAt(z, f, bodyzones::kGrenade) == Item::None, "the grenade's place on the right chest: no holster (the off hand's pouch)");
     Check(DrawAt(z, f, {0.15f, -0.25f, -0.35f}) == Item::None, "the aiming position: nothing");
     Check(DrawAt(z, f, {0.08f, -0.12f, -0.12f}) == Item::None, "the gun hand at the cheek (aiming): nothing");
@@ -174,8 +178,8 @@ void Yaw() {
     Check(DrawAt(z, f, shoulder) == Item::Gadget1, "the zones turn with the body: gadget 1 right and back of it");
     const bodyzones::Result rings = z.Update(f);
     Check(rings.hasCentres && Close(rings.centres[Index(Item::Gadget1)].x, shoulder.x) && Close(rings.centres[Index(Item::Gadget1)].z, shoulder.z) &&
-              Close(rings.radii[Index(Item::Gadget1)], 0.31f, 1e-6f) && Close(rings.radii[Index(Item::Primary)], 0.14f, 1e-6f),
-          "the centres and radii reported are the zones' (gadget 1 31 cm, the sling 14 cm)");
+              Close(rings.radii[Index(Item::Gadget1)], 0.31f, 1e-6f) && Close(rings.radii[Index(Item::Primary)], 0.20f, 1e-6f),
+          "the centres and radii reported are the zones' (gadget 1 31 cm, the sling 20 cm since #131)");
     f.headYaw = -3.0f;  // across the wrap: turned 3.0 rad right is 2.65 rad from 0.97 the short way round
     for (int i = 0; i < 3; ++i)
         z.Update(f);
@@ -239,7 +243,7 @@ void Size() {
               "%s: each place's own centre draws its item", name);
         const V3 grenade = bodyzones::BodyPoint(head, 0.0f, bodyzones::kGrenade, false, size);
         Check(Close(grenade.y, s * bodyzones::kGrenade.y) && Close(grenade.x, s * bodyzones::kGrenade.x), "%s: the grenade's place in proportion", name);
-        Check(Close(r.radii[Index(Item::Gadget1)], 0.31f * s) && Close(r.radii[Index(Item::Primary)], 0.14f * s),
+        Check(Close(r.radii[Index(Item::Gadget1)], 0.31f * s) && Close(r.radii[Index(Item::Primary)], 0.20f * s),
               "%s: the radii in proportion (gadget 1 %.3f m, the sling %.3f m)", name, r.radii[Index(Item::Gadget1)], r.radii[Index(Item::Primary)]);
         // The mouth, the cheek (aiming) and the face, as the reference body has them and in proportion to this one: never a gadget (BF4-VR's
         // fixed 31 cm took the mouth inside below 1.62 m: 0.307 m from gadget 1's centre at 1.60 m).
@@ -259,7 +263,7 @@ void Size() {
     bodyzones::Zones z;
     bodyzones::Frame f = Base();
     f.size = small;
-    Check(DrawAt(z, f, {0.22f, -0.75f - 0.10f, 0.0f}) == Item::None, "1.60 m: 10 cm under the reference body's hip is below this player's: nothing");
+    Check(DrawAt(z, f, {0.22f, -0.75f - 0.20f, 0.0f}) == Item::None, "1.60 m: 20 cm under the reference body's hip is below this player's: nothing");
     const bodyzones::Size custom = bodyzones::SizeFor({0.0f, 0.15f, 0.85f});
     bodyzones::Zones c;
     f.size = custom;

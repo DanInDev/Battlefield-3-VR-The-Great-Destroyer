@@ -6304,6 +6304,10 @@ bool ThrowGadget(int kind, const float velocity[3], const float offset[3], const
     return true;
 }
 
+bool ThrowUnderWay() {
+    return g_throwState.load() != static_cast<int>(GrenadeThrow::kIdle);
+}
+
 void Bench() {
     const ULONGLONG now = GetTickCount64();
     if (g_mpSyncAt && now - g_mpSyncAt < 500)

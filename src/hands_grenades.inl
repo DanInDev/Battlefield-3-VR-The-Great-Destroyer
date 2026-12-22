@@ -11,6 +11,8 @@ grenadehands::Hands g_grenadeHands;
 ULONGLONG g_grenadeLast = 0, g_grenadeReleaseUntil = 0;
 int g_grenadeSlotBefore = -1;
 bool g_grenadeFreeWas[2] = {};
+grenadehands::GripLatch g_grenadeGrip[2];  // (#124: each grip as the grenade reads it, a near-half-closed hand never a let-go for one frame)
+ULONGLONG g_grenadeBackAt = 0;  // (#124: a throw's end, when the weapon before comes back out: the game kept the M67 in its hands after a throw)
 bool g_grenadeSqueezeWas[2] = {};  // (each hand's raw squeeze last frame: a fresh one at the chest that took nothing is said)  // (each hand free to take, as last said: the log's line when it changes)
 
 void GrenadeEnd(int side) {
@@ -43,8 +45,15 @@ void GrenadeStep(const XrPosef& head) {
     // left it (g_emptyNow: no pistol grip, handguard, front, magazine, knife or gadget part; the defibrillator's both). A hand on the gun lets go
     // first: the right's gun goes to the sling, the left's handguard is let go of; then its squeeze at the chest takes.
     const bool freeHand[2] = {g_emptyNow[0].load(std::memory_order_relaxed), g_emptyNow[1].load(std::memory_order_relaxed)};
-    f.offFree = freeHand[0];
-    f.eitherHand = freeHand[1];
+    // (#131: the zones are larger now; a hand nearer a draw zone's centre than the grenade's takes no grenade: that zone draws instead.)
+    bool nearerGrenade[2];
+    for (int side = 0; side < 2; ++side) {
+        const bodyzones::V3 p{hand[side].position.x, hand[side].position.y, hand[side].position.z};
+        const float dx = p.x - f.grenade.x, dy = p.y - f.grenade.y, dz = p.z - f.grenade.z;
+        nearerGrenade[side] = std::sqrt(dx * dx + dy * dy + dz * dz) <= bodyzones::NearestZone(eyes, yaw, false, size, p);
+    }
+    f.offFree = freeHand[0] && (nearerGrenade[0] || g_grenadeHands.Holding());
+    f.eitherHand = freeHand[1] && (nearerGrenade[1] || g_grenadeHands.Holding());
     if (!g_grenadeHands.Holding() && (freeHand[0] != g_grenadeFreeWas[0] || freeHand[1] != g_grenadeFreeWas[1]))
         Log("Grenade: free to take one at the right chest: the left %s, the right %s", freeHand[0] ? "yes" : "no (it holds something)",
             freeHand[1] ? "yes" : "no (it holds something)");
@@ -60,8 +69,8 @@ void GrenadeStep(const XrPosef& head) {
             Log("Grenade: the %s hand squeezed at the right chest and took nothing: it holds something (grenadefree.h)", side ? "right" : "left");
         g_grenadeSqueezeWas[side] = squeezed;
     }
-    f.offGrip = RawSqueezeOf(0) > 0.5f;
-    f.gunGrip = RawSqueezeOf(1) > 0.5f;
+    f.offGrip = g_grenadeGrip[0].Step(RawSqueezeOf(0));
+    f.gunGrip = g_grenadeGrip[1].Step(RawSqueezeOf(1));
     f.hasMouth = true;  // (the pin in the teeth, BF4-VR's: the mouth 10 cm below the eyes and 8 cm ahead, turning and tipping with the head)
     f.mouth = grenadehands::MouthPoint({head.position.x, head.position.y, head.position.z}, q);
     f.reachScale = size.scale;
@@ -93,6 +102,7 @@ void GrenadeStep(const XrPosef& head) {
     }
     switch (r.event) {
     case grenadehands::Event::Taken:
+        g_grenadeBackAt = 0;
         g_grenadeSlotBefore = slotsKnown ? slots.current : -1;
         Log("Grenade: taken at the right chest by the %s hand: the M67's key (5) %s", r.hand ? "right (gun)" : "left (off)",
             input::SelectKey(5) ? "pressed" : "not sent (bf3 not in front)");
@@ -107,6 +117,7 @@ void GrenadeStep(const XrPosef& head) {
     case grenadehands::Event::Thrown:
     case grenadehands::Event::Dropped: {
         g_grenadeReleaseUntil = now + 1500;
+        g_grenadeBackAt = now + 1200;
         posewire::Pose h, a;
         h.q = {head.orientation.x, head.orientation.y, head.orientation.z, head.orientation.w};
         h.p = {head.position.x, head.position.y, head.position.z};
@@ -116,10 +127,13 @@ void GrenadeStep(const XrPosef& head) {
         a.p = {aimPose.position.x, aimPose.position.y, aimPose.position.z};
         throwwire::Throw t;
         const bool thrown = r.event == grenadehands::Event::Thrown;
-        if (throwwire::FromRoom(h, aim ? &a : nullptr, {r.velocity.x, r.velocity.y, r.velocity.z}, {r.position.x, r.position.y, r.position.z}, t)) {
+        // (#124: a throw's hand speed scaled up to a real throw's, capped at the game's own; a drop as slow as the hand.)
+        const grenadehands::V3 launch = grenadehands::LaunchVelocity(r.velocity, thrown);
+        if (throwwire::FromRoom(h, aim ? &a : nullptr, {launch.x, launch.y, launch.z}, {r.position.x, r.position.y, r.position.z}, t)) {
             const float v[3] = {t.velocity.x, t.velocity.y, t.velocity.z}, o[3] = {t.offset.x, t.offset.y, t.offset.z};
             const bool went = input::ThrowGrenade(v, o, thrown ? "a grenade thrown by hand" : "a grenade let go of slowly, the pin out");
-            Log("Grenade: %s at %.1f m/s%s", thrown ? "thrown" : "dropped at the hand", std::sqrt(posewire::Dot(t.velocity, t.velocity)),
+            Log("Grenade: %s at %.1f m/s (the hand at %.1f)%s", thrown ? "thrown" : "dropped at the hand", std::sqrt(posewire::Dot(t.velocity, t.velocity)),
+                std::sqrt(r.velocity.x * r.velocity.x + r.velocity.y * r.velocity.y + r.velocity.z * r.velocity.z),
                 went ? "" : " (a throw already under way: this one not sent)");
         } else {
             Log("Grenade: let go, but no body frame (no flat forward): not thrown");
@@ -133,6 +147,15 @@ void GrenadeStep(const XrPosef& head) {
         break;
     }
     default: break;
+    }
+    // (#124: after a throw the game keeps the M67 out (more in the kit). With no grenade held by a VR hand, the weapon before comes back once the throw
+    // has fired: else the M67 sat in the hands, drawn in one, and that hand was "holding something" for the next take.)
+    if (g_grenadeBackAt && now >= g_grenadeBackAt && !input::ThrowUnderWay()) {
+        g_grenadeBackAt = 0;
+        if (!g_grenadeHands.Holding() && slotsKnown && slots.current == 6 && std::strstr(slots.name[6], "M67")) {
+            const int back = g_grenadeSlotBefore == 0 || g_grenadeSlotBefore == 1 ? g_grenadeSlotBefore + 1 : 1;
+            Log("Grenade: thrown, the M67 still out: the weapon before's key (%d) %s", back, input::SelectKey(back) ? "pressed" : "not sent");
+        }
     }
 }
 

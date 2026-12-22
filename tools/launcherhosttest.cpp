@@ -186,6 +186,18 @@ int main() {
                           clamped[1][2] == "1";
         const bool line = RulesLine(150, 0.5) == "soldier health 150%  \xc2\xb7  recoil x0.5" && RulesLine(100, -1) == "soldier health 100%" &&
                           RulesLine(-1, 1.25) == "recoil x1.25" && Multiplier(2.0) == "2" && Multiplier(0.333) == "0.33";
+        const Sync withBots = ParseSyncStatus({"OK", "humans=1 bots=30 vr=1 version=0.2.25 directory=off recoil=1.00 bothealth=200"});
+        Rules bots;
+        bots.botHealth = 200;
+        const auto botsSent = RuleCommands(bots, 100, 1.0, 100);
+        const auto botsOld = RuleCommands(bots, 100, 1.0, -1);  // (bfvr-sync before 0.2.25: not touched)
+        Rules botsWild;
+        botsWild.botHealth = 5;
+        const bool botRule = withBots.botHealth == 200 && withRecoil.botHealth < 0 && botsSent.size() == 1 &&
+                             botsSent[0] == std::vector<std::string>{"bfvr.sync", "bothealth", "200"} && botsOld.empty() &&
+                             RuleCommands(botsWild, 100, 1.0, 100)[0][2] == "20" && RuleCommands(bots, 100, 1.0, 200).empty() &&
+                             RulesLine(100, 1.0, 200) == "soldier health 100%  \xc2\xb7  recoil x1  \xc2\xb7  bot health 200%";
+        Check(botRule, "h10b", "bot health 200 read and sent (#125); an older mod's not touched; 5% clamped to 20; \"" + RulesLine(100, 1.0, 200) + "\"");
         Check(read && sent && line, "h10",
               "health 150 and recoil 0.5 read; 100/1.0 live: both sent, as wanted: none, an older mod: health alone, nothing said: none; 5000%/-2 "
               "clamped to 300%/x1; \"" + RulesLine(150, 0.5) + "\"");
