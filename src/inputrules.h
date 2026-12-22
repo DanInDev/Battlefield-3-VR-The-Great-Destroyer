@@ -849,7 +849,10 @@ inline bool NoteResult(SessionLoss& l, int result) {
 // menus take no grenade), and nothing in the campaign, whose B stays as it was.
 // With the left X as the game's menu (StepMenuX) and a gun in a hand (`magazine`), the tap is the gun's magazine release instead (the owner, 2026-12-06:
 // "Gun hand's B", #72's plan): the grenade then only with the hands free of the gun (put away, or no gun held).
-constexpr unsigned long long kBViewHoldMs = 700, kGrenadeTapMs = 150;
+// With a gun in a hand (`magazine`) and not on the flat screen, held kBReloadHoldMs it is the game's own reload instead (R tapped, once a hold: the
+// owner, 2026-12-22, #130: "a manual reload by holding right B (Mag release button) to start a reload such as launchers"); the view switch then only
+// with the hands free of a gun, or on the flat screen, as before.
+constexpr unsigned long long kBViewHoldMs = 700, kGrenadeTapMs = 150, kBReloadHoldMs = 500;
 struct BState {
     bool down = false;
     unsigned long long since = 0;  // when it went down
@@ -859,6 +862,7 @@ struct BOut {
     bool view = false;     // switch the flat screen and the headset's view now
     bool grenade = false;  // tap the game's grenade throw now
     bool magazine = false; // the held gun's magazine release now (input::MagazineTap)
+    bool reload = false;   // the game's own reload now (R tapped: B held with a gun in a hand, #130)
 };
 inline BOut StepB(BState& s, bool down, unsigned long long nowMs, bool together, bool flatScreen, bool magazine = false) {
     BOut out;
@@ -871,7 +875,11 @@ inline BOut StepB(BState& s, bool down, unsigned long long nowMs, bool together,
             s.down = true;
             s.since = nowMs;
         }
-        if (!s.taken && nowMs - s.since >= kBViewHoldMs) {
+        if (!s.taken && magazine && !flatScreen && nowMs - s.since >= kBReloadHoldMs) {
+            s.taken = true;
+            out.reload = true;
+        }
+        if (!s.taken && !(magazine && !flatScreen) && nowMs - s.since >= kBViewHoldMs) {
             s.taken = true;
             out.view = true;
         }

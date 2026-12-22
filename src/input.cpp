@@ -3608,6 +3608,10 @@ void NoteViewButton(bool down) {
         g_grenadeTapWanted = true;
     if (b.magazine)
         g_bMagazineWanted = true;
+    if (b.reload) {
+        Log("Input: B held with a gun in hand: the game's own reload (R, #130)");
+        g_reloadTapWanted.store(true, std::memory_order_relaxed);  // (tapped with the hand's reload below: the server refills the gun as for R)
+    }
 }
 
 bool FireButton(const Mapping& m, bool rightDown, float leftPull, float rightPull) {
