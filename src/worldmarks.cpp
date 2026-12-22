@@ -376,7 +376,7 @@ void DrawPrompt(const Frame& f) {
     const float level = g_promptFade.Step(here, f.seconds);
     if (level <= 0.0f || !g_promptShown.kind)
         return;
-    const std::string button = Button(g_promptShown), words = Words(g_promptShown);
+    const std::string button = Button(g_promptShown, config::Get().togetherYMenu), words = Words(g_promptShown);
     if (button + words != g_promptSays) {
         g_promptSays = button + words;
         // A dark card as wide as its words, the button's letter in a ring at its left.
