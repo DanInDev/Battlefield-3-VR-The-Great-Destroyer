@@ -3609,8 +3609,16 @@ void NoteViewButton(bool down) {
     if (b.magazine)
         g_bMagazineWanted = true;
     if (b.reload) {
-        Log("Input: B held with a gun in hand: the game's own reload (R, #130)");
-        g_reloadTapWanted.store(true, std::memory_order_relaxed);  // (tapped with the hand's reload below: the server refills the gun as for R)
+        g_reloadTapWanted.store(true, std::memory_order_relaxed);  // (tapped with the hand's reload below)
+        // A server with the server mod (it asks for the pose): the VR player's spare rounds are in its pouch, so the game's R alone finds none to
+        // reload with; its reload from the pouch asked for, as X held asks it (issue #10). Seen on the bench 2026-12-22: an emptied L85A2 and 870
+        // stayed 0/0 with 217 and 50 in the pouch after B held, R alone.
+        if (posebridge::PolledWithin(3000)) {
+            posebridge::NoteReload();
+            Log("Input: B held with a gun in hand on a server: the server mod's reload asked for (from the pouch after the gun's reload time; R as well, #130)");
+        } else {
+            Log("Input: B held with a gun in hand: the game's own reload (R, #130)");
+        }
     }
 }
 
