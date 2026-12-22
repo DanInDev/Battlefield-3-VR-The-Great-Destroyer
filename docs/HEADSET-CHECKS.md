@@ -222,6 +222,7 @@ report.bat` and sends the zip to the host; the host adds `-Server`. File them on
 | 146 | B held reloads (#130) | On our server, a gun in hand: hold the right B half a second: the game's reload starts (the log: "B held with a gun in hand"); a tap still drops the magazine. Try the RPG or SMAW empty: B held reloads it. With empty hands B held still switches the view |
 | 147 | Magazines after a revive (#134) | Server on bfvr-sync 0.2.27: get downed with rounds in the pouch and be revived: magazines still come from the belly/chest. Say if one ever comes back empty |
 | 148 | Empty pouch pop-up (#134) | On our server empty a gun's spare rounds, then squeeze at the belly for a magazine: the card by the gun says NO MAGAZINES, the pouch is empty, for about 3 s (longer while you keep squeezing). The same with the pistol |
+| 149 | No automatic reload (#130, bfvr-sync 0.2.28) | On our server (restarted with 0.2.28) fire any gun dry, then pull the trigger a few more times: it stays empty and never reloads by itself, with any gun, the launchers too. Then a magazine from the pouch, or B held 0.5 s, reloads it. Bots still reload in a fight |
 
 Owner's wishes from this test: dropping the gun should never happen (it goes to the sling, flying there as a picked-up gun flies to the
 hand, #67); the knife and grenades from the chest as in BF4-VR (#35, #54); more of the game's HUD, kill confirmations first (#68).
