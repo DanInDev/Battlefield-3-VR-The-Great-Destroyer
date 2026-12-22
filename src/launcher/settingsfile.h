@@ -148,6 +148,9 @@ inline const std::vector<Entry>& Catalog() {
         add({"HOSTING", "host", "bot_health", "Bot health", Kind::kNumber, "100", 20, 300, 10, false, "%", {},
              "Your server: the bots' health, in percent of a soldier's (bfvr-sync 0.2.25 divides their damage by it). 200 = they take twice the "
              "hits. Applied while the Host page is open and the server runs; the bots' difficulty is the Host page's Bots button."});
+        add({"HOSTING", "host", "suppression", "Suppression on VR guns", Kind::kNumber, "1", 0, 1, 0.1, false, "x", {},
+             "Your server: how much being suppressed widens a VR player's spread and kick (bfvr-sync 0.2.29 tells each VR player's game). "
+             "1 = as the game has it, 0 = none. Bots and players without VR keep the game's. The blur is each player's own [together] suppression_blur."});
         return e;
     }();
     return entries;
