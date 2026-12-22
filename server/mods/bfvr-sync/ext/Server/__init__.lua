@@ -16,6 +16,7 @@
 --                                        VR players' pouch, a player's gun, a test
 
 local STAND = 'VR_Stand'
+local AutoReload = require('__shared/autoreload') -- (#130; before the join and spawn handlers that tell its state)
 local reports = {}
 local stats = { seen = 0, passed = 0, refused = 0, clamped = 0, relayed = 0, thinned = 0, kinds = {} }
 for _, kind in ipairs({ 'head', 'left', 'right', 'yaw', 'pitch', 'roll' }) do
@@ -306,11 +307,13 @@ Events:Subscribe('Player:Authenticated', function(player)
 	end
 	NetEvents:SendTo('bfvr:sync:recoil', player, recoil)
 	NetEvents:SendTo('bfvr:sync:points', player, points)
+	NetEvents:SendTo('bfvr:sync:autoreload', player, AutoReload.off)
 end)
 -- (and again on each spawn: a client whose bridge came up late, or whose Lua was reloaded, has it within a life)
 Events:Subscribe('Player:Respawn', function(player)
 	NetEvents:SendTo('bfvr:sync:recoil', player, recoil)
 	NetEvents:SendTo('bfvr:sync:points', player, points)
+	NetEvents:SendTo('bfvr:sync:autoreload', player, AutoReload.off)
 end)
 
 -- ---- The reload by hand (issue #10): the server sets the gun's rounds as the VR player's hands do it ----
@@ -809,6 +812,13 @@ end
 Events:Subscribe('UpdateManager:Update', function(deltaTime, updatePass)
 	if updatePass == UpdatePass.UpdatePass_PreSim then
 		stepPouches()
+		-- (#130) bots keep the game's reload of a dry gun: pressed for them while it's off (a flat player's own client Lua does theirs)
+		local now = SharedUtils:GetTimeMS()
+		for _, player in pairs(PlayerManager:GetPlayers()) do
+			if player.onlineId == 0 then
+				AutoReload.Pulse(player, now)
+			end
+		end
 	end
 end)
 
@@ -930,7 +940,7 @@ end
 -- The VR directory (docs/MULTIPLAYER.md, server/vr-directory.ps1): while set, a heartbeat every 30 s says the server is up: its GUID,
 -- name, map, mode, players, VR players, the mod's version, open or by invite. No password, no address. Set over RCON by
 -- server/vu-server.ps1 directory from a file in the instance's Admin folder; the host's token is never answered back.
-local MOD_VERSION = '0.2.27' -- in step with mod.json (0.2.2: bfvr.sync status for the launcher's Host page; 0.2.3: the client tells the round's objectives; 0.2.4: the fingers, #21; 0.2.5: a shell at a time, #38; 0.2.6: launchers and the M320's rounds, #39; 0.2.7: others' poses shown by snapshot interpolation; 0.2.8: the aim's pitch, flag 32, and the calm; 0.2.9: posing in several passes fixed, the pose stores probed, #66; 0.2.10: the poses tagged for the VR mod to keep through the animation, #66; 0.2.11: the gun on the sling (flag 64), the torso calmed, the server's recoil multiplier; 0.2.14: the points switch and bring, #68; 0.2.15: the mirror's kit, the weapon in the left hand, flag 128; 0.2.16: the mirror's attachments; 0.2.17: the left hand seated on the gun; 0.2.18: the held thing turned as the controller is, flags 256 and 512; 0.2.19: the objectives told again every 10 s, the flags' state right, the game's own objective icons off the HUD for a VR player who has them at the brow; 0.2.20: a VR player's own hits, kills and points told to them, #100; 0.2.21: the knife shown as the game's hand holds it, #119; 0.2.22: the game's screens told, #102; 0.2.23: a pending reload cancelled by a gun switch, #42; 0.2.24: the points' reason told, #104; 0.2.25: bfvr.sync bothealth, #125; 0.2.26: Rush's stations live only, teammates down told for a medic's revive marks; 0.2.27: a revive keeps the pouch when the game gives rounds back)
+local MOD_VERSION = '0.2.28' -- in step with mod.json (0.2.2: bfvr.sync status for the launcher's Host page; 0.2.3: the client tells the round's objectives; 0.2.4: the fingers, #21; 0.2.5: a shell at a time, #38; 0.2.6: launchers and the M320's rounds, #39; 0.2.7: others' poses shown by snapshot interpolation; 0.2.8: the aim's pitch, flag 32, and the calm; 0.2.9: posing in several passes fixed, the pose stores probed, #66; 0.2.10: the poses tagged for the VR mod to keep through the animation, #66; 0.2.11: the gun on the sling (flag 64), the torso calmed, the server's recoil multiplier; 0.2.14: the points switch and bring, #68; 0.2.15: the mirror's kit, the weapon in the left hand, flag 128; 0.2.16: the mirror's attachments; 0.2.17: the left hand seated on the gun; 0.2.18: the held thing turned as the controller is, flags 256 and 512; 0.2.19: the objectives told again every 10 s, the flags' state right, the game's own objective icons off the HUD for a VR player who has them at the brow; 0.2.20: a VR player's own hits, kills and points told to them, #100; 0.2.21: the knife shown as the game's hand holds it, #119; 0.2.22: the game's screens told, #102; 0.2.23: a pending reload cancelled by a gun switch, #42; 0.2.24: the points' reason told, #104; 0.2.25: bfvr.sync bothealth, #125; 0.2.26: Rush's stations live only, teammates down told for a medic's revive marks; 0.2.27: a revive keeps the pouch when the game gives rounds back; 0.2.28: the game's own reload of an empty gun off for VR players, #130)
 local directory = { url = nil, guid = nil, token = nil, join = 'invite', name = '', due = 0, sent = 0, ok = 0, last = 'off' }
 
 local function urlWord(text)
@@ -1168,6 +1178,7 @@ RCON:RegisterCommand('bfvr.sync', RemoteCommandFlag.RequiresLogin, function(comm
 		table.insert(out, string.format('deploy=%s alt_deploy=%s reactivate=%s reload=%s reload_left=%s reload_threshold=%s auto_replenish=%s',
 			at(firing, 'deployTime'), at(firing, 'altDeployTime'), at(firing, 'reactivateCooldownTime'), at(pf, 'fireLogic.reloadTime'),
 			at(pf, 'fireLogic.reloadTimeBulletsLeft'), at(pf, 'fireLogic.reloadThreshold'), at(pf, 'ammo.autoReplenishMagazine')))
+		table.insert(out, 'always_auto_reload=' .. at(pf, 'fireLogic.alwaysAutoReload') .. ' reload_type=' .. at(pf, 'fireLogic.reloadType'))
 		if okSway and sway ~= nil then
 			table.insert(out, string.format('first_shot_mult=%s shooting_dec_scale=%s cam_spring=%s cam_damping=%s cam_minthr=%s dev_zoom=%s gdev_zoom=%s dev_nozoom=%s gdev_nozoom=%s',
 				at(sway, 'firstShotRecoilMultiplier'), at(sway, 'shootingRecoilDecreaseScale'), at(sway, 'cameraRecoil.springConstant'),
@@ -1413,6 +1424,14 @@ RCON:RegisterCommand('bfvr.sync', RemoteCommandFlag.RequiresLogin, function(comm
 			reloadTimeOf(weapon, false), ammo.last) }
 	elseif what == 'emptyswitch' then
 		return { 'OK', EmptySwitch.Report() }
+	elseif what == 'autoreload' then
+		-- (#130) on|off: the game's own reload of an empty gun (AlwaysAutoReload), for every gun on the server and every client; no word: the state
+		if args[2] == 'on' or args[2] == 'off' then
+			local n = AutoReload.Set(args[2] == 'off')
+			NetEvents:Broadcast('bfvr:sync:autoreload', AutoReload.off)
+			return { 'OK', string.format('autoreload %s (%d fire logics written here; the clients told)', args[2], n) }
+		end
+		return { 'OK', AutoReload.Report() }
 	elseif what == 'unlocks' then
 		-- (bfvr.sync unlocks <path> ...: which of these data containers are loaded, '+' found or '-' not: an attachment's unlock path for 'give'
 		-- found by trying the likely names, issue #45; fun-bots' weapon list has the common ones)
