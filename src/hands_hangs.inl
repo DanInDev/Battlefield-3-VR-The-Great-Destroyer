@@ -391,6 +391,7 @@ void SlingStep(const XrPosef& head, const float* fromHead, const skin::HeldNowOu
     if (!togetherdraw::On()) {
         skin::SetItemsHosted(false);
         g_itemTakes = false;
+        g_itemUpNow = false;
         KitSweepStep(nullptr, held);
         knifeOff("the together holsters off");
         for (int i = 0; i < skin::kHangs; ++i)
@@ -402,6 +403,7 @@ void SlingStep(const XrPosef& head, const float* fromHead, const skin::HeldNowOu
     if (!posebridge::GunSlots(slots) || slots.current < 0) {
         skin::SetItemsHosted(false);
         g_itemTakes = false;
+        g_itemUpNow = false;
         KitSweepStep(nullptr, held);
         knifeOff("no soldier");
         for (int i = 0; i < skin::kHangs; ++i)
@@ -433,5 +435,11 @@ void SlingStep(const XrPosef& head, const float* fromHead, const skin::HeldNowOu
     float turn[3], at[3];
     const bool words = skin::KnifeHand(turn, at) && skin::GrenadeHand(turn, at) && skin::GadgetHand();
     skin::SetItemsHosted(s_hosts.Step(words && g_rightSeen && !g_sweeping, up != nullptr, hand >= 0, GetTickCount64()));
+    // (#135: a gadget only, never the knife or the M67, whose G-key throw the hands bridge with the gun kept in them; never the life's kit sweep)
+    g_itemUpNow = up && up->place == itemrows::kGadget && words && g_rightSeen && !g_sweeping;
+    if (g_itemUpNow)
+        skin::NoteItemUp(true);
+    else if (!up)
+        skin::NoteItemUp(false);  // (no item of the kit the slot's: no tail over a gun's arms)  // (#135: the game's arm animations of it never in the eyes)
     g_itemTakes = ItemTakesHands();
 }

@@ -204,9 +204,23 @@ bool KeepItemDraw(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, I
         g_itemSeenKind.store(row->count, std::memory_order_relaxed);
         g_itemSeenFrame.store(g_frameSerial.load(std::memory_order_relaxed), std::memory_order_relaxed);
         // (Up but in no VR hand yet, or no longer: never at the view where the game holds it, once it's kept. #118)
-        if (SweepHidden() != row->count && ItemsHosted() && itemrows::Holdable(row->count) &&
-            (row->moreCount == 0 ? gunhost::Ready(row->count, GetTickCount64()) : gunhost::ReadyDraw(row->count, count, start, GetTickCount64())))
+        const bool hosted = ItemsHosted(), holdable = itemrows::Holdable(row->count);
+        const bool ready = row->moreCount == 0 ? gunhost::Ready(row->count, GetTickCount64())
+                                               : gunhost::ReadyDraw(row->count, count, start, GetTickCount64());
+        if (SweepHidden() != row->count && hosted && holdable && ready)
             return true;
+        // (#135: why the game's own draw of a kept item is seen in first person, its switch animation included; once a second at most)
+        static std::atomic<ULONGLONG> s_whyAt{0};
+        const ULONGLONG now = GetTickCount64();
+        if (now - s_whyAt.load(std::memory_order_relaxed) >= 1000) {
+            s_whyAt.store(now, std::memory_order_relaxed);
+            Log("Item: the game's own draw of %s (%u) seen in first person: hosting %s (the hands' word %s, the host %s), holdable %s, kept and ready %s, "
+                "in a VR hand %u",
+                row->what, row->count, hosted ? "on" : "off",
+                GetTickCount64() - g_itemsHostedAt.load(std::memory_order_relaxed) < 300 ? "on" : "off",
+                g_lyingHostOn.load(std::memory_order_relaxed) ? "on" : "off", holdable ? "yes" : "no", ready ? "yes" : "no",
+                g_itemInHand.load(std::memory_order_relaxed));
+        }
     }
     // (The kit sweep's item: none of its draws of the player's own seen while it's kept, any pass; the keep below drawn muted.)
     const bool hidden = SweepHidden() == row->count;

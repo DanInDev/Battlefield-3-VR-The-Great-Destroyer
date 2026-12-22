@@ -760,6 +760,9 @@ void SetItemInHand(uint32_t kind);
 // The game's own draws of any kept item left out, in a VR hand or not (itemrows::Hosts, #118), and the arms the mod's while it draws one: said each
 // frame of the hands' step (300 ms after the last, off).
 void SetItemsHosted(bool on);
+// (#135) An item of the kit is up in the game's hands now (said each frame of the hands' step while it is, a gadget): the arms stay the mod's, never
+// the game's animation of it, and 0.7 s after; false: the slot names no item of the kit, the tail let go.
+void NoteItemUp(bool up);
 // The item (its itemrows row's count) the game drew, or would have, in the player's first person in the last two frames; 0 none.
 uint32_t ItemDrawnNow();
 // weapon.txt "knifehand ray" or a turn given: the knife along the controller's ray as before #119, not held as the game holds it.
