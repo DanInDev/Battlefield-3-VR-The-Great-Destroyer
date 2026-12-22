@@ -36,6 +36,9 @@ end
 -- Each fire logic is written as Partition:Loaded gave it (a FiringFunctionData cast of the runtime gun's primary fire read false: bench).
 local function isGun(name)
 	name = string.lower(tostring(name or ''))
+	if string.find(name, '^weapons/gadgets/m320/') ~= nil or string.find(name, '^weapons/gadgets/m26mass/') ~= nil then
+		return true -- (the two guns among the gadgets: the M320 and the M26 MASS, standalone or under a rifle; the verifier, 2026-12-22)
+	end
 	return string.find(name, '^weapons/') ~= nil and string.find(name, '^weapons/gadgets/') == nil and string.find(name, 'm67') == nil
 		and string.find(name, 'knife') == nil
 end
@@ -48,7 +51,17 @@ Events:Subscribe('Partition:Loaded', function(partition)
 	end
 	for _, instance in pairs(partition.instances) do
 		if instance:Is('FiringFunctionData') then
-			A.fires[tostring(instance.instanceGuid)] = FiringFunctionData(instance)
+			local guid = tostring(instance.instanceGuid)
+			local data = FiringFunctionData(instance)
+			A.fires[guid] = data
+			local i = A.byGuid[guid]
+			if i ~= nil then
+				-- (the same gun's data loaded again, as a mode of the same map might: the new instance written and kept, never the old one)
+				A.list[i] = data
+				if A.off and A.own[i] then
+					write(data, false)
+				end
+			end
 		elseif instance:Is('SoldierWeaponData') then
 			-- (its data has no name: the partition's is the gun's, as 'weapons/xp1_l85a2/l85a2')
 			table.insert(A.weapons, { data = SoldierWeaponData(instance), name = tostring(partition.name) })
@@ -77,10 +90,10 @@ local function resolve()
 			else
 				local okWas, was = pcall(function() return data.fireLogic.alwaysAutoReload end)
 				if okWas then
-					A.byGuid[guid] = true
 					A.seen = A.seen + 1
 					table.insert(A.list, data)
 					A.own[#A.list] = was
+					A.byGuid[guid] = #A.list
 					if A.off and was and write(data, false) then
 						A.changed = A.changed + 1
 					end
