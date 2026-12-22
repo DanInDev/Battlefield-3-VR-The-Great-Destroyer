@@ -211,6 +211,11 @@ const Gun kGuns[] = {
     // The M39 EMR (dumped live 2026-12-20, build\m39live, m39rows.h): frame bone 3, its trigger 2 moving, its handle 0 and magazine 1 kept.
     // Its weight gunweights.h's, 6.6 kg; a 7.62x51 round 25.4 g; 10 in its magazine as the game counts it (11 with the chambered one).
     {"m39", "M39 EMR", "M39", 25074, 312, 3, 3, 1u << 2, 6.6f, 0.0254f, 10, 1.0f, kMetal, false, {}, {}, {}},
+    // The M40A5 and the SV-98 (dumped live 2026-12-22, build\m40a5live and build\sv98live; m40a5rows.h, sv98rows.h): frame bones 3 and 2; the trigger 0,
+    // the bolt 1 and the magazine (2; 3) move. 6.6 kg (the M40A5's figure without its scope, gunweights.h's before) and 5.8 kg (the SV-98's, empty);
+    // ten rounds as the game counts them.
+    {"m40a5", "M40A5", "M40a5", 14127, 0, 3, 3, 1u << 0 | 1u << 1 | 1u << 2, 6.6f, 0.0254f, 10, 1.0f, kMetal, false, {}, {}, {}},
+    {"sv98", "SV-98", "Sv98", 16866, 0, 2, 2, 1u << 0 | 1u << 1 | 1u << 3, 5.8f, 0.022f, 10, 1.0f, kMetal, false, {}, {}, {}},
     // The M60E4 (dumped live 2026-12-22, build\m60live, m60rows.h): frame bone 5; its handle 0, the box's spout 1, its box 2 and feed cover 3 move (the
     // carrying handle 4 doesn't); its belt drawn apart (four bones). 10.0 kg (gunweights.h's figure, empty); a 7.62x51 round with its link 25 g; 100 as the
     // game counts its box. As heavy as the PKP to the ear. No research box.

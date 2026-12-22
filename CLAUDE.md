@@ -270,5 +270,7 @@ read and carried along, and a fifth on subagents, most of that on repeat verifie
 - 2026-12-21: `bench-scenario.ps1` splatted a lone quoted word of a `bench` line letter by letter (`bench set "lyinghost 0"` wrote weapon.txt one letter a line);
   fixed. A scenario's checks count from its last `bench`, `rcon` or `sim` line, and `bench deploy` returns only once the life has begun: check what happens at a
   spawn right after the deploy, with no `mark` or `sim` line between (`tools/scenarios/kitsweep.txt`).
+- 2026-12-22 (#76): on the sim bench `together-bench.ps1 set|sim|key` need `-Sim` too: without it `set` wrote the plain install's `weapon.txt` and the sim
+  client ran on with an empty one. A gun's own reload is recorded on the plain bench (on the sim bench R and B are the server's refill: no animation).
 - 2026-12-21 (#110): `tools\make.bat <test>` leaves the old exe in `build\` when the compile fails, so a broken test (a merge's missing `}`) ran as
   the old one and passed. Delete `build\<test>.exe` before building one alone; the gate builds fresh (`build-gate\`) and caught it.

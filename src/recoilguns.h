@@ -393,7 +393,7 @@ inline constexpr Row kRows[] = {
       .roll = 0.9f, .yaw = 0.25f, .jitter = 0.1f, .burstFirst = 1.0f, .heldShare = 0.0f},
      0.0f, {1.0f, 1.0f, 1.0f, 0.75f, 0.75f, 0.5f, 0.75f, 0.75f}},
     // M40A5: physics, a placeholder: 1.5 sqrt(1.4) = 1.8 cm, 1.8 sqrt(1.9 / 1.2) = 2.3 deg
-    {"M40A5", "weapons/m40a5/m40a5", nullptr, recoil::Kind::kBolt, 0, 360.0f, 490.0f, 11, 1,
+    {"M40A5", "weapons/m40a5/m40a5", "m40a5", recoil::Kind::kBolt, 14127, 360.0f, 490.0f, 11, 1,
      {2.0f, 0.0f, 0.0f, 15.0f, 1.0f, 1.0f, 250.0f, 0.35f},
      {{2.0f, 0.5f}, {2.0f, 0.5f}, {2.0f, 0.5f}}, {{0.0f, 0.0f}, {0.0f, 0.0f}, {0.0f, 0.0f}},
      {{0.0f, 0.0f}, {0.0f, 0.0f}, {0.0f, 0.0f}}, {{15.0f, 6.0f}, {15.0f, 6.0f}, {15.0f, 6.0f}},
@@ -411,7 +411,7 @@ inline constexpr Row kRows[] = {
       .roll = 0.9f, .yaw = 0.25f, .jitter = 0.1f, .burstFirst = 1.0f, .heldShare = 0.0f},
      0.0f, {1.0f, 1.0f, 1.0f, 0.75f, 0.75f, 0.5f, 0.75f, 0.5f}},
     // SV-98: physics, a placeholder: 1.5 sqrt(1.9) = 2.1 cm, 1.8 sqrt(2.5 / 1.2) = 2.6 deg
-    {"SV-98", "weapons/sv98/sv98", nullptr, recoil::Kind::kBolt, 0, 360.0f, 520.0f, 11, 1,
+    {"SV-98", "weapons/sv98/sv98", "sv98", recoil::Kind::kBolt, 16866, 360.0f, 520.0f, 11, 1,
      {2.0f, 0.0f, 0.0f, 15.0f, 1.0f, 1.0f, 250.0f, 0.35f},
      {{2.0f, 0.5f}, {2.0f, 0.5f}, {2.0f, 0.5f}}, {{0.0f, 0.0f}, {0.0f, 0.0f}, {0.0f, 0.0f}},
      {{0.0f, 0.0f}, {0.0f, 0.0f}, {0.0f, 0.0f}}, {{15.0f, 6.0f}, {15.0f, 6.0f}, {15.0f, 6.0f}},

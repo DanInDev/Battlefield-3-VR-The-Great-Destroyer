@@ -5,7 +5,7 @@
 //   1  its rows: the belt's four pieces (pieceCount, BeltOrder), each piece's ends within the table's fifth row unused, the grab inside the box, the
 //      box's top, front and back on it, the knob out of the right side, the cover's hinge behind its rest and its open angle, its fitted holds
 //   2  skin.cpp: its kHeldKinds row together mode only (kOptInM60 22, togetherpolicy::ServerTriedRow) with its depth pass's own frame, its box's,
-//      spout's, belt's, cover's and handle's bones, its spread row the table's last at 560 m/s
+//      spout's, belt's, cover's and handle's bones, its spread row after the M39's at 560 m/s
 //   3  (the dump) the box's vertices inside the row's box from its bone, the knob on the handle's outermost part, the muzzle at the frame's front, the
 //      belt's pieces' ends on their own vertices
 //   4  (the recording) the cover turning about the row's hinge, open at the row's angle, the box seated where the row has it, the belt laid and hanging
@@ -143,10 +143,10 @@ int main() {
               skin.find(".beltDepthBones = m60rows::kDepthBeltBones, .lid = m60rows::kCoverBone, .lidDepth = m60rows::kDepthCover,") != std::string::npos &&
               skin.find(".colourAlso = m60rows::kSpoutBone") != std::string::npos,
           "its kHeldKinds row and its box's, spout's, belt's and cover's bones");
-    Check(togetherpolicy::ServerTriedRow(22) && !togetherpolicy::ServerTriedRow(23) && skin.find("kOptInM60 = kOptInM39 + 1;") != std::string::npos,
+    Check(togetherpolicy::ServerTriedRow(22) && skin.find("kOptInM60 = kOptInM39 + 1") != std::string::npos,
           "together mode only: its opt-in (22) tried on our server, no campaign word");
-    Check(skin.find("std::size(kGuns) == m60rows::kSpreadRow + 1 && kGuns[m60rows::kSpreadRow].speed == m60rows::kSpeed") != std::string::npos,
-          "its spread row the table's last, at its 560 m/s");
+    Check(skin.find("m60rows::kSpreadRow + 1 == m40a5rows::kSpreadRow && kGuns[m60rows::kSpreadRow].speed == m60rows::kSpeed") != std::string::npos,
+          "its spread row after the M39's, the M40A5's after it, at its 560 m/s");
 
     std::printf("3 the dump\n");
     meshdump::Mesh m;

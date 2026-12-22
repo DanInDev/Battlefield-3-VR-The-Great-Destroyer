@@ -4,7 +4,7 @@
 // (TurnBoltTargets) poses the bolt and the round at its face (skin_turnbolt.inl). For input.cpp: no shot unless the bolt is home and turned down on a
 // live round, nor till the game's own cycle after the last shot is over (TurnBoltWhyNot).
 //
-// The count stays the game's (its magazine by hand isn't built: m98brows::kMagByHand; ammo::Get's, less its hidden round): the module's chamber follows it. A round fewer is a shot (Fire:
+// The count stays the game's (the M98B's magazine by hand isn't built: m98brows::kMagByHand; the M40A5's and the SV-98's are, and their seating keeps the chamber; ammo::Get's, less its hidden round): the module's chamber follows it. A round fewer is a shot (Fire:
 // the live round a fired case till the hand throws it out); a round more is the game's own reload, which ends with the bolt home on a round (Reset). A
 // live round thrown out by hand is lost to nothing (the game's count keeps it: forgiving, as the M1014's double pump isn't). The magazine fed to the
 // module is the count less what's in front of the bolt.
@@ -16,6 +16,9 @@
 std::atomic<int> g_boltWhyNot{0};  // 0 may fire; 1 not home and turned down on a live round; 2 the game's own cycle after the last shot not over
 unsigned long long g_boltShotAt = 0;
 int g_boltLoadedWas = -1;
+// (How long after a magazine seated by hand (hands.cpp g_seatedAt) the count's rise is that magazine's: the server's answer rides the pose reply, well
+// under a second on our server.)
+constexpr unsigned long long kBoltSeatedByHandMs = 2000;
 int g_boltGunHand = 1;
 float g_boltTestClock = -1.0f;
 int g_boltTestWas = 0;
@@ -58,10 +61,18 @@ turnbolt::Result TurnBoltFrame(const skin::HandTargets& t, const float* tracked,
     if (g_boltLoadedWas < 0) {
         turnbolt::Reset(loaded > 0 ? turnbolt::Chamber::kLive : turnbolt::Chamber::kEmpty);
         Log("%s: its bolt by hand, home and turned down on %s (%d loaded, %d spare)", name, loaded > 0 ? "a live round" : "an empty chamber", loaded, spare);
+    } else if (loaded < g_boltLoadedWas && skin::MagazineOut()) {
+        // (The magazine out by hand: the server's count drops to the round in the chamber (bfvr-sync's "out"). That's the magazine gone, not a shot:
+        // a live round chambered stays live (the verifier, 2026-12-22: it was taken for a shot, and a reload with rounds left lost the chambered one).)
+        Log("%s: the magazine out by hand (%d loaded): the chamber as it was", name, loaded);
     } else if (loaded < g_boltLoadedWas) {
         const bool fired = turnbolt::Fire();
         g_boltShotAt = now;
         Log("%s: a shot (%d loaded): %s", name, loaded, fired ? "the round a fired case in the chamber (work the bolt)" : "but the bolt wasn't locked on a round (the count's)");
+    } else if (loaded > g_boltLoadedWas && g_seatedAt && now - g_seatedAt < kBoltSeatedByHandMs) {
+        // (A magazine seated by hand (the M40A5's, the SV-98's: m40a5rows.h, sv98rows.h): the chamber stays as it was, as the real gun's: a fresh
+        // magazine under an empty chamber or a fired case feeds nothing till the bolt is worked.)
+        Log("%s: a magazine seated by hand (%d loaded): the chamber as it was (work the bolt)", name, loaded);
     } else if (loaded > g_boltLoadedWas) {
         turnbolt::Reset(turnbolt::Chamber::kLive);
         Log("%s: the game's own reload (%d loaded): the bolt home on a round", name, loaded);

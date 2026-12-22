@@ -1328,6 +1328,7 @@ int BaseMode(int argc, char** argv, const std::string& dir, int count, int drawS
     const char* shape = nullptr;
     bool plateOnly = false, tryIt = false;
     float tried[5] = {};
+    float wellGap = 0.010f;
     int threads = 2;
     float span = 0.30f;
     for (int i = 10; i < argc; ++i) {
@@ -1341,6 +1342,8 @@ int BaseMode(int argc, char** argv, const std::string& dir, int count, int drawS
             shape = argv[++i];
         else if (!std::strcmp(argv[i], "give") && i + 1 < argc)
             g_base.give = static_cast<float>(std::atof(argv[++i]));
+        else if (!std::strcmp(argv[i], "wellgap") && i + 1 < argc)  // (a magazine hung below its stock: the SV-98's, its top 12 mm under it)
+            wellGap = static_cast<float>(std::atof(argv[++i])) / 1000.0f;
         else if (!std::strcmp(argv[i], "threads") && i + 1 < argc)
             threads = std::clamp(std::atoi(argv[++i]), 1, 16);
         else if (!std::strcmp(argv[i], "span") && i + 1 < argc)
@@ -1385,8 +1388,9 @@ int BaseMode(int argc, char** argv, const std::string& dir, int count, int drawS
             close += x <= 0.004f ? 1 : 0;
         std::printf("the magazine's top 5 mm against the gun's shape: %zu points, the median %.1f mm from it (negative: in it), %.0f%% within 4 mm\n", d.size(), median * 1000.0f,
                     d.empty() ? 0.0 : 100.0 * static_cast<double>(close) / static_cast<double>(d.size()));
-        // (Within a centimetre: a deep well's hollow round the magazine's top is that wide, the UMP-45's 8 mm; a shape on another frame is centimetres off.)
-        if (median > 0.010f) {
+        // (Within a centimetre: a deep well's hollow round the magazine's top is that wide, the UMP-45's 8 mm; a shape on another frame is centimetres off.
+        // "wellgap <mm>" for a magazine that hangs below its stock with no well round its top: the SV-98's, 12 mm under it, measured on its dump.)
+        if (median > wellGap) {
             std::printf("the magazine isn't where the gun's shape has its well (not the same frame): stopped\n");
             return 1;
         }

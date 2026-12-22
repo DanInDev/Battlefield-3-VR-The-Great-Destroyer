@@ -63,8 +63,8 @@ still to come for most of them.
 | M98B | Sniper rifle | yes, its own fit | game reload only (right A held) | its magazine and bolt by hand not built yet (m98brows.h) |
 | M39 EMR | Sniper rifle | yes, its own fit | by hand | its magazine on a raked well (m39rows.h); by hand on our server 2026-12-22 |
 | SVD | Sniper rifle | yes, its own fit | by hand | rocked in, its bolt held open on the empty one (svdrows.h); by hand on our server 2026-12-22 |
-| M40A5 | Sniper rifle | yes, learned (placeholder weight) | game reload only (right A held) |  |
-| SV-98 | Sniper rifle | yes, learned (placeholder weight) | game reload only (right A held) |  |
+| M40A5 | Sniper rifle | yes, its own fit | by hand | rocked in, held by its floor plate, its bolt turnbolt's (m40a5rows.h); by hand on our server 2026-12-22 |
+| SV-98 | Sniper rifle | yes, its own fit | by hand | straight in, held by its floor plate, its bolt turnbolt's (sv98rows.h); by hand on our server 2026-12-22 |
 <!-- /gunstatus table -->
 
 Change a gun in `src/gunstatus.h`, then `build\gunstatustest.exe --write` from the project's folder: the gate fails while this table and the

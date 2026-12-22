@@ -1145,7 +1145,9 @@ static Result Step(const Frame& f) {
         // The trigger isn't the front grip's: near enough is enough. The grip, only with the hand on the magazine or the lever and not on its way to the gun.
         const bool onMagazine = (crossedGrip ? OnMagazine(gun, from, palmFaces[1]) : Length(from) <= kGrabReach && from[2] <= GrabForward(gun) &&
                                                                                           (!gun.inGrip || from[1] < -kGrabLow)) || baseTakes;
-        const bool onLever = crossedGrip ? toLever < kLeverReachGrip && toLever < toFront : toLever < kLeverReach;
+        // (A gun with no handle of handmag's (leverTravel 0: the M40A5's and the SV-98's, whose bolts are turnbolt's) has none to take: its frame's origin,
+        // where its lever would sit, isn't one; a draw of nothing chambered a round on the sim bench, 2026-12-22.)
+        const bool onLever = gun.leverTravel > 0.0f && (crossedGrip ? toLever < kLeverReachGrip && toLever < toFront : toLever < kLeverReach);
         // A wide box taken anywhere along it (Gun::wide): by its far end it's under the lever's knob (the M249's pouch's right end, 9.9 cm under its
         // handle's), and the nearer of the two is taken there, not the lever first; but only a hand on the box, below its top, its palm not up as a
         // hand going for the handle from under it has it (the review of 2026-11-18: the M249's own fitted hold from under its handle, 6.0 cm from the
@@ -1809,7 +1811,7 @@ bool Claims(const Gun& gun, const float* gunPose, const float* glove, const floa
             return true;
         }
     }
-    if (toLever < kLeverReachGrip && toLever < toFront && !g_notched) {
+    if (gun.leverTravel > 0.0f && toLever < kLeverReachGrip && toLever < toFront && !g_notched) {  // (none on a gun with no handle: above)
         from = toLever;
         return true;
     }
