@@ -5,8 +5,10 @@
 // game, and the bench's `set` and a hand-edited file stay the same store. Engine-free: the rows, the layout on the picture, where a click lands, the
 // values read from the file's text and the text edited. tools/vrsettingstest.cpp checks it; vrsettings.cpp draws it and takes the clicks.
 //
-// weapon.txt is read only as far as its first 1023 bytes (ReadWeaponSelection's buffer): a row's line not yet in the file goes in at its top, never at
-// its end, so it is always read.
+// weapon.txt is read only as far as its first 1023 bytes (ReadWeaponSelection's buffer): a row's line not yet in the file goes at its end when the file
+// still fits in that, else at its top (where it is read, though a hand-made line at the very end may then fall past it).
+// The panel reads a row as the mod does: any line containing its word (a "# hitpulse 0" comment too: the mod has no comments), the last such line winning,
+// the number after the word; a line it can't read a number from is the mod's own default.
 
 #include <cstdio>
 #include <cstdlib>
@@ -50,15 +52,8 @@ inline int Next(const Row& r, int value) {
     return r.steps.empty() ? value : r.steps[0];
 }
 
-// A line's first word is key (the rest its value): ReadWeaponSelection's strstr finds a key anywhere on a line, but the panel only counts and edits
-// lines that start with it, followed by a space or the line's end.
-inline bool LineIs(const std::string& line, const char* key) {
-    size_t at = 0;
-    while (at < line.size() && (line[at] == ' ' || line[at] == '\t'))
-        ++at;
-    const size_t n = std::strlen(key);
-    return line.compare(at, n, key) == 0 && (at + n == line.size() || line[at + n] == ' ' || line[at + n] == '\t' || line[at + n] == '\r');
-}
+// The mod's own test (ReadWeaponSelection's strstr): the key anywhere on the line.
+inline bool LineHas(const std::string& line, const char* key) { return line.find(key) != std::string::npos; }
 
 inline std::vector<std::string> Lines(const std::string& text) {
     std::vector<std::string> out;
@@ -76,22 +71,33 @@ inline std::vector<std::string> Lines(const std::string& text) {
     return out;
 }
 
-// The row's value as the file has it: the first line that starts with its key within the part the mod reads (limit bytes), else its fallback.
-inline int ValueIn(const std::string& text, const Row& r, size_t limit = 1023) {
-    const std::string read = text.substr(0, limit);
-    for (const std::string& line : Lines(read)) {
-        if (!LineIs(line, r.key))
+constexpr int kModDefault = -1000000;  // ValueIn's fallback argument unset: the row's own
+
+// The row's value as the mod reads it: the last line containing its key within the part the mod reads (limit bytes), the number after the key; a line
+// with no number gives what the mod then takes (a switch on, "turnspeed" bf3vr.ini's: fallback), a turn speed of 0 or less the same; no line, fallback.
+// fallback: the row's own unless given (vrsettings.cpp passes bf3vr.ini's turn_speed for the turn speed).
+inline int ValueIn(const std::string& text, const Row& r, size_t limit = 1023, int fallback = kModDefault) {
+    const int none = fallback == kModDefault ? r.fallback : fallback;
+    int value = none;
+    for (const std::string& line : Lines(text.substr(0, limit))) {
+        if (!LineHas(line, r.key))
             continue;
         const char* v = line.c_str() + line.find(r.key) + std::strlen(r.key);
         char* end = nullptr;
-        const long n = std::strtol(v, &end, 10);
-        return end == v ? r.fallback : static_cast<int>(n);
+        const double n = std::strtod(v, &end);
+        if (end == v)
+            value = IsSwitch(r) ? 1 : none;  // (the mod's sscanf left its "on = 1" / speed 0)
+        else if (IsSwitch(r))
+            value = static_cast<int>(n) != 0 ? 1 : 0;
+        else
+            value = n > 0.0 ? static_cast<int>(n + 0.5) : none;
     }
-    return r.fallback;
+    return value;
 }
 
-// The file's text with the row set to value: its first line (within limit) replaced, other lines of the key left out (so the mod reads one), every other
-// line as it was; with none, the line put at the top. The file's own line ending kept.
+// The file's text with the row set to value: the first line containing its key replaced (lines starting there within limit), every other line containing
+// it left out (so the mod reads only this one), every other line as it was; with none, the line put at the end if the whole still fits in limit, else at
+// the top. The file's own line ending kept.
 inline std::string Set(const std::string& text, const Row& r, int value, size_t limit = 1023) {
     const bool crlf = text.find("\r\n") != std::string::npos;
     const std::string nl = crlf ? "\r\n" : "\n";
@@ -104,7 +110,7 @@ inline std::string Set(const std::string& text, const Row& r, int value, size_t 
         at += line.size() + 1;
         if (!line.empty() && line.back() == '\r')
             line.pop_back();
-        if (LineIs(line, r.key)) {
+        if (LineHas(line, r.key)) {
             if (!put && start < limit) {
                 out += mine + nl;
                 put = true;
@@ -114,7 +120,7 @@ inline std::string Set(const std::string& text, const Row& r, int value, size_t 
         out += line + nl;
     }
     if (!put)
-        out = mine + nl + out;
+        out = out.size() + mine.size() + nl.size() <= limit ? out + mine + nl : mine + nl + out;
     return out;
 }
 

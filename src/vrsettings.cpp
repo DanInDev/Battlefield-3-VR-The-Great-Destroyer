@@ -22,6 +22,7 @@ bool g_open = false;
 Press g_press;
 std::vector<int> g_values;      // the rows' values as weapon.txt last had them
 ULONGLONG g_valuesAt = 0;
+ULONGLONG g_pressSeen = 0;       // the last GameGetsPress: a gap means the flat screen was away (stereo), so a press seen then is forgotten
 unsigned g_change = 1;           // bumped whenever what's drawn changes (open, a value, the row under the pointer)
 int g_hover = kNothing;
 
@@ -48,25 +49,32 @@ std::string ReadFile() {
     return text;
 }
 
+// Written whole beside it, then put in its place in one move: the mod's reader (every 300 ms, on a new write time) never sees it half written.
 bool WriteFile(const std::string& text) {
+    const std::wstring path = FilePath(), part = path + L".part";
     FILE* f = nullptr;
-    if (_wfopen_s(&f, FilePath().c_str(), L"wb") != 0 || !f)
+    if (_wfopen_s(&f, part.c_str(), L"wb") != 0 || !f)
         return false;
     const bool ok = fwrite(text.data(), 1, text.size(), f) == text.size();
     fclose(f);
-    return ok;
+    return ok && MoveFileExW(part.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH);
 }
 
-// (Under g_lock.) The values read again at most twice a second, or at once after a write.
-void Refresh(bool now) {
-    const ULONGLONG t = GetTickCount64();
-    if (!now && g_valuesAt && t - g_valuesAt < 500)
-        return;
-    g_valuesAt = t;
-    const std::string text = ReadFile();
+// With no line, the mod's own value: the turn speed is bf3vr.ini's turn_speed, not the header's 15.
+int FallbackOf(const Row& r) {
+    return std::string(r.key) == "turnspeed" ? static_cast<int>(config::Get().turnSpeed + 0.5f) : r.fallback;
+}
+
+std::vector<int> ValuesIn(const std::string& text) {
     std::vector<int> values;
     for (const Row& r : Rows())
-        values.push_back(ValueIn(text, r));
+        values.push_back(ValueIn(text, r, 1023, FallbackOf(r)));
+    return values;
+}
+
+// (Under g_lock.) The values as read from text.
+void Took(const std::vector<int>& values) {
+    g_valuesAt = GetTickCount64();
     if (values != g_values) {
         g_values = values;
         ++g_change;
@@ -93,7 +101,10 @@ struct Pic {
     ID3D11Texture2D* tex = nullptr;
     int w = 0, h = 0;
     DXGI_FORMAT format = DXGI_FORMAT_UNKNOWN;
-    unsigned change = 0;
+    unsigned change = 0;     // what was uploaded
+    ID3D11Device* device = nullptr;
+    std::vector<unsigned char> rgba;  // built for change; made again only when it moves (or the size does)
+    unsigned built = 0;
 };
 Pic g_tabPic, g_panelPic;
 
@@ -116,22 +127,24 @@ constexpr unsigned char kCard[4] = {18, 22, 28, 255}, kRowBack[4] = {34, 40, 50,
 
 // Into the back buffer at (x, y): made again when its size, format or contents changed.
 bool Put(Pic& pic, ID3D11Device* device, ID3D11DeviceContext* context, ID3D11Texture2D* back, DXGI_FORMAT format, int x, int y, int w, int h,
-         unsigned change, const std::vector<unsigned char>& rgba, bool bgra) {
+         unsigned change, bool bgra) {
     if (w <= 0 || h <= 0)
         return false;
-    if (!pic.tex || pic.w != w || pic.h != h || pic.format != format) {
+    if (!pic.tex || pic.w != w || pic.h != h || pic.format != format || pic.device != device) {
         if (pic.tex)
             pic.tex->Release();
-        pic = Pic{};
+        pic.tex = nullptr, pic.w = pic.h = 0, pic.format = DXGI_FORMAT_UNKNOWN, pic.change = 0, pic.device = nullptr;  // (the picture built stays: it's for this size)
         D3D11_TEXTURE2D_DESC td{};
         td.Width = static_cast<UINT>(w), td.Height = static_cast<UINT>(h), td.MipLevels = 1, td.ArraySize = 1;
         td.Format = format, td.SampleDesc.Count = 1, td.Usage = D3D11_USAGE_DEFAULT;
         if (FAILED(device->CreateTexture2D(&td, nullptr, &pic.tex)) || !pic.tex)
             return false;
-        pic.w = w, pic.h = h, pic.format = format;
+        pic.w = w, pic.h = h, pic.format = format, pic.device = device;
     }
+    if (pic.rgba.size() != static_cast<size_t>(w) * h * 4)
+        return false;  // (never built for this size: nothing to upload, and an empty one is a null read in the driver)
     if (pic.change != change) {
-        std::vector<unsigned char> out(rgba);
+        std::vector<unsigned char> out(pic.rgba);
         if (bgra)
             for (size_t i = 0; i + 3 < out.size(); i += 4)
                 std::swap(out[i], out[i + 2]);
@@ -145,10 +158,20 @@ bool Put(Pic& pic, ID3D11Device* device, ID3D11DeviceContext* context, ID3D11Tex
 }  // namespace
 
 void Draw(ID3D11Texture2D* back, const D3D11_TEXTURE2D_DESC& desc, ID3D11Device* device, HWND window) {
-    std::lock_guard<std::mutex> hold(g_lock);
-    g_window = window;
-    if (!back || !device || !Shown())
-        return;
+    // Under the lock only what's shared, copied out: the pictures are built (GDI, only when they changed) and copied in outside it, so the input
+    // thread's GameGetsPress never waits on them.
+    bool open = false, refresh = false;
+    unsigned change = 0;
+    std::vector<int> values;
+    int hover = kNothing;
+    const Layout l = LayoutFor(Rows().size());
+    {
+        std::lock_guard<std::mutex> hold(g_lock);
+        g_window = window;
+        if (!back || !device || !Shown())
+            return;
+        refresh = !g_valuesAt || GetTickCount64() - g_valuesAt >= 500;
+    }
     // Only plain 8-bit pictures of one sample: copied in as they are (no shader, no blend). Others are said once and left alone.
     const bool rgba8 = desc.Format == DXGI_FORMAT_R8G8B8A8_TYPELESS || desc.Format == DXGI_FORMAT_R8G8B8A8_UNORM || desc.Format == DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
     const bool bgra8 = desc.Format == DXGI_FORMAT_B8G8R8A8_TYPELESS || desc.Format == DXGI_FORMAT_B8G8R8A8_UNORM || desc.Format == DXGI_FORMAT_B8G8R8A8_UNORM_SRGB;
@@ -158,13 +181,19 @@ void Draw(ID3D11Texture2D* back, const D3D11_TEXTURE2D_DESC& desc, ID3D11Device*
             Log("VR settings: the flat screen's picture (format %d, %u samples) takes no panel", static_cast<int>(desc.Format), desc.SampleDesc.Count);
         return;
     }
-    Refresh(false);
-    const Layout l = LayoutFor(Rows().size());
+    const std::vector<int> read = refresh ? ValuesIn(ReadFile()) : std::vector<int>();  // (twice a second, outside the lock)
     float u = -1, v = -1;
-    const int hover = CursorAt(u, v) ? HitAt(l, g_open, u, v) : kNothing;
-    if (hover != g_hover) {
-        g_hover = hover;
-        ++g_change;
+    {
+        std::lock_guard<std::mutex> hold(g_lock);
+        if (refresh)
+            Took(read);
+        open = g_open;
+        const int now = CursorAt(u, v) ? HitAt(l, open, u, v) : kNothing;
+        if (now != g_hover) {
+            g_hover = now;
+            ++g_change;
+        }
+        hover = g_hover, change = g_change, values = g_values;
     }
     ID3D11DeviceContext* context = nullptr;
     device->GetImmediateContext(&context);
@@ -175,18 +204,22 @@ void Draw(ID3D11Texture2D* back, const D3D11_TEXTURE2D_DESC& desc, ID3D11Device*
     // The tab.
     {
         const int x = px(l.tab.u0, W), y = px(l.tab.v0, H), w = px(l.tab.u1, W) - x, h = px(l.tab.v1, H) - y;
-        std::vector<unsigned char> rgba(static_cast<size_t>(std::max(w, 0)) * std::max(h, 0) * 4, 0);
-        if (w > 0 && h > 0) {
-            Fill(rgba, w, 0, 0, w, h, kEdge);
-            Fill(rgba, w, 2, 2, w - 2, h - 2, hover == kTab ? kRowHover : kCard);
-            Words(rgba, w, h, g_open ? "VR SETTINGS  x" : "VR SETTINGS", 4, w - 4, h / 6, h * 2 / 3, textpic::Align::kMiddle, kWhite);
+        Pic& pic = g_tabPic;
+        if (w > 0 && h > 0 && (pic.built != change || pic.rgba.size() != static_cast<size_t>(w) * h * 4)) {
+            pic.rgba.assign(static_cast<size_t>(w) * h * 4, 0);
+            Fill(pic.rgba, w, 0, 0, w, h, kEdge);
+            Fill(pic.rgba, w, 2, 2, w - 2, h - 2, hover == kTab ? kRowHover : kCard);
+            Words(pic.rgba, w, h, open ? "VR SETTINGS  x" : "VR SETTINGS", 4, w - 4, h / 6, h * 2 / 3, textpic::Align::kMiddle, kWhite);
+            pic.built = change;
         }
-        Put(g_tabPic, device, context, back, desc.Format, x, y, w, h, g_change, rgba, bgra8);
+        Put(pic, device, context, back, desc.Format, x, y, w, h, change, bgra8);
     }
-    if (g_open) {
+    if (open) {
         const int x = px(l.panel.u0, W), y = px(l.panel.v0, H), w = px(l.panel.u1, W) - x, h = px(l.panel.v1, H) - y;
-        std::vector<unsigned char> rgba(static_cast<size_t>(std::max(w, 0)) * std::max(h, 0) * 4, 0);
-        if (w > 0 && h > 0) {
+        Pic& pic = g_panelPic;
+        if (w > 0 && h > 0 && (pic.built != change || pic.rgba.size() != static_cast<size_t>(w) * h * 4)) {
+            pic.rgba.assign(static_cast<size_t>(w) * h * 4, 0);
+            std::vector<unsigned char>& rgba = pic.rgba;
             Fill(rgba, w, 0, 0, w, h, kEdge);
             Fill(rgba, w, 2, 2, w - 2, h - 2, kCard);
             for (size_t i = 0; i <= Rows().size(); ++i) {
@@ -196,7 +229,7 @@ void Draw(ID3D11Texture2D* back, const D3D11_TEXTURE2D_DESC& desc, ID3D11Device*
                 Fill(rgba, w, bx, by, bx + bw, by + bh, over ? kRowHover : kRowBack);
                 if (i < Rows().size()) {
                     const Row& r = Rows()[i];
-                    const int value = i < g_values.size() ? g_values[i] : r.fallback;
+                    const int value = i < values.size() ? values[i] : FallbackOf(r);
                     Words(rgba, w, h, r.label, bx + bw / 30, bx + bw * 2 / 3, by + bh / 6, bh * 2 / 3, textpic::Align::kLeft, kWhite);
                     Words(rgba, w, h, Says(r, value), bx + bw * 2 / 3, bx + bw - bw / 30, by + bh / 6, bh * 2 / 3, textpic::Align::kRight,
                           !IsSwitch(r) ? kWhite : value ? kOn : kOff);
@@ -204,8 +237,9 @@ void Draw(ID3D11Texture2D* back, const D3D11_TEXTURE2D_DESC& desc, ID3D11Device*
                     Words(rgba, w, h, "CLOSE", bx, bx + bw, by + bh / 6, bh * 2 / 3, textpic::Align::kMiddle, kWhite);
                 }
             }
+            pic.built = change;
         }
-        Put(g_panelPic, device, context, back, desc.Format, x, y, w, h, g_change, rgba, bgra8);
+        Put(pic, device, context, back, desc.Format, x, y, w, h, change, bgra8);
     }
     context->Release();
 }
@@ -216,21 +250,26 @@ bool GameGetsPress(bool down) {
     const Layout l = LayoutFor(Rows().size());
     float u = -1, v = -1;
     const bool at = shown && CursorAt(u, v);
+    const ULONGLONG now = GetTickCount64();
+    if (g_pressSeen && now - g_pressSeen > 250)
+        g_press = Press{};  // (the flat screen was away: a press held across that is new to it)
+    g_pressSeen = now;
     const Did d = Step(g_press, down, l, g_open, at, u, v);
     if (d.toggleOpen || d.close) {
         g_open = d.toggleOpen ? !g_open : false;
         ++g_change;
         if (g_open)
-            Refresh(true);
+            Took(ValuesIn(ReadFile()));
         Log("VR settings: the panel %s", g_open ? "opened" : "closed");
     }
     if (d.row >= 0 && d.row < static_cast<int>(Rows().size())) {
         const Row& r = Rows()[static_cast<size_t>(d.row)];
         const std::string text = ReadFile();
-        const int now = ValueIn(text, r), next = Next(r, now);
-        const bool wrote = WriteFile(Set(text, r, next));
-        Refresh(true);
-        Log("VR settings: %s %s -> %s (weapon.txt \"%s %d\"%s)", r.label, Says(r, now).c_str(), Says(r, next).c_str(), r.key, next,
+        const int was = ValueIn(text, r, 1023, FallbackOf(r)), next = Next(r, was);
+        const std::string edited = Set(text, r, next);
+        const bool wrote = WriteFile(edited);
+        Took(ValuesIn(wrote ? edited : text));
+        Log("VR settings: %s %s -> %s (weapon.txt \"%s %d\"%s)", r.label, Says(r, was).c_str(), Says(r, next).c_str(), r.key, next,
             wrote ? "" : ": NOT WRITTEN, the file couldn't be opened");
     }
     return d.take ? false : down;

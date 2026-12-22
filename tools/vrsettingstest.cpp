@@ -1,7 +1,9 @@
 // The in-VR settings panel (src/vrsettings.h, #26), without the game. Each check prints PASS or FAIL; the exit code is the number failed.
 //   1  the rows: each a weapon.txt word the mod reads (skin.cpp's own strstr for it), its fallback the mod's own value with no line
-//   2  values from the file's text: a row's line wins, a line only containing the word elsewhere doesn't, past the 1023 bytes the mod reads doesn't
-//   3  setting a row: its line replaced in place, a second line of it dropped, others as they were, CRLF kept; a missing one put at the top
+//   2  values read as the mod reads them: any line containing the word (a comment too), the last one winning; no number the mod's default; past the
+//      1023 bytes the mod reads nothing; the turn speed with no line (or 0) bf3vr.ini's, as given
+//   3  setting a row: the first line with its word replaced in place, the others with it dropped, others as they were, CRLF kept; a missing one put at
+//      the end while the file fits in the 1023 bytes, else at the top
 //   4  a click: a switch flips, a number goes to its next step and round to the first
 //   5  the layout: the tab at the top right, rows under it inside the panel, inside the picture; where a click lands
 //   6  the trigger: a press on the tab opens it and the game gets neither its press nor its release; one on the game's picture is the game's to its
@@ -48,25 +50,32 @@ int main(int argc, char** argv) {
                   "; fallbacks the mod's (switches on, turn speed bf3vr.ini's 15) " + std::to_string(fallbacks));
     }
     {
-        const std::string text = "standin 1\r\n# hitpulse 0 is a comment\r\nhitpulse 0\r\nturnspeed 30\r\n";
-        std::string longText(1100, '#');
+        const std::string text = "standin 1\r\nhitpulse 1\r\n# hitpulse 0 test\r\nturnspeed 30\r\nmenuwide\r\n";
+        std::string longText = "hitpulse 1\n" + std::string(1100, '#');
         longText += "\nhitpulse 0\n";
         const int hp = ValueIn(text, RowOf("hitpulse")), ts = ValueIn(text, RowOf("turnspeed")), gr = ValueIn(text, RowOf("gamerumble")),
-                  late = ValueIn(longText, RowOf("hitpulse"));
-        Check(hp == 0 && ts == 30 && gr == 1 && late == 1, "2",
-              "hitpulse " + std::to_string(hp) + ", turnspeed " + std::to_string(ts) + ", gamerumble (no line) " + std::to_string(gr) +
-                  ", a line past the 1023 bytes read " + std::to_string(late));
+                  mw = ValueIn("menuwide 0\nmenuwide\n", RowOf("menuwide")), late = ValueIn(longText, RowOf("hitpulse"));
+        const int iniNone = ValueIn("standin 1\n", RowOf("turnspeed"), 1023, 30), iniZero = ValueIn("turnspeed 0\n", RowOf("turnspeed"), 1023, 30),
+                  own = ValueIn("turnspeed 45\n", RowOf("turnspeed"), 1023, 30);
+        Check(hp == 0 && ts == 30 && gr == 1 && mw == 1 && late == 1 && iniNone == 30 && iniZero == 30 && own == 45, "2",
+              "hitpulse with a later comment 0 (the mod's) " + std::to_string(hp) + ", turnspeed " + std::to_string(ts) + ", gamerumble (no line) " +
+                  std::to_string(gr) + ", a bare menuwide last " + std::to_string(mw) + ", a line past the 1023 bytes read " + std::to_string(late) +
+                  "; the turn speed with bf3vr.ini at 30: no line " + std::to_string(iniNone) + ", turnspeed 0 " + std::to_string(iniZero) +
+                  ", turnspeed 45 " + std::to_string(own));
     }
     {
-        const std::string text = "standin 1\r\nhitpulse 0\r\nmp7 1\r\nhitpulse 1\r\n";
+        const std::string text = "standin 1\r\nhitpulse 0\r\nmp7 1\r\n# hitpulse 1 old\r\n";
         const std::string set = Set(text, RowOf("hitpulse"), 1);
         const std::string added = Set("standin 1\nmp7 1\n", RowOf("turnspeed"), 45);
+        const std::string full = std::string(1015, '#') + "\n";
+        const std::string addedFull = Set(full, RowOf("turnspeed"), 45);
         const bool inPlace = set == "standin 1\r\nhitpulse 1\r\nmp7 1\r\n";
-        const bool top = added == "turnspeed 45\nstandin 1\nmp7 1\n";
-        const bool readBack = ValueIn(set, RowOf("hitpulse")) == 1 && ValueIn(added, RowOf("turnspeed")) == 45;
-        Check(inPlace && top && readBack, "3",
-              "in place, the second dropped, CRLF kept " + std::to_string(inPlace) + "; a missing one at the top " + std::to_string(top) + "; read back " +
-                  std::to_string(readBack));
+        const bool end = added == "standin 1\nmp7 1\nturnspeed 45\n";
+        const bool top = addedFull == "turnspeed 45\n" + full;
+        const bool readBack = ValueIn(set, RowOf("hitpulse")) == 1 && ValueIn(added, RowOf("turnspeed")) == 45 && ValueIn(addedFull, RowOf("turnspeed")) == 45;
+        Check(inPlace && end && top && readBack, "3",
+              "in place, the other line with it dropped, CRLF kept " + std::to_string(inPlace) + "; a missing one at the end " + std::to_string(end) +
+                  ", at the top when the end would pass 1023 bytes " + std::to_string(top) + "; read back " + std::to_string(readBack));
     }
     {
         const Row& sw = RowOf("menuwide");
