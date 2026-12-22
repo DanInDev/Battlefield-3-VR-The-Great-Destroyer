@@ -9,6 +9,7 @@
 #include <cstdio>
 #include <cstring>
 #include <iterator>
+#include <mutex>
 #include <unordered_map>
 
 #include "bulletspeed.h"
@@ -36,6 +37,7 @@
 #include "reload.h"
 #include "skin.h"
 #include "togetherpolicy.h"
+#include "togethertube.h"
 #include "tubeask.h"
 
 namespace {
@@ -1475,7 +1477,14 @@ void PutTubeAway() {
 // Each frame (Update, the slots read): the shotgun found and counted by the mod once it's drawn in the hands with its shells by hand; followed in its
 // slot from then on (in the hands or not); given back to the game when its shells are no longer by hand; forgotten once it has left the slots. Another
 // tube shotgun drawn: this one put away as it is (g_tubesAway) and that one counted, taken up again as it was if it was put away before.
+#include "ammo_tubetogether.inl"
+
 void UpdateTube() {
+    // On a server: the tube from the server's word (#38), none of the game's memory read.
+    if (TogetherTubeOn()) {
+        TogetherTubeStep();
+        return;
+    }
     Tube& t = g_tube;
     const ULONGLONG now = GetTickCount64();
     KeepTubesAway(now);
@@ -1678,7 +1687,7 @@ bool RoundsInHand(int& loaded) {
         return true;
     // A tube shotgun the mod counts, in the hands' slot (its count is its own: Firing leaves it out).
     if (const uintptr_t tube = g_tubeFiringNow.load(std::memory_order_relaxed);
-        tube && g_tubeSlotNow.load(std::memory_order_relaxed) == g_handSlot.load(std::memory_order_relaxed) && !skin::TrainPistolInHand() && skin::HeldTubeGun())
+        tube && tube != kTogetherTube && g_tubeSlotNow.load(std::memory_order_relaxed) == g_handSlot.load(std::memory_order_relaxed) && !skin::TrainPistolInHand() && skin::HeldTubeGun())
         return ReadRaw(tube, loaded, spare);
     // The train's pistol (docs/research/pistol-manual-reload.md): the list's first slot, or the one the mod counts it in.
     const uintptr_t firing = FiringInSlot(g_pistol.firing ? g_pistol.slot : kRifleSlot);
@@ -2192,6 +2201,10 @@ bool TubeLive() {
     return g_tubeLive.load(std::memory_order_relaxed);
 }
 
+bool TubeOnServer() {
+    return g_tubeFiringNow.load(std::memory_order_relaxed) == kTogetherTube;
+}
+
 bool TubeDry() {
     return g_tubeDry.load(std::memory_order_relaxed);
 }
@@ -2245,6 +2258,8 @@ bool TubeGameReloading() {
 
 bool TubeDrawn() {
     const Tube& t = g_tube;
+    if (t.firing == kTogetherTube)
+        return true;  // (on a server: live only while skin's tube gun is drawn, TogetherTubeStep)
     if (!t.firing || t.slot != g_handSlot.load(std::memory_order_relaxed) || t.slot < 0 || t.slot >= kSlots || g_slots[t.slot].firing != t.firing)
         return false;
     // (And the gun drawn is that slot's: not a switch's frame with the next gun's body drawn while the hands' slot is still this one's.)
@@ -2273,6 +2288,8 @@ shotgunammo::Load TubeLoadShell() {
     Tube& t = g_tube;
     if (!t.firing)
         return shotgunammo::Load::kNoShell;
+    if (t.firing == kTogetherTube)
+        return TogetherTubeShell("into the tube");
     StepTube(false);  // (a shot the game made since the last look comes first)
     if (g_tubeGameReload.load(std::memory_order_relaxed)) {
         // (Shells of the game's own are landing or waiting to be given back: the hand's shell waits with them, shotgunammo.h.)
@@ -2294,6 +2311,8 @@ shotgunammo::Load TubePortLoad() {
     Tube& t = g_tube;
     if (!t.firing)
         return shotgunammo::Load::kNoShell;
+    if (t.firing == kTogetherTube)
+        return TogetherTubeShell("through the port");  // (the game chambers it as it will: the server's count one more)
     StepTube(false);
     const shotgunammo::Load load = shotgunammo::PortLoad(t.state, g_tubeBelly.load(std::memory_order_relaxed));
     StepTube(true);
@@ -2312,6 +2331,10 @@ shotgunammo::Load TubePortLoad() {
 shotgunammo::Bolt TubeBoltHome() {
     Tube& t = g_tube;
     shotgunammo::Bolt b;
+    if (t.firing == kTogetherTube) {
+        TogetherTubeActionTheGames("the bolt sent home");
+        return b;
+    }
     if (!t.firing || t.state.pump)  // (the M1014's release and handle: a pump's action is its fore-end's, TubePumpBack and TubePumpHome)
         return b;
     StepTube(false);
@@ -2328,6 +2351,10 @@ shotgunammo::Bolt TubeBoltHome() {
 shotgunammo::Bolt TubeRack() {
     Tube& t = g_tube;
     shotgunammo::Bolt b;
+    if (t.firing == kTogetherTube) {
+        TogetherTubeActionTheGames("the handle racked");
+        return b;
+    }
     if (!t.firing || t.state.pump)  // (as TubeBoltHome: never a pump's)
         return b;
     StepTube(false);
@@ -2345,8 +2372,8 @@ shotgunammo::Bolt TubeRack() {
 
 shotgunammo::Pull TubePull(bool handleHeld) {
     Tube& t = g_tube;
-    if (!t.firing)
-        return shotgunammo::Pull::kFires;
+    if (!t.firing || t.firing == kTogetherTube)
+        return shotgunammo::Pull::kFires;  // (on a server the game's own trigger: it fires what the server's count has)
     StepTube(false);
     const shotgunammo::Pull pull = shotgunammo::Pulled(t.state, handleHeld);
     if (pull != shotgunammo::Pull::kFires)
@@ -2366,6 +2393,10 @@ shotgunammo::Pull TubePull(bool handleHeld) {
 shotgunammo::Bolt TubePumpBack() {
     Tube& t = g_tube;
     shotgunammo::Bolt b;
+    if (t.firing == kTogetherTube) {
+        TogetherTubeActionTheGames("the fore-end drawn back");
+        return b;
+    }
     if (!t.firing || !t.state.pump)
         return b;
     StepTube(false);
@@ -2385,6 +2416,10 @@ shotgunammo::Bolt TubePumpBack() {
 shotgunammo::Bolt TubePumpHome() {
     Tube& t = g_tube;
     shotgunammo::Bolt b;
+    if (t.firing == kTogetherTube) {
+        TogetherTubeActionTheGames("the fore-end pushed home");
+        return b;
+    }
     if (!t.firing || !t.state.pump)
         return b;
     StepTube(false);

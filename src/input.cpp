@@ -4781,7 +4781,8 @@ void XButton(bool x, ULONGLONG now) {
         // R held by a dropped gun is the game's own pickup, not its reload: it would take a holstered gun for good (the user's rule of 2026-11-18). X
         // counts as held, so its let-go taps nothing either. (Before the shotgun's: its R a moment later is the same pickup.)
         g_xHeld = true;
-    } else if (x && !g_xHeld && now - g_xSince >= kHoldForReload && hands::TubeInHand() && ammo::TubePumpFull() && pickups::GameWouldTake() == 0) {
+    } else if (x && !g_xHeld && now - g_xSince >= kHoldForReload && hands::TubeInHand() && !ammo::TubeOnServer() && ammo::TubePumpFull() &&
+               pickups::GameWouldTake() == 0) {
         // A pump action (the 870's, weapon.txt pumpbyhand 1) with its tube full: nothing for the game's own reload to put in, so nothing is asked and no R
         // sent; X counts as held, so its let-go taps nothing either (shotgunammo::PumpTubeFull: asked, the game reloaded a full 4 + 1 all the same, the
         // session of 2026-12-02, 11:30:38). The hands keep the fore-end. Only with nothing the game would take (0): R by a dropped gun is the game's own
@@ -4793,7 +4794,9 @@ void XButton(bool x, ULONGLONG now) {
             ammo::TubeChambered()       ? "one in the chamber"
             : ammo::TubeHullChambered() ? "a fired hull in the chamber: work the fore-end"
                                         : "the chamber empty: work the fore-end");
-    } else if (x && !g_xHeld && now - g_xSince >= kHoldForReload && hands::TubeInHand()) {
+    } else if (x && !g_xHeld && now - g_xSince >= kHoldForReload && hands::TubeInHand() && !ammo::TubeOnServer()) {
+        // (On a server the tube's shells by hand are counted from the server's word, #38: X held there is the server's reload from the pouch, the
+        // branch below, as before that tube was live there; the review of 503e51c.)
         // A tube shotgun with its shells by hand: the game's own reload asked for (ammo.cpp takes its hidden round out of the game's count at its next
         // look), and R a moment later, held until X is let go: sent at once, a gun one shell short of full still looked full to the game.
         g_xHeld = true;

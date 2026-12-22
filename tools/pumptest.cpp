@@ -2383,9 +2383,10 @@ void S5(const std::string& src) {
     const size_t gate = branch.find("if (inputrules::TubeDrySaid(g_pullSent, ammo::TubePump())) {"), pull = branch.find("hands::TubeDryPull();"),
                  line = branch.find("nothing to fire in the shotgun (its shells by hand)");
     const bool trigger = !branch.empty() && branch.find("g_fireHeldOff = true;") < gate && gate < pull && pull < line && line != std::string::npos;
-    const size_t full = input.find("} else if (x && !g_xHeld && now - g_xSince >= kHoldForReload && hands::TubeInHand() && ammo::TubePumpFull() && "
-                                   "pickups::GameWouldTake() == 0) {");
-    const size_t asks = input.find("} else if (x && !g_xHeld && now - g_xSince >= kHoldForReload && hands::TubeInHand()) {");
+    // (Both off the tube counted from the server's word, #38: X held there is the server's reload, the generic branch.)
+    const size_t full = input.find("} else if (x && !g_xHeld && now - g_xSince >= kHoldForReload && hands::TubeInHand() && !ammo::TubeOnServer() && "
+                                   "ammo::TubePumpFull() &&");
+    const size_t asks = input.find("} else if (x && !g_xHeld && now - g_xSince >= kHoldForReload && hands::TubeInHand() && !ammo::TubeOnServer()) {");
     const std::string fullBranch = full == std::string::npos || asks == std::string::npos || asks < full ? std::string() : input.substr(full, asks - full);
     const bool xFull = !fullBranch.empty() && fullBranch.find("g_xHeld = true;") != std::string::npos && fullBranch.find("TubeAsk") == std::string::npos &&
                        fullBranch.find("PressR") == std::string::npos && fullBranch.find("g_tubeRAt") == std::string::npos;

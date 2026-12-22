@@ -415,6 +415,11 @@ target_link_libraries(p90test PRIVATE OpenXR::headers)
 add_executable(tubeasktest tools/tubeasktest.cpp)
 target_compile_definitions(tubeasktest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 
+# A tube shotgun's shells by hand on a server (src/togethertube.h, header only; #38): the count from the server's word, a shell told and pending till
+# the server shows it, given up after 1.5 s, full and empty refused, another gun forgetting the pending ones, the state made afresh from the count.
+add_executable(togethertubetest tools/togethertubetest.cpp)
+target_compile_definitions(togethertubetest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+
 # The view through a scope's frame-rate guard (src/scopegov.h, header only): seconds under the floor with the view on hold it back, longer each
 # time soon after; the lens's own tests for turning the view on (its line, its size, in front of the eye); the view's own switch a dispatch at a time
 # (back on soon after it went off with an eyepiece pressed close); weapon.txt's scopegov line taken away, or the file deleted and put back with its
