@@ -10065,8 +10065,8 @@ uint32_t ItemTheMods();  // skin_itemdraws.inl
 std::atomic<ULONGLONG> g_itemUpAt{0};
 constexpr ULONGLONG kItemUpArmsMs = 700;
 bool ItemArms() {
-    return ItemTheMods() != 0 ||
-           (g_lyingHostOn.load(std::memory_order_relaxed) && GetTickCount64() - g_itemUpAt.load(std::memory_order_relaxed) < kItemUpArmsMs);
+    const ULONGLONG at = g_itemUpAt.load(std::memory_order_relaxed);  // (0: let go, NoteItemUp(false): a gun's back in the hands)
+    return ItemTheMods() != 0 || (g_lyingHostOn.load(std::memory_order_relaxed) && at && GetTickCount64() - at < kItemUpArmsMs);
 }
 
 // One of the first-person arms' draws with free hands on: each hand's bones moved with it, the
@@ -19233,7 +19233,7 @@ void SetItemInHand(uint32_t kind) {
     g_itemInHand.store(kind, std::memory_order_relaxed);
 }
 
-void NoteItemUp() { g_itemUpAt.store(GetTickCount64(), std::memory_order_relaxed); }
+void NoteItemUp(bool up) { g_itemUpAt.store(up ? GetTickCount64() : 0, std::memory_order_relaxed); }
 
 void SetItemsHosted(bool on) {
     g_itemsHostedAt.store(on ? GetTickCount64() : 0, std::memory_order_relaxed);
