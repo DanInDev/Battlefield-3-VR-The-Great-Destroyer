@@ -140,14 +140,31 @@ struct Zone {
 
 struct Config {
     Zone zones[kZones] = {
-        {Item::Primary, kSling, 0.14f},
-        {Item::Secondary, kHip, 0.14f},
-        {Item::Knife, kKnife, 0.11f},
+        // (#131, the owner 2026-12-22: "make the grab zones much larger": the sling and the hip 14 cm -> 20, the knife 11 -> 15; the shoulders stay
+        // 31, the face's own clearance. Zones that now reach each other, or the grenade's place, go to the nearer centre: Update, NearestZone.)
+        {Item::Primary, kSling, 0.20f},
+        {Item::Secondary, kHip, 0.20f},
+        {Item::Knife, kKnife, 0.15f},
         {Item::Gadget1, kGadget1, 0.31f, true},
         {Item::Gadget2, kGadget2, 0.31f, true},
     };
     float yawSlack = 0.6f;  // the body turns when the head is this far (radians) off it
+    // The grenade's place at the right chest (grenadehands takes there, its own reach): a hand nearer it than to a zone's centre, and within this,
+    // draws nothing here (the grenade's). 0: none.
+    float grenadeReach = 0.14f;
 };
+
+// The distance from p to the nearest zone's centre for a body at yaw (the grenade's take defers to a zone nearer the hand, #131).
+inline float NearestZone(const V3& head, float yaw, bool leftHanded, const Size& size, const V3& p, const Config& c = {}) {
+    float best = 1e9f;
+    for (const Zone& z : c.zones) {
+        const V3 at = BodyPoint(head, yaw, z.offset, leftHanded, size);
+        const float dx = p.x - at.x, dy = p.y - at.y, dz = p.z - at.z;
+        const float d = std::sqrt(dx * dx + dy * dy + dz * dz);
+        best = d < best ? d : best;
+    }
+    return best;
+}
 
 struct Frame {
     bool headValid = false;
@@ -218,6 +235,15 @@ public:
                     r.offZone = zone.item;
                 }
             }
+        }
+        // (#131: the grenade's place nearer the hand than its zone's centre, within its reach: the grenade's, no draw here.)
+        if (config_.grenadeReach > 0.0f) {
+            const V3 g = BodyPoint(f.head, bodyYaw_, kGrenade, f.leftHanded, f.size);
+            const float reach = config_.grenadeReach * f.size.scale;
+            if (gun && r.zone != Item::None && Distance(f.gunHand, g) < reach && Distance(f.gunHand, g) < best)
+                r.zone = Item::None;
+            if (off && r.offZone != Item::None && Distance(f.offHand, g) < reach && Distance(f.offHand, g) < offBest)
+                r.offZone = Item::None;
         }
         if (pressed && r.zone != Item::None)
             r.draw = r.zone;

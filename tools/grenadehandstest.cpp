@@ -230,12 +230,12 @@ void Pin() {
     Rig before;
     before.Step();
     Check(!before.Step().gunBusy, "  no grenade held, the right hand away from the chest: its grip the gun's");
-    far.frame.gunHand = {0.01f, -0.3f, -0.3f};  // 11 cm: just outside the reach
+    far.frame.gunHand = {0.04f, -0.3f, -0.3f};  // 14 cm: just outside the reach
     far.frame.gunGrip = true;
     far.Step();
     far.frame.gunHand = {0.1f, -0.3f, -0.3f};
     r = far.Step();
-    Check(!r.armed, "squeezed 11 cm from the grenade (outside the 10 cm reach) and pulled: nothing");
+    Check(!r.armed, "squeezed 14 cm from the grenade (outside the 13 cm reach) and pulled: nothing");
 
     for (int pass = 0; pass < 2; ++pass) {
         const bool late = pass == 1;
@@ -456,6 +456,25 @@ void FreeHand() {
     Check(r.event == Event::None && !r.offBusy && !r.gunBusy, "neither free: nothing taken, no grip claimed");
 }
 
+void Feel() {
+    printf("8  the feel (#124): the grip's latch, the throw's launch\n");
+    grenadehands::GripLatch g;
+    Check(!g.Step(0.55f) && g.Step(0.65f), "closed only past 0.6");
+    Check(g.Step(0.45f) && g.Step(0.30f) && g.Step(0.6f) && g.Step(0.3f), "half-closed, or one frame under 0.35, stays closed");
+    Check(!g.Step(0.30f), "two frames under 0.35: open");
+    Check(!g.Step(0.5f), "and open stays open till past 0.6 again");
+    const grenadehands::Config c;
+    const V3 hand{3.26f, 3.26f, 1.73f};  // (throw 7 in the headset: 4.9 m/s)
+    const V3 v = grenadehands::LaunchVelocity(hand, true);
+    const float speed = std::sqrt(v.x * v.x + v.y * v.y + v.z * v.z);
+    Check(std::fabs(speed - 4.9f * c.throwScale) < 0.1f && std::fabs(v.x / v.z - hand.x / hand.z) < 1e-4f, "a 4.9 m/s throw leaves at %.1f m/s, its line kept", speed);
+    const V3 fast = grenadehands::LaunchVelocity({0.0f, 4.0f, 9.0f}, true);
+    const float fastSpeed = std::sqrt(fast.x * fast.x + fast.y * fast.y + fast.z * fast.z);
+    Check(std::fabs(fastSpeed - c.throwMost) < 1e-3f, "a hard one capped at the game's own %.2f m/s", fastSpeed);
+    const V3 drop = grenadehands::LaunchVelocity({0.5f, -0.2f, 0.9f}, false);
+    Check(drop.x == 0.5f && drop.y == -0.2f && drop.z == 0.9f, "a drop as slow as the hand");
+}
+
 }  // namespace
 
 int main() {
@@ -466,6 +485,7 @@ int main() {
     EitherHand();
     Place();
     FreeHand();
+    Feel();
     printf("%d of %d passed\n", g_counted - g_failed, g_counted);
     return g_failed;
 }
