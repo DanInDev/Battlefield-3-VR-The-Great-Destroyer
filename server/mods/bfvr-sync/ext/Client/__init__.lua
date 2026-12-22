@@ -16,6 +16,7 @@ local HudElements = require('hudelements')
 local EmptySwitch = require('__shared/emptyswitch')
 local AutoReload = require('__shared/autoreload') -- (#130)
 local WorldMarks = require('worldmarks')
+local Suppression = require('suppression')
 
 local config = { url = 'http://127.0.0.1:47290/pose', send = true, apply = true, head = true, left = true, right = true, lean = true, stress = false, full = 30,
 	preview = true, fake = nil, wrists = true,
@@ -1032,6 +1033,33 @@ NetEvents:Subscribe('bfvr:sync:autoreload', function(off)
 		local n = AutoReload.Set(off == true)
 		print('autoreload: ' .. (off and 'off' or 'on') .. ', ' .. n .. ' guns written')
 	end
+end)
+-- The server's suppression rule (bfvr.sync suppression, #126): what suppression adds to this client's guns, scaled, on a VR player's client only
+-- (its bridge answering with a pose in the last 5 s). Looked at twice a second; what it wrote told back to the server (bfvr.sync suppression's answer).
+local suppressionCheckAt = 0
+local suppressionTold = nil
+local function suppressionStep(force)
+	local now = SharedUtils:GetTimeMS()
+	if not force and now < suppressionCheckAt then
+		return
+	end
+	suppressionCheckAt = now + 500
+	Suppression.Step(bridge.at > 0 and now - bridge.at < 5000)
+	local report = Suppression.Report()
+	if force or report ~= suppressionTold then
+		suppressionTold = report
+		NetEvents:Send('bfvr:sync:suppressionReport', report)
+	end
+end
+NetEvents:Subscribe('bfvr:sync:suppression', function(value)
+	local v = tonumber(value)
+	if v ~= nil and v >= 0 and v <= 1 then
+		Suppression.wanted = v
+		suppressionStep(true)
+	end
+end)
+Events:Subscribe('Engine:Update', function(deltaTime)
+	suppressionStep(false)
 end)
 
 NetEvents:Subscribe('bfvr:sync:recoil', function(value)
