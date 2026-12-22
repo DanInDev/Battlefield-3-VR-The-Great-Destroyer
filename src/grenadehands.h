@@ -76,7 +76,7 @@ struct Result {
 };
 
 struct Config {
-    float reachTake = 0.10f;      // the grenade's place (times Frame::reachScale)
+    float reachTake = 0.14f;      // the grenade's place (times Frame::reachScale; 10 cm before #131, the owner: "much larger")
     float reachPin = 0.13f;       // the other hand this close to the grenade takes the pin (13 cm since #124: at 10 the owner couldn't find it, and two
                                   // controllers' rings bump before their grip points are 10 cm apart)
     float pinPull = 0.05f;        // pulled this far = the pin out

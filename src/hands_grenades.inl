@@ -45,8 +45,15 @@ void GrenadeStep(const XrPosef& head) {
     // left it (g_emptyNow: no pistol grip, handguard, front, magazine, knife or gadget part; the defibrillator's both). A hand on the gun lets go
     // first: the right's gun goes to the sling, the left's handguard is let go of; then its squeeze at the chest takes.
     const bool freeHand[2] = {g_emptyNow[0].load(std::memory_order_relaxed), g_emptyNow[1].load(std::memory_order_relaxed)};
-    f.offFree = freeHand[0];
-    f.eitherHand = freeHand[1];
+    // (#131: the zones are larger now; a hand nearer a draw zone's centre than the grenade's takes no grenade: that zone draws instead.)
+    bool nearerGrenade[2];
+    for (int side = 0; side < 2; ++side) {
+        const bodyzones::V3 p{hand[side].position.x, hand[side].position.y, hand[side].position.z};
+        const float dx = p.x - f.grenade.x, dy = p.y - f.grenade.y, dz = p.z - f.grenade.z;
+        nearerGrenade[side] = std::sqrt(dx * dx + dy * dy + dz * dz) <= bodyzones::NearestZone(eyes, yaw, false, size, p);
+    }
+    f.offFree = freeHand[0] && (nearerGrenade[0] || g_grenadeHands.Holding());
+    f.eitherHand = freeHand[1] && (nearerGrenade[1] || g_grenadeHands.Holding());
     if (!g_grenadeHands.Holding() && (freeHand[0] != g_grenadeFreeWas[0] || freeHand[1] != g_grenadeFreeWas[1]))
         Log("Grenade: free to take one at the right chest: the left %s, the right %s", freeHand[0] ? "yes" : "no (it holds something)",
             freeHand[1] ? "yes" : "no (it holds something)");
