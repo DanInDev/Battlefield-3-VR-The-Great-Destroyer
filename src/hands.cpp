@@ -7946,6 +7946,7 @@ void FreeHands(skin::HandTargets& t, const float* fromHead, const float* toView,
             const ULONGLONG waited = tick - s_at;
             if (waited > 1000 || g_grasp.holder != Holder::kStowed || SqueezeOf(s_side) < 0.5f || h.magazine || h.round40 || h.rocket) {
                 s_side = -1;  // (in a hand already, let go of meanwhile, the hand full, or no gun came)
+                g_drawAtHandSlot.store(-1, std::memory_order_relaxed);  // (#131: the gun drawn at the hand from the press: off it, onto the body)
             } else if (s_changedAt + 250 >= s_at || waited >= 600) {
                 g_slingDrawAsk.store(s_side);
                 s_side = -1;
