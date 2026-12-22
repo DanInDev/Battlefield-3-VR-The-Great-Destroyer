@@ -31,7 +31,8 @@
 namespace worldmarks {
 namespace {
 
-constexpr int kScoreW = 256, kScoreH = 128;
+constexpr int kScoreW = 256, kScoreH = 256;  // (twice as tall since #127: the sum and the column of lines under it)
+constexpr int kTotalH = 88, kLineH = 36;     // (#127: the sum's strip, each line's)
 constexpr int kPromptW = 512, kPromptH = 88;
 constexpr unsigned char kWhite[3] = {245, 245, 245}, kGold[3] = {255, 205, 70};
 constexpr uint64_t kPromptKept = 2500;  // ms: the Lua tells it again every second
@@ -74,6 +75,13 @@ bool g_made = false;
 wristpanel::Painter g_painter;
 Pic g_person[3], g_hit[2], g_scorePic[2], g_promptPic;
 std::vector<unsigned char> g_scoreRgba, g_masked;
+// (#127: each text of the column drawn once into a strip of its own, the column composed from the strips each frame it moves)
+struct Strip {
+    std::string key;
+    int h = 0;
+    std::vector<unsigned char> rgba;
+};
+std::vector<Strip> g_strips;
 std::string g_scoreSays, g_promptSays;
 glancefade::Fade g_promptFade(0.15f, 0.20f);
 Prompt g_promptShown;
@@ -227,12 +235,51 @@ void WatchGun(uint64_t now) {
         g_notice.Hands(g ? g->name : (row ? row->name : ""), g ? gunstatus::Limit(*g) : "", now);
 }
 
+// A text's strip (kScoreW wide, h tall), drawn once and kept (the last 16).
+const Strip& StripOf(const std::string& text, int h, int top, int tall, int margin, const unsigned char* colour, textpic::Align align) {
+    const std::string key = std::to_string(h) + (align == textpic::Align::kLeft ? "L" : "R") + text;
+    for (const Strip& s : g_strips)
+        if (s.key == key)
+            return s;
+    if (g_strips.size() >= 16)
+        g_strips.erase(g_strips.begin());
+    std::vector<unsigned char> mask;
+    textpic::Draw(mask, kScoreW, h, text, margin, kScoreW - margin, top, tall, align);
+    Strip s;
+    s.key = key, s.h = h;
+    s.rgba.assign(static_cast<size_t>(kScoreW) * h * 4, 0);
+    textpic::Ink(mask, kScoreW, h, colour, 3, s.rgba);
+    g_strips.push_back(std::move(s));
+    return g_strips.back();
+}
+
+// A strip onto the score's picture at (dx, y), its alpha scaled (the picture's colours are as alpha scales them, as the masking below treats them).
+void Blit(const Strip& s, int dx, int y, float alpha) {
+    for (int sy = 0; sy < s.h; ++sy) {
+        const int ty = y + sy;
+        if (ty < 0 || ty >= kScoreH)
+            continue;
+        for (int x = 0; x < kScoreW; ++x) {
+            const int tx = x + dx;
+            const unsigned char* from = &s.rgba[(static_cast<size_t>(sy) * kScoreW + x) * 4];
+            if (tx < 0 || tx >= kScoreW || !from[3])
+                continue;
+            unsigned char* to = &g_scoreRgba[(static_cast<size_t>(ty) * kScoreW + tx) * 4];
+            for (int k = 0; k < 4; ++k)
+                to[k] = std::max(to[k], static_cast<unsigned char>(from[k] * alpha + 0.5f));
+        }
+    }
+}
+
 void DrawScore(const Frame& f) {
     float level = 0.0f;
     std::string big, under;
+    Score::Placed column[Score::kLines + 1];
+    int lines = 0;
     {
         std::lock_guard<std::mutex> hold(g_lock);
         level = g_score.Level(f.now), big = g_score.Big(), under = g_score.Small();
+        lines = g_score.Column(f.now, column);
     }
     // A gun the hands don't fully know (#107, WatchGun): said here while no points are.
     bool notice = false;
@@ -242,7 +289,21 @@ void DrawScore(const Frame& f) {
         return;
     const int hand = hands::FireHand() == 0 ? 0 : 1;
     const std::string says = big + "/" + under + (hand ? "R" : "L") + (notice ? "N" : "");
-    if (says != g_scoreSays) {
+    if (!notice) {
+        // (#127) The sum on top in white, the column of lines under it in gold: the newest flying in from the side away from the barrel, the older
+        // pushed down. Composed each frame from the strips (no text drawn but a new one's).
+        g_scoreSays.clear();
+        const textpic::Align align = hand ? textpic::Align::kLeft : textpic::Align::kRight;
+        g_scoreRgba.assign(static_cast<size_t>(kScoreW) * kScoreH * 4, 0);
+        if (!big.empty())
+            Blit(StripOf(big, kTotalH, 6, 72, 8, kWhite, align), 0, 0, 1.0f);
+        for (int i = 0; i < lines; ++i) {
+            const Score::Placed& l = column[i];
+            const int away = static_cast<int>((1.0f - l.fly) * 80.0f + 0.5f);
+            Blit(StripOf(l.text, kLineH, 3, 30, 10, kGold, align), hand ? away : -away,
+                 kTotalH + static_cast<int>(l.slot * kLineH + 0.5f), l.alpha);
+        }
+    } else if (says != g_scoreSays) {
         g_scoreSays = says;
         // Against the barrel's side: the text starts past what is tucked behind it.
         const textpic::Align align = hand ? textpic::Align::kLeft : textpic::Align::kRight;
