@@ -219,6 +219,7 @@ report.bat` and sends the zip to the host; the host adds `-Server`. File them on
 | 143 | No suppression blur (#126) | In the together folder's bf3vr.ini set [together] suppression_blur=0, then on our server get shot at by bots: no blur in either eye (the log says "the suppression blur left out"). Say whether the picture still darkens or loses colour when suppressed (that would be the tone map's, a second knob) |
 | 144 | Only the live M-COMs at the brow (#132) | Server on bfvr-sync 0.2.26, Metro Rush: at each stage after the first, salute: only that stage's A and B (the log lists ids with each station). Say whether stage one shows four |
 | 145 | Revive marks for a medic (#133) | Server on bfvr-sync 0.2.26, as Assault with the defibrillator: a teammate down shows a green cross over them without saluting, gone once revived or respawned; as another class none |
+| 146 | B held reloads (#130) | On our server, a gun in hand: hold the right B half a second: the game's reload starts (the log: "B held with a gun in hand"); a tap still drops the magazine. Try the RPG or SMAW empty: B held reloads it. With empty hands B held still switches the view |
 
 Owner's wishes from this test: dropping the gun should never happen (it goes to the sling, flying there as a picked-up gun flies to the
 hand, #67); the knife and grenades from the chest as in BF4-VR (#35, #54); more of the game's HUD, kill confirmations first (#68).

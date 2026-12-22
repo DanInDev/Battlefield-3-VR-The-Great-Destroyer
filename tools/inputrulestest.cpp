@@ -106,6 +106,7 @@
 // Usage: inputrulestest (from the project's folder, for rows 9k, 11c, 13d, 14c, 14d, 15c, 15d, 15e, 16e, 17b, 18g, 19b, 20c, 21b, 22b, 23c)
 // The exit code is the number of failed checks.
 
+#include <array>
 #include <windows.h>
 
 #include <algorithm>
@@ -2873,6 +2874,27 @@ void RowGrenade() {
     }
     const inputrules::BOut first = inputrules::StepB(s, true, 3000, true, false);
     Report("22", "B up: nothing; its press: nothing yet", quiet == 0 && !first.view && !first.grenade, "%d outputs over 2 s up", quiet);
+    // #130: a gun in a hand, B held 0.5 s: the game's reload once, never the view nor the magazine; a tap still the magazine; on the flat screen the view.
+    auto gunHold = [](unsigned long long ms, bool flat) {
+        inputrules::BState g;
+        int reloads = 0, views = 0, mags = 0, grenades = 0;
+        unsigned long long t = 7000000;
+        for (const unsigned long long from = t; t - from <= ms; t += kStepMs) {
+            const inputrules::BOut o = inputrules::StepB(g, true, t, true, flat, true);
+            reloads += o.reload, views += o.view, mags += o.magazine, grenades += o.grenade;
+        }
+        const inputrules::BOut o = inputrules::StepB(g, false, t, true, flat, true);
+        reloads += o.reload, views += o.view, mags += o.magazine, grenades += o.grenade;
+        return std::array<int, 4>{reloads, views, mags, grenades};
+    };
+    const auto gunTap = gunHold(140, false), gunShort = gunHold(486, false), gunHeld = gunHold(3000, false), gunFlat = gunHold(3000, true);
+    const BRun handsFree = BHold(3000);
+    Report("22", "#130: a gun in hand, B held 0.5 s: the game's reload once; a tap the magazine; the view with free hands or on the flat screen",
+           gunTap[0] == 0 && gunTap[2] == 1 && gunShort[0] == 0 && gunShort[2] == 1 && gunHeld[0] == 1 && gunHeld[1] == 0 && gunHeld[2] == 0 &&
+               gunHeld[3] == 0 && gunFlat[0] == 0 && gunFlat[1] == 1 && handsFree.views == 1,
+           "tap: reload %d magazine %d; 0.486 s: reload %d magazine %d; 3 s: reload %d view %d magazine %d grenade %d; flat 3 s: reload %d view %d; "
+           "free hands 3 s: view %d",
+           gunTap[0], gunTap[2], gunShort[0], gunShort[2], gunHeld[0], gunHeld[1], gunHeld[2], gunHeld[3], gunFlat[0], gunFlat[1], handsFree.views);
     // The clock going back mid-hold: the hold counted afresh (no view switch from a wrapped difference), its let-go a tap.
     inputrules::BState c;
     inputrules::StepB(c, true, 9000, true, false);
@@ -2920,14 +2942,18 @@ void RowMenuLight() {
     inputrules::MenuXState off;
     const inputrules::MenuXOut campaign = inputrules::StepMenuX(off, true, false, false);
     Report("23", "off (the campaign, x_menu=0): nothing", !campaign.escape && !campaign.view, "%d/%d", campaign.escape, campaign.view);
-    // B with the menu on X and a gun in a hand: its tap the magazine release, never a grenade; held, the view still; on the flat screen nothing.
+    // B with the menu on X and a gun in a hand: its tap the magazine release, never a grenade; held, the game's reload (#130: no view switch); on the
+    // flat screen nothing.
     const auto bTap = [](unsigned long long ms, bool magazine, bool flat) {
         inputrules::BState s;
         inputrules::BOut sum;
-        int views = 0;
+        int views = 0, reloads = 0;
         unsigned long long t = 4000;
-        for (const unsigned long long from = t; t - from <= ms; t += kStepMs)
-            views += inputrules::StepB(s, true, t, true, flat, magazine).view;
+        for (const unsigned long long from = t; t - from <= ms; t += kStepMs) {
+            const inputrules::BOut o = inputrules::StepB(s, true, t, true, flat, magazine);
+            views += o.view, reloads += o.reload;
+        }
+        sum.reload = reloads > 0;
         const inputrules::BOut up = inputrules::StepB(s, false, t, true, flat, magazine);
         sum.grenade = up.grenade;
         sum.magazine = up.magazine;
@@ -2935,9 +2961,10 @@ void RowMenuLight() {
         return sum;
     };
     const inputrules::BOut mag = bTap(140, true, false), noGun = bTap(140, false, false), magHold = bTap(800, true, false), magFlat = bTap(140, true, true);
-    Report("23d", "B: with a gun the tap is the magazine release, without one a grenade; held the view; flat nothing",
-           mag.magazine && !mag.grenade && !noGun.magazine && noGun.grenade && magHold.view && !magHold.magazine && !magFlat.magazine && !magFlat.grenade,
-           "gun %d/%d, none %d/%d, held view %d mag %d, flat %d/%d", mag.magazine, mag.grenade, noGun.magazine, noGun.grenade, magHold.view, magHold.magazine,
+    Report("23d", "B: with a gun the tap is the magazine release, without one a grenade; held the reload (#130); flat nothing",
+           mag.magazine && !mag.grenade && !noGun.magazine && noGun.grenade && !magHold.view && magHold.reload && !magHold.magazine && !magFlat.magazine &&
+               !magFlat.grenade,
+           "gun %d/%d, none %d/%d, held view %d reload %d mag %d, flat %d/%d", mag.magazine, mag.grenade, noGun.magazine, noGun.grenade, magHold.view, magHold.reload, magHold.magazine,
            magFlat.magazine, magFlat.grenade);
 
     // The light: a short pull with both hands free on the gun, at its let-go; the edges.
