@@ -261,7 +261,9 @@ inline std::vector<std::vector<std::string>> RuleCommands(const Rules& want, int
         out.push_back({"bfvr.sync", "recoil", Multiplier(w.recoil)});
     if (liveBotHealth >= 0 && liveBotHealth != w.botHealth)
         out.push_back({"bfvr.sync", "bothealth", std::to_string(w.botHealth)});
-    if (liveSuppression >= 0 && (liveSuppression - w.suppression > 0.005 || w.suppression - liveSuppression > 0.005))
+    // (Compared as sent, two decimals: a hand-written 0.125 goes as 0.13 and reads back 0.13, never sent again each look: the review of 579ad73.)
+    const double suppressionSent = std::strtod(Multiplier(w.suppression).c_str(), nullptr);
+    if (liveSuppression >= 0 && (liveSuppression - suppressionSent > 0.001 || suppressionSent - liveSuppression > 0.001))
         out.push_back({"bfvr.sync", "suppression", Multiplier(w.suppression)});
     return out;
 }

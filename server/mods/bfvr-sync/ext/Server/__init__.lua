@@ -307,6 +307,9 @@ NetEvents:Subscribe('bfvr:sync:suppressionReport', function(player, text)
 		suppressionReports[player.name] = string.sub(text, 1, 300)
 	end
 end)
+Events:Subscribe('Player:Left', function(player)
+	suppressionReports[player.name] = nil  -- (only who's here: the review of 579ad73)
+end)
 
 -- A player who joins while the round is over hears it too; every player hears the recoil and the points switch.
 Events:Subscribe('Player:Authenticated', function(player)
@@ -1592,7 +1595,7 @@ RCON:RegisterCommand('bfvr.sync', RemoteCommandFlag.RequiresLogin, function(comm
 		NetEvents:Broadcast('bfvr:sync:config', key, value)
 		return { 'OK', string.format('sent %s %s', key, value) }
 	end
-	return { 'InvalidArguments', 'bfvr.sync report|stats|status|recoil|bothealth|stand|mirror|fake|set|ammo|round|hurt|directory|relay' }
+	return { 'InvalidArguments', 'bfvr.sync report|stats|status|recoil|bothealth|suppression|stand|mirror|fake|set|ammo|round|hurt|directory|relay' }
 end)
 
 -- The stand-in keeps the facing it was spawned with (its input's yaw did not turn it, 2026-12-01).
