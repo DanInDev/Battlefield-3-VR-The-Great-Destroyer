@@ -161,6 +161,7 @@ void Draw(ID3D11Texture2D* back, const D3D11_TEXTURE2D_DESC& desc, ID3D11Device*
     // Under the lock only what's shared, copied out: the pictures are built (GDI, only when they changed) and copied in outside it, so the input
     // thread's GameGetsPress never waits on them.
     bool open = false, refresh = false;
+    ULONGLONG readFrom = 0;  // g_valuesAt when the read began: a click's write since is newer than it
     unsigned change = 0;
     std::vector<int> values;
     int hover = kNothing;
@@ -171,6 +172,7 @@ void Draw(ID3D11Texture2D* back, const D3D11_TEXTURE2D_DESC& desc, ID3D11Device*
         if (!back || !device || !Shown())
             return;
         refresh = !g_valuesAt || GetTickCount64() - g_valuesAt >= 500;
+        readFrom = g_valuesAt;
     }
     // Only plain 8-bit pictures of one sample: copied in as they are (no shader, no blend). Others are said once and left alone.
     const bool rgba8 = desc.Format == DXGI_FORMAT_R8G8B8A8_TYPELESS || desc.Format == DXGI_FORMAT_R8G8B8A8_UNORM || desc.Format == DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
@@ -185,7 +187,7 @@ void Draw(ID3D11Texture2D* back, const D3D11_TEXTURE2D_DESC& desc, ID3D11Device*
     float u = -1, v = -1;
     {
         std::lock_guard<std::mutex> hold(g_lock);
-        if (refresh)
+        if (refresh && g_valuesAt == readFrom)
             Took(read);
         open = g_open;
         const int now = CursorAt(u, v) ? HitAt(l, open, u, v) : kNothing;
@@ -251,8 +253,8 @@ bool GameGetsPress(bool down) {
     float u = -1, v = -1;
     const bool at = shown && CursorAt(u, v);
     const ULONGLONG now = GetTickCount64();
-    if (g_pressSeen && now - g_pressSeen > 250)
-        g_press = Press{};  // (the flat screen was away: a press held across that is new to it)
+    if (g_pressSeen && now - g_pressSeen > 250 && down != g_press.down)
+        g_press = Press{};  // (the flat screen was away and the trigger moved meanwhile: what it holds now is new to it; held the same across a mere stall, kept)
     g_pressSeen = now;
     const Did d = Step(g_press, down, l, g_open, at, u, v);
     if (d.toggleOpen || d.close) {
