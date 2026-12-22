@@ -106,11 +106,16 @@ opened in this folder.
 
 - **Claude is the only maintainer of this fork** (the owner, 2026-12-06, as in bf4-vr since 2026-11-20; "the only maintainer", 2026-12-18): the together work,
   the launcher, the weapons and whatever else the fork carries. It decides the architecture and how things are set up, and
-  works through the open issues on its own, in the order `docs/ROADMAP.md` and the issues' labels give (`priority:high` first).
+  works through the open issues on its own, in the order `docs/ROADMAP.md` gives (the owner's ranked list of 2026-12-22 first).
   **Life-like over easy:** never settle for a shortcut that costs VR immersion; judge features against native VR shooters.
   Each gun works as the real one does (where the game's own model differs, as the drawn gun does), and every gun, attachment
   and gadget that has a feature in reality gets it, to the same bar (gate, monitor check, verifier, headset row): the
-  checklist is #71 and its sub-issues.
+  checklist was #71
+  (dropped 2026-12-22); the mapping issues #73-#79 and #96 carry it.
+- **One issue per problem** (the owner, 2026-12-22): before opening an issue, search the open and the closed issues
+  (`gh issue list --state all --search "<words>"`) for one that already covers the problem or the feature, and add to that
+  one (a comment, and reopen it if it was closed) instead. A new issue only when nothing fits; then it names the nearest ones.
+  Duplicates found later are merged into one and the others closed with a pointer (#94 and #106 into #130, 2026-12-22).
 - **Working on its own, the night included** (the owner, 2026-12-06): when the owner is away or asleep, Claude keeps going:
   desk work (code, test programs, research, docs) and bench work any time. The bench has no owner guard any more (the owner,
   2026-12-06: "Remove the guard - as said you are welcome to run it yourself if it is bothersome I will stop it"): it clicks,

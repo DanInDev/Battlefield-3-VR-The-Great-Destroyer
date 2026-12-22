@@ -4,6 +4,61 @@ Written 2026-12-05 after the second headset test, to replace HANDOVER.md's "Orde
 hold the detail; this says the order and what each step needs, so a session can pick up the next one without re-reading
 everything. Update it when a step is done. How the code is laid out: [ARCHITECTURE.md](ARCHITECTURE.md).
 
+## The owner's order (2026-12-22): this comes first
+
+The owner ranked every open issue on 2026-12-22 and closed the rest (77 as done, 6 dropped: #6, #36, #40, #41, #51, #71).
+Work goes down this list, first to last; it overrides the older order below, which stays as history and for each step's
+lead. A step that needs the bench or the headset waits, and the next desk step goes on. New issues go in where they fit,
+after searching for one that already covers them (CLAUDE.md, "One issue per problem").
+
+| # | Issue | What |
+| --- | --- | --- |
+| 1 | #134 | Revive leaves the pouch empty (fixed, try it) |
+| 2 | #130 | No automatic reload for VR players; B held reloads (#94 and #106 merged here) |
+| 3 | #135 | No gadget draw animation in the eyes |
+| 4 | #131 | Snappier weapon switching |
+| 5 | #126 | Suppression: the look and the gun effect, separately |
+| 6 | #124 | Grenades: take, fist, pin, throw distance |
+| 7 | #111 | Slow turn with gadgets (fixed, try it) |
+| 8 | #129 | Kit sweep out of the way on a class switch |
+| 9 | #17 | Haptics: hits and rumble |
+| 10 | #132 | Scout look: only live M-COMs |
+| 11 | #133 | Revive marks for medics |
+| 12 | #127 | Points stack in a column |
+| 13 | #123 | Points reasons cut off |
+| 14 | #120 | Either hand takes a grenade |
+| 15 | #97 | Full gadget run in VR hands |
+| 16 | #38 | Shotguns shell by shell |
+| 17 | #115 | Six untried hand reloads |
+| 18 | #116 | M416 by its own fit |
+| 19 | #117 | MP7 reload by hand |
+| 20 | #39 | Launchers and the M320 by hand |
+| 21 | #107 | Which weapons work: table and in-game line |
+| 22 | #72 | Guns work as in real life |
+| 23 | #47 | Rail, barrel, underbarrel parts on the held gun |
+| 24 | #49 | Firing states behind the told slots |
+| 25 | #34 | Drawn kick and firing buzz |
+| 26 | #23 | Pick up kits and guns by reaching |
+| 27 | #43 | Decide: orange-marker removal hides spotted enemies |
+| 28 | #26 | In-VR settings panel |
+| 29 | #2 | Customize screen mirrors head and hands |
+| 30 | #18 | Others see the wrists' real turn |
+| 31 | #21 | Fingers for the others |
+| 32 | #24 | VR players in vehicles |
+| 33 | #9 | Hit boxes against the posed body |
+| 34 | #69 | BF3 VR launcher |
+| 35 | #125 | Launcher server modifiers |
+| 36 | #113 | Bot difficulty in the launcher |
+| 37 | #96 | Full weapon and attachment run |
+| 38 | #73 | Map the assault rifles |
+| 39 | #74 | Map the carbines |
+| 40 | #75 | Map the LMGs |
+| 41 | #76 | Map the sniper rifles |
+| 42 | #77 | Map the shotguns and PDWs |
+| 43 | #78 | Map the attachments |
+| 44 | #79 | Map the sidearms |
+| 45 | #29 | No draw passes the own-palette test |
+
 What a step needs decides when it can run:
 
 - **desk**: code, tests, docs; no game, no server, no focus. Runs any time, even while the owner plays (builds load the CPU
