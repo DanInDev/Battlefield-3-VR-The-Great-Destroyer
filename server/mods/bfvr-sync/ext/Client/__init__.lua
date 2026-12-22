@@ -14,6 +14,7 @@ local S = require('skeleton')
 local Objectives = require('objectives')
 local HudElements = require('hudelements')
 local EmptySwitch = require('__shared/emptyswitch')
+local AutoReload = require('__shared/autoreload') -- (#130)
 local WorldMarks = require('worldmarks')
 
 local config = { url = 'http://127.0.0.1:47290/pose', send = true, apply = true, head = true, left = true, right = true, lean = true, stress = false, full = 30,
@@ -1012,6 +1013,26 @@ local function tellRecoil()
 		Net:GetHTTPAsync((string.gsub(config.url, '/pose$', '/recoil/' .. string.format('%.2f', serverRecoil))), function(response) end)
 	end
 end
+-- (#130) the server's word on the game's own reload of an empty gun: this client's guns follow it, so its prediction agrees with the server
+-- (#130) a player without the VR mod (no bridge answering) keeps the game's reload of a dry gun: pressed for them
+Events:Subscribe('Client:UpdateInput', function(deltaTime)
+	if not AutoReload.off then
+		return
+	end
+	local now = SharedUtils:GetTimeMS()
+	if bridge.at > 0 and now - bridge.at < 5000 then
+		return
+	end
+	AutoReload.Pulse(PlayerManager:GetLocalPlayer(), now)
+end)
+
+NetEvents:Subscribe('bfvr:sync:autoreload', function(off)
+	if off ~= AutoReload.off then
+		local n = AutoReload.Set(off == true)
+		print('autoreload: ' .. (off and 'off' or 'on') .. ', ' .. n .. ' fire logics written')
+	end
+end)
+
 NetEvents:Subscribe('bfvr:sync:recoil', function(value)
 	local v = tonumber(value)
 	if v ~= nil and v >= 0 and v <= 3 then
