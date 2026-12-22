@@ -54,7 +54,7 @@ still to come for most of them.
 | Type 88 | LMG | yes, learned (placeholder weight) | game reload only (right A held) |  |
 | M60E4 | LMG | yes, learned (placeholder weight) | game reload only (right A held) |  |
 | M27 IAR | LMG | yes, learned (placeholder weight) | game reload only (right A held) |  |
-| M1014 | Shotgun | yes, its own fit | by hand, not yet tried on a server | shells one at a time |
+| M1014 | Shotgun | yes, its own fit | by hand | shells one at a time from the belly, each told to the server (#38, 2026-12-22) |
 | Saiga 12K | Shotgun | yes, its own fit | by hand |  |
 | 870 MCS | Shotgun | yes, its own fit | by hand, not yet tried on a server | shells one at a time, the pump by hand |
 | USAS-12 | Shotgun | yes, learned (placeholder weight) | game reload only (right A held) |  |
