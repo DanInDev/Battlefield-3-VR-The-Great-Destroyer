@@ -8,10 +8,9 @@
 // reload, and MP7_zoom.txt, its draws scanned zoomed): the game's own hands at rest on it in Dima's arms (his gloves 9684/6759), its zoomed eye, its
 // counts. Its draws and its mesh from the game's own files (tools\gamesounds.cpp --mesh weapons/mp7/mp7_1p_mesh, written into build\gamemesh\; the
 // "skeleton" lines name each palette entry), its blueprint (gamesounds --dump weapons/mp7/: its firing data, its gun sway, its magazines' sockets).
-// NOT MEASURED: its reload by hand. The swap carried the AS Val's unlock, so the game drew none of its magazines (its socket meshes come with its own
-// unlocks): the game's own hands on its magazine, its way out of the grip and back, and its bolt release are not recorded (the runbook's Z2). Till they
-// are, its magazine, handle and bolt by hand are refused (kReloadMeasured false: HeldKind::reloadUnfitted, its line naming kReloadDoc), and its reload is
-// the game's own; its handle's travel and its release below are the mesh's alone (the critic's 9th: never in play on a guess).
+// ITS RELOAD BY HAND MEASURED 2026-12-22 (#117): its hold fitted on its own shape (tools/magfit.cpp base, the gun's shape made on the sim bench) and its
+// magazine's way out of the grip and back from its own recorded reload (tools/boxway.cpp on MP7_partial.bin); kReloadMeasured true. Its handle's travel
+// and its release below are still the mesh's alone (as the SG 553's handle: the hand on the T bar a fist with the real wrist, no fitted table).
 //
 // The game's own by default till its runbook passes (kOnByDefault below, false: with no "mp7" line in weapon.txt the game's own MP7, drawn flat at the
 // view, as before this work; "mp7 1" gives the mod's, "mp7 0" the game's own again). The review of 2026-12-09: nothing of it had run in the game, and a
@@ -27,8 +26,10 @@
 #pragma once
 
 #include <cstddef>
+#include <iterator>
 
 #include "handmag.h"
+#include "magposes.h"
 
 namespace mp7rows {
 
@@ -121,9 +122,8 @@ inline constexpr int kKickCutMs = 31;
 // Its magazine by hand (handmag.h), the mesh's places: a magazine button (the paddle at the grip's heel: X drops it, as the F2000's), a magazine deep in
 // the grip that nothing knocks out, a bolt that holds open on an empty one (the release on the receiver's left above the grip). Seated: its top's middle,
 // where the hand takes it (its base, out of the heel), its top's front corner, how far its top goes down the grip to clear the heel (along its own rake:
-// skin.cpp's well by shape, X's drop), the T handle's bar's middle and its travel, the release. NOT IN PLAY: its hands aren't fitted (no hold: the
-// M416's would stand in, which UnfittedRowsRefused never lets a player have), its way out of the grip isn't recorded (no BoxWay: the runbook's Z2), the
-// handle's travel and the release are the mesh's (DERIVED: the T bar's slot in the receiver's back, 6 cm; the release where the real gun has it).
+// skin.cpp's well by shape, X's drop), the T handle's bar's middle and its travel, the release. Its hold and its way below (#117); the handle's travel
+// and the release are the mesh's (DERIVED: the T bar's slot in the receiver's back, 6 cm; the release where the real gun has it).
 inline constexpr float kTop[3] = {0.0f, -0.0304f, 0.3108f};
 inline constexpr float kGrab[3] = {0.0f, -0.104f, 0.319f};
 inline constexpr float kHeel[3] = {0.0f, -0.110f, 0.293f};
@@ -132,14 +132,23 @@ inline constexpr float kMouth = -0.078f;
 inline constexpr float kLever[3] = {0.0f, 0.0313f, 0.1893f};
 inline constexpr float kLeverTravel = 0.06f;
 inline constexpr float kBoltRelease[3] = {0.0188f, -0.008f, 0.310f};
+// Its magazine's way out of the grip and back in, its own reload's (MEASURED, 2026-12-22: tools/boxway.cpp on MP7_partial.bin, 4000-4610 ms off and
+// 5300-6200 ms on, from 0.27 s before the seat): straight down out of the grip 8 cm (free there: its top below the heel) then tipped away; a fresh one from 7 cm below, turned 9.6
+// degrees, up into the grip in 0.27 s.
+inline constexpr handmag::BoxWay kWay{magposes::kMp7WayOff, static_cast<int>(std::size(magposes::kMp7WayOff)), magposes::kMp7WayFree, magposes::kMp7WayOn,
+                                      static_cast<int>(std::size(magposes::kMp7WayOn))};
+// Its hold (MEASURED, 2026-12-22: tools/magfit.cpp base on guns\mp7.bin made on the sim bench): the magazine by its floor plate under the grip, the
+// palm under it, the fingers round the grip's foot, as the game's own hand takes it in MP7_partial.bin (its middle 3.5 cm under the plate, pushing it
+// up). The MP7's magazine is all inside the grip but its plate, so this is its only hold, its carry (no second grip: "magbase" changes nothing for it).
 inline constexpr handmag::Gun kMag{.top = {kTop[0], kTop[1], kTop[2]}, .grab = {kGrab[0], kGrab[1], kGrab[2]}, .paddle = {kHeel[0], kHeel[1], kHeel[2]},
                                    .hook = {kHook[0], kHook[1], kHook[2]}, .mouth = kMouth, .lever = {kLever[0], kLever[1], kLever[2]},
-                                   .leverTravel = kLeverTravel, .rockIn = 0.0f, .handOffset = {0.0f, 0.0f, 0.0f}, .hold = nullptr, .fingers = nullptr,
-                                   .button = true, .noKnock = true, .back = {}, .leverHold = nullptr, .leverFingers = nullptr, .boltCatch = true,
-                                   .release = {kBoltRelease[0], kBoltRelease[1], kBoltRelease[2]}};
-// Its reload by hand waits for its own recorded reload (Z2): never true while its hold, its way, its handle or its release are guesses (the critic's
-// 9th). False: skin.cpp's row refuses it (reloadUnfitted), its line naming kReloadDoc (kMp7Bones' reloadDoc).
-inline constexpr bool kReloadMeasured = false;
+                                   .leverTravel = kLeverTravel, .rockIn = 0.0f, .handOffset = {0.0f, 0.0f, 0.0f}, .hold = magposes::kMp7BaseHold,
+                                   .fingers = magposes::kMp7BaseFingers, .button = true, .noKnock = true, .back = {}, .leverHold = nullptr, .leverFingers = nullptr, .boltCatch = true,
+                                   .release = {kBoltRelease[0], kBoltRelease[1], kBoltRelease[2]}, .way = &kWay, .inGrip = true};
+// (inGrip: only taken from below its plate, as a pistol's: its take is the grip's foot, where the other hand wraps the grip.)
+// Its reload by hand measured (#117): its own fitted hold and its own recorded way; its handle's travel and its release the mesh's, a fist on the T bar
+// (the SG 553's precedent). False would have skin.cpp's row refuse it (reloadUnfitted), its line naming kReloadDoc (kMp7Bones' reloadDoc).
+inline constexpr bool kReloadMeasured = true;  // (2026-12-22, #117: its hold and its way above; its handle and release the mesh's)
 inline constexpr const char* kReloadDoc = "docs/research/street-guns.md, the MP7: the runbook's Z2 records it";
 static_assert(!kReloadMeasured || (kMag.hold != nullptr && kMag.fingers != nullptr && kMag.way != nullptr),
               "the MP7's reload measured only with its own fitted hold and its own way (Z2's recordings)");

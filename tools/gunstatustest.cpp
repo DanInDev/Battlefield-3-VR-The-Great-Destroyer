@@ -37,8 +37,9 @@ int main(int argc, char** argv) {
     }
     const size_t count = sizeof(gunstatus::kGuns) / sizeof(gunstatus::kGuns[0]);
     Check("1: 45 guns, each named once", count == 45 && names.size() == count);
-    // 2. The 2026-12-20 server run: 18 magazines and 3 belts by hand (hands-map.md), the M1911 before it; the M1014's shells (#38, 2026-12-22).
-    Check("2: 23 reloaded by hand on a server (18 magazines, 3 belts, the M1911, the M1014's shells)", byHand == 23);
+    // 2. The 2026-12-20 server run: 18 magazines and 3 belts by hand (hands-map.md), the M1911 before it; the M1014's shells (#38) and the MP7 (#117),
+    // 2026-12-22.
+    Check("2: 24 reloaded by hand on a server (19 magazines, 3 belts, the M1911, the M1014's shells)", byHand == 24);
     // 3. A learned row never claims a reload by hand: none has one yet.
     bool learnedGame = true;
     for (const gunstatus::Gun& g : gunstatus::kGuns)

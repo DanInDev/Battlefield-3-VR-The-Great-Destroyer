@@ -32,8 +32,8 @@
 //   M3  its irons' two dots' line from the mesh (the front dot, the rear pair's middle: level, centred) the rows'; the game's zoomed eye
 //       (build\survey\MP7_zoom.txt, its frame's line) on it within 1.5 mm (the critic's 11th: kEyeMeasured true); the same eye in the handle's, the
 //       stock's (turned) and the trigger's bones the frame's through their rests (the stock's turn read as the palette has it)
-//   B1  its magazine, handle and bolt by hand refused: no fitted hand (UnfittedRowsRefused), its row's reloadUnfitted, HeldMagGun's line naming its
-//       reloadDoc (the runbook's Z2); X's drop (a button gun's) not reached while refused: X held the game's reload
+//   B1  its magazine by hand given (#117, 2026-12-22): its hold fitted by its base and its own reload's way, its row no longer reloadUnfitted,
+//       HeldMagGun gives it
 //   B2  the regular magazine required once it's in (partRequired, skin.cpp's rule, its text pinned in S1): never worked by hand with none of its own
 //       drawn in the last 2 s, nor within 2 s of a draw of the extended one's (816/0, 468/816, 1284/1284); its rounds' and depth pass's draws note nothing
 //   S1  skin.cpp: the row of its header's constants (its reload's note), its HeldMagBones (partRequired and the alt draws), the guard and the noting of
@@ -134,10 +134,11 @@ void T1() {
     const bool sights = kUp == 0.0f && kRight == 0.0f && kSights[0] == kMuzzle[0] && kSights[2] == kMuzzle[2] && kRearDotZ < kFrontDotZ &&
                         kFrontDotZ < kMuzzle[2] && kEyeZ < kRearDotZ && kRearZ > kEyeZ && kRearZ < kRearDotZ && kDataFlash[2] < kMuzzle[2] &&
                         kScanForward[2] == 1.0f;
-    const bool measured = kPalmsMeasured && kEyeMeasured && !kKickMeasured && !kReloadMeasured && kKickCutMs == 31;
+    const bool measured = kPalmsMeasured && kEyeMeasured && !kKickMeasured && kReloadMeasured && kKickCutMs == 31;  // (its reload: #117, 2026-12-22)
     const bool block = g.button && g.noKnock && g.boltCatch && !g.straight && g.rockIn == 0.0f && g.kickLever == 0.0f && g.belt == nullptr &&
-                       g.hold == nullptr && g.fingers == nullptr && g.leverHold == nullptr && g.leverFingers == nullptr && g.leverUnderHold == nullptr &&
-                       g.way == nullptr && same(g.top, kTop) && same(g.grab, kGrab) && same(g.paddle, kHeel) && same(g.hook, kHook) && same(g.lever, kLever) &&
+                       g.hold == magposes::kMp7BaseHold && g.fingers == magposes::kMp7BaseFingers && g.baseHold == nullptr &&
+                       g.leverHold == nullptr && g.leverFingers == nullptr &&
+                       g.leverUnderHold == nullptr && g.way == &kWay && kWay.offCount >= 2 && kWay.onCount >= 2 && kWay.free > 0.05f && same(g.top, kTop) && same(g.grab, kGrab) && same(g.paddle, kHeel) && same(g.hook, kHook) && same(g.lever, kLever) &&
                        g.leverTravel == kLeverTravel && g.mouth == kMouth && same(g.release, kBoltRelease) && kBoltRelease[0] > 0.0f &&
                        kGrab[1] < kTop[1] && kHook[2] > kTop[2] && kHeel[2] < kGrab[2] && kMouth < 0.0f && std::strstr(kReloadDoc, "Z2") != nullptr;
     const bool rows = kSpreadRow == sg553rows::kSpreadRow + 1 && kSpeed == 390.0f && std::strcmp(kShape, "mp7") == 0;
@@ -145,8 +146,8 @@ void T1() {
     char what[900];
     std::snprintf(what, sizeof(what), "its draws and bones %d; its rests: the stock turned %.2f degrees about x, its magazine's and its rounds' seats %.2f, rigid %d; "
                                       "its magazines' draws (the regular one's three, the extended one's three, their bones) %d; its sights along z at the muzzle, the "
-                                      "eye behind the rear sight %d; palms and eye measured, the kick (cut at %d ms) and the reload not %d; a button gun's block with no "
-                                      "fitted hand, refused till Z2 %d; its spread row %zu (the SG 553's + 1), 390 m/s, \"mp7\" %d; its counts' moments %d",
+                                      "eye behind the rear sight %d; palms and eye measured, the kick (cut at %d ms) not, the reload measured %d; a button gun's block "
+                                      "held by its base (its only hold, no second grip), its way its own reload's %d; its spread row %zu (the SG 553's + 1), 390 m/s, \"mp7\" %d; its counts' moments %d",
                   draws, stockTurn, magTurn, seats, mags, sights, kKickCutMs, measured, block, kSpreadRow, rows, counts);
     Check(draws && seats && mags && sights && measured && block && rows && counts, "T1", what);
 }
@@ -581,18 +582,17 @@ void M3(const std::string& dir) {
 // ---------------------------------------------------------------- B: its magazine by hand refused (skin.cpp's rules; their text pinned in S1)
 
 void B1() {
-    // HeldMagGun: a row with reloadUnfitted and no standInReload gives no magazine (its reload the game's own) but for "unfitted 1"; UnfittedRowsRefused:
-    // every row whose magazine has no fitted hold is one. So input.cpp's X (a button gun's drop, only through HeldMagGun) isn't reached: X held is the
-    // game's reload.
-    const bool noHand = kMag.hold == nullptr && kMag.fingers == nullptr && kMag.way == nullptr && kMag.leverHold == nullptr && kMag.leverUnderHold == nullptr;
+    // HeldMagGun: a row with reloadUnfitted and no standInReload gives no magazine but for "unfitted 1". The MP7's reload measured (#117, 2026-12-22:
+    // its hold fitted by its base, its way its own reload's): its row no longer reloadUnfitted, so HeldMagGun gives it, and X held / its button its own.
+    const bool hand = kMag.hold != nullptr && kMag.fingers != nullptr && kMag.way != nullptr && kMag.inGrip;  // (inGrip: taken from below its plate only)
     const bool reloadUnfitted = !kReloadMeasured, standInReload = false;
     const auto heldMagGun = [&](bool unfitted) { return reloadUnfitted && !standInReload && !unfitted ? nullptr : &kMag; };
-    const bool refused = heldMagGun(false) == nullptr && heldMagGun(true) == &kMag;
+    const bool given = heldMagGun(false) == &kMag && heldMagGun(true) == &kMag;
     char what[400];
-    std::snprintf(what, sizeof(what), "no fitted hand on its magazine, handle or bolt %d; its row reloadUnfitted (kReloadMeasured false) %d: HeldMagGun gives none %d (but "
-                                      "for a scripted test's unfitted 1), its line naming \"%s\"; X held the game's reload",
-                  noHand, reloadUnfitted, refused, kReloadDoc);
-    Check(noHand && reloadUnfitted && refused, "B1", what);
+    std::snprintf(what, sizeof(what), "a fitted hand on its magazine and its own way %d; its row not reloadUnfitted (kReloadMeasured true) %d: HeldMagGun gives it %d "
+                                      "(its doc \"%s\")",
+                  hand, !reloadUnfitted, given, kReloadDoc);
+    Check(hand && !reloadUnfitted && given, "B1", what);
 }
 
 void B2() {

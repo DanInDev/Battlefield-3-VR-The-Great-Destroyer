@@ -168,6 +168,9 @@ struct Gun {
     // frame to the bind space, as hold; on a raked well's frame turned as hold is) with these fingers while the magazine slides down the well, then, its
     // top out, eased over kPinchHandover onto the carry (hold and fingers) as the magazine eases into the hand. Null: the carry from the take on.
     const float* seatedHold = nullptr;
+    // Its magazine inside the pistol grip but for its floorplate, held by that plate as the carry (the MP7's, #117): only taken from below the plate, as
+    // a pistol's (OnMagazine), since its take sits at the grip's foot where the other hand wraps the grip in a two-handed hold.
+    bool inGrip = false;
     const float (*seatedFingers)[12] = nullptr;
     // A fresh one pushed in as a pistol's is (the campaign's train M9's, pistolmag.cpp): caught, the hand drawn on it goes over from the carry to the
     // flat base (the floorplate on the palm, the fingers up the grip) as it glides onto the well's line, turning about the floorplate's middle (base,
