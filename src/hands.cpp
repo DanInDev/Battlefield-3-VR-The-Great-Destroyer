@@ -2657,6 +2657,9 @@ uint32_t g_hangKnownKind[skin::kHangs] = {};  // (each place's kind remembered t
 // and when (HandTargets), so a let-go flies from there to the sling (SlingStep).
 std::atomic<int> g_slingDrawAsk{-1};
 std::atomic<int> g_arrivalDrawAsk{-1};  // (SlingDrawOnArrival)
+std::atomic<int> g_drawAtHandSlot{-1};  // (#131: DrawAtHand's slot, -1 none) and since when
+std::atomic<ULONGLONG> g_drawAtHandAt{0};
+constexpr ULONGLONG kDrawAtHandMs = 1500;
 float g_slingFrom[12] = {};
 ULONGLONG g_slingFromAt = 0;
 
@@ -13164,6 +13167,11 @@ bool GunStowed() {
 void SlingDraw(int side) {
     if (side == 0 || side == 1)
         g_slingDrawAsk.store(side);
+}
+
+void DrawAtHand(int slot) {
+    g_drawAtHandAt.store(GetTickCount64(), std::memory_order_relaxed);
+    g_drawAtHandSlot.store(slot, std::memory_order_relaxed);
 }
 
 void SlingDrawOnArrival(int side) {

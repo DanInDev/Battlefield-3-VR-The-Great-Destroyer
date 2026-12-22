@@ -14,6 +14,7 @@ struct SlingState {
     float bodyYaw = 0.0f;
     bool haveYaw = false;
     bool hung = false;
+    bool atHandSaid = false;  // (#131: "in the right hand from the press" said for this draw)
     ULONGLONG flightAt = 0;  // a let-go's flight there began (0: none under way)
     float flightFrom[12] = {};
     ULONGLONG saidAt = 0;  // the once-a-second line
@@ -163,7 +164,19 @@ void HangStep(int i, const XrPosef& head, const float* fromHead, const skin::Hel
     float pose[12];
     // (The kit sweep: the primary stays at the right hand while the items' keys have another weapon out, never put on the sling for it.)
     const bool sweepHeld = hang && i == skin::kHangSling && g_sweeping && slots.current != slot;
-    if (sweepHeld) {
+    // (#131: a gun asked out by a grip here, the right hand empty: in that hand at once, its hung draw, till the game's own comes; the review's
+    // measure: 170-340 ms from the press to the slot, the hand empty all that while before)
+    const int atHandSlot = g_drawAtHandSlot.load(std::memory_order_relaxed);
+    const bool drawAtHand = hang && !item && atHandSlot >= 0 && atHandSlot == slot && slots.current != slot && g_grasp.holder == grasp::Holder::kStowed &&
+                            GetTickCount64() - g_drawAtHandAt.load(std::memory_order_relaxed) < kDrawAtHandMs;
+    if (drawAtHand) {
+        hang = SweepPrimaryPose(fromHead, st.palm, pose);
+        if (hang && !st.atHandSaid)
+            Log("%s %s (%s) in the right hand from the grip's press, the game still switching (#131)", place.tag, place.what, st.name);
+        st.atHandSaid = hang;
+        st.haveYaw = false;
+    } else if (sweepHeld) {
+        st.atHandSaid = false;
         hang = SweepPrimaryPose(fromHead, st.palm, pose);
         if (hang && !st.hung)
             Log("%s %s (%s) held at the right hand while the kit sweep keeps the items (another weapon the game's)", place.tag, place.what, st.name);

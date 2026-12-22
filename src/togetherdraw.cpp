@@ -76,9 +76,15 @@ void PressFor(const drawrules::Out& o, const gunslots::Slots& s) {
         no.event = drawrules::Event::NoSwitch;
         no.why = "the key wasn't sent (bf3 not in front, or the grenade launcher's shot under way)";
         Say(no, s);
+        hands::DrawAtHand(-1);
         return;
     }
     Say(o, s);
+    // (#131: the sling's or the hip's gun in the right hand from the press on, as the game switches)
+    if (o.event == drawrules::Event::Press)
+        hands::DrawAtHand(o.item == bodyzones::Item::Primary || o.item == bodyzones::Item::Secondary ? o.slot : -1);
+    else if (o.event == drawrules::Event::NoSwitch)
+        hands::DrawAtHand(-1);
 }
 
 }  // namespace
