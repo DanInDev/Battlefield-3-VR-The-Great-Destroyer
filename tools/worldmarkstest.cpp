@@ -48,7 +48,11 @@ void Lines() {
     Check(!ParsePoint("1_2 HTTP/1.1", at) && !ParsePoint("nan_1_2 HTTP/1.1", at), "half a place and no number refused");
     Prompt q;
     bool ok = ParsePrompt("V_1_2_3_BMP2 HTTP/1.1", q);
-    Check(ok && q.kind == 'V' && Words(q) == "Enter BMP-2M" && std::string(Button(q)) == "Y", "a vehicle: %s %s", Button(q), Words(q).c_str());
+    Check(ok && q.kind == 'V' && Words(q) == "Enter BMP-2M" && std::string(Button(q, false)) == "Y", "a vehicle (y_menu 0): %s %s", Button(q, false), Words(q).c_str());
+    Check(std::string(Button(q)) == "X", "a vehicle with y_menu (the default, #128): X, the interact");
+    Prompt mcom;
+    Check(ParsePrompt("M_1_2_3_ HTTP/1.1", mcom) && std::string(Button(mcom)) == "X" && std::string(Button(mcom, false)) == "Y",
+          "an M-COM: X with y_menu (it said Y, the menu), Y without (#128)");
     ok = ParsePrompt("K_1_2_3_ HTTP/1.1", q);
     Check(ok && std::string(Button(q)) == "X", "a kit: %s %s", Button(q), Words(q).c_str());
     Check(ParsePrompt("V_1_2_3_A_B%22%25 HTTP/1.1", q) && q.name == "A B", "a name kept to letters: \"%s\"", q.name.c_str());

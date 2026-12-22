@@ -125,7 +125,7 @@ int main() {
         Check(o.key == 2 && o.place == 1, "the sidearm's key 2 first (key %d, place %d)", o.key, o.place);
         int again = 0;
         unsigned long long firstAgain = 0;
-        for (unsigned long long t = 14; t < 2000; t += 14) {
+        for (unsigned long long t = 14; t < kitsweep::kPlaceMs; t += 14) {  // (till it's given up: 1.5 s since #129)
             in.now = 5000 + t;
             o = s.Step(in);
             if (o.key) {
@@ -134,13 +134,18 @@ int main() {
                     firstAgain = t;
             }
         }
-        Check(again == 2 && firstAgain >= kitsweep::kRepressMs && firstAgain < kitsweep::kRepressMs + 14,
-              "pressed again twice in 2 s, the first at %llu ms", firstAgain);
+        const int most = static_cast<int>((kitsweep::kPlaceMs - 1) / kitsweep::kRepressMs);
+        Check(again == most && firstAgain >= kitsweep::kRepressMs && firstAgain < kitsweep::kRepressMs + 14,
+              "pressed again %d times before it's given up, the first at %llu ms", again, firstAgain);
+        kitsweep::Sweep fresh;
+        in.now = 5000, in.current = 0;
+        fresh.Step(in);
         in.current = 1;
         int whileCurrent = 0;
-        for (unsigned long long t = 0; t < 900; t += 14) {
-            in.now = 7100 + t;
-            whileCurrent += s.Step(in).key != 0;
+        for (unsigned long long t = 14; t < kitsweep::kPlaceMs - 100; t += 14) {
+            in.now = 5000 + t;
+            const kitsweep::Out w = fresh.Step(in);
+            whileCurrent += w.key == 2;
         }
         Check(whileCurrent == 0, "no key while its slot is current (%d)", whileCurrent);
     }

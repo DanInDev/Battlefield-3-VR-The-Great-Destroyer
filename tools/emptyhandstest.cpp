@@ -852,6 +852,24 @@ void RowsJumps() {
                replay(true, false), replay(false, true), replay(false, false), newest, between, far_, old, held, scene);
     }
     {
+        // #111, the owner's Metro test of 2026-12-22: the M67 out, the game's yaw 10.8 degrees off the one written each frame (its own look for the
+        // grenade). On a server on foot (noScenes): three frames put back, then the look read elsewhere, never a scripted moment; the campaign's rule as before.
+        const uint64_t t0 = 20'000'000;
+        aimrules::JumpWatch onFoot, campaign;
+        int scripted = 0, elsewhereAt = -1;
+        for (int f = 0; f < 10; ++f) {
+            const aimrules::Jump v = aimrules::JudgeJump(onFoot, 10.8f * kDeg + 0.01f, false, true, t0 + 14 * f, false, true);
+            scripted += v == aimrules::Jump::kScripted;
+            if (v == aimrules::Jump::kElsewhere && elsewhereAt < 0)
+                elsewhereAt = f;
+        }
+        const aimrules::Jump before = aimrules::JudgeJump(campaign, 10.8f * kDeg + 0.01f, false, true, t0);
+        Report("A9", "an item drawn on a server (#111): the game's own look for it is read elsewhere after four frames, never a scripted moment (the slow "
+                     "turn's cause); in the campaign a scene as before",
+               scripted == 0 && elsewhereAt == aimrules::kScriptedFrames - 1 && before == aimrules::Jump::kScripted,
+               "scripted %d, elsewhere at frame %d, the campaign's %s", scripted, elsewhereAt, JumpName(before));
+    }
+    {
         // The player's own stick turn and a recenter: the mod writes the yaw with the turn in it (aim.cpp: base + head + the stick's turn) and the game leaves
         // it so; the jump is measured from the yaw written, so neither is ever one. A smooth turn at 240 degrees a second, a 45 degree step in one frame (a
         // test's "turnby"), and the runtime's recenter (the head's yaw 46 degrees round in a frame, the yaw written with it), a gun in hand or not.
@@ -1199,7 +1217,7 @@ void RowsSource() {
     }
     {
         const std::string update = BodyOf(aim, "bool Update(float headYaw, float headPitch, float turn, const float* body) {");
-        const bool jumps = Has(update, "const aimrules::Jump jump = aimrules::JudgeJump(g_jumps, moved, armed, g_scriptedOn.load(std::memory_order_relaxed), tick,") && Has(update, "Together() && aimrules::IsOwn(g_ownYaws, now, tick));") &&
+        const bool jumps = Has(update, "const aimrules::Jump jump = aimrules::JudgeJump(g_jumps, moved, armed, g_scriptedOn.load(std::memory_order_relaxed), tick,") && Has(update, "Together() && aimrules::IsOwn(g_ownYaws, now, tick),") && Has(update, "Together() && !mountseat::InVehicle());  // (#111") &&
                            Has(update, "aimrules::NoteFront(g_jumps, pid == GetCurrentProcessId(), GetTickCount64());") &&
                            Before(update, "aimrules::NoteFront(g_jumps,", "if (!Targets(yawAddress, pitchAddress)) {") &&
                            Has(update, "} else if (jump == aimrules::Jump::kScripted) {\n            g_scripted = true;") &&

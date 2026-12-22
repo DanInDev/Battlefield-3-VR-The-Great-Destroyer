@@ -526,8 +526,9 @@ inline bool ParsePrompt(const char* line, Prompt& out) {
     out = p;
     return true;
 }
-// What the headset's player does for it, the button first (README "Controls": Y uses, X held takes a kit).
-inline const char* Button(const Prompt& p) { return p.kind == 'K' ? "X" : "Y"; }
+// What the headset's player does for it, the button first. #128: with [together] y_menu (the default) the left X is the game's interact (E) for every
+// prompt, and Y the menu: the M-COM's said Y, which opened the menu. Without it (x_menu's layout, or the campaign's): Y uses, X held takes a kit.
+inline const char* Button(const Prompt& p, bool yMenu = true) { return yMenu ? "X" : p.kind == 'K' ? "X" : "Y"; }
 inline std::string Words(const Prompt& p) {
     if (p.kind == 'K')
         return "Hold: swap kit";
