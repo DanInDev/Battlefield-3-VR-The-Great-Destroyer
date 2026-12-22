@@ -48,6 +48,7 @@ add_library(bf3vr SHARED
     src/wristdraw.cpp
     src/wristpanel.cpp
     src/worldmarks.cpp
+    src/vrsettings.cpp
     src/d3d11_hook.cpp
     src/xr_runtime.cpp
     src/config.cpp
@@ -1117,6 +1118,9 @@ add_executable(objmarkstest tools/objmarkstest.cpp)
 # A dropped kit taken on a server by reaching for it and gripping (src/kitgrab.h, #23): the reach and its buzz, a fist closing there holds the
 # game's interact, a fist that came over closed or a busy hand never, the hold's end and the open grip before another.
 add_executable(kitgrabtest tools/kitgrabtest.cpp)
+# The in-VR settings panel (src/vrsettings.h, #26): its rows the weapon.txt words skin.cpp reads, values read from and set into the file's text (a missing
+# line at the top: the mod reads only 1023 bytes), a click's next value, the layout on the flat screen, and the trigger's press the panel's or the game's.
+add_executable(vrsettingstest tools/vrsettingstest.cpp)
 add_executable(worldmarkstest tools/worldmarkstest.cpp)
 target_compile_definitions(worldmarkstest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 target_link_libraries(worldmarkstest PRIVATE gdi32)

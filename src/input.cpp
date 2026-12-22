@@ -60,6 +60,9 @@
 #include "togetherdraw.h"
 #include "togetherpolicy.h"
 #include "worldmarks_draw.h"
+}
+
+#include "vrsettings_draw.h"
 #include "tracking.h"
 #include "usepoint.h"
 #include "window.h"
@@ -498,6 +501,7 @@ float g_stickTurn = 0.0f;
 float g_moveTurn = 0.0f;  // the head's angle from the game's facing (SetMoveTurn)
 int g_turnTestFrames = 0;
 std::atomic<float> g_turnRate{0.0f};
+std::atomic<float> g_turnSpeedOver{0.0f};  // weapon.txt "turnspeed" (SetTurnSpeed): over bf3vr.ini's turn_speed while above 0
 bool g_turnThread = false;
 float g_directTurn = 0.0f;
 std::atomic<float> g_turnBy{0.0f};  // weapon.txt "turnby": degrees still to turn at once, right positive
@@ -1263,7 +1267,8 @@ void SetMouseTurn(float x) {
             CloseHandle(t);
     }
     NoteTurning();
-    g_turnRate.store(mountgun::MouseTurnRate(x, config::Get().turnSpeed));  // (amount * turn_speed * 72, the stick's sign)
+    const float turnOver = g_turnSpeedOver.load(std::memory_order_relaxed);  // (weapon.txt "turnspeed": the panel's row, #26)
+    g_turnRate.store(mountgun::MouseTurnRate(x, turnOver > 0.0f ? turnOver : config::Get().turnSpeed));  // (amount * turn_speed * 72, the stick's sign)
 }
 
 // The stick turn seen from frame to frame while it turns steadily: 0 = the game's own camera as
@@ -3672,7 +3677,7 @@ bool FireButton(const Mapping& m, bool rightDown, float leftPull, float rightPul
     // Together mode's flat screen (the deploy screen after a death: no rifle, no pistol grip): the right trigger is the menu
     // pointer's click (xr_runtime.cpp MenuPointer, issue #1).
     if (togetherpolicy::Current() == togetherpolicy::Mode::kTogether && config::Get().mode == config::Mode::Theater)
-        return rightDown;
+        return vrsettings::GameGetsPress(rightDown);  // (a press on the in-VR settings panel is the panel's, #26)
     if (g_m320Shot != M320Shot::kIdle) {
         // A grenade on its way (UpdateM320Shot): the game's fire button is the launcher's for that moment, the right trigger waits (its pull fires the rifle as soon as
         // the rifle's back).
@@ -6789,6 +6794,11 @@ void SetSteadyHands(bool on) {
 
 void SetKitGrab(bool on) {
     g_kitGrabOn = on;
+}
+
+void SetTurnSpeed(float speed) {
+    if (g_turnSpeedOver.exchange(speed) != speed)
+        Log("Input: the stick's turn speed %.0f (%s)", speed > 0.0f ? speed : config::Get().turnSpeed, speed > 0.0f ? "weapon.txt turnspeed" : "bf3vr.ini turn_speed");
 }
 
 void SetForceHand(bool on) {
