@@ -22,7 +22,8 @@ namespace kitsweep {
 
 constexpr int kPlaces = 6;                              // skin.h's hang places: 0 the sling (the primary's, never swept), 1 the hip, 2-5 the items
 constexpr unsigned long long kPrimaryWaitMs = 4000;     // the primary in the hands this long without its draws kept: swept anyway (nothing held)
-constexpr unsigned long long kPlaceMs = 3000;           // an item not kept this long after its first key: left for its first real draw
+constexpr unsigned long long kPlaceMs = 1500;           // an item not kept this long after its first key: left for its first real draw (3 s before
+                                                        // #129: items are kept 0.5-0.7 s after their key, a sidearm never kept held the gun 3 s)
 constexpr unsigned long long kRepressMs = 900;          // its key again when the game's slot hasn't come (a press between frames, #41's bench)
 constexpr unsigned long long kBackMs = 1500;            // the primary's key again till its slot comes, given up after twice this
 
