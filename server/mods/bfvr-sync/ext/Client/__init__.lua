@@ -20,7 +20,7 @@ local WorldMarks = require('worldmarks')
 local config = { url = 'http://127.0.0.1:47290/pose', send = true, apply = true, head = true, left = true, right = true, lean = true, stress = false, full = 30,
 	preview = true, fake = nil, wrists = true,
 	rate = 30, stale = 1000, interp = 'auto', motion = false, aim = true, calm = 0.6, torso = true, sling = true, mark = false, tag = 1.0001, passes = '5', bones = false, fingers = true, seats = true, gunseat = true, held = true }
-local bridge = { inFlight = false, nextTry = 0, ok = 0, failed = 0, pose = nil, at = 0, lastText = '-' }
+local bridge = { inFlight = false, nextTry = 0, ok = 0, failed = 0, pose = nil, at = 0, answeredAt = 0, lastText = '-' }
 local relay = { since = 0, sent = 0, received = 0 }
 local others = {} -- [name] = { target = pose, shown = pose, at = ms }
 local applied = { frames = 0, last = '-', error = nil }
@@ -156,6 +156,9 @@ local function poll(now)
 		bridge.inFlight = false
 		local t = SharedUtils:GetTimeMS()
 		local pose = response ~= nil and response.status == 200 and parse(response.body) or nil
+		if response ~= nil and (response.status == 200 or response.status == 503) then
+			bridge.answeredAt = t -- (#130: the VR mod is here, a pose or not)
+		end
 		if pose ~= nil then
 			bridge.pose, bridge.at, bridge.ok = pose, t, bridge.ok + 1
 			bridge.lastText = response.body
@@ -1016,20 +1019,18 @@ end
 -- (#130) the server's word on the game's own reload of an empty gun: this client's guns follow it, so its prediction agrees with the server
 -- (#130) a player without the VR mod (no bridge answering) keeps the game's reload of a dry gun: pressed for them
 Events:Subscribe('Client:UpdateInput', function(deltaTime)
-	if not AutoReload.off then
-		return
-	end
 	local now = SharedUtils:GetTimeMS()
-	if bridge.at > 0 and now - bridge.at < 5000 then
-		return
+	local me = PlayerManager:GetLocalPlayer()
+	if bridge.answeredAt > 0 and now - bridge.answeredAt < 5000 then
+		return -- (the VR mod answered lately, a pose or its 503 "no pose": a VR player, whose reloads are their own)
 	end
-	AutoReload.Pulse(PlayerManager:GetLocalPlayer(), now)
+	AutoReload.Pulse(me, now)
 end)
 
 NetEvents:Subscribe('bfvr:sync:autoreload', function(off)
 	if off ~= AutoReload.off then
 		local n = AutoReload.Set(off == true)
-		print('autoreload: ' .. (off and 'off' or 'on') .. ', ' .. n .. ' fire logics written')
+		print('autoreload: ' .. (off and 'off' or 'on') .. ', ' .. n .. ' guns written')
 	end
 end)
 

@@ -2,7 +2,7 @@
 -- AlwaysAutoReload: the game then reloads the magazine by itself as soon as it runs dry. A VR player reloads by hand (a magazine from the
 -- pouch, or B held for the game's reload), so an automatic one is a reload nobody asked for: the owner, 2026-12-22, "a lot of weapons
 -- still start the automatic reload if we click wrongly".
--- Kept as a list of every fire logic seen as its data loads (Partition:Loaded), with the game's own value, so 'on' puts back exactly what
+-- Kept as a list of every soldier gun's fire logic in the level's data, with the game's own value, so 'on' puts back exactly what
 -- the data said. Required by the client's and the server's scripts alike: both simulate the gun, so both must agree.
 -- The data is the server's, shared by every soldier on it: bots and players without the VR mod lose the automatic reload too. They get it
 -- back from A.Pulse: their reload pressed for them when the gun in hand is dry and has spare rounds (the server for bots, a flat player's
@@ -12,6 +12,7 @@
 
 -- Off from the start (the owner, 2026-12-22: "turn it off globally"); 'bfvr.sync autoreload on' gives it back for a comparison.
 local A = { off = true, seen = 0, changed = 0, failed = 0, last = '-', list = {}, own = {}, pulses = 0, pressed = {}, nextAt = {} }
+-- (Pulse is called every frame whether off or on: a press made just before 'on' is still let go the next frame.)
 
 local function write(data, value)
 	local ok, err = pcall(function()
@@ -28,33 +29,92 @@ local function write(data, value)
 	return true
 end
 
-local function note(instance)
-	if instance == nil or not instance:Is('FiringFunctionData') then
-		return
-	end
-	local data = FiringFunctionData(instance)
-	local ok, was = pcall(function() return data.fireLogic.alwaysAutoReload end)
-	if not ok then
-		return
-	end
-	A.seen = A.seen + 1
-	table.insert(A.list, data)
-	A.own[#A.list] = was
-	if A.off and was and write(data, false) then
-		A.changed = A.changed + 1
-	end
+-- Only a soldier's guns and launchers (the verifier, 2026-12-22): a gadget, grenade or placed item (Weapons/Gadgets/..., the M67, the
+-- knife) readies its next one by the same flag (the next C4 or claymore in hand), and vehicles' and emplacements' guns are no soldier
+-- weapon's. So the fire logics written are the ones a gun's SoldierWeaponData leads to (its WeaponFiringData's primary fire), found when
+-- the level has loaded (its firing data is often in another partition, loaded later: bench, 89 of 90 unread at their own load).
+-- Each fire logic is written as Partition:Loaded gave it (a FiringFunctionData cast of the runtime gun's primary fire read false: bench).
+local function isGun(name)
+	name = string.lower(tostring(name or ''))
+	return string.find(name, '^weapons/') ~= nil and string.find(name, '^weapons/gadgets/') == nil and string.find(name, 'm67') == nil
+		and string.find(name, 'knife') == nil
 end
+
+A.fires, A.weapons, A.byGuid = {}, {}, {}
 
 Events:Subscribe('Partition:Loaded', function(partition)
 	if partition == nil then
 		return
 	end
 	for _, instance in pairs(partition.instances) do
-		note(instance)
+		if instance:Is('FiringFunctionData') then
+			A.fires[tostring(instance.instanceGuid)] = FiringFunctionData(instance)
+		elseif instance:Is('SoldierWeaponData') then
+			-- (its data has no name: the partition's is the gun's, as 'weapons/xp1_l85a2/l85a2')
+			table.insert(A.weapons, { data = SoldierWeaponData(instance), name = tostring(partition.name) })
+		end
 	end
 end)
 
--- off: every fire logic whose data had AlwaysAutoReload gets false (a gun reloads only when asked); on: the data's own value back.
+local function resolve()
+	A.resolves = (A.resolves or 0) + 1
+	A.weaponsAt = #A.weapons
+	for _, weapon in ipairs(A.weapons) do
+		local ok, name, guid = pcall(function()
+			local firing = WeaponFiringData(weapon.data.weaponFiring)
+			return weapon.name, tostring(firing.primaryFire.instanceGuid)
+		end)
+		if not ok then
+			A.missed = (A.missed or 0) + 1
+			A.why = tostring(name)
+		elseif not isGun(name) then
+			A.notGun = name
+		elseif not A.byGuid[guid] then
+			local data = A.fires[guid]
+			if data == nil then
+				A.missed = (A.missed or 0) + 1
+				A.why = name .. ': its fire logic not among the loaded'
+			else
+				local okWas, was = pcall(function() return data.fireLogic.alwaysAutoReload end)
+				if okWas then
+					A.byGuid[guid] = true
+					A.seen = A.seen + 1
+					table.insert(A.list, data)
+					A.own[#A.list] = was
+					if A.off and was and write(data, false) then
+						A.changed = A.changed + 1
+					end
+					A.lastGun = name
+				end
+			end
+		end
+	end
+end
+
+-- (a Lua error inside is kept for the report: an event handler's error is seen nowhere on our server, which writes no log)
+function A.Resolve()
+	local ok, err = pcall(resolve)
+	if not ok then
+		A.why = 'resolve: ' .. tostring(err)
+	end
+end
+
+Events:Subscribe('Level:Loaded', function()
+	A.Resolve()
+end)
+
+-- Another map's resources about to load: the last one's data goes (the verifier: never write to a freed instance), and the new map's
+-- partitions fill the lists again. The same map again (a round's end, a restart) keeps its data loaded and loads no partition anew, so the
+-- lists are kept then (bench, 2026-12-22: emptied at Level:Destroy or LoadResources alike, 'on' had nothing to put back).
+Events:Subscribe('Level:LoadResources', function(levelName)
+	local name = tostring(levelName)
+	if A.level ~= nil and name ~= A.level then
+		A.list, A.own, A.byGuid, A.fires, A.weapons, A.seen, A.changed = {}, {}, {}, {}, {}, 0, 0
+	end
+	A.level = name
+end)
+
+-- off: every gun whose data had AlwaysAutoReload gets false (it reloads only when asked); on: the data's own value back.
 -- Returns how many were written.
 function A.Set(off)
 	A.off = off
@@ -106,8 +166,8 @@ function A.Report()
 			own = own + 1
 		end
 	end
-	return string.format('autoreload: the game\'s own reload of an empty gun %s for VR players; %d fire logics seen, %d with it in their data, %d written, %d failed; %d reloads pressed for others; last %s',
-		A.off and 'OFF' or 'on', A.seen, own, A.changed, A.failed, A.pulses, A.last)
+	return string.format('autoreload: the game\'s own reload of an empty gun %s for VR players; %d soldier guns seen (last %s), %d with it in their data, %d written, %d failed, %d unread (%s); resolved %d times over %d soldier weapons, last not a gun %s; %d reloads pressed for others; last %s',
+		A.off and 'OFF' or 'on', A.seen, tostring(A.lastGun), own, A.changed, A.failed, A.missed or 0, tostring(A.why), A.resolves or 0, A.weaponsAt or 0, tostring(A.notGun), A.pulses, A.last)
 end
 
 return A

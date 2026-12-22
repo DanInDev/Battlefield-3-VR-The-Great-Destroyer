@@ -16,6 +16,7 @@
 --                                        VR players' pouch, a player's gun, a test
 
 local STAND = 'VR_Stand'
+local AutoReload = require('__shared/autoreload') -- (#130; before the join and spawn handlers that tell its state)
 local reports = {}
 local stats = { seen = 0, passed = 0, refused = 0, clamped = 0, relayed = 0, thinned = 0, kinds = {} }
 for _, kind in ipairs({ 'head', 'left', 'right', 'yaw', 'pitch', 'roll' }) do
@@ -685,7 +686,6 @@ end)
 -- The pouches, 4 times a second: a VR player's magazine guns (the first two slots, magazines of 2 rounds or more) keep their spare rounds
 -- here; anyone else's go back into their guns.
 local EmptySwitch = require('__shared/emptyswitch')
-local AutoReload = require('__shared/autoreload') -- (#130)
 
 local function stepPouches()
 	local keep, seenKeep = {}, {}
@@ -812,13 +812,11 @@ end
 Events:Subscribe('UpdateManager:Update', function(deltaTime, updatePass)
 	if updatePass == UpdatePass.UpdatePass_PreSim then
 		stepPouches()
-		if AutoReload.off then
-			-- (#130) bots keep the game's reload of a dry gun: pressed for them (a flat player's own client Lua does theirs)
-			local now = SharedUtils:GetTimeMS()
-			for _, player in pairs(PlayerManager:GetPlayers()) do
-				if player.onlineId == 0 then
-					AutoReload.Pulse(player, now)
-				end
+		-- (#130) bots keep the game's reload of a dry gun: pressed for them while it's off (a flat player's own client Lua does theirs)
+		local now = SharedUtils:GetTimeMS()
+		for _, player in pairs(PlayerManager:GetPlayers()) do
+			if player.onlineId == 0 then
+				AutoReload.Pulse(player, now)
 			end
 		end
 	end
