@@ -774,7 +774,7 @@ struct HostLook {
     std::string applied;    // the rules this look sent (empty: none differed), or why they couldn't be
 };
 
-// [host] soldier_health and recoil from bf3vr.ini (the Settings page's HOSTING): the rules this PC's server is held to.
+// [host] soldier_health, recoil and bot_health from bf3vr.ini (the Settings page's HOSTING): the rules this PC's server is held to.
 hosting::Rules WantedRules() {
     wchar_t value[64]{};
     hosting::Rules r;
@@ -782,6 +782,8 @@ hosting::Rules WantedRules() {
     r.health = _wtoi(value);
     GetPrivateProfileStringW(L"host", L"recoil", L"1", value, 64, Ini().c_str());
     r.recoil = _wtof(value);
+    GetPrivateProfileStringW(L"host", L"bot_health", L"100", value, 64, Ini().c_str());
+    r.botHealth = _wtoi(value);
     return hosting::ClampRules(r);
 }
 
@@ -814,17 +816,22 @@ std::unique_ptr<HostLook> LookAtHost(std::filesystem::path instance) {
             look->health = hosting::ParseHealth(look->rcon.words[4]);
             // The rules held: what differs sent now, the server's answer to each kept (the next look reads them back).
             const hosting::Rules want = WantedRules();
-            const auto commands = hosting::RuleCommands(want, look->health, look->sync.recoil);
+            const auto commands = hosting::RuleCommands(want, look->health, look->sync.recoil, look->sync.botHealth);
             if (!commands.empty()) {
                 const hosting::Answers set = hosting::Query(kRconPort, admin, commands);
                 for (size_t i = 0; i < commands.size(); ++i) {
                     const bool ok = set.ok && i < set.words.size() && !set.words[i].empty() && set.words[i][0] == "OK";
                     const bool health = commands[i][0] == "vars.soldierHealth";
-                    const std::string what = health ? hosting::RulesLine(want.health, -1) : hosting::RulesLine(-1, want.recoil);
+                    const bool bots = !health && commands[i].size() > 1 && commands[i][1] == "bothealth";
+                    const std::string what = health ? hosting::RulesLine(want.health, -1)
+                                             : bots ? hosting::RulesLine(-1, -1, want.botHealth)
+                                                    : hosting::RulesLine(-1, want.recoil);
                     const std::string answer = i < set.words.size() && !set.words[i].empty() ? set.words[i][0] : set.why;
                     look->applied += (look->applied.empty() ? "" : ", ") + what + (ok ? "" : " refused (" + answer + ")");
                     if (ok && health)
                         look->health = want.health;
+                    else if (ok && bots)
+                        look->sync.botHealth = want.botHealth;
                     else if (ok)
                         look->sync.recoil = want.recoil;
                 }
@@ -867,7 +874,7 @@ void ShowHost(HWND dialog, const HostLook& look) {
         Show(dialog, IDC_H_STATE, L"Not set up on this PC: server\\vu-server.ps1 setup -KeyPath <server.key> (docs/TOGETHER.md)", Tone::kNormal);
     else if (look.rcon.ok) {
         // (Its second line: the rules it's held to, [host] in Settings, as the server says them, and what this look changed.)
-        const std::string rules = hosting::RulesLine(look.health, look.sync.recoil);
+        const std::string rules = hosting::RulesLine(look.health, look.sync.recoil, look.sync.botHealth);
         std::string second = rules.empty() && look.applied.empty() ? "" : "\r\n" + rules;
         if (!look.applied.empty())
             second += (rules.empty() ? "" : dot) + "set now: " + look.applied;
