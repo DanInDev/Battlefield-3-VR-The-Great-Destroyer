@@ -415,6 +415,15 @@ public:
         said_[next_++ % 4] = {name, now};
         name_ = name, limit_ = limit, at_ = now;
     }
+    // Said now, whatever the gun (the owner, 2026-12-22: "a small pop up when you try and grab for a magazine and you are empty"): shown kShow;
+    // the same words again while they're up keep them up, from the start of the fade-in only the first time.
+    void Say(const std::string& big, const std::string& words, uint64_t now) {
+        if (big == name_ && words == limit_ && Level(now) > 0.0f) {
+            at_ = now - (now - at_ < 80 ? now - at_ : 80);  // (kept up, not faded in again)
+            return;
+        }
+        name_ = big, limit_ = words, at_ = now;
+    }
     float Level(uint64_t now) const {
         if (!at_ || now - at_ >= kShow)
             return 0.0f;

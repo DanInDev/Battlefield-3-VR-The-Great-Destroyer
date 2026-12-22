@@ -261,7 +261,17 @@ bool Barrel(const Frame& f, V3& muzzle, V3& back, float& length) {
 
 // A gun the hands don't fully know, as it comes into them (#107, gunstatus.h): told to the notice each frame (Wanted, before the marks are drawn or
 // not). By the game's own slot in the hands (the gadgets' too, which find no row); a frame it isn't read changes nothing. Render thread.
+std::atomic<bool> g_emptyAsked{false};  // (SayEmpty's: any thread)
+
 void WatchGun(uint64_t now) {
+    if (g_emptyAsked.exchange(false, std::memory_order_relaxed) && togetherpolicy::Current() == togetherpolicy::Mode::kTogether) {
+        g_notice.Say("NO MAGAZINES", "the pouch is empty", now);
+        static uint64_t s_said = 0;
+        if (now - s_said >= 5000) {
+            s_said = now;
+            Log("World marks: \"NO MAGAZINES\" shown by the gun: a squeeze for one found no rounds left");
+        }
+    }
     if (togetherpolicy::Current() != togetherpolicy::Mode::kTogether || !config::Get().togetherGunNotes)
         return;
     static int s_slot = -2;
@@ -516,6 +526,8 @@ bool Answer(const char* request, int& status, std::string& body) {
 }
 
 void NoteBrow(bool shown) { g_brow = shown; }
+
+void SayEmpty() { g_emptyAsked.store(true, std::memory_order_relaxed); }
 
 bool Wanted(float brow) {
     const uint64_t now = GetTickCount64();

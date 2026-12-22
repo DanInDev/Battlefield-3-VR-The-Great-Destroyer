@@ -216,6 +216,16 @@ void Notices() {
     Check(n.Level(11500) > 0.9f && n.Small() == "HAND RELOAD UNTRIED", "another gun: said");
     n.Hands("", "", 20000), n.Hands("SVD", "GAME RELOAD ONLY", 2000 + Notice::kAgain + 1);
     Check(n.Level(2000 + Notice::kAgain + 500) > 0.9f, "the SVD after a minute: said again");
+    // A grab for a magazine with none left (the owner, 2026-12-22): said at once over any gun's notice, kept up while the squeezes go on.
+    Notice e;
+    e.Hands("SVD", "GAME RELOAD ONLY", 50000);
+    e.Say("NO MAGAZINES", "the pouch is empty", 50500);
+    Check(e.Big() == "NO MAGAZINES" && e.Small() == "the pouch is empty" && e.Level(50500 + 80) > 0.9f, "empty: said over the SVD's");
+    e.Say("NO MAGAZINES", "the pouch is empty", 52500);
+    Check(e.Level(50500 + Notice::kShow + 100) > 0.9f && e.Level(52500 + Notice::kShow) == 0.0f, "squeezed again: kept up, gone kShow after the last");
+    std::vector<unsigned char> emptyCover;
+    const int empty = textpic::Draw(emptyCover, 256, 128, "NO MAGAZINES", 8, 248, 20, kNoticeBig, textpic::Align::kLeft);
+    Check(empty > 0 && empty <= 240, "\"NO MAGAZINES\" fits the panel (%d px)", empty);
     // The longest name and words fit the 256-wide panel between its margins at the notice's sizes.
     std::vector<unsigned char> cover;
     const int name = textpic::Draw(cover, 256, 128, "ACW-R (ACR)", 8, 248, 20, kNoticeBig, textpic::Align::kLeft);
