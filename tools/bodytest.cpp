@@ -213,7 +213,9 @@ struct Row {
     bool rolls = false;  // a box across it far wider than its top (the PKP's, 29 cm, its ends 13.6 and 15.4 cm out; its top's edges 7 cm out): dropped
                          // on a side it lands on the box's end and rolls over its top onto its other side (b2), at rest on a side all the same. Trials
                          // 2026-11-25: whatever its bounce (0.2 to 0.8) or its weight's spread (7 to 14.5 cm either side), it does; lowered 4 cm, half
-                         // its drops still did. Its two rests are on its sides, tipped 24 and 40 degrees onto its top.
+                         // its drops still did. Its two rests are on its sides, tipped 24 and 40 degrees onto its top. The SV-98 too (2026-12-22): its
+                         // bolt's knob alone 5.1 cm out of its right, high (y 0.027), the rest of that side within 1.6 cm: on its right it rocks on the
+                         // knob and rolls over onto its left.
     bool launcher = false;  // a launcher's own hull (the Javelin's: more than 22 points, loose's launcher rules): its own rules (the file's head)
     bool footKnown = true;  // its bottom's width from its mesh (or a hand-made hull): a fitted body without its mesh's points has only its hull's,
                             // which can call a wide bottom narrow (the M249's hull: 0.0 cm, its belt box under it; issue #27). Not known: its
@@ -715,7 +717,7 @@ int main(int argc, char** argv) {
             outer = nullptr;
         const float footprint = outer ? outer->footprint : footprintOf(*b.spec);
         rows.push_back({b.shape, b.spec, b.hullMin, b.hullMax, b.restFrom, outer, footprint, footprint < 0.04f, true, std::strcmp(b.shape, "at4") == 0,
-                        std::strcmp(b.shape, "pkp") == 0, b.spec->hullPoints > bodyfit::kMostHull});
+                        std::strcmp(b.shape, "pkp") == 0 || std::strcmp(b.shape, "sv98") == 0, b.spec->hullPoints > bodyfit::kMostHull});
         rows.back().footKnown = outer != nullptr;
         rows.back().leansOnBox = std::strcmp(b.shape, "m60") == 0;
     }

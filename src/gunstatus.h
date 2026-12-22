@@ -75,8 +75,8 @@ inline constexpr Gun kGuns[] = {
     {"M98B", "Sniper rifle", Held::kOwnRow, Reload::kGame, "its magazine and bolt by hand not built yet (m98brows.h)"},
     {"M39 EMR", "Sniper rifle", Held::kOwnRow, Reload::kByHand, "its magazine on a raked well (m39rows.h); by hand on our server 2026-12-22"},
     {"SVD", "Sniper rifle", Held::kOwnRow, Reload::kByHand, "rocked in, its bolt held open on the empty one (svdrows.h); by hand on our server 2026-12-22"},
-    {"M40A5", "Sniper rifle", Held::kLearned, Reload::kGame, ""},
-    {"SV-98", "Sniper rifle", Held::kLearned, Reload::kGame, ""},
+    {"M40A5", "Sniper rifle", Held::kOwnRow, Reload::kByHand, "rocked in, held by its floor plate, its bolt turnbolt's (m40a5rows.h); by hand on our server 2026-12-22"},
+    {"SV-98", "Sniper rifle", Held::kOwnRow, Reload::kByHand, "straight in, held by its floor plate, its bolt turnbolt's (sv98rows.h); by hand on our server 2026-12-22"},
 };
 
 inline const char* HeldWords(Held h) {

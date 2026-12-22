@@ -153,7 +153,7 @@ int main() {
     }
     CheckPistol(PISTOL(mp443rows, "MP-443", "build\\mp443live"));
     CheckPistol(PISTOL(glock18rows, "Glock 18", "build\\glock18live"));
-    Check(togetherpolicy::ServerTriedRow(13) && togetherpolicy::ServerTriedRow(14) && !togetherpolicy::ServerTriedRow(23) &&
+    Check(togetherpolicy::ServerTriedRow(13) && togetherpolicy::ServerTriedRow(14) &&
               skin.find("&kMp443Bones, mp443rows::kDepth") != std::string::npos && skin.find("&kGlock18Bones, glock18rows::kDepth") != std::string::npos,
           "the MP-443's and Glock 18's kHeldKinds rows, together mode only (13, 14)");
     std::printf("%d checks, %d failed, %d skipped\n", g_checks, g_failed, g_skipped);

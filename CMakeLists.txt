@@ -903,6 +903,14 @@ add_executable(m60test tools/m60test.cpp)
 target_compile_definitions(m60test PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 target_link_libraries(m60test PRIVATE OpenXR::headers)
 
+# The M40A5's and the SV-98's magazines by hand (src/m40a5rows.h, src/sv98rows.h, 2026-12-22): their rows (no handle, their bolts turnbolt's, held by the
+# floor plate, top, hook, grab, back edges and the well's lip on the box, the M40A5's rocked in and the SV-98's straight), their kHeldKinds rows together
+# mode only (opt-ins 23 and 24), their spread rows the table's last, the chamber kept after a magazine seated by hand (hands_turnbolt.inl); against their
+# dumps and the game's own empty reloads (build\m40a5live, build\sv98live, skipped without them) the box and seat, home at the end, the rock going in.
+add_executable(boltmagtest tools/boltmagtest.cpp)
+target_compile_definitions(boltmagtest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+target_link_libraries(boltmagtest PRIVATE OpenXR::headers)
+
 # The learned guns' own weights (src/gunweights.h, 2026-12-18): a line for each gun of recoilguns.h with no hand-made row and none for one with,
 # each naming a row once, the figures within a gun's; gunlearn.cpp's Weigh writes them to the learned body and gunmechrun.cpp calls it with the held
 # body and its slot's row.

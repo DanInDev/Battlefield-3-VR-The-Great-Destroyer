@@ -1227,6 +1227,64 @@ inline constexpr float kM60Hull[22][3] = {
 inline constexpr loose::Spec kM60{.name = "m60gun", .boxMin = {-0.0453f, -0.1196f, -0.2145f}, .boxMax = {0.0999f, 0.1488f, 0.9610f}, .sweep = 0.0f, .sag = 0.0f,
     .massEmpty = 10.0000f, .massRound = 0.0250f, .capacity = 100, .bounce = 0.8000f, .keep = true, .hull = kM60Hull, .hullPoints = 22};
 
+// M40A5: 14127@0, frame bone 3, core bone 3 (3333 of 4411 vertices), nothing left out;
+// kept 4411 vertices; its middle (0.000 0.006 0.546), its footprint 2.4 cm wide, its keel at x 0.006; 22 hull points, the rest from 14.
+inline constexpr float kM40a5Hull[22][3] = {
+    {0.0061f, -0.1160f, 0.0793f},  // keel back
+    {0.0061f, -0.1096f, 0.3408f},  // keel front
+    {0.0001f, -0.0072f, 0.0696f},  // back end
+    {0.0062f, 0.0533f, 1.2061f},  // front end
+    {-0.0571f, 0.0084f, 0.4110f},  // gap
+    {0.0076f, 0.0670f, 0.4192f},  // gap
+    {0.0001f, 0.0273f, 0.0727f},  // gap
+    {-0.0106f, 0.0365f, 1.2061f},  // gap
+    {0.0061f, -0.0921f, 0.0773f},  // gap
+    {-0.0161f, -0.0871f, 0.0773f},  // guard
+    {0.0061f, 0.0320f, 1.2061f},  // gap
+    {0.0167f, -0.0204f, 0.0740f},  // gap
+    {-0.0099f, 0.0645f, 0.9321f},  // gap
+    {-0.0140f, -0.1005f, 0.3267f},  // guard
+    {-0.0075f, 0.0670f, 0.4192f},  // gap
+    {-0.0128f, 0.0092f, 0.0734f},  // gap
+    {0.0076f, 0.0670f, 0.9321f},  // gap
+    {-0.0085f, -0.1075f, 0.0789f},  // guard
+    {0.0130f, 0.0092f, 0.0734f},  // gap
+    {0.0061f, -0.0991f, 0.3179f},  // gap
+    {-0.0172f, -0.0118f, 0.8828f},  // gap
+    {0.0196f, -0.0158f, 0.1134f},  // gap
+};
+inline constexpr loose::Spec kM40a5{.name = "m40a5gun", .boxMin = {-0.0206f, -0.0851f, -0.0221f}, .boxMax = {0.0208f, 0.0979f, 1.1143f}, .sweep = 0.0f, .sag = 0.0f,
+    .massEmpty = 6.6000f, .massRound = 0.0254f, .capacity = 10, .bounce = 1.0000f, .keep = true, .hull = kM40a5Hull, .hullPoints = 22};
+
+// SV-98: 16866@0, frame bone 2, core bone 2 (4602 of 6061 vertices), nothing left out;
+// kept 6061 vertices; its middle (0.000 0.000 0.481), its footprint 3.3 cm wide, its keel at x 0.006; 22 hull points, the rest from 16.
+inline constexpr float kSv98Hull[22][3] = {
+    {0.0059f, -0.1342f, 0.0205f},  // keel back
+    {0.0059f, -0.1342f, 0.0482f},  // keel middle
+    {0.0059f, 0.0373f, 1.2803f},  // keel front
+    {-0.0081f, -0.0058f, 0.0147f},  // back end
+    {0.0075f, 0.0709f, 0.3967f},  // gap
+    {0.0000f, 0.0880f, 1.2100f},  // gap
+    {-0.0512f, 0.0270f, 0.4016f},  // gap
+    {0.0099f, 0.0533f, 0.1244f},  // gap
+    {-0.0107f, 0.0557f, 1.2803f},  // gap
+    {0.0136f, -0.0054f, 0.0209f},  // gap
+    {-0.0132f, 0.0517f, 0.1266f},  // gap
+    {-0.0146f, -0.1189f, 0.0185f},  // guard
+    {0.0059f, -0.1318f, 0.1416f},  // gap
+    {-0.0138f, -0.1268f, 0.1416f},  // guard
+    {0.0282f, 0.0173f, 0.8594f},  // gap
+    {0.0062f, 0.0602f, 1.2803f},  // gap
+    {0.0189f, 0.0496f, 1.2100f},  // gap
+    {0.0136f, -0.1189f, 0.0185f},  // guard
+    {-0.0163f, 0.0401f, 1.2100f},  // gap
+    {-0.0079f, 0.0765f, 0.5410f},  // gap
+    {0.0210f, 0.0404f, 0.3774f},  // gap
+    {0.0079f, 0.0765f, 0.5410f},  // gap
+};
+inline constexpr loose::Spec kSv98{.name = "sv98gun", .boxMin = {-0.0254f, -0.1114f, -0.1525f}, .boxMax = {0.0252f, 0.1107f, 1.1141f}, .sweep = 0.0f, .sag = 0.0f,
+    .massEmpty = 5.8000f, .massRound = 0.0220f, .capacity = 10, .bounce = 1.0000f, .keep = true, .hull = kSv98Hull, .hullPoints = 22};
+
 // SMAW (its case on): 21756@21756, frame bone 0, core bone 2 (3886 of 4163 vertices), nothing left out;
 // kept 4163 vertices; its middle (-0.009 0.071 0.036), its footprint 3.9 cm wide, its keel at x 0.000; 22 hull points, the rest from 21.
 // its case: bone 1's 257 vertices, at home (their middle 5.4 mm from it).
@@ -1329,6 +1387,8 @@ inline constexpr Body kBodies[] = {
     {"svd", &kSvd, {-0.0319f, -0.0831f, 0.0361f}, {0.0211f, 0.0879f, 1.2598f}, kMetal, 14},
     {"m39", &kM39, {-0.0498f, -0.1343f, -0.0481f}, {0.0450f, 0.0996f, 1.2627f}, kMetal, 20},
     {"m60", &kM60, {-0.0780f, -0.1660f, -0.1432f}, {0.2103f, 0.1097f, 1.0322f}, kHeavy, 21},
+    {"m40a5", &kM40a5, {-0.0571f, -0.1160f, 0.0696f}, {0.0207f, 0.0670f, 1.2061f}, kMetal, 14},
+    {"sv98", &kSv98, {-0.0512f, -0.1342f, 0.0147f}, {0.0282f, 0.0880f, 1.2812f}, kMetal, 16},
     {"smaw", &kSmaw, {-0.1099f, -0.1771f, -0.7259f}, {0.0832f, 0.1792f, 0.6399f}, kHeavy, 21},
     {"smaw_bare", &kSmawBare, {-0.1099f, -0.1771f, -0.1912f}, {0.0832f, 0.1792f, 0.6399f}, kHeavy, 20},
 };

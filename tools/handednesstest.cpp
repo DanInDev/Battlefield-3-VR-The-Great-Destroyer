@@ -91,6 +91,8 @@
 #include "../src/svdrows.h"
 #include "../src/m39rows.h"
 #include "../src/m60rows.h"
+#include "../src/m40a5rows.h"
+#include "../src/sv98rows.h"
 #include "../src/grasp.h"
 #include "../src/grenade.h"
 #include "../src/grenadedraw.h"
@@ -396,6 +398,10 @@ const Named kLeftTables[] = {
     {"src/magposes/m60.h", "kM60Fingers", magposes::kM60Fingers},
     {"src/magposes/m60_lever_over.h", "kM60LeverOverFingers", magposes::kM60LeverOverFingers},
     {"src/magposes/m60_lever_under.h", "kM60LeverUnderFingers", magposes::kM60LeverUnderFingers},
+    {"src/magposes/m40a5.h", "kM40a5Fingers", magposes::kM40a5Fingers},
+    {"src/magposes/m40a5_base.h", "kM40a5BaseFingers", magposes::kM40a5BaseFingers},
+    {"src/magposes/sv98.h", "kSv98Fingers", magposes::kSv98Fingers},
+    {"src/magposes/sv98_base.h", "kSv98BaseFingers", magposes::kSv98BaseFingers},
     {"src/magposes/m60_lid.h", "kM60LidFingers", magposes::kM60LidFingers},
     {"src/magposes/g36c_lever.h", "kG36cLeverFingers", magposes::kG36cLeverFingers},
     {"src/magposes/p90.h", "kP90Fingers", magposes::kP90Fingers},
@@ -496,6 +502,10 @@ const NamedHold kHolds[] = {
     {"src/magposes/m60_lever_over.h", "kM60LeverOverHold", magposes::kM60LeverOverHold},
     {"src/magposes/m60_lever_under.h", "kM60LeverUnderHold", magposes::kM60LeverUnderHold},
     {"src/magposes/m60_lid.h", "kM60LidHold", magposes::kM60LidHold},
+    {"src/magposes/m40a5.h", "kM40a5Hold", magposes::kM40a5Hold},
+    {"src/magposes/m40a5_base.h", "kM40a5BaseHold", magposes::kM40a5BaseHold},
+    {"src/magposes/sv98.h", "kSv98Hold", magposes::kSv98Hold},
+    {"src/magposes/sv98_base.h", "kSv98BaseHold", magposes::kSv98BaseHold},
     {"src/magposes/g36c_lever.h", "kG36cLeverHold", magposes::kG36cLeverHold},
     {"src/magposes/p90.h", "kP90Hold", magposes::kP90Hold},
     {"src/magposes/p90_lever.h", "kP90LeverHold", magposes::kP90LeverHold},
@@ -536,6 +546,8 @@ const GunRow kGuns[] = {
     {"SVD", &svdrows::kMag},  // (svdrows.h)
     {"M39 EMR", &m39rows::kMag},  // (m39rows.h)
     {"M60E4", &m60rows::kMag},  // (m60rows.h)
+    {"M40A5", &m40a5rows::kMag},  // (m40a5rows.h)
+    {"SV-98", &sv98rows::kMag},   // (sv98rows.h)
     {"M1911", &m1911rows::kMag},  // (the fork's, multiplayer's US sidearm)
 };
 
