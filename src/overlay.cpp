@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "camera.h"
+#include "config.h"
 #include "eyefx.h"
 #include "hudgrab.h"
 #include "gputime.h"
@@ -1831,6 +1832,14 @@ bool Draw(ID3D11DeviceContext* ctx, UINT count, const std::function<void()>& dra
     const UINT eyeSize = static_cast<UINT>(viewport.Height);
     ID3D11PixelShader* const ps = PixelShader(ctx);
     const uint64_t sum = ps ? shaders::ChecksumOf(ps) : 0;
+    // [together] suppression_blur 0 (#126, the owner: being suppressed "can be really bothersome"): the suppression blur's composite left out of both
+    // eyes (true: taken as drawn, the game's draw not made). Its darkening, if the tone map's, stays.
+    if (sum == eyefx::kClearMiddle && !config::Get().togetherSuppressionBlur) {
+        static std::atomic<bool> s_said{false};
+        if (!s_said.exchange(true))
+            Log("Overlay: the suppression blur left out ([together] suppression_blur 0, #126)");
+        return true;
+    }
     const bool dofRoute = g_dofRoute.load(std::memory_order_relaxed);
     // A view's own depth of field composite (eyefx.h), by what it is: the first view's drawn into the left eye between the pictures, the second view's into
     // the right half only, whatever viewport it comes with ("dofroute 0": by the viewport alone, as before). Onto the window only.

@@ -313,6 +313,7 @@ void Load(HMODULE self) {
     s.togetherHeight = ReadFloat(L"together", L"height", s.togetherHeight);
     s.togetherXMenu = ReadBool(L"together", L"x_menu", s.togetherXMenu);
     s.togetherYMenu = ReadBool(L"together", L"y_menu", s.togetherYMenu);
+    s.togetherSuppressionBlur = ReadBool(L"together", L"suppression_blur", s.togetherSuppressionBlur);
     s.togetherMenuLaser = ReadBool(L"together", L"menu_laser", s.togetherMenuLaser);
     s.togetherGunNotes = ReadBool(L"together", L"gun_notes", s.togetherGunNotes);
     s.togetherAFireMode = ReadBool(L"together", L"a_firemode", s.togetherAFireMode);
