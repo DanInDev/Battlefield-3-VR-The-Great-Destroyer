@@ -52,7 +52,7 @@ still to come for most of them.
 | M249 | LMG | yes, its own fit | by hand (the belt) |  |
 | PKP | LMG | yes, its own fit | by hand (the belt) |  |
 | Type 88 | LMG | yes, learned (placeholder weight) | game reload only (right A held) |  |
-| M60E4 | LMG | yes, learned (placeholder weight) | game reload only (right A held) |  |
+| M60E4 | LMG | yes, its own fit | by hand (the belt) | a four-piece belt, its box on its left (m60rows.h); by hand on our server 2026-12-22 |
 | M27 IAR | LMG | yes, its own fit | by hand | its own row (m27rows.h); by hand on our server 2026-12-22 |
 | M1014 | Shotgun | yes, its own fit | by hand | shells one at a time from the belly, each told to the server (#38, 2026-12-22) |
 | Saiga 12K | Shotgun | yes, its own fit | by hand |  |

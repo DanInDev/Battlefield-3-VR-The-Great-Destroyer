@@ -10728,12 +10728,38 @@ void Update(const XrPosef& head) {
                 const float belt[3] = {tipHanging[0] - pinchOnMag[0], tipHanging[1] - pinchOnMag[1], tipHanging[2] - pinchOnMag[2]};
                 const float side = b.anchor[0] < 0.0f ? -1.0f : 1.0f;  // (from the side its belt comes from: the M240's and the M249's left, the PKP's right)
                 const float feed[3] = {b.feed[0] + 0.06f * side - pinchOnMag[0], b.feed[1] + 0.02f - pinchOnMag[1], b.feed[2] - pinchOnMag[2]};
+                // A box whose way lifts it off its tray before it goes (the M60E4's: 3.8 cm up as it tips, then left and down): drawn off through each of
+                // its way's rows between 3.5 and 4.2 s, as heldtest 1 draws the P90's; a straight line from the seat to the way's end leaves the way and the
+                // box stays on. Every other belt gun's way goes out from the start: its straight pull as before.
+                std::vector<Key> wayKeys;
+                if (magGun->way) {
+                    const handmag::BoxWay& w = *magGun->way;
+                    const float length = w.off[w.offCount - 1][0];
+                    float highest = -1.0f;
+                    for (int k = 1; k < w.offCount; ++k) {
+                        float at[3];
+                        Transform(w.off[k] + 1, magGun->grab, at);
+                        highest = std::fmax(highest, at[1] - magGun->grab[1]);
+                    }
+                    if (highest > 0.01f && length > 0.0f)
+                        for (int k = 1; k + 1 < w.offCount; ++k) {
+                            float at[3];
+                            Transform(w.off[k] + 1, magGun->grab, at);
+                            wayKeys.push_back({3.5f + 0.7f * w.off[k][0] / length, {at[0] - magGun->grab[0], at[1] - magGun->grab[1], at[2] - magGun->grab[2]}, 0.0f});
+                        }
+                }
                 keys = {{0.0f, {rest[0], rest[1], rest[2]}, 0.0f}, {1.0f, {lid[0], lid[1], lid[2]}, 0.0f}, {1.3f, {lid[0], lid[1], lid[2]}, 0.0f}, {1.7f, {lidHalf[0], lidHalf[1], lidHalf[2]}, 0.0f}, {2.1f, {lidUp[0], lidUp[1], lidUp[2]}, 0.0f},
                         {2.4f, {lidUp[0], lidUp[1], lidUp[2]}, 0.0f}, {3.2f, {0, 0, 0}, 0.0f}, {3.5f, {0, 0, 0}, 0.0f}, {4.2f, {boxOff[0], boxOff[1], boxOff[2]}, 0.0f}, {4.6f, {boxOff[0], boxOff[1], boxOff[2]}, 0.0f},
                         {5.4f, {toShoulder[0], toShoulder[1], toShoulder[2]}, 0.0f}, {5.7f, {toShoulder[0], toShoulder[1], toShoulder[2]}, 0.0f}, {6.6f, {under[0], under[1], under[2]}, 0.0f}, {7.0f, {under[0], under[1], under[2]}, 0.0f}, {7.5f, {0, 0, 0}, 0.0f},
                         {7.8f, {0, 0, 0}, 0.0f}, {8.5f, {belt[0], belt[1], belt[2]}, 0.0f}, {8.8f, {belt[0], belt[1], belt[2]}, 0.0f}, {9.6f, {feed[0], feed[1], feed[2]}, 0.0f}, {10.0f, {feed[0], feed[1], feed[2]}, 0.0f},
                         {10.8f, {lidUp[0], lidUp[1], lidUp[2]}, 0.0f}, {11.1f, {lidUp[0], lidUp[1], lidUp[2]}, 0.0f}, {11.5f, {lidHalf[0], lidHalf[1], lidHalf[2]}, 0.0f}, {11.9f, {lid[0], lid[1], lid[2]}, 0.0f}, {12.2f, {lid[0], lid[1], lid[2]}, 0.0f},
                         {13.0f, {toLever[0], toLever[1], toLever[2]}, 0.0f}, {13.3f, {toLever[0], toLever[1], toLever[2]}, 0.0f}, {14.0f, {toLever[0], toLever[1], toLever[2] - 0.11f}, 0.0f}, {14.3f, {toLever[0], toLever[1], toLever[2] - 0.11f}, 0.0f}, {15.1f, {rest[0], rest[1], rest[2]}, 0.0f}};
+                for (const Key& k : wayKeys)  // (into their place in time, between the seat's 3.5 s key and the way's end's at 4.2)
+                    for (size_t i = 0; i < keys.size(); ++i)
+                        if (keys[i].time > k.time) {
+                            keys.insert(keys.begin() + static_cast<std::ptrdiff_t>(i), k);
+                            break;
+                        }
                 squeezeNow = window(1.2f, 2.3f) || window(3.4f, 4.4f) || window(5.6f, 7.7f) || window(8.7f, 9.9f) || window(11.0f, 12.1f) ? 1.0f : 0.0f;
                 triggerNow = window(13.2f, 14.2f) ? 1.0f : 0.0f;
                 shoulderAt(5.6f);
@@ -11033,7 +11059,7 @@ void Update(const XrPosef& head) {
         g_beltBlocked = magGun && magGun->belt && !heldMag.beltReady;
         // By the true count, as the game's own doesn't follow a reload by hand: about 2.6 rounds to a piece of the belt, the one kept in the gun not one of them.
         if (magGun && magGun->belt && counted)
-            t.heldBeltPieces = std::fmin(static_cast<int>(std::ceil(std::fmax(loadedNow - 1, 0) / 2.6f)), 5);
+            t.heldBeltPieces = std::fmin(static_cast<int>(std::ceil(std::fmax(loadedNow - 1, 0) / 2.6f)), magGun->belt->pieceCount);
         if (heldMag.lidTaken) {
             Log("Held magazine: the hand on the lid");
             PlayGunsOwn("lid_latch", "rocket_catch");

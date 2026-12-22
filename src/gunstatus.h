@@ -64,7 +64,7 @@ inline constexpr Gun kGuns[] = {
     {"M249", "LMG", Held::kOwnRow, Reload::kBelt, ""},
     {"PKP", "LMG", Held::kOwnRow, Reload::kBelt, ""},
     {"Type 88", "LMG", Held::kLearned, Reload::kGame, ""},
-    {"M60E4", "LMG", Held::kLearned, Reload::kGame, ""},
+    {"M60E4", "LMG", Held::kOwnRow, Reload::kBelt, "a four-piece belt, its box on its left (m60rows.h); by hand on our server 2026-12-22"},
     {"M27 IAR", "LMG", Held::kOwnRow, Reload::kByHand, "its own row (m27rows.h); by hand on our server 2026-12-22"},
     {"M1014", "Shotgun", Held::kOwnRow, Reload::kByHand, "shells one at a time from the belly, each told to the server (#38, 2026-12-22)"},
     {"Saiga 12K", "Shotgun", Held::kOwnRow, Reload::kByHand, ""},

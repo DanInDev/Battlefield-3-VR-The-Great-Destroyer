@@ -416,8 +416,9 @@ float LidSlide(const BeltGun& b, const float* onGun) {
 // The belt with its end here (on the frame): a curve in the gun's cross section from here back to where it comes out of the box, as long as it is, bowing out to the side of the gun the box lets it out
 // (the M240's and the M249's left, the PKP's right); each piece along it from its free end (BeltOrder: the bones it is), its rounds staying along the gun.
 void BeltInHand(const BeltGun& b, const float* tip, float (*out)[12]) {
-    float length[5], total = 0.0f;
-    for (int i = 0; i < 5; ++i) {
+    float length[5] = {}, total = 0.0f;
+    const int count = std::clamp(b.pieceCount, 1, 5);
+    for (int i = 0; i < count; ++i) {
         const float* piece = b.pieces[BeltOrder(b, i)];
         const float dx = piece[2] - piece[0], dy = piece[3] - piece[1];
         length[i] = std::sqrt(dx * dx + dy * dy);
@@ -438,15 +439,15 @@ void BeltInHand(const BeltGun& b, const float* tip, float (*out)[12]) {
     const float control[2] = {(end[0] + b.anchor[0]) * 0.5f + nx * sag * 2.0f, (end[1] + b.anchor[1]) * 0.5f + ny * sag * 2.0f};
     float node[6][3];
     float along = 0.0f;
-    for (int i = 0; i <= 5; ++i) {
+    for (int i = 0; i <= count; ++i) {
         const float t = along / total, u = 1.0f - t;
         node[i][0] = u * u * end[0] + 2.0f * u * t * control[0] + t * t * b.anchor[0];
         node[i][1] = u * u * end[1] + 2.0f * u * t * control[1] + t * t * b.anchor[1];
         node[i][2] = u * tip[2] + t * b.anchor[2];
-        if (i < 5)
+        if (i < count)
             along += length[i];
     }
-    for (int i = 0; i < 5; ++i) {
+    for (int i = 0; i < count; ++i) {
         const int bone = BeltOrder(b, i);
         const float* piece = b.pieces[bone];
         const float own = std::atan2(piece[3] - piece[1], piece[2] - piece[0]);
@@ -460,7 +461,7 @@ void BeltInHand(const BeltGun& b, const float* tip, float (*out)[12]) {
 // How near the belt hanging out of its box a point is.
 float NearBelt(const BeltGun& b, const float* at) {
     float nearest = 1e9f;
-    for (int i = 0; i < 5; ++i) {
+    for (int i = 0; i < std::clamp(b.pieceCount, 1, 5); ++i) {
         const float a[3] = {b.pieces[i][0], b.pieces[i][1], b.pieceZ}, c[3] = {b.pieces[i][2], b.pieces[i][3], b.pieceZ};
         float pa[3], pc[3];
         Transform(b.hanging[i], a, pa);
