@@ -798,6 +798,7 @@ const Named kShipped[] = {
     {"magposes::kM16a4BaseFingers", magposes::kM16a4BaseFingers}, {"magposes::kM4a1BaseFingers", magposes::kM4a1BaseFingers},
     {"magposes::kMk11BaseFingers", magposes::kMk11BaseFingers}, {"magposes::kRpkBaseFingers", magposes::kRpkBaseFingers},
     {"magposes::kSaiga12kBaseFingers", magposes::kSaiga12kBaseFingers}, {"magposes::kUmp45BaseFingers", magposes::kUmp45BaseFingers},
+    {"magposes::kMp7BaseFingers", magposes::kMp7BaseFingers},  // (#117, 2026-12-22: fitted on the new glove)
     // The AS Val's held by its base (lane-asvalmag-1209, 2026-12-09 evening): fitted with the twelve's refit (the magazine standing on the palm) at the
     // glove's own width with the fingers whole, so rigid as fitted.
     {"magposes::kAsValBaseFingers", magposes::kAsValBaseFingers},

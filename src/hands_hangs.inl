@@ -14,6 +14,7 @@ struct SlingState {
     float bodyYaw = 0.0f;
     bool haveYaw = false;
     bool hung = false;
+    bool atHandSaid = false;  // (#131: "in the right hand from the press" said for this draw)
     ULONGLONG flightAt = 0;  // a let-go's flight there began (0: none under way)
     float flightFrom[12] = {};
     ULONGLONG saidAt = 0;  // the once-a-second line
@@ -163,7 +164,30 @@ void HangStep(int i, const XrPosef& head, const float* fromHead, const skin::Hel
     float pose[12];
     // (The kit sweep: the primary stays at the right hand while the items' keys have another weapon out, never put on the sling for it.)
     const bool sweepHeld = hang && i == skin::kHangSling && g_sweeping && slots.current != slot;
-    if (sweepHeld) {
+    // (#131: a gun asked out by a grip here, the right hand empty: in that hand at once, its hung draw, till the game's own comes; the review's
+    // measure: 170-340 ms from the press to the slot, the hand empty all that while before)
+    // Kept past the slot's switch, till the hand takes the game's own gun (the grasp no longer stowed: let go of here) or the arrival's draw gives up
+    // (DrawAtHand(-1)), never on the body between (the review of a726f23: hand, sling, hand). Only with the grip still held (a tap: no gun in an open
+    // hand) and nothing else in the right hand (the knife or the M67 drawn there).
+    const int atHandSlot = g_drawAtHandSlot.load(std::memory_order_relaxed);
+    if (atHandSlot >= 0 && atHandSlot == slot && g_grasp.holder != grasp::Holder::kStowed)
+        g_drawAtHandSlot.store(-1, std::memory_order_relaxed);  // (in the hand: done)
+    const bool drawAtHand = kind && !item && atHandSlot >= 0 && atHandSlot == slot && g_grasp.holder == grasp::Holder::kStowed && SqueezeOf(1) >= 0.5f &&
+                            g_itemHand != 1 && GetTickCount64() - g_drawAtHandAt.load(std::memory_order_relaxed) < kDrawAtHandMs &&
+                            std::isfinite(len) && len > 0.5f && gunhost::Ready(kind, GetTickCount64());
+    if (!drawAtHand && st.atHandSaid) {
+        Log("%s %s (%s) no longer drawn at the hand: %s", place.tag, place.what, st.name,
+            g_grasp.holder != grasp::Holder::kStowed ? "the hand has the game's own gun" : SqueezeOf(1) < 0.5f ? "the grip let go of" :
+            g_itemHand == 1 ? "an item in the right hand" : "the draw given up (no gun came, or its time out)");
+        st.atHandSaid = false;
+    }
+    if (drawAtHand) {
+        hang = SweepPrimaryPose(fromHead, st.palm, pose);
+        if (hang && !st.atHandSaid)
+            Log("%s %s (%s) in the right hand from the grip's press, the game still switching (#131)", place.tag, place.what, st.name);
+        st.atHandSaid = hang;
+        st.haveYaw = false;
+    } else if (sweepHeld) {
         hang = SweepPrimaryPose(fromHead, st.palm, pose);
         if (hang && !st.hung)
             Log("%s %s (%s) held at the right hand while the kit sweep keeps the items (another weapon the game's)", place.tag, place.what, st.name);
@@ -391,6 +415,7 @@ void SlingStep(const XrPosef& head, const float* fromHead, const skin::HeldNowOu
     if (!togetherdraw::On()) {
         skin::SetItemsHosted(false);
         g_itemTakes = false;
+        g_itemUpNow = false;
         KitSweepStep(nullptr, held);
         knifeOff("the together holsters off");
         for (int i = 0; i < skin::kHangs; ++i)
@@ -402,6 +427,7 @@ void SlingStep(const XrPosef& head, const float* fromHead, const skin::HeldNowOu
     if (!posebridge::GunSlots(slots) || slots.current < 0) {
         skin::SetItemsHosted(false);
         g_itemTakes = false;
+        g_itemUpNow = false;
         KitSweepStep(nullptr, held);
         knifeOff("no soldier");
         for (int i = 0; i < skin::kHangs; ++i)
@@ -433,5 +459,11 @@ void SlingStep(const XrPosef& head, const float* fromHead, const skin::HeldNowOu
     float turn[3], at[3];
     const bool words = skin::KnifeHand(turn, at) && skin::GrenadeHand(turn, at) && skin::GadgetHand();
     skin::SetItemsHosted(s_hosts.Step(words && g_rightSeen && !g_sweeping, up != nullptr, hand >= 0, GetTickCount64()));
+    // (#135: a gadget only, never the knife or the M67, whose G-key throw the hands bridge with the gun kept in them; never the life's kit sweep)
+    g_itemUpNow = up && up->place == itemrows::kGadget && words && g_rightSeen && !g_sweeping;
+    if (g_itemUpNow)
+        skin::NoteItemUp(true);
+    else if (!up)
+        skin::NoteItemUp(false);  // (no item of the kit the slot's: no tail over a gun's arms)  // (#135: the game's arm animations of it never in the eyes)
     g_itemTakes = ItemTakesHands();
 }

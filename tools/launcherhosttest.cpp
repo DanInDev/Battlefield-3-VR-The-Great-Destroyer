@@ -198,6 +198,20 @@ int main() {
                              RuleCommands(botsWild, 100, 1.0, 100)[0][2] == "20" && RuleCommands(bots, 100, 1.0, 200).empty() &&
                              RulesLine(100, 1.0, 200) == "soldier health 100%  \xc2\xb7  recoil x1  \xc2\xb7  bot health 200%";
         Check(botRule, "h10b", "bot health 200 read and sent (#125); an older mod's not touched; 5% clamped to 20; \"" + RulesLine(100, 1.0, 200) + "\"");
+        // (#126) Suppression on VR guns: x0-1, said by bfvr-sync 0.2.29 (suppression=), sent only to a mod that says it, clamped to 0-1.
+        const Sync withSupp =
+            ParseSyncStatus({"OK", "humans=1 bots=30 vr=1 version=0.2.29 directory=off recoil=1.00 bothealth=100 suppression=0.50"});
+        Rules supp;
+        supp.suppression = 0;
+        const auto suppSent = RuleCommands(supp, 100, 1.0, 100, 1.0);
+        const auto suppOld = RuleCommands(supp, 100, 1.0, 100, -1);  // (bfvr-sync before 0.2.29: not touched)
+        Rules suppWild;
+        suppWild.suppression = 4;
+        const bool suppRule = withSupp.suppression == 0.5 && withBots.suppression < 0 && suppSent.size() == 1 &&
+                              suppSent[0] == std::vector<std::string>{"bfvr.sync", "suppression", "0"} && suppOld.empty() &&
+                              RuleCommands(suppWild, 100, 1.0, 100, 0.5)[0][2] == "1" && RuleCommands(supp, 100, 1.0, 100, 0.0).empty() &&
+                              RulesLine(100, 1.0, 100, 0.5) == "soldier health 100%  \xc2\xb7  recoil x1  \xc2\xb7  bot health 100%  \xc2\xb7  suppression x0.5";
+        Check(suppRule, "h10c", "suppression x0.5 read, x0 sent (#126); an older mod's not touched; x4 clamped to x1; \"" + RulesLine(100, 1.0, 100, 0.5) + "\"");
         Check(read && sent && line, "h10",
               "health 150 and recoil 0.5 read; 100/1.0 live: both sent, as wanted: none, an older mod: health alone, nothing said: none; 5000%/-2 "
               "clamped to 300%/x1; \"" + RulesLine(150, 0.5) + "\"");

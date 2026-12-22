@@ -76,9 +76,15 @@ void PressFor(const drawrules::Out& o, const gunslots::Slots& s) {
         no.event = drawrules::Event::NoSwitch;
         no.why = "the key wasn't sent (bf3 not in front, or the grenade launcher's shot under way)";
         Say(no, s);
+        hands::DrawAtHand(-1);
         return;
     }
     Say(o, s);
+    // (#131: the sling's or the hip's gun in the right hand from the press on, as the game switches)
+    if (o.event == drawrules::Event::Press)
+        hands::DrawAtHand(o.item == bodyzones::Item::Primary || o.item == bodyzones::Item::Secondary ? o.slot : -1);
+    else if (o.event == drawrules::Event::NoSwitch)
+        hands::DrawAtHand(-1);
 }
 
 }  // namespace
@@ -178,6 +184,8 @@ void Update(const XrPosef& head) {
         return;
     // The primary or sidearm let go of hangs at the sling or the hip as the game's weapon still (#67, #95, hands.cpp): a grab there takes it into the gun hand, no key.
     const drawrules::Out o = g_switcher.Request(r.draw, known, slots, hands::GunStowed(), now);
+    if (o.event != drawrules::Event::Press)
+        hands::DrawAtHand(-1);  // (#131: the draw before replaced, no switch for this one)
     if (o.event == drawrules::Event::TakeIntoHand)
         hands::SlingDraw(gun);
     PressFor(o, slots);
@@ -233,6 +241,8 @@ void Bench() {
             bodyzones::ItemName(zone.item), bodyzones::ItemName(r.zone));
     if (r.draw != bodyzones::Item::None) {
         const drawrules::Out o = g_switcher.Request(r.draw, known, slots, hands::GunStowed(), now);
+        if (o.event != drawrules::Event::Press)
+            hands::DrawAtHand(-1);  // (#131: as above)
         if (o.event == drawrules::Event::TakeIntoHand)
             hands::SlingDraw(1);
         PressFor(o, slots);

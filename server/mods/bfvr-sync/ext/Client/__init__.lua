@@ -14,12 +14,14 @@ local S = require('skeleton')
 local Objectives = require('objectives')
 local HudElements = require('hudelements')
 local EmptySwitch = require('__shared/emptyswitch')
+local AutoReload = require('__shared/autoreload') -- (#130)
 local WorldMarks = require('worldmarks')
+local Suppression = require('suppression')
 
 local config = { url = 'http://127.0.0.1:47290/pose', send = true, apply = true, head = true, left = true, right = true, lean = true, stress = false, full = 30,
 	preview = true, fake = nil, wrists = true,
 	rate = 30, stale = 1000, interp = 'auto', motion = false, aim = true, calm = 0.6, torso = true, sling = true, mark = false, tag = 1.0001, passes = '5', bones = false, fingers = true, seats = true, gunseat = true, held = true }
-local bridge = { inFlight = false, nextTry = 0, ok = 0, failed = 0, pose = nil, at = 0, lastText = '-' }
+local bridge = { inFlight = false, nextTry = 0, ok = 0, failed = 0, pose = nil, at = 0, answeredAt = 0, lastText = '-' }
 local relay = { since = 0, sent = 0, received = 0 }
 local others = {} -- [name] = { target = pose, shown = pose, at = ms }
 local applied = { frames = 0, last = '-', error = nil }
@@ -155,6 +157,9 @@ local function poll(now)
 		bridge.inFlight = false
 		local t = SharedUtils:GetTimeMS()
 		local pose = response ~= nil and response.status == 200 and parse(response.body) or nil
+		if response ~= nil and (response.status == 200 or response.status == 503) then
+			bridge.answeredAt = t -- (#130: the VR mod is here, a pose or not)
+		end
 		if pose ~= nil then
 			bridge.pose, bridge.at, bridge.ok = pose, t, bridge.ok + 1
 			bridge.lastText = response.body
@@ -1012,6 +1017,51 @@ local function tellRecoil()
 		Net:GetHTTPAsync((string.gsub(config.url, '/pose$', '/recoil/' .. string.format('%.2f', serverRecoil))), function(response) end)
 	end
 end
+-- (#130) the server's word on the game's own reload of an empty gun: this client's guns follow it, so its prediction agrees with the server
+-- (#130) a player without the VR mod (no bridge answering) keeps the game's reload of a dry gun: pressed for them
+Events:Subscribe('Client:UpdateInput', function(deltaTime)
+	local now = SharedUtils:GetTimeMS()
+	local me = PlayerManager:GetLocalPlayer()
+	if bridge.answeredAt > 0 and now - bridge.answeredAt < 5000 then
+		return -- (the VR mod answered lately, a pose or its 503 "no pose": a VR player, whose reloads are their own)
+	end
+	AutoReload.Pulse(me, now)
+end)
+
+NetEvents:Subscribe('bfvr:sync:autoreload', function(off)
+	if off ~= AutoReload.off then
+		local n = AutoReload.Set(off == true)
+		print('autoreload: ' .. (off and 'off' or 'on') .. ', ' .. n .. ' guns written')
+	end
+end)
+-- The server's suppression rule (bfvr.sync suppression, #126): what suppression adds to this client's guns, scaled, on a VR player's client only
+-- (its bridge answering with a pose in the last 5 s). Looked at twice a second; what it wrote told back to the server (bfvr.sync suppression's answer).
+local suppressionCheckAt = 0
+local suppressionTold = nil
+local function suppressionStep(force)
+	local now = SharedUtils:GetTimeMS()
+	if not force and now < suppressionCheckAt then
+		return
+	end
+	suppressionCheckAt = now + 500
+	Suppression.Step(bridge.at > 0 and now - bridge.at < 5000)
+	local report = Suppression.Report()
+	if force or report ~= suppressionTold then
+		suppressionTold = report
+		NetEvents:Send('bfvr:sync:suppressionReport', report)
+	end
+end
+NetEvents:Subscribe('bfvr:sync:suppression', function(value)
+	local v = tonumber(value)
+	if v ~= nil and v >= 0 and v <= 1 then
+		Suppression.wanted = v
+		suppressionStep(true)
+	end
+end)
+Events:Subscribe('Engine:Update', function(deltaTime)
+	suppressionStep(false)
+end)
+
 NetEvents:Subscribe('bfvr:sync:recoil', function(value)
 	local v = tonumber(value)
 	if v ~= nil and v >= 0 and v <= 3 then

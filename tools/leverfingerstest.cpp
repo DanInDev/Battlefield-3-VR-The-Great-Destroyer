@@ -101,7 +101,7 @@ const Rig kRigs[] = {
     // (Comrades' F2000, its own header's, measured 2026-12-09, the street guns' lane: its handle on the left, fitted over the top and from below.)
     {"F2000", &f2000rows::kMag, {f2000rows::kLeftPalm[0], f2000rows::kLeftPalm[1], f2000rows::kLeftPalm[2]}},
     // (Comrades' SG 553, its own header's, measured 2026-12-09, the street guns' lane: its knob on the right, fitted over the top and from below. The
-    // MP7's T handle has no fitted hand till its own recorded reload: mp7rows.h kReloadMeasured, refused.)
+    // MP7's T handle has no fitted hand: a fist with the real wrist, its reload by hand measured since #117.)
     {"SG 553", &sg553rows::kMag, {sg553rows::kLeftPalm[0], sg553rows::kLeftPalm[1], sg553rows::kLeftPalm[2]}},
     // (Comrades' G36C and P90, their own headers', measured 2026-12-09, the street guns' lane: the G36C's folding handle under its carry handle, swung
     // out, its hand fitted over the top; the P90's knobs either side of its front, the left's hand fitted on the left one, mirrored onto the right.)

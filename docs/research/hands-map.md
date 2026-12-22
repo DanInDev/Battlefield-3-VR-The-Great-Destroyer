@@ -22,13 +22,13 @@ tried on a server yet"): tried on the bench the same day, each held by its own r
 
 | Class | Hand-made row | Learned row | Stage 3 gaps |
 | --- | --- | --- | --- |
-| Sidearms (#79) | M1911, M9, MP-443, Glock 18 (their own rows on the M1911's rig: `m9rows.h`, `mp443rows.h`, `glock18rows.h`) | .44 Magnum (a revolver: its cylinder swings out, no magazine; dumped, `build\taurus44live`) | learned: placeholder weight and magazine |
+| Sidearms (#79) | M1911, M9, MP-443, Glock 18 (their own rows on the M1911's rig: `m9rows.h`, `mp443rows.h`, `glock18rows.h`); .44 Magnum (its cylinder by hand, `taurus44rows.h`, 2026-12-20) | none | |
 | PDWs (#77) | UMP-45, MP7, P90, AS Val | PP-2000, PDW-R | the same |
-| Carbines (#74) | AKS-74u, M4A1, SCAR-H, G36C, SG 553 | ACR | ACR: placeholder recoil and speed (its files unread) |
-| Assault rifles (#73) | AK-74M, AN-94, AEK-971, KH2002, G3A3, M16A4, F2000 | A-91, L85A2; M416 as the generic rifle | L85A2 the same as the ACR |
-| LMGs (#75) | RPK-74M, M240B, M249, PKP | Type 88, M60E4, M27 IAR | learned: placeholder weight |
+| Carbines (#74) | AKS-74u, M4A1, SCAR-H, G36C, SG 553, ACR (`acrrows.h`, 2026-12-20) | none | |
+| Assault rifles (#73) | AK-74M, AN-94, AEK-971, KH2002, G3A3, M16A4, F2000, A-91, L85A2 (2026-12-20) | M416 as the generic rifle | |
+| LMGs (#75) | RPK-74M, M240B, M249, PKP, M27 IAR (2026-12-20) | Type 88, M60E4 | learned: placeholder weight |
 | Shotguns (#77) | M1014, Saiga 12K, 870 MCS | USAS-12, DAO-12 | the same |
-| Sniper rifles (#76) | Mk11, M98B | M39 EMR, SVD, M40A5, SV-98 | the same |
+| Sniper rifles (#76) | Mk11, M98B, M39 EMR, SVD (2026-12-20) | M40A5, SV-98 | the same |
 
 Stage 4: the hand-made rows carry their campaign mechanics (magazines, handles, bolts, the 870's shells) where those were fitted; in
 together mode the M1911 slice was the only one tried till 2026-12-20, the others' by hand wait for the headset (row 96).
@@ -43,6 +43,12 @@ then `heldtest 1` (a magazine) or `heldtest 7` (a belt): the old one out, a fres
 - **Not by a scripted hand:** the M416 (the generic rifle, no magazine by hand), the MP7 (refused till its reload is recorded: X reloads it from the
   pouch), the M1014 and 870 MCS (shells one at a time: no scripted test loads a tube), the learned guns (none has a magazine by hand). Every gun's mechanics row exists (`gunfacts.h`,
 the shadow logs them), none acts yet but the M1911's.
+
+**The six new rows, 2026-12-22 (the overnight run).** The same scripted run on the ACR, M27 IAR, L85A2, A-91, SVD and M39 EMR (their rows of
+2026-12-20, on by default in together mode), each emptied then `heldtest 1`: out, home, the server's count right on every one: ACR 0/216 -> 26/190,
+M27 IAR 0/230 -> 45/185, L85A2 0/217 -> 30/187, A-91 0/217 -> 30/187, SVD 0/88 -> 10/78, M39 EMR 0/88 -> 10/78 (the M4A1 first as the control,
+0/217 -> 30/187). `gunstatus.h` had them still as learned guns with the game's reload only. **Pitfall:** `heldtest` keeps its value when its line is
+taken away, and the scripted hand starts only when it changes: between guns set `heldtest 0`, else the second gun's run never starts.
 
 **The six left untried, 2026-12-21 (#115).** The same scripted run (`standin 1`, `benchhands 1`, both sim controllers lost, the gun given into its
 slot: `bfvr.sync give <me> <unlock> <slot>`, a sidearm in 1, else the give replaces slot 0; `ammo <me> empty`, `heldtest 1`), the M4A1 first as the control
@@ -77,6 +83,13 @@ the fresh one up 5.5-6.0 s, full by 6.0 s), with the body and magazine dumped in
 its hold is magfit's `base` grip, which needs `guns\mp7.bin`. The sim bench never makes a gun's shape: its install has no `build\gunshape.exe`
 ("no gun's shape can be made on this PC"), a gap in `together-bench.ps1 install`. Next: the shape (copy `build\gunshape.exe` into the bench's
 `build`, hold the MP7), `magfit ... base shape guns\mp7.bin`, `boxway` for its way out and in, then `kReloadMeasured` and its hold, way and test.
+**Done 2026-12-22 (#117).** `together-bench.ps1 install` copies `gunshape.exe` now, so the bench makes `guns\mp7.bin` (46 x 92 x 219 cells, 0.7 s).
+`magfit ..\bf3-vr-gd\build\mp7live build\magbase\mp7_base.bmp 576@468 3@24186@0 0 -0.078 Mp7Base src\magposes\mp7_base.h base shape <guns\mp7.bin> threads 2`
+(8 min): the hand's middle 3.6 cm under the floor plate, the fingers round the grip's foot, at most 0.3 mm into each other, clear of the gun. `boxway
+MP7_partial.bin 24186@0 3 576@468 0 0 -0.104 0.319 0 -0.073 0.3155 4000 4610 5300 6200 Mp7 src\magposes\mp7_way.h free 0.08 onstart 5450`: out straight down
+8 cm then tipped away, in from 7 cm below turned 9.6 degrees in 0.27 s. The MP7's only hold is that base table (its magazine is inside the grip but
+its plate: no middle grip, no second base grip). `kReloadMeasured` true. Sim bench, `mp7 1`, `heldtest 1` on an emptied MP7: the seated one out of
+the grip, a fresh one from the belly home, the T handle drawn 60 mm; the server 0/0 -> 20/148. Its take only from below the plate (`Gun::inGrip`, the pistols' rule): the take is the grip's foot, where the other hand wraps the grip.
 
 ## Launchers and underbarrels (#80): stage 2 reached by all seven
 

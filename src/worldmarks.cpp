@@ -46,6 +46,8 @@ Score g_score;
 Notice g_notice;  // (the render thread's: DrawScore)
 Prompt g_prompt;
 uint64_t g_promptAt = 0;
+float g_kitRoom[3] = {};  // (KitInRoom: the kit prompt's ground place in the tracking space, under g_lock)
+uint64_t g_kitRoomAt = 0;
 bool g_peopleAny = false;
 std::atomic<bool> g_downAny{false};  // a teammate down among those last told (Wanted reads it without the lock)
 std::atomic<bool> g_brow{false};
@@ -528,6 +530,27 @@ bool Answer(const char* request, int& status, std::string& body) {
 void NoteBrow(bool shown) { g_brow = shown; }
 
 void SayEmpty() { g_emptyAsked.store(true, std::memory_order_relaxed); }
+
+void NoteKitPlace(const wristglance::Pose& head, const views::BuiltCameras& cams) {
+    const uint64_t now = GetTickCount64();
+    std::lock_guard<std::mutex> hold(g_lock);
+    if (g_prompt.kind != 'K' || now - g_promptAt >= kPromptKept)
+        return;
+    // (#23: the kit's place on the ground, the prompt 0.45 m above it, into the head's axes by the frame's cameras, then into the controllers' space.)
+    const float ground[3] = {g_prompt.pos[0], g_prompt.pos[1] - 0.45f, g_prompt.pos[2]};
+    const V3 room = wristglance::TransformPoint(head, objmarks::ToHead(ground, cams.headRows, cams.headEye));
+    g_kitRoom[0] = room.x, g_kitRoom[1] = room.y, g_kitRoom[2] = room.z;
+    g_kitRoomAt = now;
+}
+
+bool KitInRoom(float (&out)[3]) {
+    const uint64_t now = GetTickCount64();
+    std::lock_guard<std::mutex> hold(g_lock);
+    if (!g_kitRoomAt || now - g_kitRoomAt > 250)
+        return false;
+    out[0] = g_kitRoom[0], out[1] = g_kitRoom[1], out[2] = g_kitRoom[2];
+    return true;
+}
 
 bool Wanted(float brow) {
     const uint64_t now = GetTickCount64();

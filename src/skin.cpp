@@ -2021,6 +2021,7 @@ void ReadWeaponSelection() {
     //                        "rockettest 4" the whole reload, "rockettest 5" the same without rolling the wrist; 0 stops it (they stay on)
     //   "gamerumble 0"       the game's own rumble left out of the controllers (on by default: input.h FeelGame, its heavy motor left, light right)
     //   "hitpulse 0"         no pulse in both hands for a hit taken (on by default; together mode: the server mod's health watch)
+    //   "turnspeed 30"       the stick's turn at 30 instead of bf3vr.ini [controllers] turn_speed (15), live; "turnspeed 0" the ini's (#26)
     //   "menuwide 0"         together mode's flat screen left square (on by default: drawn 16:9, the menus whole; window.h SetMenuShape, issue #12)
     //   "fpprobe 20"         research, read-only: the next 20 projection-shaped matrices the first-person match doesn't take, with their scales
     //                        (issue #11: how multiplayer's first-person FOV, 55, was told from the world's 48.5)
@@ -3375,6 +3376,20 @@ void ReadWeaponSelection() {
             int on = 1;
             sscanf_s(fh + 9, "%d", &on);
             input::SetForceHand(on != 0);
+            line = next;
+            continue;
+        }
+        if (const char* kg = std::strstr(line, "kitgrab")) {  // (#23: a dropped kit taken by the hand; "kitgrab 0" X held only)
+            int on = 1;
+            sscanf_s(kg + 7, "%d", &on);
+            input::SetKitGrab(on != 0);
+            line = next;
+            continue;
+        }
+        if (const char* tsp = std::strstr(line, "turnspeed")) {  // (#26: the stick's turn over bf3vr.ini's turn_speed, live)
+            float speed = 0.0f;
+            sscanf_s(tsp + 9, "%f", &speed);
+            input::SetTurnSpeed(speed);
             line = next;
             continue;
         }
@@ -10059,7 +10074,15 @@ bool ScopeLens(ID3D11DeviceContext* ctx, const skin::HandTargets& t, const float
 }
 
 uint32_t ItemTheMods();  // skin_itemdraws.inl
-bool ItemArms() { return ItemTheMods() != 0; }
+// (#135) An item of the kit up in the game's hands lately (NoteItemUp, each frame of the hands' step while one is): the arms the mod's through its whole
+// time up and kItemUpArmsMs after, so the game's own arm animations of a gadget (the medic bag's throw, the T-UGS set down, a draw) are never drawn in
+// the eyes, in a VR hand or not (bench, 2026-12-22: the bag drawn by its key, the game's bare arms threw it at the view for half a second).
+std::atomic<ULONGLONG> g_itemUpAt{0};
+constexpr ULONGLONG kItemUpArmsMs = 700;
+bool ItemArms() {
+    const ULONGLONG at = g_itemUpAt.load(std::memory_order_relaxed);  // (0: let go, NoteItemUp(false): a gun's back in the hands)
+    return ItemTheMods() != 0 || (g_lyingHostOn.load(std::memory_order_relaxed) && at && GetTickCount64() - at < kItemUpArmsMs);
+}
 
 // One of the first-person arms' draws with free hands on: each hand's bones moved with it, the
 // arms, sleeves and body folded away. False: draw as usual. (Other soldiers' copies of the scope
@@ -13144,8 +13167,8 @@ constexpr HeldMagBones kSg553Bones{.gun = &sg553rows::kMag, .colour = sg553rows:
                                    .boxMin = {sg553rows::kBoxMin[0], sg553rows::kBoxMin[1], sg553rows::kBoxMin[2]},
                                    .boxMax = {sg553rows::kBoxMax[0], sg553rows::kBoxMax[1], sg553rows::kBoxMax[2]}, .reloadDoc = sg553rows::kReloadDoc};
 // The MP7 (mp7rows.h): its magazine a socket of its own up its grip (the Saiga 12K's form): the regular one 576/468 on its own bone 0, its rounds
-// 468/0 on theirs, its depth pass 1044/1044 (the rounds 0, the magazine 1); the extended one's three draws the alt ones. Its reload by hand refused
-// till its own recorded reload (reloadUnfitted), and only ever with its regular magazine drawn (partRequired).
+// 468/0 on theirs, its depth pass 1044/1044 (the rounds 0, the magazine 1); the extended one's three draws the alt ones. Its reload by hand measured
+// (#117, 2026-12-22: its own fitted hold and recorded way), and only ever with its regular magazine drawn (partRequired).
 constexpr HeldMagBones kMp7Bones{.gun = &mp7rows::kMag, .colour = -1, .spareColour = -1, .roundsCount = mp7rows::kRoundsCount,
                                  .roundsStart = mp7rows::kRoundsStart, .rounds = mp7rows::kRoundsBone, .depth = {-1, -1}, .spareDepth = -1,
                                  .lever = mp7rows::kHandleBone, .boxMin = {mp7rows::kBoxMin[0], mp7rows::kBoxMin[1], mp7rows::kBoxMin[2]},
@@ -13559,7 +13582,7 @@ constexpr HeldKind kHeldKinds[] = {
      !sg553rows::kReloadMeasured},
     // The MP7 (mp7rows.h, measured in Comrades 2026-12-09 in Dima's hands): its frame bone 3, its sights its irons' two dots' line, level, at the
     // muzzle's distance, its muzzle the barrel's front, its port its shell effect's place. Its palms the game's own at rest, and its zoomed eye on its
-    // irons (its kHeldEyes row), measured. Its magazine by hand refused till its own recorded reload (reloadUnfitted, its line naming its own note),
+    // irons (its kHeldEyes row), measured. Its magazine by hand its own (#117, 2026-12-22: its fitted hold and recorded way),
     // and only with its regular magazine drawn (kMp7Bones' partRequired). "mp7 0" the game's own MP7, as before it.
     {mp7rows::kBody, mp7rows::kFrameBone, mp7rows::kUp, {mp7rows::kSights[0], mp7rows::kSights[1], mp7rows::kSights[2]},
      {mp7rows::kMuzzle[0], mp7rows::kMuzzle[1], mp7rows::kMuzzle[2]}, {mp7rows::kPort[0], mp7rows::kPort[1], mp7rows::kPort[2]},
@@ -14902,14 +14925,31 @@ private:
 
 #include "skin_itemdraws.inl"  // the knife's, grenade's and gadgets' draws kept for the body and the hand (#55, #97)
 
+#include "skin_partlog.inl"  // (#47: which parts ride the held gun, said once)
+
 bool DrawHeldPart(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, INT base) {
     const Upload& u = t_upload;
     if (!g_heldOn.load(std::memory_order_relaxed) || !u.resource || u.bytes.size() != kGloveUploadSize || !PlayersOwn(u.bytes))
         return false;
     // The guns the mod knows, drawn just now, or the train's pistol.
     const uint32_t frameNow = g_frameSerial.load(std::memory_order_relaxed);
-    if (frameNow - g_rifleFrame.load(std::memory_order_relaxed) <= 2 || frameNow - g_launcherFrame.load(std::memory_order_relaxed) <= 2 || skin::TrainPistolInHand())
+    if (frameNow - g_rifleFrame.load(std::memory_order_relaxed) <= 2 || frameNow - g_launcherFrame.load(std::memory_order_relaxed) <= 2 || skin::TrainPistolInHand()) {
+        // The M416's own draws with no row ride it (#47, skin_partlog.inl RideRiflePart); not the launcher's or the train pistol's.
+        if (frameNow - g_rifleFrame.load(std::memory_order_relaxed) <= 2 && frameNow - g_launcherFrame.load(std::memory_order_relaxed) > 2 && !skin::TrainPistolInHand()) {
+            ID3D11DepthStencilState* s = nullptr;
+            UINT ref = 0;
+            ctx->OMGetDepthStencilState(&s, &ref);
+            if (s)
+                s->Release();
+            if (ref == kFirstPersonStencil) {
+                if (RideRiflePart(which, ctx, count, start, base, u, frameNow))
+                    return true;
+                if (g_gunPartLog.load(std::memory_order_relaxed))
+                    NotePartPath('F', 0, count, start);
+            }
+        }
         return false;
+    }
     ID3D11DepthStencilState* state = nullptr;
     UINT stencil = 0;
     ctx->OMGetDepthStencilState(&state, &stencil);
@@ -15506,6 +15546,8 @@ bool DrawHeldPart(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, I
         Compose(t.launcherPose, inverse, delta);
         for (UINT k = 0; k < kPaletteBones; ++k)
             MoveBy(delta, bones + k * 12);
+        if (t.gun && !colour && !depth && g_gunPartLog.load(std::memory_order_relaxed))
+            NotePartPath('M', kind.bodyIndices, count, start);  // (#47)
         const float* drawnFrom = game;  // the bones it's drawn from: the game's now, or as a hand last held it
         if (t.gun) {
             // (Only with the game's arms at rest on it: let go of in the middle of the game's own reload, it lies as it rests, not with its magazine or
@@ -19224,6 +19266,8 @@ void SetHang(int place, uint32_t keepKind, uint32_t hostKind, const float* pose,
 void SetItemInHand(uint32_t kind) {
     g_itemInHand.store(kind, std::memory_order_relaxed);
 }
+
+void NoteItemUp(bool up) { g_itemUpAt.store(up ? GetTickCount64() : 0, std::memory_order_relaxed); }
 
 void SetItemsHosted(bool on) {
     g_itemsHostedAt.store(on ? GetTickCount64() : 0, std::memory_order_relaxed);

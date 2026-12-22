@@ -2657,6 +2657,9 @@ uint32_t g_hangKnownKind[skin::kHangs] = {};  // (each place's kind remembered t
 // and when (HandTargets), so a let-go flies from there to the sling (SlingStep).
 std::atomic<int> g_slingDrawAsk{-1};
 std::atomic<int> g_arrivalDrawAsk{-1};  // (SlingDrawOnArrival)
+std::atomic<int> g_drawAtHandSlot{-1};  // (#131: DrawAtHand's slot, -1 none) and since when
+std::atomic<ULONGLONG> g_drawAtHandAt{0};
+constexpr ULONGLONG kDrawAtHandMs = 2000;  // (a retried key's switch at 1.2 s, the arrival's wait up to 0.6 s after: within it)
 float g_slingFrom[12] = {};
 ULONGLONG g_slingFromAt = 0;
 
@@ -7379,6 +7382,7 @@ bool KnifeTakesHands() {
 }
 
 bool g_itemTakes = false;  // hands_hangs.inl ItemTakesHands, as the frame before ended
+bool g_itemUpNow = false;  // (#135) an item of the kit the game's slot in hand, the hands' words in and the right seen: SlingStep's, the frame before
 
 void FreeHands(skin::HandTargets& t, const float* fromHead, const float* toView, float dt) {
     using grasp::Holder;
@@ -7943,6 +7947,7 @@ void FreeHands(skin::HandTargets& t, const float* fromHead, const float* toView,
             const ULONGLONG waited = tick - s_at;
             if (waited > 1000 || g_grasp.holder != Holder::kStowed || SqueezeOf(s_side) < 0.5f || h.magazine || h.round40 || h.rocket) {
                 s_side = -1;  // (in a hand already, let go of meanwhile, the hand full, or no gun came)
+                g_drawAtHandSlot.store(-1, std::memory_order_relaxed);  // (#131: the gun drawn at the hand from the press: off it, onto the body)
             } else if (s_changedAt + 250 >= s_at || waited >= 600) {
                 g_slingDrawAsk.store(s_side);
                 s_side = -1;
@@ -8421,7 +8426,12 @@ void RightGlove(skin::HandTargets& t, const float* fromHead, const float* toView
     // (g_rightFree: the left's line-up mirrored) and its fingers by the controller (the trigger the index, the grip the other three, the thumb on the stick),
     // as KnifeRightGlove's free hand; folded away while it isn't seen, never the game's own hand of its knife pose at the view. Its arm is solved from it
     // (PlaceForearms: kRightOwn).
-    if (!g_freeOn && t.emptyHands) {
+    // (#135) An item of the kit up (the game's slot) in no VR hand and no gun drawn lately: the same, free hands awake or not (they wake ~0.35 s before
+    // the slot says the gun's back), never the game's own right hand playing the item's draw, throw or set-down at the view (bench, 2026-12-22: the
+    // medic bag by its key, the game's bare right arm threw it in the eyes; with this the glove stays at the controller).
+    const int gunAgo = skin::GunDrawnFramesAgo();
+    const bool itemArm = g_itemUpNow && g_itemHand < 0 && !(gunAgo >= 0 && gunAgo <= knifehand::kGunFrames);
+    if ((!g_freeOn && t.emptyHands) || itemArm) {
         // (The grip's state as the dormant branch below leaves it: a gun coming into the hands next finds it as before.)
         g_rightBlend = 1.0f;
         g_rightHold = 1;
@@ -13164,6 +13174,11 @@ bool GunStowed() {
 void SlingDraw(int side) {
     if (side == 0 || side == 1)
         g_slingDrawAsk.store(side);
+}
+
+void DrawAtHand(int slot) {
+    g_drawAtHandAt.store(GetTickCount64(), std::memory_order_relaxed);
+    g_drawAtHandSlot.store(slot, std::memory_order_relaxed);
 }
 
 void SlingDrawOnArrival(int side) {

@@ -48,6 +48,7 @@ add_library(bf3vr SHARED
     src/wristdraw.cpp
     src/wristpanel.cpp
     src/worldmarks.cpp
+    src/vrsettings.cpp
     src/d3d11_hook.cpp
     src/xr_runtime.cpp
     src/config.cpp
@@ -414,6 +415,11 @@ target_link_libraries(p90test PRIVATE OpenXR::headers)
 # the latch for a reload begun on an empty gun, the wait before the game's own shells are given back, random sessions with the game's count never at 0 unasked.
 add_executable(tubeasktest tools/tubeasktest.cpp)
 target_compile_definitions(tubeasktest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+
+# A tube shotgun's shells by hand on a server (src/togethertube.h, header only; #38): the count from the server's word, a shell told and pending till
+# the server shows it, given up after 1.5 s, full and empty refused, another gun forgetting the pending ones, the state made afresh from the count.
+add_executable(togethertubetest tools/togethertubetest.cpp)
+target_compile_definitions(togethertubetest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 
 # The view through a scope's frame-rate guard (src/scopegov.h, header only): seconds under the floor with the view on hold it back, longer each
 # time soon after; the lens's own tests for turning the view on (its line, its size, in front of the eye); the view's own switch a dispatch at a time
@@ -1109,6 +1115,12 @@ add_executable(browglancetest tools/browglancetest.cpp)
 add_executable(objmarkstest tools/objmarkstest.cpp)
 # The rest of the HUD where it belongs (src/worldmarks.h and its words, src/textpic.h; the owner 2026-12-16, issue #100): the client Lua's lines, people
 # carried smoothly between tellings, a hit's mark and a kill's, points summed, their panel beside the barrel and what the gun hides of it, the prompt.
+# A dropped kit taken on a server by reaching for it and gripping (src/kitgrab.h, #23): the reach and its buzz, a fist closing there holds the
+# game's interact, a fist that came over closed or a busy hand never, the hold's end and the open grip before another.
+add_executable(kitgrabtest tools/kitgrabtest.cpp)
+# The in-VR settings panel (src/vrsettings.h, #26): its rows the weapon.txt words skin.cpp reads, values read from and set into the file's text (a missing
+# line at the top: the mod reads only 1023 bytes), a click's next value, the layout on the flat screen, and the trigger's press the panel's or the game's.
+add_executable(vrsettingstest tools/vrsettingstest.cpp)
 add_executable(worldmarkstest tools/worldmarkstest.cpp)
 target_compile_definitions(worldmarkstest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 target_link_libraries(worldmarkstest PRIVATE gdi32)

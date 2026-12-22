@@ -201,6 +201,8 @@ switch ($Action) {
 		New-Item -ItemType Directory -Force $Install | Out-Null
 		if (Get-Client) { throw 'Close the client first (tools\together-bench.ps1 stop): its DLL is in use.' }
 		foreach ($f in 'bf3vr.dll', 'injector.exe', 'gamesounds.exe') { Copy-Item (Join-Path $root "build\$f") $Install -Force }
+		# (and the guns' shape maker: without it no gun's shape is made in this install, guns\<gun>.bin, which magfit's base grip and the gun's touch need: #117)
+		if (Test-Path (Join-Path $root 'build\gunshape.exe')) { Copy-Item (Join-Path $root 'build\gunshape.exe') $Install -Force }
 		if ($Sim) {
 			foreach ($f in 'simxr.dll', 'simxr.json') { Copy-Item (Join-Path $root "build\$f") $Install -Force }
 			# (the settings the owner plays with; the live files stay out: their stand-in hands would take the simulated ones' place)

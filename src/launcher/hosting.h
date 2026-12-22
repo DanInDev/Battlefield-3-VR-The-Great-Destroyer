@@ -162,6 +162,7 @@ struct Sync {
     bool directory = false;
     double recoil = -1;  // the server's recoil multiplier (bfvr-sync 0.2.11); -1 not said (older)
     int botHealth = -1;  // the bots' health in percent (bfvr-sync 0.2.25, #125); -1 not said (older)
+    double suppression = -1;  // suppression's effect on a VR player's gun, x0-1 (bfvr-sync 0.2.29, #126); -1 not said (older)
 };
 
 inline Sync ParseSyncStatus(const std::vector<std::string>& w) {
@@ -196,6 +197,11 @@ inline Sync ParseSyncStatus(const std::vector<std::string>& w) {
         } else if (key == "bothealth") {
             const int v = Number(value, -1);
             s.botHealth = v >= 0 && v <= 1000 ? v : -1;
+        } else if (key == "suppression") {
+            char* end = nullptr;
+            const double v = std::strtod(value.c_str(), &end);
+            if (end && *end == '\0' && v >= 0 && v <= 1)
+                s.suppression = v;
         }
     }
     s.known = found == 3;
@@ -212,12 +218,14 @@ struct Rules {
     int health = 100;     // percent
     double recoil = 1.0;  // x
     int botHealth = 100;  // percent
+    double suppression = 1.0;  // x, 0-1: what suppression does to a VR player's gun (#126: each VR client scales its own guns' suppression modifiers)
 };
 
 inline Rules ClampRules(Rules r) {
     r.health = r.health < kHealthLow ? kHealthLow : r.health > kHealthHigh ? kHealthHigh : r.health;
     r.recoil = !(r.recoil >= 0) ? 1.0 : r.recoil > kRecoilHigh ? kRecoilHigh : r.recoil;
     r.botHealth = r.botHealth < kHealthLow ? kHealthLow : r.botHealth > kHealthHigh ? kHealthHigh : r.botHealth;
+    r.suppression = !(r.suppression >= 0) ? 1.0 : r.suppression > 1.0 ? 1.0 : r.suppression;
     return r;
 }
 
@@ -243,7 +251,8 @@ inline std::string Multiplier(double v) {
 
 // The commands that bring the live server to the rules: only what differs, and only what the server said (a health it didn't answer, or a
 // bfvr-sync too old to say its recoil, is left alone).
-inline std::vector<std::vector<std::string>> RuleCommands(const Rules& want, int liveHealth, double liveRecoil, int liveBotHealth = -1) {
+inline std::vector<std::vector<std::string>> RuleCommands(const Rules& want, int liveHealth, double liveRecoil, int liveBotHealth = -1,
+                                                          double liveSuppression = -1) {
     std::vector<std::vector<std::string>> out;
     const Rules w = ClampRules(want);
     if (liveHealth >= 0 && liveHealth != w.health)
@@ -252,11 +261,15 @@ inline std::vector<std::vector<std::string>> RuleCommands(const Rules& want, int
         out.push_back({"bfvr.sync", "recoil", Multiplier(w.recoil)});
     if (liveBotHealth >= 0 && liveBotHealth != w.botHealth)
         out.push_back({"bfvr.sync", "bothealth", std::to_string(w.botHealth)});
+    // (Compared as sent, two decimals: a hand-written 0.125 goes as 0.13 and reads back 0.13, never sent again each look: the review of 579ad73.)
+    const double suppressionSent = std::strtod(Multiplier(w.suppression).c_str(), nullptr);
+    if (liveSuppression >= 0 && (liveSuppression - suppressionSent > 0.001 || suppressionSent - liveSuppression > 0.001))
+        out.push_back({"bfvr.sync", "suppression", Multiplier(w.suppression)});
     return out;
 }
 
 // The page's rules: "soldier health 150%  ·  recoil x0.5  ·  bot health 200%", what the server says (-1: not known, left out).
-inline std::string RulesLine(int health, double recoil, int botHealth = -1) {
+inline std::string RulesLine(int health, double recoil, int botHealth = -1, double suppression = -1) {
     std::string line;
     if (health >= 0)
         line = "soldier health " + std::to_string(health) + "%";
@@ -264,6 +277,8 @@ inline std::string RulesLine(int health, double recoil, int botHealth = -1) {
         line += (line.empty() ? "" : "  \xc2\xb7  ") + std::string("recoil x") + Multiplier(recoil);
     if (botHealth >= 0)
         line += (line.empty() ? "" : "  \xc2\xb7  ") + std::string("bot health ") + std::to_string(botHealth) + "%";
+    if (suppression >= 0)
+        line += (line.empty() ? "" : "  \xc2\xb7  ") + std::string("suppression x") + Multiplier(suppression);
     return line;
 }
 

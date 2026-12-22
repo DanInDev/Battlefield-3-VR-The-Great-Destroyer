@@ -32,6 +32,7 @@
 #include "heldkeys.h"
 #include "inputrec.h"
 #include "inputrules.h"
+#include "kitgrab.h"
 #include "mpactions.h"
 #include "keybindfile.h"
 #include "knifeprompt.h"
@@ -58,6 +59,8 @@
 #include "stance.h"
 #include "togetherdraw.h"
 #include "togetherpolicy.h"
+#include "worldmarks_draw.h"
+#include "vrsettings_draw.h"
 #include "tracking.h"
 #include "usepoint.h"
 #include "window.h"
@@ -496,6 +499,7 @@ float g_stickTurn = 0.0f;
 float g_moveTurn = 0.0f;  // the head's angle from the game's facing (SetMoveTurn)
 int g_turnTestFrames = 0;
 std::atomic<float> g_turnRate{0.0f};
+std::atomic<float> g_turnSpeedOver{0.0f};  // weapon.txt "turnspeed" (SetTurnSpeed): over bf3vr.ini's turn_speed while above 0
 bool g_turnThread = false;
 float g_directTurn = 0.0f;
 std::atomic<float> g_turnBy{0.0f};  // weapon.txt "turnby": degrees still to turn at once, right positive
@@ -558,12 +562,56 @@ bool g_aPressNow = false;
 // (a tap) or the game's reload (held), the right stick up a jump when standing. g_yAsRead: the left Y (the use action) as read this frame, for the menu;
 // g_xForUse: the left X as read last frame, given to the use mapping (E) while the menu is on Y. Their timed key taps let go at ...Until.
 bool g_yAsRead = false, g_xForUse = false;
+// #23: a dropped kit taken by the hand (kitgrab.h): the interact (E) held while a free hand's fist is closed on it. Only while the left X is the interact
+// (YMenuOn): in the other layout X held takes a kit through R (g_rForPickup), which the hand doesn't stand in for.
+bool g_kitGrabOn = true, g_kitHold = false;
+kitgrab::State g_kitGrab;
 inputrules::TogetherAState g_togetherA;
 WORD g_aTapScan = 0;
 ULONGLONG g_aTapUntil = 0;
 constexpr WORD kScanV = 0x2F;
 bool YMenuOn() {
     return togetherpolicy::Current() == togetherpolicy::Mode::kTogether && config::Get().togetherYMenu;
+}
+// #23: a free hand reaching for the dropped kit the prompt names and gripping it holds the game's interact (E) next frame (g_kitHold), as X held
+// does; the game's own pickup decides the rest. A buzz when a free hand comes over it. Each frame of Sync.
+void KitGrabStep(ULONGLONG now) {
+    kitgrab::In in;
+    in.now = now;
+    in.kit = g_kitGrabOn && YMenuOn() && worldmarks::KitInRoom(in.kitAt);
+    for (int h = 0; h < 2; ++h) {
+        in.hand[h].tracked = g_handTracked[h];
+        in.hand[h].empty = hands::HandEmpty(h);
+        in.hand[h].at[0] = g_handPoses[h].position.x, in.hand[h].at[1] = g_handPoses[h].position.y, in.hand[h].at[2] = g_handPoses[h].position.z;
+        in.hand[h].squeeze = input::Squeeze(h);
+    }
+    const kitgrab::Out out = kitgrab::Step(g_kitGrab, in);
+    g_kitHold = out.hold;
+    static const char* const kSide[2] = {"left", "right"};
+    if (out.buzz >= 0) {
+        input::Buzz(out.buzz, 0.35f, 0.04f);
+        Log("Kit grab: the %s hand over the dropped kit (%.2f m off): a buzz; a fist there takes it", kSide[out.buzz],
+            kitgrab::Distance(in.hand[out.buzz].at, in.kitAt));
+    }
+    static ULONGLONG saidAt = 0;  // (the bench's: where the kit is in the room, every 2 s while one is named and no hand holds it)
+    if (in.kit && !out.hold && now - saidAt >= 2000) {
+        saidAt = now;
+        Log("Kit grab: a dropped kit at (%.2f, %.2f, %.2f) in the room; the left hand %.2f m off (free %d), the right %.2f m (free %d)", in.kitAt[0], in.kitAt[1],
+            in.kitAt[2], in.hand[0].tracked ? kitgrab::Distance(in.hand[0].at, in.kitAt) : -1.0f, in.hand[0].empty,
+            in.hand[1].tracked ? kitgrab::Distance(in.hand[1].at, in.kitAt) : -1.0f, in.hand[1].empty);
+    }
+    static ULONGLONG fistSaid = 0;  // (a fist near a kit that takes nothing: why, once a second)
+    for (int h = 0; h < 2; ++h)
+        if (!out.hold && in.hand[h].tracked && in.hand[h].squeeze >= kitgrab::kClosed && now - fistSaid >= 1000 &&
+            (g_kitGrab.over[h] || (in.kit && kitgrab::Distance(in.hand[h].at, in.kitAt) < 0.5f))) {
+            fistSaid = now;
+            Log("Kit grab: the %s fist near the kit takes nothing: kit %d, %.2f m off, free %d, over %d, open before %d, waiting to open %d", kSide[h], in.kit,
+                kitgrab::Distance(in.hand[h].at, in.kitAt), in.hand[h].empty, g_kitGrab.over[h], g_kitGrab.openSince[h], g_kitGrab.waitOpen[h]);
+        }
+    if (out.took >= 0)
+        Log("Kit grab: the %s fist closed on the dropped kit: the game's interact held (its own pickup)", kSide[out.took]);
+    if (out.letGo >= 0)
+        Log("Kit grab: the %s hand's hold let go (%s)", kSide[out.letGo], !in.kit ? "the kit gone or taken" : !in.hand[out.letGo].tracked ? "the hand not tracked" : in.hand[out.letGo].squeeze > kitgrab::kOpen ? "held its longest" : "the fist opened");
 }
 bool g_aProfile = false;
 ULONGLONG g_aSince = 0;
@@ -1217,7 +1265,8 @@ void SetMouseTurn(float x) {
             CloseHandle(t);
     }
     NoteTurning();
-    g_turnRate.store(mountgun::MouseTurnRate(x, config::Get().turnSpeed));  // (amount * turn_speed * 72, the stick's sign)
+    const float turnOver = g_turnSpeedOver.load(std::memory_order_relaxed);  // (weapon.txt "turnspeed": the panel's row, #26)
+    g_turnRate.store(mountgun::MouseTurnRate(x, turnOver > 0.0f ? turnOver : config::Get().turnSpeed));  // (amount * turn_speed * 72, the stick's sign)
 }
 
 // The stick turn seen from frame to frame while it turns steadily: 0 = the game's own camera as
@@ -3609,8 +3658,16 @@ void NoteViewButton(bool down) {
     if (b.magazine)
         g_bMagazineWanted = true;
     if (b.reload) {
-        Log("Input: B held with a gun in hand: the game's own reload (R, #130)");
-        g_reloadTapWanted.store(true, std::memory_order_relaxed);  // (tapped with the hand's reload below: the server refills the gun as for R)
+        g_reloadTapWanted.store(true, std::memory_order_relaxed);  // (tapped with the hand's reload below)
+        // A server with the server mod (it asks for the pose): the VR player's spare rounds are in its pouch, so the game's R alone finds none to
+        // reload with; its reload from the pouch asked for, as X held asks it (issue #10). Seen on the bench 2026-12-22: an emptied L85A2 and 870
+        // stayed 0/0 with 217 and 50 in the pouch after B held, R alone.
+        if (posebridge::PolledWithin(3000)) {
+            posebridge::NoteReload();
+            Log("Input: B held with a gun in hand on a server: the server mod's reload asked for (from the pouch after the gun's reload time; R as well, #130)");
+        } else {
+            Log("Input: B held with a gun in hand: the game's own reload (R, #130)");
+        }
     }
 }
 
@@ -3618,7 +3675,7 @@ bool FireButton(const Mapping& m, bool rightDown, float leftPull, float rightPul
     // Together mode's flat screen (the deploy screen after a death: no rifle, no pistol grip): the right trigger is the menu
     // pointer's click (xr_runtime.cpp MenuPointer, issue #1).
     if (togetherpolicy::Current() == togetherpolicy::Mode::kTogether && config::Get().mode == config::Mode::Theater)
-        return rightDown;
+        return vrsettings::GameGetsPress(rightDown);  // (a press on the in-VR settings panel is the panel's, #26)
     if (g_m320Shot != M320Shot::kIdle) {
         // A grenade on its way (UpdateM320Shot): the game's fire button is the launcher's for that moment, the right trigger waits (its pull fires the rifle as soon as
         // the rifle's back).
@@ -4781,7 +4838,8 @@ void XButton(bool x, ULONGLONG now) {
         // R held by a dropped gun is the game's own pickup, not its reload: it would take a holstered gun for good (the user's rule of 2026-11-18). X
         // counts as held, so its let-go taps nothing either. (Before the shotgun's: its R a moment later is the same pickup.)
         g_xHeld = true;
-    } else if (x && !g_xHeld && now - g_xSince >= kHoldForReload && hands::TubeInHand() && ammo::TubePumpFull() && pickups::GameWouldTake() == 0) {
+    } else if (x && !g_xHeld && now - g_xSince >= kHoldForReload && hands::TubeInHand() && !ammo::TubeOnServer() && ammo::TubePumpFull() &&
+               pickups::GameWouldTake() == 0) {
         // A pump action (the 870's, weapon.txt pumpbyhand 1) with its tube full: nothing for the game's own reload to put in, so nothing is asked and no R
         // sent; X counts as held, so its let-go taps nothing either (shotgunammo::PumpTubeFull: asked, the game reloaded a full 4 + 1 all the same, the
         // session of 2026-12-02, 11:30:38). The hands keep the fore-end. Only with nothing the game would take (0): R by a dropped gun is the game's own
@@ -4793,7 +4851,9 @@ void XButton(bool x, ULONGLONG now) {
             ammo::TubeChambered()       ? "one in the chamber"
             : ammo::TubeHullChambered() ? "a fired hull in the chamber: work the fore-end"
                                         : "the chamber empty: work the fore-end");
-    } else if (x && !g_xHeld && now - g_xSince >= kHoldForReload && hands::TubeInHand()) {
+    } else if (x && !g_xHeld && now - g_xSince >= kHoldForReload && hands::TubeInHand() && !ammo::TubeOnServer()) {
+        // (On a server the tube's shells by hand are counted from the server's word, #38: X held there is the server's reload from the pouch, the
+        // branch below, as before that tube was live there; the review of 503e51c.)
         // A tube shotgun with its shells by hand: the game's own reload asked for (ammo.cpp takes its hidden round out of the game's count at its next
         // look), and R a moment later, held until X is let go: sent at once, a gun one shell short of full still looked full to the game.
         g_xHeld = true;
@@ -5300,7 +5360,7 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
         if (m.action == &g_use) {
             g_yAsRead = down;  // (the menu's, while it's on Y: the use mapping's E is the left X's then)
             if (YMenuOn())
-                down = g_xForUse;
+                down = g_xForUse || g_kitHold;
         }
         if (m.action == &g_jump && togetherpolicy::Current() == togetherpolicy::Mode::kTogether && config::Get().togetherAFireMode && !seated) {
             const ULONGLONG nowA = GetTickCount64();
@@ -5518,6 +5578,7 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
              g_aPressNow;  // (the right A while it's X's: AAsX, A read through the jump action above; a real X as X itself is)
     g_xForUse = YMenuOn() && x;  // (the left X the game's interact while the menu is on Y: the use mapping's E next frame)
     ULONGLONG now = GetTickCount64();
+    KitGrabStep(now);
     // A test's X held (weapon.txt xhold): X as read, only with neither controller tracked (this frame's own read: the stand-in's hand comes after Sync).
     // Cut short after it held X, with no real X down: let go with nothing tapped (inputrules::XHoldDrops; refused at its first step, X is XButton's).
     const inputrules::XHoldOut testX = XHoldStep(g_handTracked[0], g_handTracked[1] || g_aimTracked);
@@ -6727,6 +6788,15 @@ bool Sprinting() {
 
 void SetSteadyHands(bool on) {
     g_steadyHands = on;
+}
+
+void SetKitGrab(bool on) {
+    g_kitGrabOn = on;
+}
+
+void SetTurnSpeed(float speed) {
+    if (g_turnSpeedOver.exchange(speed) != speed)
+        Log("Input: the stick's turn speed %.0f (%s)", speed > 0.0f ? speed : config::Get().turnSpeed, speed > 0.0f ? "weapon.txt turnspeed" : "bf3vr.ini turn_speed");
 }
 
 void SetForceHand(bool on) {

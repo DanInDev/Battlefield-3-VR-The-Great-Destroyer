@@ -1176,8 +1176,10 @@ void RowsSource() {
                             Has(step, "const emptyhands::Out o = emptyhands::Step(g_emptyHands, in, g_freeOn);") && Has(step, "t.emptyHands = o.on;") &&
                             Has(step, "t.hideKnife = o.hideKnife;");
         const std::string right = BodyOf(hands, "void RightGlove(skin::HandTargets& t, const float* fromHead, const float* toView, const RightWork& work) {");
-        const bool branch = Before(right, "if (!g_freeOn && g_knifeInHand >= 0) {", "if (!g_freeOn && t.emptyHands) {") &&
-                            Before(right, "if (!g_freeOn && t.emptyHands) {", "if (!g_freeOn) {") && Has(right, "            EmptyRightGlove(t);\n        else\n            t.rightGlove = skin::kRightHidden;");
+        const bool branch = Before(right, "if (!g_freeOn && g_knifeInHand >= 0) {", "if ((!g_freeOn && t.emptyHands) || itemArm) {") &&
+                            Before(right, "if ((!g_freeOn && t.emptyHands) || itemArm) {", "if (!g_freeOn) {") &&
+                            // (#135: an item of the kit up in no VR hand and no gun drawn lately takes the same branch, free hands awake or not)
+                            Has(right, "const bool itemArm = g_itemUpNow && g_itemHand < 0 && !(gunAgo >= 0 && gunAgo <= knifehand::kGunFrames);") && Has(right, "            EmptyRightGlove(t);\n        else\n            t.rightGlove = skin::kRightHidden;");
         const std::string glove = BodyOf(hands, "void EmptyRightGlove(skin::HandTargets& t) {");
         const bool own = Has(glove, "std::memcpy(t.rightGlovePose, g_rightFree, sizeof(t.rightGlovePose));") &&
                          Has(glove, "g_gripBy[1] += (SqueezeOf(1) - g_gripBy[1]) * 0.35f;") && Has(glove, "g_indexBy[1] += (TriggerOf(1) - g_indexBy[1]) * 0.35f;") &&
