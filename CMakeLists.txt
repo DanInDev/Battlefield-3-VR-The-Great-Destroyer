@@ -895,6 +895,13 @@ target_link_libraries(svdtest PRIVATE OpenXR::headers)
 add_executable(m39test tools/m39test.cpp)
 target_compile_definitions(m39test PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 target_link_libraries(m39test PRIVATE OpenXR::headers)
+# The M60E4 (src/m60rows.h, 2026-12-22), as pkptest the PKP but with a four-piece belt (handmag::BeltGun::pieceCount): its rows (the belt's pieces
+# joined, the box's grab, top, hook and paddle, the handle's knob, the cover's hinge and angle, its fitted holds), its kHeldKinds row together mode only
+# (kOptInM60) and its spread row the table's last at 560; against its dump and the game's own empty reload (build\m60live, skipped without them) the box,
+# the muzzle, the knob, the cover turning about the hinge, the box's seat, the belt laid and hanging.
+add_executable(m60test tools/m60test.cpp)
+target_compile_definitions(m60test PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+target_link_libraries(m60test PRIVATE OpenXR::headers)
 
 # The learned guns' own weights (src/gunweights.h, 2026-12-18): a line for each gun of recoilguns.h with no hand-made row and none for one with,
 # each naming a row once, the figures within a gun's; gunlearn.cpp's Weigh writes them to the learned body and gunmechrun.cpp calls it with the held

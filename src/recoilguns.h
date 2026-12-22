@@ -294,7 +294,7 @@ inline constexpr Row kRows[] = {
       .roll = 0.9f, .yaw = 0.25f, .jitter = 0.1f, .burstFirst = 1.0f},
      0.0f, {1.0f, 1.0f, 1.0f, 0.75f, 0.75f, 0.5f, 0.75f, 0.5f}},
     // M60E4: physics, a placeholder: 1.5 sqrt(1.3) = 1.7 cm, 1.8 sqrt(1.6 / 1.2) = 2.1 deg
-    {"M60E4", "weapons/m60/m60", nullptr, recoil::Kind::kMg, 0, 580.0f, 560.0f, 100, 1,
+    {"M60E4", "weapons/m60/m60", "m60", recoil::Kind::kMg, 25248, 580.0f, 560.0f, 100, 1,
      {0.6f, -0.2f, 0.2f, 12.0f, 1.5f, 0.1f, 250.0f, 0.35f},
      {{0.6f, 0.6f}, {0.6f, 0.6f}, {0.6f, 0.6f}}, {{-0.2f, -0.2f}, {-0.2f, -0.2f}, {-0.2f, -0.2f}},
      {{0.2f, 0.2f}, {0.2f, 0.2f}, {0.2f, 0.2f}}, {{12.0f, 12.0f}, {12.0f, 12.0f}, {12.0f, 12.0f}},

@@ -63,11 +63,14 @@ struct BeltGun {
     // here is by the belt draw's bones as ever (hanging, laid, pieces); only which of them is the free end and which goes into the box turns round
     // (BeltOrder). None: bone 0 in the feed (the M240's and the M249's, bit for bit as before).
     bool reversed = false;
+    // How many pieces its belt draw has: the M240's, the M249's and the PKP's five; the M60E4's four (m60rows.h: its belt 2832/0 has bones 0 to 3). The
+    // tables keep five rows each; past this many they're never read (BeltInHand, NearBelt, BeltOrder).
+    int pieceCount = 5;
 };
 // The belt's piece counted from its free end (0: the one in the feed, the one the hand pinches; 4: the one into the box) that a bone of its draw is, and
 // the bone a piece is (the same turn both ways).
 inline int BeltOrder(const BeltGun& b, int index) {
-    return b.reversed ? 4 - index : index;
+    return b.reversed ? b.pieceCount - 1 - index : index;
 }
 // The belt's free end hanging out of a new box, on the frame: its free end's piece's end nearer the feed, as hanging has it.
 inline void HangingTip(const BeltGun& b, float* out) {

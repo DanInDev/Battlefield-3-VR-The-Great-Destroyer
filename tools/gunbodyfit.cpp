@@ -41,6 +41,7 @@
 #include "../src/bodyfit.h"
 #include "../src/gunbody.h"
 #include "../src/magposes.h"
+#include "../src/m60rows.h"  // (its belt's laid table comes with its header)
 #include "meshdump.h"
 
 namespace {
@@ -126,6 +127,7 @@ const Part kSaiga12kMag{1176, 0, 0, -1, kSaiga12kMagRest, 1, "its magazine (a me
 // The PKP (Operation Swordbreaker, dumped 2026-11-18): its box is the body's own bone 0 (as the M240's is its body's), so it's in the body; its belt is a draw
 // of its own (2310/0), lying in the feed as handmag draws it.
 const Part kPkpBelt{2310, 0, 0, -1, magposes::kPkpBeltLaid, 5, "its belt lying in the feed"};
+const Part kM60Belt{2832, 0, 0, -1, magposes::kM60BeltLaid, 4, "its belt lying in the feed"};
 
 const Gun kGuns[] = {
     {"an94", "AN-94", "An94", 16188, 0, 0, 0, 1u << 4 | 1u << 2, 3.85f, 0.0102f, 30, 1.0f, kMetal, false, {kAn94Rounds},
@@ -209,6 +211,10 @@ const Gun kGuns[] = {
     // The M39 EMR (dumped live 2026-12-20, build\m39live, m39rows.h): frame bone 3, its trigger 2 moving, its handle 0 and magazine 1 kept.
     // Its weight gunweights.h's, 6.6 kg; a 7.62x51 round 25.4 g; 10 in its magazine as the game counts it (11 with the chambered one).
     {"m39", "M39 EMR", "M39", 25074, 312, 3, 3, 1u << 2, 6.6f, 0.0254f, 10, 1.0f, kMetal, false, {}, {}, {}},
+    // The M60E4 (dumped live 2026-12-22, build\m60live, m60rows.h): frame bone 5; its handle 0, the box's spout 1, its box 2 and feed cover 3 move (the
+    // carrying handle 4 doesn't); its belt drawn apart (four bones). 10.0 kg (gunweights.h's figure, empty); a 7.62x51 round with its link 25 g; 100 as the
+    // game counts its box. As heavy as the PKP to the ear. No research box.
+    {"m60", "M60E4", "M60", 25248, 2832, 5, 5, 1u << 0 | 1u << 1 | 1u << 2 | 1u << 3, 10.0f, 0.025f, 100, 0.8f, kHeavy, false, {kM60Belt}, {}, {}},
     // The 870 MCS (src/r870rows.h: from the game's own files, never dumped in play): frame bone 3; its carrier 1 and its slide 2 (the fore-end and its
     // bolt) move; its sights' dots (24/12696) lie inside its box and its shells are in its tube, so no part drawn apart is added. Its dump is the mesh
     // as gamesounds --mesh writes it, its palette the skeleton at rest (pumptest --rest). 3.4 kg (the 870 MCS's public figure with its 18-inch barrel);

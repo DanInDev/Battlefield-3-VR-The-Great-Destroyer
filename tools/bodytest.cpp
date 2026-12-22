@@ -218,6 +218,8 @@ struct Row {
     bool footKnown = true;  // its bottom's width from its mesh (or a hand-made hull): a fitted body without its mesh's points has only its hull's,
                             // which can call a wide bottom narrow (the M249's hull: 0.0 cm, its belt box under it; issue #27). Not known: its
                             // never-stands and keel rules SKIPPED (counted in the last line), the wide bottom's time limits taken.
+    bool leansOnBox = false;  // a box out on one side far past the rest (the M60E4's on its left, 21 cm out; its right side 7.8 cm): dropped on that side it
+                              // rests propped on the box's end, its left 18 degrees under level (b2, 2026-12-22), not flat on it: on that side all the same
 };
 
 // What a run saw.
@@ -428,7 +430,7 @@ void TestRow(const Row& row) {
         const int id = loose::ReleaseBy(spec, kGunKind, bone, rounds, Base(), 1);
         const Seen s = Run(row, id, 4.0f);
         const float across = s.bone[4];  // its x (its left) against up: + lying on its right side, - on its left
-        const bool thatSide = (roll > 0.0f ? across : -across) > 0.5f;
+        const bool thatSide = (roll > 0.0f ? across : -across) > (row.leansOnBox && roll < 0.0f ? 0.25f : 0.5f);  // (Row::leansOnBox: propped on its box)
         const bool otherSide = row.rolls && (roll > 0.0f ? -across : across) > 0.5f;  // (rolled over its top: see Row::rolls)
         const bool meshOk = OuterOk(row, s);
         CheckF(id && s.finite && s.restAt > 0.0f && s.restAt < 3.0f && (thatSide || otherSide) && s.lowest > -0.002f && meshOk,
@@ -715,6 +717,7 @@ int main(int argc, char** argv) {
         rows.push_back({b.shape, b.spec, b.hullMin, b.hullMax, b.restFrom, outer, footprint, footprint < 0.04f, true, std::strcmp(b.shape, "at4") == 0,
                         std::strcmp(b.shape, "pkp") == 0, b.spec->hullPoints > bodyfit::kMostHull});
         rows.back().footKnown = outer != nullptr;
+        rows.back().leansOnBox = std::strcmp(b.shape, "m60") == 0;
     }
     CheckF(bodies >= 13, "the bodies fitted: %d (every held gun, the Stinger, the Javelin, the SMAW with its case and without: 13)", bodies);
     if (!g_haveOuter && std::strcmp(g_outerWhy, "isn't there") == 0)  // (no file at all: a PC without the mesh dumps, issue #27; a stale one still fails)

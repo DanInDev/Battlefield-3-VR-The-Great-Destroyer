@@ -457,6 +457,9 @@ const Spec kSpecs[] = {
     // The M39 EMR's (m39rows.h kBoxMin/kBoxMax): a straight 20-round steel box (the game loads 10), 16.8 cm tall; about 0.24 kg empty (the M14's,
     // an approximate figure); the AK's bounce.
     {"m39", {-0.0171f, -0.2499f, 0.0135f}, {0.0200f, -0.0819f, 0.1065f}, 0.0f, 0.0f, 0.240f, 0.0254f, 10, 1.15f},
+    // The M60E4's (m60rows.h kBoxMin/kBoxMax): its steel belt box, 14.5 by 14.5 by 11.5 cm, a hundred linked 7.62x51 (25 g each with its link); about
+    // 0.6 kg empty (the PKP's figure: an approximate one); the PKP's dull bounce.
+    {"m60", {-0.0148f, -0.2368f, -0.0015f}, {0.1307f, -0.0920f, 0.1130f}, 0.0f, 0.0f, 0.60f, 0.025f, 100, 0.6f},
     // The P90's: a see-through polymer box of fifty 5.7x28 rounds (6.2 g a round), 27.3 cm long, 5.4 cm across, 3.2 cm tall (p90rows.h's box, skin.cpp's
     // kP90Bones), straight; about 0.10 kg empty (an approximate figure); hollow plastic, the AK family's bounce. Off with weapon.txt "p90 0" (its held row).
     {"p90", {-0.0272f, -0.1298f, -0.0665f}, {0.0272f, -0.0755f, 0.2078f}, 0.0f, 0.0f, 0.10f, 0.0062f, 50, 1.15f},

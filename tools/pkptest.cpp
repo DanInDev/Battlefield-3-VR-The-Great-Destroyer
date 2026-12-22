@@ -506,10 +506,10 @@ int main(int argc, char** argv) {
                 same += other.speed == 560.0f;
                 sameHeld += other.speed == 560.0f && other.body != 0;
             }
-            std::snprintf(what, sizeof(what), "p1 ... a machine gun, %d in its box (open bolt: no round kept), %.0f m/s (%d of the %zu rows, the M60's and the M82A3's the others; it alone held), %.0f "
+            std::snprintf(what, sizeof(what), "p1 ... a machine gun, %d in its box (open bolt: no round kept), %.0f m/s (%d of the %zu rows, the M60's and the M82A3's the others; held, it and the M60E4: m60rows.h), %.0f "
                           "a minute; its buzz %.1f %.1f for %.3f s",
                           row->magazine, row->speed, same, std::size(recoilguns::kRows), row->rate, row->rumble[0], row->rumble[1], row->rumble[2]);
-            Check(row->kind == recoil::Kind::kMg && row->magazine == 100 && row->speed == 560.0f && same == 3 && sameHeld == 1 && row->rate == 600.0f && row->rumble[0] > 0.0f &&
+            Check(row->kind == recoil::Kind::kMg && row->magazine == 100 && row->speed == 560.0f && same == 3 && sameHeld == 2 && row->rate == 600.0f && row->rumble[0] > 0.0f &&
                       row->rumble[2] > 0.0f,
                   what);
             std::snprintf(what, sizeof(what), "p1 ... its kick its own recording's: %.2f cm back, a rise of %.2f degrees (with the drift's answer its recorded 2.48), held fire's push %.2f of a round's",

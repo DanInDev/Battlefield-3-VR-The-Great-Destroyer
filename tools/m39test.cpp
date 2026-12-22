@@ -104,11 +104,11 @@ int main() {
               skin.find("constexpr HeldMagBones kM39Bones{.gun = &m39rows::kMag") != std::string::npos &&
               skin.find(".depth = {m39rows::kDepthMag, m39rows::kDepthRound}") != std::string::npos && skin.find(".leverDepth = m39rows::kDepthHandle,") != std::string::npos,
           "its kHeldKinds row and its magazine bones");
-    Check(togetherpolicy::ServerTriedRow(21) && !togetherpolicy::ServerTriedRow(22) && skin.find("kOptInM39 = kOptInSvd + 1;") != std::string::npos,
+    Check(togetherpolicy::ServerTriedRow(21) && skin.find("kOptInM39 = kOptInSvd + 1,") != std::string::npos,
           "together mode only: its opt-in (21) tried on our server, no campaign word");
-    Check(skin.find("std::size(kGuns) == m39rows::kSpreadRow + 1 && kGuns[m39rows::kSpreadRow].speed == m39rows::kSpeed") != std::string::npos &&
+    Check(skin.find("kGuns[m39rows::kSpreadRow].speed == m39rows::kSpeed && kGuns[m39rows::kSpreadRow].stand[24] == 10.0f") != std::string::npos &&
               skin.find("    if (v == m39rows::kSpeed)\r\n        return true;") != std::string::npos,
-          "its spread row the table's last, at its 570 m/s, which IsBulletSpeed has by its row");
+          "its spread row at its 570 m/s, which IsBulletSpeed has by its row");
 
     std::printf("3 the dump\n");
     meshdump::Mesh m;
