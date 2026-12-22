@@ -82,6 +82,7 @@
 #include "xrpick.h"
 #include "xrprofiles.h"
 #include "spacechange.h"
+#include "vrsettings_draw.h"
 
 #include <atomic>
 
@@ -4141,6 +4142,7 @@ void OnPresent(IDXGISwapChain* swap) {
             D3D11_TEXTURE2D_DESC bd{};
             buffer->GetDesc(&bd);
             if (device) {
+                vrsettings::Draw(buffer, bd, device, sd.OutputWindow);  // (the in-VR settings panel, #26: under the crosshair)
                 DrawCursor(buffer, bd, device);
                 device->Release();
             }

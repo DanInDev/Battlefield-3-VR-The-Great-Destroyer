@@ -48,6 +48,7 @@ add_library(bf3vr SHARED
     src/wristdraw.cpp
     src/wristpanel.cpp
     src/worldmarks.cpp
+    src/vrsettings.cpp
     src/d3d11_hook.cpp
     src/xr_runtime.cpp
     src/config.cpp
@@ -1109,6 +1110,9 @@ add_executable(browglancetest tools/browglancetest.cpp)
 add_executable(objmarkstest tools/objmarkstest.cpp)
 # The rest of the HUD where it belongs (src/worldmarks.h and its words, src/textpic.h; the owner 2026-12-16, issue #100): the client Lua's lines, people
 # carried smoothly between tellings, a hit's mark and a kill's, points summed, their panel beside the barrel and what the gun hides of it, the prompt.
+# The in-VR settings panel (src/vrsettings.h, #26): its rows the weapon.txt words skin.cpp reads, values read from and set into the file's text (a missing
+# line at the top: the mod reads only 1023 bytes), a click's next value, the layout on the flat screen, and the trigger's press the panel's or the game's.
+add_executable(vrsettingstest tools/vrsettingstest.cpp)
 add_executable(worldmarkstest tools/worldmarkstest.cpp)
 target_compile_definitions(worldmarkstest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 target_link_libraries(worldmarkstest PRIVATE gdi32)

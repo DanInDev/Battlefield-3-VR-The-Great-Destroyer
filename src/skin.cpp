@@ -2021,6 +2021,7 @@ void ReadWeaponSelection() {
     //                        "rockettest 4" the whole reload, "rockettest 5" the same without rolling the wrist; 0 stops it (they stay on)
     //   "gamerumble 0"       the game's own rumble left out of the controllers (on by default: input.h FeelGame, its heavy motor left, light right)
     //   "hitpulse 0"         no pulse in both hands for a hit taken (on by default; together mode: the server mod's health watch)
+    //   "turnspeed 30"       the stick's turn at 30 instead of bf3vr.ini [controllers] turn_speed (15), live; "turnspeed 0" the ini's (#26)
     //   "menuwide 0"         together mode's flat screen left square (on by default: drawn 16:9, the menus whole; window.h SetMenuShape, issue #12)
     //   "fpprobe 20"         research, read-only: the next 20 projection-shaped matrices the first-person match doesn't take, with their scales
     //                        (issue #11: how multiplayer's first-person FOV, 55, was told from the world's 48.5)
@@ -3375,6 +3376,13 @@ void ReadWeaponSelection() {
             int on = 1;
             sscanf_s(fh + 9, "%d", &on);
             input::SetForceHand(on != 0);
+            line = next;
+            continue;
+        }
+        if (const char* tsp = std::strstr(line, "turnspeed")) {  // (#26: the stick's turn over bf3vr.ini's turn_speed, live)
+            float speed = 0.0f;
+            sscanf_s(tsp + 9, "%f", &speed);
+            input::SetTurnSpeed(speed);
             line = next;
             continue;
         }
