@@ -1114,6 +1114,9 @@ add_executable(browglancetest tools/browglancetest.cpp)
 add_executable(objmarkstest tools/objmarkstest.cpp)
 # The rest of the HUD where it belongs (src/worldmarks.h and its words, src/textpic.h; the owner 2026-12-16, issue #100): the client Lua's lines, people
 # carried smoothly between tellings, a hit's mark and a kill's, points summed, their panel beside the barrel and what the gun hides of it, the prompt.
+# A dropped kit taken on a server by reaching for it and gripping (src/kitgrab.h, #23): the reach and its buzz, a fist closing there holds the
+# game's interact, a fist that came over closed or a busy hand never, the hold's end and the open grip before another.
+add_executable(kitgrabtest tools/kitgrabtest.cpp)
 add_executable(worldmarkstest tools/worldmarkstest.cpp)
 target_compile_definitions(worldmarkstest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 target_link_libraries(worldmarkstest PRIVATE gdi32)

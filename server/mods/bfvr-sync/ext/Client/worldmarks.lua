@@ -299,9 +299,11 @@ function W.Update(deltaTime, baseUrl)
 	if next(soldiers) ~= nil and not keeping() then
 		soldiers = {}
 	end
-	if prompt.due <= 0 and H.Leaves('InteractionManager') then
-		prompt.due = 0.2
-		tellPrompt(baseUrl, me, 0.2)
+	-- (Told with the panels off too: the DLL draws it only with them on, but a dropped kit's place is what a hand reaches for, #23. Off, every 0.5 s.)
+	if prompt.due <= 0 then
+		local drawn = H.Leaves('InteractionManager')
+		prompt.due = drawn and 0.2 or 0.5
+		tellPrompt(baseUrl, me, prompt.due)
 	end
 end
 

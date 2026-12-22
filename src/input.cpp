@@ -32,6 +32,7 @@
 #include "heldkeys.h"
 #include "inputrec.h"
 #include "inputrules.h"
+#include "kitgrab.h"
 #include "mpactions.h"
 #include "keybindfile.h"
 #include "knifeprompt.h"
@@ -58,6 +59,7 @@
 #include "stance.h"
 #include "togetherdraw.h"
 #include "togetherpolicy.h"
+#include "worldmarks_draw.h"
 #include "tracking.h"
 #include "usepoint.h"
 #include "window.h"
@@ -558,12 +560,56 @@ bool g_aPressNow = false;
 // (a tap) or the game's reload (held), the right stick up a jump when standing. g_yAsRead: the left Y (the use action) as read this frame, for the menu;
 // g_xForUse: the left X as read last frame, given to the use mapping (E) while the menu is on Y. Their timed key taps let go at ...Until.
 bool g_yAsRead = false, g_xForUse = false;
+// #23: a dropped kit taken by the hand (kitgrab.h): the interact (E) held while a free hand's fist is closed on it. Only while the left X is the interact
+// (YMenuOn): in the other layout X held takes a kit through R (g_rForPickup), which the hand doesn't stand in for.
+bool g_kitGrabOn = true, g_kitHold = false;
+kitgrab::State g_kitGrab;
 inputrules::TogetherAState g_togetherA;
 WORD g_aTapScan = 0;
 ULONGLONG g_aTapUntil = 0;
 constexpr WORD kScanV = 0x2F;
 bool YMenuOn() {
     return togetherpolicy::Current() == togetherpolicy::Mode::kTogether && config::Get().togetherYMenu;
+}
+// #23: a free hand reaching for the dropped kit the prompt names and gripping it holds the game's interact (E) next frame (g_kitHold), as X held
+// does; the game's own pickup decides the rest. A buzz when a free hand comes over it. Each frame of Sync.
+void KitGrabStep(ULONGLONG now) {
+    kitgrab::In in;
+    in.now = now;
+    in.kit = g_kitGrabOn && YMenuOn() && worldmarks::KitInRoom(in.kitAt);
+    for (int h = 0; h < 2; ++h) {
+        in.hand[h].tracked = g_handTracked[h];
+        in.hand[h].empty = hands::HandEmpty(h);
+        in.hand[h].at[0] = g_handPoses[h].position.x, in.hand[h].at[1] = g_handPoses[h].position.y, in.hand[h].at[2] = g_handPoses[h].position.z;
+        in.hand[h].squeeze = input::Squeeze(h);
+    }
+    const kitgrab::Out out = kitgrab::Step(g_kitGrab, in);
+    g_kitHold = out.hold;
+    static const char* const kSide[2] = {"left", "right"};
+    if (out.buzz >= 0) {
+        input::Buzz(out.buzz, 0.35f, 0.04f);
+        Log("Kit grab: the %s hand over the dropped kit (%.2f m off): a buzz; a fist there takes it", kSide[out.buzz],
+            kitgrab::Distance(in.hand[out.buzz].at, in.kitAt));
+    }
+    static ULONGLONG saidAt = 0;  // (the bench's: where the kit is in the room, every 2 s while one is named and no hand holds it)
+    if (in.kit && !out.hold && now - saidAt >= 2000) {
+        saidAt = now;
+        Log("Kit grab: a dropped kit at (%.2f, %.2f, %.2f) in the room; the left hand %.2f m off (free %d), the right %.2f m (free %d)", in.kitAt[0], in.kitAt[1],
+            in.kitAt[2], in.hand[0].tracked ? kitgrab::Distance(in.hand[0].at, in.kitAt) : -1.0f, in.hand[0].empty,
+            in.hand[1].tracked ? kitgrab::Distance(in.hand[1].at, in.kitAt) : -1.0f, in.hand[1].empty);
+    }
+    static ULONGLONG fistSaid = 0;  // (a fist near a kit that takes nothing: why, once a second)
+    for (int h = 0; h < 2; ++h)
+        if (!out.hold && in.hand[h].tracked && in.hand[h].squeeze >= kitgrab::kClosed && now - fistSaid >= 1000 &&
+            (g_kitGrab.over[h] || (in.kit && kitgrab::Distance(in.hand[h].at, in.kitAt) < 0.5f))) {
+            fistSaid = now;
+            Log("Kit grab: the %s fist near the kit takes nothing: kit %d, %.2f m off, free %d, over %d, open before %d, waiting to open %d", kSide[h], in.kit,
+                kitgrab::Distance(in.hand[h].at, in.kitAt), in.hand[h].empty, g_kitGrab.over[h], g_kitGrab.openSince[h], g_kitGrab.waitOpen[h]);
+        }
+    if (out.took >= 0)
+        Log("Kit grab: the %s fist closed on the dropped kit: the game's interact held (its own pickup)", kSide[out.took]);
+    if (out.letGo >= 0)
+        Log("Kit grab: the %s hand's hold let go (%s)", kSide[out.letGo], !in.kit ? "the kit gone or taken" : !in.hand[out.letGo].tracked ? "the hand not tracked" : in.hand[out.letGo].squeeze > kitgrab::kOpen ? "held its longest" : "the fist opened");
 }
 bool g_aProfile = false;
 ULONGLONG g_aSince = 0;
@@ -5311,7 +5357,7 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
         if (m.action == &g_use) {
             g_yAsRead = down;  // (the menu's, while it's on Y: the use mapping's E is the left X's then)
             if (YMenuOn())
-                down = g_xForUse;
+                down = g_xForUse || g_kitHold;
         }
         if (m.action == &g_jump && togetherpolicy::Current() == togetherpolicy::Mode::kTogether && config::Get().togetherAFireMode && !seated) {
             const ULONGLONG nowA = GetTickCount64();
@@ -5529,6 +5575,7 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
              g_aPressNow;  // (the right A while it's X's: AAsX, A read through the jump action above; a real X as X itself is)
     g_xForUse = YMenuOn() && x;  // (the left X the game's interact while the menu is on Y: the use mapping's E next frame)
     ULONGLONG now = GetTickCount64();
+    KitGrabStep(now);
     // A test's X held (weapon.txt xhold): X as read, only with neither controller tracked (this frame's own read: the stand-in's hand comes after Sync).
     // Cut short after it held X, with no real X down: let go with nothing tapped (inputrules::XHoldDrops; refused at its first step, X is XButton's).
     const inputrules::XHoldOut testX = XHoldStep(g_handTracked[0], g_handTracked[1] || g_aimTracked);
@@ -6738,6 +6785,10 @@ bool Sprinting() {
 
 void SetSteadyHands(bool on) {
     g_steadyHands = on;
+}
+
+void SetKitGrab(bool on) {
+    g_kitGrabOn = on;
 }
 
 void SetForceHand(bool on) {
