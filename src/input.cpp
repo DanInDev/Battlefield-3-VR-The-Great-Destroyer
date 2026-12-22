@@ -60,8 +60,6 @@
 #include "togetherdraw.h"
 #include "togetherpolicy.h"
 #include "worldmarks_draw.h"
-}
-
 #include "vrsettings_draw.h"
 #include "tracking.h"
 #include "usepoint.h"
