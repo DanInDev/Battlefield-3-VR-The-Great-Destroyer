@@ -10059,7 +10059,15 @@ bool ScopeLens(ID3D11DeviceContext* ctx, const skin::HandTargets& t, const float
 }
 
 uint32_t ItemTheMods();  // skin_itemdraws.inl
-bool ItemArms() { return ItemTheMods() != 0; }
+// (#135) An item of the kit up in the game's hands lately (NoteItemUp, each frame of the hands' step while one is): the arms the mod's through its whole
+// time up and kItemUpArmsMs after, so the game's own arm animations of a gadget (the medic bag's throw, the T-UGS set down, a draw) are never drawn in
+// the eyes, in a VR hand or not (bench, 2026-12-22: the bag drawn by its key, the game's bare arms threw it at the view for half a second).
+std::atomic<ULONGLONG> g_itemUpAt{0};
+constexpr ULONGLONG kItemUpArmsMs = 700;
+bool ItemArms() {
+    return ItemTheMods() != 0 ||
+           (g_lyingHostOn.load(std::memory_order_relaxed) && GetTickCount64() - g_itemUpAt.load(std::memory_order_relaxed) < kItemUpArmsMs);
+}
 
 // One of the first-person arms' draws with free hands on: each hand's bones moved with it, the
 // arms, sleeves and body folded away. False: draw as usual. (Other soldiers' copies of the scope
@@ -19224,6 +19232,8 @@ void SetHang(int place, uint32_t keepKind, uint32_t hostKind, const float* pose,
 void SetItemInHand(uint32_t kind) {
     g_itemInHand.store(kind, std::memory_order_relaxed);
 }
+
+void NoteItemUp() { g_itemUpAt.store(GetTickCount64(), std::memory_order_relaxed); }
 
 void SetItemsHosted(bool on) {
     g_itemsHostedAt.store(on ? GetTickCount64() : 0, std::memory_order_relaxed);
