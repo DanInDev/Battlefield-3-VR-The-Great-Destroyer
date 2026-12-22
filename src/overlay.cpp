@@ -15,7 +15,6 @@
 #include <vector>
 
 #include "camera.h"
-#include "config.h"
 #include "eyefx.h"
 #include "hudgrab.h"
 #include "gputime.h"
@@ -32,6 +31,7 @@ namespace {
 // view's own drawn over its own eye only, whatever viewport it comes with (the suppression blur's clear middle came with the window's, which was routed
 // right already; the depth of field by distance had never been seen: with an eye's viewport the left eye would have had the right eye's blurred picture).
 std::atomic<bool> g_dofRoute{true};
+std::atomic<bool> g_suppressionBlur{true};  // [together] suppression_blur (SetSuppressionBlur, #126)
 // "fxcensus 0": no screen effects' census. On: once a second at most, a line when an effect drawn by the first view found no match after the second's
 // picture, when something after it read an eye's picture with an eye's viewport, and what was held (nothing changes by it).
 std::atomic<bool> g_census{true};
@@ -1655,6 +1655,11 @@ void SetFilm(bool on) {
     g_film.store(on, std::memory_order_relaxed);
 }
 
+void SetSuppressionBlur(bool on) {
+    if (g_suppressionBlur.exchange(on) != on)
+        Log("Overlay: the suppression blur %s", on ? "drawn as the game draws it" : "left out ([together] suppression_blur 0, #126)");
+}
+
 void SetDofRoute(bool on) {
     if (g_dofRoute.exchange(on) != on)
         Log("Overlay: the depth of field's composites %s", on ? "each drawn over its own view's eye, whatever their viewport (dofroute 1)"
@@ -1834,7 +1839,7 @@ bool Draw(ID3D11DeviceContext* ctx, UINT count, const std::function<void()>& dra
     const uint64_t sum = ps ? shaders::ChecksumOf(ps) : 0;
     // [together] suppression_blur 0 (#126, the owner: being suppressed "can be really bothersome"): the suppression blur's composite left out of both
     // eyes (true: taken as drawn, the game's draw not made). Its darkening, if the tone map's, stays.
-    if (sum == eyefx::kClearMiddle && !config::Get().togetherSuppressionBlur) {
+    if (sum == eyefx::kClearMiddle && !g_suppressionBlur.load(std::memory_order_relaxed)) {
         static std::atomic<bool> s_said{false};
         if (!s_said.exchange(true))
             Log("Overlay: the suppression blur left out ([together] suppression_blur 0, #126)");
