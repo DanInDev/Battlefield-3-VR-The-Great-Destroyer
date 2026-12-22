@@ -61,6 +61,10 @@ turnbolt::Result TurnBoltFrame(const skin::HandTargets& t, const float* tracked,
     if (g_boltLoadedWas < 0) {
         turnbolt::Reset(loaded > 0 ? turnbolt::Chamber::kLive : turnbolt::Chamber::kEmpty);
         Log("%s: its bolt by hand, home and turned down on %s (%d loaded, %d spare)", name, loaded > 0 ? "a live round" : "an empty chamber", loaded, spare);
+    } else if (loaded < g_boltLoadedWas && skin::MagazineOut()) {
+        // (The magazine out by hand: the server's count drops to the round in the chamber (bfvr-sync's "out"). That's the magazine gone, not a shot:
+        // a live round chambered stays live (the verifier, 2026-12-22: it was taken for a shot, and a reload with rounds left lost the chambered one).)
+        Log("%s: the magazine out by hand (%d loaded): the chamber as it was", name, loaded);
     } else if (loaded < g_boltLoadedWas) {
         const bool fired = turnbolt::Fire();
         g_boltShotAt = now;

@@ -45,9 +45,18 @@ Dropped on its right side the SV-98 rolls over onto its left (bodytest b2): its 
 - `hands_turnbolt.inl`: a rise in the count within 2 s of a magazine seated by hand keeps the chamber as it was. Before, every rise was taken as the
   game's own reload and put the bolt home on a live round.
 
-## Bench (sim, heldtest 1, 2026-12-22)
+## Bench (sim, 2026-12-22)
 
-Both guns: the seated one out by hand, a fresh one from the belly, seated; the server's count 0/55 to 10/45; "a magazine seated by hand (10 loaded):
-the chamber as it was (work the bolt)". Then `bolttest 1` on the SV-98: the fired case out of the port, the top round up, the bolt home on it, locked.
+The M40A5, one run (13:41-13:45): emptied (`ammo empty`: "a shot (0 loaded): the round a fired case in the chamber"); heldtest 1: the seated one
+out by hand, a fresh one seated, the server's count 0/55 to 10/45, "a magazine seated by hand (10 loaded): the chamber as it was (work the bolt)";
+bolttest 1: "the fired case flies out of the port", "the magazine's top round up in front of the bolt (9 left under it)", "locked on a live round";
+the trigger: "the fire button down sent", the server's count 10 to 9. Bolt again, then heldtest 1 with rounds left: "the magazine out by hand (1
+loaded): the chamber as it was" (no shot taken), the count 1/53 to 11/43; the trigger then sent the shot with no refusal ("the fire button down
+sent", the bolt's "didn't fire" line absent), but the server's count stayed 11: the game's window had lost the focus at 13:42:21 and again
+at 13:45:20 (another program in front), so that last shot is the mod's side only. The SV-98: heldtest 1 the same, 0/55 to 10/45, the chamber kept.
+
+The verifier's first round (2026-12-22) found two faults, both fixed in this branch: a turn bolt gun run dry stayed "dry" by the lever's rule (no
+lever clears it on these), so after a reload by hand and the bolt worked the trigger was refused ("the chamber is empty: pull the lever"); and the
+server's count falling to the chambered round as the magazine came out was taken for a shot, losing the live round of a reload with rounds left.
 
 Not checked: how either hold feels in the headset (row 161); the M40A5's paddle and the SV-98's catch are placed from the real guns, not measured.

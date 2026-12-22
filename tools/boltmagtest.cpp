@@ -211,6 +211,12 @@ int main() {
           "their spread rows after the M60E4's, the table's last, at 490 and 520 m/s");
     Check(Has(bolt, "loaded > g_boltLoadedWas && g_seatedAt && now - g_seatedAt < kBoltSeatedByHandMs") && Has(bolt, "the chamber as it was (work the bolt)"),
           "a magazine seated by hand keeps the chamber as it was (no live round till the bolt is worked)");
+    Check(Has(bolt, "} else if (loaded < g_boltLoadedWas && skin::MagazineOut()) {") &&
+              bolt.find("loaded < g_boltLoadedWas && skin::MagazineOut()") < bolt.find("const bool fired = turnbolt::Fire();"),
+          "the magazine out by hand is no shot: a live round chambered stays live through a reload with rounds left");
+    const std::string hands = ReadAll("src/hands.cpp");
+    Check(Has(hands, "if (magGun && skin::HeldTurnBolt())\r\n            g_heldDry = false;") || Has(hands, "if (magGun && skin::HeldTurnBolt())\n            g_heldDry = false;"),
+          "a turn bolt gun is never held dry by the lever's rule (its trigger is turnbolt's): it fires again once the bolt is worked after a reload by hand");
     const std::string mag = ReadAll("src/handmag.cpp");
     Check(Has(mag, "const bool onLever = gun.leverTravel > 0.0f && (crossedGrip") && Has(mag, "if (gun.leverTravel > 0.0f && toLever < kLeverReachGrip"),
           "no handle to take on a gun with none (leverTravel 0): a fist at the frame's origin chambered a round on the sim bench before");

@@ -11016,7 +11016,7 @@ void Update(const XrPosef& head) {
             switch (dry.what) {
             case pickrules::DrySeen::kRunDry:
                 g_heldDry = true;
-                Log("Held magazine: it's run dry: a new magazine, then the lever");
+                Log("Held magazine: it's run dry: a new magazine, then %s", skin::HeldTurnBolt() ? "the bolt" : "the lever");
                 break;
             case pickrules::DrySeen::kReloaded:
                 g_heldDry = false;
@@ -11043,6 +11043,10 @@ void Update(const XrPosef& head) {
             if (!dry.keepFiring)
                 g_heldFiringWas = dryFiring;
         }
+        // (A turn bolt's chamber is its own (hands_turnbolt.inl: TurnBoltWhyNot refuses the trigger till the bolt is home on a live round), so it's never
+        // "dry" here: no lever clears it (the M40A5's and the SV-98's have none), and once dry it refused every shot after a reload by hand.)
+        if (magGun && skin::HeldTurnBolt())
+            g_heldDry = false;
         if (magGun) {
             t.mag = heldMag.mag;
             if (heldMag.mag)
