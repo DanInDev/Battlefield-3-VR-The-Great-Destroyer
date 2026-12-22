@@ -1161,6 +1161,11 @@ RCON:RegisterCommand('bfvr.sync', RemoteCommandFlag.RequiresLogin, function(comm
 		local out = { 'OK', string.format('%s rof=%s rof_burst=%s fire_logic=%s bullets_per_shell=%s speed=%s mag=%s', weapon.name,
 			at(pf, 'fireLogic.rateOfFire'), at(pf, 'fireLogic.rateOfFireForBurst'), at(pf, 'fireLogic.fireLogicType'),
 			at(pf, 'shot.numberOfBulletsPerShell'), at(pf, 'shot.initialSpeed.z'), at(pf, 'ammo.magazineCapacity')) }
+		-- (#131, how fast the game brings a gun out, and #130, what starts its reload by itself: the names as Frostbite's data has them, '?' where this
+		-- build has no such field; read on the bench before any rule uses them)
+		table.insert(out, string.format('deploy=%s alt_deploy=%s reactivate=%s reload=%s reload_left=%s reload_threshold=%s always_auto_reload=%s',
+			at(firing, 'deployTime'), at(firing, 'altDeployTime'), at(firing, 'reactivateCooldownTime'), at(pf, 'fireLogic.reloadTime'),
+			at(pf, 'fireLogic.reloadTimeBulletsLeft'), at(pf, 'fireLogic.reloadThreshold'), at(pf, 'ammo.autoReplenishMagazine')))
 		if okSway and sway ~= nil then
 			table.insert(out, string.format('first_shot_mult=%s shooting_dec_scale=%s cam_spring=%s cam_damping=%s cam_minthr=%s dev_zoom=%s gdev_zoom=%s dev_nozoom=%s gdev_nozoom=%s',
 				at(sway, 'firstShotRecoilMultiplier'), at(sway, 'shootingRecoilDecreaseScale'), at(sway, 'cameraRecoil.springConstant'),
