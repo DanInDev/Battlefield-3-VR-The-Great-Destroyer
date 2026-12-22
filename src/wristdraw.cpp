@@ -309,6 +309,19 @@ void Present(IDXGISwapChain* swap) {
     // The server's points switch (bfvr.sync points, #68): its messages out of the eyes while it's off, panels or not.
     // With the panels on they're beside the gun (worldmarks.h): the game's line of words out too.
     overlay::SetHudExtraHole(!together ? nullptr : !posebridge::PointsShown() ? hudsafe::kPoints : config::Get().togetherWristPanels ? hudsafe::kPointsWords : nullptr);
+    // A dropped kit's place for a hand reaching for it (#23, kitgrab.h), panels or not: from the real head's pose, never wristtest's made-up one.
+    if (together && views::Active()) {
+        wristglance::Pose realHead;
+        bool fresh = false;
+        {
+            std::lock_guard<std::mutex> lock(g_headMutex);
+            realHead = g_head;
+            fresh = g_headAt && GetTickCount64() - g_headAt < 200;
+        }
+        views::BuiltCameras kitCams;
+        if (fresh && views::LastCameras(kitCams) && !kitCams.offCentre)
+            worldmarks::NoteKitPlace(realHead, kitCams);
+    }
     // The HUD grab only while the panels are on: off, the HUD's draws are drawn once each as before. (The brow's objectives below.)
     if (!on || !swap || !views::Active()) {
         WantGrab(!on ? 0 : test == 3 ? 2 : 0);  // (the minimap is the mod's own: the grab only for wristtest 3, #89)

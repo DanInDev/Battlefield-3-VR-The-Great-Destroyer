@@ -609,7 +609,7 @@ void KitGrabStep(ULONGLONG now) {
     if (out.took >= 0)
         Log("Kit grab: the %s fist closed on the dropped kit: the game's interact held (its own pickup)", kSide[out.took]);
     if (out.letGo >= 0)
-        Log("Kit grab: the %s hand's hold let go (%s)", kSide[out.letGo], !in.kit ? "the kit gone or taken" : in.hand[out.letGo].squeeze > kitgrab::kOpen ? "held its longest" : "the fist opened");
+        Log("Kit grab: the %s hand's hold let go (%s)", kSide[out.letGo], !in.kit ? "the kit gone or taken" : !in.hand[out.letGo].tracked ? "the hand not tracked" : in.hand[out.letGo].squeeze > kitgrab::kOpen ? "held its longest" : "the fist opened");
 }
 bool g_aProfile = false;
 ULONGLONG g_aSince = 0;

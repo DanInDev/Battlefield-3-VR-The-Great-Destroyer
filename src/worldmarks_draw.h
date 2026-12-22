@@ -35,8 +35,11 @@ void NoteBrow(bool shown);
 // Any thread.
 void SayEmpty();
 // The dropped kit the prompt names ("K", #23), in the tracking space the controllers are read in (input::HandPose): its place on the ground as the
-// last frame drawn put it there (the prompt floats 0.45 m over it). False with no kit prompt drawn in the last 250 ms. Any thread.
+// last frame put it there (NoteKitPlace; the prompt floats 0.45 m over it). False with none placed in the last 250 ms. Any thread.
 bool KitInRoom(float (&out)[3]);
+// Each frame the eyes are drawn in together mode, wrist panels on or off (wristdraw::Present): the kit prompt's place put into the controllers'
+// space from the head's pose there and the frame's cameras (views.h). Render thread.
+void NoteKitPlace(const wristglance::Pose& head, const views::BuiltCameras& cams);
 // Anything to draw this frame. Render thread.
 bool Wanted(float brow);
 void Draw(const Frame& frame);
