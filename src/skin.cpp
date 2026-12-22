@@ -14925,14 +14925,31 @@ private:
 
 #include "skin_itemdraws.inl"  // the knife's, grenade's and gadgets' draws kept for the body and the hand (#55, #97)
 
+#include "skin_partlog.inl"  // (#47: which parts ride the held gun, said once)
+
 bool DrawHeldPart(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, INT base) {
     const Upload& u = t_upload;
     if (!g_heldOn.load(std::memory_order_relaxed) || !u.resource || u.bytes.size() != kGloveUploadSize || !PlayersOwn(u.bytes))
         return false;
     // The guns the mod knows, drawn just now, or the train's pistol.
     const uint32_t frameNow = g_frameSerial.load(std::memory_order_relaxed);
-    if (frameNow - g_rifleFrame.load(std::memory_order_relaxed) <= 2 || frameNow - g_launcherFrame.load(std::memory_order_relaxed) <= 2 || skin::TrainPistolInHand())
+    if (frameNow - g_rifleFrame.load(std::memory_order_relaxed) <= 2 || frameNow - g_launcherFrame.load(std::memory_order_relaxed) <= 2 || skin::TrainPistolInHand()) {
+        // The M416's own draws with no row ride it (#47, skin_partlog.inl RideRiflePart); not the launcher's or the train pistol's.
+        if (frameNow - g_rifleFrame.load(std::memory_order_relaxed) <= 2 && frameNow - g_launcherFrame.load(std::memory_order_relaxed) > 2 && !skin::TrainPistolInHand()) {
+            ID3D11DepthStencilState* s = nullptr;
+            UINT ref = 0;
+            ctx->OMGetDepthStencilState(&s, &ref);
+            if (s)
+                s->Release();
+            if (ref == kFirstPersonStencil) {
+                if (RideRiflePart(which, ctx, count, start, base, u, frameNow))
+                    return true;
+                if (g_gunPartLog.load(std::memory_order_relaxed))
+                    NotePartPath('F', 0, count, start);
+            }
+        }
         return false;
+    }
     ID3D11DepthStencilState* state = nullptr;
     UINT stencil = 0;
     ctx->OMGetDepthStencilState(&state, &stencil);
@@ -15529,6 +15546,8 @@ bool DrawHeldPart(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, I
         Compose(t.launcherPose, inverse, delta);
         for (UINT k = 0; k < kPaletteBones; ++k)
             MoveBy(delta, bones + k * 12);
+        if (t.gun && !colour && !depth && g_gunPartLog.load(std::memory_order_relaxed))
+            NotePartPath('M', kind.bodyIndices, count, start);  // (#47)
         const float* drawnFrom = game;  // the bones it's drawn from: the game's now, or as a hand last held it
         if (t.gun) {
             // (Only with the game's arms at rest on it: let go of in the middle of the game's own reload, it lies as it rests, not with its magazine or

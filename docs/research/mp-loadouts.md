@@ -31,7 +31,13 @@ way through a list. VU unlocks everything at rank 0.
    rifles, 8x on sniper rifles: maybe two models).
 4. **Every rail, barrel and underbarrel part is unknown** except the M416's own: foregrip, bipods, suppressors, flash
    suppressor, heavy barrel, laser, light, sight and side rails, the KH2002's front grip, the M1014's tube extension.
-   Without a row a part is drawn where the game holds its gun (it floats when the gun moves to the hand).
+   ~~Without a row a part is drawn where the game holds its gun (it floats when the gun moves to the hand).~~ **Out of date (#47, bench
+   2026-12-22, `gunpartlog`):** on a gun with a held row (`kHeldKinds`) in the hand, every draw of the player's own palette rides its body
+   whether it has a row or not (skin.cpp DrawHeldPart moves the whole palette by the body's move): on the L85A2 `2178`, `282`, `714`, the
+   ACOG, and on the M16A4 its foregrip `1350/17325` and bipod `2952/…` all logged "moved with the held gun's body". Only the M416 (the
+   rifle's own path, DrawGun) left its unrowed parts floating (its suppressor `282/…`, `2178/…`); they now take its body's move
+   (`skin_partlog.inl` RideRiflePart) and are hidden with it when it's put away. Still floating: a part of a gun with no held row, and an
+   M416 part while the M416 lies or flies.
 5. **A key collision:** the laser's target pointer draws `12/0`, the M416 ACOG's reticle key, and the probe tags it `P`
    (seen on the UMP-45, PKP, MK11, M40A5). A `48/0` (the PK-A's glass key) came with the AEK-971's M145, and an `18/0`
    (a Kobra part's key) with the AEK-971 (M145) and the G36C (EoTech), not with the M416's EoTech: whose part it is isn't
