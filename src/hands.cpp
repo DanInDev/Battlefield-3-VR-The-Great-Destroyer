@@ -10728,9 +10728,9 @@ void Update(const XrPosef& head) {
                 const float belt[3] = {tipHanging[0] - pinchOnMag[0], tipHanging[1] - pinchOnMag[1], tipHanging[2] - pinchOnMag[2]};
                 const float side = b.anchor[0] < 0.0f ? -1.0f : 1.0f;  // (from the side its belt comes from: the M240's and the M249's left, the PKP's right)
                 const float feed[3] = {b.feed[0] + 0.06f * side - pinchOnMag[0], b.feed[1] + 0.02f - pinchOnMag[1], b.feed[2] - pinchOnMag[2]};
-                // A box whose way lifts it off its tray before it goes (the M60E4's: 3.8 cm up as it tips, then left and down): drawn off through each of
-                // its way's rows between 3.5 and 4.2 s, as heldtest 1 draws the P90's; a straight line from the seat to the way's end leaves the way and the
-                // box stays on. Every other belt gun's way goes out from the start: its straight pull as before.
+                // A box whose way lifts it off its tray before it goes (the M60E4's: 3.8 cm up as it tips, then left and down; the PKP's 1.7 cm at its
+                // grab): drawn off through each of its way's rows between 3.5 and 4.2 s, as heldtest 1 draws the P90's; a straight line from the seat to the
+                // way's end left the M60E4's box on (2026-12-22). The M249's way (0.2 cm up) and the M240 (no way): their straight pull as before.
                 std::vector<Key> wayKeys;
                 if (magGun->way) {
                     const handmag::BoxWay& w = *magGun->way;
