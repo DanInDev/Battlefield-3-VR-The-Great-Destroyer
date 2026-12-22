@@ -24,7 +24,7 @@ still to come for most of them.
 | M9 | Sidearm | yes, its own fit | by hand, not yet tried on a server | on the M1911's rig; no scripted bench check reaches it yet (#115) |
 | MP-443 | Sidearm | yes, its own fit | by hand, not yet tried on a server | on the M1911's rig; no scripted bench check reaches it yet (#115) |
 | Glock 18 | Sidearm | yes, its own fit | by hand, not yet tried on a server | on the M1911's rig; no scripted bench check reaches it yet (#115) |
-| .44 Magnum | Sidearm | yes, learned (placeholder weight) | game reload only (right A held) | a revolver: its cylinder not worked by hand yet |
+| .44 Magnum | Sidearm | yes, its own fit | by hand | its cylinder by hand: latch, crane, ejector, speedloader (taurus44rows.h, cylinder.h; the server's counts 2026-12-20) |
 | UMP-45 | PDW | yes, its own fit | by hand |  |
 | MP7 | PDW | yes, its own fit | game reload only (right A held) | its reload not recorded yet |
 | P90 | PDW | yes, its own fit | by hand |  |
@@ -36,7 +36,7 @@ still to come for most of them.
 | SCAR-H | Carbine | yes, its own fit | by hand |  |
 | G36C | Carbine | yes, its own fit | by hand |  |
 | SG 553 | Carbine | yes, its own fit | by hand |  |
-| ACW-R (ACR) | Carbine | yes, learned (placeholder weight) | game reload only (right A held) | placeholder recoil and bullet speed |
+| ACW-R (ACR) | Carbine | yes, its own fit | by hand | its own row (acrrows.h, 2026-12-20); by hand on our server 2026-12-22 |
 | AK-74M | Assault rifle | yes, its own fit | by hand |  |
 | AN-94 | Assault rifle | yes, its own fit | by hand |  |
 | AEK-971 | Assault rifle | yes, its own fit | by hand |  |
@@ -44,8 +44,8 @@ still to come for most of them.
 | G3A3 | Assault rifle | yes, its own fit | by hand |  |
 | M16A4 | Assault rifle | yes, its own fit | by hand |  |
 | F2000 | Assault rifle | yes, its own fit | by hand |  |
-| A-91 | Assault rifle | yes, learned (placeholder weight) | game reload only (right A held) |  |
-| L85A2 | Assault rifle | yes, learned (placeholder weight) | game reload only (right A held) | placeholder recoil and bullet speed |
+| A-91 | Assault rifle | yes, its own fit | by hand | a bullpup, rocked in 4.5 degrees (a91rows.h); by hand on our server 2026-12-22 |
+| L85A2 | Assault rifle | yes, its own fit | by hand | a bullpup (l85a2rows.h); by hand on our server 2026-12-22 |
 | M416 | Assault rifle | yes, its own fit | by hand, not yet tried on a server | the campaign's own rifle: its magazine by the campaign's pouch path (#116) |
 | RPK-74M | LMG | yes, its own fit | by hand |  |
 | M240B | LMG | yes, its own fit | by hand (the belt) |  |
@@ -53,7 +53,7 @@ still to come for most of them.
 | PKP | LMG | yes, its own fit | by hand (the belt) |  |
 | Type 88 | LMG | yes, learned (placeholder weight) | game reload only (right A held) |  |
 | M60E4 | LMG | yes, learned (placeholder weight) | game reload only (right A held) |  |
-| M27 IAR | LMG | yes, learned (placeholder weight) | game reload only (right A held) |  |
+| M27 IAR | LMG | yes, its own fit | by hand | its own row (m27rows.h); by hand on our server 2026-12-22 |
 | M1014 | Shotgun | yes, its own fit | by hand, not yet tried on a server | shells one at a time |
 | Saiga 12K | Shotgun | yes, its own fit | by hand |  |
 | 870 MCS | Shotgun | yes, its own fit | by hand, not yet tried on a server | shells one at a time, the pump by hand |
@@ -61,8 +61,8 @@ still to come for most of them.
 | DAO-12 | Shotgun | yes, learned (placeholder weight) | game reload only (right A held) |  |
 | Mk11 Mod 0 | Sniper rifle | yes, its own fit | by hand |  |
 | M98B | Sniper rifle | yes, its own fit | game reload only (right A held) | its magazine and bolt by hand not built yet (m98brows.h) |
-| M39 EMR | Sniper rifle | yes, learned (placeholder weight) | game reload only (right A held) |  |
-| SVD | Sniper rifle | yes, learned (placeholder weight) | game reload only (right A held) |  |
+| M39 EMR | Sniper rifle | yes, its own fit | by hand | its magazine on a raked well (m39rows.h); by hand on our server 2026-12-22 |
+| SVD | Sniper rifle | yes, its own fit | by hand | rocked in, its bolt held open on the empty one (svdrows.h); by hand on our server 2026-12-22 |
 | M40A5 | Sniper rifle | yes, learned (placeholder weight) | game reload only (right A held) |  |
 | SV-98 | Sniper rifle | yes, learned (placeholder weight) | game reload only (right A held) |  |
 <!-- /gunstatus table -->

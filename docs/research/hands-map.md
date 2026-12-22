@@ -44,6 +44,12 @@ then `heldtest 1` (a magazine) or `heldtest 7` (a belt): the old one out, a fres
   pouch), the M1014 and 870 MCS (shells one at a time: no scripted test loads a tube), the learned guns (none has a magazine by hand). Every gun's mechanics row exists (`gunfacts.h`,
 the shadow logs them), none acts yet but the M1911's.
 
+**The six new rows, 2026-12-22 (the overnight run).** The same scripted run on the ACR, M27 IAR, L85A2, A-91, SVD and M39 EMR (their rows of
+2026-12-20, on by default in together mode), each emptied then `heldtest 1`: out, home, the server's count right on every one: ACR 0/216 -> 26/190,
+M27 IAR 0/230 -> 45/185, L85A2 0/217 -> 30/187, A-91 0/217 -> 30/187, SVD 0/88 -> 10/78, M39 EMR 0/88 -> 10/78 (the M4A1 first as the control,
+0/217 -> 30/187). `gunstatus.h` had them still as learned guns with the game's reload only. **Pitfall:** `heldtest` keeps its value when its line is
+taken away, and the scripted hand starts only when it changes: between guns set `heldtest 0`, else the second gun's run never starts.
+
 **The six left untried, 2026-12-21 (#115).** The same scripted run (`standin 1`, `benchhands 1`, both sim controllers lost, the gun given into its
 slot: `bfvr.sync give <me> <unlock> <slot>`, a sidearm in 1, else the give replaces slot 0; `ammo <me> empty`, `heldtest 1`), the M4A1 first as the control
 (0/124 -> 30/94 on the server):
