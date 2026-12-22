@@ -54,6 +54,7 @@ struct Objective {
     int team = 0;      // its owner (0 nobody)
     char state = 'n';  // c held, x changing hands, n neither
     float pos[3] = {};  // the world's metres
+    char tag[40] = {};  // an M-COM's data's instance id, when the Lua sends it (an 8th field, for the log: which interactions are stations)
 };
 
 struct Round {
@@ -98,7 +99,7 @@ inline bool Parse(const char* line, Round& out) {
             entry[len] = 0;
             Objective o;
             char kind = 0, label = 0, state = 0;
-            if (std::sscanf(entry, "%c,%c,%d,%c,%f,%f,%f", &kind, &label, &o.team, &state, &o.pos[0], &o.pos[1], &o.pos[2]) == 7 &&
+            if (std::sscanf(entry, "%c,%c,%d,%c,%f,%f,%f,%39[A-Za-z0-9-]", &kind, &label, &o.team, &state, &o.pos[0], &o.pos[1], &o.pos[2], o.tag) >= 7 &&
                 (kind == 'F' || kind == 'M') && std::isfinite(o.pos[0]) && std::isfinite(o.pos[1]) && std::isfinite(o.pos[2])) {
                 o.kind = kind;
                 o.label = (label >= 'A' && label <= 'G') ? label : '?';

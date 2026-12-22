@@ -8,6 +8,8 @@
 #include <algorithm>
 #include <atomic>
 #include <cmath>
+#include <cstdio>
+#include <cstring>
 #include <mutex>
 #include <vector>
 
@@ -45,6 +47,7 @@ Notice g_notice;  // (the render thread's: DrawScore)
 Prompt g_prompt;
 uint64_t g_promptAt = 0;
 bool g_peopleAny = false;
+std::atomic<bool> g_downAny{false};  // a teammate down among those last told (Wanted reads it without the lock)
 std::atomic<bool> g_brow{false};
 
 // The render thread's.
@@ -73,7 +76,7 @@ struct Pic {
 ID3D11Device* g_madeOn = nullptr;  // (compared only)
 bool g_made = false;
 wristpanel::Painter g_painter;
-Pic g_person[3], g_hit[2], g_scorePic[2], g_promptPic;
+Pic g_person[4], g_hit[2], g_scorePic[2], g_promptPic;
 std::vector<unsigned char> g_scoreRgba, g_masked;
 // (#127: each text of the column drawn once into a strip of its own, the column composed from the strips each frame it moves)
 struct Strip {
@@ -99,6 +102,8 @@ bool Make(ID3D11Device* device) {
         PersonPicture(people[i], rgba);
         g_made = g_made && g_person[i].Make(device, kMark, kMark, rgba);
     }
+    RevivePicture(kReviveInk, rgba);
+    g_made = g_made && g_person[3].Make(device, kMark, kMark, rgba);
     for (int i = 0; i < 2; ++i) {
         HitPicture(i ? kKillInk : kHitInk, rgba);
         g_made = g_made && g_hit[i].Make(device, kMark, kMark, rgba) && g_scorePic[i].Make(device, kScoreW, kScoreH, nullptr);
@@ -129,6 +134,17 @@ bool PaintBoth(const Frame& f, const wristpanel::Quad& quad, ID3D11ShaderResourc
 
 V3 InHead(const Frame& f, const float (&world)[3]) { return objmarks::ToHead(world, f.cams->headRows, f.cams->headEye); }
 
+// A defibrillator in the kit (the Lua's slots: "Weapons/Gadgets/Defibrillator/Defibrillator"): the teammates down are marked without the brow.
+bool Medic() {
+    gunslots::Slots slots;
+    if (!posebridge::GunSlots(slots))
+        return false;
+    for (const auto& name : slots.name)
+        if (std::strstr(name, "Defibrillator"))
+            return true;
+    return false;
+}
+
 void DrawPeople(const Frame& f) {
     Crowd::Shown shown[kMostPeople];
     int n = 0;
@@ -136,11 +152,38 @@ void DrawPeople(const Frame& f) {
         std::lock_guard<std::mutex> hold(g_lock);
         n = g_crowd.Now(f.now, f.seconds, shown);
     }
+    // The teammates down who can be revived: for a medic, always (the owner, 2026-12-22: "draw the defib icon on friendlies that can be revived,
+    // if you are a medic"); for anyone else nothing.
+    const bool medic = Medic();
+    int down = 0, downDrawn = 0;
+    for (int i = 0; i < n; ++i) {
+        if (shown[i].kind != 'D')
+            continue;
+        ++down;
+        if (!medic)
+            continue;
+        const float over[3] = {shown[i].pos[0], shown[i].pos[1] + 1.0f, shown[i].pos[2]};
+        wristpanel::Quad quad;
+        float at[2][2] = {};
+        if (QuadAt(f.head, InHead(f, over), PersonDegrees(objmarks::Distance(over, f.cams->headEye)) * 1.4f, 1.0f, 1.0f, quad) &&
+            PaintBoth(f, quad, g_person[3].view, shown[i].level, at))
+            ++downDrawn;
+    }
+    static uint64_t s_saidDown = 0;
+    if (down && f.now - s_saidDown >= 5000) {
+        s_saidDown = f.now;
+        if (medic)
+            Log("World marks: %d teammates down who can be revived, a medic: %d of their marks in view", down, downDrawn);
+        else
+            Log("World marks: %d teammates down who can be revived, not marked (no defibrillator in the kit)", down);
+    }
     if (f.brow <= 0.0f)
         return;
     int drawn[3] = {};
     float at[2][2] = {}, enemyAt[2] = {};
     for (int i = 0; i < n; ++i) {
+        if (shown[i].kind == 'D')
+            continue;
         const int which = shown[i].kind == 'S' ? 0 : shown[i].kind == 'T' ? 1 : 2;
         const float over[3] = {shown[i].pos[0], shown[i].pos[1] + kOverHead, shown[i].pos[2]};
         const V3 local = InHead(f, over);
@@ -437,7 +480,8 @@ bool Answer(const char* request, int& status, std::string& body) {
         ok = ParsePeople(request + 12, told);
         std::lock_guard<std::mutex> hold(g_lock);
         if (ok)
-            g_crowd.Tell(told, now), g_peopleAny = told.count > 0;
+            g_crowd.Tell(told, now), g_peopleAny = told.count > 0,
+            g_downAny = std::any_of(told.item, told.item + told.count, [](const Person& p) { return p.kind == 'D'; });
         body = g_brow.load() ? "brow" : "calm";
     } else {
         const char* what = request + 10;
@@ -478,8 +522,9 @@ bool Wanted(float brow) {
     WatchGun(now);
     if (g_notice.Level(now) > 0.0f)
         return true;
+    const bool medic = g_downAny && Medic();
     std::lock_guard<std::mutex> hold(g_lock);
-    return (brow > 0.0f && g_peopleAny) || g_hits.Any() || g_score.Level(now) > 0.0f || (g_prompt.kind && now - g_promptAt < kPromptKept) || g_promptFade.Level() > 0.0f;
+    return medic || (brow > 0.0f && g_peopleAny) || g_hits.Any() || g_score.Level(now) > 0.0f || (g_prompt.kind && now - g_promptAt < kPromptKept) || g_promptFade.Level() > 0.0f;
 }
 
 void Draw(const Frame& f) {

@@ -191,12 +191,13 @@ void Answer(SOCKET client) {
             g_objAt = GetTickCount64();
         }
         if (ok && changed) {
-            char list[400] = "";
+            char list[900] = "";
             size_t used = 0;
-            for (int i = 0; i < round.count && used + 48 < sizeof(list); ++i) {
+            for (int i = 0; i < round.count && used + 96 < sizeof(list); ++i) {
                 const objmarks::Objective& o = round.item[i];
-                used += std::snprintf(list + used, sizeof(list) - used, "%s%s %c team %d%s at (%.0f, %.0f, %.0f)", i ? "; " : "", o.kind == 'M' ? "M-COM" : "flag",
-                                      o.label, o.team, o.state == 'c' ? " held" : o.state == 'x' ? " changing hands" : "", o.pos[0], o.pos[1], o.pos[2]);
+                used += std::snprintf(list + used, sizeof(list) - used, "%s%s %c team %d%s at (%.0f, %.0f, %.0f)%s%s", i ? "; " : "", o.kind == 'M' ? "M-COM" : "flag",
+                                      o.label, o.team, o.state == 'c' ? " held" : o.state == 'x' ? " changing hands" : "", o.pos[0], o.pos[1], o.pos[2],
+                                      o.tag[0] ? " id " : "", o.tag);
             }
             Log("Pose bridge: the round's objectives from the client Lua: %d (capture points seen %d, M-COM stations %d; we are team %d)%s%s", round.count,
                 round.flagsSeen, round.mcomsSeen, round.myTeam, round.count ? ": " : "", list);

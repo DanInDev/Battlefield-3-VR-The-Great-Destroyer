@@ -41,6 +41,15 @@ void Lines() {
           "a squad mate and an enemy read, the broken one skipped: %d", p.count);
     Check(ParsePeople("- HTTP/1.1", p) && p.count == 0, "\"-\": nobody");
     Check(!ParsePeople("X,1,2,3,4 HTTP/1.1", p), "an unknown kind refused");
+    Check(ParsePeople("D,4,1,2,3_T,5,4,5,6 HTTP/1.1", p) && p.count == 2 && p.item[0].kind == 'D' && p.item[0].id == 4, "a teammate down (D) read");
+    {
+        unsigned char rgba[kMark * kMark * 4];
+        RevivePicture(kReviveInk, rgba);
+        const auto alpha = [&](int x, int y) { return rgba[(y * kMark + x) * 4 + 3]; };
+        Check(alpha(32, 32) == 255 && alpha(32, 20) == 255 && alpha(20, 20) < 255 && alpha(32, 5) == 255 && alpha(1, 1) == 0,
+              "the revive mark: a cross in a ring (middle %d, arm %d, between %d, ring %d, corner %d)", alpha(32, 32), alpha(32, 20), alpha(20, 20),
+              alpha(32, 5), alpha(1, 1));
+    }
     float at[3];
     char word = 0;
     Check(ParsePoint("-166.9_65.07_-509.5 HTTP/1.1", at) && Close(at[0], -166.9f, 1e-3f) && Close(at[2], -509.5f, 1e-3f), "a hit's place");

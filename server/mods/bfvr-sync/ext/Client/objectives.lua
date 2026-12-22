@@ -12,7 +12,16 @@ local kEvery = 2.0
 local kAgain = 10.0
 local kSame = 3.0 -- M-COM interactions this close are one station (metres)
 
-local state = { due = 0, said = nil, told = 0, sinceTold = 0 }
+local state = { due = 0, said = nil, told = 0, sinceTold = 0, clock = 0 }
+
+-- Rush's stations live (the owner's Metro test, 2026-12-22: late in the round C and D marks where nothing was): the level keeps a pair of
+-- interactions that are never armed or destroyed, in every stage (on Metro at (-183, -387) and (-167, -436)), and the mod lettered them with
+-- the live two. A stage's two come together; one destroyed is gone from the list. So a station still there when newer ones came, kStage s and
+-- more after it was first seen, belongs to no stage: left out from then on (till the list empties: a new round, a new level). In the first
+-- stage they all came at once and can't be told apart this way: each one's data's instance id goes with its entry (8th field, which the DLL
+-- logs and older DLLs ignore) to find what the other pair is.
+local kStage = 5.0
+local stations = {}  -- '<x>,<z>' to { first = clock when first seen, stale = true once newer came }
 
 local function position(entity)
 	local ok, t = pcall(function() return SpatialEntity(entity).transform.trans end)
@@ -92,16 +101,37 @@ local function mcoms(entries)
 				return
 			end
 		end
-		table.insert(found, { x, y, z })
+		local okId, id = pcall(function() return tostring(entity.data.instanceGuid) end)
+		id = okId and id ~= nil and string.gsub(id, '[^%w%-]', '') or '-'
+		table.insert(found, { x, y, z, string.format('%.0f,%.0f', x, z), id })
 	end)
+	-- Which are live: see kStage above.
+	local now, here, newest = state.clock, {}, -1
 	for _, p in ipairs(found) do
-		table.insert(entries, string.format('M,-,2,n,%.1f,%.1f,%.1f', p[1], p[2], p[3]))
+		here[p[4]] = true
+		if stations[p[4]] == nil then
+			stations[p[4]] = { first = now, stale = false }
+		end
+		newest = math.max(newest, stations[p[4]].first)
+	end
+	for key, s in pairs(stations) do
+		if not here[key] then
+			stations[key] = nil
+		elseif s.first < newest - kStage then
+			s.stale = true
+		end
+	end
+	for _, p in ipairs(found) do
+		if not stations[p[4]].stale then
+			table.insert(entries, string.format('M,-,2,n,%.1f,%.1f,%.1f,%s', p[1], p[2], p[3], p[5]))
+		end
 	end
 	return #found
 end
 
 function O.Update(deltaTime, baseUrl)
 	state.due = state.due - deltaTime
+	state.clock = state.clock + deltaTime
 	state.sinceTold = state.sinceTold + deltaTime
 	if state.due > 0 then
 		return
@@ -165,6 +195,7 @@ function O.Mates(deltaTime, baseUrl)
 end
 
 function O.Forget()
+	stations = {}
 	state.said = nil
 	mates.said = nil
 end

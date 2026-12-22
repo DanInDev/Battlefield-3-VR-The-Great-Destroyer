@@ -56,6 +56,10 @@ void TestParse() {
     ok = objmarks::Parse("1/2/0/F,A,1,c,1,2_F,B,2,n,4,5,6", r);
     Check(ok && r.count == 1 && r.item[0].label == 'B', "a broken entry skipped, the next read");
     Check(!objmarks::Parse("junk", r) && r.count == 0, "a broken line refused");
+    ok = objmarks::Parse("1/0/4/M,-,2,n,-37,67,-16,6A1F2B3C-0000-4D5E-8F90-AB12CD34EF56_M,-,2,n,-85,70,-14,- HTTP/1.1", r);
+    Check(ok && r.count == 2 && std::strcmp(r.item[0].tag, "6A1F2B3C-0000-4D5E-8F90-AB12CD34EF56") == 0 && std::strcmp(r.item[1].tag, "-") == 0 &&
+              Close(r.item[0].pos[2], -16.0f, 1e-4f),
+          "an M-COM's 8th field (its data's id, 0.2.26) kept for the log, its place read as before");
     ok = objmarks::Parse("1/0/2/M%2C-%2C2%2Cn%2C300%2C10%2C0%7EM,%3F,2,n,-120,12,5", r);
     Check(ok && r.count == 2 && r.item[0].label == 'B' && r.item[1].label == 'A' && r.item[0].kind == 'M', "M-COMs (encoded commas, ~ and ?) lettered across the map: %c %c",
           r.item[0].label, r.item[1].label);
