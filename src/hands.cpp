@@ -2657,6 +2657,9 @@ uint32_t g_hangKnownKind[skin::kHangs] = {};  // (each place's kind remembered t
 // and when (HandTargets), so a let-go flies from there to the sling (SlingStep).
 std::atomic<int> g_slingDrawAsk{-1};
 std::atomic<int> g_arrivalDrawAsk{-1};  // (SlingDrawOnArrival)
+std::atomic<int> g_drawAtHandSlot{-1};  // (#131: DrawAtHand's slot, -1 none) and since when
+std::atomic<ULONGLONG> g_drawAtHandAt{0};
+constexpr ULONGLONG kDrawAtHandMs = 2000;  // (a retried key's switch at 1.2 s, the arrival's wait up to 0.6 s after: within it)
 float g_slingFrom[12] = {};
 ULONGLONG g_slingFromAt = 0;
 
@@ -7944,6 +7947,7 @@ void FreeHands(skin::HandTargets& t, const float* fromHead, const float* toView,
             const ULONGLONG waited = tick - s_at;
             if (waited > 1000 || g_grasp.holder != Holder::kStowed || SqueezeOf(s_side) < 0.5f || h.magazine || h.round40 || h.rocket) {
                 s_side = -1;  // (in a hand already, let go of meanwhile, the hand full, or no gun came)
+                g_drawAtHandSlot.store(-1, std::memory_order_relaxed);  // (#131: the gun drawn at the hand from the press: off it, onto the body)
             } else if (s_changedAt + 250 >= s_at || waited >= 600) {
                 g_slingDrawAsk.store(s_side);
                 s_side = -1;
@@ -13170,6 +13174,11 @@ bool GunStowed() {
 void SlingDraw(int side) {
     if (side == 0 || side == 1)
         g_slingDrawAsk.store(side);
+}
+
+void DrawAtHand(int slot) {
+    g_drawAtHandAt.store(GetTickCount64(), std::memory_order_relaxed);
+    g_drawAtHandSlot.store(slot, std::memory_order_relaxed);
 }
 
 void SlingDrawOnArrival(int side) {
