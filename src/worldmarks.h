@@ -48,7 +48,7 @@ inline bool Finite(const float (&p)[3]) { return std::isfinite(p[0]) && std::isf
 inline constexpr int kMostPeople = 48;
 
 struct Person {
-    char kind = 'T';  // S our squad, T our team, E a spotted enemy
+    char kind = 'T';  // S our squad, T our team, E a spotted enemy, D a teammate down who can be revived (the owner, 2026-12-22)
     int id = -1;      // the player's
     float pos[3] = {};
 };
@@ -66,7 +66,7 @@ inline bool ParsePeople(const char* line, People& out) {
         const size_t end = s.find('_', at);
         const std::string entry = s.substr(at, end == std::string::npos ? std::string::npos : end - at);
         Person p;
-        if (std::sscanf(entry.c_str(), "%c,%d,%f,%f,%f", &p.kind, &p.id, &p.pos[0], &p.pos[1], &p.pos[2]) == 5 && (p.kind == 'S' || p.kind == 'T' || p.kind == 'E') &&
+        if (std::sscanf(entry.c_str(), "%c,%d,%f,%f,%f", &p.kind, &p.id, &p.pos[0], &p.pos[1], &p.pos[2]) == 5 && (p.kind == 'S' || p.kind == 'T' || p.kind == 'E' || p.kind == 'D') &&
             Finite(p.pos))
             out.item[out.count++] = p;
         if (end == std::string::npos)
@@ -565,6 +565,7 @@ inline float PersonDegrees(float metres) {
 inline constexpr int kMark = 64;
 inline constexpr unsigned char kSquadInk[3] = {110, 230, 90}, kTeamInk[3] = {70, 170, 255}, kEnemyInk[3] = {255, 96, 40};
 inline constexpr unsigned char kHitInk[3] = {255, 255, 255}, kKillInk[3] = {255, 50, 40};
+inline constexpr unsigned char kReviveInk[3] = {90, 235, 120};  // a teammate down, for a medic: BF3's revive green
 
 inline void Put(unsigned char* p, const unsigned char* ink, float cover, float edge) {
     // The ink over its dark edge, both over nothing.
@@ -583,6 +584,21 @@ inline void PersonPicture(const unsigned char* ink, unsigned char (&rgba)[kMark 
             // Inside: below the top edge (y 12) and above the sides running from (24, 12) down to the point (0, 52).
             const float top = py - 12.0f, side = (24.0f * (52.0f - py) - 40.0f * px) / std::sqrt(24.0f * 24.0f + 40.0f * 40.0f);
             const float in = top < side ? top : side;
+            Put(&rgba[(y * kMark + x) * 4], ink, Unit(in + 0.5f), Unit(in + 4.5f));
+        }
+}
+// A teammate down who can be revived, for a medic: a cross in a ring (BF3's own revive icon is gone with the names over people, kNames).
+inline void RevivePicture(const unsigned char* ink, unsigned char (&rgba)[kMark * kMark * 4]) {
+    for (int y = 0; y < kMark; ++y)
+        for (int x = 0; x < kMark; ++x) {
+            const float px = std::fabs(x + 0.5f - kMark * 0.5f), py = std::fabs(y + 0.5f - kMark * 0.5f);
+            const float r = std::sqrt(px * px + py * py);
+            const float ring = 3.0f - std::fabs(r - 27.0f);
+            // The cross: arms 7 wide each side of the middle, 17 long.
+            const float bar = [](float a, float b) { const float w = 7.0f - a, l = 17.0f - b; return w < l ? w : l; }(px, py);
+            const float bar2 = [](float a, float b) { const float w = 7.0f - a, l = 17.0f - b; return w < l ? w : l; }(py, px);
+            const float cross = bar > bar2 ? bar : bar2;
+            const float in = ring > cross ? ring : cross;
             Put(&rgba[(y * kMark + x) * 4], ink, Unit(in + 0.5f), Unit(in + 4.5f));
         }
 }

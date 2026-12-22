@@ -89,6 +89,19 @@ local function tellPeople(baseUrl, me)
 			end
 			local soldier = player.soldier
 			if soldier == nil or not soldier.isAlive then
+				-- A teammate down who can be revived (D): the DLL marks them for a medic (the owner, 2026-12-22). Their body is the player's
+				-- corpse while the game lets a defibrillator bring them back; gone (or isInteractiveManDown false) once they can't be.
+				if tonumber(player.teamId) ~= team then
+					return
+				end
+				local corpse = player.corpse
+				if corpse == nil or not corpse.isInteractiveManDown then
+					return
+				end
+				local c = corpse.worldTransform.trans
+				if c:Distance(eye) < kFar then
+					table.insert(entries, string.format('D,%d,%.2f,%.2f,%.2f', player.id, c.x, c.y, c.z))
+				end
 				return
 			end
 			local kind
