@@ -1135,7 +1135,11 @@ inline bool IsOwn(const OwnYaws& o, float yaw, uint64_t now) {
 }
 // This frame's move of the game's own since the yaw written (radians, the shortest way), a gun in hand or not, weapon.txt "scripted" on or off; own: the
 // yaw it moved to is one the mod wrote (IsOwn; asked in together mode alone).
-inline Jump JudgeJump(JumpWatch& w, float moved, bool armed, bool scriptedOn, uint64_t now, bool own = false) {
+// noScenes (#111): multiplayer on foot, where no scene turns the look (no cutscene, no QTE): a jump kept up kScriptedFrames frames is the game reading
+// another weapon's look (an item drawn: the grenade, a beacon, the T-UGS, each with its own), kElsewhere, never a scripted moment. Taken for one, the
+// stick went to the mouse path at the item's own low sensitivity, and the player's own turning kept the "moment" alive: 4-50 s of a slow turn in the
+// owner's Metro test of 2026-12-22.
+inline Jump JudgeJump(JumpWatch& w, float moved, bool armed, bool scriptedOn, uint64_t now, bool own = false, bool noScenes = false) {
     if (!(std::fabs(moved) > kScriptedMove)) {  // (a move not finite: no jump)
         if (++w.quiet >= kScriptedQuietFrames)
             w.strikes = 0;
@@ -1146,7 +1150,7 @@ inline Jump JudgeJump(JumpWatch& w, float moved, bool armed, bool scriptedOn, ui
         w.strikes = 0;
         return Jump::kHandOver;
     }
-    if (own && scriptedOn) {
+    if ((own || noScenes) && scriptedOn) {
         if (++w.strikes < kScriptedFrames)
             return Jump::kLone;
         w.strikes = 0;

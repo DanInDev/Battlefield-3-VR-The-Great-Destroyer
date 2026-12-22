@@ -2217,7 +2217,8 @@ bool Update(float headYaw, float headPitch, float turn, const float* body) {
         const bool armed = skin::RifleInHand() || skin::LauncherInHand() || skin::HeldGunInHand();
         // (The game moves it at its own ticks, 30 a second, so jumps come a frame or two apart: they count until it's been quiet a while.)
         const aimrules::Jump jump = aimrules::JudgeJump(g_jumps, moved, armed, g_scriptedOn.load(std::memory_order_relaxed), tick,
-                                                         Together() && aimrules::IsOwn(g_ownYaws, now, tick));
+                                                         Together() && aimrules::IsOwn(g_ownYaws, now, tick),
+                                                         Together() && !mountseat::InVehicle());  // (#111: no scenes on foot on a server)
         if (jump == aimrules::Jump::kHandOver) {
             // Just as the aim is handed over, or with the VR runtime's menu up: the desktop's pointer, not a scene. Put back: the yaw written below goes
             // on from the hand or the head as before, and the game's camera follows it again at its next tick.
