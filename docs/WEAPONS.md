@@ -26,7 +26,7 @@ still to come for most of them.
 | Glock 18 | Sidearm | yes, its own fit | by hand, not yet tried on a server | on the M1911's rig; no scripted bench check reaches it yet (#115) |
 | .44 Magnum | Sidearm | yes, learned (placeholder weight) | game reload only (right A held) | a revolver: its cylinder not worked by hand yet |
 | UMP-45 | PDW | yes, its own fit | by hand |  |
-| MP7 | PDW | yes, its own fit | game reload only (right A held) | its reload not recorded yet |
+| MP7 | PDW | yes, its own fit | by hand | its magazine by its base out of the grip, the T handle (#117, 2026-12-22; weapon.txt mp7 1) |
 | P90 | PDW | yes, its own fit | by hand |  |
 | AS Val | PDW | yes, its own fit | by hand |  |
 | PP-2000 | PDW | yes, learned (placeholder weight) | game reload only (right A held) |  |

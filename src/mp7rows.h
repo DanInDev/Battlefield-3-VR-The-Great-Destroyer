@@ -27,8 +27,10 @@
 #pragma once
 
 #include <cstddef>
+#include <iterator>
 
 #include "handmag.h"
+#include "magposes.h"
 
 namespace mp7rows {
 
@@ -132,14 +134,22 @@ inline constexpr float kMouth = -0.078f;
 inline constexpr float kLever[3] = {0.0f, 0.0313f, 0.1893f};
 inline constexpr float kLeverTravel = 0.06f;
 inline constexpr float kBoltRelease[3] = {0.0188f, -0.008f, 0.310f};
+// Its magazine's way out of the grip and back in, its own reload's (MEASURED, 2026-12-22: tools/boxway.cpp on MP7_partial.bin, 4000-4610 ms off and from
+// 5450 ms on): straight down out of the grip 8 cm (free there: its top below the heel) then tipped away; a fresh one from 7 cm below, turned 9.6
+// degrees, up into the grip in 0.27 s.
+inline constexpr handmag::BoxWay kWay{magposes::kMp7WayOff, static_cast<int>(std::size(magposes::kMp7WayOff)), magposes::kMp7WayFree, magposes::kMp7WayOn,
+                                      static_cast<int>(std::size(magposes::kMp7WayOn))};
+// Its hold (MEASURED, 2026-12-22: tools/magfit.cpp base on guns\mp7.bin made on the sim bench): the magazine by its floor plate under the grip, the
+// palm under it, the fingers round the grip's foot, as the game's own hand takes it in MP7_partial.bin (its middle 3.5 cm under the plate, pushing it
+// up). The MP7's magazine is all inside the grip but its plate, so this is its only hold, its carry (no second grip: "magbase" changes nothing for it).
 inline constexpr handmag::Gun kMag{.top = {kTop[0], kTop[1], kTop[2]}, .grab = {kGrab[0], kGrab[1], kGrab[2]}, .paddle = {kHeel[0], kHeel[1], kHeel[2]},
                                    .hook = {kHook[0], kHook[1], kHook[2]}, .mouth = kMouth, .lever = {kLever[0], kLever[1], kLever[2]},
-                                   .leverTravel = kLeverTravel, .rockIn = 0.0f, .handOffset = {0.0f, 0.0f, 0.0f}, .hold = nullptr, .fingers = nullptr,
-                                   .button = true, .noKnock = true, .back = {}, .leverHold = nullptr, .leverFingers = nullptr, .boltCatch = true,
-                                   .release = {kBoltRelease[0], kBoltRelease[1], kBoltRelease[2]}};
+                                   .leverTravel = kLeverTravel, .rockIn = 0.0f, .handOffset = {0.0f, 0.0f, 0.0f}, .hold = magposes::kMp7BaseHold,
+                                   .fingers = magposes::kMp7BaseFingers, .button = true, .noKnock = true, .back = {}, .leverHold = nullptr, .leverFingers = nullptr, .boltCatch = true,
+                                   .release = {kBoltRelease[0], kBoltRelease[1], kBoltRelease[2]}, .way = &kWay};
 // Its reload by hand waits for its own recorded reload (Z2): never true while its hold, its way, its handle or its release are guesses (the critic's
 // 9th). False: skin.cpp's row refuses it (reloadUnfitted), its line naming kReloadDoc (kMp7Bones' reloadDoc).
-inline constexpr bool kReloadMeasured = false;
+inline constexpr bool kReloadMeasured = true;  // (2026-12-22, #117: its hold and its way above; its handle and release the mesh's)
 inline constexpr const char* kReloadDoc = "docs/research/street-guns.md, the MP7: the runbook's Z2 records it";
 static_assert(!kReloadMeasured || (kMag.hold != nullptr && kMag.fingers != nullptr && kMag.way != nullptr),
               "the MP7's reload measured only with its own fitted hold and its own way (Z2's recordings)");

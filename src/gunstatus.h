@@ -38,7 +38,7 @@ inline constexpr Gun kGuns[] = {
     {"Glock 18", "Sidearm", Held::kOwnRow, Reload::kUntried, "on the M1911's rig; no scripted bench check reaches it yet (#115)"},
     {".44 Magnum", "Sidearm", Held::kLearned, Reload::kGame, "a revolver: its cylinder not worked by hand yet"},
     {"UMP-45", "PDW", Held::kOwnRow, Reload::kByHand, ""},
-    {"MP7", "PDW", Held::kOwnRow, Reload::kGame, "its reload not recorded yet"},
+    {"MP7", "PDW", Held::kOwnRow, Reload::kByHand, "its magazine by its base out of the grip, the T handle (#117, 2026-12-22; weapon.txt mp7 1)"},
     {"P90", "PDW", Held::kOwnRow, Reload::kByHand, ""},
     {"AS Val", "PDW", Held::kOwnRow, Reload::kByHand, ""},
     {"PP-2000", "PDW", Held::kLearned, Reload::kGame, ""},

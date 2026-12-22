@@ -107,6 +107,7 @@
 #include "../src/m1911rows.h"
 #include "../src/magposes.h"
 #include "../src/p90rows.h"
+#include "../src/mp7rows.h"
 #include "../src/pistolposes.h"
 #include "../src/pkprows.h"
 #include "../src/pouch.h"
@@ -374,7 +375,8 @@ const Named kLeftTables[] = {
     // The AS Val's held by its base (lane-asvalmag-1209, 2026-12-09 evening, fitted with the twelve's refit: the magazine standing on the palm).
     {"src/magposes/asval_base.h", "kAsValBaseFingers", magposes::kAsValBaseFingers},
     // Merged into int-1209 on 2026-12-09 too: Comrades' street guns' magazines and levers (lane-streetguns-1209: the F2000's, the SG 553's, the
-    // G36C's and the P90's; the MP7 has none while its reload by hand waits, mp7rows.h kReloadMeasured).
+    // G36C's and the P90's; the MP7's by its base since its reload was measured, #117, 2026-12-22).
+    {"src/magposes/mp7_base.h", "kMp7BaseFingers", magposes::kMp7BaseFingers},
     {"src/magposes/m1911.h", "kM1911Fingers", magposes::kM1911Fingers},  // (the fork's M1911, multiplayer's US sidearm: src/m1911rows.h)
     {"src/magposes/m1911.h", "kM1911PinchFingers", magposes::kM1911PinchFingers},
     {"src/magposes/f2000.h", "kF2000Fingers", magposes::kF2000Fingers},
@@ -466,6 +468,7 @@ const NamedHold kHolds[] = {
     {"src/magposes/saiga12k_base.h", "kSaiga12kBaseHold", magposes::kSaiga12kBaseHold},
     {"src/magposes/ump45_base.h", "kUmp45BaseHold", magposes::kUmp45BaseHold},
     {"src/magposes/asval_base.h", "kAsValBaseHold", magposes::kAsValBaseHold},
+    {"src/magposes/mp7_base.h", "kMp7BaseHold", magposes::kMp7BaseHold},  // (#117)
     {"src/magposes/m1911.h", "kM1911Hold", magposes::kM1911Hold},
     {"src/magposes/m1911.h", "kM1911SlideHold", magposes::kM1911SlideHold},
     {"src/magposes/m1911.h", "kM1911FlatHold", magposes::kM1911FlatHold},
@@ -516,6 +519,7 @@ const GunRow kGuns[] = {
     {"UMP-45", &kUmp45Mag}, {"Mk11", &kMk11Mag},   {"M249", &m249rows::kMag},       {"Saiga 12K", &saiga12krows::kMag},
     {"PKP", &pkprows::kMag}, {"SCAR-H", &scarhrows::kMag}, {"AS Val", &asvalrows::kMag},
     {"F2000", &f2000rows::kMag}, {"SG 553", &sg553rows::kMag}, {"G36C", &g36crows::kMag}, {"P90", &p90rows::kMag},  // (the street guns: their headers')
+    {"MP7", &mp7rows::kMag},  // (mp7rows.h: by its base, #117)
     {"ACR", &acrrows::kMag},  // (multiplayer's ACR: acrrows.h)
     {"M27 IAR", &m27rows::kMag},  // (m27rows.h)
     {"L85A2", &l85a2rows::kMag},  // (l85a2rows.h)

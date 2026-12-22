@@ -26,7 +26,7 @@
 #include "../src/sg553rows.h"
 #include "../src/g36crows.h"
 #include "../src/p90rows.h"
-// And the rows skin.cpp ships with no base table, for g12 (the base grip, with "magbase 1" on, never reaches them): the SCAR-H's, the MP7's and
+// And the rows skin.cpp ships with no base table, for g12 (the base grip, with "magbase 1" on, never reaches them): the SCAR-H's, the MP7's (its only hold by its base since #117: no second grip) and
 // the belt boxes' (the street guns' above).
 #include "../src/scarhrows.h"
 #include "../src/mp7rows.h"

@@ -77,6 +77,13 @@ the fresh one up 5.5-6.0 s, full by 6.0 s), with the body and magazine dumped in
 its hold is magfit's `base` grip, which needs `guns\mp7.bin`. The sim bench never makes a gun's shape: its install has no `build\gunshape.exe`
 ("no gun's shape can be made on this PC"), a gap in `together-bench.ps1 install`. Next: the shape (copy `build\gunshape.exe` into the bench's
 `build`, hold the MP7), `magfit ... base shape guns\mp7.bin`, `boxway` for its way out and in, then `kReloadMeasured` and its hold, way and test.
+**Done 2026-12-22 (#117).** `together-bench.ps1 install` copies `gunshape.exe` now, so the bench makes `guns\mp7.bin` (46 x 92 x 219 cells, 0.7 s).
+`magfit ..\bf3-vr-gd\build\mp7live build\magbase\mp7_base.bmp 576@468 3@24186@0 0 -0.078 Mp7Base src\magposes\mp7_base.h base shape <guns\mp7.bin> threads 2`
+(8 min): the hand's middle 3.6 cm under the floor plate, the fingers round the grip's foot, at most 0.3 mm into each other, clear of the gun. `boxway
+MP7_partial.bin 24186@0 3 576@468 0 0 -0.104 0.319 0 -0.073 0.3155 4000 4610 5300 6200 Mp7 src\magposes\mp7_way.h free 0.08 onstart 5450`: out straight down
+8 cm then tipped away, in from 7 cm below turned 9.6 degrees in 0.27 s. The MP7's only hold is that base table (its magazine is inside the grip but
+its plate: no middle grip, no second base grip). `kReloadMeasured` true. Sim bench, `mp7 1`, `heldtest 1` on an emptied MP7: the seated one out of
+the grip, a fresh one from the belly home, the T handle drawn 60 mm; the server 0/0 -> 20/148.
 
 ## Launchers and underbarrels (#80): stage 2 reached by all seven
 
