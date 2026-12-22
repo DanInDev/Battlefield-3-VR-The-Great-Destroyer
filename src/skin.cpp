@@ -14919,7 +14919,7 @@ bool DrawHeldPart(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, I
             if (s)
                 s->Release();
             if (ref == kFirstPersonStencil) {
-                if (RideRiflePart(which, ctx, count, start, base, u))
+                if (RideRiflePart(which, ctx, count, start, base, u, frameNow))
                     return true;
                 if (g_gunPartLog.load(std::memory_order_relaxed))
                     NotePartPath('F', 0, count, start);

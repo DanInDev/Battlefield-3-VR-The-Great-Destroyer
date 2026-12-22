@@ -1,9 +1,14 @@
 // #47: what becomes of each first-person draw of the player's own gun that isn't its body, said once per draw a launch (at most 60 lines), so the bench
-// shows which attachments ride the held gun and which stay where the game holds it. Included in skin.cpp before DrawHeldPart; render thread only.
+// shows which attachments ride the held gun and which stay where the game holds it. Included in skin.cpp before DrawHeldPart. Its draws come on the
+// deferred contexts' threads too: under its own lock.
+#include <mutex>
+#include <unordered_map>
 #include <unordered_set>
 
 inline void NotePartPath(char path, UINT kindBody, UINT count, UINT start) {
+    static std::mutex s_lock;
     static std::unordered_set<uint64_t> s_said;
+    std::lock_guard hold(s_lock);
     if (s_said.size() >= 60 || !s_said.insert((static_cast<uint64_t>(path) << 56) ^ (static_cast<uint64_t>(count) << 28) ^ start).second)
         return;
     if (path == 'R')
@@ -13,7 +18,7 @@ inline void NotePartPath(char path, UINT kindBody, UINT count, UINT start) {
     else if (path == 'M')
         Log("Gun parts: draw %u %u moved with the held gun's body (%u indices): it rides the gun", count, start, kindBody);
     else
-        Log("Gun parts: draw %u %u of the player's own gun while the M416 path is on: drawn where the game holds it (no fresh move of the gun: lying, flying or not held)", count, start);
+        Log("Gun parts: draw %u %u of the player's own gun while the M416 path is on: drawn where the game holds it (not yet learned as the M416's: its first 30 frames; or no fresh move of the gun: lying, flying, not held)", count, start);
 }
 
 // The M416 is drawn by the rifle's own path (DrawGun), which moves only its own draws and its rowed parts (kGunPartDraws); any other draw of its palette
@@ -21,24 +26,40 @@ inline void NotePartPath(char path, UINT kindBody, UINT count, UINT start) {
 // Each now takes the move the gun's body took this frame (g_gunDelta, worked out from its bone 2 while a hand holds it), as DrawHeldPart moves a held
 // gun's parts by its body's; put away or with the knife in the hand it is drawn nowhere, as the gun is. Lying or flying (no fresh move) it stays as before.
 // True: drawn (or hidden) here. Called for a first-person draw of the player's own palette while the rifle was drawn this frame or the last two.
-bool RideRiflePart(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, INT base, const Upload& u) {
-    if (KnifeInAHand() || GetTickCount64() - g_rifleStowedAt <= 100) {
+bool RideRiflePart(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, INT base, const Upload& u, uint32_t frameNow) {
+    // Only a draw learned as the M416's: seen in kRiflePartFrames frames with it drawn. Another gun's body, a gadget or arms the mod doesn't know, drawn
+    // in the frame or two a switch has both, never get there, and keep the game's place as before.
+    constexpr int kRiflePartFrames = 30;
+    static std::unordered_map<uint64_t, std::pair<uint32_t, int>> s_seen;  // the draw: the last frame counted, how many frames
+    float delta[12];
+    bool hide = false;
+    {
+        std::lock_guard lock(g_handsMutex);
+        auto& [last, frames] = s_seen[(static_cast<uint64_t>(count) << 32) | start];
+        if (last != frameNow && frames < kRiflePartFrames)
+            last = frameNow, ++frames;
+        if (frames < kRiflePartFrames)
+            return false;
+        // Put away (or the knife in the hand) newer than the hand's last move of it: drawn nowhere, as the gun is. (Not the 100 ms after it's taken in
+        // hand: g_rifleStowedAt stays as it was then, older than the move.)
+        hide = KnifeInAHand() || (g_rifleStowedAt > g_gunDeltaTime && GetTickCount64() - g_rifleStowedAt <= 100);
+        if (!hide) {
+            if (!g_haveGunDelta || GetTickCount64() - g_gunDeltaTime > 100)
+                return false;
+            std::memcpy(delta, g_gunDelta, sizeof(delta));
+        }
+    }
+    if (hide) {
         if (g_gunPartLog.load(std::memory_order_relaxed))
             NotePartPath('H', 0, count, start);
         return true;
-    }
-    float delta[12];
-    {
-        std::lock_guard lock(g_handsMutex);
-        if (!g_haveGunDelta || GetTickCount64() - g_gunDeltaTime > 100)
-            return false;
-        std::memcpy(delta, g_gunDelta, sizeof(delta));
     }
     thread_local std::vector<uint8_t> t_part;
     t_part = u.bytes;
     auto* bones = reinterpret_cast<float*>(t_part.data());
     for (UINT k = 0; k < kPaletteBones; ++k)
         MoveBy(delta, bones + k * 12);
+    NoNearCut nearEye(ctx, !g_gunNearCut.load(std::memory_order_relaxed));  // (as the gun's body and a held gun's parts: no 6 cm cut at the cheek)
     if (!DrawWithPalette(which, ctx, count, start, base, u.resource, t_part.data(), kGloveUploadSize))
         return false;
     if (g_gunPartLog.load(std::memory_order_relaxed))
