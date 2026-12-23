@@ -1159,9 +1159,9 @@ void T26() {
     // Its magazine out, the round left in the chamber fired: the chamber's empty; the magazine's own rounds leaving with it, or a dry one's, are no shot.
     pickrules::DryIn m;
     m.firingWas = m.firing = 7, m.magOut = true;
-    m.was = 1, m.now = 0;
+    m.was = 2, m.now = 1;  // (1 is empty: ammo::Get)
     Check(pickrules::SeeDry(m).what == pickrules::DrySeen::kRunDry, "T26", "its magazine out, the chamber's round fired: run dry");
-    m.was = 20, m.now = 1;
+    m.was = 20, m.now = 2;
     const bool leaves = pickrules::SeeDry(m).what == pickrules::DrySeen::kNone;
     m.was = 1, m.now = 1;
     Check(leaves && pickrules::SeeDry(m).what == pickrules::DrySeen::kNone, "T26", "... its magazine taken out with a round chambered: not dry");

@@ -44,6 +44,7 @@ wait 3
 mark
 bench set "heldtest 1"
 log 4 Held magazine: the front grip slid out: the drum falls
+wait 1
 rcon bfvr.sync ammo {me} empty
 log 2 Held magazine: it's run dry
 log 6 Held magazine: the front grip home again
