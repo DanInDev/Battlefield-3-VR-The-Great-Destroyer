@@ -28,8 +28,8 @@
 // Every other row's lines are as they were, word for word.
 // At rest in b1, b2, b3, b7 and b10 every one of its mesh's outermost vertices (build\bodytest_points.bin, written by gunbodyfit) must be less than
 // 1 cm into the ground: a body's hull points only touch it by construction. A fitted body without them in the file (no file, or its points from
-// another mesh than the header's: another hull box or middle) has those skipped, never passed: one check fails, naming it, and the last line
-// counts the mesh checks skipped.
+// another mesh than the header's: another hull box or middle) has those skipped, never passed: a SKIP line names those not in the file, one
+// check fails for another mesh's or a file cut short, and the last line counts the mesh checks skipped.
 // Usage: bodytest [points file] (run from the project's folder: build\bodytest_points.bin). Prints PASS or FAIL per check; the exit code is the
 // failures.
 
@@ -166,6 +166,7 @@ struct Outer {
 std::vector<Outer> g_outer;
 bool g_haveOuter = false;
 const char* g_outerWhy = "has no bodies";  // (why there are none)
+bool g_outerCut = false;                   // (fewer bodies read than it says it has: a broken file, not a partial one)
 void ReadOuter(const char* path) {
     FILE* f = nullptr;
     if (fopen_s(&f, path, "rb") || !f) {
@@ -193,6 +194,7 @@ void ReadOuter(const char* path) {
             g_outer.push_back(o);
         }
         g_haveOuter = !g_outer.empty();
+        g_outerCut = static_cast<int>(g_outer.size()) != bodies;
     }
     std::fclose(f);
 }
@@ -221,7 +223,9 @@ struct Row {
                             // which can call a wide bottom narrow (the M249's hull: 0.0 cm, its belt box under it; issue #27). Not known: its
                             // never-stands and keel rules SKIPPED (counted in the last line), the wide bottom's time limits taken.
     bool leansOnBox = false;  // a box out on one side far past the rest (the M60E4's on its left, 21 cm out; its right side 7.8 cm): dropped on that side it
-                              // rests propped on the box's end, its left 18 degrees under level (b2, 2026-12-22), not flat on it: on that side all the same
+                              // rests propped on the box's end, its left 18 degrees under level (b2, 2026-12-22), not flat on it: on that side all the same.
+                              // Let go of near upright it rests top up on its bottom, its muzzle and that box: a real rest, as a wide bottom's is (Propped,
+                              // 2026-12-23), though its own bottom is 3.3 cm wide. Upright on that bottom alone it must never stay.
 };
 
 // What a run saw.
@@ -374,6 +378,19 @@ struct Rests {
         return words.empty() ? std::string("none") : words;
     }
 };
+// Top up on its box (Row::leansOnBox): a point of the box (over 10 cm out on its left) on the ground, and its middle at least 1 cm inside what it
+// rests on. The M60E4 so, measured 2026-12-23: its frame's bottom, its muzzle and its box, its middle 5 cm inside.
+bool Propped(const Row& row, const float* bone) {
+    if (!row.leansOnBox || bone[5] <= 0.7f || std::fabs(bone[6]) > 0.8f)
+        return false;
+    bool onBox = false;
+    for (int i = 0; i < row.spec->hullPoints; ++i) {
+        float p[3];
+        Apply(bone, row.spec->hull[i], p);
+        onBox |= row.spec->hull[i][0] > 0.1f && p[1] <= kTouch;
+    }
+    return onBox && OverSupport(*row.spec, bone) >= 0.01f;
+}
 // How far any of its hull points lies from where it was in another pose, m.
 float Moved(const loose::Spec& s, const float* a, const float* b) {
     float most = 0.0f;
@@ -407,13 +424,13 @@ void TestRow(const Row& row) {
         Rolled(spec, roll * kDegree, 1.0f, bone);
         const int id = loose::ReleaseBy(spec, kGunKind, bone, rounds, Base(), 1);
         const Seen s = Run(row, id, 4.0f);
-        const bool standing = Standing(s.bone);
+        const bool propped = Propped(row, s.bone), standing = Standing(s.bone) && !propped;
         const float within = narrow ? 3.0f : 4.0f;
         const bool meshOk = OuterOk(row, s);
         CheckF(id && s.finite && s.restAt > 0.0f && s.restAt < within && (!narrow || !standing) && s.lowest > -0.002f && meshOk,
                "b1 %s dropped from 1 m near upright, rolled %.0f degrees onto its %s: at rest at %.2f s (within %.0f), %s (its top %.2f of up), never a hull point "
                "2 mm in (deepest %.2f mm); %s",
-               row.shape, std::fabs(roll), roll > 0.0f ? "right" : "left", s.restAt, within, standing ? "STANDING" : "not standing", s.bone[5],
+               row.shape, std::fabs(roll), roll > 0.0f ? "right" : "left", s.restAt, within, standing ? "STANDING" : propped ? "propped on its box" : "not standing", s.bone[5],
                std::fmax(0.0f, -s.lowest) * 1000.0f, OuterText(row, s).c_str());
         if (row.launcher) {
             int touching = 0;
@@ -467,7 +484,7 @@ void TestRow(const Row& row) {
                     const int id = loose::ReleaseBy(spec, kGunKind, bone, rounds, Base(), 1);
                     const Seen s = Run(row, id, 4.0f);
                     ++runs;
-                    standing += Standing(s.bone);
+                    standing += Standing(s.bone) && !Propped(row, s.bone);
                     unrested += s.restAt < 0.0f;
                     if (row.launcher)
                         rests.Add(spec, s.bone);
@@ -499,7 +516,7 @@ void TestRow(const Row& row) {
         // Its time a frame: under 40 us, the best of up to three runs of the same 200 throws (the same each run: only the time differs). Once,
         // with the game and the server running beside it, one run's frames took 30 to 50 us where they take 3.4 to 4.2 (issue #27's review): the
         // PC's load, not loose.cpp's.
-        const float within = row.launcher ? 7.0f : narrow && !row.tube ? 4.0f : 5.0f;
+        const float within = row.launcher ? 7.0f : narrow && !row.tube && !row.leansOnBox ? 4.0f : 5.0f;
         const float runFor = row.launcher ? 10.0f : 6.0f;  // (a launcher's run past its limit: one late is seen so, not cut off)
         Rests rests;
         int standing = 0, late = 0, runs = 0, deep = 0, woke = 0, bySecond[8] = {};
@@ -550,7 +567,7 @@ void TestRow(const Row& row) {
                             awoke |= !r.pose[k].resting, moved = std::fmax(moved, Moved(spec, rested, last));
                     }
             }
-            standing += Standing(last);
+            standing += Standing(last) && !Propped(row, last);
             late += restAt < 0.0f || restAt > within;
             if (row.launcher) {  // (what it rests on, and its mesh at rest: a launcher's own checks)
                 rests.Add(spec, last);
@@ -586,7 +603,7 @@ void TestRow(const Row& row) {
                           "(%.3f mm at most, %d woke); %s",
                           row.shape, rests.Words().c_str(), rests.off, rests.least * 1000.0f, rests.leastTouching, rests.onEnd, onEnd, late, moved * 1000.0f,
                           woke, row.outer ? (deep == 0 ? "its mesh never 1 cm in at rest" : "its mesh 1 cm in at rest") : "its mesh SKIPPED (no points for it)");
-            Check(late == 0 && rests.off == 0 && deep == 0 && woke == 0 && moved < 0.0001f && (row.outer || !g_haveOuter), said);
+            Check(late == 0 && rests.off == 0 && deep == 0 && woke == 0 && moved < 0.0001f, said);
             if (row.outer)
                 std::printf("(b4 %s: its mesh at rest %.1f mm in at most; at rest in 0-1 1-2 2-3 3-4 4-5 5-6 6-7 s, later: %d %d %d %d %d %d %d, %d)\n", row.shape,
                             std::fmax(0.0f, -outerDeepest) * 1000.0f, bySecond[0], bySecond[1], bySecond[2], bySecond[3], bySecond[4], bySecond[5],
@@ -696,7 +713,7 @@ int main(int argc, char** argv) {
     rows.push_back({"m416 bare", &gunbodies::kM416Bare, gunbody::kM416HullMin, gunbody::kM416HullMax, gunbodies::kM416Bare.hullPoints, nullptr,
                     footprintOf(gunbodies::kM416Bare), true});
     int bodies = 0;
-    std::string without;  // the fitted bodies whose mesh can't be checked
+    std::string without, stale;  // the fitted bodies whose mesh can't be checked: not in the file, or its points another fit's
     for (const gunbodies::Body& b : gunbodies::kBodies) {
         if (!b.spec)
             continue;
@@ -711,8 +728,10 @@ int main(int argc, char** argv) {
         for (int k = 0; outer && k < 3; ++k)
             another |= std::fabs(outer->hullMin[k] - b.hullMin[k]) > 0.0002f || std::fabs(outer->hullMax[k] - b.hullMax[k]) > 0.0002f ||
                        std::fabs(outer->middle[k] - 0.5f * (b.spec->boxMin[k] + b.spec->boxMax[k])) > 0.0002f;
-        if (!outer || another)
-            without += (without.empty() ? "" : ", ") + std::string(b.shape) + (another ? " (its points another fit's)" : "");
+        if (!outer || another) {
+            std::string& list = another ? stale : without;
+            list += (list.empty() ? "" : ", ") + std::string(b.shape);
+        }
         if (another)
             outer = nullptr;
         const float footprint = outer ? outer->footprint : footprintOf(*b.spec);
@@ -726,9 +745,18 @@ int main(int argc, char** argv) {
         std::printf("SKIP every fitted body's outermost vertices: %s isn't there (gunbodyfit makes it from the mesh dumps): their mesh checks and the "
                     "narrow bottoms' rules are skipped, counted in the last line\n",
                     pointsPath);
-    else
-        CheckF(without.empty(), "every fitted body's outermost vertices in %s for b1, b2, b3 and b7: %s", pointsPath,
-               without.empty() ? "yes" : ("NONE for " + without + ": their mesh checks are skipped, never passed (run gunbodyfit build src\\gunbodies.h)").c_str());
+    else {
+        // A PC with some guns' mesh dumps has a file with those alone (gunbodyfit writes what it finds): the others are skipped as with no file
+        // (issue #27, 2026-12-23). Points of another fit, or a file that can't be read whole, still fail.
+        CheckF(g_haveOuter && !g_outerCut && stale.empty(), "every fitted body's outermost vertices in %s are its header's own: %s", pointsPath,
+               !g_haveOuter      ? "NONE could be read (run gunbodyfit build src\\gunbodies.h)"
+               : g_outerCut      ? "the file ends before its last body (run gunbodyfit build src\\gunbodies.h)"
+               : !stale.empty()  ? ("another fit's for " + stale + ": not used (run gunbodyfit build src\\gunbodies.h)").c_str()
+                                 : "yes");
+        if (!without.empty())
+            std::printf("SKIP the bodies not in %s: %s: their mesh checks and narrow bottoms' rules are skipped, counted in the last line\n", pointsPath,
+                        without.c_str());
+    }
     for (const Row& row : rows)
         TestRow(row);
 
