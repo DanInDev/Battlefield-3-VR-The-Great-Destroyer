@@ -14,6 +14,7 @@
 --   bfvr.grenade speed [up forward]            the shot's launch speed written (MakeWritable; every M67's): alone, 3 18 put back
 --   bfvr.grenade later <command ...>           the command on the next Engine:Update instead of in the RCON callback (its answer on track)
 --   bfvr.grenade watch [seconds]              any player's throw seen (the hook on for that long, 6 s by default): the bench's own G (#54)
+--   bfvr.grenade near [m]                       the vehicles by each human player, the placed gadgets among them (#97)
 --   bfvr.grenade track                         what was said and kept (VU's server keeps no log of print: RCON is the record)
 -- Research code: nothing calls it but RCON (its EntityFactory hook is installed only while a throw of its own is watched). Remove or keep as a tool once #54 decides (docs/research/server-grenade.md).
 -- DON'T run push: it crashed the server both times it ran (PhysicsEntity(entity).velocity on a ServerGrenadeEntity, 2026-12-03).
@@ -514,6 +515,37 @@ Events:Subscribe('Engine:Update', function(deltaTime)
 		note('watch over')
 	end
 end)
+-- The vehicles near each human player, the placed gadgets (beacon, T-UGS, mortar) among them (#97): where from the soldier (his left, up, ahead), their up.
+local function near(reach)
+	local out = {}
+	for _, player in ipairs(PlayerManager:GetPlayers()) do
+		local s = player.soldier
+		if s ~= nil and not string.find(player.name, '^BOT_') then
+			local t = s.transform
+			for _, kind in ipairs({ 'ServerVehicleEntity', 'ServerGameComponentEntity' }) do
+				local it = EntityManager:GetIterator(kind)
+				local e = it and it:Next()
+				while e ~= nil do
+					local ok, line = pcall(function()
+						local at = SpatialEntity(e).transform
+						local d = Vec3(at.trans.x - t.trans.x, at.trans.y - t.trans.y, at.trans.z - t.trans.z)
+						if d.magnitude > reach then
+							return nil
+						end
+						return string.format('%s %s: %.2f left, %.2f up, %.2f ahead of %s; its up %s', kind, e.data and e.data.partition and e.data.partition.name or '?',
+							d.x * t.left.x + d.y * t.left.y + d.z * t.left.z, d.y, d.x * t.forward.x + d.y * t.forward.y + d.z * t.forward.z, player.name, v3(at.up))
+					end)
+					if line ~= nil then
+						table.insert(out, ok and line or (kind .. ': ' .. tostring(line)))
+					end
+					e = it:Next()
+				end
+			end
+		end
+	end
+	return out
+end
+
 local function watchFor(args)
 	local seconds = tonumber(args[2]) or 6
 	lab.lines = {}
@@ -604,7 +636,9 @@ dispatch = function(args)
 		return watchFor(args)
 	elseif what == 'track' then
 		return lab.lines
+	elseif what == 'near' then
+		return near(tonumber(args[2]) or 6)
 	end
 	return { 'bfvr.grenade [later] find | throw <x y z> <vx vy vz> [blueprint|bpnet|bpt|bpobj|data|datanet|datat] | init | push | boom [x y z] ' ..
-		'[detonate] | spots | bot <x y z> [yaw] | fire [pitch] | speed [up forward] | track' }
+		'[detonate] | spots | bot <x y z> [yaw] | fire [pitch] | speed [up forward] | near [m] | track' }
 end

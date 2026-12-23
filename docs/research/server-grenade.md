@@ -70,9 +70,16 @@ swallow the throw's press; none can be in play (the left trigger never sends aim
 
 **The radio beacon (the same evening):** the mod's 120 ms fire (three times, the beacon drawn at the glove and written) and the sim trigger held 1.4 s
 placed nothing; a real 80 ms click a little later placed it (the stock shot: a VehicleProjectile made at the eyes' height that didn't fall, the rifle back
-in hand). Not settled what differed (the beacon had left the glove by then; the stock hold delay 0.75 was back). The beacon, the T-UGS and the mortar
-stay out of the hand's let-go till a written start is seen to place them on the ground, not in the air at the hand. The lab's watch now also takes
+in hand). Not settled what differed (the beacon had left the glove by then; the stock hold delay 0.75 was back). (Settled 2026-12-23, below.) The lab's watch now also takes
 blueprints under `Gadgets` (their vehicles).
+
+**The beacon and the T-UGS by hand (2026-12-23).** What differed was the place: the game puts nothing down where the ground at the start isn't level and
+clear (a kerb, a wall close by), whatever the button, the press's length, the look or the wait; a few steps on, an 80 ms click places it. Both are
+vehicles (`ServerVehicleEntity`, `radiobeacon_projectile`, `t-ugs_vehicle`; `bfvr.grenade near` lists them), stood upright on the ground straight below the
+shot's start: the T-UGS's stock start, 1.5 m ahead at the eyes, stood it 1.58 m ahead at the feet's height. A written start is kept to the centimetre
+across: (0.30 left, -0.30 up, 0.60 ahead) stood it 0.30 left, 0.68 ahead, 0.00 up; (-0.40, -0.80, 0.80) at -0.40, 0.88, 0.00. So they're let go of as the
+mines are (`bagthrow::SetDown`), the server's list two longer. A new `give` doesn't refill a placed one: `bfvr.sync ammo <player> fill` does (a bench
+command). The mortar is held by neither hand and stays out.
 
 ## Answer (2026-12-15, the bench: a real player's throw steered) — the way #54 throws
 

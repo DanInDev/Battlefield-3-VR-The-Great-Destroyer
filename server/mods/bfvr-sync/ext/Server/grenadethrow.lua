@@ -31,12 +31,15 @@ local throw = { firing = nil, shot = nil, logic = nil, saved = nil, armed = nil,
 
 -- The gadgets let go of by hand (#97), by the client's kind: unlock, a part of the weapon's name. Their own values are read before the first write
 -- (saved): the stock speeds read on our server, 2026-12-20, were (0 0 5) for the bags, (0 0 4) C4, (0 -2 1) the claymore, (0 -2 0.1) the M15.
+-- The T-UGS and the radio beacon have no speed: the game stands them on the ground below their start (2026-12-23).
 local bags = {
 	{ unlock = 'Weapons/Gadgets/Medicbag/U_Medkit', name = 'Medicbag/MedicBag', what = 'the medic bag' },
 	{ unlock = 'Weapons/Gadgets/Ammobag/U_Ammobag', name = 'Ammobag/Ammobag', what = 'the ammo box' },
 	{ unlock = 'Weapons/Gadgets/C4/U_C4', name = 'Gadgets/C4/C4', what = 'the C4' },
 	{ unlock = 'Weapons/Gadgets/Claymore/U_Claymore', name = 'Claymore/Claymore', what = 'the claymore' },
 	{ unlock = 'Weapons/Gadgets/M15/U_M15', name = 'Gadgets/M15/M15', what = 'the M15 mine' },
+	{ unlock = 'Weapons/Gadgets/T-UGS/U_UGS', name = 'T-UGS/T-UGS', what = 'the T-UGS' },
+	{ unlock = 'Weapons/Gadgets/RadioBeacon/U_RadioBeacon', name = 'RadioBeacon/Radio_Beacon', what = 'the radio beacon' },
 }
 
 -- The M67's own values (read on the bench, 2026-12-15: bfvr.grenade find), put back after every throw and on load: a Lua reload while a throw was
@@ -380,8 +383,8 @@ RCON:RegisterCommand('bfvr.throw', RemoteCommandFlag.RequiresLogin, function(com
 		end
 	end
 	if player == nil or tonumber(args[2]) == nil or tonumber(args[4]) == nil then
-		return { 'usage: bfvr.throw <name> <vx vy vz> [ox oy oz] | state' }
+		return { 'usage: bfvr.throw <name> <vx vy vz> [ox oy oz [kind]] | state' }
 	end
-	local ok, line = arm(player, Vec3(n[1], n[2], n[3]), Vec3(n[4], n[5], n[6]))
+	local ok, line = arm(player, Vec3(n[1], n[2], n[3]), Vec3(n[4], n[5], n[6]), args[8])
 	return { ok and 'OK' or 'refused', line }
 end)

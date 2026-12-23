@@ -1,8 +1,8 @@
 #pragma once
 
-// The medic bag, the ammo box, C4 and the mines let go of by hand (#97, gadgetrules' LetGoBag and LetGo): engine-free, the hands feed it a frame at a
+// The medic bag, the ammo box, C4, the mines, the T-UGS and the radio beacon let go of by hand (#97, gadgetrules' LetGoBag and LetGo): engine-free, the hands feed it a frame at a
 // time. (C4 as a bag: thrown or let go at the hand, sticking where it lands; the claymore and the M15 are never thrown: let go, they're set down
-// at the hand and fall to the ground below it, SetDown.)
+// at the hand and fall to the ground below it, the T-UGS and the beacon stand on it at once: SetDown.)
 // A bag in a VR hand (the game's weapon, drawn at that glove: itemrows' kMedicBag, kAmmoBox) is held while that hand's grip is: the grip closed
 // on it as it came into the hand (drawn from the shoulder with the grip held) or closed again later. Opening the grip:
 //   - back within placeReach of its own place (the shoulder it hangs at): put back, the weapon before taken again;
@@ -166,14 +166,17 @@ private:
 };
 
 // The gadgets let go of by hand, by kind (the throw line's seventh word, grenadethrow.lua's bags[]).
-enum Kind { kNone = 0, kMedicBag = 1, kAmmoBox = 2, kC4 = 3, kClaymore = 4, kM15 = 5, kKinds = 6 };
+enum Kind { kNone = 0, kMedicBag = 1, kAmmoBox = 2, kC4 = 3, kClaymore = 4, kM15 = 5, kTugs = 6, kBeacon = 7, kKinds = 8 };
 inline const char* NameOf(int kind) {
-    static const char* const names[kKinds] = {"nothing", "the medic bag", "the ammo box", "the C4", "the claymore", "the M15 mine"};
+    static const char* const names[kKinds] = {"nothing", "the medic bag", "the ammo box", "the C4", "the claymore", "the M15 mine", "the T-UGS",
+                                              "the radio beacon"};
     return kind > 0 && kind < kKinds ? names[kind] : names[0];
 }
-// Set down, never thrown: a mine let go at any speed leaves the hand at 0 m/s (gadgetrules::LetGo: a placeable out of reach drops).
+// Set down, never thrown: a mine let go at any speed leaves the hand at 0 m/s (gadgetrules::LetGo: a placeable out of reach drops). The T-UGS and the
+// radio beacon stand on the ground straight below the start written for them, whatever its height (the game's own doing: the bench of 2026-12-23,
+// docs/research/server-grenade.md); where the ground there isn't level and clear the game places nothing and the hand keeps it.
 inline bool SetDown(int kind) {
-    return kind == kClaymore || kind == kM15;
+    return kind == kClaymore || kind == kM15 || kind == kTugs || kind == kBeacon;
 }
 // Thrown by the game's aim button, not its fire: C4, whose fire is the detonator's (its fire logic 5; the bench of 2026-12-23: fire left its count at
 // 1/5, aim threw one, 1/5 -> 1/4). The others leave by fire. So with C4 out the VR trigger, the game's fire as ever, sets off what was thrown.
@@ -201,6 +204,8 @@ inline int GadgetOf(const char* name) {
            : has("Gadgets/C4/C4")     ? kC4
            : has("Claymore/Claymore") ? kClaymore
            : has("Gadgets/M15/M15")   ? kM15
+           : has("T-UGS/T-UGS")       ? kTugs
+           : has("RadioBeacon/Radio_Beacon") ? kBeacon
                                       : kNone;
 }
 

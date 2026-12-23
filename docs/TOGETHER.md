@@ -263,6 +263,7 @@ RCON commands of the server mod (`server\vu-server.ps1 rcon bfvr.sync ...`):
 | `ammo` | the reload by hand: on or off, the pouch on or off, counts and the last thing it did |
 | `ammo <player>` | that player's gun as the server has it: loaded/spare, magazine size, pouch, VR or not, the reload times |
 | `ammo <player> out\|in\|reload` | a magazine out or in, or X held, for that player, as their VR mod would send it |
+| `ammo <player> fill [N]` | N rounds (1) into what that player holds: a placed gadget isn't refilled by a new give (a bench command) |
 | `ammo <player> shell` | one shell into a tube shotgun (870 MCS, M1014, DAO-12; the SPAS-12's name a guess): one more loaded, one less spare, never past the tube; anything else refused with a word (#38) |
 | `ammo <player> glin\|glout` | a round into or out of the grenade launcher under the rifle (M320, GP-30), found among the soldier's weapons whatever is in the hands (#39); a launcher's or the M320's own `out`/`in` takes and loads its one round |
 | `give <player> <unlock path> [slot]` | that gun into the slot and in the hands (`Weapons/Remington870/U_870`, `Weapons/M1014/U_M1014`, `Weapons/M16A4/U_M16A4`, `Weapons/SMAW/U_SMAW`, `Weapons/RPG7/U_RPG7`, `Weapons/Gadgets/M320/U_M320_HE`), a bench test |

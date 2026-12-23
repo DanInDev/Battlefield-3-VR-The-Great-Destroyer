@@ -3,10 +3,10 @@
 // of the original's file so upstream merges meet one line instead of it.
 
 // ---- #97: a gadget in the VR hand, let go of (bagthrow.h; gadgetrules' LetGoBag and LetGo) ----
-// A medic bag, ammo box, C4 or mine drawn at a VR glove (itemrows' rows, SlingStep's g_itemHand) is held while that hand's grip is. Opening it throws
+// A medic bag, ammo box, C4, mine, T-UGS or radio beacon drawn at a VR glove (itemrows' rows, SlingStep's g_itemHand) is held while that hand's grip is. Opening it throws
 // it at the hand's speed from the hand (input::ThrowGadget: our server writes that gadget's shot, speed and start, the game throws), lets it go at the
-// hand when slow, and puts it back (the weapon before's key) at its own shoulder. A mine is never thrown: let go, it leaves the hand at 0 m/s and falls
-// to the ground below it (bagthrow::SetDown). [together] holsters only (togetherdraw::On), as the grenades.
+// hand when slow, and puts it back (the weapon before's key) at its own shoulder. The last three are never thrown: let go, they leave the hand at 0 m/s,
+// onto the ground below it (bagthrow::SetDown). [together] holsters only (togetherdraw::On), as the grenades.
 bagthrow::Hand g_bagHand;
 ULONGLONG g_bagLast = 0;
 int g_bagHandSide = -1;      // the hand g_bagHand follows (-1 none)
@@ -72,7 +72,7 @@ void BagStep(const XrPosef& head) {
         if (throwwire::FromRoom(h, aim ? &a : nullptr, velocity, {r.position.x, r.position.y, r.position.z}, t)) {
             const float v[3] = {t.velocity.x, t.velocity.y, t.velocity.z}, o[3] = {t.offset.x, t.offset.y, t.offset.z};
             const bool went =
-                input::ThrowGadget(kind, v, o, thrown ? "a gadget thrown by hand" : setDown ? "a mine set down by hand" : "a gadget let go of slowly");
+                input::ThrowGadget(kind, v, o, thrown ? "a gadget thrown by hand" : setDown ? "a gadget set down by hand" : "a gadget let go of slowly");
             Log("Gadget: %s %s at %.1f m/s%s", what, thrown ? "thrown" : setDown ? "set down below the hand" : "let go at the hand",
                 std::sqrt(posewire::Dot(t.velocity, t.velocity)), went ? "" : " (a throw already under way: this one not sent)");
         } else {

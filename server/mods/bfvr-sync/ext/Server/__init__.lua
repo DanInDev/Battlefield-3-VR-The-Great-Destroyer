@@ -1437,6 +1437,14 @@ RCON:RegisterCommand('bfvr.sync', RemoteCommandFlag.RequiresLogin, function(comm
 		elseif args[3] == 'vr' and (args[4] == 'on' or args[4] == 'off') then
 			-- (a bench test, #94: the pouch for a player who sends no poses)
 			ammo.forceVr[player.id] = args[4] == 'on' or nil
+		elseif args[3] == 'fill' then
+			-- (a bench test, #97: the gadget or gun in hand given N rounds, one by default: a placed beacon isn't refilled by a new give)
+			local weapon = gunOf(player)
+			if weapon ~= nil then
+				weapon.primaryAmmo = tonumber(args[4] or '') or 1
+				weapon.secondaryAmmo = math.max(weapon.secondaryAmmo, tonumber(args[4] or '') or 1)
+				noteLoaded(weapon)
+			end
 		elseif args[3] == 'empty' or args[3] == 'box' then
 			-- (bench tests, #94: the gun in hand emptied; an ammo box's refill, N rounds into the gun's own spare count)
 			local weapon = gunOf(player)

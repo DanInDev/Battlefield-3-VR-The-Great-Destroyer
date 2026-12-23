@@ -1,0 +1,45 @@
+title the radio beacon and the T-UGS set down by the hand that held them (#97, headset row 168)
+# The game places neither where the ground below isn't level and clear: a few steps from the spawn first. (Refused all the same: walk on and run it again.)
+sim 0 head 0 0 0 0 0 0
+sim 0 left -0.30 -0.45 -0.15 0 0 0
+sim 0 right 0.20 -0.30 -0.20 0 0 0
+sim 0 right squeeze 0
+sim 0 left squeeze 0
+sim 0 left stick 0 1
+sim 1.2 left stick 0 0
+rcon bfvr.sync give {me} Weapons/Gadgets/RadioBeacon/U_RadioBeacon 5
+wait 2
+bench key 4
+wait 3
+rcon bfvr.sync ammo {me} fill
+answer Radio_Beacon 1/1
+sim 0 right 0.30 -0.40 -0.60 0 0 0 over 0.3
+sim 0.6 right squeeze 1 over 0.05
+sim 1.6 right squeeze 0
+log 3 Gadget: the radio beacon held by the right hand's grip
+log 3 Gadget: the radio beacon set down below the hand
+log 3 Gadget: throw \d+ written into its shot by our server
+wait 2
+# to the right of the soldier and ahead, on the ground
+rcon bfvr.grenade near 3
+answer radiobeacon_projectile: -0\.[1-6]\d left, -?0\.[01]\d up, 0\.[4-9]\d ahead
+bench key 1
+wait 3
+sim 0 left stick 0 1
+sim 1.0 left stick 0 0
+rcon bfvr.sync give {me} Weapons/Gadgets/T-UGS/U_UGS 5
+wait 2
+bench key 4
+wait 3
+rcon bfvr.sync ammo {me} fill
+answer T-UGS 1/1
+sim 0 left -0.30 -0.40 -0.60 0 0 0 over 0.3
+sim 0.6 left squeeze 1 over 0.05
+sim 1.6 left squeeze 0
+log 3 Gadget: the T-UGS held by the left hand's grip
+log 3 Gadget: the T-UGS set down below the hand
+log 3 Gadget: throw \d+ written into its shot by our server
+wait 2
+rcon bfvr.grenade near 3
+answer t-ugs_vehicle: 0\.[1-6]\d left, -?0\.[01]\d up, 0\.[4-9]\d ahead
+bench key 1
