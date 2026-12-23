@@ -1,7 +1,7 @@
 title The belly pouch's reach reloads a gun with no magazine by hand; B's tap doesn't (#72)
 # The verifier, 2026-12-23: with B's tap refused, the reach was refused too.
-# the MK3A1
-rcon bfvr.sync give {me} Weapons/XP1_Jackhammer/U_Jackhammer 0
+# the M5K given bare: no magazine of its own by hand (m5krows.h: only its plain one, Weapons/Common/NoSecondaryAccessory). Every gun has a hand reload now.
+rcon bfvr.sync give {me} Weapons/XP2_MP5K/U_MP5K 0
 wait 1
 bench key 2
 wait 3

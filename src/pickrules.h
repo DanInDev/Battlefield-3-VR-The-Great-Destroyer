@@ -264,7 +264,7 @@ template <class Row> bool OtherGun(const Row* drawn, const Row* inSlot);
 // AT4, about a third of the frame) leaves the name a frame behind, and nothing is decided by it till it's read with the firing state counted.
 enum class DrySeen : int {
     kNone = 0,      // nothing to do
-    kRunDry = 1,    // its count down to the last round, its magazine in: run dry (a new magazine, then the lever)
+    kRunDry = 1,    // its count down to the last round, its magazine in, or the chamber's own fired with it out: run dry (a new magazine, then the lever)
     kReloaded = 2,  // its count up by more than 4 with nothing seated by hand: the game's own reload: its chamber filled
     kNewGun = 3,    // another gun in the slot (another firing state), by its name the one drawn: its chamber as its count is (DryOut::dry)
     kNotDrawn = 4,  // the slot holds another gun than the one drawn (OtherGun): its count isn't the drawn gun's; nothing read, the chamber as it was
@@ -807,7 +807,8 @@ inline DryOut SeeDry(const DryIn& in) {
         out.dry = in.now <= 1 && !in.magOut;
         return out;
     }
-    if (in.was > 1 && in.now <= 1 && !in.magOut)
+    // (Its magazine out, the one left in the chamber fired: 1 -> 0 only by a shot. A fresh magazine then needs the handle, as in a real one.)
+    if ((in.was > 1 && in.now <= 1 && !in.magOut) || (in.magOut && in.was == 1 && in.now <= 0))
         out.what = DrySeen::kRunDry;
     else if (in.was >= 0 && in.now > in.was + 4 && !in.seated && !in.seatedLately)
         out.what = DrySeen::kReloaded;

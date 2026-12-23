@@ -17,7 +17,7 @@ log 5 Held magazine: the lever let go of, drawn 4[5-7] mm
 log 2 Held magazine: a round chambered
 wait 1
 rcon bfvr.sync ammo {me}
-answer XP1_Jackhammer/\S+ [78]/[01] .*last=\S+ in, \S+ 0/\d+ -> [78]/\d+
+answer Jackhammer 7/0 .*last=\S+ in, \S+ 0/\d+ -> 7/\d+
 bench set "heldtest 0"
 wait 1
 # one in the chamber: the grip out, a fresh drum, and no second stroke needed
@@ -25,8 +25,10 @@ mark
 bench set "heldtest 1"
 log 4 Held magazine: the front grip slid out: the drum falls
 log 9 Held magazine: the front grip home again
-wait 4
 bench set "heldtest 0"
+wait 2
+rcon bfvr.sync ammo {me}
+answer Jackhammer 8/0 .*last=\S+ in, \S+ 1/\d+ -> 8/
 sim 0 right 0.10 -0.50 -0.12 0 -20 0
 sim 0.6 right squeeze 1 over 0.1
 sim 0.9 right 0.15 -0.25 -0.35 0 0 0 over 0.3
@@ -35,4 +37,18 @@ sim 0 right trigger 1
 sim 0.2 right trigger 0
 wait 2
 rcon bfvr.sync ammo {me}
-answer XP1_Jackhammer/\S+ [4-8]/\d
+answer Jackhammer [4-7]/0 holds
+# the drum out, the round in the chamber gone too (as fired): the fresh one needs the grip once more, and doesn't fall by it
+sim 0 right lost
+wait 3
+mark
+bench set "heldtest 1"
+log 4 Held magazine: the front grip slid out: the drum falls
+rcon bfvr.sync ammo {me} empty
+log 2 Held magazine: it's run dry
+log 6 Held magazine: the front grip home again
+log 5 Held magazine: a round chambered
+wait 1
+rcon bfvr.sync ammo {me}
+answer Jackhammer 7/0 .*last=\S+ in, \S+ 0/\d+ -> 7/\d+
+bench set "heldtest 0"

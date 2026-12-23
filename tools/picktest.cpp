@@ -1156,6 +1156,15 @@ void T26() {
     Check(pickrules::SeeDry(d).what == pickrules::DrySeen::kNone, "T26", "... in the very frame a hand seated one (the campaign's own count, written at the seat): not a reload, as before");
     d.seated = false, d.seatedLately = true;
     Check(pickrules::SeeDry(d).what == pickrules::DrySeen::kNone, "T26", "... a moment after a hand seated one (a server's count, told back later): not a reload either");
+    // Its magazine out, the round left in the chamber fired: the chamber's empty; the magazine's own rounds leaving with it, or a dry one's, are no shot.
+    pickrules::DryIn m;
+    m.firingWas = m.firing = 7, m.magOut = true;
+    m.was = 1, m.now = 0;
+    Check(pickrules::SeeDry(m).what == pickrules::DrySeen::kRunDry, "T26", "its magazine out, the chamber's round fired: run dry");
+    m.was = 20, m.now = 1;
+    const bool leaves = pickrules::SeeDry(m).what == pickrules::DrySeen::kNone;
+    m.was = 1, m.now = 1;
+    Check(leaves && pickrules::SeeDry(m).what == pickrules::DrySeen::kNone, "T26", "... its magazine taken out with a round chambered: not dry");
     Check(pickrules::kSeatCountsMs >= 2000 && pickrules::kSeatCountsMs <= 5000, "T26", "the window a seat's count may come in: 2 to 5 s (the server's 0.8 s hold, then the network)");
 }
 
