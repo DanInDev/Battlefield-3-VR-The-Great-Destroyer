@@ -15,6 +15,7 @@
 --   bfvr.grenade later <command ...>           the command on the next Engine:Update instead of in the RCON callback (its answer on track)
 --   bfvr.grenade watch [seconds]              any player's throw seen (the hook on for that long, 6 s by default): the bench's own G (#54)
 --   bfvr.grenade near [m]                       the vehicles by each human player, the placed gadgets among them (#97)
+--   bfvr.grenade put <name> <x y z>            a player's soldier stood there (a bench test's own spot)
 --   bfvr.grenade track                         what was said and kept (VU's server keeps no log of print: RCON is the record)
 -- Research code: nothing calls it but RCON (its EntityFactory hook is installed only while a throw of its own is watched). Remove or keep as a tool once #54 decides (docs/research/server-grenade.md).
 -- DON'T run push: it crashed the server both times it ran (PhysicsEntity(entity).velocity on a ServerGrenadeEntity, 2026-12-03).
@@ -636,9 +637,20 @@ dispatch = function(args)
 		return watchFor(args)
 	elseif what == 'track' then
 		return lab.lines
+	elseif what == 'put' then
+		-- (a bench test, #97: a player's soldier stood at a place: the game puts the beacon down at some and never at others)
+		local player = PlayerManager:GetPlayerByName(args[2] or '')
+		local x, y, z = tonumber(args[3]), tonumber(args[4]), tonumber(args[5])
+		if player == nil or player.soldier == nil or not (x and y and z) then
+			return { 'usage: bfvr.grenade put <name> <x y z>' }
+		end
+		local t = player.soldier.transform:Clone()
+		t.trans = Vec3(x, y, z)
+		player.soldier:SetTransform(t)
+		return { player.name .. ' at ' .. v3(t.trans) }
 	elseif what == 'near' then
 		return near(tonumber(args[2]) or 6)
 	end
 	return { 'bfvr.grenade [later] find | throw <x y z> <vx vy vz> [blueprint|bpnet|bpt|bpobj|data|datanet|datat] | init | push | boom [x y z] ' ..
-		'[detonate] | spots | bot <x y z> [yaw] | fire [pitch] | speed [up forward] | near [m] | track' }
+		'[detonate] | spots | bot <x y z> [yaw] | fire [pitch] | speed [up forward] | near [m] | put <name> <x y z> | track' }
 end
