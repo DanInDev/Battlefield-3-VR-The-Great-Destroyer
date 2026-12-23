@@ -96,7 +96,7 @@ inline constexpr Row kRows[] = {
       .roll = 0.9f, .yaw = 0.25f, .jitter = 0.1f, .burstFirst = 1.0f, .heldShare = 1.3f},
      0.0f, {1.0f, 1.0f, 1.0f, 0.75f, 0.75f, 0.5f, 0.75f, 0.5f}},
     // PP-2000: physics, a placeholder: 1.5 sqrt(1.0) = 1.5 cm, 1.8 sqrt(1.1 / 1.2) = 1.7 deg
-    {"PP-2000", "weapons/pp2000/pp2000", nullptr, recoil::Kind::kSmg, 0, 650.0f, 360.0f, 21, 1,
+    {"PP-2000", "weapons/pp2000/pp2000", "pp2000", recoil::Kind::kSmg, 12819, 650.0f, 360.0f, 21, 1,
      {0.18f, -0.2f, 0.3f, 20.0f, 2.5f, 0.1f, 800.0f, 0.6f},
      {{0.18f, 0.18f}, {0.18f, 0.18f}, {0.18f, 0.18f}}, {{-0.2f, -0.2f}, {-0.2f, -0.2f}, {-0.2f, -0.2f}},
      {{0.3f, 0.3f}, {0.3f, 0.3f}, {0.3f, 0.3f}}, {{20.0f, 20.0f}, {20.0f, 20.0f}, {20.0f, 20.0f}},
@@ -105,7 +105,7 @@ inline constexpr Row kRows[] = {
       .roll = 0.9f, .yaw = 0.25f, .jitter = 0.1f, .burstFirst = 1.0f},
      0.0f, {1.0f, 1.0f, 1.0f, 0.75f, 0.75f, 0.5f, 0.75f, 0.5f}},
     // PDW-R: physics, a placeholder: 1.5 sqrt(1.1) = 1.6 cm, 1.8 sqrt(1.2 / 1.2) = 1.8 deg
-    {"PDW-R", "weapons/magpulpdr/magpulpdr", nullptr, recoil::Kind::kSmg, 0, 750.0f, 430.0f, 21, 1,
+    {"PDW-R", "weapons/magpulpdr/magpulpdr", "pdwr", recoil::Kind::kSmg, 12336, 750.0f, 430.0f, 21, 1,
      {0.2f, -0.4f, 0.2f, 18.0f, 2.0f, 0.1f, 250.0f, 0.35f},
      {{0.2f, 0.2f}, {0.2f, 0.2f}, {0.2f, 0.2f}}, {{-0.4f, -0.4f}, {-0.4f, -0.4f}, {-0.4f, -0.4f}},
      {{0.2f, 0.2f}, {0.2f, 0.2f}, {0.2f, 0.2f}}, {{18.0f, 18.0f}, {18.0f, 18.0f}, {18.0f, 18.0f}},
@@ -339,7 +339,7 @@ inline constexpr Row kRows[] = {
       .roll = 0.9f, .yaw = 0.25f, .jitter = 0.1f, .burstFirst = 1.0f, .heldShare = 0.0f},
      0.0f, {1.0f, 1.0f, 1.0f, 0.75f, 0.75f, 0.5f, 0.75f, 0.5f}},
     // USAS-12: physics, a placeholder: 1.5 sqrt(1.9) = 2.1 cm, 1.8 sqrt(2.3 / 1.2) = 2.5 deg
-    {"USAS-12", "weapons/usas-12/usas-12", nullptr, recoil::Kind::kShotgun, 0, 275.0f, 300.0f, 7, 7,
+    {"USAS-12", "weapons/usas-12/usas-12", "usas12", recoil::Kind::kShotgun, 14136, 275.0f, 300.0f, 7, 7,
      {1.5f, -0.4f, 0.4f, 6.0f, 2.0f, 1.0f, 250.0f, 0.35f},
      {{1.5f, 1.5f}, {1.5f, 1.5f}, {1.5f, 1.5f}}, {{-0.4f, -0.4f}, {-0.4f, -0.4f}, {-0.4f, -0.4f}},
      {{0.4f, 0.4f}, {0.4f, 0.4f}, {0.4f, 0.4f}}, {{6.0f, 6.0f}, {6.0f, 6.0f}, {6.0f, 6.0f}},

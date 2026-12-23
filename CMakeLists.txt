@@ -907,6 +907,12 @@ target_link_libraries(m60test PRIVATE OpenXR::headers)
 add_executable(type88test tools/type88test.cpp)
 target_compile_definitions(type88test PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 target_link_libraries(type88test PRIVATE OpenXR::headers)
+# The USAS-12, the PDW-R and the PP-2000 (src/usas12rows.h, pdwrrows.h, pp2000rows.h, 2026-12-23): the guns whose magazine is a mesh of its own, there only
+# with its plain accessory (HeldMagBones::partRequired); their rows, skin.cpp's, and against their dumps and the game's own reloads (build\usas12live,
+# pdwrlive, pp2000live, skipped without them) the seats, the wells, the handles' travels.
+add_executable(ownmagtest tools/ownmagtest.cpp)
+target_compile_definitions(ownmagtest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+target_link_libraries(ownmagtest PRIVATE OpenXR::headers)
 
 # The M40A5's and the SV-98's magazines by hand (src/m40a5rows.h, src/sv98rows.h, 2026-12-22): their rows (no handle, their bolts turnbolt's, held by the
 # floor plate, top, hook, grab, back edges and the well's lip on the box, the M40A5's rocked in and the SV-98's straight), their kHeldKinds rows together

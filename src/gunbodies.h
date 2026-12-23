@@ -1227,6 +1227,92 @@ inline constexpr float kType88Hull[22][3] = {
 inline constexpr loose::Spec kType88{.name = "type88gun", .boxMin = {-0.0797f, -0.1540f, -0.1825f}, .boxMax = {0.0884f, 0.0479f, 1.0446f}, .sweep = 0.0f, .sag = 0.0f,
     .massEmpty = 6.0000f, .massRound = 0.0130f, .capacity = 100, .bounce = 0.8000f, .keep = true, .hull = kType88Hull, .hullPoints = 22};
 
+// USAS-12: 14136@0, frame bone 3, core bone 3 (4564 of 4830 vertices), nothing left out;
+// kept 5172 vertices; its middle (0.000 0.003 0.457), its footprint 2.8 cm wide, its keel at x 0.006; 22 hull points, the rest from 15.
+// added its magazine (a mesh of its own) (696@0).
+inline constexpr float kUsas12Hull[22][3] = {
+    {0.0064f, -0.1359f, 0.3083f},  // keel back
+    {0.0064f, -0.1676f, 0.4584f},  // keel middle
+    {0.0064f, -0.1525f, 0.5311f},  // keel front
+    {-0.0074f, -0.0441f, 0.0287f},  // back end
+    {0.0003f, 0.0201f, 0.9834f},  // front end
+    {0.0536f, 0.0298f, 0.7408f},  // bottom, wide
+    {0.0131f, 0.0873f, 0.0406f},  // gap
+    {-0.0053f, 0.0727f, 0.7720f},  // gap
+    {-0.0157f, 0.0854f, 0.0417f},  // gap
+    {-0.0230f, -0.0022f, 0.7607f},  // gap
+    {0.0121f, -0.0388f, 0.0312f},  // gap
+    {-0.0141f, -0.1624f, 0.4601f},  // guard
+    {-0.0222f, 0.0603f, 0.7607f},  // gap
+    {-0.0089f, 0.0067f, 0.9824f},  // gap
+    {0.0095f, 0.0067f, 0.9824f},  // gap
+    {0.0144f, 0.0654f, 0.7959f},  // gap
+    {0.0179f, 0.0549f, 0.0312f},  // gap
+    {-0.0172f, 0.0549f, 0.0312f},  // gap
+    {-0.0137f, 0.0654f, 0.7959f},  // gap
+    {-0.0172f, 0.0125f, 0.0326f},  // gap
+    {0.0003f, 0.0709f, 0.7959f},  // gap
+    {0.0004f, 0.0694f, 0.0300f},  // gap
+};
+inline constexpr loose::Spec kUsas12{.name = "usas12gun", .boxMin = {-0.0257f, -0.1081f, -0.0200f}, .boxMax = {0.0265f, 0.1151f, 0.9346f}, .sweep = 0.0f, .sag = 0.0f,
+    .massEmpty = 5.5000f, .massRound = 0.0450f, .capacity = 6, .bounce = 1.0000f, .keep = true, .hull = kUsas12Hull, .hullPoints = 22};
+
+// PDW-R: 12336@0, frame bone 2, core bone 2 (3515 of 3657 vertices), nothing left out;
+// kept 3870 vertices; its middle (0.000 0.009 0.335), its footprint 3.0 cm wide, its keel at x 0.006; 22 hull points, the rest from 15.
+// added its magazine (a mesh of its own) (612@312).
+inline constexpr float kPdwrHull[22][3] = {
+    {0.0058f, -0.0612f, 0.0936f},  // keel back
+    {0.0058f, -0.0948f, 0.3584f},  // keel middle
+    {0.0058f, -0.0880f, 0.4771f},  // keel front
+    {-0.0002f, 0.0514f, 0.0842f},  // back end
+    {-0.0122f, 0.0231f, 0.5815f},  // front end
+    {0.0076f, 0.0735f, 0.5571f},  // gap
+    {0.0151f, -0.0026f, 0.5771f},  // gap
+    {-0.0197f, -0.0555f, 0.0935f},  // guard
+    {0.0193f, 0.0583f, 0.0935f},  // gap
+    {-0.0197f, 0.0583f, 0.0935f},  // gap
+    {-0.0304f, 0.0276f, 0.5260f},  // gap
+    {-0.0091f, 0.0703f, 0.5635f},  // gap
+    {0.0301f, 0.0276f, 0.5260f},  // gap
+    {0.0187f, -0.0483f, 0.0873f},  // guard
+    {-0.0154f, -0.0190f, 0.5654f},  // gap
+    {-0.0075f, 0.0735f, 0.3062f},  // gap
+    {0.0201f, 0.0312f, 0.5713f},  // gap
+    {-0.0146f, -0.0852f, 0.3562f},  // guard
+    {0.0058f, -0.0746f, 0.4856f},  // gap
+    {-0.0154f, -0.0696f, 0.4856f},  // guard
+    {-0.0204f, 0.0312f, 0.5713f},  // gap
+    {0.0044f, 0.0397f, 0.5815f},  // gap
+};
+inline constexpr loose::Spec kPdwr{.name = "pdwrgun", .boxMin = {-0.0205f, -0.0757f, 0.0862f}, .boxMax = {0.0202f, 0.0927f, 0.5835f}, .sweep = 0.0f, .sag = 0.0f,
+    .massEmpty = 2.0000f, .massRound = 0.0120f, .capacity = 20, .bounce = 1.0000f, .keep = true, .hull = kPdwrHull, .hullPoints = 22};
+
+// PP-2000: 12819@0, frame bone 3, core bone 3 (3749 of 4375 vertices), nothing left out;
+// kept 4642 vertices; its middle (-0.001 -0.008 0.367), its footprint 2.8 cm wide, its keel at x 0.005; 18 hull points, the rest from 12.
+// added its magazine (a mesh of its own) (870@0).
+inline constexpr float kPp2000Hull[18][3] = {
+    {0.0047f, -0.0670f, -0.0075f},  // keel back
+    {0.0047f, -0.1189f, 0.3769f},  // keel middle
+    {0.0047f, -0.1159f, 0.4024f},  // keel front
+    {-0.0212f, -0.0424f, -0.0102f},  // back end
+    {0.0010f, 0.0119f, 0.5947f},  // front end
+    {0.0041f, 0.0472f, 0.2876f},  // gap
+    {-0.0218f, 0.0175f, -0.0067f},  // gap
+    {0.0000f, 0.0513f, 0.5532f},  // gap
+    {-0.0141f, -0.1071f, 0.4019f},  // guard
+    {0.0047f, -0.0653f, 0.5210f},  // gap
+    {-0.0138f, -0.0603f, 0.5210f},  // guard
+    {0.0173f, 0.0297f, 0.2520f},  // gap
+    {-0.0246f, -0.0614f, -0.0050f},  // extra
+    {-0.0278f, 0.0136f, 0.2397f},  // gap
+    {0.0173f, 0.0068f, 0.4438f},  // gap
+    {-0.0136f, 0.0134f, 0.5342f},  // gap
+    {-0.0286f, -0.0374f, 0.2336f},  // gap
+    {-0.0119f, -0.1135f, 0.3759f},  // guard
+};
+inline constexpr loose::Spec kPp2000{.name = "pp2000gun", .boxMin = {-0.0261f, -0.0848f, 0.1826f}, .boxMax = {0.0234f, 0.0695f, 0.5519f}, .sweep = 0.0f, .sag = 0.0f,
+    .massEmpty = 1.4000f, .massRound = 0.0120f, .capacity = 20, .bounce = 1.0000f, .keep = true, .hull = kPp2000Hull, .hullPoints = 18};
+
 // M60E4: 25248@2832, frame bone 5, core bone 5 (7451 of 10606 vertices), nothing left out;
 // kept 11870 vertices; its middle (0.027 0.015 0.373), its footprint 3.3 cm wide, its keel at x 0.000; 22 hull points, the rest from 21.
 // added its belt lying in the feed (2832@0).
@@ -1417,6 +1503,9 @@ inline constexpr Body kBodies[] = {
     {"svd", &kSvd, {-0.0319f, -0.0831f, 0.0361f}, {0.0211f, 0.0879f, 1.2598f}, kMetal, 14},
     {"m39", &kM39, {-0.0498f, -0.1343f, -0.0481f}, {0.0450f, 0.0996f, 1.2627f}, kMetal, 20},
     {"type88", &kType88, {-0.1274f, -0.2347f, -0.0552f}, {0.1616f, 0.0663f, 1.1719f}, kHeavy, 22},
+    {"usas12", &kUsas12, {-0.0258f, -0.1676f, 0.0287f}, {0.0536f, 0.0873f, 0.9834f}, kMetal, 15},
+    {"pdwr", &kPdwr, {-0.0305f, -0.0948f, 0.0842f}, {0.0301f, 0.0736f, 0.5815f}, kPolymer, 15},
+    {"pp2000", &kPp2000, {-0.0300f, -0.1189f, -0.0102f}, {0.0195f, 0.0513f, 0.5947f}, kPolymer, 12},
     {"m60", &kM60, {-0.0780f, -0.1660f, -0.1432f}, {0.2103f, 0.1097f, 1.0322f}, kHeavy, 21},
     {"m40a5", &kM40a5, {-0.0571f, -0.1160f, 0.0696f}, {0.0207f, 0.0670f, 1.2061f}, kMetal, 14},
     {"sv98", &kSv98, {-0.0512f, -0.1342f, 0.0147f}, {0.0282f, 0.0880f, 1.2812f}, kMetal, 16},

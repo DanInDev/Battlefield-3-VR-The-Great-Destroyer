@@ -467,6 +467,13 @@ const Spec kSpecs[] = {
     // The Type 88's (type88rows.h kBoxMin/kBoxMax): its belt box, 29 by 20 by 7 cm, a hundred linked 5.8x42 (13 g each with its link: gunweights.h's
     // before); about 0.6 kg empty (the PKP's figure: an approximate one); the PKP's dull bounce.
     {"type88", {-0.1274f, -0.2957f, 0.0423f}, {0.1616f, -0.0926f, 0.1143f}, 0.0f, 0.0f, 0.60f, 0.013f, 100, 0.6f},
+    // The USAS-12's (usas12rows.h kBoxMin/kBoxMax): a polymer box of six 12-gauge shells (45 g each), 17.6 cm tall; about 0.25 kg empty (an approximate
+    // figure); the Saiga 12K's bounce.
+    {"usas12", {-0.0143f, -0.2683f, 0.0344f}, {0.0140f, -0.0925f, 0.1243f}, 0.0f, 0.0f, 0.25f, 0.045f, 6, 1.15f},
+    // The PDW-R's (pdwrrows.h kBoxMin/kBoxMax): a straight box of twenty 5.56s (12 g each), 9.7 cm tall; about 0.09 kg empty (an approximate figure).
+    {"pdwr", {-0.0121f, -0.1560f, 0.0425f}, {0.0117f, -0.0592f, 0.1111f}, 0.0f, 0.0f, 0.09f, 0.012f, 20, 1.15f},
+    // The PP-2000's (pp2000rows.h kBoxMin/kBoxMax): a straight box of twenty 9 mm (12 g each), 13.6 cm tall; about 0.08 kg empty (an approximate figure).
+    {"pp2000", {-0.0141f, -0.1989f, 0.0895f}, {0.0138f, -0.0625f, 0.1243f}, 0.0f, 0.0f, 0.08f, 0.012f, 20, 1.15f},
     // The M60E4's (m60rows.h kBoxMin/kBoxMax): its steel belt box, 14.5 by 14.5 by 11.5 cm, a hundred linked 7.62x51 (25 g each with its link); about
     // 0.6 kg empty (the PKP's figure: an approximate one); the PKP's dull bounce.
     {"m60", {-0.0148f, -0.2368f, -0.0015f}, {0.1307f, -0.0920f, 0.1130f}, 0.0f, 0.0f, 0.60f, 0.025f, 100, 0.6f},

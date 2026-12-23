@@ -29,8 +29,8 @@ still to come for most of them.
 | MP7 | PDW | yes, its own fit | by hand | its magazine by its base out of the grip, the T handle (#117, 2026-12-22; weapon.txt mp7 1) |
 | P90 | PDW | yes, its own fit | by hand |  |
 | AS Val | PDW | yes, its own fit | by hand |  |
-| PP-2000 | PDW | yes, learned (placeholder weight) | game reload only (right A held) |  |
-| PDW-R | PDW | yes, learned (placeholder weight) | game reload only (right A held) |  |
+| PP-2000 | PDW | yes, its own fit | by hand | its plain magazine only (pp2000rows.h); by hand on our server 2026-12-23 |
+| PDW-R | PDW | yes, its own fit | by hand | its plain magazine only (pdwrrows.h); by hand on our server 2026-12-23 |
 | AKS-74u | Carbine | yes, its own fit | by hand |  |
 | M4A1 | Carbine | yes, its own fit | by hand |  |
 | SCAR-H | Carbine | yes, its own fit | by hand |  |
@@ -57,7 +57,7 @@ still to come for most of them.
 | M1014 | Shotgun | yes, its own fit | by hand | shells one at a time from the belly, each told to the server (#38, 2026-12-22) |
 | Saiga 12K | Shotgun | yes, its own fit | by hand |  |
 | 870 MCS | Shotgun | yes, its own fit | game reload only (right A held) | the pump by hand; its shells by hand wait for the hand's own hold on one (r870rows.h kShellHoldFitted) |
-| USAS-12 | Shotgun | yes, learned (placeholder weight) | game reload only (right A held) |  |
+| USAS-12 | Shotgun | yes, its own fit | by hand | its plain magazine only: the extended one is the game's reload (usas12rows.h); by hand on our server 2026-12-23 |
 | DAO-12 | Shotgun | yes, learned (placeholder weight) | game reload only (right A held) |  |
 | Mk11 Mod 0 | Sniper rifle | yes, its own fit | by hand |  |
 | M98B | Sniper rifle | yes, its own fit | by hand | straight in, held by its floor plate, its bolt turnbolt's (m98brows.h); by hand on our server 2026-12-23 |

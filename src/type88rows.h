@@ -40,7 +40,7 @@ inline constexpr int kDepthBeltBones = 5, kDepthBeltFirst = 5;  // (the body's b
 // Its scatter row: its own GunSwayData read live (bfvr.sync gundata, 2026-12-23: standing 5, moving 6, jumping 7, sprinting 7, 0.1 a shot; its recoil 10,
 // 0.36 a shot, -0.3 to 0.3 sideways, 10, 12; zoomed 0.5 and 1.5; crouched 4 and 5; prone 3 and 4; its vaults not read, taken as its base), at 600 m/s
 // (the M16's speed too).
-inline constexpr size_t kSpreadRow = 36;  // after the SV-98's (35): skin.cpp asserts it is the table's last
+inline constexpr size_t kSpreadRow = 36;  // after the SV-98's (35)
 inline constexpr float kSpeed = 600.0f;
 inline constexpr const char* kShape = "type88";
 

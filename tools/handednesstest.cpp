@@ -92,6 +92,9 @@
 #include "../src/m39rows.h"
 #include "../src/m60rows.h"
 #include "../src/type88rows.h"
+#include "../src/usas12rows.h"
+#include "../src/pdwrrows.h"
+#include "../src/pp2000rows.h"
 #include "../src/m40a5rows.h"
 #include "../src/sv98rows.h"
 #include "../src/m98brows.h"
@@ -401,6 +404,13 @@ const Named kLeftTables[] = {
     {"src/magposes/type88_lever_over.h", "kType88LeverOverFingers", magposes::kType88LeverOverFingers},
     {"src/magposes/type88_lever_under.h", "kType88LeverUnderFingers", magposes::kType88LeverUnderFingers},
     {"src/magposes/type88_lid.h", "kType88LidFingers", magposes::kType88LidFingers},
+    {"src/magposes/usas12.h", "kUsas12Fingers", magposes::kUsas12Fingers},
+    {"src/magposes/usas12_lever.h", "kUsas12LeverFingers", magposes::kUsas12LeverFingers},
+    {"src/magposes/usas12_lever_under.h", "kUsas12LeverUnderFingers", magposes::kUsas12LeverUnderFingers},
+    {"src/magposes/pdwr.h", "kPdwrFingers", magposes::kPdwrFingers},
+    {"src/magposes/pdwr_lever.h", "kPdwrLeverFingers", magposes::kPdwrLeverFingers},
+    {"src/magposes/pp2000.h", "kPp2000Fingers", magposes::kPp2000Fingers},
+    {"src/magposes/pp2000_lever.h", "kPp2000LeverFingers", magposes::kPp2000LeverFingers},
     {"src/magposes/m60.h", "kM60Fingers", magposes::kM60Fingers},
     {"src/magposes/m60_lever_over.h", "kM60LeverOverFingers", magposes::kM60LeverOverFingers},
     {"src/magposes/m60_lever_under.h", "kM60LeverUnderFingers", magposes::kM60LeverUnderFingers},
@@ -510,6 +520,13 @@ const NamedHold kHolds[] = {
     {"src/magposes/type88_lever_over.h", "kType88LeverOverHold", magposes::kType88LeverOverHold},
     {"src/magposes/type88_lever_under.h", "kType88LeverUnderHold", magposes::kType88LeverUnderHold},
     {"src/magposes/type88_lid.h", "kType88LidHold", magposes::kType88LidHold},
+    {"src/magposes/usas12.h", "kUsas12Hold", magposes::kUsas12Hold},
+    {"src/magposes/usas12_lever.h", "kUsas12LeverHold", magposes::kUsas12LeverHold},
+    {"src/magposes/usas12_lever_under.h", "kUsas12LeverUnderHold", magposes::kUsas12LeverUnderHold},
+    {"src/magposes/pdwr.h", "kPdwrHold", magposes::kPdwrHold},
+    {"src/magposes/pdwr_lever.h", "kPdwrLeverHold", magposes::kPdwrLeverHold},
+    {"src/magposes/pp2000.h", "kPp2000Hold", magposes::kPp2000Hold},
+    {"src/magposes/pp2000_lever.h", "kPp2000LeverHold", magposes::kPp2000LeverHold},
     {"src/magposes/m60.h", "kM60Hold", magposes::kM60Hold},
     {"src/magposes/m60_lever_over.h", "kM60LeverOverHold", magposes::kM60LeverOverHold},
     {"src/magposes/m60_lever_under.h", "kM60LeverUnderHold", magposes::kM60LeverUnderHold},
@@ -561,6 +578,9 @@ const GunRow kGuns[] = {
     {"M39 EMR", &m39rows::kMag},  // (m39rows.h)
     {"M60E4", &m60rows::kMag},  // (m60rows.h)
     {"Type 88", &type88rows::kMag},  // (type88rows.h)
+    {"USAS-12", &usas12rows::kMag},  // (usas12rows.h)
+    {"PDW-R", &pdwrrows::kMag},  // (pdwrrows.h)
+    {"PP-2000", &pp2000rows::kMag},  // (pp2000rows.h)
     {"M40A5", &m40a5rows::kMag},  // (m40a5rows.h)
     {"SV-98", &sv98rows::kMag},   // (sv98rows.h)
     {"M98B", &m98brows::kMag},    // (m98brows.h)

@@ -184,6 +184,9 @@ read and carried along, and a fifth on subagents, most of that on repeat verifie
   338/1296, 390/759; DEPLOY 1336/1920, 771/1080). (The owner guard that made clicks wait ~25 s is
   gone, 2026-12-06.)
 - **Focus tests:** don't open Notepad (Windows 11 restored the owner's own tabs, one unsaved); use another window of our own.
+- **A gun given bare can miss parts** (2026-12-23): some magazines and sights are meshes that come with an accessory. `bfvr.sync give` needs
+  `Weapons/Common/NoPrimaryAccessory`, `NoSecondaryAccessory` or `NoOptics` for them (`docs/research/own-magazines.md`).
+- **Reinstalling bfvr-sync or reloading extensions with a client connected** drops that client: do it before joining.
 - `givegun`-style tools from BF4-VR don't exist here; the live file is `weapon.txt`.
 - 2026-12-02: after the checkout moved (`hobby\bf3-vr-gd` to `hobby\bf3-vr\bf3-vr-gd`) `build.bat` failed ("CMakeCache.txt directory
   ... is different"). Remove only the generated `build\CMakeCache.txt`, `build\CMakeFiles\` and `build\_deps\*-subbuild\`;

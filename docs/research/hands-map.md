@@ -23,11 +23,11 @@ tried on a server yet"): tried on the bench the same day, each held by its own r
 | Class | Hand-made row | Learned row | Stage 3 gaps |
 | --- | --- | --- | --- |
 | Sidearms (#79) | M1911, M9, MP-443, Glock 18 (their own rows on the M1911's rig: `m9rows.h`, `mp443rows.h`, `glock18rows.h`); .44 Magnum (its cylinder by hand, `taurus44rows.h`, 2026-12-20) | none | |
-| PDWs (#77) | UMP-45, MP7, P90, AS Val | PP-2000, PDW-R | the same |
+| PDWs (#77) | UMP-45, MP7, P90, AS Val, PDW-R, PP-2000 (2026-12-23) | none | the same |
 | Carbines (#74) | AKS-74u, M4A1, SCAR-H, G36C, SG 553, ACR (`acrrows.h`, 2026-12-20) | none | |
 | Assault rifles (#73) | AK-74M, AN-94, AEK-971, KH2002, G3A3, M16A4, F2000, A-91, L85A2 (2026-12-20) | M416 as the generic rifle | |
 | LMGs (#75) | RPK-74M, M240B, M249, PKP, M27 IAR (2026-12-20) | none (M60E4 since 2026-12-22, Type 88 since 2026-12-23) | the kick and the empty box's weight (M60E4, Type 88) |
-| Shotguns (#77) | M1014, Saiga 12K, 870 MCS | USAS-12, DAO-12 | the same |
+| Shotguns (#77) | M1014, Saiga 12K, 870 MCS, USAS-12 (2026-12-23) | DAO-12 | the same |
 | Sniper rifles (#76) | Mk11, M98B, M39 EMR, SVD (2026-12-20) | none (M40A5, SV-98 since 2026-12-22) | the same |
 
 Stage 4: the hand-made rows carry their campaign mechanics (magazines, handles, bolts, the 870's shells) where those were fitted; in
@@ -170,9 +170,10 @@ own body (the .44's 7032, the PP-2000's 12819, the M60E4's 25248, the USAS-12's 
    **Sway rows: the vaults are not always the base.** gundata reads them "?"; the ACR's and M27's matched at their base, the L85A2's and A-91's are 2.5
    (the log says "no scatter's numbers left to change" when a row doesn't match). Read the whole row in the client's memory (32-bit PowerShell,
    ReadProcessMemory over its writable pages for the base and moving floats followed by jumping) and pick the one with the census recoil numbers.
-   **Two box guns draw their magazine apart from the body, with no palette:** the PDW-R (432 indices, 432/0 and 432/432) and the USAS-12 (714/0, 714/714);
-   their bodies have no magazine bone (the PDW-R's 3 bones: trigger, handle, frame). Moving those by hand needs the draw's own transform: not done.
-   Probed for the next ones: the SV-98's body has its magazine (bone 3) and bolt (1); the PP-2000's none that's clearly its magazine.
+   **Corrected 2026-12-23: three guns' magazine is a skinned mesh of its own, there only with its plain accessory** (`own-magazines.md`): the USAS-12's
+   with `Weapons/Common/NoPrimaryAccessory`, the PDW-R's and the PP-2000's with `Weapons/Common/NoSecondaryAccessory`. A bare `bfvr.sync give` shows
+   the gun without it. What stood here before (the PDW-R's 432 and the USAS-12's 714 as magazines without a palette, the PP-2000 without one) was
+   wrong: 432 is something in the world, 714 a part near the USAS-12's muzzle that comes with its sights.
    The SVD next (`svdrows.h`, `tools/svdtest.cpp`; row 105; `build\svdlive`): an AK-pattern magazine rocked 28 degrees, its hand fitted by `magfit grip`
    on the game's own take of the seated one (palm and fingers within 1.5 mm). Its bolt holds open on the empty magazine (the handle 11.3 cm back in
    every frame of the empty reload) and the game sends it home by drawing the handle 2.2 cm further and letting go: no release. In handmag that's

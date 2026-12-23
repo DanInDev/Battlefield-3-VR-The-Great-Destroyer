@@ -126,6 +126,9 @@
 #include "m40a5rows.h"
 #include "sv98rows.h"
 #include "type88rows.h"
+#include "usas12rows.h"
+#include "pdwrrows.h"
+#include "pp2000rows.h"
 #include "taurus44rows.h"
 #include "r870rows.h"
 #include "scarhrows.h"
@@ -1514,6 +1517,10 @@ struct MeshDump {
     D3D11_PRIMITIVE_TOPOLOGY topology = D3D11_PRIMITIVE_TOPOLOGY_UNDEFINED;
     DrawKey key{};
     std::vector<uint8_t> bones;
+    // What its vertex shader reads besides the mesh, copied on the draw's own context as they are for that draw (a buffer the game fills again before the
+    // frame's end would read as its last): its constant buffers by slot, then its buffers by resource slot. For a draw placed with no bones.
+    ID3D11Buffer* vsCb[8] = {};
+    ID3D11Buffer* vsSrv[8] = {};
 };
 std::mutex g_dumpMutex;
 MeshDump* g_dump = nullptr;  // taken on a draw thread, written out by the next Probe
@@ -7932,6 +7939,9 @@ bool IsBulletSpeed(float v) {
     // (490 the M40A5's and 520 the SV-98's, no other gun's: m40a5rows.h, sv98rows.h, 2026-12-22.)
     if (v == m40a5rows::kSpeed || v == sv98rows::kSpeed)
         return true;
+    // (360 the PP-2000's, no other gun's: pp2000rows.h, 2026-12-23.)
+    if (v == pp2000rows::kSpeed)
+        return true;
     return v == 600.0f || v == 580.0f || v == 650.0f || v == 500.0f || v == 610.0f || v == 440.0f || v == 320.0f || v == 300.0f || v == 450.0f || v == 550.0f ||
            v == 620.0f || v == 560.0f || v == asvalrows::kSpeed;
 }
@@ -8186,6 +8196,24 @@ DWORD WINAPI ClearRifleSpread(LPVOID which) {
          {0.5f, 3, 0.1f, 15, 1.5f, 3, 0.1f, 15},
          {4, 7, 0.1f, 15, 5, 7, 0.1f, 15},
          {3, 7, 0.1f, 15, 4, 7, 0.1f, 15}, 600},  // the Type 88 (type88rows::kSpreadRow)
+        // (The USAS-12's, read live 2026-12-23 the same: standing 1.5, moving 2, jumping 7, sprinting 4, its vaults its base, 0.6 a shot each; its recoil 10,
+        // 1.5 a shot, -0.4 to 0.4 sideways, 10, 6; zoomed 0.6 (2 at most) and 0.8; crouched 1 and 1.5, prone the same. At 300 m/s, the Saiga 12K's too.)
+        {{1.5f, 7, 0.6f, 15, 2, 7, 0.6f, 15, 7, 7, 0.6f, 15, 4, 7, 0.6f, 15, 1.5f, 7, 0.6f, 15, 1.5f, 7, 0.6f, 15, 10, 1.5f, -0.4f, 0.4f, 10, 6},
+         {0.6f, 2, 0.6f, 15, 0.8f, 7, 0.6f, 15},
+         {1, 7, 0.6f, 15, 1.5f, 7, 0.6f, 15},
+         {1, 7, 0.6f, 15, 1.5f, 7, 0.6f, 15}, 300},  // the USAS-12 (usas12rows::kSpreadRow)
+        // (The PDW-R's, the same day: standing 1.5, moving 2, jumping 7, sprinting 3, its vaults its base, 0.1 a shot each; its recoil 10, 0.2 a shot, -0.4 to
+        // 0.2 sideways, 10, 18; zoomed 0.4 and 0.6, 3 at most; crouched 1 and 1.5, prone the same. At 430 m/s, the SG 553's too.)
+        {{1.5f, 7, 0.1f, 15, 2, 7, 0.1f, 15, 7, 7, 0.1f, 15, 3, 7, 0.1f, 15, 1.5f, 7, 0.1f, 15, 1.5f, 7, 0.1f, 15, 10, 0.2f, -0.4f, 0.2f, 10, 18},
+         {0.4f, 3, 0.1f, 15, 0.6f, 3, 0.1f, 15},
+         {1, 7, 0.1f, 15, 1.5f, 7, 0.1f, 15},
+         {1, 7, 0.1f, 15, 1.5f, 7, 0.1f, 15}, 430},  // the PDW-R (pdwrrows::kSpreadRow)
+        // (The PP-2000's, the same day: standing 1, moving 1.5, jumping 7, sprinting 3, its vaults its base, 0.06 a shot each; its recoil 10, 0.18 a shot, -0.2
+        // to 0.3 sideways, 10, 20; zoomed 0.5 and 0.5, 3 at most; crouched 1 and 1.25, prone the same. At 360 m/s, no other gun's.)
+        {{1, 7, 0.06f, 15, 1.5f, 7, 0.06f, 15, 7, 7, 0.06f, 15, 3, 7, 0.06f, 15, 1, 7, 0.06f, 15, 1, 7, 0.06f, 15, 10, 0.18f, -0.2f, 0.3f, 10, 20},
+         {0.5f, 3, 0.06f, 15, 0.5f, 3, 0.06f, 15},
+         {1, 7, 0.06f, 15, 1.25f, 7, 0.06f, 15},
+         {1, 7, 0.06f, 15, 1.25f, 7, 0.06f, 15}, 360},  // the PP-2000 (pp2000rows::kSpreadRow)
     };
     static_assert(r870rows::kSpreadRow < std::size(kGuns) && kGuns[r870rows::kSpreadRow].stand[29] == 10.0f && kGuns[r870rows::kSpreadRow].zoom[0] == 0.1f,
                   "r870rows.h's spread row is the 870's");
@@ -8249,8 +8277,13 @@ DWORD WINAPI ClearRifleSpread(LPVOID which) {
                       kGuns[m40a5rows::kSpreadRow].stand[0] == 4.0f && kGuns[m40a5rows::kSpreadRow].stand[25] == 2.0f && m40a5rows::kSpreadRow + 1 == sv98rows::kSpreadRow &&
                       sv98rows::kSpreadRow + 1 == type88rows::kSpreadRow && kGuns[sv98rows::kSpreadRow].speed == sv98rows::kSpeed &&
                       kGuns[sv98rows::kSpreadRow].stand[0] == 3.5f && kGuns[sv98rows::kSpreadRow].stand[25] == 2.0f &&
-                      std::size(kGuns) == type88rows::kSpreadRow + 1 && kGuns[type88rows::kSpreadRow].speed == type88rows::kSpeed &&
-                      kGuns[type88rows::kSpreadRow].stand[2] == 0.1f && kGuns[type88rows::kSpreadRow].stand[25] == 0.36f,
+                      type88rows::kSpreadRow + 1 == usas12rows::kSpreadRow && kGuns[type88rows::kSpreadRow].speed == type88rows::kSpeed &&
+                      kGuns[type88rows::kSpreadRow].stand[2] == 0.1f && kGuns[type88rows::kSpreadRow].stand[25] == 0.36f &&
+                      usas12rows::kSpreadRow + 1 == pdwrrows::kSpreadRow && pdwrrows::kSpreadRow + 1 == pp2000rows::kSpreadRow &&
+                      std::size(kGuns) == pp2000rows::kSpreadRow + 1 && kGuns[usas12rows::kSpreadRow].speed == usas12rows::kSpeed &&
+                      kGuns[usas12rows::kSpreadRow].stand[25] == 1.5f && kGuns[pdwrrows::kSpreadRow].speed == pdwrrows::kSpeed &&
+                      kGuns[pdwrrows::kSpreadRow].stand[25] == 0.2f && kGuns[pp2000rows::kSpreadRow].speed == pp2000rows::kSpeed &&
+                      kGuns[pp2000rows::kSpreadRow].stand[25] == 0.18f,
                   "the street guns' rows after the AS Val's, in their headers' order: the F2000's, the SG 553's, the MP7's, the G36C's, the P90's "
                   "(p90rows::kSpreadRow), then multiplayer's M1911 (m1911rows::kSpreadRow, this fork's), then the ACR's (acrrows::kSpreadRow), the M27's (m27rows::kSpreadRow), the L85A2's (l85a2rows::kSpreadRow), the A-91's (a91rows::kSpreadRow), the SVD's (svdrows::kSpreadRow), the M39 EMR's (m39rows::kSpreadRow), the M60E4's (m60rows::kSpreadRow), the M40A5's (m40a5rows::kSpreadRow), the SV-98's (sv98rows::kSpreadRow), the Type 88's (type88rows::kSpreadRow), the table's last");
     static_assert(shotplace::kP90Speed == p90rows::kSpeed && shotplace::kP90Speed == a91rows::kSpeed,
@@ -10699,6 +10732,42 @@ void CaptureMesh(ID3D11DeviceContext* ctx, const DrawKey& key) {
     ctx->IAGetPrimitiveTopology(&d->topology);
     d->key = key;
     d->bones = t_upload.bytes;
+    if (ID3D11Device* device = nullptr; ctx->GetDevice(&device), device) {
+        auto copied = [&](ID3D11Buffer* from) -> ID3D11Buffer* {
+            D3D11_BUFFER_DESC desc;
+            from->GetDesc(&desc);
+            if (desc.ByteWidth > 4u << 20)
+                return nullptr;
+            desc.Usage = D3D11_USAGE_DEFAULT, desc.CPUAccessFlags = 0;
+            ID3D11Buffer* own = nullptr;
+            if (SUCCEEDED(device->CreateBuffer(&desc, nullptr, &own)))
+                ctx->CopyResource(own, from);
+            return own;
+        };
+        ID3D11Buffer* cbs[8] = {};
+        ctx->VSGetConstantBuffers(0, 8, cbs);
+        ID3D11ShaderResourceView* views[8] = {};
+        ctx->VSGetShaderResources(0, 8, views);
+        for (int i = 0; i < 8; ++i) {
+            if (cbs[i]) {
+                d->vsCb[i] = copied(cbs[i]);
+                cbs[i]->Release();
+            }
+            if (views[i]) {
+                ID3D11Resource* resource = nullptr;
+                views[i]->GetResource(&resource);
+                ID3D11Buffer* buffer = nullptr;
+                if (resource && SUCCEEDED(resource->QueryInterface(__uuidof(ID3D11Buffer), reinterpret_cast<void**>(&buffer))) && buffer) {
+                    d->vsSrv[i] = copied(buffer);
+                    buffer->Release();
+                }
+                if (resource)
+                    resource->Release();
+                views[i]->Release();
+            }
+        }
+        device->Release();
+    }
     std::lock_guard lock(g_dumpMutex);
     std::swap(g_dump, d);
     if (d) {  // an earlier one not written yet
@@ -10707,6 +10776,12 @@ void CaptureMesh(ID3D11DeviceContext* ctx, const DrawKey& key) {
                 b->Release();
         if (d->ib)
             d->ib->Release();
+        for (int i = 0; i < 8; ++i) {
+            if (d->vsCb[i])
+                d->vsCb[i]->Release();
+            if (d->vsSrv[i])
+                d->vsSrv[i]->Release();
+        }
         delete d;
     }
 }
@@ -13142,7 +13217,7 @@ constexpr int kOptInAsVal = 6;  // "asval", the AS Val's (asvalrows.h): asvalrow
 constexpr int kOptInF2000 = kOptInAsVal + 1, kOptInG36c = kOptInF2000 + 1, kOptInSg553 = kOptInG36c + 1, kOptInMp7 = kOptInSg553 + 1,
               kOptInP90 = kOptInMp7 + 1;
 constexpr int kOptInM9 = kOptInP90 + 1, kOptInMp443 = kOptInM9 + 1, kOptInGlock18 = kOptInMp443 + 1, kOptInTaurus44 = kOptInGlock18 + 1,
-              kOptInAcr = kOptInTaurus44 + 1, kOptInM27 = kOptInAcr + 1, kOptInL85a2 = kOptInM27 + 1, kOptInA91 = kOptInL85a2 + 1, kOptInSvd = kOptInA91 + 1, kOptInM39 = kOptInSvd + 1, kOptInM60 = kOptInM39 + 1, kOptInM40a5 = kOptInM60 + 1, kOptInSv98 = kOptInM40a5 + 1, kOptInType88 = kOptInSv98 + 1;  // the M9 (m9rows.h): together mode only, never the campaign's (its train scene's pistol is this mesh)
+              kOptInAcr = kOptInTaurus44 + 1, kOptInM27 = kOptInAcr + 1, kOptInL85a2 = kOptInM27 + 1, kOptInA91 = kOptInL85a2 + 1, kOptInSvd = kOptInA91 + 1, kOptInM39 = kOptInSvd + 1, kOptInM60 = kOptInM39 + 1, kOptInM40a5 = kOptInM60 + 1, kOptInSv98 = kOptInM40a5 + 1, kOptInType88 = kOptInSv98 + 1, kOptInUsas12 = kOptInType88 + 1, kOptInPdwr = kOptInUsas12 + 1, kOptInPp2000 = kOptInPdwr + 1;  // the M9 (m9rows.h): together mode only, never the campaign's (its train scene's pistol is this mesh)
 constexpr bool StreetRow(int optIn) { return optIn >= kOptInF2000 && optIn <= kOptInP90; }
 static_assert(togetherpolicy::ServerTriedRow(kOptInPump) && togetherpolicy::ServerTriedRow(kOptInScarh) && togetherpolicy::ServerTriedRow(kOptInM98b) &&
                   togetherpolicy::ServerTriedRow(kOptInAsVal) && togetherpolicy::ServerTriedRow(kOptInF2000) && togetherpolicy::ServerTriedRow(kOptInP90) &&
@@ -13157,7 +13232,9 @@ static_assert(togetherpolicy::ServerTriedRow(kOptInPump) && togetherpolicy::Serv
                   togetherpolicy::ServerTriedRow(kOptInM60) && kOptInM60 == 22 &&
                   togetherpolicy::ServerTriedRow(kOptInM40a5) && kOptInM40a5 == 23 &&
                   togetherpolicy::ServerTriedRow(kOptInSv98) && kOptInSv98 == 24 &&
-                  togetherpolicy::ServerTriedRow(kOptInType88) && kOptInType88 == 25 && !togetherpolicy::ServerTriedRow(kOptInType88 + 1),
+                  togetherpolicy::ServerTriedRow(kOptInType88) && kOptInType88 == 25 &&
+                  togetherpolicy::ServerTriedRow(kOptInUsas12) && togetherpolicy::ServerTriedRow(kOptInPdwr) && togetherpolicy::ServerTriedRow(kOptInPp2000) &&
+                  kOptInPp2000 == 28 && !togetherpolicy::ServerTriedRow(kOptInPp2000 + 1),
               "togetherpolicy::ServerTriedRow's numbers are these kOptIn's");
 // The AN-94 (reloadrec and the mesh, 2026-11-05): the seated magazine on its frame x +-1.3 cm, y -16.2 to 3.3 cm, z 34.8 to 47.0 cm, curving forward; its lever's knob on the right.
 constexpr handmag::Gun kAn94Mag = handmag::WithBase(handmag::Gun{{0.0f, 0.033f, 0.386f}, {0.0f, -0.075f, 0.410f}, {0.0f, -0.012f, 0.340f}, {0.0f, 0.005f, 0.424f}, -0.05f, {-0.034f, 0.068f, 0.495f}, 0.113f, 25.0f * 3.14159265f / 180.0f, {0.0f, -0.008f, 0.010f}, magposes::kAn94Hold, magposes::kAn94Fingers, false, false, {{0.023f, 0.348f}, {-0.065f, 0.365f}, {-0.152f, 0.404f}}, magposes::kAn94LeverHold, magposes::kAn94LeverFingers, false, {},0.0f, {}, 0.0f, nullptr, magposes::kAn94LeverUnderHold, magposes::kAn94LeverUnderFingers}, magposes::kAn94BaseHold, magposes::kAn94BaseFingers, magposes::kAn94BasePlate);
@@ -13344,6 +13421,30 @@ constexpr HeldMagBones kType88Bones{.gun = &type88rows::kMag, .colour = type88ro
                                     .beltCount = type88rows::kBeltCount, .beltStart = type88rows::kBeltStart, .beltDepthBones = type88rows::kDepthBeltBones,
                                     .lid = type88rows::kCoverBone, .lidDepth = type88rows::kCoverBone, .reloadDoc = "src/type88rows.h",
                                     .beltAlsoCount = type88rows::kTipsCount, .beltAlsoStart = type88rows::kTipsStart, .beltDepthFirst = type88rows::kDepthBeltFirst};
+// The USAS-12's (usas12rows.h): its magazine a mesh of its own (each part on its own bone 0), worked only while that magazine is the one drawn (partRequired).
+constexpr HeldMagBones kUsas12Bones{.gun = &usas12rows::kMag, .colour = -1, .spareColour = -1, .roundsCount = usas12rows::kRoundsCount,
+                                 .roundsStart = usas12rows::kRoundsStart, .rounds = usas12rows::kRoundsBone, .depth = {-1, -1}, .spareDepth = -1,
+                                 .lever = usas12rows::kHandleBone, .boxMin = {usas12rows::kBoxMin[0], usas12rows::kBoxMin[1], usas12rows::kBoxMin[2]},
+                                 .boxMax = {usas12rows::kBoxMax[0], usas12rows::kBoxMax[1], usas12rows::kBoxMax[2]}, .partCount = usas12rows::kMagCount,
+                                 .partStart = usas12rows::kMagStart, .partBone = usas12rows::kMagBone, .partDepthCount = usas12rows::kMagDepthCount,
+                                 .partDepthStart = usas12rows::kMagDepthStart, .partDepth = {usas12rows::kDepthMagBone, usas12rows::kDepthRoundsBone},
+                                 .partRequired = true, .reloadDoc = "src/usas12rows.h"};
+// The PDW-R's (pdwrrows.h): its magazine a mesh of its own (its rounds first in its buffer, each part on its own bone 0), worked only while that magazine is the one drawn (partRequired).
+constexpr HeldMagBones kPdwrBones{.gun = &pdwrrows::kMag, .colour = -1, .spareColour = -1, .roundsCount = pdwrrows::kRoundsCount,
+                                 .roundsStart = pdwrrows::kRoundsStart, .rounds = pdwrrows::kRoundsBone, .depth = {-1, -1}, .spareDepth = -1,
+                                 .lever = pdwrrows::kHandleBone, .boxMin = {pdwrrows::kBoxMin[0], pdwrrows::kBoxMin[1], pdwrrows::kBoxMin[2]},
+                                 .boxMax = {pdwrrows::kBoxMax[0], pdwrrows::kBoxMax[1], pdwrrows::kBoxMax[2]}, .partCount = pdwrrows::kMagCount,
+                                 .partStart = pdwrrows::kMagStart, .partBone = pdwrrows::kMagBone, .partDepthCount = pdwrrows::kMagDepthCount,
+                                 .partDepthStart = pdwrrows::kMagDepthStart, .partDepth = {pdwrrows::kDepthMagBone, pdwrrows::kDepthRoundsBone},
+                                 .partRequired = true, .reloadDoc = "src/pdwrrows.h"};
+// The PP-2000's (pp2000rows.h): its magazine a mesh of its own (each part on its own bone 0), worked only while that magazine is the one drawn (partRequired).
+constexpr HeldMagBones kPp2000Bones{.gun = &pp2000rows::kMag, .colour = -1, .spareColour = -1, .roundsCount = pp2000rows::kRoundsCount,
+                                 .roundsStart = pp2000rows::kRoundsStart, .rounds = pp2000rows::kRoundsBone, .depth = {-1, -1}, .spareDepth = -1,
+                                 .lever = pp2000rows::kHandleBone, .boxMin = {pp2000rows::kBoxMin[0], pp2000rows::kBoxMin[1], pp2000rows::kBoxMin[2]},
+                                 .boxMax = {pp2000rows::kBoxMax[0], pp2000rows::kBoxMax[1], pp2000rows::kBoxMax[2]}, .partCount = pp2000rows::kMagCount,
+                                 .partStart = pp2000rows::kMagStart, .partBone = pp2000rows::kMagBone, .partDepthCount = pp2000rows::kMagDepthCount,
+                                 .partDepthStart = pp2000rows::kMagDepthStart, .partDepth = {pp2000rows::kDepthMagBone, pp2000rows::kDepthRoundsBone},
+                                 .partRequired = true, .reloadDoc = "src/pp2000rows.h"};
 // The M60E4's (m60rows.h): its box a bone of its body (2; 6 in the depth pass) with its belt's spout on it (1; 5), its handle bone 0 (on the right),
 // its belt 2832/0 (four bones, the depth pass's first four), its feed cover 3 (7).
 constexpr HeldMagBones kM60Bones{.gun = &m60rows::kMag, .colour = m60rows::kBoxBone, .spareColour = -1, .roundsCount = 0, .roundsStart = 0, .rounds = 0,
@@ -13585,6 +13686,21 @@ constexpr HeldKind kHeldKinds[] = {
      {type88rows::kMuzzle[0], type88rows::kMuzzle[1], type88rows::kMuzzle[2]}, {type88rows::kPort[0], type88rows::kPort[1], type88rows::kPort[2]},
      {type88rows::kRightPalm[0], type88rows::kRightPalm[1], type88rows::kRightPalm[2]}, {type88rows::kLeftPalm[0], type88rows::kLeftPalm[1], type88rows::kLeftPalm[2]},
      &kType88Bones, type88rows::kDepth, type88rows::kSpreadRow, type88rows::kShape, type88rows::kBodyStart, -1, type88rows::kDepthStart, 0.0f, false, false, kOptInType88},
+    // The USAS-12 (its dump and the game's own reloads recorded on our server, usas12rows.h): its magazine a mesh of its own straight down the well, its handle on the left. Together mode only.
+    {usas12rows::kBody, usas12rows::kFrameBone, usas12rows::kUp, {usas12rows::kSights[0], usas12rows::kSights[1], usas12rows::kSights[2]},
+     {usas12rows::kMuzzle[0], usas12rows::kMuzzle[1], usas12rows::kMuzzle[2]}, {usas12rows::kPort[0], usas12rows::kPort[1], usas12rows::kPort[2]},
+     {usas12rows::kRightPalm[0], usas12rows::kRightPalm[1], usas12rows::kRightPalm[2]}, {usas12rows::kLeftPalm[0], usas12rows::kLeftPalm[1], usas12rows::kLeftPalm[2]},
+     &kUsas12Bones, usas12rows::kDepth, usas12rows::kSpreadRow, usas12rows::kShape, usas12rows::kBodyStart, -1, usas12rows::kDepthStart, 0.0f, false, false, kOptInUsas12},
+    // The PDW-R (its dump and the game's own reloads recorded on our server, pdwrrows.h): its magazine a mesh of its own in a stock raked 6 degrees, its handle across its front. Together mode only.
+    {pdwrrows::kBody, pdwrrows::kFrameBone, pdwrrows::kUp, {pdwrrows::kSights[0], pdwrrows::kSights[1], pdwrrows::kSights[2]},
+     {pdwrrows::kMuzzle[0], pdwrrows::kMuzzle[1], pdwrrows::kMuzzle[2]}, {pdwrrows::kPort[0], pdwrrows::kPort[1], pdwrrows::kPort[2]},
+     {pdwrrows::kRightPalm[0], pdwrrows::kRightPalm[1], pdwrrows::kRightPalm[2]}, {pdwrrows::kLeftPalm[0], pdwrrows::kLeftPalm[1], pdwrrows::kLeftPalm[2]},
+     &kPdwrBones, pdwrrows::kDepth, pdwrrows::kSpreadRow, pdwrrows::kShape, pdwrrows::kBodyStart, -1, pdwrrows::kDepthStart, 0.0f, false, false, kOptInPdwr},
+    // The PP-2000 (its dump and the game's own reloads recorded on our server, pp2000rows.h): its magazine a mesh of its own up its grip, raked 6 degrees, its cocking handle on its top. Together mode only.
+    {pp2000rows::kBody, pp2000rows::kFrameBone, pp2000rows::kUp, {pp2000rows::kSights[0], pp2000rows::kSights[1], pp2000rows::kSights[2]},
+     {pp2000rows::kMuzzle[0], pp2000rows::kMuzzle[1], pp2000rows::kMuzzle[2]}, {pp2000rows::kPort[0], pp2000rows::kPort[1], pp2000rows::kPort[2]},
+     {pp2000rows::kRightPalm[0], pp2000rows::kRightPalm[1], pp2000rows::kRightPalm[2]}, {pp2000rows::kLeftPalm[0], pp2000rows::kLeftPalm[1], pp2000rows::kLeftPalm[2]},
+     &kPp2000Bones, pp2000rows::kDepth, pp2000rows::kSpreadRow, pp2000rows::kShape, pp2000rows::kBodyStart, -1, pp2000rows::kDepthStart, 0.0f, false, false, kOptInPp2000},
     // The M60E4 (its dump and the game's own empty reload recorded on our server, m60rows.h): belt fed from its left, its box a bone of its body on the
     // left, its cover hinged at the front, frame bone 5 (9 in its depth pass); its box's and cover's hands fitted on the game's own left hand, its box's
     // way its own reload's, a fist on its handle. Together mode only.
@@ -16208,6 +16324,13 @@ void ScanOwnDraw(ID3D11DeviceContext* ctx, UINT count, UINT start, INT base) {
     static std::unordered_set<uint64_t> s_seen;
     {
         std::lock_guard lock(s_mutex);
+        // (Each scan its own list: a part a scan before it met, another soldier's too, was left out of every later one. A scan is over once 2 s have
+        // passed with none looked at.)
+        static ULONGLONG s_lookedAt = 0;
+        const ULONGLONG now = GetTickCount64();
+        if (now - s_lookedAt > 2000)
+            s_seen.clear();
+        s_lookedAt = now;
         if (!s_seen.insert((static_cast<uint64_t>(count) << 32) ^ (static_cast<uint64_t>(start) << 4) ^
                            static_cast<uint32_t>(base)).second)
             return;
@@ -17559,6 +17682,15 @@ void WriteDump() {
             fprintf(f, "vb %d stride %u offset %u size %u %s\n", i, d->stride[i], d->offset[i], size,
                     ok ? "saved" : "FAILED");
         }
+        for (int i = 0; i < 16; ++i) {
+            ID3D11Buffer* b = i < 8 ? d->vsCb[i] : d->vsSrv[i - 8];
+            if (!b)
+                continue;
+            wchar_t what[16];
+            swprintf_s(what, i < 8 ? L"vscb%d.bin" : L"vssrv%d.bin", i % 8);
+            ok = SaveBuffer(device, imm, b, name(what).c_str(), size);
+            fprintf(f, "%s %d size %u %s\n", i < 8 ? "vscb" : "vssrv", i % 8, size, ok ? "saved" : "FAILED");
+        }
         fclose(f);
         if (_wfopen_s(&f, BesideDll(name(L"bones.bin").c_str()).c_str(), L"wb") == 0 && f) {
             fwrite(d->bones.data(), 1, d->bones.size(), f);
@@ -17576,6 +17708,12 @@ void WriteDump() {
             b->Release();
     if (d->ib)
         d->ib->Release();
+    for (int i = 0; i < 8; ++i) {
+        if (d->vsCb[i])
+            d->vsCb[i]->Release();
+        if (d->vsSrv[i])
+            d->vsSrv[i]->Release();
+    }
     delete d;
 }
 

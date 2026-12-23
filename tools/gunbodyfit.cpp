@@ -42,6 +42,9 @@
 #include "../src/gunbody.h"
 #include "../src/magposes.h"
 #include "../src/type88rows.h"
+#include "../src/usas12rows.h"
+#include "../src/pdwrrows.h"
+#include "../src/pp2000rows.h"
 #include "../src/m60rows.h"  // (its belt's laid table comes with its header)
 #include "meshdump.h"
 
@@ -92,7 +95,9 @@ struct Gun {
     bool trueRest = false; // loose::Spec::trueRest (the Javelin's; false every other gun's): it rests only as the physics have it, never tipped, and at
                            // rest only with its middle over what it touches
     float pin[3] = {};     // a vertex kept as its hull's last point, in place of the gap point there (all 0: none): the Type 88 lying on its top stood on its
-                           // cover's edges, the cover's middle 11 mm in the ground (bodytest's b1, b3), its 22 points spent on wider gaps
+                           // cover's edges, the cover's middle 11 mm in the ground (bodytest's b1, b3), its 22 points spent on wider gaps. One within 6 mm of a
+                           // point the fit chose moves that point: the PP-2000's unfolded stock's foot, 2.5 cm to its right, its outer corner 5 mm up as a
+                           // guard, else the gun stood upright on it and its magazine (bodytest's b6)
 };
 
 const Part kTape{60, 2304, 0, 4, nullptr, 0, "its box's tape"};
@@ -131,6 +136,14 @@ const Part kSaiga12kMag{1176, 0, 0, -1, kSaiga12kMagRest, 1, "its magazine (a me
 // of its own (2310/0), lying in the feed as handmag draws it.
 const Part kPkpBelt{2310, 0, 0, -1, magposes::kPkpBeltLaid, 5, "its belt lying in the feed"};
 const Part kType88Belt{5202, 20703, 0, -1, magposes::kType88BeltLaid, 5, "its belt lying in the feed"};
+// The USAS-12's, the PDW-R's and the PP-2000's magazines (dumped live 2026-12-23): meshes of their own, as the Saiga 12K's, each placed at its seat (the
+// rows' kSeat and, for the two raked ones, kWellTurn). Their rounds lie inside their tops: left out.
+constexpr float kUsas12MagRest[1][12] = {{1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.1007f, 0.0f, 0.0f, 1.0f, 0.4068f}};
+constexpr float kPdwrMagRest[1][12] = {{1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.99457f, 0.1041f, 0.0802f, 0.0f, -0.1041f, 0.99457f, 0.1160f}};
+constexpr float kPp2000MagRest[1][12] = {{1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.99457f, 0.1041f, 0.0690f, 0.0f, -0.1041f, 0.99457f, 0.2622f}};
+const Part kUsas12Mag{696, 0, 0, -1, kUsas12MagRest, 1, "its magazine (a mesh of its own)", false, nullptr, true, "dumpown 696 0 with it in hand (build\\usas12live)"};
+const Part kPdwrMag{612, 312, 0, -1, kPdwrMagRest, 1, "its magazine (a mesh of its own)", false, nullptr, true, "dumpown 612 312 with it in hand (build\\pdwrlive)"};
+const Part kPp2000Mag{870, 0, 0, -1, kPp2000MagRest, 1, "its magazine (a mesh of its own)", false, nullptr, true, "dumpown 870 0 with it in hand (build\\pp2000live)"};
 const Part kM60Belt{2832, 0, 0, -1, magposes::kM60BeltLaid, 4, "its belt lying in the feed"};
 
 const Gun kGuns[] = {
@@ -228,6 +241,12 @@ const Gun kGuns[] = {
     // drawn apart (five bones; its tips' second draw lies within it). 6.0 kg and 13 g a round (gunweights.h's figures before), 100 as the game counts
     // its box. As heavy as the PKP to the ear. No research box.
     {"type88", "Type 88", "Type88", 20703, 0, 0, 0, 1u << 1 | 1u << 2 | 1u << 3 | 1u << 4, 6.0f, 0.013f, 100, 0.8f, kHeavy, false, {kType88Belt}, {}, {}, 0.0f, 0.0f, 0, false, {0.0f, 0.0530f, 0.4180f}},
+    // The USAS-12, the PDW-R and the PP-2000 (dumped live 2026-12-23: usas12rows.h, pdwrrows.h, pp2000rows.h): frame bones 3, 2 and 3; their handles and
+    // triggers move (the PP-2000's stock is out, its wire along the right side); their magazines meshes of their own. 5.5, 2.0 and 1.4 kg and a 12 gauge
+    // shell's 45 g, a 5.56's and a 9 mm's 12 g (gunweights.h's figures before). No research boxes.
+    {"usas12", "USAS-12", "Usas12", 14136, 0, 3, 3, 1u << 0 | 1u << 2, 5.5f, 0.045f, 6, 1.0f, kMetal, false, {kUsas12Mag}, {}, {}},
+    {"pdwr", "PDW-R", "Pdwr", 12336, 0, 2, 2, 1u << 0 | 1u << 1, 2.0f, 0.012f, 20, 1.0f, kPolymer, false, {kPdwrMag}, {}, {}},
+    {"pp2000", "PP-2000", "Pp2000", 12819, 0, 3, 3, 1u << 1 | 1u << 4, 1.4f, 0.012f, 20, 1.0f, kPolymer, false, {kPp2000Mag}, {}, {}, 0.0f, 0.025f, 0, false, {-0.0246f, -0.0614f, -0.0050f}},
     // The 870 MCS (src/r870rows.h: from the game's own files, never dumped in play): frame bone 3; its carrier 1 and its slide 2 (the fore-end and its
     // bolt) move; its sights' dots (24/12696) lie inside its box and its shells are in its tube, so no part drawn apart is added. Its dump is the mesh
     // as gamesounds --mesh writes it, its palette the skeleton at rest (pumptest --rest). 3.4 kg (the 870 MCS's public figure with its 18-inch barrel);
@@ -805,8 +824,13 @@ Fitted FitGun(const std::string& dir, const Gun& g) {
         return out;
     }
     if ((g.pin[0] != 0.0f || g.pin[1] != 0.0f || g.pin[2] != 0.0f) && out.r.hullPoints > 0) {
-        std::memcpy(out.r.hull[out.r.hullPoints - 1], g.pin, sizeof(g.pin));
-        out.r.what[out.r.hullPoints - 1] = bodyfit::kExtra;
+        // (the last point's place, or the place of the one it's within 6 mm of: that one moved)
+        int at = out.r.hullPoints - 1;
+        for (int i = 0; i < out.r.hullPoints; ++i)
+            if (std::hypot(out.r.hull[i][0] - g.pin[0], out.r.hull[i][1] - g.pin[1], out.r.hull[i][2] - g.pin[2]) < 0.006f)
+                at = i;
+        std::memcpy(out.r.hull[at], g.pin, sizeof(g.pin));
+        out.r.what[at] = bodyfit::kExtra;
     }
     out.mesh.tris = tris;
     // What the fit kept (for the pictures and bodytest): every corner of a triangle with none on a bone left out.

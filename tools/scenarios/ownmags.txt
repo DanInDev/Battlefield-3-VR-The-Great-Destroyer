@@ -1,0 +1,84 @@
+title the USAS-12's, PDW-R's and PP-2000's magazines by a scripted left hand, then a shot, on a server (#77, headset row 165)
+# Their magazines come only with their plain accessory: given with it. heldtest starts again only from 0.
+bench set "standin 1"
+# USAS-12
+sim 0 left lost
+sim 0 right lost
+bench set "heldtest 0"
+rcon bfvr.sync give {me} Weapons/USAS-12/U_USAS-12 0 Weapons/Common/NoPrimaryAccessory
+bench key 1
+wait 6
+rcon bfvr.sync ammo {me} empty
+wait 1
+bench set "heldtest 1"
+log 8 Held magazine: pulled out by hand
+log 8 Held magazine: near the well: going home by itself
+log 8 Held magazine: the lever let go of, drawn [0-9]+ mm
+log 2 Held magazine: a round chambered
+wait 1
+rcon bfvr.sync ammo {me}
+answer USAS-12/USAS-12 6/0 .*last=\S+ in, Weapons/USAS-12/USAS-12 0/
+bench set "heldtest 0"
+sim 0 right 0.10 -0.50 -0.12 0 -20 0
+sim 0.6 right squeeze 1 over 0.1
+sim 0.9 right 0.15 -0.25 -0.35 0 0 0 over 0.3
+wait 3
+sim 0 right trigger 1
+sim 0.05 right trigger 0
+wait 1
+rcon bfvr.sync ammo {me}
+answer USAS-12/USAS-12 [0-5]/0
+# MagpulPDR
+sim 0 left lost
+sim 0 right lost
+bench set "heldtest 0"
+rcon bfvr.sync give {me} Weapons/MagpulPDR/U_MagpulPDR 0 Weapons/Common/NoSecondaryAccessory
+bench key 1
+wait 6
+rcon bfvr.sync ammo {me} empty
+wait 1
+bench set "heldtest 1"
+log 8 Held magazine: pulled out by hand
+log 8 Held magazine: near the well: going home by itself
+log 8 Held magazine: the lever let go of, drawn [0-9]+ mm
+log 2 Held magazine: a round chambered
+wait 1
+rcon bfvr.sync ammo {me}
+answer MagpulPDR/MagpulPDR 20/0 .*last=\S+ in, Weapons/MagpulPDR/MagpulPDR 0/
+bench set "heldtest 0"
+sim 0 right 0.10 -0.50 -0.12 0 -20 0
+sim 0.6 right squeeze 1 over 0.1
+sim 0.9 right 0.15 -0.25 -0.35 0 0 0 over 0.3
+wait 3
+sim 0 right trigger 1
+sim 0.05 right trigger 0
+wait 1
+rcon bfvr.sync ammo {me}
+answer MagpulPDR/MagpulPDR 1[0-9]/0
+# PP2000
+sim 0 left lost
+sim 0 right lost
+bench set "heldtest 0"
+rcon bfvr.sync give {me} Weapons/PP2000/U_PP2000 0 Weapons/Common/NoSecondaryAccessory
+bench key 1
+wait 6
+rcon bfvr.sync ammo {me} empty
+wait 1
+bench set "heldtest 1"
+log 8 Held magazine: pulled out by hand
+log 8 Held magazine: near the well: going home by itself
+log 8 Held magazine: the lever let go of, drawn [0-9]+ mm
+log 2 Held magazine: a round chambered
+wait 1
+rcon bfvr.sync ammo {me}
+answer PP2000/PP2000 20/0 .*last=\S+ in, Weapons/PP2000/PP2000 0/
+bench set "heldtest 0"
+sim 0 right 0.10 -0.50 -0.12 0 -20 0
+sim 0.6 right squeeze 1 over 0.1
+sim 0.9 right 0.15 -0.25 -0.35 0 0 0 over 0.3
+wait 3
+sim 0 right trigger 1
+sim 0.05 right trigger 0
+wait 1
+rcon bfvr.sync ammo {me}
+answer PP2000/PP2000 1[0-9]/0

@@ -242,3 +242,4 @@ report.bat` and sends the zip to the host; the host adds `-Server`. File them on
 
 Owner's wishes from this test: dropping the gun should never happen (it goes to the sling, flying there as a picked-up gun flies to the
 hand, #67); the knife and grenades from the chest as in BF4-VR (#35, #54); more of the game's HUD, kill confirmations first (#68).
+| 165 | Magazines by hand: USAS-12, PDW-R, PP-2000 (#77) | On our server take each from your kit (not from a bare `give`) and empty it. Press X or pull the magazine out by hand; take a fresh one from the belly and bring it up into the well: it goes home by itself. Pull the handle: the USAS-12's knob on the left near the front, the PDW-R's bar across the front (left end), the PP-2000's rod on top. The count is full again and it fires. Tell me for each: does the hand sit right on the magazine (the last two hold it by its base) and on the handle, and is the sight line right over the irons? | #77 |

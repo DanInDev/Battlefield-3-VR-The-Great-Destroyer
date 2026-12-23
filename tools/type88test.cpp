@@ -5,7 +5,7 @@
 //   1  its rows: the belt's five pieces joined laid, the grab at the box's outer end, the box's top, front and back on it, the knob out of the right
 //      side, the cover's hinge ahead of its hand and its open angle, its fitted holds, its box's way level along the rail
 //   2  skin.cpp: its kHeldKinds row together mode only (kOptInType88 25, togetherpolicy::ServerTriedRow), its box's, belts', cover's and handle's bones,
-//      both belt draws worked wherever one is, its spread row the table's last at 600 m/s
+//      both belt draws worked wherever one is, its spread row at 600 m/s
 //   3  (the dump) the box's vertices inside the row's box from its bone, the knob the handle's outermost part, the muzzle at the frame's front, the
 //      depth pass its three colour draws' indices together
 //   4  (the recording) the cover turning about the row's hinge, open at the row's angle, the box seated where the row has it, the handle's travel, the
@@ -157,10 +157,10 @@ int main() {
     Check(has(".beltAlsoCount = type88rows::kTipsCount, .beltAlsoStart = type88rows::kTipsStart, .beltDepthFirst = type88rows::kDepthBeltFirst") &&
               has("bones + ((depth ? mag->beltDepthFirst : 0) + b) * 12") && has("std::memset(bones + mag->beltDepthFirst * 12, 0,") && raw == 0,
           "both its belt draws worked wherever one is (IsBeltDraw: none compares the first alone), its belt's bones in the depth pass from the body's on");
-    Check(togetherpolicy::ServerTriedRow(25) && !togetherpolicy::ServerTriedRow(26) && has("kOptInType88 = kOptInSv98 + 1;"),
-          "together mode only: its opt-in (25, the last) tried on our server, no campaign word");
-    Check(has("std::size(kGuns) == type88rows::kSpreadRow + 1 && kGuns[type88rows::kSpreadRow].speed == type88rows::kSpeed") && kSpeed == 600.0f,
-          "its spread row the table's last, at its 600 m/s");
+    Check(togetherpolicy::ServerTriedRow(25) && has("kOptInType88 = kOptInSv98 + 1,"),
+          "together mode only: its opt-in (25) tried on our server, no campaign word");
+    Check(has("type88rows::kSpreadRow + 1 == usas12rows::kSpreadRow && kGuns[type88rows::kSpreadRow].speed == type88rows::kSpeed") && kSpeed == 600.0f,
+          "its spread row before the USAS-12's, at its 600 m/s");
 
     std::printf("3 the dump\n");
     meshdump::Mesh m;
