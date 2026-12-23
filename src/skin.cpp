@@ -8178,15 +8178,15 @@ DWORD WINAPI ClearRifleSpread(LPVOID which) {
          {0.5f, 3, 0.12f, 15, 1.5f, 3, 0.12f, 15},
          {4, 7, 0.12f, 15, 5, 7, 0.12f, 15},
          {3, 7, 0.12f, 15, 4, 7, 0.12f, 15}, 560},  // the M60E4 (m60rows::kSpreadRow)
-        // (The M40A5's, read live 2026-12-22 on our server, bfvr.sync gundata: standing 4, moving 5, jumping 7, sprinting 7, its vaults not read: its base,
+        // (The M40A5's, read live 2026-12-22 on our server, bfvr.sync gundata: standing 4, moving 5, jumping 7, sprinting 7, its vaults 5 (read in the client's memory 2026-12-23; not its base),
         // 1.2 a shot each; its recoil 10, 2 a shot, none sideways, 10, 15; zoomed 0 and 1; crouched 3.5 and 4.5; prone 3 and 4. At 490 m/s, no other gun's.)
-        {{4, 7, 1.2f, 15, 5, 7, 1.2f, 15, 7, 7, 1.2f, 15, 7, 7, 1.2f, 15, 4, 7, 1.2f, 15, 4, 7, 1.2f, 15, 10, 2, 0, 0, 10, 15},
+        {{4, 7, 1.2f, 15, 5, 7, 1.2f, 15, 7, 7, 1.2f, 15, 7, 7, 1.2f, 15, 5, 7, 1.2f, 15, 5, 7, 1.2f, 15, 10, 2, 0, 0, 10, 15},
          {0, 2, 0, 15, 1, 7, 1.2f, 15},
          {3.5f, 7, 1.2f, 15, 4.5f, 7, 1.2f, 15},
          {3, 7, 1.2f, 15, 4, 7, 1.2f, 15}, 490},  // the M40A5 (m40a5rows::kSpreadRow)
-        // (The SV-98's, read the same: standing 3.5, moving 4.5, jumping 7, sprinting 5, its vaults its base, 1.2 a shot each; its recoil the M40A5's;
+        // (The SV-98's, read the same: standing 3.5, moving 4.5, jumping 7, sprinting 5, its vaults 5 (in the client's memory), 1.2 a shot each; its recoil the M40A5's;
         // zoomed 0 and 1.5; crouched 3 and 4; prone 2.5 and 3.5. At 520 m/s, no other gun's.)
-        {{3.5f, 7, 1.2f, 15, 4.5f, 7, 1.2f, 15, 7, 7, 1.2f, 15, 5, 7, 1.2f, 15, 3.5f, 7, 1.2f, 15, 3.5f, 7, 1.2f, 15, 10, 2, 0, 0, 10, 15},
+        {{3.5f, 7, 1.2f, 15, 4.5f, 7, 1.2f, 15, 7, 7, 1.2f, 15, 5, 7, 1.2f, 15, 5, 7, 1.2f, 15, 5, 7, 1.2f, 15, 10, 2, 0, 0, 10, 15},
          {0, 2, 0, 15, 1.5f, 7, 1.2f, 15},
          {3, 7, 1.2f, 15, 4, 7, 1.2f, 15},
          {2.5f, 7, 1.2f, 15, 3.5f, 7, 1.2f, 15}, 520},  // the SV-98 (sv98rows::kSpreadRow)
@@ -8196,21 +8196,21 @@ DWORD WINAPI ClearRifleSpread(LPVOID which) {
          {0.5f, 3, 0.1f, 15, 1.5f, 3, 0.1f, 15},
          {4, 7, 0.1f, 15, 5, 7, 0.1f, 15},
          {3, 7, 0.1f, 15, 4, 7, 0.1f, 15}, 600},  // the Type 88 (type88rows::kSpreadRow)
-        // (The USAS-12's, read live 2026-12-23 the same: standing 1.5, moving 2, jumping 7, sprinting 4, its vaults its base, 0.6 a shot each; its recoil 10,
+        // (The USAS-12's, read live 2026-12-23 the same: standing 1.5, moving 2, jumping 7, sprinting 4, its vaults 4 (in the client's memory), 0.6 a shot each; its recoil 10,
         // 1.5 a shot, -0.4 to 0.4 sideways, 10, 6; zoomed 0.6 (2 at most) and 0.8; crouched 1 and 1.5, prone the same. At 300 m/s, the Saiga 12K's too.)
-        {{1.5f, 7, 0.6f, 15, 2, 7, 0.6f, 15, 7, 7, 0.6f, 15, 4, 7, 0.6f, 15, 1.5f, 7, 0.6f, 15, 1.5f, 7, 0.6f, 15, 10, 1.5f, -0.4f, 0.4f, 10, 6},
+        {{1.5f, 7, 0.6f, 15, 2, 7, 0.6f, 15, 7, 7, 0.6f, 15, 4, 7, 0.6f, 15, 4, 7, 0.6f, 15, 4, 7, 0.6f, 15, 10, 1.5f, -0.4f, 0.4f, 10, 6},
          {0.6f, 2, 0.6f, 15, 0.8f, 7, 0.6f, 15},
          {1, 7, 0.6f, 15, 1.5f, 7, 0.6f, 15},
          {1, 7, 0.6f, 15, 1.5f, 7, 0.6f, 15}, 300},  // the USAS-12 (usas12rows::kSpreadRow)
-        // (The PDW-R's, the same day: standing 1.5, moving 2, jumping 7, sprinting 3, its vaults its base, 0.1 a shot each; its recoil 10, 0.2 a shot, -0.4 to
+        // (The PDW-R's, the same day: standing 1.5, moving 2, jumping 7, sprinting 3, its vaults 2.5 (in the client's memory), 0.1 a shot each; its recoil 10, 0.2 a shot, -0.4 to
         // 0.2 sideways, 10, 18; zoomed 0.4 and 0.6, 3 at most; crouched 1 and 1.5, prone the same. At 430 m/s, the SG 553's too.)
-        {{1.5f, 7, 0.1f, 15, 2, 7, 0.1f, 15, 7, 7, 0.1f, 15, 3, 7, 0.1f, 15, 1.5f, 7, 0.1f, 15, 1.5f, 7, 0.1f, 15, 10, 0.2f, -0.4f, 0.2f, 10, 18},
+        {{1.5f, 7, 0.1f, 15, 2, 7, 0.1f, 15, 7, 7, 0.1f, 15, 3, 7, 0.1f, 15, 2.5f, 7, 0.1f, 15, 2.5f, 7, 0.1f, 15, 10, 0.2f, -0.4f, 0.2f, 10, 18},
          {0.4f, 3, 0.1f, 15, 0.6f, 3, 0.1f, 15},
          {1, 7, 0.1f, 15, 1.5f, 7, 0.1f, 15},
          {1, 7, 0.1f, 15, 1.5f, 7, 0.1f, 15}, 430},  // the PDW-R (pdwrrows::kSpreadRow)
-        // (The PP-2000's, the same day: standing 1, moving 1.5, jumping 7, sprinting 3, its vaults its base, 0.06 a shot each; its recoil 10, 0.18 a shot, -0.2
+        // (The PP-2000's, the same day: standing 1, moving 1.5, jumping 7, sprinting 3, its vaults 2.5 (in the client's memory), 0.06 a shot each; its recoil 10, 0.18 a shot, -0.2
         // to 0.3 sideways, 10, 20; zoomed 0.5 and 0.5, 3 at most; crouched 1 and 1.25, prone the same. At 360 m/s, no other gun's.)
-        {{1, 7, 0.06f, 15, 1.5f, 7, 0.06f, 15, 7, 7, 0.06f, 15, 3, 7, 0.06f, 15, 1, 7, 0.06f, 15, 1, 7, 0.06f, 15, 10, 0.18f, -0.2f, 0.3f, 10, 20},
+        {{1, 7, 0.06f, 15, 1.5f, 7, 0.06f, 15, 7, 7, 0.06f, 15, 3, 7, 0.06f, 15, 2.5f, 7, 0.06f, 15, 2.5f, 7, 0.06f, 15, 10, 0.18f, -0.2f, 0.3f, 10, 20},
          {0.5f, 3, 0.06f, 15, 0.5f, 3, 0.06f, 15},
          {1, 7, 0.06f, 15, 1.25f, 7, 0.06f, 15},
          {1, 7, 0.06f, 15, 1.25f, 7, 0.06f, 15}, 360},  // the PP-2000 (pp2000rows::kSpreadRow)

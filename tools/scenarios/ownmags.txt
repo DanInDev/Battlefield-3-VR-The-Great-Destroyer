@@ -7,7 +7,8 @@ sim 0 right lost
 bench set "heldtest 0"
 rcon bfvr.sync give {me} Weapons/USAS-12/U_USAS-12 0 Weapons/Common/NoPrimaryAccessory
 bench key 1
-wait 6
+log 8 Rifle: its scatter's numbers found in [1-9]
+wait 4
 rcon bfvr.sync ammo {me} empty
 wait 1
 bench set "heldtest 1"
@@ -34,7 +35,8 @@ sim 0 right lost
 bench set "heldtest 0"
 rcon bfvr.sync give {me} Weapons/MagpulPDR/U_MagpulPDR 0 Weapons/Common/NoSecondaryAccessory
 bench key 1
-wait 6
+log 8 Rifle: its scatter's numbers found in [1-9]
+wait 4
 rcon bfvr.sync ammo {me} empty
 wait 1
 bench set "heldtest 1"
@@ -61,7 +63,8 @@ sim 0 right lost
 bench set "heldtest 0"
 rcon bfvr.sync give {me} Weapons/PP2000/U_PP2000 0 Weapons/Common/NoSecondaryAccessory
 bench key 1
-wait 6
+log 8 Rifle: its scatter's numbers found in [1-9]
+wait 4
 rcon bfvr.sync ammo {me} empty
 wait 1
 bench set "heldtest 1"

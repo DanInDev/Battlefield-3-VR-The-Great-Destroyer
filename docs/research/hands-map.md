@@ -170,6 +170,8 @@ own body (the .44's 7032, the PP-2000's 12819, the M60E4's 25248, the USAS-12's 
    **Sway rows: the vaults are not always the base.** gundata reads them "?"; the ACR's and M27's matched at their base, the L85A2's and A-91's are 2.5
    (the log says "no scatter's numbers left to change" when a row doesn't match). Read the whole row in the client's memory (32-bit PowerShell,
    ReadProcessMemory over its writable pages for the base and moving floats followed by jumping) and pick the one with the census recoil numbers.
+   Read so 2026-12-23: the USAS-12's 4, the PDW-R's and the PP-2000's 2.5, the M40A5's and the SV-98's 5 (each first guessed as its base: their hip scatter
+   had stayed the game's till then), the Type 88's and the M60E4's their base. Never guess them: look for "scatter's numbers found" in the log.
    **Corrected 2026-12-23: three guns' magazine is a skinned mesh of its own, there only with its plain accessory** (`own-magazines.md`): the USAS-12's
    with `Weapons/Common/NoPrimaryAccessory`, the PDW-R's and the PP-2000's with `Weapons/Common/NoSecondaryAccessory`. A bare `bfvr.sync give` shows
    the gun without it. What stood here before (the PDW-R's 432 and the USAS-12's 714 as magazines without a palette, the PP-2000 without one) was
