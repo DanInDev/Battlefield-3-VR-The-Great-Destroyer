@@ -4,7 +4,7 @@
 //   1  each row: its places agree (the top on the magazine's top, the grab on what hangs below the well, the hook ahead, the mouth)
 //   2  skin.cpp: its kHeldKinds row together mode only, its scatter row; its learned row no longer shipped beside it
 //   3  (the dumps) the magazine's vertices exactly in the row's box, the knob on the handle's own vertices, the muzzle at the frame's front
-//   4  (the recordings) the seat, still and unturned; the handle's travel; the depth pass's magazine and frame bones; the rounds on the magazine
+//   4  (the recordings) the seat, still and unturned; the handle's travel; the depth pass's magazine and frame bones
 //   5  by a hand's grip (handmag): its fitted hand takes the seated magazine, a hand on the gun's front doesn't
 #include <algorithm>
 #include <cmath>

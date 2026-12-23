@@ -1,0 +1,94 @@
+title B tapped drops the FAMAS's, SCAR-L's and M417's magazine, B held reloads them (#72, #73, #76, headset row 173)
+# the FAMAS
+rcon bfvr.sync give {me} Weapons/XP1_FAMAS/U_FAMAS 0
+wait 1
+bench key 2
+wait 3
+bench key 1
+sim 0 head 0 0 0 0 0 0
+sim 0 left squeeze 0
+sim 0 left -0.30 -0.45 -0.25 0 0 0
+sim 0 right squeeze 0
+sim 0 right 0.10 -0.50 -0.12 0 -20 0
+sim 0.8 right squeeze 1 over 0.1
+sim 1.1 right 0.15 -0.25 -0.35 0 0 0 over 0.3
+wait 3
+rcon bfvr.sync ammo {me} empty
+wait 1
+mark
+sim 0 right b 1
+sim 0.7 right b 0
+log 3 Input: B held with a gun in hand on a server
+wait 7
+rcon bfvr.sync ammo {me}
+answer  [1-9]\d*/0 holds
+rcon bfvr.sync ammo {me} empty
+wait 1
+mark
+sim 0 right b tap
+log 3 Magazine: ejected
+wait 5
+rcon bfvr.sync ammo {me}
+answer  0/0 holds
+# the SCAR-L
+rcon bfvr.sync give {me} Weapons/XP2_SCAR-L/U_SCAR-L 0
+wait 1
+bench key 2
+wait 3
+bench key 1
+sim 0 head 0 0 0 0 0 0
+sim 0 left squeeze 0
+sim 0 left -0.30 -0.45 -0.25 0 0 0
+sim 0 right squeeze 0
+sim 0 right 0.10 -0.50 -0.12 0 -20 0
+sim 0.8 right squeeze 1 over 0.1
+sim 1.1 right 0.15 -0.25 -0.35 0 0 0 over 0.3
+wait 3
+rcon bfvr.sync ammo {me} empty
+wait 1
+mark
+sim 0 right b 1
+sim 0.7 right b 0
+log 3 Input: B held with a gun in hand on a server
+wait 7
+rcon bfvr.sync ammo {me}
+answer  [1-9]\d*/0 holds
+rcon bfvr.sync ammo {me} empty
+wait 1
+mark
+sim 0 right b tap
+log 3 Magazine: ejected
+wait 5
+rcon bfvr.sync ammo {me}
+answer  0/0 holds
+# the M417
+rcon bfvr.sync give {me} Weapons/XP2_HK417/U_HK417 0
+wait 1
+bench key 2
+wait 3
+bench key 1
+sim 0 head 0 0 0 0 0 0
+sim 0 left squeeze 0
+sim 0 left -0.30 -0.45 -0.25 0 0 0
+sim 0 right squeeze 0
+sim 0 right 0.10 -0.50 -0.12 0 -20 0
+sim 0.8 right squeeze 1 over 0.1
+sim 1.1 right 0.15 -0.25 -0.35 0 0 0 over 0.3
+wait 3
+rcon bfvr.sync ammo {me} empty
+wait 1
+mark
+sim 0 right b 1
+sim 0.7 right b 0
+log 3 Input: B held with a gun in hand on a server
+wait 7
+rcon bfvr.sync ammo {me}
+answer  [1-9]\d*/0 holds
+rcon bfvr.sync ammo {me} empty
+wait 1
+mark
+sim 0 right b tap
+log 3 Magazine: ejected
+wait 5
+rcon bfvr.sync ammo {me}
+answer  0/0 holds

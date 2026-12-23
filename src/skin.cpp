@@ -8223,17 +8223,17 @@ DWORD WINAPI ClearRifleSpread(LPVOID which) {
          {0.5f, 3, 0.06f, 15, 0.5f, 3, 0.06f, 15},
          {1, 7, 0.06f, 15, 1.25f, 7, 0.06f, 15},
          {1, 7, 0.06f, 15, 1.25f, 7, 0.06f, 15}, 360},  // the PP-2000 (pp2000rows::kSpreadRow)
-        // (The FAMAS's, read live 2026-12-23, bfvr.sync gundata, its vaults assumed: famasrows.h.)
+        // (The FAMAS's, read live 2026-12-23, bfvr.sync gundata, its vaults guessed and matching the game's: famasrows.h.)
         {{2.5f, 7, 0.1f, 15, 3, 7, 0.1f, 15, 7, 7, 0.1f, 15, 4, 7, 0.1f, 15, 2.5f, 7, 0.1f, 15, 2.5f, 7, 0.1f, 15, 10, 0.35f, -0.55f, 0.35f, 10, 18},
          {0.4f, 3, 0.1f, 15, 1, 3, 0.1f, 15},
          {2, 7, 0.1f, 15, 2.5f, 7, 0.1f, 15},
          {1.5f, 7, 0.1f, 15, 2, 7, 0.1f, 15}, 630},  // the FAMAS (famasrows::kSpreadRow)
-        // (The SCAR-L's, read live 2026-12-23, bfvr.sync gundata, its vaults assumed: scarlrows.h.)
+        // (The SCAR-L's, read live 2026-12-23, bfvr.sync gundata, its vaults guessed and matching the game's: scarlrows.h.)
         {{2.5f, 7, 0.1f, 15, 3, 7, 0.1f, 15, 7, 7, 0.1f, 15, 4, 7, 0.1f, 15, 2.5f, 7, 0.1f, 15, 2.5f, 7, 0.1f, 15, 10, 0.2f, -0.225f, 0.225f, 10, 18},
          {0.2f, 3, 0.1f, 15, 1, 3, 0.1f, 15},
          {2, 7, 0.1f, 15, 2.5f, 7, 0.1f, 15},
          {1.5f, 7, 0.1f, 15, 2, 7, 0.1f, 15}, 580},  // the SCAR-L (scarlrows::kSpreadRow)
-        // (The MTAR-21's, read live 2026-12-23, bfvr.sync gundata, its vaults assumed: mtar21rows.h.)
+        // (The MTAR-21's, read live 2026-12-23, bfvr.sync gundata, its vaults guessed and matching the game's: mtar21rows.h.)
         {{1.5f, 7, 0.1f, 15, 2, 7, 0.1f, 15, 7, 7, 0.1f, 15, 3, 7, 0.1f, 15, 2.5f, 7, 0.1f, 15, 2.5f, 7, 0.1f, 15, 10, 0.3f, -0.5f, 0.25f, 10, 18},
          {0.5f, 3, 0.1f, 15, 0.8f, 3, 0.1f, 15},
          {1, 7, 0.1f, 15, 1.5f, 7, 0.1f, 15},
