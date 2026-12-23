@@ -902,6 +902,11 @@ target_link_libraries(m39test PRIVATE OpenXR::headers)
 add_executable(m60test tools/m60test.cpp)
 target_compile_definitions(m60test PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 target_link_libraries(m60test PRIVATE OpenXR::headers)
+# The LSAT (src/lsatrows.h, 2026-12-23), as m60test the M60E4, its belt five bones of its body (HeldMagBones::beltBody): its rows, its aim along its own two
+# sights; against its dump and the game's own empty reload (build\lsatlive, skipped without them).
+add_executable(lsattest tools/lsattest.cpp)
+target_compile_definitions(lsattest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+target_link_libraries(lsattest PRIVATE OpenXR::headers)
 # The Type 88 (src/type88rows.h, 2026-12-23), as m60test the M60E4: its rows, its belt drawn twice (HeldMagBones::beltAlsoCount) and after its body in the
 # depth pass (beltDepthFirst), its box's way along its rail; against its dump and the game's own empty reload (build\type88live, skipped without them).
 add_executable(type88test tools/type88test.cpp)

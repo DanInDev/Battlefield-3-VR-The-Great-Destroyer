@@ -64,6 +64,7 @@
 #include "../src/m93rrows.h"
 #include "../src/mp412rows.h"
 #include "../src/spasrows.h"
+#include "../src/lsatrows.h"
 #include "../src/m60rows.h"  // (its belt's laid table comes with its header)
 #include "meshdump.h"
 
@@ -314,6 +315,9 @@ const Gun kGuns[] = {
     // The SPAS-12 (dumped live 2026-12-23, build\spaslive, spasrows.h): its trigger left out; gunweights.h's weight. Its
     // fore-end's right corner pinned (8 mm in the ground lying on it) and its bounce 0.8: at 1.0 it rolled over its top from 1 m (bodytest's b2; 0.5 to 0.8 don't).
     {"spas", "SPAS-12", "Spas", 19782, 486, 3, 3, 1u << 2, 4.4f, 0.045f, 5, 0.8f, kMetal, false, {}, {}, {}, 0.0f, 0.0f, 0, false, {0.029f, 0.070f, 0.564f}, 0.009f},
+    // The LSAT (dumped live 2026-12-23, build\lsatlive, lsatrows.h): its trigger left out; gunweights.h's weight.
+    // (21 points: with 22 the last one, at its box's front corner, had it see-saw on its handle's knob past 4 s in 25 drops of 195.)
+    {"lsat", "LSAT", "Lsat", 23280, 0, 3, 3, 1u << 0 | 1u << 1 | 1u << 2 | 1u << 4, 4.2f, 0.0085f, 100, 1.0f, kMetal, false, {}, {}, {}, 0.0f, 0.0f, 21},
     // The 870 MCS (src/r870rows.h: from the game's own files, never dumped in play): frame bone 3; its carrier 1 and its slide 2 (the fore-end and its
     // bolt) move; its sights' dots (24/12696) lie inside its box and its shells are in its tube, so no part drawn apart is added. Its dump is the mesh
     // as gamesounds --mesh writes it, its palette the skeleton at rest (pumptest --rest). 3.4 kg (the 870 MCS's public figure with its 18-inch barrel);

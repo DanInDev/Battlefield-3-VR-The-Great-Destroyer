@@ -177,6 +177,8 @@ int main() {
                 worst = std::fmax(worst, std::fabs(own[k] - ours[k]));
         }
         Check(worst < 0.0002f, "the 93R's four holds keep the floorplate where the M1911's have it (%.2f mm)", worst * 1000);
+        // (kUp is degrees BELOW z: its line rises 2.5 mm from the rear's top, z 0.034, to the front post's, z 0.222. It went in with the wrong sign, 2026-12-23.)
+        Check(Near(m93rrows::kUp, -std::atan2(0.0728f - 0.0703f, 0.222f - 0.034f) * 180.0f / 3.14159265f, 0.03f), "the 93R's aim along its own rising sights (%.2f)", m93rrows::kUp);
         Check(m93rrows::kSlideLock < m93rrows::kSlideTravel && Near(m93rrows::kSlideTravel, m1911rows::kSlideTravel, 0.0002f),
               "the 93R's slide travels the rig's %.1f mm, dry it stands %.1f mm back", m93rrows::kSlideTravel * 1000, m93rrows::kSlideLock * 1000);
     }

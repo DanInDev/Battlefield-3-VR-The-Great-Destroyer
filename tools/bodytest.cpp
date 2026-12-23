@@ -218,6 +218,7 @@ struct Row {
                          // its drops still did. Its two rests are on its sides, tipped 24 and 40 degrees onto its top. The SV-98 too (2026-12-22): its
                          // bolt's knob alone 5.1 cm out of its right, high (y 0.027), the rest of that side within 1.6 cm: on its right it rocks on the
                          // knob and rolls over onto its left.
+                         // The LSAT's box, 5.9 cm out on its left and high, its top's edge 3.4 cm: dropped on its left it goes over onto its right.
     bool launcher = false;  // a launcher's own hull (the Javelin's: more than 22 points, loose's launcher rules): its own rules (the file's head)
     bool footKnown = true;  // its bottom's width from its mesh (or a hand-made hull): a fitted body without its mesh's points has only its hull's,
                             // which can call a wide bottom narrow (the M249's hull: 0.0 cm, its belt box under it; issue #27). Not known: its
@@ -750,7 +751,7 @@ int main(int argc, char** argv) {
         // its lowest part alone is under 4 cm wide. The wide bottom's rules.)
         const bool onDrums = std::strcmp(b.shape, "mg36") == 0;
         rows.push_back({b.shape, b.spec, b.hullMin, b.hullMax, b.restFrom, outer, footprint, footprint < 0.04f && !onDrums, true, std::strcmp(b.shape, "at4") == 0,
-                        std::strcmp(b.shape, "pkp") == 0 || std::strcmp(b.shape, "sv98") == 0 || std::strcmp(b.shape, "type88") == 0, b.spec->hullPoints > bodyfit::kMostHull});
+                        std::strcmp(b.shape, "pkp") == 0 || std::strcmp(b.shape, "sv98") == 0 || std::strcmp(b.shape, "type88") == 0 || std::strcmp(b.shape, "lsat") == 0, b.spec->hullPoints > bodyfit::kMostHull});
         rows.back().footKnown = outer != nullptr;
         rows.back().leansOnBox = std::strcmp(b.shape, "m60") == 0;
     }

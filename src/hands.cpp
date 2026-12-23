@@ -10760,7 +10760,16 @@ void Update(const XrPosef& head) {
                         Transform(w.off[k] + 1, magGun->grab, at);
                         highest = std::fmax(highest, at[1] - magGun->grab[1]);
                     }
-                    if (highest > 0.01f && length > 0.0f)
+                    // (Or slides it out level before it drops: the LSAT's, 5 cm to its left first, its way free only 8.3 cm along.)
+                    float bend = 0.0f, whole[3];
+                    Transform(w.off[w.offCount - 1] + 1, magGun->grab, whole);
+                    const float wx = whole[0] - magGun->grab[0], wy = whole[1] - magGun->grab[1], reach = std::sqrt(wx * wx + wy * wy);
+                    for (int k = 1; k < w.offCount && reach > 0.01f; ++k) {
+                        float at[3];
+                        Transform(w.off[k] + 1, magGun->grab, at);
+                        bend = std::fmax(bend, std::fabs((at[0] - magGun->grab[0]) * wy - (at[1] - magGun->grab[1]) * wx) / reach);
+                    }
+                    if ((highest > 0.01f || bend > 0.045f) && length > 0.0f)
                         for (int k = 1; k + 1 < w.offCount; ++k) {
                             float at[3];
                             Transform(w.off[k] + 1, magGun->grab, at);

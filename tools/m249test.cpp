@@ -589,7 +589,7 @@ int main(int argc, char** argv) {
         if (row) {
             int same = 0;
             for (const recoilguns::Row& other : recoilguns::kRows)
-                same += other.speed == 620.0f && !gunshipped::Shipped(other.name);  // (the LSAT too, on a server alone)
+                same += other.speed == 620.0f && std::strcmp(other.name, "LSAT") != 0;  // (the LSAT too, on a server alone: lsatrows.h)
             std::snprintf(what, sizeof(what), "w1 ... a machine gun, %d in its box (open bolt: no round kept), %.0f m/s (its alone of the campaign's, %zu rows: %d), %.0f a minute; its buzz %.1f %.1f for %.2f s",
                           row->magazine, row->speed, std::size(recoilguns::kRows), same, row->rate, row->rumble[0], row->rumble[1], row->rumble[2]);
             Check(row->kind == recoil::Kind::kMg && row->magazine == 100 && row->speed == 620.0f && same == 1 && row->rate == 800.0f && row->rumble[0] > 0.0f && row->rumble[2] > 0.0f, what);

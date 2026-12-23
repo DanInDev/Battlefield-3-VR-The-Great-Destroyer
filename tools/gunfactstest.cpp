@@ -270,7 +270,7 @@ int main() {
             {"AUG A3", "XbdLmwf"}, {"G36C", "XpdRsgg"}, {"AKS-74u", "Rp-Rm-c"}, {"M4A1", "XbdRsla"}, {"SG553", "XpdRmlc"}, {"G53", "XbdLs-e"},
             {"QBZ-95B", "XpdRs-g"}, {"ACW-R", "XbdLslf"}, {"MTAR-21", "XpdLswf"}, {"SCAR-H", "XbdLmlf"}, {"M4", "XbdRsla"}, {"A-91", "Rp-Rs-f"},
             {"M249", "LldRs-h"}, {"PKP Pecheneg", "LldRs-h"}, {"M240B", "LldRs-h"}, {"RPK-74M", "Rp-Rm-c"}, {"M60E4", "LldRs-h"},
-            {"Type 88 LMG", "LldRs-h"}, {"QBB-95", "DpdRs-g"}, {"MG36", "DpdRsgg"}, {"L86A2", "XbdRmtf"}, {"LSAT", "LldLs-h"}, {"M27 IAR", "XbdRsla"},
+            {"Type 88 LMG", "LldRs-h"}, {"QBB-95", "DpdRs-g"}, {"MG36", "DpdRsgg"}, {"L86A2", "XbdRmtf"}, {"LSAT", "LldRs-h"}, {"M27 IAR", "XbdRsla"},
             {"SVD", "Rp-Rm-d"}, {"MK11 Mod 0", "XbdRsla"}, {"M40A5", "XpdRs-i"}, {"QBU-88", "XpdRm-f"}, {"L96", "XpdRs-i"}, {"M417", "XbdRsla"},
             {"JNG-90", "XbdRs-i"}, {"SV98", "XbdRs-i"}, {"SKS", "XpdRm-f"}, {"M98B", "XpdRs-i"}, {"M39 EMR", "Rp-Rm-d"}, {"M1014", "UldRmuf"},
             {"Saiga 12K", "Rp-Rm-c"}, {"870MCS", "UldRs-j"}, {"DAO-12", "CldRs-l"}, {"USAS-12", "XbdLs-f"}, {"MK3A1", "XbdRs-f"}, {"SPAS-12", "UldRs-j"},

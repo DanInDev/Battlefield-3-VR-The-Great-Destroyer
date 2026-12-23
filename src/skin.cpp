@@ -147,6 +147,7 @@
 #include "m93rrows.h"
 #include "mp412rows.h"
 #include "spasrows.h"
+#include "lsatrows.h"
 #include "pdwrrows.h"
 #include "pp2000rows.h"
 #include "taurus44rows.h"
@@ -8356,6 +8357,11 @@ DWORD WINAPI ClearRifleSpread(LPVOID which) {
          {0.1f, 2, 0.6f, 15, 0.8f, 7, 0.6f, 15},
          {1, 7, 0.6f, 15, 1.5f, 7, 0.6f, 15},
          {1, 7, 0.6f, 15, 1.5f, 7, 0.6f, 15}, 300},  // the SPAS-12 (spasrows::kSpreadRow)
+        // (The LSAT's, read live 2026-12-23, bfvr.sync gundata, its vaults read in the client's memory: lsatrows.h.)
+        {{4, 7, 0.1f, 15, 5, 7, 0.1f, 15, 7, 7, 0.1f, 15, 7, 7, 0.1f, 15, 5, 7, 0.1f, 15, 5, 7, 0.1f, 15, 10, 0.4f, -0.35f, 0.35f, 10, 15},
+         {0.4f, 3, 0.1f, 15, 1.5f, 3, 0.1f, 15},
+         {3.25f, 7, 0.1f, 15, 4.5f, 7, 0.1f, 15},
+         {2.5f, 7, 0.1f, 15, 3.75f, 7, 0.1f, 15}, 620},  // the LSAT (lsatrows::kSpreadRow)
     };
     static_assert(r870rows::kSpreadRow < std::size(kGuns) && kGuns[r870rows::kSpreadRow].stand[29] == 10.0f && kGuns[r870rows::kSpreadRow].zoom[0] == 0.1f,
                   "r870rows.h's spread row is the 870's");
@@ -8441,7 +8447,8 @@ DWORD WINAPI ClearRifleSpread(LPVOID which) {
                       m5krows::kSpreadRow + 1 == m93rrows::kSpreadRow && kGuns[m93rrows::kSpreadRow].speed == m93rrows::kSpeed && kGuns[m93rrows::kSpreadRow].stand[25] == 0.5f &&
                       m93rrows::kSpreadRow + 1 == mp412rows::kSpreadRow && kGuns[mp412rows::kSpreadRow].speed == mp412rows::kSpeed && kGuns[mp412rows::kSpreadRow].stand[25] == 1.2f &&
                       mp412rows::kSpreadRow + 1 == spasrows::kSpreadRow && kGuns[spasrows::kSpreadRow].speed == spasrows::kSpeed && kGuns[spasrows::kSpreadRow].stand[25] == 1 &&
-                      std::size(kGuns) == spasrows::kSpreadRow + 1 && kGuns[usas12rows::kSpreadRow].speed == usas12rows::kSpeed &&
+                      spasrows::kSpreadRow + 1 == lsatrows::kSpreadRow && kGuns[lsatrows::kSpreadRow].speed == lsatrows::kSpeed && kGuns[lsatrows::kSpreadRow].stand[25] == 0.4f &&
+                      std::size(kGuns) == lsatrows::kSpreadRow + 1 && kGuns[usas12rows::kSpreadRow].speed == usas12rows::kSpeed &&
                       kGuns[usas12rows::kSpreadRow].stand[25] == 1.5f && kGuns[pdwrrows::kSpreadRow].speed == pdwrrows::kSpeed &&
                       kGuns[pdwrrows::kSpreadRow].stand[25] == 0.2f && kGuns[pp2000rows::kSpreadRow].speed == pp2000rows::kSpeed &&
                       kGuns[pp2000rows::kSpreadRow].stand[25] == 0.18f,
@@ -13304,6 +13311,9 @@ struct HeldMagBones {
     // belt's first bone in the depth pass (the Type 88's: after its body's five). 0: none, and first, every other gun (as before).
     UINT beltAlsoCount = 0, beltAlsoStart = 0;
     int beltDepthFirst = 0;
+    // A belt that's bones of the gun's own body, no draw of its own (the LSAT's, 5 to 9): its first there; how many, and its first in the depth pass, as above.
+    // -1: none, every other gun (bit for bit as before).
+    int beltBody = -1;
 };
 // The draw is one of its other magazine's (HeldMagBones' alt draws: the MP7's extended magazine).
 bool IsAltMagDraw(const HeldMagBones& mag, UINT count, UINT start) {
@@ -13378,7 +13388,7 @@ constexpr int kOptInAsVal = 6;  // "asval", the AS Val's (asvalrows.h): asvalrow
 constexpr int kOptInF2000 = kOptInAsVal + 1, kOptInG36c = kOptInF2000 + 1, kOptInSg553 = kOptInG36c + 1, kOptInMp7 = kOptInSg553 + 1,
               kOptInP90 = kOptInMp7 + 1;
 constexpr int kOptInM9 = kOptInP90 + 1, kOptInMp443 = kOptInM9 + 1, kOptInGlock18 = kOptInMp443 + 1, kOptInTaurus44 = kOptInGlock18 + 1,
-              kOptInAcr = kOptInTaurus44 + 1, kOptInM27 = kOptInAcr + 1, kOptInL85a2 = kOptInM27 + 1, kOptInA91 = kOptInL85a2 + 1, kOptInSvd = kOptInA91 + 1, kOptInM39 = kOptInSvd + 1, kOptInM60 = kOptInM39 + 1, kOptInM40a5 = kOptInM60 + 1, kOptInSv98 = kOptInM40a5 + 1, kOptInType88 = kOptInSv98 + 1, kOptInUsas12 = kOptInType88 + 1, kOptInPdwr = kOptInUsas12 + 1, kOptInPp2000 = kOptInPdwr + 1, kOptInDao12 = kOptInPp2000 + 1, kOptInFamas = kOptInDao12 + 1, kOptInScarl = kOptInFamas + 1, kOptInMtar21 = kOptInScarl + 1, kOptInM417 = kOptInMtar21 + 1, kOptInG53 = kOptInM417 + 1, kOptInAug = kOptInG53 + 1, kOptInQbz = kOptInAug + 1, kOptInL86 = kOptInQbz + 1, kOptInQbu = kOptInL86 + 1, kOptInSks = kOptInQbu + 1, kOptInPp19 = kOptInSks + 1, kOptInQbb = kOptInPp19 + 1, kOptInMg36 = kOptInQbb + 1, kOptInL96 = kOptInMg36 + 1, kOptInJng = kOptInL96 + 1, kOptInM5k = kOptInJng + 1, kOptInM93r = kOptInM5k + 1, kOptInMp412 = kOptInM93r + 1, kOptInSpas = kOptInMp412 + 1;  // the M9 (m9rows.h): together mode only, never the campaign's (its train scene's pistol is this mesh)
+              kOptInAcr = kOptInTaurus44 + 1, kOptInM27 = kOptInAcr + 1, kOptInL85a2 = kOptInM27 + 1, kOptInA91 = kOptInL85a2 + 1, kOptInSvd = kOptInA91 + 1, kOptInM39 = kOptInSvd + 1, kOptInM60 = kOptInM39 + 1, kOptInM40a5 = kOptInM60 + 1, kOptInSv98 = kOptInM40a5 + 1, kOptInType88 = kOptInSv98 + 1, kOptInUsas12 = kOptInType88 + 1, kOptInPdwr = kOptInUsas12 + 1, kOptInPp2000 = kOptInPdwr + 1, kOptInDao12 = kOptInPp2000 + 1, kOptInFamas = kOptInDao12 + 1, kOptInScarl = kOptInFamas + 1, kOptInMtar21 = kOptInScarl + 1, kOptInM417 = kOptInMtar21 + 1, kOptInG53 = kOptInM417 + 1, kOptInAug = kOptInG53 + 1, kOptInQbz = kOptInAug + 1, kOptInL86 = kOptInQbz + 1, kOptInQbu = kOptInL86 + 1, kOptInSks = kOptInQbu + 1, kOptInPp19 = kOptInSks + 1, kOptInQbb = kOptInPp19 + 1, kOptInMg36 = kOptInQbb + 1, kOptInL96 = kOptInMg36 + 1, kOptInJng = kOptInL96 + 1, kOptInM5k = kOptInJng + 1, kOptInM93r = kOptInM5k + 1, kOptInMp412 = kOptInM93r + 1, kOptInSpas = kOptInMp412 + 1, kOptInLsat = kOptInSpas + 1;  // the M9 (m9rows.h): together mode only, never the campaign's (its train scene's pistol is this mesh)
 constexpr bool StreetRow(int optIn) { return optIn >= kOptInF2000 && optIn <= kOptInP90; }
 static_assert(togetherpolicy::ServerTriedRow(kOptInPump) && togetherpolicy::ServerTriedRow(kOptInScarh) && togetherpolicy::ServerTriedRow(kOptInM98b) &&
                   togetherpolicy::ServerTriedRow(kOptInAsVal) && togetherpolicy::ServerTriedRow(kOptInF2000) && togetherpolicy::ServerTriedRow(kOptInP90) &&
@@ -13404,7 +13414,8 @@ static_assert(togetherpolicy::ServerTriedRow(kOptInPump) && togetherpolicy::Serv
                   kOptInM5k == 45 && togetherpolicy::ServerTriedRow(kOptInM93r) &&
                   kOptInM93r == 46 && togetherpolicy::ServerTriedRow(kOptInMp412) &&
                   kOptInMp412 == 47 && togetherpolicy::ServerTriedRow(kOptInSpas) &&
-                  kOptInSpas == 48 && !togetherpolicy::ServerTriedRow(kOptInSpas + 1),
+                  kOptInSpas == 48 && togetherpolicy::ServerTriedRow(kOptInLsat) &&
+                  kOptInLsat == 49 && !togetherpolicy::ServerTriedRow(kOptInLsat + 1),
               "togetherpolicy::ServerTriedRow's numbers are these kOptIn's");
 // The AN-94 (reloadrec and the mesh, 2026-11-05): the seated magazine on its frame x +-1.3 cm, y -16.2 to 3.3 cm, z 34.8 to 47.0 cm, curving forward; its lever's knob on the right.
 constexpr handmag::Gun kAn94Mag = handmag::WithBase(handmag::Gun{{0.0f, 0.033f, 0.386f}, {0.0f, -0.075f, 0.410f}, {0.0f, -0.012f, 0.340f}, {0.0f, 0.005f, 0.424f}, -0.05f, {-0.034f, 0.068f, 0.495f}, 0.113f, 25.0f * 3.14159265f / 180.0f, {0.0f, -0.008f, 0.010f}, magposes::kAn94Hold, magposes::kAn94Fingers, false, false, {{0.023f, 0.348f}, {-0.065f, 0.365f}, {-0.152f, 0.404f}}, magposes::kAn94LeverHold, magposes::kAn94LeverFingers, false, {},0.0f, {}, 0.0f, nullptr, magposes::kAn94LeverUnderHold, magposes::kAn94LeverUnderFingers}, magposes::kAn94BaseHold, magposes::kAn94BaseFingers, magposes::kAn94BasePlate);
@@ -13706,6 +13717,12 @@ constexpr HeldMagBones kM93rBones{.gun = &m93rrows::kMag, .colour = m93rrows::kM
                                  .depth = {m93rrows::kDepthMag, m93rrows::kDepthRound}, .spareDepth = -1, .lever = m93rrows::kHandleBone,
                                  .boxMin = {m93rrows::kBoxMin[0], m93rrows::kBoxMin[1], m93rrows::kBoxMin[2]},
                                  .boxMax = {m93rrows::kBoxMax[0], m93rrows::kBoxMax[1], m93rrows::kBoxMax[2]}, .reloadDoc = "src/m93rrows.h"};
+// The LSAT's (lsatrows.h): all of it bones of its body, in the same order in the depth pass: its box 1, its handle 0, its cover 2, its belt 5 to 9.
+constexpr HeldMagBones kLsatBones{.gun = &lsatrows::kMag, .colour = lsatrows::kBoxBone, .spareColour = -1, .roundsCount = 0, .roundsStart = 0, .rounds = 0,
+                                  .depth = {lsatrows::kBoxBone, -1}, .spareDepth = -1, .lever = lsatrows::kHandleBone,
+                                  .boxMin = {lsatrows::kBoxMin[0], lsatrows::kBoxMin[1], lsatrows::kBoxMin[2]}, .boxMax = {lsatrows::kBoxMax[0], lsatrows::kBoxMax[1], lsatrows::kBoxMax[2]},
+                                  .beltDepthBones = lsatrows::kBeltBones, .lid = lsatrows::kCoverBone, .lidDepth = lsatrows::kCoverBone, .reloadDoc = "src/lsatrows.h",
+                                  .beltDepthFirst = lsatrows::kBeltFirst, .beltBody = lsatrows::kBeltFirst};
 // The M60E4's (m60rows.h): its box a bone of its body (2; 6 in the depth pass) with its belt's spout on it (1; 5), its handle bone 0 (on the right),
 // its belt 2832/0 (four bones, the depth pass's first four), its feed cover 3 (7).
 constexpr HeldMagBones kM60Bones{.gun = &m60rows::kMag, .colour = m60rows::kBoxBone, .spareColour = -1, .roundsCount = 0, .roundsStart = 0, .rounds = 0,
@@ -14064,6 +14081,12 @@ constexpr HeldKind kHeldKinds[] = {
      {spasrows::kMuzzle[0], spasrows::kMuzzle[1], spasrows::kMuzzle[2]}, {spasrows::kPort[0], spasrows::kPort[1], spasrows::kPort[2]},
      {spasrows::kRightPalm[0], spasrows::kRightPalm[1], spasrows::kRightPalm[2]}, {spasrows::kLeftPalm[0], spasrows::kLeftPalm[1], spasrows::kLeftPalm[2]},
      nullptr, spasrows::kDepth, spasrows::kSpreadRow, spasrows::kShape, spasrows::kBodyStart, spasrows::kDepthFrame, spasrows::kDepthStart, 0.0f, false, false, kOptInSpas},
+    // The LSAT (its dump and the game's own reloads recorded on our server, lsatrows.h): belt fed, its box under it, its belt and
+    // cover bones of its body; the hands and the box's way its own reload's. Together mode only.
+    {lsatrows::kBody, lsatrows::kFrameBone, lsatrows::kUp, {lsatrows::kSights[0], lsatrows::kSights[1], lsatrows::kSights[2]},
+     {lsatrows::kMuzzle[0], lsatrows::kMuzzle[1], lsatrows::kMuzzle[2]}, {lsatrows::kPort[0], lsatrows::kPort[1], lsatrows::kPort[2]},
+     {lsatrows::kRightPalm[0], lsatrows::kRightPalm[1], lsatrows::kRightPalm[2]}, {lsatrows::kLeftPalm[0], lsatrows::kLeftPalm[1], lsatrows::kLeftPalm[2]},
+     &kLsatBones, lsatrows::kDepth, lsatrows::kSpreadRow, lsatrows::kShape, lsatrows::kBodyStart, lsatrows::kDepthFrame, lsatrows::kDepthStart, 0.0f, false, false, kOptInLsat},
     // The M60E4 (its dump and the game's own empty reload recorded on our server, m60rows.h): belt fed from its left, its box a bone of its body on the
     // left, its cover hinged at the front, frame bone 5 (9 in its depth pass); its box's and cover's hands fitted on the game's own left hand, its box's
     // way its own reload's, a fist on its handle. Together mode only.
@@ -16444,14 +16467,16 @@ bool DrawHeldPart(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, I
             }
             const bool out = g_magOut.load(std::memory_order_relaxed);
             magHide = out || t.heldMagHidden;
-            if (mag->beltCount && out) {  // (with the box out: not with the hand only closed on it)
+            const bool beltInBody = mag->beltBody >= 0 && colour;
+            const int beltFirst = depth ? mag->beltDepthFirst : beltInBody ? mag->beltBody : 0;
+            if ((mag->beltCount || mag->beltBody >= 0) && out) {  // (with the box out: not with the hand only closed on it)
                 if (IsBeltDraw(*mag, count, start))
                     return true;
-                if (depth)
-                    std::memset(bones + mag->beltDepthFirst * 12, 0, static_cast<size_t>(mag->beltDepthBones) * 48);
-            } else if (mag->beltCount && mag->gun->belt && (IsBeltDraw(*mag, count, start) || depth)) {
+                if (depth || beltInBody)
+                    std::memset(bones + beltFirst * 12, 0, static_cast<size_t>(mag->beltDepthBones) * 48);
+            } else if ((mag->beltCount || mag->beltBody >= 0) && mag->gun->belt && (IsBeltDraw(*mag, count, start) || depth || beltInBody)) {
                 for (int b = 0; b < mag->beltDepthBones && b < 5; ++b) {
-                    float* bone = bones + ((depth ? mag->beltDepthFirst : 0) + b) * 12;
+                    float* bone = bones + (beltFirst + b) * 12;
                     if (t.heldBeltDrawn) {  // hanging out of a new box, or in the hand
                         Compose(t.launcherPose, t.heldBeltBones[b], bone);
                     } else if (handmag::BeltOrder(*mag->gun->belt, b) >= t.heldBeltPieces) {  // gone through the feed: it shortens as it fires (from the box's end)

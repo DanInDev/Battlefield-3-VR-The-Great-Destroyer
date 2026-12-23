@@ -1,36 +1,5 @@
 title The belly pouch's reach reloads a gun with no magazine by hand; B's tap doesn't (#72)
 # The verifier, 2026-12-23: with B's tap refused, the reach was refused too.
-# the LSAT
-rcon bfvr.sync give {me} Weapons/XP2_LSAT/U_LSAT 0
-wait 1
-bench key 2
-wait 3
-bench key 1
-sim 0 head 0 0 0 0 0 0
-sim 0 left squeeze 0
-sim 0 left -0.30 -0.45 -0.25 0 0 0
-sim 0 right squeeze 0
-sim 0 right 0.10 -0.50 -0.12 0 -20 0
-sim 0.8 right squeeze 1 over 0.1
-sim 1.1 right 0.15 -0.25 -0.35 0 0 0 over 0.3
-wait 3
-rcon bfvr.sync ammo {me} empty
-wait 1
-mark
-sim 0 right b tap
-log 3 Input: B tapped: nothing on this gun
-wait 5
-rcon bfvr.sync ammo {me}
-answer  0/0 holds
-mark
-sim 0 left -0.02 -0.48 -0.12 0 40 0 over 0.3
-sim 0.6 left squeeze 1 over 0.1
-sim 1.2 left squeeze 0 over 0.1
-log 4 Pouch: the game's own reload for the gun in hand
-never 1 Input: B tapped: nothing on this gun
-wait 7
-rcon bfvr.sync ammo {me}
-answer [1-9]\d*/0 holds
 # the MK3A1
 rcon bfvr.sync give {me} Weapons/XP1_Jackhammer/U_Jackhammer 0
 wait 1

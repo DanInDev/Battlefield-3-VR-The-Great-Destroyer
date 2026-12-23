@@ -708,7 +708,7 @@ inline constexpr Row kRows[] = {
       .roll = 0.9f, .yaw = 0.25f, .jitter = 0.1f, .burstFirst = 1.0f},
      0.0f, {1.0f, 1.0f, 1.0f, 0.75f, 0.75f, 0.5f, 0.75f, 0.5f}},
     // LSAT: physics, a placeholder: 1.5 sqrt(1.3) = 1.7 cm, 1.8 sqrt(1.6 / 1.2) = 2.1 deg
-    {"LSAT", "weapons/xp2_lsat/lsat", nullptr, recoil::Kind::kMg, 23280, 650.0f, 620.0f, 100, 1,
+    {"LSAT", "weapons/xp2_lsat/lsat", "lsat", recoil::Kind::kMg, 23280, 650.0f, 620.0f, 100, 1,
      {0.4f, -0.35f, 0.35f, 15.0f, 2.1f, 0.1f, 250.0f, 0.35f},
      {{0.4f, 0.4f}, {0.4f, 0.4f}, {0.4f, 0.4f}}, {{-0.35f, -0.35f}, {-0.35f, -0.35f}, {-0.35f, -0.35f}},
      {{0.35f, 0.35f}, {0.35f, 0.35f}, {0.35f, 0.35f}}, {{15.0f, 15.0f}, {15.0f, 15.0f}, {15.0f, 15.0f}},

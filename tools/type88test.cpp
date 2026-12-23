@@ -155,7 +155,8 @@ int main() {
     for (size_t at = 0; (at = skin.find("== mag->beltCount", at)) != std::string::npos; ++at)
         ++raw;
     Check(has(".beltAlsoCount = type88rows::kTipsCount, .beltAlsoStart = type88rows::kTipsStart, .beltDepthFirst = type88rows::kDepthBeltFirst") &&
-              has("bones + ((depth ? mag->beltDepthFirst : 0) + b) * 12") && has("std::memset(bones + mag->beltDepthFirst * 12, 0,") && raw == 0,
+              has("const int beltFirst = depth ? mag->beltDepthFirst : beltInBody ? mag->beltBody : 0;") && has("bones + (beltFirst + b) * 12") &&
+              has("std::memset(bones + beltFirst * 12, 0,") && raw == 0,
           "both its belt draws worked wherever one is (IsBeltDraw: none compares the first alone), its belt's bones in the depth pass from the body's on");
     Check(togetherpolicy::ServerTriedRow(25) && has("kOptInType88 = kOptInSv98 + 1,"),
           "together mode only: its opt-in (25) tried on our server, no campaign word");

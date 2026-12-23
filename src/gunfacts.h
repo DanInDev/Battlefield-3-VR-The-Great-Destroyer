@@ -129,8 +129,8 @@ inline const std::vector<Gun>& All() {
         {"MG36", K::kLmg, T(Feed::kDrum, Release::kPaddle, true, true), H::kTop, false, false, C::kTriggerGuard, false, false, false,
          "the C-Mag held by the middle"},
         {"L86A2", K::kLmg, T(Feed::kBox, Release::kButton, true, true), H::kSide, true, false, C::kTopLeft, false, true, false, "right-handed only"},
-        {"LSAT", K::kLmg, T(Feed::kBelt, Release::kLever, false, true, Cycle::kNone, true), H::kBelt, false, true, C::kNone, false, false, false,
-         "prototype: check everything against the model"},
+        {"LSAT", K::kLmg, T(Feed::kBelt, Release::kLever, false, true, Cycle::kNone, true), H::kBelt, false, false, C::kNone, false, false, false,
+         "its handle on the right, as the game's own model has it (lsatrows.h)"},
         {"M27 IAR", K::kLmg, T(Feed::kBox, Release::kButton, true, true), H::kRearT, false, false, C::kLeft, false, false, true, "AR controls"},
         // ---- #76 sniper rifles ----
         {"SVD", K::kSniper, T(Feed::kRock, Release::kPaddle, true, false), H::kOpRod, true, false, C::kNone, true, false, true,

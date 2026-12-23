@@ -28,7 +28,7 @@ inline constexpr const char* kShape = "m93r";
 // Its sights: the rear's top (y 0.0703, z 0.034) to the front post's (0.0728, z 0.222), 0.76 degrees up from the frame's z; 0.0734 at the muzzle. The
 // game's zoomed eye, measured beside the PDW-R's twice: 1.25 degrees up, 3 mm over the rear sight and 5 mm over the front post. The sights' own line here,
 // as every pistol's.
-inline constexpr float kUp = 0.76f;
+inline constexpr float kUp = -0.76f;  // (degrees below z: they rise)
 inline constexpr float kSights[3] = {0.0f, 0.0734f, 0.2661f};
 // The barrel's crown: x +-0.008, y 0.0500 to 0.0651 at the front.
 inline constexpr float kMuzzle[3] = {0.0f, 0.0576f, 0.2661f};

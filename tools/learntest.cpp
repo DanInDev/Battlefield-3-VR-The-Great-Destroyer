@@ -1810,28 +1810,28 @@ void ShippedChecks() {
             named += std::strcmp(r.name, g.name) == 0 && r.body == s.row.bodyIndices;
         twice += same != 1, unnamed += named != 1;
     }
-    CheckF(std::size(gunshipped::kGuns) == 2 && !broken && !twice && !unnamed, "l16 2 shipped rows: %d broken, %d with a body twice, %d not named by it",
+    CheckF(std::size(gunshipped::kGuns) == 1 && !broken && !twice && !unnamed, "l16 1 shipped rows: %d broken, %d with a body twice, %d not named by it",
            broken, twice, unnamed);
     gunlearn::Set(0, 0);
     gunlearn::Forget();
     DeleteFileW(g_store.c_str());
     gunlearn::SetShipped(true);
-    CheckF(!gunlearn::Wants(23280, 0), "l16 learnguns 0: no draw wanted");
+    CheckF(!gunlearn::Wants(14562, 0), "l16 learnguns 0: no draw wanted");
     gunlearn::Set(gunlearn::kShippedOnly, 0);
     gunlearn::OnFrame(nullptr, nullptr);
     int rows = 0, ready = 0;
     const gunlearn::Row* r = gunlearn::Rows(rows);
     for (int i = 0; i < rows; ++i)
         ready += r[i].ready;
-    CheckF(rows == 2 && !ready && gunlearn::On() && !gunlearn::Learning() && !gunlearn::Loaded(), "l16 taken in: %d rows, %d held before their key's checked, no file read", rows, ready);
-    CheckF(gunlearn::Wants(23280, 0) && !gunlearn::Wants(23280, 3) && !gunlearn::Wants(16188, 0), "l16 only a shipped body's draws wanted");
+    CheckF(rows == 1 && !ready && gunlearn::On() && !gunlearn::Learning() && !gunlearn::Loaded(), "l16 taken in: %d rows, %d held before their key's checked, no file read", rows, ready);
+    CheckF(gunlearn::Wants(14562, 0) && !gunlearn::Wants(14562, 3) && !gunlearn::Wants(16188, 0), "l16 only a shipped body's draws wanted");
     Card card;
     if (!MakeCard(card)) {
         Skip("l16: no software graphics card (WARP) here");
     } else {
-        // A mesh of another gun with the LSAT's count and start.
+        // A mesh of another gun with the MK3A1's count and start.
         const uint32_t reads = gunlearn::Readbacks();
-        std::vector<uint8_t> ib(23280 * 2, 0), vb(3000 * 32, 0);
+        std::vector<uint8_t> ib(14562 * 2, 0), vb(3000 * 32, 0);
         ID3D11Buffer* i = MakeBuffer(card.device, ib, D3D11_BIND_INDEX_BUFFER);
         ID3D11Buffer* v = MakeBuffer(card.device, vb, D3D11_BIND_VERTEX_BUFFER);
         std::vector<float> palette(64 * 12, 0.0f);
@@ -1842,13 +1842,13 @@ void ShippedChecks() {
         card.ctx->IASetVertexBuffers(0, 1, &v, &stride, &zero);
         for (uint32_t f = 1; f <= 60; ++f) {
             gunlearn::NoteDraw(card.ctx, 15999, 0, 0, palette.data(), 64, f, f);
-            gunlearn::NoteDraw(card.ctx, 23280, 0, 0, palette.data(), 64, f, f);
+            gunlearn::NoteDraw(card.ctx, 14562, 0, 0, palette.data(), 64, f, f);
             gunlearn::OnFrame(card.device, card.ctx);
         }
         CheckF(gunlearn::Readbacks() == reads, "l16 an unknown gun's mesh isn't read");
         gunlearn::Rows(rows);
-        const gunlearn::Row* famas = gunlearn::Find(23280, 0);
-        CheckF((!famas && rows == 1) || (famas && !famas->ready), "l16 another mesh with a shipped body's count: never held (%d rows)", rows);
+        const gunlearn::Row* famas = gunlearn::Find(14562, 0);
+        CheckF((!famas && rows == 0) || (famas && !famas->ready), "l16 another mesh with a shipped body's count: never held (%d rows)", rows);
         if (i)
             i->Release();
         if (v)
@@ -1877,7 +1877,7 @@ void ShippedChecks() {
         gunlearn::OnFrame(nullptr, nullptr);
         const gunlearn::Row* now = gunlearn::ByBody(own.row.bodyIndices);
         gunlearn::Rows(rows);
-        CheckF((shippedFirst || !later) && now && now->up == 1.25f && now->sightsLearned && rows == 2 && Lines(ReadText(g_store), "gun ").size() == 1,
+        CheckF((shippedFirst || !later) && now && now->up == 1.25f && now->sightsLearned && rows == 1 && Lines(ReadText(g_store), "gun ").size() == 1,
                "l16 this PC's own line for a shipped gun, the learner on %s: its numbers used, %d guns, the line still in the file", later ? "later" : "from the start", rows);
     }
     gunlearn::Set(0, 0);

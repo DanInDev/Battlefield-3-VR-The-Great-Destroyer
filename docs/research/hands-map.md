@@ -33,7 +33,7 @@ gun's there ("its data not found": #49). No reload by hand for any yet. The G17C
 | PDWs (#77) | UMP-45, MP7, P90, AS Val, PDW-R, PP-2000 (2026-12-23) | none | the same |
 | Carbines (#74) | AKS-74u, M4A1, SCAR-H, G36C, SG 553, ACR (`acrrows.h`, 2026-12-20) | none | |
 | Assault rifles (#73) | AK-74M, AN-94, AEK-971, KH2002, G3A3, M16A4, F2000, A-91, L85A2 (2026-12-20) | M416 as the generic rifle | |
-| LMGs (#75) | RPK-74M, M240B, M249, PKP, M27 IAR (2026-12-20) | none (M60E4 since 2026-12-22, Type 88 since 2026-12-23) | the kick and the empty box's weight (M60E4, Type 88) |
+| LMGs (#75) | RPK-74M, M240B, M249, PKP, M27 IAR (2026-12-20), LSAT (2026-12-23) | none (M60E4 since 2026-12-22, Type 88 since 2026-12-23) | the kick and the empty box's weight (M60E4, Type 88) |
 | Shotguns (#77) | M1014, Saiga 12K, 870 MCS, USAS-12, DAO-12, SPAS-12 (2026-12-23) | none | the DAO-12's kick; winding its drum |
 | Sniper rifles (#76) | Mk11, M98B, M39 EMR, SVD (2026-12-20) | none (M40A5, SV-98 since 2026-12-22) | the same |
 
@@ -77,6 +77,11 @@ slot: `bfvr.sync give <me> <unlock> <slot>`, a sidearm in 1, else the give repla
   pump and shell code. Its own: the bolt is a bone of its own that goes back 1.17 times as far as the fore-end; the hand on its shell; its rear sight is an
   accessory's draw (1257/6). The rear ring and front post give a line 0.63 degrees below the bore; the game's zoomed eye goes level instead. DERIVED: the
   hull's flight out (the 870's). Not done: the real gun's semi-automatic mode (the game's is pump only) and folding its stock.
+- **LSAT: by hand, 2026-12-23** (`src/lsatrows.h`, `tools/lsattest.cpp`, `tools\scenarios\lsatbelt.txt`): the PKP's rig, but its belt is five bones of its own
+  body, no draw apart (`HeldMagBones::beltBody`). The belt's joints and the cover's hinge come out of the recording to 0.1 mm. The game's hand opens the
+  cover by a pinch ahead of its hinge, where a real hand couldn't turn it: ours is the hand it shuts it with, moved back to its rear edge. Its rear ring
+  and front post give a line 0.25 degrees below the bore. DERIVED: its port, its cartridge's look (a brass 5.56's; the real one's is a plastic cylinder).
+- **The sign of `kUp`** (2026-12-23): degrees the sight line falls BELOW z. The 93R's went in as +0.76 though its sights rise; it is -0.76.
 - **M1014:** its shells by hand, #38. **870 MCS:** the pump by hand, its shells the game's reload: the hand on a shell isn't fitted (r870.md section 3); the
   table said "by hand, not yet tried" till 2026-12-23.
 **The M416 on a server, 2026-12-23 (#116): by hand.** What stopped it: the pouch knows the M416 only while `ammo::RifleFiringInHand` is true, which asked

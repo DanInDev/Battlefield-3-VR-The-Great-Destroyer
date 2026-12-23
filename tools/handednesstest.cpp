@@ -91,6 +91,7 @@
 #include "../src/svdrows.h"
 #include "../src/m39rows.h"
 #include "../src/m60rows.h"
+#include "../src/lsatrows.h"
 #include "../src/type88rows.h"
 #include "../src/usas12rows.h"
 #include "../src/pdwrrows.h"
@@ -457,8 +458,11 @@ const Named kLeftTables[] = {
     {"src/magposes/m5k.h", "kM5kFingers", magposes::kM5kFingers},
     {"src/magposes/pp2000_lever.h", "kPp2000LeverFingers", magposes::kPp2000LeverFingers},
     {"src/magposes/m60.h", "kM60Fingers", magposes::kM60Fingers},
+    {"src/magposes/lsat.h", "kLsatFingers", magposes::kLsatFingers},
     {"src/magposes/m60_lever_over.h", "kM60LeverOverFingers", magposes::kM60LeverOverFingers},
+    {"src/magposes/lsat_lever_over.h", "kLsatLeverOverFingers", magposes::kLsatLeverOverFingers},
     {"src/magposes/m60_lever_under.h", "kM60LeverUnderFingers", magposes::kM60LeverUnderFingers},
+    {"src/magposes/lsat_lever_under.h", "kLsatLeverUnderFingers", magposes::kLsatLeverUnderFingers},
     {"src/magposes/m40a5.h", "kM40a5Fingers", magposes::kM40a5Fingers},
     {"src/magposes/m40a5_base.h", "kM40a5BaseFingers", magposes::kM40a5BaseFingers},
     {"src/magposes/sv98.h", "kSv98Fingers", magposes::kSv98Fingers},
@@ -466,6 +470,7 @@ const Named kLeftTables[] = {
     {"src/magposes/m98b.h", "kM98bFingers", magposes::kM98bFingers},
     {"src/magposes/m98b_base.h", "kM98bBaseFingers", magposes::kM98bBaseFingers},
     {"src/magposes/m60_lid.h", "kM60LidFingers", magposes::kM60LidFingers},
+    {"src/magposes/lsat_lid.h", "kLsatLidFingers", magposes::kLsatLidFingers},
     {"src/magposes/g36c_lever.h", "kG36cLeverFingers", magposes::kG36cLeverFingers},
     {"src/magposes/p90.h", "kP90Fingers", magposes::kP90Fingers},
     {"src/magposes/p90_lever.h", "kP90LeverFingers", magposes::kP90LeverFingers},
@@ -589,9 +594,13 @@ const NamedHold kHolds[] = {
     {"src/magposes/m5k.h", "kM5kHold", magposes::kM5kHold},
     {"src/magposes/pp2000_lever.h", "kPp2000LeverHold", magposes::kPp2000LeverHold},
     {"src/magposes/m60.h", "kM60Hold", magposes::kM60Hold},
+    {"src/magposes/lsat.h", "kLsatHold", magposes::kLsatHold},
     {"src/magposes/m60_lever_over.h", "kM60LeverOverHold", magposes::kM60LeverOverHold},
+    {"src/magposes/lsat_lever_over.h", "kLsatLeverOverHold", magposes::kLsatLeverOverHold},
     {"src/magposes/m60_lever_under.h", "kM60LeverUnderHold", magposes::kM60LeverUnderHold},
+    {"src/magposes/lsat_lever_under.h", "kLsatLeverUnderHold", magposes::kLsatLeverUnderHold},
     {"src/magposes/m60_lid.h", "kM60LidHold", magposes::kM60LidHold},
+    {"src/magposes/lsat_lid.h", "kLsatLidHold", magposes::kLsatLidHold},
     {"src/magposes/m40a5.h", "kM40a5Hold", magposes::kM40a5Hold},
     {"src/magposes/m40a5_base.h", "kM40a5BaseHold", magposes::kM40a5BaseHold},
     {"src/magposes/sv98.h", "kSv98Hold", magposes::kSv98Hold},
@@ -638,6 +647,7 @@ const GunRow kGuns[] = {
     {"SVD", &svdrows::kMag},  // (svdrows.h)
     {"M39 EMR", &m39rows::kMag},  // (m39rows.h)
     {"M60E4", &m60rows::kMag},  // (m60rows.h)
+    {"LSAT", &lsatrows::kMag},  // (lsatrows.h)
     {"Type 88", &type88rows::kMag},  // (type88rows.h)
     {"USAS-12", &usas12rows::kMag},  // (usas12rows.h)
     {"PDW-R", &pdwrrows::kMag},  // (pdwrrows.h)
