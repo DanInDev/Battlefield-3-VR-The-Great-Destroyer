@@ -14026,7 +14026,7 @@ constexpr HeldTube kHeldTubes[] = {
     // (No bolt: a revolver's drum.)
     {dao12rows::kBody, &dao12rows::kShells, -1, -1, {0.0f, 0.0f, 0.0f}, dao12rows::kShellCount, dao12rows::kShellStart, dao12rows::kDepthShell},
 };
-// The M1014's hand on a shell is shellposes.h's, the 870's its own (shellload::Gun::hold, since 2026-12-23); shellload holds any other's by the M1014's:
+// The M1014's hand on a shell is shellposes.h's, the 870's and the DAO-12's their own (shellload::Gun::hold, since 2026-12-23); shellload holds any other's by the M1014's:
 // every other tube row refuses its shells by hand in play (holdUnfitted) till a hand of its own is fitted from the game's frames and given to shellload
 // for it (the owner's rule, 2026-12-02: the hands from the game's own animation, never one he finds wrong). A row that takes
 // them without one fails here.

@@ -3452,7 +3452,7 @@ shellload::Result TubeByHand(const skin::HandTargets& t, const float* headPose, 
     if (!s_holdGiven) {
         shellload::SetHold(shellposes::kShellInGlove, shellposes::kFingers);
         s_holdGiven = true;
-        Log("Shotgun: a shell carried in the hand held by its base, thumb under, index and middle on top (shellposes.h), or in the gun's own hand (the 870's)");
+        Log("Shotgun: a shell carried in the hand held by its base, thumb under, index and middle on top (shellposes.h), or in the gun's own hand (the 870's, the DAO-12's)");
     }
     *scripted = false;
     const shellload::Gun* gun = skin::HeldTubeGun();
