@@ -3452,14 +3452,14 @@ shellload::Result TubeByHand(const skin::HandTargets& t, const float* headPose, 
     if (!s_holdGiven) {
         shellload::SetHold(shellposes::kShellInGlove, shellposes::kFingers);
         s_holdGiven = true;
-        Log("Shotgun: a shell carried in the hand held by its base, thumb under, index and middle on top (shellposes.h)");
+        Log("Shotgun: a shell carried in the hand held by its base, thumb under, index and middle on top (shellposes.h), or in the gun's own hand (the 870's)");
     }
     *scripted = false;
     const shellload::Gun* gun = skin::HeldTubeGun();
     // (The counted shotgun is the one drawn: another tube shotgun in the hands, a switch's frame, isn't worked on its count. ammo.cpp puts the counted
     // one away and counts the drawn one.)
     const bool live = gun && ammo::TubeLive() && skin::TubeByHand() && ammo::TubeDrawn();
-    // (A tube gun whose hand on a shell isn't fitted from its own animation, the 870's: no shells by hand in play, its reload the game's own by X held,
+    // (A tube gun whose hand on a shell isn't fitted from its own animation (none now): no shells by hand in play, its reload the game's own by X held,
     // its fore-end still by hand below; but for a measuring session's "unfitted 1". skin.cpp says so once.)
     const bool shellsRefused = live && skin::TubeShellsRefused();
     shellload::Frame sf;

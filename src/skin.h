@@ -545,9 +545,9 @@ int BoltTest();
 // ... and a pump action (the 870 MCS): its fore-end's numbers (pump.h); null for any other (the M1014's bolt is its own).
 const pump::Gun* HeldPumpGun();
 bool HeldTubePump();
-// ... its shells by hand refused in play: a tube gun whose hand on a shell isn't fitted from its own animation (the 870's: r870rows.h kShellHoldFitted;
+// ... its shells by hand refused in play: a tube gun whose hand on a shell isn't fitted from its own animation (none now; the 870's till 2026-12-23;
 // its reload the game's own by X held, its fore-end still by hand), unless weapon.txt "unfitted 1" (a measuring session's scripted test only). Said once
-// a gun. False for the M1014 (its own fitted pinch) and any other gun.
+// a gun. False for the M1014 and the 870 (their own fitted hands) and any other gun.
 bool TubeShellsRefused();
 // weapon.txt "pumpbyhand": the 870 MCS held and worked by the mod (its hold, its pump, its shells by hand); on without the line (since the owner tried it,
 // 2026-12-03). "pumpbyhand 0": the 870 is then a gun the mod doesn't know (drawn, fired and reloaded by the game, as before its rows were added); the

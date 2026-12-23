@@ -13996,9 +13996,9 @@ static_assert(HandleRowsFit(), "a handle drawn apart (handleruns.h) is a held gu
 // body's, 4 the shell's).
 // A pump action's (the 870's: pump set): its bolt group is its slide, the fore-end with the bolt it works, drawn where the hand has it always (the game
 // pumps its own after every shot: its draw isn't taken), and its carrier (lifter) held at its rest the same way.
-// holdUnfitted: the hand on its shell isn't fitted from its own animation (the 870's: the M1014's pinch moved onto its shell, while the game's own hand
-// holds it otherwise, r870rows.h kShellHoldFitted): its shells by hand are refused in play (TubeShellsRefused: its reload the game's own by X held, its
-// fore-end still by hand), but for a measuring session's scripted test (weapon.txt "unfitted 1"). TubeHoldsFitted holds every row but the M1014's so.
+// holdUnfitted: the hand on its shell isn't fitted from its own animation (the 870's till 2026-12-23): its shells by hand are refused in play
+// (TubeShellsRefused: its reload the game's own by X held, a fore-end still by hand), but for a measuring session's scripted test (weapon.txt
+// "unfitted 1"). TubeHoldsFitted holds every row so but the M1014's and those with a hand of their own (shellload::Gun::hold: the 870's).
 struct HeldTube {
     UINT kind;
     const shellload::Gun* gun;
