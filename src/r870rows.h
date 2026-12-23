@@ -15,8 +15,7 @@
 // (each an "allrec": every draw's bones each frame, 13.886 ms a frame). Every row here is the mod's with weapon.txt "pumpbyhand" on (skin.cpp's KindOn;
 // on without the line since the owner's first try, 2026-12-03; "pumpbyhand 0" the game's own 870). What is still the mod's own, not the game's: the
 // release lever's stand-in (a quick 4.5 cm pull), the detent at home (pump.cpp), home within 1.2 cm, the loading port's catch, the ejection port's
-// reach, and the fingers on a shell (the M1014's fitted pinch: the game's own hand holds a shell otherwise, r870.md section 3; so its shells by hand
-// are refused in play till its own is fitted: kShellHoldFitted, below).
+// reach.
 //
 // Places are on the gun's frame bone (3): x to its left, y up, z to the muzzle, metres. The skeleton's bones in its palettes (colour 12246/0 and depth
 // 12720/12720, in the same order): 0 the trigger (skeleton 3), 1 the carrier, the shell's lifter under the receiver (skeleton 2), 2 the slide: the fore-end
@@ -28,6 +27,7 @@
 
 #include <cstddef>
 
+#include "magposes/r870_shell.h"
 #include "pump.h"
 #include "shellload.h"
 
@@ -163,14 +163,11 @@ inline constexpr shellload::Gun kShells = {
     0.26f,   // ... the shell within 75 degrees of the way
     0.02f,   // ... 2 cm in, home by itself
     0.66f,   // ... at the game's own pace (m/s)
+    magposes::kR870ShellInGlove,
+    magposes::kR870ShellFingers,
 };
-// The hand on a shell: NOT FITTED. shellload holds every gun's shell in the M1014's fitted pinch (shellposes.h: fitted on the meshes, thumb under, index and
-// middle on top of its base), moved the 6.7 mm the 870's lies further back on its bone; the game's own left hand holds the 870's otherwise (in its palm's
-// bone the shell's base 3.2 cm from the pinch's, its axis 64 to 75 degrees off it: R870_partial.bin, r870.md 8.5). So its shells by hand are refused in
-// play (skin.cpp's HeldTube::holdUnfitted, TubeShellsRefused: no shells by hand, its reload the game's own by X held, its fore-end still by hand), but for a
-// measuring session's scripted test (weapon.txt "unfitted 1"), till a hand of its own is fitted from the game's frames (R870_partial.bin 2.70 to 2.75 s:
-// the hand still on the shell, as magfit does magazines), given to shellload for this gun, and r870.md 7.2's shell pair matches. Set true only then:
-// skin.cpp's TubeHoldsFitted refuses any tube row but the M1014's that takes shells by hand till that hand is there to tell.
-inline constexpr bool kShellHoldFitted = false;
+// The hand on a shell: its own, fitted 2026-12-23 from the game's own hand bringing one up (magposes/r870_shell.h). Before, its shells by hand were refused
+// in play: shellload held every shell in the M1014's pinch, 3.2 cm and 64 to 75 degrees off the game's hold of this one (r870.md 8.5).
+inline constexpr bool kShellHoldFitted = kShells.hold != nullptr && kShells.fingers != nullptr;
 
 }  // namespace r870rows

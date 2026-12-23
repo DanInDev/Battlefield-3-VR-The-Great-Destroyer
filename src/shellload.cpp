@@ -303,6 +303,11 @@ void UseHold(const Gun* gun) {
     std::memcpy(g_inGloveGun, g_inGlove, sizeof(g_inGloveGun));
     if (!gun)
         return;
+    if (gun->hold) {
+        std::memcpy(g_inGloveGun[0], gun->hold, sizeof(g_inGloveGun[0]));
+        Mirror(g_inGloveGun[0], g_inGloveGun[1]);
+        return;
+    }
     const float d[3] = {kHoldBase[0] - gun->baseOnBone[0], kHoldBase[1] - gun->baseOnBone[1], kHoldBase[2] - gun->baseOnBone[2]};
     if (d[0] == 0.0f && d[1] == 0.0f && d[2] == 0.0f)
         return;  // (the M1014's own: as fitted, bit for bit)
@@ -784,8 +789,8 @@ Result Update(const Frame& f) {
     g.fingers += ((g.have ? 1.0f : 0.0f) - g.fingers) * std::min(1.0f, dt / 0.05f);
     if (r.took)
         g.fingers = 1.0f;  // (taken: the pinch at once, the shell is drawn in it)
-    r.fingers = g_fingers;
-    r.fingersShare = g_fingers ? g.fingers : 0.0f;
+    r.fingers = g_holdGun && g_holdGun->fingers ? g_holdGun->fingers : g_fingers;
+    r.fingersShare = r.fingers ? g.fingers : 0.0f;
     r.holding = g.have || g.handle >= 0;
     r.state = g.handle >= 0 ? (g.fromLocked ? "the handle held, the bolt held open" : "the handle held")
               : g.caught   ? "a shell going home in the tube"

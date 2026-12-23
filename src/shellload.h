@@ -62,6 +62,10 @@ struct Gun {
     float enterCos = 0.0f;
     float catchAt = 0.0f;     // m along the way (0: `latch` short of its end)
     float finish = 0.0f;      // m/s (0: the first build's 0.5)
+    // Its own hand on its shell (the 870's, from the game's own reload): the shell's bone in the left glove's bind space, and the glove's bones; the right's
+    // is this mirrored. None: SetHold's, moved to its shell's base (the M1014's).
+    const float* hold = nullptr;
+    const float (*fingers)[12] = nullptr;
 };
 extern const Gun kM1014;
 // The shell's base's middle on its bone in the hold as it was fitted (SetHold: the M1014's shell, shellposes.h). Another gun's shell (the 870's: the same

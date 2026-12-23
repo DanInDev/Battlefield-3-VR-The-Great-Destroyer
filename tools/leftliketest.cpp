@@ -104,6 +104,7 @@
 #include "../src/m39rows.h"  // (its fitted magazine table comes with its header, as the street guns')
 #include "../src/type88rows.h"  // (its box's, lid's and handle's tables come with its header)
 #include "../src/usas12rows.h"
+#include "../src/magposes/r870_shell.h"
 #include "../src/pdwrrows.h"
 #include "../src/pp2000rows.h"
 #include "../src/m60rows.h"  // (its box's, lid's and handle's tables come with its header)
@@ -829,6 +830,7 @@ const Named kShipped[] = {
     {"magposes::kUsas12LeverFingers", magposes::kUsas12LeverFingers},
     {"magposes::kUsas12LeverUnderFingers", magposes::kUsas12LeverUnderFingers},
     {"magposes::kPdwrFingers", magposes::kPdwrFingers},
+    {"magposes::kR870ShellFingers", magposes::kR870ShellFingers},
     {"magposes::kPdwrLeverFingers", magposes::kPdwrLeverFingers},
     {"magposes::kPp2000Fingers", magposes::kPp2000Fingers},
     {"magposes::kPp2000LeverFingers", magposes::kPp2000LeverFingers},

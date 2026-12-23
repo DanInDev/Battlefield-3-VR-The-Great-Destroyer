@@ -1662,8 +1662,8 @@ std::atomic<int> g_boltTest{0};            // ... "bolttest N": a scripted hand 
 std::atomic<bool> g_tubeByHand{true};  // weapon.txt "tubebyhand 0": a tube shotgun's shells the game's own again (skin::TubeByHand)
 // weapon.txt "pumpbyhand": the 870 MCS held and worked by the mod (its hold, its pump and its shells by hand: r870rows.h). ON without the line since the
 // owner tried it in the headset and wanted it (Operation Guillotine, 2026-12-03: "the pump feels good"; docs/research/r870.md, section 9.4); "pumpbyhand 0"
-// gives the 870 back to the game (drawn and reloaded by the game, as before it; the M1014's shells by hand untouched either way). Its shells by hand still
-// wait for their own fitted hand (kShellHoldFitted: the game's own reload by X held, but for "unfitted 1"); its hold and its pump are the mod's.
+// gives the 870 back to the game (drawn and reloaded by the game, as before it; the M1014's shells by hand untouched either way). Its shells by
+// hand have the game's own hand on them since 2026-12-23 (magposes/r870_shell.h).
 std::atomic<bool> g_pumpByHand{true};
 // weapon.txt "scarh": the SCAR-H held and worked by the mod (its hold, its magazine by hand, its handle, its bolt held open: scarhrows.h). ON by default
 // since 2026-12-03 (the owner played it in the headset with "scarh 1": "the scope is nice. Yeah, it works. And the handling is good too"); "scarh 0"
@@ -14017,13 +14017,13 @@ constexpr HeldTube kHeldTubes[] = {
      r870rows::kShellCount, r870rows::kShellStart, r870rows::kDepthShell, &r870rows::kSlide, r870rows::kLifterBone, r870rows::kLifterBone,
      {r870rows::kLifterRest[0], r870rows::kLifterRest[1], r870rows::kLifterRest[2]}, !r870rows::kShellHoldFitted},
 };
-// The one fitted hand on a shell is the M1014's (shellposes.h, fitted on its own shell; shellload holds every gun's shell by it, moved to its base):
+// The M1014's hand on a shell is shellposes.h's, the 870's its own (shellload::Gun::hold, since 2026-12-23); shellload holds any other's by the M1014's:
 // every other tube row refuses its shells by hand in play (holdUnfitted) till a hand of its own is fitted from the game's frames and given to shellload
-// for it (the owner's rule, 2026-12-02: the hands from the game's own animation, never one he finds wrong). r870rows.h's kShellHoldFitted set true
-// without that fails here.
+// for it (the owner's rule, 2026-12-02: the hands from the game's own animation, never one he finds wrong). A row that takes
+// them without one fails here.
 constexpr bool TubeHoldsFitted() {
     for (const HeldTube& tube : kHeldTubes)
-        if (tube.gun != &shellload::kM1014 && !tube.holdUnfitted)
+        if (tube.gun != &shellload::kM1014 && !tube.holdUnfitted && (!tube.gun->hold || !tube.gun->fingers))
             return false;
     return true;
 }

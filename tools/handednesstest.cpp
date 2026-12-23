@@ -408,6 +408,7 @@ const Named kLeftTables[] = {
     {"src/magposes/usas12_lever.h", "kUsas12LeverFingers", magposes::kUsas12LeverFingers},
     {"src/magposes/usas12_lever_under.h", "kUsas12LeverUnderFingers", magposes::kUsas12LeverUnderFingers},
     {"src/magposes/pdwr.h", "kPdwrFingers", magposes::kPdwrFingers},
+    {"src/magposes/r870_shell.h", "kR870ShellFingers", magposes::kR870ShellFingers},
     {"src/magposes/pdwr_lever.h", "kPdwrLeverFingers", magposes::kPdwrLeverFingers},
     {"src/magposes/pp2000.h", "kPp2000Fingers", magposes::kPp2000Fingers},
     {"src/magposes/pp2000_lever.h", "kPp2000LeverFingers", magposes::kPp2000LeverFingers},

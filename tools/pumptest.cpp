@@ -54,7 +54,7 @@
 //       the action open (its places), the handle and the release none
 //   S3  two tube shotguns carried (the 870 and the M1014), as ammo.cpp keeps them: one counted at a time, the other put away as it is; the M1014's shell
 //       its own, the 870's hull still chambered when drawn again; no shell made or lost (a model of ammo.cpp's flow: its memory isn't run offline)
-//   S4  the sources (this program's own ..\src): the 870's shells by hand refused in play till its own hand on a shell is fitted (kShellHoldFitted,
+//   S4  the sources (this program's own ..\src): the 870's own hand on a shell, and any tube row without one refused in play (kShellHoldFitted,
 //       HeldTube::holdUnfitted, TubeHoldsFitted, TubeShellsRefused but for "unfitted 1"; hands.cpp's shells off for it, its fore-end still by hand); the
 //       port's shell laid in and drawn by the bolt's face (B1)
 //   S5  the sources (the session of 2026-12-02's two faults and its state line): input.cpp's FireButton holds the pump's pull that fired off without a
@@ -1266,7 +1266,8 @@ void S2() {
     Update(f);
     f.hand[0].squeeze = 1.0f;
     Result r = Update(f);
-    const bool took = r.took;
+    // (In its own hand, not the M1014's pinch.)
+    const bool took = r.took && gun.hold && r.fingers == gun.fingers && std::memcmp(r.shellInGlove, gun.hold, sizeof(r.shellInGlove)) == 0;
     f.hand[0].forceBelly = false;
     // Up the way in, the hand pushing it.
     const float length = PathLength(gun);
@@ -2336,18 +2337,18 @@ bool Has(const std::string& text, const char* what) {
     return text.find(what) != std::string::npos;
 }
 
-// S4: the 870's shells by hand refused in play till its own hand on a shell is fitted (r870rows.h kShellHoldFitted false; skin.cpp's HeldTube::holdUnfitted
-// on its row and TubeHoldsFitted's static_assert; TubeShellsRefused refusing it but for "unfitted 1"; hands.cpp's shells by hand off for it, its fore-end
-// still by hand): the owner's rule of 2026-12-02, never a hand he finds wrong (the game's own holds the 870's shell 3.2 cm and 64 to 75 degrees off the
-// pinch). And the port's shell by the bolt's face (B1's, in hands.cpp): laid in only with the face behind it, drawn pushed on by it.
+// S4: the 870's shells by hand with its own hand on them (r870rows.h kShellHoldFitted: magposes/r870_shell.h, fitted 2026-12-23 from the game's own
+// reload), its base in the glove where that hand's pads are and not the M1014's pinch; a tube row with no hand of its own still refused in play (skin.cpp's
+// HeldTube::holdUnfitted, TubeHoldsFitted's static_assert, TubeShellsRefused but for "unfitted 1"; hands.cpp): the owner's rule of 2026-12-02, never a hand
+// he finds wrong. And the port's shell by the bolt's face (B1's, in hands.cpp): laid in only with the face behind it, drawn pushed on by it.
 void S4(const std::string& src) {
     const std::string hands = ReadSource(src + "\\hands.cpp"), skin = ReadSource(src + "\\skin.cpp");
     if (hands.empty() || skin.empty()) {
         Skip("S4", ("no " + src + "\\hands.cpp or skin.cpp").c_str());
         return;
     }
-    const bool rows = !r870rows::kShellHoldFitted && Has(skin, "    bool holdUnfitted = false;\n};") && Has(skin, "!r870rows::kShellHoldFitted},") &&
-                      Has(skin, "if (tube.gun != &shellload::kM1014 && !tube.holdUnfitted)") && Has(skin, "static_assert(TubeHoldsFitted(), ");
+    const bool rows = r870rows::kShellHoldFitted && Has(skin, "    bool holdUnfitted = false;\n};") && Has(skin, "!r870rows::kShellHoldFitted},") &&
+                      Has(skin, "if (tube.gun != &shellload::kM1014 && !tube.holdUnfitted && (!tube.gun->hold || !tube.gun->fingers))") && Has(skin, "static_assert(TubeHoldsFitted(), ");
     const size_t at = skin.find("bool TubeShellsRefused() {");
     const size_t unfitted = skin.find("if (g_unfitted.load(std::memory_order_relaxed)) {", at), refused = skin.find("return true;", at);
     const bool refuse = at != std::string::npos && unfitted != std::string::npos && refused != std::string::npos && unfitted < refused &&
@@ -2358,8 +2359,8 @@ void S4(const std::string& src) {
     const bool port = Has(hands, "pump::BoltFace(*portPump, g_pumpDrawn) <= gun->portBase[2]") &&
                       Has(hands, "port[11] += std::fmax(pump::BoltFace(*pumpNow, g_pumpDrawn) - tubeGun->portBase[2], 0.0f);");
     char what[400];
-    std::snprintf(what, sizeof(what), "%s: its hand on a shell not fitted, its row refusing its shells by hand and every tube row but the M1014's held so %d; "
-                                      "refused but for \"unfitted 1\" %d; hands.cpp's shells by hand off for it, its fore-end still by hand %d; the port's shell by "
+    std::snprintf(what, sizeof(what), "%s: its hand on a shell its own, every tube row but the M1014's without one refused %d; "
+                                      "refused but for \"unfitted 1\" %d; hands.cpp's shells by hand off for such a one, its fore-end still by hand %d; the port's shell by "
                                       "the bolt's face %d",
                   src.c_str(), rows, refuse, off, port);
     Check(rows && refuse && off && port, "S4", what);

@@ -41,7 +41,7 @@ int main(int argc, char** argv) {
     //    M1014's shells (#38), the MP7 (#117), and the ACR, M27 IAR, L85A2, A-91, SVD and M39 EMR on their own rows, 2026-12-22; the M60E4's belt
     //    the same day (#75); the M40A5's and the SV-98's magazines the same day (#76), the M98B's 2026-12-23, the Type 88's belt (#75),
     //    and the USAS-12's, the PDW-R's and the PP-2000's magazines (#77).
-    Check("2: 43 reloaded by hand on a server (35 magazines, 5 belts, the M1911, the .44's cylinder, the M1014's shells)", byHand == 43);
+    Check("2: 44 reloaded by hand on a server (35 magazines, 5 belts, the M1911, the .44's cylinder, the M1014's and the 870's shells)", byHand == 44);
     // 3. A learned row never claims a reload by hand: none has one yet.
     bool learnedGame = true;
     for (const gunstatus::Gun& g : gunstatus::kGuns)
@@ -95,8 +95,8 @@ int main(int argc, char** argv) {
         std::printf("  not found:%s\n", missed.c_str());
     Check("5a: each gun of the guns' table finds its row (ACW-R's by its bracket too)", missing == 0 && found == 45);
     const gunstatus::Gun *svd = gunstatus::Find("DAO-12"), *mcs = gunstatus::Find("870 MCS"), *g36 = gunstatus::Find("G36C"), *m249 = gunstatus::Find("M249");
-    Check("5b: the DAO-12 says GAME RELOAD ONLY, the 870 MCS too (its shells by hand are refused: r870rows.h), the G36C and the M249 nothing",
-          svd && mcs && g36 && m249 && std::strcmp(gunstatus::Limit(*svd), "GAME RELOAD ONLY") == 0 && std::strcmp(gunstatus::Limit(*mcs), "GAME RELOAD ONLY") == 0 &&
+    Check("5b: the DAO-12 says GAME RELOAD ONLY, the 870 MCS (its shells by hand since 2026-12-23), the G36C and the M249 nothing",
+          svd && mcs && g36 && m249 && std::strcmp(gunstatus::Limit(*svd), "GAME RELOAD ONLY") == 0 && !*gunstatus::Limit(*mcs) &&
               !*gunstatus::Limit(*g36) && !*gunstatus::Limit(*m249));
     Check("5c: no row for a name not there, or a part of one", !gunstatus::Find("Knife") && !gunstatus::Find("ACW") && !gunstatus::Find("") && !gunstatus::Find(nullptr));
 
