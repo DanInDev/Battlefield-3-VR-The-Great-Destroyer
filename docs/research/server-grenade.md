@@ -65,8 +65,17 @@ then the VR trigger: set off, the thrower killed. The C4 stays drawn in the hand
 Its flight as the server had it (`bfvr.grenade watch`/`track`, the pack from the soldier's place, in metres; the same day): swung, the line (0.00 2.59 4.74)
 m/s from the hand 0.30 right, 1.05 ahead: first seen 1.28 ahead, 0.30 right, 1.78 up, then 2.07, 2.55, 3.02, 3.50 ahead each 0.1 s (4.75 m/s), its top
 2.03 up, stuck to something 5.12 ahead. Let go still: seen 0.58 ahead, 0.30 right (0.40 left with the hand there), 1.39 up, straight down to the ground in
-0.6 s. Near a wall 1.5 m ahead one let go still was on the wall at once, not at the hand: not looked into. An aim already held as C4 is let go would
+0.6 s. Near a wall 1.5 m ahead one let go still was on the wall at once, not at the hand (the game's planting: below). An aim already held as C4 is let go would
 swallow the throw's press; none can be in play (the left trigger never sends aim with the mod's hands on, input.cpp), only weapon.txt's test word "zoom 1".
+
+**The game plants a C4 on a surface near the hand (2026-12-23), and how a let-go gets round it.** A pack let go with something up to about 2 m away along the
+shot's direction is on it at once, whatever its speed: 1 m from a wall, on the wall 0.03 s later; the direction pointed down, on the ground; up and back, on
+the ceiling. A second one at the same place falls from the hand (the first is in the way), which hid it. The direction's length changes nothing, and the
+direction turns the speed with it. So `grenadethrow.lua` looks round the hand with `RaycastManager:CollisionRaycast` (it works on the server), turns the
+direction to a side with 3 m free, ahead if it is, and turns the speed back by as much. Measured, a wall 1.0 to 1.4 m ahead, the direction turned 90 degrees:
+let go still five times, from the hand (0.53 ahead, 1.39 up) straight to the ground each time; thrown softly, 0.65 ahead at 0.03 s, 1.11 at 0.3 s, then on the
+wall where it met it. With nothing free on any side (a closet) it takes the freest, and the pack may still jump to it. For such tests use the server's
+position (`bfvr.grenade watch`), not `bfvr.sync report`'s feet, which are up to seconds old.
 
 **The radio beacon (the same evening):** the mod's 120 ms fire (three times, the beacon drawn at the glove and written) and the sim trigger held 1.4 s
 placed nothing; a real 80 ms click a little later placed it (the stock shot: a VehicleProjectile made at the eyes' height that didn't fall, the rifle back

@@ -35,7 +35,7 @@ local throw = { firing = nil, shot = nil, logic = nil, saved = nil, armed = nil,
 local bags = {
 	{ unlock = 'Weapons/Gadgets/Medicbag/U_Medkit', name = 'Medicbag/MedicBag', what = 'the medic bag' },
 	{ unlock = 'Weapons/Gadgets/Ammobag/U_Ammobag', name = 'Ammobag/Ammobag', what = 'the ammo box' },
-	{ unlock = 'Weapons/Gadgets/C4/U_C4', name = 'Gadgets/C4/C4', what = 'the C4' },
+	{ unlock = 'Weapons/Gadgets/C4/U_C4', name = 'Gadgets/C4/C4', what = 'the C4', plants = true },
 	{ unlock = 'Weapons/Gadgets/Claymore/U_Claymore', name = 'Claymore/Claymore', what = 'the claymore' },
 	{ unlock = 'Weapons/Gadgets/M15/U_M15', name = 'Gadgets/M15/M15', what = 'the M15 mine' },
 	{ unlock = 'Weapons/Gadgets/T-UGS/U_UGS', name = 'T-UGS/T-UGS', what = 'the T-UGS' },
@@ -153,7 +153,7 @@ local function bagData(bag)
 				force = bag.shot.forceSpawnToCamera
 			end)
 			bag.saved = { speed = bag.shot.initialSpeed:Clone(), position = bag.shot.initialPosition:Clone(), spawnDelay = bag.shot.spawnDelay,
-				delay = bag.logic.delay, force = force }
+				delay = bag.logic.delay, force = force, direction = bag.shot.initialDirection:Clone() }
 		end
 	end)
 	if not ok then
@@ -192,12 +192,50 @@ local function restoreBag(bag, why)
 	bag.firing:MakeWritable()
 	bag.shot.initialSpeed = stock.speed
 	bag.shot.initialPosition = stock.position
+	bag.shot.initialDirection = stock.direction
 	bag.shot.spawnDelay = stock.spawnDelay
 	bag.logic.delay = stock.delay
 	pcall(function()
 		bag.shot.forceSpawnToCamera = stock.force
 	end)
 	note('put back ' .. bag.what .. ' (' .. why .. ')')
+end
+
+-- How far it's free from a place in the shot's frame about the soldier's eyes, turned that much to the left; kClear at the most, nil: not known.
+local kClear = 3.0
+local function freeTo(soldier, offset, pitch, turn)
+	local t = soldier.transform
+	local eyes = ({ [CharacterPoseType.CharacterPoseType_Crouch] = 1.1, [CharacterPoseType.CharacterPoseType_Prone] = 0.4 })[soldier.pose] or 1.6
+	local function world(v)
+		return t.left * v.x + Vec3(0, v.y, 0) + t.forward * v.z
+	end
+	local x, z = math.sin(turn), math.cos(turn)
+	local from = t.trans + Vec3(0, eyes, 0) + world(offset)
+	local to = from + world(Vec3(x, z * math.sin(pitch), z * math.cos(pitch))) * kClear
+	local hits = RaycastManager:CollisionRaycast(from, to, 4, 0, RayCastFlags.DontCheckWater | RayCastFlags.DontCheckCharacter)
+	local least = kClear
+	for _, hit in pairs(hits) do
+		least = math.min(least, (hit.position - from).magnitude)
+	end
+	return least
+end
+-- The turn with nothing near it: ahead if it can be, else the freest of the sides and behind.
+local function clearTurn(soldier, offset, pitch)
+	local best, most = 0, -1
+	for _, degrees in ipairs({ 0, 90, -90, 180, 45, -45, 135, -135 }) do
+		local ok, free = pcall(freeTo, soldier, offset, pitch, math.rad(degrees))
+		if not ok then
+			note('C4: no look round the hand: ' .. tostring(free))
+			return 0, -1
+		end
+		if free > most + 0.05 then
+			best, most = math.rad(degrees), free
+		end
+		if most >= kClear then
+			break
+		end
+	end
+	return best, most
 end
 
 -- Write one player's throw. velocity and offset are body frame; what the gadget's kind (0 the M67); returns ok and a line.
@@ -225,6 +263,16 @@ local function arm(player, velocity, offset, what)
 		bag.firing:MakeWritable()
 		bag.shot.initialSpeed = speed
 		bag.shot.initialPosition = position
+		if bag.plants then
+			-- The game puts a C4 straight onto a surface up to about 2 m from the hand along the shot's direction, at once (the bench of 2026-12-23: let
+			-- go at rest 1 m from a wall it was on the wall). So the direction is turned to a side with nothing there, and the speed turned back by as much,
+			-- since the direction turns it too: the pack leaves the hand as the hand threw it and sticks where it lands.
+			local turn, free = clearTurn(soldier, offset, pitch)
+			bag.shot.initialDirection = Vec3(math.sin(turn), 0, math.cos(turn))
+			speed = Vec3(speed.x * math.cos(turn) - speed.z * math.sin(turn), speed.y, speed.x * math.sin(turn) + speed.z * math.cos(turn))
+			bag.shot.initialSpeed = speed
+			note(string.format('C4 not planted: its direction turned %.0f degrees, %.1f m free there', math.deg(turn), free))
+		end
 		bag.shot.spawnDelay = 0
 		bag.logic.delay = 0
 		local forced = pcall(function()
