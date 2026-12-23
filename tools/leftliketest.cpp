@@ -112,6 +112,7 @@
 #include "../src/scarlrows.h"
 #include "../src/mtar21rows.h"
 #include "../src/m417rows.h"
+#include "../src/g53rows.h"
 #include "../src/m60rows.h"  // (its box's, lid's and handle's tables come with its header)
 #include "../src/m40a5rows.h"  // (their base grips come with their headers)
 #include "../src/sv98rows.h"
@@ -843,6 +844,7 @@ const Named kShipped[] = {
     {"magposes::kScarlFingers", magposes::kScarlFingers},
     {"magposes::kMtar21Fingers", magposes::kMtar21Fingers},
     {"magposes::kM417Fingers", magposes::kM417Fingers},
+    {"magposes::kG53Fingers", magposes::kG53Fingers},
     {"magposes::kPp2000LeverFingers", magposes::kPp2000LeverFingers},
     {"magposes::kM60Fingers", magposes::kM60Fingers}, {"magposes::kM60LidFingers", magposes::kM60LidFingers},  // (the M60E4's, fitted 2026-12-22 from its own reload)
     {"magposes::kM60LeverOverFingers", magposes::kM60LeverOverFingers}, {"magposes::kM60LeverUnderFingers", magposes::kM60LeverUnderFingers},

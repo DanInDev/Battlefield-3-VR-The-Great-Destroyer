@@ -99,6 +99,7 @@
 #include "../src/scarlrows.h"
 #include "../src/mtar21rows.h"
 #include "../src/m417rows.h"
+#include "../src/g53rows.h"
 #include "../src/m40a5rows.h"
 #include "../src/sv98rows.h"
 #include "../src/m98brows.h"
@@ -421,6 +422,7 @@ const Named kLeftTables[] = {
     {"src/magposes/scarl.h", "kScarlFingers", magposes::kScarlFingers},
     {"src/magposes/mtar21.h", "kMtar21Fingers", magposes::kMtar21Fingers},
     {"src/magposes/m417.h", "kM417Fingers", magposes::kM417Fingers},
+    {"src/magposes/g53.h", "kG53Fingers", magposes::kG53Fingers},
     {"src/magposes/pp2000_lever.h", "kPp2000LeverFingers", magposes::kPp2000LeverFingers},
     {"src/magposes/m60.h", "kM60Fingers", magposes::kM60Fingers},
     {"src/magposes/m60_lever_over.h", "kM60LeverOverFingers", magposes::kM60LeverOverFingers},
@@ -541,6 +543,7 @@ const NamedHold kHolds[] = {
     {"src/magposes/scarl.h", "kScarlHold", magposes::kScarlHold},
     {"src/magposes/mtar21.h", "kMtar21Hold", magposes::kMtar21Hold},
     {"src/magposes/m417.h", "kM417Hold", magposes::kM417Hold},
+    {"src/magposes/g53.h", "kG53Hold", magposes::kG53Hold},
     {"src/magposes/pp2000_lever.h", "kPp2000LeverHold", magposes::kPp2000LeverHold},
     {"src/magposes/m60.h", "kM60Hold", magposes::kM60Hold},
     {"src/magposes/m60_lever_over.h", "kM60LeverOverHold", magposes::kM60LeverOverHold},
@@ -600,6 +603,7 @@ const GunRow kGuns[] = {
     {"SCAR-L", &scarlrows::kMag},  // (scarlrows.h)
     {"MTAR-21", &mtar21rows::kMag},  // (mtar21rows.h)
     {"M417", &m417rows::kMag},  // (m417rows.h)
+    {"G53", &g53rows::kMag},  // (g53rows.h)
     {"M40A5", &m40a5rows::kMag},  // (m40a5rows.h)
     {"SV-98", &sv98rows::kMag},   // (sv98rows.h)
     {"M98B", &m98brows::kMag},    // (m98brows.h)

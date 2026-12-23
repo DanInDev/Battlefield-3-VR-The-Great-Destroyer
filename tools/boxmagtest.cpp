@@ -5,6 +5,7 @@
 //   2  skin.cpp: its kHeldKinds row together mode only, its scatter row; its learned row no longer shipped beside it
 //   3  (the dumps) the magazine's vertices exactly in the row's box, the knob on the handle's own vertices, the muzzle at the frame's front
 //   4  (the recordings) the seat, still and unturned; the handle's travel; the depth pass's magazine and frame bones
+//   6  a handle with a notch that swings out as well (the G53's): where the game leaves it, and all of it by a hand
 //   5  by a hand's grip (handmag): its fitted hand takes the seated magazine, a hand on the gun's front doesn't
 #include <algorithm>
 #include <cmath>
@@ -20,6 +21,7 @@
 #include "../src/handmag.h"
 #include "../src/famasrows.h"
 #include "../src/gunshipped.h"
+#include "../src/g53rows.h"
 #include "../src/m417rows.h"
 #include "../src/mtar21rows.h"
 #include "../src/scarlrows.h"
@@ -70,7 +72,8 @@ struct Row {
 const Row kRows[] = {ROW(famasrows, "famas", "FAMAS", 30, famasrows::kRoundsCount, famasrows::kRoundsStart, -1, true),
                      ROW(scarlrows, "scarl", "SCAR-L", 31, 0, 0, scarlrows::kRoundBone, true),
                      ROW(mtar21rows, "mtar21", "MTAR-21", 32, mtar21rows::kRoundsCount, mtar21rows::kRoundsStart, -1, true),
-                     ROW(m417rows, "m417", "M417", 33, m417rows::kRoundsCount, m417rows::kRoundsStart, -1, false)};
+                     ROW(m417rows, "m417", "M417", 33, m417rows::kRoundsCount, m417rows::kRoundsStart, -1, false),
+                     ROW(g53rows, "g53", "G53", 34, g53rows::kRoundsCount, g53rows::kRoundsStart, -1, true)};
 
 struct Record {
     int ms;
@@ -271,7 +274,7 @@ void RecordingOf(const Row& r) {
                 ++pairs, frameOff = std::max(frameOff, Apart(bone(*d, r.depthFrame), bone(body[i], r.frame))), magOff = std::max(magOff, Apart(bone(*d, r.depthMag), bone(body[i], r.mag)));
         Check(out > -r.gun->mouth, "... drawn %.1f cm down by the game's hand, past the well's %.1f", out * 100, -r.gun->mouth * 100);
         if (which[1] == 'e')
-            Check(r.drawn ? Near(travel, r.travel, 0.002f) : travel < 0.003f, "... its handle drawn %.2f cm by it (the row %.2f%s)", travel * 100, r.travel * 100, r.drawn ? "" : ", derived");
+            Check(r.gun->leverNotch > 0.0f ? true : r.drawn ? Near(travel, r.travel, 0.002f) : travel < 0.003f, "... its handle drawn %.2f cm by it (the row %.2f%s)", travel * 100, r.travel * 100, r.gun->leverNotch > 0.0f ? ", its notch below" : r.drawn ? "" : ", derived");
         Check(pairs > 10 && frameOff < 0.004f && magOff < 0.004f, "... its depth pass's bone %d its frame and %d its magazine (%.1f and %.1f mm off, %d frames)", r.depthFrame, r.depthMag,
               frameOff * 1000, magOff * 1000, pairs);
     }
@@ -320,6 +323,76 @@ void ByHand(const Row& r) {
     }
 }
 
+// The G53's handle (gunfacts' HK notch and slap): its places against the game's own empty reload, then the whole of it by a hand: taken folded it swings
+// out, is drawn back, lifted into its notch and stays there swung out, and a hand coming down on it sends it home.
+void NotchOf(const Row& r) {
+    if (r.gun->leverNotch <= 0.0f)
+        return;
+    const handmag::Gun& g = *r.gun;
+    float knob[3];
+    handmag::NotchKnob(g, knob);
+    const std::vector<Record> body = Records(std::string(r.folder) + r.ident + "_empty.bin", r.body, r.start, r.frame);
+    if (body.empty()) {
+        Skip(std::string("no recording of the ") + r.name + "'s empty reload");
+    } else {
+        // Its knob in the handle's own space from its rest, then where the game has it while the magazine is changed.
+        const auto handle = [&](const Record& a, float* out) { BoneOnFrame(&a.bones[static_cast<size_t>(r.frame) * 12], &a.bones[static_cast<size_t>(r.handle) * 12], out); };
+        float home[12], held[12], own[3], at[3];
+        handle(body[0], home);
+        const Record* mid = &body[0];
+        for (const Record& a : body)
+            if (std::fabs(static_cast<double>(a.ms) - 4000.0) < std::fabs(static_cast<double>(mid->ms) - 4000.0))
+                mid = &a;
+        handle(*mid, held);
+        for (int i = 0; i < 3; ++i)
+            own[i] = home[i] * (g.lever[0] - home[3]) + home[4 + i] * (g.lever[1] - home[7]) + home[8 + i] * (g.lever[2] - home[11]);
+        for (int i = 0; i < 3; ++i)
+            at[i] = held[i * 4] * own[0] + held[i * 4 + 1] * own[1] + held[i * 4 + 2] * own[2] + held[i * 4 + 3];
+        const float off = std::sqrt((at[0] - knob[0]) * (at[0] - knob[0]) + (at[1] - knob[1]) * (at[1] - knob[1]) + (at[2] - knob[2]) * (at[2] - knob[2]));
+        Check(off < 0.002f, "its knob in its notch where the game leaves it (%.4f %.4f %.4f, %.1f mm off)", at[0], at[1], at[2], off * 1000);
+    }
+    handmag::Clear();
+    handmag::BeltReset();
+    handmag::Frame f;
+    f.dt = 1.0f / 72.0f;
+    f.gunTracked = f.left = f.spare = f.handFree = true;
+    const float pose[12] = {1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f};
+    std::memcpy(f.gunPose, pose, sizeof(pose));
+    std::memcpy(f.glove, pose, sizeof(pose));
+    std::memcpy(f.frontGrip, r.front, sizeof(f.frontGrip));
+    f.gun = r.gun;
+    const auto put = [&](float x, float y, float z) {
+        f.glove[3] = x - kMiddle[0][0], f.glove[7] = y - kMiddle[0][1], f.glove[11] = z - kMiddle[0][2];
+    };
+    handmag::Result last;
+    const auto run = [&](float x0, float y0, float z0, float x1, float y1, float z1, int frames) {
+        bool charged = false;
+        for (int i = 1; i <= frames; ++i) {
+            const float k = static_cast<float>(i) / frames;
+            put(x0 + (x1 - x0) * k, y0 + (y1 - y0) * k, z0 + (z1 - z0) * k);
+            last = handmag::Update(f);
+            charged = charged || last.charged;
+        }
+        return charged;
+    };
+    const float *k = g.lever, back = k[2] - g.leverTravel - 0.005f;
+    run(k[0], k[1] + 0.2f, k[2], k[0], k[1], k[2], 20);
+    f.trigger = 1.0f;
+    run(k[0], k[1], k[2], k[0], k[1], k[2], 12);
+    Check(Near(last.leverSwing, g.leverSwing, 1e-4f) && !last.leverHeld, "taken folded, it swings out %.1f degrees", last.leverSwing * 57.29578f);
+    bool charged = run(k[0], k[1], k[2], k[0], k[1], back, 20);
+    Check(Near(last.leverBack, g.leverTravel, 1e-4f), "... drawn %.1f cm back", last.leverBack * 100);
+    charged |= run(k[0], k[1], back, k[0], k[1] + 0.035f, back, 10);
+    f.trigger = 0.0f;
+    charged |= run(k[0], k[1] + 0.035f, back, knob[0], knob[1] + 0.2f, knob[2], 30);
+    charged |= run(knob[0], knob[1] + 0.2f, knob[2], knob[0], knob[1] + 0.2f, knob[2], 72);
+    Check(!charged && last.leverHeld && Near(last.leverSwing, g.leverSwing, 1e-4f) && Near(last.leverNotch, g.leverNotch, 1e-4f) && Near(last.leverBack, g.leverNotchBack, 1e-4f),
+          "... lifted into its notch it stays there a second later, swung out %.1f and turned up %.1f degrees, nothing chambered", last.leverSwing * 57.29578f, last.leverNotch * 57.29578f);
+    charged = run(knob[0], knob[1] + 0.2f, knob[2], knob[0], knob[1], knob[2], 12);
+    charged |= run(knob[0], knob[1], knob[2], knob[0], knob[1], knob[2], 30);
+    Check(charged && !last.leverHeld && last.leverSwing < 1e-4f && last.leverNotch < 1e-4f && last.leverBack < 1e-4f, "... slapped down: home and folded, a round chambered");
+}
+
 int main() {
     const std::string skin = ReadAll("src/skin.cpp");
     for (const Row& r : kRows) {
@@ -336,6 +409,7 @@ int main() {
         RecordingOf(r);
         std::printf(" 5 by a hand's grip\n");
         ByHand(r);
+        NotchOf(r);
     }
     std::printf("%d checks, %d failed, %d skipped\n", g_checks, g_failed, g_skipped);
     return g_failed ? 1 : 0;

@@ -10797,10 +10797,9 @@ void Update(const XrPosef& head) {
             } else if (heldTest == 9 && magGun->leverNotch > 0.0f) {
                 // "heldtest 9", a handle with a notch (the UMP-45's): drawn back and lifted into its notch, the hand away above it for a second, then down on
                 // it: knocked out, the bolt home.
-                const float c9 = std::cos(magGun->leverNotch), s9 = std::sin(magGun->leverNotch);
-                const float dx = magGun->lever[0] - magGun->leverNotchAxis[0], dy = magGun->lever[1] - magGun->leverNotchAxis[1];
-                const float knob[3] = {magGun->leverNotchAxis[0] + c9 * dx - s9 * dy - handOnMag[0], magGun->leverNotchAxis[1] + s9 * dx + c9 * dy - handOnMag[1],
-                                       magGun->lever[2] - magGun->leverNotchBack - handOnMag[2]};
+                float notchKnob[3];
+                handmag::NotchKnob(*magGun, notchKnob);
+                const float knob[3] = {notchKnob[0] - handOnMag[0], notchKnob[1] - handOnMag[1], notchKnob[2] - handOnMag[2]};
                 const float back = magGun->leverTravel + 0.005f;
                 keys = {{0.0f, {rest[0], rest[1], rest[2]}, 0.0f}, {0.5f, {toLever[0], toLever[1] + 0.2f, toLever[2]}, 0.0f}, {1.0f, {toLever[0], toLever[1], toLever[2]}, 0.0f},
                         {1.5f, {toLever[0], toLever[1], toLever[2]}, 0.0f}, {2.3f, {toLever[0], toLever[1], toLever[2] - back}, 0.0f},

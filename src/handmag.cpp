@@ -600,13 +600,23 @@ void LetGoSpeed(Result& r) {
         r.dropVelocity[i] = v[i] * k;
 }
 
-// A handle's knob as it rests in its notch, on the frame: turned up about the gun's z, back along it.
+}  // namespace
+
+// A handle's knob as it rests in its notch, on the frame: swung out (a handle that does both, the G53's), turned up about the gun's z, back along it.
 void NotchKnob(const Gun& gun, float* knob) {
-    const float c = std::cos(gun.leverNotch), s = std::sin(gun.leverNotch), dx = gun.lever[0] - gun.leverNotchAxis[0], dy = gun.lever[1] - gun.leverNotchAxis[1];
+    float at[3] = {gun.lever[0], gun.lever[1], gun.lever[2]};
+    if (gun.leverSwing != 0.0f) {
+        const float c = std::cos(gun.leverSwing), s = std::sin(gun.leverSwing), px = gun.lever[0] - gun.leverPivot[0], pz = gun.lever[2] - gun.leverPivot[1];
+        at[0] = gun.leverPivot[0] + c * px + s * pz;
+        at[2] = gun.leverPivot[1] - s * px + c * pz;
+    }
+    const float c = std::cos(gun.leverNotch), s = std::sin(gun.leverNotch), dx = at[0] - gun.leverNotchAxis[0], dy = at[1] - gun.leverNotchAxis[1];
     knob[0] = gun.leverNotchAxis[0] + c * dx - s * dy;
     knob[1] = gun.leverNotchAxis[1] + s * dx + c * dy;
-    knob[2] = gun.lever[2] - gun.leverNotchBack;
+    knob[2] = at[2] - gun.leverNotchBack;
 }
+
+namespace {
 
 void ForgetFront() {
     g_frontCount = 0;
@@ -957,7 +967,7 @@ static Result Step(const Frame& f) {
         return r;
     }
     const Gun& gun = *f.gun;
-    if (g_state != State::kLever)  // a handle that's swung out goes in as it springs home
+    if (g_state != State::kLever && !(g_notched && gun.leverNotch > 0.0f))  // a handle that's swung out goes in as it springs home (one in its notch stays out)
         g_swing = std::max(g_swing - dt / kLeverSpring, 0.0f);
     r.leverSwing = gun.leverSwing * g_swing;
     // Leaving the magazine, the lever or the lid, the glove eases off from where it's been drawn, not from the real hand for a frame.

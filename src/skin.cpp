@@ -132,6 +132,7 @@
 #include "scarlrows.h"
 #include "mtar21rows.h"
 #include "m417rows.h"
+#include "g53rows.h"
 #include "pdwrrows.h"
 #include "pp2000rows.h"
 #include "taurus44rows.h"
@@ -8243,6 +8244,11 @@ DWORD WINAPI ClearRifleSpread(LPVOID which) {
          {0.05f, 2.5f, 0.55f, 15, 1.5f, 7, 0.55f, 15},
          {3, 7, 0.55f, 15, 4, 7, 0.65f, 8},
          {2.5f, 7, 0.55f, 15, 3.5f, 7, 0.65f, 8}, 450},  // the M417 (m417rows::kSpreadRow)
+        // (The G53's, read live 2026-12-23, bfvr.sync gundata, its vaults assumed: g53rows.h.)
+        {{2, 7, 0.1f, 15, 2.5f, 7, 0.1f, 15, 7, 7, 0.1f, 15, 3, 7, 0.1f, 15, 2.5f, 7, 0.1f, 15, 2.5f, 7, 0.1f, 15, 10, 0.24f, -0.35f, 0.2f, 10, 18},
+         {0.4f, 3, 0.1f, 15, 0.8f, 3, 0.1f, 15},
+         {1.5f, 7, 0.1f, 15, 2, 7, 0.1f, 15},
+         {1, 7, 0.1f, 15, 1.5f, 7, 0.1f, 15}, 450},  // the G53 (g53rows::kSpreadRow)
     };
     static_assert(r870rows::kSpreadRow < std::size(kGuns) && kGuns[r870rows::kSpreadRow].stand[29] == 10.0f && kGuns[r870rows::kSpreadRow].zoom[0] == 0.1f,
                   "r870rows.h's spread row is the 870's");
@@ -8313,7 +8319,8 @@ DWORD WINAPI ClearRifleSpread(LPVOID which) {
                       famasrows::kSpreadRow + 1 == scarlrows::kSpreadRow && kGuns[scarlrows::kSpreadRow].speed == scarlrows::kSpeed && kGuns[scarlrows::kSpreadRow].stand[25] == 0.2f &&
                       scarlrows::kSpreadRow + 1 == mtar21rows::kSpreadRow && kGuns[mtar21rows::kSpreadRow].speed == mtar21rows::kSpeed && kGuns[mtar21rows::kSpreadRow].stand[25] == 0.3f &&
                       mtar21rows::kSpreadRow + 1 == m417rows::kSpreadRow && kGuns[m417rows::kSpreadRow].speed == m417rows::kSpeed && kGuns[m417rows::kSpreadRow].stand[25] == 1.15f &&
-                      std::size(kGuns) == m417rows::kSpreadRow + 1 && kGuns[usas12rows::kSpreadRow].speed == usas12rows::kSpeed &&
+                      m417rows::kSpreadRow + 1 == g53rows::kSpreadRow && kGuns[g53rows::kSpreadRow].speed == g53rows::kSpeed && kGuns[g53rows::kSpreadRow].stand[25] == 0.24f &&
+                      std::size(kGuns) == g53rows::kSpreadRow + 1 && kGuns[usas12rows::kSpreadRow].speed == usas12rows::kSpeed &&
                       kGuns[usas12rows::kSpreadRow].stand[25] == 1.5f && kGuns[pdwrrows::kSpreadRow].speed == pdwrrows::kSpeed &&
                       kGuns[pdwrrows::kSpreadRow].stand[25] == 0.2f && kGuns[pp2000rows::kSpreadRow].speed == pp2000rows::kSpeed &&
                       kGuns[pp2000rows::kSpreadRow].stand[25] == 0.18f,
@@ -13250,7 +13257,7 @@ constexpr int kOptInAsVal = 6;  // "asval", the AS Val's (asvalrows.h): asvalrow
 constexpr int kOptInF2000 = kOptInAsVal + 1, kOptInG36c = kOptInF2000 + 1, kOptInSg553 = kOptInG36c + 1, kOptInMp7 = kOptInSg553 + 1,
               kOptInP90 = kOptInMp7 + 1;
 constexpr int kOptInM9 = kOptInP90 + 1, kOptInMp443 = kOptInM9 + 1, kOptInGlock18 = kOptInMp443 + 1, kOptInTaurus44 = kOptInGlock18 + 1,
-              kOptInAcr = kOptInTaurus44 + 1, kOptInM27 = kOptInAcr + 1, kOptInL85a2 = kOptInM27 + 1, kOptInA91 = kOptInL85a2 + 1, kOptInSvd = kOptInA91 + 1, kOptInM39 = kOptInSvd + 1, kOptInM60 = kOptInM39 + 1, kOptInM40a5 = kOptInM60 + 1, kOptInSv98 = kOptInM40a5 + 1, kOptInType88 = kOptInSv98 + 1, kOptInUsas12 = kOptInType88 + 1, kOptInPdwr = kOptInUsas12 + 1, kOptInPp2000 = kOptInPdwr + 1, kOptInDao12 = kOptInPp2000 + 1, kOptInFamas = kOptInDao12 + 1, kOptInScarl = kOptInFamas + 1, kOptInMtar21 = kOptInScarl + 1, kOptInM417 = kOptInMtar21 + 1;  // the M9 (m9rows.h): together mode only, never the campaign's (its train scene's pistol is this mesh)
+              kOptInAcr = kOptInTaurus44 + 1, kOptInM27 = kOptInAcr + 1, kOptInL85a2 = kOptInM27 + 1, kOptInA91 = kOptInL85a2 + 1, kOptInSvd = kOptInA91 + 1, kOptInM39 = kOptInSvd + 1, kOptInM60 = kOptInM39 + 1, kOptInM40a5 = kOptInM60 + 1, kOptInSv98 = kOptInM40a5 + 1, kOptInType88 = kOptInSv98 + 1, kOptInUsas12 = kOptInType88 + 1, kOptInPdwr = kOptInUsas12 + 1, kOptInPp2000 = kOptInPdwr + 1, kOptInDao12 = kOptInPp2000 + 1, kOptInFamas = kOptInDao12 + 1, kOptInScarl = kOptInFamas + 1, kOptInMtar21 = kOptInScarl + 1, kOptInM417 = kOptInMtar21 + 1, kOptInG53 = kOptInM417 + 1;  // the M9 (m9rows.h): together mode only, never the campaign's (its train scene's pistol is this mesh)
 constexpr bool StreetRow(int optIn) { return optIn >= kOptInF2000 && optIn <= kOptInP90; }
 static_assert(togetherpolicy::ServerTriedRow(kOptInPump) && togetherpolicy::ServerTriedRow(kOptInScarh) && togetherpolicy::ServerTriedRow(kOptInM98b) &&
                   togetherpolicy::ServerTriedRow(kOptInAsVal) && togetherpolicy::ServerTriedRow(kOptInF2000) && togetherpolicy::ServerTriedRow(kOptInP90) &&
@@ -13269,7 +13276,8 @@ static_assert(togetherpolicy::ServerTriedRow(kOptInPump) && togetherpolicy::Serv
                   togetherpolicy::ServerTriedRow(kOptInUsas12) && togetherpolicy::ServerTriedRow(kOptInPdwr) && togetherpolicy::ServerTriedRow(kOptInPp2000) &&
                   kOptInPp2000 == 28 && togetherpolicy::ServerTriedRow(kOptInDao12) && kOptInDao12 == 29 && togetherpolicy::ServerTriedRow(kOptInFamas) &&
                   togetherpolicy::ServerTriedRow(kOptInScarl) && togetherpolicy::ServerTriedRow(kOptInMtar21) && togetherpolicy::ServerTriedRow(kOptInM417) &&
-                  kOptInM417 == 33 && !togetherpolicy::ServerTriedRow(kOptInM417 + 1),
+                  kOptInM417 == 33 && togetherpolicy::ServerTriedRow(kOptInG53) && kOptInG53 == 34 &&
+                  !togetherpolicy::ServerTriedRow(kOptInG53 + 1),
               "togetherpolicy::ServerTriedRow's numbers are these kOptIn's");
 // The AN-94 (reloadrec and the mesh, 2026-11-05): the seated magazine on its frame x +-1.3 cm, y -16.2 to 3.3 cm, z 34.8 to 47.0 cm, curving forward; its lever's knob on the right.
 constexpr handmag::Gun kAn94Mag = handmag::WithBase(handmag::Gun{{0.0f, 0.033f, 0.386f}, {0.0f, -0.075f, 0.410f}, {0.0f, -0.012f, 0.340f}, {0.0f, 0.005f, 0.424f}, -0.05f, {-0.034f, 0.068f, 0.495f}, 0.113f, 25.0f * 3.14159265f / 180.0f, {0.0f, -0.008f, 0.010f}, magposes::kAn94Hold, magposes::kAn94Fingers, false, false, {{0.023f, 0.348f}, {-0.065f, 0.365f}, {-0.152f, 0.404f}}, magposes::kAn94LeverHold, magposes::kAn94LeverFingers, false, {},0.0f, {}, 0.0f, nullptr, magposes::kAn94LeverUnderHold, magposes::kAn94LeverUnderFingers}, magposes::kAn94BaseHold, magposes::kAn94BaseFingers, magposes::kAn94BasePlate);
@@ -13500,6 +13508,11 @@ constexpr HeldMagBones kM417Bones{.gun = &m417rows::kMag, .colour = m417rows::kM
                                  .depth = {m417rows::kDepthMag, m417rows::kDepthRound}, .spareDepth = -1, .lever = -1,
                                  .boxMin = {m417rows::kBoxMin[0], m417rows::kBoxMin[1], m417rows::kBoxMin[2]},
                                  .boxMax = {m417rows::kBoxMax[0], m417rows::kBoxMax[1], m417rows::kBoxMax[2]}, .reloadDoc = "src/m417rows.h"};
+// The G53's (g53rows.h): its magazine a bone of its body.
+constexpr HeldMagBones kG53Bones{.gun = &g53rows::kMag, .colour = g53rows::kMagBone, .spareColour = -1, .roundsCount = g53rows::kRoundsCount, .roundsStart = g53rows::kRoundsStart, .rounds = 0,
+                                 .depth = {g53rows::kDepthMag, g53rows::kDepthRound}, .spareDepth = -1, .lever = g53rows::kHandleBone,
+                                 .boxMin = {g53rows::kBoxMin[0], g53rows::kBoxMin[1], g53rows::kBoxMin[2]},
+                                 .boxMax = {g53rows::kBoxMax[0], g53rows::kBoxMax[1], g53rows::kBoxMax[2]}, .partCount = g53rows::kPartCount, .partStart = g53rows::kPartStart, .reloadDoc = "src/g53rows.h"};
 // The M60E4's (m60rows.h): its box a bone of its body (2; 6 in the depth pass) with its belt's spout on it (1; 5), its handle bone 0 (on the right),
 // its belt 2832/0 (four bones, the depth pass's first four), its feed cover 3 (7).
 constexpr HeldMagBones kM60Bones{.gun = &m60rows::kMag, .colour = m60rows::kBoxBone, .spareColour = -1, .roundsCount = 0, .roundsStart = 0, .rounds = 0,
@@ -13782,6 +13795,11 @@ constexpr HeldKind kHeldKinds[] = {
      {m417rows::kMuzzle[0], m417rows::kMuzzle[1], m417rows::kMuzzle[2]}, {m417rows::kPort[0], m417rows::kPort[1], m417rows::kPort[2]},
      {m417rows::kRightPalm[0], m417rows::kRightPalm[1], m417rows::kRightPalm[2]}, {m417rows::kLeftPalm[0], m417rows::kLeftPalm[1], m417rows::kLeftPalm[2]},
      &kM417Bones, m417rows::kDepth, m417rows::kSpreadRow, m417rows::kShape, m417rows::kBodyStart, m417rows::kDepthFrame, m417rows::kDepthStart, 0.0f, false, false, kOptInM417},
+    // The G53 (its dump and the game's own reloads recorded on our server, g53rows.h): its magazine a bone of its body. Together mode only.
+    {g53rows::kBody, g53rows::kFrameBone, g53rows::kUp, {g53rows::kSights[0], g53rows::kSights[1], g53rows::kSights[2]},
+     {g53rows::kMuzzle[0], g53rows::kMuzzle[1], g53rows::kMuzzle[2]}, {g53rows::kPort[0], g53rows::kPort[1], g53rows::kPort[2]},
+     {g53rows::kRightPalm[0], g53rows::kRightPalm[1], g53rows::kRightPalm[2]}, {g53rows::kLeftPalm[0], g53rows::kLeftPalm[1], g53rows::kLeftPalm[2]},
+     &kG53Bones, g53rows::kDepth, g53rows::kSpreadRow, g53rows::kShape, g53rows::kBodyStart, g53rows::kDepthFrame, g53rows::kDepthStart, 0.0f, false, false, kOptInG53},
     // The M60E4 (its dump and the game's own empty reload recorded on our server, m60rows.h): belt fed from its left, its box a bone of its body on the
     // left, its cover hinged at the front, frame bone 5 (9 in its depth pass); its box's and cover's hands fitted on the game's own left hand, its box's
     // way its own reload's, a fist on its handle. Together mode only.
@@ -14965,13 +14983,13 @@ void SayPartDraw(ID3D11DeviceContext* ctx, ID3D11Resource* palette, UINT count, 
 }
 
 // A side lever, a charging handle, drawn as the hand has it (handmag.cpp, by HandTargets::heldLeverNotch, heldLeverSwing and heldLeverBack): turned up into
-// its notch, swung out, then drawn back along the gun. bone: its bone as drawn (or the frame's, for a handle with no bone of its own: handleruns.h); pose: the
+// its notch and swung out, then drawn back along the gun. bone: its bone as drawn (or the frame's, for a handle with no bone of its own: handleruns.h); pose: the
 // gun's frame as drawn (HandTargets::launcherPose).
 void PullLever(float* bone, const handmag::Gun& gun, float notch, float swing, float back, const float* pose) {
-    // Turned up into its notch (the UMP-45's): about the gun's z, through its tube's middle.
-    if (notch != 0.0f) {
-        const float c = std::cos(notch), s = std::sin(notch), ax = gun.leverNotchAxis[0], ay = gun.leverNotchAxis[1];
-        const float turn[12] = {c, -s, 0.0f, ax - (c * ax - s * ay), s, c, 0.0f, ay - (s * ax + c * ay), 0.0f, 0.0f, 1.0f, 0.0f};
+    // (Swung out before it's turned up: the G53's does both, every other handle one of them.)
+    if (swing != 0.0f) {
+        const float c = std::cos(swing), s = std::sin(swing), px = gun.leverPivot[0], pz = gun.leverPivot[1];
+        const float turn[12] = {c, 0.0f, s, px - (c * px + s * pz), 0.0f, 1.0f, 0.0f, 0.0f, -s, 0.0f, c, pz - (-s * px + c * pz)};
         float toFrame[12], about[12], move[12];
         if (Invert(pose, toFrame)) {
             Compose(pose, turn, about);
@@ -14979,9 +14997,10 @@ void PullLever(float* bone, const handmag::Gun& gun, float notch, float swing, f
             MoveBy(move, bone);
         }
     }
-    if (swing != 0.0f) {
-        const float c = std::cos(swing), s = std::sin(swing), px = gun.leverPivot[0], pz = gun.leverPivot[1];
-        const float turn[12] = {c, 0.0f, s, px - (c * px + s * pz), 0.0f, 1.0f, 0.0f, 0.0f, -s, 0.0f, c, pz - (-s * px + c * pz)};
+    // Turned up into its notch (the UMP-45's): about the gun's z, through its tube's middle.
+    if (notch != 0.0f) {
+        const float c = std::cos(notch), s = std::sin(notch), ax = gun.leverNotchAxis[0], ay = gun.leverNotchAxis[1];
+        const float turn[12] = {c, -s, 0.0f, ax - (c * ax - s * ay), s, c, 0.0f, ay - (s * ax + c * ay), 0.0f, 0.0f, 1.0f, 0.0f};
         float toFrame[12], about[12], move[12];
         if (Invert(pose, toFrame)) {
             Compose(pose, turn, about);

@@ -398,6 +398,9 @@ inline void EaseFingers(FittedFingers& h, const Result& r, bool mine, const floa
 // its own pistol grip than that regrips instead; the review of fc010e2).
 bool Claims(const Gun& gun, const float* gunPose, const float* glove, const float* palm, int side = 0, float* apart = nullptr);
 // A magazine is in the hand, on its way into the well, or being rocked out.
+// A handle's knob as it rests in its notch, on the frame (Gun::leverNotch; swung out as well, a handle that swings).
+void NotchKnob(const Gun& gun, float* knob);
+
 bool Holding();
 // The hand the module has something of the gun's in (a magazine, the seated one, the lever, the lid, the belt): 0, 1; -1 none. hands.cpp feeds it that hand
 // until it's done.

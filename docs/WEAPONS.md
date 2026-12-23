@@ -68,7 +68,7 @@ still to come for most of them.
 | FAMAS | Assault rifle | yes, its own fit | by hand | by its own row (famasrows.h); by hand on our server 2026-12-23 |
 | SCAR-L | Assault rifle | yes, its own fit | by hand | by its own row (scarlrows.h); by hand on our server 2026-12-23 |
 | AUG A3 | Assault rifle | yes, learned | game reload only (right A held) | held by a shipped row (gunshipped.h, 2026-12-23) |
-| G53 | Carbine | yes, learned | game reload only (right A held) | held by a shipped row (gunshipped.h, 2026-12-23) |
+| G53 | Carbine | yes, its own fit | by hand | by its own row (g53rows.h); by hand on our server 2026-12-23 |
 | QBZ-95B | Carbine | yes, learned | game reload only (right A held) | held by a shipped row (gunshipped.h, 2026-12-23) |
 | MTAR-21 | Carbine | yes, its own fit | by hand | by its own row (mtar21rows.h); by hand on our server 2026-12-23 |
 | PP-19 | PDW | yes, learned | game reload only (right A held) | held by a shipped row (gunshipped.h, 2026-12-23) |

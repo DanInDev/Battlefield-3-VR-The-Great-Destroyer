@@ -482,6 +482,8 @@ const Spec kSpecs[] = {
     {"mtar21", {-0.0117f, -0.2141f, 0.0532f}, {0.0117f, -0.0891f, 0.1235f}, 0.017f, 0.0f, 0.115f, 0.0123f, 30, 1.15f},
     // The M417's (m417rows.h kBoxMin/kBoxMax): 20 rounds; its empty weight an approximate figure.
     {"m417", {-0.0169f, -0.2668f, 0.0381f}, {0.0169f, -0.0899f, 0.1246f}, 0.006f, 0.0f, 0.200f, 0.024f, 20, 1.15f},
+    // The G53's (g53rows.h kBoxMin/kBoxMax): 30 rounds; its empty weight an approximate figure.
+    {"g53", {-0.0119f, -0.2607f, 0.0485f}, {0.0133f, -0.0885f, 0.1447f}, 0.020f, 0.0f, 0.115f, 0.012f, 30, 1.15f},
     // The M60E4's (m60rows.h kBoxMin/kBoxMax): its steel belt box, 14.5 by 14.5 by 11.5 cm, a hundred linked 7.62x51 (25 g each with its link); about
     // 0.6 kg empty (the PKP's figure: an approximate one); the PKP's dull bounce.
     {"m60", {-0.0148f, -0.2368f, -0.0015f}, {0.1307f, -0.0920f, 0.1130f}, 0.0f, 0.0f, 0.60f, 0.025f, 100, 0.6f},

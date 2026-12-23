@@ -49,6 +49,7 @@
 #include "../src/scarlrows.h"
 #include "../src/mtar21rows.h"
 #include "../src/m417rows.h"
+#include "../src/g53rows.h"
 #include "../src/m60rows.h"  // (its belt's laid table comes with its header)
 #include "meshdump.h"
 
@@ -264,6 +265,8 @@ const Gun kGuns[] = {
     // The M417 (dumped live 2026-12-23, build\m417live, m417rows.h): its trigger left out; gunweights.h's weight.
     // Its magazine's left bottom corner a point of its own: 8 mm above it: without it that corner lay 1.2 cm in the ground on its left side.
     {"m417", "M417", "M417", 12630, 312, 4, 4, 1u << 1, 4.2f, 0.024f, 20, 1.0f, kMetal, false, {}, {}, {}, 0.0f, 0.0f, 0, false, {0.0169f, -0.1260f, 0.3980f}},
+    // The G53 (dumped live 2026-12-23, build\g53live, g53rows.h): its trigger left out; gunweights.h's weight.
+    {"g53", "G53", "G53", 14589, 0, 2, 2, 1u << 0, 3.05f, 0.012f, 30, 1.0f, kMetal, false, {}, {}, {}},
     // The 870 MCS (src/r870rows.h: from the game's own files, never dumped in play): frame bone 3; its carrier 1 and its slide 2 (the fore-end and its
     // bolt) move; its sights' dots (24/12696) lie inside its box and its shells are in its tube, so no part drawn apart is added. Its dump is the mesh
     // as gamesounds --mesh writes it, its palette the skeleton at rest (pumptest --rest). 3.4 kg (the 870 MCS's public figure with its 18-inch barrel);

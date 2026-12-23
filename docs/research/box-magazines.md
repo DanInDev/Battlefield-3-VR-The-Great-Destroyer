@@ -35,4 +35,14 @@ Measured on our server, 2026-12-23 (#73, #74, #76). The numbers are in `src/fama
 - The SCAR-L's 459/17826 is on its frame, not its rounds.
 - The M417's T is worked where it is but isn't drawn moving: its bone holds the grip's and the rail's pieces too. Its travel is the M27's, not measured.
 - The ejection ports, the magazine releases and the bolt catches are derived, none seen working.
-- The G53's magazine is a mesh of its own (3339/0): it goes the PDW-R's way (`own-magazines.md`), not this one.
+
+## The G53: the same, with the HK handle
+
+`src/g53rows.h`, the last of these rows; `build\g53live`. Its magazine is a bone of its body as well (bone 3 of 14589/0, frame 2; 3 and 2 in the depth
+pass 15198). The draw 3339/0 is its iron sights, which never leave the frame: taken for its magazine at first, as only its size had been looked at.
+Two pieces are drawn apart on the magazine's bone: the top rounds (237/14961) and a part of its lower body (372/14589).
+
+Its handle in the empty reload: folded forward on the left, swung out 62.8 degrees about (x 0.0006, z 0.6162), drawn 10.5 cm back, turned up 32.4 degrees
+about the tube's middle (x 0, y 0.0481) into its notch, left there while the magazine is changed, then knocked down. Solved from those poses, with every
+vertex of the handle within 0.4 mm. Until then a gun's handle either swung (the G3A3, the G36C) or had a notch (the UMP-45): `handmag` and `skin.cpp`'s
+`PullLever` now do both on one, the swing first, and a handle in its notch stays swung out.
