@@ -9,8 +9,12 @@
 //   s4 the tactical reload on both: 15+1 out, 30 in, the chambered round kept: 30+1, the bolt never moved
 //   s5 met as the mod counts: an open-bolt belt-fed keeps its chamber empty (200 in the box), a pistol 8+1; Adopt puts the rules back on the
 //      mod's count after the two part
+//   s6 the button that drops a magazine (B in together mode, X in the campaign) does so on exactly the held guns whose fact is a button and a magazine
+//      that falls free (skin.cpp's rows and the rows' headers, read as text), the departures named here
 
 #include <cstdio>
+#include <fstream>
+#include <iterator>
 #include <string>
 
 #include "../src/gunmechshadow.h"
@@ -158,6 +162,69 @@ int main() {
         Check(beltOk && pistolOk && adopted && outKept && !none.known() && none.Shot() == Event::kNone && none.Line() == "no gun the rules know", "s5",
               "M249 " + belt.Line() + " (" + belt.Kind() + "); M1911 " + pistol.Line() + "; an AR put back on the mod's 12: " + ar.Line() + "; its magazine out, put on 0: " + out.Line() +
                   "; no gun: " + none.Line());
+    }
+
+    // ---- s6: the magazine button by the facts ----
+    {
+        auto read = [](const std::string& path) {
+            std::ifstream in(path, std::ios::binary);
+            return std::string(std::istreambuf_iterator<char>(in), {});
+        };
+        struct Row {
+            const char* name;    // gunfacts.h's
+            const char* file;    // the row's header, or "" for one of skin.cpp's positional rows
+            const char* symbol;  // skin.cpp's
+        };
+        const Row rows[] = {{"AN-94", "", "kAn94Mag"}, {"RPK-74M", "", "kRpkMag"}, {"AEK-971", "", "kAek971Mag"}, {"AK-74M", "", "kAk74Mag"}, {"G3A3", "", "kG3Mag"},
+                            {"KH2002", "", "kKh2002Mag"}, {"M16A4", "", "kM16Mag"}, {"M4A1", "", "kM4Mag"}, {"M240B", "", "kM240Mag"}, {"AKS-74u", "", "kAks74uMag"},
+                            {"UMP-45", "", "kUmp45Mag"}, {"MK11 Mod 0", "", "kMk11Mag"}, {"A-91", "a91rows.h", ""}, {"ACW-R", "acrrows.h", ""}, {"AS VAL", "asvalrows.h", ""},
+                            {"F2000", "f2000rows.h", ""}, {"G36C", "g36crows.h", ""}, {"G18", "glock18rows.h", ""}, {"L85A2", "l85a2rows.h", ""}, {"M1911", "m1911rows.h", ""},
+                            {"M249", "m249rows.h", ""}, {"M27 IAR", "m27rows.h", ""}, {"M39 EMR", "m39rows.h", ""}, {"M40A5", "m40a5rows.h", ""}, {"M60E4", "m60rows.h", ""},
+                            {"M98B", "m98brows.h", ""}, {"M9", "m9rows.h", ""}, {"MP443", "mp443rows.h", ""}, {"MP7", "mp7rows.h", ""}, {"P90", "p90rows.h", ""},
+                            {"PDW-R", "pdwrrows.h", ""}, {"PKP Pecheneg", "pkprows.h", ""}, {"PP-2000", "pp2000rows.h", ""}, {"Saiga 12K", "saiga12krows.h", ""},
+                            {"SCAR-H", "scarhrows.h", ""}, {"SG553", "sg553rows.h", ""}, {"SV98", "sv98rows.h", ""}, {"SVD", "svdrows.h", ""},
+                            {"Type 88 LMG", "type88rows.h", ""}, {"USAS-12", "usas12rows.h", ""}};
+        // The departures: the G3A3's row works its paddle (it has both); the MP7's paddle is under the trigger hand's thumb and #72 has it drop free;
+        // the SV98's button is a "?" in #76, its row a paddle.
+        const char* const kDepart[] = {"G3A3", "MP7", "SV98"};
+        const std::string skin = read("src/skin.cpp");
+        std::string wrong;
+        int buttons = 0;
+        for (const Row& r : rows) {
+            bool found = false, button = false;
+            if (r.file[0]) {
+                const std::string text = read(std::string("src/") + r.file);
+                const size_t mag = text.find("handmag::Gun kMag{"), at = mag == std::string::npos ? mag : text.find(".button = ", mag);
+                if (at != std::string::npos) {
+                    const std::string word = text.substr(at + 10, 7);
+                    found = word.rfind("true", 0) == 0 || word.rfind("false", 0) == 0 || word.rfind("kButton", 0) == 0;
+                    button = word.rfind("true", 0) == 0 || (word.rfind("kButton", 0) == 0 && text.find("bool kButton = true") != std::string::npos);
+                }
+            } else {
+                const size_t gun = skin.find(std::string("constexpr handmag::Gun ") + r.symbol), at = gun == std::string::npos ? gun : skin.find("Fingers, ", gun);
+                if (at != std::string::npos && at < skin.find(";", gun)) {
+                    found = true;
+                    button = skin.compare(at + 9, 4, "true") == 0;
+                }
+            }
+            const gunfacts::Gun* fact = gunfacts::Find(r.name);
+            bool want = fact && fact->traits.release == gunmech::Release::kButton && fact->traits.dropFree;
+            for (const char* d : kDepart)
+                if (fact && fact->name == d)
+                    want = !want;
+            buttons += button;
+            if (!fact || !found || button != want)
+                wrong += std::string(" ") + r.name + (fact ? found ? button ? " (drops)" : " (doesn't)" : " (row not found)" : " (no fact)");
+        }
+        const size_t inTable = [&] {
+            size_t n = 0;
+            for (size_t at = 0; (at = skin.find("constexpr HeldMagBones k", at)) != std::string::npos; ++at)
+                ++n;
+            return n;
+        }();
+        Check(wrong.empty() && inTable == std::size(rows), "s6",
+              "the button drops the magazine of " + std::to_string(buttons) + " of " + std::to_string(std::size(rows)) + " held guns (" + std::to_string(inTable) +
+                  " in skin.cpp), as the facts say but for the G3A3, the MP7 and the SV98" + (wrong.empty() ? "" : "; wrong:" + wrong));
     }
 
     std::printf("%s (%d failed)\n", g_failures ? "FAILED" : "ALL PASS", g_failures);

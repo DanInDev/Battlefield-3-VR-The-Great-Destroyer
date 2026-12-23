@@ -35,7 +35,8 @@
 //       it's UNPROVEN, never a failure; the game's zoomed eye on it UNPROVEN till the runbook's Z1 (kEyeMeasured false: no kHeldEyes row)
 //   B1  either hand: the seated magazine taken by its fitted hold and drawn along its own reload's way (the module's BoxWay), the magazine drawn on the
 //       way, free once its grab point has come the way's free length past the dead pull, never before; drawn straight down too, it comes free
-//   B2  either hand: X (the magazine button, the gun's) drops it from under a hand on it: the hand lets go, nothing pulled out (input.cpp's X: S2)
+//   B2  either hand on it as the magazine goes from under it (the game's own reload): the hand lets go, nothing pulled out; and no button drops it
+//       (#72: the real one's doesn't fall free)
 //   B3  either hand: a fresh one from the belly, brought up under the empty well, caught and seated along its way in
 //   B4  either hand: a fresh one swept into the seated one at 2 and at 4 m/s never knocks it out (noKnock: the stock's deep well)
 //   B5  either hand: the handle by the trigger at its knob on the gun's left: taken, drawn its whole travel (14.16 cm), let go: a round chambered, the
@@ -188,7 +189,7 @@ void T2() {
     const bool hands = g.hold == magposes::kF2000Hold && g.fingers == magposes::kF2000Fingers && g.leverHold == magposes::kF2000LeverHold &&
                        g.leverFingers == magposes::kF2000LeverFingers && g.leverUnderHold == magposes::kF2000LeverUnderHold &&
                        g.leverUnderFingers == magposes::kF2000LeverUnderFingers && kReloadMeasured;
-    const bool bullpup = g.button && g.noKnock && !g.boltCatch && !g.straight && g.rockIn == 0.0f && g.kickLever == 0.0f && g.belt == nullptr &&
+    const bool bullpup = !g.button && g.noKnock && !g.boltCatch && !g.straight && g.rockIn == 0.0f && g.kickLever == 0.0f && g.belt == nullptr &&
                          g.leverNotch == 0.0f && g.leverSwing == 0.0f && !g.wide && g.way == &kWay;
     // Its way: off along increasing lengths from the seat (no turn, no move), free inside it; on in increasing times to home (no turn, no move).
     bool way = kWay.offCount == static_cast<int>(std::size(magposes::kF2000WayOff)) && kWay.onCount == static_cast<int>(std::size(magposes::kF2000WayOn)) &&
@@ -799,15 +800,15 @@ void B2(int side) {
         handmag::Update(f);
     }
     const bool holding = handmag::BusySide() == side;
-    // X: the button drops it from under the hand (input.cpp: skin::EjectMagazine; the well empty from this frame).
+    // The magazine gone from under the hand (the game's own reload; the well empty from this frame).
     f.wellEmpty = true;
     const handmag::Result r = handmag::Update(f);
     const bool let = !r.pulledOut && !r.holding && !handmag::Holding();
     char what[300];
-    std::snprintf(what, sizeof(what), "the %s hand drawing the seated magazine (taken %d, on it %d), X's button drops it from under the hand: let go of, nothing "
+    std::snprintf(what, sizeof(what), "the %s hand drawing the seated magazine (taken %d, on it %d), it goes from under the hand: let go of, nothing "
                                       "pulled out %d; its button %d",
                   kSide[side], grabbed, holding, let, kMag.button);
-    Check(grabbed && holding && let && kMag.button, "B2", what);
+    Check(grabbed && holding && let && !kMag.button, "B2", what);
 }
 
 void B3(int side) {

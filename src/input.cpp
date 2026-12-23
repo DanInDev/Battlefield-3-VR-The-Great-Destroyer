@@ -6933,7 +6933,7 @@ void MagazineTap(bool fromScript) {
             }
             return;
         }
-        Log("Input: %s: this gun has no magazine button: take it out by hand, or knock it out with a fresh one", button);
+        Log("Input: %s: this gun's magazine doesn't drop: take it out by hand%s", button, skin::HeldMagGun()->noKnock ? "" : ", or knock it out with a fresh one");
         return;
     }
     // A tube shotgun with its shells by hand: nothing to drop. (A tap sent R before: the game's own reload, with its hidden round still in.)

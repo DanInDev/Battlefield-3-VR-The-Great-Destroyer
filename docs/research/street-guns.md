@@ -243,8 +243,8 @@ field of view; zoomed, the world's is 40: the RX01's pattern, `src/rx01.h`), so 
 
 - Held in either hand at once by its measured palms (no learning wait), its frame where the controller puts it, its own sight drawn with it; Dima's
   arms drawn by the Marines' rows with it, as with the AKS-74u; the Marines' arms take it by the same palms (D1).
-- **Its magazine** (`f2000rows::kMag`, a `handmag::Gun` with `.way`): a button gun, so **X drops it** (input.cpp's X for a gun with `button`; the
-  mag_out clip; the well's length the way's free, 11.8 cm, skin.cpp's well-by-shape chain) and the button reload (X held / R) is the game's as before.
+- **Its magazine** (`f2000rows::kMag`, a `handmag::Gun` with `.way`): taken out **by hand only** (since 2026-12-23, #72: the real
+  one's doesn't fall free, so neither X nor B drops it; the well's length the way's free, 11.8 cm, skin.cpp's well-by-shape chain) and the button reload (X held / R) is the game's as before.
   By hand: either free hand squeezes it under the stock and draws it as the game's own reload does, down its own way (`src/magposes/f2000_way.h`), the
   magazine following the pull along the way; free once its grab point has come 11.8 cm along (its top then 3 mm under the well's lip); straight down
   works too (the way is down for its first 13.6 cm). A hand gone 8 cm off the way leaves it in. A fresh one from the belly, brought under the empty

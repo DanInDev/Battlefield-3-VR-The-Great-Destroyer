@@ -1,0 +1,75 @@
+title B lets a magazine fall only where the real gun's does: the M16A4's, not the AK-74M's nor the F2000's (#72, headset row 169)
+# the M16A4
+rcon bfvr.sync give {me} Weapons/M16A4/U_M16A4 0
+wait 1
+bench key 2
+wait 3
+bench key 1
+sim 0 head 0 0 0 0 0 0
+sim 0 left squeeze 0
+sim 0 left -0.30 -0.45 -0.25 0 0 0
+sim 0 right squeeze 0
+sim 0 right 0.10 -0.50 -0.12 0 -20 0
+sim 0.6 right squeeze 1 over 0.1
+sim 0.9 right 0.15 -0.25 -0.35 0 0 0 over 0.3
+wait 5
+rcon bfvr.sync ammo {me}
+mark
+sim 0 right b tap
+log 3 Magazine: ejected
+wait 1
+rcon bfvr.sync ammo {me}
+answer M16A4 1/0 
+# the pistol drawn has its own magazine in, the rifle back in hand is still without
+mark
+bench key 2
+log 3 Magazine: in, as the gun now in hand was left
+wait 3
+mark
+bench key 1
+log 3 Magazine: out, as the gun now in hand was left
+wait 3
+# the AK-74M
+rcon bfvr.sync give {me} Weapons/AK74M/U_AK74M 0
+wait 1
+bench key 2
+wait 3
+bench key 1
+sim 0 head 0 0 0 0 0 0
+sim 0 left squeeze 0
+sim 0 left -0.30 -0.45 -0.25 0 0 0
+sim 0 right squeeze 0
+sim 0 right 0.10 -0.50 -0.12 0 -20 0
+sim 0.6 right squeeze 1 over 0.1
+sim 0.9 right 0.15 -0.25 -0.35 0 0 0 over 0.3
+wait 5
+rcon bfvr.sync ammo {me}
+mark
+sim 0 right b tap
+log 3 Input: B: this gun's magazine doesn't drop: take it out by hand
+never 1 Magazine: ejected
+wait 1
+rcon bfvr.sync ammo {me}
+answer 3[01]/0 
+# the F2000
+rcon bfvr.sync give {me} Weapons/F2000/U_F2000 0
+wait 1
+bench key 2
+wait 3
+bench key 1
+sim 0 head 0 0 0 0 0 0
+sim 0 left squeeze 0
+sim 0 left -0.30 -0.45 -0.25 0 0 0
+sim 0 right squeeze 0
+sim 0 right 0.10 -0.50 -0.12 0 -20 0
+sim 0.6 right squeeze 1 over 0.1
+sim 0.9 right 0.15 -0.25 -0.35 0 0 0 over 0.3
+wait 5
+rcon bfvr.sync ammo {me}
+mark
+sim 0 right b tap
+log 3 Input: B: this gun's magazine doesn't drop: take it out by hand
+never 1 Magazine: ejected
+wait 1
+rcon bfvr.sync ammo {me}
+answer 3[01]/0 

@@ -1264,6 +1264,7 @@ add_executable(gunfactstest tools/gunfactstest.cpp)
 # gunmech's rules following the gun in hand from the mod's own events (src/gunmechshadow.h; #72's bench part): the guns' table's names to the
 # class issues' rows, an AR and an AK through an empty and a tactical reload (the bolt locked back or ridden home, the catch or the handle, 30+1
 # kept), a belt-fed and a pistol met as the mod counts them.
+add_executable(magslotstest tools/magslotstest.cpp)
 add_executable(gunmechshadowtest tools/gunmechshadowtest.cpp)
 
 # Gadgets used by hand (src/gadgetrules.h; #86, #80): placeables set where the hand lets go (C4 on anything, the rest on flat ground, the

@@ -26,6 +26,7 @@
 #include "inputrules.h"
 #include "keybindfile.h"
 #include "log.h"
+#include "magslots.h"
 #include "pickups.h"
 #include "pickrules.h"
 #include "pistolammo.h"
@@ -1740,6 +1741,14 @@ void Update() {
         g_handOver = inputrules::HandOver{};
     }
     ReadSlots();
+    // On a server each gun keeps its own magazine in or out by its slot and row (magslots.h); in the campaign by its firing state, below.
+    if (g_slotsTold.load(std::memory_order_relaxed)) {
+        static magslots::State s_mags;
+        const int slot = g_gameSlot.load(std::memory_order_relaxed);
+        const magslots::Set set = magslots::Step(s_mags, slot, RowInSlot(slot), g_carried.load(std::memory_order_relaxed) != 0, skin::MagazineOut(), GetTickCount64());
+        if (set != magslots::Set::kNothing)
+            skin::SetMagazineOut(set == magslots::Set::kOut);
+    }
     SaySlots();
     UpdateBullets();
     UpdateHandSlot();

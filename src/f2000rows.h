@@ -122,7 +122,7 @@ inline constexpr int kKickBackMs = 31, kKickRiseMs = 47;
 inline constexpr float kBoxMin[3] = {-0.0142f, -0.2769f, 0.0605f}, kBoxMax[3] = {0.0140f, -0.0842f, 0.1401f};
 // Its top's middle; where the hand takes it (the middle of what hangs below the stock's well, y -0.085 to -0.165: magfit's "middle below the well", as
 // boxway measured its way from); its middle (boxway's); its front, the top's front corner; its release (DERIVED from the mesh: behind its back edge in the
-// stock; a button: X drops it, so no hand is fitted to it, and as nothing knocks it out its back edges and release are never used by the module).
+// stock; the hand alone takes it out: the real one's doesn't fall free, #72, and as nothing knocks it out its back edges and release are never used by the module).
 inline constexpr float kTop[3] = {0.0f, 0.0271f, 0.2043f};
 inline constexpr float kGrab[3] = {0.0f, -0.127f, 0.224f};
 inline constexpr float kMiddle[3] = {0.0f, -0.0691f, 0.2226f};
@@ -151,8 +151,8 @@ inline constexpr float kKnob[3] = {0.0417f, 0.0498f, 0.539f};
 inline constexpr float kHandleTravel = 0.1416f;
 inline constexpr double kPullFrom = 6.375, kPullTo = 6.454, kLetGo = 6.547, kHome = 6.610;  // F2000_empty.bin's ms / 1000
 
-// Its magazine and handle by hand (handmag.h), every place above: its own reload's way out of the stock and in (way), its magazine button (X drops it:
-// its release behind the magazine; the hand can take it too, along its way), nothing knocks it out (a bullpup's deep well: noKnock), the handle on the
+// Its magazine and handle by hand (handmag.h), every place above: its own reload's way out of the stock and in (way), its release behind the magazine, but no
+// button drops it (#72, gunfacts.h: the real one's doesn't fall free: the hand pulls it, along its way), nothing knocks it out (a bullpup's deep well: noKnock), the handle on the
 // left drawn straight back by either free hand, over the top as its own reload has it or from below (by the hand's approach), no bolt catch. Its hands
 // FITTED from its own recordings (tools/magfit.cpp at width 1 with the fingers whole, given the Marines' gloves' records by tools/dimagloves.cpp): on the
 // magazine its tactical reload's hand on the seated one before its pull (grip, F2000_partial_gloves.bin 4.700 to 4.891 s: the hand pushing the fresh one
@@ -161,7 +161,7 @@ inline constexpr double kPullFrom = 6.375, kPullTo = 6.454, kLetGo = 6.547, kHom
 inline constexpr handmag::Gun kMag{.top = {kTop[0], kTop[1], kTop[2]}, .grab = {kGrab[0], kGrab[1], kGrab[2]}, .paddle = {kRelease[0], kRelease[1], kRelease[2]},
                                    .hook = {kHook[0], kHook[1], kHook[2]}, .mouth = -magposes::kF2000WayFree, .lever = {kKnob[0], kKnob[1], kKnob[2]},
                                    .leverTravel = kHandleTravel, .rockIn = 0.0f, .handOffset = {0.0f, 0.0f, 0.0f},
-                                   .hold = magposes::kF2000Hold, .fingers = magposes::kF2000Fingers, .button = true, .noKnock = true,
+                                   .hold = magposes::kF2000Hold, .fingers = magposes::kF2000Fingers, .button = false, .noKnock = true,
                                    .back = {{kBack[0][0], kBack[0][1]}, {kBack[1][0], kBack[1][1]}, {kBack[2][0], kBack[2][1]}},
                                    .leverHold = magposes::kF2000LeverHold, .leverFingers = magposes::kF2000LeverFingers, .boltCatch = false,
                                    .leverUnderHold = magposes::kF2000LeverUnderHold, .leverUnderFingers = magposes::kF2000LeverUnderFingers, .way = &kWay};

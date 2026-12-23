@@ -1540,8 +1540,8 @@ int main() {
                       c.taken, c.fingers, c.back * 100.0f, c.let, c.charged);
         Check(c.taken && c.fingers && std::fabs(c.back - asvalrows::kHandleTravel) < 0.002f && c.let && c.charged && !c.notched && !c.held, what);
 
-        // The F2000 (Comrades' street, measured 2026-12-09; f2000rows.h itself, the street guns' lane): a bullpup's magazine behind the grip, its button
-        // (X drops it), drawn by the hand along its own reload's way out of the stock (handmag::BoxWay: free once its grab point has come the way's
+        // The F2000 (Comrades' street, measured 2026-12-09; f2000rows.h itself, the street guns' lane): a bullpup's magazine behind the grip, no button
+        // drops it (#72), drawn by the hand along its own reload's way out of the stock (handmag::BoxWay: free once its grab point has come the way's
         // free length, the dead pull before it), a fresh one home by itself along its way in, never knocked out by a fresh one (its deep well). Its handle
         // (14.2 cm, past this test's 12 cm rack) is drawn its whole way in tools/f2000test.cpp's B checks.
         const handmag::Gun& f2000 = f2000rows::kMag;
@@ -1549,9 +1549,9 @@ int main() {
         std::snprintf(what, sizeof(what), "F2000: the seated magazine by the hand along its own way: taken %d, out %d, free %.0f mm down (its way's free %.0f mm and the dead pull)",
                       p.grabbed, p.out, p.freeAt * 1000.0f, magposes::kF2000WayFree * 1000.0f);
         Check(p.grabbed && p.out && p.freeAt >= magposes::kF2000WayFree && p.freeAt < magposes::kF2000WayFree + 0.02f, what);
-        Check(f2000.button && f2000.noKnock && !f2000.boltCatch && f2000.way == &f2000rows::kWay && f2000.hold == magposes::kF2000Hold &&
+        Check(!f2000.button && f2000.noKnock && !f2000.boltCatch && f2000.way == &f2000rows::kWay && f2000.hold == magposes::kF2000Hold &&
                   f2000.leverHold == magposes::kF2000LeverHold && f2000.leverUnderHold == magposes::kF2000LeverUnderHold,
-              "F2000: its magazine button (X drops it), nothing knocks it out, no bolt catch, its own way, its own fitted holds");
+              "F2000: no button drops its magazine (#72: the real one's doesn't fall free), nothing knocks it out, no bolt catch, its own way, its own fitted holds");
         Check(home(f2000, f2000rows::kLeftPalm), "F2000: a fresh one near the empty well goes home by itself along its way in");
         k = knock(f2000, f2000rows::kLeftPalm, 2.0f);
         Check(!k.flicked, "F2000: a fresh one swept at the seated one at 2 m/s never knocks it out (noKnock: its deep well in the stock)");
