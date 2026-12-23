@@ -816,6 +816,15 @@ int main() {
         const size_t targets = source.find("bool Targets(uintptr_t& yawAddress"), judged = source.find("!aimrules::LookStillThere(g_foundWord.load(), words)", targets),
                      taken = source.find("yawAddress = found;", targets);
         const bool first = targets != std::string::npos && judged != std::string::npos && taken != std::string::npos && judged < taken;
+        // The other ways to it (the verifier, 2026-12-23): a scene's end takes its word up, the row's copies are judged by theirs, and an address that proved
+        // before is asked before its nudge; its word is kept with it.
+        aimrules::Proven kept137;
+        kept137.Remember(1, 0x1000, 0, 0, proved);
+        const size_t quick = source.find("const uint32_t provedWord = entryOf[n] >= 0"), asked = source.find("!aimrules::LookStillThere(provedWord, block)", quick),
+                     nudged = source.find("switch (Proves(tries[n], true, true, &offset))", quick);
+        const bool ways = kept137.entry[0].word == proved && source.find("g_foundWord = Together() && SlotShaped(r.address, y, p) ? r.word : 0;") != std::string::npos &&
+                          source.find("                g_slotWord[n] = first;") != std::string::npos && quick != std::string::npos && asked < nudged && nudged != std::string::npos;
+        Report("8h", "a scene's end, the row's copies and the quick tries ask the same (#137)", ways, "the word kept with the proof %d", kept137.entry[0].word == proved);
         Report("8g", "the look's memory another's now: not written (#137)", kept && gone && first, "the look kept %d, another's refused %d, asked before the address is given %d", kept, gone,
                first);
     }

@@ -6906,7 +6906,7 @@ void SetTapInsert(bool on) {
     g_tapInsert = on;
 }
 
-void MagazineTap(bool fromScript) {
+void MagazineTap(bool fromScript, bool fromPouch) {
     // The button that asked, for the log's words: B with the left X as the game's menu (together mode, x_menu), X otherwise.
     const bool togetherB = togetherpolicy::Current() == togetherpolicy::Mode::kTogether && config::Get().togetherXMenu;
     const char* button = togetherB ? "B" : "X";
@@ -6957,7 +6957,7 @@ void MagazineTap(bool fromScript) {
             hands::RefuseGift(fromScript ? "a magazine tap (a script's)" : "X");
             return;
         }
-        if (!inputrules::TapReloads(togetherB, fromScript)) {
+        if (!inputrules::TapReloads(togetherB, fromScript || fromPouch)) {
             Log("Input: B tapped: nothing on this gun (no magazine by hand); held, the game's reload");
             return;
         }

@@ -232,6 +232,7 @@ struct Proven {
         uint32_t swap = 0;
         int strikes = 0;
         uintptr_t weapon = 0;
+        uint32_t word = 0;  // its block's first word as it proved (LookStillThere), 0: not judged
     };
     uintptr_t soldier = 0;
     Entry entry[kProvenMost] = {};  // newest first; address 0 past the last
@@ -243,7 +244,7 @@ struct Proven {
         }
     }
     // Proved just now: to the front (taken from where it was, else the oldest dropped), its strikes none, with the gun its proof counts for (ProvedWith).
-    void Remember(uintptr_t s, uintptr_t address, uint32_t swap, uintptr_t weapon = 0) {
+    void Remember(uintptr_t s, uintptr_t address, uint32_t swap, uintptr_t weapon = 0, uint32_t word = 0) {
         For(s);
         if (!address)
             return;
@@ -255,7 +256,7 @@ struct Proven {
             }
         for (int k = at; k > 0; --k)
             entry[k] = entry[k - 1];
-        entry[0] = Entry{address, swap, 0, weapon};
+        entry[0] = Entry{address, swap, 0, weapon, word};
     }
     // The order a quick try goes through them: those proved with the gun now in hand first (the newest first), then the others as they stand. A gun not
     // read (0), now or at the proof, counts as the same one; one proved across a switch (kWeaponUnsure) as another gun. Returns how many it put in order

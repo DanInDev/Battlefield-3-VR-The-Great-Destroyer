@@ -10460,7 +10460,7 @@ void Update(const XrPosef& head) {
             s_otherReload = GetTickCount64();
             g_freshBy[magSide] = false;  // (the hand that squeezed: free hands, the right with a gun in the left)
             Log("Pouch: the game's own reload for the gun in hand");
-            input::MagazineTap();
+            input::MagazineTap(false, true);  // (the reach, not B: B's tap starts none)
         }
         if (magazine.caught)
             Log("Pouch: the magazine caught under the well");

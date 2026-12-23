@@ -324,7 +324,8 @@ bool TakeCalibratePress();
 // X tapped (F16 from tools/drawhunt.ps1 does the same): the magazine out, dropping to the floor,
 // or with it out a new one in. With a gun the mod doesn't know the magazine of, the game's reload.
 // fromScript (F16): with the magazine out it always puts one in, whatever pouch.txt "xinsert" says.
-void MagazineTap(bool fromScript = false);
+// fromPouch: the belly pouch's reach on a gun with no magazine by hand, not the button: it still starts the game's reload where B's tap doesn't.
+void MagazineTap(bool fromScript = false, bool fromPouch = false);
 // A tap with the magazine out puts none in (it's taken over the left shoulder and pushed in by hand:
 // hands.cpp; pouch.txt "xinsert 1" brings the tap back); holding X is still the game's reload.
 void SetTapInsert(bool on);

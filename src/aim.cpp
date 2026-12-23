@@ -785,8 +785,11 @@ int FindSlots(uintptr_t found) {
             continue;
         for (size_t n = 0; n < (Together() ? std::size(g_slots) : 8); ++n)  // (the campaign's eight, as before)
             if (!g_slots[n].load(std::memory_order_relaxed)) {
-                g_slotWord[n] = 0;
-                g_slots[n] = at;
+                uint32_t first = 0;  // (together: judged by it as the known looks are, #137)
+                if (Together() && !camera::SafeRead(at - 0xC, &first, sizeof(first)))
+                    break;
+                g_slotWord[n] = first;
+                g_slots[n].store(at, std::memory_order_release);
                 break;
             }
     }
@@ -1009,6 +1012,11 @@ void Search(uintptr_t soldier) {
                 float pair[4] = {}, apart = 1e9f;  // (unread: as far off as can be)
                 float offset = 0.0f;  // the vehicle's turn as its proof measures it (Proves)
                 aimrules::Answer answer = aimrules::Answer::kNone;
+                // (together: one whose memory is another's now isn't nudged, #137)
+                const uint32_t provedWord = entryOf[n] >= 0 ? g_proven.entry[entryOf[n]].word : 0;
+                uint32_t block[7] = {};
+                if (provedWord && (!camera::SafeRead(tries[n] - 0xC, block, sizeof(block)) || !aimrules::LookStillThere(provedWord, block)))
+                    continue;  // (nor waited for)
                 if (haveCamera && camera::SafeRead(tries[n], pair, sizeof(pair)) && LooksLikeAngle(pair[0], false) && LooksLikeAngle(pair[3], true)) {
                     apart = std::fabs(pair[3] - cameraPitch);
                     if (apart < 0.01f) {
@@ -1554,6 +1562,9 @@ void Search(uintptr_t soldier) {
         slot = 0;
     for (auto& word : g_slotWord)
         word = 0;
+    uint32_t foundWord = 0;  // (together: what it's judged by from here on, aimrules::LookStillThere)
+    if (float y = 0.0f, p = 0.0f; !found || !Together() || !SlotShaped(found, y, p) || !camera::SafeRead(found - 0xC, &foundWord, sizeof(foundWord)))
+        foundWord = 0;
     if (found) {
         Log("Aim: %d more slots of the look angles found beside them, written with them", FindSlots(found));
         if (Together())
@@ -1565,7 +1576,7 @@ void Search(uintptr_t soldier) {
         // 2026-11-19 01:09:11.87 to 01:09:12.679) is the new gun's; one inside the proof, no gun's for sure: aimrules::ProvedWith.)
         if (g_provedWith == aimrules::kWeaponUnsure)
             Log("Aim: the gun in hand changed while the look angles were proved: kept with no gun (never waited for after a switch)");
-        g_proven.Remember(soldier, found, swapAtStart, g_provedWith);
+        g_proven.Remember(soldier, found, swapAtStart, g_provedWith, foundWord);
         g_routeTrust.For(soldier);
         g_routeTrust.strikes = 0;
         g_pitchTried.clear();
@@ -1574,13 +1585,7 @@ void Search(uintptr_t soldier) {
         NoteProvenEver(found);
         g_findCount.fetch_add(1);
     }
-    {
-        uint32_t first = 0;
-        float y = 0.0f, p = 0.0f;
-        if (!found || !Together() || !SlotShaped(found, y, p) || !camera::SafeRead(found - 0xC, &first, sizeof(first)))
-            first = 0;
-        g_foundWord = first;
-    }
+    g_foundWord = foundWord;
     g_yawAddress = found;
     g_foundFor = soldier;
     g_searching = false;
@@ -1960,7 +1965,10 @@ lookresume::Step ResumeFound(float turn) {
     g_havePitch = true;
     g_mismatchSince = 0;
     g_quickSince = 0;
-    g_foundWord = 0;  // (a scene's end, the campaign's: not judged by its block, as before)
+    {
+        float y = 0.0f, p = 0.0f;
+        g_foundWord = Together() && SlotShaped(r.address, y, p) ? r.word : 0;  // (its block's as the scene began; the campaign: not judged, as before)
+    }
     g_yawAddress = r.address;
     g_foundFor = r.soldier;
     const int slots = FindSlots(r.address);

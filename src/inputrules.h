@@ -856,7 +856,7 @@ constexpr unsigned long long kBViewHoldMs = 700, kGrenadeTapMs = 150, kBReloadHo
 // Whether a tap of the magazine button may start the game's own reload on a held gun that has no magazine by hand. Together mode's B never does (the
 // owner, 2026-12-23: nothing on a paddle gun but "the same option on all guns to HOLD B to start a manual reload. Otherwise no other functionality"):
 // StepB's hold is the reload. A script's tap (F16, the pouch's reach) and the campaign's X do, as before.
-inline bool TapReloads(bool togetherB, bool fromScript) { return !togetherB || fromScript; }
+inline bool TapReloads(bool togetherB, bool notTheButton) { return !togetherB || notTheButton; }
 struct BState {
     bool down = false;
     unsigned long long since = 0;  // when it went down
