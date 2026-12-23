@@ -82,6 +82,7 @@ int main() {
     }
     {
         const drykept::Told t{true, 5000};
+        Check(drykept::MayLead(1, 17) && drykept::MayLead(17, 1) && !drykept::MayLead(2, 1), "g6", "a jump may be the next gun's count, the last round fired isn't");
         Check(drykept::AtAway(t, false, 5400) && !drykept::AtAway(t, false, 6100) && drykept::AtAway({}, true, 400), "g6",
               "the next gun's count, told just before the change: the gun as it was; a second on, or none told: as it is");
     }

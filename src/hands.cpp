@@ -11077,7 +11077,7 @@ void Update(const XrPosef& head) {
             const pickrules::DryOut dry = pickrules::SeeDry(d);
             s_nameWaits = dry.what == pickrules::DrySeen::kWaiting ? s_nameWaits + 1 : 0;
             static bool s_saidOther = false;
-            if (dry.what == pickrules::DrySeen::kRunDry || dry.what == pickrules::DrySeen::kReloaded)
+            if ((dry.what == pickrules::DrySeen::kRunDry || dry.what == pickrules::DrySeen::kReloaded) && drykept::MayLead(d.was, d.now))
                 s_dryTold = {g_heldDry, GetTickCount64()};
             switch (dry.what) {
             case pickrules::DrySeen::kRunDry:

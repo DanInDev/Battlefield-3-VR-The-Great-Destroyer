@@ -18,6 +18,8 @@ struct Told {
     bool before = false;        // dry before the count last said otherwise
     unsigned long long at = 0;  // ... when (0: never)
 };
+// Can that count have been the next gun's? A rise may; a fall only when it's a jump: the last round fired takes one (2 -> 1, 1 being empty: ammo::Get).
+inline bool MayLead(int was, int now) { return now > was || was - now > 1; }
 inline bool AtAway(const Told& t, bool dry, unsigned long long nowMs) {
     return t.at && nowMs - t.at < kCountLeadsMs ? t.before : dry;
 }
