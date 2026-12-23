@@ -494,6 +494,12 @@ const Spec kSpecs[] = {
     {"qbu", {-0.0124f, -0.1836f, 0.0391f}, {0.0124f, -0.0923f, 0.1094f}, 0.000f, 0.0f, 0.130f, 0.013f, 10, 1.15f},
     // The SKS's (sksrows.h kBoxMin/kBoxMax): 20 rounds; its empty weight an approximate figure.
     {"sks", {-0.0110f, -0.2234f, 0.1060f}, {0.0111f, -0.0887f, 0.2257f}, 0.020f, 0.0f, 0.140f, 0.0165f, 20, 1.15f},
+    // The PP-19's (pp19rows.h kBoxMin/kBoxMax): 55 rounds; its empty weight an approximate figure.
+    {"pp19", {-0.0277f, -0.2009f, -0.1333f}, {0.0273f, -0.1288f, 0.1121f}, 0.000f, 0.0f, 0.200f, 0.01f, 55, 1.15f},
+    // The QBB-95's (qbbrows.h kBoxMin/kBoxMax): 75 rounds; its empty weight an approximate figure.
+    {"qbb", {-0.0375f, -0.2495f, 0.0337f}, {0.1036f, -0.0883f, 0.1215f}, 0.000f, 0.0f, 0.450f, 0.013f, 75, 1.15f},
+    // The MG36's (mg36rows.h kBoxMin/kBoxMax): 50 rounds; its empty weight an approximate figure.
+    {"mg36", {-0.1156f, -0.1881f, 0.0359f}, {0.1166f, -0.0839f, 0.1134f}, 0.000f, 0.0f, 1.000f, 0.012f, 50, 1.15f},
     // The M60E4's (m60rows.h kBoxMin/kBoxMax): its steel belt box, 14.5 by 14.5 by 11.5 cm, a hundred linked 7.62x51 (25 g each with its link); about
     // 0.6 kg empty (the PKP's figure: an approximate one); the PKP's dull bounce.
     {"m60", {-0.0148f, -0.2368f, -0.0015f}, {0.1307f, -0.0920f, 0.1130f}, 0.0f, 0.0f, 0.60f, 0.025f, 100, 0.6f},

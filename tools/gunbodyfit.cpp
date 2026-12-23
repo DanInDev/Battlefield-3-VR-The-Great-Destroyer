@@ -55,6 +55,9 @@
 #include "../src/l86rows.h"
 #include "../src/qburows.h"
 #include "../src/sksrows.h"
+#include "../src/pp19rows.h"
+#include "../src/qbbrows.h"
+#include "../src/mg36rows.h"
 #include "../src/m60rows.h"  // (its belt's laid table comes with its header)
 #include "meshdump.h"
 
@@ -282,6 +285,12 @@ const Gun kGuns[] = {
     {"qbu", "QBU-88", "Qbu", 13365, 0, 2, 2, 1u << 0, 4.1f, 0.013f, 10, 1.0f, kMetal, false, {}, {}, {}},
     // The SKS (dumped live 2026-12-23, build\skslive, sksrows.h): its trigger left out; gunweights.h's weight.
     {"sks", "SKS", "Sks", 21366, 0, 2, 2, 1u << 0, 3.85f, 0.0165f, 20, 1.0f, kMetal, false, {}, {}, {}},
+    // The PP-19 (dumped live 2026-12-23, build\pp19live, pp19rows.h): its trigger left out; gunweights.h's weight.
+    {"pp19", "PP-19", "Pp19", 14952, 0, 2, 2, 1u << 0, 2.1f, 0.01f, 55, 1.0f, kMetal, false, {}, {}, {}},
+    // The QBB-95 (dumped live 2026-12-23, build\qbblive, qbbrows.h): its trigger left out; gunweights.h's weight.
+    {"qbb", "QBB-95", "Qbb", 20373, 0, 3, 3, 1u << 1, 3.95f, 0.013f, 75, 1.0f, kMetal, false, {}, {}, {}, 0.0f, 0.0f, 0, false, {-0.029f, 0.009f, 0.557f}},
+    // The MG36 (dumped live 2026-12-23, build\mg36live, mg36rows.h): its trigger left out; gunweights.h's weight.
+    {"mg36", "MG36", "Mg36", 22500, 0, 4, 4, 1u << 1, 3.6f, 0.012f, 50, 1.0f, kMetal, false, {}, {}, {}},
     // The 870 MCS (src/r870rows.h: from the game's own files, never dumped in play): frame bone 3; its carrier 1 and its slide 2 (the fore-end and its
     // bolt) move; its sights' dots (24/12696) lie inside its box and its shells are in its tube, so no part drawn apart is added. Its dump is the mesh
     // as gamesounds --mesh writes it, its palette the skeleton at rest (pumptest --rest). 3.4 kg (the 870 MCS's public figure with its 18-inch barrel);

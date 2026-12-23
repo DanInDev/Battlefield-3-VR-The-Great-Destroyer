@@ -21,9 +21,6 @@ inline constexpr Weight kWeights[] = {
     {"M82A3", 14.0f, 0.114f},       // without its scope; .50 BMG
     // The expansions' guns and three more held by the shipped rows (gunshipped.h), 2026-12-23: approximate public figures.
     {"L96", 6.5f, 0.025f},
-    {"MG36", 3.6f, 0.012f},
-    {"PP-19", 2.1f, 0.01f},
-    {"QBB-95", 3.95f, 0.013f},
     {"MK3A1", 4.6f, 0.045f},
     {"JNG-90", 6.4f, 0.024f},
     {"LSAT", 4.2f, 0.0085f},

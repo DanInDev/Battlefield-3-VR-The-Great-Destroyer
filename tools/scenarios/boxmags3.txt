@@ -1,0 +1,87 @@
+title the PP-19, QBB-95 and MG36 by a scripted left hand: magazine, handle, a shot, on a server (#75, #77, headset row 176)
+# heldtest starts again only from 0.
+bench set "standin 1"
+# PP-19
+sim 0 left lost
+sim 0 right lost
+bench set "heldtest 0"
+rcon bfvr.sync give {me} Weapons/XP1_PP-19/U_PP-19 0
+bench key 1
+log 8 Rifle: its scatter's numbers found in [1-9]
+wait 4
+rcon bfvr.sync ammo {me} empty
+wait 1
+bench set "heldtest 1"
+log 8 Held magazine: pulled out by hand
+log 8 Held magazine: near the well: going home by itself
+log 8 Held magazine: the lever let go of, drawn [0-9]+ mm
+log 2 Held magazine: a round chambered
+wait 1
+rcon bfvr.sync ammo {me}
+answer XP1_PP-19/PP-19 54/0 .*last=\S+ in, Weapons/XP1_PP-19/PP-19 0/
+bench set "heldtest 0"
+sim 0 right 0.10 -0.50 -0.12 0 -20 0
+sim 0.6 right squeeze 1 over 0.1
+sim 0.9 right 0.15 -0.25 -0.35 0 0 0 over 0.3
+wait 3
+sim 0 right trigger 1
+sim 0.05 right trigger 0
+wait 1
+rcon bfvr.sync ammo {me}
+answer XP1_PP-19/PP-19 (?!54/)\d+/0
+# QBB-95
+sim 0 left lost
+sim 0 right lost
+bench set "heldtest 0"
+rcon bfvr.sync give {me} Weapons/XP1_QBB-95/U_QBB-95 0
+bench key 1
+log 8 Rifle: its scatter's numbers found in [1-9]
+wait 4
+rcon bfvr.sync ammo {me} empty
+wait 1
+bench set "heldtest 1"
+log 8 Held magazine: pulled out by hand
+log 8 Held magazine: near the well: going home by itself
+log 8 Held magazine: the lever let go of, drawn [0-9]+ mm
+log 2 Held magazine: a round chambered
+wait 1
+rcon bfvr.sync ammo {me}
+answer XP1_QBB-95/QBB-95 75/0 .*last=\S+ in, Weapons/XP1_QBB-95/QBB-95 0/
+bench set "heldtest 0"
+sim 0 right 0.10 -0.50 -0.12 0 -20 0
+sim 0.6 right squeeze 1 over 0.1
+sim 0.9 right 0.15 -0.25 -0.35 0 0 0 over 0.3
+wait 3
+sim 0 right trigger 1
+sim 0.05 right trigger 0
+wait 1
+rcon bfvr.sync ammo {me}
+answer XP1_QBB-95/QBB-95 (?!75/)\d+/0
+# MG36
+sim 0 left lost
+sim 0 right lost
+bench set "heldtest 0"
+rcon bfvr.sync give {me} Weapons/XP1_MG36/U_MG36 0
+bench key 1
+log 8 Rifle: its scatter's numbers found in [1-9]
+wait 4
+rcon bfvr.sync ammo {me} empty
+wait 1
+bench set "heldtest 1"
+log 8 Held magazine: pulled out by hand
+log 8 Held magazine: near the well: going home by itself
+log 8 Held magazine: the lever let go of, drawn [0-9]+ mm
+log 2 Held magazine: a round chambered
+wait 1
+rcon bfvr.sync ammo {me}
+answer XP1_MG36/MG36 50/0 .*last=\S+ in, Weapons/XP1_MG36/MG36 0/
+bench set "heldtest 0"
+sim 0 right 0.10 -0.50 -0.12 0 -20 0
+sim 0.6 right squeeze 1 over 0.1
+sim 0.9 right 0.15 -0.25 -0.35 0 0 0 over 0.3
+wait 3
+sim 0 right trigger 1
+sim 0.05 right trigger 0
+wait 1
+rcon bfvr.sync ammo {me}
+answer XP1_MG36/MG36 (?!50/)\d+/0

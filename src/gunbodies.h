@@ -1631,6 +1631,89 @@ inline constexpr float kSksHull[21][3] = {
 inline constexpr loose::Spec kSks{.name = "sksgun", .boxMin = {-0.0209f, -0.0872f, -0.0794f}, .boxMax = {0.0211f, 0.0987f, 0.9463f}, .sweep = 0.0f, .sag = 0.0f,
     .massEmpty = 3.8500f, .massRound = 0.0165f, .capacity = 20, .bounce = 1.0000f, .keep = true, .hull = kSksHull, .hullPoints = 21};
 
+// PP-19: 14952@0, frame bone 2, core bone 2 (4782 of 5709 vertices), nothing left out;
+// kept 5709 vertices; its middle (-0.001 0.002 0.371), its footprint 1.6 cm wide, its keel at x 0.005; 18 hull points, the rest from 13.
+inline constexpr float kPp19Hull[18][3] = {
+    {0.0055f, -0.0610f, 0.0144f},  // keel back
+    {0.0055f, -0.1102f, 0.2629f},  // keel middle
+    {0.0055f, -0.0548f, 0.5960f},  // keel front
+    {-0.0028f, 0.0299f, 0.0129f},  // back end
+    {0.0039f, 0.0278f, 0.6733f},  // front end
+    {-0.0264f, -0.0288f, 0.6160f},  // bottom, wide
+    {0.0260f, -0.0288f, 0.6160f},  // bottom, wide
+    {-0.0040f, 0.0702f, 0.6294f},  // gap
+    {-0.0109f, -0.0532f, 0.0155f},  // gap
+    {-0.0299f, 0.0348f, 0.4092f},  // gap
+    {0.0225f, 0.0384f, 0.4465f},  // gap
+    {-0.0098f, 0.0208f, 0.6719f},  // gap
+    {0.0018f, 0.0585f, 0.2534f},  // gap
+    {0.0108f, 0.0670f, 0.4399f},  // gap
+    {-0.0110f, 0.0668f, 0.4402f},  // gap
+    {0.0055f, -0.0479f, 0.6160f},  // gap
+    {-0.0164f, -0.0426f, 0.6160f},  // gap
+    {-0.0264f, -0.0119f, 0.6160f},  // gap
+};
+inline constexpr loose::Spec kPp19{.name = "pp19gun", .boxMin = {-0.0208f, -0.0880f, 0.0406f}, .boxMax = {0.0198f, 0.0924f, 0.7011f}, .sweep = 0.0f, .sag = 0.0f,
+    .massEmpty = 2.1000f, .massRound = 0.0100f, .capacity = 55, .bounce = 1.0000f, .keep = true, .hull = kPp19Hull, .hullPoints = 18};
+
+// QBB-95: 20373@0, frame bone 3, core bone 3 (5366 of 7280 vertices), nothing left out;
+// kept 7280 vertices; its middle (0.006 -0.003 0.254), its footprint 10.5 cm wide, no keel (it may stand on it); 22 hull points, the rest from 18.
+inline constexpr float kQbbHull[22][3] = {
+    {0.0331f, -0.1662f, 0.1366f},  // rest face
+    {0.0331f, -0.1675f, 0.1168f},  // rest face
+    {0.0148f, -0.1654f, 0.1223f},  // rest face
+    {-0.0250f, 0.0013f, -0.0339f},  // rest face
+    {-0.0241f, 0.0289f, -0.0633f},  // rest face
+    {0.0106f, 0.1148f, 0.2067f},  // rest face
+    {-0.0002f, 0.0062f, 0.7695f},  // gap
+    {0.1012f, -0.0801f, 0.1093f},  // gap
+    {0.0081f, 0.1262f, 0.5679f},  // gap
+    {-0.0369f, -0.1581f, 0.1542f},  // gap
+    {0.0123f, 0.0589f, -0.0633f},  // gap
+    {0.0143f, -0.0525f, -0.0591f},  // gap
+    {0.0684f, -0.1529f, 0.1700f},  // gap
+    {-0.0099f, 0.1223f, 0.5679f},  // gap
+    {0.0082f, 0.0209f, 0.7695f},  // gap
+    {0.0901f, -0.1407f, 0.1127f},  // gap
+    {-0.0085f, 0.0209f, 0.7695f},  // gap
+    {-0.0204f, -0.0393f, -0.0629f},  // gap
+    {-0.0102f, 0.1144f, 0.2040f},  // gap
+    {0.0341f, 0.0268f, -0.0530f},  // gap
+    {-0.0098f, 0.0617f, -0.0633f},  // gap
+    {-0.0290f, 0.0090f, 0.5570f},  // extra
+};
+inline constexpr loose::Spec kQbb{.name = "qbbgun", .boxMin = {-0.0255f, -0.1306f, -0.1635f}, .boxMax = {0.0375f, 0.1249f, 0.6716f}, .sweep = 0.0f, .sag = 0.0f,
+    .massEmpty = 3.9500f, .massRound = 0.0130f, .capacity = 75, .bounce = 1.0000f, .keep = true, .hull = kQbbHull, .hullPoints = 22};
+
+// MG36: 22500@0, frame bone 4, core bone 4 (6304 of 8144 vertices), nothing left out;
+// kept 8144 vertices; its middle (0.000 0.011 0.416), its footprint 2.4 cm wide, its keel at x 0.006; 22 hull points, the rest from 15.
+inline constexpr float kMg36Hull[22][3] = {
+    {0.0062f, -0.0776f, 0.0367f},  // keel back
+    {0.0062f, -0.1014f, 0.2747f},  // keel middle
+    {0.0062f, 0.0179f, 0.8921f},  // keel front
+    {-0.0950f, -0.0648f, 0.3770f},  // bottom, wide
+    {0.0961f, -0.0648f, 0.3770f},  // bottom, wide
+    {-0.0111f, 0.0942f, 0.2830f},  // gap
+    {-0.0087f, 0.0456f, 0.0382f},  // gap
+    {0.1071f, 0.0056f, 0.3792f},  // gap
+    {-0.1031f, 0.0088f, 0.4194f},  // gap
+    {0.0075f, 0.0825f, 0.5459f},  // gap
+    {-0.0051f, 0.0334f, 0.8921f},  // gap
+    {0.0110f, 0.0450f, 0.0427f},  // gap
+    {0.0111f, 0.0942f, 0.2830f},  // gap
+    {-0.1155f, -0.0249f, 0.3717f},  // gap
+    {0.1166f, -0.0249f, 0.3717f},  // gap
+    {-0.1060f, 0.0040f, 0.3678f},  // gap
+    {-0.0110f, -0.0657f, 0.0375f},  // guard
+    {0.0992f, 0.0143f, 0.4187f},  // gap
+    {0.0822f, -0.0703f, 0.3894f},  // gap
+    {0.1041f, -0.0449f, 0.4266f},  // gap
+    {-0.1099f, -0.0322f, 0.4249f},  // gap
+    {0.1129f, -0.0180f, 0.4230f},  // gap
+};
+inline constexpr loose::Spec kMg36{.name = "mg36gun", .boxMin = {-0.0249f, -0.0866f, -0.0138f}, .boxMax = {0.0252f, 0.1091f, 0.8461f}, .sweep = 0.0f, .sag = 0.0f,
+    .massEmpty = 3.6000f, .massRound = 0.0120f, .capacity = 50, .bounce = 1.0000f, .keep = true, .hull = kMg36Hull, .hullPoints = 22};
+
 // M60E4: 25248@2832, frame bone 5, core bone 5 (7451 of 10606 vertices), nothing left out;
 // kept 11870 vertices; its middle (0.027 0.015 0.373), its footprint 3.3 cm wide, its keel at x 0.000; 22 hull points, the rest from 21.
 // added its belt lying in the feed (2832@0).
@@ -1835,6 +1918,9 @@ inline constexpr Body kBodies[] = {
     {"l86", &kL86, {-0.0347f, -0.1448f, -0.0745f}, {0.0347f, 0.0765f, 0.8242f}, kMetal, 11},
     {"qbu", &kQbu, {-0.0385f, -0.1216f, -0.0078f}, {0.0215f, 0.0616f, 0.9131f}, kMetal, 16},
     {"sks", &kSks, {-0.0250f, -0.1321f, 0.0085f}, {0.0209f, 0.0746f, 1.0342f}, kMetal, 13},
+    {"pp19", &kPp19, {-0.0299f, -0.1102f, 0.0129f}, {0.0273f, 0.0702f, 0.6733f}, kMetal, 13},
+    {"qbb", &kQbb, {-0.0375f, -0.1682f, -0.0656f}, {0.1036f, 0.1296f, 0.7695f}, kMetal, 18},
+    {"mg36", &kMg36, {-0.1156f, -0.1014f, 0.0332f}, {0.1166f, 0.0942f, 0.8931f}, kMetal, 15},
     {"m60", &kM60, {-0.0780f, -0.1660f, -0.1432f}, {0.2103f, 0.1097f, 1.0322f}, kHeavy, 21},
     {"m40a5", &kM40a5, {-0.0571f, -0.1160f, 0.0696f}, {0.0207f, 0.0670f, 1.2061f}, kMetal, 14},
     {"sv98", &kSv98, {-0.0512f, -0.1342f, 0.0147f}, {0.0282f, 0.0880f, 1.2812f}, kMetal, 16},

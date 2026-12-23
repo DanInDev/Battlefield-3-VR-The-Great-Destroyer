@@ -61,12 +61,34 @@ vertex of the handle within 0.4 mm. Until then a gun's handle either swung (the 
 | the handle, empty reload | not touched | 10.75 cm | not touched | 12.89 cm | 8.41 cm |
 | the two vaults' step | 2.5 | 2.5 | 3.5 | 3.5 | 2.5 |
 
-- **Two magazines in the mesh:** the QBZ-95B and the QBU-88 carry a spare a metre behind the gun, which their reloads bring in while the first one goes
+- **Two magazines in the mesh:** the QBZ-95B and the QBU-88 carry a spare behind the gun (a metre, and 0.6 m), which their reloads bring in while the first one goes
   back there. It's hidden with a hand's reload (`HeldMagBones::spareColour`).
 - **The vaults** were read in the bench client's memory this time, all of them: three light machine guns and the QBU-88 have 3.5, not 2.5.
 - **The QBU-88 and the SKS hold no bolt open here.** A magazine fired dry (`_shots.bin`) sends the handle home after the last shot, though the real ones
   hold it back. As the drawn gun does: the handle is drawn after every empty magazine.
 - **DERIVED:** the AUG's travel (10 cm; nothing in the game ever moves its handle) and the L86A2's (the L85A2's 9.3 cm); the ports, releases and catches.
 - **The sights' reference drifts.** The place of the zoomed eye moved 6 cm, then 21, sideways during one run of fourteen guns in one life. Each gun's was taken
-  again between two readings of the PDW-R, and kept only where those two agree (0.0 mm apart). For the L86A2 and the SKS only one side was good; both heights are the first run's too.
+  again between two readings of the PDW-R, and kept only where those two agree (0.0 mm apart). For the L86A2 and the SKS only one side was good, and the later life's
+  files have taken the QBU-88's and the SKS's second reading's place; all five heights are the first run's too, within 0.1 mm.
 - **A PDW's magazine** needs `NoSecondaryAccessory`: given with `NoPrimaryAccessory` the M5K has none at all (its magazine 390/237, rounds 237/0).
+
+## The PP-19, QBB-95 and MG36
+
+`src/pp19rows.h`, `qbbrows.h`, `mg36rows.h`; `build\pp19live` and so on. Held to their dumps and recordings by `boxmagtest`, reloaded by
+`tools/scenarios/boxmags3.txt`.
+
+| | PP-19 | QBB-95 | MG36 |
+|---|---|---|---|
+| body, frame bone | 14952/0, 2 | 20373/0, 3 | 22500/0, 4 |
+| the magazine's bone | 3 | 0 | 0 |
+| rounds | none | 312/20373 | 312/22500 |
+| rocked in | 32 degrees | 15 degrees, from 4.5 cm down | 20 degrees, from 8.5 cm down |
+| the handle, empty reload | 2.62 cm | 11.63 cm | swung out 90 degrees, 10.5 cm |
+| the two vaults' step | 2.5 | 3.5 | 3.5 |
+
+- **The PP-19's magazine is its front grip.** The game's own palm rests on its front half (z 0.502) and its reload takes it by its back end (z 0.411), so a
+  hand within 4.5 cm ahead of the back end takes the magazine, and one further on holds the gun. `boxmagtest` holds both.
+- **The drums** are taken anywhere across them (`handmag::Gun::wide`, the M249's pouch). The QBB-95's hangs 3 cm off to the left: a right hand holds it as
+  it took it.
+- **The MG36's handle is the G36C's:** its bone 3 swings about z 0.4777 while bone 2, the carrier, goes back. Both of its reloads begin with the carrier 9.4 cm
+  back, a full magazine or none: a look of the game's, not a hold-open.

@@ -119,8 +119,8 @@ log 3 Input: B held with a gun in hand on a server
 wait 7
 rcon bfvr.sync ammo {me}
 answer  [1-9]\d*/0 holds
-# the QBZ-95B
-rcon bfvr.sync give {me} Weapons/XP1_QBZ-95B/U_QBZ-95B 0
+# the LSAT
+rcon bfvr.sync give {me} Weapons/XP2_LSAT/U_LSAT 0
 wait 1
 bench key 2
 wait 3

@@ -1166,7 +1166,8 @@ static Result Step(const Frame& f) {
         // hand going for the handle from under it has it (the review of 2026-11-18: the M249's own fitted hold from under its handle, 6.0 cm from the
         // knob and 5.7 from the pouch's line, 1.4 cm above the pouch, took the box with the cover up).
         const bool boxFirst = gun.wide && onMagazine && !f.wellEmpty && (!gun.belt || g_lid > 0.5f) && Length(from) < toLever && onGun[1] < gun.top[1] &&
-                              palmFaces[1] <= kLeverPalmUnder;
+                              palmFaces[1] <= kLeverPalmUnder ||
+                              (gun.nearer && onMagazine && !f.wellEmpty && Length(from) < toLever && onGun[1] < gun.top[1]);
         // A belt fed gun: the belt hanging out of its box; its lid; before all else.
         float pinched[3] = {};
         if (gun.belt) {

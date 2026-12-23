@@ -71,10 +71,10 @@ still to come for most of them.
 | G53 | Carbine | yes, its own fit | by hand | by its own row (g53rows.h); by hand on our server 2026-12-23 |
 | QBZ-95B | Carbine | yes, its own fit | by hand | by its own row (qbzrows.h); by hand on our server 2026-12-23 |
 | MTAR-21 | Carbine | yes, its own fit | by hand | by its own row (mtar21rows.h); by hand on our server 2026-12-23 |
-| PP-19 | PDW | yes, learned | game reload only (right A held) | held by a shipped row (gunshipped.h, 2026-12-23) |
+| PP-19 | PDW | yes, its own fit | by hand | by its own row (pp19rows.h); by hand on our server 2026-12-23 |
 | M5K | PDW | yes, learned | game reload only (right A held) | held by a shipped row (gunshipped.h, 2026-12-23) |
-| QBB-95 | LMG | yes, learned | game reload only (right A held) | held by a shipped row (gunshipped.h, 2026-12-23) |
-| MG36 | LMG | yes, learned | game reload only (right A held) | held by a shipped row (gunshipped.h, 2026-12-23) |
+| QBB-95 | LMG | yes, its own fit | by hand | by its own row (qbbrows.h); by hand on our server 2026-12-23 |
+| MG36 | LMG | yes, its own fit | by hand | by its own row (mg36rows.h); by hand on our server 2026-12-23 |
 | L86A2 | LMG | yes, its own fit | by hand | by its own row (l86rows.h); by hand on our server 2026-12-23 |
 | LSAT | LMG | yes, learned | game reload only (right A held) | held by a shipped row (gunshipped.h, 2026-12-23) |
 | MK3A1 | Shotgun | yes, learned | game reload only (right A held) | held by a shipped row (gunshipped.h, 2026-12-23) |

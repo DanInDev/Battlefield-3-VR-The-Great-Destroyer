@@ -105,6 +105,9 @@
 #include "../src/l86rows.h"
 #include "../src/qburows.h"
 #include "../src/sksrows.h"
+#include "../src/pp19rows.h"
+#include "../src/qbbrows.h"
+#include "../src/mg36rows.h"
 #include "../src/m40a5rows.h"
 #include "../src/sv98rows.h"
 #include "../src/m98brows.h"
@@ -289,6 +292,9 @@ struct SideCheck {
     float leastDet = 1e9f, leastS = 1e9f;
     std::string first;
 };
+// (A hand open right round a wide tube has its thumb across from its knuckles, where s says nothing: the PP-19's, 5.5 cm, the game's own left hand on it at
+// 0.00 before anything is done to it, 2026-12-23. Its determinants alone tell it from a mirrored one.)
+bool WideOpen(const char* what) { return std::strstr(what, "kPp19Fingers") != nullptr; }
 void OnSide(SideCheck& c, int side, const float (*bones)[12], const char* what) {
     bool ok = true;
     for (int b = 0; b < Bones(side); ++b) {
@@ -298,8 +304,12 @@ void OnSide(SideCheck& c, int side, const float (*bones)[12], const char* what) 
     }
     const float s = SideOf(side, bones);
     const float along = s * (g_sign[side] > 0.0f ? 1.0f : -1.0f);
-    c.leastS = std::min(c.leastS, along);
-    ok = ok && along > 0.1f;
+    if (!WideOpen(what)) {
+        c.leastS = std::min(c.leastS, along);
+        ok = ok && along > 0.1f;
+    } else {
+        ok = ok && along > -0.1f;
+    }
     if (!ok && c.ok)
         c.first = what;
     c.ok = c.ok && ok;
@@ -433,6 +443,9 @@ const Named kLeftTables[] = {
     {"src/magposes/l86.h", "kL86Fingers", magposes::kL86Fingers},
     {"src/magposes/qbu.h", "kQbuFingers", magposes::kQbuFingers},
     {"src/magposes/sks.h", "kSksFingers", magposes::kSksFingers},
+    {"src/magposes/pp19.h", "kPp19Fingers", magposes::kPp19Fingers},
+    {"src/magposes/qbb.h", "kQbbFingers", magposes::kQbbFingers},
+    {"src/magposes/mg36.h", "kMg36Fingers", magposes::kMg36Fingers},
     {"src/magposes/pp2000_lever.h", "kPp2000LeverFingers", magposes::kPp2000LeverFingers},
     {"src/magposes/m60.h", "kM60Fingers", magposes::kM60Fingers},
     {"src/magposes/m60_lever_over.h", "kM60LeverOverFingers", magposes::kM60LeverOverFingers},
@@ -559,6 +572,9 @@ const NamedHold kHolds[] = {
     {"src/magposes/l86.h", "kL86Hold", magposes::kL86Hold},
     {"src/magposes/qbu.h", "kQbuHold", magposes::kQbuHold},
     {"src/magposes/sks.h", "kSksHold", magposes::kSksHold},
+    {"src/magposes/pp19.h", "kPp19Hold", magposes::kPp19Hold},
+    {"src/magposes/qbb.h", "kQbbHold", magposes::kQbbHold},
+    {"src/magposes/mg36.h", "kMg36Hold", magposes::kMg36Hold},
     {"src/magposes/pp2000_lever.h", "kPp2000LeverHold", magposes::kPp2000LeverHold},
     {"src/magposes/m60.h", "kM60Hold", magposes::kM60Hold},
     {"src/magposes/m60_lever_over.h", "kM60LeverOverHold", magposes::kM60LeverOverHold},
@@ -624,6 +640,9 @@ const GunRow kGuns[] = {
     {"L86A2", &l86rows::kMag},  // (l86rows.h)
     {"QBU-88", &qburows::kMag},  // (qburows.h)
     {"SKS", &sksrows::kMag},  // (sksrows.h)
+    {"PP-19", &pp19rows::kMag},  // (pp19rows.h)
+    {"QBB-95", &qbbrows::kMag},  // (qbbrows.h)
+    {"MG36", &mg36rows::kMag},  // (mg36rows.h)
     {"M40A5", &m40a5rows::kMag},  // (m40a5rows.h)
     {"SV-98", &sv98rows::kMag},   // (sv98rows.h)
     {"M98B", &m98brows::kMag},    // (m98brows.h)

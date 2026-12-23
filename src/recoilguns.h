@@ -627,7 +627,7 @@ inline constexpr Row kRows[] = {
       .roll = 0.9f, .yaw = 0.25f, .jitter = 0.1f, .burstFirst = 1.0f, .heldShare = 0.0f},
      0.0f, {1.0f, 1.0f, 1.0f, 0.75f, 0.75f, 0.5f, 0.75f, 0.5f}},
     // MG36: physics, a placeholder: 1.5 sqrt(1.2) = 1.6 cm, 1.8 sqrt(1.4 / 1.2) = 1.9 deg
-    {"MG36", "weapons/xp1_mg36/mg36", nullptr, recoil::Kind::kMg, 22500, 750.0f, 550.0f, 51, 1,
+    {"MG36", "weapons/xp1_mg36/mg36", "mg36", recoil::Kind::kMg, 22500, 750.0f, 550.0f, 51, 1,
      {0.4f, -0.3f, 0.1f, 13.0f, 1.8f, 0.1f, 250.0f, 0.35f},
      {{0.4f, 0.4f}, {0.4f, 0.4f}, {0.4f, 0.4f}}, {{-0.3f, -0.3f}, {-0.3f, -0.3f}, {-0.3f, -0.3f}},
      {{0.1f, 0.1f}, {0.1f, 0.1f}, {0.1f, 0.1f}}, {{13.0f, 13.0f}, {13.0f, 13.0f}, {13.0f, 13.0f}},
@@ -636,7 +636,7 @@ inline constexpr Row kRows[] = {
       .roll = 0.9f, .yaw = 0.25f, .jitter = 0.1f, .burstFirst = 1.0f},
      0.0f, {1.0f, 1.0f, 1.0f, 0.75f, 0.75f, 0.5f, 0.75f, 0.5f}},
     // PP-19: physics, a placeholder: 1.5 sqrt(1.0) = 1.5 cm, 1.8 sqrt(1.1 / 1.2) = 1.7 deg
-    {"PP-19", "weapons/xp1_pp-19/pp-19", nullptr, recoil::Kind::kSmg, 14952, 900.0f, 320.0f, 55, 1,
+    {"PP-19", "weapons/xp1_pp-19/pp-19", "pp19", recoil::Kind::kSmg, 14952, 900.0f, 320.0f, 55, 1,
      {0.2f, -0.3f, 0.3f, 20.0f, 1.5f, 0.1f, 250.0f, 0.35f},
      {{0.2f, 0.2f}, {0.2f, 0.2f}, {0.2f, 0.2f}}, {{-0.3f, -0.3f}, {-0.3f, -0.3f}, {-0.3f, -0.3f}},
      {{0.3f, 0.3f}, {0.3f, 0.3f}, {0.3f, 0.3f}}, {{20.0f, 20.0f}, {20.0f, 20.0f}, {20.0f, 20.0f}},
@@ -645,7 +645,7 @@ inline constexpr Row kRows[] = {
       .roll = 0.9f, .yaw = 0.25f, .jitter = 0.1f, .burstFirst = 1.0f},
      0.0f, {1.0f, 1.0f, 1.0f, 0.75f, 0.75f, 0.5f, 0.75f, 0.5f}},
     // QBB-95: physics, a placeholder: 1.5 sqrt(1.2) = 1.6 cm, 1.8 sqrt(1.4 / 1.2) = 1.9 deg
-    {"QBB-95", "weapons/xp1_qbb-95/qbb-95", nullptr, recoil::Kind::kMg, 20373, 650.0f, 670.0f, 76, 1,
+    {"QBB-95", "weapons/xp1_qbb-95/qbb-95", "qbb", recoil::Kind::kMg, 20373, 650.0f, 670.0f, 76, 1,
      {0.37f, -0.2f, 0.3f, 13.0f, 2.0f, 0.1f, 250.0f, 0.35f},
      {{0.37f, 0.37f}, {0.37f, 0.37f}, {0.37f, 0.37f}}, {{-0.2f, -0.2f}, {-0.2f, -0.2f}, {-0.2f, -0.2f}},
      {{0.3f, 0.3f}, {0.3f, 0.3f}, {0.3f, 0.3f}}, {{13.0f, 13.0f}, {13.0f, 13.0f}, {13.0f, 13.0f}},

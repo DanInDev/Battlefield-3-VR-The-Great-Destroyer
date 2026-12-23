@@ -735,7 +735,10 @@ int main(int argc, char** argv) {
         if (another)
             outer = nullptr;
         const float footprint = outer ? outer->footprint : footprintOf(*b.spec);
-        rows.push_back({b.shape, b.spec, b.hullMin, b.hullMax, b.restFrom, outer, footprint, footprint < 0.04f, true, std::strcmp(b.shape, "at4") == 0,
+        // (The MG36's bottom is its grip's end and, 2.5 cm higher and 13 cm ahead, its two drums' undersides, 18 cm apart: three feet it can stand on, though
+        // its lowest part alone is under 4 cm wide. The wide bottom's rules.)
+        const bool onDrums = std::strcmp(b.shape, "mg36") == 0;
+        rows.push_back({b.shape, b.spec, b.hullMin, b.hullMax, b.restFrom, outer, footprint, footprint < 0.04f && !onDrums, true, std::strcmp(b.shape, "at4") == 0,
                         std::strcmp(b.shape, "pkp") == 0 || std::strcmp(b.shape, "sv98") == 0 || std::strcmp(b.shape, "type88") == 0, b.spec->hullPoints > bodyfit::kMostHull});
         rows.back().footKnown = outer != nullptr;
         rows.back().leansOnBox = std::strcmp(b.shape, "m60") == 0;

@@ -27,6 +27,9 @@
 #include "../src/l86rows.h"
 #include "../src/qburows.h"
 #include "../src/sksrows.h"
+#include "../src/pp19rows.h"
+#include "../src/qbbrows.h"
+#include "../src/mg36rows.h"
 #include "../src/m417rows.h"
 #include "../src/mtar21rows.h"
 #include "../src/scarlrows.h"
@@ -83,7 +86,10 @@ const Row kRows[] = {ROW(famasrows, "famas", "FAMAS", 30, famasrows::kRoundsCoun
                      ROW(qbzrows, "qbz", "QBZ-95B", 36, qbzrows::kRoundsCount, qbzrows::kRoundsStart, -1, true),
                      ROW(l86rows, "l86", "L86A2", 37, 0, 0, -1, false),
                      ROW(qburows, "qbu", "QBU-88", 38, qburows::kRoundsCount, qburows::kRoundsStart, -1, true),
-                     ROW(sksrows, "sks", "SKS", 39, 0, 0, -1, true)};
+                     ROW(sksrows, "sks", "SKS", 39, 0, 0, -1, true),
+                     ROW(pp19rows, "pp19", "PP-19", 40, 0, 0, -1, true),
+                     ROW(qbbrows, "qbb", "QBB-95", 41, qbbrows::kRoundsCount, qbbrows::kRoundsStart, -1, true),
+                     ROW(mg36rows, "mg36", "MG36", 42, mg36rows::kRoundsCount, mg36rows::kRoundsStart, -1, true)};
 
 struct Record {
     int ms;
@@ -164,11 +170,13 @@ void RowsOf(const Row& r) {
     const float hang = (r.lip + bottom) * 0.5f;
     Check(Near(g.mouth, r.lip - g.top[1], 1e-5f) && r.lip < top && std::fabs(g.grab[1] - hang) < 0.01f && g.grab[2] > back && g.grab[2] < front,
           "its top leaves the well %.1f cm down, its grab at the middle of the %.1f cm that hang below", -g.mouth * 100, (r.lip - bottom) * 100);
-    Check(g.hold && g.fingers && !g.leverHold && !g.way && !g.belt && g.wellTurn == 0.0f, "its magazine's hand its own, a fist on its handle");
+    Check(g.hold && g.fingers && (g.leverHold != nullptr) == (g.leverSwing != 0.0f && g.leverNotch <= 0.0f) && !g.way && !g.belt && g.wellTurn == 0.0f, "its magazine's hand its own, a fist on its handle (a folding one's its own)");
     // (One that's hooked in at the front: no button, as a paddle's.)
     if (g.rockIn > 0.0f)
         Check(!g.button && !g.noKnock && g.back[0][1] > back - 0.004f && g.back[0][1] < g.top[2] && Near(g.back[2][0], bottom, 0.012f), "rocked in %.0f degrees by a paddle, its back edge its own",
               g.rockIn * 57.29578f);
+    else
+        Check(g.noKnock && g.back[0][1] == 0.0f, "straight in and out: no back edge to knock it by");
     bool shipped = false;
     for (const gunshipped::Gun& s : gunshipped::kGuns)
         shipped = shipped || !std::strcmp(s.name, r.name);
@@ -274,19 +282,39 @@ void RecordingOf(const Row& r) {
         BoneOnFrame(bone(body[0], r.frame), bone(body[0], r.handle), home);
         Check(Near(still[3], r.seat[0], 0.001f) && Near(still[7], r.seat[1], 0.001f) && Near(still[11], r.seat[2], 0.001f) && still[5] > 0.9999f, "%s its magazine seated at (%.4f %.4f %.4f), unturned",
               which, still[3], still[7], still[11]);
+        // (A folding handle, the MG36's: how far it's drawn told by the bolt carrier, which it takes along; its own bone swings.)
+        const bool folds = r.gun->leverSwing != 0.0f && r.gun->leverNotch <= 0.0f;
+        const int drawnBone = folds ? mg36rows::kCarrierBone : r.handle;
+        BoneOnFrame(bone(body[0], r.frame), bone(body[0], drawnBone), home);
+        float swung = 0.0f, hingeOff = 0.0f;
         float travel = 0.0f, out = 0.0f, frameOff = 0.0f, magOff = 0.0f;
         int pairs = 0;
         for (const Record& b : body) {
             float m[12], h[12];
             BoneOnFrame(bone(b, r.frame), bone(b, r.mag), m);
-            BoneOnFrame(bone(b, r.frame), bone(b, r.handle), h);
+            if (folds) {
+                BoneOnFrame(bone(b, r.frame), bone(b, r.handle), h);
+                const float turn = std::atan2(h[2], h[0]);
+                swung = std::max(swung, turn);
+                // (swung out whole, its bone stands where the row's hinge puts it, the carrier's draw taken off)
+                if (Near(turn, r.gun->leverSwing, 0.002f)) {
+                    float k[12];
+                    BoneOnFrame(bone(b, r.frame), bone(b, drawnBone), k);
+                    const float drawn = home[11] - k[11], arm = r.gun->leverPivot[1] - mg36rows::kHandleRest[2];
+                    hingeOff = std::max({hingeOff, std::fabs(h[3] + arm), std::fabs(h[11] - (r.gun->leverPivot[1] - drawn))});
+                }
+            }
+            BoneOnFrame(bone(b, r.frame), bone(b, drawnBone), h);
             travel = std::max(travel, home[11] - h[11]), out = std::max(out, still[7] - m[7]);
         }
         // (a frame's draws within the same millisecond; the first second, the gun still)
         for (size_t i = 0; i < body.size() && body[i].ms < 1000; ++i)
             if (const Record* d = At(depth, body[i].ms); d && d->ms == body[i].ms)
                 ++pairs, frameOff = std::max(frameOff, Apart(bone(*d, r.depthFrame), bone(body[i], r.frame))), magOff = std::max(magOff, Apart(bone(*d, r.depthMag), bone(body[i], r.mag)));
-        // How the fresh one stands as it comes up to the well, 5 to 9 cm under its seat in its last 0.6 s out of it: turned, bottom forward.
+        // How the fresh one stands as it comes up to the well, 5 to 9 cm under its seat (3 to 4.7 one hooked in only
+        // 4.5 cm down, the QBB-95's drum) in its last 0.6 s out of it: turned, bottom forward.
+        const bool shallow = r.gun->rockIn > 0.0f && r.gun->rockIn < 16.0f / 57.29578f;
+        const float deep[2] = {shallow ? 0.03f : 0.05f, shallow ? 0.047f : 0.09f};
         int homeAt = 0;
         for (const Record& b : body) {
             float m[12];
@@ -298,16 +326,20 @@ void RecordingOf(const Row& r) {
         for (const Record& b : body) {
             float m[12];
             BoneOnFrame(bone(b, r.frame), bone(b, r.mag), m);
-            if (b.ms > homeAt - 600 && b.ms <= homeAt && still[7] - m[7] > 0.05f && still[7] - m[7] < 0.09f)
+            if (b.ms > homeAt - 600 && b.ms <= homeAt && still[7] - m[7] > deep[0] && still[7] - m[7] < deep[1])
                 turned.push_back(std::asin(std::clamp(m[6], -1.0f, 1.0f)) * 57.29578f);
         }
         std::sort(turned.begin(), turned.end());
         if (r.gun->rockIn > 0.0f)
             Check(!turned.empty() && Near(turned[turned.size() / 2], r.gun->rockIn * 57.29578f, 5.0f), "... the fresh one turned %.0f degrees as it comes up to the well (the row %.0f)",
                   turned.empty() ? 0.0f : turned[turned.size() / 2], r.gun->rockIn * 57.29578f);
+        else
+            Check(!turned.empty() && std::fabs(turned[turned.size() / 2]) < 14.0f, "... the fresh one %.0f degrees off straight as it comes up to the well", turned.empty() ? 99.0f : turned[turned.size() / 2]);
         Check(out > -r.gun->mouth, "... drawn %.1f cm down by the game's hand, past the well's %.1f", out * 100, -r.gun->mouth * 100);
         if (which[1] == 'e' && r.gun->leverNotch <= 0.0f)  // (a handle that swings out as well: NotchOf, by its knob)
             Check(r.drawn ? Near(travel, r.travel, 0.002f) : travel < 0.003f, "... its handle drawn %.2f cm by it (the row %.2f%s)", travel * 100, r.travel * 100, r.drawn ? "" : ", derived");
+        if (folds && which[1] == 'e')
+            Check(Near(swung, r.gun->leverSwing, 0.03f) && hingeOff < 0.003f, "... its handle swung out %.0f degrees by it about the row's hinge (%.1f mm off)", swung * 57.29578f, hingeOff * 1000);
         Check(pairs > 10 && frameOff < 0.004f && magOff < 0.004f, "... its depth pass's bone %d its frame and %d its magazine (%.1f and %.1f mm off, %d frames)", r.depthFrame, r.depthMag,
               frameOff * 1000, magOff * 1000, pairs);
     }
@@ -353,6 +385,11 @@ void ByHand(const Row& r) {
         at(r.front[0], r.front[1], r.front[2], front);
         Check(Grabs(r, side, own) && !Grabs(r, side, front), "the %s hand's grip where its fitted hold has it takes the seated magazine; on the gun's front it doesn't",
               side ? "right" : "left");
+        if (r.gun->nearer) {
+            float onKnob[12];
+            at(r.knob[0], r.knob[1], r.knob[2], onKnob);
+            Check(!Grabs(r, side, onKnob), "... and the %s hand on its handle, above it, takes the handle, not the magazine", side ? "right" : "left");
+        }
     }
 }
 
