@@ -255,6 +255,16 @@ constexpr Emitter kEmitters[] = {
     {"m417", casings::k762, {-0.0200f, 0.0430f, 0.4100f}, {0.0f, 0.0f, 0.0f}, {0.0f, 9.0f, 0.0f}, {-1.0f, 0.8f, -0.3f}, {-0.8f, 1.0f, -0.2f}, 1.5f, 3.0f, 1.0f, 4.0f, 0.75f},
     // The G53 (g53rows.h kPort, derived; its shell effect not read).
     {"g53", casings::k556, {-0.0170f, 0.0500f, 0.4400f}, {0.0f, 0.0f, 0.0f}, {0.0f, 9.0f, 0.0f}, {-1.0f, 0.8f, -0.3f}, {-0.8f, 1.0f, -0.2f}, 1.5f, 3.0f, 1.0f, 4.0f, 0.75f},
+    // The AUG A3 (augrows.h kPort, derived; its shell effect not read).
+    {"aug", casings::k556, {-0.0190f, 0.0330f, 0.1950f}, {0.0f, 0.0f, 0.0f}, {0.0f, 9.0f, 0.0f}, {-1.0f, 0.8f, -0.3f}, {-0.8f, 1.0f, -0.2f}, 1.5f, 3.0f, 1.0f, 4.0f, 0.75f},
+    // The QBZ-95B (qbzrows.h kPort, derived; its shell effect not read).
+    {"qbz", casings::k556, {-0.0200f, 0.0200f, 0.1850f}, {0.0f, 0.0f, 0.0f}, {0.0f, 9.0f, 0.0f}, {-1.0f, 0.8f, -0.3f}, {-0.8f, 1.0f, -0.2f}, 1.5f, 3.0f, 1.0f, 4.0f, 0.75f},
+    // The L86A2 (l86rows.h kPort, derived; its shell effect not read).
+    {"l86", casings::k556, {-0.0180f, 0.0350f, 0.1900f}, {0.0f, 0.0f, 0.0f}, {0.0f, 9.0f, 0.0f}, {-1.0f, 0.8f, -0.3f}, {-0.8f, 1.0f, -0.2f}, 1.5f, 3.0f, 1.0f, 4.0f, 0.75f},
+    // The QBU-88 (qburows.h kPort, derived; its shell effect not read).
+    {"qbu", casings::k556, {-0.0200f, 0.0250f, 0.1800f}, {0.0f, 0.0f, 0.0f}, {0.0f, 9.0f, 0.0f}, {-1.0f, 0.8f, -0.3f}, {-0.8f, 1.0f, -0.2f}, 1.5f, 3.0f, 1.0f, 4.0f, 0.75f},
+    // The SKS (sksrows.h kPort, derived; its shell effect not read).
+    {"sks", casings::k762, {-0.0200f, 0.0480f, 0.4300f}, {0.0f, 0.0f, 0.0f}, {0.0f, 9.0f, 0.0f}, {-1.0f, 0.8f, -0.3f}, {-0.8f, 1.0f, -0.2f}, 1.5f, 3.0f, 1.0f, 4.0f, 0.75f},
     // The P90 (the game's own files, Weapons/P90/P90, 2026-12-09; p90rows.h; the street guns' lane): FX_ShellEjection_46mm, the MP7's own effect, at
     // (0 -0.05 0.2), turned (0 -15 90): its throw, the MP7's, turned down out of the bottom behind the grip, as the real P90 throws them; not turned again
     // zoomed (UseZoomRotation false). Its brass as the 9 mm's, the nearest the table has to the 5.7x28 (FLAGGED: a 5.7 case is bottlenecked, 9 mm

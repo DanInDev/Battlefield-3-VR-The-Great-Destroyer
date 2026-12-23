@@ -133,6 +133,11 @@
 #include "mtar21rows.h"
 #include "m417rows.h"
 #include "g53rows.h"
+#include "augrows.h"
+#include "qbzrows.h"
+#include "l86rows.h"
+#include "qburows.h"
+#include "sksrows.h"
 #include "pdwrrows.h"
 #include "pp2000rows.h"
 #include "taurus44rows.h"
@@ -7952,6 +7957,9 @@ bool IsBulletSpeed(float v) {
     // (630 the FAMAS's; 570 the MTAR-21's as it is the M39 EMR's: famasrows.h, mtar21rows.h, 2026-12-23.)
     if (v == famasrows::kSpeed || v == mtar21rows::kSpeed)
         return true;
+    // (670 the AUG A3's; 640 the L86A2's: 2026-12-23.)
+    if (v == augrows::kSpeed || v == l86rows::kSpeed)
+        return true;
     return v == 600.0f || v == 580.0f || v == 650.0f || v == 500.0f || v == 610.0f || v == 440.0f || v == 320.0f || v == 300.0f || v == 450.0f || v == 550.0f ||
            v == 620.0f || v == 560.0f || v == asvalrows::kSpeed;
 }
@@ -8249,6 +8257,31 @@ DWORD WINAPI ClearRifleSpread(LPVOID which) {
          {0.4f, 3, 0.1f, 15, 0.8f, 3, 0.1f, 15},
          {1.5f, 7, 0.1f, 15, 2, 7, 0.1f, 15},
          {1, 7, 0.1f, 15, 1.5f, 7, 0.1f, 15}, 450},  // the G53 (g53rows::kSpreadRow)
+        // (The AUG A3's, read live 2026-12-23, bfvr.sync gundata, its vaults read in the client's memory: augrows.h.)
+        {{2, 7, 0.1f, 15, 2.5f, 7, 0.1f, 15, 7, 7, 0.1f, 15, 4, 7, 0.1f, 15, 2.5f, 7, 0.1f, 15, 2.5f, 7, 0.1f, 15, 10, 0.2f, -0.4f, 0.3f, 10, 18},
+         {0.2f, 3, 0.1f, 15, 1, 3, 0.1f, 15},
+         {1.5f, 7, 0.1f, 15, 2, 7, 0.1f, 15},
+         {1, 7, 0.1f, 15, 1.5f, 7, 0.1f, 15}, 670},  // the AUG A3 (augrows::kSpreadRow)
+        // (The QBZ-95B's, read live 2026-12-23, bfvr.sync gundata, its vaults read in the client's memory: qbzrows.h.)
+        {{1.5f, 7, 0.1f, 15, 2, 7, 0.1f, 15, 7, 7, 0.1f, 15, 3, 7, 0.1f, 15, 2.5f, 7, 0.1f, 15, 2.5f, 7, 0.1f, 15, 10, 0.2f, -0.3f, 0.3f, 10, 18},
+         {0.4f, 3, 0.1f, 15, 0.8f, 3, 0.1f, 15},
+         {1, 7, 0.1f, 15, 1.5f, 7, 0.1f, 15},
+         {1, 7, 0.1f, 15, 1.5f, 7, 0.1f, 15}, 490},  // the QBZ-95B (qbzrows::kSpreadRow)
+        // (The L86A2's, read live 2026-12-23, bfvr.sync gundata, its vaults read in the client's memory: l86rows.h.)
+        {{3, 7, 0.1f, 15, 4, 7, 0.1f, 15, 7, 7, 0.1f, 15, 7, 7, 0.1f, 15, 3.5f, 7, 0.1f, 15, 3.5f, 7, 0.1f, 15, 10, 0.32f, -0.25f, 0.15f, 10, 13},
+         {0.4f, 3, 0.1f, 15, 1.5f, 3, 0.1f, 15},
+         {3, 7, 0.1f, 15, 4, 7, 0.1f, 15},
+         {2.5f, 7, 0.1f, 15, 3.5f, 7, 0.1f, 15}, 640},  // the L86A2 (l86rows::kSpreadRow)
+        // (The QBU-88's, read live 2026-12-23, bfvr.sync gundata, its vaults read in the client's memory: qburows.h.)
+        {{3, 7, 0.8f, 15, 4, 7, 0.8f, 15, 7, 7, 0.8f, 15, 5, 7, 0.8f, 15, 3.5f, 7, 0.8f, 15, 3.5f, 7, 0.8f, 15, 10, 1.5f, -0.3f, 0.3f, 10, 6},
+         {0.025f, 2, 0.8f, 15, 1, 7, 0.8f, 15},
+         {2.5f, 7, 0.8f, 15, 3.5f, 7, 0.8f, 15},
+         {2, 7, 0.8f, 15, 3, 7, 0.8f, 15}, 550},  // the QBU-88 (qburows::kSpreadRow)
+        // (The SKS's, read live 2026-12-23, bfvr.sync gundata, its vaults read in the client's memory: sksrows.h.)
+        {{2.5f, 7, 0.3f, 15, 3, 7, 0.3f, 15, 7, 7, 0.3f, 15, 4, 7, 0.3f, 15, 2.5f, 7, 0.3f, 15, 2.5f, 7, 0.3f, 15, 10, 0.55f, -0.4f, 0.3f, 10, 15},
+         {0.1f, 3, 0.3f, 15, 1, 3, 0.3f, 15},
+         {2, 7, 0.3f, 15, 2.5f, 7, 0.3f, 15},
+         {1.5f, 7, 0.3f, 15, 2, 7, 0.3f, 15}, 440},  // the SKS (sksrows::kSpreadRow)
     };
     static_assert(r870rows::kSpreadRow < std::size(kGuns) && kGuns[r870rows::kSpreadRow].stand[29] == 10.0f && kGuns[r870rows::kSpreadRow].zoom[0] == 0.1f,
                   "r870rows.h's spread row is the 870's");
@@ -8320,7 +8353,12 @@ DWORD WINAPI ClearRifleSpread(LPVOID which) {
                       scarlrows::kSpreadRow + 1 == mtar21rows::kSpreadRow && kGuns[mtar21rows::kSpreadRow].speed == mtar21rows::kSpeed && kGuns[mtar21rows::kSpreadRow].stand[25] == 0.3f &&
                       mtar21rows::kSpreadRow + 1 == m417rows::kSpreadRow && kGuns[m417rows::kSpreadRow].speed == m417rows::kSpeed && kGuns[m417rows::kSpreadRow].stand[25] == 1.15f &&
                       m417rows::kSpreadRow + 1 == g53rows::kSpreadRow && kGuns[g53rows::kSpreadRow].speed == g53rows::kSpeed && kGuns[g53rows::kSpreadRow].stand[25] == 0.24f &&
-                      std::size(kGuns) == g53rows::kSpreadRow + 1 && kGuns[usas12rows::kSpreadRow].speed == usas12rows::kSpeed &&
+                      g53rows::kSpreadRow + 1 == augrows::kSpreadRow && kGuns[augrows::kSpreadRow].speed == augrows::kSpeed && kGuns[augrows::kSpreadRow].stand[25] == 0.2f &&
+                      augrows::kSpreadRow + 1 == qbzrows::kSpreadRow && kGuns[qbzrows::kSpreadRow].speed == qbzrows::kSpeed && kGuns[qbzrows::kSpreadRow].stand[25] == 0.2f &&
+                      qbzrows::kSpreadRow + 1 == l86rows::kSpreadRow && kGuns[l86rows::kSpreadRow].speed == l86rows::kSpeed && kGuns[l86rows::kSpreadRow].stand[25] == 0.32f &&
+                      l86rows::kSpreadRow + 1 == qburows::kSpreadRow && kGuns[qburows::kSpreadRow].speed == qburows::kSpeed && kGuns[qburows::kSpreadRow].stand[25] == 1.5f &&
+                      qburows::kSpreadRow + 1 == sksrows::kSpreadRow && kGuns[sksrows::kSpreadRow].speed == sksrows::kSpeed && kGuns[sksrows::kSpreadRow].stand[25] == 0.55f &&
+                      std::size(kGuns) == sksrows::kSpreadRow + 1 && kGuns[usas12rows::kSpreadRow].speed == usas12rows::kSpeed &&
                       kGuns[usas12rows::kSpreadRow].stand[25] == 1.5f && kGuns[pdwrrows::kSpreadRow].speed == pdwrrows::kSpeed &&
                       kGuns[pdwrrows::kSpreadRow].stand[25] == 0.2f && kGuns[pp2000rows::kSpreadRow].speed == pp2000rows::kSpeed &&
                       kGuns[pp2000rows::kSpreadRow].stand[25] == 0.18f,
@@ -13257,7 +13295,7 @@ constexpr int kOptInAsVal = 6;  // "asval", the AS Val's (asvalrows.h): asvalrow
 constexpr int kOptInF2000 = kOptInAsVal + 1, kOptInG36c = kOptInF2000 + 1, kOptInSg553 = kOptInG36c + 1, kOptInMp7 = kOptInSg553 + 1,
               kOptInP90 = kOptInMp7 + 1;
 constexpr int kOptInM9 = kOptInP90 + 1, kOptInMp443 = kOptInM9 + 1, kOptInGlock18 = kOptInMp443 + 1, kOptInTaurus44 = kOptInGlock18 + 1,
-              kOptInAcr = kOptInTaurus44 + 1, kOptInM27 = kOptInAcr + 1, kOptInL85a2 = kOptInM27 + 1, kOptInA91 = kOptInL85a2 + 1, kOptInSvd = kOptInA91 + 1, kOptInM39 = kOptInSvd + 1, kOptInM60 = kOptInM39 + 1, kOptInM40a5 = kOptInM60 + 1, kOptInSv98 = kOptInM40a5 + 1, kOptInType88 = kOptInSv98 + 1, kOptInUsas12 = kOptInType88 + 1, kOptInPdwr = kOptInUsas12 + 1, kOptInPp2000 = kOptInPdwr + 1, kOptInDao12 = kOptInPp2000 + 1, kOptInFamas = kOptInDao12 + 1, kOptInScarl = kOptInFamas + 1, kOptInMtar21 = kOptInScarl + 1, kOptInM417 = kOptInMtar21 + 1, kOptInG53 = kOptInM417 + 1;  // the M9 (m9rows.h): together mode only, never the campaign's (its train scene's pistol is this mesh)
+              kOptInAcr = kOptInTaurus44 + 1, kOptInM27 = kOptInAcr + 1, kOptInL85a2 = kOptInM27 + 1, kOptInA91 = kOptInL85a2 + 1, kOptInSvd = kOptInA91 + 1, kOptInM39 = kOptInSvd + 1, kOptInM60 = kOptInM39 + 1, kOptInM40a5 = kOptInM60 + 1, kOptInSv98 = kOptInM40a5 + 1, kOptInType88 = kOptInSv98 + 1, kOptInUsas12 = kOptInType88 + 1, kOptInPdwr = kOptInUsas12 + 1, kOptInPp2000 = kOptInPdwr + 1, kOptInDao12 = kOptInPp2000 + 1, kOptInFamas = kOptInDao12 + 1, kOptInScarl = kOptInFamas + 1, kOptInMtar21 = kOptInScarl + 1, kOptInM417 = kOptInMtar21 + 1, kOptInG53 = kOptInM417 + 1, kOptInAug = kOptInG53 + 1, kOptInQbz = kOptInAug + 1, kOptInL86 = kOptInQbz + 1, kOptInQbu = kOptInL86 + 1, kOptInSks = kOptInQbu + 1;  // the M9 (m9rows.h): together mode only, never the campaign's (its train scene's pistol is this mesh)
 constexpr bool StreetRow(int optIn) { return optIn >= kOptInF2000 && optIn <= kOptInP90; }
 static_assert(togetherpolicy::ServerTriedRow(kOptInPump) && togetherpolicy::ServerTriedRow(kOptInScarh) && togetherpolicy::ServerTriedRow(kOptInM98b) &&
                   togetherpolicy::ServerTriedRow(kOptInAsVal) && togetherpolicy::ServerTriedRow(kOptInF2000) && togetherpolicy::ServerTriedRow(kOptInP90) &&
@@ -13276,8 +13314,8 @@ static_assert(togetherpolicy::ServerTriedRow(kOptInPump) && togetherpolicy::Serv
                   togetherpolicy::ServerTriedRow(kOptInUsas12) && togetherpolicy::ServerTriedRow(kOptInPdwr) && togetherpolicy::ServerTriedRow(kOptInPp2000) &&
                   kOptInPp2000 == 28 && togetherpolicy::ServerTriedRow(kOptInDao12) && kOptInDao12 == 29 && togetherpolicy::ServerTriedRow(kOptInFamas) &&
                   togetherpolicy::ServerTriedRow(kOptInScarl) && togetherpolicy::ServerTriedRow(kOptInMtar21) && togetherpolicy::ServerTriedRow(kOptInM417) &&
-                  kOptInM417 == 33 && togetherpolicy::ServerTriedRow(kOptInG53) && kOptInG53 == 34 &&
-                  !togetherpolicy::ServerTriedRow(kOptInG53 + 1),
+                  kOptInM417 == 33 && togetherpolicy::ServerTriedRow(kOptInG53) && kOptInG53 == 34 && togetherpolicy::ServerTriedRow(kOptInAug) && togetherpolicy::ServerTriedRow(kOptInQbz) && togetherpolicy::ServerTriedRow(kOptInL86) && togetherpolicy::ServerTriedRow(kOptInQbu) && togetherpolicy::ServerTriedRow(kOptInSks) &&
+                  kOptInSks == 39 && !togetherpolicy::ServerTriedRow(kOptInSks + 1),
               "togetherpolicy::ServerTriedRow's numbers are these kOptIn's");
 // The AN-94 (reloadrec and the mesh, 2026-11-05): the seated magazine on its frame x +-1.3 cm, y -16.2 to 3.3 cm, z 34.8 to 47.0 cm, curving forward; its lever's knob on the right.
 constexpr handmag::Gun kAn94Mag = handmag::WithBase(handmag::Gun{{0.0f, 0.033f, 0.386f}, {0.0f, -0.075f, 0.410f}, {0.0f, -0.012f, 0.340f}, {0.0f, 0.005f, 0.424f}, -0.05f, {-0.034f, 0.068f, 0.495f}, 0.113f, 25.0f * 3.14159265f / 180.0f, {0.0f, -0.008f, 0.010f}, magposes::kAn94Hold, magposes::kAn94Fingers, false, false, {{0.023f, 0.348f}, {-0.065f, 0.365f}, {-0.152f, 0.404f}}, magposes::kAn94LeverHold, magposes::kAn94LeverFingers, false, {},0.0f, {}, 0.0f, nullptr, magposes::kAn94LeverUnderHold, magposes::kAn94LeverUnderFingers}, magposes::kAn94BaseHold, magposes::kAn94BaseFingers, magposes::kAn94BasePlate);
@@ -13513,6 +13551,31 @@ constexpr HeldMagBones kG53Bones{.gun = &g53rows::kMag, .colour = g53rows::kMagB
                                  .depth = {g53rows::kDepthMag, g53rows::kDepthRound}, .spareDepth = -1, .lever = g53rows::kHandleBone,
                                  .boxMin = {g53rows::kBoxMin[0], g53rows::kBoxMin[1], g53rows::kBoxMin[2]},
                                  .boxMax = {g53rows::kBoxMax[0], g53rows::kBoxMax[1], g53rows::kBoxMax[2]}, .partCount = g53rows::kPartCount, .partStart = g53rows::kPartStart, .reloadDoc = "src/g53rows.h"};
+// The AUG A3's (augrows.h): its magazine a bone of its body.
+constexpr HeldMagBones kAugBones{.gun = &augrows::kMag, .colour = augrows::kMagBone, .spareColour = -1, .roundsCount = augrows::kRoundsCount, .roundsStart = augrows::kRoundsStart, .rounds = 0,
+                                 .depth = {augrows::kDepthMag, augrows::kDepthRound}, .spareDepth = -1, .lever = augrows::kHandleBone,
+                                 .boxMin = {augrows::kBoxMin[0], augrows::kBoxMin[1], augrows::kBoxMin[2]},
+                                 .boxMax = {augrows::kBoxMax[0], augrows::kBoxMax[1], augrows::kBoxMax[2]}, .reloadDoc = "src/augrows.h"};
+// The QBZ-95B's (qbzrows.h): its magazine a bone of its body.
+constexpr HeldMagBones kQbzBones{.gun = &qbzrows::kMag, .colour = qbzrows::kMagBone, .spareColour = 3, .roundsCount = qbzrows::kRoundsCount, .roundsStart = qbzrows::kRoundsStart, .rounds = 0,
+                                 .depth = {qbzrows::kDepthMag, qbzrows::kDepthRound}, .spareDepth = 3, .lever = qbzrows::kHandleBone,
+                                 .boxMin = {qbzrows::kBoxMin[0], qbzrows::kBoxMin[1], qbzrows::kBoxMin[2]},
+                                 .boxMax = {qbzrows::kBoxMax[0], qbzrows::kBoxMax[1], qbzrows::kBoxMax[2]}, .reloadDoc = "src/qbzrows.h"};
+// The L86A2's (l86rows.h): its magazine a bone of its body.
+constexpr HeldMagBones kL86Bones{.gun = &l86rows::kMag, .colour = l86rows::kMagBone, .spareColour = -1, .roundsCount = 0, .roundsStart = 0, .rounds = 0,
+                                 .depth = {l86rows::kDepthMag, l86rows::kDepthRound}, .spareDepth = -1, .lever = l86rows::kHandleBone,
+                                 .boxMin = {l86rows::kBoxMin[0], l86rows::kBoxMin[1], l86rows::kBoxMin[2]},
+                                 .boxMax = {l86rows::kBoxMax[0], l86rows::kBoxMax[1], l86rows::kBoxMax[2]}, .reloadDoc = "src/l86rows.h"};
+// The QBU-88's (qburows.h): its magazine a bone of its body.
+constexpr HeldMagBones kQbuBones{.gun = &qburows::kMag, .colour = qburows::kMagBone, .spareColour = 4, .roundsCount = qburows::kRoundsCount, .roundsStart = qburows::kRoundsStart, .rounds = 0,
+                                 .depth = {qburows::kDepthMag, qburows::kDepthRound}, .spareDepth = 4, .lever = qburows::kHandleBone,
+                                 .boxMin = {qburows::kBoxMin[0], qburows::kBoxMin[1], qburows::kBoxMin[2]},
+                                 .boxMax = {qburows::kBoxMax[0], qburows::kBoxMax[1], qburows::kBoxMax[2]}, .reloadDoc = "src/qburows.h"};
+// The SKS's (sksrows.h): its magazine a bone of its body.
+constexpr HeldMagBones kSksBones{.gun = &sksrows::kMag, .colour = sksrows::kMagBone, .spareColour = -1, .roundsCount = 0, .roundsStart = 0, .rounds = 0,
+                                 .depth = {sksrows::kDepthMag, sksrows::kDepthRound}, .spareDepth = -1, .lever = sksrows::kHandleBone,
+                                 .boxMin = {sksrows::kBoxMin[0], sksrows::kBoxMin[1], sksrows::kBoxMin[2]},
+                                 .boxMax = {sksrows::kBoxMax[0], sksrows::kBoxMax[1], sksrows::kBoxMax[2]}, .reloadDoc = "src/sksrows.h"};
 // The M60E4's (m60rows.h): its box a bone of its body (2; 6 in the depth pass) with its belt's spout on it (1; 5), its handle bone 0 (on the right),
 // its belt 2832/0 (four bones, the depth pass's first four), its feed cover 3 (7).
 constexpr HeldMagBones kM60Bones{.gun = &m60rows::kMag, .colour = m60rows::kBoxBone, .spareColour = -1, .roundsCount = 0, .roundsStart = 0, .rounds = 0,
@@ -13800,6 +13863,31 @@ constexpr HeldKind kHeldKinds[] = {
      {g53rows::kMuzzle[0], g53rows::kMuzzle[1], g53rows::kMuzzle[2]}, {g53rows::kPort[0], g53rows::kPort[1], g53rows::kPort[2]},
      {g53rows::kRightPalm[0], g53rows::kRightPalm[1], g53rows::kRightPalm[2]}, {g53rows::kLeftPalm[0], g53rows::kLeftPalm[1], g53rows::kLeftPalm[2]},
      &kG53Bones, g53rows::kDepth, g53rows::kSpreadRow, g53rows::kShape, g53rows::kBodyStart, g53rows::kDepthFrame, g53rows::kDepthStart, 0.0f, false, false, kOptInG53},
+    // The AUG A3 (its dump and the game's own reloads recorded on our server, augrows.h): its magazine a bone of its body. Together mode only.
+    {augrows::kBody, augrows::kFrameBone, augrows::kUp, {augrows::kSights[0], augrows::kSights[1], augrows::kSights[2]},
+     {augrows::kMuzzle[0], augrows::kMuzzle[1], augrows::kMuzzle[2]}, {augrows::kPort[0], augrows::kPort[1], augrows::kPort[2]},
+     {augrows::kRightPalm[0], augrows::kRightPalm[1], augrows::kRightPalm[2]}, {augrows::kLeftPalm[0], augrows::kLeftPalm[1], augrows::kLeftPalm[2]},
+     &kAugBones, augrows::kDepth, augrows::kSpreadRow, augrows::kShape, augrows::kBodyStart, augrows::kDepthFrame, augrows::kDepthStart, 0.0f, false, false, kOptInAug},
+    // The QBZ-95B (its dump and the game's own reloads recorded on our server, qbzrows.h): its magazine a bone of its body. Together mode only.
+    {qbzrows::kBody, qbzrows::kFrameBone, qbzrows::kUp, {qbzrows::kSights[0], qbzrows::kSights[1], qbzrows::kSights[2]},
+     {qbzrows::kMuzzle[0], qbzrows::kMuzzle[1], qbzrows::kMuzzle[2]}, {qbzrows::kPort[0], qbzrows::kPort[1], qbzrows::kPort[2]},
+     {qbzrows::kRightPalm[0], qbzrows::kRightPalm[1], qbzrows::kRightPalm[2]}, {qbzrows::kLeftPalm[0], qbzrows::kLeftPalm[1], qbzrows::kLeftPalm[2]},
+     &kQbzBones, qbzrows::kDepth, qbzrows::kSpreadRow, qbzrows::kShape, qbzrows::kBodyStart, qbzrows::kDepthFrame, qbzrows::kDepthStart, 0.0f, false, false, kOptInQbz},
+    // The L86A2 (its dump and the game's own reloads recorded on our server, l86rows.h): its magazine a bone of its body. Together mode only.
+    {l86rows::kBody, l86rows::kFrameBone, l86rows::kUp, {l86rows::kSights[0], l86rows::kSights[1], l86rows::kSights[2]},
+     {l86rows::kMuzzle[0], l86rows::kMuzzle[1], l86rows::kMuzzle[2]}, {l86rows::kPort[0], l86rows::kPort[1], l86rows::kPort[2]},
+     {l86rows::kRightPalm[0], l86rows::kRightPalm[1], l86rows::kRightPalm[2]}, {l86rows::kLeftPalm[0], l86rows::kLeftPalm[1], l86rows::kLeftPalm[2]},
+     &kL86Bones, l86rows::kDepth, l86rows::kSpreadRow, l86rows::kShape, l86rows::kBodyStart, l86rows::kDepthFrame, l86rows::kDepthStart, 0.0f, false, false, kOptInL86},
+    // The QBU-88 (its dump and the game's own reloads recorded on our server, qburows.h): its magazine a bone of its body. Together mode only.
+    {qburows::kBody, qburows::kFrameBone, qburows::kUp, {qburows::kSights[0], qburows::kSights[1], qburows::kSights[2]},
+     {qburows::kMuzzle[0], qburows::kMuzzle[1], qburows::kMuzzle[2]}, {qburows::kPort[0], qburows::kPort[1], qburows::kPort[2]},
+     {qburows::kRightPalm[0], qburows::kRightPalm[1], qburows::kRightPalm[2]}, {qburows::kLeftPalm[0], qburows::kLeftPalm[1], qburows::kLeftPalm[2]},
+     &kQbuBones, qburows::kDepth, qburows::kSpreadRow, qburows::kShape, qburows::kBodyStart, qburows::kDepthFrame, qburows::kDepthStart, 0.0f, false, false, kOptInQbu},
+    // The SKS (its dump and the game's own reloads recorded on our server, sksrows.h): its magazine a bone of its body. Together mode only.
+    {sksrows::kBody, sksrows::kFrameBone, sksrows::kUp, {sksrows::kSights[0], sksrows::kSights[1], sksrows::kSights[2]},
+     {sksrows::kMuzzle[0], sksrows::kMuzzle[1], sksrows::kMuzzle[2]}, {sksrows::kPort[0], sksrows::kPort[1], sksrows::kPort[2]},
+     {sksrows::kRightPalm[0], sksrows::kRightPalm[1], sksrows::kRightPalm[2]}, {sksrows::kLeftPalm[0], sksrows::kLeftPalm[1], sksrows::kLeftPalm[2]},
+     &kSksBones, sksrows::kDepth, sksrows::kSpreadRow, sksrows::kShape, sksrows::kBodyStart, sksrows::kDepthFrame, sksrows::kDepthStart, 0.0f, false, false, kOptInSks},
     // The M60E4 (its dump and the game's own empty reload recorded on our server, m60rows.h): belt fed from its left, its box a bone of its body on the
     // left, its cover hinged at the front, frame bone 5 (9 in its depth pass); its box's and cover's hands fitted on the game's own left hand, its box's
     // way its own reload's, a fist on its handle. Together mode only.

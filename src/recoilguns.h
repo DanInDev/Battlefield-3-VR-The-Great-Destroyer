@@ -654,7 +654,7 @@ inline constexpr Row kRows[] = {
       .roll = 0.9f, .yaw = 0.25f, .jitter = 0.1f, .burstFirst = 1.0f},
      0.0f, {1.0f, 1.0f, 1.0f, 0.75f, 0.75f, 0.5f, 0.75f, 0.5f}},
     // QBU-88: physics, a placeholder: 1.5 sqrt(2.2) = 2.2 cm, 1.8 sqrt(3.4 / 1.2) = 3.0 deg
-    {"QBU-88", "weapons/xp1_qbu-88/qbu-88", nullptr, recoil::Kind::kMarksman, 13365, 260.0f, 550.0f, 11, 1,
+    {"QBU-88", "weapons/xp1_qbu-88/qbu-88", "qbu", recoil::Kind::kMarksman, 13365, 260.0f, 550.0f, 11, 1,
      {1.5f, -0.3f, 0.3f, 6.0f, 1.0f, 0.67f, 250.0f, 0.35f},
      {{1.5f, 1.5f}, {1.5f, 1.5f}, {1.5f, 1.5f}}, {{-0.3f, -0.3f}, {-0.3f, -0.3f}, {-0.3f, -0.3f}},
      {{0.3f, 0.3f}, {0.3f, 0.3f}, {0.3f, 0.3f}}, {{6.0f, 6.0f}, {6.0f, 6.0f}, {6.0f, 6.0f}},
@@ -663,7 +663,7 @@ inline constexpr Row kRows[] = {
       .roll = 0.9f, .yaw = 0.25f, .jitter = 0.1f, .burstFirst = 1.0f, .heldShare = 0.0f},
      0.0f, {1.0f, 1.0f, 1.0f, 0.75f, 0.75f, 0.5f, 0.75f, 0.5f}},
     // QBZ-95B: given, a placeholder: 1.5 cm, 1.8 deg
-    {"QBZ-95B", "weapons/xp1_qbz-95b/qbz-95b", nullptr, recoil::Kind::kRifle, 15351, 650.0f, 490.0f, 31, 1,
+    {"QBZ-95B", "weapons/xp1_qbz-95b/qbz-95b", "qbz", recoil::Kind::kRifle, 15351, 650.0f, 490.0f, 31, 1,
      {0.2f, -0.3f, 0.3f, 18.0f, 2.5f, 0.1f, 250.0f, 0.35f},
      {{0.2f, 0.2f}, {0.2f, 0.2f}, {0.2f, 0.2f}}, {{-0.3f, -0.3f}, {-0.3f, -0.3f}, {-0.3f, -0.3f}},
      {{0.3f, 0.3f}, {0.3f, 0.3f}, {0.3f, 0.3f}}, {{18.0f, 18.0f}, {18.0f, 18.0f}, {18.0f, 18.0f}},
@@ -699,7 +699,7 @@ inline constexpr Row kRows[] = {
       .roll = 0.9f, .yaw = 0.25f, .jitter = 0.1f, .burstFirst = 1.0f, .heldShare = 0.0f},
      0.0f, {1.0f, 1.0f, 1.0f, 0.75f, 0.75f, 0.5f, 0.75f, 0.5f}},
     // L86A2: physics, a placeholder: 1.5 sqrt(1.2) = 1.6 cm, 1.8 sqrt(1.4 / 1.2) = 1.9 deg
-    {"L86A2", "weapons/xp2_l86/l86", nullptr, recoil::Kind::kMg, 16785, 750.0f, 640.0f, 46, 1,
+    {"L86A2", "weapons/xp2_l86/l86", "l86", recoil::Kind::kMg, 16785, 750.0f, 640.0f, 46, 1,
      {0.32f, -0.25f, 0.15f, 13.0f, 2.0f, 0.1f, 250.0f, 0.35f},
      {{0.32f, 0.32f}, {0.32f, 0.32f}, {0.32f, 0.32f}}, {{-0.25f, -0.25f}, {-0.25f, -0.25f}, {-0.25f, -0.25f}},
      {{0.15f, 0.15f}, {0.15f, 0.15f}, {0.15f, 0.15f}}, {{13.0f, 13.0f}, {13.0f, 13.0f}, {13.0f, 13.0f}},
@@ -744,7 +744,7 @@ inline constexpr Row kRows[] = {
       .roll = 0.9f, .yaw = 0.25f, .jitter = 0.1f, .burstFirst = 1.0f, .heldShare = 0.0f},
      0.0f, {1.0f, 1.0f, 1.0f, 0.75f, 0.75f, 0.5f, 0.75f, 0.5f}},
     // AUG A3: given, a placeholder: 1.5 cm, 1.8 deg
-    {"AUG A3", "weapons/xp2_steyraug/steyraug", nullptr, recoil::Kind::kRifle, 15414, 700.0f, 670.0f, 31, 1,
+    {"AUG A3", "weapons/xp2_steyraug/steyraug", "aug", recoil::Kind::kRifle, 15414, 700.0f, 670.0f, 31, 1,
      {0.2f, -0.4f, 0.3f, 18.0f, 2.6f, 0.1f, 250.0f, 0.35f},
      {{0.2f, 0.2f}, {0.2f, 0.2f}, {0.2f, 0.2f}}, {{-0.4f, -0.4f}, {-0.4f, -0.4f}, {-0.4f, -0.4f}},
      {{0.3f, 0.3f}, {0.3f, 0.3f}, {0.3f, 0.3f}}, {{18.0f, 18.0f}, {18.0f, 18.0f}, {18.0f, 18.0f}},
@@ -762,7 +762,7 @@ inline constexpr Row kRows[] = {
       .roll = 0.9f, .yaw = 0.25f, .jitter = 0.1f, .burstFirst = 1.0f},
      0.0f, {1.0f, 1.0f, 1.0f, 0.75f, 0.75f, 0.5f, 0.75f, 0.5f}},
     // SKS: physics, a placeholder: 1.5 sqrt(2.2) = 2.2 cm, 1.8 sqrt(3.4 / 1.2) = 3.0 deg
-    {"SKS", "weapons/sks/sks", nullptr, recoil::Kind::kMarksman, 21366, 333.0f, 440.0f, 21, 1,
+    {"SKS", "weapons/sks/sks", "sks", recoil::Kind::kMarksman, 21366, 333.0f, 440.0f, 21, 1,
      {0.55f, -0.4f, 0.3f, 15.0f, 1.0f, 0.5f, 250.0f, 0.35f},
      {{0.55f, 0.55f}, {0.55f, 0.55f}, {0.55f, 0.55f}}, {{-0.4f, -0.4f}, {-0.4f, -0.4f}, {-0.4f, -0.4f}},
      {{0.3f, 0.3f}, {0.3f, 0.3f}, {0.3f, 0.3f}}, {{15.0f, 9.0f}, {15.0f, 15.0f}, {15.0f, 15.0f}},

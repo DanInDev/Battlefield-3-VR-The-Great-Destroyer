@@ -264,6 +264,9 @@ std::vector<std::vector<std::string>> ReadTable(const std::string& path) {
     return rows;
 }
 
+// The expansions' guns, never the campaign's: a learned row shipped, or one of their own by now (the QBU-88's, qburows.h).
+bool OnServersAlone(const char* name) { return gunshipped::Shipped(name) || !std::strcmp(name, "QBU-88") || !std::strcmp(name, "MG36"); }
+
 // k6: the Mk11's scatter rows never the SVD's (src/swayown.h, as skin.cpp's ClearRifleSpread runs it).
 void TwinGuard(const std::string& tables) {
     char what[900];
@@ -308,7 +311,7 @@ void TwinGuard(const std::string& tables) {
     const recoilguns::Row* svdRow = recoilguns::ByName("Weapons/SVD/SVD");
     int at550 = 0;
     for (const recoilguns::Row& other : recoilguns::kRows)
-        at550 += other.speed == swayown::kMk11Speed && !gunshipped::Shipped(other.name);
+        at550 += other.speed == swayown::kMk11Speed && !OnServersAlone(other.name);
     std::snprintf(what, sizeof(what), "k6 the guard's row: ClearRifleSpread's %zu, %.0f m/s (its recoil row's %.0f, %d of the %zu rows at it), %s; the SVD's row %.0f m/s; no guard on the M416's (0) or the M249's (14)",
                   twin ? twin->gun : 0, twin ? twin->speed : 0.0f, row ? row->speed : 0.0f, at550, std::size(recoilguns::kRows), twin ? twin->other : "none",
                   svdRow ? svdRow->speed : 0.0f);
@@ -392,7 +395,7 @@ int main(int argc, char** argv) {
             Check(&recoilguns::Default(recoil::Kind::kMarksman) == row, "k1 ... still the marksman rifles' own row for a gun known only by its kind");
             int same = 0;
             for (const recoilguns::Row& other : recoilguns::kRows)
-                same += other.speed == 550.0f && !gunshipped::Shipped(other.name);  // (the MG36 and the QBU-88 too, on a server alone)
+                same += other.speed == 550.0f && !OnServersAlone(other.name);  // (the MG36 and the QBU-88 too, on a server alone)
             std::snprintf(what, sizeof(what), "k1 ... 550 m/s is its alone among the campaign's of the %zu rows (%d): its bullets' start can't be another gun's", std::size(recoilguns::kRows), same);
             Check(same == 1, what);
         }

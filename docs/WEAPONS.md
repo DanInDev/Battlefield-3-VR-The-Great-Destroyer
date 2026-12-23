@@ -67,20 +67,20 @@ still to come for most of them.
 | SV-98 | Sniper rifle | yes, its own fit | by hand | straight in, held by its floor plate, its bolt turnbolt's (sv98rows.h); by hand on our server 2026-12-22 |
 | FAMAS | Assault rifle | yes, its own fit | by hand | by its own row (famasrows.h); by hand on our server 2026-12-23 |
 | SCAR-L | Assault rifle | yes, its own fit | by hand | by its own row (scarlrows.h); by hand on our server 2026-12-23 |
-| AUG A3 | Assault rifle | yes, learned | game reload only (right A held) | held by a shipped row (gunshipped.h, 2026-12-23) |
+| AUG A3 | Assault rifle | yes, its own fit | by hand | by its own row (augrows.h); by hand on our server 2026-12-23 |
 | G53 | Carbine | yes, its own fit | by hand | by its own row (g53rows.h); by hand on our server 2026-12-23 |
-| QBZ-95B | Carbine | yes, learned | game reload only (right A held) | held by a shipped row (gunshipped.h, 2026-12-23) |
+| QBZ-95B | Carbine | yes, its own fit | by hand | by its own row (qbzrows.h); by hand on our server 2026-12-23 |
 | MTAR-21 | Carbine | yes, its own fit | by hand | by its own row (mtar21rows.h); by hand on our server 2026-12-23 |
 | PP-19 | PDW | yes, learned | game reload only (right A held) | held by a shipped row (gunshipped.h, 2026-12-23) |
 | M5K | PDW | yes, learned | game reload only (right A held) | held by a shipped row (gunshipped.h, 2026-12-23) |
 | QBB-95 | LMG | yes, learned | game reload only (right A held) | held by a shipped row (gunshipped.h, 2026-12-23) |
 | MG36 | LMG | yes, learned | game reload only (right A held) | held by a shipped row (gunshipped.h, 2026-12-23) |
-| L86A2 | LMG | yes, learned | game reload only (right A held) | held by a shipped row (gunshipped.h, 2026-12-23) |
+| L86A2 | LMG | yes, its own fit | by hand | by its own row (l86rows.h); by hand on our server 2026-12-23 |
 | LSAT | LMG | yes, learned | game reload only (right A held) | held by a shipped row (gunshipped.h, 2026-12-23) |
 | MK3A1 | Shotgun | yes, learned | game reload only (right A held) | held by a shipped row (gunshipped.h, 2026-12-23) |
 | SPAS-12 | Shotgun | yes, learned | game reload only (right A held) | held by a shipped row (gunshipped.h, 2026-12-23) |
-| QBU-88 | Sniper rifle | yes, learned | game reload only (right A held) | held by a shipped row (gunshipped.h, 2026-12-23) |
-| SKS | Sniper rifle | yes, learned | game reload only (right A held) | held by a shipped row (gunshipped.h, 2026-12-23) |
+| QBU-88 | Sniper rifle | yes, its own fit | by hand | by its own row (qburows.h); by hand on our server 2026-12-23 |
+| SKS | Sniper rifle | yes, its own fit | by hand | by its own row (sksrows.h); by hand on our server 2026-12-23 |
 | M417 | Sniper rifle | yes, its own fit | by hand | by its own row (m417rows.h); by hand on our server 2026-12-23 |
 | L96 | Sniper rifle | yes, learned | game reload only (right A held) | held by a shipped row (gunshipped.h, 2026-12-23) |
 | JNG-90 | Sniper rifle | yes, learned | game reload only (right A held) | held by a shipped row (gunshipped.h, 2026-12-23) |

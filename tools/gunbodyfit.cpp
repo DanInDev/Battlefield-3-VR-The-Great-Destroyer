@@ -50,6 +50,11 @@
 #include "../src/mtar21rows.h"
 #include "../src/m417rows.h"
 #include "../src/g53rows.h"
+#include "../src/augrows.h"
+#include "../src/qbzrows.h"
+#include "../src/l86rows.h"
+#include "../src/qburows.h"
+#include "../src/sksrows.h"
 #include "../src/m60rows.h"  // (its belt's laid table comes with its header)
 #include "meshdump.h"
 
@@ -267,6 +272,16 @@ const Gun kGuns[] = {
     {"m417", "M417", "M417", 12630, 312, 4, 4, 1u << 1, 4.2f, 0.024f, 20, 1.0f, kMetal, false, {}, {}, {}, 0.0f, 0.0f, 0, false, {0.0169f, -0.1260f, 0.3980f}},
     // The G53 (dumped live 2026-12-23, build\g53live, g53rows.h): its trigger left out; gunweights.h's weight.
     {"g53", "G53", "G53", 14589, 0, 2, 2, 1u << 0, 3.05f, 0.012f, 30, 1.0f, kMetal, false, {}, {}, {}},
+    // The AUG A3 (dumped live 2026-12-23, build\auglive, augrows.h): its trigger left out; gunweights.h's weight.
+    {"aug", "AUG A3", "Aug", 15414, 0, 1, 1, 1u << 0, 3.6f, 0.012f, 30, 1.0f, kMetal, false, {}, {}, {}},
+    // The QBZ-95B (dumped live 2026-12-23, build\qbzlive, qbzrows.h): its trigger left out; gunweights.h's weight.
+    {"qbz", "QBZ-95B", "Qbz", 15351, 0, 4, 4, 1u << 1, 2.9f, 0.013f, 30, 1.0f, kMetal, false, {}, {}, {}},
+    // The L86A2 (dumped live 2026-12-23, build\l86live, l86rows.h): its trigger left out; gunweights.h's weight.
+    {"l86", "L86A2", "L86", 16785, 0, 2, 2, 1u << 0, 5.4f, 0.012f, 45, 1.0f, kMetal, false, {}, {}, {}},
+    // The QBU-88 (dumped live 2026-12-23, build\qbulive, qburows.h): its trigger left out; gunweights.h's weight.
+    {"qbu", "QBU-88", "Qbu", 13365, 0, 2, 2, 1u << 0, 4.1f, 0.013f, 10, 1.0f, kMetal, false, {}, {}, {}},
+    // The SKS (dumped live 2026-12-23, build\skslive, sksrows.h): its trigger left out; gunweights.h's weight.
+    {"sks", "SKS", "Sks", 21366, 0, 2, 2, 1u << 0, 3.85f, 0.0165f, 20, 1.0f, kMetal, false, {}, {}, {}},
     // The 870 MCS (src/r870rows.h: from the game's own files, never dumped in play): frame bone 3; its carrier 1 and its slide 2 (the fore-end and its
     // bolt) move; its sights' dots (24/12696) lie inside its box and its shells are in its tube, so no part drawn apart is added. Its dump is the mesh
     // as gamesounds --mesh writes it, its palette the skeleton at rest (pumptest --rest). 3.4 kg (the 870 MCS's public figure with its 18-inch barrel);

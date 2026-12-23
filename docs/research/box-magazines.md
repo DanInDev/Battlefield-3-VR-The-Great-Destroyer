@@ -46,3 +46,27 @@ Its handle in the empty reload: folded forward on the left, swung out 62.8 degre
 about the tube's middle (x 0, y 0.0481) into its notch, left there while the magazine is changed, then knocked down. Solved from those poses, with every
 vertex of the handle within 0.4 mm. Until then a gun's handle either swung (the G3A3, the G36C) or had a notch (the UMP-45): `handmag` and `skin.cpp`'s
 `PullLever` now do both on one, the swing first, and a handle in its notch stays swung out.
+
+## The AUG A3, QBZ-95B, L86A2, QBU-88 and SKS
+
+`src/augrows.h`, `qbzrows.h`, `l86rows.h`, `qburows.h`, `sksrows.h`; `build\auglive` and so on, the same evening. Held to their dumps and recordings by
+`boxmagtest`, reloaded by `tools/scenarios/boxmags2.txt`.
+
+| | AUG A3 | QBZ-95B | L86A2 | QBU-88 | SKS |
+|---|---|---|---|---|---|
+| body, frame bone | 15414/0, 1 | 15351/0, 4 | 16785/0, 2 | 13365/0, 2 | 21366/0, 2 |
+| the magazine's bone (a spare's) | 3 | 2 (3) | 1 | 3 (4) | 3 |
+| rounds | 309/15414 | 312/15351 | none | 291/13365 | none |
+| the magazine's way in | 10 degrees, then straight | rocked, 24 degrees | straight | rocked, 24 degrees | rocked, 20 degrees |
+| the handle, empty reload | not touched | 10.75 cm | not touched | 12.89 cm | 8.41 cm |
+| the two vaults' step | 2.5 | 2.5 | 3.5 | 3.5 | 2.5 |
+
+- **Two magazines in the mesh:** the QBZ-95B and the QBU-88 carry a spare a metre behind the gun, which their reloads bring in while the first one goes
+  back there. It's hidden with a hand's reload (`HeldMagBones::spareColour`).
+- **The vaults** were read in the bench client's memory this time, all of them: three light machine guns and the QBU-88 have 3.5, not 2.5.
+- **The QBU-88 and the SKS hold no bolt open here.** A magazine fired dry (`_shots.bin`) sends the handle home after the last shot, though the real ones
+  hold it back. As the drawn gun does: the handle is drawn after every empty magazine.
+- **DERIVED:** the AUG's travel (10 cm; nothing in the game ever moves its handle) and the L86A2's (the L85A2's 9.3 cm); the ports, releases and catches.
+- **The sights' reference drifts.** The place of the zoomed eye moved 6 cm, then 21, sideways during one run of fourteen guns in one life. Each gun's was taken
+  again between two readings of the PDW-R, and kept only where those two agree (0.0 mm apart). For the L86A2 and the SKS only one side was good; both heights are the first run's too.
+- **A PDW's magazine** needs `NoSecondaryAccessory`: given with `NoPrimaryAccessory` the M5K has none at all (its magazine 390/237, rounds 237/0).

@@ -22,6 +22,11 @@
 #include "../src/famasrows.h"
 #include "../src/gunshipped.h"
 #include "../src/g53rows.h"
+#include "../src/augrows.h"
+#include "../src/qbzrows.h"
+#include "../src/l86rows.h"
+#include "../src/qburows.h"
+#include "../src/sksrows.h"
 #include "../src/m417rows.h"
 #include "../src/mtar21rows.h"
 #include "../src/scarlrows.h"
@@ -73,7 +78,12 @@ const Row kRows[] = {ROW(famasrows, "famas", "FAMAS", 30, famasrows::kRoundsCoun
                      ROW(scarlrows, "scarl", "SCAR-L", 31, 0, 0, scarlrows::kRoundBone, true),
                      ROW(mtar21rows, "mtar21", "MTAR-21", 32, mtar21rows::kRoundsCount, mtar21rows::kRoundsStart, -1, true),
                      ROW(m417rows, "m417", "M417", 33, m417rows::kRoundsCount, m417rows::kRoundsStart, -1, false),
-                     ROW(g53rows, "g53", "G53", 34, g53rows::kRoundsCount, g53rows::kRoundsStart, -1, true)};
+                     ROW(g53rows, "g53", "G53", 34, g53rows::kRoundsCount, g53rows::kRoundsStart, -1, true),
+                     ROW(augrows, "aug", "AUG A3", 35, augrows::kRoundsCount, augrows::kRoundsStart, -1, false),
+                     ROW(qbzrows, "qbz", "QBZ-95B", 36, qbzrows::kRoundsCount, qbzrows::kRoundsStart, -1, true),
+                     ROW(l86rows, "l86", "L86A2", 37, 0, 0, -1, false),
+                     ROW(qburows, "qbu", "QBU-88", 38, qburows::kRoundsCount, qburows::kRoundsStart, -1, true),
+                     ROW(sksrows, "sks", "SKS", 39, 0, 0, -1, true)};
 
 struct Record {
     int ms;
@@ -154,7 +164,11 @@ void RowsOf(const Row& r) {
     const float hang = (r.lip + bottom) * 0.5f;
     Check(Near(g.mouth, r.lip - g.top[1], 1e-5f) && r.lip < top && std::fabs(g.grab[1] - hang) < 0.01f && g.grab[2] > back && g.grab[2] < front,
           "its top leaves the well %.1f cm down, its grab at the middle of the %.1f cm that hang below", -g.mouth * 100, (r.lip - bottom) * 100);
-    Check(g.hold && g.fingers && !g.leverHold && !g.way && !g.belt && g.rockIn == 0.0f && g.wellTurn == 0.0f, "straight in, its magazine's hand its own, a fist on its handle");
+    Check(g.hold && g.fingers && !g.leverHold && !g.way && !g.belt && g.wellTurn == 0.0f, "its magazine's hand its own, a fist on its handle");
+    // (One that's hooked in at the front: no button, as a paddle's.)
+    if (g.rockIn > 0.0f)
+        Check(!g.button && !g.noKnock && g.back[0][1] > back - 0.004f && g.back[0][1] < g.top[2] && Near(g.back[2][0], bottom, 0.012f), "rocked in %.0f degrees by a paddle, its back edge its own",
+              g.rockIn * 57.29578f);
     bool shipped = false;
     for (const gunshipped::Gun& s : gunshipped::kGuns)
         shipped = shipped || !std::strcmp(s.name, r.name);
@@ -272,6 +286,25 @@ void RecordingOf(const Row& r) {
         for (size_t i = 0; i < body.size() && body[i].ms < 1000; ++i)
             if (const Record* d = At(depth, body[i].ms); d && d->ms == body[i].ms)
                 ++pairs, frameOff = std::max(frameOff, Apart(bone(*d, r.depthFrame), bone(body[i], r.frame))), magOff = std::max(magOff, Apart(bone(*d, r.depthMag), bone(body[i], r.mag)));
+        // How the fresh one stands as it comes up to the well, 5 to 9 cm under its seat in its last 0.6 s out of it: turned, bottom forward.
+        int homeAt = 0;
+        for (const Record& b : body) {
+            float m[12];
+            BoneOnFrame(bone(b, r.frame), bone(b, r.mag), m);
+            if (still[7] - m[7] > 0.002f)
+                homeAt = b.ms;
+        }
+        std::vector<float> turned;
+        for (const Record& b : body) {
+            float m[12];
+            BoneOnFrame(bone(b, r.frame), bone(b, r.mag), m);
+            if (b.ms > homeAt - 600 && b.ms <= homeAt && still[7] - m[7] > 0.05f && still[7] - m[7] < 0.09f)
+                turned.push_back(std::asin(std::clamp(m[6], -1.0f, 1.0f)) * 57.29578f);
+        }
+        std::sort(turned.begin(), turned.end());
+        if (r.gun->rockIn > 0.0f)
+            Check(!turned.empty() && Near(turned[turned.size() / 2], r.gun->rockIn * 57.29578f, 5.0f), "... the fresh one turned %.0f degrees as it comes up to the well (the row %.0f)",
+                  turned.empty() ? 0.0f : turned[turned.size() / 2], r.gun->rockIn * 57.29578f);
         Check(out > -r.gun->mouth, "... drawn %.1f cm down by the game's hand, past the well's %.1f", out * 100, -r.gun->mouth * 100);
         if (which[1] == 'e' && r.gun->leverNotch <= 0.0f)  // (a handle that swings out as well: NotchOf, by its knob)
             Check(r.drawn ? Near(travel, r.travel, 0.002f) : travel < 0.003f, "... its handle drawn %.2f cm by it (the row %.2f%s)", travel * 100, r.travel * 100, r.drawn ? "" : ", derived");

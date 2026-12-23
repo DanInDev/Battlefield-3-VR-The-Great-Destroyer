@@ -41,7 +41,7 @@ int main(int argc, char** argv) {
     //    M1014's shells (#38), the MP7 (#117), and the ACR, M27 IAR, L85A2, A-91, SVD and M39 EMR on their own rows, 2026-12-22; the M60E4's belt
     //    the same day (#75); the M40A5's and the SV-98's magazines the same day (#76), the M98B's 2026-12-23, the Type 88's belt (#75),
     //    and the USAS-12's, the PDW-R's and the PP-2000's magazines (#77).
-    Check("2: 50 reloaded by hand on a server (40 magazines, 5 belts, the M1911, the .44's cylinder, the M1014's, the 870's and the DAO-12's shells)", byHand == 50);
+    Check("2: 55 reloaded by hand on a server (45 magazines, 5 belts, the M1911, the .44's cylinder, the M1014's, the 870's and the DAO-12's shells)", byHand == 55);
     // 3. A learned row never claims a reload by hand: none has one yet.
     bool learnedGame = true;
     for (const gunstatus::Gun& g : gunstatus::kGuns)
