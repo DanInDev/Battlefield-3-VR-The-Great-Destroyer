@@ -901,7 +901,7 @@ function RecoilHaptics([string[]]$lines) {
     foreach ($hand in 'left', 'right') {
         $said = @($lines -cmatch "Controllers: (no buzz in the $hand hand|the $hand hand's buzz )") | Select-Object -Last 1
         if (-not $said) { continue }
-        if ($said -cmatch 'no buzz in the|bound to nothing') { $status = 'WARN'; $notes += ($said -replace '^\[[\d:.]+\] Controllers: ', '') }
+        if ($said -cmatch 'no buzz in the') { $status = 'WARN'; $notes += ($said -replace '^\[[\d:.]+\] Controllers: ', '') }
         elseif ($said -cmatch 'buzz is bound to (\S+)') { $notes += "the $hand hand's buzz bound to $($matches[1])" }
     }
     foreach ($bad in @($lines -cmatch 'Controllers: (haptic_(left|right) failed|a buzz in the (left|right) hand gave XR_ERROR)')) { $status = 'WARN'; $notes += ($bad -replace '^\[[\d:.]+\] Controllers: ', '') }

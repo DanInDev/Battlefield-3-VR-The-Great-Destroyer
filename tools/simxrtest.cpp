@@ -454,6 +454,14 @@ void Runtime() {
     XrHapticVibration hv{XR_TYPE_HAPTIC_VIBRATION};
     hv.amplitude = 0.5f, hv.duration = 20000000;
     Check(xrApplyHapticFeedback(r.session, &hi, reinterpret_cast<XrHapticBaseHeader*>(&hv)) == XR_SUCCESS && Rig::Said("buzz left 0.50 for 20 ms") == 1, "a buzz, in the log");
+    r.Play("0 buzz refused\n");
+    Check(xrApplyHapticFeedback(r.session, &hi, reinterpret_cast<XrHapticBaseHeader*>(&hv)) == XR_ERROR_RUNTIME_FAILURE, "a script's refused buzz");
+    r.Play("0 buzz taken\n");
+    Check(xrApplyHapticFeedback(r.session, &hi, reinterpret_cast<XrHapticBaseHeader*>(&hv)) == XR_SUCCESS, "and taken again");
+    XrBoundSourcesForActionEnumerateInfo sources{XR_TYPE_BOUND_SOURCES_FOR_ACTION_ENUMERATE_INFO};
+    sources.action = r.buzz;
+    uint32_t named = 9;
+    Check(xrEnumerateBoundSourcesForAction(r.session, &sources, 0, &named, nullptr) == XR_SUCCESS && named == 0, "a buzz's source not named, as by SteamVR");
 
     DeleteFileW((Folder() + L"simxrtest_left.bmp").c_str());
     DeleteFileW((Folder() + L"simxrtest_right.bmp").c_str());

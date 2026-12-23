@@ -139,6 +139,7 @@ std::deque<XrEventDataBuffer> g_events;
 
 simtrack::World g_world;
 std::vector<simtrack::Step> g_steps;
+bool g_buzzRefused = false;  // (a script's "buzz refused")
 size_t g_nextStep = 0, g_nextMove = 0;  // (movements are laid down simtrack::kAhead before they begin)
 double g_scriptFrom = 0;
 bool g_scriptOn = false;
@@ -261,6 +262,9 @@ void RunScript() {
             Say("recentered");
         } else if (s.what == simtrack::Do::kHeadset) {
             Say("headset %s", s.value > 0 ? "on" : "off");
+        } else if (s.what == simtrack::Do::kBuzz) {
+            g_buzzRefused = s.value > 0;
+            Say("buzzes %s", g_buzzRefused ? "refused" : "taken");
         }
     }
     // (The picture asked for is part of the script: it isn't over until that is on the disk.)
@@ -1029,8 +1033,9 @@ XrResult XRAPI_CALL EnumerateBoundSourcesForAction(XrSession, const XrBoundSourc
                                                    XrPath* sources) {
     std::lock_guard hold(g_lock);
     const Action* a = Of<Action>(info->action);
-    *count = static_cast<uint32_t>(a->bound.size());
-    if (!capacity)
+    // (An output's source is never named, as SteamVR has it: the mod took that for a controller that can't buzz, #17.)
+    *count = a->type == XR_ACTION_TYPE_VIBRATION_OUTPUT ? 0 : static_cast<uint32_t>(a->bound.size());
+    if (!capacity || !*count)
         return XR_SUCCESS;
     if (capacity < *count)
         return XR_ERROR_SIZE_INSUFFICIENT;
@@ -1047,6 +1052,8 @@ XrResult XRAPI_CALL ApplyHapticFeedback(XrSession, const XrHapticActionInfo* inf
         return Refuse(XR_ERROR_ACTION_TYPE_MISMATCH, a->name.c_str());
     if (g_session->state != XR_SESSION_STATE_FOCUSED)
         return XR_SESSION_NOT_FOCUSED;
+    if (g_buzzRefused)
+        return XR_ERROR_RUNTIME_FAILURE;  // (a script's own, never counted as the mod's mistake)
     const auto* v = reinterpret_cast<const XrHapticVibration*>(haptic);
     for (const Binding& b : a->bound) {
         ++g_counts.buzz[b.side];
