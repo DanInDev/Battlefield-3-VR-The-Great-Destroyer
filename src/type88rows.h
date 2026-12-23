@@ -44,7 +44,8 @@ inline constexpr size_t kSpreadRow = 36;  // after the SV-98's (35): skin.cpp as
 inline constexpr float kSpeed = 600.0f;
 inline constexpr const char* kShape = "type88";
 
-// Its sights: the front post's tip (0 0.0663 1.1045), a level line (the learner's too, y 0.0663).
+// Its sights: the front post's tip (0 0.0663 1.1045), a level line (the learner's too, y 0.0663); its z here
+// the muzzle's, as the M60E4's row has it (on a level line it changes nothing).
 inline constexpr float kUp = 0.0f;
 inline constexpr float kSights[3] = {0.0f, 0.0663f, 1.1719f};
 // Its muzzle: the frame's furthest vertices (z 1.1719), their middle (y 0.0021 to 0.0270).

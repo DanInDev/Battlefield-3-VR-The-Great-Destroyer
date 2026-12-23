@@ -26,7 +26,7 @@ tried on a server yet"): tried on the bench the same day, each held by its own r
 | PDWs (#77) | UMP-45, MP7, P90, AS Val | PP-2000, PDW-R | the same |
 | Carbines (#74) | AKS-74u, M4A1, SCAR-H, G36C, SG 553, ACR (`acrrows.h`, 2026-12-20) | none | |
 | Assault rifles (#73) | AK-74M, AN-94, AEK-971, KH2002, G3A3, M16A4, F2000, A-91, L85A2 (2026-12-20) | M416 as the generic rifle | |
-| LMGs (#75) | RPK-74M, M240B, M249, PKP, M27 IAR (2026-12-20) | none (M60E4 since 2026-12-22, Type 88 since 2026-12-23) | learned: placeholder weight |
+| LMGs (#75) | RPK-74M, M240B, M249, PKP, M27 IAR (2026-12-20) | none (M60E4 since 2026-12-22, Type 88 since 2026-12-23) | the kick and the empty box's weight (M60E4, Type 88) |
 | Shotguns (#77) | M1014, Saiga 12K, 870 MCS | USAS-12, DAO-12 | the same |
 | Sniper rifles (#76) | Mk11, M98B, M39 EMR, SVD (2026-12-20) | none (M40A5, SV-98 since 2026-12-22) | the same |
 
