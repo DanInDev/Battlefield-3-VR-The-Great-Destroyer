@@ -21,6 +21,7 @@
 
 #include "../src/cylinder.h"
 #include "../src/loaderposes.h"
+#include "../src/mp412rows.h"
 #include "../src/taurus44rows.h"
 #include "meshdump.h"
 
@@ -60,6 +61,12 @@ void GunPose(float roll, float side, float* out) {
     const float x[3] = {-c, -s, 0.0f}, y[3] = {-s, c, 0.0f}, z[3] = {0.0f, 0.0f, -1.0f};
     const float at[3] = {0.1f - side * c, -0.2f - side * s, -0.4f};
     const float m[12] = {x[0], y[0], z[0], at[0], x[1], y[1], z[1], at[1], x[2], y[2], z[2], at[2]};
+    std::memcpy(out, m, sizeof(m));
+}
+// ... pitched instead: its muzzle up by `up` radians.
+void PitchPose(float up, float* out) {
+    const float c = std::cos(up), s = std::sin(up);
+    const float m[12] = {-1.0f, 0.0f, 0.0f, 0.1f, 0.0f, c, s, -0.2f, 0.0f, s, -c, -0.4f};
     std::memcpy(out, m, sizeof(m));
 }
 // The frame's point in the view.
@@ -452,6 +459,134 @@ int main() {
                   "the rod's tip at z %.4f, on its line", rodFront);
         }
     }
+    std::printf("11 the MP412's break, the game's own (mp412_empty.bin)\n");
+    const cylinder::Gun& rex = cylinder::kMp412;
+    const float barrel[3] = {rex.axis[0], rex.axis[1], 0.19f};
+    float rexHold[12];
+    {
+        const float* on = mp412rows::kOnTaurusLoader;
+        const float moved[12] = {1, 0, 0, on[0], 0, 1, 0, on[1], 0, 0, 1, on[2]};
+        Compose(loaderposes::kLoaderInGlove, moved, rexHold);
+        cylinder::SetHold(rexHold, loaderposes::kFingers);
+        // Its barrel's bone 4.86 s into its empty reload's record, wide open: turned 85.0 degrees about x, its place from (y 0.0259, z 0.1367).
+        float open[12];
+        cylinder::CraneMove(rex, rex.open, open);
+        const float pin[3] = {0.0f, 0.0259f, 0.1367f};
+        float at[3], muzzle[3];
+        Transform(open, pin, at);
+        Transform(open, mp412rows::kMuzzle, muzzle);
+        Check(Dist(at, pin) < 1e-5f && std::fabs(open[9] - std::sin(85.0f * kDeg)) < 1e-4f && muzzle[1] < -0.05f,
+              "open: about the pin (it stays, %.5f off), 85 degrees, the muzzle down at y %.3f", Dist(at, pin), muzzle[1]);
+        // Its speedloader pushed home there: the middle on the cylinder's axis 3.56 cm behind its middle, along it.
+        float bone[12], mid[3], back[3], home[12];
+        cylinder::LoaderOnAxis(rex, 0.0f, rex.middleZ - rex.loaderSeat + rex.loaderPush, home);
+        Transform(home, rex.loaderMiddle, back);
+        const float game[3] = {-0.0009f, 0.0401f, 0.0675f};
+        Check(Dist(back, game) < 0.0015f, "its speedloader pushed home: (%.4f %.4f %.4f) in the barrel's frame, the game's (-0.0009 0.0401 0.0675)", back[0], back[1], back[2]);
+        cylinder::LoaderOnAxis(rex, rex.open, rex.middleZ - rex.loaderSeat + rex.loaderPush, bone);
+        Transform(bone, rex.loaderMiddle, mid);
+        float turned[3];
+        Transform(open, back, turned);
+        Check(Dist(mid, turned) < 1e-5f, "... and open, turned with the barrel");
+        float knob[3], line[3];
+        const float ownKnob[3] = {mp412rows::kLoaderLine[0], mp412rows::kLoaderLine[1], mp412rows::kLoaderKnob}, theirs[3] = {0.0f, -0.1330f, 0.1058f};
+        Transform(rexHold, ownKnob, knob);
+        Transform(loaderposes::kLoaderInGlove, theirs, line);
+        Check(Dist(knob, line) < 1e-5f, "its knob's end in the pinch where the .44's is");
+        Check(std::fabs(mp412rows::kMuzzle[1] - rex.axis[1] - mp412rows::kChamberCircle) < 0.0002f && mp412rows::kChamberCircle < rex.radius - 0.0045f, "the bore over its top chamber");
+    }
+    std::printf("12 the MP412 by hand\n");
+    {
+        cylinder::Clear();
+        Rig rig;
+        rig.f.gun = &rex;
+        rig.f.loaded = 6;
+        PitchPose(-60.0f * kDeg, rig.f.gunPose);
+        cylinder::Result r = rig.Step(90);
+        Check(r.latched && r.swing == 0.0f, "latched, its muzzle down 60 degrees: shut");
+        PitchPose(0.0f, rig.f.gunPose);
+        rig.f.loaded = 2;  // four fired
+        rig.Step(2);
+        rig.f.releaseHeld = true;
+        r = rig.Step(60);
+        Check(r.released && r.swungOut && r.swing > 0.95f * rex.open, "the latch let go of, level: it falls open (%.1f degrees)", r.swing / kDeg);
+        Check(rig.ejects == 1 && r.ejectedLive == 2 && r.ejectedCases == 4, "as it opens the extractor throws them: %d rounds, %d cases, once", r.ejectedLive, r.ejectedCases);
+        rig.f.loaded = 0;
+        rig.f.releaseHeld = false;
+        r = rig.Step(30);
+        Check(!r.latched && !r.closed && !r.chambersFull, "it stays open, its chambers empty");
+        // One from the belly, down the tipped cylinder's axis.
+        rig.f.hand[0].forceBelly = true;
+        rig.f.hand[0].squeeze = 1.0f;
+        r = rig.Step();
+        const bool took = r.took;
+        rig.f.hand[0].forceBelly = false;
+        const float seat = rex.middleZ - rex.loaderSeat;
+        bool on = false, loaded = false;
+        int rounds = 0;
+        for (int i = 0; i <= 40; ++i) {
+            float bone[12];
+            cylinder::LoaderOnAxis(rex, rex.open, seat - 0.02f + (0.02f + rex.loaderPush) * i / 40.0f, bone);
+            rig.LoaderAt(bone);
+            r = rig.Step();
+            on = on || r.onCylinder;
+            if (r.loaded)
+                loaded = true, rounds = r.loadedRounds;
+        }
+        Check(took && on && loaded && rounds == 6 && !r.loaderFull && r.chambersFull, "a speedloader from the belly, onto the axis and pushed: 6 rounds in");
+        rig.f.loaded = 6;
+        rig.HandAway();
+        rig.f.hand[0].squeeze = 0.0f;
+        r = rig.Step(30);
+        Check(rig.ejects == 1 && r.chambersFull, "still open: the fresh rounds stay in");
+        // Pushed home from under the barrel.
+        bool closed = false;
+        float way[3];
+        cylinder::WayOut(rex, barrel[2], way);
+        const float n = std::hypot(way[0], way[1]);
+        for (int i = 0; i <= 60 && !closed; ++i) {
+            const float a = std::fmax(rex.open * (1.0f - i / 50.0f), 0.0f);
+            const float home[3] = {barrel[0] + way[0] / n * (rex.radius + 0.006f), barrel[1] + way[1] / n * (rex.radius + 0.006f), barrel[2]};
+            float at[3];
+            cylinder::PlaceAt(rex, a, home, at);
+            rig.HandAt(at);
+            r = rig.Step();
+            closed = r.closed;
+        }
+        Check(closed && r.latched && !r.outOfBattery, "the barrel pushed up from under it: shut and latched (swing %.3f)", r.swing);
+        rig.HandAway();
+        // Opened again by hand with the muzzle up, where it doesn't fall.
+        PitchPose(80.0f * kDeg, rig.f.gunPose);
+        rig.f.releaseHeld = true;
+        r = rig.Step(30);
+        Check(!r.latched && r.swing < 0.2f, "its muzzle up 80 degrees, the latch let go of: it doesn't fall open (%.1f degrees)", r.swing / kDeg);
+        rig.HandAt(barrel);
+        rig.Step(2);
+        rig.f.hand[0].squeeze = 1.0f;
+        for (int i = 0; i <= 45; ++i) {
+            float at[3];
+            cylinder::PlaceAt(rex, rex.open * i / 45.0f, barrel, at);
+            rig.HandAt(at);
+            r = rig.Step();
+        }
+        Check(r.holding && r.swing > rex.open - 0.05f && rig.ejects == 2, "taken by its barrel and broken open by hand (%.1f degrees), its rounds out again", r.swing / kDeg);
+        // Flicked shut: open and level, the muzzle thrown up (the hand on the grip) and stopped.
+        cylinder::Clear();
+        Rig flick;
+        flick.f.gun = &rex;
+        flick.f.loaded = 0;
+        flick.f.releaseHeld = true;
+        flick.Step(60);
+        flick.f.releaseHeld = false;
+        bool shut = false;
+        for (int i = 0; i < 90 && !shut; ++i) {
+            const float t = std::fmin(i * kDt / 0.25f, 1.0f);
+            PitchPose(120.0f * kDeg * t, flick.f.gunPose);
+            shut = flick.Step().closed;
+        }
+        Check(shut, "its muzzle swung up past straight: it falls shut");
+    }
+    cylinder::SetHold(loaderposes::kLoaderInGlove, loaderposes::kFingers);
     std::printf("%d checks, %d failed, %d skipped\n", g_checks, g_failed, g_skipped);
     return g_failed;
 }

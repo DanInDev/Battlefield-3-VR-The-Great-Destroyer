@@ -29,7 +29,7 @@ gun's there ("its data not found": #49). No reload by hand for any yet. The G17C
 
 | Class | Hand-made row | Learned row | Stage 3 gaps |
 | --- | --- | --- | --- |
-| Sidearms (#79) | M1911, M9, MP-443, Glock 18, 93R (their own rows on the M1911's rig: `m9rows.h`, `mp443rows.h`, `glock18rows.h`, `m93rrows.h`); .44 Magnum (its cylinder by hand, `taurus44rows.h`, 2026-12-20) | none | |
+| Sidearms (#79) | M1911, M9, MP-443, Glock 18, 93R (their own rows on the M1911's rig: `m9rows.h`, `mp443rows.h`, `glock18rows.h`, `m93rrows.h`); .44 Magnum (its cylinder by hand, `taurus44rows.h`, 2026-12-20), MP412 Rex (broken open, `mp412rows.h`) | none | |
 | PDWs (#77) | UMP-45, MP7, P90, AS Val, PDW-R, PP-2000 (2026-12-23) | none | the same |
 | Carbines (#74) | AKS-74u, M4A1, SCAR-H, G36C, SG 553, ACR (`acrrows.h`, 2026-12-20) | none | |
 | Assault rifles (#73) | AK-74M, AN-94, AEK-971, KH2002, G3A3, M16A4, F2000, A-91, L85A2 (2026-12-20) | M416 as the generic rifle | |
@@ -61,6 +61,11 @@ taken away, and the scripted hand starts only when it changes: between guns set 
 slot: `bfvr.sync give <me> <unlock> <slot>`, a sidearm in 1, else the give replaces slot 0; `ammo <me> empty`, `heldtest 1`), the M4A1 first as the control
 (0/124 -> 30/94 on the server):
 - **M98B:** its magazine by hand since 2026-12-23 (straight up the well, by its floor plate or its middle: `boltmags.md`), with its bolt.
+- **MP412 Rex: by hand, 2026-12-23** (`src/mp412rows.h`, `src/cylinder.h`'s `Gun::breaks`, `tools\scenarios\revolvers.txt`): it breaks open at the top. The
+  barrel and cylinder tip 85.0 degrees about a pin at (y 0.0259, z 0.1367), the extractor throws all six as it opens, the speedloader goes down the axis
+  as the .44's does. Its cartridges are a draw of their own (2808/0) that the game hides but in its reload; ours shows them in the loader and in the open
+  chambers, but doesn't draw the cases that fall out. DERIVED: the weight's place that makes it fall open. Found on the way: the .44's speedloader in the hand was
+  never taken into the eye's own space (`ToArms`), so each eye saw it beside the glove; fixed.
 - **93R: by hand, 2026-12-23** (`src/m93rrows.h`, the same scenario): the M9's rig to half a millimetre, its magazine 3.5 cm longer, so the M1911's four
   hands are each moved down with its floorplate; dry its slide stands 3.61 cm back (the M1911's 4.09); its sights rise 0.76 degrees along the gun.
 - **M9, MP-443, Glock 18: by hand, 2026-12-23** (`tools\scenarios\pistolmag.txt`): magazine out, a fresh one up the grip, the slide; the server 0/80 ->

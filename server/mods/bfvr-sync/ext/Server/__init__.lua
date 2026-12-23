@@ -363,9 +363,9 @@ local function openBolt(weapon)
 	return false
 end
 
--- The revolvers (the .44 Magnum, src/cylinder.h, 2026-12-20): no chamber apart from the cylinder's six, so as an open bolt's gun: the ejector
+-- The revolvers (the .44 Magnum and the MP412 Rex, src/cylinder.h, 2026-12-20/23): no chamber apart from the cylinder's six, so as an open bolt's gun: the ejector
 -- throws every round out (none kept), a speedloader fills all six. By blueprint name, lower case, a part of it (recoilguns.h's).
-local revolvers = { 'taurus44' }
+local revolvers = { 'taurus44', 'mp412rex' }
 
 local function noChamber(weapon)
 	if openBolt(weapon) then

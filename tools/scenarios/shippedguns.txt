@@ -465,7 +465,7 @@ sim 0 right squeeze 0
 bench key 1
 wait 3
 rcon bfvr.sync give {me} Weapons/MP412Rex/U_MP412Rex 1
-log 4 its body learned11847gun
+log 4 its body mp412gun
 wait 1
 bench key 2
 wait 1

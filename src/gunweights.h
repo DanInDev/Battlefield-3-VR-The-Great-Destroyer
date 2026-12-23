@@ -23,7 +23,6 @@ inline constexpr Weight kWeights[] = {
     {"MK3A1", 4.6f, 0.045f},
     {"LSAT", 4.2f, 0.0085f},
     {"SPAS-12", 4.4f, 0.045f},
-    {"MP412 Rex", 0.9f, 0.016f},
 };
 
 // By recoilguns.h's name; nullptr for a gun not listed (a hand-made row's: its own figures stand).

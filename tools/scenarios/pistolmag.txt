@@ -49,7 +49,7 @@ log 6 Held magazine: pulled out by hand
 log 6 Held magazine: rocked home
 log 6 Held magazine: a round chambered
 rcon bfvr.sync ammo {me}
-answer M93R/M93R .*last=\S+ in, Weapons/M93R/M93R 0/126 -> 20/106
+answer M93R/M93R .*last=\S+ in, Weapons/M93R/M93R 0/105 -> 20/85
 bench set "heldtest 0"
 bench set "-heldtest"
 bench set "-standin"

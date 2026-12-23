@@ -1,0 +1,58 @@
+title the revolvers reloaded by a scripted left hand, on a server: the .44 Magnum on its crane, the MP412 Rex broken open (#79, headset rows 99 and 180)
+# cylindertest starts again only from 0. The gun is in the simulated right hand.
+sim 0 right squeeze 0
+bench set "cylindertest 0"
+rcon bfvr.sync give {me} Weapons/Taurus44/U_Taurus44 1
+bench key 2
+wait 5
+sim 0 head 0 0 0 0 0 0
+sim 0 right 0.22 -0.75 0 0 -60 0
+sim 0.8 right squeeze 1 over 0.1
+sim 1.1 right 0.12 -0.20 -0.45 0 0 0 over 0.5
+wait 2
+rcon bfvr.sync ammo {me} empty
+wait 1
+bench set "cylindertest 1"
+log 4 \.44: the cylinder out on its crane
+log 6 \.44: the ejector pushed
+log 8 \.44: a speedloader from the belly
+log 8 \.44: the speedloader onto the cylinder's axis
+log 8 \.44: the speedloader let its 6 rounds go
+log 10 \.44: the cylinder home, latched
+log 10 \.44: cylindertest 1: done
+rcon bfvr.sync ammo {me}
+answer Taurus44/Taurus44 .*last=\S+ in, \S+ 0/\d+ -> 6/\d+
+sim 0 right trigger 1
+sim 0.15 right trigger 0
+wait 2
+rcon bfvr.sync ammo {me}
+answer Taurus44/Taurus44 5/
+sim 0 right squeeze 0
+bench set "cylindertest 0"
+rcon bfvr.sync give {me} Weapons/MP412Rex/U_MP412REX 1
+bench key 2
+wait 5
+sim 0 head 0 0 0 0 0 0
+sim 0 right 0.22 -0.75 0 0 -60 0
+sim 0.8 right squeeze 1 over 0.1
+sim 1.1 right 0.12 -0.20 -0.45 0 0 0 over 0.5
+wait 2
+rcon bfvr.sync ammo {me} empty
+wait 1
+bench set "cylindertest 1"
+log 4 MP412: broken open, the barrel down
+log 6 MP412: the ejector as it opened
+log 8 MP412: a speedloader from the belly
+log 8 MP412: the speedloader onto the cylinder's axis
+log 8 MP412: the speedloader let its 6 rounds go
+log 10 MP412: the cylinder home, latched
+log 10 MP412: cylindertest 1: done
+rcon bfvr.sync ammo {me}
+answer MP412Rex/MP412REX .*last=\S+ in, \S+ 0/\d+ -> 6/\d+
+sim 0 right trigger 1
+sim 0.15 right trigger 0
+wait 2
+rcon bfvr.sync ammo {me}
+answer MP412Rex/MP412REX 5/
+bench set "-cylindertest"
+sim 0 right squeeze 0

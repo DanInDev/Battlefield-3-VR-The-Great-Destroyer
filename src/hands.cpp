@@ -93,6 +93,7 @@
 #include "shellload.h"
 #include "shellposes.h"
 #include "loaderposes.h"
+#include "mp412rows.h"
 #include "skin.h"
 #include "sounds.h"
 #include "steer.h"

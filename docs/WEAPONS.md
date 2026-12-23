@@ -85,7 +85,7 @@ still to come for most of them.
 | L96 | Sniper rifle | yes, its own fit | by hand | by its own row (l96rows.h), its bolt turnbolt's; by hand on our server 2026-12-23 |
 | JNG-90 | Sniper rifle | yes, its own fit | by hand | by its own row (jngrows.h), its bolt turnbolt's; by hand on our server 2026-12-23 |
 | 93R | Sidearm | yes, its own fit | by hand | by its own row (m93rrows.h); by hand on our server 2026-12-23 |
-| MP412 Rex | Sidearm | yes, learned | game reload only (right A held) | held by a shipped row (gunshipped.h, 2026-12-23) |
+| MP412 Rex | Sidearm | yes, its own fit | by hand | breaks open: latch, barrel, speedloader (mp412rows.h, cylinder.h; by hand on our server 2026-12-23) |
 <!-- /gunstatus table -->
 
 Change a gun in `src/gunstatus.h`, then `build\gunstatustest.exe --write` from the project's folder: the gate fails while this table and the

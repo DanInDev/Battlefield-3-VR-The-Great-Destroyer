@@ -38,8 +38,15 @@ struct Gun {
     float loaderSeat;       // the speedloader's middle when its rounds sit in the chambers: this far behind the cylinder's middle on its axis
     float loaderPush;       // ... and this much further on lets them go
     float loaderMiddle[3];  // the speedloader's middle on its own bone
+    // One that breaks open at the top (the MP412 Rex's, mp412rows.h): the barrel and the cylinder tip down together about a pin across the gun, an axis
+    // along x through hinge, (y z) then; `open` with the muzzle down. No rod: its extractor throws every round and case out as it opens. It falls open by
+    // its own weight, about `weight` (y z), once its latch is let go of; a hand takes it anywhere from the cylinder's rear to barrelEnd, or pushes it home.
+    bool breaks = false;
+    float weight[2] = {};
+    float barrelEnd = 0.0f;
+    const char* name = ".44";  // the log's
 };
-extern const Gun kTaurus44;
+extern const Gun kTaurus44, kMp412;
 
 // One hand as hands.cpp has it this frame.
 struct HandIn {
@@ -87,6 +94,7 @@ struct Result {
     float loaderInGlove[12] = {}; // kInHand: its bone in the hand at work's glove (drawn at the glove as finally drawn times this)
     float loaderView[12] = {};    // ... and in the view
     bool loaderFull = false;      // its rounds still in it
+    bool chambersFull = false;    // open with rounds or cases in its chambers (drawn there where they're a draw of their own: the MP412's)
     // ---- The hand at work ----
     int side = 0;
     float gloveOnGun[12] = {};    // its glove on the gun (riding the loader on the cylinder) ...
@@ -127,7 +135,11 @@ void SetHold(const float* loaderInGlove, const float (*fingers)[12]);
 void CraneMove(const Gun& gun, float swing, float* out);               // the crane and everything on it
 void CylinderMove(const Gun& gun, float swing, float spin, float* out);  // ... the cylinder turned about its own axis too
 void RodMove(const Gun& gun, float swing, float rod, float* out);      // ... the rod drawn back along it
-// The cylinder's axis (x y) and middle with the crane out this far.
+// A place home on what swings (the frame's), where it is with it out this far.
+void PlaceAt(const Gun& gun, float swing, const float* home, float* out);
+// Which way a place on its axis goes as it opens (home, on the frame; m a radian).
+void WayOut(const Gun& gun, float z, float* out);
+// The cylinder's axis (x y) and middle with the crane out this far (a crane's alone: a broken barrel's axis isn't along the gun).
 void AxisAt(const Gun& gun, float swing, float* xy);
 // The speedloader's bone on the gun's frame, its middle on the cylinder's axis at z (the crane out this far).
 void LoaderOnAxis(const Gun& gun, float swing, float z, float* out);

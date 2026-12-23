@@ -1,4 +1,4 @@
-// The .44 Magnum's cylinder by hand in the game (cylinder.h; included in hands.cpp's unnamed namespace before TubeByHand, whose helpers it shares).
+// The revolvers' cylinders by hand in the game: the .44 Magnum's on its crane, the MP412 Rex's in its barrel that breaks open (cylinder.h; included in hands.cpp's unnamed namespace before TubeByHand, whose helpers it shares).
 // Once a frame with the .44 drawn (CylinderByHand): its frame from the hands, its events into the server's count (ammo::TogetherMagazine: the ejector's
 // 'out' puts every round back in the pouch, the speedloader's 'in' fills six; the server's revolvers rule, bfvr-sync), the buzz and the log. For input.cpp:
 // no shot with the cylinder unlatched (CylinderOpen), and the magazine button (B tapped; X off the menu) as the cylinder's release (CylinderRelease).
@@ -28,15 +28,23 @@ bool CylinderLive(int& loaded, int& spare) {
 
 cylinder::Result CylinderFrame(const skin::HandTargets& t, const float* headPose, const float* tracked, bool trackedLeft, bool gunLeftHands, float dt, bool* scripted,
                                float* scriptGlove) {
-    static bool s_holdGiven = false;
-    if (!s_holdGiven) {
-        cylinder::SetHold(loaderposes::kLoaderInGlove, loaderposes::kFingers);
-        s_holdGiven = true;
-        Log(".44: a speedloader carried by its knob, pinched by the thumb, index and middle (loaderposes.h)");
-    }
     *scripted = false;
     int loaded = 0, spare = 0;
     const cylinder::Gun* gun = skin::HeldCylinderGun();
+    static const cylinder::Gun* s_holdOf = nullptr;
+    if (gun && gun != s_holdOf) {
+        // Another revolver: nothing of the last one's stays in the hand or open, and its own speedloader's place in the pinch.
+        if (s_holdOf)
+            cylinder::Clear();
+        s_holdOf = gun;
+        const float* on = mp412rows::kOnTaurusLoader;
+        const float moved[12] = {1, 0, 0, on[0], 0, 1, 0, on[1], 0, 0, 1, on[2]};
+        float hold[12];
+        Compose(loaderposes::kLoaderInGlove, moved, hold);
+        cylinder::SetHold(gun->breaks ? hold : loaderposes::kLoaderInGlove, loaderposes::kFingers);
+        Log("%s: a speedloader carried by its knob, pinched by the thumb, index and middle (loaderposes.h)", gun->name);
+    }
+    const char* const name = gun ? gun->name : ".44";
     const bool live = CylinderLive(loaded, spare);
     cylinder::Frame f;
     f.dt = dt;
@@ -99,7 +107,7 @@ cylinder::Result CylinderFrame(const skin::HandTargets& t, const float* headPose
         g_cylinderTestClock = test == 1 ? 0.0f : -1.0f;
         g_cylinderTestWas = test;
         if (test == 1)
-            Log(".44: cylindertest 1: the scripted left hand's reload begins (%d loaded, %d spare)", loaded, spare);
+            Log("%s: cylindertest 1: the scripted left hand's reload begins (%d loaded, %d spare)", name, loaded, spare);
     }
     if (test == 1 && g_cylinderTestClock >= 0.0f && gun) {
         const float c = g_cylinderTestClock += dt;
@@ -122,11 +130,9 @@ cylinder::Result CylinderFrame(const skin::HandTargets& t, const float* headPose
         left.forceBelly = false;
         left.busy = false;
         f.releaseHeld = c < 1.0f;  // (the tap's hold, kReleaseHold: the cylinder taken within it)
-        const float rx = g.axis[0] - g.hinge[0], ry = g.axis[1] - g.hinge[1];
-        auto aroundHinge = [&](float swing, float* at) {
-            const float cs = std::cos(swing), sn = std::sin(swing);
-            at[0] = g.hinge[0] + cs * rx + sn * ry, at[1] = g.hinge[1] - sn * rx + cs * ry, at[2] = g.middleZ;
-        };
+        // (Its cylinder's middle; a break's barrel, over the hinge from it.)
+        const float held[3] = {g.axis[0], g.axis[1], g.breaks ? 0.5f * (g.front + g.barrelEnd) + 0.02f : g.middleZ};
+        auto aroundHinge = [&](float swing, float* at) { cylinder::PlaceAt(g, swing, held, at); };
         if (c < 0.5f) {
             float at[3];
             aroundHinge(0.0f, at);
@@ -137,6 +143,11 @@ cylinder::Result CylinderFrame(const skin::HandTargets& t, const float* headPose
             aroundHinge(g.open * ease(0.7f, 1.5f, c), at);
             handAt(at);
             squeeze = c >= 0.6f ? 1.0f : 0.0f;
+        } else if (c < 2.6f && g.breaks) {  // (no rod: its cases went as it opened)
+            float at[3];
+            aroundHinge(g.open, at);
+            at[0] += 0.15f;
+            handAt(at);
         } else if (c < 2.6f) {  // the rod's tip pushed back
             float crane[12], tip[3];
             cylinder::CraneMove(g, g.open, crane);
@@ -166,11 +177,12 @@ cylinder::Result CylinderFrame(const skin::HandTargets& t, const float* headPose
             squeeze = c < 5.3f ? 1.0f : 0.0f;
         } else if (c < 8.0f) {  // a finger on its outer side, pushing it home round the hinge
             const float swing = g.open * (1.0f - ease(6.0f, 7.4f, c));
-            float axis[2];
-            cylinder::AxisAt(g, swing, axis);
-            const float ox = axis[0] - g.hinge[0], oy = axis[1] - g.hinge[1], n = std::hypot(ox, oy);
-            const float wx = -oy / n, wy = ox / n;
-            const float at[3] = {axis[0] - wx * (g.radius + 0.006f), axis[1] - wy * (g.radius + 0.006f), g.middleZ};
+            float way[3], home[3], at[3];
+            cylinder::WayOut(g, held[2], way);
+            const float n = std::hypot(way[0], way[1]);  // (across its line: a break's from under its barrel)
+            for (int k = 0; k < 3; ++k)
+                home[k] = held[k] + (k < 2 ? way[k] / n * (g.radius + 0.006f) : 0.0f);
+            cylinder::PlaceAt(g, swing, home, at);
             handAt(at);
         } else {
             float at[3];
@@ -179,7 +191,7 @@ cylinder::Result CylinderFrame(const skin::HandTargets& t, const float* headPose
             handAt(at);
             if (c >= 9.0f) {
                 g_cylinderTestClock = -1.0f;
-                Log(".44: cylindertest 1: done (%d loaded, %d spare)", loaded, spare);
+                Log("%s: cylindertest 1: done (%d loaded, %d spare)", name, loaded, spare);
             }
         }
         left.tracked = true;
@@ -205,41 +217,41 @@ cylinder::Result CylinderFrame(const skin::HandTargets& t, const float* headPose
     // ---- Its events ----
     if (r.released) {
         input::Buzz(gunSide, 0.3f, 0.020f);
-        Log(".44: the cylinder's latch let go");
+        Log("%s: the cylinder's latch let go", name);
     }
     if (r.swungOut) {
         input::Buzz(gunSide, 0.5f, 0.030f);
-        Log(".44: the cylinder out on its crane");
+        Log("%s: %s", name, gun && gun->breaks ? "broken open, the barrel down" : "the cylinder out on its crane");
     }
     if (r.closed) {
         input::Buzz(gunSide, 0.6f, 0.040f);
-        Log(".44: the cylinder home, latched");
+        Log("%s: the cylinder home, latched", name);
     }
     if (r.ejected) {
         input::Buzz(side, 0.4f, 0.030f);
         input::Buzz(gunSide, 0.3f, 0.030f);
-        const bool sent = ammo::TogetherMagazine(false, "the .44's rounds (the ejector)");
-        Log(".44: the ejector pushed: %d rounds and %d cases out%s", r.ejectedLive, r.ejectedCases, sent ? "" : " (no server mod: nothing counted)");
+        const bool sent = ammo::TogetherMagazine(false, "the revolver's rounds (the ejector)");
+        Log("%s: the ejector %s: %d rounds and %d cases out%s", name, gun && gun->breaks ? "as it opened" : "pushed", r.ejectedLive, r.ejectedCases, sent ? "" : " (no server mod: nothing counted)");
     }
     if (r.took) {
         input::Buzz(side, 0.15f, 0.020f);
-        Log(".44: a speedloader from the belly (the %s hand; %d spare)", kHandName[side], spare);
+        Log("%s: a speedloader from the belly (the %s hand; %d spare)", name, kHandName[side], spare);
     }
     if (r.squeezed)
-        Log(".44: squeezed at the belly: no speedloader (%s)", *r.note ? r.note : "nothing to take");
+        Log("%s: squeezed at the belly: no speedloader (%s)", name, *r.note ? r.note : "nothing to take");
     if (r.onCylinder)
-        Log(".44: the speedloader onto the cylinder's axis");
+        Log("%s: the speedloader onto the cylinder's axis", name);
     if (r.offCylinder)
-        Log(".44: the speedloader off the cylinder");
+        Log("%s: the speedloader off the cylinder", name);
     if (r.loaded) {
         input::Buzz(side, 0.5f, 0.030f);
-        const bool sent = ammo::TogetherMagazine(true, "a .44 speedloader");
-        Log(".44: the speedloader let its %d rounds go into the chambers%s", r.loadedRounds, sent ? "" : " (no server mod: nothing counted)");
+        const bool sent = ammo::TogetherMagazine(true, "a revolver's speedloader");
+        Log("%s: the speedloader let its %d rounds go into the chambers%s", name, r.loadedRounds, sent ? "" : " (no server mod: nothing counted)");
     }
     if (r.putBack)
-        Log(".44: the speedloader put back at the belly");
+        Log("%s: the speedloader put back at the belly", name);
     if (r.letGo)
-        Log(".44: the speedloader let go of (it falls)");
+        Log("%s: the speedloader let go of (it falls)", name);
     g_cylinderInHand.store(live && t.gun, std::memory_order_relaxed);
     g_cylinderUnlatchedNow.store(r.active && r.outOfBattery, std::memory_order_relaxed);
     return r;
@@ -265,5 +277,15 @@ void CylinderTargets(skin::HandTargets& t, const cylinder::Result& r) {
             Compose(t.leftPose, r.loaderInGlove, t.heldLoaderPose);
         else
             std::memcpy(t.heldLoaderPose, r.loaderView, sizeof(t.heldLoaderPose));
+    }
+    // Its cartridges, where they're a draw of their own (the MP412's): in the loader till it lets them go, then in the chambers with it open.
+    if (t.heldLoader && r.loaderFull) {
+        t.heldRounds = true;
+        t.heldRoundsOnGun = t.heldLoaderOnGun;
+        std::memcpy(t.heldRoundsPose, t.heldLoaderPose, sizeof(t.heldRoundsPose));
+    } else if (r.chambersFull) {
+        t.heldRounds = true;
+        t.heldRoundsOnGun = true;
+        cylinder::LoaderOnAxis(*gun, r.swing, gun->middleZ - gun->loaderSeat + gun->loaderPush, t.heldRoundsPose);
     }
 }

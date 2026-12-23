@@ -298,6 +298,8 @@ struct HandTargets {
     bool heldLoader = false;
     bool heldLoaderOnGun = false;
     float heldLoaderPose[12] = {};
+    bool heldRounds = false, heldRoundsOnGun = false;  // cartridges drawn apart (the MP412's): at heldRoundsPose, the speedloader's bone there, as heldLoaderPose
+    float heldRoundsPose[12] = {};
     // The M98B's turn bolt by hand (turnbolt.h; set by hands.cpp's hands_turnbolt.inl with the M98B held and its bolt by hand on): its bolt bone drawn
     // turned up heldBoltLift (radians) and drawn back heldTurnBack (m) from home on the frame, whatever the game's own cycle has it at; what's in front of
     // its face (heldBoltRound: a live round, a fired case or a round off the magazine) riding it back, else none.

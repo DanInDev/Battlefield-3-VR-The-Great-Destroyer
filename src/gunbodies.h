@@ -1830,6 +1830,30 @@ inline constexpr float kM93rHull[22][3] = {
 };
 inline constexpr loose::Spec kM93r{.name = "m93rgun", .boxMin = {-0.0192f, -0.0600f, -0.0494f}, .boxMax = {0.0196f, 0.0832f, 0.2288f}, .sweep = 0.0f, .sag = 0.0f,
     .massEmpty = 1.1200f, .massRound = 0.0120f, .capacity = 20, .bounce = 1.0000f, .keep = true, .hull = kM93rHull, .hullPoints = 22};
+// MP412 Rex: 11847@2808, frame bone 0, core bone 0 (2179 of 4340 vertices), nothing left out;
+// kept 4340 vertices; its middle (0.000 0.018 0.092), its footprint 2.4 cm wide, its keel at x 0.006; 18 hull points, the rest from 10.
+inline constexpr float kMp412Hull[18][3] = {
+    {0.0060f, -0.0757f, -0.0045f},  // keel back
+    {0.0060f, -0.0828f, 0.0280f},  // keel middle
+    {0.0060f, 0.0280f, 0.2266f},  // keel front
+    {0.0060f, -0.0601f, -0.0116f},  // back end
+    {-0.0018f, 0.0469f, 0.2295f},  // front end
+    {0.0082f, 0.0700f, 0.0645f},  // gap
+    {0.0015f, 0.0700f, 0.2220f},  // gap
+    {-0.0099f, 0.0318f, 0.0233f},  // gap
+    {-0.0119f, -0.0657f, 0.0016f},  // guard
+    {-0.0123f, 0.0360f, 0.2266f},  // gap
+    {-0.0082f, 0.0700f, 0.0645f},  // gap
+    {0.0123f, 0.0526f, 0.2266f},  // gap
+    {-0.0092f, 0.0658f, 0.2266f},  // gap
+    {0.0099f, 0.0318f, 0.0233f},  // gap
+    {0.0174f, 0.0392f, 0.0784f},  // gap
+    {-0.0056f, -0.0750f, 0.0352f},  // guard
+    {-0.0169f, 0.0443f, 0.0784f},  // gap
+    {0.0119f, -0.0648f, -0.0003f},  // guard
+};
+inline constexpr loose::Spec kMp412{.name = "mp412gun", .boxMin = {-0.0174f, -0.0529f, 0.0156f}, .boxMax = {0.0174f, 0.0890f, 0.1686f}, .sweep = 0.0f, .sag = 0.0f,
+    .massEmpty = 0.9000f, .massRound = 0.0160f, .capacity = 6, .bounce = 1.0000f, .keep = true, .hull = kMp412Hull, .hullPoints = 18};
 // M60E4: 25248@2832, frame bone 5, core bone 5 (7451 of 10606 vertices), nothing left out;
 // kept 11870 vertices; its middle (0.027 0.015 0.373), its footprint 3.3 cm wide, its keel at x 0.000; 22 hull points, the rest from 21.
 // added its belt lying in the feed (2832@0).
@@ -2041,6 +2065,7 @@ inline constexpr Body kBodies[] = {
     {"jng", &kJng, {-0.0515f, -0.1156f, -0.0278f}, {0.0323f, 0.0814f, 1.0586f}, kMetal, 16},
     {"m5k", &kM5k, {-0.0208f, -0.1043f, 0.2498f}, {0.0214f, 0.1259f, 0.5762f}, kMetal, 15},
     {"m93r", &kM93r, {-0.0188f, -0.1179f, -0.0164f}, {0.0201f, 0.0729f, 0.2661f}, kMetal, 12},
+    {"mp412", &kMp412, {-0.0174f, -0.0828f, -0.0116f}, {0.0174f, 0.0700f, 0.2295f}, kMetal, 10},
     {"m60", &kM60, {-0.0780f, -0.1660f, -0.1432f}, {0.2103f, 0.1097f, 1.0322f}, kHeavy, 21},
     {"m40a5", &kM40a5, {-0.0571f, -0.1160f, 0.0696f}, {0.0207f, 0.0670f, 1.2061f}, kMetal, 14},
     {"sv98", &kSv98, {-0.0512f, -0.1342f, 0.0147f}, {0.0282f, 0.0880f, 1.2812f}, kMetal, 16},

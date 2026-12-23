@@ -5,6 +5,7 @@
 #include <cstring>
 
 #include "ammozone.h"
+#include "mp412rows.h"
 #include "taurus44rows.h"
 
 namespace cylinder {
@@ -27,6 +28,26 @@ const Gun kTaurus44{
     {taurus44rows::kLoaderParked[0] - taurus44rows::kLoaderRest[0], taurus44rows::kLoaderParked[1] - taurus44rows::kLoaderRest[1],
      taurus44rows::kLoaderParked[2] - taurus44rows::kLoaderRest[2]},
 };
+const Gun kMp412{
+    {mp412rows::kHinge[0], mp412rows::kHinge[1]},
+    mp412rows::kOpen,
+    {mp412rows::kAxis[0], mp412rows::kAxis[1]},
+    mp412rows::kRear,
+    mp412rows::kFront,
+    mp412rows::kRadius,
+    mp412rows::kMiddleZ,
+    mp412rows::kChambers,
+    {0.0f, 0.0f, 0.0f},
+    0.0f,
+    0.0f,
+    mp412rows::kLoaderSeat,
+    mp412rows::kLoaderPush,
+    {mp412rows::kLoaderMiddle[0], mp412rows::kLoaderMiddle[1], mp412rows::kLoaderMiddle[2]},
+    true,
+    {mp412rows::kWeight[0], mp412rows::kWeight[1]},
+    mp412rows::kBarrelEnd,
+    "MP412",
+};
 const float kHandInGlove[3] = {0.5363f, 1.0976f, 0.2092f};
 
 namespace {
@@ -35,7 +56,7 @@ constexpr float kPi = 3.14159265f;
 constexpr float kPress = 0.6f, kLetGo = 0.35f;  // a hand's grip or trigger: pressed past the first, let go under the second (shellload's)
 constexpr float kOutFor = 0.2f;                 // s out of use before what the hand has falls
 constexpr float kG = 9.81f;
-// The crane as a hinge: the cylinder's weight at its middle, its pivot's friction (angular accelerations about the hinge: under kStick it doesn't
+// The crane (or a break's barrel) as a hinge: the cylinder's weight at its middle, its pivot's friction (angular accelerations about the hinge: under kStick it doesn't
 // start, moving it's slowed by kSlide and kDrag times its speed): it starts falling open with the gun tipped some 30 degrees to its left, the
 // cylinder out (its middle level with the hinge, beside it), as a pivot with a little drag does.
 constexpr float kStick = 190.0f, kSlide = 120.0f, kDrag = 6.0f;  // rad/s^2, rad/s^2, 1/s
@@ -105,6 +126,12 @@ void TurnAbout(float cx, float cy, float angle, float* out) {
     const float m[12] = {c, s, 0.0f, cx - (c * cx + s * cy), -s, c, 0.0f, cy - (-s * cx + c * cy), 0.0f, 0.0f, 1.0f, 0.0f};
     std::memcpy(out, m, sizeof(m));
 }
+// ... and one about x through (y z), the muzzle down (a break's).
+void TipAbout(float cy, float cz, float angle, float* out) {
+    const float c = std::cos(angle), s = std::sin(angle);
+    const float m[12] = {1.0f, 0.0f, 0.0f, 0.0f, 0.0f, c, -s, cy - (c * cy - s * cz), 0.0f, s, c, cz - (s * cy + c * cz)};
+    std::memcpy(out, m, sizeof(m));
+}
 void FromNeck(const Frame& f, const float* gripRoom, float* out) {
     const float forward[3] = {-std::sin(f.yaw), 0.0f, -std::cos(f.yaw)};
     const float right[3] = {std::cos(f.yaw), 0.0f, -std::sin(f.yaw)};
@@ -126,6 +153,7 @@ struct State {
     int cases = 0;
     int lastLoaded = -1;
     bool ejectedThisOpen = false;
+    bool filled = false;  // this open's speedloader has let its rounds go
     bool wasOut = false;
     // The gun's frame in the room, the last frames: the cylinder's middle's place, to feel its acceleration.
     bool havePrev = false, havePrev2 = false;
@@ -149,15 +177,20 @@ float g_inGlove[2][12];
 const float (*g_fingers)[12] = nullptr;
 bool g_haveHold = false;
 
-// The angle of a point about the hinge (radians, about +z), on the frame.
+// The angle of a point about the hinge (radians, less the further out), on the frame.
 float AngleAbout(const Gun& gun, const float* p) {
+    if (gun.breaks)
+        return -std::atan2(p[2] - gun.hinge[1], p[1] - gun.hinge[0]);
     return std::atan2(p[1] - gun.hinge[1], p[0] - gun.hinge[0]);
 }
 
 }  // namespace
 
 void CraneMove(const Gun& gun, float swing, float* out) {
-    TurnAbout(gun.hinge[0], gun.hinge[1], swing, out);
+    if (gun.breaks)
+        TipAbout(gun.hinge[0], gun.hinge[1], swing, out);
+    else
+        TurnAbout(gun.hinge[0], gun.hinge[1], swing, out);
 }
 
 void CylinderMove(const Gun& gun, float swing, float spin, float* out) {
@@ -174,6 +207,19 @@ void RodMove(const Gun& gun, float swing, float rod, float* out) {
     Compose(crane, back, out);
 }
 
+void PlaceAt(const Gun& gun, float swing, const float* home, float* out) {
+    float crane[12];
+    CraneMove(gun, swing, crane);
+    Transform(crane, home, out);
+}
+
+void WayOut(const Gun& gun, float z, float* out) {
+    if (gun.breaks)
+        out[0] = 0.0f, out[1] = -(z - gun.hinge[1]), out[2] = gun.axis[1] - gun.hinge[0];
+    else
+        out[0] = gun.axis[1] - gun.hinge[1], out[1] = -(gun.axis[0] - gun.hinge[0]), out[2] = 0.0f;
+}
+
 void AxisAt(const Gun& gun, float swing, float* xy) {
     float crane[12];
     CraneMove(gun, swing, crane);
@@ -186,9 +232,9 @@ void AxisAt(const Gun& gun, float swing, float* xy) {
 void LoaderOnAxis(const Gun& gun, float swing, float z, float* out) {
     float crane[12];
     CraneMove(gun, swing, crane);
-    float xy[2];
-    AxisAt(gun, swing, xy);
-    const float target[3] = {xy[0], xy[1], z};
+    const float home[3] = {gun.axis[0], gun.axis[1], z};
+    float target[3];
+    Transform(crane, home, target);
     float turned[3];
     Rotate(crane, gun.loaderMiddle, turned);
     std::memcpy(out, crane, sizeof(float) * 12);
@@ -233,7 +279,7 @@ Result Update(const Frame& f) {
         g.outOfUse += dt;
         if (f.gameReload) {
             // (The game's own reload: its own cylinder, home and full after it, no cases.)
-            g.swing = 0.0f, g.speed = 0.0f, g.rod = 0.0f, g.latched = true, g.cases = 0, g.craneBy = -1, g.ejectedThisOpen = false;
+            g.swing = 0.0f, g.speed = 0.0f, g.rod = 0.0f, g.latched = true, g.cases = 0, g.craneBy = -1, g.ejectedThisOpen = false, g.filled = false;
             g.lastLoaded = f.loaded;
         }
         if (g.outOfUse >= kOutFor && g.loader != Loader::kNone) {
@@ -311,14 +357,15 @@ Result Update(const Frame& f) {
     } else if (home && !g.latched && !f.releaseHeld && g.craneBy < 0 && std::fabs(g.speed) < 1e-3f && !g.wasOut) {
         g.latched = true;  // (the release let go of with the cylinder never out: it latches again)
     }
-    // ---- The gun's own moves felt at the cylinder's middle (the room's) ----
+    // What swings, about its middle, home on the frame: the cylinder's; a break's barrel too.
+    const float swingMiddle[3] = {gun->axis[0], gun->breaks ? gun->weight[0] : gun->axis[1], gun->breaks ? gun->weight[1] : gun->middleZ};
+    // ---- The gun's own moves felt at that middle (the room's) ----
     float roomPose[12];
     Compose(f.headPose, f.gunPose, roomPose);
     float middleHome[3];
     {
-        float xy[2];
-        AxisAt(*gun, g.swing, xy);
-        const float m[3] = {xy[0], xy[1], gun->middleZ};
+        float m[3];
+        PlaceAt(*gun, g.swing, swingMiddle, m);
         Transform(roomPose, m, middleHome);
     }
     if (gunOk && Finite(roomPose, 12) && dt > 1e-4f) {
@@ -344,11 +391,14 @@ Result Update(const Frame& f) {
     const float swingWas = g.swing;
     if (!g.latched && gunOk) {
         // In the hand: a squeeze on the cylinder takes it; it turns about the hinge with the hand.
-        float xy[2];
-        AxisAt(*gun, g.swing, xy);
-        const float middle[3] = {xy[0], xy[1], gun->middleZ};
         if (g.craneBy < 0 && fresh[work] && workTracked && !in.busy && g.loader == Loader::kNone) {
-            const float d[3] = {handOn[0] - middle[0], handOn[1] - middle[1], handOn[2] - middle[2]};
+            // (By the cylinder's middle; a break's anywhere from the cylinder's rear to the barrel's end.)
+            float crane[12], back[12], home[3];
+            CraneMove(*gun, g.swing, crane);
+            InvertRigid(crane, back);
+            Transform(back, handOn, home);
+            const float at = gun->breaks ? std::clamp(home[2], gun->rear, gun->barrelEnd) : gun->middleZ;
+            const float d[3] = {home[0] - gun->axis[0], home[1] - gun->axis[1], home[2] - at};
             if (std::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]) < kTakeReach) {
                 g.craneBy = work;
                 g.craneGrabAngle = AngleAbout(*gun, handOn);
@@ -374,10 +424,12 @@ Result Update(const Frame& f) {
             const float feltRoom[3] = {gRoom[0] - g.accel[0], gRoom[1] - g.accel[1], gRoom[2] - g.accel[2]};
             float felt[3];
             RotateBack(roomPose, feltRoom, felt);
-            const float rx = xy[0] - gun->hinge[0], ry = xy[1] - gun->hinge[1];
-            const float r2 = std::max(rx * rx + ry * ry, 1e-6f);
-            // About +z: r x felt; the swing out is about -z.
-            const float push = -(rx * felt[1] - ry * felt[0]) / r2;
+            // Along the middle's way out, over its arm: a crane's about -z, a break's about +x.
+            float at[3];
+            PlaceAt(*gun, g.swing, swingMiddle, at);
+            const float ra = gun->breaks ? at[1] - gun->hinge[0] : at[0] - gun->hinge[0], rb = gun->breaks ? at[2] - gun->hinge[1] : at[1] - gun->hinge[1];
+            const float r2 = std::max(ra * ra + rb * rb, 1e-6f);
+            const float push = gun->breaks ? (ra * felt[2] - rb * felt[1]) / r2 : -(ra * felt[1] - rb * felt[0]) / r2;
             float accel = push - kDrag * g.speed;
             if (std::fabs(g.speed) < 1e-3f) {
                 if (std::fabs(push) < kStick)
@@ -392,19 +444,21 @@ Result Update(const Frame& f) {
             // Pushed by the hand at work (not taking it): the cylinder moves away from what would go into it.
             if (workTracked && g.loader == Loader::kNone) {
                 for (int t = 0; t < touches; ++t) {
-                    const float* p = touchOn[t];
-                    if (p[2] < gun->rear - kTouch || p[2] > gun->front + kTouch)
+                    float crane[12], back[12], p[3];  // (the touch where it would be with the cylinder home)
+                    CraneMove(*gun, g.swing, crane);
+                    InvertRigid(crane, back);
+                    Transform(back, touchOn[t], p);
+                    if (p[2] < gun->rear - kTouch || p[2] > (gun->breaks ? gun->barrelEnd : gun->front) + kTouch)
                         continue;
-                    float c[2];
-                    AxisAt(*gun, g.swing, c);
-                    const float dx = c[0] - p[0], dy = c[1] - p[1], dist = std::sqrt(dx * dx + dy * dy);
+                    const float dx = gun->axis[0] - p[0], dy = gun->axis[1] - p[1], dist = std::sqrt(dx * dx + dy * dy);
                     const float depth = gun->radius + kTouch - dist;
                     if (depth <= 0.0f || dist < 1e-5f)
                         continue;
                     const float nx = dx / dist, ny = dy / dist;
-                    const float cx = c[0] - gun->hinge[0], cy = c[1] - gun->hinge[1];
-                    const float along = nx * cy + ny * -cx;  // the middle's way per radian out, along the push
-                    if (std::fabs(along) < 0.3f * std::sqrt(cx * cx + cy * cy))
+                    float way[3];
+                    WayOut(*gun, p[2], way);
+                    const float along = nx * way[0] + ny * way[1];  // its way per radian out, along the push
+                    if (std::fabs(along) < 0.3f * std::sqrt(way[0] * way[0] + way[1] * way[1] + way[2] * way[2]))
                         continue;  // (pushed towards the hinge: it doesn't turn)
                     const float move = std::clamp(depth / along, -0.3f, 0.3f);
                     g.swing += move;
@@ -427,6 +481,9 @@ Result Update(const Frame& f) {
                 g.latched = true;
                 g.wasOut = false;
                 r.closed = true;
+                g.filled = false;
+                if (gun->breaks)
+                    g.ejectedThisOpen = false;
             }
         }
     }
@@ -437,7 +494,7 @@ Result Update(const Frame& f) {
     const bool open = g.swing >= 0.8f * gun->open;
     // ---- The ejector rod ----
     float pushedTo = 0.0f;
-    if (open && workTracked && gunOk && g.loader == Loader::kNone && g.craneBy < 0) {
+    if (!gun->breaks && open && workTracked && gunOk && g.loader == Loader::kNone && g.craneBy < 0) {
         float crane[12], tip[3];
         CraneMove(*gun, g.swing, crane);
         Transform(crane, gun->rodTip, tip);
@@ -450,8 +507,10 @@ Result Update(const Frame& f) {
         }
     }
     g.rod = pushedTo > g.rod ? pushedTo : std::max(pushedTo, g.rod - kRodHome * dt);
-    if (open && g.rod >= gun->rodEject && !g.ejectedThisOpen) {
+    // (A break's extractor throws them as it opens.)
+    if (open && (gun->breaks || g.rod >= gun->rodEject) && !g.ejectedThisOpen) {
         g.ejectedThisOpen = true;
+        g.filled = false;
         if (f.loaded > 0 || g.cases > 0) {
             r.ejected = true;
             r.ejectedLive = f.loaded;
@@ -507,13 +566,16 @@ Result Update(const Frame& f) {
     if (g.loader != Loader::kNone && haveLoaderView && gunOk) {
         float onGun[12];
         Compose(toGun, loaderView, onGun);
+        // (Where it would be with the cylinder home: its line along the gun's z then.)
+        float crane[12], back[12], onHome[12];
+        CraneMove(*gun, g.swing, crane);
+        InvertRigid(crane, back);
+        Compose(back, onGun, onHome);
         float middle[3], way[3];
-        Transform(onGun, gun->loaderMiddle, middle);
+        Transform(onHome, gun->loaderMiddle, middle);
         const float z[3] = {0.0f, 0.0f, 1.0f};
-        Rotate(onGun, z, way);
-        float axis[2];
-        AxisAt(*gun, g.swing, axis);
-        const float across = std::hypot(middle[0] - axis[0], middle[1] - axis[1]);
+        Rotate(onHome, z, way);
+        const float across = std::hypot(middle[0] - gun->axis[0], middle[1] - gun->axis[1]);
         const float seat = gun->middleZ - gun->loaderSeat;
         if (g.loader == Loader::kInHand) {
             if (open && g.loaderFull && empty && way[2] > kOnCos && across < kOnAcross && middle[2] > seat - kOnShort && middle[2] < seat + gun->loaderPush) {
@@ -531,7 +593,9 @@ Result Update(const Frame& f) {
                     g.loaderFull = false;
                     r.loaded = true;
                     r.loadedRounds = std::min(f.spare, gun->chambers);
-                    g.ejectedThisOpen = false;
+                    g.filled = true;
+                    if (!gun->breaks)
+                        g.ejectedThisOpen = false;  // (a break's: only once it has been shut, or it'd throw these out again)
                 }
             }
         }
@@ -571,6 +635,7 @@ Result Update(const Frame& f) {
     }
     r.loader = g.loader;
     r.loaderFull = g.loaderFull;
+    r.chambersFull = g.swing > 0.0f && (g.filled || (!g.ejectedThisOpen && (f.loaded > 0 || g.cases > 0)));
     r.holding = Holding();
     r.swing = g.swing;
     r.spin = g.spin;

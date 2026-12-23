@@ -3588,7 +3588,7 @@ const char* FireBlocked() {
         return "the shotgun's fore-end is off home";
     // The .44's cylinder not latched home (cylinder.h): the hammer would fall on nothing.
     if (hands::CylinderOpen())
-        return "the .44's cylinder is open: swing it home till it latches";
+        return "the revolver is open: swing it home till it latches";
     if (hands::TubeNeedsPump())
         return "the shotgun's fired hull is still chambered: draw the fore-end back and push it home";
     if (hands::TubeDry())
@@ -3756,7 +3756,7 @@ bool FireButton(const Mapping& m, bool rightDown, float leftPull, float rightPul
     } else if (down && !g_fireHeldOff && hands::CylinderOpen()) {
         // The .44's cylinder not latched home (cylinder.h): no shot (held off till the trigger's let go).
         g_fireHeldOff = true;
-        Log("Input: the trigger didn't fire: the .44's cylinder is open (swing it home till it latches)");
+        Log("Input: the trigger didn't fire: the revolver is open (swing it home till it latches)");
     } else if (down && !g_fireHeldOff && hands::TurnBoltWhyNot() == 1) {
         // A turn bolt by hand (turnbolt.h: the M98B, the M40A5, the SV-98) not home and turned down on a live round: no shot (held off till the trigger's let go: the pull that fired,
         // still held as the count sees the shot, comes here too, and is held off without a word).
@@ -6945,7 +6945,7 @@ void MagazineTap(bool fromScript, bool fromPouch) {
     }
     // The .44 with its cylinder by hand: the button is its cylinder's release (hands_cylinder.inl).
     if (hands::CylinderRelease()) {
-        Log("Input: %s: the .44's cylinder release pushed", button);
+        Log("Input: %s: the revolver's cylinder release pushed", button);
         return;
     }
     if (!skin::RifleInHand()) {
