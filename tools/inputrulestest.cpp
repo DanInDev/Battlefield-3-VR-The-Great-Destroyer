@@ -2895,6 +2895,14 @@ void RowGrenade() {
            "tap: reload %d magazine %d; 0.486 s: reload %d magazine %d; 3 s: reload %d view %d magazine %d grenade %d; flat 3 s: reload %d view %d; "
            "free hands 3 s: view %d",
            gunTap[0], gunTap[2], gunShort[0], gunShort[2], gunHeld[0], gunHeld[1], gunHeld[2], gunHeld[3], gunFlat[0], gunFlat[1], handsFree.views);
+    // The owner, 2026-12-23: B tapped starts no reload on any gun (a gun with no magazine by hand got the game's); held it does, above.
+    const std::string tapSource = ReadSource("src/input.cpp");
+    const size_t tapRule = tapSource.find("if (!inputrules::TapReloads(togetherB, fromScript)) {"), tapR = tapSource.find("PressR(true);\n        g_rUntil", tapRule);
+    Report("22", "B tapped starts no reload; a script's tap and the campaign's X do",
+           !inputrules::TapReloads(true, false) && inputrules::TapReloads(true, true) && inputrules::TapReloads(false, false) && inputrules::TapReloads(false, true) &&
+               tapRule != std::string::npos && tapR != std::string::npos && tapR - tapRule < 400,
+           "B %d, a script's %d, X %d; input.cpp asks before R %d", inputrules::TapReloads(true, false), inputrules::TapReloads(true, true),
+           inputrules::TapReloads(false, false), tapRule != std::string::npos);
     // The clock going back mid-hold: the hold counted afresh (no view switch from a wrapped difference), its let-go a tap.
     inputrules::BState c;
     inputrules::StepB(c, true, 9000, true, false);

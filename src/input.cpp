@@ -6908,7 +6908,8 @@ void SetTapInsert(bool on) {
 
 void MagazineTap(bool fromScript) {
     // The button that asked, for the log's words: B with the left X as the game's menu (together mode, x_menu), X otherwise.
-    const char* button = togetherpolicy::Current() == togetherpolicy::Mode::kTogether && config::Get().togetherXMenu ? "B" : "X";
+    const bool togetherB = togetherpolicy::Current() == togetherpolicy::Mode::kTogether && config::Get().togetherXMenu;
+    const char* button = togetherB ? "B" : "X";
     // Free hands: nobody holds the rifle (on the ground, or flying into a hand): no magazine out or in, nor the game's reload (F16, the
     // pouch's reach; X's own press stops before it gets here). Put away at its place (holsters) the same, in words of its own.
     if (!hands::HoldsGun()) {
@@ -6933,7 +6934,8 @@ void MagazineTap(bool fromScript) {
             }
             return;
         }
-        Log("Input: %s: this gun's magazine doesn't drop: take it out by hand%s", button, skin::HeldMagGun()->noKnock ? "" : ", or knock it out with a fresh one");
+        Log("Input: %s: this gun's magazine doesn't drop: take it out by hand%s%s", button, skin::HeldMagGun()->noKnock ? "" : ", or knock it out with a fresh one",
+            togetherB ? "; B held, the game's reload" : "");
         return;
     }
     // A tube shotgun with its shells by hand: nothing to drop. (A tap sent R before: the game's own reload, with its hidden round still in.)
@@ -6953,6 +6955,10 @@ void MagazineTap(bool fromScript) {
         // (R there would use a scripted prompt on the reload key, its kit taking the gun from the hand: never with a gun in a free hand, as X held.)
         if (pickups::GameWouldTake() == 2 && hands::GunBarsGift(nullptr, 0)) {
             hands::RefuseGift(fromScript ? "a magazine tap (a script's)" : "X");
+            return;
+        }
+        if (!inputrules::TapReloads(togetherB, fromScript)) {
+            Log("Input: B tapped: nothing on this gun (no magazine by hand); held, the game's reload");
             return;
         }
         PressR(true);

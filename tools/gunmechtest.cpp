@@ -134,11 +134,12 @@ int main() {
                   caught.state().heldRounds == 30,
               "g3", "button: B drops the magazine free; with the support hand on it, into the hand with its 30");
         Gun paddle(Ak());
-        const Event unlatched = paddle.PressB(false);
+        const Event unlatched = paddle.PressPaddle();
         Check(unlatched == Event::kMagazineUnlatched && paddle.state().magIn && !paddle.state().latched, "g3",
-              "AK paddle: B unlatches, the magazine stays in the well");
+              "AK paddle under the support thumb: unlatched, the magazine stays in the well");
         Gun g36(G36());
-        Check(g36.PressB(false) == Event::kMagazineDropped && !g36.state().magIn, "g3", "G36 paddle: the magazine drops free");
+        Check(g36.PressB(false) == Event::kNone && g36.state().magIn && g36.PressPaddle() == Event::kMagazineDropped && !g36.state().magIn, "g3",
+              "G36: B does nothing (the owner, 2026-12-23), its paddle drops the magazine free");
         Gun f2000(F2000());
         Check(f2000.PressB(false) == Event::kMagazineUnlatched && f2000.state().magIn && f2000.GrabMagazine(false) == Event::kMagazineOut, "g3",
               "F2000 (not drop-free): B unlatches, the hand pulls it out");
@@ -146,22 +147,20 @@ int main() {
         Check(p90.PressB(false) == Event::kNone && belt.PressB(true) == Event::kNone && tube.PressB(false) == Event::kNone &&
                   p90.GrabMagazine(true) == Event::kMagazineOut,
               "g3", "P90, M249, 870: B does nothing; the P90's magazine comes off with the thumb on its catch");
-        Options real;
-        real.bOnPaddle = false;
-        Gun strict(Ak(), real);
+        Gun strict(Ak());
         Check(strict.PressB(false) == Event::kNone && strict.state().latched && strict.PressPaddle() == Event::kMagazineUnlatched, "g3",
-              "bOnPaddle off: B leaves an AK latched, the support thumb on the paddle frees it");
+              "B leaves an AK latched (the default), the support thumb on the paddle frees it");
     }
     // g3b
     {
         Gun ak(Ak());
-        ak.PressB(false);
+        ak.PressPaddle();
         const int shots = FireDry(ak);
         Gun f(F2000());
         f.PressB(false);
         const int fShots = FireDry(f);
         Check(shots == 1 && ak.state().magRounds == 30 && ak.state().chamber == Chamber::kEmpty && fShots == 1 && f.state().magRounds == 30, "g3b",
-              "AK and F2000 after B: the chambered round fires, the unlatched magazine (30) feeds nothing");
+              "the AK after its paddle, the F2000 after B: the chambered round fires, the unlatched magazine (30) feeds nothing");
         Gun ar(Ar(), [] {
             Options o;
             o.dropKeepsRounds = false;
@@ -172,7 +171,7 @@ int main() {
         ar.Trigger();
         Check(!ar.state().boltLocked, "g3b", "an AR's unlatched empty magazine: its follower holds no bolt back");
         Gun rack(Ak());
-        rack.PressB(false);
+        rack.PressPaddle();
         Rack(rack);
         Check(rack.state().chamber == Chamber::kEmpty && rack.state().magRounds == 30, "g3b", "a rack on an unlatched magazine feeds nothing");
     }

@@ -187,7 +187,7 @@ int main() {
             gunmech::Gun gun(t);
             const Event b = gun.PressB(false);
             const bool magazine = t.feed != Feed::kBelt && t.feed != Feed::kTube && t.feed != Feed::kCylinder && t.release != Release::kPull;
-            const Event expected = !magazine ? Event::kNone : t.dropFree ? Event::kMagazineDropped : Event::kMagazineUnlatched;
+            const Event expected = !magazine || t.release == Release::kPaddle ? Event::kNone : t.dropFree ? Event::kMagazineDropped : Event::kMagazineUnlatched;
             if (b != expected)
                 ++bad, std::printf("    %s: B gave %d, expected %d\n", std::string(g.name).c_str(), static_cast<int>(b), static_cast<int>(expected));
             gunmech::Gun dry(t);
@@ -198,7 +198,7 @@ int main() {
             if (catchWorks != catchExpected)
                 ++bad, std::printf("    %s: the catch %s\n", std::string(g.name).c_str(), catchWorks ? "worked" : "did nothing");
         }
-        Check(bad == 0, "f6", "B and the catch on every gun as its row says (drop-free falls, rock-in unlatches, the SVD's handle, no catch elsewhere)");
+        Check(bad == 0, "f6", "B and the catch on every gun as its row says (a button's drop-free falls, a paddle gun's does nothing, the SVD's handle, no catch elsewhere)");
     }
     // f7: each row against the class issues' columns, transcribed apart from the table (2026-12-06)
     {

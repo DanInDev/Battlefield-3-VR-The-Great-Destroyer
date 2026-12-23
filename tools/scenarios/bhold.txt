@@ -1,0 +1,241 @@
+title B tapped leaves an empty gun empty, B held reloads it: paddle guns, guns with no reload by hand, the 870 (#72, headset row 171)
+# the AK-74M
+rcon bfvr.sync give {me} Weapons/AK74M/U_AK74M 0
+wait 1
+bench key 2
+wait 3
+bench key 1
+sim 0 head 0 0 0 0 0 0
+sim 0 left squeeze 0
+sim 0 left -0.30 -0.45 -0.25 0 0 0
+sim 0 right squeeze 0
+sim 0 right 0.10 -0.50 -0.12 0 -20 0
+sim 0.8 right squeeze 1 over 0.1
+sim 1.1 right 0.15 -0.25 -0.35 0 0 0 over 0.3
+wait 3
+rcon bfvr.sync ammo {me} empty
+wait 1
+mark
+sim 0 right b tap
+log 3 Input: B: this gun's magazine doesn't drop: take it out by hand
+never 1 Magazine: ejected
+wait 5
+rcon bfvr.sync ammo {me}
+answer  0/0 holds
+mark
+sim 0 right b 1
+sim 0.7 right b 0
+log 3 Input: B held with a gun in hand on a server
+wait 7
+rcon bfvr.sync ammo {me}
+answer  [1-9]\d*/0 holds
+# the G36C
+rcon bfvr.sync give {me} Weapons/G36C/U_G36C 0
+wait 1
+bench key 2
+wait 3
+bench key 1
+sim 0 head 0 0 0 0 0 0
+sim 0 left squeeze 0
+sim 0 left -0.30 -0.45 -0.25 0 0 0
+sim 0 right squeeze 0
+sim 0 right 0.10 -0.50 -0.12 0 -20 0
+sim 0.8 right squeeze 1 over 0.1
+sim 1.1 right 0.15 -0.25 -0.35 0 0 0 over 0.3
+wait 3
+rcon bfvr.sync ammo {me} empty
+wait 1
+mark
+sim 0 right b tap
+log 3 Input: B: this gun's magazine doesn't drop: take it out by hand
+never 1 Magazine: ejected
+wait 5
+rcon bfvr.sync ammo {me}
+answer  0/0 holds
+mark
+sim 0 right b 1
+sim 0.7 right b 0
+log 3 Input: B held with a gun in hand on a server
+wait 7
+rcon bfvr.sync ammo {me}
+answer  [1-9]\d*/0 holds
+# the SVD
+rcon bfvr.sync give {me} Weapons/SVD/U_SVD 0
+wait 1
+bench key 2
+wait 3
+bench key 1
+sim 0 head 0 0 0 0 0 0
+sim 0 left squeeze 0
+sim 0 left -0.30 -0.45 -0.25 0 0 0
+sim 0 right squeeze 0
+sim 0 right 0.10 -0.50 -0.12 0 -20 0
+sim 0.8 right squeeze 1 over 0.1
+sim 1.1 right 0.15 -0.25 -0.35 0 0 0 over 0.3
+wait 3
+rcon bfvr.sync ammo {me} empty
+wait 1
+mark
+sim 0 right b tap
+log 3 Input: B: this gun's magazine doesn't drop: take it out by hand
+never 1 Magazine: ejected
+wait 5
+rcon bfvr.sync ammo {me}
+answer  0/0 holds
+mark
+sim 0 right b 1
+sim 0.7 right b 0
+log 3 Input: B held with a gun in hand on a server
+wait 7
+rcon bfvr.sync ammo {me}
+answer  [1-9]\d*/0 holds
+# the M98B
+rcon bfvr.sync give {me} Weapons/Model98B/U_M98B 0
+wait 1
+bench key 2
+wait 3
+bench key 1
+sim 0 head 0 0 0 0 0 0
+sim 0 left squeeze 0
+sim 0 left -0.30 -0.45 -0.25 0 0 0
+sim 0 right squeeze 0
+sim 0 right 0.10 -0.50 -0.12 0 -20 0
+sim 0.8 right squeeze 1 over 0.1
+sim 1.1 right 0.15 -0.25 -0.35 0 0 0 over 0.3
+wait 3
+rcon bfvr.sync ammo {me} empty
+wait 1
+mark
+sim 0 right b tap
+log 3 Input: B: this gun's magazine doesn't drop: take it out by hand
+never 1 Magazine: ejected
+wait 5
+rcon bfvr.sync ammo {me}
+answer  0/0 holds
+mark
+sim 0 right b 1
+sim 0.7 right b 0
+log 3 Input: B held with a gun in hand on a server
+wait 7
+rcon bfvr.sync ammo {me}
+answer  [1-9]\d*/0 holds
+# the QBZ-95B
+rcon bfvr.sync give {me} Weapons/XP1_QBZ-95B/U_QBZ-95B 0
+wait 1
+bench key 2
+wait 3
+bench key 1
+sim 0 head 0 0 0 0 0 0
+sim 0 left squeeze 0
+sim 0 left -0.30 -0.45 -0.25 0 0 0
+sim 0 right squeeze 0
+sim 0 right 0.10 -0.50 -0.12 0 -20 0
+sim 0.8 right squeeze 1 over 0.1
+sim 1.1 right 0.15 -0.25 -0.35 0 0 0 over 0.3
+wait 3
+rcon bfvr.sync ammo {me} empty
+wait 1
+mark
+sim 0 right b tap
+log 3 Input: B tapped: nothing on this gun
+never 1 Magazine: ejected
+wait 5
+rcon bfvr.sync ammo {me}
+answer  0/0 holds
+mark
+sim 0 right b 1
+sim 0.7 right b 0
+log 3 Input: B held with a gun in hand on a server
+wait 7
+rcon bfvr.sync ammo {me}
+answer  [1-9]\d*/0 holds
+# the L96
+rcon bfvr.sync give {me} Weapons/XP1_L96/U_L96 0
+wait 1
+bench key 2
+wait 3
+bench key 1
+sim 0 head 0 0 0 0 0 0
+sim 0 left squeeze 0
+sim 0 left -0.30 -0.45 -0.25 0 0 0
+sim 0 right squeeze 0
+sim 0 right 0.10 -0.50 -0.12 0 -20 0
+sim 0.8 right squeeze 1 over 0.1
+sim 1.1 right 0.15 -0.25 -0.35 0 0 0 over 0.3
+wait 3
+rcon bfvr.sync ammo {me} empty
+wait 1
+mark
+sim 0 right b tap
+log 3 Input: B tapped: nothing on this gun
+never 1 Magazine: ejected
+wait 5
+rcon bfvr.sync ammo {me}
+answer  0/0 holds
+mark
+sim 0 right b 1
+sim 0.7 right b 0
+log 3 Input: B held with a gun in hand on a server
+wait 7
+rcon bfvr.sync ammo {me}
+answer  [1-9]\d*/0 holds
+# the SCAR-L
+rcon bfvr.sync give {me} Weapons/XP2_SCAR-L/U_SCAR-L 0
+wait 1
+bench key 2
+wait 3
+bench key 1
+sim 0 head 0 0 0 0 0 0
+sim 0 left squeeze 0
+sim 0 left -0.30 -0.45 -0.25 0 0 0
+sim 0 right squeeze 0
+sim 0 right 0.10 -0.50 -0.12 0 -20 0
+sim 0.8 right squeeze 1 over 0.1
+sim 1.1 right 0.15 -0.25 -0.35 0 0 0 over 0.3
+wait 3
+rcon bfvr.sync ammo {me} empty
+wait 1
+mark
+sim 0 right b tap
+log 3 Input: B tapped: nothing on this gun
+never 1 Magazine: ejected
+wait 5
+rcon bfvr.sync ammo {me}
+answer  0/0 holds
+mark
+sim 0 right b 1
+sim 0.7 right b 0
+log 3 Input: B held with a gun in hand on a server
+wait 7
+rcon bfvr.sync ammo {me}
+answer  [1-9]\d*/0 holds
+# the 870 MCS
+rcon bfvr.sync give {me} Weapons/Remington870/U_870 0
+wait 1
+bench key 2
+wait 3
+bench key 1
+sim 0 head 0 0 0 0 0 0
+sim 0 left squeeze 0
+sim 0 left -0.30 -0.45 -0.25 0 0 0
+sim 0 right squeeze 0
+sim 0 right 0.10 -0.50 -0.12 0 -20 0
+sim 0.8 right squeeze 1 over 0.1
+sim 1.1 right 0.15 -0.25 -0.35 0 0 0 over 0.3
+wait 3
+rcon bfvr.sync ammo {me} empty
+wait 1
+mark
+sim 0 right b tap
+log 3 Input: B: the shotgun has no magazine
+never 1 Magazine: ejected
+wait 5
+rcon bfvr.sync ammo {me}
+answer  0/0 holds
+mark
+sim 0 right b 1
+sim 0.7 right b 0
+log 3 Input: B held with a gun in hand on a server
+wait 7
+rcon bfvr.sync ammo {me}
+answer  [1-9]\d*/0 holds

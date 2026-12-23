@@ -8,7 +8,7 @@
 //   the bolt home from the catch (an option: the owner's ask, 2026-12-06).
 //   A released magazine that drops free falls (or into the hand on it); one that doesn't (a rock-in AK's, the F2000's) is unlatched and stays in
 //   the well until the hand pulls it or a fresh one knocks it out. An unlatched magazine has left the feed lips: it feeds nothing, and its
-//   follower holds no bolt back. On a paddle gun B frees it only with bOnPaddle (until the owner decides; the real paddle is the support hand's).
+//   follower holds no bolt back. On a paddle gun B does nothing (the owner, 2026-12-23); the paddle is the support hand's.
 //   The charging handle has a stroke: past kCockStroke it cocks the hammer, past kFullStroke it extracts and feeds on the way home, short of that
 //   it rides home and feeds nothing; eased past kCheckStroke it shows the chamber. A dry click, then a dead trigger until cocked again.
 //   Open-bolt guns (the belt-feds) stay cocked between bursts and go home on an empty tray; cocking one takes the full stroke.
@@ -61,7 +61,7 @@ struct Traits {
 };
 
 struct Options {
-    bool bOnPaddle = true;           // B frees a paddle gun's magazine too (to decide by the owner, #72)
+    bool bOnPaddle = false;          // B frees a paddle gun's magazine too: no (the owner, 2026-12-23, #72)
     bool triggerSendsBolt = true;    // the trigger sends a locked bolt home on a fed magazine (the owner's ask; to decide: setting or always)
     bool coverNeedsBoltBack = true;  // the drill, not the mechanism: a belt-fed's cover opened only with the bolt locked back (M249's
                                      // procedure; the cover itself would open). To decide by the owner.
