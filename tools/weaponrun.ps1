@@ -41,7 +41,16 @@ $guns = @(
     @('870 MCS', 'Weapons/Remington870/U_870', 0), @('M1014', 'Weapons/M1014/U_M1014', 0), @('Saiga 12K', 'Weapons/Saiga20k/U_Saiga_20k', 0),
     @('USAS-12', 'Weapons/USAS-12/U_USAS-12', 0), @('DAO-12', 'Weapons/DAO-12/U_DAO-12', 0),
     @('Mk11 Mod 0', 'Weapons/MK11/U_MK11', 0), @('M39 EMR', 'Weapons/M39EBR/U_M39EBR', 0), @('SVD', 'Weapons/SVD/U_SVD', 0),
-    @('M40A5', 'Weapons/M40A5/U_M40A5', 0), @('M98B', 'Weapons/Model98B/U_M98B', 0), @('SV-98', 'Weapons/SV98/U_SV98', 0)
+    @('M40A5', 'Weapons/M40A5/U_M40A5', 0), @('M98B', 'Weapons/Model98B/U_M98B', 0), @('SV-98', 'Weapons/SV98/U_SV98', 0),
+    # The expansions' guns and four more the mod had no row for till 2026-12-23 (all found loaded on our server that day).
+    @('FAMAS', 'Weapons/XP1_FAMAS/U_FAMAS', 0), @('G53', 'Weapons/XP1_HK53/U_HK53', 0), @('L96', 'Weapons/XP1_L96/U_L96', 0),
+    @('MG36', 'Weapons/XP1_MG36/U_MG36', 0), @('PP-19', 'Weapons/XP1_PP-19/U_PP-19', 0), @('QBB-95', 'Weapons/XP1_QBB-95/U_QBB-95', 0),
+    @('QBU-88', 'Weapons/XP1_QBU-88/U_QBU-88_Sniper', 0), @('QBZ-95B', 'Weapons/XP1_QBZ-95B/U_QBZ-95B', 0),
+    @('MK3A1', 'Weapons/XP1_Jackhammer/U_Jackhammer', 0), @('M417', 'Weapons/XP2_HK417/U_HK417', 0), @('JNG-90', 'Weapons/XP2_JNG90/U_JNG90', 0),
+    @('L86A2', 'Weapons/XP2_L86/U_L86', 0), @('LSAT', 'Weapons/XP2_LSAT/U_LSAT', 0), @('M5K', 'Weapons/XP2_MP5K/U_MP5K', 0),
+    @('MTAR-21', 'Weapons/XP2_MTAR/U_MTAR', 0), @('SPAS-12', 'Weapons/XP2_SPAS12/U_SPAS12', 0), @('AUG A3', 'Weapons/XP2_SteyrAug/U_SteyrAug', 0),
+    @('SCAR-L', 'Weapons/XP2_SCAR-L/U_SCAR-L', 0), @('SKS', 'Weapons/SKS/U_SKS', 0), @('93R', 'Weapons/M93R/U_M93R', 1),
+    @('MP412 Rex', 'Weapons/MP412Rex/U_MP412Rex', 1), @('G17C', 'Weapons/Glock17/U_Glock17', 1)
 )
 $Only = @($Only | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })  # (powershell -File hands an array over as one string)
 if ($Only.Count) { $guns = $guns | Where-Object { $Only -contains $_[0] } }

@@ -96,6 +96,28 @@ inline constexpr Round kRounds[] = {
     {"M40A5", 490.0f, 790.0f},       // 7.62 NATO from 25 in
     {"M98B", 650.0f, 930.0f},        // .338 Lapua Magnum
     {"SV-98", 520.0f, 820.0f},       // 7.62x54R
+    // multiplayer's alone (gunshipped.h; the game's speeds read live, bfvr.sync gundata, 2026-12-23)
+    {"FAMAS", 630.0f, 930.0f},
+    {"G53", 450.0f, 750.0f},
+    {"L96", 540.0f, 850.0f},
+    {"MG36", 550.0f, 900.0f},
+    {"PP-19", 320.0f, 330.0f},
+    {"QBB-95", 670.0f, 970.0f},
+    {"QBU-88", 550.0f, 895.0f},
+    {"QBZ-95B", 490.0f, 790.0f},
+    {"MK3A1", 300.0f, 400.0f},
+    {"M417", 450.0f, 790.0f},
+    {"JNG-90", 560.0f, 850.0f},
+    {"L86A2", 640.0f, 970.0f},
+    {"LSAT", 620.0f, 920.0f},
+    {"M5K", 380.0f, 375.0f},
+    {"MTAR-21", 570.0f, 890.0f},
+    {"SPAS-12", 300.0f, 400.0f},
+    {"AUG A3", 670.0f, 930.0f},
+    {"SCAR-L", 580.0f, 870.0f},
+    {"SKS", 440.0f, 735.0f},
+    {"93R", 380.0f, 375.0f},
+    {"MP412 Rex", 370.0f, 430.0f},
 };
 
 // A kind that fires bullets: never a launcher (the M320, a rocket's, a missile's, the AT4) or none (grenades, knives, gadgets, scripted things).

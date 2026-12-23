@@ -36,6 +36,7 @@
 
 #include "../src/gunbodies.h"
 #include "../src/handpose.h"
+#include "../src/gunshipped.h"
 #include "../src/recoilguns.h"
 #include "../src/scopemarks.h"
 #include "../src/shaperecipes.h"
@@ -307,7 +308,7 @@ void TwinGuard(const std::string& tables) {
     const recoilguns::Row* svdRow = recoilguns::ByName("Weapons/SVD/SVD");
     int at550 = 0;
     for (const recoilguns::Row& other : recoilguns::kRows)
-        at550 += other.speed == swayown::kMk11Speed;
+        at550 += other.speed == swayown::kMk11Speed && !gunshipped::Shipped(other.name);
     std::snprintf(what, sizeof(what), "k6 the guard's row: ClearRifleSpread's %zu, %.0f m/s (its recoil row's %.0f, %d of the %zu rows at it), %s; the SVD's row %.0f m/s; no guard on the M416's (0) or the M249's (14)",
                   twin ? twin->gun : 0, twin ? twin->speed : 0.0f, row ? row->speed : 0.0f, at550, std::size(recoilguns::kRows), twin ? twin->other : "none",
                   svdRow ? svdRow->speed : 0.0f);
@@ -391,8 +392,8 @@ int main(int argc, char** argv) {
             Check(&recoilguns::Default(recoil::Kind::kMarksman) == row, "k1 ... still the marksman rifles' own row for a gun known only by its kind");
             int same = 0;
             for (const recoilguns::Row& other : recoilguns::kRows)
-                same += other.speed == 550.0f;
-            std::snprintf(what, sizeof(what), "k1 ... 550 m/s is its alone among the %zu rows (%d): its bullets' start can't be another gun's", std::size(recoilguns::kRows), same);
+                same += other.speed == 550.0f && !gunshipped::Shipped(other.name);  // (the MG36 and the QBU-88 too, on a server alone)
+            std::snprintf(what, sizeof(what), "k1 ... 550 m/s is its alone among the campaign's of the %zu rows (%d): its bullets' start can't be another gun's", std::size(recoilguns::kRows), same);
             Check(same == 1, what);
         }
         const gunbodies::Body* body = gunbodies::For("mk11");

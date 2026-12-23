@@ -36,7 +36,7 @@ int main(int argc, char** argv) {
             ++game;
     }
     const size_t count = sizeof(gunstatus::kGuns) / sizeof(gunstatus::kGuns[0]);
-    Check("1: 45 guns, each named once", count == 45 && names.size() == count);
+    Check("1: 66 guns, each named once (21 of them by the shipped rows, gunshipped.h)", count == 66 && names.size() == count);
     // 2. The 2026-12-20 server run: 18 magazines and 3 belts by hand (hands-map.md), the M1911 before it; the .44 Magnum's cylinder the same day; the
     //    M1014's shells (#38), the MP7 (#117), and the ACR, M27 IAR, L85A2, A-91, SVD and M39 EMR on their own rows, 2026-12-22; the M60E4's belt
     //    the same day (#75); the M40A5's and the SV-98's magazines the same day (#76), the M98B's 2026-12-23, the Type 88's belt (#75),
@@ -93,7 +93,7 @@ int main(int argc, char** argv) {
     }
     if (missing)
         std::printf("  not found:%s\n", missed.c_str());
-    Check("5a: each gun of the guns' table finds its row (ACW-R's by its bracket too)", missing == 0 && found == 45);
+    Check("5a: each gun of the guns' table finds its row (ACW-R's by its bracket too)", missing == 0 && found == 66);
     const gunstatus::Gun *dao = gunstatus::Find("DAO-12"), *mcs = gunstatus::Find("870 MCS"), *g36 = gunstatus::Find("G36C"), *m249 = gunstatus::Find("M249");
     // (No gun of the table is the game's reload only any more: a made-up one.)
     const gunstatus::Gun learned{"A gun", "Shotgun", gunstatus::Held::kLearned, gunstatus::Reload::kGame, ""};

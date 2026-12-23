@@ -59,7 +59,9 @@
 #include "meshdump.h"
 #include "../src/gunbodies.h"
 #include "../src/gunlearn.h"
+#include "../src/gunshipped.h"
 #include "../src/loose.h"
+#include "../src/recoilguns.h"
 
 // ---------------------------------------------------------------- no room in memory, on demand
 // This program's own operator new: while g_refuseFrom is set, a block that big or bigger is refused on the main thread (where OnFrame runs: the
@@ -1761,9 +1763,9 @@ void WiringChecks() {
     const size_t lib = cmake.find("add_library(bf3vr"), libEnd = cmake.find(")", cmake.find("src/", lib));
     const size_t inLib = cmake.find("    src/gunlearn.cpp\n", lib);
     CheckF(lib != std::string::npos && inLib != std::string::npos && inLib < cmake.find("\n)", lib) && libEnd != std::string::npos, "l14 src/gunlearn.cpp built into bf3vr");
-    const bool off = skin.find("    int learnGuns = 0;") != std::string::npos && skin.find("    gunlearn::Set(learnGuns, learnTest);") != std::string::npos &&
+    const bool off = skin.find("    int learnGuns = gunlearn::kShippedOnly;") != std::string::npos && skin.find("    gunlearn::Set(learnGuns, learnTest);") != std::string::npos &&
                      skin.find("std::strstr(line, \"learnguns\")") != std::string::npos;
-    CheckF(off, "l14 weapon.txt \"learnguns\": off unless a line says so, set from each read");
+    CheckF(off, "l14 weapon.txt \"learnguns\": the shipped rows alone unless a line says so, set from each read");
     const std::string learn = ReadAll("src/skin_gunlearn.inl");  // (a part of skin.cpp, included there)
     const size_t from = learn.find("void LearnDraw(ID3D11DeviceContext* ctx, const DrawKey& key) {"), to = learn.find("\n}\n", from);
     const std::string body = from != std::string::npos && to != std::string::npos ? learn.substr(from, to - from) : "";
@@ -1778,14 +1780,85 @@ void WiringChecks() {
                        body.find("t_upload.bytes.size() != kGloveUploadSize") != std::string::npos && body.find("lock") == std::string::npos;
     CheckF(rules, "l14 LearnDraw: the first-person stencil, the player's own palette whole and bound, no arm or M416 draw, no held sight, no known gun lately (but in the test), no lock");
     // (Without hands active the mod keeps 288 bytes of each palette upload: the learner, which wants the whole 4096, saw nothing on the bench till it asked.)
-    CheckF(skin.find("bool whole = gunlearn::On() ||") != std::string::npos, "l14 the palette uploads kept whole while the learner is on");
-    const size_t call = skin.find("        if (gunlearn::On() && count >= gunlearn::kBodyLeast)\n            LearnDraw(ctx, key);");
+    CheckF(skin.find("bool whole = gunlearn::Learning() ||") != std::string::npos, "l14 the palette uploads kept whole while the learner is on");
+    const size_t call = skin.find("        if (gunlearn::Wants(count, start))\n            LearnDraw(ctx, key);");
     const size_t hook = skin.find("void DrawIndexed(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, INT base) {");
     const std::string before = call != std::string::npos && hook != std::string::npos && call > hook ? skin.substr(hook, call - hook) : "";
     CheckF(!before.empty() && before.find("lock_guard") == std::string::npos && before.find("unique_lock") == std::string::npos,
            "l14 DrawIndexed hands it over with no lock of skin.cpp's taken before");
     CheckF(xr.find("    skin::LearnFrame(swap);") != std::string::npos && skin.find("gunlearn::OnFrame(device, immediate);") != std::string::npos,
            "l14 the learner's frame from OnPresent, the thread that presents");
+}
+
+// l16 the rows shipped with the mod (gunshipped.h), nothing learned (kShippedOnly, weapon.txt with no "learnguns" line): each parses, one gun a body,
+// named in recoilguns.h by that body; taken in, none held before its mesh's key is checked; another mesh with a shipped body's count: the game's own; an
+// unknown gun's draws: nothing read back; heldguns.txt neither read nor written.
+void ShippedChecks() {
+    int broken = 0, twice = 0, unnamed = 0;
+    for (const gunshipped::Gun& g : gunshipped::kGuns) {
+        gunlearn::Saved s;
+        if (!gunlearn::ParseRow(g.row, s)) {
+            ++broken;
+            continue;
+        }
+        int same = 0, named = 0;
+        for (const gunshipped::Gun& o : gunshipped::kGuns) {
+            gunlearn::Saved t;
+            same += gunlearn::ParseRow(o.row, t) && t.row.bodyIndices == s.row.bodyIndices;
+        }
+        for (const recoilguns::Row& r : recoilguns::kRows)
+            named += std::strcmp(r.name, g.name) == 0 && r.body == s.row.bodyIndices;
+        twice += same != 1, unnamed += named != 1;
+    }
+    CheckF(std::size(gunshipped::kGuns) == 21 && !broken && !twice && !unnamed, "l16 21 shipped rows: %d broken, %d with a body twice, %d not named by it",
+           broken, twice, unnamed);
+    gunlearn::Set(0, 0);
+    gunlearn::Forget();
+    DeleteFileW(g_store.c_str());
+    gunlearn::SetShipped(true);
+    CheckF(!gunlearn::Wants(16065, 0), "l16 learnguns 0: no draw wanted");
+    gunlearn::Set(gunlearn::kShippedOnly, 0);
+    gunlearn::OnFrame(nullptr, nullptr);
+    int rows = 0, ready = 0;
+    const gunlearn::Row* r = gunlearn::Rows(rows);
+    for (int i = 0; i < rows; ++i)
+        ready += r[i].ready;
+    CheckF(rows == 21 && !ready && gunlearn::On() && !gunlearn::Learning() && !gunlearn::Loaded(), "l16 taken in: %d rows, %d held before their key's checked, no file read", rows, ready);
+    CheckF(gunlearn::Wants(16065, 0) && !gunlearn::Wants(16065, 3) && !gunlearn::Wants(16188, 0), "l16 only a shipped body's draws wanted");
+    Card card;
+    if (!MakeCard(card)) {
+        Skip("l16: no software graphics card (WARP) here");
+    } else {
+        // A mesh of another gun with the FAMAS's count and start.
+        const uint32_t reads = gunlearn::Readbacks();
+        std::vector<uint8_t> ib(16065 * 2, 0), vb(3000 * 32, 0);
+        ID3D11Buffer* i = MakeBuffer(card.device, ib, D3D11_BIND_INDEX_BUFFER);
+        ID3D11Buffer* v = MakeBuffer(card.device, vb, D3D11_BIND_VERTEX_BUFFER);
+        std::vector<float> palette(64 * 12, 0.0f);
+        const UINT stride = 32, zero = 0;
+        card.ctx->OMSetRenderTargets(1, &card.target, nullptr);
+        card.ctx->PSSetShader(card.ps, nullptr, 0);
+        card.ctx->IASetIndexBuffer(i, DXGI_FORMAT_R16_UINT, 0);
+        card.ctx->IASetVertexBuffers(0, 1, &v, &stride, &zero);
+        for (uint32_t f = 1; f <= 60; ++f) {
+            gunlearn::NoteDraw(card.ctx, 15999, 0, 0, palette.data(), 64, f, f);
+            gunlearn::NoteDraw(card.ctx, 16065, 0, 0, palette.data(), 64, f, f);
+            gunlearn::OnFrame(card.device, card.ctx);
+        }
+        CheckF(gunlearn::Readbacks() == reads, "l16 an unknown gun's mesh isn't read");
+        gunlearn::Rows(rows);
+        const gunlearn::Row* famas = gunlearn::Find(16065, 0);
+        CheckF((!famas && rows == 20) || (famas && !famas->ready), "l16 another mesh with a shipped body's count: never held (%d rows)", rows);
+        if (i)
+            i->Release();
+        if (v)
+            v->Release();
+    }
+    CheckF(ReadText(g_store).empty(), "l16 heldguns.txt not written");
+    gunlearn::SetShipped(false);
+    gunlearn::Set(0, 0);
+    gunlearn::OnFrame(nullptr, nullptr);
+    gunlearn::Forget();
 }
 
 }  // namespace
@@ -1798,6 +1871,7 @@ int main(int argc, char** argv) {
     GetTempPathW(MAX_PATH, temp);
     g_store = std::wstring(temp) + L"learntest_heldguns_" + std::to_wstring(GetCurrentProcessId()) + L".txt";
     gunlearn::SetStore(g_store.c_str());
+    gunlearn::SetShipped(false);  // (its own guns alone, but in l16)
     DeleteFileW(g_store.c_str());
     if (argc > 1) {
         g_dir = argv[1];
@@ -1825,6 +1899,7 @@ int main(int argc, char** argv) {
     FeedChecks();
     ColourChecks();
     WiringChecks();
+    ShippedChecks();
     gunlearn::Set(0, 0);
     gunlearn::OnFrame(nullptr, nullptr);
     gunlearn::Forget();  // (waits for a write of the file under way)

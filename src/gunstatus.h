@@ -12,7 +12,7 @@ namespace gunstatus {
 // How the hands know the gun's body.
 enum class Held {
     kOwnRow,   // a hand-made row: its grip, palms and numbers fitted by hand
-    kLearned,  // a row the learner made (heldguns.txt): held right, with a kind's placeholder weight and magazine
+    kLearned,  // a row the learner made (heldguns.txt, or shipped: gunshipped.h): held right, its weight gunweights.h's
 };
 
 // Its reload in the hands, on our server.
@@ -77,12 +77,33 @@ inline constexpr Gun kGuns[] = {
     {"SVD", "Sniper rifle", Held::kOwnRow, Reload::kByHand, "rocked in, its bolt held open on the empty one (svdrows.h); by hand on our server 2026-12-22"},
     {"M40A5", "Sniper rifle", Held::kOwnRow, Reload::kByHand, "rocked in, held by its floor plate, its bolt turnbolt's (m40a5rows.h); by hand on our server 2026-12-22"},
     {"SV-98", "Sniper rifle", Held::kOwnRow, Reload::kByHand, "straight in, held by its floor plate, its bolt turnbolt's (sv98rows.h); by hand on our server 2026-12-22"},
+    {"FAMAS", "Assault rifle", Held::kLearned, Reload::kGame, "held by a shipped row (gunshipped.h, 2026-12-23)"},
+    {"SCAR-L", "Assault rifle", Held::kLearned, Reload::kGame, "held by a shipped row (gunshipped.h, 2026-12-23)"},
+    {"AUG A3", "Assault rifle", Held::kLearned, Reload::kGame, "held by a shipped row (gunshipped.h, 2026-12-23)"},
+    {"G53", "Carbine", Held::kLearned, Reload::kGame, "held by a shipped row (gunshipped.h, 2026-12-23)"},
+    {"QBZ-95B", "Carbine", Held::kLearned, Reload::kGame, "held by a shipped row (gunshipped.h, 2026-12-23)"},
+    {"MTAR-21", "Carbine", Held::kLearned, Reload::kGame, "held by a shipped row (gunshipped.h, 2026-12-23)"},
+    {"PP-19", "PDW", Held::kLearned, Reload::kGame, "held by a shipped row (gunshipped.h, 2026-12-23)"},
+    {"M5K", "PDW", Held::kLearned, Reload::kGame, "held by a shipped row (gunshipped.h, 2026-12-23)"},
+    {"QBB-95", "LMG", Held::kLearned, Reload::kGame, "held by a shipped row (gunshipped.h, 2026-12-23)"},
+    {"MG36", "LMG", Held::kLearned, Reload::kGame, "held by a shipped row (gunshipped.h, 2026-12-23)"},
+    {"L86A2", "LMG", Held::kLearned, Reload::kGame, "held by a shipped row (gunshipped.h, 2026-12-23)"},
+    {"LSAT", "LMG", Held::kLearned, Reload::kGame, "held by a shipped row (gunshipped.h, 2026-12-23)"},
+    {"MK3A1", "Shotgun", Held::kLearned, Reload::kGame, "held by a shipped row (gunshipped.h, 2026-12-23)"},
+    {"SPAS-12", "Shotgun", Held::kLearned, Reload::kGame, "held by a shipped row (gunshipped.h, 2026-12-23)"},
+    {"QBU-88", "Sniper rifle", Held::kLearned, Reload::kGame, "held by a shipped row (gunshipped.h, 2026-12-23)"},
+    {"SKS", "Sniper rifle", Held::kLearned, Reload::kGame, "held by a shipped row (gunshipped.h, 2026-12-23)"},
+    {"M417", "Sniper rifle", Held::kLearned, Reload::kGame, "held by a shipped row (gunshipped.h, 2026-12-23)"},
+    {"L96", "Sniper rifle", Held::kLearned, Reload::kGame, "held by a shipped row (gunshipped.h, 2026-12-23)"},
+    {"JNG-90", "Sniper rifle", Held::kLearned, Reload::kGame, "held by a shipped row (gunshipped.h, 2026-12-23)"},
+    {"93R", "Sidearm", Held::kLearned, Reload::kGame, "held by a shipped row (gunshipped.h, 2026-12-23)"},
+    {"MP412 Rex", "Sidearm", Held::kLearned, Reload::kGame, "held by a shipped row (gunshipped.h, 2026-12-23)"},
 };
 
 inline const char* HeldWords(Held h) {
     switch (h) {
     case Held::kOwnRow: return "yes, its own fit";
-    case Held::kLearned: return "yes, learned (placeholder weight)";
+    case Held::kLearned: return "yes, learned";
     }
     return "";
 }

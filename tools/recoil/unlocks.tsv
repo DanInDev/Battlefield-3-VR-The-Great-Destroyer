@@ -786,3 +786,24 @@ weapons/usas-12/usas-12	common/ai_unlock	FiringData				#61
 weapons/usas-12/usas-12	usas-12/u_usas-12_silencer	FiringEffects,Misc,Sound,Shot					EnableBreathControl=false,CanBeInSupportedShooting=false,IsSilenced=true,UnZoomOnBoltAction=false,HoldBoltActionUntilZoomRelease=false
 weapons/xp1_l85a2/l85a2	xp1_l85a2/u_l85a2_acog	-	0.75	-	-		
 weapons/xp2_acr/acr	xp2_acr/u_acr_acog	-	0.75	-	-		
+weapons/xp1_famas/famas	xp1_famas/u_famas_acog	-	0.75	-	-		
+weapons/xp1_hk53/hk53	xp1_hk53/u_hk53_acog	-	0.75	-	-		
+weapons/xp1_l96/l96	xp1_l96/u_l96_acog	-	0.75	-	-		
+weapons/xp1_mg36/mg36	xp1_mg36/u_mg36_acog	-	0.75	-	-		
+weapons/xp1_pp-19/pp-19	xp1_pp-19/u_pp-19_acog	-	0.75	-	-		
+weapons/xp1_qbb-95/qbb-95	xp1_qbb-95/u_qbb-95_acog	-	0.75	-	-		
+weapons/xp1_qbu-88/qbu-88	xp1_qbu-88/u_qbu-88_acog	-	0.75	-	-		
+weapons/xp1_qbz-95b/qbz-95b	xp1_qbz-95b/u_qbz-95b_acog	-	0.75	-	-		
+weapons/xp1_jackhammer/jackhammer	xp1_jackhammer/u_jackhammer_acog	-	0.75	-	-		
+weapons/xp2_hk417/hk417	xp2_hk417/u_hk417_acog	-	0.75	-	-		
+weapons/xp2_jng90/jng90	xp2_jng90/u_jng90_acog	-	0.75	-	-		
+weapons/xp2_l86/l86	xp2_l86/u_l86_acog	-	0.75	-	-		
+weapons/xp2_lsat/lsat	xp2_lsat/u_lsat_acog	-	0.75	-	-		
+weapons/xp2_mp5k/mp5k	xp2_mp5k/u_mp5k_acog	-	0.75	-	-		
+weapons/xp2_mtar/mtar	xp2_mtar/u_mtar_acog	-	0.75	-	-		
+weapons/xp2_spas12/spas12	xp2_spas12/u_spas12_acog	-	0.75	-	-		
+weapons/xp2_steyraug/steyraug	xp2_steyraug/u_steyraug_acog	-	0.75	-	-		
+weapons/xp2_scar-l/scar-l	xp2_scar-l/u_scar-l_acog	-	0.75	-	-		
+weapons/sks/sks	sks/u_sks_acog	-	0.75	-	-		
+weapons/m93r/m93r	m93r/u_m93r_acog	-	0.75	-	-		
+weapons/mp412rex/mp412rex	mp412rex/u_mp412rex_acog	-	0.75	-	-		

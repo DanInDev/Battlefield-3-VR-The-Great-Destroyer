@@ -1,11 +1,11 @@
 # Which weapons work in VR (together mode)
 
-What the VR hands do with each multiplayer gun today, from the bench runs (`docs/research/hands-map.md`: 2026-12-18, all 45 drawn and held;
+What the VR hands do with each multiplayer gun today, from the bench runs (`docs/research/hands-map.md`: 2026-12-18, all 45 drawn and held, and 21 more on 2026-12-23;
 2026-12-20, each reload by hand on our server with the server's count checked). The owner's headset checks (`docs/HEADSET-CHECKS.md`) are
 still to come for most of them.
 
 - **In the hands:** every gun is drawn in the VR hands. "Its own fit" guns have a hand-made row (grip, palms, weight, magazine). "Learned"
-  ones have a row the mod made from the game's own draws: held right, but with a kind's placeholder weight and magazine.
+  ones have a row the mod made from the game's own draws: held right, with their own weight and magazine, their grip not yet judged in the headset.
 - **Reload:** "by hand" is the real one's actions with the controllers (the old magazine out, a fresh one from the belly pouch, home, the
   charging handle). "Game reload only" is the right A held (with `[together] a_firemode=1`, the default): the game's own reload from the
   pouch, the hands not taking part.
@@ -65,6 +65,27 @@ still to come for most of them.
 | SVD | Sniper rifle | yes, its own fit | by hand | rocked in, its bolt held open on the empty one (svdrows.h); by hand on our server 2026-12-22 |
 | M40A5 | Sniper rifle | yes, its own fit | by hand | rocked in, held by its floor plate, its bolt turnbolt's (m40a5rows.h); by hand on our server 2026-12-22 |
 | SV-98 | Sniper rifle | yes, its own fit | by hand | straight in, held by its floor plate, its bolt turnbolt's (sv98rows.h); by hand on our server 2026-12-22 |
+| FAMAS | Assault rifle | yes, learned | game reload only (right A held) | held by a shipped row (gunshipped.h, 2026-12-23) |
+| SCAR-L | Assault rifle | yes, learned | game reload only (right A held) | held by a shipped row (gunshipped.h, 2026-12-23) |
+| AUG A3 | Assault rifle | yes, learned | game reload only (right A held) | held by a shipped row (gunshipped.h, 2026-12-23) |
+| G53 | Carbine | yes, learned | game reload only (right A held) | held by a shipped row (gunshipped.h, 2026-12-23) |
+| QBZ-95B | Carbine | yes, learned | game reload only (right A held) | held by a shipped row (gunshipped.h, 2026-12-23) |
+| MTAR-21 | Carbine | yes, learned | game reload only (right A held) | held by a shipped row (gunshipped.h, 2026-12-23) |
+| PP-19 | PDW | yes, learned | game reload only (right A held) | held by a shipped row (gunshipped.h, 2026-12-23) |
+| M5K | PDW | yes, learned | game reload only (right A held) | held by a shipped row (gunshipped.h, 2026-12-23) |
+| QBB-95 | LMG | yes, learned | game reload only (right A held) | held by a shipped row (gunshipped.h, 2026-12-23) |
+| MG36 | LMG | yes, learned | game reload only (right A held) | held by a shipped row (gunshipped.h, 2026-12-23) |
+| L86A2 | LMG | yes, learned | game reload only (right A held) | held by a shipped row (gunshipped.h, 2026-12-23) |
+| LSAT | LMG | yes, learned | game reload only (right A held) | held by a shipped row (gunshipped.h, 2026-12-23) |
+| MK3A1 | Shotgun | yes, learned | game reload only (right A held) | held by a shipped row (gunshipped.h, 2026-12-23) |
+| SPAS-12 | Shotgun | yes, learned | game reload only (right A held) | held by a shipped row (gunshipped.h, 2026-12-23) |
+| QBU-88 | Sniper rifle | yes, learned | game reload only (right A held) | held by a shipped row (gunshipped.h, 2026-12-23) |
+| SKS | Sniper rifle | yes, learned | game reload only (right A held) | held by a shipped row (gunshipped.h, 2026-12-23) |
+| M417 | Sniper rifle | yes, learned | game reload only (right A held) | held by a shipped row (gunshipped.h, 2026-12-23) |
+| L96 | Sniper rifle | yes, learned | game reload only (right A held) | held by a shipped row (gunshipped.h, 2026-12-23) |
+| JNG-90 | Sniper rifle | yes, learned | game reload only (right A held) | held by a shipped row (gunshipped.h, 2026-12-23) |
+| 93R | Sidearm | yes, learned | game reload only (right A held) | held by a shipped row (gunshipped.h, 2026-12-23) |
+| MP412 Rex | Sidearm | yes, learned | game reload only (right A held) | held by a shipped row (gunshipped.h, 2026-12-23) |
 <!-- /gunstatus table -->
 
 Change a gun in `src/gunstatus.h`, then `build\gunstatustest.exe --write` from the project's folder: the gate fails while this table and the

@@ -2069,7 +2069,8 @@ void ReadWeaponSelection() {
     //   "owntrace 5"         research, read-only, for 5 seconds: once a second for each kind of the arms' and held guns' draws, the last
     //                        4096-byte upload (bone 0, own or not, bound or not) and the buffers bound to the vertex shader (issue #29, OwnTrace)
     //   "learnguns 1"        guns never seen learned (gunlearn.h, issue #36): their body, mesh, frame bone and depth pass, kept in heldguns.txt;
-    //                        "learnguns test 17013" learns that known gun (its colour draw's count) as new and checks it; off without the line
+    //                        "learnguns test 17013" learns that known gun (its colour draw's count) as new and checks it; without the line only the rows shipped
+    //                        with the mod are held (gunshipped.h: 21 multiplayer guns), "learnguns 0" not those either
     float shift[3] = {}, floor = 0.0f, wcam[3] = {};
     bool hide = false, watch = false, dump = false, any = false, wcamSet = false;
     UINT hideFx[4] = {};
@@ -2209,7 +2210,7 @@ void ReadWeaponSelection() {
     int fpBatchLog = 0;  // "fpbatchlog": the first-person batches probe, off unless a line says otherwise (the line taken away, off at the next read)
     float buzzMin = input::kBuzzMinDefault;  // "buzzmin": every pulse at least this many ms, 50 unless a line says otherwise (likewise)
     float buzzTest[3] = {0.0f, 1.0f, 0.0f};  // "buzztest": ms, amplitude, hertz of a test pulse once a second, off unless a line says otherwise
-    int learnGuns = 0;          // "learnguns 1": guns never seen learned (gunlearn.h, issue #36); "learnguns test <count>": a known gun learned as new
+    int learnGuns = gunlearn::kShippedOnly;  // no line: the shipped rows only (gunshipped.h); "learnguns 0": none; "learnguns 1": guns never seen learned (gunlearn.h, issue #36); "learnguns test <count>": a known gun learned as new
     uint32_t learnTest = 0;     // ... its colour draw's index count (likewise off with the line taken away)
     int grenadeProbe = 0;  // "grenadeprobe": grenades by hand's probe lines, likewise
     int sceneFacing = 1;  // "scenefacing": a scene's forward where the head faced as it began, on unless a line says otherwise (likewise)
@@ -3866,7 +3867,7 @@ void ReadWeaponSelection() {
             line = next;
             continue;
         }
-        if (const char* lg = std::strstr(line, "learnguns")) {  // guns never seen learned (gunlearn.h, issue #36): off unless a line says otherwise
+        if (const char* lg = std::strstr(line, "learnguns")) {  // guns never seen learned (gunlearn.h, issue #36): the shipped rows only unless a line says otherwise
             unsigned test = 0;
             if (sscanf_s(lg + 9, " test %u", &test) == 1 && test) {
                 learnGuns = 1;
@@ -5976,7 +5977,7 @@ void HandleUpload(const PendingMap& p) {
             // draw, which read as "no palette is the player's own" (issue #29, 2026-12-02). So did the gun learner (LearnDraw asks for all of it):
             // on the bench, learnguns 1 and the SVD drawn every frame, nothing learned (issue #36, 2026-12-02).
             if (p.size == kGloveUploadSize) {
-                bool whole = gunlearn::On() || g_itemGripCount.load(std::memory_order_relaxed) || g_handShift.load(std::memory_order_relaxed) ||
+                bool whole = gunlearn::Learning() || g_itemGripCount.load(std::memory_order_relaxed) || g_handShift.load(std::memory_order_relaxed) ||
                              g_weaponShift.load(std::memory_order_relaxed) ||
                              g_weaponWatch.load(std::memory_order_relaxed) ||
                              g_dumpWanted.load(std::memory_order_relaxed) ||
@@ -14050,7 +14051,7 @@ const HeldTube* TubeOf(const HeldKind& kind) {
 // known (the RPK's bone 0 is its lever).
 constexpr HeldKind kHeldUnknown{0, 0, 0.0f, {0.0f, 0.09f, 0.75f}, {0.0f, 0.07f, 0.75f}, {-0.017f, 0.05f, 0.25f}, {-0.023f, -0.059f, 0.192f}, {0.002f, -0.018f, 0.561f}, nullptr, 0, 0, nullptr};
 
-// The guns the learner learned (#36, weapon.txt "learnguns 1"), each ready row as a held kind of its own: its frame bone, depth pass, sights' guess and
+// The guns the learner learned (#36, weapon.txt "learnguns 1") or the mod ships (gunshipped.h), each ready row as a held kind of its own: its frame bone, depth pass, sights' guess and
 // body from the row; no magazine of the mod's (the game's own reload), no scan of its scatter (kNoSpreadGun); its palms the row's once the rig has seen
 // them, till then the unknown gun's (the hands use the game's palms as soon as they're learned: HeldNow). Remade whenever the learner publishes; each
 // one made is kept for good (a draw thread may hold it), as the learner keeps its tables.
@@ -17307,7 +17308,7 @@ void DrawIndexed(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, IN
             const bool own = t_upload.resource && t_upload.bytes.size() == kGloveUploadSize && PlayersOwn(t_upload.bytes) && BoundSlot(ctx, t_upload.resource) >= 0;
             shapemake::NoteDraw(ctx, count, start, base, own ? t_upload.bytes.data() : nullptr, own ? t_upload.bytes.size() : 0);
         }
-        if (gunlearn::On() && count >= gunlearn::kBodyLeast)
+        if (gunlearn::Wants(count, start))
             LearnDraw(ctx, key);
         // What's in the hands, its stock too, is drawn right up to the eye: cut off by the game's near plane, parts of it go invisible aiming down the sights (the user, 2026-11-05). In each of its passes, or the colour pass finds no depth to match.
         const bool uncut = !g_gunNearCut.load(std::memory_order_relaxed);

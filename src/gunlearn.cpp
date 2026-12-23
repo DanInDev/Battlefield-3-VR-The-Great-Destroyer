@@ -23,6 +23,7 @@
 #include <vector>
 
 #include "gunbodies.h"
+#include "gunshipped.h"
 #include "gunweights.h"
 #include "log.h"
 #include "loose.h"
@@ -241,6 +242,7 @@ struct Gun {
     int base = 0;
     bool verified = false;  // its mesh's key checked this launch (a gun learned now is)
     bool fromFile = false;  // learned at another launch
+    bool shipped = false;   // one of gunshipped.h's, never written to the file
     bool test = false;      // the test gun ("learnguns test"): checked against its table row, never saved
     bool sightsThisLaunch = false;
     ULONGLONG since = 0;    // its row first published (its depth pass hunted since)
@@ -268,6 +270,7 @@ Watch g_watch;
 Check g_check;
 bool g_haveCheck = false;
 uint32_t g_testWas = 0;
+bool g_ship = true, g_shippedLoaded = false;  // the shipped rows wanted (learntest leaves them out), and taken in
 bool g_loaded = false, g_loadDone = false, g_saveWanted = false;  // the file read begun, and done
 ULONGLONG g_savedAt = 0;
 std::wstring g_store;
@@ -526,7 +529,8 @@ void DropSaved(uint32_t count, uint32_t start, const char* why) {
     const auto it = std::find_if(g_guns.begin(), g_guns.end(), [&](const Gun& g) { return g.saved.row.bodyIndices == count && g.saved.row.bodyStart == start; });
     if (it == g_guns.end())
         return;
-    Log("Held gun: %u indices from %u learned before, but its mesh isn't the same now (%s): learned again", count, start, why);
+    Log("Held gun: %u indices from %u learned before, but its mesh isn't the same now (%s): %s", count, start, why,
+        g_mode.load(std::memory_order_relaxed) == kShippedOnly ? "left as the game's own" : "learned again");
     g_guns.erase(it);
     if (g_hunt.count == count && g_hunt.start == start)
         g_hunt.active = false;
@@ -735,7 +739,31 @@ void OnItsOwn(const Work& work) {
     }
 }
 
-// Once, the first frame it's on: the guns learned at other launches (not held till their mesh's key is checked) and the meshes refused.
+// Once, the first frame it's on: the guns shipped with the mod (gunshipped.h), each held only when its mesh's key is checked, as a saved one is.
+void LoadShipped() {
+    std::lock_guard lock(g_mutex);
+    if (g_shippedLoaded || !g_ship)
+        return;
+    g_shippedLoaded = true;
+    int taken = 0, broken = 0;
+    for (const gunshipped::Gun& from : gunshipped::kGuns) {
+        Gun g;
+        if (!ParseRow(from.row, g.saved)) {
+            ++broken;
+            continue;
+        }
+        if (GunByBody(g.saved.row.bodyIndices, g.saved.row.bodyStart))
+            continue;
+        g.saved.row.body = MakeSpec(g.saved);
+        g.shipped = true;
+        g_guns.push_back(g);
+        ++taken;
+    }
+    Publish();
+    Log("Held gun: %d guns known from the mod's own learned rows%s", taken, broken ? " (some not read: broken)" : "");
+}
+
+// Once, the first frame it's learning: the guns learned at other launches (not held till their mesh's key is checked) and the meshes refused.
 void Load() {
     std::wstring path;
     uint64_t forgets = 0;
@@ -787,10 +815,17 @@ void LoadNow(const std::wstring& path, uint64_t forgets) {
         return;
     int taken = 0;
     for (Saved& s : guns) {
-        if (GunByBody(s.row.bodyIndices, s.row.bodyStart))
+        Gun* known = GunByBody(s.row.bodyIndices, s.row.bodyStart);
+        if (known && (!known->shipped || known->verified))
             continue;
         s.row.body = MakeSpec(s);
         s.row.ready = false;
+        if (known) {  // (this PC's own numbers before the shipped ones: its sights may have been learned)
+            known->saved = s;
+            known->shipped = false, known->fromFile = true;
+            ++taken;
+            continue;
+        }
         Gun g;
         g.saved = s;
         g.fromFile = true;
@@ -819,7 +854,7 @@ void Save() {
         text = "# Guns learned by the mod (weapon.txt \"learnguns 1\"), one a line, and meshes it won't read again. Written by it: delete a line to learn "
                "that gun again.\n";
         for (const Gun& g : g_guns)
-            if (!g.test && (g.saved.row.ready || g.fromFile))
+            if (!g.test && !g.shipped && (g.saved.row.ready || g.fromFile))
                 text += FormatRow(g.saved) + "\n";
         for (const Refused& r : g_refused)
             text += FormatRefused(r) + "\n";
@@ -1550,6 +1585,22 @@ bool On() {
     return g_mode.load(std::memory_order_relaxed) != 0;
 }
 
+bool Learning() {
+    return g_mode.load(std::memory_order_relaxed) == 1;
+}
+
+bool Wants(uint32_t count, uint32_t start) {
+    const int mode = g_mode.load(std::memory_order_relaxed);
+    if (mode != kShippedOnly || count < kBodyLeast)
+        return mode == 1 && count >= kBodyLeast;
+    const Table* t = g_table.load(std::memory_order_acquire);
+    if (t)
+        for (const Row& r : t->rows)
+            if (r.bodyIndices == count && r.bodyStart == start)
+                return !r.ready;
+    return false;
+}
+
 void Set(int mode, uint32_t testBody) {
     testBody = mode ? testBody : 0;
     const int was = g_mode.exchange(mode, std::memory_order_relaxed);
@@ -1557,7 +1608,9 @@ void Set(int mode, uint32_t testBody) {
     if (was == mode && testWas == testBody)
         return;
     if (!mode)
-        Log("Held gun: guns never seen: not learned (learnguns 0)");
+        Log("Held gun: guns never seen: not learned, and the mod's own learned rows not used (learnguns 0)");
+    else if (mode == kShippedOnly)
+        Log("Held gun: guns never seen: not learned; the mod's own learned rows used");
     else if (testBody)
         Log("Held gun: guns never seen: learned, and the known gun %u learned as new to check it (learnguns test %u)", testBody, testBody);
     else
@@ -1667,7 +1720,7 @@ void NoteDraw(ID3D11DeviceContext* ctx, uint32_t count, uint32_t start, int base
         }
         return;
     }
-    if (IsDepthOfAGun(count, start))
+    if (IsDepthOfAGun(count, start) || g_mode.load(std::memory_order_relaxed) == kShippedOnly)
         return;
     if (g_hunt.active && !colour)
         HuntCandidate(ctx, count, start, palette, paletteBones, view);
@@ -1773,7 +1826,9 @@ void OnFrame(ID3D11Device* device, ID3D11DeviceContext* immediate) {
         return;
     }
     g_busy.store(true, std::memory_order_relaxed);
-    Load();
+    LoadShipped();
+    if (Learning())
+        Load();
     {
         std::lock_guard lock(g_mutex);
         TestNow(g_test.load(std::memory_order_relaxed));
@@ -1936,6 +1991,7 @@ void Forget() {
         g_testWas = 0;
         g_loaded = false;
         g_loadDone = false;
+        g_shippedLoaded = false;
         g_saveWanted = false;
         g_savedAt = 0;
         ++g_forgets;  // a load under way is dropped
@@ -1945,6 +2001,11 @@ void Forget() {
     // The write under way finished, and none made before this one written after it.
     std::lock_guard file(g_fileMutex);
     g_written = std::max(g_written, g_texts.load());
+}
+
+void SetShipped(bool on) {
+    std::lock_guard lock(g_mutex);
+    g_ship = on;
 }
 
 uint32_t Readbacks() {

@@ -49,6 +49,7 @@
 #include "../src/magsound.h"
 #include "../src/pickrules.h"
 #include "../src/pkprows.h"
+#include "../src/gunshipped.h"
 #include "../src/recoilguns.h"
 #include "../src/shaperecipes.h"
 #include "meshdump.h"
@@ -503,6 +504,8 @@ int main(int argc, char** argv) {
         if (row) {
             int same = 0, sameHeld = 0;
             for (const recoilguns::Row& other : recoilguns::kRows) {
+                if (gunshipped::Shipped(other.name))
+                    continue;  // (the JNG-90 too, on a server alone)
                 same += other.speed == 560.0f;
                 sameHeld += other.speed == 560.0f && other.body != 0;
             }

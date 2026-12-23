@@ -1514,7 +1514,7 @@ void Check20() {
         else if (!missed[0])
             std::snprintf(missed, sizeof(missed), "; missed: %s (found %s)", row.name, got ? got->name : "none");
     }
-    Check("20", sway == 53 && found == 51 && shared == 2,
+    Check("20", sway == 74 && found == 72 && shared == 2,
           "the table: each gun's own numbers find its own row (the Stinger and the Javelin share theirs, the two M320s theirs)",
           "%d of %d rows with a gun sway, the Javelin's the Stinger's and the M320 under the M416's the M320's: %s%s", found, sway,
           shared == 2 ? "yes" : "NO", missed);

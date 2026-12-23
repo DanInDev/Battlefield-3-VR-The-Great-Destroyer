@@ -55,8 +55,13 @@ struct Check {
     float rightPalm[3] = {}, leftPalm[3] = {}, up = 0.0f, sights[3] = {};
     const char* shape = nullptr;
 };
-bool On();                                       // weapon.txt "learnguns" not 0
-void Set(int mode, uint32_t testBody);           // 0 off, 1 on; testBody: a known gun learned as new ("learnguns test <count>")
+// Shipped rows only, weapon.txt with no "learnguns" line: the guns of gunshipped.h are held once their mesh's key is checked, nothing else is read or
+// learned and heldguns.txt isn't touched.
+constexpr int kShippedOnly = 2;
+bool On();                                       // weapon.txt "learnguns" not 0: the shipped rows held, or the learner on too
+bool Learning();                                 // "learnguns 1" (or the test): guns never seen learned
+bool Wants(uint32_t count, uint32_t start);      // this draw is worth handing to NoteDraw: any while learning, else only a shipped body not ready yet
+void Set(int mode, uint32_t testBody);           // 0 off, 1 on, kShippedOnly; testBody: a known gun learned as new ("learnguns test <count>")
 uint32_t TestBody();
 void SetCheck(const Check& c);                   // skin.cpp: the test gun's table row, to compare with
 // A draw of the first-person pass (its stencil) with the player's own bones, drawn while no gun the mod knows was drawn in the last 2 frames, and no
@@ -84,6 +89,7 @@ void SetMap(void* map, void* unmap);
 // OnFrame; called on OnFrame's thread). Rows published before stay valid.
 void SetStore(const wchar_t* path);
 void Forget();
+void SetShipped(bool on);  // learntest: the shipped rows left out (its own guns alone); on by default
 uint32_t Readbacks();  // learntest: meshes read back so far (a mesh refused is never read again)
 bool Loaded();         // learntest: the file read since the last Forget (or found not there)
 

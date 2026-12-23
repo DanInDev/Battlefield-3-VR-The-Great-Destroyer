@@ -20,6 +20,11 @@ guns' table (`recoilguns.h`), so the mechanics never knew them. Nine hand-made c
 tried on a server yet"): tried on the bench the same day, each held by its own row, they're the mod's there by default now
 (`togetherpolicy::ServerTriedRow`; weapon.txt `serverguns 0` gives them back to the learner).
 
+**The other 21 multiplayer guns (2026-12-23):** the expansions' eighteen, the SKS, the 93R and the MP412 Rex weren't in that list and weren't in the VR
+hands: the game's own hands held them, fixed to the view, unless `learnguns 1` was set. Their rows, learned on the plain bench in one run, now ship with
+the mod (`src/gunshipped.h`), each held once its mesh's key is checked; their firing and sway are read live (`bfvr.sync gundata`), their kick and rumble
+borrowed from a gun of their kind (`tools/recoil/kick.tsv` says which). No reload by hand for any yet. The G17C draws the Glock 18's body: its row.
+
 | Class | Hand-made row | Learned row | Stage 3 gaps |
 | --- | --- | --- | --- |
 | Sidearms (#79) | M1911, M9, MP-443, Glock 18 (their own rows on the M1911's rig: `m9rows.h`, `mp443rows.h`, `glock18rows.h`); .44 Magnum (its cylinder by hand, `taurus44rows.h`, 2026-12-20) | none | |
