@@ -331,7 +331,7 @@ void RowWiring() {
     const Want wants[] = {
         {&hands, "#include \"gameleft.h\"", true},
         {&hands, "lf.trackedLeft = trackedLeft;", true},
-        {&hands, "lf.testLeft = rocketTesting || heldTesting;", true},
+        {&hands, "lf.testLeft = rocketTesting || heldTesting || shellTesting;", true},
         {&hands, "lf.gameMoves = g_launcherGameReload;", true},
         {&hands, "lf.rightOnPistol = g_graspNow.holder == grasp::Holder::kHeld && g_graspNow.trigger == 1;", true},
         {&hands, "t.launcherLeftFree = gameleft::LeftFree(lf);", true},
