@@ -21,6 +21,7 @@
 #include "aim.h"
 #include "ammo.h"
 #include "bagthrow.h"
+#include "buzzreport.h"
 #include "camera.h"
 #include "config.h"
 #include "ejectkey.h"
@@ -3962,6 +3963,13 @@ XrResult SendBuzz(int side, const Pulse& p) {
             xrResultToString(g_instance, result, name);
             Log("Controllers: a buzz in the %s hand gave %s (said once)", side ? "right" : "left", name);
         }
+        // The launch report's line, once a launch: the runtime refused a pulse, so the player won't feel one (#17).
+        static std::atomic<bool> s_told{false};
+        if (buzzreport::WontBuzz(result) && !s_told.exchange(true)) {
+            char name[XR_MAX_RESULT_STRING_SIZE] = "?";
+            xrResultToString(g_instance, result, name);
+            launchreport::Line(buzzreport::Words(launchreport::IsVdxr()), name);
+        }
     }
     return result;
 }
@@ -4047,18 +4055,9 @@ void NoteBuzzProfile(int side, XrPath profile) {
         xrResultToString(g_instance, result, name);
         Log("Controllers: the %s hand's buzz: what it's bound to couldn't be read (%s)", hand, name);
     } else if (count == 0) {
-        Log("Controllers: the %s hand's buzz is bound to nothing (a binding set in SteamVR without it?)", hand);
-        static bool s_said = false;  // (the launch report says it once: the fix is the same for both hands)
-        if (!s_said) {
-            s_said = true;
-            if (launchreport::IsVdxr())
-                launchreport::Line("the controllers won't vibrate (no buzz on a shot, at a holster or a reload): Virtual Desktop's runtime (VDXR) "
-                                   "gave the vibration no controller. Send this log; Start BF3 VR.bat (SteamVR) is the way meanwhile");
-            else
-                launchreport::Line("the controllers won't vibrate (no buzz on a shot, at a holster or a reload): SteamVR's controller binding for this "
-                                   "game has no vibration in it, often one saved for another mod of this game. In SteamVR's settings, Controllers, "
-                                   "Manage Controller Bindings: pick this game and choose its default binding (this mod's own), then start the game again");
-        }
+        // (No fault: SteamVR names no source for an output even while the controllers buzz, the headset test of 2026-12-04; only a pulse's own error
+        // says they won't: SendBuzz, buzzreport.h.)
+        Log("Controllers: the %s hand's buzz: the runtime names nothing it's bound to (SteamVR never does; the pulses go out all the same)", hand);
     } else {
         char name[XR_MAX_PATH_LENGTH] = "?";
         uint32_t length = 0;

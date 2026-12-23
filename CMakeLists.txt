@@ -1181,6 +1181,9 @@ add_executable(grenadefreetest tools/grenadefreetest.cpp)
 # closed on it later), a 4 m/s swing thrown at its speed along it (5 percent), stopped 0.1 s before still thrown, slow let go at the hand, opened
 # near its shoulder put back, tracking lost or the bag gone throwing nothing; the five gadgets' kinds by name, the mines set down and never thrown.
 add_executable(bagthrowtest tools/bagthrowtest.cpp)
+# When the launch report says the controllers won't vibrate (src/buzzreport.h, #17): a refused pulse alone, never a binding SteamVR doesn't name.
+add_executable(buzzreporttest tools/buzzreporttest.cpp)
+target_link_libraries(buzzreporttest PRIVATE openxr_loader)
 # The ammo counter and the wrist panels' places (src/wristpanel.*, issue #59; BF4-VR's forearm minimap, hud_layout::on_body): the counter's
 # stroked digits drawn on a software graphics card (WARP) and read back pixel by pixel and stroke by stroke ("27" over "4/30"), nothing drawn with
 # no counts, every state it binds put back (its own picture in the caller's pixel shader too); the panels' corners on a known forearm within 1 mm, turned to the eyes, mirrored left-handed.

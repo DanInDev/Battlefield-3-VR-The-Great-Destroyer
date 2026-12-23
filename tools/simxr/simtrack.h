@@ -11,6 +11,7 @@
 //   <time> left|right stick <x> <y>
 //   <time> left|right lost | seen                                      tracking lost; back where the hand now is
 //   <time> headset on | off                                            taken off: no frames asked for, no controllers
+//   <time> buzz refused | taken                                       every pulse given an error, as by a runtime that can't play it; taken again
 //   <time> recenter                                                    the runtime's own recenter: the space moved to the head
 //   <time> save <name>                                                 the next picture handed over, one file an eye: <name>_left.bmp, <name>_right.bmp
 //   <time> say <words>                                                 into simxr.log
@@ -122,7 +123,7 @@ inline Pose At(const Move<Pose>& m, double t) {
 }
 inline float At(const Move<float>& m, double t) { return m.from + (m.to - m.from) * m.Share(t); }
 
-enum class Do { kPose, kControl, kSeen, kHeadset, kRecenter, kSave, kSay };
+enum class Do { kPose, kControl, kSeen, kHeadset, kRecenter, kSave, kSay, kBuzz };
 
 struct Step {
     double at = 0;
@@ -226,6 +227,9 @@ inline bool Parse(std::string_view text, std::vector<Step>& out, std::string& wh
         } else if (who == "headset" && w.size() == 3 && (w[2] == "on" || w[2] == "off")) {
             s.what = Do::kHeadset;
             s.value = w[2] == "on" ? 1.0f : 0.0f;
+        } else if (who == "buzz" && w.size() == 3 && (w[2] == "refused" || w[2] == "taken")) {
+            s.what = Do::kBuzz;
+            s.value = w[2] == "refused" ? 1.0f : 0.0f;
         } else if (who == "head" || who == "left" || who == "right") {
             s.part = who == "head" ? kHead : who == "left" ? kLeft : kRight;
             if (w.size() < 3)

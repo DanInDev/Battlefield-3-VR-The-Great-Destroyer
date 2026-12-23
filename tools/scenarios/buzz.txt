@@ -1,0 +1,24 @@
+title the controllers' buzz: a shot's pulse taken says nothing in the launch report, a refused one does (#17)
+# The simulated headset names no source for the buzz, as SteamVR does: until 2026-12-23 that alone was told as controllers that won't vibrate.
+# Once after each start of the client: both lines are said once a launch.
+rcon bfvr.sync give {me} Weapons/M9/U_M9 1
+bench key 2
+sim 0 head 0 0 0 0 0 0
+sim 0 left -0.30 -0.45 -0.25 0 0 0
+sim 0 right 0.10 -0.30 -0.40 0 0 0
+sim 0 buzz taken
+wait 2
+sim 0 right trigger 1
+sim 0.1 right trigger 0
+simlog 3 buzz right
+never 2 LAUNCH: the controllers won't vibrate
+sim 0 buzz refused
+sim 0.2 right trigger 1
+sim 0.3 right trigger 0
+log 3 Controllers: a buzz in the right hand gave XR
+log 3 LAUNCH: the controllers won't vibrate .*refused a pulse \(XR
+# once a launch: a second refused pulse adds nothing
+sim 0 right trigger 1
+sim 0.1 right trigger 0
+never 2 LAUNCH: the controllers won't vibrate
+sim 0 buzz taken
