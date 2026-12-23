@@ -137,7 +137,7 @@ the grip, a fresh one from the belly home, the T handle drawn 60 mm; the server 
 The Javelin's and the lone M320's draws are the campaign rows' (`recoilguns.h` bodies 22698, 12450), yet multiplayer reached the learner:
 their campaign rows don't host there. The crossbows have no unlock on our server (`XP4_Crossbow*` missing).
 
-## Gadgets (#80, #97): stage 2 reached by twelve
+## Gadgets (#80, #97): stage 2 reached by thirteen
 
 | Gadget | Kit, slot | Draw (frame bone) | In the hands |
 | --- | --- | --- | --- |
@@ -149,7 +149,7 @@ their campaign rows don't host there. The crossbows have no unlock on our server
 | Ammo box | Support, 4 | 10185/0 + 4458/10185 + 3777/14643 (0) | right, 0.238 m |
 | C4 | Support, 5 | 8070/7239 (7) | right, 0.078 m |
 | M18 Claymore | Support, 5 | 8124/0 (0) | right, 0.172 m |
-| M224 mortar | Support, 5 | 13155/0 | none: held by neither hand (0.57 m and more), set down |
+| M224 mortar | Support, 5 | 13155/0 (0) | right, by the tube, 0.57 m along it from its bone at the muzzle (2026-12-24; the campaign's carry) |
 | T-UGS | Recon, 2 | 9126/0 (0) | **left**, 0.064 m (the first left-only item) |
 | SOFLAM | Recon, 2 | 6972/30 (0) | right, 0.167 m |
 | MAV | Recon, 2 | its tablet: the SOFLAM's 6972/30 (0) | right, 0.167 m (2026-12-20) |

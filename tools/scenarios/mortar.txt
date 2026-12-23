@@ -1,10 +1,10 @@
 title the mortar carried in the VR hand and set up by letting go of it (#97, headset row 184)
-# Set up only where the game allows it: this street on MP_Subway (indoors and under stairs it refuses, and the hand keeps it).
+# Set up only where the game allows it: this street on MP_Subway (1.5 m ahead, flat and free; else it refuses and the hand keeps it).
 rcon admin.killPlayer {me}
 wait 9
 bench deploy
 wait 4
-rcon bfvr.grenade put {me} -138.343 64.484 -487.606
+rcon bfvr.grenade put {me} -160.09 64.484 -496.69
 wait 3
 sim 0 head 0 0 0 0 0 0
 sim 0 left -0.30 -0.45 -0.15 0 0 0
