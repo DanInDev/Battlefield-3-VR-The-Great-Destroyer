@@ -5,7 +5,7 @@
 // reads, or UNPROVEN (what only the game in play proves); then the totals. The exit code is the number failed. Reads only (but --rest).
 //   T1  every fitted table of the gun (its magazine's hold and fingers, its handle's over and under, its way's rows): each turn's determinant within
 //       0.001 of 1 (bareholdtest h9a's rule), the holds and the way's rows rigid
-//   T2  the rows themselves: its magazine's block every named place, a bullpup's (a button, nothing knocks it out, no bolt catch, its own way, not
+//   T2  the rows themselves: its magazine's block every named place, a bullpup's (no button, nothing knocks it out, no bolt catch, its own way, not
 //       rocked, no kick of its lever), its way in order from the seat to home, its sights along z at the muzzle's distance, what's measured (palms,
 //       kick, reload) and what isn't (the zoomed eye), its waves' clips in order inside the long wave, its handle's moments in order and in its clips,
 //       its spread row after the AS Val's, 600 m/s, "f2000", its draws' sizes
@@ -220,7 +220,7 @@ void T2() {
                       kHandleBone == 1 && kTriggerBone == 0 && kPhysic2Bone == 3 && kDepthRounds == 5 && kSightStart == 0 &&
                       kSightDotStart == kSightCount && kSightDepth == kSightCount + kSightDotCount;
     char what[800];
-    std::snprintf(what, sizeof(what), "its magazine's block every named place %d, its back edges in order %d, its own fitted hands %d, a bullpup's block (a button, "
+    std::snprintf(what, sizeof(what), "its magazine's block every named place %d, its back edges in order %d, its own fitted hands %d, a bullpup's block (no button, "
                                       "noKnock, no bolt catch, its way, not rocked) %d, its way in order from the seat to home %d (%.1e, %.1e); its sights along z "
                                       "at the muzzle %d; palms, kick and reload measured, the eye not %d; the clips in order in the %.3f s wave %d; the handle's "
                                       "moments in order, in its clips %d; the reload's %d; its draws, bones, spread row %zu (the AS Val's + 1), 600 m/s, \"f2000\" %d",

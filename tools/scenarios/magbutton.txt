@@ -73,3 +73,28 @@ never 1 Magazine: ejected
 wait 1
 rcon bfvr.sync ammo {me}
 answer 3[01]/0 
+# died with the magazine out: the next life's gun has its own in
+rcon bfvr.sync give {me} Weapons/M16A4/U_M16A4 0
+bench key 2
+wait 3
+bench key 1
+wait 5
+mark
+sim 0 right b tap
+log 3 Magazine: ejected
+rcon admin.killPlayer {me}
+wait 9
+bench deploy
+wait 6
+rcon bfvr.sync give {me} Weapons/M16A4/U_M16A4 0
+bench key 2
+wait 3
+bench key 1
+sim 0 right squeeze 0
+sim 0.3 right 0.10 -0.50 -0.12 0 -20 0
+sim 0.9 right squeeze 1 over 0.1
+sim 1.2 right 0.15 -0.25 -0.35 0 0 0 over 0.3
+wait 5
+mark
+sim 0 right b tap
+log 3 Magazine: ejected
