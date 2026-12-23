@@ -1,0 +1,31 @@
+title the SPAS-12's shells up the loading port by a scripted left hand, then its fore-end and a shot, on a server (#77, headset row 181)
+# shelltest 1: a shell from the belly pushed up the port each 7 s; shelltest 4: the fore-end drawn and pushed home each 3 s.
+bench set "standin 1"
+sim 0 left lost
+sim 0 right lost
+bench set "shelltest 0"
+rcon bfvr.sync give {me} Weapons/XP2_SPAS12/U_SPAS12 0
+bench key 1
+wait 6
+rcon bfvr.sync ammo {me} empty
+wait 1
+rcon bfvr.sync ammo {me}
+answer XP2_SPAS12/\S+ 0/0
+bench set "shelltest 1"
+wait 13
+bench set "shelltest 0"
+wait 1
+rcon bfvr.sync ammo {me}
+answer XP2_SPAS12/\S+ 2/0 .*last=\S+ shell, \S+ 1/\d+ -> 2/\d+
+bench set "shelltest 4"
+wait 3
+bench set "shelltest 0"
+sim 0 right 0.10 -0.50 -0.12 0 -20 0
+sim 0.6 right squeeze 1 over 0.1
+sim 0.9 right 0.15 -0.25 -0.35 0 0 0 over 0.3
+wait 3
+sim 0 right trigger 1
+sim 0.05 right trigger 0
+wait 1
+rcon bfvr.sync ammo {me}
+answer XP2_SPAS12/\S+ 1/0

@@ -63,6 +63,7 @@
 #include "../src/m5krows.h"
 #include "../src/m93rrows.h"
 #include "../src/mp412rows.h"
+#include "../src/spasrows.h"
 #include "../src/m60rows.h"  // (its belt's laid table comes with its header)
 #include "meshdump.h"
 
@@ -310,6 +311,9 @@ const Gun kGuns[] = {
     {"m93r", "93R", "M93r", 12837, 0, 5, 5, 1u << 1 | 1u << 2, 1.12f, 0.012f, 20, 1.0f, kMetal, false, {}, {}, {}},
     // The MP412 Rex (dumped live 2026-12-23, build\mp412live, mp412rows.h): its hammer and its speedloader left out; gunweights.h's weight.
     {"mp412", "MP412 Rex", "Mp412", 11847, 2808, 0, 0, 1u << 1 | 1u << 3, 0.9f, 0.016f, 6, 1.0f, kMetal, false, {}, {}, {}, 0.012f, 0.0f, 18},
+    // The SPAS-12 (dumped live 2026-12-23, build\spaslive, spasrows.h): its trigger left out; gunweights.h's weight. Its
+    // fore-end's right corner pinned (8 mm in the ground lying on it) and its bounce 0.8: at 1.0 it rolled over its top from 1 m (bodytest's b2; 0.5 to 0.8 don't).
+    {"spas", "SPAS-12", "Spas", 19782, 486, 3, 3, 1u << 2, 4.4f, 0.045f, 5, 0.8f, kMetal, false, {}, {}, {}, 0.0f, 0.0f, 0, false, {0.029f, 0.070f, 0.564f}, 0.009f},
     // The 870 MCS (src/r870rows.h: from the game's own files, never dumped in play): frame bone 3; its carrier 1 and its slide 2 (the fore-end and its
     // bolt) move; its sights' dots (24/12696) lie inside its box and its shells are in its tube, so no part drawn apart is added. Its dump is the mesh
     // as gamesounds --mesh writes it, its palette the skeleton at rest (pumptest --rest). 3.4 kg (the 870 MCS's public figure with its 18-inch barrel);

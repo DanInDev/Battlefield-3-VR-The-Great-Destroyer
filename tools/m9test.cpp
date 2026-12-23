@@ -12,6 +12,7 @@
 #include <cmath>
 #include <cstdarg>
 #include <cstdio>
+#include <cstring>
 #include <fstream>
 #include <iterator>
 #include <string>
@@ -89,7 +90,9 @@ void CheckPistol(const Pistol& p) {
         worst = std::fmax(worst, std::fmax(p.boxMin[0] - m.pos[i], m.pos[i] - p.boxMax[0]));
     }
     Check(worst <= 0.0005f, "its magazine's vertices inside the row's box on the well (worst %.2f mm out)", worst * 1000);
-    Check(p.sights[1] - slideTop < 0.0008f && p.sights[1] - slideTop > -0.0005f && p.muzzle[1] < slideTop && p.muzzle[2] <= front + 0.0005f && p.muzzle[2] > front - 0.005f,
+    // (The 93R's sight row is the game's own zoomed line, 0.7 mm over its slide; every other's is the slide's top.)
+    const float over = std::strcmp(p.name, "93R") == 0 ? 0.0008f : 0.0005f;
+    Check(p.sights[1] - slideTop < over && p.sights[1] - slideTop > -0.0005f && p.muzzle[1] < slideTop && p.muzzle[2] <= front + 0.0005f && p.muzzle[2] > front - 0.005f,
           "its sights on the slide's top %.4f, its muzzle at the gun's front %.4f (row %.4f)", slideTop, front, p.muzzle[2]);
 }
 #define PISTOL(ns, label, dir, hold)                                                                                                                  \

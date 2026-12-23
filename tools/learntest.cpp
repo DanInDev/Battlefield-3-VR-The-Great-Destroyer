@@ -1810,7 +1810,7 @@ void ShippedChecks() {
             named += std::strcmp(r.name, g.name) == 0 && r.body == s.row.bodyIndices;
         twice += same != 1, unnamed += named != 1;
     }
-    CheckF(std::size(gunshipped::kGuns) == 3 && !broken && !twice && !unnamed, "l16 3 shipped rows: %d broken, %d with a body twice, %d not named by it",
+    CheckF(std::size(gunshipped::kGuns) == 2 && !broken && !twice && !unnamed, "l16 2 shipped rows: %d broken, %d with a body twice, %d not named by it",
            broken, twice, unnamed);
     gunlearn::Set(0, 0);
     gunlearn::Forget();
@@ -1823,7 +1823,7 @@ void ShippedChecks() {
     const gunlearn::Row* r = gunlearn::Rows(rows);
     for (int i = 0; i < rows; ++i)
         ready += r[i].ready;
-    CheckF(rows == 3 && !ready && gunlearn::On() && !gunlearn::Learning() && !gunlearn::Loaded(), "l16 taken in: %d rows, %d held before their key's checked, no file read", rows, ready);
+    CheckF(rows == 2 && !ready && gunlearn::On() && !gunlearn::Learning() && !gunlearn::Loaded(), "l16 taken in: %d rows, %d held before their key's checked, no file read", rows, ready);
     CheckF(gunlearn::Wants(23280, 0) && !gunlearn::Wants(23280, 3) && !gunlearn::Wants(16188, 0), "l16 only a shipped body's draws wanted");
     Card card;
     if (!MakeCard(card)) {
@@ -1848,7 +1848,7 @@ void ShippedChecks() {
         CheckF(gunlearn::Readbacks() == reads, "l16 an unknown gun's mesh isn't read");
         gunlearn::Rows(rows);
         const gunlearn::Row* famas = gunlearn::Find(23280, 0);
-        CheckF((!famas && rows == 2) || (famas && !famas->ready), "l16 another mesh with a shipped body's count: never held (%d rows)", rows);
+        CheckF((!famas && rows == 1) || (famas && !famas->ready), "l16 another mesh with a shipped body's count: never held (%d rows)", rows);
         if (i)
             i->Release();
         if (v)
@@ -1877,7 +1877,7 @@ void ShippedChecks() {
         gunlearn::OnFrame(nullptr, nullptr);
         const gunlearn::Row* now = gunlearn::ByBody(own.row.bodyIndices);
         gunlearn::Rows(rows);
-        CheckF((shippedFirst || !later) && now && now->up == 1.25f && now->sightsLearned && rows == 3 && Lines(ReadText(g_store), "gun ").size() == 1,
+        CheckF((shippedFirst || !later) && now && now->up == 1.25f && now->sightsLearned && rows == 2 && Lines(ReadText(g_store), "gun ").size() == 1,
                "l16 this PC's own line for a shipped gun, the learner on %s: its numbers used, %d guns, the line still in the file", later ? "later" : "from the start", rows);
     }
     gunlearn::Set(0, 0);

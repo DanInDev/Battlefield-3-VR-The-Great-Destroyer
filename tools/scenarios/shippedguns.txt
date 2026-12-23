@@ -350,7 +350,7 @@ sim 0 right squeeze 0
 bench key 2
 wait 3
 rcon bfvr.sync give {me} Weapons/XP2_SPAS12/U_SPAS12 0
-log 4 its body learned19782gun
+log 4 its body spasgun
 wait 1
 bench key 1
 wait 1

@@ -152,6 +152,8 @@ struct State {
     bool latched = true;
     int cases = 0;
     int lastLoaded = -1;
+    const Gun* lastGun = nullptr;
+    float settle = 0.0f;  // s left after a change of gun in which the count may still be the last gun's: a drop then is no shot
     bool ejectedThisOpen = false;
     bool filled = false;  // this open's speedloader has let its rounds go
     bool wasOut = false;
@@ -256,8 +258,10 @@ void SetHold(const float* loaderInGlove, const float (*fingers)[12]) {
 
 void Clear() {
     const float (*fingers)[12] = g_fingers;
+    const Gun* gun = g.lastGun;
     g = State{};
     g_fingers = fingers;
+    g.lastGun = gun;
 }
 
 bool Holding() {
@@ -298,7 +302,10 @@ Result Update(const Frame& f) {
     g.outOfUse = 0.0f;
     r.active = true;
     // ---- The count: shots turn the cylinder and leave cases ----
-    if (g.lastLoaded >= 0 && f.loaded < g.lastLoaded && g.latched) {
+    if (gun != g.lastGun)
+        g.settle = g.lastGun ? 0.5f : 0.0f, g.lastGun = gun;
+    g.settle = std::fmax(g.settle - dt, 0.0f);
+    if (g.lastLoaded >= 0 && f.loaded < g.lastLoaded && g.latched && g.settle <= 0.0f) {
         const int shots = g.lastLoaded - f.loaded;
         g.cases = std::min(g.cases + shots, gun->chambers);
         g.spin = std::fmod(g.spin + shots * kChamber, 2.0f * kPi);

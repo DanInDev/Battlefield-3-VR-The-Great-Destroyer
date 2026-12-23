@@ -735,7 +735,7 @@ inline constexpr Row kRows[] = {
       .roll = 0.9f, .yaw = 0.25f, .jitter = 0.1f, .burstFirst = 1.0f},
      0.0f, {1.0f, 1.0f, 1.0f, 0.75f, 0.75f, 0.5f, 0.75f, 0.5f}},
     // SPAS-12: recorded: 1.35 cm; 6.24 deg (at 153 ms) drawn with the drift's 0.37 where they peak, 5.9
-    {"SPAS-12", "weapons/xp2_spas12/spas12", nullptr, recoil::Kind::kShotgun, 19782, 600.0f, 300.0f, 5, 11,
+    {"SPAS-12", "weapons/xp2_spas12/spas12", "spas", recoil::Kind::kShotgun, 19782, 600.0f, 300.0f, 5, 11,
      {1.0f, -0.3f, -0.1f, 10.0f, 1.0f, 1.0f, 250.0f, 0.35f},
      {{1.0f, 1.0f}, {1.0f, 1.0f}, {1.0f, 1.0f}}, {{-0.3f, -0.3f}, {-0.3f, -0.3f}, {-0.3f, -0.3f}},
      {{-0.1f, -0.1f}, {-0.1f, -0.1f}, {-0.1f, -0.1f}}, {{10.0f, 10.0f}, {10.0f, 10.0f}, {10.0f, 10.0f}},

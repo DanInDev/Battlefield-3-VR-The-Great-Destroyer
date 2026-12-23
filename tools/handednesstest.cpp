@@ -137,6 +137,7 @@
 #include "../src/pkprows.h"
 #include "../src/pouch.h"
 #include "../src/r870rows.h"
+#include "../src/spasrows.h"
 #include "../src/dao12rows.h"
 #include "../src/rocketposes.h"
 #include "../src/saiga12krows.h"
@@ -434,6 +435,7 @@ const Named kLeftTables[] = {
     {"src/magposes/usas12_lever_under.h", "kUsas12LeverUnderFingers", magposes::kUsas12LeverUnderFingers},
     {"src/magposes/pdwr.h", "kPdwrFingers", magposes::kPdwrFingers},
     {"src/magposes/r870_shell.h", "kR870ShellFingers", magposes::kR870ShellFingers},
+    {"src/magposes/spas_shell.h", "kSpasShellFingers", magposes::kSpasShellFingers},
     {"src/magposes/dao12_shell.h", "kDao12ShellFingers", magposes::kDao12ShellFingers},
     {"src/magposes/pdwr_lever.h", "kPdwrLeverFingers", magposes::kPdwrLeverFingers},
     {"src/magposes/pp2000.h", "kPp2000Fingers", magposes::kPp2000Fingers},

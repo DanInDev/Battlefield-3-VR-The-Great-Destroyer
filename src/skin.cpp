@@ -146,6 +146,7 @@
 #include "m5krows.h"
 #include "m93rrows.h"
 #include "mp412rows.h"
+#include "spasrows.h"
 #include "pdwrrows.h"
 #include "pp2000rows.h"
 #include "taurus44rows.h"
@@ -8350,6 +8351,11 @@ DWORD WINAPI ClearRifleSpread(LPVOID which) {
          {0.3f, 3, 0.3f, 15, 0.3f, 3, 0.3f, 15},
          {1, 7, 0.3f, 15, 1.5f, 7, 0.3f, 15},
          {1, 7, 0.3f, 15, 1.5f, 7, 0.3f, 15}, 370},  // the MP412 Rex (mp412rows::kSpreadRow)
+        // (The SPAS-12's, read live 2026-12-23, bfvr.sync gundata, its vaults read in the client's memory: spasrows.h.)
+        {{1.5f, 7, 0.6f, 15, 2, 7, 0.6f, 15, 7, 7, 0.6f, 15, 4, 7, 0.6f, 15, 4, 7, 0.6f, 15, 4, 7, 0.6f, 15, 10, 1, -0.3f, -0.1f, 10, 10},
+         {0.1f, 2, 0.6f, 15, 0.8f, 7, 0.6f, 15},
+         {1, 7, 0.6f, 15, 1.5f, 7, 0.6f, 15},
+         {1, 7, 0.6f, 15, 1.5f, 7, 0.6f, 15}, 300},  // the SPAS-12 (spasrows::kSpreadRow)
     };
     static_assert(r870rows::kSpreadRow < std::size(kGuns) && kGuns[r870rows::kSpreadRow].stand[29] == 10.0f && kGuns[r870rows::kSpreadRow].zoom[0] == 0.1f,
                   "r870rows.h's spread row is the 870's");
@@ -8434,7 +8440,8 @@ DWORD WINAPI ClearRifleSpread(LPVOID which) {
                       jngrows::kSpreadRow + 1 == m5krows::kSpreadRow && kGuns[m5krows::kSpreadRow].speed == m5krows::kSpeed && kGuns[m5krows::kSpreadRow].stand[25] == 0.25f &&
                       m5krows::kSpreadRow + 1 == m93rrows::kSpreadRow && kGuns[m93rrows::kSpreadRow].speed == m93rrows::kSpeed && kGuns[m93rrows::kSpreadRow].stand[25] == 0.5f &&
                       m93rrows::kSpreadRow + 1 == mp412rows::kSpreadRow && kGuns[mp412rows::kSpreadRow].speed == mp412rows::kSpeed && kGuns[mp412rows::kSpreadRow].stand[25] == 1.2f &&
-                      std::size(kGuns) == mp412rows::kSpreadRow + 1 && kGuns[usas12rows::kSpreadRow].speed == usas12rows::kSpeed &&
+                      mp412rows::kSpreadRow + 1 == spasrows::kSpreadRow && kGuns[spasrows::kSpreadRow].speed == spasrows::kSpeed && kGuns[spasrows::kSpreadRow].stand[25] == 1 &&
+                      std::size(kGuns) == spasrows::kSpreadRow + 1 && kGuns[usas12rows::kSpreadRow].speed == usas12rows::kSpeed &&
                       kGuns[usas12rows::kSpreadRow].stand[25] == 1.5f && kGuns[pdwrrows::kSpreadRow].speed == pdwrrows::kSpeed &&
                       kGuns[pdwrrows::kSpreadRow].stand[25] == 0.2f && kGuns[pp2000rows::kSpreadRow].speed == pp2000rows::kSpeed &&
                       kGuns[pp2000rows::kSpreadRow].stand[25] == 0.18f,
@@ -13371,7 +13378,7 @@ constexpr int kOptInAsVal = 6;  // "asval", the AS Val's (asvalrows.h): asvalrow
 constexpr int kOptInF2000 = kOptInAsVal + 1, kOptInG36c = kOptInF2000 + 1, kOptInSg553 = kOptInG36c + 1, kOptInMp7 = kOptInSg553 + 1,
               kOptInP90 = kOptInMp7 + 1;
 constexpr int kOptInM9 = kOptInP90 + 1, kOptInMp443 = kOptInM9 + 1, kOptInGlock18 = kOptInMp443 + 1, kOptInTaurus44 = kOptInGlock18 + 1,
-              kOptInAcr = kOptInTaurus44 + 1, kOptInM27 = kOptInAcr + 1, kOptInL85a2 = kOptInM27 + 1, kOptInA91 = kOptInL85a2 + 1, kOptInSvd = kOptInA91 + 1, kOptInM39 = kOptInSvd + 1, kOptInM60 = kOptInM39 + 1, kOptInM40a5 = kOptInM60 + 1, kOptInSv98 = kOptInM40a5 + 1, kOptInType88 = kOptInSv98 + 1, kOptInUsas12 = kOptInType88 + 1, kOptInPdwr = kOptInUsas12 + 1, kOptInPp2000 = kOptInPdwr + 1, kOptInDao12 = kOptInPp2000 + 1, kOptInFamas = kOptInDao12 + 1, kOptInScarl = kOptInFamas + 1, kOptInMtar21 = kOptInScarl + 1, kOptInM417 = kOptInMtar21 + 1, kOptInG53 = kOptInM417 + 1, kOptInAug = kOptInG53 + 1, kOptInQbz = kOptInAug + 1, kOptInL86 = kOptInQbz + 1, kOptInQbu = kOptInL86 + 1, kOptInSks = kOptInQbu + 1, kOptInPp19 = kOptInSks + 1, kOptInQbb = kOptInPp19 + 1, kOptInMg36 = kOptInQbb + 1, kOptInL96 = kOptInMg36 + 1, kOptInJng = kOptInL96 + 1, kOptInM5k = kOptInJng + 1, kOptInM93r = kOptInM5k + 1, kOptInMp412 = kOptInM93r + 1;  // the M9 (m9rows.h): together mode only, never the campaign's (its train scene's pistol is this mesh)
+              kOptInAcr = kOptInTaurus44 + 1, kOptInM27 = kOptInAcr + 1, kOptInL85a2 = kOptInM27 + 1, kOptInA91 = kOptInL85a2 + 1, kOptInSvd = kOptInA91 + 1, kOptInM39 = kOptInSvd + 1, kOptInM60 = kOptInM39 + 1, kOptInM40a5 = kOptInM60 + 1, kOptInSv98 = kOptInM40a5 + 1, kOptInType88 = kOptInSv98 + 1, kOptInUsas12 = kOptInType88 + 1, kOptInPdwr = kOptInUsas12 + 1, kOptInPp2000 = kOptInPdwr + 1, kOptInDao12 = kOptInPp2000 + 1, kOptInFamas = kOptInDao12 + 1, kOptInScarl = kOptInFamas + 1, kOptInMtar21 = kOptInScarl + 1, kOptInM417 = kOptInMtar21 + 1, kOptInG53 = kOptInM417 + 1, kOptInAug = kOptInG53 + 1, kOptInQbz = kOptInAug + 1, kOptInL86 = kOptInQbz + 1, kOptInQbu = kOptInL86 + 1, kOptInSks = kOptInQbu + 1, kOptInPp19 = kOptInSks + 1, kOptInQbb = kOptInPp19 + 1, kOptInMg36 = kOptInQbb + 1, kOptInL96 = kOptInMg36 + 1, kOptInJng = kOptInL96 + 1, kOptInM5k = kOptInJng + 1, kOptInM93r = kOptInM5k + 1, kOptInMp412 = kOptInM93r + 1, kOptInSpas = kOptInMp412 + 1;  // the M9 (m9rows.h): together mode only, never the campaign's (its train scene's pistol is this mesh)
 constexpr bool StreetRow(int optIn) { return optIn >= kOptInF2000 && optIn <= kOptInP90; }
 static_assert(togetherpolicy::ServerTriedRow(kOptInPump) && togetherpolicy::ServerTriedRow(kOptInScarh) && togetherpolicy::ServerTriedRow(kOptInM98b) &&
                   togetherpolicy::ServerTriedRow(kOptInAsVal) && togetherpolicy::ServerTriedRow(kOptInF2000) && togetherpolicy::ServerTriedRow(kOptInP90) &&
@@ -13396,7 +13403,8 @@ static_assert(togetherpolicy::ServerTriedRow(kOptInPump) && togetherpolicy::Serv
                   kOptInJng == 44 && togetherpolicy::ServerTriedRow(kOptInM5k) &&
                   kOptInM5k == 45 && togetherpolicy::ServerTriedRow(kOptInM93r) &&
                   kOptInM93r == 46 && togetherpolicy::ServerTriedRow(kOptInMp412) &&
-                  kOptInMp412 == 47 && !togetherpolicy::ServerTriedRow(kOptInMp412 + 1),
+                  kOptInMp412 == 47 && togetherpolicy::ServerTriedRow(kOptInSpas) &&
+                  kOptInSpas == 48 && !togetherpolicy::ServerTriedRow(kOptInSpas + 1),
               "togetherpolicy::ServerTriedRow's numbers are these kOptIn's");
 // The AN-94 (reloadrec and the mesh, 2026-11-05): the seated magazine on its frame x +-1.3 cm, y -16.2 to 3.3 cm, z 34.8 to 47.0 cm, curving forward; its lever's knob on the right.
 constexpr handmag::Gun kAn94Mag = handmag::WithBase(handmag::Gun{{0.0f, 0.033f, 0.386f}, {0.0f, -0.075f, 0.410f}, {0.0f, -0.012f, 0.340f}, {0.0f, 0.005f, 0.424f}, -0.05f, {-0.034f, 0.068f, 0.495f}, 0.113f, 25.0f * 3.14159265f / 180.0f, {0.0f, -0.008f, 0.010f}, magposes::kAn94Hold, magposes::kAn94Fingers, false, false, {{0.023f, 0.348f}, {-0.065f, 0.365f}, {-0.152f, 0.404f}}, magposes::kAn94LeverHold, magposes::kAn94LeverFingers, false, {},0.0f, {}, 0.0f, nullptr, magposes::kAn94LeverUnderHold, magposes::kAn94LeverUnderFingers}, magposes::kAn94BaseHold, magposes::kAn94BaseFingers, magposes::kAn94BasePlate);
@@ -14051,6 +14059,11 @@ constexpr HeldKind kHeldKinds[] = {
      {mp412rows::kMuzzle[0], mp412rows::kMuzzle[1], mp412rows::kMuzzle[2]}, {mp412rows::kPort[0], mp412rows::kPort[1], mp412rows::kPort[2]},
      {mp412rows::kRightPalm[0], mp412rows::kRightPalm[1], mp412rows::kRightPalm[2]}, {mp412rows::kLeftPalm[0], mp412rows::kLeftPalm[1], mp412rows::kLeftPalm[2]},
      nullptr, mp412rows::kDepth, mp412rows::kSpreadRow, mp412rows::kShape, mp412rows::kBodyStart, mp412rows::kDepthFrame, mp412rows::kDepthStart, 0.0f, false, false, kOptInMp412},
+    // The SPAS-12 (its dump and the game's own reloads recorded on our server, spasrows.h): its shells by hand (kHeldTubes). Together mode only.
+    {spasrows::kBody, spasrows::kFrameBone, spasrows::kUp, {spasrows::kSights[0], spasrows::kSights[1], spasrows::kSights[2]},
+     {spasrows::kMuzzle[0], spasrows::kMuzzle[1], spasrows::kMuzzle[2]}, {spasrows::kPort[0], spasrows::kPort[1], spasrows::kPort[2]},
+     {spasrows::kRightPalm[0], spasrows::kRightPalm[1], spasrows::kRightPalm[2]}, {spasrows::kLeftPalm[0], spasrows::kLeftPalm[1], spasrows::kLeftPalm[2]},
+     nullptr, spasrows::kDepth, spasrows::kSpreadRow, spasrows::kShape, spasrows::kBodyStart, spasrows::kDepthFrame, spasrows::kDepthStart, 0.0f, false, false, kOptInSpas},
     // The M60E4 (its dump and the game's own empty reload recorded on our server, m60rows.h): belt fed from its left, its box a bone of its body on the
     // left, its cover hinged at the front, frame bone 5 (9 in its depth pass); its box's and cover's hands fitted on the game's own left hand, its box's
     // way its own reload's, a fist on its handle. Together mode only.
@@ -14348,7 +14361,7 @@ static_assert(HandleRowsFit(), "a handle drawn apart (handleruns.h) is a held gu
 // pumps its own after every shot: its draw isn't taken), and its carrier (lifter) held at its rest the same way.
 // holdUnfitted: the hand on its shell isn't fitted from its own animation (the 870's till 2026-12-23): its shells by hand are refused in play
 // (TubeShellsRefused: its reload the game's own by X held, a fore-end still by hand), but for a measuring session's scripted test (weapon.txt
-// "unfitted 1"). TubeHoldsFitted holds every row so but the M1014's and those with a hand of their own (shellload::Gun::hold: the 870's, the DAO-12's).
+// "unfitted 1"). TubeHoldsFitted holds every row so but the M1014's and those with a hand of their own (shellload::Gun::hold: the 870's, the DAO-12's, the SPAS-12's).
 struct HeldTube {
     UINT kind;
     const shellload::Gun* gun;
@@ -14360,12 +14373,17 @@ struct HeldTube {
     int lifter = -1, lifterDepth = -1;
     float lifterRest[3] = {};
     bool holdUnfitted = false;
+    float lifterRide = 0.0f;  // the lifter's bone goes back with the slide, this many times as far (the SPAS-12's: its bolt, a bone of its own)
 };
 constexpr HeldTube kHeldTubes[] = {
     {13377, &shellload::kM1014, 0, 0, {0.001f, -0.042f, 0.301f}, 450, 13701, 4},
     {r870rows::kBody, &r870rows::kShells, r870rows::kSlideBone, r870rows::kSlideBone, {r870rows::kSlideRest[0], r870rows::kSlideRest[1], r870rows::kSlideRest[2]},
      r870rows::kShellCount, r870rows::kShellStart, r870rows::kDepthShell, &r870rows::kSlide, r870rows::kLifterBone, r870rows::kLifterBone,
      {r870rows::kLifterRest[0], r870rows::kLifterRest[1], r870rows::kLifterRest[2]}, !r870rows::kShellHoldFitted},
+    // (Its bolt a bone of its own, riding the fore-end.)
+    {spasrows::kBody, &spasrows::kShells, spasrows::kSlideBone, spasrows::kDepthSlide, {spasrows::kSlideRest[0], spasrows::kSlideRest[1], spasrows::kSlideRest[2]},
+     spasrows::kShellCount, spasrows::kShellStart, spasrows::kDepthShell, &spasrows::kSlide, spasrows::kBoltBone, spasrows::kDepthBolt,
+     {spasrows::kBoltRest[0], spasrows::kBoltRest[1], spasrows::kBoltRest[2]}, false, spasrows::kBoltRide},
     // (No bolt: a revolver's drum.)
     {dao12rows::kBody, &dao12rows::kShells, -1, -1, {0.0f, 0.0f, 0.0f}, dao12rows::kShellCount, dao12rows::kShellStart, dao12rows::kDepthShell},
 };
@@ -14679,6 +14697,7 @@ constexpr HeldPart kHeldParts[] = {
     {17991, 72, 17991},    // the AKS-74u's: after its body, on its frame: a strip along its sights' line
     {19314, 90, 19548},    // the UMP-45's: after its body, on its frame: the same kind of strip
     {13377, 324, 13377},   // the M1014's: its sight's three dots, on the frame (its shell's draw, 450/13701, is the tube's: kHeldTubes)
+    {spasrows::kBody, spasrows::kBeadCount, spasrows::kBeadStart},  // the SPAS-12's: its front bead, on the frame
     {r870rows::kBody, r870rows::kDotsCount, r870rows::kDotsStart},  // the 870's: its sights' two dots, on the frame (its shell's draw is the tube's)
     {23064, g3a3sights::kRail[0], g3a3sights::kRail[1]},            // the G3A3's claw rail, under any optic on it (g3a3sights.h)
     {23064, g3a3sights::kRailDepth[0], g3a3sights::kRailDepth[1]},  // ... and its depth pass
@@ -16329,7 +16348,7 @@ bool DrawHeldPart(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, I
                 Compose(t.launcherPose, on, bones + (depth ? tube->boltDepth : tube->bolt) * 12);
             }
             if (pumpHeld && tube->lifter >= 0) {
-                const float on[12] = {1, 0, 0, tube->lifterRest[0], 0, 1, 0, tube->lifterRest[1], 0, 0, 1, tube->lifterRest[2]};
+                const float on[12] = {1, 0, 0, tube->lifterRest[0], 0, 1, 0, tube->lifterRest[1], 0, 0, 1, tube->lifterRest[2] - tube->lifterRide * std::fmax(t.heldBoltBack, 0.0f)};
                 Compose(t.launcherPose, on, bones + (depth ? tube->lifterDepth : tube->lifter) * 12);
             }
             if (depth && !shellOwn)

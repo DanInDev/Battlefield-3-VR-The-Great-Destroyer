@@ -111,6 +111,7 @@
 #include "../src/inputrules.h"
 #include "../src/pump.h"
 #include "../src/r870rows.h"
+#include "../src/spasrows.h"
 #include "../src/recoilguns.h"
 #include "../src/shaperecipes.h"
 #include "../src/shellload.h"
@@ -2347,7 +2348,7 @@ void S4(const std::string& src) {
         Skip("S4", ("no " + src + "\\hands.cpp or skin.cpp").c_str());
         return;
     }
-    const bool rows = r870rows::kShellHoldFitted && Has(skin, "    bool holdUnfitted = false;\n};") && Has(skin, "!r870rows::kShellHoldFitted},") &&
+    const bool rows = r870rows::kShellHoldFitted && Has(skin, "    bool holdUnfitted = false;\n") && Has(skin, "!r870rows::kShellHoldFitted},") &&
                       Has(skin, "if (tube.gun != &shellload::kM1014 && !tube.holdUnfitted && (!tube.gun->hold || !tube.gun->fingers))") && Has(skin, "static_assert(TubeHoldsFitted(), ");
     const size_t at = skin.find("bool TubeShellsRefused() {");
     const size_t unfitted = skin.find("if (g_unfitted.load(std::memory_order_relaxed)) {", at), refused = skin.find("return true;", at);
@@ -2455,6 +2456,38 @@ void S7(const std::string& src) {
     Check(start && word && read, "S7", what);
 }
 
+// G1: the SPAS-12's rows (spasrows.h) against its own meshes (dumped live, build\\spaslive): its shell's base and nose where the hands take it, its barrel's end,
+// its bolt in the port at home and behind a shell laid in with the fore-end drawn, and its shells and stroke the 870's to the millimetre it was measured to.
+void G1(const std::string& live) {
+    std::vector<Vertex> body, shell;
+    if (!LoadDraw(live, spasrows::kBody, spasrows::kBodyStart, body) || !LoadDraw(live, spasrows::kShellCount, spasrows::kShellStart, shell)) {
+        Skip("G1", ("the SPAS-12's meshes aren't in " + live).c_str());
+        return;
+    }
+    float base = 9.0f, nose = -9.0f, front = -9.0f, boltLow = 9.0f, boltHigh = -9.0f;
+    for (const Vertex& v : shell)
+        base = std::fmin(base, v.p[2]), nose = std::fmax(nose, v.p[2]);
+    for (const Vertex& v : body) {
+        if (v.bone == spasrows::kFrameBone)
+            front = std::fmax(front, v.p[2]);
+        if (v.bone == spasrows::kBoltBone)
+            boltLow = std::fmin(boltLow, v.p[2] + spasrows::kBoltRest[2]), boltHigh = std::fmax(boltHigh, v.p[2] + spasrows::kBoltRest[2]);
+    }
+    const shellload::Gun &s = spasrows::kShells, &r = r870rows::kShells;
+    const float drawn = boltHigh - spasrows::kBoltRide * spasrows::kGameOpen;
+    const bool ends = std::fabs(s.baseOnBone[2] - base) < 0.0005f && std::fabs(s.noseOnBone[2] - nose) < 0.0005f, muzzle = std::fabs(front - spasrows::kMuzzle[2]) < 0.002f;
+    const bool bolt = spasrows::kPort[2] > boltLow && spasrows::kPort[2] < boltHigh && drawn < s.portBase[2];
+    float apart = 0.0f;
+    for (int i = 0; i < 3; ++i)
+        apart = std::fmax(apart, std::fmax(std::fabs(s.baseOnBone[i] - r.baseOnBone[i]), std::fabs(s.portBase[i] - r.portBase[i])));
+    const bool twin = apart < 0.002f && std::fabs(spasrows::kGameStroke - r870rows::kGameStroke) < 0.002f && s.hold && s.fingers;
+    char what[400];
+    std::snprintf(what, sizeof(what), "the SPAS-12's shell %.4f to %.4f as its row %d; its muzzle at %.4f %d; its bolt z %.4f to %.4f in the port, drawn back to %.4f behind "
+                                      "a shell laid in %d; the 870's shell and stroke (%.1f mm apart) with a hand of its own %d",
+                  base, nose, ends, front, muzzle, boltLow, boltHigh, drawn, bolt, apart * 1000.0f, twin);
+    Check(ends && muzzle && bolt && twin, "G1", what);
+}
+
 }  // namespace
 
 // --rest <folder>: the 870's dumps' palettes at rest (the blueprint's skeleton, r870rows.h), so tools that pose a dump by its palette (gunbodyfit, gunshape)
@@ -2502,6 +2535,7 @@ int main(int argc, char** argv) {
     B1();
     R1(), R2();
     M1(dir);
+    G1(dir + "\\spaslive");
     E1(dir);
     const std::string survey = dir + "\\survey";
     W1(survey), W2(survey), W3(survey), K1(survey);

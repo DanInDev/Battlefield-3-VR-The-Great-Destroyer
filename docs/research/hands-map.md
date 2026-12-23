@@ -34,7 +34,7 @@ gun's there ("its data not found": #49). No reload by hand for any yet. The G17C
 | Carbines (#74) | AKS-74u, M4A1, SCAR-H, G36C, SG 553, ACR (`acrrows.h`, 2026-12-20) | none | |
 | Assault rifles (#73) | AK-74M, AN-94, AEK-971, KH2002, G3A3, M16A4, F2000, A-91, L85A2 (2026-12-20) | M416 as the generic rifle | |
 | LMGs (#75) | RPK-74M, M240B, M249, PKP, M27 IAR (2026-12-20) | none (M60E4 since 2026-12-22, Type 88 since 2026-12-23) | the kick and the empty box's weight (M60E4, Type 88) |
-| Shotguns (#77) | M1014, Saiga 12K, 870 MCS, USAS-12, DAO-12 (2026-12-23) | none | the DAO-12's kick; winding its drum |
+| Shotguns (#77) | M1014, Saiga 12K, 870 MCS, USAS-12, DAO-12, SPAS-12 (2026-12-23) | none | the DAO-12's kick; winding its drum |
 | Sniper rifles (#76) | Mk11, M98B, M39 EMR, SVD (2026-12-20) | none (M40A5, SV-98 since 2026-12-22) | the same |
 
 Stage 4: the hand-made rows carry their campaign mechanics (magazines, handles, bolts, the 870's shells) where those were fitted; in
@@ -73,6 +73,10 @@ slot: `bfvr.sync give <me> <unlock> <slot>`, a sidearm in 1, else the give repla
   under its floorplate, `handmag.cpp` OnMagazine), and followed the gun's frame, not the well's, raked 16 degrees; `heldtest 1` does both now. And the
   M9 had a fault of its own: its body is the train scene's pistol (`skin.cpp` DrawBarePistol), so 5 s after it was drawn free hands slept ("the train
   pistol in hand"). That code is the campaign's alone now (`barestate::TrainPistol`). `heldtest` starts again only from `heldtest 0`.
+- **SPAS-12: by hand, 2026-12-23** (`src/spasrows.h`, `tools\scenarios\spasshells.txt`): the 870's twin in the game (the same shell, tube and stroke), so the 870's
+  pump and shell code. Its own: the bolt is a bone of its own that goes back 1.17 times as far as the fore-end; the hand on its shell; its rear sight is an
+  accessory's draw (1257/6). The rear ring and front post give a line 0.63 degrees below the bore; the game's zoomed eye goes level instead. DERIVED: the
+  hull's flight out (the 870's). Not done: the real gun's semi-automatic mode (the game's is pump only) and folding its stock.
 - **M1014:** its shells by hand, #38. **870 MCS:** the pump by hand, its shells the game's reload: the hand on a shell isn't fitted (r870.md section 3); the
   table said "by hand, not yet tried" till 2026-12-23.
 **The M416 on a server, 2026-12-23 (#116): by hand.** What stopped it: the pouch knows the M416 only while `ammo::RifleFiringInHand` is true, which asked
