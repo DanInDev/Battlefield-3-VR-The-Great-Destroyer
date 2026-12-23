@@ -136,20 +136,31 @@ float Distance(const float* a, const float* b) {
     return std::sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]) + (a[2] - b[2]) * (a[2] - b[2]));
 }
 
-// The shell's bone on the gun with its base's middle at base and its nose tilted up from the gun's z by tilt (radians, about x).
-void ShellAt(const Gun& gun, const float* base, float tilt, float* out) {
+// The shell's bone on the gun with its base's middle at base and its nose tilted up from the gun's z by tilt (radians, about x), then turned to the gun's
+// left by yaw (about y).
+void ShellAt(const Gun& gun, const float* base, float tilt, float yaw, float* out) {
     const float c = std::cos(tilt), s = std::sin(tilt);
     // The bone's z onto (0, s, c), its y onto (0, c, -s), its x kept.
     const float r[12] = {1.0f, 0.0f, 0.0f, 0.0f, 0.0f, c, s, 0.0f, 0.0f, -s, c, 0.0f};
     std::memcpy(out, r, sizeof(r));
+    if (yaw != 0.0f) {
+        const float cy = std::cos(yaw), sy = std::sin(yaw);
+        const float turn[12] = {cy, 0.0f, sy, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, -sy, 0.0f, cy, 0.0f};
+        Compose(turn, r, out);
+    }
     float at[3];
     Transform(out, gun.baseOnBone, at);
     for (int i = 0; i < 3; ++i)
         out[i * 4 + 3] = base[i] - at[i];
 }
 
-// The way's base point and tilt (radians) u along it.
-void PathAt(const Gun& gun, float u, float* base, float& tilt) {
+// The shell's own line, base to nose, tilted and turned so.
+void ShellLine(float tilt, float yaw, float* out) {
+    out[0] = std::cos(tilt) * std::sin(yaw), out[1] = std::sin(tilt), out[2] = std::cos(tilt) * std::cos(yaw);
+}
+
+// The way's base point, tilt and turn (radians) u along it.
+void PathAt(const Gun& gun, float u, float* base, float& tilt, float& yaw) {
     for (int k = 0; k + 1 < gun.keys; ++k) {
         const float length = Distance(gun.keyBase[k], gun.keyBase[k + 1]);
         if (u <= length || k + 2 == gun.keys) {
@@ -157,12 +168,14 @@ void PathAt(const Gun& gun, float u, float* base, float& tilt) {
             for (int i = 0; i < 3; ++i)
                 base[i] = gun.keyBase[k][i] + (gun.keyBase[k + 1][i] - gun.keyBase[k][i]) * t;
             tilt = (gun.keyTilt[k] + (gun.keyTilt[k + 1] - gun.keyTilt[k]) * t) * kPi / 180.0f;
+            yaw = (gun.keyYaw[k] + (gun.keyYaw[k + 1] - gun.keyYaw[k]) * t) * kPi / 180.0f;
             return;
         }
         u -= length;
     }
     std::memcpy(base, gun.keyBase[0], 3 * sizeof(float));
     tilt = gun.keyTilt[0] * kPi / 180.0f;
+    yaw = gun.keyYaw[0] * kPi / 180.0f;
 }
 
 // The point of the way nearest p, within [from, to] along it: how far along, and how far off.
@@ -345,13 +358,13 @@ float PathLength(const Gun& gun) {
 }
 
 void ShellOnPath(const Gun& gun, float u, float* out) {
-    float base[3], tilt = 0.0f;
-    PathAt(gun, std::clamp(u, 0.0f, PathLength(gun)), base, tilt);
-    ShellAt(gun, base, tilt, out);
+    float base[3], tilt = 0.0f, yaw = 0.0f;
+    PathAt(gun, std::clamp(u, 0.0f, PathLength(gun)), base, tilt, yaw);
+    ShellAt(gun, base, tilt, yaw, out);
 }
 
 void ShellInPort(const Gun& gun, float* out) {
-    ShellAt(gun, gun.portBase, 0.0f, out);
+    ShellAt(gun, gun.portBase, 0.0f, 0.0f, out);
 }
 
 void GloveFor(int side, const float* shellView, float* glove) {
@@ -565,9 +578,11 @@ Result Update(const Frame& f) {
             const float axis[3] = {(nose[0] - base[0]) / std::fmax(span, 1e-6f), (nose[1] - base[1]) / std::fmax(span, 1e-6f), (nose[2] - base[2]) / std::fmax(span, 1e-6f)};
             const float middle[3] = {(base[0] + nose[0]) * 0.5f, (base[1] + nose[1]) * 0.5f, (base[2] + nose[2]) * 0.5f};
             // The mouth: the nose's place at the way's start.
-            float startBase[3], startTilt = 0.0f, startNose[3];
-            PathAt(*gun, 0.0f, startBase, startTilt);
-            startNose[0] = startBase[0], startNose[1] = startBase[1] + span * std::sin(startTilt), startNose[2] = startBase[2] + span * std::cos(startTilt);
+            float startBase[3], startTilt = 0.0f, startYaw = 0.0f, startLine[3], startNose[3];
+            PathAt(*gun, 0.0f, startBase, startTilt, startYaw);
+            ShellLine(startTilt, startYaw, startLine);
+            for (int i = 0; i < 3; ++i)
+                startNose[i] = startBase[i] + span * startLine[i];
             if (g.rearm && Distance(nose, startNose) > c.rearm)
                 g.rearm = false;
             if (f.portOpen && Distance(middle, gun->portAt) <= gun->portReach && axis[2] >= kPortCos) {
@@ -580,16 +595,16 @@ Result Update(const Frame& f) {
                 float bestOff = 1e9f, bestU = 0.0f;
                 for (int n = 0; n <= 6; ++n) {
                     const float u = kEnterAlong * static_cast<float>(n) / 6.0f;
-                    float b[3], tilt = 0.0f;
-                    PathAt(*gun, u, b, tilt);
-                    const float at[3] = {b[0], b[1] + span * std::sin(tilt), b[2] + span * std::cos(tilt)};
-                    const float way[3] = {0.0f, std::sin(tilt), std::cos(tilt)};
+                    float b[3], tilt = 0.0f, yaw = 0.0f, way[3];
+                    PathAt(*gun, u, b, tilt, yaw);
+                    ShellLine(tilt, yaw, way);
+                    const float at[3] = {b[0] + span * way[0], b[1] + span * way[1], b[2] + span * way[2]};
                     const float turned = axis[0] * way[0] + axis[1] * way[1] + axis[2] * way[2];
                     if (c.own && (nose[1] > at[1] + kOverWay || std::fabs(axis[0]) > kOwnSide))
                         continue;
                     if (c.own && n > 0 && Distance(nose, at) > kOwnIn)
                         continue;
-                    if (c.own && f.portOpen && nose[0] < startNose[0] - kOwnPortSide)
+                    if (c.own && f.portOpen && gun->portReach > 0.0f && nose[0] < startNose[0] - kOwnPortSide)
                         continue;
                     if (const float d = Distance(nose, at); turned >= c.cosine && d < bestOff)
                         bestOff = d, bestU = u;

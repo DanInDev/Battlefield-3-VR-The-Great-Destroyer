@@ -70,7 +70,7 @@ inline constexpr Gun kGuns[] = {
     {"Saiga 12K", "Shotgun", Held::kOwnRow, Reload::kByHand, ""},
     {"870 MCS", "Shotgun", Held::kOwnRow, Reload::kByHand, "the pump by hand, shells one at a time from the belly (#77, 2026-12-23)"},
     {"USAS-12", "Shotgun", Held::kOwnRow, Reload::kByHand, "its plain magazine only: the extended one is the game's reload (usas12rows.h); by hand on our server 2026-12-23"},
-    {"DAO-12", "Shotgun", Held::kLearned, Reload::kGame, ""},
+    {"DAO-12", "Shotgun", Held::kOwnRow, Reload::kByHand, "shells one by one through its gate, the drum not wound (dao12rows.h); by hand on our server 2026-12-23"},
     {"Mk11 Mod 0", "Sniper rifle", Held::kOwnRow, Reload::kByHand, ""},
     {"M98B", "Sniper rifle", Held::kOwnRow, Reload::kByHand, "straight in, held by its floor plate, its bolt turnbolt's (m98brows.h); by hand on our server 2026-12-23"},
     {"M39 EMR", "Sniper rifle", Held::kOwnRow, Reload::kByHand, "its magazine on a raked well (m39rows.h); by hand on our server 2026-12-22"},

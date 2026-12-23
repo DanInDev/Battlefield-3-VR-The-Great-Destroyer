@@ -66,6 +66,8 @@ struct Gun {
     // is this mirrored. None: SetHold's, moved to its shell's base (the M1014's).
     const float* hold = nullptr;
     const float (*fingers)[12] = nullptr;
+    // How far its nose is turned to the gun's left at each key (degrees, about y, after the tilt): the DAO-12's, whose gate takes it in from the right.
+    float keyYaw[8] = {};
 };
 extern const Gun kM1014;
 // The shell's base's middle on its bone in the hold as it was fitted (SetHold: the M1014's shell, shellposes.h). Another gun's shell (the 870's: the same

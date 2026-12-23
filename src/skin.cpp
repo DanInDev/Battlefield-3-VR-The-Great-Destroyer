@@ -127,6 +127,7 @@
 #include "sv98rows.h"
 #include "type88rows.h"
 #include "usas12rows.h"
+#include "dao12rows.h"
 #include "pdwrrows.h"
 #include "pp2000rows.h"
 #include "taurus44rows.h"
@@ -13217,7 +13218,7 @@ constexpr int kOptInAsVal = 6;  // "asval", the AS Val's (asvalrows.h): asvalrow
 constexpr int kOptInF2000 = kOptInAsVal + 1, kOptInG36c = kOptInF2000 + 1, kOptInSg553 = kOptInG36c + 1, kOptInMp7 = kOptInSg553 + 1,
               kOptInP90 = kOptInMp7 + 1;
 constexpr int kOptInM9 = kOptInP90 + 1, kOptInMp443 = kOptInM9 + 1, kOptInGlock18 = kOptInMp443 + 1, kOptInTaurus44 = kOptInGlock18 + 1,
-              kOptInAcr = kOptInTaurus44 + 1, kOptInM27 = kOptInAcr + 1, kOptInL85a2 = kOptInM27 + 1, kOptInA91 = kOptInL85a2 + 1, kOptInSvd = kOptInA91 + 1, kOptInM39 = kOptInSvd + 1, kOptInM60 = kOptInM39 + 1, kOptInM40a5 = kOptInM60 + 1, kOptInSv98 = kOptInM40a5 + 1, kOptInType88 = kOptInSv98 + 1, kOptInUsas12 = kOptInType88 + 1, kOptInPdwr = kOptInUsas12 + 1, kOptInPp2000 = kOptInPdwr + 1;  // the M9 (m9rows.h): together mode only, never the campaign's (its train scene's pistol is this mesh)
+              kOptInAcr = kOptInTaurus44 + 1, kOptInM27 = kOptInAcr + 1, kOptInL85a2 = kOptInM27 + 1, kOptInA91 = kOptInL85a2 + 1, kOptInSvd = kOptInA91 + 1, kOptInM39 = kOptInSvd + 1, kOptInM60 = kOptInM39 + 1, kOptInM40a5 = kOptInM60 + 1, kOptInSv98 = kOptInM40a5 + 1, kOptInType88 = kOptInSv98 + 1, kOptInUsas12 = kOptInType88 + 1, kOptInPdwr = kOptInUsas12 + 1, kOptInPp2000 = kOptInPdwr + 1, kOptInDao12 = kOptInPp2000 + 1;  // the M9 (m9rows.h): together mode only, never the campaign's (its train scene's pistol is this mesh)
 constexpr bool StreetRow(int optIn) { return optIn >= kOptInF2000 && optIn <= kOptInP90; }
 static_assert(togetherpolicy::ServerTriedRow(kOptInPump) && togetherpolicy::ServerTriedRow(kOptInScarh) && togetherpolicy::ServerTriedRow(kOptInM98b) &&
                   togetherpolicy::ServerTriedRow(kOptInAsVal) && togetherpolicy::ServerTriedRow(kOptInF2000) && togetherpolicy::ServerTriedRow(kOptInP90) &&
@@ -13234,7 +13235,7 @@ static_assert(togetherpolicy::ServerTriedRow(kOptInPump) && togetherpolicy::Serv
                   togetherpolicy::ServerTriedRow(kOptInSv98) && kOptInSv98 == 24 &&
                   togetherpolicy::ServerTriedRow(kOptInType88) && kOptInType88 == 25 &&
                   togetherpolicy::ServerTriedRow(kOptInUsas12) && togetherpolicy::ServerTriedRow(kOptInPdwr) && togetherpolicy::ServerTriedRow(kOptInPp2000) &&
-                  kOptInPp2000 == 28 && !togetherpolicy::ServerTriedRow(kOptInPp2000 + 1),
+                  kOptInPp2000 == 28 && togetherpolicy::ServerTriedRow(kOptInDao12) && kOptInDao12 == 29 && !togetherpolicy::ServerTriedRow(kOptInDao12 + 1),
               "togetherpolicy::ServerTriedRow's numbers are these kOptIn's");
 // The AN-94 (reloadrec and the mesh, 2026-11-05): the seated magazine on its frame x +-1.3 cm, y -16.2 to 3.3 cm, z 34.8 to 47.0 cm, curving forward; its lever's knob on the right.
 constexpr handmag::Gun kAn94Mag = handmag::WithBase(handmag::Gun{{0.0f, 0.033f, 0.386f}, {0.0f, -0.075f, 0.410f}, {0.0f, -0.012f, 0.340f}, {0.0f, 0.005f, 0.424f}, -0.05f, {-0.034f, 0.068f, 0.495f}, 0.113f, 25.0f * 3.14159265f / 180.0f, {0.0f, -0.008f, 0.010f}, magposes::kAn94Hold, magposes::kAn94Fingers, false, false, {{0.023f, 0.348f}, {-0.065f, 0.365f}, {-0.152f, 0.404f}}, magposes::kAn94LeverHold, magposes::kAn94LeverFingers, false, {},0.0f, {}, 0.0f, nullptr, magposes::kAn94LeverUnderHold, magposes::kAn94LeverUnderFingers}, magposes::kAn94BaseHold, magposes::kAn94BaseFingers, magposes::kAn94BasePlate);
@@ -13686,6 +13687,12 @@ constexpr HeldKind kHeldKinds[] = {
      {type88rows::kMuzzle[0], type88rows::kMuzzle[1], type88rows::kMuzzle[2]}, {type88rows::kPort[0], type88rows::kPort[1], type88rows::kPort[2]},
      {type88rows::kRightPalm[0], type88rows::kRightPalm[1], type88rows::kRightPalm[2]}, {type88rows::kLeftPalm[0], type88rows::kLeftPalm[1], type88rows::kLeftPalm[2]},
      &kType88Bones, type88rows::kDepth, type88rows::kSpreadRow, type88rows::kShape, type88rows::kBodyStart, -1, type88rows::kDepthStart, 0.0f, false, false, kOptInType88},
+    // The DAO-12 (its dump and the game's own reloads recorded on our server, dao12rows.h): no magazine, its shells one by one through the gate at its drum's
+    // back (kHeldTubes). Together mode only.
+    {dao12rows::kBody, dao12rows::kFrameBone, dao12rows::kUp, {dao12rows::kSights[0], dao12rows::kSights[1], dao12rows::kSights[2]},
+     {dao12rows::kMuzzle[0], dao12rows::kMuzzle[1], dao12rows::kMuzzle[2]}, {dao12rows::kPort[0], dao12rows::kPort[1], dao12rows::kPort[2]},
+     {dao12rows::kRightPalm[0], dao12rows::kRightPalm[1], dao12rows::kRightPalm[2]}, {dao12rows::kLeftPalm[0], dao12rows::kLeftPalm[1], dao12rows::kLeftPalm[2]},
+     nullptr, dao12rows::kDepth, dao12rows::kSpreadRow, dao12rows::kShape, dao12rows::kBodyStart, -1, dao12rows::kDepthStart, 0.0f, false, false, kOptInDao12},
     // The USAS-12 (its dump and the game's own reloads recorded on our server, usas12rows.h): its magazine a mesh of its own straight down the well, its handle on the left. Together mode only.
     {usas12rows::kBody, usas12rows::kFrameBone, usas12rows::kUp, {usas12rows::kSights[0], usas12rows::kSights[1], usas12rows::kSights[2]},
      {usas12rows::kMuzzle[0], usas12rows::kMuzzle[1], usas12rows::kMuzzle[2]}, {usas12rows::kPort[0], usas12rows::kPort[1], usas12rows::kPort[2]},
@@ -13998,7 +14005,7 @@ static_assert(HandleRowsFit(), "a handle drawn apart (handleruns.h) is a held gu
 // pumps its own after every shot: its draw isn't taken), and its carrier (lifter) held at its rest the same way.
 // holdUnfitted: the hand on its shell isn't fitted from its own animation (the 870's till 2026-12-23): its shells by hand are refused in play
 // (TubeShellsRefused: its reload the game's own by X held, a fore-end still by hand), but for a measuring session's scripted test (weapon.txt
-// "unfitted 1"). TubeHoldsFitted holds every row so but the M1014's and those with a hand of their own (shellload::Gun::hold: the 870's).
+// "unfitted 1"). TubeHoldsFitted holds every row so but the M1014's and those with a hand of their own (shellload::Gun::hold: the 870's, the DAO-12's).
 struct HeldTube {
     UINT kind;
     const shellload::Gun* gun;
@@ -14016,6 +14023,8 @@ constexpr HeldTube kHeldTubes[] = {
     {r870rows::kBody, &r870rows::kShells, r870rows::kSlideBone, r870rows::kSlideBone, {r870rows::kSlideRest[0], r870rows::kSlideRest[1], r870rows::kSlideRest[2]},
      r870rows::kShellCount, r870rows::kShellStart, r870rows::kDepthShell, &r870rows::kSlide, r870rows::kLifterBone, r870rows::kLifterBone,
      {r870rows::kLifterRest[0], r870rows::kLifterRest[1], r870rows::kLifterRest[2]}, !r870rows::kShellHoldFitted},
+    // (No bolt: a revolver's drum.)
+    {dao12rows::kBody, &dao12rows::kShells, -1, -1, {0.0f, 0.0f, 0.0f}, dao12rows::kShellCount, dao12rows::kShellStart, dao12rows::kDepthShell},
 };
 // The M1014's hand on a shell is shellposes.h's, the 870's its own (shellload::Gun::hold, since 2026-12-23); shellload holds any other's by the M1014's:
 // every other tube row refuses its shells by hand in play (holdUnfitted) till a hand of its own is fitted from the game's frames and given to shellload
@@ -15969,7 +15978,7 @@ bool DrawHeldPart(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, I
             // a pump the hand never made. But while the game's own reload runs, its own: its hands work the slide then. Not for X held on a full gun
             // alone, which starts nothing: the hand works the fore-end then, pump.h.)
             const bool pumpHeld = tube->pump && t.heldTube && t.gun && !t.heldPumpGame;
-            if ((t.heldTube && t.heldBoltBack > 0.0f) || pumpHeld) {
+            if (tube->bolt >= 0 && ((t.heldTube && t.heldBoltBack > 0.0f) || pumpHeld)) {
                 const float back = std::fmax(t.heldBoltBack, 0.0f);
                 const float on[12] = {1, 0, 0, tube->boltRest[0], 0, 1, 0, tube->boltRest[1], 0, 0, 1, tube->boltRest[2] - back};
                 Compose(t.launcherPose, on, bones + (depth ? tube->boltDepth : tube->bolt) * 12);

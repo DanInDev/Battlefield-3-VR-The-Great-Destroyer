@@ -18,7 +18,6 @@ struct Weight {
 
 inline constexpr Weight kWeights[] = {
     {"M416", 3.5f, 0.012f},         // the HK416 D14.5RS
-    {"DAO-12", 4.2f, 0.045f},       // the Armsel Striker
     {"M82A3", 14.0f, 0.114f},       // without its scope; .50 BMG
 };
 

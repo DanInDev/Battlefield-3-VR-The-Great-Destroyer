@@ -247,6 +247,10 @@ const Gun kGuns[] = {
     {"usas12", "USAS-12", "Usas12", 14136, 0, 3, 3, 1u << 0 | 1u << 2, 5.5f, 0.045f, 6, 1.0f, kMetal, false, {kUsas12Mag}, {}, {}},
     {"pdwr", "PDW-R", "Pdwr", 12336, 0, 2, 2, 1u << 0 | 1u << 1, 2.0f, 0.012f, 20, 1.0f, kPolymer, false, {kPdwrMag}, {}, {}},
     {"pp2000", "PP-2000", "Pp2000", 12819, 0, 3, 3, 1u << 1 | 1u << 4, 1.4f, 0.012f, 20, 1.0f, kPolymer, false, {kPp2000Mag}, {}, {}, 0.0f, 0.025f, 0, false, {-0.0246f, -0.0614f, -0.0050f}},
+    // The DAO-12 (dumped live 2026-12-23: dao12rows.h): frame bone 2 with its drum; its trigger 0 and the thin piece on top 1 left out. 4.2 kg and a 12
+    // gauge shell's 45 g (gunweights.h's figures before). No research box. Its drum's right corner kept, 6 mm in: without it the
+    // gun lay on that side with the corner 12 mm in the ground, with it at its full 7 cm it rolled off that side (bodytest's b2, b3).
+    {"dao12", "DAO-12", "Dao12", 14559, 0, 2, 2, 1u << 0 | 1u << 1, 4.2f, 0.045f, 8, 1.0f, kMetal, false, {}, {}, {}, 0.0f, 0.0f, 0, false, {-0.0640f, -0.0260f, 0.3770f}},
     // The 870 MCS (src/r870rows.h: from the game's own files, never dumped in play): frame bone 3; its carrier 1 and its slide 2 (the fore-end and its
     // bolt) move; its sights' dots (24/12696) lie inside its box and its shells are in its tube, so no part drawn apart is added. Its dump is the mesh
     // as gamesounds --mesh writes it, its palette the skeleton at rest (pumptest --rest). 3.4 kg (the 870 MCS's public figure with its 18-inch barrel);

@@ -348,7 +348,7 @@ inline constexpr Row kRows[] = {
       .roll = 0.9f, .yaw = 0.25f, .jitter = 0.1f, .burstFirst = 1.0f},
      0.0f, {1.0f, 1.0f, 1.0f, 0.75f, 0.75f, 0.5f, 0.75f, 0.5f}},
     // DAO-12: physics, a placeholder: 1.5 sqrt(2.7) = 2.5 cm, 1.8 sqrt(3.5 / 1.2) = 3.1 deg
-    {"DAO-12", "weapons/dao-12/dao-12", nullptr, recoil::Kind::kShotgun, 0, 220.0f, 300.0f, 8, 9,
+    {"DAO-12", "weapons/dao-12/dao-12", "dao12", recoil::Kind::kShotgun, 14559, 220.0f, 300.0f, 8, 9,
      {1.2f, -0.3f, -0.1f, 15.0f, 1.0f, 0.34f, 250.0f, 0.35f},
      {{1.2f, 1.2f}, {1.2f, 1.2f}, {1.2f, 1.2f}}, {{-0.3f, -0.3f}, {-0.3f, -0.3f}, {-0.3f, -0.3f}},
      {{-0.1f, -0.1f}, {-0.1f, -0.1f}, {-0.1f, -0.1f}}, {{15.0f, 15.0f}, {15.0f, 15.0f}, {15.0f, 15.0f}},

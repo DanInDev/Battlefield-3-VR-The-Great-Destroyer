@@ -914,6 +914,12 @@ add_executable(ownmagtest tools/ownmagtest.cpp src/handmag.cpp src/pouch.cpp)
 target_compile_definitions(ownmagtest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 target_link_libraries(ownmagtest PRIVATE OpenXR::headers)
 
+# The DAO-12 (src/dao12rows.h, 2026-12-23): its shells one by one through its drum's gate (shellload.cpp, the way turned to the side), either hand; against
+# its dump and the game's own reload (build\dao12live, skipped without them).
+add_executable(dao12test tools/dao12test.cpp src/shellload.cpp src/handpose.cpp)
+target_compile_definitions(dao12test PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+target_link_libraries(dao12test PRIVATE OpenXR::headers)
+
 # The M40A5's and the SV-98's magazines by hand (src/m40a5rows.h, src/sv98rows.h, 2026-12-22): their rows (no handle, their bolts turnbolt's, held by the
 # floor plate, top, hook, grab, back edges and the well's lip on the box, the M40A5's rocked in and the SV-98's straight), their kHeldKinds rows together
 # mode only (opt-ins 23 and 24), their spread rows the table's last, the chamber kept after a magazine seated by hand (hands_turnbolt.inl); against their

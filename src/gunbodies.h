@@ -1313,6 +1313,35 @@ inline constexpr float kPp2000Hull[18][3] = {
 inline constexpr loose::Spec kPp2000{.name = "pp2000gun", .boxMin = {-0.0261f, -0.0848f, 0.1826f}, .boxMax = {0.0234f, 0.0695f, 0.5519f}, .sweep = 0.0f, .sag = 0.0f,
     .massEmpty = 1.4000f, .massRound = 0.0120f, .capacity = 20, .bounce = 1.0000f, .keep = true, .hull = kPp2000Hull, .hullPoints = 18};
 
+// DAO-12: 14559@0, frame bone 2, core bone 2 (4171 of 4387 vertices), nothing left out;
+// kept 4387 vertices; its middle (-0.001 0.015 0.381), its footprint 6.2 cm wide, no keel (it may stand on it); 22 hull points, the rest from 22.
+inline constexpr float kDao12Hull[22][3] = {
+    {0.0000f, -0.0822f, 0.3774f},  // rest face
+    {0.0000f, -0.0848f, 0.2534f},  // rest face
+    {-0.0137f, -0.0844f, 0.2800f},  // rest face
+    {-0.0551f, 0.0335f, 0.3799f},  // rest face
+    {-0.0255f, 0.0685f, 0.2822f},  // rest face
+    {-0.0646f, 0.0206f, 0.3774f},  // rest face
+    {0.0140f, 0.0525f, 0.7495f},  // gap
+    {0.0000f, 0.0404f, -0.0253f},  // gap
+    {0.0000f, -0.0775f, -0.0227f},  // gap
+    {0.0699f, 0.0055f, 0.3774f},  // gap
+    {0.0080f, 0.0894f, 0.3848f},  // gap
+    {-0.0061f, -0.0555f, 0.6294f},  // gap
+    {-0.0310f, 0.0461f, 0.7075f},  // gap
+    {-0.0267f, 0.0320f, -0.0144f},  // gap
+    {0.0258f, 0.0316f, -0.0198f},  // gap
+    {-0.0635f, -0.0410f, 0.4629f},  // gap
+    {0.0635f, -0.0410f, 0.4629f},  // gap
+    {-0.0132f, 0.0367f, 0.7505f},  // gap
+    {-0.0080f, 0.0894f, 0.4568f},  // gap
+    {0.0000f, 0.0605f, 0.7495f},  // gap
+    {0.0186f, -0.0645f, -0.0217f},  // gap
+    {-0.0640f, -0.0260f, 0.3770f},  // extra
+};
+inline constexpr loose::Spec kDao12{.name = "dao12gun", .boxMin = {-0.0728f, -0.0721f, -0.0090f}, .boxMax = {0.0706f, 0.1021f, 0.7706f}, .sweep = 0.0f, .sag = 0.0f,
+    .massEmpty = 4.2000f, .massRound = 0.0450f, .capacity = 8, .bounce = 1.0000f, .keep = true, .hull = kDao12Hull, .hullPoints = 22};
+
 // M60E4: 25248@2832, frame bone 5, core bone 5 (7451 of 10606 vertices), nothing left out;
 // kept 11870 vertices; its middle (0.027 0.015 0.373), its footprint 3.3 cm wide, its keel at x 0.000; 22 hull points, the rest from 21.
 // added its belt lying in the feed (2832@0).
@@ -1506,6 +1535,7 @@ inline constexpr Body kBodies[] = {
     {"usas12", &kUsas12, {-0.0258f, -0.1676f, 0.0287f}, {0.0536f, 0.0873f, 0.9834f}, kMetal, 15},
     {"pdwr", &kPdwr, {-0.0305f, -0.0948f, 0.0842f}, {0.0301f, 0.0736f, 0.5815f}, kPolymer, 15},
     {"pp2000", &kPp2000, {-0.0300f, -0.1189f, -0.0102f}, {0.0195f, 0.0513f, 0.5947f}, kPolymer, 12},
+    {"dao12", &kDao12, {-0.0717f, -0.0848f, -0.0272f}, {0.0717f, 0.0894f, 0.7524f}, kMetal, 22},
     {"m60", &kM60, {-0.0780f, -0.1660f, -0.1432f}, {0.2103f, 0.1097f, 1.0322f}, kHeavy, 21},
     {"m40a5", &kM40a5, {-0.0571f, -0.1160f, 0.0696f}, {0.0207f, 0.0670f, 1.2061f}, kMetal, 14},
     {"sv98", &kSv98, {-0.0512f, -0.1342f, 0.0147f}, {0.0282f, 0.0880f, 1.2812f}, kMetal, 16},
