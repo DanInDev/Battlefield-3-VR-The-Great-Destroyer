@@ -285,7 +285,7 @@ inline constexpr Row kRows[] = {
       .roll = 0.9f, .yaw = 0.25f, .jitter = 0.1f, .burstFirst = 1.0f, .heldShare = 1.04f},
      0.0f, {1.0f, 1.0f, 0.75f, 0.67f, 0.5f, 0.5f, 0.67f, 1.0f}},
     // Type 88: physics, a placeholder: 1.5 sqrt(0.8) = 1.3 cm, 1.8 sqrt(1.1 / 1.2) = 1.7 deg
-    {"Type 88", "weapons/type88/type88", nullptr, recoil::Kind::kMg, 0, 650.0f, 600.0f, 100, 1,
+    {"Type 88", "weapons/type88/type88", "type88", recoil::Kind::kMg, 20703, 650.0f, 600.0f, 100, 1,
      {0.36f, -0.3f, 0.3f, 12.0f, 1.5f, 0.1f, 250.0f, 0.35f},
      {{0.36f, 0.36f}, {0.36f, 0.36f}, {0.36f, 0.36f}}, {{-0.3f, -0.3f}, {-0.3f, -0.3f}, {-0.3f, -0.3f}},
      {{0.3f, 0.3f}, {0.3f, 0.3f}, {0.3f, 0.3f}}, {{12.0f, 12.0f}, {12.0f, 12.0f}, {12.0f, 12.0f}},

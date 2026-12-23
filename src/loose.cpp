@@ -466,6 +466,9 @@ const Spec kSpecs[] = {
     {"m98b", {-0.0200f, -0.2087f, -0.0032f}, {0.0202f, -0.0927f, 0.1152f}, 0.0f, 0.0f, 0.250f, 0.046f, 5, 1.15f},
     // The M60E4's (m60rows.h kBoxMin/kBoxMax): its steel belt box, 14.5 by 14.5 by 11.5 cm, a hundred linked 7.62x51 (25 g each with its link); about
     // 0.6 kg empty (the PKP's figure: an approximate one); the PKP's dull bounce.
+    // The Type 88's (type88rows.h kBoxMin/kBoxMax): its belt box, 29 by 20 by 7 cm, a hundred linked 5.8x42 (13 g each with its link: gunweights.h's
+    // before); about 0.6 kg empty (the PKP's figure: an approximate one); the PKP's dull bounce.
+    {"type88", {-0.1274f, -0.2957f, 0.0423f}, {0.1616f, -0.0926f, 0.1143f}, 0.0f, 0.0f, 0.60f, 0.013f, 100, 0.6f},
     {"m60", {-0.0148f, -0.2368f, -0.0015f}, {0.1307f, -0.0920f, 0.1130f}, 0.0f, 0.0f, 0.60f, 0.025f, 100, 0.6f},
     // The P90's: a see-through polymer box of fifty 5.7x28 rounds (6.2 g a round), 27.3 cm long, 5.4 cm across, 3.2 cm tall (p90rows.h's box, skin.cpp's
     // kP90Bones), straight; about 0.10 kg empty (an approximate figure); hollow plastic, the AK family's bounce. Off with weapon.txt "p90 0" (its held row).

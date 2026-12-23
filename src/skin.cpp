@@ -125,6 +125,7 @@
 #include "m60rows.h"
 #include "m40a5rows.h"
 #include "sv98rows.h"
+#include "type88rows.h"
 #include "taurus44rows.h"
 #include "r870rows.h"
 #include "scarhrows.h"
@@ -8179,6 +8180,12 @@ DWORD WINAPI ClearRifleSpread(LPVOID which) {
          {0, 2, 0, 15, 1.5f, 7, 1.2f, 15},
          {3, 7, 1.2f, 15, 4, 7, 1.2f, 15},
          {2.5f, 7, 1.2f, 15, 3.5f, 7, 1.2f, 15}, 520},  // the SV-98 (sv98rows::kSpreadRow)
+        // (The Type 88's, read live 2026-12-23 the same: standing 5, moving 6, jumping 7, sprinting 7, its vaults its base, 0.1 a shot each; its recoil 10,
+        // 0.36 a shot, -0.3 to 0.3 sideways, 10, 12; zoomed 0.5 and 1.5, 3 at most; crouched 4 and 5; prone 3 and 4. At 600 m/s, the M16's too.)
+        {{5, 7, 0.1f, 15, 6, 7, 0.1f, 15, 7, 7, 0.1f, 15, 7, 7, 0.1f, 15, 5, 7, 0.1f, 15, 5, 7, 0.1f, 15, 10, 0.36f, -0.3f, 0.3f, 10, 12},
+         {0.5f, 3, 0.1f, 15, 1.5f, 3, 0.1f, 15},
+         {4, 7, 0.1f, 15, 5, 7, 0.1f, 15},
+         {3, 7, 0.1f, 15, 4, 7, 0.1f, 15}, 600},  // the Type 88 (type88rows::kSpreadRow)
     };
     static_assert(r870rows::kSpreadRow < std::size(kGuns) && kGuns[r870rows::kSpreadRow].stand[29] == 10.0f && kGuns[r870rows::kSpreadRow].zoom[0] == 0.1f,
                   "r870rows.h's spread row is the 870's");
@@ -8240,10 +8247,12 @@ DWORD WINAPI ClearRifleSpread(LPVOID which) {
                       m60rows::kSpreadRow + 1 == m40a5rows::kSpreadRow && kGuns[m60rows::kSpreadRow].speed == m60rows::kSpeed && kGuns[m60rows::kSpreadRow].stand[24] == 10.0f &&
                       kGuns[m60rows::kSpreadRow].stand[25] == 0.6f && kGuns[m40a5rows::kSpreadRow].speed == m40a5rows::kSpeed &&
                       kGuns[m40a5rows::kSpreadRow].stand[0] == 4.0f && kGuns[m40a5rows::kSpreadRow].stand[25] == 2.0f && m40a5rows::kSpreadRow + 1 == sv98rows::kSpreadRow &&
-                      std::size(kGuns) == sv98rows::kSpreadRow + 1 && kGuns[sv98rows::kSpreadRow].speed == sv98rows::kSpeed &&
-                      kGuns[sv98rows::kSpreadRow].stand[0] == 3.5f && kGuns[sv98rows::kSpreadRow].stand[25] == 2.0f,
+                      sv98rows::kSpreadRow + 1 == type88rows::kSpreadRow && kGuns[sv98rows::kSpreadRow].speed == sv98rows::kSpeed &&
+                      kGuns[sv98rows::kSpreadRow].stand[0] == 3.5f && kGuns[sv98rows::kSpreadRow].stand[25] == 2.0f &&
+                      std::size(kGuns) == type88rows::kSpreadRow + 1 && kGuns[type88rows::kSpreadRow].speed == type88rows::kSpeed &&
+                      kGuns[type88rows::kSpreadRow].stand[2] == 0.1f && kGuns[type88rows::kSpreadRow].stand[25] == 0.36f,
                   "the street guns' rows after the AS Val's, in their headers' order: the F2000's, the SG 553's, the MP7's, the G36C's, the P90's "
-                  "(p90rows::kSpreadRow), then multiplayer's M1911 (m1911rows::kSpreadRow, this fork's), then the ACR's (acrrows::kSpreadRow), the M27's (m27rows::kSpreadRow), the L85A2's (l85a2rows::kSpreadRow), the A-91's (a91rows::kSpreadRow), the SVD's (svdrows::kSpreadRow), the M39 EMR's (m39rows::kSpreadRow), the M60E4's (m60rows::kSpreadRow), the M40A5's (m40a5rows::kSpreadRow), the SV-98's (sv98rows::kSpreadRow), the table's last");
+                  "(p90rows::kSpreadRow), then multiplayer's M1911 (m1911rows::kSpreadRow, this fork's), then the ACR's (acrrows::kSpreadRow), the M27's (m27rows::kSpreadRow), the L85A2's (l85a2rows::kSpreadRow), the A-91's (a91rows::kSpreadRow), the SVD's (svdrows::kSpreadRow), the M39 EMR's (m39rows::kSpreadRow), the M60E4's (m60rows::kSpreadRow), the M40A5's (m40a5rows::kSpreadRow), the SV-98's (sv98rows::kSpreadRow), the Type 88's (type88rows::kSpreadRow), the table's last");
     static_assert(shotplace::kP90Speed == p90rows::kSpeed && shotplace::kP90Speed == a91rows::kSpeed,
                   "shotplace.h's 420, taken only with the P90's or the A-91's row in hand, is each one's own speed");
     if (wanted >= std::size(kGuns) || (twin && kGuns[wanted].speed != twin->speed)) {
@@ -13055,12 +13064,20 @@ struct HeldMagBones {
     int leverAlso = -1, leverAlsoDepth = -1;
     bool leverFromRest = false;
     float leverRest[3] = {}, leverAlsoRest[3] = {};
+    // A belt drawn twice, a second material on the same bones (the Type 88's rounds' tips, 2040/25905): worked as the first draw is (IsBeltDraw). And the
+    // belt's first bone in the depth pass (the Type 88's: after its body's five). 0: none, and first, every other gun (as before).
+    UINT beltAlsoCount = 0, beltAlsoStart = 0;
+    int beltDepthFirst = 0;
 };
 // The draw is one of its other magazine's (HeldMagBones' alt draws: the MP7's extended magazine).
 bool IsAltMagDraw(const HeldMagBones& mag, UINT count, UINT start) {
     return (mag.altPartCount && count == mag.altPartCount && start == mag.altPartStart) ||
            (mag.altRoundsCount && count == mag.altRoundsCount && start == mag.altRoundsStart) ||
            (mag.altPartDepthCount && count == mag.altPartDepthCount && start == mag.altPartDepthStart);
+}
+// The draw is the gun's belt, or its second material (beltAlsoCount).
+bool IsBeltDraw(const HeldMagBones& mag, UINT count, UINT start) {
+    return (mag.beltCount && count == mag.beltCount && start == mag.beltStart) || (mag.beltAlsoCount && count == mag.beltAlsoCount && start == mag.beltAlsoStart);
 }
 // The draw is a magazine's own: its other piece (partCount), or that piece's own depth pass (partDepthCount), or one of its other magazine's draws.
 bool IsMagPart(const HeldMagBones& mag, UINT count, UINT start) {
@@ -13125,7 +13142,7 @@ constexpr int kOptInAsVal = 6;  // "asval", the AS Val's (asvalrows.h): asvalrow
 constexpr int kOptInF2000 = kOptInAsVal + 1, kOptInG36c = kOptInF2000 + 1, kOptInSg553 = kOptInG36c + 1, kOptInMp7 = kOptInSg553 + 1,
               kOptInP90 = kOptInMp7 + 1;
 constexpr int kOptInM9 = kOptInP90 + 1, kOptInMp443 = kOptInM9 + 1, kOptInGlock18 = kOptInMp443 + 1, kOptInTaurus44 = kOptInGlock18 + 1,
-              kOptInAcr = kOptInTaurus44 + 1, kOptInM27 = kOptInAcr + 1, kOptInL85a2 = kOptInM27 + 1, kOptInA91 = kOptInL85a2 + 1, kOptInSvd = kOptInA91 + 1, kOptInM39 = kOptInSvd + 1, kOptInM60 = kOptInM39 + 1, kOptInM40a5 = kOptInM60 + 1, kOptInSv98 = kOptInM40a5 + 1;  // the M9 (m9rows.h): together mode only, never the campaign's (its train scene's pistol is this mesh)
+              kOptInAcr = kOptInTaurus44 + 1, kOptInM27 = kOptInAcr + 1, kOptInL85a2 = kOptInM27 + 1, kOptInA91 = kOptInL85a2 + 1, kOptInSvd = kOptInA91 + 1, kOptInM39 = kOptInSvd + 1, kOptInM60 = kOptInM39 + 1, kOptInM40a5 = kOptInM60 + 1, kOptInSv98 = kOptInM40a5 + 1, kOptInType88 = kOptInSv98 + 1;  // the M9 (m9rows.h): together mode only, never the campaign's (its train scene's pistol is this mesh)
 constexpr bool StreetRow(int optIn) { return optIn >= kOptInF2000 && optIn <= kOptInP90; }
 static_assert(togetherpolicy::ServerTriedRow(kOptInPump) && togetherpolicy::ServerTriedRow(kOptInScarh) && togetherpolicy::ServerTriedRow(kOptInM98b) &&
                   togetherpolicy::ServerTriedRow(kOptInAsVal) && togetherpolicy::ServerTriedRow(kOptInF2000) && togetherpolicy::ServerTriedRow(kOptInP90) &&
@@ -13139,7 +13156,8 @@ static_assert(togetherpolicy::ServerTriedRow(kOptInPump) && togetherpolicy::Serv
                   togetherpolicy::ServerTriedRow(kOptInM39) && kOptInM39 == 21 &&
                   togetherpolicy::ServerTriedRow(kOptInM60) && kOptInM60 == 22 &&
                   togetherpolicy::ServerTriedRow(kOptInM40a5) && kOptInM40a5 == 23 &&
-                  togetherpolicy::ServerTriedRow(kOptInSv98) && kOptInSv98 == 24 && !togetherpolicy::ServerTriedRow(kOptInSv98 + 1),
+                  togetherpolicy::ServerTriedRow(kOptInSv98) && kOptInSv98 == 24 &&
+                  togetherpolicy::ServerTriedRow(kOptInType88) && kOptInType88 == 25 && !togetherpolicy::ServerTriedRow(kOptInType88 + 1),
               "togetherpolicy::ServerTriedRow's numbers are these kOptIn's");
 // The AN-94 (reloadrec and the mesh, 2026-11-05): the seated magazine on its frame x +-1.3 cm, y -16.2 to 3.3 cm, z 34.8 to 47.0 cm, curving forward; its lever's knob on the right.
 constexpr handmag::Gun kAn94Mag = handmag::WithBase(handmag::Gun{{0.0f, 0.033f, 0.386f}, {0.0f, -0.075f, 0.410f}, {0.0f, -0.012f, 0.340f}, {0.0f, 0.005f, 0.424f}, -0.05f, {-0.034f, 0.068f, 0.495f}, 0.113f, 25.0f * 3.14159265f / 180.0f, {0.0f, -0.008f, 0.010f}, magposes::kAn94Hold, magposes::kAn94Fingers, false, false, {{0.023f, 0.348f}, {-0.065f, 0.365f}, {-0.152f, 0.404f}}, magposes::kAn94LeverHold, magposes::kAn94LeverFingers, false, {},0.0f, {}, 0.0f, nullptr, magposes::kAn94LeverUnderHold, magposes::kAn94LeverUnderFingers}, magposes::kAn94BaseHold, magposes::kAn94BaseFingers, magposes::kAn94BasePlate);
@@ -13317,6 +13335,15 @@ constexpr HeldMagBones kM39Bones{.gun = &m39rows::kMag, .colour = m39rows::kMagB
                                  .boxMin = {m39rows::kBoxMin[0], m39rows::kBoxMin[1], m39rows::kBoxMin[2]},
                                  .boxMax = {m39rows::kBoxMax[0], m39rows::kBoxMax[1], m39rows::kBoxMax[2]}, .leverDepth = m39rows::kDepthHandle,
                                  .reloadDoc = "src/m39rows.h"};
+// The Type 88's (type88rows.h): its box a bone of its body (3, in both passes), its handle 1 (on the right), its feed cover 4, its belt drawn twice
+// (5202/20703 and its tips 2040/25905) on five bones, the depth pass's after its body's.
+constexpr HeldMagBones kType88Bones{.gun = &type88rows::kMag, .colour = type88rows::kBoxBone, .spareColour = -1, .roundsCount = 0, .roundsStart = 0, .rounds = 0,
+                                    .depth = {type88rows::kBoxBone, -1}, .spareDepth = -1, .lever = type88rows::kHandleBone,
+                                    .boxMin = {type88rows::kBoxMin[0], type88rows::kBoxMin[1], type88rows::kBoxMin[2]},
+                                    .boxMax = {type88rows::kBoxMax[0], type88rows::kBoxMax[1], type88rows::kBoxMax[2]},
+                                    .beltCount = type88rows::kBeltCount, .beltStart = type88rows::kBeltStart, .beltDepthBones = type88rows::kDepthBeltBones,
+                                    .lid = type88rows::kCoverBone, .lidDepth = type88rows::kCoverBone, .reloadDoc = "src/type88rows.h",
+                                    .beltAlsoCount = type88rows::kTipsCount, .beltAlsoStart = type88rows::kTipsStart, .beltDepthFirst = type88rows::kDepthBeltFirst};
 // The M60E4's (m60rows.h): its box a bone of its body (2; 6 in the depth pass) with its belt's spout on it (1; 5), its handle bone 0 (on the right),
 // its belt 2832/0 (four bones, the depth pass's first four), its feed cover 3 (7).
 constexpr HeldMagBones kM60Bones{.gun = &m60rows::kMag, .colour = m60rows::kBoxBone, .spareColour = -1, .roundsCount = 0, .roundsStart = 0, .rounds = 0,
@@ -13551,6 +13578,13 @@ constexpr HeldKind kHeldKinds[] = {
      {m39rows::kMuzzle[0], m39rows::kMuzzle[1], m39rows::kMuzzle[2]}, {m39rows::kPort[0], m39rows::kPort[1], m39rows::kPort[2]},
      {m39rows::kRightPalm[0], m39rows::kRightPalm[1], m39rows::kRightPalm[2]}, {m39rows::kLeftPalm[0], m39rows::kLeftPalm[1], m39rows::kLeftPalm[2]},
      &kM39Bones, m39rows::kDepth, m39rows::kSpreadRow, m39rows::kShape, m39rows::kBodyStart, m39rows::kDepthFrame, m39rows::kDepthStart, 0.0f, false, false, kOptInM39},
+    // The Type 88 (its dump and the game's own empty reload recorded on our server, type88rows.h): belt fed from its left, its box across under it on a
+    // rail, its cover hinged at the front, frame bone 0 (in its depth pass too); its box's and cover's hands the game's own left hand's, its box's way
+    // the rail's part of its own reload's. Together mode only.
+    {type88rows::kBody, type88rows::kFrameBone, type88rows::kUp, {type88rows::kSights[0], type88rows::kSights[1], type88rows::kSights[2]},
+     {type88rows::kMuzzle[0], type88rows::kMuzzle[1], type88rows::kMuzzle[2]}, {type88rows::kPort[0], type88rows::kPort[1], type88rows::kPort[2]},
+     {type88rows::kRightPalm[0], type88rows::kRightPalm[1], type88rows::kRightPalm[2]}, {type88rows::kLeftPalm[0], type88rows::kLeftPalm[1], type88rows::kLeftPalm[2]},
+     &kType88Bones, type88rows::kDepth, type88rows::kSpreadRow, type88rows::kShape, type88rows::kBodyStart, -1, type88rows::kDepthStart, 0.0f, false, false, kOptInType88},
     // The M60E4 (its dump and the game's own empty reload recorded on our server, m60rows.h): belt fed from its left, its box a bone of its body on the
     // left, its cover hinged at the front, frame bone 5 (9 in its depth pass); its box's and cover's hands fitted on the game's own left hand, its box's
     // way its own reload's, a fist on its handle. Together mode only.
@@ -14636,7 +14670,7 @@ bool HeldOwnDraw(const DrawKey& key, bool body, const HeldKind& kind, const Held
             return true;
     const HeldMagBones* mag = kind.mag;
     if (mag && ((mag->roundsCount && key.indexCount == mag->roundsCount && key.startIndex == mag->roundsStart) || IsMagPart(*mag, key.indexCount, key.startIndex) ||
-                (mag->beltCount && key.indexCount == mag->beltCount && key.startIndex == mag->beltStart)))
+                IsBeltDraw(*mag, key.indexCount, key.startIndex)))
         return true;
     bool own = false;
     for (size_t n = 0; n < std::size(kHeldSights); ++n) {
@@ -15919,13 +15953,13 @@ bool DrawHeldPart(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, I
             const bool out = g_magOut.load(std::memory_order_relaxed);
             magHide = out || t.heldMagHidden;
             if (mag->beltCount && out) {  // (with the box out: not with the hand only closed on it)
-                if (count == mag->beltCount && start == mag->beltStart)
+                if (IsBeltDraw(*mag, count, start))
                     return true;
                 if (depth)
-                    std::memset(bones, 0, static_cast<size_t>(mag->beltDepthBones) * 48);
-            } else if (mag->beltCount && mag->gun->belt && ((count == mag->beltCount && start == mag->beltStart) || depth)) {
+                    std::memset(bones + mag->beltDepthFirst * 12, 0, static_cast<size_t>(mag->beltDepthBones) * 48);
+            } else if (mag->beltCount && mag->gun->belt && (IsBeltDraw(*mag, count, start) || depth)) {
                 for (int b = 0; b < mag->beltDepthBones && b < 5; ++b) {
-                    float* bone = bones + b * 12;
+                    float* bone = bones + ((depth ? mag->beltDepthFirst : 0) + b) * 12;
                     if (t.heldBeltDrawn) {  // hanging out of a new box, or in the hand
                         Compose(t.launcherPose, t.heldBeltBones[b], bone);
                     } else if (handmag::BeltOrder(*mag->gun->belt, b) >= t.heldBeltPieces) {  // gone through the feed: it shortens as it fires (from the box's end)
@@ -15967,7 +16001,7 @@ bool DrawHeldPart(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, I
                     g_heldLidKind = kind.bodyIndices;
                 } else if (!depth && t.heldLid > 0.0f && lidride::Tried(exact, drawnFrom != game, HeldSightsOwn(thisDraw, frameNow, kind.bodyIndices)) && g_heldLidKind == kind.bodyIndices &&
                            frameNow - g_heldLidFrame <= 2 &&
-                           !(mag->beltCount && count == mag->beltCount && start == mag->beltStart) && !IsMagPart(*mag, count, start) &&
+                           !IsBeltDraw(*mag, count, start) && !IsMagPart(*mag, count, start) &&
                            !(mag->roundsCount && count == mag->roundsCount && start == mag->roundsStart)) {
                     float turn[12], toFrame[12], about[12], move[12];
                     lidride::Turn(*mag->gun->belt, t.heldLid, turn);

@@ -1197,6 +1197,36 @@ inline constexpr float kM39Hull[22][3] = {
 inline constexpr loose::Spec kM39{.name = "m39gun", .boxMin = {-0.0450f, -0.0964f, -0.1529f}, .boxMax = {0.0450f, 0.1375f, 1.1579f}, .sweep = 0.0f, .sag = 0.0f,
     .massEmpty = 6.6000f, .massRound = 0.0254f, .capacity = 10, .bounce = 1.0000f, .keep = true, .hull = kM39Hull, .hullPoints = 22};
 
+// Type 88: 20703@0, frame bone 0, core bone 0 (4898 of 7462 vertices), nothing left out;
+// kept 9361 vertices; its middle (0.004 -0.053 0.431), its footprint 21.8 cm wide, no keel (it may stand on it); 22 hull points, the rest from 22.
+// added its belt lying in the feed (5202@20703).
+inline constexpr float kType88Hull[22][3] = {
+    {0.0936f, -0.2335f, 0.4591f},  // rest face
+    {0.0936f, -0.2322f, 0.3901f},  // rest face
+    {-0.1102f, -0.2325f, 0.4568f},  // rest face
+    {0.1073f, -0.0329f, 0.4334f},  // rest face
+    {0.0973f, -0.0254f, 0.3995f},  // rest face
+    {0.1144f, -0.0446f, 0.3995f},  // rest face
+    {0.0000f, 0.0270f, 1.1719f},  // gap
+    {0.0000f, 0.0173f, -0.0525f},  // gap
+    {-0.1197f, 0.0318f, 0.5933f},  // gap
+    {0.0000f, -0.1163f, -0.0448f},  // gap
+    {0.0000f, 0.0663f, 1.1045f},  // gap
+    {-0.1274f, -0.2152f, 0.3933f},  // gap
+    {0.1616f, -0.1485f, 0.4242f},  // gap
+    {0.0000f, 0.0021f, 1.1719f},  // gap
+    {-0.1197f, 0.0318f, 0.4858f},  // gap
+    {0.0354f, 0.0448f, 0.3962f},  // gap
+    {-0.0161f, 0.0020f, -0.0518f},  // gap
+    {-0.1102f, -0.2325f, 0.3933f},  // gap
+    {-0.0125f, 0.0146f, 1.1719f},  // gap
+    {-0.0149f, -0.1035f, -0.0445f},  // gap
+    {-0.1274f, -0.2152f, 0.4568f},  // gap
+    {0.0000f, 0.0530f, 0.4180f},  // extra
+};
+inline constexpr loose::Spec kType88{.name = "type88gun", .boxMin = {-0.0797f, -0.1540f, -0.1825f}, .boxMax = {0.0884f, 0.0479f, 1.0446f}, .sweep = 0.0f, .sag = 0.0f,
+    .massEmpty = 6.0000f, .massRound = 0.0130f, .capacity = 100, .bounce = 0.8000f, .keep = true, .hull = kType88Hull, .hullPoints = 22};
+
 // M60E4: 25248@2832, frame bone 5, core bone 5 (7451 of 10606 vertices), nothing left out;
 // kept 11870 vertices; its middle (0.027 0.015 0.373), its footprint 3.3 cm wide, its keel at x 0.000; 22 hull points, the rest from 21.
 // added its belt lying in the feed (2832@0).
@@ -1251,7 +1281,7 @@ inline constexpr float kM40a5Hull[22][3] = {
     {0.0130f, 0.0092f, 0.0734f},  // gap
     {0.0061f, -0.0991f, 0.3179f},  // gap
     {-0.0172f, -0.0118f, 0.8828f},  // gap
-    {0.0196f, -0.0158f, 0.1134f},  // gap
+    {0.0198f, -0.0031f, 0.8100f},  // extra
 };
 inline constexpr loose::Spec kM40a5{.name = "m40a5gun", .boxMin = {-0.0206f, -0.0851f, -0.0221f}, .boxMax = {0.0208f, 0.0979f, 1.1143f}, .sweep = 0.0f, .sag = 0.0f,
     .massEmpty = 6.6000f, .massRound = 0.0254f, .capacity = 10, .bounce = 1.0000f, .keep = true, .hull = kM40a5Hull, .hullPoints = 22};
@@ -1386,6 +1416,7 @@ inline constexpr Body kBodies[] = {
     {"a91", &kA91, {-0.0295f, -0.2030f, -0.0062f}, {0.0361f, 0.0869f, 0.6538f}, kMetal, 11},
     {"svd", &kSvd, {-0.0319f, -0.0831f, 0.0361f}, {0.0211f, 0.0879f, 1.2598f}, kMetal, 14},
     {"m39", &kM39, {-0.0498f, -0.1343f, -0.0481f}, {0.0450f, 0.0996f, 1.2627f}, kMetal, 20},
+    {"type88", &kType88, {-0.1274f, -0.2347f, -0.0552f}, {0.1616f, 0.0663f, 1.1719f}, kHeavy, 22},
     {"m60", &kM60, {-0.0780f, -0.1660f, -0.1432f}, {0.2103f, 0.1097f, 1.0322f}, kHeavy, 21},
     {"m40a5", &kM40a5, {-0.0571f, -0.1160f, 0.0696f}, {0.0207f, 0.0670f, 1.2061f}, kMetal, 14},
     {"sv98", &kSv98, {-0.0512f, -0.1342f, 0.0147f}, {0.0282f, 0.0880f, 1.2812f}, kMetal, 16},

@@ -203,17 +203,16 @@ int main() {
     const std::string skin = ReadAll("src/skin.cpp"), bolt = ReadAll("src/hands_turnbolt.inl");
     Check(Has(skin, "&kM40a5Bones, m40a5rows::kDepth, m40a5rows::kSpreadRow, m40a5rows::kShape, m40a5rows::kBodyStart, m40a5rows::kDepthFrame, m40a5rows::kDepthStart, 0.0f, false, false, kOptInM40a5}") &&
               Has(skin, "&kSv98Bones, sv98rows::kDepth, sv98rows::kSpreadRow, sv98rows::kShape, sv98rows::kBodyStart, sv98rows::kDepthFrame, sv98rows::kDepthStart, 0.0f, false, false, kOptInSv98}") &&
-              Has(skin, "kOptInM40a5 == 23") && Has(skin, "kOptInSv98 == 24") && togetherpolicy::ServerTriedRow(23) && togetherpolicy::ServerTriedRow(24) &&
-              !togetherpolicy::ServerTriedRow(25),
+              Has(skin, "kOptInM40a5 == 23") && Has(skin, "kOptInSv98 == 24") && togetherpolicy::ServerTriedRow(23) && togetherpolicy::ServerTriedRow(24),
           "their kHeldKinds rows, together mode only on our server (opt-ins 23 and 24)");
     Check(Has(skin, ".roundsCount = m40a5rows::kRoundsCount") && Has(skin, ".roundsCount = sv98rows::kRoundsCount") && Has(skin, "kM40a5Bones{.gun = &m40a5rows::kMag") &&
               Has(skin, "kSv98Bones{.gun = &sv98rows::kMag") && m40a5rows::kDepthMag == m40a5rows::kMagBone && sv98rows::kDepthMag == sv98rows::kMagBone &&
               m40a5rows::kDepthRound == 4 && sv98rows::kDepthRound == 4,
           "their magazines' bones (the depth pass's the body's, its rounds 4) and their rounds drawn apart go with the magazine");
     Check(m40a5rows::kSpreadRow == 34 && sv98rows::kSpreadRow == 35 && Has(skin, "m60rows::kSpreadRow + 1 == m40a5rows::kSpreadRow") &&
-              Has(skin, "std::size(kGuns) == sv98rows::kSpreadRow + 1") && Has(skin, "v == m40a5rows::kSpeed || v == sv98rows::kSpeed") &&
+              Has(skin, "sv98rows::kSpreadRow + 1 == type88rows::kSpreadRow") && Has(skin, "v == m40a5rows::kSpeed || v == sv98rows::kSpeed") &&
               m40a5rows::kSpeed == 490.0f && sv98rows::kSpeed == 520.0f,
-          "their spread rows after the M60E4's, the table's last, at 490 and 520 m/s");
+          "their spread rows after the M60E4's, the Type 88's after them, at 490 and 520 m/s");
     Check(Has(bolt, "loaded > g_boltLoadedWas && g_seatedAt && now - g_seatedAt < kBoltSeatedByHandMs") && Has(bolt, "the chamber as it was (work the bolt)"),
           "a magazine seated by hand keeps the chamber as it was (no live round till the bolt is worked)");
     Check(Has(bolt, "} else if (loaded < g_boltLoadedWas && skin::MagazineOut()) {") &&

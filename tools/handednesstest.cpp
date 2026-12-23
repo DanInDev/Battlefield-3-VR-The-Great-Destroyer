@@ -91,6 +91,7 @@
 #include "../src/svdrows.h"
 #include "../src/m39rows.h"
 #include "../src/m60rows.h"
+#include "../src/type88rows.h"
 #include "../src/m40a5rows.h"
 #include "../src/sv98rows.h"
 #include "../src/m98brows.h"
@@ -396,6 +397,10 @@ const Named kLeftTables[] = {
     {"src/magposes/a91.h", "kA91Fingers", magposes::kA91Fingers},
     {"src/magposes/svd.h", "kSvdFingers", magposes::kSvdFingers},
     {"src/magposes/m39.h", "kM39Fingers", magposes::kM39Fingers},
+    {"src/magposes/type88.h", "kType88Fingers", magposes::kType88Fingers},
+    {"src/magposes/type88_lever_over.h", "kType88LeverOverFingers", magposes::kType88LeverOverFingers},
+    {"src/magposes/type88_lever_under.h", "kType88LeverUnderFingers", magposes::kType88LeverUnderFingers},
+    {"src/magposes/type88_lid.h", "kType88LidFingers", magposes::kType88LidFingers},
     {"src/magposes/m60.h", "kM60Fingers", magposes::kM60Fingers},
     {"src/magposes/m60_lever_over.h", "kM60LeverOverFingers", magposes::kM60LeverOverFingers},
     {"src/magposes/m60_lever_under.h", "kM60LeverUnderFingers", magposes::kM60LeverUnderFingers},
@@ -501,6 +506,10 @@ const NamedHold kHolds[] = {
     {"src/magposes/a91.h", "kA91Hold", magposes::kA91Hold},
     {"src/magposes/svd.h", "kSvdHold", magposes::kSvdHold},
     {"src/magposes/m39.h", "kM39Hold", magposes::kM39Hold},
+    {"src/magposes/type88.h", "kType88Hold", magposes::kType88Hold},
+    {"src/magposes/type88_lever_over.h", "kType88LeverOverHold", magposes::kType88LeverOverHold},
+    {"src/magposes/type88_lever_under.h", "kType88LeverUnderHold", magposes::kType88LeverUnderHold},
+    {"src/magposes/type88_lid.h", "kType88LidHold", magposes::kType88LidHold},
     {"src/magposes/m60.h", "kM60Hold", magposes::kM60Hold},
     {"src/magposes/m60_lever_over.h", "kM60LeverOverHold", magposes::kM60LeverOverHold},
     {"src/magposes/m60_lever_under.h", "kM60LeverUnderHold", magposes::kM60LeverUnderHold},
@@ -551,6 +560,7 @@ const GunRow kGuns[] = {
     {"SVD", &svdrows::kMag},  // (svdrows.h)
     {"M39 EMR", &m39rows::kMag},  // (m39rows.h)
     {"M60E4", &m60rows::kMag},  // (m60rows.h)
+    {"Type 88", &type88rows::kMag},  // (type88rows.h)
     {"M40A5", &m40a5rows::kMag},  // (m40a5rows.h)
     {"SV-98", &sv98rows::kMag},   // (sv98rows.h)
     {"M98B", &m98brows::kMag},    // (m98brows.h)

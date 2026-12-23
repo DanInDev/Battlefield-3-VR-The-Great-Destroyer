@@ -41,6 +41,7 @@
 #include "../src/bodyfit.h"
 #include "../src/gunbody.h"
 #include "../src/magposes.h"
+#include "../src/type88rows.h"
 #include "../src/m60rows.h"  // (its belt's laid table comes with its header)
 #include "meshdump.h"
 
@@ -90,6 +91,8 @@ struct Gun {
     int most = 0;          // its hull's points at most, 0 a gun's 22 (bodyfit::kMostHull): a launcher's own, up to bodyfit::kMostHullLauncher (the Javelin's 64)
     bool trueRest = false; // loose::Spec::trueRest (the Javelin's; false every other gun's): it rests only as the physics have it, never tipped, and at
                            // rest only with its middle over what it touches
+    float pin[3] = {};     // a vertex kept as its hull's last point, in place of the gap point there (all 0: none): the Type 88 lying on its top stood on its
+                           // cover's edges, the cover's middle 11 mm in the ground (bodytest's b1, b3), its 22 points spent on wider gaps
 };
 
 const Part kTape{60, 2304, 0, 4, nullptr, 0, "its box's tape"};
@@ -127,6 +130,7 @@ const Part kSaiga12kMag{1176, 0, 0, -1, kSaiga12kMagRest, 1, "its magazine (a me
 // The PKP (Operation Swordbreaker, dumped 2026-11-18): its box is the body's own bone 0 (as the M240's is its body's), so it's in the body; its belt is a draw
 // of its own (2310/0), lying in the feed as handmag draws it.
 const Part kPkpBelt{2310, 0, 0, -1, magposes::kPkpBeltLaid, 5, "its belt lying in the feed"};
+const Part kType88Belt{5202, 20703, 0, -1, magposes::kType88BeltLaid, 5, "its belt lying in the feed"};
 const Part kM60Belt{2832, 0, 0, -1, magposes::kM60BeltLaid, 4, "its belt lying in the feed"};
 
 const Gun kGuns[] = {
@@ -214,12 +218,16 @@ const Gun kGuns[] = {
     // The M40A5 and the SV-98 (dumped live 2026-12-22, build\m40a5live and build\sv98live; m40a5rows.h, sv98rows.h): frame bones 3 and 2; the trigger 0,
     // the bolt 1 and the magazine (2; 3) move. 6.6 kg (the M40A5's figure without its scope, gunweights.h's before) and 5.8 kg (the SV-98's, empty);
     // ten rounds as the game counts them.
-    {"m40a5", "M40A5", "M40a5", 14127, 0, 3, 3, 1u << 0 | 1u << 1 | 1u << 2, 6.6f, 0.0254f, 10, 1.0f, kMetal, false, {}, {}, {}},
+    {"m40a5", "M40A5", "M40a5", 14127, 0, 3, 3, 1u << 0 | 1u << 1 | 1u << 2, 6.6f, 0.0254f, 10, 1.0f, kMetal, false, {}, {}, {}, 0.0f, 0.0f, 0, false, {0.0198f, -0.0031f, 0.8100f}},
     {"sv98", "SV-98", "Sv98", 16866, 0, 2, 2, 1u << 0 | 1u << 1 | 1u << 3, 5.8f, 0.022f, 10, 1.0f, kMetal, false, {}, {}, {}},
     // The M60E4 (dumped live 2026-12-22, build\m60live, m60rows.h): frame bone 5; its handle 0, the box's spout 1, its box 2 and feed cover 3 move (the
     // carrying handle 4 doesn't); its belt drawn apart (four bones). 10.0 kg (gunweights.h's figure, empty); a 7.62x51 round with its link 25 g; 100 as the
     // game counts its box. As heavy as the PKP to the ear. No research box.
     {"m60", "M60E4", "M60", 25248, 2832, 5, 5, 1u << 0 | 1u << 1 | 1u << 2 | 1u << 3, 10.0f, 0.025f, 100, 0.8f, kHeavy, false, {kM60Belt}, {}, {}},
+    // The Type 88 (dumped live 2026-12-23, build\type88live, type88rows.h): frame bone 0; its handle 1, trigger 2, box 3 and feed cover 4 move; its belt
+    // drawn apart (five bones; its tips' second draw lies within it). 6.0 kg and 13 g a round (gunweights.h's figures before), 100 as the game counts
+    // its box. As heavy as the PKP to the ear. No research box.
+    {"type88", "Type 88", "Type88", 20703, 0, 0, 0, 1u << 1 | 1u << 2 | 1u << 3 | 1u << 4, 6.0f, 0.013f, 100, 0.8f, kHeavy, false, {kType88Belt}, {}, {}, 0.0f, 0.0f, 0, false, {0.0f, 0.0530f, 0.4180f}},
     // The 870 MCS (src/r870rows.h: from the game's own files, never dumped in play): frame bone 3; its carrier 1 and its slide 2 (the fore-end and its
     // bolt) move; its sights' dots (24/12696) lie inside its box and its shells are in its tube, so no part drawn apart is added. Its dump is the mesh
     // as gamesounds --mesh writes it, its palette the skeleton at rest (pumptest --rest). 3.4 kg (the 870 MCS's public figure with its 18-inch barrel);
@@ -795,6 +803,10 @@ Fitted FitGun(const std::string& dir, const Gun& g) {
     if (!out.r.ok) {
         out.why = std::string("the fit refused it: ") + out.r.why;
         return out;
+    }
+    if ((g.pin[0] != 0.0f || g.pin[1] != 0.0f || g.pin[2] != 0.0f) && out.r.hullPoints > 0) {
+        std::memcpy(out.r.hull[out.r.hullPoints - 1], g.pin, sizeof(g.pin));
+        out.r.what[out.r.hullPoints - 1] = bodyfit::kExtra;
     }
     out.mesh.tris = tris;
     // What the fit kept (for the pictures and bodytest): every corner of a triangle with none on a bone left out.

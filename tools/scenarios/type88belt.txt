@@ -1,0 +1,34 @@
+title the Type 88's belt reloaded by a scripted left hand, then a burst, on a server (#75, headset row 164)
+# heldtest starts again only from 0. standin 1: the gun held with nobody in the headset.
+bench set "standin 1"
+sim 0 left lost
+sim 0 right lost
+bench set "heldtest 0"
+rcon bfvr.sync give {me} Weapons/Type88/U_Type88 0
+bench key 1
+wait 6
+rcon bfvr.sync ammo {me} empty
+wait 1
+# the cover up, the box off along its rail, a fresh one on, the belt laid, the cover shut, the handle
+bench set "heldtest 7"
+log 4 Held magazine: the lid's up
+log 4 Held magazine: pulled out by hand
+log 6 Held magazine: near the well: going home by itself
+log 6 Held magazine: the belt's in the feed
+log 5 Held magazine: the lid's shut
+log 6 Held magazine: the lever let go of, drawn 1[0-9][0-9] mm
+log 2 Held magazine: a round chambered
+wait 1
+rcon bfvr.sync ammo {me}
+answer Type88/Type88 99/0 .*last=\S+ in, Weapons/Type88/Type88 0/400 -> 99/301
+bench set "heldtest 0"
+# the right hand back on the gun, and a short burst: the server's count down
+sim 0 right 0.10 -0.50 -0.12 0 -20 0
+sim 0.6 right squeeze 1 over 0.1
+sim 0.9 right 0.15 -0.25 -0.35 0 0 0 over 0.3
+wait 3
+sim 0 right trigger 1
+sim 0.4 right trigger 0
+wait 2
+rcon bfvr.sync ammo {me}
+answer Type88/Type88 9[0-7]/0

@@ -102,6 +102,7 @@
 #include "../src/a91rows.h"
 #include "../src/svdrows.h"
 #include "../src/m39rows.h"  // (its fitted magazine table comes with its header, as the street guns')
+#include "../src/type88rows.h"  // (its box's, lid's and handle's tables come with its header)
 #include "../src/m60rows.h"  // (its box's, lid's and handle's tables come with its header)
 #include "../src/m40a5rows.h"  // (their base grips come with their headers)
 #include "../src/sv98rows.h"
@@ -819,6 +820,8 @@ const Named kShipped[] = {
     {"magposes::kL85a2Fingers", magposes::kL85a2Fingers},
     {"magposes::kA91Fingers", magposes::kA91Fingers},
     {"magposes::kSvdFingers", magposes::kSvdFingers},
+    {"magposes::kType88Fingers", magposes::kType88Fingers}, {"magposes::kType88LidFingers", magposes::kType88LidFingers},  // (the Type 88's, fitted 2026-12-23 from its own reload)
+    {"magposes::kType88LeverOverFingers", magposes::kType88LeverOverFingers}, {"magposes::kType88LeverUnderFingers", magposes::kType88LeverUnderFingers},
     {"magposes::kM60Fingers", magposes::kM60Fingers}, {"magposes::kM60LidFingers", magposes::kM60LidFingers},  // (the M60E4's, fitted 2026-12-22 from its own reload)
     {"magposes::kM60LeverOverFingers", magposes::kM60LeverOverFingers}, {"magposes::kM60LeverUnderFingers", magposes::kM60LeverUnderFingers},
     {"magposes::kM40a5Fingers", magposes::kM40a5Fingers}, {"magposes::kM40a5BaseFingers", magposes::kM40a5BaseFingers},  // (fitted 2026-12-22: by the middle, by the floor plate)

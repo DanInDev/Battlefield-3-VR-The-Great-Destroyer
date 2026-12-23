@@ -736,7 +736,7 @@ int main(int argc, char** argv) {
             outer = nullptr;
         const float footprint = outer ? outer->footprint : footprintOf(*b.spec);
         rows.push_back({b.shape, b.spec, b.hullMin, b.hullMax, b.restFrom, outer, footprint, footprint < 0.04f, true, std::strcmp(b.shape, "at4") == 0,
-                        std::strcmp(b.shape, "pkp") == 0 || std::strcmp(b.shape, "sv98") == 0, b.spec->hullPoints > bodyfit::kMostHull});
+                        std::strcmp(b.shape, "pkp") == 0 || std::strcmp(b.shape, "sv98") == 0 || std::strcmp(b.shape, "type88") == 0, b.spec->hullPoints > bodyfit::kMostHull});
         rows.back().footKnown = outer != nullptr;
         rows.back().leansOnBox = std::strcmp(b.shape, "m60") == 0;
     }

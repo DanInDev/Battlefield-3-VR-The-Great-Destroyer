@@ -902,6 +902,11 @@ target_link_libraries(m39test PRIVATE OpenXR::headers)
 add_executable(m60test tools/m60test.cpp)
 target_compile_definitions(m60test PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 target_link_libraries(m60test PRIVATE OpenXR::headers)
+# The Type 88 (src/type88rows.h, 2026-12-23), as m60test the M60E4: its rows, its belt drawn twice (HeldMagBones::beltAlsoCount) and after its body in the
+# depth pass (beltDepthFirst), its box's way along its rail; against its dump and the game's own empty reload (build\type88live, skipped without them).
+add_executable(type88test tools/type88test.cpp)
+target_compile_definitions(type88test PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+target_link_libraries(type88test PRIVATE OpenXR::headers)
 
 # The M40A5's and the SV-98's magazines by hand (src/m40a5rows.h, src/sv98rows.h, 2026-12-22): their rows (no handle, their bolts turnbolt's, held by the
 # floor plate, top, hook, grab, back edges and the well's lip on the box, the M40A5's rocked in and the SV-98's straight), their kHeldKinds rows together

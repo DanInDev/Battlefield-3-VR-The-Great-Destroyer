@@ -238,6 +238,9 @@ constexpr Emitter kEmitters[] = {
     {"m39", casings::k762, {-0.012f, 0.070f, 0.470f}, {0.0f, 0.0f, 0.0f}, {0.0f, 9.0f, 0.0f}, {-1.0f, 0.8f, -0.3f}, {-0.8f, 1.0f, -0.2f}, 1.5f, 3.0f, 1.0f, 4.0f, 1.0f},
     // The M60E4 (m60rows.h kPort, the learner's: the receiver's right; its shell effect not read: the PKP's 7.62 and its throw, right and down).
     {"m60", casings::k762, {-0.017f, 0.050f, 0.250f}, {10.568f, -1.214f, -155.0f}, {10.568f, -1.214f, -155.0f}, {-1.0f, 0.8f, -0.3f}, {-0.8f, 1.0f, -0.2f}, 1.0f, 3.0f, 1.0f, 4.0f, 1.5f},
+    // The Type 88 (type88rows.h kPort, the learner's: the receiver's right; its shell effect not read: the PKP's throw, right and down). Its 5.8x42 is a
+    // little longer and thicker than a 5.56: that case.
+    {"type88", casings::k556, {-0.017f, 0.050f, 0.250f}, {10.568f, -1.214f, -155.0f}, {10.568f, -1.214f, -155.0f}, {-1.0f, 0.8f, -0.3f}, {-0.8f, 1.0f, -0.2f}, 1.0f, 3.0f, 1.0f, 4.0f, 1.5f},
     // The P90 (the game's own files, Weapons/P90/P90, 2026-12-09; p90rows.h; the street guns' lane): FX_ShellEjection_46mm, the MP7's own effect, at
     // (0 -0.05 0.2), turned (0 -15 90): its throw, the MP7's, turned down out of the bottom behind the grip, as the real P90 throws them; not turned again
     // zoomed (UseZoomRotation false). Its brass as the 9 mm's, the nearest the table has to the 5.7x28 (FLAGGED: a 5.7 case is bottlenecked, 9 mm
