@@ -9,12 +9,14 @@ bench key 1
 wait 6
 rcon bfvr.sync ammo {me} empty
 wait 1
+rcon bfvr.sync ammo {me}
 answer Remington870MCS 0/0
 bench set "shelltest 1"
 wait 13
 bench set "shelltest 0"
 wait 1
-answer Remington870MCS 2/0
+rcon bfvr.sync ammo {me}
+answer Remington870MCS 2/0 .*last=\S+ shell, \S+ 1/49 -> 2/48
 bench set "shelltest 4"
 wait 3
 bench set "shelltest 0"
@@ -25,4 +27,5 @@ wait 3
 sim 0 right trigger 1
 sim 0.05 right trigger 0
 wait 1
+rcon bfvr.sync ammo {me}
 answer Remington870MCS 1/0
