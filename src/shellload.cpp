@@ -262,6 +262,7 @@ struct State {
     bool rearm = false;         // a shell pulled out or knocked back: not in again until it's been taken away
     float entryNose[3] = {};    // a gun's own catch: the hand's shell's nose on the gun as it went onto the way, and where on the way it went on
     float entryU = 0.0f;
+    float roll = 0.0f;          // ... and its turn about the shell's line against the way's (Gun::keepRoll; else 0)
     float shellRoom[12] = {};   // its bone in the room as last known (a hand unseen keeps it there)
     bool haveRoom = false;
     float lastAt[3] = {};       // ... its base there a frame ago, and that frame's length (its speed when let go of)
@@ -361,6 +362,16 @@ void ShellOnPath(const Gun& gun, float u, float* out) {
     float base[3], tilt = 0.0f, yaw = 0.0f;
     PathAt(gun, std::clamp(u, 0.0f, PathLength(gun)), base, tilt, yaw);
     ShellAt(gun, base, tilt, yaw, out);
+}
+
+void RollShell(const Gun& gun, float roll, float* shell) {
+    if (roll == 0.0f)
+        return;
+    const float c = std::cos(roll), s = std::sin(roll), x = gun.baseOnBone[0], y = gun.baseOnBone[1];
+    const float turn[12] = {c, -s, 0.0f, x - c * x + s * y, s, c, 0.0f, y - s * x - c * y, 0.0f, 0.0f, 1.0f, 0.0f};
+    float out[12];
+    Compose(shell, turn, out);
+    std::memcpy(shell, out, sizeof(out));
 }
 
 void ShellInPort(const Gun& gun, float* out) {
@@ -519,6 +530,7 @@ Result Update(const Frame& f) {
             // Let go of part way: it falls out of the port from where it was.
             float on[12], view[12];
             ShellOnWay(*gun, g.u, on);
+            RollShell(*gun, g.roll, on);
             Compose(f.gunPose, on, view);
             g.velocity[0] = g.velocity[1] = g.velocity[2] = 0.0f;
             DropFromHand(r, f, view, false);
@@ -621,6 +633,15 @@ Result Update(const Frame& f) {
                         } else {
                             float off = 0.0f;
                             g.u = std::max(AlongWay(*gun, base, bestU, length, off), -kEnterReach);
+                        }
+                        g.roll = 0.0f;
+                        if (gun->keepRoll) {
+                            // (The hand's shell seen from the way's: its turn about z, whatever its lean.)
+                            float on[12], back[12], lean[12];
+                            ShellOnWay(*gun, g.u, on);
+                            InvertRigid(on, back);
+                            Compose(back, shellGun, lean);
+                            g.roll = std::atan2(lean[4] - lean[1], lean[0] + lean[5]);
                         }
                         r.entered = true;
                     } else if (f.tubeFull) {
@@ -785,6 +806,7 @@ Result Update(const Frame& f) {
         r.side = g.side;
         float on[12], inverse[12];
         ShellOnWay(*gun, g.u, on);
+        RollShell(*gun, g.roll, on);
         InvertRigid(g_inGloveGun[g.side], inverse);
         Compose(on, inverse, g.gloveOnGun);
         g.glove = std::min(1.0f, g.glove + dt / 0.08f);

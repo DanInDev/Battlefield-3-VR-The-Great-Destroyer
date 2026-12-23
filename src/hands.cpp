@@ -3539,6 +3539,8 @@ shellload::Result TubeByHand(const skin::HandTargets& t, const float* headPose, 
         InvertRigid(sf.gunPose, toGun);
         auto withShell = [&](const float* onGun) {
             Compose(sf.gunPose, onGun, shellView);
+            if (gun->keepRoll)
+                shellload::RollShell(*gun, shellload::kFromUnder, shellView);  // (the DAO-12's gate from under the gun)
             shellload::GloveFor(0, shellView, glove);
         };
         auto ease = [](float from, float to, float now) {

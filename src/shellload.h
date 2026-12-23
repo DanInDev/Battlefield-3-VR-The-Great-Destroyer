@@ -68,6 +68,9 @@ struct Gun {
     const float (*fingers)[12] = nullptr;
     // How far its nose is turned to the gun's left at each key (degrees, about y, after the tilt): the DAO-12's, whose gate takes it in from the right.
     float keyYaw[8] = {};
+    // The hand on the way in keeps its own turn about the shell's line, as it came (a shell is round), instead of the fitted hold's: the DAO-12's gate is on
+    // the gun's right, where a left hand held as fitted goes through the receiver and one from below doesn't.
+    bool keepRoll = false;
 };
 extern const Gun kM1014;
 // The shell's base's middle on its bone in the hold as it was fitted (SetHold: the M1014's shell, shellposes.h). Another gun's shell (the 870's: the same
@@ -169,6 +172,10 @@ float PathLength(const Gun& gun);
 void ShellOnPath(const Gun& gun, float u, float* out);
 // ... lying in the ejection port.
 void ShellInPort(const Gun& gun, float* out);
+// The shell so placed turned about its own line by roll (radians, in place); and the turn at which a left hand's shell brings the hand from under the gun
+// rather than from its left (a scripted hand's, for Gun::keepRoll).
+void RollShell(const Gun& gun, float roll, float* shell);
+inline constexpr float kFromUnder = -80.0f * 3.14159265f / 180.0f;
 // The glove of this side that holds a shell whose bone is at shellView (the view's space), as the hold has it (for the last gun Update had; the M1014's
 // before any).
 void GloveFor(int side, const float* shellView, float* glove);

@@ -70,13 +70,14 @@ constexpr float kId[12] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
 const shellload::Gun& kGun = dao12rows::kShells;
 
 struct Run {
-    bool took = false, entered = false, knock = false, pulledOut = false;
+    bool took = false, entered = false, knock = false, pulledOut = false, caught = false;
     int loaded = 0;
     float worst = 0.0f;  // the drawn shell's base off the way while on it
+    float palmTop = -1.0f, palmIn = 1.0f, turned = 0.0f;  // the drawn glove's palm while on it: its highest, its nearest to the gun's middle, and its turn off the hand's
 };
 // A shell taken at the belly by the hand `side` and carried to `offset` off the way's start, turned as it lies there (or about, backwards), then pushed
 // along the way's line. The gun, the head and the room are one space.
-Run Load(int side, const float* offset, bool backwards, bool full, bool locked) {
+Run Load(int side, const float* offset, bool backwards, bool full, bool locked, float roll = 0.0f) {
     Run run;
     shellload::Clear();
     shellload::SetHold(shellposes::kShellInGlove, shellposes::kFingers);
@@ -101,6 +102,7 @@ Run Load(int side, const float* offset, bool backwards, bool full, bool locked) 
             const float about[12] = {-1, 0, 0, 2 * kGun.baseOnBone[0], 0, 1, 0, 0, 0, 0, -1, kGun.baseOnBone[2] + kGun.noseOnBone[2]};
             Mul(shell, about, shell);
         }
+        shellload::RollShell(kGun, roll, shell);
         shellload::HandIn& h = f.hand[side];
         h.tracked = true;
         shellload::GloveFor(side, shell, h.glove);
@@ -111,6 +113,7 @@ Run Load(int side, const float* offset, bool backwards, bool full, bool locked) 
         run.entered = run.entered || r.entered;
         run.knock = run.knock || r.fullKnock;
         run.pulledOut = run.pulledOut || r.pulledOut;
+        run.caught = run.caught || r.caught;
         run.loaded += r.loaded ? 1 : 0;
         if (r.lineShell) {
             float base[3], best = 1.0f;
@@ -122,6 +125,14 @@ Run Load(int side, const float* offset, bool backwards, bool full, bool locked) 
                 best = std::fmin(best, Gap(base, p));
             }
             run.worst = std::fmax(run.worst, best);
+            const float palm[3] = {side ? -0.537f : 0.537f, 1.098f, 0.207f};
+            float at[3], back[12], lean[12];
+            At(r.gloveOnGun, palm, at);
+            run.palmTop = std::fmax(run.palmTop, at[1]), run.palmIn = std::fmin(run.palmIn, std::fabs(at[0]));
+            Inverse(h.glove, back);
+            Mul(back, r.gloveOnGun, lean);
+            if (!run.caught)  // (past the catch the shell runs on ahead of the hand, straightening)
+                run.turned = std::fmax(run.turned, std::acos(std::fmin(1.0f, (lean[0] + lean[5] + lean[10] - 1.0f) * 0.5f)) * 57.29578f);
         }
     }
     return run;
@@ -185,6 +196,12 @@ int main(int argc, char** argv) {
         const Run a = Load(side, none, false, false, false);
         Check(a.took && a.entered && a.loaded == 1 && !a.pulledOut && a.worst < 0.002f, "2  the %s hand: taken, in at the gate, home once (%d), on the way within %.1f mm", who, a.loaded,
               a.worst * 1000.0f);
+        // (The receiver over the gate: x within 3.2 cm of the middle, down to y 0. A right hand as fitted is outside it, a left one from under is below it.)
+        const float roll = side ? 0.0f : shellload::kFromUnder;
+        const Run u = Load(side, none, false, false, false, roll);
+        Check(u.loaded == 1 && u.turned < 12.0f && (u.palmTop < -0.03f || u.palmIn > 0.06f),
+              "2  the %s hand %s: home once (%d), its own turn kept to the catch (within %.1f degrees), clear of the receiver (palm up to y %.3f, %.3f from the middle)", who,
+              side ? "as the game's" : "from under", u.loaded, u.turned, u.palmTop, u.palmIn);
         const Run b = Load(side, off, false, false, false);
         Check(b.loaded == 1, "2  the %s hand 2.5 cm off: home once (%d)", who, b.loaded);
         const Run c = Load(side, none, false, true, false);

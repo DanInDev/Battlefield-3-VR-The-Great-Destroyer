@@ -9,7 +9,7 @@
 //
 // Its reload, the game's (dao12_empty.bin): the LEFT hand winds the drum's key first and goes back to the front grip by 4.2 s; the RIGHT leaves the pistol grip
 // and loads every shell, one each 0.70 s, through the gate at the drum's right rear. By hand here: either hand, the one that isn't holding the gun; the
-// drum isn't wound (the game's own reload by X still winds it).
+// drum isn't wound (the game's own reload by X still winds it). The left hand comes from under the gun: it keeps its turn about the shell (Gun::keepRoll).
 
 #pragma once
 
@@ -68,6 +68,7 @@ inline constexpr shellload::Gun kShells = {
     magposes::kDao12ShellInGlove,
     magposes::kDao12ShellFingers,
     {30.0f, 24.0f, 16.0f, 10.4f, 5.0f, 0.5f, 0.0f, 0.0f},
+    true,
 };
 
 }  // namespace dao12rows
