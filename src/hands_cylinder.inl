@@ -286,6 +286,6 @@ void CylinderTargets(skin::HandTargets& t, const cylinder::Result& r) {
     } else if (r.chambersFull) {
         t.heldRounds = true;
         t.heldRoundsOnGun = true;
-        cylinder::LoaderOnAxis(*gun, r.swing, gun->middleZ - gun->loaderSeat + gun->loaderPush, t.heldRoundsPose);
+        cylinder::LoaderOnAxis(*gun, r.swing, gun->middleZ - gun->loaderSeat + gun->loaderPush + mp412rows::kRoundsHome, t.heldRoundsPose);
     }
 }

@@ -56,6 +56,9 @@ inline constexpr float kLoaderSeat = 0.0520f, kLoaderPush = 0.0164f;
 inline constexpr float kLoaderLine[2] = {0.0f, -0.0923f}, kLoaderKnob = 0.0955f, kLoaderFace = 0.1224f;
 inline constexpr float kLoaderMiddle[3] = {0.0f, -0.0923f, 0.1090f};
 inline constexpr float kRoundsOnLoader[3] = {0.0f, 0.0404f, 0.0034f};
+// Let go of, they drop on into the chambers till their rims (their backs at z kRimZ on their own bone) are on the cylinder's rear face: the game hides them
+// as the speedloader stops, 1.1 cm short of it; ours stay to be seen.
+inline constexpr float kRimZ = 0.1066f, kRoundsHome = 0.0110f;
 // The hand on it: the .44's knob pinch (loaderposes.h), that loader's bone's line at (0 -0.1330) and its knob's end at z 0.1058; this one's knob end is put
 // where that one's is: this bone's place on that bone. Its knob is 14 mm across, that one's 17: the pads 1.5 mm off it.
 inline constexpr float kOnTaurusLoader[3] = {0.0f, -0.1330f - kLoaderLine[1], 0.1058f - kLoaderKnob};

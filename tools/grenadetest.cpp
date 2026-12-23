@@ -2101,7 +2101,7 @@ void RowsThrowViewHold() {
                       // owner's-fixes lane of 2026-12-02)
                       (inHands("t.launcherLeftFree = launcherHands && (trackedLeft || rocketTesting || heldTesting) &&") ||
                        (inHands("lf.launcherHands = launcherHands;") && inHands("lf.trackedLeft = trackedLeft;") &&
-                        inHands("lf.testLeft = rocketTesting || heldTesting || shellTesting;") && inHands("t.launcherLeftFree = gameleft::LeftFree(lf);"))) &&
+                        inHands("lf.testLeft = rocketTesting || heldTesting || shellTesting || cylinderTesting;") && inHands("t.launcherLeftFree = gameleft::LeftFree(lf);"))) &&
                       inHands("if (launcherHeld && t.gun && t.rightOnPistol && !(t.launcherLeftFree && t.left) && skin::LeftHandOnRig(t.launcherGameHands, t.rigLeftHand)) {") &&
                       !inHands("launcherHeld || skin::ThrowHoldsLauncher()") && has(Squash(skin), "bool ThrowHoldsLauncher() {");
     Report("e6", "a throw with the SMAW in hand (throwview hands): kept the gun in hand for the hands through the hold (src\\hands.cpp's smawKept: its "

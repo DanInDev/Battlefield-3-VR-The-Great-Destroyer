@@ -485,6 +485,11 @@ int main() {
         Check(Dist(back, game) < 0.0015f, "its speedloader pushed home: (%.4f %.4f %.4f) in the barrel's frame, the game's (-0.0009 0.0401 0.0675)", back[0], back[1], back[2]);
         cylinder::LoaderOnAxis(rex, rex.open, rex.middleZ - rex.loaderSeat + rex.loaderPush, bone);
         Transform(bone, rex.loaderMiddle, mid);
+        cylinder::LoaderOnAxis(rex, 0.0f, rex.middleZ - rex.loaderSeat + rex.loaderPush + mp412rows::kRoundsHome, home);
+        const float rim[3] = {0.0f, 0.0f, mp412rows::kRimZ + mp412rows::kRoundsOnLoader[2]};
+        float rimAt[3];
+        Transform(home, rim, rimAt);
+        Check(rimAt[2] > rex.rear - 0.0010f && rimAt[2] < rex.rear + 0.0002f, "let go of, the rounds' rims are on the cylinder's rear face (z %.4f, the face %.4f)", rimAt[2], rex.rear);
         float turned[3];
         Transform(open, back, turned);
         Check(Dist(mid, turned) < 1e-5f, "... and open, turned with the barrel");

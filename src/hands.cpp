@@ -11670,7 +11670,7 @@ void Update(const XrPosef& head) {
     // pistol grip; the right while the left does. Held by its front grip alone and the hand not seen, the hold stays till it's back. (arms.txt "test
     // guard": the stand-in's left has no grip button, so its squeeze doesn't let go, as the handguard's below doesn't. It did: always none, it let go each
     // frame before recoil read the hold and the guard took it again after, "hold 0.00" on every held gun and the SMAW.)
-    if (launcherHands && supportSide == 0 && t.gun && t.left && !g_lining && !caseInHand && !rocketTesting && !heldTesting && !shellTesting) {
+    if (launcherHands && supportSide == 0 && t.gun && t.left && !g_lining && !caseInHand && !rocketTesting && !heldTesting && !shellTesting && !cylinderTesting) {
         LauncherSupport(t, 0, triggerTurn, triggerAnchor, triggerAt, launcherFront, heldByGrip || regripGlide, barrelHolder, headTurn);
     } else if (g_onLauncher && rocketTest != 3) {
         if (barrelHolder && supportSide == 0 && launcherKept && !t.gun && !g_lining) {
@@ -11753,7 +11753,7 @@ void Update(const XrPosef& head) {
     static bool s_guardHeld = false;
     static float s_guardFront[3] = {};
     static uint32_t s_guardFrontFor = 0;  // the launcher-pose gun the guard's place is on (0 none)
-    const bool guardFront = launcherHands && g_onLauncher && skin::LauncherSteer() && !caseInHand && !rocketTesting && !heldTesting && !shellTesting;
+    const bool guardFront = launcherHands && g_onLauncher && skin::LauncherSteer() && !caseInHand && !rocketTesting && !heldTesting && !shellTesting && !cylinderTesting;
     if (XrPosef standIn; heldByGrip && grasped.trigger == 1 && g_armTests.guard && t.gun && !gunAsleep && !trackedLeft && !pistolHeld && (!launcherHands || guardFront) &&
                          !g_holdOutOfReach && input::StandInLeftPose(standIn)) {
         MakeLeftOffset();
@@ -12248,7 +12248,7 @@ void Update(const XrPosef& head) {
                       !busyWithMag && !rocketOut.holding && !testing && shape && !(heldMag.side == 0 && heldMag.leverFingers) && !heldFlap.holding &&  // (exactly on a lever: it isn't to be pushed off it)
                       !(m320Out.side == 0 && m320Out.gloveBlend > 0.0f) &&  // (nor on the grenade launcher's round or barrel, as the game's hand is there)
                       !(shellOut.side == 0 && (shellOut.gloveBlend > 0.0f || shellOut.holding)) &&  // (nor with a shotgun's shell at its ports, or on its bolt handle)
-                      !shellTesting &&
+                      !shellTesting && !cylinderTesting &&
                       !g_leftOnGrip;  // (nor on the pistol grip the gun hangs from, its table not learned yet)
     if (!free)
         collide::Reset(g_collide);
@@ -12855,7 +12855,7 @@ void Update(const XrPosef& head) {
         gameleft::Frame lf;
         lf.launcherHands = launcherHands;
         lf.trackedLeft = trackedLeft;
-        lf.testLeft = rocketTesting || heldTesting || shellTesting;
+        lf.testLeft = rocketTesting || heldTesting || shellTesting || cylinderTesting;
         lf.gameMoves = g_launcherGameReload;
         lf.rightOnPistol = g_graspNow.holder == grasp::Holder::kHeld && g_graspNow.trigger == 1;
         lf.asBefore = g_gameLeftAsBefore.load(std::memory_order_relaxed);
