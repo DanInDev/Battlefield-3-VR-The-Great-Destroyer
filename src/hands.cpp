@@ -37,6 +37,7 @@
 #include "gameleft.h"
 #include "grasp.h"
 #include "drawrules.h"
+#include "drykept.h"
 #include "gunslots.h"
 #include "bagthrow.h"
 #include "grenadefree.h"
@@ -3976,6 +3977,7 @@ float g_rocketFingers = 0.0f;
 // "don't compromise any animations"). The left grip squeezed with the left palm within kLauncherReach of where the game's own
 // left palm sits takes hold; only the grip let go lets go, as the handguard. The glove eases onto the game's own left glove there, as
 // its animation has it just now (Update), and points the launcher as it does the M416 (steer.h; weapon.txt "launchersteer 0" not).
+drykept::State g_dryAway;    // the guns put away with their chambers empty
 bool g_heldDry = false;     // a gun with no button (handmag.cpp): run dry, its chamber empty until the lever's pulled
 // A held pistol's slide open on its stop with a fresh magazine in (the owner, 2026-12-06: "B and trigger"): either drops it, as the gun hand's thumb
 // on the slide stop. Ready as the last hands' frame had it; asked by input.cpp (1 B, 2 the trigger) and done on the next hands' frame. Any thread.
@@ -10890,7 +10892,9 @@ void Update(const XrPosef& head) {
         }
         if (magGun && magGun->foreslide && !skin::MagazineOut()) {  // (its grip slid out lets the drum go, but with a fresh one in and the chamber empty it chambers)
             int in = 0, more = 0;
-            hf.slideDrops = !(g_heldDry && ammo::Get(in, more) && in > 1);
+            // (Just seated, a server's count not back yet: neither, rather than the good drum on the ground.)
+            const bool justIn = g_seatedAt && GetTickCount64() - g_seatedAt < pickrules::kSeatCountsMs;
+            hf.slideDrops = !(g_heldDry && ((ammo::Get(in, more) && in > 1) || justIn));
         }
         heldMag = handmag::Update(hf);
         // (Whose hand its events are: the hand fed, or the last one on the frame it lets go of what it had. The left's lines as before; the right's say so.)
@@ -11037,13 +11041,16 @@ void Update(const XrPosef& head) {
         g_notchBlocked = magGun && heldMag.leverHeld;
         // Another gun: its chamber as it is, its lid and belt as they come. (Not a frame or two with no gun known.)
         static const handmag::Gun* s_dryGun = nullptr;
+        static ULONGLONG s_dryGunAt = 0;
         const int dryHandSlot = ammo::HandSlot();
         const uint32_t dryFiring = magGun ? static_cast<uint32_t>(ammo::FiringOf(dryHandSlot)) : 0u;
         if (magGun && magGun != s_dryGun) {
+            drykept::Away(g_dryAway, s_dryGun, g_heldDry);  // (nullptr, the first: kept nowhere)
             s_dryGun = magGun;
+            s_dryGunAt = GetTickCount64();
             g_heldLoadedWas = -1;
             g_heldFiringWas = dryFiring;
-            g_heldDry = ammo::Get(loadedNow, spareNow) && loadedNow <= 1 && !skin::MagazineOut();
+            g_heldDry = (ammo::Get(loadedNow, spareNow) && loadedNow <= 1 && !skin::MagazineOut()) || drykept::WasDry(g_dryAway, magGun);
             handmag::BeltReset();
         }
         // Run dry: no bolt held back on these, the chamber's simply empty until the lever's pulled with a magazine in. Its count coming up by itself is the game's own reload.
@@ -11078,10 +11085,10 @@ void Update(const XrPosef& head) {
                 handmag::BeltReset();
                 break;
             case pickrules::DrySeen::kNewGun:
-                g_heldDry = dry.dry;
+                g_heldDry = dry.dry || (drykept::WasDry(g_dryAway, magGun) && GetTickCount64() - s_dryGunAt < 1000);  // (its own firing state read a frame late)
                 handmag::BeltReset();
                 Log("Held magazine: another %s in slot %d (a new gun there, no round fired): %d rounds loaded, its chamber %s", drawnRow ? drawnRow->name : "gun",
-                    dryHandSlot, loadedNow, dry.dry ? "empty: a new magazine, then the lever" : "as its count is");
+                    dryHandSlot, loadedNow, g_heldDry ? "empty: a new magazine, then the lever" : "as its count is");
                 break;
             case pickrules::DrySeen::kNotDrawn:
                 if (!s_saidOther)
@@ -13197,6 +13204,7 @@ bool HeldChamberEmpty() {
 
 void HeldChambered(bool newLife) {
     g_heldDry = false;
+    g_dryAway = {};
     if (newLife) {
         g_heldLoadedWas = -1;
         g_heldFiringWas = 0;  // (its guns are new objects: met afresh, never another gun's)

@@ -808,7 +808,7 @@ inline DryOut SeeDry(const DryIn& in) {
         return out;
     }
     // (Its magazine out, the one left in the chamber fired: 2 -> 1, 1 being empty here (ammo::Get). A fresh magazine then needs the handle, as in a real
-    // one. The campaign leaves 1 as the magazine goes, so it isn't met there.)
+    // one. In the campaign a magazine taken out with one real round left writes 1 too: dry, as its count is.)
     if ((in.was > 1 && in.now <= 1 && !in.magOut) || (in.magOut && in.was == 2 && in.now <= 1))
         out.what = DrySeen::kRunDry;
     else if (in.was >= 0 && in.now > in.was + 4 && !in.seated && !in.seatedLately)

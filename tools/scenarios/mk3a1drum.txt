@@ -53,3 +53,23 @@ wait 1
 rcon bfvr.sync ammo {me}
 answer Jackhammer 7/0 .*last=\S+ in, \S+ 0/\d+ -> 7/\d+
 bench set "heldtest 0"
+# run dry, the drum out, the pistol drawn and the gun back: still dry, so the fresh drum needs the grip once more and stays in
+wait 2
+rcon bfvr.sync ammo {me} empty
+wait 1
+mark
+bench set "heldtest 1"
+log 4 Held magazine: the front grip slid out: the drum falls
+bench set "heldtest 0"
+bench key 2
+wait 2
+bench key 1
+wait 3
+mark
+bench set "heldtest 1"
+log 8 Held magazine: the front grip home again
+log 5 Held magazine: a round chambered
+wait 1
+rcon bfvr.sync ammo {me}
+answer Jackhammer 7/0 .*last=\S+ in, \S+ 0/\d+ -> 7/\d+
+bench set "heldtest 0"

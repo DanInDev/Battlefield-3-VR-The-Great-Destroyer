@@ -6,6 +6,7 @@
 
 #include <cstdio>
 
+#include "../src/drykept.h"
 #include "../src/magslots.h"
 
 using magslots::Set;
@@ -64,6 +65,20 @@ int main() {
         h.See(-1, nullptr, false);
         const bool gone = !h.See(-1, nullptr, false, 1100), next = !h.See(0, rifle);
         Check(moment && gone && next, "g4", "nothing carried for a moment: kept; for a second: a new soldier's guns have theirs in");
+    }
+    {
+        drykept::State s;
+        int a = 0, b = 0;
+        drykept::Away(s, nullptr, true);
+        drykept::Away(s, &a, true);
+        drykept::Away(s, &b, false);
+        const bool kept = drykept::WasDry(s, &a) && !drykept::WasDry(s, &b) && !drykept::WasDry(s, nullptr);
+        drykept::Away(s, &a, false);
+        int many[12] = {};
+        const bool cleared = !drykept::WasDry(s, &a);
+        for (int& m : many)
+            drykept::Away(s, &m, true);
+        Check(kept && cleared && drykept::WasDry(s, &many[11]), "g5", "a gun put away dry is dry when it's back, another isn't; put away chambered it's forgotten");
     }
     std::printf("%s (%d failed)\n", g_failures ? "FAILED" : "ALL PASS", g_failures);
     return g_failures;
