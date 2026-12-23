@@ -60,7 +60,8 @@ slot: `bfvr.sync give <me> <unlock> <slot>`, a sidearm in 1, else the give repla
   under its floorplate, `handmag.cpp` OnMagazine), and followed the gun's frame, not the well's, raked 16 degrees; `heldtest 1` does both now. And the
   M9 had a fault of its own: its body is the train scene's pistol (`skin.cpp` DrawBarePistol), so 5 s after it was drawn free hands slept ("the train
   pistol in hand"). That code is the campaign's alone now (`barestate::TrainPistol`). `heldtest` starts again only from `heldtest 0`.
-- **M1014, 870 MCS:** tubes, #38.
+- **M1014:** its shells by hand, #38. **870 MCS:** the pump by hand, its shells the game's reload: the hand on a shell isn't fitted (r870.md section 3); the
+  table said "by hand, not yet tried" till 2026-12-23.
 **The M416 on a server, 2026-12-23 (#116): by hand.** What stopped it: the pouch knows the M416 only while `ammo::RifleFiringInHand` is true, which asked
 for the server soldier's firing state, 0 on every VU client. In together mode the told slot stands for it now (`gunslots::Steady`: the M416 in the hands
 1.5 s). `tools\scenarios\m416mag.txt`, both simulated controllers: the seated magazine taken and drawn out, a fresh one from the belly, caught, home;

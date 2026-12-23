@@ -94,8 +94,8 @@ int main(int argc, char** argv) {
         std::printf("  not found:%s\n", missed.c_str());
     Check("5a: each gun of the guns' table finds its row (ACW-R's by its bracket too)", missing == 0 && found == 45);
     const gunstatus::Gun *svd = gunstatus::Find("PP-2000"), *mcs = gunstatus::Find("870 MCS"), *g36 = gunstatus::Find("G36C"), *m249 = gunstatus::Find("M249");
-    Check("5b: the PP-2000 says GAME RELOAD ONLY, the 870 MCS HAND RELOAD UNTRIED, the G36C and the M249 nothing",
-          svd && mcs && g36 && m249 && std::strcmp(gunstatus::Limit(*svd), "GAME RELOAD ONLY") == 0 && std::strcmp(gunstatus::Limit(*mcs), "HAND RELOAD UNTRIED") == 0 &&
+    Check("5b: the PP-2000 says GAME RELOAD ONLY, the 870 MCS too (its shells by hand are refused: r870rows.h), the G36C and the M249 nothing",
+          svd && mcs && g36 && m249 && std::strcmp(gunstatus::Limit(*svd), "GAME RELOAD ONLY") == 0 && std::strcmp(gunstatus::Limit(*mcs), "GAME RELOAD ONLY") == 0 &&
               !*gunstatus::Limit(*g36) && !*gunstatus::Limit(*m249));
     Check("5c: no row for a name not there, or a part of one", !gunstatus::Find("Knife") && !gunstatus::Find("ACW") && !gunstatus::Find("") && !gunstatus::Find(nullptr));
 

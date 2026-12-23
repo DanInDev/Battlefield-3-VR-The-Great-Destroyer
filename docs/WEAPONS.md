@@ -56,7 +56,7 @@ still to come for most of them.
 | M27 IAR | LMG | yes, its own fit | by hand | its own row (m27rows.h); by hand on our server 2026-12-22 |
 | M1014 | Shotgun | yes, its own fit | by hand | shells one at a time from the belly, each told to the server (#38, 2026-12-22) |
 | Saiga 12K | Shotgun | yes, its own fit | by hand |  |
-| 870 MCS | Shotgun | yes, its own fit | by hand, not yet tried on a server | shells one at a time, the pump by hand |
+| 870 MCS | Shotgun | yes, its own fit | game reload only (right A held) | the pump by hand; its shells by hand wait for the hand's own hold on one (r870rows.h kShellHoldFitted) |
 | USAS-12 | Shotgun | yes, learned (placeholder weight) | game reload only (right A held) |  |
 | DAO-12 | Shotgun | yes, learned (placeholder weight) | game reload only (right A held) |  |
 | Mk11 Mod 0 | Sniper rifle | yes, its own fit | by hand |  |
