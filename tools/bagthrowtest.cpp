@@ -140,6 +140,9 @@ void Names() {
     Check(bagthrow::SetDown(4) && bagthrow::SetDown(5) && !bagthrow::SetDown(1) && !bagthrow::SetDown(3) &&
               std::string(bagthrow::NameOf(3)) == "the C4" && std::string(bagthrow::NameOf(9)) == "nothing",
           "the mines set down, never thrown; C4 and the bags thrown; the names");
+    Check(bagthrow::ThrownByAim(3) && !bagthrow::ThrownByAim(0) && !bagthrow::ThrownByAim(1) && !bagthrow::ThrownByAim(2) && !bagthrow::ThrownByAim(4) &&
+              !bagthrow::ThrownByAim(5),
+          "C4 alone leaves the hand by the game's aim button (its fire is the detonator's); the M67, the bags and the mines by fire");
 }
 
 }  // namespace

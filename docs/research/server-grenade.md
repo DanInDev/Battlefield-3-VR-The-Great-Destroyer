@@ -57,6 +57,12 @@ kit's own C4** (the plain bench, deployed as Support from the deploy screen: the
 of 1080; Support's loadout M249, M1911, ammo box, C4): key 4 drew it (`C4/C4 1/2`), and neither an 80 ms click nor the left button held 1.5 s threw it, the
 mod's log saying nothing of it. So it isn't the given gadget nor the mod's hand; what the game wants for C4's throw is still open.
 
+**C4's throw found (2026-12-23): the aim button.** Its fire (fire logic 5) is the detonator's, so every try above pressed the wrong button. The plain
+bench, C4 given into slot 5 and drawn by key 4: fire held 400 ms left `C4/C4 1/5`; aim held 400 ms made it 1/4, aim held 1.2 s 1/3, each a new grenade
+entity on the server. The mod's throw now holds the aim button for C4 (`bagthrow::ThrownByAim`, input.cpp's ThrowStep) and fire for the rest. On the sim
+bench (`tools\scenarios\c4.txt`): thrown by the hand at 5.6 m/s and written into its shot by the server; a second let go still, half a metre ahead,
+then the VR trigger: set off, the thrower killed. The C4 stays drawn in the hand after a throw while any is left.
+
 **The radio beacon (the same evening):** the mod's 120 ms fire (three times, the beacon drawn at the glove and written) and the sim trigger held 1.4 s
 placed nothing; a real 80 ms click a little later placed it (the stock shot: a VehicleProjectile made at the eyes' height that didn't fall, the rifle back
 in hand). Not settled what differed (the beacon had left the glove by then; the stock hold delay 0.75 was back). The beacon, the T-UGS and the mortar

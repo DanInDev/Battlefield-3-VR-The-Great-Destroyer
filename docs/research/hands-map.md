@@ -124,7 +124,8 @@ their campaign rows don't host there. The crossbows have no unlock on our server
 
 The knife and the M67 are on the chest and in the hand (#35, #54, #55). The medic bag and the ammo box are thrown, let go of or put back by hand,
 the claymore and the M15 set down from the hand (2026-12-20, `bagthrow.h`, `hands_bagthrow.inl`, the server writing the gadget's shot, its start the hand:
-server-grenade.md; headset row 108). C4 goes the same way but wasn't thrown on the bench (given to an Assault: try a real Support kit).
+server-grenade.md; headset row 108). C4 goes the same way by the game's aim
+button (2026-12-23, `bagthrow::ThrownByAim`); the trigger, the game's fire, sets it off.
 
 ## Attachments (#78): stage 1 for four optics
 

@@ -175,6 +175,11 @@ inline const char* NameOf(int kind) {
 inline bool SetDown(int kind) {
     return kind == kClaymore || kind == kM15;
 }
+// Thrown by the game's aim button, not its fire: C4, whose fire is the detonator's (its fire logic 5; the bench of 2026-12-23: fire left its count at
+// 1/5, aim threw one, 1/5 -> 1/4). The others leave by fire. So with C4 out the VR trigger, the game's fire as ever, sets off what was thrown.
+inline bool ThrownByAim(int kind) {
+    return kind == kC4;
+}
 
 // A gadget's kind by its slot name (the told slots; itemrows' names), kNone for anything else.
 inline int GadgetOf(const char* name) {

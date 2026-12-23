@@ -6243,12 +6243,13 @@ void MpTest(int n) {
 
 // ---- #54: a grenade thrown along the arm ----
 // kAsked (a throw asked, any thread) -> kSelecting (G tapped till the M67 is in the hands) -> kSent (the throw on the bridge, the server's answer
-// awaited) -> kFiring (the fire button held kThrowFireMs: the game's throw, its hold-and-release let go) -> kIdle.
+// awaited) -> kFiring (the fire button, C4's the aim, held kThrowFireMs: the game's throw, its hold-and-release let go) -> kIdle.
 enum class GrenadeThrow { kIdle, kAsked, kSelecting, kSent, kFiring };
 std::atomic<int> g_throwState{static_cast<int>(GrenadeThrow::kIdle)};
 float g_throwVelocity[3] = {}, g_throwOffset[3] = {};
 const char* g_throwWho = "";
 int g_throwKind = 0;  // (#97: a gadget's throw, bagthrow's kind: already in the hand, no G; "Gadget:" in the log. 0 the M67)
+bool g_throwLeft = true;  // (the button this throw holds down: the fire's; C4's the aim's, bagthrow::ThrownByAim)
 ULONGLONG g_throwAt = 0, g_throwKeyUntil = 0;
 unsigned g_throwSeq = 0;
 constexpr ULONGLONG kThrowSelectMs = 1500, kThrowAnswerMs = 1000, kThrowFireMs = 120, kThrowKeyMs = 120;
@@ -6329,7 +6330,8 @@ void ThrowStep() {
                          : "not answered (a server without grenadethrow.lua: thrown as the game throws)",
                 now - g_throwAt);
             const Sender s(g_throwWho);
-            SendMouseButton(true, true);
+            g_throwLeft = !bagthrow::ThrownByAim(g_throwKind);
+            SendMouseButton(g_throwLeft, true);
             to(GrenadeThrow::kFiring);
         }
         break;
@@ -6337,7 +6339,7 @@ void ThrowStep() {
     case GrenadeThrow::kFiring:
         if (now - g_throwAt >= kThrowFireMs) {
             const Sender s(g_throwWho);
-            SendMouseButton(true, false);
+            SendMouseButton(g_throwLeft, false);
             to(GrenadeThrow::kIdle);
         }
         break;

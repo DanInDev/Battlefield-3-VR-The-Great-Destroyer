@@ -6,6 +6,7 @@
 #   tools\together-bench.ps1 pick                 the soldier card and DEPLOY on a client already open (start's last step)
 #   tools\together-bench.ps1 deploy               deploy again (after a death)
 #   tools\together-bench.ps1 click <fx> <fy> ...  clicks at fractions of the client window (the menus: customize, weapons, gadgets)
+#   tools\together-bench.ps1 press fire|aim [ms]   the fire (left) or aim (right) mouse button held ms (400) in the client window (C4 is thrown with aim)
 #   tools\together-bench.ps1 wheel <fx> <fy> <n>  the mouse wheel there, n notches (+ up, - down): a menu's list scrolled
 #   tools\together-bench.ps1 key <key> ...        the game's keys pressed in the client window, by scan code, 1.5 s apart: 1-9 the weapon slots
 #                                                 (2 the sidearm, 3 and 4 the gadgets), E use, F knife, G grenade, Q spot, R reload, Tab, Space
@@ -35,7 +36,7 @@
 # takes the focus whenever it's run. Screenshots and eye pictures stay out of the repository (beside the DLL, or a path outside the checkout).
 
 param(
-	[Parameter(Position = 0)][ValidateSet('install', 'start', 'pick', 'deploy', 'click', 'wheel', 'key', 'set', 'depth', 'lines', 'shot', 'burst', 'poses', 'stand', 'rcon', 'log', 'status', 'stop', 'sim')]
+	[Parameter(Position = 0)][ValidateSet('install', 'start', 'pick', 'deploy', 'click', 'press', 'wheel', 'key', 'set', 'depth', 'lines', 'shot', 'burst', 'poses', 'stand', 'rcon', 'log', 'status', 'stop', 'sim')]
 	[string]$Action = 'status',
 	[Parameter(Position = 1, ValueFromRemainingArguments = $true)] [string[]]$Rest = @(),
 	[string]$Install,
@@ -113,6 +114,16 @@ function Invoke-Click([double]$FX, [double]$FY, [switch]$Chained) {
 	$sx = $r.L + [int]($FX * ($r.R - $r.L)); $sy = $r.T + [int]($FY * ($r.B - $r.T))
 	[void][Bench]::SetCursorPos($sx, $sy); Start-Sleep -Milliseconds 150
 	[Bench]::mouse_event(0x2, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 80; [Bench]::mouse_event(0x4, 0, 0, 0, [UIntPtr]::Zero)
+}
+
+# The fire or aim button held in the client window's middle (a gadget with an aim action of its own: C4, #97).
+function Invoke-Press([string]$Button, [int]$Ms) {
+	$down, $up = switch ($Button) { 'fire' { 0x2, 0x4 } 'aim' { 0x8, 0x10 } default { throw "Not a button: '$Button' (fire, aim)" } }
+	$client = Get-Client
+	if (-not $client) { throw 'No VU client window.' }
+	Set-ClientFront $client.MainWindowHandle
+	[Bench]::mouse_event($down, 0, 0, 0, [UIntPtr]::Zero)
+	try { Start-Sleep -Milliseconds $Ms } finally { [Bench]::mouse_event($up, 0, 0, 0, [UIntPtr]::Zero) }
 }
 
 # The mouse wheel at a point (fractions of the client window): notches up (+) or down (-), for the menus' lists.
@@ -241,7 +252,12 @@ switch ($Action) {
 		if (-not $name) { $at = Get-Spot 'soldier'; Invoke-Click $at[0] $at[1] }  # the first soldier card
 		$deadline = (Get-Date).AddSeconds(150)
 		$name = $null
-		while ((Get-Date) -lt $deadline -and -not $name) { Start-Sleep 5; $name = Get-Human }
+		# (clicked again every 40 s: on 2026-12-23 the first click came before the cards took any, and the client stood there till the deadline)
+		$again = (Get-Date).AddSeconds(40)
+		while ((Get-Date) -lt $deadline -and -not $name) {
+			Start-Sleep 5; $name = Get-Human
+			if (-not $name -and (Get-Date) -gt $again) { $at = Get-Spot 'soldier'; Invoke-Click $at[0] $at[1]; $again = (Get-Date).AddSeconds(40) }
+		}
 		if (-not $name) { throw 'The client did not join within 150 s.' }
 		"joined as $name"
 		Start-Sleep 25
@@ -258,6 +274,12 @@ switch ($Action) {
 			"clicked $fx $fy"
 			if ($i + 2 -lt $Rest.Count) { Start-Sleep -Milliseconds 1200 }
 		}
+	}
+	'press' {
+		$ms = if ($Rest.Count -ge 2) { [int]$Rest[1] } else { 400 }
+		if (-not $Rest -or $ms -lt 1 -or $ms -gt 10000) { throw 'Usage: together-bench.ps1 press fire|aim [ms] (1 to 10000)' }
+		Invoke-Press $Rest[0] $ms
+		"pressed $($Rest[0]) $ms ms"
 	}
 	'key' {
 		# key <key> [<key> ...]: the game's keys, 1.5 s apart (a weapon switch's animation has time to play)
