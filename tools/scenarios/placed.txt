@@ -1,12 +1,14 @@
 title the radio beacon and the T-UGS set down by the hand that held them (#97, headset row 168)
-# The game places neither where the ground below isn't level and clear: a few steps from the spawn first. (Refused all the same: walk on and run it again.)
+# The game places neither right up against something: a fresh life first, its spawn in the open. (Refused all the same: run it again, another spawn.)
+rcon admin.killPlayer {me}
+wait 9
+bench deploy
+wait 4
 sim 0 head 0 0 0 0 0 0
 sim 0 left -0.30 -0.45 -0.15 0 0 0
 sim 0 right 0.20 -0.30 -0.20 0 0 0
 sim 0 right squeeze 0
 sim 0 left squeeze 0
-sim 0 left stick 0 1
-sim 1.2 left stick 0 0
 rcon bfvr.sync give {me} Weapons/Gadgets/RadioBeacon/U_RadioBeacon 5
 wait 2
 bench key 4
@@ -23,10 +25,9 @@ wait 2
 # to the right of the soldier and ahead, on the ground
 rcon bfvr.grenade near 3
 answer radiobeacon_projectile: -0\.[1-6]\d left, -?0\.[01]\d up, 0\.[4-9]\d ahead
+# the T-UGS from the same spot, on the other side
 bench key 1
 wait 3
-sim 0 left stick 0 1
-sim 1.0 left stick 0 0
 rcon bfvr.sync give {me} Weapons/Gadgets/T-UGS/U_UGS 5
 wait 2
 bench key 4

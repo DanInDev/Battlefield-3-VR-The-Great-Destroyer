@@ -174,7 +174,7 @@ inline const char* NameOf(int kind) {
 }
 // Set down, never thrown: a mine let go at any speed leaves the hand at 0 m/s (gadgetrules::LetGo: a placeable out of reach drops). The T-UGS and the
 // radio beacon stand on the ground straight below the start written for them, whatever its height (the game's own doing: the bench of 2026-12-23,
-// docs/research/server-grenade.md); where the ground there isn't level and clear the game places nothing and the hand keeps it.
+// docs/research/server-grenade.md); right up against something (a wall, a kerb, another gadget) the game places nothing and the hand keeps it.
 inline bool SetDown(int kind) {
     return kind == kClaymore || kind == kM15 || kind == kTugs || kind == kBeacon;
 }

@@ -73,8 +73,9 @@ placed nothing; a real 80 ms click a little later placed it (the stock shot: a V
 in hand). Not settled what differed (the beacon had left the glove by then; the stock hold delay 0.75 was back). (Settled 2026-12-23, below.) The lab's watch now also takes
 blueprints under `Gadgets` (their vehicles).
 
-**The beacon and the T-UGS by hand (2026-12-23).** What differed was the place: the game puts nothing down where the ground at the start isn't level and
-clear (a kerb, a wall close by), whatever the button, the press's length, the look or the wait; a few steps on, an 80 ms click places it. Both are
+**The beacon and the T-UGS by hand (2026-12-23).** What differed was the place: the game puts nothing down right up against something (a wall, a kerb,
+another placed gadget), whatever the button, the press's length, the look or the wait; a few steps on, an 80 ms click places it. Walking down a street in
+2 to 3 m steps, 9 of 10 T-UGSs stood (the tenth 0.4 m from the one before); wedged against an obstacle, none of ten. Both are
 vehicles (`ServerVehicleEntity`, `radiobeacon_projectile`, `t-ugs_vehicle`; `bfvr.grenade near` lists them), stood upright on the ground straight below the
 shot's start: the T-UGS's stock start, 1.5 m ahead at the eyes, stood it 1.58 m ahead at the feet's height. A written start is kept to the centimetre
 across: (0.30 left, -0.30 up, 0.60 ahead) stood it 0.30 left, 0.68 ahead, 0.00 up; (-0.40, -0.80, 0.80) at -0.40, 0.88, 0.00. So they're let go of as the
