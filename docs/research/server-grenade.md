@@ -77,6 +77,13 @@ let go still five times, from the hand (0.53 ahead, 1.39 up) straight to the gro
 wall where it met it. With nothing free on any side (a closet) it takes the freest, and the pack may still jump to it. For such tests use the server's
 position (`bfvr.grenade watch`), not `bfvr.sync report`'s feet, which are up to seconds old.
 
+**The mortar (2026-12-24):** its fire (120 ms is enough) sets up `m224_deployed` 1.5 m ahead of the player's facing and puts the player at it; E leaves it. It
+needs flat, free ground there, and the game draws a yellow outline where it would stand; without it nothing happens and the mortar stays in the hand (one
+spot refused it facing (-0.97, 0.24) and took it at (-0.85, -0.53); one already standing there refuses the next). It has no shot, so nothing is written:
+letting go presses fire (`bagthrow::WrittenByServer`). 11 of 11 tries in as many lives, 5 let go of and 6 by the trigger, sat at for up to 12 s.
+One client crash the first time, before the mortar had its row (C0000005 reading 0 at `vu.exe+318721`: `mov eax,[ecx]`, ecx from `[ebx+1C4h]`, in the function
+at 0x718700; the stack's next `+139BD5D`, `+C16DF1`, `+CC7020`), about 5 s after it was set up. It never came again; the cause isn't known.
+
 **The radio beacon (the same evening):** the mod's 120 ms fire (three times, the beacon drawn at the glove and written) and the sim trigger held 1.4 s
 placed nothing; a real 80 ms click a little later placed it (the stock shot: a VehicleProjectile made at the eyes' height that didn't fall, the rifle back
 in hand). Not settled what differed (the beacon had left the glove by then; the stock hold delay 0.75 was back). (Settled 2026-12-23, below.) The lab's watch now also takes
