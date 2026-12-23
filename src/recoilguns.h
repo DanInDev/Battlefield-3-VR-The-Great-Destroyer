@@ -771,7 +771,7 @@ inline constexpr Row kRows[] = {
       .roll = 0.9f, .yaw = 0.25f, .jitter = 0.1f, .burstFirst = 1.0f, .heldShare = 0.0f},
      0.0f, {1.0f, 1.0f, 1.0f, 0.75f, 0.75f, 0.5f, 0.75f, 0.5f}},
     // 93R: given, a placeholder: 1.0 cm, 4.0 deg
-    {"93R", "weapons/m93r/m93r", nullptr, recoil::Kind::kPistol, 12837, 900.0f, 380.0f, 21, 1,
+    {"93R", "weapons/m93r/m93r", "m93r", recoil::Kind::kPistol, 12837, 900.0f, 380.0f, 21, 1,
      {0.5f, -0.2f, 0.2f, 30.0f, 1.5f, 1.0f, 150.0f, 0.35f},
      {{0.5f, 0.5f}, {0.5f, 0.5f}, {0.5f, 0.5f}}, {{-0.2f, -0.2f}, {-0.2f, -0.2f}, {-0.2f, -0.2f}},
      {{0.2f, 0.2f}, {0.2f, 0.2f}, {0.2f, 0.2f}}, {{30.0f, 30.0f}, {30.0f, 30.0f}, {30.0f, 30.0f}},

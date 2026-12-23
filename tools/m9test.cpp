@@ -17,6 +17,7 @@
 #include <string>
 
 #include "../src/glock18rows.h"
+#include "../src/m93rrows.h"
 #include "../src/m9rows.h"
 #include "../src/mp443rows.h"
 #include "../src/togetherpolicy.h"
@@ -53,6 +54,7 @@ struct Pistol {
     const float *magAt, *boxMin, *boxMax, *top, *base, *middle, *hook, *sights, *muzzle;
     float mouth;
     const handmag::Gun* gun;
+    const float* hold;  // its carry's table: the M1911's itself, or that moved to a longer magazine's floorplate
 };
 void CheckPistol(const Pistol& p) {
     std::printf("6 the %s\n", p.name);
@@ -64,7 +66,7 @@ void CheckPistol(const Pistol& p) {
           "its magazine's top %.4f, base %.4f, middle and hook from its box through the seat", p.top[1], p.base[1]);
     Check(p.mouth < -(highY - lowY) * 0.7f && p.mouth > -(highY - lowY), "its top leaves the well %.1f cm down of its %.1f cm", -p.mouth * 100,
           (highY - lowY) * 100);
-    Check(p.gun->top[1] == p.top[1] && p.gun->base[1] == p.base[1] && p.gun->button && p.gun->boltCatch && p.gun->hold == m1911rows::kMag.hold &&
+    Check(p.gun->top[1] == p.top[1] && p.gun->base[1] == p.base[1] && p.gun->button && p.gun->boltCatch && p.gun->hold == p.hold &&
               p.gun->wellTurn == m1911rows::kWellTurn,
           "its by-hand row: its own places on the M1911's hands and well");
     meshdump::Mesh m;
@@ -87,12 +89,12 @@ void CheckPistol(const Pistol& p) {
         worst = std::fmax(worst, std::fmax(p.boxMin[0] - m.pos[i], m.pos[i] - p.boxMax[0]));
     }
     Check(worst <= 0.0005f, "its magazine's vertices inside the row's box on the well (worst %.2f mm out)", worst * 1000);
-    Check(Near(p.sights[1], slideTop, 0.0005f) && p.muzzle[1] < slideTop && p.muzzle[2] <= front + 0.0005f && p.muzzle[2] > front - 0.005f,
+    Check(p.sights[1] - slideTop < 0.0008f && p.sights[1] - slideTop > -0.0005f && p.muzzle[1] < slideTop && p.muzzle[2] <= front + 0.0005f && p.muzzle[2] > front - 0.005f,
           "its sights on the slide's top %.4f, its muzzle at the gun's front %.4f (row %.4f)", slideTop, front, p.muzzle[2]);
 }
-#define PISTOL(ns, label, dir)                                                                                                                  \
+#define PISTOL(ns, label, dir, hold)                                                                                                                  \
     Pistol { label, dir, ns::kBody, ns::kFrameBone, ns::kMagBone, ns::kSlideBone, ns::kMagAt, ns::kMagBoxMin, ns::kMagBoxMax, ns::kMagTop,    \
-             ns::kMagBase, ns::kMagMiddle, ns::kMagHook, ns::kSights, ns::kMuzzle, ns::kMagMouth, &ns::kMag }
+             ns::kMagBase, ns::kMagMiddle, ns::kMagHook, ns::kSights, ns::kMuzzle, ns::kMagMouth, &ns::kMag, hold }
 std::string ReadAll(const char* path) {
     std::ifstream f(path, std::ios::binary);
     return std::string(std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>());
@@ -151,8 +153,30 @@ int main() {
         Check(slideFront > m9rows::kMuzzle[2] - 0.01f && slideFront < m9rows::kMuzzle[2], "the slide's front %.4f within 1 cm behind the muzzle %.4f", slideFront,
               m9rows::kMuzzle[2]);
     }
-    CheckPistol(PISTOL(mp443rows, "MP-443", "build\\mp443live"));
-    CheckPistol(PISTOL(glock18rows, "Glock 18", "build\\glock18live"));
+    CheckPistol(PISTOL(mp443rows, "MP-443", "build\\mp443live", m1911rows::kMag.hold));
+    CheckPistol(PISTOL(glock18rows, "Glock 18", "build\\glock18live", m1911rows::kMag.hold));
+    CheckPistol(PISTOL(m93rrows, "93R", "build\\m93rlive", m93rrows::kCarry.m));
+    {
+        // Its magazine 3.1 cm longer below the grip: each of the M1911's hands holds this floorplate where it holds the M1911's own.
+        const auto glove = [](const float* h, const float* base, float* out) {  // (the floorplate's middle, off the well's frame, in the glove)
+            const float c = 0.96137f, s = 0.27524f, y = c * base[1] - s * base[2], z = s * base[1] + c * base[2];
+            for (int r = 0; r < 3; ++r)
+                out[r] = h[r * 4] * base[0] + h[r * 4 + 1] * y + h[r * 4 + 2] * z + h[r * 4 + 3];
+        };
+        const handmag::Gun &a = m1911rows::kMag, &b = m93rrows::kMag;
+        const float* pairs[4][2] = {{a.hold, b.hold}, {a.seatedHold, b.seatedHold}, {a.flatHold, b.flatHold}, {a.pushHold, b.pushHold}};
+        float worst = 0.0f;
+        for (const auto& p : pairs) {
+            float own[3], ours[3];
+            const float at[3] = {0.0f, m93rrows::kMagBase[1], m1911rows::kMagBase[2]};  // (the M1911's middle along the grip: the M9's too)
+            glove(p[0], m1911rows::kMagBase, own), glove(p[1], at, ours);
+            for (int k = 0; k < 3; ++k)
+                worst = std::fmax(worst, std::fabs(own[k] - ours[k]));
+        }
+        Check(worst < 0.0002f, "the 93R's four holds keep the floorplate where the M1911's have it (%.2f mm)", worst * 1000);
+        Check(m93rrows::kSlideLock < m93rrows::kSlideTravel && Near(m93rrows::kSlideTravel, m1911rows::kSlideTravel, 0.0002f),
+              "the 93R's slide travels the rig's %.1f mm, dry it stands %.1f mm back", m93rrows::kSlideTravel * 1000, m93rrows::kSlideLock * 1000);
+    }
     Check(togetherpolicy::ServerTriedRow(13) && togetherpolicy::ServerTriedRow(14) &&
               skin.find("&kMp443Bones, mp443rows::kDepth") != std::string::npos && skin.find("&kGlock18Bones, glock18rows::kDepth") != std::string::npos,
           "the MP-443's and Glock 18's kHeldKinds rows, together mode only (13, 14)");

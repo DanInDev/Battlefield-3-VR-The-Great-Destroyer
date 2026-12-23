@@ -111,6 +111,7 @@
 #include "../src/l96rows.h"
 #include "../src/jngrows.h"
 #include "../src/m5krows.h"
+#include "../src/m93rrows.h"
 #include "../src/m40a5rows.h"
 #include "../src/sv98rows.h"
 #include "../src/m98brows.h"
@@ -655,6 +656,7 @@ const GunRow kGuns[] = {
     {"L96", &l96rows::kMag},  // (l96rows.h)
     {"JNG-90", &jngrows::kMag},  // (jngrows.h)
     {"M5K", &m5krows::kMag},  // (m5krows.h)
+    {"93R", &m93rrows::kMag},  // (m93rrows.h)
     {"M40A5", &m40a5rows::kMag},  // (m40a5rows.h)
     {"SV-98", &sv98rows::kMag},   // (sv98rows.h)
     {"M98B", &m98brows::kMag},    // (m98brows.h)

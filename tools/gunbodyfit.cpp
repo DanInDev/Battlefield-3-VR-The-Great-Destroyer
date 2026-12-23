@@ -61,6 +61,7 @@
 #include "../src/l96rows.h"
 #include "../src/jngrows.h"
 #include "../src/m5krows.h"
+#include "../src/m93rrows.h"
 #include "../src/m60rows.h"  // (its belt's laid table comes with its header)
 #include "meshdump.h"
 
@@ -304,6 +305,8 @@ const Gun kGuns[] = {
     {"jng", "JNG-90", "Jng", 17481, 0, 3, 3, 1u << 0 | 1u << 2, 6.4f, 0.024f, 10, 1.0f, kMetal, false, {}, {}, {}, 0.0f, 0.0f, 0, false, {0.0300f, 0.0590f, 0.5810f}, 0.0085f},
     // The M5K (dumped live 2026-12-23, build\m5klive, m5krows.h): its trigger left out; gunweights.h's weight.
     {"m5k", "M5K", "M5k", 17373, 0, 1, 1, 1u << 0 | 1u << 2, 2.0f, 0.012f, 20, 1.0f, kMetal, false, {kM5kMag}, {}, {}, 0.0f, 0.0f, 0, false, {0.0130f, -0.0910f, 0.2740f}},
+    // The 93R (dumped live 2026-12-23, build\m93rlive, m93rrows.h): its trigger left out; gunweights.h's weight.
+    {"m93r", "93R", "M93r", 12837, 0, 5, 5, 1u << 1 | 1u << 2, 1.12f, 0.012f, 20, 1.0f, kMetal, false, {}, {}, {}},
     // The 870 MCS (src/r870rows.h: from the game's own files, never dumped in play): frame bone 3; its carrier 1 and its slide 2 (the fore-end and its
     // bolt) move; its sights' dots (24/12696) lie inside its box and its shells are in its tube, so no part drawn apart is added. Its dump is the mesh
     // as gamesounds --mesh writes it, its palette the skeleton at rest (pumptest --rest). 3.4 kg (the 870 MCS's public figure with its 18-inch barrel);

@@ -442,7 +442,7 @@ sim 0 right squeeze 0
 bench key 1
 wait 3
 rcon bfvr.sync give {me} Weapons/M93R/U_M93R 1
-log 4 its body learned12837gun
+log 4 its body m93rgun
 wait 1
 bench key 2
 wait 1

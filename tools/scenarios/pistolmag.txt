@@ -1,4 +1,4 @@
-title the M9, the MP-443 and the Glock 18 reloaded by a scripted left hand, on a server (#115, headset row 123)
+title the M9, the MP-443, the Glock 18 and the 93R reloaded by a scripted left hand, on a server (#115, headset row 123)
 # heldtest starts again only from 0 (its line taken out leaves it on). standin 1: the gun held with nobody in the headset.
 bench set "standin 1"
 sim 0 left lost
@@ -39,6 +39,17 @@ log 6 Held magazine: rocked home
 log 6 Held magazine: a round chambered
 rcon bfvr.sync ammo {me}
 answer Glock18/Glock18 .*last=\S+ in, Weapons/Glock18/Glock18 0/100 -> 19/81
+bench set "heldtest 0"
+rcon bfvr.sync give {me} Weapons/M93R/U_M93R 1
+bench key 2
+wait 6
+rcon bfvr.sync ammo {me} empty
+bench set "heldtest 1"
+log 6 Held magazine: pulled out by hand
+log 6 Held magazine: rocked home
+log 6 Held magazine: a round chambered
+rcon bfvr.sync ammo {me}
+answer M93R/M93R .*last=\S+ in, Weapons/M93R/M93R 0/126 -> 20/106
 bench set "heldtest 0"
 bench set "-heldtest"
 bench set "-standin"

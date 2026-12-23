@@ -29,7 +29,7 @@ gun's there ("its data not found": #49). No reload by hand for any yet. The G17C
 
 | Class | Hand-made row | Learned row | Stage 3 gaps |
 | --- | --- | --- | --- |
-| Sidearms (#79) | M1911, M9, MP-443, Glock 18 (their own rows on the M1911's rig: `m9rows.h`, `mp443rows.h`, `glock18rows.h`); .44 Magnum (its cylinder by hand, `taurus44rows.h`, 2026-12-20) | none | |
+| Sidearms (#79) | M1911, M9, MP-443, Glock 18, 93R (their own rows on the M1911's rig: `m9rows.h`, `mp443rows.h`, `glock18rows.h`, `m93rrows.h`); .44 Magnum (its cylinder by hand, `taurus44rows.h`, 2026-12-20) | none | |
 | PDWs (#77) | UMP-45, MP7, P90, AS Val, PDW-R, PP-2000 (2026-12-23) | none | the same |
 | Carbines (#74) | AKS-74u, M4A1, SCAR-H, G36C, SG 553, ACR (`acrrows.h`, 2026-12-20) | none | |
 | Assault rifles (#73) | AK-74M, AN-94, AEK-971, KH2002, G3A3, M16A4, F2000, A-91, L85A2 (2026-12-20) | M416 as the generic rifle | |
@@ -61,6 +61,8 @@ taken away, and the scripted hand starts only when it changes: between guns set 
 slot: `bfvr.sync give <me> <unlock> <slot>`, a sidearm in 1, else the give replaces slot 0; `ammo <me> empty`, `heldtest 1`), the M4A1 first as the control
 (0/124 -> 30/94 on the server):
 - **M98B:** its magazine by hand since 2026-12-23 (straight up the well, by its floor plate or its middle: `boltmags.md`), with its bolt.
+- **93R: by hand, 2026-12-23** (`src/m93rrows.h`, the same scenario): the M9's rig to half a millimetre, its magazine 3.5 cm longer, so the M1911's four
+  hands are each moved down with its floorplate; dry its slide stands 3.61 cm back (the M1911's 4.09); its sights rise 0.76 degrees along the gun.
 - **M9, MP-443, Glock 18: by hand, 2026-12-23** (`tools\scenarios\pistolmag.txt`): magazine out, a fresh one up the grip, the slide; the server 0/80 ->
   15/65, 0/90 -> 17/73, 0/100 -> 19/81. The scripted hand closed up on the grip, which is the front grip's (a pistol's seated magazine is taken only from
   under its floorplate, `handmag.cpp` OnMagazine), and followed the gun's frame, not the well's, raked 16 degrees; `heldtest 1` does both now. And the
