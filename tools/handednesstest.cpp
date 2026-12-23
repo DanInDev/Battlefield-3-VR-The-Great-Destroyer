@@ -95,6 +95,10 @@
 #include "../src/usas12rows.h"
 #include "../src/pdwrrows.h"
 #include "../src/pp2000rows.h"
+#include "../src/famasrows.h"
+#include "../src/scarlrows.h"
+#include "../src/mtar21rows.h"
+#include "../src/m417rows.h"
 #include "../src/m40a5rows.h"
 #include "../src/sv98rows.h"
 #include "../src/m98brows.h"
@@ -413,6 +417,10 @@ const Named kLeftTables[] = {
     {"src/magposes/dao12_shell.h", "kDao12ShellFingers", magposes::kDao12ShellFingers},
     {"src/magposes/pdwr_lever.h", "kPdwrLeverFingers", magposes::kPdwrLeverFingers},
     {"src/magposes/pp2000.h", "kPp2000Fingers", magposes::kPp2000Fingers},
+    {"src/magposes/famas.h", "kFamasFingers", magposes::kFamasFingers},
+    {"src/magposes/scarl.h", "kScarlFingers", magposes::kScarlFingers},
+    {"src/magposes/mtar21.h", "kMtar21Fingers", magposes::kMtar21Fingers},
+    {"src/magposes/m417.h", "kM417Fingers", magposes::kM417Fingers},
     {"src/magposes/pp2000_lever.h", "kPp2000LeverFingers", magposes::kPp2000LeverFingers},
     {"src/magposes/m60.h", "kM60Fingers", magposes::kM60Fingers},
     {"src/magposes/m60_lever_over.h", "kM60LeverOverFingers", magposes::kM60LeverOverFingers},
@@ -529,6 +537,10 @@ const NamedHold kHolds[] = {
     {"src/magposes/pdwr.h", "kPdwrHold", magposes::kPdwrHold},
     {"src/magposes/pdwr_lever.h", "kPdwrLeverHold", magposes::kPdwrLeverHold},
     {"src/magposes/pp2000.h", "kPp2000Hold", magposes::kPp2000Hold},
+    {"src/magposes/famas.h", "kFamasHold", magposes::kFamasHold},
+    {"src/magposes/scarl.h", "kScarlHold", magposes::kScarlHold},
+    {"src/magposes/mtar21.h", "kMtar21Hold", magposes::kMtar21Hold},
+    {"src/magposes/m417.h", "kM417Hold", magposes::kM417Hold},
     {"src/magposes/pp2000_lever.h", "kPp2000LeverHold", magposes::kPp2000LeverHold},
     {"src/magposes/m60.h", "kM60Hold", magposes::kM60Hold},
     {"src/magposes/m60_lever_over.h", "kM60LeverOverHold", magposes::kM60LeverOverHold},
@@ -584,6 +596,10 @@ const GunRow kGuns[] = {
     {"USAS-12", &usas12rows::kMag},  // (usas12rows.h)
     {"PDW-R", &pdwrrows::kMag},  // (pdwrrows.h)
     {"PP-2000", &pp2000rows::kMag},  // (pp2000rows.h)
+    {"FAMAS", &famasrows::kMag},  // (famasrows.h)
+    {"SCAR-L", &scarlrows::kMag},  // (scarlrows.h)
+    {"MTAR-21", &mtar21rows::kMag},  // (mtar21rows.h)
+    {"M417", &m417rows::kMag},  // (m417rows.h)
     {"M40A5", &m40a5rows::kMag},  // (m40a5rows.h)
     {"SV-98", &sv98rows::kMag},   // (sv98rows.h)
     {"M98B", &m98brows::kMag},    // (m98brows.h)

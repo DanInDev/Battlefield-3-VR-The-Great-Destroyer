@@ -1,0 +1,115 @@
+title the FAMAS's, SCAR-L's, MTAR-21's and M417's magazines by a scripted left hand, then a shot, on a server (#73, #74, #76, headset row 173)
+# heldtest starts again only from 0.
+bench set "standin 1"
+# FAMAS
+sim 0 left lost
+sim 0 right lost
+bench set "heldtest 0"
+rcon bfvr.sync give {me} Weapons/XP1_FAMAS/U_FAMAS 0
+bench key 1
+log 8 Rifle: its scatter's numbers found in [1-9]
+wait 4
+rcon bfvr.sync ammo {me} empty
+wait 1
+bench set "heldtest 1"
+log 8 Held magazine: pulled out by hand
+log 8 Held magazine: near the well: going home by itself
+log 8 Held magazine: the lever let go of, drawn [0-9]+ mm
+log 2 Held magazine: a round chambered
+wait 1
+rcon bfvr.sync ammo {me}
+answer XP1_FAMAS/FAMAS 25/0 .*last=\S+ in, Weapons/XP1_FAMAS/FAMAS 0/
+bench set "heldtest 0"
+sim 0 right 0.10 -0.50 -0.12 0 -20 0
+sim 0.6 right squeeze 1 over 0.1
+sim 0.9 right 0.15 -0.25 -0.35 0 0 0 over 0.3
+wait 3
+sim 0 right trigger 1
+sim 0.05 right trigger 0
+wait 1
+rcon bfvr.sync ammo {me}
+answer XP1_FAMAS/FAMAS (1[0-9]|2[0-4])/0
+# SCAR-L
+sim 0 left lost
+sim 0 right lost
+bench set "heldtest 0"
+rcon bfvr.sync give {me} Weapons/XP2_SCAR-L/U_SCAR-L 0
+bench key 1
+log 8 Rifle: its scatter's numbers found in [1-9]
+wait 4
+rcon bfvr.sync ammo {me} empty
+wait 1
+bench set "heldtest 1"
+log 8 Held magazine: pulled out by hand
+log 8 Held magazine: near the well: going home by itself
+log 8 Held magazine: the lever let go of, drawn [0-9]+ mm
+log 2 Held magazine: a round chambered
+wait 1
+rcon bfvr.sync ammo {me}
+answer XP2_SCAR-L/SCAR-L 30/0 .*last=\S+ in, Weapons/XP2_SCAR-L/SCAR-L 0/
+bench set "heldtest 0"
+sim 0 right 0.10 -0.50 -0.12 0 -20 0
+sim 0.6 right squeeze 1 over 0.1
+sim 0.9 right 0.15 -0.25 -0.35 0 0 0 over 0.3
+wait 3
+sim 0 right trigger 1
+sim 0.05 right trigger 0
+wait 1
+rcon bfvr.sync ammo {me}
+answer XP2_SCAR-L/SCAR-L (1[0-9]|2[0-9])/0
+# MTAR-21
+sim 0 left lost
+sim 0 right lost
+bench set "heldtest 0"
+rcon bfvr.sync give {me} Weapons/XP2_MTAR/U_MTAR 0
+bench key 1
+log 8 Rifle: its scatter's numbers found in [1-9]
+wait 4
+rcon bfvr.sync ammo {me} empty
+wait 1
+bench set "heldtest 1"
+log 8 Held magazine: pulled out by hand
+log 8 Held magazine: near the well: going home by itself
+log 8 Held magazine: the lever let go of, drawn [0-9]+ mm
+log 2 Held magazine: a round chambered
+wait 1
+rcon bfvr.sync ammo {me}
+answer XP2_MTAR/MTAR 30/0 .*last=\S+ in, Weapons/XP2_MTAR/MTAR 0/
+bench set "heldtest 0"
+sim 0 right 0.10 -0.50 -0.12 0 -20 0
+sim 0.6 right squeeze 1 over 0.1
+sim 0.9 right 0.15 -0.25 -0.35 0 0 0 over 0.3
+wait 3
+sim 0 right trigger 1
+sim 0.05 right trigger 0
+wait 1
+rcon bfvr.sync ammo {me}
+answer XP2_MTAR/MTAR (1[0-9]|2[0-9])/0
+# M417
+sim 0 left lost
+sim 0 right lost
+bench set "heldtest 0"
+rcon bfvr.sync give {me} Weapons/XP2_HK417/U_HK417 0
+bench key 1
+log 8 Rifle: its scatter's numbers found in [1-9]
+wait 4
+rcon bfvr.sync ammo {me} empty
+wait 1
+bench set "heldtest 1"
+log 8 Held magazine: pulled out by hand
+log 8 Held magazine: near the well: going home by itself
+log 8 Held magazine: the lever let go of, drawn [0-9]+ mm
+log 2 Held magazine: a round chambered
+wait 1
+rcon bfvr.sync ammo {me}
+answer XP2_HK417/HK417 20/0 .*last=\S+ in, Weapons/XP2_HK417/HK417 0/
+bench set "heldtest 0"
+sim 0 right 0.10 -0.50 -0.12 0 -20 0
+sim 0.6 right squeeze 1 over 0.1
+sim 0.9 right 0.15 -0.25 -0.35 0 0 0 over 0.3
+wait 3
+sim 0 right trigger 1
+sim 0.05 right trigger 0
+wait 1
+rcon bfvr.sync ammo {me}
+answer XP2_HK417/HK417 1[0-9]/0

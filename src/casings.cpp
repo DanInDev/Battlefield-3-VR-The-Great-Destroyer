@@ -245,6 +245,14 @@ constexpr Emitter kEmitters[] = {
     // The USAS-12's hulls stay the game's own effect, as the Saiga 12K's.
     {"pdwr", casings::k556, {-0.015f, 0.045f, 0.300f}, {0.0f, 0.0f, 0.0f}, {0.0f, 9.0f, 0.0f}, {-1.0f, 0.0f, -0.5f}, {-0.6f, 0.0f, -0.3f}, 1.0f, 2.5f, 1.0f, 4.0f, 0.75f},
     {"pp2000", casings::k9, {-0.013f, 0.026f, 0.378f}, {0.0f, 0.0f, 0.0f}, {0.0f, 9.0f, 0.0f}, {-1.0f, 0.0f, -0.5f}, {-0.6f, 0.0f, -0.3f}, 1.0f, 2.5f, 1.0f, 4.0f, 0.75f},
+    // The FAMAS (famasrows.h kPort, derived; its shell effect not read).
+    {"famas", casings::k556, {-0.0200f, 0.0300f, 0.1700f}, {0.0f, 0.0f, 0.0f}, {0.0f, 9.0f, 0.0f}, {-1.0f, 0.8f, -0.3f}, {-0.8f, 1.0f, -0.2f}, 1.5f, 3.0f, 1.0f, 4.0f, 0.75f},
+    // The SCAR-L (scarlrows.h kPort, derived; its shell effect not read).
+    {"scarl", casings::k556, {-0.0180f, 0.0290f, 0.4450f}, {0.0f, 0.0f, 0.0f}, {0.0f, 9.0f, 0.0f}, {-1.0f, 0.8f, -0.3f}, {-0.8f, 1.0f, -0.2f}, 1.5f, 3.0f, 1.0f, 4.0f, 0.75f},
+    // The MTAR-21 (mtar21rows.h kPort, derived; its shell effect not read).
+    {"mtar21", casings::k556, {-0.0220f, 0.0350f, 0.1400f}, {0.0f, 0.0f, 0.0f}, {0.0f, 9.0f, 0.0f}, {-1.0f, 0.8f, -0.3f}, {-0.8f, 1.0f, -0.2f}, 1.5f, 3.0f, 1.0f, 4.0f, 0.75f},
+    // The M417 (m417rows.h kPort, derived; its shell effect not read).
+    {"m417", casings::k762, {-0.0200f, 0.0430f, 0.4100f}, {0.0f, 0.0f, 0.0f}, {0.0f, 9.0f, 0.0f}, {-1.0f, 0.8f, -0.3f}, {-0.8f, 1.0f, -0.2f}, 1.5f, 3.0f, 1.0f, 4.0f, 0.75f},
     // The P90 (the game's own files, Weapons/P90/P90, 2026-12-09; p90rows.h; the street guns' lane): FX_ShellEjection_46mm, the MP7's own effect, at
     // (0 -0.05 0.2), turned (0 -15 90): its throw, the MP7's, turned down out of the bottom behind the grip, as the real P90 throws them; not turned again
     // zoomed (UseZoomRotation false). Its brass as the 9 mm's, the nearest the table has to the 5.7x28 (FLAGGED: a 5.7 case is bottlenecked, 9 mm

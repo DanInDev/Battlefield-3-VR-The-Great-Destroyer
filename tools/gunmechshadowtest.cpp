@@ -183,7 +183,8 @@ int main() {
                             {"M98B", "m98brows.h", ""}, {"M9", "m9rows.h", ""}, {"MP443", "mp443rows.h", ""}, {"MP7", "mp7rows.h", ""}, {"P90", "p90rows.h", ""},
                             {"PDW-R", "pdwrrows.h", ""}, {"PKP Pecheneg", "pkprows.h", ""}, {"PP-2000", "pp2000rows.h", ""}, {"Saiga 12K", "saiga12krows.h", ""},
                             {"SCAR-H", "scarhrows.h", ""}, {"SG553", "sg553rows.h", ""}, {"SV98", "sv98rows.h", ""}, {"SVD", "svdrows.h", ""},
-                            {"Type 88 LMG", "type88rows.h", ""}, {"USAS-12", "usas12rows.h", ""}};
+                            {"Type 88 LMG", "type88rows.h", ""}, {"USAS-12", "usas12rows.h", ""},
+                            {"FAMAS", "famasrows.h", ""}, {"SCAR-L", "scarlrows.h", ""}, {"MTAR-21", "mtar21rows.h", ""}, {"M417", "m417rows.h", ""}};
         // The departures: the G3A3's row works its paddle (it has both); the MP7's paddle is under the trigger hand's thumb and #72 has it drop free;
         // the SV98's button is a "?" in #76, its row a paddle.
         const char* const kDepart[] = {"G3A3", "MP7", "SV98"};

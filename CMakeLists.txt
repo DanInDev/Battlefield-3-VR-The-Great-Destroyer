@@ -913,6 +913,11 @@ target_link_libraries(type88test PRIVATE OpenXR::headers)
 add_executable(ownmagtest tools/ownmagtest.cpp src/handmag.cpp src/pouch.cpp)
 target_compile_definitions(ownmagtest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 target_link_libraries(ownmagtest PRIVATE OpenXR::headers)
+# The FAMAS, the SCAR-L, the MTAR-21 and the M417 (src/famasrows.h, scarlrows.h, mtar21rows.h, m417rows.h, 2026-12-23): their magazine a bone of their body;
+# their rows and skin.cpp's against their dumps and the game's own reloads (build\famaslive, scarllive, mtar21live, m417live, skipped without them).
+add_executable(boxmagtest tools/boxmagtest.cpp src/handmag.cpp src/pouch.cpp)
+target_compile_definitions(boxmagtest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+target_link_libraries(boxmagtest PRIVATE OpenXR::headers)
 
 # The DAO-12 (src/dao12rows.h, 2026-12-23): its shells one by one through its drum's gate (shellload.cpp, the way turned to the side), either hand; against
 # its dump and the game's own reload (build\dao12live, skipped without them).

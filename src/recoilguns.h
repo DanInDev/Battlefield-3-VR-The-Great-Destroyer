@@ -600,7 +600,7 @@ inline constexpr Row kRows[] = {
       .roll = 0.9f, .yaw = 0.25f, .jitter = 0.1f, .burstFirst = 1.0f},
      0.0f, {1.0f, 1.0f, 1.0f, 0.75f, 0.75f, 0.5f, 0.75f, 0.5f}},
     // FAMAS: given, a placeholder: 1.5 cm, 1.8 deg
-    {"FAMAS", "weapons/xp1_famas/famas", nullptr, recoil::Kind::kRifle, 16065, 1000.0f, 630.0f, 26, 1,
+    {"FAMAS", "weapons/xp1_famas/famas", "famas", recoil::Kind::kRifle, 16065, 1000.0f, 630.0f, 26, 1,
      {0.35f, -0.55f, 0.35f, 18.0f, 2.6f, 0.1f, 250.0f, 0.35f},
      {{0.35f, 0.35f}, {0.35f, 0.35f}, {0.35f, 0.35f}}, {{-0.55f, -0.55f}, {-0.55f, -0.55f}, {-0.55f, -0.55f}},
      {{0.35f, 0.35f}, {0.35f, 0.35f}, {0.35f, 0.35f}}, {{18.0f, 18.0f}, {18.0f, 18.0f}, {18.0f, 18.0f}},
@@ -681,7 +681,7 @@ inline constexpr Row kRows[] = {
       .roll = 0.9f, .yaw = 0.25f, .jitter = 0.1f, .burstFirst = 1.0f},
      0.0f, {1.0f, 1.0f, 1.0f, 0.75f, 0.75f, 0.5f, 0.75f, 0.5f}},
     // M417: physics, a placeholder: 1.5 sqrt(2.2) = 2.2 cm, 1.8 sqrt(3.4 / 1.2) = 3.0 deg
-    {"M417", "weapons/xp2_hk417/hk417", nullptr, recoil::Kind::kMarksman, 12630, 295.0f, 450.0f, 21, 1,
+    {"M417", "weapons/xp2_hk417/hk417", "m417", recoil::Kind::kMarksman, 12630, 295.0f, 450.0f, 21, 1,
      {1.15f, -0.25f, -0.05f, 10.0f, 1.0f, 0.34f, 250.0f, 0.35f},
      {{1.15f, 1.15f}, {1.15f, 1.15f}, {1.15f, 1.15f}}, {{-0.25f, -0.25f}, {-0.25f, -0.25f}, {-0.25f, -0.25f}},
      {{-0.05f, -0.05f}, {-0.05f, -0.05f}, {-0.05f, -0.05f}}, {{10.0f, 10.0f}, {10.0f, 10.0f}, {10.0f, 10.0f}},
@@ -726,7 +726,7 @@ inline constexpr Row kRows[] = {
       .roll = 0.9f, .yaw = 0.25f, .jitter = 0.1f, .burstFirst = 1.0f},
      0.0f, {1.0f, 1.0f, 1.0f, 0.75f, 0.75f, 0.5f, 0.75f, 0.5f}},
     // MTAR-21: given, a placeholder: 1.5 cm, 1.8 deg
-    {"MTAR-21", "weapons/xp2_mtar/mtar", nullptr, recoil::Kind::kRifle, 20511, 900.0f, 570.0f, 31, 1,
+    {"MTAR-21", "weapons/xp2_mtar/mtar", "mtar21", recoil::Kind::kRifle, 20511, 900.0f, 570.0f, 31, 1,
      {0.3f, -0.5f, 0.25f, 18.0f, 2.5f, 0.1f, 250.0f, 0.35f},
      {{0.3f, 0.3f}, {0.3f, 0.3f}, {0.3f, 0.3f}}, {{-0.5f, -0.5f}, {-0.5f, -0.5f}, {-0.5f, -0.5f}},
      {{0.25f, 0.25f}, {0.25f, 0.25f}, {0.25f, 0.25f}}, {{18.0f, 18.0f}, {18.0f, 18.0f}, {18.0f, 18.0f}},
@@ -753,7 +753,7 @@ inline constexpr Row kRows[] = {
       .roll = 0.9f, .yaw = 0.25f, .jitter = 0.1f, .burstFirst = 1.0f},
      0.0f, {1.0f, 1.0f, 1.0f, 0.75f, 0.75f, 0.5f, 0.75f, 0.5f}},
     // SCAR-L: given, a placeholder: 1.5 cm, 1.8 deg
-    {"SCAR-L", "weapons/xp2_scar-l/scar-l", nullptr, recoil::Kind::kRifle, 17826, 620.0f, 580.0f, 31, 1,
+    {"SCAR-L", "weapons/xp2_scar-l/scar-l", "scarl", recoil::Kind::kRifle, 17826, 620.0f, 580.0f, 31, 1,
      {0.2f, -0.225f, 0.225f, 18.0f, 2.75f, 0.1f, 250.0f, 0.35f},
      {{0.2f, 0.2f}, {0.2f, 0.2f}, {0.2f, 0.2f}}, {{-0.225f, -0.225f}, {-0.225f, -0.225f}, {-0.225f, -0.225f}},
      {{0.225f, 0.225f}, {0.225f, 0.225f}, {0.225f, 0.225f}}, {{18.0f, 18.0f}, {18.0f, 18.0f}, {18.0f, 18.0f}},

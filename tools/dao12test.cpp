@@ -274,7 +274,7 @@ int main(int argc, char** argv) {
         Check(has("{dao12rows::kBody, &dao12rows::kShells, -1, -1, {0.0f, 0.0f, 0.0f}, dao12rows::kShellCount, dao12rows::kShellStart, dao12rows::kDepthShell},") &&
                   has("dao12rows::kDepthStart, 0.0f, false, false, kOptInDao12},") && has("if (tube->bolt >= 0 &&"),
               "5  its rows in skin.cpp: a tube gun with no bolt, together mode only");
-        Check(togetherpolicy::ServerTriedRow(29) && !togetherpolicy::ServerTriedRow(30) && dao12rows::kSpreadRow == 12 &&
+        Check(togetherpolicy::ServerTriedRow(29) && togetherpolicy::ServerTriedRow(30) && dao12rows::kSpreadRow == 12 &&
                   has("{1, 7, 0.6f, 15, 1.5f, 7, 0.6f, 15}, 300, 450},  // the M1014"),
               "5  its opt-in on the server, its scatter the M1014's row");
         Check(kGun.hold && kGun.fingers && kGun.portReach == 0.0f && kGun.releaseReach == 0.0f && kGun.handleReach == 0.0f && kGun.travel == 0.0f, "5  no port, release, handle or bolt");

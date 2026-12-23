@@ -128,6 +128,10 @@
 #include "type88rows.h"
 #include "usas12rows.h"
 #include "dao12rows.h"
+#include "famasrows.h"
+#include "scarlrows.h"
+#include "mtar21rows.h"
+#include "m417rows.h"
 #include "pdwrrows.h"
 #include "pp2000rows.h"
 #include "taurus44rows.h"
@@ -7944,6 +7948,9 @@ bool IsBulletSpeed(float v) {
     // (360 the PP-2000's, no other gun's: pp2000rows.h, 2026-12-23.)
     if (v == pp2000rows::kSpeed)
         return true;
+    // (630 the FAMAS's and 570 the MTAR-21's: famasrows.h, mtar21rows.h, 2026-12-23.)
+    if (v == famasrows::kSpeed || v == mtar21rows::kSpeed)
+        return true;
     return v == 600.0f || v == 580.0f || v == 650.0f || v == 500.0f || v == 610.0f || v == 440.0f || v == 320.0f || v == 300.0f || v == 450.0f || v == 550.0f ||
            v == 620.0f || v == 560.0f || v == asvalrows::kSpeed;
 }
@@ -8216,6 +8223,26 @@ DWORD WINAPI ClearRifleSpread(LPVOID which) {
          {0.5f, 3, 0.06f, 15, 0.5f, 3, 0.06f, 15},
          {1, 7, 0.06f, 15, 1.25f, 7, 0.06f, 15},
          {1, 7, 0.06f, 15, 1.25f, 7, 0.06f, 15}, 360},  // the PP-2000 (pp2000rows::kSpreadRow)
+        // (The FAMAS's, read live 2026-12-23, bfvr.sync gundata, its vaults assumed: famasrows.h.)
+        {{2.5f, 7, 0.1f, 15, 3, 7, 0.1f, 15, 7, 7, 0.1f, 15, 4, 7, 0.1f, 15, 2.5f, 7, 0.1f, 15, 2.5f, 7, 0.1f, 15, 10, 0.35f, -0.55f, 0.35f, 10, 18},
+         {0.4f, 3, 0.1f, 15, 1, 3, 0.1f, 15},
+         {2, 7, 0.1f, 15, 2.5f, 7, 0.1f, 15},
+         {1.5f, 7, 0.1f, 15, 2, 7, 0.1f, 15}, 630},  // the FAMAS (famasrows::kSpreadRow)
+        // (The SCAR-L's, read live 2026-12-23, bfvr.sync gundata, its vaults assumed: scarlrows.h.)
+        {{2.5f, 7, 0.1f, 15, 3, 7, 0.1f, 15, 7, 7, 0.1f, 15, 4, 7, 0.1f, 15, 2.5f, 7, 0.1f, 15, 2.5f, 7, 0.1f, 15, 10, 0.2f, -0.225f, 0.225f, 10, 18},
+         {0.2f, 3, 0.1f, 15, 1, 3, 0.1f, 15},
+         {2, 7, 0.1f, 15, 2.5f, 7, 0.1f, 15},
+         {1.5f, 7, 0.1f, 15, 2, 7, 0.1f, 15}, 580},  // the SCAR-L (scarlrows::kSpreadRow)
+        // (The MTAR-21's, read live 2026-12-23, bfvr.sync gundata, its vaults assumed: mtar21rows.h.)
+        {{1.5f, 7, 0.1f, 15, 2, 7, 0.1f, 15, 7, 7, 0.1f, 15, 3, 7, 0.1f, 15, 2.5f, 7, 0.1f, 15, 2.5f, 7, 0.1f, 15, 10, 0.3f, -0.5f, 0.25f, 10, 18},
+         {0.5f, 3, 0.1f, 15, 0.8f, 3, 0.1f, 15},
+         {1, 7, 0.1f, 15, 1.5f, 7, 0.1f, 15},
+         {1, 7, 0.1f, 15, 1.5f, 7, 0.1f, 15}, 570},  // the MTAR-21 (mtar21rows::kSpreadRow)
+        // (The M417's, read live 2026-12-23, bfvr.sync gundata, its vaults assumed: m417rows.h.)
+        {{3, 7, 0.55f, 15, 4.5f, 7, 0.55f, 15, 7, 7, 0.55f, 15, 4.5f, 7, 0.55f, 15, 3, 7, 0.55f, 15, 3, 7, 0.55f, 15, 10, 1.15f, -0.25f, -0.05f, 10, 10},
+         {0.05f, 2.5f, 0.55f, 15, 1.5f, 7, 0.55f, 15},
+         {3, 7, 0.55f, 15, 4, 7, 0.55f, 15},
+         {2.5f, 7, 0.55f, 15, 3.5f, 7, 0.55f, 15}, 450},  // the M417 (m417rows::kSpreadRow)
     };
     static_assert(r870rows::kSpreadRow < std::size(kGuns) && kGuns[r870rows::kSpreadRow].stand[29] == 10.0f && kGuns[r870rows::kSpreadRow].zoom[0] == 0.1f,
                   "r870rows.h's spread row is the 870's");
@@ -8282,7 +8309,11 @@ DWORD WINAPI ClearRifleSpread(LPVOID which) {
                       type88rows::kSpreadRow + 1 == usas12rows::kSpreadRow && kGuns[type88rows::kSpreadRow].speed == type88rows::kSpeed &&
                       kGuns[type88rows::kSpreadRow].stand[2] == 0.1f && kGuns[type88rows::kSpreadRow].stand[25] == 0.36f &&
                       usas12rows::kSpreadRow + 1 == pdwrrows::kSpreadRow && pdwrrows::kSpreadRow + 1 == pp2000rows::kSpreadRow &&
-                      std::size(kGuns) == pp2000rows::kSpreadRow + 1 && kGuns[usas12rows::kSpreadRow].speed == usas12rows::kSpeed &&
+                      pp2000rows::kSpreadRow + 1 == famasrows::kSpreadRow && kGuns[famasrows::kSpreadRow].speed == famasrows::kSpeed && kGuns[famasrows::kSpreadRow].stand[25] == 0.35f &&
+                      famasrows::kSpreadRow + 1 == scarlrows::kSpreadRow && kGuns[scarlrows::kSpreadRow].speed == scarlrows::kSpeed && kGuns[scarlrows::kSpreadRow].stand[25] == 0.2f &&
+                      scarlrows::kSpreadRow + 1 == mtar21rows::kSpreadRow && kGuns[mtar21rows::kSpreadRow].speed == mtar21rows::kSpeed && kGuns[mtar21rows::kSpreadRow].stand[25] == 0.3f &&
+                      mtar21rows::kSpreadRow + 1 == m417rows::kSpreadRow && kGuns[m417rows::kSpreadRow].speed == m417rows::kSpeed && kGuns[m417rows::kSpreadRow].stand[25] == 1.15f &&
+                      std::size(kGuns) == m417rows::kSpreadRow + 1 && kGuns[usas12rows::kSpreadRow].speed == usas12rows::kSpeed &&
                       kGuns[usas12rows::kSpreadRow].stand[25] == 1.5f && kGuns[pdwrrows::kSpreadRow].speed == pdwrrows::kSpeed &&
                       kGuns[pdwrrows::kSpreadRow].stand[25] == 0.2f && kGuns[pp2000rows::kSpreadRow].speed == pp2000rows::kSpeed &&
                       kGuns[pp2000rows::kSpreadRow].stand[25] == 0.18f,
@@ -13219,7 +13250,7 @@ constexpr int kOptInAsVal = 6;  // "asval", the AS Val's (asvalrows.h): asvalrow
 constexpr int kOptInF2000 = kOptInAsVal + 1, kOptInG36c = kOptInF2000 + 1, kOptInSg553 = kOptInG36c + 1, kOptInMp7 = kOptInSg553 + 1,
               kOptInP90 = kOptInMp7 + 1;
 constexpr int kOptInM9 = kOptInP90 + 1, kOptInMp443 = kOptInM9 + 1, kOptInGlock18 = kOptInMp443 + 1, kOptInTaurus44 = kOptInGlock18 + 1,
-              kOptInAcr = kOptInTaurus44 + 1, kOptInM27 = kOptInAcr + 1, kOptInL85a2 = kOptInM27 + 1, kOptInA91 = kOptInL85a2 + 1, kOptInSvd = kOptInA91 + 1, kOptInM39 = kOptInSvd + 1, kOptInM60 = kOptInM39 + 1, kOptInM40a5 = kOptInM60 + 1, kOptInSv98 = kOptInM40a5 + 1, kOptInType88 = kOptInSv98 + 1, kOptInUsas12 = kOptInType88 + 1, kOptInPdwr = kOptInUsas12 + 1, kOptInPp2000 = kOptInPdwr + 1, kOptInDao12 = kOptInPp2000 + 1;  // the M9 (m9rows.h): together mode only, never the campaign's (its train scene's pistol is this mesh)
+              kOptInAcr = kOptInTaurus44 + 1, kOptInM27 = kOptInAcr + 1, kOptInL85a2 = kOptInM27 + 1, kOptInA91 = kOptInL85a2 + 1, kOptInSvd = kOptInA91 + 1, kOptInM39 = kOptInSvd + 1, kOptInM60 = kOptInM39 + 1, kOptInM40a5 = kOptInM60 + 1, kOptInSv98 = kOptInM40a5 + 1, kOptInType88 = kOptInSv98 + 1, kOptInUsas12 = kOptInType88 + 1, kOptInPdwr = kOptInUsas12 + 1, kOptInPp2000 = kOptInPdwr + 1, kOptInDao12 = kOptInPp2000 + 1, kOptInFamas = kOptInDao12 + 1, kOptInScarl = kOptInFamas + 1, kOptInMtar21 = kOptInScarl + 1, kOptInM417 = kOptInMtar21 + 1;  // the M9 (m9rows.h): together mode only, never the campaign's (its train scene's pistol is this mesh)
 constexpr bool StreetRow(int optIn) { return optIn >= kOptInF2000 && optIn <= kOptInP90; }
 static_assert(togetherpolicy::ServerTriedRow(kOptInPump) && togetherpolicy::ServerTriedRow(kOptInScarh) && togetherpolicy::ServerTriedRow(kOptInM98b) &&
                   togetherpolicy::ServerTriedRow(kOptInAsVal) && togetherpolicy::ServerTriedRow(kOptInF2000) && togetherpolicy::ServerTriedRow(kOptInP90) &&
@@ -13236,7 +13267,9 @@ static_assert(togetherpolicy::ServerTriedRow(kOptInPump) && togetherpolicy::Serv
                   togetherpolicy::ServerTriedRow(kOptInSv98) && kOptInSv98 == 24 &&
                   togetherpolicy::ServerTriedRow(kOptInType88) && kOptInType88 == 25 &&
                   togetherpolicy::ServerTriedRow(kOptInUsas12) && togetherpolicy::ServerTriedRow(kOptInPdwr) && togetherpolicy::ServerTriedRow(kOptInPp2000) &&
-                  kOptInPp2000 == 28 && togetherpolicy::ServerTriedRow(kOptInDao12) && kOptInDao12 == 29 && !togetherpolicy::ServerTriedRow(kOptInDao12 + 1),
+                  kOptInPp2000 == 28 && togetherpolicy::ServerTriedRow(kOptInDao12) && kOptInDao12 == 29 && togetherpolicy::ServerTriedRow(kOptInFamas) &&
+                  togetherpolicy::ServerTriedRow(kOptInScarl) && togetherpolicy::ServerTriedRow(kOptInMtar21) && togetherpolicy::ServerTriedRow(kOptInM417) &&
+                  kOptInM417 == 33 && !togetherpolicy::ServerTriedRow(kOptInM417 + 1),
               "togetherpolicy::ServerTriedRow's numbers are these kOptIn's");
 // The AN-94 (reloadrec and the mesh, 2026-11-05): the seated magazine on its frame x +-1.3 cm, y -16.2 to 3.3 cm, z 34.8 to 47.0 cm, curving forward; its lever's knob on the right.
 constexpr handmag::Gun kAn94Mag = handmag::WithBase(handmag::Gun{{0.0f, 0.033f, 0.386f}, {0.0f, -0.075f, 0.410f}, {0.0f, -0.012f, 0.340f}, {0.0f, 0.005f, 0.424f}, -0.05f, {-0.034f, 0.068f, 0.495f}, 0.113f, 25.0f * 3.14159265f / 180.0f, {0.0f, -0.008f, 0.010f}, magposes::kAn94Hold, magposes::kAn94Fingers, false, false, {{0.023f, 0.348f}, {-0.065f, 0.365f}, {-0.152f, 0.404f}}, magposes::kAn94LeverHold, magposes::kAn94LeverFingers, false, {},0.0f, {}, 0.0f, nullptr, magposes::kAn94LeverUnderHold, magposes::kAn94LeverUnderFingers}, magposes::kAn94BaseHold, magposes::kAn94BaseFingers, magposes::kAn94BasePlate);
@@ -13447,6 +13480,26 @@ constexpr HeldMagBones kPp2000Bones{.gun = &pp2000rows::kMag, .colour = -1, .spa
                                  .partStart = pp2000rows::kMagStart, .partBone = pp2000rows::kMagBone, .partDepthCount = pp2000rows::kMagDepthCount,
                                  .partDepthStart = pp2000rows::kMagDepthStart, .partDepth = {pp2000rows::kDepthMagBone, pp2000rows::kDepthRoundsBone},
                                  .partRequired = true, .reloadDoc = "src/pp2000rows.h"};
+// The FAMAS's (famasrows.h): its magazine a bone of its body.
+constexpr HeldMagBones kFamasBones{.gun = &famasrows::kMag, .colour = famasrows::kMagBone, .spareColour = -1, .roundsCount = famasrows::kRoundsCount, .roundsStart = famasrows::kRoundsStart, .rounds = 0,
+                                 .depth = {famasrows::kDepthMag, famasrows::kDepthRound}, .spareDepth = -1, .lever = famasrows::kHandleBone,
+                                 .boxMin = {famasrows::kBoxMin[0], famasrows::kBoxMin[1], famasrows::kBoxMin[2]},
+                                 .boxMax = {famasrows::kBoxMax[0], famasrows::kBoxMax[1], famasrows::kBoxMax[2]}, .reloadDoc = "src/famasrows.h"};
+// The SCAR-L's (scarlrows.h): its magazine a bone of its body.
+constexpr HeldMagBones kScarlBones{.gun = &scarlrows::kMag, .colour = scarlrows::kMagBone, .spareColour = -1, .roundsCount = 0, .roundsStart = 0, .rounds = 0,
+                                 .depth = {scarlrows::kDepthMag, scarlrows::kDepthRound}, .spareDepth = -1, .lever = scarlrows::kHandleBone,
+                                 .boxMin = {scarlrows::kBoxMin[0], scarlrows::kBoxMin[1], scarlrows::kBoxMin[2]},
+                                 .boxMax = {scarlrows::kBoxMax[0], scarlrows::kBoxMax[1], scarlrows::kBoxMax[2]}, .colourAlso = scarlrows::kRoundBone, .reloadDoc = "src/scarlrows.h"};
+// The MTAR-21's (mtar21rows.h): its magazine a bone of its body.
+constexpr HeldMagBones kMtar21Bones{.gun = &mtar21rows::kMag, .colour = mtar21rows::kMagBone, .spareColour = -1, .roundsCount = mtar21rows::kRoundsCount, .roundsStart = mtar21rows::kRoundsStart, .rounds = 0,
+                                 .depth = {mtar21rows::kDepthMag, mtar21rows::kDepthRound}, .spareDepth = -1, .lever = mtar21rows::kHandleBone,
+                                 .boxMin = {mtar21rows::kBoxMin[0], mtar21rows::kBoxMin[1], mtar21rows::kBoxMin[2]},
+                                 .boxMax = {mtar21rows::kBoxMax[0], mtar21rows::kBoxMax[1], mtar21rows::kBoxMax[2]}, .leverDepth = 2, .reloadDoc = "src/mtar21rows.h"};
+// The M417's (m417rows.h): its magazine a bone of its body.
+constexpr HeldMagBones kM417Bones{.gun = &m417rows::kMag, .colour = m417rows::kMagBone, .spareColour = -1, .roundsCount = m417rows::kRoundsCount, .roundsStart = m417rows::kRoundsStart, .rounds = 0,
+                                 .depth = {m417rows::kDepthMag, m417rows::kDepthRound}, .spareDepth = -1, .lever = -1,
+                                 .boxMin = {m417rows::kBoxMin[0], m417rows::kBoxMin[1], m417rows::kBoxMin[2]},
+                                 .boxMax = {m417rows::kBoxMax[0], m417rows::kBoxMax[1], m417rows::kBoxMax[2]}, .reloadDoc = "src/m417rows.h"};
 // The M60E4's (m60rows.h): its box a bone of its body (2; 6 in the depth pass) with its belt's spout on it (1; 5), its handle bone 0 (on the right),
 // its belt 2832/0 (four bones, the depth pass's first four), its feed cover 3 (7).
 constexpr HeldMagBones kM60Bones{.gun = &m60rows::kMag, .colour = m60rows::kBoxBone, .spareColour = -1, .roundsCount = 0, .roundsStart = 0, .rounds = 0,
@@ -13709,6 +13762,26 @@ constexpr HeldKind kHeldKinds[] = {
      {pp2000rows::kMuzzle[0], pp2000rows::kMuzzle[1], pp2000rows::kMuzzle[2]}, {pp2000rows::kPort[0], pp2000rows::kPort[1], pp2000rows::kPort[2]},
      {pp2000rows::kRightPalm[0], pp2000rows::kRightPalm[1], pp2000rows::kRightPalm[2]}, {pp2000rows::kLeftPalm[0], pp2000rows::kLeftPalm[1], pp2000rows::kLeftPalm[2]},
      &kPp2000Bones, pp2000rows::kDepth, pp2000rows::kSpreadRow, pp2000rows::kShape, pp2000rows::kBodyStart, -1, pp2000rows::kDepthStart, 0.0f, false, false, kOptInPp2000},
+    // The FAMAS (its dump and the game's own reloads recorded on our server, famasrows.h): its magazine a bone of its body. Together mode only.
+    {famasrows::kBody, famasrows::kFrameBone, famasrows::kUp, {famasrows::kSights[0], famasrows::kSights[1], famasrows::kSights[2]},
+     {famasrows::kMuzzle[0], famasrows::kMuzzle[1], famasrows::kMuzzle[2]}, {famasrows::kPort[0], famasrows::kPort[1], famasrows::kPort[2]},
+     {famasrows::kRightPalm[0], famasrows::kRightPalm[1], famasrows::kRightPalm[2]}, {famasrows::kLeftPalm[0], famasrows::kLeftPalm[1], famasrows::kLeftPalm[2]},
+     &kFamasBones, famasrows::kDepth, famasrows::kSpreadRow, famasrows::kShape, famasrows::kBodyStart, famasrows::kDepthFrame, famasrows::kDepthStart, 0.0f, false, false, kOptInFamas},
+    // The SCAR-L (its dump and the game's own reloads recorded on our server, scarlrows.h): its magazine a bone of its body. Together mode only.
+    {scarlrows::kBody, scarlrows::kFrameBone, scarlrows::kUp, {scarlrows::kSights[0], scarlrows::kSights[1], scarlrows::kSights[2]},
+     {scarlrows::kMuzzle[0], scarlrows::kMuzzle[1], scarlrows::kMuzzle[2]}, {scarlrows::kPort[0], scarlrows::kPort[1], scarlrows::kPort[2]},
+     {scarlrows::kRightPalm[0], scarlrows::kRightPalm[1], scarlrows::kRightPalm[2]}, {scarlrows::kLeftPalm[0], scarlrows::kLeftPalm[1], scarlrows::kLeftPalm[2]},
+     &kScarlBones, scarlrows::kDepth, scarlrows::kSpreadRow, scarlrows::kShape, scarlrows::kBodyStart, scarlrows::kDepthFrame, scarlrows::kDepthStart, 0.0f, false, false, kOptInScarl},
+    // The MTAR-21 (its dump and the game's own reloads recorded on our server, mtar21rows.h): its magazine a bone of its body. Together mode only.
+    {mtar21rows::kBody, mtar21rows::kFrameBone, mtar21rows::kUp, {mtar21rows::kSights[0], mtar21rows::kSights[1], mtar21rows::kSights[2]},
+     {mtar21rows::kMuzzle[0], mtar21rows::kMuzzle[1], mtar21rows::kMuzzle[2]}, {mtar21rows::kPort[0], mtar21rows::kPort[1], mtar21rows::kPort[2]},
+     {mtar21rows::kRightPalm[0], mtar21rows::kRightPalm[1], mtar21rows::kRightPalm[2]}, {mtar21rows::kLeftPalm[0], mtar21rows::kLeftPalm[1], mtar21rows::kLeftPalm[2]},
+     &kMtar21Bones, mtar21rows::kDepth, mtar21rows::kSpreadRow, mtar21rows::kShape, mtar21rows::kBodyStart, mtar21rows::kDepthFrame, mtar21rows::kDepthStart, 0.0f, false, false, kOptInMtar21},
+    // The M417 (its dump and the game's own reloads recorded on our server, m417rows.h): its magazine a bone of its body. Together mode only.
+    {m417rows::kBody, m417rows::kFrameBone, m417rows::kUp, {m417rows::kSights[0], m417rows::kSights[1], m417rows::kSights[2]},
+     {m417rows::kMuzzle[0], m417rows::kMuzzle[1], m417rows::kMuzzle[2]}, {m417rows::kPort[0], m417rows::kPort[1], m417rows::kPort[2]},
+     {m417rows::kRightPalm[0], m417rows::kRightPalm[1], m417rows::kRightPalm[2]}, {m417rows::kLeftPalm[0], m417rows::kLeftPalm[1], m417rows::kLeftPalm[2]},
+     &kM417Bones, m417rows::kDepth, m417rows::kSpreadRow, m417rows::kShape, m417rows::kBodyStart, m417rows::kDepthFrame, m417rows::kDepthStart, 0.0f, false, false, kOptInM417},
     // The M60E4 (its dump and the game's own empty reload recorded on our server, m60rows.h): belt fed from its left, its box a bone of its body on the
     // left, its cover hinged at the front, frame bone 5 (9 in its depth pass); its box's and cover's hands fitted on the game's own left hand, its box's
     // way its own reload's, a fist on its handle. Together mode only.

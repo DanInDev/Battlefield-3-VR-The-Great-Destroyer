@@ -474,6 +474,14 @@ const Spec kSpecs[] = {
     {"pdwr", {-0.0121f, -0.1560f, 0.0425f}, {0.0117f, -0.0592f, 0.1111f}, 0.0f, 0.0f, 0.09f, 0.012f, 20, 1.15f},
     // The PP-2000's (pp2000rows.h kBoxMin/kBoxMax): a straight box of twenty 9 mm (12 g each), 13.6 cm tall; about 0.08 kg empty (an approximate figure).
     {"pp2000", {-0.0141f, -0.1989f, 0.0895f}, {0.0138f, -0.0625f, 0.1243f}, 0.0f, 0.0f, 0.08f, 0.012f, 20, 1.15f},
+    // The FAMAS's (famasrows.h kBoxMin/kBoxMax): 25 rounds; its empty weight an approximate figure.
+    {"famas", {-0.0134f, -0.2413f, 0.0553f}, {0.0134f, -0.0922f, 0.1180f}, 0.000f, 0.0f, 0.120f, 0.0123f, 25, 1.15f},
+    // The SCAR-L's (scarlrows.h kBoxMin/kBoxMax): 30 rounds; its empty weight an approximate figure.
+    {"scarl", {-0.0167f, -0.2974f, 0.0642f}, {0.0169f, -0.0677f, 0.1603f}, 0.030f, 0.0f, 0.115f, 0.0123f, 30, 1.15f},
+    // The MTAR-21's (mtar21rows.h kBoxMin/kBoxMax): 30 rounds; its empty weight an approximate figure.
+    {"mtar21", {-0.0117f, -0.2141f, 0.0532f}, {0.0117f, -0.0891f, 0.1235f}, 0.017f, 0.0f, 0.115f, 0.0123f, 30, 1.15f},
+    // The M417's (m417rows.h kBoxMin/kBoxMax): 20 rounds; its empty weight an approximate figure.
+    {"m417", {-0.0169f, -0.2668f, 0.0381f}, {0.0169f, -0.0899f, 0.1246f}, 0.006f, 0.0f, 0.200f, 0.024f, 20, 1.15f},
     // The M60E4's (m60rows.h kBoxMin/kBoxMax): its steel belt box, 14.5 by 14.5 by 11.5 cm, a hundred linked 7.62x51 (25 g each with its link); about
     // 0.6 kg empty (the PKP's figure: an approximate one); the PKP's dull bounce.
     {"m60", {-0.0148f, -0.2368f, -0.0015f}, {0.1307f, -0.0920f, 0.1130f}, 0.0f, 0.0f, 0.60f, 0.025f, 100, 0.6f},

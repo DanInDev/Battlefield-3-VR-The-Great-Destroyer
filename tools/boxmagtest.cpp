@@ -1,0 +1,298 @@
+// The guns whose magazine is a bone of their body, given their own rows from the game's own reloads (#72): the FAMAS, SCAR-L, MTAR-21 and M417, offline.
+// Their rows (src/famasrows.h, scarlrows.h, mtar21rows.h, m417rows.h) against their live dumps and the game's own two reloads (build\\famaslive, scarllive,
+// mtar21live, m417live: "dumpown" and "allrec" with each in hand on our server, 2026-12-23). Those checks SKIP without the files (never committed).
+//   1  each row: its places agree (the top on the magazine's top, the grab on what hangs below the well, the hook ahead, the mouth)
+//   2  skin.cpp: its kHeldKinds row together mode only, its scatter row; its learned row no longer shipped beside it
+//   3  (the dumps) the magazine's vertices exactly in the row's box, the knob on the handle's own vertices, the muzzle at the frame's front
+//   4  (the recordings) the seat, still and unturned; the handle's travel; the depth pass's magazine and frame bones; the rounds on the magazine
+//   5  by a hand's grip (handmag): its fitted hand takes the seated magazine, a hand on the gun's front doesn't
+#include <algorithm>
+#include <cmath>
+#include <cstdarg>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <fstream>
+#include <iterator>
+#include <string>
+#include <vector>
+
+#include "../src/handmag.h"
+#include "../src/famasrows.h"
+#include "../src/gunshipped.h"
+#include "../src/m417rows.h"
+#include "../src/mtar21rows.h"
+#include "../src/scarlrows.h"
+#include "../src/togetherpolicy.h"
+#include "meshdump.h"
+
+namespace {
+int g_checks = 0, g_failed = 0, g_skipped = 0;
+void Check(bool ok, const char* fmt, ...) {
+    ++g_checks;
+    g_failed += ok ? 0 : 1;
+    std::printf("  %s  ", ok ? "PASS" : "FAIL");
+    va_list a;
+    va_start(a, fmt);
+    std::vprintf(fmt, a);
+    va_end(a);
+    std::printf("\n");
+}
+void Skip(const std::string& why) {
+    ++g_skipped;
+    std::printf("  SKIP  %s\n", why.c_str());
+}
+bool Near(float a, float b, float tol) { return std::fabs(a - b) <= tol; }
+std::string ReadAll(const std::string& path) {
+    std::ifstream f(path, std::ios::binary);
+    return std::string(std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>());
+}
+
+struct Row {
+    const char *name, *ns, *ident, *folder;
+    const handmag::Gun* gun;
+    unsigned body, start, depth, depthStart;
+    int frame, handle, mag, depthMag, depthRound, depthFrame;
+    const float *seat, *boxMin, *boxMax, *knob, *muzzle;
+    float travel, lip;
+    size_t spread;
+    float speed;
+    int optIn;
+    const float* front;
+    unsigned rounds, roundsStart;  // its rounds drawn apart, 0 none
+    int round;                     // or its top round's bone in the body, -1 none
+    bool drawn;                    // its handle drawn by its own empty reload
+};
+#define ROW(ns, ident, name, optIn, ...)                                                                                                                  \
+    Row{name, #ns, ident, "build\\" ident "live\\", &ns::kMag, ns::kBody, ns::kBodyStart, ns::kDepth, ns::kDepthStart, ns::kFrameBone, ns::kHandleBone,     \
+        ns::kMagBone, ns::kDepthMag, ns::kDepthRound, ns::kDepthFrame, ns::kSeat, ns::kBoxMin, ns::kBoxMax, ns::kKnob, ns::kMuzzle, ns::kHandleTravel,    \
+        ns::kLowestLip, ns::kSpreadRow, ns::kSpeed, optIn, ns::kLeftPalm, __VA_ARGS__}
+const Row kRows[] = {ROW(famasrows, "famas", "FAMAS", 30, famasrows::kRoundsCount, famasrows::kRoundsStart, -1, true),
+                     ROW(scarlrows, "scarl", "SCAR-L", 31, 0, 0, scarlrows::kRoundBone, true),
+                     ROW(mtar21rows, "mtar21", "MTAR-21", 32, mtar21rows::kRoundsCount, mtar21rows::kRoundsStart, -1, true),
+                     ROW(m417rows, "m417", "M417", 33, m417rows::kRoundsCount, m417rows::kRoundsStart, -1, false)};
+
+struct Record {
+    int ms;
+    std::vector<float> bones;
+};
+std::vector<Record> Records(const std::string& path, unsigned count, unsigned start, int most) {
+    std::vector<Record> out;
+    FILE* f = nullptr;
+    if (fopen_s(&f, path.c_str(), "rb") || !f)
+        return out;
+    int head[8];
+    std::vector<float> b;
+    while (fread(head, 4, 8, f) == 8 && head[7] > 0 && head[7] <= 256) {
+        b.resize(static_cast<size_t>(head[7]) * 12);
+        if (fread(b.data(), 48, head[7], f) != static_cast<size_t>(head[7]))
+            break;
+        if (head[0] == static_cast<int>(count) && head[3] == static_cast<int>(start) && head[7] > most)
+            out.push_back({head[6], b});
+    }
+    fclose(f);
+    return out;
+}
+void BoneOnFrame(const float* fr, const float* m, float* out) {
+    for (int c = 0; c < 4; ++c) {
+        const float d[3] = {m[c] - (c == 3 ? fr[3] : 0.0f), m[4 + c] - (c == 3 ? fr[7] : 0.0f), m[8 + c] - (c == 3 ? fr[11] : 0.0f)};
+        for (int r = 0; r < 3; ++r)
+            out[r * 4 + c] = fr[0 + r] * d[0] + fr[4 + r] * d[1] + fr[8 + r] * d[2];
+    }
+}
+// The record of rs nearest in time to ms (the game draws a frame's parts within the same millisecond or two, twice: both eyes).
+const Record* At(const std::vector<Record>& rs, int ms) {
+    const auto it = std::lower_bound(rs.begin(), rs.end(), ms, [](const Record& r, int t) { return r.ms < t; });
+    if (it == rs.end())
+        return rs.empty() ? nullptr : &rs.back();
+    return it != rs.begin() && ms - (it - 1)->ms < it->ms - ms ? &*(it - 1) : &*it;
+}
+float Apart(const float* a, const float* b) { return std::sqrt((a[3] - b[3]) * (a[3] - b[3]) + (a[7] - b[7]) * (a[7] - b[7]) + (a[11] - b[11]) * (a[11] - b[11])); }
+
+// A dump's own vertices (as they lie in the buffer, before any bone) and each one's first bone.
+struct Raw {
+    std::vector<float> at;
+    std::vector<int> bone;
+};
+bool LoadRaw(const std::string& dir, unsigned count, unsigned start, Raw& out) {
+    const std::string base = dir + "mesh_" + std::to_string(count) + "_" + std::to_string(start) + "_", text = ReadAll(base + "dump.txt"), vb = ReadAll(base + "vb0.bin"),
+                      ib = ReadAll(base + "ib.bin");
+    const size_t strideAt = text.find("vb 0 stride ");
+    if (strideAt == std::string::npos || vb.empty() || ib.size() < (static_cast<size_t>(start) + count) * 2)
+        return false;
+    int stride = 0, offset = 0;
+    if (sscanf_s(text.c_str() + strideAt, "vb 0 stride %d offset %d", &stride, &offset) != 2 || stride < 16)
+        return false;
+    std::vector<uint16_t> index(count);
+    std::memcpy(index.data(), ib.data() + static_cast<size_t>(start) * 2, static_cast<size_t>(count) * 2);
+    std::sort(index.begin(), index.end());
+    index.erase(std::unique(index.begin(), index.end()), index.end());
+    for (const uint16_t i : index) {
+        const size_t o = static_cast<size_t>(offset) + static_cast<size_t>(i) * stride;
+        if (o + 16 > vb.size())
+            return false;
+        uint16_t half[3];
+        std::memcpy(half, vb.data() + o, 6);
+        for (const uint16_t h : half) {  // (a half: no infinities or subnormals to speak of in a gun)
+            const int e = (h >> 10) & 31;
+            const float v = std::ldexp(static_cast<float>((h & 1023) + (e ? 1024 : 0)), (e ? e : 1) - 25);
+            out.at.push_back(h & 0x8000 ? -v : v);
+        }
+        out.bone.push_back(static_cast<unsigned char>(vb[o + 8]));
+    }
+    return true;
+}
+
+void RowsOf(const Row& r) {
+    const handmag::Gun& g = *r.gun;
+    const float top = r.seat[1] + r.boxMax[1], bottom = r.seat[1] + r.boxMin[1], back = r.seat[2] + r.boxMin[2], front = r.seat[2] + r.boxMax[2];
+    Check(Near(g.top[1], top, 0.001f) && Near(g.hook[1], top, 0.001f) && g.top[2] > back && g.top[2] < front && g.hook[2] > g.top[2] && g.hook[2] <= front + 0.001f,
+          "its top and its hook on its magazine's top (y %.4f, the magazine's %.4f), the hook ahead", g.top[1], top);
+    const float hang = (r.lip + bottom) * 0.5f;
+    Check(Near(g.mouth, r.lip - g.top[1], 1e-5f) && r.lip < top && std::fabs(g.grab[1] - hang) < 0.01f && g.grab[2] > back && g.grab[2] < front,
+          "its top leaves the well %.1f cm down, its grab at the middle of the %.1f cm that hang below", -g.mouth * 100, (r.lip - bottom) * 100);
+    Check(g.hold && g.fingers && !g.leverHold && !g.way && !g.belt && g.rockIn == 0.0f && g.wellTurn == 0.0f, "straight in, its magazine's hand its own, a fist on its handle");
+    bool shipped = false;
+    for (const gunshipped::Gun& s : gunshipped::kGuns)
+        shipped = shipped || !std::strcmp(s.name, r.name);
+    Check(!shipped, "its learned row not shipped beside this one");
+}
+
+void SourceOf(const Row& r, const std::string& skin) {
+    const std::string ns = std::string(r.ns) + "::", N = std::string(1, static_cast<char>(std::toupper(r.ident[0]))) + (r.ident + 1);
+    const auto has = [&](const std::string& s) { return skin.find(s) != std::string::npos; };
+    Check(has("&k" + N + "Bones, " + ns + "kDepth, " + ns + "kSpreadRow, " + ns + "kShape, " + ns + "kBodyStart, " + ns + "kDepthFrame, " + ns + "kDepthStart, 0.0f, false, false, kOptIn" + N + "}") &&
+              togetherpolicy::ServerTriedRow(r.optIn),
+          "its kHeldKinds row together mode only (opt-in %d)", r.optIn);
+    Check(has("},  // the " + std::string(r.name) + " (" + ns + "kSpreadRow)") && has("kGuns[" + ns + "kSpreadRow].speed == " + ns + "kSpeed"), "its own scatter row (%zu), at %.0f m/s", r.spread, r.speed);
+}
+
+void DumpOf(const Row& r) {
+    Raw body;
+    const std::string pose = ReadAll(std::string(r.folder) + "mesh_" + std::to_string(r.body) + "_" + std::to_string(r.start) + "_bones.bin");
+    if (!LoadRaw(r.folder, r.body, r.start, body) || pose.size() < 48u * (r.frame + 1)) {
+        Skip(std::string("no dump of the ") + r.name + " in " + r.folder);
+        return;
+    }
+    std::vector<float> bones(pose.size() / 4);
+    std::memcpy(bones.data(), pose.data(), bones.size() * 4);
+    float rest[12], lo[3] = {9, 9, 9}, hi[3] = {-9, -9, -9}, hLo[3] = {9, 9, 9}, hHi[3] = {-9, -9, -9}, front = -9.0f;
+    BoneOnFrame(&bones[static_cast<size_t>(r.frame) * 12], &bones[static_cast<size_t>(r.handle) * 12], rest);
+    for (size_t i = 0; i < body.bone.size(); ++i) {
+        const float* p = &body.at[i * 3];
+        if (body.bone[i] == r.frame)
+            front = std::max(front, p[2]);
+        for (int a = 0; a < 3 && body.bone[i] == r.mag; ++a)
+            lo[a] = std::min(lo[a], p[a]), hi[a] = std::max(hi[a], p[a]);
+        for (int a = 0; a < 3 && body.bone[i] == r.handle; ++a) {
+            const float f = rest[a * 4] * p[0] + rest[a * 4 + 1] * p[1] + rest[a * 4 + 2] * p[2] + rest[a * 4 + 3];
+            hLo[a] = std::min(hLo[a], f), hHi[a] = std::max(hHi[a], f);
+        }
+    }
+    bool box = true, on = true;
+    for (int a = 0; a < 3; ++a) {
+        box = box && Near(lo[a], r.boxMin[a], 0.0003f) && Near(hi[a], r.boxMax[a], 0.0003f);
+        on = on && r.knob[a] > hLo[a] - 0.002f && r.knob[a] < hHi[a] + 0.002f;
+    }
+    Check(box, "its magazine's own vertices exactly in the row's box (x %.4f to %.4f, y %.4f to %.4f, z %.4f to %.4f)", lo[0], hi[0], lo[1], hi[1], lo[2], hi[2]);
+    Check(on, "its knob within its handle's own vertices (x %.4f to %.4f, y %.4f to %.4f, z %.4f to %.4f)", hLo[0], hHi[0], hLo[1], hHi[1], hLo[2], hHi[2]);
+    Check(Near(front, r.muzzle[2], 0.002f), "its muzzle at the frame's front (z %.4f)", front);
+}
+
+void RecordingOf(const Row& r) {
+    for (const char* which : {"_partial.bin", "_empty.bin"}) {
+        const std::string path = std::string(r.folder) + r.ident + which;
+        const std::vector<Record> body = Records(path, r.body, r.start, r.frame), depth = Records(path, r.depth, r.depthStart, r.depthFrame);
+        if (body.empty() || depth.empty()) {
+            Skip("no " + path);
+            continue;
+        }
+        const auto bone = [](const Record& a, int k) { return &a.bones[static_cast<size_t>(k) * 12]; };
+        float still[12], home[12];
+        BoneOnFrame(bone(body[0], r.frame), bone(body[0], r.mag), still);
+        BoneOnFrame(bone(body[0], r.frame), bone(body[0], r.handle), home);
+        Check(Near(still[3], r.seat[0], 0.001f) && Near(still[7], r.seat[1], 0.001f) && Near(still[11], r.seat[2], 0.001f) && still[5] > 0.9999f, "%s its magazine seated at (%.4f %.4f %.4f), unturned",
+              which, still[3], still[7], still[11]);
+        float travel = 0.0f, out = 0.0f, frameOff = 0.0f, magOff = 0.0f;
+        int pairs = 0;
+        for (const Record& b : body) {
+            float m[12], h[12];
+            BoneOnFrame(bone(b, r.frame), bone(b, r.mag), m);
+            BoneOnFrame(bone(b, r.frame), bone(b, r.handle), h);
+            travel = std::max(travel, home[11] - h[11]), out = std::max(out, still[7] - m[7]);
+        }
+        // (a frame's draws within the same millisecond; the first second, the gun still)
+        for (size_t i = 0; i < body.size() && body[i].ms < 1000; ++i)
+            if (const Record* d = At(depth, body[i].ms); d && d->ms == body[i].ms)
+                ++pairs, frameOff = std::max(frameOff, Apart(bone(*d, r.depthFrame), bone(body[i], r.frame))), magOff = std::max(magOff, Apart(bone(*d, r.depthMag), bone(body[i], r.mag)));
+        Check(out > -r.gun->mouth, "... drawn %.1f cm down by the game's hand, past the well's %.1f", out * 100, -r.gun->mouth * 100);
+        if (which[1] == 'e')
+            Check(r.drawn ? Near(travel, r.travel, 0.002f) : travel < 0.003f, "... its handle drawn %.2f cm by it (the row %.2f%s)", travel * 100, r.travel * 100, r.drawn ? "" : ", derived");
+        Check(pairs > 10 && frameOff < 0.004f && magOff < 0.004f, "... its depth pass's bone %d its frame and %d its magazine (%.1f and %.1f mm off, %d frames)", r.depthFrame, r.depthMag,
+              frameOff * 1000, magOff * 1000, pairs);
+    }
+}
+}  // namespace
+
+// 5: the magazine by a hand's grip (handmag): its own fitted hand on the seated one takes it, whichever way its palm is; a hand on its front, or up on the
+// grip round the magazine (the PP-2000's), palm up or in, doesn't. The gun unturned at the origin of the well's frame.
+constexpr float kMiddle[2][3] = {{0.5363f, 1.0976f, 0.2092f}, {-0.5363f, 1.0976f, 0.2092f}};  // handmag.cpp's kHandInGlove
+bool Grabs(const Row& r, int side, const float* glove) {
+    handmag::Clear();
+    handmag::Frame f;
+    f.dt = 1.0f / 72.0f;
+    f.gunTracked = f.left = f.spare = true;
+    const float pose[12] = {1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f};
+    std::memcpy(f.gunPose, pose, sizeof(pose));
+    std::memcpy(f.frontGrip, r.front, sizeof(f.frontGrip));
+    f.side = side;
+    handmag::Update(f);
+    f.gun = r.gun;
+    std::memcpy(f.glove, glove, sizeof(f.glove));
+    handmag::Update(f);
+    f.squeeze = 1.0f;
+    return handmag::Update(f).grabbed;
+}
+void ByHand(const Row& r) {
+    for (int side = 0; side < 2; ++side) {
+        float hold[12], own[12];
+        handmag::HoldFor(*r.gun, hold, side);
+        for (int i = 0; i < 3; ++i) {
+            for (int j = 0; j < 3; ++j)
+                own[i * 4 + j] = hold[j * 4 + i];
+            own[i * 4 + 3] = -(hold[i] * hold[3] + hold[4 + i] * hold[7] + hold[8 + i] * hold[11]);
+        }
+        // The same hand, its middle at a place on the gun.
+        const auto at = [&](float x, float y, float z, float* out) {
+            std::memcpy(out, own, sizeof(own));
+            const float to[3] = {x, y, z};
+            for (int i = 0; i < 3; ++i)
+                out[i * 4 + 3] = to[i] - (own[i * 4] * kMiddle[side][0] + own[i * 4 + 1] * kMiddle[side][1] + own[i * 4 + 2] * kMiddle[side][2]);
+        };
+        float front[12];
+        at(r.front[0], r.front[1], r.front[2], front);
+        Check(Grabs(r, side, own) && !Grabs(r, side, front), "the %s hand's grip where its fitted hold has it takes the seated magazine; on the gun's front it doesn't",
+              side ? "right" : "left");
+    }
+}
+
+int main() {
+    const std::string skin = ReadAll("src/skin.cpp");
+    for (const Row& r : kRows) {
+        std::printf("the %s\n 1 its rows\n", r.name);
+        RowsOf(r);
+        std::printf(" 2 skin.cpp\n");
+        if (skin.empty())
+            Skip("no src/skin.cpp here");
+        else
+            SourceOf(r, skin);
+        std::printf(" 3 its dump\n");
+        DumpOf(r);
+        std::printf(" 4 the game's own reloads\n");
+        RecordingOf(r);
+        std::printf(" 5 by a hand's grip\n");
+        ByHand(r);
+    }
+    std::printf("%d checks, %d failed, %d skipped\n", g_checks, g_failed, g_skipped);
+    return g_failed ? 1 : 0;
+}
