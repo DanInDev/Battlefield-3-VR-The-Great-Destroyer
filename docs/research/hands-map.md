@@ -77,6 +77,10 @@ slot: `bfvr.sync give <me> <unlock> <slot>`, a sidearm in 1, else the give repla
   pump and shell code. Its own: the bolt is a bone of its own that goes back 1.17 times as far as the fore-end; the hand on its shell; its rear sight is an
   accessory's draw (1257/6). The rear ring and front post give a line 0.63 degrees below the bore; the game's zoomed eye goes level instead. DERIVED: the
   hull's flight out (the 870's). Not done: the real gun's semi-automatic mode (the game's is pump only) and folding its stock.
+- **MK3A1: by hand, 2026-12-23** (`src/mk3a1rows.h`, `tools/mk3a1test.cpp`, `tools\scenarios\mk3a1drum.txt`): a new way to reload (`handmag::Gun::foreslide`),
+  the game's own: its front grip slid 4.7 cm forward lets the drum fall and stays out; a fresh drum in, it goes home by itself; on an empty chamber it is slid
+  once more. The left TRIGGER slides it, a squeeze is the two-handed hold, so an aimed gun can't drop its drum. DERIVED: its port, the empty drum's weight.
+- **The MP412's speedloader** always shows six rounds, and six go into the chambers, even with fewer to spare: the count is the server's and right.
 - **LSAT: by hand, 2026-12-23** (`src/lsatrows.h`, `tools/lsattest.cpp`, `tools\scenarios\lsatbelt.txt`): the PKP's rig, but its belt is five bones of its own
   body, no draw apart (`HeldMagBones::beltBody`). The belt's joints and the cover's hinge come out of the recording to 0.1 mm. The game's hand opens the
   cover by a pinch ahead of its hinge, where a real hand couldn't turn it: ours is the hand it shuts it with, moved back to its rear edge. Its rear ring

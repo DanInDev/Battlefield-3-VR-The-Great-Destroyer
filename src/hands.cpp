@@ -10712,6 +10712,17 @@ void Update(const XrPosef& head) {
                         {7.6f, {toLever[0], toLever[1], toLever[2] - 0.10f}, 0.0f}, {7.9f, {toLever[0], toLever[1], toLever[2] - 0.10f}, 0.0f}, {8.6f, {rest[0], rest[1], rest[2]}, 0.0f}});
                 squeezeNow = ((heldTest == 1 || heldTest == 10) && window(1.1f, 2.2f)) || window(3.4f, 5.9f) ? 1.0f : 0.0f;
                 triggerNow = window(6.9f, 7.8f) ? 1.0f : 0.0f;
+                // The MK3A1's front grip: slid out first, by the trigger, and the drum falls; then the fresh one as every gun's, and the grip slid once more.
+                if (magGun->foreslide) {
+                    const float out = magGun->leverTravel + 0.01f;
+                    keys = {{0.0f, {rest[0], rest[1], rest[2]}, 0.0f}, {1.0f, {toLever[0], toLever[1], toLever[2]}, 0.0f}, {1.4f, {toLever[0], toLever[1], toLever[2]}, 0.0f},
+                            {1.9f, {toLever[0], toLever[1], toLever[2] + out}, 0.0f}, {2.2f, {toLever[0], toLever[1], toLever[2] + out}, 0.0f},
+                            {3.2f, {toShoulder[0], toShoulder[1], toShoulder[2]}, 0.0f}, {3.5f, {toShoulder[0], toShoulder[1], toShoulder[2]}, 0.0f}, {4.4f, {under[0], under[1], under[2]}, 0.0f},
+                            {4.7f, {under[0], under[1], under[2]}, 0.0f}, {5.7f, {0, 0, 0}, 0.0f}, {6.0f, {0, 0, 0}, 0.0f}, {6.7f, {toLever[0], toLever[1], toLever[2]}, 0.0f}, {7.0f, {toLever[0], toLever[1], toLever[2]}, 0.0f},
+                            {7.6f, {toLever[0], toLever[1], toLever[2] + out}, 0.0f}, {7.9f, {toLever[0], toLever[1], toLever[2] + out}, 0.0f}, {8.6f, {rest[0], rest[1], rest[2]}, 0.0f}};
+                    squeezeNow = window(3.4f, 5.9f) ? 1.0f : 0.0f;
+                    triggerNow = window(1.2f, 2.1f) || window(6.9f, 7.8f) ? 1.0f : 0.0f;
+                }
                 shoulderAt(3.4f);
                 // "heldtest 6", a gun with a button: X, instead of the hand pulling it out.
                 static bool s_tapped = false;
@@ -10877,6 +10888,10 @@ void Update(const XrPosef& head) {
             hf.handFree = true;
             heldTesting = true;
         }
+        if (magGun && magGun->foreslide && !skin::MagazineOut()) {  // (its grip slid out lets the drum go, but with a fresh one in and the chamber empty it chambers)
+            int in = 0, more = 0;
+            hf.slideDrops = !(g_heldDry && ammo::Get(in, more) && in > 1);
+        }
         heldMag = handmag::Update(hf);
         // (Whose hand its events are: the hand fed, or the last one on the frame it lets go of what it had. The left's lines as before; the right's say so.)
         const int heldBy = heldMag.side == 1 ? 1 : 0;
@@ -10971,6 +10986,19 @@ void Update(const XrPosef& head) {
             PlayGunsOwn("mag_in", "mag_in");
             g_seatedAt = GetTickCount64();
             g_freshBy[heldBy] = false;  // the squeeze that pushed it home isn't the front grip's
+        }
+        // A front grip slid out (the MK3A1's): its drum falls, as a button's does (input.cpp MagazineTap); home again with a fresh one in.
+        if (heldMag.slideDrop) {
+            const bool fell = skin::EjectMagazine();
+            if (fell) {
+                ammo::Eject();
+                PlayGunsOwn("mag_out", "mag_out");
+            }
+            Log("Held magazine: the front grip slid out: %s", fell ? "the drum falls" : "no drum fell");
+        }
+        if (heldMag.slideHome) {
+            Log("Held magazine: the front grip home again");
+            PlayGunsOwn("bolt", "bolt");
         }
         if (heldMag.leverTaken)
             Log("Held magazine: the fist closed on the lever%s", byHand);

@@ -672,7 +672,7 @@ inline constexpr Row kRows[] = {
       .roll = 0.9f, .yaw = 0.25f, .jitter = 0.1f, .burstFirst = 1.0f},
      0.0f, {1.0f, 1.0f, 1.0f, 0.75f, 0.75f, 0.5f, 0.75f, 0.5f}},
     // MK3A1: physics, a placeholder: 1.5 sqrt(1.9) = 2.1 cm, 1.8 sqrt(2.3 / 1.2) = 2.5 deg
-    {"MK3A1", "weapons/xp1_jackhammer/jackhammer", nullptr, recoil::Kind::kShotgun, 14562, 255.0f, 300.0f, 8, 8,
+    {"MK3A1", "weapons/xp1_jackhammer/jackhammer", "mk3a1", recoil::Kind::kShotgun, 14562, 255.0f, 300.0f, 8, 8,
      {1.5f, -0.3f, -0.1f, 6.0f, 1.5f, 1.0f, 250.0f, 0.35f},
      {{1.5f, 1.5f}, {1.5f, 1.5f}, {1.5f, 1.5f}}, {{-0.3f, -0.3f}, {-0.3f, -0.3f}, {-0.3f, -0.3f}},
      {{-0.1f, -0.1f}, {-0.1f, -0.1f}, {-0.1f, -0.1f}}, {{6.0f, 6.0f}, {6.0f, 6.0f}, {6.0f, 6.0f}},

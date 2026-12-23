@@ -750,7 +750,7 @@ void LoadShipped() {
         return;
     g_shippedLoaded = true;
     int taken = 0, broken = 0;
-    for (const gunshipped::Gun& from : gunshipped::kGuns) {
+    for (const gunshipped::Gun& from : gunshipped::g_list) {
         Gun g;
         if (!ParseRow(from.row, g.saved)) {
             ++broken;

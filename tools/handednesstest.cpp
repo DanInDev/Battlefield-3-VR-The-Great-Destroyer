@@ -92,6 +92,7 @@
 #include "../src/m39rows.h"
 #include "../src/m60rows.h"
 #include "../src/lsatrows.h"
+#include "../src/mk3a1rows.h"
 #include "../src/type88rows.h"
 #include "../src/usas12rows.h"
 #include "../src/pdwrrows.h"
@@ -459,8 +460,10 @@ const Named kLeftTables[] = {
     {"src/magposes/pp2000_lever.h", "kPp2000LeverFingers", magposes::kPp2000LeverFingers},
     {"src/magposes/m60.h", "kM60Fingers", magposes::kM60Fingers},
     {"src/magposes/lsat.h", "kLsatFingers", magposes::kLsatFingers},
+    {"src/magposes/mk3a1.h", "kMk3a1Fingers", magposes::kMk3a1Fingers},
     {"src/magposes/m60_lever_over.h", "kM60LeverOverFingers", magposes::kM60LeverOverFingers},
     {"src/magposes/lsat_lever_over.h", "kLsatLeverOverFingers", magposes::kLsatLeverOverFingers},
+    {"src/magposes/mk3a1_lever.h", "kMk3a1LeverFingers", magposes::kMk3a1LeverFingers},
     {"src/magposes/m60_lever_under.h", "kM60LeverUnderFingers", magposes::kM60LeverUnderFingers},
     {"src/magposes/lsat_lever_under.h", "kLsatLeverUnderFingers", magposes::kLsatLeverUnderFingers},
     {"src/magposes/m40a5.h", "kM40a5Fingers", magposes::kM40a5Fingers},
@@ -595,8 +598,10 @@ const NamedHold kHolds[] = {
     {"src/magposes/pp2000_lever.h", "kPp2000LeverHold", magposes::kPp2000LeverHold},
     {"src/magposes/m60.h", "kM60Hold", magposes::kM60Hold},
     {"src/magposes/lsat.h", "kLsatHold", magposes::kLsatHold},
+    {"src/magposes/mk3a1.h", "kMk3a1Hold", magposes::kMk3a1Hold},
     {"src/magposes/m60_lever_over.h", "kM60LeverOverHold", magposes::kM60LeverOverHold},
     {"src/magposes/lsat_lever_over.h", "kLsatLeverOverHold", magposes::kLsatLeverOverHold},
+    {"src/magposes/mk3a1_lever.h", "kMk3a1LeverHold", magposes::kMk3a1LeverHold},
     {"src/magposes/m60_lever_under.h", "kM60LeverUnderHold", magposes::kM60LeverUnderHold},
     {"src/magposes/lsat_lever_under.h", "kLsatLeverUnderHold", magposes::kLsatLeverUnderHold},
     {"src/magposes/m60_lid.h", "kM60LidHold", magposes::kM60LidHold},
@@ -648,6 +653,7 @@ const GunRow kGuns[] = {
     {"M39 EMR", &m39rows::kMag},  // (m39rows.h)
     {"M60E4", &m60rows::kMag},  // (m60rows.h)
     {"LSAT", &lsatrows::kMag},  // (lsatrows.h)
+    {"MK3A1", &mk3a1rows::kMag},  // (mk3a1rows.h)
     {"Type 88", &type88rows::kMag},  // (type88rows.h)
     {"USAS-12", &usas12rows::kMag},  // (usas12rows.h)
     {"PDW-R", &pdwrrows::kMag},  // (pdwrrows.h)

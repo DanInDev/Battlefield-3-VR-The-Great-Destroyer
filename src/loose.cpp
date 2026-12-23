@@ -508,6 +508,8 @@ const Spec kSpecs[] = {
     {"m5k", {-0.0106f, -0.1884f, 0.0751f}, {0.0097f, -0.0927f, 0.1277f}, 0.012f, 0.0f, 0.100f, 0.012f, 20, 1.15f},
     // The 93R's (m93rrows.h kBoxMin/kBoxMax): 20 rounds; its empty weight an approximate figure.
     {"m93r", {-0.0132f, -0.2389f, 0.0675f}, {0.0130f, -0.0925f, 0.1240f}, -0.030f, 0.0f, 0.120f, 0.012f, 20, 1.15f},
+    // The MK3A1's (mk3a1rows.h kBoxMin/kBoxMax): its drum of 8 shells; its empty weight an approximate figure.
+    {"mk3a1", {-0.0600f, -0.2107f, 0.0259f}, {0.0600f, -0.0933f, 0.1065f}, 0.0f, 0.0f, 0.45f, 0.045f, 8, 0.8f},
     // The LSAT's (lsatrows.h kBoxMin/kBoxMax): its soft box, a hundred cased telescoped rounds; its empty weight an approximate figure.
     {"lsat", {-0.0293f, -0.2165f, 0.0750f}, {0.0709f, -0.0926f, 0.1386f}, 0.0f, 0.0f, 0.25f, 0.0085f, 100, 0.6f},
     // The M60E4's (m60rows.h kBoxMin/kBoxMax): its steel belt box, 14.5 by 14.5 by 11.5 cm, a hundred linked 7.62x51 (25 g each with its link); about

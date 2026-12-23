@@ -1909,6 +1909,34 @@ inline constexpr float kLsatHull[21][3] = {
 };
 inline constexpr loose::Spec kLsat{.name = "lsatgun", .boxMin = {-0.0291f, -0.0952f, -0.0574f}, .boxMax = {0.0303f, 0.0854f, 0.8439f}, .sweep = 0.0f, .sag = 0.0f,
     .massEmpty = 4.2000f, .massRound = 0.0085f, .capacity = 100, .bounce = 1.0000f, .keep = true, .hull = kLsatHull, .hullPoints = 21};
+// MK3A1: 14562@0, frame bone 2, core bone 2 (3971 of 5246 vertices), nothing left out;
+// kept 5246 vertices; its middle (0.000 0.017 0.305), its footprint 2.0 cm wide, its keel at x 0.006; 22 hull points, the rest from 17.
+inline constexpr float kMk3a1Hull[22][3] = {
+    {0.0060f, -0.0678f, -0.0056f},  // keel back
+    {0.0060f, -0.1155f, 0.3015f},  // keel middle
+    {0.0060f, -0.0126f, 0.6535f},  // keel front
+    {-0.0087f, 0.0583f, -0.0348f},  // back end
+    {0.0000f, 0.0618f, 0.7523f},  // front end
+    {0.0640f, -0.0017f, 0.1060f},  // gap
+    {-0.0640f, -0.0018f, 0.1953f},  // gap
+    {0.0112f, 0.1189f, 0.5273f},  // gap
+    {-0.0109f, 0.1188f, 0.2474f},  // gap
+    {-0.0274f, 0.0343f, 0.7262f},  // gap
+    {0.0274f, 0.0343f, 0.7262f},  // gap
+    {-0.0202f, -0.0292f, -0.0251f},  // gap
+    {-0.0516f, -0.0392f, 0.1061f},  // gap
+    {-0.0113f, 0.1184f, 0.5303f},  // gap
+    {0.0157f, 0.0510f, -0.0338f},  // gap
+    {-0.0630f, 0.0065f, 0.1052f},  // gap
+    {0.0026f, 0.0746f, -0.0047f},  // gap
+    {0.0202f, -0.0292f, -0.0251f},  // gap
+    {0.0109f, 0.1188f, 0.2474f},  // gap
+    {0.0516f, -0.0392f, 0.1061f},  // gap
+    {-0.0076f, -0.1105f, 0.3015f},  // guard
+    {-0.0137f, 0.0581f, 0.7488f},  // gap
+};
+inline constexpr loose::Spec kMk3a1{.name = "mk3a1gun", .boxMin = {-0.0640f, -0.0998f, -0.0028f}, .boxMax = {0.0640f, 0.1347f, 0.6125f}, .sweep = 0.0f, .sag = 0.0f,
+    .massEmpty = 4.6000f, .massRound = 0.0450f, .capacity = 8, .bounce = 1.0000f, .keep = true, .hull = kMk3a1Hull, .hullPoints = 22};
 // M60E4: 25248@2832, frame bone 5, core bone 5 (7451 of 10606 vertices), nothing left out;
 // kept 11870 vertices; its middle (0.027 0.015 0.373), its footprint 3.3 cm wide, its keel at x 0.000; 22 hull points, the rest from 21.
 // added its belt lying in the feed (2832@0).
@@ -2123,6 +2151,7 @@ inline constexpr Body kBodies[] = {
     {"mp412", &kMp412, {-0.0174f, -0.0828f, -0.0116f}, {0.0174f, 0.0700f, 0.2295f}, kMetal, 10},
     {"spas", &kSpas, {-0.0310f, -0.0361f, 0.0346f}, {0.0289f, 0.1355f, 0.9604f}, kMetal, 17},
     {"lsat", &kLsat, {-0.0798f, -0.1443f, -0.0086f}, {0.0593f, 0.0560f, 0.8926f}, kMetal, 19},
+    {"mk3a1", &kMk3a1, {-0.0640f, -0.1155f, -0.0348f}, {0.0640f, 0.1190f, 0.7523f}, kMetal, 17},
     {"m60", &kM60, {-0.0780f, -0.1660f, -0.1432f}, {0.2103f, 0.1097f, 1.0322f}, kHeavy, 21},
     {"m40a5", &kM40a5, {-0.0571f, -0.1160f, 0.0696f}, {0.0207f, 0.0670f, 1.2061f}, kMetal, 14},
     {"sv98", &kSv98, {-0.0512f, -0.1342f, 0.0147f}, {0.0282f, 0.0880f, 1.2812f}, kMetal, 16},

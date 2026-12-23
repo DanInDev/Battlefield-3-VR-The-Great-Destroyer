@@ -153,6 +153,7 @@ struct State {
     int cases = 0;
     int lastLoaded = -1;
     const Gun* lastGun = nullptr;
+    bool away = false;    // no revolver in hand the frames before
     float settle = 0.0f;  // s left after a change of gun in which the count may still be the last gun's: a drop then is no shot
     bool ejectedThisOpen = false;
     bool filled = false;  // this open's speedloader has let its rounds go
@@ -272,6 +273,7 @@ Result Update(const Frame& f) {
     Result r;
     const Gun* gun = f.gun;
     if (!gun || !g_haveHold) {
+        g.away = true;
         r.state = "no gun";
         return r;
     }
@@ -302,8 +304,8 @@ Result Update(const Frame& f) {
     g.outOfUse = 0.0f;
     r.active = true;
     // ---- The count: shots turn the cylinder and leave cases ----
-    if (gun != g.lastGun)
-        g.settle = g.lastGun ? 0.5f : 0.0f, g.lastGun = gun;
+    if (gun != g.lastGun || g.away)  // (or the same one back after another gun)
+        g.settle = g.lastGun ? 0.5f : 0.0f, g.lastGun = gun, g.away = false;
     g.settle = std::fmax(g.settle - dt, 0.0f);
     if (g.lastLoaded >= 0 && f.loaded < g.lastLoaded && g.latched && g.settle <= 0.0f) {
         const int shots = g.lastLoaded - f.loaded;

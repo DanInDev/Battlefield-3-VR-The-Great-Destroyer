@@ -98,6 +98,12 @@ constexpr float kKnockClear = 0.10f, kKnockUnder = 0.02f;
 bool g_knockArmed = false;
 constexpr float kKnockReach = 0.08f, kKnockDown = 0.3f, kKnockMost = 8.0f;  // (faster than a hand moves: a jump of the tracking, no knock)
 bool g_notched = false;   // it rests in its notch
+// A front grip slid out (Gun::foreslide): it stays there till a drum's in.
+bool g_slideOut = false;
+float g_slideInFor = 0.0f;  // how long one has been in with it still out
+constexpr float kSlideOutAt = 0.9f, kSlideInAfter = 0.1f;  // as much of its travel as lets the drum go; s
+// The lever's place along the gun from home, forward +: back for every handle but a front grip slid out.
+float LeverAlong(const Gun& gun, float pull) { return gun.foreslide ? pull : -pull; }
 float g_notch = 0.0f;     // how far it's turned up, 0-1
 bool g_notchBack = false;  // the pull's that far back
 float g_notchFromY = 0.0f, g_notchBackZ = 0.0f;  // the hand's height the lift's measured from; as far back as the hand's been since
@@ -887,6 +893,22 @@ void SetFlyTime(float seconds) {
     g_flyTime = seconds;
 }
 
+// The lever let go of: it springs home, a round chambered if it was drawn far enough. A front grip slid out (Gun::foreslide) stays out instead.
+static void LetLeverGo(const Gun& gun, Result& r) {
+    r.leverBack = g_leverPull;
+    g_leverPull = 0.0f;
+    if (g_slideOut) {
+        r.leverBack = gun.leverTravel;
+        r.leverHeld = true;
+        return;
+    }
+    g_leverSpring = 0.0f;
+    g_leverGoing = r.leverBack;
+    r.leverLet = true;
+    r.leverPulled = g_leverMost;
+    r.charged = g_leverMost >= gun.leverTravel * kLeverToCharge;
+}
+
 static Result Step(const Frame& f) {
     Result r;
     const float dt = std::clamp(f.dt, 0.0f, 0.1f);
@@ -955,7 +977,7 @@ static Result Step(const Frame& f) {
         r.cancelled = true;
     }
     if (f.gun != s_gunWas)  // (each gun's handle as the game has it: home)
-        g_notched = false, g_notch = 0.0f, g_havePalmWas = false;
+        g_notched = false, g_notch = 0.0f, g_havePalmWas = false, g_slideOut = f.gun && f.gun->foreslide && f.wellEmpty, g_slideInFor = 0.0f;
     s_gunWas = f.gun;
     if (!f.gun) {
         if (g_state != State::kNone) {
@@ -1045,6 +1067,19 @@ static Result Step(const Frame& f) {
         if (g_notched)
             r.leverBack = gun.leverNotchBack;
     }
+    // A front grip slid out stays out, off the hand or in it, till a drum is in; then home.
+    if (gun.foreslide && g_slideOut) {
+        g_slideInFor = f.wellEmpty || g_state == State::kLever ? 0.0f : g_slideInFor + dt;
+        r.leverBack = gun.leverTravel;
+        if (g_slideInFor > kSlideInAfter) {
+            g_slideOut = false;
+            g_leverSpring = 0.0f;
+            g_leverGoing = gun.leverTravel;
+            r.slideHome = true;
+        } else {
+            r.leverHeld = true;
+        }
+    }
     g_palmWas[0] = onGun[0], g_palmWas[1] = onGun[1], g_palmWas[2] = onGun[2];
     g_havePalmWas = f.left && f.gunTracked;
 
@@ -1090,13 +1125,7 @@ static Result Step(const Frame& f) {
             offTheGun();
             break;
         case State::kLever:
-            g_leverSpring = 0.0f;
-            g_leverGoing = g_leverPull;
-            r.leverLet = true;
-            r.leverPulled = g_leverMost;
-            r.charged = g_leverMost >= gun.leverTravel * kLeverToCharge;
-            r.leverBack = g_leverPull;
-            g_leverPull = 0.0f;
+            LetLeverGo(gun, r);
             offTheGun();
             break;
         case State::kLid: {
@@ -1160,7 +1189,9 @@ static Result Step(const Frame& f) {
                                                                                           (!gun.inGrip || from[1] < -GrabLow(gun))) || baseTakes;
         // (A gun with no handle of handmag's (leverTravel 0: the M40A5's and the SV-98's, whose bolts are turnbolt's) has none to take: its frame's origin,
         // where its lever would sit, isn't one; a draw of nothing chambered a round on the sim bench, 2026-12-22.)
-        const bool onLever = gun.leverTravel > 0.0f && (crossedGrip ? toLever < kLeverReachGrip && toLever < toFront : toLever < kLeverReach);
+        // (A front grip slid out (Gun::foreslide): by the trigger alone, and not where it rests out.)
+        const bool onLever = gun.leverTravel > 0.0f && (crossedGrip ? toLever < kLeverReachGrip && toLever < toFront : toLever < kLeverReach) &&
+                             !(gun.foreslide && (crossedGrip || g_slideOut));
         // A wide box taken anywhere along it (Gun::wide): by its far end it's under the lever's knob (the M249's pouch's right end, 9.9 cm under its
         // handle's), and the nearer of the two is taken there, not the lever first; but only a hand on the box, below its top, its palm not up as a
         // hand going for the handle from under it has it (the review of 2026-11-18: the M249's own fitted hold from under its handle, 6.0 cm from the
@@ -1368,21 +1399,23 @@ static Result Step(const Frame& f) {
 
     if (g_state == State::kLever) {
         // Let go of; or the real hand gone off it, as the front grip's reach: the glove never stays glued with the arm stretched.
-        const float knobNow[3] = {gun.lever[0], gun.lever[1], gun.lever[2] - g_leverPull};
+        const float knobNow[3] = {gun.lever[0], gun.lever[1], gun.lever[2] + LeverAlong(gun, g_leverPull)};
         if (grasp < kArm || Apart(onGun, knobNow) >= kLeverLost) {
             g_state = State::kNone;
-            g_leverSpring = 0.0f;
-            g_leverGoing = g_leverPull;
-            r.leverLet = true;
-            r.leverPulled = g_leverMost;
-            r.charged = g_leverMost >= gun.leverTravel * kLeverToCharge;
-            r.leverBack = g_leverPull;
-            g_leverPull = 0.0f;
+            LetLeverGo(gun, r);
             easeFromHere();
             return r;
         }
-        g_leverPull = std::clamp(g_leverGrabZ - onGun[2], 0.0f, gun.leverTravel);
+        g_leverPull = g_slideOut ? gun.leverTravel : std::clamp(gun.foreslide ? onGun[2] - g_leverGrabZ : g_leverGrabZ - onGun[2], 0.0f, gun.leverTravel);
         g_leverMost = std::max(g_leverMost, g_leverPull);
+        // A front grip slid out with nothing to chamber: the drum's let go of, and it stays out.
+        if (gun.foreslide && !g_slideOut && f.slideDrops && g_leverPull >= gun.leverTravel * kSlideOutAt) {
+            g_slideOut = true;
+            g_slideInFor = 0.0f;
+            g_leverPull = gun.leverTravel;
+            r.slideDrop = true;
+            r.leverHeld = true;
+        }
         // Drawn back and lifted: a handle with a notch goes up into it and out of the hand; it rests there, the bolt held open.
         if (gun.leverNotch > 0.0f && g_leverPull >= gun.leverTravel * kNotchAt) {
             if (!g_notchBack) {
@@ -1421,7 +1454,7 @@ static Result Step(const Frame& f) {
         g_gloveBlend = std::min(g_gloveBlend + 0.35f, 1.0f);
         // (The lever's place drawn back and swung out with it, a handle that swings.)
         const float c = std::cos(r.leverSwing), s = std::sin(r.leverSwing), px = gun.leverPivot[0], pz = gun.leverPivot[1];
-        float back[12] = {c, 0, s, px - (c * px + s * pz), 0, 1, 0, 0, -s, 0, c, pz - (-s * px + c * pz) - g_leverPull};
+        float back[12] = {c, 0, s, px - (c * px + s * pz), 0, 1, 0, 0, -s, 0, c, pz - (-s * px + c * pz) + LeverAlong(gun, g_leverPull)};
         if (gun.wellTurn != 0.0f) {  // (a pistol's slide, drawn back along the frame's z as skin.cpp's PullLever draws it: on the well's frame (0, sin, cos))
             back[7] = -g_leverPull * std::sin(gun.wellTurn);
             back[11] = pz - (-s * px + c * pz) - g_leverPull * std::cos(gun.wellTurn);
@@ -1442,7 +1475,7 @@ static Result Step(const Frame& f) {
         // The fist on the knob, the wrist as the real hand has it: over the top or from below, whichever way it came in. (The right's on a lever off the
         // gun's middle: its knob where the handle has gone, swung out with it too.)
         float glove[12], at[3], closesOn[3];
-        float knob[3] = {gun.lever[0], gun.lever[1], gun.lever[2] - g_leverPull};
+        float knob[3] = {gun.lever[0], gun.lever[1], gun.lever[2] + LeverAlong(gun, g_leverPull)};
         if (side == 1)
             Transform(back, gun.lever, knob);
         Transform(f.gunPose, knob, at);
@@ -1825,7 +1858,7 @@ bool Claims(const Gun& gun, const float* gunPose, const float* glove, const floa
             return true;
         }
     }
-    if (gun.leverTravel > 0.0f && toLever < kLeverReachGrip && toLever < toFront && !g_notched) {  // (none on a gun with no handle: above)
+    if (gun.leverTravel > 0.0f && toLever < kLeverReachGrip && toLever < toFront && !g_notched && !gun.foreslide) {  // (none on a gun with no handle: above)
         from = toLever;
         return true;
     }

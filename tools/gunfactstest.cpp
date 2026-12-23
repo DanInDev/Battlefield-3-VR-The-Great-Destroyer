@@ -273,7 +273,7 @@ int main() {
             {"Type 88 LMG", "LldRs-h"}, {"QBB-95", "DpdRs-g"}, {"MG36", "DpdRsgg"}, {"L86A2", "XbdRmtf"}, {"LSAT", "LldRs-h"}, {"M27 IAR", "XbdRsla"},
             {"SVD", "Rp-Rm-d"}, {"MK11 Mod 0", "XbdRsla"}, {"M40A5", "XpdRs-i"}, {"QBU-88", "XpdRm-f"}, {"L96", "XpdRs-i"}, {"M417", "XbdRsla"},
             {"JNG-90", "XbdRs-i"}, {"SV98", "XbdRs-i"}, {"SKS", "XpdRm-f"}, {"M98B", "XpdRs-i"}, {"M39 EMR", "Rp-Rm-d"}, {"M1014", "UldRmuf"},
-            {"Saiga 12K", "Rp-Rm-c"}, {"870MCS", "UldRs-j"}, {"DAO-12", "CldRs-l"}, {"USAS-12", "XbdLs-f"}, {"MK3A1", "XbdRs-f"}, {"SPAS-12", "UldRs-j"},
+            {"Saiga 12K", "Rp-Rm-c"}, {"870MCS", "UldRs-j"}, {"DAO-12", "CldRs-l"}, {"USAS-12", "XbdLs-f"}, {"MK3A1", "DpdRs-f"}, {"SPAS-12", "UldRs-j"},
             {"UMP-45", "XpdLsle"}, {"PP-2000", "XbdRm-g"}, {"PDW-R", "XbdRs-f"}, {"P90", "Tu-Rs-f"}, {"MP7", "XpdRsha"}, {"AS VAL", "Rp-Rm-c"},
             {"PP-19", "Rp-Rm-c"}, {"M5K", "XbdLs-e"}, {"M1911", "XbdRssk"}, {"M9", "XbdRssk"}, {"G17C", "XbdRssk"}, {"MP443", "XbdRssk"},
             {"G18", "XbdRssk"}, {".44 Magnum", "CldRs--"}, {"93R", "XbdRssk"}, {"MP412 Rex", "CldRs--"},

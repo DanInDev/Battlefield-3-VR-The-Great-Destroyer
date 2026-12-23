@@ -1790,19 +1790,36 @@ void WiringChecks() {
            "l14 the learner's frame from OnPresent, the thread that presents");
 }
 
+// The MK3A1's row as it shipped till it got its own (mk3a1rows.h, 2026-12-23): what l16 checks the loading of shipped rows with, none being left.
+constexpr gunshipped::Gun kExample[] = {
+    {"MK3A1",
+     "gun 14562 0 key 6950 1761926567 frame 2 depth 16812 16812 2 palms -0.04385048 -0.09357226 0.23337919 0.0034348369 "
+     "-0.060709238 0.45669323 sights 0 up 0 at 0 0.11 0.75233626 muzzle 0 0.053540755 0.75233626 port -0.017 0.05 0.25 box "
+     "-0.0639607 -0.099806875 -0.0028511882 0.06396896 0.13469015 0.61250514 hullbox -0.06396483 -0.1154785 -0.03479003 "
+     "0.06396484 0.119018525 0.75233626 middle 4.128951e-06 0.017441642 0.30482697 keel 0.006004129 mass 3.5 hull 22 "
+     "0.006004129 -0.06781004 -0.0056381198 0.006004129 -0.1154785 0.3015136 0.006004129 -0.012641683 0.65352035 -0.008666989 "
+     "0.058288563 -0.03479003 1.3084718e-07 0.061760157 0.75233626 0.06396483 -0.0016698838 0.10595701 -0.06396482 "
+     "-0.001768118 0.19531246 0.011215227 0.11889645 0.52734363 -0.010864244 0.118774384 0.24743646 -0.02740465 0.034294337 "
+     "0.7262132 0.027404906 0.034294337 0.7262132 -0.02021789 -0.029190058 -0.02513122 -0.051574692 -0.0392456 0.10607908 "
+     "-0.01130674 0.118408166 0.5302733 0.015716549 0.051025383 -0.03378295 -0.06298827 0.0064926096 0.10522459 0.0025520339 "
+     "0.074584946 -0.0047492986 0.02021789 -0.029190058 -0.025131218 0.010864266 0.118774384 0.24743646 0.0515747 -0.0392456 "
+     "0.10607908 0.0237428 0.048088282 0.73927474 -0.022857659 0.058929432 0.002016065"},
+};
+
 // l16 the rows shipped with the mod (gunshipped.h), nothing learned (kShippedOnly, weapon.txt with no "learnguns" line): each parses, one gun a body,
 // named in recoilguns.h by that body; taken in, none held before its mesh's key is checked; another mesh with a shipped body's count: the game's own; an
 // unknown gun's draws: nothing read back; heldguns.txt neither read nor written.
 void ShippedChecks() {
+    gunshipped::g_list = kExample;
     int broken = 0, twice = 0, unnamed = 0;
-    for (const gunshipped::Gun& g : gunshipped::kGuns) {
+    for (const gunshipped::Gun& g : gunshipped::g_list) {
         gunlearn::Saved s;
         if (!gunlearn::ParseRow(g.row, s)) {
             ++broken;
             continue;
         }
         int same = 0, named = 0;
-        for (const gunshipped::Gun& o : gunshipped::kGuns) {
+        for (const gunshipped::Gun& o : gunshipped::g_list) {
             gunlearn::Saved t;
             same += gunlearn::ParseRow(o.row, t) && t.row.bodyIndices == s.row.bodyIndices;
         }
@@ -1810,7 +1827,7 @@ void ShippedChecks() {
             named += std::strcmp(r.name, g.name) == 0 && r.body == s.row.bodyIndices;
         twice += same != 1, unnamed += named != 1;
     }
-    CheckF(std::size(gunshipped::kGuns) == 1 && !broken && !twice && !unnamed, "l16 1 shipped rows: %d broken, %d with a body twice, %d not named by it",
+    CheckF(gunshipped::kGuns.empty() && gunshipped::g_list.size() == 1 && !broken && !twice && !unnamed, "l16 1 shipped rows: %d broken, %d with a body twice, %d not named by it",
            broken, twice, unnamed);
     gunlearn::Set(0, 0);
     gunlearn::Forget();
@@ -1864,7 +1881,7 @@ void ShippedChecks() {
         gunlearn::Set(0, 0);
         gunlearn::Forget();
         gunlearn::Saved own;
-        gunlearn::ParseRow(gunshipped::kGuns[0].row, own);
+        gunlearn::ParseRow(kExample[0].row, own);
         own.row.up = 1.25f, own.row.sightsLearned = true;
         WriteText(g_store, gunlearn::FormatRow(own) + "\n");
         gunlearn::Set(later ? gunlearn::kShippedOnly : 1, 0);

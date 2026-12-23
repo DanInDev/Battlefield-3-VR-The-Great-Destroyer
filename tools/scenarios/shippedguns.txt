@@ -189,7 +189,7 @@ sim 0 right squeeze 0
 bench key 2
 wait 3
 rcon bfvr.sync give {me} Weapons/XP1_Jackhammer/U_Jackhammer 0
-log 4 its body learned14562gun
+log 4 its body mk3a1gun
 wait 1
 bench key 1
 wait 1

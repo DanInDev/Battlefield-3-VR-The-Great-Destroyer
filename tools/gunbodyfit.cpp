@@ -65,6 +65,7 @@
 #include "../src/mp412rows.h"
 #include "../src/spasrows.h"
 #include "../src/lsatrows.h"
+#include "../src/mk3a1rows.h"
 #include "../src/m60rows.h"  // (its belt's laid table comes with its header)
 #include "meshdump.h"
 
@@ -318,6 +319,8 @@ const Gun kGuns[] = {
     // The LSAT (dumped live 2026-12-23, build\lsatlive, lsatrows.h): its trigger left out; gunweights.h's weight.
     // (21 points: with 22 the last one, at its box's front corner, had it see-saw on its handle's knob past 4 s in 25 drops of 195.)
     {"lsat", "LSAT", "Lsat", 23280, 0, 3, 3, 1u << 0 | 1u << 1 | 1u << 2 | 1u << 4, 4.2f, 0.0085f, 100, 1.0f, kMetal, false, {}, {}, {}, 0.0f, 0.0f, 21},
+    // The MK3A1 (dumped live 2026-12-23, build\mk3a1live, mk3a1rows.h): its trigger left out; gunweights.h's weight.
+    {"mk3a1", "MK3A1", "Mk3a1", 14562, 0, 2, 2, 1u << 0 | 1u << 1 | 1u << 4, 4.6f, 0.045f, 8, 1.0f, kMetal, false, {}, {}, {}, 0.01f},
     // The 870 MCS (src/r870rows.h: from the game's own files, never dumped in play): frame bone 3; its carrier 1 and its slide 2 (the fore-end and its
     // bolt) move; its sights' dots (24/12696) lie inside its box and its shells are in its tube, so no part drawn apart is added. Its dump is the mesh
     // as gamesounds --mesh writes it, its palette the skeleton at rest (pumptest --rest). 3.4 kg (the 870 MCS's public figure with its 18-inch barrel);

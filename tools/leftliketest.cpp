@@ -126,6 +126,7 @@
 #include "../src/jngrows.h"
 #include "../src/m5krows.h"
 #include "../src/lsatrows.h"
+#include "../src/mk3a1rows.h"
 #include "../src/m60rows.h"  // (its box's, lid's and handle's tables come with its header)
 #include "../src/m40a5rows.h"  // (their base grips come with their headers)
 #include "../src/sv98rows.h"
@@ -873,6 +874,7 @@ const Named kShipped[] = {
     {"magposes::kPp2000LeverFingers", magposes::kPp2000LeverFingers},
     {"magposes::kM60Fingers", magposes::kM60Fingers}, {"magposes::kM60LidFingers", magposes::kM60LidFingers},  // (the M60E4's, fitted 2026-12-22 from its own reload)
     {"magposes::kLsatFingers", magposes::kLsatFingers}, {"magposes::kLsatLidFingers", magposes::kLsatLidFingers},  // (the LSAT's, fitted 2026-12-23 from its own reload)
+    {"magposes::kMk3a1Fingers", magposes::kMk3a1Fingers}, {"magposes::kMk3a1LeverFingers", magposes::kMk3a1LeverFingers},  // (the MK3A1's, fitted 2026-12-23 from its own reload)
     {"magposes::kM60LeverOverFingers", magposes::kM60LeverOverFingers}, {"magposes::kM60LeverUnderFingers", magposes::kM60LeverUnderFingers},
     {"magposes::kLsatLeverOverFingers", magposes::kLsatLeverOverFingers}, {"magposes::kLsatLeverUnderFingers", magposes::kLsatLeverUnderFingers},
     {"magposes::kM40a5Fingers", magposes::kM40a5Fingers}, {"magposes::kM40a5BaseFingers", magposes::kM40a5BaseFingers},  // (fitted 2026-12-22: by the middle, by the floor plate)

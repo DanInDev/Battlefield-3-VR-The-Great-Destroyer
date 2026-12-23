@@ -1,7 +1,8 @@
 // The SPAS-12's rows (Weapons/XP2_SPAS12/SPAS12; dumped and recorded live on our server 2026-12-23, build\spaslive: its mesh with it in hand, "allrec" over
 // its shots and the game's own two reloads, spas_shots.bin, spas_empty.bin, spas_partial.bin), in one place: skin.cpp holds and works the gun by them (its
 // kHeldKinds and kHeldTubes rows, together mode only). It is the 870's twin in the game: the same hands' clips, the slide's rest and stroke, the shell's
-// mesh and tube to 0.1 mm (r870rows.h has the measuring in full). tools/pumptest.cpp holds these rows to its own mesh and recordings.
+// mesh and tube to 0.1 mm (r870rows.h has the measuring in full). tools/pumptest.cpp holds these rows to its own mesh and
+// the 870's; the strokes were measured once in the recordings.
 //
 // Places are on its frame bone (3): x to its left, y up, z to the muzzle, metres. Its body 19782/486: bone 0 the bolt, seen in the ejection port, 1 the
 // fore-end, 2 the trigger, 3 the frame. Its shell a draw of its own (450/36), its front bead another (36/0), its rear sight an accessory's (1257/6, on the

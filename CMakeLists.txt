@@ -902,6 +902,11 @@ target_link_libraries(m39test PRIVATE OpenXR::headers)
 add_executable(m60test tools/m60test.cpp)
 target_compile_definitions(m60test PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 target_link_libraries(m60test PRIVATE OpenXR::headers)
+# The MK3A1 (src/mk3a1rows.h, 2026-12-23): its rows, its reload by hand through handmag (its front grip slid forward: handmag::Gun::foreslide); against its
+# dump and the game's own two reloads (build\mk3a1live, skipped without them).
+add_executable(mk3a1test tools/mk3a1test.cpp src/handmag.cpp src/pouch.cpp)
+target_compile_definitions(mk3a1test PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+target_link_libraries(mk3a1test PRIVATE OpenXR::headers)
 # The LSAT (src/lsatrows.h, 2026-12-23), as m60test the M60E4, its belt five bones of its body (HeldMagBones::beltBody): its rows, its aim along its own two
 # sights; against its dump and the game's own empty reload (build\lsatlive, skipped without them).
 add_executable(lsattest tools/lsattest.cpp)

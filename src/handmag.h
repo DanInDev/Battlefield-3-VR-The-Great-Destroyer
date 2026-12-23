@@ -207,6 +207,11 @@ struct Gun {
     // A magazine taken close under its handle (the PP-19's: its reload's hand, palm up under the tube, is 10 cm from the knob on the receiver's side, and the
     // handle is asked first): a hand below the magazine's top takes the nearer of the two. false: the handle first, every gun before it.
     bool nearer = false;
+    // A front grip that is the handle, slid FORWARD (the MK3A1's; its own reload): leverTravel is forward, lever the hand's place on it at rest. The trigger
+    // alone takes it, a squeeze there being the front hold. Slid out with nothing to chamber (Frame::slideDrops) it lets the drum go (Result::slideDrop) and
+    // stays out, the gun not firing, till a drum is in: then it goes home by itself. Slid with a fresh drum in and the chamber empty it chambers a round, as
+    // any handle, as it's let go of.
+    bool foreslide = false;
 };
 
 // A bolt catch with a release to slap (the M4's, the M27's ...): its place set. The SVD's catch has none (svdrows.h, 2026-12-20): its bolt held open on
@@ -295,6 +300,7 @@ struct Frame {
     // Free hands: the gun has left the hands (loose has it, or it flies into a hand from the ground): a magazine in the hand is let go of (it falls, or
     // goes back at the shoulder), never cancelled; the seated one, the lever, the lid and the belt stay on the gun as they are.
     bool dropHeld = false;
+    bool slideDrops = false;  // Gun::foreslide: sliding it out now lets the drum go (one is in, and no round of it waits to be chambered)
 };
 
 struct Result {
@@ -327,6 +333,8 @@ struct Result {
     float dropVelocity[3] = {};  // ... at the hand's speed then (the room, m/s, at most 3)
     bool putBack = false;     // let go of at the shoulder
     bool cancelled = false;   // gone without a fall (the gun went, the hand was lost a second, another went in)
+    bool slideDrop = false;   // Gun::foreslide: slid out, the drum let go of: it falls
+    bool slideHome = false;   // ... and home again, a drum in
     bool leverTaken = false;  // the fist closed on the lever
     bool leverMoving = false; // ... it's come back far enough to be heard
     bool charged = false;     // ... drawn far enough and let go: a round chambered

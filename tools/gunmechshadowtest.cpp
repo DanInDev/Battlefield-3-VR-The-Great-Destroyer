@@ -179,7 +179,7 @@ int main() {
                             {"KH2002", "", "kKh2002Mag"}, {"M16A4", "", "kM16Mag"}, {"M4A1", "", "kM4Mag"}, {"M240B", "", "kM240Mag"}, {"AKS-74u", "", "kAks74uMag"},
                             {"UMP-45", "", "kUmp45Mag"}, {"MK11 Mod 0", "", "kMk11Mag"}, {"A-91", "a91rows.h", ""}, {"ACW-R", "acrrows.h", ""}, {"AS VAL", "asvalrows.h", ""},
                             {"F2000", "f2000rows.h", ""}, {"G36C", "g36crows.h", ""}, {"G18", "glock18rows.h", ""}, {"L85A2", "l85a2rows.h", ""}, {"M1911", "m1911rows.h", ""},
-                            {"M249", "m249rows.h", ""}, {"M27 IAR", "m27rows.h", ""}, {"M39 EMR", "m39rows.h", ""}, {"M40A5", "m40a5rows.h", ""}, {"LSAT", "lsatrows.h", ""}, {"M60E4", "m60rows.h", ""},
+                            {"M249", "m249rows.h", ""}, {"M27 IAR", "m27rows.h", ""}, {"M39 EMR", "m39rows.h", ""}, {"M40A5", "m40a5rows.h", ""}, {"MK3A1", "mk3a1rows.h", ""}, {"LSAT", "lsatrows.h", ""}, {"M60E4", "m60rows.h", ""},
                             {"M98B", "m98brows.h", ""}, {"M9", "m9rows.h", ""}, {"MP443", "mp443rows.h", ""}, {"MP7", "mp7rows.h", ""}, {"P90", "p90rows.h", ""},
                             {"PDW-R", "pdwrrows.h", ""}, {"PKP Pecheneg", "pkprows.h", ""}, {"PP-2000", "pp2000rows.h", ""}, {"Saiga 12K", "saiga12krows.h", ""},
                             {"SCAR-H", "scarhrows.h", ""}, {"SG553", "sg553rows.h", ""}, {"SV98", "sv98rows.h", ""}, {"SVD", "svdrows.h", ""},

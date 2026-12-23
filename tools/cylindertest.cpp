@@ -591,6 +591,25 @@ int main() {
         }
         Check(shut, "its muzzle swung up past straight: it falls shut");
     }
+    {
+        // A rifle taken up and the same revolver back: its count for a moment the rifle's, then its own, lower: no shots of it, no cases.
+        cylinder::SetHold(loaderposes::kLoaderInGlove, loaderposes::kFingers);
+        cylinder::Clear();
+        Rig rig;
+        rig.f.loaded = 6;
+        rig.Step(60);
+        const cylinder::Gun* own = rig.f.gun;
+        rig.f.gun = nullptr;
+        rig.Step(30);
+        rig.f.gun = own;
+        rig.f.loaded = 30;
+        rig.Step(4);
+        rig.f.loaded = 6;
+        const int late = rig.Step(4).cases;
+        rig.Step(60);
+        rig.f.loaded = 5;
+        Check(late == 0 && rig.Step(2).cases == 1, "a rifle in between, the count settling: no shots (%d cases); then a shot: one case", late);
+    }
     cylinder::SetHold(loaderposes::kLoaderInGlove, loaderposes::kFingers);
     std::printf("%d checks, %d failed, %d skipped\n", g_checks, g_failed, g_skipped);
     return g_failed;
