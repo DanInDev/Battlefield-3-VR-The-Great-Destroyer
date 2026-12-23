@@ -14097,7 +14097,7 @@ const LearnedKinds& Learned() {
     }
     s_now.store(made, std::memory_order_release);
     if (made->count)
-        Log("Held gun: %d learned guns held as the mod's own (learnguns)", made->count);
+        Log("Held gun: %d guns held by learned rows, the mod's own or this PC's", made->count);
     return *made;
 }
 // Every held kind that's the mod's now (KindOn: an opt-in row only with its word): the table's, then the learned (#36). fn(kind) true stops at that one, which is returned; none, nullptr.

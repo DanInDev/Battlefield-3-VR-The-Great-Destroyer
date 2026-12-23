@@ -511,6 +511,10 @@ void CheckReady(Gun& g) {
     if (r.ready || !g.verified || r.frameBone < 0 || !r.depthIndices || r.depthFrame < 0 || !r.body)
         return;
     r.ready = true;
+    if (g.shipped) {
+        Log("Held gun: %u indices from %u known from the mod's own rows: its mesh the same, the hands hold it now", r.bodyIndices, r.bodyStart);
+        return;  // (never the file's)
+    }
     if (g.fromFile) {
         Log("Held gun: %u indices from %u learned before: its mesh the same, the hands hold it now", r.bodyIndices, r.bodyStart);
     } else {
@@ -816,10 +820,11 @@ void LoadNow(const std::wstring& path, uint64_t forgets) {
     int taken = 0;
     for (Saved& s : guns) {
         Gun* known = GunByBody(s.row.bodyIndices, s.row.bodyStart);
-        if (known && (!known->shipped || known->verified))
+        const bool sameKey = known && known->saved.row.vertices == s.row.vertices && known->saved.row.indexHash == s.row.indexHash;
+        if (known && !TakeOverShipped(known->shipped, known->verified, sameKey))
             continue;
         s.row.body = MakeSpec(s);
-        s.row.ready = false;
+        s.row.ready = known && known->verified && known->saved.row.ready;  // (the learner switched on with the gun in hand: held on, by this PC's numbers)
         if (known) {  // (this PC's own numbers before the shipped ones: its sights may have been learned)
             known->saved = s;
             known->shipped = false, known->fromFile = true;

@@ -56,7 +56,8 @@ struct Check {
     const char* shape = nullptr;
 };
 // Shipped rows only, weapon.txt with no "learnguns" line: the guns of gunshipped.h are held once their mesh's key is checked, nothing else is read or
-// learned and heldguns.txt isn't touched.
+// learned and heldguns.txt isn't touched. (Switched to from "learnguns 1" in the same launch, the guns learned or read by then stay held till the next,
+// and a save already wanted is still made.)
 constexpr int kShippedOnly = 2;
 bool On();                                       // weapon.txt "learnguns" not 0: the shipped rows held, or the learner on too
 bool Learning();                                 // "learnguns 1" (or the test): guns never seen learned
@@ -209,6 +210,11 @@ struct Refused {
 };
 std::string FormatRow(const Saved& s);  // one line, no line end
 bool ParseRow(const char* line, Saved& s);
+// heldguns.txt has a line for a gun already known: whether this PC's line takes its place. A shipped row's place, yes (its sights may have been learned
+// here, and the line is the player's: it must be written back); but once the shipped row's mesh is checked, only a line of the same mesh.
+inline bool TakeOverShipped(bool shipped, bool verified, bool sameKey) {
+    return shipped && (!verified || sameKey);
+}
 std::string FormatRefused(const Refused& r);
 bool ParseRefused(const char* line, Refused& r);
 

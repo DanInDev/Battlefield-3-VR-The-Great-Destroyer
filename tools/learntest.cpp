@@ -1855,6 +1855,33 @@ void ShippedChecks() {
             v->Release();
     }
     CheckF(ReadText(g_store).empty(), "l16 heldguns.txt not written");
+    // This PC's heldguns.txt with a line of its own for a shipped gun (its sights learned): its line used, at launch and with the
+    // learner switched on later, and still in the file after a save's worth of frames.
+    CheckF(gunlearn::TakeOverShipped(true, false, false) && gunlearn::TakeOverShipped(true, true, true) && !gunlearn::TakeOverShipped(true, true, false) &&
+               !gunlearn::TakeOverShipped(false, false, true),
+           "l16 a line takes a shipped row's place, once that's checked only the same mesh's; never one of its own");
+    for (const bool later : {false, true}) {
+        gunlearn::Set(0, 0);
+        gunlearn::Forget();
+        gunlearn::Saved own;
+        gunlearn::ParseRow(gunshipped::kGuns[0].row, own);
+        own.row.up = 1.25f, own.row.sightsLearned = true;
+        WriteText(g_store, gunlearn::FormatRow(own) + "\n");
+        gunlearn::Set(later ? gunlearn::kShippedOnly : 1, 0);
+        gunlearn::OnFrame(nullptr, nullptr);
+        const gunlearn::Row* before = gunlearn::ByBody(own.row.bodyIndices);
+        const bool shippedFirst = before && before->up != 1.25f;
+        gunlearn::Set(1, 0);
+        for (int k = 0; k < 400 && !gunlearn::Loaded(); ++k)
+            gunlearn::OnFrame(nullptr, nullptr), Sleep(5);
+        gunlearn::OnFrame(nullptr, nullptr);
+        const gunlearn::Row* now = gunlearn::ByBody(own.row.bodyIndices);
+        gunlearn::Rows(rows);
+        CheckF((shippedFirst || !later) && now && now->up == 1.25f && now->sightsLearned && rows == 21 && Lines(ReadText(g_store), "gun ").size() == 1,
+               "l16 this PC's own line for a shipped gun, the learner on %s: its numbers used, %d guns, the line still in the file", later ? "later" : "from the start", rows);
+    }
+    gunlearn::Set(0, 0);
+    DeleteFileW(g_store.c_str());
     gunlearn::SetShipped(false);
     gunlearn::Set(0, 0);
     gunlearn::OnFrame(nullptr, nullptr);

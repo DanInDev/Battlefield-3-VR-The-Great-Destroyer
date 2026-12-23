@@ -22,8 +22,9 @@ tried on a server yet"): tried on the bench the same day, each held by its own r
 
 **The other 21 multiplayer guns (2026-12-23):** the expansions' eighteen, the SKS, the 93R and the MP412 Rex weren't in that list and weren't in the VR
 hands: the game's own hands held them, fixed to the view, unless `learnguns 1` was set. Their rows, learned on the plain bench in one run, now ship with
-the mod (`src/gunshipped.h`), each held once its mesh's key is checked; their firing and sway are read live (`bfvr.sync gundata`), their kick and rumble
-borrowed from a gun of their kind (`tools/recoil/kick.tsv` says which). No reload by hand for any yet. The G17C draws the Glock 18's body: its row.
+the mod (`src/gunshipped.h`), each held once its mesh's key is checked; their firing and sway were read once on our server
+(`bfvr.sync gundata`) into `tools/recoil/`, their kick and rumble borrowed from a gun of their kind (`kick.tsv` says which). In play on a server
+their kick and spread are the game's own, as every gun's ("its data not found": #49). No reload by hand for any yet. The G17C draws the Glock 18's body: its row.
 
 | Class | Hand-made row | Learned row | Stage 3 gaps |
 | --- | --- | --- | --- |
