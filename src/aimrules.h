@@ -111,6 +111,15 @@ inline bool SlotWords(const uint32_t* words, float& yaw, float& pitch) {
            LooksLikeAngle(pitch, true);
 }
 
+// The look the aim writes to is still the one that proved itself: the row's shape, and the first word it had then (0: it hadn't the shape, not judged).
+// A gun replaced on a server frees its look, and the game makes a component of the soldier in its place, whose place among the others is the byte the yaw
+// begins at. Written there for the second a mismatch is allowed, the game took a component from outside the list and crashed (vu.exe+D8C3E2, #137: in the
+// three crash logs kept, the component it was at began 0xC before the yaw written).
+inline bool LookStillThere(uint32_t provedFirst, const uint32_t* words) {
+    float yaw = 0.0f, pitch = 0.0f;
+    return !provedFirst || (words[0] == provedFirst && SlotWords(words, yaw, pitch));
+}
+
 // In about 2 of 7 launches at one checkpoint the walk reached three of the row's slots and not the one the game read (2026-11-18: "3 of those at one
 // instant slot-shaped", each written over within 50 ms, the same line every 3 s for the whole launch; the launches that found it saw 4, the 4th
 // proving): the shots then went where the head looked. So when the first pass ends with nothing found and a slot-shaped candidate of it was written

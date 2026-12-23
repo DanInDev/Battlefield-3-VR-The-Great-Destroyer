@@ -60,6 +60,9 @@
 // Usage: aimrulestest
 // The exit code is the number of failed checks.
 
+#include <fstream>
+#include <iterator>
+#include <string>
 #include <windows.h>
 
 #include <algorithm>
@@ -79,6 +82,13 @@
 namespace {
 
 int g_failed = 0, g_counted = 0;
+
+std::string ReadSource(const char* path) {
+    std::ifstream in(path, std::ios::binary);
+    std::string text(std::istreambuf_iterator<char>(in), {});
+    text.erase(std::remove(text.begin(), text.end(), '\r'), text.end());
+    return text;
+}
 
 void Report(const char* id, const char* what, bool pass, const char* format, ...) {
     char numbers[1536];
@@ -790,6 +800,24 @@ int main() {
         Report("8", "Proven: what proved itself, per soldier", same && second && front && oldest && none && fresh,
                "one address all life as 40be42d's pair %d; another first %d; the same again to the front %d; the fifth drops the oldest %d; 0 nothing %d; a new soldier %d",
                same, second, front, oldest, none, fresh);
+    }
+    {
+        // The look written to is still the one that proved (#137): the block of the crash of 2026-12-23 16:24 as it proved; its level pitch; then a component of
+        // the soldier in its place (its list's address where the zeros were); another look's first word; one that proved without the shape, never judged.
+        auto bits = [](float f) { uint32_t u; std::memcpy(&u, &f, 4); return u; };
+        const uint32_t proved = 0xEAE590B0;
+        const uint32_t look[7] = {proved, 0, 0, bits(2.7792f), 0, 0, bits(-0.0268f)}, level[7] = {proved, 0, 0, bits(2.7792f), 0, 0, 0};
+        const uint32_t component[7] = {0x02089EF0, 0, 0xD573BD90, bits(2.7792f), 0, 0, 0}, inPlace[7] = {proved, 0, 0xD573BD90, bits(2.7792f), 0, 0, 0};
+        const uint32_t other[7] = {0xE1AD55E0, 0, 0, bits(2.7792f), 0, 0, bits(-0.0268f)};
+        using aimrules::LookStillThere;
+        const bool kept = LookStillThere(proved, look) && LookStillThere(proved, level) && LookStillThere(0, component);
+        const bool gone = !LookStillThere(proved, component) && !LookStillThere(proved, inPlace) && !LookStillThere(proved, other);
+        const std::string source = ReadSource("src/aim.cpp");
+        const size_t targets = source.find("bool Targets(uintptr_t& yawAddress"), judged = source.find("!aimrules::LookStillThere(g_foundWord.load(), words)", targets),
+                     taken = source.find("yawAddress = found;", targets);
+        const bool first = targets != std::string::npos && judged != std::string::npos && taken != std::string::npos && judged < taken;
+        Report("8g", "the look's memory another's now: not written (#137)", kept && gone && first, "the look kept %d, another's refused %d, asked before the address is given %d", kept, gone,
+               first);
     }
     {
         // Every look proved for this soldier (together, #98): the newest first, each once, its block's first word as it was then; another soldier's none.

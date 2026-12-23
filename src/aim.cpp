@@ -173,6 +173,7 @@ void DropWritten() {
 
 std::atomic<uintptr_t> g_yawAddress{0};  // the angles found, or 0 (the pitch is 0xC on)
 std::atomic<uintptr_t> g_foundFor{0};    // the client soldier they were looked for from
+std::atomic<uint32_t> g_foundWord{0};     // their block's first word as they proved (together: aimrules::LookStillThere); 0: not judged
 // The angles come in a row of five slots 0x40 apart: the game reads one and copies it over the others at each of its ticks, and a weapon
 // switch changes which (found 2026-11-04, nudging each from outside with the launcher back in hand: only the third kept it and turned the camera,
 // the first having been the one at the level's start). Written to the one found alone, after the first switch to the launcher the game's aim
@@ -1573,6 +1574,13 @@ void Search(uintptr_t soldier) {
         NoteProvenEver(found);
         g_findCount.fetch_add(1);
     }
+    {
+        uint32_t first = 0;
+        float y = 0.0f, p = 0.0f;
+        if (!found || !Together() || !SlotShaped(found, y, p) || !camera::SafeRead(found - 0xC, &first, sizeof(first)))
+            first = 0;
+        g_foundWord = first;
+    }
     g_yawAddress = found;
     g_foundFor = soldier;
     g_searching = false;
@@ -1593,6 +1601,16 @@ bool Targets(uintptr_t& yawAddress, uintptr_t& pitchAddress) {
         g_weaponKey.store(slot >= 0 && ammo::SlotIdentity(slot, weapon, blueprint) && weapon ? weapon : SlotKey(), std::memory_order_relaxed);
     }
     float yaw = 0.0f, pitch = 0.0f, cameraYaw = 0.0f, cameraPitch = 0.0f;
+    // The memory another's now (a gun replaced on a server): given up at once, never written (#137).
+    if (uint32_t words[7] = {}; found && soldier == g_foundFor.load() && g_foundWord.load() &&
+                                (!camera::SafeRead(found - 0xC, words, sizeof(words)) || !aimrules::LookStillThere(g_foundWord.load(), words))) {
+        Log("Aim: the look angles at %08X are gone, their memory another's now (%08X %08X %08X, %08X, %08X %08X; %08X as they proved): not written, looked for again",
+            static_cast<unsigned>(found), words[0], words[1], words[2], words[3], words[4], words[5], g_foundWord.load());
+        g_yawAddress = 0;
+        g_mismatchSince = 0;
+        g_lostAt = now;
+        return false;
+    }
     if (soldier && soldier == g_foundFor.load() && found && camera::SafeRead(found, &yaw, sizeof(yaw)) &&
         camera::SafeRead(found + 0xC, &pitch, sizeof(pitch)) && LooksLikeAngle(yaw, false) &&
         LooksLikeAngle(pitch, true)) {
@@ -1942,6 +1960,7 @@ lookresume::Step ResumeFound(float turn) {
     g_havePitch = true;
     g_mismatchSince = 0;
     g_quickSince = 0;
+    g_foundWord = 0;  // (a scene's end, the campaign's: not judged by its block, as before)
     g_yawAddress = r.address;
     g_foundFor = r.soldier;
     const int slots = FindSlots(r.address);
