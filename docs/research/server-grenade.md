@@ -73,11 +73,12 @@ placed nothing; a real 80 ms click a little later placed it (the stock shot: a V
 in hand). Not settled what differed (the beacon had left the glove by then; the stock hold delay 0.75 was back). (Settled 2026-12-23, below.) The lab's watch now also takes
 blueprints under `Gadgets` (their vehicles).
 
-**The beacon and the T-UGS by hand (2026-12-23).** What differed was the place: the same spot gives the same answer in every life, whatever the button,
-the press's length, the look, the wait or the written start, and the game's own unwritten click is refused there as well. The T-UGS stands nearly anywhere
-that isn't right up against something: 9 of 10 walking down a street in 2 to 3 m steps (the tenth 0.4 m from the one before), none of ten wedged against
-an obstacle. The beacon is pickier: about half the spawns on Seine Crossing refuse it, at places where a T-UGS stands. Its rule isn't found: not open sky (it
-stood with something 3.7 m overhead and was refused with 26 m free). Refused, the gadget stays in the hand. Both are
+**The beacon and the T-UGS by hand (2026-12-23).** An 80 ms click (or the mod's fire) places both, but **the game often refuses, and why isn't found**. Refused,
+the gadget stays in the hand, its count unchanged. The game's own click with nothing written is refused as well (ten in a row at one spawn). The T-UGS
+stood 9 times of 10 walking down a street in 2 to 3 m steps, and never while the soldier was wedged against an obstacle; the beacon was refused at
+about half the spawns, at places where a T-UGS stood. Ruled out: the button, the press's length, the look, the wait after the draw, the mod's hand
+(`gadgethand 0`), the squad, open sky (it stood with something 3.7 m overhead, was refused with 26 m free), and the place alone (one fixed spot
+refused it in one life and took it in the next). Don't read the firing data field by field over RCON to look further: it hung the server. Both are
 vehicles (`ServerVehicleEntity`, `radiobeacon_projectile`, `t-ugs_vehicle`; `bfvr.grenade near` lists them), stood upright on the ground straight below the
 shot's start: the T-UGS's stock start, 1.5 m ahead at the eyes, stood it 1.58 m ahead at the feet's height. A written start is kept to the centimetre
 across: (0.30 left, -0.30 up, 0.60 ahead) stood it 0.30 left, 0.68 ahead, 0.00 up; (-0.40, -0.80, 0.80) at -0.40, 0.88, 0.00. So they're let go of as the

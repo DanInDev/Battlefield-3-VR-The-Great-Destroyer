@@ -1,11 +1,9 @@
 title the radio beacon and the T-UGS set down by the hand that held them (#97, headset row 168)
-# The game puts the beacon down at some places and never at others (server-grenade.md): a spot on Seine Crossing where it does, in a fresh life.
+# The game refuses now and then, the beacon at about half the tries (server-grenade.md): the two "near" answers can fail for that alone; the rest never.
 rcon admin.killPlayer {me}
 wait 9
 bench deploy
 wait 4
-rcon bfvr.grenade put {me} -167.432 64.7 -434.538
-wait 2
 sim 0 head 0 0 0 0 0 0
 sim 0 left -0.30 -0.45 -0.15 0 0 0
 sim 0 right 0.20 -0.30 -0.20 0 0 0
