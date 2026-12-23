@@ -22,7 +22,7 @@ inline constexpr unsigned kBody = 16065, kBodyStart = 0, kDepth = 16401, kDepthS
 inline constexpr int kFrameBone = 3, kTriggerBone = 0, kHandleBone = 1, kMagBone = 2, kDepthMag = 2, kDepthRound = 4, kDepthFrame = 3;
 // Its rounds, drawn apart, on their own bone 0.
 inline constexpr unsigned kRoundsCount = 312, kRoundsStart = 16065;
-// Its scatter row: its own GunSwayData read live (bfvr.sync gundata, 2026-12-23), at 630 m/s. Its vaults aren't in it: ASSUMED 2.5.
+// Its scatter row: its own GunSwayData read live (bfvr.sync gundata, 2026-12-23), at 630 m/s. Its vaults aren't in it: 2.5, right, as the game's data matches (the log finds it).
 inline constexpr size_t kSpreadRow = 40;
 inline constexpr float kSpeed = 630.0f;
 inline constexpr const char* kShape = "famas";
