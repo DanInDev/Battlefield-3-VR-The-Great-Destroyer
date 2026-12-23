@@ -13337,6 +13337,11 @@ constexpr HeldMagBones kSv98Bones{.gun = &sv98rows::kMag, .colour = sv98rows::kM
                                   .depth = {sv98rows::kDepthMag, sv98rows::kDepthRound}, .spareDepth = -1, .lever = -1,
                                   .boxMin = {sv98rows::kBoxMin[0], sv98rows::kBoxMin[1], sv98rows::kBoxMin[2]},
                                   .boxMax = {sv98rows::kBoxMax[0], sv98rows::kBoxMax[1], sv98rows::kBoxMax[2]}, .reloadDoc = "src/sv98rows.h"};
+// The M98B's (m98brows.h, 2026-12-23): the same layout, its magazine bone 0 in both passes, its rounds' draw's bone 0 (4 in the depth pass), no handle.
+constexpr HeldMagBones kM98bBones{.gun = &m98brows::kMag, .colour = m98brows::kMagBone, .spareColour = -1, .roundsCount = m98brows::kRoundsCount,
+                                  .roundsStart = m98brows::kRoundsStart, .rounds = 0, .depth = {m98brows::kMagBone, m98brows::kDepthRounds},
+                                  .spareDepth = -1, .lever = -1, .boxMin = {m98brows::kBoxMin[0], m98brows::kBoxMin[1], m98brows::kBoxMin[2]},
+                                  .boxMax = {m98brows::kBoxMax[0], m98brows::kBoxMax[1], m98brows::kBoxMax[2]}, .reloadDoc = "src/m98brows.h"};
 constexpr HeldMagBones kM249Bones{.gun = &m249rows::kMag, .colour = -1, .spareColour = -1, .roundsCount = 0, .roundsStart = 0, .rounds = 0, .depth = {m249rows::kDepthBox, -1},
                                   .spareDepth = -1, .lever = m249rows::kHandleBone,
                                   .boxMin = {m249rows::kBoxMin[0], m249rows::kBoxMin[1], m249rows::kBoxMin[2]}, .boxMax = {m249rows::kBoxMax[0], m249rows::kBoxMax[1], m249rows::kBoxMax[2]},
@@ -13613,12 +13618,12 @@ constexpr HeldKind kHeldKinds[] = {
     // the rounds, 5 Wep_Physic1). Its sights are its ballistic scope (kHeldSights), along z: up 0, its line at the muzzle's distance; its muzzle the flash
     // suppressor's front; its port the opening in its receiver's right (no casings: the case is the bolt's). Its palms and zoomed eye are not known
     // (palmsLearned: the game's own rest taken in play, the M4A1's measured rest a stand-in till then, its grip the M4A1's to a centimetre; eyeUnmeasured).
-    // No HeldMagBones: its magazine by hand isn't built (m98brows::kMagByHand), so its reload is the game's own and the mod doesn't count it; its bolt is
-    // the hand's (hands_turnbolt.inl), following the game's count. Only with weapon.txt "m98b 1" (optIn): else the game's own M98B, as before it.
+    // Its magazine by hand (m98brows::kMag, 2026-12-23), straight up the well, held by its floor plate or its middle; its bolt is
+    // the hand's (hands_turnbolt.inl), following the game's count, its chamber kept through a magazine seated by hand. Only with weapon.txt "m98b 1" (optIn): else the game's own M98B, as before it.
     {m98brows::kBody, m98brows::kFrameBone, m98brows::kUp, {m98brows::kSights[0], m98brows::kSights[1], m98brows::kSights[2]},
      {m98brows::kMuzzle[0], m98brows::kMuzzle[1], m98brows::kMuzzle[2]}, {m98brows::kPort[0], m98brows::kPort[1], m98brows::kPort[2]},
      {m98brows::kStandInRightPalm[0], m98brows::kStandInRightPalm[1], m98brows::kStandInRightPalm[2]},
-     {m98brows::kStandInLeftPalm[0], m98brows::kStandInLeftPalm[1], m98brows::kStandInLeftPalm[2]}, nullptr, m98brows::kDepth, m98brows::kSpreadRow,
+     {m98brows::kStandInLeftPalm[0], m98brows::kStandInLeftPalm[1], m98brows::kStandInLeftPalm[2]}, &kM98bBones, m98brows::kDepth, m98brows::kSpreadRow,
      m98brows::kShape, m98brows::kBodyStart, -1, 0, 0.0f, !m98brows::kPalmsMeasured, !m98brows::kEyeMeasured, kOptInM98b},
     // The AS Val (Comrades' starting gun, Dima's slot 0 with its Kobra; measured 2026-12-09 in Comrades: asvalrows.h, docs/research/as-val.md): frame bone
     // 1 in both passes (0 the slide: the carrier's side and the bolt handle's knob on the right, 2 the trigger, 3 the magazine; the depth pass's 4 the
@@ -13768,15 +13773,15 @@ constexpr bool OptInRowsOneEach() {
 static_assert(OptInRowsOneEach(), "the opt-in rows (the 870's, the SCAR-H's, the Javelin's, the standalone M320's, the M98B's, the AS Val's) are one "
                                   "each, their palms and eye both measured or both not known (but the Javelin's, whose eye is never used; the "
                                   "street guns' rows: StreetRowsOneEach)");
-// The M98B's row has no magazine by hand (m98brows::kMagByHand), so nothing of its reload is the mod's to refuse: its reload is the game's own (its bolt
-// the hand's, which follows the game's count: hands_turnbolt.inl). A magazine row for it comes only with the bolt's (the bolt chambers after a magazine).
-constexpr bool M98bReloadTheGames() {
+// The M98B's row works its magazine by hand (m98brows::kMag, fitted from its own dump: not refused) only with its bolt by hand measured: the bolt is
+// what chambers a round after a magazine (hands_turnbolt.inl).
+constexpr bool M98bMagazineWithItsBolt() {
     for (const HeldKind& k : kHeldKinds)
         if (k.bodyIndices == m98brows::kBody)
-            return k.optIn == kOptInM98b && !k.mag && !k.reloadUnfitted && !m98brows::kMagByHand;
+            return k.optIn == kOptInM98b && k.mag == &kM98bBones && !k.reloadUnfitted && m98brows::kMagByHand && m98brows::kBoltMeasured;
     return false;
 }
-static_assert(M98bReloadTheGames(), "the M98B's held row works no magazine by hand: its reload is the game's (m98brows.h kMagByHand)");
+static_assert(M98bMagazineWithItsBolt(), "the M98B's held row works its magazine by hand, with its bolt's (m98brows.h kMag, kBoltMeasured)");
 // An opt-in row's body is no other row's: skin::HeldBodyOn tells free hands, holsters and pickups by it whether the gun is the mod's now.
 constexpr bool OptInBodiesOwn() {
     for (const HeldKind& k : kHeldKinds)
@@ -14187,8 +14192,8 @@ constexpr HeldPart kHeldParts[] = {
     {m98brows::kBody, m98brows::kFlashDepth[0], m98brows::kFlashDepth[1]},
     {m98brows::kBody, m98brows::kBipodDraw[0], m98brows::kBipodDraw[1]},
     {m98brows::kBody, m98brows::kBipodDepth[0], m98brows::kBipodDepth[1]},
-    // ... and its rounds' own draw (the magazine's top round on Wep_Mag_Ammo, the round in its port on Wep_Physic1), which no magazine row names: it has
-    // none (its magazine by hand isn't built). Without it here the rounds were its own only once seen still on it half a second (kRigidDraws), so not
+    // ... and its rounds' own draw (the magazine's top round on Wep_Mag_Ammo, the round in its port on Wep_Physic1), (its magazine's row
+    // names them too since 2026-12-23: kM98bBones). Before either the rounds were its own only once seen still on it half a second (kRigidDraws), so not
     // while it flew to a hand before any hold, nor once the game's reload had carried the top round out with the magazine (NoteHeldRigid's moved, for
     // the rest of the hold): lying, their colour draw was left out while the depth pass, which has them too, was drawn (the review of 2026-12-02).
     {m98brows::kBody, m98brows::kRoundsCount, m98brows::kRoundsStart},

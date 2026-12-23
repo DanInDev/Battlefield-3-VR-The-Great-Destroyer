@@ -461,6 +461,9 @@ const Spec kSpecs[] = {
     // counts them; about 0.12 and 0.15 kg empty (approximate figures); the M39's bounce.
     {"m40a5", {-0.0107f, -0.1135f, 0.0641f}, {0.0104f, -0.0690f, 0.1521f}, 0.0f, 0.0f, 0.120f, 0.0254f, 10, 1.15f},
     {"sv98", {-0.0133f, -0.1563f, 0.0538f}, {0.0133f, -0.0850f, 0.1604f}, 0.0f, 0.0f, 0.150f, 0.022f, 10, 1.15f},
+    // The M98B's (m98brows.h kBoxMin/kBoxMax): a steel box, five .338 Lapua Magnum (46 g) as its magazine holds them; about 0.25 kg empty (an
+    // approximate figure); the M39's bounce.
+    {"m98b", {-0.0200f, -0.2087f, -0.0032f}, {0.0202f, -0.0927f, 0.1152f}, 0.0f, 0.0f, 0.250f, 0.046f, 5, 1.15f},
     // The M60E4's (m60rows.h kBoxMin/kBoxMax): its steel belt box, 14.5 by 14.5 by 11.5 cm, a hundred linked 7.62x51 (25 g each with its link); about
     // 0.6 kg empty (the PKP's figure: an approximate one); the PKP's dull bounce.
     {"m60", {-0.0148f, -0.2368f, -0.0015f}, {0.1307f, -0.0920f, 0.1130f}, 0.0f, 0.0f, 0.60f, 0.025f, 100, 0.6f},

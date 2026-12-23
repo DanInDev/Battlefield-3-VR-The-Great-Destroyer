@@ -15,8 +15,8 @@
 // work). With it: the palms are learned in play (the M4A1's measured rest a stand-in till then), the zoomed eye is refused (no eye to recoil, and the
 // ballistic scope's lens refused: its marks need it), the kick is design 6's physics placeholder (kick.tsv), and its bolt and its reload are the game's
 // own: the bolt by hand (turnbolt.h) is built and tested offline but not wired into play, its lift and travel DERIVED from the mesh till a recording
-// of the game's own bolt cycle measures them (kBoltMeasured), and its magazine by hand is not built (it goes in with the bolt: the bolt is what
-// chambers a round after a magazine).
+// of the game's own bolt cycle measured them (kBoltMeasured, 2026-12-20), and its magazine goes by hand since 2026-12-23 (kMag below; the bolt
+// chambers a round after it).
 //
 // Places are on the gun's frame bone (3): x to its left, y up, z to the muzzle, metres. The skeleton's bones in its palettes (colour 17274/0 and depth
 // 17826/17826, the first four in the same order): 0 the magazine (Wep_Mag), 1 the trigger (Wep_Trigger), 2 the bolt (Wep_Slide: the bolt's top seen
@@ -29,8 +29,15 @@
 
 #include <cstddef>
 
+#include "handmag.h"
+#include "handpose.h"
 #include "turnbolt.h"
 #include "turnbolts.h"
+
+namespace magposes {
+#include "magposes/m98b.h"
+#include "magposes/m98b_base.h"
+}  // namespace magposes
 
 namespace m98brows {
 
@@ -109,9 +116,32 @@ inline constexpr bool kKickMeasured = false;
 // Its magazine (the body's bone 0, Wep_Mag; five rounds of .338 Lapua Magnum), seated, on the frame: a straight box 11.6 cm tall from y 0.0496 (inside
 // the receiver) to -0.0665, 4.0 cm across (x -0.0200 to 0.0202), z 0.4757 to 0.5941, ahead of the trigger (z 0.3999 to 0.4116); its top round (the
 // rounds' bone 0) y 0.0382 to 0.0540, z 0.4821 (its base) to 0.5816. In its own vertices' space (the bone's place not added), as HeldMagBones keeps a
-// box. NOT BUILT by hand: the magazine by hand goes in with the bolt by hand (docs/research/m98b.md section 2); till then its reload is the game's.
+// box.
 inline constexpr float kBoxMin[3] = {-0.0200f, -0.2087f, -0.0032f}, kBoxMax[3] = {0.0202f, -0.0927f, 0.1152f};
-inline constexpr bool kMagByHand = false;
+// ---- Its magazine by hand (handmag; #76, 2026-12-23) ----
+// MEASURED on the live dump (build\m98blive, our server, 2026-12-20): its seat the magazine's bone on the frame, kMagRest, unturned. The well's lip is
+// slanted: y -0.0217 at the box's back (z 0.48), 0.0172 at its front (z 0.59), so its lowest is at the back.
+inline constexpr float kMagTop[3] = {0.0f, 0.0496f, 0.5299f};
+inline constexpr float kMagHook[3] = {0.0f, 0.0496f, 0.5820f};   // its top's front
+inline constexpr float kMagGrab[3] = {0.0f, -0.0360f, 0.5299f};  // the middle of what hangs below the well
+inline constexpr float kMagBack[3][2] = {{0.0400f, 0.4793f}, {0.0000f, 0.4793f}, {-0.0500f, 0.4793f}};
+inline constexpr float kLowestLip = -0.0217f;
+inline constexpr float kMagMouth = kLowestLip - kMagTop[1];
+// MEASURED, the game's own reloads: out all but straight down (m98b_empty.bin 5.34 to 5.47 s: 27 cm, 4 degrees at the well's lip), the fresh one up the
+// well turned at most 6 degrees over its last 7 cm (m98b_partial.bin 5.53 to 5.72 s): straight, no rock.
+inline constexpr float kRockIn = 0.0f;
+// DERIVED from the real gun (its magazine's release at the front of the trigger guard, behind the magazine): a paddle, no button.
+inline constexpr float kRelease[3] = {0.0f, -0.0380f, 0.4620f};
+// No handle of handmag's (lever travel 0): the bolt is turnboltrows.h's. The hand on it by its middle (magposes/m98b.h) or by its floor plate
+// (magposes/m98b_base.h).
+inline constexpr handmag::Gun kMag{.top = {kMagTop[0], kMagTop[1], kMagTop[2]}, .grab = {kMagGrab[0], kMagGrab[1], kMagGrab[2]},
+                                   .paddle = {kRelease[0], kRelease[1], kRelease[2]}, .hook = {kMagHook[0], kMagHook[1], kMagHook[2]}, .mouth = kMagMouth,
+                                   .lever = {0.0f, 0.0f, 0.0f}, .leverTravel = 0.0f, .rockIn = kRockIn, .handOffset = {0.0f, 0.0f, 0.0f},
+                                   .hold = magposes::kM98bHold, .fingers = magposes::kM98bFingers, .button = false, .noKnock = false,
+                                   .back = {{kMagBack[0][0], kMagBack[0][1]}, {kMagBack[1][0], kMagBack[1][1]}, {kMagBack[2][0], kMagBack[2][1]}},
+                                   .boltCatch = false, .straight = true, .baseHold = magposes::kM98bBaseHold, .baseFingers = magposes::kM98bBaseFingers,
+                                   .basePlate = magposes::kM98bBasePlate};
+inline constexpr bool kMagByHand = true;
 
 // Its bolt (turnbolts.h's M98B row; turnbolt.h works it): the bore's line (x 0, y 0.0730: its barrel's middle at z 0.66, 0.85 and 1.38, and its
 // firing data's muzzle effect at 0.0728); the handle out of the receiver's right, its knob a ball 2.1 cm across, the hand's fist closes on its middle
@@ -137,7 +167,7 @@ inline constexpr float kKnobReach = 0.08f;                       // the fist's m
 inline constexpr turnbolt::Gun kBolt{{kBore[0], kBore[1]}, {kKnob[0], kKnob[1], kKnob[2]}, kLiftDegrees * 3.14159265f / 180.0f, kTravel, kCaseOut,
                                      kRoundOut, kFeedFrom, kKnobReach};
 // Its lift and travel measured (above): the bolt by hand is in play (hands_turnbolt.inl, skin_turnbolt.inl; weapon.txt "boltbyhand 0" the game's own
-// again). The hand on the knob is a fist where the controller is (no fitted hand of the game's yet); its magazine is still the game's (kMagByHand).
+// again). The hand on the knob is a fist where the controller is (no fitted hand of the game's yet); its magazine is by hand too (kMag above).
 inline constexpr bool kBoltMeasured = true;
 static_assert(kBoltMeasured, "the M98B's bolt by hand is wired into play on its measured lift and travel (docs/research/m98b.md section 7)");
 static_assert(kCaseOut < kRoundOut && kRoundOut <= kFeedFrom && kFeedFrom < kTravel,

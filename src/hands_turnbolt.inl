@@ -4,7 +4,7 @@
 // (TurnBoltTargets) poses the bolt and the round at its face (skin_turnbolt.inl). For input.cpp: no shot unless the bolt is home and turned down on a
 // live round, nor till the game's own cycle after the last shot is over (TurnBoltWhyNot).
 //
-// The count stays the game's (the M98B's magazine by hand isn't built: m98brows::kMagByHand; the M40A5's and the SV-98's are, and their seating keeps the chamber; ammo::Get's, less its hidden round): the module's chamber follows it. A round fewer is a shot (Fire:
+// The count stays the game's (all three magazines go by hand, the M98B's since 2026-12-23, and their seating keeps the chamber; ammo::Get's, less its hidden round): the module's chamber follows it. A round fewer is a shot (Fire:
 // the live round a fired case till the hand throws it out); a round more is the game's own reload, which ends with the bolt home on a round (Reset). A
 // live round thrown out by hand is lost to nothing (the game's count keeps it: forgiving, as the M1014's double pump isn't). The magazine fed to the
 // module is the count less what's in front of the bolt.

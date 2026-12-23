@@ -112,7 +112,7 @@ void T1() {
     const bool palms = std::memcmp(kStandInRightPalm, kM4a1RightPalm, sizeof(kM4a1RightPalm)) == 0 && kStandInLeftPalm[0] == kM4a1LeftPalm[0] &&
                        kStandInLeftPalm[2] == kM4a1LeftPalm[2] && Near(kStandInLeftPalm[1] - kForeEndBottom, kM4a1LeftPalm[1] - kM4a1HandguardBottom, 1e-6f);
     const bool port = kPort[2] > kPortRear && kPort[2] < kPortFront && Near(kPort[2], (kPortRear + kPortFront) * 0.5f, 0.0005f) && kPort[0] < 0.0f;
-    const bool unmeasured = !kPalmsMeasured && !kEyeMeasured && !kKickMeasured && kBoltMeasured && !kMagByHand && !kScopeEyeMeasured;
+    const bool unmeasured = !kPalmsMeasured && !kEyeMeasured && !kKickMeasured && kBoltMeasured && kMagByHand && !kScopeEyeMeasured;
     char what[900];
     std::snprintf(what, sizeof(what), "the knob (%.4f %.4f %.4f) on the family's ball %d; a case out at %.4f, a round %.4f, the next up %.4f, the stop %.4f %d; the "
                                       "bolt's row %d (the recording: up at %.4f %.4f %.4f, the stop %.4f); its sights the scope's line y %.4f at z %.4f, up 0 %d; its muzzle the flash suppressor's front %.4f %d; the "
@@ -486,8 +486,8 @@ void S1(const std::string& src) {
     }
     const std::string tools = src + "\\..\\tools";
     const bool row = Has(skin, "m98brows::kShape, m98brows::kBodyStart, -1, 0, 0.0f, !m98brows::kPalmsMeasured, !m98brows::kEyeMeasured, kOptInM98b},") &&
-                     Has(skin, "m98brows::kStandInLeftPalm[2]}, nullptr, m98brows::kDepth, m98brows::kSpreadRow,") &&
-                     Has(skin, "static_assert(M98bReloadTheGames(), ");
+                     Has(skin, "m98brows::kStandInLeftPalm[2]}, &kM98bBones, m98brows::kDepth, m98brows::kSpreadRow,") &&
+                     Has(skin, "static_assert(M98bMagazineWithItsBolt(), ");
     const bool kindOn = Has(skin, "case kOptInM98b:\n        return g_m98b.load");
     const bool word = Has(skin, "weaponwords::WordAt(line, \"m98b\")") && Has(skin, "if (g_m98b.exchange(m98b != 0) != (m98b != 0))") &&
                       Has(skin, "std::atomic<bool> g_m98b{false};") && Has(skin, "    int m98b = 0;");
@@ -518,7 +518,7 @@ void S1(const std::string& src) {
                         Has(skin, "const int ownRow = SightOwnRow(here, frameNow, kind.bodyIndices);") &&
                         Has(skin, "                if (!SightOn(sight, kind.bodyIndices))\n                    continue;\n                const bool body = here == sight.body") &&
                         Has(skin, "HeldSightsOwn(thisDraw, frameNow, kind.bodyIndices)");
-    // Its parts drawn apart, its own from their first draw: the flash suppressor, the bipod, and its rounds' draw (no magazine row names it: lying or
+    // Its parts drawn apart, its own from their first draw: the flash suppressor, the bipod, and its rounds' draw (before its magazine's row of 2026-12-23 none named it: lying or
     // flying, it would be its own only once seen still on it, never after the game's reload carried the top round out; the review of 2026-12-02).
     const bool parts = Has(skin, "{m98brows::kBody, m98brows::kFlashDraw[0], m98brows::kFlashDraw[1]},") &&
                        Has(skin, "{m98brows::kBody, m98brows::kBipodDepth[0], m98brows::kBipodDepth[1]},") &&
@@ -551,7 +551,7 @@ void S1(const std::string& src) {
                          Has(skin, "#include \"skin_turnbolt.inl\"") && !Has(skin, "turnbolt::Update") && Has(input, "hands::TurnBoltWhyNot() == 1") &&
                          Has(ReadText(src + "\\m98brows.h"), "static_assert(kBoltMeasured, ");
     char what[800];
-    std::snprintf(what, sizeof(what), "%s: the row opt-in, no magazine, its reload the game's %d; KindOn by its own word %d; the word read alone, said, off without the "
+    std::snprintf(what, sizeof(what), "%s: the row opt-in, its magazine by hand with its bolt %d; KindOn by its own word %d; the word read alone, said, off without the "
                                       "line %d; one opt-in row each of the five, its value 5 %d; its spread row the table's last %d; the ballistic scope's row refused till its "
                                       "eye, its name %d; its rows only with the M98B in hand (no bare AttachFor: %zu) %d; its flash suppressor, bipod and rounds with it "
                                       "%d; its name (row 22: %d), recoil row, kick row, shape recipe, body, gunbodyfit's rows, no casings %d; "

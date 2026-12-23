@@ -53,7 +53,8 @@ bolttest 1: "the fired case flies out of the port", "the magazine's top round up
 the trigger: "the fire button down sent", the server's count 10 to 9. Bolt again, then heldtest 1 with rounds left: "the magazine out by hand (1
 loaded): the chamber as it was" (no shot taken), the count 1/53 to 11/43; the trigger then sent the shot with no refusal ("the fire button down
 sent" at 13:45:01, the game's window in front since 13:44:57, the bolt's "didn't fire" line absent), but the server's count stayed 11 and
-no shot or recoil line followed: **unexplained, not checked**. A re-run (13:49) never joined: the client's window was refused the focus
+no shot or recoil line followed: unexplained then. **Checked 2026-12-23** (`tools\bench-scenario.ps1 m40a5mag`): the same case,
+1/53 to 11/43 by hand, the trigger with the bolt untouched: a shot, the server's count 11 to 10. A re-run (13:49) never joined: the client's window was refused the focus
 (another program in front) and stayed on the soldier screen. Next on the bench: a full M40A5 fired, the bolt worked, a reload with rounds
 left, the trigger, and the server's count. The SV-98: heldtest 1 the same, 0/55 to 10/45, the chamber kept.
 
@@ -62,3 +63,22 @@ lever clears it on these; with "boltbyhand 0", the game's bolt, too: a row with 
 server's count falling to the chambered round as the magazine came out was taken for a shot, losing the live round of a reload with rounds left.
 
 Not checked: how either hold feels in the headset (row 161); the M40A5's paddle and the SV-98's catch are placed from the real guns, not measured.
+
+## The M98B (2026-12-23)
+
+From its live dump and the two reloads of 2026-12-20 (`build\m98blive`: `m98b_empty.bin`, `m98b_partial.bin`, on our server). Its numbers are in
+`src/m98brows.h` (`kMag`), beside its bolt's.
+
+- **Magazine:** body 17274's bone 0, its seat (0 0.1422 0.4789) on the frame, unturned; 11.6 cm tall, 11.8 from back to front, 4 across at its
+  floor plate. Its rounds are 552/17274's bone 0, 4 in the depth pass.
+- **The well's lip slants:** y -0.022 at the box's back, 0.017 at its front.
+- **The game's reload:** out all but straight down (4 degrees at the lip), the fresh one up turned 6 degrees at most over its last 7 cm, under 1 for
+  the last. So straight, as the SV-98's.
+- **By its floor plate:** `magfit base` with `build\guns\m98b.bin` (gunshape without bones 0 and 2): every part within 2 mm but one joint of the
+  ring finger (5 mm).
+- **By its middle:** the game's own hand (`magfit grip`, 5.45 to 5.6 s) goes 12.5 mm into the box, and the M39's grip 8.5 mm, so neither. The SVD's
+  (`gripfrom svd_partial_4200`) lies along its left side, the thumb round its back, 5 mm off at the index finger's root and 3.3 mm in at the ring's.
+- **Bench** (sim, `tools\bench-scenario.ps1 m98bmag`): emptied, 0/60 to 5/55 by hand, the chamber still empty; the bolt fed a round and the shot
+  took the count to 4. The bolt again, then a reload with rounds left: 1/58 to 6/53, and a shot with the bolt untouched: 6 to 5.
+- Not checked: how either hold feels in the headset (row 163).
+- Its release, a paddle at the front of the trigger guard, is placed from the real gun, not measured.

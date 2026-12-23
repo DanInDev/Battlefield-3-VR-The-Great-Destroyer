@@ -1,4 +1,4 @@
-// The M40A5 and the SV-98, offline: skin.cpp's rows for their magazines by hand (src/m40a5rows.h, src/sv98rows.h) against their live dumps and the
+// The M40A5, the SV-98 and the M98B (2026-12-23, src/m98brows.h, build\m98blive), offline: skin.cpp's rows for their magazines by hand (src/m40a5rows.h, src/sv98rows.h) against their live dumps and the
 // game's own empty reloads (build\m40a5live, build\sv98live: mesh_<body>_0_* from "dumpown" with each in hand on our server, 2026-12-22; <gun>_empty.bin
 // from "allrec" on the plain bench). Their bolts stay turnbolt's (turnboltrows.h); a magazine seated by hand keeps the chamber as it was
 // (hands_turnbolt.inl). The dumps' and the recordings' checks SKIP without them (the game's mesh and bones: never committed); the rest run everywhere.
@@ -21,6 +21,7 @@
 #include <vector>
 
 #include "../src/m40a5rows.h"
+#include "../src/m98brows.h"
 #include "../src/sv98rows.h"
 #include "../src/togetherpolicy.h"
 #include "../src/turnboltrows.h"
@@ -190,9 +191,13 @@ int main() {
     const Gun sv{"SV-98", "build\\sv98live", "build\\sv98live\\sv98_empty.bin", sv98rows::kMag, sv98rows::kBody, sv98rows::kBodyStart, sv98rows::kFrameBone,
                  sv98rows::kMagBone, sv98rows::kSeat, sv98rows::kBoxMin, sv98rows::kBoxMax, sv98rows::kLowestLip, 6600, 6300, 6400, false};
 
+    const Gun m98{"M98B", "build\\m98blive", "build\\m98blive\\m98b_partial.bin", m98brows::kMag, m98brows::kBody, m98brows::kBodyStart, m98brows::kFrameBone,
+                  m98brows::kMagBone, m98brows::kMagRest, m98brows::kBoxMin, m98brows::kBoxMax, m98brows::kLowestLip, 6200, 5640, 5720, false};
+
     std::printf("1 their rows\n");
     RowChecks(m40);
     RowChecks(sv);
+    RowChecks(m98);
 
     std::printf("2 skin.cpp and the bolt\n");
     const std::string skin = ReadAll("src/skin.cpp"), bolt = ReadAll("src/hands_turnbolt.inl");
@@ -225,13 +230,22 @@ int main() {
     Check(Has(mag, "const bool onLever = gun.leverTravel > 0.0f && (crossedGrip") && Has(mag, "if (gun.leverTravel > 0.0f && toLever < kLeverReachGrip"),
           "no handle to take on a gun with none (leverTravel 0): a fist at the frame's origin chambered a round on the sim bench before");
 
+    Check(Has(skin, "&kM98bBones, m98brows::kDepth, m98brows::kSpreadRow, m98brows::kShape") || (Has(skin, "&kM98bBones, m98brows::kDepth, m98brows::kSpreadRow,\r\n") ||
+              Has(skin, "&kM98bBones, m98brows::kDepth, m98brows::kSpreadRow,\n")),
+          "the M98B's kHeldKinds row has its magazine's bones");
+    Check(Has(skin, "kM98bBones{.gun = &m98brows::kMag") && Has(skin, ".roundsCount = m98brows::kRoundsCount") && m98brows::kMagByHand && m98brows::kBoltMeasured &&
+              m98brows::kDepthRounds == 4 && togetherpolicy::ServerTriedRow(5) && m98brows::kMag.leverTravel <= 0.0f,
+          "the M98B's magazine and its rounds go together, by hand with its bolt's, on our server by default (opt-in 5)");
+
     std::printf("3 the dumps\n");
     DumpChecks(m40);
     DumpChecks(sv);
+    DumpChecks(m98);
 
     std::printf("4 the recordings\n");
     RecordingChecks(m40);
     RecordingChecks(sv);
+    RecordingChecks(m98);
 
     std::printf("%d checks, %d failed, %d skipped\n", g_checks, g_failed, g_skipped);
     return g_failed ? 1 : 0;
