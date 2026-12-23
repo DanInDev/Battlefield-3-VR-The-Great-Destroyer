@@ -46,7 +46,7 @@ still to come for most of them.
 | F2000 | Assault rifle | yes, its own fit | by hand |  |
 | A-91 | Assault rifle | yes, its own fit | by hand | a bullpup, rocked in 4.5 degrees (a91rows.h); by hand on our server 2026-12-22 |
 | L85A2 | Assault rifle | yes, its own fit | by hand | a bullpup (l85a2rows.h); by hand on our server 2026-12-22 |
-| M416 | Assault rifle | yes, its own fit | by hand, not yet tried on a server | the campaign's own rifle: its magazine by the campaign's pouch path (#116) |
+| M416 | Assault rifle | yes, its own fit | by hand | the campaign's own rifle: its magazine by the campaign's pouch path (#116) |
 | RPK-74M | LMG | yes, its own fit | by hand |  |
 | M240B | LMG | yes, its own fit | by hand (the belt) |  |
 | M249 | LMG | yes, its own fit | by hand (the belt) |  |

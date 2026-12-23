@@ -1,0 +1,33 @@
+title the M416's magazine out and a fresh one home by the left hand, on a server (#116, headset row 124)
+# The campaign's own rifle: its magazine goes by the pouch (pouch.cpp), which on a server knew no gun till 2026-12-23 (ammo::RifleFiringInHand).
+rcon bfvr.sync give {me} Weapons/M416/U_M416 0
+bench key 1
+sim 0 head 0 0 0 0 0 0
+sim 0 left squeeze 0
+sim 0 left -0.30 -0.45 -0.25 0 0 0
+sim 0 right squeeze 0
+sim 0 right 0.10 -0.50 -0.12 0 -20 0
+sim 0.6 right squeeze 1 over 0.1
+sim 0.9 right 0.15 -0.25 -0.35 0 0 0 over 0.3
+wait 4
+rcon bfvr.sync ammo {me} empty
+wait 1
+# the left hand on the magazine from under it, closed, and drawn down
+sim 0 left 0.085 -0.30 -0.60 0 0 0 over 0.5
+sim 0.8 left squeeze 1 over 0.05
+sim 1.1 left 0.085 -0.62 -0.60 0 0 0 over 0.4
+sim 1.8 left squeeze 0
+log 3 Pouch: the left hand has the seated magazine
+log 3 Pouch: the magazine drawn out by hand
+# a fresh one at the belly, up under the well and home (the controller pitched up 40 degrees: the magazine upright in the hand)
+sim 0 left -0.02 -0.48 -0.12 0 40 0 over 0.4
+sim 0.7 left squeeze 1 over 0.05
+sim 1.0 left 0.085 -0.60 -0.60 0 40 0 over 0.4
+sim 1.5 left 0.085 -0.24 -0.60 0 40 0 over 0.9
+sim 2.6 left squeeze 0
+log 4 Pouch: the left grip squeezed .*took a magazine
+log 4 Pouch: the magazine caught under the well
+log 4 Pouch: the magazine pushed home
+wait 1
+rcon bfvr.sync ammo {me}
+answer M416/M416 30/0 .*last=\S+ in, Weapons/M416/M416 0/217 -> 30/187

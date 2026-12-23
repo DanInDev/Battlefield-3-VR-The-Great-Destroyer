@@ -58,7 +58,7 @@ inline constexpr Gun kGuns[] = {
     {"F2000", "Assault rifle", Held::kOwnRow, Reload::kByHand, ""},
     {"A-91", "Assault rifle", Held::kOwnRow, Reload::kByHand, "a bullpup, rocked in 4.5 degrees (a91rows.h); by hand on our server 2026-12-22"},
     {"L85A2", "Assault rifle", Held::kOwnRow, Reload::kByHand, "a bullpup (l85a2rows.h); by hand on our server 2026-12-22"},
-    {"M416", "Assault rifle", Held::kOwnRow, Reload::kUntried, "the campaign's own rifle: its magazine by the campaign's pouch path (#116)"},
+    {"M416", "Assault rifle", Held::kOwnRow, Reload::kByHand, "the campaign's own rifle: its magazine by the campaign's pouch path (#116)"},
     {"RPK-74M", "LMG", Held::kOwnRow, Reload::kByHand, ""},
     {"M240B", "LMG", Held::kOwnRow, Reload::kBelt, ""},
     {"M249", "LMG", Held::kOwnRow, Reload::kBelt, ""},

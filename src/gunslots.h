@@ -6,6 +6,7 @@
 // hands and each slot's blueprint name ("Weapons/M16A4/M16A4"), an empty name for an empty slot. Header only: tools/gunslotstest.cpp.
 
 #include <cstddef>
+#include <cstring>
 
 namespace gunslots {
 
@@ -91,5 +92,28 @@ inline bool Parse(const char* raw, Slots& out) {
     out = read;
     return true;
 }
+
+// How long the same gun has been in the hands by the told slots (#116). The campaign's rifle takes its magazine from the pouch only once its firing
+// state has been the one in the hands for 1.5 s (ammo.cpp RifleFiringInHand: a magazine in the hand goes with a switch); a server's client has no
+// firing state, so the slot and its name stand for it. See: every frame, what is in the hands now; For: the same slot and name since at least ms.
+struct Steady {
+    int slot = -1;
+    char name[kName] = {};
+    unsigned long long since = 0;
+
+    void See(int current, const char* now, unsigned long long at) {
+        if (!now || current < 0)
+            current = -1, now = "";
+        if (current == slot && std::strncmp(name, now, kName - 1) == 0)
+            return;
+        slot = current;
+        since = at;
+        size_t i = 0;
+        for (; i + 1 < kName && now[i]; ++i)
+            name[i] = now[i];
+        name[i] = 0;
+    }
+    bool For(unsigned long long at, unsigned long long ms) const { return slot >= 0 && name[0] && at - since >= ms; }
+};
 
 }  // namespace gunslots

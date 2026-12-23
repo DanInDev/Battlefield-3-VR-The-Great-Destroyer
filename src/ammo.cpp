@@ -508,6 +508,8 @@ std::atomic<ULONGLONG> g_hideSlotUntil{0};  // ... till then (GetTickCount64)
 int g_shownBefore = -1;                // the last slot GameSlot showed as read (Update's)
 std::atomic<bool> g_slotsTold{false};  // together mode: this frame's slots are the client Lua's (ReadToldSlots), no game memory behind them
 
+gunslots::Steady g_toldSteady;  // together mode: the gun in the hands by those slots, and since when (RifleFiringInHand)
+
 // Together mode (issue #30): a VU client has no server soldier, so the slots are what the client Lua read from its own soldier and told
 // (posebridge::GunSlots): each slot's name, its row by the name as NameIn finds it, and the slot in the hands. No weapon, firing state or
 // blueprint pointer comes with them (those stay 0): whatever reads or writes the game's memory through a slot finds none there, as before.
@@ -538,6 +540,7 @@ bool ReadToldSlots() {
     g_carried.store(carried, std::memory_order_relaxed);
     g_launchers.store(launchers, std::memory_order_relaxed);
     const int current = told.current >= 0 && ((carried >> told.current) & 1u) ? told.current : -1;
+    g_toldSteady.See(current, current >= 0 ? g_slotNames[current].name : nullptr, GetTickCount64());
     if (g_gameSlot.exchange(current, std::memory_order_relaxed) != current) {
         static ULONGLONG s_windowAt = 0;
         static int s_inWindow = 0;
@@ -2549,6 +2552,12 @@ int At4Slot() {
 }
 
 bool RifleFiringInHand() {
+    // Together mode: no firing state behind the told slots (g_firing stays 0), so the rifle's own slot, by its name, in the hands as long (#116: before,
+    // this was never true on a server and the M416's magazine could not be taken by hand there). The launcher under it is a slot of its own.
+    if (g_slotsTold.load(std::memory_order_relaxed)) {
+        const recoilguns::Row* rifle = recoilguns::ByBody(gunprofile::kRifleId);
+        return rifle && skin::RifleInHand() && g_toldSteady.For(GetTickCount64(), 1500) && recoilguns::SameName(g_toldSteady.name, rifle->blueprint);
+    }
     // Just switched (to the launcher, or another gun while the rifle is still drawn half a second):
     // not yet, so a magazine in the hand goes with the switch.
     if (!skin::RifleInHand() || !g_firing || g_firing != Firing() || GetTickCount64() - g_firingSince < 1500)

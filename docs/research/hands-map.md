@@ -60,6 +60,11 @@ slot: `bfvr.sync give <me> <unlock> <slot>`, a sidearm in 1, else the give repla
   fresh one rocked in 0.4 rad from under the well); a pistol's straight push up the grip has no script. Their reload by hand waits on the headset (row 123)
   or a pistol script for `heldtest`.
 - **M1014, 870 MCS:** tubes, #38.
+**The M416 on a server, 2026-12-23 (#116): by hand.** What stopped it: the pouch knows the M416 only while `ammo::RifleFiringInHand` is true, which asked
+for the server soldier's firing state, 0 on every VU client. In together mode the told slot stands for it now (`gunslots::Steady`: the M416 in the hands
+1.5 s). `tools\scenarios\m416mag.txt`, both simulated controllers: the seated magazine taken and drawn out, a fresh one from the belly, caught, home;
+the server 0/217 -> 30/187. The controller pitched up 40 degrees holds the fresh one upright; level, or turned 45 degrees either way, it isn't caught.
+
 **The M416, 2026-12-21 (#116).** Not a generic rifle: it's the campaign's own rifle (`Free hands: the rifle in hand ... its body m416gun (3.9 kg
 empty ...)`, `Recoil: the M416 set up from slot 0 (pose 1, body 12768)`), held by the campaign's fit, and its magazine is the campaign's pouch path
 (`pouch.cpp`, "Pouch:" lines), not `handmag`'s. So `heldtest` (handmag's scripted hand) never touches it, and `pouch.txt` `test 3` (the seated one drawn

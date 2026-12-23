@@ -103,6 +103,28 @@ int main() {
                       aOk ? "yes" : "NO", refused);
         Check(aOk && refused == 5, "s7", said);
     }
+    {
+        // s8 (#116): the M416's magazine from the pouch on a server waits for the same gun in the hands 1.5 s, by the told slot and its name.
+        gunslots::Steady s;
+        const bool nothing = !s.For(5000, 1500);
+        s.See(0, "Weapons/M416/M416", 10000);
+        const bool early = !s.For(11499, 1500), due = s.For(11500, 1500);
+        s.See(0, "Weapons/M416/M416", 12000);
+        const bool same = s.For(12000, 1500);
+        s.See(1, "Weapons/M9/M9", 12100);
+        s.See(0, "Weapons/M416/M416", 12200);
+        const bool back = !s.For(13000, 1500) && s.For(13700, 1500);
+        s.See(0, "Weapons/M4A1/M4A1", 14000);
+        const bool other = !s.For(14100, 1500);
+        s.See(-1, nullptr, 16000);
+        const bool none = !s.For(99999, 1500);
+        const std::string longName(100, 'x');
+        s.See(0, longName.c_str(), 20000);
+        s.See(0, longName.c_str(), 21000);
+        const bool cut = s.For(21500, 1500);
+        Check(nothing && early && due && same && back && other && none && cut, "s8",
+              "the gun in the hands steady 1.5 s by slot and name; a switch, another gun in the slot or none starts it again; a cut name stays the same");
+    }
     std::printf("%d failed\n", g_failures);
     return g_failures;
 }

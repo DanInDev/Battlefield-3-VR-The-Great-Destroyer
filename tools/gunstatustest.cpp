@@ -40,7 +40,7 @@ int main(int argc, char** argv) {
     // 2. The 2026-12-20 server run: 18 magazines and 3 belts by hand (hands-map.md), the M1911 before it; the .44 Magnum's cylinder the same day; the
     //    M1014's shells (#38), the MP7 (#117), and the ACR, M27 IAR, L85A2, A-91, SVD and M39 EMR on their own rows, 2026-12-22; the M60E4's belt
     //    the same day (#75); the M40A5's and the SV-98's magazines the same day (#76).
-    Check("2: 34 reloaded by hand on a server (27 magazines, 4 belts, the M1911, the .44's cylinder, the M1014's shells)", byHand == 34);
+    Check("2: 35 reloaded by hand on a server (28 magazines, 4 belts, the M1911, the .44's cylinder, the M1014's shells)", byHand == 35);
     // 3. A learned row never claims a reload by hand: none has one yet.
     bool learnedGame = true;
     for (const gunstatus::Gun& g : gunstatus::kGuns)
