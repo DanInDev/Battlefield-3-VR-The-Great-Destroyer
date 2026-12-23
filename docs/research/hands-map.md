@@ -28,7 +28,7 @@ tried on a server yet"): tried on the bench the same day, each held by its own r
 | Assault rifles (#73) | AK-74M, AN-94, AEK-971, KH2002, G3A3, M16A4, F2000, A-91, L85A2 (2026-12-20) | M416 as the generic rifle | |
 | LMGs (#75) | RPK-74M, M240B, M249, PKP, M27 IAR (2026-12-20) | Type 88, M60E4 | learned: placeholder weight |
 | Shotguns (#77) | M1014, Saiga 12K, 870 MCS | USAS-12, DAO-12 | the same |
-| Sniper rifles (#76) | Mk11, M98B, M39 EMR, SVD (2026-12-20) | M40A5, SV-98 | the same |
+| Sniper rifles (#76) | Mk11, M98B, M39 EMR, SVD (2026-12-20) | none (M40A5, SV-98 since 2026-12-22) | the same |
 
 Stage 4: the hand-made rows carry their campaign mechanics (magazines, handles, bolts, the 870's shells) where those were fitted; in
 together mode the M1911 slice was the only one tried till 2026-12-20, the others' by hand wait for the headset (row 96).
@@ -53,8 +53,7 @@ taken away, and the scripted hand starts only when it changes: between guns set 
 **The six left untried, 2026-12-21 (#115).** The same scripted run (`standin 1`, `benchhands 1`, both sim controllers lost, the gun given into its
 slot: `bfvr.sync give <me> <unlock> <slot>`, a sidearm in 1, else the give replaces slot 0; `ammo <me> empty`, `heldtest 1`), the M4A1 first as the control
 (0/124 -> 30/94 on the server):
-- **M98B:** held by its own row, but its row has no magazine by hand (`m98brows.h`: not built, it goes in with the bolt), so the game's reload only: the
-  table said "by hand, untried" wrongly.
+- **M98B:** its magazine by hand since 2026-12-23 (straight up the well, by its floor plate or its middle: `boltmags.md`), with its bolt.
 - **M9, MP-443, Glock 18: by hand, 2026-12-23** (`tools\scenarios\pistolmag.txt`): magazine out, a fresh one up the grip, the slide; the server 0/80 ->
   15/65, 0/90 -> 17/73, 0/100 -> 19/81. The scripted hand closed up on the grip, which is the front grip's (a pistol's seated magazine is taken only from
   under its floorplate, `handmag.cpp` OnMagazine), and followed the gun's frame, not the well's, raked 16 degrees; `heldtest 1` does both now. And the
