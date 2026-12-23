@@ -213,7 +213,7 @@ field of view; zoomed, the world's is 40: the RX01's pattern, `src/rx01.h`), so 
 | Its ejection port | (-0.010, 0.055, 0.560), turned (0, 9, 35) | its 1p shell effect, `fx_shellejection_m` (the M416's own), not again zoomed (UseZoomRotation false): the mouth of the forward ejection tube on its right |
 | Its magazine | seated behind the pistol grip in the stock, 19.2 cm tall: its top y 0.0271 over z 0.190 to 0.219, its bottom -0.1653; its box in its own vertices' space (-0.0142, -0.2769, 0.0605) to (0.0140, -0.0842, 0.1401) | the mesh (M2) |
 | Its top, grab, middle | (0, 0.0271, 0.2043), (0, -0.127, 0.224) (the middle of what hangs below the stock's well, y -0.085 to -0.165), (0, -0.0691, 0.2226) | the mesh; boxway's grab and middle |
-| Its release | (0, -0.030, 0.175), behind its back edge in the stock | DERIVED from the mesh; a button (X drops it), so no hand is fitted to it |
+| Its release | (0, -0.030, 0.175), behind its back edge in the stock | DERIVED from the mesh; no button drops it (#72, since 2026-12-23), and no hand is fitted to the release |
 | The well's lip | y -0.0865 | the frame's slices |
 | Its handle's knob | (0.0417, 0.0498, 0.539), the middle of the paddle out of the gun's LEFT, forward on its top: (0.0267, 0.0379, 0.4979) to (0.0567, 0.0617, 0.5801), `sidehandles.h`'s F2000 row to 0.07 mm | the mesh (M2) |
 
@@ -932,8 +932,8 @@ Comrades' checkpoint (the AS Val in slot 0); LOAD LAST CHECKPOINT only, then the
 only at `standin -45`, before the gate. No grenades. weapon.txt stays under 1023 bytes; at the end the AS Val goes back and the owner's weapon.txt is
 put back (its SHA256 compared). **Copy `build\bf3vr.log` aside before each relaunch.** Swaps with `build\guntools\gunswitch8.ps1 -Gun <G> -From
 'ASVal/ASVal'` **without `-XHalf`** (the game menu is full width today). `<word> 0` gives today's gun. X tapped by a script is F16:
-`tools\drawhunt.ps1 -Action f16` (input's MagazineTap, as X's own tap; it sends only with the game in front). `heldtest 6` taps X only on a gun with a
-magazine button (the F2000's): on the SG 553, the G36C and the P90 its hand works on without X, and on the MP7 (no magazine by hand) it does nothing.
+`tools\drawhunt.ps1 -Action f16` (input's MagazineTap, as X's own tap; it sends only with the game in front). `heldtest 6` taps X only on a gun whose row
+has a magazine button (the F2000's had one till 2026-12-23): on the F2000, the SG 553, the G36C and the P90 its hand works on without X, and on the MP7 (no magazine by hand) it does nothing.
 
 **The words on (the defaults are off: section 1.2).** With the lane's DLL each street gun is the game's own unless weapon.txt says otherwise, so
 every weapon.txt the runbook writes in a gun's L steps carries that gun's word on, and in the street pickups all five: `Put('-10', "f2000 1`n")` for
@@ -1138,7 +1138,7 @@ keeps each one off till its runbook steps pass (section 1.2's table).
    a PLR's F2000 picked up does is unknown (the runbook's street pickups, step 1): with no sight drawn, this point is skipped and said so (never aimed along a line nobody
    can see).
 3. Firing: the kick; the casings out of the forward tube on the right.
-4. The magazine down out of the stock behind the grip by hand, along the game's own way; X drops it; a fresh one from the belly goes home.
+4. The magazine down out of the stock behind the grip by hand, along the game's own way; X does nothing; a fresh one from the belly goes home.
 5. The handle on the left, forward: drawn back over the top or from below (from below the palm under the paddle, the thumb free: does it sit
    right?), a round chambered past half.
 6. Left-handed: the gun in the left hand, worked by the right.
