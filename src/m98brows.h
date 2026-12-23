@@ -13,10 +13,9 @@
 // waves (gamesounds --wav m98b_reload). What only the game in play gives is marked UNMEASURED with what will measure it. None of it is a player's:
 // every row here is the mod's only with weapon.txt "m98b 1" (skin.cpp's KindOn; off without the line, the M98B then the game's own, as before this
 // work). With it: the palms are learned in play (the M4A1's measured rest a stand-in till then), the zoomed eye is refused (no eye to recoil, and the
-// ballistic scope's lens refused: its marks need it), the kick is design 6's physics placeholder (kick.tsv), and its bolt and its reload are the game's
-// own: the bolt by hand (turnbolt.h) is built and tested offline but not wired into play, its lift and travel DERIVED from the mesh till a recording
-// of the game's own bolt cycle measured them (kBoltMeasured, 2026-12-20), and its magazine goes by hand since 2026-12-23 (kMag below; the bolt
-// chambers a round after it).
+// ballistic scope's lens refused: its marks need it), the kick is design 6's physics placeholder (kick.tsv), and its bolt is
+// worked by hand (turnbolt.h; its lift and travel DERIVED from the mesh till a recording of the game's own bolt cycle measured them, kBoltMeasured,
+// 2026-12-20), its magazine too since 2026-12-23 (kMag below; under an empty chamber the bolt chambers a round after it).
 //
 // Places are on the gun's frame bone (3): x to its left, y up, z to the muzzle, metres. The skeleton's bones in its palettes (colour 17274/0 and depth
 // 17826/17826, the first four in the same order): 0 the magazine (Wep_Mag), 1 the trigger (Wep_Trigger), 2 the bolt (Wep_Slide: the bolt's top seen

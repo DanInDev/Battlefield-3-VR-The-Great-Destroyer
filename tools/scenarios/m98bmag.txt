@@ -15,7 +15,7 @@ bench set "heldtest 1"
 log 8 Held magazine: pulled out by hand
 log 8 a magazine seated by hand .*the chamber as it was
 rcon bfvr.sync ammo {me}
-answer Model_98B .*last=\S+ in, Weapons/Model98B/Model_98B 0/60 -> [56]/5[45]
+answer Model_98B .*last=\S+ in, Weapons/Model98B/Model_98B 0/60 -> 5/55
 bench set "heldtest 0"
 wait 2
 bench set "bolttest 1"
@@ -32,7 +32,7 @@ sim 0.05 right trigger 0
 log 4 M98B: a shot
 wait 1
 rcon bfvr.sync ammo {me}
-answer Model_98B [45]/0
+answer Model_98B 4/0
 # rounds left and the bolt worked: a magazine by hand, then a shot without touching the bolt (the live round kept)
 sim 0 right lost
 wait 2

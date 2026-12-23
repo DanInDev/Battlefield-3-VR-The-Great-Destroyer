@@ -1734,7 +1734,7 @@ std::atomic<bool> g_m320Alone{false};
 // weapon.txt "m98b 1": the M98B held by the mod (its hold, its trigger, its kick, its ballistic scope's line: m98brows.h). Off without the line (the line
 // taken away, off again at the next read): built from the game's files, never run in the game, so a player's M98B stays the game's own, as before it
 // (drawn, fired, bolted and reloaded by the game), till it has been measured and tried (docs/research/m98b.md, the runbook). With it, its bolt is
-// worked by hand (turnbolt.h, hands_turnbolt.inl; weapon.txt "boltbyhand 0" the game's own again) and its reload is still the game's own.
+// worked by hand (turnbolt.h, hands_turnbolt.inl; weapon.txt "boltbyhand 0" the game's own again) and its magazine too (m98brows.h kMag, 2026-12-23).
 std::atomic<bool> g_m98b{false};
 std::atomic<int> g_shellTest{0};       // weapon.txt "shelltest N": hands.cpp's scripted hand on the shotgun (skin::ShellTest)
 std::atomic<bool> g_shellLog{false};   // weapon.txt "shelllog 1": the shells' state each frame
@@ -4693,8 +4693,8 @@ void ReadWeaponSelection() {
                                                      : "the game's own, as before it (m320alone 0, or no line)");
     if (g_m98b.exchange(m98b != 0) != (m98b != 0))
         Log("Held gun: the M98B %s", m98b ? "held by the mod (weapon.txt m98b 1: its hold, its trigger, its kick, its ballistic scope's line; never run in the "
-                                            "game before: docs/research/m98b.md, the runbook); its bolt by hand (boltbyhand 0: the game's own), its reload the "
-                                            "game's own, its scope's lens drawn as the "
+                                            "game before: docs/research/m98b.md, the runbook); its bolt by hand (boltbyhand 0: the game's own), its magazine "
+                                            "by hand, its scope's lens drawn as the "
                                             "game draws it till its zoomed eye is measured"
                                           : "the game's own, as before it (its hold, its bolt and its reload: m98b 0, or no line)");
     if (g_handleRuns.exchange(handleRuns) != handleRuns)
