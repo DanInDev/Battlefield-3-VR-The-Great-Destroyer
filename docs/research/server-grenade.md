@@ -62,6 +62,11 @@ bench, C4 given into slot 5 and drawn by key 4: fire held 400 ms left `C4/C4 1/5
 entity on the server. The mod's throw now holds the aim button for C4 (`bagthrow::ThrownByAim`, input.cpp's ThrowStep) and fire for the rest. On the sim
 bench (`tools\scenarios\c4.txt`): thrown by the hand at 5.6 m/s and written into its shot by the server; a second let go still, half a metre ahead,
 then the VR trigger: set off, the thrower killed. The C4 stays drawn in the hand after a throw while any is left.
+Its flight as the server had it (`bfvr.grenade watch`/`track`, the pack from the soldier's place, in metres; the same day): swung, the line (0.00 2.59 4.74)
+m/s from the hand 0.30 right, 1.05 ahead: first seen 1.28 ahead, 0.30 right, 1.78 up, then 2.07, 2.55, 3.02, 3.50 ahead each 0.1 s (4.75 m/s), its top
+2.03 up, stuck to something 5.12 ahead. Let go still: seen 0.58 ahead, 0.30 right (0.40 left with the hand there), 1.39 up, straight down to the ground in
+0.6 s. Near a wall 1.5 m ahead one let go still was on the wall at once, not at the hand: not looked into. An aim already held as C4 is let go would
+swallow the throw's press; none can be in play (the left trigger never sends aim with the mod's hands on, input.cpp), only weapon.txt's test word "zoom 1".
 
 **The radio beacon (the same evening):** the mod's 120 ms fire (three times, the beacon drawn at the glove and written) and the sim trigger held 1.4 s
 placed nothing; a real 80 ms click a little later placed it (the stock shot: a VehicleProjectile made at the eyes' height that didn't fall, the rifle back
