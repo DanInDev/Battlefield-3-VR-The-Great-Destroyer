@@ -112,3 +112,14 @@ vertex of the handle within 0.4 mm. Until then a gun's handle either swung (the 
 - **No round is drawn** at either's face or in the magazine, in the hand or in the game: the bolt comes back on an empty port.
 - **Straight in.** The JNG-90's is brought up tipped 15 degrees and stands within 8 by the time its top reaches the well.
 - **DERIVED:** the ports and the magazines' catches.
+
+## The M5K
+
+`src/m5krows.h`, `build\m5klive`. Held to its dumps and recordings by `ownmagtest`, its handle's notch by `boxmagtest`; worked by `tools/scenarios/m5k.txt`.
+
+- Its body 17373/0 (0 the handle, 1 the frame, 2 the trigger) and its depth pass 18333/18333 have no magazine. That is a mesh of its own, there with
+  `NoSecondaryAccessory` only: rounds 237/0 first, the magazine 390/237, both on one bone in its depth pass 627/627. Seated at (0.0008 0.1101 0.3501), unturned.
+- The game's reload: the handle back 5.33 cm (2.77 to 2.95 s), turned up 37.5 degrees about a line 8.68 cm over the frame, 0.1 mm off the row's; the magazine out
+  tipped 11 degrees; the fresh one straight for its last 4 cm; the handle knocked home (5.11 to 5.22 s). It doesn't swing out first, as the G53's does.
+- **A trap:** a mesh that isn't first in its buffer has its own vertex offset (`vb 0 ... offset` in its `dump.txt`). Read without it, the magazine's top came out
+  5 mm high: its rounds'. `ownmagtest` reads it right. The SPAS-12's and the MP412 Rex's bodies have one too.

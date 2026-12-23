@@ -1,0 +1,71 @@
+title the M5K by hand: magazine and handle, the handle into its notch and slapped down, a shot, B tapped and held (#77, headset row 178)
+bench set "standin 1"
+# M5K
+sim 0 left lost
+sim 0 right lost
+bench set "heldtest 0"
+rcon bfvr.sync give {me} Weapons/XP2_MP5K/U_MP5K 0 Weapons/Common/NoSecondaryAccessory
+bench key 1
+log 8 Rifle: its scatter's numbers found in [1-9]
+wait 4
+rcon bfvr.sync ammo {me} empty
+wait 1
+bench set "heldtest 1"
+log 8 Held magazine: pulled out by hand
+log 8 Held magazine: near the well: going home by itself
+log 8 Held magazine: the lever let go of, drawn [0-9]+ mm
+log 2 Held magazine: a round chambered
+wait 1
+rcon bfvr.sync ammo {me}
+answer XP2_MP5K/MP5K 20/0 .*last=\S+ in, Weapons/XP2_MP5K/MP5K 0/
+bench set "heldtest 0"
+sim 0 right 0.10 -0.50 -0.12 0 -20 0
+sim 0.6 right squeeze 1 over 0.1
+sim 0.9 right 0.15 -0.25 -0.35 0 0 0 over 0.3
+wait 3
+sim 0 right trigger 1
+sim 0.05 right trigger 0
+wait 1
+rcon bfvr.sync ammo {me}
+answer XP2_MP5K/MP5K 1[0-9]/0
+# its handle in the notch, then slapped
+sim 0 left lost
+sim 0 right lost
+wait 1
+bench set "heldtest 9"
+log 6 Held magazine: the handle turned up into its notch
+log 6 Held magazine: the handle knocked down out of its notch
+wait 2
+bench set "heldtest 0"
+bench set "standin 0"
+# the M5K
+rcon bfvr.sync give {me} Weapons/XP2_MP5K/U_MP5K 0 Weapons/Common/NoSecondaryAccessory
+wait 1
+bench key 2
+wait 3
+bench key 1
+sim 0 head 0 0 0 0 0 0
+sim 0 left squeeze 0
+sim 0 left -0.30 -0.45 -0.25 0 0 0
+sim 0 right squeeze 0
+sim 0 right 0.10 -0.50 -0.12 0 -20 0
+sim 0.8 right squeeze 1 over 0.1
+sim 1.1 right 0.15 -0.25 -0.35 0 0 0 over 0.3
+wait 3
+rcon bfvr.sync ammo {me} empty
+wait 1
+mark
+sim 0 right b 1
+sim 0.7 right b 0
+log 3 Input: B held with a gun in hand on a server
+wait 7
+rcon bfvr.sync ammo {me}
+answer  [1-9]\d*/0 holds
+rcon bfvr.sync ammo {me} empty
+wait 1
+mark
+sim 0 right b tap
+log 3 Magazine: ejected
+wait 5
+rcon bfvr.sync ammo {me}
+answer  0/0 holds

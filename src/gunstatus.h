@@ -84,7 +84,7 @@ inline constexpr Gun kGuns[] = {
     {"QBZ-95B", "Carbine", Held::kOwnRow, Reload::kByHand, "by its own row (qbzrows.h); by hand on our server 2026-12-23"},
     {"MTAR-21", "Carbine", Held::kOwnRow, Reload::kByHand, "by its own row (mtar21rows.h); by hand on our server 2026-12-23"},
     {"PP-19", "PDW", Held::kOwnRow, Reload::kByHand, "by its own row (pp19rows.h); by hand on our server 2026-12-23"},
-    {"M5K", "PDW", Held::kLearned, Reload::kGame, "held by a shipped row (gunshipped.h, 2026-12-23)"},
+    {"M5K", "PDW", Held::kOwnRow, Reload::kByHand, "by its own row (m5krows.h); by hand on our server 2026-12-23"},
     {"QBB-95", "LMG", Held::kOwnRow, Reload::kByHand, "by its own row (qbbrows.h); by hand on our server 2026-12-23"},
     {"MG36", "LMG", Held::kOwnRow, Reload::kByHand, "by its own row (mg36rows.h); by hand on our server 2026-12-23"},
     {"L86A2", "LMG", Held::kOwnRow, Reload::kByHand, "by its own row (l86rows.h); by hand on our server 2026-12-23"},

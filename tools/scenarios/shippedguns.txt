@@ -1,11 +1,11 @@
-title the 21 multiplayer guns held by the rows the mod ships: each in the hand as its own body, fired, counted (#136, headset row 170)
+title the 21 multiplayer guns held by the rows the mod ships or by their own (<name>rows.h): each in the hand as its own body, fired, counted (#136, headset row 170)
 # No "learnguns" line in weapon.txt. Each gun given with the other slot in hand, drawn, taken at its place on the body, one pull of the trigger.
 # the FAMAS
 sim 0 right squeeze 0
 bench key 2
 wait 3
 rcon bfvr.sync give {me} Weapons/XP1_FAMAS/U_FAMAS 0
-log 4 its body learned16065gun
+log 4 its body famasgun
 wait 1
 bench key 1
 wait 1
@@ -28,7 +28,7 @@ sim 0 right squeeze 0
 bench key 2
 wait 3
 rcon bfvr.sync give {me} Weapons/XP1_HK53/U_HK53 0
-log 4 its body learned14589gun
+log 4 its body g53gun
 wait 1
 bench key 1
 wait 1
@@ -51,7 +51,7 @@ sim 0 right squeeze 0
 bench key 2
 wait 3
 rcon bfvr.sync give {me} Weapons/XP1_L96/U_L96 0
-log 4 its body learned13311gun
+log 4 its body l96gun
 wait 1
 bench key 1
 wait 1
@@ -74,7 +74,7 @@ sim 0 right squeeze 0
 bench key 2
 wait 3
 rcon bfvr.sync give {me} Weapons/XP1_MG36/U_MG36 0
-log 4 its body learned22500gun
+log 4 its body mg36gun
 wait 1
 bench key 1
 wait 1
@@ -97,7 +97,7 @@ sim 0 right squeeze 0
 bench key 2
 wait 3
 rcon bfvr.sync give {me} Weapons/XP1_PP-19/U_PP-19 0
-log 4 its body learned14952gun
+log 4 its body pp19gun
 wait 1
 bench key 1
 wait 1
@@ -120,7 +120,7 @@ sim 0 right squeeze 0
 bench key 2
 wait 3
 rcon bfvr.sync give {me} Weapons/XP1_QBB-95/U_QBB-95 0
-log 4 its body learned20373gun
+log 4 its body qbbgun
 wait 1
 bench key 1
 wait 1
@@ -143,7 +143,7 @@ sim 0 right squeeze 0
 bench key 2
 wait 3
 rcon bfvr.sync give {me} Weapons/XP1_QBU-88/U_QBU-88_Sniper 0
-log 4 its body learned13365gun
+log 4 its body qbugun
 wait 1
 bench key 1
 wait 1
@@ -166,7 +166,7 @@ sim 0 right squeeze 0
 bench key 2
 wait 3
 rcon bfvr.sync give {me} Weapons/XP1_QBZ-95B/U_QBZ-95B 0
-log 4 its body learned15351gun
+log 4 its body qbzgun
 wait 1
 bench key 1
 wait 1
@@ -212,7 +212,7 @@ sim 0 right squeeze 0
 bench key 2
 wait 3
 rcon bfvr.sync give {me} Weapons/XP2_HK417/U_HK417 0
-log 4 its body learned12630gun
+log 4 its body m417gun
 wait 1
 bench key 1
 wait 1
@@ -235,7 +235,7 @@ sim 0 right squeeze 0
 bench key 2
 wait 3
 rcon bfvr.sync give {me} Weapons/XP2_JNG90/U_JNG90 0
-log 4 its body learned17481gun
+log 4 its body jnggun
 wait 1
 bench key 1
 wait 1
@@ -258,7 +258,7 @@ sim 0 right squeeze 0
 bench key 2
 wait 3
 rcon bfvr.sync give {me} Weapons/XP2_L86/U_L86 0
-log 4 its body learned16785gun
+log 4 its body l86gun
 wait 1
 bench key 1
 wait 1
@@ -304,7 +304,7 @@ sim 0 right squeeze 0
 bench key 2
 wait 3
 rcon bfvr.sync give {me} Weapons/XP2_MP5K/U_MP5K 0
-log 4 its body learned17373gun
+log 4 its body m5kgun
 wait 1
 bench key 1
 wait 1
@@ -327,7 +327,7 @@ sim 0 right squeeze 0
 bench key 2
 wait 3
 rcon bfvr.sync give {me} Weapons/XP2_MTAR/U_MTAR 0
-log 4 its body learned20511gun
+log 4 its body mtar21gun
 wait 1
 bench key 1
 wait 1
@@ -373,7 +373,7 @@ sim 0 right squeeze 0
 bench key 2
 wait 3
 rcon bfvr.sync give {me} Weapons/XP2_SteyrAug/U_SteyrAug 0
-log 4 its body learned15414gun
+log 4 its body auggun
 wait 1
 bench key 1
 wait 1
@@ -396,7 +396,7 @@ sim 0 right squeeze 0
 bench key 2
 wait 3
 rcon bfvr.sync give {me} Weapons/XP2_SCAR-L/U_SCAR-L 0
-log 4 its body learned17826gun
+log 4 its body scarlgun
 wait 1
 bench key 1
 wait 1
@@ -419,7 +419,7 @@ sim 0 right squeeze 0
 bench key 2
 wait 3
 rcon bfvr.sync give {me} Weapons/SKS/U_SKS 0
-log 4 its body learned21366gun
+log 4 its body sksgun
 wait 1
 bench key 1
 wait 1

@@ -33,6 +33,7 @@
 #include "../src/mg36rows.h"
 #include "../src/l96rows.h"
 #include "../src/jngrows.h"
+#include "../src/m5krows.h"
 #include "../src/m417rows.h"
 #include "../src/mtar21rows.h"
 #include "../src/scarlrows.h"
@@ -526,6 +527,12 @@ int main() {
             BoltOf(r, *bolt);
         }
     }
+    // The M5K's magazine is a mesh of its own (ownmagtest's); its handle and its notch are the G53's kind, without the swing.
+    std::printf("the M5K's handle\n");
+    Row m5k{};
+    m5k.name = "M5K", m5k.ident = "m5k", m5k.folder = "build\\m5klive\\", m5k.gun = &m5krows::kMag, m5k.body = m5krows::kBody, m5k.start = m5krows::kBodyStart;
+    m5k.frame = m5krows::kFrameBone, m5k.handle = m5krows::kHandleBone, m5k.front = m5krows::kLeftPalm;
+    NotchOf(m5k);
     std::printf("%d checks, %d failed, %d skipped\n", g_checks, g_failed, g_skipped);
     return g_failed ? 1 : 0;
 }

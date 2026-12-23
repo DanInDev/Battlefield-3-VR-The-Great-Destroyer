@@ -717,7 +717,7 @@ inline constexpr Row kRows[] = {
       .roll = 0.9f, .yaw = 0.25f, .jitter = 0.1f, .burstFirst = 1.0f},
      0.0f, {1.0f, 1.0f, 1.0f, 0.75f, 0.75f, 0.5f, 0.75f, 0.5f}},
     // M5K: physics, a placeholder: 1.5 sqrt(1.0) = 1.5 cm, 1.8 sqrt(1.1 / 1.2) = 1.7 deg
-    {"M5K", "weapons/xp2_mp5k/mp5k", nullptr, recoil::Kind::kSmg, 17373, 900.0f, 380.0f, 21, 1,
+    {"M5K", "weapons/xp2_mp5k/mp5k", "m5k", recoil::Kind::kSmg, 17373, 900.0f, 380.0f, 21, 1,
      {0.25f, -0.48f, 0.48f, 30.0f, 1.55f, 0.34f, 150.0f, 0.35f},
      {{0.25f, 0.25f}, {0.25f, 0.25f}, {0.25f, 0.25f}}, {{-0.48f, -0.48f}, {-0.48f, -0.48f}, {-0.48f, -0.48f}},
      {{0.48f, 0.48f}, {0.48f, 0.48f}, {0.48f, 0.48f}}, {{30.0f, 30.0f}, {30.0f, 30.0f}, {30.0f, 30.0f}},

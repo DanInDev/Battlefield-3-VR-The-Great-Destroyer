@@ -60,6 +60,7 @@
 #include "../src/mg36rows.h"
 #include "../src/l96rows.h"
 #include "../src/jngrows.h"
+#include "../src/m5krows.h"
 #include "../src/m60rows.h"  // (its belt's laid table comes with its header)
 #include "meshdump.h"
 
@@ -159,6 +160,8 @@ constexpr float kUsas12MagRest[1][12] = {{1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.
 constexpr float kPdwrMagRest[1][12] = {{1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.99457f, 0.1041f, 0.0802f, 0.0f, -0.1041f, 0.99457f, 0.1160f}};
 constexpr float kPp2000MagRest[1][12] = {{1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.99457f, 0.1041f, 0.0690f, 0.0f, -0.1041f, 0.99457f, 0.2622f}};
 const Part kUsas12Mag{696, 0, 0, -1, kUsas12MagRest, 1, "its magazine (a mesh of its own)", false, nullptr, true, "dumpown 696 0 with it in hand (build\\usas12live)"};
+constexpr float kM5kMagRest[1][12] = {{1.0f, 0.0f, 0.0f, 0.0008f, 0.0f, 1.0f, 0.0f, 0.1101f, 0.0f, 0.0f, 1.0f, 0.3501f}};
+const Part kM5kMag{390, 237, 0, -1, kM5kMagRest, 1, "its magazine (a mesh of its own)", false, nullptr, true, "dumpown 390 237 with it in hand (build\\m5klive)"};
 const Part kPdwrMag{612, 312, 0, -1, kPdwrMagRest, 1, "its magazine (a mesh of its own)", false, nullptr, true, "dumpown 612 312 with it in hand (build\\pdwrlive)"};
 const Part kPp2000Mag{870, 0, 0, -1, kPp2000MagRest, 1, "its magazine (a mesh of its own)", false, nullptr, true, "dumpown 870 0 with it in hand (build\\pp2000live)"};
 const Part kM60Belt{2832, 0, 0, -1, magposes::kM60BeltLaid, 4, "its belt lying in the feed"};
@@ -299,6 +302,8 @@ const Gun kGuns[] = {
     {"l96", "L96", "L96", 13311, 0, 3, 3, 1u << 0 | 1u << 1, 6.5f, 0.025f, 10, 1.0f, kMetal, false, {}, {}, {}, 0.0f, 0.0f, 0, false, {0.0200f, -0.0790f, 0.3270f}},
     // The JNG-90 (dumped live 2026-12-23, build\jnglive, jngrows.h): its trigger left out; gunweights.h's weight.
     {"jng", "JNG-90", "Jng", 17481, 0, 3, 3, 1u << 0 | 1u << 2, 6.4f, 0.024f, 10, 1.0f, kMetal, false, {}, {}, {}, 0.0f, 0.0f, 0, false, {0.0300f, 0.0590f, 0.5810f}, 0.0085f},
+    // The M5K (dumped live 2026-12-23, build\m5klive, m5krows.h): its trigger left out; gunweights.h's weight.
+    {"m5k", "M5K", "M5k", 17373, 0, 1, 1, 1u << 0 | 1u << 2, 2.0f, 0.012f, 20, 1.0f, kMetal, false, {kM5kMag}, {}, {}, 0.0f, 0.0f, 0, false, {0.0130f, -0.0910f, 0.2740f}},
     // The 870 MCS (src/r870rows.h: from the game's own files, never dumped in play): frame bone 3; its carrier 1 and its slide 2 (the fore-end and its
     // bolt) move; its sights' dots (24/12696) lie inside its box and its shells are in its tube, so no part drawn apart is added. Its dump is the mesh
     // as gamesounds --mesh writes it, its palette the skeleton at rest (pumptest --rest). 3.4 kg (the 870 MCS's public figure with its 18-inch barrel);

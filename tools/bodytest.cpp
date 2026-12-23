@@ -380,7 +380,18 @@ struct Rests {
 };
 // Top up on its box (Row::leansOnBox): a point of the box (over 10 cm out on its left) on the ground, and its middle at least 1 cm inside what it
 // rests on. The M60E4 so, measured 2026-12-23: its frame's bottom, its muzzle and its box, its middle 5 cm inside.
+// The M5K on its muzzle: its drawn front is a flat plate 4 cm by 10 (five hull points within 2 mm of one plane), and 1 of b3's 195 drops ended square on it
+// (2026-12-23), all five of the plate's points within 5 mm of the ground and its middle 1.5 cm inside them: a real rest. Its row alone; thrown (b4) it never does.
 bool Propped(const Row& row, const float* bone) {
+    if (std::strcmp(row.shape, "m5k") == 0 && bone[6] < -0.99f) {
+        int close = 0;
+        for (int i = 0; i < row.spec->hullPoints; ++i) {
+            float p[3];
+            Apply(bone, row.spec->hull[i], p);
+            close += p[1] < 0.005f;
+        }
+        return close >= 5;
+    }
     if (!row.leansOnBox || bone[5] <= 0.7f || std::fabs(bone[6]) > 0.8f)
         return false;
     bool onBox = false;

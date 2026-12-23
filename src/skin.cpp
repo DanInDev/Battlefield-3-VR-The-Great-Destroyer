@@ -143,6 +143,7 @@
 #include "mg36rows.h"
 #include "l96rows.h"
 #include "jngrows.h"
+#include "m5krows.h"
 #include "pdwrrows.h"
 #include "pp2000rows.h"
 #include "taurus44rows.h"
@@ -7962,6 +7963,9 @@ bool IsBulletSpeed(float v) {
     // (630 the FAMAS's; 570 the MTAR-21's as it is the M39 EMR's: famasrows.h, mtar21rows.h, 2026-12-23.)
     if (v == famasrows::kSpeed || v == mtar21rows::kSpeed)
         return true;
+    // (380 the M5K's: 2026-12-23.)
+    if (v == m5krows::kSpeed)
+        return true;
     // (540 the L96's: 2026-12-23.)
     if (v == l96rows::kSpeed)
         return true;
@@ -8315,6 +8319,11 @@ DWORD WINAPI ClearRifleSpread(LPVOID which) {
          {0, 2, 0, 15, 1.5f, 7, 1.2f, 15},
          {4, 7, 1.2f, 15, 5, 7, 1.2f, 15},
          {3, 7, 1.2f, 15, 4, 7, 1.2f, 15}, 560},  // the JNG-90 (jngrows::kSpreadRow)
+        // (The M5K's, read live 2026-12-23, bfvr.sync gundata, its vaults read in the client's memory: m5krows.h.)
+        {{1.2f, 7, 0.1f, 15, 1.7f, 7, 0.1f, 15, 7, 7, 0.1f, 15, 3, 7, 0.1f, 15, 2.5f, 7, 0.1f, 15, 2.5f, 7, 0.1f, 15, 10, 0.25f, -0.48f, 0.48f, 10, 30},
+         {0.6f, 3, 0.1f, 15, 0.6f, 4, 0.1f, 15},
+         {1.2f, 7, 0.1f, 15, 1.5f, 7, 0.1f, 15},
+         {1.2f, 7, 0.1f, 15, 1.5f, 7, 0.1f, 15}, 380},  // the M5K (m5krows::kSpreadRow)
     };
     static_assert(r870rows::kSpreadRow < std::size(kGuns) && kGuns[r870rows::kSpreadRow].stand[29] == 10.0f && kGuns[r870rows::kSpreadRow].zoom[0] == 0.1f,
                   "r870rows.h's spread row is the 870's");
@@ -8396,7 +8405,8 @@ DWORD WINAPI ClearRifleSpread(LPVOID which) {
                       qbbrows::kSpreadRow + 1 == mg36rows::kSpreadRow && kGuns[mg36rows::kSpreadRow].speed == mg36rows::kSpeed && kGuns[mg36rows::kSpreadRow].stand[25] == 0.4f &&
                       mg36rows::kSpreadRow + 1 == l96rows::kSpreadRow && kGuns[l96rows::kSpreadRow].speed == l96rows::kSpeed && kGuns[l96rows::kSpreadRow].stand[25] == 2 &&
                       l96rows::kSpreadRow + 1 == jngrows::kSpreadRow && kGuns[jngrows::kSpreadRow].speed == jngrows::kSpeed && kGuns[jngrows::kSpreadRow].stand[25] == 2 &&
-                      std::size(kGuns) == jngrows::kSpreadRow + 1 && kGuns[usas12rows::kSpreadRow].speed == usas12rows::kSpeed &&
+                      jngrows::kSpreadRow + 1 == m5krows::kSpreadRow && kGuns[m5krows::kSpreadRow].speed == m5krows::kSpeed && kGuns[m5krows::kSpreadRow].stand[25] == 0.25f &&
+                      std::size(kGuns) == m5krows::kSpreadRow + 1 && kGuns[usas12rows::kSpreadRow].speed == usas12rows::kSpeed &&
                       kGuns[usas12rows::kSpreadRow].stand[25] == 1.5f && kGuns[pdwrrows::kSpreadRow].speed == pdwrrows::kSpeed &&
                       kGuns[pdwrrows::kSpreadRow].stand[25] == 0.2f && kGuns[pp2000rows::kSpreadRow].speed == pp2000rows::kSpeed &&
                       kGuns[pp2000rows::kSpreadRow].stand[25] == 0.18f,
@@ -13333,7 +13343,7 @@ constexpr int kOptInAsVal = 6;  // "asval", the AS Val's (asvalrows.h): asvalrow
 constexpr int kOptInF2000 = kOptInAsVal + 1, kOptInG36c = kOptInF2000 + 1, kOptInSg553 = kOptInG36c + 1, kOptInMp7 = kOptInSg553 + 1,
               kOptInP90 = kOptInMp7 + 1;
 constexpr int kOptInM9 = kOptInP90 + 1, kOptInMp443 = kOptInM9 + 1, kOptInGlock18 = kOptInMp443 + 1, kOptInTaurus44 = kOptInGlock18 + 1,
-              kOptInAcr = kOptInTaurus44 + 1, kOptInM27 = kOptInAcr + 1, kOptInL85a2 = kOptInM27 + 1, kOptInA91 = kOptInL85a2 + 1, kOptInSvd = kOptInA91 + 1, kOptInM39 = kOptInSvd + 1, kOptInM60 = kOptInM39 + 1, kOptInM40a5 = kOptInM60 + 1, kOptInSv98 = kOptInM40a5 + 1, kOptInType88 = kOptInSv98 + 1, kOptInUsas12 = kOptInType88 + 1, kOptInPdwr = kOptInUsas12 + 1, kOptInPp2000 = kOptInPdwr + 1, kOptInDao12 = kOptInPp2000 + 1, kOptInFamas = kOptInDao12 + 1, kOptInScarl = kOptInFamas + 1, kOptInMtar21 = kOptInScarl + 1, kOptInM417 = kOptInMtar21 + 1, kOptInG53 = kOptInM417 + 1, kOptInAug = kOptInG53 + 1, kOptInQbz = kOptInAug + 1, kOptInL86 = kOptInQbz + 1, kOptInQbu = kOptInL86 + 1, kOptInSks = kOptInQbu + 1, kOptInPp19 = kOptInSks + 1, kOptInQbb = kOptInPp19 + 1, kOptInMg36 = kOptInQbb + 1, kOptInL96 = kOptInMg36 + 1, kOptInJng = kOptInL96 + 1;  // the M9 (m9rows.h): together mode only, never the campaign's (its train scene's pistol is this mesh)
+              kOptInAcr = kOptInTaurus44 + 1, kOptInM27 = kOptInAcr + 1, kOptInL85a2 = kOptInM27 + 1, kOptInA91 = kOptInL85a2 + 1, kOptInSvd = kOptInA91 + 1, kOptInM39 = kOptInSvd + 1, kOptInM60 = kOptInM39 + 1, kOptInM40a5 = kOptInM60 + 1, kOptInSv98 = kOptInM40a5 + 1, kOptInType88 = kOptInSv98 + 1, kOptInUsas12 = kOptInType88 + 1, kOptInPdwr = kOptInUsas12 + 1, kOptInPp2000 = kOptInPdwr + 1, kOptInDao12 = kOptInPp2000 + 1, kOptInFamas = kOptInDao12 + 1, kOptInScarl = kOptInFamas + 1, kOptInMtar21 = kOptInScarl + 1, kOptInM417 = kOptInMtar21 + 1, kOptInG53 = kOptInM417 + 1, kOptInAug = kOptInG53 + 1, kOptInQbz = kOptInAug + 1, kOptInL86 = kOptInQbz + 1, kOptInQbu = kOptInL86 + 1, kOptInSks = kOptInQbu + 1, kOptInPp19 = kOptInSks + 1, kOptInQbb = kOptInPp19 + 1, kOptInMg36 = kOptInQbb + 1, kOptInL96 = kOptInMg36 + 1, kOptInJng = kOptInL96 + 1, kOptInM5k = kOptInJng + 1;  // the M9 (m9rows.h): together mode only, never the campaign's (its train scene's pistol is this mesh)
 constexpr bool StreetRow(int optIn) { return optIn >= kOptInF2000 && optIn <= kOptInP90; }
 static_assert(togetherpolicy::ServerTriedRow(kOptInPump) && togetherpolicy::ServerTriedRow(kOptInScarh) && togetherpolicy::ServerTriedRow(kOptInM98b) &&
                   togetherpolicy::ServerTriedRow(kOptInAsVal) && togetherpolicy::ServerTriedRow(kOptInF2000) && togetherpolicy::ServerTriedRow(kOptInP90) &&
@@ -13355,7 +13365,8 @@ static_assert(togetherpolicy::ServerTriedRow(kOptInPump) && togetherpolicy::Serv
                   kOptInM417 == 33 && togetherpolicy::ServerTriedRow(kOptInG53) && kOptInG53 == 34 && togetherpolicy::ServerTriedRow(kOptInAug) && togetherpolicy::ServerTriedRow(kOptInQbz) && togetherpolicy::ServerTriedRow(kOptInL86) && togetherpolicy::ServerTriedRow(kOptInQbu) && togetherpolicy::ServerTriedRow(kOptInSks) &&
                   kOptInSks == 39 && togetherpolicy::ServerTriedRow(kOptInPp19) && togetherpolicy::ServerTriedRow(kOptInQbb) && togetherpolicy::ServerTriedRow(kOptInMg36) &&
                   kOptInMg36 == 42 && togetherpolicy::ServerTriedRow(kOptInL96) && togetherpolicy::ServerTriedRow(kOptInJng) &&
-                  kOptInJng == 44 && !togetherpolicy::ServerTriedRow(kOptInJng + 1),
+                  kOptInJng == 44 && togetherpolicy::ServerTriedRow(kOptInM5k) &&
+                  kOptInM5k == 45 && !togetherpolicy::ServerTriedRow(kOptInM5k + 1),
               "togetherpolicy::ServerTriedRow's numbers are these kOptIn's");
 // The AN-94 (reloadrec and the mesh, 2026-11-05): the seated magazine on its frame x +-1.3 cm, y -16.2 to 3.3 cm, z 34.8 to 47.0 cm, curving forward; its lever's knob on the right.
 constexpr handmag::Gun kAn94Mag = handmag::WithBase(handmag::Gun{{0.0f, 0.033f, 0.386f}, {0.0f, -0.075f, 0.410f}, {0.0f, -0.012f, 0.340f}, {0.0f, 0.005f, 0.424f}, -0.05f, {-0.034f, 0.068f, 0.495f}, 0.113f, 25.0f * 3.14159265f / 180.0f, {0.0f, -0.008f, 0.010f}, magposes::kAn94Hold, magposes::kAn94Fingers, false, false, {{0.023f, 0.348f}, {-0.065f, 0.365f}, {-0.152f, 0.404f}}, magposes::kAn94LeverHold, magposes::kAn94LeverFingers, false, {},0.0f, {}, 0.0f, nullptr, magposes::kAn94LeverUnderHold, magposes::kAn94LeverUnderFingers}, magposes::kAn94BaseHold, magposes::kAn94BaseFingers, magposes::kAn94BasePlate);
@@ -13644,6 +13655,14 @@ constexpr HeldMagBones kJngBones{.gun = &jngrows::kMag, .colour = jngrows::kMagB
                                  .depth = {jngrows::kDepthMag, jngrows::kDepthRound}, .spareDepth = -1, .lever = -1,
                                  .boxMin = {jngrows::kBoxMin[0], jngrows::kBoxMin[1], jngrows::kBoxMin[2]},
                                  .boxMax = {jngrows::kBoxMax[0], jngrows::kBoxMax[1], jngrows::kBoxMax[2]}, .reloadDoc = "src/jngrows.h"};
+// The M5K's (m5krows.h): its magazine a bone of its body.
+constexpr HeldMagBones kM5kBones{.gun = &m5krows::kMag, .colour = -1, .spareColour = -1, .roundsCount = m5krows::kRoundsCount,
+                                 .roundsStart = m5krows::kRoundsStart, .rounds = m5krows::kRoundsBone, .depth = {-1, -1}, .spareDepth = -1,
+                                 .lever = m5krows::kHandleBone, .boxMin = {m5krows::kBoxMin[0], m5krows::kBoxMin[1], m5krows::kBoxMin[2]},
+                                 .boxMax = {m5krows::kBoxMax[0], m5krows::kBoxMax[1], m5krows::kBoxMax[2]}, .partCount = m5krows::kMagCount,
+                                 .partStart = m5krows::kMagStart, .partBone = m5krows::kMagBone, .partDepthCount = m5krows::kMagDepthCount,
+                                 .partDepthStart = m5krows::kMagDepthStart, .partDepth = {m5krows::kDepthMagBone, m5krows::kDepthRoundsBone},
+                                 .partRequired = true, .reloadDoc = "src/m5krows.h"};
 // The M60E4's (m60rows.h): its box a bone of its body (2; 6 in the depth pass) with its belt's spout on it (1; 5), its handle bone 0 (on the right),
 // its belt 2832/0 (four bones, the depth pass's first four), its feed cover 3 (7).
 constexpr HeldMagBones kM60Bones{.gun = &m60rows::kMag, .colour = m60rows::kBoxBone, .spareColour = -1, .roundsCount = 0, .roundsStart = 0, .rounds = 0,
@@ -13981,6 +14000,11 @@ constexpr HeldKind kHeldKinds[] = {
      {jngrows::kMuzzle[0], jngrows::kMuzzle[1], jngrows::kMuzzle[2]}, {jngrows::kPort[0], jngrows::kPort[1], jngrows::kPort[2]},
      {jngrows::kRightPalm[0], jngrows::kRightPalm[1], jngrows::kRightPalm[2]}, {jngrows::kLeftPalm[0], jngrows::kLeftPalm[1], jngrows::kLeftPalm[2]},
      &kJngBones, jngrows::kDepth, jngrows::kSpreadRow, jngrows::kShape, jngrows::kBodyStart, jngrows::kDepthFrame, jngrows::kDepthStart, 0.0f, false, false, kOptInJng},
+    // The M5K (its dump and the game's own reloads recorded on our server, m5krows.h): its magazine a bone of its body. Together mode only.
+    {m5krows::kBody, m5krows::kFrameBone, m5krows::kUp, {m5krows::kSights[0], m5krows::kSights[1], m5krows::kSights[2]},
+     {m5krows::kMuzzle[0], m5krows::kMuzzle[1], m5krows::kMuzzle[2]}, {m5krows::kPort[0], m5krows::kPort[1], m5krows::kPort[2]},
+     {m5krows::kRightPalm[0], m5krows::kRightPalm[1], m5krows::kRightPalm[2]}, {m5krows::kLeftPalm[0], m5krows::kLeftPalm[1], m5krows::kLeftPalm[2]},
+     &kM5kBones, m5krows::kDepth, m5krows::kSpreadRow, m5krows::kShape, m5krows::kBodyStart, -1, m5krows::kDepthStart, 0.0f, false, false, kOptInM5k},
     // The M60E4 (its dump and the game's own empty reload recorded on our server, m60rows.h): belt fed from its left, its box a bone of its body on the
     // left, its cover hinged at the front, frame bone 5 (9 in its depth pass); its box's and cover's hands fitted on the game's own left hand, its box's
     // way its own reload's, a fist on its handle. Together mode only.

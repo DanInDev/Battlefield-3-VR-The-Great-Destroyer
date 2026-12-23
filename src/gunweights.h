@@ -22,7 +22,6 @@ inline constexpr Weight kWeights[] = {
     // The expansions' guns and three more held by the shipped rows (gunshipped.h), 2026-12-23: approximate public figures.
     {"MK3A1", 4.6f, 0.045f},
     {"LSAT", 4.2f, 0.0085f},
-    {"M5K", 2.0f, 0.012f},
     {"SPAS-12", 4.4f, 0.045f},
     {"93R", 1.12f, 0.012f},
     {"MP412 Rex", 0.9f, 0.016f},

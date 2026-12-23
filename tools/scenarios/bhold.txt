@@ -167,7 +167,7 @@ rcon bfvr.sync ammo {me} empty
 wait 1
 mark
 sim 0 right b tap
-log 3 Input: B tapped: nothing on this gun
+log 3 Input: B: this gun's magazine doesn't drop: take it out by hand
 never 1 Magazine: ejected
 wait 5
 rcon bfvr.sync ammo {me}

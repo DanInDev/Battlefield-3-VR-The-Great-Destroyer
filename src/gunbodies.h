@@ -1772,6 +1772,36 @@ inline constexpr float kJngHull[22][3] = {
 inline constexpr loose::Spec kJng{.name = "jnggun", .boxMin = {-0.0304f, -0.0793f, -0.1443f}, .boxMax = {0.0326f, 0.1177f, 0.9421f}, .sweep = 0.0f, .sag = 0.0f,
     .massEmpty = 6.4000f, .massRound = 0.0240f, .capacity = 10, .bounce = 1.0000f, .keep = true, .hull = kJngHull, .hullPoints = 22};
 
+// M5K: 17373@0, frame bone 1, core bone 1 (5647 of 5925 vertices), nothing left out;
+// kept 6087 vertices; its middle (0.000 0.034 0.416), its footprint 2.4 cm wide, its keel at x 0.006; 22 hull points, the rest from 15.
+// added its magazine (a mesh of its own) (390@237).
+inline constexpr float kM5kHull[22][3] = {
+    {0.0064f, -0.0778f, 0.2507f},  // keel back
+    {0.0064f, -0.1043f, 0.2979f},  // keel middle
+    {0.0064f, -0.0432f, 0.5322f},  // keel front
+    {0.0020f, 0.0552f, 0.5762f},  // front end
+    {0.0004f, 0.1050f, 0.2805f},  // gap
+    {0.0003f, 0.1259f, 0.5620f},  // gap
+    {-0.0194f, 0.0604f, 0.2642f},  // gap
+    {-0.0136f, 0.0187f, 0.5742f},  // gap
+    {0.0201f, 0.0604f, 0.2642f},  // gap
+    {0.0064f, -0.0907f, 0.2739f},  // gap
+    {-0.0125f, -0.0857f, 0.2739f},  // guard
+    {0.0186f, 0.0529f, 0.5742f},  // gap
+    {0.0064f, -0.0783f, 0.4476f},  // gap
+    {-0.0133f, -0.0432f, 0.5210f},  // gap
+    {0.0210f, 0.0906f, 0.5273f},  // gap
+    {-0.0107f, 0.1148f, 0.5620f},  // gap
+    {-0.0179f, 0.0529f, 0.5742f},  // gap
+    {0.0003f, 0.0641f, 0.2522f},  // gap
+    {0.0105f, 0.1149f, 0.5684f},  // gap
+    {0.0143f, 0.0187f, 0.5742f},  // gap
+    {-0.0097f, -0.0712f, 0.2522f},  // guard
+    {0.0130f, -0.0910f, 0.2740f},  // extra
+};
+inline constexpr loose::Spec kM5k{.name = "m5kgun", .boxMin = {-0.0207f, -0.0809f, 0.2530f}, .boxMax = {0.0215f, 0.1493f, 0.5794f}, .sweep = 0.0f, .sag = 0.0f,
+    .massEmpty = 2.0000f, .massRound = 0.0120f, .capacity = 20, .bounce = 1.0000f, .keep = true, .hull = kM5kHull, .hullPoints = 22};
+
 // M60E4: 25248@2832, frame bone 5, core bone 5 (7451 of 10606 vertices), nothing left out;
 // kept 11870 vertices; its middle (0.027 0.015 0.373), its footprint 3.3 cm wide, its keel at x 0.000; 22 hull points, the rest from 21.
 // added its belt lying in the feed (2832@0).
@@ -1981,6 +2011,7 @@ inline constexpr Body kBodies[] = {
     {"mg36", &kMg36, {-0.1156f, -0.1014f, 0.0332f}, {0.1166f, 0.0942f, 0.8931f}, kMetal, 15},
     {"l96", &kL96, {-0.0665f, -0.0894f, 0.0435f}, {0.0407f, 0.1058f, 1.3125f}, kMetal, 16},
     {"jng", &kJng, {-0.0515f, -0.1156f, -0.0278f}, {0.0323f, 0.0814f, 1.0586f}, kMetal, 16},
+    {"m5k", &kM5k, {-0.0208f, -0.1043f, 0.2498f}, {0.0214f, 0.1259f, 0.5762f}, kMetal, 15},
     {"m60", &kM60, {-0.0780f, -0.1660f, -0.1432f}, {0.2103f, 0.1097f, 1.0322f}, kHeavy, 21},
     {"m40a5", &kM40a5, {-0.0571f, -0.1160f, 0.0696f}, {0.0207f, 0.0670f, 1.2061f}, kMetal, 14},
     {"sv98", &kSv98, {-0.0512f, -0.1342f, 0.0147f}, {0.0282f, 0.0880f, 1.2812f}, kMetal, 16},

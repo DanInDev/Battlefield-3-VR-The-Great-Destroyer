@@ -504,6 +504,8 @@ const Spec kSpecs[] = {
     {"l96", {-0.0119f, -0.1929f, 0.0104f}, {0.0119f, -0.0830f, 0.1065f}, 0.000f, 0.0f, 0.120f, 0.025f, 10, 1.15f},
     // The JNG-90's (jngrows.h kBoxMin/kBoxMax): 10 rounds; its empty weight an approximate figure.
     {"jng", {-0.0133f, -0.1337f, 0.0402f}, {0.0148f, -0.0927f, 0.1099f}, 0.000f, 0.0f, 0.120f, 0.024f, 10, 1.15f},
+    // The M5K's (m5krows.h kBoxMin/kBoxMax): 20 rounds; its empty weight an approximate figure.
+    {"m5k", {-0.0106f, -0.1884f, 0.0751f}, {0.0097f, -0.0927f, 0.1277f}, 0.012f, 0.0f, 0.100f, 0.012f, 20, 1.15f},
     // The M60E4's (m60rows.h kBoxMin/kBoxMax): its steel belt box, 14.5 by 14.5 by 11.5 cm, a hundred linked 7.62x51 (25 g each with its link); about
     // 0.6 kg empty (the PKP's figure: an approximate one); the PKP's dull bounce.
     {"m60", {-0.0148f, -0.2368f, -0.0015f}, {0.1307f, -0.0920f, 0.1130f}, 0.0f, 0.0f, 0.60f, 0.025f, 100, 0.6f},

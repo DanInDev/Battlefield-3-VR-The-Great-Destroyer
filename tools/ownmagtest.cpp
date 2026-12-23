@@ -1,4 +1,4 @@
-// The guns whose magazine is a mesh of its own, there only while they carry their plain accessory: the USAS-12, the PDW-R and the PP-2000 (#77), offline.
+// The guns whose magazine is a mesh of its own, there only while they carry their plain accessory: the USAS-12, the PDW-R, the PP-2000 and the M5K (#77), offline.
 // Their rows (src/usas12rows.h, pdwrrows.h, pp2000rows.h) against their live dumps and the game's own two reloads (build\usas12live, pdwrlive, pp2000live:
 // "dumpown" and "allrec" with each in hand on our server, 2026-12-23). Those checks SKIP without the files (the game's: never committed).
 //   1  each row: its places agree (the top on the magazine's top, the grab within the hand's reach of it, the hook and the back on its edges, the mouth)
@@ -18,6 +18,7 @@
 #include <vector>
 
 #include "../src/handmag.h"
+#include "../src/m5krows.h"
 #include "../src/pdwrrows.h"
 #include "../src/pp2000rows.h"
 #include "../src/togetherpolicy.h"
@@ -62,7 +63,7 @@ struct Row {
     Row{name, #ns, ident, "build\\" ident "live\\", &ns::kMag, ns::kBody, ns::kDepth, ns::kDepthStart, ns::kMagCount, ns::kMagStart, ns::kRoundsCount,      \
         ns::kRoundsStart, ns::kMagDepthCount, ns::kMagDepthStart, ns::kFrameBone, ns::kHandleBone, ns::kDepthMagBone, ns::kDepthRoundsBone, ns::kSeat,      \
         ns::kBoxMin, ns::kBoxMax, ns::kKnob, ns::kMuzzle, ns::kWellTurn, ns::kHandleTravel, ns::kLowestLip, ns::kSpreadRow, ns::kSpeed, optIn, ns::kLeftPalm}
-const Row kRows[] = {ROW(usas12rows, "usas12", "USAS-12", 26), ROW(pdwrrows, "pdwr", "PDW-R", 27), ROW(pp2000rows, "pp2000", "PP-2000", 28)};
+const Row kRows[] = {ROW(usas12rows, "usas12", "USAS-12", 26), ROW(pdwrrows, "pdwr", "PDW-R", 27), ROW(pp2000rows, "pp2000", "PP-2000", 28), ROW(m5krows, "m5k", "M5K", 45)};
 
 // The frame's place p on the well's frame (the frame turned by turn about x), and back.
 void ToWell(float turn, const float* p, float* out) {
@@ -157,8 +158,8 @@ void RowsOf(const Row& r) {
     const float hang = (r.lip + bottom) * 0.5f;
     Check(g.grab[1] < r.lip && g.grab[1] > bottom - 0.05f && std::fabs(g.grab[1] - hang) < 0.075f && g.grab[2] > back && g.grab[2] < front,
           "its grab on what hangs below the well or the hand under it (y %.4f, the hanging part's middle %.4f)", g.grab[1], hang);
-    Check(g.hold && g.fingers && g.leverHold && g.leverFingers && g.button && g.noKnock && !g.boltCatch && !g.way && !g.belt && g.rockIn == 0.0f && Near(g.wellTurn, r.turn, 1e-6f),
-          "a button's magazine, straight in, its well turned %.2f degrees, its hands its own, no hold-open", r.turn * 180.0f / 3.14159265f);
+    Check(g.hold && g.fingers && (g.leverHold ? g.leverFingers != nullptr : g.leverNotch > 0.0f) && g.button && g.noKnock && !g.boltCatch && !g.way && !g.belt && g.rockIn == 0.0f && Near(g.wellTurn, r.turn, 1e-6f),
+          "a button's magazine, straight in, its well turned %.2f degrees, its hands its own (a handle with a notch, the M5K's, a fist's), no hold-open", r.turn * 180.0f / 3.14159265f);
 }
 
 void SourceOf(const Row& r, const std::string& skin) {
@@ -244,7 +245,8 @@ void RecordingOf(const Row& r) {
         BoneOnFrame(fr, mag[i].bones.data(), m);
         BoneOnFrame(fr, &body[i].bones[static_cast<size_t>(r.handle) * 12], h);
         travel = std::max(travel, handleRest[11] - h[11]);
-        if (leaves < 0 && Apart(m, still) > 0.02f && std::abs(body[i].ms - mag[i].ms) <= 40) {
+        // (2 cm out; the M5K's tips 11 degrees about its front as it starts down, its bone going back first: 4 cm out)
+        if (leaves < 0 && Apart(m, still) > (r.gun->leverNotch > 0.0f ? 0.04f : 0.02f) && std::abs(body[i].ms - mag[i].ms) <= 40) {
             leaves = body[i].ms;
             const float d[3] = {m[3] - still[3], m[7] - still[7], m[11] - still[11]};
             float w[3];
@@ -252,7 +254,8 @@ void RecordingOf(const Row& r) {
             off = -w[1], side = std::sqrt(w[0] * w[0] + w[2] * w[2]);
         }
     }
-    Check(Near(travel, r.travel, 0.002f), "its handle drawn %.2f cm by the game's hand (the row %.2f)", travel * 100, r.travel * 100);
+    if (r.gun->leverNotch <= 0.0f)  // (a handle turned up into a notch moves its bone further than its knob: boxmagtest's NotchOf, by the knob)
+        Check(Near(travel, r.travel, 0.002f), "its handle drawn %.2f cm by the game's hand (the row %.2f)", travel * 100, r.travel * 100);
     Check(leaves > 0 && off > 0.015f && side < off * 0.45f, "its magazine leaves down its well's line (%d ms: %.1f cm down, %.1f cm aside)", leaves, off * 100, side * 100);
     const Record *q = At(rounds, mag[0].ms), *d = At(depth, mag[0].ms);
     if (!q || !d) {
