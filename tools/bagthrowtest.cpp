@@ -153,7 +153,7 @@ void Names() {
     }
     Check(!bagthrow::GadgetOf("Weapons/M67/M67") && !bagthrow::GadgetOf("Weapons/Gadgets/Defibrillator/Defibrillator") && !bagthrow::GadgetOf(nullptr) &&
               !bagthrow::GadgetOf("") && !bagthrow::GadgetOf("Weapons/Gadgets/MAV/MAV"),
-          "the M67, the defibrillator, the T-UGS, none: 0");
+          "the M67, the defibrillator, the MAV, none: 0");
     Check(bagthrow::SetDown(4) && bagthrow::SetDown(5) && bagthrow::SetDown(6) && bagthrow::SetDown(7) && !bagthrow::SetDown(1) && !bagthrow::SetDown(3) &&
               std::string(bagthrow::NameOf(3)) == "the C4" && std::string(bagthrow::NameOf(9)) == "nothing",
           "the mines set down, never thrown; C4 and the bags thrown; the names");

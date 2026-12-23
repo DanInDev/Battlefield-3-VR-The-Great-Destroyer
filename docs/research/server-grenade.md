@@ -74,9 +74,9 @@ in hand). Not settled what differed (the beacon had left the glove by then; the 
 blueprints under `Gadgets` (their vehicles).
 
 **The beacon and the T-UGS by hand (2026-12-23).** An 80 ms click (or the mod's fire) places both, but **the game often refuses, and why isn't found**. Refused,
-the gadget stays in the hand, its count unchanged. The game's own click with nothing written is refused as well (ten in a row at one spawn). The T-UGS
+the gadget stays in the hand, its count unchanged. The game's own click with nothing written is refused as well (ten in a row at one spawn; the bench's client, never an unmodded one). The T-UGS
 stood 9 times of 10 walking down a street in 2 to 3 m steps, and never while the soldier was wedged against an obstacle; the beacon was refused at
-about half the spawns, at places where a T-UGS stood. Ruled out: the button, the press's length, the look, the wait after the draw, the mod's hand
+half the spawns or more (4 of the last 6), at places where a T-UGS stood. Ruled out: the button, the press's length, the look, the wait after the draw, the mod's hand
 (`gadgethand 0`), the squad, open sky (it stood with something 3.7 m overhead, was refused with 26 m free), and the place alone (one fixed spot
 refused it in one life and took it in the next). Don't read the firing data field by field over RCON to look further: it hung the server. Both are
 vehicles (`ServerVehicleEntity`, `radiobeacon_projectile`, `t-ugs_vehicle`; `bfvr.grenade near` lists them), stood upright on the ground straight below the

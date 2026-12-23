@@ -7,7 +7,7 @@
 --
 --   NetEvent bfvr:sync:throw (vl vu vf ol ou of what)  from the client: the throw's velocity (m/s) and the hand's offset from the eyes (m), body frame;
 --                                                     what the gadget's kind (#97, bagthrow.h's GadgetOf: 1 the medic bag, 2 the ammo
---                                                     box, 3 C4, 4 the claymore, 5 the M15), 0 or none the M67
+--                                                     box, 3 C4, 4 the claymore, 5 the M15, 6 the T-UGS, 7 the radio beacon), 0 or none the M67
 --   NetEvent bfvr:sync:throwready (ok, why)           to that client: the shot is written, fire now (or why not)
 --   RCON bfvr.throw <name> <vl vu vf> [ol ou of]       the same from RCON, for the bench (then the player's fire throws it)
 --   RCON bfvr.throw state                             what's written and the shot's own values

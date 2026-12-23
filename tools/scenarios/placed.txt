@@ -1,5 +1,5 @@
 title the radio beacon and the T-UGS set down by the hand that held them (#97, headset row 168)
-# The game refuses now and then, the beacon at about half the tries (server-grenade.md): the two "near" answers can fail for that alone; the rest never.
+# The game refuses now and then, the beacon at half the tries or more (server-grenade.md): the two "near" answers can fail for that alone; the rest never.
 rcon admin.killPlayer {me}
 wait 9
 bench deploy
