@@ -80,6 +80,11 @@ int main() {
             drykept::Away(s, &m, true);
         Check(kept && cleared && drykept::WasDry(s, &many[11]), "g5", "a gun put away dry is dry when it's back, another isn't; put away chambered it's forgotten");
     }
+    {
+        const drykept::Told t{true, 5000};
+        Check(drykept::AtAway(t, false, 5400) && !drykept::AtAway(t, false, 6100) && drykept::AtAway({}, true, 400), "g6",
+              "the next gun's count, told just before the change: the gun as it was; a second on, or none told: as it is");
+    }
     std::printf("%s (%d failed)\n", g_failures ? "FAILED" : "ALL PASS", g_failures);
     return g_failures;
 }

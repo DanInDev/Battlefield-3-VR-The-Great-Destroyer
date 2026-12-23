@@ -11042,10 +11042,12 @@ void Update(const XrPosef& head) {
         // Another gun: its chamber as it is, its lid and belt as they come. (Not a frame or two with no gun known.)
         static const handmag::Gun* s_dryGun = nullptr;
         static ULONGLONG s_dryGunAt = 0;
+        static drykept::Told s_dryTold;
         const int dryHandSlot = ammo::HandSlot();
         const uint32_t dryFiring = magGun ? static_cast<uint32_t>(ammo::FiringOf(dryHandSlot)) : 0u;
         if (magGun && magGun != s_dryGun) {
-            drykept::Away(g_dryAway, s_dryGun, g_heldDry);  // (nullptr, the first: kept nowhere)
+            drykept::Away(g_dryAway, s_dryGun, drykept::AtAway(s_dryTold, g_heldDry, GetTickCount64()));
+            s_dryTold = {};  // (nullptr, the first: kept nowhere)
             s_dryGun = magGun;
             s_dryGunAt = GetTickCount64();
             g_heldLoadedWas = -1;
@@ -11075,6 +11077,8 @@ void Update(const XrPosef& head) {
             const pickrules::DryOut dry = pickrules::SeeDry(d);
             s_nameWaits = dry.what == pickrules::DrySeen::kWaiting ? s_nameWaits + 1 : 0;
             static bool s_saidOther = false;
+            if (dry.what == pickrules::DrySeen::kRunDry || dry.what == pickrules::DrySeen::kReloaded)
+                s_dryTold = {g_heldDry, GetTickCount64()};
             switch (dry.what) {
             case pickrules::DrySeen::kRunDry:
                 g_heldDry = true;

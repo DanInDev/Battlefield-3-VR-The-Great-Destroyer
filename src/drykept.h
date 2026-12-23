@@ -11,6 +11,17 @@ struct State {
     const void* gun[kKept] = {};  // the guns put away dry
 };
 
+// A server's count is the next gun's up to a second before that gun is the one drawn: the pistol's 16 rounds read as the rifle's own reload (dry no more),
+// a dry rifle's none as the pistol run dry. So what the count said of the gun this shortly before it was put away wasn't its own.
+constexpr unsigned long long kCountLeadsMs = 1000;
+struct Told {
+    bool before = false;        // dry before the count last said otherwise
+    unsigned long long at = 0;  // ... when (0: never)
+};
+inline bool AtAway(const Told& t, bool dry, unsigned long long nowMs) {
+    return t.at && nowMs - t.at < kCountLeadsMs ? t.before : dry;
+}
+
 // The gun put away: dry or not.
 inline void Away(State& s, const void* gun, bool dry) {
     int free = -1;
