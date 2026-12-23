@@ -17,6 +17,7 @@
 #include <string>
 #include <vector>
 
+#include "../src/handmag.h"
 #include "../src/pdwrrows.h"
 #include "../src/pp2000rows.h"
 #include "../src/togetherpolicy.h"
@@ -55,11 +56,12 @@ struct Row {
     size_t spread;
     float speed;
     int optIn;
+    const float* front;
 };
 #define ROW(ns, ident, name, optIn)                                                                                                                       \
     Row{name, #ns, ident, "build\\" ident "live\\", &ns::kMag, ns::kBody, ns::kDepth, ns::kDepthStart, ns::kMagCount, ns::kMagStart, ns::kRoundsCount,      \
         ns::kRoundsStart, ns::kMagDepthCount, ns::kMagDepthStart, ns::kFrameBone, ns::kHandleBone, ns::kDepthMagBone, ns::kDepthRoundsBone, ns::kSeat,      \
-        ns::kBoxMin, ns::kBoxMax, ns::kKnob, ns::kMuzzle, ns::kWellTurn, ns::kHandleTravel, ns::kLowestLip, ns::kSpreadRow, ns::kSpeed, optIn}
+        ns::kBoxMin, ns::kBoxMax, ns::kKnob, ns::kMuzzle, ns::kWellTurn, ns::kHandleTravel, ns::kLowestLip, ns::kSpreadRow, ns::kSpeed, optIn, ns::kLeftPalm}
 const Row kRows[] = {ROW(usas12rows, "usas12", "USAS-12", 26), ROW(pdwrrows, "pdwr", "PDW-R", 27), ROW(pp2000rows, "pp2000", "PP-2000", 28)};
 
 // The frame's place p on the well's frame (the frame turned by turn about x), and back.
@@ -267,6 +269,51 @@ void RecordingOf(const Row& r) {
 }
 }  // namespace
 
+// 5: the magazine by a hand's grip (handmag): its own fitted hand on the seated one takes it, whichever way its palm is; a hand on its front, or up on the
+// grip round the magazine (the PP-2000's), palm up or in, doesn't. The gun unturned at the origin of the well's frame.
+constexpr float kMiddle[2][3] = {{0.5363f, 1.0976f, 0.2092f}, {-0.5363f, 1.0976f, 0.2092f}};  // handmag.cpp's kHandInGlove
+bool Grabs(const Row& r, int side, const float* glove) {
+    handmag::Clear();
+    handmag::Frame f;
+    f.dt = 1.0f / 72.0f;
+    f.gunTracked = f.left = f.spare = true;
+    const float pose[12] = {1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f};
+    std::memcpy(f.gunPose, pose, sizeof(pose));
+    std::memcpy(f.frontGrip, r.front, sizeof(f.frontGrip));
+    f.side = side;
+    handmag::Update(f);
+    f.gun = r.gun;
+    std::memcpy(f.glove, glove, sizeof(f.glove));
+    handmag::Update(f);
+    f.squeeze = 1.0f;
+    return handmag::Update(f).grabbed;
+}
+void ByHand(const Row& r) {
+    for (int side = 0; side < 2; ++side) {
+        float hold[12], own[12];
+        handmag::HoldFor(*r.gun, hold, side);
+        for (int i = 0; i < 3; ++i) {
+            for (int j = 0; j < 3; ++j)
+                own[i * 4 + j] = hold[j * 4 + i];
+            own[i * 4 + 3] = -(hold[i] * hold[3] + hold[4 + i] * hold[7] + hold[8 + i] * hold[11]);
+        }
+        // The same hand, its middle at a place on the gun.
+        const auto at = [&](float x, float y, float z, float* out) {
+            std::memcpy(out, own, sizeof(own));
+            const float to[3] = {x, y, z};
+            for (int i = 0; i < 3; ++i)
+                out[i * 4 + 3] = to[i] - (own[i * 4] * kMiddle[side][0] + own[i * 4 + 1] * kMiddle[side][1] + own[i * 4 + 2] * kMiddle[side][2]);
+        };
+        float front[12], grip[12];
+        at(r.front[0], r.front[1], r.front[2], front);
+        at(r.gun->grab[0], r.gun->grab[1] + 0.03f, r.gun->grab[2], grip);
+        Check(Grabs(r, side, own) && !Grabs(r, side, front), "the %s hand's grip where its fitted hold has it takes the seated magazine; on the gun's front it doesn't",
+              side ? "right" : "left");
+        if (r.gun->inGrip)
+            Check(!Grabs(r, side, grip), "... nor 3 cm up on the grip round it");
+    }
+}
+
 int main() {
     const std::string skin = ReadAll("src/skin.cpp");
     for (const Row& r : kRows) {
@@ -281,6 +328,8 @@ int main() {
         DumpOf(r);
         std::printf(" 4 the game's own empty reload\n");
         RecordingOf(r);
+        std::printf(" 5 by a hand's grip\n");
+        ByHand(r);
     }
     std::printf("%d checks, %d failed, %d skipped\n", g_checks, g_failed, g_skipped);
     return g_failed ? 1 : 0;

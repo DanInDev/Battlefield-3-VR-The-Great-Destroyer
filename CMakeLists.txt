@@ -910,7 +910,7 @@ target_link_libraries(type88test PRIVATE OpenXR::headers)
 # The USAS-12, the PDW-R and the PP-2000 (src/usas12rows.h, pdwrrows.h, pp2000rows.h, 2026-12-23): the guns whose magazine is a mesh of its own, there only
 # with its plain accessory (HeldMagBones::partRequired); their rows, skin.cpp's, and against their dumps and the game's own reloads (build\usas12live,
 # pdwrlive, pp2000live, skipped without them) the seats, the wells, the handles' travels.
-add_executable(ownmagtest tools/ownmagtest.cpp)
+add_executable(ownmagtest tools/ownmagtest.cpp src/handmag.cpp src/pouch.cpp)
 target_compile_definitions(ownmagtest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 target_link_libraries(ownmagtest PRIVATE OpenXR::headers)
 

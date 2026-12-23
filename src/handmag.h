@@ -200,6 +200,10 @@ struct Gun {
     // far forward of its middle below the well, where every other gun's handguard starts at kGrabForward (4.5 cm): its own reload's hand closes round the
     // magazine from in front, its middle 6.1 cm ahead of it. 0: kGrabForward, every gun before it.
     float grabForward = 0.0f;
+    // A magazine its own reload's hand pinches by its base, the palm up (the PDW-R's and the PP-2000's, 2026-12-23: 0.95 and 0.93 up, the hand's middle
+    // 1.8 cm under grab): a palm-up hand takes it from this far under grab, where every other gun's must be kGrabLow (2.5 cm) under it, or it's taken as
+    // on its way to the front grip and its own fitted hand never took it. 0: kGrabLow, every gun before it.
+    float grabLow = 0.0f;
 };
 
 // A bolt catch with a release to slap (the M4's, the M27's ...): its place set. The SVD's catch has none (svdrows.h, 2026-12-20): its bolt held open on

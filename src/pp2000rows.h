@@ -73,7 +73,7 @@ inline constexpr handmag::Gun kMag{.top = {kTop[0], kTop[1], kTop[2]}, .grab = {
                                    .leverTravel = kHandleTravel, .rockIn = 0.0f, .handOffset = {0.0f, 0.0f, 0.0f},
                                    .hold = magposes::kPp2000Hold, .fingers = magposes::kPp2000Fingers, .button = true, .noKnock = true,
                                    .back = {{kBack[0][0], kBack[0][1]}, {kBack[1][0], kBack[1][1]}, {kBack[2][0], kBack[2][1]}},
-                                   .leverHold = magposes::kPp2000LeverHold, .leverFingers = magposes::kPp2000LeverFingers, .boltCatch = false, .wellTurn = kWellTurn};
+                                   .leverHold = magposes::kPp2000LeverHold, .leverFingers = magposes::kPp2000LeverFingers, .boltCatch = false, .wellTurn = kWellTurn, .inGrip = true, .grabLow = 0.005f};
 static_assert(kMag.hold != nullptr && kMag.fingers != nullptr && kMag.leverHold != nullptr && kMag.button && !kMag.boltCatch && kMag.rockIn == 0.0f &&
                   kMag.way == nullptr && kMag.wellTurn == kWellTurn,
               "the PP-2000: its magazine's and handle's hands fitted, a button, straight in, no hold-open");
