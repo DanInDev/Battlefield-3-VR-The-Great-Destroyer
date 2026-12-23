@@ -8244,7 +8244,7 @@ DWORD WINAPI ClearRifleSpread(LPVOID which) {
          {0.05f, 2.5f, 0.55f, 15, 1.5f, 7, 0.55f, 15},
          {3, 7, 0.55f, 15, 4, 7, 0.65f, 8},
          {2.5f, 7, 0.55f, 15, 3.5f, 7, 0.65f, 8}, 450},  // the M417 (m417rows::kSpreadRow)
-        // (The G53's, read live 2026-12-23, bfvr.sync gundata, its vaults assumed: g53rows.h.)
+        // (The G53's, read live 2026-12-23, bfvr.sync gundata, its vaults guessed and matching the game's: g53rows.h.)
         {{2, 7, 0.1f, 15, 2.5f, 7, 0.1f, 15, 7, 7, 0.1f, 15, 3, 7, 0.1f, 15, 2.5f, 7, 0.1f, 15, 2.5f, 7, 0.1f, 15, 10, 0.24f, -0.35f, 0.2f, 10, 18},
          {0.4f, 3, 0.1f, 15, 0.8f, 3, 0.1f, 15},
          {1.5f, 7, 0.1f, 15, 2, 7, 0.1f, 15},

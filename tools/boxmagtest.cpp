@@ -273,8 +273,8 @@ void RecordingOf(const Row& r) {
             if (const Record* d = At(depth, body[i].ms); d && d->ms == body[i].ms)
                 ++pairs, frameOff = std::max(frameOff, Apart(bone(*d, r.depthFrame), bone(body[i], r.frame))), magOff = std::max(magOff, Apart(bone(*d, r.depthMag), bone(body[i], r.mag)));
         Check(out > -r.gun->mouth, "... drawn %.1f cm down by the game's hand, past the well's %.1f", out * 100, -r.gun->mouth * 100);
-        if (which[1] == 'e')
-            Check(r.gun->leverNotch > 0.0f ? true : r.drawn ? Near(travel, r.travel, 0.002f) : travel < 0.003f, "... its handle drawn %.2f cm by it (the row %.2f%s)", travel * 100, r.travel * 100, r.gun->leverNotch > 0.0f ? ", its notch below" : r.drawn ? "" : ", derived");
+        if (which[1] == 'e' && r.gun->leverNotch <= 0.0f)  // (a handle that swings out as well: NotchOf, by its knob)
+            Check(r.drawn ? Near(travel, r.travel, 0.002f) : travel < 0.003f, "... its handle drawn %.2f cm by it (the row %.2f%s)", travel * 100, r.travel * 100, r.drawn ? "" : ", derived");
         Check(pairs > 10 && frameOff < 0.004f && magOff < 0.004f, "... its depth pass's bone %d its frame and %d its magazine (%.1f and %.1f mm off, %d frames)", r.depthFrame, r.depthMag,
               frameOff * 1000, magOff * 1000, pairs);
     }
@@ -346,6 +346,14 @@ void NotchOf(const Row& r) {
         handle(*mid, held);
         for (int i = 0; i < 3; ++i)
             own[i] = home[i] * (g.lever[0] - home[3]) + home[4 + i] * (g.lever[1] - home[7]) + home[8 + i] * (g.lever[2] - home[11]);
+        // How far back that knob is ever drawn, from where it swings out to.
+        float farthest = 0.0f;
+        for (const Record& a : body) {
+            float h[12];
+            handle(a, h);
+            farthest = std::max(farthest, knob[2] + g.leverNotchBack - (h[8] * own[0] + h[9] * own[1] + h[10] * own[2] + h[11]));
+        }
+        Check(Near(farthest, g.leverTravel, 0.002f), "its knob drawn %.2f cm back by the game's hand from where it swings out to (the row %.2f)", farthest * 100, g.leverTravel * 100);
         for (int i = 0; i < 3; ++i)
             at[i] = held[i * 4] * own[0] + held[i * 4 + 1] * own[1] + held[i * 4 + 2] * own[2] + held[i * 4 + 3];
         const float off = std::sqrt((at[0] - knob[0]) * (at[0] - knob[0]) + (at[1] - knob[1]) * (at[1] - knob[1]) + (at[2] - knob[2]) * (at[2] - knob[2]));
