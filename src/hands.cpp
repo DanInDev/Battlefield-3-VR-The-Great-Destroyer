@@ -10622,7 +10622,7 @@ void Update(const XrPosef& head) {
             // for the fresh one, both straight along the well. (Before, it closed where the carry has the seated one, up on the grip: the front grip's.)
             const float* const testGun = hf.gunPose;  // (the gun's own pose for every straight well)
             const bool testPistol = magGun->seatedHold != nullptr;
-            const bool testPinch = testPistol && heldTest == 1 && s_testTime < 2.6f;
+            const bool testPinch = testPistol && !testByBase && (heldTest == 1 || heldTest == 10) && s_testTime < 2.6f;
             const auto testGloveFor = [&](const float* magPose, float* glove) {
                 if (!testPinch) {
                     handmag::GloveFor(*magGun, magPose, glove, 0, testByBase);
