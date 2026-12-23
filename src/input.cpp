@@ -6306,7 +6306,13 @@ void ThrowStep() {
         to(GrenadeThrow::kSelecting);
         break;
     case GrenadeThrow::kSelecting:
-        if (ThrowableInHands()) {
+        if (ThrowableInHands() && !bagthrow::WrittenByServer(g_throwKind)) {
+            Log("Gadget: %s: %s: nothing to write, the game's own fire pressed", g_throwWho, bagthrow::NameOf(g_throwKind));
+            const Sender s(g_throwWho);
+            g_throwLeft = true;
+            SendMouseButton(true, true);
+            to(GrenadeThrow::kFiring);
+        } else if (ThrowableInHands()) {
             g_throwSeq = posebridge::NoteThrow(g_throwVelocity[0], g_throwVelocity[1], g_throwVelocity[2], g_throwOffset[0], g_throwOffset[1],
                                                g_throwOffset[2], g_throwKind);
             Log("%s: %s: %s in the hands; throw %u to the server: velocity (%.2f %.2f %.2f) m/s, the hand at (%.2f %.2f %.2f) from the eyes "

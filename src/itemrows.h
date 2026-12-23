@@ -62,8 +62,7 @@ inline constexpr HandPart kAmmoBox[2] = {
 // The MAV's and the EOD bot's tablets (MAV_PDA, EODBot_PDA) are the SOFLAM's: the same draw 6972 from 30, and the same hold to 0.1 mm (the sim bench,
 // 2026-12-20, `itemgrip 6972 30` with the EOD bot's in hand; the learner's "draw 6972 from 30 not learned: too short for a gun"). One draw for three
 // rows: ByDraw gives the first, the SOFLAM's, and everything it's used for (the kept kind, the hold) is the same; no kit carries two of them (the
-// SOFLAM and the MAV are both the Recon's slot 2). The mortar (13155 from 0) is held by neither hand (0.57 m and more): set down, never carried in a
-// hand, no row.
+// SOFLAM and the MAV are both the Recon's slot 2). The mortar: kMortar, below.
 inline constexpr HandPart kRadioBeacon[2] = {
     kNoPart,
     {4, {0.4731f, 0.5848f, -0.6589f, -0.4963f, -0.8810f, 0.3240f, -0.3449f, 0.9768f, 0.0118f, 0.7437f, 0.6685f, 0.2161f}},
@@ -88,6 +87,14 @@ inline constexpr HandPart kM15[2] = {
 inline constexpr HandPart kTugs[2] = {
     {0, {0.8630f, -0.3805f, 0.3323f, 0.5205f, 0.4716f, 0.3708f, -0.8001f, 1.0421f, 0.1812f, 0.8472f, 0.4995f, 0.1814f}},
     kNoPart,
+};
+
+// The M224 mortar 13155 from 0 (the Support's, slot 5), carried as in the campaign (m224hold.h's kFrameOnRightPalm, bone 0 the tube's): the sim bench of
+// 2026-12-24, `itemgrip 13155`, read a small part, bone 6, in both hands; taken onto the tube by the campaign's two holds it's at one place, 0.1 mm apart.
+// (Its bone is at the muzzle's end, 0.57 m along the tube from the palm: read till then as "held by neither hand".) The right hand carries it, as the bags.
+inline constexpr HandPart kMortar[2] = {
+    kNoPart,
+    {0, {-0.199166f, -0.865363f, -0.459871f, -0.269875f, -0.824713f, 0.401486f, -0.398320f, 1.296511f, 0.529323f, 0.299929f, -0.793638f, 0.651085f}},
 };
 
 // Whether both hands hold a part of it (the left's part a bone of its own and the right's too), or one alone.
@@ -146,12 +153,13 @@ inline constexpr Row kRows[] = {
     {"Claymore/Claymore", 8124, 0, 0, kGadget, "the claymore", kClaymore},
     {"Gadgets/M15/M15", 6234, 0, 0, kGadget, "the M15 mine", kM15},
     {"T-UGS/T-UGS", 9126, 0, 0, kGadget, "the T-UGS", kTugs},
+    {"M224/M224", 13155, 0, 0, kGadget, "the mortar", kMortar},
 };
 inline constexpr int kCount = static_cast<int>(sizeof(kRows) / sizeof(kRows[0]));
 
 // The row whose blueprint a slot's name is; null none (or no name).
 inline const Row* ByName(const char* name) {
-    if (!name || !*name)
+    if (!name || !*name || std::strstr(name, "M224_SP"))  // (the campaign's mortar, M224_SPOnly: m224hold.h's)
         return nullptr;
     for (const Row& r : kRows)
         if (std::strstr(name, r.nameHas))

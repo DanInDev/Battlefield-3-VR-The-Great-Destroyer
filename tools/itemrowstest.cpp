@@ -21,6 +21,7 @@
 #include "../src/gunslots.h"
 #include "../src/hostrules.h"
 #include "../src/itemrows.h"
+#include "../src/m224hold.h"
 
 namespace {
 
@@ -58,7 +59,7 @@ void Names() {
     const itemrows::Row* box = itemrows::ByName("Weapons/Gadgets/Ammobag/Ammobag");  // (the game's spelling: the bench's slots line, 2026-12-18)
     Check(box && box->place == itemrows::kGadget && box->count == 10185, "the ammo box: a gadget row");
     const char* none[] = {"Weapons/M16A4/M16A4", "Weapons/M1911/M1911", "",
-                          "Weapons/Knife/Knife", "Weapons/M320/M320"};
+                          "Weapons/Knife/Knife", "Weapons/M320/M320", "Weapons/Gadgets/M224/M224_SPOnly"};
     for (const char* n : none)
         Check(!itemrows::ByName(n), "no row for \"%s\"", n);
     Check(!itemrows::ByName(nullptr), "no row for no name");
@@ -295,6 +296,26 @@ void InRightHand() {
               "%s: the %s hand alone, rigid (%.5f off, determinant %.4f), %.3f m from the palm (bench %.3f)", r->what, b.side ? "right" : "left", off,
               dt, at, b.measured);
     }
+    // The mortar (2026-12-24): the bench read a small part of it, bone 6, in each hand; seen from the tube by the campaign's holds, both put it at one place.
+    const itemrows::Row* mortar = itemrows::ByName("Weapons/Gadgets/M224/M224");
+    const float right[12] = {-0.1992f, -0.8882f, -0.4140f, -0.4566f, -0.8247f, 0.3801f, -0.4188f, 1.3062f, 0.5293f, 0.2580f, -0.8082f, 0.6907f};
+    const float left[12] = {0.8546f, 0.2919f, 0.4295f, 0.3172f, 0.4850f, -0.7444f, -0.4590f, 1.2303f, 0.1857f, 0.6005f, -0.7777f, 0.8315f};
+    float apart = 1.0f;
+    if (mortar && itemrows::OneHand(mortar->hands) == 1) {
+        apart = 0.0f;
+        for (int c = 0; c < 4; ++c)
+            for (int a = 0; a < 3; ++a) {
+                float on[2] = {};
+                const float* holds[2] = {m224hold::kFrameOnLeftPalm, mortar->hands[1].onHand};
+                const float* reads[2] = {left, right};
+                for (int side = 0; side < 2; ++side)
+                    for (int k = 0; k < 3; ++k)
+                        on[side] += holds[side][k * 4 + a] * (reads[side][k * 4 + c] - (c == 3 ? holds[side][k * 4 + 3] : 0.0f));
+                apart = std::fmax(apart, std::fabs(on[0] - on[1]));
+            }
+    }
+    Check(apart < 0.0005f && mortar->frameBone == 0 && itemrows::ByDraw(13155, 0) == mortar,
+          "the mortar in the right hand as the campaign's carry: both hands' readings on one tube (%.5f apart)", apart);
 }
 
 }  // namespace

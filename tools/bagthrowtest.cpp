@@ -135,15 +135,16 @@ void Names() {
     Check(bagthrow::GadgetOf("Weapons/Gadgets/Medicbag/MedicBag") == 1 && bagthrow::GadgetOf("Weapons/Gadgets/Ammobag/Ammobag") == 2 &&
               bagthrow::GadgetOf("Weapons/Gadgets/C4/C4") == 3 && bagthrow::GadgetOf("Weapons/Gadgets/Claymore/Claymore") == 4 &&
               bagthrow::GadgetOf("Weapons/Gadgets/M15/M15") == 5 && bagthrow::GadgetOf("Weapons/Gadgets/T-UGS/T-UGS") == 6 &&
-              bagthrow::GadgetOf("Weapons/Gadgets/RadioBeacon/Radio_Beacon") == 7,
-          "the medic bag 1, the ammo box 2, C4 3, the claymore 4, the M15 5, the T-UGS 6, the radio beacon 7");
+              bagthrow::GadgetOf("Weapons/Gadgets/RadioBeacon/Radio_Beacon") == 7 && bagthrow::GadgetOf("Weapons/Gadgets/M224/M224") == 8 &&
+              bagthrow::GadgetOf("Weapons/Gadgets/M224/M224_SPOnly") == 0,
+          "the medic bag 1, the ammo box 2, C4 3, the claymore 4, the M15 5, the T-UGS 6, the radio beacon 7, the mortar 8 (the campaign's none)");
     {
         // The server's list in the same order: the kind sent is its place in it.
         std::ifstream in("server/mods/bfvr-sync/ext/Server/grenadethrow.lua", std::ios::binary);
         const std::string lua((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
         size_t at = lua.find("local bags = {");
         bool same = at != std::string::npos;
-        for (int k = 1; same && k < bagthrow::kKinds; ++k) {
+        for (int k = 1; same && k < bagthrow::kKinds && bagthrow::WrittenByServer(k); ++k) {
             const size_t name = lua.find("name = '", at), end = name == std::string::npos ? name : lua.find('\'', name + 8);
             same = end != std::string::npos && bagthrow::GadgetOf(("Weapons/" + lua.substr(name + 8, end - name - 8)).c_str()) == k &&
                    lua.find(std::string("what = '") + bagthrow::NameOf(k) + "'", name) < lua.find('\n', name);
@@ -154,9 +155,11 @@ void Names() {
     Check(!bagthrow::GadgetOf("Weapons/M67/M67") && !bagthrow::GadgetOf("Weapons/Gadgets/Defibrillator/Defibrillator") && !bagthrow::GadgetOf(nullptr) &&
               !bagthrow::GadgetOf("") && !bagthrow::GadgetOf("Weapons/Gadgets/MAV/MAV"),
           "the M67, the defibrillator, the MAV, none: 0");
-    Check(bagthrow::SetDown(4) && bagthrow::SetDown(5) && bagthrow::SetDown(6) && bagthrow::SetDown(7) && !bagthrow::SetDown(1) && !bagthrow::SetDown(3) &&
+    Check(bagthrow::SetDown(4) && bagthrow::SetDown(5) && bagthrow::SetDown(6) && bagthrow::SetDown(7) && bagthrow::SetDown(8) && !bagthrow::SetDown(1) && !bagthrow::SetDown(3) &&
               std::string(bagthrow::NameOf(3)) == "the C4" && std::string(bagthrow::NameOf(9)) == "nothing",
           "the mines set down, never thrown; C4 and the bags thrown; the names");
+    Check(!bagthrow::WrittenByServer(8) && bagthrow::WrittenByServer(0) && bagthrow::WrittenByServer(1) && bagthrow::WrittenByServer(3) && bagthrow::WrittenByServer(7),
+          "the mortar alone has no shot for the server to write");
     Check(bagthrow::ThrownByAim(3) && !bagthrow::ThrownByAim(0) && !bagthrow::ThrownByAim(1) && !bagthrow::ThrownByAim(2) && !bagthrow::ThrownByAim(4) &&
               !bagthrow::ThrownByAim(5),
           "C4 alone leaves the hand by the game's aim button (its fire is the detonator's); the M67, the bags and the mines by fire");

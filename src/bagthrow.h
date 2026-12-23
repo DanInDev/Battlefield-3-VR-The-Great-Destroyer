@@ -166,10 +166,10 @@ private:
 };
 
 // The gadgets let go of by hand, by kind (the throw line's seventh word, grenadethrow.lua's bags[]).
-enum Kind { kNone = 0, kMedicBag = 1, kAmmoBox = 2, kC4 = 3, kClaymore = 4, kM15 = 5, kTugs = 6, kBeacon = 7, kKinds = 8 };
+enum Kind { kNone = 0, kMedicBag = 1, kAmmoBox = 2, kC4 = 3, kClaymore = 4, kM15 = 5, kTugs = 6, kBeacon = 7, kMortar = 8, kKinds = 9 };
 inline const char* NameOf(int kind) {
     static const char* const names[kKinds] = {"nothing", "the medic bag", "the ammo box", "the C4", "the claymore", "the M15 mine", "the T-UGS",
-                                              "the radio beacon"};
+                                              "the radio beacon", "the mortar"};
     return kind > 0 && kind < kKinds ? names[kind] : names[0];
 }
 // Set down, never thrown: a mine let go at any speed leaves the hand at 0 m/s (gadgetrules::LetGo: a placeable out of reach drops). The T-UGS and the
@@ -177,7 +177,12 @@ inline const char* NameOf(int kind) {
 // docs/research/server-grenade.md); often enough the game
 // refuses (why isn't found) and the hand keeps it.
 inline bool SetDown(int kind) {
-    return kind == kClaymore || kind == kM15 || kind == kTugs || kind == kBeacon;
+    return kind == kClaymore || kind == kM15 || kind == kTugs || kind == kBeacon || kind == kMortar;
+}
+// Written into its shot by our server before the game's fire (grenadethrow.lua's bags[]). The mortar has no shot: its fire sets it up on the ground
+// and the player at it (the bench, 2026-12-24), so letting it go is that fire alone.
+inline bool WrittenByServer(int kind) {
+    return kind != kMortar;
 }
 // Thrown by the game's aim button, not its fire: C4, whose fire is the detonator's (its fire logic 5; the bench of 2026-12-23: fire left its count at
 // 1/5, aim threw one, 1/5 -> 1/4). The others leave by fire. So with C4 out the VR trigger, the game's fire as ever, sets off what was thrown.
@@ -207,6 +212,7 @@ inline int GadgetOf(const char* name) {
            : has("Gadgets/M15/M15")   ? kM15
            : has("T-UGS/T-UGS")       ? kTugs
            : has("RadioBeacon/Radio_Beacon") ? kBeacon
+           : has("M224/M224") && !has("M224_SP") ? kMortar
                                       : kNone;
 }
 

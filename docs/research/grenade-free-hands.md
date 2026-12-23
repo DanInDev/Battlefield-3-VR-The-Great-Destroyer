@@ -34,7 +34,7 @@ To throw with the gun hand, let go of the gun (it goes to the sling) or the hand
 | the knife (in the right) | yes | no |
 | the defibrillator (a paddle in each hand) | no | no |
 | the medic bag, the ammo box (the VR right carries it alone) | yes | no |
-| the repair tool, the radio beacon, the C4, the SOFLAM, the MAV's and the EOD bot's tablets, the claymore, the M15 mine | yes | no |
+| the repair tool, the radio beacon, the C4, the SOFLAM, the MAV's and the EOD bot's tablets, the claymore, the M15 mine, the mortar | yes | no |
 | the T-UGS (in the left alone) | no | yes |
 
 The pin then: by the other hand (its squeeze within 10 cm, pulled 5 cm; a hand on the gun keeps the gun meanwhile, its squeeze frozen) or by
@@ -42,6 +42,6 @@ the teeth (held at the mouth, pulled away), as #54 built it.
 
 ## Not covered
 
-- The M224 mortar's carry (`m224hold.h`) is the campaign's; no together row.
+- The M224 mortar's carry (`m224hold.h`) is the campaign's; together mode's mortar is an itemrows row of its own (the right hand, 2026-12-24).
 - While the M67 is the game's weapon the primary is drawn on the sling (`SlingStep`: another slot in hand), not in the hand still holding it.
   That is its own piece (the gun kept in the hand through a grenade hold).

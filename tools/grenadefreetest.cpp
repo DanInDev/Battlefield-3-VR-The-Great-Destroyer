@@ -109,6 +109,7 @@ constexpr Decision kDecisions[] = {
     {"Claymore/Claymore", true, false},
     {"Gadgets/M15/M15", true, false},
     {"T-UGS/T-UGS", false, true},               // in the left alone: the right takes
+    {"M224/M224", true, false},                 // the mortar: the VR right carries it, as the bags
 };
 
 void Items() {

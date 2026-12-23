@@ -1,0 +1,32 @@
+title the mortar carried in the VR hand and set up by letting go of it (#97, headset row 184)
+# Set up only where the game allows it: this street on MP_Subway (indoors and under stairs it refuses, and the hand keeps it).
+rcon admin.killPlayer {me}
+wait 9
+bench deploy
+wait 4
+rcon bfvr.grenade put {me} -138.343 64.484 -487.606
+wait 3
+sim 0 head 0 0 0 0 0 0
+sim 0 left -0.30 -0.45 -0.15 0 0 0
+sim 0 right 0.20 -0.30 -0.20 0 0 0
+sim 0 right squeeze 0
+sim 0 left squeeze 0
+rcon bfvr.sync give {me} Weapons/Gadgets/M224/U_M224 5
+wait 2
+bench key 4
+wait 4
+sim 0 right 0.25 -0.30 -0.45 0 0 0 over 0.3
+sim 0.6 right squeeze 1 over 0.05
+log 3 Gadget: the mortar held by the right hand's grip
+# held a while: its picture
+wait 3
+sim 0 right squeeze 0
+log 3 Gadget: the mortar set down below the hand
+log 3 Gadget: .*nothing to write, the game's own fire pressed
+wait 4
+rcon bfvr.grenade near 4
+answer m224/m224_deployed
+# still running a while after
+wait 8
+rcon bfvr.grenade near 4
+answer m224/m224_deployed
