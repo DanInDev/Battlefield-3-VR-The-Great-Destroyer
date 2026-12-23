@@ -1,0 +1,44 @@
+title the M9, the MP-443 and the Glock 18 reloaded by a scripted left hand, on a server (#115, headset row 123)
+# heldtest starts again only from 0 (its line taken out leaves it on). standin 1: the gun held with nobody in the headset.
+bench set "standin 1"
+sim 0 left lost
+sim 0 right lost
+bench set "heldtest 0"
+rcon bfvr.sync give {me} Weapons/M9/U_M9 1
+bench key 2
+# past the 5 s after which the M9 was the campaign's train pistol
+wait 6
+rcon bfvr.sync ammo {me} empty
+bench set "heldtest 1"
+log 6 Held magazine: pulled out by hand
+log 6 Held magazine: rocked home
+log 6 Held magazine: a round chambered
+rcon bfvr.sync ammo {me}
+answer M9/M9 .*last=\S+ in, Weapons/M9/M9 0/80 -> 15/65
+bench set "heldtest 0"
+rcon bfvr.sync give {me} Weapons/MP443/U_MP443 1
+bench key 2
+# past the 5 s after which the M9 was the campaign's train pistol
+wait 6
+rcon bfvr.sync ammo {me} empty
+bench set "heldtest 1"
+log 6 Held magazine: pulled out by hand
+log 6 Held magazine: rocked home
+log 6 Held magazine: a round chambered
+rcon bfvr.sync ammo {me}
+answer MP443/MP443 .*last=\S+ in, Weapons/MP443/MP443 0/90 -> 17/73
+bench set "heldtest 0"
+rcon bfvr.sync give {me} Weapons/Glock18/U_Glock18 1
+bench key 2
+# past the 5 s after which the M9 was the campaign's train pistol
+wait 6
+rcon bfvr.sync ammo {me} empty
+bench set "heldtest 1"
+log 6 Held magazine: pulled out by hand
+log 6 Held magazine: rocked home
+log 6 Held magazine: a round chambered
+rcon bfvr.sync ammo {me}
+answer Glock18/Glock18 .*last=\S+ in, Weapons/Glock18/Glock18 0/100 -> 19/81
+bench set "heldtest 0"
+bench set "-heldtest"
+bench set "-standin"

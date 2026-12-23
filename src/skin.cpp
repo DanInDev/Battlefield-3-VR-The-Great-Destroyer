@@ -17140,7 +17140,7 @@ void DrawIndexed(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, IN
             LearnDraw(ctx, key);
         // What's in the hands, its stock too, is drawn right up to the eye: cut off by the game's near plane, parts of it go invisible aiming down the sights (the user, 2026-11-05). In each of its passes, or the colour pass finds no depth to match.
         const bool uncut = !g_gunNearCut.load(std::memory_order_relaxed);
-        if (key == kBarePistol) {
+        if (barestate::TrainPistol(count, start, base, togetherpolicy::Current() == togetherpolicy::Mode::kTogether)) {  // (kBarePistol; the campaign alone)
             NoNearCut nearEye(ctx, uncut);
             if (DrawBarePistol(which, ctx, count, start, base))
                 return;

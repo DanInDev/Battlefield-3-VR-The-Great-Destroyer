@@ -21,9 +21,9 @@ still to come for most of them.
 | Gun | Class | In the hands | Reload | Note |
 |---|---|---|---|---|
 | M1911 | Sidearm | yes, its own fit | by hand | slide and magazine by hand (the first gun tried on a server) |
-| M9 | Sidearm | yes, its own fit | by hand, not yet tried on a server | on the M1911's rig; no scripted bench check reaches it yet (#115) |
-| MP-443 | Sidearm | yes, its own fit | by hand, not yet tried on a server | on the M1911's rig; no scripted bench check reaches it yet (#115) |
-| Glock 18 | Sidearm | yes, its own fit | by hand, not yet tried on a server | on the M1911's rig; no scripted bench check reaches it yet (#115) |
+| M9 | Sidearm | yes, its own fit | by hand | slide and magazine by hand, on the M1911's rig (#115) |
+| MP-443 | Sidearm | yes, its own fit | by hand | slide and magazine by hand, on the M1911's rig (#115) |
+| Glock 18 | Sidearm | yes, its own fit | by hand | slide and magazine by hand, on the M1911's rig (#115) |
 | .44 Magnum | Sidearm | yes, its own fit | by hand | its cylinder by hand: latch, crane, ejector, speedloader (taurus44rows.h, cylinder.h; the server's counts 2026-12-20) |
 | UMP-45 | PDW | yes, its own fit | by hand |  |
 | MP7 | PDW | yes, its own fit | by hand | its magazine by its base out of the grip, the T handle (#117, 2026-12-22; weapon.txt mp7 1) |

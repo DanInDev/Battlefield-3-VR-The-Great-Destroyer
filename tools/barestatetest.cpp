@@ -315,6 +315,11 @@ int main(int argc, char** argv) {
     Check(!barestate::SceneOnly(11970, 11970, 0, false), "b7 with no bare arms drawn (multiplayer's M9): a gun's depth pass, for the learner");
     Check(barestate::SceneOnly(3492, 3492, 0, false) && barestate::SceneOnly(11970, 11970, 64, false) && barestate::SceneOnly(222, 13149, 0, false),
           "b7 the chain's depth copy, another base and the strip stay the scene's");
+    // b8 (#115): the pistol's body is the train scene's in the campaign alone; on a server it's the M9's own row's.
+    Check(barestate::TrainPistol(11970, 0, 0, false), "b8 the campaign: the M9's body is the train pistol's draw");
+    Check(!barestate::TrainPistol(11970, 0, 0, true), "b8 a server: it isn't, a player's M9 is held by its own row");
+    Check(!barestate::TrainPistol(11970, 11970, 0, false) && !barestate::TrainPistol(11970, 0, 64, false) && !barestate::TrainPistol(9828, 0, 0, false),
+          "b8 its depth pass, another base and the M1911's body never are");
     std::printf("%d checks, %d failed, %d skipped\n", g_checks, g_failed, g_skipped);
     return g_failed;
 }

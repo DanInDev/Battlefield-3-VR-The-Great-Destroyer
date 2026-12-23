@@ -10603,7 +10603,7 @@ void Update(const XrPosef& head) {
             };
             float toLever[3], toShoulder[3], handOnMag[3], inverse[12], shoulderOnGun[3];
             constexpr float kMiddle[3] = {0.5363f, 1.0976f, 0.2092f};
-            float holdInverse[12], seatedGlove[12];
+            float seatedGlove[12];
             // "heldtest 10": heldtest 1 by the base grip (Gun::baseHold): the hand on the seated one where the base grip has it, a fresh one from the
             // belly held so (handmag::BaseFromBelly), the keys from there. Without the grip on ("magbase 0" in weapon.txt, or a gun with no base
             // table), heldtest 1's own; on a gun whose seated one is never taken by its base (handmag::BaseOnPull false: none as fitted), heldtest 1's
@@ -10617,9 +10617,24 @@ void Update(const XrPosef& head) {
             if (handmag::BaseHeld())
                 s_testHeldByBase = true;
             const bool testByBase = (heldTest == 10 && handmag::BaseOnPull(*magGun)) || s_testHeldByBase;
-            handmag::GloveFor(*magGun, t.launcherPose, seatedGlove, 0, testByBase);
-            (void)holdInverse;
-            InvertRigid(t.launcherPose, inverse);
+            // A pistol (handmag::Gun::seatedHold; #115): its places are on the well's own frame, 16 degrees off the gun's, and its seated magazine is only
+            // taken from under its floorplate (handmag.cpp OnMagazine), so the hand has the pinch's place there till the old one is out, then the carry's
+            // for the fresh one, both straight along the well. (Before, it closed where the carry has the seated one, up on the grip: the front grip's.)
+            const float* const testGun = hf.gunPose;  // (the gun's own pose for every straight well)
+            const bool testPistol = magGun->seatedHold != nullptr;
+            const bool testPinch = testPistol && heldTest == 1 && s_testTime < 2.6f;
+            const auto testGloveFor = [&](const float* magPose, float* glove) {
+                if (!testPinch) {
+                    handmag::GloveFor(*magGun, magPose, glove, 0, testByBase);
+                    return;
+                }
+                float pinch[12], pinchInverse[12];
+                handmag::WellPose(*magGun, magGun->seatedHold, pinch);
+                InvertRigid(pinch, pinchInverse);
+                Compose(magPose, pinchInverse, glove);
+            };
+            testGloveFor(testGun, seatedGlove);
+            InvertRigid(testGun, inverse);
             {
                 float at[3];
                 Transform(seatedGlove, kMiddle, at);
@@ -10666,7 +10681,8 @@ void Update(const XrPosef& head) {
                 // lifted at its rear off the top and slid back: its grab point above its seat at the way's middle row) is drawn off along that way
                 // instead, untilted: the hand through the place each of its rows puts the grab point, in the same 0.7 s, each row's time by how far along
                 // it is (tools/p90test B7 runs this pull through handmag: a straight line to the way's end leaves the way, and the box stays in).
-                float pull[3] = {0.0f, -0.16f, 0.03f}, pullTilt = 0.2f;
+                float pull[3] = {0.0f, -0.16f, testPistol ? 0.0f : 0.03f}, pullTilt = testPistol ? 0.0f : 0.2f;
+                const float freshTilt = testPistol ? 0.0f : 0.4f;
                 std::vector<Key> wayKeys;  // (between 1.3 and 2.0 s; none for every other gun)
                 if (magGun->way && !magGun->belt) {
                     const handmag::BoxWay& w = *magGun->way;
@@ -10688,8 +10704,8 @@ void Update(const XrPosef& head) {
                 keys = {{0.0f, {rest[0], rest[1], rest[2]}, 0.0f}, {1.0f, {0, 0, 0}, 0.0f}, {1.3f, {0, 0, 0}, 0.0f}};
                 keys.insert(keys.end(), wayKeys.begin(), wayKeys.end());
                 keys.insert(keys.end(), {{2.0f, {pull[0], pull[1], pull[2]}, pullTilt}, {2.4f, {pull[0], pull[1], pull[2]}, pullTilt},
-                        {3.2f, {toShoulder[0], toShoulder[1], toShoulder[2]}, 0.0f}, {3.5f, {toShoulder[0], toShoulder[1], toShoulder[2]}, 0.0f}, {4.4f, {under[0], under[1], under[2]}, 0.4f},
-                        {4.7f, {under[0], under[1], under[2]}, 0.4f}, {5.7f, {0, 0, 0}, 0.0f}, {6.0f, {0, 0, 0}, 0.0f}, {6.7f, {toLever[0], toLever[1], toLever[2]}, 0.0f}, {7.0f, {toLever[0], toLever[1], toLever[2]}, 0.0f},
+                        {3.2f, {toShoulder[0], toShoulder[1], toShoulder[2]}, 0.0f}, {3.5f, {toShoulder[0], toShoulder[1], toShoulder[2]}, 0.0f}, {4.4f, {under[0], under[1], under[2]}, freshTilt},
+                        {4.7f, {under[0], under[1], under[2]}, freshTilt}, {5.7f, {0, 0, 0}, 0.0f}, {6.0f, {0, 0, 0}, 0.0f}, {6.7f, {toLever[0], toLever[1], toLever[2]}, 0.0f}, {7.0f, {toLever[0], toLever[1], toLever[2]}, 0.0f},
                         {7.6f, {toLever[0], toLever[1], toLever[2] - 0.10f}, 0.0f}, {7.9f, {toLever[0], toLever[1], toLever[2] - 0.10f}, 0.0f}, {8.6f, {rest[0], rest[1], rest[2]}, 0.0f}});
                 squeezeNow = ((heldTest == 1 || heldTest == 10) && window(1.1f, 2.2f)) || window(3.4f, 5.9f) ? 1.0f : 0.0f;
                 triggerNow = window(6.9f, 7.8f) ? 1.0f : 0.0f;
@@ -10814,8 +10830,8 @@ void Update(const XrPosef& head) {
             const float c = std::cos(tilt), sn = std::sin(tilt);
             const float tilted[12] = {1, 0, 0, 0, 0, c, sn, 0, 0, -sn, c, 0};
             float place[12];
-            Compose(t.launcherPose, tilted, place);
-            handmag::GloveFor(*magGun, place, heldTestGlove, 0, testByBase);
+            Compose(testGun, tilted, place);
+            testGloveFor(place, heldTestGlove);
             if (heldTest == 3 || heldTest == 4 || (heldTest == 9 && magGun->leverNotch > 0.0f)) {
                 // The wrist as a real hand has it on a lever (heldtest.h): "heldtest 3" reaching over the top, the palm down; "heldtest 4" from under it,
                 // the palm up; a gun with its handle on its left (the G3's) reached from its own side. A turn, square in every axis: heldtest 4's palm had
@@ -10834,7 +10850,7 @@ void Update(const XrPosef& head) {
             const float swung[3] = {fromTop[0], c * fromTop[1] + sn * fromTop[2], -sn * fromTop[1] + c * fromTop[2]};
             for (int i = 0; i < 3; ++i)
                 onGun[i] = magGun->top[i] + swung[i] + off[i];
-            Transform(t.launcherPose, onGun, want);
+            Transform(testGun, onGun, want);
             Transform(heldTestGlove, kMiddle, middle);
             for (int i = 0; i < 3; ++i)
                 heldTestGlove[i * 4 + 3] += want[i] - middle[i];

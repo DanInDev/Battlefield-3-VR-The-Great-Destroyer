@@ -55,10 +55,11 @@ slot: `bfvr.sync give <me> <unlock> <slot>`, a sidearm in 1, else the give repla
 (0/124 -> 30/94 on the server):
 - **M98B:** held by its own row, but its row has no magazine by hand (`m98brows.h`: not built, it goes in with the bolt), so the game's reload only: the
   table said "by hand, untried" wrongly.
-- **M9, MP-443, Glock 18:** held by their own rows (`Free hands: the M9 in hand ... m9gun`), but `heldtest 1` stops after its first squeeze ("left for the
-  front grip") and goes no further, the palms seen at rest or not; `heldtest 6` (the button) does nothing. The stand-in's scripted hand is a rifle's (the
-  fresh one rocked in 0.4 rad from under the well); a pistol's straight push up the grip has no script. Their reload by hand waits on the headset (row 123)
-  or a pistol script for `heldtest`.
+- **M9, MP-443, Glock 18: by hand, 2026-12-23** (`tools\scenarios\pistolmag.txt`): magazine out, a fresh one up the grip, the slide; the server 0/80 ->
+  15/65, 0/90 -> 17/73, 0/100 -> 19/81. The scripted hand closed up on the grip, which is the front grip's (a pistol's seated magazine is taken only from
+  under its floorplate, `handmag.cpp` OnMagazine), and followed the gun's frame, not the well's, raked 16 degrees; `heldtest 1` does both now. And the
+  M9 had a fault of its own: its body is the train scene's pistol (`skin.cpp` DrawBarePistol), so 5 s after it was drawn free hands slept ("the train
+  pistol in hand"). That code is the campaign's alone now (`barestate::TrainPistol`). `heldtest` starts again only from `heldtest 0`.
 - **M1014, 870 MCS:** tubes, #38.
 **The M416 on a server, 2026-12-23 (#116): by hand.** What stopped it: the pouch knows the M416 only while `ammo::RifleFiringInHand` is true, which asked
 for the server soldier's firing state, 0 on every VU client. In together mode the told slot stands for it now (`gunslots::Steady`: the M416 in the hands

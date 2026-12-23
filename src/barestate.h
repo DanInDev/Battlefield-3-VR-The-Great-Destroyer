@@ -140,4 +140,12 @@ constexpr bool SceneOnly(uint32_t count, uint32_t start, int32_t base, bool bare
     return bareArmsLately || base != 0 || !Same(kPistolDepth, count, start);
 }
 
+// The M9's own body (11970 from 0) is the train scene's pistol, with its own code (skin.cpp DrawBarePistol), in the campaign alone. On a server there is
+// no such scene, the same draw is a player's sidearm and its held row's (m9rows.h). Taken by the scene's code there, it was "the train pistol" 5 s after
+// it was drawn (its fallback hold), and free hands and its magazine by hand slept from then on (#115, the bench 2026-12-23).
+inline constexpr Draw kPistolBody{11970, 0};
+constexpr bool TrainPistol(uint32_t count, uint32_t start, int32_t base, bool together) {
+    return !together && base == 0 && Same(kPistolBody, count, start);
+}
+
 }  // namespace barestate
