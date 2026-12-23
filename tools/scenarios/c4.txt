@@ -1,5 +1,6 @@
 title C4 thrown by the hand that held it, then set off by the trigger (#97, headset row 108)
 # C4 leaves by the game's aim button, its fire is the detonator's (bagthrow::ThrownByAim).
+# (Its spare packs are 5 in some squads and 2 in others, the same build and class: the bench of 2026-12-23.)
 rcon bfvr.sync give {me} Weapons/Gadgets/C4/U_C4 5
 wait 2
 sim 0 head 0 0 0 0 0 0
@@ -10,7 +11,7 @@ sim 0 right 0.20 -0.30 -0.20 0 0 0
 bench key 4
 wait 2.5
 rcon bfvr.sync ammo {me}
-answer C4/C4 1/5
+answer C4/C4 1/[52]
 sim 0 right squeeze 1 over 0.05
 sim 1.0 right 0.20 0.05 -0.75 0 0 0 over 0.12 linear
 sim 1.10 right squeeze 0
@@ -20,7 +21,7 @@ log 3 Gadget: throw \d+ written into its shot by our server
 wait 2
 # one pack gone, the C4 still out
 rcon bfvr.sync ammo {me}
-answer C4/C4 1/4
+answer C4/C4 1/[41]
 # the next let go in front, clear of the sling and the holsters, and the trigger: set off, the thrower with it (its count can't tell: a blast changes none)
 sim 0 right 0.30 -0.20 -0.50 0 0 0 over 0.3
 sim 0.6 right squeeze 1 over 0.05
@@ -28,7 +29,7 @@ sim 1.6 right squeeze 0
 log 3 Gadget: the C4 let go at the hand
 wait 2
 rcon bfvr.sync ammo {me}
-answer C4/C4 1/3
+answer C4/C4 1/[30]
 sim 0 right trigger 1
 sim 0.4 right trigger 0
 wait 1.5
