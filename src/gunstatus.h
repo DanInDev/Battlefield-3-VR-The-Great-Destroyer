@@ -94,8 +94,8 @@ inline constexpr Gun kGuns[] = {
     {"QBU-88", "Sniper rifle", Held::kOwnRow, Reload::kByHand, "by its own row (qburows.h); by hand on our server 2026-12-23"},
     {"SKS", "Sniper rifle", Held::kOwnRow, Reload::kByHand, "by its own row (sksrows.h); by hand on our server 2026-12-23"},
     {"M417", "Sniper rifle", Held::kOwnRow, Reload::kByHand, "by its own row (m417rows.h); by hand on our server 2026-12-23"},
-    {"L96", "Sniper rifle", Held::kLearned, Reload::kGame, "held by a shipped row (gunshipped.h, 2026-12-23)"},
-    {"JNG-90", "Sniper rifle", Held::kLearned, Reload::kGame, "held by a shipped row (gunshipped.h, 2026-12-23)"},
+    {"L96", "Sniper rifle", Held::kOwnRow, Reload::kByHand, "by its own row (l96rows.h), its bolt turnbolt's; by hand on our server 2026-12-23"},
+    {"JNG-90", "Sniper rifle", Held::kOwnRow, Reload::kByHand, "by its own row (jngrows.h), its bolt turnbolt's; by hand on our server 2026-12-23"},
     {"93R", "Sidearm", Held::kLearned, Reload::kGame, "held by a shipped row (gunshipped.h, 2026-12-23)"},
     {"MP412 Rex", "Sidearm", Held::kLearned, Reload::kGame, "held by a shipped row (gunshipped.h, 2026-12-23)"},
 };

@@ -20,9 +20,7 @@ inline constexpr Weight kWeights[] = {
     {"M416", 3.5f, 0.012f},         // the HK416 D14.5RS
     {"M82A3", 14.0f, 0.114f},       // without its scope; .50 BMG
     // The expansions' guns and three more held by the shipped rows (gunshipped.h), 2026-12-23: approximate public figures.
-    {"L96", 6.5f, 0.025f},
     {"MK3A1", 4.6f, 0.045f},
-    {"JNG-90", 6.4f, 0.024f},
     {"LSAT", 4.2f, 0.0085f},
     {"M5K", 2.0f, 0.012f},
     {"SPAS-12", 4.4f, 0.045f},

@@ -92,3 +92,23 @@ vertex of the handle within 0.4 mm. Until then a gun's handle either swung (the 
   it took it.
 - **The MG36's handle is the G36C's:** its bone 3 swings about z 0.4777 while bone 2, the carrier, goes back. Both of its reloads begin with the carrier 9.4 cm
   back, a full magazine or none: a look of the game's, not a hold-open.
+
+## The L96 and the JNG-90
+
+`src/l96rows.h`, `jngrows.h`; their bolts in `src/turnboltrows.h`; `build\l96live` and `build\jnglive`. Held to their dumps and recordings by `boxmagtest`
+(its part 7 the bolts), worked by `tools/scenarios/boltmags.txt`.
+
+| | L96 | JNG-90 |
+|---|---|---|
+| body, frame bone | 13311/0, 3 | 17481/0, 3 |
+| bolt's bone, magazine's | 1, 2 | 2, 1 |
+| the bolt | up 56.4 degrees, back 10.29 cm | the same |
+| the line it turns about, over the frame | 6.42 cm, the muzzle's | 5.04 cm, 1.4 mm under the muzzle's |
+| the game's cycle after a shot | 1.38 s | 1.30 s |
+| hangs below the stock | 1.2 cm | 1.3 cm |
+| the two vaults' step | 5.0 | 5.0 |
+
+- **The SV-98's animation** works both bolts. `<gun>_shot.bin` is the cycle after one shot; `bfvr.sync gundata` prints its length now (`bolt_time`).
+- **No round is drawn** at either's face or in the magazine, in the hand or in the game: the bolt comes back on an empty port.
+- **Straight in.** The JNG-90's is brought up tipped 15 degrees and stands within 8 by the time its top reaches the well.
+- **DERIVED:** the ports and the magazines' catches.

@@ -106,7 +106,7 @@ inline bool On(Feature f) { return Allowed(f, Current()); }
 // (4), which the learner holds (their campaign draws aren't multiplayer's to host): those only with "campaignguns 1". And the M9, MP-443, Glock 18 and
 // .44 Magnum (12-15), and the ACR (16) and M27 IAR (17), measured on our server (m9rows.h, mp443rows.h, glock18rows.h, taurus44rows.h, acrrows.h, m27rows.h, l85a2rows.h, a91rows.h, svdrows.h, m39rows.h, m60rows.h, m40a5rows.h, sv98rows.h, type88rows.h, usas12rows.h, pdwrrows.h, pp2000rows.h), never the campaign's.
 constexpr bool ServerTriedRow(int optIn) {
-    return optIn == 1 || optIn == 2 || (optIn >= 5 && optIn <= 42);
+    return optIn == 1 || optIn == 2 || (optIn >= 5 && optIn <= 44);
 }
 inline const char* ModeWords(Mode m) { return m == Mode::kTogether ? "together (a VU client on our own server)" : "the campaign"; }
 

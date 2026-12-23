@@ -1714,6 +1714,64 @@ inline constexpr float kMg36Hull[22][3] = {
 inline constexpr loose::Spec kMg36{.name = "mg36gun", .boxMin = {-0.0249f, -0.0866f, -0.0138f}, .boxMax = {0.0252f, 0.1091f, 0.8461f}, .sweep = 0.0f, .sag = 0.0f,
     .massEmpty = 3.6000f, .massRound = 0.0120f, .capacity = 50, .bounce = 1.0000f, .keep = true, .hull = kMg36Hull, .hullPoints = 22};
 
+// L96: 13311@0, frame bone 3, core bone 3 (3475 of 4707 vertices), nothing left out;
+// kept 4707 vertices; its middle (0.000 0.029 0.526), its footprint 3.7 cm wide, its keel at x 0.006; 22 hull points, the rest from 16.
+inline constexpr float kL96Hull[22][3] = {
+    {0.0057f, -0.0847f, 0.0435f},  // keel back
+    {0.0057f, -0.0894f, 0.3547f},  // keel middle
+    {0.0057f, 0.0438f, 1.2705f},  // keel front
+    {0.0057f, 0.0518f, 1.3125f},  // front end
+    {0.0000f, 0.0619f, 0.0506f},  // gap
+    {-0.0665f, 0.0234f, 0.4060f},  // gap
+    {-0.0104f, 0.1058f, 1.2686f},  // gap
+    {0.0407f, 0.0304f, 0.1089f},  // gap
+    {-0.0234f, -0.0370f, 0.0463f},  // gap
+    {-0.0399f, 0.0344f, 0.1085f},  // gap
+    {0.0122f, 0.1046f, 1.2686f},  // gap
+    {-0.0122f, 0.0621f, 1.3125f},  // gap
+    {0.0233f, 0.0417f, 0.0463f},  // gap
+    {-0.0233f, 0.0417f, 0.0463f},  // gap
+    {0.0057f, -0.0878f, 0.3391f},  // gap
+    {-0.0151f, -0.0828f, 0.3391f},  // guard
+    {-0.0133f, -0.0739f, 0.0435f},  // guard
+    {-0.0066f, 0.0855f, 0.4170f},  // gap
+    {0.0322f, 0.0362f, 0.8184f},  // gap
+    {0.0122f, 0.0664f, 1.3125f},  // gap
+    {0.0234f, -0.0370f, 0.0463f},  // gap
+    {0.0200f, -0.0790f, 0.3270f},  // extra
+};
+inline constexpr loose::Spec kL96{.name = "l96gun", .boxMin = {-0.0410f, -0.0685f, -0.1087f}, .boxMax = {0.0404f, 0.1267f, 1.1603f}, .sweep = 0.0f, .sag = 0.0f,
+    .massEmpty = 6.5000f, .massRound = 0.0250f, .capacity = 10, .bounce = 1.0000f, .keep = true, .hull = kL96Hull, .hullPoints = 22};
+
+// JNG-90: 17481@0, frame bone 3, core bone 3 (5900 of 6441 vertices), nothing left out;
+// kept 6441 vertices; its middle (0.001 0.019 0.399), its footprint 1.9 cm wide, its keel at x 0.007; 22 hull points, the rest from 16.
+inline constexpr float kJngHull[22][3] = {
+    {0.0071f, -0.1156f, 0.0688f},  // keel back
+    {0.0071f, 0.0331f, 1.0586f},  // keel front
+    {0.0007f, 0.0475f, -0.0278f},  // back end
+    {-0.0085f, 0.0731f, 1.0586f},  // front end
+    {-0.0513f, 0.0078f, 0.3092f},  // gap
+    {0.0071f, -0.0767f, -0.0201f},  // gap
+    {-0.0170f, -0.0682f, -0.0201f},  // guard
+    {0.0071f, -0.1031f, 0.2472f},  // gap
+    {-0.0307f, -0.0946f, 0.2472f},  // guard
+    {0.0095f, 0.0813f, 0.3147f},  // gap
+    {0.0217f, 0.0630f, 1.0527f},  // gap
+    {0.0322f, -0.0946f, 0.2472f},  // guard
+    {-0.0203f, 0.0431f, 1.0527f},  // gap
+    {0.0182f, 0.0410f, -0.0238f},  // gap
+    {-0.0168f, 0.0410f, -0.0238f},  // gap
+    {-0.0080f, 0.0813f, 0.3147f},  // gap
+    {0.0058f, 0.0643f, 0.0600f},  // gap
+    {0.0091f, 0.0771f, 1.0244f},  // gap
+    {-0.0203f, 0.0630f, 1.0527f},  // gap
+    {-0.0134f, 0.0599f, 0.0600f},  // gap
+    {0.0100f, 0.0731f, 1.0586f},  // gap
+    {0.0300f, 0.0590f, 0.5810f},  // extra
+};
+inline constexpr loose::Spec kJng{.name = "jnggun", .boxMin = {-0.0304f, -0.0793f, -0.1443f}, .boxMax = {0.0326f, 0.1177f, 0.9421f}, .sweep = 0.0f, .sag = 0.0f,
+    .massEmpty = 6.4000f, .massRound = 0.0240f, .capacity = 10, .bounce = 1.0000f, .keep = true, .hull = kJngHull, .hullPoints = 22};
+
 // M60E4: 25248@2832, frame bone 5, core bone 5 (7451 of 10606 vertices), nothing left out;
 // kept 11870 vertices; its middle (0.027 0.015 0.373), its footprint 3.3 cm wide, its keel at x 0.000; 22 hull points, the rest from 21.
 // added its belt lying in the feed (2832@0).
@@ -1921,6 +1979,8 @@ inline constexpr Body kBodies[] = {
     {"pp19", &kPp19, {-0.0299f, -0.1102f, 0.0129f}, {0.0273f, 0.0702f, 0.6733f}, kMetal, 13},
     {"qbb", &kQbb, {-0.0375f, -0.1682f, -0.0656f}, {0.1036f, 0.1296f, 0.7695f}, kMetal, 18},
     {"mg36", &kMg36, {-0.1156f, -0.1014f, 0.0332f}, {0.1166f, 0.0942f, 0.8931f}, kMetal, 15},
+    {"l96", &kL96, {-0.0665f, -0.0894f, 0.0435f}, {0.0407f, 0.1058f, 1.3125f}, kMetal, 16},
+    {"jng", &kJng, {-0.0515f, -0.1156f, -0.0278f}, {0.0323f, 0.0814f, 1.0586f}, kMetal, 16},
     {"m60", &kM60, {-0.0780f, -0.1660f, -0.1432f}, {0.2103f, 0.1097f, 1.0322f}, kHeavy, 21},
     {"m40a5", &kM40a5, {-0.0571f, -0.1160f, 0.0696f}, {0.0207f, 0.0670f, 1.2061f}, kMetal, 14},
     {"sv98", &kSv98, {-0.0512f, -0.1342f, 0.0147f}, {0.0282f, 0.0880f, 1.2812f}, kMetal, 16},

@@ -58,6 +58,8 @@
 #include "../src/pp19rows.h"
 #include "../src/qbbrows.h"
 #include "../src/mg36rows.h"
+#include "../src/l96rows.h"
+#include "../src/jngrows.h"
 #include "../src/m60rows.h"  // (its belt's laid table comes with its header)
 #include "meshdump.h"
 
@@ -111,6 +113,8 @@ struct Gun {
                            // cover's edges, the cover's middle 11 mm in the ground (bodytest's b1, b3), its 22 points spent on wider gaps. One within 6 mm of a
                            // point the fit chose moves that point: the PP-2000's unfolded stock's foot, 2.5 cm to its right, its outer corner 5 mm up as a
                            // guard, else the gun stood upright on it and its magazine (bodytest's b6)
+    float keelRaise = 0.0f; // how far over its own place a guard is held, 0 the fit's own (5 mm): the JNG-90's grip ends in a foot 6 cm wide level with its
+                            // stock's, whose corners 5 mm up stood it upright, rolled 10 degrees (bodytest's b3, b6)
 };
 
 const Part kTape{60, 2304, 0, 4, nullptr, 0, "its box's tape"};
@@ -291,6 +295,10 @@ const Gun kGuns[] = {
     {"qbb", "QBB-95", "Qbb", 20373, 0, 3, 3, 1u << 1, 3.95f, 0.013f, 75, 1.0f, kMetal, false, {}, {}, {}, 0.0f, 0.0f, 0, false, {-0.029f, 0.009f, 0.557f}},
     // The MG36 (dumped live 2026-12-23, build\mg36live, mg36rows.h): its trigger left out; gunweights.h's weight.
     {"mg36", "MG36", "Mg36", 22500, 0, 4, 4, 1u << 1, 3.6f, 0.012f, 50, 1.0f, kMetal, false, {}, {}, {}},
+    // The L96 (dumped live 2026-12-23, build\l96live, l96rows.h): its trigger left out; gunweights.h's weight.
+    {"l96", "L96", "L96", 13311, 0, 3, 3, 1u << 0 | 1u << 1, 6.5f, 0.025f, 10, 1.0f, kMetal, false, {}, {}, {}, 0.0f, 0.0f, 0, false, {0.0200f, -0.0790f, 0.3270f}},
+    // The JNG-90 (dumped live 2026-12-23, build\jnglive, jngrows.h): its trigger left out; gunweights.h's weight.
+    {"jng", "JNG-90", "Jng", 17481, 0, 3, 3, 1u << 0 | 1u << 2, 6.4f, 0.024f, 10, 1.0f, kMetal, false, {}, {}, {}, 0.0f, 0.0f, 0, false, {0.0300f, 0.0590f, 0.5810f}, 0.0085f},
     // The 870 MCS (src/r870rows.h: from the game's own files, never dumped in play): frame bone 3; its carrier 1 and its slide 2 (the fore-end and its
     // bolt) move; its sights' dots (24/12696) lie inside its box and its shells are in its tube, so no part drawn apart is added. Its dump is the mesh
     // as gamesounds --mesh writes it, its palette the skeleton at rest (pumptest --rest). 3.4 kg (the 870 MCS's public figure with its 18-inch barrel);
@@ -860,6 +868,8 @@ Fitted FitGun(const std::string& dir, const Gun& g) {
         options.merge = g.merge;
     if (g.keelWide > 0.0f)
         options.keelWide = g.keelWide;
+    if (g.keelRaise > 0.0f)
+        options.keelRaise = g.keelRaise;
     if (g.most > 0)
         options.most = g.most;
     out.r = bodyfit::Fit(out.mesh.pos.data(), out.mesh.bone.data(), static_cast<int>(out.mesh.bone.size()), tris.data(), static_cast<int>(tris.size() / 3), options);

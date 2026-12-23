@@ -6,6 +6,7 @@
 //   3  (the dumps) the magazine's vertices exactly in the row's box, the knob on the handle's own vertices, the muzzle at the frame's front
 //   4  (the recordings) the seat, still and unturned; the handle's travel; the depth pass's magazine and frame bones
 //   6  a handle with a notch that swings out as well (the G53's): where the game leaves it, and all of it by a hand
+//   7  a bolt action's bolt (turnboltrows.h: the L96, the JNG-90): its rest, turn, travel and line the game's own cycle's
 //   5  by a hand's grip (handmag): its fitted hand takes the seated magazine, a hand on the gun's front doesn't
 #include <algorithm>
 #include <cmath>
@@ -30,10 +31,13 @@
 #include "../src/pp19rows.h"
 #include "../src/qbbrows.h"
 #include "../src/mg36rows.h"
+#include "../src/l96rows.h"
+#include "../src/jngrows.h"
 #include "../src/m417rows.h"
 #include "../src/mtar21rows.h"
 #include "../src/scarlrows.h"
 #include "../src/togetherpolicy.h"
+#include "../src/turnboltrows.h"
 #include "meshdump.h"
 
 namespace {
@@ -89,7 +93,9 @@ const Row kRows[] = {ROW(famasrows, "famas", "FAMAS", 30, famasrows::kRoundsCoun
                      ROW(sksrows, "sks", "SKS", 39, 0, 0, -1, true),
                      ROW(pp19rows, "pp19", "PP-19", 40, 0, 0, -1, true),
                      ROW(qbbrows, "qbb", "QBB-95", 41, qbbrows::kRoundsCount, qbbrows::kRoundsStart, -1, true),
-                     ROW(mg36rows, "mg36", "MG36", 42, mg36rows::kRoundsCount, mg36rows::kRoundsStart, -1, true)};
+                     ROW(mg36rows, "mg36", "MG36", 42, mg36rows::kRoundsCount, mg36rows::kRoundsStart, -1, true),
+                     ROW(l96rows, "l96", "L96", 43, 0, 0, -1, true),
+                     ROW(jngrows, "jng", "JNG-90", 44, 0, 0, -1, true)};
 
 struct Record {
     int ms;
@@ -312,8 +318,8 @@ void RecordingOf(const Row& r) {
             if (const Record* d = At(depth, body[i].ms); d && d->ms == body[i].ms)
                 ++pairs, frameOff = std::max(frameOff, Apart(bone(*d, r.depthFrame), bone(body[i], r.frame))), magOff = std::max(magOff, Apart(bone(*d, r.depthMag), bone(body[i], r.mag)));
         // How the fresh one stands as it comes up to the well, 5 to 9 cm under its seat (3 to 4.7 one hooked in only
-        // 4.5 cm down, the QBB-95's drum) in its last 0.6 s out of it: turned, bottom forward.
-        const bool shallow = r.gun->rockIn > 0.0f && r.gun->rockIn < 16.0f / 57.29578f;
+        // 4.5 cm down, the QBB-95's drum, and one whose top is out of the well 3 cm down, the JNG-90's) in its last 0.6 s out of it: turned, bottom forward.
+        const bool shallow = (r.gun->rockIn > 0.0f && r.gun->rockIn < 16.0f / 57.29578f) || (r.gun->rockIn <= 0.0f && r.gun->mouth > -0.03f);
         const float deep[2] = {shallow ? 0.03f : 0.05f, shallow ? 0.047f : 0.09f};
         int homeAt = 0;
         for (const Record& b : body) {
@@ -346,6 +352,33 @@ void RecordingOf(const Row& r) {
 }
 }  // namespace
 
+// 7: a bolt action's row (turnboltrows.h) against the game's own cycle after a shot (<gun>_shot.bin) and its empty reload: the rest, how far up and back,
+// and the bolt's bone lifted where the row's line has it, by turnbolt's own move.
+void BoltOf(const Row& r, const turnboltrows::Row& bolt) {
+    Check(bolt.frameBone == r.frame && bolt.boltBone == r.handle && r.gun->leverTravel <= 0.0f, "its bolt turnbolt's, no handle of handmag's");
+    for (const char* which : {"_shot.bin", "_empty.bin"}) {
+        const std::vector<Record> body = Records(std::string(r.folder) + r.ident + which, r.body, r.start, r.frame);
+        if (body.empty()) {
+            Skip(std::string("no ") + r.folder + r.ident + which);
+            continue;
+        }
+        float most = 0.0f, back = 0.0f, off = 0.0f, rest = 0.0f;
+        for (const Record& b : body) {
+            float at[12], move[12];
+            BoneOnFrame(&b.bones[static_cast<size_t>(r.frame) * 12], &b.bones[static_cast<size_t>(r.handle) * 12], at);
+            const float lift = std::acos(std::clamp(at[0], -1.0f, 1.0f)), drawn = bolt.boltRest[2] - at[11];
+            most = std::max(most, lift), back = std::max(back, drawn);
+            turnbolt::BoltMove(bolt.gun, lift, drawn, move);
+            const float* p = bolt.boltRest;
+            for (int i = 0; i < 3; ++i)
+                off = std::max(off, std::fabs(move[i * 4] * p[0] + move[i * 4 + 1] * p[1] + move[i * 4 + 2] * p[2] + move[i * 4 + 3] - at[i * 4 + 3]));
+            if (lift < 0.001f && std::fabs(drawn) < 0.002f)
+                rest = std::max(rest, std::fabs(at[3] - p[0]) + std::fabs(at[7] - p[1]));
+        }
+        Check(Near(most * 57.29578f, bolt.liftDegrees, 0.3f) && Near(back, bolt.travel, 0.001f) && off < 0.001f && rest < 0.0005f,
+              "%s its bolt up %.1f degrees and back %.2f cm (the row %.1f and %.2f), on the row's line all the way (%.2f mm off)", which, most * 57.29578f, back * 100, bolt.liftDegrees, bolt.travel * 100, off * 1000);
+    }
+}
 // 5: the magazine by a hand's grip (handmag): its own fitted hand on the seated one takes it, whichever way its palm is; a hand on its front, or up on the
 // grip round the magazine (the PP-2000's), palm up or in, doesn't. The gun unturned at the origin of the well's frame.
 constexpr float kMiddle[2][3] = {{0.5363f, 1.0976f, 0.2092f}, {-0.5363f, 1.0976f, 0.2092f}};  // handmag.cpp's kHandInGlove
@@ -488,6 +521,10 @@ int main() {
         std::printf(" 5 by a hand's grip\n");
         ByHand(r);
         NotchOf(r);
+        if (const turnboltrows::Row* bolt = turnboltrows::For(r.body)) {
+            std::printf(" 7 its bolt\n");
+            BoltOf(r, *bolt);
+        }
     }
     std::printf("%d checks, %d failed, %d skipped\n", g_checks, g_failed, g_skipped);
     return g_failed ? 1 : 0;

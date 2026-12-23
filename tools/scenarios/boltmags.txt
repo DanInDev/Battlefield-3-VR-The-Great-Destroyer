@@ -1,0 +1,169 @@
+title the L96 and the JNG-90 by a scripted left hand: the magazine changed empty and with rounds left, the bolt, shots, B tapped and held, on a server (#76, headset row 177)
+# heldtest and bolttest start again only from 0. standin 1: the gun held with nobody in the headset.
+bench set "standin 1"
+# the L96
+sim 0 left lost
+sim 0 right lost
+bench set "heldtest 0"
+bench set "bolttest 0"
+rcon bfvr.sync give {me} Weapons/XP1_L96/U_L96 0
+bench key 1
+wait 6
+rcon bfvr.sync ammo {me} empty
+wait 1
+# empty: a magazine by hand, the chamber still empty, then the bolt
+bench set "heldtest 1"
+log 8 Held magazine: pulled out by hand
+log 8 a magazine seated by hand .*the chamber as it was
+rcon bfvr.sync ammo {me}
+answer XP1_L96/L96 .*last=\S+ in, Weapons/XP1_L96/L96 0/55 -> 10/45
+bench set "heldtest 0"
+wait 2
+bench set "bolttest 1"
+log 8 the bolt turned down: locked on a live round
+log 4 bolttest 1: done .*locked
+bench set "bolttest 0"
+# the right hand back on the gun, and a shot: the server's count one down
+sim 0 right 0.10 -0.50 -0.12 0 -20 0
+sim 0.6 right squeeze 1 over 0.1
+sim 0.9 right 0.15 -0.25 -0.35 0 0 0 over 0.3
+wait 3
+sim 0 right trigger 1
+sim 0.05 right trigger 0
+log 4 L96: a shot
+wait 1
+rcon bfvr.sync ammo {me}
+answer XP1_L96/L96 9/0
+# rounds left and the bolt worked: a magazine by hand, then a shot without touching the bolt (the live round kept)
+sim 0 right lost
+wait 2
+bench set "bolttest 1"
+log 8 bolttest 1: done .*locked
+bench set "bolttest 0"
+bench set "heldtest 1"
+log 8 Held magazine: pulled out by hand
+log 8 a magazine seated by hand .*the chamber as it was
+bench set "heldtest 0"
+sim 0 right 0.10 -0.50 -0.12 0 -20 0
+sim 0.6 right squeeze 1 over 0.1
+sim 0.9 right 0.15 -0.25 -0.35 0 0 0 over 0.3
+wait 3
+sim 0 right trigger 1
+sim 0.05 right trigger 0
+log 4 L96: a shot .*: the round a fired case
+rcon bfvr.sync ammo {me}
+answer XP1_L96/L96 10/0
+# the L96
+rcon bfvr.sync give {me} Weapons/XP1_L96/U_L96 0
+wait 1
+bench key 2
+wait 3
+bench key 1
+sim 0 head 0 0 0 0 0 0
+sim 0 left squeeze 0
+sim 0 left -0.30 -0.45 -0.25 0 0 0
+sim 0 right squeeze 0
+sim 0 right 0.10 -0.50 -0.12 0 -20 0
+sim 0.8 right squeeze 1 over 0.1
+sim 1.1 right 0.15 -0.25 -0.35 0 0 0 over 0.3
+wait 3
+rcon bfvr.sync ammo {me} empty
+wait 1
+mark
+sim 0 right b tap
+log 3 Input: B: this gun's magazine doesn't drop: take it out by hand
+never 1 Magazine: ejected
+wait 5
+rcon bfvr.sync ammo {me}
+answer  0/0 holds
+mark
+sim 0 right b 1
+sim 0.7 right b 0
+log 3 Input: B held with a gun in hand on a server
+wait 7
+rcon bfvr.sync ammo {me}
+answer  [1-9]\d*/0 holds
+# the JNG-90
+sim 0 left lost
+sim 0 right lost
+bench set "heldtest 0"
+bench set "bolttest 0"
+rcon bfvr.sync give {me} Weapons/XP2_JNG90/U_JNG90 0
+bench key 1
+wait 6
+rcon bfvr.sync ammo {me} empty
+wait 1
+# empty: a magazine by hand, the chamber still empty, then the bolt
+bench set "heldtest 1"
+log 8 Held magazine: pulled out by hand
+log 8 a magazine seated by hand .*the chamber as it was
+rcon bfvr.sync ammo {me}
+answer XP2_JNG90/JNG90 .*last=\S+ in, Weapons/XP2_JNG90/JNG90 0/110 -> 10/100
+bench set "heldtest 0"
+wait 2
+bench set "bolttest 1"
+log 8 the bolt turned down: locked on a live round
+log 4 bolttest 1: done .*locked
+bench set "bolttest 0"
+# the right hand back on the gun, and a shot: the server's count one down
+sim 0 right 0.10 -0.50 -0.12 0 -20 0
+sim 0.6 right squeeze 1 over 0.1
+sim 0.9 right 0.15 -0.25 -0.35 0 0 0 over 0.3
+wait 3
+sim 0 right trigger 1
+sim 0.05 right trigger 0
+log 4 JNG-90: a shot
+wait 1
+rcon bfvr.sync ammo {me}
+answer XP2_JNG90/JNG90 9/0
+# rounds left and the bolt worked: a magazine by hand, then a shot without touching the bolt (the live round kept)
+sim 0 right lost
+wait 2
+bench set "bolttest 1"
+log 8 bolttest 1: done .*locked
+bench set "bolttest 0"
+bench set "heldtest 1"
+log 8 Held magazine: pulled out by hand
+log 8 a magazine seated by hand .*the chamber as it was
+bench set "heldtest 0"
+sim 0 right 0.10 -0.50 -0.12 0 -20 0
+sim 0.6 right squeeze 1 over 0.1
+sim 0.9 right 0.15 -0.25 -0.35 0 0 0 over 0.3
+wait 3
+sim 0 right trigger 1
+sim 0.05 right trigger 0
+log 4 JNG-90: a shot .*: the round a fired case
+rcon bfvr.sync ammo {me}
+answer XP2_JNG90/JNG90 10/0
+# the JNG-90
+rcon bfvr.sync give {me} Weapons/XP2_JNG90/U_JNG90 0
+wait 1
+bench key 2
+wait 3
+bench key 1
+sim 0 head 0 0 0 0 0 0
+sim 0 left squeeze 0
+sim 0 left -0.30 -0.45 -0.25 0 0 0
+sim 0 right squeeze 0
+sim 0 right 0.10 -0.50 -0.12 0 -20 0
+sim 0.8 right squeeze 1 over 0.1
+sim 1.1 right 0.15 -0.25 -0.35 0 0 0 over 0.3
+wait 3
+rcon bfvr.sync ammo {me} empty
+wait 1
+mark
+sim 0 right b tap
+log 3 Input: B: this gun's magazine doesn't drop: take it out by hand
+never 1 Magazine: ejected
+wait 5
+rcon bfvr.sync ammo {me}
+answer  0/0 holds
+mark
+sim 0 right b 1
+sim 0.7 right b 0
+log 3 Input: B held with a gun in hand on a server
+wait 7
+rcon bfvr.sync ammo {me}
+answer  [1-9]\d*/0 holds
+bench set "-bolttest"
+bench set "-heldtest"

@@ -129,8 +129,9 @@ void T3() {
         float stopZ;  // ... its z at the stop
     };
     const Seen seen[] = {{"M98B", {-0.0696f, 0.0424f, 0.0313f}, -0.1209f}, {"M40A5", {-0.0748f, 0.0200f, 0.0334f}, -0.0494f},
-                         {"SV-98", {-0.0640f, 0.0072f, 0.0059f}, -0.0968f}};
-    bool ok = std::size(turnboltrows::kRows) == 3 && turnboltrows::For(m98brows::kBody) == &turnboltrows::kRows[0] &&
+                         {"SV-98", {-0.0640f, 0.0072f, 0.0059f}, -0.0968f}, {"L96", {-0.0640f, 0.0216f, 0.0059f}, -0.0970f},
+                         {"JNG-90", {-0.0632f, 0.0078f, -0.0917f}, -0.1946f}};
+    bool ok = std::size(turnboltrows::kRows) == std::size(seen) && turnboltrows::For(m98brows::kBody) == &turnboltrows::kRows[0] &&
               turnboltrows::kRows[0].gun.lift == m98brows::kBolt.lift && turnboltrows::kRows[0].gun.travel == m98brows::kBolt.travel;
     std::string what;
     for (size_t n = 0; n < std::size(seen); ++n) {

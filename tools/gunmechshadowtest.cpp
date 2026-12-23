@@ -184,10 +184,10 @@ int main() {
                             {"PDW-R", "pdwrrows.h", ""}, {"PKP Pecheneg", "pkprows.h", ""}, {"PP-2000", "pp2000rows.h", ""}, {"Saiga 12K", "saiga12krows.h", ""},
                             {"SCAR-H", "scarhrows.h", ""}, {"SG553", "sg553rows.h", ""}, {"SV98", "sv98rows.h", ""}, {"SVD", "svdrows.h", ""},
                             {"Type 88 LMG", "type88rows.h", ""}, {"USAS-12", "usas12rows.h", ""},
-                            {"FAMAS", "famasrows.h", ""}, {"SCAR-L", "scarlrows.h", ""}, {"MTAR-21", "mtar21rows.h", ""}, {"M417", "m417rows.h", ""}, {"G53", "g53rows.h", ""}, {"AUG A3", "augrows.h", ""}, {"QBZ-95B", "qbzrows.h", ""}, {"L86A2", "l86rows.h", ""}, {"QBU-88", "qburows.h", ""}, {"SKS", "sksrows.h", ""}, {"PP-19", "pp19rows.h", ""}, {"QBB-95", "qbbrows.h", ""}, {"MG36", "mg36rows.h", ""}};
+                            {"FAMAS", "famasrows.h", ""}, {"SCAR-L", "scarlrows.h", ""}, {"MTAR-21", "mtar21rows.h", ""}, {"M417", "m417rows.h", ""}, {"G53", "g53rows.h", ""}, {"AUG A3", "augrows.h", ""}, {"QBZ-95B", "qbzrows.h", ""}, {"L86A2", "l86rows.h", ""}, {"QBU-88", "qburows.h", ""}, {"SKS", "sksrows.h", ""}, {"PP-19", "pp19rows.h", ""}, {"QBB-95", "qbbrows.h", ""}, {"MG36", "mg36rows.h", ""}, {"L96", "l96rows.h", ""}, {"JNG-90", "jngrows.h", ""}};
         // The departures: the G3A3's row works its paddle (it has both); the MP7's paddle is under the trigger hand's thumb and #72 has it drop free;
-        // the SV98's button is a "?" in #76, its row a paddle.
-        const char* const kDepart[] = {"G3A3", "MP7", "SV98"};
+        // the SV98's and the JNG-90's button is a "?" in #76, their rows a paddle.
+        const char* const kDepart[] = {"G3A3", "MP7", "SV98", "JNG-90"};
         const std::string skin = read("src/skin.cpp");
         std::string wrong;
         int buttons = 0;
@@ -225,7 +225,7 @@ int main() {
         }();
         Check(wrong.empty() && inTable == std::size(rows), "s6",
               "the button drops the magazine of " + std::to_string(buttons) + " of " + std::to_string(std::size(rows)) + " held guns (" + std::to_string(inTable) +
-                  " in skin.cpp), as the facts say but for the G3A3, the MP7 and the SV98" + (wrong.empty() ? "" : "; wrong:" + wrong));
+                  " in skin.cpp), as the facts say but for the G3A3, the MP7, the SV98 and the JNG-90" + (wrong.empty() ? "" : "; wrong:" + wrong));
     }
 
     std::printf("%s (%d failed)\n", g_failures ? "FAILED" : "ALL PASS", g_failures);

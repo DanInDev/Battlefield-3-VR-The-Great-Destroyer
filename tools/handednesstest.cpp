@@ -108,6 +108,8 @@
 #include "../src/pp19rows.h"
 #include "../src/qbbrows.h"
 #include "../src/mg36rows.h"
+#include "../src/l96rows.h"
+#include "../src/jngrows.h"
 #include "../src/m40a5rows.h"
 #include "../src/sv98rows.h"
 #include "../src/m98brows.h"
@@ -446,6 +448,8 @@ const Named kLeftTables[] = {
     {"src/magposes/pp19.h", "kPp19Fingers", magposes::kPp19Fingers},
     {"src/magposes/qbb.h", "kQbbFingers", magposes::kQbbFingers},
     {"src/magposes/mg36.h", "kMg36Fingers", magposes::kMg36Fingers},
+    {"src/magposes/l96.h", "kL96Fingers", magposes::kL96Fingers},
+    {"src/magposes/jng.h", "kJngFingers", magposes::kJngFingers},
     {"src/magposes/pp2000_lever.h", "kPp2000LeverFingers", magposes::kPp2000LeverFingers},
     {"src/magposes/m60.h", "kM60Fingers", magposes::kM60Fingers},
     {"src/magposes/m60_lever_over.h", "kM60LeverOverFingers", magposes::kM60LeverOverFingers},
@@ -575,6 +579,8 @@ const NamedHold kHolds[] = {
     {"src/magposes/pp19.h", "kPp19Hold", magposes::kPp19Hold},
     {"src/magposes/qbb.h", "kQbbHold", magposes::kQbbHold},
     {"src/magposes/mg36.h", "kMg36Hold", magposes::kMg36Hold},
+    {"src/magposes/l96.h", "kL96Hold", magposes::kL96Hold},
+    {"src/magposes/jng.h", "kJngHold", magposes::kJngHold},
     {"src/magposes/pp2000_lever.h", "kPp2000LeverHold", magposes::kPp2000LeverHold},
     {"src/magposes/m60.h", "kM60Hold", magposes::kM60Hold},
     {"src/magposes/m60_lever_over.h", "kM60LeverOverHold", magposes::kM60LeverOverHold},
@@ -643,6 +649,8 @@ const GunRow kGuns[] = {
     {"PP-19", &pp19rows::kMag},  // (pp19rows.h)
     {"QBB-95", &qbbrows::kMag},  // (qbbrows.h)
     {"MG36", &mg36rows::kMag},  // (mg36rows.h)
+    {"L96", &l96rows::kMag},  // (l96rows.h)
+    {"JNG-90", &jngrows::kMag},  // (jngrows.h)
     {"M40A5", &m40a5rows::kMag},  // (m40a5rows.h)
     {"SV-98", &sv98rows::kMag},   // (sv98rows.h)
     {"M98B", &m98brows::kMag},    // (m98brows.h)

@@ -14,6 +14,8 @@ void PoseTurnBolt(const turnboltrows::Row& row, const skin::HandTargets& t, bool
         Compose(move, rest, onFrame);
         Compose(t.launcherPose, onFrame, bones + row.boltBone * 12);
     }
+    if (row.depthPhysic < 0)
+        return;  // (no round drawn at its face: the L96, the JNG-90)
     const bool roundsDraw = count == row.roundsCount && start == row.roundsStart;
     if (!depth && !roundsDraw)
         return;

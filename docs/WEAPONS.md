@@ -82,8 +82,8 @@ still to come for most of them.
 | QBU-88 | Sniper rifle | yes, its own fit | by hand | by its own row (qburows.h); by hand on our server 2026-12-23 |
 | SKS | Sniper rifle | yes, its own fit | by hand | by its own row (sksrows.h); by hand on our server 2026-12-23 |
 | M417 | Sniper rifle | yes, its own fit | by hand | by its own row (m417rows.h); by hand on our server 2026-12-23 |
-| L96 | Sniper rifle | yes, learned | game reload only (right A held) | held by a shipped row (gunshipped.h, 2026-12-23) |
-| JNG-90 | Sniper rifle | yes, learned | game reload only (right A held) | held by a shipped row (gunshipped.h, 2026-12-23) |
+| L96 | Sniper rifle | yes, its own fit | by hand | by its own row (l96rows.h), its bolt turnbolt's; by hand on our server 2026-12-23 |
+| JNG-90 | Sniper rifle | yes, its own fit | by hand | by its own row (jngrows.h), its bolt turnbolt's; by hand on our server 2026-12-23 |
 | 93R | Sidearm | yes, learned | game reload only (right A held) | held by a shipped row (gunshipped.h, 2026-12-23) |
 | MP412 Rex | Sidearm | yes, learned | game reload only (right A held) | held by a shipped row (gunshipped.h, 2026-12-23) |
 <!-- /gunstatus table -->

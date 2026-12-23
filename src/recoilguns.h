@@ -618,7 +618,7 @@ inline constexpr Row kRows[] = {
       .roll = 0.9f, .yaw = 0.25f, .jitter = 0.1f, .burstFirst = 1.0f},
      0.0f, {1.0f, 1.0f, 1.0f, 0.75f, 0.75f, 0.5f, 0.75f, 0.5f}},
     // L96: physics, a placeholder: 1.5 sqrt(1.9) = 2.1 cm, 1.8 sqrt(2.5 / 1.2) = 2.6 deg
-    {"L96", "weapons/xp1_l96/l96", nullptr, recoil::Kind::kBolt, 13311, 360.0f, 540.0f, 11, 1,
+    {"L96", "weapons/xp1_l96/l96", "l96", recoil::Kind::kBolt, 13311, 360.0f, 540.0f, 11, 1,
      {2.0f, 0.0f, 0.0f, 15.0f, 1.0f, 1.0f, 250.0f, 0.35f},
      {{2.0f, 0.5f}, {2.0f, 0.5f}, {2.0f, 0.5f}}, {{0.0f, 0.0f}, {0.0f, 0.0f}, {0.0f, 0.0f}},
      {{0.0f, 0.0f}, {0.0f, 0.0f}, {0.0f, 0.0f}}, {{15.0f, 6.0f}, {15.0f, 6.0f}, {15.0f, 6.0f}},
@@ -690,7 +690,7 @@ inline constexpr Row kRows[] = {
       .roll = 0.9f, .yaw = 0.25f, .jitter = 0.1f, .burstFirst = 1.0f, .heldShare = 0.0f},
      0.0f, {1.0f, 1.0f, 1.0f, 0.75f, 0.75f, 0.5f, 0.75f, 0.5f}},
     // JNG-90: physics, a placeholder: 1.5 sqrt(1.9) = 2.1 cm, 1.8 sqrt(2.5 / 1.2) = 2.6 deg
-    {"JNG-90", "weapons/xp2_jng90/jng90", nullptr, recoil::Kind::kBolt, 17481, 360.0f, 560.0f, 11, 1,
+    {"JNG-90", "weapons/xp2_jng90/jng90", "jng", recoil::Kind::kBolt, 17481, 360.0f, 560.0f, 11, 1,
      {2.0f, 0.0f, 0.0f, 15.0f, 1.5f, 1.0f, 250.0f, 0.35f},
      {{2.0f, 0.5f}, {2.0f, 0.5f}, {2.0f, 0.5f}}, {{0.0f, 0.0f}, {0.0f, 0.0f}, {0.0f, 0.0f}},
      {{0.0f, 0.0f}, {0.0f, 0.0f}, {0.0f, 0.0f}}, {{15.0f, 6.0f}, {15.0f, 6.0f}, {15.0f, 6.0f}},

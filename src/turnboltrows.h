@@ -5,6 +5,8 @@
 // live round 7 mm short, the next round up 4 mm short. Their families' rows (turnbolts.h: the bones, the rest, the bore, the knob's ball, BoltActionTime)
 // hold them (m98btest T3). Pure.
 #pragma once
+#include "jngrows.h"
+#include "l96rows.h"
 #include "m98brows.h"
 #include "turnbolt.h"
 #include "turnbolts.h"
@@ -15,7 +17,7 @@ struct Row {
     const char* name;
     unsigned body;            // its body's index count (the held kind's bodyIndices)
     int frameBone, boltBone;  // in its body's draw and its depth pass alike
-    int depthPhysic;          // the round or case at the bolt's face in the depth pass (its body's four, the rounds, then it)
+    int depthPhysic;          // (-1: none drawn) the round or case at the bolt's face in the depth pass (its body's four, the rounds, then it)
     unsigned roundsCount, roundsStart;
     int roundsPhysic;         // ... in the rounds' own draw (the rounds 0, it 1)
     float boltRest[3];        // the bolt's bone at rest on the frame, unturned
@@ -49,6 +51,16 @@ inline constexpr Row kRows[] = {
     {"SV-98", 16866, 2, 1, 5, 678, 16866, 1, {0.0000355911f, -0.0270628f, 0.00585985f},
      {0.82189f, 0.56965f, 0.0f, -0.06443f, -0.56965f, 0.82189f, 0.0f, -0.04537f, 0.0f, 0.0f, 1.0f, 0.51476f}, 1.25f, 56.4f, 0.1027f,
      Make(0.0498f, -0.0416f, 0.02895f, 0.40015f, 56.4f, 0.1027f)},
+    // The L96 and the JNG-90 (multiplayer's: no family row in turnbolts.h, whose numbers are the campaign's files'; build\l96live, build\jnglive, l96_shot.bin and
+    // jng_shot.bin, 2026-12-23): the SV-98's animation, up 56.4 degrees and back 10.29 cm. The line each turns about MEASURED from its lifted place (the L96's
+    // on its muzzle's height within 0.1 mm, the JNG-90's 1.4 mm under it). No round is drawn at either's face, in the hand or in the game: none to move
+    // (roundsCount 0, depthPhysic -1). The game's own cycle: its data's BoltActionTime (bfvr.sync gundata bolt_time).
+    {"L96", l96rows::kBody, l96rows::kFrameBone, l96rows::kHandleBone, -1, 0, 0, -1, {0.0f, -0.0127f, 0.0059f},
+     {1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f}, 1.38f, 56.4f, l96rows::kHandleTravel,
+     Make(0.0642f, l96rows::kKnob[0], l96rows::kKnob[1], l96rows::kKnob[2], 56.4f, l96rows::kHandleTravel)},
+    {"JNG-90", jngrows::kBody, jngrows::kFrameBone, jngrows::kHandleBone, -1, 0, 0, -1, {0.0008f, -0.0265f, -0.0917f},
+     {1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f}, 1.3f, 56.4f, jngrows::kHandleTravel,
+     Make(0.0504f, jngrows::kKnob[0], jngrows::kKnob[1], jngrows::kKnob[2], 56.4f, jngrows::kHandleTravel)},
 };
 
 constexpr const Row* For(unsigned body) {
@@ -65,6 +77,8 @@ constexpr bool RowsAreTheFamilys() {
         for (const turnbolts::Bolt& f : turnbolts::kBolts)
             if (f.body == r.body)
                 b = &f;
+        if (!b && r.roundsCount == 0 && r.depthPhysic < 0)
+            continue;  // (one of multiplayer's alone: held to its recording by boxmagtest)
         if (!b || b->frameBone != r.frameBone || b->slideBone != r.boltBone || b->rounds != r.roundsCount || b->roundsStart != r.roundsStart ||
             b->slideRest[0] != r.boltRest[0] || b->slideRest[1] != r.boltRest[1] || b->slideRest[2] != r.boltRest[2] || b->bore[1] - r.gun.axis[1] > 0.002f || r.gun.axis[1] - b->bore[1] > 0.002f ||
             b->boltTime != r.gameCycle || r.gun.knob[0] < b->knobMin[0] || r.gun.knob[0] > b->knobMax[0] || r.gun.knob[1] < b->knobMin[1] ||

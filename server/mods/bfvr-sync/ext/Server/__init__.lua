@@ -1189,8 +1189,8 @@ RCON:RegisterCommand('bfvr.sync', RemoteCommandFlag.RequiresLogin, function(comm
 			at(pf, 'shot.numberOfBulletsPerShell'), at(pf, 'shot.initialSpeed.z'), at(pf, 'ammo.magazineCapacity')) }
 		-- (#131, how fast the game brings a gun out, and #130, what starts its reload by itself: the names as Frostbite's data has them, '?' where this
 		-- build has no such field; read on the bench before any rule uses them)
-		table.insert(out, string.format('deploy=%s alt_deploy=%s reactivate=%s reload=%s reload_left=%s reload_threshold=%s auto_replenish=%s',
-			at(firing, 'deployTime'), at(firing, 'altDeployTime'), at(firing, 'reactivateCooldownTime'), at(pf, 'fireLogic.reloadTime'),
+		table.insert(out, string.format('bolt_time=%s deploy=%s alt_deploy=%s reactivate=%s reload=%s reload_left=%s reload_threshold=%s auto_replenish=%s',
+			at(pf, 'fireLogic.boltAction.boltActionTime'), at(firing, 'deployTime'), at(firing, 'altDeployTime'), at(firing, 'reactivateCooldownTime'), at(pf, 'fireLogic.reloadTime'),
 			at(pf, 'fireLogic.reloadTimeBulletsLeft'), at(pf, 'fireLogic.reloadThreshold'), at(pf, 'ammo.autoReplenishMagazine')))
 		table.insert(out, 'always_auto_reload=' .. at(pf, 'fireLogic.alwaysAutoReload') .. ' reload_type=' .. at(pf, 'fireLogic.reloadType'))
 		if okSway and sway ~= nil then
