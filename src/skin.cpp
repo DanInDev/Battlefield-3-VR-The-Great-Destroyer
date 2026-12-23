@@ -7948,7 +7948,7 @@ bool IsBulletSpeed(float v) {
     // (360 the PP-2000's, no other gun's: pp2000rows.h, 2026-12-23.)
     if (v == pp2000rows::kSpeed)
         return true;
-    // (630 the FAMAS's and 570 the MTAR-21's: famasrows.h, mtar21rows.h, 2026-12-23.)
+    // (630 the FAMAS's; 570 the MTAR-21's as it is the M39 EMR's: famasrows.h, mtar21rows.h, 2026-12-23.)
     if (v == famasrows::kSpeed || v == mtar21rows::kSpeed)
         return true;
     return v == 600.0f || v == 580.0f || v == 650.0f || v == 500.0f || v == 610.0f || v == 440.0f || v == 320.0f || v == 300.0f || v == 450.0f || v == 550.0f ||
@@ -8241,8 +8241,8 @@ DWORD WINAPI ClearRifleSpread(LPVOID which) {
         // (The M417's, read live 2026-12-23, bfvr.sync gundata, its vaults assumed: m417rows.h.)
         {{3, 7, 0.55f, 15, 4.5f, 7, 0.55f, 15, 7, 7, 0.55f, 15, 4.5f, 7, 0.55f, 15, 3, 7, 0.55f, 15, 3, 7, 0.55f, 15, 10, 1.15f, -0.25f, -0.05f, 10, 10},
          {0.05f, 2.5f, 0.55f, 15, 1.5f, 7, 0.55f, 15},
-         {3, 7, 0.55f, 15, 4, 7, 0.55f, 15},
-         {2.5f, 7, 0.55f, 15, 3.5f, 7, 0.55f, 15}, 450},  // the M417 (m417rows::kSpreadRow)
+         {3, 7, 0.55f, 15, 4, 7, 0.65f, 8},
+         {2.5f, 7, 0.55f, 15, 3.5f, 7, 0.65f, 8}, 450},  // the M417 (m417rows::kSpreadRow)
     };
     static_assert(r870rows::kSpreadRow < std::size(kGuns) && kGuns[r870rows::kSpreadRow].stand[29] == 10.0f && kGuns[r870rows::kSpreadRow].zoom[0] == 0.1f,
                   "r870rows.h's spread row is the 870's");

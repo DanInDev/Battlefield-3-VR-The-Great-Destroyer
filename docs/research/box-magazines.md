@@ -13,7 +13,9 @@ Measured on our server, 2026-12-23 (#73, #74, #76). The numbers are in `src/fama
 - **The hand on the magazine:** the game's own hand, fitted to the magazine at one moment of its reload (`magfit ... grip`).
 - **The sights:** the zoomed camera's height over the gun, measured against the PDW-R's known sight in the same life. The same way gave the USAS-12's
   within 1 mm. Two sessions compared with each other were 15 cm off: always calibrate in one life.
-- **The spread and recoil:** `bfvr.sync gundata`. The spread while vaulting isn't in it: assumed.
+- **The spread and recoil:** `bfvr.sync gundata`. The mod finds a gun's spread by these numbers to the bit: the M417's crouched and prone
+  steps while moving (0.65, 8) aren't its others' (0.55, 15), and with one wrong its spread stayed the game's. `boxmagtest` compares each row
+  with `gundata.txt` now. The spread while vaulting isn't in it: assumed, and right, as all four were found in the game.
 
 ## What the game does in its reloads
 

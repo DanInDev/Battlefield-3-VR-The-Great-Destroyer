@@ -167,6 +167,50 @@ void SourceOf(const Row& r, const std::string& skin) {
     Check(has("},  // the " + std::string(r.name) + " (" + ns + "kSpreadRow)") && has("kGuns[" + ns + "kSpreadRow].speed == " + ns + "kSpeed"), "its own scatter row (%zu), at %.0f m/s", r.spread, r.speed);
 }
 
+// Its scatter row in skin.cpp against what the server read from the game with it in hand (gundata.txt, bfvr.sync gundata): every number the search
+// matches to the bit but the two vaults, which gundata doesn't say. The M417's crouched and prone steps are its own (0.65 and 8), once missed.
+void ScatterOf(const Row& r, const std::string& skin) {
+    const std::string data = ReadAll(std::string(r.folder) + "gundata.txt");
+    if (data.empty()) {
+        Skip(std::string("no gundata.txt of the ") + r.name);
+        return;
+    }
+    const size_t end = skin.find("},  // the " + std::string(r.name) + " (" + r.ns + "::kSpreadRow)"), from = skin.rfind("        {{", end);
+    std::vector<float> have, want;
+    for (size_t i = from; end != std::string::npos && i < end;) {
+        if (std::strchr("-0123456789", skin[i])) {
+            char* next = nullptr;
+            have.push_back(std::strtof(skin.c_str() + i, &next));
+            i = static_cast<size_t>(next - skin.c_str());
+            i += skin[i] == 'f';
+        } else {
+            ++i;
+        }
+    }
+    // (the place in gundata's line: a stance, then a name)
+    const auto take = [&](const char* stance, const char* name, bool four) {
+        const size_t s = data.find(stance), n = s == std::string::npos ? s : data.find(name, s);
+        const char* at = n == std::string::npos ? "" : data.c_str() + n + std::strlen(name);
+        for (int k = 0; k < (four ? 4 : 1); ++k) {
+            char* next = nullptr;
+            want.push_back(std::strtof(at, &next));
+            at = *next == '/' ? next + 1 : next;
+        }
+    };
+    take("stand noZoom", " base=", true), take("stand noZoom", " move=", true), take("stand noZoom", " jumping=", true), take("stand noZoom", " sprinting=", true);
+    want.resize(24, -1.0f);  // the vaults
+    for (const char* one : {" rec_max=", " rec_inc=", " horiz_min=", " horiz_max=", " horiz_max_amp=", " rec_dec="})
+        take("stand noZoom", one, false);
+    for (const char* stance : {"stand zoom", "crouch noZoom", "prone noZoom"})
+        take(stance, " base=", true), take(stance, " move=", true);
+    take("OK ", " speed=", false);
+    int off = have.size() == want.size() ? 0 : 99;
+    for (size_t i = 0; !off && i < want.size(); ++i)
+        if (want[i] >= 0.0f || i >= 24)
+            off += Near(have[i], want[i], 0.0001f) ? 0 : 1;
+    Check(off == 0 && want.size() == 55, "its scatter row the game's own numbers (%zu of %zu, %d off; its vaults assumed)", have.size(), want.size(), off);
+}
+
 void DumpOf(const Row& r) {
     Raw body;
     const std::string pose = ReadAll(std::string(r.folder) + "mesh_" + std::to_string(r.body) + "_" + std::to_string(r.start) + "_bones.bin");
@@ -285,7 +329,7 @@ int main() {
         if (skin.empty())
             Skip("no src/skin.cpp here");
         else
-            SourceOf(r, skin);
+            SourceOf(r, skin), ScatterOf(r, skin);
         std::printf(" 3 its dump\n");
         DumpOf(r);
         std::printf(" 4 the game's own reloads\n");
