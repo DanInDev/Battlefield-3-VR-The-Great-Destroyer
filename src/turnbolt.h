@@ -26,6 +26,8 @@ struct Gun {
     float reach;       // how near the knob the hand's middle has to be to take it (m)
 };
 
+inline constexpr float kCam = 0.02f;  // metres of a straight pull that turn the bolt (Frame::straight)
+
 enum class Chamber { kEmpty, kLive, kFired };
 
 struct Frame {
@@ -37,6 +39,10 @@ struct Frame {
     float hand[3] = {};        // its fist's middle (where it closes on a knob), in the view's space
     float squeeze = 0.0f, trigger = 0.0f;  // its grip and trigger, 0 to 1: either takes hold
     int magazine = 0;          // rounds in the seated magazine; -1 none seated
+    // Its Straight Pull Bolt fitted (#76: the M40A5's, the M98B's, the SV-98's): the hand only draws back and pushes home; the bolt turns itself up over
+    // the pull's first kCam and down over the push's last. (The game turns the bolt with the part on as without it, recorded 2026-12-24, and left down its handle would
+    // go 2 cm through the stock: so it's drawn turning, and only the lifting is taken off the hand.)
+    bool straight = false;
 };
 
 struct Result {

@@ -1,0 +1,26 @@
+title the Straight Pull Bolt told by the server: the bolt worked by a hand that only pulls and pushes, shots before and after it (#76)
+bench set "standin 1"
+bench set "bolttest 0"
+sim 0 left lost
+sim 0 right lost
+rcon bfvr.sync give {me} Weapons/M40A5/U_M40A5 0 Weapons/M40A5/U_M40A5_StraightPull
+bench key 1
+log 6 the gun in hand has a straight pull bolt
+sim 0 right 0.10 -0.50 -0.12 0 -20 0
+sim 0.6 right squeeze 1 over 0.1
+sim 0.9 right 0.15 -0.25 -0.35 0 0 0 over 0.3
+wait 5
+sim 0 right trigger 1
+sim 0.05 right trigger 0
+log 4 M40A5: a shot .*: the round a fired case
+wait 2
+bench set "bolttest 3"
+log 8 the bolt turned down: locked on a live round
+log 4 bolttest 3: done .*locked
+bench set "bolttest 0"
+wait 1
+sim 0 right trigger 1
+sim 0.05 right trigger 0
+log 4 M40A5: a shot .*: the round a fired case
+rcon bfvr.sync give {me} Weapons/M40A5/U_M40A5 0
+log 6 the gun in hand has no straight pull bolt

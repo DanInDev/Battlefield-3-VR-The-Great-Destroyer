@@ -951,11 +951,11 @@ end)
 
 -- The gun in hand's counts for the VR mod (it can't read the server's soldier on a server): rounds loaded as this client has them each
 -- frame (its own count, the trigger's), the spare ones and the magazine's size as the server says (its pouch: bfvr:sync:spare), told
--- on 127.0.0.1 when any changes (GET /ammo/state/<loaded>/<spare>/<capacity>/<grenades>, or /ammo/state/none with no gun). The belly gives
+-- on 127.0.0.1 when any changes (GET /ammo/state/<loaded>/<spare>/<capacity>/<grenades>/<1 with a Straight Pull Bolt, #76>, or /ammo/state/none with no gun). The belly gives
 -- a magazine only while there are rounds for one; an emptied gun's bolt stays back. The grenades (the magazine glance's card, 2026-12-05):
 -- the hand grenade's slot found by its name (every kit's M67 is slot 6, docs/research/mp-loadouts.md, the slot lines on #30 and #44),
 -- its rounds loaded and spare together; -1 with no grenade slot.
-local counts = { spare = -1, capacity = -1, said = nil, told = 0 }
+local counts = { spare = -1, capacity = -1, straight = false, said = nil, told = 0 }
 
 local function ownGrenades()
 	local me = PlayerManager:GetLocalPlayer()
@@ -972,8 +972,8 @@ local function ownGrenades()
 	return -1
 end
 
-NetEvents:Subscribe('bfvr:sync:spare', function(spare, capacity)
-	counts.spare, counts.capacity = spare, capacity
+NetEvents:Subscribe('bfvr:sync:spare', function(spare, capacity, straight)
+	counts.spare, counts.capacity, counts.straight = spare, capacity, straight == true
 end)
 
 Events:Subscribe('Engine:Update', function(deltaTime)
@@ -983,7 +983,7 @@ Events:Subscribe('Engine:Update', function(deltaTime)
 	if ok and weapon ~= nil and counts.capacity > 0 then
 		local spare = counts.spare >= 0 and counts.spare or weapon.secondaryAmmo
 		local okGrenades, grenades = pcall(ownGrenades)
-		text = string.format('%d/%d/%d/%d', weapon.primaryAmmo, spare, counts.capacity, okGrenades and grenades or -1)
+		text = string.format('%d/%d/%d/%d/%d', weapon.primaryAmmo, spare, counts.capacity, okGrenades and grenades or -1, counts.straight and 1 or 0)
 	else
 		text = 'none'
 	end

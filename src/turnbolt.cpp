@@ -112,6 +112,8 @@ Result Update(const Frame& f) {
             g_side = side;
             g_liftRef = LiftOf(gun, hand) - g_lift;
             g_zRef = g_back + hand[2];
+            if (f.straight)  // (how far a straight pull has come: its turning, then the bolt's way back)
+                g_zRef += g_back > 0.0f ? kCam : gun.lift > 0.0f ? g_lift / gun.lift * kCam : 0.0f;
             g_blockedSaid = false;
             ev.taken = true;
         }
@@ -120,13 +122,17 @@ Result Update(const Frame& f) {
         ev.letGo = true;
     }
     if (g_held && !ev.taken) {
-        const float wantLift = std::clamp(LiftOf(gun, hand) - g_liftRef, 0.0f, gun.lift);
-        const float wantBack = std::clamp(g_zRef - hand[2], 0.0f, gun.travel);
+        const float pull = g_zRef - hand[2];
+        const float cam = pull <= kHome ? 0.0f : std::clamp(pull / kCam, 0.0f, 1.0f);
+        const float wantLift = f.straight ? gun.lift * cam : std::clamp(LiftOf(gun, hand) - g_liftRef, 0.0f, gun.lift);
+        const float wantBack = std::clamp(f.straight ? pull - kCam : pull, 0.0f, gun.travel);
         const float wasLift = g_lift, wasBack = g_back;
         if (g_back > 0.0f) {
             // Off home: it turns no more, it goes back and forward with the hand; within kHome of home it's home.
             g_back = wantBack <= kHome ? 0.0f : wantBack;
-            if (wantLift < gun.lift - kUpSlack && !g_blockedSaid) {
+            if (f.straight && g_back <= 0.0f)
+                g_lift = wantLift;  // (home: turned down with the same push)
+            if (!f.straight && wantLift < gun.lift - kUpSlack && !g_blockedSaid) {
                 ev.blocked = true;  // (turned down off home: the bolt won't)
                 g_blockedSaid = true;
             }

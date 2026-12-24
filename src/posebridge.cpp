@@ -104,6 +104,7 @@ std::atomic<bool> g_menuOpen{false}, g_screensTold{false};  // (GET /ui/screen/.
 // The oldest server mod this DLL works with (major, minor): 0.2 tells the grenades in /ammo/state and the directory's heartbeat.
 constexpr int kServerModNeeded[2] = {0, 2};
 std::atomic<int> g_srvLoaded{-1}, g_srvSpare{-1}, g_srvCapacity{-1}, g_srvGrenades{-1};
+std::atomic<bool> g_srvStraight{false};  // the gun in hand has its Straight Pull Bolt (#76)
 // The soldier's slots as the client Lua last told them (GET /gun/slots/...; issue #30).
 std::mutex g_slotsLock;
 gunslots::Slots g_slots;
@@ -159,15 +160,18 @@ void Answer(SOCKET client) {
         body = "tap";
     } else if (std::strncmp(request, "GET /ammo/state/", 16) == 0) {
         // The gun in hand's counts (the client's loaded, the server's spare and magazine size), or "none" with no gun; a fourth number the hand
-        // grenades left (the magazine glance's card, 2026-12-05; a Lua from before tells three: not told).
-        int loaded = -1, spare = -1, capacity = -1, grenades = -1;
-        const int read = std::sscanf(request + 16, "%d/%d/%d/%d", &loaded, &spare, &capacity, &grenades);
+        // grenades left (the magazine glance's card, 2026-12-05; a Lua from before tells three: not told); a fifth 1 with a
+        // Straight Pull Bolt on it (#76).
+        int loaded = -1, spare = -1, capacity = -1, grenades = -1, straight = 0;
+        const int read = std::sscanf(request + 16, "%d/%d/%d/%d/%d", &loaded, &spare, &capacity, &grenades, &straight);
         if (read < 3 || loaded < 0 || spare < 0 || capacity < 1)
             loaded = spare = capacity = -1;
         if (read < 4 || grenades < 0 || grenades > 99)
             grenades = -1;
         const bool changed = g_srvSpare.load() != spare || g_srvCapacity.load() != capacity || g_srvGrenades.load() != grenades;
         g_srvLoaded = loaded, g_srvSpare = spare, g_srvCapacity = capacity, g_srvGrenades = grenades;
+        if (const bool now = read >= 5 && straight == 1 && capacity > 0; g_srvStraight.exchange(now) != now)
+            Log("Pose bridge: the gun in hand %s", now ? "has a straight pull bolt" : "has no straight pull bolt");
         static ULONGLONG s_said = 0;
         if (changed && GetTickCount64() - s_said > 1000) {
             s_said = GetTickCount64();
@@ -472,6 +476,7 @@ bool ServerAmmoTold(int& loaded, int& spare, int& capacity) {
 }
 
 int ServerGrenades() { return g_srvGrenades.load(); }
+bool ServerStraightPull() { return g_srvStraight.load(); }
 
 bool GunSlots(gunslots::Slots& out) {
     std::lock_guard<std::mutex> hold(g_slotsLock);
