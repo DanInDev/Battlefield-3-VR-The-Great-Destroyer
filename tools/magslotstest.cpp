@@ -81,6 +81,15 @@ int main() {
         Check(kept && cleared && drykept::WasDry(s, &many[11]), "g5", "a gun put away dry is dry when it's back, another isn't; put away chambered it's forgotten");
     }
     {
+        // The same kind of gun, another one (2026-12-24: a FAMAS fresh from the server took the empty chamber of the one before it).
+        drykept::State s;
+        int famas = 0, other = 0;
+        drykept::Away(s, &famas, true, 0x1000);
+        const bool same = !drykept::Another(s, &famas, 0x1000), fresh = drykept::Another(s, &famas, 0x2000), unread = !drykept::Another(s, &famas, 0);
+        drykept::Away(s, &other, true);  // (its firing state never read: by its kind, as before)
+        Check(same && fresh && unread && !drykept::Another(s, &other, 0x2000), "g7", "the gun put away dry is itself by its firing state; a new one of its kind isn't it; not read: kept");
+    }
+    {
         const drykept::Told t{true, 5000};
         Check(drykept::MayLead(1, 17) && drykept::MayLead(17, 1) && !drykept::MayLead(2, 1), "g6", "a jump may be the next gun's count, the last round fired isn't");
         Check(drykept::AtAway(t, false, 5400) && !drykept::AtAway(t, false, 6100) && drykept::AtAway({}, true, 400), "g6",
