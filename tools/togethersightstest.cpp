@@ -5,6 +5,7 @@
 #include <sstream>
 #include <string>
 
+#include "../src/aimrules.h"
 #include "../src/togethersights.h"
 
 static int g_failed = 0;
@@ -70,6 +71,22 @@ int main() {
         Check(part.find("if (InTogether() && RifleSightOf(ctx, {count, start, base}, bones, frameNow, sight))") != std::string::npos &&
                   has("if (!out.haveGlass && g_rifleGlass.have && frameNow - g_rifleGlass.frame <= 2)"),
               "7 the M416's fitted sight has its lens too, in together mode alone");
+    // 8. The M416's bullets go through the glass looked through, parallel to its lens: beside its mark by nothing at any range, where the irons' line left them the
+    // glass's own height under it (the verifier, 2026-12-24).
+    const float irons[3] = {0.0f, 0.109f, 0.78f}, glass[3] = {0.0011f, 0.1312f, 0.021f}, up = 0.2865f, fall = std::tan(up / 57.29578f);
+    float line[3];
+    aimrules::HeldShotLine(irons, up, glass, line);
+    const float overIrons = glass[1] - fall * (irons[2] - glass[2]) - irons[1];
+    std::snprintf(what, sizeof(what), "8 the M416's shot on its sight's line: %.2f mm off it at the muzzle (the irons' line %.1f mm under)",
+                  std::fabs(line[1] - (glass[1] - fall * (irons[2] - glass[2]))) * 1000.0f, overIrons * 1000.0f);
+    Check(std::fabs(line[0] - glass[0]) < 1e-6f && std::fabs(line[1] - irons[1] - overIrons) < 1e-6f && line[2] == irons[2], what);
+    const std::string shot = Read("src/skin_rifleline.inl");
+    if (shot.empty() || skin.empty())
+        std::printf("SKIP  9 no src/skin_rifleline.inl here\n");
+    else
+        Check(has("RifleShotLine(g_frameSerial.load(std::memory_order_relaxed), shotLine);") && has("ShotStart(t, t.gunSeen, shotLine, bullet)") &&
+                  has("RifleShotLine(frameNow, out.line);") && shot.find("if (!InTogether() || !g_heldShotOn") != std::string::npos,
+              "9 its bullets' start and recoil's sight both take that line, the campaign the irons'");
     std::printf(g_failed ? "togethersightstest: %d FAILED\n" : "togethersightstest: all passed\n", g_failed);
     return g_failed ? 1 : 0;
 }

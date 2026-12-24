@@ -167,12 +167,15 @@ writes nothing for its draws, which are stride 32 with no bones.
 **The Reflex, the IRNV and the ballistic scope, 2026-12-24 (#78).** The weapon run of 2026-12-20 found the Reflex without its dot on any gun, no IRNV
 and the ballistic scope refused. All three draw their lens on every gun now, in together mode alone (`src/togethersights.h`; togethersightstest).
 - **Reflex:** the dot measured on the G3A3 (`rx01.h`), on every gun.
-- **IRNV:** its glass shows the world green and brighter with the Reflex's dot on it, unmagnified. The game's own zoom on it is FOV 20. **Not the same:** the game's
+- **IRNV:** its glass shows the world green and brighter with the Reflex's dot on it, unmagnified. The game zooms the world to FOV 40 on it, as on the irons (the
+  weapon alone is drawn at 20). **Not the same:** the game's
   picture also makes warm bodies glow; ours only brightens what's there.
 - **Ballistic scope:** its reticle baked by `tools\togethermarks.py` from the game's own zoomed mesh (480 dark, 282 coloured; the eye at (0, 0.0348, -0.2580), FOV 5.8).
 - **Every sight's mark lies on the bullets' line** in together mode. Before, a sight without the gun's own fall was off it: a Kobra on the AKS-74u by up to 37 cm at 50 m.
 - **The M416** is drawn by the original's rifle path, which knew the ACOG alone: every other sight on it had an empty glass. It takes the same rows now
   (`skin_partlog.inl` `RifleSightOf`).
+  Its bullets leave along the line through that sight's glass (`skin_rifleline.inl`). On the irons' line they went under the mark: the Kobra's by 8.7 mm,
+  the IRNV's by 6.5, the ballistic scope's by 2.2; its ACOG was on it to 0.2 mm (the bench, 2026-12-24).
 - **Seen on the bench** through the glass: the Reflex on the M16A4 and the M416, the IRNV on the same two, the ballistic scope on the SVD. The lens said drawn:
   the Reflex on 9 other guns, the IRNV on 5, the ballistic scope on 5. The AKS-74u and the G36C have no Reflex in the game.
 

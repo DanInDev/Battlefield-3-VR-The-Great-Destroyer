@@ -32,13 +32,6 @@ struct RifleSight {
     LONG window[4] = {};
     scopezoom::Lens lens;
 };
-struct RifleGlass {  // the one looked through, for recoil's sight at the eye (skin::Sight)
-    uint32_t frame = 0;
-    size_t row = 0;
-    float z = 0.0f;  // on the gun
-    bool have = false;
-};
-RifleGlass g_rifleGlass;  // (under g_handsMutex)
 
 // Whether this draw of the M416's, its bones already moved with the gun, is one of a sight's, and what's done with it.
 bool RifleSightOf(ID3D11DeviceContext* ctx, const DrawKey& here, const float* bones, uint32_t frameNow, RifleSight& out) {
@@ -73,8 +66,8 @@ bool RifleSightOf(ID3D11DeviceContext* ctx, const DrawKey& here, const float* bo
             float toGun[12], onGun[3];
             if (Invert(t.gunPose, toGun)) {
                 TransformPoint(toGun, at, onGun);
-                if (std::isfinite(onGun[2]))
-                    g_rifleGlass = {frameNow, n, onGun[2], true};
+                if (grenadedraw::Finite(onGun, 3))
+                    g_rifleGlass = {frameNow, n, {onGun[0], onGun[1], onGun[2]}, true};
             }
             out.zoom = ScopeLens(ctx, t, t.gunPose, at, kSightsFall, radius, sight.power, SightReflex(sight), out.lens);
             out.lens.marks = SightMarks(sight, gun);

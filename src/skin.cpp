@@ -8591,6 +8591,8 @@ DWORD WINAPI ClearRifleSpread(LPVOID which) {
     return 0;
 }
 
+bool InTogether();
+#include "skin_rifleline.inl"  // (#78: the M416's bullets along the sight on it)
 bool DrawGun(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, INT base, size_t pass) {
     const Upload& u = t_upload;
     if (!u.resource || u.bytes.size() < kGunPrefix || !PlayersOwn(u.bytes))
@@ -8717,8 +8719,10 @@ bool DrawGun(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, INT ba
                 // wherever the head is (the camera is the soldier's, the eye the player's: leaning to the sights moved the sights off the bullets' line, the user's "little bit of an
                 // off aim", 2026-11-04).
                 static uint32_t s_bulletFrame = 0;  // once a frame
+                float shotLine[3];
+                RifleShotLine(g_frameSerial.load(std::memory_order_relaxed), shotLine);  // (the irons', or together its sight's: skin_rifleline.inl)
                 if (float bullet[3]; t.gun && pass == 0 && s_bulletFrame != g_frameSerial.load(std::memory_order_relaxed) && g_rifleShotOn.load(std::memory_order_relaxed) &&
-                    ShotStart(t, t.gunSeen, kRifleSightsAtMuzzle, bullet) && Length3(bullet[0], bullet[1], bullet[2]) < 3.0f) {
+                    ShotStart(t, t.gunSeen, shotLine, bullet) && Length3(bullet[0], bullet[1], bullet[2]) < 3.0f) {
                     s_bulletFrame = g_frameSerial.load(std::memory_order_relaxed);
                     for (int i = 0; i < 3; ++i)
                         bullet[i] += g_rifleShotBy[i].load(std::memory_order_relaxed);
@@ -19697,7 +19701,7 @@ bool Sight(SightNow& out) {
             name = gunprofile::NameOf(kind.shape);
         } else if (RifleInHand() && !LauncherDrawnLast() && !TrainPistolInHand()) {
             out.id = kWeapon.indexCount;
-            std::memcpy(out.line, kRifleSightsAtMuzzle, sizeof(out.line));
+            RifleShotLine(frameNow, out.line);
             out.up = g_rifleUp.load(std::memory_order_relaxed);
             out.eyeZ = kRifleZoomedEyeZ;
             out.rearZ = kRifleRearZ;
@@ -19714,7 +19718,7 @@ bool Sight(SightNow& out) {
             }
             // ... or, in together mode, any other sight fitted to it (skin_partlog.inl RifleSightOf).
             if (!out.haveGlass && g_rifleGlass.have && frameNow - g_rifleGlass.frame <= 2) {
-                out.glassZ = out.rearZ = g_rifleGlass.z;
+                out.glassZ = out.rearZ = g_rifleGlass.at[2];
                 out.haveGlass = true;
                 out.power = scopeOn > 1.0f ? kHeldSights[g_rifleGlass.row].power : 1.0f;
                 out.sight = static_cast<int>(g_rifleGlass.row);

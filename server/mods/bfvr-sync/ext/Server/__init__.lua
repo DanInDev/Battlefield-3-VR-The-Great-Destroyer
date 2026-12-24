@@ -324,6 +324,7 @@ Events:Subscribe('Player:Authenticated', function(player)
 end)
 -- (and again on each spawn: a client whose bridge came up late, or whose Lua was reloaded, has it within a life)
 Events:Subscribe('Player:Respawn', function(player)
+	ammo.given[player.id] = nil -- (the new life has the loadout's guns, not what 'give' fitted)
 	NetEvents:SendTo('bfvr:sync:recoil', player, recoil)
 	NetEvents:SendTo('bfvr:sync:points', player, points)
 	NetEvents:SendTo('bfvr:sync:autoreload', player, AutoReload.off)
@@ -427,14 +428,24 @@ local function straightPull(player, weapon)
 		return given.straight
 	end
 	local found = false
-	pcall(function()
-		local unlocks = player.weaponUnlocks[player.soldier.weaponsComponent.currentWeaponSlot + 1]
+	local ok, why = pcall(function()
+		local slot = player.soldier.weaponsComponent.currentWeaponSlot + 1
+		-- (a gun picked up isn't the loadout's: its parts can't be read, so it's worked as one without)
+		local own = player.weapons[slot]
+		if own == nil or SoldierWeaponUnlockAsset(own).weapon == nil or SoldierWeaponUnlockAsset(own).weapon.name ~= weapon.name then
+			return
+		end
+		local unlocks = player.weaponUnlocks[slot]
 		for i = 1, unlocks ~= nil and #unlocks or 0 do
 			if unlocks[i] ~= nil and string.find(UnlockAsset(unlocks[i]).name or '', 'StraightPull', 1, true) then
 				found = true
 			end
 		end
 	end)
+	if not ok and ammo.straightError == nil then
+		ammo.straightError = tostring(why) -- (said once, and in 'bfvr.sync loadout')
+		print('straight pull: the loadout not read: ' .. ammo.straightError)
+	end
 	return found
 end
 
@@ -888,6 +899,7 @@ Events:Subscribe('Player:Left', function(player)
 	ammo.forceVr[player.id] = nil
 	ammo.pouches[player.id] = nil
 	ammo.told[player.id] = nil
+	ammo.given[player.id] = nil
 end)
 
 -- ---- VR_Stand (test body; docs/VU-LUA.md "Answered 2026-12-01") ----
@@ -1506,6 +1518,25 @@ RCON:RegisterCommand('bfvr.sync', RemoteCommandFlag.RequiresLogin, function(comm
 			table.insert(out, (ResourceManager:SearchForDataContainer(args[i]) ~= nil and '+' or '-') .. args[i])
 		end
 		return { 'OK', table.concat(out, ' ') }
+	elseif what == 'loadout' then
+		-- (a bench test, #76: bfvr.sync loadout <player> <unlock path> <slot> [attachment unlock ...]: that gun fitted into the player's own loadout, as the
+		-- menu does it; in the hands from the next spawn on. 'give' never touches the loadout. Without a gun: what the loadout's slot 0 holds.)
+		local player = PlayerManager:GetPlayerByName(args[2] or '')
+		if player == nil then
+			return { 'InvalidArguments', 'bfvr.sync loadout <player> [<unlock path> <slot> [attachment ...]]' }
+		end
+		local ok, result = pcall(function()
+			if args[3] ~= nil then
+				local fitted = {}
+				for i = 5, #args do
+					table.insert(fitted, asset(args[i], UnlockAsset))
+				end
+				player:SelectWeapon(WeaponSlot['WeaponSlot_' .. (tonumber(args[4]) or 0)], asset(args[3], SoldierWeaponUnlockAsset), fitted)
+			end
+			local gun = gunOf(player)
+			return string.format('%s: straight pull %s, read %s', gun and gun.name or 'nothing in hand', tostring(gun ~= nil and straightPull(player, gun)), ammo.straightError or 'fine')
+		end)
+		return { 'OK', ok and result or ('error ' .. tostring(result)) }
 	elseif what == 'give' then
 		-- (a bench test, issue #38: bfvr.sync give <player> <unlock path, e.g. Weapons/M1014/U_M1014> [slot 0..9] [attachment unlock ...]: that
 		-- gun into the slot and in the hands, as the stand-in gets its rifle; with attachments fitted (issue #45: Weapons/M16A4/U_M16A4_RX01))
