@@ -525,6 +525,7 @@ std::atomic<int> g_armTrace{0};  // weapon.txt "armtrace N": for that many frame
 // weapon.txt "owntrace N" (issue #29, read only): for N seconds, once a second for each kind of the arms' and held guns' draws, what the player's-own
 // test sees at the draw (OwnTrace). GetTickCount64 when it ends, 0 off.
 std::atomic<ULONGLONG> g_ownTraceUntil{0};
+std::atomic<unsigned> g_gunPartRun{0};  // "gunpartlog <n>": its number, a new one saying every part again (NotePartPath)
 std::atomic<bool> g_gunPartLog{false};  // weapon.txt "gunpartlog": twice a second, each part of the rifle against its body, as the game has them
 // weapon.txt "partshift 7848 1 x y z": that part's bone (draw of that many indices) so far from where the game has it, before anything else looks at it: a pose of the game's on foot, to see which part is which. "partpin 0": seated, the parts left where the game has them.
 struct PartShift {
@@ -4190,7 +4191,10 @@ void ReadWeaponSelection() {
             line = next;
             continue;
         }
-        if (std::strstr(line, "gunpartlog")) {
+        if (const char* gp = std::strstr(line, "gunpartlog")) {
+            unsigned run = 0;  // ("gunpartlog 3": a new number and each draw is said again, tools/partrun.ps1's)
+            sscanf_s(gp + 10, "%u", &run);
+            g_gunPartRun = run;
             g_gunPartLog = true;
             line = next;
             continue;

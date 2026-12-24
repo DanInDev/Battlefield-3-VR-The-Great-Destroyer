@@ -1,4 +1,4 @@
-// #47: what becomes of each first-person draw of the player's own gun that isn't its body, said once per draw a launch (at most 60 lines), so the bench
+// #47: what becomes of each first-person draw of the player's own gun that isn't its body, said once per draw a launch or a new "gunpartlog <n>" (at most 60 lines), so the bench
 // shows which attachments ride the held gun and which stay where the game holds it. Included in skin.cpp before DrawHeldPart. Its draws come on the
 // deferred contexts' threads too: under its own lock.
 #include <mutex>
@@ -8,7 +8,10 @@
 inline void NotePartPath(char path, UINT kindBody, UINT count, UINT start) {
     static std::mutex s_lock;
     static std::unordered_set<uint64_t> s_said;
+    static unsigned s_run = 0;
     std::lock_guard hold(s_lock);
+    if (const unsigned run = g_gunPartRun.load(std::memory_order_relaxed); run != s_run)
+        s_run = run, s_said.clear();
     if (s_said.size() >= 60 || !s_said.insert((static_cast<uint64_t>(path) << 56) ^ (static_cast<uint64_t>(count) << 28) ^ start).second)
         return;
     if (path == 'R')
