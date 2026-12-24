@@ -1,0 +1,30 @@
+title the M16A4's locked bolt sent home by the trigger, on a server (#72; bf3vr.ini [together] trigger_bolt=1 before the client starts)
+# With trigger_bolt=0 the "sent the locked bolt home" lines must be missing and the gun stays at 30, unfired.
+bench set "standin 1"
+sim 0 left lost
+sim 0 right lost
+bench set "heldtest 0"
+rcon bfvr.sync give {me} Weapons/M16A4/U_M16A4 0
+bench key 1
+wait 6
+rcon bfvr.sync ammo {me} empty
+wait 1
+bench set "heldtest 1"
+log 8 Held magazine: near the well: going home by itself
+bench set "heldtest 0"
+wait 2
+rcon bfvr.sync ammo {me}
+answer M16A4 30/0
+sim 0 right 0.10 -0.50 -0.12 0 -20 0
+sim 0.6 right squeeze 1 over 0.1
+sim 0.9 right 0.15 -0.25 -0.35 0 0 0 over 0.3
+sim 3 right trigger 1
+sim 3.4 right trigger 0
+log 6 Held magazine: the trigger sent the locked bolt home: a round chambered
+rcon bfvr.sync ammo {me}
+answer M16A4 30/0
+sim 0 right trigger 1
+sim 0.05 right trigger 0
+wait 1
+rcon bfvr.sync ammo {me}
+answer M16A4 2[5-9]/0

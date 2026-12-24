@@ -317,6 +317,7 @@ void Load(HMODULE self) {
     s.togetherMenuLaser = ReadBool(L"together", L"menu_laser", s.togetherMenuLaser);
     s.togetherGunNotes = ReadBool(L"together", L"gun_notes", s.togetherGunNotes);
     s.togetherAFireMode = ReadBool(L"together", L"a_firemode", s.togetherAFireMode);
+    s.togetherTriggerBolt = ReadBool(L"together", L"trigger_bolt", s.togetherTriggerBolt);
     s.stickStepUp = ReadBool(L"controllers", L"stick_step_up", s.stickStepUp);
     s.togetherLightTrigger = ReadBool(L"together", L"light_trigger", s.togetherLightTrigger);
     s.togetherLightKey = std::clamp(static_cast<int>(ReadFloat(L"together", L"light_key", static_cast<float>(s.togetherLightKey))), 1, 0xFF);

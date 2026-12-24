@@ -112,6 +112,8 @@ bool HeldChamberEmpty();
 // frame sends the slide home and chambers a round. Any thread.
 bool HeldSlideStopReady();
 void HeldSlideStop(int by);
+// A rifle's bolt locked back on a fresh magazine that the trigger sends home ([together] trigger_bolt, #72): HeldSlideStop(2) asks for it too. Any thread.
+bool HeldTriggerBoltReady();
 // The game's own reload (X held) or a new life (newLife: its lid and belt as they come too): a round in a held gun's chamber.
 void HeldChambered(bool newLife);
 // The tube shotgun the mod counted is forgotten (ammo.cpp: a new life, a checkpoint, another level, a swap of the game's, out of the soldier's slots,
