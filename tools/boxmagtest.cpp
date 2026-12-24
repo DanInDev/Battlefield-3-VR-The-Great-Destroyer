@@ -518,6 +518,11 @@ void NotchOf(const Row& r) {
     const bool half = pull(false, 0.7f), shortOne = pull(true, 0.7f), full = pull(true, 0.9f), little = pull(false, 0.4f);
     Check(half && !shortOne && full && !little, "a pull to 70 %%: the campaign %d, together %d; to 90 %% together %d; to 40 %% the campaign %d", half, shortOne, full, little);
     f.fullStroke = false;
+    // Held open on its stop (the SVD's 11.31 of 13.54 cm, the M1911's 4.09 of 4.56, the 93R's 3.61 of 4.57): the last bit alone, at least a centimetre.
+    using handmag::FullPull;
+    Check(Near(FullPull(0.1354f, 0.1131f), 0.01f, 1e-4f) && Near(FullPull(0.0456f, 0.0409f), 0.01f, 1e-5f) && Near(FullPull(0.0457f, 0.0361f), 0.01f, 1e-5f) &&
+              Near(FullPull(0.10f, 0.0f), 0.085f, 1e-5f) && Near(FullPull(0.10f, 0.05f), 0.035f, 1e-5f),
+          "off its stop: the SVD %.1f cm, home %.1f of 10 cm", FullPull(0.1354f, 0.1131f) * 100, FullPull(0.10f, 0.0f) * 100);
 }
 
 int main() {

@@ -302,11 +302,17 @@ struct Frame {
     bool dropHeld = false;
     bool slideDrops = false;  // Gun::foreslide: sliding it out now lets the drum go (one is in, and no round of it waits to be chambered)
     bool fullStroke = false;  // together mode (#72): a lever chambers only near the end of its travel (kFullStroke), as the real bolt has to clear the magazine
+    float leverRest = 0.0f;   // ... how far back it's held open now (Gun::leverLock while run dry), 0 home: the hand's pull is counted from there
 };
 
-// As much of its travel as a lever with Frame::fullStroke has to be drawn: short of it, it rides home and feeds nothing. (As far as a notch asks; a
-// pistol's slide on its stop is at 0.9 of its travel, so this passes before it catches.)
-constexpr float kFullStroke = 0.85f;
+// As much of its travel as a lever with Frame::fullStroke has to come back to: short of it, it rides home and feeds nothing (as far as a notch asks). One
+// held open on its stop (Frame::leverRest) is most of the way there or past it (the SVD's 0.835, the pistols' about 0.9): what's left of the way, and at least
+// kOffStop, takes it off the stop.
+constexpr float kFullStroke = 0.85f, kOffStop = 0.01f;
+inline float FullPull(float travel, float rest) {
+    const float left = travel * kFullStroke - rest;
+    return rest > 0.0f && left < kOffStop ? kOffStop : left;
+}
 
 struct Result {
     int side = 0;               // whose hand the glove, fingers, fist, holding and events are (Frame::side; the last hand's on the frame it's let go of)

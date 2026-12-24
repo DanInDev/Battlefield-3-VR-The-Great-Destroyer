@@ -9,6 +9,7 @@
 
 #include "ammo.h"
 #include "effects.h"
+#include "handmag.h"
 #include "log.h"
 #include "skin.h"
 #include "sounds.h"
@@ -60,6 +61,7 @@ double g_releasedAt = -1.0;
 double g_lastTime = 0.0;
 int g_lastLoaded = -1;
 reload::Cover g_rifleCover;
+bool g_fullStroke = false;  // reload::FullStroke
 std::atomic<float> g_testPull{-1.0f};  // weapon.txt "pull 30": the handle drawn this far (m), a test
 std::atomic<float> g_handleBack{0.0f}, g_coverAngle{0.0f};  // what DrawGun draws
 bool g_chargeSounded = false;  // this pull of the handle has made its sound
@@ -119,6 +121,10 @@ bool Chamber(const char* how) {
 }
 
 namespace reload {
+
+void FullStroke(bool on) {
+    g_fullStroke = on;
+}
 
 float StepCover(Cover& cover, float dt, bool boltBack, float handle, bool quick) {
     // Snapped open by a shot or the bolt locking back, then shut; with the handle, as far open as the
@@ -234,7 +240,7 @@ void UpdateHands(const float* gunPose, const Hand hands[2], bool hasShape) {
         if (!have[g] || std::max(grip[g], trigger[g]) < 0.4f || Distance(palm[g], handleHere) > kHandleLost) {
             g_grabbedBy = -1;
             g_releasedAt = now;
-            if (g_maxPull >= kPullToCharge) {
+            if (g_maxPull >= (g_fullStroke ? kPullTravel * handmag::kFullStroke : kPullToCharge)) {
                 Chamber(g == 0 ? "charging handle pulled" : "charging handle pulled by the right hand");
                 if (!g_boltBack)  // the bolt goes home (empty, it stays caught back)
                     sounds::Play("bolt");

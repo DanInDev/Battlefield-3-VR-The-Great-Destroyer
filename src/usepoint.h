@@ -206,7 +206,7 @@ enum class GunHold : unsigned char {
 // seated magazine taken and not yet free, rocked or slid in its well (Result::hideSeated with Result::holding, not Result::pulledOut); leverTaken,
 // fist, leverBack: the Result's (the fist closed on the lever this frame; the fingers closed on it; how far back it's drawn now, m); leverTravel: the
 // gun's (Gun::leverTravel, m). The lever counts from its take while the fist stays on it, as long as the farthest it has been drawn since is under
-// kLeverToCharge of its travel (handmag.cpp's own: drawn so far and let go, a round is chambered; a handle drawn into its notch passes it first);
+// kLeverToCharge of its travel (handmag.cpp's own: drawn so far and let go, a round is chambered, in together mode only from handmag::kFullStroke on; a handle drawn into its notch passes it first);
 // once past, never again for that take. Anything else of the module's (a magazine in the hand or flying home, the lid, the belt): none.
 constexpr float kLeverToCharge = 0.5f;  // handmag.cpp's kLeverToCharge: as much of its travel as chambers a round (at4test t21s: the same there)
 struct PartWatch {
