@@ -780,6 +780,7 @@ float EyeFactor(const recoilguns::Row* row, const skin::SightNow& s) {
     case 9: column = 7; break;  // the ballistic scope (the M98B's, 10.28x): the 6x+ scopes' column (its data's 0.5)
     case 10: column = 3; break;  // the M145 (2.95x): the PK-A's column, its counterpart on the other side at the menu's same 3.4x (DERIVED: the M145
                                  // has no column of its own in table 4.4)
+    case 11: column = 1; break;  // the IRNV: a red dot at 1x, the red dots' column
     case skin::kM416AcogSight: column = 6; break;  // the M416's own ACOG on the M416
     default: column = !(s.power > 1.5f) ? 0 : s.power <= 2.5f ? 2 : s.power <= 5.0f ? 6 : 7; break;
     }

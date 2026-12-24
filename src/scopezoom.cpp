@@ -675,6 +675,7 @@ bool Begin(ID3D11DeviceContext* c, const Lens& lens, bool* marked) {
                 c->CopySubresourceRegion(g.copy, 0, box.left, box.top, 0, target, 0, &box);
             Constants k{};
             k.sharpen[0] = g_sharpen.load(std::memory_order_relaxed);
+            k.sharpen[1] = lens.night ? 1.0f : 0.0f;
             k.size[2] = anything || ownPicture ? 0.0f : 1.0f;  // its line's nowhere in the picture: dark glass
             if (ownPicture)
                 std::memcpy(k.second, secondRows, sizeof(k.second));

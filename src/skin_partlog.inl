@@ -24,6 +24,75 @@ inline void NotePartPath(char path, UINT kindBody, UINT count, UINT start) {
         Log("Gun parts: draw %u %u of the player's own gun while the M416 path is on: drawn where the game holds it (not yet learned as the M416's: its first 30 frames; or no fresh move of the gun: lying, flying, not held)", count, start);
 }
 
+// The held guns' sights (kHeldSights) on the M416, in together mode, where its loadout fits any of them (#78: before, its glass was empty of a mark and
+// showed nothing nearer). What DrawHeldPart does with a sight's draws, along the rifle's own sights' line (kSightsFall), as its ACOG's lens goes.
+struct RifleSight {
+    size_t row = 0;
+    bool zoom = false, cut = false, leaveOut = false;  // its glass is the lens; its body has the window; its own marks, the lens showing the real ones
+    LONG window[4] = {};
+    scopezoom::Lens lens;
+};
+struct RifleGlass {  // the one looked through, for recoil's sight at the eye (skin::Sight)
+    uint32_t frame = 0;
+    size_t row = 0;
+    float z = 0.0f;  // on the gun
+    bool have = false;
+};
+RifleGlass g_rifleGlass;  // (under g_handsMutex)
+
+// Whether this draw of the M416's, its bones already moved with the gun, is one of a sight's, and what's done with it.
+bool RifleSightOf(ID3D11DeviceContext* ctx, const DrawKey& here, const float* bones, uint32_t frameNow, RifleSight& out) {
+    std::lock_guard lock(g_handsMutex);
+    skin::HandTargets t = g_hands;
+    const float power = g_scopePower.load(std::memory_order_relaxed);
+    if (!g_handsOn || !t.gun || power <= 1.0f || !ToArms(t, ctx))
+        return false;
+    const unsigned gun = kWeapon.indexCount;
+    const int own = SightOwnRow(here, frameNow, gun);
+    for (size_t n = 0; n < std::size(kHeldSights); ++n) {
+        const HeldSight& sight = kHeldSights[n];
+        const bool body = here == sight.body || here == sight.depth;
+        if (body)
+            g_heldSightFrame[n] = frameNow;
+        const bool mine = own == static_cast<int>(n);
+        out.row = n;
+        if (mine && sight.ownMarks.indexCount && here == sight.ownMarks && frameNow - g_heldLensFrame[n] <= 1)
+            return out.leaveOut = true;
+        const bool glass = mine && here == sight.glass && scopezoom::InScene(ctx);
+        if ((!glass && !body && !(mine && SightPart(sight, here))) || SightRefused(sight, gun))
+            continue;
+        float at[3], lensAt[3];
+        const float* off = g_sightLensOff[n];
+        for (int i = 0; i < 3; ++i)
+            lensAt[i] = sight.eyepiece[i] + off[i];
+        TransformPoint(bones, lensAt, at);
+        const float radius = sight.radius + off[3];
+        if (glass) {
+            if (SayRefusedOnce(n, gun, true))  // (once a launch: tools\weaponrun.ps1 reads it, #96)
+                Log("Scope: the %s on the M416: its lens drawn (its row's)", kHeldSightNames[n]);
+            float toGun[12], onGun[3];
+            if (Invert(t.gunPose, toGun)) {
+                TransformPoint(toGun, at, onGun);
+                if (std::isfinite(onGun[2]))
+                    g_rifleGlass = {frameNow, n, onGun[2], true};
+            }
+            out.zoom = ScopeLens(ctx, t, t.gunPose, at, kSightsFall, radius, sight.power, SightReflex(sight), out.lens);
+            out.lens.marks = SightMarks(sight, gun);
+            out.lens.night = togethersights::Night(TogetherSight(sight));
+            NoteGlass(ctx, here);
+        } else if (sight.power > 1.5f) {
+            float vp[16];
+            int eye = -1;
+            out.cut = ViewOfDraw(ctx, vp, eye) && !(scopeview::PictureNow() && (eye == 0 || eye == 1)) &&
+                      ScopeWindow(ctx, vp, t.eyeInArms, t.gunPose, at, kSightsFall, radius, sight.power, out.window);
+            if (out.cut)
+                NoteLensHole(eye, out.window);
+        }
+        return out.zoom || out.cut;
+    }
+    return false;
+}
+
 // The M416 is drawn by the rifle's own path (DrawGun), which moves only its own draws and its rowed parts (kGunPartDraws); any other draw of its palette
 // (its suppressor 282, its other part 2178, on the bench 2026-12-22) came here and was drawn where the game holds it, floating off the gun in the hand.
 // Each now takes the move the gun's body took this frame (g_gunDelta, worked out from its bone 2 while a hand holds it), as DrawHeldPart moves a held
@@ -67,6 +136,25 @@ bool RideRiflePart(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, 
     for (UINT k = 0; k < kPaletteBones; ++k)
         MoveBy(delta, bones + k * 12);
     NoNearCut nearEye(ctx, !g_gunNearCut.load(std::memory_order_relaxed));  // (as the gun's body and a held gun's parts: no 6 cm cut at the cheek)
+    // A sight of the held guns' table on it (together mode: the campaign's M416 has its ACOG alone, DrawArms's).
+    RifleSight sight;
+    if (InTogether() && RifleSightOf(ctx, {count, start, base}, bones, frameNow, sight)) {
+        bool marked = false;
+        if (sight.zoom && scopezoom::Begin(ctx, sight.lens, &marked)) {
+            t_noHole = true;
+            DrawWithPalette(which, ctx, count, start, base, u.resource, t_part.data(), kGloveUploadSize);
+            t_noHole = false;
+            scopezoom::End(ctx);
+            if (marked) {
+                std::lock_guard lock(g_handsMutex);
+                g_heldLensFrame[sight.row] = frameNow;
+            }
+            if (!g_scopeGlassOver.load(std::memory_order_relaxed))
+                return true;
+        }
+        if (sight.leaveOut || (sight.cut && DrawWithWindow(which, ctx, count, start, base, u.resource, t_part.data(), sight.window)))
+            return true;
+    }
     if (!DrawWithPalette(which, ctx, count, start, base, u.resource, t_part.data(), kGloveUploadSize))
         return false;
     if (g_gunPartLog.load(std::memory_order_relaxed))

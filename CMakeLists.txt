@@ -1213,6 +1213,9 @@ add_executable(grenadefreetest tools/grenadefreetest.cpp)
 # closed on it later), a 4 m/s swing thrown at its speed along it (5 percent), stopped 0.1 s before still thrown, slow let go at the hand, opened
 # near its shoulder put back, tracking lost or the bag gone throwing nothing; the five gadgets' kinds by name, the mines set down and never thrown.
 add_executable(bagthrowtest tools/bagthrowtest.cpp)
+# The Reflex's, IRNV's and ballistic scope's lenses in together mode (src/togethersights.h, #78): one red dot on the line for any gun, the reticle baked from
+# the zoomed eye measured on our server, the night picture the IRNV's alone, and skin.cpp asking none of it in the campaign.
+add_executable(togethersightstest tools/togethersightstest.cpp)
 # When the launch report says the controllers won't vibrate (src/buzzreport.h, #17): a refused pulse alone, never a binding SteamVR doesn't name.
 add_executable(buzzreporttest tools/buzzreporttest.cpp)
 target_link_libraries(buzzreporttest PRIVATE openxr_loader)

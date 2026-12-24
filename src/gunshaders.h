@@ -22,7 +22,7 @@ cbuffer Lens : register(b0) {
     float4 view;          // the viewport: x, y, width, height
     float4 size;          // the copy's width, height; z 1: dark glass
     float4 marksAt;       // x: the sheet of this sight's markings per unit of slope; y: 1 with any
-    float4 sharpen;       // x: how much its edges are steepened
+    float4 sharpen;       // x: how much its edges are steepened; y 1: a night sight's glass
     float4 secondX, secondY, secondW;  // with its own picture: a way in the arms' space into that picture (scopeview.h)
 };
 Texture2D picture : register(t0);
@@ -162,6 +162,11 @@ float4 PS(float4 pos : SV_Position) : SV_Target {
     const float2 uv = (view.xy + at * view.zw) / size.xy;
     float3 color = size.z > 0.5 ? float3(0.0, 0.0, 0.0) : Nearer(uv);
 #endif
+    // A night sight (togethersights.h): the light amplified, the dark most of all, and shown in one green, as the game's own IRNV picture zoomed is.
+    if (sharpen.y > 0.5) {
+        const float light = sqrt(dot(Squeeze(color), float3(0.30, 0.59, 0.11)));
+        color = Unsqueeze(saturate(light * float3(0.04, 0.85, 0.28)));
+    }
     // Its lines, numbers and aim points, by the same slope: they stay on what's under them as the eye moves.
     if (marksAt.y > 0.5) {
         const float2 m = float2(0.5 + slope.x * marksAt.x, 0.5 - slope.y * marksAt.x);

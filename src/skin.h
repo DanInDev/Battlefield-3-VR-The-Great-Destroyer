@@ -612,7 +612,7 @@ struct SightNow {
     float eyeZ = 0.13f;      // the game's zoomed eye along z (the M416 0.148; the held guns 0.122-0.134)
     float power = 1.0f;      // the magnified sight drawn on it last frame (1: irons or a reflex, or the magnifying switched off)
     int sight = -1;          // which: kHeldSights' row (0 PSO-1, 1 PKS-07, 2 PK-A, 3 PK-AS, 4 Kobra, 5 EoTech, 6 the rifle scope, 7 the ACOG on a held gun: the
-                             // bridge M249's, the G3A3's; 8 the RX01; 9 the ballistic scope, the M98B's; 10 the M145), kM416AcogSight the M416's ACOG on the
+                             // bridge M249's, the G3A3's; 8 the RX01; 9 the ballistic scope, the M98B's; 10 the M145; 11 the IRNV), kM416AcogSight the M416's ACOG on the
                              // M416 (above every row), -1 none (irons)
     float glassZ = 0.0f;     // its rear glass along z (model), when haveGlass: any sight with glass drawn on it, magnifying or not (the Kobra's too)
     bool haveGlass = false;

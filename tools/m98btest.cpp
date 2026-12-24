@@ -463,6 +463,73 @@ void B9() {
           "B9", what);
 }
 
+// The Straight Pull Bolt (#76): the hand straight back and straight forward along the gun, never lifted. The bolt turns itself up before it comes back
+// and down once it's home; one whole cycle, never blocked. Let go of half way (in the turning, or drawn back) and taken again, it goes on without a jump.
+void B10() {
+    using namespace m98brows;
+    const auto pullTo = [](turnbolt::Frame& f, float back) {
+        const float grip[3] = {0.0f, 0.0f, -back};
+        HandAt(grip, 0.0f, 0.0f, f.hand);
+    };
+    const float whole = kBolt.travel + turnbolt::kCam;
+    turnbolt::Reset(turnbolt::Chamber::kFired);
+    Cycle c;
+    turnbolt::Frame f = Base(0, 5);
+    f.straight = true;
+    pullTo(f, 0.0f);
+    Note(c, turnbolt::Update(f));
+    f.squeeze = 1.0f;
+    Note(c, turnbolt::Update(f));
+    bool backUnturned = false;
+    for (int way = 0; way < 2; ++way)
+        for (float s = 0.0f; s <= whole + 1e-5f; s += 0.001f) {
+            pullTo(f, way ? whole - s : s);
+            const turnbolt::Result r = turnbolt::Update(f);
+            Note(c, r);
+            backUnturned = backUnturned || (r.back > 0.0f && r.lift < kBolt.lift - 1e-4f);
+        }
+    pullTo(f, 0.0f);
+    Note(c, turnbolt::Update(f));
+    const bool fires = c.last.canFire && turnbolt::Fire();
+    // The same hand without the part: held by its lugs.
+    turnbolt::Reset(turnbolt::Chamber::kFired);
+    turnbolt::Frame n = Base(0, 5);
+    pullTo(n, 0.0f);
+    turnbolt::Update(n);
+    n.squeeze = 1.0f;
+    turnbolt::Update(n);
+    pullTo(n, 0.05f);
+    const turnbolt::Result plain = turnbolt::Update(n);
+    // Let go at two places and taken again where its knob is: no jump.
+    float jump = 0.0f;
+    for (const float at : {0.012f, 0.06f}) {
+        turnbolt::Reset(turnbolt::Chamber::kFired);
+        turnbolt::Frame h = Base(0, 5);
+        h.straight = true;
+        pullTo(h, 0.0f);
+        turnbolt::Update(h);
+        h.squeeze = 1.0f;
+        turnbolt::Update(h);
+        pullTo(h, at);
+        const turnbolt::Result was = turnbolt::Update(h);
+        h.squeeze = 0.0f;
+        turnbolt::Update(h);
+        HandAt(kOnKnob, was.lift, was.back, h.hand);
+        h.squeeze = 1.0f;
+        const bool taken = turnbolt::Update(h).taken;
+        const turnbolt::Result now = turnbolt::Update(h);
+        jump = std::max({jump, taken ? 0.0f : 1.0f, std::fabs(now.back - was.back), std::fabs(now.lift - was.lift)});
+    }
+    char what[400];
+    std::snprintf(what, sizeof(what), "straight pull: taken %d, unlocked %d, thrown %d, fed %d, to %.4f m, home %d, chambered %d, turned down %d, blocked %d, back unturned %d, "
+                                      "fires %d; without the part held %d; taken again, a jump of %.5f",
+                  c.taken, c.unlocked, c.thrown, c.fed, c.mostBack, c.home, c.chambered, c.turnedDown, c.blocked, backUnturned, fires, plain.blocked, jump);
+    Check(c.taken && c.unlocked == 1 && c.thrown == 1 && c.fed == 1 && Near(c.mostBack, kBolt.travel, 0.0011f) && c.home == 1 && c.chambered == 1 &&
+              c.turnedDown == 1 && c.blocked == 0 && !backUnturned && fires && plain.blocked && plain.back == 0.0f && jump < 1e-4f,
+          "B10", what);
+    turnbolt::Reset(turnbolt::Chamber::kEmpty);
+}
+
 // ---------------------------------------------------------------- S: the sources
 
 std::string ReadText(const std::string& path) {
@@ -500,7 +567,7 @@ void S1(const std::string& src) {
                          Has(skin, "m98brows::kSpreadRow + 1 == asvalrows::kSpreadRow")) &&  // (the AS Val's row after it since 2026-12-09)
                         Has(skin, "scarhrows::kSpreadRow + 1 == m98brows::kSpreadRow");
     const bool sight = Has(skin, "m98brows::kScopeRadius, m98brows::kScopePower, nullptr, {}, {}, false, BallisticMarksOn, BallisticWhyNot, m98brows::kBody},") &&
-                       Has(skin, "\"ballistic scope\", \"M145\"};") && Has(skin, "constexpr const scopemarks::Marks* BallisticMarksOn(unsigned) {\n    return nullptr;");
+                       Has(skin, "\"ballistic scope\", \"M145\", \"IRNV\"};") && Has(skin, "constexpr const scopemarks::Marks* BallisticMarksOn(unsigned) {\n    return nullptr;");
     // The ballistic scope's sight row and its points in gunbodies::kAttach only with the M98B the gun in hand, lying or flying (HeldSight::onlyOn, its
     // body): with "m98b" off no gun is, so in a switch's 30 frames from a held gun to the game's own M98B its scope is no sight and no attachment of
     // that gun's, as before its rows (the review of 2026-12-02). Every place that takes a sight's draw or an attachment asks it: the lying gun's own
@@ -890,7 +957,7 @@ int main(int argc, char** argv) {
     T1(), T2(), T3();
     B1B2(1, m98brows::kKnob[0] < 0.0f ? kOnKnob : kOverTop, "B1");
     B1B2(0, kOverTop, "B2");
-    B3(), B4(), B5(), B6(), B7(), B8(), B9();
+    B3(), B4(), B5(), B6(), B7(), B8(), B9(), B10();
     S1(src);
     M1(dir), M2(dir), M3(dir), F1(dir);
     std::printf("m98btest: %d checks, %d failed, %d skipped\n", g_counted, g_failed, g_skipped);

@@ -322,16 +322,18 @@ int main(int argc, char** argv) {
                   launcherUp = Count(skin, "return HeldUp(HeldKindNow(), g_frameSerial.load(std::memory_order_relaxed));"),
                   sight = Count(skin, "out.up = HeldUp(kind, frameNow);"), bullets = Count(skin, "const float heldUp = HeldUp(kind, frameNow);"),
                   eye = Count(skin, "out.eyeZ = line->eye[2];"),
-                  lens = Count(skin, "const float lineFall = measured ? std::tan(sightlines::Up(*measured) * 3.14159265f / 180.0f) : fall;"),
+                  // (Together mode, #78: every sight without a measured line along the gun's own, togethersights.h; the campaign's as before, its fall.)
+                  lens = Count(skin, "const float lineFall = measured ? std::tan(sightlines::Up(*measured) * 3.14159265f / 180.0f)") *
+                         Count(skin, ": InTogether() ? std::tan(kind.up * 3.14159265f / 180.0f)") * Count(skin, "                                                      : fall;"),
                   lensUse = Count(skin, "at, lineFall, radius, sight.power,"), kindUp = Count(skin, "kind.up"), oldUp = Count(skin, "out.up = kind.up;");
         std::snprintf(what, sizeof(what),
                       "a5 skin.cpp: weapon.txt \"kobraline\" off at the start (%d), read (%d), off again with its line gone (%d), set and said (%d); the measured line only "
                       "with it (%d, %d); the marks the line's first (%d); the held gun's up HeldUp's (its row's without: %d) in HeldNow (%d), LauncherUp (%d), recoil's "
-                      "Sight (%d), the bullets (%d); recoil's eye the line's (%d); the lens along the line (%d, both lenses %d); kind.up read %d times (the fallback and "
+                      "Sight (%d), the bullets (%d); recoil's eye the line's (%d); the lens along the line (%d, both lenses %d); kind.up read %d times (the fallback, together mode's and "
                       "the rows' own fall), as before nowhere (%d)",
                       startsOff, word, offAgain, set, gated, heldLine, marksFirst, upFallback, heldNow, launcherUp, sight, bullets, eye, lens, lensUse, kindUp, oldUp);
         Check(startsOff == 1 && word == 1 && offAgain == 1 && set == 1 && gated == 1 && heldLine == 1 && marksFirst == 1 && upFallback == 1 && heldNow == 1 &&
-                  launcherUp == 1 && sight == 1 && bullets == 1 && eye == 1 && lens == 1 && lensUse == 2 && kindUp == 2 && oldUp == 0,
+                  launcherUp == 1 && sight == 1 && bullets == 1 && eye == 1 && lens == 1 && lensUse == 2 && kindUp == 3 && oldUp == 0,
               what);
     }
 
