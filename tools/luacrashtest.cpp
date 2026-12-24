@@ -62,6 +62,13 @@ int main() {
     }
     g_api = Find(lua);
     Check(g_api.Has(), "5 VU's lua.dll: lua_getstack and lua_getinfo found by name");
+    static uintptr_t junk[64];
+    for (int i = 0; i < 64; ++i)
+        junk[i] = i % 2 ? 0x10 : reinterpret_cast<uintptr_t>(junk);
+    char none[200] = "x";
+    const uintptr_t bad[] = {0x00010004, 0x00010004, reinterpret_cast<uintptr_t>(junk), reinterpret_cast<uintptr_t>(junk)};
+    Tell(g_api, bad, 4, none, sizeof(none));
+    Check(Calls(g_api, 0x00010004, none, sizeof(none)) == 0 && !none[0], "5b words that are no state: nothing told, and no fault gets out");
     auto newState = reinterpret_cast<void*(__cdecl*)()>(GetProcAddress(lua, "?luaL_newstate@@YAPAUlua_State@@XZ"));
     auto load = reinterpret_cast<int(__cdecl*)(void*, const char*, size_t, const char*, const char*)>(GetProcAddress(lua, "?luaL_loadbufferx@@YAHPAUlua_State@@PBDI11@Z"));
     auto call = reinterpret_cast<int(__cdecl*)(void*, int, int, int, intptr_t, void*)>(GetProcAddress(lua, "?lua_pcallk@@YAHPAUlua_State@@HHHHP6AH0HH@Z@Z"));

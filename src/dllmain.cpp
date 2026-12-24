@@ -267,14 +267,14 @@ LONG WINAPI OnCrash(EXCEPTION_POINTERS* info) {
     Log("%s", words);
     // VU's client scripts by file and line, when one of them was running (luacrash.h).
     if (const luacrash::Api lua = luacrash::Find(GetModuleHandleW(L"lua.dll")); lua.Has()) {
-        uintptr_t first[96] = {};
+        static uintptr_t first[96];  // (static: a stack that overflowed has no room for them)
         int read = 0;
         __try {
             for (; read < 96; ++read)
                 first[read] = stack[read];
         } __except (EXCEPTION_EXECUTE_HANDLER) {
         }
-        char calls[900];
+        static char calls[900];
         const int told = luacrash::Tell(lua, first, read, calls, sizeof(calls));
         Log("CRASH? VU's Lua: %s", told ? calls : "no script on this stack");
     }

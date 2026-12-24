@@ -1,8 +1,9 @@
 # Hit boxes and the drawn pose (#9)
 
-**A shot hits a VR player where they are drawn (2026-12-24).** The bones that decide damage follow the pose the shooter's client draws on the soldier
-(`SetLocalTransform`, bfvr-sync's skeleton.lua), not the game's own animation. A head leaned out of cover is hit where it shows, and no longer where the
-animation would have it.
+**The head's hit box follows the drawn pose, for leans of about 20 cm (2026-12-24, the bench).** The bone that decides a head hit goes with the pose the
+shooter's client draws on the soldier (`SetLocalTransform`, bfvr-sync's skeleton.lua), not with the game's own animation: the head hits' mean moved 20 cm
+left with a bot drawn leaning left and 19 cm right with it drawn leaning right. A bot wearing a made-up lean stood in for a VR player, in the open; a VR
+player leaning out of cover hasn't been shot at.
 
 ## Measured
 
@@ -16,7 +17,8 @@ head's read on the shooter's client as its bullets met the soldier (the median o
 | leaning left (`fake leanleft`) | +0.09, +0.07, +0.20, +0.19 | 0.00 and +0.30 | +0.16 (10 hits) |
 | leaning right (`fake leanright`) | -0.25, -0.31, -0.26, -0.24 | -0.36 and -0.06 | -0.23 (10 hits) |
 
-Two more head hits leaning left came at +0.48, the sweep's first step, where the bot may not have been in its place yet: left out. In a sweep before these an
+**Unexplained:** two of the twelve head hits leaning left came at +0.48, 28 cm past the furthest drawn head, both in the sweep's first step; they aren't in
+the table (with them the mean is +0.22). Perhaps the bot wasn't in its place yet: not checked. In a sweep before these an
 upright bot's shoulders and arms were hit out to 24 cm. Not measured: other players' clients (each draws the pose itself, so each should do the same), the
 arms alone, more than 4 m, a moving target.
 
