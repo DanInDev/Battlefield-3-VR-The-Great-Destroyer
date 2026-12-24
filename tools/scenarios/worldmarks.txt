@@ -4,6 +4,9 @@ title a hit marks the enemy, a kill turns it red with its points beside the barr
 # marks_shot1 to 7 (a white cross where a bullet struck, red on the kill, "+100 KILL" right of the barrel's end), marks_brow (our stand-in's mark,
 # the spotted bot's), marks_down (none). The bot is held 4 m ahead 6 s a time; the gun looks 9 degrees down at it.
 needs ini wrist_panels\s*=\s*1
+# (MP_Subway's street, flat and free, where the mortar's scenario stands.)
+rcon bfvr.grenade put {me} -160.09 64.484 -496.69
+wait 2
 rcon bfvr.sync stand off
 rcon bfvr.sync give {me} Weapons/M16A4/U_M16A4 0
 rcon bfvr.sync ammo {me} in
@@ -40,7 +43,8 @@ sim 4.90 right trigger 1
 sim 4.98 right trigger 0
 sim 5.20 save marks_shot7
 sim 6 say shot
-log 2 World marks: a hit at .*: drawn
+# (killed by the first bullet: a kill's mark at once)
+log 2 World marks: a (hit|kill) at .*: drawn
 log 1 World marks: a kill at .*: drawn
 log 1 World marks: "\+1\d0 (KILL|HEADSHOT)" right of the barrel's end
 never 0 World marks: .* low in the view
