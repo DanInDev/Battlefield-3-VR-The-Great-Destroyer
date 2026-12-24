@@ -277,7 +277,7 @@ LONG WINAPI OnCrash(EXCEPTION_POINTERS* info) {
         static char calls[900];
         const int told = luacrash::Tell(lua, first, read, calls, sizeof(calls));
         Log("CRASH? VU's Lua: %s%s", told ? calls : "no script on this stack",
-            told && !luacrash::Through(GetModuleHandleW(L"lua.dll"), first, read) ? " (left over: lua.dll wasn't running, the crash is elsewhere)" : "");
+            told && !luacrash::Through(GetModuleHandleW(L"lua.dll"), first, read) ? " (maybe left over: no lua.dll address in the stack's first 96 words)" : "");
     }
     return HandOn(info);
 }

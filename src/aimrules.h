@@ -769,11 +769,10 @@ inline uint64_t SearchAgainMs(uint64_t sinceLoss) {
 
 // A nudged angle to be put back: what stands there now is the nudge still, or a turn the game added to it. Never a zero (or a small whole number read as an
 // angle): a pitch of -0.0285 nudged to 0.0015 has 0 within reach, and the memory was a new object's by then, its empty pointer made -0.03 by the undoing; the
+// (A true look nudged to exactly 0 stays 0.03 off till it's next written: the lesser harm.) The
 // game crashed on it five seconds later as it threw the object away (2026-12-24, vu.exe+9EB9F7 writing BCF5C297: BCF5C28F is -0.03, at the candidate's pitch).
 inline bool NudgeStill(float now, float nudged, float nudge) {
-    if (std::fabs(now) < 1e-6f && std::memcmp(&now, &nudged, sizeof(now)) != 0)
-        return false;
-    return std::fabs(now - nudged) < std::fabs(nudge) * 0.3f;
+    return std::fabs(now) >= 1e-6f && std::fabs(now - nudged) < std::fabs(nudge) * 0.3f;
 }
 
 // A look within kNotZero of level or of straight ahead reads as memory's zeros (Proves never nudges a zero, and the first pass doesn't run at all: "exactly

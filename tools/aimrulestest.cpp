@@ -833,9 +833,8 @@ int main() {
         const float made = none - 0.03f;
         uint32_t madeWord = 0;
         std::memcpy(&madeWord, &made, sizeof(madeWord));
-        const bool undone = aimrules::NudgeStill(pitchNudged, pitchNudged, 0.03f) && aimrules::NudgeStill(pitchNudged + 0.004f, pitchNudged, 0.03f) && aimrules::NudgeStill(1.03f, 1.03f, 0.03f) &&
-                            aimrules::NudgeStill(0.0f, 0.0f, -0.03f);
-        const bool left = !aimrules::NudgeStill(none, pitchNudged, 0.03f) && !aimrules::NudgeStill(-0.0f, pitchNudged, 0.03f) && !aimrules::NudgeStill(small3, pitchNudged, 0.03f) &&
+        const bool undone = aimrules::NudgeStill(pitchNudged, pitchNudged, 0.03f) && aimrules::NudgeStill(pitchNudged + 0.004f, pitchNudged, 0.03f) && aimrules::NudgeStill(1.03f, 1.03f, 0.03f);
+        const bool left = !aimrules::NudgeStill(0.0f, 0.0f, -0.03f) && !aimrules::NudgeStill(none, pitchNudged, 0.03f) && !aimrules::NudgeStill(-0.0f, pitchNudged, 0.03f) && !aimrules::NudgeStill(small3, pitchNudged, 0.03f) &&
                           !aimrules::NudgeStill(pitchNudged + 0.02f, pitchNudged, 0.03f);
         Report("8i", "a nudge isn't taken back off an empty pointer", undone && left && madeWord == 0xBCF5C28F && source.find("aimrules::NudgeStill(now, nudged, nudge)") != std::string::npos,
                "undone %d, a zero left alone %d; it would have become %08X, the crash's word", undone, left, madeWord);
