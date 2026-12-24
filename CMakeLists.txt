@@ -345,6 +345,9 @@ add_executable(bipodtest tools/bipodtest.cpp)
 # lua.dll (SKIPs without it) a script whose C function crashes, its calls told by file and line.
 add_executable(luacrashtest tools/luacrashtest.cpp)
 
+# Which of the game's access violations the log tells as they happen (src/firstchance.h, #137): the game's own code only, each place once, eight in all.
+add_executable(firstchancetest tools/firstchancetest.cpp)
+
 # Each magazine keeps its own rounds (bfvr-sync's ext/Shared/magazinerounds.lua, #72): the file itself run in VU's own lua.dll (SKIPs without it) through
 # part-used magazines, an ammo box, single rounds taken, and a whole pouch shot out with no round made or lost.
 add_executable(magazineroundstest tools/magazineroundstest.cpp)
