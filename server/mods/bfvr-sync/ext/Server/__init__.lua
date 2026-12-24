@@ -324,7 +324,6 @@ Events:Subscribe('Player:Authenticated', function(player)
 end)
 -- (and again on each spawn: a client whose bridge came up late, or whose Lua was reloaded, has it within a life)
 Events:Subscribe('Player:Respawn', function(player)
-	ammo.given[player.id] = nil -- (the new life has the loadout's guns, not what 'give' fitted)
 	NetEvents:SendTo('bfvr:sync:recoil', player, recoil)
 	NetEvents:SendTo('bfvr:sync:points', player, points)
 	NetEvents:SendTo('bfvr:sync:autoreload', player, AutoReload.off)
@@ -900,6 +899,9 @@ Events:Subscribe('Player:Left', function(player)
 	ammo.pouches[player.id] = nil
 	ammo.told[player.id] = nil
 	ammo.given[player.id] = nil
+end)
+Events:Subscribe('Player:Respawn', function(player)
+	ammo.given[player.id] = nil -- (the new life has the loadout's guns, not what 'give' fitted)
 end)
 
 -- ---- VR_Stand (test body; docs/VU-LUA.md "Answered 2026-12-01") ----
