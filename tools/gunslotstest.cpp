@@ -7,10 +7,14 @@
 //      no number, nothing at all (a space ends the request's path: s6)
 //   s6 the request line's end: the path stops at its space (" HTTP/1.1") or a line's end
 //   s7 percent-encoded as VU's HTTP client sends it (%7C for '|'); a broken escape, or one that makes a space or a control letter, refused
+//   s9 GET /gun/serials/: which weapon each slot holds, ten numbers
+//   s10 the server mod's version the same in mod.json, its server part and its client part (the client's stood at 0.2.24 for nine versions)
 // The exit code is the failures.
 
 #include <cstdio>
 #include <cstring>
+#include <fstream>
+#include <iterator>
 #include <string>
 
 #include "../src/gunslots.h"
@@ -22,6 +26,18 @@ void Check(bool ok, const char* id, const char* what) {
     std::printf("%-3s %s  %s\n", id, ok ? "PASS" : "FAIL", what);
     if (!ok)
         ++g_failures;
+}
+
+std::string VersionIn(const char* file, const char* before, char end) {  // what stands between them, "" if it isn't there
+    const std::string path = std::string(__FILE__);
+    const std::string root = path.substr(0, path.find_last_of("\\/") + 1) + "../server/mods/bfvr-sync/";
+    std::ifstream in(root + file, std::ios::binary);
+    const std::string all{std::istreambuf_iterator<char>(in), {}};
+    const size_t at = all.find(before);
+    if (at == std::string::npos)
+        return "";
+    const size_t from = at + std::strlen(before), to = all.find(end, from);
+    return to == std::string::npos ? "" : all.substr(from, to - from);
 }
 
 bool AllEmpty(const gunslots::Slots& s, int from) {
@@ -124,6 +140,19 @@ int main() {
         const bool cut = s.For(21500, 1500);
         Check(nothing && early && due && same && back && other && none && cut, "s8",
               "the gun in the hands steady 1.5 s by slot and name; a switch, another gun in the slot or none starts it again; a cut name stays the same");
+    }
+    {
+        gunslots::Serials n;
+        const bool ok = gunslots::ParseSerials("0.7.4294967295.0.0.0.0.0.0.12 HTTP/1.1", n) && n.of[0] == 0 && n.of[1] == 7 && n.of[2] == 4294967295u && n.of[9] == 12;
+        int refused = 0;
+        for (const char* bad : {"", "1.2.3", "0.0.0.0.0.0.0.0.0.4294967296", "0.0.0.0.0.0.0.0.0.0.0", "0.0.0.0.0.0.0.0.0.x", "0..0.0.0.0.0.0.0.0", "-1.0.0.0.0.0.0.0.0.0"})
+            refused += !gunslots::ParseSerials(bad, n) && n.of[1] == 0;
+        Check(ok && refused == 7 && !gunslots::ParseSerials(nullptr, n), "s9", "which weapon each slot holds: ten numbers; anything else refused, none kept");
+    }
+    {
+        const std::string mod = VersionIn("mod.json", "\"Version\": \"", '"'), server = VersionIn("ext/Server/__init__.lua", "local MOD_VERSION = '", '\''),
+                          client = VersionIn("ext/Client/__init__.lua", "local MOD_VERSION = '", '\'');
+        Check(!mod.empty() && mod == server && mod == client, "s10", ("the server mod's version: mod.json " + mod + ", its server part " + server + ", its client part " + client).c_str());
     }
     std::printf("%d failed\n", g_failures);
     return g_failures;

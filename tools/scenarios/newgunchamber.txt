@@ -1,0 +1,48 @@
+title a gun put away with a fresh magazine but its handle not drawn is still empty when it's back; another of its kind from the server fires at once (#72)
+# The FAMAS shot empty, a fresh magazine put in by the scripted left hand, stopped before it reaches the handle.
+bench set "standin 1"
+sim 0 left lost
+sim 0 right lost
+bench set "heldtest 0"
+rcon bfvr.sync give {me} Weapons/XP1_FAMAS/U_FAMAS 0
+bench key 1
+log 8 Rifle: its scatter's numbers found in [1-9]
+wait 4
+rcon bfvr.sync ammo {me} empty
+wait 1
+bench set "heldtest 1"
+log 9 Held magazine: (rocked|slid|pushed|clicked|went) ?\w* ?home
+bench set "heldtest 0"
+wait 1
+# Put away, drawn again: the same gun, still nothing in its chamber.
+bench key 2
+wait 3
+bench key 1
+wait 2
+sim 0 right 0.10 -0.50 -0.12 0 -20 0
+sim 0.6 right squeeze 1 over 0.1
+sim 0.9 right 0.15 -0.25 -0.35 0 0 0 over 0.3
+wait 3
+mark
+sim 0 right trigger 1
+sim 0.1 right trigger 0
+log 3 Input: the trigger didn't fire: the chamber is empty: pull the lever
+# Another FAMAS from the server, the pistol in hand meanwhile: loaded, and it fires.
+sim 0 right squeeze 0
+bench key 2
+wait 3
+rcon bfvr.sync give {me} Weapons/XP1_FAMAS/U_FAMAS 0
+wait 1
+bench key 1
+wait 3
+sim 0 right 0.10 -0.50 -0.12 0 -20 0
+sim 0.6 right squeeze 1 over 0.1
+sim 0.9 right 0.15 -0.25 -0.35 0 0 0 over 0.3
+wait 3
+rcon bfvr.sync ammo {me}
+answer XP1_FAMAS/\S+ 26/
+sim 0 right trigger 1
+sim 0.12 right trigger 0
+wait 1
+rcon bfvr.sync ammo {me}
+answer XP1_FAMAS/\S+ (?!26/)\d+/

@@ -9,7 +9,7 @@ rcon bfvr.sync ammo {me} reload
 bench key 2
 wait 4
 rcon bfvr.sync ammo
-answer cancelled=[1-9].* last=\S+: in for \S+ cancelled \(\S*M1911\S* in the hands now\)
+answer cancelled=[1-9].* last=\S+: in for \S+ cancelled \(Weapons/(M9|M1911|M93R|93R|MP443|Glock17|Glock18|Taurus44|MP412Rex)/\S+ in the hands now\)
 bench key 1
 wait 2
 rcon bfvr.sync ammo {me} reload

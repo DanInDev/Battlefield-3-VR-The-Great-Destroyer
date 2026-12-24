@@ -108,6 +108,7 @@ std::atomic<bool> g_srvStraight{false};  // the gun in hand has its Straight Pul
 // The soldier's slots as the client Lua last told them (GET /gun/slots/...; issue #30).
 std::mutex g_slotsLock;
 gunslots::Slots g_slots;
+gunslots::Serials g_serials;  // (GET /gun/serials/...: which weapon each slot holds, #72)
 bool g_slotsTold = false;
 // The round's objectives as the client Lua last told them (GET /objectives/...: the scout's look's markers, objmarks.h).
 std::mutex g_objLock;
@@ -271,6 +272,15 @@ void Answer(SOCKET client) {
         }
         status = ok ? 200 : 400;
         body = ok ? "slots" : "bad";
+    } else if (std::strncmp(request, "GET /gun/serials/", 17) == 0) {
+        gunslots::Serials serials;
+        const bool ok = gunslots::ParseSerials(request + 17, serials);
+        {
+            std::lock_guard<std::mutex> hold(g_slotsLock);
+            g_serials = serials;
+        }
+        status = ok ? 200 : 400;
+        body = ok ? "serials" : "bad";
     } else if (std::strncmp(request, "GET /mod/version/", 17) == 0) {
         // The server's bfvr-sync version, as its client Lua (downloaded from that server) tells it (docs/MULTIPLAYER.md: the same build on
         // every side). Logged on a change, with this DLL's commit; one older than kServerModNeeded is said loudly: its pose line or paths
@@ -477,6 +487,11 @@ bool ServerAmmoTold(int& loaded, int& spare, int& capacity) {
 
 int ServerGrenades() { return g_srvGrenades.load(); }
 bool ServerStraightPull() { return g_srvStraight.load(); }
+
+uint32_t GunSerial(int slot) {
+    std::lock_guard<std::mutex> hold(g_slotsLock);
+    return slot >= 0 && slot < gunslots::kSlots ? g_serials.of[slot] : 0u;
+}
 
 bool GunSlots(gunslots::Slots& out) {
     std::lock_guard<std::mutex> hold(g_slotsLock);
