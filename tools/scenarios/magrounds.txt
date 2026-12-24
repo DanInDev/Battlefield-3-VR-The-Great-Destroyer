@@ -1,0 +1,20 @@
+title each magazine keeps its own rounds: a half-used one put back comes out half, on a server (#72)
+bench set "standin 1"
+sim 0 left lost
+sim 0 right lost
+bench set "heldtest 0"
+rcon bfvr.sync ammo {me} vr on
+rcon bfvr.sync give {me} Weapons/M16A4/U_M16A4 0
+bench key 1
+wait 4
+rcon bfvr.sync ammo {me} empty
+rcon bfvr.sync ammo {me} box 60
+wait 1
+rcon bfvr.sync ammo {me} in
+answer M16A4 30/0
+rcon bfvr.sync ammo {me} out
+answer M16A4 1/0 .*mags=30(\+30)*\+29
+rcon bfvr.sync ammo {me} in
+answer M16A4 31/0 .*mags=(30\+)*29
+rcon bfvr.sync ammo mags off
+rcon bfvr.sync ammo mags on

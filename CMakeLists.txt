@@ -345,6 +345,10 @@ add_executable(bipodtest tools/bipodtest.cpp)
 # lua.dll (SKIPs without it) a script whose C function crashes, its calls told by file and line.
 add_executable(luacrashtest tools/luacrashtest.cpp)
 
+# Each magazine keeps its own rounds (bfvr-sync's ext/Shared/magazinerounds.lua, #72): the file itself run in VU's own lua.dll (SKIPs without it) through
+# part-used magazines, an ammo box, single rounds taken, and a whole pouch shot out with no round made or lost.
+add_executable(magazineroundstest tools/magazineroundstest.cpp)
+
 # The M98B as a held gun and the turn bolt by hand (Operation Guillotine's bank; src/m98brows.h, src/turnbolts.h: the M98B's row the mod's only with
 # weapon.txt "m98b 1"; src/turnbolt.cpp, the bolt by hand, in play for the M98B, the M40A5 and the SV-98: src/turnboltrows.h): its rows in order, the turn
 # bolt family's table, the three bolts against their recordings, the bolt's lift, back, forward and down by either hand through its own module, the

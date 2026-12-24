@@ -16,6 +16,7 @@
 --                                        VR players' pouch, a player's gun, a test
 
 local STAND = 'VR_Stand'
+local MagazineRounds = require('__shared/magazinerounds')
 local AutoReload = require('__shared/autoreload') -- (#130; before the join and spawn handlers that tell its state)
 local reports = {}
 local stats = { seen = 0, passed = 0, refused = 0, clamped = 0, relayed = 0, thinned = 0, kinds = {} }
@@ -341,7 +342,7 @@ end)
 -- stops sending poses (headset off, a flat player) gets the pouch back in the gun's count.
 -- Anything it can't do (off, no gun, its magazine unknown) answers 'tap': the VR mod presses the game's own reload.
 
-local ammo = { on = true, pouch = true, minSwap = 0.8, applied = 0, taps = 0, ignored = 0, last = '-', outAt = {}, pending = {},
+local ammo = { on = true, pouch = true, mags = true, minSwap = 0.8, applied = 0, taps = 0, ignored = 0, last = '-', outAt = {}, pending = {},
 	vrAt = vrAt, pouches = {}, pouchSince = 0, told = {}, forceVr = {}, loadedWas = {}, undone = 0, cancelled = 0, downAt = {}, kits = {}, carried = 0 }
 
 local function firingData(weapon)
@@ -560,6 +561,35 @@ local function tap(player, why)
 	NetEvents:SendTo('bfvr:sync:ammo:tap', player, why)
 end
 
+-- The tube shotguns (issue #38): loaded a shell at a time, by blueprint name (lower case, a part of it). The 870 MCS, M1014 and DAO-12
+-- are recoilguns.h's names; the SPAS-12's is a guess (not yet seen on the bench). The Saiga and USAS take magazines.
+local tubeGuns = { 'remington870', 'm1014/m1014', 'dao-12', 'spas12' }
+
+local function tubeGun(weapon)
+	local name = string.lower(weapon.name or '')
+	for _, part in ipairs(tubeGuns) do
+		if string.find(name, part, 1, true) ~= nil then
+			return true
+		end
+	end
+	return false
+end
+
+-- The pouch of a gun fed by magazines (or belts), each keeping its own rounds (#72; __shared/magazinerounds.lua); nil for one loaded with loose
+-- rounds (a tube, a revolver), a one-round launcher, or a gun whose spare rounds are its own.
+local function magazinesOf(player, weapon, capacity)
+	if not ammo.mags or capacity <= 1 or tubeGun(weapon) then
+		return nil
+	end
+	local name = string.lower(weapon.name or '')
+	for _, part in ipairs(revolvers) do
+		if string.find(name, part, 1, true) ~= nil then
+			return nil
+		end
+	end
+	return pouchOf(player, weapon)
+end
+
 local function magazine(player, kind)
 	if not ammo.on then
 		return tap(player, 'off on this server')
@@ -576,17 +606,29 @@ local function magazine(player, kind)
 	end
 	local loaded, spare = weapon.primaryAmmo, spareOf(player, weapon)
 	local open = noChamber(weapon)
+	local own, size = magazinesOf(player, weapon, capacity), open and capacity or capacity - 1
+	local mags = own ~= nil and MagazineRounds.Fit(own.mags, spare, size) or nil
 	if kind == 'out' then
 		local kept = (loaded > 0 and not open and capacity > 1) and 1 or 0 -- (a launcher's one round comes out with its 'out', #39)
 		weapon.primaryAmmo = kept
 		noteLoaded(weapon)
 		setSpare(player, weapon, spare + loaded - kept)
+		if mags ~= nil then
+			MagazineRounds.Back(mags, loaded - kept)
+			own.mags = mags
+		end
 		ammo.outAt[player.id] = SharedUtils:GetTimeMS()
 	else
 		-- (a one-round weapon, a launcher or the M320 (#39), has no chamber apart from its load: from empty it takes its one round; the
 		-- chamber's rule of one less gave it 0, and its 'in' was dropped without a word)
 		local full = (loaded > 0 or open or capacity <= 1) and capacity or capacity - 1
 		local take = math.min(full - loaded, spare)
+		if mags ~= nil then
+			-- (the fullest magazine, whatever it holds; with no 'out' before it, a held reload, the one in the gun goes back first)
+			local kept = (loaded > 0 and not open) and 1 or 0
+			MagazineRounds.Back(mags, loaded - kept)
+			take = kept + MagazineRounds.Take(mags) - loaded
+		end
 		if take <= 0 then
 			ammo.ignored = ammo.ignored + 1
 			ammo.last = string.format('%s: %s, %s already %d/%d', player.name, kind, weapon.name, loaded, spare)
@@ -595,25 +637,14 @@ local function magazine(player, kind)
 		weapon.primaryAmmo = loaded + take
 		noteLoaded(weapon)
 		setSpare(player, weapon, spare - take)
+		if mags ~= nil then
+			own.mags = mags
+		end
 	end
 	ammo.applied = ammo.applied + 1
 	ammo.last = string.format('%s: %s, %s %d/%d -> %d/%d (holds %d%s)', player.name, kind, weapon.name, loaded, spare, weapon.primaryAmmo,
 		spareOf(player, weapon), capacity, pouchOf(player, weapon) and ', pouch' or '')
 	NetEvents:SendTo('bfvr:sync:ammo:set', player, kind, weapon.primaryAmmo, spareOf(player, weapon))
-end
-
--- The tube shotguns (issue #38): loaded a shell at a time, by blueprint name (lower case, a part of it). The 870 MCS, M1014 and DAO-12
--- are recoilguns.h's names; the SPAS-12's is a guess (not yet seen on the bench). The Saiga and USAS take magazines.
-local tubeGuns = { 'remington870', 'm1014/m1014', 'dao-12', 'spas12' }
-
-local function tubeGun(weapon)
-	local name = string.lower(weapon.name or '')
-	for _, part in ipairs(tubeGuns) do
-		if string.find(name, part, 1, true) ~= nil then
-			return true
-		end
-	end
-	return false
 end
 
 -- One shell pushed into a tube shotgun's loading port: one more in the gun, one less spare, never past the tube (the gun's capacity).
@@ -989,7 +1020,7 @@ end
 -- The VR directory (docs/MULTIPLAYER.md, server/vr-directory.ps1): while set, a heartbeat every 30 s says the server is up: its GUID,
 -- name, map, mode, players, VR players, the mod's version, open or by invite. No password, no address. Set over RCON by
 -- server/vu-server.ps1 directory from a file in the instance's Admin folder; the host's token is never answered back.
-local MOD_VERSION = '0.2.31' -- in step with mod.json (0.2.2: bfvr.sync status for the launcher's Host page; 0.2.3: the client tells the round's objectives; 0.2.4: the fingers, #21; 0.2.5: a shell at a time, #38; 0.2.6: launchers and the M320's rounds, #39; 0.2.7: others' poses shown by snapshot interpolation; 0.2.8: the aim's pitch, flag 32, and the calm; 0.2.9: posing in several passes fixed, the pose stores probed, #66; 0.2.10: the poses tagged for the VR mod to keep through the animation, #66; 0.2.11: the gun on the sling (flag 64), the torso calmed, the server's recoil multiplier; 0.2.14: the points switch and bring, #68; 0.2.15: the mirror's kit, the weapon in the left hand, flag 128; 0.2.16: the mirror's attachments; 0.2.17: the left hand seated on the gun; 0.2.18: the held thing turned as the controller is, flags 256 and 512; 0.2.19: the objectives told again every 10 s, the flags' state right, the game's own objective icons off the HUD for a VR player who has them at the brow; 0.2.20: a VR player's own hits, kills and points told to them, #100; 0.2.21: the knife shown as the game's hand holds it, #119; 0.2.22: the game's screens told, #102; 0.2.23: a pending reload cancelled by a gun switch, #42; 0.2.24: the points' reason told, #104; 0.2.25: bfvr.sync bothealth, #125; 0.2.26: Rush's stations live only, teammates down told for a medic's revive marks; 0.2.27: a revive keeps the pouch when the game gives rounds back; 0.2.28: the game's own reload of an empty gun off for VR players, #130; 0.2.29: bfvr.sync suppression, a VR player's gun, #126; 0.2.30: the prompt told with the wrist panels off, a dropped kit taken by the hand, #23; 0.2.31: a Straight Pull Bolt told, #76)
+local MOD_VERSION = '0.2.32' -- in step with mod.json (0.2.32: each magazine keeps its own rounds, #72; 0.2.2: bfvr.sync status for the launcher's Host page; 0.2.3: the client tells the round's objectives; 0.2.4: the fingers, #21; 0.2.5: a shell at a time, #38; 0.2.6: launchers and the M320's rounds, #39; 0.2.7: others' poses shown by snapshot interpolation; 0.2.8: the aim's pitch, flag 32, and the calm; 0.2.9: posing in several passes fixed, the pose stores probed, #66; 0.2.10: the poses tagged for the VR mod to keep through the animation, #66; 0.2.11: the gun on the sling (flag 64), the torso calmed, the server's recoil multiplier; 0.2.14: the points switch and bring, #68; 0.2.15: the mirror's kit, the weapon in the left hand, flag 128; 0.2.16: the mirror's attachments; 0.2.17: the left hand seated on the gun; 0.2.18: the held thing turned as the controller is, flags 256 and 512; 0.2.19: the objectives told again every 10 s, the flags' state right, the game's own objective icons off the HUD for a VR player who has them at the brow; 0.2.20: a VR player's own hits, kills and points told to them, #100; 0.2.21: the knife shown as the game's hand holds it, #119; 0.2.22: the game's screens told, #102; 0.2.23: a pending reload cancelled by a gun switch, #42; 0.2.24: the points' reason told, #104; 0.2.25: bfvr.sync bothealth, #125; 0.2.26: Rush's stations live only, teammates down told for a medic's revive marks; 0.2.27: a revive keeps the pouch when the game gives rounds back; 0.2.28: the game's own reload of an empty gun off for VR players, #130; 0.2.29: bfvr.sync suppression, a VR player's gun, #126; 0.2.30: the prompt told with the wrist panels off, a dropped kit taken by the hand, #23; 0.2.31: a Straight Pull Bolt told, #76)
 local directory = { url = nil, guid = nil, token = nil, join = 'invite', name = '', due = 0, sent = 0, ok = 0, last = 'off' }
 
 local function urlWord(text)
@@ -1450,6 +1481,11 @@ RCON:RegisterCommand('bfvr.sync', RemoteCommandFlag.RequiresLogin, function(comm
 			ammo.pouch = args[3] == 'on'
 			return { 'OK', 'ammo pouch ' .. args[3] }
 		end
+		-- mags on|off: each magazine keeps its own rounds (off: the pouch is one heap, every magazine out of it as full as it can be).
+		if args[2] == 'mags' and (args[3] == 'on' or args[3] == 'off') then
+			ammo.mags = args[3] == 'on'
+			return { 'OK', 'ammo mags ' .. args[3] }
+		end
 		if args[2] == nil then
 			return { 'OK', string.format('ammo %s pouch %s applied=%d taps=%d ignored=%d undone=%d carried=%d pending=%d cancelled=%d last=%s',
 				ammo.on and 'on' or 'off', ammo.pouch and 'on' or 'off', ammo.applied, ammo.taps, ammo.ignored, ammo.undone, ammo.carried,
@@ -1500,7 +1536,7 @@ RCON:RegisterCommand('bfvr.sync', RemoteCommandFlag.RequiresLogin, function(comm
 		local p = pouchOf(player, weapon)
 		return { 'OK', string.format('%s: %s %d/%d holds %s pouch=%s vr=%s reload=%.1f/%.1f s; last=%s', player.name, weapon.name,
 			weapon.primaryAmmo, weapon.secondaryAmmo, capacity and tostring(capacity) or ('? ' .. tostring(why)),
-			p and string.format('%d (cap %d)', p.rounds, p.cap) or '-', tostring(isVr(player)), reloadTimeOf(weapon, true),
+			p and string.format('%d (cap %d)%s', p.rounds, p.cap, p.mags and ' mags=' .. MagazineRounds.Text(p.mags) or '') or '-', tostring(isVr(player)), reloadTimeOf(weapon, true),
 			reloadTimeOf(weapon, false), ammo.last) }
 	elseif what == 'emptyswitch' then
 		return { 'OK', EmptySwitch.Report() }
