@@ -148,10 +148,10 @@ Each class's list as the ACCESSORIES page cycles it. "Row" is a sight row (`kHel
 | PK-A | 3.4x | yes | - |
 | PSO-1 | 4x | yes | - |
 | Rifle Scope | 6x / 8x | yes (the Mk11's, 6.84x) | - |
-| Reflex (RX01) | 1x | **no** | `6642/210`, `6642/7020` |
+| Reflex (RX01) | 1x | yes (2026-12-24, together mode) | `6642/210`, `6642/7020`, its glass `210/0` |
 | M145 | 3.4x | yes (2026-12-21, #45: 2.95x, FOV 20 on the M16A4) | `6162/48`, `6162/6210`, its glass `48/0` (the PK-A's key too); zoomed `3921/360`, `3921/4761`, its reticle `480/4281`, `150/0`, `210/150` |
-| IRNV | 1x | **no** | - |
-| Ballistic | 12x | **no** | - |
+| IRNV | 1x | yes (2026-12-24, together mode) | `6441/24`, `6441/6465`, its glass `24/0`; zoomed its dot `60/0` |
+| Ballistic | 12x (FOV 5.8) | yes (2026-12-24, together mode; the M98B's row) | the row's |
 
 **The M145's row, 2026-12-21 (#45).** Every number from the game's files or our server, none guessed. Its meshes are
 `weapons/accessories/m145/m145_1p_mesh` and `m145_zoom_1p_mesh`, as `gamesounds --mesh` writes them (`build\m145files`). The bench's `dumpown`
@@ -164,7 +164,20 @@ writes nothing for its draws, which are stride 32 with no bones.
 - **Shared glass key:** the PK-A's is `48/0` too, and `sightpick.h` tells them apart by the body drawn last. Both were checked on the bench: "the M145 on the M16A4: its lens drawn", "the PK-A on the AK-74M: its lens drawn".
 - **Row number:** the M145 is `kHeldSights` row 10. The M416's own ACOG moved from sight number 10 to `skin::kM416AcogSight` (20).
 
-The IRNV is still without a row: a night sight whose picture is the game's own post-process, not a reticle on glass. It needs its own look.
+**The Reflex, the IRNV and the ballistic scope, 2026-12-24 (#78).** The weapon run of 2026-12-20 found the Reflex without its dot on any gun, no IRNV
+and the ballistic scope refused. All three draw their lens on every gun now, in together mode alone (`src/togethersights.h`; togethersightstest).
+- **Reflex:** the dot measured on the G3A3 (`rx01.h`), on every gun.
+- **IRNV:** its glass shows the world green and brighter with the Reflex's dot on it, unmagnified. The game zooms the world to FOV 40 on it, as on the irons (the
+  weapon alone is drawn at 20). **Not the same:** the game's
+  picture also makes warm bodies glow; ours only brightens what's there.
+- **Ballistic scope:** its reticle baked by `tools\togethermarks.py` from the game's own zoomed mesh (480 dark, 282 coloured; the eye at (0, 0.0348, -0.2580), FOV 5.8).
+- **Every sight's mark lies on the bullets' line** in together mode. Before, a sight without the gun's own fall was off it: a Kobra on the AKS-74u by up to 37 cm at 50 m.
+- **The M416** is drawn by the original's rifle path, which knew the ACOG alone: every other sight on it had an empty glass. It takes the same rows now
+  (`skin_partlog.inl` `RifleSightOf`).
+  Its bullets leave along the line through that sight's glass (`skin_rifleline.inl`). On the irons' line they went under the mark: the Kobra's by 8.7 mm,
+  the IRNV's by 6.5, the ballistic scope's by 2.2; its ACOG was on it to 0.2 mm (the bench, 2026-12-24).
+- **Seen on the bench** through the glass: the Reflex on the M16A4 and the M416, the IRNV on the same two, the ballistic scope on the SVD. The lens said drawn:
+  the Reflex on 9 other guns, the IRNV on 5, the ballistic scope on 5. The AKS-74u and the G36C have no Reflex in the game.
 
 ## Sidearms (18, every kit)
 

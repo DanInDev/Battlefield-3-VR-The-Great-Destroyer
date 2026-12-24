@@ -1193,7 +1193,7 @@ int main() {
         const int heldAcog = columnOf(7, 3.44f), heldAcogOff = columnOf(7, 1.0f), m416Acog = columnOf(skin::kM416AcogSight, 3.44f), irons = columnOf(-1, 1.0f);
         const bool others = columnOf(0, 3.44f) == 4 && columnOf(1, 6.0f) == 5 && columnOf(2, 2.95f) == 3 && columnOf(3, 1.82f) == 2 && columnOf(4, 1.0f) == 1 &&
                             columnOf(5, 1.0f) == 2 && columnOf(6, 6.84f) == 7 && columnOf(8, 1.0f) == 1 &&
-                            columnOf(10, 2.95f) == 3;  // (8 the RX01: the red dots' column, the Kobra's; 10 the M145: the PK-A's)
+                            columnOf(10, 2.95f) == 3 && columnOf(11, 1.0f) == 1;  // (8 the RX01: the red dots' column, the Kobra's; 10 the M145: the PK-A's; 11 the IRNV: the red dots')
         Expect(heldAcog == 6 && heldAcogOff == 6 && m416Acog == 6 && irons == 0 && others,
                "23 the held ACOG (kHeldSights' row 7, the bridge M249's) the ACOG's column as the M416's ACOG (kM416AcogSight), its magnifying off too; every other row's "
                "as before, the M145 (row 10) the PK-A's; irons the gun's own",

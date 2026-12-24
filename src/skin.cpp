@@ -166,6 +166,7 @@
 #include "p90rows.h"
 #include "lidride.h"
 #include "togetherpolicy.h"
+#include "togethersights.h"
 #include "headmove.h"
 #include "input.h"
 #include "qtewatch.h"
@@ -3579,7 +3580,7 @@ void ReadWeaponSelection() {
         // The .44's cylinder by hand (cylinder.h): "cylinderbyhand 0" the game's own again; "cylindertest N" a scripted hand with nobody in the headset
         // (hands_cylinder.inl: 1 the whole reload, 0 off).
         // A turn bolt by hand (turnbolt.h, turnboltrows.h): "boltbyhand 0" the game's own again; "bolttest N" a scripted hand with nobody in the headset
-        // (hands_turnbolt.inl: 1 one whole cycle, 0 off).
+        // (hands_turnbolt.inl: 1 one whole cycle, 2 held at the stop, 3 a straight pull, 0 off).
         if (const char* bb = weaponwords::WordAt(line, "boltbyhand")) {
             int on = 1;
             sscanf_s(bb + 10, "%d", &on);
@@ -8590,6 +8591,8 @@ DWORD WINAPI ClearRifleSpread(LPVOID which) {
     return 0;
 }
 
+bool InTogether();
+#include "skin_rifleline.inl"  // (#78: the M416's bullets along the sight on it)
 bool DrawGun(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, INT base, size_t pass) {
     const Upload& u = t_upload;
     if (!u.resource || u.bytes.size() < kGunPrefix || !PlayersOwn(u.bytes))
@@ -8716,8 +8719,10 @@ bool DrawGun(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, INT ba
                 // wherever the head is (the camera is the soldier's, the eye the player's: leaning to the sights moved the sights off the bullets' line, the user's "little bit of an
                 // off aim", 2026-11-04).
                 static uint32_t s_bulletFrame = 0;  // once a frame
+                float shotLine[3];
+                RifleShotLine(g_frameSerial.load(std::memory_order_relaxed), shotLine);  // (the irons', or together its sight's: skin_rifleline.inl)
                 if (float bullet[3]; t.gun && pass == 0 && s_bulletFrame != g_frameSerial.load(std::memory_order_relaxed) && g_rifleShotOn.load(std::memory_order_relaxed) &&
-                    ShotStart(t, t.gunSeen, kRifleSightsAtMuzzle, bullet) && Length3(bullet[0], bullet[1], bullet[2]) < 3.0f) {
+                    ShotStart(t, t.gunSeen, shotLine, bullet) && Length3(bullet[0], bullet[1], bullet[2]) < 3.0f) {
                     s_bulletFrame = g_frameSerial.load(std::memory_order_relaxed);
                     for (int i = 0; i < 3; ++i)
                         bullet[i] += g_rifleShotBy[i].load(std::memory_order_relaxed);
@@ -14563,6 +14568,12 @@ constexpr const char* BallisticWhyNot(unsigned gunBody) {
 static_assert(!m98brows::kScopeEyeMeasured && BallisticMarksOn(m98brows::kBody) == nullptr && BallisticWhyNot(m98brows::kBody) != nullptr &&
                   BallisticWhyNot(0) != nullptr,
               "the ballistic scope's lens is refused on every gun till the M98B's zoomed eye is measured and its marks baked from it");
+constexpr const scopemarks::Marks* IrnvMarksOn(unsigned) {
+    return nullptr;
+}
+constexpr const char* IrnvWhyNot(unsigned) {
+    return "the multiplayer's alone: its dot is together mode's (togethersights.h)";
+}
 constexpr HeldSight kHeldSights[] = {
     {{10599, 72, 0}, {10599, 10671, 0}, {72, 0, 0}, {0.0f, 0.033f, -0.104f}, 0.014f, 3.44f, &scopemarks::kPso1, {}},                 // the PSO-1: FOV 17.2
     {{9084, 57, 0}, {9084, 9141, 0}, {57, 0, 0}, {0.0f, 0.035f, -0.126f}, 0.014f, 6.0f, &scopemarks::kPks07, {}},                    // the PKS-07: FOV 9.9
@@ -14610,9 +14621,27 @@ constexpr HeldSight kHeldSights[] = {
     // zooms it from 55 to 20 on the M16A4, tan(27.5) / tan(10) = 2.95 times. Zoomed it swaps in its reticle (480/4281, multiplied in): unzoomed it draws
     // none, so every mark is the mod's (scopemarks::kM145). Its glass key is the PK-A's too (48/0): sightpick gives it to the row whose body came last.
     {{6162, 48, 0}, {6162, 6210, 0}, {48, 0, 0}, {0.0f, 0.0366f, -0.0489f}, 0.0144f, 2.95f, &scopemarks::kM145, {}},
+    // The IRNV (the multiplayer's night sight, measured 2026-12-24: togethersights.h): only in together mode (the campaign's guns carry none; refused there).
+    {{togethersights::kIrnvBody[0], togethersights::kIrnvBody[1], 0}, {togethersights::kIrnvDepth[0], togethersights::kIrnvDepth[1], 0},
+     {togethersights::kIrnvGlass[0], togethersights::kIrnvGlass[1], 0},
+     {togethersights::kIrnvEyepiece[0], togethersights::kIrnvEyepiece[1], togethersights::kIrnvEyepiece[2]}, togethersights::kIrnvRadius, 1.0f, nullptr, {}, {},
+     true, IrnvMarksOn, IrnvWhyNot},
 };
+bool InTogether() {
+    return togetherpolicy::Current() == togetherpolicy::Mode::kTogether;
+}
+// Which of the sights with rules of their own in together mode a row is (togethersights.h).
+togethersights::Sight TogetherSight(const HeldSight& s) {
+    return s.body.indexCount == rx01::kBody[0]                   ? togethersights::Sight::kRx01
+           : s.body.indexCount == togethersights::kIrnvBody[0] ? togethersights::Sight::kIrnv
+           : s.body.indexCount == m98brows::kScopeBody[0]      ? togethersights::Sight::kBallistic
+                                                               : togethersights::Sight::kOther;
+}
 // Whether a sight's row is one on this gun (its colour draw's index count): every row on every gun but a row only its own gun carries (HeldSight::onlyOn).
-constexpr bool SightOn(const HeldSight& s, unsigned gunBody) {
+// In together mode every row is on every gun (the multiplayer's ballistic scope is).
+bool SightOn(const HeldSight& s, unsigned gunBody) {
+    if (InTogether())
+        return true;
     return !s.onlyOn || s.onlyOn == gunBody;
 }
 // A sight only its own gun carries names a held row's gun. The ballistic scope's is the M98B's, an opt-in row whose body is no other row's
@@ -14649,7 +14678,7 @@ const LensWord kLensWords[] = {
      "its dot is measured on this gun but not yet filmed in the game: weapon.txt \"rx01lens 1\" draws it (docs/research/g3a3-sights.md R5)"},
 };
 constexpr const char* kHeldSightNames[] = {"PSO-1", "PKS-07", "PK-A", "PK-AS", "Kobra", "EoTech", "rifle scope", "ACOG", "RX01",
-                                           "ballistic scope", "M145"};  // kHeldSights' rows, for the log
+                                           "ballistic scope", "M145", "IRNV"};  // kHeldSights' rows, for the log
 // A row's marks: its own, or by the gun it's on with why not there (HeldSight::marksOn), never both or neither.
 constexpr bool SightRowsSayWhy() {
     for (const HeldSight& s : kHeldSights)
@@ -14666,6 +14695,8 @@ const sightlines::Line* MeasuredLine(const HeldSight& s, unsigned gunBody) {
 // on), else its row's (the Kobra's as baked before 2026-12-02 with weapon.txt "kobrafov 15": kobrafov.h); and why its lens is refused there (nullptr:
 // drawn): a number not measured on the gun, or measured but its word off.
 const scopemarks::Marks* SightMarks(const HeldSight& s, unsigned gunBody) {
+    if (const scopemarks::Marks* own = InTogether() ? togethersights::Marks(TogetherSight(s)) : nullptr)
+        return own;
     if (const sightlines::Line* line = MeasuredLine(s, gunBody))
         return sightlines::MarksOf(line);
     if (s.marks == &scopemarks::kKobra && g_kobraFov15.load(std::memory_order_relaxed))
@@ -14673,6 +14704,8 @@ const scopemarks::Marks* SightMarks(const HeldSight& s, unsigned gunBody) {
     return s.marksOn ? s.marksOn(gunBody) : s.marks;
 }
 const char* SightRefused(const HeldSight& s, unsigned gunBody) {
+    if (InTogether() && togethersights::Marks(TogetherSight(s)))
+        return nullptr;
     if (const char* why = s.unmeasuredOn ? s.unmeasuredOn(gunBody) : nullptr)
         return why;
     for (const LensWord& w : kLensWords)
@@ -16318,11 +16351,14 @@ bool DrawHeldPart(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, I
                 // Its own line measured on this gun (sightlines.h, weapon.txt "kobraline 1"): along that line, the one the gun aims along with it on (HeldUp),
                 // its marks baked from that very view (SightMarks). Else as above.
                 const sightlines::Line* measured = MeasuredLine(sight, kind.bodyIndices);
-                const float lineFall = measured ? std::tan(sightlines::Up(*measured) * 3.14159265f / 180.0f) : fall;
+                const float lineFall = measured ? std::tan(sightlines::Up(*measured) * 3.14159265f / 180.0f)
+                                       : InTogether() ? std::tan(kind.up * 3.14159265f / 180.0f)  // (every sight's mark where the bullets go: togethersights.h)
+                                                      : fall;
                 if (glass) {
                     // Its glass comes in the lit picture's own pass, as the ACOG's: what's seen through it is already there.
                     zoomWanted = ScopeLens(ctx, t, t.launcherPose, at, lineFall, radius, sight.power, SightReflex(sight), zoomLens);
                     zoomLens.marks = SightMarks(sight, kind.bodyIndices);
+                    zoomLens.night = InTogether() && togethersights::Night(TogetherSight(sight));
                     NoteGlass(ctx, here);
                 } else if (sight.power > 1.5f) {
                     windowWanted = ViewOfDraw(ctx, vp, eye) && !(scopeview::PictureNow() && sight.power > 1.5f && (eye == 0 || eye == 1)) &&
@@ -19665,7 +19701,7 @@ bool Sight(SightNow& out) {
             name = gunprofile::NameOf(kind.shape);
         } else if (RifleInHand() && !LauncherDrawnLast() && !TrainPistolInHand()) {
             out.id = kWeapon.indexCount;
-            std::memcpy(out.line, kRifleSightsAtMuzzle, sizeof(out.line));
+            RifleShotLine(frameNow, out.line);
             out.up = g_rifleUp.load(std::memory_order_relaxed);
             out.eyeZ = kRifleZoomedEyeZ;
             out.rearZ = kRifleRearZ;
@@ -19679,6 +19715,13 @@ bool Sight(SightNow& out) {
                     out.power = scopeOn > 1.0f ? scopeOn : 1.0f;
                     out.sight = skin::kM416AcogSight;
                 }
+            }
+            // ... or, in together mode, any other sight fitted to it (skin_partlog.inl RifleSightOf).
+            if (!out.haveGlass && g_rifleGlass.have && frameNow - g_rifleGlass.frame <= 2) {
+                out.glassZ = out.rearZ = g_rifleGlass.at[2];
+                out.haveGlass = true;
+                out.power = scopeOn > 1.0f ? kHeldSights[g_rifleGlass.row].power : 1.0f;
+                out.sight = static_cast<int>(g_rifleGlass.row);
             }
             name = "M416";
         } else {

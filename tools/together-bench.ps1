@@ -232,6 +232,10 @@ switch ($Action) {
 			while ((Get-Date) -lt $deadline -and $up -notmatch 'seen=') { Start-Sleep 4; $up = try { "$(Invoke-Rcon bfvr.sync stats)" } catch { '' } }
 			if ($up -notmatch 'seen=') { throw 'The server did not answer within 3 minutes.' }
 		}
+		# (its RCON answers half a minute before players may join: the client then said "The server you tried connecting to is no longer available"
+		# and stood in the menu till pick's deadline, 2026-12-24)
+		$deadline = (Get-Date).AddSeconds(90)
+		while ((Get-Date) -lt $deadline -and "$(try { Invoke-Rcon serverInfo } catch { '' })" -notmatch 'AcceptingPlayers') { Start-Sleep 2 }
 		foreach ($c in 'funbots.config.BotsAttackPlayers false', 'funbots.config.ShootBackIfHit false', 'vars.idleTimeout 0') { $words = $c -split ' '; $null = Invoke-Rcon @words }
 		# (the injector of the other install would put its own build into the client first)
 		Get-Process injector -ErrorAction SilentlyContinue | Where-Object { $_.Path -and (Split-Path (Split-Path $_.Path -Parent) -Leaf) -in 'bf3vr-together', 'simbench' -and (Split-Path $_.Path) -ne (Resolve-Path $Install).Path } | Stop-Process -Force

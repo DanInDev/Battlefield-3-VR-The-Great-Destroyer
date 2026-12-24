@@ -11,7 +11,8 @@
 //
 // weapon.txt "bolttest 1" (the bench: the stand-in holds the M98B in its right hand): a scripted left hand works one whole cycle in 3.4 s: onto the
 // knob, squeezed, turned up, drawn back to the stop, pushed home, turned down, let go. Once; "bolttest 1" again runs it again (after "bolttest 0").
-// "bolttest 2": the same, held at the stop 4 s (pictures of the bolt drawn back).
+// "bolttest 2": the same, held at the stop 4 s (pictures of the bolt drawn back). "bolttest 3": the hand only straight back and forward, for the
+// Straight Pull Bolt fitted (turnbolt.h Frame::straight).
 
 std::atomic<int> g_boltWhyNot{0};  // 0 may fire; 1 not home and turned down on a live round; 2 the game's own cycle after the last shot not over
 unsigned long long g_boltShotAt = 0;
@@ -94,6 +95,8 @@ turnbolt::Result TurnBoltFrame(const skin::HandTargets& t, const float* tracked,
     f.gunTracked = t.gun;
     std::memcpy(f.gunPose, t.launcherPose, sizeof(f.gunPose));
     f.magazine = std::max(loaded - inFront, 0);
+    // (Its Straight Pull Bolt, as the server mod tells it fitted.)
+    f.straight = posebridge::ServerStraightPull();
     // Each hand that may: tracked, not the gun's, not busy; the one holding the knob, else the nearer to it.
     struct Hand {
         bool may = false;
@@ -118,12 +121,12 @@ turnbolt::Result TurnBoltFrame(const skin::HandTargets& t, const float* tracked,
     // ---- The scripted hand ----
     const int test = skin::BoltTest();
     if (test != g_boltTestWas) {
-        g_boltTestClock = test == 1 || test == 2 ? 0.0f : -1.0f;
+        g_boltTestClock = test >= 1 && test <= 3 ? 0.0f : -1.0f;
         g_boltTestWas = test;
-        if (test == 1 || test == 2)
+        if (test >= 1 && test <= 3)
             Log("%s: bolttest %d: the scripted left hand's bolt cycle begins (%d loaded)", name, test, loaded);
     }
-    if ((test == 1 || test == 2) && g_boltTestClock >= 0.0f) {
+    if (test >= 1 && test <= 3 && g_boltTestClock >= 0.0f) {
         const float clock = g_boltTestClock += dt;
         const float hold = test == 2 ? 4.0f : 0.0f;  // (held at the stop, 1.7 s into the cycle)
         const float c = clock < 1.7f ? clock : clock < 1.7f + hold ? 1.7f : clock - hold;
@@ -131,8 +134,8 @@ turnbolt::Result TurnBoltFrame(const skin::HandTargets& t, const float* tracked,
             const float s = std::fmin(std::fmax((now - from) / (to - from), 0.0f), 1.0f);
             return s * s * (3.0f - 2.0f * s);
         };
-        const float lift = gun->lift * (ease(0.6f, 1.0f, c) - ease(2.6f, 2.9f, c));
-        const float back = (gun->travel + 0.004f) * (ease(1.1f, 1.6f, c) - ease(1.9f, 2.4f, c));
+        const float lift = test == 3 ? 0.0f : gun->lift * (ease(0.6f, 1.0f, c) - ease(2.6f, 2.9f, c));
+        const float back = (gun->travel + 0.004f + (test == 3 ? turnbolt::kCam : 0.0f)) * (ease(1.1f, 1.6f, c) - ease(1.9f, 2.4f, c));
         float knob[3], view[3];
         turnbolt::KnobAt(*gun, lift, back, knob);
         Transform(f.gunPose, knob, view);
