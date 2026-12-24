@@ -3444,7 +3444,8 @@ void GlovePoint(int side, const float* glove, const float* bind, float* out) {
 }
 
 #include "hands_cylinder.inl"  // the .44 Magnum's cylinder by hand (cylinder.h)
-#include "hands_turnbolt.inl"  // the M98B's turn bolt by hand (turnbolt.h)
+#include "hands_turnbolt.inl"
+#include "hands_bipod.inl"  // a bipod by hand (bipod.h)
 
 // tracked: the left glove as its controller holds it; gunLeftHands: the gun has left the hands (lying, flying into a hand, put away). scripted (weapon.txt
 // "shelltest N", nobody in the headset): the stand-in left hand's glove for this frame, written to scriptGlove.
@@ -4015,8 +4016,8 @@ void LauncherSupport(skin::HandTargets& t, int side, const float* triggerTurn, c
     bool& fresh = g_freshBy[side];
     if (squeeze < 0.4f)
         fresh = true;
-    if (QteHand(side) || g_useOwnsBy[side] || grenades::Holding(side))
-        fresh = false;  // (one owner per squeeze: the quick-time event's, a prompt's use or a grenade's, never the front grip's too)
+    if (QteHand(side) || g_useOwnsBy[side] || grenades::Holding(side) || g_bipodLegs.side == side)
+        fresh = false;  // (one owner per squeeze: the quick-time event's, a prompt's use or a grenade's, a bipod's legs', never the front grip's too)
     const float* hand = side == 0 ? t.leftWrist : g_rightPalm;  // the palm: the left glove's as drawn free, the free right glove's
     float inverse[12], palm[3];
     InvertRigid(t.launcherPose, inverse);
@@ -11371,12 +11372,15 @@ void Update(const XrPosef& head) {
     // Either magazine in the left hand keeps it busy: no handguard, no pushing off the gun, no bolt (all the M416's,
     // left out with the train pistol in hand anyway, but its "in hand" drops for a moment now and then).
     // By hand (free hands: the right's own magazine, a held gun's magazine or box in it, or the launcher's round or barrel in the right hand at work).
-    const bool busyBy[2] = {holding || pistolMagazine.holding || (m320Out.holding && m320Out.side == 0) ||  // (a round or the launcher's barrel in the hand alike)
+    const bool handBusy[2] = {holding || pistolMagazine.holding || (m320Out.holding && m320Out.side == 0) ||  // (a round or the launcher's barrel in the hand alike)
                                 (shellOut.holding && shellOut.side == 0) || grenades::Holding(0) ||         // (a shotgun's shell, or its bolt handle; a grenade)
                                 (cylOut.holding && cylOut.side == 0) || (boltOut.held && boltOut.side == 0), // (the .44's crane or speedloader; the M98B's bolt)
                             (magazine.holding && magazine.side == 1) || (heldMag.holding && heldMag.side == 1) || (m320Out.holding && m320Out.side == 1) ||
                                 (shellOut.holding && shellOut.side == 1) || grenades::Holding(1) || (cylOut.holding && cylOut.side == 1) ||
                                 (boltOut.held && boltOut.side == 1)};
+    // (A hand on a bipod's legs takes nothing else; one busy with anything here doesn't take the legs: hands_bipod.inl.)
+    g_bipodBusyBy[0] = handBusy[0], g_bipodBusyBy[1] = handBusy[1];
+    const bool busyBy[2] = {handBusy[0] || g_bipodLegs.side == 0, handBusy[1] || g_bipodLegs.side == 1};
     const bool busyWithMag = busyBy[0];
     // (Free hands, next frame: a busy hand doesn't take the rifle up.)
     g_busyWasBy[0] = busyBy[0];
@@ -11830,6 +11834,9 @@ void Update(const XrPosef& head) {
         s_guardHeld = false;
         s_guardFrontFor = 0;
     }
+    // A bipod's legs by hand, and the gun planted on them (hands_bipod.inl; together mode).
+    BipodStep(t, headPose, headTurn, trackedLeft, tracked, heldByGrip && !pistolHeld && !gunAsleep, supportSide >= 0 && (launcherHands ? g_onLauncherBy[supportSide] : g_supportingBy[supportSide]),
+              launcherHands ? t.launcherPose : t.gunPose, triggerTurn, triggerAnchor, triggerAt, frameSeconds);
     // The gun as the hands point it (steer.h), a turn in its own model space: onto the hands' line only
     // while it's near where the right hand points the gun, eased in and out; the game aims and fires
     // along it (AimOrientation).
@@ -12019,6 +12026,8 @@ void Update(const XrPosef& head) {
         // The rounds seen leaving here: the launchers' counts are the mod's own (their hidden rounds), so recoilrun doesn't count them.
         kin.extraShots = (smawDrawn && rocketOut.spent ? 1 : 0) + (stinger && stingerShot ? 1 : 0) + (at4 && at4Shot ? 1 : 0) +
                          ((javelin || m320Alone) && ownLauncherShot ? 1 : 0);
+        kin.rest = bipod::KickOf(g_bipodRest);  // (planted on its bipod: hands_bipod.inl)
+        kin.hands = std::max(kin.hands, g_bipodRest.weight);
         kin.stance = input::StanceIndex();
         kin.heldPose = kin.pose != 0 && heldFinite ? heldPose : nullptr;  // (this frame's copy: good through Step)
         const recoil::Output& k = recoilrun::Step(kin);

@@ -1,0 +1,46 @@
+title a bipod by hand: its legs pinched and swung out, the gun planted on the ground and fired, lifted off, the legs folded again (#78)
+# (Another gun first: the legs folded.)
+rcon bfvr.sync give {me} Weapons/XP1_L85A2/U_L85A2 0
+bench key 1
+wait 3
+rcon bfvr.sync give {me} Weapons/M16A4/U_M16A4 0 Weapons/M16A4/U_M16A4_Bipod
+answer now holds
+bench key 1
+wait 2
+sim 0 head 0 0 0 0 0 0
+sim 0 left -0.30 -0.45 -0.25 0 0 0
+sim 0 right 0.10 -0.50 -0.12 0 -20 0
+sim 0.4 right squeeze 1 over 0.1
+sim 0.8 right 0.05 -0.20 -0.25 0 0 0 over 0.3
+# The left hand onto the hinge, its trigger pinched, a quarter round it and down.
+sim 1.6 left 0.01 -0.09 -0.80 0 0 0 over 0.3
+sim 2.4 left trigger 1 over 0.1
+sim 2.8 left 0.01 -0.14 -0.86 0 0 0 over 0.2
+sim 3.1 left 0.01 -0.28 -0.80 0 0 0 over 0.4
+sim 3.8 left trigger 0
+sim 4.4 left -0.30 -0.45 -0.25 0 0 0 over 0.3
+log 4 Bipod: the left hand on the M16A4's legs
+log 4 Bipod: the M16A4's legs out
+# Lying down and lowered onto them, a shot, up again.
+sim 0 right stick 0 -1
+sim 1.6 right stick 0 0
+sim 3 right 0.05 -0.32 -0.25 0 0 0 over 1
+log 4 Bipod: the M16A4 planted at
+sim 0 right trigger 1
+sim 0.1 right trigger 0
+log 3 rounds? in the last second .the M16A4.* the drawn gun up [01]\.\d degrees at most
+# (Well up: on sloping ground the gun may stand lower than the hands hold it.)
+sim 0 right 0.05 0.30 -0.25 0 0 0 over 1
+log 3 Bipod: the M16A4 in the hands again .lifted off
+sim 0 right 0.05 -0.20 -0.25 0 0 0 over 0.3
+sim 0.6 left 0.01 -0.09 -0.80 0 0 0 over 0.3
+sim 1.4 left trigger 1 over 0.1
+sim 1.8 left 0.01 -0.16 -0.80 0 0 0 over 0.2
+sim 2.2 left 0.01 -0.10 -0.92 0 0 0 over 0.4
+sim 2.9 left trigger 0
+sim 3.2 left -0.30 -0.45 -0.25 0 0 0 over 0.3
+log 4 Bipod: the M16A4's legs folded
+sim 0 right stick 0 1
+sim 0.3 right stick 0 0
+sim 1.2 right stick 0 1
+sim 1.5 right stick 0 0

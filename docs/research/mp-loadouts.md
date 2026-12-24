@@ -473,3 +473,18 @@ alone the other two were left out before they were ever kept, and the box in han
 - `player.weapons[slot+1]`: each slot's weapon unlock (`Weapons/M16A4/U_M16A4`, `Weapons/M1911/U_M1911_Lit`, `Weapons/Gadgets/Medicbag/U_Medkit`, `Weapons/Gadgets/Defibrillator/U_Defib`, `Weapons/M67/U_M67`, `Weapons/XP2_Knife_RazorBlade/U_Knife_Razor`): the knife's and gadgets' unlocks are not `U_` + the weapon's name.
 - `player.weaponUnlocks[slot+1]`: that slot's attachments (the M16A4: `U_M16A4_EOTech`, `U_M16A4_Foregrip`, `U_M16A4_HeavyBarrel`, `Weapons/Common/NoCamo`). A gun given by `bfvr.sync give` with attachments is not in it.
 - `SoldierWeapon.unlockAssets` is nil; `weaponModifier` and `data` exist (not read further).
+
+## The bipod by hand (2026-12-24, #78; together mode)
+
+- **What the game does** (recorded, `allrec`): standing it draws every bipod's legs folded, lying down too. It swings them out only lying down **and aiming**
+  (a recording lying down without the aim shows them folded). So a bipod never did anything for a gun held in the hands.
+- **In the hands**: a free hand's trigger within 9 cm of the legs takes them and swings them; let go of, they snap to the nearer end. With them out and the
+  feet on a flat surface (the game's own ray cast), the gun is planted: the hinge stays a leg's length over the feet, the trigger hand alone points it, and a
+  fifth of the kick is left (the game's own supported state has 0.2). Raised 5 cm with two hands on it, 10 cm with one, it is lifted off.
+- **The rows** (`src/bipodrows.h`): each leg's folded place on the bipod's own bone 0 and its one turn to out. Most guns share one mesh (2952/0: two legs,
+  75 to 90 degrees by the gun, feet 19.5 cm under the hinge). Written by `tools/bipodrows.py` from `<gun>_s.bin` (standing), `<gun>_p.bin` (lying down and
+  aiming) and the mesh dumps in `build\bipod2`.
+- **The odd ones.** The M249, M240B, PKP, Type 88, M60E4 and FAMAS: the draw's bone 0 is a leg itself, so where it stands on the gun is remembered while the
+  game has it folded. The AKS-74u's and the M4A1's are always out in the game: folded as the shared mesh's. The SV-98's, QBB-95's and L86A2's
+  are always out and share no mesh: their folded places are made (each leg laid along the barrel), not the game's.
+- weapon.txt `bipodbyhand 0`: the game's own legs again; `bipodtest 1` and `2`: out and folded with no hand on them (pictures). `tools\scenarios\bipod.txt`.

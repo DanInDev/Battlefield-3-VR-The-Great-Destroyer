@@ -157,6 +157,7 @@
 #include "m224hold.h"
 #include "sidehandles.h"
 #include "m98brows.h"
+#include "bipodrows.h"
 #include "turnboltrows.h"
 #include "asvalrows.h"
 #include "f2000rows.h"
@@ -1690,6 +1691,8 @@ std::atomic<bool> g_m320Log{false};   // weapon.txt "m320log 1": the reload by h
 std::atomic<bool> g_cylinderByHand{true};  // weapon.txt "cylinderbyhand 0": the .44's cylinder the game's own again (skin_cylinder.inl)
 std::atomic<int> g_cylinderTest{0};        // ... "cylindertest N": a scripted hand (hands_cylinder.inl)
 std::atomic<bool> g_boltByHand{true};      // weapon.txt "boltbyhand 0": the M98B's bolt the game's own again (skin_turnbolt.inl)
+std::atomic<int> g_bipodTest{0};          // ... "bipodtest N" (skin::BipodTest)
+std::atomic<bool> g_bipodByHand{true};    // weapon.txt "bipodbyhand 0": the bipods' legs the game's own again (skin_bipod.inl)
 std::atomic<int> g_boltTest{0};            // ... "bolttest N": a scripted hand (hands_turnbolt.inl)
 std::atomic<bool> g_tubeByHand{true};  // weapon.txt "tubebyhand 0": a tube shotgun's shells the game's own again (skin::TubeByHand)
 // weapon.txt "pumpbyhand": the 870 MCS held and worked by the mod (its hold, its pump and its shells by hand: r870rows.h). ON without the line since the
@@ -3586,6 +3589,22 @@ void ReadWeaponSelection() {
             sscanf_s(bb + 10, "%d", &on);
             if (g_boltByHand.exchange(on != 0) != (on != 0))
                 Log("Turn bolt: the bolt by hand %s (weapon.txt boltbyhand: the M98B, the M40A5, the SV-98)", on ? "on" : "off: the game's own cycle");
+            line = next;
+            continue;
+        }
+        if (const char* bt = weaponwords::WordAt(line, "bipodtest")) {
+            int n = 0;
+            sscanf_s(bt + 9, "%d", &n);
+            if (g_bipodTest.exchange(n) != n)
+                Log("Bipod: bipodtest %d", n);
+            line = next;
+            continue;
+        }
+        if (const char* bh = weaponwords::WordAt(line, "bipodbyhand")) {
+            int on = 1;
+            sscanf_s(bh + 11, "%d", &on);
+            if (g_bipodByHand.exchange(on != 0) != (on != 0))
+                Log("Bipod: by hand %s (weapon.txt bipodbyhand)", on ? "on" : "off: the game's own legs");
             line = next;
             continue;
         }
@@ -15608,6 +15627,7 @@ private:
 
 #include "skin_itemdraws.inl"  // the knife's, grenade's and gadgets' draws kept for the body and the hand (#55, #97)
 
+#include "skin_bipod.inl"  // (#78: a bipod's legs by hand)
 #include "skin_partlog.inl"  // (#47: which parts ride the held gun, said once)
 
 bool DrawHeldPart(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, INT base) {
@@ -16445,6 +16465,9 @@ bool DrawHeldPart(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, I
         // The M98B's bolt by hand (turnbolt.h, hands_turnbolt.inl): the bolt where the hand has it, the round or case at its face riding it.
         if (const turnboltrows::Row* bolt = turnboltrows::For(kind.bodyIndices); bolt && t.heldTurnBolt && t.gun)
             PoseTurnBolt(*bolt, t, colour, depth, count, start, bones);
+        // Its bipod's legs where the hands have them (skin_bipod.inl).
+        if (!colour && !depth)
+            PoseBipod(kind.bodyIndices, count, start, t.launcherPose, t.bipodOut, t.gun, frameNow, bones);
         // The port's cover, turned up from where the mesh has it hanging by as much as it's shut. (Under the game's own reload too, which knows nothing of it.)
         if (mag && (colour || depth) && (mag->cover >= 0 || mag->coverCount) && t.heldCover < 1.0f) {
             const float angle = (t.heldCover - 1.0f) * kPortCoverShut, c = std::cos(angle), s = std::sin(angle), hx = mag->coverHinge[0], hy = mag->coverHinge[1];
@@ -19559,6 +19582,26 @@ int CylinderTest() {
     return g_cylinderTest.load(std::memory_order_relaxed);
 }
 
+int BipodTest() {
+    return g_bipodTest.load(std::memory_order_relaxed);
+}
+bool HeldBipod(BipodNow& out) {
+    const bool rifle = RifleInHand();
+    const UINT held = g_heldKind.load(std::memory_order_relaxed);
+    std::lock_guard lock(g_handsMutex);
+    const uint32_t now = g_frameSerial.load(std::memory_order_relaxed);
+    if (!g_bipodSeen.row || !g_bipodSeen.frame || now - g_bipodSeen.frame > 3)
+        return false;
+    // (The gun just put away was drawn up to three frames ago: not this one's.)
+    if (g_bipodSeen.row->body == kWeapon.indexCount ? !rifle : g_bipodSeen.row->body != held)
+        return false;
+    out.body = g_bipodSeen.row->body;
+    out.name = g_bipodSeen.row->name;
+    TransformPoint(g_bipodSeen.base, g_bipodSeen.row->hinge, out.gun.hinge);
+    TransformPoint(g_bipodSeen.base, g_bipodSeen.row->folded, out.gun.folded);
+    TransformPoint(g_bipodSeen.base, g_bipodSeen.row->out, out.gun.out);
+    return true;
+}
 const turnboltrows::Row* HeldTurnBolt() {
     if (!g_boltByHand.load(std::memory_order_relaxed) || !HeldDrawnLast() || !g_launcherHands.load(std::memory_order_relaxed))
         return nullptr;

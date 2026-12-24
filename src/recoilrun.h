@@ -30,6 +30,7 @@ struct In {
     float pivot[3] = {};          // the trigger hand's anchor on the gun (model)
     float eyes[2][3] = {};        // both eyes in the gun's model space (the pose as held)
     int extraShots = 0;           // rounds hands.cpp saw leave: the SMAW's, the Stinger's
+    float rest = 1.0f;            // what a planted bipod leaves of the kick (bipod.h)
     int stance = 0;               // input::StanceIndex(): 0 standing, 1 crouched, 2 prone
     const float* heldPose = nullptr;  // the pose as held (12 floats, rows: the gun's model space into the view's), for the aim's clamp log; null: none
 };

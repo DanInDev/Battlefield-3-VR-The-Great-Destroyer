@@ -1325,7 +1325,7 @@ const recoil::Output& Step(const In& in) {
     tune.buzz = g_values.buzz ? g_values.buzzScale : 0.0f;
     tune.oneRise = g_values.oneRise, tune.oneBack = g_values.oneBack, tune.pistolOne = g_values.pistolOne;
     tune.eyePivot = g_values.eye, tune.mirror = g_values.mirror, tune.sideSign = g_values.sideSign, tune.liftMost = g_values.lift;
-    tune.gun = GunScaleOf(h.row) * g_serverScale.load(std::memory_order_relaxed);  // (the server's multiplier on top of recoil.txt's gun line)
+    tune.gun = GunScaleOf(h.row) * recoil::Safe(in.rest, 0.0f, 1.0f, 1.0f) * g_serverScale.load(std::memory_order_relaxed);  // (the server's multiplier on top of recoil.txt's gun line)
     tune.buzzHz = g_values.buzzHz;
     tune.release = g_values.release;
     tune.oneHandSpread = g_values.oneHandSpread;
