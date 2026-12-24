@@ -3445,7 +3445,7 @@ void GlovePoint(int side, const float* glove, const float* bind, float* out) {
 
 #include "hands_cylinder.inl"  // the .44 Magnum's cylinder by hand (cylinder.h)
 #include "hands_turnbolt.inl"
-#include "hands_bipod.inl"  // the M98B's turn bolt by hand (turnbolt.h)
+#include "hands_bipod.inl"  // a bipod by hand (bipod.h)
 
 // tracked: the left glove as its controller holds it; gunLeftHands: the gun has left the hands (lying, flying into a hand, put away). scripted (weapon.txt
 // "shelltest N", nobody in the headset): the stand-in left hand's glove for this frame, written to scriptGlove.
@@ -11372,12 +11372,15 @@ void Update(const XrPosef& head) {
     // Either magazine in the left hand keeps it busy: no handguard, no pushing off the gun, no bolt (all the M416's,
     // left out with the train pistol in hand anyway, but its "in hand" drops for a moment now and then).
     // By hand (free hands: the right's own magazine, a held gun's magazine or box in it, or the launcher's round or barrel in the right hand at work).
-    const bool busyBy[2] = {holding || pistolMagazine.holding || (m320Out.holding && m320Out.side == 0) ||  // (a round or the launcher's barrel in the hand alike)
+    const bool handBusy[2] = {holding || pistolMagazine.holding || (m320Out.holding && m320Out.side == 0) ||  // (a round or the launcher's barrel in the hand alike)
                                 (shellOut.holding && shellOut.side == 0) || grenades::Holding(0) ||         // (a shotgun's shell, or its bolt handle; a grenade)
                                 (cylOut.holding && cylOut.side == 0) || (boltOut.held && boltOut.side == 0), // (the .44's crane or speedloader; the M98B's bolt)
                             (magazine.holding && magazine.side == 1) || (heldMag.holding && heldMag.side == 1) || (m320Out.holding && m320Out.side == 1) ||
                                 (shellOut.holding && shellOut.side == 1) || grenades::Holding(1) || (cylOut.holding && cylOut.side == 1) ||
                                 (boltOut.held && boltOut.side == 1)};
+    // (A hand on a bipod's legs takes nothing else; one busy with anything here doesn't take the legs: hands_bipod.inl.)
+    g_bipodBusyBy[0] = handBusy[0], g_bipodBusyBy[1] = handBusy[1];
+    const bool busyBy[2] = {handBusy[0] || g_bipodLegs.side == 0, handBusy[1] || g_bipodLegs.side == 1};
     const bool busyWithMag = busyBy[0];
     // (Free hands, next frame: a busy hand doesn't take the rifle up.)
     g_busyWasBy[0] = busyBy[0];

@@ -485,6 +485,6 @@ alone the other two were left out before they were ever kept, and the box in han
   75 to 90 degrees by the gun, feet 19.5 cm under the hinge). Written by `tools/bipodrows.py` from `<gun>_s.bin` (standing), `<gun>_p.bin` (lying down and
   aiming) and the mesh dumps in `build\bipod2`.
 - **The odd ones.** The M249, M240B, PKP, Type 88, M60E4 and FAMAS: the draw's bone 0 is a leg itself, so where it stands on the gun is remembered while the
-  game has it folded. The AKS-74u's and the M4A1's are always out in the game: folded as the shared mesh's. The SV-98's, QBB-95's, L86A2's and QBU-88's
+  game has it folded. The AKS-74u's and the M4A1's are always out in the game: folded as the shared mesh's. The SV-98's, QBB-95's and L86A2's
   are always out and share no mesh: their folded places are made (each leg laid along the barrel), not the game's.
 - weapon.txt `bipodbyhand 0`: the game's own legs again; `bipodtest 1` and `2`: out and folded with no hand on them (pictures). `tools\scenarios\bipod.txt`.

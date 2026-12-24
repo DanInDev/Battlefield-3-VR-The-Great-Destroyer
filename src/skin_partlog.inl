@@ -128,7 +128,7 @@ bool RideRiflePart(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, 
     auto* bones = reinterpret_cast<float*>(t_part.data());
     for (UINT k = 0; k < kPaletteBones; ++k)
         MoveBy(delta, bones + k * 12);
-    {
+    if (InTogether()) {
         std::lock_guard lock(g_handsMutex);
         skin::HandTargets t = g_hands;
         if (g_handsOn && ToArms(t, ctx))

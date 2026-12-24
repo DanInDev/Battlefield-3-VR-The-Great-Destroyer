@@ -19586,9 +19586,14 @@ int BipodTest() {
     return g_bipodTest.load(std::memory_order_relaxed);
 }
 bool HeldBipod(BipodNow& out) {
+    const bool rifle = RifleInHand();
+    const UINT held = g_heldKind.load(std::memory_order_relaxed);
     std::lock_guard lock(g_handsMutex);
     const uint32_t now = g_frameSerial.load(std::memory_order_relaxed);
     if (!g_bipodSeen.row || !g_bipodSeen.frame || now - g_bipodSeen.frame > 3)
+        return false;
+    // (The gun just put away was drawn up to three frames ago: not this one's.)
+    if (g_bipodSeen.row->body == kWeapon.indexCount ? !rifle : g_bipodSeen.row->body != held)
         return false;
     out.body = g_bipodSeen.row->body;
     out.name = g_bipodSeen.row->name;

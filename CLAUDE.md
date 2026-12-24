@@ -277,3 +277,5 @@ read and carried along, and a fifth on subagents, most of that on repeat verifie
   client ran on with an empty one. A gun's own reload is recorded on the plain bench (on the sim bench R and B are the server's refill: no animation).
 - 2026-12-21 (#110): `tools\make.bat <test>` leaves the old exe in `build\` when the compile fails, so a broken test (a merge's missing `}`) ran as
   the old one and passed. Delete `build\<test>.exe` before building one alone; the gate builds fresh (`build-gate\`) and caught it.
+- 2026-12-24: one client crash in VU's own Lua engine, C0000005 reading 0 at `veniceext.dll+C0CF34` (stack `lua.dll+15C0`, `veniceext.dll+C00468`, `+7151B0`), about 9 s
+  after the G17C was given and drawn on the sim bench. Not our DLL's code; which script ran isn't known. Note what was given if it comes again.

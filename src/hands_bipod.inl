@@ -8,6 +8,13 @@
 bool RoomPointToWorld(const float room[3], float world[3]);  // (further down in hands.cpp)
 bipod::Legs g_bipodLegs;
 bipod::Rest g_bipodRest;
+bool g_bipodBusyBy[2] = {};  // each hand carrying or working something else this frame (hands.cpp's handBusy)
+// May that hand take the legs? Not one carrying anything, nor one on the gun's front: there its trigger is the light's and the laser's (input.cpp), and on
+// the short rifles the handguard is within reach of the legs.
+bool BipodHandFree(int side) {
+    return !g_bipodBusyBy[side] && !g_supportingBy[side] && !g_onLauncherBy[side] && !(g_itemHand == side || g_itemBoth) && pouch::HoldingSide() != side &&
+           !QteHand(side) && !g_useOwnsBy[side] && !grenades::Holding(side) && !turnbolt::Now().held;
+}
 uint32_t g_bipodBody = 0;
 uint32_t g_bipodCast = 0;
 unsigned long long g_bipodCastAt = 0;
@@ -48,14 +55,12 @@ void BipodStep(skin::HandTargets& t, const float* headPose, const float* headTur
     const int gunHand = g_freeOn && (held.trigger == 0 || held.trigger == 1) ? held.trigger : 1;
     XrPosef grip{};
     float fist[3];
-    if (gunHand == 1 && trackedLeft && !g_lining && !scripted && HandPoseOf(0, grip) &&
-        !(pouch::HoldingSide() == 0 || g_leftSpent || QteHand(0) || g_useOwnsBy[0] || grenades::Holding(0) || turnbolt::Now().held)) {
+    if (gunHand == 1 && trackedLeft && !g_lining && !scripted && HandPoseOf(0, grip) && !g_leftSpent && BipodHandFree(0)) {
         hands[0].may = true;
         GlovePoint(0, tracked, cylinder::kHandInGlove, fist);
         Transform(toGun, fist, hands[0].at);
     }
-    if (gunHand == 0 && g_rightWorks && !scripted && HandPoseOf(1, grip) &&
-        !(pouch::HoldingSide() == 1 || g_spentBy[1] || QteHand(1) || g_useOwnsBy[1] || grenades::Holding(1) || turnbolt::Now().held)) {
+    if (gunHand == 0 && g_rightWorks && !scripted && HandPoseOf(1, grip) && !g_spentBy[1] && BipodHandFree(1)) {
         hands[1].may = true;
         GlovePoint(1, g_rightFree, cylinder::kHandInGlove, fist);
         Transform(toGun, fist, hands[1].at);
@@ -154,5 +159,6 @@ void BipodStep(skin::HandTargets& t, const float* headPose, const float* headTur
     Transform(roomToView, inRoom, apart);
     for (int i = 0; i < 3; ++i)
         apart[i] -= at[i];
+    g_steerIn.freeze = false;  // (a hand on its front past the body's limits froze its own line, not this one)
     GiveSteer(model, apart, Length(apart), turn, headTurn);
 }
