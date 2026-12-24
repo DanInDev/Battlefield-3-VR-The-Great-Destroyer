@@ -9,8 +9,8 @@ sim 0 left -0.15 -0.25 -0.40 0 0 0
 sim 0 right squeeze 1
 sim 0 left squeeze 1
 bench key 4
-sim 2.5 say paddles up
 log 5 Grenade: free to take one at the right chest: the left no \(it holds something\), the right no
+sim 2.5 say paddles up
 # a paddle's hand at the chest takes nothing
 mark
 sim 0 left squeeze 0 over 0.1

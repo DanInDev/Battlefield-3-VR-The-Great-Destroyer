@@ -24,5 +24,5 @@ sim 0.5 left trigger 1 over 0.05
 sim 0.9 left trigger 0 over 0.05
 log 3 Bipod: the left hand on the L85A2's legs
 sim 0 left -0.25 -0.45 -0.25 0 0 0 over 0.3
-sim 0.8 right squeeze 0
+# (The right keeps the gun: put away, the scripted hands of whatever runs next have none to work.)
 sim 1.5 say done

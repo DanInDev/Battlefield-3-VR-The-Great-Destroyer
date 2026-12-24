@@ -31,3 +31,7 @@ answer m224/m224_deployed: -?0\.0\d left, -?0\.0\d up, -?0\.0\d ahead
 wait 8
 rcon bfvr.grenade near 4
 answer m224/m224_deployed: -?0\.0\d left, -?0\.0\d up, -?0\.0\d ahead
+# (Off it for whatever runs next: at the mortar the soldier draws no gun.)
+rcon admin.killPlayer {me}
+wait 9
+bench deploy

@@ -10,6 +10,8 @@
 #   bench <action> ...           together-bench.ps1's own: bench key 4, bench set "gadgethand 1"
 #   rcon <words>                 the server's; {me} is the player
 #   answer <regex>               the last rcon's answer matches
+#   fewer <n> <regex>            the last rcon's answer matches, and its (groups), numbers added up, are n less than in the answer or fewer before it
+#   needs ini|server <regex>     bf3vr.ini, or the server's serverInfo, has it; else the scenario is skipped, and the end says so
 #   sim <line>                   a line of a movement script (tools\simxr\simtrack.h); sim lines one after another are one script, played to its end;
 #                                a time earlier than the line before it begins the next
 #   wait <s>
@@ -44,15 +46,32 @@ function Read-Since([string]$Name, [long]$From) {
 	try { [void]$s.Seek($From, 'Begin'); $r = New-Object IO.StreamReader($s); @($r.ReadToEnd() -split "`r?`n" | Where-Object { $_ }) } finally { $s.Dispose() }
 }
 
-$failed = 0; $checked = 0
+$failed = 0; $checked = 0; $skipped = @()
 $inv = [Globalization.CultureInfo]::InvariantCulture
 $me = $null
-foreach ($file in $files) {
+# (the one player who is neither a bot nor the stand-in: the bench's own status line says it)
+function Get-Sum($Groups) { $n = @($Groups.Keys | Where-Object { $_ -ne 0 -and $Groups[$_] -match '^\d+$' } | ForEach-Object { [int]$Groups[$_] }); if ($n.Count) { ($n | Measure-Object -Sum).Sum } }
+function Get-Me { [regex]::Match("$(& $bench status -Sim)", 'player: (\S+)').Groups[1].Value }
+# Alive with a gun in the hands: deployed if not, again for up to two minutes (at a round's end the deploy screen takes no click for a while, 2026-12-24).
+function Confirm-Alive {
+	for ($try = 0; "$(& $bench rcon -Sim bfvr.sync ammo $me)" -match 'no gun in hand'; $try++) {
+		if ($try -ge 8) { throw 'Nobody alive: not deployed in two minutes.' }
+		if ($try) { Start-Sleep 12 }
+		try { $null = & $bench deploy -Sim } catch { }
+		Start-Sleep 3
+	}
+}
+$again = $null  # the scenario played a second time, a round having ended in its first
+for ($n = 0; $n -lt $files.Count; $n++) {
+	$file = $files[$n]
 	$lines = @(Get-Content -LiteralPath $file.FullName | ForEach-Object { ($_ -replace '(^|\s)#.*$', '').Trim() } | Where-Object { $_ })
 	$script:mark = @{ 'bf3vr.log' = (Get-LogEnd 'bf3vr.log'); 'simxr.log' = (Get-LogEnd 'simxr.log') }
-	$began = $script:mark['bf3vr.log']; $failedBefore = $failed
+	$began = $script:mark['bf3vr.log']; $failedBefore = $failed; $checkedBefore = $checked; $counted = $null
+	# (Nobody alive after the one before, a round's end say: three scenarios ran with nobody alive, 2026-12-24.)
+	if (-not $me) { $me = Get-Me }
+	Confirm-Alive
 	function Set-Mark { foreach ($n in 'bf3vr.log', 'simxr.log') { $script:mark[$n] = Get-LogEnd $n } }
-	for ($i = 0; $i -lt $lines.Count; $i++) {
+	:lines for ($i = 0; $i -lt $lines.Count; $i++) {
 		$word, $rest = $lines[$i] -split '\s+', 2
 		switch ($word) {
 			'mark' { Set-Mark }
@@ -67,16 +86,30 @@ foreach ($file in $files) {
 				$null = & $bench $action -Sim @words
 			}
 			'rcon' {
-				if ($rest -match '\{me\}' -and -not $me) {
-					# (the one player who is neither a bot nor the stand-in: the bench's own status line says it)
-					$me = [regex]::Match("$(& $bench status -Sim)", 'player: (\S+)').Groups[1].Value
-				}
 				Set-Mark
 				$words = ($rest -replace '\{me\}', $me) -split '\s+'
 				$answer = "$(& $bench rcon -Sim @words)"
 			}
+			'needs' {
+				$of, $pattern = $rest -split '\s+', 2
+				$has = switch ($of) {
+					'ini' { Get-Content (Join-Path $install 'bf3vr.ini') | Where-Object { $_ -notmatch '^\s*[;#]' } }
+					'server' { "$(& $bench rcon -Sim serverInfo)" }
+					default { throw "$($file.Name): needs ini or server, not '$of'" }
+				}
+				if (-not @(@($has) -match $pattern).Count) { $skipped += $file.BaseName; "  SKIP needs $rest"; break lines }
+			}
+			'fewer' {
+				$by, $pattern = $rest -split '\s+', 2
+				$sum = if ($answer -match $pattern) { Get-Sum $Matches } else { $null }
+				$ok = $null -ne $counted -and $null -ne $sum -and $sum -eq $counted - [int]$by
+				$counted = $sum
+				$checked++; if (-not $ok) { $failed++ }
+				"  $(if ($ok) { 'ok  ' } else { 'FAIL' }) fewer $rest`n         $($answer.Substring(0, [math]::Min(190, $answer.Length)))"
+			}
 			'answer' {
 				$ok = $answer -match $rest
+				$counted = if ($ok) { Get-Sum $Matches } else { $null }
 				$checked++; if (-not $ok) { $failed++ }
 				"  $(if ($ok) { 'ok  ' } else { 'FAIL' }) answer $rest`n         $($answer.Substring(0, [math]::Min(190, $answer.Length)))"
 			}
@@ -107,6 +140,16 @@ foreach ($file in $files) {
 	if ($failed -gt $failedBefore -and (Read-Since 'bf3vr.log' $began | Where-Object { $_ -match "Focus: the game's window is not in front" })) {
 		"  NOTE the game's window lost the front during this one (somebody at the PC?): run $($file.BaseName) again before believing the failure"
 	}
+	if ($failed -gt $failedBefore -and (Read-Since 'bf3vr.log' $began | Where-Object { $_ -match 'the round is over' })) {
+		if ($again -ne $file.BaseName) {
+			"  NOTE the round ended during this one: $($failed - $failedBefore) failed, not counted; played once more"
+			$again = $file.BaseName; $failed = $failedBefore; $checked = $checkedBefore; $n--
+			Start-Sleep 30
+			continue
+		}
+		"  NOTE the round ended during this one again: run $($file.BaseName) by itself before believing the failure"
+	}
 }
+if ($skipped) { "skipped, what they need not there: $($skipped -join ', ')" }
 "$failed of $checked checks failed"
 exit $failed

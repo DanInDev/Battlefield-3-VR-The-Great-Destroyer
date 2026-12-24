@@ -1,4 +1,5 @@
 title the M16A4's locked bolt sent home by the trigger, on a server (#72; bf3vr.ini [together] trigger_bolt=1 before the client starts)
+needs ini trigger_bolt\s*=\s*1
 # With trigger_bolt=0 the "sent the locked bolt home" lines must be missing and the gun stays at 30, unfired.
 bench set "standin 1"
 sim 0 left lost
