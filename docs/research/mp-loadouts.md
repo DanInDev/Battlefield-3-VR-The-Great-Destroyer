@@ -292,6 +292,83 @@ path with its own ACOG, never through that table. **Open: the M16A4's EoTech** h
 one): its three draws are there with it held (`9384/0`, `9384/9534`, `150/9384`, `fpbatchlog 30`), its ACOG, Kobra, PK-A and rifle scope draw
 their lens, and nothing in the code singles it out. Not looked into further.
 
+### Each gun with each part (the attachment run, #78, 2026-12-23 and 24)
+
+`tools\partrun.ps1` on the sim bench: each gun given bare, then with one part, `gunpartlog` naming every draw of the held gun and whether it rides the gun
+in the hand. **Nothing floats: 316 pairs on 64 guns draw their part on the gun.** The number is the part's largest draw. "None of its own": the gun draws
+the same with it (every heavy barrel, every straight-pull bolt and most extended magazines). "None seen": no new part was named, and the gun
+bare named none either. An empty place: the gun has no such unlock.
+
+| Gun | Foregrip | Bipod | Heavy barrel | Suppressor | Flash suppressor | Light | Laser | Extended magazine | Straight pull |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| M9 |  |  |  | `1134/0` |  | `1161/0` | `1158/0` |  |  |
+| M1911 |  |  |  | `1134/0` |  |  |  |  |  |
+| MP-443 |  |  |  | `1134/0` |  | `1161/0` |  |  |  |
+| Glock 18 |  |  |  | `1134/0` |  |  |  |  |  |
+| .44 Magnum |  |  |  | none of its own |  |  |  |  |  |
+| UMP-45 |  |  |  | `282/0` | `2304/0` | `2058/0` | `2940/0` |  |  |
+| MP7 |  |  |  | `468/0` | `2304/0` | `2058/0` | `1158/0` | `816/0` |  |
+| P90 |  |  |  | `282/0` | `2304/0` | `1161/0` | `1158/0` |  |  |
+| PP-2000 |  |  |  | `870/0` | `2304/0` | `1161/0` | `1158/0` | `870/0` |  |
+| PDW-R |  |  |  | `312/0` | `2304/0` | `1161/0` | `1158/0` | `312/0` |  |
+| AS Val | none of its own |  |  |  |  | `2058/0` | `1158/0` | none of its own |  |
+| AKS-74u | `2178/0` | `2952/0` | none of its own | `282/0` | `2304/0` | `2058/0` | `2940/0` |  |  |
+| M4A1 | `2178/0` | `2952/0` | none of its own | `282/0` | `2304/0` | `2058/0` | `2940/0` |  |  |
+| SCAR-H | `2178/0` | `2952/0` | none of its own | `1326/0` | `2304/0` | `2058/0` | `2940/0` |  |  |
+| G36C | `2178/0` | `2952/0` | none of its own | `282/0` | `2304/0` | `2058/0` | `2940/0` |  |  |
+| SG 553 | `2178/0` | `2952/0` | none of its own | `282/0` | `2304/0` | `2058/0` | `2940/0` |  |  |
+| ACR | `2178/0` | `2952/0` | none of its own | `282/0` | `2304/0` | `2058/0` | `2940/0` |  |  |
+| M416 | `2178/0` | `2952/0` | none seen | `282/0` | `2304/0` | `2058/0` | `2940/0` |  |  |
+| AK-74M | `2178/0` | `2952/0` | none of its own | `282/0` | `2304/0` | `2058/0` | `2940/0` |  |  |
+| AN-94 | `2178/0` | `2952/0` | none of its own | `282/0` | `2304/0` | `2058/0` | `2940/0` |  |  |
+| AEK-971 | `2178/0` | `2952/0` | none of its own | `282/0` | `2304/0` | `2058/0` | `2940/0` |  |  |
+| KH2002 | `702/0` | `2952/0` | none of its own | `282/0` | `2304/0` | `2058/0` | `2940/0` |  |  |
+| G3A3 | `2178/0` | `2952/0` | none seen | `1326/0` | `2304/0` | `2058/0` | `2940/0` |  |  |
+| F2000 | `2178/0` | `2952/0` | none of its own | `282/0` | `2304/0` | `2058/0` | `2940/0` |  |  |
+| M16A4 | `2178/0` | `2952/0` | none of its own | `282/0` | `2304/0` | `2058/0` | `2940/0` |  |  |
+| A-91 | `2178/0` | `2952/0` | none of its own | `282/0` | `2304/0` | `2058/0` | `2940/0` |  |  |
+| L85A2 | `2178/0` | `2952/0` | none of its own | `282/0` | `2304/0` | `2058/0` | `2940/0` |  |  |
+| M240B | `2178/0` | `1560/0` |  | `1326/0` | `` | `2058/0` | `2940/0` | none of its own |  |
+| M249 | `2178/0` | `1824/0` |  | `1326/0` | `2304/0` | `2058/0` | `2940/0` | none of its own |  |
+| Type 88 | `2178/0` | `1620/0` |  | `1326/0` | `2304/0` | `2058/0` | `2940/0` | none of its own |  |
+| M60E4 | `2178/0` | `1212/0` |  | `1326/0` | `2304/0` | `2058/0` | `2940/0` | none of its own |  |
+| M27 IAR | `2178/0` | `2952/0` | none of its own | `282/0` | `2304/0` | `2058/0` | `2940/0` | none of its own |  |
+| 870 MCS |  |  |  | `1326/0` | `2304/0` | `2058/0` | `1158/0` | `2298/0` |  |
+| M1014 |  |  |  | `1326/0` | `2304/0` | `2058/0` | `1158/0` | `696/0` |  |
+| Saiga 12K |  |  |  | `1326/0` | `2304/0` | `2058/0` | `2940/0` | `1218/0` |  |
+| USAS-12 |  |  |  | `1326/0` | `2304/0` | `2058/0` | `2940/0` | `840/0` |  |
+| DAO-12 |  |  |  | `1326/0` | `2304/0` | `2058/0` | `1158/0` | none seen |  |
+| Mk11 Mod 0 | `2178/0` | `2952/0` |  | `1326/0` | `2304/0` | `2058/0` | `2940/0` |  |  |
+| M39 EMR | `2178/0` | `2952/0` |  | `1326/0` | `2304/0` | `2058/0` | `2940/0` | none of its own |  |
+| SVD | `2178/0` | `2952/0` |  | `1326/0` | `2304/0` | `2058/0` | `2940/0` |  |  |
+| M40A5 |  | `2952/0` |  | `1326/0` | `2304/0` | `2058/0` | `2940/0` |  | none of its own |
+| M98B |  | `2952/0` |  | `1326/0` | `2304/0` | `2058/0` | `2940/0` |  | none of its own |
+| SV-98 |  | `612/0` |  | `1326/0` | `2304/0` | `2058/0` | `2940/0` |  | none of its own |
+| FAMAS | `2178/0` | `1248/0` | none of its own | `282/0` | `2304/0` | `2058/0` | `2940/0` |  |  |
+| G53 | `2178/0` |  | none of its own | `282/0` | `2304/0` | `2058/0` | `2940/0` |  |  |
+| L96 | `2178/0` | `2952/0` |  | `1326/0` | `2304/0` | `2058/0` | `2940/0` |  | none of its own |
+| MG36 | `2178/0` | `2952/0` | none of its own |  | `2304/0` | `2058/0` | `2940/0` | none of its own |  |
+| PP-19 |  |  |  | `282/0` | `2304/0` | `2058/0` | `2940/0` |  |  |
+| QBB-95 | `2178/0` | `1968/0` | none of its own | `282/0` | `2304/0` | `2058/0` | `2940/0` | none of its own |  |
+| QBZ-95B |  |  | none of its own | `282/0` | `2304/0` | `2058/0` | `2940/0` |  |  |
+| MK3A1 |  |  |  | `1326/0` | none of its own | `2058/0` | `2940/0` | none of its own |  |
+| M417 | `2178/0` | `2952/0` |  | `1326/0` | `2304/0` | `2058/0` | `2940/0` |  |  |
+| JNG-90 |  | `2952/0` |  | `1326/0` | `2304/0` | `2058/0` | `2940/0` |  | none seen |
+| L86A2 | `2178/0` | `1806/0` | none seen | `282/0` | `2304/0` | `2058/0` | `2940/0` | none seen |  |
+| LSAT | `2178/0` | `2952/0` |  | `1326/0` | `2304/0` | `2058/0` | `2940/0` | none seen |  |
+| M5K |  |  |  | `282/0` | `2304/0` | `2058/0` | `1158/0` | `237/0` |  |
+| MTAR-21 | `2178/0` |  | none of its own | `282/0` | `2304/0` | `2058/0` | `2940/0` |  |  |
+| SPAS-12 |  |  |  | `1326/0` | `2304/0` | `2058/0` | `1158/0` | `936/0` |  |
+| AUG A3 | `2178/0` | `2952/0` | none of its own | `282/0` | `2304/0` | `2058/0` | `2940/0` |  |  |
+| SCAR-L | `2178/0` | `2952/0` | none of its own | `282/0` | `2304/0` | `2058/0` | `2940/0` |  |  |
+| SKS | `2178/0` | `2952/0` | none of its own | `282/0` | `2304/0` | `2058/0` | `2940/0` |  |  |
+| 93R |  |  |  |  |  |  | none seen |  |  |
+| G17C |  |  |  | `1134/0` |  |  | none of its own |  |  |
+| PKP | none of its own | `546/0` |  | `1326/0` | `2304/0` | `2058/0` | `2940/0` | none of its own |  |
+
+- **A gun on its sling reads as floating.** A sling's draws stand where the game holds the gun; the run now takes the gun into the hand first (`Take-Gun`).
+- The light's beam and the laser's dot are not draws but the game's spot lights: `aks74u-attachments.md` section 4.
+
 ## Pitfalls met on the bench
 
 - **The round ends under you.** On TDM the bots reach the kill limit in about 20 min; the level reloads (a black window for

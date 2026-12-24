@@ -143,16 +143,16 @@ function Invoke-Wheel([double]$FX, [double]$FY, [int]$Notches) {
 
 # One of the game's keys pressed in the client window (issue #44: the sidearm, the gadgets, from the monitor): down 400 ms, up, by its scan
 # code alone (KEYEVENTF_SCANCODE: the key code is ignored), as the game reads its keyboard. Only the keys the bench needs, BF3's defaults: the
-# slots 1-9, E use, F knife, G grenade, Q spot, R reload, Tab the scoreboard, Space jump; F8 the mod's stereo and theater. Nothing that leaves the game (Escape, Alt, the
+# slots 1-9, E use, F knife, G grenade, Q spot, R reload, T the gun's light, Tab the scoreboard, Space jump; F8 the mod's stereo and theater. Nothing that leaves the game (Escape, Alt, the
 # Windows key) and no letter that opens the chat (J, K) or types elsewhere.
 function Invoke-Key([string]$Key) {
 	$vk = switch -regex ($Key) {
 		'^[1-9]$' { [int][char]$Key }
-		'^(?i)[efgqr]$' { [int][char]$Key.ToUpperInvariant() }
+		'^(?i)[efgqrt]$' { [int][char]$Key.ToUpperInvariant() }
 		'^(?i)tab$' { 0x09 }
 		'^(?i)space$' { 0x20 }
 		'^(?i)f8$' { 0x77 }  # (the mod's own: stereo and theater, read from the game's window in front; the HUD's test, #89)
-		default { throw "Not a key the bench presses: '$Key' (1-9, E, F, G, Q, R, Tab, Space, F8)" }
+		default { throw "Not a key the bench presses: '$Key' (1-9, E, F, G, Q, R, T, Tab, Space, F8)" }
 	}
 	$client = Get-Client
 	if (-not $client) { throw 'No VU client window.' }
@@ -283,7 +283,7 @@ switch ($Action) {
 	}
 	'key' {
 		# key <key> [<key> ...]: the game's keys, 1.5 s apart (a weapon switch's animation has time to play)
-		if (-not $Rest) { throw 'Usage: together-bench.ps1 key <key> [<key> ...] (1-9, E, F, G, Q, R, Tab, Space)' }
+		if (-not $Rest) { throw 'Usage: together-bench.ps1 key <key> [<key> ...] (1-9, E, F, G, Q, R, T, Tab, Space)' }
 		for ($i = 0; $i -lt $Rest.Count; $i++) {
 			Invoke-Key $Rest[$i]
 			"pressed $($Rest[$i])"

@@ -29,12 +29,18 @@ $parts = [ordered]@{
 function Invoke-Rcon([string[]]$words) { "$(& powershell -NoProfile -File $server rcon @words 2>&1 | Where-Object { "$_".Trim() } | Select-Object -Last 1)" }
 $script:run = Get-Random -Minimum 1000 -Maximum 900000
 # Gives the gun with these parts, waits, then has every part said again: @{ rides; floats; body; said }.
+# The gun into the right hand: off the sling, or kept if it's there (tools/scenarios/holsters.txt). One left on the sling is drawn where the game
+# holds it, which reads as every part floating.
+function Take-Gun {
+    & powershell -NoProfile -Command "& '$bench' key 1 -Sim; Start-Sleep 2; & '$bench' sim '0 head 0 0 0 0 0 0' '0 left -0.25 -0.45 -0.15 0 0 0' '0 right squeeze 0' '0.3 right 0.10 -0.50 -0.12 0 -20 0 over 0.5' '1.2 right squeeze 1 over 0.1' '1.6 right 0.20 -0.30 -0.40 0 0 0 over 0.5' -Sim" *> $null
+    Start-Sleep -Seconds 3
+}
 function Get-Parts([string]$unlock, [string]$slot, [string[]]$with) {
     $got = Get-Once $unlock $slot $with
-    if ($got.given -match 'now holds' -and $got.rides.Count) { return $got }
-    # (Nobody alive, a round that ended, or the hand not on the gun: deployed again, the grip closed again, and once more.)
+    if ($got.given -match 'now holds' -and $got.rides.Count -and -not $got.floats.Count) { return $got }
+    # (Nobody alive, a round that ended, or the gun out of the hand: deployed again, the gun taken again, and once more.)
     if ($got.given -notmatch 'now holds') { & powershell -NoProfile -File $bench deploy -Sim *> $null; Start-Sleep -Seconds 5 }
-    & powershell -NoProfile -Command "& '$bench' sim '0 head 0 0 0 0 0 0' '0 right 0.20 -0.30 -0.40 0 0 0' '0 left -0.25 -0.45 -0.15 0 0 0' '0 right squeeze 0' '0.3 right squeeze 1' -Sim" *> $null
+    Take-Gun
     Get-Once $unlock $slot $with
 }
 function Get-Once([string]$unlock, [string]$slot, [string[]]$with) {
@@ -54,6 +60,7 @@ function Get-Once([string]$unlock, [string]$slot, [string[]]$with) {
 }
 $md = @('| Gun | Part | In the hand | New draws |', '|---|---|---|---|')
 $counts = @{}
+Take-Gun
 foreach ($g in $guns) {
     $name, $unlock, $slot = $g
     $all = @($parts.Values | ForEach-Object { $_ } | ForEach-Object { "$unlock`_$_" })

@@ -113,7 +113,17 @@ end
 function Lights.ask(value)
 	local up = tonumber(string.match(value or '', '^up([%-%d%.]+)$') or '')
 	shift = up or 0
-	if value == 'list' then
+	if value == 'all' then
+		-- (every spot light's place: where a level is dark enough to see a beam)
+		local places, iterator = {}, EntityManager:GetIterator(TYPE)
+		local entity = iterator ~= nil and iterator:Next() or nil
+		while entity ~= nil and #places < 200 do
+			local t = SpatialEntity(entity).transform.trans
+			table.insert(places, string.format('%.0f,%.0f,%.0f', t.x, t.y, t.z))
+			entity = iterator:Next()
+		end
+		Lights.line = table.concat(places, ' ')
+	elseif value == 'list' then
 		local ok, text = pcall(list)
 		Lights.line = tostring(text)
 	elseif value == 'off' or value == 'on' or up ~= nil then

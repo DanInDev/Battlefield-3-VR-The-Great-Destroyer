@@ -1,0 +1,23 @@
+title the light switched by the other hand's trigger with the gun in both hands; the beam carried to the hand's gun (#78, headset row 185)
+rcon bfvr.sync give {me} Weapons/M4A1/U_M4A1 0 Weapons/M4A1/U_M4A1_Flashlight
+bench key 1
+wait 2
+sim 0 head 0 0 0 0 0 0
+sim 0 left -0.25 -0.45 -0.25 0 0 0
+sim 0 left squeeze 0
+sim 0 right squeeze 0
+# (the rifle in the hand, off its sling: holsters.txt)
+sim 0 right 0.10 -0.50 -0.12 0 -20 0 over 0.5
+sim 0.8 right squeeze 1 over 0.1
+sim 1.1 right 0.10 -0.25 -0.35 0 0 0 over 0.5
+sim 2.0 left 0.08 -0.24 -0.66 0 0 0 over 0.4
+sim 2.6 left squeeze 1 over 0.1
+sim 3.6 left trigger 1 over 0.05
+sim 3.8 left trigger 0 over 0.05
+log 3 Input: the left trigger with the gun in both hands: the light or laser switched
+sim 0 left trigger 1 over 0.05
+sim 0.2 left trigger 0 over 0.05
+log 3 Input: the left trigger with the gun in both hands: the light or laser switched
+wait 4
+rcon bfvr.sync report
+answer lights: on, one on the gun; 0\.\d\d m from the game.s gun, carried 0\.\d\d m, [1-9]\d* frames

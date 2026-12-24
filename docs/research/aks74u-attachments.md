@@ -244,7 +244,18 @@ points run out on another gun, that check shows what is lost). A friendly's (Cam
    as with `suppressor 0` (the box isn't grown: the `Use grips:` lines say no "within 25 cm of the gun in hand" that `suppressor 0` doesn't).
 6. The never-break list, 72 frames a second.
 
-## 4. The weapon light (research only; nothing built)
+## 4. The weapon light (built for our servers 2026-12-24; the campaign: research only)
+
+**On a server (#78, 2026-12-24)** none of the memory search below was needed: VU's client Lua finds the light as a `SpotLightEntity` and may write its
+`transform`. `bfvr-sync`'s `gunlights.lua` takes the one within 1.2 m of the game's gun that points along the view, asks the mod for the gun's move
+(`GET /gun`, `src/gunwire.h`: `skin::GunDeltaWorld` told as two places and a turn) and writes the light carried over, in `Client:PostFrameUpdate`. The game
+puts the light back at its own socket every frame, so nothing is restored and `set lights off` is the old way at once. The laser's dot is the same kind
+of entity and goes with it.
+- **Checked** on the M4A1 in the metro under MP_Subway (-140 58 -170; dark, out of bounds: ten seconds a life), `set lights off` / `on` twice over: the lit
+  patch's middle at (950, 571), (988, 584), (948, 575), (988, 584) of 1920x1080; the laser's dot 25 pixels right each time. Carried 0.24 m.
+- **Daylight shows nothing:** pictures of a sunlit wall differed as much between two runs with the light untouched (the tree's shadow sways). A first
+  "it moves" read from those was wrong.
+- Other players' lights are their own soldiers': not touched. The campaign has no client Lua: the plan below still stands for it.
 
 ### What it is
 
