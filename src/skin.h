@@ -553,6 +553,7 @@ struct BipodNow {
     bipod::Gun gun;
 };
 bool HeldBipod(BipodNow& out);
+int BipodTest();  // weapon.txt "bipodtest N": the legs with no hand on them, 1 out, 2 folded, 0 the hands' alone
 bool BoltByHand();
 int BoltTest();
 // ... and a pump action (the 870 MCS): its fore-end's numbers (pump.h); null for any other (the M1014's bolt is its own).

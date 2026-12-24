@@ -4,7 +4,7 @@
 // hand on its front steers it. The kick is a fifth then (bipod::KickOf, recoilrun::In::rest).
 //
 // Places: the hands' poses are in the view's space; the world's by this frame's head and loose.h's frame (RoomPointToWorld), so a head turning moves nothing.
-// weapon.txt "bipodbyhand 0": the game's own legs again.
+// weapon.txt "bipodbyhand 0": the game's own legs again; "bipodtest 1" and "2": out and folded with no hand on them (pictures).
 bool RoomPointToWorld(const float room[3], float world[3]);  // (further down in hands.cpp)
 bipod::Legs g_bipodLegs;
 bipod::Rest g_bipodRest;
@@ -62,6 +62,8 @@ void BipodStep(skin::HandTargets& t, const float* headPose, const float* headTur
     }
     hands[0].trigger = TriggerOf(0);
     hands[1].trigger = TriggerOf(1);
+    if (const int test = skin::BipodTest(); test == 1 || test == 2)
+        g_bipodLegs.to = test == 1 ? 1.0f : 0.0f;
     const bipod::LegsOut legs = bipod::StepLegs(now.gun, hands, dt, g_bipodLegs);
     if (legs.taken >= 0) {
         input::Buzz(legs.taken, 0.2f, 0.020f);
@@ -114,6 +116,12 @@ void BipodStep(skin::HandTargets& t, const float* headPose, const float* headTur
             g_bipodCast = 0;
     }
     const bipod::RestOut rest = bipod::StepRest(in, g_bipodRest);
+    static unsigned long long s_toldAt = 0;
+    if (g_bipodRest.on && ms - s_toldAt > 1000) {
+        s_toldAt = ms;
+        Log("Bipod: planted, the hands' own hinge %.0f mm over the legs', the gun's up %.2f, the kick x%.2f, a hand on its front: %d", (in.hinge[1] - g_bipodRest.feet[1] - in.leg) * 1000.0f,
+            in.level, bipod::KickOf(g_bipodRest), front ? 1 : 0);
+    }
     if (rest.planted) {
         input::Buzz(0, 0.3f, 0.030f);
         input::Buzz(1, 0.3f, 0.030f);

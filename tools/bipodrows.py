@@ -73,7 +73,7 @@ def moved(a, b):
 
 
 guns = []  # name, body, count, bones, folded {bone: place}, out {bone: place} or None
-rows, skipped, borrowed, always = [], [], [], []
+rows, skipped, borrowed, always, made = [], [], [], [], []
 for line in open(os.path.join(D, 'guns.txt')):
     name, body = line.split()
     a, b = (os.path.join(D, f'{name}_{k}.bin') for k in 'sp')
@@ -104,16 +104,56 @@ for line in open(os.path.join(D, 'guns.txt')):
     out = {k: base @ place(B[(count, 0)][-1][2], k) for k in bones} if (count, 0) in B else None
     if out and max(moved(fold[k], out[k]) for k in bones) < 2:
         out = None
-    guns.append((name, body, count, at, own, bones, fold, out))
+    ahead = None
+    if ga is not None:
+        ahead = np.linalg.inv(h(A[(count, 0)][-1][2][0].astype(float)))[:3] @ np.append(ga[0][:3, 3], 1)  # (the gun's body's own middle, seen from bone 0)
+    guns.append((name, body, count, at, own, bones, fold, out, ahead))
 # The guns sharing a mesh have one deployed place (checked here, 3 mm and 1 degree): a gun the bench never got to swing its legs out takes that one.
 shared = {}
-for name, _, count, _, _, bones, _, out in guns:
+for name, _, count, _, _, bones, _, out, _ in guns:
     if out:
         first = shared.setdefault(count, (name, out))[1]
         for k in bones:
             if moved(first[k], out[k]) > 1 or np.linalg.norm(first[k][:3, 3] - out[k][:3, 3]) > 0.003:
                 print(f'NOTE {name}: its {count}/0 swung out differs from the {shared[count][0]}: {moved(first[k], out[k]):.1f} deg, {1000 * np.linalg.norm(first[k][:3, 3] - out[k][:3, 3]):.1f} mm')
-for name, body, count, at, own, bones, folds, outs in guns:
+for name, body, count, at, own, bones, folds, outs, behind in guns:
+    still = False
+    if not outs and count not in shared and behind is not None:
+        # The game has it always out and no folded place: each leg laid along the barrel, turned about its own top.
+        every = {int(k): np.eye(4) if k == 0 else folds[int(k)] for k in np.unique(own)}
+        ends = {}
+        for k, m in every.items():
+            v = (m[:3, :3] @ at[own == k].T).T + m[:3, 3]
+            c, _, vt = np.linalg.svd(v - v.mean(0), full_matrices=False)
+            along = (v - v.mean(0)) @ vt[0]
+            if np.ptp(along) > 0.12:
+                ends[k] = (v[along < along.min() + 0.005].mean(0), v[along > along.max() - 0.005].mean(0))
+        if len(ends) == 2:
+            (a0, a1), (b0, b1) = ends.values()
+            # Their tops are the ends nearest each other.
+            i, j = min(((i, j) for i in (0, 1) for j in (0, 1)), key=lambda q: np.linalg.norm((a0, a1)[q[0]] - (b0, b1)[q[1]]))
+            tops, feet = [(a0, a1)[i], (b0, b1)[j]], [(a0, a1)[1 - i], (b0, b1)[1 - j]]
+            down = np.mean(feet, 0) - np.mean(tops, 0)
+            down /= np.linalg.norm(down)
+            side = feet[0] - feet[1]
+            side -= down * (side @ down)
+            muzzle = np.cross(down, side / np.linalg.norm(side))
+            if muzzle @ (np.mean(tops, 0) - behind) < 0:
+                muzzle = -muzzle
+            outs, folds = {}, {}
+            for k, top, foot_ in zip(ends, tops, feet):
+                d = (foot_ - top) / np.linalg.norm(foot_ - top)
+                axis = np.cross(d, muzzle)
+                s_, c_ = np.linalg.norm(axis), d @ muzzle
+                axis /= s_
+                K = np.array([[0, -axis[2], axis[1]], [axis[2], 0, -axis[0]], [-axis[1], axis[0], 0]])
+                m = np.eye(4)
+                m[:3, :3] = np.eye(3) + s_ * K + (1 - c_) * K @ K
+                m[:3, 3] = top - m[:3, :3] @ top
+                outs[k], folds[k] = every[k], m @ every[k]
+            bones = list(ends)
+            still = True
+            made.append(name)
     if not outs:
         if count not in shared:
             skipped.append((name, f'its legs never swung out, nor any other {count}/0'))
@@ -151,7 +191,7 @@ for name, body, count, at, own, bones, folds, outs in guns:
         tip, top = far > far.max() - 0.005, vo[far < far.min() + 0.005].mean(0)
         ff.append(vf[tip].mean(0)), fo.append(vo[tip].mean(0))
         hinge.append(point + axis * ((top - point) @ axis))
-    rows.append((name, int(body), count, legs, np.mean(hinge, 0), np.mean(ff, 0), np.mean(fo, 0)))
+    rows.append((name, int(body), count, legs, np.mean(hinge, 0), np.mean(ff, 0), np.mean(fo, 0), still))
 
 for s_ in ([] if rows else skipped):
     print('SKIPPED', *s_)
@@ -176,15 +216,16 @@ struct Row {
     int legs;
     Leg leg[%d];
     float hinge[3], folded[3], out[3];
+    bool still;      // the game never moves its legs (always out): bone 0 is always as measured, and the folded places are made, not the game's
     const char* name;
 };
 ''' % max(len(r[3]) for r in rows)]
 out.append('inline constexpr Row kRows[] = {')
-for name, body, count, legs, hinge, folded, feet in rows:
+for name, body, count, legs, hinge, folded, feet, still in rows:
     out.append(f'    {{{body}, {count}, {len(legs)},\n     {{')
     for bone, fold, axis, point, a, slide in legs:
         out.append(f'      {{{bone}, {{{f(fold)}}},\n       {{{f(axis)}}}, {{{f(point)}}}, {a:.5f}f, {slide:.5f}f}},')
-    out.append(f'     }},\n     {{{f(hinge)}}}, {{{f(folded)}}}, {{{f(feet)}}}, "{name}"}},')
+    out.append(f'     }},\n     {{{f(hinge)}}}, {{{f(folded)}}}, {{{f(feet)}}}, {'true' if still else 'false'}, "{name}"}},')
 out.append('''};
 
 inline const Row* For(unsigned body, unsigned count, unsigned start) {
@@ -207,9 +248,10 @@ inline void Turn(const Leg& l, float out, float* m) {
 }  // namespace bipodrows
 ''')
 open(os.path.join('src', 'bipodrows.h'), 'w', newline='\r\n').write('\n'.join(out))
-for name, body, count, legs, hinge, folded, feet in rows:
+for name, body, count, legs, hinge, folded, feet, still in rows:
     print(f'{name:9} {body:6} {count:5} legs {len(legs)} turns {[round(float(np.degrees(l[4])), 1) for l in legs]} hinge {np.round(hinge, 3)} folded {np.round(folded, 3)} out {np.round(feet, 3)}')
 for s in skipped:
     print('SKIPPED', *s)
 print('swung out as another gun of its mesh:', ', '.join(borrowed) or 'none')
 print('always out in the game, folded as that gun:', ', '.join(always) or 'none')
+print('always out, with a folded place made here:', ', '.join(made) or 'none')

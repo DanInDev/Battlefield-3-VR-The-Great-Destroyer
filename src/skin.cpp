@@ -1691,6 +1691,7 @@ std::atomic<bool> g_m320Log{false};   // weapon.txt "m320log 1": the reload by h
 std::atomic<bool> g_cylinderByHand{true};  // weapon.txt "cylinderbyhand 0": the .44's cylinder the game's own again (skin_cylinder.inl)
 std::atomic<int> g_cylinderTest{0};        // ... "cylindertest N": a scripted hand (hands_cylinder.inl)
 std::atomic<bool> g_boltByHand{true};      // weapon.txt "boltbyhand 0": the M98B's bolt the game's own again (skin_turnbolt.inl)
+std::atomic<int> g_bipodTest{0};          // ... "bipodtest N" (skin::BipodTest)
 std::atomic<bool> g_bipodByHand{true};    // weapon.txt "bipodbyhand 0": the bipods' legs the game's own again (skin_bipod.inl)
 std::atomic<int> g_boltTest{0};            // ... "bolttest N": a scripted hand (hands_turnbolt.inl)
 std::atomic<bool> g_tubeByHand{true};  // weapon.txt "tubebyhand 0": a tube shotgun's shells the game's own again (skin::TubeByHand)
@@ -3588,6 +3589,14 @@ void ReadWeaponSelection() {
             sscanf_s(bb + 10, "%d", &on);
             if (g_boltByHand.exchange(on != 0) != (on != 0))
                 Log("Turn bolt: the bolt by hand %s (weapon.txt boltbyhand: the M98B, the M40A5, the SV-98)", on ? "on" : "off: the game's own cycle");
+            line = next;
+            continue;
+        }
+        if (const char* bt = weaponwords::WordAt(line, "bipodtest")) {
+            int n = 0;
+            sscanf_s(bt + 9, "%d", &n);
+            if (g_bipodTest.exchange(n) != n)
+                Log("Bipod: bipodtest %d", n);
             line = next;
             continue;
         }
@@ -19573,6 +19582,9 @@ int CylinderTest() {
     return g_cylinderTest.load(std::memory_order_relaxed);
 }
 
+int BipodTest() {
+    return g_bipodTest.load(std::memory_order_relaxed);
+}
 bool HeldBipod(BipodNow& out) {
     std::lock_guard lock(g_handsMutex);
     const uint32_t now = g_frameSerial.load(std::memory_order_relaxed);

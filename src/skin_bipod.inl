@@ -13,7 +13,7 @@ BipodSeen g_bipodSeen;  // (under g_handsMutex)
 
 // Has the game the row's bones folded now? (A row whose bone 0 stays put: always good to measure from.)
 bool BipodFolded(const bipodrows::Row& row, const float* bones) {
-    if (row.leg[0].bone != 0)
+    if (row.leg[0].bone != 0 || row.still)
         return true;
     float inverse[12];
     if (!Invert(bones, inverse))
