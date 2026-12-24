@@ -11,7 +11,7 @@ constexpr int kKept = 8;  // more guns than a soldier carries
 
 struct State {
     const void* gun[kKept] = {};  // the guns put away dry (their kind: the held guns' table's row)
-    uint32_t firing[kKept] = {};  // ... and which one of its kind: its own firing state in the game's memory (0: not read)
+    uint32_t firing[kKept] = {};  // ... and which one of its kind: its own firing state in the game's memory, or on a server VU's number of it (0: not known)
 };
 
 // A server's count is the next gun's up to a second before that gun is the one drawn: the pistol's 16 rounds read as the rifle's own reload (dry no more),
@@ -48,7 +48,7 @@ inline bool WasDry(const State& s, const void* gun) {
     return false;
 }
 
-// The gun in the hands, its own firing state read: another one of the kind put away dry (a resupply, a new life, a kit), its chamber its own? By the kind
+// The gun in the hands, which one it is known: another one of the kind put away dry (a resupply, a new life, a kit), its chamber its own? By the kind
 // alone a FAMAS fresh from the server refused its first shot ("pull the lever") because the one before it was put away empty (the bench, 2026-12-24).
 inline bool Another(const State& s, const void* gun, uint32_t firing) {
     for (int i = 0; i < kKept; ++i)

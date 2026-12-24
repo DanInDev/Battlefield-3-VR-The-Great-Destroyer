@@ -34,7 +34,6 @@
 #include "freeplaces.h"
 #include "freetest.h"
 #include "freetune.h"
-#include "god.h"
 #include "gameleft.h"
 #include "grasp.h"
 #include "drawrules.h"
@@ -11050,18 +11049,12 @@ void Update(const XrPosef& head) {
         static const handmag::Gun* s_dryGun = nullptr;
         static ULONGLONG s_dryGunAt = 0;
         static drykept::Told s_dryTold;
-        static uint32_t s_dryFiring = 0;  // the drawn gun's own firing state, once read with its name (drykept::Another)
-        static uintptr_t s_drySoldier = 0;
+        static uint32_t s_dryOwn = 0;  // which weapon the drawn gun is, once known with its name (drykept::Another)
         const int dryHandSlot = ammo::HandSlot();
         const uint32_t dryFiring = magGun ? static_cast<uint32_t>(ammo::FiringOf(dryHandSlot)) : 0u;
         if (magGun && magGun != s_dryGun) {
-            drykept::Away(g_dryAway, s_dryGun, drykept::AtAway(s_dryTold, g_heldDry, GetTickCount64()), s_dryFiring);
-            s_dryFiring = 0;
-            if (const uintptr_t soldier = god::PlayerClientSoldier(); soldier && soldier != s_drySoldier) {
-                if (s_drySoldier)
-                    g_dryAway = {};  // (a new life: every gun of it is new)
-                s_drySoldier = soldier;
-            }
+            drykept::Away(g_dryAway, s_dryGun, drykept::AtAway(s_dryTold, g_heldDry, GetTickCount64()), s_dryOwn);
+            s_dryOwn = 0;
             s_dryTold = {};  // (nullptr, the first: kept nowhere)
             s_dryGun = magGun;
             s_dryGunAt = GetTickCount64();
@@ -11118,14 +11111,16 @@ void Update(const XrPosef& head) {
             case pickrules::DrySeen::kNone:
                 break;
             }
-            // The drawn gun's own firing state, first read since it was drawn: another one of its kind than the one put away dry has its chamber as its count is.
-            if (dryFiring && slotRow && !d.otherGun && ammo::SlotFiringRead(dryHandSlot) == dryFiring && dry.what != pickrules::DrySeen::kWaiting) {
-                if (!s_dryFiring && drykept::Another(g_dryAway, magGun, dryFiring)) {
+            // Which weapon the drawn gun is: by its firing state in the campaign, on a server (no such memory there) by the number the client Lua tells. Another
+            // one of its kind than the one put away dry, or than the one a moment ago (a server's resupply in the hand), has its chamber as its count is.
+            const uint32_t own = dryFiring ? dryFiring : posebridge::GunSerial(dryHandSlot);
+            if (own && slotRow && !d.otherGun && ammo::SlotFiringRead(dryHandSlot) == dryFiring && dry.what != pickrules::DrySeen::kWaiting) {
+                if (s_dryOwn ? !dryFiring && s_dryOwn != own : drykept::Another(g_dryAway, magGun, own)) {
                     drykept::Away(g_dryAway, magGun, false);
                     g_heldDry = loadedNow <= 1 && !skin::MagazineOut();
                     Log("Held magazine: another %s than the one put away empty: its chamber as its count is (%d rounds loaded)", drawnRow ? drawnRow->name : "gun", loadedNow);
                 }
-                s_dryFiring = dryFiring;
+                s_dryOwn = own;
             }
             if (dry.what != pickrules::DrySeen::kWaiting)
                 s_saidOther = dry.what == pickrules::DrySeen::kNotDrawn;

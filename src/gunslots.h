@@ -6,6 +6,7 @@
 // hands and each slot's blueprint name ("Weapons/M16A4/M16A4"), an empty name for an empty slot. Header only: tools/gunslotstest.cpp.
 
 #include <cstddef>
+#include <cstdint>
 #include <cstring>
 
 namespace gunslots {
@@ -17,6 +18,34 @@ struct Slots {
     int current = -1;                // the slot in the hands; -1 none (no soldier, or the Lua said "none")
     char name[kSlots][kName] = {};   // each slot's blueprint name, "" for an empty slot
 };
+
+// Which weapon each slot holds, not only its kind (#72): GET /gun/serials/<n 0>.<n 1>. ... .<n 9>, each VU's own number of the weapon (its instanceId),
+// 0 none. A line of its own, so a DLL from before it still reads the names. The text up to the request line's space or end: ten numbers of
+// 32 bits; anything else is refused, and all are 0.
+struct Serials {
+    uint32_t of[kSlots] = {};
+};
+inline bool ParseSerials(const char* p, Serials& out) {
+    out = Serials{};
+    if (!p)
+        return false;
+    Serials read;
+    for (int slot = 0; slot < kSlots; ++slot) {
+        if (*p < '0' || *p > '9')
+            return false;
+        uint64_t n = 0;
+        for (; *p >= '0' && *p <= '9'; ++p)
+            if ((n = n * 10 + static_cast<uint64_t>(*p - '0')) > 0xFFFFFFFFull)
+                return false;
+        read.of[slot] = static_cast<uint32_t>(n);
+        if (slot + 1 < kSlots && *p++ != '.')
+            return false;
+    }
+    if (*p != 0 && *p != ' ' && *p != '\r' && *p != '\n')
+        return false;
+    out = read;
+    return true;
+}
 
 // The text after "GET /gun/slots/", up to the request line's space or end: "<current>/<names>" or "none". Each name printable ASCII
 // without '|' or a space; at most kSlots names (more: refused); fewer: the rest empty. current from -1 to kSlots - 1. False, and out

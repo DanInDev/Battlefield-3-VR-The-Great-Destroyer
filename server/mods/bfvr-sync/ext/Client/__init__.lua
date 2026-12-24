@@ -1009,7 +1009,7 @@ Events:Subscribe('Level:Destroy', function()
 end)
 
 -- The server mod's version for the VR mod (docs/MULTIPLAYER.md: the same build on every side): told every 30 s, the DLL logs a change.
-local MOD_VERSION = '0.2.24' -- in step with mod.json and the server part's
+local MOD_VERSION = '0.2.33' -- in step with mod.json and the server part's (gunslotstest s10)
 local versionDue = 0
 
 -- The server's recoil multiplier (bfvr.sync recoil, the host's launcher): told to the VR mod with the version, and at once when it changes.
@@ -1101,7 +1101,7 @@ end)
 -- empty slot, told on 127.0.0.1 when any changes (GET /gun/slots/<current>/<name 0>|...|<name 9>, or /gun/slots/none with no soldier).
 -- The VR mod can't read them on a server (the campaign's way goes through its own server soldier); this client's soldier has them. Names
 -- are blueprint names ("Weapons/M16A4/M16A4"): no '|', no space (src/gunslots.h refuses a line with either).
-local slots = { said = nil, told = 0 }
+local slots = { said = nil, told = 0, serials = nil }
 
 local function ownSlots()
 	local me = PlayerManager:GetLocalPlayer()
@@ -1118,7 +1118,28 @@ local function ownSlots()
 	return string.format('%d/%s', component.currentWeaponSlot, table.concat(names, '|'))
 end
 
+-- Which weapon each slot holds, by VU's own number of it (0 none): a gun given anew is another weapon with the same name, its chamber its own (#72).
+-- Told before the names (GET /gun/serials/<n>.<n>. ..., ten of them; src/gunslots.h), a line of its own so an older VR mod isn't put off by it.
+local function ownSerials()
+	local me = PlayerManager:GetLocalPlayer()
+	local component = me ~= nil and me.soldier ~= nil and me.soldier.isAlive and me.soldier.weaponsComponent or nil
+	local serials = {}
+	for slot = 1, 10 do
+		local weapon = component and component.weapons[slot] or nil
+		serials[slot] = string.format('%d', weapon ~= nil and (math.tointeger(weapon.instanceId) or 0) & 0xFFFFFFFF or 0)
+	end
+	return table.concat(serials, '.')
+end
+
 Events:Subscribe('Engine:Update', function(deltaTime)
+	local known, serials = pcall(ownSerials)
+	if known and serials ~= slots.serials then
+		slots.serials = serials
+		Net:GetHTTPAsync((string.gsub(config.url, '/pose$', '/gun/serials/' .. serials)), function(response) end)
+	elseif not known and slots.serials ~= 'failed' then
+		slots.serials = 'failed'
+		print('gun serials: ' .. tostring(serials))
+	end
 	local ok, text = pcall(ownSlots)
 	if not ok then
 		text = 'none'
