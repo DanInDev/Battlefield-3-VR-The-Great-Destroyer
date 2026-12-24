@@ -82,7 +82,10 @@ needs flat, free ground there, and the game draws a yellow outline where it woul
 spot refused it facing (-0.97, 0.24) and took it at (-0.85, -0.53); one already standing there refuses the next). It has no shot, so nothing is written:
 letting go presses fire (`bagthrow::WrittenByServer`). 11 of 11 tries in as many lives, 5 let go of and 6 by the trigger, sat at for up to 12 s.
 One client crash the first time, before the mortar had its row (C0000005 reading 0 at `vu.exe+318721`: `mov eax,[ecx]`, ecx from `[ebx+1C4h]`, in the function
-at 0x718700; the stack's next `+139BD5D`, `+C16DF1`, `+CC7020`), about 5 s after it was set up. It never came again; the cause isn't known.
+at 0x718700; the stack's next `+139BD5D`, `+C16DF1`, `+CC7020`), about 5 s after it was set up. It never came again. **Whose code it is (2026-12-24, read in the client's image):** the function is
+a virtual one of `ClientVehicleDeployWeapon` (its table's type entry at 0x20A4690), the mortar's own weapon; it takes the object at its +1C4h without asking
+whether there is one, in a step it takes while +7B0h is set. So the deploy weapon was still stepped after what it points at was gone. The game's own code, and VU has
+a hook of its own at the function's start (`jmp` at 0x718700): not patched by us.
 
 **The radio beacon (the same evening):** the mod's 120 ms fire (three times, the beacon drawn at the glove and written) and the sim trigger held 1.4 s
 placed nothing; a real 80 ms click a little later placed it (the stock shot: a VehicleProjectile made at the eyes' height that didn't fall, the rifle back

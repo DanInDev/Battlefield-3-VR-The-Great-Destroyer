@@ -341,6 +341,10 @@ target_link_libraries(scarhtest PRIVATE OpenXR::headers)
 # The bipod by hand (src/bipod.h; #78, #75): its legs pinched and swung out and in, the gun planted on them, sliding, lifted off, its kick a fifth then.
 add_executable(bipodtest tools/bipodtest.cpp)
 
+# Where VU's client Lua was at a crash (src/luacrash.h, told in the crash log): the lua_State found among the crash's stack words, and against VU's own
+# lua.dll (SKIPs without it) a script whose C function crashes, its calls told by file and line.
+add_executable(luacrashtest tools/luacrashtest.cpp)
+
 # The M98B as a held gun and the turn bolt by hand (Operation Guillotine's bank; src/m98brows.h, src/turnbolts.h: the M98B's row the mod's only with
 # weapon.txt "m98b 1"; src/turnbolt.cpp, the bolt by hand, in play for the M98B, the M40A5 and the SV-98: src/turnboltrows.h): its rows in order, the turn
 # bolt family's table, the three bolts against their recordings, the bolt's lift, back, forward and down by either hand through its own module, the
