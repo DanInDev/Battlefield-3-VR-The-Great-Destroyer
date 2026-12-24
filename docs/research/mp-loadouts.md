@@ -295,8 +295,8 @@ their lens, and nothing in the code singles it out. Not looked into further.
 ### Each gun with each part (the attachment run, #78, 2026-12-23 and 24)
 
 `tools\partrun.ps1` on the sim bench: each gun given bare, then with one part, `gunpartlog` naming every draw of the held gun and whether it rides the gun
-in the hand. **Nothing floats: 328 pairs on 65 guns draw their part on the gun.** (The MP412 Rex has no unlock
-by these names; the 93R's laser named no draw.) The number is the part's largest draw. "None of its own": the gun draws
+in the hand. **Nothing floats: 328 pairs on 64 guns draw their part on the gun.** (The MP412 Rex has no unlock
+by these names; the 93R's laser named no draw, nor did the .44's suppressor.) The number is the part's largest draw. "None of its own": the gun draws
 the same with it (every heavy barrel, every straight-pull bolt and most extended magazines). "None seen": no new part was named, and the gun
 bare named none either. An empty place: the gun has no such unlock.
 
