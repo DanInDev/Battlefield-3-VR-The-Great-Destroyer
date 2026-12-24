@@ -10797,7 +10797,7 @@ void Update(const XrPosef& head) {
                         {5.4f, {toShoulder[0], toShoulder[1], toShoulder[2]}, 0.0f}, {5.7f, {toShoulder[0], toShoulder[1], toShoulder[2]}, 0.0f}, {6.6f, {under[0], under[1], under[2]}, 0.0f}, {7.0f, {under[0], under[1], under[2]}, 0.0f}, {7.5f, {0, 0, 0}, 0.0f},
                         {7.8f, {0, 0, 0}, 0.0f}, {8.5f, {belt[0], belt[1], belt[2]}, 0.0f}, {8.8f, {belt[0], belt[1], belt[2]}, 0.0f}, {9.6f, {feed[0], feed[1], feed[2]}, 0.0f}, {10.0f, {feed[0], feed[1], feed[2]}, 0.0f},
                         {10.8f, {lidUp[0], lidUp[1], lidUp[2]}, 0.0f}, {11.1f, {lidUp[0], lidUp[1], lidUp[2]}, 0.0f}, {11.5f, {lidHalf[0], lidHalf[1], lidHalf[2]}, 0.0f}, {11.9f, {lid[0], lid[1], lid[2]}, 0.0f}, {12.2f, {lid[0], lid[1], lid[2]}, 0.0f},
-                        {13.0f, {toLever[0], toLever[1], toLever[2]}, 0.0f}, {13.3f, {toLever[0], toLever[1], toLever[2]}, 0.0f}, {14.0f, {toLever[0], toLever[1], toLever[2] - 0.11f}, 0.0f}, {14.3f, {toLever[0], toLever[1], toLever[2] - 0.11f}, 0.0f}, {15.1f, {rest[0], rest[1], rest[2]}, 0.0f}};
+                        {13.0f, {toLever[0], toLever[1], toLever[2]}, 0.0f}, {13.3f, {toLever[0], toLever[1], toLever[2]}, 0.0f}, {14.0f, {toLever[0], toLever[1], toLever[2] - std::max(0.11f, magGun->leverTravel + 0.005f)}, 0.0f}, {14.3f, {toLever[0], toLever[1], toLever[2] - std::max(0.11f, magGun->leverTravel + 0.005f)}, 0.0f}, {15.1f, {rest[0], rest[1], rest[2]}, 0.0f}};
                 for (const Key& k : wayKeys)  // (into their place in time, between the seat's 3.5 s key and the way's end's at 4.2)
                     for (size_t i = 0; i < keys.size(); ++i)
                         if (keys[i].time > k.time) {
@@ -10836,7 +10836,7 @@ void Update(const XrPosef& head) {
             } else {
                 // Over the top it comes down from above, not up through the gun (heldtest.h: its path, as tools/leverfingerstest.cpp runs it).
                 heldtest::Key path[heldtest::kLeverKeys];
-                heldtest::LeverKeys(heldTest == 3, toLever, rest, path);
+                heldtest::LeverKeys(heldTest == 3, toLever, rest, path, std::max(0.10f, magGun->leverTravel + 0.005f));
                 for (const heldtest::Key& k : path)
                     keys.push_back({k.time, {k.off[0], k.off[1], k.off[2]}, 0.0f});
                 triggerNow = heldtest::LeverTrigger(t2) ? 1.0f : 0.0f;
