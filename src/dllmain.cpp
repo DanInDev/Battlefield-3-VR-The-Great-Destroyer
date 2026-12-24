@@ -289,6 +289,7 @@ uintptr_t g_gameSize = 0;
 
 LONG CALLBACK OnFirstChance(EXCEPTION_POINTERS* info) {
     const EXCEPTION_RECORD* e = info->ExceptionRecord;
+    const DWORD lastError = GetLastError();  // (the thread's own: put back, the log's file calls may change it)
     if (firstchance::Tell(g_firstChance, e->ExceptionCode, reinterpret_cast<uintptr_t>(e->ExceptionAddress), gamebase::Base(), g_gameSize)) {
         const CONTEXT* c = info->ContextRecord;
         Log("First chance: access violation at the game's +%X, %s %08X (thread %u%s); eax %08X ebx %08X ecx %08X edx %08X esi %08X edi %08X (told once a place; harmless if the log goes on)",
@@ -296,6 +297,7 @@ LONG CALLBACK OnFirstChance(EXCEPTION_POINTERS* info) {
             e->NumberParameters >= 1 && e->ExceptionInformation[0] == 1 ? "writing" : e->NumberParameters >= 1 && e->ExceptionInformation[0] == 8 ? "running" : "reading",
             static_cast<unsigned>(e->NumberParameters >= 2 ? e->ExceptionInformation[1] : 0), GetCurrentThreadId(),
             GetCurrentThreadId() == g_presentThread ? ", the render thread" : "", c->Eax, c->Ebx, c->Ecx, c->Edx, c->Esi, c->Edi);
+        SetLastError(lastError);
     }
     return EXCEPTION_CONTINUE_SEARCH;
 }
@@ -316,7 +318,7 @@ void KeepOnTop() {
     if (!g_gameSize) {
         const auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(gamebase::Base());
         g_gameSize = reinterpret_cast<const IMAGE_NT_HEADERS*>(gamebase::Base() + dos->e_lfanew)->OptionalHeader.SizeOfImage;
-        AddVectoredExceptionHandler(0, OnFirstChance);
+        AddVectoredExceptionHandler(1, OnFirstChance);  // (1: before the others there now, VU's own among them; it only looks)
     }
     LPTOP_LEVEL_EXCEPTION_FILTER previous = SetUnhandledExceptionFilter(OnCrash);
     if (previous != OnCrash) {

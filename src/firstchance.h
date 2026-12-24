@@ -1,8 +1,8 @@
 #pragma once
 // The game's own access violations, noted before anyone handles them (2026-12-24, #137): VU's client died at vu.exe+11B778E with the mod's crash filter on
 // top and no line of it in the log; a handler on that thread had taken the crash before Windows asked the filter. Windows calls a vectored handler first of all, so
-// each place in the game's code is told there, once, a few in all: one the game (or a guard of the mod's) gets over is harmless, the last one before
-// the log ends is the crash. dllmain.cpp's OnFirstChance; the full account is still OnCrash's, when it's called.
+// each place in the game's code is told there, once, a few in all: one the game (or a guard of the mod's) gets over is harmless, one as the log's
+// last line is the crash (a place told before, or a ninth one, isn't told again: then the log ends without). dllmain.cpp's OnFirstChance; the full account is still OnCrash's, when it's called.
 #include <atomic>
 #include <cstdint>
 
