@@ -16,6 +16,7 @@
 namespace bipod {
 
 inline constexpr float kReach = 0.09f;       // m from the legs' line a pinch takes them
+inline constexpr float kNear = 0.35f;
 inline constexpr float kPinch = 0.6f, kOpen = 0.4f;
 inline constexpr float kSnap = 9.0f;         // of the whole swing a second, let go of
 inline constexpr float kOut = 0.97f;         // out far enough to stand on
@@ -47,6 +48,8 @@ struct Legs {
 };
 struct LegsOut {
     int taken = -1;       // the hand that closed on them this frame
+    int missed = -1;      // a free hand that pinched out of their reach (within kNear), and by how much
+    float by = 0.0f;
     bool letGo = false, stopped = false;  // let go of; come to one of their ends
 };
 
@@ -113,10 +116,14 @@ inline LegsOut StepLegs(const Gun& g, const Hand* hands, float dt, Legs& s) {
             s.open[h] = true;
         } else if (hands[h].trigger > kPinch) {
             float at = 0.0f;
-            if (s.side < 0 && s.open[h] && hands[h].may && FromLegs(g, s.out, hands[h].at) < kReach && SwingOf(g, hands[h].at, &at)) {
+            const float away = hands[h].may ? FromLegs(g, s.out, hands[h].at) : 1e9f;
+            if (s.side < 0 && s.open[h] && away < kReach && SwingOf(g, hands[h].at, &at)) {
                 s.side = h;
                 s.off = at - s.out;
                 r.taken = h;
+            } else if (s.side < 0 && s.open[h] && away < kNear) {
+                r.missed = h;
+                r.by = away;
             }
             s.open[h] = false;
         }

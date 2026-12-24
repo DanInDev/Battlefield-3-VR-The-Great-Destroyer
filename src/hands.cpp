@@ -3444,7 +3444,8 @@ void GlovePoint(int side, const float* glove, const float* bind, float* out) {
 }
 
 #include "hands_cylinder.inl"  // the .44 Magnum's cylinder by hand (cylinder.h)
-#include "hands_turnbolt.inl"  // the M98B's turn bolt by hand (turnbolt.h)
+#include "hands_turnbolt.inl"
+#include "hands_bipod.inl"  // the M98B's turn bolt by hand (turnbolt.h)
 
 // tracked: the left glove as its controller holds it; gunLeftHands: the gun has left the hands (lying, flying into a hand, put away). scripted (weapon.txt
 // "shelltest N", nobody in the headset): the stand-in left hand's glove for this frame, written to scriptGlove.
@@ -11830,6 +11831,9 @@ void Update(const XrPosef& head) {
         s_guardHeld = false;
         s_guardFrontFor = 0;
     }
+    // A bipod's legs by hand, and the gun planted on them (hands_bipod.inl; together mode).
+    BipodStep(t, headPose, headTurn, trackedLeft, tracked, heldByGrip && !pistolHeld && !gunAsleep, supportSide >= 0 && (launcherHands ? g_onLauncherBy[supportSide] : g_supportingBy[supportSide]),
+              launcherHands ? t.launcherPose : t.gunPose, triggerTurn, triggerAnchor, triggerAt, frameSeconds);
     // The gun as the hands point it (steer.h), a turn in its own model space: onto the hands' line only
     // while it's near where the right hand points the gun, eased in and out; the game aims and fires
     // along it (AimOrientation).
@@ -12019,6 +12023,8 @@ void Update(const XrPosef& head) {
         // The rounds seen leaving here: the launchers' counts are the mod's own (their hidden rounds), so recoilrun doesn't count them.
         kin.extraShots = (smawDrawn && rocketOut.spent ? 1 : 0) + (stinger && stingerShot ? 1 : 0) + (at4 && at4Shot ? 1 : 0) +
                          ((javelin || m320Alone) && ownLauncherShot ? 1 : 0);
+        kin.rest = bipod::KickOf(g_bipodRest);  // (planted on its bipod: hands_bipod.inl)
+        kin.hands = std::max(kin.hands, g_bipodRest.weight);
         kin.stance = input::StanceIndex();
         kin.heldPose = kin.pose != 0 && heldFinite ? heldPose : nullptr;  // (this frame's copy: good through Step)
         const recoil::Output& k = recoilrun::Step(kin);

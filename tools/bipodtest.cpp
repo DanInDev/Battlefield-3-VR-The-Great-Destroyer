@@ -4,6 +4,7 @@
 #include <initializer_list>
 
 #include "../src/bipod.h"
+#include "../src/bipodrows.h"
 
 namespace {
 int g_failed = 0, g_run = 0;
@@ -66,7 +67,8 @@ int main() {
         Check(s.out == 0.0f, "6 let go of nearer folded they snap in");
         h[0].at[1] = 0.2f, h[0].at[2] = 0.3f;
         h[0].trigger = 1.0f;
-        Check(StepLegs(g, h, kDt, s).taken == -1, "7 a pinch away from them (at the gun's top) takes nothing");
+        const LegsOut miss = StepLegs(g, h, kDt, s);
+        Check(miss.taken == -1 && miss.missed == 0 && miss.by > kReach, "7 a pinch away from them (at the gun's top) takes nothing");
         h[0].trigger = 0.0f, StepLegs(g, h, kDt, s);
         FeetAt(g, 0.0f, h[0].at), h[0].trigger = 1.0f, StepLegs(g, h, kDt, s);
         FeetAt(g, 0.8f, h[0].at), StepLegs(g, h, kDt, s);
@@ -140,6 +142,27 @@ int main() {
         Check(!StepRest(in, s).lifted && s.on, "24 a frame without the ray's answer changes nothing");
         in.may = false;
         Check(StepRest(in, s).lifted, "25 let go of: off its rest");
+    }
+    // The rows (bipodrows.h): each a bipod's size, a real swing, its feet carried by its own legs' turns from folded to out, one a gun and draw.
+    for (const bipodrows::Row& r : bipodrows::kRows) {
+        Gun g;
+        for (int i = 0; i < 3; ++i)
+            g.hinge[i] = r.hinge[i], g.folded[i] = r.folded[i], g.out[i] = r.out[i];
+        const float leg = LegLength(g);
+        float out[3] = {};
+        float at = 0.0f;
+        for (int i = 0; i < r.legs; ++i) {  // (the legs' own turns of the folded middle, averaged: folded together they splay apart)
+            float m[12];
+            bipodrows::Turn(r.leg[i], 1.0f, m);
+            for (int k = 0; k < 3; ++k)
+                out[k] += (m[k * 4] * r.folded[0] + m[k * 4 + 1] * r.folded[1] + m[k * 4 + 2] * r.folded[2] + m[k * 4 + 3]) / static_cast<float>(r.legs);
+        }
+        const float d[3] = {out[0] - r.out[0], out[1] - r.out[1], out[2] - r.out[2]};
+        const bool swing = SwingOf(g, g.out, &at) && std::fabs(at - 1.0f) < 1e-3f && SwingOf(g, g.folded, &at) && std::fabs(at) < 1e-3f;
+        const bool one = bipodrows::For(r.body, r.count, 0) == &r && bipodrows::For(r.body, r.count, r.count) == &r && !bipodrows::For(r.body, r.count, 1);
+        char what[96];
+        std::snprintf(what, sizeof(what), "26 the %s's row: its legs %.0f cm, their turns bring the feet out to %.0f mm", r.name, leg * 100.0f, Length(d) * 1000.0f);
+        Check(leg > 0.12f && leg < 0.40f && Length(d) < 0.10f && swing && one, what);
     }
     std::printf("%d checks, %d failed\n", g_run, g_failed);
     return g_failed ? 1 : 0;

@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "cylinder.h"
+#include "bipod.h"
 #include "turnbolt.h"
 namespace turnboltrows {
 struct Row;
@@ -307,6 +308,8 @@ struct HandTargets {
     float heldBoltLift = 0.0f;
     float heldTurnBack = 0.0f;
     bool heldBoltRound = false;
+    // A bipod's legs by hand (bipod.h; hands_bipod.inl): how far out, 0 folded, 1 out. Drawn in together mode alone (skin_bipod.inl).
+    float bipodOut = 0.0f;
     bool heldTube = false;
     float heldBoltBack = 0.0f;
     bool heldShellGame = false;
@@ -542,6 +545,14 @@ int CylinderTest();
 // It's a turn bolt gun of turnboltrows.h (the M98B, the M40A5, the SV-98), its bolt by hand (weapon.txt "boltbyhand", on without the line): its row;
 // null otherwise (or with launcherhands 0). "bolttest N": a scripted hand with nobody in the headset (hands_turnbolt.inl); 0 none.
 const turnboltrows::Row* HeldTurnBolt();
+// The bipod on the gun in hand, drawn in the last frames (bipodrows.h; together mode, weapon.txt "bipodbyhand", on without the line): its gun's body, its
+// name and its places on the gun. False: none.
+struct BipodNow {
+    uint32_t body = 0;
+    const char* name = "";
+    bipod::Gun gun;
+};
+bool HeldBipod(BipodNow& out);
 bool BoltByHand();
 int BoltTest();
 // ... and a pump action (the 870 MCS): its fore-end's numbers (pump.h); null for any other (the M1014's bolt is its own).

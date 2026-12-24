@@ -128,6 +128,12 @@ bool RideRiflePart(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, 
     auto* bones = reinterpret_cast<float*>(t_part.data());
     for (UINT k = 0; k < kPaletteBones; ++k)
         MoveBy(delta, bones + k * 12);
+    {
+        std::lock_guard lock(g_handsMutex);
+        skin::HandTargets t = g_hands;
+        if (g_handsOn && ToArms(t, ctx))
+            PoseBipod(kWeapon.indexCount, count, start, t.gunPose, t.bipodOut, t.gun, frameNow, bones);  // (#78: skin_bipod.inl)
+    }
     NoNearCut nearEye(ctx, !g_gunNearCut.load(std::memory_order_relaxed));  // (as the gun's body and a held gun's parts: no 6 cm cut at the cheek)
     // A sight of the held guns' table on it (together mode: the campaign's M416 has its ACOG alone, DrawArms's).
     RifleSight sight;
