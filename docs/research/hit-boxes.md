@@ -10,19 +10,20 @@ The bench's client shot an M39 EMR (one hand, the zoom held, the kick off) along
 past the line, 6 cm every 1.2 s, about four shots a step, and noted which step's shots did head damage. Places are metres to the soldier's left, the drawn
 head's read on the shooter's client as its bullets met the soldier (the median of a sweep).
 
-| Drawn as | The head drawn at | Head hits at (mean of each sweep) |
-|---|---|---|
-| upright (no pose sent) | -0.06, -0.11, -0.09 | 0.00, -0.04, -0.06 |
-| leaning left (`fake leanleft`) | +0.09, +0.07 (+0.12 by hand from the first) | +0.18, +0.12, +0.15 |
-| leaning right (`fake leanright`) | -0.26, -0.31, -0.26 | -0.22, -0.30, -0.24 |
+| Drawn as (4 sweeps each) | The head drawn at | Head hits between | Mean |
+|---|---|---|---|
+| upright (no pose sent) | -0.06, -0.11, -0.09, -0.06 | -0.18 and +0.06 | -0.04 (11 hits) |
+| leaning left (`fake leanleft`) | +0.09, +0.07, +0.20, +0.19 | 0.00 and +0.30 | +0.16 (10 hits) |
+| leaning right (`fake leanright`) | -0.25, -0.31, -0.26, -0.24 | -0.36 and -0.06 | -0.23 (10 hits) |
 
-Two or three head hits a sweep, so a mean is good to about 5 cm; the leans are 15 to 30 cm apart. An upright bot's shoulders and arms were hit out to 24 cm.
-Not measured: other players' clients (each draws the pose itself, so each should do the same), the arms alone, more than 4 m, a moving target.
+Two more head hits leaning left came at +0.48, the sweep's first step, where the bot may not have been in its place yet: left out. In a sweep before these an
+upright bot's shoulders and arms were hit out to 24 cm. Not measured: other players' clients (each draws the pose itself, so each should do the same), the
+arms alone, more than 4 m, a moving target.
 
 ## Known besides (2026-12-23)
 
 - What a bullet meets first is the soldier's upright movement capsule, about 30 cm in radius and 1.8 m tall. It doesn't follow the pose, and meeting it is no hit.
-  **Open:** whether a head leaned past the capsule is still hit. The hits here reached 36 cm, just past it.
+  **Open:** whether a head leaned past the capsule is still hit. The hits here reached 36 cm, hardly past it.
 - VR_Stand takes no damage at all: the target has to be a real bot.
 
 ## Repeating it: what spoiled the earlier tries
