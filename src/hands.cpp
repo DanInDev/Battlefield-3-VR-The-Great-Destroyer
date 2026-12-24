@@ -10898,6 +10898,7 @@ void Update(const XrPosef& head) {
             const bool justIn = g_seatedAt && GetTickCount64() - g_seatedAt < pickrules::kSeatCountsMs;
             hf.slideDrops = !(g_heldDry && ((ammo::Get(in, more) && in > 1) || justIn));
         }
+        hf.fullStroke = togetherpolicy::Current() == togetherpolicy::Mode::kTogether;  // (#72: a half pull chambers nothing)
         heldMag = handmag::Update(hf);
         // (Whose hand its events are: the hand fed, or the last one on the frame it lets go of what it had. The left's lines as before; the right's say so.)
         const int heldBy = heldMag.side == 1 ? 1 : 0;

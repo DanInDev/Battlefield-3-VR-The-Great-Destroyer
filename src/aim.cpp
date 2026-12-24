@@ -1927,7 +1927,7 @@ void UndoResume() {
         for (int k = 0; k < 2; ++k) {
             const uintptr_t at = r.address + (k ? 0xC : 0);
             float now = 0.0f;
-            if (camera::SafeRead(at, &now, sizeof(now)) &&
+            if (camera::SafeRead(at, &now, sizeof(now)) && std::fabs(now) >= 1e-6f &&  // (never over a zero: aimrules::NudgeStill's reason)
                 (k ? std::fabs(now - r.check.wrote[0][1]) : YawApart(now, r.check.wrote[0][0])) <= lookresume::kKept)
                 SwapIfUnchanged(at, now, r.slot0[k]);
         }
