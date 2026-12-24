@@ -894,6 +894,8 @@ void SetFlyTime(float seconds) {
 }
 
 // The lever let go of: it springs home, a round chambered if it was drawn far enough. A front grip slid out (Gun::foreslide) stays out instead.
+static bool g_fullStroke = false;  // Frame::fullStroke and leverRest, this frame's
+static float g_leverRest = 0.0f;
 static void LetLeverGo(const Gun& gun, Result& r) {
     r.leverBack = g_leverPull;
     g_leverPull = 0.0f;
@@ -907,10 +909,14 @@ static void LetLeverGo(const Gun& gun, Result& r) {
     r.leverLet = true;
     r.leverPulled = g_leverMost;
     r.charged = g_leverMost >= gun.leverTravel * kLeverToCharge;
+    if (g_fullStroke)
+        r.charged = g_leverMost >= FullPull(gun.leverTravel, g_leverRest);
 }
 
 static Result Step(const Frame& f) {
     Result r;
+    g_fullStroke = f.fullStroke;
+    g_leverRest = f.leverRest;
     const float dt = std::clamp(f.dt, 0.0f, 0.1f);
     // Whose hand (free hands: the hand at work). Fed the other one: what the last one had of the gun's is let go of as when the gun leaves the hands (below,
     // its events that hand's, at the belly if that hand was there when last fed), and nothing of that hand carries over: the new one's grip and trigger

@@ -30,14 +30,15 @@ struct Key {
 // top (3) it comes down from 20 cm above the knob, from under it (4) straight from its rest: onto the knob at 1 s, drawn back 10 cm from 1.5 to 2.3 s,
 // held there to 2.8 s, back the way it came by 3.2 s, at rest by 3.6 s. Its trigger (LeverTrigger) from 1.3 to 2.6 s: taken at 1.3, let go of at 2.6.
 constexpr int kLeverKeys = 8;
-inline void LeverKeys(bool overTheTop, const float toLever[3], const float rest[3], Key out[kLeverKeys]) {
+// drawn: how far back (m).
+inline void LeverKeys(bool overTheTop, const float toLever[3], const float rest[3], Key out[kLeverKeys], float drawn = 0.10f) {
     const float from[3] = {overTheTop ? toLever[0] : rest[0], overTheTop ? toLever[1] + 0.2f : rest[1], overTheTop ? toLever[2] : rest[2]};
     const float times[kLeverKeys] = {0.0f, 0.5f, 1.0f, 1.5f, 2.3f, 2.8f, 3.2f, 3.6f};
     const float* at[kLeverKeys] = {rest, from, toLever, toLever, nullptr, nullptr, from, rest};
     for (int k = 0; k < kLeverKeys; ++k) {
         out[k].time = times[k];
         for (int i = 0; i < 3; ++i)
-            out[k].off[i] = at[k] ? at[k][i] : toLever[i] - (i == 2 ? 0.10f : 0.0f);  // (4 and 5: drawn back along the gun)
+            out[k].off[i] = at[k] ? at[k][i] : toLever[i] - (i == 2 ? drawn : 0.0f);  // (4 and 5: drawn back along the gun)
     }
 }
 inline bool LeverTrigger(float t) {

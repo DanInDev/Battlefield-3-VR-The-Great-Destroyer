@@ -1439,6 +1439,30 @@ void R11() {
 
 }  // namespace
 
+// Together mode's full stroke (#72, reload::FullStroke): 5 cm of the 7 chamber nothing, 6.5 do.
+void R12() {
+    std::printf("r12 together mode: nearly the whole pull\n");
+    reload::FullStroke(true);
+    for (const float drawn : {0.05f, 0.065f}) {
+        Fresh();
+        Side& h = g_hand[0];
+        h.palm = true;
+        Put(h, kGrip[0], 0.0f, 0.01f, 0.0f);
+        Step(3);
+        reload::TestLockBack();
+        h.trigger = 1.0f;
+        Step();
+        Glide(h, 0.0f, 0.0f, -drawn, 10);
+        Forget();
+        h.trigger = 0.0f;
+        Step();
+        const bool chambered = Said("Reload: charging handle pulled: a round is chambered") == 1;
+        Check(chambered == (drawn > 0.06f) && reload::BoltBack() == !chambered, "pulled %.1f cm and let go: %s", drawn * 100, chambered ? "chambered" : "nothing chambered");
+        Step(8);
+    }
+    reload::FullStroke(false);
+}
+
 int main(int argc, char** argv) {
     g_verbose = argc > 1 && std::strcmp(argv[1], "-v") == 0;
     const float at[3] = {0.12f, -0.25f, -0.45f};
@@ -1458,6 +1482,7 @@ int main(int argc, char** argv) {
     R9();
     R10();
     R11();
+    R12();
     g_echo = nullptr;
     Check(g_notNumbers == 0, "r2-r10: every frame's HandleBack and CoverAngle a number (%d frames not)", g_notNumbers);
     {  // What a frame costs: both hands by the handle and the release, nothing said.

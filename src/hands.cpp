@@ -1339,7 +1339,7 @@ std::atomic<ULONGLONG> g_freeHandsAt{0};
 // took the rifle; and last frame, a magazine, a round or the launcher's barrel in the left hand. By hand ([0] the left under the old names, [1] the right).
 bool g_onGripBy[2] = {}, g_spentBy[2] = {}, g_busyWasBy[2] = {};
 // By hand, as the last Update left it: a held gun's own part in it and nothing else (usepoint::PartStep: handmag's seated magazine taken and not yet
-// free, or its lever drawn less than chambers a round), the use's GunHold::kPart (UseFrame); the lever's take watched for it.
+// free, or its lever drawn less than half its way), the use's GunHold::kPart (UseFrame); the lever's take watched for it.
 bool g_usePartBy[2] = {};
 usepoint::PartWatch g_usePartWatch[2];
 bool& g_leftOnGrip = g_onGripBy[0];
@@ -10708,12 +10708,13 @@ void Update(const XrPosef& head) {
                         wayKeys.pop_back();  // (the last row's place is the 2.0 s key's)
                     }
                 }
+                const float drawn = std::max(0.10f, magGun->leverTravel + 0.005f);  // (its whole way: a long handle's is 14 cm)
                 keys = {{0.0f, {rest[0], rest[1], rest[2]}, 0.0f}, {1.0f, {0, 0, 0}, 0.0f}, {1.3f, {0, 0, 0}, 0.0f}};
                 keys.insert(keys.end(), wayKeys.begin(), wayKeys.end());
                 keys.insert(keys.end(), {{2.0f, {pull[0], pull[1], pull[2]}, pullTilt}, {2.4f, {pull[0], pull[1], pull[2]}, pullTilt},
                         {3.2f, {toShoulder[0], toShoulder[1], toShoulder[2]}, 0.0f}, {3.5f, {toShoulder[0], toShoulder[1], toShoulder[2]}, 0.0f}, {4.4f, {under[0], under[1], under[2]}, freshTilt},
                         {4.7f, {under[0], under[1], under[2]}, freshTilt}, {5.7f, {0, 0, 0}, 0.0f}, {6.0f, {0, 0, 0}, 0.0f}, {6.7f, {toLever[0], toLever[1], toLever[2]}, 0.0f}, {7.0f, {toLever[0], toLever[1], toLever[2]}, 0.0f},
-                        {7.6f, {toLever[0], toLever[1], toLever[2] - 0.10f}, 0.0f}, {7.9f, {toLever[0], toLever[1], toLever[2] - 0.10f}, 0.0f}, {8.6f, {rest[0], rest[1], rest[2]}, 0.0f}});
+                        {7.6f, {toLever[0], toLever[1], toLever[2] - drawn}, 0.0f}, {7.9f, {toLever[0], toLever[1], toLever[2] - drawn}, 0.0f}, {8.6f, {rest[0], rest[1], rest[2]}, 0.0f}});
                 squeezeNow = ((heldTest == 1 || heldTest == 10) && window(1.1f, 2.2f)) || window(3.4f, 5.9f) ? 1.0f : 0.0f;
                 triggerNow = window(6.9f, 7.8f) ? 1.0f : 0.0f;
                 // The MK3A1's front grip: slid out first, by the trigger, and the drum falls; then the fresh one as every gun's, and the grip slid once more.
@@ -10796,7 +10797,7 @@ void Update(const XrPosef& head) {
                         {5.4f, {toShoulder[0], toShoulder[1], toShoulder[2]}, 0.0f}, {5.7f, {toShoulder[0], toShoulder[1], toShoulder[2]}, 0.0f}, {6.6f, {under[0], under[1], under[2]}, 0.0f}, {7.0f, {under[0], under[1], under[2]}, 0.0f}, {7.5f, {0, 0, 0}, 0.0f},
                         {7.8f, {0, 0, 0}, 0.0f}, {8.5f, {belt[0], belt[1], belt[2]}, 0.0f}, {8.8f, {belt[0], belt[1], belt[2]}, 0.0f}, {9.6f, {feed[0], feed[1], feed[2]}, 0.0f}, {10.0f, {feed[0], feed[1], feed[2]}, 0.0f},
                         {10.8f, {lidUp[0], lidUp[1], lidUp[2]}, 0.0f}, {11.1f, {lidUp[0], lidUp[1], lidUp[2]}, 0.0f}, {11.5f, {lidHalf[0], lidHalf[1], lidHalf[2]}, 0.0f}, {11.9f, {lid[0], lid[1], lid[2]}, 0.0f}, {12.2f, {lid[0], lid[1], lid[2]}, 0.0f},
-                        {13.0f, {toLever[0], toLever[1], toLever[2]}, 0.0f}, {13.3f, {toLever[0], toLever[1], toLever[2]}, 0.0f}, {14.0f, {toLever[0], toLever[1], toLever[2] - 0.11f}, 0.0f}, {14.3f, {toLever[0], toLever[1], toLever[2] - 0.11f}, 0.0f}, {15.1f, {rest[0], rest[1], rest[2]}, 0.0f}};
+                        {13.0f, {toLever[0], toLever[1], toLever[2]}, 0.0f}, {13.3f, {toLever[0], toLever[1], toLever[2]}, 0.0f}, {14.0f, {toLever[0], toLever[1], toLever[2] - std::max(0.11f, magGun->leverTravel + 0.005f)}, 0.0f}, {14.3f, {toLever[0], toLever[1], toLever[2] - std::max(0.11f, magGun->leverTravel + 0.005f)}, 0.0f}, {15.1f, {rest[0], rest[1], rest[2]}, 0.0f}};
                 for (const Key& k : wayKeys)  // (into their place in time, between the seat's 3.5 s key and the way's end's at 4.2)
                     for (size_t i = 0; i < keys.size(); ++i)
                         if (keys[i].time > k.time) {
@@ -10835,7 +10836,7 @@ void Update(const XrPosef& head) {
             } else {
                 // Over the top it comes down from above, not up through the gun (heldtest.h: its path, as tools/leverfingerstest.cpp runs it).
                 heldtest::Key path[heldtest::kLeverKeys];
-                heldtest::LeverKeys(heldTest == 3, toLever, rest, path);
+                heldtest::LeverKeys(heldTest == 3, toLever, rest, path, std::max(0.10f, magGun->leverTravel + 0.005f));
                 for (const heldtest::Key& k : path)
                     keys.push_back({k.time, {k.off[0], k.off[1], k.off[2]}, 0.0f});
                 triggerNow = heldtest::LeverTrigger(t2) ? 1.0f : 0.0f;
@@ -10898,6 +10899,9 @@ void Update(const XrPosef& head) {
             const bool justIn = g_seatedAt && GetTickCount64() - g_seatedAt < pickrules::kSeatCountsMs;
             hf.slideDrops = !(g_heldDry && ((ammo::Get(in, more) && in > 1) || justIn));
         }
+        hf.fullStroke = togetherpolicy::Current() == togetherpolicy::Mode::kTogether;  // (#72: a half pull chambers nothing)
+        hf.leverRest = magGun && magGun->boltCatch && g_heldDry ? magGun->leverLock : 0.0f;
+        reload::FullStroke(hf.fullStroke);  // (the M416's)
         heldMag = handmag::Update(hf);
         // (Whose hand its events are: the hand fed, or the last one on the frame it lets go of what it had. The left's lines as before; the right's say so.)
         const int heldBy = heldMag.side == 1 ? 1 : 0;

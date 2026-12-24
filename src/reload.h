@@ -14,6 +14,8 @@ namespace reload {
 // not tracked), how far the left trigger is pulled (0-1), and where the left glove touches the
 // gun's surface, in its model space (nullptr when it doesn't: gunshape.cpp).
 void Update(const float* gunPose, const float* leftPalm, float grip, float trigger, const float* touch, bool hasShape);
+// Together mode (#72): the charging handle chambers only from handmag::kFullStroke of its way on, as the other guns'. Off (the campaign): as it was.
+void FullStroke(bool on);
 
 inline constexpr float kBoltReleaseOnGun[3] = {0.03f, 0.01f, 0.37f};  // the bolt release on the receiver's left side (the rifle's model space): reload.cpp's kBoltRelease
 // The palm point with the glove's V on the charging handle's T, by side ([0] the left: reload.cpp's kHandleGrip; [1] the right: x negated, the T on x 0).
