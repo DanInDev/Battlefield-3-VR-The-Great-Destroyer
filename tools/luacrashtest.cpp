@@ -62,6 +62,9 @@ int main() {
     }
     g_api = Find(lua);
     Check(g_api.Has(), "5 VU's lua.dll: lua_getstack and lua_getinfo found by name");
+    const auto at = reinterpret_cast<uintptr_t>(lua);
+    const uintptr_t inside[] = {0x00010004, at + 0x15C0}, outside[] = {0x00010004, at - 4, 0xFFFFFFFF};
+    Check(Through(lua, inside, 2) && !Through(lua, outside, 3) && !Through(nullptr, inside, 2), "5a lua.dll on the crash's stack or not: told apart");
     static uintptr_t junk[64];
     for (int i = 0; i < 64; ++i)
         junk[i] = i % 2 ? 0x10 : reinterpret_cast<uintptr_t>(junk);

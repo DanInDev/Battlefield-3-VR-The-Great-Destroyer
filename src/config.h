@@ -50,6 +50,8 @@ struct Settings {
     bool togetherGunNotes = true;
     // [together] a_firemode (the owner, 2026-12-21): the right A tapped switches the fire mode (V); held 0.5 s, the game's own reload (R).
     bool togetherAFireMode = true;
+    // [together] trigger_bolt (#72): the trigger sends a rifle's locked bolt home on a fresh magazine, and fires at the next pull. Off: the catch or the handle.
+    bool togetherTriggerBolt = false;
     // [controllers] stick_step_up (the owner, 2026-12-21): the right stick up goes up one stance: prone to a crouch, a crouch to standing, standing a jump.
     bool stickStepUp = true;
     // [together] light_trigger: the gun in both hands, a short pull of the other hand's trigger switches its light or laser (inputrules::StepLight),

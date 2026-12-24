@@ -132,4 +132,18 @@ inline int Tell(const Api& api, const uintptr_t* words, int count, char* text, s
     return 0;
 }
 
+// Whether any of the stack's words points into this module (a return address, if it was running). Without one in lua.dll, a lua_State among the words is
+// left over from an earlier call and what it tells isn't where the crash was (2026-12-24: "[C] __gc" on a crash in the game's own code, vu.exe+9EB9F7).
+inline bool Through(HMODULE module, const uintptr_t* words, int count) {
+    if (!module)
+        return false;
+    const auto base = reinterpret_cast<uintptr_t>(module);
+    const auto dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
+    const auto nt = reinterpret_cast<const IMAGE_NT_HEADERS*>(base + dos->e_lfanew);
+    for (int i = 0; i < count; ++i)
+        if (words[i] - base < nt->OptionalHeader.SizeOfImage)
+            return true;
+    return false;
+}
+
 }  // namespace luacrash

@@ -100,4 +100,10 @@ inline bool SlideStopReady(float leverLock, bool boltCatch, bool dry, bool fist,
     return leverLock > 0.0f && boltCatch && dry && !fist && !magazineOut && counted && loaded > 1;
 }
 
+// A rifle's bolt locked back that the trigger sends home (#72, the owner's ask of 2026-12-06; together mode, [together] trigger_bolt): a gun with a
+// catch to slap (handmag::HasRelease) and no slide stop of its own, run dry, a fresh magazine in, nobody on its handle. B isn't asked: it drops the magazine.
+inline bool TriggerSendsBolt(bool on, float leverLock, bool boltCatch, bool dry, bool fist, bool magazineOut, bool counted, int loaded) {
+    return on && leverLock <= 0.0f && boltCatch && dry && !fist && !magazineOut && counted && loaded > 1;
+}
+
 }  // namespace workhand

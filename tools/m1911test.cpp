@@ -569,6 +569,27 @@ void SlideStop() {
            uncounted ? "no" : "DROPS", rifle ? "no" : "DROPS", wired ? "B before the grenade, the pull before the dry gun's block" : "NOT wired");
 }
 
+// 12b: a rifle's locked bolt sent home by the trigger (#72; [together] trigger_bolt, off unless set): only with a catch to slap, run dry, a fresh
+// magazine in and no fist on the handle; never a pistol (12 has it), never for B, and input.cpp asks before the dry gun's block.
+void TriggerBolt() {
+    using workhand::TriggerSendsBolt;
+    const bool sends = TriggerSendsBolt(true, 0.0f, true, true, false, false, true, 31);
+    const bool never = !TriggerSendsBolt(false, 0.0f, true, true, false, false, true, 31) && !TriggerSendsBolt(true, 0.0f, false, true, false, false, true, 31) &&
+                       !TriggerSendsBolt(true, 0.0f, true, false, false, false, true, 31) && !TriggerSendsBolt(true, 0.0f, true, true, true, false, true, 31) &&
+                       !TriggerSendsBolt(true, 0.0f, true, true, false, true, true, 31) && !TriggerSendsBolt(true, 0.0f, true, true, false, false, false, 31) &&
+                       !TriggerSendsBolt(true, 0.0f, true, true, false, false, true, 1) &&
+                       !TriggerSendsBolt(true, m1911rows::kMag.leverLock, true, true, false, false, true, 9);
+    const std::string input = ReadText("src\\input.cpp"), hands = ReadText("src\\hands.cpp"), config = ReadText("src\\config.h");
+    bool wired = true;
+    if (!input.empty() && !hands.empty() && !config.empty()) {
+        const size_t pull = input.find("hands::HeldTriggerBoltReady()"), blocked = input.find("const char* why = down ? FireBlocked() : nullptr;");
+        wired = pull != std::string::npos && blocked != std::string::npos && pull < blocked && input.find("hands::HeldTriggerBoltReady()", pull + 1) == std::string::npos &&
+                hands.find("if (ask == 2 && bolt)") != std::string::npos && config.find("togetherTriggerBolt = false;") != std::string::npos;
+    }
+    Report("12b", "a rifle's locked bolt sent home by the trigger", sends && never && wired, "set, dry, a fresh magazine: %s; the eight cases it mustn't: %s; %s",
+           sends ? "home" : "NOT", never ? "none" : "SOME", wired ? "the trigger alone, before the dry gun's block, off unless set" : "NOT wired");
+}
+
 // ---- handmag driven frame by frame (13, 14): the gun's frame as hands.cpp has it, the module given it turned onto the well's frame (WellPose) ----
 constexpr float kHeldFrame[12] = {0.36f, -0.48f, 0.80f, 1.0f, 0.80f, 0.60f, 0.0f, 2.0f, -0.48f, 0.64f, 0.60f, 3.0f};
 constexpr float kFrameDt = 1.0f / 90.0f;
@@ -802,6 +823,7 @@ int main(int argc, char** argv) {
     FittedHand();
     SlideTravel(dir);
     SlideStop();
+    TriggerBolt();
     SlideHand();
     FloorplatePinch();
     CupNotMagazine();

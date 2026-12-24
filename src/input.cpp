@@ -3738,6 +3738,10 @@ bool FireButton(const Mapping& m, bool rightDown, float leftPull, float rightPul
         g_fireHeldOff = true;
         hands::HeldSlideStop(2);
         Log("Input: the trigger didn't fire: it dropped the pistol's slide off its stop (let go and pull again to fire)");
+    } else if (down && !g_fireHeldOff && hands::HeldTriggerBoltReady()) {
+        g_fireHeldOff = true;  // (a rifle's locked bolt, [together] trigger_bolt, #72: as the pistol's slide)
+        hands::HeldSlideStop(2);
+        Log("Input: the trigger didn't fire: it sent the rifle's locked bolt home (let go and pull again to fire)");
     } else if (down && !g_fireHeldOff && hands::TubeInHand() && ammo::TubeHiddenOut() && ammo::TubeCount() <= 1 && !hands::TubeDry()) {
         // The shotgun's last shell with its hidden round out of the game's count (its own reload asked for with X): fired so, the game's count hit 0
         // and it began its own reload before the mod's next look. The pull ends the asking and the shot waits, a frame or two, until that round is

@@ -825,6 +825,19 @@ int main() {
         const bool ways = kept137.entry[0].word == proved && source.find("g_foundWord = Together() && SlotShaped(r.address, y, p) ? r.word : 0;") != std::string::npos &&
                           source.find("                g_slotWord[n] = first;") != std::string::npos && quick != std::string::npos && asked < nudged && nudged != std::string::npos;
         Report("8h", "a scene's end, the row's copies and the quick tries ask the same (#137)", ways, "the word kept with the proof %d", kept137.entry[0].word == proved);
+        // 8i: a nudge undone (aim.cpp's Undo): over the nudge itself and a small turn on it, never over a zero the game put there (2026-12-24's crash).
+        const float pitchWas = -0.0285f, pitchNudged = pitchWas + 0.03f, none = 0.0f;
+        const uint32_t whole = 3;
+        float small3 = 0.0f;
+        std::memcpy(&small3, &whole, sizeof(small3));
+        const float made = none - 0.03f;
+        uint32_t madeWord = 0;
+        std::memcpy(&madeWord, &made, sizeof(madeWord));
+        const bool undone = aimrules::NudgeStill(pitchNudged, pitchNudged, 0.03f) && aimrules::NudgeStill(pitchNudged + 0.004f, pitchNudged, 0.03f) && aimrules::NudgeStill(1.03f, 1.03f, 0.03f);
+        const bool left = !aimrules::NudgeStill(0.0f, 0.0f, -0.03f) && !aimrules::NudgeStill(none, pitchNudged, 0.03f) && !aimrules::NudgeStill(-0.0f, pitchNudged, 0.03f) && !aimrules::NudgeStill(small3, pitchNudged, 0.03f) &&
+                          !aimrules::NudgeStill(pitchNudged + 0.02f, pitchNudged, 0.03f);
+        Report("8i", "a nudge isn't taken back off an empty pointer", undone && left && madeWord == 0xBCF5C28F && source.find("aimrules::NudgeStill(now, nudged, nudge)") != std::string::npos,
+               "undone %d, a zero left alone %d; it would have become %08X, the crash's word", undone, left, madeWord);
         Report("8g", "the look's memory another's now: not written (#137)", kept && gone && first, "the look kept %d, another's refused %d, asked before the address is given %d", kept, gone,
                first);
     }

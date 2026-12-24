@@ -503,7 +503,7 @@ bool SwapIfUnchanged(uintptr_t address, float expected, float value) {
 // value the game replaced is left as the game made it.
 void Undo(uintptr_t address, float nudged, float nudge) {
     float now = 0.0f;
-    if (camera::SafeRead(address, &now, sizeof(now)) && std::fabs(now - nudged) < kNudge * 0.3f)
+    if (camera::SafeRead(address, &now, sizeof(now)) && aimrules::NudgeStill(now, nudged, nudge))
         SwapIfUnchanged(address, now, now - nudge);
 }
 

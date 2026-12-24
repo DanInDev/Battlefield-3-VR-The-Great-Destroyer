@@ -3983,6 +3983,7 @@ bool g_heldDry = false;     // a gun with no button (handmag.cpp): run dry, its 
 // A held pistol's slide open on its stop with a fresh magazine in (the owner, 2026-12-06: "B and trigger"): either drops it, as the gun hand's thumb
 // on the slide stop. Ready as the last hands' frame had it; asked by input.cpp (1 B, 2 the trigger) and done on the next hands' frame. Any thread.
 std::atomic<bool> g_slideStopReady{false};
+std::atomic<bool> g_triggerBoltReady{false};  // a rifle's locked bolt, for the trigger alone (workhand::TriggerSendsBolt)
 std::atomic<int> g_slideStopAsk{0};
 int g_heldLoadedWas = -1;   // its count last frame
 uint32_t g_heldFiringWas = 0;  // ... of the hands' slot's firing state then (pickrules::SeeDry: another one there is another gun, never rounds fired)
@@ -12410,8 +12411,16 @@ void Update(const XrPosef& head) {
         const bool counted = ammo::Get(loaded, spare);
         const bool ready = magGun && t.gun && workhand::SlideStopReady(magGun->leverLock, handmag::HasRelease(*magGun), g_heldDry, heldMag.fist, skin::MagazineOut(), counted, loaded);
         g_slideStopReady.store(ready, std::memory_order_relaxed);
+        const bool bolt = magGun && t.gun &&
+                          workhand::TriggerSendsBolt(config::Get().togetherTriggerBolt && togetherpolicy::Current() == togetherpolicy::Mode::kTogether, magGun->leverLock,
+                                                     handmag::HasRelease(*magGun), g_heldDry, heldMag.fist, skin::MagazineOut(), counted, loaded);
+        g_triggerBoltReady.store(bolt, std::memory_order_relaxed);
         const int ask = g_slideStopAsk.exchange(0, std::memory_order_relaxed);
-        if (ask && ready) {
+        if (ask == 2 && bolt) {
+            g_heldDry = false;
+            PlayGunsOwn("bolt", "bolt");
+            Log("Held magazine: the trigger sent the locked bolt home: a round chambered");
+        } else if (ask && ready) {
             g_heldDry = false;
             PlayGunsOwn("bolt", "bolt");
             Log("Held magazine: the slide stop pressed by %s: the slide home off its stop, a round chambered", ask == 1 ? "B" : "the trigger");
@@ -13205,6 +13214,10 @@ bool M320Held() {
 
 bool HeldSlideStopReady() {
     return g_on && g_slideStopReady.load(std::memory_order_relaxed) && skin::HeldByHand();
+}
+
+bool HeldTriggerBoltReady() {
+    return g_on && g_triggerBoltReady.load(std::memory_order_relaxed) && skin::HeldByHand();
 }
 
 void HeldSlideStop(int by) {
