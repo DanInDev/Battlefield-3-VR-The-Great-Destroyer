@@ -1152,8 +1152,6 @@ Events:Subscribe('Engine:Update', function(deltaTime)
 		Net:GetHTTPAsync((string.gsub(config.url, '/pose$', '/gun/slots/' .. text)), function(response) end)
 	end
 end)
-	end
-end)
 
 
 -- 'set scan on': the report lists every soldier-like entity this client has, and whose soldier each is (issue #2: the customize

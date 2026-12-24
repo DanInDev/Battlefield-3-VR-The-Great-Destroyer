@@ -349,6 +349,9 @@ add_executable(luacrashtest tools/luacrashtest.cpp)
 # part-used magazines, an ammo box, single rounds taken, and a whole pouch shot out with no round made or lost.
 add_executable(magazineroundstest tools/magazineroundstest.cpp)
 
+# Every Lua file of the server mod compiled by VU's own lua.dll (SKIPs without it): a stray "end" passed the gate before this (2026-12-24).
+add_executable(luasyntaxtest tools/luasyntaxtest.cpp)
+
 # The M98B as a held gun and the turn bolt by hand (Operation Guillotine's bank; src/m98brows.h, src/turnbolts.h: the M98B's row the mod's only with
 # weapon.txt "m98b 1"; src/turnbolt.cpp, the bolt by hand, in play for the M98B, the M40A5 and the SV-98: src/turnboltrows.h): its rows in order, the turn
 # bolt family's table, the three bolts against their recordings, the bolt's lift, back, forward and down by either hand through its own module, the
