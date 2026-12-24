@@ -5,6 +5,7 @@ title a hit marks the enemy, a kill turns it red with its points beside the barr
 # the spotted bot's), marks_down (none). The bot is held 4 m ahead 6 s a time; the gun looks 9 degrees down at it.
 needs ini wrist_panels\s*=\s*1
 rcon bfvr.sync stand off
+rcon bfvr.sync give {me} Weapons/M16A4/U_M16A4 0
 rcon bfvr.sync ammo {me} in
 bench key 1
 wait 1
