@@ -14,6 +14,7 @@
 
 #include "buildinfo.h"
 #include "config.h"
+#include "gunwire.h"
 #include <thread>
 
 #include "input.h"
@@ -23,6 +24,7 @@
 #include "radar.h"
 #include "poserec.h"
 #include "recoilrun.h"
+#include "skin.h"
 #include "throwwire.h"
 
 #include <fstream>
@@ -334,6 +336,16 @@ void Answer(SOCKET client) {
         }
         status = 200;
         body = "hit";
+    } else if (std::strncmp(request, "GET /gun HTTP", 13) == 0 || std::strcmp(request, "GET /gun") == 0) {
+        // Where the drawn gun is against the game's own (gunwire.h, #78): asked each frame while the gun carries a light or a laser.
+        float delta[16], own[12];
+        char line[256];
+        if (skin::GunDeltaWorld(delta) && skin::GameGunBody(own) && gunwire::Format(line, sizeof(line), delta, own)) {
+            body = line;
+            status = 200;
+        } else {
+            status = 503;
+        }
     } else if (std::strncmp(request, "GET /pose", 9) == 0) {
         g_polledAt.store(GetTickCount64());
         std::lock_guard<std::mutex> hold(g_lock);

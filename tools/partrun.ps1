@@ -13,6 +13,7 @@ $root = Split-Path -Parent $PSScriptRoot
 $log = Join-Path $root 'build\simbench\bf3vr.log'
 $weapon = Join-Path $root 'build\simbench\weapon.txt'
 $server = Join-Path $root 'server\vu-server.ps1'
+$bench = Join-Path $PSScriptRoot 'together-bench.ps1'
 # (weaponrun.ps1's list of guns: one list for both runs)
 $text = Get-Content (Join-Path $PSScriptRoot 'weaponrun.ps1') -Raw
 $guns = Invoke-Expression ([regex]::Match($text, '(?s)\$guns = (@\(.*?\r?\n\))').Groups[1].Value)
@@ -29,6 +30,14 @@ function Invoke-Rcon([string[]]$words) { "$(& powershell -NoProfile -File $serve
 $script:run = Get-Random -Minimum 1000 -Maximum 900000
 # Gives the gun with these parts, waits, then has every part said again: @{ rides; floats; body; said }.
 function Get-Parts([string]$unlock, [string]$slot, [string[]]$with) {
+    $got = Get-Once $unlock $slot $with
+    if ($got.given -match 'now holds' -and $got.rides.Count) { return $got }
+    # (Nobody alive, a round that ended, or the hand not on the gun: deployed again, the grip closed again, and once more.)
+    if ($got.given -notmatch 'now holds') { & powershell -NoProfile -File $bench deploy -Sim *> $null; Start-Sleep -Seconds 5 }
+    & powershell -NoProfile -Command "& '$bench' sim '0 head 0 0 0 0 0 0' '0 right 0.20 -0.30 -0.40 0 0 0' '0 left -0.25 -0.45 -0.15 0 0 0' '0 right squeeze 0' '0.3 right squeeze 1' -Sim" *> $null
+    Get-Once $unlock $slot $with
+}
+function Get-Once([string]$unlock, [string]$slot, [string[]]$with) {
     $given = Invoke-Rcon (@('bfvr.sync', 'give', $Player, $unlock, $slot) + $with)
     Start-Sleep -Seconds $Wait
     $mark = (Get-Item $log).Length

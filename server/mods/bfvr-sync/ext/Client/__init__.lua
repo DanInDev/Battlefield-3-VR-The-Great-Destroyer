@@ -268,7 +268,7 @@ end
 
 -- 2. To the server.
 Events:Subscribe('Client:PostFrameUpdate', function(deltaTime)
-	GunLights.step()
+	GunLights.step(config.url) -- (the gun's light and laser from the gun in the hand, #78)
 	if S.noteOrder ~= nil then
 		S.noteOrder('F')
 	end
@@ -1243,9 +1243,7 @@ Events:Subscribe('Engine:Update', function(deltaTime)
 			S.shakeSummary()))
 	end
 	table.insert(lines, 'held: ' .. S.heldSummary())
-	if GunLights.line ~= nil then
-		table.insert(lines, 'lights: ' .. GunLights.line)
-	end
+	table.insert(lines, 'lights: ' .. GunLights.summary())
 	if config.bones == true then
 		table.insert(lines, 'bones under the left hand: ' .. S.below(S.ids.lefthand) .. ' | under the right hand: ' .. S.below(S.ids.righthand))
 		local st = PlayerManager:GetPlayerByName('VR_Stand')

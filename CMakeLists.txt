@@ -1243,6 +1243,10 @@ add_executable(theaterplacetest tools/theaterplacetest.cpp)
 # The pose line for the server mod (src/posewire.h): the body frame along the gun, the hands from the eyes, the head's turn.
 add_executable(posewiretest tools/posewiretest.cpp)
 
+# The gun line for the client Lua (src/gunwire.h, #78): the game's gun, the drawn one and the turn between them, exact 500 m from the world's
+# origin, a light on the gun carried over by it; nothing when it doesn't fit or isn't a number.
+add_executable(gunwiretest tools/gunwiretest.cpp)
+
 # A grenade's throw for the server mod (src/throwwire.h, #54): the arm's velocity and the hand's offset in the pose line's body frame, the
 # caps (30 m/s, 1.5 m), no flat forward refused, the bridge's throw line.
 add_executable(throwwiretest tools/throwwiretest.cpp)
