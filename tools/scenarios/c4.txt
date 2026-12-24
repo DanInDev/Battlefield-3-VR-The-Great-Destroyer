@@ -21,7 +21,7 @@ log 3 Gadget: throw \d+ written into its shot by our server
 wait 2
 # one pack gone, the C4 still out
 rcon bfvr.sync ammo {me}
-fewer 1 C4/C4 (\d)/(\d)
+fewer 1 C4/C4 (1)/(\d)
 # the next let go in front, clear of the sling and the holsters, and the trigger: set off, the thrower with it (its count can't tell: a blast changes none)
 sim 0 right 0.30 -0.20 -0.50 0 0 0 over 0.3
 sim 0.6 right squeeze 1 over 0.05
@@ -29,7 +29,7 @@ sim 1.6 right squeeze 0
 log 3 Gadget: the C4 let go at the hand
 wait 2
 rcon bfvr.sync ammo {me}
-fewer 1 C4/C4 (\d)/(\d)
+fewer 1 C4/C4 (1|0(?=/0))/(\d)
 sim 0 right trigger 1
 sim 0.4 right trigger 0
 wait 1.5

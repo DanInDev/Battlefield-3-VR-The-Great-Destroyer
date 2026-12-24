@@ -50,15 +50,26 @@ $failed = 0; $checked = 0; $skipped = @()
 $inv = [Globalization.CultureInfo]::InvariantCulture
 $me = $null
 # (the one player who is neither a bot nor the stand-in: the bench's own status line says it)
-function Get-Sum($Groups) { $n = @($Groups.Keys | Where-Object { $_ -ne 0 -and $Groups[$_] -match '^\d+$' } | ForEach-Object { [int]$Groups[$_] }); if ($n) { ($n | Measure-Object -Sum).Sum } }
+function Get-Sum($Groups) { $n = @($Groups.Keys | Where-Object { $_ -ne 0 -and $Groups[$_] -match '^\d+$' } | ForEach-Object { [int]$Groups[$_] }); if ($n.Count) { ($n | Measure-Object -Sum).Sum } }
 function Get-Me { [regex]::Match("$(& $bench status -Sim)", 'player: (\S+)').Groups[1].Value }
-foreach ($file in $files) {
+# Alive with a gun in the hands: deployed if not, again for up to two minutes (at a round's end the deploy screen takes no click for a while, 2026-12-24).
+function Confirm-Alive {
+	for ($try = 0; "$(& $bench rcon -Sim bfvr.sync ammo $me)" -match 'no gun in hand'; $try++) {
+		if ($try -ge 8) { throw 'Nobody alive: not deployed in two minutes.' }
+		if ($try) { Start-Sleep 12 }
+		try { $null = & $bench deploy -Sim } catch { }
+		Start-Sleep 3
+	}
+}
+$again = $null  # the scenario played a second time, a round having ended in its first
+for ($n = 0; $n -lt $files.Count; $n++) {
+	$file = $files[$n]
 	$lines = @(Get-Content -LiteralPath $file.FullName | ForEach-Object { ($_ -replace '(^|\s)#.*$', '').Trim() } | Where-Object { $_ })
 	$script:mark = @{ 'bf3vr.log' = (Get-LogEnd 'bf3vr.log'); 'simxr.log' = (Get-LogEnd 'simxr.log') }
-	$began = $script:mark['bf3vr.log']; $failedBefore = $failed; $counted = $null
-	# (A round that ended, or a death, in the one before: three scenarios ran with nobody alive, 2026-12-24.)
+	$began = $script:mark['bf3vr.log']; $failedBefore = $failed; $checkedBefore = $checked; $counted = $null
+	# (Nobody alive after the one before, a round's end say: three scenarios ran with nobody alive, 2026-12-24.)
 	if (-not $me) { $me = Get-Me }
-	if ("$(& $bench rcon -Sim bfvr.sync ammo $me)" -match 'no gun in hand') { $null = & $bench deploy -Sim; Start-Sleep 3 }
+	Confirm-Alive
 	function Set-Mark { foreach ($n in 'bf3vr.log', 'simxr.log') { $script:mark[$n] = Get-LogEnd $n } }
 	:lines for ($i = 0; $i -lt $lines.Count; $i++) {
 		$word, $rest = $lines[$i] -split '\s+', 2
@@ -130,7 +141,13 @@ foreach ($file in $files) {
 		"  NOTE the game's window lost the front during this one (somebody at the PC?): run $($file.BaseName) again before believing the failure"
 	}
 	if ($failed -gt $failedBefore -and (Read-Since 'bf3vr.log' $began | Where-Object { $_ -match 'the round is over' })) {
-		"  NOTE the round ended during this one: run $($file.BaseName) again before believing the failure"
+		if ($again -ne $file.BaseName) {
+			"  NOTE the round ended during this one: $($failed - $failedBefore) failed, not counted; played once more"
+			$again = $file.BaseName; $failed = $failedBefore; $checked = $checkedBefore; $n--
+			Start-Sleep 30
+			continue
+		}
+		"  NOTE the round ended during this one again: run $($file.BaseName) by itself before believing the failure"
 	}
 }
 if ($skipped) { "skipped, what they need not there: $($skipped -join ', ')" }
