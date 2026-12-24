@@ -238,6 +238,21 @@ local function clearTurn(soldier, offset, pitch)
 	return best, most
 end
 
+-- The same player's throw written a moment ago and not yet put back, when another kind's is written now: put back first, or its shot, which every player
+-- shares, would stay written. bag: the gadget written now, nil the M67.
+local function putBackArmed(bag)
+	local before = throw.armed
+	if before == nil or before.bag == bag then
+		return
+	end
+	if before.bag ~= nil then
+		restoreBag(before.bag, 'another written')
+		throw.armed = nil
+	else
+		restore('another written')
+	end
+end
+
 -- Write one player's throw. velocity and offset are body frame; what the gadget's kind (0 the M67); returns ok and a line.
 local function arm(player, velocity, offset, what)
 	what = tonumber(what) or 0  -- (RCON's bfvr.throw names none: the M67)
@@ -257,6 +272,7 @@ local function arm(player, velocity, offset, what)
 		if not ok then
 			return false, err
 		end
+		putBackArmed(bag)
 		velocity, offset = clamp(velocity, kMaxSpeed), clamp(offset, kMaxOffset)
 		local pitch = aimPitch(soldier)
 		local speed, position = toShot(velocity, pitch), toShot(offset, pitch)
@@ -295,6 +311,7 @@ local function arm(player, velocity, offset, what)
 	if throw.armed ~= nil and throw.armed.player ~= player.name then
 		return false, 'another throw is written (' .. throw.armed.player .. ')'
 	end
+	putBackArmed(nil)
 	velocity, offset = clamp(velocity, kMaxSpeed), clamp(offset, kMaxOffset)
 	local pitch = aimPitch(soldier)
 	local speed, position = toShot(velocity, pitch), toShot(offset, pitch)

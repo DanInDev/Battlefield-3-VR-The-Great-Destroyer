@@ -24,9 +24,10 @@ sim 0 right squeeze 0
 log 3 Gadget: the mortar set down below the hand
 log 3 Gadget: .*nothing to write, the game's own fire pressed
 wait 4
+# the player at it (0 m away): one left standing by an earlier life would be 1.5 m ahead
 rcon bfvr.grenade near 4
-answer m224/m224_deployed
+answer m224/m224_deployed: -?0\.0\d left, -?0\.0\d up, -?0\.0\d ahead
 # still running a while after
 wait 8
 rcon bfvr.grenade near 4
-answer m224/m224_deployed
+answer m224/m224_deployed: -?0\.0\d left, -?0\.0\d up, -?0\.0\d ahead
