@@ -29,7 +29,8 @@ log 4 Bipod: the M16A4 planted at
 sim 0 right trigger 1
 sim 0.1 right trigger 0
 log 3 rounds? in the last second .the M16A4.* the drawn gun up [01]\.\d degrees at most
-sim 0 right 0.05 0.05 -0.25 0 0 0 over 1
+# (Well up: on sloping ground the gun may stand lower than the hands hold it.)
+sim 0 right 0.05 0.30 -0.25 0 0 0 over 1
 log 3 Bipod: the M16A4 in the hands again .lifted off
 sim 0 right 0.05 -0.20 -0.25 0 0 0 over 0.3
 sim 0.6 left 0.01 -0.09 -0.80 0 0 0 over 0.3

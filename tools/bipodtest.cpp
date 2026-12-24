@@ -156,6 +156,12 @@ int main() {
         const float first = s.out;
         h[0].at[2] = 0.0f, h[0].at[1] = -0.05f, StepLegs(g, h, kDt, s);
         Check(taken && first == 0.0f && s.out > 0.99f, "25b taken at the hinge: swung a quarter round, they're out");
+        int stops = 0;
+        for (int i = 0; i < 20; ++i) {  // (a hand trembling 2 mm against the stop)
+            h[0].at[2] = i % 2 ? 0.002f : -0.002f;
+            stops += StepLegs(g, h, kDt, s).stopped;
+        }
+        Check(stops <= 1, "25c trembling against their stop: told once at most");
     }
     // The rows (bipodrows.h): each a bipod's size, a real swing, its feet carried by its own legs' turns from folded to out, one a gun and draw.
     for (const bipodrows::Row& r : bipodrows::kRows) {

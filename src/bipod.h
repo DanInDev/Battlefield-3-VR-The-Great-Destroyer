@@ -44,6 +44,8 @@ struct Legs {
     int side = -1;        // the hand on them, -1 none
     float off = 0.0f;     // that hand's own angle less the legs' as it took them
     bool known = false;   // off read (taken at the hinge itself it can't be told till the hand is off it)
+    float end = 0.0f;     // the end they last came to ...
+    bool left = false;    // ... and whether they've been well off it since (a hand trembling against the stop reaches it once)
     float to = 0.0f;      // where they snap to, let go of
     bool open[2] = {false, false};  // each trigger opened since it last pinched (a trigger already pulled takes nothing)
 };
@@ -143,7 +145,12 @@ inline LegsOut StepLegs(const Gun& g, const Hand* hands, float dt, Legs& s) {
         const float step = kSnap * dt;
         s.out = s.out < s.to ? std::fmin(s.out + step, s.to) : std::fmax(s.out - step, s.to);
     }
-    r.stopped = was != s.out && (s.out == 0.0f || s.out == 1.0f);
+    s.left = s.left || std::fabs(s.out - s.end) > 0.1f;
+    if (was != s.out && (s.out == 0.0f || s.out == 1.0f) && s.left) {
+        r.stopped = true;
+        s.end = s.out;
+        s.left = false;
+    }
     return r;
 }
 

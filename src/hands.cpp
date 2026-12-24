@@ -4016,8 +4016,8 @@ void LauncherSupport(skin::HandTargets& t, int side, const float* triggerTurn, c
     bool& fresh = g_freshBy[side];
     if (squeeze < 0.4f)
         fresh = true;
-    if (QteHand(side) || g_useOwnsBy[side] || grenades::Holding(side))
-        fresh = false;  // (one owner per squeeze: the quick-time event's, a prompt's use or a grenade's, never the front grip's too)
+    if (QteHand(side) || g_useOwnsBy[side] || grenades::Holding(side) || g_bipodLegs.side == side)
+        fresh = false;  // (one owner per squeeze: the quick-time event's, a prompt's use or a grenade's, a bipod's legs', never the front grip's too)
     const float* hand = side == 0 ? t.leftWrist : g_rightPalm;  // the palm: the left glove's as drawn free, the free right glove's
     float inverse[12], palm[3];
     InvertRigid(t.launcherPose, inverse);
