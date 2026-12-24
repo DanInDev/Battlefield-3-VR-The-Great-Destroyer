@@ -17,6 +17,7 @@ local EmptySwitch = require('__shared/emptyswitch')
 local AutoReload = require('__shared/autoreload') -- (#130)
 local WorldMarks = require('worldmarks')
 local Suppression = require('suppression')
+local GunLights = require('gunlights')
 
 local config = { url = 'http://127.0.0.1:47290/pose', send = true, apply = true, head = true, left = true, right = true, lean = true, stress = false, full = 30,
 	preview = true, fake = nil, wrists = true,
@@ -267,6 +268,7 @@ end
 
 -- 2. To the server.
 Events:Subscribe('Client:PostFrameUpdate', function(deltaTime)
+	GunLights.step()
 	if S.noteOrder ~= nil then
 		S.noteOrder('F')
 	end
@@ -1184,6 +1186,8 @@ NetEvents:Subscribe('bfvr:sync:config', function(key, value)
 		end
 	elseif key == 'scan' then
 		scanWanted = (value == 'on')
+	elseif key == 'lights' then
+		GunLights.ask(value)
 	elseif key == 'magazine' then
 		-- (a test with nobody in a headset: as if the VR mod had counted a magazine out or in by hand)
 		if value == 'out' or value == 'in' or value == 'reload' or value == 'shell' or value == 'glin' or value == 'glout' then
@@ -1239,6 +1243,9 @@ Events:Subscribe('Engine:Update', function(deltaTime)
 			S.shakeSummary()))
 	end
 	table.insert(lines, 'held: ' .. S.heldSummary())
+	if GunLights.line ~= nil then
+		table.insert(lines, 'lights: ' .. GunLights.line)
+	end
 	if config.bones == true then
 		table.insert(lines, 'bones under the left hand: ' .. S.below(S.ids.lefthand) .. ' | under the right hand: ' .. S.below(S.ids.righthand))
 		local st = PlayerManager:GetPlayerByName('VR_Stand')
