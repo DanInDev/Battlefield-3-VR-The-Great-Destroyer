@@ -247,7 +247,7 @@ points run out on another gun, that check shows what is lost). A friendly's (Cam
 ## 4. The weapon light (built for our servers 2026-12-24; the campaign: research only)
 
 **On a server (#78, 2026-12-24)** none of the memory search below was needed: VU's client Lua finds the light as a `SpotLightEntity` and may write its
-`transform`. `bfvr-sync`'s `gunlights.lua` takes the one within 1.2 m of the game's gun that points along the view, asks the mod for the gun's move
+`transform`. `bfvr-sync`'s `gunlights.lua` takes the own gun's by its file (below), asks the mod for the gun's move
 (`GET /gun`, `src/gunwire.h`: `skin::GunDeltaWorld` told as two places and a turn) and writes the light carried over, in `Client:PostFrameUpdate`. The game
 puts the light back at its own socket every frame, so nothing is restored and `set lights off` is the old way at once. The laser's dot is the same kind
 of entity and goes with it.
@@ -255,7 +255,12 @@ of entity and goes with it.
   patch's middle at (950, 571), (988, 584), (948, 575), (988, 584) of 1920x1080; the laser's dot 25 pixels right each time. Carried 0.24 m.
 - **Daylight shows nothing:** pictures of a sunlit wall differed as much between two runs with the light untouched (the tree's shadow sways). A first
   "it moves" read from those was wrong.
-- Other players' lights are their own soldiers': not touched. The campaign has no client Lua: the plan below still stands for it.
+- **Whose light it is, by the game's file it comes from** (`entity.data.partition.name`; `set lights files` counts them). With ten bots carrying one: every
+  soldier has a `flashlight_1p` and an `anpeq2` of its own, but only our own stand in the level, the others' are parked at -9999999 and theirs shine from
+  `flashlight_3p` and `anpeq2_3p`. `anpeq2/pistol_laser` is everybody's, so it must also sit within 0.3 m of our gun's line and point along it (the M9's
+  own laser came from `anpeq2`). Street lamps are the level's files: never touched. With a bare gun nothing is moved.
+- **Never carried twice:** in some frames the game hadn't put the light back yet (18 of 1316); one that still stands where it was written is left be.
+- The campaign has no client Lua: the plan below still stands for it.
 
 ### What it is
 

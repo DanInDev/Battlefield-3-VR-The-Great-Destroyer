@@ -20,4 +20,10 @@ sim 0.2 left trigger 0 over 0.05
 log 3 Input: the left trigger with the gun in both hands: the light or laser switched
 wait 4
 rcon bfvr.sync report
-answer lights: on, one on the gun; 0\.\d\d m from the game.s gun, carried 0\.\d\d m, [1-9]\d* frames
+answer lights: on, one on the gun; 0\.\d\d m from the game.s gun, carried 0\.(0[1-9]|[1-9]\d) m, [1-9]\d* frames
+# both hands off again, for the scenario after it
+sim 0 left trigger 0
+sim 0 left squeeze 0
+sim 0.3 left -0.25 -0.45 -0.25 0 0 0 over 0.3
+sim 0.8 right squeeze 0
+sim 1.5 say done

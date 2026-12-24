@@ -295,7 +295,8 @@ their lens, and nothing in the code singles it out. Not looked into further.
 ### Each gun with each part (the attachment run, #78, 2026-12-23 and 24)
 
 `tools\partrun.ps1` on the sim bench: each gun given bare, then with one part, `gunpartlog` naming every draw of the held gun and whether it rides the gun
-in the hand. **Nothing floats: 316 pairs on 64 guns draw their part on the gun.** The number is the part's largest draw. "None of its own": the gun draws
+in the hand. **Nothing floats: 328 pairs on 65 guns draw their part on the gun.** (The MP412 Rex has no unlock
+by these names; the 93R's laser named no draw.) The number is the part's largest draw. "None of its own": the gun draws
 the same with it (every heavy barrel, every straight-pull bolt and most extended magazines). "None seen": no new part was named, and the gun
 bare named none either. An empty place: the gun has no such unlock.
 
@@ -328,7 +329,7 @@ bare named none either. An empty place: the gun has no such unlock.
 | M16A4 | `2178/0` | `2952/0` | none of its own | `282/0` | `2304/0` | `2058/0` | `2940/0` |  |  |
 | A-91 | `2178/0` | `2952/0` | none of its own | `282/0` | `2304/0` | `2058/0` | `2940/0` |  |  |
 | L85A2 | `2178/0` | `2952/0` | none of its own | `282/0` | `2304/0` | `2058/0` | `2940/0` |  |  |
-| M240B | `2178/0` | `1560/0` |  | `1326/0` | `` | `2058/0` | `2940/0` | none of its own |  |
+| M240B | `2178/0` | `1560/0` |  | `1326/0` | `2304/2304` | `2058/0` | `2940/0` | none of its own |  |
 | M249 | `2178/0` | `1824/0` |  | `1326/0` | `2304/0` | `2058/0` | `2940/0` | none of its own |  |
 | Type 88 | `2178/0` | `1620/0` |  | `1326/0` | `2304/0` | `2058/0` | `2940/0` | none of its own |  |
 | M60E4 | `2178/0` | `1212/0` |  | `1326/0` | `2304/0` | `2058/0` | `2940/0` | none of its own |  |
@@ -362,6 +363,8 @@ bare named none either. An empty place: the gun has no such unlock.
 | AUG A3 | `2178/0` | `2952/0` | none of its own | `282/0` | `2304/0` | `2058/0` | `2940/0` |  |  |
 | SCAR-L | `2178/0` | `2952/0` | none of its own | `282/0` | `2304/0` | `2058/0` | `2940/0` |  |  |
 | SKS | `2178/0` | `2952/0` | none of its own | `282/0` | `2304/0` | `2058/0` | `2940/0` |  |  |
+| RPK-74M | `2178/0` | `2952/0` | none of its own | `282/0` | `2304/0` | `2058/0` | `2940/0` | none of its own |  |
+| QBU-88 | `2178/0` | `3288/0` |  | `1326/0` | `2304/0` | `2058/0` | `2940/0` |  |  |
 | 93R |  |  |  |  |  |  | none seen |  |  |
 | G17C |  |  |  | `1134/0` |  |  | none of its own |  |  |
 | PKP | none of its own | `546/0` |  | `1326/0` | `2304/0` | `2058/0` | `2940/0` | none of its own |  |

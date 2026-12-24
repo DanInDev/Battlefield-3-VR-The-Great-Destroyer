@@ -22,7 +22,7 @@ log 2 Sling: the primary off the sling
 simlog 1 buzz right
 # it fires
 rcon bfvr.sync ammo {me}
-answer Weapons/\S+ \d+/
+answer Weapons/(?!(M9|M1911|M93R|93R|MP443|Glock17|Glock18|Taurus44|MP412Rex)/)\S+ \d+/
 sim 0 right trigger 1
 sim 0.12 right trigger 0
 sim 1.0 right squeeze 0
@@ -37,7 +37,7 @@ log 2 Together draw: .*right hip\).*switched
 # ... and it is in that hand, not left at the hip for a second squeeze (2026-12-16)
 log 2 Hip: the sidearm taken from the hip into the right hand
 rcon bfvr.sync ammo {me}
-answer OK \S+: Weapons/(?!M16A4|G36C)
+answer OK \S+: Weapons/(M9|M1911|M93R|93R|MP443|Glock17|Glock18|Taurus44|MP412Rex)/
 sim 0 right squeeze 0
 sim 1.5 say pistol let go
 log 2 Hip: the right hand let go of the sidearm: it goes to the hip

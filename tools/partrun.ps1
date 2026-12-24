@@ -26,6 +26,8 @@ $parts = [ordered]@{
     'light' = @('Flashlight', 'Flash_Light'); 'laser' = @('TargetPointer', 'Target_Pointer', 'Laser'); 'extended magazine' = @('ExtendedMag', 'Extended_Mag', 'EMag')
     'straight pull' = @('StraightPull', 'Straight_Pull')
 }
+# Two guns whose parts go by a shorter name than the gun's own.
+$partName = @{ 'Weapons/RPK/U_RPK-74M' = 'Weapons/RPK/U_RPK'; 'Weapons/XP1_QBU-88/U_QBU-88_Sniper' = 'Weapons/XP1_QBU-88/U_QBU-88' }
 function Invoke-Rcon([string[]]$words) { "$(& powershell -NoProfile -File $server rcon @words 2>&1 | Where-Object { "$_".Trim() } | Select-Object -Last 1)" }
 $script:run = Get-Random -Minimum 1000 -Maximum 900000
 # Gives the gun with these parts, waits, then has every part said again: @{ rides; floats; body; said }.
@@ -63,13 +65,14 @@ $counts = @{}
 Take-Gun
 foreach ($g in $guns) {
     $name, $unlock, $slot = $g
-    $all = @($parts.Values | ForEach-Object { $_ } | ForEach-Object { "$unlock`_$_" })
+    $stem = if ($partName[$unlock]) { $partName[$unlock] } else { $unlock }
+    $all = @($parts.Values | ForEach-Object { $_ } | ForEach-Object { "$stem`_$_" })
     $has = Invoke-Rcon (@('bfvr.sync', 'unlocks') + $all)
     $bare = Get-Parts $unlock "$slot" @()
     Write-Output ("{0,-11} bare: body {1}, {2} parts ride{3}" -f $name, $bare.body, $bare.rides.Count, $(if ($bare.floats.Count) { ", FLOAT " + ($bare.floats -join ' ') }))
     if ($bare.given -notmatch 'now holds') { Write-Output "    $($bare.given.Substring(0, [Math]::Min(160, $bare.given.Length)))"; continue }
     foreach ($p in $parts.Keys) {
-        $u = $parts[$p] | ForEach-Object { "$unlock`_$_" } | Where-Object { $has -match ('\+' + [regex]::Escape($_) + '(\s|$)') } | Select-Object -First 1
+        $u = $parts[$p] | ForEach-Object { "$stem`_$_" } | Where-Object { $has -match ('\+' + [regex]::Escape($_) + '(\s|$)') } | Select-Object -First 1
         if (-not $u) { continue }
         $w = Get-Parts $unlock "$slot" @($u)
         $new = @($w.rides | Where-Object { $bare.rides -notcontains $_ })

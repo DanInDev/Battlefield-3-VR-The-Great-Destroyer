@@ -6,14 +6,15 @@
 local Lights = { mode = 'on', line = nil, url = nil }
 
 local TYPE = 'SpotLightEntity'
-local REACH = 1.2   -- m from the game's gun: its light sits on it (0.1-0.7 m); a street lamp or another's light seldom comes so near
+local REACH = 1.2   -- m from the game's gun: its light sits on it (0.1-0.7 m); and nothing else of its files is placed at all (own)
 local ALONG = 0.8   -- and it points where the gun does (a lamp overhead points down)
 local LOOK = 500    -- ms between looks for a light while there's none
 local STALE = 150   -- ms a gun line stays good
 
 local shift = 0
 local gun = { at = 0, inFlight = false, nextTry = 0, ok = 0, failed = 0 }
-local seen = { at = 0, last = -100000, has = false, moved = 0, off = 0, away = 0 }
+local wrote = nil -- the place written last frame: still there, the game isn't placing the light any more
+local seen = { at = 0, stuck = 0, last = -100000, has = false, moved = 0, off = 0, away = 0 }
 
 -- 'gun x y z x y z r11 .. r33' as a table, nil for anything else.
 function Lights.parse(text)
@@ -33,6 +34,26 @@ function Lights.parse(text)
 		return nil
 	end
 	return n
+end
+
+-- The game's file a light comes from ('weapons/accessories/flashlight/flashlight_1p'), '' when it can't be told.
+local function fileOf(entity)
+	local ok, name = pcall(function() return entity.data.partition.name end)
+	return ok and string.lower(tostring(name)) or ''
+end
+
+function Lights.firstPerson(file, along, off)
+	if string.find(file, '^weapons/accessories/') == nil or string.find(file, '_3p$') ~= nil then
+		return false
+	end
+	-- (a pistol's laser is one file for everybody: it must sit on our gun's own line and point along it; nobody else can stand there)
+	return string.find(file, 'pistol_laser$') == nil or (along > 0.97 and off < 0.3)
+end
+
+-- How far (dx, dy, dz) is off the line along look.
+local function aside(dx, dy, dz, look)
+	local d = dx * look.x + dy * look.y + dz * look.z
+	return math.sqrt(math.max(0, dx * dx + dy * dy + dz * dz - d * d))
 end
 
 local function turned(n, x, y, z)
@@ -65,6 +86,8 @@ local function poll(now)
 end
 
 -- The gun's own light: the nearest spot light to (x, y, z) that points along the view.
+-- Its file says whose: 'weapons/accessories/flashlight/flashlight_1p' and 'anpeq2/anpeq2' (the laser) or 'anpeq2/pistol_laser' are the first-person
+-- gun's (the last everybody's), the others' shine from '..._3p' (their first-person ones are parked far off), and a street lamp's is the level's.
 local function own(x, y, z, look)
 	local ok, iterator = pcall(function() return EntityManager:GetIterator(TYPE) end)
 	if not ok or iterator == nil then
@@ -78,9 +101,8 @@ local function own(x, y, z, look)
 		local t = SpatialEntity(entity).transform
 		local dx, dy, dz = t.trans.x - x, t.trans.y - y, t.trans.z - z
 		local away = math.sqrt(dx * dx + dy * dy + dz * dz)
-		-- (a light shines along its -forward or its forward, by the socket: either way in line with the view)
-		local along = math.abs(t.forward.x * look.x + t.forward.y * look.y + t.forward.z * look.z)
-		if away < bestAway and along > ALONG then
+		local along = t.forward.x * look.x + t.forward.y * look.y + t.forward.z * look.z
+		if away < bestAway and along > ALONG and Lights.firstPerson(fileOf(entity), along, aside(dx, dy, dz, look)) then
 			best, bestT, bestAway = entity, t:Clone(), away
 		end
 		entity = iterator:Next()
@@ -102,7 +124,7 @@ local function list()
 		local t = SpatialEntity(entity).transform
 		local away = (t.trans - feet).magnitude
 		if away < 4 and #lines < 8 then
-			table.insert(lines, string.format('at (%.3f %.3f %.3f) along (%.3f %.3f %.3f), %.2f m from the feet', t.trans.x, t.trans.y, t.trans.z,
+			table.insert(lines, string.format('%s at (%.3f %.3f %.3f) along (%.3f %.3f %.3f), %.2f m from the feet', fileOf(entity), t.trans.x, t.trans.y, t.trans.z,
 				t.forward.x, t.forward.y, t.forward.z, away))
 		end
 		entity = iterator:Next()
@@ -113,16 +135,24 @@ end
 function Lights.ask(value)
 	local up = tonumber(string.match(value or '', '^up([%-%d%.]+)$') or '')
 	shift = up or 0
-	if value == 'all' then
-		-- (every spot light's place: where a level is dark enough to see a beam)
-		local places, iterator = {}, EntityManager:GetIterator(TYPE)
+	if value == 'files' then
+		-- (the game's files the level's spot lights come from, with how many of each, and how many of those stand in the level: a weapon light that
+		-- isn't shown, such as another player's first-person one, is parked at -9999999)
+		local counts, placed, texts, iterator = {}, {}, {}, EntityManager:GetIterator(TYPE)
 		local entity = iterator ~= nil and iterator:Next() or nil
-		while entity ~= nil and #places < 200 do
-			local t = SpatialEntity(entity).transform.trans
-			table.insert(places, string.format('%.0f,%.0f,%.0f', t.x, t.y, t.z))
+		while entity ~= nil do
+			local name = fileOf(entity)
+			counts[name] = (counts[name] or 0) + 1
+			if math.abs(SpatialEntity(entity).transform.trans.x) < 100000 then
+				placed[name] = (placed[name] or 0) + 1
+			end
 			entity = iterator:Next()
 		end
-		Lights.line = table.concat(places, ' ')
+		for name, count in pairs(counts) do
+			table.insert(texts, name .. ' x' .. count .. ' (' .. (placed[name] or 0) .. ' placed)')
+		end
+		table.sort(texts, function(a, b) return (string.find(a, '^weapons') and 0 or 1) < (string.find(b, '^weapons') and 0 or 1) end)
+		Lights.line = table.concat(texts, ', ')
 	elseif value == 'list' then
 		local ok, text = pcall(list)
 		Lights.line = tostring(text)
@@ -133,7 +163,10 @@ end
 
 local function step()
 	local now = SharedUtils:GetTimeMS()
-	if not seen.has and now - seen.last < LOOK then
+	-- (every frame only while the VR mod tells where the gun is; soon again for a VR player whose gun was out of the hands; a flat player's
+	-- client looks twice a second)
+	local telling = gun.line ~= nil and now - gun.at < STALE
+	if not (seen.has and telling) and now - seen.last < (gun.ok > 0 and seen.has and 50 or LOOK) then
 		return
 	end
 	seen.last = now
@@ -157,6 +190,10 @@ local function step()
 	if n == nil then
 		return
 	end
+	if wrote ~= nil and math.abs(t.trans.x - wrote.x) + math.abs(t.trans.y - wrote.y) + math.abs(t.trans.z - wrote.z) < 0.00001 then
+		seen.stuck = seen.stuck + 1 -- (carried once already: again would add up)
+		return
+	end
 	local px, py, pz = Lights.carry(n, t.trans.x, t.trans.y, t.trans.z)
 	seen.off = math.sqrt((px - t.trans.x) ^ 2 + (py - t.trans.y) ^ 2 + (pz - t.trans.z) ^ 2)
 	seen.away = away
@@ -165,6 +202,7 @@ local function step()
 	t.forward = Vec3(turned(n, t.forward.x, t.forward.y, t.forward.z))
 	t.trans = Vec3(px, py + shift, pz)
 	SpatialEntity(entity).transform = t
+	wrote = { x = t.trans.x, y = t.trans.y, z = t.trans.z }
 	seen.moved = seen.moved + 1
 end
 
@@ -181,8 +219,8 @@ function Lights.step(poseUrl)
 end
 
 function Lights.summary()
-	return string.format('%s, %s; %.2f m from the game\'s gun, carried %.2f m, %d frames; gun line ok %d failed %d%s', Lights.mode,
-		seen.has and 'one on the gun' or 'none on the gun', seen.away, seen.off, seen.moved, gun.ok, gun.failed,
+	return string.format('%s, %s; %.2f m from the game\'s gun, carried %.2f m, %d frames (%d left be); gun line ok %d failed %d%s', Lights.mode,
+		seen.has and 'one on the gun' or 'none on the gun', seen.away, seen.off, seen.moved, seen.stuck, gun.ok, gun.failed,
 		Lights.line ~= nil and ('; ' .. Lights.line) or '')
 end
 
