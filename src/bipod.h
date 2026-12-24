@@ -43,6 +43,7 @@ struct Legs {
     float out = 0.0f;     // 0 folded .. 1 out
     int side = -1;        // the hand on them, -1 none
     float off = 0.0f;     // that hand's own angle less the legs' as it took them
+    bool known = false;   // off read (taken at the hinge itself it can't be told till the hand is off it)
     float to = 0.0f;      // where they snap to, let go of
     bool open[2] = {false, false};  // each trigger opened since it last pinched (a trigger already pulled takes nothing)
 };
@@ -117,8 +118,9 @@ inline LegsOut StepLegs(const Gun& g, const Hand* hands, float dt, Legs& s) {
         } else if (hands[h].trigger > kPinch) {
             float at = 0.0f;
             const float away = hands[h].may ? FromLegs(g, s.out, hands[h].at) : 1e9f;
-            if (s.side < 0 && s.open[h] && away < kReach && SwingOf(g, hands[h].at, &at)) {
+            if (s.side < 0 && s.open[h] && away < kReach) {
                 s.side = h;
+                s.known = SwingOf(g, hands[h].at, &at);
                 s.off = at - s.out;
                 r.taken = h;
             } else if (s.side < 0 && s.open[h] && away < kNear) {
@@ -130,8 +132,13 @@ inline LegsOut StepLegs(const Gun& g, const Hand* hands, float dt, Legs& s) {
     }
     const float was = s.out;
     if (s.side >= 0) {
-        if (float at = 0.0f; SwingOf(g, hands[s.side].at, &at))
+        if (float at = 0.0f; !SwingOf(g, hands[s.side].at, &at)) {
+        } else if (!s.known) {
+            s.known = true;
+            s.off = at - s.out;
+        } else {
             s.out = std::fmin(std::fmax(at - s.off, 0.0f), 1.0f);
+        }
     } else if (s.out != s.to) {
         const float step = kSnap * dt;
         s.out = s.out < s.to ? std::fmin(s.out + step, s.to) : std::fmax(s.out - step, s.to);

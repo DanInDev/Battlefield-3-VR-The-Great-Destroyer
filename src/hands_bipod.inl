@@ -24,7 +24,9 @@ void BipodStep(skin::HandTargets& t, const float* headPose, const float* headTur
             g_bipodBody = now.body;
             g_bipodLegs = bipod::Legs{};
             g_bipodRest = bipod::Rest{};
-            Log("Bipod: the %s's in hand, its legs %.0f cm", now.name, bipod::LegLength(now.gun) * 100.0f);
+            Log("Bipod: the %s's in hand, its legs %.0f cm, their hinge at (%.3f %.3f %.3f) on the gun, their feet folded (%.3f %.3f %.3f), out (%.3f %.3f %.3f)", now.name,
+                bipod::LegLength(now.gun) * 100.0f, now.gun.hinge[0], now.gun.hinge[1], now.gun.hinge[2], now.gun.folded[0], now.gun.folded[1], now.gun.folded[2],
+                now.gun.out[0], now.gun.out[1], now.gun.out[2]);
         }
     } else if (g_bipodBody && ms - s_seenAt > 1000) {
         g_bipodBody = 0;  // (another gun, or none: folded when it's back)

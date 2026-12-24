@@ -143,6 +143,20 @@ int main() {
         in.may = false;
         Check(StepRest(in, s).lifted, "25 let go of: off its rest");
     }
+    {   // Taken at the hinge itself, where no angle can be told: the swing starts from where the hand leaves it.
+        Gun g;
+        g.folded[2] = 0.2f, g.out[1] = -0.2f;
+        Legs s;
+        Hand h[2];
+        h[0].may = true;
+        StepLegs(g, h, kDt, s);
+        h[0].trigger = 1.0f;
+        const bool taken = StepLegs(g, h, kDt, s).taken == 0;
+        h[0].at[2] = 0.05f, StepLegs(g, h, kDt, s);
+        const float first = s.out;
+        h[0].at[2] = 0.0f, h[0].at[1] = -0.05f, StepLegs(g, h, kDt, s);
+        Check(taken && first == 0.0f && s.out > 0.99f, "25b taken at the hinge: swung a quarter round, they're out");
+    }
     // The rows (bipodrows.h): each a bipod's size, a real swing, its feet carried by its own legs' turns from folded to out, one a gun and draw.
     for (const bipodrows::Row& r : bipodrows::kRows) {
         Gun g;
