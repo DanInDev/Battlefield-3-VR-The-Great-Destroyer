@@ -90,7 +90,7 @@ std::vector<Strip> g_strips;
 std::string g_scoreSays, g_promptSays;
 glancefade::Fade g_promptFade(0.15f, 0.20f);
 Prompt g_promptShown;
-uint64_t g_saidScore = 0, g_saidHit = 0, g_saidPrompt = 0, g_saidPeople = 0;
+uint64_t g_saidScore = 0, g_saidHit[Hits::kMost] = {}, g_saidPrompt = 0, g_saidPeople = 0;
 
 bool Make(ID3D11Device* device) {
     if (device == g_madeOn)
@@ -210,6 +210,7 @@ void DrawHits(const Frame& f) {
     struct Now {
         Hit hit;
         float level;
+        int slot;
     } now[Hits::kMost];
     int n = 0;
     {
@@ -217,7 +218,7 @@ void DrawHits(const Frame& f) {
         for (int i = 0; i < Hits::kMost; ++i) {
             const float level = g_hits.Level(i, f.now);
             if (level > 0.0f)
-                now[n++] = {g_hits.At(i), level};
+                now[n++] = {g_hits.At(i), level, i};
         }
     }
     for (int i = 0; i < n; ++i) {
@@ -225,8 +226,9 @@ void DrawHits(const Frame& f) {
         float at[2][2] = {};
         const bool drawn = QuadAt(f.head, InHead(f, now[i].hit.pos), now[i].hit.kill ? 2.4f : 1.9f, 1.0f, 0.5f, quad) &&
                            PaintBoth(f, quad, g_hit[now[i].hit.kill ? 1 : 0].view, now[i].level, at);
-        if (now[i].hit.at != g_saidHit) {
-            g_saidHit = now[i].hit.at;
+        // (A kill turns its last hit's mark red, often within the clock's same step: told apart by the kill, not by the time alone.)
+        if (const uint64_t said = now[i].hit.at * 2 + (now[i].hit.kill ? 1 : 0); said != g_saidHit[now[i].slot]) {
+            g_saidHit[now[i].slot] = said;
             Log("World marks: a %s at (%.1f, %.1f, %.1f), %.1f m: %s, left eye (%.0f, %.0f), right eye (%.0f, %.0f)", now[i].hit.kill ? "kill" : "hit", now[i].hit.pos[0],
                 now[i].hit.pos[1], now[i].hit.pos[2], objmarks::Distance(now[i].hit.pos, f.cams->headEye), drawn ? "drawn" : "out of view", at[0][0], at[0][1],
                 at[1][0], at[1][1]);

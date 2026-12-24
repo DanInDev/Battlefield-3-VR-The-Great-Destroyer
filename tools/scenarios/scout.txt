@@ -1,6 +1,8 @@
 title a hand at the brow shows the objectives' markers, in the world or at the view's edge; aiming and reaching for a holster don't
 # Needs wrist_panels=1 under [together], and a round with objectives (Conquest or Rush). The pictures: scout_left (the left hand; a
 # marker out of the view stands at its edge with an arrow), scout_right (the right hand), scout_aim (aiming: none).
+needs ini wrist_panels\s*=\s*1
+needs server (Conquest|Rush)
 bench key 1
 wait 2
 sim 0 head 0 0 0 0 0 0 over 0.4

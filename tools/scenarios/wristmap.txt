@@ -1,5 +1,8 @@
 title the left wrist looked at shows the minimap there; not a level look, not the back of the hand, not a two-handed gun, not a left hand in use (#110)
 # Needs wrist_panels=1 under [together] (the bench's copied settings). The pictures: wrist_map (the map beside the drawn wrist), wrist_plain (none).
+needs ini wrist_panels\s*=\s*1
+# (The hands below are where the M16A4's grips are: a longer gun's front is out of the left's reach there.)
+rcon bfvr.sync give {me} Weapons/M16A4/U_M16A4 0
 bench key 1
 wait 2
 sim 0 head 0 0 0 0 0 0 over 0.4
