@@ -1133,20 +1133,25 @@ end
 
 Events:Subscribe('Engine:Update', function(deltaTime)
 	local known, serials = pcall(ownSerials)
-	if known and serials ~= slots.serials then
-		slots.serials = serials
-		Net:GetHTTPAsync((string.gsub(config.url, '/pose$', '/gun/serials/' .. serials)), function(response) end)
-	elseif not known and slots.serials ~= 'failed' then
-		slots.serials = 'failed'
-		print('gun serials: ' .. tostring(serials))
+	if not known then
+		if slots.serials ~= 'failed' then
+			print('gun serials: ' .. tostring(serials))
+		end
+		serials = 'failed'
 	end
 	local ok, text = pcall(ownSlots)
 	if not ok then
 		text = 'none'
 	end
-	if text ~= slots.said then
-		slots.said, slots.told = text, slots.told + 1
+	-- (both when either changes: a line lost while the VR mod wasn't listening yet is made up for at the next switch of guns)
+	if text ~= slots.said or serials ~= slots.serials then
+		slots.said, slots.serials, slots.told = text, serials, slots.told + 1
+		if known then
+			Net:GetHTTPAsync((string.gsub(config.url, '/pose$', '/gun/serials/' .. serials)), function(response) end)
+		end
 		Net:GetHTTPAsync((string.gsub(config.url, '/pose$', '/gun/slots/' .. text)), function(response) end)
+	end
+end)
 	end
 end)
 
