@@ -134,6 +134,22 @@ function Q.unit(a)
 	return { x = a.x / n, y = a.y / n, z = a.z / n }
 end
 
+-- A head's turn in a frame of axes f { up, forward, left }: yaw about up (left positive), then pitch about left (up positive), then roll about
+-- forward (the right ear down positive). S.apply turns the drawn head the same way.
+function Q.lookIn(f, yaw, pitch, roll)
+	local turn = Q.mul(Q.axisAngle(f.up.x, f.up.y, f.up.z, yaw), Q.axisAngle(f.left.x, f.left.y, f.left.z, -pitch))
+	return Q.mul(turn, Q.axisAngle(f.forward.x, f.forward.y, f.forward.z, roll))
+end
+
+-- A look in the level world (yaw: 0 along z, left positive) as yaw, pitch and roll in a seat's own axes f, tilted as the vehicle or raised as the gun (#24).
+local kLevel = { up = { x = 0, y = 1, z = 0 }, forward = { x = 0, y = 0, z = 1 }, left = { x = 1, y = 0, z = 0 } }
+function Q.lookFromSeat(f, yaw, pitch, roll)
+	local turn = Q.lookIn(kLevel, yaw, pitch, roll)
+	local forward, left, up = Q.rotate(turn, kLevel.forward), Q.rotate(turn, kLevel.left), Q.rotate(turn, kLevel.up)
+	return math.atan(Q.dot(forward, f.left), Q.dot(forward, f.forward)), math.asin(math.max(-1, math.min(1, Q.dot(forward, f.up)))),
+		math.atan(Q.dot(left, f.up), Q.dot(up, f.up))
+end
+
 function Q.finite(x)
 	return type(x) == 'number' and x == x and x > -1e6 and x < 1e6
 end

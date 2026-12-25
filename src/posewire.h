@@ -164,7 +164,7 @@ inline bool Make(const Pose& head, const Pose* aim, const Pose* leftHand, const 
 // In a vehicle's seat (#24): the head's yaw as the picture shows it in the game's world, left positive (flag 1024), and the client Lua takes the seat's
 // own yaw out of it. Nothing here knows the seat: the body follows neither the hand nor the game's camera, which the mod steers after the head, and the
 // room's forward was 30 degrees off a driver's (bench, 2026-12-25). `ahead`: the game yaw the room's forward shows (camera::ShownTurn's two added,
-// right positive); nullptr with no view turned (the flat screen): from the room's forward, no flag. The head alone: the hands are the seat's.
+// right positive); nullptr with no view turned (the flat screen): the seat's own look, no flag. The head alone: the hands are the seat's.
 inline bool MakeSeated(const Pose& head, const float* ahead, Wire& out) {
     const Pose room{};
     out = {};
@@ -174,6 +174,8 @@ inline bool MakeSeated(const Pose& head, const float* ahead, Wire& out) {
     if (ahead) {
         out.yaw = std::remainder(out.yaw - *ahead, 2 * 3.14159265f);
         out.inWorld = true;
+    } else {
+        out.yaw = out.pitch = out.roll = 0;
     }
     return true;
 }

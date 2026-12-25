@@ -786,6 +786,12 @@ local function frameOf(soldier, byTransform)
 	return { up = up, forward = forward, left = Q.cross(up, forward) }
 end
 
+-- A seated soldier's axes: its transform's.
+function S.seatFrame(soldier)
+	local t = soldier.worldTransform
+	return { up = Q.v(t.up.x, t.up.y, t.up.z), forward = Q.v(t.forward.x, t.forward.y, t.forward.z), left = Q.v(t.left.x, t.left.y, t.left.z) }
+end
+
 -- A pose vector (body frame: x left, y up, z forward) into the world.
 local function toWorld(f, v)
 	return Q.add(Q.add(Q.scale(f.left, v.x), Q.scale(f.up, v.y)), Q.scale(f.forward, v.z))
@@ -1145,10 +1151,12 @@ function S.apply(soldier, pose, parts)
 	end
 	local f = frameOf(soldier, parts.byTransform)
 	if parts.seat and m[ids.head] ~= nil then
-		-- (a vehicle's seat, issue #24: about the animated head's own axes, x up, y forward, z left (measured in the Growler, 2026-12-25): they
-		-- tilt with the vehicle and turn with a gunner, where the soldier's yaw and the world's up don't)
-		local r = m[ids.head].r
-		f = { up = Q.rotate(r, Q.v(1, 0, 0)), forward = Q.rotate(r, Q.v(0, 1, 0)), left = Q.rotate(r, Q.v(0, 0, 1)) }
+		-- (a vehicle's seat, issue #24: the head put along the soldier's own transform, which tilts with the vehicle and turns and rises with a
+		-- gunner's gun, and turned from there: the bone is x up, y forward, z left. Not onto the animated head: a passenger's looks about by
+		-- itself, 35 degrees aside, and a gunner's already looks up with the gun; measured in the Growler, 2026-12-25)
+		f = S.seatFrame(soldier)
+		local r, rest = m[ids.head].r, Q.fromBasis(f.up, f.forward, f.left)
+		r.x, r.y, r.z, r.w = rest.x, rest.y, rest.z, rest.w
 	end
 	local done = {}
 	pose.calmState = pose.calmState or {}

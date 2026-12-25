@@ -154,8 +154,8 @@ local function parse(text)
 	return pose
 end
 
--- In a vehicle's seat (issue #24) the VR mod gives the head's yaw in the game's world (flag 1024): from it our own body's, which sits along the seat (a
--- gunner's along the gun; measured in the Growler, 2026-12-25: the driver's stayed at -157 with the camera 40 degrees either way). nil: out of it again.
+-- In a vehicle's seat (issue #24) the VR mod gives the head's yaw in the game's world (flag 1024): told in our own body's axes, which sit along the seat (a
+-- gunner's along the gun, raised with it; measured in the Growler, 2026-12-25: the driver's stayed at -157 with the camera 40 degrees either way). nil: out of it again.
 local function fromSeat(pose)
 	if math.floor((pose.flags or 0) / 1024) % 2 ~= 1 then
 		return pose
@@ -164,9 +164,7 @@ local function fromSeat(pose)
 	if me == nil or me.soldier == nil or not me.inVehicle then
 		return nil
 	end
-	local f = me.soldier.worldTransform.forward
-	local yaw = pose.yaw - math.atan(f.x, f.z)
-	pose.yaw = math.atan(math.sin(yaw), math.cos(yaw))
+	pose.yaw, pose.pitch, pose.roll = Q.lookFromSeat(S.seatFrame(me.soldier), pose.yaw, pose.pitch, pose.roll)
 	pose.flags = pose.flags - 1024
 	return pose
 end

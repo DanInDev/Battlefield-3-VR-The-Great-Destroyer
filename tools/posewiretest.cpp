@@ -93,7 +93,7 @@ int main() {
         std::sscanf(seatLine, "%*u %*u %*f %*f %*f %*f %*f %*f %*f %*f %*f %*f %*f %*f %d", &seatFlags);
         return seatFlags;
     };
-    Check("seat, no view: from the room's forward, no flag", posewire::MakeSeated(seatHead, nullptr, w) && Near(w.yaw, kPi / 4) && flagsOf(w) == 0);
+    Check("seat, no view: the seat's own look, no flag", posewire::MakeSeated(seatHead, nullptr, w) && Near(w.yaw, 0) && Near(w.pitch, 0) && flagsOf(w) == 0);
     Check("seat: no aim, no hands, no lean", !w.hasAim && !w.hasLeft && !w.hasRight && !w.hasTurns && Near(w.head.x, 0) && Near(w.head.z, 0));
     const float ahead = kPi / 2;  // the room's forward shows the game yaw 90: 45 left of it is 45, sent as -45
     Check("seat: the yaw shown, in the world", posewire::MakeSeated(seatHead, &ahead, w) && Near(w.yaw, -kPi / 4) && flagsOf(w) == 1024);
