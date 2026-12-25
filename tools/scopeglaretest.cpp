@@ -1,7 +1,7 @@
 // The glares kept off a magnified lens (src/scopeglare.h, header only, as src/scopezoom.cpp and src/effects.cpp run it with weapon.txt "scopeglare"),
 // and the scope's own lens flares' switch (src/scopeview.cpp's ApplyOwnFlares), without the game:
 //   g1  the word: "scopeglare 2" 2, alone 1, a number clamped to 0..2, no line the built-in; never inside another word nor glued on by an underscore;
-//       CRLF lines; the last line wins; a line past the first 1023 bytes not read (as skin.cpp reads weapon.txt)
+//       CRLF lines; the last line wins; a line past the first weaponwords::kTextMost bytes not read (as skin.cpp reads weapon.txt)
 //   g2  skin.cpp's chain (src\skin.cpp, from the project's folder or a worktree; SKIP elsewhere): the line taken by its own skip, the first handler to
 //       find it, its body only the skip, so the bones' list at the chain's end never reads its number; without the skip nothing would take it (why it is
 //       there); every other word's line taken by the same handler as without it
@@ -181,23 +181,24 @@ void RowWord() {
             list += one;
         }
     }
-    // The first 1023 bytes only, as skin.cpp's ReadWeaponSelection reads the file: a line from byte 1000 read, one cut at 1023 or past it not.
+    // The first kTextMost bytes only, as skin.cpp's ReadWeaponSelection reads the file: a line past byte 1023 (the old limit) read, one cut at the limit or past it not.
     auto padded = [](int lines) {
         std::string text;
         for (int i = 0; i < lines; ++i)
             text += "standin 0\n";  // (10 bytes)
         return text + "scopeglare 2\n";
     };
-    const int at1000 = scopeglare::WordIn(padded(100).c_str()), at1020 = scopeglare::WordIn(padded(102).c_str()),
-              at1030 = scopeglare::WordIn(padded(103).c_str());
-    const bool reach = at1000 == 2 && at1020 == -1 && at1030 == -1;
+    constexpr int kTens = static_cast<int>(weaponwords::kTextMost / 10);
+    const int early = scopeglare::WordIn(padded(200).c_str()), cut = scopeglare::WordIn(padded(kTens).c_str()),
+              past = scopeglare::WordIn(padded(kTens + 1).c_str());
+    const bool reach = early == 2 && cut == -1 && past == -1;
     const bool none = scopeglare::WordIn(nullptr) == -1;
     const bool modes = scopeglare::ModeOf(-1) == scopeglare::kBuiltIn && scopeglare::ModeOf(0) == 0 && scopeglare::ModeOf(1) == 1 &&
                        scopeglare::ModeOf(2) == 2 && scopeglare::ModeOf(5) == 2 && scopeglare::kBuiltIn == 0;
     Report("g1", "the word: \"scopeglare 2\" 2, alone 1, clamped to 0..2, the last line wins, never inside another word nor glued on by an underscore, "
-                 "CRLF; the first 1023 bytes only; no line the built-in (0)",
-           wrong == 0 && reach && none && modes, "%d of %d lines read wrong%s%s; a line at byte 1000 %d, cut at 1023 %d, past it %d; null %s; modes %s",
-           wrong, static_cast<int>(sizeof(cases) / sizeof(cases[0])), list.empty() ? "" : ": ", list.c_str(), at1000, at1020, at1030,
+                 "CRLF; the first kTextMost bytes only; no line the built-in (0)",
+           wrong == 0 && reach && none && modes, "%d of %d lines read wrong%s%s; a line at byte 2000 %d, cut at the limit %d, past it %d; null %s; modes %s",
+           wrong, static_cast<int>(sizeof(cases) / sizeof(cases[0])), list.empty() ? "" : ": ", list.c_str(), early, cut, past,
            none ? "none" : "READ", modes ? "as said" : "WRONG");
 }
 

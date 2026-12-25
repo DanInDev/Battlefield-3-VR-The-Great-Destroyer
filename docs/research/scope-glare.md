@@ -101,7 +101,7 @@ rather than a wrong one.
 - `scopeglare 1`: the eyes' glares kept off a magnified lens.
 - `scopeglare 2`: as 1, and the scope's own picture draws the engine's own glares for its own camera.
 - `scopeglare` alone: 1. A number is clamped to 0..2; the last such line wins; read where the word stands alone
-  (`weaponwords::WordAt`), in the first 1023 bytes as skin.cpp reads the file.
+  (`weaponwords::WordAt`), in as much of the file as skin.cpp reads (16383 bytes).
 - No line: `kBuiltIn` (0 in this lane). Taking the line away gives the built-in again at the next read (nothing sticks).
 
 ## 4. The code

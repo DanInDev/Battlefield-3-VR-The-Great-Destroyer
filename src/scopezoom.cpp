@@ -345,7 +345,7 @@ const char* ModeWords(int mode) {
     }
 }
 
-// weapon.txt beside the DLL, every 300 ms when its time written changes: its first 1023 characters as skin.cpp's ReadWeaponSelection reads them
+// weapon.txt beside the DLL, every 300 ms when its time written changes: as much of it as skin.cpp's ReadWeaponSelection reads them
 // (text mode, the same file). No file, or its line gone: the built-in (nothing sticks).
 void ReadGlareWord(ULONGLONG now) {
     if (now - g_glareRead < 300)
@@ -366,7 +366,8 @@ void ReadGlareWord(ULONGLONG now) {
         FILE* f = _wfsopen(path, L"r", _SH_DENYNO);
         if (!f)
             return;  // (being written: tried again in 300 ms)
-        char text[1024] = {};
+        static char text[weaponwords::kTextMost + 1];
+        std::memset(text, 0, sizeof(text));
         fread(text, 1, sizeof(text) - 1, f);
         fclose(f);
         g_glareFileSeen = true;

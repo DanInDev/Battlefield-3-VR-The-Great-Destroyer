@@ -68,7 +68,7 @@ int FallbackOf(const Row& r) {
 std::vector<int> ValuesIn(const std::string& text) {
     std::vector<int> values;
     for (const Row& r : Rows())
-        values.push_back(ValueIn(text, r, 1023, FallbackOf(r)));
+        values.push_back(ValueIn(text, r, weaponwords::kTextMost, FallbackOf(r)));
     return values;
 }
 
@@ -267,7 +267,7 @@ bool GameGetsPress(bool down) {
     if (d.row >= 0 && d.row < static_cast<int>(Rows().size())) {
         const Row& r = Rows()[static_cast<size_t>(d.row)];
         const std::string text = ReadFile();
-        const int was = ValueIn(text, r, 1023, FallbackOf(r)), next = Next(r, was);
+        const int was = ValueIn(text, r, weaponwords::kTextMost, FallbackOf(r)), next = Next(r, was);
         const std::string edited = Set(text, r, next);
         const bool wrote = WriteFile(edited);
         Took(ValuesIn(wrote ? edited : text));

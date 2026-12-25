@@ -58,7 +58,7 @@ The batch, as `0x010181B0` reads it:
 
 ## The probe
 
-`weapon.txt` next to the DLL: the line **`fpbatchlog 1`**, near the top of the file (only its first 1023 bytes are read; a
+`weapon.txt` next to the DLL: the line **`fpbatchlog 1`**, near the top of the file (only its first 16383 bytes are read; a
 line past them is never seen). Remove the line, or write `fpbatchlog 0`, to stop it. Without the line nothing is hooked at
 all: no cost, and the release's `weapon.txt` never has it.
 
@@ -204,7 +204,7 @@ the block, both eyes (each eye's view entry sets its own camera), whatever sight
 
 **What to run** (the game running, no headset needed):
 
-1. Put the line `fpbatchlog 1` near the top of `weapon.txt` next to the DLL (only its first 1023 bytes are read). The log says
+1. Put the line `fpbatchlog 1` near the top of `weapon.txt` next to the DLL (only its first 16383 bytes are read). The log says
    "FP batches: the probe on ... the game's code as read at 19 places".
 2. Hold the M416 with its ACOG for 20 seconds, then aim down the sights.
 3. Do a reload by hand.

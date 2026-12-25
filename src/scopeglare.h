@@ -38,13 +38,13 @@ inline constexpr UINT8 kLeftBit = 0x80, kRightBit = 0x40, kOurBits = 0xC0;
 inline constexpr UINT8 EyeBit(int eye) { return eye == 1 ? kRightBit : kLeftBit; }  // (an eye not known: the left's)
 
 // ---- The word ----
-// The first 1023 bytes of weapon.txt (as skin.cpp's ReadWeaponSelection reads them), line by line; a word only where it stands alone
+// weapon.txt's text (the first weaponwords::kTextMost bytes, as skin.cpp's ReadWeaponSelection reads them), line by line; a word only where it stands alone
 // (weaponwords::WordAt: never inside another word, nor glued on by an underscore). "scopeglare" alone 1; a number after it clamped to 0..2; the last
 // such line wins. -1: no line.
 inline int WordIn(const char* text) {
     if (!text)
         return -1;
-    char copy[1024];
+    char copy[weaponwords::kTextMost + 1];
     size_t n = 0;
     while (n < sizeof(copy) - 1 && text[n])
         ++n;
