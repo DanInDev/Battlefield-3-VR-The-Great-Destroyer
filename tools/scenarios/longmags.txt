@@ -1,0 +1,85 @@
+title the long magazines of the Extended Mag by a scripted left hand, on a server (#78, headset row 199)
+# Four guns whose long one is another mesh (src/magvariant.h), then a regular one again. heldtest starts again only from 0.
+bench set "standin 1"
+bench set "mp7 1"
+# USAS-12
+sim 0 left lost
+sim 0 right lost
+bench set "heldtest 0"
+rcon bfvr.sync give {me} Weapons/USAS-12/U_USAS-12 0 Weapons/USAS-12/U_USAS-12_ExtendedMag
+bench key 1
+wait 4
+rcon bfvr.sync ammo {me} empty
+wait 1
+bench set "heldtest 1"
+log 8 Held magazine: pulled out by hand
+log 8 Held magazine: near the well: going home by itself
+log 8 Held magazine: a round chambered
+wait 1
+rcon bfvr.sync ammo {me}
+answer USAS-12/\S+ 10/0 holds 11
+# PDW-R
+sim 0 left lost
+sim 0 right lost
+bench set "heldtest 0"
+rcon bfvr.sync give {me} Weapons/MagpulPDR/U_MagpulPDR 0 Weapons/MagpulPDR/U_MagpulPDR_ExtendedMag
+bench key 1
+wait 4
+rcon bfvr.sync ammo {me} empty
+wait 1
+bench set "heldtest 1"
+log 8 Held magazine: pulled out by hand
+log 8 Held magazine: near the well: going home by itself
+log 8 Held magazine: a round chambered
+wait 1
+rcon bfvr.sync ammo {me}
+answer MagpulPDR/\S+ 30/0 holds 31
+# M5K
+sim 0 left lost
+sim 0 right lost
+bench set "heldtest 0"
+rcon bfvr.sync give {me} Weapons/XP2_MP5K/U_MP5K 0 Weapons/XP2_MP5K/U_MP5K_ExtendedMag
+bench key 1
+wait 4
+rcon bfvr.sync ammo {me} empty
+wait 1
+bench set "heldtest 1"
+log 8 Held magazine: pulled out by hand
+log 8 Held magazine: near the well: going home by itself
+log 8 Held magazine: a round chambered
+wait 1
+rcon bfvr.sync ammo {me}
+answer XP2_MP5K/\S+ 30/0 holds 31
+# MP7
+sim 0 left lost
+sim 0 right lost
+bench set "heldtest 0"
+rcon bfvr.sync give {me} Weapons/MP7/U_MP7 0 Weapons/MP7/U_MP7_ExtendedMag
+bench key 1
+wait 4
+rcon bfvr.sync ammo {me} empty
+wait 1
+bench set "heldtest 1"
+log 8 Held magazine: pulled out by hand
+log 8 Held magazine: near the well: going home by itself
+log 8 Held magazine: a round chambered
+wait 1
+rcon bfvr.sync ammo {me}
+answer MP7/\S+ 40/0 holds 41
+# MP7 regular
+sim 0 left lost
+sim 0 right lost
+bench set "heldtest 0"
+rcon bfvr.sync give {me} Weapons/MP7/U_MP7 0 Weapons/Common/NoSecondaryAccessory
+bench key 1
+wait 4
+rcon bfvr.sync ammo {me} empty
+wait 1
+bench set "heldtest 1"
+log 8 Held magazine: pulled out by hand
+log 8 Held magazine: near the well: going home by itself
+log 8 Held magazine: a round chambered
+wait 1
+rcon bfvr.sync ammo {me}
+answer MP7/\S+ 20/0 holds 21
+bench set "heldtest 0"

@@ -1,7 +1,7 @@
 #pragma once
 
 // The BF3 VR launcher's resources (docs/LAUNCHER.md). Plain #defines: the resource compiler reads this too.
-// As BF4-VR's launcher: control IDs 1100-1399 belong to a page (11xx Campaign, 12xx Together, 13xx Settings, 14xx Host), the rest always shown; a caption's
+// As BF4-VR's launcher: control IDs 1100-1399 belong to a page (11xx Campaign, 12xx Together, 13xx Settings, 14xx Host, 15xx Weapons), the rest always shown; a caption's
 // style is its tens digit (x4x heading, x5x label, x7x hint, x8x warning).
 #define IDD_MAIN 100
 #define IDI_APP 101        // art/launcher.ico: the exe's, the window's and the tray's icon (16 to 256 px, the owner's art)
@@ -13,6 +13,7 @@
 #define IDC_MINIMIZE 1004
 #define IDC_MESSAGE 1005
 #define IDC_TAB_HOST 1006
+#define IDC_TAB_WEAPONS 1007
 
 #define IDC_C_HEADING 1140
 #define IDC_C_MOD_LABEL 1150
@@ -52,6 +53,12 @@
 #define IDC_S_TOGGLE 1318
 #define IDC_S_DEFAULT 1319
 #define IDC_S_UNDO 1320
+
+#define IDC_W_LIST 1510      // every gun and how it reloads (src/gunstatus.h)
+#define IDC_W_COUNT 1511     // how many of them by hand
+#define IDC_W_HOW 1512       // a reload by hand, step by step
+#define IDC_W_HEADING 1540
+#define IDC_W_HOW_LABEL 1550
 
 #define IDC_H_HEADING 1440
 #define IDC_H_SIDE_HEADING 1441

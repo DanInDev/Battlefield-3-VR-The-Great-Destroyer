@@ -15,8 +15,20 @@ carries one. For tests give it too:
 | PDW-R | `Weapons/Common/NoSecondaryAccessory` | 12336/0, frame 2 | 612/312 | 312/0 | 924/924 (one bone for both) |
 | PP-2000 | `Weapons/Common/NoSecondaryAccessory` | 12819/0, frame 3 | 870/0 | 468/870 | 1338/1338 (0 the magazine, 1 the rounds) |
 
-`HeldMagBones::partRequired` (the MP7's) keeps the hand off a gun whose own magazine isn't drawn: the USAS-12's extended one is another mesh
-(840/0, 450/840, 1290/1290), still the game's reload.
+`HeldMagBones::partRequired` (the MP7's) keeps the hand off a gun whose own magazine isn't drawn.
+
+**The Extended Mag's long magazine (2026-12-25)** is another mesh on these three and the MP7, on the regular one's bones, and is reloaded by hand too
+(`src/magvariant.h` says which of the two is on the gun; the hand can take it down to its lower foot, `handmag::Gun::longer`; the MP7's hold is
+moved down to the long one's plate, `mp7rows::kExtHold`):
+
+| Gun | Its long magazine | Its rounds | Depth pass | Rounds in it |
+|---|---|---|---|---|
+| USAS-12 | 840/0 | 450/840 | 1290/1290 | 10 |
+| PDW-R | 1080/312 | 312/0 | 1392/1392 | 30 |
+| M5K | 558/333 | 237/0 | 891/891 | 30 |
+| MP7 | 816/0 | 468/816 | 1284/1284 | 40 |
+
+Every other gun's Extended Mag is drawn by its regular magazine's draws, and its reload by hand needed no change. Bench: `longmags.txt`.
 
 ## The game's reloads after the last round
 

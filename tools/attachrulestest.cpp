@@ -1,6 +1,5 @@
 // The attachments used by hand (src/attachrules.h; #83, #78 step 2).
 //   a1 the light: a tap on, a tap off; a hold lights it only while held; a hold while on leaves it on; the thumb out of reach presses nothing
-//   a2 the foregrip: taken by a hand closing within reach, not beyond it nor by a fist moved onto it; let go when it opens; steadier only while held
 //   a3 the bipod: no rest folded or with no surface; rested on one within the legs' length; un-rested past the yaw or pitch limits, lifted, or folded
 //   a4 the Straight Pull Bolt on an M40A5 (gunfacts): gunmech cycles it back and forward only; without it the bolt must be lifted
 //   a5 the Extended Mag and the M1014's tube: capacities (a belt box 200; a tube +2; a part that doesn't fit changes nothing)
@@ -51,21 +50,6 @@ int main() {
               "light: out of reach nothing; tap on, tap off; held lit only while held; held while on stays on; just under 0.35 s is a tap");
     }
     // a2
-    {
-        Foregrip g;
-        g.Update(kGripReach + 0.02, false), g.Update(kGripReach + 0.02, true);
-        const bool farNot = !g.Held();
-        g.Update(0.0, true);  // a fist moved onto it
-        const bool fistNot = !g.Held();
-        g.Update(0.0, false), g.Update(kGripReach - 0.01, true);
-        const bool taken = g.Held() && g.RecoilScale() == kForegripRecoil && kForegripRecoil < 1.0;
-        g.Update(0.5, true);  // the hand carries the gun
-        const bool stays = g.Held();
-        g.Update(0.5, false);
-        const bool letGo = !g.Held() && g.RecoilScale() == 1.0;
-        Check(farNot && fistNot && taken && stays && letGo, "a2",
-              "foregrip: not beyond reach, not by a fist moved onto it; taken closing within reach (recoil x0.8); held while moved; opened, let go (x1)");
-    }
     // a3
     {
         Bipod b;

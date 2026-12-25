@@ -67,4 +67,16 @@ inline constexpr handmag::Gun kMag{.top = {kTop[0], kTop[1], kTop[2]}, .grab = {
                                    .back = {{kBack[0][0], kBack[0][1]}, {kBack[1][0], kBack[1][1]}, {kBack[2][0], kBack[2][1]}},
                                    .boltCatch = false, .leverNotch = kHandleNotch, .leverNotchAxis = {kNotchAxis[0], kNotchAxis[1]}, .leverNotchBack = kNotchBack};
 
+// ---- Its Extended Mag's (#78, 2026-12-25; build\extlive, "dumpown" with it on the gun on our server) ----
+// Thirty rounds: the same top and, within 2 mm, the same bend, 7.5 cm longer. The same hand holds it.
+inline constexpr unsigned kExtMagCount = 558, kExtMagStart = 333, kExtDepthCount = 891, kExtDepthStart = 891;  // (its rounds 237/0, the regular one's)
+inline constexpr unsigned kExtClampCount = 96, kExtClampStart = 237;  // a band round it, a draw of its own on the magazine's bone
+inline constexpr int kExtDepthMagBone = 0, kExtDepthRoundsBone = -1;
+inline constexpr float kExtBoxMin[3] = {-0.0106f, -0.2632f, 0.0751f}, kExtBoxMax[3] = {0.0097f, -0.0927f, 0.1626f};
+inline constexpr handmag::Gun kExtMag = [] {
+    handmag::Gun g = kMag;
+    g.longer = kBoxMin[1] - kExtBoxMin[1];
+    return g;
+}();
+
 }  // namespace m5krows

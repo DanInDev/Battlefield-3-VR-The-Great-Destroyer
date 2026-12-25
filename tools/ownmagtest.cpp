@@ -6,6 +6,9 @@
 //   3  (the dumps) the magazine's vertices exactly in the row's box, the knob on the handle's own vertices, the muzzle at the frame's front
 //   4  (the recordings) the seat, still: where the row has it, turned as the row's well; the handle's travel; the magazine leaving down the well's line; its
 //      rounds and its depth pass's two bones on it
+//   5  a hand's grip on it
+//   6  its Extended Mag's (#78, the MP7's too): skin.cpp has it, its box is its dump's (build\extlive), the same shape as the regular one where the hand is,
+//      a hand down to its foot takes it and not the regular one there; and which of the two the gun carries (src/magvariant.h)
 #include <algorithm>
 #include <cmath>
 #include <cstdarg>
@@ -19,6 +22,8 @@
 
 #include "../src/handmag.h"
 #include "../src/m5krows.h"
+#include "../src/magvariant.h"
+#include "../src/mp7rows.h"
 #include "../src/pdwrrows.h"
 #include "../src/pp2000rows.h"
 #include "../src/togetherpolicy.h"
@@ -272,6 +277,53 @@ void RecordingOf(const Row& r) {
 }
 }  // namespace
 
+// 6: the long magazine of its Extended Mag.
+struct Long {
+    const char *name, *ns, *folder;
+    const handmag::Gun *own, *gun;
+    unsigned mag, start, longMag, longStart;
+    const float *boxMin, *boxMax, *longMin, *longMax;
+};
+#define LONG(ns, name, folder, gun) \
+    Long{name, #ns, folder, &ns::kMag, gun, ns::kMagCount, ns::kMagStart, ns::kExtMagCount, ns::kExtMagStart, ns::kBoxMin, ns::kBoxMax, ns::kExtBoxMin, ns::kExtBoxMax}
+const Long kLongs[] = {LONG(usas12rows, "USAS-12", "build\\usas12live\\", &usas12rows::kExtMag), LONG(pdwrrows, "PDW-R", "build\\pdwrlive\\", &pdwrrows::kExtMag),
+                       LONG(m5krows, "M5K", "build\\m5klive\\", &m5krows::kExtMag)};
+void LongOf(const Long& l, const std::string& skin) {
+    std::printf("the %s's long one\n", l.name);
+    const std::string ns = std::string(l.ns) + "::";
+    Check(skin.find(".altPartCount = " + ns + "kExtMagCount, .altPartStart = " + ns + "kExtMagStart,") != std::string::npos && skin.find(".altGun = &" + ns + "kExtMag,") != std::string::npos &&
+              skin.find(".altBoxMin = " + ns + "kExtBoxMin, .altBoxMax = " + ns + "kExtBoxMax") != std::string::npos,
+          "skin.cpp draws it with the gun and gives it to the hand");
+    const float more = l.boxMin[1] - l.longMin[1];
+    Check(more > 0.05f && more < 0.10f && Near(l.gun->longer, more, 1e-5f) && Near(l.longMax[1], l.boxMax[1], 0.0002f) && l.gun->hold == l.own->hold &&
+              Near(l.gun->mouth, l.own->mouth, 1e-6f) && Near(l.gun->grab[1], l.own->grab[1], 1e-6f) && l.own->longer == 0.0f,
+          "the regular one's top, well and hand, %.1f cm longer", more * 100);
+    Raw own, lng;
+    if (!LoadRaw(l.folder, l.mag, l.start, own) || !LoadRaw("build\\extlive\\", l.longMag, l.longStart, lng)) {
+        Skip(std::string("no dump of the ") + l.name + "'s two magazines");
+        return;
+    }
+    float lo[3] = {9, 9, 9}, hi[3] = {-9, -9, -9};
+    for (size_t i = 0; i < lng.at.size(); ++i)
+        lo[i % 3] = std::min(lo[i % 3], lng.at[i]), hi[i % 3] = std::max(hi[i % 3], lng.at[i]);
+    bool box = true;
+    for (int a = 0; a < 3; ++a)
+        box = box && Near(lo[a], l.longMin[a], 0.0003f) && Near(hi[a], l.longMax[a], 0.0003f);
+    Check(box, "its own vertices exactly in its box (%zu of them)", lng.bone.size());
+    // (as thick as the regular one within a millimetre: the hand fitted round that one fits it)
+    Check(Near(l.longMax[0] - l.longMin[0], l.boxMax[0] - l.boxMin[0], 0.001f), "as thick as the regular one (%.1f and %.1f mm)", (l.longMax[0] - l.longMin[0]) * 1000,
+          (l.boxMax[0] - l.boxMin[0]) * 1000);
+}
+void WhichOf() {
+    using magvariant::InGun;
+    using magvariant::Which;
+    std::printf("which magazine the gun carries\n");
+    Check(InGun(9000, 0, 0) == Which::kNone && InGun(9000, 8990, 0) == Which::kRegular && InGun(9000, 0, 8990) == Which::kLong, "none drawn yet, the regular one, the long one");
+    Check(InGun(9000, 7000, 0) == Which::kRegular && InGun(9000, 6999, 0) == Which::kNone && InGun(9000, 6999, 8990) == Which::kLong && InGun(9000, 8990, 6999) == Which::kRegular,
+          "a magazine drawn over 2 s ago isn't the gun's");
+    Check(InGun(9000, 8900, 8990) == Which::kNone, "both within 2 s (changed a moment ago): neither is worked");
+}
+
 // 5: the magazine by a hand's grip (handmag): its own fitted hand on the seated one takes it, whichever way its palm is; a hand on its front, or up on the
 // grip round the magazine (the PP-2000's), palm up or in, doesn't. The gun unturned at the origin of the well's frame.
 constexpr float kMiddle[2][3] = {{0.5363f, 1.0976f, 0.2092f}, {-0.5363f, 1.0976f, 0.2092f}};  // handmag.cpp's kHandInGlove
@@ -314,6 +366,52 @@ void ByHand(const Row& r) {
               side ? "right" : "left");
         if (r.gun->inGrip)
             Check(!Grabs(r, side, grip), "... nor 3 cm up on the grip round it");
+        for (const Long& l : kLongs)
+            if (l.own == r.gun) {
+                Row other = r;
+                other.gun = l.gun;
+                // 9.5 cm under the middle of the regular one's: on the long one, off the regular one.
+                float foot[12], below[12];
+                at(r.gun->grab[0], r.gun->grab[1] - 0.095f, r.gun->grab[2], foot);
+                at(r.gun->grab[0], r.gun->grab[1] - l.gun->longer - 0.095f, r.gun->grab[2], below);
+                Check(Grabs(other, side, own) && Grabs(other, side, foot) && !Grabs(r, side, foot) && !Grabs(other, side, below) && !Grabs(other, side, front),
+                      "the long one taken there too, and at its foot 9.5 cm down (the regular one not), not below that");
+            }
+    }
+}
+
+// The MP7's: held by its floor plate, so its long one's hand is the regular one's moved down the grip's rake with the plate.
+void LongMp7(const std::string& skin) {
+    std::printf("the MP7's long one\n");
+    using namespace mp7rows;
+    Check(skin.find(".altGun = &mp7rows::kExtMag,") != std::string::npos && kExtMag.inGrip && kExtMag.fingers == kMag.fingers, "skin.cpp gives it to the hand, held as the regular one");
+    // Where each hold has the hand's middle on the frame: from its magazine's own plate the same way.
+    const auto middle = [](const handmag::Gun& gun, float* out) {
+        float h[12];
+        handmag::HoldFor(gun, h, 0);
+        for (int i = 0; i < 3; ++i)
+            out[i] = h[i] * (kMiddle[0][0] - h[3]) + h[4 + i] * (kMiddle[0][1] - h[7]) + h[8 + i] * (kMiddle[0][2] - h[11]);
+    };
+    float own[3], lng[3];
+    middle(kMag, own), middle(kExtMag, lng);
+    const float down = std::sqrt((lng[1] - own[1]) * (lng[1] - own[1]) + (lng[2] - own[2]) * (lng[2] - own[2]));
+    Check(Near(down, 0.0742f, 0.0002f) && lng[1] < own[1] - 0.07f && lng[2] > own[2] + 0.015f && Near(lng[0], own[0], 1e-5f), "its hand %.1f cm further down the rake, as its plate is", down * 100);
+    for (int side = 0; side < 2; ++side) {
+        Row regular = kRows[0], extended = kRows[0];
+        regular.gun = &kMag, extended.gun = &kExtMag;
+        const auto glove = [&](const handmag::Gun& gun, float lower, float* out) {
+            float hold[12];
+            handmag::HoldFor(gun, hold, side);
+            for (int i = 0; i < 3; ++i) {
+                for (int j = 0; j < 3; ++j)
+                    out[i * 4 + j] = hold[j * 4 + i];
+                out[i * 4 + 3] = -(hold[i] * hold[3] + hold[4 + i] * hold[7] + hold[8 + i] * hold[11]) - (i == 1 ? lower : 0.0f);
+            }
+        };
+        float atRegular[12], atLong[12], above[12];
+        glove(kMag, 0.0f, atRegular), glove(kExtMag, 0.0f, atLong), glove(kMag, -0.06f, above);
+        Check(Grabs(regular, side, atRegular) && !Grabs(regular, side, atLong) && Grabs(extended, side, atLong) && Grabs(extended, side, atRegular) && !Grabs(extended, side, above),
+              "the %s hand takes it under its own plate and at the grip's foot, not up on the grip; the regular one not that far down", side ? "right" : "left");
     }
 }
 
@@ -334,6 +432,10 @@ int main() {
         std::printf(" 5 by a hand's grip\n");
         ByHand(r);
     }
+    for (const Long& l : kLongs)
+        LongOf(l, skin);
+    LongMp7(skin);
+    WhichOf();
     std::printf("%d checks, %d failed, %d skipped\n", g_checks, g_failed, g_skipped);
     return g_failed ? 1 : 0;
 }

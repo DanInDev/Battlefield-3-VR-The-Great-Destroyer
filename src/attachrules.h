@@ -2,8 +2,7 @@
 // The attachments used by hand the way the real ones are (#78, step 2; #83): engine-free rules the hands read, with no game or drawing in them.
 //   - Tactical light and laser: the support hand's thumb on the part's switch. A tap toggles it; a press held past kMomentary lights it only while
 //     held, as a real light's pressure switch does. Pressed while already on, it stays on whatever the press.
-//   - Foregrip: the support hand closed within kGripReach of the grip takes it, and lets go when it opens. Held, the recoil the hands feel is scaled
-//     by kForegripRecoil (steadier).
+//   (A foregrip needs none: the hand goes where the game's own rests with one on the gun, heldpalms.h, and its steadiness is the game's own number, gunmods.lua.)
 //   - Bipod: legs folded and unfolded by hand. It rests only with the legs out and a surface under the feet within the legs' length; rested, the
 //     gun swings within the bipod's limits around where it was laid. Past them, or lifted off, it isn't rested any more; swung past them it is
 //     laid again only once lifted clear (no flicker of re-laying at the limit).
@@ -46,28 +45,6 @@ public:
 private:
     bool on_ = false, pressed_ = false, wasOn_ = false;
     double pressedAt_ = 0;
-};
-
-// ---- Foregrip ----
-constexpr double kGripReach = 0.08;       // m: the support hand's palm this close to the grip takes it when it closes (tuning)
-constexpr double kForegripRecoil = 0.8;   // the recoil the hands feel with the grip held (tuning)
-
-class Foregrip {
-public:
-    // Each frame: the support hand's palm `distance` from the grip, and whether the hand is closed. Closing within reach takes it; opening lets go.
-    // Held, it stays held wherever the hand is (the hand moves the gun).
-    void Update(double distance, bool closed) {
-        if (!closed)
-            held_ = false;
-        else if (!held_ && !wasClosed_ && distance <= kGripReach)
-            held_ = true;  // (a fist made elsewhere and moved onto the grip doesn't take it: the hand closes on it)
-        wasClosed_ = closed;
-    }
-    bool Held() const { return held_; }
-    double RecoilScale() const { return held_ ? kForegripRecoil : 1.0; }
-
-private:
-    bool held_ = false, wasClosed_ = false;
 };
 
 // ---- Bipod ----

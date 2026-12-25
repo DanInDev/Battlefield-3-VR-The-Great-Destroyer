@@ -204,6 +204,9 @@ struct Gun {
     // 1.8 cm under grab): a palm-up hand takes it from this far under grab, where every other gun's must be kGrabLow (2.5 cm) under it, or it's taken as
     // on its way to the front grip and its own fitted hand never took it. 0: kGrabLow, every gun before it.
     float grabLow = 0.0f;
+    // A long magazine (an Extended Mag, #78): its foot this much lower than the one grab was measured on. A hand that much further down is on it too. 0: every
+    // other gun's reach.
+    float longer = 0.0f;
     // A magazine taken close under its handle (the PP-19's: its reload's hand, palm up under the tube, is 10 cm from the knob on the receiver's side, and the
     // handle is asked first): a hand below the magazine's top takes the nearer of the two. false: the handle first, every gun before it.
     bool nearer = false;

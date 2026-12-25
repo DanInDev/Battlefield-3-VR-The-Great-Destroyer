@@ -109,6 +109,7 @@
 #include "m320alone.h"
 #include "loose.h"
 #include "m320.h"
+#include "magvariant.h"
 #include "m249rows.h"
 #include "m67rows.h"
 #include "saiga12krows.h"
@@ -13350,6 +13351,10 @@ struct HeldMagBones {
     bool partRequired = false;
     UINT altPartCount = 0, altPartStart = 0, altRoundsCount = 0, altRoundsStart = 0, altPartDepthCount = 0, altPartDepthStart = 0;
     int altPartDepth[2] = {-1, -1};
+    UINT altAlsoCount = 0, altAlsoStart = 0;  // another piece of it, on its bone (the M5K's band)
+    // The other magazine worked by hand while it's the one on the gun (magvariant.h): its own row, and its box for one let fall. Null: the game's reload, as before.
+    const handmag::Gun* altGun = nullptr;
+    const float *altBoxMin = nullptr, *altBoxMax = nullptr;
     // Where its gun's refused reload by hand is told (HeldMagGun's line, the row's reloadUnfitted): its own research note (the street guns'); nullptr
     // the SCAR-H's, docs/research/scar-h.md 10.2, as before.
     const char* reloadDoc = nullptr;
@@ -13371,6 +13376,8 @@ struct HeldMagBones {
 };
 // The draw is one of its other magazine's (HeldMagBones' alt draws: the MP7's extended magazine).
 bool IsAltMagDraw(const HeldMagBones& mag, UINT count, UINT start) {
+    if (mag.altAlsoCount && count == mag.altAlsoCount && start == mag.altAlsoStart)
+        return true;
     return (mag.altPartCount && count == mag.altPartCount && start == mag.altPartStart) ||
            (mag.altRoundsCount && count == mag.altRoundsCount && start == mag.altRoundsStart) ||
            (mag.altPartDepthCount && count == mag.altPartDepthCount && start == mag.altPartDepthStart);
@@ -13394,6 +13401,11 @@ void NoteMagDraws(const HeldMagBones& mag, UINT count, UINT start, ULONGLONG now
         g_magPartSeenAt.store(now, std::memory_order_relaxed);
     else if (IsAltMagDraw(mag, count, start))
         g_magAltSeenAt.store(now, std::memory_order_relaxed);
+}
+// The gun's magazine is its other one, its long one (magvariant.h).
+bool LongMagNow(const HeldMagBones& mag, ULONGLONG now) {
+    return mag.partRequired && mag.altGun &&
+           magvariant::InGun(now, g_magPartSeenAt.load(std::memory_order_relaxed), g_magAltSeenAt.load(std::memory_order_relaxed)) == magvariant::Which::kLong;
 }
 struct HeldKind {
     UINT bodyIndices;   // its colour pass's index count
@@ -13535,7 +13547,7 @@ constexpr HeldMagBones kSg553Bones{.gun = &sg553rows::kMag, .colour = sg553rows:
                                    .boxMax = {sg553rows::kBoxMax[0], sg553rows::kBoxMax[1], sg553rows::kBoxMax[2]}, .reloadDoc = sg553rows::kReloadDoc};
 // The MP7 (mp7rows.h): its magazine a socket of its own up its grip (the Saiga 12K's form): the regular one 576/468 on its own bone 0, its rounds
 // 468/0 on theirs, its depth pass 1044/1044 (the rounds 0, the magazine 1); the extended one's three draws the alt ones. Its reload by hand measured
-// (#117, 2026-12-22: its own fitted hold and recorded way), and only ever with its regular magazine drawn (partRequired).
+// (#117, 2026-12-22: its own fitted hold and recorded way), its extended one's by the same hand further down (mp7rows::kExtMag, #78).
 constexpr HeldMagBones kMp7Bones{.gun = &mp7rows::kMag, .colour = -1, .spareColour = -1, .roundsCount = mp7rows::kRoundsCount,
                                  .roundsStart = mp7rows::kRoundsStart, .rounds = mp7rows::kRoundsBone, .depth = {-1, -1}, .spareDepth = -1,
                                  .lever = mp7rows::kHandleBone, .boxMin = {mp7rows::kBoxMin[0], mp7rows::kBoxMin[1], mp7rows::kBoxMin[2]},
@@ -13545,7 +13557,8 @@ constexpr HeldMagBones kMp7Bones{.gun = &mp7rows::kMag, .colour = -1, .spareColo
                                  .partRequired = true, .altPartCount = mp7rows::kExtMagCount, .altPartStart = mp7rows::kExtMagStart,
                                  .altRoundsCount = mp7rows::kExtRoundsCount, .altRoundsStart = mp7rows::kExtRoundsStart,
                                  .altPartDepthCount = mp7rows::kExtDepthCount, .altPartDepthStart = mp7rows::kExtDepthStart,
-                                 .altPartDepth = {mp7rows::kExtDepthMagBone, mp7rows::kExtDepthRoundsBone}, .reloadDoc = mp7rows::kReloadDoc};
+                                 .altPartDepth = {mp7rows::kExtDepthMagBone, mp7rows::kExtDepthRoundsBone}, .altGun = &mp7rows::kExtMag,
+                                 .altBoxMin = mp7rows::kExtBoxMin, .altBoxMax = mp7rows::kExtBoxMax, .reloadDoc = mp7rows::kReloadDoc};
 static_assert(mp7rows::kExtMagBone == mp7rows::kMagBone && mp7rows::kExtRoundsBone == mp7rows::kRoundsBone,
               "the MP7's extended magazine on the regular one's bones (HeldMagBones' alt draws: partBone and rounds)");
 // The G36C (Comrades' street, measured 2026-12-09: g36crows.h, docs/research/street-guns.md): its curved magazine rocked off its front hook, the AK
@@ -13664,7 +13677,11 @@ constexpr HeldMagBones kUsas12Bones{.gun = &usas12rows::kMag, .colour = -1, .spa
                                  .boxMax = {usas12rows::kBoxMax[0], usas12rows::kBoxMax[1], usas12rows::kBoxMax[2]}, .partCount = usas12rows::kMagCount,
                                  .partStart = usas12rows::kMagStart, .partBone = usas12rows::kMagBone, .partDepthCount = usas12rows::kMagDepthCount,
                                  .partDepthStart = usas12rows::kMagDepthStart, .partDepth = {usas12rows::kDepthMagBone, usas12rows::kDepthRoundsBone},
-                                 .partRequired = true, .reloadDoc = "src/usas12rows.h"};
+                                 .partRequired = true, .altPartCount = usas12rows::kExtMagCount, .altPartStart = usas12rows::kExtMagStart,
+                                 .altRoundsCount = usas12rows::kExtRoundsCount, .altRoundsStart = usas12rows::kExtRoundsStart,
+                                 .altPartDepthCount = usas12rows::kExtDepthCount, .altPartDepthStart = usas12rows::kExtDepthStart,
+                                 .altPartDepth = {usas12rows::kExtDepthMagBone, usas12rows::kExtDepthRoundsBone}, .altGun = &usas12rows::kExtMag,
+                                 .altBoxMin = usas12rows::kExtBoxMin, .altBoxMax = usas12rows::kExtBoxMax, .reloadDoc = "src/usas12rows.h"};
 // The PDW-R's (pdwrrows.h): its magazine a mesh of its own (its rounds first in its buffer, each part on its own bone 0), worked only while that magazine is the one drawn (partRequired).
 constexpr HeldMagBones kPdwrBones{.gun = &pdwrrows::kMag, .colour = -1, .spareColour = -1, .roundsCount = pdwrrows::kRoundsCount,
                                  .roundsStart = pdwrrows::kRoundsStart, .rounds = pdwrrows::kRoundsBone, .depth = {-1, -1}, .spareDepth = -1,
@@ -13672,7 +13689,10 @@ constexpr HeldMagBones kPdwrBones{.gun = &pdwrrows::kMag, .colour = -1, .spareCo
                                  .boxMax = {pdwrrows::kBoxMax[0], pdwrrows::kBoxMax[1], pdwrrows::kBoxMax[2]}, .partCount = pdwrrows::kMagCount,
                                  .partStart = pdwrrows::kMagStart, .partBone = pdwrrows::kMagBone, .partDepthCount = pdwrrows::kMagDepthCount,
                                  .partDepthStart = pdwrrows::kMagDepthStart, .partDepth = {pdwrrows::kDepthMagBone, pdwrrows::kDepthRoundsBone},
-                                 .partRequired = true, .reloadDoc = "src/pdwrrows.h"};
+                                 .partRequired = true, .altPartCount = pdwrrows::kExtMagCount, .altPartStart = pdwrrows::kExtMagStart,
+                                 .altPartDepthCount = pdwrrows::kExtDepthCount, .altPartDepthStart = pdwrrows::kExtDepthStart,
+                                 .altPartDepth = {pdwrrows::kExtDepthMagBone, pdwrrows::kExtDepthRoundsBone}, .altGun = &pdwrrows::kExtMag,
+                                 .altBoxMin = pdwrrows::kExtBoxMin, .altBoxMax = pdwrrows::kExtBoxMax, .reloadDoc = "src/pdwrrows.h"};
 // The PP-2000's (pp2000rows.h): its magazine a mesh of its own (each part on its own bone 0), worked only while that magazine is the one drawn (partRequired).
 constexpr HeldMagBones kPp2000Bones{.gun = &pp2000rows::kMag, .colour = -1, .spareColour = -1, .roundsCount = pp2000rows::kRoundsCount,
                                  .roundsStart = pp2000rows::kRoundsStart, .rounds = pp2000rows::kRoundsBone, .depth = {-1, -1}, .spareDepth = -1,
@@ -13766,7 +13786,10 @@ constexpr HeldMagBones kM5kBones{.gun = &m5krows::kMag, .colour = -1, .spareColo
                                  .boxMax = {m5krows::kBoxMax[0], m5krows::kBoxMax[1], m5krows::kBoxMax[2]}, .partCount = m5krows::kMagCount,
                                  .partStart = m5krows::kMagStart, .partBone = m5krows::kMagBone, .partDepthCount = m5krows::kMagDepthCount,
                                  .partDepthStart = m5krows::kMagDepthStart, .partDepth = {m5krows::kDepthMagBone, m5krows::kDepthRoundsBone},
-                                 .partRequired = true, .reloadDoc = "src/m5krows.h"};
+                                 .partRequired = true, .altPartCount = m5krows::kExtMagCount, .altPartStart = m5krows::kExtMagStart,
+                                 .altPartDepthCount = m5krows::kExtDepthCount, .altPartDepthStart = m5krows::kExtDepthStart,
+                                 .altPartDepth = {m5krows::kExtDepthMagBone, m5krows::kExtDepthRoundsBone}, .altAlsoCount = m5krows::kExtClampCount, .altAlsoStart = m5krows::kExtClampStart, .altGun = &m5krows::kExtMag,
+                                 .altBoxMin = m5krows::kExtBoxMin, .altBoxMax = m5krows::kExtBoxMax, .reloadDoc = "src/m5krows.h"};
 // The 93R's (m93rrows.h): its magazine a bone of its body.
 constexpr HeldMagBones kM93rBones{.gun = &m93rrows::kMag, .colour = m93rrows::kMagBone, .spareColour = -1, .roundsCount = 0, .roundsStart = 0, .rounds = 0,
                                  .depth = {m93rrows::kDepthMag, m93rrows::kDepthRound}, .spareDepth = -1, .lever = m93rrows::kHandleBone,
@@ -15336,6 +15359,8 @@ bool HeldSightsOwn(const DrawKey& key, uint32_t frameNow, unsigned gunBody) {
 void HeldSeats(const HeldMagBones& mag, bool colour, bool depth, UINT count, UINT start, int* seatBone, int* seatIndex) {
     if (colour) {
         g_magBoxMin = mag.boxMin, g_magBoxMax = mag.boxMax;
+        if (mag.altBoxMin && LongMagNow(mag, GetTickCount64()))
+            g_magBoxMin = mag.altBoxMin, g_magBoxMax = mag.altBoxMax;
         seatBone[0] = mag.colour, seatIndex[0] = 0;
         if (mag.colourAlso >= 0 && !mag.roundsCount)
             seatBone[1] = mag.colourAlso, seatIndex[1] = 1;
@@ -15350,7 +15375,8 @@ void HeldSeats(const HeldMagBones& mag, bool colour, bool depth, UINT count, UIN
         // A magazine that's a mesh of its own: its own depth pass gives the depth pass's seats.
         seatBone[0] = mag.partDepth[0], seatIndex[0] = 2;
         seatBone[1] = mag.partDepth[1], seatIndex[1] = 3;
-    } else if (mag.altPartCount && count == mag.altPartCount && start == mag.altPartStart) {
+    } else if ((mag.altPartCount && count == mag.altPartCount && start == mag.altPartStart) ||
+               (mag.altAlsoCount && count == mag.altAlsoCount && start == mag.altAlsoStart)) {
         seatBone[0] = mag.partBone, seatIndex[0] = 0;  // its other magazine (the MP7's extended one): the regular one's bones and seats
     } else if (mag.altRoundsCount && count == mag.altRoundsCount && start == mag.altRoundsStart) {
         seatBone[0] = mag.rounds, seatIndex[0] = 1;
@@ -19569,6 +19595,8 @@ const handmag::Gun* HeldMagGun() {
     // drawn at all, as in a swap that carried another gun's unlock. Said once a launch; X held is the game's reload meanwhile. Every other gun as before.)
     if (mag && mag->partRequired) {
         const ULONGLONG now = GetTickCount64(), part = g_magPartSeenAt.load(std::memory_order_relaxed), alt = g_magAltSeenAt.load(std::memory_order_relaxed);
+        if (LongMagNow(*mag, now))
+            return mag->altGun;  // (its long one, the Extended Mag's: #78)
         if (!part || now - part > 2000 || (alt && now - alt <= 2000)) {
             static std::atomic<bool> s_partSaid{false};
             if (!s_partSaid.exchange(true, std::memory_order_relaxed))

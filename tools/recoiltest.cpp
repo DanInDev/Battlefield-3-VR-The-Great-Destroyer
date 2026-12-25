@@ -1976,6 +1976,27 @@ void Check26() {
         std::printf("  the first wrong at frame %d\n", firstWrong);
 }
 
+// ---- 29. The attachments' part (#78): a foregrip takes from the sideways kick alone, and only while the support hand holds the gun ----
+
+void Check29() {
+    struct Sums { double up = 0.0, side = 0.0; };
+    const auto fired = [](float hands, float side) {
+        Sim r(M416(), hands, 29);
+        r.tune.side = side;
+        r.Burst(0.05, 20, 0.1);
+        Sums sums;
+        for (int i = 0; i < 160; ++i) {
+            r.Step();
+            sums.up += std::fabs(r.out.pitch), sums.side += std::fabs(r.out.yaw);
+        }
+        return sums;
+    };
+    const Sums bare = fired(1.0f, 1.0f), grip = fired(1.0f, 0.75f), oneBare = fired(0.0f, 1.0f), oneGrip = fired(0.0f, 0.75f);
+    const double side = grip.side / bare.side, up = grip.up / bare.up, one = oneGrip.side / oneBare.side;
+    Check("29", std::fabs(side - 0.75) < 0.03 && std::fabs(up - 1.0) < 0.03 && std::fabs(one - 1.0) < 1e-6, "a foregrip's 0.75: the sideways kick only, and only with two hands on the gun",
+          "sideways x%.3f, up x%.3f; in one hand sideways x%.3f", side, up, one);
+}
+
 // ---- 27. The cost ----
 
 void Check27() {
@@ -2069,6 +2090,7 @@ int main(int argc, char** argv) {
     Check25();
     Check26();
     Check28();
+    Check29();
     Check27();
     std::printf("%d of %d checks failed\n", g_failed, g_counted);
     return g_failed;

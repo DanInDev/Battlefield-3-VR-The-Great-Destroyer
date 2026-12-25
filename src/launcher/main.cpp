@@ -37,6 +37,7 @@
 #include "launcher/botlevels.h"
 #include "launcher/hosting.h"
 #include "launcher/invites.h"
+#include "gunstatus.h"
 #include "launcher/resource.hpp"
 #include "launcher/serverlist.h"
 #include "launcher/settingsfile.h"
@@ -56,8 +57,8 @@ constexpr UINT kListMessage = WM_APP + 2;  // lparam: a std::string* the directo
 constexpr UINT kHostMessage = WM_APP + 3;  // lparam: a HostLook* (the Host page's look at this PC's server), owned by the receiver
 constexpr UINT kSaidMessage = WM_APP + 4;  // lparam: a std::wstring* what a hidden script said last, owned by the receiver
 
-// (In the order of the controls' hundreds, PageOf: 11xx Campaign, 12xx Together, 13xx Settings, 14xx Host. The tabs' order is launcher.rc's.)
-enum Page { kCampaign, kTogether, kSettings, kHost, kPageCount };
+// (In the order of the controls' hundreds, PageOf: 11xx Campaign, 12xx Together, 13xx Settings, 14xx Host, 15xx Weapons. The tabs' order is launcher.rc's.)
+enum Page { kCampaign, kTogether, kSettings, kHost, kWeapons, kPageCount };
 
 // Dialog units, as in launcher.rc.
 constexpr RECT kHeaderBand{0, 0, 420, 22};
@@ -68,6 +69,7 @@ constexpr RECT kPanels[kPageCount][3] = {
     {{10, 30, 410, 160}, {10, 164, 290, 222}, {300, 164, 410, 222}},  // the toolbar and the table; the selected server; Join
     {{10, 32, 250, 218}, {256, 32, 410, 218}},  // the settings; the picked one
     {{10, 32, 290, 218}, {300, 32, 410, 218}},  // the server's state; the session's buttons
+    {{10, 32, 270, 218}, {276, 32, 410, 218}},  // every gun; a reload by hand
 };
 
 enum class Tone { kNormal, kGood, kBad };
@@ -144,7 +146,7 @@ RECT ToPixels(HWND dialog, RECT area) {
     return area;
 }
 
-int PageOf(int control) { return control >= 1100 && control < 1500 ? control / 100 - 11 : -1; }
+int PageOf(int control) { return control >= 1100 && control < 1600 ? control / 100 - 11 : -1; }
 
 template <typename Visit>
 void ForEachChild(HWND dialog, Visit&& visit) {
@@ -1475,6 +1477,86 @@ LRESULT DrawSettingsRows(NMLVCUSTOMDRAW& draw) {
     }
 }
 
+// ---- Weapons (#107): every gun and how it reloads, from the mod's own table (src/gunstatus.h, docs/WEAPONS.md's) ----
+
+struct WeaponRow {
+    int gun;  // gunstatus::kGuns' row, -1 for a class's heading
+    std::string text;
+};
+std::vector<WeaponRow> weaponRows;
+
+LRESULT DrawWeaponRows(NMLVCUSTOMDRAW& draw) {
+    const HWND list = draw.nmcd.hdr.hwndFrom;
+    const HDC dc = draw.nmcd.hdc;
+    if (draw.nmcd.dwDrawStage == CDDS_PREPAINT)
+        return CDRF_NOTIFYITEMDRAW;
+    const int r = static_cast<int>(draw.nmcd.dwItemSpec);
+    if (draw.nmcd.dwDrawStage != CDDS_ITEMPREPAINT || r < 0 || r >= static_cast<int>(weaponRows.size()))
+        return CDRF_DODEFAULT;
+    const WeaponRow& row = weaponRows[static_cast<size_t>(r)];
+    RECT whole{};
+    ListView_GetItemRect(list, r, &whole, LVIR_BOUNDS);
+    SetBkMode(dc, TRANSPARENT);
+    const bool heading = row.gun < 0, selected = !heading && ListView_GetItemState(list, r, LVIS_SELECTED) != 0;
+    SetDCBrushColor(dc, selected ? theme::color::accent : theme::color::surface);
+    FillRect(dc, &whole, heading ? theme::brush(theme::surface::chrome) : static_cast<HBRUSH>(GetStockObject(DC_BRUSH)));
+    const HGDIOBJ old = SelectObject(dc, heading ? theme::get(theme::font::label) : reinterpret_cast<HFONT>(SendMessageW(list, WM_GETFONT, 0, 0)));
+    RECT cell = whole;
+    InflateRect(&cell, -theme::scale(heading ? 6 : 10), 0);
+    SetTextColor(dc, heading ? theme::color::accent : selected ? theme::color::on_accent : theme::color::text);
+    DrawTextW(dc, Widen(row.text).c_str(), -1, &cell, DT_LEFT | (heading ? DT_BOTTOM : DT_VCENTER) | DT_SINGLELINE | DT_NOPREFIX);
+    if (!heading) {
+        cell.left = whole.left + (whole.right - whole.left) * 45 / 100;
+        if (!selected)
+            SetTextColor(dc, theme::color::muted);
+        DrawTextW(dc, Widen(gunstatus::ReloadWords(gunstatus::kGuns[row.gun].reload)).c_str(), -1, &cell, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
+    }
+    SelectObject(dc, old);
+    return CDRF_SKIPDEFAULT;
+}
+
+void InitWeapons(HWND dialog) {
+    const HWND list = GetDlgItem(dialog, IDC_W_LIST);
+    ListView_SetExtendedListViewStyle(list, LVS_EX_FULLROWSELECT | LVS_EX_DOUBLEBUFFER);
+    SetWindowTheme(list, L"DarkMode_Explorer", nullptr);
+    ListView_SetBkColor(list, theme::color::surface);
+    ListView_SetTextBkColor(list, theme::color::surface);
+    if (HIMAGELIST rows = ImageList_Create(1, theme::scale(20), ILC_COLOR32, 0, 0))
+        ListView_SetImageList(list, rows, LVSIL_SMALL);
+    RECT area{};
+    GetClientRect(list, &area);
+    LVCOLUMNW column{};
+    column.mask = LVCF_WIDTH, column.cx = area.right - area.left - GetSystemMetrics(SM_CXVSCROLL);
+    ListView_InsertColumn(list, 0, &column);
+    // Under each class's heading, the classes in the order the table first has them.
+    const int guns = static_cast<int>(std::size(gunstatus::kGuns));
+    int byHand = 0;
+    std::vector<std::string> classes;
+    for (const gunstatus::Gun& g : gunstatus::kGuns) {
+        byHand += g.reload == gunstatus::Reload::kByHand || g.reload == gunstatus::Reload::kBelt;
+        if (std::find(classes.begin(), classes.end(), g.kind) == classes.end())
+            classes.push_back(g.kind);
+    }
+    weaponRows.clear();
+    for (const std::string& kind : classes) {
+        weaponRows.push_back({-1, kind});
+        for (int g = 0; g < guns; ++g)
+            if (kind == gunstatus::kGuns[g].kind)
+                weaponRows.push_back({g, gunstatus::kGuns[g].name});
+    }
+    for (size_t r = 0; r < weaponRows.size(); ++r) {
+        std::wstring name = Widen(weaponRows[r].text);
+        LVITEMW item{};
+        item.mask = LVIF_TEXT, item.iItem = static_cast<int>(r), item.pszText = name.data();
+        ListView_InsertItem(list, &item);
+    }
+    SetDlgItemTextW(dialog, IDC_W_COUNT, (std::to_wstring(byHand) + L" of " + std::to_wstring(guns) + L" guns reload by hand on our servers.").c_str());
+    SetDlgItemTextW(dialog, IDC_W_HOW, L"1. Tap B: the magazine drops, on a gun with a magazine button. On the others pull it out with your free hand.\r\n"
+                                       L"2. Take a fresh one at your belly and push it in.\r\n"
+                                       L"3. If the gun was empty, draw its handle or slide.\r\n\r\n"
+                                       L"Hold B on any gun for the game's own reload.");
+}
+
 // A heading picked (by a click or the arrow keys) passes the pick on to the setting below it, or above it going up.
 void SettingPicked(HWND dialog, const NMLISTVIEW& change) {
     if (settings.filling || !(change.uNewState & LVIS_SELECTED) || change.iItem < 0 || change.iItem >= static_cast<int>(settings.rows.size()))
@@ -1566,6 +1648,7 @@ void ShowPage(HWND dialog, Page shown) {
     theme::set_checked(GetDlgItem(dialog, IDC_TAB_TOGETHER), shown == kTogether);
     theme::set_checked(GetDlgItem(dialog, IDC_TAB_SETTINGS), shown == kSettings);
     theme::set_checked(GetDlgItem(dialog, IDC_TAB_HOST), shown == kHost);
+    theme::set_checked(GetDlgItem(dialog, IDC_TAB_WEAPONS), shown == kWeapons);
     SendMessageW(dialog, DM_SETDEFID, shown == kCampaign ? IDC_C_START : shown == kTogether ? IDC_T_JOIN : shown == kHost ? IDC_H_START : IDC_S_SAVE, 0);
     if (shown == kHost)
         StartHostLook(dialog);
@@ -1595,7 +1678,8 @@ theme::button StyleOf(int control) {
     case IDC_TAB_CAMPAIGN:
     case IDC_TAB_TOGETHER:
     case IDC_TAB_SETTINGS:
-    case IDC_TAB_HOST: return theme::button::tab;
+    case IDC_TAB_HOST:
+    case IDC_TAB_WEAPONS: return theme::button::tab;
     case IDC_MINIMIZE: return theme::button::minimize;
     case IDCANCEL: return theme::button::close;
     case IDC_C_START:
@@ -1799,6 +1883,7 @@ INT_PTR CALLBACK DialogProc(HWND dialog, UINT message, WPARAM wparam, LPARAM lpa
         InitList(dialog);
         InitSettingsList(dialog);
         SizeSettingsColumns(dialog);
+        InitWeapons(dialog);
         LoadSettings(dialog);
         LoadInvites(dialog);
         FillList(dialog);
@@ -1862,6 +1947,8 @@ INT_PTR CALLBACK DialogProc(HWND dialog, UINT message, WPARAM wparam, LPARAM lpa
                 SettingPicked(dialog, *reinterpret_cast<const NMLISTVIEW*>(lparam));
             return FALSE;
         }
+        if (note.idFrom == IDC_W_LIST)
+            return note.code == NM_CUSTOMDRAW ? Answer(dialog, DrawWeaponRows(*reinterpret_cast<NMLVCUSTOMDRAW*>(lparam))) : FALSE;
         if (note.idFrom != IDC_T_LIST)
             return FALSE;
         switch (note.code) {
@@ -1949,6 +2036,7 @@ INT_PTR CALLBACK DialogProc(HWND dialog, UINT message, WPARAM wparam, LPARAM lpa
         case IDC_TAB_TOGETHER: ShowPage(dialog, kTogether); StartFetch(dialog); break;
         case IDC_TAB_SETTINGS: ShowPage(dialog, kSettings); break;
         case IDC_TAB_HOST: ShowPage(dialog, kHost); break;
+        case IDC_TAB_WEAPONS: ShowPage(dialog, kWeapons); break;
         case IDC_H_START: StartSession(dialog); break;
         case IDC_H_SQUAD: Squad(dialog); break;
         case IDC_H_STOP: StopServer(dialog); break;
@@ -2065,7 +2153,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     for (int i = 1; arguments && i + 1 < count; ++i) {
         if (_wcsicmp(arguments[i], L"--page") == 0) {
             const wchar_t* p = arguments[++i];
-            page = _wcsicmp(p, L"together") == 0 ? kTogether : _wcsicmp(p, L"settings") == 0 ? kSettings : _wcsicmp(p, L"host") == 0 ? kHost : kCampaign;
+            page = _wcsicmp(p, L"together") == 0 ? kTogether : _wcsicmp(p, L"settings") == 0 ? kSettings : _wcsicmp(p, L"host") == 0 ? kHost : _wcsicmp(p, L"weapons") == 0 ? kWeapons : kCampaign;
         } else if (_wcsicmp(arguments[i], L"--shot") == 0) {
             app.shot = arguments[++i];
         } else if (_wcsicmp(arguments[i], L"--change") == 0 && i + 3 < count) {

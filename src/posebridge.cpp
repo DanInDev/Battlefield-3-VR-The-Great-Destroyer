@@ -325,6 +325,14 @@ void Answer(SOCKET client) {
             recoilrun::SetServerScale(scale);
         status = ok ? 200 : 400;
         body = ok ? "recoil" : "bad";
+    } else if (std::strncmp(request, "GET /gunmods/", 13) == 0) {
+        // The attachments' part in the recoil of the gun in hand (bfvr-sync 0.2.37, #78): its size and its sideways part, on a change.
+        float mag = 0.0f, side = 0.0f;
+        const bool ok = std::sscanf(request + 13, "%f/%f", &mag, &side) == 2 && mag >= 0.0f && mag <= 3.0f && side >= 0.0f && side <= 3.0f;
+        if (ok)
+            recoilrun::SetGunMods(mag, side);
+        status = ok ? 200 : 400;
+        body = ok ? "gunmods" : "bad";
     } else if (std::strncmp(request, "GET /hud/without", 16) == 0) {
         // The HUD's own parts this player has by a gesture instead (objmarks.h kWithout): the client Lua takes them off the game's screens as they
         // come up (hudelements.lua).

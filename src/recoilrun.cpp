@@ -1083,6 +1083,9 @@ bool On() {
 
 namespace {
 std::atomic<float> g_serverScale{1.0f};
+std::atomic<float> g_modSize{1.0f}, g_modSide{1.0f};
+std::atomic<ULONGLONG> g_modsAt{0};  // when last told: every 30 s on a server that does; not for 75 s, none (another server, one without it)
+constexpr ULONGLONG kModsKept = 75000;
 }
 
 void SetServerScale(float scale) {
@@ -1091,6 +1094,15 @@ void SetServerScale(float scale) {
     const float was = g_serverScale.exchange(scale);
     if (std::fabs(was - scale) > 0.004f)
         Log("Recoil: the server's multiplier x%.2f (was x%.2f): every gun's kick and drift scaled by it", scale, was);
+}
+
+void SetGunMods(float size, float side) {
+    if (!std::isfinite(size) || !std::isfinite(side) || size < 0.0f || size > 3.0f || side < 0.0f || side > 3.0f)
+        return;
+    g_modsAt.store(GetTickCount64(), std::memory_order_relaxed);
+    const float wasSize = g_modSize.exchange(size), wasSide = g_modSide.exchange(side);
+    if (std::fabs(wasSize - size) > 0.004f || std::fabs(wasSide - side) > 0.004f)
+        Log("Recoil: the attachments on the gun in hand: x%.2f, sideways x%.2f of it (was x%.2f, x%.2f)", size, side, wasSize, wasSide);
 }
 
 float ServerScale() {
@@ -1326,6 +1338,10 @@ const recoil::Output& Step(const In& in) {
     tune.oneRise = g_values.oneRise, tune.oneBack = g_values.oneBack, tune.pistolOne = g_values.pistolOne;
     tune.eyePivot = g_values.eye, tune.mirror = g_values.mirror, tune.sideSign = g_values.sideSign, tune.liftMost = g_values.lift;
     tune.gun = GunScaleOf(h.row) * recoil::Safe(in.rest, 0.0f, 1.0f, 1.0f) * g_serverScale.load(std::memory_order_relaxed);  // (the server's multiplier on top of recoil.txt's gun line)
+    if (const ULONGLONG at = g_modsAt.load(std::memory_order_relaxed); !m320Now && at && GetTickCount64() - at < kModsKept) {
+        tune.gun *= g_modSize.load(std::memory_order_relaxed);
+        tune.side = g_modSide.load(std::memory_order_relaxed);
+    }
     tune.buzzHz = g_values.buzzHz;
     tune.release = g_values.release;
     tune.oneHandSpread = g_values.oneHandSpread;

@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <iterator>
 
@@ -61,7 +62,7 @@ inline constexpr float kTriggerRest[3] = {0.0f, 0.044840f, 0.174685f};
 // rounds 0, the magazine 1); 4176 index bytes, 22944 vertex bytes. The extended one (40 rounds; U_MP7_ExtendedMag: Night Shift's kit, with the
 // silencer, and the Kaffarov MERC's): the magazine 816/0 (the magazine 0), its rounds 468/816 (the rounds 0), its depth pass 1284/1284 (the magazine 0,
 // the rounds 1); 5136 and 28384 bytes. skin.cpp's HeldMagBones: the regular one's draws its part, rounds and part depth; the extended one's its alt
-// draws on the same bones (partRequired: the hand works only the regular one, and only once its draws come).
+// draws on the same bones (partRequired: the hand works the one of them that's drawn).
 inline constexpr unsigned kRoundsCount = 468, kRoundsStart = 0, kMagCount = 576, kMagStart = 468, kMagDepthCount = 1044, kMagDepthStart = 1044;
 inline constexpr unsigned kMagIndexBytes = 4176, kMagVertexBytes = 22944;
 inline constexpr int kMagBone = 0, kRoundsBone = 0, kDepthMagBone = 1, kDepthRoundsBone = 0;
@@ -152,6 +153,25 @@ inline constexpr bool kReloadMeasured = true;  // (2026-12-22, #117: its hold an
 inline constexpr const char* kReloadDoc = "docs/research/street-guns.md, the MP7: the runbook's Z2 records it";
 static_assert(!kReloadMeasured || (kMag.hold != nullptr && kMag.fingers != nullptr && kMag.way != nullptr),
               "the MP7's reload measured only with its own fitted hold and its own way (Z2's recordings)");
+
+// Its Extended Mag's (#78): the same magazine 7.4 cm longer down its own rake, so its floor plate is that much further out of the grip. The same hand on the same
+// plate: the fitted hold moved with it (the hold takes the frame to the glove, so by less its turn of the move); taken anywhere from the grip's foot to that plate.
+inline constexpr float kExtDown[3] = {0.0f, kMagRest[5] * (kExtBoxMin[1] - kBoxMin[1]), kMagRest[9] * (kExtBoxMin[1] - kBoxMin[1])};
+inline constexpr std::array<float, 12> kExtHold = [] {
+    std::array<float, 12> h{};
+    for (int i = 0; i < 12; ++i)
+        h[i] = magposes::kMp7BaseHold[i];
+    for (int r = 0; r < 3; ++r)
+        for (int c = 0; c < 3; ++c)
+            h[r * 4 + 3] -= h[r * 4 + c] * kExtDown[c];
+    return h;
+}();
+inline constexpr handmag::Gun kExtMag = [] {
+    handmag::Gun g = kMag;
+    g.hold = kExtHold.data();
+    g.longer = -kExtDown[1];
+    return g;
+}();
 
 // Its counts (MEASURED, the recordings): MP7_partial.bin 21 down to 13 by 2.188 s, full again (21) at 6.719 s; MP7_empty.bin 21 down to 0 by 4.0 s, 20
 // at 4.891 s (none chambered by the game's count), two rounds at 5.516 and 5.594 s (20 to 18), then the second reload's 21 at 10.172 s.

@@ -1,0 +1,10 @@
+title the attachments' part in the recoil told to the VR mod, from the game's own numbers (#78)
+bench set "standin 1"
+rcon bfvr.sync give {me} Weapons/M4A1/U_M4A1 0 Weapons/M4A1/U_M4A1_HeavyBarrel Weapons/M4A1/U_M4A1_Foregrip
+log 6 Recoil: the attachments on the gun in hand: x1\.15, sideways x0\.75
+rcon bfvr.sync give {me} Weapons/M4A1/U_M4A1 0 Weapons/M4A1/U_M4A1_Silencer
+log 6 Recoil: the attachments on the gun in hand: x0\.90, sideways x1\.00
+rcon bfvr.sync give {me} Weapons/M4A1/U_M4A1 0 Weapons/M4A1/U_M4A1_Bipod
+log 6 Recoil: the attachments on the gun in hand: x1\.00, sideways x1\.00
+rcon bfvr.sync gunmods
+answer gunmods: .*M4A1 recoil x1\.000 1\.000 \(\)

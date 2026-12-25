@@ -575,8 +575,16 @@ float GrabForward(const Gun& gun) { return gun.grabForward > 0.0f ? gun.grabForw
 // How far under the magazine's middle a palm-up hand (or one round a grip the magazine is in) must be to be on it.
 float GrabLow(const Gun& gun) { return gun.grabLow > 0.0f ? gun.grabLow : kGrabLow; }
 
+// The hand within reach of the magazine: of grab, or of anywhere down a long one (Gun::longer) below it.
+bool Reaches(const Gun& gun, const float* from) {
+    if (gun.longer <= 0.0f || from[1] >= 0.0f)
+        return Length(from) <= kGrabReach;
+    const float near[3] = {from[0], std::min(from[1] + gun.longer, 0.0f), from[2]};
+    return Length(near) <= kGrabReach;
+}
+
 bool OnMagazine(const Gun& gun, const float* from, float palmUp) {
-    if (Length(from) > kGrabReach || from[2] > GrabForward(gun))
+    if (!Reaches(gun, from) || from[2] > GrabForward(gun))
         return false;
     // A pistol's (a magazine taken seated by its floorplate: the grip is round all of it but that): only from below the floorplate. A hand up on the grip,
     // its palm round it whichever way it faces, is the other hand cupping the pistol, the front grip's (#90: freehands test 16's left on the M1911's
@@ -1191,7 +1199,7 @@ static Result Step(const Frame& f) {
             Transform(gunInverse, f.palm, palmOnGun);
         const float toFront = FrontApart(onGun, g_frontByPalm ? palmOnGun : nullptr, f.frontGrip);
         // The trigger isn't the front grip's: near enough is enough. The grip, only with the hand on the magazine or the lever and not on its way to the gun.
-        const bool onMagazine = (crossedGrip ? OnMagazine(gun, from, palmFaces[1]) : Length(from) <= kGrabReach && from[2] <= GrabForward(gun) &&
+        const bool onMagazine = (crossedGrip ? OnMagazine(gun, from, palmFaces[1]) : Reaches(gun, from) && from[2] <= GrabForward(gun) &&
                                                                                           (!gun.inGrip || from[1] < -GrabLow(gun))) || baseTakes;
         // (A gun with no handle of handmag's (leverTravel 0: the M40A5's and the SV-98's, whose bolts are turnbolt's) has none to take: its frame's origin,
         // where its lever would sit, isn't one; a draw of nothing chambered a round on the sim bench, 2026-12-22.)
