@@ -287,6 +287,10 @@ target_link_libraries(hosttest PRIVATE d3d11 d3dcompiler)
 add_executable(m320test tools/m320test.cpp src/m320.cpp)
 target_compile_definitions(m320test PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 
+# The GP-30 (src/gp30.h over the same module, loaded at its muzzle, #78).
+add_executable(gp30test tools/gp30test.cpp src/m320.cpp)
+target_compile_definitions(gp30test PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+
 # The train pistol's slide worked by the left hand (src/pistolslide.cpp, as hands.cpp runs it) on scripted
 # frames at 72 Hz: the three grips and which the hand takes, the grab and its reach (the first headset
 # test's misses), a press waiting for the hand, the hand gliding on and off, fresh presses, the ride back

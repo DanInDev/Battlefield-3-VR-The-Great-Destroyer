@@ -104,6 +104,7 @@ std::atomic<float> g_enterRadius{0.04f}, g_seatTime{0.06f};
 constexpr float kEnterBehind = 0.03f, kEnterIn = 0.06f, kEnterTurn = 45.0f * kDegree, kEnterSpeed = 0.02f, kEnterDeep = 0.0f, kEnterFirst = 0.005f;
 constexpr float kRearm = 0.06f;
 constexpr float kSeatS = 0.065f, kSeatOut = 0.02f;  // pushed past half way (its last 6.5 cm), once it's been out 2 cm more than that in this hold, it goes home
+constexpr float kSeatSMuzzle = 0.03f;     // at a muzzle the hand pushes it in all but this far: its nose stays out, nothing in the hand's way
 constexpr float kSeatSpeed = 0.5f;       // ... by itself at this (m/s), the hand riding it: 0.13 s from half way
 constexpr float kOutPast = 0.025f;       // a round put in from the hand comes back out only pulled this far past the barrel's back end
 constexpr float kCarryEase = 0.15f;      // the fingers from the rim's pinch round to the carry, once the glove's off the launcher (s)
@@ -591,6 +592,7 @@ struct Burst {
 
 float g_clock = 0.0f;
 bool g_first = true, g_wasActive = false, g_loadedWas = false;
+bool g_muzzle = false;              // the launcher in use loads at its muzzle (Frame::muzzle)
 float g_inactiveFor = 0.0f;         // not in use this long (since it last was)
 // The head and the gun as last seen with every number finite (a frame with one that isn't takes them, as not seen).
 float g_headWas[12] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0}, g_gunPoseWas[12] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
@@ -1096,6 +1098,10 @@ bool FireReady() {
     return g_fireReady.load(std::memory_order_relaxed);
 }
 
+bool AtMuzzle() {
+    return g_muzzle;
+}
+
 bool ByHand() {
     return g_byHand.load(std::memory_order_relaxed);
 }
@@ -1341,6 +1347,12 @@ Result Update(const Frame& frame) {
         r.state = waiting ? "not in use for a moment: everything kept" : "not in use";
         return r;
     }
+    if (f.muzzle != g_muzzle) {  // (another kind of launcher in the hands: nothing of the last one's holds)
+        const bool pressed = g_releasePressed.load();
+        Clear();
+        g_releasePressed = pressed;
+        g_muzzle = f.muzzle;
+    }
     g_inactiveFor = 0.0f;
     g_wasActive = true;
     if (g_first) {
@@ -1348,7 +1360,7 @@ Result Update(const Frame& frame) {
         g_first = false;
         g_live = f.loaded;
         g_counted = true;
-        g_content = Content::kSeated;
+        g_content = g_muzzle && !f.loaded ? Content::kNone : Content::kSeated;
         g_s = g_v = 0.0f;
         g_barrel = Barrel::kShut;
         g_angle = 0.0f;
@@ -1357,7 +1369,7 @@ Result Update(const Frame& frame) {
     }
 
     // ---- The scripted hand's round starting (TestOpenEmpty): emptied and open ----
-    if (g_testOpenEmpty.exchange(false)) {
+    if (g_testOpenEmpty.exchange(false) && !g_muzzle) {
         CallOffFlight(f, r);
         LetGoOfAll(f, r, false);
         if (g_content != Content::kNone && g_live && g_counted)
@@ -1375,7 +1387,7 @@ Result Update(const Frame& frame) {
     }
     // ---- Free hands' film rounds (TestOpenWithCase): a spent case in and open, so the rim's pinch and the push home are filmed (a live counted round in it
     // given back first) ----
-    if (g_testOpenWithCase.exchange(false)) {
+    if (g_testOpenWithCase.exchange(false) && !g_muzzle) {
         CallOffFlight(f, r);
         LetGoOfAll(f, r, false);
         if (g_content != Content::kNone && g_live && g_counted)
@@ -1402,6 +1414,10 @@ Result Update(const Frame& frame) {
         // Fired: the spent case stays in the barrel (no extractor: the real one's).
         g_live = false;
         r.fired = true;
+        if (g_muzzle) {  // (all of it gone, no case: open for the next)
+            g_content = Content::kNone;
+            g_m320OpenedAt = g_clock;
+        }
     } else if (!g_loadedWas && f.loaded && !liveAnywhere && g_clock - g_seatedAt > kOwnSeat) {
         // Its count up without the hand (the game's own reload, a checkpoint): shut and loaded. (Not a round of the hand's just seated: the count comes up a
         // frame or two after it, by when the muzzle up may already have it sliding back out.)
@@ -1564,7 +1580,10 @@ Result Update(const Frame& frame) {
     Hand& h = g_hands[w];
     const HandIn& in = f.hand[w];
     const int g = f.hand[w].onGripB ? w : f.hand[1 - w].onGripB ? 1 - w : -1;
-    if (f.releasePress) {
+    if (f.releasePress && g_muzzle) {
+        r.dryPull = !liveCounted;
+        r.note = liveCounted ? "loaded: a pull fires it" : "empty: a round goes in at its muzzle";
+    } else if (f.releasePress) {
         if (g_latched && g_barrel == Barrel::kShut) {
             if (liveCounted) {
                 r.note = g_flickOpens.load(std::memory_order_relaxed) ? "loaded: a pull fires it (a flick of the wrist opens it)" : "loaded: a pull fires it";
@@ -1585,7 +1604,9 @@ Result Update(const Frame& frame) {
     // ---- The wrist's flick: open, fired or still loaded (the user, 2026-11-05: a way to open it "without shooting the launcher": "Flick only"; a live round
     // stays in it, counted, till it's taken out or slides out), never while input.cpp's own shot or reload of it is under way. (Not asked: the game's hand on
     // it, which reads in hand long after a put-away and refused every flick then.) ----
-    if (flick > 0) {
+    if (g_muzzle) {
+        // (nothing to flick open or shut)
+    } else if (flick > 0) {
         if ((g_flickOpens.load(std::memory_order_relaxed) || f.test == 6) && g_latched && g_barrel == Barrel::kShut && !f.shotUnderway) {
             Unlatch(r);
             SpringFrom(0.0f);
@@ -1687,13 +1708,14 @@ Result Update(const Frame& frame) {
             g_haveNoseWas = true;
             if (Length(fromMouth) >= kRearm)
                 g_rearmed = true;  // (out of the way since it came out: it may go back on)
-            const bool open = !g_latched && g_angle >= kMoveFrom && g_content == Content::kNone && g_barrel != Barrel::kSnapping;
+            const bool open = g_content == Content::kNone && (g_muzzle || (!g_latched && g_angle >= kMoveFrom && g_barrel != Barrel::kSnapping));
             // Going in by the hand that moves it: once on the line the round moves only as the hand's middle moves along the barrel (the rim's step below), so a
             // hand drawing back along it (kEnterSpeed or faster) puts nothing in, whatever its nose does (a wrist turning the round into line swings its nose in as
             // the hand goes out: in and straight back out, free hands' film round 7, 2026-11-11).
             const float handMoved[3] = {onGun[0] - h.onGunWas[0], onGun[1] - h.onGunWas[1], onGun[2] - h.onGunWas[2]};
             const bool drawingBack = h.haveOnGun && Dot(handMoved, inward) < -kEnterSpeed * dt;
-            if (open && g_handLive && g_rearmed && !drawingBack && deep >= -kEnterBehind && deep <= kEnterIn && off <= g_enterRadius.load(std::memory_order_relaxed) &&
+            // (At a muzzle only once it's there: gp30.h's round ends 3 cm short of the nose measured here.)
+            if (open && g_handLive && g_rearmed && !drawingBack && deep >= (g_muzzle ? 0.0f : -kEnterBehind) && deep <= kEnterIn && off <= g_enterRadius.load(std::memory_order_relaxed) &&
                 turned <= kEnterTurn && (speedIn >= kEnterSpeed || deep >= kEnterDeep)) {
                 g_content = Content::kPinched;
                 g_live = true;
@@ -1766,7 +1788,7 @@ Result Update(const Frame& frame) {
                 RoundInGlove(w, roundInGlove);
                 Compose(in.glove, roundInGlove, roundView);
                 Compose(f.headPose, roundView, g_handRoom);
-            } else if (step < 0.0f && g_s <= kSeatS && g_pinchOut >= kSeatS + kSeatOut) {
+            } else if (const float seat = g_muzzle ? kSeatSMuzzle : kSeatS; step < 0.0f && g_s <= seat && g_pinchOut >= seat + kSeatOut) {
                 // Pushed past half way: home by itself, the hand riding it (the game's thumb on its base), with a click.
                 g_content = Content::kFlying;
                 g_fly = 0.0f;
@@ -1852,7 +1874,7 @@ Result Update(const Frame& frame) {
     // ---- A fresh squeeze with the hand free: the rim, the barrel, or a new round at the belly ----
     const bool free = in.tracked && !in.onGripB && !in.busy;
     const bool liveInBarrel = g_live && g_content != Content::kNone;  // (on its last way home too: called off, it stays on the line)
-    const bool bellyForM320 = !g_latched && (!f.rifleOpen || g_m320OpenedAt > g_rifleOpenedAt);
+    const bool bellyForM320 = (g_muzzle ? !liveInBarrel : !g_latched) && (!f.rifleOpen || g_m320OpenedAt > g_rifleOpenedAt);
     r.bellyForM320 = bellyForM320;
     bool took = false;
     if (g_hand == HandState::kFree && free && f.gunTracked && (h.crossed || h.fresh)) {
@@ -1865,7 +1887,8 @@ Result Update(const Frame& frame) {
         const float toRim = Apart(onGun, target), toBarrel = Apart(onGun, grab);
         // The rim, behind the barrel's back end, with the barrel open and a round or a case in it (the manual's way: "Grasp the rim ... pull rearward"); just in
         // front of the back end too, if the rim's the nearer of the two.
-        if (!g_latched && g_angle >= kMoveFrom && (g_content == Content::kSeated || g_content == Content::kSliding) && toRim <= kPinchReach &&
+        // (At a muzzle: only one part way in. Home, its catch has it.)
+        if ((g_muzzle ? g_content == Content::kSliding : !g_latched && g_angle >= kMoveFrom && (g_content == Content::kSeated || g_content == Content::kSliding)) && toRim <= kPinchReach &&
             (local[2] < kBehindFace || toRim < toBarrel)) {
             g_hand = HandState::kPinch;
             g_content = Content::kPinched;
@@ -1904,9 +1927,12 @@ Result Update(const Frame& frame) {
             FromNeck(f, in.gripRoom, fromNeck);
             const bool inside = f.haveBody && (in.forceBelly || ammozone::Inside(fromNeck));
             if (inside) {
-                const float fromGuard = FromSegment(onGun, kHandguard[0], kHandguard[1]);
                 float gripMiddle[3];
                 GripMiddleFor(w, gripMiddle);
+                const float tubeEnd[3] = {kMouthShut[0], kMouthShut[1], kMouthShut[2] + 0.27f};  // (one loaded at its muzzle: its own length, turned end for end)
+                const float fromGuard = g_muzzle ? FromSegment(onGun, kMouthShut, tubeEnd) : FromSegment(onGun, kHandguard[0], kHandguard[1]);
+                if (g_muzzle)
+                    std::memcpy(gripMiddle, tubeEnd, sizeof(gripMiddle));
                 const char* why = !f.spare                    ? "no rounds left"
                                   : liveInBarrel              ? "a live round is in it"
                                   : fromGuard < kBellyAway || Apart(onGun, gripMiddle) < kBellyAway ? "the hand is at the gun, not the belly"
@@ -1942,7 +1968,8 @@ Result Update(const Frame& frame) {
                 r.squeezed = true;
                 FromNeck(f, in.gripRoom, r.fromNeck);
                 const bool flickOpens = g_flickOpens.load(std::memory_order_relaxed);
-                r.note = g_latched && liveCounted ? (flickOpens ? "loaded and shut: a flick of the wrist opens it" : "loaded and shut: a pull fires it, then a pull opens it")
+                r.note = g_muzzle                 ? (liveCounted ? "loaded: a pull fires it" : "no round in the hand to put in")
+                         : g_latched && liveCounted ? (flickOpens ? "loaded and shut: a flick of the wrist opens it" : "loaded and shut: a pull fires it, then a pull opens it")
                          : g_latched              ? (flickOpens ? "shut: the release (a pull of its trigger) or the wrist's flick opens it" : "shut: the release (a pull of its trigger) opens it")
                          : g_angle < kMoveFrom    ? "not open enough yet"
                          : local[2] < kBehindFace ? (g_content == Content::kNone ? "nothing in the barrel to take" : "not on the round's rim")
@@ -2044,7 +2071,9 @@ Result Update(const Frame& frame) {
 
     // ---- Shut on a round barely out, it goes home with the barrel; more out, the barrel can't shut past kMoveFrom ----
     if (g_angle < kMoveFrom && (g_content == Content::kSliding || g_content == Content::kSeated)) {
-        if (g_s <= kBlockS) {
+        if (g_muzzle && g_s > kBlockS) {
+            // (part way in at the muzzle: nothing shuts on it)
+        } else if (g_s <= kBlockS) {
             g_s = g_v = 0.0f;
             g_content = Content::kSeated;
             g_movedOut = false;
@@ -2063,7 +2092,7 @@ Result Update(const Frame& frame) {
 
     // ---- The round loose in the open barrel: it slides out once the muzzle is up enough, a jab throws it back (the patent: it "falls out ... by
     // centrifugal action, or manually"). ----
-    if (motion && g_angle >= kMoveFrom && (g_content == Content::kSeated || g_content == Content::kSliding)) {
+    if (motion && (g_muzzle ? g_content == Content::kSliding : g_angle >= kMoveFrom && (g_content == Content::kSeated || g_content == Content::kSliding))) {
         float exitGun[3], exitRoom[3];
         ExitAt(g_angle, exitGun);
         Turn(f.gunRoom, exitGun, exitRoom);
@@ -2122,7 +2151,7 @@ Result Update(const Frame& frame) {
     }  // (without the gun's turn this frame it waits where it is, its speed kept)
 
     // ---- What's drawn ----
-    if (g_latched || g_content == Content::kNone)
+    if ((g_latched && !g_muzzle) || g_content == Content::kNone)
         g_roll = 0.0f;  // (shut in, or gone: the game's own turn again)
     r.drawn = true;
     r.barrel = g_angle;
@@ -2166,7 +2195,11 @@ Result Update(const Frame& frame) {
         // pushed home at once after it went in would have thrown the glove the rest of the way in a frame.
         float pose[12], place[12];
         FlyPose(g_angle, std::min(g_fly, 1.0f), pose);
-        if (g_rideCarry && carried) {
+        if (g_rideCarry && carried && g_muzzle) {
+            Compose(pose, HoldFor(w, Hold::kCarry).place, g_gloveOnGun);  // (by its nose, which stays out: the hand goes home with it)
+            g_glovesHold = Hold::kCarry;
+            g_fingers = pinch.fingers, g_fingersAlt = carried, g_fingersMix = Smooth(g_carryMix);
+        } else if (g_rideCarry && carried) {
             // Held by its base, the hand can't follow it into the barrel (its fingers would go in after it): it lets go where it pushed it past half way and the
             // round slides the rest home by itself, the glove easing back to the real hand.
             float start[12];

@@ -70,6 +70,7 @@
 #include "leftlike.h"
 #include "loose.h"
 #include "magsound.h"
+#include "gp30.h"
 #include "m320.h"
 #include "m320alone.h"
 #include "m320carry.h"
@@ -3219,7 +3220,7 @@ constexpr float kM320WristGuess[3] = {0.077f, -0.184f, 0.447f}, kGuardWristGuess
 constexpr float kM320Reach = 0.10f, kM320Nearer = 0.02f;
 
 // The space all of the M320's by hand is in, the M416's body's, on the gun in hand (#78): the M416's own pose, or another rifle's (heldPose, a launcher-pose gun's) by where
-// the M320 is on it. False: no M320 under the gun in hand (the M26 is a magazine's launcher, it holds several; the GP-30 has none of its draws).
+// the M320 is on it, or laid on the GP-30's grip (gp30.h). False: neither under the gun in hand (the M26 is a magazine's launcher, it holds several).
 bool M320Space(const float* gunPose, const float* heldPose, float* out) {
     if (skin::RifleInHand()) {
         std::memcpy(out, gunPose, 12 * sizeof(float));
@@ -3269,11 +3270,16 @@ m320::Result M320ByHand(const skin::HandTargets& t, const float* headPose, const
     // A round carried in the hand held by its base end in a fingertip pinch, the thumb underneath, the index and middle on top, the round straight out along the index
     // (the user, 2026-11-05: "at most three fingers ... at the end of the shell ... on that circle base"; their pick of four, "A"), fitted on the meshes
     // (tools\basegrip.cpp, m320carry.h): given to the module once, before its first frame. (A fist round its body before: "you don't need a whole fist".)
-    static bool s_carryGiven = false;
-    if (!s_carryGiven) {
-        m320::SetHold(m320::Hold::kCarry, m320carry::kRoundInGlove, m320carry::kFingers);
-        s_carryGiven = true;
-        Log("M320: a round carried in the hand held by its base, thumb under, index and middle on top (m320carry.h, grip A)");
+    // (The GP-30's by its nose, as the game's own hand: gp30hand.h. Given anew as one or the other comes into the hands.)
+    static int s_carryGiven = -1;
+    const bool byMuzzle = !skin::RifleInHand() && skin::HeldLauncherMuzzle();
+    if (s_carryGiven < 0 || (s_carryGiven != (byMuzzle ? 1 : 0) && !m320::Holding() && !g_m320Easing)) {
+        float held[12];
+        gp30::HeldRound(held);
+        m320::SetHold(m320::Hold::kCarry, byMuzzle ? held : m320carry::kRoundInGlove, byMuzzle ? gp30::kRoundFingers : m320carry::kFingers);
+        s_carryGiven = byMuzzle ? 1 : 0;
+        Log(byMuzzle ? "GP-30: a round carried in the hand held by its nose, as the game's own hand has it (gp30hand.h)"
+                     : "M320: a round carried in the hand held by its base, thumb under, index and middle on top (m320carry.h, grip A)");
     }
     m320::Frame mf;
     mf.dt = dt;
@@ -3364,7 +3370,13 @@ m320::Result M320ByHand(const skin::HandTargets& t, const float* headPose, const
         std::memcpy(mf.palm[1], s_rightPalm, sizeof(mf.palm[1]));
         mf.havePalm[1] = true;
     }
-    const m320::Result r = m320::Update(mf);
+    if (haveSpace && byMuzzle)
+        gp30::In(mf);  // (the GP-30: the module has it turned end for end)
+    m320::Result r = m320::Update(mf);
+    const bool muzzle = m320::AtMuzzle();
+    if (muzzle)
+        gp30::Out(r);
+    const char* const name = muzzle ? "GP-30" : "M320";
     g_m320Easing = r.gloveBlend > 0.0f || r.fingersShare > 0.0f;  // (its glove or fingers still on the hand at work: the rifle's hand kept till they're off)
     g_m320InUse = mf.active && m320::ByHand();  // (its content is only fresh while it's in use: off, or in the car, it keeps an old one)
     const int side = r.side == 1 ? 1 : 0;  // the hand at work
@@ -3399,9 +3411,9 @@ m320::Result M320ByHand(const skin::HandTargets& t, const float* headPose, const
             Compose(headPose, view, caseRoom);
             // (Let go of from the hand: by that hand's own motion, the right's too.)
             QueueLoose(kLooseM320Case, skin::M320CaseSpec(), caseRoom, r.dropFromBarrel ? r.dropSlideRoom : r.dropVelocityRoom, !r.dropFromBarrel, r.dropLive ? 1 : 0, side);
-            Log("M320: the %s %s: it falls", what, how);
+            Log("%s: the %s %s: it falls", name, what, how);
         } else {
-            Log("M320: the %s %s: gone (%s: nothing to fall with)", what, how, skin::LooseOn() ? "loose not stepping yet" : "weapon.txt \"loose 0\"");
+            Log("%s: the %s %s: gone (%s: nothing to fall with)", name, what, how, skin::LooseOn() ? "loose not stepping yet" : "weapon.txt \"loose 0\"");
         }
     }
     // The log: each event with its state and why.
@@ -3422,7 +3434,7 @@ m320::Result M320ByHand(const skin::HandTargets& t, const float* headPose, const
             add(r.barrelLet, "the hand off the barrel"), add(r.sprungBack, "sprung back open"), add(r.blocked, "blocked by the round half out"), add(r.pinched, "the rim pinched"),
             add(r.freed, "pulled free"), add(r.jabbed, "jabbed out"), add(r.letGo, "let go of"), add(r.cancelled, "gone back"), add(r.fired, "fired"),
             add(r.reloaded, "reloaded without the hand");
-        Log("M320: %s; %s%s%s%s", *what ? what : "state", r.state, *r.note ? " (" : "", r.note, *r.note ? ")" : "");
+        Log("%s: %s; %s%s%s%s", name, *what ? what : "state", r.state, *r.note ? " (" : "", r.note, *r.note ? ")" : "");
     }
     // ("m320log 1": where the left palm is in the M416's space, as the launcher's grip's take measures it.)
     if (static ULONGLONG s_at = 0; haveSpace && t.gun && skin::M320Log() && GetTickCount64() - s_at > 200) {
@@ -3433,7 +3445,7 @@ m320::Result M320ByHand(const skin::HandTargets& t, const float* headPose, const
         Log("M320: the left palm at (%.3f %.3f %.3f) on the gun", palm[0], palm[1], palm[2]);
     }
     if (r.squeezed)
-        Log("M320: the %s grip squeezed %.0f cm right, %.0f cm up, %.0f cm forward of the neck: %s", kHandName[side], r.fromNeck[0] * 100.0f, r.fromNeck[1] * 100.0f,
+        Log("%s: the %s grip squeezed %.0f cm right, %.0f cm up, %.0f cm forward of the neck: %s", name, kHandName[side], r.fromNeck[0] * 100.0f, r.fromNeck[1] * 100.0f,
             r.fromNeck[2] * 100.0f, *r.note ? r.note : "nothing for the launcher");
     return r;
 }

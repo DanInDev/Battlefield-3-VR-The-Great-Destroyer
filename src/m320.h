@@ -84,6 +84,9 @@ struct Frame {
     // hold, through the same: everything it reaches for or catches is where it's drawn. Not given (tests): the tables as they are.
     float palm[2][12] = {};
     bool havePalm[2] = {};
+    // A launcher loaded at its muzzle (the GP-30, gp30.h, given turned end for end): nothing opens, empty is open, a round home is held by its catch, and the
+    // shot takes all of it (no case).
+    bool muzzle = false;
     // The flick read this way round: 1 the right hand holds the rifle, -1 the left (its wrist's move mirrored: a roll of the rifle to its right shuts it).
     int flickWay = 1;
 };
@@ -201,6 +204,8 @@ bool Holding();
 // Shut, latched and loaded: a pull of the trigger on its grip fires it. True whenever the module isn't in use (the game's own reload too), so the firing
 // never waits on it.
 bool FireReady();
+// The launcher last in use loads at its muzzle (Frame::muzzle): what the last Update gave is on that one.
+bool AtMuzzle();
 // weapon.txt "m320byhand 0" turns the reload by hand off: the game's own reload on an empty pull again.
 bool ByHand();
 void SetByHand(bool on);

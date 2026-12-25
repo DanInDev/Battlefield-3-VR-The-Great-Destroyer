@@ -1,5 +1,6 @@
 #pragma once
 
+#include "gp30.h"
 #include "gunslots.h"
 
 // The grenade launcher under a rifle in multiplayer (#78), read on our server on 2026-12-25 (docs/research/mp-weapons.md, "A launcher under a rifle").
@@ -20,6 +21,11 @@ constexpr bool M320Draw(unsigned count, unsigned start) {
         if (d.count == count && d.start == start)
             return true;
     return false;
+}
+
+// The GP-30's (gp30.h): its body and its round in one draw.
+constexpr bool Gp30Draw(unsigned count, unsigned start) {
+    return count == gp30::kIndices && (start == gp30::kColourStart || start == gp30::kDepthStart);
 }
 
 // The launcher under slot 0's rifle is the slot in the hands: a second weapon by the rifle's own name.
