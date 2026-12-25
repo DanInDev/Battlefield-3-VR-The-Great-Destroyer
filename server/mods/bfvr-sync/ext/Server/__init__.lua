@@ -739,8 +739,7 @@ local function underbarrel(player, kind)
 	-- (the M26 holds a magazine: out leaves what's in its chamber, 0 or 1 as the hand's count has it; in brings five, or what's left)
 	local step = kind == 'glin' and 1 or -1
 	if kind == 'glmagin' then
-		local capacity = capacityOf(weapon, player) or 1
-		step = capacity > 1 and math.max(0, math.min(capacity - 1, capacity - loaded, spare)) or 0
+		step = math.max(0, math.min(5, 6 - loaded, spare)) -- (5 and one in the chamber; its data's magazineCapacity says 1)
 	elseif kind == 'glmagout0' or kind == 'glmagout1' then
 		step = math.min(0, (kind == 'glmagout1' and 1 or 0) - loaded)
 	end

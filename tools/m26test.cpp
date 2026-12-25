@@ -137,7 +137,8 @@ int main() {
         s.Pull(0.11f);
         const bool out = s.cases == 1 && s.lives == 0 && !s.r.ready;
         s.Pull(0);
-        Check(was && left && fired && out && s.shuts == 1 && s.r.ready && s.server == 5, "1 fired: the hand on the handle pulls it, the case out, the next one in: ready with 5");
+        Check(was && left && fired && out && s.shuts == 1 && s.r.ready && s.server == 5 && s.r.hold == m26::Hand::kFree,
+              "1 fired: the hand on the handle pulls it, the case out, the next one in: ready with 5, the squeezing hand the launcher's grip again");
         Check(left, "11 on the handle with a shell ready: left alone, the launcher's grip");
     }
     {

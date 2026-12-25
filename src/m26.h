@@ -64,6 +64,7 @@ struct Result {
     Hand hold = Hand::kFree;
     bool ready = true;         // the trigger fires it
     bool belly = false;        // the belly gives its magazine
+    float aside = 0.0f, below = 0.0f, turned = 0.0f;  // a carried one: off the well's line and below home (m), the worse of its two turns (cosine)
     // Events this frame. magOut: the server keeps `chambered` rounds in it. liveOut: one round fewer.
     bool magOut = false, magIn = false, took = false, putBack = false, dropped = false, cancelled = false, liveOut = false;
     int chambered = 0;
@@ -225,12 +226,12 @@ inline Result Step(State& s, const Frame& f) {
         const float aside[3] = {off[0] - kDown[0] * down, off[1] - kDown[1] * down, off[2] - kDown[2] * down};
         const float up[3] = {h.mag[1], h.mag[5], h.mag[9]}, ahead[3] = {h.mag[2], h.mag[6], h.mag[10]};
         const float restAhead[3] = {kMagRest[2], kMagRest[6], kMagRest[10]};
+        r.aside = std::sqrt(Dot(aside, aside)), r.below = down, r.turned = std::min(-Dot(up, kDown), Dot(ahead, restAhead));
         if (open) {
             s.hold = Hand::kFree;
             r.putBack = h.atBelly;
             r.dropped = !h.atBelly;
-        } else if (s.mag == Mag::kOut && down > kSeat && down < kFree - 0.005f && std::sqrt(Dot(aside, aside)) < kLineNear && -Dot(up, kDown) > kLineTurn &&
-                   Dot(ahead, restAhead) > kLineTurn) {
+        } else if (s.mag == Mag::kOut && down > kSeat && down < kFree - 0.005f && r.aside < kLineNear && r.turned > kLineTurn) {
             s.mag = Mag::kLine;
             s.magDown = down;
             s.hold = Hand::kMagazine;
@@ -264,6 +265,8 @@ inline Result Step(State& s, const Frame& f) {
         s.back = 0.0f;
         s.live = InMagazine(s) >= 1;
         r.shut = true;
+        if (s.live && s.hold == Hand::kHandle)
+            s.hold = Hand::kFree;  // (loaded: the hand on it is the launcher's grip from here, its trigger fires)
     }
 
     r.drawn = true;

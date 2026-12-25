@@ -106,7 +106,12 @@ The soldier's slots line names the medic's `Weapons/Gadgets/Medicbag/MedicBag` a
   goes in at the muzzle base first and seats with 8 mm of its nose out; the shot takes all of it. It runs on the M320's module turned end for end (`m320::Frame::muzzle`). The
   hand on its grip and the hand holding a round by its nose are the game's own, taken from its recorded reload (`tools/gp30hand.py`, `src/gp30hand.h`).
   On the simulated headset the round lines up with the barrel with the left hand turned about 60 degrees inwards.
-- **Not there yet:** the M26 (a magazine and a straight-pull handle) by hand. It is selected and reloaded with the buttons.
+- **The M26 by hand** (`src/m26.h`, `src/hands_m26.inl`; its hand from the game's own reload, `tools/m26hand.py`): a straight-pull repeater, so the handle on its left is
+  pulled and let home after every shot. The left hand rests on that handle as the game has it: with a shell ready its trigger fires, otherwise the same hand pulls it. The magazine
+  below it comes out down its line and a new one from the belly goes up it; one out of an empty chamber needs the handle again, one with a shell in it is ready at once (5 + 1).
+- The server counts it (bfvr-sync 0.2.38, `glmagout0|glmagout1|glmagin`). Its data says a capacity of 1 with 6 loaded, so the mod knows the M26 by its drawn model, never by its capacity.
+- Its shell part, without which it's drawn only while selected, is `Weapons/M16A4/U_M16A4_12g_Buck`. Its draws: 9651/0 (body, bolt, handle, magazine), 450/9651 (the top shell), 10101
+  (depth). Scenario `m16m26byhand`. Its sounds are the Saiga's for now.
 
 ## Iron sights at the eye (#78, 2026-12-25)
 

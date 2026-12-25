@@ -3223,7 +3223,7 @@ constexpr float kM320Reach = 0.10f, kM320Nearer = 0.02f;
 // The space all of the M320's by hand is in, the M416's body's, on the gun in hand (#78): the M416's own pose, or another rifle's (heldPose, a launcher-pose gun's) by where
 // the M320 is on it, or laid on the GP-30's grip (gp30.h); the M26's is its body's own (m26.h). False: none of them under the gun in hand.
 bool LauncherWorked() {
-    return ammo::LauncherHolds() == 1 || (ammo::LauncherHolds() == m26::kHolds && skin::HeldLauncherM26());
+    return ammo::LauncherHolds() == 1 || skin::HeldLauncherM26();  // (the M26 by its own draw: a client's data says it holds 1, with 6 in it)
 }
 bool M320Space(const float* gunPose, const float* heldPose, float* out) {
     if (skin::RifleInHand()) {
@@ -13345,7 +13345,7 @@ bool LauncherByHand() {
 }
 
 bool LauncherReady() {
-    return ammo::LauncherHolds() == m26::kHolds ? g_m26Ready.load(std::memory_order_relaxed) : m320::FireReady();
+    return skin::HeldLauncherM26() ? g_m26Ready.load(std::memory_order_relaxed) : m320::FireReady();
 }
 
 bool M320Held() {

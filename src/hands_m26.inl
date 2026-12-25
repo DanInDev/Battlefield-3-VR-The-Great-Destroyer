@@ -156,7 +156,7 @@ m320::Result M26ByHand(const skin::HandTargets& t, const float* space, const flo
     }
     if (out.spentSqueeze)
         g_freshBy[r.side] = false;
-    if (r.shut && f.hand[r.side].squeeze > 0.6f)
+    if (r.shut && r.ready && f.hand[r.side].squeeze > 0.6f && !OnM320(r.side))
         g_freshBy[r.side] = true;  // (home again and still held: the launcher's grip, its trigger fires the next one)
     // The glove on what it works. (The handle's on the left: a right hand reaching across works it as it is.)
     const bool hold = r.hold != m26::Hand::kFree && !(r.hold == m26::Hand::kHandle && r.side == 1);
@@ -207,6 +207,9 @@ m320::Result M26ByHand(const skin::HandTargets& t, const float* space, const flo
         Log("M26: %s; %d loaded, %d spare; %s; the handle %.0f mm back; the magazine %s (%.0f mm down); the %s hand %s, its middle at (%.3f %.3f %.3f)", *what ? what : "state", f.loaded,
             f.spare, r.ready ? "ready" : "not ready", r.back * 1000.0f, kMags[static_cast<int>(r.mag)], r.magDown * 1000.0f, kHandName[r.side], kHolds[static_cast<int>(r.hold)], h.middle[0],
             h.middle[1], h.middle[2]);
+        if (r.carried)
+            Log("M26: the magazine in the hand %.0f mm off the well's line, %.0f mm below home, turned %.0f degrees", r.aside * 1000.0f, r.below * 1000.0f,
+                std::acos(std::clamp(r.turned, -1.0f, 1.0f)) * 57.2958f);
     }
     return out;
 }
