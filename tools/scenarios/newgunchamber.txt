@@ -6,8 +6,7 @@ sim 0 right lost
 bench set "heldtest 0"
 rcon bfvr.sync give {me} Weapons/XP1_FAMAS/U_FAMAS 0
 bench key 1
-log 8 Rifle: its scatter's numbers found in [1-9]
-wait 4
+wait 6
 rcon bfvr.sync ammo {me} empty
 wait 1
 bench set "heldtest 1"
