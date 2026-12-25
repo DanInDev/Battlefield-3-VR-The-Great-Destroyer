@@ -167,6 +167,7 @@
 #include "p90rows.h"
 #include "lidride.h"
 #include "togetherpolicy.h"
+#include "triggerfinger.h"
 #include "togethersights.h"
 #include "headmove.h"
 #include "input.h"
@@ -6851,6 +6852,7 @@ constexpr DrawKey kBareForearms{2016, 13035, 0};
 // How far the trigger finger curls past the game's grip with the trigger pulled all the way
 // (degrees over its three joints: about 20 mm at the tip, handpose::BendRightIndex).
 constexpr float kTriggerBend = 22.0f;
+#include "skin_triggerfinger.inl"
 // The gun's body bone as the game animated it, and from it and the right hand, where the game's
 // hand holds the gun in the gun's model space (smoothed).
 float g_gunBodyOrig[12] = {};
@@ -10638,6 +10640,8 @@ bool DrawArms(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, INT b
                     draw.forearm && k < draw.forearmCount ? draw.forearm[k] : -1, at[0], at[1], at[2], Length3(b[0], b[1], b[2]), Length3(b[4], b[5], b[6]), Length3(b[8], b[9], b[10]), raw[3], raw[7], raw[11]);
             }
         }
+        if (t.rightGlove == skin::kRightOnGrip && rightPlaced && t.triggerFingerOff > 0.0f)
+            TriggerFingerOff(static_cast<int>(&draw - &kArmDraws[0]), reinterpret_cast<float(*)[12]>(bones), t.triggerFingerOff);
         // The trigger finger pulled with the controller's trigger (the user, 2026-10-31): the game's
         // own grip curls it further, alike in the gloves' colour and both depth passes (a pass that
         // didn't bend it would show the finger unbent).
@@ -13267,6 +13271,8 @@ bool PlaceOnRig(const skin::HandTargets& t, const ArmDraw& draw, float* bones, U
                 break;
             }
         }
+        if (rightOnGrip && t.triggerFingerOff > 0.0f)
+            TriggerFingerOff(static_cast<int>(&draw - &kArmDraws[0]), reinterpret_cast<float(*)[12]>(bones), t.triggerFingerOff);
         // The trigger finger pulled with the right trigger, on the grip as the game holds it (the free glove's index comes with its own fingers).
         if (const float pull = input::RightTrigger(); rightOnGrip && pull > 0.01f) {
             auto* palette = reinterpret_cast<float(*)[12]>(bones);

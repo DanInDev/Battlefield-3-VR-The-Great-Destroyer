@@ -341,6 +341,10 @@ target_link_libraries(scarhtest PRIVATE OpenXR::headers)
 # The bipod by hand (src/bipod.h; #78, #75): its legs pinched and swung out and in, the gun planted on them, sliding, lifted off, its kick a fifth then.
 add_executable(bipodtest tools/bipodtest.cpp)
 
+# The trigger finger off the trigger during a reload by hand (src/triggerfinger.h; #72): when, how fast, and straight along the frame from any gun's grip.
+add_executable(triggerfingertest tools/triggerfingertest.cpp src/handpose.cpp)
+target_compile_definitions(triggerfingertest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+
 # Where VU's client Lua was at a crash (src/luacrash.h, told in the crash log): the lua_State found among the crash's stack words, and against VU's own
 # lua.dll (SKIPs without it) a script whose C function crashes, its calls told by file and line.
 add_executable(luacrashtest tools/luacrashtest.cpp)

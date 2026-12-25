@@ -103,6 +103,7 @@
 #include "usepoint.h"
 #include "togetherdraw.h"
 #include "togetherpolicy.h"
+#include "triggerfinger.h"
 #include "vanknockrun.h"
 #include "views.h"
 #include "workhand.h"
@@ -11406,6 +11407,13 @@ void Update(const XrPosef& head) {
     for (int s = 0; s < 2; ++s)
         g_magazineIn[s].store((magazine.holding && magazine.side == s) || (heldMag.holding && heldMag.side == s) || (s == 0 && pistolMagazine.holding),
                               std::memory_order_relaxed);
+    // The trigger finger along the frame while the other hand reloads (#72: triggerfinger.h).
+    {
+        static float s_off = 0.0f;
+        s_off = triggerfinger::Step(s_off, triggerfinger::Off(togetherpolicy::Current() == togetherpolicy::Mode::kTogether, t.gun, handBusy[0], skin::MagazineOut(), input::RightTrigger()),
+                                    frameSeconds);
+        t.triggerFingerOff = s_off;
+    }
     // Both hands on the gun: the hold (Support) and the lines the steer turns the gun by, the glove on
     // the handguard. Not with the train pistol in hand (The Great Destroyer: PistolSupport below): the
     // M416's handguard, unseen, would take the left hand and steer the aim.

@@ -542,6 +542,35 @@ void BendRightIndex(float palette[][12], float degrees, const int8_t* map, size_
     BendRight(palette, bend, map, count);
 }
 
+bool RightIndexBends(const float palette[][12], float out[3], const int8_t* map, size_t count) {
+    const float* at[4] = {};  // the finger's bones by depth, the palm's own first
+    const size_t entries = map ? count : static_cast<size_t>(kRightFirst + kRightBones);
+    for (size_t k = 0; k < entries; ++k) {
+        const int b = (map ? map[k] : static_cast<int>(k)) - kRightFirst;
+        if (b >= 0 && b < kRightBones && kRightFinger[b] == 1 && kRightDepth[b] >= 0 && kRightDepth[b] <= 3)
+            at[kRightDepth[b]] = palette[k];
+    }
+    if (!at[0] || !at[1] || !at[2] || !at[3])
+        return false;
+    float bends[3];
+    for (int j = 0; j < 3; ++j) {
+        // The bone's turn against the one before it, both from the bind space: about the finger's axis, the bend at the joint between them.
+        float r[9];
+        for (int row = 0; row < 3; ++row)
+            for (int col = 0; col < 3; ++col)
+                r[row * 3 + col] = at[j][row] * at[j + 1][col] + at[j][4 + row] * at[j + 1][4 + col] + at[j][8 + row] * at[j + 1][8 + col];
+        const float* a = kRightAxis[1];
+        const float sine = ((r[7] - r[5]) * a[0] + (r[2] - r[6]) * a[1] + (r[3] - r[1]) * a[2]) * 0.5f;
+        const float along = a[0] * (r[0] * a[0] + r[1] * a[1] + r[2] * a[2]) + a[1] * (r[3] * a[0] + r[4] * a[1] + r[5] * a[2]) +
+                            a[2] * (r[6] * a[0] + r[7] * a[1] + r[8] * a[2]);
+        bends[j] = std::atan2(sine, (r[0] + r[4] + r[8] - along) * 0.5f) * 180.0f / 3.14159265f;
+        if (!std::isfinite(bends[j]))
+            return false;
+    }
+    std::memcpy(out, bends, sizeof(bends));
+    return true;
+}
+
 void BendRightJoints(float palette[][12], int finger, const float degrees[3], const int8_t* map, size_t count) {
     if (finger < 0 || finger > 4 || !degrees)
         return;
