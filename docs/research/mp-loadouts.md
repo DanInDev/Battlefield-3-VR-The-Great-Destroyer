@@ -27,7 +27,7 @@ way through a list. VU unlocks everything at rank 0.
    the bare-arms tables of two campaign levels, not a row).
 3. **Optics: 8 of 12 have a row.** The campaign's sight rows cover the ACOG, EoTech (Holographic), Kobra, PKS-07, PK-A,
    PK-AS (the menu's PKA-S), PSO-1 and the rifle scope. Seen on the bench and matching: ACOG, EoTech, Kobra, PKS-07, PK-AS
-   (on the M240B). **No row**: Reflex (RX01), M145, IRNV, Ballistic 12x. Not deployed: PSO-1, PK-A, the rifle scope (6x on
+   (on the M240B). **No row** (then; all have one since 2026-12-24): Reflex (RX01), M145, IRNV, Ballistic 12x. Not deployed then: PSO-1, PK-A, the rifle scope (6x on
    rifles, 8x on sniper rifles: maybe two models).
 4. **Every rail, barrel and underbarrel part is unknown** except the M416's own: foregrip, bipods, suppressors, flash
    suppressor, heavy barrel, laser, light, sight and side rails, the KH2002's front grip, the M1014's tube extension.
@@ -38,6 +38,9 @@ way through a list. VU unlocks everything at rank 0.
    rifle's own path, DrawGun) left its unrowed parts floating (its suppressor `282/…`, `2178/…`); they now take its body's move
    (`skin_partlog.inl` RideRiflePart) and are hidden with it when it's put away. Still floating: a part of a gun with no held row, and an
    M416 part while the M416 lies or flies.
+   **Pictured 2026-12-25 (sim headset):** on the M16A4 all 12 optics, the suppressor, flash suppressor, foregrip and folded bipod; the KH2002's front grip;
+   the M1014's longer tube (7 rounds). The foregrip's own hold comes from the game's hands: the left palm rests at (0.041 -0.048 0.664), without it
+   (0.014 -0.041 0.636), taken a second after the gun is drawn, 4 s after a part is changed on a gun already in hand.
 5. **A key collision:** the laser's target pointer draws `12/0`, the M416 ACOG's reticle key, and the probe tags it `P`
    (seen on the UMP-45, PKP, MK11, M40A5). A `48/0` (the PK-A's glass key) came with the AEK-971's M145, and an `18/0`
    (a Kobra part's key) with the AEK-971 (M145) and the G36C (EoTech), not with the M416's EoTech: whose part it is isn't
@@ -159,7 +162,7 @@ writes nothing for its draws, which are stride 32 with no bones.
 - **Glass:** `48/0`, a disc of 16 round a middle, flat at z -0.0489, 14.4 mm round (0, 0.0366).
 - **Zoom:** on the M16A4, from 48.5 to FOV 20. `glassdump 1` with `zoom 1` gave the view in its bone 0 at (-0.0001 0.0366 -0.2411) and the weapon's projection 7.596.
 - **Power:** tan(27.5) / tan(10) = 2.95.
-- **Marks:** its reticle `480/4281` is multiplied in (blend dest*src), its texture coordinates at byte 28, baked by `tools\scopemarks.ps1` (kM145: 480 dark, reach 0.078).
+- **Marks:** its tube's edge `480/4281` and its reticle `150/0` (cross and range marks) are multiplied in (blend dest*src), texture coordinates at byte 28, baked by `tools\scopemarks.ps1` (kM145: 630 dark, reach 0.078). Till 2026-12-25 only the edge was baked and the glass showed no reticle.
 - **Kick at the eye:** it takes the PK-A's column, its counterpart at the same 3.4x (derived).
 - **Shared glass key:** the PK-A's is `48/0` too, and `sightpick.h` tells them apart by the body drawn last. Both were checked on the bench: "the M145 on the M16A4: its lens drawn", "the PK-A on the AK-74M: its lens drawn".
 - **Row number:** the M145 is `kHeldSights` row 10. The M416's own ACOG moved from sight number 10 to `skin::kM416AcogSight` (20).
@@ -181,8 +184,11 @@ and the ballistic scope refused. All three draw their lens on every gun now, in 
 
 ## Sidearms (18, every kit)
 
-The menu's order. Their draws were not recorded: drawing the sidearm needs the game's key 2, which the bench can't press
-(#44 adds a bench `key` action).
+The menu's order. **Bench, 2026-12-25 (sim headset, each variant given and held in the right hand; the "Row" column below is of 2026-12-02, every
+pistol has one now):** drawn in their places on the held gun: the M1911's suppressor and light (S-Tac both, Tact. the light), the M9's and the MP443's
+light and suppressor, the Glock 18's suppressor, the G17C's laser with its beam, the .44's scope (the PK-A: magnified, its red chevron in the glass).
+Unlocks: `U_M1911_Lit` (light), `_Tactical` (light and suppressor), `_Silenced`; `U_M9_TacticalLight`, `_Silenced`; `U_MP443_TacticalLight`,
+`_Silenced`; `U_Glock18_Silenced`; `Glock17/U_Glock17` with the part `U_Glock17_Laser`; `U_Taurus44_Scoped`. Not pictured: the G17C's suppressor.
 
 | Sidearm | Variants in the menu | Row |
 | --- | --- | --- |

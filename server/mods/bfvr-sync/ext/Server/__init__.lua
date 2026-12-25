@@ -14,6 +14,8 @@
 --   bfvr.sync directory <url> <guid> <token> <open|invite> [name] | off   the VR directory's heartbeat (docs/MULTIPLAYER.md)
 --   bfvr.sync ammo [on|off|pouch on|off|<name> [out|in|reload]]  the reload by hand done by the server (issue #10): its state, the
 --                                        VR players' pouch, a player's gun, a test
+--   bfvr.sync revive <name>              a test, after 'give' to that player: their next life gets that gun back as a revive would, nothing
+--                                        loaded and no spare rounds
 
 local STAND = 'VR_Stand'
 local MagazineRounds = require('__shared/magazinerounds')

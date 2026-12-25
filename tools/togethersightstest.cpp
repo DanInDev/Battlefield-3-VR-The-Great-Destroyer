@@ -1,9 +1,11 @@
 // togethersights.h (#78): the Reflex's, the IRNV's and the ballistic scope's lenses in together mode, and that the campaign's are left alone.
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <fstream>
 #include <sstream>
 #include <string>
+#include <utility>
 
 #include "../src/aimrules.h"
 #include "../src/togethersights.h"
@@ -87,6 +89,20 @@ int main() {
         Check(has("RifleShotLine(g_frameSerial.load(std::memory_order_relaxed), shotLine);") && has("ShotStart(t, t.gunSeen, shotLine, bullet)") &&
                   has("RifleShotLine(frameNow, out.line);") && shot.find("if (!InTogether() || !g_heldShotOn") != std::string::npos,
               "9 its bullets' start and recoil's sight both take that line, the campaign the irons'");
+    // 10. A closed scope's marks are more than its tube's edge (the M145's had only that till 2026-12-25: a glass with no reticle): something of them within
+    // 0.012 of the line, where the eye looks.
+    const std::pair<const char*, const scopemarks::Marks*> scopes[] = {{"ACOG", &scopemarks::kAcog},     {"PSO-1", &scopemarks::kPso1}, {"PKS-07", &scopemarks::kPks07},
+                                                                       {"rifle scope", &scopemarks::kRifleScope}, {"M145", &scopemarks::kM145},
+                                                                       {"ballistic scope", &togethermarks::kBallistic}};
+    for (const auto& [name, marks] : scopes) {
+        float nearest = 1.0f;
+        for (int i = 0; i < marks->darkCount; ++i)
+            nearest = std::min(nearest, std::hypot(marks->dark[i].x, marks->dark[i].y));
+        for (int i = 0; i < marks->brightCount; ++i)
+            nearest = std::min(nearest, std::hypot(marks->bright[i].x, marks->bright[i].y));
+        std::snprintf(what, sizeof(what), "10 the %s has a reticle: its nearest mark %.4f from the line", name, nearest);
+        Check(nearest < 0.012f, what);
+    }
     std::printf(g_failed ? "togethersightstest: %d FAILED\n" : "togethersightstest: all passed\n", g_failed);
     return g_failed ? 1 : 0;
 }

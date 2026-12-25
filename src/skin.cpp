@@ -14643,8 +14643,8 @@ constexpr HeldSight kHeldSights[] = {
     // The M145 (the multiplayer's "3.4x", measured 2026-12-21 on our server's M16A4, #45; its meshes weapons/accessories/m145/m145_1p_mesh and
     // m145_zoom_1p_mesh as gamesounds --mesh writes them): a closed tube with no bones. Its glass (Zoom_Glass, 48/0: a disc of 16 round a middle) flat at
     // z -0.0489, 14.4 mm round (0 0.0366): the lens, on the zoomed view's own line (glassdump: the view in its bone 0 at (-0.0001 0.0366 -0.2411)). The game
-    // zooms it from 55 to 20 on the M16A4, tan(27.5) / tan(10) = 2.95 times. Zoomed it swaps in its reticle (480/4281, multiplied in): unzoomed it draws
-    // none, so every mark is the mod's (scopemarks::kM145). Its glass key is the PK-A's too (48/0): sightpick gives it to the row whose body came last.
+    // zooms it from 55 to 20 on the M16A4, tan(27.5) / tan(10) = 2.95 times. Zoomed it swaps in its tube's edge (480/4281) and reticle (150/0), multiplied in:
+    // unzoomed it draws neither, so every mark is the mod's (scopemarks::kM145). Its glass key is the PK-A's too (48/0): sightpick gives it to the row whose body came last.
     {{6162, 48, 0}, {6162, 6210, 0}, {48, 0, 0}, {0.0f, 0.0366f, -0.0489f}, 0.0144f, 2.95f, &scopemarks::kM145, {}},
     // The IRNV (the multiplayer's night sight, measured 2026-12-24: togethersights.h): only in together mode (the campaign's guns carry none; refused there).
     {{togethersights::kIrnvBody[0], togethersights::kIrnvBody[1], 0}, {togethersights::kIrnvDepth[0], togethersights::kIrnvDepth[1], 0},
