@@ -48,6 +48,19 @@ const Case kCases[] = {
      "return fired == 120 and pouch == 0 or fired .. ' fired, ' .. pouch .. ' left'"},
 };
 
+// gunmods.lua (#78), as G: the M4A1's own modifiers as the bench read them, 2026-12-25.
+const Case kModCases[] = {
+    {"8 a bare gun: the game's own recoil", "local a, b, n = G.Factors(M4, {}); return a == 1 and b == 1 and #n == 0"},
+    {"9 the heavy barrel and the foregrip together: 1.15 the size, 0.75 of it sideways",
+     "local a, b, n = G.Factors(M4, { U_M4A1_HeavyBarrel = true, U_M4A1_Foregrip = true, U_M4A1_ACOG = true }); return a == 1.15 and b == 0.75 and #n == 2"},
+    {"10 the bipod's (only rested) and the laser's (only switched on) are left out",
+     "local a, b, n = G.Factors(M4, { U_M4A1_Bipod = true, U_M4A1_Targetpointer = true }); return a == 1 and b == 1 and #n == 0"},
+    {"11 a gun without modifiers", "local a, b = G.Factors({}, { U_X = true }); return a == 1 and b == 1"},
+};
+const char* const kM4 =
+    "local M4 = { { name = 'U_M4A1_Bipod', supported = true, light = false, mag = 0.25, side = 0.67 }, { name = 'U_M4A1_Foregrip', supported = false, light = false, mag = 1, side = 0.75 }, "
+    "{ name = 'U_M4A1_HeavyBarrel', supported = false, light = false, mag = 1.15, side = 1 }, { name = 'U_M4A1_Targetpointer', supported = false, light = true, mag = 0.5, side = 1 } }\n";
+
 }  // namespace
 
 int main() {
@@ -65,7 +78,7 @@ int main() {
     SetDllDirectoryA(folder.c_str());
     HMODULE lua = LoadLibraryA((folder + "\\lua.dll").c_str());
     if (!lua) {
-        printf("SKIP  1-7 VU's lua.dll isn't on this PC\n");
+        printf("SKIP  1-11 VU's lua.dll isn't on this PC\n");
         printf("%d checks, %d failed\n", g_checks, g_failed);
         return g_failed != 0;
     }
@@ -78,18 +91,24 @@ int main() {
         Check(false, "VU's lua.dll has the functions this test calls");
         return 1;
     }
-    for (const Case& c : kCases) {
+    const std::string mods = ReadText("server\\mods\\bfvr-sync\\ext\\Shared\\gunmods.lua");
+    Check(!mods.empty() && has("GunMods.Factors(modifiersOf(weapon), fittedOn(player, weapon))"), "8 the server asks gunmods.lua");
+    const auto run = [&](const Case& c, const std::string& before) {
         void* state = newState();
         libs(state);
         // (tostring: lua_tolstring gives nothing for a boolean)
-        const std::string chunk = "local M = (function()\n" + module + "\nend)()\nreturn tostring((function()\n" + c.lua + "\nend)())";
+        const std::string chunk = before + "return tostring((function()\n" + c.lua + "\nend)())";
         const bool ran = load(state, chunk.data(), chunk.size(), "=magazinerounds", nullptr) == 0 && call(state, 0, 1, 0, 0, nullptr) == 0;
         const char* said = text(state, -1, nullptr);
         const bool ok = ran && said && std::string(said) == "true";
         Check(ok, c.what);
         if (!ok)
             printf("      %s\n", said ? said : "nothing");
-    }
+    };
+    for (const Case& c : kCases)
+        run(c, "local M = (function()\n" + module + "\nend)()\n");
+    for (const Case& c : kModCases)
+        run(c, "local G = (function()\n" + mods + "\nend)()\n" + kM4);
     printf("%d checks, %d failed\n", g_checks, g_failed);
     return g_failed != 0;
 }

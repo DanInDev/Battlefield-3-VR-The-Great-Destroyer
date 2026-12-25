@@ -480,6 +480,23 @@ alone the other two were left out before they were ever kept, and the box in han
 - `player.weaponUnlocks[slot+1]`: that slot's attachments (the M16A4: `U_M16A4_EOTech`, `U_M16A4_Foregrip`, `U_M16A4_HeavyBarrel`, `Weapons/Common/NoCamo`). A gun given by `bfvr.sync give` with attachments is not in it.
 - `SoldierWeapon.unlockAssets` is nil; `weaponModifier` and `data` exist (not read further).
 
+## What an attachment does to the recoil (2026-12-25, #78)
+
+The game keeps it with each gun's sway data (`GunSwayData.modifiers`, one for each attachment; `bfvr.sync gundata <player>` prints them as `mod ...` lines: recoil
+size, sideways part, then what it does to the spread). The mod draws the kick itself, so none of it reached a VR player's hands until bfvr-sync 0.2.37, whose
+`gunmods.lua` works out the gun in hand's and tells the mod (`/gunmods/<size>/<sideways>`; scenario `gunmods`).
+
+| Attachment | Size of the recoil | Sideways part | Read on |
+|---|---|---|---|
+| Heavy barrel | 1.15 (KH2002 1.1) | 1 | M4A1, M16A4, KH2002, AEK-971 |
+| Suppressor | 0.9 | 1 | the same, M249, UMP-45 |
+| Flash suppressor | 0.8 (KH2002, AEK-971 0.75; M249 0.875) | 1 | the same |
+| Foregrip | 1 | 0.75 | M4A1, M16A4, KH2002, AEK-971, M249 |
+| Bipod, rested | 0.25 (M249 0.1) | 0.5 to 0.67 (M249 0.4) | the mod's own bipod does this (`src/bipod.h`) |
+
+A foregrip's part counts as far as the support hand holds the gun; in one hand it does nothing. The spread's part needs nothing: the game works that out for each
+shot by itself. A gun picked up from the ground counts as bare (its attachments can't be read).
+
 ## The bipod by hand (2026-12-24, #78; together mode)
 
 - **What the game does** (recorded, `allrec`): standing it draws every bipod's legs folded, lying down too. It swings them out only lying down **and aiming**

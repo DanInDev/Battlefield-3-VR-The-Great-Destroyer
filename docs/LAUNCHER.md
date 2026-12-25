@@ -177,6 +177,9 @@ would write into the owner's own invites file).
 
 Next in it: the campaign package's copy; each script step moved into the launcher itself.
 
+**The Weapons page (#107, 2026-12-25):** a tab with every gun of the game: how it is held, how it reloads on our servers, and a note. It is built from
+`src/gunstatus.h`, the same table that writes [WEAPONS.md](WEAPONS.md), so the two can't differ. `--page weapons --shot` pictures it.
+
 ## Phases (issues)
 1. Together session report and version check (desk) - first, it is needed by every test with others.
 2. Test step 2 with a friend without VR (owner: who, when; the invite is the owner's to hand out).

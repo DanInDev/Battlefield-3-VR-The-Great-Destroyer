@@ -1336,8 +1336,8 @@ add_executable(pistolrulestest tools/pistolrulestest.cpp)
 # extractor), the M26 MASS on gunmech's straight pull.
 add_executable(launcherrulestest tools/launcherrulestest.cpp)
 
-# The attachments used by hand (src/attachrules.h; #83, #78 step 2): the light and laser's thumb switch (tap, momentary hold), the foregrip taken
-# by a closing hand, the bipod rested within its legs' length and swing limits, the Straight Pull Bolt / Extended Mag / tube extension on gunmech's
+# The attachments used by hand (src/attachrules.h; #83, #78 step 2): the light and laser's thumb switch (tap, momentary hold),
+# the bipod rested within its legs' length and swing limits, the Straight Pull Bolt / Extended Mag / tube extension on gunmech's
 # traits, the 13 optics' magnifications.
 add_executable(attachrulestest tools/attachrulestest.cpp)
 

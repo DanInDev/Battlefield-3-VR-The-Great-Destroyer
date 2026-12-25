@@ -94,6 +94,7 @@ struct Tune {                     // build\recoil.txt
     float sideSign = 1.0f;                          // +1: the data's negative sideways is left (P2 confirms)
     float liftMost = 0.04f;                         // metres
     float gun = 1.0f;                               // this gun's own scale (A and B)
+    float side = 1.0f;                              // the sideways pull and turn, by its attachments (a foregrip 0.75): as far as the support hand holds it
     float buzzHz = 0.0f;                            // 0: the runtime's own (recoilrun's, for input::Buzz)
     bool release = false;                           // the game's flip after held fire (up, then below the line, settling at the camera spring's 2.5 Hz)
     bool oneHandSpread = true;                      // one hand on a long gun: the game's own hip spread back (Output::hipSpread)
@@ -334,6 +335,8 @@ inline Params Blend(const Gun& gun, const Hold& hold, const Tune& tune, const St
         backAt = mix(0.045f, backAt), backZ = mix(0.6f, backZ), riseAt = mix(0.07f, riseAt), riseZ = mix(0.4f, riseZ);
         p.most[0] = mix(0.06f, 0.04f), p.most[1] = mix(20.0f, 6.0f), p.most[2] = mix(10.0f, 3.0f), p.most[3] = mix(15.0f, 5.0f);
     }
+    const float steadied = mix(1.0f, Safe(tune.side, 0.0f, 3.0f, 1.0f));
+    p.sm *= steadied, p.yawShare *= steadied;
     p.jitter = std::fmin(p.jitter, 0.95f);
     p.alternate = w > 0.5f;
     const float liftAt = Safe(kick.lift.at, 0.005f, 1.0f, 0.1f), liftZ = Safe(kick.lift.damping, 0.05f, 0.95f, 0.7f);

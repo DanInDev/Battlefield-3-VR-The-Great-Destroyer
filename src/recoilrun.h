@@ -43,6 +43,8 @@ bool On();     // no "off" line in build\recoil.txt
 // every gun's kick and drift scaled by it on top of recoil.txt's own (0 none .. 3; 1 until a server says otherwise). Any thread.
 void SetServerScale(float scale);
 float ServerScale();
+// What the attachments on the gun in hand do to its recoil, as the server's mod reads them from the game's data (bfvr-sync 0.2.37, #78): its size, its sideways part.
+void SetGunMods(float size, float side);
 void Clear();  // a new life (hands::HeldChambered(true)), free hands toggled (hands::Toggle): the kick gone at once
 // Each Present, whatever is drawn (ammo::Update): a gun whose kick is out of its data gets it back once Step hasn't run for a second (free hands
 // off, the headset not rendering), so the game's own kick is never missing where the mod draws none.

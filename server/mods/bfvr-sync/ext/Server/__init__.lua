@@ -19,6 +19,7 @@
 
 local STAND = 'VR_Stand'
 local MagazineRounds = require('__shared/magazinerounds')
+local GunMods = require('__shared/gunmods')
 local AutoReload = require('__shared/autoreload') -- (#130; before the join and spawn handlers that tell its state)
 local reports = {}
 local stats = { seen = 0, passed = 0, refused = 0, clamped = 0, relayed = 0, thinned = 0, kinds = {} }
@@ -781,6 +782,66 @@ NetEvents:Subscribe('bfvr:sync:ammo', function(player, kind)
 	end
 end)
 
+-- A VR player's attachments' part in their gun's recoil (gunmods.lua), looked at 4 times a second and told when it changes.
+ammo.modsTold = {} -- [player.id] = 'size side'
+local function modifiersOf(weapon)
+	local list = {}
+	for _, m in ipairs(GunSwayData(WeaponFiringData(weapon.weaponFiring.data).weaponSway).modifiers) do
+		if m.unlockAsset ~= nil then
+			list[#list + 1] = { name = string.match(UnlockAsset(m.unlockAsset).name or '?', '([^/]+)$') or '?', supported = m.onlyInSupportedShooting,
+				light = m.onlyOnWeaponLightEnabled, mag = m.standNoZoomModifier.recoilMagnitudeMod, side = m.standNoZoomModifier.recoilAngleMod }
+		end
+	end
+	return list
+end
+local function fittedOn(player, weapon)
+	local set = {}
+	local given = ammo.given[player.id]
+	if given ~= nil and given.gun == weapon.name then
+		for _, name in ipairs(given.parts or {}) do
+			set[string.match(name, '([^/]+)$') or '?'] = true
+		end
+		return set
+	end
+	local slot = player.soldier.weaponsComponent.currentWeaponSlot + 1
+	local own = player.weapons[slot]
+	if own == nil or SoldierWeaponUnlockAsset(own).weapon == nil or SoldierWeaponUnlockAsset(own).weapon.name ~= weapon.name then
+		return set -- (a gun picked up: its parts can't be read)
+	end
+	local unlocks = player.weaponUnlocks[slot]
+	for i = 1, unlocks ~= nil and #unlocks or 0 do
+		if unlocks[i] ~= nil then
+			set[string.match(UnlockAsset(unlocks[i]).name or '?', '([^/]+)$') or '?'] = true
+		end
+	end
+	return set
+end
+local modsDue = 0
+local function stepGunMods(deltaTime)
+	modsDue = modsDue - deltaTime
+	if modsDue > 0 then
+		return
+	end
+	modsDue = 0.25
+	for _, player in pairs(PlayerManager:GetPlayers()) do
+		local weapon = isVr(player) and gunOf(player) or nil
+		if weapon ~= nil then
+			local ok, mag, side, names = pcall(function()
+				return GunMods.Factors(modifiersOf(weapon), fittedOn(player, weapon))
+			end)
+			if not ok then -- (a launcher or a knife has no sway data)
+				mag, side, names = 1, 1, {}
+			end
+			local text = string.format('%.3f %.3f', mag, side)
+			if ammo.modsTold[player.id] ~= text then
+				ammo.modsTold[player.id] = text
+				ammo.modsLast = player.name .. ': ' .. weapon.name .. ' recoil x' .. text .. ' (' .. table.concat(names, ', ') .. ')'
+				NetEvents:SendTo('bfvr:sync:gunmods', player, mag, side)
+			end
+		end
+	end
+end
+
 -- The pouches, 4 times a second: a VR player's magazine guns (the first two slots, magazines of 2 rounds or more) keep their spare rounds
 -- here; anyone else's go back into their guns.
 local EmptySwitch = require('__shared/emptyswitch')
@@ -924,6 +985,7 @@ end
 Events:Subscribe('UpdateManager:Update', function(deltaTime, updatePass)
 	if updatePass == UpdatePass.UpdatePass_PreSim then
 		stepPouches()
+		stepGunMods(deltaTime)
 		-- (#130) bots keep the game's reload of a dry gun: pressed for them while it's off (a flat player's own client Lua does theirs)
 		local now = SharedUtils:GetTimeMS()
 		for _, player in pairs(PlayerManager:GetPlayers()) do
@@ -966,8 +1028,10 @@ Events:Subscribe('Player:Left', function(player)
 	ammo.pouches[player.id] = nil
 	ammo.told[player.id] = nil
 	ammo.given[player.id] = nil
+	ammo.modsTold[player.id] = nil
 end)
 Events:Subscribe('Player:Respawn', function(player)
+	ammo.modsTold[player.id] = nil -- (told again: a client that loaded anew has none)
 	ammo.given[player.id] = nil -- (the new life has the loadout's guns, not what 'give' fitted)
 end)
 
@@ -1056,7 +1120,7 @@ end
 -- The VR directory (docs/MULTIPLAYER.md, server/vr-directory.ps1): while set, a heartbeat every 30 s says the server is up: its GUID,
 -- name, map, mode, players, VR players, the mod's version, open or by invite. No password, no address. Set over RCON by
 -- server/vu-server.ps1 directory from a file in the instance's Admin folder; the host's token is never answered back.
-local MOD_VERSION = '0.2.36' -- in step with mod.json (0.2.36: the launcher under a rifle told whatever is in the hands, bfvr.sync kit, #78; 0.2.35: the radio beacon let go of by hand stands beside a wall, #97; 0.2.34: a revive's guns told as the ones that went down, #72; 0.2.33: the client tells which weapon each slot holds, #72; 0.2.32: each magazine keeps its own rounds, #72; 0.2.2: bfvr.sync status for the launcher's Host page; 0.2.3: the client tells the round's objectives; 0.2.4: the fingers, #21; 0.2.5: a shell at a time, #38; 0.2.6: launchers and the M320's rounds, #39; 0.2.7: others' poses shown by snapshot interpolation; 0.2.8: the aim's pitch, flag 32, and the calm; 0.2.9: posing in several passes fixed, the pose stores probed, #66; 0.2.10: the poses tagged for the VR mod to keep through the animation, #66; 0.2.11: the gun on the sling (flag 64), the torso calmed, the server's recoil multiplier; 0.2.14: the points switch and bring, #68; 0.2.15: the mirror's kit, the weapon in the left hand, flag 128; 0.2.16: the mirror's attachments; 0.2.17: the left hand seated on the gun; 0.2.18: the held thing turned as the controller is, flags 256 and 512; 0.2.19: the objectives told again every 10 s, the flags' state right, the game's own objective icons off the HUD for a VR player who has them at the brow; 0.2.20: a VR player's own hits, kills and points told to them, #100; 0.2.21: the knife shown as the game's hand holds it, #119; 0.2.22: the game's screens told, #102; 0.2.23: a pending reload cancelled by a gun switch, #42; 0.2.24: the points' reason told, #104; 0.2.25: bfvr.sync bothealth, #125; 0.2.26: Rush's stations live only, teammates down told for a medic's revive marks; 0.2.27: a revive keeps the pouch when the game gives rounds back; 0.2.28: the game's own reload of an empty gun off for VR players, #130; 0.2.29: bfvr.sync suppression, a VR player's gun, #126; 0.2.30: the prompt told with the wrist panels off, a dropped kit taken by the hand, #23; 0.2.31: a Straight Pull Bolt told, #76)
+local MOD_VERSION = '0.2.37' -- in step with mod.json (0.2.37: the attachments' part in the recoil told to the VR mod, #78, bfvr.sync bothits, #125; 0.2.36: the launcher under a rifle told whatever is in the hands, bfvr.sync kit, #78; 0.2.35: the radio beacon let go of by hand stands beside a wall, #97; 0.2.34: a revive's guns told as the ones that went down, #72; 0.2.33: the client tells which weapon each slot holds, #72; 0.2.32: each magazine keeps its own rounds, #72; 0.2.2: bfvr.sync status for the launcher's Host page; 0.2.3: the client tells the round's objectives; 0.2.4: the fingers, #21; 0.2.5: a shell at a time, #38; 0.2.6: launchers and the M320's rounds, #39; 0.2.7: others' poses shown by snapshot interpolation; 0.2.8: the aim's pitch, flag 32, and the calm; 0.2.9: posing in several passes fixed, the pose stores probed, #66; 0.2.10: the poses tagged for the VR mod to keep through the animation, #66; 0.2.11: the gun on the sling (flag 64), the torso calmed, the server's recoil multiplier; 0.2.14: the points switch and bring, #68; 0.2.15: the mirror's kit, the weapon in the left hand, flag 128; 0.2.16: the mirror's attachments; 0.2.17: the left hand seated on the gun; 0.2.18: the held thing turned as the controller is, flags 256 and 512; 0.2.19: the objectives told again every 10 s, the flags' state right, the game's own objective icons off the HUD for a VR player who has them at the brow; 0.2.20: a VR player's own hits, kills and points told to them, #100; 0.2.21: the knife shown as the game's hand holds it, #119; 0.2.22: the game's screens told, #102; 0.2.23: a pending reload cancelled by a gun switch, #42; 0.2.24: the points' reason told, #104; 0.2.25: bfvr.sync bothealth, #125; 0.2.26: Rush's stations live only, teammates down told for a medic's revive marks; 0.2.27: a revive keeps the pouch when the game gives rounds back; 0.2.28: the game's own reload of an empty gun off for VR players, #130; 0.2.29: bfvr.sync suppression, a VR player's gun, #126; 0.2.30: the prompt told with the wrist panels off, a dropped kit taken by the hand, #23; 0.2.31: a Straight Pull Bolt told, #76)
 local directory = { url = nil, guid = nil, token = nil, join = 'invite', name = '', due = 0, sent = 0, ok = 0, last = 'off' }
 
 local function urlWord(text)
@@ -1259,7 +1323,7 @@ function ammo.giveGun(player, args)
 	player.soldier:ApplyCustomization(kit)
 	local w = gunOf(player)
 	if w ~= nil then
-		ammo.given[player.id] = { gun = w.name, straight = string.find(table.concat(fitted, ' '), 'StraightPull', 1, true) ~= nil }
+		ammo.given[player.id] = { gun = w.name, straight = string.find(table.concat(fitted, ' '), 'StraightPull', 1, true) ~= nil, parts = fitted }
 	end
 	return w and string.format('%s now holds %s %d/%d%s', player.name, w.name, w.primaryAmmo, w.secondaryAmmo,
 		#fitted > 0 and (' with ' .. table.concat(fitted, ', ')) or '') or 'given, nothing in hand'
@@ -1331,6 +1395,22 @@ RCON:RegisterCommand('bfvr.sync', RemoteCommandFlag.RequiresLogin, function(comm
 					at(sway, m .. '.dispersionMod.minAngleModifier'), at(sway, m .. '.dispersionMod.maxAngleModifier'),
 					at(sway, m .. '.dispersionMod.increasePerShotModifier'), at(sway, m .. '.dispersionMod.decreasePerSecondModifier'),
 					at(sway, m .. '.recoilMagnitudeMod'), at(sway, m .. '.recoilAngleMod'), at(sway, m .. '.lagYawMod'), at(sway, m .. '.lagPitchMod')))
+			end
+			-- (#78: what each attachment does to its recoil and spread while it's fitted, standing at the hip and at the sight: a GunSwayModifierData each)
+			local okMods, whyNot = pcall(function()
+				for _, m in ipairs(sway.modifiers) do
+					local line = 'mod ' .. ((string.gsub(UnlockAsset(m.unlockAsset).name, '^.*/', ''))) .. (m.onlyInSupportedShooting and ' (supported)' or '') ..
+						(m.onlyOnWeaponLightEnabled and ' (light on)' or '')
+					for _, which in ipairs({ 'standNoZoomModifier', 'standZoomModifier' }) do
+						line = line .. string.format(' %s=%s,%s,%s/%s/%s/%s', which == 'standZoomModifier' and 'zoom' or 'hip', at(m, which .. '.recoilMagnitudeMod'),
+							at(m, which .. '.recoilAngleMod'), at(m, which .. '.dispersionMod.minAngleModifier'), at(m, which .. '.dispersionMod.maxAngleModifier'),
+							at(m, which .. '.dispersionMod.increasePerShotModifier'), at(m, which .. '.dispersionMod.decreasePerSecondModifier'))
+					end
+					table.insert(out, line)
+				end
+			end)
+			if not okMods then
+				table.insert(out, 'mod ? ' .. tostring(whyNot))
 			end
 			for _, stance in ipairs({ 'stand', 'crouch', 'prone' }) do
 				for _, zoom in ipairs({ 'noZoom', 'zoom' }) do
@@ -1516,6 +1596,8 @@ RCON:RegisterCommand('bfvr.sync', RemoteCommandFlag.RequiresLogin, function(comm
 		bench.brought, bench.bringer, bench.hold = best.name, human.name, 6
 		return { 'OK', string.format('bring: %s (team %d, %.0f m off) moved %.1f m in front of %s, health %.0f', best.name, best.teamId, bestD,
 			distance, human.name, best.soldier.health) }
+	elseif what == 'gunmods' then
+		return { 'OK', 'gunmods: ' .. (ammo.modsLast or '-') }
 	elseif what == 'bothits' then
 		return { 'OK', string.format('bothits: at bot health %d%%: %d hits, asked %.1f, lost %.1f: %.3f of it', botHealth, botHits.n, botHits.asked, botHits.lost,
 			botHits.asked > 0 and botHits.lost / botHits.asked or 0) }

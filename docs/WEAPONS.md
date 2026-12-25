@@ -57,7 +57,7 @@ still to come for most of them.
 | M1014 | Shotgun | yes, its own fit | by hand | shells one at a time from the belly, each told to the server (#38, 2026-12-22) |
 | Saiga 12K | Shotgun | yes, its own fit | by hand |  |
 | 870 MCS | Shotgun | yes, its own fit | by hand | the pump by hand, shells one at a time from the belly (#77, 2026-12-23) |
-| USAS-12 | Shotgun | yes, its own fit | by hand | its plain magazine only: the extended one is the game's reload (usas12rows.h); by hand on our server 2026-12-23 |
+| USAS-12 | Shotgun | yes, its own fit | by hand | its plain and its extended magazine (usas12rows.h); by hand on our server 2026-12-23 and 2026-12-25 |
 | DAO-12 | Shotgun | yes, its own fit | by hand | shells one by one through its gate, the drum not wound (dao12rows.h); by hand on our server 2026-12-23 |
 | Mk11 Mod 0 | Sniper rifle | yes, its own fit | by hand |  |
 | M98B | Sniper rifle | yes, its own fit | by hand | straight in, held by its floor plate, its bolt turnbolt's (m98brows.h); by hand on our server 2026-12-23 |
