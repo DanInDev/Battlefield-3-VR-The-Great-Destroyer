@@ -13,6 +13,7 @@ answer launcher: 6/\d+/
 mark
 sim 0 left 0.037 -0.131 -0.514 0 0 0 over 0.3
 sim 0.6 left squeeze 1 over 0.05
+sim 1.6 save m26grip
 sim 1.9 left trigger 1
 sim 2.1 left trigger 0
 sim 2.9 left trigger 1

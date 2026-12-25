@@ -147,6 +147,8 @@ inline Result Step(State& s, const Frame& f) {
         return r;
     }
     if (std::exchange(s.away, 0.0f) > kAwayWait) {
+        if (s.live && s.expects == 0 && f.loaded == s.count - 1)  // (fired just before it was put away, told since)
+            s.count = f.loaded, s.live = false, s.spent = true;
         if (f.loaded != s.count)  // (another kit's, or loaded meanwhile: as a new one)
             s.have = false;
         s.pending = 0.0f, s.expects = 0, s.seen = f.loaded;

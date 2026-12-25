@@ -8572,7 +8572,7 @@ void RightGlove(skin::HandTargets& t, const float* fromHead, const float* toView
                            : lp && !(onM320 && gunPose == m320Space) ? g_onLauncherBy[1] && t.gun && skin::RigRestLeft(gameLeft, restKind) && restKind == (g_profile.id == gunprofile::kSmawId ? 0u : g_profile.id)
                                 : (g_supportingBy[1] || lp) && t.gun && (onM320 ? skin::GameLeftGripM320(gameLeft) : skin::GameLeftGrip(gameLeft));
     if (haveGuard) {
-        if (onM320) {
+        if (onM320 && !skin::HeldLauncherM26()) {  // (the M26's: the index as the game has it on its handle)
             if (!g_m320IndexFitted) {  // (fitted again only on a hold learned anew since, as the left's)
                 if (g_m320HaveFitOn && !std::memcmp(gameLeft[9], g_m320FitOn[0], sizeof(g_m320FitOn[0])) &&
                     !std::memcmp(gameLeft[19], g_m320FitOn[1], sizeof(g_m320FitOn[1])) && !std::memcmp(gameLeft[15], g_m320FitOn[2], sizeof(g_m320FitOn[2])))
@@ -12775,7 +12775,8 @@ void Update(const XrPosef& head) {
         if (g_gripBlend > 0.0f && haveGame) {
             // The game's grip, its fingers moving a little with the controller's (less stiff: user,
             // 2026-10-30), relative to its palm bone; blended from the controller's own fingers. On the grenade launcher's grip, the index finger on its trigger.
-            const bool onM320Trigger = s_glovesOnM320 && (!launcherHands || heldM320) && !pistolGrip;
+            // (Not the M26's: the index as the game has it on that handle, the M320's trigger isn't there.)
+            const bool onM320Trigger = s_glovesOnM320 && (!launcherHands || heldM320) && !pistolGrip && !skin::HeldLauncherM26();
             // Fitted again only on a hold learned anew since (a few thousand poses tried: a frame's spike at every take of the grip otherwise, the review 2026-11-05).
             if (onM320Trigger && !g_m320IndexFitted) {
                 if (g_m320HaveFitOn && !std::memcmp(game[9], g_m320FitOn[0], sizeof(g_m320FitOn[0])) && !std::memcmp(game[19], g_m320FitOn[1], sizeof(g_m320FitOn[1])) &&

@@ -267,6 +267,9 @@ int main() {
         q.Fire();
         q.f.active = false, q.Run(60), q.server = 6, q.f.active = true, q.Run(2);
         Check(q.r.ready && q.r.mag == m26::Mag::kIn, "12 back with another kit's: a new one");
+        Sim p(6);
+        p.f.active = false, p.server = 5, p.Run(60), p.f.active = true, p.Run(2);
+        Check(!p.r.ready && p.server == 5, "12 put away in the moment of the shot: the handle's still to be pulled");
     }
     {
         Sim s(6);

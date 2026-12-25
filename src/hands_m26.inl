@@ -188,7 +188,6 @@ m320::Result M26ByHand(const skin::HandTargets& t, const float* space, const flo
     if (out.spentSqueeze)
         g_freshBy[r.side] = false;
     if (r.shut && r.ready && r.side == 0 && f.hand[0].squeeze > 0.6f && !OnM320(0))  // (the right reached across to it: it isn't at its own hold there)
-       
         g_freshBy[r.side] = true;  // (home again and still held: the launcher's grip, its trigger fires the next one)
     // The glove on what it works. (The handle's on the left: a right hand reaching across works it as it is.)
     const bool hold = r.hold != m26::Hand::kFree && !(r.hold == m26::Hand::kHandle && r.side == 1);
