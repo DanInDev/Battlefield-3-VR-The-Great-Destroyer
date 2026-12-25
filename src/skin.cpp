@@ -108,6 +108,7 @@
 #include "lensaxes.h"
 #include "m320alone.h"
 #include "loose.h"
+#include "m26hand.h"
 #include "m320.h"
 #include "magvariant.h"
 #include "m249rows.h"
@@ -7429,6 +7430,7 @@ bool StartDrop(bool fromHand = false, const float* velocityView = nullptr, float
 // declared before ReadWeaponSelection). ----
 enum LooseKind { kLooseRifleMag = 1, kLooseHeldMag = 2, kLooseM320Case = 3, kLooseSmawCase = 4 /* hands.cpp's from rocket.cpp's fall */,
                  kLooseGun = 5 /* hands.cpp's: the rifle let go of, drawn by its own draws (HandTargets::gunLying), never by a copy here */,
+                 kLooseM26Mag = 7 /* hands_m26.inl's: the M26's magazine, drawn by its own draws */,
                  kLooseShell = 6 /* hands.cpp's: a shotgun's shell let go of or thrown out by the bolt, drawn with the gun's own shell draw (DrawHeldPart) */ };
 // The launcher's round as its mesh draws it (its bone's vertices' space: its base's middle at (0.0003, -0.0584, 0.2795), along +z, 11.9 cm long, 5.1 cm across: the mesh
 // dump placed at the bone's rest) into the case's own space as loose has it (its base's middle at 0, along +z).
@@ -15797,11 +15799,12 @@ bool DrawHeldPart(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, I
     int shellBone = -1;
     float shellPoses[3][12];
     int shellPoseCount = 0;
+    bool m26HandShell = true;    // (the M26's magazine in the hand: a shell at its top)
     bool m320HandRound = false;  // the M320 under it: a round in the hand (skin_launcherpart.inl)
     float m320HandRoundPose[12];
     auto drawShells = [&] {
-        if (underbarrel::M320Draw(count, start) || underbarrel::Gp30Draw(count, start))
-            DrawHeldM320Rounds(which, ctx, count, start, base, u.resource, m320HandRound, m320HandRoundPose, placing);
+        if (underbarrel::M320Draw(count, start) || underbarrel::Gp30Draw(count, start) || underbarrel::M26Draw(count, start))
+            DrawHeldM320Rounds(which, ctx, count, start, base, u.resource, m320HandRound, m320HandRoundPose, m26HandShell, placing);
         if (!shellTube || shellBone < 0)
             return;
         thread_local std::vector<uint8_t> t_shell;
@@ -15910,11 +15913,12 @@ bool DrawHeldPart(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, I
         if (colour || depth)
             RigFor(bodyOfKind);
         skin::HandTargets t = g_hands;
-        if ((underbarrel::M320Draw(count, start) || underbarrel::Gp30Draw(count, start)) && (m320HandRound = t.m320HandRound)) {
+        if ((underbarrel::M320Draw(count, start) || underbarrel::Gp30Draw(count, start) || underbarrel::M26Draw(count, start)) && (m320HandRound = t.m320HandRound)) {
             if (skin::HandTargets here = t; ToArms(here, ctx))
                 std::memcpy(m320HandRoundPose, here.m320HandRoundPose, sizeof(m320HandRoundPose));
             else
                 m320HandRound = false;
+            m26HandShell = t.m26Shell;
         }
         // Put away, or its hand not seen at a place (stowed): drawn nowhere, never where the game holds it, whichever gun the game draws (the stamps and RigFor above
         // still say which it is). Only what rides this draw and isn't the gun: its magazines lying (loose, and the old fall's), one in a hand.
@@ -16340,6 +16344,9 @@ bool DrawHeldPart(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, I
         const bool gp30Draw = underbarrel::Gp30Draw(count, start);  // (#78: the GP-30, loaded at its muzzle)
         if (gp30Draw && t.gun && exact)
             NoteHeldGp30(kind.bodyIndices, inverse, game, count, start);
+        const bool m26Draw = underbarrel::M26Draw(count, start);  // (... the M26, a box magazine and a handle)
+        if (m26Draw && t.gun && exact)
+            NoteHeldM26(kind.bodyIndices, inverse, game, count, start);
         if (t.gun && !colour && !depth && g_gunPartLog.load(std::memory_order_relaxed))
             NotePartPath('M', kind.bodyIndices, count, start);  // (#47)
         const float* drawnFrom = game;  // the bones it's drawn from: the game's now, or as a hand last held it
@@ -16368,6 +16375,8 @@ bool DrawHeldPart(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, I
             PlaceHeldM320(t, kind.bodyIndices, t.launcherPose, count, start, bones);
         if (gp30Draw)
             PlaceHeldGp30(t, kind.bodyIndices, t.launcherPose, bones);
+        if (m26Draw)
+            PlaceHeldM26(t, kind.bodyIndices, t.launcherPose, count, bones);
         // A suppressor drawn on it (suppressors.h: on a gun with a row), in a hand or not: its muzzle the suppressor's front while it's drawn (HeldSuppressor).
         if (!colour && !depth && kind.bodyIndices && suppressors::IsDraw(count, start, base) && suppressors::On(kind.bodyIndices)) {
             g_suppressorFrame = frameNow ? frameNow : 1;
@@ -20051,6 +20060,11 @@ bool HeldLauncherMuzzle() {
     return g_heldLauncherMuzzle && g_heldM320Kind == g_heldKind.load(std::memory_order_relaxed);
 }
 
+bool HeldLauncherM26() {
+    std::lock_guard lock(g_handsMutex);
+    return g_heldLauncherM26 && g_heldM320Kind == g_heldKind.load(std::memory_order_relaxed);
+}
+
 bool HeldM320Mount(float* mount) {
     if (!HeldDrawnLast() || !g_launcherHands.load(std::memory_order_relaxed))  // (never HeldByHand: its magazine is locked with the launcher selected)
         return false;
@@ -20086,6 +20100,10 @@ bool GameLeftGripM320(float (*bones)[12]) {
     std::lock_guard lock(g_handsMutex);
     if (held && g_heldLauncherMuzzle && g_heldM320Kind == g_heldKind.load(std::memory_order_relaxed)) {  // (the GP-30's own, #78)
         gp30::Grip(bones);
+        return true;
+    }
+    if (held && g_heldLauncherM26 && g_heldM320Kind == g_heldKind.load(std::memory_order_relaxed)) {  // (the M26's: on its handle)
+        std::memcpy(bones, m26::kGripOnBody, sizeof(m26::kGripOnBody));
         return true;
     }
     if (!g_haveGameLeftM320 && !g_m320GripLoadTried)

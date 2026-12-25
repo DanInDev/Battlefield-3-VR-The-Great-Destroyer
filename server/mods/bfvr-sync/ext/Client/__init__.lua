@@ -29,7 +29,7 @@ local relay = { since = 0, sent = 0, received = 0 }
 local others = {} -- [name] = { target = pose, shown = pose, at = ms }
 local applied = { frames = 0, last = '-', error = nil }
 
-local magazines = { outs = nil, ins = nil, reloads = nil, shells = nil, glIns = nil, glOuts = nil, sent = 0, taps = 0, set = 0, last = '-' }
+local magazines = { outs = nil, ins = nil, reloads = nil, shells = nil, glIns = nil, glOuts = nil, glMagOut0 = nil, glMagOut1 = nil, glMagIns = nil, sent = 0, taps = 0, set = 0, last = '-' }
 
 -- The second line's counts: the first seen is where we start; each one more than last time is a magazine to tell the server about.
 local function magazineCounts(line)
@@ -42,6 +42,8 @@ local function magazineCounts(line)
 		table.insert(more, tonumber(word))
 	end
 	local shells, glIns, glOuts = more[1], more[2], more[3]
+	-- (then the M26's magazine out with 0 or 1 left in its chamber, and in, #78)
+	local glMagOut0, glMagOut1, glMagIns = more[4], more[5], more[6]
 	if outs == nil or ins == nil or reloads == nil then
 		return
 	end
@@ -59,7 +61,8 @@ local function magazineCounts(line)
 			NetEvents:Send('bfvr:sync:ammo', 'reload')
 			magazines.sent = magazines.sent + 1
 		end
-		for _, c in ipairs({ { 'shells', shells, 'shell' }, { 'glOuts', glOuts, 'glout' }, { 'glIns', glIns, 'glin' } }) do
+		for _, c in ipairs({ { 'shells', shells, 'shell' }, { 'glOuts', glOuts, 'glout' }, { 'glIns', glIns, 'glin' },
+			{ 'glMagOut0', glMagOut0, 'glmagout0' }, { 'glMagOut1', glMagOut1, 'glmagout1' }, { 'glMagIns', glMagIns, 'glmagin' } }) do
 			local before = magazines[c[1]]
 			if c[2] ~= nil and before ~= nil then
 				for _ = before + 1, c[2] do
@@ -70,6 +73,7 @@ local function magazineCounts(line)
 		end
 	end
 	magazines.outs, magazines.ins, magazines.reloads, magazines.shells, magazines.glIns, magazines.glOuts = outs, ins, reloads, shells, glIns, glOuts
+	magazines.glMagOut0, magazines.glMagOut1, magazines.glMagIns = glMagOut0, glMagOut1, glMagIns
 end
 
 -- A grenade's throw from the VR mod (#54, src/throwwire.h): the third line "throw <seq> vl vu vf ol ou of [what]" (body frame; what a gadget's kind, #97). The first seq seen
@@ -1021,7 +1025,7 @@ Events:Subscribe('Level:Destroy', function()
 end)
 
 -- The server mod's version for the VR mod (docs/MULTIPLAYER.md: the same build on every side): told every 30 s, the DLL logs a change.
-local MOD_VERSION = '0.2.37' -- in step with mod.json and the server part's (gunslotstest s10)
+local MOD_VERSION = '0.2.38' -- in step with mod.json and the server part's (gunslotstest s10)
 local versionDue = 0
 
 -- The server's recoil multiplier (bfvr.sync recoil, the host's launcher): told to the VR mod with the version, and at once when it changes.

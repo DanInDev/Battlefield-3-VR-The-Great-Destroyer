@@ -92,7 +92,7 @@ std::atomic<unsigned> g_served{0};
 std::atomic<bool> g_started{false};
 std::atomic<bool> g_roundOver{false};
 std::atomic<bool> g_pointsShown{true};  // (bfvr.sync points: GET /hud/points/<1|0>)
-std::atomic<unsigned> g_magOuts{0}, g_magIns{0}, g_reloads{0}, g_shells{0}, g_glIns{0}, g_glOuts{0};  // (shells #38; the M320's rounds #39)
+std::atomic<unsigned> g_magOuts{0}, g_magIns{0}, g_reloads{0}, g_shells{0}, g_glIns{0}, g_glOuts{0}, g_glMagIns{0}, g_glMagOuts[2]{};  // (shells #38; the M320's rounds #39)
 // The grenade's throw (#54): its line under g_lock, the server's answer (the seq answered, and whether written).
 throwwire::Throw g_throw;
 unsigned g_throwSeq = 0;
@@ -387,9 +387,9 @@ void Answer(SOCKET client) {
         std::lock_guard<std::mutex> hold(g_lock);
         const bool replaying = !g_replay.empty();
         if (replaying || (!g_line.empty() && GetTickCount64() - g_at < 500)) {
-            char counts[192];
-            int n = std::snprintf(counts, sizeof(counts), "\nammo %u %u %u %u %u %u\n", g_magOuts.load(), g_magIns.load(), g_reloads.load(),
-                                  g_shells.load(), g_glIns.load(), g_glOuts.load());
+            char counts[256];
+            int n = std::snprintf(counts, sizeof(counts), "\nammo %u %u %u %u %u %u %u %u %u\n", g_magOuts.load(), g_magIns.load(), g_reloads.load(),
+                                  g_shells.load(), g_glIns.load(), g_glOuts.load(), g_glMagOuts[0].load(), g_glMagOuts[1].load(), g_glMagIns.load());
             if (n <= 0 || !throwwire::Format(counts + n, sizeof(counts) - n, g_throwSeq, g_throw))
                 counts[n > 0 ? n - 1 : 0] = 0;  // (the throw's line only when it fits: the ammo line's as before)
             body = (replaying ? g_replay[poserec::At(g_replay, GetTickCount64() - g_replayFrom, g_replayLoop)].text : g_line) + counts;
@@ -479,6 +479,10 @@ void NoteShell() {
 
 void NoteUnderbarrel(bool in) {
     ++(in ? g_glIns : g_glOuts);
+}
+
+void NoteLauncherMagazine(bool in, int chambered) {
+    ++(in ? g_glMagIns : g_glMagOuts[chambered > 0 ? 1 : 0]);
 }
 
 bool ServerLauncher(int& loaded, int& spare, int& holds) {

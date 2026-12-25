@@ -1752,8 +1752,8 @@ void UpdateLauncherHand(ULONGLONG now, int onGrip, bool freshPull) {
     in.gripPull = freshPull;
     const int fireHand = hands::FireHand();
     in.rifleTrigger = fireHand >= 0 && fireHand != onGrip && g_m320Pulled[fireHand];
-    in.byHand = m320::ByHand() && ammo::LauncherHolds() == 1;
-    in.ready = m320::FireReady();
+    in.byHand = hands::LauncherByHand();
+    in.ready = hands::LauncherReady();
     in.loaded = ammo::M320Loaded();
     in.pressed = std::exchange(g_launcherPressed, false);
     const bool was = g_launcherOut.fire;
