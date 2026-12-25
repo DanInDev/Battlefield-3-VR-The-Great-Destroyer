@@ -260,12 +260,32 @@ end
 -- The bots' health (the owner 2026-12-21, #125: the host sets it from the launcher; vars.soldierHealth is everyone's): in percent of a soldier's,
 -- 20-300. A bot (fun-bots': onlineId 0) takes the damage divided by it, so 200 takes twice the hits. 'bfvr.sync bothealth <20..300>'.
 local botHealth = 100
+-- (The hits on bots since it was last set, for 'bfvr.sync bothits': what the game asked for against the health lost by the next tick. A hit that kills, or a
+-- second one on the same bot within the tick, isn't counted. Bots shoot each other, so a bench can read it with nobody aiming.)
+local botHits = { n = 0, asked = 0, lost = 0, waiting = {} }
 Hooks:Install('Soldier:Damage', 2, function(hook, soldier, info, giverInfo)
-	if botHealth == 100 or soldier == nil or soldier.player == nil or soldier.player.onlineId ~= 0 or info.damage <= 0 then
+	if soldier == nil or soldier.player == nil or soldier.player.onlineId ~= 0 or info.damage <= 0 then
+		return
+	end
+	local name = soldier.player.name
+	botHits.waiting[name] = botHits.waiting[name] == nil and { asked = info.damage, before = soldier.health } or false
+	if botHealth == 100 then
 		return
 	end
 	info.damage = info.damage * 100 / botHealth
 	hook:Pass(soldier, info, giverInfo)
+end)
+Events:Subscribe('Engine:Update', function()
+	if next(botHits.waiting) == nil then
+		return
+	end
+	for name, hit in pairs(botHits.waiting) do
+		local p = PlayerManager:GetPlayerByName(name)
+		if hit and p ~= nil and p.soldier ~= nil and p.soldier.isAlive and p.soldier.health > 0 and p.soldier.health < hit.before then
+			botHits.n, botHits.asked, botHits.lost = botHits.n + 1, botHits.asked + hit.asked, botHits.lost + hit.before - p.soldier.health
+		end
+	end
+	botHits.waiting = {}
 end)
 
 -- Bench aids for the game's kill and points messages (issue #68): the last kills, newest first, and the soldier 'bfvr.sync bring' moved in
@@ -1372,6 +1392,7 @@ RCON:RegisterCommand('bfvr.sync', RemoteCommandFlag.RequiresLogin, function(comm
 				return { 'InvalidArguments', 'bfvr.sync bothealth <20..300> (percent of a soldier\'s health; 100 as everyone)' }
 			end
 			botHealth = math.floor(v + 0.5)
+			botHits.n, botHits.asked, botHits.lost, botHits.waiting = 0, 0, 0, {}
 		end
 		return { 'OK', string.format('bot health %d%%', botHealth) }
 	elseif what == 'points' then
@@ -1495,6 +1516,9 @@ RCON:RegisterCommand('bfvr.sync', RemoteCommandFlag.RequiresLogin, function(comm
 		bench.brought, bench.bringer, bench.hold = best.name, human.name, 6
 		return { 'OK', string.format('bring: %s (team %d, %.0f m off) moved %.1f m in front of %s, health %.0f', best.name, best.teamId, bestD,
 			distance, human.name, best.soldier.health) }
+	elseif what == 'bothits' then
+		return { 'OK', string.format('bothits: at bot health %d%%: %d hits, asked %.1f, lost %.1f: %.3f of it', botHealth, botHits.n, botHits.asked, botHits.lost,
+			botHits.asked > 0 and botHits.lost / botHits.asked or 0) }
 	elseif what == 'kills' then
 		-- (bfvr.sync kills: the last few kills on the server, killer, victim and weapon, newest first: a bench check of #68)
 		if #bench.kills == 0 then
