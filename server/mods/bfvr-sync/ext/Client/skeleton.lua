@@ -1144,6 +1144,12 @@ function S.apply(soldier, pose, parts)
 		return 'no pose'
 	end
 	local f = frameOf(soldier, parts.byTransform)
+	if parts.seat and m[ids.head] ~= nil then
+		-- (a vehicle's seat, issue #24: about the animated head's own axes, x up, y forward, z left (measured in the Growler, 2026-12-25): they
+		-- tilt with the vehicle and turn with a gunner, where the soldier's yaw and the world's up don't)
+		local r = m[ids.head].r
+		f = { up = Q.rotate(r, Q.v(1, 0, 0)), forward = Q.rotate(r, Q.v(0, 1, 0)), left = Q.rotate(r, Q.v(0, 0, 1)) }
+	end
 	local done = {}
 	pose.calmState = pose.calmState or {}
 	local calmState = pose.calmState
@@ -1380,6 +1386,28 @@ function S.describe(soldier)
 		table.insert(axes, S.nameOf(bone) .. ' x' .. words[1] .. ' y' .. words[2] .. ' z' .. words[3])
 	end
 	return table.concat(parts, ' ') .. ' | weapon ' .. chainOf(ids.weapon) .. ' | axes in left/up/forward: ' .. table.concat(axes, '; ')
+end
+
+-- A seated soldier (issue #24): the synced yaw, the transform's left/up/forward and the head's and the upper spine's own axes in the world.
+function S.describeSeat(soldier)
+	local ragdoll = soldier.ragdollComponent
+	if ragdoll == nil or not loadHierarchy() then
+		return nil
+	end
+	local w = soldier.worldTransform
+	local words = { string.format('yaw=%.2f left=%.2f,%.2f,%.2f up=%.2f,%.2f,%.2f fwd=%.2f,%.2f,%.2f', soldier.authoritativeYaw or 0, w.left.x, w.left.y,
+		w.left.z, w.up.x, w.up.y, w.up.z, w.forward.x, w.forward.y, w.forward.z) }
+	for _, bone in ipairs({ S.ids.head, S.ids.spine2 }) do
+		local _, r = rawWorld(ragdoll, bone)
+		if r == nil then
+			return nil -- (not drawn: a closed vehicle)
+		end
+		for i, a in ipairs({ Q.v(1, 0, 0), Q.v(0, 1, 0), Q.v(0, 0, 1) }) do
+			local v = Q.rotate(r, a)
+			table.insert(words, string.format('%s%s=%.2f,%.2f,%.2f', S.nameOf(bone), ({ 'X', 'Y', 'Z' })[i], v.x, v.y, v.z))
+		end
+	end
+	return table.concat(words, ' ')
 end
 
 return S

@@ -71,6 +71,8 @@ bool GunSlotsTold(gunslots::Slots& out);
 
 // The client Lua asked for the pose within the last ms milliseconds (the server mod is there to take a magazine's count).
 bool PolledWithin(unsigned ms);
+// This player sits in a vehicle's seat, as the client Lua's last poll said (GET /pose/seat, bfvr-sync 0.2.39 or later; #24). Any thread.
+bool Seated();
 
 // The round's objectives as the client Lua last told them (GET /objectives/..., every 2 s on a change: objmarks.h), told within maxAgeMs
 // (the Lua tells nothing while they stay the same: a long age is fine). Any thread.

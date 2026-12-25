@@ -950,12 +950,21 @@ void RecordGripTurns(const XrPosef& aim, const XrPosef& left, const XrPosef& rig
 
 // Together mode: this player's head and hands for the others (posewire.h, posebridge.h), from the room-space poses of this frame.
 void PublishPose(const XrPosef& head) {
+    static unsigned seq = 0;
+    char line[256];
     auto of = [](const XrPosef& p) {
         posewire::Pose out;
         out.q = {p.orientation.x, p.orientation.y, p.orientation.z, p.orientation.w};
         out.p = {p.position.x, p.position.y, p.position.z};
         return out;
     };
+    if (posebridge::Seated()) {
+        posewire::Wire seat;
+        if (posewire::MakeSeated(of(head), seat))
+            if (const int n = posewire::Format(line, sizeof(line), ++seq, GetTickCount64(), seat))
+                posebridge::Publish(line, n);
+        return;
+    }
     XrPosef aimPose, hand[2];
     const bool aim = input::AimPose(aimPose);
     const bool tracked[2] = {input::HandPose(0, hand[0]), input::HandPose(1, hand[1])};
@@ -1005,8 +1014,6 @@ void PublishPose(const XrPosef& head) {
         const posewire::Qn lq = input::AimFromGrip(0, hand[0], leftAim) ? posewire::Qn{leftAim.orientation.x, leftAim.orientation.y, leftAim.orientation.z, leftAim.orientation.w} : l.q;
         wire.leftTurn = posewire::Normal(posewire::Mul(posewire::Conj(a.q), lq));
     }
-    static unsigned seq = 0;
-    char line[256];
     if (const int n = posewire::Format(line, sizeof(line), ++seq, GetTickCount64(), wire))
         posebridge::Publish(line, n);
 }

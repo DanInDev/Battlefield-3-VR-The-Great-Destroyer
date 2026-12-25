@@ -160,7 +160,10 @@ local function poll(now)
 		return
 	end
 	bridge.inFlight = true
-	Net:GetHTTPAsync(config.url, function(response)
+	-- (in a vehicle's seat the VR mod gives the head's turn from the seat's forward, not from the aim: issue #24; an older one takes the same path as /pose)
+	local me = PlayerManager:GetLocalPlayer()
+	local seat = me ~= nil and me.soldier ~= nil and me.inVehicle
+	Net:GetHTTPAsync(seat and config.url .. '/seat' or config.url, function(response)
 		bridge.inFlight = false
 		local t = SharedUtils:GetTimeMS()
 		local pose = response ~= nil and response.status == 200 and parse(response.body) or nil
@@ -1025,7 +1028,7 @@ Events:Subscribe('Level:Destroy', function()
 end)
 
 -- The server mod's version for the VR mod (docs/MULTIPLAYER.md: the same build on every side): told every 30 s, the DLL logs a change.
-local MOD_VERSION = '0.2.38' -- in step with mod.json and the server part's (gunslotstest s10)
+local MOD_VERSION = '0.2.39' -- in step with mod.json and the server part's (gunslotstest s10)
 local versionDue = 0
 
 -- The server's recoil multiplier (bfvr.sync recoil, the host's launcher): told to the VR mod with the version, and at once when it changes.
@@ -1346,6 +1349,16 @@ Events:Subscribe('Engine:Update', function(deltaTime)
 		local ok, entity = pcall(function() return stand.controlledControllable end)
 		table.insert(probe, 'controlled=' .. (ok and tostring(entity ~= nil) or 'error'))
 		table.insert(lines, table.concat(probe, ' '))
+	end
+	-- (issue #24: every seated soldier drawn: its synced yaw, its transform's axes and its head's own axes, to see which frame the seat holds)
+	for _, player in pairs(PlayerManager:GetPlayers()) do
+		local soldier = player.soldier
+		if soldier ~= nil and player.inVehicle then
+			local ok, text = pcall(S.describeSeat, soldier)
+			if text ~= nil then
+				table.insert(lines, 'seated ' .. player.name .. ': ' .. tostring(text))
+			end
+		end
 	end
 	if stand ~= nil and stand.soldier ~= nil then
 		about(stand)

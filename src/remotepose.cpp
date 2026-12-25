@@ -56,6 +56,46 @@ std::atomic<int> g_lastCount{0};
 char g_lastTagged[160] = {};  // (the last tagged copy's bones, for the log; written under g_mutex)
 bool g_tried = false, g_hooked = false;
 
+// Research (weapon.txt "posewho 1", #24): every pose copied in the last second, once a second: whose is a seated soldier's.
+struct Seen {
+    uintptr_t job, bones;
+    int count;
+    long copies;
+    ULONGLONG taggedAt;
+    float neck[4], head[4];
+};
+std::atomic<bool> g_who{false};
+std::unordered_map<uintptr_t, Seen> g_seen;  // by bone array; under g_mutex
+
+void NoteSeen(void* job, uint8_t* pose, const float* bones, int count, bool tagged, ULONGLONG now) {
+    std::lock_guard lock(g_mutex);
+    Seen& s = g_seen[reinterpret_cast<uintptr_t>(bones)];  // (the pose and the job are on the worker's stack)
+    s.job = reinterpret_cast<uintptr_t>(job), s.bones = reinterpret_cast<uintptr_t>(pose), s.count = count, ++s.copies;
+    if (tagged)
+        s.taggedAt = now;
+    if (count > 45) {
+        std::memcpy(s.neck, bones + 8 * 43 + 4, sizeof(s.neck));
+        std::memcpy(s.head, bones + 8 * 45 + 4, sizeof(s.head));
+    }
+}
+
+void SayWho(ULONGLONG now) {
+    std::lock_guard lock(g_mutex);
+    for (auto it = g_seen.begin(); it != g_seen.end();) {
+        Seen& s = it->second;
+        if (!s.copies) {
+            it = g_seen.erase(it);
+            continue;
+        }
+        Log("Pose who: bones %08X job %08X pose %08X count %d copies %ld tagged %s head %.3f %.3f %.3f %.3f neck %.3f %.3f %.3f %.3f",
+            static_cast<unsigned>(it->first), static_cast<unsigned>(s.job), static_cast<unsigned>(s.bones), s.count, s.copies,
+            s.taggedAt && now - s.taggedAt < 1500 ? "now" : s.taggedAt ? "before" : "never", s.head[0], s.head[1], s.head[2], s.head[3], s.neck[0],
+            s.neck[1], s.neck[2], s.neck[3]);
+        s.copies = 0;
+        ++it;
+    }
+}
+
 void __cdecl CopyHook(void* job, uint8_t* pose) {
     if (!g_on.load(std::memory_order_relaxed)) {
         g_original(job, pose);
@@ -98,6 +138,8 @@ void __cdecl CopyHook(void* job, uint8_t* pose) {
             kept = found->second.get();
     }
     g_original(job, pose);
+    if (g_who.load(std::memory_order_relaxed))
+        NoteSeen(job, pose, bones, count, tagged != 0, now);
     if (!kept)
         return;
     g_tagged.fetch_add(tagged, std::memory_order_relaxed);
@@ -150,6 +192,8 @@ void OnFrame() {
     if (now - s_last < 1000)
         return;
     s_last = now;
+    if (g_who.load())
+        SayWho(now);
     const long calls = g_calls.exchange(0), tagged = g_tagged.exchange(0), restored = g_restored.exchange(0);
     size_t poses = 0;
     char last[sizeof(g_lastTagged)] = {};
@@ -174,6 +218,11 @@ void OnFrame() {
 void SetOn(bool on) {
     g_on = on;
     Log("Remote poses: %s", on ? "on" : "off (the animation's own pose drawn on simulation frames)");
+}
+
+void SetWho(bool on) {
+    if (g_who.exchange(on) != on)
+        Log("Pose who: %s", on ? "on" : "off");
 }
 
 }  // namespace remotepose

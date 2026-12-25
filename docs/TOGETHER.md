@@ -242,7 +242,7 @@ RCON commands of the server mod (`server\vu-server.ps1 rcon bfvr.sync ...`):
 | `set wrists on\|off` | the wrists' turns sent to the others (default on) |
 | `set held on\|off` | (0.2.18, default on) what a VR player holds turned as their controller is: the gun along the ray with the wrist's roll (not the animation's roll kept), the knife (flag 256) as the game's hand holds it, the blade out past the little finger (along the ray before 0.2.21, #119) and the M67 (flag 512) upright in the hand, both at the hand's palm, as the player's own view draws them (`itemrows.h`); an M67 in the left by the left controller's own aim. The report's `held:` line: the drawn weapon bone against the frame written, and where it points. Off: the gun's forward turned to the aim alone, the items where the animation holds them |
 | `set gunseat on\|off` | (0.2.17, default on) a VR player's left hand on the gun (flag 16) drawn where the game's own animation grips that gun (its handguard, or the foregrip when fitted), carried with the gun, instead of at the controller's place; only when that seat is within 35 cm of it (not during the animation's reload). The report's pose shows `+seat<N>cm` (how far the controller's place was) or `+free<N>cm`. Bench 2026-12-16, `fake ready`: the M16A4 with a foregrip 7-8 cm, the M1911 14 cm |
-| `stand seat [n] [near]` / `stand unseat` | VR_Stand into seat n (0 the driver) of the vehicle nearest the human (`near`: the human moved 4 m beside it); a map with vehicles (`mapList.add MP_011 ConquestSmall0 1`, `runNextRound`; the bench map MP_Subway has none) (#24) |
+| `stand seat [n] [near\|me\|-] [kind]` / `stand unseat [me]` | VR_Stand (`me`: the human) into seat n (0 the driver) of the nearest vehicle, or the nearest whose kind has that word (`growler`, `vdv`; a word nothing matches lists the level's vehicles). `near` moves the human 4 m beside it. Use an open vehicle: a tank's crew is never drawn and has no skeleton. Conquest maps: `mapList.add MP_007 ConquestSmall0 1`, `runNextRound` |
 | `set seats on\|off` | a seated VR player's head posed (default on; nothing shows yet, #24) |
 | `set fingers on\|off` | the fingers (grip and trigger) sent and shown (default on, #21) |
 | `set bones on` | the report lists the finger bones under each hand, VR_Stand's finger axes measured and the bends it holds now (#21) |
@@ -293,6 +293,13 @@ tag 1` turns it off); the hook remembers the tagged bones before the copy and pu
 goes back to the animation). Bench, still pose, 4 runs each: the figure's pops 0.57-0.90% of its pixels a frame untagged,
 0.00-0.01% tagged (frames with a pop: 47-57 against 0), the same as an unposed stand-in; a sweeping pose 0.62-0.70% against
 0.01-0.02%, moving smoothly. The world store's hand popped 3 frames of 139 (54 before). `remotepose 0` in `weapon.txt` turns it off.
+
+**In a vehicle's seat (#24, bfvr-sync 0.2.39).** The head alone is posed; the hands stay the seat's (the wheel, the gun). The receiver turns the head about the
+animated head bone's own axes (x up, y forward, z left, measured in the Growler), which tilt with the vehicle and turn with a gunner. The sender's client asks for
+`/pose/seat` while it sits in one, and the VR mod then gives the head's turn from the room's forward, which is the seat's in the view, not from the right hand's
+aim. Measured on Caspian Border, 2026-12-25: a hand turned 40 degrees sent -0.696 rad before and 0 after; the gunner's head turned 39.8 of 40 degrees, the driver's
+pitch 30 and roll 20 as sent, on a jeep tilted 8 degrees. The note of 2026-12-14 that a seated soldier's bones can't be read was true only of the tanks it was tried
+in: the game doesn't draw a closed vehicle's crew. It doesn't pose a soldier out of view either, so keep the seat in the picture when measuring.
 
 The VR mod's pose endpoint answers `503` until a headset pose is there (`curl http://127.0.0.1:47290/pose`).
 

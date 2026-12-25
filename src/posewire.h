@@ -160,6 +160,17 @@ inline bool Make(const Pose& head, const Pose* aim, const Pose* leftHand, const 
     return std::isfinite(out.yaw) && std::isfinite(out.pitch) && std::isfinite(out.roll);
 }
 
+// In a vehicle's seat (#24): the head's turn from the room's forward (-z), which the view has along the seat's own; never from the right hand's aim: the
+// body follows that aim on foot, but sits still here, and a hand moved would turn the head the others see. The head alone, the hands are the seat's.
+inline bool MakeSeated(const Pose& head, Wire& out) {
+    const Pose seat{};
+    out = {};
+    if (!Make(head, &seat, nullptr, nullptr, out))
+        return false;
+    out.hasAim = false;
+    return true;
+}
+
 // An untracked hand rests at the side (as an arm hangs): the Lua then bends the arm to there.
 constexpr V kLeftRest = {0.22f, -0.55f, 0.05f}, kRightRest = {-0.22f, -0.55f, 0.05f};
 
