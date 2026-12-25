@@ -55,7 +55,11 @@ function Lives.Update(deltaTime)
 	end
 	if waiting ~= nil then
 		waiting = waiting + deltaTime
-		local done = waiting >= WAIT
+		local late = waiting >= WAIT
+		if late then
+			waiting = nil -- (first, so that nothing that goes wrong below can hold the counts back for good)
+		end
+		local done = late
 		if word ~= nil and not word.revived then
 			done, same = true, {} -- (its guns are their own)
 		elseif word ~= nil then
@@ -65,6 +69,8 @@ function Lives.Update(deltaTime)
 				if weapon ~= nil and was[slot] ~= nil and was[slot].name == weapon.name then
 					same[numberOf(weapon)] = was[slot].serial
 					here = here and weapon.primaryAmmo >= word.loaded[slot]
+				elseif weapon == nil and was[slot] ~= nil then
+					here = false -- (not here yet)
 				end
 			end
 			done = done or here
@@ -72,7 +78,7 @@ function Lives.Update(deltaTime)
 		if not done then
 			return
 		end
-		Lives.last = string.format('%s, told after %.2f s', word == nil and 'the server said nothing' or word.revived and 'a revive' or 'a new life', waiting)
+		Lives.last = string.format('%s, told after %.2f s', word == nil and 'the server said nothing' or word.revived and 'a revive' or 'a new life', waiting or WAIT)
 		waiting = nil
 	end
 	for slot = 1, 2 do

@@ -14,4 +14,11 @@ bench set "heldtest 1"
 log 9 Trigger finger: off the trigger, along the frame
 log 9 Held magazine: (rocked|slid|pushed|clicked|went) ?\w* ?home
 log 9 Trigger finger: back on the trigger
+# The charging handle: a hand on it carries nothing, and the finger stays off all the same
+# (going off is told once a grip; coming back is told only when it was off).
+bench set "heldtest 0"
+wait 2
+bench set "heldtest 3"
+log 9 Held magazine: the fist closed on the lever
+log 9 Trigger finger: back on the trigger
 bench set "heldtest 0"

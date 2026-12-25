@@ -120,13 +120,16 @@ inline int Calls(const Api& api, uintptr_t state, char* text, size_t size) {
 }
 
 // Both together for the crash's stack; 0 when no Lua is on it.
-inline int Tell(const Api& api, const uintptr_t* words, int count, char* text, size_t size) {
+inline int Tell(const Api& api, const uintptr_t* words, int count, char* text, size_t size, uintptr_t* found = nullptr) {
     for (int skip = 0; skip < 6; ++skip) {
         const uintptr_t state = StateIn(words, count, skip);
         if (!state)
             break;
-        if (const int told = Calls(api, state, text, size))
+        if (const int told = Calls(api, state, text, size)) {
+            if (found)
+                *found = state;
             return told;
+        }
     }
     text[0] = 0;
     return 0;
@@ -144,6 +147,70 @@ inline bool Through(HMODULE module, const uintptr_t* words, int count) {
         if (words[i] - base < nt->OptionalHeader.SizeOfImage)
             return true;
     return false;
+}
+
+// Which other threads are at work in the same Lua (#138: in both crashes VU had just seen its object on Lua's stack, and a few instructions later Lua
+// answered there was nothing there; nothing between the two takes it off, so another thread may have). Each other thread stopped for the moment its
+// registers and stack are read, nothing allocated or written while it is, then let run on; told with where it was and, for a leftover, how deep on its
+// stack the state lay. The number told of.
+inline int Others(HMODULE lua, uintptr_t state, char* text, size_t size) {
+    text[0] = 0;
+    using NextThread = LONG(NTAPI*)(HANDLE, HANDLE, ACCESS_MASK, ULONG, ULONG, PHANDLE);
+    const HMODULE ntdll = GetModuleHandleW(L"ntdll.dll");
+    const auto next = ntdll ? reinterpret_cast<NextThread>(GetProcAddress(ntdll, "NtGetNextThread")) : nullptr;
+    if (!next || !lua || !state)
+        return 0;
+    static uintptr_t words[4096];
+    const DWORD self = GetCurrentThreadId();
+    HANDLE thread = nullptr, following = nullptr;
+    int told = 0;
+    size_t used = 0;
+    while (next(GetCurrentProcess(), thread, THREAD_SUSPEND_RESUME | THREAD_GET_CONTEXT | THREAD_QUERY_LIMITED_INFORMATION, 0, 0, &following) >= 0) {
+        if (thread)
+            CloseHandle(thread);
+        thread = following;
+        const DWORD id = GetThreadId(thread);
+        if (id == self || SuspendThread(thread) == static_cast<DWORD>(-1))
+            continue;
+        CONTEXT context = {};
+        context.ContextFlags = CONTEXT_CONTROL;
+        SIZE_T read = 0;
+        uintptr_t at = 0;
+        if (GetThreadContext(thread, &context)) {
+#if defined(_M_IX86)
+            at = context.Eip;
+            const uintptr_t stack = context.Esp;
+#else
+            at = context.Rip;
+            const uintptr_t stack = context.Rsp;
+#endif
+            // (A page at a time, to the stack's end: Lua's own interpreter has over 2 KB of its own on it.)
+            while (read < sizeof(words)) {
+                const uintptr_t from = stack + read;
+                const SIZE_T page = 0x1000 - (from & 0xFFF), rest = sizeof(words) - read;
+                SIZE_T got = 0;
+                if (!ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void*>(from), reinterpret_cast<char*>(words) + read, page < rest ? page : rest, &got))
+                    break;
+                read += got;
+            }
+        }
+        ResumeThread(thread);
+        const int count = static_cast<int>(read / sizeof(uintptr_t));
+        int deep = 0;
+        while (deep < count && words[deep] != state)
+            ++deep;
+        if (deep == count || !(Through(lua, &at, 1) || Through(lua, words, count)))
+            continue;
+        const int length = _snprintf_s(text + used, size - used, _TRUNCATE, "%sthread %lu at %p%s, the state %d words up its stack", told ? "; " : "", id,
+                                       reinterpret_cast<void*>(at), Through(lua, &at, 1) ? " (in lua.dll)" : "", deep);
+        ++told;
+        if (length < 0)
+            break;
+        used += static_cast<size_t>(length);
+    }
+    if (thread)
+        CloseHandle(thread);
+    return told;
 }
 
 }  // namespace luacrash

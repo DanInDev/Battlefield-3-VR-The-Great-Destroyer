@@ -11412,7 +11412,12 @@ void Update(const XrPosef& head) {
         static float s_off = 0.0f;
         static float s_waited = triggerfinger::kLinger;
         const float pull = input::RightTrigger();
-        const bool off = triggerfinger::Off(togetherpolicy::Current() == togetherpolicy::Mode::kTogether, t.gun, handBusy[0], skin::MagazineOut(), pull);
+        const triggerfinger::Work other{
+            .magazine = holding || pistolMagazine.holding,
+            .round = (m320Out.holding && m320Out.side == 0) || (shellOut.holding && shellOut.side == 0) || (cylOut.holding && cylOut.side == 0),
+            .handle = reload::HandleSide() == 0 || (heldMag.fist && heldMag.side == 0) || (boltOut.held && boltOut.side == 0) || SlideHeld()};
+        const bool off = triggerfinger::Off(togetherpolicy::Current() == togetherpolicy::Mode::kTogether, t.gun, other,
+                                            skin::MagazineOut() || g_beltBlocked, pull);
         s_off = triggerfinger::Step(s_off, triggerfinger::Lingers(off, t.gun ? pull : 1.0f, frameSeconds, s_waited), frameSeconds);
         static bool s_wasOff = false;
         if (s_wasOff && s_off <= 0.0f)

@@ -16,9 +16,20 @@ constexpr float kPulled = 0.05f;       // the trigger pulled this far: the finge
 // 12 mm in the receiver of six (ACR, M27, M417, AUG, PDW-R, SCAR-L); this far back it's in none deeper than the game's own grip has it.
 constexpr float kAlong[3] = {-15.0f, 4.0f, 2.0f};
 
-// Whether the finger belongs off the trigger: a reload by hand under way on a gun that's in the hand.
-inline bool Off(bool together, bool gunHeld, bool otherHandBusy, bool magazineOut, float pull) {
-    return together && gunHeld && (otherHandBusy || magazineOut) && !(pull > kPulled);
+// What the other hand has of the gun's, any of it a reload (a grenade in it isn't). A hand on a handle carries nothing, so the gloves' own "busy" leaves it out.
+struct Work {
+    bool magazine = false;  // a magazine, box or belt
+    bool round = false;     // a shell, a speedloader or a launcher's round
+    bool handle = false;    // the charging handle, the bolt or a pistol's slide
+};
+inline bool Reloads(const Work& w) {
+    return w.magazine || w.round || w.handle;
+}
+
+// Whether the finger belongs off the trigger: a reload by hand under way on a gun that's in the hand (cannotFeed: no magazine in it, or a belt
+// gun's lid up or belt not laid).
+inline bool Off(bool together, bool gunHeld, const Work& other, bool cannotFeed, float pull) {
+    return together && gunHeld && (Reloads(other) || cannotFeed) && !(pull > kPulled);
 }
 
 // The finger waits this long after the other hand let go: between the magazine and the handle it stays where it is, not back for an instant.

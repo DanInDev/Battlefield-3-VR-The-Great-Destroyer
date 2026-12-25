@@ -43,12 +43,14 @@ bool Near(const float a[3], const float b[3], float by) {
 int main() {
     using namespace triggerfinger;
     // ---- When ----
-    Check(Off(true, true, true, false, 0.0f), "1 a magazine in the other hand: the finger is off the trigger");
-    Check(Off(true, true, false, true, 0.0f), "2 no magazine in the gun: off");
-    Check(!Off(true, true, false, false, 0.0f), "3 no reload: on the trigger");
-    Check(!Off(true, true, true, true, 0.3f), "4 the trigger pulled during a reload: the finger is on it");
-    Check(!Off(false, true, true, true, 0.0f), "5 the campaign: never");
-    Check(!Off(true, false, true, true, 0.0f), "6 no gun in the hand: never");
+    Check(Off(true, true, {.magazine = true}, false, 0.0f), "1 a magazine in the other hand: the finger is off the trigger");
+    Check(Off(true, true, {.magazine = false}, true, 0.0f), "2 no magazine in the gun: off");
+    Check(!Off(true, true, {.magazine = false}, false, 0.0f), "3 no reload: on the trigger");
+    Check(Off(true, true, {.handle = true}, false, 0.0f), "3b the other hand on the charging handle, the magazine in: off");
+    Check(Off(true, true, {.round = true}, false, 0.0f), "3c a shell in the other hand: off");
+    Check(!Off(true, true, {.magazine = true}, true, 0.3f), "4 the trigger pulled during a reload: the finger is on it");
+    Check(!Off(false, true, {.magazine = true}, true, 0.0f), "5 the campaign: never");
+    Check(!Off(true, false, {.magazine = true}, true, 0.0f), "6 no gun in the hand: never");
     // ---- How fast ----
     float share = 0.0f;
     int frames = 0;
