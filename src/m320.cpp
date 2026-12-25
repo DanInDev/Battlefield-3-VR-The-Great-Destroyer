@@ -598,6 +598,7 @@ float g_inactiveFor = 0.0f;         // not in use this long (since it last was)
 float g_headWas[12] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0}, g_gunPoseWas[12] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
 float g_seatedAt = -10.0f;          // when the hand last seated a round (the count comes up after it)
 constexpr float kOwnSeat = 0.5f;
+constexpr float kNeverCounted = 3.0f;  // at a muzzle: a round home not in the count by then was never taken
 // The barrel.
 Barrel g_barrel = Barrel::kShut;
 float g_angle = 0.0f, g_angleWas = 0.0f;
@@ -1418,7 +1419,7 @@ Result Update(const Frame& frame) {
             g_content = Content::kNone;
             g_m320OpenedAt = g_clock;
         }
-    } else if (!g_loadedWas && f.loaded && !liveAnywhere && g_clock - g_seatedAt > kOwnSeat) {
+    } else if (!g_loadedWas && f.loaded && (g_muzzle ? !liveIn : !liveAnywhere) && g_clock - g_seatedAt > kOwnSeat) {  // (at a muzzle a round part way in too: a new kit's is in it)
         // Its count up without the hand (the game's own reload, a checkpoint): shut and loaded. (Not a round of the hand's just seated: the count comes up a
         // frame or two after it, by when the muzzle up may already have it sliding back out.)
         CallOffFlight(f, r);
@@ -1431,6 +1432,12 @@ Result Update(const Frame& frame) {
         g_angle = 0.0f;
         g_latched = true;
         r.reloaded = true;
+    }
+    if (g_muzzle && liveIn && !f.loaded && !r.fired && g_clock - g_seatedAt > kNeverCounted) {
+        // Home, and never counted (the server didn't take it): nothing opens to get it out again, so it's gone.
+        g_content = Content::kNone;
+        g_m320OpenedAt = g_clock;
+        r.note = "never counted: empty again";
     }
     g_loadedWas = f.loaded;
 

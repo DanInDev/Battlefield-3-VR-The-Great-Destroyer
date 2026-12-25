@@ -10,6 +10,7 @@
 //   8  home it stays, muzzle down and jabbed; its nose squeezed takes nothing
 //   9  its trigger pulled empty: a dry pull, nothing unlatched; back on the M320: as the M320 is
 //  10  let go of in the air: it falls, a live round, never counted
+//  11  a new kit's round with one part way in: loaded, ready; one home the server never counts: empty again, the belly's a round
 // Usage: gp30test   The exit code is the number of failed checks.
 #include <cmath>
 #include <cstdarg>
@@ -38,7 +39,7 @@ bool Near(float a, float b, float by) { return std::fabs(a - b) <= by; }
 struct Sim {
     m320::Frame f;
     m320::Result r;
-    bool muzzle = true;
+    bool muzzle = true, counts = true;
     int loaded = 0, spare = 3, seated = 0, unload = 0, took = 0, drops = 0, liveDrops = 0, dry = 0, released = 0, entered = 0;
     explicit Sim(int in, int hand = 0) : loaded(in) {
         m320::Clear();
@@ -76,7 +77,7 @@ struct Sim {
             gp30::Out(r);
         f.releasePress = false;
         seated += r.seated, unload += r.unload, took += r.took, drops += r.drop, liveDrops += r.drop && r.dropLive, dry += r.dryPull, released += r.released, entered += r.entered;
-        if (r.seated)
+        if (r.seated && counts)
             ++loaded, --spare;
         if (r.unload)
             --loaded, ++spare;
@@ -226,6 +227,24 @@ int main() {
         s.Push(0, 0.40f, 0.35f);
         s.Squeeze(0, 0.0f), s.Run(3);
         Check(s.drops == 1 && s.liveDrops == 1 && s.unload == 0 && s.seated == 0 && s.r.bellyForM320, "10 let go of in the air: it falls, never counted");
+    }
+    {
+        Sim s(0);
+        s.FromBelly(0);
+        s.Push(0, 0.25f, 0.11f);
+        s.Squeeze(0, 0.0f), s.Run(60);
+        const bool half = s.r.content == m320::Content::kSliding;
+        s.loaded = 1;
+        s.Run(2);
+        const bool ready = s.r.fireReady && s.r.reloaded + (s.r.content == m320::Content::kSeated) >= 1;
+        Sim n(0);
+        n.counts = false;
+        n.FromBelly(0);
+        n.Push(0, 0.25f, 0.01f);
+        n.Run(100);
+        const bool in = n.seated == 1 && !n.r.fireReady && !n.r.bellyForM320;
+        n.Run(200);
+        Check(half && ready && in && n.r.bellyForM320 && n.r.wantsRound, "11 a kit's round over one part way in: ready; one never counted: empty again after 3 s");
     }
     std::printf("%d checks, %d failed\n", g_checks, g_failed);
     return g_failed;

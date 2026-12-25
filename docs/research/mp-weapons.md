@@ -102,7 +102,11 @@ The soldier's slots line names the medic's `Weapons/Gadgets/Medicbag/MedicBag` a
 - The M320's place on another rifle is measured from its own draw (`src/skin_launcherpart.inl`): on the M16A4 the M416's space lies about 11 cm forward (10.7 and 11.1 in two runs) and 1.1 cm down, not turned.
 - 3 rounds spare, 6 at times: most likely a squad mate's explosives perk (the menu showed it in the squad then).
 - A launcher selected with a button stays selected when its grip is let go of.
-- **Not there yet:** the M26 (a magazine and a bolt) and the GP-30 (loaded from the muzzle) by hand: other meshes, other movements. They are selected and reloaded with the buttons.
+- **The GP-30 (`src/gp30.h`, 2026-12-25):** one mesh, 6666/0 and its depth 6666/6666, bone 0 the round, bone 1 the body. Nothing opens: the round (116 mm, 40 mm across)
+  goes in at the muzzle base first and seats with 8 mm of its nose out; the shot takes all of it. It runs on the M320's module turned end for end (`m320::Frame::muzzle`). The
+  hand on its grip and the hand holding a round by its nose are the game's own, taken from its recorded reload (`tools/gp30hand.py`, `src/gp30hand.h`).
+  On the simulated headset the round lines up with the barrel with the left hand turned about 60 degrees inwards.
+- **Not there yet:** the M26 (a magazine and a straight-pull handle) by hand. It is selected and reloaded with the buttons.
 
 ## Iron sights at the eye (#78, 2026-12-25)
 
