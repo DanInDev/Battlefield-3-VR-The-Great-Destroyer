@@ -12,7 +12,7 @@
 #                                          found bytes exactly; with -HandOver each of the found lines of $wkHands at 0 in its own place (the stand-in
 #                                          off above all). scopeview and everything else as found.
 #   WkSame <path>                          $true if the file now is what WkBack wrote; $wkSaid says what it wrote.
-# The mod reads the first 1023 bytes only: the film's lines go first, so a file too long loses found lines, never the film's (said if it happens).
+# The mod reads the first 16383 bytes only (weaponwords.h kTextMost): the film's lines go first, so a file too long loses found lines, never the film's (said if it happens).
 $wkLatin = [Text.Encoding]::GetEncoding(28591)  # (a byte a character: read and written back unchanged)
 # (filmtrigger and xhold act at every read with their line: a leftover one carried into each WkPut fired, or held X, again at every film write.)
 $wkOnce = @('burstnow', 'flashburst', 'sceneburst', 'refill', 'empty', 'rocketgame', 'turnby', 'filmtrigger', 'xhold', 'grenadethrow', 'grenadehand', 'grenadehold')
@@ -52,7 +52,7 @@ function WkLines([string[]]$lines) {
 function WkPut([string]$path, $what) {
     $lines = if ($what -is [string]) { @($what -split "`r?`n") } else { @($what) }
     $text = ((WkLines $lines) -join "`r`n") + "`r`n"
-    if ($text.Length -gt 1000) { Write-Host "  weapon.txt is $($text.Length) bytes: the mod reads its first 1023 only (the film's lines are first; found lines past it are not read)" }
+    if ($text.Length -gt 16383) { Write-Host "  weapon.txt is $($text.Length) bytes: the mod reads its first 16383 only (the film's lines are first; found lines past it are not read)" }
     WkWrite $path $text
 }
 function WkBack([string]$path) {

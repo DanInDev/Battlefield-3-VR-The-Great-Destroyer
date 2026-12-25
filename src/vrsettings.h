@@ -5,7 +5,7 @@
 // game, and the bench's `set` and a hand-edited file stay the same store. Engine-free: the rows, the layout on the picture, where a click lands, the
 // values read from the file's text and the text edited. tools/vrsettingstest.cpp checks it; vrsettings.cpp draws it and takes the clicks.
 //
-// weapon.txt is read only as far as its first 1023 bytes (ReadWeaponSelection's buffer): a row's line not yet in the file goes at its end when the file
+// weapon.txt is read only as far as its first weaponwords::kTextMost bytes (ReadWeaponSelection's buffer): a row's line not yet in the file goes at its end when the file
 // still fits in that, else at its top (where it is read, though a hand-made line at the very end may then fall past it).
 // The panel reads a row as the mod does: any line containing its word (a "# hitpulse 0" comment too: the mod has no comments), the last such line winning,
 // the number after the word; a line it can't read a number from is the mod's own default.
@@ -15,6 +15,8 @@
 #include <cstring>
 #include <string>
 #include <vector>
+
+#include "weaponwords.h"
 
 namespace vrsettings {
 
@@ -76,7 +78,7 @@ constexpr int kModDefault = -1000000;  // ValueIn's fallback argument unset: the
 // The row's value as the mod reads it: the last line containing its key within the part the mod reads (limit bytes), the number after the key; a line
 // with no number gives what the mod then takes (a switch on, "turnspeed" bf3vr.ini's: fallback), a turn speed of 0 or less the same; no line, fallback.
 // fallback: the row's own unless given (vrsettings.cpp passes bf3vr.ini's turn_speed for the turn speed).
-inline int ValueIn(const std::string& text, const Row& r, size_t limit = 1023, int fallback = kModDefault) {
+inline int ValueIn(const std::string& text, const Row& r, size_t limit = weaponwords::kTextMost, int fallback = kModDefault) {
     const int none = fallback == kModDefault ? r.fallback : fallback;
     int value = none;
     for (const std::string& line : Lines(text.substr(0, limit))) {
@@ -98,7 +100,7 @@ inline int ValueIn(const std::string& text, const Row& r, size_t limit = 1023, i
 // The file's text with the row set to value: the first line containing its key replaced (lines starting there within limit), every other line containing
 // it left out (so the mod reads only this one), every other line as it was; with none, the line put at the end if the whole still fits in limit, else at
 // the top. The file's own line ending kept.
-inline std::string Set(const std::string& text, const Row& r, int value, size_t limit = 1023) {
+inline std::string Set(const std::string& text, const Row& r, int value, size_t limit = weaponwords::kTextMost) {
     const bool crlf = text.find("\r\n") != std::string::npos;
     const std::string nl = crlf ? "\r\n" : "\n";
     const std::string mine = std::string(r.key) + " " + std::to_string(value);

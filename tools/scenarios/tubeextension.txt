@@ -1,0 +1,74 @@
+title the tube extension by hand on a server: the last shells go in, one more is refused (#78, headset row 204)
+# shelltest 1: a shell from the belly pushed up the port each 7 s. Loaded to two short of the extended tube, then three pushes: two go in.
+bench set "standin 1"
+sim 0 left lost
+sim 0 right lost
+bench set "shelltest 0"
+rcon bfvr.sync give {me} Weapons/M1014/U_M1014 0 Weapons/M1014/U_M1014_ExtendedMag
+bench key 1
+wait 5
+rcon bfvr.sync ammo {me} empty
+wait 1
+rcon bfvr.sync ammo {me} fill 5
+wait 1
+rcon bfvr.sync ammo {me}
+answer M1014 5/0 holds 7
+sim 0 save m1014ext
+bench set "shelltest 1"
+wait 18
+log 6 nothing \(the tube is full\)
+bench set "shelltest 0"
+wait 1
+rcon bfvr.sync ammo {me}
+answer M1014 7/0 holds 7
+rcon bfvr.sync give {me} Weapons/Remington870/U_870 0 Weapons/Remington870/U_870_ExtendedMag
+bench key 1
+wait 5
+rcon bfvr.sync ammo {me} empty
+wait 1
+rcon bfvr.sync ammo {me} fill 5
+wait 1
+rcon bfvr.sync ammo {me}
+answer Remington870MCS 5/0 holds 7
+sim 0 save 870ext
+bench set "shelltest 1"
+wait 18
+log 6 nothing \(the tube is full\)
+bench set "shelltest 0"
+wait 1
+rcon bfvr.sync ammo {me}
+answer Remington870MCS 7/0 holds 7
+rcon bfvr.sync give {me} Weapons/XP2_SPAS12/U_SPAS12 0 Weapons/XP2_SPAS12/U_SPAS12_ExtendedMag
+bench key 1
+wait 5
+rcon bfvr.sync ammo {me} empty
+wait 1
+rcon bfvr.sync ammo {me} fill 5
+wait 1
+rcon bfvr.sync ammo {me}
+answer SPAS12 5/0 holds 7
+sim 0 save spasext
+bench set "shelltest 1"
+wait 18
+log 6 nothing \(the tube is full\)
+bench set "shelltest 0"
+wait 1
+rcon bfvr.sync ammo {me}
+answer SPAS12 7/0 holds 7
+rcon bfvr.sync give {me} Weapons/DAO-12/U_DAO-12 0 Weapons/DAO-12/U_DAO-12_ExtendedMag
+bench key 1
+wait 5
+rcon bfvr.sync ammo {me} empty
+wait 1
+rcon bfvr.sync ammo {me} fill 10
+wait 1
+rcon bfvr.sync ammo {me}
+answer DAO-12 10/0 holds 12
+sim 0 save daoext
+bench set "shelltest 1"
+wait 18
+log 6 nothing \(the tube is full\)
+bench set "shelltest 0"
+wait 1
+rcon bfvr.sync ammo {me}
+answer DAO-12 12/0 holds 12

@@ -21,7 +21,7 @@
 #   -Hold     where the pictures go (default build\survey\scenesnap)
 #   -DryRun d a folder standing in for build\ (its bf3vr.log read from the start, its eye_burst_N.bmp copied, not moved; its weapon.txt written and put
 #             back): the script's own check, no game needed
-# weapon.txt: the check's lines put first (the mod reads the first 1023 bytes), the rest as found; put back byte for byte at the end (weaponkeep.ps1; a
+# weapon.txt: the check's lines put first (the mod reads the first 16383 bytes), the rest as found; put back byte for byte at the end (weaponkeep.ps1; a
 # run killed outright leaves build\weapon.scenesnap.bak, which the next run takes as found). A short stall as each scene begins (the pictures' textures
 # made then, in the scene), none at its end.
 #   -BuildDir d  the folder the game's bf3vr.dll was loaded from (its log, weapon.txt and pictures are there); default: build\ beside this tools\ folder,

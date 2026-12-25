@@ -1846,8 +1846,10 @@ void ReadWeaponSelection() {
     FILE* f = nullptr;
     if (_wfopen_s(&f, path, L"r") != 0 || !f)
         return;
-    char text[1024] = {};
+    char text[weaponwords::kTextMost + 1] = {};
     fread(text, 1, sizeof(text) - 1, f);
+    if (fgetc(f) != EOF)
+        Log("weapon.txt is longer than %u characters: the lines past them aren't read", static_cast<unsigned>(weaponwords::kTextMost));
     fclose(f);
     // Line by line:
     //   "37 shift 0 -0.3 0"  the colour pass's bones and the shift (metres, in the bones' space);

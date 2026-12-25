@@ -8,9 +8,13 @@
 // "sound bolt_scarh"). Header only: tools/weaponwordstest.cpp runs it, and checks that every word of the reader's chain is taken by its own handler
 // and that no clip's "sound" line is taken by a word read standing alone.
 
+#include <cstddef>
 #include <cstring>
 
 namespace weaponwords {
+
+// How much of weapon.txt is read, by every reader of its lines (1023 bytes till 2026-12-25: a longer file's last lines did nothing, and nothing said so, #26).
+inline constexpr size_t kTextMost = 16383;
 
 inline bool WordChar(char c) {
     return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_';
