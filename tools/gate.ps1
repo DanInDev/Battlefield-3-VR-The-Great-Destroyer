@@ -105,11 +105,22 @@ try {
 			$problems = @()
 			$logDir = Join-Path $out 'gate-tests'
 			New-Item -ItemType Directory -Force $logDir | Out-Null
+			# Side by side where that can't change a result: tests that neither time anything nor write a file run a few at once, those that write files
+			# one after another beside them (two never share a file at one time), and those that time something alone at the end. Told by each one's source.
+			$source = @{}
+			foreach ($m in [regex]::Matches((Get-Content (Join-Path $root 'CMakeLists.txt') -Raw), 'add_executable\(([A-Za-z0-9_]+test)\s+(tools/\S+?\.cpp)')) { $source[$m.Groups[1].Value] = $m.Groups[2].Value }
+			$lane = @{}
 			foreach ($test in $tests) {
+				$text = if ($source[$test]) { Get-Content (Join-Path $root $source[$test]) -Raw } else { '' }
+				$lane[$test] = if (-not $text -or $text -match 'loadscale\.h|steady_clock|high_resolution_clock|QueryPerformanceCounter|GetTickCount|timeGetTime|\bSleep\(|sleep_for') { 'alone' }
+					elseif ($text -match 'fopen(_s)?\([^;]*"[wa]|ofstream|CreateFile|CreateProcess|CreateDirectory|create_director|MoveFile|WriteAll|remove\(|DeleteFile|CopyFile|_putenv|SetEnvironment|CreateMutex|CreateEvent|CreateNamedPipe|\bbind\(|system\(') { 'files' }
+					else { 'free' }
+			}
+			$atOnce = [Math]::Max(1, [Math]::Min(4, [int]([Environment]::ProcessorCount / 4)))
+			$run = {
+				param($test)
 				$exe = Join-Path $out "$test.exe"
-				if (-not (Test-Path $exe)) { $problems += "$test : not built"; continue }
-				$log = Join-Path $logDir "$test.txt"
-				$started = Get-Date
+				if (-not (Test-Path $exe)) { return $null }
 				$psi = New-Object Diagnostics.ProcessStartInfo $exe
 				$psi.WorkingDirectory = $root
 				$psi.UseShellExecute = $false
@@ -117,23 +128,50 @@ try {
 				$psi.RedirectStandardError = $true
 				$psi.Arguments = (@($testArgs[$test]) | Where-Object { $_ } | ForEach-Object { "`"$_`"" }) -join ' '
 				$p = [Diagnostics.Process]::Start($psi)
-				$stdout = $p.StandardOutput.ReadToEndAsync()
-				$stderr = $p.StandardError.ReadToEndAsync()
-				if (-not $p.WaitForExit($TestTimeoutSeconds * 1000)) {
-					try { $p.Kill() } catch { }
-					$problems += "$test : no end after $TestTimeoutSeconds s (killed)"
-					continue
+				[pscustomobject]@{ Test = $test; Lane = $lane[$test]; Process = $p; Out = $p.StandardOutput.ReadToEndAsync(); Err = $p.StandardError.ReadToEndAsync(); Started = Get-Date; Killed = $false }
+			}
+			$queue = @{}
+			foreach ($l in 'free', 'files', 'alone') { $queue[$l] = New-Object Collections.Queue; $tests | Where-Object { $lane[$_] -eq $l } | ForEach-Object { $queue[$l].Enqueue($_) } }
+			$running = @(); $done = @{}
+			while ($queue['free'].Count + $queue['files'].Count + $queue['alone'].Count + $running.Count) {
+				$start = @()
+				if (-not ($running | Where-Object { $_.Lane -eq 'alone' })) {
+					if ($queue['files'].Count -and -not ($running | Where-Object { $_.Lane -eq 'files' })) { $start += $queue['files'].Dequeue() }
+					$room = $atOnce - @($running | Where-Object { $_.Lane -eq 'free' }).Count
+					while ($room-- -gt 0 -and $queue['free'].Count) { $start += $queue['free'].Dequeue() }
+					if (-not $start -and -not $running -and $queue['alone'].Count) { $start += $queue['alone'].Dequeue() }
 				}
-				$p.WaitForExit()
-				$text = $stdout.Result + $stderr.Result
-				[IO.File]::WriteAllText($log, $text)
-				$seconds = [int]((Get-Date) - $started).TotalSeconds
+				foreach ($test in $start) {
+					$one = & $run $test
+					if ($one) { $running += $one } else { $problems += "$test : not built" }
+				}
+				if ($running) { [void]$running[0].Process.WaitForExit(15) }
+				$still = @()
+				foreach ($one in $running) {
+					if (-not $one.Process.HasExited) {
+						if (((Get-Date) - $one.Started).TotalSeconds -lt $TestTimeoutSeconds) { $still += $one; continue }
+						try { $one.Process.Kill() } catch { }
+						$one.Killed = $true
+					}
+					$one | Add-Member Seconds ([int]((Get-Date) - $one.Started).TotalSeconds)
+					$done[$one.Test] = $one
+				}
+				$running = $still
+			}
+			foreach ($test in $tests) {
+				$one = $done[$test]
+				if (-not $one) { continue }  # (not built: said above)
+				if ($one.Killed) { $problems += "$test : no end after $TestTimeoutSeconds s (killed)"; continue }
+				$one.Process.WaitForExit()
+				$text = $one.Out.Result + $one.Err.Result
+				[IO.File]::WriteAllText((Join-Path $logDir "$test.txt"), $text)
+				$code = $one.Process.ExitCode
 				$k = $known[$test]
-				if ($p.ExitCode -ne 0 -and $k -and $p.ExitCode -le $k.Max) {
-					Write-Host "      KNOWN $test : exit $($p.ExitCode) (at most $($k.Max)) $($k.Why)"
-				} elseif ($p.ExitCode -ne 0) {
+				if ($code -ne 0 -and $k -and $code -le $k.Max) {
+					Write-Host "      KNOWN $test : exit $code (at most $($k.Max)) $($k.Why)"
+				} elseif ($code -ne 0) {
 					$last = @($text -split "`r?`n" | Where-Object { $_.Trim() } | Select-Object -Last 2) -join ' | '
-					$problems += "$test : exit $($p.ExitCode) (${seconds}s)$(if ($k) { " (known at most $($k.Max))" }) $last"
+					$problems += "$test : exit $code ($($one.Seconds)s)$(if ($k) { " (known at most $($k.Max))" }) $last"
 				} elseif ($k) {
 					Write-Host "      $test passes now: remove its line from tools\gate-known.txt ($($k.Why))"
 				}
