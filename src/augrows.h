@@ -13,6 +13,7 @@
 
 namespace magposes {
 #include "magposes/aug.h"
+#include "magposes/aug_lever.h"
 }  // namespace magposes
 
 namespace augrows {
@@ -53,11 +54,11 @@ inline constexpr float kBoltRelease[3] = {0.0200f, -0.0250f, 0.1430f};
 inline constexpr float kKnob[3] = {0.0290f, 0.0350f, 0.4600f};
 inline constexpr float kHandleTravel = 0.1000f;
 
-// The hand on the magazine FITTED from its own reload (magfit grip, aug_partial.bin 3.015 to 3.075 s: every finger within 3 mm, the palm 12 mm off); a fist on its handle.
+// The hand on the magazine FITTED from its own reload (magfit grip, aug_partial.bin 3.015 to 3.075 s: every finger within 3 mm, the palm 12 mm off); a fitted hand on its handle.
 inline constexpr handmag::Gun kMag{.top = {kTop[0], kTop[1], kTop[2]}, .grab = {kGrab[0], kGrab[1], kGrab[2]}, .paddle = {kRelease[0], kRelease[1], kRelease[2]},
                                    .hook = {kHook[0], kHook[1], kHook[2]}, .mouth = kMouth, .lever = {kKnob[0], kKnob[1], kKnob[2]},
                                    .leverTravel = kHandleTravel, .rockIn = 0.0f, .handOffset = {0.0f, 0.0f, 0.0f},
                                    .hold = magposes::kAugHold, .fingers = magposes::kAugFingers, .button = true, .noKnock = true,
-                                   .boltCatch = true, .release = {kBoltRelease[0], kBoltRelease[1], kBoltRelease[2]}};
+                                   .leverHold = magposes::kAugLeverHold, .leverFingers = magposes::kAugLeverFingers, .boltCatch = true, .release = {kBoltRelease[0], kBoltRelease[1], kBoltRelease[2]}, .leverUnderFist = true};
 
 }  // namespace augrows

@@ -28,6 +28,7 @@ namespace magposes {
 // The hand on a side lever that hardly stands off the gun, as the game's own reload has it (the user, 2026-11-05: "exactly positioned with the lever... next to the lever on the right side of the gun"), the fingers closed on the lever.
 #include "magposes/aek971_lever.h"
 #include "magposes/ak74_lever.h"
+#include "magposes/mp7_lever.h"
 #include "magposes/an94_lever.h"
 #include "magposes/g3a3_lever.h"
 #include "magposes/aks74u_lever.h"

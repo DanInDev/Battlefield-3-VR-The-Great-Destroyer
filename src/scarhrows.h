@@ -34,6 +34,11 @@
 #include <cstddef>
 
 #include "handmag.h"
+#include "handpose.h"
+
+namespace magposes {
+#include "magposes/scarl_lever.h"
+}  // namespace magposes
 
 namespace scarhrows {
 
@@ -148,12 +153,12 @@ inline constexpr float kBoltRelease[3] = {0.021f, 0.010f, 0.400f};
 // Its magazine and handle by hand (handmag.h), every place above: a button gun (X drops it; the hand takes it straight down the well, 6 cm to clear the
 // mouth's back), its bolt held open on an empty magazine (sent home at the release, or by the handle), its handle a knob on the LEFT, forward, on the
 // slide bone, drawn straight back. No fitted hands yet: on the magazine the M416's hold moved onto this one's middle below the well (hold null, its
-// handOffset), on the knob a fist with the real wrist (leverHold null), either hand (the right's the left's mirrored about the magazine's middle; on the
+// handOffset), on the knob a fitted hand (scarl_lever.h), the left's (the right's hold on the magazine the left's mirrored about the magazine's middle; on the
 // knob, off the gun's middle, a fist with the real wrist too). Nothing knocks it out (a button gun: noKnock false, no back edge, as the M4A1's).
 inline constexpr handmag::Gun kMag{.top = {kTop[0], kTop[1], kTop[2]}, .grab = {kGrab[0], kGrab[1], kGrab[2]}, .paddle = {kRelease[0], kRelease[1], kRelease[2]},
                                    .hook = {kHook[0], kHook[1], kHook[2]}, .mouth = kMouth, .lever = {kKnob[0], kKnob[1], kKnob[2]},
                                    .leverTravel = kHandleTravel, .rockIn = 0.0f, .handOffset = {kHandOffset[0], kHandOffset[1], kHandOffset[2]},
-                                   .button = true, .boltCatch = true, .release = {kBoltRelease[0], kBoltRelease[1], kBoltRelease[2]}};
+                                   .button = true, .leverHold = magposes::kScarlLeverHold, .leverFingers = magposes::kScarlLeverFingers, .boltCatch = true, .release = {kBoltRelease[0], kBoltRelease[1], kBoltRelease[2]}, .leverUnderFist = true};
 
 // UNMEASURED: its reload's hands and places (its own reloads recorded: build\survey\SCARH_partial.bin and SCARH_empty.bin, docs/research/scar-h.md
 // 10.2 step 5): the hand fitted round its magazine (tools/magfit.cpp: kMag's hold and fingers), the left thumb at the bolt release (kBoltRelease), the

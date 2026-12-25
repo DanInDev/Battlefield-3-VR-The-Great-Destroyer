@@ -345,7 +345,7 @@ LeverRun PullLever(const handmag::Gun& gun, int side, bool under, bool byTrigger
     const bool fromBelow = under && gun.leverUnderHold;
     const float* left = fromBelow ? gun.leverUnderHold : gun.leverHold;
     const float(*leftFingers)[12] = fromBelow ? gun.leverUnderFingers : gun.leverFingers;
-    const bool table = left && (side == 0 || !handmag::OffMiddle(gun.lever[0]));
+    const bool table = left && !(under && !gun.leverUnderHold && gun.leverUnderFist) && (side == 0 || !handmag::OffMiddle(gun.lever[0]));
     float want[12] = {};
     if (left && side == 1)
         handmag::MirrorHold(left, 0.0f, want);
@@ -879,7 +879,7 @@ int main() {
             for (int way = 0; way < 2; ++way) {
                 const bool under = way == 1;
                 const LeverRun run = PullLever(*rig.gun, side, under, !under || rig.underByTrigger);
-                const bool table = (under && rig.gun->leverUnderHold ? rig.gun->leverUnderHold : rig.gun->leverHold) &&
+                const bool table = !(under && !rig.gun->leverUnderHold && rig.gun->leverUnderFist) && (under && rig.gun->leverUnderHold ? rig.gun->leverUnderHold : rig.gun->leverHold) &&
                                    (side == 0 || !handmag::OffMiddle(rig.gun->lever[0]));
                 const bool notch = rig.gun->leverNotch > 0.0f;
                 const bool ok = run.taken && run.sideSeen == side && run.fist && run.back && run.let && (run.charged || notch) && run.tableAsWanted && run.offKnob < 0.002f;

@@ -17,6 +17,7 @@
 
 namespace magposes {
 #include "magposes/a91.h"
+#include "magposes/a91_lever.h"
 }  // namespace magposes
 
 namespace a91rows {
@@ -79,15 +80,15 @@ inline constexpr float kHandleTravel = 0.107f;
 inline constexpr float kGrabForward = 0.080f;
 
 // Every place above. The hand on the magazine FITTED from the L85A2's take (magposes/a91.h: the palm 8.3 mm off it, every finger within 1.5 mm); on the
-// handle a fist with the real wrist (leverHold null: the game's hand never takes it). A paddle gun: rocked out about its hook by hand, a fresh one can
+// handle a fitted hand (a91_lever.h). A paddle gun: rocked out about its hook by hand, a fresh one can
 // knock it out by its back edge, and comes in rocked 4.5 degrees.
 inline constexpr handmag::Gun kMag{.top = {kTop[0], kTop[1], kTop[2]}, .grab = {kGrab[0], kGrab[1], kGrab[2]}, .paddle = {kRelease[0], kRelease[1], kRelease[2]},
                                    .hook = {kHook[0], kHook[1], kHook[2]}, .mouth = kMouth, .lever = {kKnob[0], kKnob[1], kKnob[2]},
                                    .leverTravel = kHandleTravel, .rockIn = kRockIn, .handOffset = {0.0f, 0.0f, 0.0f},
                                    .hold = magposes::kA91Hold, .fingers = magposes::kA91Fingers, .button = false, .noKnock = false,
                                    .back = {{kBack[0][0], kBack[0][1]}, {kBack[1][0], kBack[1][1]}, {kBack[2][0], kBack[2][1]}},
-                                   .boltCatch = false, .grabForward = kGrabForward};
-static_assert(kMag.hold != nullptr && kMag.fingers != nullptr && kMag.leverHold == nullptr && kMag.way == nullptr && !kMag.button && kMag.rockIn > 0.0f,
-              "the A-91: its magazine's hand fitted, a fist on its handle, rocked in by a paddle");
+                                   .leverHold = magposes::kA91LeverHold, .leverFingers = magposes::kA91LeverFingers, .boltCatch = false, .grabForward = kGrabForward, .leverUnderFist = true};
+static_assert(kMag.hold != nullptr && kMag.fingers != nullptr && kMag.leverHold == magposes::kA91LeverHold && kMag.way == nullptr && !kMag.button && kMag.rockIn > 0.0f,
+              "the A-91: its magazine's hand fitted, a fitted hand on its handle, rocked in by a paddle");
 
 }  // namespace a91rows

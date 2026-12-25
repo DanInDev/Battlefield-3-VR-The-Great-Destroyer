@@ -13,6 +13,7 @@
 
 namespace magposes {
 #include "magposes/mtar21.h"
+#include "magposes/mtar21_lever.h"
 }  // namespace magposes
 
 namespace mtar21rows {
@@ -53,11 +54,11 @@ inline constexpr float kBoltRelease[3] = {0.0000f, -0.0450f, 0.0980f};
 inline constexpr float kKnob[3] = {0.0340f, 0.0450f, 0.3900f};
 inline constexpr float kHandleTravel = 0.1116f;
 
-// The hand on the magazine FITTED from its own reload (magfit grip, mtar21_empty.bin 4.203 to 4.250 s, the fresh one under the well: every finger within 4 mm, the palm 12 mm off); a fist on its handle.
+// The hand on the magazine FITTED from its own reload (magfit grip, mtar21_empty.bin 4.203 to 4.250 s, the fresh one under the well: every finger within 4 mm, the palm 12 mm off); a fitted hand on its handle.
 inline constexpr handmag::Gun kMag{.top = {kTop[0], kTop[1], kTop[2]}, .grab = {kGrab[0], kGrab[1], kGrab[2]}, .paddle = {kRelease[0], kRelease[1], kRelease[2]},
                                    .hook = {kHook[0], kHook[1], kHook[2]}, .mouth = kMouth, .lever = {kKnob[0], kKnob[1], kKnob[2]},
                                    .leverTravel = kHandleTravel, .rockIn = 0.0f, .handOffset = {0.0f, 0.0f, 0.0f},
                                    .hold = magposes::kMtar21Hold, .fingers = magposes::kMtar21Fingers, .button = false, .noKnock = true,
-                                   .boltCatch = true, .release = {kBoltRelease[0], kBoltRelease[1], kBoltRelease[2]}};
+                                   .leverHold = magposes::kMtar21LeverHold, .leverFingers = magposes::kMtar21LeverFingers, .boltCatch = true, .release = {kBoltRelease[0], kBoltRelease[1], kBoltRelease[2]}, .leverUnderFist = true};
 
 }  // namespace mtar21rows

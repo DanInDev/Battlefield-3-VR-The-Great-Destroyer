@@ -17,6 +17,7 @@
 
 namespace magposes {
 #include "magposes/m39.h"
+#include "magposes/m39_lever.h"
 }  // namespace magposes
 
 namespace m39rows {
@@ -79,15 +80,15 @@ inline constexpr float kKnob[3] = {-0.044f, 0.009f, 0.493f};
 inline constexpr float kHandleTravel = 0.0960f;
 
 // Every place above. The hand on the magazine FITTED on the game's own take of a fresh one (magposes/m39.h: the palm 5 mm off it, the fingers within
-// 6.5 mm); on the handle a fist with the real wrist (leverHold null). A paddle gun rocked 29 degrees in a well raked 5; no hold-open.
+// 6.5 mm); on the handle a fitted hand (m39_lever.h). A paddle gun rocked 29 degrees in a well raked 5; no hold-open.
 inline constexpr handmag::Gun kMag{.top = {kTop[0], kTop[1], kTop[2]}, .grab = {kGrab[0], kGrab[1], kGrab[2]}, .paddle = {kRelease[0], kRelease[1], kRelease[2]},
                                    .hook = {kHook[0], kHook[1], kHook[2]}, .mouth = kMouth, .lever = {kKnob[0], kKnob[1], kKnob[2]},
                                    .leverTravel = kHandleTravel, .rockIn = kRockIn, .handOffset = {0.0f, 0.0f, 0.0f},
                                    .hold = magposes::kM39Hold, .fingers = magposes::kM39Fingers, .button = false, .noKnock = false,
                                    .back = {{kBack[0][0], kBack[0][1]}, {kBack[1][0], kBack[1][1]}, {kBack[2][0], kBack[2][1]}},
-                                   .boltCatch = false, .wellTurn = kWellTurn};
-static_assert(kMag.hold != nullptr && kMag.fingers != nullptr && kMag.leverHold == nullptr && kMag.way == nullptr && !kMag.button && kMag.rockIn > 0.0f &&
+                                   .leverHold = magposes::kM39LeverHold, .leverFingers = magposes::kM39LeverFingers, .boltCatch = false, .wellTurn = kWellTurn, .leverUnderFist = true};
+static_assert(kMag.hold != nullptr && kMag.fingers != nullptr && kMag.leverHold == magposes::kM39LeverHold && kMag.way == nullptr && !kMag.button && kMag.rockIn > 0.0f &&
                   !kMag.boltCatch && kMag.wellTurn < 0.0f,
-              "the M39 EMR: its magazine's hand fitted, a fist on its handle, rocked in by a paddle on a raked well, no hold-open (the drawn gun's)");
+              "the M39 EMR: its magazine's hand fitted, a fitted hand on its handle, rocked in by a paddle on a raked well, no hold-open (the drawn gun's)");
 
 }  // namespace m39rows

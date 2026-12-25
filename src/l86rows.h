@@ -13,6 +13,7 @@
 
 namespace magposes {
 #include "magposes/l86.h"
+#include "magposes/l86_lever.h"
 }  // namespace magposes
 
 namespace l86rows {
@@ -53,11 +54,11 @@ inline constexpr float kGrabForward = 0.080f;
 inline constexpr float kKnob[3] = {-0.0230f, 0.0410f, 0.1640f};
 inline constexpr float kHandleTravel = 0.0930f;
 
-// The hand on the magazine FITTED from its own reload (magfit grip, l86_empty.bin 2.890 to 2.950 s, taking the seated one from in front: the palm 2 mm off it, every finger within 5 mm); a fist on its handle.
+// The hand on the magazine FITTED from its own reload (magfit grip, l86_empty.bin 2.890 to 2.950 s, taking the seated one from in front: the palm 2 mm off it, every finger within 5 mm); a fitted hand on its handle.
 inline constexpr handmag::Gun kMag{.top = {kTop[0], kTop[1], kTop[2]}, .grab = {kGrab[0], kGrab[1], kGrab[2]}, .paddle = {kRelease[0], kRelease[1], kRelease[2]},
                                    .hook = {kHook[0], kHook[1], kHook[2]}, .mouth = kMouth, .lever = {kKnob[0], kKnob[1], kKnob[2]},
                                    .leverTravel = kHandleTravel, .rockIn = 0.0f, .handOffset = {0.0f, 0.0f, 0.0f},
                                    .hold = magposes::kL86Hold, .fingers = magposes::kL86Fingers, .button = true, .noKnock = true,
-                                   .boltCatch = true, .release = {kBoltRelease[0], kBoltRelease[1], kBoltRelease[2]}, .grabForward = kGrabForward};
+                                   .leverHold = magposes::kL86LeverHold, .leverFingers = magposes::kL86LeverFingers, .boltCatch = true, .release = {kBoltRelease[0], kBoltRelease[1], kBoltRelease[2]}, .grabForward = kGrabForward, .leverUnderFist = true};
 
 }  // namespace l86rows

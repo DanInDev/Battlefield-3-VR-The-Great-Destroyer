@@ -13,6 +13,7 @@
 
 namespace magposes {
 #include "magposes/scarl.h"
+#include "magposes/scarl_lever.h"
 }  // namespace magposes
 
 namespace scarlrows {
@@ -53,11 +54,11 @@ inline constexpr float kBoltRelease[3] = {0.0200f, 0.0000f, 0.4050f};
 inline constexpr float kKnob[3] = {0.0240f, 0.0580f, 0.5550f};
 inline constexpr float kHandleTravel = 0.1413f;
 
-// The hand on the magazine FITTED from its own reload (magfit grip, scarl_empty.bin 2.740 to 2.815 s, the seated one taken: every finger within 4 mm, the palm 5 mm off); a fist on its handle.
+// The hand on the magazine FITTED from its own reload (magfit grip, scarl_empty.bin 2.740 to 2.815 s, the seated one taken: every finger within 4 mm, the palm 5 mm off); a fitted hand on its handle.
 inline constexpr handmag::Gun kMag{.top = {kTop[0], kTop[1], kTop[2]}, .grab = {kGrab[0], kGrab[1], kGrab[2]}, .paddle = {kRelease[0], kRelease[1], kRelease[2]},
                                    .hook = {kHook[0], kHook[1], kHook[2]}, .mouth = kMouth, .lever = {kKnob[0], kKnob[1], kKnob[2]},
                                    .leverTravel = kHandleTravel, .rockIn = 0.0f, .handOffset = {0.0f, 0.0f, 0.0f},
                                    .hold = magposes::kScarlHold, .fingers = magposes::kScarlFingers, .button = true, .noKnock = true,
-                                   .boltCatch = true, .release = {kBoltRelease[0], kBoltRelease[1], kBoltRelease[2]}};
+                                   .leverHold = magposes::kScarlLeverHold, .leverFingers = magposes::kScarlLeverFingers, .boltCatch = true, .release = {kBoltRelease[0], kBoltRelease[1], kBoltRelease[2]}, .leverUnderFist = true};
 
 }  // namespace scarlrows

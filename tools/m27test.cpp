@@ -90,9 +90,9 @@ int main() {
     Check(kGrab[1] < kLowestLip && kGrab[1] > baseY && kGrab[2] > backZ && kGrab[2] < frontZ, "its grab below the well's lip (%.3f), within the box", kGrab[1]);
     Check(Near(kMouth, kLowestLip - topY, 0.001f), "its mouth %.4f: its top out of the well at the lip, %.4f under it", kMouth, kLowestLip - topY);
     const handmag::Gun& g = kMag;
-    Check(g.hold == magposes::kM27Hold && g.fingers == magposes::kM27Fingers && g.button && !g.noKnock && g.boltCatch && g.leverHold == nullptr &&
+    Check(g.hold == magposes::kM27Hold && g.fingers == magposes::kM27Fingers && g.button && !g.noKnock && g.boltCatch && g.leverHold == magposes::kM27LeverHold &&
               g.rockIn == 0.0f && g.lever[0] == kKnob[0] && g.leverTravel == kHandleTravel && g.release[0] == kBoltRelease[0],
-          "by hand: its own fitted hold, a button, the catch, a fist on the T, straight down the well");
+          "by hand: its own fitted hold, a button, the catch, its fitted hand on the T, straight down the well");
 
     std::printf("2 skin.cpp\n");
     const std::string skin = ReadAll("src/skin.cpp");

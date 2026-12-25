@@ -300,8 +300,10 @@ struct SideCheck {
     std::string first;
 };
 // (A hand open right round a wide tube has its thumb across from its knuckles, where s says nothing: the PP-19's, 5.5 cm, the game's own left hand on it at
-// 0.00 before anything is done to it, 2026-12-23. Its determinants alone tell it from a mirrored one.)
-bool WideOpen(const char* what) { return std::strstr(what, "kPp19Fingers") != nullptr; }
+// 0.00 before anything is done to it, 2026-12-23. Its determinants alone tell it from a mirrored one. Its hand on its handle, its little finger hooked on the knob, is as open, and the L86's is that hand moved.)
+bool WideOpen(const char* what) {
+    return std::strstr(what, "kPp19Fingers") || std::strstr(what, "kPp19LeverFingers") || std::strstr(what, "kL86LeverFingers");
+}
 void OnSide(SideCheck& c, int side, const float (*bones)[12], const char* what) {
     bool ok = true;
     for (int b = 0; b < Bones(side); ++b) {
@@ -440,6 +442,24 @@ const Named kLeftTables[] = {
     {"src/magposes/spas_shell.h", "kSpasShellFingers", magposes::kSpasShellFingers},
     {"src/magposes/dao12_shell.h", "kDao12ShellFingers", magposes::kDao12ShellFingers},
     {"src/magposes/pdwr_lever.h", "kPdwrLeverFingers", magposes::kPdwrLeverFingers},
+    {"src/magposes/a91_lever.h", "kA91LeverFingers", magposes::kA91LeverFingers},
+    {"src/magposes/acr_lever.h", "kAcrLeverFingers", magposes::kAcrLeverFingers},
+    {"src/magposes/aug_lever.h", "kAugLeverFingers", magposes::kAugLeverFingers},
+    {"src/magposes/famas_lever.h", "kFamasLeverFingers", magposes::kFamasLeverFingers},
+    {"src/magposes/l85a2_lever.h", "kL85a2LeverFingers", magposes::kL85a2LeverFingers},
+    {"src/magposes/l86_lever.h", "kL86LeverFingers", magposes::kL86LeverFingers},
+    {"src/magposes/m27_lever.h", "kM27LeverFingers", magposes::kM27LeverFingers},
+    {"src/magposes/m39_lever.h", "kM39LeverFingers", magposes::kM39LeverFingers},
+    {"src/magposes/m417_lever.h", "kM417LeverFingers", magposes::kM417LeverFingers},
+    {"src/magposes/mp7_lever.h", "kMp7LeverFingers", magposes::kMp7LeverFingers},
+    {"src/magposes/mtar21_lever.h", "kMtar21LeverFingers", magposes::kMtar21LeverFingers},
+    {"src/magposes/pp19_lever.h", "kPp19LeverFingers", magposes::kPp19LeverFingers},
+    {"src/magposes/qbb_lever.h", "kQbbLeverFingers", magposes::kQbbLeverFingers},
+    {"src/magposes/qbu_lever.h", "kQbuLeverFingers", magposes::kQbuLeverFingers},
+    {"src/magposes/qbz_lever.h", "kQbzLeverFingers", magposes::kQbzLeverFingers},
+    {"src/magposes/scarl_lever.h", "kScarlLeverFingers", magposes::kScarlLeverFingers},
+    {"src/magposes/sks_lever.h", "kSksLeverFingers", magposes::kSksLeverFingers},
+    {"src/magposes/svd_lever.h", "kSvdLeverFingers", magposes::kSvdLeverFingers},
     {"src/magposes/pp2000.h", "kPp2000Fingers", magposes::kPp2000Fingers},
     {"src/magposes/famas.h", "kFamasFingers", magposes::kFamasFingers},
     {"src/magposes/scarl.h", "kScarlFingers", magposes::kScarlFingers},
@@ -578,6 +598,24 @@ const NamedHold kHolds[] = {
     {"src/magposes/usas12_lever_under.h", "kUsas12LeverUnderHold", magposes::kUsas12LeverUnderHold},
     {"src/magposes/pdwr.h", "kPdwrHold", magposes::kPdwrHold},
     {"src/magposes/pdwr_lever.h", "kPdwrLeverHold", magposes::kPdwrLeverHold},
+    {"src/magposes/a91_lever.h", "kA91LeverHold", magposes::kA91LeverHold},
+    {"src/magposes/acr_lever.h", "kAcrLeverHold", magposes::kAcrLeverHold},
+    {"src/magposes/aug_lever.h", "kAugLeverHold", magposes::kAugLeverHold},
+    {"src/magposes/famas_lever.h", "kFamasLeverHold", magposes::kFamasLeverHold},
+    {"src/magposes/l85a2_lever.h", "kL85a2LeverHold", magposes::kL85a2LeverHold},
+    {"src/magposes/l86_lever.h", "kL86LeverHold", magposes::kL86LeverHold},
+    {"src/magposes/m27_lever.h", "kM27LeverHold", magposes::kM27LeverHold},
+    {"src/magposes/m39_lever.h", "kM39LeverHold", magposes::kM39LeverHold},
+    {"src/magposes/m417_lever.h", "kM417LeverHold", magposes::kM417LeverHold},
+    {"src/magposes/mp7_lever.h", "kMp7LeverHold", magposes::kMp7LeverHold},
+    {"src/magposes/mtar21_lever.h", "kMtar21LeverHold", magposes::kMtar21LeverHold},
+    {"src/magposes/pp19_lever.h", "kPp19LeverHold", magposes::kPp19LeverHold},
+    {"src/magposes/qbb_lever.h", "kQbbLeverHold", magposes::kQbbLeverHold},
+    {"src/magposes/qbu_lever.h", "kQbuLeverHold", magposes::kQbuLeverHold},
+    {"src/magposes/qbz_lever.h", "kQbzLeverHold", magposes::kQbzLeverHold},
+    {"src/magposes/scarl_lever.h", "kScarlLeverHold", magposes::kScarlLeverHold},
+    {"src/magposes/sks_lever.h", "kSksLeverHold", magposes::kSksLeverHold},
+    {"src/magposes/svd_lever.h", "kSvdLeverHold", magposes::kSvdLeverHold},
     {"src/magposes/pp2000.h", "kPp2000Hold", magposes::kPp2000Hold},
     {"src/magposes/famas.h", "kFamasHold", magposes::kFamasHold},
     {"src/magposes/scarl.h", "kScarlHold", magposes::kScarlHold},

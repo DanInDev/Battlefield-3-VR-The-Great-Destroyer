@@ -212,6 +212,9 @@ struct Gun {
     // stays out, the gun not firing, till a drum is in: then it goes home by itself. Slid with a fresh drum in and the chamber empty it chambers a round, as
     // any handle, as it's let go of.
     bool foreslide = false;
+    // A fitted hand over a side handle and none from under it (leverUnderHold null): taken with the palm up it's a fist with the real wrist, not the fitted
+    // hand turned over from where the real one is.
+    bool leverUnderFist = false;
 };
 
 // A bolt catch with a release to slap (the M4's, the M27's ...): its place set. The SVD's catch has none (svdrows.h, 2026-12-20): its bolt held open on

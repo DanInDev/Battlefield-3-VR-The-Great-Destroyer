@@ -13,6 +13,7 @@
 
 namespace magposes {
 #include "magposes/pp19.h"
+#include "magposes/pp19_lever.h"
 }  // namespace magposes
 
 namespace pp19rows {
@@ -57,12 +58,12 @@ inline constexpr float kKnob[3] = {-0.0250f, 0.0317f, 0.4140f};
 inline constexpr float kHandleTravel = 0.0262f;
 
 // The hand on the magazine its own reload's (magfit vanilla, pp19_empty.bin 2.780 to 2.840 s, 6 mm lower: the palm under the tube, the fingers closed onto it; magfit's
-// grip found only a hand with its thumb folded across); a fist on its handle.
+// grip found only a hand with its thumb folded across); a fitted hand on its handle.
 inline constexpr handmag::Gun kMag{.top = {kTop[0], kTop[1], kTop[2]}, .grab = {kGrab[0], kGrab[1], kGrab[2]}, .paddle = {kRelease[0], kRelease[1], kRelease[2]},
                                    .hook = {kHook[0], kHook[1], kHook[2]}, .mouth = kMouth, .lever = {kKnob[0], kKnob[1], kKnob[2]},
                                    .leverTravel = kHandleTravel, .rockIn = kRockIn, .handOffset = {0.0f, 0.0f, 0.0f},
                                    .hold = magposes::kPp19Hold, .fingers = magposes::kPp19Fingers, .button = false, .noKnock = false,
                                    .back = {{kBack[0][0], kBack[0][1]}, {kBack[1][0], kBack[1][1]}, {kBack[2][0], kBack[2][1]}},
-                                   .boltCatch = false, .nearer = true};
+                                   .leverHold = magposes::kPp19LeverHold, .leverFingers = magposes::kPp19LeverFingers, .boltCatch = false, .nearer = true, .leverUnderFist = true};
 
 }  // namespace pp19rows

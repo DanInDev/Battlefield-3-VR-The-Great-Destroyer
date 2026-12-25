@@ -13,6 +13,7 @@
 
 namespace magposes {
 #include "magposes/sks.h"
+#include "magposes/sks_lever.h"
 }  // namespace magposes
 
 namespace sksrows {
@@ -54,12 +55,12 @@ inline constexpr float kBack[3][2] = {{0.0026f, 0.4300f}, {-0.0520f, 0.4336f}, {
 inline constexpr float kKnob[3] = {-0.0220f, 0.0540f, 0.4785f};
 inline constexpr float kHandleTravel = 0.0841f;
 
-// The hand on the magazine FITTED from its own reload (magfit grip, sks_partial.bin 4.140 to 4.200 s, the fresh one going in: the palm and every finger on it); a fist on its handle.
+// The hand on the magazine FITTED from its own reload (magfit grip, sks_partial.bin 4.140 to 4.200 s, the fresh one going in: the palm and every finger on it); a fitted hand on its handle.
 inline constexpr handmag::Gun kMag{.top = {kTop[0], kTop[1], kTop[2]}, .grab = {kGrab[0], kGrab[1], kGrab[2]}, .paddle = {kRelease[0], kRelease[1], kRelease[2]},
                                    .hook = {kHook[0], kHook[1], kHook[2]}, .mouth = kMouth, .lever = {kKnob[0], kKnob[1], kKnob[2]},
                                    .leverTravel = kHandleTravel, .rockIn = kRockIn, .handOffset = {0.0f, 0.0f, 0.0f},
                                    .hold = magposes::kSksHold, .fingers = magposes::kSksFingers, .button = false, .noKnock = false,
                                    .back = {{kBack[0][0], kBack[0][1]}, {kBack[1][0], kBack[1][1]}, {kBack[2][0], kBack[2][1]}},
-                                   .boltCatch = false};
+                                   .leverHold = magposes::kSksLeverHold, .leverFingers = magposes::kSksLeverFingers, .boltCatch = false, .leverUnderFist = true};
 
 }  // namespace sksrows

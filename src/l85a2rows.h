@@ -17,6 +17,7 @@
 
 namespace magposes {
 #include "magposes/l85a2.h"
+#include "magposes/l85a2_lever.h"
 }  // namespace magposes
 
 namespace l85a2rows {
@@ -76,16 +77,16 @@ inline constexpr float kGrabForward = 0.075f;
 
 // Every place above. The hand on the magazine FITTED from its own recorded reload (magposes/l85a2.h: the game's hand taking the seated one from in
 // front, l85_partial.bin 3.990 to 4.090 s, magfit grip: the palm 6.6 mm off it, every finger within 2 mm). A grip fit on the fresh one coming up left
-// the palm 14 to 16 mm off, and the game's own pose there (vanilla) holds its thumb and index a centimetre inside the box. On the handle a fist with the
-// real wrist (leverHold null: the game's hand never takes it). A button gun: the magazine drops, the hand takes it straight down the well; nothing
+// the palm 14 to 16 mm off, and the game's own pose there (vanilla) holds its thumb and index a centimetre inside the box. On the handle a fitted hand
+// (l85a2_lever.h). A button gun: the magazine drops, the hand takes it straight down the well; nothing
 // knocks it out.
 inline constexpr handmag::Gun kMag{.top = {kTop[0], kTop[1], kTop[2]}, .grab = {kGrab[0], kGrab[1], kGrab[2]}, .paddle = {kRelease[0], kRelease[1], kRelease[2]},
                                    .hook = {kHook[0], kHook[1], kHook[2]}, .mouth = kMouth, .lever = {kKnob[0], kKnob[1], kKnob[2]},
                                    .leverTravel = kHandleTravel, .rockIn = 0.0f, .handOffset = {0.0f, 0.0f, 0.0f},
                                    .hold = magposes::kL85a2Hold, .fingers = magposes::kL85a2Fingers, .button = kButton, .noKnock = false,
-                                   .boltCatch = true, .release = {kBoltRelease[0], kBoltRelease[1], kBoltRelease[2]},
-                                   .grabForward = kGrabForward};
-static_assert(kMag.hold != nullptr && kMag.fingers != nullptr && kMag.leverHold == nullptr && kMag.way == nullptr && kMag.rockIn == 0.0f,
-              "the L85A2: its magazine's hand fitted from its own reload, a fist on its handle, straight down the well");
+                                   .leverHold = magposes::kL85a2LeverHold, .leverFingers = magposes::kL85a2LeverFingers, .boltCatch = true, .release = {kBoltRelease[0], kBoltRelease[1], kBoltRelease[2]},
+                                   .grabForward = kGrabForward, .leverUnderFist = true};
+static_assert(kMag.hold != nullptr && kMag.fingers != nullptr && kMag.leverHold == magposes::kL85a2LeverHold && kMag.way == nullptr && kMag.rockIn == 0.0f,
+              "the L85A2: its magazine's hand fitted from its own reload, a fitted hand on its handle, straight down the well");
 
 }  // namespace l85a2rows
