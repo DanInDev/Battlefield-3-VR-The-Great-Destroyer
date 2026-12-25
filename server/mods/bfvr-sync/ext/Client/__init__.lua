@@ -673,7 +673,7 @@ local headOnly = { head = true, lean = false, left = false, right = false }
 -- In a seat (issue #24): the head alone, the hands left to the seat's animation (the wheel, the gun), its turn held tighter (a neck in a
 -- seat belt, the shoulders held by the seat): yaw, pitch, roll limits in radians.
 local seated = { head = true, lean = false, left = false, right = false, fingers = false, seat = true }
-local kSeatYaw, kSeatPitch, kSeatRoll = 1.2, 0.8, 0.4
+local kSeatYaw, kSeatPitch, kSeatRoll = 1.2, 1.4, 0.4
 local seatPose = { head = Q.v(0, 0, 0), left = Q.v(0, 0, 0), right = Q.v(0, 0, 0) }
 
 -- The customize screen's preview soldier (issue #2): a soldier entity no player owns, on the screen's own stage far below the
