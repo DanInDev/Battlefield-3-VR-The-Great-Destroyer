@@ -154,15 +154,35 @@ local function parse(text)
 	return pose
 end
 
+-- In a vehicle's seat (issue #24) the VR mod gives the head's yaw in the game's world (flag 1024): from it our own body's, which sits along the seat (a
+-- gunner's along the gun; measured in the Growler, 2026-12-25: the driver's stayed at -157 with the camera 40 degrees either way). nil: out of it again.
+local function fromSeat(pose)
+	if math.floor((pose.flags or 0) / 1024) % 2 ~= 1 then
+		return pose
+	end
+	local me = PlayerManager:GetLocalPlayer()
+	if me == nil or me.soldier == nil or not me.inVehicle then
+		return nil
+	end
+	local f = me.soldier.worldTransform.forward
+	local yaw = pose.yaw - math.atan(f.x, f.z)
+	pose.yaw = math.atan(math.sin(yaw), math.cos(yaw))
+	pose.flags = pose.flags - 1024
+	return pose
+end
+
 -- 1. The local VR mod's pose. One request in flight; none for 2 s after a failure (no VR mod running: a plain VU player).
 local function poll(now)
 	if bridge.inFlight or now < bridge.nextTry then
 		return
 	end
-	bridge.inFlight = true
-	-- (in a vehicle's seat the VR mod gives the head's turn from the seat's forward, not from the aim: issue #24; an older one takes the same path as /pose)
+	-- (in a vehicle's seat the VR mod gives the head's yaw in the world, not from the aim: issue #24, fromSeat; an older one takes the same path as /pose)
 	local me = PlayerManager:GetLocalPlayer()
-	local seat = me ~= nil and me.soldier ~= nil and me.inVehicle
+	local seat = me ~= nil and me.soldier ~= nil and me.inVehicle or false
+	if seat ~= bridge.seat then
+		bridge.seat, bridge.seatAt = seat, now -- (the answers of the next moment are still the other kind's: left out)
+	end
+	bridge.inFlight = true
 	Net:GetHTTPAsync(seat and config.url .. '/seat' or config.url, function(response)
 		bridge.inFlight = false
 		local t = SharedUtils:GetTimeMS()
@@ -170,7 +190,10 @@ local function poll(now)
 		if response ~= nil and (response.status == 200 or response.status == 503) then
 			bridge.answeredAt = t -- (#130: the VR mod is here, a pose or not)
 		end
-		if pose ~= nil then
+		local mine = pose ~= nil and fromSeat(pose) or nil
+		if pose ~= nil and (mine == nil or t - (bridge.seatAt or -1000) < 60) then
+			bridge.ok = bridge.ok + 1 -- (a seat's answer after getting out, or the other way: left out)
+		elseif pose ~= nil then
 			bridge.pose, bridge.at, bridge.ok = pose, t, bridge.ok + 1
 			bridge.lastText = response.body
 		elseif response ~= nil and response.status == 503 and string.find(response.body or '', '^throw ') then
@@ -748,6 +771,19 @@ local function poseIn(deltaTime, pass)
 				local d = soldier ~= nil and soldier.worldTransform.trans:Distance(eye) or math.huge
 				local inSeat = player ~= nil and player.inVehicle
 				local usable = soldier ~= nil and soldier.isAlive and (not inSeat or config.seats) and d < 80
+				-- (getting in or out: left alone till the animation of the new place has replaced our bones, or the head turns about the one kept from
+				-- the old: a 57 degree look showed as 97 at the gun, 2026-12-25. The VR mod puts ours back for 250 ms (remotepose.cpp); issue #24)
+				if soldier ~= nil and entry.inSeat ~= inSeat then
+					entry.seatAt = entry.inSeat ~= nil and now or nil
+					entry.inSeat = inSeat
+				end
+				if entry.seatAt ~= nil and soldier ~= nil then
+					if now - entry.seatAt > 400 and S.headIsAnimated(soldier) then
+						entry.seatAt = nil
+					else
+						usable = false
+					end
+				end
 				if usable and (me == nil or player.id ~= me.id or name == 'VR_Stand') then
 					local s, t = entry.shown, entry.target
 					local stepK, ahead = k, 0
@@ -1351,6 +1387,9 @@ Events:Subscribe('Engine:Update', function(deltaTime)
 		table.insert(lines, table.concat(probe, ' '))
 	end
 	-- (issue #24: every seated soldier drawn: its synced yaw, its transform's axes and its head's own axes, to see which frame the seat holds)
+	if bridge.seat and bridge.pose ~= nil then
+		table.insert(lines, string.format('own seat pose: yaw %.1f pitch %.1f degrees', math.deg(bridge.pose.yaw), math.deg(bridge.pose.pitch)))
+	end
 	for _, player in pairs(PlayerManager:GetPlayers()) do
 		local soldier = player.soldier
 		if soldier ~= nil and player.inVehicle then

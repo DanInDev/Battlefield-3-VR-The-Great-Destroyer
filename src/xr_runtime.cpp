@@ -960,7 +960,10 @@ void PublishPose(const XrPosef& head) {
     };
     if (posebridge::Seated()) {
         posewire::Wire seat;
-        if (posewire::MakeSeated(of(head), seat))
+        float cameraYaw = 0.0f, taken = 0.0f;
+        const bool shown = camera::ShownTurn(cameraYaw, taken);
+        const float ahead = cameraYaw + taken;
+        if (posewire::MakeSeated(of(head), shown ? &ahead : nullptr, seat))
             if (const int n = posewire::Format(line, sizeof(line), ++seq, GetTickCount64(), seat))
                 posebridge::Publish(line, n);
         return;

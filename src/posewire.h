@@ -53,6 +53,7 @@ struct Wire {
     // clear when there are none), the turns' eight before them (identity with flag 4 clear), so each number keeps its place.
     float aimPitch = 0;
     bool hasAim = false;
+    bool inWorld = false;  // (MakeSeated: the yaw is the game world's)
     // The gun in neither hand (the owner, headset 2026-12-14): let go of onto the sling, lying, or flying into a hand. The others hang the
     // drawn gun on the soldier's sling instead of carrying it with the right hand (skeleton.lua slingGun). A flag only: nothing more is sent.
     bool gunAway = false;
@@ -160,14 +161,20 @@ inline bool Make(const Pose& head, const Pose* aim, const Pose* leftHand, const 
     return std::isfinite(out.yaw) && std::isfinite(out.pitch) && std::isfinite(out.roll);
 }
 
-// In a vehicle's seat (#24): the head's turn from the room's forward (-z), which the view has along the seat's own; never from the right hand's aim: the
-// body follows that aim on foot, but sits still here, and a hand moved would turn the head the others see. The head alone, the hands are the seat's.
-inline bool MakeSeated(const Pose& head, Wire& out) {
-    const Pose seat{};
+// In a vehicle's seat (#24): the head's yaw as the picture shows it in the game's world, left positive (flag 1024), and the client Lua takes the seat's
+// own yaw out of it. Nothing here knows the seat: the body follows neither the hand nor the game's camera, which the mod steers after the head, and the
+// room's forward was 30 degrees off a driver's (bench, 2026-12-25). `ahead`: the game yaw the room's forward shows (camera::ShownTurn's two added,
+// right positive); nullptr with no view turned (the flat screen): from the room's forward, no flag. The head alone: the hands are the seat's.
+inline bool MakeSeated(const Pose& head, const float* ahead, Wire& out) {
+    const Pose room{};
     out = {};
-    if (!Make(head, &seat, nullptr, nullptr, out))
+    if ((ahead && !std::isfinite(*ahead)) || !Make(head, &room, nullptr, nullptr, out))
         return false;
     out.hasAim = false;
+    if (ahead) {
+        out.yaw = std::remainder(out.yaw - *ahead, 2 * 3.14159265f);
+        out.inWorld = true;
+    }
     return true;
 }
 
@@ -184,7 +191,7 @@ inline int Format(char* out, size_t size, unsigned seq, unsigned long long ms, c
     const V l = w.hasLeft ? w.left : kLeftRest, r = w.hasRight ? w.right : kRightRest;
     const int flags = (w.hasLeft ? 1 : 0) | (w.hasRight ? 2 : 0) | (w.hasTurns ? 4 : 0) | (w.hasFingers ? 8 : 0) | (w.leftOnGun ? 16 : 0) |
                       (w.hasAim ? 32 : 0) | (w.gunAway ? 64 : 0) | (w.itemLeft ? 128 : 0) | (w.itemKnife ? 256 : 0) |
-                      (w.itemGrenade ? 512 : 0);
+                      (w.itemGrenade ? 512 : 0) | (w.inWorld ? 1024 : 0);
     int n = std::snprintf(out, size, "%u %llu %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %d", seq, ms, w.head.x, w.head.y, w.head.z,
                           w.yaw, w.pitch, w.roll, l.x, l.y, l.z, r.x, r.y, r.z, flags);
     if (n > 0 && (w.hasTurns || w.hasAim) && static_cast<size_t>(n) < size) {

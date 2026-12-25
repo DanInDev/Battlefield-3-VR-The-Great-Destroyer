@@ -1388,6 +1388,14 @@ function S.describe(soldier)
 	return table.concat(parts, ' ') .. ' | weapon ' .. chainOf(ids.weapon) .. ' | axes in left/up/forward: ' .. table.concat(axes, '; ')
 end
 
+-- Whether the head holds the animation's own turn: not one of ours, whose scale carries the mark (1.0001 written, 1.0002 put back by the VR mod).
+-- A soldier not drawn isn't animated, so ours stays in it for as long as that takes.
+function S.headIsAnimated(soldier)
+	local ragdoll = soldier.ragdollComponent
+	local qt = ragdoll ~= nil and S.ids ~= nil and S.ids.head ~= nil and ragdoll:GetLocalTransform(S.ids.head) or nil
+	return qt ~= nil and math.abs(qt.transAndScale.w - 1.00015) > 0.0001
+end
+
 -- A seated soldier (issue #24): the synced yaw, the transform's left/up/forward and the head's and the upper spine's own axes in the world.
 function S.describeSeat(soldier)
 	local ragdoll = soldier.ragdollComponent

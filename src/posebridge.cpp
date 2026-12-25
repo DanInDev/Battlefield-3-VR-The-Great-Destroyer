@@ -389,7 +389,7 @@ void Answer(SOCKET client) {
         g_polledAt.store(GetTickCount64());
         const bool seated = std::strncmp(request, "GET /pose/seat", 14) == 0;
         if (g_seated.exchange(seated) != seated)
-            Log("Pose bridge: %s", seated ? "in a vehicle's seat: the head's turn sent from the seat's forward" : "out of the seat: the head's turn sent from the aim");
+            Log("Pose bridge: %s", seated ? "in a vehicle's seat: the head's turn sent as the picture shows it" : "out of the seat: the head's turn sent from the aim");
         std::lock_guard<std::mutex> hold(g_lock);
         const bool replaying = !g_replay.empty();
         if (replaying || (!g_line.empty() && GetTickCount64() - g_at < 500)) {

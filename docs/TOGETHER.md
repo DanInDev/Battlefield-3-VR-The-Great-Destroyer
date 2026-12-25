@@ -296,10 +296,13 @@ goes back to the animation). Bench, still pose, 4 runs each: the figure's pops 0
 
 **In a vehicle's seat (#24, bfvr-sync 0.2.39).** The head alone is posed; the hands stay the seat's (the wheel, the gun). The receiver turns the head about the
 animated head bone's own axes (x up, y forward, z left, measured in the Growler), which tilt with the vehicle and turn with a gunner. The sender's client asks for
-`/pose/seat` while it sits in one, and the VR mod then gives the head's turn from the room's forward, which is the seat's in the view, not from the right hand's
-aim. Measured on Caspian Border, 2026-12-25: a hand turned 40 degrees sent -0.696 rad before and 0 after; the gunner's head turned 39.8 of 40 degrees, the driver's
-pitch 30 and roll 20 as sent, on a jeep tilted 8 degrees. The note of 2026-12-14 that a seated soldier's bones can't be read was true only of the tanks it was tried
-in: the game doesn't draw a closed vehicle's crew. It doesn't pose a soldier out of view either, so keep the seat in the picture when measuring.
+`/pose/seat` while it sits in one; the VR mod answers with the yaw the picture shows in the game's world (flag 1024) and the Lua takes its own body's yaw out of it
+(`fromSeat`). Neither the hand nor the camera nor the room will do as the reference: the mod steers the game's camera after the head (a driver looking 40 degrees aside
+had the camera there and the body still at -157), a gunner's body turns with the gun, and the room's forward was 30 degrees off the driver's seat. Measured on Caspian
+Border, 2026-12-25: driver, hand 30 sends 0, head 30 and -40 send 30.0 and -40.0; gunner, hand and head 30 together send 0.1. Getting in or out, a soldier is left alone
+till the animation has replaced our bones (`S.headIsAnimated`): before that a 57.3 degree look showed as 97; after, 57.3 (gunner) and 57.4 (driver).
+The note of 2026-12-14 that a seated soldier's bones can't be read was true only of the tanks it was tried in: the game doesn't draw a closed vehicle's crew. Nor does it
+animate a soldier out of view, so keep the seat in the picture when measuring.
 
 The VR mod's pose endpoint answers `503` until a headset pose is there (`curl http://127.0.0.1:47290/pose`).
 
