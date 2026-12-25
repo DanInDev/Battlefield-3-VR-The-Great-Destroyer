@@ -1,0 +1,63 @@
+# The left hand on the GP-30's own grip puts it in the hands and its trigger fires it; nothing opens: the next round goes in at the muzzle (src/gp30.h), the server
+# counting it. As m16m320byhand.txt, on the AEK-971.
+title the GP-30 under the AEK-971 by hand on a server: its grip, its trigger, a round in at the muzzle, back to the rifle (#78, headset row 202)
+bench key 1
+sim 0 head 0 0 0 0 0 0
+sim 0 left squeeze 0
+sim 0 left trigger 0
+sim 0 left -0.30 -0.45 -0.25 0 0 0
+sim 0 right squeeze 0
+sim 0 right 0.10 -0.50 -0.12 0 -20 0
+sim 0.6 right squeeze 1 over 0.1
+sim 0.9 right 0.15 -0.25 -0.10 0 0 0 over 0.3
+rcon bfvr.sync kit {me} 0=Weapons/AEK971/U_AEK971+Weapons/Common/NoSecondaryRail+Weapons/AEK971/U_AEK971_40mm_HE 1=Weapons/M9/U_M9 2=Weapons/AEK971/U_AEK971_M320_HE+Weapons/Common/NoSecondaryRail+Weapons/AEK971/U_AEK971_40mm_HE 6=Weapons/M67/U_M67
+wait 4
+rcon bfvr.sync report
+answer launcher: 1/[36]/1 
+# the grip taken, and its trigger: the round gone, the rifle's kept
+mark
+sim 0 left 0.055 -0.285 -0.55 0 0 0 over 0.3
+sim 0.6 left squeeze 1 over 0.05
+sim 1.9 left trigger 1
+sim 2.1 left trigger 0
+log 4 Hands: the left hand took hold of the grenade launcher's grip
+log 4 Ammo: the launcher under the rifle in hand
+log 4 Input: the launcher under the rifle: fired \(0 loaded
+log 4 GP-30: fired
+rcon bfvr.sync ammo {me}
+answer AEK971/AEK971 0/[36] holds 1
+# pulled again: nothing opens
+sim 0 left trigger 1
+sim 0.2 left trigger 0
+sim 0.8 left squeeze 0
+sim 1.0 left -0.02 -0.48 -0.12 0 0 0 over 0.4
+log 4 GP-30: a dry pull
+log 4 Input: the launcher under the rifle: the rifle back in the hands
+# a round from the belly, its base to the muzzle, pushed in
+sim 0 left squeeze 1 over 0.05
+sim 0.5 left 0.105 -0.14 -1.00 -60 0 0 over 0.5
+sim 1.2 save gp30carry
+sim 1.3 left 0.105 -0.14 -0.65 -60 0 0 over 1.2
+sim 3.0 left squeeze 0
+sim 3.2 left -0.30 -0.45 -0.25 0 0 0 over 0.3
+log 5 GP-30: a new round from the belly
+log 5 GP-30: its nose into the barrel
+log 5 GP-30: a live round home
+never 1 GP-30: .*it falls
+rcon bfvr.sync report
+answer launcher: 1/[25]/1 
+rcon bfvr.sync ammo {me}
+answer AEK971/AEK971 \d+/0 holds 31
+# and fired
+mark
+sim 0 left 0.055 -0.285 -0.55 0 0 0 over 0.3
+sim 0.6 left squeeze 1 over 0.05
+sim 1.9 left trigger 1
+sim 2.1 left trigger 0
+sim 2.9 left squeeze 0
+sim 3.1 left -0.30 -0.45 -0.25 0 0 0 over 0.3
+log 4 Input: the launcher under the rifle: fired \(0 loaded, [25] spare
+log 4 Input: the launcher under the rifle: the rifle back in the hands
+# a whole kit again for the scenarios after this one
+rcon bfvr.sync kit {me} 0=Weapons/M16A4/U_M16A4 1=Weapons/M9/U_M9 4=Weapons/Gadgets/Medicbag/U_Medkit 5=Weapons/Gadgets/Defibrillator/U_Defib 6=Weapons/M67/U_M67 7=Weapons/XP2_Knife_RazorBlade/U_Knife_Razor
+answer has 6 weapons
