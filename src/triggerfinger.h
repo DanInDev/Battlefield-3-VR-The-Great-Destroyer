@@ -11,8 +11,10 @@ namespace triggerfinger {
 constexpr float kOutSeconds = 0.10f;   // about how long the finger takes off the trigger
 constexpr float kBackSeconds = 0.035f; // ... and back onto it
 constexpr float kPulled = 0.05f;       // the trigger pulled this far: the finger is on it
-// What's left of each joint's bend with the finger off (knuckle, middle, last; degrees from the glove's own resting hand): nearly straight, not stiff.
-constexpr float kAlong[3] = {4.0f, 4.0f, 2.0f};
+// Each joint's bend with the finger off (knuckle, middle, last; degrees from the glove's own resting hand): nearly straight, the knuckle a little back,
+// so it's beside the frame and not in it. Measured 2026-12-25 on the game's own hand on 21 guns against their meshes: straight only, the finger was 6 to
+// 12 mm in the receiver of six (ACR, M27, M417, AUG, PDW-R, SCAR-L); this far back it's in none deeper than the game's own grip has it.
+constexpr float kAlong[3] = {-15.0f, 4.0f, 2.0f};
 
 // Whether the finger belongs off the trigger: a reload by hand under way on a gun that's in the hand.
 inline bool Off(bool together, bool gunHeld, bool otherHandBusy, bool magazineOut, float pull) {
@@ -43,10 +45,13 @@ inline float Step(float share, bool off, float seconds) {
     return std::fabs(target - share) < 0.004f ? target : share;
 }
 
-// Each joint's further bend (degrees, towards the palm: never above 0) for that share, from the bend the game's hand has there.
+// Each joint's further bend (degrees, towards the palm: never above 0) for that share, from the bend the game's hand has there. The knuckle first, then
+// the rest: out of the guard and then along the frame (the same measure: the other ways round it went up to 15 mm through the receiver on its way).
 inline void Open(const float bends[3], float share, float out[3]) {
+    const float s = std::clamp(share, 0.0f, 1.0f);
+    const float by[3] = {std::min(1.0f, 2.0f * s), std::max(0.0f, 2.0f * s - 1.0f), std::max(0.0f, 2.0f * s - 1.0f)};
     for (int j = 0; j < 3; ++j)
-        out[j] = std::isfinite(bends[j]) ? -std::max(0.0f, std::min(bends[j], 110.0f) - kAlong[j]) * std::clamp(share, 0.0f, 1.0f) : 0.0f;
+        out[j] = std::isfinite(bends[j]) ? -std::max(0.0f, std::min(bends[j], 110.0f) - kAlong[j]) * by[j] : 0.0f;
 }
 
 }  // namespace triggerfinger

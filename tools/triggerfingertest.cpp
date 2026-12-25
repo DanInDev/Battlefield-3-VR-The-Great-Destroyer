@@ -111,10 +111,13 @@ int main() {
     Check(others, "12 the other fingers and the hand don't move");
     Check(mapped, "13 the depth pass's finger goes with it (or it would be drawn twice)");
     {
-        const float bends[3] = {2.0f, -10.0f, NAN};
+        const float bends[3] = {-20.0f, -10.0f, NAN};
         float open[3];
         Open(bends, 1.0f, open);
         Check(open[0] == 0.0f && open[1] == 0.0f && open[2] == 0.0f, "14 a finger already straight, or not measured, is left as it is");
+        const float grip[3] = {10.0f, 60.0f, 40.0f};
+        Open(grip, 0.5f, open);
+        Check(std::fabs(open[0] + 25.0f) < 1e-3f && open[1] == 0.0f && open[2] == 0.0f, "19 on its way out the knuckle lifts it off the trigger before it straightens");
         const float body[2][12] = {};
         const int8_t none[2] = {-1, 26};
         float out[3];
