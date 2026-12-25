@@ -492,10 +492,11 @@ size, sideways part, then what it does to the spread). The mod draws the kick it
 | Suppressor | 0.9 | 1 | the same, M249, UMP-45 |
 | Flash suppressor | 0.8 (KH2002, AEK-971 0.75; M249 0.875) | 1 | the same |
 | Foregrip | 1 | 0.75 | M4A1, M16A4, KH2002, AEK-971, M249 |
-| Bipod, rested | 0.25 (M249 0.1) | 0.5 to 0.67 (M249 0.4) | the mod's own bipod does this (`src/bipod.h`) |
+| Bipod, rested | 0.25 (M249 0.1) | 0.5 to 0.67 (M249 0.4) | not used: the mod's own bipod leaves 0.2 of the whole kick on every gun (`src/bipod.h`) |
 
 A foregrip's part counts as far as the support hand holds the gun; in one hand it does nothing. The spread's part needs nothing: the game works that out for each
-shot by itself. A gun picked up from the ground counts as bare (its attachments can't be read).
+shot by itself. A gun picked up from the ground counts as bare (its attachments can't be read), but one of
+the same kind as the loadout's own counts as that one.
 
 ## The bipod by hand (2026-12-24, #78; together mode)
 

@@ -681,7 +681,7 @@ void S1(const std::string& src) {
                        Has(skin, ".partRequired = true, .altPartCount = mp7rows::kExtMagCount, .altPartStart = mp7rows::kExtMagStart,") &&
                        Has(skin, ".altRoundsCount = mp7rows::kExtRoundsCount, .altRoundsStart = mp7rows::kExtRoundsStart,") &&
                        Has(skin, ".altPartDepthCount = mp7rows::kExtDepthCount, .altPartDepthStart = mp7rows::kExtDepthStart,") &&
-                       Has(skin, ".altPartDepth = {mp7rows::kExtDepthMagBone, mp7rows::kExtDepthRoundsBone}, .altGun = &mp7rows::kMag,") &&
+                       Has(skin, ".altPartDepth = {mp7rows::kExtDepthMagBone, mp7rows::kExtDepthRoundsBone}, .altGun = &mp7rows::kExtMag,") &&
                        Has(skin, ".altBoxMin = mp7rows::kExtBoxMin, .altBoxMax = mp7rows::kExtBoxMax, .reloadDoc = mp7rows::kReloadDoc};") &&
                        Has(skin, "        if (LongMagNow(*mag, now))\n            return mag->altGun;");
     // The rules B1 and B2 run: their text as skin.cpp has it.

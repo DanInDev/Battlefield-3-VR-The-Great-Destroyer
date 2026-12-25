@@ -1025,6 +1025,12 @@ local MOD_VERSION = '0.2.37' -- in step with mod.json and the server part's (gun
 local versionDue = 0
 
 -- The server's recoil multiplier (bfvr.sync recoil, the host's launcher): told to the VR mod with the version, and at once when it changes.
+local gunMods = nil -- (gunmods.lua's for the gun in hand, #78; told again every 30 s: the VR mod drops one not heard for 75)
+local function tellGunMods()
+	if gunMods ~= nil then
+		Net:GetHTTPAsync((string.gsub(config.url, '/pose$', gunMods)), function(response) end)
+	end
+end
 local serverRecoil = nil
 local function tellRecoil()
 	if serverRecoil ~= nil then
@@ -1080,7 +1086,8 @@ end)
 NetEvents:Subscribe('bfvr:sync:gunmods', function(mag, side)
 	mag, side = tonumber(mag), tonumber(side)
 	if mag ~= nil and side ~= nil then
-		Net:GetHTTPAsync((string.gsub(config.url, '/pose$', string.format('/gunmods/%.3f/%.3f', mag, side))), function(response) end)
+		gunMods = string.format('/gunmods/%.3f/%.3f', mag, side)
+		tellGunMods()
 	end
 end)
 
@@ -1111,6 +1118,7 @@ Events:Subscribe('Engine:Update', function(deltaTime)
 	versionDue = versionDue - deltaTime
 	if versionDue <= 0 then
 		versionDue = 30
+		tellGunMods()
 		Net:GetHTTPAsync((string.gsub(config.url, '/pose$', '/mod/version/' .. MOD_VERSION)), function(response) end)
 		tellRecoil()
 		tellPoints()

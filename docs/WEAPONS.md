@@ -30,7 +30,7 @@ still to come for most of them.
 | P90 | PDW | yes, its own fit | by hand |  |
 | AS Val | PDW | yes, its own fit | by hand |  |
 | PP-2000 | PDW | yes, its own fit | by hand | its plain magazine only (pp2000rows.h); by hand on our server 2026-12-23 |
-| PDW-R | PDW | yes, its own fit | by hand | its plain magazine only (pdwrrows.h); by hand on our server 2026-12-23 |
+| PDW-R | PDW | yes, its own fit | by hand | its plain and its extended magazine (pdwrrows.h); by hand on our server 2026-12-23 and 2026-12-25 |
 | AKS-74u | Carbine | yes, its own fit | by hand |  |
 | M4A1 | Carbine | yes, its own fit | by hand |  |
 | SCAR-H | Carbine | yes, its own fit | by hand |  |
@@ -72,7 +72,7 @@ still to come for most of them.
 | QBZ-95B | Carbine | yes, its own fit | by hand | by its own row (qbzrows.h); by hand on our server 2026-12-23 |
 | MTAR-21 | Carbine | yes, its own fit | by hand | by its own row (mtar21rows.h); by hand on our server 2026-12-23 |
 | PP-19 | PDW | yes, its own fit | by hand | by its own row (pp19rows.h); by hand on our server 2026-12-23 |
-| M5K | PDW | yes, its own fit | by hand | its plain magazine only (m5krows.h); by hand on our server 2026-12-23 |
+| M5K | PDW | yes, its own fit | by hand | its plain and its extended magazine (m5krows.h); by hand on our server 2026-12-23 and 2026-12-25 |
 | QBB-95 | LMG | yes, its own fit | by hand | by its own row (qbbrows.h); by hand on our server 2026-12-23 |
 | MG36 | LMG | yes, its own fit | by hand | by its own row (mg36rows.h); by hand on our server 2026-12-23 |
 | L86A2 | LMG | yes, its own fit | by hand | by its own row (l86rows.h); by hand on our server 2026-12-23 |

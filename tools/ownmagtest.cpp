@@ -23,6 +23,7 @@
 #include "../src/handmag.h"
 #include "../src/m5krows.h"
 #include "../src/magvariant.h"
+#include "../src/mp7rows.h"
 #include "../src/pdwrrows.h"
 #include "../src/pp2000rows.h"
 #include "../src/togetherpolicy.h"
@@ -379,6 +380,41 @@ void ByHand(const Row& r) {
     }
 }
 
+// The MP7's: held by its floor plate, so its long one's hand is the regular one's moved down the grip's rake with the plate.
+void LongMp7(const std::string& skin) {
+    std::printf("the MP7's long one\n");
+    using namespace mp7rows;
+    Check(skin.find(".altGun = &mp7rows::kExtMag,") != std::string::npos && kExtMag.inGrip && kExtMag.fingers == kMag.fingers, "skin.cpp gives it to the hand, held as the regular one");
+    // Where each hold has the hand's middle on the frame: from its magazine's own plate the same way.
+    const auto middle = [](const handmag::Gun& gun, float* out) {
+        float h[12];
+        handmag::HoldFor(gun, h, 0);
+        for (int i = 0; i < 3; ++i)
+            out[i] = h[i] * (kMiddle[0][0] - h[3]) + h[4 + i] * (kMiddle[0][1] - h[7]) + h[8 + i] * (kMiddle[0][2] - h[11]);
+    };
+    float own[3], lng[3];
+    middle(kMag, own), middle(kExtMag, lng);
+    const float down = std::sqrt((lng[1] - own[1]) * (lng[1] - own[1]) + (lng[2] - own[2]) * (lng[2] - own[2]));
+    Check(Near(down, 0.0742f, 0.0002f) && lng[1] < own[1] - 0.07f && lng[2] > own[2] + 0.015f && Near(lng[0], own[0], 1e-5f), "its hand %.1f cm further down the rake, as its plate is", down * 100);
+    for (int side = 0; side < 2; ++side) {
+        Row regular = kRows[0], extended = kRows[0];
+        regular.gun = &kMag, extended.gun = &kExtMag;
+        const auto glove = [&](const handmag::Gun& gun, float lower, float* out) {
+            float hold[12];
+            handmag::HoldFor(gun, hold, side);
+            for (int i = 0; i < 3; ++i) {
+                for (int j = 0; j < 3; ++j)
+                    out[i * 4 + j] = hold[j * 4 + i];
+                out[i * 4 + 3] = -(hold[i] * hold[3] + hold[4 + i] * hold[7] + hold[8 + i] * hold[11]) - (i == 1 ? lower : 0.0f);
+            }
+        };
+        float atRegular[12], atLong[12], above[12];
+        glove(kMag, 0.0f, atRegular), glove(kExtMag, 0.0f, atLong), glove(kMag, -0.06f, above);
+        Check(Grabs(regular, side, atRegular) && !Grabs(regular, side, atLong) && Grabs(extended, side, atLong) && Grabs(extended, side, atRegular) && !Grabs(extended, side, above),
+              "the %s hand takes it under its own plate and at the grip's foot, not up on the grip; the regular one not that far down", side ? "right" : "left");
+    }
+}
+
 int main() {
     const std::string skin = ReadAll("src/skin.cpp");
     for (const Row& r : kRows) {
@@ -398,6 +434,7 @@ int main() {
     }
     for (const Long& l : kLongs)
         LongOf(l, skin);
+    LongMp7(skin);
     WhichOf();
     std::printf("%d checks, %d failed, %d skipped\n", g_checks, g_failed, g_skipped);
     return g_failed ? 1 : 0;

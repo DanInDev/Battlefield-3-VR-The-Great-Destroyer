@@ -18,7 +18,8 @@ carries one. For tests give it too:
 `HeldMagBones::partRequired` (the MP7's) keeps the hand off a gun whose own magazine isn't drawn.
 
 **The Extended Mag's long magazine (2026-12-25)** is another mesh on these three and the MP7, on the regular one's bones, and is reloaded by hand too
-(`src/magvariant.h` says which of the two is on the gun; the hand reaches for its lower foot, `handmag::Gun::longer`):
+(`src/magvariant.h` says which of the two is on the gun; the hand can take it down to its lower foot, `handmag::Gun::longer`; the MP7's hold is
+moved down to the long one's plate, `mp7rows::kExtHold`):
 
 | Gun | Its long magazine | Its rounds | Depth pass | Rounds in it |
 |---|---|---|---|---|

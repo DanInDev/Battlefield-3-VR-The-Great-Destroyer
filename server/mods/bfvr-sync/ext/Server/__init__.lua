@@ -806,7 +806,7 @@ local function fittedOn(player, weapon)
 	local slot = player.soldier.weaponsComponent.currentWeaponSlot + 1
 	local own = player.weapons[slot]
 	if own == nil or SoldierWeaponUnlockAsset(own).weapon == nil or SoldierWeaponUnlockAsset(own).weapon.name ~= weapon.name then
-		return set -- (a gun picked up: its parts can't be read)
+		return set -- (a gun picked up: its parts can't be read; one of the loadout's own kind counts as the loadout's)
 	end
 	local unlocks = player.weaponUnlocks[slot]
 	for i = 1, unlocks ~= nil and #unlocks or 0 do

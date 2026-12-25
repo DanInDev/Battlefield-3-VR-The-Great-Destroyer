@@ -13547,7 +13547,7 @@ constexpr HeldMagBones kSg553Bones{.gun = &sg553rows::kMag, .colour = sg553rows:
                                    .boxMax = {sg553rows::kBoxMax[0], sg553rows::kBoxMax[1], sg553rows::kBoxMax[2]}, .reloadDoc = sg553rows::kReloadDoc};
 // The MP7 (mp7rows.h): its magazine a socket of its own up its grip (the Saiga 12K's form): the regular one 576/468 on its own bone 0, its rounds
 // 468/0 on theirs, its depth pass 1044/1044 (the rounds 0, the magazine 1); the extended one's three draws the alt ones. Its reload by hand measured
-// (#117, 2026-12-22: its own fitted hold and recorded way), and only ever with its regular magazine drawn (partRequired).
+// (#117, 2026-12-22: its own fitted hold and recorded way), its extended one's by the same hand further down (mp7rows::kExtMag, #78).
 constexpr HeldMagBones kMp7Bones{.gun = &mp7rows::kMag, .colour = -1, .spareColour = -1, .roundsCount = mp7rows::kRoundsCount,
                                  .roundsStart = mp7rows::kRoundsStart, .rounds = mp7rows::kRoundsBone, .depth = {-1, -1}, .spareDepth = -1,
                                  .lever = mp7rows::kHandleBone, .boxMin = {mp7rows::kBoxMin[0], mp7rows::kBoxMin[1], mp7rows::kBoxMin[2]},
@@ -13557,7 +13557,7 @@ constexpr HeldMagBones kMp7Bones{.gun = &mp7rows::kMag, .colour = -1, .spareColo
                                  .partRequired = true, .altPartCount = mp7rows::kExtMagCount, .altPartStart = mp7rows::kExtMagStart,
                                  .altRoundsCount = mp7rows::kExtRoundsCount, .altRoundsStart = mp7rows::kExtRoundsStart,
                                  .altPartDepthCount = mp7rows::kExtDepthCount, .altPartDepthStart = mp7rows::kExtDepthStart,
-                                 .altPartDepth = {mp7rows::kExtDepthMagBone, mp7rows::kExtDepthRoundsBone}, .altGun = &mp7rows::kMag,
+                                 .altPartDepth = {mp7rows::kExtDepthMagBone, mp7rows::kExtDepthRoundsBone}, .altGun = &mp7rows::kExtMag,
                                  .altBoxMin = mp7rows::kExtBoxMin, .altBoxMax = mp7rows::kExtBoxMax, .reloadDoc = mp7rows::kReloadDoc};
 static_assert(mp7rows::kExtMagBone == mp7rows::kMagBone && mp7rows::kExtRoundsBone == mp7rows::kRoundsBone,
               "the MP7's extended magazine on the regular one's bones (HeldMagBones' alt draws: partBone and rounds)");
