@@ -64,6 +64,19 @@ int main() {
         share = Step(share, false, kDt);
     Check(share < 0.05f, "8 back on the trigger within 60 ms");
     Check(Step(NAN, true, kDt) >= 0.0f && Step(0.5f, true, 0.0f) == 0.5f && Step(0.5f, true, NAN) == 0.5f, "9 a broken frame time or share moves nothing");
+    {
+        float waited = kLinger;
+        const bool never = !Lingers(false, 0.0f, kDt, waited);
+        bool held = Lingers(true, 0.0f, kDt, waited);
+        for (float t = 0.0f; t < 0.3f; t += kDt)
+            held = held && Lingers(false, 0.0f, kDt, waited);
+        Check(never && held, "16 from the magazine to the handle (0.3 s) the finger stays off");
+        for (float t = 0.0f; t < 0.2f; t += kDt)
+            Lingers(false, 0.0f, kDt, waited);
+        Check(!Lingers(false, 0.0f, kDt, waited), "17 ... and goes back once the reload is over");
+        Lingers(true, 0.0f, kDt, waited);
+        Check(!Lingers(false, 0.5f, kDt, waited) && !Lingers(false, 0.0f, kDt, waited), "18 a pull ends the wait at once, and it stays ended");
+    }
     // ---- The hand as drawn ----
     const float grips[3][3] = {{35.0f, 40.0f, 20.0f}, {10.0f, 55.0f, 30.0f}, {50.0f, 15.0f, 5.0f}};
     bool measured = true, straight = true, others = true, mapped = true;

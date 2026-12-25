@@ -19,6 +19,19 @@ inline bool Off(bool together, bool gunHeld, bool otherHandBusy, bool magazineOu
     return together && gunHeld && (otherHandBusy || magazineOut) && !(pull > kPulled);
 }
 
+// The finger waits this long after the other hand let go: between the magazine and the handle it stays where it is, not back for an instant.
+constexpr float kLinger = 0.4f;
+// Off, held on for kLinger once it stops, but for a pull: waited is the seconds since it was last asked for (kept by the caller, from kLinger).
+inline bool Lingers(bool off, float pull, float seconds, float& waited) {
+    if (off)
+        waited = 0.0f;
+    else if (pull > kPulled || !(waited < kLinger))
+        waited = kLinger;
+    else if (seconds > 0.0f)
+        waited += seconds;
+    return waited < kLinger;
+}
+
 // The share off (0 on the trigger, 1 along the frame), eased.
 inline float Step(float share, bool off, float seconds) {
     if (!(share >= 0.0f && share <= 1.0f))

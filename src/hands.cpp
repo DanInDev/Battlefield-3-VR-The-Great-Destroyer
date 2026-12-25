@@ -11410,8 +11410,14 @@ void Update(const XrPosef& head) {
     // The trigger finger along the frame while the other hand reloads (#72: triggerfinger.h).
     {
         static float s_off = 0.0f;
-        s_off = triggerfinger::Step(s_off, triggerfinger::Off(togetherpolicy::Current() == togetherpolicy::Mode::kTogether, t.gun, handBusy[0], skin::MagazineOut(), input::RightTrigger()),
-                                    frameSeconds);
+        static float s_waited = triggerfinger::kLinger;
+        const float pull = input::RightTrigger();
+        const bool off = triggerfinger::Off(togetherpolicy::Current() == togetherpolicy::Mode::kTogether, t.gun, handBusy[0], skin::MagazineOut(), pull);
+        s_off = triggerfinger::Step(s_off, triggerfinger::Lingers(off, t.gun ? pull : 1.0f, frameSeconds, s_waited), frameSeconds);
+        static bool s_wasOff = false;
+        if (s_wasOff && s_off <= 0.0f)
+            Log("Trigger finger: back on the trigger");
+        s_wasOff = s_off >= 1.0f || (s_wasOff && s_off > 0.0f);
         t.triggerFingerOff = s_off;
     }
     // Both hands on the gun: the hold (Support) and the lines the steer turns the gun by, the glove on
