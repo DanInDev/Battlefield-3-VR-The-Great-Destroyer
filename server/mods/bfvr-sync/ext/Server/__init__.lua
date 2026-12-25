@@ -386,6 +386,8 @@ end
 -- is its box even when an attachment makes it bigger than its data says (the Extended Mag: 200 in the M249 where the data says 100, the
 -- bench of 2026-12-02).
 ammo.mostSeen = {}
+ammo.lastGive = {} -- [player id]: the words of the last 'bfvr.sync give' (bench)
+ammo.reviveNext = {} -- [player id]: the next life is a revive (bench: 'bfvr.sync revive')
 
 local function capacityOf(weapon, player)
 	local ok, capacity = pcall(function()
@@ -773,6 +775,15 @@ local function stepPouches()
 			local vr = ammo.on and ammo.pouch and pouchKept(player, old)
 			EmptySwitch.Sweep(soldier.weaponsComponent.weapons) -- (#106: a mod loaded mid-round: the carried guns' switch on empty off)
 			local wasDown = ammo.downAt[player.id] ~= nil
+			local revived, back = false, { 0, 0 } -- (told to the client: lives.lua)
+			if wasDown and ammo.reviveNext[player.id] then
+				ammo.reviveNext[player.id] = nil
+				pcall(ammo.giveGun, player, ammo.lastGive[player.id])
+				local handed = gunOf(player)
+				if handed ~= nil then
+					handed.primaryAmmo, handed.secondaryAmmo = 0, 0
+				end
+			end
 			local kit = ammo.kits[player.id] or {}
 			ammo.kits[player.id] = kit
 			for slot = 1, 2 do
@@ -791,6 +802,7 @@ local function stepPouches()
 						weapon.primaryAmmo = math.max(weapon.primaryAmmo, was.loaded)
 						noteLoaded(weapon)
 						ammo.carried = ammo.carried + 1
+						revived, back[slot] = true, weapon.primaryAmmo
 						ammo.last = string.format('%s: revived, %s carried over: %d loaded, %d in the pouch', player.name, weapon.name, was.loaded,
 							p.rounds)
 					end
@@ -829,6 +841,9 @@ local function stepPouches()
 			end
 			if next(mine) ~= nil then
 				keep[player.id] = mine
+			end
+			if wasDown then
+				NetEvents:SendTo('bfvr:sync:life', player, revived, back[1], back[2])
 			end
 			ammo.downAt[player.id] = nil
 		elseif old ~= nil then
@@ -1020,7 +1035,7 @@ end
 -- The VR directory (docs/MULTIPLAYER.md, server/vr-directory.ps1): while set, a heartbeat every 30 s says the server is up: its GUID,
 -- name, map, mode, players, VR players, the mod's version, open or by invite. No password, no address. Set over RCON by
 -- server/vu-server.ps1 directory from a file in the instance's Admin folder; the host's token is never answered back.
-local MOD_VERSION = '0.2.33' -- in step with mod.json (0.2.33: the client tells which weapon each slot holds, #72; 0.2.32: each magazine keeps its own rounds, #72; 0.2.2: bfvr.sync status for the launcher's Host page; 0.2.3: the client tells the round's objectives; 0.2.4: the fingers, #21; 0.2.5: a shell at a time, #38; 0.2.6: launchers and the M320's rounds, #39; 0.2.7: others' poses shown by snapshot interpolation; 0.2.8: the aim's pitch, flag 32, and the calm; 0.2.9: posing in several passes fixed, the pose stores probed, #66; 0.2.10: the poses tagged for the VR mod to keep through the animation, #66; 0.2.11: the gun on the sling (flag 64), the torso calmed, the server's recoil multiplier; 0.2.14: the points switch and bring, #68; 0.2.15: the mirror's kit, the weapon in the left hand, flag 128; 0.2.16: the mirror's attachments; 0.2.17: the left hand seated on the gun; 0.2.18: the held thing turned as the controller is, flags 256 and 512; 0.2.19: the objectives told again every 10 s, the flags' state right, the game's own objective icons off the HUD for a VR player who has them at the brow; 0.2.20: a VR player's own hits, kills and points told to them, #100; 0.2.21: the knife shown as the game's hand holds it, #119; 0.2.22: the game's screens told, #102; 0.2.23: a pending reload cancelled by a gun switch, #42; 0.2.24: the points' reason told, #104; 0.2.25: bfvr.sync bothealth, #125; 0.2.26: Rush's stations live only, teammates down told for a medic's revive marks; 0.2.27: a revive keeps the pouch when the game gives rounds back; 0.2.28: the game's own reload of an empty gun off for VR players, #130; 0.2.29: bfvr.sync suppression, a VR player's gun, #126; 0.2.30: the prompt told with the wrist panels off, a dropped kit taken by the hand, #23; 0.2.31: a Straight Pull Bolt told, #76)
+local MOD_VERSION = '0.2.34' -- in step with mod.json (0.2.34: a revive's guns told as the ones that went down, #72; 0.2.33: the client tells which weapon each slot holds, #72; 0.2.32: each magazine keeps its own rounds, #72; 0.2.2: bfvr.sync status for the launcher's Host page; 0.2.3: the client tells the round's objectives; 0.2.4: the fingers, #21; 0.2.5: a shell at a time, #38; 0.2.6: launchers and the M320's rounds, #39; 0.2.7: others' poses shown by snapshot interpolation; 0.2.8: the aim's pitch, flag 32, and the calm; 0.2.9: posing in several passes fixed, the pose stores probed, #66; 0.2.10: the poses tagged for the VR mod to keep through the animation, #66; 0.2.11: the gun on the sling (flag 64), the torso calmed, the server's recoil multiplier; 0.2.14: the points switch and bring, #68; 0.2.15: the mirror's kit, the weapon in the left hand, flag 128; 0.2.16: the mirror's attachments; 0.2.17: the left hand seated on the gun; 0.2.18: the held thing turned as the controller is, flags 256 and 512; 0.2.19: the objectives told again every 10 s, the flags' state right, the game's own objective icons off the HUD for a VR player who has them at the brow; 0.2.20: a VR player's own hits, kills and points told to them, #100; 0.2.21: the knife shown as the game's hand holds it, #119; 0.2.22: the game's screens told, #102; 0.2.23: a pending reload cancelled by a gun switch, #42; 0.2.24: the points' reason told, #104; 0.2.25: bfvr.sync bothealth, #125; 0.2.26: Rush's stations live only, teammates down told for a medic's revive marks; 0.2.27: a revive keeps the pouch when the game gives rounds back; 0.2.28: the game's own reload of an empty gun off for VR players, #130; 0.2.29: bfvr.sync suppression, a VR player's gun, #126; 0.2.30: the prompt told with the wrist panels off, a dropped kit taken by the hand, #23; 0.2.31: a Straight Pull Bolt told, #76)
 local directory = { url = nil, guid = nil, token = nil, join = 'invite', name = '', due = 0, sent = 0, ok = 0, last = 'off' }
 
 local function urlWord(text)
@@ -1204,6 +1219,30 @@ Events:Subscribe('Engine:Update', function(deltaTime)
 		heartbeat()
 	end
 end)
+
+-- That gun into the slot and in the hands ('bfvr.sync give': its words).
+function ammo.giveGun(player, args)
+	local slot = tonumber(args[4]) or 0
+	local gun = UnlockWeaponAndSlot()
+	gun.slot = WeaponSlot['WeaponSlot_' .. slot]
+	gun.weapon = asset(args[3], SoldierWeaponUnlockAsset)
+	local fitted = {}
+	for i = 5, #args do
+		gun.unlockAssets:add(asset(args[i], UnlockAsset))
+		table.insert(fitted, args[i])
+	end
+	local kit = CustomizeSoldierData()
+	kit.activeSlot = gun.slot
+	kit.removeAllExistingWeapons = false
+	kit.weapons:add(gun)
+	player.soldier:ApplyCustomization(kit)
+	local w = gunOf(player)
+	if w ~= nil then
+		ammo.given[player.id] = { gun = w.name, straight = string.find(table.concat(fitted, ' '), 'StraightPull', 1, true) ~= nil }
+	end
+	return w and string.format('%s now holds %s %d/%d%s', player.name, w.name, w.primaryAmmo, w.secondaryAmmo,
+		#fitted > 0 and (' with ' .. table.concat(fitted, ', ')) or '') or 'given, nothing in hand'
+end
 
 RCON:RegisterCommand('bfvr.sync', RemoteCommandFlag.RequiresLogin, function(command, args, loggedIn)
 	local what = args and args[1] or 'stats'
@@ -1582,29 +1621,18 @@ RCON:RegisterCommand('bfvr.sync', RemoteCommandFlag.RequiresLogin, function(comm
 		if player == nil or player.soldier == nil or args[3] == nil then
 			return { 'InvalidArguments', 'bfvr.sync give <living player> <unlock path> [slot]' }
 		end
-		local ok, result = pcall(function()
-			local slot = tonumber(args[4]) or 0
-			local gun = UnlockWeaponAndSlot()
-			gun.slot = WeaponSlot['WeaponSlot_' .. slot]
-			gun.weapon = asset(args[3], SoldierWeaponUnlockAsset)
-			local fitted = {}
-			for i = 5, #args do
-				gun.unlockAssets:add(asset(args[i], UnlockAsset))
-				table.insert(fitted, args[i])
-			end
-			local kit = CustomizeSoldierData()
-			kit.activeSlot = gun.slot
-			kit.removeAllExistingWeapons = false
-			kit.weapons:add(gun)
-			player.soldier:ApplyCustomization(kit)
-			local w = gunOf(player)
-			if w ~= nil then
-				ammo.given[player.id] = { gun = w.name, straight = string.find(table.concat(fitted, ' '), 'StraightPull', 1, true) ~= nil }
-			end
-			return w and string.format('%s now holds %s %d/%d%s', player.name, w.name, w.primaryAmmo, w.secondaryAmmo,
-				#fitted > 0 and (' with ' .. table.concat(fitted, ', ')) or '') or 'given, nothing in hand'
-		end)
+		ammo.lastGive[player.id] = args
+		local ok, result = pcall(ammo.giveGun, player, args)
 		return { 'OK', ok and result or ('error ' .. tostring(result)) }
+	elseif what == 'revive' then
+		-- (a bench test, #72: that player's next life begins as the game's revive does it: the gun last given a new object of the same name, nothing
+		-- loaded, no spare rounds. The game's own revive takes a medic beside the body.)
+		local player = PlayerManager:GetPlayerByName(args[2] or '')
+		if player == nil or ammo.lastGive[player.id] == nil then
+			return { 'InvalidArguments', 'bfvr.sync revive <player given a gun>' }
+		end
+		ammo.reviveNext[player.id] = true
+		return { 'OK', player.name .. ': the next life is a revive' }
 	elseif what == 'hurt' then
 		-- (a bench test of the hit pulse: that player's soldier loses that many points of health, never below 1)
 		local player = args[2] and PlayerManager:GetPlayerByName(args[2]) or nil

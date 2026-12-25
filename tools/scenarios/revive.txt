@@ -1,0 +1,31 @@
+title a revive: a gun gone down with a fresh magazine and its handle not drawn comes back with its chamber still empty (#72)
+# The FAMAS shot empty, a fresh magazine put in by the scripted left hand, stopped before it reaches the handle.
+bench set "standin 1"
+sim 0 left lost
+sim 0 right lost
+bench set "heldtest 0"
+rcon bfvr.sync give {me} Weapons/XP1_FAMAS/U_FAMAS 0
+bench key 1
+log 8 Rifle: its scatter's numbers found in [1-9]
+wait 4
+rcon bfvr.sync ammo {me} empty
+wait 1
+bench set "heldtest 1"
+log 9 Held magazine: (rocked|slid|pushed|clicked|went) ?\w* ?home
+bench set "heldtest 0"
+wait 2
+# Down, and up again: a new object of the same gun, its rounds carried over by the server (the game's own hand-out done by the test aid).
+rcon bfvr.sync revive {me}
+rcon admin.killPlayer {me}
+wait 8
+bench deploy
+rcon bfvr.sync ammo {me}
+answer XP1_FAMAS/\S+ 25/
+sim 0 right 0.10 -0.50 -0.12 0 -20 0
+sim 0.6 right squeeze 1 over 0.1
+sim 0.9 right 0.15 -0.25 -0.35 0 0 0 over 0.3
+wait 3
+mark
+sim 0 right trigger 1
+sim 0.1 right trigger 0
+log 3 Input: the trigger didn't fire: the chamber is empty: pull the lever
