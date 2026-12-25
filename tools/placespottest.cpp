@@ -6,7 +6,7 @@
 //   4  no room within 50 cm: none
 //   4b a place with less than 6 cm to spare past it is passed over
 //   5  a hand ahead of the feet never sends it behind them
-//   6  the game's code the hook reads: the check's and the box test's first bytes, the box reader's (build\vu_mem.exe; SKIP without it)
+//   6  the game's code the hook reads: the check's and the box test's first bytes, as copied here, and the box reader's the notes name (build\vu_mem.exe; SKIP without it)
 // Usage: placespottest [vu_mem.exe]
 #include <cstdint>
 #include <cstdio>

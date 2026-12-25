@@ -40,6 +40,7 @@
 #include "togetherpolicy.h"
 #include "togethertube.h"
 #include "tubeask.h"
+#include "underbarrel.h"
 
 namespace {
 
@@ -2562,8 +2563,12 @@ int At4Slot() {
 
 bool RifleFiringInHand() {
     // Together mode: no firing state behind the told slots (g_firing stays 0), so the rifle's own slot, by its name, in the hands as long (#116: before,
-    // this was never true on a server and the M416's magazine could not be taken by hand there). The launcher under it is a slot of its own.
+    // this was never true on a server and the M416's magazine could not be taken by hand there). The launcher under it is slot 2 by the rifle's own name
+    // (underbarrel.h, #78): with it selected the server would count the rifle's magazine for the launcher.
     if (g_slotsTold.load(std::memory_order_relaxed)) {
+        gunslots::Slots slots;
+        if (posebridge::GunSlots(slots) && underbarrel::Selected(slots))
+            return false;
         const recoilguns::Row* rifle = recoilguns::ByBody(gunprofile::kRifleId);
         return rifle && skin::RifleInHand() && g_toldSteady.For(GetTickCount64(), 1500) && recoilguns::SameName(g_toldSteady.name, rifle->blueprint);
     }

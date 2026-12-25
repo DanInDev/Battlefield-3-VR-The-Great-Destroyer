@@ -1,0 +1,23 @@
+# With the launcher under the M416 selected its magazine can't be taken by hand: the server would count it for the launcher (src/underbarrel.h).
+title the M416's magazine stays in while the launcher under it is selected (#78, headset row 196)
+rcon bfvr.sync give {me} Weapons/M416/U_M416 0
+bench key 1
+sim 0 head 0 0 0 0 0 0
+sim 0 left squeeze 0
+sim 0 left -0.30 -0.45 -0.25 0 0 0
+sim 0 right squeeze 0
+sim 0 right 0.10 -0.50 -0.12 0 -20 0
+sim 0.6 right squeeze 1 over 0.1
+sim 0.9 right 0.15 -0.25 -0.35 0 0 0 over 0.3
+wait 4
+rcon bfvr.sync give {me} Weapons/M416/U_M416_M320_HE 2
+wait 3
+sim 0 left 0.085 -0.30 -0.60 0 0 0 over 0.5
+sim 0.8 left squeeze 1 over 0.05
+sim 1.1 left 0.085 -0.62 -0.60 0 0 0 over 0.4
+sim 1.8 left squeeze 0
+wait 1
+never 1 Pouch: the left hand has the seated magazine
+never 1 Pouch: the magazine drawn out by hand
+rcon bfvr.sync ammo {me}
+answer M416/M416 1/3

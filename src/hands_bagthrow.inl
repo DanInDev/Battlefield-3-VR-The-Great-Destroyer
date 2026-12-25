@@ -14,7 +14,8 @@ int g_bagSlotBefore = -1;    // the last of slots 0 and 1 in hand: put back take
 
 // The beacon and the T-UGS let go of: the game is asked for room there first (placecheck.h), set down at the hand's place or the nearest that has it; with
 // none within reach the hand feels a long buzz and the gadget stays in it.
-constexpr ULONGLONG kPlaceAnswerMs = 400;  // (the game asks once a frame; no answer by then, the check not hooked: thrown as before)
+constexpr ULONGLONG kPlaceAnswerMs = 400;  // (the game asks once a frame; no answer by then, the check not hooked: it stays in the hand, since the server
+                                           // no longer has the game ask for itself)
 int g_placedKind = bagthrow::kNone, g_placedSide = 1;
 posewire::V g_placedAt;
 ULONGLONG g_placeAsked = 0;
@@ -28,15 +29,14 @@ void PlaceStep() {
     if (a == placecheck::Answer::kNone && GetTickCount64() - g_placeAsked < kPlaceAnswerMs)
         return;
     g_placeAsked = 0;
-    if (a == placecheck::Answer::kRefused) {
-        Log("Gadget: no room for %s within reach of the hand: it stays in it", what);
+    if (a == placecheck::Answer::kRefused || a == placecheck::Answer::kNone) {
+        Log(a == placecheck::Answer::kNone ? "Gadget: the game gave no answer on room for %s: it stays in the hand" : "Gadget: no room for %s within reach of the hand: it stays in it",
+            what);
         input::Buzz(g_placedSide, 0.6f, 0.15f);
         return;
     }
     if (a == placecheck::Answer::kElsewhere)
         Log("Gadget: no room for %s at the hand: set down %.2f m from it", what, std::hypot(left - g_placedAt.x, ahead - g_placedAt.z));
-    else if (a == placecheck::Answer::kNone)
-        Log("Gadget: the game wasn't heard on room for %s: set down as it is", what);
     const float v[3] = {0, 0, 0}, o[3] = {left, g_placedAt.y, ahead};
     const bool went = input::ThrowGadget(g_placedKind, v, o, "a gadget set down by hand");
     Log("Gadget: %s set down below the hand at 0.0 m/s%s", what, went ? "" : " (a throw already under way: this one not sent)");

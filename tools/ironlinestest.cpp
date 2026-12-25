@@ -39,7 +39,8 @@ int main() {
         const Irons* i = On(r.body, false);
         same = same && i && i->muzzleZ == r.sights[2];
     }
-    Check(same, "each at its row's muzzle distance, so a bullet starts as far out as before");
+    Check(same, "each with a rows header at its muzzle distance there, so a bullet starts as far out as before");
+    Check(On(12456, false) && On(12456, false)->muzzleZ == 1.004f, "the Mk11 (its row is in skin.cpp, 1.004)");
     float at[3];
     AtMuzzle(*On(18435, false), at);
     Check(std::fabs(at[1] - 0.0885f) < 0.0005f && at[2] == 0.7354f, "the L85A2's line meets its muzzle's distance at 88.5 mm");
