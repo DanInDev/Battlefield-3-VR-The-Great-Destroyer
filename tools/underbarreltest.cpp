@@ -9,6 +9,8 @@
 //   8  the rifle's trigger with a hand on its grip: the rifle wanted, and the launcher again a moment after
 //   9  selected with the buttons, a gadget, a death: nothing asked
 //  10  selected with the buttons, its grip taken and let go of: still selected; the slots untold for a moment: still the grip's
+//  11  let go of before the switch is done: the rifle back, its trigger never the launcher's
+//  12  the rifle's trigger pulled during the switch: held till the rifle's back; a switch that never came: free again
 // Usage: underbarreltest (from the project's folder). Reads only.
 
 #include <cstdio>
@@ -40,6 +42,8 @@ struct Game {
     launcherhand::In in;
     launcherhand::Out out;
     launcherhand::Ms asked = 0, pressed = 0, after = 500, shot = 40;
+    int going = -1;  // a key pressed: the slot it goes to, there whatever's wanted by then
+    bool passed = false;  // the rifle's trigger let through with the launcher in the hands or on its way
     int slot = 0, fires = 0, shots = 0, releases = 0;
     bool rifleHeldOff = true;  // no frame let the rifle's trigger through with the launcher in the hands
     Game() { in.now = 1000, in.carried = true, in.loaded = 1; }
@@ -54,12 +58,16 @@ struct Game {
             if (slot == 2 && s.mine && !out.holdRifle)
                 rifleHeldOff = false;
             const int wanted = out.want == Want::kLauncher ? 2 : out.want == Want::kRifle ? 0 : slot;
-            if (wanted == slot)
-                asked = 0;
-            else if (!asked)
-                asked = in.now;
-            else if (in.now - asked >= after)
-                slot = wanted, asked = 0;
+            in.pressed = false;
+            if (in.rifleTrigger && !out.holdRifle && (slot == 2 || going == 2))
+                passed = true;
+            if (going >= 0) {
+                if (in.now - asked >= after)
+                    slot = going, going = -1;
+            } else if (wanted != slot) {
+                going = wanted, asked = in.now;
+                in.pressed = wanted == 2;
+            }
             if (!out.fire)
                 pressed = 0;
             else if (!pressed)
@@ -184,6 +192,36 @@ int main() {
         untold.Run(1500);
         check(buttons.shots == 1 && buttons.slot == 2 && buttons.out.want == Want::kNone && untold.slot == 0 && !untold.s.mine && !untold.s.ours,
               "10 selected with the buttons and its grip let go of: still selected; by its grip, untold for a moment: the rifle back");
+    }
+    {
+        bool back = true, held = true;
+        for (const launcherhand::Ms hold : {50, 200, 400, 490, 600}) {  // let go of before the game's there, or just after
+            Game brush;
+            brush.Run(100);
+            brush.in.onGrip = true;
+            brush.Run(hold);
+            brush.in.onGrip = false;
+            brush.in.rifleTrigger = true;
+            brush.Run(3000);
+            back &= brush.slot == 0 && !brush.s.mine && !brush.out.holdRifle;
+            held &= !brush.passed;
+        }
+        check(back && held, "11 its grip let go of before the switch is done: the rifle back, its trigger waiting till then");
+        Game pull;  // the rifle's trigger pulled in the middle of the switch, the hand still on the grip
+        pull.Run(100);
+        pull.in.onGrip = true;
+        pull.Run(200);
+        pull.in.rifleTrigger = true;
+        pull.Run(3000);
+        Game never;  // the key pressed and nothing came of it: the rifle's trigger free again soon
+        never.after = 1000000;
+        never.Run(100);
+        never.in.onGrip = true;
+        never.Run(100);
+        never.in.onGrip = false;
+        never.Run(1500);
+        check(!pull.passed && pull.slot == 0 && !pull.out.holdRifle && !never.out.holdRifle && !never.s.mine,
+              "12 the rifle's trigger pulled during the switch: it waits for the rifle; a switch that never came: free again");
     }
     std::printf("%d failed\n", failed);
     return failed;

@@ -56,6 +56,20 @@ rcon bfvr.sync report
 answer launcher: 1/[25]/1 
 rcon bfvr.sync ammo {me}
 answer M16A4/M16A4 31/0 holds 31
+# its grip only brushed, let go of before the game has switched, and the rifle's trigger at once: never the launcher's round, and the rifle's there after
+mark
+sim 0 left 0.02 -0.325 -0.745 0 0 0 over 0.3
+sim 0.6 left squeeze 1 over 0.02
+sim 0.72 left squeeze 0
+sim 0.76 right trigger 1
+sim 1.0 right trigger 0
+log 3 Input: the launcher under the rifle: its grip let go of
+log 3 Input: the launcher under the rifle: the rifle back in the hands
+wait 1
+rcon bfvr.sync report
+answer launcher: 1/[25]/1 
+rcon bfvr.sync ammo {me}
+answer \d+/0 holds 31
 # a hand on its grip, and the trigger of the hand on the rifle's: the rifle fires, the launcher keeps its round
 mark
 sim 0 left 0.02 -0.325 -0.745 0 0 0 over 0.3

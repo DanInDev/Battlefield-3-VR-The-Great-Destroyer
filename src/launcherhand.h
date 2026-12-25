@@ -6,7 +6,8 @@
 //   - a hand on its grip: the launcher wanted (input.cpp's SelectLauncher presses the player's own key for it till it's there);
 //   - that hand's trigger: the launcher fires once it's in the hands, a pull made a moment before it was there kept for it; not ready (fired, open): its release;
 //   - the trigger of the hand on the rifle's pistol grip never fires the launcher: the rifle's wanted while it's pulled, and it fires as soon as it's back;
-//   - let go of: the rifle wanted, a shot under way finished first.
+//   - let go of: the rifle wanted, a shot under way finished first. A key once pressed lands whatever the hand does since: till then the switch is under way, the
+//     rifle's trigger waits, and the launcher is put back as it lands (without it a brush of the grip left the launcher selected under the rifle's trigger).
 // A launcher selected with the buttons is left as it was, a hand on its grip or not: that hand's trigger fires it, and let go of it stays selected. Engine-free: tools/underbarreltest.cpp.
 namespace launcherhand {
 
@@ -14,6 +15,7 @@ using Ms = unsigned long long;
 
 inline constexpr Ms kPullKept = 1500;    // a pull waits this long for the launcher to come into the hands
 inline constexpr Ms kFireMost = 600;     // the fire button held this long at most for its one round
+inline constexpr Ms kSwitchMost = 1000;  // a press of the launcher's key may still land this long after (the bench: 0.3 s)
 inline constexpr Ms kRifleKept = 700;    // the rifle stays this long after its own trigger's last let go (a burst of single shots isn't cut by switches)
 
 enum class Want { kNone = 0, kLauncher = 1, kRifle = 2 };
@@ -30,6 +32,7 @@ struct In {
     bool ready = true;        // shut, latched and loaded (m320::FireReady), or its loading isn't by hand
     bool byHand = true;       // its loading is by hand: a pull when it isn't ready is its release
     int loaded = 0;           // its rounds as told
+    bool pressed = false;     // the launcher's key was pressed since the last call
 };
 struct Out {
     Want want = Want::kNone;
@@ -45,17 +48,24 @@ struct State {
     bool was = false;         // onGrip last frame
     bool ours = false;        // put in the hands by its grip, not the buttons: kept through a moment without the slots told, till the rifle's back
     Ms pulledAt = 0, firingAt = 0, rifleAt = 0;
+    Ms pressedAt = 0;         // the launcher's key pressed, and the launcher not there yet
     int loadedAtShot = 0;
 };
 
 inline Out Step(State& s, const In& in) {
     Out o;
     if (!in.carried || (!in.selected && !in.rifle)) {  // none (a death, another kit), or something else taken in the hands
-        const bool ours = s.ours;
+        const State was = s;
         s = State{};
-        s.ours = ours;
+        s.ours = was.ours;
+        if (!in.carried)  // (untold for a moment: what was under way still is)
+            s.mine = was.mine, s.pressedAt = was.pressedAt;
         return o;
     }
+    if (in.pressed)
+        s.pressedAt = in.now ? in.now : 1;
+    if (in.selected || (s.pressedAt && in.now - s.pressedAt >= kSwitchMost))
+        s.pressedAt = 0;
     const bool taken = in.onGrip && !s.was, letGo = !in.onGrip && s.was;
     s.was = in.onGrip;
     if (in.rifle && !in.onGrip && !s.mine)
@@ -107,14 +117,14 @@ inline Out Step(State& s, const In& in) {
     if (s.mine) {
         const bool launcher = s.firingAt || (in.onGrip && !s.rifleAt);
         o.want = launcher ? Want::kLauncher : Want::kRifle;
-        if (!in.onGrip && !s.firingAt && in.rifle) {  // (back: nothing more asked)
+        if (!in.onGrip && !s.firingAt && in.rifle && !s.pressedAt) {  // (back: nothing more asked)
             s.mine = false;
             s.rifleAt = 0;
             o.want = Want::kNone;
             o.event = Event::kBack;
         }
     }
-    o.holdRifle = s.mine && in.selected;
+    o.holdRifle = s.mine && (in.selected || s.pressedAt);
     return o;
 }
 

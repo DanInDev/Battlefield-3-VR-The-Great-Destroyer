@@ -1712,6 +1712,8 @@ void M320Back(const char* why) {
 launcherhand::State g_launcherHand;
 launcherhand::Out g_launcherOut;
 ULONGLONG g_launcherKeyAt = 0;
+ULONGLONG g_launcherKey3At = 0;  // the launcher's own key pressed, not there yet: never pressed again over itself (a hand off the grip and back on)
+bool g_launcherPressed = false;  // that key pressed since the last launcherhand::Step
 constexpr ULONGLONG kLauncherKeyAgain = 1200;  // the key pressed again if the game hasn't switched by then
 
 // The game's own keys for it: its static gadget (key 3: slot 2 from the rifle) and the first weapon (key 1). Key 3 is slot 4's too (a medic's bag, thrown at once): never with
@@ -1722,8 +1724,10 @@ void SelectLauncher(launcherhand::Want want, const gunslots::Slots& slots, ULONG
         g_launcherKeyAt = 0;
     s_was = want;
     const bool selected = underbarrel::Selected(slots);
+    if (selected || now - g_launcherKey3At >= kLauncherKeyAgain)
+        g_launcherKey3At = 0;
     if (want == launcherhand::Want::kNone || (want == launcherhand::Want::kLauncher) == selected || g_selectScan || !GameHasFocus() ||
-        (g_launcherKeyAt && now - g_launcherKeyAt < kLauncherKeyAgain))
+        (g_launcherKeyAt && now - g_launcherKeyAt < kLauncherKeyAgain) || (want == launcherhand::Want::kLauncher && g_launcherKey3At))
         return;
     g_launcherKeyAt = now;
     if (want == launcherhand::Want::kLauncher && slots.name[slotkeys::kClaymoreSlot][0]) {
@@ -1732,6 +1736,8 @@ void SelectLauncher(launcherhand::Want want, const gunslots::Slots& slots, ULONG
     }
     const Sender who("the grenade launcher under the rifle");
     HoldSelect(want == launcherhand::Want::kLauncher ? kScan3 : kScan1);
+    if (want == launcherhand::Want::kLauncher)
+        g_launcherKey3At = now, g_launcherPressed = true;
 }
 
 void UpdateLauncherHand(ULONGLONG now, int onGrip, bool freshPull) {
@@ -1749,6 +1755,7 @@ void UpdateLauncherHand(ULONGLONG now, int onGrip, bool freshPull) {
     in.byHand = m320::ByHand() && ammo::LauncherHolds() == 1;
     in.ready = m320::FireReady();
     in.loaded = ammo::M320Loaded();
+    in.pressed = std::exchange(g_launcherPressed, false);
     const bool was = g_launcherOut.fire;
     g_launcherOut = launcherhand::Step(g_launcherHand, in);
     SelectLauncher(g_launcherOut.want, slots, now);
