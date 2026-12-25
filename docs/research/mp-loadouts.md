@@ -159,7 +159,7 @@ writes nothing for its draws, which are stride 32 with no bones.
 - **Glass:** `48/0`, a disc of 16 round a middle, flat at z -0.0489, 14.4 mm round (0, 0.0366).
 - **Zoom:** on the M16A4, from 48.5 to FOV 20. `glassdump 1` with `zoom 1` gave the view in its bone 0 at (-0.0001 0.0366 -0.2411) and the weapon's projection 7.596.
 - **Power:** tan(27.5) / tan(10) = 2.95.
-- **Marks:** its reticle `480/4281` is multiplied in (blend dest*src), its texture coordinates at byte 28, baked by `tools\scopemarks.ps1` (kM145: 480 dark, reach 0.078).
+- **Marks:** its tube's edge `480/4281` and its reticle `150/0` (cross and range marks) are multiplied in (blend dest*src), texture coordinates at byte 28, baked by `tools\scopemarks.ps1` (kM145: 630 dark, reach 0.078). Till 2026-12-25 only the edge was baked and the glass showed no reticle.
 - **Kick at the eye:** it takes the PK-A's column, its counterpart at the same 3.4x (derived).
 - **Shared glass key:** the PK-A's is `48/0` too, and `sightpick.h` tells them apart by the body drawn last. Both were checked on the bench: "the M145 on the M16A4: its lens drawn", "the PK-A on the AK-74M: its lens drawn".
 - **Row number:** the M145 is `kHeldSights` row 10. The M416's own ACOG moved from sight number 10 to `skin::kM416AcogSight` (20).
