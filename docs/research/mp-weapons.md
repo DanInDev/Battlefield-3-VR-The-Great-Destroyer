@@ -99,7 +99,7 @@ The soldier's slots line names the medic's `Weapons/Gadgets/Medicbag/MedicBag` a
   concepts). Key 3 selects the launcher from the rifle, key 1 the rifle. Key 3 is slot 4's too (the medic bag, thrown at once), so the mod never presses it with something there.
 - **What the menu fits** (M416, underslung rail, M320; `bfvr.sync mirror probe`): slots 0 and 2 both carry `Weapons/Common/NoSecondaryRail` and `Weapons/M416/U_M416_40mm_HE`, slot 4 is
   empty. Without the 40 mm part the launcher is drawn only while it's selected. `bfvr.sync kit` takes parts after a `+`.
-- The M320's place on another rifle is measured from its own draw (`src/skin_launcherpart.inl`): on the M16A4 the M416's space lies 11.1 cm forward and 1.1 cm down, not turned.
+- The M320's place on another rifle is measured from its own draw (`src/skin_launcherpart.inl`): on the M16A4 the M416's space lies about 11 cm forward (10.7 and 11.1 in two runs) and 1.1 cm down, not turned.
 - 3 rounds spare, 6 at times: most likely a squad mate's explosives perk (the menu showed it in the squad then).
 - A launcher selected with a button stays selected when its grip is let go of.
 - **Not there yet:** the M26 (a magazine and a bolt) and the GP-30 (loaded from the muzzle) by hand: other meshes, other movements. They are selected and reloaded with the buttons.
