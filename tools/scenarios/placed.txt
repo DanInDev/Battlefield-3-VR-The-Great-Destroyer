@@ -1,5 +1,6 @@
 title the radio beacon and the T-UGS set down by the hand that held them (#97, headset row 168)
-# The game refuses now and then, the beacon at half the tries or more (server-grenade.md): the two "near" answers can fail for that alone; the rest never.
+# Set down at the hand, or within half a metre of it when something stands there (placecheck.h). In a thicket or a corner there's no room and it stays in
+# the hand ("no room" in bf3vr.log): the "near" answers can fail for that alone.
 rcon admin.killPlayer {me}
 wait 9
 bench deploy

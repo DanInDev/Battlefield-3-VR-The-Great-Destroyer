@@ -12,7 +12,38 @@ ULONGLONG g_bagLast = 0;
 int g_bagHandSide = -1;      // the hand g_bagHand follows (-1 none)
 int g_bagSlotBefore = -1;    // the last of slots 0 and 1 in hand: put back takes it again
 
+// The beacon and the T-UGS let go of: the game is asked for room there first (placecheck.h), set down at the hand's place or the nearest that has it; with
+// none within reach the hand feels a long buzz and the gadget stays in it.
+constexpr ULONGLONG kPlaceAnswerMs = 400;  // (the game asks once a frame; no answer by then, the check not hooked: thrown as before)
+int g_placedKind = bagthrow::kNone, g_placedSide = 1;
+posewire::V g_placedAt;
+ULONGLONG g_placeAsked = 0;
+
+void PlaceStep() {
+    if (!g_placeAsked)
+        return;
+    const char* what = bagthrow::NameOf(g_placedKind);
+    float left = g_placedAt.x, ahead = g_placedAt.z;
+    const placecheck::Answer a = placecheck::Answered(left, ahead);
+    if (a == placecheck::Answer::kNone && GetTickCount64() - g_placeAsked < kPlaceAnswerMs)
+        return;
+    g_placeAsked = 0;
+    if (a == placecheck::Answer::kRefused) {
+        Log("Gadget: no room for %s within reach of the hand: it stays in it", what);
+        input::Buzz(g_placedSide, 0.6f, 0.15f);
+        return;
+    }
+    if (a == placecheck::Answer::kElsewhere)
+        Log("Gadget: no room for %s at the hand: set down %.2f m from it", what, std::hypot(left - g_placedAt.x, ahead - g_placedAt.z));
+    else if (a == placecheck::Answer::kNone)
+        Log("Gadget: the game wasn't heard on room for %s: set down as it is", what);
+    const float v[3] = {0, 0, 0}, o[3] = {left, g_placedAt.y, ahead};
+    const bool went = input::ThrowGadget(g_placedKind, v, o, "a gadget set down by hand");
+    Log("Gadget: %s set down below the hand at 0.0 m/s%s", what, went ? "" : " (a throw already under way: this one not sent)");
+}
+
 void BagStep(const XrPosef& head) {
+    PlaceStep();
     const ULONGLONG now = GetTickCount64();
     const float seconds = g_bagLast ? std::min(0.1f, (now - g_bagLast) / 1000.0f) : 0.0f;
     g_bagLast = now;
@@ -71,6 +102,11 @@ void BagStep(const XrPosef& head) {
         const posewire::V velocity = setDown ? posewire::V{0, 0, 0} : posewire::V{r.velocity.x, r.velocity.y, r.velocity.z};
         if (throwwire::FromRoom(h, aim ? &a : nullptr, velocity, {r.position.x, r.position.y, r.position.z}, t)) {
             const float v[3] = {t.velocity.x, t.velocity.y, t.velocity.z}, o[3] = {t.offset.x, t.offset.y, t.offset.z};
+            if (kind == bagthrow::kBeacon || kind == bagthrow::kTugs) {
+                g_placedKind = kind, g_placedSide = side, g_placedAt = t.offset, g_placeAsked = now;
+                placecheck::Aim(t.offset.x, t.offset.z, kind == bagthrow::kBeacon);
+                break;  // (PlaceStep sets it down)
+            }
             const bool went =
                 input::ThrowGadget(kind, v, o, thrown ? "a gadget thrown by hand" : setDown ? "a gadget set down by hand" : "a gadget let go of slowly");
             Log("Gadget: %s %s at %.1f m/s%s", what, thrown ? "thrown" : setDown ? "set down below the hand" : "let go at the hand",

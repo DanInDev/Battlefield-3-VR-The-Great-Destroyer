@@ -74,6 +74,7 @@
 #include "barestate.h"
 #include "dimaarms.h"
 #include "footsteps.h"
+#include "placecheck.h"
 #include "fpbatch.h"
 #include "togetherdraw.h"
 #include "camera.h"
@@ -2085,6 +2086,8 @@ void ReadWeaponSelection() {
     //   "mpkeys 1"           the bench (together mode, no headset session): multiplayer's own actions sent as the controllers would (input::Bench, #41):
     //                        1 the scoreboard (Tab) held 3 s, 2 spot (Q) tapped, 3 the quick knife (F) tapped, 6 the knife's key held as a draw's.
     //                        Each once as the number changes (0 between for the same again); the line taken away: off
+    //   "placelog 1"         why the game takes or refuses a spot for the beacon, the T-UGS or the mortar (placecheck.h, #97): a line a second while one is
+    //                        out, and round a hand's let-go a small map of where there's room; 0: off
     //   "bagtest 1 0 3 15 0.2 -0.3 0.4"  the bench: the gadget in hand (a bag, C4, a mine) let go of at that velocity (body frame, m/s: left, up,
     //                        forward) and hand offset from the eyes (input::ThrowGadget, #97): our server writes its shot, the game throws it; a new N again
     //   "throwtest 1 0 3 10 0.2 -0.3 0.4"  the bench: a grenade thrown along a made-up arm (input::ThrowGrenade, #54): the M67 put in the hands, the
@@ -3866,6 +3869,13 @@ void ReadWeaponSelection() {
             float metres = 0.0f;
             sscanf_s(ms + 9, "%f", &metres);
             g_m320RoundOut = std::clamp(metres, 0.0f, 0.3f);
+            line = next;
+            continue;
+        }
+        if (const char* pl = std::strstr(line, "placelog")) {
+            int on = 1;
+            sscanf_s(pl + 8, "%d", &on);
+            placecheck::SetLog(on != 0);
             line = next;
             continue;
         }

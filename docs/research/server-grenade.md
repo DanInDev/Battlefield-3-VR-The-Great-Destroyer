@@ -92,7 +92,28 @@ placed nothing; a real 80 ms click a little later placed it (the stock shot: a V
 in hand). Not settled what differed (the beacon had left the glove by then; the stock hold delay 0.75 was back). (Settled 2026-12-23, below.) The lab's watch now also takes
 blueprints under `Gadgets` (their vehicles).
 
-**The beacon and the T-UGS by hand (2026-12-23).** An 80 ms click (or the mod's fire) places both, but **the game often refuses, and why isn't found**. Refused,
+**Why the game refuses the beacon (2026-12-25, found; read in `vu_mem.exe`, measured with weapon.txt `placelog 1`).** The beacon, the T-UGS and the mortar are
+`VehicleDeployWeaponData` (the weapon data's `customWeaponType`; RCON `bfvr.grenade rules [unlock]` reads it), and `ClientVehicleDeployWeapon` and
+`ServerVehicleDeployWeapon` share one check, `0x704C10`, asked every frame while the gadget is out and again at the fire:
+
+| | radius | ray down | flatness | clear sky | preview | neutral area only |
+| --- | --- | --- | --- | --- | --- | --- |
+| beacon | 0.10 | 3.1 | 0.5 | no | **no** | no |
+| T-UGS | 0.10 | 3.1 | 0.5 | no | yes | no |
+| mortar | 0.22 | 3.1 | 0.5 | yes | yes | yes |
+
+- All: inside the combat area, ground below the start, not steeper than the flatness, and that ground not a soldier or a vehicle.
+- `UsePreview` on: a thin box (the radius) at the place must touch nothing, the first time with nobody left out (so never on the player's own feet).
+- `UsePreview` **off (the beacon)**: the ray starts 10 cm over the player's feet, and **a box of the beacon's own size, 0.70 x 0.70 x 1.80 m from 20 cm over
+  the ground, round the player's own feet and stretched out to the place, must touch nothing** (the player left out). So a wall, a crate or a shrub within
+  35 cm of the player refuses it wherever it is aimed, and a place further out only makes the box longer. Shrubs count: the bench's spawn is in a planter.
+- The server asks its own check at the start written for the shot and goes by that alone: a "no" of the client's didn't stop it.
+- The fix: for a throw by hand our server writes `usePreview` on with the shot (0.2.35, put back with it), and the mod asks for a man's room (someone spawns
+  there) at the place itself, or the nearest within 50 cm, before it throws (`src/placespot.h`, `src/placecheck.cpp`).
+- Bench: at one spot (-268.4 60.1 -567.5) every click was refused, and the hand's beacon stood at the hand (0.30 m right, 0.68 ahead). A second beacon within
+  about 5 s of the first leaves neither standing (only the bench's `ammo fill` makes that possible).
+
+**The beacon and the T-UGS by hand (2026-12-23; the reason above, found since).** An 80 ms click (or the mod's fire) places both, but the game often refuses. Refused,
 the gadget stays in the hand, its count unchanged. The game's own click with nothing written is refused as well (ten in a row at one spawn; the bench's client, never an unmodded one). The T-UGS
 stood 9 times of 10 walking down a street in 2 to 3 m steps, and never while the soldier was wedged against an obstacle; the beacon was refused at
 half the spawns or more (4 of the last 6), at places where a T-UGS stood. Ruled out: the button, the press's length, the look, the wait after the draw, the mod's hand

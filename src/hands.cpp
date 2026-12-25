@@ -78,6 +78,7 @@
 #include "mountseat.h"
 #include "pickrules.h"
 #include "pickups.h"
+#include "placecheck.h"
 #include "posebridge.h"
 #include "pistolmag.h"
 #include "pistolposes.h"

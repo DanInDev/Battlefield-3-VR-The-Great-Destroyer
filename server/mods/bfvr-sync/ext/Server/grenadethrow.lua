@@ -32,6 +32,9 @@ local throw = { firing = nil, shot = nil, logic = nil, saved = nil, armed = nil,
 -- The gadgets let go of by hand (#97), by the client's kind: unlock, a part of the weapon's name. Their own values are read before the first write
 -- (saved): the stock speeds read on our server, 2026-12-20, were (0 0 5) for the bags, (0 0 4) C4, (0 -2 1) the claymore, (0 -2 0.1) the M15.
 -- The T-UGS and the radio beacon have no speed: the game stands them on the ground below their start (2026-12-23).
+-- roomy: the game asks a man's room for it round the player's own feet, stretched out to its place (usePreview off: its other check, the T-UGS's, asks for a
+-- hand's breadth at the place itself). So a wall within 35 cm of the player refused it wherever the hand held it. For a throw by hand the other check is
+-- written, with the shot and put back with it; the mod has asked for the man's room where the beacon will stand (placecheck.cpp, 2026-12-25, #97).
 local bags = {
 	{ unlock = 'Weapons/Gadgets/Medicbag/U_Medkit', name = 'Medicbag/MedicBag', what = 'the medic bag' },
 	{ unlock = 'Weapons/Gadgets/Ammobag/U_Ammobag', name = 'Ammobag/Ammobag', what = 'the ammo box' },
@@ -39,7 +42,7 @@ local bags = {
 	{ unlock = 'Weapons/Gadgets/Claymore/U_Claymore', name = 'Claymore/Claymore', what = 'the claymore' },
 	{ unlock = 'Weapons/Gadgets/M15/U_M15', name = 'Gadgets/M15/M15', what = 'the M15 mine' },
 	{ unlock = 'Weapons/Gadgets/T-UGS/U_UGS', name = 'T-UGS/T-UGS', what = 'the T-UGS' },
-	{ unlock = 'Weapons/Gadgets/RadioBeacon/U_RadioBeacon', name = 'RadioBeacon/Radio_Beacon', what = 'the radio beacon' },
+	{ unlock = 'Weapons/Gadgets/RadioBeacon/U_RadioBeacon', name = 'RadioBeacon/Radio_Beacon', what = 'the radio beacon', roomy = true },
 }
 
 -- The M67's own values (read on the bench, 2026-12-15: bfvr.grenade find), put back after every throw and on load: a Lua reload while a throw was
@@ -147,6 +150,9 @@ local function bagData(bag)
 		local firing = WeaponFiringData(weapon.weaponFiring)
 		local fire = FiringFunctionData(firing.primaryFire)
 		bag.firing, bag.shot, bag.logic = firing, fire.shot, fire.fireLogic.holdAndRelease
+		if bag.roomy then
+			bag.deploy = VehicleDeployWeaponData(weapon.customWeaponType)
+		end
 		if bag.saved == nil then
 			local force = true
 			pcall(function()
@@ -195,6 +201,10 @@ local function restoreBag(bag, why)
 	bag.shot.initialDirection = stock.direction
 	bag.shot.spawnDelay = stock.spawnDelay
 	bag.logic.delay = stock.delay
+	if bag.deploy ~= nil then
+		bag.deploy:MakeWritable()
+		bag.deploy.usePreview = false
+	end
 	pcall(function()
 		bag.shot.forceSpawnToCamera = stock.force
 	end)
@@ -288,6 +298,10 @@ local function arm(player, velocity, offset, what)
 			speed = Vec3(speed.x * math.cos(turn) - speed.z * math.sin(turn), speed.y, speed.x * math.sin(turn) + speed.z * math.cos(turn))
 			bag.shot.initialSpeed = speed
 			note(string.format('C4 not planted: its direction turned %.0f degrees, %.1f m free there', math.deg(turn), free))
+		end
+		if bag.deploy ~= nil then
+			bag.deploy:MakeWritable()
+			bag.deploy.usePreview = true
 		end
 		bag.shot.spawnDelay = 0
 		bag.logic.delay = 0

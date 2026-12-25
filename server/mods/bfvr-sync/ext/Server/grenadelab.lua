@@ -86,6 +86,40 @@ local function find(other)
 	return out
 end
 
+-- What the game asks of a placed gadget's spot (#97): the deploy weapon's own numbers and its projectile's ground and combat-area rules.
+local function rules(path)
+	local out = {}
+	local c = ResourceManager:SearchForDataContainer(path or 'Weapons/Gadgets/RadioBeacon/U_RadioBeacon')
+	if c == nil then
+		return { 'not loaded' }
+	end
+	local ok, err = pcall(function()
+		local weapon = SoldierWeaponData(SoldierWeaponBlueprint(SoldierWeaponUnlockAsset(c).weapon).object)
+		local firing = WeaponFiringData(weapon.weaponFiring)
+		local data = weapon.customWeaponType
+		table.insert(out, 'weapon ' .. (data and data.typeInfo.name or 'nil'))
+		if data ~= nil and data:Is('VehicleDeployWeaponData') then
+			local d = VehicleDeployWeaponData(data)
+			for _, k in ipairs({ 'deployAreaRadius', 'deployAreaGroundRayLength', 'deployAreaGroundFlatness', 'checkClearSky', 'usePreview' }) do
+				local rok, v = pcall(function() return d[k] end)
+				table.insert(out, k .. ' ' .. tostring(v) .. (rok and '' or ' (not read)'))
+			end
+		end
+		local shot = FiringFunctionData(firing.primaryFire).shot
+		if shot.projectileData ~= nil and shot.projectileData:Is('VehicleProjectileEntityData') then
+			local p = VehicleProjectileEntityData(shot.projectileData)
+			for _, k in ipairs({ 'deployInsideNeutralCombatAreaOnly', 'checkGroundWhenSpawned', 'alignWithGround', 'alignWithGroundRayLength' }) do
+				local rok, v = pcall(function() return p[k] end)
+				table.insert(out, k .. ' ' .. tostring(v) .. (rok and '' or ' (not read)'))
+			end
+		end
+	end)
+	if not ok then
+		table.insert(out, 'walk failed: ' .. tostring(err))
+	end
+	return out
+end
+
 -- Each documented way of giving a made entity a velocity, tried and said.
 local function push(entity, velocity)
 	local tried = {}
@@ -648,9 +682,11 @@ dispatch = function(args)
 		t.trans = Vec3(x, y, z)
 		player.soldier:SetTransform(t)
 		return { player.name .. ' at ' .. v3(t.trans) }
+	elseif what == 'rules' then
+		return rules(args[2])
 	elseif what == 'near' then
 		return near(tonumber(args[2]) or 6)
 	end
 	return { 'bfvr.grenade [later] find | throw <x y z> <vx vy vz> [blueprint|bpnet|bpt|bpobj|data|datanet|datat] | init | push | boom [x y z] ' ..
-		'[detonate] | spots | bot <x y z> [yaw] | fire [pitch] | speed [up forward] | near [m] | put <name> <x y z> | track' }
+		'[detonate] | spots | bot <x y z> [yaw] | fire [pitch] | speed [up forward] | near [m] | rules [unlock] | put <name> <x y z> | track' }
 end

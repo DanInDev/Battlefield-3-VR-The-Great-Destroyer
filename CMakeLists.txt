@@ -93,6 +93,7 @@ add_library(bf3vr SHARED
     src/scopeview.cpp
     src/framemem.cpp
     src/footsteps.cpp
+    src/placecheck.cpp
     src/vanknockrun.cpp
     src/fpbatch.cpp
     src/gunlearn.cpp
@@ -1234,6 +1235,9 @@ add_executable(grenadefreetest tools/grenadefreetest.cpp)
 # closed on it later), a 4 m/s swing thrown at its speed along it (5 percent), stopped 0.1 s before still thrown, slow let go at the hand, opened
 # near its shoulder put back, tracking lost or the bag gone throwing nothing; the five gadgets' kinds by name, the mines set down and never thrown.
 add_executable(bagthrowtest tools/bagthrowtest.cpp)
+# Where a gadget set down by hand stands when a wall or a kerb takes the room the game asks for at the hand's place (src/placespot.h, #97): the nearest
+# free place round the hand, 50 cm at most, never behind the feet; and the first bytes of the game's own check, which placecheck.cpp hooks.
+add_executable(placespottest tools/placespottest.cpp)
 # The Reflex's, IRNV's and ballistic scope's lenses in together mode (src/togethersights.h, #78): one red dot on the line for any gun, the reticle baked from
 # the zoomed eye measured on our server, the night picture the IRNV's alone, and skin.cpp asking none of it in the campaign.
 add_executable(togethersightstest tools/togethersightstest.cpp)
