@@ -54,7 +54,9 @@ was tried and what to try next. Then the next issue.
 - the 32-bit Release build (DLL, injector, every tool and test) without warnings, into `build-gate\` (never `build\`: the
   game may hold `build\bf3vr.dll`, and `build\` is what the owner plays);
 - every program `CMakeLists.txt` names `*test` (but `xrtest` and `playtest`) exits 0, run from the project's folder so
-  the dumps and recordings in `build\` are found; each SKIPs what it lacks;
+  the dumps and recordings in `build\` are found; each SKIPs what it lacks. Up to four run at once; those that
+  write files run one after another beside them, and those that time something alone at the end (2026-12-25; the gate
+  finds which by each test's source);
 - the PowerShell tools parse.
 
 One gate at a time on this PC (#52; a `Global\bf3vr-gate` lock, every logon session): a second gate, in any checkout or copy, waits for the
