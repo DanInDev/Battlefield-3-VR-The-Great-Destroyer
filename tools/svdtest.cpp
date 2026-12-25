@@ -89,10 +89,10 @@ int main() {
     Check(kGrab[1] < kLowestLip && kGrab[1] > baseY && kGrab[2] > backZ && kGrab[2] < frontZ, "its grab below the well's lip (%.3f), within the box", kGrab[1]);
     Check(Near(kMouth, kLowestLip - topY, 0.001f), "its mouth %.4f: its top out of the well at the lip, %.4f under it", kMouth, kLowestLip - topY);
     const handmag::Gun& g = kMag;
-    Check(g.hold == magposes::kSvdHold && g.fingers == magposes::kSvdFingers && !g.button && !g.noKnock && g.boltCatch && !handmag::HasRelease(g) && g.leverHold == nullptr &&
+    Check(g.hold == magposes::kSvdHold && g.fingers == magposes::kSvdFingers && !g.button && !g.noKnock && g.boltCatch && !handmag::HasRelease(g) && g.leverHold == magposes::kSvdLeverHold &&
               g.rockIn == kRockIn && g.lever[0] == kKnob[0] && g.leverTravel == kHandleTravel && g.leverLock == kHeldOpen && g.paddle[2] == kRelease[2] &&
               g.grabForward == 0.0f && g.back[0][1] == kBack[0][1] && g.back[2][1] == kBack[2][1],
-          "by hand: its own fitted hold, a paddle, a fist on the knob, rocked in, its back edge, held open dry and home only by its handle (no release)");
+          "by hand: its own fitted hold, a paddle, its fitted hand on the knob, rocked in, its back edge, held open dry and home only by its handle (no release)");
 
     std::printf("2 skin.cpp\n");
     const std::string skin = ReadAll("src/skin.cpp");

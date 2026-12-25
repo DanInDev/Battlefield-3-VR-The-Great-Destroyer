@@ -88,7 +88,22 @@ int main() {
         printf("      told %d: %s\n", g_told, g_text);
         Check(ran == 0 && g_told == 3, "7 a crash in a C function the script called: three calls told, the script plays on");
         Check(strstr(g_text, "ext/Client/lights.lua:3 step") && strstr(g_text, "ext/Client/lights.lua:6"), "8 the lines that called: 3 in step, 6 in the file");
+        // #138: another thread at work in a Lua of its own is found by its state, and not for this one's.
+        static void* busy = newState();
+        static decltype(call) run = call;
+        const char forever[] = "while true do end";
+        Check(load(busy, forever, sizeof(forever) - 1, "@forever", nullptr) == 0, "9 a script that never ends, for another thread");
+        CloseHandle(CreateThread(nullptr, 0, [](void*) -> DWORD { run(busy, 0, 0, 0, 0, nullptr); return 0; }, nullptr, 0, nullptr));
+        Sleep(50);
+        char others[400];
+        const int found = Others(lua, reinterpret_cast<uintptr_t>(busy), others, sizeof(others));
+        printf("      %s\n", others);
+        Check(found == 1 && strstr(others, "in lua.dll"), "10 the other thread running it: told, and where");
+        Check(Others(lua, reinterpret_cast<uintptr_t>(state), others, sizeof(others)) == 0 && !others[0], "11 nobody else in this thread's Lua: none told");
+        Sleep(20);
+        Check(Others(lua, reinterpret_cast<uintptr_t>(busy), others, sizeof(others)) == 1, "12 it runs on after being looked at");
     }
     printf("%d checks, %d failed\n", g_checks, g_failed);
-    return g_failed != 0;
+    fflush(stdout);
+    TerminateProcess(GetCurrentProcess(), g_failed != 0);  // (the endless script with it)
 }

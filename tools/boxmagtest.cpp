@@ -177,7 +177,7 @@ void RowsOf(const Row& r) {
     const float hang = (r.lip + bottom) * 0.5f;
     Check(Near(g.mouth, r.lip - g.top[1], 1e-5f) && r.lip < top && std::fabs(g.grab[1] - hang) < 0.01f && g.grab[2] > back && g.grab[2] < front,
           "its top leaves the well %.1f cm down, its grab at the middle of the %.1f cm that hang below", -g.mouth * 100, (r.lip - bottom) * 100);
-    Check(g.hold && g.fingers && (g.leverHold != nullptr) == (g.leverSwing != 0.0f && g.leverNotch <= 0.0f) && !g.way && !g.belt && g.wellTurn == 0.0f, "its magazine's hand its own, a fist on its handle (a folding one's its own)");
+    Check(g.hold && g.fingers && (g.leverHold != nullptr) == (g.leverTravel > 0.0f && g.leverNotch <= 0.0f) && !g.way && !g.belt && g.wellTurn == 0.0f, "its magazine's hand its own, a fitted hand on its handle too (a fist on one with a notch, none for a bolt)");
     // (One that's hooked in at the front: no button, as a paddle's.)
     if (g.rockIn > 0.0f)
         Check(!g.button && !g.noKnock && g.back[0][1] > back - 0.004f && g.back[0][1] < g.top[2] && Near(g.back[2][0], bottom, 0.012f), "rocked in %.0f degrees by a paddle, its back edge its own",

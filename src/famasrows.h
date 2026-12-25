@@ -13,6 +13,7 @@
 
 namespace magposes {
 #include "magposes/famas.h"
+#include "magposes/famas_lever.h"
 }  // namespace magposes
 
 namespace famasrows {
@@ -52,11 +53,11 @@ inline constexpr float kRelease[3] = {0.0000f, -0.0600f, 0.2050f};
 inline constexpr float kKnob[3] = {0.0220f, 0.0505f, 0.4330f};
 inline constexpr float kHandleTravel = 0.0734f;
 
-// The hand on the magazine FITTED from its own reload (magfit grip, famas_partial.bin 4.700 to 4.830 s: every finger within 2 mm, the palm 22 mm off); a fist on its handle.
+// The hand on the magazine FITTED from its own reload (magfit grip, famas_partial.bin 4.700 to 4.830 s: every finger within 2 mm, the palm 22 mm off); a fitted hand on its handle.
 inline constexpr handmag::Gun kMag{.top = {kTop[0], kTop[1], kTop[2]}, .grab = {kGrab[0], kGrab[1], kGrab[2]}, .paddle = {kRelease[0], kRelease[1], kRelease[2]},
                                    .hook = {kHook[0], kHook[1], kHook[2]}, .mouth = kMouth, .lever = {kKnob[0], kKnob[1], kKnob[2]},
                                    .leverTravel = kHandleTravel, .rockIn = 0.0f, .handOffset = {0.0f, 0.0f, 0.0f},
                                    .hold = magposes::kFamasHold, .fingers = magposes::kFamasFingers, .button = true, .noKnock = true,
-                                   .boltCatch = false};
+                                   .leverHold = magposes::kFamasLeverHold, .leverFingers = magposes::kFamasLeverFingers, .boltCatch = false};
 
 }  // namespace famasrows

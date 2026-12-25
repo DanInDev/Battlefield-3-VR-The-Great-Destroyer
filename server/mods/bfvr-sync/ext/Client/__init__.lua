@@ -17,6 +17,7 @@ local EmptySwitch = require('__shared/emptyswitch')
 local AutoReload = require('__shared/autoreload') -- (#130)
 local WorldMarks = require('worldmarks')
 local Suppression = require('suppression')
+local Lives = require('lives') -- (#72: a revive's guns are the ones that went down)
 local GunLights = require('gunlights')
 
 local config = { url = 'http://127.0.0.1:47290/pose', send = true, apply = true, head = true, left = true, right = true, lean = true, stress = false, full = 30,
@@ -976,11 +977,20 @@ NetEvents:Subscribe('bfvr:sync:spare', function(spare, capacity, straight)
 	counts.spare, counts.capacity, counts.straight = spare, capacity, straight == true
 end)
 
+NetEvents:Subscribe('bfvr:sync:life', function(revived, first, second)
+	Lives.Told(revived, first, second)
+end)
+
 Events:Subscribe('Engine:Update', function(deltaTime)
+	local okLives, errorLives = pcall(Lives.Update, deltaTime)
+	if not okLives and Lives.last ~= 'failed' then
+		Lives.last = 'failed'
+		print('lives: ' .. tostring(errorLives))
+	end
 	-- (only on a change: a client without the VR mod sends 'none' once, and the server tells spare rounds to VR players alone)
 	local ok, weapon = pcall(ownWeapon)
 	local text
-	if ok and weapon ~= nil and counts.capacity > 0 then
+	if ok and weapon ~= nil and counts.capacity > 0 and not Lives.Waiting() then
 		local spare = counts.spare >= 0 and counts.spare or weapon.secondaryAmmo
 		local okGrenades, grenades = pcall(ownGrenades)
 		text = string.format('%d/%d/%d/%d/%d', weapon.primaryAmmo, spare, counts.capacity, okGrenades and grenades or -1, counts.straight and 1 or 0)
@@ -1009,7 +1019,7 @@ Events:Subscribe('Level:Destroy', function()
 end)
 
 -- The server mod's version for the VR mod (docs/MULTIPLAYER.md: the same build on every side): told every 30 s, the DLL logs a change.
-local MOD_VERSION = '0.2.33' -- in step with mod.json and the server part's (gunslotstest s10)
+local MOD_VERSION = '0.2.34' -- in step with mod.json and the server part's (gunslotstest s10)
 local versionDue = 0
 
 -- The server's recoil multiplier (bfvr.sync recoil, the host's launcher): told to the VR mod with the version, and at once when it changes.
@@ -1126,12 +1136,15 @@ local function ownSerials()
 	local serials = {}
 	for slot = 1, 10 do
 		local weapon = component and component.weapons[slot] or nil
-		serials[slot] = string.format('%d', weapon ~= nil and (math.tointeger(weapon.instanceId) or 0) & 0xFFFFFFFF or 0)
+		serials[slot] = string.format('%d', Lives.Serial(weapon))
 	end
 	return table.concat(serials, '.')
 end
 
 Events:Subscribe('Engine:Update', function(deltaTime)
+	if Lives.Waiting() then
+		return -- (a life just begun: its guns' numbers once it's known whose they are)
+	end
 	local known, serials = pcall(ownSerials)
 	if not known then
 		if slots.serials ~= 'failed' then
@@ -1243,9 +1256,9 @@ Events:Subscribe('Engine:Update', function(deltaTime)
 	do
 		local ok, weapon = pcall(ownWeapon)
 		local gun = (ok and weapon ~= nil) and string.format('%s %d/%d', weapon.name, weapon.primaryAmmo, weapon.secondaryAmmo) or '-'
-		table.insert(lines, string.format('magazines: seen out=%s in=%s sent=%d set=%d taps=%d last=%s; own gun here %s; hits told=%d last=%d; counts %s (told %d); slots %s (told %d)',
+		table.insert(lines, string.format('magazines: seen out=%s in=%s sent=%d set=%d taps=%d last=%s; own gun here %s; hits told=%d last=%d; counts %s (told %d); slots %s (told %d); lives: %s',
 			tostring(magazines.outs), tostring(magazines.ins), magazines.sent, magazines.set, magazines.taps, magazines.last, gun, hits.told,
-			hits.lastDamage, tostring(counts.said), counts.told, tostring(slots.said), slots.told))
+			hits.lastDamage, tostring(counts.said), counts.told, tostring(slots.said), slots.told, Lives.last))
 	end
 	if frames.time > 0 and (applied.costFrames or 0) > 0 then
 		local n, p = applied.costFrames, S.prof

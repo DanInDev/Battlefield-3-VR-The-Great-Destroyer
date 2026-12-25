@@ -139,6 +139,9 @@ void BendRightIndex(float palette[][12], float degrees, const int8_t* map = null
 // towards the palm about the finger's own axis, negative opens it), as BendFingerJoints bends the left's: about where those joints are in the pose the
 // palette has (the knife's grip made firmer: kniferows.h kGrip, tools/knifegrip.cpp). palette and map as BendRight's.
 void BendRightJoints(float palette[][12], int finger, const float degrees[3], const int8_t* map = nullptr, size_t count = 0);
+// How far its index finger is bent at its knuckle, middle and last joint in a drawn pose (degrees from the glove's own resting hand, positive towards the
+// palm): what BendRightJoints would have to take off to straighten it. False, out untouched, if the palette (map as BendRight's) hasn't the whole finger.
+bool RightIndexBends(const float palette[][12], float out[3], const int8_t* map = nullptr, size_t count = 0);
 
 // The mirror between the two gloves. Their bind spaces are each other's mirror image across x = 0,
 // as the gun's model is about its middle plane, so a move of one glove's bone is its twin's

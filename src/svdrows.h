@@ -16,6 +16,7 @@
 
 namespace magposes {
 #include "magposes/svd.h"
+#include "magposes/svd_lever.h"
 }  // namespace magposes
 
 namespace svdrows {
@@ -72,16 +73,16 @@ inline constexpr float kHandleTravel = 0.1354f;
 inline constexpr float kHeldOpen = 0.1131f;
 
 // Every place above. The hand on the magazine FITTED on the game's own take (magposes/svd.h: the palm 1.5 mm in it, every finger within 1.5 mm); on the
-// handle a fist with the real wrist (leverHold null). A paddle gun rocked 28 degrees; its bolt held open dry with the handle at kHeldOpen (leverLock: the
+// handle a fitted hand (svd_lever.h). A paddle gun rocked 28 degrees; its bolt held open dry with the handle at kHeldOpen (leverLock: the
 // handle is the carrier's, as a pistol's slide is its slide), sent home only by the handle drawn and let go (no release place).
 inline constexpr handmag::Gun kMag{.top = {kTop[0], kTop[1], kTop[2]}, .grab = {kGrab[0], kGrab[1], kGrab[2]}, .paddle = {kRelease[0], kRelease[1], kRelease[2]},
                                    .hook = {kHook[0], kHook[1], kHook[2]}, .mouth = kMouth, .lever = {kKnob[0], kKnob[1], kKnob[2]},
                                    .leverTravel = kHandleTravel, .rockIn = kRockIn, .handOffset = {0.0f, 0.0f, 0.0f},
                                    .hold = magposes::kSvdHold, .fingers = magposes::kSvdFingers, .button = false, .noKnock = false,
                                    .back = {{kBack[0][0], kBack[0][1]}, {kBack[1][0], kBack[1][1]}, {kBack[2][0], kBack[2][1]}},
-                                   .boltCatch = true, .release = {0.0f, 0.0f, 0.0f}, .leverLock = kHeldOpen};
-static_assert(kMag.hold != nullptr && kMag.fingers != nullptr && kMag.leverHold == nullptr && kMag.way == nullptr && !kMag.button && kMag.rockIn > 0.0f &&
+                                   .leverHold = magposes::kSvdLeverHold, .leverFingers = magposes::kSvdLeverFingers, .boltCatch = true, .release = {0.0f, 0.0f, 0.0f}, .leverLock = kHeldOpen, .leverUnderFist = true};
+static_assert(kMag.hold != nullptr && kMag.fingers != nullptr && kMag.leverHold == magposes::kSvdLeverHold && kMag.way == nullptr && !kMag.button && kMag.rockIn > 0.0f &&
                   kMag.boltCatch && !handmag::HasRelease(kMag) && kMag.leverLock > 0.0f && kMag.leverLock < kMag.leverTravel,
-              "the SVD: its magazine's hand fitted, a fist on its handle, rocked in by a paddle, held open dry, home only by its handle");
+              "the SVD: its magazine's hand fitted, a fitted hand on its handle, rocked in by a paddle, held open dry, home only by its handle");
 
 }  // namespace svdrows

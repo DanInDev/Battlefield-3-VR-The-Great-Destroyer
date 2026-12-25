@@ -89,10 +89,10 @@ int main() {
     Check(kGrab[1] < kLowestLip && kGrab[1] > baseY && kGrab[2] > backZ && kGrab[2] < frontZ, "its grab below the well's lip (%.3f), within the box", kGrab[1]);
     Check(Near(kMouth, kLowestLip - topY, 0.001f), "its mouth %.4f: its top out of the well at the lip, %.4f under it", kMouth, kLowestLip - topY);
     const handmag::Gun& g = kMag;
-    Check(g.hold == magposes::kA91Hold && g.fingers == magposes::kA91Fingers && !g.button && !g.noKnock && !g.boltCatch && g.leverHold == nullptr &&
+    Check(g.hold == magposes::kA91Hold && g.fingers == magposes::kA91Fingers && !g.button && !g.noKnock && !g.boltCatch && g.leverHold == magposes::kA91LeverHold &&
               g.rockIn == kRockIn && g.lever[0] == kKnob[0] && g.leverTravel == kHandleTravel && g.paddle[2] == kRelease[2] && g.grabForward == kGrabForward &&
               g.back[0][1] == kBack[0][1] && g.back[2][1] == kBack[2][1] && kGrabForward > 0.067f,
-          "by hand: its own fitted hold (a bullpup's reach), a paddle, no catch, a fist on the knob, rocked in, its back edge for a fresh one to knock it by");
+          "by hand: its own fitted hold (a bullpup's reach), a paddle, no catch, its fitted hand on the knob, rocked in, its back edge for a fresh one to knock it by");
 
     std::printf("2 skin.cpp\n");
     const std::string skin = ReadAll("src/skin.cpp");

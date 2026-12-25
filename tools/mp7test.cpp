@@ -137,7 +137,7 @@ void T1() {
     const bool measured = kPalmsMeasured && kEyeMeasured && !kKickMeasured && kReloadMeasured && kKickCutMs == 31;  // (its reload: #117, 2026-12-22)
     const bool block = g.button && g.noKnock && g.boltCatch && !g.straight && g.rockIn == 0.0f && g.kickLever == 0.0f && g.belt == nullptr &&
                        g.hold == magposes::kMp7BaseHold && g.fingers == magposes::kMp7BaseFingers && g.baseHold == nullptr &&
-                       g.leverHold == nullptr && g.leverFingers == nullptr &&
+                       g.leverHold == magposes::kMp7LeverHold && g.leverFingers == magposes::kMp7LeverFingers &&
                        g.leverUnderHold == nullptr && g.way == &kWay && kWay.offCount >= 2 && kWay.onCount >= 2 && kWay.free > 0.05f && same(g.top, kTop) && same(g.grab, kGrab) && same(g.paddle, kHeel) && same(g.hook, kHook) && same(g.lever, kLever) &&
                        g.leverTravel == kLeverTravel && g.mouth == kMouth && same(g.release, kBoltRelease) && kBoltRelease[0] > 0.0f &&
                        kGrab[1] < kTop[1] && kHook[2] > kTop[2] && kHeel[2] < kGrab[2] && kMouth < 0.0f && std::strstr(kReloadDoc, "Z2") != nullptr;

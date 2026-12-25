@@ -310,6 +310,8 @@ struct HandTargets {
     bool heldBoltRound = false;
     // A bipod's legs by hand (bipod.h; hands_bipod.inl): how far out, 0 folded, 1 out. Drawn in together mode alone (skin_bipod.inl).
     float bipodOut = 0.0f;
+    // The right index finger off the trigger during a reload by hand, 0 on it, 1 straight along the frame (triggerfinger.h, #72; together mode alone).
+    float triggerFingerOff = 0.0f;
     bool heldTube = false;
     float heldBoltBack = 0.0f;
     bool heldShellGame = false;

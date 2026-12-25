@@ -17,6 +17,7 @@
 
 namespace magposes {
 #include "magposes/acr.h"
+#include "magposes/acr_lever.h"
 }  // namespace magposes
 
 namespace acrrows {
@@ -71,15 +72,15 @@ inline constexpr float kKnob[3] = {0.027f, 0.045f, 0.548f};
 inline constexpr float kHandleTravel = 0.095f;
 
 // Every place above. The hand on the magazine FITTED from its own recorded reload (magposes/acr.h: the game's hand bringing the fresh one up the well,
-// acr_partial.bin 5.600 to 5.800 s, magfit grip: the palm 2.0 mm off it, every finger within 5 mm); on the knob a fist with the real wrist (leverHold
-// null: the game's hand never takes it). A button gun: X drops the magazine, the hand takes it straight down the well; nothing knocks it out (no back
+// acr_partial.bin 5.600 to 5.800 s, magfit grip: the palm 2.0 mm off it, every finger within 5 mm); on the knob a fitted hand (acr_lever.h)
+//. A button gun: X drops the magazine, the hand takes it straight down the well; nothing knocks it out (no back
 // edge given, as the M4A1's).
 inline constexpr handmag::Gun kMag{.top = {kTop[0], kTop[1], kTop[2]}, .grab = {kGrab[0], kGrab[1], kGrab[2]}, .paddle = {kRelease[0], kRelease[1], kRelease[2]},
                                    .hook = {kHook[0], kHook[1], kHook[2]}, .mouth = kMouth, .lever = {kKnob[0], kKnob[1], kKnob[2]},
                                    .leverTravel = kHandleTravel, .rockIn = 0.0f, .handOffset = {0.0f, 0.0f, 0.0f},
                                    .hold = magposes::kAcrHold, .fingers = magposes::kAcrFingers, .button = kButton, .noKnock = false,
-                                   .boltCatch = true, .release = {kBoltRelease[0], kBoltRelease[1], kBoltRelease[2]}};
-static_assert(kMag.hold != nullptr && kMag.fingers != nullptr && kMag.leverHold == nullptr && kMag.way == nullptr && kMag.rockIn == 0.0f,
-              "the ACR: its magazine's hand fitted from its own reload, a fist on its knob, straight down the well");
+                                   .leverHold = magposes::kAcrLeverHold, .leverFingers = magposes::kAcrLeverFingers, .boltCatch = true, .release = {kBoltRelease[0], kBoltRelease[1], kBoltRelease[2]}, .leverUnderFist = true};
+static_assert(kMag.hold != nullptr && kMag.fingers != nullptr && kMag.leverHold == magposes::kAcrLeverHold && kMag.way == nullptr && kMag.rockIn == 0.0f,
+              "the ACR: its magazine's hand fitted from its own reload, a fitted hand on its knob, straight down the well");
 
 }  // namespace acrrows

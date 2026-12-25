@@ -17,6 +17,7 @@
 
 namespace magposes {
 #include "magposes/m27.h"
+#include "magposes/m27_lever.h"
 }  // namespace magposes
 
 namespace m27rows {
@@ -73,15 +74,15 @@ inline constexpr float kKnob[3] = {0.0f, 0.061f, 0.265f};
 inline constexpr float kHandleTravel = 0.095f;
 
 // Every place above. The hand on the magazine FITTED from its own recorded reload (magposes/m27.h: the game's hand bringing the fresh one up the well,
-// m27_partial.bin 4.600 to 4.950 s, magfit grip: the palm 2.0 mm off it, every finger within 4 mm); on the T a fist with the real wrist (leverHold
-// null: the game's hand never takes it). A button gun: the magazine drops, the hand takes it straight down the well; nothing knocks it out (no back edge
+// m27_partial.bin 4.600 to 4.950 s, magfit grip: the palm 2.0 mm off it, every finger within 4 mm); on the T a fitted hand (m27_lever.h)
+//. A button gun: the magazine drops, the hand takes it straight down the well; nothing knocks it out (no back edge
 // given, as the M4A1's).
 inline constexpr handmag::Gun kMag{.top = {kTop[0], kTop[1], kTop[2]}, .grab = {kGrab[0], kGrab[1], kGrab[2]}, .paddle = {kRelease[0], kRelease[1], kRelease[2]},
                                    .hook = {kHook[0], kHook[1], kHook[2]}, .mouth = kMouth, .lever = {kKnob[0], kKnob[1], kKnob[2]},
                                    .leverTravel = kHandleTravel, .rockIn = 0.0f, .handOffset = {0.0f, 0.0f, 0.0f},
                                    .hold = magposes::kM27Hold, .fingers = magposes::kM27Fingers, .button = kButton, .noKnock = false,
-                                   .boltCatch = true, .release = {kBoltRelease[0], kBoltRelease[1], kBoltRelease[2]}};
-static_assert(kMag.hold != nullptr && kMag.fingers != nullptr && kMag.leverHold == nullptr && kMag.way == nullptr && kMag.rockIn == 0.0f,
-              "the M27: its magazine's hand fitted from its own reload, a fist on its T, straight down the well");
+                                   .leverHold = magposes::kM27LeverHold, .leverFingers = magposes::kM27LeverFingers, .boltCatch = true, .release = {kBoltRelease[0], kBoltRelease[1], kBoltRelease[2]}};
+static_assert(kMag.hold != nullptr && kMag.fingers != nullptr && kMag.leverHold == magposes::kM27LeverHold && kMag.way == nullptr && kMag.rockIn == 0.0f,
+              "the M27: its magazine's hand fitted from its own reload, a fitted hand on its T, straight down the well");
 
 }  // namespace m27rows

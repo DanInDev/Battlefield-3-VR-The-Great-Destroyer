@@ -1,0 +1,24 @@
+title the trigger finger along the frame while the other hand reloads, back on the trigger once the gun is ready (#72)
+# The FAMAS shot empty and reloaded by the scripted left hand; the stand-in's right holds its grip.
+bench set "standin 1"
+sim 0 left lost
+sim 0 right lost
+bench set "heldtest 0"
+rcon bfvr.sync give {me} Weapons/XP1_FAMAS/U_FAMAS 0
+bench key 1
+wait 6
+never 1 Trigger finger: off the trigger
+rcon bfvr.sync ammo {me} empty
+wait 1
+bench set "heldtest 1"
+log 9 Trigger finger: off the trigger, along the frame
+log 9 Held magazine: (rocked|slid|pushed|clicked|went) ?\w* ?home
+log 9 Trigger finger: back on the trigger
+# The charging handle: a hand on it carries nothing, and the finger stays off all the same
+# (going off is told once a grip; coming back is told only when it was off).
+bench set "heldtest 0"
+wait 2
+bench set "heldtest 3"
+log 9 Held magazine: the fist closed on the lever
+log 9 Trigger finger: back on the trigger
+bench set "heldtest 0"

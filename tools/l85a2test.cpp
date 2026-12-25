@@ -2,7 +2,7 @@
 // "dumpown 18435 0" with it in hand on our server, 2026-12-20; l85_partial.bin and l85_empty.bin from "allrec"). As tools/acrtest.cpp does for the
 // ACR: the dump's and the recordings' checks SKIP without them (the game's mesh and bones: never committed); the rest run everywhere.
 //   1  its rows: the box is the seated magazine's taken off its seat, the top and hook on the box's top, the grab below the well's lip, the mouth the
-//      lip's depth under the top, its hand fitted, a button, a catch, a fist on the handle, straight down the well
+//      lip's depth under the top, its hand fitted, a button, a catch, its fitted hand on the handle, straight down the well
 //   2  skin.cpp: its kHeldKinds row together mode only (kOptInL85a2 18, togetherpolicy::ServerTriedRow), its magazine bones its own, its spread row
 //      the table's last at 600 m/s
 //   3  (the dump) the magazine's vertices inside the row's box through the seat, its top's front at the hook, the knob inside the handle bone's part
@@ -89,9 +89,9 @@ int main() {
     Check(kGrab[1] < kLowestLip && kGrab[1] > baseY && kGrab[2] > backZ && kGrab[2] < frontZ, "its grab below the well's lip (%.3f), within the box", kGrab[1]);
     Check(Near(kMouth, kLowestLip - topY, 0.001f), "its mouth %.4f: its top out of the well at the lip, %.4f under it", kMouth, kLowestLip - topY);
     const handmag::Gun& g = kMag;
-    Check(g.hold == magposes::kL85a2Hold && g.fingers == magposes::kL85a2Fingers && g.button && !g.noKnock && g.boltCatch && g.leverHold == nullptr &&
+    Check(g.hold == magposes::kL85a2Hold && g.fingers == magposes::kL85a2Fingers && g.button && !g.noKnock && g.boltCatch && g.leverHold == magposes::kL85a2LeverHold &&
               g.rockIn == 0.0f && g.grabForward == kGrabForward && kGrabForward > 0.061f && g.lever[0] == kKnob[0] && g.leverTravel == kHandleTravel && g.release[0] == kBoltRelease[0],
-          "by hand: its own fitted hold (taken from in front: a bullpup's reach), a button, the catch, a fist on the handle, straight down the well");
+          "by hand: its own fitted hold (taken from in front: a bullpup's reach), a button, the catch, its fitted hand on the handle, straight down the well");
 
     std::printf("2 skin.cpp\n");
     const std::string skin = ReadAll("src/skin.cpp");

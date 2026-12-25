@@ -13,6 +13,7 @@
 
 namespace magposes {
 #include "magposes/qbu.h"
+#include "magposes/qbu_lever.h"
 }  // namespace magposes
 
 namespace qburows {
@@ -56,12 +57,12 @@ inline constexpr float kBack[3][2] = {{-0.0119f, 0.1435f}, {-0.0550f, 0.1430f}, 
 inline constexpr float kKnob[3] = {-0.0300f, 0.0280f, 0.3520f};
 inline constexpr float kHandleTravel = 0.1289f;
 
-// The hand on the magazine FITTED from its own reload (magfit grip, qbu_empty.bin 4.000 to 4.060 s, the fresh one under the well: the palm and every finger on it); a fist on its handle.
+// The hand on the magazine FITTED from its own reload (magfit grip, qbu_empty.bin 4.000 to 4.060 s, the fresh one under the well: the palm and every finger on it); a fitted hand on its handle.
 inline constexpr handmag::Gun kMag{.top = {kTop[0], kTop[1], kTop[2]}, .grab = {kGrab[0], kGrab[1], kGrab[2]}, .paddle = {kRelease[0], kRelease[1], kRelease[2]},
                                    .hook = {kHook[0], kHook[1], kHook[2]}, .mouth = kMouth, .lever = {kKnob[0], kKnob[1], kKnob[2]},
                                    .leverTravel = kHandleTravel, .rockIn = kRockIn, .handOffset = {0.0f, 0.0f, 0.0f},
                                    .hold = magposes::kQbuHold, .fingers = magposes::kQbuFingers, .button = false, .noKnock = false,
                                    .back = {{kBack[0][0], kBack[0][1]}, {kBack[1][0], kBack[1][1]}, {kBack[2][0], kBack[2][1]}},
-                                   .boltCatch = false};
+                                   .leverHold = magposes::kQbuLeverHold, .leverFingers = magposes::kQbuLeverFingers, .boltCatch = false, .leverUnderFist = true};
 
 }  // namespace qburows

@@ -670,7 +670,7 @@ bool OffMiddle(float middle) {
 }
 
 const float* LeverHoldFor(const Gun& gun, int side, bool under, float* mirrored, const float (**fingers)[12]) {
-    if (!gun.leverHold) {  // (no fitted hand on it at all: a fist with the real wrist, whichever way)
+    if (!gun.leverHold || (under && !gun.leverUnderHold && gun.leverUnderFist)) {  // (no fitted hand on it, or none from under it: a fist with the real wrist)
         *fingers = nullptr;
         return nullptr;
     }
@@ -1318,7 +1318,8 @@ static Result Step(const Frame& f) {
                 float mirrored[12];
                 LeverHoldFor(gun, 1, g_leverUnder, mirrored, &r.leverFingers);
             } else {
-                r.leverFingers = g_leverUnder && gun.leverUnderHold ? gun.leverUnderFingers : gun.leverFingers;
+                float unused[12];
+                LeverHoldFor(gun, 0, g_leverUnder, unused, &r.leverFingers);
             }
         }
         return r;

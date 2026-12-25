@@ -13,6 +13,7 @@
 
 namespace magposes {
 #include "magposes/m417.h"
+#include "magposes/m417_lever.h"
 }  // namespace magposes
 
 namespace m417rows {
@@ -54,11 +55,11 @@ inline constexpr float kBoltRelease[3] = {0.0200f, 0.0000f, 0.3760f};
 inline constexpr float kKnob[3] = {0.0000f, 0.0610f, 0.2650f};
 inline constexpr float kHandleTravel = 0.0950f;
 
-// The hand on the magazine FITTED from its own reload (magfit grip, m417_partial.bin 3.750 to 3.797 s, the fresh one coming up: every finger within 5 mm, the palm on it); a fist on its handle.
+// The hand on the magazine FITTED from its own reload (magfit grip, m417_partial.bin 3.750 to 3.797 s, the fresh one coming up: every finger within 5 mm, the palm on it); a fitted hand on its handle.
 inline constexpr handmag::Gun kMag{.top = {kTop[0], kTop[1], kTop[2]}, .grab = {kGrab[0], kGrab[1], kGrab[2]}, .paddle = {kRelease[0], kRelease[1], kRelease[2]},
                                    .hook = {kHook[0], kHook[1], kHook[2]}, .mouth = kMouth, .lever = {kKnob[0], kKnob[1], kKnob[2]},
                                    .leverTravel = kHandleTravel, .rockIn = 0.0f, .handOffset = {0.0f, 0.0f, 0.0f},
                                    .hold = magposes::kM417Hold, .fingers = magposes::kM417Fingers, .button = true, .noKnock = true,
-                                   .boltCatch = true, .release = {kBoltRelease[0], kBoltRelease[1], kBoltRelease[2]}};
+                                   .leverHold = magposes::kM417LeverHold, .leverFingers = magposes::kM417LeverFingers, .boltCatch = true, .release = {kBoltRelease[0], kBoltRelease[1], kBoltRelease[2]}};
 
 }  // namespace m417rows

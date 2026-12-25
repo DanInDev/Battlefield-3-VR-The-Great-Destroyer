@@ -99,7 +99,7 @@ void T1() {
     const bool sights = Near(kSights[2], kMuzzle[2], 1e-6f) && Near(std::atan(-fall) * 57.29578f, kUp, 0.02f) && kSights[1] > kMuzzle[1];
     const bool palms = std::memcmp(kStandInRightPalm, kM4a1RightPalm, sizeof(kM4a1RightPalm)) == 0 &&
                        std::memcmp(kStandInLeftPalm, kM4a1LeftPalm, sizeof(kM4a1LeftPalm)) == 0;
-    const bool row = kMag.button && kMag.boltCatch && !kMag.noKnock && kMag.hold == nullptr && kMag.leverHold == nullptr && kMag.rockIn == 0.0f &&
+    const bool row = kMag.button && kMag.boltCatch && !kMag.noKnock && kMag.hold == nullptr && kMag.leverHold == magposes::kScarlLeverHold && kMag.rockIn == 0.0f &&
                      !kMag.straight && kMag.leverNotch == 0.0f && kMag.leverSwing == 0.0f && kMag.kickLever == 0.0f && kMag.way == nullptr &&
                      !kMag.belt && kMag.leverTravel == kHandleTravel && kMag.mouth == kMouth;
     // Measured since the Guillotine run (2026-12-02): the palms and the zoomed eye (both: skin.cpp's OptInRowsOneEach), each as its held line read; the
@@ -195,7 +195,7 @@ void GloveOnMagazine(int side, float down, float* glove) {
     Compose(kGunPose, toGun, glove);
 }
 
-// The glove of that side as a fist on the knob from above (the back of the hand up), its hand's middle at this place on the gun: the left's palm facing
+// The glove of that side as its fitted hand on the knob from above (the back of the hand up), its hand's middle at this place on the gun: the left's palm facing
 // the gun's left side from above it, the right's reaching over the top to the gun's left (a fist with the real wrist: the turn doesn't matter to the
 // take, only the hand's middle and the palm's way).
 void GloveAtKnob(int side, const float* place, float* glove) {
