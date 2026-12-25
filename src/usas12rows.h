@@ -80,4 +80,15 @@ static_assert(kMag.hold != nullptr && kMag.fingers != nullptr && kMag.leverHold 
                   kMag.way == nullptr && kMag.wellTurn == kWellTurn,
               "the USAS-12: its magazine's and handle's hands fitted, a button, straight in, no hold-open");
 
+// ---- Its Extended Mag's (#78, 2026-12-25; build\extlive, "dumpown" with it on the gun on our server) ----
+// Ten shells: the same top and sides as the regular one's (within 0.2 mm down to its foot), 6.1 cm longer. The same hand holds it.
+inline constexpr unsigned kExtMagCount = 840, kExtMagStart = 0, kExtRoundsCount = 450, kExtRoundsStart = 840, kExtDepthCount = 1290, kExtDepthStart = 1290;
+inline constexpr int kExtDepthMagBone = 0, kExtDepthRoundsBone = 1;
+inline constexpr float kExtBoxMin[3] = {-0.0142f, -0.3296f, 0.0344f}, kExtBoxMax[3] = {0.0140f, -0.0925f, 0.1371f};
+inline constexpr handmag::Gun kExtMag = [] {
+    handmag::Gun g = kMag;
+    g.longer = kBoxMin[1] - kExtBoxMin[1];
+    return g;
+}();
+
 }  // namespace usas12rows

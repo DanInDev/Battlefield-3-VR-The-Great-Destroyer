@@ -62,6 +62,7 @@
 #include "../src/gunbodies.h"
 #include "../src/gunprofile.h"
 #include "../src/magsound.h"
+#include "../src/magvariant.h"
 #include "../src/mp7rows.h"
 #include "../src/recoilguns.h"
 #include "../src/sg553rows.h"
@@ -615,7 +616,9 @@ void B2() {
         else if (isAlt(count, start))
             alt = now;
     };
-    const auto refuses = [&](unsigned long long now) { return !part || now - part > 2000 || (alt && now - alt <= 2000); };
+    // (Since #78 the extended one is worked too, while it's the only one drawn: magvariant.h's choice, asked first.)
+    const auto isLong = [&](unsigned long long now) { return magvariant::InGun(now, part, alt) == magvariant::Which::kLong; };
+    const auto refuses = [&](unsigned long long now) { return !isLong(now) && (!part || now - part > 2000 || (alt && now - alt <= 2000)); };
     // None drawn: refused. Its rounds and its depth pass alone: still refused (they note nothing).
     bool ok = refuses(10000);
     note(kRoundsCount, kRoundsStart, 10000), note(kMagDepthCount, kMagDepthStart, 10000);
@@ -631,9 +634,9 @@ void B2() {
         part = alt = 0;
         note(kMagCount, kMagStart, t);
         note(a[0], a[1], t + 100);
-        eachAlt = eachAlt && refuses(t + 200) && refuses(t + 2100);
+        eachAlt = eachAlt && refuses(t + 200) && refuses(t + 2000) && !refuses(t + 2050) && isLong(t + 2050);
         note(kMagCount, kMagStart, t + 2150);
-        eachAlt = eachAlt && !refuses(t + 2200);
+        eachAlt = eachAlt && !refuses(t + 2200) && !isLong(t + 2200);
         t += 10000;
     }
     // The regular rounds (468/0) and the extended rounds (468/816): the same count, told apart by their starts.
@@ -642,7 +645,7 @@ void B2() {
     const bool apart = alt == 0 && part == 0 && kRoundsCount == kExtRoundsCount && kRoundsStart != kExtRoundsStart;
     char what[400];
     std::snprintf(what, sizeof(what), "its magazine by hand (once in) only with its own drawn in the last 2 s: none, its rounds or its depth pass alone refused, its own "
-                                      "drawn worked till 2 s on %d; each of the extended one's three draws refuses it for 2 s %d; the two rounds' draws (468) told apart by "
+                                      "drawn worked till 2 s on %d; each of the extended one's three draws refuses both for 2 s, then the extended one is worked, then the regular again %d; the two rounds' draws (468) told apart by "
                                       "their starts %d",
                   ok, eachAlt, apart);
     Check(ok && eachAlt && apart, "B2", what);
@@ -678,7 +681,9 @@ void S1(const std::string& src) {
                        Has(skin, ".partRequired = true, .altPartCount = mp7rows::kExtMagCount, .altPartStart = mp7rows::kExtMagStart,") &&
                        Has(skin, ".altRoundsCount = mp7rows::kExtRoundsCount, .altRoundsStart = mp7rows::kExtRoundsStart,") &&
                        Has(skin, ".altPartDepthCount = mp7rows::kExtDepthCount, .altPartDepthStart = mp7rows::kExtDepthStart,") &&
-                       Has(skin, ".altPartDepth = {mp7rows::kExtDepthMagBone, mp7rows::kExtDepthRoundsBone}, .reloadDoc = mp7rows::kReloadDoc};");
+                       Has(skin, ".altPartDepth = {mp7rows::kExtDepthMagBone, mp7rows::kExtDepthRoundsBone}, .altGun = &mp7rows::kMag,") &&
+                       Has(skin, ".altBoxMin = mp7rows::kExtBoxMin, .altBoxMax = mp7rows::kExtBoxMax, .reloadDoc = mp7rows::kReloadDoc};") &&
+                       Has(skin, "        if (LongMagNow(*mag, now))\n            return mag->altGun;");
     // The rules B1 and B2 run: their text as skin.cpp has it.
     const bool rules = Has(skin, "    return (mag.altPartCount && count == mag.altPartCount && start == mag.altPartStart) ||\n"
                                  "           (mag.altRoundsCount && count == mag.altRoundsCount && start == mag.altRoundsStart) ||\n"

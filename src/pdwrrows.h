@@ -78,4 +78,15 @@ static_assert(kMag.hold != nullptr && kMag.fingers != nullptr && kMag.leverHold 
                   kMag.way == nullptr && kMag.wellTurn == kWellTurn,
               "the PDW-R: its magazine's and handle's hands fitted, a button, straight in, no hold-open");
 
+// ---- Its Extended Mag's (#78, 2026-12-25; build\extlive, "dumpown" with it on the gun on our server) ----
+// Thirty rounds: the same top, 8.5 cm longer, bent forward. The same hand holds it, round its middle.
+inline constexpr unsigned kExtMagCount = 1080, kExtMagStart = 312, kExtDepthCount = 1392, kExtDepthStart = 1392;  // (its rounds 312/0, the regular one's)
+inline constexpr int kExtDepthMagBone = 0, kExtDepthRoundsBone = -1;
+inline constexpr float kExtBoxMin[3] = {-0.0121f, -0.2405f, 0.0425f}, kExtBoxMax[3] = {0.0117f, -0.0592f, 0.1412f};
+inline constexpr handmag::Gun kExtMag = [] {
+    handmag::Gun g = kMag;
+    g.longer = kBoxMin[1] - kExtBoxMin[1];
+    return g;
+}();
+
 }  // namespace pdwrrows
