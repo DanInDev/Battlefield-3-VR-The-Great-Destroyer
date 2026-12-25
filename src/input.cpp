@@ -40,6 +40,7 @@
 #include "kniferows.h"
 #include "knifeswing.h"
 #include "m320.h"
+#include "launcherhand.h"
 #include "headmove.h"
 #include "log.h"
 #include "mountseat.h"
@@ -1707,6 +1708,62 @@ void M320Back(const char* why) {
     Log("Input: the grenade launcher %s: back to the rifle (its own toggle); %d loaded, %d spare", why, ammo::M320Loaded(), ammo::M320Spare());
 }
 
+// On a server (launcherhand.h, #78): the launcher in the hands while a hand is on its grip, that hand's trigger its own.
+launcherhand::State g_launcherHand;
+launcherhand::Out g_launcherOut;
+ULONGLONG g_launcherKeyAt = 0;
+constexpr ULONGLONG kLauncherKeyAgain = 1200;  // the key pressed again if the game hasn't switched by then
+
+// The game's own keys for it: its static gadget (key 3: slot 2 from the rifle) and the first weapon (key 1). Key 3 is slot 4's too (a medic's bag, thrown at once): never with
+// something there. A kit's M320 is in that gadget's stead (docs/research/mp-loadouts.md), so there's nothing.
+void SelectLauncher(launcherhand::Want want, const gunslots::Slots& slots, ULONGLONG now) {
+    static launcherhand::Want s_was = launcherhand::Want::kNone;
+    if (want != s_was)
+        g_launcherKeyAt = 0;
+    s_was = want;
+    const bool selected = underbarrel::Selected(slots);
+    if (want == launcherhand::Want::kNone || (want == launcherhand::Want::kLauncher) == selected || g_selectScan || !GameHasFocus() ||
+        (g_launcherKeyAt && now - g_launcherKeyAt < kLauncherKeyAgain))
+        return;
+    g_launcherKeyAt = now;
+    if (want == launcherhand::Want::kLauncher && slots.name[slotkeys::kClaymoreSlot][0]) {
+        Log("Input: the launcher under the rifle isn't put in the hands: its key would use the %s too", slots.name[slotkeys::kClaymoreSlot]);
+        return;
+    }
+    const Sender who("the grenade launcher under the rifle");
+    HoldSelect(want == launcherhand::Want::kLauncher ? kScan3 : kScan1);
+}
+
+void UpdateLauncherHand(ULONGLONG now, int onGrip, bool freshPull) {
+    gunslots::Slots slots;
+    const bool told = posebridge::GunSlots(slots);
+    launcherhand::In in;
+    in.now = now;
+    in.carried = told && ammo::M320Carried();
+    in.selected = told && underbarrel::Selected(slots);
+    in.rifle = told && slots.current == 0;
+    in.onGrip = onGrip >= 0;
+    in.gripPull = freshPull;
+    const int fireHand = hands::FireHand();
+    in.rifleTrigger = fireHand >= 0 && fireHand != onGrip && g_m320Pulled[fireHand];
+    in.byHand = m320::ByHand() && ammo::LauncherHolds() == 1;
+    in.ready = m320::FireReady();
+    in.loaded = ammo::M320Loaded();
+    const bool was = g_launcherOut.fire;
+    g_launcherOut = launcherhand::Step(g_launcherHand, in);
+    SelectLauncher(g_launcherOut.want, slots, now);
+    if (g_launcherOut.release)
+        m320::PressRelease();
+    if (g_launcherOut.fire != was) {
+        const Sender who("the grenade launcher's shot");
+        SendMouseButton(true, g_launcherOut.fire);
+    }
+    if (g_launcherOut.fired)
+        g_m320Fired.fetch_add(1, std::memory_order_relaxed);
+    if (g_launcherOut.event != launcherhand::Event::kNone)
+        Log("Input: the launcher under the rifle: %s (%d loaded, %d spare)", launcherhand::Words(g_launcherOut.event), in.loaded, ammo::M320Spare());
+}
+
 void StartM320(bool reloadOnly) {
     g_m320JustReload = reloadOnly;
     g_m320PickPressAt = 0;
@@ -1751,6 +1808,10 @@ void UpdateM320Shot() {
             Log("Input: no hand on the grenade launcher's grip now");
     }
     const bool freshPull = fresh[onGrip >= 0 ? onGrip : 0] || g_m320TestShot.exchange(false);
+    if (togetherpolicy::Current() == togetherpolicy::Mode::kTogether) {
+        UpdateLauncherHand(now, onGrip, freshPull);
+        return;
+    }
     switch (g_m320Shot) {
     case M320Shot::kIdle:
         if (freshPull && onGrip >= 0 && ammo::M320Carried()) {
@@ -3495,7 +3556,7 @@ bool ModHolds(bool left) {
         if (m.down && m.output == (left ? Output::LeftMouse : Output::RightMouse))
             return true;
     if (left)
-        return g_m320Shot == M320Shot::kFiring;
+        return g_m320Shot == M320Shot::kFiring || g_launcherOut.fire;
     return g_holdZoom.load(std::memory_order_relaxed) || skin::LauncherZoomWanted();
 }
 
@@ -3678,6 +3739,8 @@ bool FireButton(const Mapping& m, bool rightDown, float leftPull, float rightPul
     // pointer's click (xr_runtime.cpp MenuPointer, issue #1).
     if (togetherpolicy::Current() == togetherpolicy::Mode::kTogether && config::Get().mode == config::Mode::Theater)
         return vrsettings::GameGetsPress(rightDown);  // (a press on the in-VR settings panel is the panel's, #26)
+    if (g_launcherOut.fire || g_launcherOut.holdRifle)
+        return g_launcherOut.fire;  // (a server's launcher in the hands by the hand on its grip: the rifle's trigger waits till the rifle's back, #78)
     if (g_m320Shot != M320Shot::kIdle) {
         // A grenade on its way (UpdateM320Shot): the game's fire button is the launcher's for that moment, the right trigger waits (its pull fires the rifle as soon as
         // the rifle's back).
@@ -4834,7 +4897,9 @@ void XButton(bool x, ULONGLONG now) {
     } else if (x && !g_xHeld && now - g_xSince >= kHoldForReload && hands::M320Held() && ammo::M320Carried()) {
         // With a hand on the grenade launcher's grip (either: hands::M320Held), X held is its own game reload (the rifle's magazine stays as it is).
         g_xHeld = true;
-        if (g_m320Shot == M320Shot::kIdle && ammo::M320Loaded() < 1 && ammo::M320Spare() >= 1)
+        if (togetherpolicy::Current() == togetherpolicy::Mode::kTogether)
+            Log("Input: X held on the grenade launcher's grip: loaded by hand on a server");
+        else if (g_m320Shot == M320Shot::kIdle && ammo::M320Loaded() < 1 && ammo::M320Spare() >= 1)
             StartM320(true);
         else
             Log("Input: X held on the grenade launcher's grip: %s", ammo::M320Loaded() >= 1 ? "it's loaded" : "no rounds left");
@@ -6446,7 +6511,7 @@ bool M320GameReloading() {
 }
 
 bool M320ShotUnderway() {
-    return g_m320Shot != M320Shot::kIdle;
+    return g_m320Shot != M320Shot::kIdle || g_launcherOut.fire;
 }
 
 unsigned M320Fired() {

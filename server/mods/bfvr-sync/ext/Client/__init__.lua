@@ -19,6 +19,7 @@ local WorldMarks = require('worldmarks')
 local Suppression = require('suppression')
 local Lives = require('lives') -- (#72: a revive's guns are the ones that went down)
 local GunLights = require('gunlights')
+local Launcher = require('launcher') -- (#78: the launcher under the rifle by hand)
 
 local config = { url = 'http://127.0.0.1:47290/pose', send = true, apply = true, head = true, left = true, right = true, lean = true, stress = false, full = 30,
 	preview = true, fake = nil, wrists = true,
@@ -987,6 +988,7 @@ Events:Subscribe('Engine:Update', function(deltaTime)
 		Lives.last = 'failed'
 		print('lives: ' .. tostring(errorLives))
 	end
+	Launcher.Tell(config.url)
 	-- (only on a change: a client without the VR mod sends 'none' once, and the server tells spare rounds to VR players alone)
 	local ok, weapon = pcall(ownWeapon)
 	local text
@@ -1019,7 +1021,7 @@ Events:Subscribe('Level:Destroy', function()
 end)
 
 -- The server mod's version for the VR mod (docs/MULTIPLAYER.md: the same build on every side): told every 30 s, the DLL logs a change.
-local MOD_VERSION = '0.2.35' -- in step with mod.json and the server part's (gunslotstest s10)
+local MOD_VERSION = '0.2.36' -- in step with mod.json and the server part's (gunslotstest s10)
 local versionDue = 0
 
 -- The server's recoil multiplier (bfvr.sync recoil, the host's launcher): told to the VR mod with the version, and at once when it changes.
@@ -1281,6 +1283,7 @@ Events:Subscribe('Engine:Update', function(deltaTime)
 	end
 	table.insert(lines, 'held: ' .. S.heldSummary())
 	table.insert(lines, 'lights: ' .. GunLights.summary())
+	table.insert(lines, Launcher.Report())
 	if config.bones == true then
 		table.insert(lines, 'bones under the left hand: ' .. S.below(S.ids.lefthand) .. ' | under the right hand: ' .. S.below(S.ids.righthand))
 		local st = PlayerManager:GetPlayerByName('VR_Stand')

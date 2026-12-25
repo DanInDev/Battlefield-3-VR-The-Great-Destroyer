@@ -1238,7 +1238,8 @@ add_executable(bagthrowtest tools/bagthrowtest.cpp)
 # Where a gadget set down by hand stands when a wall or a kerb takes the room the game asks for at the hand's place (src/placespot.h, #97): the nearest
 # free place round the hand, 50 cm at most, never behind the feet; and the first bytes of the game's own check, which placecheck.cpp hooks.
 add_executable(placespottest tools/placespottest.cpp)
-# The launcher under a rifle in multiplayer (src/underbarrel.h, #78): its draws, a second weapon by the rifle's name in slot 2, whose gun the hands hold.
+# The launcher under a rifle in multiplayer (src/underbarrel.h, #78): its draws, a second weapon by the rifle's name in slot 2, whose gun the hands hold; and
+# worked by the hand on its grip (src/launcherhand.h): in the hands while it's held, its own trigger, the rifle's never firing it, the rifle back after.
 add_executable(underbarreltest tools/underbarreltest.cpp)
 # The irons whose gun's row is an optic's line or its rail's top (src/ironlines.h, #78): used with nothing on the gun, each tilt its fall, each at its row's muzzle.
 add_executable(ironlinestest tools/ironlinestest.cpp)

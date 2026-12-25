@@ -340,6 +340,7 @@ constexpr int kM320Slot = 2;
 constexpr uintptr_t kInHandState = 0xA8;
 std::atomic<int> g_m320State{-1}, g_m320Loaded{0}, g_m320Spare{0};  // -1: none found
 std::atomic<ULONGLONG> g_m320UpAt{0};  // when it was last seen in hand
+std::atomic<int> g_launcherHolds{0};  // together mode: how many rounds it holds (the M320 1, the M26 6); 0 none
 // Its count as the mod keeps it: the game's is kept at 1 (a hidden round, as the SMAW's). Empty in the game's hand, the game won't put it away: its own "switch to the grenade
 // launcher" only starts or calls off its reload, key 1 is ignored (seen 2026-11-05), so after a shot the rifle couldn't come back. -1 not known yet (the game's count when first
 // seen, and again for a new life). Its own reload asked for (M320GameReload): the game's count left at 0 till a round's in.
@@ -1699,6 +1700,22 @@ bool RoundsInHand(int& loaded) {
     return firing && ReadRaw(firing, loaded, spare);
 }
 
+// The launcher under the rifle in together mode (underbarrel.h, #78), from the slots and the rounds the client Lua tells: in the hands (2, ready), carried (3,
+// put away), or none (-1); M320Loaded and M320Spare the server's. Only one that holds a round: the M26's magazine isn't a barrel's round.
+void UpdateToldLauncher() {
+    gunslots::Slots slots;
+    int loaded = 0, spare = 0, holds = 0;
+    const bool found = posebridge::GunSlots(slots) && underbarrel::Carried(slots) && posebridge::ServerLauncher(loaded, spare, holds);
+    const int now = !found ? -1 : underbarrel::Selected(slots) ? 2 : 3;
+    if (const int was = g_m320State.exchange(now); was != now)
+        Log("Ammo: the launcher under the rifle %s (%d loaded, %d spare, it holds %d)", now == 2 ? "in hand" : now == 3 ? "not in hand" : "not found", loaded, spare, holds);
+    if (now == 2)
+        g_m320UpAt = GetTickCount64();
+    g_m320Loaded = found ? loaded : 0;
+    g_m320Spare = found ? spare : 0;
+    g_launcherHolds = found ? holds : 0;
+}
+
 void Update() {
     // Recoil's kick taken out of a gun's data goes back once the mod stops drawing it (free hands off, the headset not rendering): looked at each
     // Present, whatever is drawn.
@@ -1814,8 +1831,11 @@ void Update() {
             gun.last = count;
         }
     }
-    // The launcher under the rifle: a gun of a round at a time in its slot (another level may have something else there).
-    {
+    // The launcher under the rifle: a gun of a round at a time in its slot (another level may have something else there). On a server the client Lua tells it
+    // (its rounds are the server's: nothing of the game's written, #78).
+    if (g_slotsTold.load(std::memory_order_relaxed)) {
+        UpdateToldLauncher();
+    } else {
         const uintptr_t m320 = FiringInSlot(kM320Slot);
         int loaded = 0, rounds = 0, state = 0;
         const bool found = m320 && ReadRaw(m320, loaded, rounds) && loaded <= 1 && camera::SafeRead(m320 + kInHandState, &state, sizeof(state));
@@ -2645,6 +2665,10 @@ void M320Unload() {
     g_m320Rounds = 0;
     WriteInt(firing + kSpare, spare + 1);
     Log("Ammo: a live round out of the launcher under the rifle, back to the spare ones (%d spare)", spare + 1);
+}
+
+int LauncherHolds() {
+    return g_launcherHolds.load(std::memory_order_relaxed);
 }
 
 int M320Loaded() {

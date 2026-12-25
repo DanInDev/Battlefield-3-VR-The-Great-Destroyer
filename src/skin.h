@@ -708,6 +708,8 @@ int AttachmentsOnGun(float (*points)[3], int most, uint32_t& set, const suppress
 // The M416's grenade launcher has been met with the rifle on this level (its tube's draw, M320PartOf's part 1). Sticky while the rifle is out; forgotten
 // after 10 s with no rifle drawn. False: free hands give the M416 its body without the M320.
 bool RifleM320Seen();
+// The M320 under another rifle in the hands (#78, skin_launcherpart.inl): the M416's body's space into that gun's frame. False: none drawn under it lately.
+bool HeldM320Mount(float* mount);
 
 // The loose things (loose.h) as hands.cpp's step left them this frame, in the arms' space with origin (whole metres): each draw places each one (magazines in the guns' draws,
 // the launcher's case in its parts'). The latest draw's head -> the arms' space as the world's picture has it, with that space's origin (false till a draw's been placed). The

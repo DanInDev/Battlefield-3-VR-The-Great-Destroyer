@@ -23,4 +23,5 @@ sim 0 right b tap
 never 1 Magazine: ejected|taken out by hand
 log 2 B tapped: nothing on this gun
 rcon bfvr.sync ammo {me}
-answer M416/M416 1/3
+# (3 spare; 6 while a squad mate has the explosives perk)
+answer M416/M416 1/[36] 

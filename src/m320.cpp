@@ -655,7 +655,8 @@ int g_breechCount = 0;
 float g_along[3] = {};
 int g_alongCount = 0;
 bool g_jabArmed = true;
-char g_stateText[160] = "shut";
+float g_noseSaid[3] = {};  // the state's words (weapon.txt "m320log 1"): a round in the hand, its nose off the barrel's line and into its back end (m), turned (degrees)
+char g_stateText[240] = "shut";
 
 void ForgetMotion() {
     g_haveGunWas = false;
@@ -1675,6 +1676,7 @@ Result Update(const Frame& frame) {
             const float across[3] = {fromMouth[0] - inward[0] * deep, fromMouth[1] - inward[1] * deep, fromMouth[2] - inward[2] * deep};
             const float off = Length(across), length = Length(axis);
             const float turned = length > 1e-6f ? std::acos(std::clamp(Dot(axis, inward) / length, -1.0f, 1.0f)) : kPi;
+            g_noseSaid[0] = off, g_noseSaid[1] = deep, g_noseSaid[2] = turned / kDegree;
             float speedIn = 0.0f;
             if (g_haveNoseWas && dt > 0.0f) {
                 const float moved[3] = {nose[0] - g_noseWas[0], nose[1] - g_noseWas[1], nose[2] - g_noseWas[2]};
@@ -2226,6 +2228,10 @@ Result Update(const Frame& frame) {
     Publish(r);
     std::snprintf(g_stateText, sizeof(g_stateText), "%s%s %.1f degrees; %s %s, %.3f m out; the hand %s", BarrelName(), g_latched ? " (latched)" : "",
                   g_angle / kDegree, g_live ? "live" : "spent", ContentName(), g_s, HandName());
+    if (g_hand == HandState::kRound) {
+        const size_t n = std::strlen(g_stateText);
+        std::snprintf(g_stateText + n, sizeof(g_stateText) - n, ", its nose %.3f m off the barrel's line, %.3f in, turned %.0f degrees", g_noseSaid[0], g_noseSaid[1], g_noseSaid[2]);
+    }
     r.state = g_stateText;
     return r;
 }

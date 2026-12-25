@@ -105,6 +105,7 @@ std::atomic<bool> g_menuOpen{false}, g_screensTold{false};  // (GET /ui/screen/.
 constexpr int kServerModNeeded[2] = {0, 2};
 std::atomic<int> g_srvLoaded{-1}, g_srvSpare{-1}, g_srvCapacity{-1}, g_srvGrenades{-1};
 std::atomic<bool> g_srvStraight{false};  // the gun in hand has its Straight Pull Bolt (#76)
+std::atomic<int> g_launcherLoaded{-1}, g_launcherSpare{-1}, g_launcherHolds{-1};  // the launcher under the rifle (GET /ammo/launcher/..., #78); -1 none
 // The soldier's slots as the client Lua last told them (GET /gun/slots/...; issue #30).
 std::mutex g_slotsLock;
 gunslots::Slots g_slots;
@@ -184,6 +185,19 @@ void Answer(SOCKET client) {
         }
         status = 200;
         body = "state";
+    } else if (std::strncmp(request, "GET /ammo/launcher/", 19) == 0) {
+        // The launcher under the rifle (#78): its rounds, the spare ones, how many it holds; or "none".
+        int loaded = -1, spare = -1, holds = -1;
+        if (std::sscanf(request + 19, "%d/%d/%d", &loaded, &spare, &holds) != 3 || loaded < 0 || spare < 0 || holds < 1)
+            loaded = spare = holds = -1;
+        const bool changed = g_launcherLoaded.exchange(loaded) != loaded;
+        g_launcherSpare = spare, g_launcherHolds = holds;
+        if (changed && holds > 0)
+            Log("Pose bridge: the launcher under the rifle: %d loaded, %d spare, it holds %d", loaded, spare, holds);
+        else if (changed)
+            Log("Pose bridge: no launcher under the rifle now");
+        status = 200;
+        body = "launcher";
     } else if (std::strncmp(request, "GET /objectives/", 16) == 0) {
         // The round's objectives (Conquest's flags, Rush's M-COMs) from the client Lua, told every 2 s on a change; logged when their count, the
         // counts seen or our team change.
@@ -457,6 +471,13 @@ void NoteShell() {
 
 void NoteUnderbarrel(bool in) {
     ++(in ? g_glIns : g_glOuts);
+}
+
+bool ServerLauncher(int& loaded, int& spare, int& holds) {
+    holds = g_launcherHolds.load();
+    loaded = g_launcherLoaded.load();
+    spare = g_launcherSpare.load();
+    return holds > 0 && loaded >= 0 && spare >= 0 && PolledWithin(3000);
 }
 
 unsigned NoteThrow(float velocityLeft, float velocityUp, float velocityForward, float offsetLeft, float offsetUp, float offsetForward, int what) {

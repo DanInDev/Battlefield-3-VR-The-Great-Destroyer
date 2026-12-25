@@ -687,20 +687,19 @@ local function shell(player)
 	NetEvents:SendTo('bfvr:sync:ammo:set', player, 'shell', weapon.primaryAmmo, spareOf(player, weapon))
 end
 
--- The grenade launcher under the rifle (M320, GP-30; issue #39): a round in ('glin') or out ('glout') by hand, found among the soldier's
--- weapons by name whichever gun is in the hands (an 'in' would fill the rifle's magazine while the rifle is current).
+-- The grenade launcher under the rifle (M320, GP-30; issue #39): a round in ('glin') or out ('glout') by hand, whichever gun is in the hands (an 'in'
+-- would fill the rifle's magazine while the rifle is current). It is the weapon in slot 2 by the name of slot 0's rifle (#78): the names looked for before,
+-- 'm320' and 'gp30', are the launcher's on its own, which is a gun in the hands.
 local function underbarrelOf(player)
 	local soldier = player.soldier
 	if soldier == nil or not soldier.isAlive or soldier.weaponsComponent == nil then
 		return nil
 	end
-	for _, weapon in pairs(soldier.weaponsComponent.weapons) do
-		local name = weapon ~= nil and string.lower(weapon.name or '') or ''
-		if string.find(name, 'm320', 1, true) or string.find(name, 'gp30', 1, true) or string.find(name, 'gp-30', 1, true) then
-			return weapon
-		end
+	local rifle, launcher = soldier.weaponsComponent.weapons[1], soldier.weaponsComponent.weapons[3]
+	if rifle == nil or launcher == nil or (rifle.name or '') == '' or launcher.name ~= rifle.name then
+		return nil
 	end
-	return nil
+	return launcher
 end
 
 local function underbarrel(player, kind)
@@ -1037,7 +1036,7 @@ end
 -- The VR directory (docs/MULTIPLAYER.md, server/vr-directory.ps1): while set, a heartbeat every 30 s says the server is up: its GUID,
 -- name, map, mode, players, VR players, the mod's version, open or by invite. No password, no address. Set over RCON by
 -- server/vu-server.ps1 directory from a file in the instance's Admin folder; the host's token is never answered back.
-local MOD_VERSION = '0.2.35' -- in step with mod.json (0.2.35: the radio beacon let go of by hand stands beside a wall, #97; 0.2.34: a revive's guns told as the ones that went down, #72; 0.2.33: the client tells which weapon each slot holds, #72; 0.2.32: each magazine keeps its own rounds, #72; 0.2.2: bfvr.sync status for the launcher's Host page; 0.2.3: the client tells the round's objectives; 0.2.4: the fingers, #21; 0.2.5: a shell at a time, #38; 0.2.6: launchers and the M320's rounds, #39; 0.2.7: others' poses shown by snapshot interpolation; 0.2.8: the aim's pitch, flag 32, and the calm; 0.2.9: posing in several passes fixed, the pose stores probed, #66; 0.2.10: the poses tagged for the VR mod to keep through the animation, #66; 0.2.11: the gun on the sling (flag 64), the torso calmed, the server's recoil multiplier; 0.2.14: the points switch and bring, #68; 0.2.15: the mirror's kit, the weapon in the left hand, flag 128; 0.2.16: the mirror's attachments; 0.2.17: the left hand seated on the gun; 0.2.18: the held thing turned as the controller is, flags 256 and 512; 0.2.19: the objectives told again every 10 s, the flags' state right, the game's own objective icons off the HUD for a VR player who has them at the brow; 0.2.20: a VR player's own hits, kills and points told to them, #100; 0.2.21: the knife shown as the game's hand holds it, #119; 0.2.22: the game's screens told, #102; 0.2.23: a pending reload cancelled by a gun switch, #42; 0.2.24: the points' reason told, #104; 0.2.25: bfvr.sync bothealth, #125; 0.2.26: Rush's stations live only, teammates down told for a medic's revive marks; 0.2.27: a revive keeps the pouch when the game gives rounds back; 0.2.28: the game's own reload of an empty gun off for VR players, #130; 0.2.29: bfvr.sync suppression, a VR player's gun, #126; 0.2.30: the prompt told with the wrist panels off, a dropped kit taken by the hand, #23; 0.2.31: a Straight Pull Bolt told, #76)
+local MOD_VERSION = '0.2.36' -- in step with mod.json (0.2.36: the launcher under a rifle told whatever is in the hands, bfvr.sync kit, #78; 0.2.35: the radio beacon let go of by hand stands beside a wall, #97; 0.2.34: a revive's guns told as the ones that went down, #72; 0.2.33: the client tells which weapon each slot holds, #72; 0.2.32: each magazine keeps its own rounds, #72; 0.2.2: bfvr.sync status for the launcher's Host page; 0.2.3: the client tells the round's objectives; 0.2.4: the fingers, #21; 0.2.5: a shell at a time, #38; 0.2.6: launchers and the M320's rounds, #39; 0.2.7: others' poses shown by snapshot interpolation; 0.2.8: the aim's pitch, flag 32, and the calm; 0.2.9: posing in several passes fixed, the pose stores probed, #66; 0.2.10: the poses tagged for the VR mod to keep through the animation, #66; 0.2.11: the gun on the sling (flag 64), the torso calmed, the server's recoil multiplier; 0.2.14: the points switch and bring, #68; 0.2.15: the mirror's kit, the weapon in the left hand, flag 128; 0.2.16: the mirror's attachments; 0.2.17: the left hand seated on the gun; 0.2.18: the held thing turned as the controller is, flags 256 and 512; 0.2.19: the objectives told again every 10 s, the flags' state right, the game's own objective icons off the HUD for a VR player who has them at the brow; 0.2.20: a VR player's own hits, kills and points told to them, #100; 0.2.21: the knife shown as the game's hand holds it, #119; 0.2.22: the game's screens told, #102; 0.2.23: a pending reload cancelled by a gun switch, #42; 0.2.24: the points' reason told, #104; 0.2.25: bfvr.sync bothealth, #125; 0.2.26: Rush's stations live only, teammates down told for a medic's revive marks; 0.2.27: a revive keeps the pouch when the game gives rounds back; 0.2.28: the game's own reload of an empty gun off for VR players, #130; 0.2.29: bfvr.sync suppression, a VR player's gun, #126; 0.2.30: the prompt told with the wrist panels off, a dropped kit taken by the hand, #23; 0.2.31: a Straight Pull Bolt told, #76)
 local directory = { url = nil, guid = nil, token = nil, join = 'invite', name = '', due = 0, sent = 0, ok = 0, last = 'off' }
 
 local function urlWord(text)
@@ -1625,6 +1624,33 @@ RCON:RegisterCommand('bfvr.sync', RemoteCommandFlag.RequiresLogin, function(comm
 		end
 		ammo.lastGive[player.id] = args
 		local ok, result = pcall(ammo.giveGun, player, args)
+		return { 'OK', ok and result or ('error ' .. tostring(result)) }
+	elseif what == 'kit' then
+		-- (a bench test, #78: bfvr.sync kit <player> <slot>=<unlock path>[+<part>...] ...: those weapons and no others, the first in the hands, as a kit of the menu's has
+		-- them. 'give' leaves the kit's other gadgets, and the M320 there shares key 3 with the medic bag it stands in for.)
+		local player = PlayerManager:GetPlayerByName(args[2] or '')
+		if player == nil or player.soldier == nil or args[3] == nil then
+			return { 'InvalidArguments', 'bfvr.sync kit <living player> <slot>=<unlock path> ...' }
+		end
+		local ok, result = pcall(function()
+			local kit = CustomizeSoldierData()
+			kit.removeAllExistingWeapons = true
+			for i = 3, #args do
+				local slot, path, parts = string.match(args[i], '^(%d)=([^+]+)(.*)$')
+				local gun = UnlockWeaponAndSlot()
+				gun.slot = WeaponSlot['WeaponSlot_' .. slot]
+				gun.weapon = asset(path, SoldierWeaponUnlockAsset)
+				for part in string.gmatch(parts, '[^+]+') do
+					gun.unlockAssets:add(asset(part, UnlockAssetBase))
+				end
+				if i == 3 then
+					kit.activeSlot = gun.slot
+				end
+				kit.weapons:add(gun)
+			end
+			player.soldier:ApplyCustomization(kit)
+			return string.format('%s has %d weapons', player.name, #args - 2)
+		end)
 		return { 'OK', ok and result or ('error ' .. tostring(result)) }
 	elseif what == 'revive' then
 		-- (a bench test, #72: that player's next life begins as the game's revive does it: the gun last given a new object of the same name, nothing

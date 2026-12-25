@@ -93,7 +93,16 @@ The soldier's slots line names the medic's `Weapons/Gadgets/Medicbag/MedicBag` a
 - The M320 floated loose in front of the player: its three draws (7848/0, 1440/7848, 9288/9288) are also the campaign M416's launcher's, and weren't given to another gun.
   They now go with the gun in the hands (`src/underbarrel.h`). The M26 and the GP-30 always did.
 - With slot 2 selected the server counts the launcher's rounds, so the rifle's magazine by hand is off till the rifle is selected again, and no second rifle hangs on the sling.
-- **Not there yet:** working it by hand (the left hand on its grip, its own trigger, its breech). That exists for the campaign's M416 alone.
+- **The M320 by hand, on the M416 and the M16A4** (`src/launcherhand.h`): the left hand on its grip puts it in the hands, that hand's trigger fires it, a pull when it isn't ready
+  pushes its release, let go of the rifle is back. The breech, the case and the round are the campaign's (`src/m320.h`). Scenarios `m320byhand` and `m16m320byhand`.
+- **Only the player's own keys switch weapons on a client.** `player.input:SetLevel` and the `Input:PreUpdate` hook's `cache:SetLevel` select nothing (about 50 presses of seven
+  concepts). Key 3 selects the launcher from the rifle, key 1 the rifle. Key 3 is slot 4's too (the medic bag, thrown at once), so the mod never presses it with something there.
+- **What the menu fits** (M416, underslung rail, M320; `bfvr.sync mirror probe`): slots 0 and 2 both carry `Weapons/Common/NoSecondaryRail` and `Weapons/M416/U_M416_40mm_HE`, slot 4 is
+  empty. Without the 40 mm part the launcher is drawn only while it's selected. `bfvr.sync kit` takes parts after a `+`.
+- The M320's place on another rifle is measured from its own draw (`src/skin_launcherpart.inl`): on the M16A4 the M416's space lies 11.1 cm forward and 1.1 cm down, not turned.
+- 3 rounds spare, 6 at times: most likely a squad mate's explosives perk (the menu showed it in the squad then).
+- A launcher selected with a button stays selected when its grip is let go of.
+- **Not there yet:** the M26 (a magazine and a bolt) and the GP-30 (loaded from the muzzle) by hand: other meshes, other movements. They are selected and reloaded with the buttons.
 
 ## Iron sights at the eye (#78, 2026-12-25)
 

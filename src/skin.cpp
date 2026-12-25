@@ -15672,6 +15672,7 @@ private:
 #include "skin_itemdraws.inl"  // the knife's, grenade's and gadgets' draws kept for the body and the hand (#55, #97)
 
 #include "skin_bipod.inl"  // (#78: a bipod's legs by hand)
+#include "skin_launcherpart.inl"  // (#78: the M320 under another rifle by hand)
 #include "skin_partlog.inl"  // (#47: which parts ride the held gun, said once)
 
 bool DrawHeldPart(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, INT base) {
@@ -15770,7 +15771,11 @@ bool DrawHeldPart(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, I
     int shellBone = -1;
     float shellPoses[3][12];
     int shellPoseCount = 0;
+    bool m320HandRound = false;  // the M320 under it: a round in the hand (skin_launcherpart.inl)
+    float m320HandRoundPose[12];
     auto drawShells = [&] {
+        if (underbarrel::M320Draw(count, start))
+            DrawHeldM320Rounds(which, ctx, count, start, base, u.resource, m320HandRound, m320HandRoundPose, placing);
         if (!shellTube || shellBone < 0)
             return;
         thread_local std::vector<uint8_t> t_shell;
@@ -15879,6 +15884,12 @@ bool DrawHeldPart(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, I
         if (colour || depth)
             RigFor(bodyOfKind);
         skin::HandTargets t = g_hands;
+        if (underbarrel::M320Draw(count, start) && (m320HandRound = t.m320HandRound)) {
+            if (skin::HandTargets here = t; ToArms(here, ctx))
+                std::memcpy(m320HandRoundPose, here.m320HandRoundPose, sizeof(m320HandRoundPose));
+            else
+                m320HandRound = false;
+        }
         // Put away, or its hand not seen at a place (stowed): drawn nowhere, never where the game holds it, whichever gun the game draws (the stamps and RigFor above
         // still say which it is). Only what rides this draw and isn't the gun: its magazines lying (loose, and the old fall's), one in a hand.
         if (t.stowed) {
@@ -16293,6 +16304,13 @@ bool DrawHeldPart(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, I
         Compose(t.launcherPose, inverse, delta);
         for (UINT k = 0; k < kPaletteBones; ++k)
             MoveBy(delta, bones + k * 12);
+        const bool m320Draw = underbarrel::M320Draw(count, start);
+        if (static ULONGLONG s_said = 0; m320Draw && g_m320Log.load(std::memory_order_relaxed) && now - s_said >= 200) {
+            s_said = now;
+            Log("Held gun: M320 draw %u/%u: exact %d (view %u, the frame's %u), colour %d, depth %d", count, start, exact ? 1 : 0, g_viewUploads.load(), g_launcherFrameView, colour ? 1 : 0, depth ? 1 : 0);
+        }
+        if (m320Draw && t.gun && exact)
+            NoteHeldM320(kind.bodyIndices, inverse, game, count, start);
         if (t.gun && !colour && !depth && g_gunPartLog.load(std::memory_order_relaxed))
             NotePartPath('M', kind.bodyIndices, count, start);  // (#47)
         const float* drawnFrom = game;  // the bones it's drawn from: the game's now, or as a hand last held it
@@ -16317,6 +16335,8 @@ bool DrawHeldPart(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, I
                 Compose(lyingDelta, kept.game[k], bones + k * 12);
             drawnFrom = &kept.game[0][0];
         }
+        if (m320Draw)
+            PlaceHeldM320(t, kind.bodyIndices, t.launcherPose, count, start, bones);
         // A suppressor drawn on it (suppressors.h: on a gun with a row), in a hand or not: its muzzle the suppressor's front while it's drawn (HeldSuppressor).
         if (!colour && !depth && kind.bodyIndices && suppressors::IsDraw(count, start, base) && suppressors::On(kind.bodyIndices)) {
             g_suppressorFrame = frameNow ? frameNow : 1;
@@ -19991,6 +20011,16 @@ bool RifleM320Seen() {
     // Sticky while the rifle is out: met once, it's on it (Update forgets it after 10 s with no rifle drawn, and so does this, should Update not have run).
     const ULONGLONG rifle = g_rifleDrawn.load();
     return g_m320Met.load(std::memory_order_relaxed) && rifle && GetTickCount64() - rifle <= kM320Forget;
+}
+
+bool HeldM320Mount(float* mount) {
+    if (!HeldDrawnLast() || !g_launcherHands.load(std::memory_order_relaxed))  // (never HeldByHand: its magazine is locked with the launcher selected)
+        return false;
+    std::lock_guard lock(g_handsMutex);
+    if (!g_heldM320Kind || g_heldM320Kind != g_heldKind.load(std::memory_order_relaxed) || GetTickCount64() - g_heldM320SeenAt > 2000)
+        return false;
+    std::memcpy(mount, g_heldM320Mount, sizeof(g_heldM320Mount));
+    return true;
 }
 
 bool LauncherInHand() {

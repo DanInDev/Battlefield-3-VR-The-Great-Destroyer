@@ -24,8 +24,11 @@ constexpr bool M320Draw(unsigned count, unsigned start) {
 
 // The launcher under slot 0's rifle is the slot in the hands: a second weapon by the rifle's own name.
 inline constexpr int kLauncherSlot = 2;
+inline bool Carried(const gunslots::Slots& s) {
+    return s.name[kLauncherSlot][0] && !std::strcmp(s.name[kLauncherSlot], s.name[0]);
+}
 inline bool Selected(const gunslots::Slots& s) {
-    return s.current == kLauncherSlot && s.name[kLauncherSlot][0] && !std::strcmp(s.name[kLauncherSlot], s.name[0]);
+    return s.current == kLauncherSlot && Carried(s);
 }
 // The slot whose gun the hands hold: slot 0's rifle while its launcher is selected (else a second rifle would hang on the sling, and the rifle let go of
 // wouldn't go there).

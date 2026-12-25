@@ -36,6 +36,9 @@ void NoteReload();
 void NoteShell();
 // A round into (in) or out of the grenade launcher under the rifle by hand (issue #39): the Lua sends 'glin' / 'glout'. Any thread.
 void NoteUnderbarrel(bool in);
+// The launcher under the rifle as the client Lua last told it (GET /ammo/launcher/...: launcher.lua, #78): its rounds, the spare ones and how many it holds,
+// whichever weapon is in the hands. False with none carried, or the Lua not asking for the pose lately. Any thread.
+bool ServerLauncher(int& loaded, int& spare, int& holds);
 // A grenade's throw for the server mod to write into the M67's shot (#54, src/throwwire.h): served as the pose's third line ("throw <seq> ..."),
 // the client Lua sends it on and answers GET /throwready/<seq>/<1|0> once our server has written it. Returns the throw's seq. Any thread.
 unsigned NoteThrow(float velocityLeft, float velocityUp, float velocityForward, float offsetLeft, float offsetUp, float offsetForward, int what = 0);
