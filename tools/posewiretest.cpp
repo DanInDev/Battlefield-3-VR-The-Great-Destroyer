@@ -83,6 +83,25 @@ int main() {
     Check("no aim: yaw 0", Near(w.yaw, 0));
     Check("no aim: no aim's pitch sent", !w.hasAim);
 
+    // 5a in a vehicle's seat: the head alone, whatever the hands do; with a view, its yaw in the game's world, left positive, and flag 1024
+    Pose seatHead = head;
+    seatHead.q = AboutY(kPi / 4);  // 45 degrees left
+    char seatLine[256];
+    int seatFlags = -1;
+    auto flagsOf = [&](const posewire::Wire& of) {
+        posewire::Format(seatLine, sizeof(seatLine), 1, 2, of);
+        std::sscanf(seatLine, "%*u %*u %*f %*f %*f %*f %*f %*f %*f %*f %*f %*f %*f %*f %d", &seatFlags);
+        return seatFlags;
+    };
+    Check("seat, no view: the seat's own look, no flag", posewire::MakeSeated(seatHead, nullptr, w) && Near(w.yaw, 0) && Near(w.pitch, 0) && flagsOf(w) == 0);
+    Check("seat: no aim, no hands, no lean", !w.hasAim && !w.hasLeft && !w.hasRight && !w.hasTurns && Near(w.head.x, 0) && Near(w.head.z, 0));
+    const float ahead = kPi / 2;  // the room's forward shows the game yaw 90: 45 left of it is 45, sent as -45
+    Check("seat: the yaw shown, in the world", posewire::MakeSeated(seatHead, &ahead, w) && Near(w.yaw, -kPi / 4) && flagsOf(w) == 1024);
+    const float behind = -kPi * 0.9f;  // (past half a turn: brought back within one)
+    Check("seat: within half a turn", posewire::MakeSeated(seatHead, &behind, w) && Near(w.yaw, kPi * 1.15f - 2 * kPi));
+    const float none = NAN;
+    Check("seat: no number, nothing made", !posewire::MakeSeated(seatHead, &none, w));
+
     // 5b the lean: 0.2 m to the right and 0.1 m up in the room -> x -0.2 (right), y 0 (a crouch is the game's own), z 0;
     //    with the room turned the same lean along the gun
     const V leanRight{0.2f, 0.1f, 0};

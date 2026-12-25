@@ -2449,6 +2449,13 @@ void ReadWeaponSelection() {
             line = next;
             continue;
         }
+        if (const char* pw = std::strstr(line, "posewho")) {  // remotepose.h: research (#24)
+            int on = 0;
+            sscanf_s(pw + 7, "%d", &on);
+            remotepose::SetWho(on != 0);
+            line = next;
+            continue;
+        }
         if (const char* ps = std::strstr(line, "posescan")) {  // issue #66 research: posehunt.h
             float v[3] = {};
             if (sscanf_s(ps + 8, "%f %f %f", &v[0], &v[1], &v[2]) == 3)

@@ -121,7 +121,7 @@ with no limit on checks. Until then:
 | #54 | Grenades by hand from the right chest, in 3D | vr-native, bench, research | to research |
 | #55 | Weapons and items seen on the body in 3D (`gunhost` at body places) | vr-native, bench, research | to research |
 | #23 | Pick up kits by reaching on a server | vr-native, needs-headset | to build |
-| #24 | VR players in vehicles: the head's turn | vr-native, bench | to build |
+| #24 | VR players in vehicles: the head's turn | vr-native, bench | built (bfvr-sync 0.2.39), headset row 205 |
 | #25 | Controllers on the bench without the headset | bench, research | to research |
 | #26 | An in-VR settings panel | vr-native, bench | to build |
 | #16 | The test bench | bench | done; its gap is #25 |

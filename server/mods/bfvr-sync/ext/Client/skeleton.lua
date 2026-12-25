@@ -786,6 +786,12 @@ local function frameOf(soldier, byTransform)
 	return { up = up, forward = forward, left = Q.cross(up, forward) }
 end
 
+-- A seated soldier's axes: its transform's.
+function S.seatFrame(soldier)
+	local t = soldier.worldTransform
+	return { up = Q.v(t.up.x, t.up.y, t.up.z), forward = Q.v(t.forward.x, t.forward.y, t.forward.z), left = Q.v(t.left.x, t.left.y, t.left.z) }
+end
+
 -- A pose vector (body frame: x left, y up, z forward) into the world.
 local function toWorld(f, v)
 	return Q.add(Q.add(Q.scale(f.left, v.x), Q.scale(f.up, v.y)), Q.scale(f.forward, v.z))
@@ -1144,6 +1150,14 @@ function S.apply(soldier, pose, parts)
 		return 'no pose'
 	end
 	local f = frameOf(soldier, parts.byTransform)
+	if parts.seat and m[ids.head] ~= nil then
+		-- (a vehicle's seat, issue #24: the head put along the soldier's own transform, which tilts with the vehicle and turns and rises with a
+		-- gunner's gun, and turned from there: the bone is x up, y forward, z left. Not onto the animated head: a passenger's looks about by
+		-- itself, 35 degrees aside, and a gunner's already looks up with the gun; measured in the Growler, 2026-12-25)
+		f = S.seatFrame(soldier)
+		local r, rest = m[ids.head].r, Q.fromBasis(f.up, f.forward, f.left)
+		r.x, r.y, r.z, r.w = rest.x, rest.y, rest.z, rest.w
+	end
 	local done = {}
 	pose.calmState = pose.calmState or {}
 	local calmState = pose.calmState
@@ -1380,6 +1394,36 @@ function S.describe(soldier)
 		table.insert(axes, S.nameOf(bone) .. ' x' .. words[1] .. ' y' .. words[2] .. ' z' .. words[3])
 	end
 	return table.concat(parts, ' ') .. ' | weapon ' .. chainOf(ids.weapon) .. ' | axes in left/up/forward: ' .. table.concat(axes, '; ')
+end
+
+-- Whether the head holds the animation's own turn: not one of ours, whose scale carries the mark (1.0001 written, 1.0002 put back by the VR mod).
+-- A soldier not drawn isn't animated, so ours stays in it for as long as that takes.
+function S.headIsAnimated(soldier)
+	local ragdoll = soldier.ragdollComponent
+	local qt = ragdoll ~= nil and S.ids ~= nil and S.ids.head ~= nil and ragdoll:GetLocalTransform(S.ids.head) or nil
+	return qt ~= nil and math.abs(qt.transAndScale.w - 1.00015) > 0.0001
+end
+
+-- A seated soldier (issue #24): the synced yaw, the transform's left/up/forward and the head's and the upper spine's own axes in the world.
+function S.describeSeat(soldier)
+	local ragdoll = soldier.ragdollComponent
+	if ragdoll == nil or not loadHierarchy() then
+		return nil
+	end
+	local w = soldier.worldTransform
+	local words = { string.format('yaw=%.2f left=%.2f,%.2f,%.2f up=%.2f,%.2f,%.2f fwd=%.2f,%.2f,%.2f', soldier.authoritativeYaw or 0, w.left.x, w.left.y,
+		w.left.z, w.up.x, w.up.y, w.up.z, w.forward.x, w.forward.y, w.forward.z) }
+	for _, bone in ipairs({ S.ids.head, S.ids.spine2 }) do
+		local _, r = rawWorld(ragdoll, bone)
+		if r == nil then
+			return nil -- (not drawn: a closed vehicle)
+		end
+		for i, a in ipairs({ Q.v(1, 0, 0), Q.v(0, 1, 0), Q.v(0, 0, 1) }) do
+			local v = Q.rotate(r, a)
+			table.insert(words, string.format('%s%s=%.2f,%.2f,%.2f', S.nameOf(bone), ({ 'X', 'Y', 'Z' })[i], v.x, v.y, v.z))
+		end
+	end
+	return table.concat(words, ' ')
 end
 
 return S

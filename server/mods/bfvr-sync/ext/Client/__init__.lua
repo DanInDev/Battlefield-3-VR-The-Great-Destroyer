@@ -154,20 +154,44 @@ local function parse(text)
 	return pose
 end
 
+-- In a vehicle's seat (issue #24) the VR mod gives the head's yaw in the game's world (flag 1024): told in our own body's axes, which sit along the seat (a
+-- gunner's along the gun, raised with it; measured in the Growler, 2026-12-25: the driver's stayed at -157 with the camera 40 degrees either way). nil: out of it again.
+local function fromSeat(pose)
+	if math.floor((pose.flags or 0) / 1024) % 2 ~= 1 then
+		return pose
+	end
+	local me = PlayerManager:GetLocalPlayer()
+	if me == nil or me.soldier == nil or not me.inVehicle then
+		return nil
+	end
+	pose.yaw, pose.pitch, pose.roll = Q.lookFromSeat(S.seatFrame(me.soldier), pose.yaw, pose.pitch, pose.roll)
+	pose.flags = pose.flags - 1024
+	return pose
+end
+
 -- 1. The local VR mod's pose. One request in flight; none for 2 s after a failure (no VR mod running: a plain VU player).
 local function poll(now)
 	if bridge.inFlight or now < bridge.nextTry then
 		return
 	end
+	-- (in a vehicle's seat the VR mod gives the head's yaw in the world, not from the aim: issue #24, fromSeat; an older one takes the same path as /pose)
+	local me = PlayerManager:GetLocalPlayer()
+	local seat = me ~= nil and me.soldier ~= nil and me.inVehicle or false
+	if seat ~= bridge.seat then
+		bridge.seat, bridge.seatAt = seat, now -- (the answers of the next moment are still the other kind's: left out)
+	end
 	bridge.inFlight = true
-	Net:GetHTTPAsync(config.url, function(response)
+	Net:GetHTTPAsync(seat and config.url .. '/seat' or config.url, function(response)
 		bridge.inFlight = false
 		local t = SharedUtils:GetTimeMS()
 		local pose = response ~= nil and response.status == 200 and parse(response.body) or nil
 		if response ~= nil and (response.status == 200 or response.status == 503) then
 			bridge.answeredAt = t -- (#130: the VR mod is here, a pose or not)
 		end
-		if pose ~= nil then
+		local mine = pose ~= nil and fromSeat(pose) or nil
+		if pose ~= nil and (mine == nil or t - (bridge.seatAt or -1000) < 60) then
+			bridge.ok = bridge.ok + 1 -- (a seat's answer after getting out, or the other way: left out)
+		elseif pose ~= nil then
 			bridge.pose, bridge.at, bridge.ok = pose, t, bridge.ok + 1
 			bridge.lastText = response.body
 		elseif response ~= nil and response.status == 503 and string.find(response.body or '', '^throw ') then
@@ -649,7 +673,7 @@ local headOnly = { head = true, lean = false, left = false, right = false }
 -- In a seat (issue #24): the head alone, the hands left to the seat's animation (the wheel, the gun), its turn held tighter (a neck in a
 -- seat belt, the shoulders held by the seat): yaw, pitch, roll limits in radians.
 local seated = { head = true, lean = false, left = false, right = false, fingers = false, seat = true }
-local kSeatYaw, kSeatPitch, kSeatRoll = 1.2, 0.8, 0.4
+local kSeatYaw, kSeatPitch, kSeatRoll = 1.2, 1.4, 0.4
 local seatPose = { head = Q.v(0, 0, 0), left = Q.v(0, 0, 0), right = Q.v(0, 0, 0) }
 
 -- The customize screen's preview soldier (issue #2): a soldier entity no player owns, on the screen's own stage far below the
@@ -745,6 +769,19 @@ local function poseIn(deltaTime, pass)
 				local d = soldier ~= nil and soldier.worldTransform.trans:Distance(eye) or math.huge
 				local inSeat = player ~= nil and player.inVehicle
 				local usable = soldier ~= nil and soldier.isAlive and (not inSeat or config.seats) and d < 80
+				-- (getting in or out: left alone till the animation of the new place has replaced our bones, or the head turns about the one kept from
+				-- the old: a 57 degree look showed as 97 at the gun, 2026-12-25. The VR mod puts ours back for 250 ms (remotepose.cpp); issue #24)
+				if soldier ~= nil and entry.inSeat ~= inSeat then
+					entry.seatAt = entry.inSeat ~= nil and now or nil
+					entry.inSeat = inSeat
+				end
+				if entry.seatAt ~= nil and soldier ~= nil then
+					if now - entry.seatAt > 400 and S.headIsAnimated(soldier) then
+						entry.seatAt = nil
+					else
+						usable = false
+					end
+				end
 				if usable and (me == nil or player.id ~= me.id or name == 'VR_Stand') then
 					local s, t = entry.shown, entry.target
 					local stepK, ahead = k, 0
@@ -1025,7 +1062,7 @@ Events:Subscribe('Level:Destroy', function()
 end)
 
 -- The server mod's version for the VR mod (docs/MULTIPLAYER.md: the same build on every side): told every 30 s, the DLL logs a change.
-local MOD_VERSION = '0.2.38' -- in step with mod.json and the server part's (gunslotstest s10)
+local MOD_VERSION = '0.2.39' -- in step with mod.json and the server part's (gunslotstest s10)
 local versionDue = 0
 
 -- The server's recoil multiplier (bfvr.sync recoil, the host's launcher): told to the VR mod with the version, and at once when it changes.
@@ -1346,6 +1383,19 @@ Events:Subscribe('Engine:Update', function(deltaTime)
 		local ok, entity = pcall(function() return stand.controlledControllable end)
 		table.insert(probe, 'controlled=' .. (ok and tostring(entity ~= nil) or 'error'))
 		table.insert(lines, table.concat(probe, ' '))
+	end
+	-- (issue #24: every seated soldier drawn: its synced yaw, its transform's axes and its head's own axes, to see which frame the seat holds)
+	if bridge.seat and bridge.pose ~= nil then
+		table.insert(lines, string.format('own seat pose: yaw %.1f pitch %.1f degrees', math.deg(bridge.pose.yaw), math.deg(bridge.pose.pitch)))
+	end
+	for _, player in pairs(PlayerManager:GetPlayers()) do
+		local soldier = player.soldier
+		if soldier ~= nil and player.inVehicle then
+			local ok, text = pcall(S.describeSeat, soldier)
+			if text ~= nil then
+				table.insert(lines, 'seated ' .. player.name .. ': ' .. tostring(text))
+			end
+		end
 	end
 	if stand ~= nil and stand.soldier ~= nil then
 		about(stand)

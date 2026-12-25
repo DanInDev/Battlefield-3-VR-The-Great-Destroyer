@@ -91,6 +91,7 @@ std::string Recording(const char* request) {
 std::atomic<unsigned> g_served{0};
 std::atomic<bool> g_started{false};
 std::atomic<bool> g_roundOver{false};
+std::atomic<bool> g_seated{false};  // (GET /pose/seat: the player in a vehicle's seat, #24)
 std::atomic<bool> g_pointsShown{true};  // (bfvr.sync points: GET /hud/points/<1|0>)
 std::atomic<unsigned> g_magOuts{0}, g_magIns{0}, g_reloads{0}, g_shells{0}, g_glIns{0}, g_glOuts{0}, g_glMagIns{0}, g_glMagOuts[2]{};  // (shells #38; the M320's rounds #39)
 // The grenade's throw (#54): its line under g_lock, the server's answer (the seq answered, and whether written).
@@ -386,6 +387,9 @@ void Answer(SOCKET client) {
         }
     } else if (std::strncmp(request, "GET /pose", 9) == 0) {
         g_polledAt.store(GetTickCount64());
+        const bool seated = std::strncmp(request, "GET /pose/seat", 14) == 0;
+        if (g_seated.exchange(seated) != seated)
+            Log("Pose bridge: %s", seated ? "in a vehicle's seat: the head's turn sent as the picture shows it" : "out of the seat: the head's turn sent from the aim");
         std::lock_guard<std::mutex> hold(g_lock);
         const bool replaying = !g_replay.empty();
         if (replaying || (!g_line.empty() && GetTickCount64() - g_at < 500)) {
@@ -496,6 +500,10 @@ bool ServerLauncher(int& loaded, int& spare, int& holds) {
     loaded = g_launcherLoaded.load();
     spare = g_launcherSpare.load();
     return holds > 0 && loaded >= 0 && spare >= 0 && PolledWithin(3000);
+}
+
+bool Seated() {
+    return g_seated.load(std::memory_order_relaxed);
 }
 
 unsigned NoteThrow(float velocityLeft, float velocityUp, float velocityForward, float offsetLeft, float offsetUp, float offsetForward, int what) {

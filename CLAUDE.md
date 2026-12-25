@@ -283,3 +283,9 @@ read and carried along, and a fifth on subagents, most of that on repeat verifie
   the stand-in and its mirror off, and fun-bots' RCON settings back. With `zoom 1` the sim's aim follows the head, not the hand.
 - 2026-12-24 (#137): a crash whose bad pointer is a round number read as a float (`BCF5C28F` = -0.03, `3CF5C28F` = +0.03) is a number the mod wrote: look for that number
   in `src/` and for the address in `bf3vr.log`. And don't edit `src/` while the gate runs: many tests read the sources as they are at that moment.
+- 2026-12-25 (#24): our server crashed three times that evening (`c00001a5` in `vu.exe`) as a Caspian Border round that someone had joined ended or restarted; the client once at the
+  same moment. A script reload isn't the cause (the third had none), and the same changes with nobody joined went fine. Cause not known (#139). It leaves a "VU Error" window (a second
+  `vu.exe`), and the next start hangs at 0 s of processor time till that one is closed. After a session on a vehicle map, restart the server rather than change its map.
+- 2026-12-25 (#24): after `mapList.runNextRound` the server answers from the old level for some seconds: stop the client first, wait till `serverInfo` names the new map,
+  then start it. Windows' `LiveKernelEvent 141` lines beside a crash are old reports sent again every few hours, not the graphics card. A seated soldier has a skeleton
+  only in an open vehicle and is animated only while in view. `fake <pose>` shows on VR_Stand only with `mirror <me>` on: read the report's `shown=` before believing a zero.
