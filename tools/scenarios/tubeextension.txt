@@ -15,7 +15,8 @@ rcon bfvr.sync ammo {me}
 answer M1014 5/0 holds 7
 sim 0 save m1014ext
 bench set "shelltest 1"
-wait 20
+wait 18
+log 6 nothing \(the tube is full\)
 bench set "shelltest 0"
 wait 1
 rcon bfvr.sync ammo {me}
@@ -31,7 +32,8 @@ rcon bfvr.sync ammo {me}
 answer Remington870MCS 5/0 holds 7
 sim 0 save 870ext
 bench set "shelltest 1"
-wait 20
+wait 18
+log 6 nothing \(the tube is full\)
 bench set "shelltest 0"
 wait 1
 rcon bfvr.sync ammo {me}
@@ -47,7 +49,8 @@ rcon bfvr.sync ammo {me}
 answer SPAS12 5/0 holds 7
 sim 0 save spasext
 bench set "shelltest 1"
-wait 20
+wait 18
+log 6 nothing \(the tube is full\)
 bench set "shelltest 0"
 wait 1
 rcon bfvr.sync ammo {me}
@@ -63,7 +66,8 @@ rcon bfvr.sync ammo {me}
 answer DAO-12 10/0 holds 12
 sim 0 save daoext
 bench set "shelltest 1"
-wait 20
+wait 18
+log 6 nothing \(the tube is full\)
 bench set "shelltest 0"
 wait 1
 rcon bfvr.sync ammo {me}
