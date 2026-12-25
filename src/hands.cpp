@@ -39,6 +39,7 @@
 #include "drawrules.h"
 #include "drykept.h"
 #include "gunslots.h"
+#include "underbarrel.h"
 #include "bagthrow.h"
 #include "grenadefree.h"
 #include "grenadehands.h"
@@ -7815,7 +7816,7 @@ void FreeHands(skin::HandTargets& t, const float* fromHead, const float* toView,
     if (togetherdraw::On()) {
         gunslots::Slots slots;
         if (posebridge::GunSlots(slots))
-            togetherSlot = slots.current;
+            togetherSlot = underbarrel::HeldSlot(slots);  // (with the launcher under it selected, the rifle still: #78)
         togetherPrimary = drawrules::PutAway(true, true, togetherSlot);
     }
     const char* const togetherWhat = togetherSlot == 1 ? "the sidearm" : "the primary";

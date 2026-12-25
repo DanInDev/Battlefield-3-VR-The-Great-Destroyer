@@ -435,6 +435,7 @@ void SlingStep(const XrPosef& head, const float* fromHead, const skin::HeldNowOu
                 HangForget(i, "no soldier: the slots aren't known");
         return;
     }
+    slots.current = underbarrel::HeldSlot(slots);  // (the launcher under the rifle selected: the rifle is in the hands, not on the sling too, #78)
     for (int i = 0; i < skin::kHangs; ++i)
         HangStep(i, head, fromHead, held, slots);
     KitSweepStep(&slots, held);

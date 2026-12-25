@@ -187,7 +187,10 @@
 #include "rx01.h"
 #include "scanthread.h"
 #include "scopezoom.h"
+#include "posebridge.h"
 #include "sightlines.h"
+#include "ironlines.h"
+#include "underbarrel.h"
 #include "sightpick.h"
 #include "seatrest.h"
 #include "suppressors.h"
@@ -14965,12 +14968,31 @@ float RowRight(const HeldKind& kind) {
 const float* RowSights(const HeldKind& kind) {
     return CluLine(kind) ? javelin::kCluSights : kind.sights;
 }
+// The held gun's own irons (ironlines.h) where its row's line is an optic's or its rail's, with no sight of the table seen on it; nullptr: its row's line.
+// Under g_handsMutex.
+const ironlines::Irons* BareIrons(const HeldKind& kind, uint32_t frameNow) {
+    bool sightOnIt = false;
+    for (const GlassSeen& g : g_glassSeen)
+        sightOnIt = sightOnIt || (g.have && frameNow - g.frame <= 2);
+    const ironlines::Irons* irons = ironlines::On(kind.bodyIndices, sightOnIt);
+    static const ironlines::Irons* s_said = nullptr;  // (each change said once)
+    if (irons != s_said) {
+        if (irons)
+            Log("Held gun: the %s's own irons are its line (nothing on it): %.2f degrees under its z", irons->gun, irons->up);
+        else if (sightOnIt)
+            Log("Held gun: a sight is on it: its row's line again, not its irons'");
+        s_said = irons;
+    }
+    return irons;
+}
 // Degrees the held gun's line lies below its z (HeldKind::up's sense) with what's on it: the Javelin's CLU's while its picture is on (CluLine); a
 // measured sight's line (HeldLine), else its own row's. Under g_handsMutex.
 float HeldUp(const HeldKind& kind, uint32_t frameNow) {
     if (CluLine(kind))
         return javelin::kCluUp;
     const sightlines::Line* line = HeldLine(kind, frameNow);
+    if (const ironlines::Irons* irons = line ? nullptr : BareIrons(kind, frameNow))
+        return irons->up;
     return line ? sightlines::Up(*line) : kind.up;
 }
 // A fitted suppressor (suppressors.h) last drawn on the held gun: the frame and that gun's kind (the draw sets them, a hand on it or not). Under g_handsMutex.
@@ -14992,6 +15014,12 @@ const float* HeldMuzzle(const HeldKind& kind, uint32_t frameNow) {
 // Its sights' line at that muzzle's distance (where its bullets start, aimrules::HeldShotLine's sights): the row's own point, or with a suppressor on the
 // same line (falling by up) as far on as its front.
 void HeldSightsAtMuzzle(const HeldKind& kind, float up, uint32_t frameNow, float* out) {
+    if (const ironlines::Irons* irons = BareIrons(kind, frameNow)) {
+        float bare[3];
+        ironlines::AtMuzzle(*irons, bare);
+        suppressors::SightsAt(bare, up, HeldSuppressor(kind, frameNow), out);
+        return;
+    }
     suppressors::SightsAt(RowSights(kind), up, HeldSuppressor(kind, frameNow), out);
 }
 // The game's zoomed eye on each held gun's frame along z (kHeldKinds' notes: the view on its frame, zoomed), and the nearest of the gun itself on its
@@ -17897,6 +17925,11 @@ void DrawIndexed(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, IN
                 acog::ToHeldSight(HeldDrawnLast(), g_heldFrame.load(std::memory_order_relaxed), g_rifleBodyFrame.load(std::memory_order_relaxed),
                                   g_rifleBodySeen.load(std::memory_order_relaxed)))
                 arms = nullptr;
+            // The M320 under another rifle (underbarrel.h, #78): that gun's, never the M416's part, by the same rule.
+            if (arms && underbarrel::M320Draw(arms->key.indexCount, arms->key.startIndex) &&
+                acog::ToHeldSight(HeldDrawnLast(), g_heldFrame.load(std::memory_order_relaxed), g_rifleBodyFrame.load(std::memory_order_relaxed),
+                                  g_rifleBodySeen.load(std::memory_order_relaxed)))
+                arms = nullptr;
             if (arms) {
                 bool rig = false, moved = false;
                 {
@@ -19471,6 +19504,11 @@ bool PumpByHand() {
 
 const handmag::Gun* HeldMagGun() {
     if (!HeldDrawnLast() || !g_launcherHands.load(std::memory_order_relaxed))
+        return nullptr;
+    // (The launcher under the rifle selected in together mode, underbarrel.h: the server counts a magazine out or in for the weapon in the hands, the
+    // launcher then, so the rifle's magazine isn't worked by hand till the rifle is selected again, #78.)
+    gunslots::Slots slots;
+    if (posebridge::GunSlots(slots) && underbarrel::Selected(slots))
         return nullptr;
     const HeldKind& kind = HeldKindNow();
     // (A gun whose palms are learned in play, the SCAR-H's: its magazine by hand, and the mod's count of it with its hidden round, only once the game's own

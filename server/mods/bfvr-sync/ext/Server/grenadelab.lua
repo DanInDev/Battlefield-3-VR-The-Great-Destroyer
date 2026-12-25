@@ -624,6 +624,67 @@ Events:Subscribe('Engine:Update', function()
 	end
 end)
 
+-- meshes <unlock>: that gun's own bodies in the hands and what fits change them (its weapon states and its modifiers' unlocks).
+local function meshes(name)
+	local found = name and ResourceManager:SearchForDataContainer(name)
+	if not found then
+		return { 'no unlock ' .. tostring(name) }
+	end
+	local out = {}
+	local function try(label, get)
+		local ok, v = pcall(get)
+		out[#out + 1] = label .. ' ' .. (ok and tostring(v) or 'error ' .. tostring(v))
+	end
+	local unlock = SoldierWeaponUnlockAsset(found)
+	local data = SoldierWeaponData(SoldierWeaponBlueprint(unlock.weapon).object)
+	try('states', function()
+		local t = {}
+		for i = 1, #data.weaponStates do
+			local st = data.weaponStates[i]
+			t[i] = i .. '=' .. (st.mesh1p and Asset(st.mesh1p).name or 'none')
+		end
+		return table.concat(t, ' ')
+	end)
+	try('modifiers', function()
+		local t = {}
+		for i = 1, #data.weaponModifierData do
+			local m = data.weaponModifierData[i]
+			local kinds = {}
+			for k = 1, #m.modifiers do
+				kinds[k] = m.modifiers[k].typeInfo.name
+			end
+			t[i] = (m.unlockAsset and Asset(m.unlockAsset).name or 'none') .. '(' .. table.concat(kinds, ',') .. ')'
+		end
+		return table.concat(t, ' ')
+	end)
+	return out
+end
+
+-- parts <unlock>: what the game lets that gun be fitted with, a line a choice (its own customization table: the names `bfvr.sync give` takes).
+local function parts(name)
+	local found = name and ResourceManager:SearchForDataContainer(name)
+	if not found then
+		return { 'no unlock ' .. tostring(name) }
+	end
+	local out = {}
+	local ok, why = pcall(function()
+		local data = SoldierWeaponData(SoldierWeaponBlueprint(SoldierWeaponUnlockAsset(found).weapon).object)
+		local tableOf = CustomizationTable(VeniceSoldierWeaponCustomizationAsset(data.customization).customization)
+		for i = 1, #tableOf.unlockParts do
+			local part = CustomizationUnlockParts(tableOf.unlockParts[i])
+			local names = {}
+			for k = 1, #part.selectableUnlocks do
+				names[k] = UnlockAssetBase(part.selectableUnlocks[k]).debugUnlockId .. '=' .. tostring(Asset(part.selectableUnlocks[k]).name)
+			end
+			out[#out + 1] = i .. ' ' .. tostring(part.uiCategorySid) .. ': ' .. table.concat(names, ' ')
+		end
+	end)
+	if not ok then
+		out[#out + 1] = 'error ' .. tostring(why)
+	end
+	return out
+end
+
 RCON:RegisterCommand('bfvr.grenade', RemoteCommandFlag.RequiresLogin, function(command, args, loggedIn)
 	if args and args[1] == 'later' then
 		local rest = {}
@@ -684,9 +745,13 @@ dispatch = function(args)
 		return { player.name .. ' at ' .. v3(t.trans) }
 	elseif what == 'rules' then
 		return rules(args[2])
+	elseif what == 'parts' then
+		return parts(args[2])
+	elseif what == 'meshes' then
+		return meshes(args[2])
 	elseif what == 'near' then
 		return near(tonumber(args[2]) or 6)
 	end
 	return { 'bfvr.grenade [later] find | throw <x y z> <vx vy vz> [blueprint|bpnet|bpt|bpobj|data|datanet|datat] | init | push | boom [x y z] ' ..
-		'[detonate] | spots | bot <x y z> [yaw] | fire [pitch] | speed [up forward] | near [m] | rules [unlock] | put <name> <x y z> | track' }
+		'[detonate] | spots | bot <x y z> [yaw] | fire [pitch] | speed [up forward] | near [m] | rules [unlock] | parts <unlock> | meshes <unlock> | put <name> <x y z> | track' }
 end

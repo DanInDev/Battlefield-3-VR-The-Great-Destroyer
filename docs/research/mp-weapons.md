@@ -83,3 +83,36 @@ learned: its body would stand on its narrow bottom (upright it touches off its k
 
 The soldier's slots line names the medic's `Weapons/Gadgets/Medicbag/MedicBag` and
 `Weapons/Gadgets/Defibrillator/Defibrillator` "not in the guns' table": no gadget has a body or a hand row yet (#97).
+
+## A launcher under a rifle (#78, 2026-12-25)
+
+- The menu's third choice beside the foregrip and the bipod is `Weapons/Common/NoSecondaryRail` plus a launcher unlock of the rifle's own: `U_M16A4_M320_HE|LVG|SHG|SMK`,
+  `U_M16A4_M26_Buck|Flechette|Frag|Slug`, likewise for the M416; the AEK-971, AK-74M and AN-94 have `_M320_*` (drawn as the GP-30 on the AEK-971), the G3A3 `_M26_*`.
+  `rcon bfvr.grenade parts <unlock>` lists a gun's choices, `bfvr.grenade meshes <unlock>` its bodies.
+- It is a second weapon in slot 2 **under the rifle's own name** (the M320 1 of 3, the M26 6 of 30). The rifle's body stays drawn, so to the mod the player holds the same gun.
+- The M320 floated loose in front of the player: its three draws (7848/0, 1440/7848, 9288/9288) are also the campaign M416's launcher's, and weren't given to another gun.
+  They now go with the gun in the hands (`src/underbarrel.h`). The M26 and the GP-30 always did.
+- With slot 2 selected the server counts the launcher's rounds, so the rifle's magazine by hand is off till the rifle is selected again, and no second rifle hangs on the sling.
+- **Not there yet:** working it by hand (the left hand on its grip, its own trigger, its breech). That exists for the campaign's M416 alone.
+
+## Iron sights at the eye (#78, 2026-12-25)
+
+Sixty guns pictured down their irons on the bench, the grip placed by each row's own line (`NoOptics`). All but seven had the irons on the line. Those seven rows hold an optic's line
+(the Mk11's rifle scope, the AS Val's Kobra) or the rail's top, and bullets start on that line, so with bare irons they ran beside the sights. `src/ironlines.h` has their irons,
+used while no optic is on the gun:
+
+| | row's height | irons at the eye | tilt |
+|---|---|---|---|
+| L85A2 | 50 mm | 107 mm | falls 1.47 degrees |
+| ACR | 57 mm | 93 mm | level |
+| M27 | 81.5 mm | 112 mm | falls 0.83 degrees |
+| M39 | 99.6 mm | 92 mm | level |
+| Mk11 | 92.2 mm | 79 mm | level |
+| M60E4 | 102.4 mm | 136 mm | level |
+| AS Val | 104 mm | 59 mm | level |
+
+- Measured with `zoom 1` and `drawscan` (the game's zoomed eye in the frame bone). The heights agree with four known guns to a millimetre. **The view's tilt does not:** some
+  readings carry 1.5 degrees upward that aren't the gun's (the M60 read 1.53 degrees up, then level a few minutes later). Repeat a tilt and look down the sights before using it.
+- An unlock name the server doesn't know leaves the last gun in the hands, so the picture is of that one: it's `Weapons/RPK/U_RPK-74M` and `Weapons/SAIGA20K/U_SAIGA_20K`.
+- The log says which line is used when it changes ("the L85A2's own irons are its line", "a sight is on it"); the "in hand: by" line comes a frame before an optic is seen.
+- **The G17C's suppressor (#79)** is drawn on its muzzle, like the Glock 18's (`Weapons/Glock17/U_Glock17_Silencer`).

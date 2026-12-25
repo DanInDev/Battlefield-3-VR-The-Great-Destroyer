@@ -1459,6 +1459,7 @@ void J11(const std::string& dir) {
           "j11 skin.cpp: \"cluscope\" read where it stands alone, live (-1 with no line), its picture's rule javelin.h's CluOn on the words as read");
     Check(Has(skin, "    return kind.optIn == kOptInJavelin && CluPictureOn();") &&
               Has(skin, "    if (CluLine(kind))\n        return javelin::kCluUp;\n    const sightlines::Line* line = HeldLine(kind, frameNow);\n"
+                        "    if (const ironlines::Irons* irons = line ? nullptr : BareIrons(kind, frameNow))\n        return irons->up;\n"
                         "    return line ? sightlines::Up(*line) : kind.up;") &&
               Has(skin, "    suppressors::SightsAt(RowSights(kind), up, HeldSuppressor(kind, frameNow), out);") &&
               Has(skin, "    out.right = RowRight(kind);") && Has(skin, "at4shot::SightsLineOnFrame(heldUp, kind.right, onFrame);") &&
