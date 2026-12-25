@@ -36,6 +36,10 @@ void NoteReload();
 void NoteShell();
 // A round into (in) or out of the grenade launcher under the rifle by hand (issue #39): the Lua sends 'glin' / 'glout'. Any thread.
 void NoteUnderbarrel(bool in);
+// The M26's magazine in, or out with that many (0 or 1) left in its chamber (#78): 'glmagin' / 'glmagout0' / 'glmagout1'. Any thread.
+void NoteLauncherMagazine(bool in, int chambered);
+// The server's bfvr-sync takes those words (0.2.38 or later, as its client Lua told its version). Any thread.
+bool LauncherMagazineCounted();
 // The launcher under the rifle as the client Lua last told it (GET /ammo/launcher/...: launcher.lua, #78): its rounds, the spare ones and how many it holds,
 // whichever weapon is in the hands. False with none carried, or the Lua not asking for the pose lately. Any thread.
 bool ServerLauncher(int& loaded, int& spare, int& holds);

@@ -329,6 +329,7 @@ struct HandTargets {
     bool m320Own = false;
     float m320Barrel = 0.0f;
     int m320Round = 0;
+    bool m26Shell = true;  // (the M26 under it, m26.h: a shell at its magazine's top; m320Barrel its handle's way back, m320Round its magazine)
     float m320RoundOut = 0.0f;
     float m320RoundOnGun[12] = {};
     bool m320HandRound = false;
@@ -712,6 +713,8 @@ bool RifleM320Seen();
 bool HeldM320Mount(float* mount);
 // That launcher is the GP-30 (gp30.h): loaded at its muzzle.
 bool HeldLauncherMuzzle();
+// That launcher is the M26 (m26.h): its place on the gun is its body's.
+bool HeldLauncherM26();
 
 // The loose things (loose.h) as hands.cpp's step left them this frame, in the arms' space with origin (whole metres): each draw places each one (magazines in the guns' draws,
 // the launcher's case in its parts'). The latest draw's head -> the arms' space as the world's picture has it, with that space's origin (false till a draw's been placed). The

@@ -291,6 +291,10 @@ target_compile_definitions(m320test PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 add_executable(gp30test tools/gp30test.cpp src/m320.cpp)
 target_compile_definitions(gp30test PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 
+# The M26 (src/m26.h: a box magazine and a straight-pull handle, #78) with made-up hands and a made-up server that answers late.
+add_executable(m26test tools/m26test.cpp)
+target_compile_definitions(m26test PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+
 # The train pistol's slide worked by the left hand (src/pistolslide.cpp, as hands.cpp runs it) on scripted
 # frames at 72 Hz: the three grips and which the hand takes, the grab and its reach (the first headset
 # test's misses), a press waiting for the hand, the hand gliding on and off, fresh presses, the ride back

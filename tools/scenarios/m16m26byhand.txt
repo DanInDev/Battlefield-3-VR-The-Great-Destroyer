@@ -1,0 +1,75 @@
+# The left hand rests on the M26's charging handle, as the game has it, and that hand's trigger fires it. The handle is pulled after every shot, the magazine taken out
+# below it and a new one brought from the belly (src/m26.h), the server counting (bfvr-sync 0.2.38). (The 12g part has the launcher drawn while the rifle's selected.)
+title the M26 under the M16A4 by hand on a server: its trigger, its handle after the shot, its magazine out and in (#78, headset row 203)
+bench key 1
+rcon bfvr.sync kit {me} 0=Weapons/M16A4/U_M16A4+Weapons/Common/NoSecondaryRail+Weapons/M16A4/U_M16A4_12g_Buck 1=Weapons/M9/U_M9 2=Weapons/M16A4/U_M16A4_M26_Buck+Weapons/Common/NoSecondaryRail+Weapons/M16A4/U_M16A4_12g_Buck 6=Weapons/M67/U_M67
+wait 4
+sim 0 right 0.15 -0.25 -0.10 0 0 0
+sim 0.1 left squeeze 0
+sim 0.2 left -0.30 -0.45 -0.25 0 0 0 over 0.3
+rcon bfvr.sync report
+answer launcher: 6/\d+/
+# on its handle, and that hand's trigger: a shell gone, the rifle's kept; a second pull fires nothing till the handle's been pulled
+mark
+sim 0 left 0.037 -0.131 -0.514 0 0 0 over 0.3
+sim 0.6 left squeeze 1 over 0.05
+sim 1.6 save m26grip
+sim 1.9 left trigger 1
+sim 2.1 left trigger 0
+sim 2.9 left trigger 1
+sim 3.1 left trigger 0
+log 4 Hands: the left hand took hold of the grenade launcher's grip
+log 4 Input: the launcher under the rifle: fired \(5 loaded
+log 4 M26: fired
+wait 2
+rcon bfvr.sync report
+answer launcher: 5/\d+/
+# the same hand pulls the handle back and home, and fires the next
+sim 0 left 0.037 -0.131 -0.38 0 0 0 over 0.3
+sim 0.5 left 0.037 -0.131 -0.514 0 0 0 over 0.3
+sim 1.2 left trigger 1
+sim 1.4 left trigger 0
+log 4 M26: the handle back, the fired case out
+log 4 M26: the handle home
+log 4 Input: the launcher under the rifle: fired \(4 loaded
+# the magazine below it out: nothing left in the chamber (fired, the handle not pulled), its four back with the spare ones; let go of, it falls
+sim 0 left squeeze 0
+sim 0.3 left 0.064 -0.279 -0.523 0 0 0 over 0.3
+sim 0.9 left squeeze 1 over 0.05
+sim 1.4 left 0.064 -0.45 -0.50 0 0 0 over 0.4
+sim 2.0 save m26out
+sim 2.2 left squeeze 0
+sim 2.5 left -0.02 -0.48 -0.12 0 0 0 over 0.3
+log 5 M26: the magazine out
+log 5 M26: the magazine let go of: it falls
+wait 2
+rcon bfvr.sync report
+answer launcher: 0/\d+/
+# a new one from the belly up the well: five in it, none in the chamber; the handle pulled: ready, and fired
+sim 0 left squeeze 1 over 0.05
+sim 0.5 left 0.064 -0.42 -0.48 0 45 0 over 0.5
+sim 1.1 save m26carry
+sim 1.3 left 0.064 -0.24 -0.48 0 45 0 over 1.0
+sim 2.6 left squeeze 0
+sim 2.8 left 0.037 -0.131 -0.514 0 0 0 over 0.4
+sim 3.5 left squeeze 1 over 0.05
+log 5 M26: a magazine from the belly
+log 5 M26: the magazine in;
+never 1 M26: .*it falls
+wait 2
+rcon bfvr.sync report
+answer launcher: 5/\d+/
+sim 0 left 0.037 -0.131 -0.38 0 0 0 over 0.3
+sim 0.5 left 0.037 -0.131 -0.514 0 0 0 over 0.3
+sim 1.9 left trigger 1
+sim 2.1 left trigger 0
+sim 2.6 left squeeze 0
+sim 2.8 left -0.30 -0.45 -0.25 0 0 0 over 0.3
+log 5 M26: the handle home; 5 loaded, \d+ spare; ready
+log 5 Input: the launcher under the rifle: fired \(4 loaded
+log 5 Input: the launcher under the rifle: the rifle back in the hands
+rcon bfvr.sync ammo {me}
+answer M16A4/M16A4 31/\d+ holds 31
+# a whole kit again for the scenarios after this one
+rcon bfvr.sync kit {me} 0=Weapons/M16A4/U_M16A4 1=Weapons/M9/U_M9 4=Weapons/Gadgets/Medicbag/U_Medkit 5=Weapons/Gadgets/Defibrillator/U_Defib 6=Weapons/M67/U_M67 7=Weapons/XP2_Knife_RazorBlade/U_Knife_Razor
+answer has 6 weapons

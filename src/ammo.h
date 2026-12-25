@@ -257,7 +257,7 @@ void M320LoadByHand();
 // A live round out of it again (tipped out of the open barrel, pulled out): back to the spare ones; the game's count stays at 1.
 void M320Unload();
 int M320Loaded();
-int LauncherHolds();  // together mode: how many rounds the launcher under the rifle holds (the M320 1, the M26 6); 0 none, or the campaign's
+int LauncherHolds();  // together mode: how many rounds the launcher under the rifle holds (the M320 1; the M26 1 or 6, by what its data says); 0 none, or the campaign's
 int M320Spare();
 
 // For recoil (recoilrun.cpp), only ever read: the firing state of the weapon in that slot of the player's soldier (0-7), 0 none (its +0x94 is the

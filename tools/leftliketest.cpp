@@ -138,6 +138,7 @@
 #include "../src/m224hold.h"
 #include "../src/m320.h"
 #include "../src/gp30hand.h"
+#include "../src/m26hand.h"
 #include "../src/m320carry.h"
 #include "../src/m1911rows.h"
 #include "../src/magposes.h"
@@ -816,6 +817,7 @@ const Named kShipped[] = {
     {"magposes::kFim92LiftFingers[6]", magposes::kFim92LiftFingers[6]},
     {"shellposes::kFingers", shellposes::kFingers}, {"rocketposes::kFingers", rocketposes::kFingers}, {"m320carry::kFingers", m320carry::kFingers},
     {"gp30::kRoundFingers", gp30::kRoundFingers},  // (the GP-30's round by its nose, the game's own hand from its reload, 2026-12-25)
+    {"m26::kHandleFingers", m26::kHandleFingers}, {"m26::kMagFingers", m26::kMagFingers},  // (the M26's handle and magazine, likewise)
     {"m224hold::kLeftHand", m224hold::kLeftHand},
     {"loaderposes::kFingers", loaderposes::kFingers},  // (the .44's speedloader by its knob, 2026-12-20: basegrip's pinch fitted on the new glove)
     // Merged into int-1209 on 2026-12-09, fitted on the old glove that day (the palm 1.15 across, the fingers at 0.88): the AS Val's magazine and
@@ -1540,7 +1542,8 @@ int main(int argc, char** argv) {
                                     {"pistolposes.h", "kCarryG2"},     {"pistolposes.h", "kSlide"},         {"pistolposes.h", "kSlideLeft"},
                                     {"pistolposes.h", "kSlidePinch"},  {"rocketposes.h", "kFingers"},       {"shellposes.h", "kFingers"},
                                     {"m320.cpp", "kBones7350"},        {"m320.cpp", "kBones7433"},          {"m320.cpp", "kBones7469"},
-                                    {"loaderposes.h", "kFingers"},     {"gp30hand.h", "kGripOnBody"},      {"gp30hand.h", "kRoundFingers"}};
+                                    {"loaderposes.h", "kFingers"},     {"gp30hand.h", "kGripOnBody"},      {"gp30hand.h", "kRoundFingers"},
+                                    {"m26hand.h", "kGripOnBody"},      {"m26hand.h", "kHandleFingers"},     {"m26hand.h", "kMagFingers"}};
         std::vector<std::string> outsideFiles;
         for (const char* pattern : {"src\\*.h", "src\\*.cpp"}) {
             WIN32_FIND_DATAA source{};
@@ -1593,6 +1596,7 @@ int main(int argc, char** argv) {
             float knifeDet = 0.0f, knifeOrtho = 0.0f;
             for (const float (*hand)[12] : {kniferows::kHoldHand, kniferows::kMacheteHoldHand, m224hold::kRightHand})
                 Rigidity(hand, kRightBones, knifeDet, knifeOrtho);
+            Rigidity(m26::kGripOnBody, kBones, knifeDet, knifeOrtho);
             Rigidity(gp30::kGripOnBody, kBones, knifeDet, knifeOrtho);  // (the game's hand on the GP-30's grip, drawn as recorded)
             // (The Javelin's and the AS Val's headers read with the rest: here, and none of the tables found in them.)
             bool noneOwn = !ReadText("src\\javelin.h").empty() && !ReadText("src\\asvalrows.h").empty();
@@ -1882,7 +1886,7 @@ int main(int argc, char** argv) {
             Table palmOn, rightPalm;
             handpose::Pose(handpose::Fingers{}, width, palmOn);
             handpose::PoseSafe(handpose::Fingers{}, 1.0f, rightPalm);
-            std::vector<const float (*)[12]> m320Tables = {m320carry::kFingers, gp30::kRoundFingers};
+            std::vector<const float (*)[12]> m320Tables = {m320carry::kFingers, gp30::kRoundFingers, m26::kHandleFingers, m26::kMagFingers};
             if (haveRecorded)
                 for (int h = 0; h < 3; ++h)
                     m320Tables.push_back(recordedOwn[h]);

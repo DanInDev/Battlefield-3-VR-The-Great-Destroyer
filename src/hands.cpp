@@ -71,6 +71,7 @@
 #include "loose.h"
 #include "magsound.h"
 #include "gp30.h"
+#include "m26hand.h"
 #include "m320.h"
 #include "m320alone.h"
 #include "m320carry.h"
@@ -3220,14 +3221,22 @@ constexpr float kM320WristGuess[3] = {0.077f, -0.184f, 0.447f}, kGuardWristGuess
 constexpr float kM320Reach = 0.10f, kM320Nearer = 0.02f;
 
 // The space all of the M320's by hand is in, the M416's body's, on the gun in hand (#78): the M416's own pose, or another rifle's (heldPose, a launcher-pose gun's) by where
-// the M320 is on it, or laid on the GP-30's grip (gp30.h). False: neither under the gun in hand (the M26 is a magazine's launcher, it holds several).
+// the M320 is on it, or laid on the GP-30's grip (gp30.h); the M26's is its body's own (m26.h). False: none of them under the gun in hand.
+bool LauncherWorked() {
+    return ammo::LauncherHolds() == 1 || skin::HeldLauncherM26();  // (the M26 by its own draw: a client's data says it holds 1, with 6 in it)
+}
 bool M320Space(const float* gunPose, const float* heldPose, float* out) {
     if (skin::RifleInHand()) {
+        if (float m26[12]; skin::HeldLauncherM26() && skin::HeldM320Mount(m26)) {
+            Compose(gunPose, m26, out);
+            return true;
+        }
         std::memcpy(out, gunPose, 12 * sizeof(float));
-        return ammo::LauncherHolds() <= 1;  // (0 in the campaign, whose one launcher is the M320)
+        // (0 in the campaign, whose one launcher is the M320; on a server the M26 says 1 too, so there its tube must have been seen)
+        return ammo::LauncherHolds() < 1 || (ammo::LauncherHolds() == 1 && skin::RifleM320Seen());
     }
     float mount[12];
-    if (ammo::LauncherHolds() != 1 || !skin::HeldM320Mount(mount))
+    if (!LauncherWorked() || !skin::HeldM320Mount(mount))
         return false;
     Compose(heldPose, mount, out);
     return true;
@@ -3259,6 +3268,8 @@ float g_m320GunRoom[12] = {};
 bool g_haveM320GunRoom = false;
 bool g_m320InUse = false;  // the reload by hand in use this frame
 
+#include "hands_m26.inl"
+
 // The free right glove's palm width (freehands.txt "rightwidth": the game's own 1 unless set; its poses are the left's flipped, posed at this width).
 float RightGloveWidth() {
     float width = 1.0f, slim = 1.0f;
@@ -3267,6 +3278,13 @@ float RightGloveWidth() {
 }
 
 m320::Result M320ByHand(const skin::HandTargets& t, const float* headPose, const float* tracked, bool trackedLeft, bool pistolHeld, float dt) {
+    // (The M26 under another rifle: its own module, a magazine and a handle, m26.h.)
+    if (float on[12]; skin::HeldLauncherM26() && M320Space(t.gunPose, t.launcherPose, on)) {
+        g_m320InUse = false;
+        return M26ByHand(t, on, headPose, tracked, trackedLeft, m320::ByHand() && posebridge::LauncherMagazineCounted() && t.gun && ammo::M320Carried() && !pistolHeld, dt);
+    }
+    if (g_m26InUse)  // (put away, another gun, or a frame of it not seen: m26.h's kAwayWait)
+        return M26ByHand(t, t.launcherPose, headPose, tracked, trackedLeft, false, dt);
     // A round carried in the hand held by its base end in a fingertip pinch, the thumb underneath, the index and middle on top, the round straight out along the index
     // (the user, 2026-11-05: "at most three fingers ... at the end of the shell ... on that circle base"; their pick of four, "A"), fitted on the meshes
     // (tools\basegrip.cpp, m320carry.h): given to the module once, before its first frame. (A fist round its body before: "you don't need a whole fist".)
@@ -3954,7 +3972,8 @@ void Support(skin::HandTargets& t, int side, const float* triggerTurn, const flo
     // The launcher's grip by either hand (the right's palm measured as the left's mirrored: InM320Zone's points are the left's); the right's only while its own
     // pose is drawn (freehands.txt "rightpose 0": its mechanics off).
     const float zonePalm[3] = {side == 1 ? -palm[0] : palm[0], palm[1], palm[2]};
-    const bool m320Zone = (side == 0 || g_rightWorks) && !supporting && squeeze > 0.6f && fresh && InM320Zone(zonePalm, &fromM320);
+    const bool m320Zone = (side == 0 || g_rightWorks) && !supporting && squeeze > 0.6f && fresh &&
+                          (skin::HeldLauncherM26() ? OnRifleM26(zonePalm, &fromM320) : InM320Zone(zonePalm, &fromM320));
     // Squeezed near the handguard, or squeezed and then brought to it; or on the launcher's grip. (Not a hand holding the charging handle.)
     if (!supporting && squeeze > 0.6f && fresh && reload::HandleSide() != side && (distance < kGuardReach || m320Zone) &&
         between > kHandsTogether) {
@@ -3997,8 +4016,10 @@ void Support(skin::HandTargets& t, int side, const float* triggerTurn, const flo
     // and the line between the hands: the steer turns the first onto the second as far as they agree
     // (steer.h; with the hands too close for that line to be steady, the right hand alone points it).
     const float* point = g_supportPointBy[side];
-    const float model[3] = {point[0] - triggerAnchor[0], point[1] - triggerAnchor[1],
-                            point[2] - triggerAnchor[2]};
+    float model[3] = {point[0] - triggerAnchor[0], point[1] - triggerAnchor[1],
+                      point[2] - triggerAnchor[2]};
+    if (M26HandlePulled(side))
+        pump::Slide(model, between);
     // In the model space: the hold point's line stays the same through a hold.
     GiveSteer(model, apart, between, triggerTurn, headTurn);
 }
@@ -4077,7 +4098,7 @@ void LauncherSupport(skin::HandTargets& t, int side, const float* triggerTurn, c
     // The M320 under it: its own grip, as the M416's (InM320Zone, in the M416's space; the right's palm mirrored there).
     float mount[12], toSpace[12], inSpace[3], frontInSpace[3], fromM320 = 0.0f;
     bool m320Zone = false;
-    if (!on && squeeze > 0.6f && fresh && ammo::LauncherHolds() == 1 && skin::HeldM320Mount(mount) && Invert(mount, toSpace)) {
+    if (!on && squeeze > 0.6f && fresh && LauncherWorked() && skin::HeldM320Mount(mount) && Invert(mount, toSpace)) {
         Transform(toSpace, palm, inSpace);
         Transform(toSpace, front, frontInSpace);
         if (side == 1)
@@ -4118,6 +4139,8 @@ void LauncherSupport(skin::HandTargets& t, int side, const float* triggerTurn, c
     // the hand's distance along the gun, its offset across kept: a stroke turns nothing and the hand steers the gun all the while, as a rifle's (before,
     // the steer was kept as it was while the fore-end was off home: the owner's "resistance to my aim", 2026-12-03). Any other gun: as before.
     if (skin::HeldTubePump())
+        pump::Slide(model, between);
+    else if (M26HandlePulled(side))
         pump::Slide(model, between);
     // (A pistol, or a hold too near the trigger hand to point it by: held, not steered, #114.)
     const recoilguns::Row* heldRow = recoilguns::ByBody(skin::HeldBody());
@@ -8536,7 +8559,7 @@ void RightGlove(skin::HandTargets& t, const float* fromHead, const float* toView
     // A launcher-pose gun's front grip: its rig's rest left hand there flipped alike, this gun's own rest only.
     float gameLeft[handpose::kBones][12], onGuard[handpose::kRightBones][12];
     const bool onM320 = OnM320(1);
-    if (lp && onM320 && M320Space(t.gunPose, t.launcherPose, m320Space))
+    if ((lp || skin::HeldLauncherM26()) && onM320 && M320Space(t.gunPose, t.launcherPose, m320Space))
         gunPose = m320Space;  // (another rifle's launcher, #78: its hold is in the M416's space)
     uint32_t restKind = 0;
     // (The Javelin's right handgrip, the right the support (two handgrips, Profile::handgrips): the game's own right glove at rest on its own grip, never
@@ -8549,7 +8572,7 @@ void RightGlove(skin::HandTargets& t, const float* fromHead, const float* toView
                            : lp && !(onM320 && gunPose == m320Space) ? g_onLauncherBy[1] && t.gun && skin::RigRestLeft(gameLeft, restKind) && restKind == (g_profile.id == gunprofile::kSmawId ? 0u : g_profile.id)
                                 : (g_supportingBy[1] || lp) && t.gun && (onM320 ? skin::GameLeftGripM320(gameLeft) : skin::GameLeftGrip(gameLeft));
     if (haveGuard) {
-        if (onM320) {
+        if (onM320 && !skin::HeldLauncherM26()) {  // (the M26's: the index as the game has it on its handle)
             if (!g_m320IndexFitted) {  // (fitted again only on a hold learned anew since, as the left's)
                 if (g_m320HaveFitOn && !std::memcmp(gameLeft[9], g_m320FitOn[0], sizeof(g_m320FitOn[0])) &&
                     !std::memcmp(gameLeft[19], g_m320FitOn[1], sizeof(g_m320FitOn[1])) && !std::memcmp(gameLeft[15], g_m320FitOn[2], sizeof(g_m320FitOn[2])))
@@ -12193,7 +12216,7 @@ void Update(const XrPosef& head) {
         s_glovesOnM320 = g_onM320;
     // (Another rifle's launcher, #78: its hold is in the M416's space, by where the M320 is on that gun.)
     float m320Mount[12];
-    const bool heldM320 = launcherHands && s_glovesOnM320 && skin::HeldM320Mount(m320Mount);
+    const bool heldM320 = (launcherHands || skin::HeldLauncherM26()) && s_glovesOnM320 && skin::HeldM320Mount(m320Mount);
     // Free hands: the left glove on the gun's pistol grip, and easing off it once let go: the game's own right hand there mirrored (FetchTriggerGrip), on the gun as
     // the left holds it (flying into it: where the glide takes it; let go, free hands gone dormant too: where the left would hold it with the turn it last rode, so
     // it opens where it was instead of snapping). On the handguard through a regrip's glide: on the rifle as it's drawn (g_glideDrawn), never left behind.
@@ -12752,7 +12775,8 @@ void Update(const XrPosef& head) {
         if (g_gripBlend > 0.0f && haveGame) {
             // The game's grip, its fingers moving a little with the controller's (less stiff: user,
             // 2026-10-30), relative to its palm bone; blended from the controller's own fingers. On the grenade launcher's grip, the index finger on its trigger.
-            const bool onM320Trigger = s_glovesOnM320 && (!launcherHands || heldM320) && !pistolGrip;
+            // (Not the M26's: the index as the game has it on that handle, the M320's trigger isn't there.)
+            const bool onM320Trigger = s_glovesOnM320 && (!launcherHands || heldM320) && !pistolGrip && !skin::HeldLauncherM26();
             // Fitted again only on a hold learned anew since (a few thousand poses tried: a frame's spike at every take of the grip otherwise, the review 2026-11-05).
             if (onM320Trigger && !g_m320IndexFitted) {
                 if (g_m320HaveFitOn && !std::memcmp(game[9], g_m320FitOn[0], sizeof(g_m320FitOn[0])) && !std::memcmp(game[19], g_m320FitOn[1], sizeof(g_m320FitOn[1])) &&
@@ -13151,6 +13175,7 @@ void Update(const XrPosef& head) {
     t.m320RoundOut = m320Out.drawn ? m320Out.roundOut : 0.0f;
     std::memcpy(t.m320RoundOnGun, m320Out.roundOnGun, sizeof(t.m320RoundOnGun));
     t.m320HandRound = m320Out.handRound;
+    t.m26Shell = g_m26Shell;
     if (m320Out.handRound) {
         // (Free hands: a round in the right hand at the right glove as drawn, its own pose; each hand's last good one its own.)
         const int hs = m320Out.handSide == 1 ? 1 : 0;
@@ -13324,6 +13349,14 @@ int M320HeldBy() {
         if (OnM320(side) && !g_holdOutOfReachBy[side])
             return side;
     return -1;
+}
+
+bool LauncherByHand() {
+    return m320::ByHand() && LauncherWorked() && (!skin::HeldLauncherM26() || posebridge::LauncherMagazineCounted());
+}
+
+bool LauncherReady() {
+    return skin::HeldLauncherM26() ? g_m26Ready.load(std::memory_order_relaxed) : m320::FireReady();
 }
 
 bool M320Held() {

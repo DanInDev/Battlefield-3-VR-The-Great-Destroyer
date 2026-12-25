@@ -56,6 +56,9 @@ void PlayGunsOwn(const char* kind, const char* otherwise);
 // A hand holding the grenade launcher's own grip under the rifle (its second hold): input.cpp puts the launcher in hand and the trigger of the hand
 // on its grip fires it. M320HeldBy() >= 0.
 bool M320Held();
+// The launcher under the rifle on a server: loaded by hand (the M320, the GP-30, the M26), and a pull of the trigger on its grip fires it now. Any thread.
+bool LauncherByHand();
+bool LauncherReady();
 // The hand on the grenade launcher's own grip: 0 the left, 1 the right, -1 none; M320Held() is M320HeldBy() >= 0.
 int M320HeldBy();
 // X held (the game's own reload, R), alike: the pistol's magazine is in again (one part way in drops out first, one in
