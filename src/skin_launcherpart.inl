@@ -8,6 +8,12 @@ uint32_t g_heldM320Kind = 0;         // the gun it was measured on (its body's i
 ULONGLONG g_heldM320SeenAt = 0;      // when that gun last had it drawn
 bool g_heldLauncherMuzzle = false;   // it's the GP-30 (gp30.h), loaded at its muzzle, the space the hands know it in laid on its grip
 bool g_heldLauncherM26 = false;      // it's the M26 (m26.h), the space its body's
+constexpr uint32_t kM416Launcher = 1;  // g_heldM320Kind for the M416, which is no held kind: its M320 is its own part, its M26 comes by RideRiflePart
+constexpr ULONGLONG kM26Seen = 1000;   // the M26 is the launcher in hand only while it's drawn: the next kit's M320 is never taken for it
+// The M26 is under the gun in hand (held under g_handsMutex).
+bool HeldM26Now(bool rifle) {
+    return g_heldLauncherM26 && g_heldM320Kind == (rifle ? kM416Launcher : g_heldKind.load(std::memory_order_relaxed)) && GetTickCount64() - g_heldM320SeenAt <= kM26Seen;
+}
 
 // Which bone of an M320 draw is its tube's and its round's; -1 none in it.
 int HeldM320TubeBone(UINT count, UINT start) {
@@ -76,7 +82,7 @@ void NoteHeldM26(uint32_t kind, const float* gunInverse, const float* game, UINT
 }
 // Its bolt, handle and magazine as the hands have them (never the game's own bolt after a shot: the hand's).
 constexpr float kM26BoltRest[12] = {1, 0, 0, 0.0156f, 0, 1, 0, -0.1813f, 0, 0, 1, 0.5825f}, kM26HandleRest[12] = {0, -1, 0, -0.0100f, 1, 0, 0, -0.0350f, 0, 0, 1, 0.3740f},
-                kM26ShellOnMag[12] = {1, 0, 0, 0.0013f, 0, 0.9957f, -0.0928f, 0.1003f, 0, 0.0928f, 0.9957f, -0.0626f};
+                kM26ShellOnMag[12] = {1, 0, 0, 0.0013f, 0, 0.9957f, -0.0927f, 0.1126f, 0, 0.0927f, 0.9957f, -0.0198f};
 int M26ShellBone(UINT count) {
     return count == m26::kShellIndices ? 0 : count == m26::kDepthIndices ? m26::kDepthShellBone : -1;
 }

@@ -111,7 +111,8 @@ The soldier's slots line names the medic's `Weapons/Gadgets/Medicbag/MedicBag` a
   below it comes out down its line and a new one from the belly goes up it; one out of an empty chamber needs the handle again, one with a shell in it is ready at once (5 + 1).
 - The server counts it (bfvr-sync 0.2.38, `glmagout0|glmagout1|glmagin`). Its data says a capacity of 1 with 6 loaded, so the mod knows the M26 by its drawn model, never by its capacity.
 - Its shell part, without which it's drawn only while selected, is `Weapons/M16A4/U_M16A4_12g_Buck`. Its draws: 9651/0 (body, bolt, handle, magazine), 450/9651 (the top shell), 10101
-  (depth). Scenario `m16m26byhand`. Its sounds are the Saiga's for now.
+  (depth). Scenarios `m16m26byhand` and `m416m26byhand` (the M416's parts are drawn by `RideRiflePart`, so its
+  M26 is noted and placed there). An older bfvr-sync leaves the M26 to the game's own reload. Its sounds are the Saiga's for now.
 
 ## Iron sights at the eye (#78, 2026-12-25)
 

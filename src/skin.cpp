@@ -20061,11 +20061,19 @@ bool HeldLauncherMuzzle() {
 }
 
 bool HeldLauncherM26() {
+    const bool rifle = RifleInHand();
     std::lock_guard lock(g_handsMutex);
-    return g_heldLauncherM26 && g_heldM320Kind == g_heldKind.load(std::memory_order_relaxed);
+    return HeldM26Now(rifle);
 }
 
 bool HeldM320Mount(float* mount) {
+    if (RifleInHand()) {  // (the M416: its M26 alone, its M320 is in its own space)
+        std::lock_guard lock(g_handsMutex);
+        if (!HeldM26Now(true))
+            return false;
+        std::memcpy(mount, g_heldM320Mount, sizeof(g_heldM320Mount));
+        return true;
+    }
     if (!HeldDrawnLast() || !g_launcherHands.load(std::memory_order_relaxed))  // (never HeldByHand: its magazine is locked with the launcher selected)
         return false;
     std::lock_guard lock(g_handsMutex);
@@ -20096,13 +20104,13 @@ bool GameLeftGrip(float (*bones)[12]) {
 }
 
 bool GameLeftGripM320(float (*bones)[12]) {
-    const bool held = HeldDrawnLast();
+    const bool held = HeldDrawnLast(), rifle = RifleInHand();
     std::lock_guard lock(g_handsMutex);
     if (held && g_heldLauncherMuzzle && g_heldM320Kind == g_heldKind.load(std::memory_order_relaxed)) {  // (the GP-30's own, #78)
         gp30::Grip(bones);
         return true;
     }
-    if (held && g_heldLauncherM26 && g_heldM320Kind == g_heldKind.load(std::memory_order_relaxed)) {  // (the M26's: on its handle)
+    if ((held || rifle) && HeldM26Now(rifle)) {  // (the M26's: on its handle)
         std::memcpy(bones, m26::kGripOnBody, sizeof(m26::kGripOnBody));
         return true;
     }

@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <utility>
 
 // The M26 under a rifle worked by hand on a server (#78): a five-shell box magazine and a straight-pull handle on its left side.
 //
@@ -84,10 +85,14 @@ struct State {
     float lost = 0.0f;
     int count = 0;                    // the rounds as they should be; the server's once it has answered
     float pending = 0.0f;             // s left for its answer to the hand's own work
+    int expect[4] = {}, expects = 0;  // the counts it's still to tell for that work, in turn (a quick out and in: 0, then 5)
+    int seen = 0;                     // its count as last told
+    float away = 0.0f;                // s not in use (another gun up, a frame of it not seen)
     bool rifleWas = false, bellyMine = false;
 };
 
 inline constexpr float kAnswer = 3.0f;  // s a server has to answer in
+inline constexpr float kAwayWait = 0.2f;  // out of use this long before the hand lets go of it (m320.cpp's)
 
 inline float Dot(const float* a, const float* b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
 inline float Apart(const float* a, const float* b) { return std::hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]); }
@@ -104,25 +109,82 @@ inline void MagBone(float down, float* out) {
 inline int InMagazine(const State& s) { return s.mag == Mag::kIn ? std::max(0, s.count - (s.live ? 1 : 0)) : 0; }
 inline bool Ready(const State& s) { return s.live && s.count >= 1 && s.back <= kHome; }
 
+// The launcher as it is now.
+inline void Show(const State& s, const Frame& f, Result& r) {
+    r.drawn = true;
+    r.mag = s.mag;
+    r.magDown = s.magDown;
+    r.carried = s.hold == Hand::kCarry;
+    r.back = s.back;
+    r.shell = s.mag == Mag::kIn ? InMagazine(s) >= 1 : f.spare >= 1;
+    r.side = s.side;
+    r.hold = s.hold;
+    r.ready = Ready(s);
+    r.belly = s.mag == Mag::kOut && s.bellyMine;
+}
+
 inline Result Step(State& s, const Frame& f) {
     Result r;
     if (!f.active) {
-        r.cancelled = s.hold == Hand::kCarry;
-        s = State{};
+        if (!s.have)
+            return r;
+        // A frame's dip keeps everything as it is; longer, the hand lets go and the launcher keeps what's in it for when it's back (a fired case isn't gone by a look at the pistol).
+        const bool was = s.away <= kAwayWait;
+        s.away += f.dt;
+        if (s.away <= kAwayWait) {
+            Show(s, f, r);
+            return r;
+        }
+        if (was) {
+            r.cancelled = s.hold == Hand::kCarry || s.mag == Mag::kLine;
+            s.hold = Hand::kFree;
+            if (s.mag == Mag::kLine)
+                s.mag = Mag::kOut;
+            s.magDown = s.back = 0.0f;
+            if (std::exchange(s.racked, false))
+                s.live = InMagazine(s) >= 1;
+        }
         return r;
+    }
+    if (std::exchange(s.away, 0.0f) > kAwayWait) {
+        if (f.loaded != s.count)  // (another kit's, or loaded meanwhile: as a new one)
+            s.have = false;
+        s.pending = 0.0f, s.expects = 0, s.seen = f.loaded;
+        for (int i = 0; i < 2; ++i)
+            s.fresh[i] = f.hand[i].squeeze < kLetGo;
     }
     if (!s.have) {
         s = State{};
         s.have = true;
-        s.count = f.loaded;
+        s.count = s.seen = f.loaded;
         s.live = f.loaded >= 1;
         for (int i = 0; i < 2; ++i)
             s.fresh[i] = f.hand[i].squeeze < kLetGo;
     }
     // ---- The count ----
-    const bool waiting = s.pending > 0.0f;
-    s.pending = f.loaded == s.count ? 0.0f : std::max(0.0f, s.pending - f.dt);
-    if (f.loaded != s.count && s.pending <= 0.0f) {
+    const int before = std::exchange(s.seen, f.loaded);
+    const bool changed = f.loaded != before;
+    const bool waiting = s.expects > 0;
+    if (waiting) {
+        s.pending = std::max(0.0f, s.pending - f.dt);
+        if (changed) {
+            int k = 0;
+            while (k < s.expects && s.expect[k] != f.loaded)
+                ++k;
+            if (k < s.expects) {  // (its answer, or a later one: those before it came and went between two looks)
+                std::copy(s.expect + k + 1, s.expect + s.expects, s.expect);
+                s.expects -= k + 1;
+            } else if (s.live && f.loaded == before - 1) {  // (a shot meanwhile)
+                r.fired = true;
+                s.live = false, s.spent = true;
+                if (f.loaded == s.count - 1)
+                    s.count = f.loaded, s.expects = 0;
+            }
+        }
+        if (s.pending <= 0.0f)
+            s.expects = 0;
+    }
+    if (f.loaded != s.count && s.expects == 0) {
         if (f.loaded > s.count) {  // a new kit's, the game's own reload, or a server that never took the magazine out
             r.reloaded = true;
             r.cancelled = s.hold == Hand::kCarry;
@@ -139,6 +201,9 @@ inline Result Step(State& s, const Frame& f) {
     const auto told = [&](int count) {
         s.count = count;
         s.pending = kAnswer;
+        const int last = s.expects > 0 ? s.expect[s.expects - 1] : s.seen;
+        if (count != last && s.expects < 4)
+            s.expect[s.expects++] = count;
     };
 
     // ---- Whose the belly is: the one opened last ----
@@ -159,7 +224,7 @@ inline Result Step(State& s, const Frame& f) {
         if (i == f.gunHand || !h.tracked || h.busy || h.squeeze < kTake)
             continue;
         const float way = i == 0 ? 1.0f : -1.0f;
-        const float handle[3] = {way * kHandleAt[0], kHandleAt[1], kHandleAt[2] - s.back};
+        const float handle[3] = {kHandleAt[0], kHandleAt[1], kHandleAt[2] - s.back};  // (on its left alone: the right hand reaches across to it)
         const float mag[3] = {way * kMagAt[0], kMagAt[1] + kDown[1] * s.magDown, kMagAt[2] + kDown[2] * s.magDown};
         const float toHandle = Apart(h.middle, handle), toMag = Apart(h.middle, mag);
         // (The handle needs no fresh squeeze: the hand that fired it is on it, and pulls it.)
@@ -269,16 +334,7 @@ inline Result Step(State& s, const Frame& f) {
             s.hold = Hand::kFree;  // (loaded: the hand on it is the launcher's grip from here, its trigger fires)
     }
 
-    r.drawn = true;
-    r.mag = s.mag;
-    r.magDown = s.magDown;
-    r.carried = s.hold == Hand::kCarry;
-    r.back = s.back;
-    r.shell = s.mag == Mag::kIn ? InMagazine(s) >= 1 : f.spare >= 1;
-    r.side = s.side;
-    r.hold = s.hold;
-    r.ready = Ready(s);
-    r.belly = s.mag == Mag::kOut && s.bellyMine;
+    Show(s, f, r);
     return r;
 }
 

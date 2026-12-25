@@ -6,6 +6,35 @@ bool g_m26Shell = true;        // a shell at its magazine's top
 std::atomic<bool> g_m26Ready{true};
 constexpr int kLooseM26Mag = 7;
 
+// Its handle worked by the hand on its grip: that hand slides along the gun with it, as with a pump's fore-end.
+bool M26HandlePulled(int side) {
+    return g_onM320By[side] && g_m26InUse && !g_m26Ready.load(std::memory_order_relaxed);
+}
+
+// Under the M416, whose handguard and grip are found in its own space: the palm on the M26's handle rather than the handguard (InM320Zone, in the launcher's space).
+bool OnRifleM26(const float* palm, float* distanceOut) {
+    float mount[12], toSpace[12], guard[3], bones[handpose::kBones][12], at[3], front[3];
+    if (!skin::HeldM320Mount(mount) || !Invert(mount, toSpace))
+        return false;
+    std::memcpy(guard, kGuardWristGuess, sizeof(guard));
+    if (skin::GameLeftGrip(bones))
+        Transform(bones[0], g_leftAnchor, guard);
+    Transform(toSpace, palm, at);
+    Transform(toSpace, guard, front);
+    return InM320Zone(at, distanceOut, front);
+}
+
+// The hand on the rifle's grip, never the one at work: M320ByHand's rule, changed only with nothing in the hand.
+void M26GunHand() {
+    const grasp::Result& held = g_graspNow;
+    if (!g_freeOn)
+        g_m320GunHand = 1;
+    else if ((held.holder == grasp::Holder::kHeld || held.holder == grasp::Holder::kGlide) && (held.trigger == 0 || held.trigger == 1))
+        g_m320GunHand = held.trigger;
+    else if (held.holder == grasp::Holder::kBarrel && (held.barrel == 0 || held.barrel == 1))
+        g_m320GunHand = held.barrel;
+}
+
 // A palm as this glove draws it, times the table's palm's inverse: what M320ByHand's caller re-anchors a hold's table by.
 void M26Rebase(int side, const float (*table)[12], float* out) {
     float palm[handpose::kBones][12], inverse[12], skinned[handpose::kBones][12];
@@ -50,6 +79,8 @@ m320::Result M26ByHand(const skin::HandTargets& t, const float* space, const flo
     static float s_glove = 0.0f, s_fingers = 0.0f;       // the hold's share of the glove and its fingers
     static m26::Hand s_hold = m26::Hand::kFree;          // the hold they're eased on, or off
     static int s_side = 0;
+    if (s_state.hold == m26::Hand::kFree && !g_m320Easing)
+        M26GunHand();
     m26::Frame f;
     f.dt = dt;
     f.active = active;
@@ -156,7 +187,8 @@ m320::Result M26ByHand(const skin::HandTargets& t, const float* space, const flo
     }
     if (out.spentSqueeze)
         g_freshBy[r.side] = false;
-    if (r.shut && r.ready && f.hand[r.side].squeeze > 0.6f && !OnM320(r.side))
+    if (r.shut && r.ready && r.side == 0 && f.hand[0].squeeze > 0.6f && !OnM320(0))  // (the right reached across to it: it isn't at its own hold there)
+       
         g_freshBy[r.side] = true;  // (home again and still held: the launcher's grip, its trigger fires the next one)
     // The glove on what it works. (The handle's on the left: a right hand reaching across works it as it is.)
     const bool hold = r.hold != m26::Hand::kFree && !(r.hold == m26::Hand::kHandle && r.side == 1);

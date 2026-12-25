@@ -9,6 +9,7 @@
 //   8 the belly is the rifle's when its magazine came out last, the launcher's again once the rifle has one
 //   9 a server that never answers: out refused, the magazine's back in; in refused, empty and worked again; a new kit in the middle: whole
 //  10 the rifle's hand and a busy one take nothing; the hand lost a second lets go; the right hand works it too
+//  12 out of use and back: what's in it is kept; 13 answers that come late, in turn; 14 the handle's on its left alone
 //  11 a hand on the handle with a shell ready is left alone (it's the launcher's grip)
 #include "../src/m26.h"
 
@@ -86,7 +87,7 @@ struct Sim {
     }
     void OnHandle(int side = 0, float squeeze = 1.0f) {
         auto& h = f.hand[side];
-        h.middle[0] = side ? -m26::kHandleAt[0] : m26::kHandleAt[0], h.middle[1] = m26::kHandleAt[1], h.middle[2] = m26::kHandleAt[2];
+        h.middle[0] = m26::kHandleAt[0], h.middle[1] = m26::kHandleAt[1], h.middle[2] = m26::kHandleAt[2];
         h.squeeze = squeeze;
         Run(2);
     }
@@ -246,6 +247,44 @@ int main() {
         q.Fire(), q.TakeOut(1), q.PutIn(1), q.Run(60), q.Rack(1);
         Check(gun && busy && lost, "10 the rifle's hand and a busy one take nothing; a lost one lets go");
         Check(q.r.ready && q.server == 5, "10 the right hand works it too");
+    }
+    {
+        Sim s(6);
+        s.Fire();
+        const auto away = [](Sim& x, int n) { x.f.active = false, x.Run(n), x.f.active = true, x.Run(2); };
+        away(s, 60);
+        const bool kept = !s.r.ready && s.fires == 1;
+        s.Rack();
+        const bool worked = s.r.ready && s.cases == 1 && s.server == 5;
+        s.TakeOut(), s.Belly();
+        s.f.active = false, s.Run(5);
+        const bool dip = s.r.carried && s.cancels == 0;
+        s.Run(60);
+        const bool gone = !s.r.drawn && s.cancels == 1;
+        s.f.active = true, s.f.hand[0].squeeze = 0, s.Run(2);
+        Check(kept && worked && dip && gone && s.r.mag == m26::Mag::kOut && s.r.belly, "12 away and back: the fired case still in it, a frame's dip loses nothing, its magazine still out");
+        Sim q(1);
+        q.Fire();
+        q.f.active = false, q.Run(60), q.server = 6, q.f.active = true, q.Run(2);
+        Check(q.r.ready && q.r.mag == m26::Mag::kIn, "12 back with another kit's: a new one");
+    }
+    {
+        Sim s(6);
+        s.Fire();
+        s.late = 60;
+        s.OnMag(), s.Slide(0, 0.04f), s.Slide(0.04f, 0), s.f.hand[0].squeeze = 0, s.Run(200);
+        const bool tapped = s.outs == 1 && s.ins == 1 && s.server == 5 && !s.r.ready && s.reloads == 0;
+        s.Rack();
+        Check(tapped && s.r.ready, "13 the magazine out and in again before the server answers: the handle's still to be pulled");
+        Sim q(4);
+        q.late = 60;
+        q.TakeOut(), q.Fire();
+        Check(q.fires == 1 && !q.r.ready, "13 the one in the chamber fired before the server has answered");
+        Sim h(1);
+        h.f.gunHand = 0;
+        h.Fire();
+        h.f.hand[1].middle[0] = -m26::kHandleAt[0], h.f.hand[1].middle[1] = m26::kHandleAt[1], h.f.hand[1].middle[2] = m26::kHandleAt[2], h.f.hand[1].squeeze = 1, h.Run(2);
+        Check(h.r.hold == m26::Hand::kFree, "14 the right hand on the launcher's other side has no handle there");
     }
     std::printf("%d checks, %d failed\n", g_checks, g_failed);
     return g_failed != 0;
