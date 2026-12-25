@@ -39,7 +39,7 @@ int main() {
         const Irons* i = On(r.body, false);
         same = same && i && i->muzzleZ == r.sights[2];
     }
-    Check(same, "each with a rows header at its muzzle distance there, so a bullet starts as far out as before");
+    Check(same, "each at the muzzle distance its rows header gives, so a bullet starts as far out as before");
     Check(On(12456, false) && On(12456, false)->muzzleZ == 1.004f, "the Mk11 (its row is in skin.cpp, 1.004)");
     float at[3];
     AtMuzzle(*On(18435, false), at);

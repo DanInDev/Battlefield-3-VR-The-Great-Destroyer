@@ -60,6 +60,7 @@
 #include "stance.h"
 #include "togetherdraw.h"
 #include "togetherpolicy.h"
+#include "underbarrel.h"
 #include "worldmarks_draw.h"
 #include "vrsettings_draw.h"
 #include "tracking.h"
@@ -6958,7 +6959,10 @@ void MagazineTap(bool fromScript, bool fromPouch) {
         Log("Input: %s: the revolver's cylinder release pushed", button);
         return;
     }
-    if (!skin::RifleInHand()) {
+    // The launcher under the rifle selected (underbarrel.h, #78): the server counts the magazine for the launcher, so the M416's stays in; as a gun with none by hand.
+    gunslots::Slots slots;
+    const bool launcher = posebridge::GunSlots(slots) && underbarrel::Selected(slots);
+    if (!skin::RifleInHand() || launcher) {
         // The train pistol with its magazine by hand (build\pistol.txt "mag 1"): X is its magazine release (hands.cpp).
         if (hands::PistolMagazineTap(fromScript))
             return;
