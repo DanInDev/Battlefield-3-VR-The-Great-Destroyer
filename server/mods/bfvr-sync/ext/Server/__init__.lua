@@ -1935,7 +1935,16 @@ Events:Subscribe('Engine:Update', function(deltaTime)
 		local down = (move == 'crouch' or move == 'walk') and math.floor(stand.clock / 2) % 2 == 0
 		pcall(function()
 			stand.input:SetLevel(EntryInputActionEnum.EIAStrafe, side)
-			stand.input:SetLevel(EntryInputActionEnum.EIACrouch, down and 1 or 0)
+			-- (There's no EIACrouch: the nil name threw here, so 'crouch' never crouched and nothing after it ran, 2026-12-26. The pose itself.)
+			if stand.down ~= down then
+				stand.down = down
+				local player = PlayerManager:GetPlayerByName(STAND)
+				if player ~= nil and player.soldier ~= nil then
+					player.soldier:SetPose(down and CharacterPoseType.CharacterPoseType_Crouch or CharacterPoseType.CharacterPoseType_Stand, true, true)
+				end
+			end
+		end)
+		pcall(function()
 			if stand.driveFor ~= nil then
 				stand.driveFor = stand.driveFor - deltaTime
 				local on = stand.driveFor > 0
