@@ -96,7 +96,7 @@ inline constexpr Named kNames[] = {
     // Tracks, and wheeled armour with a turret: the driver aims the gun.
     {"m1a2", Kind::kTracked}, {"m1abrams", Kind::kTracked}, {"t90", Kind::kTracked}, {"t-90", Kind::kTracked}, {"lav25", Kind::kTracked},
     {"lav_ad", Kind::kTracked}, {"btr90", Kind::kTracked}, {"btr-90", Kind::kTracked}, {"bmp2", Kind::kTracked}, {"bmp-2", Kind::kTracked},
-    {"aav", Kind::kTracked}, {"9k22", Kind::kTracked}, {"tunguska", Kind::kTracked}, {"m1128", Kind::kTracked}, {"sprut", Kind::kTracked},
+    {"9k22", Kind::kTracked}, {"tunguska", Kind::kTracked}, {"m1128", Kind::kTracked}, {"sprut", Kind::kTracked},
     // Helicopters.
     {"ah1z", Kind::kHelicopter}, {"mi28", Kind::kHelicopter}, {"mi-28", Kind::kHelicopter}, {"ah6", Kind::kHelicopter}, {"z-11", Kind::kHelicopter},
     {"z11", Kind::kHelicopter}, {"venom", Kind::kHelicopter}, {"uh1y", Kind::kHelicopter}, {"ka-60", Kind::kHelicopter}, {"ka60", Kind::kHelicopter},
@@ -104,7 +104,7 @@ inline constexpr Named kNames[] = {
     {"f16", Kind::kJet}, {"f18", Kind::kJet}, {"f35", Kind::kJet}, {"a10", Kind::kJet}, {"a-10", Kind::kJet}, {"su-25", Kind::kJet}, {"su25", Kind::kJet},
     {"su-35", Kind::kJet}, {"su35", Kind::kJet},
     // Wheels.
-    {"growler", Kind::kCar}, {"vdv", Kind::kCar}, {"humvee", Kind::kCar}, {"hmmwv", Kind::kCar}, {"vodnik", Kind::kCar}, {"rhib", Kind::kCar},
+    {"growler", Kind::kCar}, {"vdv", Kind::kCar}, {"humvee", Kind::kCar}, {"hmmwv", Kind::kCar}, {"vodnik", Kind::kCar}, {"rhib", Kind::kCar}, {"aav", Kind::kCar},
     {"dpv", Kind::kCar}, {"skidloader", Kind::kCar},
 };
 
@@ -113,9 +113,11 @@ inline Kind KindOf(const char* name, int entry, bool controls) {
     if (!name || !controls)
         return Kind::kNone;
     // The gun on an open jeep's roof: the Growler's second seat (seen 2026-12-26) and the VDV buggy's; the one on a boat's bow. Not the Humvee's: mountgun.h's.
+    // An AAV's driver has a periscope and no gun: the turret is the second seat's (2026-12-26).
     // An attack helicopter's second seat: the gun under its nose (the Mi-28's seen 2026-12-26, #155; the AH-1Z's taken to be the same).
     if (entry == 1)
         return Has(name, "growler") || Has(name, "vdv") || Has(name, "rhib")     ? Kind::kGunner
+               : Has(name, "aav")                                                 ? Kind::kLauncher
                : Has(name, "ah1z") || Has(name, "mi28") || Has(name, "mi-28") ? Kind::kHelmet
                                                                                  : Kind::kNone;
     if (entry != 0)

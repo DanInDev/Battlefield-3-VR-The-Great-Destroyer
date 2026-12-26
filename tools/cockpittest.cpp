@@ -56,6 +56,7 @@ void Seats() {
     Check(KindOf("Vehicles/TOW2/TOW2", 0, true) == Kind::kLauncher && KindOf("Kornet", 0, true) == Kind::kLauncher &&
               KindOf("Vehicles/Pantsir/Pantsir-S1", 0, true) == Kind::kLauncher && KindOf("Vehicles/Centurion_C-RAM/Centurion_C-RAM", 0, true) == Kind::kLauncher,
           "7 a launcher's and a ground anti-air gun's grip");
+    Check(KindOf("vehicles/aav-7a1/aav-7a1_Mesh", 0, true) == Kind::kCar && KindOf("vehicles/aav-7a1/aav-7a1_Mesh", 1, true) == Kind::kLauncher, "7c an AAV: driven like a car, its turret the second seat's");
     Check(CameraIsTheSeats(true, true) && !CameraIsTheSeats(true, false) && !CameraIsTheSeats(false, true), "7b a seat's camera is the seat's on a server, in the campaign maybe a scene's");
     Check(KindOf("vehicles/something_new", 0, true) == Kind::kNone && KindOf(nullptr, 0, true) == Kind::kNone, "8 a name not known, or none: as before");
     Check(Rides(Kind::kTracked) && !Rides(Kind::kNone) && Rides(Kind::kJet), "9 an armoured driver rides in the turret, no cockpit rides nothing");
