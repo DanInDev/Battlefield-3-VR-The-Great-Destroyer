@@ -10,6 +10,8 @@ sim 0 left squeeze 0
 sim 0 right squeeze 0
 sim 0 left -0.35 -0.55 -0.25 0 0 0
 sim 0 right 0.2 -0.5 -0.3 0 0 0
+rcon bfvr.sync stand beside me m1abrams
+wait 3
 rcon bfvr.sync stand seat 0 me m1abrams
 log 8 Cockpit: an armoured driver's: vehicles/m1a2
 log 5 Cockpit: sat down
