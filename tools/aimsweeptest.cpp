@@ -742,6 +742,15 @@ int main() {
             const bool ok = f.Step(0.35f, 0.0f, 0.0f, 0.0f, t);
             follows = follows && (ok || t >= 3700), doubts = doubts || !ok;
         }
+        // A long burst kicks the view about, 10 degrees off: kept. Dead ahead, the view 6 aside and still: said nothing of, but doubted once it was told.
+        aimrules::SeatFollow burst, untold, seen;
+        bool kept = true, quiet = true, caught = false;
+        for (unsigned t = 1; t < 3000; t += 14) {
+            kept = kept && burst.Step(0.35f, 0.0f, 0.35f, 0.17f + 0.01f * ((t / 14) % 2), t, true);
+            quiet = quiet && untold.Step(0.0f, 0.0f, 0.105f, 0.08f, t);
+            caught = caught || !seen.Step(0.0f, 0.0f, 0.105f, 0.08f, t, true);
+        }
+        follows = follows && kept && quiet, doubts = doubts && caught;
         Report("1c", "SeatFollow", follows && doubts, "a look the camera comes to is kept %d; one it doesn't is doubted %d", follows, doubts);
     }
     // 2
