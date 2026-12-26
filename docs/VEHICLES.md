@@ -27,6 +27,7 @@ The plan for driving, flying and gunning in VR, what is built, and what has to b
 | Helicopter | Right hand the stick (pitch and roll), left hand the collective, which stays where it is left. The left thumb sideways is the pedals. Right trigger fires |
 | Jet | Right hand the stick, left hand the throttle, which stays where it is left. The left thumb sideways is the rudder. Right trigger fires |
 | Tank, IFV, AA driver | You sit in the turret with the game's sight box standing still before you. The right hand closes on a gunner's grip: tipped to a side it turns the turret, tipped back it lifts the gun, the further the faster. The left thumb drives, the right trigger fires (#142) |
+| The roof gun worked from a screen inside: the second seat of a tank, an IFV, the armoured Humvee, the Vodnik | The screen stands still before you and shows what the gun sees. The right hand's grip turns and lifts it as a turret's, the right trigger fires (#159) |
 | A jeep's roof gun (Growler, VDV Buggy) | The jeep stands solid around you and turns with the road; swinging the gun turns only the gun. Close the right hand and point: the gun swings to where the hand points, 73 degrees a second at the most, and stays there with the jeep as it turns. Let go, it keeps its direction in the world, as the game has it. Right trigger fires (#145) |
 | Boat (RHIB) | Driven like a jeep: the wheel, right trigger throttle, left trigger back. Its bow gun is the jeep's roof gun. A passenger keeps his own gun and his hands (#157) |
 | AAV | The driver sits at his periscope and drives it like a jeep; the second seat has the turret, turned and lifted by the right hand's grip as the TOW (#157) |
@@ -70,7 +71,9 @@ an ordinary controller's input: the mod writes nothing into the vehicle.
 | Boat (`tools/scenarios/boat.txt`, Noshahr Canals) | both hands take the wheel, throttle and back and a third of the lock reach the game; the boat ran and turned. Its bow gun rested within a degree of the hand 30 right and 10 up, and 60 left, the boat still in the picture. Before, the mod took the boat's camera for a cutscene's and the hands took nothing |
 | AAV, both seats | driven by the wheel; the grip turns the turret, lifts the gun, the trigger fires |
 | A Growler's roof gun held 20 aside, VR_Stand driving in circles, up to 64 degrees a second | 17 to 21 degrees all the way; before 2026-12-26's fix it fell 12 behind |
-| Door guns, a Venom (`tools/scenarios/doorgun.txt`) | both doors: the gun within a degree or two of the hand at 20 and 30 aside and 10 down; with VR_Stand flying and turning at 50 degrees a second a held gun stayed within 2 degrees of where it was. At 80 a second, faster than it can turn, it swings to its stop. The Ka-60 was not sat in: its doors are taken to be as the Venom's |
+| Door guns, a Venom (`tools/scenarios/doorgun.txt`) | both doors: the gun within a degree or two of the hand at 20 and 30 aside and 10 down; with VR_Stand flying and turning at 50 degrees a second a held gun stayed within 2 degrees of where it was. At 80 a second, faster than it can turn, it swings to its stop. The Ka-60's two (Operation Firestorm): the same sides, the same on the ground |
+| Roof guns from a screen (`tools/scenarios/roofscreen.txt`, Tehran Highway) | M1 Abrams, LAV-25, Humvee, Vodnik: the grip turned and lifted each, the trigger fired. The T-90's and the BMP-2's were not tried: their own base's bots blow up an enemy who sits in them. An LAV-25's driver has the tank's grip |
+| Passengers (a RHIB's third seat, a Growler's) | their hands and their own rifle, aimed by the hand and fired |
 | TOW (`tools/scenarios/towgrip.txt`) | the grip turns it both ways, lifts and lowers it; the tube at one place in every picture; a picture shows the missile's sparks after the trigger. The Kornet was not sat in |
 | Getting out of a jeep | the picture faces where the cabin did, the gun is back in the hands within a third of a second, fires, and turning and walking by the sticks work; the aim's own angles are found after 1.6 s |
 | Level horizon, a Mi-28 | 0: the cabin 0 degrees off upright in four pictures, banked 6 to 14. 50: tipped 11, 16, 27 and 29 at banks of 26, 39, 60 and 62 (matched by the picture's edges, roughly). 100: the horizon level by eye in four pictures at banks of 24 to 52; in a dive the dashboard sinks to the bottom of the view |
@@ -86,13 +89,13 @@ Still to measure:
 
 1. The jeep's own wheel: where it is from the eye. `WheelConfig::centre` is a guess. Taken with both hands the middle comes
    from the hands, so only the first one-handed grab depends on it.
-2. IFVs, the Ka-60's door guns, and the bike's bars.
+2. An IFV's firing ports, and the bike's bars.
 3. The driver's arms: both gloves sit near the jeep's rim with the head turned and leaned (pictures); in motion, and in the other
    vehicles, not looked at.
 4. Whether other players see the seated head as before (#24).
 5. A head that moves in a fast vehicle: with a still head the picture steps evenly each frame; a head put on twice in the builds with the mod's own rows
    (`rowsStale`) would show as a shake.
-6. In the headset: rows 206 to 218.
+6. In the headset: rows 206 to 219.
 
 ## Later, in this order
 
