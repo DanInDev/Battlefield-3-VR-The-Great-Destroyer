@@ -122,6 +122,9 @@ void Picture() {
     viewturn::Turn(m, turn, true, 1, false, level);
     m[3] = m[7] = m[11] = 0;
     Check(same(m, want), "23 a camera with its w lanes filled the same: not made level");
+}
+
+void SeatRows() {
     // The game's own camera (the cabin is placed from it): the head alone put on it, its climb left in.
     camera::ViewTurn sits{};
     sits.head[3] = 1.0f, sits.ride = true;
@@ -327,6 +330,7 @@ int main() {
     Seats();
     Riding();
     Picture();
+    SeatRows();
     Wheels();
     Handlebars();
     Flying();
