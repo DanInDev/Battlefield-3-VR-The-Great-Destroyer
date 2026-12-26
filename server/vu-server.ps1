@@ -65,6 +65,13 @@ function Get-VuServer {
 		Where-Object { $_.CommandLine -match '(^|\s)-server(\s|$)' -and $_.CommandLine -notmatch '-crashserver' }
 }
 
+# Of these processes (ProcessId, CommandLine) the crash reporters of servers that are gone: a server's own line, -server, is in its reporter's
+# too, so the client's are left alone. $Living holds the process ids there are.
+function Select-DeadServerReporter($Processes, [int[]]$Living) {
+	@($Processes | Where-Object { $_.CommandLine -match '(^|\s)-server(\s|$)' -and $_.CommandLine -match '-crashserver' -and
+		$_.CommandLine -match '-crashpid\s+(\d+)' -and $Living -notcontains [int]$Matches[1] })
+}
+
 # VU's crash reporters (vu.exe ... -crashserver N -crashpid <pid>, no window) whose process is gone.
 function Stop-OrphanReporter {
 	foreach ($reporter in @(Get-CimInstance Win32_Process -Filter "Name = 'vu.exe'" | Where-Object { $_.CommandLine -match '-crashpid\s+(\d+)' })) {
@@ -297,6 +304,12 @@ switch ($Action) {
 		}
 		$running = @(Get-VuServer)
 		if ($running.Count) { throw "A VU server is already running (pid $($running.ProcessId -join ', '))." }
+		# A crashed server's "VU Error" window held the next server's start up until it was closed (2026-12-26, #144).
+		$vuProcesses = @(Get-CimInstance Win32_Process -Filter "Name = 'vu.exe' OR Name = 'vu.com'")
+		foreach ($reporter in @(Select-DeadServerReporter $vuProcesses @(Get-Process | ForEach-Object { $_.Id }))) {
+			Stop-Process -Id $reporter.ProcessId -Force -ErrorAction SilentlyContinue
+			Write-Host "Closed the error window of a server that crashed (pid $($reporter.ProcessId))."
+		}
 		if (Get-Process bf4 -ErrorAction SilentlyContinue) { Write-Warning 'bf4.exe is running: both games on one PC may be slow.' }
 		$process = Start-Process -FilePath $VuPath -ArgumentList (Get-ServerArguments) -WorkingDirectory (Split-Path $VuPath) -PassThru
 		Write-Host "VU server started (pid $($process.Id)), unlisted, RCON on 127.0.0.1:$RconPort. Logs: $(Join-Path $InstancePath 'logs')"
