@@ -752,7 +752,7 @@ LONG CALLBACK OnException(EXCEPTION_POINTERS* info) {
         const ViewTurnState& view = g_view[g_viewIndex.load(std::memory_order_acquire)];
         float local[4];
         if (view.active)
-            ViewTurnLocal(m, view.turn, local);
+            LocalOf(m, view.turn, local);  // (riding: the seat's pitch and roll stay in it, or the cabin tipped out of the picture)
         if (watched == g_weaponAddress.load(std::memory_order_relaxed)) {
             // As the game wrote it, built from the real look angles (aim.cpp tells them by it).
             g_weaponBuilds.fetch_add(1, std::memory_order_acq_rel);
