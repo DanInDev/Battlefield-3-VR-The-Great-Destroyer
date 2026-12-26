@@ -395,15 +395,15 @@ void Gunner() {
     Out o = play(5);
     Check(o.on && o.look && o.fire && o.leftY == 0 && o.rightX == 0 && gun.right == 0.4f, "106 no hand on the gun: it rests, the trigger fires");
     roof.in.leftY = 0;
-    roof.in.hand[1].turn = Turned({0, 1, 0}, 0.3f), roof.in.hand[1].squeeze = 1;
+    roof.in.hand[1].points = Turned({0, 1, 0}, 0.3f), roof.in.hand[1].squeeze = 1;
     o = play(1);
     Check(o.took[1] && o.rightX == 0 && o.rightY == 0, "107 taken wherever the hand points: nothing jumps");
-    roof.in.hand[1].turn = Turned({0, 1, 0}, 0.3f - 30 * kDeg);
+    roof.in.hand[1].points = Turned({0, 1, 0}, 0.3f - 30 * kDeg);
     o = play(1);
     Check(o.rightX == 1, "108 the hand turned 30 degrees right: full speed to the right");
     play(144);
     Check(Near(gun.right, 0.4f + 30 * kDeg, 0.01f) && Near(gun.up, 0, 0.01f), "109 ... and it stops 30 degrees further right");
-    roof.in.hand[1].turn = Mul(Turned({0, 1, 0}, 0.3f - 30 * kDeg), Turned({1, 0, 0}, 15 * kDeg));
+    roof.in.hand[1].points = Mul(Turned({0, 1, 0}, 0.3f - 30 * kDeg), Turned({1, 0, 0}, 15 * kDeg));
     play(144);
     Check(Near(gun.up, 15 * kDeg, 0.01f) && Near(gun.right, 0.4f + 30 * kDeg, 0.01f), "110 lifted 15 degrees: the gun lifts as much");
     roof.in.gunKnown = false;
@@ -411,9 +411,9 @@ void Gunner() {
     roof.in.hand[1].squeeze = 0;
     o = play(1);
     Check(o.left[1] && o.rightX == 0, "112 let go: it stays");
-    gun.right = 170 * kDeg, roof.in.hand[1].turn = {}, roof.in.hand[1].squeeze = 1;
+    gun.right = 170 * kDeg, roof.in.hand[1].points = {}, roof.in.hand[1].squeeze = 1;
     play(1);
-    roof.in.hand[1].turn = Turned({0, 1, 0}, -20 * kDeg);
+    roof.in.hand[1].points = Turned({0, 1, 0}, -20 * kDeg);
     play(144);
     Check(Near(Wrap(gun.right - 190 * kDeg), 0, 0.01f), "113 over the back the short way");
 }

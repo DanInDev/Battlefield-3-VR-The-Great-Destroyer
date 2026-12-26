@@ -220,6 +220,7 @@ struct Hand {
     float squeeze = 0.0f;
     V at;
     Q turn;
+    Q points;  // where its controller points (the aim pose; the grip's own ahead is tilted far down from it)
 };
 // A grip closed past kClose and open under kOpen; fresh the frame it closes. A hand that came into the seat closed has closed on nothing.
 constexpr float kClose = 0.6f, kOpen = 0.4f;
@@ -375,7 +376,7 @@ inline void StepPointed(Pointed& p, const Hand& hand, const Grip& grip, bool fre
         p.held = false;
         return;
     }
-    const Aim now = AimOf(Rotate(hand.turn, {0.0f, 0.0f, -1.0f}));
+    const Aim now = AimOf(Rotate(hand.points, {0.0f, 0.0f, -1.0f}));
     if (fresh && known && std::fabs(now.up) < kGunUpMost)
         p.held = true, p.hand = now, p.gun = gun;
     if (!p.held || !known || std::fabs(now.up) >= kGunUpMost)
