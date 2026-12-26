@@ -476,7 +476,9 @@ void Frame() {
     // The gunner's arms for each eye (weapon.txt "seatarms"): in a seat the player controls told by its vehicle's measured name (the Humvee's), or with
     // "any" in every seat he controls, whatever seatfix says (skin.cpp's SeatBody); said once a seat while the switch is on.
     const int armsAsked = g_seatArms.load(std::memory_order_relaxed);
-    const int arms = mountgun::ArmsSeat(g_seat, g_seatArmsAny.load(std::memory_order_relaxed)) ? armsAsked : 0;
+    // In a cockpit seat (#140) too: the driver's own body and hands had no depth beside the wheel they hold (#161).
+    const bool cockpitSeat = !cockpit::OwnHands(g_cockpit.load(std::memory_order_relaxed));
+    const int arms = cockpitSeat || mountgun::ArmsSeat(g_seat, g_seatArmsAny.load(std::memory_order_relaxed)) ? armsAsked : 0;
     g_armsMode.store(arms, std::memory_order_relaxed);
     if (!mountgun::ControlsVehicle(g_seat) || !armsAsked) {
         g_saidArms = -1;
@@ -486,7 +488,8 @@ void Frame() {
             // (which way it came: the proven seat's by default, or the test word "any": the truck's told by its name but not proven yet is a test too,
             // never "measured" alone: the review of lane-next-1202, its third finding)
             Log("Mounted gun: seatarms %d in this seat (%s): the gunner's own first-person arms %s", arms,
-                mountgun::ArmsSeat(g_seat, false)
+                cockpitSeat ? "a cockpit's: on by default"
+                : mountgun::ArmsSeat(g_seat, false)
                     ? "told by its vehicle's measured name, its moving-head check passed: on by default"
                 : mountgun::NamedNotProven(g_seat)
                     ? "seatarms ... any: a test; told by its vehicle's name from the game's data, its moving-head check not passed yet, docs/research/mounted_gun.md 18"
