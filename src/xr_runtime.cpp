@@ -3531,7 +3531,7 @@ void BuildStereo(ID3D11Texture2D* back, const D3D11_TEXTURE2D_DESC& desc, XrTime
                     const float sy = std::sin(yaw / 2), cy = std::cos(yaw / 2), sp = std::sin(pitch / 2), cp = std::cos(pitch / 2);  // (the hand's aim in the room, as on foot)
                     const cockpit::Aim to = cockpit::LookInHull(turn.hullRows, shown, cockpit::ToSeat(ride, cockpit::Q{cy * sp, sy * cp, -sy * sp, cy * cp}));
                     float gameYaw = 0.0f, gamePitch = 0.0f;
-                    const bool game = camera::GameWeaponAngles(gameYaw, gamePitch);
+                    const bool game = camera::SeatCameraAngles(gameYaw, gamePitch);  // (the weapon camera isn't always read in a seat)
                     const cockpit::Aim now = game ? cockpit::GunInHull(turn.hullRows, gameYaw, gamePitch) : cockpit::Aim{};
                     aim::PointSeated(to.right, to.up, game, now.right, now.up);
                     if (static ULONGLONG s_at = 0; GetTickCount64() - s_at >= 1000) {
