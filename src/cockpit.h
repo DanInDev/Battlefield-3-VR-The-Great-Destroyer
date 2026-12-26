@@ -604,7 +604,8 @@ inline void StepPointed(Pointed& p, const Hand& hand, const Grip& grip, bool fre
         p.held = true, p.hand = now, p.gun = gun;
     if (!p.held || !known || std::fabs(now.up) >= kGunUpMost)
         return;  // (not known this moment: the gun rests)
-    const float to = Wrap(p.gun.right + now.right - p.hand.right);
+    // (With stops: turned past one the hand leans on it, never round to the other side.)
+    const float turned = Wrap(now.right - p.hand.right), to = around ? Wrap(p.gun.right + turned) : p.gun.right + turned;
     right = GunSpeed(around ? Wrap(to - gun.right) : to - gun.right);
     up = GunSpeed(p.gun.up + now.up - p.hand.up - gun.up);
 }
