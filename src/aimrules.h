@@ -118,6 +118,24 @@ inline bool SeatedLook(const uint32_t* words, float right, float up, float& yaw,
     return SlotWords(words, yaw, pitch, true) && std::fabs(yaw) > 1e-6f && std::fabs(std::remainder(yaw - right, 6.2831853f)) < 0.02f && std::fabs(pitch - up) < 0.02f;
 }
 
+// Whether the look written in a passenger's seat is the one the game reads: its camera comes to where the hand points. Each weapon has a look of its own (#98),
+// and in the seat too the one known may be another's (a RHIB, 2026-12-26: written for a whole ride, the rounds dead ahead). The camera is told only as it
+// moves, so one that stands still counts as it last was; a hand near dead ahead says nothing. Off for kDoubt ms: false, looked for anew.
+struct SeatFollow {
+    static constexpr float kNear = 0.105f;     // 6 degrees: a burst's kick and the tick behind the hand are less
+    static constexpr unsigned kDoubt = 700;    // ms
+    unsigned long long offSince = 0;
+    bool Step(float handRight, float handUp, float gameRight, float gameUp, unsigned long long now) {
+        const auto apart = [](float a, float b) { return std::fabs(std::remainder(a - b, 6.2831853f)); };
+        const bool ahead = apart(handRight, 0.0f) < kNear && std::fabs(handUp) < kNear;
+        if (ahead || (apart(handRight, gameRight) < kNear && std::fabs(handUp - gameUp) < kNear))
+            offSince = 0;
+        else if (!offSince)
+            offSince = now;
+        return !offSince || now - offSince < kDoubt;
+    }
+};
+
 // The look the aim writes to is still the one that proved itself: the row's shape, and the first word it had then (0: it hadn't the shape, not judged).
 // A gun replaced on a server frees its look, and the game makes a component of the soldier in its place, whose place among the others is the byte the yaw
 // begins at. Written there for the second a mismatch is allowed, the game took a component from outside the list and crashed (vu.exe+D8C3E2, #137: in the

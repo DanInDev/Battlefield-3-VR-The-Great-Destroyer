@@ -733,6 +733,16 @@ int main() {
                           !aimrules::SeatedLook(seat, kYaw + 0.05f, kPitch, y, p) && !aimrules::SeatedLook(seat, kYaw, kPitch + 0.05f, y, p) &&
                           !aimrules::SeatedLook(good, kYaw, kPitch, y, p);
         Report("1b", "SlotWords, seated", apart && told, "a passenger's shape told from the one on foot %d; by the game camera %d", apart, told);
+        // Followed: the hand 20 degrees aside and the camera with it, a tick behind, kicked by a burst; not, with the camera dead ahead for 0.7 s.
+        aimrules::SeatFollow f;
+        bool follows = true, doubts = false;
+        for (unsigned t = 1; t < 3000; t += 14)
+            follows = follows && f.Step(0.35f, 0.0f, 0.35f - 0.06f * ((t / 14) % 2), 0.05f, t) && f.Step(0.02f, 0.02f, 3.0f, 0.5f, t);
+        for (unsigned t = 3000; t < 4000; t += 14) {
+            const bool ok = f.Step(0.35f, 0.0f, 0.0f, 0.0f, t);
+            follows = follows && (ok || t >= 3700), doubts = doubts || !ok;
+        }
+        Report("1c", "SeatFollow", follows && doubts, "a look the camera comes to is kept %d; one it doesn't is doubted %d", follows, doubts);
     }
     // 2
     {

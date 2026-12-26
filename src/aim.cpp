@@ -2563,6 +2563,17 @@ bool PointSeated(float right, float up, bool gameKnown, float gameRight, float g
     if (!g_seatSearching.load())
         for (int k = 0; k < 4; ++k)
             write(g_seatFound[k].load(), g_seatWord[k].load());
+    static aimrules::SeatFollow s_follow;
+    if (sat)
+        s_follow = {};
+    if (written && !s_follow.Step(right, up, gameRight, gameUp, now)) {
+        if (static ULONGLONG s_doubtSaid = 0; now - s_doubtSaid > 3000) {
+            s_doubtSaid = now;
+            Log("Aim: in a passenger's seat: the game's view stays at %.0f right, %.0f up with the hand at %.0f right, %.0f up: the look written isn't the one it reads (another weapon's)",
+                gameRight * kRadToDeg, gameUp * kRadToDeg, right * kRadToDeg, up * kRadToDeg);
+        }
+        written = 0;  // (looked for below, by the seat's shape)
+    }
     static int s_said = -1;
     if (sat)
         s_said = -1;
