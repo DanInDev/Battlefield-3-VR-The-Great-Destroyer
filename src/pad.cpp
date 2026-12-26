@@ -1,8 +1,6 @@
 #include "gamebase.h"
 #include "pad.h"
 
-#include "cockpit.h"
-
 #include <windows.h>
 #include <unknwn.h>
 #include <MinHook.h>
@@ -18,8 +16,10 @@
 #include "config.h"
 #include "gamebuild.h"
 #include "globalpad.h"
+#include "keybind.h"
 #include "latepad.h"
 #include "log.h"
+#include "padmath.h"
 
 namespace {
 
@@ -38,6 +38,7 @@ std::atomic<ULONGLONG> g_rumbleAt{0};
 std::atomic<unsigned> g_rumbleCalls{0}, g_rumbleOn{0};  // (the log's: calls, and calls with a motor turning)
 
 std::atomic<SHORT> g_x{0}, g_y{0};
+std::atomic<WORD> g_triggers{0};  // a vehicle's: the left trigger in the low byte, the right in the high; let go with the stick
 std::atomic<ULONGLONG> g_setAt{0};  // when the mod last set the stick (it lets go if that stops)
 std::atomic<SHORT> g_lookX{0}, g_lookY{0};
 std::atomic<ULONGLONG> g_lookAt{0};  // (the right stick's the same)
@@ -191,7 +192,7 @@ struct GuardedReader {
 // The controller made after the game's start (latepad.h): on the input's own thread, before one update of the game's pad.
 using PadUpdateFn = void(__fastcall*)(void*, void*, float, bool);
 PadUpdateFn g_padUpdate = nullptr;
-std::atomic<bool> g_lateDone{false};
+std::atomic<bool> g_lateDone{false}, g_late{false};
 void __fastcall PadUpdate(void* self, void* edx, float dt, bool more) {
     if (!g_lateDone.exchange(true)) {
         latepad::Manager m{};
@@ -199,6 +200,7 @@ void __fastcall PadUpdate(void* self, void* edx, float dt, bool more) {
         if (look == latepad::Look::kAdd) {
             AddController(gamebuild::Ptr(kPadCallback), gamebuild::Ptr(latepad::kManager));
             const bool picked = reinterpret_cast<bool(__cdecl*)()>(gamebuild::Ptr(latepad::kPick))();
+            g_late.store(picked);
             Log("Pad: the game's pad %s", picked ? "reads it from now on" : "didn't take it (walking on W/A/S/D)");
         } else {
             Log("Pad: none added after all: %s", latepad::Say(look));
@@ -268,6 +270,9 @@ DWORD WINAPI GetState(DWORD index, XINPUT_STATE* state) {
         state->Gamepad.sThumbRX = g_lookX.load(std::memory_order_relaxed);
         state->Gamepad.sThumbRY = g_lookY.load(std::memory_order_relaxed);
     }
+    const WORD triggers = active ? g_triggers.load(std::memory_order_relaxed) : WORD{0};
+    state->Gamepad.bLeftTrigger = std::max(state->Gamepad.bLeftTrigger, static_cast<BYTE>(triggers & 0xFF));
+    state->Gamepad.bRightTrigger = std::max(state->Gamepad.bRightTrigger, static_cast<BYTE>(triggers >> 8));
     state->Gamepad.wButtons |= buttons;
     return ERROR_SUCCESS;
 }
@@ -488,14 +493,25 @@ void Install() {
     HookEnumDevices();
 }
 
+// The player's own dead zone (padmath.h), read from his profile once.
+static float DeadZone() {
+    static float s_dead = -1.0f;
+    if (s_dead < 0.0f) {
+        float is = 0.0f;
+        const bool read = keybind::ProfileNumber("GstInput.Deadzone", is) && is >= 0.0f && is < 0.9f;
+        s_dead = read ? is : padmath::kDeadZone;
+        Log("Pad: the game's dead zone on its sticks: %.2f%s", s_dead, read ? " (the player's own setting)" : " (not in his profile: taken as XInput's)");
+    }
+    return s_dead;
+}
+
 bool SetLook(float x, float y) {
     if (!g_tried)
         g_hooked = Hook();
     if (!g_hooked)
         return false;
-    constexpr float kDead = XINPUT_GAMEPAD_RIGHT_THUMB_DEADZONE / 32767.0f;
     float px = 0.0f, py = 0.0f;
-    cockpit::PadStick(x, y, kDead, px, py);
+    padmath::Stick(x, y, DeadZone(), px, py);
     const SHORT sx = static_cast<SHORT>(px * 32767.0f), sy = static_cast<SHORT>(py * 32767.0f);
     if (g_lookX.exchange(sx) != sx || g_lookY.load() != sy)
         ++g_packet;
@@ -505,14 +521,15 @@ bool SetLook(float x, float y) {
     return readAt && now - readAt < kReadWithin;
 }
 
-bool SetMove(float x, float y, bool each) {
+bool SetMove(float x, float y, bool vehicle) {
     if (!g_tried)
         g_hooked = Hook();
     if (!g_hooked)
         return false;
     // Past the game's own dead zone (XInput's usual 24% of the range) as soon as the stick moves
     // at all, then on to full: a small push walks slowly rather than not at all.
-    constexpr float kGameDeadZone = XINPUT_GAMEPAD_LEFT_THUMB_DEADZONE / 32767.0f;
+    // (The player's own dead zone where the mod made the controller late: a server's client. The campaign's walk stays as it was tuned.)
+    const float kGameDeadZone = g_late.load(std::memory_order_relaxed) ? DeadZone() : XINPUT_GAMEPAD_LEFT_THUMB_DEADZONE / 32767.0f;
     const float length = std::sqrt(x * x + y * y);
     SHORT sx = 0, sy = 0;
     if (length > 0.001f) {
@@ -520,14 +537,16 @@ bool SetMove(float x, float y, bool each) {
         sx = static_cast<SHORT>(std::clamp(x * scale, -32767.0f, 32767.0f));
         sy = static_cast<SHORT>(std::clamp(y * scale, -32767.0f, 32767.0f));
     }
-    if (each) {
-        float px = 0.0f, py = 0.0f;
-        cockpit::PadStick(x, y, kGameDeadZone, px, py);
-        sx = static_cast<SHORT>(px * 32767.0f), sy = static_cast<SHORT>(py * 32767.0f);
+    WORD triggers = 0;
+    if (vehicle) {
+        const padmath::Vehicle v = padmath::Drive(x, y, DeadZone());
+        sx = static_cast<SHORT>(v.stickX * 32767.0f), sy = 0;
+        triggers = static_cast<WORD>(v.brake | v.throttle << 8);
     }
-    if (sx != g_x.load() || sy != g_y.load()) {
+    if (sx != g_x.load() || sy != g_y.load() || triggers != g_triggers.load()) {
         g_x = sx;
         g_y = sy;
+        g_triggers = triggers;
         ++g_packet;
     }
     const ULONGLONG now = GetTickCount64();

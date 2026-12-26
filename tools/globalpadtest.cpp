@@ -7,13 +7,16 @@
 //   3e-3h the same against build\bf3_mem_20261210_update.exe (the 2026-12-10 update), by its own places and bytes (gamebuild.h)
 //   4  the time a look takes
 //   5  a controller made after the game's start (latepad.h): what each state of the game's list of devices is taken as
-//   5h the same against VU's running client (build\\vu_mem.exe, SKIP without it): its code as read, looked already
+//   5l the same against VU's running client (build\\vu_mem.exe, SKIP without it): its code as read, looked already
+//   6  what the controller gives the game (padmath.h), through the game's own dead zone as its code has it: the number meant comes out
 // Usage: globalpadtest
 // The exit code is the number of failed checks.
 
 #include <windows.h>
 
+#include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstdarg>
 #include <cstdint>
 #include <cstdio>
@@ -24,6 +27,7 @@
 
 #include "../src/globalpad.h"
 #include "../src/latepad.h"
+#include "../src/padmath.h"
 
 namespace {
 
@@ -437,6 +441,45 @@ void Late() {
            latepad::Say(real), (got.end - got.first) / 4, got.pads);
 }
 
+// The game's dead zone on one stick (0x00FCB7C0), its whole numbers and all.
+void Game(int& x, int& y, float dead) {
+    const double r = static_cast<float>(std::sqrt(static_cast<double>(x) * x + static_cast<double>(y) * y)) / 32767.0;
+    if (r <= dead) {
+        x = y = 0;
+        return;
+    }
+    const double k = (r - dead) / (1.0 - dead) / r;
+    x = std::clamp(static_cast<int>(x * k), -32768, 32767), y = std::clamp(static_cast<int>(y * k), -32768, 32767);
+}
+
+void Given() {
+    float worst = 0.0f, worstX = 0.0f, worstY = 0.0f, worstDead = 0.0f;
+    int n = 0;
+    for (float dead : {0.0f, 0.1f, 0.24f, 0.3f, 0.5f})
+        for (int i = -20; i <= 20; ++i)
+            for (int j = -20; j <= 20; ++j, ++n) {
+                const float x = i / 20.0f, y = j / 20.0f;
+                float gx = 0.0f, gy = 0.0f;
+                padmath::Stick(x, y, dead, gx, gy);
+                int ix = static_cast<short>(gx * 32767.0f), iy = static_cast<short>(gy * 32767.0f);
+                Game(ix, iy, dead);
+                const float off = std::max(std::fabs(ix / 32767.0f - x), std::fabs(iy / 32767.0f - y));
+                if (off > worst)
+                    worst = off, worstX = x, worstY = y, worstDead = dead;
+            }
+    Report("6a", "any stick at any dead zone: the game reads it as meant, both axes whole at once too", worst < 0.001f, "%d sticks, off by %.5f at the most (%.2f, %.2f at %.2f)",
+           n, worst, worstX, worstY, worstDead);
+    const padmath::Vehicle go = padmath::Drive(0.25f, 1.0f, 0.3f), back = padmath::Drive(-1.0f, -0.5f, 0.3f), rest = padmath::Drive(0.0f, 0.0f, 0.3f);
+    int ix = static_cast<short>(go.stickX * 32767.0f), iy = 0;
+    Game(ix, iy, 0.3f);
+    Report("6b", "all of the throttle takes nothing from a quarter of the lock", go.throttle == 255 && go.brake == 0 && std::fabs(ix / 32767.0f - 0.25f) < 0.001f,
+           "throttle %d, brake %d, the wheel read as %.3f", go.throttle, go.brake, ix / 32767.0f);
+    Report("6c", "back is the brake's trigger, half of it", back.brake == 128 && back.throttle == 0 && back.stickX == -1.0f, "throttle %d, brake %d, the stick %.3f",
+           back.throttle, back.brake, back.stickX);
+    const padmath::Vehicle nan = padmath::Drive(NAN, NAN, 0.3f);
+    Report("6d", "nothing, or no number: all at rest", !rest.brake && !rest.throttle && rest.stickX == 0.0f && !nan.brake && !nan.throttle && nan.stickX == 0.0f, "");
+}
+
 }  // namespace
 
 int main() {
@@ -446,6 +489,7 @@ int main() {
     Real(L"bf3_mem_20261210_update.exe", gamebuild::kUpdate1210, {"3e", "3f", "3g", "3h"});
     Time();
     Late();
+    Given();
     std::printf("\n%d checks, %d failed, %d skipped\n", g_counted, g_failed, g_skipped);
     return g_failed;
 }

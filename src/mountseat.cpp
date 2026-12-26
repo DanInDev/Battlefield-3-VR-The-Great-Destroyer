@@ -32,6 +32,7 @@ std::atomic<bool> g_inVehicle{false};
 std::atomic<cockpit::Kind> g_cockpit{cockpit::Kind::kNone};
 std::atomic<int> g_cockpitMode{-1};  // (weapon.txt "cockpit")
 cockpit::Ride g_ride;                // (the headset's thread)
+std::atomic<bool> g_drives{false};
 // weapon.txt "seatfix": the plain fixes' seats (mountgun::FixSeats: 0 off, 1 every seat the player controls, 2 the Humvee's alone, without the line;
 // off till the reader's first read: InVehicle)
 std::atomic<int> g_seatFix{static_cast<int>(mountgun::FixSeats::kOff)};
@@ -375,6 +376,15 @@ void Frame() {
         g_cockpit.store(kind, std::memory_order_relaxed);
     }
     g_inVehicle.store(fixes || g_cockpit.load(std::memory_order_relaxed) != cockpit::Kind::kNone, std::memory_order_relaxed);
+    {
+        // (A look that couldn't be read keeps the last for a moment: the throttle doesn't stutter.)
+        static ULONGLONG s_droveAt = 0;
+        const ULONGLONG at = GetTickCount64();
+        const bool drives = read.vehicle && read.controls && read.entry == 0;
+        if (drives)
+            s_droveAt = at;
+        g_drives.store(drives || (s_droveAt && !read.known && at - s_droveAt < 250), std::memory_order_relaxed);
+    }
     // The gunner's arms for each eye (weapon.txt "seatarms"): in a seat the player controls told by its vehicle's measured name (the Humvee's), or with
     // "any" in every seat he controls, whatever seatfix says (skin.cpp's SeatBody); said once a seat while the switch is on.
     const int armsAsked = g_seatArms.load(std::memory_order_relaxed);
@@ -484,6 +494,10 @@ bool Seated() {
 
 bool Quiet(mountgun::What w) {
     return mountgun::Quiet(State(), w);
+}
+
+bool Drives() {
+    return g_drives.load(std::memory_order_relaxed);
 }
 
 bool InVehicle() {

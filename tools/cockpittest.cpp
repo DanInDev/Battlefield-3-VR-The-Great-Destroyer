@@ -281,15 +281,6 @@ void Grips() {
     Check(g.Step(true, false) && g.Step(true, true), "91 in the cockpit it's the cockpit's, open or closed");
     Check(g.Step(false, true) && g.Step(false, true), "92 got out with the hand closed: still not the body's");
     Check(!g.Step(false, false) && !g.Step(false, true), "93 opened once: the body's again");
-    float x = 0, y = 0;
-    PadStick(1, 1, 0.24f, x, y);
-    Check(Near(x, 1) && Near(y, 1), "94 all of the throttle and all of the lock at once: both whole");
-    PadStick(0.5f, 1, 0.24f, x, y);
-    Check(Near(x, 0.5f) && Near(y, 1), "95 half the lock at full throttle: half");
-    PadStick(0.01f, 0, 0.24f, x, y);
-    Check(x > 0.24f && y == 0, "96 a touch is past the game's dead zone");
-    PadStick(0, NAN, 0.24f, x, y);
-    Check(x == 0 && y == 0, "97 nothing, or no number: the middle");
 }
 }  // namespace
 
