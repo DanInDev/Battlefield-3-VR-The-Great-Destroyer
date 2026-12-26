@@ -322,7 +322,7 @@ float RenderedFov();
 bool GameWeaponAngles(float& yaw, float& pitch);
 // The same angles of the camera the game made for a vehicle's seat, before the head is put on it (views.cpp notes its rows each build). False: none for 200 ms.
 void NoteSeatCamera(const float* rows);
-bool SeatCameraAngles(float& yaw, float& pitch);
+bool SeatCameraAngles(float& yaw, float& pitch, unsigned freshMs = 200);
 // The rows a vehicle's picture is made from in this build in place of the game camera's (ViewTurn::hull; right, up and back, three each).
 bool FrameHull(float* rows);
 // The same, written within freshMs (the mounted gun's steering asks for 80 ms: the game writes it every frame in the seat).

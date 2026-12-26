@@ -2002,8 +2002,8 @@ void NoteSeatCamera(const float* m) {
     g_seatPitch.store(-std::asin(std::clamp(m[9], -1.0f, 1.0f)), std::memory_order_relaxed);
     g_seatCameraAt.store(GetTickCount64(), std::memory_order_relaxed);
 }
-bool SeatCameraAngles(float& yaw, float& pitch) {
-    if (GetTickCount64() - g_seatCameraAt.load(std::memory_order_relaxed) > 200)
+bool SeatCameraAngles(float& yaw, float& pitch, unsigned freshMs) {
+    if (GetTickCount64() - g_seatCameraAt.load(std::memory_order_relaxed) > freshMs)
         return false;
     yaw = g_seatYaw.load(std::memory_order_relaxed), pitch = g_seatPitch.load(std::memory_order_relaxed);
     return std::isfinite(yaw) && std::isfinite(pitch);
