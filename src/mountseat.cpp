@@ -402,7 +402,6 @@ void Frame() {
         g_haveHull = false;
         uint32_t hullParts = 0;
         int doorSide = 0;
-        static ULONGLONG s_lastDoorAt = 0;
         // ("cockpit 2": the game's own camera for drivers and pilots, sway and all, to compare in the headset.)
         if (cockpit::KeepsToHull(kind) && (mode != 2 || cockpit::GunSwings(kind)) && s.ok && s.controllable) {
             const Reader read4;
@@ -414,24 +413,9 @@ void Frame() {
                 g_haveHull = cockpit::BodyFits(g_hull, yaw, pitch);
                 off = cockpit::GunInHull(g_hull, yaw, pitch), offKnown = true;
             }
-            // A door gunner faces out of his door: which side it is, his gun says once he has sat there a moment (at first the angles are still the soldier's).
-            if (cockpit::DoorGun(s.name, s.entry)) {
-                static std::uintptr_t s_heli = 0;
-                static int s_entry = -1, s_side = 0;
-                static ULONGLONG s_satAt = 0;
-                if (s.controllable != s_heli || s.entry != s_entry || at - s_lastDoorAt > 500)
-                    s_heli = s.controllable, s_entry = s.entry, s_side = 0, s_satAt = at;
-                s_lastDoorAt = at;
-                if (float yaw = 0.0f, pitch = 0.0f; !s_side && at - s_satAt > 300 && g_haveHull && camera::GameWeaponAnglesWithin(yaw, pitch, 80)) {
-                    const cockpit::Aim gun = cockpit::GunInHull(g_hull, yaw, pitch);
-                    s_side = cockpit::DoorSide(gun.right);
-                    if (s_side)
-                        Log("Cockpit: a door gun on the helicopter's %s (it rests %.0f right, %.0f up of its ahead)", s_side > 0 ? "right" : "left", gun.right / cockpit::kDeg, gun.up / cockpit::kDeg);
-                }
-                g_haveHull = g_haveHull && s_side;
-                cockpit::FaceOut(g_hull, s_side);
-                doorSide = s_side;
-            }
+            // A door gunner faces out of his door.
+            doorSide = cockpit::DoorSide(s.name, s.entry);
+            cockpit::FaceOut(g_hull, doorSide);
             hullParts = g_haveHull ? parts : 0;
             // Said once a seat, a second in (at the first frame the game's camera isn't in the seat yet).
             static std::uintptr_t s_seat = 0;
