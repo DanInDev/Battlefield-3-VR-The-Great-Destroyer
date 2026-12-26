@@ -488,6 +488,13 @@ void Gunner() {
         rig.in.hand[1].points = Turned({0, 1, 0}, -170 * kDeg);
         stops(432);
         Check(Near(gun.right, 70 * kDeg, 0.01f), "142 ... and so led by the hand");
+        rig.in.hand[1].squeeze = 0, gun = {100 * kDeg, 0}, rig.in.look = {100 * kDeg, 0};
+        stops(5);
+        rig.in.hand[1].points = Q{}, rig.in.hand[1].squeeze = 1;
+        stops(1);
+        rig.in.hand[1].points = Turned({0, 1, 0}, -90 * kDeg);
+        stops(432);
+        Check(Near(gun.right, 100 * kDeg, 0.01f), "142b taken at its stop and the hand turned on past it: it stays there");
         rig.in.hand[1].squeeze = 0, gun = {}, rig.in.look = {40 * kDeg, -75 * kDeg};
         stops(432);
         Check(Near(gun.right, 40 * kDeg, 0.01f) && Near(gun.up, -70 * kDeg, 0.01f), "143 he looks 75 degrees down: it still turns with him, 70 down at the most");
