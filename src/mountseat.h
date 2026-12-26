@@ -35,6 +35,8 @@ bool Quiet(mountgun::What w);
 // seat where he keeps his own soldier (a ride with his own gun: the look and the stance as on foot), and while the reader isn't borne out (another
 // bf3.exe): as before. Any thread.
 bool InVehicle();
+// The player sits in a vehicle's first seat and controls it: its driver, its pilot. Any thread.
+bool Drives();
 
 // With weapon.txt "seatarms 1" (ON by default since 2026-12-02, "seatarms 0" off: docs/research/mounted_gun.md 14, 16): the player sits in a vehicle's
 // seat he controls (as InVehicle asks, the reader borne out, whatever seatfix says) that is told by its vehicle's measured name (the Humvee's M2:

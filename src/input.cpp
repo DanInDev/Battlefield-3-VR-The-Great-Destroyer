@@ -3922,6 +3922,11 @@ struct Walk {
     float mx = 0.0f, my = 0.0f, x = 0.0f, y = 0.0f;
     inputrules::MoveOut mo;
 };
+// Driving on a server: the stick's forward and back are the controller's triggers in a vehicle (pad::SetMove). The campaign's few seats as they were.
+bool DrivesByPad() {
+    return mountseat::Drives() && togetherpolicy::Current() == togetherpolicy::Mode::kTogether;
+}
+
 Walk WalkStick(XrSession session) {
     XrVector2f move = Stick(session, g_move);
     if (mountseat::Quiet(mountgun::kWalk))
@@ -5331,7 +5336,7 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
         const bool behind = pad::GlobalInputOn() && config::Get().analogMove;
         if (behind) {
             const Walk walk = WalkStick(session);
-            pad::SetMove(walk.x, walk.y);
+            pad::SetMove(walk.x, walk.y, DrivesByPad());
         } else {
             headmove::NoteStick(false);
         }
@@ -5728,7 +5733,7 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
     // The keys when the game isn't reading the stick (pad.cpp); none with another window in front, which they'd
     // type into (any held one is let go).
     const bool focus = GameHasFocus();
-    const bool analog = config::Get().analogMove && focus && pad::SetMove(gameX, gameY);
+    const bool analog = config::Get().analogMove && focus && pad::SetMove(gameX, gameY, DrivesByPad());
     const bool keys = focus && !analog;
     bool want[4] = {keys && mo.y > 0.5f, keys && mo.y < -0.5f, keys && mo.x < -0.5f, keys && mo.x > 0.5f};
     NoteClimb(mo, gameY, analog, g_moveTurn);
