@@ -52,10 +52,10 @@ an ordinary controller's input: the mod writes nothing into the vehicle.
 | Picture | the cabin stays put with the head turned and leaned; both gloves near the jeep's rim |
 | Helicopter's picture in the air (AH-1Z) | the cabin at the same place level, in a 45 and a 90 degree bank; the world tips |
 | The picture against the vehicle, before #147 | the driver's camera swayed up to 6.6 degrees in the jeep, the pilot's took out an eighth of the pitch and bank (8 degrees in a steep bank) |
-| ... and since | the jeep's windscreen within about 1.5 degrees in hard turns both ways; the helicopter's within 1 degree, 4 for a moment as a bank begins (a frame between the reading and the picture is in that) |
+| ... and since | the same drive with each view, ten pictures: the jeep's windscreen moved 33 by 44 of 1450 pixels with the game's camera (`cockpit 2`), 11 by 10 with the vehicle's own direction (`cockpit 1`). The helicopter's cabin at one place up to a 90 degree bank; a jet's still while it rolls on the ground |
 | Tank (M1 Abrams, `tools/scenarios/tankgrip.txt`) | 12 of 12: the grip turns the turret and lifts and lowers the gun, the thumb drives, the trigger fires with the grip held, the left menu button is the scoreboard. The sight box stands at the same place with the gun up and down |
 | Anti-air (LAV-AD) | the grip turns the turret and lifts the gun, the sight box stands still |
-| Roof gun (`tools/scenarios/roofgun.txt`) | 8 of 8: the hand turned 30 degrees and lifted 10, the gun came to rest within 0.4 degrees of both; the picture stood still meanwhile |
+| Roof gun (`tools/scenarios/roofgun.txt`) | 8 of 8: the hand turned 30 degrees and lifted 10, the gun came to rest within a degree of both; the picture stood still meanwhile |
 | Roof gun, the jeep driven round a curve by VR_Stand | the picture turned with the jeep, about 90 degrees over 18 m; with the cockpit off it keeps its direction in the world and the jeep turns under you |
 | Looking aside in either | the game's sight box has no side walls: past its edge the outside shows |
 
