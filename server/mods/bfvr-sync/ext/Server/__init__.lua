@@ -1545,12 +1545,13 @@ RCON:RegisterCommand('bfvr.sync', RemoteCommandFlag.RequiresLogin, function(comm
 				local d = SpatialEntity(e).transform.trans:Distance(from)
 				local kind = kindOf(e)
 				kinds[kind] = (kinds[kind] or 0) + 1
-				-- (never one with a player in it: a bot's helicopter in the air was the nearest, and the human beside it fell to their death, 2026-12-26)
+				-- (never beside one with a player in it but the stand-in: a bot's helicopter in the air was the nearest, and the human beside it fell to their death, 2026-12-26)
 				local function taken()
 					local ok, held = pcall(function()
 						local c = ControllableEntity(e)
 						for i = 0, c.entryCount - 1 do
-							if c:GetPlayerInEntry(i) ~= nil then
+							local who = c:GetPlayerInEntry(i)
+							if who ~= nil and who.name ~= STAND then
 								return true
 							end
 						end
@@ -1558,7 +1559,7 @@ RCON:RegisterCommand('bfvr.sync', RemoteCommandFlag.RequiresLogin, function(comm
 					end)
 					return ok and held
 				end
-				if d < bestD and (wanted == nil or string.find(string.lower(kind), wanted, 1, true) ~= nil) and not taken() then
+				if d < bestD and (wanted == nil or string.find(string.lower(kind), wanted, 1, true) ~= nil) and not (args[2] == 'beside' and taken()) then
 					best, bestD = e, d
 				end
 				e = it:Next()
