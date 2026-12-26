@@ -4,8 +4,9 @@ The plan for driving, flying and gunning in VR, what is built, and what has to b
 `src/cockpit.h` (no engine in it), their test is `tools/cockpittest.cpp`.
 
 > [!IMPORTANT]
-> **Off by default and never run in the game yet** (2026-12-26). `bf3vr.ini` `[vehicles] cockpit=1` turns it on, or
-> `cockpit 1` on a line of `build\weapon.txt` while the game runs. The pad's axes below are expected, not measured.
+> **Off by default.** `bf3vr.ini` `[vehicles] cockpit=1` turns it on, or `cockpit 1` on a line of `build\weapon.txt` while
+> the game runs. Run in the game with the simulated headset (2026-12-26): a jeep, a helicopter and a jet all driven by hand.
+> Nobody has tried it in a headset yet (row 206).
 
 ## What it should be
 
@@ -28,25 +29,33 @@ The plan for driving, flying and gunning in VR, what is built, and what has to b
 | Tank, IFV, AA driver | Not a cockpit view: the driver's camera is the turret's. The thumb drives, the gun is aimed and fired as before |
 | Every other seat | As before |
 
-What the controls give goes to the game as its own controller's two sticks (`pad::Set`, `pad::SetLook`). On a server this is
+What the controls give goes to the game as its own controller: throttle and brake on the triggers, the wheel or pedals on the left
+stick, roll and pitch on the right (`pad::SetMove`, `pad::SetLook`; [the game's layouts](research/late-pad.md)). On a server this is
 an ordinary controller's input: the mod writes nothing into the vehicle.
 
 `[vehicles] invert_pitch=1` turns the flight stick's fore and aft round.
 
-## Measure first: the first run in the game
+## Measured in the game (2026-12-26, our server, Caspian Border, simulated headset)
 
-On our own server only, Caspian Border (`MP_007`, Conquest Large has a jeep, a buggy, helicopters, jets and tanks). The
-scenario is `tools/scenarios/jeepdrive.txt`; the log lines begin with `Cockpit:`. Each of these can prove a choice above wrong:
+| What | Result |
+| --- | --- |
+| `tools/scenarios/jeepdrive.txt` | 11 of 11, before and after the controller's fix |
+| Jeep, wheel at 20 degrees, throttle 0.6 for about 3 s | turns about 3 degrees, the same left and right |
+| Jeep, wheel at 45 degrees | turns about 25 degrees |
+| Helicopter (AH-1Z) | collective climbs at 18 m/s; stick ahead flies ahead, back slows; stick right and left bank and turn that way; pedals turn 8 degrees a second |
+| Jet (F-16) | off the runway on the hand throttle, climbs with the stick back, rolls with it sideways, rudder turns |
+| Picture | the cabin stays put with the head turned and leaned; both gloves near the jeep's rim |
 
-1. Which way each pad axis works in a car, a helicopter and a jet, and pitch's sign.
-2. The game's dead zone on each stick and its shape (round, or each axis alone). A small turn of the wheel must do something.
-3. The jeep's own wheel: where it is from the eye. `WheelConfig::centre` is a guess. Taken with both hands the middle comes
+The wheel's first few degrees do little: that is the game's own steering curve, on top of the exact stick it is given.
+
+Still to measure:
+
+1. The jeep's own wheel: where it is from the eye. `WheelConfig::centre` is a guess. Taken with both hands the middle comes
    from the hands, so only the first one-handed grab depends on it.
-4. What the driver's first-person arms look like with the head turned and leaned.
-5. Whether the builds that arrive with the mod's own rows (`rowsStale`) stay still in a fast vehicle: a head put on twice would
+2. Whether the builds that arrive with the mod's own rows (`rowsStale`) stay still in a fast vehicle: a head put on twice would
    show as a shake.
-6. Getting out: the view, the aim and the walk are back as they were.
-7. Whether other players see the seated head as before (#24).
+3. Tanks, IFVs and boats by the thumb, and the bike's bars.
+4. In the headset: row 206.
 
 ## Later, in this order
 
