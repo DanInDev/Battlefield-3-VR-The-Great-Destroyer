@@ -32,12 +32,12 @@ sim 1.5 save tank_up
 # tipped ahead: the gun down again; the trigger pulled with the grip held
 sim 1.6 right 0.2 -0.5 -0.3 0 -14 0 over 0.3
 log 5 Cockpit: the game's sticks: left -?0\.00 -?0\.00, right -?0\.0\d -0\.4\d
-sim 0 save tank_down
-sim 0.2 right trigger 1
-sim 0.45 save tank_fire
-sim 0.6 right trigger 0
+sim 1.8 save tank_down
+sim 2.0 right trigger 1
+sim 2.25 save tank_fire
+sim 2.4 right trigger 0
 # let go: the turret stands; the left thumb drives
-sim 2.0 right squeeze 0
+sim 3.0 right squeeze 0
 log 4 Cockpit: the right hand lets go of the controls
 sim 0 left stick 0 1
 log 3 Cockpit: the game's sticks: left -?0\.00 1\.00, right -?0\.00 -?0\.00
