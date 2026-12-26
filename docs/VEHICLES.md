@@ -48,6 +48,7 @@ an ordinary controller's input: the mod writes nothing into the vehicle.
 | Helicopter (AH-1Z) | collective climbs at 18 m/s; stick ahead flies ahead, back slows; stick right and left bank and turn that way; pedals turn 8 degrees a second |
 | Jet (its mesh `vehicles/f18-f`; the server calls it F16) | off the runway on the hand throttle, climbs with the stick back, rolls with it sideways, rudder turns |
 | Picture | the cabin stays put with the head turned and leaned; both gloves near the jeep's rim |
+| Helicopter's picture in the air | the cabin stands at the same place level, 33 degrees nose down and banked, the head turned 30 degrees too; the world tips. Before the last fix the cabin slid out of view as the nose dropped: the game's weapon camera was given the walker's turn, which takes the pitch out (`viewturn::LocalOf`) |
 
 The wheel's first few degrees do little: that is the game's own steering curve, on top of the exact stick it is given.
 
