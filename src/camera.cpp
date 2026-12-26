@@ -22,6 +22,7 @@
 
 #include "gamebuild.h"
 #include "headtest.h"
+#include "eyefx.h"
 #include "log.h"
 #include "mountseat.h"
 #include "views.h"
@@ -210,6 +211,8 @@ struct BuildPose {
     uint32_t serial = 0, poseId = 0;
     float rows[9] = {};
     float head[4] = {0.0f, 0.0f, 0.0f, 1.0f}, place[3] = {};  // the head's as that pose has it
+    int ahead = 0;  // DrawnAhead's
+    float aheadX = 0.0f, aheadY = 0.0f;
     // Only with detail asked for (SetDrawnDetail: the head test's meters), and then this serial's own while detail == serial: its main camera as the game made it (rows and place), the look
     // yaw and the hand's yaw of its turn, whether the look was written, and how far the head's place moved it (NoteBodyMove).
     uint32_t detail = 0;
@@ -536,6 +539,8 @@ void NoteBuildPose(const float* turned, const camera::ViewTurn& turn, const floa
     for (int r = 0; r < 3; ++r)
         for (int i = 0; i < 3; ++i)
             e.rows[3 * r + i] = turned[4 * r + i];
+    const float way[3] = {-made[8], -made[9], -made[10]};
+    e.ahead = !turn.ride ? 0 : eyefx::Ahead(e.rows, way, e.aheadX, e.aheadY) ? 1 : 2;
     if (g_drawnDetail.load(std::memory_order_relaxed)) {
         e.detail = serial;
         for (int r = 0; r < 3; ++r)
@@ -1488,6 +1493,16 @@ bool FrameHull(float* rows) {
         return false;
     std::copy(g_frameView.turn.hullRows, g_frameView.turn.hullRows + 9, rows);
     return true;
+}
+
+int DrawnAhead(float& x, float& y) {
+    std::lock_guard lock(g_buildPoseMutex);
+    const uint32_t s = g_drawnSerial ? g_drawnSerial : g_buildPoseSerial;
+    const BuildPose& e = g_buildPoses[s % kBuildPoses];
+    if (!s || e.serial != s)
+        return 0;
+    x = e.aheadX, y = e.aheadY;
+    return e.ahead;
 }
 
 void NoteDrawnView(const float* rows, const double* eye, uint32_t uploads) {

@@ -2133,6 +2133,7 @@ void ReadWeaponSelection() {
     // Each eye's own passes and the HUD's depth (overlay.h, markers.h, skyrays.h): a line taken away is its default again at the next read.
     int dofRoute = 1, fxCensus = 1, fxReaders = 0, fxHold = 0, worldIcons = 0, hudHeading = 0, skyRays = 0, grainPin = 0;
     float hudDepth = 0.0f, hudScale = 1.0f;
+    int hudSeat = 1;  // "hudseat 0": a vehicle's HUD on the face, as before (overlay.h)
     uint32_t boost[kBoostRules] = {kDefaultBoost[0], kDefaultBoost[1], kDefaultBoost[2], kDefaultBoost[3]};
     uint64_t hudSkip[4] = {};
     uint32_t hudSkipTex[4] = {};
@@ -2510,6 +2511,9 @@ void ReadWeaponSelection() {
                 if (const char* hd = std::strstr(line, "huddepth")) {
                     hudDepth = 2.0f;  // (the word alone: 2 m)
                     sscanf_s(hd + 8, "%f", &hudDepth);
+                    taken = true;
+                } else if (const char* st = std::strstr(line, "hudseat")) {
+                    sscanf_s(st + 7, "%d", &hudSeat);
                     taken = true;
                 } else if (const char* hs = std::strstr(line, "hudscale")) {
                     hudScale = 0.8f;  // (the word alone: 0.8, the corner panels about 45 degrees out)
@@ -4470,6 +4474,7 @@ void ReadWeaponSelection() {
     overlay::SetHold(fxHold != 0);
     overlay::SetHudDepth(hudDepth);
     overlay::SetHudScale(hudScale);
+    overlay::SetHudSeat(hudSeat != 0);
     markers::SetIcons(worldIcons);
     markers::SetHeading(hudHeading);
     skyrays::SetMode(skyRays);

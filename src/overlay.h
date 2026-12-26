@@ -83,5 +83,7 @@ void SetHold(bool on);
 void SetHudDepth(float metres);
 // "hudscale K": the HUD drawn K times its size about each eye's middle (1 by default, and for 0 or less; at least 0.5).
 void SetHudScale(float k);
+// "hudseat 0": a vehicle's HUD on the face, as before; on by default: where the vehicle points (camera::DrawnAhead, #152).
+void SetHudSeat(bool on);
 
 }
