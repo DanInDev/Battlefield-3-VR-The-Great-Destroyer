@@ -26,7 +26,7 @@ The plan for driving, flying and gunning in VR, what is built, and what has to b
 | Bike | Bars with both hands, 35 degrees to the stop. The same triggers |
 | Helicopter | Right hand the stick (pitch and roll), left hand the collective, which stays where it is left. The left thumb sideways is the pedals. Right trigger fires |
 | Jet | Right hand the stick, left hand the throttle, which stays where it is left. The left thumb sideways is the rudder. Right trigger fires |
-| Tank, IFV, AA driver | Not a cockpit view: the driver's camera is the turret's. The thumb drives, the gun is aimed and fired as before |
+| Tank, IFV, AA driver | You sit in the turret with the game's sight box standing still before you. The right hand closes on a gunner's grip: tipped to a side it turns the turret, tipped back it lifts the gun, the further the faster. The left thumb drives, the right trigger fires (#142) |
 | Every other seat | As before |
 
 **With the cockpit off** the seats look and aim as before, but on a server the driver's thumbstick now reaches the game as a controller: throttle
@@ -66,10 +66,10 @@ Still to measure:
 
 ## Later, in this order
 
-1. **Gunners and tanks.** The hand aims the turret and the picture is fixed to the hull, so turning the turret does not turn
-   the world. This needs the vehicle's own transform on the client. Idea to try: the client Lua's `SpatialEntity.transform`
-   gives the true one to search for in the vehicle's object. The laws for the campaign's .50s (`mountgun.h`) turn the hand's
-   aim into the game's.
+1. **Gunners in the open** (a jeep's roof gun). The hand aims the gun and the picture is fixed to the hull, so turning the gun does
+   not turn the world. The vehicle's own place is known now ([vehicle-parts.md](research/vehicle-parts.md)). The laws for the
+   campaign's .50s (`mountgun.h`) turn the hand's aim into the game's. Not for a tank: its closed sight box turns with the turret,
+   so a picture fixed to the hull would swing it off the face.
 2. **The hands on the drawn controls.** The gloves close on the vehicle's real wheel and stick, once their places are measured.
 3. **Dials and sights:** the vehicle's HUD at a readable distance in the cabin, not on the face.
 4. **Getting in and out by hand:** the door or the grab handle instead of a held key.
