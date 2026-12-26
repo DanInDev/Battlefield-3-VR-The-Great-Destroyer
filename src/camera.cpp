@@ -781,7 +781,9 @@ LONG CALLBACK OnException(EXCEPTION_POINTERS* info) {
             // BF3 places the gun from the weapon camera relative to the picture's camera, so
             // turning the weapon camera the opposite way keeps the gun with the hand. Which way
             // is "opposite" is confirmed in game (F1 flips it).
-            if (view.active) {
+            // Not in a turret or at a launcher (ViewTurn::ride without a hull): no gun is held there, and the game makes the seat's picture from this very
+            // camera, now and then after it was turned here: the head's turn came in twice, 52 degrees off in a tank while the head swung (#153).
+            if (view.active && !(view.turn.ride && !view.turn.hull)) {
                 if (!g_gunFlip.load(std::memory_order_relaxed))
                     local[0] = -local[0], local[1] = -local[1], local[2] = -local[2];
                 TurnLocal(m, local);
