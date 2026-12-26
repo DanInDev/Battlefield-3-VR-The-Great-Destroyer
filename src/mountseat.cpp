@@ -32,10 +32,10 @@ std::atomic<bool> g_inVehicle{false};
 std::atomic<cockpit::Kind> g_cockpit{cockpit::Kind::kNone};
 std::atomic<int> g_cockpitMode{-1};  // (weapon.txt "cockpit")
 cockpit::Ride g_ride;                // (the headset's thread)
-bool g_haveHull = false;  // a roof gunner's vehicle's own turn (Hull), render thread
+bool g_haveHull = false;  // the vehicle's own turn (Hull), render thread
 float g_hull[9] = {};
+std::atomic<uint32_t> g_hullParts{0};  // that vehicle's parts, for HullNow; 0: none the picture keeps to
 std::atomic<int> g_seatIndex{-1};
-std::atomic<uint32_t> g_hullParts{0};  // that vehicle's parts, for HullNow; 0: not a roof gunner's
 std::atomic<bool> g_drives{false};
 // weapon.txt "seatfix": the plain fixes' seats (mountgun::FixSeats: 0 off, 1 every seat the player controls, 2 the Humvee's alone, without the line;
 // off till the reader's first read: InVehicle)

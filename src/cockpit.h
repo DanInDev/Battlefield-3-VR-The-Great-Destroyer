@@ -121,8 +121,9 @@ inline Kind KindOf(const char* name, int entry, bool controls) {
 // The seats whose picture rides whole with the vehicle: every one told. An armoured driver sits in the turret: his camera and the closed sight box round
 // it turn with the gun, so riding with it keeps the box still before his face.
 inline bool Rides(Kind k) { return k != Kind::kNone; }
-// ... and those whose picture keeps to the vehicle's body, not to the game's camera: a roof gunner's camera swings with his gun, and the world with it.
-inline bool KeepsToHull(Kind k) { return k == Kind::kGunner; }
+// ... and those whose picture keeps to the vehicle's body, not to the game's camera. A roof gunner's camera swings with his gun, and the world with it. A
+// driver's sways up to 6 degrees against his jeep and a pilot's takes out an eighth of the pitch and bank (2026-12-26): the cabin swam. Not in a turret.
+inline bool KeepsToHull(Kind k) { return Rides(k) && k != Kind::kTracked; }
 
 // A vehicle part's transform in the game's memory (docs/research/vehicle-parts.md: four rows of four, left, up, ahead, place) as a camera's nine numbers:
 // right, up, back. False: not a turn.
