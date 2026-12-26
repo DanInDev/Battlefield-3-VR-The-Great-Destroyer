@@ -57,7 +57,7 @@ void Seats() {
               KindOf("Vehicles/Pantsir/Pantsir-S1", 0, true) == Kind::kNone && KindOf("Vehicles/Centurion_C-RAM/Centurion_C-RAM", 0, true) == Kind::kNone,
           "7 what stands still: no cockpit");
     Check(KindOf("vehicles/something_new", 0, true) == Kind::kNone && KindOf(nullptr, 0, true) == Kind::kNone, "8 a name not known, or none: as before");
-    Check(!Rides(Kind::kTracked) && !Rides(Kind::kNone) && Rides(Kind::kJet), "9 an armoured driver's camera is the turret's: no ride");
+    Check(Rides(Kind::kTracked) && !Rides(Kind::kNone) && Rides(Kind::kJet), "9 an armoured driver rides in the turret, no cockpit rides nothing");
 }
 
 void Riding() {
@@ -263,7 +263,24 @@ void Others() {
     Rig tank(Kind::kTracked);
     tank.in.leftY = 1, tank.in.rightX = 1, tank.in.trigger[1] = 1;
     Out o = tank.Go();
-    Check(o.on && Near(o.leftY, 1) && !o.look && o.fire, "80 an armoured driver: the thumb drives, the gun aimed and fired as before");
+    Check(o.on && Near(o.leftY, 1) && Near(o.rightX, 1) && o.look && o.fire, "80 an armoured driver: a thumb drives, the other turns the turret, the trigger fires");
+    tank.in.rightX = 0, tank.in.leftY = 0;
+    tank.in.hand[1].tracked = true, tank.in.hand[1].at = {0.2f, -0.5f, -0.3f};
+    tank.Go();
+    tank.in.hand[1].squeeze = 1;
+    o = tank.Go();
+    Check(o.took[1] && o.rightX == 0 && o.rightY == 0, "80a his right hand takes the grip: nothing turns yet");
+    tank.in.hand[1].turn = {0, 0, -std::sin(11 * kDeg), std::cos(11 * kDeg)};
+    o = tank.Go();
+    Check(o.rightX > 0.5f && std::fabs(o.rightY) < 0.05f && o.leftX == 0 && o.leftY == 0, "80b tipped right: the turret right, the tracks still");
+    tank.in.hand[1].turn = {std::sin(11 * kDeg), 0, 0, std::cos(11 * kDeg)};
+    o = tank.Go();
+    Check(o.rightY > 0.5f && std::fabs(o.rightX) < 0.05f, "80c tipped back: the gun up");
+    tank.in.invertPitch = true;
+    Check(tank.Go().rightY < -0.5f, "80d the other way round if asked");
+    tank.in.invertPitch = false, tank.in.hand[1].squeeze = 0;
+    o = tank.Go();
+    Check(o.left[1] && o.rightX == 0 && o.rightY == 0, "80e let go: the turret stands");
     Rig none(Kind::kNone);
     none.in.leftY = 1;
     Check(!none.Go().on, "81 no cockpit: nothing taken over");

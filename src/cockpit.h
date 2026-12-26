@@ -10,11 +10,12 @@
 //     pedals. (From BF4-VR's src/input/drive_wheel.cpp, the same owner's, MIT; new here: the wheel's rake, and a hand that must close on the rim.)
 //   - Handlebars (a quad, a motorbike): both grips, the line between the hands turned level, as bars turn.
 //   - A flight stick: the right hand closes where it rests and tips from there. Let go, it's centred.
+//   - A tank gunner's grip: as the stick, turning the turret and lifting the gun.
 //   - A lever: the left hand raises (a helicopter's collective) or pushes (a jet's throttle). Let go, it stays where it was, with a notch at the middle.
 //   - The thumbsticks work whatever a hand isn't holding.
 //
 // Pure: no game, no Windows; tools/cockpittest.cpp. The room's axes are OpenXR's: x right, y up, -z ahead; metres, radians, seconds.
-// NOT MEASURED YET (docs/VEHICLES.md, "The bench's first run"): which way the game's pad axes work in a vehicle, and where each vehicle's own wheel is.
+// The pad's axes are measured (docs/VEHICLES.md, docs/research/late-pad.md); where each vehicle's own wheel is isn't yet.
 
 #include <algorithm>
 #include <cmath>
@@ -111,8 +112,9 @@ inline Kind KindOf(const char* name, int entry, bool controls) {
             return n.kind;
     return Kind::kNone;
 }
-// The seats whose picture rides whole with the vehicle. Not an armoured driver's: his camera is the turret's, which turns with the gun.
-inline bool Rides(Kind k) { return k == Kind::kCar || k == Kind::kBike || k == Kind::kHelicopter || k == Kind::kJet; }
+// The seats whose picture rides whole with the vehicle: every one told. An armoured driver sits in the turret: his camera and the closed sight box round
+// it turn with the gun, so riding with it keeps the box still before his face.
+inline bool Rides(Kind k) { return k != Kind::kNone; }
 
 // ------------------------------------------------------------------- the ride -------------------------------------------------------------------
 
@@ -419,7 +421,17 @@ inline Out Step(State& s, Kind kind, const Input& in) {
         out.look = true;
         break;
     }
-    case Kind::kTracked:
+    case Kind::kTracked: {
+        // A gunner's grip: the right hand closes where it rests; tipped to a side the turret turns that way, the further the faster, tipped back the gun
+        // lifts. The left thumb drives and the right trigger fires.
+        float forward = 0.0f, right = 0.0f;
+        StepStick(s.stick, in.hand[1], s.grip[1], fresh[1], forward, right);
+        holds[1] = s.stick.held;
+        out.rightX = Either(right, Thumb(in.rightX));
+        out.rightY = Either(in.invertPitch ? forward : -forward, Thumb(in.rightY));
+        out.look = true;
+        break;
+    }
     case Kind::kNone: break;
     }
     for (int h = 0; h < 2; ++h) {
