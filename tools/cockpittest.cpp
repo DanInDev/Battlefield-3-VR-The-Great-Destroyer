@@ -472,6 +472,25 @@ void Gunner() {
             Check(worst < 1.5f * kDeg, "140 the helicopter turning fast: the gun keeps up with the look");
             rig.in.slide = {};
         }
+        // A gun that turns 100 degrees to either side and no further.
+        const auto stops = [&](int frames) {
+            for (int i = 0; i < frames; ++i) {
+                rig.in.gunKnown = rig.in.lookKnown = true, rig.in.gun = gun;
+                const Out s = rig.Go();
+                gun.right = std::clamp(gun.right + s.rightX * 88 * kDeg * kDt, -100 * kDeg, 100 * kDeg), gun.up += s.rightY * 88 * kDeg * kDt;
+            }
+        };
+        gun = {-100 * kDeg, 0}, rig.in.look = {90 * kDeg, 0};
+        stops(432);
+        Check(Near(gun.right, 90 * kDeg, 0.01f), "141 at its stop on the left, he looks far right: it comes round by the front");
+        gun = {-100 * kDeg, 0}, rig.in.hand[1].points = Q{}, rig.in.hand[1].squeeze = 1;
+        stops(1);
+        rig.in.hand[1].points = Turned({0, 1, 0}, -170 * kDeg);
+        stops(432);
+        Check(Near(gun.right, 70 * kDeg, 0.01f), "142 ... and so led by the hand");
+        rig.in.hand[1].squeeze = 0, gun = {}, rig.in.look = {40 * kDeg, -75 * kDeg};
+        stops(432);
+        Check(Near(gun.right, 40 * kDeg, 0.01f) && Near(gun.up, -70 * kDeg, 0.01f), "143 he looks 75 degrees down: it still turns with him, 70 down at the most");
         rig.in.gunKnown = rig.in.lookKnown = false;
         o = rig.Go();
         Check(o.rightX == 0 && o.rightY == 0, "138 the gun or the look not known: it rests");
