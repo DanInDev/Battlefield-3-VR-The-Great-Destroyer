@@ -34,6 +34,9 @@ sim 0 left -0.134 -0.228 -0.477 0 0 0 over 0.4
 sim 0 right 0.134 -0.472 -0.363 0 0 0 over 0.4
 log 4 Cockpit: the game's sticks: left 0\.3\d 1\.00
 sim 1.5 save jeep_right
+# under way the driver's own body stays in the seat: every view of it moved by half the eyes' distance and no more (#161)
+log 3 Seat arms .*the longest 32\.\d mm\), 0 at their eye already.* 0 at no place of a view build
+never 3 Seat arms .*the longest (?!32\.)
 # let go: straight again, then the brake
 sim 0 left squeeze 0
 sim 0 right squeeze 0
