@@ -82,7 +82,7 @@ own invite link, or `server\vu-server.ps1 join -Mod <the package folder>`.
 2. `server\vu-server.ps1 bots`, then restart the server.
 
 Bots spawn once a player has joined; don't spawn them by hand on an empty server (that crashed it here). Settings go through
-RCON, for example `server\vu-server.ps1 rcon funbots.config.BotsAttackPlayers false`. They last until the server stops (fun-bots
+RCON, for example `server\vu-server.ps1 rcon funbots.config.BotsAttackPlayers false`. `funbots.config.UseVehicles false` keeps the bots out of the vehicles, so the bench can sit in them (then a fresh round). They last until the server stops (fun-bots
 saves none set over RCON). **All players on one team against bots:** `server\vu-server.ps1 squad [<bots, 8>]` after each start
 (`off` for fun-bots' defaults), or `server\host.ps1`, which does it (docs/MULTIPLAYER.md "A dedicated server machine").
 **The bots' difficulty** (#113): `server\vu-server.ps1 difficulty peaceful|easy|medium|hard|extreme` sets all 17 fun-bots settings of
