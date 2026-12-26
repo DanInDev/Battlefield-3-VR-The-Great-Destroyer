@@ -397,14 +397,26 @@ void Frame() {
         if (cockpit::KeepsToHull(kind) && (mode != 2 || cockpit::GunSwings(kind)) && s.ok && s.controllable) {
             const Reader read4;
             uint32_t parts = 0;
+            cockpit::Aim off;
+            bool offKnown = false;
             g_haveHull = read4(s.controllable + 0xF8, &parts, sizeof(parts)) && ReadHull(parts, g_hull);
-            if (float yaw = 0.0f, pitch = 0.0f; g_haveHull && !cockpit::GunSwings(kind) && camera::GameWeaponAngles(yaw, pitch))
+            if (float yaw = 0.0f, pitch = 0.0f; g_haveHull && !cockpit::GunSwings(kind) && camera::GameWeaponAngles(yaw, pitch)) {
                 g_haveHull = cockpit::BodyFits(g_hull, yaw, pitch);
+                off = cockpit::GunInHull(g_hull, yaw, pitch), offKnown = true;
+            }
             hullParts = g_haveHull ? parts : 0;
+            // Said once a seat, a second in (at the first frame the game's camera isn't in the seat yet).
+            static std::uintptr_t s_seat = 0;
+            static ULONGLONG s_seatAt = 0;
             static bool s_said = false;
-            if (!g_haveHull && !s_said) {
+            if (s.controllable != s_seat)
+                s_seat = s.controllable, s_seatAt = at, s_said = false;
+            if (!s_said && at - s_seatAt > 1000) {
                 s_said = true;
-                Log("Cockpit: the vehicle's own direction can't be read or isn't where the game's camera looks: the picture stays with the game's camera (said once a run)");
+                char where[80] = "";
+                if (offKnown)
+                    snprintf(where, sizeof(where), "; the game's camera looks %.0f right, %.0f up of it", off.right / cockpit::kDeg, off.up / cockpit::kDeg);
+                Log("Cockpit: the vehicle's own direction %s%s", g_haveHull ? "is read: the picture keeps to it" : "can't be read or isn't where the game's camera looks: the picture stays with the game's camera", where);
             }
         }
         // A helicopter's gunner whose helicopter's direction can't be read has no gun to lead (cockpit.h): after a second his seat is as before, till he leaves it.
