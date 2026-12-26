@@ -1,6 +1,6 @@
 title a tank's turret turned and its gun lifted by the right hand's grip, the sight box still in the picture (docs/VEHICLES.md)
 # Caspian Border, an M1 Abrams standing free. The pictures: tank_seat (straight), tank_aside (the head turned and leaned: the sight box stands in the
-# cabin), tank_up (the gun lifted). The turret's own turn is in the log's "Camera probe" forward; no line here checks it.
+# cabin), tank_up (the gun lifted), tank_down (lowered), tank_fire (the shot). The turret's own turn is in the log's "Camera probe" forward; no line here checks it.
 needs server MP_007
 needs ini holsters\s*=\s*1
 bench set "cockpit 1"
@@ -27,12 +27,24 @@ log 4 Cockpit: the game's sticks: left -?0\.00 -?0\.00, right 0\.4\d
 sim 0 right 0.2 -0.5 -0.3 0 14 0 over 0.3
 log 4 Cockpit: the game's sticks: left -?0\.00 -?0\.00, right -?0\.0\d 0\.4\d
 sim 1.5 save tank_up
+# tipped ahead: the gun down again; the trigger pulled with the grip held
+sim 1.6 right 0.2 -0.5 -0.3 0 -14 0 over 0.3
+log 5 Cockpit: the game's sticks: left -?0\.00 -?0\.00, right -?0\.0\d -0\.4\d
+sim 0 save tank_down
+sim 0.2 right trigger 1
+sim 0.45 save tank_fire
+sim 0.6 right trigger 0
 # let go: the turret stands; the left thumb drives
 sim 2.0 right squeeze 0
 log 4 Cockpit: the right hand lets go of the controls
 sim 0 left stick 0 1
 log 3 Cockpit: the game's sticks: left -?0\.00 1\.00, right -?0\.00 -?0\.00
 sim 1.0 left stick 0 0
+# the left menu button is the scoreboard here too
+sim 0 left menu 1
+log 3 Input: .*: the scoreboard shown
+sim 0 left menu 0
+log 3 Input: .*: the scoreboard let go
 rcon bfvr.sync stand unseat me
 log 6 Cockpit: left
 bench set "-cockpit"
