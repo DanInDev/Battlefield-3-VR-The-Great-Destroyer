@@ -194,6 +194,7 @@ the bench only and is in no package. What it can't tell: comfort, scale, how any
 tools\together-bench.ps1 install -Sim           # this build into build\simbench (its own install, the settings copied from the together one)
 tools\together-bench.ps1 start -Sim             # the server, the client on the simulated headset, deployed
 tools\together-bench.ps1 sim '0 right 0.2 -0.2 -0.4 0 0 0 over 0.5' '+0.6 right squeeze 1' '+0.5 save held'
+tools\together-bench.ps1 delay 100 -Sim         # every packet of the client's waits 100 ms on its way out: a server far away (0: none)
 tools\bench-scenario.ps1 all                    # every check in tools\scenarios, pass or fail (list: their titles)
 ```
 
