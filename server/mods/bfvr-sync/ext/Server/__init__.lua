@@ -1573,6 +1573,12 @@ RCON:RegisterCommand('bfvr.sync', RemoteCommandFlag.RequiresLogin, function(comm
 			return { 'OK', string.format('stand: %d vehicles, the nearest %.0f m off (%s), seat %d asked: controlling a vehicle %s', count, bestD,
 				kindOf(best), seat, tostring(player.controlledControllable ~= nil)) }
 		end
+		if args[2] == 'drive' then
+			-- (bfvr.sync stand drive <throttle> <steer> [seconds, 5]: the stand-in at a wheel drives, so the bench sees a ride's picture)
+			stand.throttle, stand.steer = tonumber(args[3]) or 0, tonumber(args[4]) or 0
+			stand.driveFor = math.min(tonumber(args[5]) or 5, 30)
+			return { 'OK', string.format('stand drives: throttle %.2f, steer %.2f, for %.0f s', stand.throttle, stand.steer, stand.driveFor) }
+		end
 		if args[2] == 'move' then
 			-- (bfvr.sync stand move still|sway|crouch|walk [aim pitch, degrees]: the stand-in's own animation made busy, to see how much of
 			-- it reaches the VR pose put on it: sway steps left and right every 1.5 s, crouch goes down and up every 2 s, walk does both;
@@ -1924,6 +1930,15 @@ Events:Subscribe('Engine:Update', function(deltaTime)
 		pcall(function()
 			stand.input:SetLevel(EntryInputActionEnum.EIAStrafe, side)
 			stand.input:SetLevel(EntryInputActionEnum.EIACrouch, down and 1 or 0)
+			if stand.driveFor ~= nil then
+				stand.driveFor = stand.driveFor - deltaTime
+				local on = stand.driveFor > 0
+				stand.input:SetLevel(EntryInputActionEnum.EIAThrottle, on and stand.throttle or 0)
+				stand.input:SetLevel(EntryInputActionEnum.EIAYaw, on and stand.steer or 0)
+				if not on then
+					stand.driveFor = nil
+				end
+			end
 		end)
 	end
 end)
