@@ -508,6 +508,7 @@ end)
 
 Events:Subscribe('Level:Destroy', function()
 	lab.live, lab.shot, lab.projectile, lab.data, lab.script, lab.input = {}, nil, nil, nil, nil, nil
+	lab.firing = nil
 	watch(false)
 end)
 

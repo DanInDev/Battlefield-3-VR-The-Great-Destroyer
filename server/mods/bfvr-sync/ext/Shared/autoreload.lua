@@ -118,6 +118,9 @@ end
 
 Events:Subscribe('Level:Loaded', function()
 	A.Resolve()
+	if A.late then -- (switched while the last level was ending, when nothing could be written)
+		A.Set(A.off)
+	end
 end)
 
 -- Another map's resources about to load: the last one's data goes (the verifier: never write to a freed instance), and the new map's
@@ -135,6 +138,7 @@ end)
 -- Returns how many were written.
 function A.Set(off)
 	A.off = off
+	A.late = LevelData.ending
 	local n = 0
 	for i, data in ipairs(A.list) do
 		if A.own[i] and write(data, not off) then

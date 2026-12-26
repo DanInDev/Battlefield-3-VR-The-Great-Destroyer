@@ -99,7 +99,7 @@ end)
 -- The scale wanted now: the rule on a VR player's client, else the game's (1). Written to every gun when it changes.
 function S.Step(isVr)
 	local want = isVr and S.wanted or 1.0
-	if want == S.applied then
+	if want == S.applied or LevelData.ending then -- (a level ending: written once the next one is there)
 		return
 	end
 	S.written, S.failed = 0, 0

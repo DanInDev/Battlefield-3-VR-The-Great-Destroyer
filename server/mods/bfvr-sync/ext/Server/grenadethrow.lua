@@ -163,7 +163,7 @@ local function bagData(bag)
 		end
 	end)
 	if not ok then
-		bag.firing, bag.shot, bag.logic = nil, nil, nil
+		bag.firing, bag.shot, bag.logic, bag.deploy = nil, nil, nil, nil
 		return false, tostring(err)
 	end
 	return true
@@ -402,7 +402,7 @@ end
 Events:Subscribe('Level:Loaded', function()
 	throw.firing, throw.shot, throw.logic = nil, nil, nil
 	for _, bag in ipairs(bags) do
-		bag.firing, bag.shot, bag.logic = nil, nil, nil
+		bag.firing, bag.shot, bag.logic, bag.deploy = nil, nil, nil, nil
 	end
 	settle()
 end)
@@ -416,7 +416,7 @@ Events:Subscribe('Level:Destroy', function()
 		pcall(restoreBag, throw.armed.bag, 'level ending')
 	end
 	for _, bag in ipairs(bags) do
-		bag.firing, bag.shot, bag.logic = nil, nil, nil
+		bag.firing, bag.shot, bag.logic, bag.deploy = nil, nil, nil, nil
 	end
 	throw.firing, throw.shot, throw.logic, throw.saved, throw.armed = nil, nil, nil, nil, nil
 end)

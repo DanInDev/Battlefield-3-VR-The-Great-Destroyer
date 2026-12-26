@@ -42,11 +42,14 @@ function L.Drop()
 	collectgarbage('collect')
 end
 
+-- The next level: lookups again. Subscribed as this file is first required, so before the handlers of whoever required it (a round of the same map may
+-- come with no Level:LoadResources: bfvr-sync's own Level:Loaded handlers already look things up).
+Events:Subscribe('Level:LoadResources', function() L.ending = false end)
+Events:Subscribe('Level:Loaded', function() L.ending = false end)
+
 -- Called last by each side's __init__.lua, so every other handler of Level:Destroy has let go of its own first.
 function L.Listen()
 	Events:Subscribe('Level:Destroy', L.Drop)
-	Events:Subscribe('Level:LoadResources', function() L.ending = false end)
-	Events:Subscribe('Level:Loaded', function() L.ending = false end)
 end
 
 function L.Report()

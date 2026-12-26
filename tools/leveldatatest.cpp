@@ -7,7 +7,9 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
 #include <fstream>
+#include <regex>
 #include <sstream>
 #include <string>
 
@@ -102,6 +104,9 @@ const Case kCases[] = {
     {"6 the same map without a gun it had: a lookup that finds nothing, no fault",
      "begin('A', {'m16', 'm4'}); finish(); begin('A', {'m16'}); local n = A.Set(false); sweep(); return faults == 0 and n == 1 and L.lost > 0 or n .. ' ' .. faults"},
     {"7 a rule changed between the levels touches nothing", "begin('A', {'m16'}); finish(); A.Set(false); S.wanted = 0; S.Step(true); sweep(); return faults == 0 or faults"},
+    {"7a a rule changed there is written once the same map's next round is there, no resources loaded in between",
+     "begin('A', {'m16'}); finish(true); A.Set(false); S.wanted = 0; S.Step(true); fire('Level:Loaded'); S.Step(true); sweep(); "
+     "return faults == 0 and S.failed == 0 and heap.m16.m16f.fireLogic.alwaysAutoReload == true and heap.m16.m16s.suppressionModifierZoomed.dispersionMod.minAngleModifier == 0"},
     {"8 ten rounds of two maps", "for i = 1, 10 do begin(i % 2 == 0 and 'A' or 'B', {'m16', 'm4'}); finish() end; sweep(); return faults == 0 and L.drops == 10 or faults"},
 };
 
@@ -117,6 +122,28 @@ int main() {
     };
     Check(!level.empty() && last(ReadText((mod + "Server\\__init__.lua").c_str())) && last(ReadText((mod + "Client\\__init__.lua").c_str())),
           "0 both sides listen for the level's end, after every other handler");
+
+    // The mod's other scripts keep some in tables of their own: each field given a piece of data (by its type's cast, or by the names the firing data's
+    // parts go by) must be let go of in that script's own Level:Destroy.
+    std::string held;
+    int fields = 0;
+    std::error_code none;
+    for (const auto& entry : std::filesystem::recursive_directory_iterator(mod, none)) {
+        const std::string text = ReadText(entry.path().string().c_str());
+        const size_t from = text.find("Subscribe('Level:Destroy', function()"), to = from == std::string::npos ? from : text.find("\nend)", from);
+        const std::string ending = from == std::string::npos ? "" : text.substr(from, to - from);
+        static const std::regex cast(R"((\w+\.\w+)\s*=\s*\w+(?:Data|Blueprint|Asset)\()"), named(R"(\b((?:throw|bag|lab)\.(?:firing|shot|logic|deploy|projectile|data))\b)");
+        for (const std::regex* rule : {&cast, &named})
+            for (std::sregex_iterator it(text.begin(), text.end(), *rule), end; it != end; ++it) {
+                ++fields;
+                if (!std::regex_search(ending, std::regex("\\b" + std::regex_replace((*it)[1].str(), std::regex("\\."), "\\.") + "\\b[^=\\n]*=[^=\\n]*\\bnil\\b")) &&
+                    held.find((*it)[1].str()) == std::string::npos)
+                    held += " " + entry.path().filename().string() + ": " + (*it)[1].str();
+            }
+    }
+    Check(fields > 20 && held.empty(), "0a every piece of data kept in a script's own table is let go of as the level ends");
+    if (!held.empty())
+        printf("     %s\n", held.c_str());
 
     char* local = nullptr;
     size_t length = 0;
