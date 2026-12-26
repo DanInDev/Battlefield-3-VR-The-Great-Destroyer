@@ -22,7 +22,8 @@ sim 0 right squeeze 1
 log 3 Cockpit: the right hand takes the controls
 # the hand turned 30 degrees right: the gun goes there and stops
 sim 0 right 0.2 -0.35 -0.4 -30 0 0 over 0.3
-log 3 Cockpit: the game's sticks: left -?0\.00 -?0\.00, right (0\.[1-9]|1\.00)
+# (not the stick's own line: said once a second, it can miss a swing of half a second)
+log 4 Cockpit: the gun (29|30|31) right
 # (a wait: where it stands is read from the log by hand, it depends on where the gun was taken)
 wait 2.5
 log 3 Cockpit: the game's sticks: left -?0\.00 -?0\.00, right -?0\.00 -?0\.00
