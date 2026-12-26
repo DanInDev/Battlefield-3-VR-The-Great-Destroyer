@@ -1347,7 +1347,7 @@ bool TurnToHead(float* transform, float* body) {
         }
     }
     const float taken = viewturn::Turn(transform, view.turn, scripted, hand, mirrored, level, body, sceneYaw);
-    if (!scripted && !mirrored && hand > 0 && view.turn.haveLook && view.turn.lookSign < 0.0f && g_pureRows.load(std::memory_order_relaxed))
+    if (!view.turn.ride && !scripted && !mirrored && hand > 0 && view.turn.haveLook && view.turn.lookSign < 0.0f && g_pureRows.load(std::memory_order_relaxed))
         viewturn::PureRows(transform, view.turn);  // nothing of the game's camera in the picture's turn
     if (scripted && !g_levelTaken) {
         g_level = level;

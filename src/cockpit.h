@@ -142,6 +142,16 @@ inline bool StepRide(Ride& r, bool riding, bool again, float headYaw, V head, bo
 inline V ToSeat(const Ride& r, V p) { return Rotate(YawTurn(-r.yaw), p - r.at); }
 inline Q ToSeat(const Ride& r, Q q) { return Mul(YawTurn(-r.yaw), q); }
 
+// Whether a camera's rows as built (nine numbers) are the ones the mod left in it at the last build, not the vehicle's own of this one: every one of them
+// the same. Never by the heading alone, as on foot (headmove::ArmRowsStale): a gun lifted, a nose pulled up or a roll keeps the heading, and the picture
+// stood still while the cabin tipped out of it (the bench, 2026-12-26).
+inline bool RowsLeft(const float* built, const float* left) {
+    for (int i = 0; i < 9; ++i)
+        if (!(std::fabs(built[i] - left[i]) < 2e-5f))
+            return false;
+    return true;
+}
+
 // How far the head may go from the seat's eye (metres): past it the picture stays, so nobody leans out through the vehicle's skin.
 constexpr float kLeanMost = 0.5f;
 // The head's move in the seat put on the vehicle's camera (rows right, up, back, four floats each, as the game built it): the world's.

@@ -286,13 +286,13 @@ void MakeEyes(uint8_t* views) {
     float seatEye[3] = {};
     const bool seat = camera::FrameSeatEye(seatEye);
     // In a vehicle's cockpit (cockpit.h) the picture is the game's camera whole, the head on it. A build that comes with the rows the mod left there
-    // (rowsStale) would have the head put on twice: those are made the last ones the game built.
+    // (cockpit::RowsLeft) would have the head put on twice: those are made the last ones the game built.
     float rideSeat[3] = {};
     const bool ride = camera::FrameRide(rideSeat);
     static float s_rideRows[12] = {};
     static bool s_haveRide = false;
     if (ride) {
-        if (!rowsStale) {
+        if (!s_haveLeft || !cockpit::RowsLeft(builtRows, s_leftRows)) {
             std::memcpy(s_rideRows, game, sizeof(s_rideRows));
             s_haveRide = true;
         } else if (s_haveRide) {
