@@ -351,9 +351,9 @@ inline void FaceToSeat(float* m, const FaceView& v, int eye) {
     }
 }
 
-// A door gunner sits facing out of his door: for him the helicopter's rows turned a quarter to that side, 1 its right, -1 its left. Which side, his gun says
-// as it rests (its direction in the helicopter's axes); 0: it points along the helicopter, not out of a door.
-inline int DoorSide(float gunRight) { return std::fabs(std::fabs(Wrap(gunRight)) - 0.5f * kPi) < 0.79f ? (gunRight > 0.0f ? 1 : -1) : 0; }
+// A door gunner sits facing out of his door: for him the helicopter's rows turned a quarter to that side, 1 its right, -1 its left, 0 not a door's seat. The
+// Venom's second seat is at the right door, its third at the left (seen 2026-12-26). By the seat, not by where the gun points: that may be anywhere, let go.
+inline int DoorSide(const char* name, int entry) { return DoorGun(name, entry) ? (entry == 1 ? 1 : -1) : 0; }
 inline void FaceOut(float (&rows)[9], int side) {
     if (!side)
         return;
@@ -604,7 +604,8 @@ inline void StepPointed(Pointed& p, const Hand& hand, const Grip& grip, bool fre
         p.held = true, p.hand = now, p.gun = gun;
     if (!p.held || !known || std::fabs(now.up) >= kGunUpMost)
         return;  // (not known this moment: the gun rests)
-    const float to = Wrap(p.gun.right + now.right - p.hand.right);
+    // (With stops: turned past one the hand leans on it, never round to the other side.)
+    const float turned = Wrap(now.right - p.hand.right), to = around ? Wrap(p.gun.right + turned) : p.gun.right + turned;
     right = GunSpeed(around ? Wrap(to - gun.right) : to - gun.right);
     up = GunSpeed(p.gun.up + now.up - p.hand.up - gun.up);
 }
@@ -667,7 +668,7 @@ struct Input {
     bool lookKnown = false;           // where the head looks in the same axes (a helicopter's gunner's)
     Aim look;
     Aim slide;                        // how fast a gun that stays still in the world slides in those axes, radians a second, the helicopter turning (Slide)
-    bool door = false;                // a door gun: it has stops, and is held still in the world
+    bool door = false;                // a door gun: it has stops
 };
 struct Out {
     bool on = false;             // the game's sticks are these
@@ -778,8 +779,8 @@ inline Out Step(State& s, Kind kind, const Input& in) {
         float right[2], up[2];
         for (int h = 0; h < 2; ++h) {
             StepPointed(s.gun[h], in.hand[h], s.grip[h], fresh[h], in.gunKnown, in.gun, !in.door, right[h], up[h]);
-            // (A hand on a door gun keeps it with the helicopter; let go, it stays where it points in the world, as the game has it.)
-            if (in.door && s.gun[h].held && in.gunKnown)
+            // (A hand on the gun keeps it with the vehicle; let go, it stays where it points in the world, as the game has it.)
+            if (s.gun[h].held && in.gunKnown)
                 right[h] -= Finite(in.slide.right) / kRoofSpeed, up[h] -= Finite(in.slide.up) / kRoofSpeed;
             holds[h] = s.gun[h].held;
         }

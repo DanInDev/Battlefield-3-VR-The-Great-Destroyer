@@ -15,7 +15,7 @@ rcon bfvr.sync stand beside me venom
 wait 3
 rcon bfvr.sync stand seat 1 me venom
 log 8 Cockpit: a roof gun, aimed by the hand: vehicles/venom
-log 3 Cockpit: a door gun on the helicopter's right
+log 3 Cockpit: the vehicle's own direction is read
 wait 1
 sim 0 right 0.2 -0.35 -0.4 0 0 0
 sim 0.4 right squeeze 1

@@ -490,6 +490,13 @@ void Gunner() {
         rig.in.hand[1].points = Turned({0, 1, 0}, -170 * kDeg);
         stops(432);
         Check(Near(gun.right, 70 * kDeg, 0.01f), "142 ... and so led by the hand");
+        rig.in.hand[1].squeeze = 0, gun = {100 * kDeg, 0}, rig.in.look = {100 * kDeg, 0};
+        stops(5);
+        rig.in.hand[1].points = Q{}, rig.in.hand[1].squeeze = 1;
+        stops(1);
+        rig.in.hand[1].points = Turned({0, 1, 0}, -90 * kDeg);
+        stops(432);
+        Check(Near(gun.right, 100 * kDeg, 0.01f), "142b taken at its stop and the hand turned on past it: it stays there");
         rig.in.hand[1].squeeze = 0, gun = {}, rig.in.look = {40 * kDeg, -75 * kDeg};
         stops(432);
         Check(Near(gun.right, 40 * kDeg, 0.01f) && Near(gun.up, -70 * kDeg, 0.01f), "143 he looks 75 degrees down: it still turns with him, 70 down at the most");
@@ -503,7 +510,7 @@ void Gunner() {
               KindOf("vehicles/venom/venom_Mesh", 0, true) == Kind::kHelicopter && KindOf("vehicles/venom/venom_Mesh", 3, false) == Kind::kNone && !DoorGun("vehicles/ah1z/ah1z_Mesh", 1),
           "144 a transport helicopter's door guns");
     {
-        bool out = DoorSide(0.1f) == 0 && DoorSide(3.0f) == 0;
+        bool out = DoorSide("vehicles/venom/venom_Mesh", 0) == 0 && DoorSide("vehicles/ah1z/ah1z_Mesh", 1) == 0;
         for (int side : {1, -1})
             for (float lift : {0.0f, 0.3f}) {
                 const V f{side * std::cos(lift), std::sin(lift), 0};  // straight out of that door, in the helicopter's axes
@@ -511,7 +518,7 @@ void Gunner() {
                 const float yaw = std::atan2(-w.x, w.z), pitch = std::asin(w.y);
                 float rows[9];
                 std::memcpy(rows, hull, sizeof(rows));
-                const int found = DoorSide(GunInHull(hull, yaw, pitch).right);
+                const int found = DoorSide("vehicles/venom/venom_Mesh", side > 0 ? 1 : 2);
                 FaceOut(rows, found);
                 const Aim now = GunInHull(rows, yaw, pitch);
                 const V r{rows[0], rows[1], rows[2]}, u{rows[3], rows[4], rows[5]}, b{rows[6], rows[7], rows[8]};
@@ -522,10 +529,10 @@ void Gunner() {
         Check(out, "145 a door gunner's ahead is out of his door, whichever side");
     }
     // The helicopter turning 45 degrees a second, a door gun held 20 degrees aside by the hand: it stays there; and it never leans on its stop.
-    {
+    for (bool door : {true, false}) {
         Rig rig(Kind::kGunner);
         Slide slide;
-        rig.in.door = true;
+        rig.in.door = door;
         float yaw = 0.0f, gunYaw = 0.0f, worst = 0.0f;
         for (int i = 0; i < 432; ++i) {
             yaw += i > 144 ? 45 * kDeg * kDt : 0.0f;
@@ -537,7 +544,7 @@ void Gunner() {
             if (i > 216)
                 worst = std::max(worst, std::fabs(rig.in.gun.right - 20 * kDeg));
         }
-        Check(worst < 1.5f * kDeg, "146 the helicopter turning, a door gun held aside: it stays there");
+        Check(worst < 1.5f * kDeg, door ? "146 the helicopter turning, a door gun held aside: it stays there" : "147 the jeep turning, its roof gun held aside: it stays there");
     }
     Rig roof(Kind::kGunner);
     Aim gun{0.4f, 0.0f};
