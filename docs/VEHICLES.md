@@ -21,7 +21,7 @@ The plan for driving, flying and gunning in VR, what is built, and what has to b
 | Part | What it does |
 | --- | --- |
 | Which vehicle | The seat reader's mesh name, entry 0 and the player's controls. A name it doesn't know gives no cockpit: as before |
-| The view | The game's camera kept whole, roll included, with the head put on it. Straight ahead is where you face as you sit down; a recenter takes it again. A lean goes along the cabin's own axes, 0.5 m at most |
+| The view | The vehicle's own direction as it is drawn, roll included, with the head put on it (#147): the game's camera sways against the vehicle, so only its place is used. In a turret (tank, IFV, anti-air) the game's camera, which turns with the sight box. Straight ahead is where you face as you sit down; a recenter takes it again. A lean goes along the cabin's own axes, 0.5 m at most |
 | Car | Wheel by either hand or both, hand over hand; 135 degrees to the lock; it straightens when let go. Right trigger throttle, left trigger brake and reverse |
 | Bike | Bars with both hands, 35 degrees to the stop. The same triggers |
 | Helicopter | Right hand the stick (pitch and roll), left hand the collective, which stays where it is left. The left thumb sideways is the pedals. Right trigger fires |
@@ -50,7 +50,9 @@ an ordinary controller's input: the mod writes nothing into the vehicle.
 | Helicopter (AH-1Z) | collective climbs at 18 m/s; stick ahead flies ahead, back slows; stick right and left bank and turn that way; pedals turn 8 degrees a second |
 | Jet (its mesh `vehicles/f18-f`; the server calls it F16) | off the runway on the hand throttle, climbs with the stick back, rolls with it sideways, rudder turns |
 | Picture | the cabin stays put with the head turned and leaned; both gloves near the jeep's rim |
-| Helicopter's picture in the air | the cabin stands at the same place level, 33 degrees nose down and banked, the head turned 30 degrees too; the world tips. Before the last fix the cabin slid out of view as the nose dropped: the game's weapon camera was given the walker's turn, which takes the pitch out (`viewturn::LocalOf`) |
+| Helicopter's picture in the air (AH-1Z) | the cabin at the same place level, in a 45 and a 90 degree bank; the world tips |
+| The picture against the vehicle, before #147 | the driver's camera swayed up to 6.6 degrees in the jeep, the pilot's took out an eighth of the pitch and bank (8 degrees in a steep bank) |
+| ... and since | the jeep's windscreen within about 1.5 degrees in hard turns both ways; the helicopter's within 1 degree, 4 for a moment as a bank begins (a frame between the reading and the picture is in that) |
 | Tank (M1 Abrams, `tools/scenarios/tankgrip.txt`) | 12 of 12: the grip turns the turret and lifts and lowers the gun, the thumb drives, the trigger fires with the grip held, the left menu button is the scoreboard. The sight box stands at the same place with the gun up and down |
 | Anti-air (LAV-AD) | the grip turns the turret and lifts the gun, the sight box stands still |
 | Roof gun (`tools/scenarios/roofgun.txt`) | 8 of 8: the hand turned 30 degrees and lifted 10, the gun came to rest within 0.4 degrees of both; the picture stood still meanwhile |
@@ -63,14 +65,14 @@ Still to measure:
 
 1. The jeep's own wheel: where it is from the eye. `WheelConfig::centre` is a guess. Taken with both hands the middle comes
    from the hands, so only the first one-handed grab depends on it.
-2. Whether the builds that arrive with the mod's own rows (`rowsStale`) stay still in a fast vehicle: a head put on twice would
-   show as a shake.
-3. IFVs and boats, and the bike's bars.
-4. The driver's arms: both gloves sit near the jeep's rim with the head turned and leaned (pictures); in motion, and in the other
+2. IFVs and boats, and the bike's bars.
+3. The driver's arms: both gloves sit near the jeep's rim with the head turned and leaned (pictures); in motion, and in the other
    vehicles, not looked at.
-5. Getting out: the seat ends and walking works; the view and the aim were not measured.
-6. Whether other players see the seated head as before (#24).
-7. In the headset: row 206.
+4. Getting out: the seat ends and walking works; the view and the aim were not measured.
+5. Whether other players see the seated head as before (#24).
+6. A head that moves in a fast vehicle: with a still head the picture steps evenly each frame; a head put on twice in the builds with the mod's own rows
+   (`rowsStale`) would show as a shake.
+7. In the headset: rows 206 to 210.
 
 ## Later, in this order
 
