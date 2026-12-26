@@ -1430,9 +1430,8 @@ void BeginViews() {
     if (g_frameView.turn.ride && !cockpit::Rides(mountseat::Cockpit()))
         g_frameView.turn.ride = false;
     // (The vehicle as it stands in the frame now being built.)
-    if (g_frameView.turn.ride && g_frameView.turn.hull)
-        mountseat::HullNow(g_frameView.turn.hullRows);
-    if (g_frameView.turn.ride && g_frameView.turn.hull)
+    // (Not read: the published ones stand, levelled already.)
+    if (g_frameView.turn.ride && g_frameView.turn.hull && mountseat::HullNow(g_frameView.turn.hullRows))
         cockpit::Steady(g_frameView.turn.hullRows, static_cast<float>(mountseat::LevelHorizon()) / 100.0f);
     {
         static cockpit::EdgeDark s_edge;

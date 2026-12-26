@@ -3517,6 +3517,9 @@ void BuildStereo(ID3D11Texture2D* back, const D3D11_TEXTURE2D_DESC& desc, XrTime
             turn.ride = ride.on;
             turn.rideYaw = ride.yaw;
             turn.hull = ride.on && mountseat::Hull(turn.hullRows);
+            // (Levelled here too: the weapon camera is turned by these, and the arms and a gun must stay in the cabin as the picture shows it.)
+            if (turn.hull)
+                cockpit::Steady(turn.hullRows, static_cast<float>(mountseat::LevelHorizon()) / 100.0f);
             turn.rideAt[0] = ride.at.x, turn.rideAt[1] = ride.at.y, turn.rideAt[2] = ride.at.z;
             for (int i = 0; i < 3; ++i)
                 turn.seatEye[i] = seatView.eye[i];
