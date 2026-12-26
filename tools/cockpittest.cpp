@@ -47,7 +47,7 @@ struct Rig {
 
 void Seats() {
     Check(KindOf("vehicles/growleritv/growleritv_Mesh", 0, true) == Kind::kCar, "1 the Growler as the log named it: a wheel");
-    Check(KindOf("vehicles/growleritv/growleritv_Mesh", 1, true) == Kind::kNone, "2 its other seats: no cockpit");
+    Check(KindOf("vehicles/growleritv/growleritv_Mesh", 2, true) == Kind::kNone, "2 its passengers' seats: no cockpit");
     Check(KindOf("vehicles/growleritv/growleritv_Mesh", 0, false) == Kind::kNone, "3 a seat with his own gun: no cockpit");
     Check(KindOf("Vehicles/AH1Z/AH1Z", 0, true) == Kind::kHelicopter && KindOf("Vehicles/Mi28/Mi28", 0, true) == Kind::kHelicopter, "4 the helicopters");
     Check(KindOf("Su-35BM Flanker-E", 0, true) == Kind::kJet && KindOf("F16", 0, true) == Kind::kJet, "5 the jets");
@@ -325,11 +325,104 @@ void Grips() {
     Check(!g.Step(false, false) && !g.Step(false, true), "93 opened once: the body's again");
 }
 
+// A roof gunner: the picture on the vehicle's body whatever way his gun swings, and the gun led to where the hand points.
+void Gunner() {
+    Check(KindOf("vehicles/growleritv/growleritv_Mesh", 1, true) == Kind::kGunner && KindOf("vehicles/humvee/humvee_Mesh", 1, true) == Kind::kNone &&
+              KindOf("vehicles/ah1z/ah1z_Mesh", 1, true) == Kind::kNone && KindOf("vehicles/growleritv/growleritv_Mesh", 2, true) == Kind::kNone,
+          "100 the Growler's second seat is a roof gunner's, no other vehicle's");
+    // As read in the game (2026-12-26): the body ahead (0.39, -0.019, -0.92); its rows are left, up, ahead.
+    const float n = std::sqrt(0.39f * 0.39f + 0.019f * 0.019f + 0.92f * 0.92f);
+    const V ahead{0.39f / n, -0.019f / n, -0.92f / n};
+    const float flat = std::sqrt(ahead.x * ahead.x + ahead.z * ahead.z);
+    const V left{ahead.z / flat, 0, -ahead.x / flat};
+    const V up{ahead.y * left.z - ahead.z * left.y, ahead.z * left.x - ahead.x * left.z, ahead.x * left.y - ahead.y * left.x};
+    const float part[16] = {left.x, left.y, left.z, 0, up.x, up.y, up.z, 0, ahead.x, ahead.y, ahead.z, 0, 5, 6, 7, 1};
+    float hull[9];
+    Check(up.y > 0.9f && HullRows(part, hull) && Near(hull[6], -ahead.x) && Near(hull[8], -ahead.z) && Near(hull[0], -left.x), "101 the body's rows as a camera's");
+    float mirrored[16];
+    std::memcpy(mirrored, part, sizeof(mirrored));
+    mirrored[0] = -mirrored[0], mirrored[2] = -mirrored[2];
+    float none[16] = {};
+    Check(!HullRows(mirrored, hull) && !HullRows(none, hull), "102 rows that are no turn are refused");
+    HullRows(part, hull);
+    // The game's angles for a gun: yaw = atan2(back x, -back z), so ahead is (-sin yaw, sin pitch, cos yaw).
+    const auto gunAt = [&](float right, float lift) {
+        const V f{std::sin(right) * std::cos(lift), std::sin(lift), -std::cos(right) * std::cos(lift)};
+        const V w{f.x * hull[0] + f.y * hull[3] + f.z * hull[6], f.x * hull[1] + f.y * hull[4] + f.z * hull[7], f.x * hull[2] + f.y * hull[5] + f.z * hull[8]};
+        return GunInHull(hull, std::atan2(-w.x, w.z), std::asin(w.y));
+    };
+    Check(Near(gunAt(0, 0).right, 0) && Near(gunAt(0.5f, 0.2f).right, 0.5f) && Near(gunAt(0.5f, 0.2f).up, 0.2f) && Near(gunAt(-2.0f, 0).right, -2.0f),
+          "103 where the gun points, in the vehicle's axes");
+    // The picture: whatever way the game's camera stands, a straight head looks along the body.
+    camera::ViewTurn turn{};
+    turn.head[3] = 1.0f, turn.ride = true, turn.hull = true;
+    std::memcpy(turn.hullRows, hull, sizeof(hull));
+    bool along = true, whole = true;
+    for (float yaw = -3.1f; yaw < 3.2f; yaw += 0.31f)
+        for (float pitch : {-0.6f, 0.0f, 0.4f}) {
+            const float cy = std::cos(yaw), sy = std::sin(yaw), cp = std::cos(pitch), sp = std::sin(pitch);
+            float m[16] = {cy, 0, -sy, 0, sy * sp, cp, cy * sp, 0, sy * cp, -sp, cy * cp, 0, 1, 2, 3, 1}, local[4];
+            viewturn::LocalOf(m, turn, local);
+            whole = whole && Near(local[0] * local[0] + local[1] * local[1] + local[2] * local[2] + local[3] * local[3], 1);
+            viewturn::TurnLocal(m, local);
+            for (int i = 0; i < 9; ++i)
+                along = along && Near(m[i / 3 * 4 + i % 3], hull[i], 0.002f);
+        }
+    Check(along && whole, "104 the gun swung anywhere: the picture stays along the vehicle");
+    // The head on top of it: 30 degrees left of the body, from a camera swung 90 aside.
+    const Q aside = YawTurn(30 * kDeg);
+    turn.head[0] = aside.x, turn.head[1] = aside.y, turn.head[2] = aside.z, turn.head[3] = aside.w;
+    float m[16] = {0, 0, -1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1}, local[4];
+    viewturn::LocalOf(m, turn, local);
+    viewturn::TurnLocal(m, local);
+    const V look = Rotate(aside, {0, 0, -1});
+    const V want{look.x * hull[0] + look.z * hull[6], look.x * hull[1] + look.z * hull[7], look.x * hull[2] + look.z * hull[8]};
+    Check(Near(-m[8], want.x) && Near(-m[9], want.y) && Near(-m[10], want.z), "105 the head turned aside looks that far off the vehicle's ahead");
+
+    // The gun follows: a game's gun of 120 degrees a second at full stick.
+    Rig roof(Kind::kGunner);
+    Aim gun{0.4f, 0.0f};
+    const auto play = [&](int frames) {
+        Out o;
+        for (int i = 0; i < frames; ++i) {
+            roof.in.gunKnown = true, roof.in.gun = gun;
+            o = roof.Go();
+            gun.right = Wrap(gun.right + o.rightX * 120 * kDeg * kDt), gun.up += o.rightY * 120 * kDeg * kDt;
+        }
+        return o;
+    };
+    roof.in.leftY = 1;
+    Out o = play(5);
+    Check(o.on && o.look && o.fire && o.leftY == 0 && o.rightX == 0 && gun.right == 0.4f, "106 no hand on the gun: it rests, the trigger fires");
+    roof.in.leftY = 0;
+    roof.in.hand[1].turn = Turned({0, 1, 0}, 0.3f), roof.in.hand[1].squeeze = 1;
+    o = play(1);
+    Check(o.took[1] && o.rightX == 0 && o.rightY == 0, "107 taken wherever the hand points: nothing jumps");
+    roof.in.hand[1].turn = Turned({0, 1, 0}, 0.3f - 30 * kDeg);
+    o = play(1);
+    Check(o.rightX == 1, "108 the hand turned 30 degrees right: full speed to the right");
+    play(144);
+    Check(Near(gun.right, 0.4f + 30 * kDeg, 0.01f) && Near(gun.up, 0, 0.01f), "109 ... and it stops 30 degrees further right");
+    roof.in.hand[1].turn = Mul(Turned({0, 1, 0}, 0.3f - 30 * kDeg), Turned({1, 0, 0}, 15 * kDeg));
+    play(144);
+    Check(Near(gun.up, 15 * kDeg, 0.01f) && Near(gun.right, 0.4f + 30 * kDeg, 0.01f), "110 lifted 15 degrees: the gun lifts as much");
+    roof.in.gunKnown = false;
+    Check(roof.Go().rightX == 0, "111 the gun not read for a moment: it rests");
+    roof.in.hand[1].squeeze = 0;
+    o = play(1);
+    Check(o.left[1] && o.rightX == 0, "112 let go: it stays");
+    gun.right = 170 * kDeg, roof.in.hand[1].turn = {}, roof.in.hand[1].squeeze = 1;
+    play(1);
+    roof.in.hand[1].turn = Turned({0, 1, 0}, -20 * kDeg);
+    play(144);
+    Check(Near(Wrap(gun.right - 190 * kDeg), 0, 0.01f), "113 over the back the short way");
+}
+
 void OwnActions() {
     const HandActions foot = ActionsIn(Kind::kNone, false);
     Check(foot.board && foot.spot && foot.knife, "95 on foot: the scoreboard, spotting and the knife");
     bool board = true, knife = false;
-    for (Kind k : {Kind::kCar, Kind::kBike, Kind::kHelicopter, Kind::kJet, Kind::kTracked})
+    for (Kind k : {Kind::kCar, Kind::kBike, Kind::kHelicopter, Kind::kJet, Kind::kTracked, Kind::kGunner})
         for (bool holds : {false, true})
             board = board && ActionsIn(k, holds).board, knife = knife || ActionsIn(k, holds).knife;
     Check(board && !knife, "96 in every seat the scoreboard stays, and no thrust is a knife");
@@ -350,6 +443,7 @@ int main() {
     Others();
     Grips();
     OwnActions();
+    Gunner();
     std::printf("%d failed\n", g_failed);
     return g_failed;
 }

@@ -32,6 +32,8 @@ std::atomic<bool> g_inVehicle{false};
 std::atomic<cockpit::Kind> g_cockpit{cockpit::Kind::kNone};
 std::atomic<int> g_cockpitMode{-1};  // (weapon.txt "cockpit")
 cockpit::Ride g_ride;                // (the headset's thread)
+bool g_haveHull = false;  // a roof gunner's vehicle's own turn (Hull), render thread
+float g_hull[9] = {};
 std::atomic<bool> g_drives{false};
 // weapon.txt "seatfix": the plain fixes' seats (mountgun::FixSeats: 0 off, 1 every seat the player controls, 2 the Humvee's alone, without the line;
 // off till the reader's first read: InVehicle)
@@ -373,6 +375,20 @@ void Frame() {
             Log("Cockpit: %s%s%s", kind == cockpit::Kind::kNone ? "left" : cockpit::KindName(kind), kind == cockpit::Kind::kNone ? "" : ": ",
                 kind == cockpit::Kind::kNone ? "" : s.name);
         s_kind = kind;
+        // (docs/research/vehicle-parts.md: the first part is the body, a roof gun's turn isn't in it.)
+        g_haveHull = false;
+        if (cockpit::KeepsToHull(kind) && s.ok && s.controllable) {
+            const Reader read4;
+            uint32_t parts = 0, table = 0;
+            float part[16];
+            g_haveHull = read4(s.controllable + 0xF8, &parts, sizeof(parts)) && read4(parts, &table, sizeof(table)) && table == 0x020841B8 &&
+                         read4(parts + 0x150, part, sizeof(part)) && cockpit::HullRows(part, g_hull);
+            static bool s_said = false;
+            if (!g_haveHull && !s_said) {
+                s_said = true;
+                Log("Cockpit: the vehicle's own direction can't be read: the picture stays with the game's camera (said once a run)");
+            }
+        }
         g_cockpit.store(kind, std::memory_order_relaxed);
     }
     g_inVehicle.store(fixes || g_cockpit.load(std::memory_order_relaxed) != cockpit::Kind::kNone, std::memory_order_relaxed);
@@ -506,6 +522,12 @@ bool InVehicle() {
 
 cockpit::Kind Cockpit() {
     return g_cockpit.load(std::memory_order_relaxed);
+}
+
+bool Hull(float (&rows)[9]) {
+    if (g_haveHull)
+        std::copy(g_hull, g_hull + 9, rows);
+    return g_haveHull;
 }
 
 void SetCockpit(int mode) {

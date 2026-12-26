@@ -3489,6 +3489,7 @@ void BuildStereo(ID3D11Texture2D* back, const D3D11_TEXTURE2D_DESC& desc, XrTime
             turn.seat = seatView.on;
             turn.ride = ride.on;
             turn.rideYaw = ride.yaw;
+            turn.hull = ride.on && mountseat::Hull(turn.hullRows);
             turn.rideAt[0] = ride.at.x, turn.rideAt[1] = ride.at.y, turn.rideAt[2] = ride.at.z;
             for (int i = 0; i < 3; ++i)
                 turn.seatEye[i] = seatView.eye[i];

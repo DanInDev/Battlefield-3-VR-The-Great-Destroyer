@@ -52,7 +52,7 @@ inline float Unit(float v) { return std::clamp(Finite(v), -1.0f, 1.0f); }
 
 // ------------------------------------------------------------------- the seat -------------------------------------------------------------------
 
-enum class Kind : unsigned char { kNone, kCar, kBike, kTracked, kHelicopter, kJet };
+enum class Kind : unsigned char { kNone, kCar, kBike, kTracked, kHelicopter, kJet, kGunner };
 inline const char* KindName(Kind k) {
     switch (k) {
     case Kind::kNone: return "no cockpit";
@@ -61,6 +61,7 @@ inline const char* KindName(Kind k) {
     case Kind::kTracked: return "an armoured driver's";
     case Kind::kHelicopter: return "a helicopter's stick and collective";
     case Kind::kJet: return "a jet's stick and throttle";
+    case Kind::kGunner: return "a roof gun, aimed by the hand";
     }
     return "?";
 }
@@ -105,7 +106,12 @@ inline constexpr Named kNames[] = {
 
 // controls: he controls the vehicle he sits in (seatread::Seat::controls); entry 0 the driver.
 inline Kind KindOf(const char* name, int entry, bool controls) {
-    if (!name || !controls || entry != 0)
+    if (!name || !controls)
+        return Kind::kNone;
+    // The gun on an open jeep's roof: the Growler's second seat (seen 2026-12-26) and the VDV buggy's. Not the Humvee's: mountgun.h's.
+    if (entry == 1)
+        return Has(name, "growler") || Has(name, "vdv") ? Kind::kGunner : Kind::kNone;
+    if (entry != 0)
         return Kind::kNone;
     for (const Named& n : kNames)
         if (Has(name, n.part))
@@ -115,6 +121,34 @@ inline Kind KindOf(const char* name, int entry, bool controls) {
 // The seats whose picture rides whole with the vehicle: every one told. An armoured driver sits in the turret: his camera and the closed sight box round
 // it turn with the gun, so riding with it keeps the box still before his face.
 inline bool Rides(Kind k) { return k != Kind::kNone; }
+// ... and those whose picture keeps to the vehicle's body, not to the game's camera: a roof gunner's camera swings with his gun, and the world with it.
+inline bool KeepsToHull(Kind k) { return k == Kind::kGunner; }
+
+// A vehicle part's transform in the game's memory (docs/research/vehicle-parts.md: four rows of four, left, up, ahead, place) as a camera's nine numbers:
+// right, up, back. False: not a turn.
+inline bool HullRows(const float* part, float (&rows)[9]) {
+    const V a{part[0], part[1], part[2]}, b{part[4], part[5], part[6]}, c{part[8], part[9], part[10]};
+    const auto dot = [](V p, V q) { return p.x * q.x + p.y * q.y + p.z * q.z; };
+    const auto isAbout = [](float v, float to) { return std::fabs(v - to) < 0.02f; };  // (never true of a NaN)
+    if (!isAbout(dot(a, a), 1) || !isAbout(dot(b, b), 1) || !isAbout(dot(c, c), 1) || !isAbout(dot(a, b), 0) || !isAbout(dot(b, c), 0) || !isAbout(dot(a, c), 0))
+        return false;
+    const V cross{a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x};
+    if (!isAbout(dot(cross, c), 1))
+        return false;
+    const float out[9] = {-a.x, -a.y, -a.z, b.x, b.y, b.z, -c.x, -c.y, -c.z};
+    std::copy(out, out + 9, rows);
+    return true;
+}
+// Where the gun points in the vehicle's axes (radians, right and up positive), from the game's own angles for it (the weapon camera's: yaw turning left
+// positive from +z, pitch up).
+struct Aim {
+    float right = 0.0f, up = 0.0f;
+};
+inline Aim AimOf(V ahead) { return {std::atan2(ahead.x, -ahead.z), std::asin(std::clamp(Finite(ahead.y), -1.0f, 1.0f))}; }
+inline Aim GunInHull(const float (&hull)[9], float yaw, float pitch) {
+    const V f{-std::sin(yaw) * std::cos(pitch), std::sin(pitch), std::cos(yaw) * std::cos(pitch)};
+    return AimOf({f.x * hull[0] + f.y * hull[1] + f.z * hull[2], f.x * hull[3] + f.y * hull[4] + f.z * hull[5], f.x * hull[6] + f.y * hull[7] + f.z * hull[8]});
+}
 
 // Multiplayer's own hand actions (mpactions.h) left to who sits here. The scoreboard's button always. Spotting, a free left hand pointed and its
 // trigger pulled: not where that trigger is the brake, nor with that hand on the controls. The knife's thrust: on foot only.
@@ -323,6 +357,33 @@ inline void StepStick(Stick& s, const Hand& hand, const Grip& grip, bool fresh, 
     right = StickShape(std::atan2(up.x, up.y));
 }
 
+// A gun that goes where the hand points: from where each pointed as the grip closed, so nothing jumps. The game's gun has only a speed (the pad's right
+// stick), so the stick pushes until it's there, the harder the further off.
+struct Pointed {
+    bool held = false;
+    Aim hand, gun;
+};
+constexpr float kGunFull = 14.0f * kDeg, kGunThere = 0.25f * kDeg;  // full speed from this far off; there within this
+constexpr float kGunUpMost = 70.0f * kDeg;                        // (a hand pointed straight up has no heading)
+inline float GunSpeed(float off) {
+    const float a = std::fabs(Finite(off));
+    return a <= kGunThere ? 0.0f : std::copysign(std::min(1.0f, a / kGunFull), off);
+}
+inline void StepPointed(Pointed& p, const Hand& hand, const Grip& grip, bool fresh, bool known, Aim gun, float& right, float& up) {
+    right = up = 0.0f;
+    if (!grip.closed) {
+        p.held = false;
+        return;
+    }
+    const Aim now = AimOf(Rotate(hand.turn, {0.0f, 0.0f, -1.0f}));
+    if (fresh && known && std::fabs(now.up) < kGunUpMost)
+        p.held = true, p.hand = now, p.gun = gun;
+    if (!p.held || !known || std::fabs(now.up) >= kGunUpMost)
+        return;  // (not known this moment: the gun rests)
+    right = GunSpeed(Wrap(p.gun.right + now.right - p.hand.right - gun.right));
+    up = GunSpeed(p.gun.up + now.up - p.hand.up - gun.up);
+}
+
 // A lever that stays where it's left: -1 to 1, a notch at 0.
 struct Lever {
     bool held = false;
@@ -352,6 +413,8 @@ struct Input {
     float leftX = 0.0f, leftY = 0.0f, rightX = 0.0f, rightY = 0.0f;  // the thumbsticks
     float dt = 0.0f;
     bool invertPitch = false;
+    bool gunKnown = false;            // where the game's gun points in the vehicle's axes (a roof gunner's), read this frame
+    Aim gun;
 };
 struct Out {
     bool on = false;             // the game's sticks are these
@@ -368,6 +431,7 @@ struct State {
     Bars bars;
     Stick stick;
     Lever lever;
+    Pointed gun[2];
     bool holds[2] = {};
     bool notched = true;
 };
@@ -450,6 +514,20 @@ inline Out Step(State& s, Kind kind, const Input& in) {
         holds[1] = s.stick.held;
         out.rightX = Either(right, Thumb(in.rightX));
         out.rightY = Either(in.invertPitch ? forward : -forward, Thumb(in.rightY));
+        out.look = true;
+        break;
+    }
+    case Kind::kGunner: {
+        // The hand whose grip closes on the gun points it; the right one when both do. The right thumb turns it too.
+        float right[2], up[2];
+        for (int h = 0; h < 2; ++h) {
+            StepPointed(s.gun[h], in.hand[h], s.grip[h], fresh[h], in.gunKnown, in.gun, right[h], up[h]);
+            holds[h] = s.gun[h].held;
+        }
+        const int h = holds[1] || !holds[0] ? 1 : 0;
+        out.leftX = out.leftY = 0.0f;
+        out.rightX = Either(right[h], Thumb(in.rightX));
+        out.rightY = Either(up[h], Thumb(in.rightY));
         out.look = true;
         break;
     }

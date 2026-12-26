@@ -153,13 +153,43 @@ inline void ViewTurnLocal(const float* m, const camera::ViewTurn& turn, float* l
     QuatMul(aimInverse, turn.head, local);
 }
 
+// The turn that takes camera m (right, up, back, four floats each) to rows (right, up, back, three each), in m's own frame, and local after it.
+inline void FromHull(const float* m, const float* rows, float* local) {
+    float r[3][3];
+    for (int i = 0; i < 3; ++i)
+        for (int j = 0; j < 3; ++j)
+            r[i][j] = m[4 * i] * rows[3 * j] + m[4 * i + 1] * rows[3 * j + 1] + m[4 * i + 2] * rows[3 * j + 2];
+    // (The largest of the four first: a half turn is no special case.)
+    const float four[4] = {1 + r[0][0] - r[1][1] - r[2][2], 1 - r[0][0] + r[1][1] - r[2][2], 1 - r[0][0] - r[1][1] + r[2][2], 1 + r[0][0] + r[1][1] + r[2][2]};
+    int most = 0;
+    for (int i = 1; i < 4; ++i)
+        if (four[i] > four[most])
+            most = i;
+    float q[4];
+    const float s = 0.5f / std::sqrt((std::max)(four[most], 1e-6f));
+    if (most == 3)
+        q[0] = (r[2][1] - r[1][2]) * s, q[1] = (r[0][2] - r[2][0]) * s, q[2] = (r[1][0] - r[0][1]) * s;
+    else if (most == 0)
+        q[3] = (r[2][1] - r[1][2]) * s, q[1] = (r[0][1] + r[1][0]) * s, q[2] = (r[0][2] + r[2][0]) * s;
+    else if (most == 1)
+        q[3] = (r[0][2] - r[2][0]) * s, q[0] = (r[0][1] + r[1][0]) * s, q[2] = (r[1][2] + r[2][1]) * s;
+    else
+        q[3] = (r[1][0] - r[0][1]) * s, q[0] = (r[0][2] + r[2][0]) * s, q[1] = (r[1][2] + r[2][1]) * s;
+    q[most] = four[most] * s;
+    const float after[4] = {local[0], local[1], local[2], local[3]};
+    QuatMul(q, after, local);
+}
+
 // The turn put on camera m for this view: in a vehicle's cockpit (ViewTurn::ride) the head's alone, from where he sat down facing, the camera's own yaw,
 // pitch and roll kept; else ViewTurnLocal's.
 inline void LocalOf(const float* m, const camera::ViewTurn& turn, float* local) {
-    if (turn.ride)
+    if (turn.ride) {
         sceneview::SceneLocal(turn.head, turn.rideYaw, local);
-    else
+        if (turn.hull)
+            FromHull(m, turn.hullRows, local);
+    } else {
         ViewTurnLocal(m, turn, local);
+    }
 }
 
 // Rotates camera m by local, a quaternion in its own (OpenXR-style) frame.
@@ -350,7 +380,7 @@ inline float Turn(float* m, const camera::ViewTurn& turn, bool scripted, int han
     if (turn.ride) {
         // (A vehicle's cockpit, cockpit.h: its camera whole, bank and climb too, so the cabin stands still round the player; the head from where he sat
         // down facing.)
-        sceneview::SceneLocal(turn.head, turn.rideYaw, local);
+        LocalOf(m, turn, local);
         taken = turn.rideYaw;
     } else if (scripted) {
         MakeLevel(m, hand, level);

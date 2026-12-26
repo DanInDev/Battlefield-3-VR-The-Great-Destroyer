@@ -318,7 +318,13 @@ void MakeEyes(uint8_t* views) {
             // (In the vehicle's own axes, not the ground's: a lean in a banked cabin goes with the cabin. The walk under the head sleeps meanwhile.)
             headMoved = s_haveRide;
             if (headMoved) {
-                cockpit::LeanWorld(s_rideRows, {rideSeat[0], rideSeat[1], rideSeat[2]}, headMove);
+                // (A roof gunner's lean goes along the vehicle, as his picture does.)
+                float lean[12];
+                std::memcpy(lean, s_rideRows, sizeof(lean));
+                if (float hull[9]; camera::FrameHull(hull))
+                    for (int i = 0; i < 9; ++i)
+                        lean[i / 3 * 4 + i % 3] = hull[i];
+                cockpit::LeanWorld(lean, {rideSeat[0], rideSeat[1], rideSeat[2]}, headMove);
                 camera::NoteBodyMove(headMove);
             }
         } else if (e == 0) {
