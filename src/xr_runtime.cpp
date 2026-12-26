@@ -3133,7 +3133,7 @@ void BuildStereo(ID3D11Texture2D* back, const D3D11_TEXTURE2D_DESC& desc, XrTime
         // each eye shows its half; or, with the picture's edge carried outwards round it, a bigger one.
         const bool fill = camera::PoseTry(camera::kEdgeFill) != 0.0f && desc.SampleDesc.Count == 1 && PrepareFill(desc, views);
         const bool leftHeld = HoldLeftEye(back, desc);
-        const XrFovf shared = GameFov();
+        const XrFovf shared = GameFov(true);  // (one eye's half)
         const XrFovf fields[2] = {EyeFov(kLeftEye, shared), EyeFov(kRightEye, shared)};
         if (fill ? !SubmitFilled(back, desc) : !SubmitImage(back, desc, g_swapchains[kLeftEye], &fields))
             return;
