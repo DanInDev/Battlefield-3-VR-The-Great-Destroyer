@@ -49,6 +49,9 @@ an ordinary controller's input: the mod writes nothing into the vehicle.
 | Jet (its mesh `vehicles/f18-f`; the server calls it F16) | off the runway on the hand throttle, climbs with the stick back, rolls with it sideways, rudder turns |
 | Picture | the cabin stays put with the head turned and leaned; both gloves near the jeep's rim |
 | Helicopter's picture in the air | the cabin stands at the same place level, 33 degrees nose down and banked, the head turned 30 degrees too; the world tips. Before the last fix the cabin slid out of view as the nose dropped: the game's weapon camera was given the walker's turn, which takes the pitch out (`viewturn::LocalOf`) |
+| Tank (M1 Abrams, `tools/scenarios/tankgrip.txt`) | 12 of 12: the grip turns the turret and lifts and lowers the gun, the thumb drives, the trigger fires with the grip held, the left menu button is the scoreboard. The sight box stands at the same place with the gun up and down |
+| Anti-air (LAV-AD) | the grip turns the turret and lifts the gun, the sight box stands still |
+| Looking aside in either | the game's sight box has no side walls: past its edge the outside shows |
 
 The wheel's first few degrees do little: that is the game's own steering curve, on top of the exact stick it is given.
 
@@ -58,7 +61,7 @@ Still to measure:
    from the hands, so only the first one-handed grab depends on it.
 2. Whether the builds that arrive with the mod's own rows (`rowsStale`) stay still in a fast vehicle: a head put on twice would
    show as a shake.
-3. Tanks, IFVs and boats, and the bike's bars.
+3. IFVs and boats, and the bike's bars.
 4. The driver's arms: both gloves sit near the jeep's rim with the head turned and leaned (pictures); in motion, and in the other
    vehicles, not looked at.
 5. Getting out: the seat ends and walking works; the view and the aim were not measured.
