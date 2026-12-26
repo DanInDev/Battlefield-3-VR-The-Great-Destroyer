@@ -1,4 +1,4 @@
-title a jeep driven by its wheel and the triggers, the picture riding with it (docs/VEHICLES.md; NEVER RUN YET: its numbers are expected, not measured)
+title a jeep driven by its wheel and the triggers, the picture riding with it (docs/VEHICLES.md)
 # Caspian Border with open vehicles, a Growler standing free. The pictures: jeep_seat (straight), jeep_aside (the head turned: the cabin still),
 # jeep_right (after the turn). What moves is for the eye and the log's "the game's sticks" lines; no line here proves the jeep itself went.
 needs server MP_007
