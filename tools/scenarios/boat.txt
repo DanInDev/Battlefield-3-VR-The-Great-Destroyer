@@ -1,0 +1,51 @@
+title a boat driven by its wheel, its bow gun led by the hand (docs/VEHICLES.md, #157)
+# Noshahr Canals (MP_017 ConquestLarge0), a RHIB free. The first seat after joining costs the soldier's life: play it a second time then. The pictures: boat_wheel (sat
+# down), boat_right (after the turn), boat_bow (the gun 30 degrees right, the boat where it was).
+needs server MP_017
+needs ini holsters\s*=\s*1
+bench set "cockpit 1"
+wait 2
+sim 0 head 0 0 0 0 0 0
+sim 0 left squeeze 0
+sim 0 right squeeze 0
+rcon bfvr.sync stand beside me rhib
+wait 3
+rcon bfvr.sync stand seat 0 me rhib
+log 8 Cockpit: a wheel: vehicles/rhib
+log 5 Cockpit: sat down
+log 5 Cockpit: the vehicle's own direction is read
+sim 0.2 save boat_wheel
+sim 0.4 left -0.19 -0.35 -0.42 0 0 0
+sim 0.4 right 0.19 -0.35 -0.42 0 0 0
+sim 0.8 left squeeze 1
+sim 0.8 right squeeze 1
+log 3 Cockpit: the left hand takes the controls
+mark
+never 2 the game draws from a scripted camera
+sim 0 right trigger 1
+log 3 Cockpit: the game's sticks: left -?0\.0\d 1\.00
+sim 0 left -0.134 -0.228 -0.477 0 0 0 over 0.4
+sim 0 right 0.134 -0.472 -0.363 0 0 0 over 0.4
+log 4 Cockpit: the game's sticks: left 0\.3\d 1\.00
+sim 1.5 save boat_right
+sim 1.6 left squeeze 0
+sim 1.6 right squeeze 0
+sim 1.6 right trigger 0
+sim 1.7 left trigger 1
+sim 4 left trigger 0
+rcon bfvr.sync stand unseat me
+log 6 Cockpit: left
+wait 1
+rcon bfvr.sync stand seat 1 me rhib
+log 8 Cockpit: a roof gun, aimed by the hand: vehicles/rhib
+wait 1
+sim 0 right 0.2 -0.35 -0.4 0 0 0
+sim 0.4 right squeeze 1
+sim 0.8 right 0.2 -0.35 -0.4 -30 10 0 over 0.3
+sim 2.8 save boat_bow
+mark
+log 3 Cockpit: the gun (29|30|31) right, (9|10|11) up
+sim 0 right squeeze 0
+rcon bfvr.sync stand unseat me
+log 6 Cockpit: left
+bench set "-cockpit"
