@@ -32,6 +32,7 @@ std::atomic<bool> g_inVehicle{false};
 std::atomic<cockpit::Kind> g_cockpit{cockpit::Kind::kNone};
 std::atomic<int> g_cockpitMode{-1};  // (weapon.txt "cockpit")
 std::atomic<int> g_levelHorizon{-1};  // (weapon.txt "horizon")
+std::atomic<int> g_darkEdge{-1};  // (weapon.txt "darkedge")
 cockpit::Ride g_ride;                // (the headset's thread)
 bool g_haveHull = false;  // the vehicle's own turn (Hull), render thread
 float g_hull[9] = {};
@@ -573,6 +574,17 @@ void SetLevelHorizon(int percent) {
     percent = percent < 0 ? -1 : std::min(percent, 100);
     if (g_levelHorizon.exchange(percent) != percent)
         Log("Cockpit: %d percent of the vehicle's pitch and roll left out of the picture", LevelHorizon());
+}
+
+int DarkEdge() {
+    const int line = g_darkEdge.load(std::memory_order_relaxed);
+    return line >= 0 ? line : config::Get().vehicleDarkEdge;
+}
+
+void SetDarkEdge(int percent) {
+    percent = percent < 0 ? -1 : std::min(percent, 100);
+    if (g_darkEdge.exchange(percent) != percent)
+        Log("Cockpit: the view's edge darkened by up to %d percent while the vehicle turns", DarkEdge());
 }
 
 void SetCockpit(int mode) {

@@ -81,6 +81,8 @@ struct ViewTurn {
     bool hull = false;
     float hullRows[9] = {};
 };
+// How dark the view's edge is to be in the picture now being made, 0 to 1 (mountseat::DarkEdge and the vehicle's turning).
+float EdgeDark();
 // nullptr = off (render cameras keep the game's own direction).
 void SetViewTurn(const ViewTurn* turn);
 

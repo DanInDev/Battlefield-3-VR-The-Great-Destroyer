@@ -36,6 +36,15 @@ float4 PS(float4 pos : SV_Position) : SV_Target {
         color = pow(color, 2.2);
     return float4(color, 1.0);
 }
+
+// (pic: straight ahead in pixels, pixels to a tangent of 1; src.x: the tangent it begins at, src.y: is darkest at, src.z: how dark. Multiplied over the target.)
+float4 DarkPS(float4 pos : SV_Position) : SV_Target {
+    float t = length((pos.xy - pic.xy) / pic.zw);
+    float keep = 1.0 - src.z * smoothstep(src.x, src.y, t);
+    if (shape.w > 0.5)
+        keep = pow(keep, 2.2);
+    return float4(keep, keep, keep, 1.0);
+}
 )";
 
 struct Params {
@@ -57,6 +66,8 @@ struct Resources {
     ID3D11Buffer* params = nullptr;
     ID3D11SamplerState* sampler = nullptr;
     ID3D11RasterizerState* raster = nullptr;
+    ID3D11PixelShader* darkPs = nullptr;
+    ID3D11BlendState* over = nullptr;  // (the target times what is drawn)
     ID3D11BlendState* blend = nullptr;
     ID3D11DepthStencilState* noDepth = nullptr;
     ID3D11Texture2D* copy = nullptr;
@@ -90,10 +101,14 @@ bool CreateFixed(ID3D11Device* device) {
     g.tried = true;
     ID3DBlob* vs = Compile("VS", "vs_5_0");
     ID3DBlob* ps = Compile("PS", "ps_5_0");
+    ID3DBlob* dark = Compile("DarkPS", "ps_5_0");
     bool ok = vs && ps && SUCCEEDED(device->CreateVertexShader(vs->GetBufferPointer(), vs->GetBufferSize(), nullptr, &g.vs)) &&
               SUCCEEDED(device->CreatePixelShader(ps->GetBufferPointer(), ps->GetBufferSize(), nullptr, &g.ps));
     SafeRelease(vs);
     SafeRelease(ps);
+    if (dark)
+        device->CreatePixelShader(dark->GetBufferPointer(), dark->GetBufferSize(), nullptr, &g.darkPs);
+    SafeRelease(dark);
     D3D11_BUFFER_DESC cb{sizeof(Params), D3D11_USAGE_DEFAULT, D3D11_BIND_CONSTANT_BUFFER, 0, 0, 0};
     D3D11_SAMPLER_DESC sd{};
     sd.Filter = D3D11_FILTER_MIN_MAG_MIP_LINEAR;
@@ -105,6 +120,9 @@ bool CreateFixed(ID3D11Device* device) {
     rd.DepthClipEnable = TRUE;
     D3D11_BLEND_DESC bd{};
     bd.RenderTarget[0].RenderTargetWriteMask = D3D11_COLOR_WRITE_ENABLE_ALL;
+    D3D11_BLEND_DESC od = bd;
+    od.RenderTarget[0] = {TRUE, D3D11_BLEND_ZERO, D3D11_BLEND_SRC_COLOR, D3D11_BLEND_OP_ADD, D3D11_BLEND_ZERO, D3D11_BLEND_ONE, D3D11_BLEND_OP_ADD, D3D11_COLOR_WRITE_ENABLE_ALL};
+    device->CreateBlendState(&od, &g.over);
     D3D11_DEPTH_STENCIL_DESC dd{};
     dd.DepthEnable = FALSE;
     dd.DepthWriteMask = D3D11_DEPTH_WRITE_MASK_ZERO;
@@ -319,6 +337,42 @@ bool Draw(ID3D11Device* device, ID3D11Texture2D* back, const D3D11_TEXTURE2D_DES
     saved.Restore(c);
     c->Release();
     return true;
+}
+
+void Darken(ID3D11Device* device, ID3D11Texture2D* target, const EyeView (&eyes)[2], float dark) {
+    if (!(dark > 0.0f) || !CreateFixed(device) || !g.darkPs || !g.over)
+        return;
+    const TargetView* view = ViewOf(device, target);
+    if (!view)
+        return;
+    ID3D11DeviceContext* c = nullptr;
+    device->GetImmediateContext(&c);
+    SavedState saved;
+    saved.Save(c);
+    c->OMSetRenderTargets(1, &view->view, nullptr);
+    c->VSSetShader(g.vs, nullptr, 0);
+    c->HSSetShader(nullptr, nullptr, 0);
+    c->DSSetShader(nullptr, nullptr, 0);
+    c->GSSetShader(nullptr, nullptr, 0);
+    c->PSSetShader(g.darkPs, nullptr, 0);
+    c->IASetInputLayout(nullptr);
+    c->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+    c->PSSetConstantBuffers(0, 1, &g.params);
+    const FLOAT factor[4] = {};
+    c->OMSetBlendState(g.over, factor, 0xFFFFFFFF);
+    c->OMSetDepthStencilState(g.noDepth, 0);
+    c->RSSetState(g.raster);
+    for (const EyeView& e : eyes) {
+        if (e.width < 1.0f || e.height < 1.0f)
+            continue;
+        const Params p{{e.aheadX, e.aheadY, e.perX, e.perY}, {0.4663f, 1.0f, dark < 1.0f ? dark : 1.0f, 0.0f}, {0.0f, 0.0f, 0.0f, view->linear ? 1.0f : 0.0f}};
+        c->UpdateSubresource(g.params, 0, nullptr, &p, 0, 0);
+        const D3D11_VIEWPORT part{e.x, e.y, e.width, e.height, 0.0f, 1.0f};
+        c->RSSetViewports(1, &part);
+        c->Draw(3, 0);
+    }
+    saved.Restore(c);
+    c->Release();
 }
 
 void Reset() {

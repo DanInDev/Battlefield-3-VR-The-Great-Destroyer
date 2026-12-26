@@ -2183,6 +2183,7 @@ void ReadWeaponSelection() {
     int pumpByHand = 1;                     // "pumpbyhand": the 870 the mod's, ON unless a line says 0 (the owner tried it, 2026-12-03)
     int mountGun = 0;                       // "mountgun": the gunner's seat steered by the hands, off unless a line says otherwise (likewise)
     float mountTurn = 0.0f;                 // "mountturn": the seat's stick turn, its default unless a line says otherwise (likewise)
+    int darkEdge = -1;                      // "darkedge": how dark the view's edge gets while a vehicle turns (cockpit::StepEdgeDark); -1 without its line
     int levelHorizon = -1;                  // "horizon": how much of a vehicle's pitch and roll the picture leaves out (cockpit::Steady); -1 without its line
     int cockpitMode = -1;                   // "cockpit": the vehicles' cockpits (cockpit.h) on or off over bf3vr.ini's; -1 without its line
     int seatFix = -1;                       // "seatfix": the plain fixes; -1 without its line (the Humvee's gunner seat alone), 1 every seat he controls, 0 off
@@ -2938,6 +2939,11 @@ void ReadWeaponSelection() {
         }
         if (const char* lh = weaponwords::WordAt(line, "horizon")) {
             sscanf_s(lh + 7, "%d", &levelHorizon);
+            line = next;
+            continue;
+        }
+        if (const char* de = weaponwords::WordAt(line, "darkedge")) {
+            sscanf_s(de + 8, "%d", &darkEdge);
             line = next;
             continue;
         }
@@ -4677,6 +4683,7 @@ void ReadWeaponSelection() {
     mountseat::SetGun(mountGun != 0);  // (said as it changes)
     mountseat::SetCockpit(cockpitMode);
     mountseat::SetLevelHorizon(levelHorizon);
+    mountseat::SetDarkEdge(darkEdge);
     mountseat::SetTurnMost(mountTurn);
     mountseat::SetSeatFix(seatFix < 0    ? mountgun::FixSeats::kNamed
                           : seatFix != 0 ? mountgun::FixSeats::kEvery

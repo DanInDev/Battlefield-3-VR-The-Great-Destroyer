@@ -61,6 +61,9 @@ bool HullNow(float (&rows)[9]);
 // How much of the vehicle's pitch and roll the picture leaves out, percent: bf3vr.ini "[vehicles] level_horizon", weapon.txt "horizon N" over it (-1: no line).
 int LevelHorizon();
 void SetLevelHorizon(int percent);
+// How dark the view's edge gets while the vehicle turns, percent: "[vehicles] dark_edge", weapon.txt "darkedge N" over it (-1: no line).
+int DarkEdge();
+void SetDarkEdge(int percent);
 // weapon.txt "cockpit N": 1 on, 0 off, -1 (no line) as bf3vr.ini has it.
 void SetCockpit(int mode);
 // The ride (cockpit::StepRide), each frame on the headset's thread before the view is made; again: a recenter. The one input.cpp takes the hands' places by.

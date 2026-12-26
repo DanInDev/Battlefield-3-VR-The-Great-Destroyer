@@ -1401,6 +1401,14 @@ bool TurnToHead(float* transform, float* body) {
     return true;
 }
 
+namespace {
+std::atomic<float> g_edgeDark{0.0f};
+}
+
+float EdgeDark() {
+    return g_edgeDark.load(std::memory_order_relaxed);
+}
+
 void BeginViews() {
     // The last build's cameras, if a scripted one came with another kind (TakeTurned logs it).
     if (g_buildKinds[1] > 0 && (g_buildKinds[0] > 0 || g_buildKinds[2] > 0)) {
@@ -1426,6 +1434,18 @@ void BeginViews() {
         mountseat::HullNow(g_frameView.turn.hullRows);
     if (g_frameView.turn.ride && g_frameView.turn.hull)
         cockpit::Steady(g_frameView.turn.hullRows, static_cast<float>(mountseat::LevelHorizon()) / 100.0f);
+    {
+        static cockpit::EdgeDark s_edge;
+        static std::chrono::steady_clock::time_point s_last;
+        const auto now = std::chrono::steady_clock::now();
+        const float dt = std::chrono::duration<float>(now - s_last).count();
+        s_last = now;
+        const int most = mountseat::DarkEdge();
+        // (In a turret the picture is the game's own camera, which the view turns by its heading alone: that one's turn.)
+        const float level[9] = {std::cos(g_lastCameraYaw), 0.0f, std::sin(g_lastCameraYaw), 0.0f, 1.0f, 0.0f, -std::sin(g_lastCameraYaw), 0.0f, std::cos(g_lastCameraYaw)};
+        const float* rows = !g_frameView.active || !g_frameView.turn.ride ? nullptr : g_frameView.turn.hull ? g_frameView.turn.hullRows : level;
+        g_edgeDark.store(cockpit::StepEdgeDark(s_edge, most > 0 ? rows : nullptr, dt) * static_cast<float>(most) / 100.0f, std::memory_order_relaxed);
+    }
     g_frameLatched = true;
     g_frameFirst = true;
     g_refCameraYaw = g_lastCameraYaw;
