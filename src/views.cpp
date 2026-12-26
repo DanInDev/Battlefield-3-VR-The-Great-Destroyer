@@ -15,6 +15,7 @@
 #include "skin.h"
 #include "input.h"
 #include "log.h"
+#include "mountseat.h"
 
 namespace {
 
