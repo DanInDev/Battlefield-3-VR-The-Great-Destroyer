@@ -2,6 +2,8 @@ title a jeep driven by its wheel and the triggers, the picture riding with it (d
 # Caspian Border with open vehicles, a Growler standing free. The pictures: jeep_seat (straight), jeep_aside (the head turned: the cabin still),
 # jeep_right (after the turn). What moves is for the eye and the log's "the game's sticks" lines; no line here proves the jeep itself went.
 needs server MP_007
+# (Without the holsters the squeezes at the body would pass whatever the mod does.)
+needs ini holsters\s*=\s*1
 bench set "cockpit 1"
 wait 2
 sim 0 head 0 0 0 0 0 0
@@ -44,7 +46,7 @@ sim 1.0 left trigger 0
 sim 0 right 0.10 -0.50 -0.12 0 0 0 over 0.3
 sim 0.6 right squeeze 1
 sim 1.0 right squeeze 0
-never 2 Together draw: .*(switched|key)
+never 2 Together draw: the 
 sim 0 right 0.11 -0.27 -0.10 0 0 0 over 0.3
 sim 0.6 right squeeze 1
 sim 1.0 right squeeze 0
