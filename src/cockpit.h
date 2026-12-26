@@ -278,6 +278,55 @@ inline bool RowsLeft(const float* built, const float* left) {
     return true;
 }
 
+// ---- The game's own sight and screens (#152) ----
+// The game hangs a vehicle's sight, its pitch lines and an anti-air gun's black screen before its camera: a mesh a hand's breadth from each eye, placed by that
+// camera, which the mod has turned to the head. A built picture: its camera's rows as drawn (right, up, back), the seat's own, and where each eye was.
+struct FaceView {
+    float rows[9] = {}, seat[9] = {}, eye[2][3] = {};
+};
+constexpr float kFaceReach = 0.6f;    // metres from the eye
+constexpr float kFaceAlike = 0.002f;  // how near its axes must be to the picture's: a tenth of a degree
+// How far a mesh's axes (rows of three with its place fourth, any size, either way round) are from that picture's: the largest part; 9 for one that isn't before
+// an eye. eye: which.
+inline float FaceApart(const float* m, const FaceView& v, int& eye) {
+    float best = 9.0f;
+    for (int e = 0; e < 2; ++e) {
+        const float d[3] = {m[3] - v.eye[e][0], m[7] - v.eye[e][1], m[11] - v.eye[e][2]};
+        const float far2 = d[0] * d[0] + d[1] * d[1] + d[2] * d[2];
+        if (!(far2 < kFaceReach * kFaceReach))
+            continue;
+        const float aside = std::fabs(d[0] * v.rows[0] + d[1] * v.rows[1] + d[2] * v.rows[2]);
+        if (aside < best)
+            best = aside, eye = e;
+    }
+    if (best >= 9.0f)
+        return 9.0f;
+    float apart = 0.0f;
+    for (int a = 0; a < 3; ++a) {
+        const float size = std::sqrt(m[a] * m[a] + m[4 + a] * m[4 + a] + m[8 + a] * m[8 + a]);
+        if (!(size > 1e-6f) || !std::isfinite(size))
+            return 9.0f;
+        const float way = m[a] * v.rows[3 * a] + m[4 + a] * v.rows[3 * a + 1] + m[8 + a] * v.rows[3 * a + 2] < 0.0f ? -size : size;
+        for (int i = 0; i < 3; ++i)
+            apart = std::max(apart, std::fabs(m[4 * i + a] / way - v.rows[3 * a + i]));
+    }
+    return apart;
+}
+// Such a mesh turned about that eye from the head's direction to the seat's.
+inline void FaceToSeat(float* m, const FaceView& v, int eye) {
+    float turn[3][3];
+    for (int i = 0; i < 3; ++i)
+        for (int j = 0; j < 3; ++j)
+            turn[i][j] = v.seat[i] * v.rows[j] + v.seat[3 + i] * v.rows[3 + j] + v.seat[6 + i] * v.rows[6 + j];
+    for (int c = 0; c < 4; ++c) {
+        float p[3];
+        for (int i = 0; i < 3; ++i)
+            p[i] = m[4 * i + c] - (c == 3 ? v.eye[eye][i] : 0.0f);
+        for (int i = 0; i < 3; ++i)
+            m[4 * i + c] = turn[i][0] * p[0] + turn[i][1] * p[1] + turn[i][2] * p[2] + (c == 3 ? v.eye[eye][i] : 0.0f);
+    }
+}
+
 // How far the head may go from the seat's eye (metres): past it the picture stays, so nobody leans out through the vehicle's skin.
 constexpr float kLeanMost = 0.5f;
 // The head's move in the seat put on the vehicle's camera (rows right, up, back, four floats each, as the game built it): the world's.

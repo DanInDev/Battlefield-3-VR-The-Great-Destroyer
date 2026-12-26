@@ -501,6 +501,54 @@ void OwnActions() {
     Check(ActionsIn(Kind::kTracked, false).spot && ActionsIn(Kind::kHelicopter, false).spot && !ActionsIn(Kind::kJet, true).spot,
           "98 elsewhere the free left hand spots, one on the lever doesn't");
 }
+
+// The game's sight, hung before the face, put in the seat (#152).
+void SightInSeat() {
+    // A seat tipped and turned, a head turned 30 degrees and tipped in it, the eyes 63 mm apart.
+    const auto rowsOf = [](Q q, float (&out)[9]) {
+        const V r = Rotate(q, {1, 0, 0}), u = Rotate(q, {0, 1, 0}), b = Rotate(q, {0, 0, 1});
+        const float all[9] = {r.x, r.y, r.z, u.x, u.y, u.z, b.x, b.y, b.z};
+        for (int i = 0; i < 9; ++i)
+            out[i] = all[i];
+    };
+    const Q seat = Mul(YawTurn(1.1f), Q{std::sin(0.15f), 0, 0, std::cos(0.15f)}), head = Mul(seat, Mul(YawTurn(0.52f), Q{0, 0, std::sin(0.1f), std::cos(0.1f)}));
+    FaceView v;
+    rowsOf(seat, v.seat);
+    rowsOf(head, v.rows);
+    const V middle{-116.7f, 145.9f, 739.9f}, half = Rotate(head, {0.0315f, 0, 0});
+    const V eyes[2] = {middle - half, middle + half};
+    for (int e = 0; e < 2; ++e)
+        v.eye[e][0] = eyes[e].x, v.eye[e][1] = eyes[e].y, v.eye[e][2] = eyes[e].z;
+    // A mesh at a place in some frame at that eye, half its size, its right and back the other way round.
+    const auto mesh = [&](Q frame, V eye, V at, float (&m)[12]) {
+        const V c[4] = {Rotate(frame, {-0.5f, 0, 0}), Rotate(frame, {0, 0.5f, 0}), Rotate(frame, {0, 0, -0.5f}), eye + Rotate(frame, at)};
+        for (int i = 0; i < 4; ++i)
+            m[i] = c[i].x, m[4 + i] = c[i].y, m[8 + i] = c[i].z;
+    };
+    bool right = true;
+    for (int e = 0; e < 2; ++e) {
+        float hung[12], want[12];
+        mesh(head, eyes[e], {0, -0.01f, -0.22f}, hung);
+        mesh(seat, eyes[e], {0, -0.01f, -0.22f}, want);
+        int eye = -1;
+        right = right && FaceApart(hung, v, eye) < 0.0005f && eye == e;
+        FaceToSeat(hung, v, e);
+        for (int i = 0; i < 12; ++i)
+            right = right && std::fabs(hung[i] - want[i]) < 0.0003f;
+    }
+    Check(right, "127 a sight hung before each eye, the head turned and tipped: where the seat has it, its size kept");
+    float other[12];
+    int eye = 0;
+    mesh(seat, eyes[0], {0, 0, -0.22f}, other);
+    Check(FaceApart(other, v, eye) > kFaceAlike, "128 a thing near the eye that stands in the cabin is left alone");
+    mesh(head, eyes[0], {0, 0, -3}, other);
+    Check(FaceApart(other, v, eye) > kFaceAlike, "129 one turned as the head is, but metres off, too");
+    mesh(Mul(head, YawTurn(0.01f)), eyes[0], {0, 0, -0.22f}, other);
+    Check(FaceApart(other, v, eye) > kFaceAlike, "130 and one half a degree askew (a hand, a gun)");
+    float zero[12] = {};
+    zero[3] = v.eye[0][0], zero[7] = v.eye[0][1], zero[11] = v.eye[0][2];
+    Check(FaceApart(zero, v, eye) > kFaceAlike, "131 and one of no size");
+}
 }  // namespace
 
 int main() {
@@ -515,6 +563,7 @@ int main() {
     Grips();
     OwnActions();
     Gunner();
+    SightInSeat();
     std::printf("%d failed\n", g_failed);
     return g_failed;
 }

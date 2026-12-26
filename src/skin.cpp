@@ -4475,6 +4475,7 @@ void ReadWeaponSelection() {
     overlay::SetHudDepth(hudDepth);
     overlay::SetHudScale(hudScale);
     overlay::SetHudSeat(hudSeat != 0);
+    camera::SetSeatFixed(hudSeat != 0);
     markers::SetIcons(worldIcons);
     markers::SetHeading(hudHeading);
     skyrays::SetMode(skyRays);
@@ -6083,6 +6084,7 @@ void HandleUpload(const PendingMap& p) {
             // draw, which read as "no palette is the player's own" (issue #29, 2026-12-02). So did the gun learner (LearnDraw asks for all of it):
             // on the bench, learnguns 1 and the SVD drawn every frame, nothing learned (issue #36, 2026-12-02).
             if (p.size == kGloveUploadSize) {
+                camera::FaceToSeat(reinterpret_cast<float*>(data));  // (a vehicle's sight, hung before the face)
                 bool whole = gunlearn::Learning() || g_itemGripCount.load(std::memory_order_relaxed) || g_handShift.load(std::memory_order_relaxed) ||
                              g_weaponShift.load(std::memory_order_relaxed) ||
                              g_weaponWatch.load(std::memory_order_relaxed) ||

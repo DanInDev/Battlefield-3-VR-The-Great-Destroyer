@@ -356,6 +356,7 @@ void MakeEyes(uint8_t* views) {
                 built.headRows[3 * r + i] = left[4 * r + i];
         for (int i = 0; i < 3; ++i)
             built.headEye[i] = 0.5f * (left[12 + i] + right[12 + i]);
+        camera::NoteBuildEyes(left + 12, right + 12);
         built.eyeFov = left[kFovPair / 4];
         built.eyeAspect = left[kAspect / 4];
         built.nearPlane = left[0x50 / 4];
