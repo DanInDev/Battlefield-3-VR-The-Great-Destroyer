@@ -377,7 +377,11 @@ inline void FaceToSeat(float* m, const FaceView& v, int eye) {
 
 // A door gunner sits facing out of his door: for him the helicopter's rows turned a quarter to that side, 1 its right, -1 its left, 0 not a door's seat. The
 // Venom's second seat is at the right door, its third at the left (seen 2026-12-26). By the seat, not by where the gun points: that may be anywhere, let go.
-inline int DoorSide(const char* name, int entry) { return DoorGun(name, entry) ? (entry == 1 ? 1 : -1) : 0; }
+// The two passengers behind them face out of the same doors, the fourth seat right, the fifth left (the Venom, the same day, #160).
+inline int DoorSide(const char* name, int entry) {
+    const bool behind = (entry == 3 || entry == 4) && DoorGun(name, 1);
+    return DoorGun(name, entry) || behind ? (entry % 2 ? 1 : -1) : 0;
+}
 inline void FaceOut(float (&rows)[9], int side) {
     if (!side)
         return;

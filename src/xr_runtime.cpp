@@ -3532,7 +3532,9 @@ void BuildStereo(ID3D11Texture2D* back, const D3D11_TEXTURE2D_DESC& desc, XrTime
                     const cockpit::Aim to = cockpit::LookInHull(turn.hullRows, shown, cockpit::ToSeat(ride, cockpit::Q{cy * sp, sy * cp, -sy * sp, cy * cp}));
                     float gameYaw = 0.0f, gamePitch = 0.0f;
                     const bool game = camera::SeatCameraAngles(gameYaw, gamePitch, 3000);  // (the weapon camera isn't always read in a seat; this one is told as it moves)
-                    const cockpit::Aim now = game ? cockpit::GunInHull(turn.hullRows, gameYaw, gamePitch) : cockpit::Aim{};
+                    static cockpit::Aim now;  // (not told: as it last was, in the vehicle's axes)
+                    if (game)
+                        now = cockpit::GunInHull(turn.hullRows, gameYaw, gamePitch);
                     aim::PointSeated(to.right, to.up, game, now.right, now.up);
                     if (static ULONGLONG s_at = 0; GetTickCount64() - s_at >= 1000) {
                         s_at = GetTickCount64();
