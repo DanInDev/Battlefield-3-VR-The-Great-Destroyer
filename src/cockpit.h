@@ -114,6 +114,17 @@ inline Kind KindOf(const char* name, int entry, bool controls) {
 // The seats whose picture rides whole with the vehicle. Not an armoured driver's: his camera is the turret's, which turns with the gun.
 inline bool Rides(Kind k) { return k == Kind::kCar || k == Kind::kBike || k == Kind::kHelicopter || k == Kind::kJet; }
 
+// Multiplayer's own hand actions (mpactions.h) left to who sits here. The scoreboard's button always. Spotting, a free left hand pointed and its
+// trigger pulled: not where that trigger is the brake, nor with that hand on the controls. The knife's thrust: on foot only.
+struct HandActions {
+    bool board = true, spot = true, knife = true;
+};
+inline HandActions ActionsIn(Kind k, bool leftHolds) {
+    if (k == Kind::kNone)
+        return {};
+    return {true, k != Kind::kCar && k != Kind::kBike && !leftHolds, false};
+}
+
 // ------------------------------------------------------------------- the ride -------------------------------------------------------------------
 
 // Where the player sat down: the vehicle's straight ahead and its eye, in the room.

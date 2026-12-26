@@ -1,5 +1,7 @@
 // A vehicle's cockpit in input.cpp (cockpit.h's rules, docs/VEHICLES.md): the hands, triggers and thumbsticks as read this frame become the game's own
 // two pad sticks. Included in input.cpp's unnamed namespace, after WalkStick. Render thread.
+bool g_cockpitHolds[2] = {};  // (which hands are on the vehicle's controls)
+
 void CockpitStep(XrSession session, Walk& walk) {
     static cockpit::State s_state;
     static double s_at = 0.0;
@@ -9,6 +11,7 @@ void CockpitStep(XrSession session, Walk& walk) {
     in.dt = static_cast<float>(std::clamp((now - s_at) / 1000.0, 0.0, 0.1));
     s_at = now;
     if (kind == cockpit::Kind::kNone) {
+        g_cockpitHolds[0] = g_cockpitHolds[1] = false;
         cockpit::Step(s_state, kind, in);
         return;
     }
@@ -33,6 +36,7 @@ void CockpitStep(XrSession session, Walk& walk) {
     if (out.look)
         pad::SetLook(out.rightX, out.rightY);
     for (int h = 0; h < 2; ++h) {
+        g_cockpitHolds[h] = s_state.holds[h];
         if (out.took[h] || out.left[h])
             Log("Cockpit: the %s hand %s the controls", h ? "right" : "left", out.took[h] ? "takes" : "lets go of");
         if (out.took[h])
