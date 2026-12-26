@@ -27,7 +27,7 @@ void GrenadeStep(const XrPosef& head) {
     g_grenadeLast = now;
     XrPosef hand[2];
     float yaw = 0.0f;
-    if (cockpit::Rides(mountseat::Cockpit()) || !togetherdraw::On() || !togetherdraw::BodyYaw(yaw) || !HandPoseOf(0, hand[0]) || !HandPoseOf(1, hand[1])) {
+    if (!cockpit::OwnHands(mountseat::Cockpit()) || !togetherdraw::On() || !togetherdraw::BodyYaw(yaw) || !HandPoseOf(0, hand[0]) || !HandPoseOf(1, hand[1])) {
         g_grenadeHands = grenadehands::Hands{};
         g_grenadeClaims[0] = g_grenadeClaims[1] = false;
         return;

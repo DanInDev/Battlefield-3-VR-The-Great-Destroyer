@@ -724,6 +724,15 @@ int main() {
         std::memcpy(&bits, &steep, 4);
         with(6, bits), with(3, 0x7FC00000u), with(6, 0x7FC00000u), with(3, 0x30001000);
         Report("1", "SlotWords", shape && refused == 12, "the row's shape %d; refused %d of 12 without it", shape, refused);
+        // A passenger's (#160): the vehicle's pointer in the first zero's place, and only there; told by the game camera's own angles, none of them zero.
+        uint32_t seat[7];
+        std::memcpy(seat, good, sizeof(seat));
+        seat[1] = 0x30002000;
+        const bool apart = aimrules::SlotWords(seat, y, p, true) && !aimrules::SlotWords(seat, y, p) && !aimrules::SlotWords(good, y, p, true);
+        const bool told = aimrules::SeatedLook(seat, kYaw, kPitch, y, p) && aimrules::SeatedLook(seat, kYaw - 6.2831853f, kPitch, y, p) &&
+                          !aimrules::SeatedLook(seat, kYaw + 0.05f, kPitch, y, p) && !aimrules::SeatedLook(seat, kYaw, kPitch + 0.05f, y, p) &&
+                          !aimrules::SeatedLook(good, kYaw, kPitch, y, p);
+        Report("1b", "SlotWords, seated", apart && told, "a passenger's shape told from the one on foot %d; by the game camera %d", apart, told);
     }
     // 2
     {

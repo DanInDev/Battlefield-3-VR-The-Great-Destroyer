@@ -104,11 +104,18 @@ constexpr int kSlotsEachWay = 36;
 
 // A slot of the row by its seven words, from three words before its yaw: a pointer's shape, two zeros, the yaw, two zeros, the pitch (2026-11-04, in
 // memory), two plausible angles.
-inline bool SlotWords(const uint32_t* words, float& yaw, float& pitch) {
+// seated: a passenger's in a vehicle, his own gun in hand, has a pointer in the first zero's place, and its angles are the vehicle's, not the world's (#160).
+inline bool PointerShaped(uint32_t word) { return word >= 0x10000 && word < 0xFFFF0000u && !(word & 3); }
+inline bool SlotWords(const uint32_t* words, float& yaw, float& pitch, bool seated = false) {
     std::memcpy(&yaw, &words[3], 4);
     std::memcpy(&pitch, &words[6], 4);
-    return words[0] >= 0x10000 && words[0] < 0xFFFF0000u && !(words[0] & 3) && !words[1] && !words[2] && !words[4] && !words[5] && LooksLikeAngle(yaw, false) &&
+    return PointerShaped(words[0]) && (seated ? PointerShaped(words[1]) : !words[1]) && !words[2] && !words[4] && !words[5] && LooksLikeAngle(yaw, false) &&
            LooksLikeAngle(pitch, true);
+}
+
+// A passenger's look told by itself, from its first word: the seat's shape, and its angles the game camera's right and up of the vehicle's ahead (#160).
+inline bool SeatedLook(const uint32_t* words, float right, float up, float& yaw, float& pitch) {
+    return SlotWords(words, yaw, pitch, true) && std::fabs(yaw) > 1e-6f && std::fabs(std::remainder(yaw - right, 6.2831853f)) < 0.02f && std::fabs(pitch - up) < 0.02f;
 }
 
 // The look the aim writes to is still the one that proved itself: the row's shape, and the first word it had then (0: it hadn't the shape, not judged).

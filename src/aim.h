@@ -30,6 +30,10 @@ void NoteFocus(bool focused);
 // head), the place they were found can hold something else, and writing there crashed the game 2 s after
 // the jump (2026-10-31). why: the log's reason when it isn't a cutscene (a gun's seat: mountseat.h), nullptr for a cutscene's.
 void Forget(const char* why = nullptr);
+// A passenger with his own gun in a vehicle's seat (cockpit::Kind::kPassenger, #160): the look is the vehicle's there, right and up of its ahead. Written each frame
+// from the hand's direction in it, to the looks known from on foot or found in the seat. gameRight, gameUp: the game's own camera in the same axes, to find them
+// by. False: none known yet.
+bool PointSeated(float right, float up, bool gameKnown, float gameRight, float gameUp);
 
 // weapon.txt "mouseaim 0/1": the view steered with the mouse while the look angles aren't found (on by default).
 void SetMouseAim(bool on);
