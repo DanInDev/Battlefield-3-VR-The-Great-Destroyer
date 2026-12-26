@@ -3370,7 +3370,10 @@ void BuildStereo(ID3D11Texture2D* back, const D3D11_TEXTURE2D_DESC& desc, XrTime
         if (s_rode && !rides)
             headmove::NoteRecentered();  // (out of it: the soldier stands under the head where he got out)
         s_rode = rides;
-        if (g_cutscene || seated || rides) {
+        const bool passenger = rides && mountseat::Cockpit() == cockpit::Kind::kPassenger;  // (his own gun: the look written below, in the vehicle's axes)
+        if (passenger) {
+            g_turnDirect = false;
+        } else if (g_cutscene || seated || rides) {
             aim::Forget(rides ? "a vehicle's cockpit: the picture rides with it" : seated ? "the gunner's seat: the game locks the look to it" : nullptr);
             g_turnDirect = false;
             if (seated) {
@@ -3524,6 +3527,19 @@ void BuildStereo(ID3D11Texture2D* back, const D3D11_TEXTURE2D_DESC& desc, XrTime
                 std::memcpy(shown, turn.hullRows, sizeof(shown));
                 cockpit::Steady(shown, static_cast<float>(mountseat::LevelHorizon()) / 100.0f);
                 mountseat::NoteLook(cockpit::LookInHull(turn.hullRows, shown, cockpit::ToSeat(ride, cockpit::Q{head.x, head.y, head.z, head.w})));
+                if (passenger) {
+                    const float sy = std::sin(yaw / 2), cy = std::cos(yaw / 2), sp = std::sin(pitch / 2), cp = std::cos(pitch / 2);  // (the hand's aim in the room, as on foot)
+                    const cockpit::Aim to = cockpit::LookInHull(turn.hullRows, shown, cockpit::ToSeat(ride, cockpit::Q{cy * sp, sy * cp, -sy * sp, cy * cp}));
+                    float gameYaw = 0.0f, gamePitch = 0.0f;
+                    const bool game = camera::GameWeaponAngles(gameYaw, gamePitch);
+                    const cockpit::Aim now = game ? cockpit::GunInHull(turn.hullRows, gameYaw, gamePitch) : cockpit::Aim{};
+                    aim::PointSeated(to.right, to.up, game, now.right, now.up);
+                    if (static ULONGLONG s_at = 0; GetTickCount64() - s_at >= 1000) {
+                        s_at = GetTickCount64();
+                        Log("Cockpit: the game's aim %.0f right, %.0f up of the vehicle's ahead; the hand's %.0f right, %.0f up%s", now.right / cockpit::kDeg, now.up / cockpit::kDeg,
+                            to.right / cockpit::kDeg, to.up / cockpit::kDeg, game ? "" : " (the game's not known)");
+                    }
+                }
             }
             // (Levelled here too: the weapon camera is turned by these, and the arms and a gun must stay in the cabin as the picture shows it.)
             if (turn.hull)

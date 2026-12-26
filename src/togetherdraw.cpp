@@ -147,7 +147,7 @@ void Update(const XrPosef& head) {
     constexpr int gun = 1, off = 0;
     XrPosef p{};
     bool pressed[2];
-    const bool rides = cockpit::Rides(mountseat::Cockpit());
+    const bool rides = !cockpit::OwnHands(mountseat::Cockpit());
     for (int side = 0; side < 2; ++side) {
         const bool was = g_held[side];
         g_held[side] = drawrules::GripHeld(was, input::Squeeze(side));

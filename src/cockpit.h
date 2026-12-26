@@ -52,7 +52,7 @@ inline float Unit(float v) { return std::clamp(Finite(v), -1.0f, 1.0f); }
 
 // ------------------------------------------------------------------- the seat -------------------------------------------------------------------
 
-enum class Kind : unsigned char { kNone, kCar, kBike, kTracked, kHelicopter, kJet, kGunner, kLauncher, kHelmet };
+enum class Kind : unsigned char { kNone, kCar, kBike, kTracked, kHelicopter, kJet, kGunner, kLauncher, kHelmet, kPassenger };
 inline const char* KindName(Kind k) {
     switch (k) {
     case Kind::kNone: return "no cockpit";
@@ -63,6 +63,7 @@ inline const char* KindName(Kind k) {
     case Kind::kJet: return "a jet's stick and throttle";
     case Kind::kGunner: return "a roof gun, aimed by the hand";
     case Kind::kLauncher: return "a ground gun's grip";
+    case Kind::kPassenger: return "a passenger's seat, his own gun aimed by the hand";
     case Kind::kHelmet: return "a helicopter's gunner, his gun aimed by the look or a hand";
     }
     return "?";
@@ -142,6 +143,16 @@ inline Kind KindOf(const char* name, int entry, bool controls) {
             return n.kind;
     return Kind::kNone;
 }
+// A seat where he keeps his own gun: an open or windowed vehicle's, past those with something of their own (#160). On a server only: the campaign's rides are scenes.
+// Not armour's: its passengers have the vehicle's firing ports.
+inline bool PassengerSeat(const char* name, int entry) {
+    if (!name || entry < 1 || Has(name, "spec"))
+        return false;
+    for (const char* part : {"growler", "vdv", "rhib", "humvee", "vodnik", "venom", "ka-60", "ka60", "quadbike", "ah6", "z-11", "z11"})
+        if (Has(name, part))
+            return true;
+    return false;
+}
 // Whether the camera of this seat is the seat's own though it carries the numbers a cutscene's is told by (viewturn::IsScriptedCamera: leftovers in its rows'
 // fourth column). A boat's and an AAV's do, at the wheel (2026-12-26, #157): taken for a cutscene's the ride was a film, and the hands took nothing. On a
 // server no scene plays in a seat, so there it's every seat's; the campaign's seats have scenes, and stay as they were.
@@ -155,7 +166,9 @@ inline bool KeepsToHull(Kind k) { return Rides(k) && k != Kind::kTracked && k !=
 // ... whose HUD keeps to the game's own camera, not to the body: the sight stands where the gun points.
 inline bool SightOnGun(Kind k) { return Rides(k) && (!KeepsToHull(k) || k == Kind::kHelmet); }
 // ... and whose gun swings apart from the body as a rule, so that the two pointing elsewhere says nothing against the body's rows.
-inline bool GunSwings(Kind k) { return k == Kind::kGunner || k == Kind::kHelmet; }
+inline bool GunSwings(Kind k) { return k == Kind::kGunner || k == Kind::kHelmet || k == Kind::kPassenger; }
+// ... and where the hands are his own: his gun, his places on the body, his grenades, as on foot.
+inline bool OwnHands(Kind k) { return k == Kind::kNone || k == Kind::kPassenger; }
 
 // A vehicle part's transform in the game's memory (docs/research/vehicle-parts.md: four rows of four, left, up, ahead, place) as a camera's nine numbers:
 // right, up, back. False: not a turn.
@@ -272,7 +285,7 @@ struct HandActions {
     bool board = true, spot = true, knife = true;
 };
 inline HandActions ActionsIn(Kind k, bool leftHolds) {
-    if (k == Kind::kNone)
+    if (OwnHands(k))
         return {};
     return {true, k != Kind::kCar && k != Kind::kBike && !leftHolds, false};
 }

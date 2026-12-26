@@ -390,7 +390,11 @@ void Frame() {
         if (mode == 0 || (mode < 0 && !config::Get().vehicleCockpit))
             kind = cockpit::Kind::kNone;
         else if (s.ok && !(s.vehicle && s.controls && !s.named))
-            kind = s.vehicle ? cockpit::KindOf(s.name, s.entry, s.controls) : cockpit::Kind::kNone, s_readAt = at;
+            kind = !s.vehicle                                        ? cockpit::Kind::kNone
+                   : s.controls                                     ? cockpit::KindOf(s.name, s.entry, true)
+                   : g_seatsCamera.load(std::memory_order_relaxed) && cockpit::PassengerSeat(s.name, s.entry) ? cockpit::Kind::kPassenger
+                                                                    : cockpit::Kind::kNone,
+            s_readAt = at;
         else if (at - s_readAt > 250)
             kind = cockpit::Kind::kNone;
         if (kind != s_kind)
@@ -452,7 +456,7 @@ void Frame() {
         g_hullParts.store(hullParts, std::memory_order_relaxed);
         g_cockpit.store(kind, std::memory_order_relaxed);
     }
-    g_inVehicle.store(fixes || g_cockpit.load(std::memory_order_relaxed) != cockpit::Kind::kNone, std::memory_order_relaxed);
+    g_inVehicle.store(fixes || !cockpit::OwnHands(g_cockpit.load(std::memory_order_relaxed)), std::memory_order_relaxed);
     {
         // (A look that couldn't be read keeps the last for a moment: the throttle doesn't stutter.)
         static ULONGLONG s_droveAt = 0;

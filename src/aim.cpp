@@ -26,6 +26,7 @@
 #include "log.h"
 #include "lookresume.h"
 #include "mountseat.h"
+#include "pad.h"
 #include "pickups.h"
 #include "posebridge.h"
 #include "skin.h"
@@ -2481,6 +2482,120 @@ void Forget(const char* why) {
     // A cutscene ends a scripted moment: left on, it held the free hands off long after (Update's not-found path).
     g_scripted = false;
     g_lookedLast = false;  // the look stopped: a new soldier after the cutscene goes on from the picture
+}
+
+// The looks of a soldier who sits down in a vehicle with none known (he came in there, never on foot): looked for among what his fields lead to, by the seat's shape
+// and the game's camera in the vehicle's axes. Nothing is nudged; both angles off zero, which too much of memory is.
+std::atomic<bool> g_seatSearching{false};
+std::atomic<uintptr_t> g_seatFound[4] = {};
+std::atomic<uint32_t> g_seatWord[4] = {};
+void SeatSearch(uintptr_t soldier, float right, float up) {
+    int n = 0;
+    std::vector<uintptr_t> level{soldier}, next;
+    std::unordered_set<uintptr_t> seen{soldier};
+    uint32_t window[kWindow / 4 + 7];
+    for (int depth = 0; depth < 3 && n < 4; ++depth) {
+        for (const uintptr_t node : level) {
+            uint32_t fields[0x100];
+            if (n >= 4 || !camera::SafeRead(node, fields, sizeof(fields)))
+                continue;
+            for (const uint32_t v : fields) {
+                if (n >= 4 || !aimrules::PointerShaped(v) || !seen.insert(v).second)
+                    continue;
+                if (depth < 2 && seen.size() < 200000)
+                    next.push_back(v);
+                if (!camera::SafeRead(v, window, sizeof(window)))
+                    continue;
+                for (uint32_t i = 0; i < kWindow / 4 && n < 4; ++i) {
+                    float yaw = 0.0f, pitch = 0.0f;
+                    if (!aimrules::SeatedLook(&window[i], right, up, yaw, pitch))
+                        continue;
+                    const uintptr_t at = v + i * 4 + 0xC;
+                    bool have = false;
+                    for (int k = 0; k < n; ++k)
+                        have = have || g_seatFound[k].load() == at;
+                    if (!have)
+                        g_seatWord[n] = window[i], g_seatFound[n++] = at;
+                }
+            }
+        }
+        level.swap(next);
+        next.clear();
+    }
+    Log("Aim: in a passenger's seat: %d looks found by the seat's shape (%.1f right, %.1f up of the vehicle's ahead)", n, right * kRadToDeg, up * kRadToDeg);
+    g_seatSearching = false;
+}
+
+bool PointSeated(float right, float up, bool gameKnown, float gameRight, float gameUp) {
+    const uintptr_t soldier = god::PlayerClientSoldier();
+    static uintptr_t s_soldier = 0;
+    static ULONGLONG s_last = 0, s_searched = 0;
+    const ULONGLONG now = GetTickCount64();
+    const bool sat = now - s_last > 500;
+    s_last = now;
+    // (Out of the seat the look on foot starts anew from the picture's body.)
+    g_havePrevious = g_haveTarget = g_havePitch = false;
+    g_mouseHave = false;
+    g_scripted = false;
+    DropWritten();
+    if (!soldier || g_searching.load())
+        return false;
+    if (soldier != s_soldier) {
+        s_soldier = soldier;
+        for (auto& at : g_seatFound)
+            at = 0;
+    }
+    int written = 0;
+    const auto write = [&](uintptr_t at, uint32_t first) {
+        uint32_t words[7];
+        float yaw = 0.0f, pitch = 0.0f;
+        if (!at || !first || !camera::SafeRead(at - 0xC, words, sizeof(words)) || words[0] != first || !aimrules::SlotWords(words, yaw, pitch, true))
+            return;
+        SetTo(at, right < 0.0f ? right + 2 * kPi : right);  // (the game keeps it within 0 to 2 pi)
+        SetTo(at + 0xC, std::clamp(up, g_pitchMin, g_pitchMax));
+        ++written;
+    };
+    if (g_knownLooks.soldier == soldier)
+        for (int k = 0; k < aimrules::kKnownLooks && g_knownLooks.address[k]; ++k)
+            write(g_knownLooks.address[k], g_knownLooks.word[k]);
+    for (size_t n = 0; n < std::size(g_slots); ++n)
+        write(g_slots[n].load(std::memory_order_acquire), g_slotWord[n].load(std::memory_order_relaxed));
+    if (!g_seatSearching.load())
+        for (int k = 0; k < 4; ++k)
+            write(g_seatFound[k].load(), g_seatWord[k].load());
+    static int s_said = -1;
+    if (sat)
+        s_said = -1;
+    if (static ULONGLONG s_satAt = 0; true) {
+        if (sat)
+            s_satAt = now;
+        if (now - s_satAt > 300 && (written > 0) != (s_said > 0)) {
+            s_said = written;
+            Log("Aim: in a passenger's seat: %s", written ? "the look written from the hand, in the vehicle's axes" : "no look known there yet; looked for by the seat's shape");
+        }
+        // None known: the game's view brought off its straight ahead by its own stick, then looked for.
+        if (!written && now - s_satAt > 300 && gameKnown && !g_seatSearching.load() && now - s_searched > 1500) {
+            if (std::fabs(gameRight) < 0.05f || std::fabs(gameUp) < 0.05f) {
+                pad::SetLook(std::fabs(gameRight) < 0.05f ? 0.3f : 0.0f, std::fabs(gameUp) < 0.05f ? 0.3f : 0.0f);
+            } else {
+                pad::SetLook(0.0f, 0.0f);
+                static float s_right = 0.0f, s_up = 0.0f;
+                const bool still = std::fabs(s_right - gameRight) < 0.0005f && std::fabs(s_up - gameUp) < 0.0005f;
+                s_right = gameRight, s_up = gameUp;
+                static ULONGLONG s_stillSince = 0;
+                if (!still)
+                    s_stillSince = now;
+                if (now - s_stillSince > 200) {
+                    s_searched = now;
+                    g_seatSearching = true;
+                    for (auto& at : g_seatFound)
+                        at = 0;
+                    std::thread(SeatSearch, soldier, gameRight, gameUp).detach();
+                }
+            }
+        }
+    }
+    return written > 0;
 }
 
 void SetScriptedFollow(bool on) {

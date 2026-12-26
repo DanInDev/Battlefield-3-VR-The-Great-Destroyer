@@ -61,6 +61,11 @@ void Seats() {
               KindOf("vehicles/humveearmored/spec/humveearmored_hmg_Mesh", 1, true) == Kind::kNone && KindOf("vehicles/lav25/lav25_Mesh", 2, true) == Kind::kNone &&
               KindOf("vehicles/m1a2/m1abrams_Mesh", 0, true) == Kind::kTracked,
           "7d armour's second seat: a roof gun's screen; not the campaign's Humvee gun, nor a firing port");
+    Check(PassengerSeat("vehicles/growleritv/growleritv_Mesh", 2) && PassengerSeat("RHIB", 3) && PassengerSeat("vehicles/venom/venom_Mesh", 4) &&
+              !PassengerSeat("vehicles/growleritv/growleritv_Mesh", 0) && !PassengerSeat("vehicles/lav25/lav25_Mesh", 2) &&
+              !PassengerSeat("vehicles/humveearmored/spec/humveearmored_hmg_Mesh", 2) && OwnHands(Kind::kPassenger) && OwnHands(Kind::kNone) && !OwnHands(Kind::kCar) &&
+              KeepsToHull(Kind::kPassenger) && !SightOnGun(Kind::kPassenger) && ActionsIn(Kind::kPassenger, false).knife,
+          "7e a passenger with his own gun: the picture fixed to the vehicle, his hands his own; no firing port, no campaign ride");
     Check(KindOf("vehicles/aav-7a1/aav-7a1_Mesh", 0, true) == Kind::kCar && KindOf("vehicles/aav-7a1/aav-7a1_Mesh", 1, true) == Kind::kLauncher, "7c an AAV: driven like a car, its turret the second seat's");
     Check(CameraIsTheSeats(true, true) && !CameraIsTheSeats(true, false) && !CameraIsTheSeats(false, true), "7b a seat's camera is the seat's on a server, in the campaign maybe a scene's");
     Check(KindOf("vehicles/something_new", 0, true) == Kind::kNone && KindOf(nullptr, 0, true) == Kind::kNone, "8 a name not known, or none: as before");
