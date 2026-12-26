@@ -428,6 +428,43 @@ void OwnActions() {
     Check(KeepsToHull(Kind::kCar) && KeepsToHull(Kind::kBike) && KeepsToHull(Kind::kHelicopter) && KeepsToHull(Kind::kJet) && KeepsToHull(Kind::kGunner) &&
               !KeepsToHull(Kind::kTracked) && !KeepsToHull(Kind::kLauncher) && !KeepsToHull(Kind::kNone),
           "114 the picture keeps to the vehicle in every seat but a turret's");
+    // #149: yaw, pitch up and roll (right side down) as rows.
+    const auto tipped = [](float yaw, float pitch, float roll, float (&rows)[9]) {
+        const V f{std::sin(yaw) * std::cos(pitch), std::sin(pitch), -std::cos(yaw) * std::cos(pitch)}, flat{std::cos(yaw), 0, std::sin(yaw)};
+        const V lift{-std::sin(yaw) * std::sin(pitch), std::cos(pitch), std::cos(yaw) * std::sin(pitch)};
+        const float c = std::cos(roll), s = std::sin(roll);
+        const float out[9] = {flat.x * c - lift.x * s, flat.y * c - lift.y * s, flat.z * c - lift.z * s, lift.x * c + flat.x * s, lift.y * c + flat.y * s,
+                              lift.z * c + flat.z * s, -f.x, -f.y, -f.z};
+        std::copy(out, out + 9, rows);
+    };
+    float rows[9], was[9];
+    tipped(1.0f, 0.4f, 0.7f, rows);
+    std::copy(rows, rows + 9, was);
+    Steady(rows, 0.0f);
+    Check(std::equal(rows, rows + 9, was), "116 no level horizon asked for: the vehicle's rows untouched");
+    Steady(rows, 1.0f);
+    Check(Near(rows[4], 1) && Near(rows[1], 0) && Near(rows[7], 0) && Near(rows[6], -std::sin(1.0f)) && Near(rows[8], std::cos(1.0f)),
+          "117 all of it: level, the same heading");
+    tipped(-2.0f, 0.0f, 0.6f, rows);
+    Steady(rows, 0.5f);
+    Check(Near(rows[4], std::cos(0.3f)) && Near(rows[1], -std::sin(0.3f)), "118 half of it: half the bank");
+    bool turns = true, smooth = true;
+    for (int kind = 0; kind < 2; ++kind) {
+        for (int i = 0; i <= 720; ++i) {
+            const float a = i * 0.5f * kDeg;  // (a loop, then a full roll)
+            tipped(0.3f, kind ? 0.1f : std::asin(std::sin(a)), kind ? a : std::cos(a) < 0 ? 180 * kDeg : 0, rows);
+            if (!kind && std::cos(a) < 0)
+                tipped(0.3f + 180 * kDeg, std::asin(std::sin(a)), 180 * kDeg, rows);
+            Steady(rows, 1.0f);
+            float part[16] = {-rows[0], -rows[1], -rows[2], 0, rows[3], rows[4], rows[5], 0, -rows[6], -rows[7], -rows[8], 0}, back[9];
+            turns = turns && HullRows(part, back);
+            for (int k = 0; i && k < 9; ++k)
+                smooth = smooth && std::fabs(rows[k] - was[k]) < 0.16f;
+            std::copy(rows, rows + 9, was);
+        }
+    }
+    Check(turns, "119 through a loop and a roll it stays a turn");
+    Check(smooth, "120 ... and jumps nowhere");
     const float level[9] = {-1, 0, 0, 0, 1, 0, 0, 0, -1};  // (looks where the game's angles are 0)
     const float quarter = 1.5707963f;
     Check(BodyFits(level, 0, 0) && BodyFits(level, 0.14f, -0.12f) && !BodyFits(level, quarter, 0) && !BodyFits(level, 0, quarter) && !BodyFits(level, 2 * quarter, 0),

@@ -28,6 +28,7 @@ The plan for driving, flying and gunning in VR, what is built, and what has to b
 | Jet | Right hand the stick, left hand the throttle, which stays where it is left. The left thumb sideways is the rudder. Right trigger fires |
 | Tank, IFV, AA driver | You sit in the turret with the game's sight box standing still before you. The right hand closes on a gunner's grip: tipped to a side it turns the turret, tipped back it lifts the gun, the further the faster. The left thumb drives, the right trigger fires (#142) |
 | A jeep's roof gun (Growler, VDV Buggy) | The jeep stands solid around you and turns with the road; swinging the gun turns only the gun. Close the right hand and point: the gun swings to where the hand points, 73 degrees a second at the most. Right trigger fires (#145) |
+| TOW, Kornet | The launcher's sight tube stands still before your eye and turns with it, as the tank's sight box. The right hand's grip, tipped to a side, turns it, tipped back lifts it, the further the faster. Right trigger fires, and the grip then steers the missile (#148) |
 | Every other seat | As before |
 | Changing seats, on a server | A tap of the right A: the next free seat, round and round. Taken seats are skipped. Holding A is still the reload. With the cockpit off too (#146) |
 
@@ -57,6 +58,8 @@ an ordinary controller's input: the mod writes nothing into the vehicle.
 | Anti-air (LAV-AD) | the grip turns the turret and lifts the gun, the sight box stands still |
 | Roof gun (`tools/scenarios/roofgun.txt`) | 8 of 8: the hand turned 30 degrees and lifted 10, the gun came to rest within a degree of both; the picture stood still meanwhile |
 | Roof gun, the jeep driven round a curve by VR_Stand | the picture turned with the jeep, about 90 degrees over 18 m; with the cockpit off it keeps its direction in the world and the jeep turns under you |
+| TOW (`tools/scenarios/towgrip.txt`) | 11 of 11: the grip turns it, lifts and lowers it, the trigger fires; the tube at one place in every picture |
+| Getting out of a jeep | the picture faces where the cabin did, the gun is back in the hands within a third of a second, fires, and turning and walking by the sticks work; the aim's own angles are found after 1.6 s |
 | Looking aside in either | the game's sight box has no side walls: past its edge the outside shows |
 
 The wheel's first few degrees do little: that is the game's own steering curve, on top of the exact stick it is given.
@@ -68,11 +71,10 @@ Still to measure:
 2. IFVs and boats, and the bike's bars.
 3. The driver's arms: both gloves sit near the jeep's rim with the head turned and leaned (pictures); in motion, and in the other
    vehicles, not looked at.
-4. Getting out: the seat ends and walking works; the view and the aim were not measured.
-5. Whether other players see the seated head as before (#24).
-6. A head that moves in a fast vehicle: with a still head the picture steps evenly each frame; a head put on twice in the builds with the mod's own rows
+4. Whether other players see the seated head as before (#24).
+5. A head that moves in a fast vehicle: with a still head the picture steps evenly each frame; a head put on twice in the builds with the mod's own rows
    (`rowsStale`) would show as a shake.
-7. In the headset: rows 206 to 210.
+6. In the headset: rows 206 to 211.
 
 ## Later, in this order
 
@@ -80,4 +82,4 @@ Still to measure:
 2. **Dials and sights:** the vehicle's HUD at a readable distance in the cabin, not on the face.
 3. **Getting in and out by hand:** the door or the grab handle instead of a held key.
 4. **Comfort choices:** a level horizon and a darkened edge, both off unless chosen.
-5. **The rest:** the helicopter's gunner, the TOW and Kornet, the anti-air guns, the boats.
+5. **The rest:** the helicopter's gunner, the anti-air guns on the ground, the boats.

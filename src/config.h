@@ -47,6 +47,7 @@ struct Settings {
     // stick pushed ahead raises the nose.
     bool vehicleCockpit = false;
     bool vehicleInvertPitch = false;
+    int vehicleLevelHorizon = 0;  // level_horizon: how much of the vehicle's pitch and roll the picture leaves out, percent (cockpit::Steady)
     bool togetherSuppressionBlur = true;  // [together] suppression_blur: 0 the game's suppression blur left out (#126)
     // [together] menu_laser (#105, #20): on the flat screen, a beam from the right controller to where it points and a dot there (menulaser.h). 0: none.
     bool togetherMenuLaser = true;

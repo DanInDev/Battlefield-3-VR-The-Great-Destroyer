@@ -31,6 +31,7 @@ std::atomic<int> g_state{static_cast<int>(mountgun::State::kOnFoot)};
 std::atomic<bool> g_inVehicle{false};
 std::atomic<cockpit::Kind> g_cockpit{cockpit::Kind::kNone};
 std::atomic<int> g_cockpitMode{-1};  // (weapon.txt "cockpit")
+std::atomic<int> g_levelHorizon{-1};  // (weapon.txt "horizon")
 cockpit::Ride g_ride;                // (the headset's thread)
 bool g_haveHull = false;  // the vehicle's own turn (Hull), render thread
 float g_hull[9] = {};
@@ -561,6 +562,17 @@ bool Hull(float (&rows)[9]) {
     if (g_haveHull)
         std::copy(g_hull, g_hull + 9, rows);
     return g_haveHull;
+}
+
+int LevelHorizon() {
+    const int line = g_levelHorizon.load(std::memory_order_relaxed);
+    return line >= 0 ? line : config::Get().vehicleLevelHorizon;
+}
+
+void SetLevelHorizon(int percent) {
+    percent = percent < 0 ? -1 : std::min(percent, 100);
+    if (g_levelHorizon.exchange(percent) != percent)
+        Log("Cockpit: %d percent of the vehicle's pitch and roll left out of the picture", LevelHorizon());
 }
 
 void SetCockpit(int mode) {

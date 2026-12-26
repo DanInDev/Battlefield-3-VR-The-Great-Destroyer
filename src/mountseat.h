@@ -58,6 +58,9 @@ bool Hull(float (&rows)[9]);
 // The same read this moment, for the picture the game is about to build: Hull's were up to three frames behind the drawn jeep, now one, now three, and
 // a curve trembled (2026-12-26). false: rows untouched. Any thread.
 bool HullNow(float (&rows)[9]);
+// How much of the vehicle's pitch and roll the picture leaves out, percent: bf3vr.ini "[vehicles] level_horizon", weapon.txt "horizon N" over it (-1: no line).
+int LevelHorizon();
+void SetLevelHorizon(int percent);
 // weapon.txt "cockpit N": 1 on, 0 off, -1 (no line) as bf3vr.ini has it.
 void SetCockpit(int mode);
 // The ride (cockpit::StepRide), each frame on the headset's thread before the view is made; again: a recenter. The one input.cpp takes the hands' places by.

@@ -2183,6 +2183,7 @@ void ReadWeaponSelection() {
     int pumpByHand = 1;                     // "pumpbyhand": the 870 the mod's, ON unless a line says 0 (the owner tried it, 2026-12-03)
     int mountGun = 0;                       // "mountgun": the gunner's seat steered by the hands, off unless a line says otherwise (likewise)
     float mountTurn = 0.0f;                 // "mountturn": the seat's stick turn, its default unless a line says otherwise (likewise)
+    int levelHorizon = -1;                  // "horizon": how much of a vehicle's pitch and roll the picture leaves out (cockpit::Steady); -1 without its line
     int cockpitMode = -1;                   // "cockpit": the vehicles' cockpits (cockpit.h) on or off over bf3vr.ini's; -1 without its line
     int seatFix = -1;                       // "seatfix": the plain fixes; -1 without its line (the Humvee's gunner seat alone), 1 every seat he controls, 0 off
     int seatArms = 1;                       // "seatarms": the gunner's own arms placed for each eye in the Humvee's seat (2: said only), ON unless a line says 0
@@ -2932,6 +2933,11 @@ void ReadWeaponSelection() {
         if (const char* mg = weaponwords::WordAt(line, "mountgun")) {
             mountGun = 1;
             sscanf_s(mg + 8, "%d", &mountGun);
+            line = next;
+            continue;
+        }
+        if (const char* lh = weaponwords::WordAt(line, "horizon")) {
+            sscanf_s(lh + 7, "%d", &levelHorizon);
             line = next;
             continue;
         }
@@ -4670,6 +4676,7 @@ void ReadWeaponSelection() {
                                                   : "the game's own, as before it (its hold, its pump and its reload: weapon.txt pumpbyhand 0)");
     mountseat::SetGun(mountGun != 0);  // (said as it changes)
     mountseat::SetCockpit(cockpitMode);
+    mountseat::SetLevelHorizon(levelHorizon);
     mountseat::SetTurnMost(mountTurn);
     mountseat::SetSeatFix(seatFix < 0    ? mountgun::FixSeats::kNamed
                           : seatFix != 0 ? mountgun::FixSeats::kEvery
