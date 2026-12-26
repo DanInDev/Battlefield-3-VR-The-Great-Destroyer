@@ -62,7 +62,7 @@ inline const char* KindName(Kind k) {
     case Kind::kHelicopter: return "a helicopter's stick and collective";
     case Kind::kJet: return "a jet's stick and throttle";
     case Kind::kGunner: return "a roof gun, aimed by the hand";
-    case Kind::kLauncher: return "a missile launcher's grip";
+    case Kind::kLauncher: return "a ground gun's grip";
     }
     return "?";
 }
@@ -88,8 +88,8 @@ struct Named {
 inline constexpr Named kNames[] = {
     // Launchers on the ground: the sight tube at the eye turns with them, as a turret's sight box does (the TOW's seen 2026-12-26; the Kornet's taken to be the same).
     {"tow2", Kind::kLauncher}, {"kornet", Kind::kLauncher},
-    // Air defence: not looked at. (First: an "_aa" on a car's body is not a car's seat.)
-    {"c-ram", Kind::kNone}, {"pantsir", Kind::kNone},
+    // Air defence on the ground: the gunner's screen at the eye turns with the gun (seen 2026-12-26, #151).
+    {"c-ram", Kind::kLauncher}, {"pantsir", Kind::kLauncher},
     // Bars.
     {"quadbike", Kind::kBike}, {"kawasaki", Kind::kBike}, {"klr650", Kind::kBike}, {"dirtbike", Kind::kBike},
     // Tracks, and wheeled armour with a turret: the driver aims the gun.

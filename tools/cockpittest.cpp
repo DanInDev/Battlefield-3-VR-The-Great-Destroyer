@@ -54,8 +54,8 @@ void Seats() {
     Check(KindOf("Vehicles/M1A2/M1Abrams", 0, true) == Kind::kTracked && KindOf("Vehicles/LAV25/LAV_AD", 0, true) == Kind::kTracked &&
               KindOf("T90", 0, true) == Kind::kTracked, "6 the armour");
     Check(KindOf("Vehicles/TOW2/TOW2", 0, true) == Kind::kLauncher && KindOf("Kornet", 0, true) == Kind::kLauncher &&
-              KindOf("Vehicles/Pantsir/Pantsir-S1", 0, true) == Kind::kNone && KindOf("Vehicles/Centurion_C-RAM/Centurion_C-RAM", 0, true) == Kind::kNone,
-          "7 a launcher's grip; air defence on the ground: none");
+              KindOf("Vehicles/Pantsir/Pantsir-S1", 0, true) == Kind::kLauncher && KindOf("Vehicles/Centurion_C-RAM/Centurion_C-RAM", 0, true) == Kind::kLauncher,
+          "7 a launcher's and a ground anti-air gun's grip");
     Check(KindOf("vehicles/something_new", 0, true) == Kind::kNone && KindOf(nullptr, 0, true) == Kind::kNone, "8 a name not known, or none: as before");
     Check(Rides(Kind::kTracked) && !Rides(Kind::kNone) && Rides(Kind::kJet), "9 an armoured driver rides in the turret, no cockpit rides nothing");
 }
