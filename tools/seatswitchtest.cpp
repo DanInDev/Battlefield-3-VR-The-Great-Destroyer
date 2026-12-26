@@ -49,7 +49,7 @@ int main() {
     jeep.Tap();
     Check(jeep.seat == 2 && jeep.asks == 1, "2 the next: the passenger's");
     jeep.Tap();
-    Check(jeep.seat == 0 && jeep.moved && jeep.asks == 6, "3 the last seat: past the ones it hasn't, back to the wheel");
+    Check(jeep.seat == 0 && jeep.moved && jeep.asks == 3, "3 the last seat: two it hasn't, then the wheel");
     jeep.free[1] = false;
     jeep.Tap();
     Check(jeep.seat == 2 && jeep.asks == 2, "4 the gun taken: skipped");
@@ -71,6 +71,14 @@ int main() {
     for (int i = 0; i < 100; ++i)
         twice.Frame(i % 5 == 0 && i < 20);
     Check(twice.seat == 2, "8 tapped again and again while it looks: one wish");
+    bool once = true;
+    for (int from = 0; from < kSeats; ++from) {
+        int seen = 0;
+        for (int n = 1; n < kSeats; ++n)
+            seen |= 1 << Nth(from, n);
+        once = once && seen == (0xFF & ~(1 << from));
+    }
+    Check(once, "9 from any seat every other one is tried, once");
     std::printf("%d failed\n", g_failed);
     return g_failed;
 }

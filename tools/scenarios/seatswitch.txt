@@ -1,0 +1,36 @@
+title a tap of the right A changes seats in a vehicle (docs/VEHICLES.md, #146)
+# Caspian Border, a Growler standing free: the wheel, the gun, the passenger's seat, the wheel again; then with VR_Stand on the gun, past it.
+needs server MP_007
+rcon bfvr.sync stand unseat -
+rcon bfvr.sync stand beside me growler
+wait 3
+rcon bfvr.sync stand seat 0 me growler
+wait 3
+sim 0 right a tap
+log 3 Input: the right A in a vehicle's seat 0: seat 1 asked for \(F2\)
+log 3 Input: moved to seat 1
+wait 1
+sim 0 right a tap
+log 3 Input: moved to seat 2
+wait 1
+sim 0 right a tap
+log 5 Input: moved to seat 0
+# someone on the gun: skipped
+rcon bfvr.sync stand on
+wait 1
+rcon bfvr.sync stand seat 1 - growler
+wait 1
+sim 0 right a tap
+log 4 Input: moved to seat 2
+# held: the reload, not a seat
+wait 1
+sim 0 right a 1
+never 1 Input: the right A in a vehicle's seat
+sim 0 right a 0
+never 1 Input: the right A in a vehicle's seat
+rcon bfvr.sync stand unseat -
+rcon bfvr.sync stand unseat me
+wait 1
+# on foot: the fire mode as before
+sim 0 right a tap
+log 3 Input: the right A tapped: the fire mode switched
