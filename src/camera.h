@@ -77,7 +77,7 @@ struct ViewTurn {
     bool ride = false;
     float rideYaw = 0.0f;
     float rideAt[3] = {};
-    // ... with a roof gunner (cockpit::KeepsToHull) the vehicle's own turn in place of the camera's, which swings with his gun: right, up and back.
+    // ... outside a turret (cockpit::KeepsToHull) the vehicle's own turn in place of the camera's, which sways or swings with a gun: right, up and back.
     bool hull = false;
     float hullRows[9] = {};
 };
@@ -308,7 +308,7 @@ float RenderedFov();
 // mod turns it, as the player's look angles store them: yaw atan2 of its back row's x and -z, pitch
 // -asin of its y (radians). False if it hasn't been written in the last 200 ms. Any thread.
 bool GameWeaponAngles(float& yaw, float& pitch);
-// The rows a roof gunner's picture is made from in this build in place of the game camera's (ViewTurn::hull; right, up and back, three each).
+// The rows a vehicle's picture is made from in this build in place of the game camera's (ViewTurn::hull; right, up and back, three each).
 bool FrameHull(float* rows);
 // The same, written within freshMs (the mounted gun's steering asks for 80 ms: the game writes it every frame in the seat).
 bool GameWeaponAnglesWithin(float& yaw, float& pitch, unsigned freshMs);

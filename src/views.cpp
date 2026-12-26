@@ -318,7 +318,7 @@ void MakeEyes(uint8_t* views) {
             // (In the vehicle's own axes, not the ground's: a lean in a banked cabin goes with the cabin. The walk under the head sleeps meanwhile.)
             headMoved = s_haveRide;
             if (headMoved) {
-                // (A roof gunner's lean goes along the vehicle, as his picture does.)
+                // (Outside a turret the lean goes along the vehicle, as the picture does.)
                 float lean[12];
                 std::memcpy(lean, s_rideRows, sizeof(lean));
                 if (float hull[9]; camera::FrameHull(hull))

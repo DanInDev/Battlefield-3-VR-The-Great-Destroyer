@@ -425,6 +425,9 @@ void OwnActions() {
     for (Kind k : {Kind::kCar, Kind::kBike, Kind::kHelicopter, Kind::kJet, Kind::kTracked, Kind::kGunner})
         for (bool holds : {false, true})
             board = board && ActionsIn(k, holds).board, knife = knife || ActionsIn(k, holds).knife;
+    Check(KeepsToHull(Kind::kCar) && KeepsToHull(Kind::kBike) && KeepsToHull(Kind::kHelicopter) && KeepsToHull(Kind::kJet) && KeepsToHull(Kind::kGunner) &&
+              !KeepsToHull(Kind::kTracked) && !KeepsToHull(Kind::kNone),
+          "114 the picture keeps to the vehicle in every seat but a turret's");
     Check(board && !knife, "96 in every seat the scoreboard stays, and no thrust is a knife");
     Check(!ActionsIn(Kind::kCar, false).spot && !ActionsIn(Kind::kBike, false).spot, "97 a jeep's and a bike's left trigger is the brake: it spots nothing");
     Check(ActionsIn(Kind::kTracked, false).spot && ActionsIn(Kind::kHelicopter, false).spot && !ActionsIn(Kind::kJet, true).spot,
