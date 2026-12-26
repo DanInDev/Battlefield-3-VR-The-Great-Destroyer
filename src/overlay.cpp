@@ -1147,6 +1147,10 @@ HudPlace HudPlaceFor(float eyePixels, bool window) {
     if (float x = 0.0f, y = 0.0f; window && g_hudSeat.load(std::memory_order_relaxed)) {
         const int ahead = camera::DrawnAhead(x, y);
         h.gone = ahead == 2;
+        // Said as it changes: not in a vehicle, ahead, or too far aside to be seen.
+        static std::atomic<int> s_ahead{0};
+        if (s_ahead.exchange(ahead, std::memory_order_relaxed) != ahead)
+            Log("Overlay: a vehicle's HUD: %s", ahead == 0 ? "no vehicle" : ahead == 1 ? "stands where the vehicle points" : "too far aside, not drawn");
         if (ahead == 1)
             h.to = eyefx::MoveAhead(x, y, eyePixels, views::RenderedFov());
     }
