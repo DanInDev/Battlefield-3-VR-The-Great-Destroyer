@@ -327,6 +327,26 @@ inline void FaceToSeat(float* m, const FaceView& v, int eye) {
     }
 }
 
+// The rows the mod left in the camera at its last builds. The game hands back not only the last one's: with the head turning fast an older one's came, was
+// taken for the gun's own direction, and straight ahead jumped 46 degrees and stayed 21 off (the C-RAM, 2026-12-26).
+struct LeftRows {
+    static constexpr int kKept = 32;  // (over 0.2 s of builds)
+    float rows[kKept][9] = {};
+    int count = 0, next = 0;
+    void Add(const float* r) {
+        for (int i = 0; i < 9; ++i)
+            rows[next][i] = r[i];
+        next = (next + 1) % kKept;
+        count = std::min(count + 1, kKept);
+    }
+    bool Has(const float* built) const {
+        for (int i = 0; i < count; ++i)
+            if (RowsLeft(built, rows[i]))
+                return true;
+        return false;
+    }
+};
+
 // How far the head may go from the seat's eye (metres): past it the picture stays, so nobody leans out through the vehicle's skin.
 constexpr float kLeanMost = 0.5f;
 // The head's move in the seat put on the vehicle's camera (rows right, up, back, four floats each, as the game built it): the world's.

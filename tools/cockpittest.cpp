@@ -145,6 +145,21 @@ void SeatRows() {
     float left[9], again[9], lifted[9], barely[9];
     rows(0.7f, 0, left), rows(0.7f, 0, again), rows(0.7f, 5 * kDeg, lifted), rows(0.7f, 0.02f * kDeg, barely);
     Check(RowsLeft(again, left), "28 the rows the mod left: not the vehicle's");
+    {
+        // A head swinging fast: the game hands back the rows of a few builds ago, and some of its own between.
+        LeftRows kept;
+        float turned[9], old[9] = {};
+        for (int i = 0; i < 40; ++i) {
+            const float a = 0.05f * static_cast<float>(i), r[9] = {std::cos(a), 0, -std::sin(a), 0, 1, 0, std::sin(a), 0, std::cos(a)};
+            std::memcpy(turned, r, sizeof(r));
+            kept.Add(turned);
+            if (i == 35)
+                std::memcpy(old, turned, sizeof(old));
+        }
+        const float a = 0.05f * 36.5f, own[9] = {std::cos(a), 0, -std::sin(a), 0, 1, 0, std::sin(a), 0, std::cos(a)};
+        Check(!RowsLeft(old, turned) && kept.Has(old) && kept.Has(turned) && !kept.Has(own), "28a rows left some builds ago are the mod's too; the gun's own between them are not");
+        Check(!LeftRows{}.Has(turned), "28b none left yet: nothing is the mod's");
+    }
     Check(!RowsLeft(lifted, left), "29 the same heading, the nose lifted: the vehicle's own, the picture goes with it");
     Check(!RowsLeft(barely, left), "29a ... from the first fiftieth of a degree");
 }

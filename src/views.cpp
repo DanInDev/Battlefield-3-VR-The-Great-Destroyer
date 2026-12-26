@@ -291,8 +291,9 @@ void MakeEyes(uint8_t* views) {
     const bool ride = camera::FrameRide(rideSeat);
     static float s_rideRows[12] = {};
     static bool s_haveRide = false;
+    static cockpit::LeftRows s_left;  // (as each ride's build was left, below)
     if (ride) {
-        if (!s_haveLeft || !cockpit::RowsLeft(builtRows, s_leftRows)) {
+        if (!(s_haveLeft && cockpit::RowsLeft(builtRows, s_leftRows)) && !s_left.Has(builtRows)) {
             std::memcpy(s_rideRows, game, sizeof(s_rideRows));
             s_haveRide = true;
         } else if (s_haveRide) {
@@ -374,6 +375,7 @@ void MakeEyes(uint8_t* views) {
         for (int i = 0; i < 3; ++i)
             s_leftRows[3 * r + i] = game[4 * r + i];
     s_haveLeft = true;
+    s_left.Add(s_leftRows);
     // What the near and far planes are, once a level: everything nearer than the near plane has one depth.
     if (static bool s_said = false; !s_said) {
         s_said = true;
