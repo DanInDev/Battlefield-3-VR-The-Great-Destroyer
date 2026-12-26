@@ -3209,7 +3209,7 @@ void PlainFixes() {
             const bool switchOk = has(seatCpp, "std::atomic<int> g_seatFix{static_cast<int>(mountgun::FixSeats::kOff)};") &&
                                   has(seatCpp, "    const bool fixes = mountgun::FixSeat(g_seat, fixSeats);\n") &&
                                   // (A cockpit's seat too, cockpit.h: only with "[vehicles] cockpit" or weapon.txt's "cockpit 1", off by default.)
-                                  has(seatCpp, "    g_inVehicle.store(fixes || g_cockpit.load(std::memory_order_relaxed) != cockpit::Kind::kNone, "
+                                  has(seatCpp, "    g_inVehicle.store(fixes || !cockpit::OwnHands(g_cockpit.load(std::memory_order_relaxed)), "
                                                "std::memory_order_relaxed);") &&
                                   has(seatCpp, "        if (mode == 0 || (mode < 0 && !config::Get().vehicleCockpit))\n            kind = cockpit::Kind::kNone;") &&
                                   has(seatCpp, "std::atomic<int> g_cockpitMode{-1};") && has(ReadSource("src\\config.h"), "bool vehicleCockpit = false;") &&
