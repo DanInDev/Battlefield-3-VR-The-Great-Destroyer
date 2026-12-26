@@ -5394,10 +5394,11 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
     // Multiplayer's own actions (mpactions.h, #41), together mode only and never in a gun's seat: spot from the free left hand pointed and its trigger
     // pulled (judged before the mappings, so that pull is never the zoom, not even for a frame), the quick knife from a thrust of the gun hand. Both
     // against the head the hands were last placed from (NoteHead, a frame old); with no head in the last 0.2 s, neither.
-    // (Nor with the hands on a vehicle's controls, cockpit.h: the left trigger is its brake.)
+    // (In a vehicle's cockpit only what cockpit.h's ActionsIn leaves: the scoreboard always, spotting where the left trigger isn't the brake.)
     const cockpit::Kind cabin = mountseat::Cockpit();
     const bool drives = cabin == cockpit::Kind::kCar || cabin == cockpit::Kind::kBike;
-    const bool mpTogether = togetherpolicy::Current() == togetherpolicy::Mode::kTogether && !seated && !cockpit::Rides(cabin);
+    const bool mpTogether = togetherpolicy::Current() == togetherpolicy::Mode::kTogether && !seated;
+    const cockpit::HandActions own = cockpit::ActionsIn(cabin, g_cockpitHolds[0]);
     bool boardWanted = false;  // (the pick input held: the scoreboard, after the mappings)
     {
         const ULONGLONG nowMs = GetTickCount64();
@@ -5406,7 +5407,7 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
         const float q[4] = {g_lastHead.orientation.x, g_lastHead.orientation.y, g_lastHead.orientation.z, g_lastHead.orientation.w};
         const float eyes[3] = {g_lastHead.position.x, g_lastHead.position.y, g_lastHead.position.z};
         const float left[3] = {g_handPoses[0].position.x, g_handPoses[0].position.y, g_handPoses[0].position.z};
-        const mpactions::SpotOut spot = mpactions::StepSpot(g_spot, mpTogether && headKnown, g_handTracked[0], hands::HandEmpty(0),
+        const mpactions::SpotOut spot = mpactions::StepSpot(g_spot, mpTogether && own.spot && headKnown, g_handTracked[0], hands::HandEmpty(0),
                                                             mpactions::Measure(q, eyes, left), g_leftTrigger);
         g_spotHoldsZoom = spot.holdZoom;
         if (spot.tap)
@@ -5415,7 +5416,7 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
         const float hand[3] = {g_handPoses[gunHand].position.x, g_handPoses[gunHand].position.y, g_handPoses[gunHand].position.z};
         const float seconds = g_thrustAt && time > g_thrustAt ? static_cast<float>(static_cast<double>(time - g_thrustAt) / 1e9) : 0.0f;
         g_thrustAt = time;
-        if (!mpTogether || !headKnown) {
+        if (!mpTogether || !own.knife || !headKnown) {
             g_thrust = mpactions::Thrust{};
         } else if (mpactions::StepThrust(g_thrust, mpactions::ThrustConfig{}, q, hand, g_handTracked[gunHand],
                                          !hands::On() || hands::HoldsSomething(gunHand), seconds)) {
@@ -5548,7 +5549,7 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
         // Together mode: the pick input (Touch's left menu button, Index's left trackpad press, a WMR's D-pad up) is the scoreboard, held while it's held
         // (mpactions.h, #41): its key 4 there is multiplayer's second gadget (C4 for the Support), not the campaign's launcher. Tab goes after the
         // mappings (MpBoard), so whatever ends the hold lets it go; a hold carried out of together mode picks nothing till it's let go (m.down).
-        if ((m.action == &g_selectLauncher || m.action == &g_selectSwap) && mpactions::PickIsScoreboard(mpTogether)) {
+        if ((m.action == &g_selectLauncher || m.action == &g_selectSwap) && mpactions::PickIsScoreboard(mpTogether && own.board)) {
             boardWanted = boardWanted || down;
             m.down = down;
             continue;
