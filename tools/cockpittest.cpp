@@ -499,6 +499,28 @@ void Gunner() {
         Check(KeepsToHull(Kind::kHelmet) && SightOnGun(Kind::kHelmet) && SightOnGun(Kind::kTracked) && !SightOnGun(Kind::kGunner) && !SightOnGun(Kind::kHelicopter),
               "139 his picture keeps to the helicopter, his sight to the gun");
     }
+    Check(KindOf("vehicles/venom/venom_Mesh", 1, true) == Kind::kGunner && KindOf("vehicles/venom/venom_Mesh", 2, true) == Kind::kGunner &&
+              KindOf("vehicles/venom/venom_Mesh", 0, true) == Kind::kHelicopter && KindOf("vehicles/venom/venom_Mesh", 3, false) == Kind::kNone && !DoorGun("vehicles/ah1z/ah1z_Mesh", 1),
+          "144 a transport helicopter's door guns");
+    {
+        bool out = DoorSide(0.1f) == 0 && DoorSide(3.0f) == 0;
+        for (int side : {1, -1})
+            for (float lift : {0.0f, 0.3f}) {
+                const V f{side * std::cos(lift), std::sin(lift), 0};  // straight out of that door, in the helicopter's axes
+                const V w{f.x * hull[0] + f.y * hull[3], f.x * hull[1] + f.y * hull[4], f.x * hull[2] + f.y * hull[5]};
+                const float yaw = std::atan2(-w.x, w.z), pitch = std::asin(w.y);
+                float rows[9];
+                std::memcpy(rows, hull, sizeof(rows));
+                const int found = DoorSide(GunInHull(hull, yaw, pitch).right);
+                FaceOut(rows, found);
+                const Aim now = GunInHull(rows, yaw, pitch);
+                const V r{rows[0], rows[1], rows[2]}, u{rows[3], rows[4], rows[5]}, b{rows[6], rows[7], rows[8]};
+                const V was{hull[0], hull[1], hull[2]}, wasUp{hull[3], hull[4], hull[5]}, wasBack{hull[6], hull[7], hull[8]};
+                const auto det = [](V p, V q, V s) { return p.x * (q.y * s.z - q.z * s.y) - p.y * (q.x * s.z - q.z * s.x) + p.z * (q.x * s.y - q.y * s.x); };
+                out = out && found == side && Near(now.right, 0) && Near(now.up, lift) && Near(det(r, u, b), det(was, wasUp, wasBack));
+            }
+        Check(out, "145 a door gunner's ahead is out of his door, whichever side");
+    }
     Rig roof(Kind::kGunner);
     Aim gun{0.4f, 0.0f};
     const auto play = [&](int frames) {
