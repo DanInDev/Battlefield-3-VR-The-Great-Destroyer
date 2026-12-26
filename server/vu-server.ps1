@@ -72,6 +72,11 @@ function Select-DeadServerReporter($Processes, [int[]]$Living) {
 		$_.CommandLine -match '-crashpid\s+(\d+)' -and $Living -notcontains [int]$Matches[1] })
 }
 
+# Whether a server crashed and stands at its own error window ("encountered an unexpected problem and had to shut down"), its process still there: a living
+# one is never without work, this one uses no processor time at all (2026-12-26, 18:49: "already running" was all the start said). $Before and $After:
+# its processor time, seconds apart; $Title its window's.
+function Test-StoppedServer([double]$Before, [double]$After, [string]$Title) { $After -eq $Before -and $Title -match '^(Venice Unleashed|VU Error)$' }
+
 # VU's crash reporters (vu.exe ... -crashserver N -crashpid <pid>, no window) whose process is gone.
 function Stop-OrphanReporter {
 	foreach ($reporter in @(Get-CimInstance Win32_Process -Filter "Name = 'vu.exe'" | Where-Object { $_.CommandLine -match '-crashpid\s+(\d+)' })) {
@@ -301,6 +306,15 @@ switch ($Action) {
 		$modDll = Join-Path $GamePath 'dinput8.dll'
 		if ((Test-Path -LiteralPath $modDll) -and -not $AllowModDll) {
 			throw "Refused: $modDll is in the game folder. A build with hooks needs the guard first (README.md, 'Safety'); remove it or pass -AllowModDll."
+		}
+		foreach ($server in @(Get-VuServer)) {
+			$process = Get-Process -Id $server.ProcessId -ErrorAction SilentlyContinue
+			if (-not $process) { continue }
+			$before = $process.TotalProcessorTime.TotalSeconds; Start-Sleep 3; $process.Refresh()
+			if ($process.HasExited -or -not (Test-StoppedServer $before $process.TotalProcessorTime.TotalSeconds $process.MainWindowTitle)) { continue }
+			Stop-Process -Id $server.ProcessId -Force -ErrorAction SilentlyContinue
+			[void]$process.WaitForExit(5000)
+			Write-Host "Closed a server that had crashed and stood at its error window (pid $($server.ProcessId))."
 		}
 		$running = @(Get-VuServer)
 		if ($running.Count) { throw "A VU server is already running (pid $($running.ProcessId -join ', '))." }
