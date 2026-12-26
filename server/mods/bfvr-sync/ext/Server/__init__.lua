@@ -1335,6 +1335,54 @@ function ammo.giveGun(player, args)
 		#fitted > 0 and (' with ' .. table.concat(fitted, ', ')) or '') or 'given, nothing in hand'
 end
 
+-- (a bench test, #160: where the human's rounds land. 'bfvr.sync shots on' installs nothing until asked; 'shots' reads them, 'shots off' stops keeping
+-- them. Each by the round's own flight and by its hole from the human's soldier: degrees right and up of the vehicle he sits in, or of the world on foot.)
+local shots = { on = false, hooked = false, list = {}, errors = 0, last = '' }
+local function shotLine(entity, hit, giver)
+	local human = firstHuman()
+	if human == nil or human.soldier == nil or giver == nil or giver.giver == nil or giver.giver.name ~= human.name then
+		return nil
+	end
+	local seat = human.attachedControllable
+	local frame = seat ~= nil and SpatialEntity(seat).transform or nil
+	local function angles(v)
+		local len = math.sqrt(v.x * v.x + v.y * v.y + v.z * v.z)
+		if len < 0.001 then
+			return '?'
+		end
+		local ahead, left, up = v.z, v.x, v.y
+		if frame ~= nil then
+			ahead = v.x * frame.forward.x + v.y * frame.forward.y + v.z * frame.forward.z
+			left = v.x * frame.left.x + v.y * frame.left.y + v.z * frame.left.z
+			up = v.x * frame.up.x + v.y * frame.up.y + v.z * frame.up.z
+		end
+		return string.format('%.1f right %.1f up', -math.deg(math.atan(left, ahead)), math.deg(math.asin(math.max(-1, math.min(1, up / len)))))
+	end
+	local from = human.soldier.worldTransform.trans
+	local hole = Vec3(hit.position.x - from.x, hit.position.y - from.y - 1.2, hit.position.z - from.z)
+	return string.format('flew %s; hole %s, %.1f m', angles(SpatialEntity(entity).transform.forward), angles(hole), hole.magnitude)
+end
+local function hookShots()
+	if shots.hooked then
+		return
+	end
+	shots.hooked = true
+	Hooks:Install('BulletEntity:Collision', 100, function(hook, entity, hit, giverInfo)
+		if not shots.on then
+			return
+		end
+		local ok, line = pcall(shotLine, entity, hit, giverInfo)
+		if not ok then
+			shots.errors, shots.last = shots.errors + 1, tostring(line)
+		elseif line ~= nil then
+			table.insert(shots.list, line)
+			if #shots.list > 12 then
+				table.remove(shots.list, 1)
+			end
+		end
+	end)
+end
+
 RCON:RegisterCommand('bfvr.sync', RemoteCommandFlag.RequiresLogin, function(command, args, loggedIn)
 	local what = args and args[1] or 'stats'
 	if what == 'report' then
@@ -1835,6 +1883,16 @@ RCON:RegisterCommand('bfvr.sync', RemoteCommandFlag.RequiresLogin, function(comm
 		local before = player.soldier.health
 		player.soldier.health = math.max(1, before - points)
 		return { 'OK', string.format('%s: health %.1f -> %.1f', player.name, before, player.soldier.health) }
+	elseif what == 'shots' then
+		if args[2] == 'on' then
+			hookShots()
+			shots.on, shots.list, shots.errors, shots.last = true, {}, 0, ''
+			return { 'OK', 'shots kept from now on' }
+		elseif args[2] == 'off' then
+			shots.on = false
+			return { 'OK', 'shots not kept' }
+		end
+		return { 'OK', string.format('%d shots kept, %d not read %s| %s', #shots.list, shots.errors, shots.last, table.concat(shots.list, ' | ')) }
 	elseif what == 'mirror' then
 		if args[2] == 'probe' then
 			-- (research, the mirror's attachments: what VU shows of a player's fitted unlocks; bfvr.sync mirror probe <player>)
