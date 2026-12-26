@@ -36,7 +36,7 @@
 # takes the focus whenever it's run. Screenshots and eye pictures stay out of the repository (beside the DLL, or a path outside the checkout).
 
 param(
-	[Parameter(Position = 0)][ValidateSet('install', 'start', 'pick', 'deploy', 'click', 'press', 'wheel', 'key', 'set', 'depth', 'lines', 'shot', 'burst', 'poses', 'stand', 'rcon', 'log', 'status', 'stop', 'sim')]
+	[Parameter(Position = 0)][ValidateSet('install', 'start', 'delay', 'pick', 'deploy', 'click', 'press', 'wheel', 'key', 'set', 'depth', 'lines', 'shot', 'burst', 'poses', 'stand', 'rcon', 'log', 'status', 'stop', 'sim')]
 	[string]$Action = 'status',
 	[Parameter(Position = 1, ValueFromRemainingArguments = $true)] [string[]]$Rest = @(),
 	[string]$Install,
@@ -219,6 +219,7 @@ switch ($Action) {
 			# (the settings the owner plays with; the live files stay out: their stand-in hands would take the simulated ones' place)
 			$from = Join-Path $env:LOCALAPPDATA 'bf3vr-together'
 			foreach ($f in 'bf3vr.ini', 'gamesettings.txt') { if (Test-Path (Join-Path $from $f)) { Copy-Item (Join-Path $from $f) $Install -Force } }
+			Remove-Item (Join-Path $Install 'netdelay.txt') -ErrorAction SilentlyContinue
 			foreach ($f in 'weapon.txt', 'simxr.txt') { [IO.File]::WriteAllText((Join-Path $Install $f), '') }
 		}
 		"installed into $Install"
@@ -364,6 +365,11 @@ switch ($Action) {
 		$new | Where-Object { $_ -notmatch '\] second: ' }
 		if ($new -match 'NOT UNDERSTOOD') { throw 'The script was not understood (the line above).' }
 		if (-not ($new -match 'script done')) { throw 'The script did not end within 120 s.' }
+	}
+	'delay' {
+		# The client's packets held back on their way to the server (tools\simxr\netdelay.inl, #154): as if it were that many ms further away.
+		if (-not $Sim -or $Rest.Count -ne 1 -or $Rest[0] -notmatch '^\d+$') { throw 'Usage: together-bench.ps1 delay <milliseconds, 0 for none> -Sim' }
+		[IO.File]::WriteAllText((Join-Path $Install 'netdelay.txt'), $Rest[0]); "Each packet waits $($Rest[0]) ms from now on, until delay 0 or install."
 	}
 	'rcon' { Invoke-Rcon @Rest }
 	'log' {

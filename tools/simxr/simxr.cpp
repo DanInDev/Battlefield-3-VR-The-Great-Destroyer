@@ -6,20 +6,24 @@
 // Never shipped: no package names it, and only the bench (tools\together-bench.ps1 sim) points a game at it.
 //
 // Beside the DLL: simxr.txt, the script (simtrack.h's format), read again whenever it changes; simxr.log, what was done and when, with every buzz the
-// mod asked for and a line a second on the frames; the pictures `save` asks for.
+// mod asked for and a line a second on the frames; the pictures `save` asks for; netdelay.txt, how late the game's packets leave (netdelay.inl).
 //
 // It is strict where a real runtime is: calls out of order, controls the controller hasn't, a second acquire without a release are refused with
 // OpenXR's own errors, and counted in the log.
 
 #define XR_USE_PLATFORM_WIN32
 #define XR_USE_GRAPHICS_API_D3D11
+#include <winsock2.h>
+#include <ws2tcpip.h>
 #include <windows.h>
+#include <mmsystem.h>
 #include <d3d11.h>
 #include <dxgi.h>
 #include <openxr/openxr.h>
 #include <openxr/openxr_loader_negotiation.h>
 #include <openxr/openxr_platform.h>
 
+#include <atomic>
 #include <cstdarg>
 #include <cstdio>
 #include <cstring>
@@ -28,7 +32,10 @@
 #include <iterator>
 #include <mutex>
 #include <string>
+#include <thread>
 #include <vector>
+
+#include <MinHook.h>
 
 #include "simtrack.h"
 
@@ -1127,6 +1134,8 @@ XrResult XRAPI_CALL GetInstanceProcAddr(XrInstance, const char* name, PFN_xrVoid
     return XR_ERROR_FUNCTION_UNSUPPORTED;
 }
 
+#include "netdelay.inl"
+
 }  // namespace
 
 // The loader's one way in (simxr.def).
@@ -1137,6 +1146,7 @@ extern "C" XrResult XRAPI_CALL xrNegotiateLoaderRuntimeInterface(const XrNegotia
     request->runtimeInterfaceVersion = 1;
     request->runtimeApiVersion = XR_MAKE_VERSION(1, 0, 34);
     request->getInstanceProcAddr = GetInstanceProcAddr;
+    netdelay::Start();
     return XR_SUCCESS;
 }
 

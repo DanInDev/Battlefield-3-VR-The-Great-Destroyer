@@ -152,7 +152,7 @@ target_link_libraries(xrtest PRIVATE openxr_loader)
 # The bench's simulated headset (tools/simxr, issue #25): an OpenXR runtime of our own, its head, hands and buttons from a script. Never shipped.
 add_library(simxr SHARED tools/simxr/simxr.cpp tools/simxr/simxr.def)
 target_compile_definitions(simxr PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
-target_link_libraries(simxr PRIVATE OpenXR::headers d3d11 dxgi)
+target_link_libraries(simxr PRIVATE OpenXR::headers minhook d3d11 dxgi ws2_32 winmm)
 add_custom_command(TARGET simxr POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_SOURCE_DIR}/tools/simxr/simxr.json
                    $<TARGET_FILE_DIR:simxr>/simxr.json)
 
@@ -160,7 +160,7 @@ add_custom_command(TARGET simxr POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_d
 # 72 frames a second, hands, squeeze, tap, speed, tracking lost, the headset off and on, a buzz, a recenter, an eye's picture saved, calls out of order.
 add_executable(simxrtest tools/simxrtest.cpp)
 target_compile_definitions(simxrtest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
-target_link_libraries(simxrtest PRIVATE openxr_loader d3d11)
+target_link_libraries(simxrtest PRIVATE openxr_loader d3d11 ws2_32)
 add_dependencies(simxrtest simxr)
 
 # The left glove's finger poses drawn from a mesh dump, to shape them without the game.
