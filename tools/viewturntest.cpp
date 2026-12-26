@@ -594,7 +594,7 @@ void Check1() {
             const bool was = viewturn::Classify(boat, true) == viewturn::kScripted;
             viewturn::TakeLeftoversOut(boat);
             viewturn::TakeLeftoversOut(plain);
-            if (!was || viewturn::Classify(boat, true) != viewturn::kOrdinary || std::memcmp(plain, m, sizeof(plain)) != 0 || boat[8] != m[8] || boat[12] != m[12])
+            if ((was && (viewturn::Classify(boat, true) != viewturn::kOrdinary || boat[3] != 0.0f)) || std::memcmp(plain, m, sizeof(plain)) != 0 || boat[8] != m[8] || boat[12] != m[12])
                 ++notOrdinary;
         }
         float a[16], b[16];

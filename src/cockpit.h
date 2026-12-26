@@ -112,10 +112,10 @@ inline constexpr Named kNames[] = {
 inline Kind KindOf(const char* name, int entry, bool controls) {
     if (!name || !controls)
         return Kind::kNone;
-    // The gun on an open jeep's roof: the Growler's second seat (seen 2026-12-26) and the VDV buggy's. Not the Humvee's: mountgun.h's.
+    // The gun on an open jeep's roof: the Growler's second seat (seen 2026-12-26) and the VDV buggy's; the one on a boat's bow. Not the Humvee's: mountgun.h's.
     // An attack helicopter's second seat: the gun under its nose (the Mi-28's seen 2026-12-26, #155; the AH-1Z's taken to be the same).
     if (entry == 1)
-        return Has(name, "growler") || Has(name, "vdv")                          ? Kind::kGunner
+        return Has(name, "growler") || Has(name, "vdv") || Has(name, "rhib")     ? Kind::kGunner
                : Has(name, "ah1z") || Has(name, "mi28") || Has(name, "mi-28") ? Kind::kHelmet
                                                                                  : Kind::kNone;
     if (entry != 0)
@@ -125,9 +125,10 @@ inline Kind KindOf(const char* name, int entry, bool controls) {
             return n.kind;
     return Kind::kNone;
 }
-// A vehicle whose own camera carries the numbers a cutscene's is told by (viewturn::IsScriptedCamera: leftovers in its rows' fourth column), in every seat:
-// the boat (2026-12-26, #157). Taken for a cutscene's the ride was a film, and the hands took nothing.
-inline bool CameraLikeAScenes(const char* name) { return name && Has(name, "rhib"); }
+// Whether the camera of this seat is the seat's own though it carries the numbers a cutscene's is told by (viewturn::IsScriptedCamera: leftovers in its rows'
+// fourth column). A boat's and an AAV's do, at the wheel (2026-12-26, #157): taken for a cutscene's the ride was a film, and the hands took nothing. On a
+// server no scene plays in a seat, so there it's every seat's; the campaign's seats have scenes, and stay as they were.
+inline bool CameraIsTheSeats(bool server, bool inSeat) { return server && inSeat; }
 // The seats whose picture rides whole with the vehicle: every one told. An armoured driver sits in the turret: his camera and the closed sight box round
 // it turn with the gun, so riding with it keeps the box still before his face.
 inline bool Rides(Kind k) { return k != Kind::kNone; }
