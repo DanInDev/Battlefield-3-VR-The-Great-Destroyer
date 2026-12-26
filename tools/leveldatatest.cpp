@@ -136,7 +136,7 @@ int main() {
         for (const std::regex* rule : {&cast, &named})
             for (std::sregex_iterator it(text.begin(), text.end(), *rule), end; it != end; ++it) {
                 ++fields;
-                if (!std::regex_search(ending, std::regex("\\b" + std::regex_replace((*it)[1].str(), std::regex("\\."), "\\.") + "\\b[^=\\n]*=[^=\\n]*\\bnil\\b")) &&
+                if (!std::regex_search(ending, std::regex("\\b" + std::regex_replace((*it)[1].str(), std::regex("\\."), "\\.") + "\\b[^=~\\n]*=[^=\\n]*\\bnil\\b")) &&
                     held.find((*it)[1].str()) == std::string::npos)
                     held += " " + entry.path().filename().string() + ": " + (*it)[1].str();
             }
