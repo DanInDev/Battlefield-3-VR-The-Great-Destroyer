@@ -324,6 +324,19 @@ void Grips() {
     Check(g.Step(false, true) && g.Step(false, true), "92 got out with the hand closed: still not the body's");
     Check(!g.Step(false, false) && !g.Step(false, true), "93 opened once: the body's again");
 }
+
+void OwnActions() {
+    const HandActions foot = ActionsIn(Kind::kNone, false);
+    Check(foot.board && foot.spot && foot.knife, "95 on foot: the scoreboard, spotting and the knife");
+    bool board = true, knife = false;
+    for (Kind k : {Kind::kCar, Kind::kBike, Kind::kHelicopter, Kind::kJet, Kind::kTracked})
+        for (bool holds : {false, true})
+            board = board && ActionsIn(k, holds).board, knife = knife || ActionsIn(k, holds).knife;
+    Check(board && !knife, "96 in every seat the scoreboard stays, and no thrust is a knife");
+    Check(!ActionsIn(Kind::kCar, false).spot && !ActionsIn(Kind::kBike, false).spot, "97 a jeep's and a bike's left trigger is the brake: it spots nothing");
+    Check(ActionsIn(Kind::kTracked, false).spot && ActionsIn(Kind::kHelicopter, false).spot && !ActionsIn(Kind::kJet, true).spot,
+          "98 elsewhere the free left hand spots, one on the lever doesn't");
+}
 }  // namespace
 
 int main() {
@@ -336,6 +349,7 @@ int main() {
     Flying();
     Others();
     Grips();
+    OwnActions();
     std::printf("%d failed\n", g_failed);
     return g_failed;
 }
