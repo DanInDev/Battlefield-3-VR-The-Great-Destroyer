@@ -296,6 +296,12 @@ void MakeEyes(uint8_t* views) {
         if (!(s_haveLeft && cockpit::RowsLeft(builtRows, s_leftRows)) && !s_left.Has(builtRows)) {
             std::memcpy(s_rideRows, game, sizeof(s_rideRows));
             s_haveRide = true;
+            static cockpit::Lurch s_lurch;
+            static ULONGLONG s_lurchAt = 0;
+            const ULONGLONG at = GetTickCount64();
+            if (int times = 0; s_lurch.Step(std::atan2(s_rideRows[8], -s_rideRows[10]), (at - s_lurchAt) / 1000.0f, times))
+                Log("Cockpit: the game's own view lurched back %d times in the last second while it turned (the server pulling the client's turn back? #154)", times);
+            s_lurchAt = at;
         } else if (s_haveRide) {
             for (int e = 0; e < 2; ++e)
                 for (const size_t camera : {static_cast<size_t>(kMainCamera), static_cast<size_t>(kCullCamera)})

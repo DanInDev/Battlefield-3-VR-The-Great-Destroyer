@@ -347,6 +347,40 @@ struct LeftRows {
     }
 };
 
+// A turret's or gun's own direction lurching while it turns one way (#154): in some sessions on a server the client turns it four times too fast and is
+// pulled back about ten times a second. Told from the direction as the game gives it each picture, a turn back of over a degree and on again counted once.
+struct Lurch {
+    static constexpr float kBack = 1.0f * kDeg, kSpan = 1.0f;  // (a turn back at least this far in one second's steps)
+    static constexpr int kMany = 5;                            // turns back in a second: no hand on a grip does that, the bench's lurch 8 to 10
+    float yaw = 0.0f, back = 0.0f, on = 0.0f, time = 0.0f;
+    int turns = 0;
+    bool known = false, backing = false;
+    // now: this picture's direction (radians); dt since the last (s). True once a second at most, while it lurches; times: how many turns back in it.
+    bool Step(float now, float dt, int& times) {
+        times = 0;
+        if (!std::isfinite(now) || !std::isfinite(dt) || dt < 0.0f || dt > 0.5f || !known) {
+            *this = Lurch{};
+            yaw = std::isfinite(now) ? now : 0.0f, known = std::isfinite(now);
+            return false;
+        }
+        const float step = Wrap(now - yaw);
+        yaw = now;
+        // (on: the way this second goes as a whole; a step against it is a turn back)
+        on += step, time += dt;
+        const bool against = step * on < 0.0f;
+        back = against ? back + std::fabs(step) : 0.0f;
+        if (against && !backing && back > kBack)
+            backing = true, ++turns;
+        else if (!against)
+            backing = false;
+        if (time < kSpan)
+            return false;
+        times = turns;
+        on = 0.0f, time = 0.0f, turns = 0, back = 0.0f, backing = false;
+        return times >= kMany;
+    }
+};
+
 // How far the head may go from the seat's eye (metres): past it the picture stays, so nobody leans out through the vehicle's skin.
 constexpr float kLeanMost = 0.5f;
 // The head's move in the seat put on the vehicle's camera (rows right, up, back, four floats each, as the game built it): the world's.
