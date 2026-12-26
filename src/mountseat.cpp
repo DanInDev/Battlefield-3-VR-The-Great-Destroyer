@@ -653,6 +653,10 @@ void SetCockpit(int mode) {
         Log("Cockpit: %s", mode < 0 ? "as bf3vr.ini has it" : mode ? "on (weapon.txt)" : "off (weapon.txt)");
 }
 
+bool AtDoor() {
+    return g_doorSide.load(std::memory_order_relaxed) != 0;
+}
+
 bool CameraIsTheSeats() {
     return g_seatsCamera.load(std::memory_order_relaxed);
 }

@@ -521,6 +521,24 @@ void Gunner() {
             }
         Check(out, "145 a door gunner's ahead is out of his door, whichever side");
     }
+    // The helicopter turning 45 degrees a second, a door gun held 20 degrees aside by the hand: it stays there; and it never leans on its stop.
+    {
+        Rig rig(Kind::kGunner);
+        Slide slide;
+        rig.in.door = true;
+        float yaw = 0.0f, gunYaw = 0.0f, worst = 0.0f;
+        for (int i = 0; i < 432; ++i) {
+            yaw += i > 144 ? 45 * kDeg * kDt : 0.0f;
+            const float turned[9] = {std::cos(yaw), 0, -std::sin(yaw), 0, 1, 0, std::sin(yaw), 0, std::cos(yaw)};
+            const float gy = kPi - gunYaw;
+            rig.in.hand[1].squeeze = i > 5 ? 1.0f : 0.0f, rig.in.hand[1].points = Turned({0, 1, 0}, i > 10 ? -20 * kDeg : 0.0f);
+            rig.in.gunKnown = true, rig.in.gun = GunInHull(turned, gy, 0), rig.in.slide = slide.Step(turned, gy, 0, kDt);
+            gunYaw -= rig.Go().rightX * kRoofSpeed * kDt;
+            if (i > 216)
+                worst = std::max(worst, std::fabs(rig.in.gun.right - 20 * kDeg));
+        }
+        Check(worst < 1.5f * kDeg, "146 the helicopter turning, a door gun held aside: it stays there");
+    }
     Rig roof(Kind::kGunner);
     Aim gun{0.4f, 0.0f};
     const auto play = [&](int frames) {
