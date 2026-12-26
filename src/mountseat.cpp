@@ -35,6 +35,7 @@ cockpit::Ride g_ride;                // (the headset's thread)
 bool g_haveHull = false;  // the vehicle's own turn (Hull), render thread
 float g_hull[9] = {};
 std::atomic<uint32_t> g_hullParts{0};  // that vehicle's parts, for HullNow; 0: none the picture keeps to
+std::atomic<int> g_seatIndex{-1};
 std::atomic<bool> g_drives{false};
 // weapon.txt "seatfix": the plain fixes' seats (mountgun::FixSeats: 0 off, 1 every seat the player controls, 2 the Humvee's alone, without the line;
 // off till the reader's first read: InVehicle)
@@ -412,6 +413,13 @@ void Frame() {
         const bool drives = read.vehicle && read.controls && read.entry == 0;
         if (drives)
             s_droveAt = at;
+        static ULONGLONG s_seatAt = 0;
+        if (s.ok) {
+            g_seatIndex.store(s.vehicle ? s.entry : -1, std::memory_order_relaxed);
+            s_seatAt = at;
+        } else if (at - s_seatAt > 250) {
+            g_seatIndex.store(-1, std::memory_order_relaxed);
+        }
         g_drives.store(drives || (s_droveAt && !read.known && at - s_droveAt < 250), std::memory_order_relaxed);
     }
     // The gunner's arms for each eye (weapon.txt "seatarms"): in a seat the player controls told by its vehicle's measured name (the Humvee's), or with
@@ -527,6 +535,10 @@ bool Quiet(mountgun::What w) {
 
 bool Drives() {
     return g_drives.load(std::memory_order_relaxed);
+}
+
+int SeatIndex() {
+    return g_seatIndex.load(std::memory_order_relaxed);
 }
 
 bool InVehicle() {

@@ -39,7 +39,7 @@ nobody has seen it.
    the menus and in a round; once, at a death, it held no camera transform for a moment. Whether the look-angle search finds the
    angles against it needs the headset (it runs only in the headset's frame loop). *bench*.
 5. **Multiplayer's own actions have no control.** No grenade throw (the action is unbound), no gadgets beyond the slot keys,
-   no melee or knife takedown, no spot (Q), no scoreboard, no vehicle seat switch. The keys are BF3's defaults: VU's
+   no melee or knife takedown, no spot (Q), no scoreboard, seats change with a tap of the right A (#146). The keys are BF3's defaults: VU's
    settings file has no bindings (*bench*: "the game's settings file has no key bindings"). *read*.
 
 ## Feature by feature
@@ -61,7 +61,7 @@ means it doesn't run in together mode. **Unknown** is decided by one live check.
 | Pickups by hand, use points by hand | **Off** (policy) | X held at a kit is the game's own pickup; a hand click with no prompt still taps E |
 | Head move (lean, duck, peek), stance on the stick | **Same** | Client-side reads (`poseread.h`) |
 | Look angles (the gun steers the aim) | **Likely same** | `[aim] game_camera` resolves under VU and is the player's camera (#32, bench); the search itself needs the headset |
-| Mounted guns, vehicles | **Differs** | Seat reader off as in the campaign; only the two campaign vehicles are known; turret aim by stick/mouse; no seat switch |
+| Mounted guns, vehicles | **Differs** | Seat reader off as in the campaign; only the two campaign vehicles are known; turret aim by stick/mouse, by the hand with the cockpit on (docs/VEHICLES.md); seats change with the right A (#146) |
 | Haptics | **Differs** | Hit pulse from the Lua health watch (*bench*); hand events only if hands work; firing buzz off (cause 1); explosion rumble untested |
 | What the others see | **Differs** | Head, lean, both hands, wrists and cant are relayed. Fingers (#21), which hand holds the gun, free-hands states and vehicles (#24) are not |
 
