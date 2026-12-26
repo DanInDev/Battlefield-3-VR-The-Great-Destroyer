@@ -773,7 +773,7 @@ int main() {
     test::g_ahead = 1, test::g_aheadX = 0.2f, test::g_aheadY = -0.1f;
     RunFrame(g, s, noTint);
     ReportAll(g, "o4c", "the vehicle's ahead 0.2 right and 0.1 down: the HUD 250 px right and 125 down in both eyes, a little larger (489..593, rows 522..728)",
-              {{480, 650, kLeftPicture, "left of it"}, {495, 650, kHud, "its left"}, {588, 650, kHud, "its right"}, {600, 650, kLeftPicture, "right of it"},
+              {{480, 650, kLeftPicture, "left of it"}, {495, 650, kHud, "its left"}, {588, 650, kHud, "its right"}, {600, 600, kLeftPicture, "right of it"},
                {540, 515, kLeftPicture, "above it"}, {540, 530, kHud, "its top"}, {540, 722, kHud, "its foot"}, {540, 735, kLeftPicture, "below it"},
                {1480, 650, kRightPicture, "left of the right eye's"}, {1495, 650, kHud, "the right eye's left"}, {1588, 650, kHud, "the right eye's right"}});
     test::g_ahead = 2;
