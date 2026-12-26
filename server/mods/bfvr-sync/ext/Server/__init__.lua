@@ -1545,7 +1545,20 @@ RCON:RegisterCommand('bfvr.sync', RemoteCommandFlag.RequiresLogin, function(comm
 				local d = SpatialEntity(e).transform.trans:Distance(from)
 				local kind = kindOf(e)
 				kinds[kind] = (kinds[kind] or 0) + 1
-				if d < bestD and (wanted == nil or string.find(string.lower(kind), wanted, 1, true) ~= nil) then
+				-- (never one with a player in it: a bot's helicopter in the air was the nearest, and the human beside it fell to their death, 2026-12-26)
+				local function taken()
+					local ok, held = pcall(function()
+						local c = ControllableEntity(e)
+						for i = 0, c.entryCount - 1 do
+							if c:GetPlayerInEntry(i) ~= nil then
+								return true
+							end
+						end
+						return false
+					end)
+					return ok and held
+				end
+				if d < bestD and (wanted == nil or string.find(string.lower(kind), wanted, 1, true) ~= nil) and not taken() then
 					best, bestD = e, d
 				end
 				e = it:Next()
