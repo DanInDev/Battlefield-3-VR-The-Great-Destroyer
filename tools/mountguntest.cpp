@@ -3380,6 +3380,34 @@ void SeatViews() {
                residual * 1000.0);
     }
     {
+        // v1b (#161): a Growler driver's arms' space, its origin 5 to 6 m off: the body's view moved to its pass's eye all the same. And a main view that
+        // stands within that reach of the map's middle stays the main view, untouched.
+        double eye[3], fromMiddle[3];
+        SeatScene far = sc;
+        far.origin[0] -= 6.0;
+        ArmsEye(far, far.middle, fromMiddle);
+        float f[kPerViewFloats];
+        MakePerView(f, sc.build.rows, fromMiddle, 3);
+        seatbody::Passes passes;
+        seatbody::BeginFrame(passes, 1);
+        const seatbody::Placed p = seatbody::PlacePerView(f, &sc.build, 1, 0, passes, true);
+        seatbody::Build near0 = sc.build;
+        for (int i = 0; i < 3; ++i) {
+            const double shift = std::round(sc.middle[i]) - 2.0;
+            near0.eye[0][i] -= shift, near0.eye[1][i] -= shift, near0.game[i] -= shift;
+            eye[i] = near0.eye[0][i];
+        }
+        float g[kPerViewFloats], was[kPerViewFloats];
+        MakePerView(g, near0.rows, eye, 3);
+        std::memcpy(was, g, sizeof(was));
+        seatbody::Passes other;
+        seatbody::BeginFrame(other, 1);
+        const seatbody::Placed m = seatbody::PlacePerView(g, &near0, 1, 1, other, true);
+        Report("v1b", "a body's view whose space starts 6 m further off is moved as well; a main view near the middle of the map is still a main view",
+               p.verdict == Verdict::kMoved && m.verdict == Verdict::kMainView && SameFloats(g, was, kPerViewFloats), "%s (its eye %.1f m off); %s",
+               seatbody::VerdictName(p.verdict), std::fabs(fromMiddle[0]), seatbody::VerdictName(m.verdict));
+    }
+    {
         // v2: the defect's view (the game's own, at the eyes' middle, both passes alike) moved in each pass to its own eye: the same, number for number, as
         // the game would make it from that eye (the view, the view-projection, the one for points less the eye, the eye at +320), its projection and the
         // rest as they came. And from the game's camera, the same.
@@ -4827,7 +4855,7 @@ void SeatArmsWired() {
                         has(skin, "    c.seat.haveGameRows = gameRows != nullptr;") && has(skin, "    c.seat.serial = ++s_seatSerial;");
     // The seat's ArmsMode the switch's only in a seat ArmsSeat says (the player controlling it, told by its measured name, or any with "any": v11).
     const bool mode = has(seatCpp, "std::atomic<int> g_seatArms{0};") && has(seatCpp, "std::atomic<bool> g_seatArmsAny{false};") &&
-                      has(seatCpp, "    const int arms = mountgun::ArmsSeat(g_seat, g_seatArmsAny.load(std::memory_order_relaxed)) ? armsAsked : 0;\n"
+                      has(seatCpp, "    const int arms = cockpitSeat || mountgun::ArmsSeat(g_seat, g_seatArmsAny.load(std::memory_order_relaxed)) ? armsAsked : 0;\n"
                                    "    g_armsMode.store(arms, std::memory_order_relaxed);") &&
                       has(seatCpp, "    const int m = mode == 1 || mode == 2 ? mode : 0;\n    const bool any = m != 0 && anySeat;");
     // The passes learned per frame from a whole frame's main views (v5, v10), each pass's word counted for the log, learned again after a gap.
