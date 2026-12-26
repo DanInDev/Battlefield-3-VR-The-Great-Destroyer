@@ -56,6 +56,8 @@ int ArmsMode();
 // The cockpit the player sits in (cockpit.h: entry 0 of a vehicle he controls, told by its name; a read missed a moment holds it 0.25 s): kNone on foot,
 // in any other seat, or with it off (bf3vr.ini "[vehicles] cockpit", weapon.txt "cockpit N" over it). InVehicle is true in one. Any thread.
 cockpit::Kind Cockpit();
+// ... and its steering wheel, if measured (cockpit::WheelOf); -1 none. Any thread.
+int WheelIndex();
 // The vehicle whose body the picture keeps to (cockpit::KeepsToHull): its body's own turn, right, up and back, as read this frame; false: not read (then the game's camera).
 // Render thread.
 bool Hull(float (&rows)[9]);

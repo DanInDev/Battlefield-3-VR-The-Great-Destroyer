@@ -37,6 +37,7 @@ std::atomic<int> g_darkEdge{-1};  // (weapon.txt "darkedge")
 cockpit::Ride g_ride;                // (the headset's thread)
 bool g_haveHull = false;  // the vehicle's own turn (Hull), render thread
 float g_hull[9] = {};
+std::atomic<int> g_wheel{-1};    // cockpit::WheelIndex of the vehicle he drives
 std::atomic<int> g_doorSide{0};  // a door gunner's (cockpit::DoorSide), for HullNow; 0: none
 std::atomic<bool> g_seatsCamera{false};
 std::atomic<uint32_t> g_hullParts{0};  // that vehicle's parts, for HullNow; 0: none the picture keeps to
@@ -394,7 +395,7 @@ void Frame() {
                    : s.controls                                     ? cockpit::KindOf(s.name, s.entry, true)
                    : g_seatsCamera.load(std::memory_order_relaxed) && cockpit::PassengerSeat(s.name, s.entry) ? cockpit::Kind::kPassenger
                                                                     : cockpit::Kind::kNone,
-            s_readAt = at;
+            g_wheel.store(kind == cockpit::Kind::kCar ? cockpit::WheelIndex(s.name) : -1, std::memory_order_relaxed), s_readAt = at;
         else if (at - s_readAt > 250)
             kind = cockpit::Kind::kNone;
         if (kind != s_kind)
@@ -601,6 +602,10 @@ bool InVehicle() {
 
 cockpit::Kind Cockpit() {
     return g_cockpit.load(std::memory_order_relaxed);
+}
+
+int WheelIndex() {
+    return g_wheel.load(std::memory_order_relaxed);
 }
 
 bool HullNow(float (&rows)[9]) {

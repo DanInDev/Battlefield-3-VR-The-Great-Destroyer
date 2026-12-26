@@ -266,6 +266,44 @@ void Wheels() {
     Check(Near(lost.Go(5).leftX, 0), "44 a controller lost doesn't jerk the wheel");
 }
 
+// A wheel measured in its vehicle (#162): one hand anywhere on the drawn rim takes it and turns it by as much as it goes round, two hands taken high on
+// it leave its middle where it is, and by the guessed place the boat's rim was out of reach.
+void DrawnWheels() {
+    Check(WheelIndex("vehicles/growleritv/growleritv_Mesh") == 0 && WheelIndex("Vehicles/VDV Buggy/x") == 1 && WheelIndex("vehicles/RHIB/RHIB_Mesh") == 2 &&
+              WheelIndex("vehicles/m1a2/x") == -1 && WheelIndex(nullptr) == -1 && !WheelOf(-1).measured,
+          "45 the vehicles' wheels by their names; another's, or none, keeps the guess");
+    for (int k = 0; k < static_cast<int>(std::size(kWheels)); ++k) {
+        const WheelConfig c = WheelOf(k);
+        bool all = true, turns = true;
+        for (int from = 0; from < 360; from += 30) {
+            Rig rig(Kind::kCar);
+            rig.in.wheel = c;
+            rig.in.hand[1].at = Rim(c, c.centre, from * kDeg, 0.175f), rig.in.hand[1].squeeze = 1;
+            all = all && rig.Go().took[1];
+            Out o;
+            for (int i = 1; i <= 90; ++i)
+                rig.in.hand[1].at = Rim(c, c.centre, (from - i) * kDeg, 0.175f), o = rig.Go();
+            turns = turns && Near(o.leftX, 90.0f / 135.0f);
+        }
+        Check(all && turns, "46 one hand takes the drawn rim all round and a quarter turn steers two thirds of the lock");
+        Rig two(Kind::kCar);
+        two.in.wheel = c;
+        two.in.hand[0].at = Rim(c, c.centre, 130 * kDeg, 0.175f), two.in.hand[1].at = Rim(c, c.centre, 50 * kDeg, 0.175f);
+        two.in.hand[0].squeeze = two.in.hand[1].squeeze = 1;
+        two.Go();
+        two.in.hand[0].squeeze = 0;
+        two.Go();
+        Out o;
+        for (int i = 1; i <= 45; ++i)
+            two.in.hand[1].at = Rim(c, c.centre, (50 - i) * kDeg, 0.175f), o = two.Go();
+        Check(Near(o.leftX, 45.0f / 135.0f), "47 both hands high on it, one let go: still turned about its own middle");
+    }
+    const WheelConfig boat = WheelOf(2);
+    Rig guess(Kind::kCar);
+    guess.in.hand[1].at = Rim(boat, boat.centre, -90 * kDeg, 0.175f), guess.in.hand[1].squeeze = 1;
+    Check(!guess.Go().took[1], "48 by the guess the boat's rim was out of reach at its bottom");
+}
+
 void Handlebars() {
     Rig rig(Kind::kBike);
     auto hold = [&](float right) {
@@ -736,6 +774,7 @@ int main() {
     Picture();
     SeatRows();
     Wheels();
+    DrawnWheels();
     Handlebars();
     Flying();
     Others();
