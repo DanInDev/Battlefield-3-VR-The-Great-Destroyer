@@ -10,7 +10,7 @@ sim 0 right squeeze 0
 sim 0 left -0.25 -0.60 -0.20 0 0 0
 sim 0 right 0.25 -0.60 -0.20 0 0 0
 rcon bfvr.sync stand seat 0 me growler
-log 8 Cockpit: car: vehicles/growler
+log 8 Cockpit: a wheel: vehicles/growler
 log 5 Cockpit: sat down
 sim 0 say seated
 sim 0.5 save jeep_seat
@@ -40,6 +40,15 @@ log 3 Cockpit: the game's sticks: left -?0\.00 0\.00
 sim 0 left trigger 1
 log 3 Cockpit: the game's sticks: left -?0\.00 -1\.00
 sim 1.0 left trigger 0
+# a squeeze at the sling and one at the right chest: no gun drawn, no grenade taken
+sim 0 right 0.10 -0.50 -0.12 0 0 0 over 0.3
+sim 0.6 right squeeze 1
+sim 1.0 right squeeze 0
+never 2 Together draw: .*(switched|key)
+sim 0 right 0.11 -0.27 -0.10 0 0 0 over 0.3
+sim 0.6 right squeeze 1
+sim 1.0 right squeeze 0
+never 2 Grenade: 
 # out of it: the hands and the view on foot again
 rcon bfvr.sync stand unseat me
 log 6 Cockpit: left

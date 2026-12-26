@@ -5737,7 +5737,7 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
     // The keys when the game isn't reading the stick (pad.cpp); none with another window in front, which they'd
     // type into (any held one is let go).
     const bool focus = GameHasFocus();
-    const bool analog = config::Get().analogMove && focus && pad::SetMove(gameX, gameY);
+    const bool analog = config::Get().analogMove && focus && pad::SetMove(gameX, gameY, cockpit::Rides(cabin));
     const bool keys = focus && !analog;
     bool want[4] = {keys && mo.y > 0.5f, keys && mo.y < -0.5f, keys && mo.x < -0.5f, keys && mo.x > 0.5f};
     NoteClimb(mo, gameY, analog, g_moveTurn);

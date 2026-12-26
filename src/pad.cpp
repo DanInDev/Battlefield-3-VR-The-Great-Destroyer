@@ -1,6 +1,8 @@
 #include "gamebase.h"
 #include "pad.h"
 
+#include "cockpit.h"
+
 #include <windows.h>
 #include <unknwn.h>
 #include <MinHook.h>
@@ -451,9 +453,9 @@ bool SetLook(float x, float y) {
     if (!g_hooked)
         return false;
     constexpr float kDead = XINPUT_GAMEPAD_RIGHT_THUMB_DEADZONE / 32767.0f;
-    const float length = std::sqrt(x * x + y * y);
-    const float scale = length > 0.001f ? (kDead + (1.0f - kDead) * std::min(length, 1.0f)) / length * 32767.0f : 0.0f;
-    const SHORT sx = static_cast<SHORT>(std::clamp(x * scale, -32767.0f, 32767.0f)), sy = static_cast<SHORT>(std::clamp(y * scale, -32767.0f, 32767.0f));
+    float px = 0.0f, py = 0.0f;
+    cockpit::PadStick(x, y, kDead, px, py);
+    const SHORT sx = static_cast<SHORT>(px * 32767.0f), sy = static_cast<SHORT>(py * 32767.0f);
     if (g_lookX.exchange(sx) != sx || g_lookY.load() != sy)
         ++g_packet;
     g_lookY = sy;
@@ -462,7 +464,7 @@ bool SetLook(float x, float y) {
     return readAt && now - readAt < kReadWithin;
 }
 
-bool SetMove(float x, float y) {
+bool SetMove(float x, float y, bool each) {
     if (!g_tried)
         g_hooked = Hook();
     if (!g_hooked)
@@ -476,6 +478,11 @@ bool SetMove(float x, float y) {
         const float scale = (kGameDeadZone + (1.0f - kGameDeadZone) * std::min(length, 1.0f)) / length * 32767.0f;
         sx = static_cast<SHORT>(std::clamp(x * scale, -32767.0f, 32767.0f));
         sy = static_cast<SHORT>(std::clamp(y * scale, -32767.0f, 32767.0f));
+    }
+    if (each) {
+        float px = 0.0f, py = 0.0f;
+        cockpit::PadStick(x, y, kGameDeadZone, px, py);
+        sx = static_cast<SHORT>(px * 32767.0f), sy = static_cast<SHORT>(py * 32767.0f);
     }
     if (sx != g_x.load() || sy != g_y.load()) {
         g_x = sx;

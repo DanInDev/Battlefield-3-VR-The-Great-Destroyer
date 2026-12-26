@@ -15,7 +15,7 @@ void Install();
 // XInput couldn't be hooked, or while the game isn't reading controller 0 (the keys are used then):
 // some runs it stops asking for it (the user, 2026-11-01: "i cannot move ... after fighting in the
 // interrogation room"; the same in two runs on 2026-10-31).
-bool SetMove(float x, float y);
+bool SetMove(float x, float y, bool each = false);  // (each: each axis to its own end, a vehicle's: cockpit::PadStick)
 // The right stick, set each frame as SetMove is (let go 250 ms after it stops): a vehicle's own, flown by hand (cockpit.h). True while the game reads it.
 bool SetLook(float x, float y);
 

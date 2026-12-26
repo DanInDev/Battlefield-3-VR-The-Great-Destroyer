@@ -25,6 +25,8 @@ bool ClaimsGrip(int side);
 // The body's yaw the zones go by (bodyzones::Zones: it follows the head's past the slack), while Update has run with a head in the last 0.5 s: the
 // slung primary hangs by it (#55, hands.cpp SlingStep), so it hangs where a grab at the sling draws it. False: none. The render thread's.
 bool BodyYaw(float& yaw);
+// That hand's grip closed in a vehicle's cockpit and not opened since (cockpit::OwnGrip): nothing on the body is its. Render thread.
+bool CockpitGrip(int side);
 
 // weapon.txt "drawtest N" (0 off): the bench's made-up head and gun hand at place N (bodyzones Config order: 1 the sling, 2 the right hip, 3 the
 // left chest, 4 the right shoulder, 5 the left), the grip pressed there once 0.3 s after; a new N (or 0 between) for the next.

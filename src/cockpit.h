@@ -360,6 +360,25 @@ inline float Pedal(float v) {
 // The larger of the two: a thumbstick left alone never takes away from a control.
 inline float Either(float a, float b) { return std::fabs(a) >= std::fabs(b) ? a : b; }
 
+// A grip closed in the cockpit is the cockpit's till it opens, also once he has got out: the places on the body (the sling, the hip, the knife, the
+// grenade) lie where the stick and the lever are taken, and a hand still closed as he stands beside the vehicle takes nothing there either.
+struct OwnGrip {
+    bool own = false;
+    bool Step(bool rides, bool closed) {
+        own = rides || (own && closed);
+        return own;
+    }
+};
+
+// The two numbers as a pad's stick, past the game's own dead zone (0 to 1 of the range) as soon as either moves. Each axis goes to its own end, unlike
+// a thumb's round one: all of the throttle takes nothing from the steering.
+inline void PadStick(float x, float y, float dead, float& outX, float& outY) {
+    x = Unit(x), y = Unit(y);
+    const float most = std::max(std::fabs(x), std::fabs(y));
+    const float scale = most > 0.001f ? (dead + (1.0f - dead) * most) / most : 0.0f;
+    outX = Unit(x * scale), outY = Unit(y * scale);
+}
+
 inline Out Step(State& s, Kind kind, const Input& in) {
     Out out;
     if (kind != s.kind) {
