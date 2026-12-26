@@ -125,6 +125,9 @@ inline Kind KindOf(const char* name, int entry, bool controls) {
             return n.kind;
     return Kind::kNone;
 }
+// A vehicle whose own camera carries the numbers a cutscene's is told by (viewturn::IsScriptedCamera: leftovers in its rows' fourth column), in every seat:
+// the boat (2026-12-26, #157). Taken for a cutscene's the ride was a film, and the hands took nothing.
+inline bool CameraLikeAScenes(const char* name) { return name && Has(name, "rhib"); }
 // The seats whose picture rides whole with the vehicle: every one told. An armoured driver sits in the turret: his camera and the closed sight box round
 // it turn with the gun, so riding with it keeps the box still before his face.
 inline bool Rides(Kind k) { return k != Kind::kNone; }

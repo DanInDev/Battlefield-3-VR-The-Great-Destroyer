@@ -36,6 +36,8 @@ bool Quiet(mountgun::What w);
 // seat where he keeps his own soldier (a ride with his own gun: the look and the stance as on foot), and while the reader isn't borne out (another
 // bf3.exe): as before. Any thread.
 bool InVehicle();
+// In a seat, any, of a vehicle whose own camera looks like a cutscene's (cockpit::CameraLikeAScenes). Any thread.
+bool CameraLikeAScenes();
 // The player sits in a vehicle's first seat and controls it: its driver, its pilot. Any thread.
 bool Drives();
 

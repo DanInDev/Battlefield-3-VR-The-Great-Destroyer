@@ -1220,6 +1220,8 @@ bool TurnToHead(float* transform, float* body) {
     // turn goes to the body lock (NoteBodyTurn; skin.cpp): the player's own arms, gun and legs are drawn with views the
     // game uploads, which it doesn't make from that camera, and left as the game made them they moved with the head
     // ("lock the body while I move my head", the user, 2026-11-01; still so with that camera turned, 09:24).
+    if (mountseat::CameraLikeAScenes())
+        viewturn::TakeLeftoversOut(transform);
     const viewturn::Kind kind = viewturn::Classify(transform, g_cutsceneTurn.load(std::memory_order_relaxed));
     if (kind == viewturn::kNone) {
         if (g_refusedNotCamera.fetch_add(1, std::memory_order_relaxed) == 0)
