@@ -10,12 +10,16 @@
 -- Bench, 2026-12-22 (sim client, L85A2, pouch off): on, an emptied gun reloaded itself within 4 s; off, it stayed 0/247 through 12 s, a
 -- magazine fired dry and two trigger pulls on it, and R still reloaded it.
 
+-- The lists keep the data by its ids (leveldata.lua): never a reference past the level's end (#139).
+local LevelData = require('__shared/leveldata')
+
 -- Off from the start (the owner, 2026-12-22: "turn it off globally"); 'bfvr.sync autoreload on' gives it back for a comparison.
 local A = { off = true, seen = 0, changed = 0, failed = 0, last = '-', list = {}, own = {}, pulses = 0, pressed = {}, nextAt = {} }
 -- (Pulse is called every frame whether off or on: a press made just before 'on' is still let go the next frame.)
 
-local function write(data, value)
+local function write(kept, value)
 	local ok, err = pcall(function()
+		local data = kept:Get()
 		data:MakeWritable()
 		local logic = data.fireLogic
 		logic.alwaysAutoReload = value
@@ -52,7 +56,7 @@ Events:Subscribe('Partition:Loaded', function(partition)
 	for _, instance in pairs(partition.instances) do
 		if instance:Is('FiringFunctionData') then
 			local guid = tostring(instance.instanceGuid)
-			local data = FiringFunctionData(instance)
+			local data = LevelData.Keep(partition, instance, FiringFunctionData)
 			A.fires[guid] = data
 			local i = A.byGuid[guid]
 			if i ~= nil then
@@ -64,7 +68,7 @@ Events:Subscribe('Partition:Loaded', function(partition)
 			end
 		elseif instance:Is('SoldierWeaponData') then
 			-- (its data has no name: the partition's is the gun's, as 'weapons/xp1_l85a2/l85a2')
-			table.insert(A.weapons, { data = SoldierWeaponData(instance), name = tostring(partition.name) })
+			table.insert(A.weapons, { data = LevelData.Keep(partition, instance, SoldierWeaponData), name = tostring(partition.name) })
 		end
 	end
 end)
@@ -74,7 +78,7 @@ local function resolve()
 	A.weaponsAt = #A.weapons
 	for _, weapon in ipairs(A.weapons) do
 		local ok, name, guid = pcall(function()
-			local firing = WeaponFiringData(weapon.data.weaponFiring)
+			local firing = WeaponFiringData(weapon.data:Get().weaponFiring)
 			return weapon.name, tostring(firing.primaryFire.instanceGuid)
 		end)
 		if not ok then
@@ -88,7 +92,7 @@ local function resolve()
 				A.missed = (A.missed or 0) + 1
 				A.why = name .. ': its fire logic not among the loaded'
 			else
-				local okWas, was = pcall(function() return data.fireLogic.alwaysAutoReload end)
+				local okWas, was = pcall(function() return data:Get().fireLogic.alwaysAutoReload end)
 				if okWas then
 					A.seen = A.seen + 1
 					table.insert(A.list, data)

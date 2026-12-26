@@ -365,6 +365,10 @@ add_executable(firstchancetest tools/firstchancetest.cpp)
 # part-used magazines, an ammo box, single rounds taken, and a whole pouch shot out with no round made or lost.
 add_executable(magazineroundstest tools/magazineroundstest.cpp)
 
+# The server mod's hold on the game's data over a level's end (ext/Shared/leveldata.lua, #139): its Lua run in VU's own lua.dll (SKIPs without it) against
+# a made-up game that frees its data between maps: no reference left alive, the rules still written after.
+add_executable(leveldatatest tools/leveldatatest.cpp)
+
 # Every Lua file of the server mod compiled by VU's own lua.dll (SKIPs without it): a stray "end" passed the gate before this (2026-12-24).
 add_executable(luasyntaxtest tools/luasyntaxtest.cpp)
 

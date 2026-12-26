@@ -8,8 +8,10 @@
 -- player and every bot (the server's data) keep the game's. The VR player's copy of every gun's data is scaled, the guns of others included: theirs
 -- are worked out on their own clients.
 
+local LevelData = require('__shared/leveldata') -- (#139: the guns' data by its ids, never held past the level's end)
+
 local S = {
-	list = {},       -- { data = GunSwayData, own = { [field] = { the values as loaded } } }
+	list = {},       -- { data = its GunSwayData kept (leveldata.lua), own = { [field] = { the values as loaded } } }
 	byGuid = {},     -- instance guid -> index in list
 	applied = 1.0,   -- the scale written now
 	wanted = 1.0,    -- the server's rule
@@ -37,7 +39,7 @@ end
 
 local function write(entry, scale)
 	local ok, why = pcall(function()
-		local data = entry.data
+		local data = entry.data:Get()
 		data:MakeWritable()
 		for _, f in ipairs(FIELDS) do
 			local o = entry.own[f]
@@ -78,7 +80,7 @@ Events:Subscribe('Partition:Loaded', function(partition)
 			local own = ok and data ~= nil and read(data) or nil
 			if own ~= nil then
 				local guid = tostring(instance.instanceGuid)
-				local entry = { data = data, own = own }
+				local entry = { data = LevelData.Keep(partition, instance, GunSwayData), own = own }
 				local at = S.byGuid[guid]
 				if at == nil then
 					table.insert(S.list, entry)
@@ -110,7 +112,7 @@ end
 function S.Report()
 	local sample = ''
 	for _, entry in ipairs(S.list) do
-		local ok, m = pcall(function() return entry.data.suppressionModifierUnzoomed end)
+		local ok, m = pcall(function() return entry.data:Get().suppressionModifierUnzoomed end)
 		if ok and m ~= nil and entry.own.suppressionModifierUnzoomed.min ~= 0 then
 			sample = string.format('; one gun now min %.3g (as loaded %.3g), recoil angle %.3g (%.3g)', m.dispersionMod.minAngleModifier,
 				entry.own.suppressionModifierUnzoomed.min, m.recoilAngleMod, entry.own.suppressionModifierUnzoomed.angle)

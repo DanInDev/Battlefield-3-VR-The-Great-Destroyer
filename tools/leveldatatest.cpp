@@ -1,0 +1,162 @@
+// bfvr-sync's leveldata.lua, autoreload.lua and suppression.lua (#139) run in VU's own Lua (client\vubin\lua.dll) against a made-up game whose data is
+// freed as a level ends: a reference still alive then, whoever holds it, is what crashed the server and the client (veniceext.dll+72E1F4). SKIPs
+// without VU on this PC. The made-up game is only as true as its order of events: Level:Destroy, the data freed, Level:LoadResources, the partitions,
+// Level:Loaded; and a round of the same map either loads its data anew or keeps it.
+#include <windows.h>
+
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <fstream>
+#include <sstream>
+#include <string>
+
+namespace {
+
+int g_checks = 0, g_failed = 0;
+
+void Check(bool ok, const char* what) {
+    ++g_checks;
+    g_failed += !ok;
+    printf("%s  %s\n", ok ? "PASS" : "FAIL", what);
+}
+
+std::string ReadText(const char* path) {
+    std::ifstream file(path, std::ios::binary);
+    std::stringstream text;
+    text << file.rdbuf();
+    return text.str();
+}
+
+struct Case {
+    const char* what;
+    const char* lua;  // returns true, or anything else (told)
+};
+
+// The game: Ref is a script's reference to a piece of data; faults counts what would have crashed.
+const char* const kGame = R"lua(
+faults, heap, subs = 0, {}, {}
+local Refs = { __gc = function(r) if r.d.freed then faults = faults + 1 end end }
+Refs.__index = function(r, k)
+    local d = rawget(r, 'd')
+    if d.freed then faults = faults + 1; error('freed data read') end
+    if k == 'Is' then return function(_, t) return d.type == t end end
+    if k == 'MakeWritable' then return function() end end
+    local v = d[k]
+    if type(v) == 'table' and v.type then return ref(v) end
+    return v
+end
+Refs.__newindex = function(r, k, v)
+    local d = rawget(r, 'd')
+    if d.freed then faults = faults + 1; error('freed data written') end
+    d[k] = v
+end
+function ref(d) return setmetatable({ d = d }, Refs) end
+local function cast(r) return ref(rawget(r, 'd')) end
+FiringFunctionData, SoldierWeaponData, WeaponFiringData, GunSwayData = cast, cast, cast, cast
+Events = { Subscribe = function(_, name, f) subs[name] = subs[name] or {}; table.insert(subs[name], f) end }
+function fire(name, ...) for _, f in ipairs(subs[name] or {}) do f(...) end end
+ResourceManager = { FindInstanceByGuid = function(_, p, i)
+    local d = heap[p] and heap[p][i]
+    return d and ref(d) or nil
+end }
+EntryInputActionEnum = { EIAReload = 1 }
+local function sway()
+    local d = { minAngleModifier = 1.5, maxAngleModifier = 0, increasePerShotModifier = 0.1, decreasePerSecondModifier = 1 }
+    return { dispersionMod = d, recoilMagnitudeMod = 1, recoilAngleMod = 1.5, lagYawMod = 0, lagPitchMod = 0 }
+end
+local function load(p, name)
+    local shot = { type = 'FiringFunctionData', instanceGuid = p .. 'f', fireLogic = { alwaysAutoReload = true } }
+    local firing = { type = 'WeaponFiringData', instanceGuid = p .. 'w', primaryFire = shot }
+    local gun = { type = 'SoldierWeaponData', instanceGuid = p .. 'g', weaponFiring = firing }
+    local s = { type = 'GunSwayData', instanceGuid = p .. 's', suppressionModifierUnzoomed = sway(), suppressionModifierZoomed = sway() }
+    heap[p] = { [p .. 'f'] = shot, [p .. 'w'] = firing, [p .. 'g'] = gun, [p .. 's'] = s }
+    local list = {}
+    for _, d in pairs(heap[p]) do list[#list + 1] = ref(d) end
+    fire('Partition:Loaded', { guid = p, name = name, instances = list })
+end
+function begin(level, guns) fire('Level:LoadResources', level); for _, g in ipairs(guns or {}) do load(g, 'weapons/' .. g .. '/' .. g) end; fire('Level:Loaded') end
+function finish(keep)
+    fire('Level:Destroy')
+    if not keep then for _, p in pairs(heap) do for _, d in pairs(p) do d.freed = true end end; heap = {} end
+end
+function sweep() collectgarbage(); collectgarbage() end
+local modules = {}
+function require(name)
+    local short = string.match(name, '([^/]+)$')
+    if modules[short] == nil then modules[short] = _G['source_' .. short]() end
+    return modules[short]
+end
+)lua";
+
+const Case kCases[] = {
+    {"1 another map: nothing held, nothing freed late", "begin('A', {'m16', 'm4'}); finish(); begin('B', {'ak'}); sweep(); return faults == 0 or faults .. ' faults'"},
+    {"2 and the new map's guns are switched off", "begin('A', {'m16', 'm4'}); finish(); begin('B', {'ak'}); return heap.ak.akf.fireLogic.alwaysAutoReload == false and A.seen == 1 or A.seen"},
+    {"3 the same map with its data loaded anew: nothing held, and off again",
+     "begin('A', {'m16'}); finish(); begin('A', {'m16'}); sweep(); return faults == 0 and heap.m16.m16f.fireLogic.alwaysAutoReload == false or faults"},
+    {"4 the same map with its data kept: 'on' still puts the game's own back",
+     "begin('A', {'m16', 'm4'}); finish(true); begin('A'); local n = A.Set(false); sweep(); return faults == 0 and n == 2 and heap.m4.m4f.fireLogic.alwaysAutoReload == true or n"},
+    {"5 and the suppression rule still reaches the guns",
+     "begin('A', {'m16'}); finish(true); begin('A'); S.wanted = 0; S.Step(true); sweep(); "
+     "return faults == 0 and S.failed == 0 and heap.m16.m16s.suppressionModifierZoomed.dispersionMod.minAngleModifier == 0 or S.failed"},
+    {"6 the same map without a gun it had: a lookup that finds nothing, no fault",
+     "begin('A', {'m16', 'm4'}); finish(); begin('A', {'m16'}); local n = A.Set(false); sweep(); return faults == 0 and n == 1 and L.lost > 0 or n .. ' ' .. faults"},
+    {"7 a rule changed between the levels touches nothing", "begin('A', {'m16'}); finish(); A.Set(false); S.wanted = 0; S.Step(true); sweep(); return faults == 0 or faults"},
+    {"8 ten rounds of two maps", "for i = 1, 10 do begin(i % 2 == 0 and 'A' or 'B', {'m16', 'm4'}); finish() end; sweep(); return faults == 0 and L.drops == 10 or faults"},
+};
+
+}  // namespace
+
+int main() {
+    const std::string mod = "server\\mods\\bfvr-sync\\ext\\";
+    const std::string level = ReadText((mod + "Shared\\leveldata.lua").c_str()), reload = ReadText((mod + "Shared\\autoreload.lua").c_str()),
+                      suppression = ReadText((mod + "Client\\suppression.lua").c_str());
+    const auto last = [](const std::string& text) {
+        const size_t at = text.rfind("require('__shared/leveldata').Listen()");
+        return at != std::string::npos && text.find("Subscribe(", at) == std::string::npos && text.find("\nrequire(", at + 1) == std::string::npos;
+    };
+    Check(!level.empty() && last(ReadText((mod + "Server\\__init__.lua").c_str())) && last(ReadText((mod + "Client\\__init__.lua").c_str())),
+          "0 both sides listen for the level's end, after every other handler");
+
+    char* local = nullptr;
+    size_t length = 0;
+    _dupenv_s(&local, &length, "LOCALAPPDATA");
+    const std::string folder = std::string(local ? local : "") + "\\VeniceUnleashed\\client\\vubin";
+    free(local);
+    SetDllDirectoryA(folder.c_str());
+    HMODULE lua = LoadLibraryA((folder + "\\lua.dll").c_str());
+    if (!lua) {
+        printf("SKIP  1-9 VU's lua.dll isn't on this PC\n%d checks, %d failed\n", g_checks, g_failed);
+        return g_failed != 0;
+    }
+    auto newState = reinterpret_cast<void*(__cdecl*)()>(GetProcAddress(lua, "?luaL_newstate@@YAPAUlua_State@@XZ"));
+    auto libs = reinterpret_cast<void(__cdecl*)(void*)>(GetProcAddress(lua, "?luaL_openlibs@@YAXPAUlua_State@@@Z"));
+    auto load = reinterpret_cast<int(__cdecl*)(void*, const char*, size_t, const char*, const char*)>(GetProcAddress(lua, "?luaL_loadbufferx@@YAHPAUlua_State@@PBDI11@Z"));
+    auto call = reinterpret_cast<int(__cdecl*)(void*, int, int, int, intptr_t, void*)>(GetProcAddress(lua, "?lua_pcallk@@YAHPAUlua_State@@HHHHP6AH0HH@Z@Z"));
+    auto text = reinterpret_cast<const char*(__cdecl*)(void*, int, size_t*)>(GetProcAddress(lua, "?lua_tolstring@@YAPBDPAUlua_State@@HPAI@Z"));
+    if (!newState || !libs || !load || !call || !text) {
+        Check(false, "VU's lua.dll has the functions this test calls");
+        return 1;
+    }
+    const auto run = [&](const Case& c, bool listen) {
+        void* state = newState();
+        libs(state);
+        const std::string chunk = std::string(kGame) + "function source_leveldata()\n" + level + "\nend\nfunction source_autoreload()\n" + reload +
+                                  "\nend\nfunction source_suppression()\n" + suppression +
+                                  "\nend\nA, S, L = require('__shared/autoreload'), require('suppression'), require('__shared/leveldata')\n" +
+                                  (listen ? "L.Listen()\n" : "") + "return tostring((function()\n" + c.lua + "\nend)())";
+        const bool ran = load(state, chunk.data(), chunk.size(), "=leveldata", nullptr) == 0 && call(state, 0, 1, 0, 0, nullptr) == 0;
+        const char* said = text(state, -1, nullptr);
+        return std::string(ran ? "" : "error: ") + (said ? said : "nothing");
+    };
+    for (const Case& c : kCases) {
+        const std::string said = run(c, true);
+        Check(said == "true", c.what);
+        if (said != "true")
+            printf("      %s\n", said.c_str());
+    }
+    const std::string without = run(kCases[0], false);
+    Check(without.find(" faults") != std::string::npos, "9 without the letting go the first check fails: the made-up game sees the crash");
+    printf("      %s\n%d checks, %d failed\n", without.c_str(), g_checks, g_failed);
+    return g_failed != 0;
+}
