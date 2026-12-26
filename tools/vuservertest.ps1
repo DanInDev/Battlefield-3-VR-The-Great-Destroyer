@@ -22,6 +22,11 @@ $picked = @(Select-DeadServerReporter $all @(10, 11, 21, 30, 41))
 Check ($picked.Count -eq 1 -and $picked[0].ProcessId -eq 21) "1  only the gone server's reporter: not a living server's, not the client's, no server"
 Check (@(Select-DeadServerReporter $all @(10, 20, 30, 40)).Count -eq 0) '2  every process alive: none'
 Check (@(Select-DeadServerReporter @() @(10)).Count -eq 0) '3  no processes at all: none'
+$stopped = $tree.FindAll({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Test-StoppedServer' }, $true)
+. ([scriptblock]::Create($stopped[0].Extent.Text))
+Check (Test-StoppedServer 4563.0 4563.0 'Venice Unleashed') '5  no processor time in seconds and the error window up: a server that crashed'
+Check (-not (Test-StoppedServer 4563.0 4563.2 'Venice Unleashed')) '6  one that works is let be'
+Check (-not (Test-StoppedServer 4563.0 4563.0 'Venice Unleashed Server')) '7  another window: let be'
 $text = [IO.File]::ReadAllText((Resolve-Path $path))
 Check ($text.IndexOf('(Select-DeadServerReporter') -gt $text.IndexOf('A VU server is already running') -and
 	$text.IndexOf('(Select-DeadServerReporter') -lt $text.IndexOf('$process = Start-Process -FilePath $VuPath')) '4  start asks before it starts one, after the check for a running server'
