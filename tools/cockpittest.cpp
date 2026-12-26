@@ -54,8 +54,8 @@ void Seats() {
     Check(KindOf("Vehicles/M1A2/M1Abrams", 0, true) == Kind::kTracked && KindOf("Vehicles/LAV25/LAV_AD", 0, true) == Kind::kTracked &&
               KindOf("T90", 0, true) == Kind::kTracked, "6 the armour");
     Check(KindOf("Vehicles/TOW2/TOW2", 0, true) == Kind::kLauncher && KindOf("Kornet", 0, true) == Kind::kLauncher &&
-              KindOf("Vehicles/Pantsir/Pantsir-S1", 0, true) == Kind::kNone && KindOf("Vehicles/Centurion_C-RAM/Centurion_C-RAM", 0, true) == Kind::kNone,
-          "7 a launcher's grip; air defence on the ground: none");
+              KindOf("Vehicles/Pantsir/Pantsir-S1", 0, true) == Kind::kLauncher && KindOf("Vehicles/Centurion_C-RAM/Centurion_C-RAM", 0, true) == Kind::kLauncher,
+          "7 a launcher's and a ground anti-air gun's grip");
     Check(KindOf("vehicles/something_new", 0, true) == Kind::kNone && KindOf(nullptr, 0, true) == Kind::kNone, "8 a name not known, or none: as before");
     Check(Rides(Kind::kTracked) && !Rides(Kind::kNone) && Rides(Kind::kJet), "9 an armoured driver rides in the turret, no cockpit rides nothing");
 }
@@ -484,7 +484,10 @@ void OwnActions() {
     Check(turning(24, 2) > 0.4f && turning(24, 1) < 0.6f, "124 half as fast: half as dark");
     turning(0, 4);
     heading += 90 * kDeg;
-    Check(turning(0, 0.1f) == 0, "125 another seat, faced elsewhere: no flash");
+    bool calm = turning(0, 0.1f) == 0;
+    heading += 10 * kDeg;
+    calm = calm && turning(0, 0.1f) == 0;
+    Check(calm, "125 another seat, faced elsewhere, or its direction read another way: no flash");
     turning(60, 1);
     for (int i = 0; i < 300; ++i)
         StepEdgeDark(edge, nullptr, 1.0f / 72);

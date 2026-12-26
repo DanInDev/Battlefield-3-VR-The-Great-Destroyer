@@ -12,7 +12,7 @@ sim 0 right 0.2 -0.5 -0.3 0 0 0
 rcon bfvr.sync stand beside me tow2
 wait 3
 rcon bfvr.sync stand seat 0 me tow2
-log 8 Cockpit: a missile launcher's grip: vehicles/tow2
+log 8 Cockpit: a ground gun's grip: vehicles/tow2
 log 5 Cockpit: sat down
 sim 0.5 save tow_seat
 sim 1.0 head 0.15 0 0 35 -8 0 over 0.3

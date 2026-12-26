@@ -62,7 +62,7 @@ inline const char* KindName(Kind k) {
     case Kind::kHelicopter: return "a helicopter's stick and collective";
     case Kind::kJet: return "a jet's stick and throttle";
     case Kind::kGunner: return "a roof gun, aimed by the hand";
-    case Kind::kLauncher: return "a missile launcher's grip";
+    case Kind::kLauncher: return "a ground gun's grip";
     }
     return "?";
 }
@@ -88,8 +88,8 @@ struct Named {
 inline constexpr Named kNames[] = {
     // Launchers on the ground: the sight tube at the eye turns with them, as a turret's sight box does (the TOW's seen 2026-12-26; the Kornet's taken to be the same).
     {"tow2", Kind::kLauncher}, {"kornet", Kind::kLauncher},
-    // Air defence: not looked at. (First: an "_aa" on a car's body is not a car's seat.)
-    {"c-ram", Kind::kNone}, {"pantsir", Kind::kNone},
+    // Air defence on the ground: the gunner's screen at the eye turns with the gun (seen 2026-12-26, #151).
+    {"c-ram", Kind::kLauncher}, {"pantsir", Kind::kLauncher},
     // Bars.
     {"quadbike", Kind::kBike}, {"kawasaki", Kind::kBike}, {"klr650", Kind::kBike}, {"dirtbike", Kind::kBike},
     // Tracks, and wheeled armour with a turret: the driver aims the gun.
@@ -189,7 +189,8 @@ inline void Steady(float (&rows)[9], float share) {
 }
 
 // The view's edge darkened while the vehicle turns ([vehicles] dark_edge, #150): how much, 0 to 1. Nothing below 8 degrees a second, all of it from 40;
-// it comes within a tenth of a second or so and leaves over half a second. A step of more than 20 degrees is another seat, not a turn.
+// it comes within a tenth of a second or so and leaves over half a second. A step faster than any vehicle turns (360 degrees a second, and 2 for a late
+// picture) is another seat, or its direction read another way, not a turn.
 struct EdgeDark {
     bool have = false;
     float rows[9] = {};
@@ -207,7 +208,7 @@ inline float StepEdgeDark(EdgeDark& e, const float* rows, float dt) {
         for (int i = 0; i < 9; ++i)
             sum += (rows[i] - e.rows[i]) * (rows[i] - e.rows[i]);
         turned = 2.0f * std::asin(std::min(std::sqrt(sum / 8.0f), 1.0f)) / kDeg;
-        if (!(turned <= 20.0f))
+        if (!(turned <= 360.0f * dt + 2.0f))
             turned = 0.0f, e.rate = 0.0f;
     }
     e.have = rows != nullptr;
