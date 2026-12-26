@@ -3517,6 +3517,14 @@ void BuildStereo(ID3D11Texture2D* back, const D3D11_TEXTURE2D_DESC& desc, XrTime
             turn.ride = ride.on;
             turn.rideYaw = ride.yaw;
             turn.hull = ride.on && mountseat::Hull(turn.hullRows);
+            turn.sightOnGun = cockpit::SightOnGun(mountseat::Cockpit());
+            if (turn.hull) {
+                // Where he looks in the vehicle's own axes, for a gun that follows it: along the picture as it will be shown, levelled or not.
+                float shown[9];
+                std::memcpy(shown, turn.hullRows, sizeof(shown));
+                cockpit::Steady(shown, static_cast<float>(mountseat::LevelHorizon()) / 100.0f);
+                mountseat::NoteLook(cockpit::LookInHull(turn.hullRows, shown, cockpit::ToSeat(ride, cockpit::Q{head.x, head.y, head.z, head.w})));
+            }
             // (Levelled here too: the weapon camera is turned by these, and the arms and a gun must stay in the cabin as the picture shows it.)
             if (turn.hull)
                 cockpit::Steady(turn.hullRows, static_cast<float>(mountseat::LevelHorizon()) / 100.0f);

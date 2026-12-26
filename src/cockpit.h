@@ -52,7 +52,7 @@ inline float Unit(float v) { return std::clamp(Finite(v), -1.0f, 1.0f); }
 
 // ------------------------------------------------------------------- the seat -------------------------------------------------------------------
 
-enum class Kind : unsigned char { kNone, kCar, kBike, kTracked, kHelicopter, kJet, kGunner, kLauncher };
+enum class Kind : unsigned char { kNone, kCar, kBike, kTracked, kHelicopter, kJet, kGunner, kLauncher, kHelmet };
 inline const char* KindName(Kind k) {
     switch (k) {
     case Kind::kNone: return "no cockpit";
@@ -63,6 +63,7 @@ inline const char* KindName(Kind k) {
     case Kind::kJet: return "a jet's stick and throttle";
     case Kind::kGunner: return "a roof gun, aimed by the hand";
     case Kind::kLauncher: return "a ground gun's grip";
+    case Kind::kHelmet: return "a helicopter's gunner, his gun aimed by the look or a hand";
     }
     return "?";
 }
@@ -112,8 +113,11 @@ inline Kind KindOf(const char* name, int entry, bool controls) {
     if (!name || !controls)
         return Kind::kNone;
     // The gun on an open jeep's roof: the Growler's second seat (seen 2026-12-26) and the VDV buggy's. Not the Humvee's: mountgun.h's.
+    // An attack helicopter's second seat: the gun under its nose (the Mi-28's seen 2026-12-26, #155; the AH-1Z's taken to be the same).
     if (entry == 1)
-        return Has(name, "growler") || Has(name, "vdv") ? Kind::kGunner : Kind::kNone;
+        return Has(name, "growler") || Has(name, "vdv")                          ? Kind::kGunner
+               : Has(name, "ah1z") || Has(name, "mi28") || Has(name, "mi-28") ? Kind::kHelmet
+                                                                                 : Kind::kNone;
     if (entry != 0)
         return Kind::kNone;
     for (const Named& n : kNames)
@@ -127,6 +131,10 @@ inline bool Rides(Kind k) { return k != Kind::kNone; }
 // ... and those whose picture keeps to the vehicle's body, not to the game's camera. A roof gunner's camera swings with his gun, and the world with it. A
 // driver's sways up to 6 degrees against his jeep and a pilot's takes out an eighth of the pitch and bank (2026-12-26): the cabin swam. Not in a turret.
 inline bool KeepsToHull(Kind k) { return Rides(k) && k != Kind::kTracked && k != Kind::kLauncher; }
+// ... whose HUD keeps to the game's own camera, not to the body: the sight stands where the gun points.
+inline bool SightOnGun(Kind k) { return Rides(k) && (!KeepsToHull(k) || k == Kind::kHelmet); }
+// ... and whose gun swings apart from the body as a rule, so that the two pointing elsewhere says nothing against the body's rows.
+inline bool GunSwings(Kind k) { return k == Kind::kGunner || k == Kind::kHelmet; }
 
 // A vehicle part's transform in the game's memory (docs/research/vehicle-parts.md: four rows of four, left, up, ahead, place) as a camera's nine numbers:
 // right, up, back. False: not a turn.
@@ -152,6 +160,12 @@ inline Aim AimOf(V ahead) { return {std::atan2(ahead.x, -ahead.z), std::asin(std
 inline Aim GunInHull(const float (&hull)[9], float yaw, float pitch) {
     const V f{-std::sin(yaw) * std::cos(pitch), std::sin(pitch), std::cos(yaw) * std::cos(pitch)};
     return AimOf({f.x * hull[0] + f.y * hull[1] + f.z * hull[2], f.x * hull[3] + f.y * hull[4] + f.z * hull[5], f.x * hull[6] + f.y * hull[7] + f.z * hull[8]});
+}
+// Where the head looks in the body's axes: head its turn in the seat, shown the rows the picture is made from (the body's, or levelled).
+inline Aim LookInHull(const float (&hull)[9], const float (&shown)[9], Q head) {
+    const V f = Rotate(head, {0.0f, 0.0f, -1.0f});
+    const V w{f.x * shown[0] + f.y * shown[3] + f.z * shown[6], f.x * shown[1] + f.y * shown[4] + f.z * shown[7], f.x * shown[2] + f.y * shown[5] + f.z * shown[8]};
+    return AimOf({w.x * hull[0] + w.y * hull[1] + w.z * hull[2], w.x * hull[3] + w.y * hull[4] + w.z * hull[5], w.x * hull[6] + w.y * hull[7] + w.z * hull[8]});
 }
 // A level horizon for who gets queasy ([vehicles] level_horizon, #149): share of the vehicle's pitch and roll taken out of its rows (right, up, back), 0 none,
 // 1 all: the horizon stays level and the cabin tips round him. Its heading stays. Fades out as the nose nears straight up or down (70 to 85 degrees) and as
@@ -601,6 +615,8 @@ struct Input {
     bool invertPitch = false;
     bool gunKnown = false;            // where the game's gun points in the vehicle's axes (a roof gunner's), read this frame
     Aim gun;
+    bool lookKnown = false;           // where the head looks in the same axes (a helicopter's gunner's)
+    Aim look;
 };
 struct Out {
     bool on = false;             // the game's sticks are these
@@ -717,6 +733,22 @@ inline Out Step(State& s, Kind kind, const Input& in) {
         out.leftX = out.leftY = 0.0f;
         out.rightX = Either(right[h], Thumb(in.rightX));
         out.rightY = Either(up[h], Thumb(in.rightY));
+        out.look = true;
+        break;
+    }
+    case Kind::kHelmet: {
+        // The gun goes where he looks, as with a helmet sight; while a hand holds it, where that hand points, and the eyes are free.
+        float right[2], up[2];
+        for (int h = 0; h < 2; ++h) {
+            StepPointed(s.gun[h], in.hand[h], s.grip[h], fresh[h], in.gunKnown, in.gun, right[h], up[h]);
+            holds[h] = s.gun[h].held;
+        }
+        const int h = holds[1] || !holds[0] ? 1 : 0;
+        if (!holds[h] && in.lookKnown && in.gunKnown && std::fabs(in.look.up) < kGunUpMost)
+            right[h] = GunSpeed(Wrap(in.look.right - in.gun.right)), up[h] = GunSpeed(in.look.up - in.gun.up);
+        out.leftX = out.leftY = 0.0f;
+        out.rightX = right[h];
+        out.rightY = up[h];
         out.look = true;
         break;
     }
