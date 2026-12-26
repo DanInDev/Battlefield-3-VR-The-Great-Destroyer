@@ -29,6 +29,9 @@ The plan for driving, flying and gunning in VR, what is built, and what has to b
 | Tank, IFV, AA driver | Not a cockpit view: the driver's camera is the turret's. The thumb drives, the gun is aimed and fired as before |
 | Every other seat | As before |
 
+**With the cockpit off** the seats look and aim as before, but on a server the driver's thumbstick now reaches the game as a controller: throttle
+and brake by degrees, not all or nothing (#141, [late-pad.md](research/late-pad.md)). A lean in the seat does not drive.
+
 What the controls give goes to the game as its own controller: throttle and brake on the triggers, the wheel or pedals on the left
 stick, roll and pitch on the right (`pad::SetMove`, `pad::SetLook`; [the game's layouts](research/late-pad.md)). On a server this is
 an ordinary controller's input: the mod writes nothing into the vehicle.
@@ -43,7 +46,7 @@ an ordinary controller's input: the mod writes nothing into the vehicle.
 | Jeep, wheel at 20 degrees, throttle 0.6 for about 3 s | turns about 3 degrees, the same left and right |
 | Jeep, wheel at 45 degrees | turns about 25 degrees |
 | Helicopter (AH-1Z) | collective climbs at 18 m/s; stick ahead flies ahead, back slows; stick right and left bank and turn that way; pedals turn 8 degrees a second |
-| Jet (F-16) | off the runway on the hand throttle, climbs with the stick back, rolls with it sideways, rudder turns |
+| Jet (its mesh `vehicles/f18-f`; the server calls it F16) | off the runway on the hand throttle, climbs with the stick back, rolls with it sideways, rudder turns |
 | Picture | the cabin stays put with the head turned and leaned; both gloves near the jeep's rim |
 
 The wheel's first few degrees do little: that is the game's own steering curve, on top of the exact stick it is given.
@@ -54,8 +57,12 @@ Still to measure:
    from the hands, so only the first one-handed grab depends on it.
 2. Whether the builds that arrive with the mod's own rows (`rowsStale`) stay still in a fast vehicle: a head put on twice would
    show as a shake.
-3. Tanks, IFVs and boats by the thumb, and the bike's bars.
-4. In the headset: row 206.
+3. Tanks, IFVs and boats, and the bike's bars.
+4. The driver's arms: both gloves sit near the jeep's rim with the head turned and leaned (pictures); in motion, and in the other
+   vehicles, not looked at.
+5. Getting out: the seat ends and walking works; the view and the aim were not measured.
+6. Whether other players see the seated head as before (#24).
+7. In the headset: row 206.
 
 ## Later, in this order
 

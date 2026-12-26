@@ -420,6 +420,14 @@ void Late() {
     is("5h", "a count of controllers that can't be", Look::kOdd, [](Image& m) { m.W32(kM + 0x24, 0x213FAF0u); });
     is("5i", "the getter's code another's", Look::kUnknown, [](Image& m) { m.W8(latepad::kGetter.old + 3, 0x90); });
     is("5j", "the pad's update hooked by another", Look::kUnknown, [](Image& m) { m.W8(latepad::kUpdate.old, 0xE9); });
+    const auto picked = [](uint32_t pads, uint32_t device) {
+        Image m;
+        BuildLate(m);
+        m.W32(kM + 0x24, pads);
+        m.W32(latepad::kPad.old + latepad::kPadDevice, device);
+        return latepad::Picked(m);
+    };
+    Report("5m", "said to be read only with a controller counted and picked", picked(1, 0xF9E9A000u) && !picked(1, 0) && !picked(0, 0xF9E9A000u) && !picked(0, 0), "");
     gamebuild::Set(gamebuild::kUpdate1210);
     is("5k", "a later build, not read there: nothing done", Look::kUnknown, [](Image&) {});
     gamebuild::Set(gamebuild::kOriginal);

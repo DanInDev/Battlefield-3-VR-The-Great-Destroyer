@@ -96,4 +96,12 @@ Look At(const Reader& read, Manager& m, bool codeToo = true) {
     return Look::kAdd;
 }
 
+// After the add and the pick: a controller counted and the pad's device there. (The pick's own answer is yes either way: bl is 1 from 0x00FDADAD on.)
+template <class Read>
+bool Picked(const Read& read) {
+    Manager m{};
+    uint32_t device = 0;
+    return read(Now(kManager), &m, sizeof(m)) && read(Now(kPad) + kPadDevice, &device, 4) && m.pads >= 1 && m.pads <= 4 && device;
+}
+
 }  // namespace latepad
