@@ -108,12 +108,16 @@ inline constexpr Named kNames[] = {
     {"dpv", Kind::kCar}, {"skidloader", Kind::kCar},
 };
 
+// A transport helicopter's door guns, its second and third seat (the Venom's seen 2026-12-26; the Ka-60's taken to be the same).
+inline bool DoorGun(const char* name, int entry) { return name && (entry == 1 || entry == 2) && (Has(name, "venom") || Has(name, "ka-60") || Has(name, "ka60")); }
 // controls: he controls the vehicle he sits in (seatread::Seat::controls); entry 0 the driver.
 inline Kind KindOf(const char* name, int entry, bool controls) {
     if (!name || !controls)
         return Kind::kNone;
     // The gun on an open jeep's roof: the Growler's second seat (seen 2026-12-26) and the VDV buggy's; the one on a boat's bow. Not the Humvee's: mountgun.h's.
     // An AAV's driver has a periscope and no gun: the turret is the second seat's (2026-12-26).
+    if (DoorGun(name, entry))
+        return Kind::kGunner;
     // An attack helicopter's second seat: the gun under its nose (the Mi-28's seen 2026-12-26, #155; the AH-1Z's taken to be the same).
     if (entry == 1)
         return Has(name, "growler") || Has(name, "vdv") || Has(name, "rhib")     ? Kind::kGunner
@@ -344,6 +348,19 @@ inline void FaceToSeat(float* m, const FaceView& v, int eye) {
             p[i] = m[4 * i + c] - (c == 3 ? v.eye[eye][i] : 0.0f);
         for (int i = 0; i < 3; ++i)
             m[4 * i + c] = turn[i][0] * p[0] + turn[i][1] * p[1] + turn[i][2] * p[2] + (c == 3 ? v.eye[eye][i] : 0.0f);
+    }
+}
+
+// A door gunner sits facing out of his door: for him the helicopter's rows turned a quarter to that side, 1 its right, -1 its left. Which side, his gun says
+// as it rests (its direction in the helicopter's axes); 0: it points along the helicopter, not out of a door.
+inline int DoorSide(float gunRight) { return std::fabs(std::fabs(Wrap(gunRight)) - 0.5f * kPi) < 0.79f ? (gunRight > 0.0f ? 1 : -1) : 0; }
+inline void FaceOut(float (&rows)[9], int side) {
+    if (!side)
+        return;
+    const float s = side > 0 ? 1.0f : -1.0f;
+    for (int i = 0; i < 3; ++i) {
+        const float right = rows[i], back = rows[6 + i];
+        rows[i] = s * back, rows[6 + i] = -s * right;
     }
 }
 
