@@ -29,6 +29,7 @@ The plan for driving, flying and gunning in VR, what is built, and what has to b
 | Tank, IFV, AA driver | You sit in the turret with the game's sight box standing still before you. The right hand closes on a gunner's grip: tipped to a side it turns the turret, tipped back it lifts the gun, the further the faster. The left thumb drives, the right trigger fires (#142) |
 | A jeep's roof gun (Growler, VDV Buggy) | The jeep stands solid around you and turns with the road; swinging the gun turns only the gun. Close the right hand and point: the gun swings to where the hand points, 73 degrees a second at the most. Right trigger fires (#145) |
 | Every other seat | As before |
+| Changing seats, on a server | A tap of the right A: the next free seat, round and round. Taken seats are skipped. Holding A is still the reload. With the cockpit off too (#146) |
 
 **With the cockpit off** the seats look and aim as before, but on a server the driver's thumbstick now reaches the game as a controller: throttle
 and brake by degrees, not all or nothing (#141, [late-pad.md](research/late-pad.md)). A lean in the seat does not drive.
