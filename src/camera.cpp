@@ -1456,6 +1456,13 @@ bool FrameRide(float seat[3]) {
     return true;
 }
 
+bool FrameHull(float* rows) {
+    if (!g_frameLatched || !g_frameView.active || !g_frameView.turn.ride || !g_frameView.turn.hull)
+        return false;
+    std::copy(g_frameView.turn.hullRows, g_frameView.turn.hullRows + 9, rows);
+    return true;
+}
+
 void NoteDrawnView(const float* rows, const double* eye, uint32_t uploads) {
     std::lock_guard lock(g_buildPoseMutex);
     if (!g_buildPoseSerial)

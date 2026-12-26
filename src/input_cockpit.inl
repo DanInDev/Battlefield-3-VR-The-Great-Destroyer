@@ -28,6 +28,8 @@ void CockpitStep(XrSession session, Walk& walk) {
     const XrVector2f left = Stick(session, g_move), right = Stick(session, g_turn);
     in.leftX = left.x, in.leftY = left.y, in.rightX = right.x, in.rightY = right.y;
     in.invertPitch = config::Get().vehicleInvertPitch;
+    if (float hull[9], yaw = 0.0f, pitch = 0.0f; cockpit::KeepsToHull(kind) && mountseat::Hull(hull) && camera::GameWeaponAngles(yaw, pitch))
+        in.gunKnown = true, in.gun = cockpit::GunInHull(hull, yaw, pitch);
     const cockpit::Out out = cockpit::Step(s_state, kind, in);
     // (The keys' fallback reads mo: W, A, S and D past half the way.)
     walk.x = walk.mo.x = out.leftX;
