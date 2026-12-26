@@ -16,6 +16,7 @@
 #include "config.h"
 #include "gamebuild.h"
 #include "globalpad.h"
+#include "latepad.h"
 #include "log.h"
 
 namespace {
@@ -71,6 +72,7 @@ void NoteReal(DWORD index, const XINPUT_GAMEPAD& g) {
 // controller is plugged in), at most kKicks times a stall: its controllers looked for again.
 constexpr ULONGLONG kKickAfter = 2000;
 constexpr int kKicks = 3;
+constexpr ULONGLONG kLateAfter = 700;  // never asked for since the stick was wanted: one is made then (latepad.h)
 
 bool Active() {
     return GetTickCount64() - g_setAt.load(std::memory_order_relaxed) < 250;
@@ -170,6 +172,44 @@ void HookEnumDevices() {
     Log("Pad: DirectInput's list of controllers hooked");
 }
 
+// Every read of the game's memory here (latepad.h, globalpad.h): guarded, never the first 64 KB.
+struct GuardedReader {
+    bool operator()(uint32_t address, void* out, size_t size) const {
+        return address >= 0x10000 && address <= 0xFFFFFFFFu - static_cast<uint32_t>(size) &&
+               camera::SafeRead(static_cast<uintptr_t>(address), out, size);
+    }
+};
+
+// The controller made after the game's start (latepad.h): in the game's own "how many devices", on the thread that is about to walk the list.
+uint32_t g_lateTable[1 + latepad::kEntries] = {};  // the vtable's copy, the word before it first
+std::atomic<bool> g_lateDone{false};
+int __fastcall LateCount(latepad::Manager* m, void*) {
+    if (!g_lateDone.exchange(true)) {
+        InterlockedExchange(reinterpret_cast<volatile LONG*>(&m->vtable), static_cast<LONG>(static_cast<uintptr_t>(latepad::kVtable)));
+        latepad::Manager now{};
+        if (latepad::At(GuardedReader{}, now) == latepad::Look::kAdd)
+            AddController(gamebuild::Ptr(kPadCallback), m);
+    }
+    return static_cast<int>(m->end - m->first) / 4;
+}
+
+// Once: with the stick wanted and the game not asking for controller 0. True as the controller is on its way.
+bool AddLate() {
+    latepad::Manager m{};
+    const latepad::Look look = latepad::At(GuardedReader{}, m);
+    const auto table = static_cast<uint32_t>(static_cast<uintptr_t>(latepad::kVtable));
+    if (look != latepad::Look::kAdd || !camera::SafeRead(table - 4, g_lateTable, sizeof(g_lateTable))) {
+        Log("Pad: the game's controllers: %s", look == latepad::Look::kAdd ? "its table couldn't be read" : latepad::Say(look));
+        return false;
+    }
+    g_lateTable[1 + latepad::kCountEntry] = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(&LateCount));
+    auto* at = reinterpret_cast<volatile LONG*>(static_cast<uintptr_t>(latepad::kManager));
+    const LONG was = InterlockedCompareExchange(at, static_cast<LONG>(reinterpret_cast<uintptr_t>(&g_lateTable[1])), static_cast<LONG>(table));
+    Log("Pad: the game's controllers: %s (%u other devices)%s", latepad::Say(look), (m.end - m.first) / 4,
+        was == static_cast<LONG>(table) ? ": one is added at its next look" : ", but another has its table: none added");
+    return was == static_cast<LONG>(table);
+}
+
 BOOL CALLBACK FindGameWindow(HWND hwnd, LPARAM out) {
     DWORD pid = 0;
     GetWindowThreadProcessId(hwnd, &pid);
@@ -238,14 +278,6 @@ DWORD WINAPI GetCapabilities(DWORD index, DWORD flags, XINPUT_CAPABILITIES* caps
 // second and written where it's 0. On: the last look found it 1 (written, or so already). input.cpp walks the soldier through the pad with another
 // window in front only while it's on.
 std::atomic<bool> g_globalOn{false};
-
-// Every read of the game's memory for it: guarded, never the first 64 KB.
-struct GuardedReader {
-    bool operator()(uint32_t address, void* out, size_t size) const {
-        return address >= 0x10000 && address <= 0xFFFFFFFFu - static_cast<uint32_t>(size) &&
-               camera::SafeRead(static_cast<uintptr_t>(address), out, size);
-    }
-};
 
 // The setting's byte made 1, guarded: only in committed memory the game keeps for reading and writing, nothing mapped otherwise.
 bool WriteOne(uint32_t address) {
@@ -481,6 +513,12 @@ bool SetMove(float x, float y) {
     // Not read for a while (the stick on all along): the game told the devices changed, so it looks for its
     // controllers again; a few times a stall, not to keep it re-scanning.
     const ULONGLONG quiet = now - std::max(readAt, s_since);
+    // (The mod come in after the game's look for controllers, as in a VU client: it has none to read, and telling it the devices changed adds none.)
+    static bool s_lateTried = false;
+    if (!read && !readAt && quiet >= kLateAfter && !s_lateTried) {
+        s_lateTried = true;
+        AddLate();
+    }
     if (!read && quiet >= kKickAfter && s_kicks < kKicks && now - s_kickedAt >= kKickAfter) {
         HWND game = nullptr;
         EnumWindows(FindGameWindow, reinterpret_cast<LPARAM>(&game));
