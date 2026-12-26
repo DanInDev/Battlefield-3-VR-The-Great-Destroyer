@@ -13,11 +13,11 @@ void Check(bool ok, const char* what) {
     g_failed += ok ? 0 : 1;
 }
 
-// free: whether each seat can be taken; the answer takes 100 ms.
+// free: whether each seat can be taken; the answer takes a while.
 struct Vehicle {
     std::vector<bool> free;
     int seat = 0;
-    uint64_t now = 1000, due = 0;
+    uint64_t now = 1000, due = 0, slow = 300;
     int want = -1, asks = 0;
     State state;
     bool moved = false, gaveUp = false;
@@ -26,7 +26,7 @@ struct Vehicle {
         if (o.seat >= 0) {
             ++asks;
             if (o.seat < static_cast<int>(free.size()) && free[o.seat])
-                want = o.seat, due = now + 100;
+                want = o.seat, due = now + slow;
         }
         moved = moved || o.moved, gaveUp = gaveUp || o.gaveUp;
         now += 14;
@@ -71,6 +71,17 @@ int main() {
     for (int i = 0; i < 100; ++i)
         twice.Frame(i % 5 == 0 && i < 20);
     Check(twice.seat == 2, "8 tapped again and again while it looks: one wish");
+    Vehicle far{{true, true, true}};
+    far.slow = 550;
+    far.Tap();
+    Check(far.seat == 1 && far.asks == 1, "10 a slow server: one tap is still one seat");
+    Vehicle away{{true, false, true}};
+    away.Frame(true);
+    away.now += 5000;
+    away.asks = 0;
+    for (int i = 0; i < 100; ++i)
+        away.Frame(false);
+    Check(away.asks == 0 && away.seat == 0, "11 the window away for a while in the middle: no key without a new tap");
     bool once = true;
     for (int from = 0; from < kSeats; ++from) {
         int seen = 0;

@@ -11,7 +11,9 @@
 namespace seatswitch {
 
 constexpr int kSeats = 8;             // F1 to F8
-constexpr uint64_t kAnswerMs = 350;   // how long the server has to answer before the next seat is tried
+// How long the server has to answer before the next seat is tried: it took 260 to 330 ms on our own PC, and asking again too soon moves him two seats.
+constexpr uint64_t kAnswerMs = 600;
+constexpr uint64_t kStaleMs = 1500;   // a search nobody went on with (the game's window lost the front, he got out) is over
 constexpr uint64_t kKeyMs = 80;       // how long a key is held
 
 // The seat to try as number n (1 the first try) from seat `from`.
@@ -35,6 +37,8 @@ struct Out {
 // Each frame. tap: the button was tapped now. seat: the one he sits in, 0 the first; -1 on foot or not known.
 inline Out Step(State& s, bool tap, int seat, uint64_t now) {
     Out out;
+    if (s.from >= 0 && now - s.at > kStaleMs)
+        s = {};
     if (s.from >= 0) {
         if (seat != s.from) {
             // (Out of the vehicle, or a seat not read: nothing more is asked for.)
