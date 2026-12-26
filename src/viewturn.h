@@ -93,6 +93,12 @@ inline bool IsScriptedCamera(const float* m) {
     return std::fabs(dot(0, 1)) < kSquare && std::fabs(dot(0, 2)) < kSquare && std::fabs(dot(1, 2)) < kSquare;
 }
 
+// A scripted camera's leftovers taken out, for a seat's own camera that has them too (cockpit::CameraLikeAScenes): then it's the player's kind.
+inline void TakeLeftoversOut(float* m) {
+    if (IsScriptedCamera(m))
+        m[3] = m[7] = m[11] = 0.0f;
+}
+
 enum Kind { kNone, kOrdinary, kScripted };
 
 // What TurnToHead makes of a view camera: the player's kind (IsCamera, as it always was), a scripted one

@@ -36,6 +36,7 @@ std::atomic<int> g_darkEdge{-1};  // (weapon.txt "darkedge")
 cockpit::Ride g_ride;                // (the headset's thread)
 bool g_haveHull = false;  // the vehicle's own turn (Hull), render thread
 float g_hull[9] = {};
+std::atomic<bool> g_likeAScenes{false};
 std::atomic<uint32_t> g_hullParts{0};  // that vehicle's parts, for HullNow; 0: none the picture keeps to
 std::atomic<int> g_seatIndex{-1};
 std::atomic<bool> g_drives{false};
@@ -379,6 +380,11 @@ void Frame() {
         const ULONGLONG at = GetTickCount64();
         const int mode = g_cockpitMode.load(std::memory_order_relaxed);
         cockpit::Kind kind = s_kind;
+        static ULONGLONG s_seenAt = 0;
+        if (s.ok && !(s.vehicle && !s.named))
+            g_likeAScenes.store(s.vehicle && cockpit::CameraLikeAScenes(s.name), std::memory_order_relaxed), s_seenAt = at;
+        else if (at - s_seenAt > 250)
+            g_likeAScenes.store(false, std::memory_order_relaxed);
         if (mode == 0 || (mode < 0 && !config::Get().vehicleCockpit))
             kind = cockpit::Kind::kNone;
         else if (s.ok && !(s.vehicle && s.controls && !s.named))
@@ -619,6 +625,10 @@ void SetDarkEdge(int percent) {
 void SetCockpit(int mode) {
     if (g_cockpitMode.exchange(mode) != mode)
         Log("Cockpit: %s", mode < 0 ? "as bf3vr.ini has it" : mode ? "on (weapon.txt)" : "off (weapon.txt)");
+}
+
+bool CameraLikeAScenes() {
+    return g_likeAScenes.load(std::memory_order_relaxed);
 }
 
 const cockpit::Ride& StepRide(bool riding, bool again, float headYaw, const float head[3], bool tracked) {
