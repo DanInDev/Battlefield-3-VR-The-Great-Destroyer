@@ -428,6 +428,10 @@ void OwnActions() {
     Check(KeepsToHull(Kind::kCar) && KeepsToHull(Kind::kBike) && KeepsToHull(Kind::kHelicopter) && KeepsToHull(Kind::kJet) && KeepsToHull(Kind::kGunner) &&
               !KeepsToHull(Kind::kTracked) && !KeepsToHull(Kind::kNone),
           "114 the picture keeps to the vehicle in every seat but a turret's");
+    const float level[9] = {1, 0, 0, 0, 1, 0, 0, 0, 1};
+    const float quarter = 1.5707963f;
+    Check(BodyFits(level, 0, 0) && BodyFits(level, 0.14f, -0.12f) && !BodyFits(level, quarter, 0) && !BodyFits(level, 0, quarter) && !BodyFits(level, 2 * quarter, 0),
+          "115 a part that doesn't look where the driver does is not taken for the vehicle");
     Check(board && !knife, "96 in every seat the scoreboard stays, and no thrust is a knife");
     Check(!ActionsIn(Kind::kCar, false).spot && !ActionsIn(Kind::kBike, false).spot, "97 a jeep's and a bike's left trigger is the brake: it spots nothing");
     Check(ActionsIn(Kind::kTracked, false).spot && ActionsIn(Kind::kHelicopter, false).spot && !ActionsIn(Kind::kJet, true).spot,
