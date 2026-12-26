@@ -3932,13 +3932,15 @@ Walk WalkStick(XrSession session) {
     if (mountseat::Quiet(mountgun::kWalk))
         move = {0.0f, 0.0f};  // (in a gun's seat the left stick and W/A/S/D are the seat's throttle and yaw: nothing, and nothing walked under the head)
     Walk w;
-    w.mo = inputrules::GameMove(move.x, move.y, g_moveTurn, g_climbNow);
+    const bool drives = DrivesByPad();  // (a wheel and pedals: as the thumb gives them, not turned to where the head faces)
+    w.mo = inputrules::GameMove(move.x, move.y, drives ? 0.0f : g_moveTurn, g_climbNow);
     w.mx = w.mo.x;
     w.my = w.mo.y;
     headmove::NoteStick(w.mo.stickBusy);
     w.x = w.mo.gameX;
     w.y = w.mo.gameY;
-    if (float followX = 0.0f, followY = 0.0f; w.mo.followMay && headmove::FollowStick(followX, followY) && !mountseat::Quiet(mountgun::kWalk))
+    // (Nor does a lean in a driver's seat drive.)
+    if (float followX = 0.0f, followY = 0.0f; w.mo.followMay && !drives && headmove::FollowStick(followX, followY) && !mountseat::Quiet(mountgun::kWalk))
         w.x = followX, w.y = followY;
     return w;
 }
@@ -4635,7 +4637,7 @@ void HeadMoveAlone() {
         }
     }
     float x = 0.0f, y = 0.0f;
-    if (!walkQuiet)
+    if (!walkQuiet && !DrivesByPad())
         headmove::FollowStick(x, y);
     pad::SetMove(x, y);
 }
