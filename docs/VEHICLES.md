@@ -31,6 +31,8 @@ The plan for driving, flying and gunning in VR, what is built, and what has to b
 | TOW, Kornet | The launcher's sight tube stands still before your eye and turns with it, as the tank's sight box. The right hand's grip, tipped to a side, turns it, tipped back lifts it, the further the faster. Right trigger fires; the game guides the missile to where the sight points, so the grip should steer it (not tried) (#148) |
 | Level horizon, off by default | `[vehicles] level_horizon=N` percent (`horizon N` in `weapon.txt`): 100 keeps the horizon level and the cabin tips round you, 50 half of it. It fades out near a loop's top or a roll's side. Not in a turret or at a launcher. The game's own bank and pitch lines on the HUD don't follow it, so they stand askew of the horizon (#149) |
 | A dark edge while turning, off by default | `[vehicles] dark_edge=N` percent (`darkedge N` in `weapon.txt`): while the vehicle, or the turret you sit in, turns, the view darkens from 25 degrees off straight ahead of the headset to its darkest at 45, and clears within a second or two of stopping. Nothing below 8 degrees a second, all of it from 40. The monitor's picture stays as it is (#150) |
+| The vehicle's HUD | Stands where the vehicle points, not on the face: the sight, the pitch lines and an anti-air gun's black screen keep to the seat when the head turns or tips, the minimap and the squad's marks as well (upright to the face, and gone past 60 degrees aside). The compass's number still follows the head. `hudseat 0` in `weapon.txt`: as before (#152) |
+| C-RAM, Pantsir | The gun's screen stands before you like a real one, with the gun and the world past its edges. The right hand's grip turns and lifts it, right trigger fires (#151) |
 | Every other seat | As before |
 | Changing seats, on a server | A tap of the right A: the next free seat, round and round. Taken seats are skipped. Holding A is still the reload. With the cockpit off too (#146) |
 
@@ -64,7 +66,9 @@ an ordinary controller's input: the mod writes nothing into the vehicle.
 | Getting out of a jeep | the picture faces where the cabin did, the gun is back in the hands within a third of a second, fires, and turning and walking by the sticks work; the aim's own angles are found after 1.6 s |
 | Level horizon, a Mi-28 | 0: the cabin 0 degrees off upright in four pictures, banked 6 to 14. 50: tipped 11, 16, 27 and 29 at banks of 26, 39, 60 and 62 (matched by the picture's edges, roughly). 100: the horizon level by eye in four pictures at banks of 24 to 52; in a dive the dashboard sinks to the bottom of the view |
 | Level horizon, a jeep on a slope, its wheel and its roof gun | the cabin tips, the hands, the wheel and the gun stay where they belong in it |
-| Dark edge | 100: a TOW swung and a Growler turning at 81 degrees a second: black from 45 degrees out while it turns, the middle clear and round, clear again three seconds after stopping. 50, the TOW: a little over half as bright at the edge. A helicopter was not measured yet |
+| Dark edge | 100: a TOW swung and a Growler turning at 81 degrees a second: black from 45 degrees out while it turns, the middle clear and round, clear again three seconds after stopping. 50, the TOW: a little over half as bright at the edge. A Mi-28 swinging at 63 to 96 degrees a second: beyond 45 degrees a brightness of 0 to 2 of 255, against 37 to 72 in slow flight with it off |
+| The HUD in the seat, a Mi-28 | the head 30 degrees left, then 25 right and 15 down: the sight and pitch lines over the same mast and hood each time, hidden behind the window post; `hudseat 0`: over the post, on the face |
+| C-RAM (`tools/scenarios/cramgrip.txt`) | the grip turns it both ways, lifts and lowers it, the trigger pulled; its screen stays with the gun as the head turns 30, -25 and 75 degrees. The Pantsir takes the grip too, but the only one on Caspian Border stands outside the fight's bounds: its turning is not checked |
 | Looking aside in either | the game's sight box has no side walls: past its edge the outside shows |
 
 The wheel's first few degrees do little: that is the game's own steering curve, on top of the exact stick it is given.
@@ -79,12 +83,12 @@ Still to measure:
 4. Whether other players see the seated head as before (#24).
 5. A head that moves in a fast vehicle: with a still head the picture steps evenly each frame; a head put on twice in the builds with the mod's own rows
    (`rowsStale`) would show as a shake.
-6. In the headset: rows 206 to 213.
+6. In the headset: rows 206 to 215.
 
 ## Later, in this order
 
 1. **The hands on the drawn controls.** The gloves close on the vehicle's real wheel and stick, once their places are measured.
-2. **Dials and sights:** the vehicle's HUD at a readable distance in the cabin, not on the face.
+2. **Dials and sights:** the HUD stands in the cabin (#152); still to do: its distance (each eye has its own copy, so it looks far away), and the compass's number.
 3. **Getting in and out by hand:** the door or the grab handle instead of a held key.
 4. **Comfort choices:** a level horizon (#149) and a darkened edge (#150) are built, off unless chosen; what else helps, the headset says.
-5. **The rest:** the helicopter's gunner, the anti-air guns on the ground, the boats.
+5. **The rest:** the helicopter's gunner, the boats.
