@@ -23,6 +23,9 @@ void CockpitStep(XrSession session, Walk& walk) {
         in.hand[h].squeeze = squeeze[h];
         in.hand[h].at = cockpit::ToSeat(ride, cockpit::V{p.position.x, p.position.y, p.position.z});
         in.hand[h].turn = cockpit::ToSeat(ride, cockpit::Q{p.orientation.x, p.orientation.y, p.orientation.z, p.orientation.w});
+        in.hand[h].points = in.hand[h].turn;
+        if (XrPosef points; input::AimFromGrip(h, p, points))
+            in.hand[h].points = cockpit::ToSeat(ride, cockpit::Q{points.orientation.x, points.orientation.y, points.orientation.z, points.orientation.w});
     }
     in.trigger[0] = g_leftTrigger, in.trigger[1] = g_rightTriggerNow;
     const XrVector2f left = Stick(session, g_move), right = Stick(session, g_turn);
@@ -50,5 +53,10 @@ void CockpitStep(XrSession session, Walk& walk) {
     if (now - s_saidAt >= 1000.0) {
         s_saidAt = now;
         Log("Cockpit: the game's sticks: left %.2f %.2f, right %.2f %.2f%s", out.leftX, out.leftY, out.rightX, out.rightY, out.look ? "" : " (the right not sent)");
+        if (in.gunKnown) {
+            const cockpit::Aim right = cockpit::AimOf(cockpit::Rotate(in.hand[1].points, {0.0f, 0.0f, -1.0f}));
+            Log("Cockpit: the gun %.0f right, %.0f up of the vehicle's ahead; the right hand points %.0f right, %.0f up", in.gun.right / cockpit::kDeg,
+                in.gun.up / cockpit::kDeg, right.right / cockpit::kDeg, right.up / cockpit::kDeg);
+        }
     }
 }
