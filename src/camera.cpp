@@ -9,6 +9,7 @@
 
 #include "gamebase.h"
 #include "camera.h"
+#include "cockpit.h"
 
 #include <windows.h>
 
@@ -212,6 +213,8 @@ struct BuildPose {
     float rows[9] = {};
     float head[4] = {0.0f, 0.0f, 0.0f, 1.0f}, place[3] = {};  // the head's as that pose has it
     int ahead = 0;  // DrawnAhead's
+    cockpit::FaceView face;  // riding, and its eyes known (faced)
+    bool faced = false;
     float aheadX = 0.0f, aheadY = 0.0f;
     // Only with detail asked for (SetDrawnDetail: the head test's meters), and then this serial's own while detail == serial: its main camera as the game made it (rows and place), the look
     // yaw and the hand's yaw of its turn, whether the look was written, and how far the head's place moved it (NoteBodyMove).
@@ -543,6 +546,11 @@ void NoteBuildPose(const float* turned, const camera::ViewTurn& turn, const floa
     // the face, 2026-12-26.)
     const float* back = turn.hull ? turn.hullRows + 6 : made + 8;
     const float way[3] = {-back[0], -back[1], -back[2]};
+    e.faced = false;
+    for (int r = 0; r < 3; ++r)
+        for (int i = 0; i < 3; ++i)
+            e.face.seat[3 * r + i] = turn.hull ? turn.hullRows[3 * r + i] : made[4 * r + i];
+    std::memcpy(e.face.rows, e.rows, sizeof(e.rows));
     e.ahead = !turn.ride ? 0 : eyefx::Ahead(e.rows, way, e.aheadX, e.aheadY) ? 1 : 2;
     if (g_drawnDetail.load(std::memory_order_relaxed)) {
         e.detail = serial;
@@ -1495,6 +1503,58 @@ bool FrameHull(float* rows) {
     if (!g_frameLatched || !g_frameView.active || !g_frameView.turn.ride || !g_frameView.turn.hull)
         return false;
     std::copy(g_frameView.turn.hullRows, g_frameView.turn.hullRows + 9, rows);
+    return true;
+}
+
+namespace {
+std::atomic<bool> g_seatFixed{true};
+std::atomic<uint32_t> g_facedSerial{0};  // the newest build whose eyes are known; 0 not riding
+}  // namespace
+
+void SetSeatFixed(bool on) {
+    g_seatFixed.store(on, std::memory_order_relaxed);
+}
+
+void NoteBuildEyes(const float* left, const float* right) {
+    if (!g_buildPoseNoted)
+        return;
+    std::lock_guard lock(g_buildPoseMutex);
+    BuildPose& e = g_buildPoses[g_buildPoseSerial % kBuildPoses];
+    e.faced = e.ahead != 0;
+    std::memcpy(e.face.eye[0], left, sizeof(e.face.eye[0]));
+    std::memcpy(e.face.eye[1], right, sizeof(e.face.eye[1]));
+    g_facedSerial.store(e.faced ? e.serial : 0, std::memory_order_release);
+}
+
+bool FaceToSeat(float* m) {
+    const uint32_t newest = g_facedSerial.load(std::memory_order_acquire);
+    if (!newest || !g_seatFixed.load(std::memory_order_relaxed))
+        return false;
+    // Each thread keeps the last builds by itself: thousands of uploads a picture ask, and nearly all are far from the eye.
+    thread_local uint32_t t_have = 0;
+    thread_local cockpit::FaceView t_views[kBuildPoses];
+    thread_local int t_count = 0;
+    if (t_have != newest) {
+        std::lock_guard lock(g_buildPoseMutex);
+        t_count = 0;
+        for (const BuildPose& e : g_buildPoses)
+            if (e.serial && e.faced)
+                t_views[t_count++] = e.face;
+        t_have = newest;
+    }
+    float best = cockpit::kFaceAlike;
+    int which = -1, eye = 0;
+    for (int i = 0; i < t_count; ++i) {
+        int at = 0;
+        if (const float apart = cockpit::FaceApart(m, t_views[i], at); apart < best)
+            best = apart, which = i, eye = at;
+    }
+    if (which < 0)
+        return false;
+    cockpit::FaceToSeat(m, t_views[which], eye);
+    static std::atomic<ULONGLONG> s_said{0};
+    if (const ULONGLONG now = GetTickCount64(); now - s_said.exchange(now, std::memory_order_relaxed) > 5000)
+        Log("Cockpit: the game's own sight, hung before the face, stands in the seat (its axes %.5f from the picture's)", best);
     return true;
 }
 

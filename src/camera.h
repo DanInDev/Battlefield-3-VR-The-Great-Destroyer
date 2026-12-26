@@ -209,6 +209,12 @@ bool DrawnWorldView(DrawnWorld& out);
 // Riding in a vehicle (ViewTurn::ride), where the vehicle's own ahead (in a turret the game's own camera's) is in the picture now being drawn (tangents right and up of its middle, eyefx::Ahead), by
 // the build that picture is named by. 0 not riding, 1 there, 2 too far aside to be seen.
 int DrawnAhead(float& x, float& y);
+// views.cpp, as a build's cameras stand: each eye's place, for FaceToSeat.
+void NoteBuildEyes(const float* left, const float* right);
+// Riding: an object's placement as the game uploads it (rows of three, its place fourth), put where the seat has it if it hangs before the face
+// (cockpit::FaceView). True: changed. Any thread.
+bool FaceToSeat(float* placement);
+void SetSeatFixed(bool on);  // weapon.txt "hudseat": on by default
 // xr_runtime.cpp, once a Present: the pose the picture about to be shown was drawn with, by the build it is named by ("nameby"). False if nothing named it.
 bool TakeDrawnPose(uint32_t& poseId);
 // The pose the next picture's views were built with, if they have been (after TakeDrawnPose): what the hands' places
