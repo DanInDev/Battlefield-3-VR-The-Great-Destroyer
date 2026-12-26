@@ -153,6 +153,15 @@ inline void ViewTurnLocal(const float* m, const camera::ViewTurn& turn, float* l
     QuatMul(aimInverse, turn.head, local);
 }
 
+// The turn put on camera m for this view: in a vehicle's cockpit (ViewTurn::ride) the head's alone, from where he sat down facing, the camera's own yaw,
+// pitch and roll kept; else ViewTurnLocal's.
+inline void LocalOf(const float* m, const camera::ViewTurn& turn, float* local) {
+    if (turn.ride)
+        sceneview::SceneLocal(turn.head, turn.rideYaw, local);
+    else
+        ViewTurnLocal(m, turn, local);
+}
+
 // Rotates camera m by local, a quaternion in its own (OpenXR-style) frame.
 inline void TurnLocal(float* m, const float* local) {
     float right[3] = {m[0], m[1], m[2]};
