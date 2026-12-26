@@ -391,15 +391,18 @@ void Frame() {
         // the parts' own rows are the physics step's, 30 a second, and a picture on them turned in jerks, 2026-12-26.)
         g_haveHull = false;
         uint32_t hullParts = 0;
-        if (cockpit::KeepsToHull(kind) && s.ok && s.controllable) {
+        // ("cockpit 2": the game's own camera for drivers and pilots, sway and all, to compare in the headset.)
+        if (cockpit::KeepsToHull(kind) && (mode != 2 || kind == cockpit::Kind::kGunner) && s.ok && s.controllable) {
             const Reader read4;
             uint32_t parts = 0;
             g_haveHull = read4(s.controllable + 0xF8, &parts, sizeof(parts)) && ReadHull(parts, g_hull);
+            if (float yaw = 0.0f, pitch = 0.0f; g_haveHull && kind != cockpit::Kind::kGunner && camera::GameWeaponAngles(yaw, pitch))
+                g_haveHull = cockpit::BodyFits(g_hull, yaw, pitch);
             hullParts = g_haveHull ? parts : 0;
             static bool s_said = false;
             if (!g_haveHull && !s_said) {
                 s_said = true;
-                Log("Cockpit: the vehicle's own direction can't be read: the picture stays with the game's camera (said once a run)");
+                Log("Cockpit: the vehicle's own direction can't be read or isn't where the game's camera looks: the picture stays with the game's camera (said once a run)");
             }
         }
         g_hullParts.store(hullParts, std::memory_order_relaxed);

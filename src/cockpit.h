@@ -150,6 +150,12 @@ inline Aim GunInHull(const float (&hull)[9], float yaw, float pitch) {
     const V f{-std::sin(yaw) * std::cos(pitch), std::sin(pitch), std::cos(yaw) * std::cos(pitch)};
     return AimOf({f.x * hull[0] + f.y * hull[1] + f.z * hull[2], f.x * hull[3] + f.y * hull[4] + f.z * hull[5], f.x * hull[6] + f.y * hull[7] + f.z * hull[8]});
 }
+// Whether these rows are a driver's or a pilot's vehicle at all: his camera looks along it (the game's sway is under 10 degrees). In a vehicle whose first
+// part is something else (a jet's, a boat's weren't looked at) the picture then stays with the game's camera, as before.
+inline bool BodyFits(const float (&hull)[9], float yaw, float pitch) {
+    const Aim off = GunInHull(hull, yaw, pitch);
+    return std::fabs(off.right) < 0.52f && std::fabs(off.up) < 0.52f;  // (30 degrees)
+}
 
 // Multiplayer's own hand actions (mpactions.h) left to who sits here. The scoreboard's button always. Spotting, a free left hand pointed and its
 // trigger pulled: not where that trigger is the brake, nor with that hand on the controls. The knife's thrust: on foot only.
