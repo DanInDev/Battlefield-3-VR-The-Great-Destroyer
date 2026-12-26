@@ -5913,7 +5913,7 @@ void SeatBody(uint8_t* data, UINT size) {
         }
         return;
     }
-    const seatbody::Placed p = seatbody::PlacePerView(f, builds, count, pass, g_seatPasses, mode == 1);
+    const seatbody::Placed p = seatbody::PlacePerView(f, builds, count, pass, g_seatPasses, mode == 1, !cockpit::OwnHands(mountseat::Cockpit()));
     ++s.verdicts[static_cast<int>(p.verdict)];
     // The eye the gunner's own draws after this view are drawn from (each pass's draws follow its own views): where SeatFoldDraw folds the body of this
     // pass, kept only while its last gunner view was placed (a view of it left as the game made it takes it away: seatbody.h FoldEyes).
