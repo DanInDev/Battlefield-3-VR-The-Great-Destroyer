@@ -24,6 +24,12 @@ log 4 Cockpit: the game's sticks: left 0\.00 0\.00, right 1\.00
 mark
 sim 0 right 0.2 -0.35 -0.4 0 25 0 over 0.3
 log 4 Cockpit: the game's sticks: left 0\.00 0\.00, right -?0\.00 1\.00
+mark
+sim 0 right 0.2 -0.35 -0.4 0 0 25 over 0.3
+log 4 Cockpit: the game's sticks: left 0\.00 0\.00, right -1\.00 
+mark
+sim 0 right 0.2 -0.35 -0.4 0 -25 0 over 0.3
+log 4 Cockpit: the game's sticks: left 0\.00 0\.00, right -?0\.00 -1\.00
 sim 0 right 0.2 -0.35 -0.4 0 0 0 over 0.3
 sim 0.5 save roof_b
 sim 0.7 right trigger 1
