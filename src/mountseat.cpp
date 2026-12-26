@@ -375,14 +375,16 @@ void Frame() {
             Log("Cockpit: %s%s%s", kind == cockpit::Kind::kNone ? "left" : cockpit::KindName(kind), kind == cockpit::Kind::kNone ? "" : ": ",
                 kind == cockpit::Kind::kNone ? "" : s.name);
         s_kind = kind;
-        // (docs/research/vehicle-parts.md: the first part is the body, a roof gun's turn isn't in it.)
+        // (docs/research/vehicle-parts.md: the first part is the body, a roof gun's turn isn't in it. From the list the game draws by, new each frame:
+        // the parts' own rows are the physics step's, 30 a second, and a picture on them turned in jerks, 2026-12-26.)
         g_haveHull = false;
         if (cockpit::KeepsToHull(kind) && s.ok && s.controllable) {
             const Reader read4;
-            uint32_t parts = 0, table = 0;
+            uint32_t parts = 0, table = 0, drawn[2] = {};  // (how many, where)
             float part[16];
             g_haveHull = read4(s.controllable + 0xF8, &parts, sizeof(parts)) && read4(parts, &table, sizeof(table)) && table == 0x020841B8 &&
-                         read4(parts + 0x150, part, sizeof(part)) && cockpit::HullRows(part, g_hull);
+                         read4(parts + 0x84, drawn, sizeof(drawn)) && drawn[0] > 0 && drawn[0] < 1000 && drawn[1] &&
+                         read4(drawn[1], part, sizeof(part)) && cockpit::HullRows(part, g_hull);
             static bool s_said = false;
             if (!g_haveHull && !s_said) {
                 s_said = true;
