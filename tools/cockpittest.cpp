@@ -454,6 +454,24 @@ void Gunner() {
         rig.in.hand[1].squeeze = 0;
         play(288);
         Check(Near(gun.right, -1.0f, 0.01f) && Near(gun.up, 0.3f, 0.01f), "137 let go: back to where he looks");
+        // The helicopter turning 75 degrees a second to the left, the gun still in the world but for the stick: it keeps up with the look.
+        {
+            Slide slide;
+            float yaw = 0.0f, gunYaw = 0.0f, worst = 0.0f;  // (as the game's angles: ahead is (-sin, 0, cos))
+            rig.in.look = {};
+            for (int i = 0; i < 288; ++i) {
+                yaw += 75 * kDeg * kDt;
+                const float turned[9] = {std::cos(yaw), 0, -std::sin(yaw), 0, 1, 0, std::sin(yaw), 0, std::cos(yaw)};
+                const float gy = kPi - gunYaw;
+                rig.in.gunKnown = rig.in.lookKnown = true;
+                rig.in.gun = GunInHull(turned, gy, 0), rig.in.slide = slide.Step(turned, gy, 0, kDt);
+                gunYaw -= rig.Go().rightX * kChinSpeed * kDt;
+                if (i > 144)
+                    worst = std::max(worst, std::fabs(rig.in.gun.right));
+            }
+            Check(worst < 1.5f * kDeg, "140 the helicopter turning fast: the gun keeps up with the look");
+            rig.in.slide = {};
+        }
         rig.in.gunKnown = rig.in.lookKnown = false;
         o = rig.Go();
         Check(o.rightX == 0 && o.rightY == 0, "138 the gun or the look not known: it rests");
