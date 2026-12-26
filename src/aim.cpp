@@ -2574,9 +2574,10 @@ bool PointSeated(float right, float up, bool gameKnown, float gameRight, float g
             Log("Aim: in a passenger's seat: %s", written ? "the look written from the hand, in the vehicle's axes" : "no look known there yet; looked for by the seat's shape");
         }
         // None known: the game's view brought off its straight ahead by its own stick, then looked for.
-        if (!written && now - s_satAt > 300 && gameKnown && !g_seatSearching.load() && now - s_searched > 1500) {
-            if (std::fabs(gameRight) < 0.05f || std::fabs(gameUp) < 0.05f) {
-                pad::SetLook(std::fabs(gameRight) < 0.05f ? 0.3f : 0.0f, std::fabs(gameUp) < 0.05f ? 0.3f : 0.0f);
+        if (!written && now - s_satAt > 300 && !g_seatSearching.load() && now - s_searched > 1500) {
+            const bool ahead = !gameKnown || std::fabs(gameRight) < 0.05f, level = !gameKnown || std::fabs(gameUp) < 0.05f;
+            if (ahead || level) {
+                pad::SetLook(ahead ? 0.3f : 0.0f, level ? 0.3f : 0.0f);
             } else {
                 pad::SetLook(0.0f, 0.0f);
                 static float s_right = 0.0f, s_up = 0.0f;
