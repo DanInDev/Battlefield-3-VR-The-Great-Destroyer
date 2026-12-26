@@ -115,8 +115,8 @@ inline bool DoorGun(const char* name, int entry) { return name && (entry == 1 ||
 // armoured Humvee's and the Vodnik's seen 2026-12-26, #159; the others taken to be the same). Not the campaign's own builds ("spec"): its Humvee's gunner
 // stands at a real gun, mountgun.h's.
 inline bool RoofScreen(const char* name, int entry) {
-    if (!name || entry != 1 || Has(name, "spec") || Has(name, "hmg"))
-        return false;
+    if (!name || entry != 1 || Has(name, "spec") || Has(name, "hmg") || Has(name, "lav_ad") || Has(name, "asraad"))
+        return false;  // (the last two are anti-air builds in another's folder: their second seats weren't seen)
     for (const char* part : {"m1a2", "m1abrams", "t90", "t-90", "lav25", "bmp2", "bmp-2", "btr90", "btr-90", "humveearmored", "vodnik"})
         if (Has(name, part))
             return true;
