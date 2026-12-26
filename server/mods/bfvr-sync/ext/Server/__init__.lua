@@ -1508,12 +1508,14 @@ RCON:RegisterCommand('bfvr.sync', RemoteCommandFlag.RequiresLogin, function(comm
 			return { 'OK', string.format('stand: team=%d health=%.1f at %.2f,%.2f,%.2f controlling a vehicle %s', player.teamId, player.soldier.health, p.x,
 				p.y, p.z, tostring(player.controlledControllable ~= nil)) }
 		end
-		if args[2] == 'seat' or args[2] == 'unseat' then
+		if args[2] == 'seat' or args[2] == 'unseat' or args[2] == 'beside' then
 			-- (issue #24, a bench test: VR_Stand into seat N, 0 the driver, of the vehicle nearest the human; 'near' also puts the human
 			-- 4 m beside it, facing it, so the bench client sees the seat)
 			local player = PlayerManager:GetPlayerByName(STAND)
 			-- (args[4] 'me': the human instead, to see what a seated VR player sends; 'unseat me' out again)
 			local mine = args[4] == 'me' or args[3] == 'me'
+			-- (bfvr.sync stand beside me [kind]: the human put 4 m beside that vehicle, not in it. Seated from 90 to 340 m off, the client
+			-- often never heard of the seat though the server had it, 2026-12-26: go beside it, wait 2 s, then ask for the seat)
 			if mine then
 				player = firstHuman()
 			end
@@ -1528,7 +1530,8 @@ RCON:RegisterCommand('bfvr.sync', RemoteCommandFlag.RequiresLogin, function(comm
 			local from = (human or player).soldier.worldTransform.trans
 			local best, bestD, count = nil, math.huge, 0
 			-- (args[5]: only a vehicle whose kind has this in its name, 'humvee'; a tank's crew is never drawn)
-			local wanted, kinds = args[5] and string.lower(args[5]) or nil, {}
+			local kindAsked = args[2] == 'beside' and args[4] or args[5]
+			local wanted, kinds = kindAsked and string.lower(kindAsked) or nil, {}
 			local function kindOf(entity)
 				local ok, kind = pcall(function()
 					return VehicleEntityData(entity.data).controllableType
@@ -1557,11 +1560,14 @@ RCON:RegisterCommand('bfvr.sync', RemoteCommandFlag.RequiresLogin, function(comm
 			end
 			local seat = tonumber(args[3]) or 0
 			local vt = SpatialEntity(best).transform
-			if args[4] == 'near' and human ~= nil then
+			if (args[4] == 'near' or args[2] == 'beside') and human ~= nil then
 				local side = vt.left
 				local at = Vec3(vt.trans.x + side.x * 4, vt.trans.y + 0.5, vt.trans.z + side.z * 4)
 				local back = Vec3(side.x, 0, side.z) -- (facing the vehicle: forward is -side, so 'back' is +side)
 				human.soldier:SetTransform(LinearTransform(Vec3(back.z, 0, -back.x), Vec3(0, 1, 0), back, at))
+			end
+			if args[2] == 'beside' then
+				return { 'OK', string.format('stand: beside %s, %.0f m from where you were', kindOf(best), bestD) }
 			end
 			player:EnterVehicle(ControllableEntity(best), seat)
 			return { 'OK', string.format('stand: %d vehicles, the nearest %.0f m off (%s), seat %d asked: controlling a vehicle %s', count, bestD,

@@ -11,6 +11,8 @@ sim 0 left squeeze 0
 sim 0 right squeeze 0
 sim 0 left -0.25 -0.60 -0.20 0 0 0
 sim 0 right 0.25 -0.60 -0.20 0 0 0
+rcon bfvr.sync stand beside me growler
+wait 3
 rcon bfvr.sync stand seat 0 me growler
 log 8 Cockpit: a wheel: vehicles/growler
 log 5 Cockpit: sat down
