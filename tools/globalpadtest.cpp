@@ -383,10 +383,9 @@ void Time() {
 // ------------------------------------------------- a controller made after the start (latepad.h) -------------------------------------------------
 
 void BuildLate(Image& m) {
-    m.Put(latepad::kGetter.old, latepad::kGetterStart, sizeof(latepad::kGetterStart));
-    m.Put(latepad::kGetter.old + latepad::kLookAt, latepad::kLookStart, sizeof(latepad::kLookStart));
-    m.Put(latepad::kCount.old, latepad::kCountStart, sizeof(latepad::kCountStart));
-    m.W32(latepad::kVtable.old + 4, latepad::kCount.old);
+    for (const latepad::Code& c : latepad::kCode)
+        m.Put(c.at.old + c.plus, c.bytes, c.size);
+    m.W32(latepad::kPad.old + latepad::kPadDevice, 0);
     m.W8(latepad::kLookWanted.old, 0);
     // (As a running VU client had it, 2026-12-26: the keyboard and the mouse, room for 8.)
     const latepad::Manager live{latepad::kVtable.old, 0xF9E9AAE0u, 0xF9E9AAE8u, 0xF9E9AB00u, {}, 0};
@@ -411,12 +410,12 @@ void Late() {
     is("5b", "a controller there already: none added", Look::kHasOne, [](Image& m) { m.W32(kM + 0x24, 1); });
     is("5c", "not looked for its devices yet: left to its own look", Look::kNotYet, [](Image& m) { m.W8(latepad::kLookWanted.old, 1); });
     is("5d", "the manager not made yet", Look::kNotYet, [](Image& m) { m.W32(kM, 0); });
-    is("5e", "no room left (the list would move under a reader)", Look::kOdd, [](Image& m) { m.W32(kM + 8, 0xF9E9AB00u); });
+    is("5e", "a device the pad reads already, whatever the count says", Look::kHasOne, [](Image& m) { m.W32(latepad::kPad.old + latepad::kPadDevice, 0xF9E9A000u); });
     is("5f", "its end before its start", Look::kOdd, [](Image& m) { m.W32(kM + 8, 0xF9E9AAD0u); });
     is("5g", "another's table on it", Look::kOdd, [](Image& m) { m.W32(kM, 0x5E000000u); });
     is("5h", "a count of controllers that can't be", Look::kOdd, [](Image& m) { m.W32(kM + 0x24, 0x213FAF0u); });
     is("5i", "the getter's code another's", Look::kUnknown, [](Image& m) { m.W8(latepad::kGetter.old + 3, 0x90); });
-    is("5j", "the count's code hooked by another", Look::kUnknown, [](Image& m) { m.W8(latepad::kCount.old, 0xE9); });
+    is("5j", "the pad's update hooked by another", Look::kUnknown, [](Image& m) { m.W8(latepad::kUpdate.old, 0xE9); });
     gamebuild::Set(gamebuild::kUpdate1210);
     is("5k", "a later build, not read there: nothing done", Look::kUnknown, [](Image&) {});
     gamebuild::Set(gamebuild::kOriginal);
