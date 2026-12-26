@@ -43,6 +43,10 @@ struct Settings {
     // [together] y_menu (the owner, 2026-12-21): the menu on the left Y instead (Escape and the flat screen, as x_menu's), and the left X the game's
     // interact (E), where the Y was. Over x_menu while on.
     bool togetherYMenu = true;
+    // [vehicles] (cockpit.h, docs/VEHICLES.md). cockpit: driven and flown by hand, the view riding with the vehicle; 0 as before. invert_pitch: the flight
+    // stick pushed ahead raises the nose.
+    bool vehicleCockpit = false;
+    bool vehicleInvertPitch = false;
     bool togetherSuppressionBlur = true;  // [together] suppression_blur: 0 the game's suppression blur left out (#126)
     // [together] menu_laser (#105, #20): on the flat screen, a beam from the right controller to where it points and a dot there (menulaser.h). 0: none.
     bool togetherMenuLaser = true;

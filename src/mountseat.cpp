@@ -9,6 +9,7 @@
 #include <cstring>
 
 #include "camera.h"
+#include "config.h"
 #include "gamebuild.h"
 #include "god.h"
 #include "input.h"
@@ -28,6 +29,9 @@ constexpr uint32_t kWay = mountgun::kNeedAngle;
 
 std::atomic<int> g_state{static_cast<int>(mountgun::State::kOnFoot)};
 std::atomic<bool> g_inVehicle{false};
+std::atomic<cockpit::Kind> g_cockpit{cockpit::Kind::kNone};
+std::atomic<int> g_cockpitMode{-1};  // (weapon.txt "cockpit")
+cockpit::Ride g_ride;                // (the headset's thread)
 // weapon.txt "seatfix": the plain fixes' seats (mountgun::FixSeats: 0 off, 1 every seat the player controls, 2 the Humvee's alone, without the line;
 // off till the reader's first read: InVehicle)
 std::atomic<int> g_seatFix{static_cast<int>(mountgun::FixSeats::kOff)};
@@ -351,7 +355,26 @@ void Frame() {
     // without the line only in the seat told by its vehicle's measured name (the Humvee's), "seatfix 1" in every such seat (mountgun::FixSeat).
     const auto fixSeats = static_cast<mountgun::FixSeats>(g_seatFix.load(std::memory_order_relaxed));
     const bool fixes = mountgun::FixSeat(g_seat, fixSeats);
-    g_inVehicle.store(fixes, std::memory_order_relaxed);
+    // The cockpit (cockpit.h): the plain fixes are its too, whatever seatfix says.
+    {
+        static cockpit::Kind s_kind = cockpit::Kind::kNone;
+        static ULONGLONG s_readAt = 0;
+        const ULONGLONG at = GetTickCount64();
+        const int mode = g_cockpitMode.load(std::memory_order_relaxed);
+        cockpit::Kind kind = s_kind;
+        if (mode == 0 || (mode < 0 && !config::Get().vehicleCockpit))
+            kind = cockpit::Kind::kNone;
+        else if (s.ok && !(s.vehicle && s.controls && !s.named))
+            kind = s.vehicle ? cockpit::KindOf(s.name, s.entry, s.controls) : cockpit::Kind::kNone, s_readAt = at;
+        else if (at - s_readAt > 250)
+            kind = cockpit::Kind::kNone;
+        if (kind != s_kind)
+            Log("Cockpit: %s%s%s", kind == cockpit::Kind::kNone ? "left" : cockpit::KindName(kind), kind == cockpit::Kind::kNone ? "" : ": ",
+                kind == cockpit::Kind::kNone ? "" : s.name);
+        s_kind = kind;
+        g_cockpit.store(kind, std::memory_order_relaxed);
+    }
+    g_inVehicle.store(fixes || g_cockpit.load(std::memory_order_relaxed) != cockpit::Kind::kNone, std::memory_order_relaxed);
     // The gunner's arms for each eye (weapon.txt "seatarms"): in a seat the player controls told by its vehicle's measured name (the Humvee's), or with
     // "any" in every seat he controls, whatever seatfix says (skin.cpp's SeatBody); said once a seat while the switch is on.
     const int armsAsked = g_seatArms.load(std::memory_order_relaxed);
@@ -465,6 +488,27 @@ bool Quiet(mountgun::What w) {
 
 bool InVehicle() {
     return g_inVehicle.load(std::memory_order_relaxed);
+}
+
+cockpit::Kind Cockpit() {
+    return g_cockpit.load(std::memory_order_relaxed);
+}
+
+void SetCockpit(int mode) {
+    if (g_cockpitMode.exchange(mode) != mode)
+        Log("Cockpit: %s", mode < 0 ? "as bf3vr.ini has it" : mode ? "on (weapon.txt)" : "off (weapon.txt)");
+}
+
+const cockpit::Ride& StepRide(bool riding, bool again, float headYaw, const float head[3], bool tracked) {
+    const bool was = g_ride.on;
+    if (cockpit::StepRide(g_ride, riding, again, headYaw, {head[0], head[1], head[2]}, tracked))
+        Log("Cockpit: %s: the vehicle's straight ahead is where the head faces (%.0f degrees in the room)", was ? "recentered" : "sat down",
+            headYaw * 57.29578f);
+    return g_ride;
+}
+
+const cockpit::Ride& RideNow() {
+    return g_ride;
 }
 
 int ArmsMode() {

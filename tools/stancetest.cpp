@@ -2213,7 +2213,7 @@ void Recheck() {
                                           "            if (!clutchKey && g_crouchForClutch)\n"
                                           "                g_clutchUpAt = at;\n"
                                           "            g_crouchForClutch = clutchKey;\n"
-                                          "            const bool head = !seated && headmove::CrouchWanted() && (headWas ? stance::HeadMayHold(g_stanceState)\n"
+                                          "            const bool head = !seated && !cockpit::Rides(cabin) && headmove::CrouchWanted() && (headWas ? stance::HeadMayHold(g_stanceState)\n"
                                           "                                                                              : stance::HeadMayStart(g_stanceState) && at - g_clutchUpAt >= 100);\n"
                                           "            down = head || clutchKey;\n");
             const size_t clutch = input.find("            clutchKey = !seated && stance::ClutchHeld(g_stanceState);\n");

@@ -1,0 +1,46 @@
+title a jeep driven by its wheel and the triggers, the picture riding with it (docs/VEHICLES.md; NEVER RUN YET: its numbers are expected, not measured)
+# Caspian Border with open vehicles, a Growler standing free. The pictures: jeep_seat (straight), jeep_aside (the head turned: the cabin still),
+# jeep_right (after the turn). What moves is for the eye and the log's "the game's sticks" lines; no line here proves the jeep itself went.
+needs server MP_007
+bench set "cockpit 1"
+wait 2
+sim 0 head 0 0 0 0 0 0
+sim 0 left squeeze 0
+sim 0 right squeeze 0
+sim 0 left -0.25 -0.60 -0.20 0 0 0
+sim 0 right 0.25 -0.60 -0.20 0 0 0
+rcon bfvr.sync stand seat 0 me growler
+log 8 Cockpit: car: vehicles/growler
+log 5 Cockpit: sat down
+sim 0 say seated
+sim 0.5 save jeep_seat
+sim 1.0 head 0 0 0 40 -10 0 over 0.5
+sim 2.0 save jeep_aside
+sim 2.5 head 0 0 0 0 0 0 over 0.5
+never 3 Aim: the look angles found
+# both hands on the rim, nine and three
+sim 0 left -0.19 -0.35 -0.42 0 0 0 over 0.3
+sim 0 right 0.19 -0.35 -0.42 0 0 0 over 0.3
+sim 0.8 left squeeze 1
+sim 0.8 right squeeze 1
+log 3 Cockpit: the left hand takes the controls
+# the throttle, straight on
+sim 0 right trigger 1
+log 3 Cockpit: the game's sticks: left -?0\.0\d 1\.00
+# 45 degrees to the right: a third of the lock
+sim 0 left -0.134 -0.228 -0.477 0 0 0 over 0.4
+sim 0 right 0.134 -0.472 -0.363 0 0 0 over 0.4
+log 4 Cockpit: the game's sticks: left 0\.3\d 1\.00
+sim 1.5 save jeep_right
+# let go: straight again, then the brake
+sim 0 left squeeze 0
+sim 0 right squeeze 0
+sim 0 right trigger 0
+log 3 Cockpit: the game's sticks: left -?0\.00 0\.00
+sim 0 left trigger 1
+log 3 Cockpit: the game's sticks: left -?0\.00 -1\.00
+sim 1.0 left trigger 0
+# out of it: the hands and the view on foot again
+rcon bfvr.sync stand unseat me
+log 6 Cockpit: left
+bench set "-cockpit"

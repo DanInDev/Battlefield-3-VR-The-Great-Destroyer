@@ -10,6 +10,7 @@
 
 #include "camera.h"
 #include "gamebuild.h"
+#include "cockpit.h"
 #include "headmove.h"
 #include "skin.h"
 #include "input.h"
@@ -284,6 +285,24 @@ void MakeEyes(uint8_t* views) {
     // game's camera, which swings on its arm as the gun turns and tilts (mounted_gun.md 4.2). Without it nothing changes here.
     float seatEye[3] = {};
     const bool seat = camera::FrameSeatEye(seatEye);
+    // In a vehicle's cockpit (cockpit.h) the picture is the game's camera whole, the head on it. A build that comes with the rows the mod left there
+    // (rowsStale) would have the head put on twice: those are made the last ones the game built.
+    float rideSeat[3] = {};
+    const bool ride = camera::FrameRide(rideSeat);
+    static float s_rideRows[12] = {};
+    static bool s_haveRide = false;
+    if (ride) {
+        if (!rowsStale) {
+            std::memcpy(s_rideRows, game, sizeof(s_rideRows));
+            s_haveRide = true;
+        } else if (s_haveRide) {
+            for (int e = 0; e < 2; ++e)
+                for (const size_t camera : {static_cast<size_t>(kMainCamera), static_cast<size_t>(kCullCamera)})
+                    std::memcpy(eye[e] + camera, s_rideRows, sizeof(s_rideRows));
+        }
+    } else {
+        s_haveRide = false;
+    }
     for (int e = 0; e < 2; ++e) {
         auto main = reinterpret_cast<float*>(eye[e] + kMainCamera);
         auto cull = reinterpret_cast<float*>(eye[e] + kCullCamera);
@@ -295,8 +314,16 @@ void MakeEyes(uint8_t* views) {
                 for (int i = 0; i < 3; ++i)
                     m[12 + i] += seatEye[i] - gameEye[i];
         // The head's place in the room moves all of them alike, once a build (headmove.h): the eyes' turns are the same.
-        if (e == 0)
+        if (e == 0 && ride) {
+            // (In the vehicle's own axes, not the ground's: a lean in a banked cabin goes with the cabin. The walk under the head sleeps meanwhile.)
+            headMoved = s_haveRide;
+            if (headMoved) {
+                cockpit::LeanWorld(s_rideRows, {rideSeat[0], rideSeat[1], rideSeat[2]}, headMove);
+                camera::NoteBodyMove(headMove);
+            }
+        } else if (e == 0) {
             headMoved = headmove::Build(seat ? seatEye : gameEye, gameBack, rowsStale, headMove);
+        }
         if (headMoved)
             for (float* m : {main, cull, firstPerson})
                 for (int i = 0; i < 3; ++i)
