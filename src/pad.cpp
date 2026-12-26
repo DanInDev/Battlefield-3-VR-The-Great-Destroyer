@@ -180,34 +180,43 @@ struct GuardedReader {
     }
 };
 
-// The controller made after the game's start (latepad.h): in the game's own "how many devices", on the thread that is about to walk the list.
-uint32_t g_lateTable[1 + latepad::kEntries] = {};  // the vtable's copy, the word before it first
+// The controller made after the game's start (latepad.h): on the input's own thread, before one update of the game's pad.
+using PadUpdateFn = void(__fastcall*)(void*, void*, float, bool);
+PadUpdateFn g_padUpdate = nullptr;
 std::atomic<bool> g_lateDone{false};
-int __fastcall LateCount(latepad::Manager* m, void*) {
+void __fastcall PadUpdate(void* self, void* edx, float dt, bool more) {
     if (!g_lateDone.exchange(true)) {
-        InterlockedExchange(reinterpret_cast<volatile LONG*>(&m->vtable), static_cast<LONG>(static_cast<uintptr_t>(latepad::kVtable)));
-        latepad::Manager now{};
-        if (latepad::At(GuardedReader{}, now) == latepad::Look::kAdd)
-            AddController(gamebuild::Ptr(kPadCallback), m);
+        latepad::Manager m{};
+        const latepad::Look look = latepad::At(GuardedReader{}, m, false);
+        if (look == latepad::Look::kAdd) {
+            AddController(gamebuild::Ptr(kPadCallback), gamebuild::Ptr(latepad::kManager));
+            const bool picked = reinterpret_cast<bool(__cdecl*)()>(gamebuild::Ptr(latepad::kPick))();
+            Log("Pad: the game's pad %s", picked ? "reads it from now on" : "didn't take it (walking on W/A/S/D)");
+        } else {
+            Log("Pad: none added after all: %s", latepad::Say(look));
+        }
     }
-    return static_cast<int>(m->end - m->first) / 4;
+    g_padUpdate(self, edx, dt, more);
 }
 
-// Once: with the stick wanted and the game not asking for controller 0. True as the controller is on its way.
-bool AddLate() {
+// Once: with the stick wanted and the game never having asked for controller 0.
+void AddLate() {
     latepad::Manager m{};
     const latepad::Look look = latepad::At(GuardedReader{}, m);
-    const auto table = static_cast<uint32_t>(static_cast<uintptr_t>(latepad::kVtable));
-    if (look != latepad::Look::kAdd || !camera::SafeRead(table - 4, g_lateTable, sizeof(g_lateTable))) {
-        Log("Pad: the game's controllers: %s", look == latepad::Look::kAdd ? "its table couldn't be read" : latepad::Say(look));
-        return false;
+    void* update = gamebuild::Ptr(latepad::kUpdate);
+    const bool hooked = look == latepad::Look::kAdd &&
+                        MH_CreateHook(update, reinterpret_cast<void*>(&PadUpdate), reinterpret_cast<void**>(&g_padUpdate)) == MH_OK &&
+                        MH_EnableHook(update) == MH_OK;
+    Log("Pad: the game's controllers: %s%s", latepad::Say(look),
+        look != latepad::Look::kAdd ? "" : hooked ? "; one is made before its pad's next update" : "; its pad's update couldn't be hooked");
+}
+// Done: the update as it was (switched off, never taken away: a thread may be in it).
+void EndLate() {
+    static bool s_ended = false;
+    if (g_padUpdate && !s_ended && g_lateDone.load()) {
+        s_ended = true;
+        MH_DisableHook(gamebuild::Ptr(latepad::kUpdate));
     }
-    g_lateTable[1 + latepad::kCountEntry] = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(&LateCount));
-    auto* at = reinterpret_cast<volatile LONG*>(static_cast<uintptr_t>(latepad::kManager));
-    const LONG was = InterlockedCompareExchange(at, static_cast<LONG>(reinterpret_cast<uintptr_t>(&g_lateTable[1])), static_cast<LONG>(table));
-    Log("Pad: the game's controllers: %s (%u other devices)%s", latepad::Say(look), (m.end - m.first) / 4,
-        was == static_cast<LONG>(table) ? ": one is added at its next look" : ", but another has its table: none added");
-    return was == static_cast<LONG>(table);
 }
 
 BOOL CALLBACK FindGameWindow(HWND hwnd, LPARAM out) {
@@ -519,6 +528,7 @@ bool SetMove(float x, float y) {
         s_lateTried = true;
         AddLate();
     }
+    EndLate();
     if (!read && quiet >= kKickAfter && s_kicks < kKicks && now - s_kickedAt >= kKickAfter) {
         HWND game = nullptr;
         EnumWindows(FindGameWindow, reinterpret_cast<LPARAM>(&game));
