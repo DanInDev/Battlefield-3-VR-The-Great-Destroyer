@@ -1403,10 +1403,12 @@ bool TurnToHead(float* transform, float* body) {
 
 namespace {
 std::atomic<float> g_edgeDark{0.0f};
+std::atomic<ULONGLONG> g_edgeDarkAt{0};
 }
 
 float EdgeDark() {
-    return g_edgeDark.load(std::memory_order_relaxed);
+    // (No view built lately, a loading screen's pictures: not the last one's darkness.)
+    return GetTickCount64() - g_edgeDarkAt.load(std::memory_order_relaxed) < 250 ? g_edgeDark.load(std::memory_order_relaxed) : 0.0f;
 }
 
 void BeginViews() {
@@ -1444,6 +1446,7 @@ void BeginViews() {
         const float level[9] = {std::cos(g_lastCameraYaw), 0.0f, std::sin(g_lastCameraYaw), 0.0f, 1.0f, 0.0f, -std::sin(g_lastCameraYaw), 0.0f, std::cos(g_lastCameraYaw)};
         const float* rows = !g_frameView.active || !g_frameView.turn.ride ? nullptr : g_frameView.turn.hull ? g_frameView.turn.hullRows : level;
         g_edgeDark.store(cockpit::StepEdgeDark(s_edge, most > 0 ? rows : nullptr, dt) * static_cast<float>(most) / 100.0f, std::memory_order_relaxed);
+        g_edgeDarkAt.store(GetTickCount64(), std::memory_order_relaxed);
     }
     g_frameLatched = true;
     g_frameFirst = true;

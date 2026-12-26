@@ -484,7 +484,10 @@ void OwnActions() {
     Check(turning(24, 2) > 0.4f && turning(24, 1) < 0.6f, "124 half as fast: half as dark");
     turning(0, 4);
     heading += 90 * kDeg;
-    Check(turning(0, 0.1f) == 0, "125 another seat, faced elsewhere: no flash");
+    bool calm = turning(0, 0.1f) == 0;
+    heading += 10 * kDeg;
+    calm = calm && turning(0, 0.1f) == 0;
+    Check(calm, "125 another seat, faced elsewhere, or its direction read another way: no flash");
     turning(60, 1);
     for (int i = 0; i < 300; ++i)
         StepEdgeDark(edge, nullptr, 1.0f / 72);
