@@ -1274,7 +1274,7 @@ bool TurnToHead(float* transform, float* body) {
     // picture flicked for a frame by the hand's angle from the head (-75 degrees at 18:42:40.994, 18:42:45.660,
     // 18:43:03.694 and 18:44:27.259, standing still on the train). It's left as it was turned.
     const float cameraYaw = std::atan2(before[8], -before[10]);
-    if (!view.turn.haveLook && !mirrored && g_haveRef &&
+    if (!view.turn.haveLook && !view.turn.ride && !mirrored && g_haveRef &&
         std::fabs(std::remainder(cameraYaw - g_refShownYaw, 2 * kPi)) < kRepeatSame &&
         std::fabs(std::remainder(cameraYaw - g_refCameraYaw, 2 * kPi)) > kRepeatJump &&
         std::fabs(std::asin(std::clamp(-before[9], -1.0f, 1.0f)) - g_refShownPitch) < kRepeatPitch) {
@@ -1418,6 +1418,9 @@ void BeginViews() {
     // the gunner's eye, as it should be.
     if (g_frameView.turn.seat && mountseat::State() != mountgun::State::kGun)
         g_frameView.turn.seat = false;
+    // (The same for a cockpit's ride: out of the seat, the picture is no longer the vehicle's, whether or not the headset has asked for a frame since.)
+    if (g_frameView.turn.ride && !cockpit::Rides(mountseat::Cockpit()))
+        g_frameView.turn.ride = false;
     g_frameLatched = true;
     g_frameFirst = true;
     g_refCameraYaw = g_lastCameraYaw;
@@ -1440,6 +1443,16 @@ bool FrameSeatEye(float* eye) {
             return false;
     for (int i = 0; i < 3; ++i)
         eye[i] = g_frameView.turn.seatEye[i];
+    return true;
+}
+
+bool FrameRide(float seat[3]) {
+    if (!g_frameLatched || !g_frameView.active || !g_frameView.turn.ride)
+        return false;
+    const ViewTurn& t = g_frameView.turn;
+    const cockpit::Ride ride{true, t.rideYaw, {t.rideAt[0], t.rideAt[1], t.rideAt[2]}};
+    const cockpit::V move = t.placeTracked ? cockpit::ToSeat(ride, cockpit::V{t.headPlace[0], t.headPlace[1], t.headPlace[2]}) : cockpit::V{};
+    seat[0] = move.x, seat[1] = move.y, seat[2] = move.z;
     return true;
 }
 

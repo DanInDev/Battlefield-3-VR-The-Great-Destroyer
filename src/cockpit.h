@@ -1,0 +1,443 @@
+#pragma once
+// A vehicle driven and flown by hand, and the view that rides in it (docs/VEHICLES.md, #24's follow-up). bf3vr.ini "[vehicles] cockpit" or weapon.txt
+// "cockpit 1"; off, every seat is as it was.
+//
+//   - The kind of seat, told from the vehicle's mesh name as the seat's reader has it (seatread.h: "vehicles/growleritv/growleritv_Mesh") and the entry.
+//     Only entry 0 of a vehicle the player controls is a driver's; a name not known is no cockpit, so nothing changes in it.
+//   - The ride: the vehicle's own camera is the seat, whole (its yaw, pitch and roll), and the head is put on it, turned and moved in the seat's axes: the
+//     cabin stands still round the player however the vehicle tips. The way he faced as he sat down is the vehicle's straight ahead.
+//   - A wheel: taken by its rim with either grip or both, turned by the hands' own arc, back to straight by itself when let go of. The triggers are the
+//     pedals. (From BF4-VR's src/input/drive_wheel.cpp, the same owner's, MIT; new here: the wheel's rake, and a hand that must close on the rim.)
+//   - Handlebars (a quad, a motorbike): both grips, the line between the hands turned level, as bars turn.
+//   - A flight stick: the right hand closes where it rests and tips from there. Let go, it's centred.
+//   - A lever: the left hand raises (a helicopter's collective) or pushes (a jet's throttle). Let go, it stays where it was, with a notch at the middle.
+//   - The thumbsticks work whatever a hand isn't holding.
+//
+// Pure: no game, no Windows; tools/cockpittest.cpp. The room's axes are OpenXR's: x right, y up, -z ahead; metres, radians, seconds.
+// NOT MEASURED YET (docs/VEHICLES.md, "The bench's first run"): which way the game's pad axes work in a vehicle, and where each vehicle's own wheel is.
+
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+
+namespace cockpit {
+
+constexpr float kPi = 3.14159265358979f;
+constexpr float kDeg = kPi / 180.0f;
+
+struct V {
+    float x = 0.0f, y = 0.0f, z = 0.0f;
+};
+struct Q {
+    float x = 0.0f, y = 0.0f, z = 0.0f, w = 1.0f;
+};
+inline V operator+(V a, V b) { return {a.x + b.x, a.y + b.y, a.z + b.z}; }
+inline V operator-(V a, V b) { return {a.x - b.x, a.y - b.y, a.z - b.z}; }
+inline V operator*(V a, float s) { return {a.x * s, a.y * s, a.z * s}; }
+inline float Length(V a) { return std::sqrt(a.x * a.x + a.y * a.y + a.z * a.z); }
+inline Q Mul(Q a, Q b) {
+    return {a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y, a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
+            a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w, a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z};
+}
+inline Q Conj(Q q) { return {-q.x, -q.y, -q.z, q.w}; }
+inline V Rotate(Q q, V v) {
+    const Q r = Mul(Mul(q, Q{v.x, v.y, v.z, 0.0f}), Conj(q));
+    return {r.x, r.y, r.z};
+}
+inline Q YawTurn(float yaw) { return {0.0f, std::sin(yaw / 2), 0.0f, std::cos(yaw / 2)}; }
+inline float Wrap(float a) { return std::remainder(a, 2.0f * kPi); }
+inline float Finite(float v) { return std::isfinite(v) ? v : 0.0f; }
+inline float Unit(float v) { return std::clamp(Finite(v), -1.0f, 1.0f); }
+
+// ------------------------------------------------------------------- the seat -------------------------------------------------------------------
+
+enum class Kind : unsigned char { kNone, kCar, kBike, kTracked, kHelicopter, kJet };
+inline const char* KindName(Kind k) {
+    switch (k) {
+    case Kind::kNone: return "no cockpit";
+    case Kind::kCar: return "a wheel";
+    case Kind::kBike: return "handlebars";
+    case Kind::kTracked: return "an armoured driver's";
+    case Kind::kHelicopter: return "a helicopter's stick and collective";
+    case Kind::kJet: return "a jet's stick and throttle";
+    }
+    return "?";
+}
+
+// part in name, whatever the letters' case (part itself in small letters).
+inline bool Has(const char* name, const char* part) {
+    for (; *name; ++name) {
+        size_t i = 0;
+        while (part[i] && name[i] && (name[i] >= 'A' && name[i] <= 'Z' ? name[i] + ('a' - 'A') : name[i]) == part[i])
+            ++i;
+        if (!part[i])
+            return true;
+    }
+    return false;
+}
+
+// (The growler's name is the log's of 2026-12-26; the others are the vehicles' folders as the level's list has them (AH1Z, Mi28, M1A2, LAV25 ...) or as
+// the game calls them, not all seen: one that isn't matched is no cockpit, as before. Told in order: "su-25" before any shorter word.)
+struct Named {
+    const char* part;
+    Kind kind;
+};
+inline constexpr Named kNames[] = {
+    // Emplacements and air defence: nothing to drive by hand. (First: an "_aa" on a car's body is not a car's seat.)
+    {"tow2", Kind::kNone}, {"kornet", Kind::kNone}, {"c-ram", Kind::kNone}, {"pantsir", Kind::kNone},
+    // Bars.
+    {"quadbike", Kind::kBike}, {"kawasaki", Kind::kBike}, {"klr650", Kind::kBike}, {"dirtbike", Kind::kBike},
+    // Tracks, and wheeled armour with a turret: the driver aims the gun.
+    {"m1a2", Kind::kTracked}, {"m1abrams", Kind::kTracked}, {"t90", Kind::kTracked}, {"t-90", Kind::kTracked}, {"lav25", Kind::kTracked},
+    {"lav_ad", Kind::kTracked}, {"btr90", Kind::kTracked}, {"btr-90", Kind::kTracked}, {"bmp2", Kind::kTracked}, {"bmp-2", Kind::kTracked},
+    {"aav", Kind::kTracked}, {"9k22", Kind::kTracked}, {"tunguska", Kind::kTracked}, {"m1128", Kind::kTracked}, {"sprut", Kind::kTracked},
+    // Helicopters.
+    {"ah1z", Kind::kHelicopter}, {"mi28", Kind::kHelicopter}, {"mi-28", Kind::kHelicopter}, {"ah6", Kind::kHelicopter}, {"z-11", Kind::kHelicopter},
+    {"z11", Kind::kHelicopter}, {"venom", Kind::kHelicopter}, {"uh1y", Kind::kHelicopter}, {"ka-60", Kind::kHelicopter}, {"ka60", Kind::kHelicopter},
+    // Jets.
+    {"f16", Kind::kJet}, {"f18", Kind::kJet}, {"f35", Kind::kJet}, {"a10", Kind::kJet}, {"a-10", Kind::kJet}, {"su-25", Kind::kJet}, {"su25", Kind::kJet},
+    {"su-35", Kind::kJet}, {"su35", Kind::kJet},
+    // Wheels.
+    {"growler", Kind::kCar}, {"vdv", Kind::kCar}, {"humvee", Kind::kCar}, {"hmmwv", Kind::kCar}, {"vodnik", Kind::kCar}, {"rhib", Kind::kCar},
+    {"dpv", Kind::kCar}, {"skidloader", Kind::kCar},
+};
+
+// controls: he controls the vehicle he sits in (seatread::Seat::controls); entry 0 the driver.
+inline Kind KindOf(const char* name, int entry, bool controls) {
+    if (!name || !controls || entry != 0)
+        return Kind::kNone;
+    for (const Named& n : kNames)
+        if (Has(name, n.part))
+            return n.kind;
+    return Kind::kNone;
+}
+// The seats whose picture rides whole with the vehicle. Not an armoured driver's: his camera is the turret's, which turns with the gun.
+inline bool Rides(Kind k) { return k == Kind::kCar || k == Kind::kBike || k == Kind::kHelicopter || k == Kind::kJet; }
+
+// ------------------------------------------------------------------- the ride -------------------------------------------------------------------
+
+// Where the player sat down: the vehicle's straight ahead and its eye, in the room.
+struct Ride {
+    bool on = false;
+    float yaw = 0.0f;
+    V at;
+};
+// The head's place taken as he sits down, and again after a recenter; kept while it lasts. headYaw: turning left positive. True as it's taken.
+inline bool StepRide(Ride& r, bool riding, bool again, float headYaw, V head, bool tracked) {
+    if (!riding) {
+        r = {};
+        return false;
+    }
+    if (r.on && !again)
+        return false;
+    if (!tracked || !std::isfinite(headYaw) || !std::isfinite(Length(head))) {
+        return false;  // (not known this frame: at the next)
+    }
+    r.on = true, r.yaw = headYaw, r.at = head;
+    return true;
+}
+// A place and a turn of the room in the seat's axes: from the eye as he sat down, -z the vehicle's ahead.
+inline V ToSeat(const Ride& r, V p) { return Rotate(YawTurn(-r.yaw), p - r.at); }
+inline Q ToSeat(const Ride& r, Q q) { return Mul(YawTurn(-r.yaw), q); }
+
+// How far the head may go from the seat's eye (metres): past it the picture stays, so nobody leans out through the vehicle's skin.
+constexpr float kLeanMost = 0.5f;
+// The head's move in the seat put on the vehicle's camera (rows right, up, back, four floats each, as the game built it): the world's.
+inline void LeanWorld(const float* rows, V seat, float* world) {
+    const float reach = Length(seat);
+    if (!std::isfinite(reach)) {
+        world[0] = world[1] = world[2] = 0.0f;
+        return;
+    }
+    if (reach > kLeanMost)
+        seat = seat * (kLeanMost / reach);
+    for (int i = 0; i < 3; ++i)
+        world[i] = seat.x * rows[i] + seat.y * rows[4 + i] + seat.z * rows[8 + i];
+}
+
+// ------------------------------------------------------------------- the hands ------------------------------------------------------------------
+
+// One hand in the seat's axes.
+struct Hand {
+    bool tracked = false;
+    float squeeze = 0.0f;
+    V at;
+    Q turn;
+};
+// A grip closed past kClose and open under kOpen; fresh the frame it closes. A hand that came into the seat closed has closed on nothing.
+constexpr float kClose = 0.6f, kOpen = 0.4f;
+struct Grip {
+    bool closed = false, known = false;
+};
+inline bool StepGrip(Grip& g, const Hand& h) {
+    const bool was = g.closed;
+    g.closed = h.tracked && Finite(h.squeeze) > (was ? kOpen : kClose);
+    const bool fresh = g.closed && !was && g.known;
+    g.known = true;
+    return fresh;
+}
+
+struct Box {
+    V least, most;
+};
+inline bool In(const Box& b, V p) {
+    return p.x >= b.least.x && p.x <= b.most.x && p.y >= b.least.y && p.y <= b.most.y && p.z >= b.least.z && p.z <= b.most.z;
+}
+
+struct WheelConfig {
+    V centre{0.0f, -0.35f, -0.42f};  // from the eye; each vehicle's own not measured, so two hands on it show where it is
+    float rake = 25.0f * kDeg;       // its top leans away from the driver
+    float reach = 0.34f;             // a hand closes on it within this of its middle
+    float least = 0.05f;             // a hand nearer the middle than this turns nothing
+    float lock = 135.0f * kDeg;      // turned this far, the game's whole steering
+    float back = 300.0f * kDeg;      // its way back to straight, a second
+};
+struct Wheel {
+    V centre;
+    bool have = false;
+    bool held[2] = {};
+    bool pair = false;
+    bool placed = false;  // its middle taken from the hands, till both let go
+    float hand[2] = {}, line = 0.0f;
+    float angle = 0.0f;  // turning left positive
+};
+// A place on the wheel's own face: right, and up along its rake.
+inline void OnFace(const WheelConfig& c, V from, float& right, float& up) {
+    right = from.x;
+    up = from.y * std::cos(c.rake) - from.z * std::sin(c.rake);
+}
+// fresh: a grip closed this frame. Returns the steering, right positive.
+inline float StepWheel(Wheel& w, const WheelConfig& c, const Hand (&hands)[2], const Grip (&grips)[2], const bool (&fresh)[2], float dt) {
+    if (!w.have)
+        w.centre = c.centre, w.have = true;
+    float right[2], up[2], turn = 0.0f;
+    bool was[2] = {w.held[0], w.held[1]};
+    for (int h = 0; h < 2; ++h) {
+        if (!grips[h].closed)
+            w.held[h] = false;
+        else if (fresh[h] && Length(hands[h].at - w.centre) <= c.reach)
+            w.held[h] = true;
+    }
+    const bool pair = w.held[0] && w.held[1];
+    if (pair && !w.placed) {
+        // Both on it: its middle is between them, whatever the drawn wheel's place. Only the first time since it was free: hand over hand the two
+        // meet on one side of it, and their middle is not its own.
+        w.centre = (hands[0].at + hands[1].at) * 0.5f;
+        w.placed = true;
+    }
+    for (int h = 0; h < 2; ++h)
+        OnFace(c, hands[h].at - w.centre, right[h], up[h]);
+    if (pair) {
+        const float line = std::atan2(up[1] - up[0], right[1] - right[0]);
+        if (w.pair)
+            turn = Wrap(line - w.line);
+        w.line = line;
+    }
+    for (int h = 0; h < 2; ++h) {
+        const bool usable = w.held[h] && std::hypot(right[h], up[h]) >= c.least;
+        const float around = usable ? std::atan2(up[h], right[h]) : 0.0f;
+        if (usable && was[h] && !pair && !w.pair)
+            turn = Wrap(around - w.hand[h]);
+        w.hand[h] = usable ? around : w.hand[h];
+    }
+    w.pair = pair;
+    if (w.held[0] || w.held[1]) {
+        w.angle = std::clamp(w.angle + Finite(turn), -c.lock, c.lock);
+    } else {
+        const float back = std::min(std::fabs(w.angle), c.back * dt);
+        w.angle -= w.angle > 0.0f ? back : -back;
+        w.centre = c.centre;
+        w.placed = false;
+    }
+    return -w.angle / c.lock;
+}
+
+// Handlebars: the line from the left hand to the right one, seen from above, against the seat's own right.
+struct Bars {
+    bool held = false;
+    float from = 0.0f;
+};
+constexpr float kBarsMost = 35.0f * kDeg;
+inline float StepBars(Bars& b, const Hand (&hands)[2], const Grip (&grips)[2]) {
+    const V line = hands[1].at - hands[0].at;
+    if (!grips[0].closed || !grips[1].closed || std::hypot(line.x, line.z) < 0.15f) {
+        b.held = false;
+        return 0.0f;
+    }
+    // (Turned right, the right hand comes back towards the rider: +z.)
+    const float yaw = std::atan2(line.z, line.x);
+    if (!b.held)
+        b.held = true, b.from = yaw;
+    return std::clamp(Wrap(yaw - b.from) / kBarsMost, -1.0f, 1.0f);
+}
+
+// A flight stick: how far the hand has tipped since it closed. forward and right, each -1 to 1.
+struct Stick {
+    bool held = false;
+    Q from;
+};
+constexpr Box kStickBox{{-0.35f, -0.95f, -0.75f}, {0.50f, -0.12f, 0.12f}};
+constexpr float kStickDead = 1.5f * kDeg, kStickMost = 22.0f * kDeg, kStickCurve = 0.35f;
+// Nothing in the dead zone, all at most, finer near the middle.
+inline float StickShape(float angle) {
+    const float a = std::fabs(Finite(angle));
+    if (a <= kStickDead)
+        return 0.0f;
+    const float s = std::min(1.0f, (a - kStickDead) / (kStickMost - kStickDead));
+    const float out = s * (1.0f - kStickCurve) + s * s * s * kStickCurve;
+    return angle < 0.0f ? -out : out;
+}
+inline void StepStick(Stick& s, const Hand& hand, const Grip& grip, bool fresh, float& forward, float& right) {
+    forward = right = 0.0f;
+    if (!grip.closed)
+        s.held = false;
+    else if (fresh && In(kStickBox, hand.at))
+        s.held = true, s.from = hand.turn;
+    if (!s.held)
+        return;
+    const V up = Rotate(Mul(hand.turn, Conj(s.from)), {0.0f, 1.0f, 0.0f});
+    forward = StickShape(std::atan2(-up.z, up.y));
+    right = StickShape(std::atan2(up.x, up.y));
+}
+
+// A lever that stays where it's left: -1 to 1, a notch at 0.
+struct Lever {
+    bool held = false;
+    float hand = 0.0f, from = 0.0f;
+    float at = 0.0f;
+};
+constexpr Box kLeverBox{{-0.70f, -0.95f, -0.70f}, {0.10f, -0.12f, 0.25f}};
+constexpr float kLeverTravel = 0.15f;  // metres from the notch to either end
+constexpr float kNotch = 0.10f;
+// raised: up is more (a collective); else ahead is more (a throttle).
+inline float StepLever(Lever& l, const Hand& hand, const Grip& grip, bool fresh, bool raised) {
+    const float along = raised ? hand.at.y : -hand.at.z;
+    if (!grip.closed)
+        l.held = false;
+    else if (fresh && In(kLeverBox, hand.at))
+        l.held = true, l.hand = along, l.from = l.at;
+    if (l.held)
+        l.at = std::clamp(l.from + Finite(along - l.hand) / kLeverTravel, -1.0f, 1.0f);
+    return std::fabs(l.at) < kNotch ? 0.0f : l.at;
+}
+
+// ------------------------------------------------------------------ all of it -------------------------------------------------------------------
+
+struct Input {
+    Hand hand[2];                     // left, right, in the seat's axes
+    float trigger[2] = {};
+    float leftX = 0.0f, leftY = 0.0f, rightX = 0.0f, rightY = 0.0f;  // the thumbsticks
+    float dt = 0.0f;
+    bool invertPitch = false;
+};
+struct Out {
+    bool on = false;             // the game's sticks are these
+    float leftX = 0.0f, leftY = 0.0f, rightX = 0.0f, rightY = 0.0f;
+    bool look = false;           // rightX and rightY are the vehicle's (else the right stick isn't sent)
+    bool fire = true;            // the right trigger is still the gun's
+    bool took[2] = {}, left[2] = {};  // a hand closed on a control, or let go of one, this frame (its click)
+    bool notch = false;          // the lever came into its notch in the hand
+};
+struct State {
+    Kind kind = Kind::kNone;
+    Grip grip[2];
+    Wheel wheel;
+    Bars bars;
+    Stick stick;
+    Lever lever;
+    bool holds[2] = {};
+    bool notched = true;
+};
+constexpr float kThumbDead = 0.12f, kPedalDead = 0.05f;
+inline float Thumb(float v) {
+    const float a = std::fabs(Unit(v));
+    return a <= kThumbDead ? 0.0f : std::copysign((a - kThumbDead) / (1.0f - kThumbDead), v);
+}
+inline float Pedal(float v) {
+    const float a = std::clamp(Finite(v), 0.0f, 1.0f);
+    return a <= kPedalDead ? 0.0f : (a - kPedalDead) / (1.0f - kPedalDead);
+}
+// The larger of the two: a thumbstick left alone never takes away from a control.
+inline float Either(float a, float b) { return std::fabs(a) >= std::fabs(b) ? a : b; }
+
+// A grip closed in the cockpit is the cockpit's till it opens, also once he has got out: the places on the body (the sling, the hip, the knife, the
+// grenade) lie where the stick and the lever are taken, and a hand still closed as he stands beside the vehicle takes nothing there either.
+struct OwnGrip {
+    bool own = false;
+    bool Step(bool rides, bool closed) {
+        own = rides || (own && closed);
+        return own;
+    }
+};
+
+// The two numbers as a pad's stick, past the game's own dead zone (0 to 1 of the range) as soon as either moves. Each axis goes to its own end, unlike
+// a thumb's round one: all of the throttle takes nothing from the steering.
+inline void PadStick(float x, float y, float dead, float& outX, float& outY) {
+    x = Unit(x), y = Unit(y);
+    const float most = std::max(std::fabs(x), std::fabs(y));
+    const float scale = most > 0.001f ? (dead + (1.0f - dead) * most) / most : 0.0f;
+    outX = Unit(x * scale), outY = Unit(y * scale);
+}
+
+inline Out Step(State& s, Kind kind, const Input& in) {
+    Out out;
+    if (kind != s.kind) {
+        s = {};
+        s.kind = kind;
+    }
+    if (kind == Kind::kNone)
+        return out;
+    const float dt = std::clamp(Finite(in.dt), 0.0f, 0.1f);
+    bool fresh[2];
+    for (int h = 0; h < 2; ++h)
+        fresh[h] = StepGrip(s.grip[h], in.hand[h]);
+    bool holds[2] = {};
+    out.on = true;
+    out.leftX = Thumb(in.leftX), out.leftY = Thumb(in.leftY);
+    switch (kind) {
+    case Kind::kCar:
+    case Kind::kBike: {
+        float steer = 0.0f;
+        if (kind == Kind::kCar) {
+            steer = StepWheel(s.wheel, WheelConfig{}, in.hand, s.grip, fresh, dt);
+            holds[0] = s.wheel.held[0], holds[1] = s.wheel.held[1];
+        } else {
+            steer = StepBars(s.bars, in.hand, s.grip);
+            holds[0] = holds[1] = s.bars.held;
+        }
+        out.leftX = holds[0] || holds[1] ? steer : Either(out.leftX, steer);
+        out.leftY = Either(Pedal(in.trigger[1]) - Pedal(in.trigger[0]), out.leftY);
+        out.fire = false;  // (the right trigger is the throttle)
+        break;
+    }
+    case Kind::kHelicopter:
+    case Kind::kJet: {
+        float forward = 0.0f, right = 0.0f;
+        StepStick(s.stick, in.hand[1], s.grip[1], fresh[1], forward, right);
+        const float lever = StepLever(s.lever, in.hand[0], s.grip[0], fresh[0], kind == Kind::kHelicopter);
+        holds[0] = s.lever.held, holds[1] = s.stick.held;
+        const bool notched = lever == 0.0f;
+        out.notch = s.lever.held && notched && !s.notched;
+        s.notched = notched;
+        // The left stick's sideways are the pedals (yaw); its up and down the lever while the thumb pushes.
+        out.leftY = out.leftY != 0.0f ? out.leftY : lever;
+        // Ahead on the stick puts the nose down: the pad's stick pushed up, as the game has it unless inverted.
+        const float pitch = Either(forward, Thumb(in.rightY));
+        out.rightX = Either(right, Thumb(in.rightX));
+        out.rightY = in.invertPitch ? -pitch : pitch;
+        out.look = true;
+        break;
+    }
+    case Kind::kTracked:
+    case Kind::kNone: break;
+    }
+    for (int h = 0; h < 2; ++h) {
+        out.took[h] = holds[h] && !s.holds[h];
+        out.left[h] = !holds[h] && s.holds[h];
+        s.holds[h] = holds[h];
+    }
+    out.leftX = Unit(out.leftX), out.leftY = Unit(out.leftY), out.rightX = Unit(out.rightX), out.rightY = Unit(out.rightY);
+    return out;
+}
+
+}  // namespace cockpit

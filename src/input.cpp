@@ -3938,6 +3938,8 @@ Walk WalkStick(XrSession session) {
     return w;
 }
 
+#include "input_cockpit.inl"
+
 // The stick walking with another window in front, said as it begins and ends.
 void SayWalkBehind(bool behind) {
     static bool s_behind = false;
@@ -5328,7 +5330,8 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
         ReleaseAll();
         // The game reads its pad with its window behind another (pad::GlobalInputOn: its UseGlobalGamePadInput set): the left stick walks on through
         // the pad's stick. The buttons wait for the game's window (keys and clicks go to the window in front).
-        const bool behind = pad::GlobalInputOn() && config::Get().analogMove;
+        // (Not in a vehicle's cockpit: nothing drives on with nobody at the game.)
+        const bool behind = pad::GlobalInputOn() && config::Get().analogMove && mountseat::Cockpit() == cockpit::Kind::kNone;
         if (behind) {
             const Walk walk = WalkStick(session);
             pad::SetMove(walk.x, walk.y);
@@ -5384,7 +5387,10 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
     // Multiplayer's own actions (mpactions.h, #41), together mode only and never in a gun's seat: spot from the free left hand pointed and its trigger
     // pulled (judged before the mappings, so that pull is never the zoom, not even for a frame), the quick knife from a thrust of the gun hand. Both
     // against the head the hands were last placed from (NoteHead, a frame old); with no head in the last 0.2 s, neither.
-    const bool mpTogether = togetherpolicy::Current() == togetherpolicy::Mode::kTogether && !seated;
+    // (Nor with the hands on a vehicle's controls, cockpit.h: the left trigger is its brake.)
+    const cockpit::Kind cabin = mountseat::Cockpit();
+    const bool drives = cabin == cockpit::Kind::kCar || cabin == cockpit::Kind::kBike;
+    const bool mpTogether = togetherpolicy::Current() == togetherpolicy::Mode::kTogether && !seated && !cockpit::Rides(cabin);
     bool boardWanted = false;  // (the pick input held: the scoreboard, after the mappings)
     {
         const ULONGLONG nowMs = GetTickCount64();
@@ -5490,6 +5496,8 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
             down = true;
         if (seated && m.action != &g_fire && m.action != &g_use)
             down = false;
+        if (drives && (m.action == &g_fire || m.action == &g_ads))
+            down = false;  // (the right trigger is the throttle, the left the brake)
         if (m.action == &g_sprint && down)
             g_sprintAt = GetTickCount64();
         if (m.action == &g_sprint)
@@ -5518,7 +5526,7 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
             if (!clutchKey && g_crouchForClutch)
                 g_clutchUpAt = at;
             g_crouchForClutch = clutchKey;
-            const bool head = !seated && headmove::CrouchWanted() && (headWas ? stance::HeadMayHold(g_stanceState)
+            const bool head = !seated && !cockpit::Rides(cabin) && headmove::CrouchWanted() && (headWas ? stance::HeadMayHold(g_stanceState)
                                                                               : stance::HeadMayStart(g_stanceState) && at - g_clutchUpAt >= 100);
             down = head || clutchKey;
             // (Not pressed while the pause menu's Escape is down, 0.1 s at most, when the crouch key is Ctrl or Alt: going down with it, it made Ctrl+Esc,
@@ -5722,13 +5730,14 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
     // The left stick walks where the head faces (user, 2026-10-30: not where the gun points), into the game as a controller's left stick (pad.cpp),
     // or as W/A/S/D. In a climb on the stick (the game reads its Throttle: QteStep's g_climbNow) its own forward goes in unturned, and the head walks
     // nothing (WalkStick: inputrules::GameMove).
-    const Walk walk = WalkStick(session);
+    Walk walk = WalkStick(session);
+    CockpitStep(session, walk);  // (in a vehicle's cockpit the sticks are the vehicle's: the hands and thumbs by cockpit.h's rules)
     const inputrules::MoveOut& mo = walk.mo;
     const float gameX = walk.x, gameY = walk.y;
     // The keys when the game isn't reading the stick (pad.cpp); none with another window in front, which they'd
     // type into (any held one is let go).
     const bool focus = GameHasFocus();
-    const bool analog = config::Get().analogMove && focus && pad::SetMove(gameX, gameY);
+    const bool analog = config::Get().analogMove && focus && pad::SetMove(gameX, gameY, cockpit::Rides(cabin));
     const bool keys = focus && !analog;
     bool want[4] = {keys && mo.y > 0.5f, keys && mo.y < -0.5f, keys && mo.x < -0.5f, keys && mo.x > 0.5f};
     NoteClimb(mo, gameY, analog, g_moveTurn);
@@ -5746,6 +5755,8 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
         const xrprofiles::Pad pad = xrprofiles::PadTurn(rightStick.x, rightStick.y, g_rightClickNow, kJumpStickMost);
         rightStick = {pad.x, pad.y};
     }
+    if (cockpit::Rides(cabin))
+        rightStick = {0.0f, 0.0f};  // (the head looks about; flying, CockpitStep has it)
     g_stickTurn = rightStick.x;  // turned in UpdateTurn
     // In a gun's seat the stick's down and up do nothing (the level locks the stance, and X is the seat's countermeasures): taken as a cutscene's, a change
     // under way given up, nothing pressed. In a vehicle's seat the player controls the same (mountseat::InVehicle, by seatfix: the Humvee's seat by default; the stance

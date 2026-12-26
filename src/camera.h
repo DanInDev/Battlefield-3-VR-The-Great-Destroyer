@@ -72,6 +72,11 @@ struct ViewTurn {
     // it). The turn's look yaw is then the body's, fixed to the vehicle (haveLook with currentYaw 0).
     bool seat = false;
     float seatEye[3] = {};
+    // Riding in a vehicle's cockpit (cockpit.h): the game's camera is the seat, whole, and the head is put on it in the seat's axes: turned from rideYaw,
+    // the room's yaw he sat down facing, and moved by headPlace less rideAt (views.cpp).
+    bool ride = false;
+    float rideYaw = 0.0f;
+    float rideAt[3] = {};
 };
 // nullptr = off (render cameras keep the game's own direction).
 void SetViewTurn(const ViewTurn* turn);
@@ -253,6 +258,9 @@ float HeadWaveYaw();
 bool FrameBody(float* right, float* back, bool& scripted, ViewTurn& turn);
 // The head's place moved this build's main camera so far (headmove.h): for the body lock's views (BodyTurn::move).
 void NoteBodyMove(const float* move);
+// Riding in a vehicle's cockpit in the frame being built (ViewTurn::ride): the head's move from the seat's eye in the seat's axes (metres; none while the
+// headset doesn't know its place). The view builder's thread.
+bool FrameRide(float seat[3]);
 // The latest frame's first camera turned (the left eye's): its yaw as the game built it and the yaw the turn
 // took out of it (radians; shown = camera + taken - head, in the look yaw's sense); for a scripted camera (a
 // cutscene's or a ride's), its yaw as made level and its scene's straight ahead taken out (sceneview.h; nothing with

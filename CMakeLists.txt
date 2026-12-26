@@ -701,6 +701,13 @@ target_compile_definitions(stancetest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 add_executable(mountguntest tools/mountguntest.cpp)
 target_compile_definitions(mountguntest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 
+# A vehicle driven and flown by hand (src/cockpit.h, header only, as input.cpp and views.cpp run it): the seat told from the vehicle's name (a name not
+# known is no cockpit), the ride (the vehicle's camera whole with the head on it through viewturn.h's own Turn, a lean in a banked and an upturned
+# cabin), the wheel (both hands, one, hand over hand, let go, a fist brought to it closed, a controller lost), the bars, the flight stick (every way it
+# tips, a twist, a tremble), the lever that stays and its notch, the thumbsticks beside them, and numbers gone wrong.
+add_executable(cockpittest tools/cockpittest.cpp)
+target_compile_definitions(cockpittest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+
 # The game's quick-time events on the grips (src/qte.h, header only, as input.cpp runs it) on scripted frames at 72 Hz: nothing held in ordinary play,
 # a fresh squeeze of either grip in a scripted moment holding the six inputs till it's let go, a grip held as the moment began pressing nothing, everything
 # let go the frame the moment ends, a flick's 120 ms, the game's turn of the look with and without a gun in hand, bf3 not in front, "qte 0", a grip not

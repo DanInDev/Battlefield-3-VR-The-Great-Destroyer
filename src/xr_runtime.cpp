@@ -3298,6 +3298,7 @@ void BuildStereo(ID3D11Texture2D* back, const D3D11_TEXTURE2D_DESC& desc, XrTime
         static int s_viewMode = -1;  // the last frame's ViewMode
         // Started again (a recenter, a mode switch: ResetEyes) or without the view turn (the head aiming): a body
         // from before is stale, so the next look starts from the game's camera, as before.
+        const bool bodyStale = g_bodyStale;  // (a recenter: the ride's straight ahead taken again)
         if (g_bodyStale || !useHand) {
             s_haveBody = false;
             s_viewMode = -1;
@@ -3328,8 +3329,22 @@ void BuildStereo(ID3D11Texture2D* back, const D3D11_TEXTURE2D_DESC& desc, XrTime
                                     : aim::Source::kRightController,
                         aimRightDeg, aimUpDeg, config::Get().maxAimOffsetDeg, aimClamped, !(g_cutscene || seated));
         mountseat::View seatView;
-        if (g_cutscene || seated) {
-            aim::Forget(seated ? "the gunner's seat: the game locks the look to it" : nullptr);
+        // In a vehicle's cockpit (cockpit.h) the look aims nothing either: the vehicle's camera is the seat, the head put on it, no mouse sent.
+        static bool s_rode = false;
+        const bool rides = useHand && !g_cutscene && cockpit::Rides(mountseat::Cockpit());
+        cockpit::Ride ride;
+        {
+            constexpr XrViewStateFlags kHeadKnown = XR_VIEW_STATE_POSITION_VALID_BIT | XR_VIEW_STATE_POSITION_TRACKED_BIT;
+            const float place[3] = {(a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2};
+            float faceYaw = 0.0f, facePitch = 0.0f;
+            LookAngles(facing, faceYaw, facePitch);
+            ride = mountseat::StepRide(rides, bodyStale, faceYaw, place, g_replay.thisFrame || (viewState.viewStateFlags & kHeadKnown) == kHeadKnown);
+        }
+        if (s_rode && !rides)
+            headmove::NoteRecentered();  // (out of it: the soldier stands under the head where he got out)
+        s_rode = rides;
+        if (g_cutscene || seated || rides) {
+            aim::Forget(rides ? "a vehicle's cockpit: the picture rides with it" : seated ? "the gunner's seat: the game locks the look to it" : nullptr);
             g_turnDirect = false;
             if (seated) {
                 mountseat::NoteStickTurn(stick);
@@ -3409,6 +3424,8 @@ void BuildStereo(ID3D11Texture2D* back, const D3D11_TEXTURE2D_DESC& desc, XrTime
                 s_heldYaw = shownTaken;
             else if (g_scriptedLogged && camera::SceneFacing(g_sceneNumber, sceneHeld))
                 s_heldYaw = sceneHeld;
+            if (ride.on)
+                s_heldYaw = ride.yaw;  // (the yaw the picture takes out: on foot again the view goes on from it)
             if (shown)
                 s_body = std::remainder(shownCamera + s_heldYaw, 2 * kPi);
             s_viewMode = kViewFollow;
@@ -3470,6 +3487,9 @@ void BuildStereo(ID3D11Texture2D* back, const D3D11_TEXTURE2D_DESC& desc, XrTime
             turn.smoothHead[0] = facing.x, turn.smoothHead[1] = facing.y, turn.smoothHead[2] = facing.z, turn.smoothHead[3] = facing.w;
             turn.currentYaw = viewYaw;
             turn.seat = seatView.on;
+            turn.ride = ride.on;
+            turn.rideYaw = ride.yaw;
+            turn.rideAt[0] = ride.at.x, turn.rideAt[1] = ride.at.y, turn.rideAt[2] = ride.at.z;
             for (int i = 0; i < 3; ++i)
                 turn.seatEye[i] = seatView.eye[i];
             g_viewTurnOn = true;

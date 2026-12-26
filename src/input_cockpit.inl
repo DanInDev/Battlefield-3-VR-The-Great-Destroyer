@@ -1,0 +1,48 @@
+// A vehicle's cockpit in input.cpp (cockpit.h's rules, docs/VEHICLES.md): the hands, triggers and thumbsticks as read this frame become the game's own
+// two pad sticks. Included in input.cpp's unnamed namespace, after WalkStick. Render thread.
+void CockpitStep(XrSession session, Walk& walk) {
+    static cockpit::State s_state;
+    static double s_at = 0.0;
+    const cockpit::Kind kind = mountseat::Cockpit();
+    const double now = NowMs();
+    cockpit::Input in;
+    in.dt = static_cast<float>(std::clamp((now - s_at) / 1000.0, 0.0, 0.1));
+    s_at = now;
+    if (kind == cockpit::Kind::kNone) {
+        cockpit::Step(s_state, kind, in);
+        return;
+    }
+    const cockpit::Ride& ride = mountseat::RideNow();
+    const float squeeze[2] = {g_leftSqueeze, g_rightSqueeze};
+    for (int h = 0; h < 2; ++h) {
+        const XrPosef& p = g_handPoses[h];
+        in.hand[h].tracked = ride.on && g_handTracked[h];
+        in.hand[h].squeeze = squeeze[h];
+        in.hand[h].at = cockpit::ToSeat(ride, cockpit::V{p.position.x, p.position.y, p.position.z});
+        in.hand[h].turn = cockpit::ToSeat(ride, cockpit::Q{p.orientation.x, p.orientation.y, p.orientation.z, p.orientation.w});
+    }
+    in.trigger[0] = g_leftTrigger, in.trigger[1] = g_rightTriggerNow;
+    const XrVector2f left = Stick(session, g_move), right = Stick(session, g_turn);
+    in.leftX = left.x, in.leftY = left.y, in.rightX = right.x, in.rightY = right.y;
+    in.invertPitch = config::Get().vehicleInvertPitch;
+    const cockpit::Out out = cockpit::Step(s_state, kind, in);
+    // (The keys' fallback reads mo: W, A, S and D past half the way.)
+    walk.x = walk.mo.x = out.leftX;
+    walk.y = walk.mo.y = out.leftY;
+    headmove::NoteStick(false);
+    if (out.look)
+        pad::SetLook(out.rightX, out.rightY);
+    for (int h = 0; h < 2; ++h) {
+        if (out.took[h] || out.left[h])
+            Log("Cockpit: the %s hand %s the controls", h ? "right" : "left", out.took[h] ? "takes" : "lets go of");
+        if (out.took[h])
+            input::Buzz(h, 0.6f, 0.03f);
+    }
+    if (out.notch)
+        input::Buzz(0, 0.4f, 0.02f);
+    static double s_saidAt = 0.0;
+    if (now - s_saidAt >= 1000.0) {
+        s_saidAt = now;
+        Log("Cockpit: the game's sticks: left %.2f %.2f, right %.2f %.2f%s", out.leftX, out.leftY, out.rightX, out.rightY, out.look ? "" : " (the right not sent)");
+    }
+}

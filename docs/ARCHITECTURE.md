@@ -67,6 +67,7 @@ About 230 files in `src/`; each header's first comment says what it is. Grouped:
 | Things in the world | `loose.*`, `ground.*`, `stood.h`, `bodyfit.h`, `gunbody.h`, `gunbodies.h`, `gunhost.*`, `hostrules.h`, `pickups.*`, `pickrules.h`, `pickparts*`, `casings.*`, `magsound.h`, `sounds.*`, `footsteps.*`, `bodies.*` | `gunhost` re-issues a gun's kept draws elsewhere (BF4-VR's `extra_mesh`) |
 | Recoil, firing | `recoil.h`, `recoilguns.h`, `recoilrun.*`, `shotcount.h`, `swayown.h`, `bulletspeed.h` | |
 | Campaign scripts | `qte*.h/.cpp`, `usepoint.h`, `mountgun.h`, `mountseat.*`, `seatread.h`, `poseread.h`, `god.*` | |
+| Vehicles | `cockpit.h`, `input_cockpit.inl`, `mountseat.*` | driving and flying by hand, off by default: [VEHICLES.md](VEHICLES.md) |
 | Together (server play) | `posewire.h`, `posebridge.*`, `gunslots.h`, `bodyzones.h`, `drawrules.h`, `togetherdraw.*`, `holster.h`, `grenadehands.h` | with `server/mods/bfvr-sync` (Lua) and `server/vu-server.ps1` |
 | Research probes | `fpbatch*`, `finder.*`, `scanthread.h`, `freetest.h`, `freeplaces.*`, `heldtest.h`, `headtest.*` | off unless a weapon.txt line says so |
 

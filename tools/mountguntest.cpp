@@ -3207,7 +3207,12 @@ void PlainFixes() {
             // (Since the review of lane-seat4-1202, its second and fourth findings: without its line, or with the file gone, only in the seat told by its
             // vehicle's measured name, the Humvee's; "seatfix 1" every seat whose vehicle the player controls; "seatfix 0" none: mountgun::FixSeat, p4.)
             const bool switchOk = has(seatCpp, "std::atomic<int> g_seatFix{static_cast<int>(mountgun::FixSeats::kOff)};") &&
-                                  has(seatCpp, "    const bool fixes = mountgun::FixSeat(g_seat, fixSeats);\n    g_inVehicle.store(fixes, std::memory_order_relaxed);") &&
+                                  has(seatCpp, "    const bool fixes = mountgun::FixSeat(g_seat, fixSeats);\n") &&
+                                  // (A cockpit's seat too, cockpit.h: only with "[vehicles] cockpit" or weapon.txt's "cockpit 1", off by default.)
+                                  has(seatCpp, "    g_inVehicle.store(fixes || g_cockpit.load(std::memory_order_relaxed) != cockpit::Kind::kNone, "
+                                               "std::memory_order_relaxed);") &&
+                                  has(seatCpp, "        if (mode == 0 || (mode < 0 && !config::Get().vehicleCockpit))\n            kind = cockpit::Kind::kNone;") &&
+                                  has(seatCpp, "std::atomic<int> g_cockpitMode{-1};") && has(ReadSource("src\\config.h"), "bool vehicleCockpit = false;") &&
                                   has(skin, "        if (const char* sf = weaponwords::WordAt(line, \"seatfix\")) {\n            seatFix = 1;") &&
                                   has(skin, "    int seatFix = -1; ") &&
                                   has(skin, "    mountseat::SetSeatFix(seatFix < 0    ? mountgun::FixSeats::kNamed\n"

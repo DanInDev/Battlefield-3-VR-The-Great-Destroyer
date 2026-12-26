@@ -14,6 +14,7 @@
 // default, and then no seat is ever a gun's (Seated() false everywhere: every gate passes everything as before). Said once a run, with the first row a
 // gun lacks.
 
+#include "cockpit.h"
 #include "mountgun.h"
 
 namespace mountseat {
@@ -42,6 +43,15 @@ bool InVehicle();
 // eyes: skin.cpp moves their views to each eye's own place (1), or works it out and says it with nothing moved ("seatarms 2"). 0: off ("seatarms 0", on
 // foot, a ride where he keeps his own soldier, a seat not told by its name without "any", the reader not borne out): as before. Any thread.
 int ArmsMode();
+
+// The cockpit the player sits in (cockpit.h: entry 0 of a vehicle he controls, told by its name; a read missed a moment holds it 0.25 s): kNone on foot,
+// in any other seat, or with it off (bf3vr.ini "[vehicles] cockpit", weapon.txt "cockpit N" over it). InVehicle is true in one. Any thread.
+cockpit::Kind Cockpit();
+// weapon.txt "cockpit N": 1 on, 0 off, -1 (no line) as bf3vr.ini has it.
+void SetCockpit(int mode);
+// The ride (cockpit::StepRide), each frame on the headset's thread before the view is made; again: a recenter. The one input.cpp takes the hands' places by.
+const cockpit::Ride& StepRide(bool riding, bool again, float headYaw, const float head[3], bool tracked);
+const cockpit::Ride& RideNow();
 
 // The right stick's turn this frame while seated (input::TakeTurn's: radians, left positive; xr_runtime.cpp): the body's turn about the ring's axis
 // (mountgun::SeatTurn) for the seat's view. Never the mouse's (mountgun::StickDirect).

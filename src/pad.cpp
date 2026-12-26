@@ -1,6 +1,8 @@
 #include "gamebase.h"
 #include "pad.h"
 
+#include "cockpit.h"
+
 #include <windows.h>
 #include <unknwn.h>
 #include <MinHook.h>
@@ -36,6 +38,8 @@ std::atomic<unsigned> g_rumbleCalls{0}, g_rumbleOn{0};  // (the log's: calls, an
 
 std::atomic<SHORT> g_x{0}, g_y{0};
 std::atomic<ULONGLONG> g_setAt{0};  // when the mod last set the stick (it lets go if that stops)
+std::atomic<SHORT> g_lookX{0}, g_lookY{0};
+std::atomic<ULONGLONG> g_lookAt{0};  // (the right stick's the same)
 // Buttons held on controller 0 for a while (PressButtons): the game's own actions that only a pad has (its keyboard has
 // no key for the grenade launcher under the rifle: the user's profile binds ConceptSwitchToGrenadeLauncher on the pad only).
 std::atomic<WORD> g_buttons{0};
@@ -74,6 +78,10 @@ constexpr int kKicks = 3;
 
 bool Active() {
     return GetTickCount64() - g_setAt.load(std::memory_order_relaxed) < 250;
+}
+bool LookActive() {
+    const ULONGLONG at = g_lookAt.load(std::memory_order_relaxed);
+    return at && GetTickCount64() - at < 250;
 }
 
 // How the game comes to read a controller at all (bf3.exe 1.6, read 2026-11-02): as it starts, IDirectInput8::EnumDevices
@@ -199,13 +207,18 @@ DWORD WINAPI GetState(DWORD index, XINPUT_STATE* state) {
         s_buttonsWere = buttons;
         ++g_packet;
     }
-    if (!active && !buttons && result == ERROR_SUCCESS)
+    const bool looking = LookActive();
+    if (!active && !buttons && !looking && result == ERROR_SUCCESS)
         return result;  // a real controller, the mod's stick not in use
     if (result != ERROR_SUCCESS)
         std::memset(state, 0, sizeof(*state));  // no controller there: only the mod's stick
     state->dwPacketNumber = g_packet.load(std::memory_order_relaxed);
     state->Gamepad.sThumbLX = active ? g_x.load(std::memory_order_relaxed) : SHORT{0};
     state->Gamepad.sThumbLY = active ? g_y.load(std::memory_order_relaxed) : SHORT{0};
+    if (looking) {
+        state->Gamepad.sThumbRX = g_lookX.load(std::memory_order_relaxed);
+        state->Gamepad.sThumbRY = g_lookY.load(std::memory_order_relaxed);
+    }
     state->Gamepad.wButtons |= buttons;
     return ERROR_SUCCESS;
 }
@@ -434,7 +447,24 @@ void Install() {
     HookEnumDevices();
 }
 
-bool SetMove(float x, float y) {
+bool SetLook(float x, float y) {
+    if (!g_tried)
+        g_hooked = Hook();
+    if (!g_hooked)
+        return false;
+    constexpr float kDead = XINPUT_GAMEPAD_RIGHT_THUMB_DEADZONE / 32767.0f;
+    float px = 0.0f, py = 0.0f;
+    cockpit::PadStick(x, y, kDead, px, py);
+    const SHORT sx = static_cast<SHORT>(px * 32767.0f), sy = static_cast<SHORT>(py * 32767.0f);
+    if (g_lookX.exchange(sx) != sx || g_lookY.load() != sy)
+        ++g_packet;
+    g_lookY = sy;
+    const ULONGLONG now = GetTickCount64(), readAt = g_readAt.load(std::memory_order_relaxed);
+    g_lookAt = now;
+    return readAt && now - readAt < kReadWithin;
+}
+
+bool SetMove(float x, float y, bool each) {
     if (!g_tried)
         g_hooked = Hook();
     if (!g_hooked)
@@ -448,6 +478,11 @@ bool SetMove(float x, float y) {
         const float scale = (kGameDeadZone + (1.0f - kGameDeadZone) * std::min(length, 1.0f)) / length * 32767.0f;
         sx = static_cast<SHORT>(std::clamp(x * scale, -32767.0f, 32767.0f));
         sy = static_cast<SHORT>(std::clamp(y * scale, -32767.0f, 32767.0f));
+    }
+    if (each) {
+        float px = 0.0f, py = 0.0f;
+        cockpit::PadStick(x, y, kGameDeadZone, px, py);
+        sx = static_cast<SHORT>(px * 32767.0f), sy = static_cast<SHORT>(py * 32767.0f);
     }
     if (sx != g_x.load() || sy != g_y.load()) {
         g_x = sx;

@@ -338,7 +338,12 @@ inline float Turn(float* m, const camera::ViewTurn& turn, bool scripted, int han
     if (withBody)
         std::memcpy(before, m, sizeof(before));
     float local[4], taken = 0.0f;
-    if (scripted) {
+    if (turn.ride) {
+        // (A vehicle's cockpit, cockpit.h: its camera whole, bank and climb too, so the cabin stands still round the player; the head from where he sat
+        // down facing.)
+        sceneview::SceneLocal(turn.head, turn.rideYaw, local);
+        taken = turn.rideYaw;
+    } else if (scripted) {
         MakeLevel(m, hand, level);
         if (sceneYaw == 0.0f) {
             std::memcpy(local, turn.head, sizeof(local));

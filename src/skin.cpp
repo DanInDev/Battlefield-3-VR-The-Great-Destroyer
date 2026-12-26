@@ -1809,6 +1809,7 @@ void ReadWeaponSelection() {
         grenades::SetProbe(0);  // (grenades by hand's probe lines likewise)
         ammo::SetBulletSpeed(bulletspeed::kDefault, false);  // (the bullets' speed too)
         mountseat::SetGun(false);  // (the gunner's seat as before: "mountgun" off without its line)
+        mountseat::SetCockpit(-1);
         mountseat::SetTurnMost(0.0f);
         mountseat::SetSeatFix(mountgun::FixSeats::kNamed);  // (the plain fixes in the Humvee's gunner seat alone without the line: "seatfix 0" off)
         mountseat::SetSeatArms(1, false);  // (the Humvee gunner's arms for each eye: on by default, "seatarms 0" off)
@@ -2182,6 +2183,7 @@ void ReadWeaponSelection() {
     int pumpByHand = 1;                     // "pumpbyhand": the 870 the mod's, ON unless a line says 0 (the owner tried it, 2026-12-03)
     int mountGun = 0;                       // "mountgun": the gunner's seat steered by the hands, off unless a line says otherwise (likewise)
     float mountTurn = 0.0f;                 // "mountturn": the seat's stick turn, its default unless a line says otherwise (likewise)
+    int cockpitMode = -1;                   // "cockpit": the vehicles' cockpits (cockpit.h) on or off over bf3vr.ini's; -1 without its line
     int seatFix = -1;                       // "seatfix": the plain fixes; -1 without its line (the Humvee's gunner seat alone), 1 every seat he controls, 0 off
     int seatArms = 1;                       // "seatarms": the gunner's own arms placed for each eye in the Humvee's seat (2: said only), ON unless a line says 0
     bool seatArmsAny = false;               // ... "any" after it: in any seat the player controls, not only one told by its vehicle's measured name
@@ -2930,6 +2932,12 @@ void ReadWeaponSelection() {
         if (const char* mg = weaponwords::WordAt(line, "mountgun")) {
             mountGun = 1;
             sscanf_s(mg + 8, "%d", &mountGun);
+            line = next;
+            continue;
+        }
+        if (const char* cp = weaponwords::WordAt(line, "cockpit")) {
+            cockpitMode = 1;
+            sscanf_s(cp + 7, "%d", &cockpitMode);
             line = next;
             continue;
         }
@@ -4661,6 +4669,7 @@ void ReadWeaponSelection() {
                                                     "without a line since the owner tried it, 2026-12-03: docs/research/r870.md, section 9)"
                                                   : "the game's own, as before it (its hold, its pump and its reload: weapon.txt pumpbyhand 0)");
     mountseat::SetGun(mountGun != 0);  // (said as it changes)
+    mountseat::SetCockpit(cockpitMode);
     mountseat::SetTurnMost(mountTurn);
     mountseat::SetSeatFix(seatFix < 0    ? mountgun::FixSeats::kNamed
                           : seatFix != 0 ? mountgun::FixSeats::kEvery
