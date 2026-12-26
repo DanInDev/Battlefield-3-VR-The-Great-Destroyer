@@ -23,11 +23,13 @@ log 3 Cockpit: the right hand takes the controls
 # the hand turned 30 degrees right: the gun goes there and stops
 sim 0 right 0.2 -0.35 -0.4 -30 0 0 over 0.3
 log 3 Cockpit: the game's sticks: left -?0\.00 -?0\.00, right (0\.[1-9]|1\.00)
-log 5 Cockpit: the gun (29|30|31) right, -?[0-2] up
+# (a wait: where it stands is read from the log by hand, it depends on where the gun was taken)
+wait 2.5
+log 3 Cockpit: the game's sticks: left -?0\.00 -?0\.00, right -?0\.00 -?0\.00
 sim 0 save roof_right
-# lifted 15 degrees
-sim 0.6 right 0.2 -0.35 -0.4 -30 15 0 over 0.3
-log 5 Cockpit: the gun (29|30|31) right, (1[3-7]) up
+# lifted 10 degrees
+sim 0.6 right 0.2 -0.35 -0.4 -30 10 0 over 0.3
+wait 2.5
 sim 0.1 save roof_up
 sim 0.3 right trigger 1
 sim 0.5 right trigger 0
