@@ -58,6 +58,7 @@
 #include "skin.h"
 #include "slotkeys.h"
 #include "sounds.h"
+#include "seatswitch.h"
 #include "stance.h"
 #include "togetherdraw.h"
 #include "togetherpolicy.h"
@@ -3410,6 +3411,9 @@ XrPosef g_lastHead{};          // the head as the frame loop last placed the han
 ULONGLONG g_lastHeadAt = 0;    // when (0: never)
 XrTime g_thrustAt = 0;         // the thrust's last step (its seconds)
 bool g_boardDown = false;      // Tab held for the scoreboard
+seatswitch::State g_seatSwitch;
+WORD g_seatKey = 0;             // the seat's key now down (F1 to F8), let go at g_seatUntil
+ULONGLONG g_seatUntil = 0;
 ULONGLONG g_spotUntil = 0, g_meleeUntil = 0;  // a tapped Q / F let go then (0: not down)
 ULONGLONG g_mpSyncAt = 0;      // the session's Sync last stepped these (the bench's test never runs over it)
 bool g_spotHoldsZoom = false;  // the left trigger's pull is the spot's: the zoom (right mouse) held off for it
@@ -3448,6 +3452,10 @@ void MpRelease(bool all) {
     if (g_meleeUntil && (all || now >= g_meleeUntil)) {
         g_meleeUntil = 0;
         SendKey(kLogMelee, false);
+    }
+    if (g_seatUntil && (all || now >= g_seatUntil)) {
+        g_seatUntil = 0;
+        SendKey(g_seatKey, false);
     }
     if (all && g_boardDown) {
         const Sender s("everything let go");
@@ -5452,11 +5460,23 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
             if (YMenuOn())
                 down = g_xForUse || g_kitHold;
         }
-        if (m.action == &g_jump && togetherpolicy::Current() == togetherpolicy::Mode::kTogether && config::Get().togetherAFireMode && !seated) {
+        // (In a vehicle the tap is the next seat, #146: seatswitch.h; held, the reload as on foot.)
+        const int inSeat = togetherpolicy::Current() == togetherpolicy::Mode::kTogether && !seated ? mountseat::SeatIndex() : -1;
+        if (m.action == &g_jump && togetherpolicy::Current() == togetherpolicy::Mode::kTogether && (config::Get().togetherAFireMode || inSeat >= 0) && !seated) {
             const ULONGLONG nowA = GetTickCount64();
             const inputrules::TogetherAOut a = inputrules::StepTogetherA(g_togetherA, down, nowA, true);
+            const seatswitch::Out to = seatswitch::Step(g_seatSwitch, a.fireMode && inSeat >= 0, inSeat, nowA);
+            if (to.seat >= 0 && !g_seatUntil && GameHasFocus()) {
+                const Sender who("the right A");
+                g_seatKey = static_cast<WORD>(0x3B + to.seat);  // (F1 to F8)
+                SendKey(g_seatKey, true);
+                g_seatUntil = nowA + seatswitch::kKeyMs;
+                Log("Input: the right A in a vehicle's seat %d: seat %d asked for (F%d)", inSeat, to.seat, to.seat + 1);
+            }
+            if (to.moved || to.gaveUp)
+                Log("Input: %s seat %d", to.moved ? "moved to" : "no other seat is free: still in", inSeat);
             g_aPressNow = false;  // (never X's while it's the fire mode's)
-            if ((a.fireMode || a.reload) && !g_aTapUntil) {
+            if (((a.fireMode && inSeat < 0) || a.reload) && !g_aTapUntil) {
                 const Sender who("the right A");
                 g_aTapScan = a.fireMode ? kScanV : kScanR;
                 SendKey(g_aTapScan, true);

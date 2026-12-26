@@ -707,6 +707,9 @@ target_compile_definitions(mountguntest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 # tips, a twist, a tremble), the lever that stays and its notch, the thumbsticks beside them, and numbers gone wrong.
 add_executable(cockpittest tools/cockpittest.cpp)
 target_compile_definitions(cockpittest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+# Changing seats in a vehicle with one button (src/seatswitch.h, #146), no game.
+add_executable(seatswitchtest tools/seatswitchtest.cpp)
+target_compile_definitions(seatswitchtest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 
 # The game's quick-time events on the grips (src/qte.h, header only, as input.cpp runs it) on scripted frames at 72 Hz: nothing held in ordinary play,
 # a fresh squeeze of either grip in a scripted moment holding the six inputs till it's let go, a grip held as the moment began pressing nothing, everything
