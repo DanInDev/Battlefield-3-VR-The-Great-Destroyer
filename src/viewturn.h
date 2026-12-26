@@ -95,7 +95,7 @@ inline bool IsScriptedCamera(const float* m) {
 
 // A scripted camera's leftovers taken out, for a seat's own camera that has them too (cockpit::CameraLikeAScenes): then it's the player's kind.
 inline void TakeLeftoversOut(float* m) {
-    if (IsScriptedCamera(m))
+    if (!IsCamera(m) && IsScriptedCamera(m))
         m[3] = m[7] = m[11] = 0.0f;
 }
 
