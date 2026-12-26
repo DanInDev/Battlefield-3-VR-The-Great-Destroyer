@@ -3403,8 +3403,22 @@ void SeatViews() {
         seatbody::Passes other;
         seatbody::BeginFrame(other, 1);
         const seatbody::Placed m = seatbody::PlacePerView(g, &near0, 1, 1, other, true);
+        // ... and in a cockpit seat one from the game's camera or the eyes' middle there, or the body's space looking behind, is left as it is.
+        bool left = true;
+        const double middle[3] = {0.5 * (near0.eye[0][0] + near0.eye[1][0]), 0.5 * (near0.eye[0][1] + near0.eye[1][1]), 0.5 * (near0.eye[0][2] + near0.eye[1][2])};
+        for (const double* from : {static_cast<const double*>(near0.game), middle}) {
+            float h[kPerViewFloats], had[kPerViewFloats];
+            MakePerView(h, near0.rows, from, 3);
+            std::memcpy(had, h, sizeof(had));
+            left = left && seatbody::PlacePerView(h, &near0, 1, 0, other, true, true).verdict == Verdict::kWorldLeft && SameFloats(h, had, kPerViewFloats);
+        }
+        float behind[kPerViewFloats], away[9];
+        for (int i = 0; i < 9; ++i)
+            away[i] = i / 3 == 1 ? sc.build.rows[i] : -sc.build.rows[i];
+        MakePerView(behind, away, fromMiddle, 3);
+        left = left && seatbody::PlacePerView(behind, &sc.build, 1, 0, other, true, true).verdict == Verdict::kOtherRows;
         Report("v1b", "a body's view whose space starts 6 m further off is moved as well; a main view near the middle of the map is still a main view",
-               p.verdict == Verdict::kMoved && m.verdict == Verdict::kMainView && SameFloats(g, was, kPerViewFloats), "%s (its eye %.1f m off); %s",
+               p.verdict == Verdict::kMoved && m.verdict == Verdict::kMainView && SameFloats(g, was, kPerViewFloats) && left, "%s (its eye %.1f m off); %s",
                seatbody::VerdictName(p.verdict), std::fabs(fromMiddle[0]), seatbody::VerdictName(m.verdict));
     }
     {

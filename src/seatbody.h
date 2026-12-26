@@ -509,11 +509,19 @@ inline bool CockpitPlace(const viewturn::BodyView& v, const Build* builds, int c
         out.verdict = Verdict::kOtherRows;
         return false;
     }
+    // (An origin at the world's own is no arms' space: a view in the world, from the game's camera or the eyes' middle, near the middle of the map.)
+    bool world = true;
+    for (int i = 0; i < 3; ++i) {
+        out.origin[i] = builds[b].game[i] - v.eye[i];
+        world = world && std::fabs(out.origin[i]) < 0.6;
+    }
+    if (world) {
+        out.verdict = Verdict::kWorldLeft;
+        return false;
+    }
     out.source = Source::kGame;
     out.build = b;
     out.residual = out.placeOff = 0.0;
-    for (int i = 0; i < 3; ++i)
-        out.origin[i] = builds[b].game[i] - v.eye[i];
     out.rowsSet = !viewturn::RowsAlike(v.rows, builds[b].rows);
     out.rowsAngle = RowsAngle(v.rows, builds[b].rows);
     return true;
