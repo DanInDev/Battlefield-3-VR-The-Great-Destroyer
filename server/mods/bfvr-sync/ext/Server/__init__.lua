@@ -1577,7 +1577,13 @@ RCON:RegisterCommand('bfvr.sync', RemoteCommandFlag.RequiresLogin, function(comm
 			-- (bfvr.sync stand drive <throttle> <steer> [seconds, 5]: the stand-in at a wheel drives, so the bench sees a ride's picture)
 			stand.throttle, stand.steer = tonumber(args[3]) or 0, tonumber(args[4]) or 0
 			stand.driveFor = math.min(tonumber(args[5]) or 5, 30)
-			return { 'OK', string.format('stand drives: throttle %.2f, steer %.2f, for %.0f s', stand.throttle, stand.steer, stand.driveFor) }
+			local driver, held = PlayerManager:GetPlayerByName(STAND), 'nothing'
+			if driver ~= nil and driver.controlledControllable ~= nil then
+				held = string.format('%s, entry %s', driver.controlledControllable.typeInfo.name, tostring(driver.controlledEntryId))
+			end
+			return { 'OK', string.format('stand drives: throttle %.2f, steer %.2f, for %.0f s; it controls %s; its input %s, throttle now %s', stand.throttle,
+				stand.steer, stand.driveFor, held, tostring(driver ~= nil and driver.input ~= nil),
+				tostring(driver ~= nil and driver.input ~= nil and driver.input:GetLevel(EntryInputActionEnum.EIAThrottle))) }
 		end
 		if args[2] == 'move' then
 			-- (bfvr.sync stand move still|sway|crouch|walk [aim pitch, degrees]: the stand-in's own animation made busy, to see how much of
