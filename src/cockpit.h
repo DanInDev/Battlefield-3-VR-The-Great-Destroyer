@@ -153,6 +153,41 @@ inline Aim GunInHull(const float (&hull)[9], float yaw, float pitch) {
     const V f{-std::sin(yaw) * std::cos(pitch), std::sin(pitch), std::cos(yaw) * std::cos(pitch)};
     return AimOf({f.x * hull[0] + f.y * hull[1] + f.z * hull[2], f.x * hull[3] + f.y * hull[4] + f.z * hull[5], f.x * hull[6] + f.y * hull[7] + f.z * hull[8]});
 }
+// A level horizon for who gets queasy ([vehicles] level_horizon, #149): share of the vehicle's pitch and roll taken out of its rows (right, up, back), 0 none,
+// 1 all: the horizon stays level and the cabin tips round him. Its heading stays. Fades out as the nose nears straight up or down (70 to 85 degrees) and as
+// the vehicle nears its side (60 to 90) and over: there is no level that a loop or a roll doesn't jump through.
+inline void Steady(float (&rows)[9], float share) {
+    const V ahead{-rows[6], -rows[7], -rows[8]};
+    const float flat = std::sqrt(ahead.x * ahead.x + ahead.z * ahead.z);
+    const auto fade = [](float v, float none, float full) { return std::clamp((v - none) / (full - none), 0.0f, 1.0f); };
+    share = std::clamp(Finite(share), 0.0f, 1.0f) * fade(flat, 0.087f, 0.34f) * fade(rows[4], 0.0f, 0.5f);
+    if (!(share > 0.0f))
+        return;
+    // The turn from the level rows (same heading) to the vehicle's, as an axis and an angle, and only a part of it kept.
+    const V b{-ahead.x / flat, 0.0f, -ahead.z / flat}, r{b.z, 0.0f, -b.x};
+    const float level[9] = {r.x, r.y, r.z, 0.0f, 1.0f, 0.0f, b.x, b.y, b.z};
+    float t[3][3];  // (each vehicle row in the level frame)
+    for (int i = 0; i < 3; ++i)
+        for (int j = 0; j < 3; ++j)
+            t[i][j] = rows[3 * i] * level[3 * j] + rows[3 * i + 1] * level[3 * j + 1] + rows[3 * i + 2] * level[3 * j + 2];
+    V axis{t[1][2] - t[2][1], t[2][0] - t[0][2], t[0][1] - t[1][0]};
+    const float sine = std::sqrt(axis.x * axis.x + axis.y * axis.y + axis.z * axis.z);
+    if (sine < 1e-5f)
+        return;  // (level already)
+    const float angle = std::atan2(sine, t[0][0] + t[1][1] + t[2][2] - 1.0f) * (1.0f - share);
+    axis = {axis.x / sine, axis.y / sine, axis.z / sine};
+    const float s = std::sin(angle), c = std::cos(angle);
+    for (int i = 0; i < 3; ++i) {
+        // (Rodrigues: the level frame's own axis i turned by that angle, then out into the world.)
+        const V e{i == 0 ? 1.0f : 0.0f, i == 1 ? 1.0f : 0.0f, i == 2 ? 1.0f : 0.0f};
+        const float along = (i == 0 ? axis.x : i == 1 ? axis.y : axis.z) * (1.0f - c);
+        const V n{e.x * c + (axis.y * e.z - axis.z * e.y) * s + axis.x * along, e.y * c + (axis.z * e.x - axis.x * e.z) * s + axis.y * along,
+                  e.z * c + (axis.x * e.y - axis.y * e.x) * s + axis.z * along};
+        for (int k = 0; k < 3; ++k)
+            rows[3 * i + k] = n.x * level[k] + n.y * level[3 + k] + n.z * level[6 + k];
+    }
+}
+
 // Whether these rows are a driver's or a pilot's vehicle at all: his camera looks along it (the game's sway is under 10 degrees). In a vehicle whose first
 // part is something else (a jet's, a boat's weren't looked at) the picture then stays with the game's camera, as before.
 inline bool BodyFits(const float (&hull)[9], float yaw, float pitch) {
