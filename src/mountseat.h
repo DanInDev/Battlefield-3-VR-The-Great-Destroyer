@@ -38,6 +38,8 @@ bool Quiet(mountgun::What w);
 bool InVehicle();
 // In a vehicle's seat, any, where a camera that looks like a cutscene's is the seat's own (cockpit::CameraIsTheSeats). Any thread.
 bool CameraIsTheSeats();
+// At a transport helicopter's door gun (cockpit::DoorSide), its side known.
+bool AtDoor();
 // The player sits in a vehicle's first seat and controls it: its driver, its pilot. Any thread.
 bool Drives();
 

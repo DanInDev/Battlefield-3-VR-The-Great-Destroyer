@@ -31,10 +31,10 @@ void CockpitStep(XrSession session, Walk& walk) {
     const XrVector2f left = Stick(session, g_move), right = Stick(session, g_turn);
     in.leftX = left.x, in.leftY = left.y, in.rightX = right.x, in.rightY = right.y;
     in.invertPitch = config::Get().vehicleInvertPitch;
-    if (float hull[9], yaw = 0.0f, pitch = 0.0f; kind == cockpit::Kind::kGunner && mountseat::Hull(hull) && camera::GameWeaponAngles(yaw, pitch))
-        in.gunKnown = true, in.gun = cockpit::GunInHull(hull, yaw, pitch);
     static cockpit::Slide s_slide;
-    if (float hull[9], yaw = 0.0f, pitch = 0.0f; kind == cockpit::Kind::kHelmet && mountseat::Hull(hull) && camera::SeatCameraAngles(yaw, pitch))
+    if (float hull[9], yaw = 0.0f, pitch = 0.0f; kind == cockpit::Kind::kGunner && mountseat::Hull(hull) && camera::GameWeaponAngles(yaw, pitch))
+        in.gunKnown = true, in.gun = cockpit::GunInHull(hull, yaw, pitch), in.door = mountseat::AtDoor(), in.slide = s_slide.Step(hull, yaw, pitch, in.dt);
+    else if (float hull[9], yaw = 0.0f, pitch = 0.0f; kind == cockpit::Kind::kHelmet && mountseat::Hull(hull) && camera::SeatCameraAngles(yaw, pitch))
         in.gunKnown = true, in.gun = cockpit::GunInHull(hull, yaw, pitch), in.lookKnown = mountseat::Look(in.look), in.slide = s_slide.Step(hull, yaw, pitch, in.dt);
     else
         s_slide = {};

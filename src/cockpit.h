@@ -630,6 +630,7 @@ struct Slide {
         return rate;
     }
 };
+constexpr float kRoofSpeed = 73.0f * kDeg;  // a roof gun's and a door gun's
 constexpr float kChinSpeed = 88.0f * kDeg;  // the Mi-28's gun at full stick, a second (measured)
 
 // A lever that stays where it's left: -1 to 1, a notch at 0.
@@ -666,6 +667,7 @@ struct Input {
     bool lookKnown = false;           // where the head looks in the same axes (a helicopter's gunner's)
     Aim look;
     Aim slide;                        // how fast a gun that stays still in the world slides in those axes, radians a second, the helicopter turning (Slide)
+    bool door = false;                // a door gun: it has stops, and is held still in the world
 };
 struct Out {
     bool on = false;             // the game's sticks are these
@@ -775,7 +777,10 @@ inline Out Step(State& s, Kind kind, const Input& in) {
         // The hand whose grip closes on the gun points it; the right one when both do. The right thumb turns it too.
         float right[2], up[2];
         for (int h = 0; h < 2; ++h) {
-            StepPointed(s.gun[h], in.hand[h], s.grip[h], fresh[h], in.gunKnown, in.gun, true, right[h], up[h]);
+            StepPointed(s.gun[h], in.hand[h], s.grip[h], fresh[h], in.gunKnown, in.gun, !in.door, right[h], up[h]);
+            // (A hand on a door gun keeps it with the helicopter; let go, it stays where it points in the world, as the game has it.)
+            if (in.door && s.gun[h].held && in.gunKnown)
+                right[h] -= Finite(in.slide.right) / kRoofSpeed, up[h] -= Finite(in.slide.up) / kRoofSpeed;
             holds[h] = s.gun[h].held;
         }
         const int h = holds[1] || !holds[0] ? 1 : 0;
