@@ -28,7 +28,7 @@ The plan for driving, flying and gunning in VR, what is built, and what has to b
 | Jet | Right hand the stick, left hand the throttle, which stays where it is left. The left thumb sideways is the rudder. Right trigger fires |
 | Tank, IFV, AA driver | You sit in the turret with the game's sight box standing still before you. The right hand closes on a gunner's grip: tipped to a side it turns the turret, tipped back it lifts the gun, the further the faster. The left thumb drives, the right trigger fires (#142) |
 | A jeep's roof gun (Growler, VDV Buggy) | The jeep stands solid around you and turns with the road; swinging the gun turns only the gun. Close the right hand and point: the gun swings to where the hand points, 73 degrees a second at the most. Right trigger fires (#145) |
-| TOW, Kornet | The launcher's sight tube stands still before your eye and turns with it, as the tank's sight box. The right hand's grip, tipped to a side, turns it, tipped back lifts it, the further the faster. Right trigger fires, and the grip then steers the missile (#148) |
+| TOW, Kornet | The launcher's sight tube stands still before your eye and turns with it, as the tank's sight box. The right hand's grip, tipped to a side, turns it, tipped back lifts it, the further the faster. Right trigger fires; the game guides the missile to where the sight points, so the grip should steer it (not tried) (#148) |
 | Every other seat | As before |
 | Changing seats, on a server | A tap of the right A: the next free seat, round and round. Taken seats are skipped. Holding A is still the reload. With the cockpit off too (#146) |
 
@@ -58,7 +58,7 @@ an ordinary controller's input: the mod writes nothing into the vehicle.
 | Anti-air (LAV-AD) | the grip turns the turret and lifts the gun, the sight box stands still |
 | Roof gun (`tools/scenarios/roofgun.txt`) | 8 of 8: the hand turned 30 degrees and lifted 10, the gun came to rest within a degree of both; the picture stood still meanwhile |
 | Roof gun, the jeep driven round a curve by VR_Stand | the picture turned with the jeep, about 90 degrees over 18 m; with the cockpit off it keeps its direction in the world and the jeep turns under you |
-| TOW (`tools/scenarios/towgrip.txt`) | 11 of 11: the grip turns it, lifts and lowers it, the trigger fires; the tube at one place in every picture |
+| TOW (`tools/scenarios/towgrip.txt`) | the grip turns it both ways, lifts and lowers it; the tube at one place in every picture; a picture shows the missile's sparks after the trigger. The Kornet was not sat in |
 | Getting out of a jeep | the picture faces where the cabin did, the gun is back in the hands within a third of a second, fires, and turning and walking by the sticks work; the aim's own angles are found after 1.6 s |
 | Looking aside in either | the game's sight box has no side walls: past its edge the outside shows |
 

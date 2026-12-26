@@ -1,5 +1,5 @@
 title a TOW launcher turned and lifted by the right hand's grip, the sight tube still in the picture (docs/VEHICLES.md, #148)
-# Caspian Border, a TOW standing free. The pictures: tow_seat (straight), tow_aside (the head turned and leaned), tow_turned, tow_up, tow_fire.
+# Caspian Border, a TOW standing free. The pictures: tow_seat (straight), tow_aside (the head turned and leaned), tow_turned, tow_left, tow_up, tow_fire.
 needs server MP_007
 needs ini holsters\s*=\s*1
 bench set "cockpit 1"
@@ -25,6 +25,10 @@ log 3 Cockpit: the right hand takes the controls
 sim 0 right 0.2 -0.5 -0.3 0 0 -14 over 0.3
 log 4 Cockpit: the game's sticks: left -?0\.00 -?0\.00, right 0\.4\d
 sim 0.8 save tow_turned
+# ... and left
+sim 0 right 0.2 -0.5 -0.3 0 0 14 over 0.3
+log 4 Cockpit: the game's sticks: left -?0\.00 -?0\.00, right -0\.4\d
+sim 0.8 save tow_left
 # tipped back: up
 sim 0 right 0.2 -0.5 -0.3 0 14 0 over 0.3
 log 4 Cockpit: the game's sticks: left -?0\.00 -?0\.00, right -?0\.0\d 0\.4\d
