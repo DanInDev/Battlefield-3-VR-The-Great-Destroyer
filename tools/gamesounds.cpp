@@ -29,6 +29,12 @@
 //   gamesounds --missing        as --mod, but only the clips that aren't in either folder yet, whole (a player who updates the mod in place has the
 //                               older version's clips: only a new gun's are made, none of those there is made again or touched); with none missing
 //                               it says so and ends at once, the game's files not read at all. The same exit codes
+//   gamesounds --parts          the pieces of the game's own meshes the mod draws itself (src/ownmag.h's kParts: the MP7's magazine, for a kit that
+//                               brings none) that aren't there yet, whole, into "parts" beside the sounds folder (src/partsdir.h), and nothing else;
+//                               all there: said, and the game's files not read. Its exit codes as --mod's (2: a piece failed). --mod and --missing make
+//                               them too whenever they read the game, a piece that fails only said there (the exit code stays the clips'). The mod
+//                               runs --parts itself as the game starts when one isn't there (src/sounds.cpp)
+//   gamesounds --parts --list   their names, one a line, and nothing else
 //   gamesounds --where          where --mod would write, and why ("sounds folder: ..."), and nothing else (exit code 4: nowhere)
 //   gamesounds --list           the name of every clip the mod plays (--mod's list), one a line, and nothing else: the game isn't looked for or read
 //   gamesounds --fit <file.wav> <wave>   where in the game's wave (a name as in g_cuts) a clip already cut lies: its place, the correlation and the
@@ -36,11 +42,18 @@
 //   gamesounds --mesh <name> [--seat <count>@<start> <frame bone> <x> <y> <z>]   a mesh's first LOD as the mod's own dumps (mesh_<count>_<start>_*, as weapon.txt
 //                               "dump" writes them) into the --out folder, and nothing else: a mesh the game never drew in a recording (the Saiga 12K's
 //                               magazine: gamesounds --mesh weapons/saiga20k/saiga_20k_regularmag_1p_mesh --seat 14970@0 2 0 0.0989 0.376 --out build)
+//   gamesounds --ant <gun> [--with <mesh>]... [--out <folder>]   a gun's own first-person animations (animations/antanimations/<gun>: tools/antclip.h):
+//                               its package, inflated, as <gun>.ant.bin; and with its meshes named, its reloads, bolt and holds as recordings of
+//                               weapon.txt "allrec"'s format, <gun>_<clip>.bin, the arms with them (docs/research/ant-clips.md; the meshes' dumps: --mesh)
 //   gamesounds --ui <text> [--out <folder>]   the game's interface pieces whose name holds the text, read only: every EBX asset and bundle resource
 //                               named (with its type and size), each resource's payload into <out>\ui\, a texture's header said and its first mip
 //                               written (a .bmp when it's RGBA, BC1 or BC3): the HUD's own sheets and Flash movies (Scaleform GFx: a SWF's tags)
 //   gamesounds --game <folder>  the game's folder (default: found as the EA app and Steam installed it: the registry, then Steam's libraries)
+//   gamesounds --addresses <file>   where the waves the mod cuts from (and every other wave of a gun worked by hand) lie in the game's archives, as
+//                               src/soundaddr.h (tools/soundaddrwrite.h): run again when a new cut's wave isn't in there (tools/soundsinsidetest.cpp says so)
 // Every decode prints its numbers, also into wav\numbers.txt: see Measure and the columns written at the top of that file.
+// (The mod makes its clips itself since 2026-12-22: src/soundtable.cpp takes this file's table alone in, what stands between the GAMESOUNDS_TABLE guards.)
+#ifndef GAMESOUNDS_TABLE
 #include <windows.h>
 #include <algorithm>
 #include <cmath>
@@ -60,7 +73,9 @@
 #include <unordered_map>
 #include <vector>
 
+#include "../src/partsdir.h"
 #include "../src/soundsdir.h"
+#include "antclip.h"
 
 namespace fs = std::filesystem;
 using u8 = uint8_t;
@@ -1044,6 +1059,7 @@ static const std::vector<Gun> g_guns = {
     {"PKP", {"pecheneg", "pkp"}},
     {"870 MCS", {"remington870", "rem870", "870mcs"}},
     {"SCAR-H", {"scar-h", "scar_h", "scarh"}},
+    {"M40A5", {"m40a5"}},
     {"M98B", {"m98b", "m98_b", "model98b", "model_98b"}},
     {"AS Val", {"asval", "as_val"}},
     {"F2000", {"f2000"}},
@@ -1341,29 +1357,82 @@ static bool readChunk(const Guid& id, std::vector<u8>& out) {
 // the MeshSet, a u16 each: dump.txt's "skeleton" line; the Marines', Blackburn's and Dima's arms number the skeleton alike, dimaarms.h). The chunk: the
 // vertex buffer, then the index buffer.
 struct MeshSeat { bool given = false; int count = 0, start = 0, frame = 0; float at[3] = {}; };
-static int writeMesh(const std::string& want, const fs::path& outDir, const MeshSeat& seat) {
+// A mesh as read: its MeshSet, its first LOD's chunk (vertexBytes of vertices, then indexBytes of indices) and that LOD's sections.
+struct MeshSection { u32 count, start, vbOffset, vertices; unsigned stride, bones; u32 skeletonAt; };
+struct MeshFile { std::vector<u8> set, chunk; u32 indexBytes = 0, vertexBytes = 0; std::vector<MeshSection> sections; };
+// "" when it's read; else what's wrong (the name first).
+static std::string readMesh(const std::string& want, MeshFile& m) {
     auto res = g_res.find(lower(want));
-    if (res == g_res.end() || !res->second.hasSha) { printf("--mesh: no resource %s\n", want.c_str()); return 1; }
+    if (res == g_res.end() || !res->second.hasSha) return "no resource " + want;
     auto cat = g_cat.find(res->second.sha);
-    if (cat == g_cat.end()) { printf("--mesh: %s isn't in the catalogue\n", want.c_str()); return 1; }
-    std::vector<u8> raw, set;
+    if (cat == g_cat.end()) return want + " isn't in the catalogue";
+    std::vector<u8> raw, chunkRaw;
     readRaw(cat->second, cat->second.size, raw);
-    try { payloadOf(raw, set, size_t(16) << 20); } catch (const std::exception& e) { printf("--mesh: %s: %s\n", want.c_str(), e.what()); return 1; }
-    const size_t n = set.size();
-    const u32 lod = n >= 0x38 ? le32(set.data() + 0x30) : 0;
-    if (!lod || lod + 0x68 > n) { printf("--mesh: %s: no first LOD in its %zu bytes\n", want.c_str(), n); return 1; }
-    const u32 sections = le32(set.data() + lod + 4), sectionsAt = le32(set.data() + lod + 8);
-    const u32 indexBytes = le32(set.data() + lod + 0x48), vertexBytes = le32(set.data() + lod + 0x4C);
+    try { payloadOf(raw, m.set, size_t(16) << 20); } catch (const std::exception& e) { return want + ": " + e.what(); }
+    const size_t n = m.set.size();
+    const u32 lod = n >= 0x38 ? le32(m.set.data() + 0x30) : 0;
+    if (!lod || lod + 0x68 > n) return want + ": no first LOD in its " + std::to_string(n) + " bytes";
+    const u32 sections = le32(m.set.data() + lod + 4), sectionsAt = le32(m.set.data() + lod + 8);
+    m.indexBytes = le32(m.set.data() + lod + 0x48), m.vertexBytes = le32(m.set.data() + lod + 0x4C);
     Guid id;
-    memcpy(id.b, set.data() + lod + 0x54, 16);
-    if (!sections || sections > 16 || sectionsAt + size_t(sections) * 0x94 > n) { printf("--mesh: %s: its sections don't fit\n", want.c_str()); return 1; }
-    std::vector<u8> chunkRaw, chunk;
-    if (!readChunk(id, chunkRaw)) { printf("--mesh: %s: its chunk %s isn't there\n", want.c_str(), guidText(id).c_str()); return 1; }
-    try { unblock(chunkRaw, chunk, size_t(64) << 20); } catch (const std::exception& e) { printf("--mesh: %s: its chunk: %s\n", want.c_str(), e.what()); return 1; }
-    if (chunk.size() < size_t(vertexBytes) + indexBytes) {
-        printf("--mesh: %s: its chunk %s holds %zu bytes, not its %u and %u\n", want.c_str(), guidText(id).c_str(), chunk.size(), vertexBytes, indexBytes);
-        return 1;
+    memcpy(id.b, m.set.data() + lod + 0x54, 16);
+    if (!sections || sections > 16 || sectionsAt + size_t(sections) * 0x94 > n) return want + ": its sections don't fit";
+    if (!readChunk(id, chunkRaw)) return want + ": its chunk " + guidText(id) + " isn't there";
+    try { unblock(chunkRaw, m.chunk, size_t(64) << 20); } catch (const std::exception& e) { return want + ": its chunk: " + e.what(); }
+    if (m.chunk.size() < size_t(m.vertexBytes) + m.indexBytes)
+        return want + ": its chunk " + guidText(id) + " holds " + std::to_string(m.chunk.size()) + " bytes, not its " + std::to_string(m.vertexBytes) + " and " +
+               std::to_string(m.indexBytes);
+    for (u32 s = 0; s < sections; ++s) {
+        const u8* sec = m.set.data() + sectionsAt + size_t(s) * 0x94;
+        const MeshSection x{le32(sec + 0x14) * 3, le32(sec + 0x18), le32(sec + 0x1C), le32(sec + 0x20), sec[0x24], sec[0x27], le32(sec + 0x28)};
+        if (!x.count || (size_t(x.start) + x.count) * 2 > m.indexBytes || !x.stride || size_t(x.vbOffset) + size_t(x.vertices) * x.stride > m.vertexBytes)
+            return want + ": its section " + std::to_string(s) + " doesn't fit its buffers";
+        m.sections.push_back(x);
     }
+    return "";
+}
+
+// --parts: a piece of the game's meshes the mod draws itself (src/ownmag.h), cut out whole into its file. "" when made; else why not.
+static std::string cutPart(const ownmag::Part& part, const std::wstring& folder) {
+    MeshFile m;
+    if (const std::string no = readMesh(part.mesh, m); !no.empty()) return no;
+    if (m.sections.size() != size_t(ownmag::kSections)) return std::string(part.mesh) + ": " + std::to_string(m.sections.size()) + " sections, not its " + std::to_string(int(ownmag::kSections));
+    for (int s = 0; s < ownmag::kSections; ++s) {
+        const MeshSection& x = m.sections[size_t(s)];
+        const ownmag::Section& want = part.section[s];
+        if (x.count != want.count || x.start != want.start || x.vbOffset != want.vertexOffset || x.vertices != want.vertices || x.stride != want.stride)
+            return std::string(part.mesh) + ": its section " + std::to_string(s) + " is " + std::to_string(x.count) + "/" + std::to_string(x.start) + ", " + std::to_string(x.vertices) +
+                   " vertices, not the mod's " + std::to_string(want.count) + "/" + std::to_string(want.start) + ", " + std::to_string(want.vertices) + " (another version of the game?)";
+    }
+    std::string why;
+    const std::vector<u8> vertices(m.chunk.begin(), m.chunk.begin() + m.vertexBytes), indices(m.chunk.begin() + m.vertexBytes, m.chunk.begin() + m.vertexBytes + m.indexBytes);
+    const std::vector<u8> file = ownmag::Pack(part, vertices, indices, why);
+    if (file.empty()) return std::string(part.mesh) + ": " + why;
+    DWORD e = soundsdir::MakeFolder(folder);
+    if (!e) e = soundsdir::WriteWhole(partsdir::File(folder, part), file.data(), file.size());
+    return e ? "Windows won't let " + shown(partsdir::File(folder, part)) + " be written: " + soundsdir::ErrorWords(e) : "";
+}
+// The ones not there yet in either folder, each into "parts" beside the clips' folder, or the Windows user's own when that can't be written. How many failed.
+static size_t cutParts(const fs::path& modSounds, const std::wstring& sounds) {
+    size_t failed = 0;
+    for (const ownmag::Part* part : ownmag::kParts) {
+        if (partsdir::There(modSounds.wstring(), *part)) continue;
+        std::wstring folder = partsdir::Beside(sounds);
+        std::string no = cutPart(*part, folder);
+        if (const std::wstring user = soundsdir::UserFolder(); !no.empty() && !user.empty() && soundsdir::Lower(partsdir::Beside(user)) != soundsdir::Lower(folder))
+            if (const std::string second = cutPart(*part, partsdir::Beside(user)); second.empty()) { folder = partsdir::Beside(user); no.clear(); }
+        if (no.empty()) printf("--parts: %s made from %s: %s (%zu bytes)\n", part->name, part->mesh, shown(partsdir::File(folder, *part)).c_str(), ownmag::FileBytes(*part));
+        else { printf("--parts: %s FAILED: %s\n", part->name, no.c_str()); ++failed; }
+    }
+    return failed;
+}
+
+static int writeMesh(const std::string& want, const fs::path& outDir, const MeshSeat& seat) {
+    MeshFile m;
+    if (const std::string no = readMesh(want, m); !no.empty()) { printf("--mesh: %s\n", no.c_str()); return 1; }
+    const std::vector<u8>&set = m.set, &chunk = m.chunk;
+    const size_t n = set.size();
+    const u32 indexBytes = m.indexBytes, vertexBytes = m.vertexBytes;
     // Its palette: the identity, or the gun's frame bone moved by the seat.
     float bone[12] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
     if (seat.given) {
@@ -1380,14 +1449,9 @@ static int writeMesh(const std::string& want, const fs::path& outDir, const Mesh
     std::vector<u8> palette(4096, 0);
     for (size_t b = 0; b + 48 <= palette.size(); b += 48) memcpy(palette.data() + b, bone, 48);
     fs::create_directories(outDir);
-    for (u32 s = 0; s < sections; ++s) {
-        const u8* sec = set.data() + sectionsAt + size_t(s) * 0x94;
-        const u32 count = le32(sec + 0x14) * 3, start = le32(sec + 0x18), vbOffset = le32(sec + 0x1C), vertices = le32(sec + 0x20);
-        const unsigned stride = sec[0x24], bones = sec[0x27];
-        if (!count || size_t(start + count) * 2 > indexBytes || !stride || size_t(vbOffset) + size_t(vertices) * stride > vertexBytes) {
-            printf("--mesh: %s: its section %u doesn't fit its buffers\n", want.c_str(), s);
-            return 1;
-        }
+    for (const MeshSection& sec : m.sections) {
+        const u32 count = sec.count, start = sec.start, vbOffset = sec.vbOffset, vertices = sec.vertices;
+        const unsigned stride = sec.stride, bones = sec.bones;
         const std::string base = "mesh_" + std::to_string(count) + "_" + std::to_string(start) + "_";
         auto put = [&](const std::string& tail, const u8* p, size_t size) {
             std::ofstream o(outDir / (base + tail), std::ios::binary);
@@ -1399,7 +1463,7 @@ static int writeMesh(const std::string& want, const fs::path& outDir, const Mesh
                            indexBytes, stride, vbOffset, vertexBytes);
         // Its palette's bones as the skeleton numbers them (the section's list at +0x28, u16 each): "skeleton <count> <bone> ...", the last line (the
         // arms' meshes: dimaarms.h). A reader of the lines above never meets it.
-        const u32 listAt = le32(sec + 0x28);
+        const u32 listAt = sec.skeletonAt;
         if (bones && listAt && size_t(listAt) + size_t(bones) * 2 <= n && at > 0) {
             at += sprintf_s(text + at, sizeof(text) - at, "skeleton %u", bones);
             for (unsigned b = 0; b < bones && at > 0 && size_t(at) + 8 < sizeof(text); ++b)
@@ -1416,6 +1480,49 @@ static int writeMesh(const std::string& want, const fs::path& outDir, const Mesh
                shown(outDir / base).c_str());
     }
     return 0;
+}
+
+// ------------------------------------------------------------------------------------------------------ a gun's own animations
+// --ant <gun>: its AntPackageAsset's StreamingGuid is the chunk its clips are in (tools/antclip.h reads them).
+static int writeAnt(const std::string& gun, const std::vector<std::string>& meshes, const fs::path& outDir) {
+    const auto fail = [&](const std::string& why) { printf("--ant: %s: %s\n", gun.c_str(), why.c_str()); return 1; };
+    std::vector<u8> raw, plain, package;
+    const auto asset = g_ebx.find("animations/antanimations/" + gun);
+    const auto cat = asset == g_ebx.end() ? g_cat.end() : g_cat.find(asset->second.sha);
+    if (cat == g_cat.end() || !readRaw(cat->second, cat->second.size, raw)) return fail("no such animations");
+    Guid id;
+    bool found = false;
+    try {
+        payloadOf(raw, plain, size_t(16) << 20);
+        Ebx e;
+        if (!e.parse(plain.data(), plain.size())) return fail("its asset can't be read");
+        for (const Instance& in : e.instances) {
+            size_t at = 0;
+            if (!found && e.find(in.complex, in.offset, true, keyHash("StreamingGuid"), at) && at + 16 <= e.n) memcpy(id.b, e.d + at, 16), found = true;
+        }
+        if (!found || !readChunk(id, raw)) return fail("its chunk isn't there");
+        unblock(raw, package, size_t(64) << 20);
+    } catch (const std::exception& e) { return fail(e.what()); }
+    fs::create_directories(outDir);
+    const auto put = [&](const std::string& name, const std::vector<u8>& bytes) {
+        std::ofstream o(outDir / name, std::ios::binary);
+        o.write(reinterpret_cast<const char*>(bytes.data()), std::streamsize(bytes.size()));
+        printf("--ant: %s (%zu bytes)%s\n", shown(outDir / name).c_str(), bytes.size(), o ? "" : " COULDN'T BE WRITTEN");
+        return bool(o);
+    };
+    if (!put(gun + ".ant.bin", package)) return 1;
+    std::vector<antclip::Draw> draws;
+    for (const std::string& want : meshes) {
+        MeshFile m;
+        if (const std::string no = readMesh(want, m); !no.empty()) return fail(no);
+        for (const MeshSection& s : m.sections) {
+            draws.push_back({int(s.count), int(s.start), true, {}});
+            for (unsigned b = 0; b < s.bones && size_t(s.skeletonAt) + b * 2 + 2 <= m.set.size(); ++b) draws.back().bones.push_back(le16(m.set.data() + s.skeletonAt + size_t(b) * 2));
+        }
+    }
+    antclip::Package p;
+    if (const std::string no = p.Open(package); !no.empty()) return fail(no);
+    return antclip::WriteClips(p, gun, draws, put) ? 0 : 1;
 }
 
 // ------------------------------------------------------------------------------------------------------ the HUD's own pieces
@@ -1569,6 +1676,7 @@ static const char* const g_reloadWaves[] = {
     "gp30/gp30_reload_wave",
     "m26mass/m26mass_reload_wave", "m26mass/m26mass_bolt_action_wave", "m26mass/m26mass_mounted_long_wave", "m26mass/m26mass_mounted_short_wave",
     "m26mass/m26mass_standalone_long_wave", "m26mass/m26mass_standalone_short_wave",
+    "mp7/mp7_reload_long_wave", "mp7/mp7_reload_short_wave",
 };
 
 struct DecodeJob {
@@ -1801,6 +1909,27 @@ static Level levelOf(const std::vector<double>& v, int rate) {
     l.active = n ? 10.0 * std::log10(sum / double(n)) : -96;
     return l;
 }
+// How a cut lies on its sound: the wave's 10 ms before it and the cut's last 20 ms (its fade out) against its own loudest 10 ms (dB under it: quiet
+// either side of the sound, or cut into one), and when its sound starts in it (its first 2 ms within 30 dB of that loudest: ms after the cut's start).
+struct Edges { double before = 0, starts = 0, end = 0; };
+static Edges edgesOf(const std::vector<double>& wave, double from, double to, int rate) {
+    Edges x;
+    const std::vector<double> cut = slice(wave, from, to, rate);
+    if (cut.size() < size_t(rate) / 50) return x;
+    auto level = [](const std::vector<double>& v) {
+        double sum = 0;
+        for (double s : v) sum += s * s;
+        return v.empty() ? -96.0 : dbOf(std::sqrt(sum / double(v.size())));
+    };
+    const std::vector<double> e = envelopeDb(cut, rate, 10.0);
+    const double loudest = *std::max_element(e.begin(), e.end());
+    x.before = from >= 0.010 ? level(slice(wave, from - 0.010, from, rate)) - loudest : -96.0 - loudest;
+    x.end = level(slice(wave, to - 0.020, to, rate)) - loudest;
+    const std::vector<double> fine = envelopeDb(cut, rate, 2.0);
+    for (size_t i = 0; i < fine.size(); ++i)
+        if (fine[i] >= loudest - 30) { x.starts = double(i) * 2.0; break; }
+    return x;
+}
 static const char* const g_studyWaves[] = {
     "an94/an94_reload_long_wave", "an94/an94_reload_short_wave", "rpk/rpk_reload_long_wave", "rpk/rpk_reload_short_wave",
     "aek971/aek971_reload_long_wave", "aek971/aek971_reload_short_wave", "ak74/ak74_reload_1p_long_wave", "ak74/ak74_reload_1p_short_wave",
@@ -1821,6 +1950,8 @@ static const char* const g_studyWaves[] = {
     "xp1_famas/famas_reload_long_wave", "xp1_famas/famas_reload_short_wave", "xp1_qbz95b/qbz95b_reload_long_wave", "xp1_qbz95b/qbz95b_reload_short_wave",
     "xp1_l85a2/l85a2_reload_long_wave", "xp1_l85a2/l85a2_reload_short_wave", "m39ebr/m39_reload_long_wave", "m39ebr/m39_reload_short_wave",
     "f2000/f2000_reload_long_wave", "f2000/f2000_reload_short_wave", "xp2_steyraug/aug_reload_long_wave", "xp2_steyraug/aug_reload_short_wave",
+    // Comrades' MP7
+    "mp7/mp7_reload_long_wave", "mp7/mp7_reload_short_wave",
 };
 static void study(const fs::path& outDir) {
     const fs::path dir = outDir / "final";
@@ -1875,8 +2006,10 @@ static void study(const fs::path& outDir) {
         }
     }
     // Does any other gun's reload hold the very sound of the M16's and M4's bolt going home? The same recording used twice is the sound designers saying "the same kind of gun".
-    o << "\n== the M16's and the M4's bolt in the other reloads (best correlation over every reload wave, above 0.5)\n";
-    for (const auto& [from, t0, t1] : {std::tuple<const char*, double, double>{"m16a3/m16_reload_1p_long_wave", 1.945, 2.235}, {"m4a1/m4_reload_long_wave", 1.905, 2.16}}) {
+    // (The SG 553's and the MP7's too: whose handle's pull would be the SG 553's, which has none of its own.)
+    o << "\n== the M16's, the M4's, the SG 553's and the MP7's bolt in the other reloads (best correlation over every reload wave, above 0.5)\n";
+    for (const auto& [from, t0, t1] : {std::tuple<const char*, double, double>{"m16a3/m16_reload_1p_long_wave", 1.945, 2.235}, {"m4a1/m4_reload_long_wave", 1.905, 2.16},
+                                       {"sg553/ssg553_reload_long_wave", 2.235, 2.395}, {"mp7/mp7_reload_long_wave", 2.075, 2.205}}) {
         auto src = waves.find(from);
         if (src == waves.end()) continue;
         const std::vector<double> bit = slice(src->second, t0, t1, 48000);
@@ -1983,6 +2116,7 @@ static void traces(const fs::path& outDir) {
     traceBin(sv / "PKP_empty.bin", 23298, 2310, 7, {4, 8, 0}, o);  // (its handle, its cover and its box, all of the body's own draw)
 }
 
+#endif  // GAMESOUNDS_TABLE
 // The liked clips (build\sounds\bolt, mag_out) are the M16's long reload cut and turned down by exactly this, and the game's reload waves are mastered
 // alike (each peaks near 0 dB), so one gain keeps every gun beside them and the guns' own balance as the game has it. --gain changes it.
 constexpr double kFinalGainDb = -11.8;
@@ -2039,8 +2173,10 @@ static const char* const kPlasticHollow = "sound/maoism/generic_materials/plasti
 // ammo and medic bags hitting the ground (Special_Objects/Ammo_Medic_Bag/Bag_Collision_Wave, in the base game's cas_10: seven takes of 0.39 to 0.88 s), each
 // whole at its own pitch, at every hit of the pouch, the first too (hands.cpp, magsound.h). Chosen by its name and lengths in the index, not heard.
 static const char* const kBagCollision = "sound/maoism/special_objects/ammo_medic_bag/bag_collision_wave";
+static const char* const kMeleeBody = "sound/maoism/melee_impacts/melee_impact_body_wave";  // (the knife's own hit on a man: docs/research/knife.md 7.5)
 static const char* const kM320Reload = "m320/m320_underslung_reload_wave";
 static const char* const kTriggerClick = "sound/weapons/shared_content/handling/trigger_click_wave";
+static const char* const kLightSwitch = "sound/weapons/shared_content/handling/lightswitch_wave";
 static const char* const kCase50Out = "sound/weapons/shared_content/shellcasings/shellcasings_50cal_outdoor_wave";
 // The M1014's shells by hand (src/shellload.cpp; Semper Fidelis, 2026-11-18). Its two reload waves, each three pieces joined (a start, one loop a shell, an
 // end). The tactical one (1.867 s: 0.57 + 0.50 + 0.80): the gun rolled over in the start, a shell sliding up from 0.57 and its click past the latch at
@@ -2051,6 +2187,11 @@ static const char* const kCase50Out = "sound/weapons/shared_content/shellcasings
 static const char* const kM1014Tactical = "benelli_m1014/m1014_reload_tactical_wave";
 static const char* const kM1014Full = "benelli_m1014/m1014_reload_full_wave";
 static const char* const kShellShotgunOut = "sound/weapons/shared_content/shellcasings/shellcasings_shotgun_outdoor_wave";
+// The brass of the gun in the hands where it lands (src/brass.h): the same casings the game's own guns drop, by the ground.
+static const char* const kCase762In = "sound/weapons/shared_content/shellcasings/shellcasings_762_indoor_wave";
+static const char* const kCase762Tar = "sound/weapons/shared_content/shellcasings/shellcasings_762_outdoor_tarmac";
+static const char* const kCase762Out = "sound/weapons/shared_content/shellcasings/shellcasings_762_outdoor_wave";
+static const char* const kShellShotgunIn = "sound/weapons/shared_content/shellcasings/shellcasings_shotgun_indoor_wave";
 // The 870 MCS's pump and shells by hand (src/pump.cpp, src/shellload.cpp; docs/research/r870.md: never recorded in the game, cut by the waves' own levels
 // alone). Its pump (0.867 s, one piece): the hand's start 0.12 to 0.17, the action's unlocking click at 0.18, the slide back 0.22 to 0.28, the slam at its
 // back 0.29 to 0.35 (the wave's peak, -0.1 dB at 0.338), quiet by 0.46; the slide forward from 0.50 and the slam home 0.58 to 0.61 (-6.9 dB at 0.59), quiet
@@ -2073,6 +2214,8 @@ static const char* const kScarHLong = "scar-h/scar-h_reload_long_wave";
 // 1.12 (-0.8 dB at 1.11). Its short reload (3.333 s): the latch 0.74, the magazine out 0.84 to 0.98 (-0.3 dB at 0.95), the fresh one up 1.45 to 1.71,
 // seated 2.21 to 2.34 (-0.5 dB at 2.26). Its long reload (5.300 s) has the same moments with the bolt opened before and closed after. Its waves lie
 // under sound/ itself, not sound/weapons/handheld/.
+static const char* const kM40a5Bolt = "m40a5/m40a5_reload_bolt_wave";
+static const char* const kM40a5Short = "m40a5/m40a5_reload_short_wave";
 static const char* const kM98bBolt = "sound/m98b_reload_bolt_wave";
 static const char* const kM98bShort = "sound/m98b_reload_short_wave";
 // The AS Val's magazine and bolt handle by hand (src/asvalrows.h; docs/research/as-val.md: recorded in Comrades 2026-12-09, its cuts set by the waves'
@@ -2093,8 +2236,18 @@ static const char* const kF2000Long = "f2000/f2000_reload_long_wave";
 // magazine rocked off and pulled 0.46 to 0.55 (-18 dB at 0.52), a rattle 0.93 to 1.07, its hook 1.33 to 1.37, rocked home 1.55 to 1.66 (-9 dB at 1.61),
 // the release slapped at 2.18 and the bolt home 2.24 to 2.30 (the wave's peak, -0.4 dB at 2.258), the hand back at 2.67. Its recording's bones
 // (SG553LB_empty.bin, the wave's 0 at 4.180 s) have each 4.16 to 4.21 s later. Its short reload (2.700 s) has the magazine's alone. Neither draws the
-// handle: no lever clip of its own (the knob by hand plays the shared one).
+// handle, and its sound graph has no other wave of a handle (guns.txt: the generic deploy, the sights, the trigger, the bipod, the light, the fire mode):
+// its pull is borrowed, the knob's let go the bolt home alone, without the release's slap before it (the valley between the two at 2.230 to 2.234, -36 dB).
 static const char* const kSg553Long = "sg553/ssg553_reload_long_wave";
+// The MP7's magazine by hand (src/mp7rows.h; docs/research/street-guns.md: recorded in Comrades 2026-12-12, its cuts set by the waves' own levels, 10 ms
+// windows, not heard, then held against its recordings' bones). Its long reload (3.567 s, from empty): the button at 0.61 (-28 dB), the old one dropping
+// out 0.67 to 0.74 (-19 dB at 0.68), the fresh one brought 0.91 to 1.45, pushed home 1.70 to 1.80 (-14 dB at 1.78), the release touched 2.01 to 2.06 and
+// the bolt home 2.08 to 2.21 (-8 dB at 2.12, the wave's peak, -0.1 at 2.126): nothing of it in the short one (study.txt: 0.14), and no handle drawn in
+// either (the recordings' T handle never moves). Its short reload (3.367 s): the old one out at 0.64 to 0.68 (-17 dB at 0.65), the fresh one home 1.87 to
+// 1.93 (-10 dB at 1.91). Their recordings' bones (MP7R_empty.bin, MP7R_partial.bin): off its seat at 2.891 and 4.078 s, home at 4.047 and 5.375, its
+// count full at 4.281 in the empty one (the wave's 2.04).
+static const char* const kMp7Long = "mp7/mp7_reload_long_wave";
+static const char* const kMp7Short = "mp7/mp7_reload_short_wave";
 // The G36C's own magazine and folding handle by hand (src/g36crows.h; docs/research/street-guns.md: recorded in Comrades 2026-12-09, its cuts set by the
 // waves' own levels, 10 ms windows, not heard, then held against its recording's bones): kG36Long, the wave every gun without a pull of its own borrows
 // its "lever" from. Its long reload (3.200 s, from empty): the magazine rocked off and pulled 0.50 to 0.57 (-16 dB at 0.52), its hook 1.42 to 1.54, rocked
@@ -2127,6 +2280,11 @@ static const char* const kRoofDropAt = "sound/levels/sp03/sfx/sp03_sfx_rooftop_d
 // it up) at the take from the left chest. Measured by their levels (10 ms windows), not heard; the game's own throw plays its own throw sound.
 static const char* const kM67Pin = "m67/m67_remove_safety_pin_wave";
 static const char* const kM67Deploy = "m67/m67_deploy_wave";
+// The gear's sounds: the vest's layer of the soldier's own steps (soldier_movement_footsteps_sp; 24 takes), the cloth of working arms (its one player in the
+// data disarms a charge; 21 takes, in the base game's files), the guns' own aiming sound (every handling graph's slot 1; 8 takes).
+static const char* const kVestRunJogg = "sound/character/clothing/clothes_vest_runjogg_wave";
+static const char* const kClothMovement = "sound/character/clothing/clothes_movement_wave";
+static const char* const kZoomIronSight = "sound/weapons/shared_content/handling/zoom_iron_sight_wave";
 static const Cut g_cuts[] = {
     {"pin", "m67", kM67Pin, 0.0, 0.70, "fairly sure", "the M67's own pin pulled: its first take whole (0.68 s), as the game plays it with its pin clip; not heard"},
     {"take", "m67", kM67Deploy, 0.0, 0.20, "unsure", "the M67's own deploy, its first 0.2 s: the hand's grab before the arm brings it up; not heard"},
@@ -2265,6 +2423,7 @@ static const Cut g_cuts[] = {
     {"shell_in", "m1014", kM1014Tactical, 0.755, 0.835, "fairly sure", "the click of a shell past the latch in its tactical reload's loop: the loudest of that wave (0.77 to 0.79, -1 dB), from the quiet before it (0.76, -34 dB) to -45 by 0.83; the full reload's loop has its like at 2.14"},
     {"port_in", "m1014", kM1014Full, 0.965, 1.040, "fairly sure", "the shell dropped into the ejection port in its empty reload: two knocks at 0.98 and 1.00 (-10 dB), down to -72 by 1.04, before the release; the game's own hand lays it there at this moment (M1014_dry.bin)"},
     {"bolt", "m1014", kM1014Full, 1.105, 1.325, "sure", "the release pressed and the bolt slamming home, next after the port's shell across a clear silence: from 1.11 to its peak at 1.196 (the loudest of the wave), down to -40 by 1.30"},
+    {"lever", "m1014", kSaigaLong, 2.595, 2.825, "BORROWED", "its own waves never draw its handle: the Saiga 12K's, a shotgun's bolt handle on the right drawn straight back, as lever_saiga12k cuts it"},
     {"dry", "m1014", kTriggerClick, 0.0, 0.208, "unsure", "the game's shared dry click, as the M320's own sound graph plays it; the M1014's own graph wasn't read"},
     {"shell_land_v0", "m1014", kShellShotgunOut, 0.0, 9.0, "fairly sure", "the game's own shotgun shell landing (shellcasings_shotgun_outdoor: eight takes of 0.2 to 0.33 s), take 0, whole, at its own pitch; which of its indoor and outdoor sets the game plays where wasn't read: the outdoor one for every level", 0},
     {"shell_land_v1", "m1014", kShellShotgunOut, 0.0, 9.0, "fairly sure", "take 1", 1},
@@ -2287,6 +2446,15 @@ static const Cut g_cuts[] = {
     {"mag_in", "scarh", kScarHShort, 1.505, 1.700, "fairly sure", "the fresh one seated: the rise at 1.52 and the clicks 1.59 to 1.64 (-0.4 dB, the short reload's loudest), -32 by 1.70; the long reload has its like at 1.57 to 1.70"},
     {"bolt", "scarh", kScarHLong, 2.165, 2.355, "fairly sure", "only in the long reload, its last loud sound: the bolt release and the bolt home, 2.18 to 2.30 (0.0 dB at 2.26, the wave's loudest), -38 by 2.35; no handle pulled before it"},
     {"lever", "scarh", kScarLLong, 1.835, 2.00, "BORROWED", "its own reloads never pull its side handle (the bolt release closes the empty one): the SCAR-L's own side handle drawn back in its long reload, the same rifle's family, as lever_scar_l cuts it"},
+
+    // The M40A5 (src/bolt40.h, its bolt and its magazine by hand): its bolt's own wave in its four parts and its short reload's magazine, by the waves'
+    // levels against the times its own clips move the bolt and the magazine at.
+    {"bolt_up", "m40a5", kM40a5Bolt, 0.33, 0.47, "fairly sure", "the handle turned up"},
+    {"bolt_back", "m40a5", kM40a5Bolt, 0.47, 0.67, "fairly sure", "the bolt drawn back to its stop, the case out"},
+    {"bolt_fwd", "m40a5", kM40a5Bolt, 0.67, 0.87, "fairly sure", "the bolt pushed home, a round chambered"},
+    {"bolt_down", "m40a5", kM40a5Bolt, 0.87, 1.02, "fairly sure", "the handle turned down, locked"},
+    {"mag_out", "m40a5", kM40a5Short, 0.68, 0.92, "fairly sure", "its magazine rocked out of the well"},
+    {"mag_in", "m40a5", kM40a5Short, 1.95, 2.12, "fairly sure", "the fresh one rocked home"},
 
     // The M98B (src/m98brows.h): by the waves' levels alone, never against a recording's bones (the gun was never recorded). Played by nothing yet: the
     // bolt and the magazine by hand aren't wired into play (m98brows::kBoltMeasured); made ready, each its own wave's.
@@ -2313,10 +2481,18 @@ static const Cut g_cuts[] = {
     {"bolt", "f2000", kF2000Long, 2.905, 3.085, "fairly sure", "only in the empty reload, next after the draw: let go at 2.91 (-31.5 dB), the bolt home 2.93 to 3.07 (-9.6 dB at 2.97, the wave's loudest, peak 0.0), -44 by 3.08; the bones let it go at 6.547, home by 6.610"},
     // The SG 553 (src/sg553rows.h, the street guns' lane): by the waves' levels, then against its recording's bones (SG553LB_empty.bin: the wave 4.180 s
     // ahead of them), not heard; each its own wave's (its magazine rocked by hand or dropped by the button, its release slapped: hands.cpp PlayGunsOwn).
-    // No lever clip: its waves never draw the handle (the knob by hand plays the shared "lever").
+    // Its waves never draw the handle: the knob drawn back by hand is borrowed, flagged, the knob let go its own bolt home alone (hands.cpp's lever_home).
     {"mag_out", "sg553", kSg553Long, 0.455, 0.575, "fairly sure", "the magazine rocked off and pulled out: from the quiet at 0.45 (-47 dB) through 0.46 to 0.55 (-18 dB at 0.52), -40 by 0.56; the touch at 0.23 left out; the bones rock it off from 4.594, furthest at 4.953"},
     {"mag_in", "sg553", kSg553Long, 1.545, 1.695, "fairly sure", "the fresh one rocked home: from the quiet at 1.54 (-42 dB) through 1.55 to 1.66 (-9 dB at 1.61, the magazine's loudest), -43 by 1.69; its hook (1.33 to 1.37) and the rattle before it left out; the bones seat it at 5.766"},
     {"bolt", "sg553", kSg553Long, 2.175, 2.395, "fairly sure", "only in the empty reload: the release slapped at 2.18 (-10 dB at 2.19) and the bolt home 2.24 to 2.30 (the wave's peak, -0.4 dB at 2.258), -40 by 2.37; the bones slap it 6.391 to 6.453"},
+    {"lever_home", "sg553", kSg553Long, 2.232, 2.395, "fairly sure", "the knob let go: the same bolt home without the release's slap before it, from the valley between the two (2.230 to 2.234, -36 dB) through 2.24 to 2.30 (-10 dB at 2.27), -40 by 2.37"},
+    {"lever", "sg553", kSaigaLong, 2.595, 2.825, "BORROWED", "its own waves never draw its knob: the Saiga 12K's, the same kind of handle (a knob on the bolt carrier's right, drawn straight back), as lever_saiga12k cuts it; of every gun's own pull the nearest to the SG 553's bolt by its spectrum (1.8 dB over fourteen half octaves; the shared one, the G36C's, 2.7) and 6 dB louder than the shared one; chosen by numbers, not heard"},
+    // The MP7 (src/mp7rows.h, the street guns' lane): by the waves' levels, then against its recordings' bones, not heard; each its own waves' (its magazine
+    // dropped by the button or taken by hand, pushed home by hand: hands.cpp PlayGunsOwn). Its T handle plays the shared "lever", as the other T handles'.
+    {"mag_out", "mp7", kMp7Long, 0.595, 0.785, "fairly sure", "the button and the old one dropping out: from the quiet at 0.59 (-59 dB) through the button at 0.61 (-28 dB) and the magazine 0.67 to 0.74 (-19 dB at 0.68), -51 by 0.78; in both reloads (0.57 and 0.64 of the short one); the touch at 0.52 left out; the bones have it off its seat at 2.891"},
+    {"mag_in", "mp7", kMp7Short, 1.865, 1.955, "fairly sure", "the fresh one pushed home: from 1.86 (-42 dB) through 1.87 to 1.93 (-10 dB at 1.91, the wave's peak), -48 by 1.95; the bones seat it at 5.375"},
+    {"mag_in_bolt", "mp7", kMp7Long, 1.695, 2.275, "fairly sure", "run dry: the fresh one home and the bolt after it, as its own empty reload has them in one: from the quiet at 1.69 (-52 dB) through the push home (-14 dB at 1.78), the release touched 2.01 to 2.06 and the bolt home 2.08 to 2.21 (-8 dB at 2.12, the wave's loudest), -48 by 2.27; the bones seat it at 4.047, the count full at 4.281"},
+    {"bolt", "mp7", kMp7Long, 2.075, 2.275, "fairly sure", "only in the empty reload: the bolt home alone, from the quiet at 2.07 (-44 dB) through 2.08 to 2.21 (-8 dB at 2.12, peak -0.1), -48 by 2.27"},
     // The G36C (src/g36crows.h, the street guns' lane): by the waves' levels, then against its recording's bones (G36C_empty.bin: the wave 3.90 s ahead of
     // them), not heard; each its own wave's (its magazine rocked by hand, its folding handle swung out and drawn by hand: hands.cpp PlayGunsOwn).
     {"mag_out", "g36c", kG36Long, 0.415, 0.595, "fairly sure", "the magazine rocked off and pulled out: from the quiet at 0.41 (-47 dB) through 0.50 to 0.57 (-16 dB at 0.52), -42 by 0.59; the touches 0.25 to 0.45 left out; the bones rock it off from 4.297"},
@@ -2329,6 +2505,27 @@ static const Cut g_cuts[] = {
     {"mag_in", "p90", kP90Long, 1.945, 2.025, "fairly sure", "the fresh one pushed home: from the quiet at 1.94 (-42 dB) through 1.96 (-12 dB) to 1.98, -41 by 2.02; its front end laid on at 1.34 left out; the bones seat it at 6.922"},
     {"lever", "p90", kP90Long, 2.435, 2.585, "fairly sure", "only in the empty reload: the knobs drawn back, from 2.44 (-22 dB) through 2.46 (-15) and 2.52 to 2.53 (-15), -40 by 2.58; the bones draw them 7.437 to 7.562"},
     {"bolt", "p90", kP90Long, 2.725, 2.815, "fairly sure", "only in the empty reload, next after the draw: let go and home, 2.73 (-27 dB) through 2.74 to 2.75 (-12 dB), -42 by 2.81; the bones let them go at 7.656, home by 7.781"},
+
+    // The brass of the gun in the hands landing (src/brass.h, docs/research/casings.md): whole takes from the touch on, the clearest single landings of
+    // each wave, each turned so its loudest 50 ms is -24 dB (the takes lie 9 dB apart); the ground, the distance and the kind turn it from there.
+    {"brass_in_v0", "loose", kCase762In, 0.0, 0.7, "sure", "the game's own 7.62 casing landing indoors, take 26 (its loudest 50 ms -11.7 dB)", 26, 1.0, -12.3},
+    {"brass_in_v1", "loose", kCase762In, 0.0, 0.7, "sure", "the same, take 34 (its loudest 50 ms -14.6 dB)", 34, 1.0, -9.4},
+    {"brass_in_v2", "loose", kCase762In, 0.0, 0.7, "sure", "the same, take 55 (its loudest 50 ms -12.8 dB)", 55, 1.0, -11.2},
+    {"brass_in_v3", "loose", kCase762In, 0.0, 0.7, "sure", "the same, take 56 (its loudest 50 ms -14.7 dB)", 56, 1.0, -9.3},
+    {"brass_dry_v0", "loose", kCase762In, 0.0, 0.28, "sure", "the indoor casing's first touch alone, before the room rings and it hops: concrete, wood, metal, take 26 (-11.7 dB)", 26, 1.0, -12.3},
+    {"brass_dry_v1", "loose", kCase762In, 0.0, 0.28, "sure", "the same, take 34 (-14.6 dB)", 34, 1.0, -9.4},
+    {"brass_dry_v2", "loose", kCase762In, 0.0, 0.28, "sure", "the same, take 55 (-12.8 dB)", 55, 1.0, -11.2},
+    {"brass_dry_v3", "loose", kCase762In, 0.0, 0.28, "sure", "the same, take 56 (-14.7 dB)", 56, 1.0, -9.3},
+    {"brass_tar_v0", "loose", kCase762Tar, 0.0, 0.5, "sure", "the same on tarmac, take 1 (its loudest 50 ms -9.7 dB)", 1, 1.0, -14.3},
+    {"brass_tar_v1", "loose", kCase762Tar, 0.0, 0.5, "sure", "the same, take 3 (its loudest 50 ms -13.9 dB)", 3, 1.0, -10.1},
+    {"brass_tar_v2", "loose", kCase762Tar, 0.0, 0.5, "sure", "the same, take 4 (its loudest 50 ms -13.0 dB)", 4, 1.0, -11.0},
+    {"brass_tar_v3", "loose", kCase762Tar, 0.0, 0.5, "sure", "the same, take 6 (its loudest 50 ms -13.1 dB)", 6, 1.0, -10.9},
+    {"brass_out_v0", "loose", kCase762Out, 0.0, 0.4, "sure", "the same outdoors on soft ground, take 0 (its loudest 50 ms -14.0 dB)", 0, 1.0, -10.0},
+    {"brass_out_v1", "loose", kCase762Out, 0.0, 0.4, "sure", "the same, take 3 (its loudest 50 ms -12.2 dB)", 3, 1.0, -11.8},
+    {"brass_out_v2", "loose", kCase762Out, 0.0, 0.4, "sure", "the same, take 9 (its loudest 50 ms -10.9 dB)", 9, 1.0, -13.1},
+    {"brass_hull_v0", "loose", kShellShotgunIn, 0.0, 0.4, "sure", "its shotgun hull landing indoors, take 0 (its loudest 50 ms -15.3 dB)", 0, 1.0, -8.7},
+    {"brass_hull_v1", "loose", kShellShotgunIn, 0.0, 0.4, "sure", "the same, take 4 (its loudest 50 ms -17.3 dB)", 4, 1.0, -6.7},
+    {"brass_hull_v2", "loose", kShellShotgunIn, 0.0, 0.4, "sure", "the same, take 5 (its loudest 50 ms -15.6 dB)", 5, 1.0, -8.4},
 
     {"land_dirt_v0", "loose", kWeaponOnDirt, 0.0, 9.0, "sure", "the game's own gun dropped on dirt, take 0"},
     {"land_dirt_v1", "loose", kWeaponOnDirt, 0.0, 9.0, "sure", "take 1", 1},
@@ -2373,11 +2570,44 @@ static const Cut g_cuts[] = {
     {"bag_v4", "loose", kBagCollision, 0.0, 9.0, "fairly sure", "take 4", 4},
     {"bag_v5", "loose", kBagCollision, 0.0, 9.0, "fairly sure", "take 5", 5},
     {"bag_v6", "loose", kBagCollision, 0.0, 9.0, "fairly sure", "take 6", 6},
+    {"knife_body", "loose", kMeleeBody, 0.0, 0.25, "sure", "the game's own sound of the knife's hit on a man, take 0, its strike (its peak at 0.027) and the first of its tail: the thrown knife's (src/knifethrown.h)", 0},
 
     {"take", "generic", kGenericDeploy, 0.010, 0.195, "fairly sure", "the opening grab of the game's own deploy sound, take 0: it rises from 0.01 (-37 dB) to its peak at 0.037 and is down to -39 by 0.19, before the gun's settling rises at 0.20; copied into build\\sounds as take.wav", 0},
     {"stow", "generic", kVestPoseChange, 0.190, 0.445, "unsure", "any gun put away at its place: take 0, the loudest of the six; from a dip in its rustle (0.19, -35 dB in 5 ms) through a knock at 0.22 to the thump at 0.255 (its peak, -1 dB, low: about 1.4 kHz), two small knocks after (0.36, 0.41), down to -49 by 0.445; chosen by numbers, not heard; build\\sounds\\stow.wav (--sounds stow)", 0},
     {"stow_settle", "generic", kGenericDeploy, 0.190, 0.610, "unsure", "the put-away's other sound (holsters.txt \"stowsound settle\"): the deploy's take 0 after its grab (take), the gun settling; from the quiet between them (0.19, -45 dB in 2.5 ms) through the tick at 0.22 and the rattles to 0.58, to -51 by 0.61, before the small knocks at 0.615; chosen by numbers, not heard; build\\sounds\\stow_settle.wav (--sounds stow_settle)", 0},
     {"draw", "fim92", kStingerDeploy, 0.225, 1.310, "fairly sure", "the Stinger taken back from its place: its own deploy from just before the first knock (0.245) through the clacks to the loudest at 0.48, the rattle 0.75 to 0.89 and the settling, down to -46 dB by 1.31; not the click at 1.53 and the hum after it that end the game's 1.9 s deploy, as a gun taken back by hand is ready at once; chosen by numbers, not heard; build\\sounds\\draw_fim92.wav (--sounds draw_fim92)"},
+    // The gear's sounds (src/gearrules.h): the game's own cloth, its own aiming sound and its own dry click, as its data has them; chosen by name and numbers
+    // (docs/research/gear-sounds.md), not heard yet.
+    {"lightswitch", "generic", kLightSwitch, 0.0, 9.0, "sure", "the gun's light or laser switched, whole: every gun's own graph's (its handling switch's slot 5; src/lightbutton.h)"},
+    {"dry", "generic", kTriggerClick, 0.0, 0.208, "sure", "every gun's own graph's dry click (its handling switch's slot 2, trigger_click): the cut dry_m320 is"},
+    {"mag_touch", "an94", kAn94Long, 0.995, 1.14, "fairly sure", "the strike alone of its own fresh magazine on the old one (-8 dB at 1.07), to the valley at -41 before the old one goes at 1.15"},
+    {"mag_touch", "aek971", kAekLong, 1.245, 1.37, "fairly sure", "the strike alone (-8 dB), to the valley at -40 before the old one goes at 1.39"},
+    // (The cloth is recorded far under the guns' waves, each take at a level of its own: eight even ones of each, no buckle knocking in them, each turned up till
+    // its loudest 10 ms is -20 dB.)
+    {"rustle_v0", "generic", kVestRunJogg, 0.0, 9.0, "fairly sure", "the soldier's own vest as he runs, whole: the body turned or leant, take 1", 1, 1.0, 4.2},
+    {"rustle_v1", "generic", kVestRunJogg, 0.0, 9.0, "fairly sure", "take 3", 3, 1.0, 4.6},
+    {"rustle_v2", "generic", kVestRunJogg, 0.0, 9.0, "fairly sure", "take 4", 4, 1.0, 5.2},
+    {"rustle_v3", "generic", kVestRunJogg, 0.0, 9.0, "fairly sure", "take 9", 9, 1.0, 3.5},
+    {"rustle_v4", "generic", kVestRunJogg, 0.0, 9.0, "fairly sure", "take 16", 16, 1.0, 3.4},
+    {"rustle_v5", "generic", kVestRunJogg, 0.0, 9.0, "fairly sure", "take 22", 22, 1.0, 4.3},
+    {"rustle_v6", "generic", kVestRunJogg, 0.0, 9.0, "fairly sure", "take 11", 11, 1.0, 4.8},
+    {"rustle_v7", "generic", kVestRunJogg, 0.0, 9.0, "fairly sure", "take 21", 21, 1.0, 4.9},
+    {"sleeve_v0", "generic", kClothMovement, 0.0, 9.0, "fairly sure", "the game's own cloth as arms work, whole: a hand reaching for a pouch, an arm swung, take 1", 1, 1.0, 12.1},
+    {"sleeve_v1", "generic", kClothMovement, 0.0, 9.0, "fairly sure", "take 2", 2, 1.0, 15.0},
+    {"sleeve_v2", "generic", kClothMovement, 0.0, 9.0, "fairly sure", "take 4", 4, 1.0, 10.9},
+    {"sleeve_v3", "generic", kClothMovement, 0.0, 9.0, "fairly sure", "take 8", 8, 1.0, 10.8},
+    {"sleeve_v4", "generic", kClothMovement, 0.0, 9.0, "fairly sure", "take 10", 10, 1.0, 12.2},
+    {"sleeve_v5", "generic", kClothMovement, 0.0, 9.0, "fairly sure", "take 12", 12, 1.0, 12.5},
+    {"sleeve_v6", "generic", kClothMovement, 0.0, 9.0, "fairly sure", "take 14", 14, 1.0, 9.3},
+    {"sleeve_v7", "generic", kClothMovement, 0.0, 9.0, "fairly sure", "take 16", 16, 1.0, 12.8},
+    {"aim_v0", "generic", kZoomIronSight, 0.0, 9.0, "fairly sure", "the game's own aiming sound (every gun's handling switch's slot 1), take 0, at the pitch the guns' graphs play it", 0, 1.6},
+    {"aim_v1", "generic", kZoomIronSight, 0.0, 9.0, "fairly sure", "take 1", 1, 1.6},
+    {"aim_v2", "generic", kZoomIronSight, 0.0, 9.0, "fairly sure", "take 2", 2, 1.6},
+    {"aim_v3", "generic", kZoomIronSight, 0.0, 9.0, "fairly sure", "take 3", 3, 1.6},
+    {"aim_v4", "generic", kZoomIronSight, 0.0, 9.0, "fairly sure", "take 4", 4, 1.6},
+    {"aim_v5", "generic", kZoomIronSight, 0.0, 9.0, "fairly sure", "take 5", 5, 1.6},
+    {"aim_v6", "generic", kZoomIronSight, 0.0, 9.0, "fairly sure", "take 6", 6, 1.6},
+    {"aim_v7", "generic", kZoomIronSight, 0.0, 9.0, "fairly sure", "take 7", 7, 1.6},
     {"drop", "at4", kRoofDropAt, 4.04, 4.26, "unsure", "the AT4 thrown away spent (its first landing, hands.cpp): the hotel roof's own sound of an AT4 let fall on it (Operation Swordbreaker's RooftopSniperRPG plays it as Matkovic drops the AT4 for the player; 5.9 s: handling at 1.2-1.5, a lone knock at 2.16, then a clatter from 4.06 to 4.75 s, a first strike and its bounces): the clatter's first strike alone (4.08, the loudest of the wave, -12.4 dB at its peak) to just before its first bounce (4.28), as loose plays the tube's own bounces after it; chosen by the numbers, not heard"},
 };
 static const Cut g_alternatives[] = {
@@ -2400,6 +2630,7 @@ static const Cut g_modClips[] = {
     {"bolt", "generic", kM16Long, 1.945, 2.235, "sure", "the M416's bolt home: bolt.wav, at 1.945 s, correlation 1.0000"},
     {"lever", "generic", kG36Long, 2.365, 2.585, "BORROWED", "the M416's charging handle (reload.cpp), and any gun's without a pull of its own: the G36C's, as lever_m416"},
     {"pistol_slide", "generic", kM9Long, 1.278, 1.525, "sure", "the train pistol's slide slamming home: pistol_slide.wav, the M9's long reload at 1.278 s, correlation 1.0000", 0, 1.0, -8.40},
+    {"pistol_slide_back", "generic", kAsValLong, 2.095, 2.235, "BORROWED", "the M9's slide drawn back by hand: no pistol of the game's draws its slide in any of its reloads, and the M9's own deploy is a dull knock of the hand taking it (loudest at 1 to 2.5 kHz, its slide home at 5 to 10). The AS Val's handle as lever_asval cuts it: the shortest pull there is (0.14 s, a scrape rising to its stop) and of the light guns' the nearest in tone to the M9's own slide; with the user's yes, 2026-12-22"},
     {"pistol_mag_out", "generic", kM9Short, 0.412, 0.740, "sure", "the train pistol's magazine out: pistol_mag_out.wav, the M9's short reload at 0.412 s, correlation 0.9999", 0, 1.0, -8.40},
     {"pistol_mag_in", "generic", kM9Short, 1.021, 1.236, "sure", "the train pistol's magazine in: pistol_mag_in.wav, the M9's short reload at 1.021 s, correlation 1.0000", 0, 1.0, -8.40},
     {"rocket_unlock", "generic", kSmaw, 1.72, 2.00, "sure", "the launcher's spent case unlocked (rocket.cpp): rocket_unlock.wav, correlation 0.9997", 0, 1.0, -4.58},
@@ -2409,6 +2640,7 @@ static const Cut g_modClips[] = {
     {"rocket_in", "generic", kSmaw, 4.12, 4.42, "sure", "the case pushed in: rocket_in.wav, correlation 1.0000", 0, 1.0, -10.17},
     {"rocket_lock", "generic", kSmaw, 5.39, 5.50, "sure", "the case locked: rocket_lock.wav, correlation 0.9999", 0, 1.0, 2.82},
 };
+#ifndef GAMESOUNDS_TABLE
 static std::vector<double> cutClip(const std::vector<double>& wave, const Cut& c, double gainDb) {
     std::vector<double> v = slice(wave, c.from, c.to, 48000);
     if (c.pitch > 0.0 && c.pitch != 1.0 && v.size() > 1) {  // played slower (or faster), as the game's graph plays it: resampled, straight lines between samples
@@ -2459,6 +2691,7 @@ static void writeFinal(const fs::path& outDir, double gainDb) {
     sprintf_s(m, "# every clip decoded from the game's own data; nothing recorded. Mono, 48000 Hz, 16-bit; %.1f dB on the wave, %.0f ms fade in, %.0f ms fade out.\n", gainDb, kFadeInMs, kFadeOutMs);
     rep << m;
     rep << "# dB of full scale. peak; loudest 10 ms; active: the level of the windows within 30 dB of the clip's loudest; median of the 10 ms windows; 'short': the clip's best correlation in the same gun's partial reload (lever and bolt should be low, magazines high).\n";
+    rep << "# The cut on its sound: 'before' and 'end', the wave's 10 ms before the cut and the cut's last 20 ms under the clip's loudest 10 ms (dB); 'starts', when the sound starts in the clip (its first 2 ms within 30 dB of that loudest).\n";
     const fs::path sounds = outDir.parent_path() / "sounds";
     for (const char* f : {"bolt.wav", "mag_in.wav", "mag_out.wav"}) {
         std::vector<double> v;
@@ -2486,7 +2719,7 @@ static void writeFinal(const fs::path& outDir, double gainDb) {
     auto writeOne = [&](const Cut& c, const fs::path& folder) {
         const std::vector<double>& wave = waveCached(c.wave, c.variation);
         if (wave.empty()) { rep << c.part << "_" << c.shape << "  NOT DECODED " << c.wave << "\n"; return; }
-        const std::vector<double> v = cutClip(wave, c, gainDb);
+        const std::vector<double> v = cutClip(wave, c, std::isnan(c.gain) ? gainDb : c.gain);
         Decoded out;
         out.channels = 1; out.rate = 48000;
         out.pcm.resize(v.size());
@@ -2505,7 +2738,8 @@ static void writeFinal(const fs::path& outDir, double gainDb) {
                 shortNote = s;
             }
         }
-        sprintf_s(m, "%-19s %-46s %.3f-%.3f  %.3f s  peak %5.1f  loudest %5.1f  active %5.1f  median %5.1f %s  %-11s ", name.c_str(), c.wave, c.from, c.to, l.seconds, l.peak, l.loudest, l.active, l.median, shortNote.c_str(), c.sure);
+        const Edges x = edgesOf(wave, c.from, c.to, 48000);
+        sprintf_s(m, "%-19s %-46s %.3f-%.3f  %.3f s  peak %5.1f  loudest %5.1f  active %5.1f  median %5.1f  before %5.1f  starts %3.0f ms  end %5.1f %s  %-11s ", name.c_str(), c.wave, c.from, c.to, l.seconds, l.peak, l.loudest, l.active, l.median, x.before, x.starts, x.end, shortNote.c_str(), c.sure);
         rep << m << c.why << "\n";
     };
     for (const Cut& c : g_cuts) writeOne(c, dir);
@@ -2701,6 +2935,8 @@ static fs::path findGame(std::string& how) {
     return {};
 }
 
+#include "soundaddrwrite.h"
+
 int wmain(int argc, wchar_t** argv) {
     SetPriorityClass(GetCurrentProcess(), BELOW_NORMAL_PRIORITY_CLASS);
     SetPriorityClass(GetCurrentProcess(), PROCESS_MODE_BACKGROUND_BEGIN);
@@ -2709,13 +2945,15 @@ int wmain(int argc, wchar_t** argv) {
     wchar_t self[MAX_PATH];
     GetModuleFileNameW(nullptr, self, MAX_PATH);
     fs::path outDir = fs::path(self).parent_path() / "gamesounds";
-    bool all = false, modOnly = false, missingOnly = false, listOnly = false, whereOnly = false;
+    bool all = false, modOnly = false, missingOnly = false, listOnly = false, whereOnly = false, partsOnly = false;
     std::string dumpText, rawText;
     std::vector<std::string> wavTexts, checkTexts, soundsNames;
     std::vector<std::pair<fs::path, std::string>> fits;
     bool reloads = false, doStudy = false, doTrace = false, doFinal = false, doVerify = false;
     double finalGain = kFinalGainDb;
-    std::string meshName, uiText;
+    std::string meshName, uiText, antName;
+    fs::path addressesOut;
+    std::vector<std::string> antMeshes;
     MeshSeat meshSeat;
     auto narrow = [](const wchar_t* w) { std::string s; for (; *w; ++w) s += char(*w); return lower(s); };
     for (int i = 1; i < argc; ++i) {
@@ -2725,6 +2963,7 @@ int wmain(int argc, wchar_t** argv) {
         else if (a == L"--missing") modOnly = missingOnly = true;
         else if (a == L"--list") listOnly = true;
         else if (a == L"--where") whereOnly = true;
+        else if (a == L"--parts") partsOnly = true;
         else if (a == L"--fit" && i + 2 < argc) { fits.push_back({fs::path(argv[i + 1]), narrow(argv[i + 2])}); i += 2; }
         else if (a == L"--reloads") reloads = true;
         else if (a == L"--study") doStudy = true;
@@ -2747,7 +2986,10 @@ int wmain(int argc, wchar_t** argv) {
             for (wchar_t c : w) dumpText += char(c);
             dumpText = lower(dumpText);
         }
+        else if (a == L"--addresses" && i + 1 < argc) addressesOut = argv[++i];
         else if (a == L"--mesh" && i + 1 < argc) meshName = narrow(argv[++i]);
+        else if (a == L"--ant" && i + 1 < argc) antName = narrow(argv[++i]);
+        else if (a == L"--with" && i + 1 < argc) antMeshes.push_back(narrow(argv[++i]));
         else if (a == L"--ui" && i + 1 < argc) uiText = narrow(argv[++i]);
         else if (a == L"--seat" && i + 5 < argc) {
             const std::string draw = narrow(argv[++i]);
@@ -2769,7 +3011,8 @@ int wmain(int argc, wchar_t** argv) {
     for (const Cut& c : g_cuts) addName(c);
     for (const Cut& c : g_modClips) addName(c);
     if (listOnly) {
-        for (const std::string& name : modNames) printf("%s\n", name.c_str());
+        if (partsOnly) for (const ownmag::Part* part : ownmag::kParts) printf("%s\n", part->name);
+        else for (const std::string& name : modNames) printf("%s\n", name.c_str());
         return 0;
     }
     // --where: where the clips would be written, and why, and nothing else (the game's folder only looked for: nothing of it read).
@@ -2797,6 +3040,12 @@ int wmain(int argc, wchar_t** argv) {
             printf("\n");
         }
     }
+    // --parts: the pieces not there yet, found the same way.
+    const bool partsThere = std::all_of(std::begin(ownmag::kParts), std::end(ownmag::kParts), [&](const ownmag::Part* part) { return partsdir::There(modSounds.wstring(), *part); });
+    if (partsOnly && partsThere && !modOnly) {
+        printf("--parts: every piece of the game's meshes the mod draws itself is there (%zu): nothing made\n", std::size(ownmag::kParts));
+        return 0;
+    }
     if (game.empty()) {
         std::string how;
         game = findGame(how);
@@ -2811,13 +3060,13 @@ int wmain(int argc, wchar_t** argv) {
     }
     // Inside the game's folder (or the same; by whole folder names): nothing but the mod's own clips is ever written there.
     auto inside = [&](const fs::path& p) { return soundsdir::Inside(p.wstring(), game.wstring()); };
-    if (!modOnly) {
+    if (!modOnly && !partsOnly) {
         if (inside(outDir)) { printf("refusing to write inside the game's folder\n"); return 1; }
         fs::create_directories(outDir);
     }
-    if (!soundsNames.empty()) {
+    if (!soundsNames.empty() || partsOnly) {
         // build\sounds, the mod's own (inside the game's folder too: the mod's build folder is no folder of the game's), else the Windows user's.
-        const soundsdir::Choice c = soundsdir::Choose(modDir.wstring(), game.wstring());
+        const soundsdir::Choice c = soundsdir::Choose(modDir.wstring(), game.wstring(), soundsNames.empty() ? partsdir::kNeed : soundsdir::kNeed);
         if (c.folder.empty()) {
             printf("sounds folder: %s\n", c.why.c_str());
             return 4;
@@ -2859,8 +3108,17 @@ int wmain(int argc, wchar_t** argv) {
     }
     printf("superbundles %zu, bundles %zu, ebx names %zu, chunk ids %zu, name conflicts %zu, ebx without sha1 %zu, chunks without sha1 %zu\n", tocs.size(), g_bundleNames.size(),
            g_ebx.size(), g_chunks.size(), g_nameConflicts, g_ebxNoSha, g_noncasChunks);
+    // The pieces of the game's meshes the mod draws itself, with the clips whenever the game is read for those (said only: the exit code is the clips'),
+    // or alone.
+    if (modOnly || partsOnly) {
+        const size_t failed = partsThere ? 0 : cutParts(modSounds, soundsDir.wstring());
+        if (!modOnly)
+            return failed ? 2 : 0;
+    }
     if (!meshName.empty())
         return writeMesh(meshName, outDir, meshSeat);
+    if (!antName.empty())
+        return writeAnt(antName, antMeshes, outDir);
     if (!uiText.empty())
         return writeUi(uiText, outDir);
 
@@ -2912,6 +3170,8 @@ int wmain(int argc, wchar_t** argv) {
     if (!g_firstBad.empty()) printf("first unreadable: %s\n", g_firstBad.c_str());
     if (g_ebxShort) printf("%llu assets whose instances do not end where the arrays start, first: %s\n", (unsigned long long)g_ebxShort, g_firstShort.c_str());
 
+    if (!addressesOut.empty())
+        return soundaddrwrite::Write(addressesOut);
     // The readable dumps come after, once every name is known.
     if (!toDump.empty()) {
         fs::path dumpDir = outDir / "ebx";
@@ -3398,3 +3658,4 @@ int wmain(int argc, wchar_t** argv) {
     printf("wrote %s\n", outDir.string().c_str());
     return soundsFailed ? 2 : 0;
 }
+#endif  // GAMESOUNDS_TABLE

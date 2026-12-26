@@ -90,6 +90,7 @@ inline constexpr Round kRounds[] = {
     {"SVD", 530.0f, 830.0f},         // 7.62x54R
     {"M82A3", 560.0f, 855.0f},       // .50 BMG from 20 in
     {"M40A5", 490.0f, 790.0f},       // 7.62 NATO from 25 in
+    {"M40A5", 550.0f, 790.0f},       // the same with its silencer: Night Shift's, on the overwatch and off it
     {"M98B", 650.0f, 930.0f},        // .338 Lapua Magnum
     {"SV-98", 520.0f, 820.0f},       // 7.62x54R
 };

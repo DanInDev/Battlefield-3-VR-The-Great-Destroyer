@@ -95,7 +95,8 @@ inline constexpr const char* kNames[][2] = {{"an94", "AN-94"}, {"rpk", "RPK-74M"
                                             {"asval", "AS Val"},  // (Comrades', Dima's own: asvalrows.h, its row 23)
                                             {"f2000", "F2000"},  // (Comrades' street guns, the lane's: f2000rows.h, its row 24)
                                             {"sg553", "SG 553"}, {"mp7", "MP7"},  // (the street guns' next: sg553rows.h, mp7rows.h, rows 25 and 26)
-                                            {"g36c", "G36C"}, {"p90", "P90"}};  // (the street guns' last: g36crows.h, p90rows.h, rows 27 and 28)
+                                            {"g36c", "G36C"}, {"p90", "P90"},  // (the street guns' last: g36crows.h, p90rows.h, rows 27 and 28)
+                                            {"m9", "M9"}, {"m40a5", "M40A5"}};  // (the train pistol as a held gun: trainpistol.h, its row 29)
 constexpr int kStingerRow = 9;  // the Stinger's row: held by its front grip, in slot 1
 constexpr int kAt4Row = 15;     // the AT4's (Operation Swordbreaker's, given by the scene in the M4A1's slot 0): held by its folding front grip, its slot
                                 // found by its name (hands.cpp's SlotOfProfile goes by name for every launcher)

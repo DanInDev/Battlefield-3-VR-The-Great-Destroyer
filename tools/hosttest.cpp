@@ -3,7 +3,7 @@
 //   pose), the gun's frame in a draw's space with the origins' whole metres, what becomes of a lying gun at a change of gun (flow (b)'s keep, the
 //   spent AT4's junk, as before otherwise), the constant buffers' rules, the relaxed depth test (and its reversed depth), a pass and once in it, the
 //   hosted list against loose's own results (an origin's metre jump, gone, broken numbers), the rehost after a new life, loose's SetKeep (a gun
-//   made junk goes after its 30 s once unseen, never in view; a magazine kept lies on); h14-h16 (the review of d43b6df): where a view slot is bound
+//   made junk goes after its time as a magazine does, seen or not; a magazine kept lies on); h14-h16 (the review of d43b6df): where a view slot is bound
 //   from (a pixel shader's from the vertex shader's, else as kept), a depth draw only after its colour draws in that eye, a draw noted lately.
 //   w1-w14, the graphics part on a software graphics card (WARP), the game's way of drawing a first-person gun mimicked (a skinned mesh, its bones
 //   in a 4096-byte per-draw block, its 352-byte view constants, its material's constants, a texture, a depth pass then a colour pass into three
@@ -16,11 +16,13 @@
 //   depth-only pixels), a pixel shader's view of a size the pass hasn't (drawn with the kept one), its depth draws only after its colour draws in
 //   that eye (never a silhouette), a part the game stopped drawing left out then let go of (none churned at a new time it lies), the game's
 //   vertex buffer put in another's place (its copies stay two), the Mk11's nine draws of the mod's for one kept (more than twelve: refused, said).
-//   h17-h19, the grenade in the hand (src/grenadedraw.h): the palette of bones given in the draw's space (the first n as given, every other zero, the
-//   block's tail kept), the kinds pinned for the run (never let go by the idle rule nor the cap), a made state taken only while the game's isn't kept.
+//   h17-h20, the grenade in the hand (src/grenadedraw.h): the palette of bones given in the draw's space (the first n as given, every other zero, the
+//   block's tail kept), the kinds pinned for the run (never let go by the idle rule nor the cap), a made state taken only while the game's isn't kept,
+//   the runs of a draw's indices a part of the mesh takes (hostrules::Cut).
 //   w21-w24, on WARP: the game's own draw kept as the game drew it (gunhost::KeepAsDrawn: one sub-draw, its mesh copied), drawn by HostBones at bones
 //   given (the same pixels as the game's own draws there, its depth after its colour in that eye), its second bone folded away (n 1: the pin and ring
-//   apart from the body), pinned through Sweep's idle rule, let go by Clear.
+//   apart from the body), pinned through Sweep's idle rule, let go by Clear. w25: drawn in two parts by runs of its indices (the grenade without its pin,
+//   its pin and ring alone): together the same pixels as the whole, each alone its own part only.
 // Prints PASS or FAIL per check; the exit code is the failures. WARP not there: the w checks are skipped (said).
 
 #include <windows.h>
@@ -196,7 +198,7 @@ void PureChecks() {
         in.taken = true;
         CheckF(hostrules::AtChange(in) == Fate::kKeep, "h5 flow (b): a scene's gift took its slot: kept lying, drawn by the mod till the game gives it back");
         in = base, in.inSlots = false;
-        CheckF(hostrules::AtChange(in) == Fate::kJunk, "h5 the spent AT4 thrown, the kit's M4A1 back: its gun in none of the slots: junk (30 s, then gone unseen)");
+        CheckF(hostrules::AtChange(in) == Fate::kJunk, "h5 the spent AT4 thrown, the kit's M4A1 back: its gun in none of the slots: junk (its time as a magazine's, then gone)");
         in = base;
         CheckF(hostrules::AtChange(in) == Fate::kAsBefore, "h5 a dropped gun of another slot (the Mk11 while the D-pad brings the M4A1): in its slot still: as before");
         in = base, in.inSlots = false, in.slotsRead = 0;
@@ -268,6 +270,22 @@ void PureChecks() {
         for (uint32_t f = 200; f < 220; ++f)
             once.First(hostrules::PassKey{f, 1, 1});
         CheckF(once.First(k), "h9 ... and a pass remembered no longer than 16 passes back (a frame's are a handful)");
+        // A gun given up for another: the game draws it lying till picture 9 and another gun from 14 on; asked at the arms' draws, as skin.cpp's HostGrabbed does.
+        const uint32_t given = 19314, taken = 16398, elsewhere = 7000;
+        int none[3] = {}, last = -9;
+        uint32_t held = 0;
+        for (int f = 0; f < 20; ++f) {
+            const uint32_t draws = f < 10 ? given : f >= 14 ? taken : 0;  // (its draws come after the arms': not known yet)
+            const uint32_t known = f - last <= 1 ? held : 0;
+            none[0] += !hostrules::DrawnBeside(true, true, given, known) && draws != given;
+            none[1] += !hostrules::DrawnBeside(true, false, given, known) && draws != given;
+            none[2] += !hostrules::DrawnBeside(false, false, elsewhere, known);
+            if (draws)
+                last = f, held = draws;
+        }
+        CheckF(none[0] == 0 && none[1] == 1, "h9 ... a gun given up for another is drawn in every picture, that of the game's last draw's end too (%d without; one kept for its give-back %d)",
+               none[0], none[1]);
+        CheckF(none[2] == 0, "h9 ... and any other gun lying, over a switch (%d without)", none[2]);
     }
     // ---- h10, h11: the hosted list against loose's results ----
     {
@@ -295,7 +313,7 @@ void PureChecks() {
                "h10 after loose's Step: the one among its poses takes its pose and that Step's origin; the one not among them (a new life's Clear) dropped, said");
         r.gone = 1, r.goneId[0] = 3;
         gone = hostrules::Refresh(l, r, origin, dropped);
-        CheckF(gone == 1 && dropped[0] == 3 && l.n == 0, "h10 ... one told gone (no ground under it 5 s, a junk one's 30 s and out of view) dropped though posed");
+        CheckF(gone == 1 && dropped[0] == 3 && l.n == 0, "h10 ... one told gone (no ground under it 5 s, a junk one's time lain) dropped though posed");
         hostrules::Add(l, a);
         r = loose::Result{};
         r.poses = 1, r.pose[0].id = 3, Identity(r.pose[0].bone), r.pose[0].bone[7] = std::nanf("");
@@ -339,13 +357,12 @@ void PureChecks() {
         loose::SetKeep(kept, true);  // (a magazine made one that lies till it's taken)
         run(20.0f, lookAway);
         const bool gunAt25 = loose::Has(gun);
-        run(10.0f, lookAt);  // (35 s: its 30 s from its rest are past, but it's looked at)
-        const bool gunSeen = loose::Has(gun);
-        run(2.0f, lookAway);
+        run(10.0f, lookAt);  // (35 s: its 30 s from its rest are past: it goes, looked at too, into the ground: loosetest)
         const bool gunGone = !loose::Has(gun);
-        CheckF(gunAt25 && gunSeen && gunGone, "h12 a gun made junk lies its 30 s from its rest (there at 25 s), never goes in view (there at 35 s looked at), then goes unseen");
-        run(5.0f, lookAway);
+        CheckF(gunAt25 && gunGone, "h12 a gun made junk lies its 30 s from its rest (there at 25 s: looselie 30), then goes, looked at too (gone by 35 s)");
+        run(7.0f, lookAway);
         CheckF(loose::Has(kept), "h12 ... a magazine made one that's kept lies on past its 30 s, unseen (42 s)");
+        loose::SetLie(loose::kLieSeconds);
         loose::Clear();
     }
     // ---- h13: a hosted gun stays put in the world as the arms' space's origin jumps a metre ----
@@ -439,7 +456,7 @@ void PureChecks() {
         hostrules::Pins pins;
         const bool added = pins.Add(7065) && pins.Add(7065) && pins.n == 1;
         CheckF(added && pins.Has(7065) && !pins.Has(22194) && !pins.Add(0), "h18 a kind pinned once (twice is once), another not, none for 0");
-        for (uint32_t k = 1; k <= 3; ++k)
+        for (uint32_t k = 1; k < hostrules::Pins::kMost; ++k)
             pins.Add(100 + k);
         CheckF(pins.n == hostrules::Pins::kMost && !pins.Add(999) && !pins.Has(999), "h18 ... %d at most: one more refused", hostrules::Pins::kMost);
         CheckF(!hostrules::SweepLetsGo(true, false, 10 * hostrules::kIdleMs) && hostrules::SweepLetsGo(false, false, hostrules::kIdleMs + 1) &&
@@ -453,6 +470,19 @@ void PureChecks() {
     // ---- h19: a state made by the mod taken only while the game's own isn't kept ----
     {
         CheckF(hostrules::AdoptTakes(false) && !hostrules::AdoptTakes(true), "h19 a made state (the run's first take) taken with none of the game's kept; the game's own wins");
+    }
+    // ---- h20: the runs of a draw's indices drawn (the grenade without its pin, its pin and ring alone) ----
+    {
+        using hostrules::Span;
+        Span out[4];
+        const bool whole = hostrules::Cut(100, 60, nullptr, 0, out, 4) == 1 && out[0].start == 100 && out[0].count == 60;
+        const Span two[3] = {{0, 112}, {130, 12}, {150, 100}};
+        const bool cut = hostrules::Cut(100, 60, two, 3, out, 4) == 3 && out[0].start == 100 && out[0].count == 12 && out[1].start == 130 && out[1].count == 12 &&
+                         out[2].start == 150 && out[2].count == 10;
+        const Span away[2] = {{0, 100}, {160, 30}};
+        const bool none = hostrules::Cut(100, 60, away, 2, out, 4) == 0 && hostrules::Cut(100, 0, nullptr, 0, out, 4) == 0;
+        const bool most = hostrules::Cut(100, 60, two, 3, out, 2) == 2;
+        CheckF(whole && cut && none && most, "h20 a draw's own run cut to the runs asked for: none asked, the whole; three, each within it; none of it, nothing; never more than there's room for");
     }
 }
 
@@ -1220,6 +1250,14 @@ void GpuChecks() {
     }
     // ---- w13: Sweep ----
     {
+        gunhost::SetLong(true);
+        gunhost::Sweep(t0 + 200 + hostrules::kIdleMs + 1000, nullptr, 0);
+        gunhost::KindInfo info;
+        const bool stays = gunhost::Info(kGun, info) && gunhost::Ready(kGun, t0 + 200 + hostrules::kIdleMs + 1000) &&
+                           !gunhost::Ready(kGun, t0 + 200 + hostrules::kIdleLongMs + 1000);
+        gunhost::SetLong(false);
+        CheckF(stays && !gunhost::Ready(kGun, t0 + 200 + hostrules::kIdleMs + 1000), "w13 kept long: past %llu s idle, not past %llu s; off again as before",
+               hostrules::kIdleMs / 1000, hostrules::kIdleLongMs / 1000);
         const uint32_t hosted[1] = {kGun};
         gunhost::Sweep(t0 + 200 + hostrules::kIdleMs + 1000, hosted, 1);
         const bool kept = gunhost::Ready(kGun, t0 + 200);
@@ -1475,6 +1513,43 @@ void GpuChecks() {
         CheckF(Covered(one[0]) < Covered(got[0]) && Covered(one[0]) > Covered(got[0]) / 4 && outside == 0,
                "w23 its second bone zero (n 1): %d pixels covered of the whole one's %d, none outside it (the part on bone 1 folded onto a point)",
                Covered(one[0]), Covered(got[0]));
+        // In two parts, as the grenade once its ring pulls: each draw's first half (the body, bone 0's) and its second (bone 1's) by runs of the mesh's
+        // indices, at the same bones: the same pixels as the whole; the first alone as folding the second away; the second alone none of the first's.
+        {
+            const hostrules::Span first[2] = {{kColourStart, kColourCount / 2}, {kDepthStart, kDepthCount / 2}},
+                                  second[2] = {{kColourStart + kColourCount / 2, kColourCount / 2}, {kDepthStart + kDepthCount / 2, kDepthCount / 2}};
+            auto hostParts = [&](bool a, bool b, unsigned long long now, uint32_t serial) {
+                Clear(g.imm, g);
+                Common(g.imm, g, fr);
+                uint8_t host[4096];
+                HostPalette(host);
+                int draws = 0;
+                for (int pass = 0; pass < 2; ++pass) {
+                    if (pass == 0)
+                        DepthPass(g.imm, g);
+                    else
+                        ColourPass(g.imm, g);
+                    GameDraw(g.imm, g, g.hostVb, g.hostIb, host, fr.hostTint, kHostCount, 0);
+                    if (a)
+                        draws += gunhost::HostBones(g.imm, TestFns(), kM67, bones, 2, true, now, 0, serial, first, 2).draws;
+                    if (b)
+                        draws += gunhost::HostBones(g.imm, TestFns(), kM67, bones, 2, true, now, 0, serial, second, 2).draws;
+                }
+                return draws;
+            };
+            Image both[3], body[3], rest[3];
+            const int nBoth = hostParts(true, true, t + 40, 703);
+            ReadBack(g, both);
+            const int nBody = hostParts(true, false, t + 50, 704);
+            ReadBack(g, body);
+            const int nRest = hostParts(false, true, t + 60, 705);
+            ReadBack(g, rest);
+            CheckF(nBoth == 4 && nBody == 2 && nRest == 2 && Differ(ref, both) == 0 && Differ(one, body) == 0 && Covered(rest[0]) > 0 &&
+                       Covered(rest[0]) < Covered(got[0]),
+                   "w25 in two parts by runs of its indices (the grenade without its pin, and its pin and ring alone): together the same pixels as the whole (%d "
+                   "differ); the first alone as with its second bone folded away (%d differ); the second alone %d pixels of the whole one's %d",
+                   Differ(ref, both), Differ(one, body), Covered(rest[0]), Covered(got[0]));
+        }
         // Unpinned: let go by Sweep's idle rule (past kIdleMs idle, nothing hosted); kept again and pinned: kept through it, drawn again; let go by Clear.
         const unsigned long long idle = hostrules::kIdleMs + 60000;
         gunhost::Sweep(t + 30 + idle, nullptr, 0);
@@ -1491,6 +1566,60 @@ void GpuChecks() {
         CheckF(unpinnedGone && keptPinned && c3.draws == 1 && goneAfterClear,
                "w24 unpinned: let go by Sweep's idle rule (%llu s idle); kept again and pinned: kept through it (drawn again: %d), let go by Clear (lyinghost 0)",
                idle / 1000, c3.draws);
+    }
+    // ---- w26: a thing of the world's in a hand (gunhost::Fns::depthOfColour): its colour draw alone kept, its depth in a depth pass by that draw, by the pass's own state ----
+    {
+        gunhost::Clear();
+        constexpr uint32_t kToy = 0x544F0000u;
+        const unsigned long long t = t0 + 90000;
+        const UINT stride = sizeof(Vertex), offset = 0;
+        uint8_t game[4096], host[4096];
+        GunPalette(exact, game);
+        HostPalette(host);
+        Clear(g.imm, g);
+        Common(g.imm, g, fr);
+        ColourPass(g.imm, g);
+        Write(g.imm, g.palette, game, 4096);
+        Write(g.imm, g.material, fr.tint, 16);
+        g.imm->IASetVertexBuffers(0, 1, &g.gunVb, &stride, &offset);
+        g.imm->IASetIndexBuffer(g.gunIb, DXGI_FORMAT_R16_UINT, 0);
+        gunhost::KeepAsDrawn(g.imm, TestFns(), kToy, kColourCount, kColourStart, 0, g.palette, game, 4096, t);
+        float bones[24], sight[12] = {1, 0, 0, 0, 0, 1, 0, 0.03125f, 0, 0, 1, 0};
+        std::memcpy(bones, exact, 48);
+        hostrules::Compose(exact, sight, bones + 12);
+        gunhost::Fns fns = TestFns();
+        fns.stencilRef = 32;
+        // (What's laid in the depth pass is what the game's own colour draw, testing EQUAL, then finds: all of it with the flag, none without.)
+        const auto depthThenOwn = [&](bool flag, uint32_t serial, gunhost::HostOut& d) {
+            fns.depthOfColour = flag;
+            ColourPass(g.imm, g);
+            GameDraw(g.imm, g, g.hostVb, g.hostIb, host, fr.hostTint, kHostCount, 0);
+            gunhost::HostBones(g.imm, fns, kToy, bones, 2, true, t, 0, serial);  // (the frame before's colour: DepthAfterColour)
+            Clear(g.imm, g);
+            Common(g.imm, g, fr);
+            DepthPass(g.imm, g);
+            GameDraw(g.imm, g, g.hostVb, g.hostIb, host, fr.hostTint, kHostCount, 0);
+            d = gunhost::HostBones(g.imm, fns, kToy, bones, 2, true, t, 0, serial + 1);
+            ColourPass(g.imm, g);
+            GameDraw(g.imm, g, g.gunVb, g.gunIb, game, fr.tint, kColourCount, kColourStart);
+            GameDraw(g.imm, g, g.hostVb, g.hostIb, host, fr.hostTint, kHostCount, 0);
+        };
+        gunhost::HostOut with, without;
+        GameFrame(g.imm, g, fr, exact, ref);
+        depthThenOwn(true, 800, with);
+        ReadBack(g, got);
+        const int differ = Differ(ref, got);
+        depthThenOwn(false, 810, without);
+        Image none[3];
+        ReadBack(g, none);
+        CheckF(with.draws == 1 && differ == 0 && without.draws == 0 && Covered(none[0]) < Covered(ref[0]),
+               "w26 a colour draw's depth in the depth pass (depthOfColour): %d drawn, the same pixels as the game's own (%d differ); without the flag %d drawn (%s), %d pixels of %d", with.draws, differ,
+               without.draws, without.why, Covered(none[0]), Covered(ref[0]));
+        hostrules::Pass colour, shadow;
+        colour.colour = colour.depth = shadow.depth = true, colour.width = 4320, colour.height = 2160, shadow.width = shadow.height = 2048;
+        hostrules::Pass last = colour;
+        last.colour = false, last.samples = 1;
+        CheckF(hostrules::DepthOfColour(colour, last) && !hostrules::DepthOfColour(colour, shadow) && !hostrules::DepthOfColour(colour, colour), "w26 ... in the picture's own depth passes alone, never a shadow map's");
     }
     gunhost::Clear();
     g.Release();

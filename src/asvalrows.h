@@ -4,13 +4,14 @@
 //
 // MEASURED IN THE GAME ON 2026-12-09 (Comrades' parking deck, nobody in the headset: the main session's recordings, build\survey\ASVal_*): its draws and
 // its body's mesh (build\mesh_15012_0_*, weapon.txt "dump 15012 0"), its zoomed eye through its Kobra (ASVal_zoom_all.txt, "drawscan 40" zoomed), and
-// the game's own hands on it in Dima's arms (ASVal_partial.bin, a tactical reload; ASVal_empty.bin, the gun fired dry and reloaded, then a second,
-// tactical reload): the palms at rest, the magazine's way out and in, the bolt handle drawn. Its other draws read from the game's own files
+// the game's own hands on it in Dima's arms (ASVal_partial.bin, a burst and a tactical reload; ASVal_empty.bin, the gun fired dry and reloaded, then a
+// second, tactical reload): the palms at rest, its kick in the hands as it fires, the magazine's way out and in, the bolt handle drawn. And on
+// 2026-12-12 (the runbook's R3 and R4: docs/research/as-val.md) its zoomed line for half a minute (ASVal_zoom2.txt) and its fire again, its own count
+// followed (ASVal_kick1.bin, ASVal_dry.bin). Its other draws read from the game's own files
 // (tools\gamesounds.cpp --mesh weapons/asval/asval_1p_mesh: the rounds, the irons' dots, the depth pass), its blueprint (gamesounds --dump
-// weapons/asval/: its firing data, sockets, gun sway, the skeleton at rest) and its reload waves (gamesounds --wav asval_reload). Its kick in the hands
-// is UNMEASURED (no recording of its fire): kick.tsv's physics placeholder, as every gun not yet recorded.
+// weapons/asval/: its firing data, sockets, gun sway, the skeleton at rest) and its reload waves (gamesounds --wav asval_reload).
 //
-// The game's own by default for now (kOnByDefault below: weapon.txt "asval", off without the line; "asval 1" gives the mod's, "asval 0" the game's own
+// The mod's by default since 2026-12-21 (kOnByDefault below: weapon.txt "asval", on without the line; "asval 1" gives the mod's, "asval 0" the game's own
 // AS Val, drawn flat at the view, as before this work): without the mod's Comrades plays flat, the game drawing its own arms and gun at the head (the
 // owner, 2026-12-09: "I can't play Comrades because it's not in VR ... It's a 3DOF in terms of my gun and stuff"). Dima's arms draw by the Marines'
 // rows with any held gun (dimaarms.h; seen working with the AKS-74u in Comrades on 2026-12-09): with this row, with the AS Val too.
@@ -27,6 +28,7 @@
 
 #include "handmag.h"
 #include "magposes.h"
+#include "sidelever.h"
 
 namespace asvalrows {
 
@@ -35,9 +37,9 @@ namespace asvalrows {
 // it, and its change line says "the default" by it (tools/asvaltest.cpp A7 holds all four to it and fails on any of them written as a bare true,
 // false, 1 or 0: the review of 2026-12-09, where the way back named two of the three and a weapon.txt with no line turned the gun on again).
 // On from 2026-12-09's morning (without it Comrades plays flat) till that evening: the owner's first try in the headset (Comrades, the Steam Frame)
-// found its magazine held wrong, so it's off, the 0.1.21 download with it, till the runbook's R1 to R7 pass (docs/research/as-val.md section 9,
-// "On by default": no release carries it on before then).
-inline constexpr bool kOnByDefault = false;
+// found its magazine held wrong, so it was off, the 0.1.21 download with it. On again since 2026-12-21: its magazine since in the game's own hand (the
+// owner liked it from its pictures on 2026-12-17).
+inline constexpr bool kOnByDefault = true;
 
 // Its draws (index count, start) and their bones (the MeshSet's first LOD: the body, the rounds, the irons' dots, the depth pass; vertices 48 bytes,
 // the depth pass's 16). One buffer: 61800 index bytes (30900 indices: 15012 + 312 + 126 of colour, then 15450 of depth), 302896 vertex bytes
@@ -72,11 +74,13 @@ inline constexpr const char* kShape = "asval";
 inline constexpr float kSpeed = 333.0f;   // its ShotConfigData's InitialSpeed (9x39, subsonic: bulletspeed.h's 295 real, the game's faster, left alone);
                                           // 21 rounds as the game counts them (20 and one)
 
-// Its sights: the Kobra on its rail, the game's zoomed eye through it (MEASURED: ASVal_zoom_all.txt [07:22:28.650] "15012: the view in its bone 1: eye
-// (0.000 0.104 0.153), forward (-0.0019 -0.0003 1.0000), the game's FOV 40.00"). One sample: its forward's 0.11 degrees right and 0.017 down are inside
-// the sway's (the AKS-74u's samples wander 0.1 degrees), so the line is taken along z, up 0 and right 0, till the runbook's R3 gives a steady
-// stretch's mean (docs/research/as-val.md). The Kobra's glass (210/0 at its socket: z 0.4555 to 0.4560, y 0.091 to 0.116, its middle 0.1036) is on the
-// eye's line within 0.4 mm. Its line at the muzzle's distance: where its bullets start.
+// Its sights: the Kobra on its rail, the game's zoomed eye through it (MEASURED: ASVal_zoom2.txt, the runbook's R3 of 2026-12-12: "Held gun: 15012: the
+// view on its frame" once a second, 29 lines zoomed, FOV 40): the eye (0.000 0.104 0.153) in every one to a millimetre, its forward swaying from 0.14
+// degrees right to 0.10 left and from 0.11 down to 0.07 up, their mean (-0.0004 -0.0001 1.0000), 0.02 degrees right and 0.00 down. That is no turn of
+// the sights' own (the mean of any 12 s or more of that sway is within 0.04 degrees of z, to either side), so the line is along z, up 0 and right 0, as
+// the Kobra sits on the gun. (The first sample, ASVal_zoom_all.txt's (-0.0019 -0.0003 1.0000) of 2026-12-09, was one of the sway's.) The Kobra's glass
+// (210/0 at its socket: z 0.4555 to 0.4560, y 0.091 to 0.116, its middle 0.1036) is on the eye's line within 0.4 mm. Its line at the muzzle's distance:
+// where its bullets start.
 inline constexpr float kUp = 0.0f;
 inline constexpr float kRight = 0.0f;
 inline constexpr float kSights[3] = {0.0f, 0.104f, 0.905f};
@@ -96,17 +100,29 @@ inline constexpr float kPort[3] = {-0.008f, 0.028f, 0.40f};
 // A4). The hands take the gun by them at once (HeldKind::palmsLearned false).
 inline constexpr bool kPalmsMeasured = true;
 inline constexpr float kRightPalm[3] = {-0.0316f, -0.0795f, 0.1909f}, kLeftPalm[3] = {0.0027f, -0.0349f, 0.5175f};
-// MEASURED (above): the game's zoomed eye on its frame. Its kHeldEyes row: the eye's z, and the first of the gun on the line ahead of it: none of its
-// own mesh comes within 4 cm of the line (its top, y 0.0603, the nearest), so the rear of its sight rail (z -0.0734 in the rail's own space, at its
-// socket: 0.3158), where whatever sits on the line stands, as the flat tops' rows. With the Kobra seen, skin::Sight takes its glass instead.
+// MEASURED (above): the game's zoomed eye on its frame, its forward R3's mean. Its kHeldEyes row: the eye's z, and the first of the gun on the line
+// ahead of it: none of its own mesh comes within 4 cm of the line (its top, y 0.0603, the nearest), so the rear of its sight rail (z -0.0734 in the
+// rail's own space, at its socket: 0.3158), where whatever sits on the line stands, as the flat tops' rows. With the Kobra seen, skin::Sight takes its
+// glass instead.
 inline constexpr bool kEyeMeasured = true;
 inline constexpr float kZoomedEye[3] = {0.000f, 0.104f, 0.153f};
-inline constexpr float kZoomedForward[3] = {-0.0019f, -0.0003f, 1.0f};
+inline constexpr float kZoomedForward[3] = {-0.0004f, -0.0001f, 1.0f};
 inline constexpr float kEyeZ = 0.153f, kRearZ = 0.316f;
-// UNMEASURED: its kick in the hands (a recording of its fire: the runbook's R4). Till then tools/recoil/kick.tsv's row is design 6's physics
-// placeholder (its numbers 1.0 and 1.4, an SMG's: 1.5 cm back and 1.9 degrees up a shot in recoilguns.h), its climb, sideways and spring the
-// camera's from its data, its buzz its data's.
-inline constexpr bool kKickMeasured = false;
+// MEASURED: its kick (tools/recoil/kick.tsv's row, recoilguns.h written from it): the first round on its frame against the frame before its count drops,
+// cut at the second round's count (ASVal_partial.bin: 78 ms on): 1.73 cm back at 47 ms, 1.95 degrees up at 62 ms; held fire 2.64 cm back on average over
+// the 21 rounds of ASVal_empty.bin (its own first round 1.73 cm, 1.84 degrees, both at 62 ms). Both are 2026-12-09's, the street guns' session: the
+// game's own fire, nothing of the mod's on the gun. The mod's tracker was still on the AKS-74u's count in them, so a round is the step the game's own
+// camera gives both of the soldier's collar bones at once (0.18 to 0.20 degrees up the first, 0.29 to 0.46 the rest, nothing else over 0.15: 9 rounds
+// and 21, asvaltest A11), and its count's frame the one after, the last before the gun moves, as the P90's, the G36C's, the SG 553's and the F2000's
+// counts drop on the last before theirs in their recordings of that day (docs/research/as-val.md 1.4).
+// The runbook's R4 recorded its fire again (2026-12-12: ASVal_kick1.bin, ASVal_dry.bin, its own count followed), but with the mod's recoil on: the
+// game's kick was out of its data, and the look the mod writes by the drawn gun's kick turned the game's gun with it, both collar bones 1.5 to 1.7
+// degrees up in one frame. Their 3.13 and 3.37 degrees up as read aren't the game's and aren't taken; against the collar bones, which turn with that
+// look, all four are one fire (back within 0.06 cm, held fire within 0.02, rise within 0.2 degrees: A11). Its climb, sideways and spring are the
+// camera's from its data, as every recorded gun's, its buzz its data's.
+inline constexpr bool kKickMeasured = true;
+inline constexpr float kKickBackCm = 1.73f, kKickRiseDeg = 1.95f, kHeldBackCm = 2.64f;
+inline constexpr int kKickBackMs = 47, kKickRiseMs = 62;
 
 // Its magazine (the body's bone 3, Wep_Mag; 20 rounds of 9x39, steel), seated, on the frame: 18.8 cm tall (its top y 0.0261 over z 0.370 to 0.414, the
 // receiver's underside at -0.006, its bottom -0.1616), curved forward (its back edge at the underside z 0.3724, at its middle 0.3877, at the bottom
@@ -145,9 +161,10 @@ inline constexpr double kPullFrom = 5.031, kPullTo = 5.156, kLetGo = 5.266, kHom
 // names the AS Val among the guns whose magazine comes out by hand), so the AK family's block: the hand takes it and rocks it off
 // its hook, a fresh one from the belly is drawn to the mouth turned 31 degrees and rocked home about the hook, or a fresh one's back edge knocks the old
 // one's paddle and the old one flies out (the Afghan flick); its handle a knob on the right, drawn straight back, over the top as its own reload has it
-// or from below (by the hand's approach). Its hands FITTED from its own recordings (tools/magfit.cpp on them, given the Marines' gloves' records by
-// tools/dimagloves.cpp): on the magazine its tactical reload's hand while still seated (grip, 4.56 to 5.55 s), on the knob its empty reload's (vanilla,
-// 5.03 to 5.27 s), a fist from below (under).
+// or from below (by the hand's approach), and 8 cm back and home by itself with each shot (kickLever, the RPK's): the game never moves the slide as the
+// gun fires (under 0.04 mm off its rest through the fire of all four recordings, 54 rounds: asvaltest A11). Its hands FITTED from its own recordings
+// (tools/magfit.cpp on them, given the Marines' gloves' records by tools/dimagloves.cpp): on the magazine its tactical reload's hand while still seated
+// (grip, 4.56 to 5.55 s), on the knob its empty reload's (vanilla, 5.03 to 5.27 s), a fist from below (under).
 // Its base grip (Gun::baseHold, with the base grip on as every gun's: weapon.txt "magbase 1", off without the line again since 0.1.23; only while this row is the
 // mod's, "asval 1"): the magazine standing on the palm by its floor plate, fitted on its own shape by tools/magfit.cpp base (src/magposes/asval_base.h,
 // 2026-12-09 evening).
@@ -157,8 +174,10 @@ inline constexpr handmag::Gun kMag{.top = {kTop[0], kTop[1], kTop[2]}, .grab = {
                                    .hold = magposes::kAsValHold, .fingers = magposes::kAsValFingers, .button = false, .noKnock = false,
                                    .back = {{kBack[0][0], kBack[0][1]}, {kBack[1][0], kBack[1][1]}, {kBack[2][0], kBack[2][1]}},
                                    .leverHold = magposes::kAsValLeverHold, .leverFingers = magposes::kAsValLeverFingers, .boltCatch = false,
+                                   .kickLever = 0.08f,
                                    .leverUnderHold = magposes::kAsValLeverUnderHold, .leverUnderFingers = magposes::kAsValLeverUnderFingers,
-                                   .baseHold = magposes::kAsValBaseHold, .baseFingers = magposes::kAsValBaseFingers, .basePlate = magposes::kAsValBasePlate};
+                                   .baseHold = magposes::kAsValBaseHold, .baseFingers = magposes::kAsValBaseFingers, .basePlate = magposes::kAsValBasePlate,
+                                   .rightLever = {sidelever::kAsVal[0], sidelever::kAsVal[1]}};
 // Its reload's hands are its own, fitted from its own recorded reloads: the magazine, the handle and the fresh one by hand are in play for every player
 // (HeldKind::reloadUnfitted false). Never true without the fitted hold: skin.cpp's UnfittedRowsRefused refuses any magazine without one whatever this
 // says.

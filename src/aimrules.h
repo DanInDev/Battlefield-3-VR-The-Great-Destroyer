@@ -547,6 +547,25 @@ struct ReachTotals {
     uint64_t micros = 0;       // how long it took
     int counts[3] = {0, 0, 0};  // the places at the camera's angles of each kind, every one (places keeps kReachMost + 1 of each)
 };
+// An allocation with a guard page among its first eight regions: a thread's stack ([reserved][guard][committed]). memory: Query(at, Region&).
+template <class Memory>
+bool GuardPageIn(Memory& memory, uintptr_t allocation) {
+    bool guard = false;
+    Region q;
+    uintptr_t at = allocation;
+    for (int k = 0; k < 8 && memory.Query(at, q) && q.allocation == allocation && q.end > at; ++k, at = q.end)
+        guard = guard || (q.protect & kPageGuard) != 0;
+    return guard;
+}
+// Whether the reach would read a place's row (the seven words from 0xC before its yaw): the game's plain memory, of no allocation memory.Own names (every
+// thread's stack the threads name) and of none with a guard page.
+template <class Memory>
+bool ReachWould(Memory& memory, uintptr_t yaw) {
+    const uintptr_t from = yaw - 0xC;
+    Region r;
+    return memory.Query(from, r) && r.end > from && r.end - from >= 28 && ReachReads(r.state, r.type, r.protect) && !memory.Own(r.allocation) &&
+           !GuardPageIn(memory, r.allocation);
+}
 // The reach's look through memory (aim.cpp's ReachLook runs it on the game's memory through aimmemory.h, tools/aimsweeptest.cpp on made-up memory and
 // on its own): each span in its order (ReachSpans), its regions as memory.Query gives them; only the game's plain memory (ReachReads), never an
 // allocation memory.Own names (the reach's own piece, every thread's stack the threads name), nor one with a guard page among its first eight regions
@@ -576,11 +595,7 @@ ReachTotals ReachThrough(const Span* spans, int count, Memory& memory, ReachMemo
         for (const Seen& s : seen)
             if (s.allocation == allocation)
                 return s.stack;
-        bool guard = false;
-        Region q;
-        uintptr_t at = allocation;
-        for (int k = 0; k < 8 && memory.Query(at, q) && q.allocation == allocation && q.end > at; ++k, at = q.end)
-            guard = guard || (q.protect & kPageGuard) != 0;
+        const bool guard = GuardPageIn(memory, allocation);
         seen.push_back({allocation, guard});
         t.stacks += guard;
         return guard;
@@ -1131,6 +1146,377 @@ inline bool CalmStep(CalmGate& g, bool cutscene, bool scripted, uint64_t now, bo
     if (calm && snap && g.snapped)
         return true;
     return calm && now - g.calmSince > (g.afterScripted ? kCalmAfterScriptedMs : kCalmAfterCutsceneMs);
+}
+
+// ---- The look's other slots, wherever they lie; a look written that the game doesn't read (aim.cpp's WatchSlots; weapon.txt "aimslots") ----
+//
+// Each weapon the soldier carries has a look slot of its own (kSlotStep's row): the game reads the one of the weapon in hand and copies it over the others at
+// each of its 30 ticks a second. The mod writes the one it found and those beside it (aim.cpp's g_slots, kSlotsEachWay steps each way), so a weapon switch
+// changes nothing. But in 1704 of some 3580 finds in the logs kept to 2026-12-16 none lay beside it: after a switch the one read is then written by nobody. It
+// stays at the look of the switch, the game copies that over the mod's writes at each tick, its weapon camera and the rounds stay on the old line and the
+// soldier doesn't turn, till recoil or a big turn happens to bring a new search: 11 s and 45 s on 2026-12-16 (the switches of 12:08:53.826 and 12:11:03.694),
+// 4 s and more in 8 of the 124 switches made with none known. So two things, each frame the look is written (SlotsStep), neither with the word at 0:
+//
+// 1. The others are looked for wherever they lie (Sisters). Of 128 of them seen in the logs the farthest lay 0x9C9980 from the slot read, half within 0x5A00,
+// 88 past the row's own 0x900: the reach (ReachThrough) about the slot found looks 0x1000000 each way, 33 MB in 12 ms (the middle of 551 looks through
+// memory), reads only. What has the row's shape at the look's angles there, or had it in the search itself, is a candidate, no more: a slot of an earlier
+// life still standing at the same spawn's look has both (15 of those 551 gave more places than weapons carried). It's written only once the game has been
+// seen copying the look over it at three looks a degree and more apart, its first word as it was all the while. (Its OWN first word, not the found slot's:
+// that word goes with the kind of weapon. Of 29 pairs of slots of one row, each proved in the same life, 22 had two different ones, as the SCAR-H's E85AFEA0
+// and the 870's E843F6F0: asked to be the same, three of four true ones would have been thrown away.)
+// 2. A look the game doesn't read is noticed and looked for again at once, whatever the cause (FreezeWatch).
+
+constexpr float kOneDegree = 1.0f / 57.2957795f;
+
+// How far apart two looks are: the larger of their yaws' (the shortest way) and their pitches'. One not finite: as far as can be.
+inline float LookApart(float yawA, float pitchA, float yawB, float pitchB) {
+    const float yaw = YawApart(yawA, yawB), pitch = std::fabs(pitchA - pitchB);
+    return std::isfinite(yaw) && std::isfinite(pitch) ? std::max(yaw, pitch) : 1e9f;
+}
+
+// The looks of the last kLookRing frames: the slot's as read before each frame's write, or those written. (A copy made at the game's last tick is one of the
+// newest: 12 frames are 83 ms at 144 a second, two ticks and a half.) None added for kLookRingGap: what's in it is from before a pause, and forgotten.
+constexpr int kLookRing = 12;
+constexpr uint64_t kLookRingGap = 250;  // ms
+struct LookRing {
+    float yaw[kLookRing] = {}, pitch[kLookRing] = {};
+    int next = 0, count = 0;
+    uint64_t at = 0;
+    void Clear() { next = count = 0; }
+    void Add(float y, float p, uint64_t now) {
+        if (now - at > kLookRingGap)
+            Clear();
+        yaw[next] = y, pitch[next] = p;
+        next = (next + 1) % kLookRing;
+        count = std::min(count + 1, kLookRing);
+        at = now;
+    }
+    int Back(int k) const { return (next + kLookRing - 1 - k) % kLookRing; }  // where the newest (0) is, the one before it (1) ...
+    bool Has(float y, float p, float within) const {
+        for (int k = 0; k < count; ++k)
+            if (std::fabs(p - pitch[Back(k)]) <= within && YawApart(y, yaw[Back(k)]) <= within)
+                return true;
+        return false;
+    }
+    // The look at rest: its newest `last` all kept, each within `within` of the newest.
+    bool Still(int last, float within) const {
+        if (last < 1 || count < last)
+            return false;
+        for (int k = 1; k < last; ++k)
+            if (!(LookApart(yaw[Back(0)], pitch[Back(0)], yaw[Back(k)], pitch[Back(k)]) <= within))
+                return false;
+        return true;
+    }
+};
+
+// Looks each clearly apart from the others, up to kLooksSeen of them: something seen at one look, or back at one it was seen at, counts once.
+constexpr int kLooksSeen = 3;
+struct LooksSeen {
+    float yaw[kLooksSeen] = {}, pitch[kLooksSeen] = {};
+    int count = 0;
+    // One more: true once there are kLooksSeen of them, each `apart` or more from every other. One not finite is none.
+    bool Note(float y, float p, float apart) {
+        if (!std::isfinite(y) || !std::isfinite(p))
+            return count >= kLooksSeen;
+        for (int k = 0; k < count; ++k)
+            if (!(LookApart(y, p, yaw[k], pitch[k]) >= apart))
+                return count >= kLooksSeen;
+        if (count < kLooksSeen)
+            yaw[count] = y, pitch[count] = p, ++count;
+        return count >= kLooksSeen;
+    }
+};
+
+// The look's other slots past the row's own: candidates, and those taken in. The render thread's alone.
+constexpr int kSistersMost = 16;                  // kept at once, waiting or taken in (a look through memory gave 8 places at most)
+constexpr int kSistersWritten = 8;                // taken in at most (5 weapons carried at most in the logs)
+constexpr float kSisterOn = 0.001f;               // radians, both angles: the game's copy is one of the last looks to the bit
+constexpr float kSisterApart = kOneDegree;        // between the looks it's seen following at
+constexpr float kCameraOn = 0.5f * kOneDegree;    // the weapon camera on one of the last looks: the game's ticks go on, with the look written
+constexpr int kSisterBreak = 3, kSisterOff = 30;  // camera builds in a row off the look with the camera on it: what it was seen at starts again; let go of
+struct Sisters {
+    struct Place {
+        uintptr_t at = 0;      // its yaw's address
+        uint32_t word = 0;     // its first word as first read (0: not read yet)
+        LooksSeen seen;        // the looks it was seen following at
+        int off = 0;           // camera builds in a row it wasn't at the look
+        bool written = false;  // taken in: written with the found slot
+        bool reach = false;    // seen by a look through memory about the found slot (else by the search itself, or the slot found before)
+    };
+    uintptr_t found = 0, soldier = 0;
+    unsigned serial = 0;
+    Place place[kSistersMost] = {};
+    int count = 0;
+    int letGo = 0;  // candidates that turned out none, since the found slot changed
+
+    void For(uintptr_t f, uintptr_t s, unsigned n) {
+        if (s != soldier || n != serial) {
+            *this = Sisters{};  // (another life: none of the last one's, waiting or written)
+        } else if (f != found) {
+            // Another slot found in the same life (after a switch): it's one of these no more, and the one found before is a candidate.
+            for (int k = 0; k < count; ++k)
+                if (place[k].at == f)
+                    Remove(k--);
+            letGo = 0;
+            Offer(found, false);
+        }
+        found = f, soldier = s, serial = n;
+    }
+    // A place seen with the row's shape at the found slot's angles: a candidate from here on (once, while there's room).
+    bool Offer(uintptr_t at, bool byReach) {
+        if (!at || count >= kSistersMost)
+            return false;
+        for (int k = 0; k < count; ++k)
+            if (place[k].at == at)
+                return false;
+        place[count].at = at, place[count].reach = byReach;
+        ++count;
+        return true;
+    }
+    void Remove(int k) {
+        place[k] = place[--count];
+        place[count] = Place{};
+    }
+    int Written() const {
+        int n = 0;
+        for (int k = 0; k < count; ++k)
+            n += place[k].written;
+        return n;
+    }
+    // A new find, its look as read: those taken in stay so where they hold it now too (as the row's own are looked at again at each find, within the same
+    // kNear: aim.cpp's FindSlots); the others wait again.
+    template <class Read>
+    void Again(float lookYaw, float lookPitch, Read&& read) {
+        for (int k = 0; k < count; ++k) {
+            Place& p = place[k];
+            uint32_t words[7] = {};
+            float yaw = 0.0f, pitch = 0.0f;
+            p.off = 0;
+            if (!(p.written && read(p.at, words) && SlotWords(words, yaw, pitch) && LookApart(yaw, pitch, lookYaw, lookPitch) < kNear))
+                p.written = false, p.seen = LooksSeen{};
+        }
+    }
+    // Each frame the look is written, before that: every place's seven words looked at (read(at, words): from 0xC before its yaw). ring: the found slot's
+    // looks; follows: a new build of the weapon camera this frame, on one of them. Let go of: without the row's shape, its first word not as at first, or
+    // off the look for kSisterOff builds. Not kept twice: one of the row's own (known(at)). Taken in: seen following at kLooksSeen looks, neither angle a zero
+    // at any of them (a pointer before null words matches every level look). takenIn(place); lost(place) for one written till now.
+    template <class Read, class Known, class TakenIn, class Lost>
+    void Frame(const LookRing& ring, bool follows, Read&& read, Known&& known, TakenIn&& takenIn, Lost&& lost) {
+        for (int k = 0; k < count; ++k) {
+            Place& p = place[k];
+            if (p.at == found || known(p.at)) {
+                Remove(k--);
+                continue;
+            }
+            uint32_t words[7] = {};
+            float yaw = 0.0f, pitch = 0.0f;
+            bool stays = read(p.at, words) && SlotWords(words, yaw, pitch) && (!p.word || words[0] == p.word);
+            if (stays) {
+                p.word = words[0];
+                if (ring.Has(yaw, pitch, kSisterOn)) {
+                    p.off = 0;
+                    if (!p.written && !(std::fabs(pitch) < kNotZero) && !(YawApart(yaw, 0.0f) < kNotZero) && p.seen.Note(yaw, pitch, kSisterApart) &&
+                        Written() < kSistersWritten) {
+                        p.written = true;
+                        takenIn(p);
+                    }
+                } else if (follows) {
+                    if (++p.off == kSisterBreak)
+                        p.seen = LooksSeen{};  // (a copy trailing far behind the look is on it only while the look rests)
+                    stays = p.off < kSisterOff;
+                }
+            }
+            if (stays)
+                continue;
+            if (p.written)
+                lost(p);
+            else
+                ++letGo;
+            Remove(k--);
+        }
+    }
+};
+// How many others there are: one for each weapon carried but the one the found slot is of (the logs' whole rows: 2 slots with 2 carried, 3 with 3, 4 with 4, 5
+// with 5); 3 with none of them read.
+inline int SistersWanted(int carried) {
+    return carried > 0 ? carried - 1 : 3;
+}
+
+// When memory is looked through for them (ms), while fewer are known or waiting than wanted (HuntNow): a few times after a find, each longer after it than the
+// last; once after each change of the gun in hand; never two looks of one find within kHuntApart. The look at rest and off the search's zeros meanwhile: the
+// reach compares with one look, within kStrict, and a place read 20 ms into it holds the game's copy of then.
+constexpr uint64_t kHuntAfterFind[] = {300, 3000, 12000, 45000};
+constexpr int kHuntTries = 4;
+constexpr uint64_t kHuntAfterChange = 1000, kHuntApart = 3000;
+constexpr int kHuntFrames = 6;
+constexpr float kHuntStill = 0.5f * kOneDegree;
+struct HuntPlan {
+    uint64_t foundAt = 0, changedAt = 0, lastAt = 0;  // (changedAt 0: no change waiting; lastAt 0: none begun since the find)
+    int tries = 0;
+    void Found(uint64_t now) { foundAt = now, changedAt = lastAt = 0, tries = 0; }
+    void Changed(uint64_t now) { changedAt = now ? now : 1; }
+    bool AfterChange(uint64_t now) const { return changedAt && now - changedAt >= kHuntAfterChange; }
+    bool Due(uint64_t now) const {
+        return (!lastAt || now - lastAt >= kHuntApart) && (AfterChange(now) || (tries < kHuntTries && now - foundAt >= kHuntAfterFind[tries]));
+    }
+    // One begun: it's every try due by now (none is made up for later).
+    void Begun(uint64_t now) {
+        if (AfterChange(now))
+            changedAt = 0;
+        while (tries < kHuntTries && now - foundAt >= kHuntAfterFind[tries])
+            ++tries;
+        lastAt = now ? now : 1;
+    }
+};
+
+// A frame of the render thread's with the look found (SlotsStep).
+struct SlotsFrame {
+    uintptr_t found = 0, soldier = 0;
+    unsigned serial = 0;
+    uint32_t find = 0;                       // one more at each find
+    uintptr_t gun = 0, provedWith = 0;       // the gun in hand (0 not read), and the one that find was proved with (ProvedWith)
+    float yaw = 0.0f, pitch = 0.0f;          // the found slot's look as read this frame, before its write
+    bool wrote = false;                      // whether the frame before wrote it, and what
+    float wroteYaw = 0.0f, wrotePitch = 0.0f;
+    bool haveCamera = false, build = false;  // the game's weapon camera (a vehicle's turn taken out of it), and whether it's a new build this frame
+    float cameraYaw = 0.0f, cameraPitch = 0.0f;
+    bool scripted = false;                   // in a scripted moment (JudgeJump)
+    bool excused = false;                    // a frame that tells nothing of the freeze (aim.cpp's WatchSlots: the train, the AT4's raise, a seat ...)
+    uint64_t lastShot = 0, now = 0;          // ms (lastShot 0: none yet)
+};
+
+// A look written that the game doesn't read. Since the gun in hand changed the look hasn't been seen followed with it, and tick after tick the value written
+// is put back to one of the game's own, the same each time, its weapon camera there too, a degree or more from what was written, in yaw or in pitch
+// (2026-12-16: the yaw 2 to 8 degrees off, the pitch 14, where aim.cpp's own watch waits for 20 in yaw). That value is the look as it stood when the gun
+// changed (the slot now read was last copied over then), or, with rounds fired since, that and their kicks, the look written meanwhile moving on without it.
+// kFrozenTicks such ticks, kFrozenMs of them, kFrozenSince past the change (a grenade thrown by its key has its own slot read for 0.46 s, and then the gun's
+// again): true, once a change.
+// Never with no change before it (a scene that holds the look), nor once a scripted moment since it has had the look elsewhere; nor where the pitch alone is
+// held, steep and nearer level than written (the game's own limits: -70, -45, 45 and 85 degrees in the logs); nor within kProofAfterFire of a shot (recoil),
+// nor in a frame excused or with the weapon camera elsewhere. A value read as written (between two of the game's ticks) says nothing either way. Seen
+// followed: the weapon camera within kFollowedOn of looks written since the change at three places kFollowedApart from each other (a launcher's sway about a
+// held look, 0.6 degrees, can't make three).
+// A look put back so is no scene's turn either (back; aim.cpp tells JudgeJump of no move): 66 of the 127 "scripted moments" that followed a switch in the logs
+// with no find between stood at the look of the switch, the freeze taken for one. Not so the first two such ticks in a row where the value is one just
+// written (the game copying over a write that came while it was at its tick, the hand turning fast, once or, its frames in step with the ticks, twice: every
+// slot known, JudgeJump goes on as before).
+constexpr float kPutBack = 0.0005f;                 // radians from what was written: the game's own (as aim.cpp counts its moves)
+constexpr float kHeldSame = 0.002f;                 // from one such tick to the next (a look settling after a round: 0.00035)
+constexpr float kHeldAtChange = 0.5f * kOneDegree;  // on one of the looks at the change
+constexpr float kHeldCamera = 1.5f * kOneDegree;    // the weapon camera on it (a launcher's sway)
+constexpr float kFrozenOff = kOneDegree;            // what was written this far from it
+constexpr float kFrozenMoved = 2.0f * kOneDegree;   // with rounds fired since the change: the look written moved this far meanwhile
+constexpr float kLimitFrom = 0.6f;                  // radians (34 degrees): a pitch held from here on, nearer level than written, may be the game's limit
+constexpr int kFrozenTicks = 8, kBackTicks = 3;
+constexpr uint64_t kFrozenMs = 300, kFrozenSince = 500, kTickGap = 150;
+constexpr float kFollowedOn = 0.3f * kOneDegree, kFollowedApart = 2.0f * kOneDegree;
+struct FreezeWatch {
+    uintptr_t gun = 0;     // the gun in hand as last read
+    bool armed = false;    // it changed, and the look hasn't been seen followed since
+    uint64_t since = 0;    // ... when
+    LookRing atChange;     // the found slot's last looks then
+    LookRing wrote;        // the looks written since, the last of them
+    LooksSeen followed;    // ... those the weapon camera was seen on
+    bool running = false;  // a run of ticks that put the same look back
+    int run = 0;           // ... how many
+    int ticks = 0;         // ... those with what was written kFrozenOff and more from it
+    uint64_t from = 0, last = 0;
+    float heldYaw = 0.0f, heldPitch = 0.0f, firstYaw = 0.0f, firstPitch = 0.0f, moved = 0.0f;
+    bool back = false;  // this frame's look is one put back so: no scene's turn (aim.cpp tells JudgeJump of no move)
+
+    // Found, proved with this gun in hand (kWeaponUnsure: no gun, so the first one read is a change).
+    void Found(uintptr_t provedWith) {
+        *this = FreezeWatch{};
+        gun = provedWith;
+    }
+    // The gun in hand this frame (0 not read: as it was): true when it changed. ring: the found slot's looks, this frame's the newest.
+    bool Gun(uintptr_t now, const LookRing& ring, uint64_t ms) {
+        if (!now || now == gun)
+            return false;
+        const bool changed = gun != 0;
+        gun = now;
+        if (!changed)
+            return false;
+        armed = true, running = false, ticks = 0, since = ms, atChange = ring, followed = LooksSeen{};
+        wrote.Clear();
+        return true;
+    }
+    bool Frame(const SlotsFrame& f) {
+        back = false;
+        if (f.scripted) {
+            // (The look at that of the change through it: a look put back that was taken for a scene's after all, a stick's turn with nothing in the hands.)
+            armed = armed && atChange.Has(f.yaw, f.pitch, kHeldAtChange);
+            running = false;
+            return false;
+        }
+        if (!armed)
+            return false;
+        if (f.wrote)
+            wrote.Add(f.wroteYaw, f.wrotePitch, f.now);
+        if (f.excused || !f.haveCamera || !f.wrote || !ProofGoesOn(0, f.lastShot, f.now)) {
+            running = false;
+            return false;
+        }
+        if (wrote.Has(f.cameraYaw, f.cameraPitch, kFollowedOn) && followed.Note(f.cameraYaw, f.cameraPitch, kFollowedApart)) {
+            armed = false;
+            return false;
+        }
+        const float offYaw = YawApart(f.yaw, f.wroteYaw), offPitch = std::fabs(f.pitch - f.wrotePitch);
+        if (!(offYaw > kPutBack) && !(offPitch > kPutBack))
+            return false;
+        const bool limit = !(offYaw > kPutBack) && std::fabs(f.pitch) > kLimitFrom && f.pitch * f.wrotePitch > 0.0f && std::fabs(f.pitch) < std::fabs(f.wrotePitch);
+        const bool held = atChange.Has(f.yaw, f.pitch, kHeldAtChange), shotSince = f.lastShot && f.lastShot >= since;
+        if (limit || !(held || shotSince) || !(LookApart(f.yaw, f.pitch, f.cameraYaw, f.cameraPitch) <= kHeldCamera)) {
+            running = false;
+            return false;
+        }
+        const bool same = running && f.now - last <= kTickGap && LookApart(f.yaw, f.pitch, heldYaw, heldPitch) <= kHeldSame;
+        if (!same)
+            running = true, run = ticks = 0;
+        ++run;
+        heldYaw = f.yaw, heldPitch = f.pitch, last = f.now;
+        if (!(std::max(offYaw, offPitch) >= kFrozenOff))
+            return false;
+        if (!ticks++)
+            from = f.now, firstYaw = f.wroteYaw, firstPitch = f.wrotePitch, moved = 0.0f;
+        moved = std::max(moved, LookApart(f.wroteYaw, f.wrotePitch, firstYaw, firstPitch));
+        back = run >= kBackTicks || (held && !wrote.Has(f.yaw, f.pitch, kPutBack));
+        if (ticks < kFrozenTicks || f.now - from < kFrozenMs || f.now - since < kFrozenSince || !(held || moved >= kFrozenMoved))
+            return false;
+        armed = false;
+        return true;
+    }
+};
+
+// All of it (the render thread's), and a frame's step: the candidates looked at, the freeze judged. True: the look written isn't the one the game reads (to be
+// looked for again at once). read, known, takenIn and lost as Sisters::Frame's.
+struct SlotsWatch {
+    uint32_t find = 0;  // the find it's of (0: none yet)
+    LookRing ring;      // the found slot's looks as read before each frame's write
+    Sisters sisters;
+    HuntPlan hunts;
+    FreezeWatch freeze;
+};
+template <class Read, class Known, class TakenIn, class Lost>
+inline bool SlotsStep(SlotsWatch& w, const SlotsFrame& f, Read&& read, Known&& known, TakenIn&& takenIn, Lost&& lost) {
+    w.sisters.For(f.found, f.soldier, f.serial);
+    if (f.find != w.find) {
+        w.find = f.find;
+        w.ring.Clear();
+        w.sisters.Again(f.yaw, f.pitch, read);
+        w.hunts.Found(f.now);
+        w.freeze.Found(f.provedWith);
+    }
+    w.ring.Add(f.yaw, f.pitch, f.now);
+    if (w.freeze.Gun(f.gun, w.ring, f.now))
+        w.hunts.Changed(f.now);
+    w.sisters.Frame(w.ring, f.haveCamera && f.build && w.ring.Has(f.cameraYaw, f.cameraPitch, kCameraOn), read, known, takenIn, lost);
+    return w.freeze.Frame(f);
+}
+// Whether memory is looked through for more now. known: the row's own others, written already; carried: the weapons the soldier carries.
+inline bool HuntNow(const SlotsWatch& w, const SlotsFrame& f, int known, int carried) {
+    return w.hunts.Due(f.now) && !f.scripted && known + w.sisters.count < SistersWanted(carried) && w.ring.Still(kHuntFrames, kHuntStill) &&
+           OffTheZeros(f.yaw, f.pitch);
 }
 
 }  // namespace aimrules

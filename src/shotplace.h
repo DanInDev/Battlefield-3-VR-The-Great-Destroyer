@@ -15,6 +15,10 @@
 //   any other gun in hand: kept and not written, so the P90 back in hand writes it again (a place dropped with its start written is never found by a
 //     scan again, and the P90 would fire from where its start was last left).
 // Nothing of this changes any other speed's place.
+//
+// weapon.txt "scarhshot 1" (playerfix.h, 2026-12-21, off till that hit test): with the SCAR-H's row in hand its start is written too (OfScarh, asked
+// before TakeOf). With the word off it is given back to the game where it was written, not written otherwise, and the place is kept either way: dropped,
+// the word switched on had nothing to write till the next search, up to ten minutes on (the game's own run of 2026-12-21 22:10).
 
 #pragma once
 
@@ -39,6 +43,13 @@ constexpr Take TakeOf(bool shaped, bool startNone, bool listed, float speed, boo
     if (scarhInHand)
         return startNone ? Take::kDrop : Take::kRestore;
     return Take::kKeep;
+}
+
+// With the SCAR-H's row in hand, before TakeOf: kWrite, kKeep, kRestore (its start given back, the place kept), or kDrop: not its place, TakeOf's to judge.
+constexpr Take OfScarh(bool on, bool shaped, bool startNone, float speed) {
+    if (!shaped || speed != kP90Speed)
+        return Take::kDrop;
+    return on ? Take::kWrite : startNone ? Take::kKeep : Take::kRestore;
 }
 
 }  // namespace shotplace

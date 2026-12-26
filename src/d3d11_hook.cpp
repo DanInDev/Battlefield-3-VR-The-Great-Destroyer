@@ -9,6 +9,7 @@
 #include "config.h"
 #include "depth3d.h"
 #include "effects.h"
+#include "eyetonerun.h"
 #include "gputime.h"
 #include "launchreport.h"
 #include "log.h"
@@ -189,10 +190,11 @@ struct ContextFunctions {
     void* createPixelShader;  // the device's (shaders.cpp)
     void* createVertexShader;
     void* createTexture2D;
+    void* createInputLayout;  // (m67kit.h: the layouts' elements kept while the M67's kit is learnt)
 };
 
 // ID3D11Device vtable slots.
-constexpr int kCreatePixelShaderSlot = 15, kCreateVertexShaderSlot = 12, kCreateTexture2DSlot = 5;
+constexpr int kCreatePixelShaderSlot = 15, kCreateVertexShaderSlot = 12, kCreateTexture2DSlot = 5, kCreateInputLayoutSlot = 11;
 
 void TakeDraws(void** table, int which, effects::DrawFunctions& d) {
     d.draw[which] = table[kDrawSlot];
@@ -265,6 +267,7 @@ bool FindSwapChainVtable(void**& vtable, ContextFunctions& contexts) {
         contexts.createPixelShader = (*reinterpret_cast<void***>(device))[kCreatePixelShaderSlot];
         contexts.createVertexShader = (*reinterpret_cast<void***>(device))[kCreateVertexShaderSlot];
         contexts.createTexture2D = (*reinterpret_cast<void***>(device))[kCreateTexture2DSlot];
+        contexts.createInputLayout = (*reinterpret_cast<void***>(device))[kCreateInputLayoutSlot];
         ID3D11DeviceContext* deferred = nullptr;
         if (SUCCEEDED(device->CreateDeferredContext(0, &deferred))) {
             void** table = *reinterpret_cast<void***>(deferred);
@@ -321,12 +324,16 @@ bool Install() {
     shaders::InstallHook(contexts.createPixelShader);
     shaders::InstallVertexHook(contexts.createVertexShader);
     shaders::InstallTextureHook(contexts.createTexture2D);
+    // The input layouts' elements, kept on them while the M67's kit is learnt (m67kit.h). Not fatal: no kit learnt (said).
+    shaders::InstallLayoutHook(contexts.createInputLayout);
     // UpdateSubresource, the copies and the command lists, so the vignette's pin knows every write of its buffers (postpin.cpp). Not fatal if it fails.
     // Only where the pin can be in use at all ([stereo] pin_effects: by default a picture drawn wider than 100 degrees): at the picture's base width none of these is hooked.
-    if (config::Get().pinEffects)
+    if (config::Get().pinEffects || eyetonerun::On()) {
         postpin::InstallHooks(contexts.writes, skinHooked);
-    else
+    } else {
         Log("Post pin: not in use at this picture width ([stereo] pin_effects off): the writes of constant buffers are not followed, nothing of theirs is hooked");
+        postpin::KeepTargets(contexts.writes, skinHooked);  // (hooked if weapon.txt's "eyefx" and its two are switched on later)
+    }
     if (MH_EnableHook(MH_ALL_HOOKS) != MH_OK) {
         Log("MH_EnableHook failed");
         return false;

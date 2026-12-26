@@ -12,9 +12,9 @@
 //   f8  Uprising's opening as the mod has it: the film's first 2 s before the player's soldier exists (the count not in force: xr_runtime.cpp
 //       counts only in a level), then the soldier: on 0.3 s after it, off at the level's first frame
 //   r1  the film's place in the window as the game fits 16:9: 4800x2400, 4320x2160, 1920x1080, 1000x1000, nothing
-//   p1  the screen 3 m ahead where the head faced, at its height, upright and facing it: straight ahead, turned left 90, turned 30 and looking
+//   p1  the screen 2.5 m ahead where the head faced, at its height, upright and facing it: straight ahead, turned left 90, turned 30 and looking
 //       down 40 rolled 20, looking straight down turned 45, behind (180)
-//   p2  its size: the film 3.4 m across from 3 m, about 59 degrees, 1.91 m tall; the quad the window's whole picture round it (3.82 m at 2:1)
+//   p2  its size: the film 2.4 m across from 2.5 m, about 51 degrees, 1.35 m tall; the quad the window's whole picture round it (2.70 m at 2:1)
 //   p3  when its place is taken (filmwatch.h PlaceNow, the review of 2026-12-02): a film begun with the headset not asking (the eyes last located
 //       facing behind, minutes before) gets no place at its start nor in 10 s of the headset idle, then at the first frame it asks for, from that
 //       frame's head (10 degrees left: the screen there, where the old rule left it behind at 180 for the whole film); kept for the rest of the
@@ -255,7 +255,7 @@ void RowPose() {
         const filmwatch::Pose p = filmwatch::ScreenPose(head, q);
         const float yaw = filmwatch::Yaw(p.orientation) * 57.2957795f;
         float yawErr = std::fabs(std::remainder(yaw - c.wantYaw, 360.0f));
-        // Upright: its turn about y alone; 3 m away along the floor; at the head's height; its face (+z turned) toward the head.
+        // Upright: its turn about y alone; 2.5 m away along the floor; at the head's height; its face (+z turned) toward the head.
         const bool upright = std::fabs(p.orientation[0]) < 1e-5f && std::fabs(p.orientation[2]) < 1e-5f;
         const float dx = head[0] - p.position[0], dz = head[2] - p.position[2];
         const float away = std::sqrt(dx * dx + dz * dz);
@@ -269,15 +269,15 @@ void RowPose() {
         list += one;
         wrong += !ok;
     }
-    Report("p1", "the screen 3 m ahead where the head faced, at its height, upright, facing it", wrong == 0, "%s", list.c_str());
-    // The quad shows the window's whole picture, the film's part 3.4 m across: at 4800x2400 the film's 4267 columns are 3.4 m, the quad 3.82 m by
-    // 1.91 m (the film's own height: the bars only beside it); at 4320x2160 3.83 by 1.91; at 1920x1080 the film is all of it.
+    Report("p1", "the screen 2.5 m ahead where the head faced, at its height, upright, facing it", wrong == 0, "%s", list.c_str());
+    // The quad shows the window's whole picture, the film's part 2.4 m across: at 4800x2400 the film's 4267 columns are 2.4 m, the quad 2.70 m by
+    // 1.35 m (the film's own height: the bars only beside it); at 4320x2160 the same; at 1920x1080 the film is all of it.
     const float deg = filmwatch::WidthDegrees(filmwatch::kDistance, filmwatch::kWidth);
     struct Size {
         int w, h;
         float across, tall;
     };
-    const Size sizes[] = {{4800, 2400, 3.8247f, 1.9124f}, {4320, 2160, 3.825f, 1.9125f}, {1920, 1080, 3.4f, 1.9125f}};
+    const Size sizes[] = {{4800, 2400, 2.6998f, 1.3499f}, {4320, 2160, 2.7f, 1.35f}, {1920, 1080, 2.4f, 1.35f}};
     int wrongSize = 0;
     std::string sizeList;
     for (const Size& s : sizes) {
@@ -290,9 +290,9 @@ void RowPose() {
     }
     float a = 0.0f, t = 0.0f;
     const bool none = !filmwatch::ScreenSize(0, 0, filmwatch::kWidth, a, t) && !filmwatch::ScreenSize(4800, 2400, 0.0f, a, t);
-    Report("p2", "its size: the film's part 3.4 m across from 3 m (about 59 degrees), the window's whole picture round it, 16:9 tall", deg > 58.0f && deg < 60.0f &&
+    Report("p2", "its size: the film's part 2.4 m across from 2.5 m (about 51 degrees), the window's whole picture round it, 16:9 tall", deg > 51.0f && deg < 52.0f &&
            wrongSize == 0 && none, "the film %.1f degrees across, %.1f degrees tall; %s; no picture: no screen %s", deg,
-           2.0 * std::atan(0.5 * 1.9125 / filmwatch::kDistance) * 57.2957795, sizeList.c_str(), none ? "yes" : "NO");
+           2.0 * std::atan(0.5 * 1.35 / filmwatch::kDistance) * 57.2957795, sizeList.c_str(), none ? "yes" : "NO");
 }
 
 // The screen's yaw, degrees (left positive).

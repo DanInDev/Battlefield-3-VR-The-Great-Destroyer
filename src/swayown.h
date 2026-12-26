@@ -35,7 +35,7 @@ struct Twin {
 };
 constexpr size_t kMk11Row = 13;  // (skin.cpp's kHeldKinds row for the Mk11 names it; ClearRifleSpread holds its row to kMk11Speed)
 constexpr float kMk11Speed = 550.0f;
-constexpr Twin kTwins[] = {{kMk11Row, kMk11Speed, "the SVD's"}};
+constexpr Twin kTwins[] = {{kMk11Row, kMk11Speed, "the SVD's"}, {26, 380.0f, "the MP-443's"}};  // (26: the train's M9, trainpistol.h kSpreadRow)
 
 // The twin entry for that row of ClearRifleSpread's table, or null (a gun whose numbers are its own alone: taken as before).
 inline const Twin* TwinOf(size_t gun) {

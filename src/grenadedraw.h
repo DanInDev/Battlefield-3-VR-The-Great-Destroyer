@@ -2,15 +2,16 @@
 // The M67 drawn in the hand, its pin and ring, and the copy that leaves the hand at the let-go (docs/research/grenade-hand.md): the pure part, as
 // tools/grenadetest.cpp runs it (its q, i, a, o and k rows). No game calls and no logs. grenades.cpp steps it (the copy's clock, the write ahead, the
 // hiding), skin.cpp draws with it (DrawGrenade, GrenadeFirstPerson), hands.cpp gives it the hands.
-//   - The body in a hand (BodyInHand): the game's own first-person M67 draw moved by the mod's palette, its bone 0 (the body with its spoon) at the palm
-//     by the hold (grenaderows.h kHoldRel: the M67 on the right palm, bone 32, as the game's own hand holds it). The left hand is the right's mirror: the
-//     gloves' bind spaces are each other's mirror across x (S), and the M67 is mirrored across its own plane (Z), so the determinant stays +1 and no
-//     face is drawn inside out (the knife's way, knifehand.h Place). The palm, and the index the ring goes on, as the glove draws them without its
-//     widening and slimming (HandBone: handpose::RigidBone).
-//   - The pin and ring (RingPose), the M67's bone 1: with the body while the pin is in; slid out along the pin's axis as the other hand pulls; on that
-//     hand's index finger once out (a blend of kRingFrames frames); falling and lying as a loose body.
-//   - The palettes (Palettes): the pin in, one draw [B, B, 0 ...]; the pin out, two: [B, 0 ...] (the body) and [0, R1, 0 ...] (the pin and ring), each
-//     with its own near cut (only what is in a hand is drawn with none).
+//   - The body in a hand (BodyInHand): the game's own first-person M67 draw moved by the mod's palette, its bone 0 (the body with its spoon, its fuze and
+//     its cotter pin) at the palm by that very hand's hold (grenaderows.h kHold: the M67 on the right's palm, bone 32, or the left's, bone 1: each hand's
+//     fitted on its own, a turn and a place, so no face is ever drawn inside out). The palm, and the index the ring goes on, as the glove draws them
+//     without its widening and slimming (HandBone: handpose::RigidBone).
+//   - The pin and ring (RingPose), which come out together: the cotter pin, bone 0's, and the pull ring, bone 1's, in a space of its own (kRingRest puts
+//     it in the pin's eye: never the body's own bone, 40 cm off it). With the body while the pin is in; slid out along the pin's axis as the other hand
+//     pulls; on that hand's index finger once out (a blend of kRingFrames frames); falling and lying as a loose body.
+//   - The palettes (Palettes) and which of the mesh's indices each draw takes (PartSpans): the pin in, one whole draw [B, B rest, 0 ...]; else the body
+//     without its pin [B, 0 ...], and the pin and ring alone [A, A rest, 0 ...], A where they are; each with its own near cut (only what is in a hand is
+//     drawn with none).
 //   - The copy (Copy, StartCopy, CopyAt, Bounce, Converge): from where the body was drawn in the hand at the let-go, at the launch's speed, under the
 //     game's gravity, turning at the hand's spin (at most kSpinMost); bounced off what its path's sweeps hit; slid onto the game's own path when the
 //     game doesn't honour the start written (no jump in place or speed at the out).
@@ -28,6 +29,7 @@
 
 #include "grenade.h"
 #include "handpose.h"
+#include "hostrules.h"
 
 namespace grenadedraw {
 
@@ -264,25 +266,17 @@ inline void HandBone(const float* place, int bone, const float* move, float* out
     Compose(place, rigid, out);
 }
 
-// The M67's bone 0 (its mesh into the space the palm is in) in a hand. side 1, the right: palm its bone 32 as drawn (HandBone of rightGlovePose and
-// rightFingers[9]), B = P32 H. side 0, the left: palm its bone 1 (HandBone of leftPose and leftFingers[1]), B = P1 S H Z. hold: grenaderows.h kHoldRel
-// (the M67 on the right palm, the game's own hold, seated by the photos); mirror: the M67's own (grenaderows.h kMirror: Z1 across its fuze-and-spoon
-// plane, Z2 across its equator). The palm comes without the glove's widening (HandBone), its turn made exact here (Rigid): the grenade is never drawn
-// wider with the glove's palm.
-inline void BodyInHand(int side, const float* palm, const float* hold, const float* mirror, float* out) {
+// The M67's bone 0 (its mesh into the space the palm is in) in a hand, B = P H: palm, that hand's palm bone as drawn (HandBone: the right's bone 32 of
+// rightGlovePose and rightFingers[9], the left's bone 1 of leftPose and leftFingers[1]); hold, the M67 on that very palm (grenaderows.h kHold, the row of
+// the hand that holds it). The palm comes without the glove's widening (HandBone), its turn made exact here (Rigid): the grenade is never drawn wider
+// with the glove's palm.
+inline void BodyInHand(const float* palm, const float* hold, float* out) {
     float p[12];
     Rigid(palm, p);
-    if (side == 1) {
-        Compose(p, hold, out);
-        return;
-    }
-    float m[12];
-    SideMirror(hold, m);       // S H
-    Compose(m, mirror, m);     // S H Z
-    Compose(p, m, out);        // P1 S H Z
+    Compose(p, hold, out);
 }
 
-// ---------------------------------------------------------------- the pin and ring (the M67's bone 1)
+// ---------------------------------------------------------------- the pin and ring (the cotter pin, bone 0's, and the pull ring, bone 1's)
 
 enum class Ring : uint8_t { kIn, kHooked, kOnFinger, kLoose, kGone };
 inline const char* RingName(Ring r) {
@@ -291,17 +285,18 @@ inline const char* RingName(Ring r) {
 struct RingIn {
     Ring mode = Ring::kIn;
     const float* body = nullptr;        // B: the M67's mesh into the draw's space (kIn, kHooked; kOnFinger's blend starts from the pin pulled out of it)
-    float slide = 0.0f;                 // kHooked: min(apart / pinPull, 1), how far along its length the pin has come out
+    float slide = 0.0f;                 // kHooked: how much of the pull that brings the pin out is done (0-1: grenade::Result::pulled over pinPull)
     float pinAxis[3] = {0.0f, 1.0f, 0.0f};  // the pin's axis in the M67's mesh space (unit, out of the fuze)
-    float pinLength = 0.0f;             // m, its straight length
+    float slideMost = 0.0f;             // m: how far out along it it is at slide 1: that pull's own length (grenades.txt pin's second number), so the ring
+                                        // goes as far as the finger in it. (Its straight length, 2.25 cm, till 2026-12-16: it lagged behind the finger by
+                                        // over half the 5 cm pull, then jumped the rest of the way onto it.)
     const float* finger = nullptr;      // kOnFinger: the pin hand's index, its last segment as drawn, unslimmed (HandBone: the right's 31, the left's 15)
-    int fingerSide = 1;                 // 1 the right (F K); 0 the left (F S K Zring)
-    const float* onIndex = nullptr;     // K: the M67's mesh on the right index's last segment, its ring on the finger (grenaderows.h kRingOnIndex)
-    const float* ringMirror = nullptr;  // Zring: the M67 mirrored across the ring's own plane (the left's)
+    const float* onIndex = nullptr;     // K: the M67's mesh on that segment, its ring round the finger (grenaderows.h kRingOnIndex, that hand's own)
     float blend = 1.0f;                 // kOnFinger: 0 at the out (the pin's last place on the body), 1 on the finger
     const float* loose = nullptr;       // kLoose: its mesh into the draw's space (loose's pose times the ring's frame back, through FrameInDraw)
 };
-// R1, the M67's bone 1 (its pin and ring) into the draw's space. False: none to draw (kGone, or what its mode needs not given).
+// A, where the pin and ring are: the M67's mesh space, with them as they sit in the fuze, into the draw's. False: none to draw (kGone, or what its mode
+// needs not given).
 inline bool RingPose(const RingIn& in, float* out) {
     switch (in.mode) {
     case Ring::kIn:
@@ -311,14 +306,14 @@ inline bool RingPose(const RingIn& in, float* out) {
         return true;
     case Ring::kHooked:
     case Ring::kOnFinger: {
-        // B T(s Lpin upin): the pin slid out along its own axis (all of it once out).
+        // B T(s slideMost upin): the pin slid out along its own axis (all of the way once out).
         const float s = in.mode == Ring::kOnFinger ? 1.0f : (in.slide < 0.0f ? 0.0f : in.slide > 1.0f ? 1.0f : in.slide);
         float pulled[12];
         if (in.body) {
             float t[12];
             Identity(t);
             for (int i = 0; i < 3; ++i)
-                t[i * 4 + 3] = s * in.pinLength * in.pinAxis[i];
+                t[i * 4 + 3] = s * in.slideMost * in.pinAxis[i];
             Compose(in.body, t, pulled);
         }
         if (in.mode == Ring::kHooked) {
@@ -329,19 +324,9 @@ inline bool RingPose(const RingIn& in, float* out) {
         }
         if (!in.finger || !in.onIndex || (!in.body && in.blend < 1.0f))
             return false;  // (its blend from the pin's last place needs the body; on the finger alone it doesn't: after the throw)
-        float k[12];
-        if (in.fingerSide == 1) {
-            std::memcpy(k, in.onIndex, sizeof(k));
-        } else {
-            if (!in.ringMirror)
-                return false;
-            SideMirror(in.onIndex, k);       // S K
-            Compose(k, in.ringMirror, k);    // S K Zring
-        }
         float finger[12], on[12];
         Rigid(in.finger, finger);  // (its turn made exact: the finger's slimming taken off before, HandBone)
-        Compose(finger, k, on);
-        // (The blend between two rigid poses of the same mirroring: a left hand's both carry its mirror, det +1 each.)
+        Compose(finger, in.onIndex, on);
         if (in.blend >= 1.0f)
             std::memcpy(out, on, sizeof(on));
         else
@@ -359,10 +344,12 @@ inline bool RingPose(const RingIn& in, float* out) {
 }
 // The ring's mode as drawn this frame. The pin hand's trigger hooks the ring and pulls the pin (grenade.h: the other hand's trigger, the owner's finger
 // in the ring, by either hand, the gun kept in it), but the ring goes onto that hand's index only where the player's own glove is drawn there: the left
-// tracked, or the right by its own pose (skin::kRightOwn). The right on the gun's pistol grip is the game's own hand there (skin::kRightOnGrip:
-// hands.cpp's RightGlove leaves its fingers the game's, no index hooked into the ring), so with its pull the ring stays at the pin's place on the body,
-// hooked or out (kIn: drawn with the body, where the pin sits), rather than sliding out with no finger in it and then gone with no hand to carry it (the
-// hands check of int-1209, D4). Nothing of the pull changes: the pin comes out as before, the teeth too. fingerDrawn: the ring hand's own glove drawn.
+// tracked, or the right by its own pose (skin::kRightOwn), and with its own fingers. The right on the gun's pistol grip is the game's own hand there
+// (skin::kRightOnGrip: hands.cpp's RightGlove leaves its fingers the game's, no index hooked into the ring), and the left on that grip (a left-hander's) or
+// either hand on the gun's front has that hold's fingers over its own (HandTargets::fingersOnGun: its index on the trigger or round the handguard), so with
+// such a hand's pull the ring stays at the pin's place on the body, hooked or out (kIn: drawn with the body, where the pin sits), rather than sliding out
+// with no finger in it and then gone with no hand to carry it (the hands check of int-1209, D4), or through the gun on a finger that holds it. Nothing of
+// the pull changes: the pin comes out as before, the teeth too. fingerDrawn: the ring hand's own glove drawn, its fingers its own.
 inline Ring RingShown(Ring mode, bool fingerDrawn) {
     return (mode == Ring::kHooked || mode == Ring::kOnFinger) && !fingerDrawn ? Ring::kIn : mode;
 }
@@ -375,33 +362,122 @@ inline bool RingFalls(float trigger, bool gripping, float sinceOut) {
     return !(trigger >= grenade::kTrigOff) || gripping || !(sinceOut < kRingFallsAfter);
 }
 
+// ---------------------------------------------------------------- the hand it leaves
+
+// The fingers of a hand the M67 was in, since: seconds since it was last there (a let-go, a put-back; under 0: it's in it). In the hand they're the fitted
+// hold's (grenaderows.h kFingers), whole from the first frame it's shown. Let back to the hand's own at once they closed through the body on its way out: a
+// squeeze just let go of still reads half closed, and a thumb rests on the stick (up to 17 mm of the middle finger's tip in it and 23 of the thumb's:
+// measured 2026-12-16). So they open joint by joint to an open hand (grenaderows.h kOpenHand, Opening), over half the way in the let-go's own frame, stay
+// so till a body let fall at no speed is out of the thumb's way too, and only then the hand's own come back (grenadefit --letgo: what it comes to).
+constexpr float kOpens = 0.45f;          // of the hold's closing left in the let-go's own frame, and of that each 1/72 s on
+constexpr float kOpenFor = 1.0f / 6.0f;  // s: the hand held open
+constexpr float kOpenBack = 0.65f;       // of the open hand left each 1/72 s after that
+struct HandShare {
+    float in = 0.0f;    // the M67's own pose in the hand's fingers: 1 while it's there and kOpenFor on, 0 the hand's own alone
+    float grip = 0.0f;  // that pose: 1 the fitted hold's, 0 the open hand's
+};
+inline HandShare HandAfter(float since) {
+    HandShare s;
+    if (since < 0.0f) {
+        s.in = s.grip = 1.0f;
+    } else if (since < 1.0f) {  // (long gone, or no number: the hand's own)
+        s.grip = std::pow(kOpens, 1.0f + since * 72.0f);
+        s.in = since <= kOpenFor ? 1.0f : std::pow(kOpenBack, (since - kOpenFor) * 72.0f);
+        if (s.in < 0.002f)
+            s = HandShare{};
+    }
+    return s;
+}
+
+// The hand under a body it has let go of. The copy flies free of it, as the game's own grenade does: let fall beside it, it went down through the heel of
+// the palm and the wrist (the fingers up: 15 to 24 mm in them) or the pad under the ring finger (the thumb up, the left's: 2.7). A real one rolls off the
+// hand. So while it's beside the hand that let it go, or the forearm under that, it's drawn so much further out of that palm that it clears them: only as
+// it's drawn (its flight, what's written of it and its bounces are as they were), and over as the game's own grenade comes.
+// wrist, little, out: its middle's way since the hold, in that hand as it's now (m): towards the wrist, past the little finger (under 0: towards the
+// thumb), out of the palm; since: s since the let-go. Metres out of the palm; the numbers: over the least push that clears every hold on either mesh,
+// asked at each centimetre beside the hand, and the forearm with the wrist straight (2026-12-16; grenadefit --letgo).
+inline float OffPalm(float wrist, float little, float out, float since) {
+    const auto share = [](float v) { return v > 0.0f ? (v < 1.0f ? v : 1.0f) : 0.0f; };  // (no number: 0)
+    const auto least = [](float a, float b) { return a < b ? a : b; };
+    const float s = wrist > 0.0f ? wrist : 0.0f, u = little > 0.0f ? little : 0.0f, t = little < 0.0f ? least(-little, 0.05f) : 0.0f;
+    // 4.5 mm a centimetre up the heel of the palm, 21.5 over it and 2 a centimetre more over the cuff and up the forearm; 2 a centimetre, 3 at most, over the
+    // pad under the ring finger; 6 a centimetre over the thumb's base.
+    const float need = least(0.45f * s + 0.2f * least(u, 0.015f), 0.0215f + 0.2f * (s > 0.09f ? s - 0.09f : 0.0f)) + 0.6f * t * share(s / 0.02f);
+    // Where the hand and its forearm are: from the open fingers (8 cm) to 36 cm up the forearm (brought back at the cuff it sank 2 to 5 cm into the sleeve),
+    // the thumb (5 cm) to the little finger's side (4.5 cm), out over the next 4 to 10; a quarter of a second. Through the palm: 6 cm, and as much further as
+    // it's up the arm (it rolls down one held back by up to 45 degrees); let fall onto an upturned palm it goes through there: the game's own won't lie on it.
+    const float by = share((wrist + 0.14f) / 0.06f) * share((0.46f - wrist) / 0.10f) * share((little + 0.09f) / 0.04f) * share((0.085f - little) / 0.04f) *
+                     share((out + 0.10f + 1.5f * s) / (0.04f + 0.5f * s)) * share((0.35f - since) / 0.10f);
+    const float push = (need - out) * by;
+    return push > 0.0f ? push : 0.0f;
+}
+// The left palm's own ways in its bind space (bone 1's: handpose.cpp's kAlong back, kAcross, kPalm); the right's are theirs mirrored across x.
+constexpr float kToWrist[3] = {-0.437f, 0.544f, -0.716f}, kPastLittle[3] = {0.633f, -0.380f, -0.675f}, kOutOfPalm[3] = {-0.639f, -0.748f, -0.179f};
+// That push on the copy about to be drawn (copy: its mesh into the space the palm is in): palm, the palm of the hand that let it go as it's drawn
+// (HandBone); hold, the M67 on that palm as it was held (grenaderows.h kHold); centre, its body's middle (kMesh); side: 1 the right, 0 the left.
+inline void ClearOfHand(int side, const float* palm, const float* hold, const float* centre, float since, float* copy) {
+    float p[12], back[12], on[12], held[3], now[3], way[3];
+    Rigid(palm, p);
+    if (!Invert(p, back))
+        return;
+    Compose(back, copy, on);
+    Transform(hold, centre, held);
+    Transform(on, centre, now);
+    const float x = side == 1 ? -1.0f : 1.0f;
+    const float* const axis[3] = {kToWrist, kPastLittle, kOutOfPalm};
+    for (int a = 0; a < 3; ++a)
+        way[a] = (now[0] - held[0]) * axis[a][0] * x + (now[1] - held[1]) * axis[a][1] + (now[2] - held[2]) * axis[a][2];
+    const float push = OffPalm(way[0], way[1], way[2], since);
+    if (!(push > 0.0f))
+        return;
+    for (int i = 0; i < 3; ++i)
+        copy[i * 4 + 3] += (p[i * 4] * kOutOfPalm[0] * x + p[i * 4 + 1] * kOutOfPalm[1] + p[i * 4 + 2] * kOutOfPalm[2]) * push;
+}
+
 // ---------------------------------------------------------------- the palettes
 
-// The bones of this frame's draws of the M67's own mesh (60, 12 floats each; the rest of the per-draw block stays the game's): the pin in, one draw
-// [B, B, 0 ...]; the pin out, two: [B, 0 ...] (the body) and [0, R1, 0 ...] (the pin and ring), each with its own near cut. body null: no body; ring null:
-// no ring (gone, or not drawn this frame). Returns how many (0-2); part[k]: 0 the body (with the pin in: both), 1 the ring.
-inline int Palettes(bool pinIn, const float* body, const float* ring, float out[2][kBones * 12], int part[2]) {
+// What of the mesh a draw of it takes: all of it (the pin in), the body, its spoon and its fuze without the cotter pin, or the cotter pin and the ring.
+enum Part { kWhole, kBodyAlone, kPinAndRing };
+// The bones of this frame's draws of the M67's own mesh (60, 12 floats each; the rest of the per-draw block stays the game's): the pin in its place, one
+// draw of the whole [B, B rest, 0 ...]; out of it (slid, on a finger, loose, gone), the body alone [B, 0 ...], and the pin and ring alone [A, A rest,
+// 0 ...], each with its own near cut. body null: no body; pulled, A (RingPose), null: no pin and ring (gone, or not drawn this frame); ringRest: the
+// ring's bone on the body's with the pin in (grenaderows.h kRingRest). Returns how many (0-2); part[k]: what each takes (PartSpans).
+inline int Palettes(bool pinIn, const float* body, const float* pulled, const float* ringRest, float out[2][kBones * 12], int part[2]) {
     int n = 0;
+    const auto put = [&](const float* at, bool ring, int what) {
+        std::memset(out[n], 0, sizeof(float) * kBones * 12);
+        std::memcpy(out[n], at, 12 * sizeof(float));
+        if (ring)
+            Compose(at, ringRest, out[n] + 12);
+        part[n++] = what;
+    };
     if (pinIn) {
-        if (!body)
-            return 0;
-        std::memset(out[0], 0, sizeof(float) * kBones * 12);
-        std::memcpy(out[0], body, 12 * sizeof(float));
-        std::memcpy(out[0] + 12, ring ? ring : body, 12 * sizeof(float));
-        part[0] = 0;
-        return 1;
+        if (body)
+            put(body, true, kWhole);
+        return n;
     }
-    if (body) {
-        std::memset(out[n], 0, sizeof(float) * kBones * 12);
-        std::memcpy(out[n], body, 12 * sizeof(float));
-        part[n++] = 0;
-    }
-    if (ring) {
-        std::memset(out[n], 0, sizeof(float) * kBones * 12);
-        std::memcpy(out[n] + 12, ring, 12 * sizeof(float));
-        part[n++] = 1;
-    }
+    if (body)
+        put(body, false, kBodyAlone);
+    if (pulled)
+        put(pulled, true, kPinAndRing);
     return n;
+}
+// The runs of the mesh's indices a part takes, in both of the M67's draws (grenade.h draws: the colour's from kM67Start, the depth pass's from
+// kM67DepthStart): pinColour and pinDepth, where the cotter pin and the ring lie in each (grenaderows.h kPulledColour, kPulledDepth). How many of out
+// (0: all of it, kWhole).
+inline int PartSpans(int part, const hostrules::Span& pinColour, const hostrules::Span& pinDepth, hostrules::Span out[4]) {
+    if (part == kWhole)
+        return 0;
+    if (part == kPinAndRing) {
+        out[0] = pinColour, out[1] = pinDepth;
+        return 2;
+    }
+    const uint32_t count = grenade::draws::kM67Count;
+    const uint32_t colour = grenade::draws::kM67Start, depth = grenade::draws::kM67DepthStart;
+    const uint32_t colourTo = pinColour.start + pinColour.count, depthTo = pinDepth.start + pinDepth.count;
+    out[0] = {colour, pinColour.start - colour}, out[1] = {colourTo, colour + count - colourTo};
+    out[2] = {depth, pinDepth.start - depth}, out[3] = {depthTo, depth + count - depthTo};
+    return 4;
 }
 
 // ---------------------------------------------------------------- the copy
@@ -409,8 +485,8 @@ inline int Palettes(bool pinIn, const float* body, const float* ring, float out[
 struct Copy {
     bool on = false;
     grenade::Flight flight;   // the body's middle and its speed in the world (the game's), from flight.since; its turn and spin
-    float centre[3] = {};     // c: the body's middle in the M67's mesh space (grenaderows.h kCentre)
-    float radius = 0.032f;    // m (grenaderows.h kRadius)
+    float centre[3] = {};     // c: the body's middle in the M67's mesh space (grenaderows.h kMesh)
+    float radius = 0.032f;    // m (grenaderows.h kMesh)
 };
 // Started from the body as drawn (bodyWorld: its mesh into the world, rigid), at the launch's speed (velocity: the world, m/s), spinning at spin (the
 // world's axes, rad/s, capped at kSpinMost), under gravity (the world's y), its start's reach for the write (the launch's). False, and off, for a number
@@ -438,6 +514,32 @@ inline bool StartCopy(Copy& c, const float* bodyWorld, const float centre[3], fl
     c.on = true;
     return true;
 }
+// The body carried on with the hand that had it, from where it was drawn in it (drawn: its mesh into the world) with that hand's grip pose as that picture
+// was drawn (gripThen: the controller's into the world) to where the hand is now (gripNow): the turn and the way between the two poses, about the hand.
+// A let-go is seen a frame after the last picture was asked for, and the copy starts in the next: started from where the body was drawn it stood still
+// for that one picture while the hand went on into it (3.5 cm at 2.5 m/s and 72 Hz, 5.6 at 4: the palm through the body). False, out untouched: a pose
+// not finite or not a turn and a place, or the hand further on than most m (a jump of the tracking's; no pose of that picture): where it was drawn, then.
+inline bool CarriedOn(const float* drawn, const float* gripThen, const float* gripNow, float most, float* out) {
+    if (!drawn || !gripThen || !gripNow || !Finite(drawn, 12) || !IsRigid(gripThen, 5e-3f) || !IsRigid(gripNow, 5e-3f))
+        return false;
+    const float way[3] = {gripNow[3] - gripThen[3], gripNow[7] - gripThen[7], gripNow[11] - gripThen[11]};
+    if (!(Length3(way) <= most))
+        return false;
+    // (The turn alone and the places apart from the hand's own: the world's are up to kilometres from its origin, its numbers' steps 0.1 mm there.)
+    float turn[12] = {}, o[12];
+    for (int i = 0; i < 3; ++i)
+        for (int j = 0; j < 3; ++j)
+            turn[i * 4 + j] = gripNow[i * 4] * gripThen[j * 4] + gripNow[i * 4 + 1] * gripThen[j * 4 + 1] + gripNow[i * 4 + 2] * gripThen[j * 4 + 2];
+    Compose(turn, drawn, o);
+    const float from[3] = {drawn[3] - gripThen[3], drawn[7] - gripThen[7], drawn[11] - gripThen[11]};
+    float to[3];
+    Turn(turn, from, to);
+    for (int i = 0; i < 3; ++i)
+        o[i * 4 + 3] = gripNow[i * 4 + 3] + to[i];
+    std::memcpy(out, o, sizeof(o));
+    return true;
+}
+constexpr float kCarriedMost = 0.25f;  // m: the hand's way between the picture drawn and the let-go at most (25 m/s over a frame at 72 Hz; 3 frames at 6)
 // Where it is t s after the let-go: pose (its mesh into the world: [Rs(tau) R0 | p(tau) - Rs(tau) R0 c]), its middle p and speed v (any may be null).
 inline void CopyAt(const Copy& c, float t, float* pose, float p[3], float v[3]) {
     float at[3], speed[3];
@@ -549,6 +651,21 @@ struct EyeLine {
     float metres = 0.0f;
     float dir[3] = {};
 };
+// Where that line is asked to, for a copy that will be at p: kAskPast on past it, since a start counts as proven only with the line clear kClearMore past
+// it (WriteAhead). One that ended at the copy's place a couple of frames on reached that far past it only for a fast throw: a drop's or a toss's never did,
+// so its start was always pulled in towards the eye, 10 cm or more, above the copy falling (the drop of 2026-12-16: none of its 26 writes proven).
+constexpr float kAskPast = kClearMore + 0.05f;
+inline void EyeAskTo(const float eye[3], const float p[3], float to[3]) {
+    const float d[3] = {p[0] - eye[0], p[1] - eye[1], p[2] - eye[2]};
+    const float m = Length3(d);
+    for (int i = 0; i < 3; ++i)
+        to[i] = m > 1e-3f ? p[i] + d[i] / m * kAskPast : p[i];
+}
+// The line is stopped by soldiers too (a start is never put behind one), and so by the player's own body where it dips through it, down to a grenade let
+// fall at his feet: that answer says nothing of a wall. Once one has, the copy within kOwnBody of the eye is asked for with the rays that pass every
+// soldier by (the path's own).
+constexpr float kOwnBody = 2.0f;  // m
+inline bool AskPastSoldiers(bool metSelf, float metres) { return metSelf && metres <= kOwnBody; }
 struct Ahead {
     bool ok = false;
     const char* why = "";
@@ -614,16 +731,18 @@ inline Ahead WriteAhead(const grenade::Settings& s, const Copy& c, float t, floa
 
 // ---------------------------------------------------------------- the hiding
 
-enum class Hide : uint8_t { kShown, kNoCopy, kHandedOver, kOutByCount, kLate, kStale, kBlocked };
+enum class Hide : uint8_t { kShown, kNoCopy, kHandedOver, kOutByCount, kLate, kStale, kBlocked, kWentOff, kGivenBack };
 inline const char* HideName(Hide h) {
     switch (h) {
     case Hide::kShown: return "shown";
     case Hide::kNoCopy: return "no copy";
     case Hide::kHandedOver: return "handed over (the game's grenade drawn near it)";
-    case Hide::kOutByCount: return "the game's grenade out by its count (a frame on)";
+    case Hide::kOutByCount: return "the game's grenade out by its count";
     case Hide::kLate: return "no grenade out by the late cut-off";
     case Hide::kStale: return "a death, a load or the hands stale";
     case Hide::kBlocked: return "its line from the eye blocked this frame";
+    case Hide::kWentOff: return "the game's own gone: it went off";
+    case Hide::kGivenBack: return "the game's own shown again";
     }
     return "";
 }
@@ -641,8 +760,10 @@ struct HideIn {
     bool stale = false;           // a death, a level's end or load, the hands stale
     bool blocked = false;         // this frame's line from the eye to it answered blocked
 };
-// Whether the copy is drawn this frame, and why not. Hidden for good: handed over, out by the count (a frame on: never a frame with neither), late (no out
-// by then: nothing misleading lies anywhere), stale; for this frame only: blocked (never seen through a wall).
+// Whether the copy is drawn this frame, and why not. Hidden for good: handed over, out by the count (from the frame its drop is read in: the game's own
+// grenade was drawn three pictures before that in both films of 2026-12-16, build\survey\m67_throw and m67_drop, so there's never a picture with
+// neither; a frame on, as it was till then, only showed two for one picture more), late (no out by then: nothing misleading lies anywhere), stale; for
+// this frame only: blocked (never seen through a wall).
 inline Hide HideNow(const HideIn& in) {
     if (!in.copy)
         return Hide::kNoCopy;
@@ -650,7 +771,7 @@ inline Hide HideNow(const HideIn& in) {
         return Hide::kStale;
     if (in.gameDrawn && in.frame - in.gameDrawnFrame >= (in.worldFirst ? 0u : 1u) && in.frame >= in.gameDrawnFrame)
         return Hide::kHandedOver;
-    if (in.countDropped && in.frame >= in.countFrame + 1u)
+    if (in.countDropped && in.frame >= in.countFrame)
         return Hide::kOutByCount;
     if (in.keySent && !in.gameDrawn && !in.countDropped && in.sinceKey >= in.late)
         return Hide::kLate;
@@ -744,11 +865,12 @@ struct Latched {
     uint32_t frame = 0;
     bool any = false;            // anything of the M67's to draw this frame
     int hand = -1;               // the hand holding it (-1 none)
-    bool leftInverted = false;   // the left hand's hold mirrored across the M67's equator (Z2, "lefthold inverted"), else across its own plane (Z1)
-    bool pinIn = true;           // its pin in (one draw), else the body and the ring apart
+    bool leftInverted = false;   // the left hand's M67 turned over (grenaderows.h kLeft, "lefthold inverted"), else upright (kLeftUpright)
+    bool pinIn = true;           // its pin in or on its way out, else out (armed)
     Ring ring = Ring::kIn;
     int ringHand = -1;           // kHooked, kOnFinger: the pin hand
-    float ringSlide = 0.0f;      // kHooked
+    float ringSlide = 0.0f;      // kHooked: how much of the pull is done (0-1) ...
+    float ringMost = 0.0f;       // ... and how far out along the pin's axis all of it is (m: grenades.txt pin's pull)
     float ringBlend = 1.0f;      // kOnFinger
     bool ringLoose = false;      // kLoose: ringWorld (its mesh into the arms' space with origin ringOrigin)
     float ringWorld[12] = {};
@@ -756,6 +878,12 @@ struct Latched {
     bool copy = false;           // the copy drawn this frame: copyWorld with copyOrigin
     float copyWorld[12] = {};
     int copyOrigin[3] = {};
+    int copyHand = -1;           // the hand that let it go (ClearOfHand), -1 none
+    float copySince = 0.0f;      // s since
+    bool tossed = false;         // ... that copy is one tossed with its pin in (tosscatch.h): drawn whole
+    bool air = false;            // one tossed with its pin in while a thrown copy still flies: beside that one, drawn whole at airWorld with airOrigin
+    float airWorld[12] = {};
+    int airOrigin[3] = {};
     Hide copyHide = Hide::kNoCopy;
 };
 

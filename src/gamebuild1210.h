@@ -5,7 +5,7 @@
 
 namespace gamebuild::u1210 {
 
-// Addresses (VAs; the image is loaded at 0x00400000 in both builds and never relocated), sorted by the original build's: 387.
+// Addresses (VAs; the image is loaded at 0x00400000 in both builds and never relocated), sorted by the original build's: 401.
 inline constexpr VaRow kVa[] = {
     {0x00418290, 0x00418290},  // function src/framemem.cpp:24 kGameFreeAt
     {0x0041BE10, 0x0041BE10},  // function src/pickparts.cpp:44 alloc
@@ -56,8 +56,12 @@ inline constexpr VaRow kVa[] = {
     {0x00591E6F, 0x005923BF},  // code src/poseread.h:63 kSetPoseWrite: ... +0x80 written with the pose asked for
     {0x00592100, 0x00592650},  // function src/poseread.h:18 ...e byte is 0 (0x005FF1F0), and new constraints move the soldier to t
     {0x00592E47, 0x00593397},  // code src/poseread.h:58 kPhysicsCtor: its constructor: the vtable, +0x60..+0x74 cleared, +0x7C
+    {0x005C1B60, 0x005C20B0},  // fnv-hash src/pickups.cpp:251 a physics body put to sleep
+    {0x005CA480, 0x005CA9D0},  // fnv-hash src/pickups.cpp:250 a physics body's setTransform, its rigid body
+    {0x005CA770, 0x005CACC0},  // fnv-hash src/pickups.cpp:249 a physics body's setTransform, its inside
     {0x005FF1E0, 0x005FF730},  // function src/poseread.h:17 ...haracterPoseConstraintsData: StandPose, CrouchPose, PronePose; all 
     {0x005FF1F0, 0x005FF740},  // function src/poseread.h:64 kAllowedTest: the constraints' test: the byte at +pose
+    {0x00605130, 0x00605680},  // fnv-hash src/pickups.cpp:248 a physics body's setTransform
     {0x00665DD0, 0x00666320},  // function src/footsteps.cpp:20 kEventAt: (the build the mod was made for's, as all here: gamebuild.h 
     {0x0068F600, 0x0068FB50},  // function src/scopeview.cpp:32 kPostAt
     {0x00696CD0, 0x00697220},  // function src/framemem.cpp:24 kEndFrameAt
@@ -70,6 +74,7 @@ inline constexpr VaRow kVa[] = {
     {0x006BBE00, 0x006BC350},  // function src/fpbatchrules.h:14 ...006C0810); with the batch's flag 1, where the view allows it, the b
     {0x006BBFC0, 0x006BC510},  // function src/fpbatchrules.h:47 kSetter: the camera block's transform set
     {0x006C0810, 0x006C0D60},  // function src/fpbatchrules.h:14 0x006C0810); with the batch's flag 1, where the view allows it, the ba
+    {0x0078A290, 0x00869B20},  // function src/pickupshine.h:22 kStepAt: the pickup renderer's slot 7 (its clock's step)
     {0x0078E360, 0x0086DBF0},  // function src/pickparts.cpp:186 the pickup renderer's slot 4 (its type)
     {0x0078E379, 0x0086DC09},  // code src/pickparts.cpp:187 the pickup renderer's type: the client pickup's (0078E373)
     {0x00793BD0, 0x00873460},  // function src/pickparts.cpp:128 the composite draw record's set-up (007980DA)
@@ -90,6 +95,8 @@ inline constexpr VaRow kVa[] = {
     {0x00854960, 0x00935F20},  // function src/pickparts.cpp:132 the body's bone matrices (00798631)
     {0x00854B50, 0x00936110},  // function src/pickparts.cpp:43 build: hooked
     {0x00856330, 0x00937850},  // function src/pickparts.cpp:94 the client pickup's init
+    {0x00856D90, 0x00938200},  // fnv-hash src/pickups.cpp:244 a pickup's entries undone
+    {0x00857120, 0x00938590},  // fnv-hash src/pickups.cpp:243 a pickup's entry copied
     {0x00857FF0, 0x00939460},  // function src/pickparts.cpp:43 gone: hooked
     {0x008583A0, 0x00939810},  // function src/pickparts.cpp:168 the client pickup's slot 8 (its deleting destructor)
     {0x00858C07, 0x0093A077},  // code src/pickparts.cpp:158 the content read's call of the builder
@@ -106,6 +113,7 @@ inline constexpr VaRow kVa[] = {
     {0x008A8630, 0x00989540},  // function src/pickups.cpp:176 the use point's list of who may use it
     {0x008A9440, 0x0098A0A0},  // function src/pickups.cpp:51 use: a scripted use point's (ServerInteractionEntity's) vtable; the ga
     {0x008A944B, 0x0098A0AB},  // code src/pickups.cpp:203 the use's test of the point's enabled bit
+    {0x008AAED0, 0x0098BF90},  // fnv-hash src/pickups.cpp:240 a gun put into a pickup
     {0x008AB870, 0x0098C8C0},  // function src/pickups.cpp:49 take
     {0x008B6380, 0x00995720},  // function src/pickups.cpp:49 check
     {0x008B85E3, 0x009969B3},  // code src/pickups.cpp:130 the finder's three gates on the soldier
@@ -138,6 +146,8 @@ inline constexpr VaRow kVa[] = {
     {0x009E6000, 0x00C73A90},  // function src/scopeview.cpp:684 kHandleInitAt
     {0x00A36996, 0x00EFB7A6},  // code src/qtelist.h:65 The signature is not the only one of its shape: 1.6.0.0's code has it 
     {0x00A64ED0, 0x00F3E5E0},  // function src/pickups.cpp:181 a player event made
+    {0x00A6D780, 0x00F46BD0},  // fnv-hash src/pickups.cpp:242 a pickup's entry made of a gun, its inside
+    {0x00A6D860, 0x00F46CB0},  // fnv-hash src/pickups.cpp:241 a pickup's entry made of a gun
     {0x00AB78B0, 0x00EB19C0},  // function src/vanknockrun.cpp:116 the server soldier's slot 0
     {0x00AC0A68, 0x00EB9DB8},  // code src/poseread.h:10 ...+0x164 again straight after (0x01051800). (The server's soldier kee
     {0x00EDEFC4, 0x011C8874},  // code src/dllmain.cpp:114 kNoNodeAt
@@ -228,6 +238,8 @@ inline constexpr VaRow kVa[] = {
     {0x01235800, 0x00710F70},  // function src/pickparts.cpp:107 the blueprint's gun data
     {0x0127DE44, 0x01327574},  // function src/markermath.h:286 the arctangent's import (0x0127DE44).
     {0x0127DE70, 0x013275A0},  // function src/pickparts.cpp:130 the frame's lists' views (0179BD58)
+    {0x0170C890, 0x017B4C00},  // fnv-hash src/pickups.cpp:246 the mark for the client, its inside
+    {0x0170F140, 0x017B74B0},  // fnv-hash src/pickups.cpp:245 the mark for the client
     {0x017326C0, 0x017DAA30},  // function src/fpbatchrules.h:27 view's first-person camera and the batch's FOV, 2 its meshes drawn thr
     {0x01736520, 0x017DE890},  // function src/pickparts.cpp:110 the placement's call into the scene (0100E84E)
     {0x017398C0, 0x017E1C30},  // function src/pickparts.cpp:113 the set-up's call at 01017E30
@@ -238,8 +250,10 @@ inline constexpr VaRow kVa[] = {
     {0x0174E6A0, 0x017F68C0},  // code src/dllmain.cpp:62 kPartsWalks: (as the original build has them: gamebuild.h gives the ru
     {0x0177EC70, 0x01826D90},  // function src/ground.cpp:58 kFlushAt
     {0x01780F30, 0x0182C450},  // function src/views.cpp:87 ...ain camera's offset and a scale of 1 (0x017B9DD7), the cull slices 
+    {0x01797FD0, 0x01842CA0},  // function src/thermalview.cpp:125 kBlendAt
     {0x0179BD00, 0x01846980},  // function src/pickparts.cpp:125 the draw record's entry into the frame's lists (017A1FC5)
     {0x017A1FA0, 0x0184CBE0},  // function src/pickparts.cpp:124 the collector's draw record (007980CD, 00798398, 0079867F)
+    {0x017A86F0, 0x018532F0},  // function src/lightmoverun.cpp:22 kSpotAt
     {0x017B3F30, 0x0185EB30},  // function src/scopeview.cpp:32 kLightsAt
     {0x017B9DD7, 0x01864957},  // code src/views.cpp:87 cull cameras take the main camera's offset and a scale of 1 (0x017B9DD
     {0x017BBD50, 0x018668D0},  // function src/scopeview.cpp:37 kDeviceBack
@@ -397,7 +411,7 @@ inline constexpr VaRow kVa[] = {
 };
 
 // The bytes of the code (and data) the mod checks before it hooks, calls or reads: the original build's at its address, this build's at
-// its own ("??" any byte). 122 rows.
+// its own ("??" any byte). 125 rows.
 inline constexpr BytesRow kBytes[] = {
     {0x00418290, 0x00418290, "8B 51 04 F6 C2 02 75 45 8B 44 24 04 85 C0 74 3D",
      "8B 51 04 F6 C2 02 75 45 8B 44 24 04 85 C0 74 3D"},  // src/framemem.cpp:41
@@ -467,6 +481,8 @@ inline constexpr BytesRow kBytes[] = {
      "8B 50 64 8B CE C6 46 4E 01 FF D2"},  // src/framemem.cpp:44
     {0x006BBFC0, 0x006BC510, "55 8B EC 83 E4 F0 83 EC 08 8B C1 0F 28 48 30 0F 28 50 20 0F 28 18 56 8B 75 08 0F 28 46 30 0F C2 C1 00 0F 28 4E 20 0F C2 CA 00 0F 28 50 10 0F 54 C1 0F 28 4E 10 0F C2 CA 00 0F 28 16 0F C2 D3 00 0F 54 CA 0F 54 C1 0F 50 C8 83 E1 07 57 80 F9 07 74 10 B9 10 00 00 00 8B F8 F3 A5 83 88 80 00 00 00 09 5F 5E 8B E5 5D C2 04 00",
      "55 8B EC 83 E4 F0 83 EC 08 8B C1 0F 28 48 30 0F 28 50 20 0F 28 18 56 8B 75 08 0F 28 46 30 0F C2 C1 00 0F 28 4E 20 0F C2 CA 00 0F 28 50 10 0F 54 C1 0F 28 4E 10 0F C2 CA 00 0F 28 16 0F C2 D3 00 0F 54 CA 0F 54 C1 0F 50 C8 83 E1 07 57 80 F9 07 74 10 B9 10 00 00 00 8B F8 F3 A5 83 88 80 00 00 00 09 5F 5E 8B E5 5D C2 04 00"},  // src/fpbatchrules.h:61
+    {0x0078A290, 0x00869B20, "D9 44 24 08 56 DC 0D 08 EC 06 02 8B F1 D8 86 B4 00 00 00 D9 5C 24 0C D9 44 24 0C DD 05 88 0B 08 02 E8 B0 3F AF 00 D9 5C 24 0C D9 44 24 0C D9 9E B4 00 00 00 5E C2 08 00",
+     "D9 44 24 08 56 DC 0D 08 EC 06 02 8B F1 D8 86 B4 00 00 00 D9 5C 24 0C D9 44 24 0C DD 05 E8 0B 08 02 E8 50 DE AB 00 D9 5C 24 0C D9 44 24 0C D9 9E B4 00 00 00 5E C2 08 00"},  // src/pickupshine.h:23
     {0x00797FF0, 0x00877880, "55 8B EC 83 E4 F0 81 EC 84 00 00 00",
      "55 8B EC 83 E4 F0 81 EC 84 00 00 00"},  // src/pickparts.cpp:157
     {0x00812D80, 0x008F4BF0, "8B 81 D8 03 00 00 C3",
@@ -617,6 +633,10 @@ inline constexpr BytesRow kBytes[] = {
      "8B 10 83 BA 98 00 00 00 00 74 0F 83 C0 04 3B C1 75 EE 5E 5F 83 C4 08 C2 08 00"},  // src/dllmain.cpp:60
     {0x0177EC70, 0x01826D90, "55 8B EC 83 E4 F8 B8 CC 10 01 00 E8 20 F1 AF FF",
      "55 8B EC 83 E4 F8 B8 CC 10 01 00 E8 30 07 B0 FF"},  // src/ground.cpp:90
+    {0x01797FD0, 0x01842CA0, "55 8B EC 83 E4 F0 81 EC 64 08 00 00",
+     "55 8B EC 83 E4 F0 81 EC 64 08 00 00"},  // src/thermalview.cpp:126
+    {0x017A86F0, 0x018532F0, "55 8B EC 83 E4 F0 83 EC 44 53 8B 5D 0C 56 8B 75 10 57 8B 7D 08",
+     "55 8B EC 83 E4 F0 83 EC 44 53 8B 5D 0C 56 8B 75 10 57 8B 7D 08"},  // src/lightmoverun.cpp:23
     {0x017B3F30, 0x0185EB30, "55 8B EC 83 E4 F0 B8 54 24 00 00 E8",
      "55 8B EC 83 E4 F0 B8 54 24 00 00 E8"},  // src/scopeview.cpp:43
     {0x017C22D0, 0x0186CE30, "55 8B EC 83 E4 F0 B8 44 53 00 00 E8",
@@ -645,7 +665,7 @@ inline constexpr BytesRow kBytes[] = {
      "6F 12 83 3A"},  // src/fpbatchrules.h:72
 };
 
-// FNV-1a 64 of whole functions (size bytes from the address), as the original build's and as this build's. 76 rows.
+// FNV-1a 64 of whole functions (size bytes from the address), as the original build's and as this build's. 88 rows.
 inline constexpr FnvRow kFnv[] = {
     {0x00418290, 0x00418290, 80, 0x1B793DCAA4C63A7DULL, 0x1B793DCAA4C63A7DULL},  // src/pickparts.cpp:117
     {0x0041BE10, 0x0041BE10, 98, 0x60B49AC5C5316BDAULL, 0x60B49AC5C5316BDAULL},  // src/pickparts.cpp:104
@@ -665,6 +685,10 @@ inline constexpr FnvRow kFnv[] = {
     {0x00549A90, 0x00549FE0, 112, 0xE7012094BB48EBE7ULL, 0xE7012094BB48EBE7ULL},  // src/pickups.cpp:99
     {0x00557AA0, 0x00557FF0, 176, 0xCFF8C1DB9080AA27ULL, 0x54106C4DCD2114FBULL},  // src/pickparts.cpp:137
     {0x00557B50, 0x005580A0, 183, 0x2187A4195CBCA117ULL, 0xEE02DE9980F4AEE7ULL},  // src/pickparts.cpp:138
+    {0x005C1B60, 0x005C20B0, 29, 0x5F6353E38020BFBBULL, 0x3212B8C85426438BULL},  // src/pickups.cpp:251
+    {0x005CA480, 0x005CA9D0, 474, 0xD9C20A01A5639A01ULL, 0xBC9FC8DDB12CC115ULL},  // src/pickups.cpp:250
+    {0x005CA770, 0x005CACC0, 392, 0xA1A847C30842BD95ULL, 0xAF24C10DC664C980ULL},  // src/pickups.cpp:249
+    {0x00605130, 0x00605680, 65, 0xE20CD9C63C406980ULL, 0xE20CD9C63C406980ULL},  // src/pickups.cpp:248
     {0x00793BD0, 0x00873460, 87, 0x3D1B8D3FDF8DF437ULL, 0x3D1B8D3FDF8DF437ULL},  // src/pickparts.cpp:128
     {0x00797FF0, 0x00877880, 2377, 0x2E79C444D3BA4EFAULL, 0xC78A07865942A319ULL},  // src/pickparts.cpp:121
     {0x007E3590, 0x008C37F0, 43, 0x1214EB2E7AE082FBULL, 0x91C0A7568B8626DCULL},  // src/pickups.cpp:183
@@ -679,9 +703,12 @@ inline constexpr FnvRow kFnv[] = {
     {0x00854960, 0x00935F20, 483, 0xE038B750507C5112ULL, 0x37E5AAE3F565CA75ULL},  // src/pickparts.cpp:132
     {0x00854B50, 0x00936110, 446, 0x7E984CE546619ED9ULL, 0x693B751C9A8DF342ULL},  // src/pickparts.cpp:91
     {0x00856330, 0x00937850, 307, 0x72B4A4E6D4B9A2ABULL, 0x8A5368FFC6852251ULL},  // src/pickparts.cpp:94
+    {0x00856D90, 0x00938200, 80, 0xAAD65A3395462A6EULL, 0x0427C2177FB076CAULL},  // src/pickups.cpp:244
+    {0x00857120, 0x00938590, 103, 0x1C70AEECE90BB3B3ULL, 0xB24C8F57C22C97BAULL},  // src/pickups.cpp:243
     {0x00857FF0, 0x00939460, 167, 0x3605BF7DDF499CBEULL, 0x38AD322AFD8300BEULL},  // src/pickparts.cpp:92
     {0x008912E0, 0x00972550, 10, 0x04748D5ADEA66225ULL, 0x04748D5ADEA66225ULL},  // src/pickups.cpp:186
     {0x00891390, 0x00972600, 10, 0x69EAA6AEC920023DULL, 0x69EAA6AEC920023DULL},  // src/pickups.cpp:187
+    {0x00891510, 0x00972770, 30, 0xBBE6E9BED40D1221ULL, 0x19ED26376CA4B834ULL},  // src/pickups.cpp:247
     {0x00894E00, 0x009760A0, 99, 0xCD6D569E244C0860ULL, 0x8A207D72D2ED9D51ULL},  // src/pickups.cpp:98
     {0x008992F0, 0x0097A800, 309, 0xA0482E73683948B3ULL, 0xE46CC8585DC52B0FULL},  // src/pickups.cpp:95
     {0x0089B480, 0x0097C8F0, 58, 0xC1F48076C2C83412ULL, 0x9D1BC1D6078EFFBBULL},  // src/pickups.cpp:96
@@ -690,12 +717,15 @@ inline constexpr FnvRow kFnv[] = {
     {0x008A6CF0, 0x00987CC0, 64, 0x8C811FB410477102ULL, 0x5793BA1A22153519ULL},  // src/pickups.cpp:178
     {0x008A8630, 0x00989540, 272, 0x638BADA8C36B571BULL, 0x3DF6199152DC7C7EULL},  // src/pickups.cpp:176
     {0x008A9440, 0x0098A0A0, 631, 0xCECA9804C85D0826ULL, 0xBD2A3364C70966EFULL},  // src/pickups.cpp:175
+    {0x008AAED0, 0x0098BF90, 618, 0xD2E685F5A7BE44D3ULL, 0x4A48EF9F4B0A02A6ULL},  // src/pickups.cpp:240
     {0x008AB870, 0x0098C8C0, 1716, 0x8EF7C3BC33821F96ULL, 0xD213FEB17218F078ULL},  // src/pickups.cpp:93
     {0x008B6380, 0x00995720, 549, 0x7DFD1688EA8E274EULL, 0x64DDAB1650DED57EULL},  // src/pickups.cpp:94
     {0x008B8940, 0x00996D10, 2368, 0xFB955A4BA0EED708ULL, 0x521B6F619984DD1EULL},  // src/pickups.cpp:91
     {0x008B9280, 0x00997650, 95, 0xEEF3B42F2A4BB0D1ULL, 0x77541A01D479CE55ULL},  // src/pickups.cpp:92
     {0x00988400, 0x00D347F0, 89, 0x17825FAC6AA990EFULL, 0x71C752D0BD171826ULL},  // src/pickparts.cpp:114
     {0x00A64ED0, 0x00F3E5E0, 91, 0x20509B1DC743BD00ULL, 0x6B457025F08DF0BDULL},  // src/pickups.cpp:181
+    {0x00A6D780, 0x00F46BD0, 212, 0x84363F2F53AE5AACULL, 0x1D4C424639F8D9DBULL},  // src/pickups.cpp:242
+    {0x00A6D860, 0x00F46CB0, 121, 0x23B229278F7431D4ULL, 0x36C6AF009B8F2BA5ULL},  // src/pickups.cpp:241
     {0x00F93C10, 0x00CB0640, 84, 0xAB1FAD757A779B4EULL, 0xE654BB73ECBAF7E6ULL},  // src/ground.cpp:73
     {0x00F98470, 0x00CB51A0, 366, 0x56E985DAD36AF6F9ULL, 0x730E8019C796A3F6ULL},  // src/ground.cpp:72
     {0x0100E820, 0x00D2F380, 54, 0x539B56348069F37DULL, 0xFA6C5EC78C7CE486ULL},  // src/pickparts.cpp:99
@@ -714,6 +744,8 @@ inline constexpr FnvRow kFnv[] = {
     {0x011BB9D0, 0x012ED6B0, 209, 0xD6E9EF98B1E86337ULL, 0xD6E9EF98B1E86337ULL},  // src/pickparts.cpp:106
     {0x01235800, 0x00710F70, 4, 0x1DC13EF6FFD54D40ULL, 0x1DC13EF6FFD54D40ULL},  // src/pickparts.cpp:107
     {0x0127DE70, 0x013275A0, 31, 0x32FC9911E876E449ULL, 0x32FC9911E876E449ULL},  // src/pickparts.cpp:130
+    {0x0170C890, 0x017B4C00, 186, 0xDD74169F6C929D03ULL, 0xDD74169F6C929D03ULL},  // src/pickups.cpp:246
+    {0x0170F140, 0x017B74B0, 33, 0x3332D26795DF941FULL, 0x3332D26795DF941FULL},  // src/pickups.cpp:245
     {0x01736520, 0x017DE890, 289, 0x3DAA2C57FE994796ULL, 0x3DAA2C57FE994796ULL},  // src/pickparts.cpp:110
     {0x017398C0, 0x017E1C30, 117, 0x7A1DA57DF921C5F0ULL, 0x8153E632793909B4ULL},  // src/pickparts.cpp:113
     {0x0173C100, 0x017E4470, 547, 0x56DD037184FDB6D6ULL, 0xE8B9E8B850FDE852ULL},  // src/pickparts.cpp:101

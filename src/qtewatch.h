@@ -4,6 +4,10 @@
 
 #include <cstdint>
 
+namespace qtelist {
+struct List;
+}
+
 namespace qtewatch {
 
 struct Frame {
@@ -29,9 +33,13 @@ struct Frame {
                             // (qtelist::ProperKeys): E and Space go down as the quick-time actions' own keys, the rest as play's (input.cpp's QteLogical)
     unsigned gates = 0;     // a fight's prompt up: the keys of all its gates read open, right or wrong (unclear: whether another action's is open)
     int fights = 0;         // fist fights read this frame (attached, their gates read): qte::FightStep holds a fight's run between its prompts by it
+    int armed = 0;          // ... those running by their fail gate, a prompt up or not (fightgap.h)
     int live = 0;           // buses with quick-time triggers live this frame (a fist fight's six from its Start, a single's: qtefight's Frame::live)
     // Not quick-time keys: a climb on the stick and two of the game's own input, for input.cpp's left stick and its lines.
     uint32_t climb = 0;       // a live trigger reads the game's Throttle (qtelist::Climb: a climb on the forward push): its entity; 0 none
+    uint32_t climbBus = 0;    // ... its entity bus (whose climb it is: finale.h)
+    uint32_t jump = 0, jumpBus = 0;  // a live trigger on play's Jump (0x0C), whatever the moment, and its bus (the train's jump: finale.h); 0 none
+    unsigned jumpKey = 0;     // of await, the Space a jump prompt of the game's put there (finalerun::Jump): no quick-time event's
     float throttle = 0.0f;    // the game's Throttle (the forward push) as its input state shows it (throttleRead: read)
     bool throttleRead = false;
     bool clutchSeen = false;  // the game's input shows its crouch-and-hold (Clutch, action 0x2A: Left Ctrl) down (inputRead: read)
@@ -60,6 +68,12 @@ inline void Ride(Frame& f, unsigned ride) {
     f.hold &= ~ride;
 }
 
+// Nothing of a quick-time event in the frame, a jump prompt's Space alone: the right A stays the magazine's button there (input.cpp's AAsX), as at every
+// prompt the grips don't answer.
+inline bool JumpAlone(const Frame& f) {
+    return f.jumpKey && !(f.await & ~f.jumpKey) && !f.prompt && !f.unknown && !f.barred && !f.live;
+}
+
 // Each frame with weapon.txt "qte 2" (input.cpp, the render thread). scripted: version 1's scripted moment (a cutscene's camera, or the game
 // turning the look with no gun in hand as that began): play's own Fire, Jump and Interact triggers count only then. fights: weapon.txt
 // "qtefight 1" (the default): a fight's open prompt read from its gates; 0: a fight's six quick-time triggers press nothing (as also when the
@@ -74,5 +88,9 @@ Frame Update(bool scripted, bool fights, unsigned barred = 0, bool ride = false)
 // same objects Update reads (the client's game context, never anything the game maps for writing), whatever the list of triggers holds: the knife's
 // prompts (knifeprompt.h) say by it whether the game saw a grip's tap of Fire. *read: that state could be read (a level's player). Render thread.
 bool FireDown(bool* read);
+
+// The list of live triggers read now, by the caller's thread, with the same guarded reads: where Update found it (not looked for here; before that, or with
+// no "qte 2", its status is kUnreadable).
+void Live(qtelist::List& out);
 
 }  // namespace qtewatch

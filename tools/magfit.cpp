@@ -435,6 +435,9 @@ bool LayOnMag(const float* toGun, const float (*base)[12], int f, float* angles,
         float sunk = 0.0f;
         for (float gi : g)
             sunk += std::max(-gi - kAllowed * 1000.0f, 0.0f);
+        // No part in the mesh (2026-12-12): a bend that sinks a joint deeper than the glove's soft is never taken; none left, the finger won't lie.
+        if (sunk > 0.05f)
+            continue;
         const float score = -sunk * 6.0f - (std::max(g[0], 0.0f) * (thumb ? 0.3f : 0.6f) + std::max(g[1], 0.0f) + std::max(g[2], 0.0f) * 1.2f) - 0.02f * (std::fabs(a[0]) + std::fabs(a[1]) + std::fabs(a[2])) - 0.03f * std::fabs(a[1] - a[2]);
         if (score > bestScore) {
             bestScore = score;
@@ -589,8 +592,13 @@ void Grip(const float* vanillaHold, const float (*vanillaFingers)[12], float wel
                 return;
             }
             score -= std::max(t.gaps[f][0], 0.0f) * (f == 0 ? 0.3f : 0.6f) + std::max(t.gaps[f][1], 0.0f) + std::max(t.gaps[f][2], 0.0f) * 1.2f;
+            // No part in the mesh (the owner, 2026-12-12, of the MP7's index 6.5 mm into its magazine: "CLEARLY clipping"): a finger deeper than the
+            // glove's soft is no grip at all, never a cost weighed against the others' gaps.
             for (float gi : t.gaps[f])
-                score -= std::max(-gi - kAllowed * 1000.0f, 0.0f) * 6.0f;
+                if (gi < -kAllowed * 1000.0f - 0.05f) {
+                    ++why[1 + f];
+                    return;
+                }
             score -= (f == 0 ? 0.02f : 0.01f) * (std::fabs(t.angles[f][0]) + std::fabs(t.angles[f][1]) + std::fabs(t.angles[f][2])) + 0.02f * std::fabs(t.angles[f][1] - t.angles[f][2]);
         }
         // The same grip as the game's: the thumb on its own face, its tip against that face, and the fingers' knuckles on the other side of the magazine from it.
@@ -611,9 +619,10 @@ void Grip(const float* vanillaHold, const float (*vanillaFingers)[12], float wel
     };
     float bdx = 0.0f, bdr = 0.0f, bdt = 0.0f;
     int tried = 0;
-    for (float dt = -16.0f; dt <= 16.01f; dt += 8.0f)
-        for (float dx = -0.016f; dx <= 0.0241f; dx += 0.004f)
-            for (float dr = -0.02f; dr <= 0.0501f; dr += 0.005f) {
+    // (Wider since no finger may sink in at all: the hand further to its side, more tilted and further out, 2026-12-12.)
+    for (float dt = -24.0f; dt <= 24.01f; dt += 8.0f)
+        for (float dx = -0.016f; dx <= 0.0481f; dx += 0.004f)
+            for (float dr = -0.02f; dr <= 0.0701f; dr += 0.005f) {
                 const float before = best.score;
                 attempt(dx, dr, 0.0f, dt);
                 ++tried;
@@ -1837,6 +1846,7 @@ int RefitMode(int argc, char** argv, const std::string& dir, int count, int draw
                 haveShape ? ", the gun's shape" : "", std::isnan(mirror) ? "" : ", either hand (mirrored about x ", std::isnan(mirror) ? "" : (std::to_string(mirror) + ")").c_str());
     float toGun[12];
     Invert(hold, toGun);
+    refit::g_noSink = std::getenv("MAGFIT_NOSINK") != nullptr;  // (no part deeper than the glove's soft, whatever the old table had)
     const refit::Fit fit = refit::Refit(old, toGun, distance, g_glove, kAllowed * 1000.0f, threads);
     refit::Print(fit);
     // (The hand moved on the magazine: its hold the moved place's inverse.)

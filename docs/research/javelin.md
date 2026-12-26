@@ -182,21 +182,25 @@ Sources, as tagged below:
 | Draws | body 12450/0 on skeleton bones {1, 4, 7, 9}; the round 1440/12450 on {8} (the very mesh of the underbarrel's round 1440/7848, 441 vertices each); depth 13890/13890 on {1, 4, 7, 9, 8} | sections |
 | At rest | each bone's vertices in its own space: drawn at rest each goes to its skeleton bone's rest (`Mesh3pTransforms`, all unturned): 1 the frame (0 0 0), 4 (-0.0093 -0.0848 0.0747), 7 (-0.0194 0.1317 0.4062), 9 (0.0425 0.0235 0.3102), 8 the round (0.0153 0.1760 0.3659) | bp (m320alonetest a1) |
 | Posed | palette 0 the frame (receiver, pistol grip, trigger guard, the folding stock's rod and butt back to z -0.014, the sight's bracket on the LEFT); 1 the piece under the barrel's front half (z 0.369 to 0.487); 2 the barrel, 6.6 cm across, z 0.257 (breech) to 0.537 (muzzle); 3 the leaf sight folded flat on the left (x 0.028 to 0.051, y 0.131 to 0.143); the round in the chamber | mesh (a2) |
+| In play | its two recordings (2026-12-02), every still frame within 0.1 mm: **the piece under the barrel swung a quarter turn down, an upright front grip** (z 0.467 to 0.501, down to y -0.116), **the leaf sight standing up** (y 0.129 to 0.254, z 0.324 to 0.336), from the hip too; the rest as at rest. The game's own palms: right (-0.0232 -0.0735 0.1944), left (0.0276 -0.0640 0.4787) | rec (`m320alone.h` kLatchInPlay, kSightInPlay, kRightPalm, kLeftPalm; a2) |
 | The bore | its line at x 0.0153, y 0.0389 along z (three rings within 0.5 mm of it), 4 cm across: **1.5 cm left of the grip's middle** | mesh (a2) |
 | The round | base z 0.273, nose 0.392, on the bore's line | mesh (a2) |
 | Its data | 1 round, ReloadTime 2.9 s, AlwaysAutoReload, RateOfFire 250; its shot from the eye (-0.1 -0.3 0.86) at (0 1.5 45) m/s; the pickup's 8 rounds; its leaf sight zooms (ZoomRenderFov 35); wabsRif (a rifle's set) | bp |
 
 ### Held (weapon.txt `m320alone 1`)
 
-- Its own row (`m320alone.h`), opt-in: frame bone 0, its sights' line its bore's (the leaf's raise unmeasured), its muzzle, palms learned
-  in play (stand-ins: the slanted pistol grip's middle 1.5 cm behind it, and 1 cm under the piece below the barrel; m320alonetest a2 holds
-  both within 2 cm of its surface), no zoomed eye. Its round is drawn with it (`kHeldParts`).
+- Its own row (`m320alone.h`), opt-in: frame bone 0, its sights' line its bore's (the zoomed eye unmeasured), its muzzle, its palms the
+  game's own in its recordings (since 2026-12-22; learned in play before, a second late, on stand-ins), no zoomed eye. Its round is drawn with it (`kHeldParts`).
 - **A loose body** (gunbodyfit: 1.5 kg, polymer, its keel under the grip; bodytest passes it): so free hands take it like any held gun,
   **either hand** (its pistol grip mirrored across x 0 lands on the grip: the grip's middle is x 0), let go it falls, and holsters put it on
   a shoulder by hand (its slot's: the primary's in slot 0, the secondary's in slot 1).
 - **Its collision shape** (`shaperecipes.h`'s `m320alone`, made as the 870's was: from its dump at rest, never dumped in play): frame bone 0,
-  its leaf sight (3) left out (the game raises it zoomed), the piece under its barrel (1) and its barrel (2) kept and checked at rest, so the
-  shape is read back on the player's PC only with the barrel shut; its grid 64 x 122 x 217 cells of 3 mm. Made the first time it's held at
+  its leaf sight (3) left out, the piece under its barrel (1) and its barrel (2) kept and checked as they are in play, so the
+  shape is read back on the player's PC only with the barrel shut; its grid 64 x 129 x 217 cells of 3 mm. (Till 2026-12-22 the recipe had the
+  front grip folded, as the files' rest has it: in play it never matched, so no player's was ever made. A `guns\m320alone.bin` of 64 x 122 x
+  217 cells made by hand from the files is taken for an old one and made again: `gunshape.cpp` LoadNamed goes by the recipe's grid. By hand now: `m320alonetest --play` on a copy of the dumps, then `gunshape`.) Its loose
+  body (`gunbodies.h`) is fitted with the grip down and the leaf up too (`gunbodyfit` poses them so itself): a `bodytest_points.bin` made before
+  then has the folded one's points, and `bodytest` names the M320 till `gunbodyfit` has written it again. Made the first time it's held at
   rest (shapemake), the gloves then stay out of it (the left under its barrel, the right round its grip). shapemaketest T and R hold the row,
   and its "all" makes it the runtime's way from the dump (2 s, its grid the recipe's). If the game's palette in play isn't the blueprint's rest
   within 1 mm (R8 reads it), the shape is never made and the gloves pass through it as before.
@@ -221,7 +225,36 @@ Sources, as tagged below:
   (`UnderbarrelSlot`: holsters' known, the change-of-gun moment while the game raises it for a shot), so with the word off, and on Rock with
   it on, everything is as before the row had a body.
 
-### The break-open reload by hand: not built (refused till measured)
+### The break-open reload by hand: built 2026-12-21 (`src/m320open.h`), off by default, not yet run in the game
+
+Words: weapon.txt `m320alone 1` (the gun in the hands) with `launchers 1` or `m320breakopen 1`. Its own reload was recorded on 2026-12-02
+(`build\survey\M320ALONE_reload.bin`, `M320ALONE_fire.bin`). What it and the two launchers' meshes say:
+
+- **It is the M416's launcher.** Its barrel and its round are the underbarrel's very meshes (each vertex within 0.2 mm once moved over), shifted
+  by (0.0004 0.0758 -0.2376) from the M416's body's space to its own frame's. Its recorded barrel swings 15.00 degrees to its left about the
+  same pin: `m320opentest` a2 has its bone within a millimetre of the recording at the stop.
+- **So `m320.cpp` runs on it unchanged**, given the standalone's pose times that shift; the gloves' places go back through the same pose, its two
+  bones (`BarrelBone`, `RoundBone`) through their own rests. The sounds (`*_m320`) and the spent case are the underbarrel's.
+- **The hand on its front grip** is fitted (`src/magposes/m320_front.h`, 1.31 mm at most in both players' hands, left and right) and given by
+  weapon.txt `fronthold 1`; without it the game's own, up to 11.4 mm in the grip. The hand on its pistol grip is the game's own, as every gun's:
+  17 mm in it (the AK-74M's 12, the M4A1's 15, measured the same way).
+- **Its hidden round**: in only while the trigger's stop works too (`m320byhand` on, the mod's hands on), out again when either goes; a count of 2 or
+  more met anew (a checkpoint, a new life) has it already.
+- **A film round of the launcher under the rifle fired by its own grip alone**, by each hand: freehands.txt `test 21` with `m320dry 1` (`freetest.h`).
+- **Its hands are its own** (`src/m320holds.h`): nothing in them deeper than 1.5 mm (1.2 at most, `m320opentest` e, pictures with `--pictures`).
+  The game's own pinch has the thumb 6.5 mm in the round, its fingers 12 mm in the barrel and the right hand's 26 mm in the frame, so the case is
+  held as a round in the hand is (its base end, thumb under), the thumb and the index opened by about a degree. The case's rim lies 2.4 to 16 mm
+  inside the barrel's back end where no finger fits, so the drawn hand waits at the back end (4.75 cm out for the left, 3.25 for the right) till
+  the case comes out into it. The barrel's back end is held as the game does, the index and middle opened 3 degrees. The M416's launcher keeps
+  its own holds.
+- **Its trigger is its release** once it's fired: the hand on its grip, either one, pulls and it springs open; open, a pull is dry. The other hand
+  takes the case by its rim (or it slides out, the muzzle up), a round from the belly, pushes it home and shuts it (the left by the barrel's back
+  end or a slap, the right by a slap).
+- **Its count**: the hand slot's, with the hidden round on top as every gun loaded by hand has it (`ammo.cpp`), so the game's AlwaysAutoReload
+  never starts. X still asks for the game's own reload: with nothing in it the hidden round is taken out first. The HUD reads one high, as the
+  AT4's does. That the game keeps 2 in it is **not yet seen**: `build\handover\army_1221\questions_launchers.md`.
+
+What this section said before the recording:
 
 The owner's ask is the game's own reload by hand, as the underbarrel's (approved 2026-11-06). The way the game's own standalone reload goes
 (95 frames, 3.17 s; its wave's hits at 0.07, 0.43, 0.76-0.93, 1.25-1.59, 2.06 and 2.50 s) was never recorded, and its barrel's hinge isn't in

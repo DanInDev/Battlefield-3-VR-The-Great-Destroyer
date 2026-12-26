@@ -37,7 +37,7 @@ struct State {
 };
 
 enum class Change { kNone, kStarted, kEnded };
-enum class Why { kNone, kTwoPictures, kNoFilmFrames, kNotCounting };
+enum class Why { kNone, kTwoPictures, kNoFilmFrames, kNotCounting, kGameSaysOver };  // (the last filmsign.h's)
 
 // One frame at Present. counting: the count of pictures means something (per-eye stereo with the right eye drawn at the left); pictures: the
 // frame's unblended pictures over the whole window; ms: a clock in milliseconds.
@@ -117,8 +117,8 @@ inline Rect FilmRect(int width, int height, double aspect = 16.0 / 9.0) {
 // The screen in the room (the headset's layers' space: x right, y up, -z ahead), placed once as the film begins: kDistance in front of the head
 // along where it faced (its yaw alone: a head looking down or tilted still gets an upright screen straight ahead), its middle at the head's height,
 // facing the head. A quad layer of the window's whole picture, its film's part kWidth across (ScreenSize), both eyes the same picture.
-constexpr float kDistance = 3.0f;  // metres
-constexpr float kWidth = 3.4f;     // the film's metres across: about 59 degrees from 3 m, a big cinema screen from its middle rows
+constexpr float kDistance = 2.5f;  // metres
+constexpr float kWidth = 2.4f;     // the film's metres across: 51 degrees from 2.5 m, about the pod's screen's 49 (3.4 m from 3 m, 59 degrees, till 2026-12-21)
 constexpr float kLeast = 0.5f, kMostDistance = 20.0f, kMostWidth = 30.0f;
 
 struct Pose {
@@ -140,6 +140,19 @@ inline float Yaw(const float* q) {
         return std::atan2(-sx, -sz);
     }
     return std::atan2(-fx, -fz);
+}
+
+// The head's turn from its two eyes': the middle of the two, so an eye turned outward (a headset with canted screens, an Index) turns it neither way.
+inline void MiddleTurn(const float* a, const float* b, float* out) {
+    const float sign = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3] < 0.0f ? -1.0f : 1.0f;
+    float most = 0.0f;
+    for (int i = 0; i < 4; ++i) {
+        out[i] = a[i] + sign * b[i];
+        most += out[i] * out[i];
+    }
+    const bool good = most > 1e-6f;  // (two of one sign are never opposite: only not numbers, or both nothing)
+    for (int i = 0; i < 4; ++i)
+        out[i] = good ? out[i] / std::sqrt(most) : a[i];
 }
 
 inline Pose ScreenPose(const float* headPosition, const float* headOrientation, float distance = kDistance) {

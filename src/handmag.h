@@ -1,5 +1,12 @@
 #pragma once
 
+namespace leverhook {
+struct Hooks;  // (leverhook.h: a side knob hooked by the index finger)
+}
+
+#include "magpick.h"
+#include "turnbolt.h"
+
 namespace handmag {
 
 // The guns with no magazine button: a paddle behind the well (the AK family, the SVD, the SKS, the G3, the SG553, the AS Val...; the user,
@@ -20,8 +27,9 @@ namespace handmag {
 // hands.cpp's: the hand not holding the gun, by its pistol grip or its front alone), the hand it has something of kept until it's done (BusySide). The
 // right glove's bind space is the left's mirror image across x = 0, so the right's hand's middle, palm, fist and pinch are the left's x negated, and its
 // holds the left's fitted tables mirrored about the part's own middle (a magazine's is the gun's; a box off it, its own); a lever off the gun's middle (the
-// AK's, the M240's and M249's on its right, the G3's and UMP-45's on its left) is taken by the right as a fist with the real wrist (the left's tables reach
-// it from the gun's other side), a handle on the middle (the M16's, the M4's, the Mk11's T) by the left's table mirrored; a box off the middle taken on
+// AK's, the M240's and M249's on its right, the G3's and UMP-45's on its left) is taken by the right by tables of its own (rightLever, sidelever.h: the
+// left's reach it from the gun's other side), on a gun with none yet as a fist with the real wrist, a handle on the middle (the M16's, the M4's, the Mk11's
+// T) by the left's table mirrored, or by its own where the gun has one (the MP7's T; the G36C's, folded out to the right's side); a box off the middle taken on
 // the gun by the right is held as the hand took it. Side 0 with no palm given is the left exactly as before, bit for bit. (The review of fc010e2: a
 // grip's squeeze is the front's by the hand's middle or by its palm, Frame::palm, either hand; the right's place on a belt fed gun's lid is over its
 // handle, so there the lid yields to the handle as each is held, the fist on the knob; Claims gives the claiming part's distance, for the regrip's
@@ -61,6 +69,10 @@ struct BeltGun {
     // here is by the belt draw's bones as ever (hanging, laid, pieces); only which of them is the free end and which goes into the box turns round
     // (BeltOrder). None: bone 0 in the feed (the M240's and the M249's, bit for bit as before).
     bool reversed = false;
+    // How far along its lid from lidGrab the fitted hand goes with the real one (metres): as far as its fingers were fitted to it (the PKP's widens from there on to
+    // the feed's cover, the little finger in it). A hand further along still takes the lid within the usual reach of there. 0: to just short of its hinge (the
+    // M240's and the M249's, bit for bit as before).
+    float lidSlideMost = 0.0f;
 };
 // The belt's piece counted from its free end (0: the one in the feed, the one the hand pinches; 4: the one into the box) that a bone of its draw is, and
 // the bone a piece is (the same turn both ways).
@@ -95,6 +107,13 @@ struct BoxWay {
     int onCount;
 };
 
+// A hand on a lever: the left glove's, from the gun's frame with the lever at rest to the gloves' bind space, and the glove's bones (the left's layout).
+constexpr int kBoltTurned = 8;  // (Gun::boltTurned)
+struct LeverHand {
+    const float* hold = nullptr;
+    const float (*fingers)[12] = nullptr;
+};
+
 // In the gun's frame bone's space (x left, y up, z to the muzzle), with its magazine seated.
 struct Gun {
     float top[3];        // the seated magazine's top middle
@@ -123,6 +142,8 @@ struct Gun {
     bool boltCatch = false;
     float release[3] = {};
     // A handle that swings out to be drawn (the G3's, far forward on its left): this many radians about the gun's y, through this place (x, z on the frame), then back along the gun; the hand's table is on it swung out.
+    // That's the left hand's way. One that lies folded on the gun's middle (the G36C's, whose real one folds out to either side) swings out to the side of
+    // the hand that takes it: for the right the other way, the mirror image (SwingSide). One with its hinge on the gun's side (the G3's) has one way out.
     float leverSwing = 0.0f;
     float leverPivot[2] = {};
     // A lever the game doesn't move as the gun fires (the RPK's: the user, 2026-11-05: "I didn't see the lever like open and close"): this far back and home with each shot.
@@ -165,7 +186,52 @@ struct Gun {
     // The floor plate's middle on the frame with the magazine seated (the fit's, k<Gun>BasePlate beside the tables). Null: the seated one is never
     // taken by its base (a fresh one still is).
     const float* basePlate = nullptr;
+    // A gun whose own reload never draws its handle (the MP7's: its empty reload, recorded 2026-12-12, puts the fresh one in and fires, no handle and no
+    // release): run dry, a fresh one home by hand chambers a round (hands.cpp's seat), no lever wanted; its handle still chambers if it's drawn.
+    bool seatChambers = false;
+    // A magazine only its button lets out (the train's M9, trainpistol.h: X): the seated one is never taken by the hand.
+    bool buttonOnly = false;
+    // The hand that brings a fresh magazine home, where it isn't the one that carries it (the M9's: the index up its front would go into the grip): from
+    // hold and fingers to these on its way to the mouth, these all the way in (Result::home). Null: hold and fingers all the way, every other gun.
+    const float* homeHold = nullptr;
+    const float (*homeFingers)[12] = nullptr;
+    // A slide its stop holds this far back on an empty magazine (the M9's): a hand taking it run dry has it from there. 0: every other gun.
+    float slideLock = 0.0f;
+    // The right hand's own on the lever, [0] over the top, [1] from below (by the way its palm faces as it's taken, as leverUnderHold): each the left hand
+    // that is its mirror image, on this gun mirrored across its middle (LeverHoldFor mirrors it back), fitted with the right glove itself, whose mesh isn't
+    // the left's mirrored (the levers off the gun's middle: sidelever.h). [1] none: [0] whichever way; [0] none: the left's mirrored on a handle on the
+    // gun's middle, a fist with its real wrist on one off it.
+    LeverHand rightLever[2] = {};
+    // A side knob hooked by the index finger, over the top or from below by how the hand comes in (leverhook.h; the SCAR-H's, src/scarhhook.h: the owner,
+    // 2026-12-09, "over or underhand depending on how it's being pulled ... the fist level feels a bit awkward and sometimes hovers over the lever"),
+    // with weapon.txt "scarhhook 1" (SetHooks): a fresh squeeze with a hook's crook near its place on the knob, turned no more than kTakeCap past its box,
+    // takes that hook (the hand drawn on it, its fingers the hook's table, the knob drawn with the real crook); one the lever's own reach
+    // alone takes, the nearer hook too (hookLoose), never the fist. Off: exactly as before. Never with leverSwing or leverNotch (a straight handle).
+    const leverhook::Hooks* leverHooks = nullptr;
+    // Its other fitted holds on its magazine, one of them on in hold's and fingers' place while weapon.txt says so (magpick.h; the F2000's by its base,
+    // f2000base.h). None: hold alone.
+    const magpick::Pick* picks = nullptr;
+    int pickCount = 0;
+    // The fingers while the magazine is clear of the gun, where the ones it goes in with (fingers) stand off it for the gun's sake (magclose.h: the MP7's): fingers within
+    // carryOpen of its seat (m), these from carryShut on. Null: fingers all the way.
+    const float (*carryFingers)[12] = nullptr;
+    float carryOpen = 0.0f, carryShut = 0.0f;
+    // The seated magazine is taken where hold has the hand, too (holdtake.h: a hand round its front edge). False: about grab alone.
+    bool takeByHold = false;
+    // A turn bolt in the lever's place (the M40A5, the SV-98, the M98B: turnbolt.h, whose module this one runs): turned up, drawn back, pushed home and
+    // turned down by the hand, staying where it's let go of. lever is its knob home and turned down, leverTravel its whole way back, leverNotchAxis the
+    // bore's line it turns about (leverNotch 0: that notch isn't this). leverHold, leverUnderHold and rightLever[0] are the hands on it turned down;
+    // boltTurned ([0] the left's over the top, [1] the right's, kept as rightLever's, [2] the left's from under) the same hands with it turned up by an
+    // eighth of its way, two, to all of it (kBoltTurned of them), still home: a knob turning in the fingers. Null: no bolt, every other gun as ever.
+    const turnbolt::Gun* bolt = nullptr;
+    const LeverHand* boltTurned[3] = {};
 };
+// A row with its right hands on its lever (skin.cpp's positional rows, as WithBase).
+constexpr Gun WithRight(Gun gun, const LeverHand (&hands)[2]) {
+    gun.rightLever[0] = hands[0];
+    gun.rightLever[1] = hands[1];
+    return gun;
+}
 // A row with its base grip (skin.cpp's positional rows: the row as it was, these three added).
 constexpr Gun WithBase(Gun gun, const float* hold, const float (*fingers)[12], const float* plate) {
     gun.baseHold = hold;
@@ -200,10 +266,15 @@ struct Frame {
     bool atShoulder = false;   // the hand where a let go puts a magazine back
     bool wellEmpty = false;    // its magazine is out
     bool spare = false;        // rounds left for another
+    bool dry = false;          // run dry, its slide on its stop (only a gun with Gun::slideLock asks)
+    bool outEmpty = false;     // the one last pulled out had no rounds in it: it isn't taken home before it has been well away (emptymag.h)
     bool handFree = true;      // not on the front grip, not lining the glove up
     // Free hands: the gun has left the hands (loose has it, or it flies into a hand from the ground): a magazine in the hand is let go of (it falls, or
     // goes back at the shoulder), never cancelled; the seated one, the lever, the lid and the belt stay on the gun as they are.
     bool dropHeld = false;
+    // weapon.txt "tosscatch 1": the gun is in neither hand (gunTracked false) and the magazine stays in this one, or is caught by it (pouch.h's Frame::carried).
+    bool carried = false;
+    int boltRounds = -1;       // a turn bolt's gun: the rounds in its seated magazine (-1 none seated)
 };
 
 struct Result {
@@ -213,11 +284,13 @@ struct Result {
     bool hideSeated = false;    // the gun's own not drawn: the hand is rocking it out
     float glove[12] = {};       // that side's glove on the magazine or the lever ...
     float gloveBlend = 0.0f;    // ... blended in by this much from where the hand is
+    float home = 0.0f;          // going home by itself: how far the hand is over to Gun::homeHold and homeFingers (0 to 1; 0 a gun with none)
+    float carry = 0.0f;         // how far its fingers are over to Gun::carryFingers (0 to 1, by how far it is from its seat: magclose.h; 0 a gun with none)
     bool holding = false;       // a magazine in the hand: busy
     bool fist = false;          // the fingers closed on the lever
     const float (*leverFingers)[12] = nullptr;  // ... these: the hand as the game has it on the lever (the left glove's layout, for either side)
     float leverBack = 0.0f;     // how far back the lever is drawn (m)
-    float leverSwing = 0.0f;    // how far a handle that swings out is swung out (radians)
+    float leverSwing = 0.0f;    // how far a handle that swings out is swung out (radians, about the gun's y: past 0 the gun's own way, under it the right hand's: SwingSide)
     bool spentSqueeze = false;  // this squeeze is used: not the front grip's as well
     bool oldRocked = false;     // the seated one gives a little under a fresh one: drawn at oldRock from its seat, in the gun's space
     float oldRock[12] = {};
@@ -231,6 +304,7 @@ struct Result {
     float hitSpeed = 0.0f;    // m/s along the gun
     float flickVelocity[3] = {};
     bool caught = false;      // near the well with it empty: on its way home by itself
+    bool stays = false;       // ... an empty one just pulled out would have gone so: it stays in the hand (emptymag.h; said once for each)
     bool seated = false;      // home: the game is told
     bool letGo = false;       // let go of: it falls from where it was drawn last ...
     float dropVelocity[3] = {};  // ... at the hand's speed then (the room, m/s, at most 3)
@@ -251,6 +325,7 @@ struct Result {
     bool leftForGrip = false;
     float squeezeFrom[3] = {};
     float palmUp = 0.0f;
+    bool lidFirst = false;      // ... and it would have taken a belt fed gun's box: only the shut lid kept it in
     // A belt fed gun.
     float lid = 0.0f;           // how far up its lid is (radians)
     bool beltDrawn = false;     // its belt's not lying as the game has it: these, on the frame
@@ -273,6 +348,27 @@ struct Result {
     float basePalmOff = -1.0f;
     float baseHeadingOff = -1.0f;
     float baseApart = -1.0f;
+    // A knob hooked by the index finger (Gun::leverHooks, hooks on).
+    int leverHook = 0;            // the hook the hand is on (leverhook::Kind: 1 over the top, 2 from below; 0 none: the fist or the table): with leverTaken
+                                  // the one taken, while held, at the let-go the one let go of, and while the glove's held slid off the post after it
+    bool hookMissed = false;      // with a fresh squeeze: a hook was in reach but turned more than leverhook::kTakeCap past its box, and nothing took it
+    bool hookLoose = false;       // with leverTaken: the hook given a hand in the lever's own reach only (further off or more turned than the hook's own)
+    float hookOff = 0.0f;         // ... the hook taken (or missed): its real crook's distance from its place on the knob (m)
+    float hookAt[3] = {};         // ... that on the gun's frame (the real crook less its place: x the gun's left, y up, z to the muzzle)
+    float hookTurn = 0.0f;        // ... the turn left over past its box (degrees)
+    float hookOtherOff = -1.0f;   // ... the other hook's the same (-1: this hand hasn't that hook)
+    float hookOtherTurn = -1.0f;
+    float hookAngles[3] = {};     // the drawn turn about the knob this frame (roll, tilt, yaw: degrees, in its box)
+    // With leverLet from a hook: over the hold, each turn's least and most drawn (roll, tilt, yaw), the most turn left over past the box (degrees), the
+    // real crook's farthest from the drawn one (m), the frames the drawn turn was at an edge of its box, and the frames held.
+    float hookSpan[3][2] = {};
+    float hookWorst = 0.0f;
+    float hookFar = 0.0f;
+    int hookEdge = 0;
+    int hookFrames = 0;
+    // A turn bolt's (Gun::bolt): the bolt now and what it did this frame (leverBack and leverNotch are where to draw it). Its take and let go are here
+    // and in leverTaken; leverLet and charged stay false.
+    turnbolt::Result bolt;
 };
 
 Result Update(const Frame& f);
@@ -309,8 +405,12 @@ inline void EaseFingers(FittedFingers& h, const Result& r, bool mine, const floa
 // pinch from the belt; 0 for a hand the module already has something in), for the regrip's nearest-wins (grasp.h's HandIn::claimFrom: a hand nearer
 // its own pistol grip than that regrips instead; the review of fc010e2).
 bool Claims(const Gun& gun, const float* gunPose, const float* glove, const float* palm, int side = 0, float* apart = nullptr);
+// How near this glove (side's) is to what a fresh pull of its trigger would take of this gun now, as Update measures and reaches it: its handle (or the
+// handle in its notch), its seated magazine, its lid, its belt; the nearest. 1e9: a pull would take nothing. Pure (lighthands.inl: whose a pull is).
+float TriggerNear(const Gun& gun, const float* gunPose, const float* glove, int side);
 // A magazine is in the hand, on its way into the well, or being rocked out.
 bool Holding();
+bool BeltHeld();  // its belt between a hand's thumb and finger, or on its way into the feed from it
 // The hand the module has something of the gun's in (a magazine, the seated one, the lever, the lid, the belt): 0, 1; -1 none. hands.cpp feeds it that hand
 // until it's done.
 int BusySide();
@@ -361,7 +461,12 @@ void MirrorHold(const float* hold, float middle, float* out);
 // grabTo); and whether that's off the gun's middle (a box hung on its side: the M240's).
 float PartMiddle(const Gun& gun);
 bool OffMiddle(float middle);
-// The side's own table on the lever (over, or from below when under and the gun has one), and its fingers: the left's as fitted; the right's the left's
+// Which way a handle that swings out (Gun::leverSwing) goes for that side's hand: 1 the gun's own way, the left hand's; -1 the mirror image, for the right
+// on a handle folded on the gun's middle (the G36C's). 1 for the right on a handle off it (the G3's: its hinge is on the gun's side, and the right's own
+// table is round it there), and on a gun whose handle doesn't swing.
+float SwingSide(const Gun& gun, int side);
+// The side's own table on the lever (over, or from below when under and the gun has one), and its fingers: the left's as fitted; the right's its own
+// (rightLever) mirrored where the gun has one, else the left's
 // mirrored for a lever on the gun's middle; none (a fist with the real wrist) for the right on a lever off it. mirrored: room for the right's table.
 const float* LeverHoldFor(const Gun& gun, int side, bool under, float* mirrored, const float (**fingers)[12]);
 // The point a fist closes round, in that side's glove's bind space (a knob taken with no table goes there): the film rounds' places (freeplaces.cpp).
@@ -371,5 +476,8 @@ void FistPoint(int side, float* out);
 void SetKnockSpeed(float metresPerSecond);
 void SetMagnetReach(float metres);
 void SetFlyTime(float seconds);
+// weapon.txt "scarhhook": a knob's hooks (Gun::leverHooks) taken, or not: the fist, as before (at start: leverhook::kOnByDefault).
+void SetHooks(bool on);
+bool HooksOn();
 
 }

@@ -6,6 +6,7 @@
 #include <atomic>
 #include <condition_variable>
 #include <cstdio>
+#include <cstring>
 #include <deque>
 #include <map>
 #include <mutex>
@@ -17,7 +18,7 @@ namespace {
 
 struct Entry {
     bool done = false;         // false: being compiled (by the warm-up, or by a Get)
-    ID3DBlob* code = nullptr;  // one reference, the cache's own; null when it didn't compile
+    ID3DBlob* code = nullptr;  // the cache's own, never handed out (Copy); null when it didn't compile
     std::string error;
     double ms = 0.0;
 };
@@ -72,6 +73,16 @@ ID3DBlob* CompileNow(const shadercache::Shader& s, std::string& error, double& m
     if (errors)
         errors->Release();
     return code;
+}
+
+// A caller's own copy of the cache's code. Never the cache's itself with one more reference: a blob counts its holders by a plain sum, no lock
+// (d3dcompiler_47's AddRef and Release), so one thread letting go of it as another took it could lose a count, and the code was freed under the rest.
+ID3DBlob* Copy(ID3DBlob* code) {
+    ID3DBlob* copy = nullptr;
+    if (FAILED(D3DCreateBlob(code->GetBufferSize(), &copy)) || !copy)
+        return nullptr;
+    std::memcpy(copy->GetBufferPointer(), code->GetBufferPointer(), code->GetBufferSize());
+    return copy;
 }
 
 void WarmThread() {
@@ -182,8 +193,10 @@ ID3DBlob* Get(const Shader& shader, std::string* error) {
             *error = e->error;
         return nullptr;
     }
-    e->code->AddRef();
-    return e->code;
+    ID3DBlob* const copy = Copy(e->code);
+    if (!copy && error)
+        *error = "no memory for its code";
+    return copy;
 }
 
 void Warm(const Shader* const* list, size_t count) {

@@ -3,7 +3,9 @@
 // does at a time into the round, [0] left and [1] right. hands.cpp turns each Where into a grip pose and
 // drives the hands with it (the right while the stand-in stands in, the left while the real left isn't
 // tracked); tools/grasptest.cpp runs the same rounds through the hold machine (grasp.h). Pure, header only.
-// Rounds 4-9's places, round 13's on the body, and a step moved from one place to another, are freeplaces.cpp's (freeplaces.h).
+// Rounds 4-9's places, round 13's on the body, rounds 16-19's (the M67's hands), and a step moved from one place to another, are freeplaces.cpp's
+// (freeplaces.h). "burst s n" in the same file films a round: 16 pictures (build\eye_burst_0..15.bmp), the first the one with the hands of the round's
+// first frame at or past s seconds, each next n frames on (Burst, below).
 //   test 1 (26 s) every hand-over: the right lets go (it falls), the left picks it up and fires, the right
 //          takes the handguard, the left lets go (held by the right alone), the left takes the pistol grip
 //          back, lets go (it falls), the right picks it up, the left takes the handguard, the right lets go
@@ -64,8 +66,9 @@
 //          the M416 at the shoulder (key 1).
 // Round 14: a held gun's lever by the hand at work while the other holds the gun by its front alone (the owner, 2026-11-19: "hold a gun by any barrel
 // instead of the trigger grip ... and still pull whatever lever with whichever hand"), and the same mirrored for a lefty; any held gun with a lever of
-// handmag's (the M249, the M240, the AKs, the M4A1, the Mk11 ...: freeplaces' Scene::lever; with none, the lever's places aren't made and the hand
-// stays where it was). For a belt fed gun's whole reload first, weapon.txt "heldtest 7" (the left's, with the right on the pistol grip).
+// handmag's (the M249, the M240, the AKs, the M4A1, the Mk11 ...: freeplaces' Scene::lever), and the M1014's bolt handle (shellload.h's); with none, the
+// lever's places aren't made and the hand stays where it was. For a belt fed gun's whole reload first, weapon.txt "heldtest 7" (the left's, with the
+// right on the pistol grip).
 //   test 14 (24 s) the left takes the front, the right lets go (held by the left's front alone: nothing fires), takes the lever over the top by its
 //          trigger, draws it as far as it goes and lets go, then from below by its grip, the same; takes its pistol grip back (a fresh squeeze, not
 //          forced: the squeezes on the lever never regrip), fires with the left still on the front (a film's real round needs two hands: inputrules.h),
@@ -79,8 +82,31 @@
 //          fires; the left lets go (the right on no grip: it falls); the left picks it up (its own grip) and holds it alone; the right takes its
 //          own grip; the left lets go (handed over to the right), and the right fires. Put away and drawn by either hand (behind the neck, the
 //          870 at the left shoulder) are holstertest's KG7k, and the film's by the stand-in's hand (8.8).
+// Rounds 16 to 19: grenades by hand (grenade.h; grenades.txt "grenades 1", "show 1" to see them, "steer 1"), the whole of what a player's hands do, by a
+// player's path: the squeeze at the left chest takes one, the other hand's trigger at the ring hooks the pin and its pull draws it, the grip opening
+// throws, drops or puts back. Nothing is a round's own but that what it lets go of is a dud (its going off put back 6 s after; "live" in freehands.txt:
+// real ones). The grenades are the player's own: each round runs once and keeps its last step ("test 0", then "test N" again, for another), and says in
+// the log how many of the three a kit holds it takes. A grenade back in the chest takes none. (The chest is under the picture of a level head: "standin 1
+// -55" looks down at it, for 16's and 17's take and put-back; "standin 1 -40" has their drop in the picture down to the ground. What's held before the
+// eyes goes with the head; only the rifle taken up at 25.5 s is at the belly too, looking so far down: "off" before it.)
+//   test 16 (27 s; 2 grenades) the left hand's, the rifle in the right: takes one at the left chest, holds it before the eyes 1 s, puts it back there with
+//          the pin in; takes one, holds it before the eyes; the right lets go of the rifle (it falls), puts its finger in the ring, pulls the pin and shows
+//          the ring on its finger; the left draws back and throws (2.5 m/s as the hand goes, the game's own after it); takes one 8.8 s later (the dud put
+//          back meanwhile), the right pulls its pin, the left holds it out, palm down, still, and lets it fall; the right takes the rifle up again.
+//   test 17 (27 s; 2 grenades) the same by the right hand, the left pulling the pins: the right lets go of the rifle at the start.
+//   test 18 (8 s; 1 grenade) the left hand's with the rifle in the right throughout ("teeth 1"): takes one, the pin to the mouth, bitten, yanked out,
+//          held beside the rifle 1 s, thrown.
+//   test 19 (10.5 s; 1 grenade) the same by the right hand: the left takes the rifle's front, the right lets go of its grip (the left holds it alone), takes
+//          one, bites, yanks, throws, and takes its pistol grip back.
+// Round 20: a tube shotgun's shells by either hand (shellload.h: the M1014, the 870), along the very way a player's hand goes: the belly, up under the
+// loading port, into its mouth, pushed up past the catch; and by the right a second nose first to the ejection port (taken with the bolt held open or the
+// pump's action open on an empty chamber: fire it empty first; else it stays in the hand and falls as it's let go of). The left's one there is weapon.txt
+// "shelltest 2"'s: here it would fill the port before the right's comes.
+//   test 20 (21 s) the left with the right on the pistol grip: a shell up the loading port; the left takes the front, the right lets go (held by the
+//          left's front alone): a shell up the loading port, a second to the ejection port; it takes its pistol grip back, the left lets go of the front.
+//          (weapon.txt "shelltest 0", "heldtest 0" with it: the left is this round's.)
 // The times things are expected (grasptest checks them within 2 frames at 72 Hz; the let-gos 3 frames
-// after the grip opens):
+// after the grip opens; rounds 16 to 19's: m67roundtest, at 72, 90 and 120 Hz, a grenade's let-go the 2nd frame after the grip opens):
 //   1: 1.04 released by the right; 5.0 picked up by the left; 5.12 arrived; 9.04 the left lets go, held by
 //      the right on the handguard; 11.0 the left regrips; 11.12 arrived; 14.04 released by the left; 16.0
 //      picked up by the right; 16.12 arrived; 21.04 the right lets go, held by the left; 23.0 the right
@@ -155,12 +181,32 @@
 //   15: 1.0 the left on its own grip; 3.04 the right lets go, handed over to the left (its trigger fires it from then: 5.0); 7.04 the left lets go
 //      (it falls); 10.0 picked up by the left, 10.12 arrived; 13.4 the right on its own grip; 15.04 the left lets go, handed over to the right
 //      (its trigger fires it from then: 18.0).
+//   16: 2.0 the left takes one; 4.71 back in the chest; 5.3 takes one; 5.54 the right lets go of the rifle (it falls); 7.3 its finger in the ring (the
+//      trigger on its way in, 2 cm off); 8.03 the pin out (5 cm along, 0.4 m/s); 8.6-9.1 the ring shown on its finger; 10.0 the swing begins, 10.2 the
+//      grip opens, 10.21 thrown at 2.5 m/s (the game's grenade out 0.38 s after, its data back 0.69, the dud put back 6.7); 19.0 takes one; 20.0 the
+//      ring hooked; 20.43 the pin out; 21.4 held out, 22.5 the grip opens, 22.51 dropped; 25.5 the right takes the rifle up, 25.62 arrived.
+//   17: the same by the right with the left's finger; 0.54 the right lets go of the rifle; 25.5 takes it up, 25.62 arrived.
+//   18: 1.5 the left takes one; 2.34 the pin bitten, as it stops at the mouth; 3.0 yanked, 3.2 the pin out; 3.4-4.4 held beside the rifle; 5.3 the
+//      swing, 5.5 the grip opens, 5.51 thrown at 2.5 m/s; the rifle by the right's pistol grip from first to last.
+//   19: 0.8 the left takes the front; 1.54 the right lets go, held by the left alone; 2.7 the right takes one; 3.55 bitten, as it stops at the mouth;
+//      4.2 yanked, 4.41 the pin out; 4.6-5.6 held out; 6.5 the swing, 6.7 the grip opens, 6.71 thrown at 2.5 m/s; 8.5 the right takes its pistol grip
+//      back, 8.62 arrived; 9.5 the left lets go of the front.
+//   20: (the M1014, its bolt held open on an empty chamber) 1.2 the left takes a shell at the belly; 2.76 it goes onto the loading port's way, held there
+//      to 3.7; 3.76 caught: home by itself; 4.1 let go; 6.4 the left takes the front; 7.04 the right lets go, held by the left's front alone; the right's
+//      first shell 8.2, onto the way 9.76, caught 10.76, its second 12.3, laid in the ejection port 14.18; 17.0 the right takes its pistol grip back (not
+//      forced), 17.12 arrived; 19.0 the left lets go of the front.
 
 #include <cmath>
 #include <cstdint>
 
 namespace freetest {
 
+// Round 21: the grenade launcher under the rifle fired from its own grip alone (m320pull.h), by the left and then the right, with Rock and a Hard Place's
+// M416, its launcher loaded and shut. For a film freehands.txt "m320dry 1": each pull gives only its kick and a line in the log, never a grenade.
+//   test 21 (24 s) 1.0 the left takes the launcher's grip; 2.04 the right lets go: held by the launcher's grip alone; 3.5 the left's pull; 5.0 the right
+//           regrips, 5.12 arrived; 7.0 the left's pull (two hands); 9.04 released; 9.5 picked up by the left, 9.62 arrived; 11.2 the right takes the
+//           launcher's grip; 12.04 held by it alone; 14.0 the right's pull; 15.5 the left regrips, 15.62; 17.5 the right's pull (two hands); 20.54
+//           released; 21.5 picked up by the right, 21.62 arrived.
 enum class Where : uint8_t {
     kNone,     // not moved by the round
     kStandIn,  // the stand-in's right grip
@@ -196,6 +242,16 @@ enum class Where : uint8_t {
     kLeverOver,  // the glove's fist point (handmag's, its side's) on the lever's knob, drawn back along the gun by along of its travel (0-1, past 1
                  // as far as it goes); the palm down, the fingers across the gun's top to its other side, a little forward: over the top
     kLeverUnder, // the same from below it: the palm up
+    // Rounds 16-19 (freeplaces.cpp, pinhand.h): the M67's hands, either side.
+    kHeldAt,     // the glove with the middle of the M67 it holds (or would: an empty hand's the same) at body (m: right, up and forward of the eyes, the
+                 // head's axes; the same place for either hand, not mirrored), turned as turn says (round16::Turn, its side's own). A from place of this
+                 // kind is at fromBody, turned by fromTurn
+    kRing,       // the glove with its hooked index in the pull ring of the M67 the other hand holds there (pinhand.h GloveAtRing), moved by along (m)
+                 // along the pin's axis, the way it's pulled out
+    // Round 20 (freeplaces.cpp): a tube shotgun's shell (shellload.h; freeplaces' Scene::shellGlove, none: not now), for either hand.
+    kShell,      // the glove holding a shell along (m) up its loading port's way as that hand has it there (0: its nose in the mouth), below 0 so far
+                 // straight under the mouth (shellload::TestGlove)
+    kShellPort,  // ... nose first on its line into the ejection port, along (m) out from where it's reached for
 };
 // kGuard and kGrip are worked out at a step's first frame and then held head-relative.
 
@@ -221,9 +277,43 @@ struct Step {
                                       // not seen (Seen::kNone); its grip and trigger are still read
     bool unseen = false;              // its place kept but not seen: HandPoseOf answers with the step's place, holster.h reads it as the runtime's own
                                       // guess (Seen::kGuessed, that place the guess)
+    // Rounds 16-19:
+    uint8_t turn = 0, fromTurn = 0;   // kHeldAt: how the hand is turned (round16::Turn), and the from place's
 };
 
-constexpr float kRound[16] = {0.0f, 26.0f, 50.0f, 12.0f, 22.0f, 32.0f, 20.0f, 26.0f, 16.0f, 14.0f, 60.0f, 35.0f, 18.0f, 44.0f, 24.0f, 20.0f};  // each test's round (seconds); 0: no such test
+constexpr float kRound[22] = {0.0f,  26.0f, 50.0f, 12.0f, 22.0f, 32.0f, 20.0f, 26.0f, 16.0f, 14.0f,   // each test's round (seconds); 0: no such test
+                              60.0f, 35.0f, 18.0f, 44.0f, 24.0f, 20.0f, 27.0f, 27.0f, 8.0f,  10.5f, 21.0f, 24.0f};
+// Rounds 16 to 19 throw the game's own grenades (grenade.h): each runs once (its last step held from then on), not over and over: a round again takes
+// "test 0" and then "test N" in freehands.txt; and how many of the three the kit holds each takes (a put-back takes none).
+constexpr bool Once(int test) { return test >= 16 && test <= 19; }
+constexpr int Grenades(int test) { return test == 16 || test == 17 ? 2 : test == 18 || test == 19 ? 1 : 0; }
+// s into the round, clock s after its first frame.
+inline float Into(int test, float clock) { return Once(test) ? (clock < kRound[test] ? clock : kRound[test]) : std::fmod(clock, kRound[test]); }
+
+// freehands.txt "burst s n", the pictures of a round (hands.cpp's RoundBurst, depth3d.h's burst): what this frame does, once for each reading of the
+// file. The first picture is the one drawn with the hands of the round's first frame at s or past it (burstcount.h).
+struct Burst {
+    unsigned read = 0;  // the reading that armed it last
+    bool armed = false;
+    struct Out {
+        bool arm = false, start = false;
+    };
+    // reads: the file's readings so far; asked, at: its "burst", at s; into: s into the round now; was: ... its last frame's (under 0: its first frame, or
+    // the round's begun again); taking: another burst's pictures are being taken (this one waits till they're written).
+    Out Step(unsigned reads, bool asked, float at, float into, float was, bool taking) {
+        Out out;
+        if (reads != read && !taking) {
+            read = reads;
+            armed = out.arm = asked;
+        }
+        if (armed && asked && into >= at && was < at) {
+            armed = false;
+            out.start = true;
+        }
+        return out;
+    }
+};
+
 // The launcher's round slid this far back along its barrel has its nose out (m320.cpp's kClear; grasptest checks they agree).
 constexpr float kRoundClear = 0.134f;
 
@@ -251,7 +341,334 @@ constexpr float kLostIn[3] = {29.7f, 30.1f, 30.0f};             // the same, los
 constexpr float kLeaveIn[4] = {35.4f, 35.78f, 35.45f, 35.75f};  // from inside the shoulder to the middle, lost from, squeezed at (the lost take)
 }  // namespace round13
 
-inline void At(int test, float t, Step out[2]);  // t: s into the round (hands.cpp takes fmod)
+// Rounds 16 to 19's places and times: grenades by hand, as a player's hands do it (grenade.h's Update takes, hooks, pulls, puts back and lets go by
+// itself; only the throw is a dud: freehands.txt "live").
+namespace round16 {
+// How a hand that holds an M67 is turned (kHeldAt): where its fingers point and its palm faces, the head's axes (x right, y up, z back), by side.
+enum Turn : uint8_t {
+    kShown,   // the M67 before the eyes, its ring towards the other hand, both forearms as they come from the elbows
+    kBite,    // at the mouth
+    kThrow,   // the palm the way it's thrown, the fingers up
+    kDrop,    // the palm down
+    kRingUp,  // the pin hand after the pull: the ring on its finger turned to the eyes
+    kTurns
+};
+struct Way {
+    float fingers[3], palm[3];
+};
+constexpr Way kWays[2][kTurns] = {
+    {{{0.592f, 0.498f, -0.634f}, {0.486f, 0.406f, 0.774f}},    // the left: shown
+     {{0.873f, 0.486f, -0.038f}, {0.183f, -0.256f, 0.949f}},   // at the mouth
+     {{0.10f, 0.96f, 0.25f}, {0.05f, 0.25f, -0.967f}},         // thrown
+     {{0.25f, 0.0f, -0.97f}, {0.0f, -1.0f, 0.0f}},             // let fall
+     {{0.45f, 0.85f, -0.25f}, {0.75f, -0.30f, 0.60f}}},        // its ring shown
+    {{{-0.753f, -0.062f, -0.655f}, {-0.292f, -0.861f, 0.417f}},  // the right
+     {{-0.915f, 0.243f, -0.321f}, {-0.334f, -0.015f, 0.942f}},
+     {{-0.10f, 0.96f, 0.25f}, {-0.05f, 0.25f, -0.967f}},
+     {{-0.25f, 0.0f, -0.97f}, {0.0f, -1.0f, 0.0f}},
+     {{-0.45f, 0.85f, -0.25f}, {-0.75f, -0.30f, 0.60f}}},
+};
+// From the neck point (kBodyAt): the left chest's middle (holster.h's kLeftChestEgg), and each hand's rest, beside the chest in no place
+// (freeplaces.cpp checks both when it builds).
+constexpr float kChest[3] = {-0.08f, -0.18f, 0.12f};
+constexpr float kRest[2][3] = {{-0.25f, -0.20f, 0.25f}, {0.25f, -0.20f, 0.25f}};
+// The M67's middle (kHeldAt), m right, up and forward of the eyes, for the left hand (the right's x the other way).
+constexpr float kEyes[3] = {-0.04f, -0.12f, 0.34f};     // held before the eyes, the other hand coming to it
+constexpr float kAside[3] = {-0.14f, -0.08f, 0.36f};    // ... with a gun in the other hand (the teeth's rounds)
+// ... its middle at the mouth: the teeth's rule goes by that (grenade.h: 8 cm under the eyes and 9 ahead, within 10). Its ring is then 5 cm under the mouth in
+// the left (held turned over), 7 cm over it, at the nose, in the right (upright).
+constexpr float kMouth[3] = {0.0f, -0.07f, 0.13f};
+constexpr float kDropAt[3] = {-0.10f, -0.08f, 0.42f};   // held out, let fall
+constexpr float kRingAt[3] = {0.13f, -0.09f, 0.33f};    // the pin hand's, its ring shown (an M67 it held would be there): the right's here
+// The swing: the M67 thrown along kAlong (unit: in, up, forward) past kRelease: up to kSpeed m/s over kRise s, that for kEven s, down to nothing over
+// kSlow s; the grip opens kOpens s into it (let go of two frames later, at full speed still). Its sensed speed is the path's own. It stops where the arm
+// does, 14 cm past where the grip opens: the wrist 4 cm past the mod's arm with the head up 10 degrees, 2 level (m67roundtest's r16-r19). In the first films
+// it went 27 cm on and stood there 17 cm past the arm, its sleeve off (2026-12-16).
+constexpr float kRelease[3] = {-0.16f, 0.05f, 0.32f}, kAlong[3] = {0.12f, 0.33f, 0.9364f};
+constexpr float kSpeed = 2.5f, kRise = 0.12f, kEven = 0.11f, kSlow = 0.05f, kOpens = 0.20f;
+constexpr float kSwing = kRise + kEven + kSlow;
+// How far along it the hand is s s into the swing, and how fast it goes.
+constexpr float SwungTo(float s) {
+    const float a = s < 0.0f ? 0.0f : s < kRise ? s : kRise, b = s < kRise ? 0.0f : s - kRise < kEven ? s - kRise : kEven,
+                c = s < kRise + kEven ? 0.0f : s - kRise - kEven < kSlow ? s - kRise - kEven : kSlow;
+    return kSpeed * (0.5f * a * a / kRise + b + c - 0.5f * c * c / kSlow);
+}
+constexpr float SwingSpeed(float s) {
+    return s <= 0.0f || s >= kSwing ? 0.0f : s < kRise ? kSpeed * s / kRise : s < kRise + kEven ? kSpeed : kSpeed * (kSwing - s) / kSlow;
+}
+// The pull: the ring drawn kPulled m out along the pin's axis at kPull m/s; the other hand waits kOut m out along it before it comes in.
+constexpr float kPull = 0.4f, kPulled = 0.12f, kOut = 0.09f;
+// Its glove there, by side, the Marines' gloves and Dima's: turned about the ring's middle (a rotation vector in the M67's mesh axes, degrees) and moved
+// (m), the finger in the ring. As the ring sits on the finger in the fuze, but for the Marines' left, whose index would go 12 mm into the right's thumb on
+// the spoon so: turned and moved to where nothing of it is more than 1.45 mm in that hand, the M67 or the ring, its tip 9 mm through the ring; measured on
+// both meshes (m67roundtest's m16 and m17).
+struct PinAt {
+    float turn[3], shift[3];
+};
+constexpr PinAt kPinAt[2][2] = {{{{-18.1f, -37.3f, -1.0f}, {0.0012f, -0.00056f, -0.00066f}}, {{0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}}},
+                                {{{0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}}, {{0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}}}};
+}  // namespace round16
+
+// Rounds 16 to 19: 16 and 18 the left hand's grenades, 17 and 19 the right's; 16 and 17 with the other hand's finger in the ring, 18 and 19 by the teeth
+// with the gun kept in the other hand.
+inline void GrenadesAt(int test, float t, Step out[2]) {
+    using namespace round16;
+    const int thrower = test == 16 || test == 18 ? 0 : 1;
+    const float x = thrower == 0 ? 1.0f : -1.0f;
+    Step& g = out[thrower];      // the hand that takes and lets go
+    Step& p = out[1 - thrower];  // the other: the pin's, the gun's
+    Step& r = out[1];
+    const auto in = [t](float from, float to) { return t >= from && t < to; };
+    // At a place: the stand-in's hold, a place from the neck, an M67's place before the eyes (made for the left thrower), the ring of the M67 in the
+    // other hand (its finger's trigger; its other fingers half closed, as round the ring: under the take's 0.6).
+    const auto gun = [](Step& s, float squeeze, bool force = false) { s.where = Where::kStandIn, s.squeeze = squeeze, s.forceTake = force; };
+    const auto body = [](Step& s, const float* at, float squeeze) {
+        s.where = Where::kBodyAt, s.squeeze = squeeze;
+        for (int i = 0; i < 3; ++i)
+            s.body[i] = at[i];
+    };
+    const auto held = [x](Step& s, const float* at, uint8_t turn, float squeeze) {
+        s.where = Where::kHeldAt, s.turn = turn, s.squeeze = squeeze;
+        s.body[0] = at[0] * x, s.body[1] = at[1], s.body[2] = at[2];
+    };
+    const auto ring = [](Step& s, float along, float trigger) { s.where = Where::kRing, s.along = along, s.trigger = trigger, s.squeeze = 0.45f; };
+    // ... moved there from another over [a, b).
+    const auto moved = [t](Step& s, Where from, float a, float b) {
+        s.from = from;
+        const float u = (t - a) / (b - a);
+        s.blend = u > 0.0f ? (u < 1.0f ? u : 1.0f) : 0.0f;
+    };
+    const auto fromBody = [&moved](Step& s, const float* at, float a, float b) {
+        moved(s, Where::kBodyAt, a, b);
+        for (int i = 0; i < 3; ++i)
+            s.fromBody[i] = at[i];
+    };
+    const auto fromHeld = [&moved, x](Step& s, const float* at, uint8_t turn, float a, float b) {
+        moved(s, Where::kHeldAt, a, b);
+        s.fromTurn = turn;
+        s.fromBody[0] = at[0] * x, s.fromBody[1] = at[1], s.fromBody[2] = at[2];
+    };
+    const auto fromRing = [&moved](Step& s, float along, float a, float b) { moved(s, Where::kRing, a, b), s.fromAlong = along; };
+    // The fingers just after a let-go: still half closed, opening over a quarter of a second (a player's: the worst of the hand's own fingers coming back).
+    const auto opening = [t](Step& s, float from) { s.squeeze = t - from < 0.25f ? 0.3f * (1.0f - (t - from) / 0.25f) : 0.0f; };
+    // The swing from t0: the M67 along its way, the grip opening kOpens in; the hand stays where it ends, open, till to.
+    const auto swing = [&](Step& s, float t0) {
+        const float u = t - t0, way = SwungTo(u) - SwungTo(kOpens), v = SwingSpeed(u);
+        const float at[3] = {kRelease[0] + kAlong[0] * way, kRelease[1] + kAlong[1] * way, kRelease[2] + kAlong[2] * way};
+        held(s, at, kThrow, 1.0f);
+        s.sensed = true;
+        s.velocity[0] = kAlong[0] * v * x, s.velocity[1] = kAlong[1] * v, s.velocity[2] = -kAlong[2] * v;
+        if (u >= kOpens)
+            opening(s, t0 + kOpens);
+    };
+    const float start = SwungTo(0.0f) - SwungTo(kOpens), end = SwungTo(kSwing) - SwungTo(kOpens);
+    const float swingFrom[3] = {kRelease[0] + kAlong[0] * start, kRelease[1] + kAlong[1] * start, kRelease[2] + kAlong[2] * start};
+    const float swingTo[3] = {kRelease[0] + kAlong[0] * end, kRelease[1] + kAlong[1] * end, kRelease[2] + kAlong[2] * end};
+    const float* const rest = kRest[thrower];
+    if (test == 16 || test == 17) {
+        const float* const rest2 = kRest[1 - thrower];
+        const float ringAt[3] = {kRingAt[0], kRingAt[1], kRingAt[2]};  // (mirrored with the thrower: the pin hand's own side)
+        // The thrower. 17's first lets go of the rifle (it falls) and reaches from there.
+        if (in(0.0f, 1.0f)) {
+            if (thrower == 1)
+                gun(g, t < 0.5f ? 1.0f : 0.0f);
+            else
+                body(g, rest, 0.0f);
+        } else if (in(1.0f, 1.6f)) {
+            body(g, kChest, 0.0f);  // to the left chest, open
+            if (thrower == 1)
+                moved(g, Where::kStandIn, 1.0f, 1.6f);
+            else
+                fromBody(g, rest, 1.0f, 1.6f);
+        } else if (in(1.6f, 2.0f))
+            body(g, kChest, 0.0f);
+        else if (in(2.0f, 2.2f))
+            body(g, kChest, 1.0f);  // takes one
+        else if (in(2.2f, 2.8f)) {
+            held(g, kEyes, kShown, 1.0f);  // before the eyes ...
+            fromBody(g, kChest, 2.2f, 2.8f);
+        } else if (in(2.8f, 3.8f))
+            held(g, kEyes, kShown, 1.0f);  // ... 1 s, its pin in
+        else if (in(3.8f, 4.4f)) {
+            body(g, kChest, 1.0f);  // back to the chest ...
+            fromHeld(g, kEyes, kShown, 3.8f, 4.4f);
+        } else if (in(4.4f, 4.7f))
+            body(g, kChest, 1.0f);
+        else if (in(4.7f, 5.3f)) {
+            body(g, kChest, 0.0f);  // ... let go there with the pin in: back in the chest, none used
+            opening(g, 4.7f);
+        } else if (in(5.3f, 5.5f))
+            body(g, kChest, 1.0f);  // takes one: the throw's
+        else if (in(5.5f, 6.1f)) {
+            held(g, kEyes, kShown, 1.0f);
+            fromBody(g, kChest, 5.5f, 6.1f);
+        } else if (in(6.1f, 9.0f))
+            held(g, kEyes, kShown, 1.0f);  // still while the other hand pulls the pin
+        else if (in(9.0f, 9.6f)) {
+            held(g, swingFrom, kThrow, 1.0f);  // beside the jaw, the pin out
+            fromHeld(g, kEyes, kShown, 9.0f, 9.6f);
+        } else if (in(9.6f, 10.0f))
+            held(g, swingFrom, kThrow, 1.0f);
+        else if (in(10.0f, 11.0f))
+            swing(g, 10.0f);  // thrown as the grip opens at 10.2
+        else if (in(11.0f, 11.6f)) {
+            body(g, rest, 0.0f);
+            fromHeld(g, swingTo, kThrow, 11.0f, 11.6f);
+        } else if (in(11.6f, 18.2f))
+            body(g, rest, 0.0f);  // (the dud is with the game till about 6.7 s after its let-go: grenade::kDudFor)
+        else if (in(18.2f, 18.8f)) {
+            body(g, kChest, 0.0f);
+            fromBody(g, rest, 18.2f, 18.8f);
+        } else if (in(18.8f, 19.0f))
+            body(g, kChest, 0.0f);
+        else if (in(19.0f, 19.2f))
+            body(g, kChest, 1.0f);  // takes one: the drop's
+        else if (in(19.2f, 19.8f)) {
+            held(g, kEyes, kShown, 1.0f);
+            fromBody(g, kChest, 19.2f, 19.8f);
+        } else if (in(19.8f, 20.8f))
+            held(g, kEyes, kShown, 1.0f);
+        else if (in(20.8f, 21.4f)) {
+            held(g, kDropAt, kDrop, 1.0f);  // held out, the palm down ...
+            fromHeld(g, kEyes, kShown, 20.8f, 21.4f);
+        } else if (in(21.4f, 24.5f)) {
+            held(g, kDropAt, kDrop, 1.0f);
+            g.sensed = true;  // (still: no speed)
+            if (t >= 22.5f)
+                opening(g, 22.5f);  // ... let fall
+        } else if (in(24.5f, 25.1f)) {
+            if (thrower == 1)
+                gun(g, 0.0f);
+            else
+                body(g, rest, 0.0f);
+            fromHeld(g, kDropAt, kDrop, 24.5f, 25.1f);
+        } else if (in(25.1f, 26.0f) && thrower == 0)
+            body(g, rest, 0.0f);
+        // The other hand: 16's holds the rifle through the first take and the second, then lets go of it (it falls).
+        if (t < 5.7f) {
+            if (thrower == 0)
+                gun(p, t < 5.5f ? 1.0f : 0.0f);
+            else
+                body(p, rest2, 0.0f);
+        } else if (in(5.7f, 6.3f)) {
+            ring(p, kOut, 0.0f);  // out along the pin from the ring of the M67 in the other hand
+            if (thrower == 0)
+                moved(p, Where::kStandIn, 5.7f, 6.3f);
+            else
+                fromBody(p, rest2, 5.7f, 6.3f);
+        } else if (in(6.3f, 7.1f))
+            ring(p, kOut, 0.0f);
+        else if (in(7.1f, 7.4f)) {
+            ring(p, 0.0f, t < 7.3f ? 0.5f : 1.0f);  // to it, its trigger pulled on the way: the finger hooks it
+            fromRing(p, kOut, 7.1f, 7.4f);
+        } else if (in(7.4f, 7.9f))
+            ring(p, 0.0f, 1.0f);
+        else if (in(7.9f, 8.2f))
+            ring(p, kPull * (t - 7.9f), 1.0f);  // pulled: the pin comes out 5 cm on
+        else if (in(8.2f, 8.6f)) {
+            held(p, ringAt, kRingUp, 0.45f);  // the ring on its finger, shown
+            p.trigger = 1.0f;
+            fromRing(p, kPulled, 8.2f, 8.6f);
+        } else if (in(8.6f, 9.1f)) {
+            held(p, ringAt, kRingUp, 0.45f);
+            p.trigger = 1.0f;
+        } else if (in(9.1f, 9.7f)) {
+            body(p, rest2, 0.0f);
+            fromHeld(p, ringAt, kRingUp, 9.1f, 9.7f);
+        } else if (in(9.7f, 19.2f))
+            body(p, rest2, 0.0f);
+        else if (in(19.2f, 19.8f)) {
+            ring(p, kOut, 0.0f);
+            fromBody(p, rest2, 19.2f, 19.8f);
+        } else if (in(19.8f, 20.1f)) {
+            ring(p, 0.0f, t < 20.0f ? 0.5f : 1.0f);
+            fromRing(p, kOut, 19.8f, 20.1f);
+        } else if (in(20.1f, 20.3f))
+            ring(p, 0.0f, 1.0f);
+        else if (in(20.3f, 20.6f))
+            ring(p, kPull * (t - 20.3f), 1.0f);
+        else if (in(20.6f, 21.0f)) {
+            held(p, ringAt, kRingUp, 0.45f);
+            p.trigger = 1.0f;
+            fromRing(p, kPulled, 20.6f, 21.0f);
+        } else if (in(21.0f, 21.5f)) {
+            held(p, ringAt, kRingUp, 0.45f);
+            p.trigger = 1.0f;
+        } else if (in(21.5f, 22.1f)) {
+            body(p, rest2, 0.0f);
+            fromHeld(p, ringAt, kRingUp, 21.5f, 22.1f);
+        } else if (in(22.1f, 24.5f) || (in(22.1f, 26.0f) && thrower == 1))
+            body(p, rest2, 0.0f);
+        else if (in(24.5f, 25.1f) && thrower == 0) {
+            gun(p, 0.0f);
+            fromBody(p, rest2, 24.5f, 25.1f);
+        }
+        // The right takes the rifle up again: as at the start.
+        if (in(25.1f, 25.5f))
+            gun(r, 0.0f);
+        else if (in(25.5f, 25.7f))
+            gun(r, 1.0f, true);
+        else if (t >= 25.7f)
+            gun(r, 1.0f);
+        return;
+    }
+    // 18 and 19: the pin by the teeth, the gun in the other hand all the while: 18's in the right by its pistol grip, 19's in the left by its front alone.
+    const float take = test == 18 ? 1.5f : 2.7f;  // (19's right first lets go of the rifle, the left on its front)
+    const float u = t - take;
+    const auto soon = [u](float from, float to) { return u >= from && u < to; };
+    if (soon(-1.0f, -0.4f)) {
+        body(g, kChest, 0.0f);
+        if (test == 19)
+            moved(g, Where::kStandIn, take - 1.0f, take - 0.4f);
+        else
+            fromBody(g, rest, take - 1.0f, take - 0.4f);
+    } else if (soon(-0.4f, 0.0f))
+        body(g, kChest, 0.0f);
+    else if (soon(0.0f, 0.2f))
+        body(g, kChest, 1.0f);  // takes one
+    else if (soon(0.2f, 0.9f)) {
+        held(g, kMouth, kBite, 1.0f);  // to the mouth ...
+        fromBody(g, kChest, take + 0.2f, take + 0.9f);
+    } else if (soon(0.9f, 1.5f))
+        held(g, kMouth, kBite, 1.0f);  // ... the pin in the teeth ...
+    else if (soon(1.5f, 1.9f)) {
+        held(g, kAside, kShown, 1.0f);  // ... and yanked away: the pin out 18 cm off
+        fromHeld(g, kMouth, kBite, take + 1.5f, take + 1.9f);
+    } else if (soon(1.9f, 2.9f))
+        held(g, kAside, kShown, 1.0f);
+    else if (soon(2.9f, 3.5f)) {
+        held(g, swingFrom, kThrow, 1.0f);
+        fromHeld(g, kAside, kShown, take + 2.9f, take + 3.5f);
+    } else if (soon(3.5f, 3.8f))
+        held(g, swingFrom, kThrow, 1.0f);
+    else if (soon(3.8f, 4.8f))
+        swing(g, take + 3.8f);  // thrown as the grip opens at 4.0
+    else if (soon(4.8f, 5.4f)) {
+        if (test == 19)
+            gun(g, 0.0f);
+        else
+            body(g, rest, 0.0f);
+        fromHeld(g, swingTo, kThrow, take + 4.8f, take + 5.4f);
+    } else if (test == 18 && (u < -1.0f || soon(5.4f, 6.0f)))
+        body(g, rest, 0.0f);
+    if (test == 18) {
+        gun(r, 1.0f);  // (the rifle in the right throughout)
+        return;
+    }
+    // 19: the left takes the rifle's front, the right lets go (held by the left alone), and takes its pistol grip back once it has thrown.
+    if (in(0.0f, 1.7f))
+        gun(r, t < 1.5f ? 1.0f : 0.0f);
+    else if (in(8.1f, 8.5f))
+        r.where = Where::kGrip;
+    else if (in(8.5f, 8.7f))
+        r.where = Where::kGrip, r.squeeze = 1.0f, r.forceTake = true;
+    else if (t >= 8.7f)
+        r.where = Where::kGrip, r.squeeze = 1.0f;
+    if (in(0.3f, 9.8f))
+        p.where = Where::kGuard, p.squeeze = in(0.8f, 9.5f) ? 1.0f : 0.0f;
+}
+
+inline void At(int test, float t, Step out[2]);  // t: s into the round (Into)
 
 inline void At(int test, float t, Step out[2]) {
     out[0] = Step{};
@@ -260,6 +677,10 @@ inline void At(int test, float t, Step out[2]) {
         return;
     Step& l = out[0];
     Step& r = out[1];
+    if (Once(test)) {
+        GrenadesAt(test, t, out);
+        return;
+    }
     const auto in = [t](float from, float to) { return t >= from && t < to; };
     const auto set = [](Step& s, Where where, float squeeze, bool forceTake = false) {
         s.where = where;
@@ -1314,6 +1735,130 @@ inline void At(int test, float t, Step out[2]) {
             set(l, Where::kMirror, 1.0f);
         else if (in(15.0f, 17.0f))
             set(l, Where::kMirror, 0.0f);  // lets go: handed over to the right on its grip
+    } else if (test == 20) {
+        // A tube shotgun's shells, the same for either hand: one from the belly up its loading port; the right a second, to its ejection port.
+        const auto shells = [&](Step& s, Where from, float t0) {
+            constexpr float kUnder[3] = {0.32f, -0.56f, 0.20f};  // (from the neck point: right of the gun, lower than its grip)
+            const float u = t - t0;
+            if (u < 0.7f) {
+                put(s, Where::kBelly, 0.0f);
+                glide(s, from, 0.0f, t0, t0 + 0.7f);
+            } else if (u < 1.0f) {
+                put(s, Where::kBelly, 0.0f, 1.0f);  // a shell from the belly
+            } else if (u < 2.0f) {
+                put(s, Where::kShell, -0.12f, 1.0f);  // under the loading port
+                glide(s, Where::kBelly, 0.0f, t0 + 1.0f, t0 + 2.0f);
+            } else if (u < 2.3f) {
+                put(s, Where::kShell, -0.12f + 0.085f * (u - 2.0f) / 0.3f, 1.0f);  // up to it: 4.8 cm under its mouth it goes onto the way
+            } else if (u < 3.2f) {
+                put(s, Where::kShell, -0.035f, 1.0f);  // held there, not pushed on to the catch
+            } else if (u < 3.6f) {
+                put(s, Where::kShell, -0.035f + 0.07f * (u - 3.2f) / 0.4f, 1.0f);  // pushed up: caught 2 cm on, home by itself
+            } else if (u < 3.8f) {
+                put(s, Where::kShell, 0.035f);  // let go
+            } else if (u < 4.2f) {
+                put(s, Where::kShell, -0.12f);  // back down
+                glide(s, Where::kShell, 0.035f, t0 + 3.8f, t0 + 4.2f);
+            } else if (u < 4.8f) {
+                put(s, Where::kBelly, 0.0f);
+                glide(s, Where::kShell, -0.12f, t0 + 4.2f, t0 + 4.8f);
+            } else if (u < 5.1f) {
+                put(s, Where::kBelly, 0.0f, 1.0f);  // a second
+            } else if (u < 5.4f) {
+                put(s, Where::kBodyAt, 0.0f, 1.0f);  // round under the gun ...
+                for (int i = 0; i < 3; ++i)
+                    s.body[i] = kUnder[i];
+                glide(s, Where::kBelly, 0.0f, t0 + 5.1f, t0 + 5.4f);
+            } else if (u < 5.85f) {
+                put(s, Where::kShellPort, 0.30f, 1.0f);  // ... to the ejection port's side, nose first, well clear of the gun
+                for (int i = 0; i < 3; ++i)
+                    s.fromBody[i] = kUnder[i];
+                glide(s, Where::kBodyAt, 0.0f, t0 + 5.4f, t0 + 5.85f);
+            } else if (u < 6.1f) {
+                put(s, Where::kShellPort, 0.30f - 0.14f * (u - 5.85f) / 0.25f, 1.0f);
+            } else if (u < 6.7f) {
+                put(s, Where::kShellPort, 0.16f - 0.2f * (u - 6.1f), 1.0f);  // in along its line: laid in as the port takes it
+            } else if (u < 7.1f) {
+                put(s, Where::kShellPort, 0.04f, 1.0f);
+            } else if (u < 7.5f) {
+                put(s, Where::kShellPort, 0.04f + 0.3f * (u - 7.1f));  // let go and drawn back out
+            }
+        };
+        if (in(0.0f, 7.0f))
+            set(r, Where::kStandIn, 1.0f);
+        else if (in(7.0f, 7.5f))
+            set(r, Where::kStandIn, 0.0f);  // lets go: held by the left's front alone
+        else if (in(7.5f, 15.0f))
+            shells(r, Where::kStandIn, 7.5f);
+        else if (in(15.0f, 15.6f)) {
+            put(r, Where::kFront, 0.0f);
+            glide(r, Where::kShellPort, 0.16f, 15.0f, 15.6f);
+        } else if (in(15.6f, 17.0f))
+            set(r, Where::kGrip, 0.0f);  // to its pistol grip
+        else if (in(17.0f, 21.0f))
+            set(r, Where::kGrip, 1.0f);  // a fresh squeeze: it takes it back (no forced take)
+        if (in(0.5f, 4.7f))
+            shells(l, Where::kMirror, 0.5f);  // (its first alone: to back down under the port)
+        else if (in(4.7f, 5.5f)) {
+            put(l, Where::kFront, 0.0f);
+            glide(l, Where::kShell, -0.12f, 4.7f, 5.5f);
+        } else if (in(5.5f, 6.4f))
+            set(l, Where::kGuard, 0.0f);
+        else if (in(6.4f, 19.0f))
+            set(l, Where::kGuard, 1.0f);  // the front: the gun held by it alone from 7.04 to the right's regrip
+        else if (in(19.0f, 19.5f))
+            set(l, Where::kGuard, 0.0f);
+    } else if (test == 21) {
+        // The grenade launcher fired from its own grip alone, then with a hand on the rifle's pistol grip, by the left and then by the right (the rifle in
+        // the left hand). Each regrip 1.5 s after a pull, so the log's round line has its own hold; no trigger is pulled on the rifle's pistol grip.
+        if (in(0.0f, 2.0f))
+            set(r, Where::kStandIn, 1.0f);
+        else if (in(2.0f, 2.5f))
+            set(r, Where::kStandIn, 0.0f);  // lets go: held by the left on the launcher's grip alone
+        else if (in(2.5f, 4.5f))
+            set(r, Where::kFront, 0.0f);
+        else if (in(4.5f, 5.0f))
+            set(r, Where::kGrip, 0.0f);
+        else if (in(5.0f, 9.0f))
+            set(r, Where::kGrip, 1.0f, t < 5.2f);  // takes the pistol grip back
+        else if (in(9.0f, 9.5f))
+            set(r, Where::kGrip, 0.0f);  // lets go: it falls
+        else if (in(9.5f, 10.5f))
+            set(r, Where::kFront, 0.0f);
+        else if (in(10.5f, 11.2f)) {
+            put(r, Where::kM320Grip, 0.0f);
+            glide(r, Where::kFront, 0.0f, 10.5f, 11.0f);
+        } else if (in(11.2f, 19.0f))  // takes the launcher's grip; fires it alone at 14.0, with the left on the pistol grip at 17.5
+            put(r, Where::kM320Grip, 0.0f, 1.0f, in(14.0f, 14.3f) || in(17.5f, 17.8f) ? 1.0f : 0.0f);
+        else if (in(19.0f, 19.5f))
+            put(r, Where::kM320Grip, 0.0f);
+        else if (in(19.5f, 21.5f)) {
+            put(r, Where::kFront, 0.0f);
+            glide(r, Where::kM320Grip, 0.0f, 19.5f, 20.0f);
+        } else if (in(21.5f, 24.0f))
+            set(r, Where::kStandIn, 1.0f, t < 21.7f);  // picks it up
+        if (in(0.3f, 1.0f)) {
+            put(l, Where::kM320Grip, 0.0f);
+            glide(l, Where::kFront, 0.0f, 0.3f, 0.8f);
+        } else if (in(1.0f, 8.5f))  // takes the launcher's grip; fires it alone at 3.5, with the right on the pistol grip at 7.0
+            put(l, Where::kM320Grip, 0.0f, 1.0f, in(3.5f, 3.8f) || in(7.0f, 7.3f) ? 1.0f : 0.0f);
+        else if (in(8.5f, 9.0f))
+            put(l, Where::kM320Grip, 0.0f);
+        else if (in(9.0f, 9.5f)) {
+            put(l, Where::kFront, 0.0f);
+            glide(l, Where::kM320Grip, 0.0f, 9.0f, 9.5f);
+        } else if (in(9.5f, 12.0f))
+            set(l, Where::kMirror, 1.0f, t < 9.7f);  // picks it up
+        else if (in(12.0f, 12.5f))
+            set(l, Where::kMirror, 0.0f);  // lets go: held by the right on the launcher's grip alone
+        else if (in(12.5f, 15.0f))
+            set(l, Where::kFront, 0.0f);
+        else if (in(15.0f, 15.5f))
+            set(l, Where::kGrip, 0.0f);
+        else if (in(15.5f, 20.5f))
+            set(l, Where::kGrip, 1.0f, t < 15.7f);  // takes the pistol grip back
+        else if (in(20.5f, 21.0f))
+            set(l, Where::kGrip, 0.0f);  // lets go: it falls
     }
 }
 

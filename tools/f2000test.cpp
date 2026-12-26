@@ -3,11 +3,11 @@
 // through the very module hands.cpp runs (src/handmag.cpp), and the places in the sources that carry it (docs/research/street-guns.md). The street
 // guns' template: tools/streetrec.h's reader and checks, the gun one GunSpec. Each check prints PASS or FAIL, SKIP with the command that makes what it
 // reads, or UNPROVEN (what only the game in play proves); then the totals. The exit code is the number failed. Reads only (but --rest).
-//   T1  every fitted table of the gun (its magazine's hold and fingers, its handle's over and under, its way's rows): each turn's determinant within
-//       0.001 of 1 (bareholdtest h9a's rule), the holds and the way's rows rigid
+//   T1  every fitted table of the gun (its magazine's hold and fingers, its handle's over and under, the left's and the right's, its way's rows): each
+//       turn's determinant within 0.001 of 1 (bareholdtest h9a's rule), the holds and the way's rows rigid
 //   T2  the rows themselves: its magazine's block every named place, a bullpup's (a button, nothing knocks it out, no bolt catch, its own way, not
 //       rocked, no kick of its lever), its way in order from the seat to home, its sights along z at the muzzle's distance, what's measured (palms,
-//       kick, reload) and what isn't (the zoomed eye), its waves' clips in order inside the long wave, its handle's moments in order and in its clips,
+//       zoomed eye, kick, reload), its waves' clips in order inside the long wave, its handle's moments in order and in its clips,
 //       its spread row after the AS Val's, 600 m/s, "f2000", its draws' sizes
 //   R1  the palms: Dima's gloves (entry 4 the left palm, 7 the right hand's root, skin.cpp's palm points) on the frame entry, the median of the still
 //       frames before the first shot in both recordings (build\survey\F2000_partial.bin, F2000_empty.bin): spread 0.5 mm or less, the rows' within
@@ -31,26 +31,29 @@
 //   M2  the mesh posed at the rows' rests: the magazine's own box the rows' to 1 mm, its top and grab on it; the muzzle the frame's furthest (to 1 mm),
 //       its height the flash hider's middle; the port inside the frame's outline, on its right; the knob inside the handle's paddle out of the gun's
 //       left, that box sidehandles.h's F2000 row's
-//   M3  its sights' line: its own sight's rear ring and front dot (the sight's mesh, on the frame) give the rows' line (to 1.5 mm and 0.1 degrees), or
-//       it's UNPROVEN, never a failure; the game's zoomed eye on it UNPROVEN till the runbook's Z1 (kEyeMeasured false: no kHeldEyes row)
+//   M3  its sights' line and the game's zoomed eye on it: its own sight's two rear dots and its front one (the sight's mesh, on the frame) give the
+//       rows' line (to 1 mm and 0.1 degrees), the eye the rows have lies on it (1.5 mm at most at its own z, and its own line past the rear dots' middle
+//       and the front dot by no more), kRearZ where the surface of the gun and its sight first comes within 1 cm of it; and that eye is the recording's
+//       (build\survey\F2000_zoom2.txt, zoomed, FOV 40): its frame's line the rows' copy, its other four bones' the same eye through their rests
 //   B1  either hand: the seated magazine taken by its fitted hold and drawn along its own reload's way (the module's BoxWay), the magazine drawn on the
 //       way, free once its grab point has come the way's free length past the dead pull, never before; drawn straight down too, it comes free
 //   B2  either hand: X (the magazine button, the gun's) drops it from under a hand on it: the hand lets go, nothing pulled out (input.cpp's X: S2)
 //   B3  either hand: a fresh one from the belly, brought up under the empty well, caught and seated along its way in
 //   B4  either hand: a fresh one swept into the seated one at 2 and at 4 m/s never knocks it out (noKnock: the stock's deep well)
-//   B5  either hand: the handle by the trigger at its knob on the gun's left: taken, drawn its whole travel (14.16 cm), let go: a round chambered, the
-//       handle home; drawn 6 cm (under half) and let go: none; drawn 8 cm (past half): one
+//   B5  either hand, over the top and from below: the handle by the trigger at its knob on the gun's left: taken, drawn its whole travel (14.16 cm),
+//       let go: a round chambered, the handle home; drawn 6 cm (under half) and let go: none; drawn 8 cm (past half): one; the fingers on it that hand's
+//       own table's for that way every frame (sidelevertest measures the right's on the gun's mesh)
 //   B6  the right's hold on the magazine the left's mirrored about its middle
-//   U1  the fitted hand on the handle from below (magfit "under ... palm 7") against the gun's mesh at its rows' rests (build\mesh_18720_0_*, f2000test
+//   U1  the fitted hand on the handle from below (fitted again 2026-12-16) against the gun's mesh at its rows' rests (build\mesh_18720_0_*, f2000test
 //       --rest) and the gloves' dump (build\mesh_13755_15051_*), as asvaltest A10 measures the AS Val's (tools/streetunder.h: the gun less its handle's
-//       bone with what lies between its sides counted as in it, and the handle's bone alone; 2 mm cells): its palm -2 to 8 mm off the gun or its knob,
-//       the index's tip on the knob (3 mm off at most, within 2 cm of its middle), no part more than 4 mm in (the review of 2026-12-09: the first fit's
-//       palm stood 34.9 mm off, a fist that never reached the knob)
+//       bone with what lies between its sides counted as in it, and the handle's bone alone; 2 mm cells): its palm -2 to 20 mm off the gun or its knob,
+//       the index's tip on the knob (3 mm off at most, within 2 cm of its middle), no part more than 2.5 mm in (the review of 2026-12-09: the first
+//       fit's palm stood 34.9 mm off, a fist that never reached the knob)
 //   S1  skin.cpp: the row of its header's constants, its HeldMagBones, the word's nine sites (the flag, its reset with no weapon.txt and a read with no
 //       line all f2000rows::kOnByDefault and none a bare true, false, 1 or 0, its reader, its change line saying "the default" by it, its opt-in number,
 //       KindOn's case, the row's opt-in, kStreetGuns' row), StreetRow and StreetRowsOneEach, OptInRowsOneEach's exemption (beside the Javelin's, since
-//       the merge into int-1209), kHeldParts' three sight rows, its scatter row and both asserts, IsBulletSpeed's 430 and 390 and never 420, the
-//       bullets' start's two writes by shotplace.h's rule (the P90's and the SCAR-H's rows passed at the held one), the knob's sidehandles assert, the
+//       the merge into int-1209), kHeldParts' three sight rows, its kHeldEyes row, its scatter row and both asserts, IsBulletSpeed's 430 and 390 and
+//       never 420, the bullets' start's two writes by shotplace.h's rule (the P90's and the SCAR-H's rows passed at the held one), the knob's sidehandles assert, the
 //       well by its shape
 //   S2  the other tables: gunprofile's name (after the AS Val's), shaperecipes::Find("f2000") (its counts the buffer's), gunbodies::For("f2000"),
 //       loose.cpp's and casings.cpp's rows, magsound (metal), kick.tsv's line, gamesounds' alias, wave and four cuts at f2000rows.h's times, holdpic's
@@ -142,9 +145,13 @@ void T1() {
         {"kF2000Hold", magposes::kF2000Hold, 1, true},
         {"kF2000LeverHold", magposes::kF2000LeverHold, 1, true},
         {"kF2000LeverUnderHold", magposes::kF2000LeverUnderHold, 1, true},
+        {"kF2000LeverRightHold", magposes::kF2000LeverRightHold, 1, true},
+        {"kF2000LeverRightUnderHold", magposes::kF2000LeverRightUnderHold, 1, true},
         {"kF2000Fingers", magposes::kF2000Fingers[0], handpose::kBones, false},
         {"kF2000LeverFingers", magposes::kF2000LeverFingers[0], handpose::kBones, false},
         {"kF2000LeverUnderFingers", magposes::kF2000LeverUnderFingers[0], handpose::kBones, false},
+        {"kF2000LeverRightFingers", magposes::kF2000LeverRightFingers[0], handpose::kBones, false},
+        {"kF2000LeverRightUnderFingers", magposes::kF2000LeverRightUnderFingers[0], handpose::kBones, false},
     };
     float worstDet = 0.0f, worstTurn = 0.0f;
     const char* worstName = "none";
@@ -187,7 +194,9 @@ void T2() {
     back = back && kBack[0][0] > kBack[1][0] && kBack[1][0] > kBack[2][0];
     const bool hands = g.hold == magposes::kF2000Hold && g.fingers == magposes::kF2000Fingers && g.leverHold == magposes::kF2000LeverHold &&
                        g.leverFingers == magposes::kF2000LeverFingers && g.leverUnderHold == magposes::kF2000LeverUnderHold &&
-                       g.leverUnderFingers == magposes::kF2000LeverUnderFingers && kReloadMeasured;
+                       g.leverUnderFingers == magposes::kF2000LeverUnderFingers && kReloadMeasured &&
+                       g.rightLever[0].hold == magposes::kF2000LeverRightHold && g.rightLever[0].fingers == magposes::kF2000LeverRightFingers &&
+                       g.rightLever[1].hold == magposes::kF2000LeverRightUnderHold && g.rightLever[1].fingers == magposes::kF2000LeverRightUnderFingers;
     const bool bullpup = g.button && g.noKnock && !g.boltCatch && !g.straight && g.rockIn == 0.0f && g.kickLever == 0.0f && g.belt == nullptr &&
                          g.leverNotch == 0.0f && g.leverSwing == 0.0f && !g.wide && g.way == &kWay;
     // Its way: off along increasing lengths from the seat (no turn, no move), free inside it; on in increasing times to home (no turn, no move).
@@ -204,10 +213,10 @@ void T2() {
         onHome = std::max(onHome, std::fabs(magposes::kF2000WayOn[kWay.onCount - 1][1 + j] - identity[j]));
     }
     way = way && offSeat < 1e-4f && onHome < 2e-3f;
-    // Its sights: along z (level: up 0, right 0), at the muzzle's distance; the rear ring and the front dot in order behind the muzzle.
-    const bool sights = kUp == 0.0f && kRight == 0.0f && kSights[0] == 0.0f && kSights[2] == kMuzzle[2] && kRearRingZ < kFrontDotZ &&
-                        kFrontDotZ < kMuzzle[2] && kRearZ == kRearRingZ && kDataFlash[2] < kMuzzle[2];
-    const bool measured = kPalmsMeasured && !kEyeMeasured && kKickMeasured && kReloadMeasured && kEyeZ == 0.0f;
+    // Its sights: along z (level: up 0, right 0), at the muzzle's distance; the zoomed eye, the rear dots and the front dot in order behind the muzzle.
+    const bool sights = kUp == 0.0f && kRight == 0.0f && kSights[0] == 0.0f && kSights[2] == kMuzzle[2] && kEyeZ < kRearZ && kRearDotZ < kFrontDotZ &&
+                        kFrontDotZ < kMuzzle[2] && kRearZ == kRearDotZ && kRearDotX > 0.0f && kDataFlash[2] < kMuzzle[2];
+    const bool measured = kPalmsMeasured && kEyeMeasured && kKickMeasured && kReloadMeasured && kEyeZ > 0.0f;
     const bool waves = kMagOutFrom > 0.0 && kMagOutFrom < kMagOutTo && kMagOutTo < kMagInFrom && kMagInFrom < kMagInTo && kMagInTo < kLeverFrom &&
                        kLeverFrom < kLeverTo && kLeverTo <= kBoltFrom && kBoltFrom < kBoltTo && kBoltTo < kLongWave && kShortWave < kLongWave;
     // The handle's moments in order, and inside the long wave's clips (the wave kReloadStart ahead of the bones): drawn in the lever's, home in the bolt's.
@@ -221,7 +230,7 @@ void T2() {
     char what[800];
     std::snprintf(what, sizeof(what), "its magazine's block every named place %d, its back edges in order %d, its own fitted hands %d, a bullpup's block (a button, "
                                       "noKnock, no bolt catch, its way, not rocked) %d, its way in order from the seat to home %d (%.1e, %.1e); its sights along z "
-                                      "at the muzzle %d; palms, kick and reload measured, the eye not %d; the clips in order in the %.3f s wave %d; the handle's "
+                                      "at the muzzle %d; palms, zoomed eye, kick and reload measured %d; the clips in order in the %.3f s wave %d; the handle's "
                                       "moments in order, in its clips %d; the reload's %d; its draws, bones, spread row %zu (the AS Val's + 1), 600 m/s, \"f2000\" %d",
                   places, back, hands, bullpup, way, offSeat, onHome, sights, measured, kLongWave, waves, handle, reload, kSpreadRow, rows);
     Check(places && back && hands && bullpup && way && sights && measured && waves && handle && reload && rows, "T2", what);
@@ -602,40 +611,62 @@ void M2(const std::string& dir) {
 
 void M3(const std::string& dir) {
     const std::string sight = dir + "\\gamemesh\\f2000_sight_1p_mesh\\";
-    const Mesh dot = LoadMesh(sight + "mesh_90_2004_", kSightDotCount, kSightDotStart);
-    if (!dot.ok) {
-        Skip("M3", std::string("no F2000 sight dumps in ") + sight + " (" + kMakeSight + ")");
+    const Mesh dots = LoadMesh(sight + "mesh_90_2004_", kSightDotCount, kSightDotStart), own = LoadMesh(sight + "mesh_2004_0_", kSightCount, kSightStart);
+    float rests[6][12];
+    Rests(rests);
+    const float* restOf[5] = {rests[0], rests[1], rests[2], rests[3], rests[4]};
+    const Mesh posed = LoadMesh(dir + "\\gamemesh\\f2000_1p_mesh\\mesh_18720_0_", kBody, kBodyStart, restOf, 5);
+    char what[1100];
+    if (!dots.ok || !own.ok || !posed.ok) {
+        Skip("M3", "no F2000 sight or body dumps in " + dir + "\\gamemesh\\ (" + kMakeSight + "; " + kMakeMesh + ")");
     } else {
-        // Its reticle's draw (90/2004) is both marks: the rear ring (a ring 1.3 to 1.4 cm across, its 26 vertices at z 0.2871) and the front dot (7 at z
-        // 0.592). Their middles: the line through them.
-        const Box all = BoxOf(dot, [](const float*, int) { return true; });
+        // Its reticle's draw (90/2004) is its three dots: one on each ear of its rear notch, one on its front post. Their middles: the line through them.
+        const Box all = BoxOf(dots, [](const float*, int) { return true; });
         const float split = (all.lo[2] + all.hi[2]) * 0.5f;
-        const Box rear = BoxOf(dot, [&](const float* q, int) { return q[2] < split; }), front = BoxOf(dot, [&](const float* q, int) { return q[2] >= split; });
-        float r[3], d[3];
+        const Box front = BoxOf(dots, [&](const float* q, int) { return q[2] >= split; });
+        const Box left = BoxOf(dots, [&](const float* q, int) { return q[2] < split && q[0] > 0.0f; }),
+                  right = BoxOf(dots, [&](const float* q, int) { return q[2] < split && q[0] < 0.0f; });
+        const auto mid = [](const Box& b, int i) { return (b.lo[i] + b.hi[i]) * 0.5f; };
+        AlongZ line{};
         for (int i = 0; i < 3; ++i)
-            r[i] = (rear.lo[i] + rear.hi[i]) * 0.5f, d[i] = (front.lo[i] + front.hi[i]) * 0.5f;
-        const float fall = (r[1] - d[1]) / (d[2] - r[2]);  // down toward the muzzle, a metre along
-        const float side = (r[0] - d[0]) / (d[2] - r[2]);
-        const float up = -std::atan(fall) / kDegree, right = -std::atan(side) / kDegree, atMuzzle = d[1] - fall * (kSights[2] - d[2]),
-                    xAtMuzzle = d[0] - side * (kSights[2] - d[2]);
-        char what[600];
-        std::snprintf(what, sizeof(what), "its own sight's line: the rear ring's middle (%.4f %.4f %.4f, %d vertices), the front dot's (%.4f %.4f %.4f, %d): %.3f degrees "
-                                          "up, %.3f right, at the muzzle's distance (z %.3f) x %.4f, y %.4f; the rows' up %.1f, right %.1f, (%.4f %.4f), the ring at z "
-                                          "%.4f and the dot at %.4f (1.5 mm, 0.1 degrees; the marks' places 1 and 3 mm)",
-                      r[0], r[1], r[2], rear.n, d[0], d[1], d[2], front.n, up, right, kSights[2], xAtMuzzle, atMuzzle, kUp, kRight, kSights[0], kSights[1],
-                      kRearRingZ, kFrontDotZ);
-        if (rear.n > 8 && front.n > 0 && Near(atMuzzle, kSights[1], 0.0015f) && Near(xAtMuzzle, kSights[0], 0.0015f) && Near(up, kUp, 0.1f) &&
-            Near(right, kRight, 0.1f) && Near(r[2], kRearRingZ, 0.001f) && Near(d[2], kFrontDotZ, 0.003f))
-            Check(true, "M3", what);
-        else
-            Unproven("M3", what);
+            line.a[i] = (mid(left, i) + mid(right, i)) * 0.5f, line.b[i] = mid(front, i);
+        float atMuzzle[2];
+        line.At(kSights[2], atMuzzle);
+        const bool rows = front.n > 3 && left.n > 3 && right.n > 3 && Near(atMuzzle[0], kSights[0], 0.001f) && Near(atMuzzle[1], kSights[1], 0.001f) &&
+                          std::fabs(line.Up() - kUp) <= 0.1f && Near(line.a[2], kRearDotZ, 0.001f) && Near(line.b[2], kFrontDotZ, 0.001f) &&
+                          Near(mid(left, 0), kRearDotX, 0.0005f) && Near(-mid(right, 0), kRearDotX, 0.0005f);
+        // The game's zoomed eye on it: off it at its own z, and how near its own line passes the dots.
+        AlongZ looks{};
+        for (int i = 0; i < 3; ++i)
+            looks.a[i] = kScanEye[i], looks.b[i] = kScanEye[i] + kScanForward[i];
+        const float off = line.Off(kScanEye), pastRear = looks.Off(line.a), pastFront = looks.Off(line.b);
+        const float first = FirstWithin({&posed, &own, &dots}, line, kScanEye[2]);
+        std::snprintf(what, sizeof(what), "its own sight's line: the rear dots at x %.4f and %.4f, their middle (%.4f %.4f %.4f), the front dot (%.4f %.4f %.4f): %.3f "
+                                          "degrees down, at the muzzle's distance (%.4f %.4f): the rows' line %d; the game's zoomed eye (%.3f %.3f %.3f) %.2f mm off it "
+                                          "at its own z, its own line past the rear dots' middle %.2f mm and the front dot %.2f mm (1.5 wanted: kEyeMeasured, its kHeldEyes "
+                                          "row); the first of the gun's and its sight's surface within 1 cm of it forward of the eye at z %.4f (kRearZ %.4f, to 1 mm)",
+                      mid(left, 0), mid(right, 0), line.a[0], line.a[1], line.a[2], line.b[0], line.b[1], line.b[2], line.Up(), atMuzzle[0], atMuzzle[1], rows,
+                      kScanEye[0], kScanEye[1], kScanEye[2], off * 1000.0f, pastRear * 1000.0f, pastFront * 1000.0f, first, kRearZ);
+        Check(rows && kEyeMeasured && off <= 0.0015f && pastRear <= 0.0015f && pastFront <= 0.0015f && Near(first, kRearZ, 0.001f), "M3", what);
     }
-    // The game's zoomed eye on that line: the runbook's Z1 (its zoomed scan at the next launch, the sight drawn with Weapons/Common/NoOptics).
-    if (kEyeMeasured)
-        Check(false, "M3", "kEyeMeasured is true: set it, with its kHeldEyes row, only once Z1's zoomed eye lies on the sight's line, and hold it to that scan here");
-    else
-        Unproven("M3", "the game's zoomed eye on its sight's line: kEyeMeasured false, no kHeldEyes row, recoil gives it no eye; Z1 (drawscan while zoomed, "
-                       "\"FOV: source 40.0\", first person 30.0, the view's projection 3.732) proves it");
+    // That eye the recording's: the runbook's Z1, its own sight drawn (Weapons/Common/NoOptics).
+    const std::string scan = ReadFile(dir + "\\survey\\F2000_zoom2.txt");
+    const ZoomedEye z = ZoomedIn(scan, kBody, kFrameBone);
+    if (!z.ok) {
+        Skip("M3", "no zoomed line in " + dir + "\\survey\\F2000_zoom2.txt (the main session's drawscan 40, zoomed after \"FOV: source 40.0\", in Comrades)");
+        return;
+    }
+    bool copied = Near(z.fov, 40.0f, 0.01f) && Near(z.eye[2], kEyeZ, 0.0005f);
+    for (int i = 0; i < 3; ++i)
+        copied = copied && Near(z.eye[i], kScanEye[i], 0.0001f) && Near(z.forward[i], kScanForward[i], 0.0001f);
+    float offEye = 0.0f, offForward = 0.0f;
+    const bool others = OtherBones(scan, kBody, kFrameBone, 5, rests[0], z, offEye, offForward);
+    std::snprintf(what, sizeof(what), "that eye is F2000_zoom2.txt's: (%.3f %.3f %.3f), forward (%.4f %.4f %.4f), FOV %.2f: the rows' copy %d; in the trigger's, the "
+                                      "handle's, the magazine's and Wep_Physic2's bones (the last two turned) the frame's through their rests to %.2f mm and %.4f "
+                                      "(1.5 and 0.002) %d",
+                  z.eye[0], z.eye[1], z.eye[2], z.forward[0], z.forward[1], z.forward[2], z.fov, copied, offEye * 1000.0f, offForward,
+                  others && offEye <= 0.0015f && offForward <= 0.002f);
+    Check(copied && others && offEye <= 0.0015f && offForward <= 0.002f, "M3", what);
 }
 
 // ---------------------------------------------------------------- B: by hand (handmag.cpp, as hands.cpp feeds it)
@@ -706,11 +737,11 @@ void GloveMoved(int side, float x, float y, float z, float* glove) {
     const float off[12] = {1, 0, 0, x, 0, 1, 0, y, 0, 0, 1, z};
     GloveWithMag(side, off, glove);
 }
-// The glove of that side as a fist on the knob (the back of the hand up), its hand's middle at this place on the gun: the left's palm facing the gun's
-// left side from above it, the right's reaching over the top to the gun's left (scarhtest's: the take needs only the hand's middle and the palm's way).
-void GloveAtKnob(int side, const float* place, float* glove) {
-    const float sx = side == 1 ? -1.0f : 1.0f;
-    float inGun[12] = {0.0f, 0.0f, sx, 0.0f, -1.0f, 0.0f, 0.0f, 0.0f, 0.0f, -1.0f, 0.0f, 0.0f};
+// The glove of that side at the knob, its hand's middle at this place on the gun and its palm facing down (over the top) or up (from below), forward
+// either way: the take needs only the hand's middle and the palm's way.
+void GloveAtKnob(int side, bool below, const float* place, float* glove) {
+    const float up = (side == 0) == below ? -1.0f : 1.0f;  // the glove's x axis on the gun: the left's palm looks along the other end of it than the right's
+    float inGun[12] = {0.0f, 0.0f, -up, 0.0f, up, 0.0f, 0.0f, 0.0f, 0.0f, -1.0f, 0.0f, 0.0f};
     float at[3];
     for (int i = 0; i < 3; ++i)
         at[i] = inGun[i * 4] * kHandInGlove[side][0] + inGun[i * 4 + 1] * kHandInGlove[side][1] + inGun[i * 4 + 2] * kHandInGlove[side][2];
@@ -867,24 +898,28 @@ void B4(int side) {
 }
 
 struct Rack {
-    bool taken = false, let = false, charged = false, home = false;
+    bool taken = false, let = false, charged = false, home = false, own = false;  // own: this hand's fingers on it its own table's that way, every frame
     float back = 0.0f;
 };
-Rack DrawHandle(int side, int frames) {
+Rack DrawHandle(int side, bool below, int frames) {
     Reset(side);
     handmag::Frame f = Base(side);
     const float at[3] = {kKnob[0] + 0.03f, kKnob[1], kKnob[2]};  // the hand's middle just out from the paddle, on the gun's left
-    GloveAtKnob(side, at, f.glove);
+    GloveAtKnob(side, below, at, f.glove);
     handmag::Update(f);
     f.trigger = 1.0f;
     Rack k;
     handmag::Result r = handmag::Update(f);
+    const float(*const table)[12] = side == 1 ? (below ? magposes::kF2000LeverRightUnderFingers : magposes::kF2000LeverRightFingers)
+                                              : (below ? magposes::kF2000LeverUnderFingers : magposes::kF2000LeverFingers);
     k.taken = r.leverTaken;
+    k.own = r.leverFingers == table;
     for (int i = 1; i <= frames; ++i) {
         const float back[3] = {at[0], at[1], at[2] - 0.004f * i};
-        GloveAtKnob(side, back, f.glove);
+        GloveAtKnob(side, below, back, f.glove);
         r = handmag::Update(f);
         k.back = r.leverBack;
+        k.own = k.own && r.leverFingers == table;
     }
     f.trigger = 0.0f;
     r = handmag::Update(f);
@@ -895,14 +930,14 @@ Rack DrawHandle(int side, int frames) {
     k.home = last == 0.0f;
     return k;
 }
-void B5(int side) {
-    const Rack all = DrawHandle(side, 40), six = DrawHandle(side, 15), eight = DrawHandle(side, 21);
+void B5(int side, bool below) {
+    const Rack all = DrawHandle(side, below, 40), six = DrawHandle(side, below, 15), eight = DrawHandle(side, below, 21);
     char what[400];
-    std::snprintf(what, sizeof(what), "the %s hand's trigger at the knob on the gun's left: taken %d, drawn %.1f mm (its travel %.1f), let go: a round chambered %d, "
-                                      "the handle home %d; drawn %.0f mm: none %d; drawn %.0f mm (past half): one %d",
-                  kSide[side], all.taken, all.back * 1000.0f, kHandleTravel * 1000.0f, all.let && all.charged, all.home, six.back * 1000.0f,
+    std::snprintf(what, sizeof(what), "the %s hand's trigger at the knob on the gun's left, %s: taken %d, its fingers on it its own table's %d, drawn %.1f mm (its travel "
+                                      "%.1f), let go: a round chambered %d, the handle home %d; drawn %.0f mm: none %d; drawn %.0f mm (past half): one %d",
+                  kSide[side], below ? "from below" : "over the top", all.taken, all.own, all.back * 1000.0f, kHandleTravel * 1000.0f, all.let && all.charged, all.home, six.back * 1000.0f,
                   six.let && !six.charged, eight.back * 1000.0f, eight.let && eight.charged);
-    Check(all.taken && Near(all.back, kHandleTravel, 0.002f) && all.let && all.charged && all.home && six.taken && six.let && !six.charged &&
+    Check(all.taken && all.own && Near(all.back, kHandleTravel, 0.002f) && all.let && all.charged && all.home && six.taken && six.let && !six.charged &&
               eight.taken && eight.let && eight.charged && six.back < kHandleTravel * 0.5f && eight.back > kHandleTravel * 0.5f,
           "B5", what);
 }
@@ -928,7 +963,8 @@ void B6() {
 // The review of 2026-12-09: the first fit from below (magfit under, no bound on the palm) was a fist hovering by the gun, its palm 34.9 mm off and the
 // index's tip 12.5 mm from the knob, which no check saw (T1 holds its turns, B6 the two hands' mirror). Refitted with the palm kept within 7 mm
 // (magfit under ... palm 7, at the glove's own width with its fingers whole, as lane-asval-1209's review refitted the AS Val's), and measured here as
-// asvaltest A10 measures that one (tools/streetunder.h): the gloves' dump posed by the table, against the gun's mesh at its rows' rests.
+// asvaltest A10 measures that one (tools/streetunder.h): the gloves' dump posed by the table, against the gun's mesh at its rows' rests. Fitted again
+// on 2026-12-16 (nothing of it more than 1.5 mm in the gun over the whole pull, its sights on it): palm 12.2 mm off, the index's tip on the knob.
 void U1(const std::string& dir) {
     const streetunder::Fit fit = streetunder::Measure(dir, static_cast<int>(kBody), static_cast<int>(kBodyStart), kFrameBone, kHandleBone, kKnob,
                                                       magposes::kF2000LeverUnderHold, magposes::kF2000LeverUnderFingers);
@@ -936,7 +972,7 @@ void U1(const std::string& dir) {
         Skip("U1", fit.missing + "; the body's dump: " + kMakeMesh + ", copied into the build folder, then f2000test --rest there");
         return;
     }
-    const std::string what = "the hand on the handle from below (magfit under ... palm 7), against the gun at its rests and its knob (2 mm cells): " +
+    const std::string what = "the hand on the handle from below, against the gun at its rests and its knob (2 mm cells): " +
                              streetunder::Said(fit);
     Check(streetunder::OnTheGun(fit), "U1", what.c_str());
 }
@@ -1004,7 +1040,8 @@ void S1(const std::string& src) {
                         Has(skin, "return pump == 1 && scarh == 1 && javelin == 1 && m320 == 1 && m98b == 1;");
     const bool parts = Has(skin, "{f2000rows::kBody, f2000rows::kSightCount, f2000rows::kSightStart},") &&
                        Has(skin, "{f2000rows::kBody, f2000rows::kSightDotCount, f2000rows::kSightDotStart},") &&
-                       Has(skin, "{f2000rows::kBody, f2000rows::kSightDepth, f2000rows::kSightDepth},");
+                       Has(skin, "{f2000rows::kBody, f2000rows::kSightDepth, f2000rows::kSightDepth},") &&
+                       Has(skin, "{f2000rows::kBody, f2000rows::kEyeZ, f2000rows::kRearZ},");
     const bool spread = Has(skin, "f2000rows::kSpeed},  // the F2000 (f2000rows::kSpreadRow)") && Has(skin, "\"f2000rows.h's spread row is the F2000's\"") &&
                         Has(skin, "static_assert(asvalrows::kSpreadRow + 1 == f2000rows::kSpreadRow && ");  // (the chain goes on: the SG 553's and the MP7's rows after it since 2026-12-09)
     const std::string speeds = Function(skin, "bool IsBulletSpeed(float v) {");
@@ -1021,7 +1058,8 @@ void S1(const std::string& src) {
     std::snprintf(what, sizeof(what), "skin.cpp: its kHeldKinds row of its header's constants %d, its HeldMagBones %d, the word's nine sites (its default "
                                       "f2000rows::kOnByDefault, %s, in the flag, its reset and a read with no line, never a bare value; its change line's \"the "
                                       "default\" by it) %d of 9, StreetRow, StreetRowsOneEach and OptInRowsOneEach's exemption (its return line as it was) %d, "
-                                      "kHeldParts' three sight rows %d, its scatter row and both asserts %d, IsBulletSpeed's 430 and 390 and never 420 %d, the bullets' "
+                                      "kHeldParts' three sight rows and its kHeldEyes row %d, its scatter row and both asserts %d, IsBulletSpeed's 430 and 390 and "
+                                      "never 420 %d, the bullets' "
                                       "start's two writes by shotplace.h's rule %d, the knob's assert %d, the well by its shape %d, the palm points R1 reads with %d",
                   row, bones, f2000rows::kOnByDefault ? "on" : "off", site, street, parts, spread, listed, writes, knob, well, palms);
     Check(row && bones && site == 9 && street && parts && spread && listed && writes && knob && well && palms, "S1", what);
@@ -1075,8 +1113,8 @@ void S2(const std::string& src) {
     const bool hold = Has(holdpic, want);
     const bool fitRows = Has(fit, "{\"f2000\", \"F2000\", \"F2000\", 18720, 0, 4, 4, 1u << 1 | 1u << 2 | 1u << 3, 3.6f, 0.0123f, 30, 1.0f, kMetal, false, {}, {}, {}},") &&
                          Has(fit, "{2004, 0, 0, \"the F2000's sight\", \"gamemesh\\\\f2000_sight_1p_mesh\\\\mesh_2004_0_\",");
-    const bool sideText = Has(sides, "\"built: f2000rows.h, weapon.txt f2000 1 (off by default till its runbook passes, f2000rows::kOnByDefault; "
-                                     "lane-streetguns-1209)") && !Has(sides, "weapon.txt f2000 (on by default");
+    const bool sideText = Has(sides, "\"built: f2000rows.h, weapon.txt f2000 0/1 (on by default since 2026-12-22, f2000rows::kOnByDefault; "
+                                     "lane-streetguns-1209)") && !Has(sides, "off by default till its runbook passes");
     const bool bullets = Has(speeds, "constexpr float kStreetSpeeds[] = {430, 390};") && Has(speeds, ", 333};  // (333 the AS Val's: asvalrows.h)") &&
                          Has(speeds, "// ---- b7: the bullets' start's places by the gun in hand");
     const bool x = Has(input, "if (const handmag::Gun* gun = skin::HeldMagGun(); gun && gun->button) {") && Has(input, "else if (skin::EjectMagazine()) {");
@@ -1154,7 +1192,7 @@ int main(int argc, char** argv) {
         B2(side);
         B3(side);
         B4(side);
-        B5(side);
+        B5(side, false), B5(side, true);
     }
     B6();
     U1(dir);

@@ -406,6 +406,8 @@ untouched here).
   lane goes in second.
 - **lane-grenadehand-1209**: a grenade grip in the left hand is either finger numbers posed by hands.cpp (Pose at `LeftWidth()`,
   slim from the word) or a table blended through `onSkin`. Never `handpose::Pose` with `g_leftWidth` or the default slim directly.
+  (Since 2026-12-16 the joint numbers are grenaderows.h `kFingers`, a row for each hold and each mesh, and the hook `kPinHand`, both posed by
+  `PoseJoints` the same way.)
   As merged on int-1209: its M67 grip (grenaderows.h `kHandLeft`, joint numbers) was posed by `PoseJoints` at grip.txt's width and
   then drawn through `onSkin`; it is posed at `LeftWidth()` now (with the word the same hand within 0.001 mm, every bone rigid; with
   `leftlikeright 0` its numbers exactly), and l7 counts `PoseJoints` calls with `g_leftWidth` as it counts `Pose`'s. Its pin hook

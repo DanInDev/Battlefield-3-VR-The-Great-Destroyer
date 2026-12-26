@@ -227,7 +227,7 @@ Each new thing is off by default; this level's run must measure and prove it bef
 | SCAR-H + ACOG (kit slot 0, `SaveAfterWall` to the bridge's rift) | **Built** as a held gun (`src\scarhrows.h`): its draws (15030/0, rounds 312/15030, depth 15342/15342), the KH2002's layout of bones, its magazine by X or straight down by hand (6.0 cm to clear), its bolt held open on an empty magazine (the release on its left, or the handle), its charging handle a knob on the LEFT drawn straight back (11.0 cm), either hand, its spread, casings, loose magazine, body, shape, clips; palms learned in play (the M4A1's rest a stand-in: the same grip), zoomed eye refused, kick a physics placeholder. **Its magazine, bolt and handle by hand are refused in code** till its own reloads are recorded and its hands fitted (`scarhrows::kReloadMeasured`): with `scarh 1` its reload is the game's own till then | `scarh 1` (off: the game's own SCAR-H, unknown to free hands, holsters and pickups too); the test word `unfitted 1` works its reload by hand on stand-in hands for a scripted test | its draws and dump bytes, its palms, its zoomed eye through the ACOG, its kick and whether the game cycles its handle at each shot, its own reloads (the magazine's way, the hand on it, the thumb at the release, the handle at the empty reload's start): `scar-h.md` 10.2; then the films of 10.3 |
 | Its ACOG | **Covered already**: the ACOG row (`src\acog.h`) is this socket's two meshes, 4x, ZoomRenderFov 15; it goes to the held gun drawn last | with `scarh 1` | the lens on the held SCAR-H, its chevron on the hits (10.3 step 3) |
 | M4A1 + ACOG (after the rift, `PassageMiddleSave` on) | **Covered already**: a held gun since Swordbreaker; its ACOG socket names the same meshes, 4x, 15 (its M16 front sight with it rides the gun) | none (on) | the lens on the held M4A1 (10.3 step 3); never-break (10.3 step 7) |
-| 870 MCS + laser (kit slot 1, the whole level) | The 870 itself: `docs/research/r870.md` (`pumpbyhand 1`). Its laser: **studied, not built** (`scar-h.md` section 6): the module, rail and 1.4 m beam are meshes on its root and ride the held gun; the dot is a spot light on the game's own gun, on its irons' line, so it lands 30 to 50 cm above the held gun's line | `pumpbyhand 1` | the beam riding the gun, the dot against it, the light key (r870.md 7.3 step 3) |
+| 870 MCS + laser (kit slot 1, the whole level) | The 870 itself: `docs/research/r870.md` (`pumpbyhand 1`). Its laser: its dot drawn from the held gun is **built, off by default** (`laserdot 1`, `docs/research/laser-dot.md`: not yet run in the game; the study, `scar-h.md` section 6): the module, rail and 1.4 m beam are meshes on its root and ride the held gun; the game's own dot is a spot light on the game's own gun, on its irons' line, so it lands 30 to 50 cm above the held gun's line | `pumpbyhand 1` | the beam riding the gun, the dot against it, the light key (r870.md 7.3 step 3) |
 
 **The side handle family** (the plan's SCAR-H, F2000, PDW-R, USAS-12): their handles are each gun's slide bone, all drawn straight back (handmag's
 lever block, as it is, for the SCAR-H's, the F2000's and the USAS-12's single knobs); but none of the three shares the SCAR-H's reload (their own
@@ -314,8 +314,8 @@ Nobody has reported it yet.
 `build\bf3vr.ini`, set `corpse_seconds=0`, load `build\saves\og_CanalEnd_2026-12-02i`, enter A811E7F5 at its north end
 (-1059.5 137.9 -297.3), and read whether the nest gunner (1BB82B15's soldier) is alive before and after FE59027E; with him
 dead before it, turn away and count the seconds to his next life (about 15 s expected), kill him, and watch for marker
-6D7ABD62 and `SaveInHouse`. Then the same with 600 for the contrast (his next life up to 10 minutes after his death, if at
-all); put the owner's `bf3vr.ini` back (its SHA1 4C4CC0BD).
+6D7ABD62 and `SaveInHouse`. Then the same with 599 for the contrast (his next life up to 10 minutes after his death, if at
+all; not 600, which counts as 0 since 2026-12-24, see the end of this section); put the owner's `bf3vr.ini` back (its SHA1 4C4CC0BD).
 
 **What follows, before the next release:**
 - **0 goes on and 600 stalls** (the theory holds): the shipped value changes. Either `release\settings\bf3vr.ini`'s line
@@ -329,6 +329,10 @@ all); put the owner's `bf3vr.ini` back (its SHA1 4C4CC0BD).
 - **Both go on**: the theory is wrong. Write down what held the level in the run instead (part 4's next reading); the shipped
   value stays.
 - **Both stall**: not the bodies. The same: find what holds it, and the shipped value stays.
+
+**Done for the release of 2026-12-26, without that check:** the download's file says 0 (0c9a7dcf), and a file copied over from an
+older release is cured with it: the mod takes exactly 600 as 0 and says so in the log (`src\config.cpp`, `tools\oldinitest.cpp`),
+any other number as written. That the bodies are what held the level is still not proven in the game.
 
 ## 11. The bathroom's knife and the left rib cage (2026-12-09, lane-knifeholster-1209; offline only)
 

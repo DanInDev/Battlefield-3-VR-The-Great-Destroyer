@@ -18,40 +18,87 @@
 
 #include "aim.h"
 #include "ammo.h"
+#include "buzzrun.h"
 #include "camera.h"
+#include "cardplay_run.h"
+#include "charges.h"
 #include "config.h"
+#include "crewrun.h"
+#include "controlwords_run.h"
 #include "ejectkey.h"
+#include "filmrun.h"
+#include "finalerun.h"
+#include "fireselect.h"
+#include "fingerfollow.h"
 #include "freetune.h"
 #include "gamebuild.h"
+#include "gearsounds.h"
 #include "god.h"
 #include "grenades.h"
+#include "gripicon_run.h"
+#include "gripkeep.h"
+#include "gundetail.h"
 #include "hands.h"
 #include "heldkeys.h"
 #include "inputrules.h"
 #include "keybindfile.h"
+#include "fightgap.h"
+#include "lightbutton.h"
 #include "knifeprompt.h"
 #include "kniferows.h"
 #include "knifeswing.h"
+#include "launchers.h"
+#include "knifereact.h"
+#include "stabkillrun.h"
 #include "m320.h"
+#include "m320pull.h"
 #include "headmove.h"
+#include "holsternow.h"
+#include "ladder.h"
+#include "jetcalm.h"
+#include "jetlook.h"
 #include "log.h"
 #include "mountseat.h"
 #include "pad.h"
+#include "menustate.h"
 #include "pausemenu.h"
+#include "menunav.h"
+#include "menustate.h"
+#include "overlay.h"
+#include "pauseguard.h"
+#include "snapturn.h"
+#include "playerfix.h"
+#include "pulllog.h"
 #include "pickups.h"
+#include "podrun.h"
 #include "poseread.h"
+#include "pronelimit.h"
 #include "pouch.h"
 #include "qte.h"
 #include "qtefight.h"
 #include "qtewatch.h"
 #include "recoilguns.h"
 #include "reload.h"
+#include "sceneendsrun.h"
+#include "scenefixes.h"
+#include "seatinputs.h"
 #include "skin.h"
 #include "slotkeys.h"
+#include "signalscope.h"
+#include "snipezoom.h"
+#include "twoholsters.h"
 #include "sounds.h"
+#include "stabprompt.h"
+#include "sprintlatch.h"
 #include "stance.h"
+#include "takeoffrun.h"
+#include "tankrun.h"
 #include "tracking.h"
+#include "tutorial_run.h"
+#include "cardrun.h"
+#include "solidfuzzrun.h"
 #include "usepoint.h"
+#include "vrmenu.h"
 #include "window.h"
 #include "xr_runtime.h"
 #include "xrprofiles.h"
@@ -112,10 +159,13 @@ XrAction g_thumbTouchRight = XR_NULL_HANDLE;
 // and whether the last sync worked (the session focused: no buzz otherwise).
 XrAction g_hapticLeft = XR_NULL_HANDLE, g_hapticRight = XR_NULL_HANDLE;
 XrSession g_session = XR_NULL_HANDLE;
-constexpr int kBuzzProfilesMost = 8;
+constexpr int kBuzzProfilesMost = 16;  // (ten are suggested where a runtime offers every extension; with room for eight the Pico's was forgotten)
 XrPath g_buzzProfiles[kBuzzProfilesMost] = {};
+int g_buzzProfileHands[kBuzzProfilesMost] = {};  // whose vibration each of them took: bit 0 the left's, bit 1 the right's
 int g_buzzProfileCount = 0;
 bool g_buzzBound[2] = {};
+SRWLOCK g_buzzCall = SRWLOCK_INIT;  // held by the buzz thread while it is in the runtime (DropSession waits for it)
+unsigned g_sessionsDropped = 0;     // XrPaths are an instance's own: the ones kept in Sync are asked for again after a drop
 bool g_focused = false;
 // The right stick's click held recenters the view, as F9 does (the user, 2026-11-01: "if we click it down and hold it ... 2 or 3 seconds, that should
 // recenter the frame"). 2.5 s felt "way too long" (the user, 2026-11-04: "maybe 2 seconds"); 1.5 s still "a little too long" (the owner, 2026-11-26:
@@ -137,6 +187,14 @@ ULONGLONG g_stickJumpUntil = 0;
 // The right hand's controller turns on a trackpad (xrprofiles.h's padTurn: the Vive's wands), whose place counts only while it's clicked away from
 // its middle (xrprofiles::PadTurn); and that click (g_recenter's) as read this frame.
 bool g_turnOnPad = false;
+// The game's menus from the controllers (menunav.h, menustate.h; weapon.txt "menubuttons", "pauseguard").
+std::atomic<bool> g_menuButtonsOn{true}, g_pauseGuardOn{true};
+bool g_menuUp = false;              // this frame: a menu of the game's up, and the word on
+bool g_haveB = true;                // the right hand's profile has a B (not the Vive's wands nor Windows Mixed Reality's), set where the profile changes
+menunav::State g_menuNav;
+menunav::Gates g_menuGates;
+menunav::Grip g_menuGrips[2];
+pauseguard::State g_pauseGuard;
 bool g_rightClickNow = false;
 float g_leftSqueeze = 0.0f, g_leftTrigger = 0.0f;
 bool g_leftThumb = false;
@@ -444,10 +502,16 @@ void LearnAimToGrip() {
         return;
     const XrQuaternionf inverse = Conjugate(g_aimPose.orientation);
     const XrPosef& grip = g_handPoses[1];
-    g_aimToGrip.orientation = Mul(inverse, grip.orientation);
-    g_aimToGrip.position = Rotate(inverse, {grip.position.x - g_aimPose.position.x,
-                                            grip.position.y - g_aimPose.position.y,
-                                            grip.position.z - g_aimPose.position.z});
+    const XrQuaternionf turn = Mul(inverse, grip.orientation);
+    const XrVector3f at = Rotate(inverse, {grip.position.x - g_aimPose.position.x,
+                                           grip.position.y - g_aimPose.position.y,
+                                           grip.position.z - g_aimPose.position.z});
+    // (One pose for both: the pretend headset's scripted hands, no controller has that. Learned, it turned the stand-in's wrist 43 degrees off and set its gun 8 cm
+    // from its place, and build\standin.txt kept it for every run after: 2026-12-21.)
+    if (std::fabs(turn.w) > 0.99999f && std::fabs(at.x) + std::fabs(at.y) + std::fabs(at.z) < 0.001f)
+        return;
+    g_aimToGrip.orientation = turn;
+    g_aimToGrip.position = at;
     g_haveAimToGrip = true;
     const ULONGLONG now = GetTickCount64();
     if (g_aimToGripSavedAt && now - g_aimToGripSavedAt < 60000)
@@ -504,10 +568,16 @@ static_assert(slotkeys::ScanOfKey(1) == kScan1 && slotkeys::ScanOfKey(2) == kSca
                   slotkeys::ScanOfKey(4) == kScan4 && slotkeys::ScanOfKey(6) == kScan6,
               "B's keys are the mod's own names for the game's actions (BindingOf: the player's keys for them)");
 constexpr WORD kScanF = 0x21;  // (with Z, the game's quick-time events' other keys: qte.h)
+constexpr WORD kScanV = 0x2F;  // (the gun's fire mode, B tapped: fireselect.h)
+constexpr WORD kScanT = 0x14;  // (the gun's light and laser: lightbutton.h)
 constexpr WORD kScanX = 0x2D, kScanZ = 0x2C;  // (the game's crouch toggle and its prone toggle, the stick's: UpdateStance)
 // The grips' presses of the quick-time actions proper (qte.h: InteractDrag's E, JumpClimb's Space, CrouchDuck's Z) are names of their own: the game
 // binds them apart from play's use, jump and prone, on its own default keys (keybind.h), the same keys unless a player moved play's.
 constexpr WORD kLogQteE = 0x100 | kScanE, kLogQteSpace = 0x100 | kScanSpace, kLogQteZ = 0x100 | kScanZ;
+// Going Hunting's jet seats (jetseat.h, mountseat::Jet): the vehicle's own keys as the game's PC map has them (VeniceGunnerInputConcepts, the run of
+// 2026-12-18: X its flares, C the pod's camera, 1, 2 and 3 its weapons), names of their own (BindingOf none: sent as these very keys, never as the
+// soldier's actions' keys, which a player may have moved, nor as the stick's crouch's X).
+constexpr WORD kJetScanX = 0x100 | 0x2D, kJetScanC = 0x100 | 0x2E, kJetScan1 = 0x100 | 0x02, kJetScan2 = 0x100 | 0x03, kJetScan3 = 0x100 | 0x04;
 
 enum class Output { Key, LeftMouse, RightMouse };
 
@@ -592,21 +662,21 @@ bool HapticsMade() {
     return g_hapticLeft != XR_NULL_HANDLE && g_hapticRight != XR_NULL_HANDLE;
 }
 
-// A profile's bindings taken with the buzzes or without them (a profile keeps the last suggestion it took).
-void NoteBuzzTaken(XrPath profile, bool took) {
+// A profile's bindings taken with the buzzes or without them (a profile keeps the last suggestion it took). hands: bit 0 the left's, bit 1 the right's.
+void NoteBuzzTaken(XrPath profile, int hands) {
     int kept = 0;
     for (int i = 0; i < g_buzzProfileCount; ++i)
         if (g_buzzProfiles[i] != profile)
-            g_buzzProfiles[kept++] = g_buzzProfiles[i];
+            g_buzzProfileHands[kept] = g_buzzProfileHands[i], g_buzzProfiles[kept++] = g_buzzProfiles[i];
     g_buzzProfileCount = kept;
-    if (took && g_buzzProfileCount < kBuzzProfilesMost)
-        g_buzzProfiles[g_buzzProfileCount++] = profile;
+    if (hands && g_buzzProfileCount < kBuzzProfilesMost)
+        g_buzzProfileHands[g_buzzProfileCount] = hands, g_buzzProfiles[g_buzzProfileCount++] = profile;
 }
 
-bool BuzzTaken(XrPath profile) {
+bool BuzzTaken(XrPath profile, int side) {
     for (int i = 0; i < g_buzzProfileCount; ++i)
         if (profile != XR_NULL_PATH && g_buzzProfiles[i] == profile)
-            return true;
+            return (g_buzzProfileHands[i] & (1 << side)) != 0;
     return false;
 }
 
@@ -638,7 +708,8 @@ bool SuggestOnce(const char* profile, const std::vector<std::pair<XrAction, cons
     XrInteractionProfileSuggestedBinding info{XR_TYPE_INTERACTION_PROFILE_SUGGESTED_BINDING};
     info.interactionProfile = Path(profile);
     auto accepted = [&](size_t count, bool withoutTheRight) {
-        NoteBuzzTaken(info.interactionProfile, haptics);
+        NoteBuzzTaken(info.interactionProfile, haptics ? 3 : 0);
+        buzzrun::NoteAccepted(info.interactionProfile, info);
         const char* without = withoutTheRight ? " without the right grip" : "";
         if (haptics)
             Log("Controllers: bindings for %s accepted%s (%zu) with the haptics (%zu in all)", profile, without, count - 2, count);
@@ -653,19 +724,21 @@ bool SuggestOnce(const char* profile, const std::vector<std::pair<XrAction, cons
                 withRight.push_back({g_thumbTouchRight, Path(grips.rightTouch)});
             info.countSuggestedBindings = static_cast<uint32_t>(withRight.size());
             info.suggestedBindings = withRight.data();
-            if (XR_SUCCEEDED(xrSuggestInteractionProfileBindings(g_instance, &info))) {
+            if (XR_SUCCEEDED(fingerfollow::Suggest(g_instance, info, profile))) {
                 accepted(withRight.size(), false);
                 return true;
             }
+            buzzrun::NoteRefused(info.interactionProfile, profile, withRight);  // (for Rescue, after the last of its tries)
         }
         withoutRight = true;
     }
     info.countSuggestedBindings = static_cast<uint32_t>(suggested.size());
     info.suggestedBindings = suggested.data();
-    if (XR_SUCCEEDED(xrSuggestInteractionProfileBindings(g_instance, &info))) {
+    if (XR_SUCCEEDED(fingerfollow::Suggest(g_instance, info, profile))) {
         accepted(suggested.size(), withoutRight);
         return true;
     }
+    buzzrun::NoteRefused(info.interactionProfile, profile, suggested);
     if (haptics)
         Log("Controllers: %s refused the bindings with its haptics added (%zu tried): tried again without them", profile, suggested.size());
     else
@@ -685,6 +758,19 @@ bool Suggest(const char* profile, const std::vector<std::pair<XrAction, const ch
             return true;
     }
     return SuggestOnce(profile, bindings, leftSqueeze, rightGrip, withoutRight, false, grips);
+}
+
+// After the last of a profile's tries, taken or not: every one refused, the same bindings path by path (buzzrun::Rescue), without the ones this runtime
+// won't have; taken without the haptics, each hand's alone beside them: neither the controls nor a hand's haptics are lost for one path. Nothing (false)
+// where a try was taken with both. The last word by fingerfollow, as each try's: the fingers' touches with it.
+bool SuggestRest() {
+    const XrAction haptics[2] = {g_hapticLeft, g_hapticRight};
+    XrPath profile = XR_NULL_PATH;
+    int hands = 0;
+    if (!buzzrun::Rescue(g_instance, haptics, &fingerfollow::Suggest, profile, hands))
+        return false;
+    NoteBuzzTaken(profile, hands);
+    return true;
 }
 
 // The mod's action for one of xrprofiles.h's (null where the runtime wouldn't make it: left out of the suggestion).
@@ -736,6 +822,7 @@ void SuggestOthers() {
                 break;
             took = Suggest(p.path, b, true, true, false, g);
         }
+        took = SuggestRest() || took;
         if (took)
             Log("Controllers: the %s's controls mapped: %s", p.name, p.layout);
     }
@@ -760,8 +847,9 @@ void SuggestBindings() {
              {g_sprint, "/user/hand/left/input/thumbstick/click"},
              {g_recenter, "/user/hand/right/input/thumbstick/click"}},
             true, true);
+    SuggestRest();
     // Quest / Touch style: A/B right, X/Y left. SteamVR also uses this for many other controllers.
-    Suggest("/interaction_profiles/oculus/touch_controller",
+    bool touch = Suggest("/interaction_profiles/oculus/touch_controller",
             {{g_aim, "/user/hand/right/input/aim/pose"},
              {g_fire, "/user/hand/right/input/trigger/value"},
              {g_ads, "/user/hand/left/input/trigger/value"},
@@ -775,6 +863,7 @@ void SuggestBindings() {
              {g_sprint, "/user/hand/left/input/thumbstick/click"},
              {g_recenter, "/user/hand/right/input/thumbstick/click"}},
             true, true);
+    touch = SuggestRest() || touch;
     // Steam Frame (when the runtime offers its extension): A/B/X/Y all on the right hand, a D-pad
     // on the left. X is the magazine. Its grip's name isn't documented: squeeze, else grip.
     std::vector<std::pair<XrAction, const char*>> frame = {
@@ -837,11 +926,16 @@ void SuggestBindings() {
         !tryWithRight(true, false, true) && !tryWithRight(false, true, true) &&
         !tryWithRight(true, false, false) && !tryWithRight(false, true, false))
         Suggest(kFrame, with(false, false, false), false);
+    SuggestRest();
     // The HP Reverb G2, Windows Mixed Reality, HTC Vive's wands, the Vive Cosmos, the Vive Focus 3 and the Pico 4 (xrprofiles.h).
     SuggestOthers();
     // Anything else: at least aim and fire.
     Suggest("/interaction_profiles/khr/simple_controller",
             {{g_aim, "/user/hand/right/input/aim/pose"}, {g_fire, "/user/hand/right/input/select/click"}});
+    // (Its grips and thumbs aren't there: refused, as always, by a runtime that looks. Only where the Touch's bindings aren't taken either does it matter.)
+    if (!touch)
+        SuggestRest();
+    buzzrun::ForgetRefused();
 }
 
 // The fist fights' guard (qtefight.h's Guard; build\designs\qte_fights.md 3.5): while a fight's prompt is up, a key-down of E, Space, F, Z or either
@@ -879,6 +973,8 @@ int BindingOf(WORD scan) {
     case kScan4: return keybind::kSlot5;
     case kScan3: return keybind::kSlot4;
     case kScan6: return keybind::kSlot7;
+    case kScanV: return keybind::kFireMode;
+    case kScanT: return keybind::kWeaponLight;
     case kScanF: return keybind::kQteFastMelee;
     case kLogQteE: return keybind::kQteInteractDrag;
     case kLogQteSpace: return keybind::kQteJumpClimb;
@@ -937,6 +1033,18 @@ bool g_grenadeKey = false;
 ULONGLONG g_grenadeKeyAt = 0;
 constexpr ULONGLONG kGrenadeKeyMost = 2000;
 
+// ... and between a fight's prompts (weapon.txt "fightguard 1": fightgap.h, set by QteStep): said once a key a fight.
+fightgap::State g_fightGap;
+bool GapHeldUp(unsigned key, bool down) {
+    const qtefight::Pass p = fightgap::Key(g_fightGap, key, down, GetTickCount64());
+    if (p.say) {
+        const char* name = qte::KeyName(key);
+        Log("QTE fight: %s's %s held back between the fight's prompts (down as one opens it would fail the fight)", g_sender ? g_sender : "the mod",
+            std::strncmp(name, "the ", 4) == 0 ? name + 4 : name);
+    }
+    return p.drop;
+}
+
 // A key-down the guard holds up now: said once a prompt and key.
 bool HeldUp(unsigned key, bool down) {
     const qtefight::Pass p = qtefight::GuardKey(g_fightGuard, key, down, GetTickCount64());
@@ -950,7 +1058,7 @@ bool HeldUp(unsigned key, bool down) {
             Log("QTE fight: %s's %s held up (a fight's prompt is up with nothing safe to press: two prompts, or a wrong gate open)", g_sender ? g_sender : "the mod",
                 name);
     }
-    return p.drop;
+    return p.drop || GapHeldUp(key, down);
 }
 
 // Every key the mod has down for the game (heldkeys.h), by the key that went (the player's for its action: keybind.h's key code, extended keys
@@ -1230,9 +1338,13 @@ void Press(const Mapping& m, bool down) {
         SendKey(m.scan, down);
     else
         SendMouseButton(m.output == Output::LeftMouse, down);
+    static bool s_seatE = false;
+    if (m.action == &g_use && seatuse::WithE(s_seatE, down, KeyNow(kScanE).dik, mountseat::InVehicle() || crewrun::Drone()))
+        SendKey(kLogQteE, down), seatinputs::SayE();  // (a vehicle goes by its own key for use, not the one on foot: seatuse.h)
 }
 
 ULONGLONG g_rLetGoAt = 0;  // when R was last let go here (0 never): the game's reload just done (GameReloadSince)
+ULONGLONG g_reloadRLetGoAt = 0;  // ... the same, never a pickup's or a prompt's (GameReloadOnlySince)
 ULONGLONG g_pickupRLetGoAt = 0;  // ... when it was last let go after X held's pickup held it (0 never: PickupRSince)
 ULONGLONG g_promptRAt = 0;  // when X held last pressed R for a scripted prompt on the reload key (0 never: PromptRSince; the roof's AT4)
 // X held with a tube shotgun whose shells go in by hand: when R is to go down (0: not waiting), a moment after ammo::TubeAsk.
@@ -1245,6 +1357,8 @@ void PressR(bool down) {
         g_rDown = down;
         if (!down)
             g_rLetGoAt = GetTickCount64();
+        if (!down && !g_rForPickup && !g_rForPrompt)
+            g_reloadRLetGoAt = g_rLetGoAt;
     }
     if (!down) {
         if (g_rForPickup)
@@ -1326,18 +1440,26 @@ bool SlotGunName(int slot, char* out, size_t size) {
     return true;
 }
 
+// "twoholsters" on, and slot 5 holding a gun taken up into it, no launcher (twoholsters.h).
+bool GunInFive() {
+    return twoholsters::On() && ammo::SlotCarried(5) && !ammo::LauncherInSlot(5);
+}
+
 // The launcher pick's slot (slotkeys::LauncherPickSlot: slot 5 where slot 5's gun is a launcher and slot 1's is known to be none, else slot 1 whenever it
 // holds a weapon, else slot 5), from this frame's state as ammo read it; why: the words of its reason for its line ("a launcher in slot 5, slot 1's 870
 // MCS not one").
 int LauncherSlot(char* why = nullptr, size_t whySize = 0) {
     const bool carried1 = ammo::SecondaryCarried(), known1 = ammo::RowInSlot(1) != nullptr, launcher1 = ammo::LauncherInSlot(1),
                launcher5 = ammo::LauncherInSlot(5);
-    const int slot = slotkeys::LauncherPickSlot(carried1, known1, launcher1, launcher5);
+    const bool gun5 = GunInFive();
+    const int slot = slotkeys::LauncherPickSlot(carried1, known1, launcher1, launcher5, gun5);
     if (why && whySize) {
         char one[96];
         if (!SlotGunName(1, one, sizeof(one)))
             snprintf(one, sizeof(one), "its gun");
-        if (!carried1)
+        if (gun5)
+            snprintf(why, whySize, "a gun taken up into slot 5");
+        else if (!carried1)
             snprintf(why, whySize, "%s", ammo::SlotCarried(5) ? "nothing in slot 1" : "nothing in slot 1 either");
         else if (launcher1)
             snprintf(why, whySize, "a launcher in slot 1");
@@ -1411,6 +1533,12 @@ void PickAsked(PickAsk ask) {
         Log("Input: %sno weapon picked: %s is on the ground", lead, gun);
         return;
     }
+    if (const int tip = ask == PickAsk::kY ? controlwords::TipSlot(gameSlot) : -1; tip >= 0) {  // (weapon.txt "controlwords": the tip on the screen says HOLD Y)
+        g_rifleUpPressAt = 0;
+        g_toLauncher = tip == 0;
+        Pick(tip, lead, tip == 0 ? "the rifle" : tip == 5 ? "the launcher" : "the second gun", "the tip on the screen asks for it");
+        return;
+    }
     char why[256], launcherWhy[160];
     const int launcherSlot = LauncherSlot(launcherWhy, sizeof(launcherWhy));
     const bool carried1 = ammo::SecondaryCarried();
@@ -1419,10 +1547,11 @@ void PickAsked(PickAsk ask) {
     const ULONGLONG now = GetTickCount64();
     // The rifle up in a hand: not put away at its place (its pick draws it there) nor lying (refused above).
     const bool rifleInHand = hands::HoldsGun() && !hands::GunStowed();
-    const int slot = swap                         ? slotkeys::SwapSlot(gameSlot, launcherSlot, carried1, g_toLauncher)
+    int slot = swap                         ? slotkeys::SwapSlot(gameSlot, launcherSlot, carried1, g_toLauncher)
                      : ask == PickAsk::kLauncher ? launcherSlot
                                                  : slotkeys::RiflePickSlot(launcherSlot, carried1, gameSlot, rifleInHand,
                                                                            g_rifleUpPressAt ? now - g_rifleUpPressAt : ~0ull);
+    slot = slotkeys::NotEmptySlot(slot, ammo::SlotCarried(0), GunInFive());
     g_rifleUpPressAt = ask == PickAsk::kRifle && slotkeys::RifleUpPress(gameSlot, rifleInHand, slot) ? (now ? now : 1) : 0;
     g_toLauncher = slot == 0;  // (as holsters' SelectSlot: the toggle's next from this gun)
     char way[128] = "";
@@ -1441,7 +1570,7 @@ void PickAsked(PickAsk ask) {
     }
     if (slot == launcherSlot) {  // (the launcher pick's slot is 1 or 5, never the rifle's; the rifle pick raises slot 1 only with three guns, slot 5 the launcher's)
         snprintf(why, sizeof(why), "%s%s%s%s", launcherWhy, way[0] ? " (" : "", way, way[0] ? ")" : "");
-        Pick(launcherSlot, lead, "the launcher", why);
+        Pick(launcherSlot, lead, GunInFive() ? "the third gun" : "the launcher", why);
         return;
     }
     if (slot == 1) {
@@ -1669,18 +1798,46 @@ void UpdateM320Shot() {
         if (freshPull && onGrip >= 0 && ammo::M320Carried()) {
             // Its reload by hand (m320.h): fired, open or swinging shut, the pull is the index on the barrel's release instead (a dry pull, open); ready, a shot as before.
             // Off ("m320byhand 0") or not in use, FireReady is true: as before, the game's own reload on an empty pull.
-            if (m320::ByHand() && !m320::FireReady())
+            // Free hands: with no hand on the rifle's pistol grip nothing fires, the grenade neither, unless the launcher's own grip is what holds it and
+            // that is asked for (m320pull.h: freehands.txt "m320alone", weapon.txt "launchers").
+            m320pull::In in;
+            in.fresh = true, in.onGrip = onGrip, in.carried = true;
+            in.byHand = m320::ByHand(), in.fireReady = m320::FireReady();
+            in.loaded = ammo::M320Loaded(), in.spare = ammo::M320Spare();
+            in.fireHand = hands::FireHand(), in.gripHand = hands::GripHand(), in.seen = hands::M320GripSeen();
+            in.alone = launchers::Pick(freetune::M320Alone()), in.dry = freetune::M320Dry();
+            const m320pull::Out out = m320pull::Decide(in);
+            const char* const side = onGrip == 0 ? "left" : "right";
+            switch (out.act) {
+            case m320pull::Do::kRelease:
                 m320::PressRelease();
-            else if (ammo::M320Loaded() >= 1) {
-                // Free hands: no hand on the rifle's pistol grip (held by its handguard alone), nothing fires, the grenade neither.
-                if (hands::FireHand() >= 0)
-                    StartM320(false);
-                else
-                    Log("Input: no hand on the rifle's pistol grip: the grenade doesn't fire");
-            } else if (ammo::M320Spare() >= 1)
+                break;
+            case m320pull::Do::kFire:
+                if (out.byGripAlone)
+                    Log("Input: the rifle held by the grenade launcher's grip alone (the %s hand): its grenade fires", side);
+                StartM320(false);
+                break;
+            case m320pull::Do::kDry:  // (recoilrun's only signal for the launcher's kick: M320Fired)
+                g_m320Fired.fetch_add(1, std::memory_order_relaxed);
+                Log("Input: the grenade launcher's pull by the %s hand, dry (freehands.txt m320dry 1): no grenade, only its kick (%s); %d loaded, %d spare", side,
+                    out.byGripAlone ? "the rifle held by its grip alone" : "a hand on the rifle's pistol grip", in.loaded, in.spare);
+                break;
+            case m320pull::Do::kGameReload:
                 StartM320(true);
-            else
+                break;
+            case m320pull::Do::kEmpty:
                 Log("Input: the grenade launcher's empty, no rounds left");
+                break;
+            case m320pull::Do::kNoPistolGrip:
+                Log("Input: no hand on the rifle's pistol grip: the grenade doesn't fire");
+                break;
+            case m320pull::Do::kNotSeen:
+                Log("Input: the hand on the grenade launcher's grip (the %s) isn't placed now (lost by the headset, or the gun drawn nowhere): the grenade "
+                    "doesn't fire", side);
+                break;
+            case m320pull::Do::kNone:
+                break;
+            }
         }
         // In the game's hand with nothing asked of it (a pick cut short): the rifle back after 3 s.
         if (g_m320Shot == M320Shot::kIdle && ammo::M320Up()) {
@@ -1800,6 +1957,7 @@ poseread::Said g_poseSaid;            // the target last said, and whether the s
 // stand-ups (stance.h).
 bool g_jumpDownNow = false, g_sprintDownNow = false, g_headCrouchDown = false;
 float g_forwardNow = 0.0f;
+bool g_stickWalksNow = false;  // (StickWalks)
 // The crouch mapping's Left Ctrl down for the stick's crouch-and-hold last frame, and when it was last let go of for it (the head's own begins after).
 bool g_crouchForClutch = false;
 ULONGLONG g_clutchUpAt = 0;
@@ -1889,6 +2047,7 @@ stance::Read StanceRead(const poseread::Pose& p) {
 void NoteStance(const stance::State& s) {
     g_stanceProne.store(s.pose == stance::kProne || (g_pose.ok && g_pose.current == stance::kProne), std::memory_order_relaxed);
     g_stanceChangedAt.store(s.changedAt, std::memory_order_relaxed);
+    pronelimit::g_prone.store(g_pose.ok && (g_pose.current == stance::kProne || g_pose.target == stance::kProne), std::memory_order_relaxed);
 }
 
 void TapStance(int key) {
@@ -2099,7 +2258,7 @@ void UpdateStance(XrVector2f stick, bool cutscene, bool turn) {
     f.jump = g_jumpDownNow;
     f.cutscene = cutscene;
     f.turn = turn;
-    f.fightGuard = qtefight::GuardOn(g_fightGuard, now);
+    f.fightGuard = qtefight::GuardOn(g_fightGuard, now) || fightgap::On(g_fightGap, now);
     f.headHold = g_headCrouchDown;
     // A prompt on the game's crouch-and-hold up (Uprising's CROUCH: Left Ctrl held 1.0 s): the soldier crouched there, the stick holds Left Ctrl for its
     // crouch (the crouch mapping in Sync holds the key while stance::ClutchHeld).
@@ -2207,6 +2366,9 @@ std::atomic<bool> g_qteOwnsNow[2] = {}, g_qteKeyInPlayNow{false}, g_qteFightNow{
 // A quick-time key awaited this frame (version 2's frame: a live trigger's key or a fight's prompt up; version 1: its scripted moment): the knife's
 // prompt (KnifeStep) leaves the grips to it.
 bool g_qteAwaitedNow = false;
+bool g_qteOwnAwaitedNow = false;  // ... an event's own (QteOwnKeyAwaited)
+bool g_sceneKeyNow = false;  // ... or one the grips never press, or a frame not read (weapon.txt "scenemenu 1": scenemenu.h)
+bool g_jumpAloneNow = false;  // ... and it is a jump prompt's Space alone (weapon.txt "jumpgrips": qtewatch::JumpAlone): the right A as X (AAsX) goes on there
 // Any quick-time trigger live, a key awaited however long (in play or in a scripted moment), a fight's prompt or run, or a frame the fights couldn't be
 // read (QteAnyLive): the grip's tap of the use key waits (usepoint.h's TapBar::kQuickTime; the review of 01a5132, finding 7), as B's pause (PauseStep)
 // and the right A as X (AAsX) do. But a fist fight's six left live in play with nothing else 10 s (a fight its level never stopped: Comrades' corridor,
@@ -2428,8 +2590,10 @@ void QteOwnStep(const qte::In& in, const qte::Out& o, const qtewatch::Frame* awa
     if (o.began && keyInPlay)
         Log("QTE: the %s grip's squeeze is the quick-time event's (in play): the hands take nothing with it till it's let go, and no let-go drops a gun "
             "while the game awaits the key", o.hand == 0 ? "left" : "right");
+    bool fights[2] = {fight, fight};  // (... and his own again once it's over, sceneends.h FightGrips; "sceneends 0": the run's to its end)
+    sceneendsrun::StepGrips(fight, awaited && (awaited->prompt || (awaited->await & qte::kKeysV2) != 0), in.read, in.squeeze, qte::kLetGo, fights);
     for (int h = 0; h < 2; ++h)
-        g_qteOwnsNow[h].store(g_qteOwner.owns[h] || fight, std::memory_order_relaxed);
+        g_qteOwnsNow[h].store(g_qteOwner.owns[h] || fights[h], std::memory_order_relaxed);
     // (The gun kept in the hand for 10 s of a key in play at most: a trigger left live in free play never keeps it from being dropped for good.)
     bool passed = false;
     const bool keepsGun = qte::KeyKeepsGun(g_qteKeyAge, keyInPlay, in.nowMs, &passed);
@@ -2470,6 +2634,8 @@ unsigned QteBarred() {
 bool QteScripted() {
     if (mountseat::Quiet(mountgun::kQuickTimeGrips))
         return false;
+    if (ladder::HandsLive())
+        return false;  // (on a ladder the game's scripted camera is no scene: the grips are the rungs', not a key's it goes on awaiting. ladder.h)
     return g_qteCutscene.load(std::memory_order_relaxed) ||
            (g_qteTurn.load(std::memory_order_relaxed) && !g_qteTurnArmed.load(std::memory_order_relaxed));
 }
@@ -2495,8 +2661,28 @@ void QteOwnAlone() {
     SayOwnerFreed(qte::OwnerStepLost(g_qteOwner, g_qte2, qte::Out{}, read, squeeze, tracked, over, now));
 }
 
+// weapon.txt "fightguard 1" (fightgap.h): the frame's fights to the guard between their prompts.
+void FightGapStep(const qtewatch::Frame& awaited, const qte::In& in) {
+    fightgap::In gap;
+    gap.word = fightgap::g_on.load(std::memory_order_relaxed);
+    gap.unknown = awaited.unknown;
+    gap.prompt = awaited.prompt;
+    gap.moment = in.cutscene || (in.turn && !in.turnArmed) || g_qteFightNow.load(std::memory_order_relaxed);
+    gap.armed = awaited.armed;
+    gap.allowed = awaited.prompt ? awaited.answer : awaited.await | awaited.hold | awaited.barred | awaited.ride;
+    gap.nowMs = in.nowMs;
+    const fightgap::Out o = fightgap::Frame(g_fightGap, gap);
+    if (o.began)
+        Log("QTE fight: a fight runs: E, F, Space, Z and the mouse buttons held back between its prompts too");
+    if (o.tooLong)
+        Log("QTE fight: %.0f s with no prompt: nothing held back till one opens", static_cast<double>(fightgap::kMostMs) / 1000.0);
+    if (o.ended)
+        Log("QTE fight: the fight over: %d presses held back between its prompts, %d of them given as the game came to await them", o.held, o.given);
+}
+
 // Sync's, with the game in front, each frame before the buttons: the keys and buttons to be down (qte::Key bits).
 unsigned QteStep() {
+    g_jumpAloneNow = false;
     qte::In in;
     in.nowMs = GetTickCount64();
     const int version = g_qteVersion.load(std::memory_order_relaxed);
@@ -2509,6 +2695,8 @@ unsigned QteStep() {
     // prompt alone (qtewatch.cpp's scripted false; mountgun::Quiet).
     if (mountseat::Quiet(mountgun::kQuickTimeGrips))
         in.cutscene = in.turn = in.turnArmed = false;
+    if (ladder::HandsLive())
+        in.cutscene = in.turn = in.turnArmed = false;  // (as QteScripted)
     in.read[0] = g_squeezeRead[0], in.read[1] = g_squeezeRead[1];
     in.squeeze[0] = g_leftSqueeze, in.squeeze[1] = g_rightSqueeze;
     bool tracked[2] = {g_handTracked[0], g_handTracked[1]};  // (weapon.txt "qtegrips 1"'s owner: a hand lost a second set free)
@@ -2524,8 +2712,9 @@ unsigned QteStep() {
         // What the game awaits, read from its list of live input triggers; play's own Fire, Jump and Interact only in version 1's scripted moment. A fist
         // fight's open prompt: its one key alone (qtefight.h), and the guard on for every other quick-time key the mod would send. The barred keys
         // never awaited; with weapon.txt "qtegrips 1" play's own keys riding along in a scripted moment neither (qtewatch::Ride: the van's fire check).
-        const qtewatch::Frame awaited = qtewatch::Update(in.cutscene || (in.turn && !in.turnArmed), g_qteFight.load(std::memory_order_relaxed), barred,
-                                                         g_qteGrips.load(std::memory_order_relaxed));
+        qtewatch::Frame awaited = qtewatch::Update(in.cutscene || (in.turn && !in.turnArmed), g_qteFight.load(std::memory_order_relaxed), barred,
+                                                   g_qteGrips.load(std::memory_order_relaxed));
+        const bool jumpPrompt = finalerun::Jump(awaited, mountseat::Quiet(mountgun::kQuickTimeGrips));  // (weapon.txt "jumpgrips": a jump prompt's Space)
         // (Not the grips': a climb on the stick for Sync's left stick, the game's Throttle and Left Ctrl as its input shows them for the lines.)
         g_climbNow = awaited.climb != 0;
         g_throttleSeen = awaited.throttle;
@@ -2534,6 +2723,7 @@ unsigned QteStep() {
         g_clutchSeenRead = awaited.inputRead;  // (read with the trigger list or without: none yet at Uprising's CROUCH)
         // (A frame the fights couldn't be read: the guard left as it was, a prompt may be up; it lapses by itself 0.25 s on.)
         qtefight::GuardFrame(g_fightGuard, awaited.unknown, awaited.prompt, awaited.answer, in.nowMs);
+        FightGapStep(awaited, in);
         // (A fight's prompt is a quick-time action's proper; elsewhere those of its keys a quick-time action proper awaits, a fight's triggers live beside
         // it or not, the rest play's own: the key each goes down as, QteLogical. A frame the fights couldn't be read leaves it as it was: a prompt's tap
         // kept over it goes on as its key, never as play's.)
@@ -2571,16 +2761,22 @@ unsigned QteStep() {
                                  : testSqueezed)
                                 ? 1.0f
                                 : 0.0f;
+        finalerun::Ease(in, awaited, jumpPrompt, gripicon::TapWanted());  // (that Space once a squeeze; "mashcarry": a mash goes on a moment after a let-go)
         const qte::Out o = qte::Step2(g_qte2, in);
+        gripicon::NoteStep(awaited, in, o, jumpPrompt);  // (the grip icon: once, hold or tap, and the taps that count)
         QteSay2(o, awaited.seenRead);
         QteWatchSay(qte::WatchStep(g_qteWatch, in, o), in, o);
         QteOwnStep(in, o, &awaited, tracked);
         // (The knife's prompt yields the grips to a key awaited or a fight's prompt; a frame the fights couldn't be read is the fight's run's to keep:
         // QteFightLive holds through it, and the guard holds up a wrong key whoever sends it.)
         g_qteAwaitedNow = (awaited.await & qte::kKeysV2) != 0 || awaited.prompt;
+        g_qteOwnAwaitedNow = (awaited.proper & qte::kKeysV2) != 0 || awaited.prompt;
+        g_jumpAloneNow = qtewatch::JumpAlone(awaited) && !g_qteFightNow.load(std::memory_order_relaxed);
+        g_sceneKeyNow = scenemenu::Awaited(awaited, qte::kKeysV2);
         return o.keys;
     }
-    g_qteAwaitedNow = qte::Moment(in);  // (version 1 holds every key in its scripted moment; "qte 0": none)
+    g_qteAwaitedNow = g_qteOwnAwaitedNow = qte::Moment(in);  // (version 1 holds every key in its scripted moment; "qte 0": none)
+    g_sceneKeyNow = g_qteAwaitedNow;
     qtefight::SetGuard(g_fightGuard, false, 0, in.nowMs);  // (no fights read: nothing held up)
     g_climbNow = false;  // (the live triggers aren't read but by version 2: no climb known, the stick turned as ever)
     g_throttleRead = g_clutchSeenRead = false;
@@ -2672,6 +2868,8 @@ void ZoomAlone() {
     g_zoomAloneDown = g_mouseDown[1];
 }
 
+bool g_snipeAloneDown = false;  // the same for the M40A5 (SnipeZoomAlone below)
+
 // ---- The knife (knifeprompt.h, slotkeys.h; docs/research/knife.md) ----
 // A prompt on the game's Fire with the knife up (Uprising's stab at the bazaar door, Night Shift's stairs guard): the trigger answers it as ever, and
 // either grip taps the game's Fire once through the trigger's own button (KnifeStep, at the fire mapping): a squeeze after the prompt came at once, a
@@ -2680,8 +2878,9 @@ void ZoomAlone() {
 // with nobody in the headset too (the stand-in on and the game in front: KnifeAlone sends the Fire itself); "knifetest 60 held": held the whole test
 // from 0.3 s on (a grip held as the prompt comes: taken as held, its tap 0.15 s on); "knifetest 60 swing": a test swing instead of the grip.
 // A swing of the knife's hand (knifeswing.h, KnifeSwingStep): weapon.txt "knifeswing 1" a stab swing answers those prompts as a fresh squeeze does,
-// "knifeswing 2" also presses the knife's own attack in play (its Fire, the same tap), "knifeswing 0" (the default) nothing; a second number its speed
-// (m/s). The knife's hand is hands.cpp's (knifehip.h: the hand that drew it at the rib cage, else the right).
+// "knifeswing 2" also presses the knife's own attack in play (its Fire, the same tap), "knifeswing 0" neither; with no line and the real swings off a
+// stab still answers such a prompt (stabprompt.h, 2026-12-21: Night Shift's guard is up for 3 s and a stab is the first thing a hand does); a second
+// number its speed (m/s). The knife's hand is hands.cpp's (knifehip.h: the hand that drew it at the rib cage, else the right).
 std::atomic<bool> g_knifeOn{true};
 knifeprompt::State g_knife;
 std::atomic<ULONGLONG> g_knifeTestFrom{0}, g_knifeTestUntil{0};
@@ -2715,10 +2914,11 @@ bool KnifeTesting(ULONGLONG now) {
 }
 
 // The knife's tap with nobody in the headset (Sync's not-focused branch: KnifeAlone): weapon.txt "knifetest", or the knife's real-time swings' test
-// ("knifestrike test": the stand-in's still hand taken as swinging, its strikes pressed there), with the stand-in on and the game in front.
+// ("knifestrike test": the stand-in's still hand taken as swinging, its strikes pressed there), or the stab's own Fire ("knifestab test"), with the
+// stand-in on and the game in front.
 bool KnifeAloneOn() {
-    return (KnifeTesting(GetTickCount64()) || (hands::KnifeStrikeMode() != 0 && hands::KnifeStrikeTest())) && g_standIn.load(std::memory_order_relaxed) &&
-           GameHasFocus();
+    return (KnifeTesting(GetTickCount64()) || (hands::KnifeStrikeMode() != 0 && hands::KnifeStrikeTest()) || stabkillrun::Testing()) &&
+           g_standIn.load(std::memory_order_relaxed) && GameHasFocus();
 }
 
 // This frame's In for the knife's prompt but the grips and the trigger: the use point the game targets (pickups.h), the game's weapon by its name, the
@@ -2811,6 +3011,8 @@ knifeswing::Out KnifeSwingStep(const knifeprompt::In& kin) {
     // knifeswing line, so a swing at a stealth kill's guard answers its prompt as the grips and the trigger do; the attack in play is the strike's.)
     if (hands::KnifeStrikeMode() != 0)
         in.mode = knifeswing::kModePrompts;
+    if (in.mode == knifeswing::kModeOff && !stabprompt::g_off.load(std::memory_order_relaxed))
+        in.mode = knifeswing::kModePrompts;  // (with neither word, looked for all the same: stabprompt.h, Night Shift's three seconds)
     in.on = g_knifeSwingOn.load(std::memory_order_relaxed);
     in.knifeUp = knifeprompt::IsMelee(kin.melee);
     int hand = hands::KnifeHand();
@@ -2856,7 +3058,7 @@ knifeswing::Out KnifeSwingStep(const knifeprompt::In& kin) {
 void KnifeSwingSay(const knifeswing::Out& sw, const knifeprompt::In& in) {
     static const char* const kHand[2] = {"left", "right"};
     const ULONGLONG now = GetTickCount64();
-    if (sw.swing && sw.why != knifeswing::Why::kNone) {
+    if (sw.swing && sw.why != knifeswing::Why::kNone && in.swingMode != knifeswing::kModeOff) {
         if (!g_knifeSwingBarSaidAt || now < g_knifeSwingBarSaidAt || now - g_knifeSwingBarSaidAt >= 1000) {
             Log("Knife: a swing of the %s hand (%.1f m/s, %.0f cm in 0.12 s) pressed nothing: %s%s", kHand[sw.hand == 0 ? 0 : 1],
                 static_cast<double>(sw.speed), static_cast<double>(sw.travel) * 100.0, knifeswing::WhyWord(sw.why),
@@ -2918,9 +3120,13 @@ void KnifeSay(const knifeprompt::Out& o, const knifeprompt::In& in) {
             // (Dima's machete, Comrades: its own rows and its own switch, kniferows.h kMacheteApproval and weapon.txt "machetehand": skin::MacheteInHand.
             // hands.cpp's lines say each time it comes into a hand, and why not.)
             if (skin::MacheteInHand())
-                Log("Knife: %s up: in the hand that holds it, the game's own hand on it by its own rows (kniferows.h kMacheteHold, kMacheteGrip)%s; your "
-                    "own empty hands meanwhile whenever it can't be (hands.cpp's \"Knife:\" lines say when and why). The trigger is the game's own attack",
-                    name, kniferows::MacheteHoldReady() ? "" : " (weapon.txt machetehand 1, for the films: not approved for players yet)");
+                Log("Knife: %s up: in the hand that holds it, %s%s; your own empty hands meanwhile whenever it can't be (hands.cpp's \"Knife:\" lines say "
+                    "when and why). The trigger is the game's own attack",
+                    name,
+                    skin::KnifeHandPath() || skin::KnifeHandLoose()
+                        ? "the game's own hand on it, not the fist (weapon.txt knifehand loose or path)"
+                        : "a fist round its handle by its own rows (kniferows.h kMacheteFist)",
+                    kniferows::MacheteHoldReady() ? "" : " (weapon.txt machetehand 1, for the films: not approved for players yet)");
             else
                 Log("Knife: %s up, not in the hand (%s): the game's own ways with it, as before (your own empty hands while they're on)", name,
                     mode == 0                      ? "weapon.txt knifehand 0"
@@ -3030,7 +3236,7 @@ bool KnifeStrikeTake(knifeprompt::In& in) {
     int hand = -1;
     float speed = 0.0f;
     const bool strike = hands::KnifeStrikeNew(g_strikeSeen, hand, speed);  // (kept up with its serial in every mode: none pending when it's turned on)
-    if (hands::KnifeStrikeMode() == 0) {
+    if (hands::KnifeStrikeMode() == 0 && !(strike && stabkillrun::OwnFire())) {  // (weapon.txt "knifestab": the stab's own Fire with the swings off too)
         if (strike)
             hands::KnifeStrikePressed(false, "weapon.txt knifestrike turned off");
         return false;
@@ -3062,16 +3268,124 @@ void KnifeStrikeAfter(const knifeprompt::Out& o, bool strike) {
     g_knifeSayStrike = strike && tapped;
 }
 
+// Whether the game's Fire is down for the tap this frame; a strike's from behind goes to the game's melee key instead with weapon.txt "knifetakedown 1"
+// (knifereact.h): its key follows the tap, and is let go with it (ReleaseAll too).
+bool g_knifeMelee = false, g_knifeMeleeDown = false;
+void KnifeMeleeSend(bool down) {
+    if (down == g_knifeMeleeDown)
+        return;
+    const Sender who("a swing of the knife's hand from behind (weapon.txt knifetakedown)");
+    SendKey(kScanF, down);
+    g_knifeMeleeDown = down;
+}
+bool KnifeFireOf(const knifeprompt::Out& o, bool strike) {
+    if (o.began) {
+        g_knifeMelee = strike && o.slash && knifereact::MeleeKey();
+        if (g_knifeMelee) {
+            g_knife.watching = false;  // (no Fire to be seen by the game)
+            Log("Knife strike: that tap is the game's melee key's, not its Fire's (weapon.txt knifetakedown 1)");
+        }
+    }
+    KnifeMeleeSend(o.fire && g_knifeMelee);
+    return o.fire && !g_knifeMelee;
+}
+
 // Sync's, at the fire mapping (bf3 in front, the headset's session focused): triggerDown the trigger's own press as FireButton gave it; whether the
 // grips' tap or a swing's holds the game's Fire down this frame.
+// The sprint's key kept down after the left stick's click (weapon.txt "sprintlatch 1": sprintlatch.h); the click itself with the word off, in a seat or a
+// scene, and with the soldier crouched by the head or asked down by the stick.
+sprintlatch::State g_sprintLatch;
+ULONGLONG g_sprintSince = 0;
+sprintlatch::Test g_sprintTest;    // weapon.txt "sprintlatchtest N": a run with nobody in the headset ...
+sprintlatch::Thumb g_sprintThumb;  // ... its thumb this frame
+bool g_sprintAloneDown = false, g_sprintAloneW = false;  // ... its own keys, down with no session in focus (SprintAlone)
+bool SprintKept(bool click, bool seated) {
+    sprintlatch::In in;
+    in.on = sprintlatch::g_on.load(std::memory_order_relaxed);
+    click = click || g_sprintThumb.click;
+    if (!in.on && !g_sprintLatch.kept)
+        return click;
+    in.click = click;
+    in.forward = g_forwardNow;
+    in.triggers[0] = g_leftTrigger, in.triggers[1] = g_rightTrigger.load(std::memory_order_relaxed);
+    in.barred = seated || input::InCutscene() || input::OnFoot() == 0 || g_headCrouchDown || g_stanceState.want > stance::kStand || stance::ClutchHeld(g_stanceState);
+    in.now = GetTickCount64();
+    const bool was = g_sprintLatch.kept, down = sprintlatch::Step(g_sprintLatch, in);
+    if (g_sprintLatch.kept && !was)
+        g_sprintSince = in.now;
+    if (was && !g_sprintLatch.kept)
+        Log("Sprint: kept on by one click for %.1f s, over: %s", (in.now - g_sprintSince) / 1000.0,
+            g_sprintLatch.ended == sprintlatch::End::kStick     ? "the stick eased back"
+            : g_sprintLatch.ended == sprintlatch::End::kTrigger ? "a trigger pulled"
+            : g_sprintLatch.ended == sprintlatch::End::kBarred  ? "a crouch, a seat or a scene"
+                                                                : "switched off");
+    return down;
+}
+
+// Everything let go of (ReleaseAll): the sprint kept by a click with it, and the forward it goes by (else the first frame back kept a sprint from before,
+// or began one on a stick that isn't pushed). Nothing with the word off and no test's keys down: as before.
+void SprintOver() {
+    if (sprintlatch::LetGo(g_sprintLatch))
+        Log("Sprint: kept on by one click for %.1f s, over: everything let go of (another window in front, or the headset off)",
+            (GetTickCount64() - g_sprintSince) / 1000.0);
+    if (sprintlatch::g_on.load(std::memory_order_relaxed) || g_sprintAloneDown || g_sprintAloneW)
+        g_forwardNow = 0.0f, g_sprintDownNow = false;
+    if (g_sprintAloneDown)
+        SendKey(kScanShift, false);
+    if (g_sprintAloneW)
+        SendKey(kScanW, false);
+    g_sprintAloneDown = g_sprintAloneW = false;
+}
+
+// weapon.txt "sprintlatchtest N": its thumb, once a frame, before the controls are read (WalkStick and SprintKept go by it with the session in focus).
+void SprintTestStep() {
+    int owed = sprintlatch::g_testOwed.load(std::memory_order_relaxed);
+    if (!owed && !g_sprintTest.seconds) {
+        g_sprintThumb = {};
+        return;
+    }
+    const ULONGLONG now = GetTickCount64(), from = g_sprintTest.from;
+    const bool may = g_standIn.load(std::memory_order_relaxed) && GameHasFocus() && !g_handTracked[0] && !g_handTracked[1];
+    g_sprintThumb = sprintlatch::StepTest(g_sprintTest, owed, may, now);
+    if (g_sprintThumb.began) {
+        sprintlatch::g_testOwed.store(0, std::memory_order_relaxed);
+        Log("Sprint test: the stick forward for %d s, its button in for 0.1 s once (weapon.txt \"sprintlatchtest\", \"sprintlatch %d\")", g_sprintTest.seconds,
+            sprintlatch::g_on.load(std::memory_order_relaxed) ? 1 : 0);
+    }
+    if (g_sprintThumb.over)
+        Log("Sprint test: over after %.1f s%s", (now - from) / 1000.0,
+            g_sprintThumb.cut ? ", cut short: a controller is seen, bf3 isn't in front or the stand-in is off" : ": the stick let go");
+}
+
+// The test's own keys with the session out of focus (Sync's branch, after its ReleaseAll, which leaves them be meanwhile): the walk by the game's pad, as
+// the stick's, or by W with the pad not read; the sprint's key as SprintKept has it.
+void SprintAlone() {
+    if (!g_sprintThumb.on) {
+        if (g_sprintAloneDown || g_sprintAloneW)
+            SprintOver();
+        return;
+    }
+    const Sender who("the test's run");
+    g_forwardNow = g_sprintThumb.forward;
+    const bool w = !(config::Get().analogMove && pad::SetMove(0.0f, g_sprintThumb.forward));
+    if (w != g_sprintAloneW)
+        SendKey(kScanW, w), g_sprintAloneW = w;
+    const bool down = g_sprintDownNow = SprintKept(false, mountseat::Seated());
+    if (down != g_sprintAloneDown)
+        SendKey(kScanShift, down), g_sprintAloneDown = down;
+}
+
 bool KnifeStep(bool triggerDown) {
     knifeprompt::In in;
     KnifeFrame(in);
+    stabprompt::At(in);  // (a stab answers a prompt on Fire with no word asking for swings too)
     in.triggerDown = triggerDown;
     in.read[0] = g_squeezeRead[0], in.read[1] = g_squeezeRead[1];
     in.squeeze[0] = g_leftSqueeze, in.squeeze[1] = g_rightSqueeze;
     const knifeswing::Out sw = KnifeSwingStep(in);
     in.swing = sw.swing && sw.why == knifeswing::Why::kNone;
+    if (in.swingMode == knifeswing::kModeOff)
+        in.swing = false;  // (no word for swings and no prompt here: no press, no line)
     in.swingHand = sw.hand;
     in.swingSpeed = sw.speed;
     // The knife's real-time swings: a strike as a swing's tap in play, the speed-only swing to the prompts alone (KnifeStrikeTake), one press a swing.
@@ -3083,13 +3397,13 @@ bool KnifeStep(bool triggerDown) {
         g_knifeTapBySwing = o.bySwing;
     KnifeSay(o, in);
     KnifeSwingSay(sw, in);
-    return o.fire;
+    return KnifeFireOf(o, strike);
 }
 
 void KnifeAloneSend(bool down) {
     if (down == g_knifeAloneDown)
         return;
-    const Sender who("the knife's tap with nobody in the headset (weapon.txt knifetest, or knifestrike test)");
+    const Sender who("the knife's tap with nobody in the headset (weapon.txt knifetest, knifestrike test or knifestab test)");
     SendMouseButton(true, down);
     g_knifeAloneDown = down;
 }
@@ -3103,12 +3417,25 @@ void KnifeAlone() {
     }
     knifeprompt::In in;
     KnifeFrame(in);
+    stabprompt::At(in);
     const bool strike = KnifeStrikeTake(in);
     KnifeTestGrip(in);  // (no controller read: the test's left grip alone; no trigger)
     const knifeprompt::Out o = knifeprompt::Step(g_knife, in);
     KnifeStrikeAfter(o, strike);
     KnifeSay(o, in);
-    KnifeAloneSend(o.fire);
+    KnifeAloneSend(KnifeFireOf(o, strike));
+}
+
+// A charge's placing (charges.cpp) with nobody in the headset: its own tap of the Fire sent here (weapon.txt "chargetest", the stand-in on); let go as the
+// session comes back.
+void ChargeAlone(bool alone) {
+    static bool s_down = false;
+    const bool want = alone && charges::Tap() && g_standIn.load(std::memory_order_relaxed) && GameHasFocus();
+    if (want == s_down)
+        return;
+    const Sender who("a charge's placing with nobody in the headset (weapon.txt chargetest)");
+    SendMouseButton(true, want);
+    s_down = want;
 }
 
 // The session focused again (the headset woken on its sensor with nobody in it, as in a film) with a mouse button still down that a test sent in
@@ -3118,7 +3445,7 @@ void KnifeAlone() {
 // stand-in send these: in play nothing is down here.
 void HandAloneButtons() {
     const bool fire = g_knifeAloneDown || (g_qteAloneDown & qte::kKeyLeftMouse) != 0;
-    const bool zoom = (g_qteAloneDown & qte::kKeyRightMouse) != 0 || g_zoomAloneDown;  // (weapon.txt zoom's own too: ZoomAlone)
+    const bool zoom = g_snipeAloneDown || (g_qteAloneDown & qte::kKeyRightMouse) != 0 || g_zoomAloneDown;  // (weapon.txt zoom's own too: ZoomAlone)
     if (!fire && !zoom)
         return;
     for (Mapping& m : g_buttons) {
@@ -3134,6 +3461,7 @@ void HandAloneButtons() {
     g_knifeAloneDown = false;
     g_qteAloneDown &= ~(qte::kKeyLeftMouse | qte::kKeyRightMouse);
     g_zoomAloneDown = false;
+    g_snipeAloneDown = false;
 }
 
 // B (slotkeys.h), weapon.txt "slotkeys 1": tapped, the knife (slot 7, key 6); held 0.7 s, the claymore (slot 4, key 3); again with that one up, the gun
@@ -3149,6 +3477,61 @@ bool g_bHoldTook = false;  // this hold of B pressed slotkeys' hold key (the cla
 std::atomic<bool> g_pauseOn{true};
 pausemenu::State g_pause;
 
+// ---- Night Shift's sniper zoom (snipezoom.h, weapon.txt "snipezoom") ----
+// Whether the game's zoom is to be pressed for the M40A5, looked at once a frame: pull, both triggers as pulled (a film's, or the controllers'). Said as
+// it's pressed and let go, once a second at most.
+bool SnipeZoomWanted(const float pull[2]) {
+    static snipezoom::Reload s_reload;
+    static snipezoom::Menu s_menu;
+    static bool s_pulled = false, s_was = false;
+    static ULONGLONG s_saidAt = 0;
+    snipezoom::In in;
+    in.on = snipezoom::On();
+    const int slot = in.on || s_was ? ammo::GameSlot() : -1;
+    const recoilguns::Row* row = slot >= 0 ? ammo::RowInSlot(slot) : nullptr;
+    in.gun = row && std::strcmp(row->name, snipezoom::kGun) == 0;
+    if (in.gun) {
+        const ULONGLONG now = GetTickCount64();
+        const int hand = hands::FireHand() == 0 ? 1 : 0;  // (the hand that doesn't fire: the left, but for a gun held in the left)
+        s_pulled = pull[hand] > (s_pulled ? 0.4f : 0.6f);
+        in.held = snipezoom::HeldNow(now) || signalscope::Pressing(now);
+        in.pull = s_pulled;
+        in.busy = grenades::TriggerTaken(hand) || grenades::ThrowUnderway() || hands::GunStowed();
+        int loaded = -1;
+        if (!ammo::RoundsInSlot(slot, loaded))
+            loaded = -1;
+        in.eye = in.held && signalscope::Frame(in.on && snipezoom::g_eye.load(std::memory_order_relaxed), loaded, now);  // (its scope on the infrared signal)
+        in.reload = snipezoom::Reloading(s_reload, g_xDown || g_rDown || ammo::ReloadAskedSince() == 0, loaded, row->magazine, now);
+        in.scene = g_qteCutscene.load(std::memory_order_relaxed) || g_qteFightNow.load(std::memory_order_relaxed) ||
+                   (g_qteTurn.load(std::memory_order_relaxed) && !g_qteTurnArmed.load(std::memory_order_relaxed));
+        in.seat = g_onFootNow.load(std::memory_order_relaxed) == 0;
+        in.menu = snipezoom::InMenu(s_menu, pausemenu::EscapeDown(g_pause), in.held ? in.eye : in.pull);
+    } else {
+        s_reload = snipezoom::Reload{}, s_menu = snipezoom::Menu{}, s_pulled = false;
+    }
+    if (!in.held)
+        signalscope::Idle();
+    const snipezoom::Why why = snipezoom::Decide(in);
+    const bool zoom = why == snipezoom::Why::kZoom;
+    if (zoom != s_was) {
+        s_was = zoom;
+        if (const ULONGLONG now = GetTickCount64(); !s_saidAt || now - s_saidAt >= 1000) {
+            s_saidAt = now;
+            Log("Input: the M40A5's zoom %s (%s)", zoom ? "pressed" : "let go", zoom ? (in.held ? "its scope on the infrared signal" : "the other hand's trigger") : snipezoom::Name(why));
+        }
+    }
+    return zoom;
+}
+// The same with nobody in the headset (a film's trigger, the stand-in on, bf3 in front), when no mapping runs: the right mouse button itself, as ZoomAlone.
+void SnipeZoomAlone(const float pull[2]) {
+    const bool want = pull && g_standIn.load(std::memory_order_relaxed) && GameHasFocus() && SnipeZoomWanted(pull);
+    if (want == g_snipeAloneDown || (want && g_mouseDown[1]))
+        return;
+    const Sender who("the M40A5's zoom, nobody in the headset");
+    SendMouseButton(false, want);
+    g_snipeAloneDown = want && g_mouseDown[1];
+}
+
 // A Ctrl, Alt or Windows key down now (pausemenu::Modifier): one the mod holds by its own record (the head's real crouch on Left Ctrl), or one Windows
 // has down (the keyboard's; its state has the mod's sends in it too). Escape with it is Windows' own: Ctrl+Esc its Start menu over the game.
 bool ModifierDown() {
@@ -3159,6 +3542,33 @@ bool ModifierDown() {
         if (GetAsyncKeyState(vk) & 0x8000)
             return true;
     return false;
+}
+
+// B's hold in the middle of a fight (pauseguard.h): why it opens nothing now, kNone when it may.
+pausemenu::Why PauseGuardStep(bool b) {
+    pauseguard::In in;
+    in.nowMs = GetTickCount64();
+    in.on = g_pauseGuardOn.load(std::memory_order_relaxed) && menustate::On();
+    in.menu = menustate::Up();
+    in.b = b;
+    // (In the tank's driver's seat the left trigger is its zoom, held as long as he looks: no fight's pull.)
+    in.trigger = tankrun::g_driving.load(std::memory_order_relaxed) && tankrun::ZoomWord() ? g_rightTriggerNow : std::max(g_leftTrigger, g_rightTriggerNow);
+    const XrVector3f v = g_handLinear[1];
+    in.speed = g_handLinearValid[1] ? std::sqrt(v.x * v.x + v.y * v.y + v.z * v.z) : 0.0f;
+    in.blurred = overlay::LastFrameBlurred();
+    const pauseguard::No no = pauseguard::Step(g_pauseGuard, in);
+    return no == pauseguard::No::kTrigger ? pausemenu::Why::kTrigger : no == pauseguard::No::kHand ? pausemenu::Why::kHand
+           : no == pauseguard::No::kHurt  ? pausemenu::Why::kHurt
+                                          : pausemenu::Why::kNone;
+}
+
+// A hold refused so: the numbers, and the next hold asked less.
+void SayPauseGuard(pausemenu::Why why, unsigned long long now) {
+    const auto ago = [now](unsigned long long at) { return at ? static_cast<double>(now - at) / 1000.0 : -1.0; };
+    Log("Input: B held %.1f s: no pause menu: %s (a trigger pulled %.1f s ago, the hand at %.1f m/s %.1f s ago, the game's blur %.1f s ago; -1: never); hold B "
+        "again with the triggers let go and it opens (weapon.txt pauseguard 0: never refused so)",
+        pausemenu::kHoldMs / 1000.0, pausemenu::WhyWord(why), ago(g_pauseGuard.pulledAt), g_pauseGuard.fastest, ago(g_pauseGuard.fastAt), ago(g_pauseGuard.hurtAt));
+    pauseguard::Refused(g_pauseGuard, now);
 }
 
 void PauseStep(bool b) {
@@ -3174,16 +3584,27 @@ void PauseStep(bool b) {
                 g_knife.live;
     in.scene = g_qteCutscene.load(std::memory_order_relaxed);
     in.taken = g_bHoldTook;
+    const bool inScene = scenefixes::MenuInScene(in, g_sceneKeyNow, g_qteFightNow.load(std::memory_order_relaxed));  // (weapon.txt "scenemenu 1": in a scene too)
     in.modifier = b && ModifierDown();  // (read only while B is held: the step asks it only then)
+    if (g_menuUp)
+        in.quickTime = in.prompt = in.scene = false;  // (closing a menu: whatever stands still behind it is no reason against)
+    in.careful = PauseGuardStep(b);
     if (!b)
         g_bHoldTook = false;
     const pausemenu::Out o = pausemenu::Step(g_pause, in);
     const Sender who("B held (the pause menu)");
+    if (o.press)
+        tutorialrun::NoteMenu();
     if (o.release)
         SendKey(pausemenu::kScanEscape, false);
     if (o.press) {
         SendKey(pausemenu::kScanEscape, true);
-        Log("Input: B held %.1f s: Escape, the game's pause menu (B held again closes it; weapon.txt pausebutton 0: off)", pausemenu::kHoldMs / 1000.0);
+        pauseguard::Opened(g_pauseGuard, in.nowMs);
+        menustate::NoteEscape();
+        Log("Input: B held %.1f s: Escape, the game's pause menu%s (B held again closes it; weapon.txt pausebutton 0: off)", pausemenu::kHoldMs / 1000.0,
+            inScene ? " in a scripted scene (scenemenu 1)" : "");
+    } else if (o.refused >= pausemenu::Why::kTrigger) {
+        SayPauseGuard(o.refused, in.nowMs);
     } else if (o.refused != pausemenu::Why::kNone) {
         Log("Input: B held %.1f s: no pause menu: %s", pausemenu::kHoldMs / 1000.0, pausemenu::WhyWord(o.refused));
     }
@@ -3226,9 +3647,136 @@ void SlotKeysStep(bool b) {
     }
 }
 
+// B tapped (weapon.txt "fireselect 1", fireselect.h): the game's fire-mode key, for the gun in a hand. seated: a gun's seat, a vehicle: B is quiet. The
+// key is let go here a moment later, or with everything else (ReleaseAll).
+fireselect::State g_fireSelect;
+ULONGLONG g_fireSelectUntil = 0;  // its key down till then (0: up)
+ULONGLONG g_lightUntil = 0;       // the light and laser key's (lightbutton.h, TapWeaponLight), let go with it
+
+void FireSelectUp(bool now) {
+    if (g_lightUntil && (now || GetTickCount64() >= g_lightUntil)) {
+        SendKey(kScanT, false);
+        g_lightUntil = 0;
+    }
+    if (g_fireSelectUntil && (now || GetTickCount64() >= g_fireSelectUntil)) {
+        SendKey(kScanV, false);
+        g_fireSelectUntil = 0;
+    }
+}
+
+void FireSelectStep(bool b, bool seated, bool nobody) {
+    FireSelectUp(false);
+    if (seated)
+        fireselect::Stop(g_fireSelect);
+    fireselect::In in;
+    in.nowMs = GetTickCount64();
+    in.on = gundetail::FireSelect();
+    in.b = b;
+    // (weapon.txt "fireselecttest": with nobody in the headset, as pickpress.)
+    in.tapNow = in.on && nobody && !seated && g_standIn.load(std::memory_order_relaxed) && GameHasFocus() && gundetail::TakeSelectTap(in.nowMs);
+    if (!in.on && !g_fireSelect.down)
+        return;
+    const int slot = ammo::GameSlot();
+    const bool gunSlot = slot == 0 || slot == 1 || (slot == 5 && GunInFive());  // (the third gun's place too: refused there till 2026-12-22, seen in the game)
+    const recoilguns::Row* row = gunSlot ? ammo::RowInSlot(slot) : nullptr;
+    in.slotKeys = g_slotKeysOn.load(std::memory_order_relaxed);
+    in.scripted = g_qteCutscene.load(std::memory_order_relaxed) ||
+                  (g_qteTurn.load(std::memory_order_relaxed) && !g_qteTurnArmed.load(std::memory_order_relaxed));
+    in.fight = g_qteFightNow.load(std::memory_order_relaxed);
+    in.busy = g_fireSelectUntil || g_selectScan != 0 || g_m320Shot != M320Shot::kIdle;
+    in.gunInHand = gunSlot && hands::HoldsGun() && !hands::GunStowed();
+    in.modes = fireselect::ModesOf(row ? row->name : nullptr);
+    const fireselect::Out o = fireselect::Step(g_fireSelect, in);
+    if (!o.tap)
+        return;
+    const char* const gun = row ? row->name : gunSlot ? ammo::NameInSlot(slot) : "";
+    if (!o.press) {
+        Log("Input: B tapped (the fire mode): nothing sent: %s (slot %d%s%s)", fireselect::WhyWord(o.why), slot, *gun ? ", the " : "", gun);
+        return;
+    }
+    const Sender who("B tapped (the fire mode)");
+    SendKey(kScanV, true);
+    g_fireSelectUntil = in.nowMs + fireselect::kKeyMs;
+    char modes[80];
+    Log("Input: B tapped: the game's fire-mode key for the %s in slot %d (its modes: %s)", gun, slot,
+        in.modes ? fireselect::Words(in.modes, modes, sizeof(modes)) : "not in the mod's table");
+}
+
 // keepFire: the fire button left as it is, for a film round's trigger with nobody in the headset (FireAlone works it then). keepX: X's
 // press, R and the D-pad's right left as they are, for a test round's D-pad press then (Sync works them). keepCrouch: the crouch mapping's key left
 // down, and the stick's crouch-and-hold kept (stance::LetGo's keepClutch): with bf3 in front only (never a key held into another window).
+// Going Hunting's jet seats: the controllers' routing there (jetseat::RouteButtons, Sync: the triggers, the left stick's flicks and its click), the keys it
+// taps each held kJetTapMs and let go (JetTapsUp), all of them let go with everything else (ReleaseAll).
+jetseat::Buttons g_jetButtons;
+jetseat::ButtonsOut g_jetRoute;  // this frame's (Sync's, before the mappings: the fire and the pod's zoom go through them)
+struct JetKeyTap {
+    WORD scan;
+    const char* name;
+    ULONGLONG until;
+    bool down;
+};
+JetKeyTap g_jetTaps[] = {{kJetScanX, "X (the flares)", 0, false},          {kJetScanC, "C (the pod's camera)", 0, false},
+                         {kJetScan1, "1 (the first weapon)", 0, false},    {kJetScan2, "2 (the second weapon)", 0, false},
+                         {kJetScan3, "3 (the third weapon)", 0, false}};
+constexpr ULONGLONG kJetTapMs = 100;
+
+void JetTapsUp(bool all) {
+    const ULONGLONG now = GetTickCount64();
+    for (JetKeyTap& t : g_jetTaps)
+        if (t.down && (all || now >= t.until)) {
+            SendKey(t.scan, false);
+            t.down = false;
+        }
+}
+
+void TapJetKey(int index) {
+    JetKeyTap& t = g_jetTaps[index];
+    if (t.down)
+        return;  // (still held from the last tap: one press)
+    const Sender who("the jet's seat");
+    SendKey(t.scan, true);
+    t.down = true;
+    t.until = GetTickCount64() + kJetTapMs;
+    Log("Input: the jet's seat: %s tapped", t.name);
+}
+
+// Thunder Run's tank (tankrun.h): its keys as the game's own map has them (BindingOf none, as the jet's), and its two sticks.
+bool g_tankClick = false;  // this frame: the right stick's quick click let go (the thermal camera)
+void TankKey(uint16_t scan, bool down) {
+    const Sender who("the tank's seat");
+    SendKey(static_cast<WORD>(0x100 | scan), down);
+}
+
+// A button or trigger of play's as play has it: nothing while a menu of the game's is up (through: a trigger, the mouse's click there), and nothing after
+// it till what was held is let go (menunav.h's Gates).
+bool MenuGate(XrAction action, bool down, bool through = false) {
+    return g_menuGates.Pass((unsigned long long)action, g_menuUp, down, through);
+}
+
+// A trigger held since a menu that has gone (its gate above asked this frame already, where the triggers are read).
+bool MenuHeld(XrAction action) {
+    const bool* const wait = g_menuGates.Of((unsigned long long)action);
+    return !g_menuUp && wait && *wait;
+}
+
+// The arrows and Enter go as they are to SendKey (no action of the player's: BindingOf none, as the jet's and the tank's).
+WORD MenuKey(uint8_t key) {
+    return key == menunav::kScanEscape ? static_cast<WORD>(pausemenu::kScanEscape) : static_cast<WORD>(0x100 | key);
+}
+
+bool JetButtonNow(XrSession session, XrAction action) {
+    XrActionStateGetInfo get{XR_TYPE_ACTION_STATE_GET_INFO};
+    get.action = action;
+    XrActionStateBoolean state{XR_TYPE_ACTION_STATE_BOOLEAN};
+    return MenuGate(action, XR_SUCCEEDED(xrGetActionStateBoolean(session, &get, &state)) && state.isActive && state.currentState);
+}
+
+// What the pictures of his controller ask of it (cardplay.h).
+void NoteCardPads(XrSession session, XrVector2f left, XrVector2f right) {
+    cardplay::NotePads({{left.x, left.y}, {right.x, right.y}, {g_leftTrigger, g_rightTriggerNow}, {g_leftSqueeze, g_rightSqueeze}, JetButtonNow(session, g_sprint),
+                        g_rightClickNow, JetButtonNow(session, g_jump), JetButtonNow(session, g_reload), JetButtonNow(session, g_use)});
+}
+
 void ReleaseAll(bool keepCrouch = false, bool keepFire = false, bool keepX = false) {
     // A pick keeps its time with the game in front (the headset off, this runs every frame: the grenade launcher's way back, a frame long, was never taken).
     if (g_selectScan && (!GameHasFocus() || GetTickCount64() >= g_selectUntil)) {
@@ -3246,6 +3794,10 @@ void ReleaseAll(bool keepCrouch = false, bool keepFire = false, bool keepX = fal
     if (pausemenu::LetGo(g_pause)) {  // (the pause menu's Escape: never left down; the hold under way forgotten)
         const Sender who("B held (the pause menu)");
         SendKey(pausemenu::kScanEscape, false);
+    }
+    if (const uint8_t key = menunav::LetGo(g_menuNav)) {  // (a menu's key: likewise)
+        const Sender who("a menu's button");
+        SendKey(MenuKey(key), false);
     }
     const bool clutchWas = stance::ClutchHeld(g_stanceState);
     if (const int key = stance::LetGo(g_stanceState, keepCrouch)) {  // (the stick's key let go, its gestures and any change under way dropped)
@@ -3271,7 +3823,8 @@ void ReleaseAll(bool keepCrouch = false, bool keepFire = false, bool keepX = fal
         g_qteFightNow.store(false, std::memory_order_relaxed);
         g_qteAnyLiveNow.store(false, std::memory_order_relaxed);
         g_qteFightRun = qte::FightLive{};
-        g_qteAwaitedNow = false;
+        g_qteAwaitedNow = g_qteOwnAwaitedNow = false;
+        g_sceneKeyNow = false;
         if (g_qteGrips.load(std::memory_order_relaxed) && g_qteVersion.load(std::memory_order_relaxed) == 2)
             QteOwnAlone();  // (weapon.txt "qtegrips 1": the reader run on, the owner stepped: a hand unseen a second, its grip set free)
         for (int h = 0; h < 2; ++h)
@@ -3281,13 +3834,23 @@ void ReleaseAll(bool keepCrouch = false, bool keepFire = false, bool keepX = fal
     if (!KnifeAloneOn()) {
         knifeprompt::Stop(g_knife, GetTickCount64());
         KnifeAloneSend(false);
+        KnifeMeleeSend(false);
     }
+    if (!(g_sprintThumb.on && sprintlatch::Testing(g_sprintTest, GetTickCount64())))
+        SprintOver();  // (weapon.txt "sprintlatch 1", and its test)
     knifeswing::Stop(g_knifeSwing);  // (the knife's hand's path afresh: no swing across the gap, quiet before the next)
     slotkeys::Stop(g_slotKeys);
+    tankrun::Release(!g_focused, &TankKey);
+    fireselect::Stop(g_fireSelect), FireSelectUp(!GameHasFocus());
+    JetTapsUp(true);  // (the jet's taps let go; its triggers and stick wait to be let go before they work again: RouteButtons from no seat)
+    g_jetButtons = jetseat::Buttons{};
+    g_jetRoute = jetseat::ButtonsOut{};
     // (weapon.txt zoom's right button held with nobody in the headset, ZoomAlone: let go once it may not be, bf3 behind or the word or the stand-in gone.)
     if (g_zoomAloneDown &&
         !inputrules::ZoomAlone(g_holdZoom.load(std::memory_order_relaxed), g_standIn.load(std::memory_order_relaxed), GameHasFocus()))
         ZoomAloneUp();
+    if (g_snipeAloneDown && !(g_standIn.load(std::memory_order_relaxed) && GameHasFocus()))
+        SnipeZoomAlone(nullptr);
     for (Mapping& m : g_buttons)
         if (m.down && !(keepCrouch && m.action == &g_crouch) && !(keepFire && m.action == &g_fire && !qteWas))
             Press(m, false), m.down = false;
@@ -3400,6 +3963,9 @@ const char* FireBlocked() {
     // The AT4 fired: a spent tube, to be thrown away (its hidden round keeps the game's count above none, so the game wouldn't stop it).
     if (hands::At4Spent())
         return "the AT4 is spent: let go of it to throw it away";
+    // The standalone M320 loaded by hand, fired or open: its trigger is its release (its hidden round keeps the game's count above none, as the AT4's).
+    if (hands::M320AloneNotReady())
+        return "the M320 is fired or open: its trigger is its release";
     // A tube shotgun with its shells by hand (shellload.h): its bolt handle held back (out of battery), or nothing to fire (no live shell chambered, or
     // its bolt held open). The game's count keeps its hidden round, which must never fire.
     if (hands::TubeBoltHeld())
@@ -3413,8 +3979,11 @@ const char* FireBlocked() {
         return "the shotgun has nothing to fire: a shell in, and the bolt home";
     // A gun with no magazine button: as the rifle, with its own empty chamber.
     if (skin::HeldByHand()) {
-        if (skin::MagazineOut())
+        // (weapon.txt "racklive": the round still in the chamber with the magazine out is fired like any other, then nothing.)
+        if (skin::MagazineOut() && !ammo::LiveInChamber())
             return "the magazine is out";
+        if (const char* why = hands::HeldBoltWhy())  // (a turn bolt by hand: bolt40.h)
+            return why;
         if (hands::HeldChamberEmpty())
             return "the chamber is empty: pull the lever";
         int loaded = 0, spare = 0;
@@ -3424,10 +3993,12 @@ const char* FireBlocked() {
     }
     if (!skin::RifleInHand())
         return nullptr;
-    if (skin::MagazineOut())
+    if (skin::MagazineOut() && !ammo::LiveInChamber())
         return "the magazine is out";
     if (reload::BoltBack())  // charge it first
         return "the bolt is locked back";
+    if (reload::ChamberEmpty())  // (home on nothing: its round thrown out by the handle, or fired with the magazine out)
+        return "the chamber is empty: pull the charging handle";
     int loaded = 0, spare = 0;
     if (ammo::MagazineSize() >= 5 && ammo::Get(loaded, spare) && loaded <= 1)
         return "the magazine is empty";
@@ -3442,6 +4013,8 @@ bool g_fireToldWhy = false;  // logged once a pull
 // nothing; the game's count still has its hidden round, which must never fire). Only ever set with the train pistol in
 // hand.
 bool g_fireHeldOff = false;
+inputrules::OneRound g_oneRound;       // the one round in the chamber with the magazine out: this pull's short presses
+const char* g_heldOffQuiet = nullptr;  // why it's held off where nothing says so in the log (weapon.txt "pulllog": WatchPull)
 // This pull of the trigger went to the game as its fire button (a shot, unless the game refused it), till the trigger's let go: a pump action's pull
 // that fired is held off without a word once the count sees the hull it left (every shot of the 870 said two "didn't fire" lines before, and the
 // runbook's check of a fresh pull refused read nothing).
@@ -3450,6 +4023,22 @@ bool g_pullSent = false;
 // way until the new trigger's let go; and the pull with no hand on the pistol grip, said once.
 int g_fireHandWas = 1;
 bool g_noFireHandTold = false;
+
+// The trigger while a gun drawn is in the hand before the game has it there, and the pull owed to it once it has (holsternow.h).
+holsternow::Fire NowFire(float leftPull, float rightPull) {
+    const float pull[2] = {leftPull, rightPull};
+    int rounds = -1, spare = 0;
+    if ((holsternow::g_trigger.phase == holsternow::Trigger::Phase::kOwed || holsternow::g_trigger.freshTill) && hands::KnifeHand() < 0) {
+        if (hands::TubeInHand())
+            rounds = ammo::TubeCount();  // (a tube shotgun's as the mod counts them)
+        else if (!(skin::LauncherInHand() ? ammo::LauncherGet(rounds, spare) : ammo::Get(rounds, spare)))
+            rounds = -1;
+    }
+    const holsternow::Fire f = holsternow::FireStep(holsternow::g_trigger, pull, rounds, GetTickCount64());
+    if (f.over)
+        Log("Holster now: the pull made as the gun was drawn went to the game for %llu ms (%d presses): %s", f.ms, f.presses, f.over);
+    return f;
+}
 
 // The game's fire button (g_fire's mapping, m): rightDown as that mapping's own read of the right trigger has it (its hysteresis), leftPull and
 // rightPull how far each trigger is pulled (0-1); whether the button's to be down. Sync's buttons give it the controllers' triggers; FireAlone a
@@ -3469,8 +4058,12 @@ bool FireButton(const Mapping& m, bool rightDown, float leftPull, float rightPul
     if (fireHand == 0)
         down = knifeprompt::TriggerDown(leftPull, m.down, g_fireTapAlone);  // (0.6 to press, 0.4 to let go; a knife's tap alone never lowers it)
     const float pull = fireHand == 0 ? leftPull : rightPull;
+    const holsternow::Fire drawn = NowFire(leftPull, rightPull);  // ("holsternow": a gun shown in the hand before the game has it there)
+    const bool sent = g_pullSent && drawn.fresh;  // (a tap made as the gun was drawn, let go of already and pressed for him still: one pull)
+    down = (down || (drawn.press && fireHand >= 0)) && !drawn.block;
     if (fireHand < 0 && down) {
-        if (!g_noFireHandTold)
+        // (The right on the grenade launcher's grip: that trigger is the launcher's, which says what it did itself.)
+        if (!g_noFireHandTold && !(launchers::Pick(freetune::M320Alone()) && hands::M320HeldBy() == 1))
             Log("Input: no hand on the rifle's pistol grip: the trigger doesn't fire");
         g_noFireHandTold = true;
         down = false;
@@ -3478,8 +4071,8 @@ bool FireButton(const Mapping& m, bool rightDown, float leftPull, float rightPul
         g_noFireHandTold = false;
     }
     if (fireHand != g_fireHandWas) {
-        if (pull >= 0.4f)
-            g_fireHeldOff = true;
+        if (pull >= 0.4f && !drawn.fresh)
+            g_fireHeldOff = true, g_heldOffQuiet = "it was pulled already as that hand took the gun (let go and pull again)";
         g_fireHandWas = fireHand;
         if (fireHand < 0)
             Log("Input: no trigger fires the rifle now: no hand on its pistol grip");
@@ -3493,7 +4086,10 @@ bool FireButton(const Mapping& m, bool rightDown, float leftPull, float rightPul
     // so down is the press past 0.6, and a trigger resting near 0.6 would end it with a dip and fire as it
     // came back over (the shot right after a rack).
     if (pull < 0.4f)
-        g_fireHeldOff = false, g_pullSent = false;
+        g_fireHeldOff = false, g_pullSent = false, g_heldOffQuiet = nullptr, g_oneRound = {};
+    g_pullSent = g_pullSent || sent;
+    if (drawn.holdOff)
+        g_fireHeldOff = true, g_heldOffQuiet = "it was pulled already as the gun was drawn (let go and pull again)";
     if (down && !g_fireHeldOff && (grenades::TriggerTaken(fireHand) || grenades::ThrowUnderway())) {
         // Grenades by hand (grenades.cpp, a frame old): that hand's trigger is at the grenade's ring (near it with the pin in, or hooking it), or the
         // game's own throw is under way with its grenade selected for it: held off until the trigger's let go, as the pistol's slide.
@@ -3508,6 +4104,7 @@ bool FireButton(const Mapping& m, bool rightDown, float leftPull, float rightPul
             "rounds change)");
     } else if (down && !g_fireHeldOff && hands::PistolDry()) {
         g_fireHeldOff = true;
+        gearsounds::PistolPulled(!g_pullSent);
         hands::PistolDryPull();
         Log("Input: the trigger didn't fire: nothing in the pistol's chamber (its rounds by hand)");
     } else if (down && !g_fireHeldOff && hands::TubeInHand() && ammo::TubeHiddenOut() && ammo::TubeCount() <= 1 && !hands::TubeDry()) {
@@ -3557,13 +4154,38 @@ bool FireButton(const Mapping& m, bool rightDown, float leftPull, float rightPul
             hands::TubeDryPull();
             Log("Input: the trigger didn't fire: nothing to fire in the shotgun (its shells by hand)");
         }
+    } else if (down && !g_fireHeldOff && hands::HeldBoltWhy()) {
+        // A turn bolt by hand (bolt40.h) not worked since the shot, or open: held off till the trigger's let go, so a trigger held through the bolt's work
+        // doesn't fire as it's turned down. The pull that fired, still held: without a word; a fresh pull is refused aloud.
+        g_fireHeldOff = true, g_heldOffQuiet = "it's the pull that fired, still held (work the bolt, then pull again)";
+        if (!g_pullSent)
+            Log("Input: the trigger didn't fire: %s", hands::HeldBoltWhy()), g_heldOffQuiet = nullptr;
+        gearsounds::RefusedPull(!g_pullSent);
+    } else if (down && !g_fireHeldOff && hands::HeldBoltWaits()) {
+        // Its bolt worked by hand faster than the game's own unseen cycle after the shot (only where that one isn't off): the shot waits for it.
+        static ULONGLONG s_saidAt = 0;
+        if (const ULONGLONG at = GetTickCount64(); at - s_saidAt > 1000) {
+            s_saidAt = at;
+            Log("Input: the trigger waits: the game's own bolt cycle after the last shot isn't over");
+        }
+        down = false;
     } else if (down && !g_fireHeldOff && hands::LauncherEmpty()) {
         // Held off until it's let go: held through the reload, the new rocket left as it locked, with no new pull.
-        g_fireHeldOff = true;
+        g_fireHeldOff = true, g_heldOffQuiet = "the launcher is empty (its rocket in by hand first)";
+        gearsounds::RefusedPull(!g_pullSent);
     } else if (down && !g_fireHeldOff && hands::At4Spent()) {
         // (The spent AT4 alike: a trigger still held from its shot, or pulled again, sends nothing till it's let go and pulled again.)
         g_fireHeldOff = true;
         Log("Input: the trigger didn't fire: the AT4 is spent (let go of it to throw it away)");
+        gearsounds::RefusedPull(!g_pullSent);
+    } else if (down && !g_fireHeldOff && hands::M320AloneNotReady()) {
+        // (The standalone M320 fired, open or swinging shut: a fresh pull is the index on the barrel's release, as the one under the rifle's; the pull that
+        // fired it, still held as the count falls, does nothing till it's let go.)
+        g_fireHeldOff = true;
+        if (!g_pullSent) {
+            m320::PressRelease();
+            Log("Input: the trigger pressed the M320's release (it isn't ready to fire)");
+        }
     }
     if (g_fireHeldOff)
         down = false;
@@ -3572,22 +4194,75 @@ bool FireButton(const Mapping& m, bool rightDown, float leftPull, float rightPul
         int loaded = 0, spare = 0;
         ammo::Get(loaded, spare);
         Log("Input: the trigger didn't fire: %s (%d rounds loaded, %d spare)", why, loaded, spare);
+        gearsounds::RefusedPull(!g_pullSent);
     }
     g_fireToldWhy = why != nullptr;
     if (why)
         down = false;
+    // (The one round in the chamber with the magazine out: one short press of the button a pull, inputrules.h.)
+    const bool wasDown = g_oneRound.down;
+    down = inputrules::OneRoundStep(g_oneRound, down, pull >= 0.4f && skin::MagazineOut() && ammo::LiveInChamber(), NowMs());
+    if (!down && wasDown && g_oneRound.wait)
+        Log("Input: the one round in the chamber (the magazine is out): the button up again after a short press (%d of this pull)", g_oneRound.presses);
     if (down)
         g_pullSent = true;
+    else if (drawn.press && fireHand >= 0)
+        holsternow::Refused(holsternow::g_trigger);  // (another rule's no: said once, not pressed again and again)
     return down;
 }
 
-XrVector2f Stick(XrSession session, XrAction action) {
+XrVector2f StickAsRead(XrSession session, XrAction action) {
     XrActionStateGetInfo get{XR_TYPE_ACTION_STATE_GET_INFO};
     get.action = action;
     XrActionStateVector2f state{XR_TYPE_ACTION_STATE_VECTOR2F};
     if (XR_FAILED(xrGetActionStateVector2f(session, &get, &state)) || !state.isActive)
         return {0.0f, 0.0f};
     return state.currentState;
+}
+// ... as play has it: at rest while a menu of the game's is up, and after it till it's back in the middle.
+XrVector2f Stick(XrSession session, XrAction action) {
+    const XrVector2f v = StickAsRead(session, action);
+    return g_menuGates.PassStick((unsigned long long)action, g_menuUp, v.x, v.y) ? v : XrVector2f{0.0f, 0.0f};
+}
+
+// The menus' keys this frame (menunav::Step). a, b: the right A and B as read (no B on the controller: the use button).
+void MenuStep(XrSession session, bool a, bool b) {
+    menunav::In in;
+    in.nowMs = GetTickCount64();
+    in.menu = g_menuUp;
+    if (in.menu) {
+        XrVector2f right = StickAsRead(session, g_turn);
+        if (g_turnOnPad) {
+            const xrprofiles::Pad pad = xrprofiles::PadTurn(right.x, right.y, g_rightClickNow, kJumpStickMost);
+            right = {pad.x, pad.y};
+        } else {
+            const XrVector2f left = StickAsRead(session, g_move);
+            in.lx = left.x, in.ly = left.y;
+        }
+        in.x = right.x, in.y = right.y;
+        in.a = a;
+        in.click = xrprofiles::HeldForRecenter(g_rightClickNow, g_turnOnPad, std::sqrt(right.x * right.x + right.y * right.y), kJumpStickMost);
+        in.b = b;
+        in.modifier = ModifierDown();
+    }
+    // (The laser last on VR SETTINGS: the sticks and A are the panel's, vrmenu.h; what was pressed there picks no row of the game's till it's let go.)
+    static bool s_panels = false;
+    const bool panel = in.menu && vrmenu::PanelHasStick();
+    s_panels = (in.a || in.click) && (panel || s_panels);
+    if (panel)
+        in.x = in.y = in.lx = in.ly = 0.0f;
+    if (panel || s_panels)
+        in.a = in.click = false;
+    const menunav::Out o = menunav::Step(g_menuNav, in);
+    const Sender who("a menu's button");
+    if (o.release)
+        SendKey(MenuKey(o.release), false);
+    if (o.press) {
+        SendKey(MenuKey(o.press), true);
+        static int s_said = 0;
+        if (s_said < 400 && ++s_said)
+            Log("Menu: %s (%s)%s", menunav::KeyWord(o.press), menunav::FromWord(o.from), s_said == 400 ? "; the rest not said" : "");
+    }
 }
 
 // The left stick's walk for a frame. The game walks along its own facing, which follows the gun, so the stick is turned by the head's angle from it
@@ -3601,19 +4276,45 @@ struct Walk {
     inputrules::MoveOut mo;
 };
 Walk WalkStick(XrSession session) {
-    XrVector2f move = Stick(session, g_move);
+    XrVector2f move = g_sprintThumb.on ? XrVector2f{0.0f, g_sprintThumb.forward} : Stick(session, g_move);  // (weapon.txt "sprintlatchtest")
+    if (vrmenu::PanelHasStick())
+        move = {0.0f, 0.0f};
     if (mountseat::Quiet(mountgun::kWalk))
         move = {0.0f, 0.0f};  // (in a gun's seat the left stick and W/A/S/D are the seat's throttle and yaw: nothing, and nothing walked under the head)
     Walk w;
+    pronelimit::g_stickX.store(move.x, std::memory_order_relaxed), pronelimit::g_stickY.store(move.y, std::memory_order_relaxed);  // (the walk measured: Walked)
     w.mo = inputrules::GameMove(move.x, move.y, g_moveTurn, g_climbNow);
+    if (float toX = 0.0f, toY = 0.0f; ladder::Approach(move.x, move.y, toX, toY))
+        w.mo = inputrules::GameMove(toX, toY, g_moveTurn, false);  // (a hand took a ladder: walked onto it, laddergrab.h)
+    // On a ladder (weapon.txt "ladderhands 1"): the stick's own forward up it, unturned by the head, or the hands' pull on its rungs (ladder.h).
+    if (ladder::Climbing()) {
+        w.mo = inputrules::GameMove(move.x, move.y, 0.0f, true);
+        w.mo.x = w.mo.gameX = 0.0f;
+        ladder::Stick(w.mo.gameY, w.mo.gameY);
+        w.mo.y = w.mo.gameY;
+    }
+    finalerun::Climb(g_climbNow, w.mo.y, w.mo.gameY, g_throttleRead, g_throttleSeen);  // (weapon.txt "climbhands": a climb on the Throttle by the hands)
     w.mx = w.mo.x;
     w.my = w.mo.y;
     headmove::NoteStick(w.mo.stickBusy);
     w.x = w.mo.gameX;
     w.y = w.mo.gameY;
-    if (float followX = 0.0f, followY = 0.0f; w.mo.followMay && headmove::FollowStick(followX, followY) && !mountseat::Quiet(mountgun::kWalk))
+    if (float followX = 0.0f, followY = 0.0f; w.mo.followMay && !g_menuUp && headmove::FollowStick(followX, followY) && !mountseat::Quiet(mountgun::kWalk))
         w.x = followX, w.y = followY;
     return w;
+}
+
+// Thunder Run's tank: the left stick its gas, brake and steering, the right one its turret (tankrun::Sticks); into want (W, S, A, D) with keys.
+void TankSticks(XrSession session, bool keys, bool* want) {
+    const XrVector2f left = Stick(session, g_move);
+    XrVector2f right = Stick(session, g_turn);
+    if (g_turnOnPad) {
+        const xrprofiles::Pad pad = xrprofiles::PadTurn(right.x, right.y, g_rightClickNow, kJumpStickMost);
+        right = {pad.x, pad.y};
+    }
+    if (crewrun::DroneSticks(right.x, right.y))  // (Thunder Run's drone: the right stick its camera's, the left one nothing, its walk quiet)
+        return;
+    tankrun::Sticks(left.x, left.y, right.x, right.y, keys, want);
 }
 
 // The stick walking with another window in front, said as it begins and ends.
@@ -3691,6 +4392,8 @@ XrResult SendBuzz(int side, const Pulse& p) {
     XrHapticActionInfo info{XR_TYPE_HAPTIC_ACTION_INFO};
     info.action = side ? g_hapticRight : g_hapticLeft;
     info.subactionPath = XR_NULL_PATH;
+    if (!(p.seconds > 0.0f))  // (BuzzStop's)
+        return xrStopHapticFeedback(g_session, &info);
     XrHapticVibration vibration{XR_TYPE_HAPTIC_VIBRATION};
     vibration.duration = static_cast<XrDuration>(std::llround(static_cast<double>(p.seconds) * 1e9));  // nanoseconds
     vibration.frequency = p.hertz > 0.0f ? p.hertz : XR_FREQUENCY_UNSPECIFIED;
@@ -3725,8 +4428,10 @@ DWORD WINAPI BuzzThread(LPVOID) {
             const Pulse p = g_buzzNext[side];
             g_buzzWaiting[side] = false;
             ReleaseSRWLockExclusive(&g_buzzLock);
-            if (waiting)
+            AcquireSRWLockExclusive(&g_buzzCall);
+            if (waiting && g_ready)
                 SendBuzz(side, p);
+            ReleaseSRWLockExclusive(&g_buzzCall);
         }
     }
 }
@@ -3754,7 +4459,8 @@ void BuzzFromWorker(double ms, const char* why) {
 // A hand's profile in use (Sync, as it changes): whether its buzz can work, said with what the runtime bound it to (a binding set by hand
 // in SteamVR may leave it out; that's no fault of the game's).
 void NoteBuzzProfile(int side, XrPath profile) {
-    g_buzzBound[side] = BuzzTaken(profile);
+    g_buzzBound[side] = BuzzTaken(profile, side);
+    buzzrun::NoteProfile(g_instance, side, profile);
     const XrAction action = side ? g_hapticRight : g_hapticLeft;
     if (profile == XR_NULL_PATH || action == XR_NULL_HANDLE)
         return;
@@ -3772,7 +4478,7 @@ void NoteBuzzProfile(int side, XrPath profile) {
         char name[XR_MAX_RESULT_STRING_SIZE] = "?";
         xrResultToString(g_instance, result, name);
         Log("Controllers: the %s hand's buzz: what it's bound to couldn't be read (%s)", hand, name);
-    } else if (count == 0) {
+    } else if (count == 0 && !buzzrun::NoSource(g_session, side, side ? g_fire : g_ads, {side ? g_squeezeRight : g_ejectLeft})) {
         Log("Controllers: the %s hand's buzz is bound to nothing (a binding set in SteamVR without it?)", hand);
         static bool s_said = false;  // (the launch report says it once: the fix is the same for both hands)
         if (!s_said) {
@@ -3781,11 +4487,10 @@ void NoteBuzzProfile(int side, XrPath profile) {
                 launchreport::Line("the controllers won't vibrate (no buzz on a shot, at a holster or a reload): Virtual Desktop's runtime (VDXR) "
                                    "gave the vibration no controller. Send this log; Start BF3 VR.bat (SteamVR) is the way meanwhile");
             else
-                launchreport::Line("the controllers won't vibrate (no buzz on a shot, at a holster or a reload): SteamVR's controller binding for this "
-                                   "game has no vibration in it, often one saved for another mod of this game. In SteamVR's settings, Controllers, "
-                                   "Manage Controller Bindings: pick this game and choose its default binding (this mod's own), then start the game again");
+                launchreport::Line("the controllers won't vibrate (no buzz on a shot, at a holster or a reload): this VR runtime gave the vibration no "
+                                   "controller. Send this log");
         }
-    } else {
+    } else if (count) {
         char name[XR_MAX_PATH_LENGTH] = "?";
         uint32_t length = 0;
         xrPathToString(g_instance, sources[0], sizeof(name), &length, name);
@@ -3793,10 +4498,31 @@ void NoteBuzzProfile(int side, XrPath profile) {
     }
 }
 
+// Each frame with the controllers read: a tick that waited for the last one's end (buzzplan.h), and the hello pulse as each hand is first up (once a
+// start: weapon.txt "buzzhello"), with what the runtime said to it.
+void BuzzStep() {
+    for (int side = 0; side < 2; ++side) {
+        float amplitude = 0.0f, seconds = 0.0f, hertz = 0.0f;
+        if (buzzrun::Due(side, amplitude, seconds, hertz))
+            input::BuzzAs(buzzplan::kAsIs, side, amplitude, seconds, hertz);
+    }
+    const int hands = HapticsMade() ? buzzrun::HelloDue(g_handTracked[0] && g_buzzBound[0], g_handTracked[1] && g_buzzBound[1]) : 0;
+    if (!hands)
+        return;
+    const XrAction haptics[2] = {g_hapticLeft, g_hapticRight};
+    XrResult results[2] = {XR_SUCCESS, XR_SUCCESS};
+    for (int side = 0; side < 2; ++side)
+        if (hands & (1 << side)) {
+            const buzzplan::Pulse p = buzzrun::HelloPulse(side);
+            results[side] = SendBuzz(side, {p.amplitude, p.seconds, p.hertz});
+        }
+    buzzrun::SayHello(g_instance, g_session, hands, haptics, results);
+}
+
 // The left hand's profile in use (Sync, as it changes): on the Frame, with the D-pad's right taken, what the runtime bound it to (a binding
 // set by hand in SteamVR may leave it out).
 void NoteEjectProfile(XrPath profile) {
-    static const XrPath frame = Path("/interaction_profiles/valve/frame_controller");
+    const XrPath frame = Path("/interaction_profiles/valve/frame_controller");
     if (profile == XR_NULL_PATH || profile != frame || !g_ejectBound || g_ejectLeft == XR_NULL_HANDLE)
         return;
     XrBoundSourcesForActionEnumerateInfo bound{XR_TYPE_BOUND_SOURCES_FOR_ACTION_ENUMERATE_INFO};
@@ -4151,6 +4877,25 @@ bool TapInteract(const char* why, const char** whyNot, char* key, size_t keySize
     return true;
 }
 
+bool TapWeaponLight(const char** whyNot, char* key, size_t keySize) {
+    const keybind::Out k = KeyNow(kScanT);
+    const char* no = !GameHasFocus()                                                                 ? "another window is in front"
+                     : !k.dik                                                                        ? "the game has no key for its light"
+                     : mountseat::Seated()                                                           ? "a gun's seat"
+                     : g_lightUntil || g_fireSelectUntil || g_selectScan || g_m320Shot != M320Shot::kIdle ? "another of the mod's keys is down"
+                                                                                                     : nullptr;
+    if (no) {
+        *whyNot = no;
+        return false;
+    }
+    if (key && keySize)
+        keybind::KeyName(k.dik, key, keySize);
+    const Sender who("the light and laser button");
+    SendKey(kScanT, true);
+    g_lightUntil = GetTickCount64() + lightbutton::kKeyMs;
+    return true;
+}
+
 void SetProfileExtensions(unsigned enabled) {
     g_profileExtensions = enabled;
 }
@@ -4158,6 +4903,7 @@ void SetProfileExtensions(unsigned enabled) {
 bool Init(XrInstance instance, XrSession session) {
     g_instance = instance;
     g_session = session;
+    buzzrun::SetVibration(config::Get().vibration);
     XrActionSetCreateInfo si{XR_TYPE_ACTION_SET_CREATE_INFO};
     strcpy_s(si.actionSetName, "gameplay");
     strcpy_s(si.localizedActionSetName, "Gameplay");
@@ -4226,6 +4972,7 @@ bool Init(XrInstance instance, XrSession session) {
             xrDestroyAction(left);
         }
     }
+    fingerfollow::MakeActions(instance, g_set);
     SuggestBindings();
 
     XrSessionActionSetsAttachInfo attach{XR_TYPE_SESSION_ACTION_SETS_ATTACH_INFO};
@@ -4259,6 +5006,38 @@ bool Init(XrInstance instance, XrSession session) {
     return true;
 }
 
+bool DropSession() {
+    LetGo(true);
+    g_ready = g_focused = false;
+    bool free = false;
+    for (int i = 0; i < 20 && !free; ++i)
+        if (!(free = TryAcquireSRWLockExclusive(&g_buzzCall) != 0))
+            Sleep(1);
+    if (!free)
+        return false;
+    ReleaseSRWLockExclusive(&g_buzzCall);  // (none begins one now: g_ready)
+    AcquireSRWLockExclusive(&g_buzzLock);
+    g_buzzWaiting[0] = g_buzzWaiting[1] = false;
+    ReleaseSRWLockExclusive(&g_buzzLock);
+    for (Mapping& m : g_buttons)
+        *m.action = XR_NULL_HANDLE;
+    for (XrAction* a : {&g_aim, &g_move, &g_turn, &g_reload, &g_ejectLeft, &g_hand, &g_aimHand, &g_squeeze, &g_calibrate, &g_thumbTouch, &g_squeezeRight, &g_thumbTouchRight,
+                        &g_hapticLeft, &g_hapticRight, &g_recenter})
+        *a = XR_NULL_HANDLE;
+    g_aimSpace = XR_NULL_HANDLE;
+    for (int i = 0; i < 2; ++i)
+        g_handSpaces[i] = g_aimHandSpaces[i] = XR_NULL_HANDLE, g_handTracked[i] = g_squeezeRead[i] = g_buzzBound[i] = false;
+    g_buzzProfileCount = 0;
+    buzzrun::Drop();
+    fingerfollow::Drop();
+    g_set = XR_NULL_HANDLE;
+    g_session = XR_NULL_HANDLE;
+    g_instance = XR_NULL_HANDLE;
+    g_xrLoss = {};
+    ++g_sessionsDropped;
+    return true;
+}
+
 // With the headset off or out of focus no controllers are read: the body's own walk and crouch (headmove.h) still go in
 // while the stand-in stands for the player (weapon.txt "standin 1"), for testing with nobody in the headset. The crouch only
 // under weapon.txt's "headtest": otherwise the head's last place is all there is, and it would be held for as long as the game's
@@ -4282,7 +5061,8 @@ void HeadMoveAlone() {
     float x = 0.0f, y = 0.0f;
     if (!walkQuiet)
         headmove::FollowStick(x, y);
-    pad::SetMove(x, y);
+    if (!g_sprintThumb.on)  // (SprintAlone's, next)
+        pad::SetMove(x, y);
 }
 
 // So too a film round's triggers (SetFilmTrigger; pull: each given since the last Sync, -1 if not): they alone work the game's fire button, by
@@ -4450,16 +5230,17 @@ bool DpadAsX(bool dpad, bool x, ULONGLONG now) {
 void AAsX(bool a, bool seated) {
     const ULONGLONG now = GetTickCount64();
     const bool qte = g_qteAwaitedNow || g_qteAnyLiveNow.load(std::memory_order_relaxed) || qtefight::GuardOn(g_fightGuard, now);
+    const bool event = qte && (!g_jumpAloneNow || qtefight::GuardOn(g_fightGuard, now));  // (a jump prompt's Space alone is none: A stays X's there)
     const bool elsewhere = seated || mountseat::InVehicle();
     const bool on = freetune::AEject() && hands::On();
     const int gripHand = hands::GripHandAwake();  // (-1 while free hands are dormant: empty hands, the knife, a gun with no profile, a launcher; A does nothing)
-    const ejectkey::Out e = ejectkey::StepA(g_aEject, a, on, g_aProfile, gripHand, qte, elsewhere);
+    const ejectkey::Out e = ejectkey::StepA(g_aEject, a, on, g_aProfile, gripHand, event, elsewhere);
     g_aPressNow = e.press;
     if (e.edge) {
         g_aSince = now;
         if (e.counts)
             Log("Input: A: X's job (the gun in the right hand by its pistol grip; Quest/Index)");
-        else if (on && g_aProfile && !qte && !elsewhere && hands::HoldsGun() && !hands::GunStowed())  // (only where it explains why nothing happened)
+        else if (on && g_aProfile && !event && !elsewhere && hands::HoldsGun() && !hands::GunStowed())  // (only where it explains why nothing happened)
             Log("Input: A: nothing, not X's (%s); the jump is the right stick's click",
                 gripHand == 0            ? "the gun is in the left hand"
                 : hands::GripHand() == 1 ? "free hands asleep: no profiled gun in the hands"
@@ -4598,6 +5379,9 @@ void XButton(bool x, ULONGLONG now) {
             Log("Input: X held with the shotgun: the game's own reload asked for (R in %llu ms, once its hidden round is out of the game's count)",
                 static_cast<unsigned long long>(kTubeRDelay));
         }
+    } else if (x && !g_xHeld && now - g_xSince >= kHoldForReload && pickups::GameWouldTake() == 0 && ammo::BoltByHold()) {
+        // A turn bolt by hand (weapon.txt bolt40) on the case it fired, and nothing for the game's own reload to put in: the hold has worked the bolt, no R.
+        g_xHeld = true;
     } else if (x && !g_xHeld && now - g_xSince >= kHoldForReload) {
         g_xHeld = true;
         PressR(true);  // until X is let go
@@ -4645,11 +5429,103 @@ void XButton(bool x, ULONGLONG now) {
         NotePick(-1);
 }
 
+// The two grips as just read, a controller's drop-out told from an opened hand (gripkeep.h; weapon.txt "gripkeep 1", off: as read).
+void KeepGrips() {
+    static gripkeep::State s_keep;
+    static ULONGLONG s_saidAt = 0;
+    static int s_unsaid = 0;
+    const gripkeep::Grip in[2] = {{g_leftSqueeze, g_squeezeRead[0], g_handFlags[0] != 0 || g_gripFromAim[0]},
+                                  {g_rightSqueeze, g_squeezeRead[1], g_handFlags[1] != 0 || g_gripFromAim[1]}};
+    const ULONGLONG now = GetTickCount64();
+    const gripkeep::Out out = gripkeep::Step(s_keep, playerfix::GripKeep(), now, in);
+    g_leftSqueeze = out.value[0], g_rightSqueeze = out.value[1];
+    g_squeezeRead[0] = out.read[0], g_squeezeRead[1] = out.read[1];
+    for (int i = 0; i < 2; ++i) {
+        if (out.say[i] == gripkeep::Say::kNone || out.say[i] == gripkeep::Say::kKept)
+            continue;
+        if (s_saidAt && now - s_saidAt < 2000) {
+            ++s_unsaid;
+            continue;
+        }
+        Log("Controllers: the %s grip read as let go in one frame (%s): kept closed %llu ms, then %s (%d more not said since the last line)",
+            i ? "right" : "left", !in[i].read || !in[i].placed || out.ms[i] > gripkeep::kBothMs + 50 ? "its controller gone" : "both at once",
+            out.ms[i], out.say[i] == gripkeep::Say::kBackAgain ? "closed as before" : "let go", s_unsaid);
+        s_saidAt = now;
+        s_unsaid = 0;
+    }
+}
+
+// The laser in the menus (vrmenu.h): both hands' aims, triggers, grips and the sticks to it, and the triggers and grips as play may have them back.
+// (read false: nobody's controllers are read, the menu shown all the same, for a film.)
+void MenuHands(XrSession session, XrSpace space, XrTime time, bool read = true) {
+    static XrTime s_last = 0;
+    read = read && vrmenu::Reads();  // (in play with no vignette nothing here is wanted: Windows and the runtime aren't asked)
+    vrmenu::Hands h;
+    h.ms = NowMs();
+    h.dt = s_last && time > s_last ? static_cast<float>(static_cast<double>(time - s_last) * 1e-9) : 0.0f;
+    s_last = time;
+    h.trigger[0] = g_leftTrigger, h.trigger[1] = g_rightTriggerNow;
+    h.grip[0] = g_leftSqueeze, h.grip[1] = g_rightSqueeze;
+    const bool focus = read && GameHasFocus(), up = menustate::Up();
+    if (focus) {
+        // (In a menu the sticks and A as read: play's own gates have them quiet there, menunav.h.)
+        h.left = up ? StickAsRead(session, g_move) : Stick(session, g_move), h.right = up ? StickAsRead(session, g_turn) : Stick(session, g_turn);
+        if (g_turnOnPad) {
+            const xrprofiles::Pad pad = xrprofiles::PadTurn(h.right.x, h.right.y, g_rightClickNow, kJumpStickMost);
+            h.right = {pad.x, pad.y};
+        }
+    }
+    h.scene = mountseat::Seated() || mountseat::Jet() != jetseat::Kind::kNone || tankrun::Driving() || g_qteCutscene.load(std::memory_order_relaxed);
+    if (up && focus) {
+        XrActionStateGetInfo get{XR_TYPE_ACTION_STATE_GET_INFO};
+        get.action = g_jump;
+        XrActionStateBoolean a{XR_TYPE_ACTION_STATE_BOOLEAN};
+        h.pick = XR_SUCCEEDED(xrGetActionStateBoolean(session, &get, &a)) && a.isActive && a.currentState;
+        for (int i = 0; i < 2; ++i) {
+            XrSpaceLocation at{XR_TYPE_SPACE_LOCATION};
+            const XrSpace aim = g_aimHandSpaces[i] != XR_NULL_HANDLE ? g_aimHandSpaces[i] : i ? g_aimSpace : XR_NULL_HANDLE;
+            constexpr XrSpaceLocationFlags kKnown = XR_SPACE_LOCATION_ORIENTATION_VALID_BIT | XR_SPACE_LOCATION_POSITION_VALID_BIT;
+            if (aim != XR_NULL_HANDLE && XR_SUCCEEDED(xrLocateSpace(aim, space, time, &at)) && (at.locationFlags & kKnown) == kKnown)
+                h.aim[i] = at.pose, h.there[i] = true;
+            else
+                h.there[i] = g_handTracked[i] && AimFromGrip(i, g_handPoses[i], h.aim[i]);
+        }
+    }
+    vrmenu::Step(h);
+    g_leftTrigger = h.trigger[0], g_rightTriggerNow = h.trigger[1];
+    g_leftSqueeze = h.grip[0], g_rightSqueeze = h.grip[1];
+    if (h.tick >= 0)
+        Buzz(h.tick, 0.15f, 0.012f);
+}
+
+// The pull of the trigger that fires, watched for one that comes to nothing (pulllog.h; weapon.txt "pulllog 1"): sent, the fire button down for it; said, a
+// rule has said why it isn't; why, for one nobody has.
+void WatchPull(bool sent, bool said, const char* why) {
+    static pulllog::State s_pull;
+    pulllog::In in;
+    in.now = GetTickCount64();
+    in.pull = hands::FireHand() == 0 ? g_leftTrigger : g_rightTriggerNow;
+    in.sent = sent;
+    in.said = said;
+    int spare = 0;
+    // (Only a gun whose count tells its shots: not a launcher's one rocket, which the mod keeps in the count, nor the knife.)
+    in.counted = hands::KnifeHand() < 0 && ammo::MagazineSize() >= 5 && ammo::Get(in.rounds, spare);
+    const pulllog::Out out = pulllog::Step(s_pull, in);
+    if (out.what == pulllog::What::kRefused)
+        Log("Input: the trigger didn't fire: %s (%d more such pulls not said since the last line)", why, out.unsaid);
+    else if (out.what == pulllog::What::kNoShot)
+        Log("Input: the trigger's press went to the game, but no round left the gun within %.1f s (%d rounds loaded; %d more such pulls not said since the "
+            "last line)",
+            pulllog::kShotMs / 1000.0, out.rounds, out.unsaid);
+}
+
 void Sync(XrSession session, XrSpace space, XrTime time) {
     g_aimTracked = false;
     const bool standingInBefore = g_standingIn;  // (the stand-in held the gun last frame: StandIn comes after Sync, in the frame's build; a film's pulls, below)
     KeepButtonsUp();  // (a release the game never saw: a lone one at a new soldier and as bf3 comes back to the front)
     KeepKeysUp();     // (a key's release Windows refused: sent again alone once a second till it goes)
+    menustate::Look(mountseat::Seated() || mountseat::InVehicle() || QteAnyLive() || QteFightLive() || QteKeyInPlay());  // (a menu of the game's up: menustate.h)
+    g_menuUp = menustate::Up() && g_menuButtonsOn.load(std::memory_order_relaxed);
     const bool filmPullBegins = FilmPullStep();  // (weapon.txt "filmtrigger": given as a film round's, below; a pull beginning is a fresh one: FilmPullFresh)
     BuzzCount();     // (the pulses' line once a second, whether or not one comes)
     const double seconds = static_cast<double>(time) * 1e-9;  // (the controllers' tracking record's clock)
@@ -4665,6 +5541,7 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
         NoteTracking(seconds, false);  // (not watched: no line)
         return;
     }
+    SprintTestStep();
     XrActiveActionSet active{g_set, XR_NULL_PATH};
     XrActionsSyncInfo sync{XR_TYPE_ACTIONS_SYNC_INFO};
     sync.countActiveActionSets = 1;
@@ -4694,11 +5571,16 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
         g_squeezeRead[0] = g_squeezeRead[1] = false;  // nor either grip read: free hands take nothing for a let-go meanwhile
         g_standingIn = false;
         NoteTracking(seconds, false);  // (not watched: the headset off or out of focus is no loss, no line)
+        MenuHands(session, space, time, false);
         HeadMoveAlone();
+        SprintAlone();  // (weapon.txt "sprintlatchtest": a run with nobody in the headset)
         QteAlone();  // (weapon.txt "qtetest": a quick-time event's press with nobody in the headset)
         KnifeAlone();  // (weapon.txt "knifetest": the knife's prompt's tap with nobody in the headset)
+        FireSelectStep(false, mountseat::Seated(), true);  // (weapon.txt "fireselecttest": likewise)
         PickPressStep(false, false, mountseat::Seated());  // (weapon.txt "pickpress": a pick's press with nobody in the headset; ReleaseAll lets its key go)
+        ChargeAlone(true);  // (weapon.txt "chargetest": a charge's placing with nobody in the headset)
         ZoomAlone();   // (weapon.txt "zoom 1" with nobody in the headset: the right mouse button held itself)
+        SnipeZoomAlone(filmPull);  // (the M40A5's, a film's other trigger: snipezoom.h)
         if (fireAlone && filmPullBegins)
             FilmPullFresh();  // (a film's pull beginning: a fresh pull, whatever a film dropped before it left set)
         if (fireAlone)
@@ -4712,12 +5594,19 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
         return;
     }
     g_focused = true;
+    BuzzStep();
     HandAloneButtons();  // (a test's button sent while the session was out of focus: its mapping's to let up from here)
+    ChargeAlone(false);
     g_scriptX = false;  // (a press under way goes on below as the D-pad's own)
+    if (g_sprintAloneDown || g_sprintAloneW)
+        SprintOver();  // (the test run's own keys likewise: its thumb goes on through the mappings)
     // The left hand's too: without it the D-pad, stick and left trigger do nothing.
     {
         static XrPath leftHand = Path("/user/hand/left"), leftProfile = XR_NULL_PATH;
         static bool logged = false;
+        static unsigned dropped = 0;
+        if (dropped != g_sessionsDropped)
+            dropped = g_sessionsDropped, leftHand = g_handPaths[0], leftProfile = XR_NULL_PATH, logged = false;
         XrInteractionProfileState left{XR_TYPE_INTERACTION_PROFILE_STATE};
         if (XR_SUCCEEDED(xrGetCurrentInteractionProfile(session, leftHand, &left)) &&
             (!logged || left.interactionProfile != leftProfile)) {
@@ -4734,6 +5623,9 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
     }
     // Which controller profile the runtime picked (it decides what each button does).
     static XrPath rightHand = Path("/user/hand/right"), profile = XR_NULL_PATH;
+    static unsigned dropped = 0;
+    if (dropped != g_sessionsDropped)
+        dropped = g_sessionsDropped, rightHand = g_handPaths[1], profile = XR_NULL_PATH;
     XrInteractionProfileState state{XR_TYPE_INTERACTION_PROFILE_STATE};
     if (XR_SUCCEEDED(xrGetCurrentInteractionProfile(session, rightHand, &state)) &&
         state.interactionProfile != profile) {
@@ -4744,7 +5636,10 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
             xrPathToString(g_instance, profile, sizeof(name), &length, name);
         Log("Controllers: the right hand's profile is %s", name);
         NoteBuzzProfile(1, profile);
-        static const XrPath touch = Path("/interaction_profiles/oculus/touch_controller"), index = Path("/interaction_profiles/valve/index_controller");
+        controlwords::NoteProfile(name);  // (which names its buttons have in the prompts)
+        tutorialrun::NoteProfile(name);
+        cardrun::NoteProfile(name);
+        const XrPath touch = Path("/interaction_profiles/oculus/touch_controller"), index = Path("/interaction_profiles/valve/index_controller");
         g_aProfile = profile != XR_NULL_PATH && (profile == touch || profile == index);
         const bool pad = profile && xrprofiles::TurnsOnPad(name);
         if (pad && !g_turnOnPad)
@@ -4752,6 +5647,7 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
                 "its middle it jumps, held there %.0f s it recenters",
                 inputrules::kRecenterHoldMs / 1000.0);
         g_turnOnPad = pad;
+        g_haveB = !std::strstr(name, "vive_controller") && !std::strstr(name, "motion_controller");
     }
 
     XrSpaceLocation location{XR_TYPE_SPACE_LOCATION};
@@ -4868,7 +5764,7 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
         g_rightClickNow = held;
         const ULONGLONG now = GetTickCount64();
         {
-            XrVector2f turnNow = Stick(session, g_turn);
+            XrVector2f turnNow = StickAsRead(session, g_turn);
             if (g_turnOnPad) {
                 const xrprofiles::Pad pad = xrprofiles::PadTurn(turnNow.x, turnNow.y, held, kJumpStickMost);
                 turnNow = {pad.x, pad.y};
@@ -4880,15 +5776,24 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
             // (On a turning trackpad only a click held in its middle counts towards the recenter: one held at its edge turns. A stick's, every one.)
             in.forRecenter = xrprofiles::HeldForRecenter(held, g_turnOnPad, in.push, kJumpStickMost);
             in.cutscene = g_qteCutscene.load(std::memory_order_relaxed);
-            in.standing = stance::Standing(g_stanceState, StanceRead(g_pose), now);
+            if (filmrun::Skippable())
+                in.cutscene = true;  // (a film on its screen: skipped as a quick click is let go, so one held recenters it and skips nothing)
+            in.standing = stance::Standing(g_stanceState, StanceRead(g_pose), now) && !tankrun::Driving();
             in.frameMs = g_clickFrameAt && time > g_clickFrameAt ? static_cast<float>(static_cast<double>(time - g_clickFrameAt) / 1e6) : 0.0f;
             g_clickFrameAt = time;
-            const inputrules::ClickOut out = inputrules::StepClick(g_click, in);
+            inputrules::ClickOut out = inputrules::StepClick(g_click, in);
+            out.jump = MenuGate(g_recenter, held || out.jump) && out.jump;  // (a click of a menu's: no jump, nor as it's let go; held, it recenters)
             if (out.recenter) {
                 g_recenterWanted.store(true, std::memory_order_relaxed);
+                tutorialrun::NoteRecentered();
                 Log("Input: the right stick's click held %.1f s: the view recentered", inputrules::kRecenterHoldMs / 1000.0);
             }
-            if (out.jump) {
+            g_tankClick = out.jump && tankrun::Driving();
+            if (filmrun::Skippable())
+                g_tankClick = false;  // (a film on its screen: its skip, whatever seat waits behind it)
+            if (g_tankClick) {
+                // (the tank's thermal camera as it's let go: tankrun::Press)
+            } else if (out.jump) {
                 g_stickJumpUntil = now + inputrules::kJumpPressMs;
                 if (out.late == inputrules::ClickWhy::kNone && !out.afterMs)
                     Log("Input: the right stick clicked: a jump");
@@ -4897,7 +5802,7 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
                 else
                     Log("Input: the right stick clicked: a jump as it was let go, %llu ms after the press (%s: held, it recenters with no jump)", out.afterMs,
                         out.late == inputrules::ClickWhy::kNotStanding ? "crouched or prone: the game's jump stands the soldier up"
-                        : out.late == inputrules::ClickWhy::kCutscene  ? "a cutscene's camera"
+                        : out.late == inputrules::ClickWhy::kCutscene  ? filmrun::Skippable() ? "a film on its screen: its skip" : "a cutscene's camera"
                                                                        : "the stick moving as the click went down");
             } else if (out.no == inputrules::ClickNo::kPushed) {
                 Log("Input: the right stick clicked while pushed %.0f%% over (half or more: a crouch, prone or a turn): no jump", out.push * 100.0f);
@@ -4930,6 +5835,26 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
                                     std::isfinite(rightTrigger.currentState)
                                 ? rightTrigger.currentState
                                 : 0.0f;
+        g_leftTrigger = MenuGate(g_ads, g_leftTrigger > menunav::kPulled, true) || g_leftTrigger <= menunav::kPulled ? g_leftTrigger : 0.0f;
+        g_rightTriggerNow = MenuGate(g_fire, g_rightTriggerNow > menunav::kPulled, true) || g_rightTriggerNow <= menunav::kPulled ? g_rightTriggerNow : 0.0f;
+        {   // (what the hands held as the pause menu came up they hold on, however the grips are let go in it: menunav.h's StepGrip)
+            const bool paused = g_menuUp && menustate::Paused();
+            const ULONGLONG at = GetTickCount64();
+            g_leftSqueeze = menunav::StepGrip(g_menuGrips[0], paused, g_squeezeRead[0], g_leftSqueeze, at);
+            g_rightSqueeze = menunav::StepGrip(g_menuGrips[1], paused, g_squeezeRead[1], g_rightSqueeze, at);
+        }
+        KeepGrips();  // (a drop-out of a controller is no let-go of its grip: weapon.txt "gripkeep 1")
+        MenuHands(session, space, time);
+        fingerfollow::Read(session, space, time);  // (the fingers' touches)
+        {   // (each thumb by all it touches as one, still while its stick is pushed: thumbstill.h, weapon.txt "thumbstill". A turning trackpad only clicked.)
+            const XrVector2f left = StickAsRead(session, g_move), right = g_turnOnPad && !held ? XrVector2f{0.0f, 0.0f} : StickAsRead(session, g_turn);
+            const XrAction onStick[2] = {g_thumbTouch, g_thumbTouchRight};
+            const float push[2] = {std::hypot(left.x, left.y), std::hypot(right.x, right.y)}, pull[2] = {g_leftTrigger, g_rightTriggerNow}, squeeze[2] = {g_leftSqueeze, g_rightSqueeze};
+            const bool empty[2] = {hands::HandBare(0), hands::HandBare(1)};
+            bool thumbs[2] = {g_leftThumb, g_rightThumb};
+            fingerfollow::Thumbs(session, onStick, push, pull, squeeze, empty, time, thumbs);
+            g_leftThumb = thumbs[0], g_rightThumb = thumbs[1];
+        }
         // The reach test's squeezes (line 6) and paths, each grip as just read.
         NoteReachSqueeze(0, seconds);
         NoteReachSqueeze(1, seconds);
@@ -4938,6 +5863,8 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
     }
 
     if (!GameHasFocus()) {
+        if (playerfix::PullLog())
+            WatchPull(false, false, "another window is in front of the game, so its clicks go nowhere (click the game's window)");
         XHoldStep(g_handTracked[0], g_handTracked[1] || g_aimTracked);  // (a test's X held is cut short: ReleaseAll lets X go, nothing tapped)
         PickPressStep(g_handTracked[0], g_handTracked[1] || g_aimTracked, false);  // (a test's pick refused, said: the game isn't in front)
         ReleaseAll();
@@ -4947,6 +5874,8 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
         if (behind) {
             const Walk walk = WalkStick(session);
             pad::SetMove(walk.x, walk.y);
+            if (tankrun::Driving())
+                TankSticks(session, false, nullptr);
         } else {
             headmove::NoteStick(false);
         }
@@ -4954,6 +5883,45 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
         return;
     }
     SayWalkBehind(false);
+
+    // Going Hunting's jet seats (mountseat::Jet, jetseat.h; weapon.txt "jetseat 0": none): the triggers, the left stick's flicks and its click routed for
+    // the seat (jetseat::RouteButtons: Quest's controllers have all of them), the fire and the pod's zoom through their mappings below, the taps here.
+    const jetseat::Kind jet = mountseat::Jet();
+    {
+        jetseat::ButtonsIn in;
+        if (jet != jetseat::Kind::kNone) {
+            in.rightTrigger = takeoffrun::Trigger(1, g_rightTriggerNow, g_rightSqueeze);  // (a fist's rests while a thumbs up may start the takeoff)
+            in.leftTrigger = takeoffrun::Trigger(0, g_leftTrigger, g_leftSqueeze);
+            in.leftClick = JetButtonNow(session, g_sprint);
+            const XrVector2f left = Stick(session, g_move);
+            in.leftX = left.x, in.leftY = left.y;
+        }
+        g_jetRoute = jetseat::RouteButtons(g_jetButtons, jet, in);
+        JetTapsUp(jet == jetseat::Kind::kNone);
+        if (g_jetRoute.flares)
+            TapJetKey(0);
+        if (g_jetRoute.camera)
+            TapJetKey(1);
+        if (g_jetRoute.weaponKey >= 1 && g_jetRoute.weaponKey <= 3)
+            TapJetKey(1 + g_jetRoute.weaponKey), jetcalm::g_weapon.store(g_jetRoute.weaponKey, std::memory_order_relaxed);
+    }
+
+    // Thunder Run's tank (tankrun.h, tankseat.h; weapon.txt "tankseat 0": none): its buttons; the fire and the boost through their mappings below.
+    const bool tank = tankrun::Driving();
+    {
+        tankrun::Controls in;
+        if (tank) {
+            in.rightTrigger = g_rightTriggerNow, in.leftTrigger = g_leftTrigger;
+            in.a = JetButtonNow(session, g_jump), in.x = JetButtonNow(session, g_reload), in.leftClick = JetButtonNow(session, g_sprint);
+            in.rightClick = g_tankClick;
+        }
+        tankrun::Press(in, &TankKey);
+        if (crewrun::Listens()) {  // (the drone's use key; what's held as a seat is left rests on foot till it's let go)
+            const XrVector2f left = Stick(session, g_move), right = Stick(session, g_turn);
+            crewrun::Controls(static_cast<double>(GetTickCount64()) / 1000.0, g_rightTriggerNow, g_leftTrigger, g_leftSqueeze, g_rightSqueeze, left.x, left.y,
+                              right.x, right.y);
+        }
+    }
 
     // A quick-time event's press (qte.h): a fresh squeeze of either grip presses the keys and buttons the game awaits (version 1: every prompt's, in a
     // scripted moment).
@@ -4965,7 +5933,9 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
     g_qteMapKeys = qteMerged;
     // In a gun's seat (mountseat.h, mountgun::Quiet; only with weapon.txt "mountgun 1"): every mapping but the fire and the use button held up (the seat's quiet list: G, the
     // jump and the stick's click, the head's crouch, the sprint, the picks, the zoom), the fire by the seat's own rule.
-    const bool seated = mountseat::Seated();
+    // And in Going Hunting's jet seats alike (mountseat::Jet: everything but the fire, the use button and the pod's zoom held up; the fire and the zoom the
+    // seat's routing's, jetseat::RouteButtons; the use button's E as ever).
+    const bool seated = mountseat::Seated() || jet != jetseat::Kind::kNone || tank;
     // A film's pulls (weapon.txt filmtrigger, a free hands round's) work the fire button here too, by FireAlone's rules, while the stand-in holds the gun
     // with neither controller tracked and weapon.txt forceheadless 1 (the headset awake on its sensor with nobody in it, and nothing handed to it:
     // inputrules::FilmPullFocusedOff); anyone holding a controller, the right trigger's own as ever. Said as it begins and ends (once a second at most).
@@ -4996,6 +5966,7 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
             Log("Input: a film's trigger pulled with the session focused works nothing: %s", filmFireOff);
         }
     }
+    bool aAsRead = false, useAsRead = false;  // the right A and the use button likewise (the menus': menunav.h)
     bool bAsRead = false;  // B (the crouch mapping's own button) as read this frame, before any rule's use of it: the pause menu's (pausemenu.h)
     for (Mapping& m : g_buttons) {
         XrActionStateGetInfo get{XR_TYPE_ACTION_STATE_GET_INFO};
@@ -5016,8 +5987,18 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
             down = XR_SUCCEEDED(xrGetActionStateBoolean(session, &get, &state)) && state.isActive &&
                    state.currentState;
         }
+        if (m.action == &g_fire && vrmenu::Owns(1)) {
+            down = false;  // (the laser's, or still down from a menu: nothing of play's)
+            g_rightTrigger.store(0.0f, std::memory_order_relaxed);
+        }
         if (m.action == &g_crouch)
             bAsRead = down;
+        if (m.action == &g_jump)
+            aAsRead = down;
+        if (m.action == &g_use)
+            useAsRead = down;
+        const bool trigger = m.action == &g_fire || m.action == &g_ads;
+        down = trigger ? down && !MenuHeld(*m.action) : MenuGate(*m.action, down);  // (a menu's presses are no play's: menunav.h's Gates)
         if (m.action == &g_jump) {
             AAsX(down, seated);  // (the right A, read through the jump action: X's with the gun in the right hand by its pistol grip on the Touch and the
             down = false;        // Index, otherwise nothing; never the jump's: the jump mapping's down is set below from the right stick's click alone)
@@ -5027,6 +6008,10 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
             // (A film's pulls with the session focused: FireAlone's rules, in a gun's seat the seat's own: FilmFireDown. The knife's tap waits meanwhile:
             // the stand-in holds a gun.)
             down = FilmFireDown(m, filmPull);
+        } else if (m.action == &g_fire && jet != jetseat::Kind::kNone) {
+            down = g_jetRoute.fire;  // (the right trigger, both jet seats: the left mouse button, the game's EIAFire)
+        } else if (m.action == &g_fire && tank) {
+            down = tankrun::Fire();
         } else if (m.action == &g_fire && seated) {
             // (Either trigger, its grip squeezed: mountgun::FireStep. Nothing of the held guns' rules applies to the seat's gun, nor the knife's: no
             // knife is up in a seat.)
@@ -5034,6 +6019,14 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
             down = mountseat::FireDown(trigger, squeeze);
         } else if (m.action == &g_fire) {  // (the grenade launcher's shot, the hand on the rifle's pistol grip, what holds it off or stops it)
             down = FireButton(m, down, g_leftTrigger, g_rightTrigger.load(std::memory_order_relaxed));
+            const bool pulled = down;
+            down = charges::FireNow(down);  // (a charge the game's weapon in the player's hands: only its placing's own tap fires, charges.h)
+            if (playerfix::PullLog())  // (nothing said of a pull in a menu, the laser's click, nor of one with a charge in the hands)
+                WatchPull(down, (g_fireHeldOff && !g_heldOffQuiet) || g_fireToldWhy || g_noFireHandTold || menustate::Up() || MenuHeld(*m.action) || pulled != down,
+                          g_fireHeldOff && g_heldOffQuiet ? g_heldOffQuiet
+                          : g_m320Shot != M320Shot::kIdle ? "a grenade of the launcher under the barrel is on its way"
+                          : hands::TubeInHand()           ? "the shotgun isn't ready for it yet (the game's own pump, or its count)"
+                                                          : "the mod held it off (no rule has said why)");
             // A prompt on the game's Fire with the knife up (knifeprompt.h): the trigger's own press as it is, and either grip's squeeze taps the same
             // button.
             knifeDown = KnifeStep(down) && !down;
@@ -5048,10 +6041,26 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
             down = false;
         // weapon.txt "zoom 1": the game's zoom held (the Stinger locks only zoomed; a test before
         // raising the tube to the eye does it, 2026-10-31).
-        if (m.action == &g_ads && (g_holdZoom.load(std::memory_order_relaxed) || skin::LauncherZoomWanted()))
+        if (m.action == &g_ads && (g_holdZoom.load(std::memory_order_relaxed) || skin::LauncherZoomWanted() || charges::AltTap()))
             down = true;
+        if (m.action == &g_ads) {  // (Night Shift's M40A5: the game's own zoom, which its first signal waits for: snipezoom.h)
+            const float trigger[2] = {std::max(g_leftTrigger, filmPull[0]), std::max(g_rightTrigger.load(std::memory_order_relaxed), filmPull[1])};
+            down = SnipeZoomWanted(trigger) || down;
+        }
+        if ((m.action == &g_fire || m.action == &g_ads) && crewrun::FireHeld())
+            down = false;  // (a trigger held since a tank's seat)
+        if (trigger && MenuHeld(*m.action))
+            down = false;  // (a trigger held since a menu)
         if (seated && m.action != &g_fire && m.action != &g_use)
             down = false;
+        if (m.action == &g_ads && tank)
+            down = tankrun::Zoom(down) && !menustate::Up();  // (the left trigger held: the tank's own zoom, pressed and pressed again by the mod: tankzoom.h)
+        if (m.action == &g_sprint && tank)
+            down = tankrun::Boost();
+        else if (m.action == &g_sprint)
+            down = SprintKept(down, seated || jet != jetseat::Kind::kNone);  // (weapon.txt "sprintlatch 1": one click keeps it)
+        if (m.action == &g_ads && jet == jetseat::Kind::kPod)
+            down = podrun::ZoomDown(g_jetRoute.zoom);  // (the pod seat's left trigger held, or weapon.txt podzoom's presses: the right mouse button, the game's EIAZoom; the back seat's is the flares)
         if (m.action == &g_sprint && down)
             g_sprintAt = GetTickCount64();
         if (m.action == &g_sprint)
@@ -5069,6 +6078,7 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
                 slotkeys::Stop(g_slotKeys);
             else
                 SlotKeysStep(down);
+            FireSelectStep(down, mountseat::Quiet(mountgun::kWeaponKeys), false);  // (B tapped: the fire mode, weapon.txt "fireselect 1")
             clutchKey = !seated && stance::ClutchHeld(g_stanceState);
             const ULONGLONG at = GetTickCount64();
             // (Held on only if the head's own key was down last frame: the mapping's key as last left, m.down, which everything let go lets go too
@@ -5085,11 +6095,15 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
             // Windows' Start menu over the game. Down already, no Escape is sent: pausemenu.h's Modifier.)
             if (down && !m.down && pausemenu::EscapeDown(g_pause) && pausemenu::Modifier(KeyNow(kScanCtrl).dik))
                 down = false;
+            if (down && !m.down && g_menuUp)
+                down = false;  // (nor in a menu, whose way back is Escape: once it's gone)
         }
         if (m.action == &g_jump)
             down = ejectkey::JumpMappingDown(GetTickCount64() < g_stickJumpUntil, seated);  // (the right stick's short click, never in a seat; A never)
         if (m.action == &g_jump)
             g_jumpDownNow = down;  // (the stance's belief: a jump stands the soldier up, stance.h)
+        if (m.action == &g_jump && seated && filmrun::Skippable())
+            down = g_stickJumpUntil > GetTickCount64();  // (a film on its screen: the same click its skip there too, filmrun.h)
         // The weapon's pick, at its press (PickAsked: a press long enough to take, the way back known for Y and Touch's button; none while the gun lies
         // on the ground or flies into a hand, the left's too: free hands draw it there only while it's the game's weapon, and put away at its place,
         // holsters' hands::GunStowed, it may be picked: a pick then goes into the right hand, Pick). Its slot by slotkeys.h's rules (LauncherSlot).
@@ -5122,6 +6136,10 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
         const bool qteDown = QteButton(m, qteMerged);
         if (qteDown)  // (past every rule of play above: the moment is the game's, and it's let go the frame the press ends)
             down = true;
+        if (m.action == &g_fire || m.action == &g_ads)
+            down = vrmenu::Mouse(m.action == &g_fire, down);  // (a menu up: the laser's click, else nothing)
+        if (fightgap::Give(g_fightGap, QteKeyOf(m), down && m.down))
+            Press(m, true);  // (held back between a fight's prompts, still held as the game awaits it)
         if (down != m.down) {
             const bool film = filmFire && m.action == &g_fire && !qteDown;
             const Sender who(qteDown ? "the grips' quick-time press"
@@ -5140,6 +6158,8 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
             g_headCrouchDown = m.down && !clutchKey;  // (the head's crouch-and-hold down: the stick's change waits for it to be let go, stance.h; not the
                                                       // stick's own, which stance.h keeps itself)
     }
+    if (!g_haveB && g_menuButtonsOn.load(std::memory_order_relaxed))  // (no B: in a menu the use button is its tap and its hold; in play Windows Mixed Reality's right trackpad's click, which does nothing else)
+        bAsRead = g_menuUp ? useAsRead : aAsRead;
     // weapon.txt "pickpress": a test's pick through the buttons' own (PickAsked), only with neither controller tracked (this frame's own read).
     PickPressStep(g_handTracked[0], g_handTracked[1] || g_aimTracked, seated);
 
@@ -5148,11 +6168,12 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
         g_selectScan = 0;
     }
     PauseStep(bAsRead);  // (B held 1.5 s: the game's pause menu)
+    MenuStep(session, aAsRead, bAsRead);  // (the sticks, A, the click and B tapped in the game's menus)
 
     XrActionStateGetInfo getX{XR_TYPE_ACTION_STATE_GET_INFO};
     getX.action = g_reload;
     XrActionStateBoolean xState{XR_TYPE_ACTION_STATE_BOOLEAN};
-    bool x = (XR_SUCCEEDED(xrGetActionStateBoolean(session, &getX, &xState)) && xState.isActive &&
+    bool x = MenuGate(g_reload, XR_SUCCEEDED(xrGetActionStateBoolean(session, &getX, &xState)) && xState.isActive &&
               xState.currentState) ||
              g_aPressNow;  // (the right A while it's X's: AAsX, A read through the jump action above; a real X as X itself is)
     ULONGLONG now = GetTickCount64();
@@ -5169,10 +6190,10 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
             XrActionStateGetInfo getE{XR_TYPE_ACTION_STATE_GET_INFO};
             getE.action = g_ejectLeft;
             XrActionStateBoolean eState{XR_TYPE_ACTION_STATE_BOOLEAN};
-            dpad = XR_SUCCEEDED(xrGetActionStateBoolean(session, &getE, &eState)) && eState.isActive && eState.currentState;
+            dpad = MenuGate(g_ejectLeft, XR_SUCCEEDED(xrGetActionStateBoolean(session, &getE, &eState)) && eState.isActive && eState.currentState);
         }
         // (In a gun's seat neither: no magazine out, no R. mountgun::Quiet's reload key.)
-        const bool quiet = mountseat::Quiet(mountgun::kReloadKey);
+        const bool quiet = mountseat::Quiet(mountgun::kReloadKey) || g_menuUp;
         x = DpadAsX(!quiet && (dpad || hands::ScriptEject()), !quiet && x, now);
     }
     XButton(x, now);
@@ -5191,6 +6212,10 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
     const bool analog = config::Get().analogMove && focus && pad::SetMove(gameX, gameY);
     const bool keys = focus && !analog;
     bool want[4] = {keys && mo.y > 0.5f, keys && mo.y < -0.5f, keys && mo.x < -0.5f, keys && mo.x > 0.5f};
+    if (tank)
+        TankSticks(session, keys, want);
+    if (finalerun::ClimbW(g_climbNow && focus, gameY, g_throttleRead, g_throttleSeen))
+        want[0] = true;  // (weapon.txt "climbkey": a climb the stick doesn't reach)
     NoteClimb(mo, gameY, analog, g_moveTurn);
     for (int i = 0; i < 4; ++i) {
         if (want[i] != g_moveKeys[i].down) {
@@ -5200,13 +6225,31 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
     }
     // The forward the game's given (its throttle: the sprint stands the soldier only with it over half): the stick's, or W's whole.
     g_forwardNow = analog ? gameY : want[0] ? 1.0f : want[1] ? -1.0f : 0.0f;
+    g_stickWalksNow = std::fabs(gameX) > 0.2f || std::fabs(gameY) > 0.2f;
 
     XrVector2f rightStick = Stick(session, g_turn);
     if (g_turnOnPad) {  // (a trackpad's place only while it's clicked away from its middle: xrprofiles::PadTurn)
         const xrprofiles::Pad pad = xrprofiles::PadTurn(rightStick.x, rightStick.y, g_rightClickNow, kJumpStickMost);
         rightStick = {pad.x, pad.y};
     }
-    g_stickTurn = rightStick.x;  // turned in UpdateTurn
+    if (tutorialrun::Teaching())
+        tutorialrun::NoteSticks(Stick(session, g_move), rightStick);
+    if (cardplay::Listens())
+        NoteCardPads(session, Stick(session, g_move), rightStick);
+    g_stickTurn = jet != jetseat::Kind::kNone ? 0.0f : rightStick.x;  // turned in UpdateTurn (never in the jet's seats: below)
+    jetlook::g_stick.store(rightStick.x, std::memory_order_relaxed);  // (the back seat's two looks before the takeoff by the stick too)
+    if (tank)
+        g_stickTurn = 0.0f;  // (the turret's: TankSticks)
+    if (crewrun::TurnHeld())
+        g_stickTurn = 0.0f;  // (held since a tank's seat)
+    // Going Hunting's jet: the right stick through the pad's right stick in the pod seat, and in the back seat with weapon.txt "jethead 0" (the game's own
+    // curves and limits on it, unturned); at rest otherwise, the head turning the back seat's look (mountseat::JetLook).
+    if (jet == jetseat::Kind::kPod || (jet == jetseat::Kind::kBack && !mountseat::JetHead())) {
+        short lookX = 0, lookY = 0;
+        if (jet != jetseat::Kind::kPod || !podrun::Stick(rightStick.x, rightStick.y, lookX, lookY))  // (the pod's own map: weapon.txt podstick)
+            jetseat::LookStick(rightStick.x, rightStick.y, lookX, lookY);
+        pad::SetLook(lookX, lookY);
+    }
     // In a gun's seat the stick's down and up do nothing (the level locks the stance, and X is the seat's countermeasures): taken as a cutscene's, a change
     // under way given up, nothing pressed. In a vehicle's seat the player controls the same (mountseat::InVehicle, by seatfix: the Humvee's seat by default; the stance
     // isn't read there, and X is a vehicle's countermeasures: the jet's, a tank's).
@@ -5239,6 +6282,8 @@ void WatchPose() {
     // (The player's own character whenever its physics was read and proved by its vtable, its poses read or not (Miss::kValues, kData): the knife's
     // real swing passes it by; 0 with no soldier or no physics, and the swing then strikes no character: knifestrike.h's kSelfUnknown.)
     g_playerPhysics.store(g_pose.physics, std::memory_order_relaxed);
+    if (ladder::On() || ladder::Climbing())
+        ladder::Note(ladder::ReadNow(PoseReader(), ladder::On() ? g_pose.physics : 0));  // (weapon.txt "ladderhands": the game's ladder state)
 }
 
 int OnFoot() {
@@ -5271,6 +6316,14 @@ bool QteFightLive() {
     return g_qteFightNow.load(std::memory_order_relaxed);
 }
 
+bool QteFightHolds() {
+    return QteFightLive() && (!sceneendsrun::g_fightOver.load(std::memory_order_relaxed) || QteKeyAwaited());
+}
+
+bool QteFightOver() {
+    return QteFightLive() && !QteFightHolds();
+}
+
 bool QteAnyLive() {
     return g_qteAnyLiveNow.load(std::memory_order_relaxed);
 }
@@ -5286,6 +6339,8 @@ void SetQte(int version) {
                        : version == 1 ? "in a scripted moment a fresh squeeze of either grip holds down every key a quick-time event may name (weapon.txt qte 1)"
                                       : "the grips answer no quick-time events (weapon.txt qte 0)");
 }
+
+int QteVersion() { return g_qteVersion.load(std::memory_order_relaxed); }
 
 void SetQteMash(bool on) {
     if (g_qteMash.exchange(on) != on)
@@ -5366,6 +6421,14 @@ void SetPauseButton(bool on) {
                : "does nothing (weapon.txt pausebutton 0): Escape on the keyboard opens the game's pause menu");
 }
 
+void SetMenuButtons(bool on, bool guard) {
+    if (g_pauseGuardOn.exchange(guard) != guard)
+        Log("Input: B held in the middle of a fight %s", guard ? "opens no pause menu the first time (weapon.txt pauseguard 1, the default)" : "opens the pause menu too (weapon.txt pauseguard 0)");
+    if (g_menuButtonsOn.exchange(on) != on)
+        Log("Input: the game's menus %s", on ? "by the sticks, A, the right stick's click and B (weapon.txt menubuttons 1, the default)"
+                                             : "by the mouse and the keyboard alone (weapon.txt menubuttons 0); B held as before");
+}
+
 void SetKnifeSwing(int mode, float metresPerSecond) {
     mode = mode < knifeswing::kModeOff ? knifeswing::kModeOff : mode > knifeswing::kModeAll ? knifeswing::kModeAll : mode;
     const float on = knifeswing::ClampOn(metresPerSecond);
@@ -5374,7 +6437,9 @@ void SetKnifeSwing(int mode, float metresPerSecond) {
     if (modeWas == mode && onWas == on)
         return;
     if (mode == knifeswing::kModeOff)
-        Log("Knife: a swing presses nothing (weapon.txt knifeswing 0, the default): the trigger and the grips as ever");
+        Log(stabprompt::g_off.load(std::memory_order_relaxed)
+                ? "Knife: a swing presses nothing, at a prompt on Fire neither (weapon.txt knifeswing 0): there the trigger and the grips"
+                : "Knife: a swing presses nothing but at a prompt on Fire (no knifeswing line, the real swings off): there a stab, the trigger and the grips");
     else
         Log("Knife: a swing of the knife's hand past %.1f m/s (the controller's own speed, a straight path of 8 cm in 0.12 s, once a swing, the knife up "
             "0.5 s first) %s (weapon.txt knifeswing %d); each move of that hand said as it ends",
@@ -5417,6 +6482,10 @@ bool PickBusy() {
 
 bool QteKeyAwaited() {
     return g_qteAwaitedNow;
+}
+
+bool QteOwnKeyAwaited() {
+    return g_qteOwnAwaitedNow;
 }
 
 void StartQteTest(float seconds, bool heldThroughout) {
@@ -5508,6 +6577,7 @@ void UpdateTurn(bool direct) {
     // alone would have sent it to the mouse). On foot and in every other seat exactly today's.
     const mountgun::StickRoute route = mountgun::RouteStick(mountseat::State(), direct, x);
     SetMouseTurn(route.mouse);
+    pronelimit::NoteMouseTurn(TurnAmount(route.mouse) > 0.0f ? route.mouse : 0.0f, GetTickCount64());  // (such a turn is his own, no scene's: pronelimit.h)
     g_directTurn = route.turn;
     if (route.direct && TurnAmount(x) > 0.0f)
         NoteTurning();
@@ -5521,6 +6591,20 @@ bool TakeRecenter() {
     return g_recenterWanted.exchange(false, std::memory_order_relaxed);
 }
 
+// Recentered: the room's own axes turned and moved, and no hand did. What SteadyHand remembers is of the old room, so the first reading in the new one looked like a slip of the
+// tracking as big as the recenter ("jumped 60 degrees and 44 cm in a frame ... taken out", the roof gun's rides of 2026-12-23): both hands, and what they held, slid to their
+// place for half a second or more, and a mounted gun turned 31 degrees with them. Forgotten here, the next reading is simply where the hand is. (How the aim lies on the grip is
+// the controller's own and stays.) Recenter calls it, just before this frame's Sync.
+void RoomMoved() {
+    for (SteadyState& s : g_steady) {
+        SteadyState fresh;
+        fresh.aimTurnOnGrip = s.aimTurnOnGrip;
+        fresh.aimAtOnGrip = s.aimAtOnGrip;
+        fresh.haveAimOnGrip = s.haveAimOnGrip;
+        s = fresh;
+    }
+}
+
 float TakeTurn() {
     const double now = NowMs();
     double elapsed = now - g_lastTake;
@@ -5528,11 +6612,14 @@ float TakeTurn() {
     if (elapsed < 0.0 || elapsed > 50.0)
         elapsed = 1000.0 / 72.0;  // after a pause, one frame's worth
     const float once = -g_turnBy.exchange(0.0f) * 0.01745329f;  // weapon.txt "turnby", on top of the stick's
-    const float amount = TurnAmount(g_directTurn);
+    static snapturn::State s_snap;
+    if (const float snap = vrmenu::SnapDegrees(); snap > 0.0f && !mountseat::Seated())  // (VR SETTINGS, TURN: SNAP; a seat's gun turns as ever)
+        return once - snapturn::Step(s_snap, g_directTurn, snap) * 0.01745329f;
+    const float amount = vrmenu::PanelHasStick() ? 0.0f : TurnAmount(g_directTurn);
     if (amount == 0.0f)
         return once;
     // Left is positive; the stick to the right turns right.
-    const float radians = amount * config::Get().turnDegrees * 0.01745329f * static_cast<float>(elapsed / 1000.0);
+    const float radians = amount * vrmenu::TurnDegrees(config::Get().turnDegrees) * 0.01745329f * static_cast<float>(elapsed / 1000.0);
     return (g_directTurn > 0.0f ? -radians : radians) + once;
 }
 
@@ -5657,6 +6744,12 @@ unsigned long long GameReloadSince() {
     return g_rLetGoAt ? GetTickCount64() - g_rLetGoAt : ~0ULL;
 }
 
+unsigned long long GameReloadOnlySince() {
+    if (g_rDown && !g_rForPickup && !g_rForPrompt)
+        return 0;
+    return g_reloadRLetGoAt ? GetTickCount64() - g_reloadRLetGoAt : ~0ULL;
+}
+
 unsigned long long PickupRSince() {
     if (g_rDown && g_rForPickup)
         return 0;
@@ -5722,6 +6815,18 @@ bool SelectSlot(int slot) {
     return true;
 }
 
+bool ChargeKey(int slot) {
+    const WORD scan = slotkeys::ScanOfKey(slotkeys::KeyOfSlot(slot));
+    const char* why = !scan ? "no key of the game's for it" : !GameHasFocus() ? "bf3 isn't in front" : g_m320Shot != M320Shot::kIdle ? "the grenade launcher's shot is under way" : nullptr;
+    if (why) {
+        Log("Input: slot %d's key not pressed for a charge: %s", slot, why);
+        return false;
+    }
+    HoldSelect(scan);
+    Log("Input: key %d held for a charge (slot %d)", slotkeys::KeyOfSlot(slot), slot);
+    return true;
+}
+
 bool GrenadeKey(bool down, const char* by) {
     if (!down) {
         if (g_grenadeKey) {
@@ -5772,15 +6877,57 @@ bool HandVelocity(int hand, float* linear, float* angular) {
     return true;
 }
 
+static bool BuzzOut(buzzplan::Kind kind, int side, float amplitude, float seconds, float hertz, float scale);  // (what the four below share: whether it went out)
+
 void Buzz(int side, float amplitude, float seconds, float hertz) {
-    if (side < 0 || side > 1 || !std::isfinite(amplitude) || !std::isfinite(seconds) || amplitude <= 0.0f || seconds <= 0.0f)
+    BuzzAs(buzzplan::kTick, side, amplitude, seconds, hertz);
+}
+
+void BuzzAs(buzzplan::Kind kind, int side, float amplitude, float seconds, float hertz) {
+    BuzzOut(kind, side, amplitude, seconds, hertz, kind == buzzplan::kShot ? buzzplan::g_shotScale.load(std::memory_order_relaxed) : 1.0f);
+}
+
+void BuzzBy(float scale, int side, float amplitude, float seconds) {
+    BuzzOut(buzzplan::kTick, side, amplitude, seconds, 0.0f, scale);
+}
+
+bool BuzzBeat(int side, float amplitude, float seconds, float hertz, float scale) {
+    return BuzzOut(buzzplan::kBeat, side, amplitude, seconds, hertz, scale);
+}
+
+void BuzzStop(int side) {
+    if (side < 0 || side > 1 || !g_ready || !g_focused || !g_buzzBound[side] || !HapticsMade())
         return;
-    g_buzzAsked[side].fetch_add(1, std::memory_order_relaxed);
+    if (!g_buzzFromWorker) {
+        SendBuzz(side, {});
+        return;
+    }
+    AcquireSRWLockExclusive(&g_buzzLock);
+    g_buzzNext[side] = {};
+    g_buzzWaiting[side] = true;
+    ReleaseSRWLockExclusive(&g_buzzLock);
+    SetEvent(g_buzzWake);
+}
+
+bool FireButtonHeld() {
+    for (const Mapping& m : g_buttons)
+        if (m.action == &g_fire)
+            return m.down;
+    return false;
+}
+
+static bool BuzzOut(buzzplan::Kind kind, int side, float amplitude, float seconds, float hertz, float scale) {
+    if (side < 0 || side > 1 || !std::isfinite(amplitude) || !std::isfinite(seconds) || amplitude <= 0.0f || seconds <= 0.0f)
+        return false;
+    if (kind != buzzplan::kAsIs)  // (a tick that waited was counted as it was asked for)
+        g_buzzAsked[side].fetch_add(1, std::memory_order_relaxed);
     BuzzCount();
     if (!g_ready || !g_focused || !g_buzzBound[side] || !HapticsMade()) {
         g_buzzWhyNot.store(!g_ready ? 0 : !g_focused ? 1 : !g_buzzBound[side] ? 2 : 3, std::memory_order_relaxed);
-        return;
+        return false;
     }
+    if (!buzzrun::Take(side, kind, amplitude, seconds, hertz, scale))  // (made one this controller really plays; or it waits for the last tick's end: BuzzStep)
+        return false;
     g_buzzSent[side].fetch_add(1, std::memory_order_relaxed);
     Pulse p;
     p.amplitude = std::fmin(amplitude, 1.0f);
@@ -5792,7 +6939,7 @@ void Buzz(int side, float amplitude, float seconds, float hertz) {
         g_buzzWaiting[side] = true;
         ReleaseSRWLockExclusive(&g_buzzLock);
         SetEvent(g_buzzWake);
-        return;
+        return true;
     }
     const double start = NowMs();
     SendBuzz(side, p);
@@ -5819,6 +6966,7 @@ void Buzz(int side, float amplitude, float seconds, float hertz) {
         snprintf(why, sizeof(why), "%d calls over %.1f ms", kBuzzHitches, kBuzzHitchMs);
         BuzzFromWorker(took, why);
     }
+    return true;
 }
 
 void SetStandIn(bool on, float pitchDegrees, float yawDegrees, const float* shift) {
@@ -5942,6 +7090,18 @@ bool Sprinting() {
                                           g_stanceChangedAt.load(std::memory_order_relaxed));
 }
 
+bool StickWalks() {
+    return g_stickWalksNow;
+}
+
+bool JumpDown() {
+    return g_jumpDownNow;
+}
+
+bool SprintHeld() {
+    return g_sprintDownNow && g_forwardNow > stance::kSprintForward;
+}
+
 void SetSteadyHands(bool on) {
     g_steadyHands = on;
 }
@@ -5988,11 +7148,12 @@ void StandIn(const XrPosef& head) {
     pitch += g_standInUp.load(std::memory_order_relaxed);
     const XrQuaternionf turn{0.0f, std::sin(yaw / 2), 0.0f, std::cos(yaw / 2)};
     const XrQuaternionf tilt{std::sin(pitch / 2), 0.0f, 0.0f, std::cos(pitch / 2)};
-    const XrQuaternionf level = Mul(turn, tilt);
+    XrQuaternionf level = Mul(turn, tilt);
     const XrVector3f hold{kStandInAim.x + g_standInShift[0].load(std::memory_order_relaxed),
                           kStandInAim.y + g_standInShift[1].load(std::memory_order_relaxed),
                           kStandInAim.z + g_standInShift[2].load(std::memory_order_relaxed)};
-    const XrVector3f at = Rotate(level, hold);
+    XrVector3f at = Rotate(level, hold);
+    solidfuzzrun::GunHand(yaw, level, at);  // (weapon.txt "solidfuzz", tests only)
     g_aimPose.orientation = level;
     g_aimPose.position = {head.position.x + at.x, head.position.y + at.y, head.position.z + at.z};
     g_aimTracked = true;
@@ -6024,6 +7185,12 @@ void StandIn(const XrPosef& head) {
     g_standingIn = true;
 }
 
+bool KnifeStandsAside() {
+    pickups::UsePoint up;
+    knifeprompt::Prompt p;
+    p.targeted = pickups::UseTarget(up), p.entity = up.entity, p.action = up.action;
+    return g_qteAwaitedNow || g_qteFightNow.load(std::memory_order_relaxed) || knifeprompt::OnFire(p);
+}
 bool StandingIn() {
     return g_standingIn;
 }

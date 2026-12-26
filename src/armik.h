@@ -42,7 +42,12 @@ struct Params {
     // The wrist's range (degrees): flexion, extension, radial, ulnar deviation (the right's ulnar 55:
     // the game's own grip bends it 50.7 degrees).
     float flex = 70.0f, ext = 65.0f, radial = 25.0f, ulnar = 40.0f;
-    float maxTwist = 150.0f * kDeg;   // beyond it the shares hold; back only after a whole turn
+    float maxTwist = 150.0f * kDeg;   // beyond it the shares hold
+    // Wound up: the twist counts on from frame to frame, and a hand taken back over the shoulder swings the elbow's way round under it: it went on counting past the arm's own
+    // range and stayed held at its end till a whole turn back, the hand right and the sleeve round the other way, the wrist between them wrung thin (Dima's in Comrades, the
+    // owner, 2026-12-22: "Why does it look so fucked up?"). Further than this it's the same turn the other way round, 150 degrees at most, eased over at so much a frame.
+    // (0: never, as before.)
+    float wound = 210.0f * kDeg, unwindStep = 25.0f * kDeg;
     float swivelStep = 12.0f * kDeg;  // the elbow's way turns at most this a frame
     // The elbow's reach limit (metres; 0: none, as every gloved solve is). A wrist bent past its range turns the forearm by the hand alone, off the shoulder-elbow-wrist
     // triangle, and its elbow end goes wherever the hand says, however far from where an arm has its elbow. With this above 0 the elbow end stays within this of the
@@ -59,6 +64,7 @@ struct State {
     float pole[3] = {};
     float twist = 0.0f;
     float azimuth = 0.0f;
+    float over = 0.0f;  // of a turn unwound (Params::wound): what the frames still have of it
 };
 
 struct Result {
@@ -281,16 +287,24 @@ inline void Solve(const float* hand, const float* shoulder, const float* out, co
         while (phi - state.twist < -kPi)
             phi += 2 * kPi;
     }
+    state.over = std::fabs(state.over) <= p.unwindStep ? 0.0f : state.over - std::copysign(p.unwindStep, state.over);
+    const bool wound = p.wound > 0.0f && std::fabs(phi) > p.wound;
+    const float was = state.twist + state.over;
+    if (wound)
+        phi -= std::copysign(2 * kPi, phi);
     r.twistHeld = std::fabs(phi) > p.maxTwist;
     phi = std::clamp(phi, -p.maxTwist, p.maxTwist);
+    if (wound)
+        state.over = was - phi;
     state.twist = phi;
     state.have = true;
     r.twist = phi;
     // Each frame takes {f0, n0, b0} onto {f1, n1, b1} turned about f1 by its share of the twist, the
     // wrist joint landing on the hand's.
+    const float shown = phi + state.over;
     for (int s = 0; s < 3; ++s) {
         float n[3], b[3];
-        Turn(f1, phi * p.share[s], n1, n), Turn(f1, phi * p.share[s], b1, b);
+        Turn(f1, shown * p.share[s], n1, n), Turn(f1, shown * p.share[s], b1, b);
         float* m = r.frame[s];
         for (int i = 0; i < 3; ++i)
             for (int j = 0; j < 3; ++j)

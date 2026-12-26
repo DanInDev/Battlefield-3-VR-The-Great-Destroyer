@@ -16,16 +16,19 @@
 //       levels' FOVs (17.2, 40); the M416's ACOG the same 4x and 15
 //   g4  the line (skin.cpp's rows, src/lensaxes.h as scopezoom's shader reads it): HeldSight's gunsLine off by default, as before (the rows measured
 //       along the gun's z keep it), on in the ACOG's row and the RX01's, and weapon.txt "sightsline 1" sets it for every row (0, the default, as
-//       before); on the G3A3 the ACOG's lens and its bullets' start one line; the RX01's glass its bullets' line; the AKS-74u's Kobra: by default its dot
+//       before), the SG 553 for every sight on it (its own line moved: tools/sightrowstest.cpp s5 has its EoTech's dot and its rounds); on the G3A3 the
+//       ACOG's lens and its bullets' start one line; the RX01's glass its bullets' line; the AKS-74u's Kobra: by default its dot
 //       lies 7.3 mrad off its bullets' line, as it always did, with "sightsline 1" on it and its glass showing what's round it; the ACOG's marks' middle
 //       showing what's along its bullets' line, its axes as before; the reflex axes only for a reflex sight's row, never by the magnifying asked for
 //       (the M416's ACOG at "scopepower 1.1" keeps a magnified sight's); with no fall every axis the gun's, bit for bit
-//   g5  the RX01's lens by the gun: drawn where its row is measured (the G3A3's, 2026-12-02, the runbook's R3), refused on every other gun (a gun with no
-//       row refused with its own reason, never another gun's dot; the registration in skin.cpp), and on the G3A3 too till weapon.txt "rx01lens 1" (off
-//       by default: R5 films it first); the G3A3's row the run's numbers, its dot baked across on its middle (on its line within 0.5 mrad; as measured,
-//       5.2 mm right of it, it would sit 31 mrad off); the bake the one scopemarks.ps1 makes (kKobraBright and kAcog's dark lines made again from their
-//       dumps to 6e-6 of slope); the RX01's bake along the zoomed view's own forward: along z it is that bake to the bit, tilted by the gun's up with the
-//       eye on the dot's line it puts the dot's middle on the view's line; with an eye where it's expected, a dot on the line
+//   g5  the RX01's lens by the gun: drawn where it has a row (the G3A3's, measured 2026-12-02, the runbook's R3; the UMP-45's, the G36C's, the SG 553's and
+//       the P90's, worked out from the game's data, then measured, 2026-12-16: tools/sightrowstest.cpp s2), refused on every other gun (a gun with no row
+//       with its own reason, never another gun's dot; the registration in skin.cpp), and on those five too till weapon.txt "rx01lens 1" (off by default: R5
+//       films it first); each row's line its gun's sights' (the G3A3's, its zoomed view's own, within a degree, the others' to 0.01); the G3A3's row the
+//       run's numbers, its dot baked across on its middle (on its line within 0.5 mrad; as measured, 5.2 mm right of it, it would sit 31 mrad off); the bake the one
+//       scopemarks.ps1 makes (kKobraBright and kAcog's dark lines made again from their dumps to 6e-6 of slope); the RX01's bake along the zoomed view's
+//       own forward: along z it is that bake to the bit, tilted by the gun's up with the eye on the dot's line it puts the dot's middle on the view's line;
+//       with an eye where it's expected, a dot on the line
 //   g6  the Kobra's marks' projection: the game's own 6.314 (FOV 18, read off its draw on the AKS-74u, K1), as the game's data has it on every Kobra the
 //       campaign gives (unlocks.tsv: 18; the UMP-45's own 19, given by no level; the DAO-12's none of its own); kKobra's reach that bake's
 //   g7  which row a shared own draw is (src/sightpick.h, as skin.cpp's SightOwnRow): at a change from a Kobra's gun to an RX01's, the RX01's glass is the
@@ -47,10 +50,13 @@
 
 #include "../src/acog.h"
 #include "../src/aimrules.h"
+#include "../src/g36crows.h"
 #include "../src/g3a3sights.h"
 #include "../src/lensaxes.h"
+#include "../src/p90rows.h"
 #include "../src/rx01.h"
 #include "../src/scopemarks.h"
+#include "../src/sg553rows.h"
 #include "../src/sightmodels.h"
 #include "../src/sightpick.h"
 
@@ -348,6 +354,13 @@ bool HeldKindRow(const std::vector<std::string>& skin, unsigned body, float& up,
             return true;
     }
     return false;
+}
+// How far a gun's sights' line falls (its kHeldKinds row's up): out of its row above, or of its own header where the row names it.
+bool UpOf(const std::vector<std::string>& skin, unsigned body, float& up) {
+    float sights[3] = {};
+    if (body == g36crows::kBody || body == sg553rows::kBody || body == p90rows::kBody)
+        return up = body == g36crows::kBody ? g36crows::kUp : body == sg553rows::kBody ? sg553rows::kUp : p90rows::kUp, true;
+    return HeldKindRow(skin, body, up, sights);
 }
 int Count(const std::vector<std::string>& lines, const std::string& text) {
     int n = 0;
@@ -799,18 +812,20 @@ int main(int argc, char** argv) {
         const int defaultOff = Count(skin, "    bool gunsLine = false;"), defaultOn = Count(skin, "bool gunsLine = true;"),
                   acogRow = Count(skin, "{acog::kFibre[1][0], acog::kFibre[1][1], 0}}, true},"),
                   rxRow = Count(skin, "{{rx01::kRing[0], rx01::kRing[1], 0}, {}}, true, rx01::MarksOn, rx01::WhyNot}"),
-                  either = Count(skin, "const bool gunsLine = sight.gunsLine || g_sightsLineAll.load(std::memory_order_relaxed);"),
+                  either = Count(skin, "const bool gunsLine = sight.gunsLine || g_sightsLineAll.load(std::memory_order_relaxed) || EotechRow(sight, kind.bodyIndices) ||"),
+                  onSg553 = Count(skin, "kind.optIn == kOptInSg553;"),
                   fallBy = Count(skin, "const float fall = gunsLine ? std::tan(kind.up * 3.14159265f / 180.0f) : 0.0f;"),
-                  word = Count(skin, "std::strstr(line, \"sightsline\")"), offAgain = Count(skin, "int sightsLine = 0;"),
-                  set = Count(skin, "g_sightsLineAll.exchange(sightsLine != 0)"), startsOff = Count(skin, "std::atomic<bool> g_sightsLineAll{false};");
+                  word = Count(skin, "std::strstr(line, \"sightsline\")"), offAgain = Count(skin, "int sightsLine = kSightWordsOnByDefault;"),
+                  set = Count(skin, "g_sightsLineAll.exchange(sightsLine != 0)"), startsOff = Count(skin, "std::atomic<bool> g_sightsLineAll{kSightWordsOnByDefault};");
         std::snprintf(what, sizeof(what),
                       "g4 skin.cpp: HeldSight's gunsLine off by default (%d, on by default %d), as before; on in %d of the %d rows of before; on in the ACOG's (%d) and the RX01's (%d); "
-                      "weapon.txt \"sightsline 1\" every row's (read %d, off unless a line says so %d %d, set %d), the lens's fall by either (%d %d); the G3A3's row up "
+                      "weapon.txt \"sightsline 1\" every row's (read %d, off unless a line says so %d %d, set %d; \"eotechline 1\" the EoTech's on a gun with its row), every "
+                      "row's on the SG 553 (%d), the lens's fall by any of them (%d %d); the G3A3's row up "
                       "%.2f, sights at (%.4f %.4f %.3f); the AKS-74u's up %.2f",
-                      defaultOff, defaultOn, rowsOn, rowsBefore, acogRow, rxRow, word, offAgain, startsOff, set, either, fallBy, g3Up, g3Sights[0], g3Sights[1], g3Sights[2],
-                      aksUp);
+                      defaultOff, defaultOn, rowsOn, rowsBefore, acogRow, rxRow, word, offAgain, startsOff, set, onSg553, either, fallBy, g3Up, g3Sights[0], g3Sights[1],
+                      g3Sights[2], aksUp);
         Check(rows && defaultOff == 1 && defaultOn == 0 && rowsBefore == 7 && rowsOn == 0 && acogRow == 1 && rxRow == 1 && word == 1 && offAgain == 1 && startsOff == 1 && set == 1 &&
-                  either == 1 && fallBy == 1,
+                  either == 1 && onSg553 == 1 && fallBy == 1,
               what);
         // The ACOG on the G3A3: its eyepiece on the frame (its socket plus acog.h's), the lens along its gun's line (ScopeLens: z less tan(up) times y) and its
         // bullets' start (HeldShotLine through that glass) one line; along the gun's z the chevron would stand off them.
@@ -925,38 +940,39 @@ int main(int argc, char** argv) {
                     "magnified");
     }
 
-    // ---- g5: the RX01's lens refused while unmeasured; the bake ----
+    // ---- g5: the RX01's lens refused where it has no row; the bake ----
     {
-        // By the gun: on the guns that carry an RX01 and the mod holds (the G3A3, Uprising's; the UMP-45, Comrades' police; the AKS-74u), its marks
-        // only where that gun's row is measured, else why not; a gun's marks its own row's, never another's. Today: no row measured anywhere.
+        // By the gun: on the guns that carry an RX01 and the mod holds (the G3A3, Uprising's; the UMP-45, the G36C, the SG 553 and the P90 of Comrades'
+        // police; the AKS-74u), its marks only where that gun's row is known, else why not; a gun's marks its own row's, never another's. The five are
+        // measured, the AKS-74u has none.
         struct Carrier {
             const char* name;
             unsigned body;
+            rx01::Known known;
         };
-        const Carrier carriers[] = {{"G3A3", 23064}, {"UMP-45", 19314}, {"AKS-74u", 17991}};
-        bool byGun = true, anyMeasured = false;
+        const Carrier carriers[] = {{"G3A3", 23064, rx01::Known::kMeasured},           {"UMP-45", 19314, rx01::Known::kMeasured},
+                                    {"G36C", g36crows::kBody, rx01::Known::kMeasured}, {"SG 553", sg553rows::kBody, rx01::Known::kMeasured},
+                                    {"P90", p90rows::kBody, rx01::Known::kMeasured},   {"AKS-74u", 17991, rx01::Known::kNot}};
+        bool byGun = true, asSaid = true;
         std::string said;
         for (const Carrier& c : carriers) {
             const rx01::OnGun* row = rx01::On(c.body);
-            const bool measured = row && row->eyeMeasured && rx01::kColourMeasured;
+            const bool known = row && rx01::HasEye(*row) && rx01::kColourMeasured;
+            asSaid = asSaid && (row ? row->known : rx01::Known::kNot) == c.known;
             const scopemarks::Marks* marks = rx01::MarksOn(c.body);
             const char* why = rx01::WhyNot(c.body);
             bool zeros = true;
             if (row)
                 for (const scopemarks::Vertex& v : rx01::kDots[rx01::IndexOf(row)])
                     zeros = zeros && v.x == 0.0f && v.y == 0.0f;
-            anyMeasured = anyMeasured || measured;
-            byGun = byGun && (measured ? marks == &rx01::kMarks[rx01::IndexOf(row)] && !why && !zeros
-                                       : !marks && why && std::strlen(why) > 20 && (!row || row->eyeMeasured || zeros));
-            said += std::string(said.empty() ? "" : "; ") + c.name + (row ? " (its row" : " (no row") + (measured ? ", measured): drawn" : "): refused, \"") +
-                    (why ? why : "") + (measured ? "" : "\"");
+            byGun = byGun && (known ? marks == &rx01::kMarks[rx01::IndexOf(row)] && !why && !zeros
+                                    : !marks && why && std::strlen(why) > 20 && (!row || rx01::HasEye(*row) || zeros));
+            said += std::string(said.empty() ? "" : "; ") + c.name + (row ? " (its row, " : " (no row") +
+                    (!row ? "" : row->known == rx01::Known::kMeasured ? "measured" : row->known == rx01::Known::kWorkedOut ? "worked out" : "not known") +
+                    (known ? "): drawn" : "): refused, \"") + (why ? why : "") + (known ? "" : "\"");
         }
-        // (A gun with no row says so, not the unmeasured row's words: while both are refused, their reasons differ.)
-        const char* g3Why = rx01::WhyNot(23064);
-        const char* umpWhy = rx01::WhyNot(19314);
-        const bool ownWords = !g3Why || !umpWhy || std::strcmp(g3Why, umpWhy) != 0;
         std::snprintf(what, sizeof(what), "g5 the RX01's lens by the gun: %s", said.c_str());
-        Check(byGun && ownWords, what);
+        Check(byGun && asSaid && std::size(rx01::kOnGuns) == 5, what);
         const std::vector<std::string> skin = Lines(src + "\\skin.cpp");
         const int row = Count(skin, "rx01::kRadius, rx01::kPower, nullptr, {}, {{rx01::kRing[0], rx01::kRing[1], 0}, {}}, true, rx01::MarksOn, rx01::WhyNot}"),
                   name = Count(skin, "\"ACOG\", \"RX01\""), refused = Count(skin, "if (const char* why = SightRefused(sight, kind.bodyIndices)) {"),
@@ -969,17 +985,19 @@ int main(int argc, char** argv) {
         Check(row == 1 && name == 1 && refused == 1 && once == 1 && marks == 1 && power == 1, what);
         float g3Up = 0.0f, g3Sights[3] = {};
         HeldKindRow(skin, 23064, g3Up, g3Sights);
-        // A measured row's forward taken as it came: within a degree of its gun's sights' line (the zoomed view looks along the aim), or it was misread.
+        // The G3A3's forward is its zoomed view's, as it came: within a degree of its gun's sights' line (the zoomed view looks along the aim), or it was
+        // misread. Every other row's is that line.
         for (const rx01::OnGun& g : rx01::kOnGuns) {
-            if (!g.eyeMeasured)
+            if (!rx01::HasEye(g))
                 continue;
-            float up = 0.0f, sights[3] = {};
-            const bool known = HeldKindRow(skin, g.body, up, sights);
+            float up = 0.0f;
+            const bool known = UpOf(skin, g.body, up);
             const float t = std::tan(Rad(up)), fl = std::sqrt(g.forward[0] * g.forward[0] + g.forward[1] * g.forward[1] + g.forward[2] * g.forward[2]);
             const float cosine = (-t * g.forward[1] + g.forward[2]) / (std::sqrt(1.0f + t * t) * fl);
             const float off = std::acos(std::min(1.0f, cosine)) * 180.0f / kPi;
-            std::snprintf(what, sizeof(what), "g5 the RX01's measured forward on the %s %.2f degrees off its gun's sights' line (up %.2f)", g.gun, off, up);
-            Check(known && off < 1.0f, what);
+            const bool g3a3 = g.body == 23064;
+            std::snprintf(what, sizeof(what), "g5 the RX01's line on the %s%s %.3f degrees off its gun's sights' line (up %.2f)", g.gun, g3a3 ? " (its zoomed view's, as read)" : "", off, up);
+            Check(known && off < (g3a3 ? 1.0f : 0.01f), what);
         }
 
         // Its bake from the zoomed view's own line (rx01::BakedAlong): with the view's forward along the dot's z, sightmodels::Baked to the bit (an eye where
@@ -1017,15 +1035,13 @@ int main(int argc, char** argv) {
                           "view's line, its reach %.5f against %.5f along z",
                           bitForBit, g3Up, middleSlope, reachT, reachZ);
             Check(bitForBit && middleSlope < 1e-6f && reachZ > 0.0f && std::fabs(reachT - reachZ) < 0.001f * reachZ && g3Up > 0.3f, what);
-            if (!anyMeasured)
-                std::printf("     (no gun's RX01 row measured yet: its lens refused on every gun, the runbook's R3)\n");
         }
 
         // The G3A3's row, measured 2026-12-02 (R3, the run's log): glassdump 87's eye in the dot's bone (-0.0052 0.0373 -0.4026), the heldlog's forward on
         // the frame over 13 s, its mean (0.00009 -0.00761 1), the colour c0 1 0 0, the projections 6.691 (FOV 17) and FOV 40 as the data has them.
         {
             const rx01::OnGun* g3 = rx01::On(23064);
-            const bool numbers = g3 && g3->eyeMeasured && g3->eye[0] == -0.0052f && g3->eye[1] == 0.0373f && g3->eye[2] == -0.4026f && g3->forward[0] == 0.00009f &&
+            const bool numbers = g3 && g3->known == rx01::Known::kMeasured && g3->eye[0] == -0.0052f && g3->eye[1] == 0.0373f && g3->eye[2] == -0.4026f && g3->forward[0] == 0.00009f &&
                                  g3->forward[1] == -0.00761f && g3->forward[2] == 1.0f && rx01::kColourMeasured && rx01::kColour[0] == 1.0f && rx01::kColour[1] == 0.0f &&
                                  rx01::kColour[2] == 0.0f && std::fabs(g3->weapon - 1.0f / std::tan(Rad(8.5f))) < 2e-4f && std::fabs(g3->world - 1.0f / std::tan(Rad(20.0f))) < 2e-4f;
             std::snprintf(what, sizeof(what),
@@ -1059,7 +1075,7 @@ int main(int argc, char** argv) {
                           marks->reach > 0.0035f && marks->reach < 0.0050f && bakeEye[1] == g3->eye[1] && bakeEye[2] == g3->eye[2],
                       what);
             }
-            // Its lens waits for its word though measured: skin.cpp's kLensWords row (the RX01's body, g_rx01Lens, why), read from weapon.txt "rx01lens",
+            // Its lens waits for its word though it has a row: skin.cpp's kLensWords row (the RX01's body, g_rx01Lens, why), read from weapon.txt "rx01lens",
             // off unless a line says so, SightRefused answering by it after the row's own reason. Checked only in sources that have that word (those of the
             // branch that brought it, lane-sights-1202, and later: they have src\sightlines.h); main's of before its merge, read from the project's folder,
             // haven't it yet.
@@ -1067,12 +1083,12 @@ int main(int argc, char** argv) {
                 std::snprintf(what, sizeof(what), "g5 skin.cpp: the RX01's lens's word: %s isn't this test's sources (no sightlines.h in it)", src.c_str());
                 Skip(what);
             } else {
-                const int lensRow = Count(skin, "{{rx01::kBody[0], rx01::kBody[1], 0}, &g_rx01Lens,"), startsOff = Count(skin, "std::atomic<bool> g_rx01Lens{false};"),
-                          word = Count(skin, "std::strstr(line, \"rx01lens\")"), offAgain = Count(skin, "int kobraLine = 0, rx01Lens = 0, suppressorOn = 0;"),
+                const int lensRow = Count(skin, "{{rx01::kBody[0], rx01::kBody[1], 0}, &g_rx01Lens,"), startsOff = Count(skin, "std::atomic<bool> g_rx01Lens{kSightWordsOnByDefault};"),
+                          word = Count(skin, "std::strstr(line, \"rx01lens\")"), offAgain = Count(skin, "int kobraLine = kSightWordsOnByDefault, rx01Lens = kSightWordsOnByDefault, suppressorOn = kSightWordsOnByDefault;"),
                           set = Count(skin, "g_rx01Lens.exchange(rx01Lens != 0)"), asked = Count(skin, "if (w.body == s.body && !w.on->load(std::memory_order_relaxed))"),
                           first = Count(skin, "if (const char* why = s.unmeasuredOn ? s.unmeasuredOn(gunBody) : nullptr)");
                 std::snprintf(what, sizeof(what),
-                              "g5 skin.cpp: the RX01's lens waits for weapon.txt \"rx01lens 1\" where measured (its row %d, off at the start %d, read %d, off again with its "
+                              "g5 skin.cpp: the RX01's lens goes by weapon.txt \"rx01lens\" where it has a row (its row %d, on at the start %d, read %d, on again with its "
                               "line gone %d, set %d; refused by it %d after the row's own reason %d)",
                               lensRow, startsOff, word, offAgain, set, asked, first);
                 Check(lensRow == 1 && startsOff == 1 && word == 1 && offAgain == 1 && set == 1 && asked == 1 && first == 1, what);

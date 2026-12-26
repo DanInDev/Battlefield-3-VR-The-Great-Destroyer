@@ -6,7 +6,8 @@
 //       identity turn at its rest, refuses a bone with none; the sections' bone lists as the MeshSet has them
 //   a2  the mesh at rest (its dumps, their palettes at rest): the barrel on its bone, its bore's line at kBore along z (rings at its breech, 4 cm on and
 //       at its muzzle), its muzzle and breech, the round on the bore's line between kRoundBase and kRoundNose, the leaf sight folded on the receiver's
-//       left, the stand-in palms at the grip and under the piece below the barrel, every vertex's weights whole
+//       left, every vertex's weights whole; and as the game holds it (its recordings): the piece under the barrel an upright grip, the leaf sight up,
+//       the game's own palms at the pistol grip and at that upright grip
 //   a3  skin.cpp takes it only with "m320alone 1": the row (its numbers from m320alone.h), its opt-in word, the round drawn with it (kHeldParts), its
 //       count and reload the game's (no magazine row), its grenade's start the game's (no writer); the word read where it stands alone
 //       (a palette that is neither the identity gamesounds writes nor the rest: a FAIL, not a skip: a dumpown of the game's posed frame written over
@@ -15,6 +16,7 @@
 //       underbarrel's row of its own by its name (its recorded kick as before), gunbodies.h's body (after the merge's data steps: docs/research/javelin.md)
 // Usage: m320alonetest [build folder]            (from the project folder or the worktree: it reads src\*.cpp there)
 //        m320alonetest --rest <folder>           the three dumps' palettes at rest, as pumptest --rest does the 870's
+//        m320alonetest --play <folder>           the body's palette as the game holds it, for its collision shape (gunshape.exe): a COPY of the dumps'
 
 #include <cmath>
 #include <cstdint>
@@ -213,6 +215,18 @@ float PointTriangle(const float* p, const float* a, const float* b, const float*
 }
 
 // ---- --rest ----
+int WritePlay(const std::string& dir) {
+    const std::string path = dir + "\\mesh_" + std::to_string(m320alone::kBody) + "_" + std::to_string(m320alone::kBodyStart) + "_bones.bin";
+    std::vector<uint8_t> bones = ReadAll(path);
+    if (bones.size() < 4 * 48 || !m320alone::PaletteAtRest(m320alone::kBodyBones, 4, reinterpret_cast<float*>(bones.data())))
+        return 1;
+    std::memcpy(&bones[m320alone::kLatchBone * 48], m320alone::kLatchInPlay, 48);
+    std::memcpy(&bones[m320alone::kSightBone * 48], m320alone::kSightInPlay, 48);
+    std::ofstream o(path, std::ios::binary);
+    o.write(reinterpret_cast<const char*>(bones.data()), static_cast<std::streamsize>(bones.size()));
+    std::printf("m320alonetest --play: %s\n", path.c_str());
+    return o ? 0 : 1;
+}
 int WriteRest(const std::string& dir) {
     auto put = [&](unsigned count, unsigned start, const int* bones, int n) {
         std::vector<float> palette(4096 / sizeof(float), 0.0f);
@@ -344,7 +358,28 @@ void A2(const std::string& dir) {
         if (v.bone == m320alone::kSightBone)
             sx0 = std::fmin(sx0, v.p[0]), sx1 = std::fmax(sx1, v.p[0]), sy0 = std::fmin(sy0, v.p[1]);
     Check(sx0 > 0.025f && sx1 < 0.055f && sy0 > 0.125f, "a2 the leaf sight folded on the receiver's LEFT (x 0.028 to 0.051), over the barrel (y from 0.131)");
-    // The stand-ins: the right palm by the pistol grip (a frame vertex below the receiver within 3 cm), the left under the piece below the barrel.
+    // In play: the front grip and the leaf turned, the palms on it.
+    for (Vertex& v : body)
+        if (v.bone == m320alone::kLatchBone || v.bone == m320alone::kSightBone) {
+            const float* at = m320alone::RestOf(m320alone::kBodyBones[v.bone]);
+            const float* m = v.bone == m320alone::kLatchBone ? m320alone::kLatchInPlay : m320alone::kSightInPlay;
+            const float own[3] = {v.p[0] - at[0], v.p[1] - at[1], v.p[2] - at[2]};
+            for (int i = 0; i < 3; ++i)
+                v.p[i] = m[i * 4] * own[0] + m[i * 4 + 1] * own[1] + m[i * 4 + 2] * own[2] + m[i * 4 + 3];
+        }
+    float grip[2][3] = {{1e9f, 1e9f, 1e9f}, {-1e9f, -1e9f, -1e9f}}, leafTop = -1e9f;
+    for (const Vertex& v : body)
+        for (int k = 0; k < 3; ++k) {
+            if (v.bone == m320alone::kLatchBone)
+                grip[0][k] = std::fmin(grip[0][k], v.p[k]), grip[1][k] = std::fmax(grip[1][k], v.p[k]);
+            if (v.bone == m320alone::kSightBone && k == 1)
+                leafTop = std::fmax(leafTop, v.p[1]);
+        }
+    std::snprintf(what, sizeof(what), "a2 in play its front grip stands under the barrel's front (y %.4f to %.4f, z %.4f to %.4f) and the leaf sight stands up "
+                  "(to y %.4f)", grip[0][1], grip[1][1], grip[0][2], grip[1][2], leafTop);
+    Check(std::fabs(grip[0][1] + 0.1164f) < 0.001f && std::fabs(grip[1][1] - 0.0015f) < 0.001f && std::fabs(grip[0][2] - 0.4666f) < 0.001f &&
+              std::fabs(grip[1][2] - 0.5010f) < 0.001f && std::fabs(leafTop - 0.2539f) < 0.001f,
+          what);
     auto nearest = [&](const float* at, int bone) {
         float best = 1e9f;
         for (const auto& t : tris)
@@ -352,10 +387,10 @@ void A2(const std::string& dir) {
                 best = std::fmin(best, PointTriangle(at, body[t[0]].p, body[t[1]].p, body[t[2]].p));
         return best;
     };
-    const float right = nearest(m320alone::kStandInRightPalm, m320alone::kFrameBone), left = nearest(m320alone::kStandInLeftPalm, m320alone::kLatchBone);
-    std::snprintf(what, sizeof(what), "a2 the stand-in palms on the gun: the right %.1f mm from the frame's surface (its grip), the left %.1f mm from the "
-                  "piece under the barrel (each within 2 cm)", right * 1000.0f, left * 1000.0f);
-    Check(right < 0.02f && left < 0.02f, what);
+    const float right = nearest(m320alone::kRightPalm, m320alone::kFrameBone), left = nearest(m320alone::kLeftPalm, m320alone::kLatchBone);
+    std::snprintf(what, sizeof(what), "a2 the game's own palms on the gun: the right %.1f mm from the frame's surface (its grip), the left %.1f mm from "
+                  "the front grip (each within 5 cm: a palm's point is behind the grip)", right * 1000.0f, left * 1000.0f);
+    Check(right < 0.05f && left < 0.05f, what);
 }
 
 // ---- a3 ----
@@ -373,7 +408,7 @@ void A3() {
     }
     Check(skin.find("m320alone::kShape, m320alone::kBodyStart, -1, 0, 0.0f, !m320alone::kPalmsMeasured, !m320alone::kEyeMeasured, kOptInM320Alone}") !=
               std::string::npos,
-          "a3 skin.cpp's row: opt-in (kOptInM320Alone), its palms learned, no zoomed eye");
+          "a3 skin.cpp's row: opt-in (kOptInM320Alone), its palms and its eye by m320alone.h's two flags");
     Check(skin.find("    case kOptInM320Alone:\n        return g_m320Alone.load(std::memory_order_relaxed);") != std::string::npos,
           "a3 KindOn: the row the mod's only with weapon.txt m320alone");
     Check(skin.find("{m320alone::kBody, m320alone::kRoundCount, m320alone::kRoundStart},") != std::string::npos,
@@ -424,6 +459,8 @@ void A4() {
 int main(int argc, char** argv) {
     if (argc > 2 && std::strcmp(argv[1], "--rest") == 0)
         return WriteRest(argv[2]);
+    if (argc > 2 && std::strcmp(argv[1], "--play") == 0)
+        return WritePlay(argv[2]);
     const std::string dir = argc > 1 ? argv[1] : "build";
     A1();
     A2(dir);

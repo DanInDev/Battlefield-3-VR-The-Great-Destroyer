@@ -6,9 +6,9 @@
 // till the bolt is home and turned down on a live round. Let go of anywhere, the bolt stays where it is (a turn bolt has no spring): taken again, it
 // goes on from there.
 //
-// Pure: no game calls and no logs, as pump.cpp and handmag.cpp. NOT WIRED INTO PLAY: hands.cpp doesn't call it yet. Its numbers for the M98B are
-// DERIVED from the mesh (src/m98brows.h: the lift's angle, the travel, where a case is thrown), refused in play by m98brows::kBoltMeasured until a
-// recording of the game's own bolt cycle measures them (docs/research/m98b.md, the runbook). tools/m98btest.cpp runs it.
+// Pure: no game calls and no logs, as pump.cpp and handmag.cpp. In play it's run by handmag.cpp (Gun::bolt: the hand that takes the knob, its fitted hands),
+// its chamber kept in step with the game's count by boltplay.h. Each gun's numbers are its own recorded bolt cycle's (its header); a gun whose bolt isn't
+// measured is refused there. tools/m98btest.cpp and bolt40test.cpp run it.
 
 #pragma once
 
@@ -24,6 +24,7 @@ struct Gun {
     float roundOut;    // ... a live round (the whole round's length)
     float feedFrom;    // metres back the bolt's face is behind the magazine's top round: it rises then, and goes in going forward
     float reach;       // how near the knob the hand's middle has to be to take it (m)
+    float gameCycle = 1.6f;  // s after a shot the game's own unseen bolt cycle is over and it fires again (its BoltActionTime and what comes before it)
 };
 
 enum class Chamber { kEmpty, kLive, kFired };

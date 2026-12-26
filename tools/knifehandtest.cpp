@@ -69,16 +69,23 @@
 //       were, every bone rigid, the game's own table untouched (made afresh each frame), the bends modest
 //   MA1 Dima's machete (Comrades, docs/research/knife.md section 9): kniferows.h's machete rows measured, approved by kMacheteApproval alone (the one
 //       switch: no "machetehand" line follows it, 1 films it, 0 never), its rest a proper turn, the palm on its grip, its numbers as rel gives them, the
-//       slash its path's farthest, the knife's own rest (the game's same animation)
+//       slash its path's farthest, the knife's own rest (the game's same animation); the fist's rest the same way
 //   MA2 kMacheteSlashPath: the knife's slash again, at rest by its last
 //   MA3 the gate with the machete up: its switch off refused (in the knife's test too), nothing hidden, free hands never asleep for it; on: either hand,
 //       free hands asleep, hidden while coming; going kept; the knife's gate as before; knifehand 0 neither
-//   MA4 its hold as drawn: its draws at kMacheteHold's rest, its glove kMacheteHoldHand made firmer by kMacheteGrip as the fitting tool bends it, the
-//       bends within the fit's bounds; the knife's glove as before
+//   MA4 its hold as drawn: its draws at the fist's rest with the fist's hand (kMacheteFist, kMacheteFistHand), "loose" the game's own rest with the game's
+//       own hand, "path" the pair's: the hand and the machete always one hold's; the knife's rest and glove as before
 //   MA5 the machete's recording (build\survey\Machete_idle_slash.bin; SKIP without it): every machete frame paired; the rows its idle hold and its first
-//       slash, frame for frame; drawn on the game's own palm within a few mm at idle, right and left (a proper turn, the mirror image)
-//   MA6 the grip on Dima's own hand (build\gamemesh\arms1p_rus_mesh) and the machete's mesh (build\machete; SKIP without them): the game's thumb through
-//       the pommel's end; made firmer every finger on the handle within 1.5 mm, the guard clear; kMacheteGrip's rows the numbers measured
+//       slash, frame for frame; the game's hold drawn on the game's own palm within a few mm at idle, the fist where its rows put it against the game's
+//       own machete, right and left (a proper turn, the mirror image)
+//   MA6 the fist on the game's own meshes, exactly (tools/fistcheck.h; Dima's two hands, the Marines' two, the machete: SKIP without them): nothing of a
+//       hand more than the glove's give in the machete nor the machete in it, the palm, the thumb and every finger on it, the guard and the blade clear,
+//       no finger into another; kMacheteFist's numbers those measured; the same measure sees the game's own hold 20 mm deep
+//   MA7 the fist the game's own hand (pure): made from kMacheteHold and kMacheteHoldHand by its move and its turns at the joints alone, the palm, wrist and
+//       cuff the game's, every bone rigid; the blade within 5 degrees of the game's line, the hand within 3 mm of its place along the handle, its way no
+//       further off the blade's flat than the game's; its fingers closed onto the handle's far side as the game's own are, where 2026-12-16's first fist, an
+//       open hook, is refused
+//   MA8 the wrist bent as far as the arm solver lets it: the cuffs, Dima's sleeves and the Marines' forearms never in the machete (SKIP without the dumps)
 //   MS  the machete's wiring: the word, its draws, the blade in hands.cpp, the rib's switch, input.cpp's line
 //   N1  the knife never leaves the hand (the recording; SKIP without it): every one of its 1007 frames, two slashes among them, drawn held still (the
 //       default): the knife at its rest in the glove and the fingers the same at every frame; the old way (the path) moved it up to 147 mm in the
@@ -94,7 +101,6 @@
 #include <windows.h>
 
 #include <algorithm>
-#include <chrono>
 #include <cmath>
 #include <cstdarg>
 #include <cstdint>
@@ -107,7 +113,10 @@
 #include "../src/handpose.h"
 #include "../src/knifehand.h"
 #include "../src/kniferows.h"
+#include "fistcheck.h"
+#include "knifeupcheck.h"
 #include "knifegripfit.h"
+#include "owntime.h"
 
 namespace {
 
@@ -1452,7 +1461,8 @@ void RowsSource() {
                        Has(BodyOf(skin, "bool KnifeHandLoose() {"), "return g_knifeHandLoose.load(std::memory_order_relaxed);") &&
                        Has(skin, "std::atomic<bool> g_knifeHandPath{knifehand::kHoldDefault == knifehand::Hold::kPath};") &&
                        Has(BodyOf(skin, "bool DrawKnifePart(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, INT base, int d) {"),
-                           "    if (haveRel)\n        knifehand::HeldRel(g_knifeHandPath.load(std::memory_order_relaxed) ? knifehand::Hold::kPath : knifehand::Hold::kSteady, rel, rel, draw.machete);") &&
+                           "    if (haveRel)\n        knifehand::HeldRel(g_knifeHandPath.load(std::memory_order_relaxed) ? knifehand::Hold::kPath : knifehand::Hold::kSteady, rel, rel, draw.machete,\n"
+                           "                           !g_knifeHandLoose.load(std::memory_order_relaxed));") &&
                        Before(read, "if (!GetFileAttributesExW(path, GetFileExInfoStandard, &info)) {", "SetKnifeHand(static_cast<int>(knifehand::kDefault), false);  // (the knife in the hand as with no line") &&
                        Has(skin, "std::atomic<int> g_knifeHandMode{static_cast<int>(knifehand::kDefault)};") && Has(skin, "std::atomic<bool> g_knifeHideNow{false};") &&
                        knifehand::kDefault == knifehand::Mode::kOn;
@@ -1477,7 +1487,7 @@ void RowsSource() {
     const bool palmRead = Has(note, "std::memcpy(h.palm, b + knifehand::kAnchor * 12, sizeof(h.palm));") && Has(note, "std::memcpy(h.wrist, b + knifehand::kWrist * 12, sizeof(h.wrist));");
     const std::string arms = BodyOf(skin, "bool DrawArms(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, INT base, const ArmDraw& draw) {");
     const bool gate = Has(arms, "!DrawnLately(g_rifleDrawn, g_rifleFrame) && g_knifeHandsNow.load(std::memory_order_relaxed) < 0 &&") &&
-                      Has(arms, "const bool leftFolds = t.gunLying || t.stowed || t.knifeHand >= 0 || throwHold || t.emptyHands;") && Has(arms, "} else if (leftFolds) {") &&
+                      Has(arms, "const bool leftFolds = t.gunLying || t.stowed || t.knifeHand >= 0 || throwHold || t.emptyHands || t.leftHidden;") && Has(arms, "} else if (leftFolds) {") &&
                       Has(arms, "else if (t.left || leftFolds)") && Has(arms, "if (draw.roles[0] == 'G' && KnifeInAHand())\n        return true;");
     const std::string set = BodyOf(skin, "void SetHands(const HandTargets* targets) {");
     const bool hands0 = Has(set, "g_knifeHandsNow.store(targets && (targets->knifeHand == 0 || targets->knifeHand == 1) ? targets->knifeHand : -1") &&
@@ -1838,15 +1848,25 @@ void RowsMachete() {
         const bool word = knifehand::MacheteOn(knifehand::kMacheteFollow) == kniferows::MacheteHoldReady() && knifehand::MacheteOn(1) &&
                           !knifehand::MacheteOn(0) && kniferows::MacheteHoldReady() == (h.measured && h.path && h.approved) &&
                           &kniferows::HoldOf(true) == &kniferows::kMacheteHold && &kniferows::HoldOf(false) == &kniferows::kHold &&
-                          kniferows::HandOf(true) == kniferows::kMacheteHoldHand && &kniferows::GripOf(true) == &kniferows::kMacheteGrip;
+                          kniferows::HandOf(true) == kniferows::kMacheteHoldHand && kniferows::HandOf(false) == kniferows::kHoldHand;
+        // (The fist's rest, what's drawn: the same numbers of it.)
+        const kniferows::Fist& fist = kniferows::kMacheteFist;
+        const bool fistInv = knifehand::Invert(fist.rel, inverse);
+        knifehand::Transform(inverse, knifehand::kRightPalm, palmOn);
+        knifehand::Transform(fist.rel, kniferows::kMacheteTip, tip);
+        const float fistPalm = Dist(palmOn, fist.palmOnMachete), fistTip = Dist(tip, fist.tipInHand), fistDet = std::fabs(knifehand::Det(fist.rel) - 1.0f);
+        const bool fistOk = fistInv && fistDet < 1e-4f && fistPalm < 0.0001f && fistTip < 0.0001f && fist.palmOnMachete[1] > kniferows::kMachete.grip[0] &&
+                            fist.palmOnMachete[1] < kniferows::kMachete.grip[1] && fist.how && kniferows::MacheteFistHolds();
         Report("MA1", "kniferows.h's machete rows: measured and its slash recorded (Comrades, 2026-12-09), approved by kMacheteApproval alone (the one "
                       "switch: no machetehand line follows it, 1 films it, 0 never); its rest a proper turn, the palm's middle on its grip, palmOnKnife "
-                      "and tipInHand as rel gives them, the slash its path's farthest; the knife's own rest (the game's same animation)",
-               proper && palmOff < 0.0005f && tipOff < 0.0005f && onGrip && slash && sameAnimation && says && word && kniferows::MacheteGripHolds(),
+                      "and tipInHand as rel gives them, the slash its path's farthest; the knife's own rest (the game's same animation); the fist's rest, "
+                      "what's drawn, a proper turn with its own numbers the same way",
+               proper && palmOff < 0.0005f && tipOff < 0.0005f && onGrip && slash && sameAnimation && says && word && fistOk,
                "proper %d; palmOnKnife %.2f mm, tipInHand %.2f mm off; the palm on the grip %d (y %.4f); slash %.1f mm %.2f degrees, the path's %.1f %.2f; "
-               "the knife's rest %.3f mm %.3f degrees away; %s (%s); with no line: %s",
-               proper, palmOff * 1000.0f, tipOff * 1000.0f, onGrip, h.palmOnKnife[1], h.slashMm, h.slashDeg, farMm, farDeg, knifeMm * 1000.0f, knifeDeg,
-               h.approved ? "APPROVED" : "not approved", h.approval ? h.approval : "kMacheteApproval null: the owner's look owed",
+               "the knife's rest %.3f mm %.3f degrees away; the fist %d (its palm %.3f mm, its tip %.3f mm off); %s (%s); with no line: %s",
+               proper, palmOff * 1000.0f, tipOff * 1000.0f, onGrip, h.palmOnKnife[1], h.slashMm, h.slashDeg, farMm, farDeg, knifeMm * 1000.0f, knifeDeg, fistOk,
+               fistPalm * 1000.0f, fistTip * 1000.0f, h.approved ? "APPROVED" : "not approved",
+               h.approval ? h.approval : "kMacheteApproval null: the owner's look owed",
                knifehand::MacheteOn(knifehand::kMacheteFollow) ? "in the hand" : "the game's own ways, as before");
     }
     // MA2 (pure): kMacheteSlashPath, the knife's slash again: frames 0-1 the strike's jump, 2-27 within 25 mm and 1 degree, 29 the recovery's jump,
@@ -1922,61 +1942,103 @@ void RowsMachete() {
                       "going: kept in last frame's hand; the knife's gate as before; knifehand 0: neither",
                gOff.why == Why::kMacheteOff && gTest.why == Why::kMacheteOff && gComingOff.why == Why::kMacheteOff && offQuiet && !takesOff && !takesTestOff &&
                    gOn.on() && gOn.hand == 1 && gLeft.on() && gLeft.hand == 0 && takesOn && hides && gGoing.on() && gGoing.hand == 1 && gKnife.on() &&
-                   gNone.why == Why::kOff && std::strstr(knifehand::WhyWords(Why::kMacheteOff), "machetehand 1") != nullptr,
+                   gNone.why == Why::kOff && std::strstr(knifehand::WhyWords(Why::kMacheteOff), "machetehand 0") != nullptr,
                "off: %s; the test %d; quiet %d; free hands asleep off %d (test %d), on %d; on: hand %d, the hip's left %d; hides coming %d; going %d; the "
                "knife %d; knifehand 0 %d",
                knifehand::WhyWords(gOff.why), static_cast<int>(gTest.why), offQuiet, takesOff, takesTestOff, takesOn, gOn.hand, gLeft.hand, hides, gGoing.hand,
                gKnife.on(), static_cast<int>(gNone.why));
     }
-    // MA4 (pure): the hold drawn by it: HeldRel at kMacheteHold's rest for the machete's draws (the knife's at kHold's), the pair's own on the path; the
-    // glove with kMacheteHoldHand made firmer by kMacheteGrip (FirmHand: the tool's own bend, knifegrip::Bent; the palm, wrist and cuff as they were,
-    // every bone rigid; the bends within the fit's bounds: the knuckles -10 to 15 degrees, the thumb's base 40 at most, the rest -30 to 60), "loose" the
-    // game's own; the knife's glove as before.
+    // MA4 (pure): the hold as drawn, the hand and the machete always one hold's: firm (the default) every draw at the fist's rest (kMacheteFist) and its
+    // glove the fist's hand (kMacheteFistHand), whatever the pair says; "knifehand loose" the game's own rest (kMacheteHold) with the game's own hand
+    // (kMacheteHoldHand); "knifehand path" the pair's own rest and hand, firm or not; RestOf (the strike's blade) the rest drawn. The knife's: kHold's rest
+    // firm or not, its glove kHoldHand made firmer or not, as before.
     {
-        float pair[12], relM[12], relK[12], relP[12];
+        using knifehand::Hold;
+        float pair[12], rel[12];
         std::mt19937 rng(1209);
         RandomRigid(rng, pair, 0.3f);
-        knifehand::HeldRel(knifehand::Hold::kSteady, pair, relM, true);
-        knifehand::HeldRel(knifehand::Hold::kSteady, pair, relK, false);
-        knifehand::HeldRel(knifehand::Hold::kPath, pair, relP, true);
-        const bool rels = std::memcmp(relM, h.rel, sizeof(relM)) == 0 && std::memcmp(relK, kniferows::kHold.rel, sizeof(relK)) == 0 &&
-                          std::memcmp(relP, pair, sizeof(relP)) == 0;
-        float game[knifehand::kBones][12], firm[knifehand::kBones][12], tool[knifehand::kBones][12], loose[knifehand::kBones][12], knifeGlove[knifehand::kBones][12],
-            knifeFirm[knifehand::kBones][12];
+        float game[knifehand::kBones][12], out[knifehand::kBones][12], knifeFirm[knifehand::kBones][12];
         for (auto& b : game)
             RandomRigid(rng, b);
-        knifehand::GloveHand(knifehand::Hold::kSteady, true, game, firm, true);
-        knifegrip::Bent(kniferows::kMacheteHoldHand, kniferows::kMacheteGrip.bend, tool);
-        knifehand::GloveHand(knifehand::Hold::kSteady, false, game, loose, true);
-        knifehand::GloveHand(knifehand::Hold::kSteady, true, game, knifeGlove, false);
         knifehand::FirmHand(kniferows::kHoldHand, knifeFirm);
-        float same = 0.0f, still = 0.0f, rigid = 0.0f;
-        for (int b = 0; b < knifehand::kBones; ++b) {
-            same = std::max(same, MaxDiff(firm[b], tool[b]));
-            rigid = std::max(rigid, std::fabs(knifehand::Det(firm[b]) - 1.0f));
-        }
+        const auto draws = [&](Hold hold, bool firm, bool machete, const float* rest, const float (*hand)[12]) {
+            knifehand::HeldRel(hold, pair, rel, machete, firm);
+            knifehand::GloveHand(hold, firm, game, out, machete);
+            return std::memcmp(rel, rest, sizeof(rel)) == 0 && std::memcmp(out, hand, sizeof(out)) == 0;
+        };
+        const bool firm = draws(Hold::kSteady, true, true, kniferows::kMacheteFist.rel, kniferows::kMacheteFistHand);
+        const bool loose = draws(Hold::kSteady, false, true, h.rel, kniferows::kMacheteHoldHand);
+        const bool path = draws(Hold::kPath, true, true, pair, game) && draws(Hold::kPath, false, true, pair, game);
+        const bool knife = draws(Hold::kSteady, true, false, kniferows::kHold.rel, knifeFirm) &&
+                           draws(Hold::kSteady, false, false, kniferows::kHold.rel, kniferows::kHoldHand) && draws(Hold::kPath, true, false, pair, game);
+        // (With no flag: the knife's.)
+        knifehand::HeldRel(Hold::kSteady, pair, rel);
+        knifehand::GloveHand(Hold::kSteady, true, game, out);
+        const bool plain = std::memcmp(rel, kniferows::kHold.rel, sizeof(rel)) == 0 && std::memcmp(out, knifeFirm, sizeof(out)) == 0;
+        const bool rest = knifehand::RestOf(true) == kniferows::kMacheteFist.rel && knifehand::RestOf(true, false) == kniferows::kMacheteHold.rel &&
+                          knifehand::RestOf(false) == kniferows::kHold.rel && knifehand::RestOf(false, false) == kniferows::kHold.rel;
+        Report("MA4", "the machete's hold as drawn, the hand and the machete always one hold's: its draws at the fist's rest (kMacheteFist) with the fist's "
+                      "hand (kMacheteFistHand) whatever the game's pair says; knifehand loose the game's own rest with the game's own hand; knifehand path "
+                      "the pair's own of both; the strike's blade at the rest drawn; the knife's rest and glove as before",
+               firm && loose && path && knife && plain && rest, "the fist %d, loose %d, path %d; the knife %d (with no flag %d); RestOf %d", firm, loose, path,
+               knife, plain, rest);
+    }
+    // MA7 (pure): the fist is the game's own hold moved and turned, nothing of another gun's and nothing made up: from kMacheteHold's rest and
+    // kMacheteHoldHand by kMacheteFist's move and turns alone (tools/fistcheck.h RelFrom, HandFrom: the hand on the machete, the fingers at their own joints)
+    // within a hundredth of a millimetre; the palm, the wrist and the cuff the game's to the bit, every bone rigid; held as the game holds it: the blade's
+    // line within 5 degrees of the game's, the hand within 3 mm of the game's place along the handle. It's turned about the blade's own line (9.2 says why: 26
+    // degrees, 30 at most in all), so how the hand's way lies to the blade's flat is held too: no further off it than the game's own. And it goes round the
+    // handle: the last bones of the index, the middle and the ring finger no steeper to its far side than the game's own hand's, the little finger's within 15
+    // degrees of its own. The day's first fist (its 27 turns here) passed every check of MA6 with the handle only in the crooks of its fingers: refused here.
+    {
+        const kniferows::Fist& fist = kniferows::kMacheteFist;
+        float rel[12], hand[knifehand::kBones][12], mm = 0.0f, deg = 0.0f, rigid = 0.0f, still = 0.0f, allMm = 0.0f, allDeg = 0.0f;
+        fistcheck::RelFrom(h.rel, fist, rel);
+        fistcheck::HandFrom(kniferows::kMacheteHoldHand, fist, hand);
+        knifehand::Apart(rel, fist.rel, &mm, &deg);
+        const float handMm = fistcheck::TablesApart(hand, kniferows::kMacheteFistHand),
+                    gameMm = fistcheck::TablesApart(kniferows::kMacheteHoldHand, kniferows::kMacheteFistHand);
+        for (int b = 0; b < knifehand::kBones; ++b)
+            rigid = std::max(rigid, std::fabs(knifehand::Det(kniferows::kMacheteFistHand[b]) - 1.0f));
         for (const int b : {knifehand::kPalm, knifehand::kWrist, 44})
-            still = std::max(still, MaxDiff(firm[b - 23], kniferows::kMacheteHoldHand[b - 23]));
-        const bool looseOwn = std::memcmp(loose, kniferows::kMacheteHoldHand, sizeof(loose)) == 0;
-        const bool knifeAsBefore = std::memcmp(knifeGlove, knifeFirm, sizeof(knifeGlove)) == 0;
-        bool bounds = true;
-        for (int f = 0; f < 5; ++f)
-            for (int j = 0; j < 3; ++j) {
-                const float a = kniferows::kMacheteGrip.bend[f][j];
-                bounds = bounds && std::isfinite(a) &&
-                         (f == 0 && j == 0 ? std::fabs(a) <= 40.0f : j == 0 ? a >= -10.0f && a <= 15.0f : a >= -30.0f && a <= 60.0f);
-            }
-        Report("MA4", "the machete's hold as drawn: its draws at kMacheteHold's rest (the knife's at kHold's, the path the pair's own); its glove "
-                      "kMacheteHoldHand made firmer by kMacheteGrip as the fitting tool bends it (the palm, wrist and cuff as they were, every bone rigid, "
-                      "the bends within the fit's bounds), loose the game's own; the knife's glove as before",
-               rels && same < 1e-6f && still == 0.0f && rigid < 1e-4f && looseOwn && knifeAsBefore && bounds,
-               "rests %d; off the tool's %.2g; palm, wrist, cuff moved %.2g; determinant off 1 by %.2g; loose the game's %d; the knife's as before %d; bounds %d",
-               rels, same, still, rigid, looseOwn, knifeAsBefore, bounds);
+            still = std::max(still, MaxDiff(kniferows::kMacheteFistHand[b - 23], kniferows::kMacheteHoldHand[b - 23]));
+        float line[2][3] = {{h.rel[1], h.rel[5], h.rel[9]}, {fist.rel[1], fist.rel[5], fist.rel[9]}};
+        meshdump::Normalize(line[0]), meshdump::Normalize(line[1]);
+        const float lean = std::acos(std::min(1.0f, meshdump::Dot(line[0], line[1]))) / armik::kDeg;
+        knifehand::Apart(fist.rel, h.rel, &allMm, &allDeg);
+        // (How it goes round: the game's own hand, the fist, and 2026-12-16's first fist, the open hook, made from its own turns.)
+        kniferows::Fist hook = fist;
+        static constexpr float kHook[27] = {-5.850f, -0.339f,  26.767f, -0.920f, -13.000f, 4.060f,  -10.787f, 17.047f,  -4.623f,
+                                            25.202f, 31.657f,  4.772f,  -43.016f, 10.918f, -2.936f, 12.418f,  -45.622f, 2.837f,
+                                            -6.327f, 5.938f,   -23.774f, -16.807f, -8.667f, -3.971f, -3.379f, -40.558f, -10.771f};
+        std::memcpy(hook.moved, kHook, 12), std::memcpy(hook.turned, kHook + 3, 12), std::memcpy(hook.thumb, kHook + 6, 20);
+        std::memcpy(hook.finger, kHook + 11, 64);
+        float hookRel[12], hookHand[knifehand::kBones][12], steep[3][4];
+        fistcheck::RelFrom(h.rel, hook, hookRel);
+        fistcheck::HandFrom(kniferows::kMacheteHoldHand, hook, hookHand);
+        fistcheck::LastBones(kniferows::kMacheteHoldHand, h.rel, steep[0]);
+        fistcheck::LastBones(kniferows::kMacheteFistHand, fist.rel, steep[1]);
+        fistcheck::LastBones(hookHand, hookRel, steep[2]);
+        const auto closed = [&](const float* s) { return s[0] <= steep[0][0] && s[1] <= steep[0][1] && s[2] <= steep[0][2] && s[3] <= steep[0][3] + 15.0f; };
+        const float way[2] = {fistcheck::OffTheFlat(h.rel), fistcheck::OffTheFlat(fist.rel)};
+        Report("MA7", "the fist the game's own hold moved and turned, nothing else: made from kMacheteHold and kMacheteHoldHand by kMacheteFist's move and its "
+                      "turns at the joints alone; the palm, wrist and cuff the game's, every bone rigid; the blade within 5 degrees of the game's line, the "
+                      "hand within 3 mm of its place along the handle, its way no further off the blade's flat than the game's; its fingers closed onto the "
+                      "handle's far side as the game's own are (2026-12-16's first fist, an open hook, refused)",
+               mm < 0.00001f && deg < 0.05f && handMm < 0.01f && gameMm > 5.0f && rigid < 1e-4f && still == 0.0f && lean < 5.0f &&
+                   std::fabs(fist.moved[1]) < 3.0f && allDeg < 30.0f && std::fabs(way[1]) <= std::fabs(way[0]) && closed(steep[1]) && !closed(steep[2]),
+               "its rest %.4f mm %.3f degrees, its hand %.4f mm from the rows (the game's own hand %.1f mm from it); determinants off 1 by %.2g, the palm, wrist "
+               "and cuff moved %.2g; the blade's line %.1f degrees off, %.1f in all, %.1f mm along the handle; the hand's way %.1f degrees off the blade's flat "
+               "(the game's %.1f); the last bones (index to little) %.0f %.0f %.0f %.0f degrees to the handle's far side, the game's %.0f %.0f %.0f %.0f, the open "
+               "hook's %.0f %.0f %.0f %.0f",
+               mm * 1000.0f, deg, handMm, gameMm, rigid, still, lean, allDeg, fist.moved[1], way[1], way[0], steep[1][0], steep[1][1], steep[1][2], steep[1][3],
+               steep[0][0], steep[0][1], steep[0][2], steep[0][3], steep[2][0], steep[2][1], steep[2][2], steep[2][3]);
     }
     // MA5 (the recording, build\survey\Machete_idle_slash.bin; SKIP, never passed, without it): frame-paired as DrawKnifePart pairs (Dima's hands' row
     // read before the machete's colour draw of its frame): every machete frame paired; the idle hold kMacheteHold's rest and kMacheteHoldHand; the first
-    // slash's path kMacheteSlashPath's frame for frame; and every frame drawn as the code draws it on the game's own palm (the steady hold): at idle the
-    // drawn machete on the game's own within a few mm (its tip, grip and pommel), right and left (the left a proper turn, the right's mirror image).
+    // slash's path kMacheteSlashPath's frame for frame; and every frame drawn as the code draws it on the game's own palm (the steady hold): the game's
+    // hold ("knifehand loose") at idle on the game's own machete within a few mm (its tip, grip and pommel); the fist's where its rows put it: the grip's
+    // middle and the tip moved by what 9.2 says, the same at every frame; both right and left (the left a proper turn, the right's mirror image).
     const std::string rec = FindData("survey\\Machete_idle_slash.bin");
     std::vector<knifegrip::MachetePair> pairs;
     knifegrip::MacheteRead read;
@@ -1996,7 +2058,7 @@ void RowsMachete() {
         }
         float pathGrip = 0.0f, pathTip = 0.0f, pathDeg = 0.0f;
         int pathFrames = 0;
-        float idleOff = 0.0f, slashOff = 0.0f, mirrorOff = 0.0f, detLeft = 2.0f;
+        float idleOff = 0.0f, slashOff = 0.0f, mirrorOff = 0.0f, detLeft = 2.0f, gripLo = 1e9f, gripHi = 0.0f, tipLo = 1e9f, tipHi = 0.0f;
         const uint32_t first = start >= 0 ? pairs[static_cast<size_t>(start)].frame : 0;
         const int idleBefore = start >= 0 ? pairs[static_cast<size_t>(start)].ms - knifegrip::kIdleMarginMs : 0;
         for (const knifegrip::MachetePair& p : pairs) {
@@ -2013,100 +2075,144 @@ void RowsMachete() {
             if (!knifehand::Invert(p.rel, inverse))
                 continue;
             knifehand::Compose(p.machete, inverse, palm);  // (the game's own palm that frame: the machete * inverse(its rel))
-            knifehand::HeldRel(knifehand::Hold::kSteady, p.rel, rel, true);
-            knifehand::Place(1, palm, rel, right);
-            knifehand::Mirror(palm, mirrored);
-            knifehand::Place(0, mirrored, rel, left);
-            detLeft = std::min(detLeft, knifehand::Det(left));
-            float off = 0.0f;
-            for (const float* point : {kniferows::kMacheteTip, kniferows::kMacheteGripMiddle, kniferows::kMachetePommel}) {
-                float a[3], b[3], c[3];
-                const float z[3] = {point[0], point[1], -point[2]};
-                knifehand::Transform(right, point, a);
-                knifehand::Transform(p.machete, point, b);
-                off = std::max(off, Dist(a, b));
-                knifehand::Transform(left, z, c);
-                a[0] = -a[0];
-                mirrorOff = std::max(mirrorOff, Dist(a, c));
+            for (const bool firm : {false, true}) {
+                knifehand::HeldRel(knifehand::Hold::kSteady, p.rel, rel, true, firm);
+                knifehand::Place(1, palm, rel, right);
+                knifehand::Mirror(palm, mirrored);
+                knifehand::Place(0, mirrored, rel, left);
+                detLeft = std::min(detLeft, knifehand::Det(left));
+                float off[3] = {};
+                int n = 0;
+                for (const float* point : {kniferows::kMacheteTip, kniferows::kMacheteGripMiddle, kniferows::kMachetePommel}) {
+                    float a[3], b[3], c[3];
+                    const float z[3] = {point[0], point[1], -point[2]};
+                    knifehand::Transform(right, point, a);
+                    knifehand::Transform(p.machete, point, b);
+                    off[n++] = Dist(a, b);
+                    knifehand::Transform(left, z, c);
+                    a[0] = -a[0];
+                    mirrorOff = std::max(mirrorOff, Dist(a, c));
+                }
+                if (firm) {
+                    if (p.ms < idleBefore)
+                        gripLo = std::min(gripLo, off[1]), gripHi = std::max(gripHi, off[1]), tipLo = std::min(tipLo, off[0]), tipHi = std::max(tipHi, off[0]);
+                } else if (p.ms < idleBefore) {
+                    idleOff = std::max({idleOff, off[0], off[1], off[2]});
+                } else {
+                    slashOff = std::max({slashOff, off[0], off[1], off[2]});
+                }
             }
-            if (p.ms < idleBefore)
-                idleOff = std::max(idleOff, off);
-            else
-                slashOff = std::max(slashOff, off);
         }
         const bool paired = read.paired == read.macheteFrames && read.macheteFrames >= 800 && read.rowsStale == 0;
         const bool rest = haveIdle && idle.frames >= 300 && restMm < 0.0001f && restDeg < 0.05f && handMm < 0.0001f && handDeg < 0.1f;
         const bool path = pathFrames == kniferows::kMacheteSlashPathFrames && pathGrip < 0.06f && pathTip < 0.06f && pathDeg < 0.006f;
         const bool placed = idleOff < 0.003f && std::fabs(detLeft - 1.0f) < 5e-3f && mirrorOff < 0.0001f;
+        // (The fist: the handle out of the palm, 22 mm at its middle, the tip 34.)
+        const bool fist = gripLo > 0.020f && gripHi < 0.024f && tipLo > 0.032f && tipHi < 0.036f;
         Report("MA5", "the machete's recording (Comrades, 2026-12-09), frame-paired as DrawKnifePart pairs: every machete frame paired; its idle hold "
                       "kMacheteHold's rest and kMacheteHoldHand; its first slash kMacheteSlashPath's frame for frame; drawn as the code draws it on the "
-                      "game's own palm (held still): at idle within a few mm of the game's own machete, the left a proper turn and the right's mirror image",
-               paired && rest && path && placed,
+                      "game's own palm (held still): the game's hold (knifehand loose) at idle within a few mm of the game's own machete, the fist's 22 mm "
+                      "out of the game's palm (its tip 34), the left a proper turn and the right's mirror image",
+               paired && rest && path && placed && fist,
                "%d of %d machete frames paired (his hands' rows: %d fresh, %d stale); %d idle frames: the rest %.3f mm %.3f degrees, the hand %.3f mm %.3f "
                "degrees from the rows; the slash %d frames within %.3f mm (grip), %.3f mm (tip), %.4f degrees; drawn at idle within %.2f mm of the game's "
-               "(held still through the slash: up to %.0f mm off the game's own path); the left's determinant %.4f, off the mirror %.2g m",
+               "(held still through the slash: up to %.0f mm off the game's own path); the left's determinant %.4f, off the mirror %.2g m; the fist's grip %.1f "
+               "to %.1f mm and its tip %.1f to %.1f mm from the game's",
                read.paired, read.macheteFrames, read.rowsFresh, read.rowsStale, idle.frames, restMm * 1000.0f, restDeg, handMm * 1000.0f, handDeg, pathFrames,
-               pathGrip, pathTip, pathDeg, idleOff * 1000.0f, slashOff * 1000.0f, detLeft, mirrorOff);
+               pathGrip, pathTip, pathDeg, idleOff * 1000.0f, slashOff * 1000.0f, detLeft, mirrorOff, gripLo * 1000.0f, gripHi * 1000.0f, tipLo * 1000.0f,
+               tipHi * 1000.0f);
     }
-    // MA6 (the game's meshes; SKIP, never passed, without them): the grip on Dima's own right hand (build\gamemesh\arms1p_rus_mesh: his gloves' and
-    // fingers' draws, at their own width, the fingers whole) and the machete's mesh (build\machete): the game's own idle hold (kMacheteHoldHand on
-    // kMacheteHold's rest) has the thumb through the pommel's end; made firmer (kMacheteGrip) every finger's middle and last segment on the handle
-    // within 1.5 mm, the first segments no deeper than the game's own less 1 mm, the palm no deeper (within 1 mm); the guard clear (no vertex of the hand
-    // in it, the nearest skin over 15 mm from it); kMacheteGrip's before and after rows the numbers measured (within 0.15 mm).
-    const std::string handDump = FindData("gamemesh\\arms1p_rus_mesh\\mesh_9684_6759_vb0.bin"), bladeDump = FindData("machete\\mesh_3990_0_vb0.bin");
-    std::vector<knifegrip::Vertex> hand;
-    std::vector<int> tris;
-    knifegrip::Knife blade, guard;
-    const float gLo = kniferows::kMachete.guard[0] - 0.001f, gHi = kniferows::kMachete.guard[1] + 0.001f;
-    if (handDump.empty() || bladeDump.empty() || !knifegrip::LoadDimaRightHand(FolderOf(handDump), hand, tris) ||
-        !knifegrip::LoadKnife(FolderOf(bladeDump), blade, kniferows::kMachete) || !knifegrip::LoadKnife(FolderOf(bladeDump), guard, kniferows::kMachete, gLo, gHi)) {
-        std::printf("MA6  SKIP the machete's grip on Dima's hand | his arms' dump %s (gamesounds --mesh characters/arms/arms1p_ru/arms1p_rus_mesh --out "
-                    "build\\gamemesh\\arms1p_rus_mesh), the machete's %s (gamesounds --mesh weapons/machete/machete_1p_mesh --out build\\machete)\n",
-                    handDump.empty() ? "NOT FOUND" : "found", bladeDump.empty() ? "NOT FOUND" : "found");
+    // MA6 (the game's meshes; SKIP, never passed, without them): the fist as drawn on the four hands that can hold it (Dima's right and left from his own
+    // gloves and bare fingers, the Marines' right and left gloves), measured exactly (tools/fistcheck.h: every part's skin in the machete, the machete in
+    // the skin, a point every millimetre and closer where it's deepest). The owner's rule (2026-12-12): nothing deeper than the glove's give (1.5 mm); the
+    // palm with the ball of the thumb, the last part of the thumb and of every finger on the machete within it; the guard and the blade over 10 mm from the
+    // hand; no finger of the Marines' gloves into another past magbase's kIntoMost beyond the glove as made; kMacheteFist's numbers those measured (within
+    // 0.1 mm). And the measure sees what it should: the game's own hold with the handle over 20 mm in the palm, the thumb in the pommel's cap.
+    const std::string dimaDump = FindData("gamemesh\\arms1p_rus_mesh\\mesh_9684_6759_vb0.bin"), gloveDump = FindData("mesh_13755_15051_vb0.bin"),
+                      bladeDump = FindData("machete\\mesh_3990_0_vb0.bin");
+    const fistcheck::Folders from = {FolderOf(gloveDump), FolderOf(dimaDump), FolderOf(bladeDump)};
+    const kniferows::Fist& fist = kniferows::kMacheteFist;
+    fistcheck::Machete machete;
+    if (bladeDump.empty() || (dimaDump.empty() && gloveDump.empty()) || !fistcheck::LoadMachete(from.machete, machete)) {
+        std::printf("MA6, MA8 SKIP the fist on the game's meshes | Dima's arms %s (gamesounds --mesh characters/arms/arms1p_ru/arms1p_rus_mesh --out "
+                    "build\\gamemesh\\arms1p_rus_mesh), the gloves %s (build\\mesh_13755_15051_*), the machete %s (gamesounds --mesh "
+                    "weapons/machete/machete_1p_mesh --out build\\machete)\n",
+                    dimaDump.empty() ? "NOT FOUND" : "found", gloveDump.empty() ? "NOT FOUND" : "found", bladeDump.empty() ? "NOT FOUND" : "found");
         return;
     }
-    float firm[knifehand::kBones][12];
-    knifehand::FirmHand(kniferows::kMacheteHoldHand, firm, true);
-    const knifegrip::Gaps before = knifegrip::Measure(hand, kniferows::kMacheteHoldHand, h.rel, blade),
-                          after = knifegrip::Measure(hand, firm, h.rel, blade);
-    bool onHandle = true, notDeeper = true;
-    float worstOff = -1e9f, worstIn = 1e9f, rowOff = 0.0f;
-    for (int f = 0; f < 5; ++f) {
-        for (int s = 0; s < 3; ++s) {
-            const float a = after.seg[f][s] * 1000.0f, b = before.seg[f][s] * 1000.0f;
-            rowOff = std::max({rowOff, std::fabs(a - kniferows::kMacheteGrip.after[f][s]), std::fabs(b - kniferows::kMacheteGrip.before[f][s])});
-            if (s >= 1) {
-                onHandle = onHandle && a <= 1.5f && a >= -1.5f;
-                worstOff = std::max(worstOff, a), worstIn = std::min(worstIn, a);
-            }
+    for (int k = 0; k < fistcheck::kHands; ++k) {
+        char id[8];
+        std::snprintf(id, sizeof(id), "MA6%c", 'a' + k);
+        fistcheck::Hand hand;
+        if ((k < 2 ? dimaDump : gloveDump).empty() || !fistcheck::LoadHand(from, k, hand)) {
+            std::printf("%-4s SKIP the fist on %s hand | no dump of it\n", id, fistcheck::kHandName[k]);
+            continue;
         }
-        notDeeper = notDeeper && after.seg[f][0] >= before.seg[f][0] - 0.001f;
+        const fistcheck::Measured m = fistcheck::Measure(hand, kniferows::kMacheteFistHand, fist.rel, machete),
+                                  game = fistcheck::Measure(hand, kniferows::kMacheteHoldHand, h.rel, machete, 0.002f);
+        float on[6], rowOff = std::fabs(m.Deepest() * 1000.0f - fist.deepest[k]), worst = 0.0f;
+        fistcheck::OnIt(m, on);
+        for (int i = 0; i < 6; ++i)
+            rowOff = std::max(rowOff, std::fabs(on[i] - fist.on[k][i])), worst = std::max(worst, std::fabs(on[i]));
+        int deepest = 0;
+        for (int i = 1; i < fistcheck::kParts; ++i)
+            deepest = m.part[i].Deepest() > m.part[deepest].Deepest() ? i : deepest;
+        float into = 0.0f;
+        int pair[2] = {};
+        const bool fingers = k < 2 || (fistcheck::FingersInto(from, k == 3, kniferows::kMacheteFistHand, &into, pair) && into <= magbase::kIntoMost);
+        const bool clear = m.piece[fistcheck::kGuard] > 0.010f && m.piece[fistcheck::kBlade] > 0.010f;
+        const bool sees = game.part[0].Deepest() > 0.020f && game.part[fistcheck::PartOf(0, 3)].Deepest() > 0.003f;
+        char what[420];
+        std::snprintf(what, sizeof(what),
+                      "the fist on %s hand, exactly: nothing deeper than the glove's give in the machete, nor the machete in it; the palm, the thumb and every "
+                      "finger on it; the guard and the blade clear%s; kMacheteFist's numbers those measured; the same measure sees the game's own hold 20 mm deep",
+                      fistcheck::kHandName[k], k < 2 ? "" : "; no finger into another");
+        char apart[64] = "";
+        if (k >= 2)
+            std::snprintf(apart, sizeof(apart), "; the fingers %.2f mm into each other at most", into);
+        Report(id, what,
+               hand.v.size() > 3000 && m.Deepest() * 1000.0f <= kniferows::kFistGive && worst <= kniferows::kFistGive && clear && fingers && sees && rowOff <= 0.1f,
+               "the deepest %.2f mm (its %s); the palm %+.2f, thumb %+.2f, index %+.2f, middle %+.2f, ring %+.2f, little finger %+.2f mm (above 0: off it); the "
+               "guard %.1f mm, the blade %.1f mm away; the rows within %.2f mm%s; the game's own hold %.1f mm deep, its thumb %.1f mm in the cap",
+               m.Deepest() * 1000.0f, fistcheck::kPartName[deepest], on[0], on[1], on[2], on[3], on[4], on[5], m.piece[fistcheck::kGuard] * 1000.0f,
+               m.piece[fistcheck::kBlade] * 1000.0f, rowOff, apart, game.part[0].Deepest() * 1000.0f, game.part[fistcheck::PartOf(0, 3)].Deepest() * 1000.0f);
     }
-    const knifegrip::Near guardBefore = knifegrip::NearPart(hand, kniferows::kMacheteHoldHand, h.rel, guard, blade, gLo, gHi),
-                         guardAfter = knifegrip::NearPart(hand, firm, h.rel, guard, blade, gLo, gHi);
-    const bool thumbThrough = before.seg[0][1] < -0.008f;  // (the game's own: 11 mm through the pommel's end)
-    // (The palm no deeper, within 1 mm of the game's own: the thumb's base turned 36 degrees moves the skin at its root, weighted partly to the thumb's
-    // first bone, half a millimetre out of the handle.)
-    const bool palm = after.palm >= before.palm - 0.0001f && std::fabs(after.palm - before.palm) < 0.001f;
-    const bool guardClear = guardBefore.inside == 0 && guardAfter.inside == 0 && guardBefore.metres > 0.015f && guardAfter.metres > 0.015f;
-    Report("MA6", "the machete's grip on Dima's own hand and the machete's mesh: the game's idle hold has the thumb through the pommel's end; made firmer "
-                  "every finger's middle and last segment on the handle (within 1.5 mm), the first segments no deeper than the game's own less 1 mm, the "
-                  "palm no deeper (within 1 mm), the guard clear (no vertex in it, the skin over 15 mm away); kMacheteGrip's rows the numbers measured",
-           hand.size() > 3000 && thumbThrough && onHandle && notDeeper && palm && guardClear && rowOff <= 0.15f,
-           "his hand %zu vertices; the game's thumb %.1f mm into the machete; made firmer the middle and last segments from %.2f into to %.2f mm off; first "
-           "segments no deeper %d; the palm %.2f mm into it (the game's %.2f); the guard: %.1f mm and %.1f mm from the skin, %d and %d vertices in it; "
-           "kMacheteGrip's rows within %.2f mm",
-           hand.size(), -before.seg[0][1] * 1000.0f, worstIn, worstOff, notDeeper, -after.palm * 1000.0f, -before.palm * 1000.0f, guardBefore.metres * 1000.0f,
-           guardAfter.metres * 1000.0f, guardBefore.inside, guardAfter.inside, rowOff);
+    // MA8 (the same meshes and the Marines' bare forearms'): what's behind the hand with the wrist as far in towards the blade as the arm solver lets it bend
+    // (70 degrees), the forearm twisted every way, and bent back and straight, drawn as skin.cpp moves it: the cuffs, Dima's sleeves and the Marines' bare
+    // forearms never in the machete (his right sleeve met the blade's root before the fist leaned off it: 9.2). knifegrip --machete --wrist sweeps the whole
+    // range.
+    std::vector<fistcheck::Wrist> wrists = {{0.0f, 0.0f, 0.0f}, {-65.0f, 0.0f, 0.0f}};
+    for (const float twist : {-75.0f, -50.0f, -25.0f, 0.0f, 25.0f, 50.0f, 75.0f})
+        wrists.push_back({70.0f, 0.0f, twist});
+    std::string said;
+    bool arms = true;
+    int measured = 0;
+    for (int a = 0; a < fistcheck::kArms; ++a) {
+        fistcheck::Arm arm;
+        if ((a < 4 ? dimaDump : gloveDump).empty() || !fistcheck::LoadArm(from, a, arm))
+            continue;
+        const fistcheck::Behind b = fistcheck::Against(arm, fist.rel, machete, wrists);
+        arms = arms && b.in == 0 && b.off > 0.0005f;
+        ++measured;
+        char one[96];
+        std::snprintf(one, sizeof(one), "%s%s %.1f mm", said.empty() ? "" : ", ", arm.name, b.off * 1000.0f);
+        said += one;
+    }
+    if (!measured)
+        std::printf("MA8  SKIP what's behind the hand | no dump of it\n");
+    else
+        Report("MA8", "the wrist bent in as far as the arm solver lets it, the forearm twisted every way: the cuffs, Dima's sleeves and the Marines' forearms "
+                      "never in the machete",
+               arms, "%zu wrists, %d of %d arms; the nearest: %s", wrists.size(), measured, fistcheck::kArms, said.c_str());
 }
 
 // MS: the machete's wiring, read from src\skin.cpp, src\hands.cpp, src\input.cpp and src\knifehip.h beside the build folder (else the working folder's):
 // the word "machetehand" (0/1; no line, no file and at the start: kMacheteFollow, kniferows.h kMacheteApproval decides) and MacheteInHand ("knifehand"
 // not 0); DrawKnifePart: the machete's draws the knife's way only with it on, on Dima's levels, else MacheteOnDima as before, at its own rest; their
 // frame noted on his levels only; hands.cpp: the blade (the game's weapon while up, the last one's going), its row's measured and its switch the gate's
-// approval, its glove by its own hand and grip, free hands asleep for it only with it on, the rib's In::machete, the switch's bridge left out for it as
-// for the knife whatever its switch (as before it was made: with it off his own empty hands take its frames straight), the strike's blade its own;
-// input.cpp's first line by its switch.
+// approval, its glove by its own hand, free hands asleep for it only with it on, the rib's In::machete, the switch's bridge left out for it as for the
+// knife whatever its switch (as before it was made: with it off his own empty hands take its frames straight), the strike's blade its own at the rest it's
+// drawn at; input.cpp's first line by its switch.
 void RowsMacheteSource() {
     std::string skin, hands, input;
     const bool readAll = SlurpSource("src\\skin.cpp", skin) && SlurpSource("src\\hands.cpp", hands) && SlurpSource("src\\input.cpp", input);
@@ -2126,7 +2232,7 @@ void RowsMacheteSource() {
     const std::string note = BodyOf(skin, "void NoteKnifeDrawn(ID3D11DeviceContext* ctx, int d) {");
     const bool draws = Before(part, "if (draw.machete && !(skin::MacheteInHand() && skin::DimaArmsLately()))\n        return MacheteOnDima(ctx, draw);",
                               "knifehand::BeginDraw(k.keep, frame);") &&
-                       Has(part, "knifehand::Hold::kSteady, rel, rel, draw.machete);") &&
+                       Has(part, "knifehand::Hold::kSteady, rel, rel, draw.machete,\n                           !g_knifeHandLoose.load(std::memory_order_relaxed));") &&
                        Has(note, "(draw.machete && !skin::DimaArmsLately())");
     const std::string step = BodyOf(hands, "void KnifeInHandStep(skin::HandTargets& t) {");
     const std::string takes = BodyOf(hands, "bool KnifeTakesHands() {");
@@ -2137,15 +2243,21 @@ void RowsMacheteSource() {
                        Before(step, "in.approved = in.machete ? in.macheteOn : row.approved;", "const knifehand::Gate gate = knifehand::Step(in);") &&
                        Has(step, "g_knifeTable, g_knifeFirm,\n                             in.machete);") &&
                        Has(takes, "in.macheteOn = skin::MacheteInHand();") && Has(takes, "in.ready = in.machete ? in.macheteOn : kniferows::HoldReady();") &&
-                       Before(hip, "in.machete = skin::MacheteInHand();", "const knifehip::Out o = knifehip::Step(g_knifeHip, in);") &&
+                       Before(hip, "in.machete = skin::MacheteInHand();", "const knifehip::Out o = KnifeFreeStep(in, f.newLife, ") &&
                        Has(bridge, "return g_knifeHandNow.load(std::memory_order_relaxed) >= 0 &&") && !Has(bridge, "Machete");
     const std::string say = BodyOf(input, "void KnifeSay(const knifeprompt::Out& o, const knifeprompt::In& in) {");
-    const bool line = Has(say, "if (in.melee == knifeprompt::Melee::kMachete) {\n            // (Dima's machete") && Has(say, "if (skin::MacheteInHand())");
+    // (... and, in the hand, whichever of its two holds is drawn: the fist, or with "knifehand loose" and "path" the game's own hand.)
+    const bool line = Has(say, "if (in.melee == knifeprompt::Melee::kMachete) {\n            // (Dima's machete") && Has(say, "if (skin::MacheteInHand())") &&
+                      Has(say, "skin::KnifeHandPath() || skin::KnifeHandLoose()\n                        ? \"the game's own hand on it, not the fist") &&
+                      Has(step, "skin::KnifeHandPath() || skin::KnifeHandLoose() ? \"the game's own hand on it, not the fist");
+    const std::string strike = BodyOf(hands, "void KnifeStrikeStep(const skin::HandTargets& t, const float* headPose) {");
+    const bool struck = Has(strike, "knifehand::RestOf(machete, !skin::KnifeHandLoose() && !skin::KnifeHandPath())");
     Report("MS", "the machete's wiring: weapon.txt \"machetehand 0/1\" (no line, no file, at the start: kniferows.h kMacheteApproval decides), on only "
                  "with knifehand not 0; its draws the knife's way only with it on and on Dima's levels (else MacheteOnDima, as before), at its own rest; "
-                 "hands.cpp's blade, its gate (its row, its switch the approval), its glove's own hand and grip, free hands, the rib's switch, the "
-                 "switch's bridge as the knife's whatever its switch (as before); input.cpp's first line by its switch",
-           words && draws && blade && line, "words %d, draws %d, hands.cpp %d, input.cpp %d", words, draws, blade, line);
+                 "hands.cpp's blade, its gate (its row, its switch the approval), its glove's own hand, free hands, the rib's switch, the switch's bridge as "
+                 "the knife's whatever its switch (as before); the strike's blade at the rest it's drawn at; input.cpp's first line by its switch, and it and "
+                 "hands.cpp's say which hold is drawn",
+           words && draws && blade && line && struck, "words %d, draws %d, hands.cpp %d, the strike %d, input.cpp %d", words, draws, blade, struck, line);
 }
 // ---- T: the time ----
 void RowTime() {
@@ -2155,10 +2267,10 @@ void RowTime() {
         RandomRigid(rng, b);
     RandomRigid(rng, hand);
     RandomRigid(rng, onPalm);
-    constexpr int kRuns = 20000;
+    // (Of each the quickest of 40 sets, by the thread's own time: a busy PC's other programs aren't in it.)
+    constexpr int kSets = 40, kEach = 500;
     float sink = 0.0f;
-    const auto t0 = std::chrono::steady_clock::now();
-    for (int i = 0; i < kRuns; ++i) {
+    const double place = owntime::Quickest(kSets, kEach, [&](int i) {
         float out[12];
         for (int b = 0; b < 60; ++b) {
             float r[12];
@@ -2166,31 +2278,94 @@ void RowTime() {
             knifehand::Place(i & 1, hand, r, out);
             sink += out[3];
         }
-    }
-    const auto t1 = std::chrono::steady_clock::now();
+    });
     knifehand::In in = Ready(knifehand::Mode::kOn);
-    for (int i = 0; i < kRuns; ++i) {
+    const double gate = owntime::Quickest(kSets, kEach, [&](int i) {
         in.seen[1] = (i & 7) != 0;
         const knifehand::Gate g = knifehand::Step(in);
         sink += static_cast<float>(g.hand) + (knifehand::Hide(in, g, (i & 3) != 0) ? 1.0f : 0.0f);
-    }
-    const auto t2 = std::chrono::steady_clock::now();
+    });
     knifehand::Meter m;
     float w[12], k[12];
     RandomRigid(rng, w);
     RandomRigid(rng, k);
-    for (int i = 0; i < kRuns; ++i) {
+    const double meter = owntime::Quickest(kSets, kEach, [&](int i) {
         knifehand::Sample s;
         knifehand::Note(m, w, k, static_cast<uint64_t>(i) * 14, s);
         sink += s.stepMm;
-    }
-    const auto t3 = std::chrono::steady_clock::now();
-    const double place = std::chrono::duration<double, std::micro>(t1 - t0).count() / kRuns;
-    const double gate = std::chrono::duration<double, std::micro>(t2 - t1).count() / kRuns;
-    const double meter = std::chrono::duration<double, std::micro>(t3 - t2).count() / kRuns;
+    });
     Report("T", "the time: a draw's 60 bones placed under 20 us, the gate and its hide under 1 us, a meter's frame under 5 us", place < 20.0 && gate < 1.0 &&
                                                                                                                                  meter < 5.0,
            "%.2f us, %.3f us, %.2f us (%.0f)", place, gate, meter, static_cast<double>(sink) * 0.0);
+}
+
+// UP: the knife's second hold ("knifefree", src/knifeup.h): the blade up out of the fist.
+//   UP1 (pure)  which rows the draws and the glove get: with it held the knife's own second rest and hand, firm alone; the machete's, and the loose fingers,
+//               as ever; the blade the other way out of the hand than the first hold's
+//   UP2a-d      the hand on the game's own meshes, exactly, as MA6: nothing deeper than the glove's give, the palm, the thumb and every finger on the handle
+//               within 1 mm, nothing on the blade, no finger into another. The Marines' (c, d): Dima's have no second hold (knifeup.h): their rows alone
+void SecondHold() {
+    if (!knifeup::kReady) {
+        std::printf("UP   SKIP the second hold | knifeup.h has no rows\n");
+        return;
+    }
+    {
+        float out[knifehand::kBones][12], first[12], up[12];
+        std::memcpy(first, knifehand::RestOf(false), sizeof(first));
+        knifeup::Hold(true);
+        std::memcpy(up, knifehand::RestOf(false), sizeof(up));
+        knifehand::GloveHand(knifehand::Hold::kSteady, true, kniferows::kHoldHand, out);
+        const bool its = std::memcmp(up, knifeup::kUp.rel, sizeof(up)) == 0 && std::memcmp(out, knifeup::kUpHand, sizeof(out)) == 0;
+        const bool machete = knifehand::RestOf(true) == kniferows::kMacheteFist.rel, loose = knifehand::RestOf(false, false) == kniferows::kHold.rel;
+        knifehand::GloveHand(knifehand::Hold::kSteady, true, kniferows::kMacheteHoldHand, out, true);
+        const bool fist = std::memcmp(out, kniferows::kMacheteFistHand, sizeof(out)) == 0;
+        knifehand::GloveHand(knifehand::Hold::kPath, true, kniferows::kMacheteFistHand, out);
+        const bool path = std::memcmp(out, kniferows::kMacheteFistHand, sizeof(out)) == 0;
+        knifeup::Hold(false);
+        const bool back = knifehand::RestOf(false) == kniferows::kHold.rel;
+        const float cosine = first[1] * up[1] + first[5] * up[5] + first[9] * up[9];
+        Report("UP1", "the second hold held: the knife's rest and hand its own, firm alone; the machete's fist, the loose fingers and the game's path as ever; let go "
+                      "of, all as before; its blade the other way out of the hand",
+               its && machete && loose && fist && path && back && cosine < -0.5f, "its own %d, the machete's %d %d, loose %d, path %d, back %d; the blades' ways %.2f", its, machete, fist,
+               loose, path, back, cosine);
+    }
+    const std::string dimaDump = FindData("gamemesh\\arms1p_rus_mesh\\mesh_9684_6759_vb0.bin"), gloveDump = FindData("mesh_13755_15051_vb0.bin"),
+                      bladeDump = FindData("knife\\mesh_4380_0_vb0.bin");
+    fistcheck::Folders from;
+    from.gloves = FolderOf(gloveDump), from.dima = FolderOf(dimaDump);
+    fistcheck::Machete knife;
+    if (bladeDump.empty() || (dimaDump.empty() && gloveDump.empty()) || !knifeupcheck::LoadBlade(FolderOf(bladeDump), knife)) {
+        std::printf("UP2  SKIP the second hold on the game's meshes | the knife %s, the gloves %s, Dima's arms %s\n", bladeDump.empty() ? "NOT FOUND" : "found",
+                    gloveDump.empty() ? "NOT FOUND" : "found", dimaDump.empty() ? "NOT FOUND" : "found");
+        return;
+    }
+    for (int k = 0; k < fistcheck::kHands; ++k) {
+        char id[8];
+        std::snprintf(id, sizeof(id), "UP2%c", 'a' + k);
+        fistcheck::Hand hand;
+        if ((k < 2 ? dimaDump : gloveDump).empty() || !fistcheck::LoadHand(from, k, hand)) {
+            std::printf("%-4s SKIP the second hold on %s hand | no dump of it\n", id, fistcheck::kHandName[k]);
+            continue;
+        }
+        const fistcheck::Measured m = fistcheck::Measure(hand, knifeup::kUpHand, knifeup::kUp.rel, knife);
+        float on[6], rowOff = std::fabs(m.Deepest() * 1000.0f - knifeup::kUp.deepest[k]), in = 0.0f, off = 0.0f, into = 0.0f;
+        fistcheck::OnIt(m, on);
+        for (int i = 0; i < 6; ++i)
+            rowOff = std::max(rowOff, std::fabs(on[i] - knifeup::kUp.on[k][i])), in = std::max(in, -on[i]), off = std::max(off, on[i]);
+        int pair[2] = {};
+        const bool fingers = k < 2 || (fistcheck::FingersInto(from, k == 3, knifeup::kUpHand, &into, pair) && into <= magbase::kIntoMost);
+        char what[320];
+        std::snprintf(what, sizeof(what), "the second hold on %s hand, exactly: nothing over 1.5 mm in, the palm, the thumb and every finger's end within 1 mm of the "
+                                          "handle, nothing on the blade, no finger into another; its rows those measured", fistcheck::kHandName[k]);
+        if (k < 2)
+            std::snprintf(what, sizeof(what), "the second hold on %s hand, which never has it: the rows say what was measured (within 2 mm)", fistcheck::kHandName[k]);
+        const float give = k < 2 ? 2.0f : kniferows::kFistGive;
+        Report(id, what, hand.v.size() > 3000 && m.Deepest() * 1000.0f <= give && in <= give && off <= (k < 2 ? 2.0f : 1.0f) && m.piece[fistcheck::kBlade] > 0.0f &&
+                             fingers && rowOff <= 0.1f,
+               "the deepest %.2f mm; the palm %+.2f, thumb %+.2f, index %+.2f, middle %+.2f, ring %+.2f, little finger %+.2f mm (above 0: off it); the guard %.1f mm, "
+               "the blade %.1f mm away; the fingers %.2f mm into each other; the rows within %.2f mm",
+               m.Deepest() * 1000.0f, on[0], on[1], on[2], on[3], on[4], on[5], m.piece[fistcheck::kGuard] * 1000.0f, m.piece[fistcheck::kBlade] * 1000.0f, into, rowOff);
+    }
 }
 
 }  // namespace
@@ -2209,6 +2384,7 @@ int main() {
     RowsGrip();
     RowsHeld();
     RowsMachete();
+    SecondHold();
     RowsSource();
     RowsMacheteSource();
     RowTime();

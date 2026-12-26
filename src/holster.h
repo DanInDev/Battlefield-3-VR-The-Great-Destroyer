@@ -98,6 +98,7 @@
 #include <cstring>
 
 #include "ammozone.h"
+#include "drawback.h"
 
 namespace holster {
 
@@ -188,6 +189,8 @@ struct Settings {
     bool lyingRecall = false;
     bool twoLaunchersBySlot = false;                               // twolaunchers last | slot: two launchers carried, one in slot 0 or 1 by its slot
     float vanish = 0.0f;                                           // s the open hand rests at the place before the gun goes
+    bool two = false;                                              // weapon.txt "twoholsters" (twoholsters.h; set each frame, no line of holsters.txt)
+    bool back = false;                                             // weapon.txt "drawback" (drawback.h; set each frame, no line of holsters.txt)
     bool unknownGame = false;                                      // unknown refuse | game: a gun the hands don't know drawn the game's way
     bool gameSwitchHand = false;                                   // gameswitch stay | hand: the game switching by itself while put away
     bool unseen = true;                                            // unseen 0: no take or put-away by a hand not seen
@@ -209,6 +212,11 @@ struct Settings {
     // puts it on one (the default: Semper Fidelis's and The Great Destroyer's kick, their forced M1014, Swordbreaker's Mk11 after the roof as the
     // owner played them), or the kit's holster (KitSwap: the one the gun it replaced had, else its slot's; the missions' surveys, the A13 lane).
     bool kitHolster = false;
+    // weapon.txt "kitshoulders" (kitshoulders.h; set each frame, no line of holsters.txt): "kitguns holster", and more: the other shoulder when a kit's
+    // gun's own is taken, and the gun the kit gave that the game draws in the hand at once (KitSide: the one he holds his guns with), the gun before put
+    // away or not.
+    bool kitShoulders = false;
+    bool KitsHolster() const { return kitHolster || kitShoulders; }
 };
 
 // ---- The places ----
@@ -540,7 +548,7 @@ inline Role KitRole(const SlotIn slots[kSlots], const Settings& s, int i, bool g
     const bool bySlot = !slots[i].launcher || (s.twoLaunchersBySlot && launchers >= 2 && (i == 0 || i == 1));
     if (!bySlot)
         return Role::kLauncher;
-    return i == 0 ? Role::kPrimary : i == 1 ? Role::kSecondary : i == 5 ? Role::kLauncher : Role::kNone;
+    return i == 0 ? Role::kPrimary : i == 1 ? Role::kSecondary : i == 5 ? (s.two && !slots[i].launcher ? Role::kPrimary : Role::kLauncher) : Role::kNone;
 }
 
 // A role's place now: the shoulders; the launcher's ("launcher shoulder": the secondary's shoulder, behind the neck instead while a secondary is
@@ -757,6 +765,7 @@ struct Event {
     float unseenFor = 0.0f, lastOff = 0.0f, lastSpeed = 0.0f;  // ... s not seen; m from the place when last seen; m/s then
     int key = 0;                 // the key pressed
     bool twice = false;          // kNoSwitch: its key pressed twice (else no second key: one could have done harm then)
+    bool backIn = false;         // kNoSwitch, "drawback 1": the gun the hand had (slot other) comes back into it
     float since = 0.0f;          // kKeyAgain, kNoSwitch, kDrawn after a hidden take, kCalledOff: s since the squeeze; kStowed by the grace: s since
                                  // the hand could put away there; by the handoff: s since the other hand let go of the pistol grip
     float size = 0.0f, from[3] = {};  // kLook: the place's Size and the hand from the neck point; kFell: the hand from the neck point
@@ -870,6 +879,7 @@ struct Wait {          // a draw waiting: for the game's switch (case B), or for
     bool giveBack = false;    // an away gun's draw: no key, the game's take of its pickup asked (hands.cpp); its arrival is the take's
     int away = -1;            // ... the away record (State::away)
     uint32_t fromKind = 0;    // case B: the kind of the game's weapon put away as it was asked (two of one kind: no arrival comes, Update draws it)
+    drawback::Clock refusal;  // case B, "drawback 1": how long its key has gone unanswered
 };
 
 struct Ask {           // a draw or a put-away asked of the grasp, asked again each frame till it's done (Settle) or kAskMost
@@ -996,6 +1006,8 @@ struct State {
     Role plannedRole[2] = {};       // the role this frame's put-away by that hand gives (with planned)
     int lastSlot = -1;              // the game's weapon's slot last frame (-1 not known) ...
     Holder lastHolder = Holder::kHeld;  // ... and the grasp's holder then
+    int heldBy = -1;                // the hand that last held a gun by its pistol grip (-1 none yet), across lives, and whether each hand was empty last
+    bool handEmpty[2] = {true, true};   // frame: whose hand a kit's gun comes into (KitSide)
     int lyingSlot = -1;             // the slot of the gun that lies (the game's weapon as it fell), -1 none ...
     uint32_t lyingId = 0, lyingKind = 0;  // ... which gun it is and its kind, as it fell (a script's kit may put another gun into that slot while it lies:
                                           // the roof's give-back, the kit's M4A1 noted a second before its draw, the thrown AT4 still lying)
@@ -1050,6 +1062,7 @@ struct State {
                                     // ef2cbb6's #1), else the game gave it back (ComeBack, the kit: at its place when the gun before lay)
     Event pending[kMostPending];    // lines noted outside Update (NoteSlots in Arrive, NoteSwap, GiveBackFailed): said at its start
     int pendingCount = 0;
+    int backDue = -1;               // GiveBackFailed's hand, still squeezing: the gun it had back into it at the next Update ("drawback 1")
     bool doubleDue[2] = {};         // a refusal noted outside Update (GiveBackFailed): its double click at the next Update
     int stowTakerSlot[2] = {-1, -1}, stowTakerAway[2] = {-1, -1};  // kTaken: the gun on that shoulder (a slot's, or an away record)
     // A gun a script's kit gave (KitSwap), by slot: its line once the take's window is over with no take's mark for that slot (a take told a frame late
@@ -1085,6 +1098,7 @@ inline void NewLife(State& s) {
     n.memoNext = s.memoNext;
     n.memoChecked = false;
     n.kitWatch = true;
+    n.heldBy = s.heldBy;
     // (A life that carried nothing, the soldier gone a moment between two of hands.cpp's new lives (ammo's: the soldier unread over 1 s, then the new
     // one), keeps the life before it as it was.)
     const bool none = s.carriedCount <= 0;
@@ -1106,6 +1120,7 @@ inline void Reset(State& s) {
     State n;
     n.clock = s.clock;
     n.gameSlot = s.gameSlot, n.slotUnread = s.slotUnread, n.lastSlot = s.lastSlot, n.lastHolder = s.lastHolder;
+    n.heldBy = s.heldBy;
     for (int k = 0; k < kSlots; ++k)
         n.heldAt[k] = s.heldAt[k], n.home[k] = s.home[k], n.kitLine[k] = s.kitLine[k];
     for (int i = 0; i < kMostAway; ++i)
@@ -1375,6 +1390,12 @@ inline Role ComeBack(const Settings& s, const SlotIn slots[kSlots], State& st, i
     return Role::kNone;
 }
 
+// "kitshoulders": the shoulder a kit's gun has when the one meant for it is another gun's: the other one, if it's free (else none: one gun a shoulder).
+inline Role OtherShoulder(const Settings& s, const SlotIn slots[kSlots], const State& st, Role r, int k) {
+    const Role other = r == Role::kPrimary ? Role::kSecondary : r == Role::kSecondary ? Role::kPrimary : Role::kNone;
+    return s.kitShoulders && other != Role::kNone && !ShoulderTaken(slots, st, other, k) ? other : Role::kNone;
+}
+
 // A gun a script's kit gives into slot k with no take (the takes seen), no launcher, nor a gun given back in a launcher's place, past a new life's first
 // seconds (NoteSlots: in place of the gun of its slot, or into an empty one; the missions' surveys of 2026-11-19: Semper Fidelis's and The Great
 // Destroyer's two AKS-74u at the kick, the latter's forced M1014, its SG 553 in the sewers and its M9 at the climb, Guillotine's SCAR-H and 870 after
@@ -1387,7 +1408,10 @@ inline Role ComeBack(const Settings& s, const SlotIn slots[kSlots], State& st, i
 // (State::KitLine: a take's swap told a frame late was no kit's, NoteSlots drops it), naming the gun before, gone with the kit either way.
 inline Role KitSwap(const Settings& s, const SlotIn slots[kSlots], State& st, int k, Role before, const char* beforeName) {
     const SlotIn& in = slots[k];
-    Role want = !s.kitHolster ? Role::kNone : before != Role::kNone ? before : KitRole(slots, s, k);
+    Role want = !s.KitsHolster() ? Role::kNone : before != Role::kNone ? before : KitRole(slots, s, k);
+    if (s.kitShoulders && ShoulderTaken(slots, st, want, k))
+        if (const Role other = OtherShoulder(s, slots, st, want, k); other != Role::kNone)
+            want = other;
     Event e;
     e.what = What::kKit, e.slot = k;
     CopyName(e.gun, in.name);
@@ -1557,7 +1581,7 @@ inline void NoteSlots(const Settings& s, const SlotIn slots[kSlots], unsigned ta
                     a = Away{}, withGame = true;
             const Memo* m = MemoOf(st, in.kind);
             Role want = m ? m->role : KitRole(slots, s, k);
-            if (s.kitHolster) {
+            if (s.KitsHolster()) {
                 // ("kitguns holster": two of one kind in the kit (The Great Destroyer's kick: an AKS-74u in slots 0 and 1), the memo, by kind, can't tell
                 // them apart, so each by its slot. A kit's gun given in place of another of the kit's in these seconds (a checkpoint's load, then its
                 // script's kit: Uprising's Parking Lot gives the AKS-74u for the gun the save had) has that one's holster when the memo has no word of
@@ -1577,7 +1601,7 @@ inline void NoteSlots(const Settings& s, const SlotIn slots[kSlots], unsigned ta
             }
             Role r = want;
             if (ShoulderTaken(slots, st, r, k))
-                r = Role::kNone;  // (one gun a shoulder: an older word of the memo's for another kind)
+                r = OtherShoulder(s, slots, st, r, k);  // (one gun a shoulder: an older word of the memo's for another kind: none, or "kitshoulders")
             h.role = r;
             if (!m && r == want) {
                 Remember(st, in.kind, r);  // (a none from one gun a shoulder alone isn't its kind's word: nothing written, review finding 3)
@@ -1766,7 +1790,7 @@ inline Place StowTo(const Settings& s, const SlotIn slots[kSlots], const State& 
     const Place to = PlaceOfRole(r, SecondaryTaken(slots, st, slot), s);
     if (to == Place::kNone || (!s.anyHolster && to != at))
         return Place::kNone;
-    if (ShoulderTaken(slots, st, r, slot, takerSlot, takerAway, false)) {
+    if (ShoulderTaken(slots, st, r, slot, takerSlot, takerAway, s.two)) {
         if (why)
             *why = Why::kTaken;
         return Place::kNone;
@@ -2016,6 +2040,15 @@ inline void AskDraw(Result& r, State& st, int side, bool armed, bool hidden, flo
     st.drawAsk.side = side, st.drawAsk.armed = armed, st.drawAsk.hidden = hidden, st.drawAsk.hiddenFor = hiddenFor;
     st.drawNoPlace = false;  // (Update's 0b sets it after, for its own)
 }
+// A draw the game refused ("drawback 1"): the gun the hand had, the game's own weapon still, back into it at once (it hangs at its shoulder; the hand is
+// empty and still squeezes). False: nothing to give back, or not now.
+inline bool DrawBack(const Settings& s, const Frame& f, State& st, Result& r, int side) {
+    if (!s.back || side < 0 || side > 1 || f.holder != Holder::kStowed || !SlotKnown(st) || !f.slots[st.gameSlot].carried || f.frozen || r.drawSide >= 0 ||
+        r.stowSide >= 0 || !Empty(f, side) || !f.hand[side].read || !(f.hand[side].squeeze >= kLetGo))
+        return false;
+    AskDraw(r, st, side, true, false, 0.0f);
+    return true;
+}
 // A put-away by that hand asked of the grasp now (planned where it goes, at where the hand is, role the role it takes), again each frame till it's done.
 inline void AskStow(Result& r, State& st, int side, Place planned, Place at, Role role) {
     r.stowSide = side;
@@ -2116,7 +2149,7 @@ inline Why DrawWhy(const Settings& s, const Frame& f, const State& st, int i, Pl
     // finding 4, the AT4 put on the launcher's place a moment before it was fired and thrown).
     const AtPlace g = FindAt(s, at, f.slots, places, st, f.holder, f.awayReach);
     const bool lyingInto = g.away >= 0 && st.away[g.away].entity && st.away[g.away].slot == st.lyingSlot;
-    if (f.holder == Holder::kLoose && !LyingGoes(st) && !lyingInto)
+    if (f.holder == Holder::kLoose && !LyingGoes(st) && !lyingInto && !s.two)
         return Why::kLying;
     if (g.away >= 0) {
         const Away& w = st.away[g.away];
@@ -2278,6 +2311,10 @@ inline void Update(const Settings& s, const Frame& f, State& st, Result& r) {
     const Holder holderWas = st.lastHolder;
     st.lastSlot = SlotKnown(st) ? st.gameSlot : -1;
     st.lastHolder = f.holder;
+    if (f.on && f.holder == Holder::kHeld && (f.trigger == 0 || f.trigger == 1))
+        st.heldBy = f.trigger;
+    for (int i = 0; i < 2; ++i)
+        st.handEmpty[i] = Empty(f, i);
     // A gun on the ground has no holster any more ("physically removed from the holster and dropped"): picked up again, it goes on a shoulder only
     // by a hand. (The gun that fell: the game's weapon as it fell; the game's switch to another may come a few frames before the grasp hears of it.)
     // Only that gun's, by its identity as it fell: a gun a script's kit puts into its slot while it lies is another (the roof's kit giving the M4A1
@@ -2310,6 +2347,8 @@ inline void Update(const Settings& s, const Frame& f, State& st, Result& r) {
     }
     st.pendingCount = 0;
     st.doubleDue[0] = st.doubleDue[1] = false;
+    if (st.backDue >= 0)
+        DrawBack(s, f, st, r, st.backDue), st.backDue = -1;
     for (State::Handed& hd : st.handed)  // (a record in a pickup the game gave its kind back for: its line, once no take of that pickup came)
         if (hd.on && st.clock >= hd.until) {
             Add(r, hd.line);
@@ -2607,7 +2646,7 @@ inline void Update(const Settings& s, const Frame& f, State& st, Result& r) {
             Why keep = Why::kNone;
             Place keepAt = Place::kNone, keepTo = Place::kNone;
             int keepTaker = -1;
-            const bool keeps = toWhy == Why::kTaken || why == Why::kOtherRocket || why == Why::kOtherRound || why == Why::kOtherMag || why == Why::kMoment;
+            const bool keeps = (toWhy == Why::kTaken && !s.two) || why == Why::kOtherRocket || why == Why::kOtherRound || why == Why::kOtherMag || why == Why::kMoment;
             // Thrown: moving away from place q's middle at stowspeed or faster (outside the places only: at a place a let-go is never a throw).
             const auto thrown = [&](Place q) { return speedKnown[i] && AwaySpeed(EggOf(q, s), from[i], way[i]) >= s.stowSpeed; };
             // The put-away a let-go now would make: where it goes, where the hand counts as being, the role, how it was judged.
@@ -2636,6 +2675,9 @@ inline void Update(const Settings& s, const Frame& f, State& st, Result& r) {
                 keep = toWhy == Why::kTaken ? Why::kTaken : why, keepAt = at, keepTo = to, keepTaker = takerSlot;
                 st.keepAt[i] = st.clock, st.keepPlace[i] = at, st.keepWhy[i] = keep, st.keepTakerSlot[i] = takerSlot;
                 st.stowWhy[i] = keep, st.stowWhyAt[i] = at, st.stowTakerSlot[i] = takerSlot, st.stowTakerAway[i] = takerAway;  // (a let-go anyway: said)
+            } else if (s.two && toWhy == Why::kTaken) {
+                // ("twoholsters": a full holster takes no second gun: let go of here it falls to the floor, said, felt.)
+                st.stowWhy[i] = Why::kTaken, st.stowWhyAt[i] = at, st.stowTakerSlot[i] = takerSlot, st.stowTakerAway[i] = takerAway;
             } else if (why == Why::kNothing) {
                 // Outside every place (or at one with no holster for this gun): the grace, the swing, the keep's grace. By its handguard alone a gun with
                 // a shoulder goes to its own in each, as a let-go in a place does (StowTo's keepHome; the integration review of d32a39b, finding 1: let go
@@ -2673,7 +2715,7 @@ inline void Update(const Settings& s, const Frame& f, State& st, Result& r) {
                     // On its way into a place, a moment short of it (the swing's end): put away there (never a throw toward the body).
                     stow = true, plan = swingTo, planAt = swung, planRole = swingRole, how = StowHow::kSwing, planOut = swungOut;
                 } else if (!frontHeld && swung != Place::kNone &&
-                           (swingToWhy == Why::kTaken || swingWhy == Why::kOtherRocket || swingWhy == Why::kOtherRound || swingWhy == Why::kOtherMag ||
+                           ((swingToWhy == Why::kTaken && !s.two) || swingWhy == Why::kOtherRocket || swingWhy == Why::kOtherRound || swingWhy == Why::kOtherMag ||
                             swingWhy == Why::kMoment)) {
                     // Swung toward a place that won't take it: kept in the hand, as at that place (never dropped trying to put it away there).
                     keep = swingToWhy == Why::kTaken ? Why::kTaken : swingWhy, keepAt = swung, keepTo = swingTo, keepTaker = swingTaker;
@@ -2775,6 +2817,8 @@ inline void Update(const Settings& s, const Frame& f, State& st, Result& r) {
                 e.giveBack = true;
                 CopyName(e.gun, st.away[w.away].name);
                 CopyName(e.otherGun, st.away[w.away].instead);
+                if (w.keeps)
+                    DrawBack(s, f, st, r, w.side);
                 Add(r, e);
                 if (Empty(f, 1 - w.side))
                     Double(r, st, s, w.side);
@@ -2802,7 +2846,12 @@ inline void Update(const Settings& s, const Frame& f, State& st, Result& r) {
             KeyIn k;
             k.since = w.since, k.presses = w.presses, k.target = w.slot, k.gameSlot = st.gameSlot, k.readNow = f.gameSlot >= 0;
             k.harm = f.m320 || f.gameReload || f.frozen || f.pendingTake;
-            const KeyStep step = KeyAgain(k, s);
+            KeyStep step = KeyAgain(k, s);
+            w.refusal.Step(dt, k.harm);
+            if (step == KeyStep::kPressAgain && w.refusal.harmed)
+                w.refusal.Pressed();  // (a moment may have eaten the first key: this one is waited for in its turn)
+            else if (step != KeyStep::kLanded && drawback::Refused({s.back, w.refusal.Since(w.presses), w.slot, st.gameSlot, k.readNow, k.harm}))
+                step = KeyStep::kGiveUp;  // (the game said no: nothing more to wait for, drawback.h)
             if (step == KeyStep::kLanded) {
                 w.landed = true;
                 // (Two guns of one kind (The Great Destroyer's kick: an AKS-74u in slots 0 and 1): the game's switch from the one put away to the other
@@ -2819,10 +2868,13 @@ inline void Update(const Settings& s, const Frame& f, State& st, Result& r) {
                 e.what = What::kKeyAgain, e.side = i, e.place = w.place, e.slot = w.slot, e.key = KeyOf(w.slot), e.since = w.since;
                 e.other = st.gameSlot;
                 Add(r, e);
+                if (s.back && w.refusal.harmed && w.since > s.keyAgain)
+                    w.since = s.keyAgain;  // ("drawback 1": pressed late, after such a moment: its gun is waited for as long as any second key's)
             } else if (step == KeyStep::kGiveUp) {
                 Event e;
                 e.what = What::kNoSwitch, e.side = i, e.place = w.place, e.slot = w.slot, e.why = Why::kNoSwitch, e.since = w.since;
                 e.twice = w.presses >= 2;
+                e.other = st.gameSlot, e.key = KeyOf(w.slot), e.backIn = w.keeps && !w.hidden && DrawBack(s, f, st, r, i);
                 Add(r, e);
                 if (w.keeps && Empty(f, 1 - i))
                     Double(r, st, s, i);
@@ -3172,6 +3224,14 @@ struct ArriveOut {
     int side = -1;
     Event event;           // kCameAway when kept at its place for want of a hand; kToHand into the right hand with no home (what = kNone otherwise)
 };
+// "kitshoulders": the hand a kit's gun comes into: the one he last held a gun by its pistol grip with (none yet: the right, or the left of a body
+// mirrored); the other one if that one isn't seen or has something in it (a magazine, a grenade) and the other is free. Neither: his own as long as it has
+// a place, else the right, as at a spawn.
+inline int KitSide(const Settings& s, const ArriveIn& in, const State& st) {
+    const int own = st.heldBy == 0 || st.heldBy == 1 ? st.heldBy : s.mirror ? 0 : 1;
+    const auto free = [&](int side) { return in.placed[side] && st.handEmpty[side]; };
+    return free(own) ? own : free(1 - own) ? 1 - own : in.placed[own] ? own : 1;
+}
 inline ArriveOut Arrive(const Settings& s, const ArriveIn& in, State& st) {
     ArriveOut out;
     // (Not a new life's guns: hands.cpp's OnGunChanged comes before its NewLife, and noted in the life before, the new kit's kinds would read as carried
@@ -3265,6 +3325,18 @@ inline ArriveOut Arrive(const Settings& s, const ArriveIn& in, State& st) {
         w = Wait{};
         return out;
     }
+    // "kitshoulders": the gun a script's kit gave just now, drawn by the game itself (Kaffarov's AEK-971 out of the case, the M82A3 at the pool house): the
+    // player is handed it, so it's in his hand at once, its shoulder its own already (KitSwap). Never a holstered gun the game gave back.
+    if (s.kitShoulders && !comeback && st.gameSlot >= 0 && st.gameSlot < kSlots) {
+        const Home& h = st.home[st.gameSlot];
+        if (h.id != 0 && !h.byTake && h.seenAt > -1e8f && st.clock - h.seenAt <= kArriveMost) {
+            out.arrival = Arrival::kHand, out.side = KitSide(s, in, st);
+            out.event.what = What::kToHand, out.event.side = out.side, out.event.slot = st.gameSlot, out.event.kit = true;
+            st.heldAt[st.gameSlot] = st.clock;
+            w = Wait{};
+            return out;
+        }
+    }
     out.arrival = Arrival::kAtPlace;
     if (!comeback)  // (a holstered gun the game gave back has said so: kComeBack)
         out.event.what = What::kCameAway, out.event.slot = st.gameSlot, out.event.why = Why::kNone;
@@ -3291,6 +3363,7 @@ inline void GiveBackFailed(State& st, int side, const char* words, float distanc
     Queue(st, e);
     if (side == 0 || side == 1)
         st.doubleDue[side] = true;
+    st.backDue = w.keeps && !w.hidden ? side : -1;
     w = Wait{};
 }
 
@@ -3399,6 +3472,9 @@ inline int Say(const Event& e, const char* const names[kSlots], char* out, size_
         if (e.giveBack)
             Put(out, size, n, "Holster: %s not given back %s: the game's take of its pickup didn't come in %.1f s (it stays there, in its pickup)",
                 own(a, sizeof(a)), FromName(e.place), e.since);
+        else if (e.backIn)
+            Put(out, size, n, "Holster: %s not drawn: the game refused key %d (its weapon still in slot %d %.2f s after it: no change of weapon allowed now): %s "
+                "back in the %s hand (drawback 1)", own(a, sizeof(a)), e.key, e.other, e.since, gun(e.other, b, sizeof(b)), hand);
         else
             Put(out, size, n, "Holster: %s not drawn: the game didn't switch to it (%.2f s, %s)", own(a, sizeof(a)), e.since,
                 e.twice ? "its key pressed twice" : "no second key: one could have done harm then");
@@ -3512,6 +3588,10 @@ inline int Say(const Event& e, const char* const names[kSlots], char* out, size_
         Put(out, size, n, "Holster: %s back %s, where it came from (the game's own switch)", own(a, sizeof(a)), AtName(e.place));
         break;
     case What::kToHand:
+        if (e.kit) {
+            Put(out, size, n, "Holster: %s, just given by the game's kit and drawn by it: in the %s hand at once", own(a, sizeof(a)), hand);
+            break;
+        }
         Put(out, size, n, "Holster: the game's weapon is %s, on no shoulder (a gun goes on one only by your hand): into the right hand as at a spawn",
             own(a, sizeof(a)));
         break;
@@ -3939,6 +4019,8 @@ inline bool HandsHeading(const Frame& f, float yaw, float head, float& out) {
     return std::isfinite(out);
 }
 // This frame's heading from the head's (radians, the room's vertical axis), the body's to start from (the pouch's), the hands in f, the places in s.
+// The room turned under him by turn (radians; a recenter, pouch::RoomTurn): the places keep where they are on him.
+inline void TurnRoom(Heading& h, float turn) { h.yaw = WrapHeading(h.yaw - turn), h.head = WrapHeading(h.head - turn); }
 inline float FollowHeading(Heading& h, float bodyYaw, float head, const Frame& f, float dt, const Settings& s) {
     const float jump = std::fabs(WrapHeading(head - h.head));
     const float headTurn = dt > 0.0f ? jump / dt : 0.0f;

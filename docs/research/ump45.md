@@ -1,6 +1,6 @@
 # The UMP-45 in the hands
 
-Measured 2026-11-18 on Semper Fidelis (the train), with nobody in the headset: `build\survey\UMP45_*` and the mesh dumps `build\mesh_19314_234_*`, `234_0`, `90_19548`. Built from those the same day, offline. **Not yet run in the game**: everything under "In VR" is from the tables and the offline tests.
+Measured 2026-11-18 on Semper Fidelis (the train), with nobody in the headset: `build\survey\UMP45_*` and the mesh dumps `build\mesh_19314_234_*`, `234_0`, `90_19548`. Built from those the same day, offline: everything under "In VR" is from the tables and the offline tests. It has been in the hands in the game since ("Not measured, not checked" below says what has run); its notch hasn't been tried there yet.
 
 ## What the game draws
 
@@ -58,7 +58,7 @@ The G3A3's block where the two truly match (a no-button magazine, the handle for
 
 ## Not measured, not checked
 
-- **Nothing here has run in the game**, the notch least of all: `weapon.txt` "heldtest 9" plays it with a scripted hand (drawn back, lifted, the hand away, then down on it).
+- **Its notch has never run in the game** (no log has a line of it): `weapon.txt` "heldtest 9" plays it with a scripted hand (drawn back, lifted, the hand away, then down on it). The rest has: in Operation Guillotine on 2026-12-03, in the owner's own hands (`build\logs\bf3vr_1203owner_guillotine.log`, 02:16: picked up, its magazine pulled out, a fresh one home, its handle drawn 83 mm, fired), and held in Comrades by scripts on 2026-12-12 and 2026-12-16.
 - **The arms on the train are bare** (18108/16053), which the held-gun path does not pose: on Semper Fidelis the left hand on the gun is expected to be the game's own, not the player's glove, until the bare arms are given to the held guns. The held guns learn the game's palms from the gloves' draw alone (`LearnRig`), and with gloves a magazine's seat is taken only while those rest on the gun. Bare arms have no gloves' draw, so there the magazine says it itself (`src/seatrest.h`): its place on the frame unchanged for half a second is its seat; in the game's own reload it is never still on the frame that long (the three recorded reloads replayed by `tools\seatresttest.cpp`: no seat taken from a magazine on its way, the seats of all three recordings the same to 0.1 mm). With gloves nothing of this is asked. Not run in the game. A level with gloves shows the gun as built (fallen Marines leave UMP-45s in Operation Guillotine; in Comrades the arms are Dima's, another set again).
 - Whether a lift of 2 cm at the back is easy to do and hard to do by accident: only real hands say. If it locks by accident, raise `kNotchLift`; if it is hard to find, lower it or let it go in at the end of the pull by itself.
 - The real gun holds its bolt open after the last round on a catch; the game shows none of that, and the mod follows the game.

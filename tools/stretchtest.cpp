@@ -36,16 +36,24 @@
 #include "../src/handpose.h"
 #include "../src/heldtest.h"
 #include "../src/m320carry.h"
+#include "../src/m320holds.h"
 #include "../src/magposes.h"
 #include "../src/f2000rows.h"  // (the F2000's fitted tables come with its header: the street guns' lane)
 #include "../src/sg553rows.h"  // (the SG 553's too)
+#include "../src/mp7rows.h"  // (and the MP7's, from its own recorded reload, 2026-12-12)
 #include "../src/g36crows.h"   // (the G36C's too)
 #include "../src/p90rows.h"    // (the P90's too)
 #include "../src/pistolposes.h"
+#include "../src/m1014rows.h"  // (the M1014's own hand on its shell, 2026-12-16)
+#include "../src/r870rows.h"  // (the 870 MCS's own hand on its shell and its fore-end, 2026-12-16)
+#include "../src/fronthold.h"  // (the hands on the other guns' front grips)
 #include "../src/reload.h"
 #include "../src/rocketposes.h"
 #include "../src/shellposes.h"
+#include "../src/shellmix.h"  // (the M1014's own hand on the 870's shell, 2026-12-17)
+#include "../src/sidelever.h"  // (the side levers' own)
 #include "../src/stretch.h"
+#include "owntime.h"
 
 namespace {
 
@@ -293,19 +301,58 @@ const Named kShipped[] = {
     {"magposes::kAsValFingers", magposes::kAsValFingers}, {"magposes::kAsValLeverFingers", magposes::kAsValLeverFingers},
     {"magposes::kAsValLeverUnderFingers", magposes::kAsValLeverUnderFingers},
     // (Comrades' F2000, fitted from its own recorded reloads at the glove's own width, fingers whole, 2026-12-09: src/f2000rows.h, the street guns' lane.)
+    {"magposes::kF2000Base1Fingers", magposes::kF2000Base1Fingers},
+    {"magposes::kF2000Base2Fingers", magposes::kF2000Base2Fingers},
+    {"magposes::kF2000Base3Fingers", magposes::kF2000Base3Fingers},
     {"magposes::kF2000Fingers", magposes::kF2000Fingers}, {"magposes::kF2000LeverFingers", magposes::kF2000LeverFingers},
     {"magposes::kF2000LeverUnderFingers", magposes::kF2000LeverUnderFingers},
+    // (Comrades' MP7, fitted from its own recorded reload at the glove's own width, 2026-12-12; its T handle's, the mod's own, 2026-12-16: src/mp7rows.h.)
+    {"magposes::kMp7Fingers", magposes::kMp7Fingers}, {"magposes::kMp7LeverFingers", magposes::kMp7LeverFingers},
+    {"magposes::kMp7LeverRightFingers", magposes::kMp7LeverRightFingers},
     // (Comrades' SG 553, fitted from its own recorded reloads at the glove's own width, fingers whole, 2026-12-09: src/sg553rows.h, the street guns' lane.)
     {"magposes::kSg553Fingers", magposes::kSg553Fingers}, {"magposes::kSg553LeverFingers", magposes::kSg553LeverFingers},
     {"magposes::kSg553LeverUnderFingers", magposes::kSg553LeverUnderFingers},
     // (Comrades' G36C and P90, fitted at the glove's own width, fingers whole, 2026-12-09: src/g36crows.h and src/p90rows.h, the street guns' lane.)
     {"magposes::kG36cFingers", magposes::kG36cFingers}, {"magposes::kG36cLeverFingers", magposes::kG36cLeverFingers},
     {"magposes::kP90Fingers", magposes::kP90Fingers}, {"magposes::kP90LeverFingers", magposes::kP90LeverFingers},
+    {"magposes::kP90LeverRightFingers", magposes::kP90LeverRightFingers},
+    // (The right's hands on the levers off the gun's middle, which no reload of the game's shows, fitted by the mod at the glove's own width, fingers whole,
+    // 2026-12-16: the plain hook's two and the ones of their own, src/sidelever.h.)
+    {"magposes::kBarIndexFingers", magposes::kBarIndexFingers},
+    {"magposes::kBarLittleFingers", magposes::kBarLittleFingers},
+    {"magposes::kAn94LeverRightFingers", magposes::kAn94LeverRightFingers},
+    {"magposes::kG3a3LeverRightFingers", magposes::kG3a3LeverRightFingers},
+    {"magposes::kG3a3LeverRightUnderFingers", magposes::kG3a3LeverRightUnderFingers},
+    {"magposes::kM240LeverRightFingers", magposes::kM240LeverRightFingers},
+    {"magposes::kM240LeverRightUnderFingers", magposes::kM240LeverRightUnderFingers},
+    {"magposes::kM249LeverRightFingers", magposes::kM249LeverRightFingers},
+    {"magposes::kM249LeverRightUnderFingers", magposes::kM249LeverRightUnderFingers},
+    {"magposes::kPkpLeverRightFingers", magposes::kPkpLeverRightFingers},
+    {"magposes::kPkpLeverRightUnderFingers", magposes::kPkpLeverRightUnderFingers},
+    {"magposes::kSaiga12kLeverRightFingers", magposes::kSaiga12kLeverRightFingers},
+    {"magposes::kSg553LeverRightFingers", magposes::kSg553LeverRightFingers},
+    {"magposes::kSg553LeverRightUnderFingers", magposes::kSg553LeverRightUnderFingers},
+    {"magposes::kF2000LeverRightFingers", magposes::kF2000LeverRightFingers},
+    {"magposes::kF2000LeverRightUnderFingers", magposes::kF2000LeverRightUnderFingers},
+    {"magposes::kG36cLeverRightFingers", magposes::kG36cLeverRightFingers},  // (its handle on the gun's middle, out to its right for this hand)
+    // (The 870 MCS's own hand on its shell, held and as it slides out, and on its fore-end: the game's own hand in its own recordings, 2026-12-16.)
+    {"magposes::kR870ShellFingers", magposes::kR870ShellFingers}, {"magposes::kR870ShellLoose", magposes::kR870ShellLoose},
+    {"magposes::kR870FrontFingers", magposes::kR870FrontFingers},
+    // (The M1014's own hand on its shell, from its own, 2026-12-16.)
+    {"magposes::kM1014ShellFingers", magposes::kM1014ShellFingers},
+    // (The player's hand on the other guns' front grips, fitted clear of them, 2026-12-16: src/fronthold.h.)
+    {"magposes::kAsValFrontFingers", magposes::kAsValFrontFingers}, {"magposes::kAks74uFrontFingers", magposes::kAks74uFrontFingers},
+    {"magposes::kAk74FrontFingers", magposes::kAk74FrontFingers}, {"magposes::kAek971FrontFingers", magposes::kAek971FrontFingers},
+    {"magposes::kMp7FrontFingers", magposes::kMp7FrontFingers}, {"magposes::kM320FrontFingers", magposes::kM320FrontFingers}, {"magposes::kUmp45FrontFingers", magposes::kUmp45FrontFingers},
+    {"magposes::kP90FrontFingers", magposes::kP90FrontFingers}, {"magposes::kG36cFrontFingers", magposes::kG36cFrontFingers},
+    {"magposes::kSg553FrontFingers", magposes::kSg553FrontFingers}, {"magposes::kF2000FrontFingers", magposes::kF2000FrontFingers},
+    {"magposes::kPkpFrontFingers", magposes::kPkpFrontFingers}, {"magposes::kM1014FrontFingers", magposes::kM1014FrontFingers},
     {"magposes::kFim92LiftFingers[0]", magposes::kFim92LiftFingers[0]}, {"magposes::kFim92LiftFingers[1]", magposes::kFim92LiftFingers[1]},
     {"magposes::kFim92LiftFingers[2]", magposes::kFim92LiftFingers[2]}, {"magposes::kFim92LiftFingers[3]", magposes::kFim92LiftFingers[3]},
     {"magposes::kFim92LiftFingers[4]", magposes::kFim92LiftFingers[4]}, {"magposes::kFim92LiftFingers[5]", magposes::kFim92LiftFingers[5]},
     {"magposes::kFim92LiftFingers[6]", magposes::kFim92LiftFingers[6]},
     {"rocketposes::kFingers", rocketposes::kFingers}, {"shellposes::kFingers", shellposes::kFingers}, {"m320carry::kFingers", m320carry::kFingers},
+    {"m320holds::kRoundFingers", m320holds::kRoundFingers}, {"m320holds::kBarrelFingers", m320holds::kBarrelFingers},
     {"pistolposes::kCarry", pistolposes::kCarry}, {"pistolposes::kFlat", pistolposes::kFlat}, {"pistolposes::kSeated", pistolposes::kSeated},
     {"pistolposes::kGamePinch", pistolposes::kGamePinch}, {"pistolposes::kCarryG2", pistolposes::kCarryG2}, {"pistolposes::kSlide", pistolposes::kSlide},
     {"pistolposes::kSlideLeft", pistolposes::kSlideLeft}, {"pistolposes::kSlidePinch", pistolposes::kSlidePinch},
@@ -461,10 +508,18 @@ void RowClean() {
         {"kPkpLeverUnderHold", magposes::kPkpLeverUnderHold}, {"kSaiga12kHold", magposes::kSaiga12kHold}, {"kSaiga12kLeverHold", magposes::kSaiga12kLeverHold},
         {"kSaiga12kLeverUnderHold", magposes::kSaiga12kLeverUnderHold}, {"kAsValHold", magposes::kAsValHold},
         {"kAsValLeverHold", magposes::kAsValLeverHold}, {"kAsValLeverUnderHold", magposes::kAsValLeverUnderHold},
+        {"kF2000Base1Hold", magposes::kF2000Base1Hold}, {"kF2000Base2Hold", magposes::kF2000Base2Hold}, {"kF2000Base3Hold", magposes::kF2000Base3Hold},
         {"kF2000Hold", magposes::kF2000Hold}, {"kF2000LeverHold", magposes::kF2000LeverHold}, {"kF2000LeverUnderHold", magposes::kF2000LeverUnderHold},
         {"kSg553Hold", magposes::kSg553Hold}, {"kSg553LeverHold", magposes::kSg553LeverHold}, {"kSg553LeverUnderHold", magposes::kSg553LeverUnderHold},
         {"kG36cHold", magposes::kG36cHold}, {"kG36cLeverHold", magposes::kG36cLeverHold}, {"kP90Hold", magposes::kP90Hold},
-        {"kP90LeverHold", magposes::kP90LeverHold},
+        {"kP90LeverHold", magposes::kP90LeverHold}, {"kP90LeverRightHold", magposes::kP90LeverRightHold}, {"kMp7Hold", magposes::kMp7Hold}, {"kMp7LeverHold", magposes::kMp7LeverHold},
+        {"kMp7LeverRightHold", magposes::kMp7LeverRightHold},
+        {"kR870ShellHold", magposes::kR870ShellHold}, {"kR870FrontHold", magposes::kR870FrontHold}, {"kM1014ShellHold", magposes::kM1014ShellHold},
+        {"kM1014ShellOn870Hold", magposes::kM1014ShellOn870Hold},
+        {"kAsValFrontHold", magposes::kAsValFrontHold}, {"kAks74uFrontHold", magposes::kAks74uFrontHold}, {"kAk74FrontHold", magposes::kAk74FrontHold},
+        {"kAek971FrontHold", magposes::kAek971FrontHold}, {"kMp7FrontHold", magposes::kMp7FrontHold}, {"kM320FrontHold", magposes::kM320FrontHold}, {"kUmp45FrontHold", magposes::kUmp45FrontHold},
+        {"kP90FrontHold", magposes::kP90FrontHold}, {"kG36cFrontHold", magposes::kG36cFrontHold}, {"kSg553FrontHold", magposes::kSg553FrontHold},
+        {"kF2000FrontHold", magposes::kF2000FrontHold}, {"kPkpFrontHold", magposes::kPkpFrontHold}, {"kM1014FrontHold", magposes::kM1014FrontHold},
         {"kFim92LiftGlove[0]", magposes::kFim92LiftGlove[0]},
         {"kFim92LiftGlove[1]", magposes::kFim92LiftGlove[1]}, {"kFim92LiftGlove[2]", magposes::kFim92LiftGlove[2]},
         {"kFim92LiftGlove[3]", magposes::kFim92LiftGlove[3]}, {"kFim92LiftGlove[4]", magposes::kFim92LiftGlove[4]},
@@ -777,8 +832,6 @@ void RowLine() {
 
 // ---- s9 ----
 void RowTime() {
-    LARGE_INTEGER f, t0, t1;
-    QueryPerformanceFrequency(&f);
     Table t;
     handpose::Pose(handpose::Fingers{}, 1.15f, t);
     RightTable r;
@@ -786,17 +839,8 @@ void RowTime() {
     float place[12];
     Euler(10, 70, -30, place);
     volatile float sink = 0.0f;
-    auto time = [&](auto&& body) {
-        double best = 1e30;
-        for (int run = 0; run < 3; ++run) {
-            QueryPerformanceCounter(&t0);
-            for (int k = 0; k < 20000; ++k)
-                body(k);
-            QueryPerformanceCounter(&t1);
-            best = std::min(best, static_cast<double>(t1.QuadPart - t0.QuadPart) / f.QuadPart * 1e6 / 20000.0);
-        }
-        return best;
-    };
+    // (The quickest of 60 sets, by the thread's own time: a busy PC's other programs aren't in it.)
+    auto time = [&](auto&& body) { return owntime::Quickest(60, 1000, body); };
     const double table = time([&](int k) { sink = sink + stretch::CheckTable(nullptr, t).score + static_cast<float>(k & 1); });
     const double palette = time([&](int k) { sink = sink + stretch::CheckTable(place, t).score + static_cast<float>(k & 1); });
     const double right = time([&](int k) { sink = sink + stretch::CheckRight(place, r).score + static_cast<float>(k & 1); });

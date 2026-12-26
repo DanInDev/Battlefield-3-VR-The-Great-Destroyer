@@ -349,15 +349,22 @@ else {
 
 # 5. Both eyes alike: the HUD's corners in each (twice, 4 s apart: a weapon switch's animation
 # draws the gun differently in the two eyes for a few seconds, 2026-10-30), and no streaks.
+# (The view stays empty of the game's corner panels since 2026-12-22: "gamehud 1" brings them back while these rows look, where src\hudplace.h puts them, the ammo's
+# 20 degrees right and 17 down, the compass's as far left. The overlay's count is taken from the lines after that alone: with the view empty none may come.)
+$hudFrom = (LogLines).Count
+WriteFile $weapon "standin 1`r`ngamehud 1"
+Start-Sleep -Milliseconds 2500
 $img = SaveEyes
 if (-not $img) { Result 'Both eyes alike' 'SKIP' 'no picture saved' }
 else {
     $w = $img.Width / 2; $h = $img.Height
-    $corners = @(@('HUD bottom left', 0), @('HUD bottom right', ($w - 600)))
+    # (Each panel's box in an eye's square, shares of its side, with a little about it.)
+    $boxW = [int](0.14 * $w); $boxTop = [int](0.58 * $h); $boxH = [int](0.08 * $h)
+    $corners = @(@('HUD bottom left', [int](0.29 * $w)), @('HUD bottom right', [int](0.57 * $w)))
     $first = @{}
     foreach ($corner in $corners) {
-        $l = HudBlue $img $corner[1] ($h - 300) 600 300
-        $r = HudBlue $img ($w + $corner[1]) ($h - 300) 600 300
+        $l = HudBlue $img $corner[1] $boxTop $boxW $boxH
+        $r = HudBlue $img ($w + $corner[1]) $boxTop $boxW $boxH
         $first[$corner[0]] = @($l, $r)
     }
     $again = $null
@@ -367,21 +374,25 @@ else {
         if (-not $ok) {
             if (-not $again) { $img.Dispose(); Start-Sleep -Seconds 4; $again = SaveEyes; $img = $again }
             if ($again) {
-                $l = HudBlue $again $corner[1] ($h - 300) 600 300
-                $r = HudBlue $again ($w + $corner[1]) ($h - 300) 600 300
+                $l = HudBlue $again $corner[1] $boxTop $boxW $boxH
+                $r = HudBlue $again ($w + $corner[1]) $boxTop $boxW $boxH
                 $ok = [Math]::Abs($l - $r) -lt [Math]::Max(60, 0.4 * [Math]::Max($l, $r))
             }
         }
         # A warning only: the HUD is see-through, and something dark close behind it in one eye (the
         # gun, with the eyes' parallax) darkens it there (2026-10-31). The HUD check that counts is
         # the overlay's own (below).
-        # The two eyes alike says nothing when neither has the panel: with a picture bigger than 2160 the HUD's corner panels slide off its bottom (2026-11-12: 0 and 0 here at
-        # 2496, where 2160 has about 110 and 80), and "alike" passed. Said as a warning: the HUD's place is work for the end, by the user's word, but it must not read as fine.
-        $gone = [Math]::Max($l, $r) -lt 40
-        Result $corner[0] $(if ($gone) { 'WARN' } elseif ($ok) { 'PASS' } else { 'WARN' }) $(if ($gone) { "blue HUD pixels: left eye $l, right eye ${r}: no HUD panel found in this corner of either eye (off the picture? about 80 to 120 are there at 2160)" } else { "blue HUD pixels: left eye $l, right eye $r" })
+        # The two eyes alike says nothing when neither has the panel. Said as a warning: it must not read as fine. (In the game's own corners 2160 had about 110 and 80 of them;
+        # drawn 0.8 of that size here: some 70 and 50, not measured yet.)
+        $gone = [Math]::Max($l, $r) -lt 25
+        Result $corner[0] $(if ($gone) { 'WARN' } elseif ($ok) { 'PASS' } else { 'WARN' }) $(if ($gone) { "blue HUD pixels: left eye $l, right eye ${r}: no HUD panel found where gamehud 1 puts it in either eye (some 50 to 70 wanted)" } else { "blue HUD pixels: left eye $l, right eye $r" })
     }
-    $hud = $all | Select-String 'Overlay: last second (\d+) HUD draws in the left eye, (\d+) copied into the right' | Select-Object -Last 1
-    if (-not $hud) { Result 'HUD in both eyes' 'SKIP' 'no overlay count in the log (an older build?)' }
+    $hudCount = 'Overlay: last second (\d+) HUD draws in the left eye, (\d+) copied into the right'
+    $hud = Since $hudFrom | Select-String $hudCount | Select-Object -Last 1
+    if (-not $hud) {
+        $ever = [bool]($all | Select-String $hudCount | Select-Object -First 1)
+        Result 'HUD in both eyes' $(if ($ever) { 'FAIL' } else { 'SKIP' }) $(if ($ever) { 'no HUD draw counted since gamehud 1 asked for the game''s own HUD' } else { 'no overlay count in the log (an older build?)' })
+    }
     else {
         $d = [int]$hud.Matches[0].Groups[1].Value; $c = [int]$hud.Matches[0].Groups[2].Value
         Result 'HUD in both eyes' $(if ($d -gt 0 -and $d -eq $c) { 'PASS' } else { 'FAIL' }) "last second: $d HUD draws in the left eye, $c copied into the right"
@@ -391,6 +402,7 @@ else {
     Result 'No streaks in either eye' $(if ($ok) { 'PASS' } else { 'FAIL' }) ('detail across/down: left {0:F2}, right {1:F2} (streaks ~0.03)' -f $sl, $sr)
     $img.Dispose()
 }
+WriteFile $weapon 'standin 1'
 
 # 6. Wrist movement (on every level; build\arms.txt holds tests and tuning): the stand-in's left hand moved
 # into reach, its wrist turned straight along the forearm solved for it, then bent 30 degrees of
@@ -442,13 +454,30 @@ if (Test-Path $collide) {
     Result 'Glove collision (offline)' $(if ($LASTEXITCODE -eq 0) { 'PASS' } else { 'FAIL' }) ("$LASTEXITCODE failures; " + ($out | Select-Object -Last 1))
 } else { Result 'Glove collision (offline)' 'SKIP' 'build\collidetest.exe not built' }
 
-# 8b. The guns' shapes made on the player's PC, offline (tools/shapemaketest.cpp): the recipes, a mesh dump made into a shape by
-# build\gunshape.exe as the mod does it, and the whole path on a software graphics card. Writes only under %TEMP%.
+# 8a. The SCAR-H's knob hooked by the index finger (weapon.txt "scarhhook 1") against the game's own meshes, offline (tools/hookfit.cpp --check, about
+# 10 s at idle: src/scarhhook.h held to the dumps in build\, the SCAR-H's shape, the gloves as drawn, the kit's ACOG, the seated magazine): each hook's
+# crook on the knob, its hold clear over its box, the travel and the let-go. SKIP without the dumps (hookfit says SKIPPED: nothing checked).
+$hookfit = Join-Path $root 'build\hookfit.exe'
+if (Test-Path $hookfit) {
+    $out = @(& $hookfit (Join-Path $root 'build') --check 2>&1)
+    $code = $LASTEXITCODE
+    if (@($out | Where-Object { "$_" -match 'SKIPPED' }).Count) { Result 'SCAR-H hooks against its meshes (offline)' 'SKIP' ("" + ($out | Select-Object -Last 1)) }
+    else { Result 'SCAR-H hooks against its meshes (offline)' $(if ($code -eq 0) { 'PASS' } else { 'FAIL' }) ("$code failures; " + ($out | Select-Object -Last 1)) }
+} else { Result 'SCAR-H hooks against its meshes (offline)' 'SKIP' 'build\hookfit.exe not built' }
+
+# 8b. The guns' shapes made on the player's PC, offline (tools/shapemaketest.cpp): the recipes, a mesh dump made into a shape as the mod
+# does it, and the whole path on a software graphics card. Writes only under %TEMP%.
 $shapemaketest = Join-Path $root 'build\shapemaketest.exe'
 if (Test-Path $shapemaketest) {
     $out = & $shapemaketest 2>&1
     Result 'Gun shapes made here (offline)' $(if ($LASTEXITCODE -eq 0) { 'PASS' } else { 'FAIL' }) ("$LASTEXITCODE failures; " + ($out | Select-Object -Last 1))
 } else { Result 'Gun shapes made here (offline)' 'SKIP' 'build\shapemaketest.exe not built' }
+# ... and the making itself inside the mod (tools/shapecuttest.cpp: src/shapecut.h on made-up guns; no source of the mod's starts a program).
+$shapecuttest = Join-Path $root 'build\shapecuttest.exe'
+if (Test-Path $shapecuttest) {
+    $out = & $shapecuttest 2>&1
+    Result 'Gun shapes made inside the mod (offline)' $(if ($LASTEXITCODE -eq 0) { 'PASS' } else { 'FAIL' }) ("$LASTEXITCODE failures; " + ($out | Select-Object -Last 1))
+} else { Result 'Gun shapes made inside the mod (offline)' 'SKIP' 'build\shapecuttest.exe not built' }
 
 # 9. The magazine from the pouch at the pelvis pushed into the well, offline (tools/magtest.cpp).
 $magtest = Join-Path $root 'build\magtest.exe'
@@ -456,6 +485,17 @@ if (Test-Path $magtest) {
     $out = & $magtest 2>&1
     Result 'Magazine by hand (offline)' $(if ($LASTEXITCODE -eq 0) { 'PASS' } else { 'FAIL' }) ("$LASTEXITCODE failures; " + ($out | Select-Object -Last 1))
 } else { Result 'Magazine by hand (offline)' 'SKIP' 'build\magtest.exe not built' }
+# The old faults of the owner's list, each off by default (src/oldfaults.h).
+foreach ($row in @(@("Untracked hands hidden (offline)", "unseentest"), @("Swordbreaker's laundry door (offline)", "levelfixtest"), @("Far models and ground finer (offline)", "fardetailtest"), @("The old faults' words (offline)", "oldfaultstest"), @("The M249's pouch off the gun (offline)", "pouchshadetest"))) {
+    $exe = Join-Path $root "build\$($row[1]).exe"
+    if (Test-Path $exe) {
+        Push-Location $root
+        $out = & $exe 2>&1
+        $code = $LASTEXITCODE
+        Pop-Location
+        Result $row[0] $(if ($code -eq 0) { 'PASS' } else { 'FAIL' }) ("$code failures; " + ($out | Select-Object -Last 1))
+    } else { Result $row[0] 'SKIP' "build\$($row[1]).exe not built" }
+}
 # The other guns' magazines, levers, lid and belt by hand, offline (tools/heldmagtest.cpp).
 $heldmagtest = Join-Path $root 'build\heldmagtest.exe'
 if (Test-Path $heldmagtest) {
@@ -474,6 +514,14 @@ Offline 'Each hand its own side (offline)' 'handednesstest'
 # pull: the glove a turn, each finger bone its own length, none stretched (the proof of 2026-11-25: the Mk11's fingers from under drawn as rods); the
 # fingers eased out from the table they were on at the let-go (handmag::EaseFingers: they had gone over to the magazine's, a tip up to 12 cm at once).
 Offline 'Fingers on a lever, every gun, either hand (offline)' 'leverfingerstest'
+# The right's hands on the levers off the gun's middle (tools/sidelevertest.cpp: src/sidelever.h's): each held gun's lever has a hand for either hand or is
+# said to have none yet; on the gun's own mesh nothing deeper than 1.5 mm, a finger on the lever (skipped without the dumps); the proof of 2026-12-16: a bare
+# fist hovering 11 cm under the MP7's handle.
+Offline 'The right hand on the side levers, on the guns'' own meshes (offline)' 'sidelevertest'
+# The player's hand on the front grips (tools/frontholdtest.cpp: src/fronthold.h's fitted hands, weapon.txt "fronthold"): on the guns' own meshes, in the
+# Marines' gloves and Dima's hands, either hand, nothing deeper than 1.5 mm (skipped without the dumps); the films of 2026-12-16: the AK-74M's rail cut
+# through the fingers.
+Offline 'The front hand on every gun, on the guns'' own meshes (offline)' 'frontholdtest'
 
 # 9b. The launcher loaded by the left hand, offline (tools/rockettest.cpp).
 $rockettest = Join-Path $root 'build\rockettest.exe'
@@ -597,8 +645,8 @@ Offline 'Shotgun shells, the asking (offline)' 'tubeasktest'
 # The 870 MCS's pump by hand, offline (tools/pumptest.cpp: src/pump.cpp and shotgunammo.h's pump on scripted hands and a stand-in for the game's count;
 # nothing in the game runs it yet): a shot leaves the hull, no shot without a stroke, the stroke back throws out what's chambered, home chambers the next,
 # the double pump, the locked action, either hand, its shells up its own loading port, no shell made or lost, its rows against its own mesh and the
-# game's own recordings of it (build\survey\R870_*.bin: its palms, its pump, its shells' way in, its kick), its shells by hand refused in play till
-# its own hand on a shell is fitted, the ejection port's shell by the bolt's face.
+# game's own recordings of it (build\survey\R870_*.bin: its palms, its pump, its shells' way in, its kick), its shells by hand in its own fitted hand
+# behind "shell870", its hand on the fore-end fitted clear of it behind "pump870", the ejection port's shell by the bolt's face.
 Offline 'Pump action by hand (offline)' 'pumptest'
 # The SCAR-H as a held gun, offline (tools/scarhtest.cpp: src/scarhrows.h and src/sidehandles.h, its magazine and handle through src/handmag.cpp; the mod's
 # only with weapon.txt "scarh 1", nothing in the game runs it yet): its rows in order and against its own mesh, the side handle family's table, its
@@ -614,8 +662,8 @@ Offline 'Mortar carried, the game''s own (offline)' 'm224carrytest'
 # the mod's only with weapon.txt "m98b 1", its bolt by hand not wired into play, nothing in the game runs it yet): its rows in order and against its own
 # mesh, the family's table, the bolt's lift, back, forward and down by either hand, the sources that keep it opt-in and the bolt unwired.
 Offline 'M98B and the turn bolt (offline)' 'm98btest'
-# The AS Val as a held gun, offline (tools/asvaltest.cpp: src/asvalrows.h; Comrades' starting gun, the mod's by default, weapon.txt "asval 0" the
-# game's own): its rows against its own mesh, the game's own hands and reloads in its recordings and its zoomed eye, the places in the sources that
+# The AS Val as a held gun, offline (tools/asvaltest.cpp: src/asvalrows.h; Comrades' starting gun, the game's own by default, weapon.txt "asval 1" the
+# mod's): its rows against its own mesh, the game's own hands, reloads and kick in its recordings and its zoomed eye, the places in the sources that
 # carry it, tools/dimagloves.h on its recordings (each skipped, and named, without its files).
 Offline 'AS Val held, its magazine and handle by hand (offline)' 'asvaltest'
 # The F2000 as a held gun, offline (tools/f2000test.cpp on tools/streetrec.h: src/f2000rows.h; Comrades' street guns, the mod's by default,
@@ -623,14 +671,25 @@ Offline 'AS Val held, its magazine and handle by hand (offline)' 'asvaltest'
 # their Marines' gloves, its magazine along its own way and its handle by either hand, the places in the sources that carry it (each skipped, and
 # named, without its files).
 Offline 'F2000 held, its magazine and handle by hand (offline)' 'f2000test'
+# Its magazine held by its base (tools/f2000basetest.cpp: src/f2000base.h, weapon.txt "f2000base 0-3").
+Offline 'F2000 magazine by its base (offline)' 'f2000basetest'
 # The SG 553 as a held gun, offline (tools/sg553test.cpp on tools/streetrec.h: src/sg553rows.h; the mod's by default, weapon.txt "sg553 0" the game's
 # own): its rows against its own mesh and irons, the game's own hands, reloads, kick, counts and release in its recordings and their Marines' gloves,
 # its magazine rocked, its release and its knob by either hand, the places in the sources that carry it (each skipped, and named, without its files).
 Offline 'SG 553 held, its magazine, release and knob by hand (offline)' 'sg553test'
-# The MP7 as a held gun, offline (tools/mp7test.cpp on tools/streetrec.h: src/mp7rows.h; the mod's by default, weapon.txt "mp7 0" the game's own): its
+# The MP7 as a held gun, offline (tools/mp7test.cpp on tools/streetrec.h: src/mp7rows.h; the game's own by default, weapon.txt "mp7 1" the mod's): its
 # rows against its own mesh and its magazines' sockets, the game's own hands and counts in its recordings, its zoomed eye on its irons, its magazine by
-# hand refused till its own recorded reload, the places in the sources that carry it (each skipped, and named, without its files).
-Offline 'MP7 held, its reload by hand refused till recorded (offline)' 'mp7test'
+# hand, the one the mod draws on a kit that brings none (src/ownmag.h), the places in the sources that carry it (each skipped, and named, without its
+# files).
+Offline 'MP7 held, its magazine by hand (offline)' 'mp7test'
+# Its extended magazine by hand (tools/mp7xtest.cpp: src/mp7xrows.h), and Night Shift's sniper zoom (tools/snipezoomtest.cpp: src/snipezoom.h).
+Offline "MP7's extended magazine by hand (offline)" 'mp7xtest'
+Offline "Night Shift's sniper zoom (offline)" 'snipezoomtest'
+# The MP7's magazine drawn by the mod on a kit that brings none, on a software graphics card (tools/ownmagtest.cpp: src/ownmagdraw.h as skin.cpp draws
+# with it): its pixels the game's own way of drawing it would give, the body's buffers bound again; on the game's own meshes and bones against its own
+# magazine (skipped, and named, without its files).
+Offline 'MP7: its magazine drawn by the mod (offline)' 'ownmagtest'
+Offline 'The open handcuff on his wrist (offline)' 'cufftest'
 # The G36C as a held gun, offline (tools/g36ctest.cpp on tools/streetrec.h: src/g36crows.h; the police's in Comrades, the mod's by default, weapon.txt
 # "g36c 0" the game's own): its rows against its own mesh and dots, the game's own hands, reloads, kick, counts and folding handle in its recordings and
 # their Marines' gloves, its zoomed eye on its sight, its magazine rocked and its handle swung out and drawn by either hand, the places in the sources
@@ -641,6 +700,15 @@ Offline 'G36C held, its magazine and folding handle by hand (offline)' 'g36ctest
 # Marines' gloves, its zoomed eye on its irons, its magazine along its own way off the top and its knobs by either hand, the places in the sources that
 # carry it (each skipped, and named, without its files).
 Offline 'P90 held, its magazine and knobs by hand (offline)' 'p90test'
+# The trains' M9 as a held gun, offline (tools/trainpistoltest.cpp: src/trainpistol.h; weapon.txt "trainpistol 1", off by default): its rows, its word, its magazine by
+# its button and its slide by either hand, the hands on it against the bare hands' own mesh (skipped, and named, without its files), the places that carry it.
+Offline 'M9 of the trains held, its magazine and slide by hand (offline)' 'trainpistoltest'
+# The sights' own rows on Comrades' guns, offline (tools/sightrowstest.cpp on tools/zoomeye.h: src/rx01.h's on four of the police's guns,
+# src/eotechrows.h, src/sightlines.h's Kobra on the AS Val and the AK-74M; nothing on screen without weapon.txt "rx01lens 1", "eotechline 1", "kobraline
+# 1"): the sum that gives a sight's zoomed eye from the game's data, on the sights it was found on, each with its error, then every row against that sum,
+# the guns' blueprints, the marks' mesh and the rows' recordings (each skipped, and named, without its files); and where an EoTech's dot and the rounds
+# stand at 50 m on each gun by skin.cpp's own line for its lens.
+Offline 'Sights'' own rows on Comrades'' guns (offline)' 'sightrowstest'
 # The game's quick-time events on the grips, offline (tools/qtetest.cpp: src/qte.h as input.cpp runs it): nothing held in ordinary play, a fresh squeeze of
 # either grip in a scripted moment, everything let go the frame the moment ends (version 1); version 2 (the default): exactly the keys the game's live input
 # triggers await, tapped (and mashed by holding the grip) or held, the reader of the game's trigger list on a made-up memory image (src/qtelist.h), the
@@ -695,10 +763,17 @@ Offline 'Bare arms whole, sleeves and shoulders (offline)' 'baresleevetest'
 # taken and every multiplayer or co-op start refused; the injector's reading of a running process's command line, injector/cmdline.h; SteamVR's 32-bit
 # OpenXR runtime preferred, src/xrpick.h).
 Offline 'Campaign only (offline)' 'campaigntest'
-# The mod's sounds after an update in place, offline (tools/soundsmaketest.cpp: src/sounds.cpp's MakeMissing as the mod's start runs it, with a copy of
-# build\gamesounds.exe in a folder of its own and stand-in clips, the game never read and no sound played): every clip there, a newer version's new
-# ones not there (only those made, the rest never touched), none at all, gamesounds.exe gone, and the start never waiting.
-Offline 'Sounds made when missing (offline)' 'soundsmaketest'
+# The mod's sounds made inside the mod, offline (tools/soundsinsidetest.cpp: src/soundmake.cpp on the game's own files, read only, and on made-up and
+# damaged ones): every clip bit for bit the tool's, which first, a reading that faults, the wait for one not made yet, the words. Nothing started.
+Offline 'The mod''s sounds made inside it (offline)' 'soundsinsidetest'
+# How loud they play (tools/handlevelstest.cpp: src/handlevels.h): each kind's level, never over its own gun's reloads, "handsounds".
+Offline 'The hands'' sounds loud enough (offline)' 'handlevelstest'
+# On which of Windows' outputs they play, and after the game's when they move (tools/soundroutetest.cpp: src/soundroute.h), with made-up outputs.
+Offline 'The output the sounds play on (offline)' 'soundroutetest'
+# Every sound the code asks for has its clip, its own or a like gun's (tools/soundneedstest.cpp: tools/soundneeds.h, the table of clips, the sources).
+Offline 'Every gun''s sounds there (offline)' 'soundneedstest'
+# Where the clips and the pieces of the game's meshes are kept (tools/soundsmaketest.cpp: src/soundsdir.h, src/partsdir.h), in made-up folders of its own.
+Offline 'The folders the sounds are kept in (offline)' 'soundsmaketest'
 # The left glove on a held gun through the game's own moves, offline (tools/gamelefttest.cpp: src/gameleft.h as hands.cpp runs it): the tracked left never
 # the game's (the owner's KH2002 run dry at Uprising replayed), the left not tracked the game's as before, the raise after a scene not followed.
 Offline 'Your own left hand on a held gun (offline)' 'gamelefttest'
@@ -710,6 +785,7 @@ Offline 'The pause menu on B held (offline)' 'pausetest'
 # each slot's place, the put-aways and the draws (either hand, the keys, the second key and giving up), a hand not seen (it drops nothing; a take or a
 # put-away only where it was going), the tick, the refusals, holsters.txt's words, and "holsters 0" deciding nothing.
 Offline 'Holsters (offline)' 'holstertest'
+Offline 'The dry click, the gear''s rustle, the handle''s clacks (offline)' 'gearsoundstest'
 # holsters.txt as the DLL last read it ("Holster: holsters.txt read (4 lines, 4 words, 0 refused): holsters on, launchers' place behind the neck, a hand
 # not seen judged by where it went, it drops nothing, buzz 1.00, log 0"; deleted, "Holster: no holsters.txt: every default (...)"; no line since the
 # game started: no holsters.txt then, every default). Holsters off (today's in everything) or a line refused: a warning, never a failure.
@@ -737,6 +813,15 @@ function HolstersOn([string[]]$lines) {
 }
 $holsterStatus, $holsterDetail = HolstersOn (LogLines)
 Result 'Holsters: on' $holsterStatus $holsterDetail
+
+# Grenades by hand, offline: the rules, the throw written, the M67 in the hand and its copy (tools/grenadetest.cpp, about a minute), and the film rounds
+# 16 to 19 from the take to the let-go at 72, 90 and 120 Hz (tools/m67roundtest.cpp: every event at its time, the burst's first picture its very frame).
+Offline 'Grenades by hand (offline)' 'grenadetest'
+Offline 'The M67''s film rounds (offline)' 'm67roundtest'
+# The M67's kit (tools/m67kittest.cpp, a few seconds): its file's every damage refused, and on the software card (WARP) with the mod's creation hooks
+# in: learnt from the game's own draws, saved, read in another run on a new device and drawn as the game's own draw's pixels (its kit files in a temp
+# folder of its own, never build\m67).
+Offline 'The M67''s kit (offline)' 'm67kittest'
 
 # 11e. Recoil for every gun (design 6), offline: src/recoil.h on scripted frames with fixed seeds (tools/recoiltest.cpp; its INFO rows are reported,
 # never judged), and recoilrun.cpp's game side against fake game memory, its recoil.txt in a temp folder of its own, never beside the DLL
@@ -899,8 +984,11 @@ function RecoilHaptics([string[]]$lines) {
         else { $status = 'WARN'; $notes += "$short without the haptics" }
     }
     foreach ($hand in 'left', 'right') {
-        $said = @($lines -cmatch "Controllers: (no buzz in the $hand hand|the $hand hand's buzz )") | Select-Object -Last 1
+        $said = @($lines -cmatch "Controllers: (no buzz in the $hand hand|the $hand hand's buzz)") | Select-Object -Last 1
         if (-not $said) { continue }
+        # (Each hand's pulse at the start, with what the runtime answered: src/buzzrun.cpp SayHello. SteamVR names no source for a vibration, whatever the binding.)
+        $hello = @($lines -cmatch "Controllers: hello pulse in the $hand hand") | Select-Object -Last 1
+        if ($hello -and $hello -cmatch 'the runtime answered (\S+)$') { $notes += "the $hand hand's hello pulse: $($matches[1])"; if ($matches[1] -cne 'XR_SUCCESS') { $status = 'WARN' } }
         if ($said -cmatch 'no buzz in the|bound to nothing') { $status = 'WARN'; $notes += ($said -replace '^\[[\d:.]+\] Controllers: ', '') }
         elseif ($said -cmatch 'buzz is bound to (\S+)') { $notes += "the $hand hand's buzz bound to $($matches[1])" }
     }

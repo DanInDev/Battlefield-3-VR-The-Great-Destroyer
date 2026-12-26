@@ -37,9 +37,20 @@ void NoteMap(ID3D11DeviceContext* ctx, ID3D11Resource* resource);
 void NoteUpload(ID3D11DeviceContext* ctx, ID3D11Resource* resource, const void* data, UINT size, bool fresh);
 // weapon.txt "postpin": -1 bf3vr.ini's pin_effects, 0 off, 1 on.
 void SetTest(int value);
+// In Thunder Run's tank (tankrun.cpp): the sight's own black bars and scan lines taken out of the tone map's constants (tankseat::LeaveSightEffect), at any
+// width.
+void SetSight(bool on);
+// In the targeting pod's and the drone's picture all round (fullcamrun.cpp): the camera's dark rim, its environment's own vignette, left out (fullcam::LeaveRim).
+void SetRim(bool on);
 // weapon.txt "grainpin 1": the right eye's film grain offset made the left eye's of the same frame (off by default). Each eye's exposure and grain are said in
 // the 30 s lines either way (from the copy the pin draws with: only while the picture is drawn wider than 100 degrees).
 void SetGrainPin(bool on);
+// An eye's exposure (the tone map's colorScale) as its picture last went onto the window, of the last second, from the copy the pin draws with (never the
+// game's memory). False: none that fresh (the pin isn't in use: a picture of 100 degrees or less).
+bool EyeExposure(int eye, float& scale);
+
+// ... at any width while on: a night sight is about (thermalview.cpp, once a frame at Present): the tone map drawn from the copy, nothing scaled, as "eyefx" has it.
+void TakeTone(bool on);
 
 // The device context's functions this hooks itself (d3d11_hook.cpp finds them; [0] the immediate context's, [1] the deferred contexts'; the same function in
 // both is hooked once). Each hook's first test is one atomic load, and none changes the call it passes on.
@@ -58,6 +69,9 @@ struct Targets {
 // Before MH_EnableHook(MH_ALL_HOOKS). mapFollowed: skin.cpp's Map/Unmap hooks were made (they call NoteMap and NoteUpload). False if any could not
 // be made, or Map isn't followed (the pin then never takes a copy it can't follow: see postpin.cpp).
 bool InstallHooks(const Targets& targets, bool mapFollowed);
+// ... instead, where the pin isn't in use at the start: only remembered, and hooked the first time "eyefx", "eyeexposure" or "eyegrain" (eyetone.h) asks for
+// the pin's copy at this width (SetTest, at the reader's next read), or a night sight's glass does (TakeTone).
+void KeepTargets(const Targets& targets, bool mapFollowed);
 
 // Around a draw (effects.cpp Draw, skin.cpp DrawIndexed): with one of these shaders bound and the picture wider than the base, its constants are swapped for a
 // scaled copy until the end of the scope. Full-screen passes only: draws of more than 6 vertices are not looked at. The scope's own picture (scopeview.h) is left alone.

@@ -114,7 +114,7 @@ int main() {
         }
         for (const bulletspeed::Round& e : bulletspeed::kRounds) {
             const recoilguns::Row* row = RowNamed(e.gun);
-            const bool own = row && e.game == row->speed;
+            const bool own = row && (e.game == row->speed || recoilguns::AlsoFlies(*row, e.game));
             const bool flechettes = row && row->kind == Kind::kShotgun && e.game == 450.0f;
             if (!row || !bulletspeed::BulletKind(row->kind) || (!own && !flechettes) || !(e.real > 0.0f))
                 ++badEntries;
@@ -203,6 +203,15 @@ int main() {
                                           "825, the Mk11 550 to 790, the SVD 530 to 795, the M1014's buckshot 300 to 400 and flechettes 450 to 500, the AKS-74u 440 "
                                           "to 660, the UMP-45 320 as it is, the MP-443 320 to 460: off %d", off);
         Check(off == 0, what);
+    }
+
+    {
+        // Night Shift's M40A5: 550 m/s with its silencer, its own round's as the plain one's 490: both made faster to 790 at the most, both read back.
+        const recoilguns::Row* m40 = RowNamed("M40A5");
+        const bulletspeed::Round *plain = bulletspeed::RoundOf(m40, 490.0f), *night = bulletspeed::RoundOf(m40, 550.0f);
+        const float to = night ? bulletspeed::Wanted(night->game, night->real, bulletspeed::kDefault) : 0.0f;
+        std::snprintf(what, sizeof(what), "b3 the M40A5 at 490 and at Night Shift's 550: both its rounds; 550 made %.0f, read back as %.0f", std::floor(to), bulletspeed::Game(to));
+        Check(plain && night && plain != night && std::floor(to) == 790.0f && bulletspeed::Game(to) == 550.0f, what);
     }
 
     // ---- b4: launchers and scripted things left alone ----

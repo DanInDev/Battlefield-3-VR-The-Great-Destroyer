@@ -1,84 +1,103 @@
 # Battlefield 3 VR: The Great Destroyer
 
-A fan-made VR mod for the **Battlefield 3 campaign** on PC: the game in true 3D in your headset, your head moving the view, and your own hands holding, aiming and reloading the guns.
-You need your own copy of Battlefield 3; the mod adds only its own code.
+A fan-made VR mod for the **Battlefield 3 campaign** on PC. The game is in true 3D around you, and your own hands hold, aim and reload the guns. You need your own copy of the game.
 
-**This is a pre-alpha test build.** God mode is on by default, on purpose, and it isn't ready for a normal play-through yet: [read what that means](#pre-alpha-please-read) before you play.
-
-**Played from start to end in VR:** Semper Fidelis, Operation Swordbreaker, Uprising and Rock and a Hard Place. Operation Guillotine has been played in VR, but not yet all the way through. Every mission: [mission by mission](#what-to-expect-mission-by-mission).
+**Ten of its twelve missions play from start to end in VR.** You drive the tank, you ride in the jet, and the big mounted guns are in your own hands. Only the last two, Kaffarov and The Great Destroyer, aren't there yet: [mission by mission](#what-to-expect-mission-by-mission).
 
 **[Download it from the Releases page](https://github.com/criminalvictory/Battlefield-3-VR-The-Great-Destroyer/releases)**, then follow [Download and play](#download-and-play): unzip, double-click, play.
 
-**Battlefield 3 was updated on December 10, 2026, and the update broke the mod up to 0.1.22** (the game starts, but there's no VR view): use 0.1.23 or newer, which works on the updated game and on the game as it was before.
+**This is a pre-alpha test build.** God mode is on by default, on purpose: [read this first](#pre-alpha-please-read).
+
+**Have an older version? Get the newest.** The game's update of December 10, 2026 broke every version before 0.1.23 (the game starts, but there's no VR view).
 
 **Watch it:** [4-minute gameplay clip of Rock and a Hard Place, on X](https://x.com/PCVRGamer/status/2117429358998478896)
 
-**Support the mod:** if you'd like to support the work on it, it's on Ko-fi: [ko-fi.com/criminalvictory](https://ko-fi.com/criminalvictory)
+**Support the mod:** it's on Ko-fi: [ko-fi.com/criminalvictory](https://ko-fi.com/criminalvictory)
 
-![The M416's muzzle flash at the end of the barrel, the picture for each eye side by side](pictures/rifle_flash.png)
+![An M16 held in VR, seen from its right side: a gloved hand on the grip, the other under the handguard](pictures/m16_top_handle.png)
 
-**On this page:** [Pre-alpha](#pre-alpha-please-read) · [What works](#what-works-today) · [Download and play](#download-and-play) · [Controls](#controls) · [Mission by mission](#what-to-expect-mission-by-mission) · [Troubleshooting](#troubleshooting) · [Campaign only](#campaign-only) · [Credits](#contributors-and-credits) · [For developers](#for-developers)
+**On this page:** [Pre-alpha](#pre-alpha-please-read) · [What works](#what-works-today) · [Download and play](#download-and-play) · [Controls](#controls) · [Mission by mission](#what-to-expect-mission-by-mission) · [Switch things on and off](#switch-things-on-and-off) · [Troubleshooting](#troubleshooting) · [Campaign only](#campaign-only) · [Credits](#contributors-and-credits) · [For developers](#for-developers)
 
 ## Pre-alpha: please read
 
-This is a **test build**: an early version for people who want to try it and say what goes wrong. It isn't a finished way to play the campaign yet.
+This is a **test build**, for people who want to try it and say what goes wrong.
 
-- **God mode is on by default, on purpose.** Enemy fire can't kill you, so you can try the guns, the reloads and the levels without replaying the same fight again and again. It's a choice for testing, not a cheat left in by mistake. **End** on the keyboard switches it off (and on again), and the choice is remembered (`[god] enabled` in `build\bf3vr.ini`). The game's own ways of failing a mission still happen, such as leaving the mission area or a scripted death.
-- **Not for a normal play-through yet.** Four missions play from start to end in VR: Semper Fidelis, Operation Swordbreaker, Uprising and Rock and a Hard Place. Operation Guillotine has been played in VR, but not yet all the way through; most others haven't been played in VR yet: see [mission by mission](#what-to-expect-mission-by-mission). Some guns are still held by the game's own hands.
+- **God mode is on by default, on purpose.** Enemy fire can't kill you, so you can try the guns, the reloads and the levels without fighting the same fight again and again. **End** on the keyboard switches it off and on, and your choice is remembered. The game's own ways of failing a mission still happen, such as leaving the mission area or a scripted death.
+- **The last two missions are missing.** Kaffarov hasn't been played in VR yet, The Great Destroyer only as far as the train.
+- **Not everything has been tried.** New things nobody has seen in the running game yet have [a list of their own](#on-but-not-tried-in-the-game-yet), which also says how to switch them off.
 - **Expect rough edges:** things that look or feel wrong, the odd crash, and settings that may need a change on your PC.
-- **The game's graphics settings are set for VR at every start:** the ones the mod was tuned with (high quality, anti-aliasing on, motion blur off, in a window), listed in `build\gamesettings.txt`. Your monitor's resolution and refresh rate stay yours, and your old settings file is kept once as `PROF_SAVE_profile.before-bf3vr` next to it. To keep a setting of your own, change it in `gamesettings.txt`.
-- **Holsters are by hand:** a gun goes onto a shoulder only when your hand puts it there: see [Controls](#controls). If they get in your way, `holsters 0` in `build\holsters.txt` switches them off. The weapon buttons switch guns either way.
-- **Made on one PC:** Steam's copy of the game, a Steam Frame headset, an RTX 3080 graphics card, played seated. Players have since run it on Quest headsets (Steam Link, Virtual Desktop) and on AMD graphics cards; the Index's buttons are set up, but nobody has reported on them yet. Reports from every setup are very welcome: see [reporting a problem](#reporting-a-problem).
+- **The game's graphics settings are set for VR at every start:** high quality, anti-aliasing on, motion blur off, in a window. Your monitor's resolution and refresh rate stay yours. To keep a setting of your own, change it in `build\gamesettings.txt`. Your old settings file is kept once, as `PROF_SAVE_profile.before-bf3vr` in `Documents\Battlefield 3\settings`.
+- **Made on one PC:** Steam's copy of the game, a Steam Frame headset, an RTX 3080 graphics card, played seated. Players also run it on Quest headsets (Steam Link, Virtual Desktop) and on AMD cards, and a Pimax player says the double picture is gone there. Nobody has reported on the Index yet. [Reports](#reporting-a-problem) from every setup are very welcome.
 
 ## What works today
 
-- **True 3D:** the game draws a separate picture for each eye, 106 degrees wide.
-- **Your head moves the view:** look around, lean, duck and peek. Cutscenes and rides stay in 3D: your body stays in the scene, your head stays free.
-- **Your hands are your hands:** the gun is in the hand that holds it, pointing where you point it, and the other hand is free. Either hand can hold a gun, and both hands can hold a rifle. Let go of the grip and the gun drops; lower a hand towards a gun on the ground and squeeze, and it flies into that hand, an enemy's gun too.
-- **Holsters on your body:** the guns you start a mission (or a checkpoint) with are on your body: your main gun on your right shoulder, the rocket launcher on your left (behind your neck when a second gun is on that shoulder). A gun goes onto a shoulder only when your hand puts it there: open your hand on your right shoulder and it's your main gun, on your left and it's your second one, whichever gun it is (a launcher always goes to the launcher's place). A gun you pick up off the ground stays in your hand until you put it on a shoulder or let go of it; a gun on a shoulder stays there until your hand takes it out, and a gun you drop is on no shoulder any more. Reach a shoulder with either hand and squeeze the grip to draw; the controller gives a light tick when your hand is where it can draw or put away. The shoulders are big, so there's no spot to find: anywhere round the top of a shoulder counts (in front of it, behind it, above it, out to the side, beside your head; not your chest, and a squeeze at your headset draws nothing). Swing the gun there and let go, as fast as you like: a let-go just after you've passed it counts too, and one just short of it on the way in unless it's a fast toss. With both hands on the gun, open them both there, the hand on the grip first if you like; a gun held only by its front goes back to its own shoulder. To draw, grab anywhere there, even with your hand already pulling away. The game carries two guns besides the launcher and swaps a gun you take for one of them: if that one was on your shoulder, it stays on your shoulder while the game keeps it in the place where the new gun lay (you'll see it lying there). Reach that shoulder and squeeze within a couple of metres of that place (the game hands a gun over only within 2.5 m and in sight), and it comes back into your hand with its own rounds, the gun the game swapped for it going down there instead: hold your rifle on your shoulder, pick up a rocket launcher, fire it, throw it away, and draw your rifle again. Further away, a double buzz says to go back nearer (or take it off the floor there: by hand or with X held, it comes into your hand, still that shoulder's gun). At the launcher's place, the launcher you carry is drawn when the one in a pickup is out of reach. A gun the game takes off your shoulder with no pickup (Operation Swordbreaker's rooftop rocket launcher) stays on that shoulder until the game gives it back, after a death too. If the game swaps the gun in your hand for one you pick up, the gun from your hand goes down where the new one lay, on no shoulder. Put another gun on that shoulder meanwhile and it's that gun's shoulder now: the one in the pickup stays there on no shoulder (the log says so), so a shoulder is never blocked. The weapon buttons can't bring back a gun that's away in a pickup: they give the gun the game holds in that slot now (the launcher you picked up, say). One gun a shoulder: open your hand on a shoulder another gun you carry has and the gun stays in your hand (a double buzz), it never drops; the gun you put on a shoulder last keeps it after a death too. A gun you picked up and threw away goes back into the game's hands when you draw another; your own gun stays where you drop it. Only a dropped gun on the floor that would destroy the gun on your shoulder, take every gun you carry, hold more guns than the mod reads, or take the grenade launcher alone off the rifle on your shoulder isn't taken (a double buzz; the log names the gun): take that one out and drop it first. The level's own pickups are always taken (Rock and a Hard Place's Stinger for the jet): if one replaces a gun on your shoulder, that gun is gone, as the game does it (the log says so). The weapon buttons still work: a gun that came from a shoulder goes back there, and one that never was on a shoulder stays in the game's hands until a button brings it back.
-- **The guns:** every gun of Rock and a Hard Place (the M416 with its M320 grenade launcher, the M16A4, M4A1, AN-94, AEK-971, AK-74M, RPK-74M, G3A3, KH2002 and M240, the SMAW and the Stinger); Operation Swordbreaker's M4A1 with its holographic sight, Mk11 with its scope, M249 and AT4; Semper Fidelis's pistol, M1014 shotgun, AKS-74u and UMP-45.
-- **Reloading by hand on all of them, and no automatic reloads:** take a fresh magazine from your belly and push it into the gun. Guns with a magazine button drop the old one when you press it; guns without one (the AK family, the G3) have it pulled out by hand, or knocked out by the new one. Then work the lever or the charging handle, or slap the bolt release on the M4s and the M16, whose port cover opens and shuts, and on the Mk11. The M1014 shotgun takes its shells one by one, pushed up its loading port.
-- **The machine guns' whole reload** (the M240, the M249): lift the lid, swap the ammo box, lay the belt in the feed, close the lid, pull the lever. The M240's belt gets shorter as you fire.
-- **The launchers too:** pull the spent case off the SMAW and load a new rocket; open the M320 by pulling its trigger once it's empty, put in a 40 mm round and slap it shut; lift the Stinger's aerial after each shot for the next missile. The AT4 fires once: let go of it to throw it away.
-- **Recoil and vibration:** each gun kicks with its own recoil (the rocket launchers not yet), and the controllers buzz with every shot. Fired with one hand, a rifle jumps all over the place, on purpose: use two hands.
-- **Faster bullets:** every gun's bullets fly 1.5 times as fast as the game has them, but never faster than that gun's real round (the rifles go from about 600 m/s to 870-900, as real ones do; the M9, the Glock 18, the .44, the UMP-45 and the AS Val already fire at their real speed in the game and stay as they are), so you lead a running enemy and allow for drop far less: about half the drop at any range. A gun's bullets are the same for everyone who fires it, so enemies firing a gun you carry, or have carried, shoot as fast. Rockets, grenades, the M320, mounted guns and vehicles are left as the game has them. `bulletspeed 2` on a line of its own in `build\weapon.txt` takes the slower guns nearer their real speed (at most `bulletspeed 3`, still never past it); `bulletspeed 1` is the game's own.
-- **Scopes that really magnify:** the zoomed view sits inside the scope's own glass, with its reticle and range marks, while the rest of your view stays normal. The Mk11's scope has the game's own mil-dot reticle. The Kobra red dot and the M4A1's holographic sight show their reticles. A magnified scope's own picture is a second view of the world (about 2.6 ms of the graphics card a frame while you look through it), and it stays on unless you ask otherwise: with `scopegov 1` on a line of its own in `build\weapon.txt`, three seconds under 60 frames a second with a scope's own picture up make the scope magnify your eye's own picture instead (softer) for 10 seconds or more, back at the first raise after. Without that line the log only says when it would have done so.
-- **Effects from the gun you hold:** the muzzle flash and smoke come from its barrel, and the casings fly out of its ejection port.
-- **Moving as the soldier:** walk with the stick the way you look; crouch, go prone and stand up with the right stick, or crouch for real.
-- **Quick-time events and scripted prompts by hand:** when the game shows a key to press in a scripted fight, jump or climb, squeeze either grip. When it shows a prompt for **E** or **R** (open a door, cut a wire, take the AT4 on Operation Swordbreaker's roof, with both hands empty), click the grip of a hand that isn't on your gun's pistol grip, wherever it is, right by your gun too: a quick squeeze and let go (with your rifle in both hands, let go of its front and squeeze again; a squeeze held by your gun stays your gun's: a regrip, the handguard, the magazine). Where the game says "press E" for something the mod can't see (getting into a vehicle, like Operation Swordbreaker's truck), a click of a free hand (or of the hand on your rifle's front) presses E for you. Where the game wants a stab with the knife up (Uprising's guard at the bazaar door, Night Shift's stairs guard), pull the trigger or squeeze either grip.
-- **The knife at your left rib cage:** with your gun on a shoulder, squeeze either grip at your left side, just under your chest, to draw the knife (your right hand reaches across your body); bring it back there and let go to put it away, and your gun is back, on its shoulder where you left it (in your hand, if the game put the knife there while you held the gun). With the knife in one hand, the other hand's squeeze there takes it over, and a squeeze at a gun's shoulder with either hand (the one holding the knife too) draws that gun (the knife goes back by itself). In your left hand you aim it with the left controller and the left trigger attacks with it. After a scene that puts the knife in your hand (Operation Guillotine's bathroom fight) it stays there until you put it back. `knifehip 0` on a line of its own in `build\weapon.txt` takes it away.
-- **The knife, to try** (each off until you turn it on with a line of its own in `build\weapon.txt`): a **real swing** (`knifeswing 2`: with the knife up, a quick stab or slash presses the game's own knife attack, and stabs at the stab prompts), **swings that land where the blade meets** (`knifestrike 1`: a fast swing whose blade meets an enemy, or a wall, in front of you (within 30 degrees of where you look) presses the game's own knife attack aimed right there, once a swing: his hit, or the game's own spark and sound on the wall, comes the game's 0.3 s later; from behind an unaware enemy the game may play its own takedown; `knifestrike soldiers` leaves walls alone), and **B** for it (`slotkeys 1`: tap **B**, right hand, for the knife; the same again brings your gun back).
-- **The game's own sounds** for the reloads by hand, made from your own copy of the game the first time you start.
-- **A flat view for streaming:** the monitor, OBS and Discord show a normal picture, not two eyes side by side.
+All of this was seen working in the running game. What nobody has seen there yet is in [a list of its own](#on-but-not-tried-in-the-game-yet).
 
-![An M16 with its carrying handle held in VR, seen from its right side, a gloved hand on the grip and the other under the handguard](pictures/m16_top_handle.png)
+**What you see**
 
-**Not there yet:**
+- **True 3D:** the game draws a picture of its own for each eye, 106 degrees wide.
+- **Your head moves the view:** look round, lean, duck and peek. In scenes and rides too: your body stays in the scene, your head is free.
+- **An empty view:** no ammo counter, no compass, no crosshair, no hit marks. Subtitles are small and stand a few steps ahead of you. The game's orange triangles stand right on enemy tanks and trucks.
+- **Scopes that really magnify:** the zoomed picture sits in the scope's own glass and comes to meet your eye. Red dots point where the bullets go.
 
-- Most missions haven't been played in VR yet. As Dima (Comrades, and Kaffarov until the pool) your own hands are his now, tried in the headset in Comrades (`dimaarms 0` in weapon.txt gives his levels the game's arms back), but his AS Val and the guns picked up in Comrades' streets are still the game's own, so Comrades isn't playable in VR yet; in the tank and the jet the arms and guns are still the game's own.
-- Guns the mod doesn't know yet (the other shotguns, the SVD, SKS, AS Val, PKP, RPG-7 and others) stay in the game's own hands: they may reload by themselves and have no recoil of the mod's.
-- Hand grenades aren't on the controllers yet (G on the keyboard throws one the game's way). The knife is in your hand (the game's own hand on it, the fingers closed round its handle, held still through the trigger's attack; `knifehand 0` on a line of its own in `build\weapon.txt` gives your empty hands instead, `knifehand loose` the game's own fingers on it), drawn at your left rib cage (or by B with `slotkeys 1`); its swings by hand (`knifeswing 2`, `knifestrike 1`) are off until they're tried in the headset; holding B for the claymore does nothing yet; no ladders by hand.
-- The HUD isn't placed for VR yet, and some black can show at the far edges of the view when you turn your head fast.
-- The newest guns, the quick-time events on the grips and the prompts by hand were built from recordings of the game and haven't all been played through in the headset yet.
+**What you hold**
 
-![Six frames of a pistol shot, the fireball coming from the muzzle](pictures/pistol_fireball.png)
+- **Your hands are your hands:** the gun is in the hand that holds it, and the other one is free. Either hand can hold a gun, both can hold a rifle. Let go and it drops. Touch a gun on the ground and squeeze, and it's in your hand at once, an enemy's too.
+- **The guns:** M416 with its M320 grenade launcher, M16A4, M4A1, SCAR-H, AN-94, AEK-971, AK-74M, AKS-74u, G3A3, KH2002, F2000, G36C and SG 553; MP7, UMP-45, P90, AS Val and the M9 pistol; RPK-74M, M240, M249 and PKP; M1014, 870 and Saiga 12K; Mk11 and M40A5; SMAW, AT4, Stinger and Javelin.
+- **Reloading by hand, and never by itself:** take a fresh magazine from your belly, push it into the gun, work the lever or slap the bolt release. The M1014 and the 870 take their shells one by one. On the machine guns you lift the lid, change the box and lay the belt in. Take the magazine out, and one round stays in the chamber, ready to fire.
+- **Recoil and vibration:** each gun kicks with its own recoil (the rocket launchers not yet), and the controllers buzz with every shot. Fired with one hand, a rifle jumps all over the place, on purpose.
+- **Faster bullets:** 1.5 times as fast as the game has them, never faster than the real gun's. You aim less far ahead of a running enemy, and the bullets drop less. An enemy with the same gun shoots as fast.
+- **Two rifle holsters,** one on each shoulder. A gun you draw is in your hand at once; the first time in a level it takes a third of a second.
+- **The knife kills by its point:** push it into an enemy, from any side, or throw it. Blade first it kills, handle first it only knocks. Your own side isn't hurt.
+
+**The world**
+
+- **It's solid:** your gun and hands stop at walls, doorways, pillars, cars, desks, crates and the ground, while you stand, walk, sprint, crawl and reload. You never get stuck on them, and you hear and feel the knock.
+- **An empty hand lies flat** on what you press it on, and glides round its edges.
+- **Lying down,** the ground carries your gun, and you still aim through the scope.
+- **The big mounted guns, the tank and the jet** are yours to work: see [Controls](#controls).
+
+![The jet's cockpit from the back seat, above the clouds: Hawkins' hands at the two screens, another jet beside you](pictures/jet_cockpit.jpg)
+
+![Thunder Run from the tank: the cannon at your right, the enemy convoy burning along the road](pictures/tank_convoy.jpg)
+
+![Both hands on the handles of the machine gun on the tank's roof, driving down a highway](pictures/roof_gun.jpg)
+
+![A masked man with a knife, your shotgun held between you, and the blue [GRIP] sign on his arm](pictures/grip_sign.jpg)
+
+**Scenes and menus**
+
+- **A glowing sign says [GRIP]**, a small picture of a controller in a blue ring, when the game wants a squeeze: in fights, jumps and climbs, at doors. One squeeze a second is enough.
+- **After a scene** your aim and your own hands are back at once.
+- **Short VR tips** show each control once, in the first mission or where it first comes. **NO AMMO** shows by your hand when there's nothing left.
+- **The menus work by laser,** with VR SETTINGS beside the pause menu.
+- **The game's own sounds** for what your hands do, made on your PC from your own copy of the game.
+- **A flat picture for streaming:** the monitor, OBS and Discord show one normal view, not two eyes side by side.
+
+**Not there yet**
+
+- **Kaffarov and The Great Destroyer**, played through in VR.
+- **Twelve guns you can't hold in your own hands yet:** MP-443, PP-2000, M27 IAR, M39 EMR, SVD, PDW-R, USAS-12, DAO-12, M60E4, Type 88, M82A3 and SV-98. The game's own arms hold them: they may reload by themselves, and the mod gives them no recoil. Operation Guillotine's M98B is one more, until you [switch its word on](#to-try-off-until-you-switch-it-on).
+- **Some black at the far edges** of the view when you turn your head fast.
+- Smaller things stand under [Known issues](#known-issues).
 
 ## Download and play
 
 ### What you need
 
-- **Battlefield 3 for PC**, from Steam or the EA app, installed and **started once the normal way** first (so it makes its settings and links your EA account). Only the single-player campaign is used.
-- **Steam with SteamVR** (SteamVR is free in Steam's Store).
-- **A headset that works with SteamVR**, with thumbstick controllers: Meta Quest 3, Quest 2 or Quest Pro (through Steam Link, Virtual Desktop, or Quest Link / Air Link), Valve Index, Steam Frame, and others that SteamVR runs (the HP Reverb G2, Windows Mixed Reality, HTC Vive, Vive Cosmos and Vive Focus 3, and Pico 4 controllers have their own mapping: see [Other controllers](#other-controllers)).
-- **A strong graphics card:** it's made on an RTX 3080 at 72 frames a second. A slower card can make the picture smaller: see [low frame rate](#troubleshooting).
-- **Windows 10 or 11.** Nothing else to install: no Visual C++ runtime, nothing put in the game's folder.
+- **Battlefield 3 for PC**, from Steam or the EA app, installed and **started once the normal way** (so it makes its settings and links your EA account). Only the single-player campaign is used.
+- **Steam with SteamVR** (free in Steam's Store).
+- **A headset that works with SteamVR**, with thumbstick controllers: Meta Quest 3, Quest 2 or Quest Pro, Valve Index, Steam Frame, and others. The HP Reverb G2, Windows Mixed Reality, HTC Vive, Vive Cosmos, Vive Focus 3 and Pico 4 have a mapping of their own: see [Other controllers](#other-controllers).
+- **A strong graphics card:** the mod is made on an RTX 3080 at 72 frames a second. A slower card can make the picture smaller: see [low frame rate](#troubleshooting).
+- **Windows 10 or 11.** Nothing else to install, and nothing goes into the game's folder.
 
 ### Install (once)
 
-1. **Download** the zip (`BF3-VR-0.1.0-prealpha.zip`, or whatever the newest one is called) from the [Releases page](https://github.com/criminalvictory/Battlefield-3-VR-The-Great-Destroyer/releases).
-2. **Unblock it:** right-click the zip, **Properties**, tick **Unblock** at the bottom, **OK**. Windows marks downloaded files; unblocking the zip before unzipping keeps it from stopping the mod's files one by one. (No Unblock box: nothing to do.)
-3. **Unzip it:** right-click the zip, **Extract All...**, and pick a folder of your own, for example `C:\Games` (outside Documents and the desktop is best: Windows' Controlled folder access, when it's on, keeps programs from writing there, and the mod writes its logs and sounds into its own folder). Extract All makes a folder with another of the same name inside it: `Start BF3 VR.bat` is in the inner one. Keep the folder together, and don't start anything from inside the zip itself.
-4. **If your antivirus complains:** the mod's `build\injector.exe` puts the mod (`build\bf3vr.dll`) into the running game. That's how many game mods work, but it's also something harmful programs do, and these files are new and unsigned, so some antivirus programs (Windows Security among them) may block them or move them to quarantine. Since November 2026 Windows Security does this to `injector.exe` the moment the zip is unzipped, calling it "Trojan:Script/Wacatac.C!ml": the "!ml" means a guess by its machine learning, and it's a false alarm. Everything in the zip is built from the code on this page. If the launcher says a file is missing or your antivirus removed it, let the mod's folder be (the launcher opens Windows Security's settings for you): **Windows Security, Virus & threat protection, Manage settings, Exclusions, Add or remove exclusions, Add an exclusion, Folder**, and pick the folder you unzipped the mod into. Then unzip the package into it again. Allow only that folder; never switch your antivirus off. (Avoid "Allow on device" in Protection history: it allows that whole detection name on your PC, not just this file. Another antivirus has an exceptions list of its own.) (Windows 11's Smart App Control is another matter: see [Troubleshooting](#troubleshooting).)
+1. **Download** the zip (`BF3-VR-0.2.0-prealpha.zip`, or whatever the newest one is called) from the [Releases page](https://github.com/criminalvictory/Battlefield-3-VR-The-Great-Destroyer/releases).
+2. **Unblock it:** right-click the zip, **Properties**, tick **Unblock** at the bottom, **OK**. Windows marks downloaded files and might stop the mod's one by one. (No Unblock box: nothing to do.)
+3. **Unzip it:** right-click the zip, **Extract All...**, and pick a folder of your own, for example `C:\Games`. Not Documents and not the desktop: Windows may keep the mod from writing its logs and sounds there. Extract All makes a folder with another of the same name inside it: `Start BF3 VR.bat` is in the inner one. Keep the folder together, and don't start anything from inside the zip itself.
+4. **If your antivirus complains:** the mod's `build\injector.exe` puts the mod (`build\bf3vr.dll`) into the running game. That's how many game mods work, but harmful programs do it too, and these files are new and unsigned. Since November 2026 Windows Security takes `injector.exe` away the moment it's unzipped and calls it "Trojan:Script/Wacatac.C!ml". The "!ml" means a guess by its machine learning, and it's a false alarm: everything in the zip is built from the code on this page. Tell Windows Security to leave the mod's folder alone: **Windows Security, Virus & threat protection, Manage settings, Exclusions, Add or remove exclusions, Add an exclusion, Folder**, and pick the folder you unzipped the mod into (the launcher opens those settings for you). Then unzip the package into it again.
+   Allow only that folder, and never switch your antivirus off. Avoid "Allow on device" in Protection history: it allows that whole detection name on your PC, not just this file. Another antivirus has an exceptions list of its own. (Windows 11's Smart App Control is another matter: see [Troubleshooting](#troubleshooting).)
 
 ### Connect the headset
 
@@ -86,73 +105,52 @@ Every time, before you start: turn the headset on and connect it to SteamVR.
 
 - **Meta Quest 3, Quest 2 or Quest Pro**, one of these:
   - **Steam Link** (free, from the Meta Store on the headset): open it in the headset and pick your PC.
-  - **Virtual Desktop**: connect to your PC; SteamVR streams through it (the launcher starts SteamVR if it isn't running).
-    Or use **VDXR**, Virtual Desktop's own OpenXR runtime, without SteamVR (tested, it works: see below).
-  - **Quest Link** (cable) or **Air Link** (Wi-Fi), through the Meta Quest Link app on the PC.
-
-  With Quest Link or Air Link, Meta's OpenXR runtime is usually the active one on the PC. The mod asks for SteamVR's by itself, but to be sure: in SteamVR's **Settings**, **OpenXR** (in older versions under **Developer**), click **Set SteamVR as OpenXR Runtime**. (To give it back to Meta later for other games: the Meta Quest Link app, Settings, General, OpenXR Runtime.)
+  - **Virtual Desktop:** connect to your PC, and SteamVR streams through it. Or play without SteamVR, on VDXR: see below.
+  - **Quest Link** (cable) or **Air Link** (Wi-Fi), through the Meta Quest Link app on the PC. Then also, once: in SteamVR's **Settings**, **OpenXR** (in older versions under **Developer**), click **Set SteamVR as OpenXR Runtime**. (To give it back to Meta later for other games: the Meta Quest Link app, Settings, General, OpenXR Runtime.)
 - **Valve Index**, **Steam Frame** and other SteamVR headsets: as you always do. With the Steam Frame's USB adapter plugged in, the launcher waits for its link and makes sure SteamVR streams over it.
-
-**Virtual Desktop's VDXR (tested, it works):** VDXR is Virtual Desktop's own OpenXR runtime; it comes with the
-Virtual Desktop Streamer and runs the game in the headset without SteamVR. Tested by us through Virtual Desktop on a Meta Quest Pro
-and a Meta Quest 3 (Operation Swordbreaker and Uprising): every launch step OK, and no crash while playing. The one crash was as the
-game closed, inside Virtual Desktop's own 32-bit library: since 0.1.20, when you close the game on VDXR, the mod ends it at once,
-before that library cleans up, and the crashes players reported in it before were most likely this one. To use it: in the Virtual
-Desktop Streamer on the PC, set the OpenXR runtime to **VDXR** (or Automatic), connect Virtual Desktop on the headset to the PC, and start with
-**`Start BF3 VR (VDXR).bat`** instead of `Start BF3 VR.bat`. That one doesn't start SteamVR (and closes it if it's running), and the
-mod points the game at VDXR. `build\launch.log` says "VDXR: the game runs on Virtual Desktop's own OpenXR runtime" when it took.
-If VDXR can't load on your PC, `build\launch.log` says why and what to do, and the game tries SteamVR's own runtime instead, once
-(Virtual Desktop plays SteamVR games too: start SteamVR from Virtual Desktop's menu if it doesn't start by itself). If VDXR loads
-but isn't ready yet (the Streamer not running, the headset not connected), the game keeps asking VDXR every 5 seconds and never
-starts SteamVR on its own.
-If anything's wrong with it, send `build\launch.log` and `build\bf3vr.log`, and play with `Start BF3 VR.bat` (SteamVR) meanwhile. If the game still crashes during play on VDXR, double-click `Make a report.bat` right away, before starting again, so the crash's log is in the report, and send us the report.
 
 Set the headset to **72 Hz**, the rate the mod is made and tested at (in Steam Link's, Virtual Desktop's or the Meta Quest Link app's settings, or SteamVR's). The Index can't do 72: use 80 Hz, its lowest.
 
+**Virtual Desktop without SteamVR (VDXR):** in the Virtual Desktop Streamer on the PC, set the OpenXR runtime to **VDXR** (or Automatic), connect the headset, and start with **`Start BF3 VR (VDXR).bat`** instead of `Start BF3 VR.bat`. Tried on a Quest Pro and a Quest 3 in Operation Swordbreaker and Uprising, with no crash while playing. `build\launch.log` says "VDXR: the game runs on Virtual Desktop's own OpenXR runtime" when it took. If VDXR can't load, that log says why, and the game tries SteamVR's runtime instead, once. If the Streamer or the headset isn't ready yet, the game asks again every 5 seconds. Should it crash, double-click `Make a report.bat` before you start again, so that the crash's log is in the report, and send it to us.
+
 ### Play
 
-1. Double-click **`Start BF3 VR.bat`** in the unzipped folder. If Windows asks first ("Open File - Security Warning": **Run**; or "Windows protected your PC": **More info**, **Run anyway**), let it: that's the zip not being unblocked.
-2. A window opens and says what it's doing. **Leave it open.** It checks your PC, sets the game to windowed if it was full screen (the mod needs a window; your old settings file is kept), makes the mod's sounds from your copy of the game the first time (about a minute, once), starts SteamVR, and starts Battlefield 3: Steam's copy through Steam, which opens Battlelog in your browser; the EA app's copy by opening Battlelog in your browser.
-3. **In Battlelog, click PLAY CAMPAIGN.** Sign in with your EA account if it asks (the launcher never touches your account). If your browser asks whether to open the EA app, allow it. If PLAY CAMPAIGN opens the campaign page instead, click its **LAUNCH CAMPAIGN** button.
+1. Double-click **`Start BF3 VR.bat`** in the unzipped folder. If Windows asks first ("Open File - Security Warning": **Run**; or "Windows protected your PC": **More info**, **Run anyway**), let it: the zip wasn't unblocked.
+2. A window opens and says what it's doing. **Leave it open.** It checks your PC, starts SteamVR, and starts Battlefield 3, which opens Battlelog in your browser. Nothing comes? Steam itself may be waiting for a click of yours: see [Troubleshooting](#troubleshooting).
+3. **In Battlelog, click PLAY CAMPAIGN.** Sign in with your EA account if it asks (the launcher never touches your account), and let your browser open the EA app. If PLAY CAMPAIGN opens the campaign page instead, click its **LAUNCH CAMPAIGN** button.
 4. When the window says **"The mod is in"**, the game is starting with the mod.
-   - **The first time:** in the game's menu click **START NEW CAMPAIGN** and pick a difficulty (or **RESUME CAMPAIGN** if you've played the campaign before).
+   - **The first time:** in the game's menu click **START NEW CAMPAIGN** and pick a difficulty (or **RESUME CAMPAIGN** if you've played the campaign before). The mouse works, and so do the controllers: see [The menus](#the-menus).
    - **From then on** the window clicks RESUME CAMPAIGN for you.
-   - **In the game's menus with the controllers:** the right stick's click works as Enter: it picks the row that's lit (a mission in REPLAY MISSIONS, say). The mouse and the keyboard work too.
-5. **Put the headset on as the level starts:** the game switches to VR by itself (the menus before it are a flat screen). Sit or stand the way you'll play, look straight ahead and hold the right stick's click for 1 s to recenter (F9 on the keyboard does the same). A cutscene starts in front of you wherever you face, and play goes on from there after it.
+5. **Put the headset on as the level starts:** the game switches to VR by itself. Sit or stand the way you'll play, look straight ahead, and hold the right stick's click for 1 s to recenter (F9 on the keyboard does the same).
 
 **The next time:** connect the headset, double-click `Start BF3 VR.bat`, click PLAY CAMPAIGN, put the headset on.
 
-- **The game's menu** (RETURN TO GAME, LOAD LAST CHECKPOINT, RESTART MISSION, OPTIONS, EXIT TO MENU, QUIT): hold **B** (right hand) for a second and a half, or press Escape; hold B again to close it. B only opens and closes it: pick a row with the right stick's click (it works as Enter in the game's menus), the mouse, or the arrow keys and Enter. The right trigger is still the mouse's left button, so a pull with the menu open clicks wherever the game's mouse pointer is. Don't press the Steam button for it: that opens SteamVR's own menu, and the game loses your controllers while it's open. B held does nothing while you're crouched for real (your head low holds the game's crouch key, Left Ctrl, and Ctrl with Escape opens Windows' Start menu): stand up, or crouch with the stick, then hold B.
-- **Another mission:** open the game's menu (hold B, or Escape), EXIT TO MENU, then REPLAY MISSIONS (it lists the missions you've finished): the right stick's click picks the one that's lit, as Enter does. If the mouse misses in the menus while the VR view is on, use the arrow keys and Enter, or press F8 for the flat screen (and F8 again for VR).
-- **A newer release:** unzip it into a new folder and start from there.
-- **Uninstall:** delete the folder. The only change it makes outside it: a game set to full screen is set to windowed, its old settings file kept as `Documents\Battlefield 3\settings\PROF_SAVE_profile.before-bf3vr`. To undo that, put that file back in place of `PROF_SAVE_profile`, or set full screen again in the game's options.
+- **A newer release:** unzip it into a new folder and start from there. What you picked in VR SETTINGS should come along (not tried yet). Lines of your own in `build\weapon.txt` you copy over by hand; the [changelog](CHANGELOG.md) says which ones you no longer need.
+- **Uninstall:** delete the folder. To have your old game settings back, put `Documents\Battlefield 3\settings\PROF_SAVE_profile.before-bf3vr` in place of `PROF_SAVE_profile`. Your VR SETTINGS are in `%LOCALAPPDATA%\BF3 VR`: delete that folder too.
 
 ## Controls
 
-The buttons work only while the game's window is in front on your PC: if you clicked anything else, click the game's window once. Walking with the left stick goes on behind another window (the game reads its controller in the background); the buttons, triggers and turning wait for the game's window.
+**The buttons work only while the game's window is in front on your PC.** Clicked anything else? Click the game's window once. (Only walking goes on behind another window.)
 
-If you changed the game's key bindings (OPTIONS, CONTROLS), the mod presses your keys: crouch, prone, use, reload, jump, sprint, the weapons' keys and the rest follow what you set. The quick-time events keep the game's own keys (E, F, Space, Z and the mouse buttons), as the game does. An action you put on a mouse button or the pad alone gets nothing pressed for it, and so does one on a key the mod uses itself or that does something outside the game: F1-F12, Home, End, Insert, Delete, Page Up/Down, Pause, Escape, Caps Lock, Num Lock, Scroll Lock, Print Screen, the Windows keys and the menu key (sprint on Caps Lock, for one, would switch capitals on and off in everything you type). Give such an action a key of its own. `build\bf3vr.log` says in its `Keys:` line which of your keys it uses.
+**Changed the game's key bindings?** The mod presses the keys you've set (OPTIONS, CONTROLS). It can't press a mouse button, a gamepad's button, or a key that it or Windows uses: F1-F12, Home, End, Insert, Delete, Page Up/Down, Pause, Escape, Caps Lock, Num Lock, Scroll Lock, Print Screen, the Windows keys and the menu key. Give such an action a key of its own. Quick-time events keep the game's own keys (E, F, Space, Z and the mouse buttons), as the game does. `build\bf3vr.log` says in its `Keys:` line which of your keys it uses. In the jet, the tank and at the gunship's camera it presses the vehicles' own default keys (E, X, C, 1, 2, 3): leave those as the game has them.
 
 ### The same on every controller
 
 | | |
 |---|---|
-| Right trigger | Fire the gun in your right hand |
-| Left trigger | Fire the gun in your left hand. With the hand on a charging handle, lever or pistol slide: grab it (pull back, let go). On the M320's grip: fire a grenade. With the knife in your left hand: the knife's attack |
-| Grip | Hold a gun. Keep squeezing: let go and it drops (unless the other hand holds it at the front) |
-| The other grip, at the gun's front | Hold it with both hands: it then points from your back hand towards your front hand |
-| Grip at your belly | A fresh magazine for the gun in your hands (or a rocket, or a 40 mm round) |
-| Grip near a gun on the ground, or with your hand lowered towards it | The gun flies into that hand |
-| Either grip, when the game shows a key to press (a quick-time event) | Presses the key the game is waiting for, whichever it is. In a scripted fight a grip you're already holding counts. In ordinary play, let go of either grip and squeeze it again, the hand holding your gun too: your gun isn't dropped while the game shows the key. A hand holding a magazine, a round or the charging handle presses nothing there. Keep squeezing where the game wants it pressed again and again (a climb) |
-| A click of a hand's grip (not the one on your gun's pistol grip) while the game shows a prompt for **E** or **R** (a door, a wire, the AT4 on the roof) | Click the grip of a hand that isn't on your gun's pistol grip, anywhere, right by your gun too: no need to reach for the prompt, nor to hold it. The game uses it as you let go (a light tick on that hand, if your controllers vibrate), or a tenth of a second into the squeeze while that hand is still and away from your gun, your shoulders and your belly. By your gun a click is a quick squeeze in place (under half a second, a few centimetres at most): if it took the pistol grip or the handguard for a moment, the gun goes back to the other hand first, then the prompt's used, and so if it took hold of the magazine or the lever and let go with nothing pulled out or loaded; held longer, it's your gun's, as ever (a regrip, the handguard). A grip you're already holding as the prompt comes up works too, once the prompt has been up a moment (not by your gun). With your rifle in both hands, let go of its front with that hand and squeeze again: the hand holds the front again and the prompt's used, or as you let go if it doesn't take the front again (never the hand on the pistol grip). A squeeze on its way to a shoulder or the magazine spot at your belly (with a gun in a hand) is theirs, as ever: a reload or a draw at a door works, and one that takes a magazine, a grenade or the knife never opens it; held half a second away from your gun, it's the prompt's. At a door or a wire a gun in the other hand is fine. The AT4 needs both hands empty: drop your rifle or put it on a shoulder first (with a gun in a hand nothing happens, only a double buzz if your controllers vibrate) |
-| A click of a free hand's grip when the mod sees no prompt | Presses the game's use key (E, or yours) once, as Y does: for the game's own "press E" prompts the mod can't see, like getting into Operation Swordbreaker's truck. With your rifle in both hands, let go of its front and squeeze again: the same. With nothing there it does nothing. Never in a quick-time event, a fight, a cutscene or a vehicle's seat, nor for a second after a prompt's use. `interact 0` on a line of its own in `build\pickups.txt` turns it off |
-| Grip at a shoulder (or behind your neck) | Draw the gun kept there: your main gun on the right, a second gun or the launcher on the left. Either hand, either shoulder |
-| Open your hand at a shoulder | Put the gun in it away on that shoulder (the right makes it your main gun, the left your second one; a launcher goes to the launcher's place). If another gun you carry has that shoulder, the gun stays in your hand. With both hands on the gun, open both; held only by its front, it goes back to its own shoulder |
-| Grip at your left rib cage (your left side, just under the chest), both hands empty | Draw the knife into that hand; your right hand reaches across your body. With the knife in your other hand: take it into this one |
-| Open the knife's hand at your left rib cage | Put the knife away: your gun comes back (one you'd put on a shoulder stays there). With the knife in one hand, a grip at a gun's shoulder with the other hand draws that gun and the knife goes away |
-| Left stick | Walk, the way your head faces; click: sprint |
-| Right stick | Turn; flick down: crouch; flick down and hold: prone; flick up: stand up |
-| Right stick's click | Jump: standing, the moment you press it; crouched or prone a quick click stands you up. Held 1 s: recenter the view (standing, the soldier hops once as you press it; crouched or prone, or in a cutscene, nothing else happens). In the game's menus it works as Enter: it picks the row that's lit |
+| Grip | Holds the gun: keep squeezing. Let go and it drops, unless your other hand holds its front |
+| The other grip, at the gun's front | Both hands on the gun: it points from your back hand towards your front hand |
+| Trigger | Fires the gun in that hand. With the hand on a lever, a handle or a pistol's slide: takes hold of it (pull back, let go). At the M320's own grip: fires a grenade. With the knife in that hand: the knife's attack |
+| Grip at your belly | A fresh magazine for the gun in your hands, or a shell, a rocket, a 40 mm round, an ammo box |
+| Grip at a gun on the ground | Takes it: touch it and squeeze. Seated, just let your hand hang over it and squeeze |
+| Grip at a shoulder | Draws the gun kept there. Let go of a gun at an empty shoulder, and it stays there |
+| Grip at your left rib cage, no gun in your hands | Draws the knife, with either hand. Let go of it there, or draw a gun, and it's put away. Let go anywhere else and it flies |
+| Grip at the left side of your chest | A grenade: see [By hand](#by-hand) |
+| Grip at the right side of your chest | A claymore (Night Shift) |
+| Either grip, when a sign shows [GRIP] | Answers the game: see [Prompts, doors and stabs](#prompts-doors-and-stabs) |
+| Left stick | Walks the way your head faces. One click sprints until you ease the stick back, pull a trigger, crouch or lie down |
+| Right stick | Turns. Flick down: crouch. Hold down: lie down. Flick up: stand up |
+| Right stick's click | Jumps. Crouched or lying, it stands you up. Held 1 s: recenters the view (standing, the soldier hops once as you press it) |
 
 There's no aim button: bring the gun up to your eye and look through its sights.
 
@@ -160,33 +158,105 @@ There's no aim button: bring the gun up to your eye and look through its sights.
 
 | | Quest 3 / Quest 2 / Quest Pro | Valve Index | Steam Frame |
 |---|---|---|---|
-| **Magazine:** tap to drop it (guns with a magazine button); hold for the game's own reload, or when the game says **HOLD [R]** to pick something up | **X** (left); with the gun in your right hand by its grip also **A** (right) | **A** (left); with the gun in your right hand by its grip also **A** (right) | **X** (right); with the gun in your left hand also **D-pad right** |
-| **Use:** the game's **E** (doors, prompts) | **Y** (left) | **B** (left) | **Y** (right) |
-| **Switch weapon** (rifle, launcher): the launcher you carry; with none, your second gun. The hold goes from the rifle to the launcher and from the launcher back to the rifle. Where the launcher pick brings a launcher and you carry a second gun too (Operation Guillotine's Javelin beside the 870), the hold goes round all three (the rifle, the launcher, the second gun), and the rifle's pick pressed twice quickly with the rifle in your hand brings the second gun | hold **Y** 0.7 s | hold left **B** 0.7 s; or press a trackpad hard: left the launcher, right the rifle | hold **Y** 0.7 s; or **D-pad** up the launcher, down the rifle |
-| **Jump:** the game's **Space** | the right stick's click (**A** doesn't jump) | the right stick's click (**A** doesn't jump) | the right stick's click (**A** does nothing) |
-| **Pause menu:** hold 1.5 s for the game's own menu (its Escape: RETURN TO GAME, LOAD LAST CHECKPOINT, RESTART MISSION...); hold again to close it. Pick a row with the right stick's click (as Enter), the mouse, or the arrow keys and Enter. Not during a quick-time event, a prompt or a cutscene, nor while you're crouched for real (`pausebutton 0` in `build\weapon.txt` turns it off). With `slotkeys 1`: tap for the knife, the same again brings your gun back | hold **B** (right) | hold **B** (right) | hold **B** |
+| **Magazine button:** tap to drop the magazine. Hold for the game's own reload, or when the game says **HOLD [R]** | **X** (left); with the gun in your right hand also **A** (right) | **A** (left); with the gun in your right hand also **A** (right) | **X**; with the gun in your left hand also **D-pad right** |
+| **Use button:** the game's **E** | **Y** (left) | **B** (left) | **Y** |
+| **Switch weapon** | hold **Y** 0.7 s | hold left **B** 0.7 s; or press a trackpad hard: left the launcher, right the rifle | hold **Y** 0.7 s; or **D-pad** up the launcher, down the rifle |
+| **Jump:** the game's **Space** | right stick's click | right stick's click | right stick's click |
+| **Fire mode** | tap **B** (right) | tap **B** (right) | tap **B** |
+| **Pause menu**, with VR SETTINGS | hold **B** (right) 1.5 s | hold **B** (right) 1.5 s | hold **B** 1.5 s |
 
-On the Quest, switch weapons by holding **Y**: the left menu button (≡) belongs to SteamVR's own menu.
-
-The jump is the right stick's click alone, on every controller; the right **A** never jumps. On the Quest and the Index the magazine button sits under the thumb of the hand on the trigger: with your gun in your right hand by its grip, the right **A** is the magazine button (tap, hold, **HOLD [R]**, all as the left one). Otherwise (your right hand empty, the gun in your left hand, the knife, a launcher, in a seat or a vehicle, or while the game shows a quick-time key) **A** does nothing. What a press does is decided as it goes down and kept until you let go. `aeject 0` on a line of its own in `build\freehands.txt` makes **A** do nothing at all.
+- With a rifle, a second gun and a launcher on you, the held use button goes round all three.
+- The right **A** never jumps. With no gun in your right hand it does nothing on foot. `aeject 0` in `build\freehands.txt` takes the magazine off it.
+- On the Quest, the left menu button belongs to SteamVR's own menu.
 
 #### Other controllers
 
-Mapped as the Quest's controllers are, where they have the same buttons; not yet tried in a headset by us, so please [report](#reporting-a-problem) anything that doesn't answer. (`other_controllers=0` under `[controllers]` in `build\bf3vr.ini` leaves these controllers to SteamVR's own mapping, as before.)
+Mapped by their buttons, but **not tried by us yet**: please [report](#reporting-a-problem) anything that doesn't answer. `other_controllers=0` under `[controllers]` in `build\bf3vr.ini` leaves them to SteamVR's own mapping.
 
-| | Magazine (X) | Use (Y; hold 0.7 s: switch weapon) | Jump | Walk / turn |
-|---|---|---|---|---|
-| **HP Reverb G2**, **HTC Vive Cosmos**, **HTC Vive Focus 3**, **Pico 4** | **X** (left) | **Y** (left) | the right stick's click (held 1 s: recenter); **A** does nothing | the sticks |
-| **Windows Mixed Reality** | left trackpad's click | left menu button (the right one: rifle or launcher) | the right stick's click (held 1 s: recenter); the right trackpad's click does nothing | the sticks |
-| **HTC Vive** (wands) | left menu button | right menu button | a click in the middle of the right trackpad (held there 1 s: recenter) | the left trackpad walks where your thumb is on it (click: sprint); click the right trackpad at its left or right edge to turn, at its bottom to crouch (hold: prone), at its top to stand up. A thumb resting on the right trackpad does nothing |
+| | Magazine button | Use button (held 0.7 s: switch weapon) | Pause menu | Jump | Walk / turn |
+|---|---|---|---|---|---|
+| **HP Reverb G2**, **HTC Vive Cosmos**, **HTC Vive Focus 3**, **Pico 4** | **X** (left) | **Y** (left) | hold **B** (right) 1.5 s; tap: fire mode | the right stick's click | the sticks |
+| **Windows Mixed Reality** | left trackpad's click | left menu button (the right one: rifle or launcher) | hold the right trackpad pressed 1.5 s | the right stick's click | the sticks |
+| **HTC Vive** (wands) | left menu button | right menu button | Escape on the keyboard | a click in the middle of the right trackpad (held 1 s: recenter) | the left trackpad walks where your thumb is on it (click: sprint). Click the right one at its left or right edge to turn, at its bottom to crouch (hold: lie down), at its top to stand up |
 
-Where a controller's grip is a button (Windows Mixed Reality, the Vive's wands, the Vive Cosmos) squeezing it holds and letting go drops, as a squeeze does. The game's menu is on **B** (right) held 1.5 s, as on the Quest's, where there is one (the Reverb G2, the Vive Cosmos and Focus 3, the Pico 4), and with `slotkeys 1` so is the knife. Windows Mixed Reality's and the Vive's controllers have no B: press Escape on the keyboard for the game's menu (the knife is at your left rib cage, on every controller). Everything else is as on every controller.
+- Windows Mixed Reality and the Vive's wands have no B: change the fire mode with **V** on the keyboard.
+- In the menus, Windows Mixed Reality picks with the right stick's click and goes back with the left menu button. On the Vive, press the right trackpad at its top or bottom to move and in its middle to pick; the right menu button goes back.
+- Where a controller's grip is a button, squeezing it holds and letting go drops, as on the others.
 
-**In scripted fights, jumps and climbs** (quick-time events) the game shows a key to press: squeeze either grip, and the mod presses the key the game is waiting for (E, F, Space, Z or a mouse button). In a fight a grip you're already holding answers each prompt the moment it appears (once a prompt), and a fresh squeeze works too; where the game wants a key hammered, keep the grip squeezed. In ordinary play (no cutscene), squeeze either grip afresh: let go and squeeze again, the hand holding your gun too. The gun isn't dropped while the game shows the key, and that squeeze takes nothing else (no magazine, no holster, no handguard). A hand holding a magazine, a round or the charging handle presses nothing there. If a prompt doesn't take the grip (the mod presses nothing when it can't read what the game waits for), the buttons still work: with the game's default keys **Space** is the right stick's click, **E** is Y (Index: left B), **HOLD [R]** is holding X (Index: left A). If you moved use or jump to other keys, Y and the right stick's click press yours, which a quick-time prompt doesn't take (and in a fight the mod holds back one that's another quick-time key, F say, which would fail it): press E or Space on the keyboard. For any other key, press it on the keyboard. `qte 0` on a line of its own in `build\weapon.txt` leaves quick-time events to the buttons and keys alone.
+### At a mounted gun
 
-**A stab with the knife up** (Uprising: the guard behind the bazaar's door, the prompt that gives you your first gun; Night Shift: the stairs guard): the game shows it once you're behind him, for a few seconds only. Pull the trigger, or squeeze either grip (a grip you're already holding counts, a moment after the prompt appears). One stab a squeeze: if it didn't take, let go and squeeze again. With `knifeswing 1` or `knifeswing 2` on a line of its own in `build\weapon.txt`, a stab of the hand holding the knife does it too. With a gun in your hands the grips never press the game's fire; the trigger does. `knifeprompt 0` on a line of its own in `build\weapon.txt` leaves it to the trigger.
+On the tank's roof, the Humvee and the truck. Squeeze **GRIP** at the gun's handles, with one hand or both, and keep squeezing: your hands stay on it, whatever the road does. Open a hand, and it's free again. The trigger of either hand fires. You feel every shot, and a light tap when the gun is too hot.
 
-**At a scripted prompt** (open a door, cut a wire, pick up the AT4 on Operation Swordbreaker's roof): while the game shows it, click the grip of a hand that isn't on your gun's pistol grip, wherever that hand is (no need to reach for the prompt, nor to hold the grip): the game uses it as you let go, or a tenth of a second into the squeeze while the hand is still and away from your gun, your shoulders and your belly. Right by your gun (within a hand's breadth of it: its handguard, its magazine, its pistol grip) a quick click in place opens it as you let go, even one that took the pistol grip or the handguard for a moment (the gun goes back to the other hand as it was first), or took hold of the magazine or the lever and let go again with the gun as it was (the magazine still in, the lever back home with no round loaded); held half a second or more it's your gun's, as ever (a regrip, the handguard), and one that pulls the magazine out, draws the lever far enough to load a round or takes the M416's charging handle uses nothing. With your rifle in both hands, let go of its front and squeeze again: that's a click too: the hand holds the front again, then the prompt's used, or as you let go if it doesn't (the hand on the pistol grip never answers: letting it go is the gun's). Keep a free hand away from your shoulders (a holster's) and from a gun on the ground; with a gun in a hand, from the magazine spot at your belly too. A squeeze on its way to one of those stays theirs, so a reload or a draw at a door works as ever; one held half a second away from them and from your gun is the prompt's. A grip you were already squeezing counts once the prompt has been up a moment (not one held through a cutscene, and walking past a door with a fist held doesn't open it); one squeeze opens one prompt, and squeezing both grips opens it once: let go and squeeze again for the next. **Where the mod sees no prompt** (the game's own "press E to enter" at a vehicle, like Operation Swordbreaker's truck), a click of a free hand, or of the hand on your rifle's front, presses the game's use key once, as Y does; with nothing there it does nothing, and it never does in a quick-time event, a fight, a cutscene, a vehicle's seat or for a second after a prompt's use (`interact 0` in `build\pickups.txt` turns it off). In a cutscene the mod presses the prompt's key for you, so the game decides. The button the game shows works too (Y for **E**, holding X for **HOLD [R]**; Index: left B and left A). Doors and wires take a free hand with the rifle in the other. **The AT4 needs both hands empty:** drop your rifle or put it on a shoulder first, then hold either grip, or hold X (Index: left A). With a gun still in a hand neither takes it: a squeeze at the AT4 itself, or X held, gives a double buzz (if your controllers vibrate); a squeeze anywhere else is left to your gun and magazines. `usereach 1` on a line of its own in `build\pickups.txt` brings back 0.1.14's way (reach your hand to the prompt, then hold the grip).
+### In the tank
+
+Thunder Run and Fear No Evil.
+
+| | |
+|---|---|
+| Left stick | Drives: forward, back (brakes, then reverses), left and right |
+| Left stick's click | The boost, until you let go of the stick or click again. Where the mission slows the tank down it's only a kick |
+| Right stick | Turns the turret and the gun |
+| Right trigger | Fires |
+| Left trigger, held | Zooms in, about two and a half times |
+| **A** (Quest, Index: the right **A**; Windows Mixed Reality: the right trackpad's click; the Vive's wands: none) | Changes between cannon and machine gun |
+| Magazine button, held | Reloads |
+| Use button | When the game asks for it |
+| Right stick's click | Quick: the game's thermal camera (nobody has looked at it in the headset yet). Held 1 s: recenters |
+
+There's no button for smoke, because the tank has none to fire. The missions make their own.
+
+Small pictures of your own controller teach you the main ones as you first drive. They come one at a time, and each goes once you've done it.
+
+**Thunder Run's gunship camera** is all around you. The right stick turns it, each pull of the left trigger brings the picture closer or puts it back, and the right trigger, or a squeeze of either grip, calls in the strike.
+
+### In the jet
+
+Going Hunting. You're in the back seat: somebody else does the flying.
+
+| | |
+|---|---|
+| Your head | Aims |
+| Your head, turned far to each side | The checklist's two looks before the takeoff: first left, then right. Can't turn that far? Push the right stick to that side instead |
+| Right trigger | Fires the gun or a missile |
+| Left trigger | Throws flares, once a pull |
+| Left stick, flicked | Left: the gun. Right: the missiles |
+| Use button | The canopy, the helmet display, the takeoff: when the game asks |
+| A thumbs up | Starts the takeoff too: close your fist and lift your thumb off the controller, where you can see it |
+| Grip at the stick or at a grab handle | Holds on, with either hand. It doesn't steer |
+
+Over the airport you work the targeting camera. It's all around you:
+
+| | |
+|---|---|
+| Right stick | Aims |
+| Left trigger | Closer, closer still, and back: one step a pull |
+| Right trigger | Fires, drops or marks |
+| Left stick, flicked | Left: the HARM missiles. Right: the JDAM bombs. Down: calls in the A-10 |
+| Left stick's click | Switches the infrared picture (nobody has looked at that in the headset yet) |
+
+If you'd rather have this camera, and the gunship's, on a flat screen: **TARGET CAM** in VR SETTINGS.
+
+Small pictures of your own controller teach the jet too, step by step.
+
+### The menus
+
+**Hold B (right hand) for a second and a half** for the game's own pause menu: go on, load the last checkpoint, restart, options, leave. It stands still in front of you, with **VR SETTINGS** beside it. Hold B again to close it.
+
+- **By laser:** point with either hand, the trigger is the click. (Pull the other hand's trigger to point with that one.)
+- **By stick:** either stick moves, the right **A** or the right stick's click picks, the right **B** goes a level back. (The left stick hasn't been tried yet.)
+- **"Are you sure?":** **A** says yes. To say no, point at CANCEL and pull the trigger: B doesn't close these boxes.
+- **It opens during scenes too**, but not while the game waits for a squeeze, in a fist fight, or while you're crouched for real (stand up, or crouch with the stick). In the middle of a shoot-out the first hold opens nothing, so that you don't pause by accident: hold it again.
+- **Another mission:** EXIT TO MENU, then REPLAY MISSIONS, the mission and its difficulty.
+- **Not the Steam button:** that opens SteamVR's own menu.
+
+**VR SETTINGS:** TURN (smooth, or in steps of 30 or 45 degrees), TURN SPEED, VIGNETTE, SEATED HEIGHT (up to 30 cm), VIBRATION, GAME HUD, TARGET CAM (all around you or on a screen), RECENTER (it counts down three seconds: look straight ahead), and ALL AS IT WAS. What you pick is meant to be kept, for a newer release too, and wins over `build\bf3vr.ini`.
+
+### Prompts, doors and stabs
+
+- **Fights, jumps and climbs:** when a sign shows **[GRIP]**, squeeze either grip: once, hold, or again and again, as it shows. In ordinary play let go first and squeeze afresh, the hand on your gun too: the gun isn't dropped meanwhile. A hand holding a magazine, a round or a lever answers nothing. If a prompt won't take the grip, press what the game shows: with its own keys, **Space** is the right stick's click and **E** the use button, the rest is on the keyboard.
+- **Doors, wires, vehicles:** click the grip of a free hand, a quick squeeze and let go. No need to reach for anything. With both hands on your rifle, let go of its front and squeeze again. The use button works too.
+- **The AT4 on Operation Swordbreaker's roof** needs both hands empty: put your rifle on a shoulder or drop it first.
+- **A stab with the knife up** (Uprising's guard at the bazaar door, Night Shift's guard on the stairs): pull the trigger or squeeze either grip. The game waits a few seconds only.
 
 ### The keyboard (with the game's window in front)
 
@@ -197,91 +267,174 @@ Where a controller's grip is a button (Windows Mixed Reality, the Vive's wands, 
 | End | God mode off / on (remembered) |
 | Home | What the monitor shows: one eye, or both side by side (remembered) |
 | Insert | The mod's hands off / on (off: the game's own arms) |
+| Page Up / Page Down | Held half a second with the headset on: the picture's zoom, against [double vision](#troubleshooting) |
 
 The full list is under [Keys and settings](#keys-and-settings).
 
 ### By hand
 
-- **Two hands:** with the gun in one hand, squeeze the other grip at its handguard. Let go of that grip to free the hand.
-- **Drop and take back:** open your hand and the gun falls (or flies, if your hand was moving). To get it back, lower your hand towards it and squeeze.
-- **Reload:** drop the old magazine (the magazine button, on guns that have one) or pull it out by hand (the AK family, the G3; pushing a new one against it knocks it out too). Squeeze at your belly for a full one, bring it under the magazine well top first and push it home. If the gun ran empty: put your hand on the charging handle or lever, hold that hand's trigger, pull back and let go; on the M4s and the M16 you can instead slap the bolt release, on the left behind the magazine well, with an open hand.
-- **A magazine held by its base** (being polished: off for everyone again since 0.1.23, as it needs more work; `magbase 1` on a line of its own in `build\weapon.txt` turns it on; without it, magazines are held only by their middle, as before): on the AK-74M, AEK-971, AN-94, RPK-74M, AKS-74u, G3A3, KH2002, M16A4, M4A1, UMP-45, Mk11, Saiga 12K and AS Val (the AS Val with `asval 1`) the magazine from your belly stands on your palm by its floor plate, your thumb up one side and your fingers round its lower part, its front forward, in either hand; push it home from there (near the empty well it flies in as before). The seated one, taken out by hand (pulled off, or straight down out of the well on the guns with a magazine button), is held so when your hand comes up to it palm up under its floor plate from behind, your forearm from your side of the gun (back along it, or from the hand's own side), and by its middle from the side as before otherwise; with your forearm from the muzzle's side never by its base. Out of the gun it eases from where it was into your hand over three frames. Tried in the headset only on the M4A1, in Operation Guillotine; on the other guns it's fitted and checked outside the game. The M416, the SCAR-H, the street guns, the belt boxes, the pistols, the shotgun shells and the launchers hold theirs as before. (`magbase 1 0.6`: a take of the seated one is the base's only with your hand turned nearer the way the base grip has it; 0.5 without the number.)
-- **Pistol:** the other hand's trigger on the back of the slide grabs it: pull back, let go. The magazine button drops the magazine; a new one comes from your belly.
-- **SMAW:** grab the spent case at the back, twist or pull it off, take a rocket from your belly and push it in until it locks.
-- **M320 (under the M416):** squeeze at its own grip, under the barrel in front of the magazine: that hand's trigger fires a grenade, and the other trigger still fires the rifle. When it's empty, pull its trigger to open it, the spent case falls out, take a round from your belly, push it in and slap the barrel shut.
-- **Stinger:** hold it on the jet until you hear the lock tone, then fire. Lift the aerial after each shot for the next missile.
-- **Javelin** (Operation Guillotine's plaza, since 0.1.24): take it off the ground with the grip, like any gun. Raise its sight (the CLU, the box with the eyepiece) to your eye: you see the world magnified, with a cross and four corners. Hold the cross on a tank until you hear the tracking tone and then the steady locked tone (about 2.5 s), then fire: the missile climbs and comes down on the tank. It only fires once locked. `cluscope 0` on a line of its own in `build\weapon.txt` takes the sight's picture away (the aim then along the tube); `javelinbyhand 0` gives you the game's own Javelin back, as before 0.1.24.
-- **M240 and M249:** lift the lid, swap the box (from your belly; the M249's comes off to the left, then down), pinch the belt with your thumb and finger and lay it in the feed, close the lid, pull the lever or handle.
-- **M1014 (the shotgun):** squeeze at your belly for a shell, bring it under the gun and push it up the loading port, one shell at a time.
-- **Mk11:** the magazine button drops the magazine; after a fresh one, slap the bolt catch or pull the T handle at the back.
-- **AT4:** both hands empty first (drop the rifle or put it on a shoulder), then hold either grip while its prompt shows (or hold the magazine button at **HOLD [R]**). One shot; then open your hand to throw it away, wherever it is (a fired AT4 never goes onto a shoulder). Your rifle is on the shoulder you put it on, or where you dropped it.
-- **Holsters:** open your hand at a shoulder to put a gun there, squeeze there to draw. A gun off the ground is never put on a shoulder for you.
-- **Holding the magazine button** is always the game's own reload, if you'd rather.
+- **Reload:** drop the old magazine with the magazine button. Guns without one (the AK family, the G3A3) have it pulled out by hand, or knocked out by the fresh one. Squeeze at your belly for a fresh magazine, bring it under the gun top first, and push it home.
+- **Run empty?** Put your hand on the lever, hold that hand's trigger, pull back and let go. On the M416, the M4A1, the M16A4 and the Mk11 you can slap the bolt release instead, on the left behind the magazine, with an open hand.
+- **One in the chamber:** with the magazine out, one round is still there to fire. A full pull of a loaded gun's lever throws that round out, and it's gone.
+- **M240, M249, PKP:** lift the lid, swap the box (the fresh one from your belly), pinch the belt and lay it in the feed, close the lid, pull the lever.
+- **M1014, 870:** a shell from your belly, up into the port under the gun, one at a time. The M1014 takes one at its side as well. Pump the 870 by its front.
+- **M9:** the magazine button drops the magazine, the other hand's trigger at the back of the slide takes hold of it.
+- **M320 (under the M416):** squeeze at its own grip, in front of the magazine: that hand's trigger fires a grenade. Pull it again on an empty one and it opens. The case falls out, a round from your belly goes in, slap the barrel shut.
+- **SMAW:** twist or pull the spent case off its back, take a rocket from your belly, push it in until it locks.
+- **Stinger:** hold it on the jet until the lock tone, then fire. Lift the aerial for the next missile.
+- **Javelin:** raise its sight to your eye and hold the cross on a tank for about two and a half seconds, until the tone is steady. It fires only then.
+- **AT4:** one shot. Then open your hand and it's gone.
+- **M40A5 (Night Shift):** bring its scope to your eye. After each shot work the bolt, with either hand: take its knob by the grip, lift it, pull it back (the case flies out), push it home, turn it down. A click means it hasn't been worked. In a hurry? Hold the magazine button and it's done. Pressed short, that button drops the magazine, and a fresh one comes from your belly.
+- **Claymore (Night Shift):** hold it over the ground and pull that hand's trigger. (Let go of it at the ground, or smack it down, and it should stand there too. The last time that was tried, it didn't show. That's mended, but nobody has looked since.)
+- **Holsters:** your main gun on your right shoulder, a second gun or the launcher on your left (with a second gun there, the launcher hangs behind your neck). The shoulders are big: anywhere round the top of one counts, and your controller ticks when you're there. Let go of a gun at a shoulder that's taken, and it falls to the ground. The weapon buttons switch guns too.
+- **The knife:** open your hand and it flies. Throw it, toss it, catch it with either hand. Catch it blade up, and you hold it blade up. After five seconds it's back in its sheath, at once if you reach for it there. A squeeze at a shoulder draws the gun there and puts the knife away. While your gun lies on the ground the knife can't be drawn: pick it up or put it on a shoulder first.
+- **Ladders:** walk into one, then squeeze its sides or its rungs with empty hands and pull down to climb, over the edge at the top and down again. The left stick climbs too: forward is up, back is down. (Tried on one ladder so far, Night Shift's.)
+- **Grenades:** squeeze at the left side of your chest to take one, pull its pin with your other hand's trigger or with your teeth, and throw. With the pin in, let go and it's back at your chest. (**G** on the keyboard throws one the game's way.)
+- **No patience?** Holding the magazine button is always the game's own reload.
 
 ## What to expect, mission by mission
 
-A new campaign starts at the first mission, and the game's REPLAY MISSIONS lists only missions you've finished. If your copy has played the campaign before, you can pick any of those.
+A new campaign starts at the first mission. The game's REPLAY MISSIONS lists only the missions you've finished: if your copy has played the campaign before, you can pick any of those.
 
-| # | Mission | With the mod so far |
+| # | Mission | In VR |
 |---|---|---|
-| 1 | Semper Fidelis | Played from start to end in VR. Where a new campaign starts. The scripted jumps, climbs and fights take either grip (see [Controls](#controls)); then your bare hands and the pistol, with its slide and magazine by hand, the M1014 shotgun with its shells by hand, the AKS-74u and the UMP-45. |
-| 2 | Operation Swordbreaker | Played from start to end in VR: the M4A1 with its holographic sight, reloads by hand, recoil, enemy guns taken off the ground, the Mk11 with its scope, the M249 with its belt by hand, and the AT4 on the hotel roof, taken with both hands empty (drop the rifle or put it on a shoulder first) by reaching for it and holding the grip, or by holding the magazine button when the game says HOLD [R]. In the walk right after the APC ride the game itself holds your guns (no switching, firing or grenades) until you follow your squad a little way down the street. The frame rate dips below 60 on the opening street. The truck's .50 at the mission's end: its gunner's arms in 3D. In the parking lot, stand beside the van facing it when the RPG hits: its blast throws you back. |
-| 3 | Uprising | Played from start to end in VR: your own hands, the knife in your right hand at the start, then the AKS-74u, the G3A3 and the 870 (its pump by hand), and the Humvee's .50 with its gunner's arms in 3D. In the Parking Lot's van push, let go of the grip and squeeze again. |
-| 4 | Going Hunting | Not played in VR yet (the jet's back seat). |
-| 5 | Operation Guillotine | Played in VR, but not yet all the way through: the mortar carried in your own hands (both hands on it), then the SCAR-H (its magazine and handle by hand) and the 870 (its pump by hand) in your hands; the SCAR-H's fingers and the 870's shells by hand are still being fitted. On the plaza the Javelin is in your own hands (since 0.1.24): take it off the ground with the grip, and raise its sight to your eye (see **Javelin** under By hand). |
-| 6 | Comrades | The opening drive played: in 3D around you, your body in the car, your head free. You play Dima here: your own hands are his (tried in the headset). Not playable in VR yet: his AS Val and the guns picked up in its streets (the F2000, the MP7, the G36C, the SG 553, the P90) are the game's own, drawn flat at your view, while the mod's are being tried (`asval 1`, `f2000 1`, `mp7 1`, `g36c 1`, `sg553 1`, `p90 1`, each on a line of its own in `build\weapon.txt`). |
-| 7 | Thunder Run | Not played in VR yet (a tank). |
-| 8 | Fear No Evil | Not played in VR yet (a tank). |
-| 9 | Night Shift | Not played in VR yet. |
-| 10 | Rock and a Hard Place | Played from start to end in VR: the car ride, every gun of it in your hands, the SMAW against the BMPs and the Stinger against the jet. |
+| 1 | Semper Fidelis | **From start to end.** Small VR tips show you the controls. The jumps, climbs and fights take either grip. Then your bare hands and the pistol, the M1014 with its shells by hand, the AKS-74u and the UMP-45. |
+| 2 | Operation Swordbreaker | **From start to end.** The M4A1, the Mk11, the M249, the PKP, and the AT4 on the hotel roof, for which both hands must be empty. The truck's gun at the end is in your own hands. The frame rate can dip on the opening street. After the ride in the APC the game itself holds your guns until you follow your squad a little way. In the parking lot, stand beside the van and face it when the rocket hits: the blast throws you back. |
+| 3 | Uprising | **From start to end.** The knife in your hand at the start, then the AKS-74u, the G3A3 and the 870 with its pump by hand, and the Humvee's gun. In the Parking Lot's van push, let go of the grip and squeeze again. |
+| 4 | Going Hunting | **From start to end.** You're Hawkins, in the back seat of a jet: her helmet in your arm on the way to the plane, her hands on the stick, your head to aim with. See [In the jet](#in-the-jet). |
+| 5 | Operation Guillotine | **From start to end.** The mortar carried in both hands, the SCAR-H, the 870, and the Javelin against the tanks on the plaza. |
+| 6 | Comrades | **From start to end.** You're Dima, with his hands, his machete and his AS Val, and the guns of its streets: F2000, MP7, G36C, SG 553, P90, AK-74M. His gas mask still pops on a little too fast. |
+| 7 | Thunder Run | **From start to end.** You drive a tank through the desert, fire the gun on its roof, and call in a strike from the gunship's camera. See [In the tank](#in-the-tank). |
+| 8 | Fear No Evil | **From start to end.** The tank again, and a last stand at the gun on its roof. |
+| 9 | Night Shift | **From start to end.** The M40A5 with its night scope and its bolt worked by hand, the MP7, the knife on the stairs, claymores by hand, and a toy dinosaur to pick up. For Cole's infrared light look through the scope at the game's blue mark: the light blinks and the mission goes on, with nothing to press. Over the square lie down with the rifle and shoot the man at the generator before he gets away, then every man who runs to the Marine under the blue mark: the first one to reach him ends the mission. Later a pickup with a machine gun comes: shoot the marked man on it within 15 seconds. |
+| 10 | Rock and a Hard Place | **From start to end.** Every gun of it in your hands, the SMAW against the BMPs and the Stinger against the jet. |
 | 11 | Kaffarov | Not played in VR yet. |
-| 12 | The Great Destroyer | Played as far as the train: the interrogation and its fight with the game's own hands (either grip at each key it shows), then your bare hands and the pistol on the train. |
+| 12 | The Great Destroyer | As far as the train: the interrogation and its fight, then your bare hands and the pistol. |
+
+## Switch things on and off
+
+Nearly everything the mod does has a word of its own. Open `build\weapon.txt` in the mod's folder with Notepad, write the word on a line of its own, and save. Most count at once, even while the game runs. Take the line out, and all is as it was.
+
+### On, but not tried in the game yet
+
+Finished, checked outside the game, and on for everyone, but nobody has seen these in the running game yet. If one does harm, write its word, and please [tell us](#reporting-a-problem). They're the ones you'd meet first: the whole list, with every word, is in the [changelog](CHANGELOG.md), under **Not tried in the game yet**.
+
+| What | Switches it off |
+|---|---|
+| Other soldiers are solid: your gun and hands stop at them | `solidsoldiers 0` |
+| Barrels, boxes and rubble stop them, as crates do (those were tried) | `solidprops 0` (crates too) |
+| New hands on ten guns' magazines: M4A1, M16A4, M416, AEK-971, UMP-45, G3A3, KH2002, RPK-74M, Saiga 12K, MP7 | `fits1223 0` |
+| Cleaner hands on older guns, the SCAR-H and the 870's pump; the F2000's small magazine taken by its base | `fits1221 0`; `f2000base 0` |
+| Machine guns: the sight goes up with the lid, an empty box stays off, a sign says [GRIP] LIFT THE LID | `lidrides 0`; `emptystays 0`; `lidsign 0` |
+| Whole guns in other soldiers' hands | `wholeguns 0` |
+| What you throw flies as fast as you swing it | `throwpeak 0` |
+| A thrown grenade stays one grenade from your hand to the bang, and lobs fly softer; one tossed with its pin in can be caught | make a file `build\grenades.txt` with `grenades 0` |
+| Names and orange triangles right over the men; FOLLOW and MOVE right on their person or place | `hudnames 0` (none at all); `hudmarkers 0` |
+| Empty hands: the fingers follow yours, the thumbs lie still while you use the sticks, a thumbs up works on foot | `fingerfollow 0`; `thumbstill 0`; `thumbsup 0` |
+| Turn fast while you lie down, and your hands and your aim stay with you | `pronelimit 0` |
+| A scope allows for the drop of your bullets | `scopeease 2` |
+| Street lamps glare less | `lampglare 1` |
+| Your head stays out of the metal in the tank, the Humvee and the truck | `seatroom 0` |
+| The jet's two looks before the takeoff, left and right, come from about 60 degrees of your head on, or by the right stick (they took nearly 120) | `jetlook 0` |
+| In the vehicles' seats the use button works with another key than E for it on foot, and a mounted gun and the jet's aim follow you with a very low mouse sensitivity for vehicles | `seatuse 0`, `seatmouse 0` |
+| Night Shift: your eyes where they belong on the rope; the adrenaline shot really goes in; a claymore you let go of at the ground or smack down stands there; the MP7 is in your hand before the car | `sceneneck 0`; `scenestab 0`; `whackdown 0`; `scriptgun 0` |
+| Night Shift: the toy dinosaur Campo puts back is yours to pick up, with either hand's grip, to hand over and to throw | `loosegrab 0` |
+| On foot, the game's hints as small pictures of your own controller | `cardplay 0` (those of the tank and the jet too) |
+
+With nothing to switch: TURN SPEED, VIGNETTE, SEATED HEIGHT, VIBRATION, GAME HUD and RECENTER in VR SETTINGS, that your picks there are kept after a restart, a knife thrown by a real arm, the blade sticking in wood or earth, and the start window's words when Steam waits for you.
+
+### To try: off until you switch it on
+
+| What | Write this | Seen in the game? |
+|---|---|---|
+| **Knife swings** that hurt the moment the blade lands, and throw a man back | `knifeswing 1` | Yes. Not yet: its newest repair (it also killed men on the ground whom the blade never touched) |
+| **The SCAR-H's lever** pulled by one hooked finger | `scarhhook 1` | Yes |
+| **A magazine held by its base,** standing on your palm | `magbase 1` | On the M4A1 only. It needs more work |
+| **More guns by hand:** Operation Guillotine's M98B (its bolt and magazine stay the game's); the train's M9 as a full gun; the M320 on its own | `m98b 1`; `trainpistol 1`; `m320alone 1` and `launchers 1` | No |
+| **Night Shift's loose things:** push the chairs, throw the video camera (the toy dinosaur is yours already) | `loosegrab 1` | No |
+| **The game's films** on one screen in front of you | `filmscreen 1` | No |
+| **A message on your monitor** when no headset is found | `novrbox 1` | No |
+
+The changelog has the smaller ones, under **Off until you switch it on**.
+
+### Useful words
+
+| What | Write this |
+|---|---|
+| The VR tips off; all of them once more | `tips 0`; `tips again` |
+| The NO AMMO sign off | `nowords 0` |
+| The game's own HUD back | `gamehud 1` (or GAME HUD in VR SETTINGS) |
+| The bullets' speed: the game's own, or faster | `bulletspeed 1`; `bulletspeed 2` (3 at most) |
+| Gun and hands go through things again | `solidgun 0`; `solidhands 0` |
+| The knife stays in your hand until you put it away; its point harmless; no knife at your ribs | `knifefree 0`; `knifestab 0`; `knifehip 0` |
+| Holsters off (the weapon buttons still switch guns) | `holsters 0` in `build\holsters.txt` |
+| No grenades by hand | make a file `build\grenades.txt` with `grenades 0` |
+| Sprint only while you hold the left stick's click in | `sprintlatch 0` |
+| No fire modes on B; B for the knife instead | `fireselect 0`; `slotkeys 1` |
+| One gun back in the game's own hands | `mp7 0`, `asval 0`, `f2000 0`, `g36c 0`, `sg553 0`, `p90 0`, `m40a5 0` |
+| The M40A5's bolt and reload by the game itself | `bolt40 0` |
+| Ladders by the stick alone, up or down by where you look | `ladderhands 0` |
+| The tank, the jet, the gun on the tank's roof, the Humvee's and the truck's guns as in 0.1.24 | `tankseat 0`; `jetseat 0`; `roofgun 0`; `turretall 0` |
+| Quick-time events by the buttons and keys alone; the stab prompts by the trigger alone; doors by the use button alone | `qte 0`; `knifeprompt 0`; `use 0` in `build\pickups.txt` |
+| Menus without the laser, and without VR SETTINGS; only VR SETTINGS gone; menus left to mouse and keyboard. (With the first two, what you picked in VR SETTINGS rests until you take the word out.) | `menulaser 0`; `vrpanel 0`; `menubuttons 0` |
+| Holding B opens no menu; it opens the menu in a fight too | `pausebutton 0`; `pauseguard 0` |
+| The mod's sounds louder or quieter | `handsounds 1.5` (0 to 3) |
+| Vibration too weak to feel | `buzzleast 80` (5 to 200) |
+| A magnified scope too much for your graphics card: a softer picture in it for a while once you're under 60 frames a second | `scopegov 1` |
+| The night scope without the heat of men | `thermal 0` |
 
 ## Troubleshooting
 
-**First, make a report.** Double-click **`Make a report.bat`** in the mod's folder. It makes **`BF3 VR report.txt`** there, everything
-needed to see what went wrong: your copy of the game (Steam's or the EA app's) and where it is, Steam, the EA app and Battlelog's
-links to it, VR, the mod's files and whether an antivirus took one, what's running, the crashes Windows saw, the launcher's, the
-injector's and the mod's logs, and Steam's and the EA app's own lines about starting the game. Your Windows user and PC names,
-e-mail addresses, account ids and tokens are taken out. Send that one file when you ask for help. (The launcher also makes it each
-time it stops on a problem; everything the launcher window says is also in `build\launcher.log`.)
+**First, make a report.** Double-click **`Make a report.bat`** in the mod's folder. It makes **`BF3 VR report.txt`** there: your copy of the game, Steam, the EA app, VR, the mod's files and whether an antivirus took one, the crashes Windows saw, and all the logs. Your Windows user and PC names, e-mail addresses, account ids and tokens are taken out. Send that one file when you ask for help. (The launcher also makes it each time it stops on a problem.)
 
-**The launcher window stops with a message.** Its last lines say what's wrong and what to do (the game wasn't found, SteamVR isn't installed, a file is missing...). Press Enter to close it, fix that, and double-click again.
+**The launcher window stops with a message.** Its last lines say what's wrong and what to do. Press Enter to close it, fix that, and double-click again. All it says is also in `build\launcher.log`.
+
+**The game never comes: Steam is waiting for your click.** The first time you start the game while SteamVR runs, Steam may show a page of its own first, called "VR Theater Screen" (in your Steam's language). Until you've clicked its button to go on, Steam starts nothing, not even when you double-click again. The launcher's window then says: "STEAM IS WAITING FOR YOUR CLICK, and Battlefield 3 doesn't start before it."
+
+- **Where to look:** Steam's window on the monitor (perhaps behind other windows), or SteamVR's dashboard in the headset, with Steam in it.
+- **What to click:** the button to continue, not Cancel. The page comes only once. After your click the game starts by itself, through Battlelog as always, and the window says "Steam has its answer: the start goes on by itself." Don't start the game a second time, and leave the window open.
+- **Can't find it?** Exit Steam completely (right-click its icon by the clock, **Exit Steam**), close the launcher's window, and double-click `Start BF3 VR.bat` again. With Virtual Desktop take `Start BF3 VR (VDXR).bat` instead: it plays without SteamVR.
+
+The window's words are new: tried in a test, not yet in a real start.
+
+**"A newer start of the mod took over from this one..."** You started the mod twice. Nothing is wrong: the newer window waits for the game now, and this one may be closed.
 
 **The window says the mod's folders aren't there, or closes at once.** Unzip the whole zip first (Extract All) and start `Start BF3 VR.bat` in the folder that makes.
 
-**The launcher can't find Battlefield 3.** It looks where Steam and the EA app install it. If yours is somewhere else, the window asks for its folder: paste the folder that has `bf3.exe` in it (for example `C:\Program Files\EA Games\Battlefield 3`) and press Enter. It remembers it for the next time (`build\gamefolder.txt`).
+**The launcher can't find Battlefield 3.** It looks where Steam and the EA app install it. If yours is somewhere else, the window asks for its folder: paste the one that has `bf3.exe` in it (for example `C:\Program Files\EA Games\Battlefield 3`) and press Enter. It's remembered for the next time (`build\gamefolder.txt`).
 
 **The launcher says Battlefield 3 has no settings yet.** The game has never been started on this PC, and would open in full screen. Start it once the normal way (Battlelog's PLAY CAMPAIGN), set OPTIONS, VIDEO, FULLSCREEN to OFF, close it, and double-click again.
 
-**Windows says Smart App Control blocked a file.** Smart App Control, in some Windows 11 installs, lets no unsigned program run, and this mod's programs are unsigned (they're built from the code on this page): the mod can't run while it's on.
+**Windows says Smart App Control blocked a file.** Smart App Control, in some Windows 11 installs, lets no unsigned program run, and this mod's programs are unsigned: the mod can't run while it's on.
 
 **Nothing in the headset.**
-- The VR view starts with the level; the menus before it show as a flat screen. F8 switches between the two.
-- SteamVR must be running and showing your headset: connect the headset first, then double-click. Until the headset takes the game, the game's window shows one eye's picture (never the two side by side), and `build\launch.log` says the headset isn't connected yet and what to try.
-- Before the game asks for the headset, the mod checks the OpenXR runtime it will use and the OpenXR add-ons of other programs ("API layers") that load into every VR game, and `build\launch.log` says in plain words what's wrong with any of them and what to do (a missing or 64-bit file, a missing Microsoft Visual C++ Redistributable for x86, an antivirus blocking it). An add-on that can't load into this 32-bit game used to stop VR from starting at all (`xrCreateInstance failed ... (-32)` in `build\bf3vr.log`): the mod now turns it off for this game alone and names it.
+- The VR view starts with the level; the menus before it are a flat screen. F8 switches between the two.
+- SteamVR must be running and showing your headset: connect the headset first, then double-click. `build\launch.log` says when the headset isn't connected yet, and what to try.
 - Quest with Quest Link or Air Link: make SteamVR the OpenXR runtime (see [Connect the headset](#connect-the-headset)).
-- Other programs that hook the game's picture (ReShade and the like: a `dxgi.dll`, `d3d11.dll`, `d3d9.dll` or `dinput8.dll` in the game's folder) can fight the mod: move them out. The launcher warns about them, and `build\launch.log` names each one it finds in the game's folder (ReShade, 3DMigoto's `d3dx.ini`, DXVK, ENB, Special K, SweetFX, an ASI loader's plugins, x360ce, any other such DLL) with what to do: rename its DLL while you play in VR (add `.off` to the end of its name), and rename it back afterwards.
-- Programs that draw over games (MSI Afterburner's RivaTuner overlay, the Discord or NVIDIA overlays) hook the game's picture too: if the headset stays dark or the game crashes as it starts, close them and try again.
+- `build\launch.log` also says in plain words what's wrong with the OpenXR runtime, and with the OpenXR add-ons of other programs ("API layers") that load into every VR game. An add-on that can't load into this 32-bit game is turned off for this game alone, and named there.
+- Other programs that hook the game's picture can fight the mod: ReShade, 3DMigoto, DXVK, ENB, Special K, SweetFX, an ASI loader, x360ce. The launcher warns about any it finds in the game's folder, and `build\launch.log` names it. Rename its DLL while you play in VR (add `.off` to the end of its name), and rename it back afterwards.
+- Programs that draw over games (MSI Afterburner's RivaTuner, the Discord or NVIDIA overlays) do the same: if the headset stays dark or the game crashes as it starts, close them and try again.
 - Keep the game windowed: in full screen the mod can't size its picture for the headset.
 
-**The game starts and the headset connects, but there's no VR view and no gun in your hands, and `build\launch.log` says "bf3.exe build not known".** Battlefield 3 has been updated to a version this copy of the mod doesn't know yet (EA's update of December 10, 2026 did this to every version up to 0.1.22). The mod then keeps its game reads off, so the game can't crash because of it. Get the newest release from the [Releases page](https://github.com/criminalvictory/Battlefield-3-VR-The-Great-Destroyer/releases); if there's none for your game's version yet, please [report it](#reporting-a-problem).
+**The headset connects, but there's no VR view and no gun in your hands, and `build\launch.log` says "bf3.exe build not known".** Battlefield 3 has been updated to a version this copy of the mod doesn't know, as on December 10, 2026. The mod then leaves the game alone, so that it can't crash because of it. Get the newest release from the [Releases page](https://github.com/criminalvictory/Battlefield-3-VR-The-Great-Destroyer/releases). If there's none for your game's version yet, please [report it](#reporting-a-problem).
 
 **The game started flat, without VR (the mod isn't in it).**
 - Start through `Start BF3 VR.bat` every time, and click PLAY CAMPAIGN once its window says "The mod is waiting for the game". A game started any other way, or more than 10 minutes later, runs without the mod: close it and start again.
-- A line starting with **REFUSED** means that game wasn't started as the campaign (multiplayer, co-op): the mod stays out on purpose. Close that game, then click PLAY CAMPAIGN. If it says that of a game you started with PLAY CAMPAIGN, please [report it](#reporting-a-problem) with `build\injector.log`.
-- "Battlefield 3 is running as administrator": don't run the game or the EA app as administrator (in their Properties, Compatibility, untick "Run this program as an administrator"). Running the launcher as administrator too would also do, but then only with SteamVR set as the PC's OpenXR runtime.
-- `build\injector.log` has everything the launcher's injector saw.
-- **"The EA app failed to start Battlefield 3".** While it waits for the game, the launcher reads the EA app's own log, and says so when the EA app itself couldn't start the game (its "Game launch error", for example error 9, LaunchFailed): that's the EA app, not the mod. The launcher sets it right once by itself: it closes the EA app, starts the game again, and asks you to click PLAY CAMPAIGN again. If the EA app fails a second time, the launcher stops and makes [the report](#reporting-a-problem): restart the PC and try again; then, in the EA app's menu, Help, App recovery; then have the game's files checked (Steam: Verify integrity of game files; the EA app: Repair).
-- **A leftover injector.** `injector.exe` waits hidden for the game. One left running from an earlier try (the launcher window closed before the game started, with a version before this fix), or from an older copy of the mod in another folder, would put its own, old mod into the next game. The launcher now stops every one of the mod's injectors, in any folder, before it starts its own, and says how many and from where; the injector also ends by itself when the launcher window is closed before the game starts, or after 30 minutes without the game. [The report](#reporting-a-problem) lists each under "Running now" with its folder. To end one by hand: Task Manager (Ctrl+Shift+Esc), Details, `injector.exe`, End task.
+- A line starting with **REFUSED** means that game wasn't started as the campaign (multiplayer, co-op): the mod stays out on purpose. Close that game, then click PLAY CAMPAIGN. If it says that of a game you did start with PLAY CAMPAIGN, please [report it](#reporting-a-problem).
+- "Battlefield 3 is running as administrator": don't run the game or the EA app as administrator (in their Properties, Compatibility, untick "Run this program as an administrator").
+- **"The EA app failed to start Battlefield 3":** that's the EA app, not the mod. The launcher sets it right once by itself: it closes the EA app, starts the game again, and asks you to click PLAY CAMPAIGN again. If it fails a second time, restart the PC and try again; then, in the EA app's menu, Help, App recovery; then have the game's files checked (Steam: Verify integrity of game files; the EA app: Repair).
+- **An injector left over from an older copy of the mod** would put its own, old mod into the game. The launcher stops every one it finds before it starts its own, and says so. To end one by hand: Task Manager (Ctrl+Shift+Esc), Details, `injector.exe`, End task.
+- `build\injector.log` has everything the injector saw.
 
-**The controllers do nothing, or you can walk but not shoot, jump or turn.** Click the game's window once: the mod sends your buttons to the game only while its window is in front (keys and mouse clicks go to whichever window is in front). Walking with the left stick goes on behind another window, because the game reads its controller in the background; everything else waits for its window. Also check that the controllers are on and the headset sees them. (A gamepad plugged into the PC reaches the game behind another window too. To have the stick wait for the game's window, as before: `background_pad=0` under `[controllers]` in `build\bf3vr.ini`.)
+**The controllers do nothing, or you can walk but not shoot, jump or turn.** Click the game's window once: your buttons reach the game only while its window is in front. Also check that the controllers are on and the headset sees them. (Walking goes on behind another window, and so does a gamepad plugged into the PC. `background_pad=0` under `[controllers]` in `build\bf3vr.ini` makes both wait for the window.)
 
-**A button does the wrong thing, or nothing, after you changed the game's key bindings.** The mod presses your keys (see [Controls](#controls)); `build\bf3vr.log`'s `Keys:` line says which, and which actions have no key it can press (one on a mouse button or the pad alone, or on F1-F12, Home, End, Insert, Delete, Page Up/Down, Pause, Escape, Caps Lock, Num Lock, Scroll Lock, Print Screen, a Windows key or the menu key): give those a key of their own in the game's controls. `follow_bindings=0` under `[controllers]` in `build\bf3vr.ini` makes the mod press the game's default keys whatever you set.
+**A button does the wrong thing, or nothing, after you changed the game's key bindings.** The line `Keys:` in `build\bf3vr.log` says which of your keys the mod presses, and which actions have none it can press: see [Controls](#controls). `follow_bindings=0` under `[controllers]` in `build\bf3vr.ini` makes it press the game's default keys whatever you set.
 
-**The view is off to one side, too high or too low.** Sit or stand the way you play, look straight ahead, and hold the right stick's click for 1 s (or press F9). The headset's own recenter (a long press of the Quest's Meta button, SteamVR's Reset seated position) recenters the game's view too (`follow_recenter=0` under `[controllers]` in `build\bf3vr.ini` turns that off).
+**A mounted gun or the jet's aim hardly follows you.** The game turns them by its own mouse sensitivity for vehicles, and yours is set very low. Raise it in the game's OPTIONS, CONTROLS.
 
-**Double vision, or the world too big or too small** (some headsets, wide ones most of all). With the headset on and the game's window in front, hold **Page Up** or **Page Down** for half a second, one step at a time, until the world looks life-size and both eyes meet: each hold changes the zoom of the headset's picture (with the wide view on, its angle) by 5 degrees (a quick tap changes nothing, and on a headset that notices being taken off, neither does a key held with it off), and the mod remembers it in `build\bf3vr.player.ini`, over `build\bf3vr.ini`. An update unzipped over the old folder keeps it. To go back to the mod's own view (and to have a lower `size` under `[window]` narrow the view again), delete `build\bf3vr.player.ini` with the game closed.
+**The view is off to one side, too high or too low.** Sit or stand the way you play, look straight ahead, and hold the right stick's click for 1 s (or press F9). The headset's own recenter does it too (`follow_recenter=0` under `[controllers]` in `build\bf3vr.ini` turns that off).
+
+**Double vision, or the world too big or too small** (some headsets, wide ones most of all). With the headset on and the game's window in front, hold **Page Up** or **Page Down** for half a second, one step at a time, until the world looks life-size and both eyes meet. Each hold changes the zoom of the headset's picture by 5 degrees, and the mod remembers it in `build\bf3vr.player.ini`. To go back to the mod's own view, delete that file with the game closed.
 
 **The soldier crouches or walks by itself when you only lean** (easy to do seated). With the game closed, open `build\bf3vr.ini` in Notepad and add these lines at its end:
 
@@ -293,42 +446,43 @@ walk=0
 
 **Low frame rate or stutter.**
 - Set the headset to 72 Hz (the Index: 80 Hz).
-- With the game closed, lower `size` under `[window]` in `build\bf3vr.ini`. It's each eye's picture in pixels: 2400 by default, 106 degrees wide. At 2160 the view is 100 degrees wide, at 2000 about 95, at 1600 about 83: just as sharp, a little narrower, and much lighter for the graphics card.
-- Lower the game's own graphics settings (OPTIONS, VIDEO) and close programs you don't need.
-- Only with a magnified scope up (the Mk11's): `scopegov 1` on a line of its own in `build\weapon.txt` lets the mod hold the scope's own picture back while the frame rate stays under 60 (see [What works today](#what-works-today)); the log's "Scope view:" lines say when.
+- With the game closed, lower `size` under `[window]` in `build\bf3vr.ini`. It's each eye's picture in pixels: 2400 by default, 106 degrees wide. At 2160 the view is 100 degrees wide, at 2000 about 95, at 1600 about 83: just as sharp, a little narrower, and much lighter for the graphics card. (A bigger `size` alone is a wider view, not a sharper one: for a sharper picture multiply `size` and `pixels_per_tangent` under `[stereo]` alike, 3200 with 1208.3. The resolution set in SteamVR or the headset doesn't change the game's picture.)
+- Lower the game's own graphics settings in `build\gamesettings.txt`, and close programs you don't need.
+- Only with a magnified scope at your eye: `scopegov 1` (see [Useful words](#useful-words)).
 
-**No reload sounds.** The mod's sounds (reloads, magazines landing, holsters) are made from your copy of the game the first time you start (`build\sounds`, about 120 files); if the game was started some other way, the mod makes them as it starts (about a minute). A newer version's new sounds (a new gun's) are made the same way at the first start after you update the mod in its folder: only the ones not there yet, in a few seconds to half a minute, and the ones you have are left as they are. They play wherever the game's own sound plays. `build\launch.log` says how many there are and which output they play on ("the mod's sounds play on ..."). Where `build\sounds` can't be written (the mod's folder under Program Files, a read-only folder, a full disk, or a folder OneDrive syncs) they're made in `%LOCALAPPDATA%\BF3 VR\sounds` instead, and play from there; a mod unzipped inside the game's folder makes them in its own `build\sounds` there (nothing else of the game's folder is touched). If they couldn't be made, `build\launch.log` says why and the one thing to do, and `build\gamesounds.log` has the details: delete the `build\sounds` folder and start again to make them anew. They follow Battlefield 3's volume in Windows' volume mixer. (To only check things and make the sounds without starting anything: type `cmd` in the folder's address bar, Enter, then `"Start BF3 VR.bat" -Check`.)
+**Operation Guillotine stands still after the canal** (0.1.24 or older). It could take up to ten minutes. The level waits there for a gunner whose place is still taken by the last one's body, and the mod kept bodies for ten minutes. They go after the game's own 15 seconds now, which should cure it. On an older version: close the game, change `corpse_seconds=600` to `corpse_seconds=0` in `build\bf3vr.ini`, start again and load the last checkpoint.
+
+**No sounds of your hands.** The mod makes its sounds (reloads, magazines landing, holsters) itself, from your own copy of the game, in the first seconds of a start. Nothing of the game's audio ships with it, and no other program is needed. `build\launch.log`, and the launcher's window, say in one line how many are ready and which output they play on. If some can't be made, that line says which, why, and the one thing to do (most often: have the game's files checked, in Steam "Verify integrity of game files", in the EA app "Manage, Repair"). They're kept in `build\sounds`, or in `%LOCALAPPDATA%\BF3 VR\sounds` where that can't be written. Too quiet or too loud: `handsounds 1.5` (0 to 3) in `build\weapon.txt`.
+
+**The controllers don't vibrate** (no buzz on a shot, at a holster or on a reload). Each hand gets one short soft pulse as your controllers first show up after a start. If you feel none of it, look at these, in this order:
+- VIBRATION in [VR SETTINGS](#the-menus), and `vibration` under `[controllers]` in `build\bf3vr.ini` (1; 0 is none, 0.5 half as strong).
+- In SteamVR's settings under Controllers, its own switch for this game's vibration (**Use Controller Haptics**) and the strength beside it.
+- There too, **Manage Controller Bindings**: this game should be on **Default**. A binding of your own, or one saved under an old version of the mod, may have no vibration in it.
+- Still nothing, or too weak? Write `buzzleast 80` in `build\weapon.txt` (every pulse at least 80 ms; 5 to 200) and please [send the report](#reporting-a-problem): the lines with `hello pulse` in `build\bf3vr.log` say what your headset answered.
+
+**It runs very slowly on an AMD graphics card.** Fixed in 0.1.4. If it's still slow, send `build\bf3vr.log`: its line starting with `Skin: the game's uploads` says how your card is read.
+
+**OBS or Discord shows both eyes side by side.** Press **Home** with the game's window in front: the monitor changes between one eye, fitted to the window, and both. Your choice is remembered.
+
+**A prompt doesn't take the grip.** In ordinary play let go of it first and squeeze afresh. A hand holding a magazine, a round or a lever doesn't answer: put it away first. Otherwise press what the game shows (its **Space** is the right stick's click, its **E** the use button, the rest is on the keyboard), and please [report it](#reporting-a-problem) with the mission and the moment.
+
+**A door, a wire or the AT4 doesn't take the grip.** Click with the hand that isn't on your gun's pistol grip: a quick squeeze and let go, the hand kept in place. The AT4 needs both hands empty. The button the game shows always works: the use button for **E**, the magazine button held for **HOLD [R]**. `build\bf3vr.log` says why a squeeze didn't count, in the lines that start with `Use grips:`.
+
+**My hand goes through a gun, or the slap on the bolt release does nothing.** The mod makes each gun's shape the first time you hold it, a few seconds in the background: try again a little later. If it stays so, `build\bf3vr.log` says in one line why the shape couldn't be made: send [the report](#reporting-a-problem).
 
 **A crash, or anything else.** Please report it.
 
-**The controllers don't vibrate** (no buzz on a shot, at a holster or on a reload). SteamVR is using a controller binding for the game with no vibration in it, often one saved for another mod of Battlefield 3. In SteamVR's settings, open Controllers, Manage Controller Bindings, pick the game and choose its default binding (this mod's own), then start the game again. `build\launch.log` says so when it happens.
-
-**It runs very slowly on an AMD graphics card.** Fixed in 0.1.4: the mod now notices AMD's slow-to-read graphics memory by itself and works around it. In `build\bf3vr.log`, the line starting with `Skin: the game's uploads` says which way it went ("read slowly" on AMD cards, "read fast" on NVIDIA). If it's still slow, send that log.
-
-**OBS or Discord shows both eyes side by side.** Press **Home** with the game's window in front: it switches the monitor between one eye fitted to the window (for streaming and recording) and both eyes, and remembers your choice.
-
-**A quick-time prompt doesn't take the grip, or the grips press something they shouldn't.** In ordinary play (no cutscene) a grip answers once it's let go and squeezed again (where the game wants **E** held or hammered, a hand holding nothing answers with a grip already squeezed too); a hand holding a magazine, a round or the charging handle doesn't answer (put it away first). Otherwise press the key the game shows (with the game's default keys Space is the right stick's click and E is Y; the others, or after you moved use or jump, on the keyboard), and please [report it](#reporting-a-problem) with the mission and the moment. `qte 0` on a line of its own in `build\weapon.txt` switches the grips' quick-time events off.
-
-**A door, the wire or the AT4 doesn't take the grip.** Click the grip of the hand that isn't on your gun's pistol grip while the game's prompt is up: a quick squeeze and let go, the hand kept in place (right by your gun too). Or hold it about half a second away from your gun and your shoulders (with a gun in a hand, from your belly and chest too), the hand kept there. If you were already squeezing it, let go and squeeze again. The AT4 also needs both hands empty. The button the game shows always works (Y for **E**, holding X for **HOLD [R]**). `build\bf3vr.log` says why a squeeze didn't count (its lines start with `Use grips:`): please [send the report](#reporting-a-problem).
-
-**My hand goes through a gun, or the slap on the bolt release does nothing.** The mod makes each gun's shape the first time you hold it (a few seconds, in the background): try again a little later. If it stays so, `build\bf3vr.log` says in one line why the shape couldn't be made: send [the report](#reporting-a-problem).
-
-**I don't want the holsters.** Write `holsters 0` in `build\holsters.txt` (and `holsters 1` to have them back). The weapon buttons switch guns either way.
-
-**I want my own graphics settings.** The launcher sets the game's graphics to the mod's every start; to keep one of yours, change its value in `build\gamesettings.txt` (or delete its line). Your old settings file is kept as `PROF_SAVE_profile.before-bf3vr` in `Documents\Battlefield 3\settings`.
-
 ### Reporting a problem
 
-Double-click `Make a report.bat` and attach the `BF3 VR report.txt` it makes (it has the logs below, with private details taken out).
-Open an issue on this page's [Issues](https://github.com/criminalvictory/Battlefield-3-VR-The-Great-Destroyer/issues) tab. Say which mission, what you did and what happened, which headset and how it's connected, and your graphics card, and attach these from the unzipped folder's `build` folder:
+Double-click `Make a report.bat`, open an issue on this page's [Issues](https://github.com/criminalvictory/Battlefield-3-VR-The-Great-Destroyer/issues) tab, and attach the `BF3 VR report.txt` it makes (it has the logs below in it). Say which mission, what you did and what happened, which headset and how it's connected, and your graphics card.
 
-- `launch.log`: the launch report, short. Step by step, whether the VR launch worked: the mod in the campaign, the game drawing, the VR runtime and the headset (OpenXR), the VR session, the session started, the first picture in the headset, the headset's focus, and a level in the headset (its picture there, or black). Each step says OK or PROBLEM, with what to try; LAUNCH WATCH lines tell if the game stopped handing over new pictures (a long load or a freeze) and where it was waiting.
-- `bf3vr.log`: the mod's whole log (the launch report's lines are in it too, starting with **LAUNCH**). The next game start replaces both, so copy them before you start again.
+If you'd rather send the logs themselves, they're in the unzipped folder's `build` folder. The next game start replaces them, so copy them first:
+
+- `launch.log`: the launch report, short. Step by step, whether the VR launch worked, up to a level in the headset. Each step says OK or PROBLEM, with what to try. LAUNCH WATCH lines tell if the game stopped handing over new pictures (a long load or a freeze) and where it was waiting.
+- `bf3vr.log`: the mod's whole log.
 - `injector.log`: how the game was started and whether the mod went in.
-- `gamesounds.log`, if the sounds failed.
-- `guns\gunshape.log`, if `bf3vr.log` says a gun's shape couldn't be made.
 
-The logs name folders on your PC, which can include your Windows user name: look them over before you post them.
+These logs name folders on your PC, which can include your Windows user name: look them over before you post them.
 
 ## Campaign only
 
@@ -344,6 +498,7 @@ Never try to get round it: loading anything into the game on online servers can 
 ## Contributors and credits
 
 - [DanInDev](https://github.com/DanInDev): ideas for the holsters (a buzz when a hand reaches a holster spot, and a check that the game really switched guns after a draw) and the method for grenades by hand (`build\grenades.txt`), shared from his own work on the same game engine.
+- [CaptainBrannigan](https://github.com/CaptainBrannigan), who makes [WarfighterVR](https://github.com/CaptainBrannigan/WarfighterVR): his research into the game engine, offered for this mod. What came of it: walking goes on behind another window, the mod presses the keys you've set yourself, more kinds of controllers, a warning about other programs in the game's folder, and the headset's own recenter.
 - [FrostbiteVR](https://github.com/justiceofrip/FrostbiteVR): the per-eye picture is made the way FrostbiteVR renders Bad Company 2, the game itself drawing a second complete view for the other eye; this mod found the same in Battlefield 3's own code.
 - The mod's programs are built with the [OpenXR SDK](https://github.com/KhronosGroup/OpenXR-SDK) (the Khronos Group, Apache 2.0, with JsonCpp) and [MinHook](https://github.com/TsudaKageyu/minhook) (Tsuda Kageyu, BSD 2-clause), and the scopes' upscaling filter is AMD's FidelityFX Super Resolution 1 (MIT). Their licences are in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt) and in the release's `licenses` folder.
 - This is a fan project, not affiliated with or endorsed by Electronic Arts or DICE. Battlefield is a trademark of Electronic Arts.
@@ -360,9 +515,7 @@ Everything below is about building the mod from source and how it works. Every c
 
 ### Status
 
-**Pre-alpha (experimental).** It becomes **alpha** when: the head's position moves the view, the gun sits in the right hand and
-the left hand is free, every campaign weapon aims correctly, it installs from the download steps above
-without the finder steps, and a whole mission plays through without a crash.
+**Pre-alpha (experimental).** Ten of the twelve missions play from start to end in VR. What's missing stands under [What works today](#what-works-today) and [Known issues](#known-issues).
 
 ### Building
 
@@ -379,7 +532,7 @@ from one commit: a clean build of it, the settings it's played with, checked for
 ### Running from source
 
 `Start BF3 VR.bat` in the repository's root starts a build from source just as the release does (it uses
-`build\`): SteamVR, the injector, the game, and the first start's sounds. By hand:
+`build\`): SteamVR, the injector and the game. By hand:
 
 1. Start SteamVR.
 2. Run `build\injector.exe`. It waits for the game, and puts the mod only into a campaign start.
@@ -408,8 +561,8 @@ OpenXR loader's own choice).
   wide), and each eye is shown its half. This is how FrostbiteVR renders Bad Company 2 (a native
   second view), found in BF3's own code. BF3 draws the gun and arms of both views from one camera,
   so the free hands and gun are shifted per eye by the mod (the game's own arms, with free hands
-  off, have no depth of their own). Two full views hold the headset's 72 fps with about 6 ms to
-  spare a frame (tested in the campaign's opening level).
+  off, have no depth of their own). Two full views hold the headset's 72 fps on the PC the mod is made
+  on (Rock and a Hard Place, Comrades, Night Shift's mall and Going Hunting, December 2026).
 - **A steady frame rate**: every frame, BF3 asks Windows for the PC's memory statistics
   (`GetPerformanceInfo`), and Windows counts every process and thread on the computer to answer:
   11 ms of the 13.9 ms a frame has at 72 Hz, with SteamVR, a browser and the usual apps open
@@ -425,40 +578,45 @@ OpenXR loader's own choice).
   Ctrl + Scroll Lock cycles per-eye views / depth 3D / hybrid / alternate eyes / mono / frozen; tuning is
   in `build\depth3d.txt` (see below).
 - **Head tracking**: the head turns the picture, including tilt.
-- **Motion controller aiming**: the right controller aims; bullets, muzzle flash and the gun model
-  follow it. Buttons and sticks are sent to the game as keyboard and mouse, except the smooth turn:
+- **Motion controller aiming**: the controller of the hand that holds the gun aims; bullets, muzzle
+  flash and the gun model follow it. Buttons and sticks are sent to the game as keyboard and mouse, except the smooth turn:
   in stereo the right stick's turn goes into the look angle the mod writes each frame, which the
   picture follows, so it turns in step with the frames (`[controllers] turn_degrees`, 266° a
-  second at full deflection). As a mouse move once a frame it stuttered: BF3 reads the mouse on a
-  rhythm of its own, and about 6 times a second a frame barely turned and the next turned double.
+  second at full deflection; TURN SPEED and the steps of TURN in VR SETTINGS). As a mouse move once a
+  frame it stuttered: BF3 reads the mouse on a rhythm of its own, and about 6 times a second a frame
+  barely turned and the next turned double.
   In theater mode the stick still moves the mouse, a little every millisecond.
-- **Square window**: in windowed mode the game draws square (default 1600×1600), which gives
-  more view top to bottom and a sharper headset image; with per-eye views twice as wide (3200×1600:
-  each eye a square half). That may be bigger than the monitor, so the window on the desktop is fitted
-  to the monitor instead (borderless, in the shape of the picture it shows) while the game still draws
+- **Square window**: in windowed mode the game draws square (`[window] size`: 1600 in the code, 2400 in
+  the release), which gives more view top to bottom and a sharper headset image; with per-eye views twice
+  as wide (4800×2400: each eye a square half). That may be bigger than the monitor, so the window on the
+  desktop is fitted to the monitor instead (borderless, in the shape of the picture it shows) while the game still draws
   at that size: see [Streaming and recording](#streaming-and-recording).
 - **Floating screen** (theater) mode as an alternative to stereo.
-- **Wide field of view** (on by default at 100°; Page Up / Page Down, each held half a second with the headset on, to tune; Delete on/off with the developer's keys on): the campaign
-  renders a fixed 55° whatever the menu says, which in a headset looks like a square window. The
+- **Wide field of view** (on by default: 100° in the code, 106° with the release's `size`; Page Up /
+  Page Down, each held half a second with the headset on, to tune; Delete on/off with the developer's keys
+  on): the campaign renders a fixed 55° whatever the menu says, which in a headset looks like a square window. The
   mod widens the render, cull and first-person views each frame, and rescales the gun and arms'
   projection where it is uploaded to the graphics card, so they keep their real size. The
   headset image is shown at the same angle, so the world stays life-size.
-- **Free hands** (Insert on/off, on by default): the gun is drawn in your right hand, pointing
-  where the controller points, held where the game's own hand holds it, with its scope and stock;
-  the left glove follows the left controller, its fingers following yours: the left trigger
-  curls the index finger, the left grip the other three, and resting your thumb on the stick folds
+- **Free hands** (Insert on/off, on by default): the gun is drawn in the hand that holds it, pointing
+  where its controller points, held where the game's own hand holds it, with its scope and stock;
+  the free glove follows its own controller, its fingers following yours: the trigger
+  curls the index finger, the grip the other three, and resting your thumb on the stick folds
   the thumb in (all three: a fist; the grip alone: pointing). Relaxed, the fingers are a little
-  curved and apart. Each finger bends at its own joints (`src/handpose.cpp`), and three small
-  cracks in the glove model that bending opens are filled. The arms, sleeves and body are folded
-  away (floating hands). With "lineup 1" in `build\pouch.txt` (off, it was pressed by accident too
+  curved and apart. (New and not looked at in the game yet: they open as yours leave the controller,
+  `fingerfollow`, and the thumbs lie still while you walk, `thumbstill`.) Each finger bends at its own
+  joints (`src/handpose.cpp`), and three small cracks in the glove model that bending opens are filled.
+  The arms are drawn as well: each forearm is worked out from its hand and an elbow (`src/armik.h`), the
+  hand bends at the wrist, and the sleeve goes up to the shoulder (`docs/research/arms-by-level.md`). On
+  foot the rest of the body is left out. With "lineup 1" in `build\pouch.txt` (off, it was pressed by accident too
   often), the left View button on the Steam Frame lines the glove up: the first press holds it
   still, put your hand into it and press again (kept in `build\grip.txt`, with
   "spread 0.7" for how far apart the relaxed fingers are and "leftwidth 1.15" for the palm's
   width, used only with `leftlikeright 0` in `build\weapon.txt`: since 0.1.21 the left glove is posed as the right one is, at the glove's own width). Without one, the line-up made on the test setup's Steam Frame is used. BF3 draws the first-person arms in a space of their own whose origin jumps a metre at a
   time as you walk; each draw places the hands with the eye and axes of the view-projection it is
   drawn with, so they stay steady while moving.
-- **Both hands on the rifle**: squeeze the left grip with the left hand at the handguard and the
-  glove takes hold there (the game's own grip for this gun) until you let go of the grip. While it
+- **Both hands on the rifle** (told for the gun in the right hand; the other way round works the same):
+  squeeze the left grip with the left hand at the handguard and the glove takes hold there (the game's own grip for this gun) until you let go of the grip. While it
   holds, the gun points from your right hand towards your left, and the game aims along it, as long
   as your left hand is where a handguard could be: with it beside, below or behind the right hand,
   or the hands closer than 10-15 cm, the right hand alone points the gun. The change eases in and
@@ -470,18 +628,22 @@ OpenXR loader's own choice).
   it every spawn and keeps health and maximum health at `[god] value` (100000), so hits are undone
   the next frame and the screen stays clean. Scripted deaths still happen (leaving the area of
   operation fails the mission).
-- **Bodies stay** (`[world] corpse_seconds`, 600 here; 0 = the game's own 15 s): raises how long
-  dead soldiers lie before the game removes them (tested: none of 12 removed in 3 minutes).
+- **Bodies** (`[world] corpse_seconds`; 0 in the release: the game's own 15 s): how long dead soldiers
+  lie before the game removes them. A higher number keeps them longer (tested at 600: none of 12 removed
+  in 3 minutes). Exactly 600 counts as 0 now, because every release's file up to 0.1.24 says it. Bodies
+  that lie long are also the likely cause of Operation Guillotine standing still after its canal: the
+  level waits there for a gunner whose place a body still holds (`docs/research/missions/guillotine.md`).
 - **Magazine eject** (X): on guns with a magazine button (the M416, M16A4, M4A1, KH2002, the pistol)
   a tap drops the magazine out of the gun, and it falls to the ground. Its rounds go back to the spare
   ones and one stays in the chamber. Guns without a button (the AK family, the G3A3) have the magazine
-  pulled out by hand, or knocked out by the new one. Holding X is the game's own reload. The gun
-  doesn't fire with the magazine out or one round left (run dry, the game would reload by
-  itself). The ammo is the count in the game's own server, which decides firing.
+  pulled out by hand, or knocked out by the new one. Holding X is the game's own reload. With the
+  magazine out the round in the chamber still fires, once. The mod keeps the game from ever seeing a dry
+  gun, which it would reload by itself. The ammo is the count in the game's own server, which decides
+  firing.
 - **All ammo from the belly** (the rifle, the pistol, the launchers, the grenade launcher, any gun):
   with the magazine out, the bolt locked back on an empty one, or the grenade launcher open, bring
-  the left hand to your belly and squeeze the left grip (nothing is drawn there). The gun's own
-  magazine (or a 40 mm round) appears in the left glove. Bring it under the magazine well, top
+  your free hand to your belly and squeeze its grip (nothing is drawn there). The gun's own
+  magazine (or a 40 mm round) appears in that glove. Bring it under the magazine well, top
   first: it's caught below the well's mouth, straightened as you push, slides only along the well,
   and seats when pushed home. Only then do its rounds go in. Let go of it on the way and it falls to
   the ground; let go of it at the belly and it goes back. With any other gun,
@@ -491,32 +653,60 @@ OpenXR loader's own choice).
 - **Free hands** (every gun the mod has a hold for): the right grip button holds the rifle. Squeeze it once, and
   letting it go lets go of the rifle: it stays held by a hand on its handguard alone (still aimed,
   nothing fires) or it falls, or is thrown if the hand was moving. It lands with the game's own
-  sound of a dropped gun and lies there until a hand takes it. Squeeze either grip near it and it
-  comes into that hand by its pistol grip; that hand's trigger fires it (the left trigger with the
+  sound of a dropped gun and lies there until a hand takes it. Squeeze either grip at it and it's in
+  that hand at once, by its pistol grip; that hand's trigger fires it (the left trigger with the
   rifle in the left hand). The free right hand relaxes, points and makes a fist from its own
   controller. With the rifle on the ground, holding X is the game's own pickup of a gun lying near.
   After the headset is off and on, or a cutscene, a hand must squeeze again before letting go
   drops anything. `build\freehands.txt` with `off` turns it all off (the rifle stays in the right
   hand as before).
-- **No orange enemy markers**: the HUD's orange markers over enemies and targets are taken off at
-  the end of each frame (they can't be told from the blue squad markers by their draws, so the
-  picture under the HUD is kept and put back wherever the HUD made it more orange); the blue
-  markers stay. `build\weapon.txt` `orangemarkers 1` keeps them.
+- **Names and triangles on the men and vehicles themselves**: whenever the game shows a squad man's
+  name or an enemy vehicle's orange triangle, it stands over that man's own head or over that vehicle,
+  as far away as he is, the same in both eyes, and a name far off stays readable (seen on tanks and
+  trucks, on men not looked at yet). Nothing is added: what
+  the game doesn't show isn't there, and it goes when the game takes it away. `build\weapon.txt`
+  `hudnames 1 1.2` makes them a fifth larger (0.4 to 2); `hudnames 0` leaves the names out and takes the
+  orange markers off as before (the picture under the HUD is kept and put back wherever the HUD made it
+  more orange; `orangemarkers 1` keeps them then).
 - **No hit markers, no crosshair**: the X the game flashes round the middle of the view when your rounds
   hit (its hit indicator, on foot and in a vehicle's seat) is left out of the HUD, as the game's crosshair
   is: in a headset both sit at the middle of your view, not where your gun points. Found in the game's
   own HUD files: its own 16x16 picture, known by its data as the game makes it. `build\weapon.txt`
   `hitmarkers 1` keeps it (`crosshair 1` keeps the crosshair).
+- **The HUD whole in each eye**: the game lays its HUD and its menus out over its whole window, in VR both
+  eyes side by side, so what belongs in the middle (a subtitle, a prompt, the pause menu) would lie on the
+  seam between the eyes, and all of it would jump to another place while you're hurt or have the gas mask
+  on. The mod (`hudeye 1`, on for everyone) lays the HUD, the pause menu and the main menu after a mission
+  into each eye's own square, the same in both, always; `build\weapon.txt` `hudeye 0` is the way back. With
+  the menus' laser on (it is without a line) the window shows the menu, and the mouse finds its rows there.
+  **With `menulaser 0` the mouse doesn't move with the menus:** the game then looks for the row under the
+  pointer where its own layout has it, so a click on one row can pick another, or none. Move the highlight
+  with either stick (or the arrow keys) and pick with **A** (or Enter), **B** goes back; or press F8 for the
+  flat screen, where the mouse hits (and F8 again for VR). After EXIT TO MENU the main menu goes back to
+  the flat screen by itself (`menuflat 0`: it stays in each eye).
+- **An empty view, the markers at their own things**: the corner panels (the rounds, the grenades, the
+  stance; the compass) and the red arcs that show where a hit came from are left
+  out, as the hit markers are. FOLLOW, MOVE and the game's other markers stand on their own man or place in
+  each eye; the subtitles, the objectives, the tips, a mission's name card and the quick-time prompts are a
+  couple of metres ahead, inside the middle of the view, on foot, in a seat and in a scripted scene (the
+  jet's helmet display is a thing of its own: `docs/research/jet-helmet-display.md`). `build\weapon.txt` `gamehud 1` brings the game's whole HUD back, its corners
+  moved in to where you can read them; `hudcorners 1`, `hitmarkers 1` or `huddamage 1` one part
+  of it; `hudplace 0` leaves the HUD as the game lays it out. The other words: `docs/research/hud-place.md`.
 - **Your left hand stays yours** on a gun the game reloads or raises itself (a gun run dry, the raise
   after a cutscene): the game's own left hand is drawn on the gun only while your left controller isn't
   tracked; its parts (the magazine, the SMAW's rocket) move as the game moves them. `build\weapon.txt`
-  `gameleft 1` brings back the game's left hand through its own moves.
+  `gameleft 1` brings back the game's left hand through its own moves. In ordinary play a hand whose
+  controller the headset can't see isn't drawn at all, nor the gun in it (`unseenhands 0`: drawn as
+  before; not looked at in the game yet).
 - **The right glove's trigger finger** pulls with the trigger; **the ACOG's reticle and red cable**
   are drawn brighter (`scopeboost`).
-- **Spent casings** come out of the drawn gun's ejection port on every shot, on the M416 and the
-  train's pistol: each casing's world placement is moved on the graphics card with the gun near the
+- **Spent casings** come out of the drawn gun's ejection port on every shot (the 5.56's, the 9 mm's and
+  the M240's links): each casing's world placement is moved on the graphics card with the gun near the
   port, less as it flies, not at all once it's 1.3 m out, so the ones on the ground stay where they
-  fell (`build\weapon.txt` `casings 0` leaves them where the game throws them).
+  fell (`build\weapon.txt` `casings 0` leaves them where the game throws them). The game takes them away
+  after a second or so. Casings are heard where they land, other calibres' too, from the game's own
+  recordings (`casingclink 0`: they aren't). `casings 2` has them lie there for 20 seconds: never tried in
+  the game.
 - **The muzzle flash and smoke** come from the drawn gun's barrel: the game's own, moved with the gun
   on the graphics card, whole quads at a time, those in a long shape round the line of the game's
   barrel, 0.6 m around it and 2.2 m past its muzzle (`build\weapon.txt` `flashquads 0` leaves them
@@ -526,56 +716,87 @@ OpenXR loader's own choice).
 - **Your head moves the view** (6DoF): lean, duck and peek up to 25 cm freely and 32 cm at most; walk
   in your room and the soldier walks under your head; crouch for real and the game's soldier crouches
   with your eyes staying where they are; a small movement in cutscenes and rides. The right stick's
-  click, held 2.5 s, sets where standing is. `[head]` in `build\bf3vr.ini`: `position`, `walk`,
+  click, held 1 s, sets where standing is. `[head]` in `build\bf3vr.ini`: `position`, `walk`,
   `crouch`, `lean`, `lean_most`, `follow_start`, `stick_full`.
 - **Reloading by hand** (the rifle): run dry, the bolt locks back and the gun won't fire. With a
   full magazine in, either slap the bolt release on the left of the receiver, behind the magazine
-  well, with the left hand (the flat-screen game's empty reload), or put the left hand on the
-  charging handle at the back of the receiver's top, hold the left trigger, pull back at least
-  4.5 cm and let go. The handle slides back with the hand and springs home. The ejection port's
-  cover swings open on its hinge when the bolt moves (a shot, the bolt locked back, the handle
-  drawn) and shuts again once it has been still for a moment.
+  well, with your free hand (the flat-screen game's empty reload), or put that hand on the
+  charging handle at the back of the receiver's top, hold its trigger, pull back at least
+  4.5 cm and let go. A full pull of a loaded gun throws its live round out. The handle slides
+  back with the hand and springs home. The ejection port's cover swings open on its hinge when the bolt
+  moves (a shot, the bolt locked back, the handle drawn) and shuts again once it has been still for a
+  moment.
 - **The guns' collision shapes**: what keeps the free hand out of the gun and feels the slap on the
   bolt release is a distance field per gun (`build\guns\<name>.bin`). They're made from the game's
   own meshes, so none is in this repository or the release: the first time a gun is held, the mod
-  reads its mesh back from the graphics card and `build\gunshape.exe` (from `tools/gunshape.cpp`)
-  makes its shape in the background, a few seconds a gun, once (`src/shapemake.cpp`, the recipes
-  in `src/shaperecipes.h`). Until then, or if it can't be made (`bf3vr.log` says why in one line),
-  the hand goes through that gun and everything else works.
+  reads its mesh back from the graphics card and makes its shape in the background, on a thread of
+  the lowest priority, a few seconds a gun, once (`src/shapemake.cpp`, `src/shapecut.h`, the recipes
+  in `src/shaperecipes.h`; `tools/gunshape.cpp` does the same by hand). Until then, or if it can't be
+  made (`bf3vr.log` says why in one line), the hand goes through that gun and everything else works.
 - **Reload sounds**: the magazines, bolts, levers and launchers sound as the game's own: the
-  clips are cut out of the game's own sound files on the player's PC (`build\gamesounds.exe --mod`,
-  from `tools/gamesounds.cpp`, run by the launcher at the first start into `build\sounds`; after an
-  update in place `--missing` makes only the clips of its table that aren't there), so none
+  clips are cut out of the game's own sound files on the player's PC, by the mod itself as it starts
+  (`src/soundmake.cpp`; which stretch of which wave: the table in `tools/gamesounds.cpp`; where the
+  waves lie: `src/soundaddr.h`, written by `build\gamesounds.exe --addresses`), so none
   of the game's audio is in this repository or the release. The mod plays them at the gun when the
-  hands do the same; they follow bf3.exe's volume in Windows like the game.
+  hands do the same; they follow bf3.exe's volume in Windows like the game, and the volume set in the
+  game's own options (`src/handlevels.h`; that part not tried in the game yet).
+- **The vehicles**: the tank, driven and aimed from one seat (`src/tankseat.h`, `src/tankrun.cpp`), the
+  mounted guns in both hands (`src/mountgun.h`, `src/turrethold.h`), the jet's back seat with Hawkins'
+  whole body (`src/jetseat.h`, `src/jetwhole.h`), and the gunship's and the jet's targeting cameras all
+  around you (`src/podrun.cpp`). `docs/research/tank.md`, `docs/research/mounted_gun.md`.
+- **A solid world**: the gun and the hands ask the game's own physics where the surfaces are
+  (`src/solid.h`, `src/solidrun.cpp`), and an empty hand lies on them by the thing's drawn shape
+  (`src/handglide.h`). What a level draws and its physics doesn't know, a crate or a barrel, has a shape
+  of its own (`src/solidprops.h`). `docs/research/solid-world.md`, `docs/research/solid-props.md`.
+- **The knife's point**: where the drawn blade meets a man, the damage of the game's own takedown is dealt
+  (`src/knifestab.h`, `src/stabkill.h`, `docs/research/knife.md`).
+- **The menus**: the laser moves the game's own pointer (`src/menulaser.h`), and VR SETTINGS is a panel of
+  the mod's beside them (`src/vrpanel.h`).
 
 Tested on a Steam Frame through SteamVR's OpenXR runtime with an RTX 3080.
 
 ### Known issues
 
-- Per-eye views: the HUD is the game's own, drawn into both eyes at the screen's distance, not yet
-  placed for VR. Keep `[stereo] async_handover=0`: handing frames to
+- **"Are you sure?" boxes:** B doesn't close them, and A says yes. To say no, point at CANCEL and pull the
+  trigger. While the laser points, two rows are lit: the trigger picks the pale blue one.
+- **In a blurred opening scene**, like Uprising's, B may have to be held a second or third time for the
+  pause menu. While that menu is open in Comrades' car ride, the car around you is missing.
+- **With your gun lying on the ground the knife can't be drawn.** Pick the gun up, or put it on a shoulder
+  first.
+- **The first draw** of each gun in a level comes a third of a second late.
+- **Comrades' gas mask** pops on, comes off to one side, and an empty hand can hang beside it.
+- **The films before the missions** are split between your eyes (`filmscreen 1` in `build\weapon.txt` is made
+  against that, and wasn't tried in the game yet).
+- **The tank's zoom** waits for a fresh pull after the pause menu.
+- **Your gun dips** for a moment when you walk fast past the gap between two desks, and an empty hand skips
+  about 10 cm when it slides fast along the ground into a crate's edge.
+- **At a mounted gun** you can see stripes in the cloth by your armpits when you look far down.
+- **With a scope at one eye** the other eye can see a part of the scope's mount stick out past its rail
+  (M416, AS Val).
+- **Blackburn's bare arm** (Semper Fidelis, The Great Destroyer) ends at the elbow when you reach far out.
+  `armsall 1` in `build\weapon.txt` is made against that, and wasn't tried in the game yet.
+- **Guns still in the game's own hands** keep their flash and smoke where the game has them, off the barrel
+  by as far as you lean, and their arms can look stretched near the shoulder: that part of the model is
+  normally off screen.
+- **Operation Swordbreaker's laundry door**, a fault of the game's own: load the checkpoint after the fist
+  fight in the cellar, and the street door stays shut. The mod opens it now: walk on past the fallen rack
+  towards the door, and it opens about 3 seconds later (`levelfixes 0`: it stays shut).
+- **The charging handle** of the M416, the M4A1, the M16A4 and the Mk11 sounds like the G36C's: the game has
+  no sound of its own for theirs.
+
+With settings changed:
+
+- With the game's HUD brought back but not placed (`hudplace 0`, or `hudcount 0`) its ammo count shows
+  one round more than the gun holds (31 for a 30-round magazine). The mod keeps one extra round in the
+  game's own count, so that the game never reloads a gun by itself on top of your hands; the trigger stops
+  at the real count. With `gamehud 1` the HUD alone is told the real one as it asks (`src/hudgame.cpp`).
+- Per-eye views: keep `[stereo] async_handover=0`: handing frames to
   SteamVR on a thread of its own switches the graphics device to its locked functions, which go
   round the mod's draw hooks (the gun's FOV fix and free hands stop).
 - Depth 3D: around near things against far ones (the gun, a soldier against the sky) the gap the
   other eye would see behind them is filled from the background beside it, which can look like a
   soft halo. `bias -1` / `bias 1` in `depth3d.txt` keeps one eye exactly as the game drew it and
   puts all the filling in the other; hybrid mode (Ctrl + Scroll Lock) alternates which eye is drawn.
-- With the wide view, the sleeve near the shoulder can look stretched: that part of BF3's arm
-  model is normally off screen.
-- Free hands: guns the mod has no hold for yet get the game's own arms, and their flash and smoke
-  stay where the game has them, off the barrel by as far as you lean. A short piece of bare forearm
-  shows under the left glove's cuff.
-- A dark layer shows around the arms, glove and gun, plainest against bright light (being looked
-  into: one pass of the arms placed for the wrong eye is the suspect).
-- Looking along a forearm into its open elbow end shows a black disc.
-- The HUD's ammo count shows one round more than the gun holds (31 for a 30-round magazine, 101 on
-  the M249's 100-round box). The mod keeps one extra round in the game's own count so the game never
-  reloads a gun by itself on top of your hands; the trigger stops at the real count. The HUD's number
-  isn't corrected: the only copy of the count it could be changed in is one the game's own firing
-  reads, where a gun read as empty starts the game's own reload (see `src/ammo.h`, `Get`).
-- The charging handle has no sound of its own yet (the M16's reloads never use it); letting it
-  go plays the bolt going home.
 
 Scenery no longer disappears when the controller aims away from where you look: the camera BF3
 decides what to draw from is found once with the cull hunt (F10, then F6/F5: developer's keys) and turned with the
@@ -610,8 +831,8 @@ as the game draws, bigger than most monitors (the desktop then shows only its to
 `[stereo]` in `build\bf3vr.ini`: `stream_view` (1 = on), `stream_fov` (degrees across),
 `stream_aspect` (the shape it's drawn for; 0 = the window's own), `stream_fit` (1 = the whole eye's
 picture, black at its sides), `stream_steady` (1 = steadied), `stream_tilt` (degrees below where you
-look). The subtitles and the HUD's corners sit at the eye's outer edge, so the cropped view leaves
-them out; the pause menu is cropped too (Home shows both eyes).
+look). The subtitles stand inside the middle of each eye's view now, so the stream should show them;
+the pause menu may be cropped (Home shows both eyes).
 
 ### Keys and settings
 
@@ -629,10 +850,14 @@ aim-to-grip learned from the right controller.
 set, so the left stick walks through the game's pad with another window in front; keys and clicks still need its
 window), `follow_bindings` (1: every key the mod presses follows the player's `GstKeyBinding.infantry` lines in
 `Documents\Battlefield 3\settings\PROF_SAVE_profile`, read only, `src/keybind.h`), `other_controllers` (1: the six
-profiles above and their extensions), `grip_from_aim` (1: a grip placed from its aim, as above) and `follow_recenter`
+profiles above and their extensions), `grip_from_aim` (1: a grip placed from its aim, as above), `finger_touches`
+(1: the triggers', grips' and thumbs' touches are added to the controllers' bindings as the game starts, for the hands'
+fingers to follow the player's own, `fingerfollow` in `build\weapon.txt`, on without its line; 0 leaves them out), `finger_joints` (0, off: 1 asks the headset for its own finger tracking too) and `follow_recenter`
 (1: the runtime's own recenter, `XR_TYPE_EVENT_DATA_REFERENCE_SPACE_CHANGE_PENDING` for LOCAL, recenters the mod's view
-once it has taken). `[general] folder_report` (1: the launch report names other programs' DLLs in the game's folder,
-`src/conflicts.h`). Each is on by default; 0 is the mod as it was before it.
+once it has taken) and `vibration` (1: how strong the controllers' vibration is, 0.5 half, 0 none; `src/buzzplan.h` has each
+controller's shortest and weakest pulse, `docs/research/vibration.md` where they come from; weapon.txt's `buzzleast 0` sends every
+pulse as it's asked for, `buzzhello 0` leaves out the pulse at the start). `[general] folder_report` (1: the launch report names other programs' DLLs in the game's folder,
+`src/conflicts.h`). Each but `finger_joints` is on by default; 0 is the mod as it was before it.
 
 The mod's keys count only with the game's window in front, as the game's own keys do.
 
@@ -766,7 +991,7 @@ Windows' default output is the headset) to call the tester back when a test is r
 - `src/depth3d.cpp`: finds BF3's depth buffer (by its clears) and makes both eyes from the frame
   and its depth in a pixel shader.
 - `src/god.cpp`: keeps the health of the server's and the client's copy of the player's soldier.
-- `src/bodies.cpp`: keeps dead soldiers' bodies longer.
+- `src/bodies.cpp`: keeps dead soldiers' bodies longer (`corpse_seconds`, 0 in the release: it doesn't).
 - `src/ammo.cpp`: reads and sets the server's ammo count for the magazine eject (`skin.cpp` draws
   the magazine falling).
 - `src/hands.cpp`: free hands: where the gun and the left glove go relative to the head, from the
@@ -775,10 +1000,16 @@ Windows' default output is the headset) to call the tester back when a test is r
   measured from the mesh dump).
 - `src/perfinfo.cpp`: answers the game's once-a-frame memory statistics call from a copy.
 - `src/reload.cpp`: the rifle's bolt, charging handle, bolt release and ejection port cover, worked
-  by the left hand.
+  by the free hand. A gun with a way of its own has a file of its own: `src/mp7rows.h`, `src/pkprows.h`
+  and the like.
 - `src/sounds.cpp`: plays the reload sounds cut from the game's files (XAudio2, on a thread of its own).
 - `src/effects.cpp`: the muzzle flash, its smoke and the casings moved to the drawn gun on the
   graphics card, and the census and scans that find what comes with a shot.
+- `src/holster.h`: the shoulders, the chest and the ribs; `src/pouch.cpp`: the belly.
+- `src/solidrun.cpp`: what stops the gun and the hands; `src/tankrun.cpp`, `src/mountseat.cpp`,
+  `src/jetwholerun.cpp`: the vehicles.
+- `src/qtewatch.cpp`, `src/gripicon.h`: the quick-time events answered by a grip, and their [GRIP] sign.
+- `src/scopeview.cpp`: a magnified scope's own picture.
 - `src/headmove.h`, `src/headmove.cpp`: the head's place in the room: lean, walk and crouch.
 - `src/campaign.h`: the one rule for what counts as a campaign start, used by the injector and the DLL.
 - `injector/main.cpp`: loads `bf3vr.dll` into `bf3.exe`, only into a campaign start.

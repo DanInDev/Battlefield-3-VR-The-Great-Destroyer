@@ -27,15 +27,17 @@ measuring runbook is the last section but one.
   from the game's zoomed reticle mesh. The game draws its dot **only zoomed** (unzoomed: body, glass and a thin ring, no dot), so the mod must
   draw it on the lens, and for that numbers only the game gives are needed, two of them **the gun's**: the dot sits on a socket of its own at a
   different distance ahead of the RX01 on each gun (the data: the UMP-45's 8.1 cm, the M416's 13.3, the G3A3's 18.1, the AKS-74u's 19.9) and each
-  gun zooms it by its own modifier, so the zoomed eye in the dot's bone 0 and the view's forward there are measured **per gun** (`rx01::kOnGuns`,
-  a row for the G3A3 today); the dot's colour is the sight's. **Measured on the G3A3 on 2026-12-02 (R3, below): its row and its colour (red) are
-  in**, its dot baked with the game's zoomed eye moved across onto the dot's middle (the game's eye sits 5.2 mm right of it: "R3, done"). Its lens is
-  drawn only with weapon.txt `rx01lens 1` (off by default, till R5 films it); off, and on every other gun, it's refused and the log says why once a
-  launch for each gun. A gun with no row (the UMP-45 of Comrades, the AKS-74u) is refused with its own reason, never given the G3A3's dot. Refused, the
-  RX01 is drawn as the game draws it, moved with the gun, and its bullets go through its glass's middle (2.45 cm over the irons' line, which the RX01's
-  body hides). Its hull corners are in `src\gunbodies.h` (a dropped gun lies on it).
+  gun zooms it by its own modifier, so the zoomed eye in the dot's bone 0 and the view's forward there are known **per gun** (`rx01::kOnGuns`);
+  the dot's colour is the sight's. **Measured on the G3A3 on 2026-12-02 (R3, below): its row and its colour (red) are
+  in**, its dot baked with the game's zoomed eye moved across onto the dot's middle (the game's eye sits 5.2 mm right of it: "R3, done"). **Measured on
+  2026-12-16 on the UMP-45, the G36C, the SG 553 and the P90 too** (Comrades' police carry it on ten of their 26 guns), after their rows had been worked
+  out: "The zoomed eye worked out from the game's data". Its lens is drawn only with weapon.txt `rx01lens 1` (off by default, till R5 films it); off, and on a gun with
+  no row, it's refused and the log says why once a launch for each gun. A gun with no row (the AKS-74u, the M416) is refused with its own reason, never
+  given another's dot. Refused, the RX01 is drawn as the game draws it, moved with the gun, and its bullets go through its glass's middle (on the G3A3
+  2.45 cm over the irons' line, which the RX01's body hides). Its hull corners are in `src\gunbodies.h` (a dropped gun lies on it).
 - **The G3A3's sights' line falls with its gun's** (the ACOG's row and the RX01's say `gunsLine`, as the bridge M249's ACOG did); **every other
-  row stays along the gun's z, as before, bit for bit** (`HeldSight::gunsLine` off by default, the review of 2026-11-25). Found here, not yet
+  row stays along the gun's z, as before, bit for bit** (`HeldSight::gunsLine` off by default, the review of 2026-11-25; but every sight on the SG 553,
+  whose own line moved on 2026-12-16: below). Found here, not yet
   changed: a held gun is raised by its `up` so its sights look along the aim and its bullets fly along the aim, so a reticle drawn along the gun's
   z lies `up` degrees off them (the table below). weapon.txt **`sightsline 1`** puts every row on its gun's line for R5's film (0 or no line: as
   before); the default changes only after that film and a review of its own.
@@ -66,7 +68,8 @@ measuring runbook is the last section but one.
 | **RX01 zoomed view's forward there, on the G3A3** | **(0.00009, -0.00761, 1)**: the mean of the 13 seconds (the game's sway: x from -0.0019 to 0.0019, y from -0.0085 to -0.0067); 0.436 degrees down, 0.044 off the G3A3's sights' line (0.48); glassdump 87's one sample (0.0005, -0.0069, 1.0000) | R3, 2026-12-02 |
 | **RX01 dot colour** | **(1, 0, 0)**: `Glass 87_60_0: its pixel shader's constants 1, c0: 1 0 0 0` (88 the same) | R3, 2026-12-02 |
 | RX01 dot's projections on the G3A3 | `Glass 87_60_0: the view's projection 6.691: a FOV of 17.00` (kWeapon) and `FOV: source 40.0` (kWorld), as the data says | R3, 2026-12-02 |
-| **RX01 on any other gun** | **NOT MEASURED**, no row: the UMP-45 (Comrades), the AKS-74u, the rest (each its own socket, modifier and eye) | R3 on that gun |
+| **RX01 on the UMP-45, the G36C, the SG 553, the P90** | the eye **30.14, 28.45, 31.71, 26.81 cm** behind the dot (worked out first: 30.14, 28.45, 31.70, 26.75), the rows along each gun's own sights' line; FOV 17 over 40 and red on all four | "The zoomed eye worked out from the game's data", "Read in the game", 2026-12-16 |
+| RX01 on any other gun | no row: the AKS-74u, the M416, the rest (each its own socket, modifier and eye) | worked out the same way, or R3 on that gun |
 | The parts on the G3A3's frame | the RX01's bone 0 at (-0.0003, 0.0971, 0.3799) unzoomed (R2, 07:05:00) and (0.0002, 0.0967, 0.3799) zoomed, the data's (0, 0.0969, 0.3795); its dot's bone (0.0002, 0.0967, 0.5606), the data's 0.5602: all within 0.5 mm | R2, R3, 2026-12-02 |
 | The Kobra's projection (K1) | `Glass 83_18_0: the view's projection 6.314: a FOV of 18.00` (06:32:53, the AKS-74u); kKobra rebaked with it | K1, 2026-12-02 |
 | G3A3's zoomed eye through the ACOG | not measured; kAcog uses the M416's (0, 0.0317, -0.2674); on the M249 the game's own was within 4% of it | R4 (a comparison only) |
@@ -77,22 +80,134 @@ The ACOG's projection rule is borne out where it was measured: ZoomRenderFov is 
 ### Every held sight's line: the guns a change of the default would move
 
 With `sightsline 1` (and, once R5 is filmed and reviewed, by default) each of these guns' table sights would have its reticle on its bullets' line
-instead of `up` off it; today (`sightsline 0`, no line) they are as they always were. `up` from `kHeldKinds` (degrees; the PKP's `pkprows::kUp`):
+instead of `up` off it; today (`sightsline 0`, no line) they are as they always were, all but the SG 553's. `up` from `kHeldKinds` (degrees; the PKP's
+`pkprows::kUp`, the street guns' from their own headers, each in the hands only with its word). `eotechline 1` does the same for the EoTech alone, on the
+six guns with a row of its own (the UMP-45, the G36C, the SG 553, the P90, the F2000, the MP7; the last two's `up` is 0, so there it's the marks alone).
+
+**The SG 553's sights are on its line with no word but its own** (`sg553 1`). Till 2026-12-16 its `up` was 0 and its EoTech's dot was on its rounds. Its
+zoomed eye made it 0.15 that day (`src\sg553rows.h`), and its rounds go along that line through any sight's glass, so its lens goes with them
+(`src\skin.cpp`, DrawHeldPart: `kOptInSg553`). Along the gun's z the rounds would land under the dot: 2.6 cm at 10 m, 13 cm at 50. `sightrowstest` s5 works
+out every gun's dot against its rounds from that very line of the code.
 
 | Gun | `up` | Reticle off its bullets today | At 50 m | Its sights of the table (as carried in the campaign) |
 |---|---|---|---|---|
+| P90 | 0.80 | 14.0 mrad | 70 cm | the EoTech (Comrades' police; its RX01 on the line already) |
 | KH2002 | -0.47 | 8.2 mrad | 41 cm | Kobra, PK-AS, PK-A, PSO-1 (Uprising's drops: `weapons-catalog.md`) |
 | AKS-74u | -0.42 | 7.3 mrad | 37 cm | the Kobra (Uprising's kit, the whole mission) |
 | M240 | 0.22 | 3.8 mrad | 19 cm | any of the table on it |
 | AEK-971 | 0.21 | 3.7 mrad | 18 cm | any of the table on it |
 | PKP | 0.14 | 2.4 mrad | 12 cm | any of the table on it |
-| UMP-45 | 0.05 | 0.9 mrad | 4 cm | any of the table on it (its RX01 refused) |
+| G36C | -0.06 | 1.0 mrad | 5 cm | the EoTech (Comrades' police; its RX01 on the line already) |
+| UMP-45 | 0.05 | 0.9 mrad | 4 cm | any of the table on it (its RX01 on the line already) |
 | AK-74M | 0.03 | 0.5 mrad | 3 cm | any of the table on it |
+| SG 553 | 0.15 | none: every sight on it is on the line already (2026-12-16) | - | the EoTech, the RX01, the ACOG (Comrades' GIGN) |
 | G3A3 | 0.48 | 8.4 mrad, but its ACOG and RX01 are on the line already | - | ACOG, RX01 (their rows' `gunsLine`) |
 | M249 | 0.78 | its ACOG on the line already (its row) | - | ACOG |
 
 Unchanged either way (`up` 0, the same arithmetic): the AN-94, the RPK-74M, the M16A4, the M4A1 (its EoTech), the Mk11 (its rifle scope), the
-M1014, the Saiga 12K. The bullets themselves never moved: they fly the sights' line through the glass (`aimrules::HeldShotLine`) either way.
+M1014, the Saiga 12K, the AS Val, the F2000, the MP7. No word here moves a bullet but the Kobra's `kobraline`: they fly the sights' line through the glass
+(`aimrules::HeldShotLine`) either way.
+
+## The zoomed eye worked out from the game's data
+
+Found and checked offline on 2026-12-16, for the sights no recording had: the RX01 of Comrades' police (the UMP-45, the G36C, the SG 553, the P90), the
+EoTech on those four and the F2000, the AK-74M's Kobra. `tools\zoomeye.h` has the sum and its numbers, `tools\sightrowstest.cpp` runs it. The same
+morning all ten were zoomed through in the game (Comrades, 09:06 to 09:22, with the build of before these rows): **the eye was as far behind its marks as
+the sum had it, to 0.6 mm**, so the rows have the distances read ("Read in the game", below). Their marks as the mod draws them haven't been filmed.
+An eleventh, the MP7's EoTech, was worked out after them and **isn't read yet**.
+
+A gun's blueprint (`weapons/<gun>/<gun>`) has three numbers for how it stands zoomed, `WeaponZoomedOffsetX`, `Y` and `Z` (`WeaponOffsetData`, each from
+-1 to 1): a set of its own, and one for each sight that fits it (by the sight's unlock: `WeaponAnimationConfigurationModifier`). Held against every
+zoomed eye read in the game they move the eye on the gun's frame in proportion, by the same amounts on every gun:
+
+| A whole unit of | moves the zoomed eye on the gun's frame |
+|---|---|
+| Z above 0 | 6.20 cm toward the stock |
+| Z below 0 | 7.62 cm toward the muzzle |
+| Y above 0 | 4.32 cm down |
+| Y below 0 | 8.93 cm up |
+
+**The eye with a sight = the eye with the gun's irons + the sight's move - the gun's own.** (Two amounts each way, as a pose blended toward one end or
+the other would have it: believed. Shown: one amount for both ways is up to 7.0 mm out up and 2.6 mm along on the sights below.) The ten sights read
+zoomed in the game, each worked out from its gun's irons' zoomed eye alone (metres on the frame, up and along):
+
+| Sight | Its Y, Z (the gun's own, if not 0) | Worked out | Read in the game | Error |
+|---|---|---|---|---|
+| PSO-1 on the AN-94 | -0.391, 0.666 | 0.1269, 0.0857 | 0.1269, 0.0855 | 0.0 mm up, 0.2 along |
+| PKS-07 on the AN-94 | -0.414, 0.444 | 0.1290, 0.0995 | 0.1289, 0.0993 | 0.1, 0.2 |
+| PK-A on the AN-94 | -0.343, 0 | 0.1226, 0.1270 | 0.1225, 0.1268 | 0.1, 0.2 |
+| PK-AS on the AN-94 | -0.509, -0.038 | 0.1375, 0.1299 | 0.1374, 0.1297 | 0.1, 0.2 |
+| Kobra on the AN-94 | -0.473, -0.2 | 0.1342, 0.1422 | 0.1342, 0.1420 | 0.0, 0.2 |
+| Kobra on the AKS-74u | -0.388, 0.873 | 0.1086, 0.0729 | 0.1086, 0.0724 | 0.0, 0.5 |
+| PK-A on the AKS-74u | -0.258, 1.0 | 0.0970, 0.0650 | 0.0970, 0.0650 | 0.0, 0.0 |
+| **RX01 on the G3A3** | -0.284, 0.156 (0, 0.666) | 0.1344, 0.1576 | 0.1342, 0.1576 | **0.2, 0.0** |
+| EoTech on the M4A1 | 0.155, 0.398 (-0.008, 0) | 0.0886, 0.1093 | 0.0886, 0.1099 | 0.0, -0.6 |
+| ACOG on the M249 | -0.185, -0.15 | 0.1095, 0.0994 | 0.1100, 0.1000 | -0.5, -0.6 |
+
+The four amounts were fitted to these ten (twenty numbers), so that table is the fit's own error. A check outside it: the AS Val's irons were never zoomed
+through, its Kobra was (z 0.1531, offset -0.344); taken back by it, its irons' eye is at z 0.1269, where every gun of the AK family has its own (0.127).
+Where each was read: the AN-94's `docs\research\other-guns.md` (2026-11-05) and `tools\scopemarks.ps1`; the AKS-74u's Kobra `src\sightlines.h`, its PK-A
+`build\survey\dima_a3_pka_lines.txt` (Comrades, 2026-12-16, five lines); the G3A3's above; the M4A1's EoTech `tools\scopemarks.ps1`; the M249's ACOG
+`docs\research\m249.md`.
+
+What it gave (irons' eyes measured: `ump45.md`, `street-guns.md`, `other-guns.md`; the marks' place is their socket on `Wep_Root` in the blueprint; FOVs the
+marks' `ZoomRenderFov` over the world's), and what the game then had:
+
+| Row | Irons' eye (up, along) | Z offset | Eye along | Marks' socket along | Eye behind the marks, worked out | **Read in the game** | FOV | The marks drawn there before it |
+|---|---|---|---|---|---|---|---|---|
+| RX01, UMP-45 | 0.097, 0.080 | -0.736 | 0.1361 | 0.4375 | 0.3014 | **0.3014** | 17 / 40 | none |
+| RX01, G36C | 0.106, 0.101 | -0.625 | 0.1486 | 0.4331 | 0.2845 | **0.2845** | 17 / 40 | none |
+| RX01, SG 553 | 0.067, 0.135 | -0.813 | 0.1970 | 0.5140 | 0.3170 | **0.3171** | 17 / 40 | none |
+| RX01, P90 | 0.113, 0.204 | -0.011 | 0.2048 | 0.4723 | 0.2675 | **0.2681** | 17 / 40 | none |
+| EoTech, UMP-45 | 0.097, 0.080 | -0.223 | 0.0970 | 0.4375 | 0.3405 | **0.3405** | 20 / 32 | the M4A1's, 1.34 times too big |
+| EoTech, G36C | 0.106, 0.101 | 1.0 | 0.0390 | 0.4331 | 0.3941 | **0.3942** | 15 / 32 | 1.16 times |
+| EoTech, SG 553 | 0.067, 0.135 | -0.139 | 0.1456 | 0.5140 | 0.3684 | **0.3685** | 20 / 32 | 1.45 times |
+| EoTech, P90 | 0.113, 0.204 | 0.61 | 0.1662 | 0.4723 | 0.3061 | **0.3059** | 21.5 / 32 | 1.30 times |
+| EoTech, F2000 | 0.110, 0.120 | 0.185 | 0.1085 | 0.4626 | 0.3541 | **0.3544** | 20 / 32 | 1.40 times |
+| EoTech, MP7 | 0.056, 0.074 | -0.191 | 0.0886 | 0.3471 | 0.2585 | not yet | 22 / 32 | 1.12 times |
+| Kobra, AK-74M | 0.070, 0.127 | 0.209 | 0.1140 | 0.6883 | 0.5743 | **0.5745** | 18 / 40 | the AN-94's, 1.36 times |
+
+**Read in the game** (2026-12-16; `build\survey\<gun>_RX01_glass.txt`, `<gun>_EoTech_glass.txt`, `ak74m_Kobra_glass.txt`: 12 to 17 seconds zoomed each,
+`heldlog` and `glassdump`; `sightrowstest` s1 reads them all):
+
+- The distances as above, the worst 0.6 mm out (the P90's RX01); the eye's height to 0.6 mm too. The sum holds past what it was found on: its lowest Z was
+  -0.344, the SG 553's RX01 has -0.813 and came out 0.1 mm off. The projections and the red are the data's on every one.
+- The game's own view goes through the marks' middle: its line there, eye and forward, passes within 0.17 mm of it on all ten (the G36C's RX01 the worst:
+  1.3 mrad of the world, 7 cm at 50 m). It isn't quite the gun's own sights' line: 0.45 degrees down the gun's frame on the UMP-45, 0.05 on the G36C,
+  0.16 on the SG 553, 0.50 on the P90, 0.18 up on the F2000, where the guns' own (`HeldKind::up`) are 0.05, -0.06, 0.15, 0.80 and 0: the flat game's pose
+  for the sight turns the gun by the difference under its view.
+- **A row takes the distance read** (what the marks' size comes from: a millimetre of it is a third of a percent of the size), and its line is the gun's
+  own sights' line, the one its bullets and its lens go along, the eye as high as puts the marks' middle on it. So the dot is where the mod's bullets go,
+  as it's where the game's go through its own. The two Kobra rows (`src\sightlines.h`) are their recordings' numbers as they came, their lines the
+  guns' own to 0.006 (the AS Val) and 0.04 degrees (the AK-74M: 3.6 cm at 50 m).
+- The EoTech of these guns is another reticle than the M4A1's: `eotech_reticule_small_1p_mesh`, its ring 0.61 of the big one's and its dot 0.90, so its
+  own triangles are baked (`sightmodels::kEotechSmall`, by `tools\sightmodels.ps1`), not the big one's made smaller.
+- **A further gun's row** can be worked out the same way first (`Known::kWorkedOut`; `measured` false in `src\sightlines.h`) and then read with one zoom
+  (R3's way): `Glass 60/0: the view in its bone 0: eye (x y z)` for the RX01, `Glass 324/0` for the EoTech, `Glass 18/0` for the Kobra, its z the "eye
+  behind the marks" below 0. **The MP7's EoTech waits for that**: expected `Glass 324/0: the view in its bone 0`, z -0.2585, the projection 5.145 (FOV 22).
+  Comrades' MP7s carry no sight; Night Shift's is the player's own second gun and has the EoTech on from the start.
+- weapon.txt: `rx01lens 1` draws the RX01's dots (all five guns'), **`eotechline 1`** the EoTech's on the six with their lens along the gun's line
+  (every other gun's EoTech, the M4A1's, untouched), `kobraline 1` the AK-74M's and the AS Val's Kobra marks with the AKS-74u's line. All three off
+  with no line, and with no weapon.txt.
+
+**Which guns have the small reticle, and which of them have no row.** The game's unlocks put an EoTech on 39 guns (`tools\recoil\unlocks.tsv`; all 39
+blueprints read on 2026-12-16 for their reticle's mesh). **Fourteen have the small one**: the UMP-45, the G36C, the SG 553, the P90, the F2000 and the MP7
+(the rows), the M249, the Mk11, the PDW-R, the DAO-12, the A-91, the KH2002, the M98B and the PP-2000. The other 25 have the big one, the M4A1's. Left out,
+each drawn as before with the M4A1's marks:
+
+- **The small one's:** the PDW-R's and the DAO-12's (Kaffarov's drops: neither is a held gun yet) and the Mk11's (Campo's in Night Shift, a friend's; the
+  player's own has its rifle scope). On the M249, the KH2002, the M98B, the PP-2000 and the A-91 no campaign kit or drop is known to have one
+  (`weapons-catalog.md`).
+- **The big one's, each gun with an eye of its own** (the marks are right on the M4A1 alone): the AK-74M's and the AEK-971's (Kaffarov's drops), worked out
+  62.3 and 62.9 cm behind their marks against the M4A1's 41.45, so drawn 1.50 and 1.52 times too big. The SCAR-H's, the M60E4's and the USAS-12's (the same
+  mission's drops) and the EOD Marine's M16A4 in Swordbreaker aren't worked out. The sum above gives any of them from its irons' zoomed eye.
+
+The blueprints as text, for the test's checks of every number above (without them it skips those, and says so); each run only reads the game's files, and
+writes `build\gamesounds\ebx\weapons_<gun>_<gun>.txt`:
+
+```
+for %g in (an94/an94 aks74u/aks74u g3a3/g3a3 m4a1/m4a1 m249/m249 ump45/ump45 g36c/g36c sg553lb/sg553lb p90/p90 f2000/f2000 mp7/mp7 ak74m/ak74 asval/asval common/aimingcontrollers common/zoomlevels) do build\gamesounds.exe --dump weapons/%g
+```
 
 ## What the code does
 
@@ -102,14 +217,17 @@ M1014, the Saiga 12K. The bullets themselves never moved: they fly the sights' l
   to recoil, and keeps everything else (its draws its own lying and flying, its glass the bullets' line). A static_assert holds every row to "its
   marks, or its marks by the gun with why not, never both or neither"; another in rx01.h holds every gun to "marks or a reason".
 - `HeldSight::gunsLine` defaults to false, as before; the ACOG row and the RX01 row say true. weapon.txt `sightsline 1` (`g_sightsLineAll`)
-  sets it for every row, read like `heldshot` (a line taken away is the default again at the next read; a change is logged).
+  sets it for every row, read like `heldshot` (a line taken away is the default again at the next read; a change is logged). On the SG 553
+  (`kind.optIn == kOptInSg553`: in the hands with `sg553 1` alone) every row is on the gun's line with no word more. With weapon.txt gone all four sights'
+  words (`sightsline`, `kobraline`, `rx01lens`, `eotechline`) go back to off too, as with their lines gone (2026-12-16; `weaponwordstest` w12).
 - `src\lensaxes.h` (ScopeLens's axes, one pure function): a reflex sight whose line falls has its y made square to that line, so its glass shows
   what's round it and its reticle's middle lies on its line. Without, the shader's slope on the gun's own y put the reticle's middle on what's
   along the line but shifted the eye's picture in the glass by the fall (7 mrad on the AKS-74u: a step of about 9 pixels at the glass's rim).
   Which is a reflex sight the caller says (`reflex`): a held sight by its row's own power, the game's (`SightReflex`: the Kobra, the EoTech, the
   RX01); the M416's ACOG always a magnified sight's, whatever weapon.txt's `scopepower` (at 1.1 it once would have taken the reflex axes).
-  Magnified sights keep the gun's y, as the M416's and the M249's ACOGs always had; with no fall every axis is the gun's, bit for bit. Today only
-  the RX01 (refused) is a reflex row on a falling line, so no lens drawn by default takes the new axes; `sightsline 1` gives them to the Kobra.
+  Magnified sights keep the gun's y, as the M416's and the M249's ACOGs always had; with no fall every axis is the gun's, bit for bit. With no word but
+  a gun's own the RX01 (refused) and the SG 553's EoTech (`sg553 1`) are the reflex rows on a falling line, so no lens drawn by default takes the new axes;
+  `sightsline 1` gives them to the Kobra.
 - Which row a sight's own draw is (`SightOwnRow`, `src\sightpick.h`): of the rows it's a draw of, the one whose body was drawn last within two
   frames (a tie: the first, as before). The Kobra's glass and the RX01's are one key (210/0): at a change from a Kobra's gun to an RX01's the
   first row with its body lately (the Kobra's) used to take it for one or two frames (its lens and dot in the RX01's glass). A static_assert holds
@@ -120,21 +238,24 @@ M1014, the Saiga 12K. The bullets themselves never moved: they fly the sights' l
   would need the M416's ACOG moved off 10).
 - `tools\gunbodyfit.cpp` `kSights`: the RX01 (6642/210) read from `build\gamemesh\rx_01_1p_mesh\` (`Sight::file`), its command named when it isn't
   there (`Sight::make`); `src\gunbodies.h` gains its kAttach row and nothing else (bodytest's points the same byte for byte).
-- When R3's numbers come in: put the gun's eye and forward in its row of `rx01::kOnGuns` and set its `eyeMeasured`, the colour in `rx01::kColour`
-  and `kColourMeasured`, build: the dot is baked at compile time by `rx01::BakedAlong` from the view's own forward (along z it is
-  `sightmodels::Baked`, which g3a3sighttest g5 holds to scopemarks.ps1: it makes kKobraBright and kAcogDark again to 6e-6). Done for the G3A3 on
-  2026-12-02; the bake's eye is `rx01::BakeEye`'s (the measured one moved across onto the dot's middle: "R3, done").
-- A lens measured but not yet filmed waits for its weapon.txt word: `skin.cpp`'s `kLensWords` (the RX01's body, `g_rx01Lens`, why), which
+- When R3's numbers come in: put the gun's eye and forward in its row of `rx01::kOnGuns` and make it `Known::kMeasured` (before 2026-12-16 a bool,
+  `eyeMeasured`), the colour in `rx01::kColour` and `kColourMeasured`, build: the dot is baked at compile time by `rx01::BakedAlong` from the view's
+  own forward (along z it is `sightmodels::Baked`, which g3a3sighttest g5 holds to scopemarks.ps1: it makes kKobraBright and kAcogDark again to 6e-6).
+  Done for the G3A3 on 2026-12-02; the bake's eye is `rx01::BakeEye`'s (the measured one moved across onto the dot's middle: "R3, done").
+- A lens with a row but not yet filmed waits for its weapon.txt word: `skin.cpp`'s `kLensWords` (the RX01's body, `g_rx01Lens`, why), which
   `SightRefused` answers by after the row's own reason. `rx01lens 1` (read like `sightsline`: its line gone, off at the next read) draws the RX01's lens
-  where its row is measured; off (the default) the log says `Scope: the RX01 on the G3A3 has no lens yet: its dot is measured on this gun but not yet
-  filmed in the game: weapon.txt "rx01lens 1" draws it ...` once a launch.
+  where it has a row; off (the default) the log says `Scope: the RX01 on the G3A3 has no lens yet: its dot has its row on this gun
+  (src/rx01.h) but isn't filmed in the game yet: weapon.txt "rx01lens 1" draws it ...` once a launch for each gun.
+- The EoTech on a gun with a row of its own (`src\eotechrows.h`): `skin.cpp`'s `EotechRow` gives it only with weapon.txt `eotechline 1`; its marks then come
+  before every gun's in `SightMarks`, and its lens's line falls with the gun's sights' (the lens's `gunsLine`). Off, or on any other gun, neither line of
+  code sees a row: the M4A1's marks, the lens along the gun's z, as before (the SG 553's along its sights' line).
 
 ## Not built, not done
 
-- The RX01's lens by default: measured on the G3A3 (R3, 2026-12-02), drawn with `rx01lens 1` only, till R5's film; on every other gun, R3 on that
-  gun first. Without it a G3A3 with an RX01 shows only its thin ring: its body hides the irons and the game draws no dot unzoomed (the owner's EoTech
-  complaint of 11-13).
-- Every other row on its gun's line (the table above): `sightsline 1` only, till R5's film and its own review.
+- The RX01's lens by default: measured on the G3A3 (R3, 2026-12-02), the UMP-45, the G36C, the SG 553 and the P90 (2026-12-16), drawn with
+  `rx01lens 1` only, till R5's film. Without it a gun with an RX01 shows only its thin ring: its body hides the irons and the game draws no dot
+  unzoomed (the owner's EoTech complaint of 11-13).
+- Every other row on its gun's line (the table above): `sightsline 1` only, till R5's film and its own review (the SG 553's are, with its own word).
 - The M145 (below). The ACOG on any gun but the G3A3 and the M249 is the same row (by its draws), never looked at on another gun.
 - The ACOG's look on the G3A3 in the headset.
 
@@ -206,8 +327,18 @@ folder yet. Once the merge is on main, from the project's folder in a Command Pr
 
 ## Tests
 
+`build\sightrowstest.exe [<build folder> [<src folder> [<unlocks.tsv>]]]` (2026-12-16): the rows above, 48 checks with the blueprints' dumps and the
+eleven recordings (`survey\*_glass.txt` and `ASVal_zoom2.txt`) in the build folder, 47 and 1 skipped without the recordings, 35 and 4 skipped without the
+dumps: s1 the sum on the ten sights it was found on, then on the ten it was used for, against their recordings' own lines, s2 the RX01's
+rows, s3 the Kobra's on the AS Val and the AK-74M, s4 the EoTech's (the MP7's by the sum alone, and said so), s5 skin.cpp's `eotechline` and where every
+gun's EoTech has its dot against its rounds at 50 m, by the code's own terms: on the SG 553 one place with `sg553 1` alone (13 cm apart without its term).
+
+`build\weaponwordstest.exe` w12 (2026-12-16): the sights' four words (`sightsline`, `kobraline`, `rx01lens`, `eotechline`) each taken by its own handler,
+off at the start, off with no line, off with no weapon.txt.
+
 `build\g3a3sighttest.exe [<build folder> [<src folder> [<unlocks.tsv>]]]` (by default `build`, `src` and `tools\recoil\unlocks.tsv` of the folder it
-runs in): 46 checks since 2026-12-02 (g1 tables 8, g2 meshes 11, g3 data 8, g4 the line and the lens's axes 7, g5 the lens by the gun, the G3A3's
+runs in): 50 checks since 2026-12-16 (g5 each of the RX01's five rows along its gun's line), 46 since 2026-12-02 (g1 tables 8, g2 meshes 11, g3 data 8,
+g4 the line and the lens's axes 7, g5 the lens by the gun, the G3A3's
 measured row, its decision, the lens's word and the bakes 9, g6 the Kobra's projection 1, g7 the shared glass 2). On 2026-12-02 (lane-sights-1202):
 46 of 46 with the project's `build` and that branch's `src`; from the project's folder before the merge its g5 lens-word check skips (main's `src`
 has no `sightlines.h` yet: not this test's sources), 45 of 45; from the branch's worktree 25 of 25 with 4 skipped (no `build\gamemesh`, `gamedata`,
@@ -337,7 +468,7 @@ write the base lines with `drawscan 0` and `glassdump 0`; the button up. Then th
 
 | The log's line | Expected | Goes into |
 |---|---|---|
-| `Glass 60/0: the view in its bone 0: eye (x y z), forward (fx fy fz), the game's FOV 40.00` | x 0 and y 0.0342 within 1 mm (the dot's middle); z about -0.41 to -0.43 (the Kobra's -0.42, the EoTech's -0.41; the irons' zoomed eye, about 0.13 m along the frame, less the dot's socket at 0.5602 gives -0.43); the forward within 1 degree of (0, -0.0084, 1.0000), the G3A3's sights' line, 0.48 degrees down | `src\rx01.h`, `kOnGuns`' G3A3 row: `eye` {x, y, z}, `forward` {fx, fy, fz}, `eyeMeasured` true |
+| `Glass 60/0: the view in its bone 0: eye (x y z), forward (fx fy fz), the game's FOV 40.00` | x 0 and y 0.0342 within 1 mm (the dot's middle); z about -0.41 to -0.43 (the Kobra's -0.42, the EoTech's -0.41; the irons' zoomed eye, about 0.13 m along the frame, less the dot's socket at 0.5602 gives -0.43); the forward within 1 degree of (0, -0.0084, 1.0000), the G3A3's sights' line, 0.48 degrees down | `src\rx01.h`, `kOnGuns`' G3A3 row: `eye` {x, y, z}, `forward` {fx, fy, fz}, `known` `Known::kMeasured` |
 | `Glass 81_60_0: its pixel shader's constants 1, c0: r g b a ...` | a red: r near 1, g and b near 0 (the EoTech's was 1 0 0) | `src\rx01.h`: `kColour` {r, g, b}, `kColourMeasured` true |
 | `Glass 81_60_0: the view's projection P: a FOV of F` | P 6.691, F 17.00 (its modifier's ZoomRenderFov 17) | a check of `kWeapon` (6.691156) |
 | `FOV: source S, ...` (once a second, zoomed) | S 40.0 (DefaultIronSights) | a check of `kWorld` (2.747477, 1 / tan 20 degrees) |
@@ -351,7 +482,7 @@ in (the dot's size hangs on them, and the game's data says 17 and 40): say so, a
 The change, in a worktree of main, a change of its own with its review: in `src\rx01.h`
 
 ```cpp
-    {"G3A3", 23064, kWeapon, kWorld, true, {x, y, z}, {fx, fy, fz}},
+    {"G3A3", 23064, kWeapon, kWorld, Known::kMeasured, {x, y, z}, {fx, fy, fz}},
 ...
 inline constexpr bool kColourMeasured = true;
 inline constexpr float kColour[3] = {r, g, b};
@@ -377,15 +508,16 @@ lens yet` stops; on any other gun it stays.
   game's own, 0.16 mrad), and moved across onto the dot's middle (`rx01::BakeEye`: x -0.00004 for -0.0052). The dot is then 0.48 degrees across
   (reach 0.0042 of slope), its middle 0.16 mrad off the line; kept as measured it would sit 31 mrad off every shot (g3a3sighttest g5 holds both). The
   forward is the 13 seconds' mean: the one sample of glassdump 87 (0.0005 -0.0069 1) would put the dot 1.9 mrad low, the sway's swing.
-- `src\rx01.h`: `{"G3A3", 23064, kWeapon, kWorld, true, {-0.0052f, 0.0373f, -0.4026f}, {0.00009f, -0.00761f, 1.0f}}`, `kColourMeasured = true`,
+- `src\rx01.h`: `{"G3A3", 23064, kWeapon, kWorld, Known::kMeasured, {-0.0052f, 0.0373f, -0.4026f}, {0.00009f, -0.00761f, 1.0f}}`, `kColourMeasured = true`,
   `kColour {1, 0, 0}`. Its lens waits for `rx01lens 1` (R5 first). The log's `Scope: the RX01 on the G3A3 has no lens yet` now says why that way.
 - The G3A3's RX01 line stays the gun's sights' line (0.48 degrees down, its row's `gunsLine`), not the zoomed view's 0.436: 0.77 mrad (4 cm at 50 m),
   and the dot is centred on whichever line it's drawn along.
 
-**Another gun with an RX01** (the UMP-45 of Comrades; the AKS-74u, if a level gives it one) gets its own `kOnGuns` row the same way: its colour
-draw's index count (`kHeldKinds`), `weapon` = 1 / tan(ZoomRenderFov / 2) of its RX01 modifier and `world` = 1 / tan(FOV / 2) of its zoom, from the
-game's data, and its own eye and forward; never the G3A3's (its dot's socket sits elsewhere: 8.1 cm ahead of the RX01 on the UMP-45, 18.1 on the
-G3A3, 19.9 on the AKS-74u; the dot would be the wrong size, by about 20 % between the guns).
+**Another gun with an RX01** (the UMP-45, the G36C, the SG 553 and the P90 of Comrades have theirs since 2026-12-16; the AKS-74u, if a level gives
+it one) gets its measured `kOnGuns` row the same way: its colour draw's index count (`kHeldKinds`), `weapon` = 1 / tan(ZoomRenderFov / 2) of its RX01
+modifier and `world` = 1 / tan(FOV / 2) of its zoom, from the game's data, and its own eye and forward; never the G3A3's (its dot's socket sits elsewhere:
+8.1 cm ahead of the RX01 on the UMP-45, 18.1 on the G3A3, 19.9 on the AKS-74u; the dot would be the wrong size, by a third on the UMP-45 and half on the
+P90).
 
 ### R4, the ACOG on the G3A3 through the game's zoom (a comparison; changes nothing)
 
@@ -441,12 +573,15 @@ RX01's dot 0.48 degrees under the glass's middle, its own size off.
   the zoomed eye and some 7 cm behind the eyepiece. Rounds: `filmtrigger 0.1 1 3` (three pulls of 0.1 s, the right trigger) written once and taken
   out, with the stand-in's look 45 degrees down or more (`standin 1 -70 ...`: filmtrigger fires only so; a few rounds, never toward the squad): the
   hits on the ground under a metre ahead (some 1.6 m at 45 degrees) on the chevron's tip.
-- The RX01 on the G3A3 with weapon.txt `rx01lens 0` (the default): no lens, its ring drawn, `Scope: the RX01 on the G3A3 has no lens yet: its dot is
-  measured on this gun but not yet filmed ...` once, the rounds through its glass's middle; with `rx01lens 1` (`Held gun: the RX01's lens drawn on a
-  gun whose RX01 row is measured ...`), the right eye on the line (`aligneye.ps1 -Y 0.1333 -Z 0.158`: the line's height at the game's zoomed eye's z):
-  its red dot in the right eye's glass, about 0.5 degrees across (8 px at 906.2 pixels per unit of tangent), square on the glass's middle, the rounds
-  on it; the left eye clear glass. A dot off the middle by more than its own size, none in the right eye, or one in the left eye too (6.4 cm off the
-  axis, it can't be): stop, `rx01lens 0`, say so. Then the owner's look at it decides the default.
+- The RX01 on the G3A3 with weapon.txt `rx01lens 0` (the default): no lens, its ring drawn, `Scope: the RX01 on the G3A3 has no lens yet: its dot has
+  its row on this gun (src/rx01.h) but isn't filmed in the game yet ...` once, the rounds through its glass's middle; with `rx01lens 1` (`Held gun: the
+  RX01's lens drawn on a gun with an RX01 row ...`), the right eye on the line (`aligneye.ps1 -Y 0.1333 -Z 0.158`: the line's height at the game's
+  zoomed eye's z): its red dot in the right eye's glass, about 0.5 degrees across (8 px at 906.2 pixels per unit of tangent), square on the glass's
+  middle, the rounds on it; the left eye clear glass. A dot off the middle by more than its own size, none in the right eye, or one in the left eye
+  too (6.4 cm off the axis, it can't be): stop, `rx01lens 0`, say so. Then the owner's look at it decides the default.
+- The RX01 on Comrades' police's guns, likewise (each gun's word with it, "g36c 1", "sg553 1" or "p90 1"; the UMP-45 needs none): the line's height at the
+  game's zoomed eye's z for `aligneye.ps1`: UMP-45 `-Y 0.1155 -Z 0.136`, G36C `-Y 0.1266 -Z 0.149`, SG 553 `-Y 0.0782 -Z 0.197`, P90 `-Y 0.1244 -Z 0.205`;
+  the dots 0.62, 0.66, 0.59 and 0.70 degrees across.
 - Each G3A3 let go of (the free hands' drop film): the rail and the sight lie with it in both eyes; lying on its RX01 it rests on it, not in it.
 - From the AKS-74u's Kobra to the RX01 G3A3: no Kobra lens or dot in the RX01's glass in the first frames (the shared glass 210/0, `sightpick.h`).
 - **Every other row's line, the A/B, is the owner's in the headset (it needs range):** the AKS-74u's Kobra and one magnified KH2002 sight (its
@@ -454,6 +589,12 @@ RX01's dot 0.48 degrees under the glass's middle, its own size off.
   as always) and once with `sightsline 1` (the log: `Held gun: every sight's lens along its gun's sights' line, its bullets' (sightsline 1)`; the
   rounds expected on the reticle). The stand-in can't: 45 degrees down the rounds land some 2.3 m from the eye, where 7.3 mrad is under 2 cm. The
   default changes only on that A/B, as a change of its own with its review.
+- **Seen already, on the P90 with its EoTech** (Comrades, 2026-12-16, 09:13 and 09:14, nobody in the headset, a build without `eotechline`;
+  `build\survey\rs_p90_holes_line0_*` and `rs_p90_holes_line1_*`, the right eye): from `sightsline 0` to `1` the dot goes 12.6 px down, 0.80 degrees at 906.2
+  pixels per unit of tangent, its `up` exactly, its sight's housing still to the pixel. So a lens along its gun's line stands in the game where the code has
+  it: the same term puts the SG 553's there with its own word. Its rounds, 10 and 11 of them by the log, in pulls of one or two with one hand on the gun,
+  at a near wall: a group 27 px across (1.7 degrees), its middle 5.5 px under the dot with 0 and 2.4 over it with 1 (read in the left eye's picture, with no
+  glass before the wall). The way expected, but that scatter says no nearer than a third of a degree: five single rounds with both hands on it would.
 
 ### Where each number goes
 

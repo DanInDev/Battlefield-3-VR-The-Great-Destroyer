@@ -24,11 +24,15 @@
 #include <mutex>
 
 #include "ammo.h"
+#include "floorswap.h"
 #include "camera.h"
 #include "config.h"
 #include "gamebuild.h"
 #include "god.h"
 #include "hands.h"
+#include "levelfixrun.h"
+#include "loosepushrun.h"
+#include "stabkillrun.h"
 #include "log.h"
 #include "loose.h"
 #include "pickparts.h"
@@ -49,6 +53,10 @@ struct Addresses {
     uintptr_t update = 0x008B8940, take = 0x008AB870, allow = 0x0089B480, check = 0x008B6380;
     uintptr_t codeFrom = 0, codeTo = 0, rdataFrom = 0, rdataTo = 0;  // the image's code and its read-only data, from its section headers (Verify)
     uintptr_t useVt = 0x020BC9F8, use = 0x008A9440;  // a scripted use point's (ServerInteractionEntity's) vtable; the game's use of one (2026-11-18)
+    // A swap's (kSwapCode, 2026-12-22): a gun put into a pickup as an entry, an entry copied, entries undone, the mark for the client; the pickup's
+    // setTransform, its body's, its body put to sleep or woken, an entity's update switch.
+    uintptr_t putInto = 0x008AAED0, copyEntry = 0x00857120, undoEntries = 0x00856D90, mark = 0x0170F140;
+    uintptr_t placePickup = 0x00891510, placeBody = 0x00605130, sleepBody = 0x005C1B60, updateEvery = 0x011953E0;
 };
 Addresses g_at;  // the image's (the game has always loaded at 0x400000; footsteps.cpp and ground.cpp use VAs likewise)
 constexpr uintptr_t kImageBase = 0x00400000;
@@ -59,7 +67,8 @@ constexpr uintptr_t Addresses::*kAddressFields[] = {
     &Addresses::serverWorld, &Addresses::serverWorldVt, &Addresses::clientWorld, &Addresses::clientWorldVt, &Addresses::pickupVt,
     &Addresses::clientPickupVt, &Addresses::componentVt, &Addresses::soldierVt, &Addresses::firingVt, &Addresses::dropDataVt,
     &Addresses::placedDataVt, &Addresses::pickupType, &Addresses::clientPickupType, &Addresses::update, &Addresses::take, &Addresses::allow,
-    &Addresses::check, &Addresses::useVt, &Addresses::use};
+    &Addresses::check, &Addresses::useVt, &Addresses::use, &Addresses::putInto, &Addresses::copyEntry, &Addresses::undoEntries,
+    &Addresses::mark, &Addresses::placePickup, &Addresses::placeBody, &Addresses::sleepBody, &Addresses::updateEvery};
 static_assert((sizeof(kAddressFields) / sizeof(kAddressFields[0]) + 4) * sizeof(uintptr_t) == sizeof(Addresses), "every address mapped");
 
 // Layouts, as read in the code (the take reads a content entry so at 008AB9D7-008ABBB4; a slot's name so at 00A6D7DB).
@@ -68,6 +77,13 @@ constexpr uint32_t kSegmentNext = 0x18, kSegmentActive = 0x1C;                  
 constexpr uint32_t kClassIdAt = 0x14;                                                       // a type's class id (u16)
 constexpr uint32_t kEntityData = 0x14, kEntityTransform = 0x1C, kEntityFlags = 8;           // bit 0x40000: the indexed transform
 constexpr uint32_t kContentBegin = 0x9C, kContentEnd = 0xA0, kSecondsLeft = 0x10C;          // a ServerPickupEntity's
+constexpr uint32_t kNetwork = 0x84, kContentCap = 0xA4, kPickupBody = 0x120, kPickupFlying = 0x124;  // ... its part for the client, its physics body
+// ... and that somebody let it fall (008B4180, as a soldier's gun becomes a pickup). The client is told so once, with the pickup's first state (its own
+// one's +0x165, 008445A9), and draws such a gun by the pickup's transform as it is, never turned or moved by the gun data's PickupSettings (0084A893).
+// Read in the running game 2026-12-22: 1 on both sides for a fallen soldier's M16A4, 0 for the Stinger the level laid out.
+constexpr uint32_t kPickupDropped = 0x125;
+constexpr uint32_t kBodyRigid = 0xA0, kRigidMotion = 0xE8, kSlotPlace = 0x54, kSlotSleep = 0x78;     // a physics body's rigid body, its motion's type; slots 21, 30
+constexpr uint32_t kSoldierPlayer = 0x108, kSoldierPlayerWeak = 0x330, kPlayerHuman = 0x318;         // the soldier's player as the take finds it (008AB8BF)
 constexpr uint32_t kClientContentBegin = 0xAC, kClientContentEnd = 0xB0, kClientMesh = 0x110;
 constexpr uint32_t kPreferredSlot = 0x84, kTimeToLive = 0x88, kRadius = 0x90, kUnspawnOnPickup = 0x98, kForceSlot = 0x9A, kContentIsStatic = 0x9F,
                    kReplaceAll = 0xA2;                                                      // its data's
@@ -215,6 +231,41 @@ Checks g_useChecks = {kUseCode, static_cast<int>(std::size(kUseCode)), kUseBytes
                       static_cast<int>(std::size(kUseWords))};
 using UseFn = void(__fastcall*)(void* entity, void* edx, void* soldier);  // 008A9440: thiscall, the soldier on the stack, ret 4
 
+// ---- A swap (pickups.h's Put::swap; docs/research/floor-guns.md 7), read in bf3_mem.exe 2026-12-22 ----
+// The take's own filling of a pickup (008ABA59): 008AAED0(this the pickup; the slot's weapon or none, the player's +0x318, the entry's slot, its other
+// slot, the slot it follows, 1) makes an entry of the gun (its blueprint, its fittings, its rounds: 00A6D860, 00A6D780) and copies it onto the end of
+// the content (00857120). Of the pickup it reads the data (+0x14) and the content's vector (+0x9C begin, +0xA0 end, +0xA4 its room), and marks the
+// content changed for the client (0170F140 on +0x84, 4), which does nothing with nobody to tell (+0x8C 0). An entry's fittings are a set of up to seven
+// in the entry itself (00851150), nothing of it anywhere else: copied by 00857120 alone, never by its bytes. 00856D90 undoes a range of them.
+// The mark's bits (the pickup's writer for the client, 0089D890): 1 its place, 4 its content.
+// The pickup's place: its own setTransform 00891510 (its slot 21; marks 1), and its physics body's (+0x120, a DynamicPhysicsEntity, table 020841B8: made
+// by 005DC840 for anything not static), whose pose the pickup's update takes over again: slot 21, 00605130 (005CA770, 005CA480), as the pickup's own
+// start places it (0089D45B) and 00894CC0 moves one from a soldier's update; slot 30, 005C1B60, puts it to sleep or wakes it. A pickup whose body
+// sleeps is updated once in 60 ticks, or never without a time of its own (00894E00): its update switched to every tick again (011953E0) with the move.
+constexpr Code kSwapCode[] = {
+    {0x008AAED0, 618, 0xD2E685F5A7BE44D3ull, "a gun put into a pickup"},
+    {0x00A6D860, 121, 0x23B229278F7431D4ull, "a pickup's entry made of a gun"},
+    {0x00A6D780, 212, 0x84363F2F53AE5AACull, "a pickup's entry made of a gun, its inside"},
+    {0x00857120, 103, 0x1C70AEECE90BB3B3ull, "a pickup's entry copied"},
+    {0x00856D90, 80, 0xAAD65A3395462A6Eull, "a pickup's entries undone"},
+    {0x0170F140, 33, 0x3332D26795DF941Full, "the mark for the client"},
+    {0x0170C890, 186, 0xDD74169F6C929D03ull, "the mark for the client, its inside"},
+    {0x00891510, 30, 0xBBE6E9BED40D1221ull, "the pickup's setTransform"},
+    {0x00605130, 65, 0xE20CD9C63C406980ull, "a physics body's setTransform"},
+    {0x005CA770, 392, 0xA1A847C30842BD95ull, "a physics body's setTransform, its inside"},
+    {0x005CA480, 474, 0xD9C20A01A5639A01ull, "a physics body's setTransform, its rigid body"},
+    {0x005C1B60, 29, 0x5F6353E38020BFBBull, "a physics body put to sleep"},
+    {0x011953E0, 68, 0x3930E7A150F5838Full, "an entity's update switch"},
+};
+Checks g_swapChecks = {kSwapCode, static_cast<int>(std::size(kSwapCode)), nullptr, 0, nullptr, 0};
+using PutIntoFn = void(__fastcall*)(void* pickup, void* edx, void* weapon, int human, int slot, int alt, int linked, int how);  // 008AAED0: ret 0x18
+using CopyEntryFn = void*(__fastcall*)(void* to, void* edx, const void* from);       // 00857120: ret 4
+using UndoEntriesFn = void(__cdecl*)(void* begin, void* end, int tag);               // 00856D90 (its tag never read)
+using MarkFn = void(__fastcall*)(void* network, void* edx, int bits);                // 0170F140: ret 4
+using PlaceFn = void(__fastcall*)(void* self, void* edx, const float* transform16);  // 00891510, 00605130: ret 4, the transform on 16 bytes
+using NumberFn = void(__fastcall*)(void* self, void* edx, int number);               // 005C1B60, 011953E0: ret 4
+constexpr int kMarkContent = 4;
+
 using InteractionFn = void(__fastcall*)(void* component, void* edx, void* input);
 using TakeFn = void(__fastcall*)(void* pickup, void* edx, void* soldier);
 using AllowFn = bool(__fastcall*)(void* pickup, void* edx);
@@ -285,6 +336,8 @@ struct Ask {
     int counts = 0;
     HandOver count[kMostSlots];
     bool done = false, dropped = false;
+    bool put = false;  // the entries' slots given (twoholsters.h): how
+    Put how;
 };
 std::mutex g_askMutex;
 Ask g_ask;
@@ -314,6 +367,32 @@ std::atomic<DWORD> g_useFaultCode{0};
 // (inside its guard): no hand's use of a prompt again this session, by the call or by the key (the game's own key, X held, is the player's).
 std::atomic<int> g_useState{0};
 std::atomic<bool> g_useDead{false};
+// What the swap's checks found (Verify): 0 not looked at yet, -1 not as read, 1 as read. g_swapDead: some of it faulted: no swap of it again this session.
+std::atomic<int> g_swapState{0};
+std::atomic<bool> g_swapDead{false};
+std::atomic<DWORD> g_swapFaultCode{0};
+std::atomic<uint32_t> g_oddBody{0};  // the table of a pickup's body of another kind than read (not moved; said once)
+// Where the gun given up lies now (LiesAt; the render thread writes it, the game's reads it as it goes into its pickup).
+struct Lies {
+    uint32_t entity = 0;
+    float at[12] = {};
+    bool rests = false;
+    unsigned long long when = 0;
+};
+pickrules::SeqLock<Lies> g_liesLock;
+// What became of the guns given up, the newest four (the game's thread writes them, the render thread says them and hands them out: SwapSettled).
+struct Settled {
+    uint32_t swap = 0, request = 0;
+    int result = 0;
+    char why[64] = {}, gun[kName] = {}, taken[kName] = {};
+    float metres = 0.0f, seconds = 0.0f;
+    bool rests = false;
+};
+struct SettledRing {
+    uint32_t count = 0;
+    Settled of[4];
+};
+pickrules::SeqLock<SettledRing> g_settledLock;
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------------
 // The game's thread's own (one thread at a time comes into PlayerTick).
@@ -495,7 +574,7 @@ void CopyName(char* out, const char* name) {
     strncpy_s(out, kName, name ? name : "", _TRUNCATE);
 }
 
-// A blueprint's gun data's PickupSettings: how the client turns and moves it where it lies.
+// A blueprint's gun data's PickupSettings: how the client turns and moves it where the level laid it out.
 void ReadSettings(uint32_t blueprint, Content& c) {
     uint32_t data = 0;
     float offset[3] = {}, rotation[3] = {};
@@ -506,8 +585,117 @@ void ReadSettings(uint32_t blueprint, Content& c) {
     }
 }
 
-// The content of a pickup (begin and end at those offsets of the entity): up to kMostContent entries, and the first with a blueprint.
+// The pickup kept through its take (Put::keep: floorgrab.h shows the gun in the hand by its body): its entity (offered to no hand meanwhile, its time
+// left to it), when, and the render thread's word that its gun is in the hand. Its time then runs out (as any dropped gun's: kSecondsLeft), and the game
+// takes it off the ground.
+std::atomic<uint32_t> g_finishing{0}, g_finishAsked{0};
+// Never by its address alone: another pickup can be made there the tick after it's gone. Written only while this tick's walk of the world has it with the
+// gun it was taken for, where it lay; over the first tick it doesn't. Its time is counted in ticks: a pause menu's seconds are none.
+int g_keptTicks = 0;  // the game's thread alone, as these: the pickup kept
+uint32_t g_keptBlueprint = 0;
+float g_keptAt[3] = {};
+constexpr int kKeptMostTicks = 120;  // 2 s at 60 a second
+void KeepPickup(const Pickup& p) {
+    g_keptTicks = 0;
+    g_keptBlueprint = p.first >= 0 ? p.content[p.first].blueprint : 0;
+    std::memcpy(g_keptAt, p.world + 12, sizeof(g_keptAt));
+    g_finishing.store(p.entity, std::memory_order_relaxed);
+}
+void KeptOver() {
+    g_finishing.store(0, std::memory_order_relaxed), g_finishAsked.store(0, std::memory_order_relaxed), g_keptTicks = 0;
+}
+const Pickup* Walked(uint32_t entity);  // (this tick's walk of the world, below)
+bool InWorld(uint32_t entity, const float* soldierAt);
+bool SwapTick(const float* soldierAt);  // (a swap's, below: the pickup kept isn't to go, it gets the gun given up)
+void FinishTick(const float* soldierAt) {
+    if (SwapTick(soldierAt))
+        return;
+    const uint32_t entity = g_finishing.load(std::memory_order_relaxed);
+    if (!entity || !g_walkedThisTick)
+        return;
+    const Pickup* p = Walked(entity);
+    if (!p && g_walkedTotal > g_walkedCount && InWorld(entity, soldierAt))
+        return;  // (more lie than the walk keeps: there, but not looked at)
+    if (!p || p->first < 0 || p->content[p->first].blueprint != g_keptBlueprint || !(Distance(p->world + 12, g_keptAt) < 3.0f)) {
+        KeptOver();
+        return;
+    }
+    if (g_finishAsked.load(std::memory_order_acquire) != entity && ++g_keptTicks < kKeptMostTicks)
+        return;
+    const float left = 0.01f;
+    Poke(entity + kSecondsLeft, &left, sizeof(left));  // (each tick till the game has let go of it)
+}
+// The take of a pickup with "content is static" set in its data for the call alone: the game then gives the soldier its guns and leaves the pickup as it
+// is, its content and its body (read in 008AB870: neither emptied, nor filled, nor taken off the ground). For a take that puts nothing into it, or a swap
+// whose guns given up are entries of ours already (MakeAside).
+struct KeepBody {
+    explicit KeepBody(uint32_t data) : at(data ? data + kContentIsStatic : 0) {
+        const uint8_t yes = 1;
+        on = at && Read8(at, was) && was == 0 && Poke(at, &yes, 1);
+    }
+    ~KeepBody() {
+        if (on)
+            Poke(at, &was, 1);
+    }
+    KeepBody(const KeepBody&) = delete;
+    KeepBody& operator=(const KeepBody&) = delete;
+    uint32_t at;
+    uint8_t was = 0;
+    bool on = false;
+};
+
+// A take's slots given (Put: twoholsters.h) written into its pickup's entries: each one's slot, no other choice. False (nothing written, why): the
+// pickup's entries or the slot's weapon aren't as the plan saw them. back: what was there, for a take that swaps nothing.
+struct PutBack {
+    uint32_t at[kMostContent] = {};
+    int slot[kMostContent] = {}, alt[kMostContent] = {};
+    int n = 0;
+};
+bool PutSlots(uint32_t entity, const Put& put, const pickrules::Triple* triples, PutBack& back, const char*& why) {
+    uint32_t begin = 0, end = 0;
+    if (put.entries < 1 || put.entries > kMostContent || put.gunSlot < 0 || put.gunSlot >= kMostSlots ||
+        !Read32(entity + kContentBegin, begin) || !Read32(entity + kContentEnd, end) || !begin ||
+        end != begin + kEntrySize * static_cast<uint32_t>(put.entries)) {
+        why = "its content isn't as it was";
+        return false;
+    }
+    if (triples[put.gunSlot].weapon != put.gunSlotWeapon) {
+        why = "your guns' slots changed meanwhile";
+        return false;
+    }
+    for (int i = 0; i < put.entries; ++i) {
+        uint32_t blueprint = 0;
+        back.at[i] = begin + kEntrySize * i;
+        if (!Read32(back.at[i], blueprint) || (blueprint != 0) != put.gun[i] || !ReadInt(back.at[i] + kEntrySlot, back.slot[i]) ||
+            !ReadInt(back.at[i] + kEntryAlt, back.alt[i]) || put.slot[i] < 0 || put.slot[i] >= kMostSlots) {
+            why = "its content isn't as it was";
+            return false;
+        }
+    }
+    const int none = -1;
+    for (int i = 0; i < put.entries; ++i) {
+        Poke(back.at[i] + kEntrySlot, &put.slot[i], sizeof(int));
+        Poke(back.at[i] + kEntryAlt, &none, sizeof(int));
+        back.n = i + 1;
+    }
+    return true;
+}
+void PutSlotsBack(const PutBack& back) {
+    for (int i = 0; i < back.n; ++i) {
+        Poke(back.at[i] + kEntrySlot, &back.slot[i], sizeof(int));
+        Poke(back.at[i] + kEntryAlt, &back.alt[i], sizeof(int));
+    }
+}
+
+// Whether somebody let that pickup's gun fall (kPickupDropped): drawn as its transform has it.
+bool Dropped(uint32_t entity) {
+    uint8_t mark = 0;
+    return entity && Read8(entity + kPickupDropped, mark) && mark != 0;
+}
+
+// The content of a pickup of the server's (begin and end at those offsets of the entity): up to kMostContent entries, and the first with a blueprint.
 void ReadContent(uint32_t entity, uint32_t beginAt, uint32_t endAt, Pickup& p) {
+    const bool turned = !Dropped(entity);
     p.contents = 0;
     p.first = -1;
     uint32_t begin = 0, end = 0;
@@ -528,7 +716,8 @@ void ReadContent(uint32_t entity, uint32_t beginAt, uint32_t endAt, Pickup& p) {
         ReadInt(q + kEntrySpare, c.spare);
         if (c.blueprint) {
             CopyName(c.name, NameOfBlueprint(c.blueprint));
-            ReadSettings(c.blueprint, c);
+            if (turned)
+                ReadSettings(c.blueprint, c);
             if (p.first < 0)
                 p.first = k;
         }
@@ -1039,6 +1228,8 @@ void Policy(ULONGLONG now) {
     }
     for (int i = 0; i < g_walkedCount; ++i) {
         const Pickup& p = g_walked[i];
+        if (p.entity == g_finishing.load(std::memory_order_relaxed))
+            continue;  // (its gun is taken: it goes)
         Known& k = KnownOf(p.entity, now);
         const int policy = seconds == -1 && rank[i] >= kNeverKept ? 0 : seconds;
         const bool inView = haveEye && pickrules::InView(eye.eye, eye.look, p.world + 12);
@@ -1094,13 +1285,269 @@ void AddSwap(const Swap& s, ULONGLONG now) {
     g_ringLock.Write(r);
 }
 
-// A content entry made from a slot's gun (its blueprint's name and PickupSettings: static data).
-void ContentOfSlot(const Slot& slot, int index, Content& c) {
+// A content entry made from a slot's gun, as that pickup had it (its blueprint's name and PickupSettings: static data).
+void ContentOfSlot(const Slot& slot, int index, uint32_t pickup, Content& c) {
     c = Content{};
     c.blueprint = slot.blueprint;
     c.slot = index;
     CopyName(c.name, slot.name);
-    ReadSettings(slot.blueprint, c);
+    if (!Dropped(pickup))
+        ReadSettings(slot.blueprint, c);
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------------------------------
+// The game's thread: a swap, the gun given up (Put::swap, kSwapCode).
+//
+// The game's take of a pickup for a slot with a gun in it empties the pickup, puts that gun into it and tells the client: the taken gun's body is gone
+// from the ground before the soldier's own is drawn, and the one given up lies where the taken one lay, away from where it was let go of. A swap's
+// pickup is left as it is over the take instead (KeepBody), the guns it gives up made its entries first, by the game's own function, in a made-up pickup
+// of ours ("aside": all that function reads of one). At FinishTake they go into the real one by the game's own copy, the client told, and the pickup is
+// put where the gun lies.
+
+struct Aside {
+    bool on = false;
+    uint32_t entity = 0, swap = 0, request = 0, gun = 0;  // its pickup, the swap's serial and its request's, the blueprint of the gun given up
+    int entries = 0, ticks = 0;
+    bool lies = false, rests = false;                     // Put's, as the hand asked
+    float at[12] = {};
+    char gunName[kName] = {}, takenName[kName] = {};
+    ULONGLONG took = 0;
+};
+Aside g_aside;                              // one at a time
+std::atomic<bool> g_asideWaits{false};      // g_aside.on, for a look with nothing held
+alignas(16) uint8_t g_asideEntries[kMostContent * kEntrySize];
+alignas(16) uint8_t g_asidePickup[0x140];
+alignas(16) float g_placeAt[16];
+SettledRing g_settledScratch;
+constexpr int kAsideMostTicks = 180;        // 3 s at 60 a second (the render thread asks 2.5 s on at the latest)
+constexpr float kMostMoved = 100.0f;        // m
+
+uint32_t AddressOf(const void* p) {
+    return static_cast<uint32_t>(reinterpret_cast<uintptr_t>(p));
+}
+bool SwapOn() {
+    return g_swapState.load(std::memory_order_relaxed) == 1 && !g_swapDead.load(std::memory_order_relaxed);
+}
+void SwapFaulted(DWORD code) {
+    g_swapFaultCode.store(code ? code : 1, std::memory_order_relaxed);
+    g_swapDead.store(true, std::memory_order_relaxed);
+}
+
+// The game's own functions, each guarded: false a fault.
+bool MakeAsideGuarded(const uint32_t* weapon, const int* slot, const int* linked, int n, int human, DWORD& fault) {
+    DWORD code = 0;
+    __try {
+        for (int i = 0; i < n; ++i)
+            reinterpret_cast<PutIntoFn>(g_at.putInto)(g_asidePickup, nullptr, reinterpret_cast<void*>(weapon[i]), human, slot[i], -1, linked[i], 1);
+        return true;
+    } __except (code = GetExceptionCode(), EXCEPTION_EXECUTE_HANDLER) {
+        fault = code;
+        return false;
+    }
+}
+// The pickup's entries undone, as its take does (008AB91D), and ours copied in.
+bool PutInGuarded(uint32_t entity, uint32_t begin, uint32_t end, int n, DWORD& fault) {
+    DWORD code = 0;
+    __try {
+        uint32_t* const at = reinterpret_cast<uint32_t*>(entity + kContentEnd);
+        reinterpret_cast<UndoEntriesFn>(g_at.undoEntries)(reinterpret_cast<void*>(begin), reinterpret_cast<void*>(end), 0);
+        *at = begin;
+        for (int i = 0; i < n; ++i) {
+            reinterpret_cast<CopyEntryFn>(g_at.copyEntry)(reinterpret_cast<void*>(begin + kEntrySize * i), nullptr, g_asideEntries + kEntrySize * i);
+            *at = begin + kEntrySize * (i + 1);
+        }
+        return true;
+    } __except (code = GetExceptionCode(), EXCEPTION_EXECUTE_HANDLER) {
+        fault = code;
+        return false;
+    }
+}
+bool PlaceGuarded(uint32_t entity, uint32_t body, bool asleep, DWORD& fault) {
+    DWORD code = 0;
+    __try {
+        if (body) {
+            reinterpret_cast<PlaceFn>(g_at.placeBody)(reinterpret_cast<void*>(body), nullptr, g_placeAt);
+            reinterpret_cast<NumberFn>(g_at.sleepBody)(reinterpret_cast<void*>(body), nullptr, asleep ? 1 : 0);
+        }
+        reinterpret_cast<PlaceFn>(g_at.placePickup)(reinterpret_cast<void*>(entity), nullptr, g_placeAt);
+        reinterpret_cast<NumberFn>(g_at.updateEvery)(reinterpret_cast<void*>(entity), nullptr, 1);
+        return true;
+    } __except (code = GetExceptionCode(), EXCEPTION_EXECUTE_HANDLER) {
+        fault = code;
+        return false;
+    }
+}
+bool MarkGuarded(uint32_t entity, int bits, DWORD& fault) {
+    DWORD code = 0;
+    __try {
+        reinterpret_cast<MarkFn>(g_at.mark)(reinterpret_cast<void*>(entity + kNetwork), nullptr, bits);
+        return true;
+    } __except (code = GetExceptionCode(), EXCEPTION_EXECUTE_HANDLER) {
+        fault = code;
+        return false;
+    }
+}
+
+// The guns of the slots the take will empty, as the entries it would put into its pickup (their slots as the plan has them, their rounds as they are
+// now: the mod's counts written already), while they're still there. False: none made (the game's own swap then).
+bool MakeAside(uint32_t data, uint32_t soldier, const Put& put, const Pickup& content, const pickrules::Triple* triples) {
+    uint32_t player = 0, weak = 0;
+    uint8_t human = 0;
+    if (!data || content.contentsAll != put.entries || put.entries < 1 || put.entries > kMostContent || !Read32(soldier + kSoldierPlayer, player))
+        return false;
+    if (!player && Read32(soldier + kSoldierPlayerWeak, weak) && weak && Read32(weak, weak) && weak)
+        player = weak - 8;
+    if (!player || !Read8(player + kPlayerHuman, human))
+        return false;
+    uint32_t weapon[kMostContent] = {};
+    int linked[kMostContent] = {};
+    for (int i = 0; i < put.entries; ++i)
+        weapon[i] = triples[put.slot[i]].weapon, linked[i] = content.content[i].linkedSlot;
+    const uint32_t begin = AddressOf(g_asideEntries), full = begin + kEntrySize * put.entries, room = begin + sizeof(g_asideEntries);
+    std::memset(g_asidePickup, 0, sizeof(g_asidePickup));
+    std::memcpy(g_asidePickup + kEntityData, &data, sizeof(data));
+    std::memcpy(g_asidePickup + kContentBegin, &begin, sizeof(begin));
+    std::memcpy(g_asidePickup + kContentEnd, &begin, sizeof(begin));
+    std::memcpy(g_asidePickup + kContentCap, &room, sizeof(room));
+    DWORD fault = 0;
+    if (!MakeAsideGuarded(weapon, put.slot, linked, put.entries, human, fault)) {
+        SwapFaulted(fault);
+        return false;
+    }
+    uint32_t made = 0;
+    std::memcpy(&made, g_asidePickup + kContentEnd, sizeof(made));
+    bool good = made == full;
+    for (int i = 0; i < put.entries && good; ++i) {
+        uint32_t blueprint = 0;
+        std::memcpy(&blueprint, g_asideEntries + kEntrySize * i, sizeof(blueprint));
+        good = blueprint == triples[put.slot[i]].blueprint;
+    }
+    return good;
+}
+
+void Settle(const Aside& a, int result, const char* why, float metres, bool rests) {
+    SettledRing& r = g_settledScratch;
+    Settled& s = r.of[r.count % std::size(r.of)];
+    s = Settled{};
+    s.swap = a.swap, s.request = a.request, s.result = result;
+    strncpy_s(s.why, why ? why : "", _TRUNCATE);
+    CopyName(s.gun, a.gunName), CopyName(s.taken, a.takenName);
+    s.metres = metres, s.seconds = static_cast<float>(Age(GetTickCount64(), a.took)) / 1000.0f, s.rests = rests;
+    ++r.count;
+    g_settledLock.Write(r);
+}
+void AsideOver() {
+    g_aside = Aside{};  // (its entries hold nothing outside themselves: written over by the next)
+    g_asideWaits.store(false, std::memory_order_relaxed);
+}
+
+// The pickup put where its gun, drawn as the client draws one lying, lies as the hand let go of it: its body first, then itself. False: left where it is
+// (why). (Seen in the game 2026-12-22, build 51, the settings' quarter turn taken off for a soldier's drop too: every gun given up stood on its edge, its
+// body in the floor or the table's top, and within 2 s fell over, sank for up to 0.8 s or fell through the table.)
+bool MovePickup(const Aside& a, const char*& why, float& metres, bool& rests) {
+    Lies now;
+    float at[12];
+    std::memcpy(at, a.at, sizeof(at));
+    rests = a.rests;
+    bool lies = a.lies;
+    if (g_liesLock.Read(now) && now.entity == a.entity && now.when >= a.took && Age(GetTickCount64(), now.when) < kStaleMs) {
+        std::memcpy(at, now.at, sizeof(at));
+        rests = now.rests, lies = true;
+    }
+    Content gun;
+    if (!Dropped(a.entity))
+        ReadSettings(a.gun, gun);
+    float was[16];
+    if (!lies || !ReadTransform(a.entity, was) || !pickrules::PickupFor(at, gun.offset, gun.rotation, g_placeAt)) {
+        why = "where it lies isn't known";
+        return false;
+    }
+    for (int r = 0; r < 4; ++r)
+        g_placeAt[4 * r + 3] = was[4 * r + 3];
+    metres = Distance(was + 12, g_placeAt + 12);
+    if (!(metres <= kMostMoved)) {
+        why = "it's too far away";
+        return false;
+    }
+    uint32_t body = 0, table = 0, place = 0, sleep = 0, rigid = 0;
+    uint8_t motion = 0, flying = 0;
+    if (!Read32(a.entity + kPickupBody, body) || !Read8(a.entity + kPickupFlying, flying) || (!body && flying)) {
+        why = "the pickup is still on its way";
+        return false;
+    }
+    if (body) {
+        if (!Read32(body, table) || table < g_at.rdataFrom || table >= g_at.rdataTo || !Read32(table + kSlotPlace, place) || place != g_at.placeBody ||
+            !Read32(table + kSlotSleep, sleep) || sleep != g_at.sleepBody || !Read32(body + kBodyRigid, rigid) || !rigid) {
+            g_oddBody.store(table ? table : 1, std::memory_order_relaxed);
+            why = "its body is of a kind not read";
+            return false;
+        }
+        if (!Read8(rigid + kRigidMotion, motion) || motion == 5) {
+            why = "its body never moves";
+            return false;
+        }
+    }
+    DWORD fault = 0;
+    if (body && rests)
+        g_placeAt[13] += floorswap::kUp;  // (and awake: it settles by itself on what the game's own things lie on there)
+    if (!PlaceGuarded(a.entity, body, false, fault)) {
+        SwapFaulted(fault);
+        why = "a fault";
+        return false;
+    }
+    return true;
+}
+
+// The guns given up into their pickup now, whatever they wait for, and it where they lie. In none: it's gone, or another gun is in it by now.
+void SwapNow(const float* soldierAt) {
+    const Aside a = g_aside;
+    Pickup p;
+    uint32_t vtable = 0, begin = 0, end = 0, room = 0;
+    const char* why = "";
+    float metres = 0.0f;
+    bool rests = false;
+    int result = -1;
+    if (!InWorld(a.entity, soldierAt) || !Read32(a.entity, vtable) || vtable != g_at.pickupVt || !ReadPickup(a.entity, soldierAt, p)) {
+        why = "that pickup is gone";
+    } else if (p.first < 0 || p.content[p.first].blueprint != g_keptBlueprint || !(Distance(p.world + 12, g_keptAt) < 3.0f)) {
+        why = "another gun is in that pickup now";
+    } else if (!Read32(a.entity + kContentBegin, begin) || !Read32(a.entity + kContentEnd, end) || !Read32(a.entity + kContentCap, room) || !begin ||
+               end < begin || room < end || room - begin < kEntrySize * static_cast<uint32_t>(a.entries)) {
+        why = "that pickup's content isn't as it was";
+    } else {
+        DWORD fault = 0;
+        if (!PutInGuarded(a.entity, begin, end, a.entries, fault)) {
+            SwapFaulted(fault);
+            why = "a fault";
+        } else {
+            if (p.timeToLive > 0.0f)
+                Poke(a.entity + kSecondsLeft, &p.timeToLive, sizeof(float));  // (its time from now, as the take gives it)
+            result = MovePickup(a, why, metres, rests) ? 1 : 2;
+            if (!MarkGuarded(a.entity, kMarkContent, fault))
+                SwapFaulted(fault);
+        }
+    }
+    Settle(a, result, why, metres, rests);
+    AsideOver();
+    KeptOver();
+}
+
+// Each tick: true while the pickup kept is a swap's (its gun given up goes in once the hand has done with the taken one's body, FinishTake, or 3 s on).
+bool SwapTick(const float* soldierAt) {
+    if (!g_aside.on)
+        return false;
+    if (++g_aside.ticks >= kAsideMostTicks || g_finishAsked.load(std::memory_order_acquire) == g_aside.entity)
+        SwapNow(soldierAt);
+    return true;
+}
+
+// Another life, or another world: nothing of the game's touched.
+void ForgetAside() {
+    if (!g_aside.on)
+        return;
+    Settle(g_aside, -1, "another life", 0.0f, false);
+    AsideOver();
+    KeptOver();
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------------
@@ -1169,6 +1616,8 @@ void ServeAsk(const Ask& a, uint32_t comp, uint32_t soldier, const float* soldie
         why = "too late";
     else if (!p || (p->first >= 0 && p->content[p->first].blueprint != a.blueprint))
         why = "not there any more";
+    else if (g_aside.on && g_aside.entity == a.entity)
+        why = "the gun given up for it is on its way into it";
     else if (!p->allowed)
         why = "the game doesn't allow it now";
     else if (p->first < 0)
@@ -1199,6 +1648,9 @@ void ServeAsk(const Ask& a, uint32_t comp, uint32_t soldier, const float* soldie
             why = "it wouldn't let you take it from there now";
         }
     }
+    PutBack putBack;
+    if (!why && a.put)
+        PutSlots(a.entity, a.how, triples, putBack, why);  // (twoholsters.h: the slot its gun goes into)
     if (why) {
         Serve(a.serial, -1, why);
         return;
@@ -1246,12 +1698,28 @@ void ServeAsk(const Ask& a, uint32_t comp, uint32_t soldier, const float* soldie
         ReadInt(t.slots[takenSlot].firing + kFiringLoaded, loadedBefore);
         ReadInt(t.slots[takenSlot].firing + kFiringSpare, spareBefore);
     }
+    // A swap: the guns it gives up made entries of ours while they're still in their slots, the pickup left as it is over the take. (One of an earlier
+    // swap still waiting goes into its own pickup first.) Its body not wanted, or not to be had: the game's own swap, and the pickup moved after it.
+    if (g_aside.on)
+        SwapNow(soldierAt);
+    const bool full = a.put && triples[a.how.gunSlot].weapon, swap = full && a.how.swap && SwapOn();
+    const bool canKeep = a.put && a.how.keep && !g_finishing.load(std::memory_order_relaxed);
+    bool aside = swap && canKeep && MakeAside(data, soldier, a.how, now0, triples);
     uint8_t flags = 0;
     Read8(comp + kComponentFlags, flags);
     flags |= kFlagTaken;
     Poke(comp + kComponentFlags, &flags, 1);
     DWORD fault = 0;
-    if (!TakeGuarded(a.entity, soldier, fault)) {
+    bool took = false, keptBody = false;
+    {
+        const KeepBody kept(canKeep && (aside || (!full && p->timeToLive > 0.0f)) ? data : 0);
+        keptBody = kept.on;  // (its body stays till FinishTake)
+        aside = aside && kept.on;
+        took = TakeGuarded(a.entity, soldier, fault);
+    }
+    if (keptBody && took)
+        KeepPickup(*p);
+    if (!took) {
         g_takesDead.store(true, std::memory_order_relaxed);
         g_takeFaultCode.store(fault ? fault : 1, std::memory_order_relaxed);
         Serve(a.serial, -1, "the game's take faulted");
@@ -1265,6 +1733,10 @@ void ServeAsk(const Ask& a, uint32_t comp, uint32_t soldier, const float* soldie
     if (!pickrules::Landed(triples, tAfter, kMostSlots, takenSlot, loadedBefore, spareBefore, loadedAfter, spareAfter)) {
         for (int i = 0; i < writes; ++i)
             Poke(written[i].firing + kFiringLoaded, &written[i].old, sizeof(int));
+        if (InWorld(a.entity, soldierAt))
+            PutSlotsBack(putBack);
+        if (keptBody)
+            KeptOver();
         Serve(a.serial, -1, "the game swapped nothing");
         return;
     }
@@ -1280,8 +1752,30 @@ void ServeAsk(const Ask& a, uint32_t comp, uint32_t soldier, const float* soldie
     }
     FillSlots(s, t.slots, after, triples, tAfter, takenSlot);
     s.removed = !InWorld(a.entity, soldierAt);
+    s.bodyKept = keptBody;
     s.serial = ++g_swapSerial;
     s.at = now;
+    if (swap && SwapOn() && !s.removed && (aside || !keptBody)) {
+        Aside g;
+        g.entity = a.entity, g.swap = s.serial, g.request = a.serial, g.gun = triples[a.how.gunSlot].blueprint, g.entries = a.how.entries;
+        g.lies = a.how.lies, g.rests = a.how.rests, g.took = GetTickCount64();
+        std::memcpy(g.at, a.how.at, sizeof(g.at));
+        CopyName(g.gunName, t.slots[a.how.gunSlot].name), CopyName(g.takenName, s.taken.name);
+        if (aside) {
+            if (p->timeToLive > 0.0f)
+                Poke(a.entity + kSecondsLeft, &p->timeToLive, sizeof(float));  // (never run out with them on their way)
+            g.on = true;
+            g_aside = g;
+            g_asideWaits.store(true, std::memory_order_relaxed);
+            s.stays = true;
+        } else {
+            const char* whyNot = "";
+            float metres = 0.0f;
+            bool rests = false;
+            s.stays = MovePickup(g, whyNot, metres, rests);  // (the take put its gun in and marked it: both reach the client together)
+            Settle(g, s.stays ? 1 : 2, whyNot, metres, rests);
+        }
+    }
     AddSwap(s, now);
     std::memcpy(t.slots, after, sizeof(after));
     Serve(a.serial, 1, "");
@@ -1301,6 +1795,7 @@ void PlayerTick(uint32_t comp, uint32_t soldier, const Before& b, LONGLONG befor
     Read32(g_at.serverWorld, world);
     if (soldier != g_lastSoldier || world != g_lastWorld) {
         DropTables();
+        ForgetAside();
         g_lastSoldier = soldier, g_lastWorld = world;
     }
     Tick& t = g_tickScratch;
@@ -1348,7 +1843,7 @@ void PlayerTick(uint32_t comp, uint32_t soldier, const Before& b, LONGLONG befor
                 ReadTransform(s.entity, s.world);
                 for (int i = 0; i < s.changed; ++i)
                     if (s.came[i][0]) {
-                        ContentOfSlot(t.slots[s.slot[i]], s.slot[i], s.taken);
+                        ContentOfSlot(t.slots[s.slot[i]], s.slot[i], s.entity, s.taken);
                         break;
                     }
                 uint32_t data = 0;
@@ -1368,7 +1863,7 @@ void PlayerTick(uint32_t comp, uint32_t soldier, const Before& b, LONGLONG befor
     const bool reaching = reachingAt && Age(now, reachingAt) < kStaleMs;
     const bool asking = g_askPosted.load(std::memory_order_acquire) > g_servedSerial;
     const bool takeLine = g_takeWanted.load(std::memory_order_relaxed);
-    const bool everyTick = reaching || asking || takeLine;
+    const bool everyTick = reaching || asking || takeLine || g_finishing.load(std::memory_order_relaxed);
     const bool policy = g_seconds.load(std::memory_order_relaxed) != 0 || g_unseen.load(std::memory_order_relaxed) ||
                         (g_ownSeconds.load(std::memory_order_relaxed) != 0 && OwnCount() > 0);
     const bool slowly = policy || g_logLevel.load(std::memory_order_relaxed) > 0;
@@ -1418,7 +1913,8 @@ void PlayerTick(uint32_t comp, uint32_t soldier, const Before& b, LONGLONG befor
             t.gameTargetEntries = p.contents;
             t.gameTargetEntriesAll = p.contentsAll;
             for (int c = 0; c < p.contents && c < kMostContent; ++c)
-                t.gameTargetSlot[c] = p.content[c].slot, t.gameTargetGun[c] = p.content[c].blueprint != 0;
+                t.gameTargetSlot[c] = p.content[c].slot, t.gameTargetGun[c] = p.content[c].blueprint != 0, t.gameTargetAlt[c] = p.content[c].altSlot,
+                t.gameTargetLinked[c] = p.content[c].linkedSlot;
             uint32_t data = 0, dataVt = 0;
             if (Read32(target + kEntityData, data) && data) {
                 t.gameTargetReplaceAll = Flag(data + kReplaceAll);
@@ -1450,6 +1946,7 @@ void PlayerTick(uint32_t comp, uint32_t soldier, const Before& b, LONGLONG befor
         }
     }
 
+    FinishTick(soldierAt);
     // A request (busy: the next tick). Never in the tick a use was served: a use's scene may change the slots its take was read for.
     if (asking && !usedNow) {
         std::unique_lock lock(g_askMutex, std::try_to_lock);
@@ -1489,11 +1986,36 @@ void PlayerTick(uint32_t comp, uint32_t soldier, const Before& b, LONGLONG befor
     pickparts::GameTick(now);  // (nothing unless its hooks are in: build\pickups.txt "parts")
 }
 
+// Pickups went off with a gun given up still on its way (no tick comes any more): into its pickup now.
+void SwapAlone() {
+    if (!g_asideWaits.load(std::memory_order_relaxed))
+        return;
+    const Inside inside{};
+    if (!inside.in || !g_aside.on)
+        return;
+    uint32_t world = 0;
+    float soldierAt[3] = {};
+    Read32(g_at.serverWorld, world);
+    if (world != g_lastWorld)
+        ForgetAside();
+    else if (SoldierAt(g_lastSoldier, soldierAt))
+        SwapNow(soldierAt);
+}
+
 // The player's soldier, and the same object the client made it from (a computer-controlled soldier's component costs one read).
 bool IsPlayer(uint32_t soldier) {
     uint32_t vtable = 0, data = 0;
     return soldier == g_player.load(std::memory_order_relaxed) && Read32(soldier, vtable) && vtable == g_at.soldierVt &&
            Read32(soldier + 0x14, data) && data && data == g_playerData.load(std::memory_order_relaxed);
+}
+
+// Whether the game's own target is a prompt on its Fire (a guard to stab: the knife's stab stands aside). Read here, dropped guns off too.
+bool FirePrompt(uint32_t comp) {
+    const uint32_t entity = g_useState.load(std::memory_order_relaxed) >= 1 ? TargetHeld(comp) : 0;
+    uint32_t vtable = 0, data = 0;
+    int action = -1;
+    return entity && Read32(entity, vtable) && vtable == g_at.useVt && Read32(entity + kEntityData, data) && data && ReadInt(data + kUseAction, action) &&
+           action == usepoint::kActionFire;
 }
 
 void __fastcall InteractionHook(void* component, void* edx, void* input) {
@@ -1510,8 +2032,28 @@ void __fastcall InteractionHook(void* component, void* edx, void* input) {
     g_original(component, edx, input);
     if (player)
         PlayerTick(comp, soldier, b, t1.QuadPart - t0.QuadPart);  // never throws; guarded inside
-    else if (!g_live.load(std::memory_order_relaxed))
+    else if (!g_live.load(std::memory_order_relaxed)) {
+        SwapAlone();
         pickparts::GameTick(GetTickCount64());  // (pickups off or the player dead: no PlayerTick, but parts still held go at their tick)
+    }
+    // The level fixes (levelfix.h; the door on by default), for the player's soldier on this, the server's, thread, dropped guns on or off.
+    if (levelfix::Wanted()) {
+        uint32_t own = player ? soldier : 0;
+        if (own || (Read32(comp + kComponentSoldier, own) && own && IsPlayer(own)))
+            levelfix::GameTick(own);
+    }
+    // The knife's stab that kills (stabkill.h; weapon.txt "knifestab"), the same way.
+    if (stabkillrun::Wanted()) {
+        uint32_t own = player ? soldier : 0;
+        if (own || (Read32(comp + kComponentSoldier, own) && own && IsPlayer(own)))
+            stabkillrun::GameTick(own, FirePrompt(comp));
+    }
+    // The loose things a hand pushes or carries (loosepush.h; weapon.txt "loosegrab 1"), the same way.
+    if (loosepushrun::Wanted()) {
+        uint32_t own = player ? soldier : 0;
+        if (own || (Read32(comp + kComponentSoldier, own) && own && IsPlayer(own)))
+            loosepushrun::GameTick();
+    }
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------------
@@ -1550,7 +2092,9 @@ bool g_haveTick = false, g_haveCensus = false;
 uint32_t g_swapsSaid = 0, g_servedSaid = 0;
 bool g_firstTickSaid = false;
 int g_faultsSaid = 0;
-bool g_takeFaultSaid = false, g_badGateSaid = false;
+bool g_takeFaultSaid = false, g_badGateSaid = false, g_swapFaultSaid = false;
+SettledRing g_settled;
+uint32_t g_oddBodySaid = 0;
 uint32_t g_raisedSaid = 0, g_heldSaid = 0;
 ULONGLONG g_lastLog = 0, g_lastRaiseSay = 0, g_lastNames = 0;
 uint32_t g_frameSoldier = 0, g_frameWorld = 0;
@@ -1852,6 +2396,7 @@ bool ImageRanges() {
 }
 
 void VerifyUse();
+void VerifySwap();
 
 bool Verify() {
     if (!gamebuild::Known())  // a bf3.exe the mod has no table for: never verified, nothing hooked (said once at the start)
@@ -1911,6 +2456,7 @@ bool Verify() {
     Log("Pickups: the game's code is as read (its interaction update, its take, its checks of a pickup, AllowPickup, the pickup's countdown, the "
         "world's lists, the client's pose of a dropped gun)");
     VerifyUse();
+    VerifySwap();
     return true;
 }
 
@@ -1957,6 +2503,17 @@ void VerifyUse() {
     }
     g_useState.store(2, std::memory_order_relaxed);
     Log("Pickups: scripted use points: the game's use of one and its call are as read: a hand's use of a prompt is the game's own");
+}
+
+// The swap's code (g_swapChecks), once the pickups' own is as read. Not as read: said once, and a swap is the game's own, as before.
+void VerifySwap() {
+    char why[200];
+    const bool good = ChecksPass(g_swapChecks, true, why, sizeof(why));
+    g_swapState.store(good ? 1 : -1, std::memory_order_relaxed);
+    if (good)
+        Log("Pickups: a gun given up for another off the floor stays where you let go of it (floorswap): the game's code for it is as read");
+    else
+        Log("Pickups: a gun given up for another off the floor: %s isn't as read: it goes where the taken one lay, the game's way (floorswap off)", why);
 }
 
 bool HookOne() {
@@ -2009,7 +2566,7 @@ void SaySwap(const Swap& s) {
     SayNames(line, sizeof(line), used, s.came, s.slot, s.changed, true);
     Append(line, sizeof(line), used, "; ");
     SayNames(line, sizeof(line), used, s.went, s.slot, s.changed, false);
-    Append(line, sizeof(line), used, s.byHand ? " into its place, where it lay" : " into its place");
+    Append(line, sizeof(line), used, s.stays ? " given up, staying where you let go of it" : s.byHand ? " into its place, where it lay" : " into its place");
     if (s.removed)
         Append(line, sizeof(line), used, ", and it went with the take");
     if (s.forceSlot)
@@ -2246,6 +2803,34 @@ void SayFaults() {
         g_takeFaultSaid = true;
         Log("Pickups: the game's take faulted (exception %08lX): no more takes this session", code);
     }
+    if (const DWORD code = g_swapFaultCode.load(std::memory_order_relaxed); code && !g_swapFaultSaid) {
+        g_swapFaultSaid = true;
+        Log("Pickups: putting a gun given up where you let go of it faulted (exception %08lX): the game's own swap from now on this session (floorswap off)", code);
+    }
+    if (const uint32_t table = g_oddBody.load(std::memory_order_relaxed); table && table != g_oddBodySaid) {
+        g_oddBodySaid = table;
+        Log("Pickups: a pickup's body is of a kind not read (its table %08X): it isn't moved, the gun given up lies where the taken one lay", table);
+    }
+}
+
+// What became of each gun given up in a swap, once.
+void SaySettled() {
+    static SettledRing now;  // (the render thread alone: off its stack)
+    if (!g_settledLock.seq.load(std::memory_order_relaxed) || !g_settledLock.Read(now) || now.count == g_settled.count)
+        return;
+    const uint32_t most = static_cast<uint32_t>(std::size(now.of));
+    for (uint32_t i = now.count - std::min(now.count - g_settled.count, most); i < now.count; ++i) {
+        const Settled& s = now.of[i % most];
+        if (s.result == 1)
+            Log("Pickups: your %s lies where you let go of it, in the game's own pickup (#%u): moved %.2f m from where the %s lay, %.2f s after the take%s",
+                Nice(s.gun), s.request, s.metres, Nice(s.taken), s.seconds, s.rests ? "" : ", not at rest yet");
+        else if (s.result == 2)
+            Log("Pickups: your %s lies where the %s lay, in the game's own pickup (#%u), %.2f s after the take: %s", Nice(s.gun), Nice(s.taken), s.request,
+                s.seconds, s.why);
+        else
+            Log("Pickups: your %s given up for the %s (#%u) went into no pickup: %s", Nice(s.gun), Nice(s.taken), s.request, s.why);
+    }
+    g_settled = now;
 }
 
 void SayPolicyDoings(ULONGLONG now) {
@@ -2348,12 +2933,16 @@ void OnFrame() {
     }
 
     // The checks once a level is up, the hook right after them (not before pickups.txt has been read once: it may say "off").
-    if (g_fileRead && g_levelNow != 0 && !g_failed && !g_verified)
+    // (The level fixes, levelfixrun.h, want the same hook, with dropped guns off too.)
+    const bool hookWanted = g_levelNow != 0 || levelfix::Wanted() || stabkillrun::Wanted() || loosepushrun::Wanted();
+    if (g_fileRead && hookWanted && !g_failed && !g_verified)
         Verify();
-    if (g_fileRead && g_levelNow != 0 && g_verified && !g_hooked && !g_failed)
-        HookOne();
+    if (g_fileRead && hookWanted && g_verified && !g_hooked && !g_failed && HookOne() && g_levelNow == 0)
+        Log("Pickups: off, but that hook is in all the same, for %s%s%s: nothing of dropped guns is done in it",
+            stabkillrun::Wanted() ? "the knife's stab (weapon.txt \"knifestab 0\" leaves it out)" : "",
+            stabkillrun::Wanted() && levelfix::Wanted() ? " and " : "", levelfix::Wanted() ? "the level fixes" : stabkillrun::Wanted() ? "" : "the loose things a hand pushes (weapon.txt \"loosegrab 1\")");
     g_live.store(g_hooked && g_verified && !g_dead.load(std::memory_order_relaxed) && g_levelNow != 0, std::memory_order_relaxed);
-    pickparts::OnFrame(now, g_levelNow, g_file.parts, g_verified);  // a dropped gun's attachments (parts 0 or no line: nothing)
+    pickparts::OnFrame(now, g_levelNow, g_file.parts < 0 ? pickparts::kByDefault : g_file.parts, g_verified);  // a dropped gun's attachments ("parts 0": nothing)
     if (!g_live.load(std::memory_order_relaxed)) {
         g_haveTick = g_haveCensus = false;
         if (g_waiting && now - g_waitingAt > kUnansweredMs) {
@@ -2391,6 +2980,7 @@ void OnFrame() {
         SaySwap(s);
         ammo::Swapped(s);
     }
+    SaySettled();
 
     // The request: its outcome (not while this frame's swaps are behind the tick: ammo hears of a swap before TakeOpen goes down), or dropped
     // when nobody serves it.
@@ -2474,7 +3064,7 @@ int Reachable(const float* eyeWorld, float within, Reach* out, int most) {
     int n = 0;
     for (int i = 0; i < g_census.count; ++i) {
         const Pickup& p = g_census.pickup[i];
-        if (!p.allowed || !p.eligible || p.first < 0 || p.keepsNoPlace)
+        if (!p.allowed || !p.eligible || p.first < 0 || p.keepsNoPlace || p.entity == g_finishing.load(std::memory_order_relaxed))
             continue;
         const float d = Distance(p.world + 12, eyeWorld);
         if (!(d <= within))
@@ -2497,7 +3087,8 @@ int Reachable(const float* eyeWorld, float within, Reach* out, int most) {
         r.entries = std::min(p.contents, kMostContent);
         r.entriesAll = p.contentsAll;
         for (int e = 0; e < r.entries; ++e)
-            r.entrySlot[e] = p.content[e].slot, r.entryGun[e] = p.content[e].blueprint != 0;
+            r.entrySlot[e] = p.content[e].slot, r.entryGun[e] = p.content[e].blueprint != 0, r.entryAlt[e] = p.content[e].altSlot,
+            r.entryLinked[e] = p.content[e].linkedSlot;
         r.replaceAll = p.replaceAll;
         r.unspawnOrStatic = p.unspawnOnPickup || p.contentIsStatic;
         r.kind = p.kind;
@@ -2514,7 +3105,7 @@ int Reachable(const float* eyeWorld, float within, Reach* out, int most) {
     return kept;
 }
 
-uint32_t RequestTake(uint32_t entity, uint32_t blueprint, int side, const char** why) {
+uint32_t RequestTake(uint32_t entity, uint32_t blueprint, int side, const char** why, const Put* put) {
     auto no = [why](const char* reason) -> uint32_t {
         if (why)
             *why = reason;
@@ -2545,7 +3136,7 @@ uint32_t RequestTake(uint32_t entity, uint32_t blueprint, int side, const char**
     // naming slot 0 went into 1, 2026-11-13), and the gun there would go with its hidden round in it. One that stays gets its count back (ServeAsk).
     Ask a;
     for (int s = 0; s < kMostSlots; ++s) {
-        bool named = p->replaceAll || s == 0 || s == 1;
+        bool named = p->replaceAll || s == 0 || s == 1 || (put && s == put->gunSlot);
         for (int c = 0; c < p->contents && !named; ++c)
             named = p->content[c].slot == s;
         if (!named || !g_tick.slots[s].weapon)
@@ -2560,6 +3151,9 @@ uint32_t RequestTake(uint32_t entity, uint32_t blueprint, int side, const char**
     a.blueprint = blueprint;
     a.side = side;
     a.at = GetTickCount64();
+    a.put = put != nullptr;
+    if (put)
+        a.how = *put;
     g_takeOpen.store(true, std::memory_order_relaxed);  // before it's posted: ammo writes nothing to the player's weapons from now
     {
         std::lock_guard lock(g_askMutex);
@@ -2571,6 +3165,36 @@ uint32_t RequestTake(uint32_t entity, uint32_t blueprint, int side, const char**
     if (why)
         *why = "";
     return a.serial;
+}
+
+void FinishTake(uint32_t entity) {
+    if (entity && g_finishing.load(std::memory_order_relaxed) == entity)
+        g_finishAsked.store(entity, std::memory_order_release);
+}
+
+bool SwapReady() {
+    return SwapOn();
+}
+
+void LiesAt(uint32_t entity, const float* world12, bool rests) {
+    if (!entity || !world12)
+        return;
+    Lies l;
+    l.entity = entity, l.rests = rests, l.when = GetTickCount64();
+    std::memcpy(l.at, world12, sizeof(l.at));
+    g_liesLock.Write(l);
+}
+
+int SwapSettled(uint32_t swap, const char** why) {
+    if (why)
+        *why = "";
+    for (const Settled& s : g_settled.of)
+        if (swap && s.swap == swap) {
+            if (why)
+                *why = s.why;
+            return s.result;
+        }
+    return 0;
 }
 
 int Outcome(uint32_t request, const char** why) {
@@ -2738,7 +3362,8 @@ int UseOutcome(uint32_t serial, const char** why) {
     return 0;
 }
 
-bool GameTargetTake(int& entries, int* entrySlot, bool* entryGun, bool& replaceAll, bool& unspawnOrStatic, const char** name, int* entriesAll, Kind* kind) {
+bool GameTargetTake(int& entries, int* entrySlot, bool* entryGun, bool& replaceAll, bool& unspawnOrStatic, const char** name, int* entriesAll, Kind* kind, int* entryAlt,
+                    int* entryLinked) {
     entries = 0, replaceAll = unspawnOrStatic = false;
     if (name)
         *name = "";
@@ -2751,6 +3376,8 @@ bool GameTargetTake(int& entries, int* entrySlot, bool* entryGun, bool& replaceA
     entries = std::min(std::max(g_tick.gameTargetEntries, 0), kMostContent);
     for (int e = 0; e < entries; ++e)
         entrySlot[e] = g_tick.gameTargetSlot[e], entryGun[e] = g_tick.gameTargetGun[e];
+    for (int e = 0; e < entries && entryAlt && entryLinked; ++e)
+        entryAlt[e] = g_tick.gameTargetAlt[e], entryLinked[e] = g_tick.gameTargetLinked[e];
     replaceAll = g_tick.gameTargetReplaceAll;
     unspawnOrStatic = g_tick.gameTargetUnspawnOrStatic;
     if (entriesAll)
@@ -2793,7 +3420,8 @@ int HoldsGun(uint32_t entity, uint32_t blueprint, float* distance, bool* reach) 
 // (+0x120, 005C17C0) into that transform every frame and marks it for the client (0118CBD0, 0170F140 bit 1), so a lone write leaves the server's
 // pickup where the client doesn't draw it (or is undone a frame on); and inside the take, with the place moved, the pickup raises an event on its
 // bus (008ABE9A, 00548EE0: [entity +0x10] vtable +0x18, hash 9285C8F0), whose handlers are the level's data. Not done: the player walks back within
-// 2.5 m.
+// 2.5 m. (A pickup moved between takes, its body first and then itself, is how the gun a swap gives up stays where it was let go of: MovePickup,
+// 2026-12-22.)
 uint32_t RequestGiveBack(uint32_t entity, uint32_t blueprint, int side, const char** why, float* distance) {
     if (distance)
         *distance = -1.0f;

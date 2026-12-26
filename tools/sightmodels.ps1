@@ -12,7 +12,12 @@ $parts = @(
     # The Kobra's marks (Scope_HUD_Preset, drawn in its colour), as the AKS-74u carries them zoomed (its socket 1C687093: kobra_reticule_1p_mesh, the very
     # bytes of build\mesh_18_0_*, which scopemarks.ps1's Kobra row is baked from): 12 vertices, two bars and a post round (0 0.0402), flat at z 0; its u v
     # at +24. src\sightlines.h bakes it along the AKS-74u's own zoomed line.
-    @{ Name = 'KobraMarks'; Folder = 'kobra_reticule_1p_mesh'; Count = 18; Start = 0; UvAt = 24; F32 = $false; What = 'weapons/accessories/kobra/kobra_reticule_1p_mesh 18/0' }
+    @{ Name = 'KobraMarks'; Folder = 'kobra_reticule_1p_mesh'; Count = 18; Start = 0; UvAt = 24; F32 = $false; What = 'weapons/accessories/kobra/kobra_reticule_1p_mesh 18/0' },
+    # The EoTech's small marks (Scope_HUD_Preset, drawn in its colour), as the UMP-45, the G36C, the SG 553, the P90, the F2000 and the MP7 carry them zoomed,
+    # and eight guns more (their EoTech's second socket: eotech_reticule_small_1p_mesh; the M4A1's is eotech_reticule_1p_mesh, which scopemarks.ps1's EoTech
+    # row is baked from): 109 vertices, the ring, its ticks and the dot round (0 0.0338), flat at z 0; its u v at +24. Not the big one made smaller: its ring
+    # is 0.61 of the big one's, its dot 0.90. src\eotechrows.h bakes it for those six.
+    @{ Name = 'EotechSmall'; Folder = 'eotech_reticule_small_1p_mesh'; Count = 324; Start = 0; UvAt = 24; F32 = $false; What = 'weapons/accessories/eotech/eotech_reticule_small_1p_mesh 324/0' }
 )
 $code = @'
 using System; using System.IO; using System.Globalization; using System.Text;

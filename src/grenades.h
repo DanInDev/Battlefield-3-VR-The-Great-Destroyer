@@ -8,7 +8,7 @@
 // no file: every default), the hands' frame from hands.cpp's FreeHands, the game's own throw (the player's own key for "throw a grenade", G by default)
 // with its launch data written for that throw and put back once its grenade is out ("steer 1"), the game's own sounds and the buzz, the lines; and the
 // probe for a measuring session (weapon.txt "grenadeprobe", "grenadethrow", "grenadehand": docs/research/grenades.md).
-// Off till grenades.txt says "grenades 1" (the hands) and "steer 1" (the game's data written): with neither, nothing here changes anything, and the
+// On, and steered, with no grenades.txt. "grenades 0" (the hands) in it: nothing here changes anything; "steer 0": none of the game's data written. The
 // probe's words act only as they're written into weapon.txt (with the stand-in on). Render thread unless said.
 // The method is DanInDev's (github.com/DanInDev; used with his permission, MIT License): grenade.h says what is his and what is the mod's own.
 namespace grenades {
@@ -23,6 +23,10 @@ struct HandIn {
     float squeeze = 0.0f, trigger = 0.0f;
     bool sensed = false;   // the runtime's own speed and turn given
     float velocity[3] = {}, spin[3] = {};
+    // The pin by what's drawn (pinhand.h): the ring of an M67 held in this hand, this hand's own finger relaxed and hooked (grenade::Hand's).
+    bool haveRing = false, haveFinger = false;
+    float ring[3] = {}, finger[2][3] = {};
+    bool dud = false;      // a film round's hand (freehands.txt "test N"): what it takes or throws never goes off (its "live" says otherwise)
 };
 struct HandsIn {
     float dt = 0.0f;
@@ -51,7 +55,7 @@ void Hands(const HandsIn& in, HandsOut& out);
 void OnFrame();
 
 // Any thread.
-bool On();                    // grenades.txt "grenades 1"
+bool On();                    // grenades.txt "grenades 1", or no such line
 bool Holding(int hand);       // that hand holds one (its squeeze the grenade's)
 bool TriggerTaken(int hand);  // that hand's trigger is the grenade's ring (near it with the pin in, or hooking it): it fires nothing (input.cpp)
 bool ThrowUnderway();         // the game's throw under way, its grenade selected for it: neither trigger fires (input.cpp)
@@ -75,6 +79,10 @@ int ProbeLevel();
 // 3 those and the record for the grenade in the hand (build\m67\record.txt: the game's own hold frame by frame, the world's draws near the copy, the
 // handover; RecordHold, RecordWorldDraw below).
 void SetProbe(int level);
+// "grenadewarm": the run's first grenade made ready before its take (on without the line; skin.cpp draws the M67's draws once at no size, m67prime.h):
+// here the M67's clips read ahead at grenades' first frame with a soldier (sounds::Preload), and whether the take's own clip is there asked then and
+// every 5 s while nothing's in a hand, not at the take. Off ("grenadewarm 0"): asked at each take and read at the first play, as before.
+void SetWarm(bool on);
 // "grenadethrow game" | "grenadethrow <yaw> <pitch> <m/s> [live] [zero] [nocamera] [from <x> <y> <z>]": a test throw by numbers (the stand-in on, bf3
 // in front): "game" presses the key alone (the game's own throw); else its launch written (degrees right of and above the game's aim, m/s; the start
 // in the shot frame, m left, up, forward of the eye: 0.15 right, 0.15 down, 0.35 ahead by default), a dud unless "live", the game's delays left
@@ -88,7 +96,7 @@ void TestThrow(const char* args);
 void TestHand(const char* args);
 
 // ---- The grenade in the hand and the instant throw (grenadedraw.h, grenaderows.h, m67rows.h, docs/research/grenade-hand.md) ----
-// Nothing of these does anything with "grenades 0" or no grenades.txt: DrawNow's state is empty, the notes are taken and dropped.
+// Nothing of these does anything with "grenades 0": DrawNow's state is empty, the notes are taken and dropped.
 
 // What skin.cpp draws of the M67 this frame (the hand holding it, its pin and ring, the copy in flight): latched once a frame at Present (OnFrame, and
 // again after Hands in the same Present), the same for both eyes, both passes and the fingers. Empty (any false) with "show 0", grenades off, or the
@@ -100,6 +108,11 @@ void NoteBodyDrawn(int side, const float* bodyArms, const int* origin);
 // Grenades on, "show 1" and the hold measured (grenaderows.h HoldReady): skin.cpp keeps the game's own M67 draw as the game drew it (pinned for the run)
 // and draws ours. False: the game's M67 as before. Any thread.
 bool ShowsHold();
+// Grenades on, "show 1", "first 1" and the hold measured: the run's first take drawn too, from the M67's kit on this PC (m67kit.h), learnt there once the
+// game has drawn its own. Any thread.
+bool WantsFirst();
+// The same from grenades.txt as it is at the game's start, read here once (dllmain.cpp's start, before any frame has read it).
+bool FirstAtStart();
 // skin.cpp's watch of the world's draws while a throw is under way (from the key till the out and 0.5 s): the record's fingerprint of the game's own
 // grenade (m67rows.h) matched by a draw placed at world (the game's world, metres; read only from the palette bound for that very draw), each one told:
 // taken as the copy's own when within 1.5 m of the copy then and where none was drawn before in this throw (one already lying in the world, an earlier
@@ -110,13 +123,21 @@ void NoteGameGrenadeDrawn(const float* world);
 // (the latch is the last Present's), and leaves it out from that draw on (kept for the rest of a frame it was drawn in already, both eyes alike). Any
 // thread.
 bool CopyHandedOver();
+// skin.cpp, as a colour draw of the copy went to the card: ours stands for the game's own only while it's drawn (grenades.txt "oneflight"). Any thread.
+void NoteCopyDrawn();
 // The copy's place now (the game's world; arms: the same in the arms' space, its origin taken off): false with no copy flying. Its start from the key on
 // (published as it's started), then OnFrame's each frame. Any thread.
 bool CopyPlace(float* world, float* arms = nullptr);
-// How much of the holding hand's fingers are the fitted grip's (grenaderows.h; 0-1, eased): hands.cpp blends the hand's table onto it. 0 unless the fit
-// is measured (GripReady) and the grenade's drawn in that hand. Render thread.
+// How much of a hand's fingers are the M67's own pose (1 from the frame it's shown in that hand, and a sixth of a second after it has left it, then eased
+// out: grenadedraw.h HandAfter), and how far that pose is the fitted hold's (grenaderows.h kFingers, Opening: 1 while it's in the hand, opening fast to an
+// open hand once it has left): hands.cpp blends the hand's table onto it. 0 unless the fit is measured (GripReady) and the grenade is or was drawn in that
+// hand. Render thread.
 float GripShare(int side);
-// The pin hand's index hooked in the ring (while it's hooked or holds the ring on its finger), 0-1, eased: hands.cpp bends that finger. Render thread.
+float GripClosed(int side);
+// Whether the left hand's M67 is drawn turned over (grenades.txt "lefthold", grenaderows.h LeftInverted), else upright: its fingers' row. Any thread.
+bool LeftTurnedOver();
+// The pin hand's index hooked in the ring (while it's hooked or holds the ring on its finger), 0-1, eased: hands.cpp poses that finger by grenaderows.h
+// kPinHand. Render thread.
 float HookShare(int side);
 
 // "grenadeprobe 3" (weapon.txt): each throw's lines and its record (build\m67\record.txt): the game's own hold, frame by frame (RecordHold: its M67's

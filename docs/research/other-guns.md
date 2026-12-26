@@ -74,7 +74,7 @@ line (0 0.139 0.198) zoomed, straight along z. Its shells go in by hand (`shelll
 How each reloads in the game (all recorded with `allrec`, a part-used magazine and an empty one):
 
 - **AEK-971:** as the AN-94's: bone 0 hides, the spare on bone 3 takes the seat and flies off 3 m, the fresh one on bone 0 swings in. An empty one then draws the lever 5.5 cm.
-- **AK-74M:** pulled off and brought back, the left hand under it; an empty one then draws the lever 9.9 cm with the palm on the gun's right.
+- **AK-74M:** pulled off and brought back, the left hand under it; an empty one then draws the lever 9.9 cm with the palm on the gun's right. The hand on the magazine in VR (since 2026-12-17) is the game's own from this reload at 4609 ms, where its thumb lies straight up the magazine's back edge (4.53 to 4.64 s; it later hooks across the right side): moved out of the magazine and its fingers opened on all four hands, the thumb as the game has it; `src/magposes/ak74.h`'s head has every move.
 - **G3A3:** pulled down and away. An empty one first goes to the handle, far forward on the left, which swings out, draws back 17 cm and turns up into a notch; the magazine changes; the handle is slapped down last.
 - **KH2002:** the left hand goes back behind the grip. An empty one then reaches over to the hook on top. The port is on the right at z 0.11 to 0.19, by the cheek.
 - **M16A4, M4A1:** straight down and straight up; an empty one ends on the left at the bolt catch. Flat tops: with no sight fitted there's nothing to look through.

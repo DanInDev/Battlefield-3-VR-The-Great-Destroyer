@@ -21,17 +21,34 @@
 
 #include "ammo.h"
 #include "camera.h"
+#include "casings.h"
 #include "depth3d.h"
+#include "flareshape.h"
+#include "glowlog.h"
+#include "lensround.h"
 #include "gunshaders.h"
+#include "fullcamrun.h"
+#include "jethuddraw.h"
+#include "laserdot.h"
+#include "leverfeel.h"
 #include "log.h"
+#include "looselook.h"
+#include "maskscene.h"
 #include "overlay.h"
 #include "postpin.h"
+#include "revolver.h"
 #include "scopeview.h"
+#include "scenefocusrun.h"
 #include "scopezoom.h"
 #include "shadercache.h"
 #include "shaders.h"
 #include "skin.h"
 #include "skyrays.h"
+#include "skysun.h"
+#include "leftoutrun.h"
+#include "smokewatch.h"
+#include "tankrun.h"
+#include "whacksee.h"
 
 namespace {
 
@@ -95,7 +112,14 @@ std::atomic<UINT> g_hideFx[4];
 std::atomic<uintptr_t> g_hidePs[4];
 std::atomic<bool> g_anyHidePs{false};
 
+// The draw on its way, as NoteDraw saw it (each draw hook calls NoteDraw before HiddenPs): the laser's dot's survey names it.
+thread_local uint8_t t_drawType = 0;
+thread_local UINT t_drawCount = 0;
+
 bool HiddenPs(ID3D11DeviceContext* ctx) {
+    // The game's own laser dot, skipped where the mod draws its own (laserdot.h: one relaxed load while nothing of it is on).
+    if (laserdot::HideGameDot(ctx, kTypeNames[t_drawType], t_drawCount))
+        return true;
     if (!g_anyHidePs.load(std::memory_order_relaxed))
         return false;
     ID3D11PixelShader* ps = nullptr;
@@ -132,6 +156,7 @@ bool LensFlare(ID3D11DeviceContext* ctx, UINT count) {
 constexpr uint64_t kSunGlarePs = 0xe50685070c30565dull;
 constexpr float kSunGlare = 0.35f;
 std::atomic<float> g_sunGlare{kSunGlare};
+thread_local float t_glareLet = 1.0f;  // how much of the glare SunGlare was asked about last is let through
 std::mutex g_glareMutex;
 struct GlareBlend {
     ID3D11BlendState* from = nullptr;  // the game's (held: a pointer handed out again can't stand for another)
@@ -140,15 +165,21 @@ struct GlareBlend {
 GlareBlend g_glareBlends[8];
 
 bool SunGlare(ID3D11DeviceContext* ctx, UINT count) {
-    if (count != 6 || g_sunGlare.load(std::memory_order_relaxed) >= 0.999f)
+    if (count != 6)
         return false;
     ID3D11PixelShader* ps = nullptr;
     ctx->PSGetShader(&ps, nullptr, nullptr);
     if (!ps)
         return false;
     ps->Release();
-    return shaders::ChecksumOf(ps) == kSunGlarePs;
+    // (The white one of the other missions' suns, 14b9e2a6ee6e989b, by its own word and rule: flareshape.h.)
+    const uint64_t sum = shaders::ChecksumOf(ps);
+    t_glareLet = sum == kSunGlarePs ? g_sunGlare.load(std::memory_order_relaxed) : flareshape::IsWhite(sum) ? flareshape::White() : 1.0f;
+    return t_glareLet < 0.999f;
 }
+
+// How much of a glare's light is let through (weapon.txt "glowlog" says it beside each).
+float GlareLet(ID3D11DeviceContext* ctx, UINT count) { return SunGlare(ctx, count) ? t_glareLet : 1.0f; }
 
 // The game's blend state for the glare with its colour's source scaled by the blend factor and its destination kept whole; nullptr if
 // it can't be made (then the glare is drawn as the game has it).
@@ -187,7 +218,7 @@ ID3D11BlendState* DimmedBlend(ID3D11DeviceContext* ctx, ID3D11BlendState* from) 
             if (from)
                 from->AddRef();
             g = {from, dim};
-            Log("Effects: the sun's yellow glare drawn at %.0f%% of its light (its blend %p made dim)", g_sunGlare.load() * 100.0f,
+            Log("Effects: the sun's glare drawn at %.0f%% of its light (its blend %p made dim)", t_glareLet * 100.0f,
                 static_cast<void*>(from));
             return dim;
         }
@@ -208,7 +239,7 @@ void DrawDimmed(ID3D11DeviceContext* ctx, const std::function<void()>& draw) {
         draw();
         return;
     }
-    const float k = g_sunGlare.load(std::memory_order_relaxed);
+    const float k = t_glareLet;
     const FLOAT factor[4] = {k, k, k, k};
     ctx->OMSetBlendState(dim, factor, oldMask);
     draw();
@@ -275,8 +306,18 @@ bool DrawMoved(int which, ID3D11DeviceContext* ctx, const std::function<void()>&
         return false;
     }
     d[7] += g_lift.load(std::memory_order_relaxed);  // the world's up is y
-    ID3D11Resource* resource = nullptr;
-    const uint8_t* view = skin::LatestViewConstants(resource);
+    if (!effects::DrawMovedBy(which, ctx, d, g_moveMatrices.load(std::memory_order_relaxed), draw))
+        return false;
+    ++g_movedDraws;
+    return true;
+}
+}  // namespace
+
+// ... or by any move given (effects.h).
+bool effects::DrawMovedBy(int which, ID3D11DeviceContext* ctx, const float d[16], int mats, const std::function<void()>& draw, ID3D11Resource* resource,
+                          const uint8_t* view) {
+    if (!resource || !view)
+        view = skin::LatestViewConstants(resource);
     if (!view) {
         ++g_noView;
         return false;
@@ -284,7 +325,6 @@ bool DrawMoved(int which, ID3D11DeviceContext* ctx, const std::function<void()>&
     uint8_t copy[352];
     std::memcpy(copy, view, sizeof(copy));
     auto at = [&](size_t offset) { return reinterpret_cast<float*>(copy + offset); };
-    const int mats = g_moveMatrices.load(std::memory_order_relaxed);
     float moved[16];
     if (mats & 8) {
         // View-space points moved in the world: P (V D V^-1), the view as it came.
@@ -316,9 +356,9 @@ bool DrawMoved(int which, ID3D11DeviceContext* ctx, const std::function<void()>&
         ++g_noSlot;
         return false;
     }
-    ++g_movedDraws;
     return true;
 }
+namespace {
 
 // ---- The muzzle flash ----
 // The game draws it at its own muzzle, at the chest; with free hands it's moved with the gun. What's seen of it is quads: "The
@@ -1698,6 +1738,7 @@ void ScanDraw(ID3D11DeviceContext* ctx, DrawType type, UINT count, UINT instance
 }
 
 void NoteDraw(ID3D11DeviceContext* ctx, DrawType type, UINT count, UINT instances) {
+    t_drawType = type, t_drawCount = count;
     if (scopeview::Drawing()) {  // the view through a scope: none of the eyes' pictures, passes or scans
         if (type == kPlain)
             scopeview::NotePlainDraw(ctx);
@@ -1994,107 +2035,214 @@ void ProbeDraw(ID3D11DeviceContext* ctx, DrawType type, UINT count, UINT instanc
 }
 
 void STDMETHODCALLTYPE Draw0(ID3D11DeviceContext* c, UINT count, UINT start) {
+    leftout::Watch watch(c, 'd', count, start);
+    if (smokewatch::On())
+        smokewatch::Plain(c, count);
+    casings::BeforeDraw(c, g_origDrawIndexedInstanced);  // (weapon.txt "casings 2": the mod's own lying casings, casings.h)
     postpin::Pin pin(c, count);  // the vignette's constants held as at 100 degrees for this draw (postpin.h)
+    scenefocusrun::Focus focus(c, count);  // (weapon.txt "scenefocus": a scene's blur never on the toy in his hands)
     t_start = start;
     NoteDraw(c, kPlain, count, 1);
+    laserdot::BeforeSky(0, c, count);  // a laser dot parked for this eye's sky drawn before it (laserdot.h)
+    if (glowlog::Taking())
+        glowlog::Take(c, 'd', count, 1, LensFlare(c, count) ? 0.0f : GlareLet(c, count), [&] { g_origDraw[0](c, count, start); });
+    leftout::At("hidden, or the sun's ghost ring");
     if (HiddenPs(c) || LensFlare(c, count))
         return;
     scopezoom::GlareGuard keptOff(c, count);  // weapon.txt "scopeglare": an eye's glare quad kept off a magnified lens drawn before it (scopezoom.h)
+    const lensround::Guard round(c, count);  // weapon.txt "lensround": the dirt and the drops on the glass round (lensround.h)
+    const skysun::Guard sun(c, count);  // weapon.txt "skysun": the sky's own sun no wider than a man beside it can be seen by (skysun.h)
     if (SunGlare(c, count)) {
         DrawDimmed(c, [&] { g_origDraw[0](c, count, start); });
         return;
     }
     // weapon.txt "skyrays": the sky's rays from each eye's own camera (Wanted first: with "skyrays 0", the default, no function object made a draw).
-    if (skyrays::Wanted(count) && skyrays::Draw(c, count, [&](UINT n, UINT s) { g_origDraw[0](c, n, s); }))
+    leftout::At("the sky's rays, or the HUD's rules");
+    if (skyrays::Wanted(count) && skyrays::Draw(c, count, [&](UINT n, UINT s) { g_origDraw[0](c, n, s); }, start))
         return;
     if (overlay::Draw(c, count, [&] { g_origDraw[0](c, count, start); }))
         return;
     g_origDraw[0](c, count, start);
 }
 void STDMETHODCALLTYPE Draw1(ID3D11DeviceContext* c, UINT count, UINT start) {
+    leftout::Watch watch(c, 'd', count, start);
+    if (smokewatch::On())
+        smokewatch::Plain(c, count);
+    casings::BeforeDraw(c, g_origDrawIndexedInstanced);  // (weapon.txt "casings 2": the mod's own lying casings, casings.h)
     postpin::Pin pin(c, count);  // the vignette's constants held as at 100 degrees for this draw (postpin.h)
+    scenefocusrun::Focus focus(c, count);  // (weapon.txt "scenefocus": a scene's blur never on the toy in his hands)
     t_start = start;
     NoteDraw(c, kPlain, count, 1);
+    laserdot::BeforeSky(1, c, count);  // a laser dot parked for this eye's sky drawn before it (laserdot.h)
+    if (glowlog::Taking())
+        glowlog::Take(c, 'd', count, 1, LensFlare(c, count) ? 0.0f : GlareLet(c, count), [&] { g_origDraw[1](c, count, start); });
+    leftout::At("hidden, or the sun's ghost ring");
     if (HiddenPs(c) || LensFlare(c, count))
         return;
     scopezoom::GlareGuard keptOff(c, count);  // weapon.txt "scopeglare": an eye's glare quad kept off a magnified lens drawn before it (scopezoom.h)
+    const lensround::Guard round(c, count);  // weapon.txt "lensround": the dirt and the drops on the glass round (lensround.h)
+    const skysun::Guard sun(c, count);  // weapon.txt "skysun": the sky's own sun no wider than a man beside it can be seen by (skysun.h)
     if (SunGlare(c, count)) {
         DrawDimmed(c, [&] { g_origDraw[1](c, count, start); });
         return;
     }
-    if (skyrays::Wanted(count) && skyrays::Draw(c, count, [&](UINT n, UINT s) { g_origDraw[1](c, n, s); }))
+    leftout::At("the sky's rays, or the HUD's rules");
+    if (skyrays::Wanted(count) && skyrays::Draw(c, count, [&](UINT n, UINT s) { g_origDraw[1](c, n, s); }, start))
         return;
     if (overlay::Draw(c, count, [&] { g_origDraw[1](c, count, start); }))
         return;
     g_origDraw[1](c, count, start);
 }
 void STDMETHODCALLTYPE DrawInstanced0(ID3D11DeviceContext* c, UINT count, UINT instances, UINT start, UINT first) {
+    leftout::Watch watch(c, 'D', count, start);
+    if (smokewatch::On())
+        smokewatch::Asked(c, count * instances);
+    casings::BeforeDraw(c, g_origDrawIndexedInstanced);
     t_start = start;
     t_first = first;
     NoteDraw(c, kInstanced, count, instances);
+    if (glowlog::Taking())
+        glowlog::Take(c, 'D', count, instances, 1.0f, [&] { g_origDrawInstanced[0](c, count, instances, start, first); });
     if (HiddenPs(c))
         return;
     g_origDrawInstanced[0](c, count, instances, start, first);
 }
 void STDMETHODCALLTYPE DrawInstanced1(ID3D11DeviceContext* c, UINT count, UINT instances, UINT start, UINT first) {
+    leftout::Watch watch(c, 'D', count, start);
+    if (smokewatch::On())
+        smokewatch::Asked(c, count * instances);
+    casings::BeforeDraw(c, g_origDrawIndexedInstanced);
     t_start = start;
     t_first = first;
     NoteDraw(c, kInstanced, count, instances);
+    if (glowlog::Taking())
+        glowlog::Take(c, 'D', count, instances, 1.0f, [&] { g_origDrawInstanced[1](c, count, instances, start, first); });
     if (HiddenPs(c))
         return;
     g_origDrawInstanced[1](c, count, instances, start, first);
 }
 void STDMETHODCALLTYPE DrawIndexedInstanced0(ID3D11DeviceContext* c, UINT count, UINT instances, UINT start, INT base,
                                              UINT first) {
+    leftout::Watch watch(c, 'I', count, start);
+    if (smokewatch::On())
+        smokewatch::Asked(c, count * instances);
+    casings::BeforeDraw(c, g_origDrawIndexedInstanced);
     t_start = start;
     t_base = base;
     t_first = first;
     NoteDraw(c, kIndexedInstanced, count, instances);
+    if (looselook::Surveying())
+        looselook::Survey(c, true);  // (weapon.txt "loosesurvey")
     DumpFx(count);
     DumpInstances(c, count, instances, first, true);
+    whackrun::SawDraw(c, count, start, instances);  // (the game's own standing claymore, while the mod's copy waits for it)
     skin::LogShaderDraw(c, count, start, base, instances);
-    if (Hidden(count) || HiddenPs(c))
+    if (glowlog::Taking())
+        glowlog::Take(c, 'I', count, instances, 1.0f, [&] { g_origDrawIndexedInstanced[0](c, count, instances, start, base, first); });
+    leftout::At("hidden, or a man not posed (instanced)");
+    if (Hidden(count) || HiddenPs(c) || tankrun::Hide(c, count, start) || skin::UnposedInstanced(count, start))
         return;
+    leftout::At("casings, a mask, the revolver, a cockpit's glass (instanced)");
+    if (casings::Mode() == 2) {  // (the game's casing draw kept, and its own of the gun in the hands not drawn)
+        casings::KeepDraw(c, count, instances, start, base, first);
+        if (casings::HideGameCasings(c, count, instances, first, [&](UINT at) { g_origDrawIndexedInstanced[0](c, count, instances, start, base, at); }))
+            return;
+    }
     if (IsCasingCount(count) &&
         DrawInstancesMoved(c, instances, first, [&](UINT at) { g_origDrawIndexedInstanced[0](c, count, instances, start, base, at); }))
         return;
     if (Moved(count) &&
         DrawMoved(0, c, [&] { g_origDrawIndexedInstanced[0](c, count, instances, start, base, first); }))
         return;
+    if (fullcamrun::Wants(count, start) &&  // (the targeting pod's and the drone's symbols: fullcamrun.h)
+        fullcamrun::Draw(0, c, count, start, [&] { g_origDrawIndexedInstanced[0](c, count, instances, start, base, first); }))
+        return;
+    if (jethud::Wants(count, start) &&  // (the jet's helmet display, should the game draw it so)
+        jethud::Draw(0, c, count, start, base, instances, [&] { g_origDrawIndexedInstanced[0](c, count, instances, start, base, first); }))
+        return;
+    if (maskscene::IsMask(count, start) &&  // (weapon.txt "maskscene": the gas mask at the face, skin.cpp)
+        skin::DrawMask(0, c, count, start, [&] { g_origDrawIndexedInstanced[0](c, count, instances, start, base, first); }))
+        return;
+    if (instances == 1 && revolver::DrawOf(count, start) >= 0 &&  // (Solomon's .44, should the game draw it so: weapon.txt "revolver", skin.cpp)
+        skin::DrawRevolverInstanced(0, c, count, start, base, [&](UINT n, UINT from) { g_origDrawIndexedInstanced[0](c, n, 1, from, base, first); }))
+        return;
+    if (skin::SceneThingInstanced(0, c, count, start, instances, first, [&] { g_origDrawIndexedInstanced[0](c, count, instances, start, base, first); }))  // (what he holds in a scene, should the game draw it so)
+        return;
+    if (tankrun::Glass(0, c, count, start, [&] { g_origDrawIndexedInstanced[0](c, count, instances, start, base, first); }))  // (the tank's sight)
+        return;
     g_origDrawIndexedInstanced[0](c, count, instances, start, base, first);
 }
 void STDMETHODCALLTYPE DrawIndexedInstanced1(ID3D11DeviceContext* c, UINT count, UINT instances, UINT start, INT base,
                                              UINT first) {
+    leftout::Watch watch(c, 'I', count, start);
+    if (smokewatch::On())
+        smokewatch::Asked(c, count * instances);
+    casings::BeforeDraw(c, g_origDrawIndexedInstanced);
     t_start = start;
     t_base = base;
     t_first = first;
     NoteDraw(c, kIndexedInstanced, count, instances);
+    if (looselook::Surveying())
+        looselook::Survey(c, true);  // (weapon.txt "loosesurvey")
     DumpFx(count);
     DumpInstances(c, count, instances, first, false);
+    whackrun::SawDraw(c, count, start, instances);  // (the game's own standing claymore, while the mod's copy waits for it)
     skin::LogShaderDraw(c, count, start, base, instances);
-    if (Hidden(count) || HiddenPs(c))
+    if (glowlog::Taking())
+        glowlog::Take(c, 'I', count, instances, 1.0f, [&] { g_origDrawIndexedInstanced[1](c, count, instances, start, base, first); });
+    leftout::At("hidden, or a man not posed (instanced)");
+    if (Hidden(count) || HiddenPs(c) || tankrun::Hide(c, count, start) || skin::UnposedInstanced(count, start))
         return;
+    leftout::At("casings, a mask, the revolver, a cockpit's glass (instanced)");
+    if (casings::Mode() == 2) {  // (the game's casing draw kept, and its own of the gun in the hands not drawn)
+        casings::KeepDraw(c, count, instances, start, base, first);
+        if (casings::HideGameCasings(c, count, instances, first, [&](UINT at) { g_origDrawIndexedInstanced[1](c, count, instances, start, base, at); }))
+            return;
+    }
     if (IsCasingCount(count) &&
         DrawInstancesMoved(c, instances, first, [&](UINT at) { g_origDrawIndexedInstanced[1](c, count, instances, start, base, at); }))
         return;
     if (Moved(count) &&
         DrawMoved(1, c, [&] { g_origDrawIndexedInstanced[1](c, count, instances, start, base, first); }))
         return;
+    if (fullcamrun::Wants(count, start) && fullcamrun::Draw(1, c, count, start, [&] { g_origDrawIndexedInstanced[1](c, count, instances, start, base, first); }))
+        return;
+    if (jethud::Wants(count, start) &&
+        jethud::Draw(1, c, count, start, base, instances, [&] { g_origDrawIndexedInstanced[1](c, count, instances, start, base, first); }))
+        return;
+    if (maskscene::IsMask(count, start) &&  // (weapon.txt "maskscene": the gas mask at the face, skin.cpp)
+        skin::DrawMask(1, c, count, start, [&] { g_origDrawIndexedInstanced[1](c, count, instances, start, base, first); }))
+        return;
+    if (instances == 1 && revolver::DrawOf(count, start) >= 0 &&  // (Solomon's .44, should the game draw it so: weapon.txt "revolver", skin.cpp)
+        skin::DrawRevolverInstanced(1, c, count, start, base, [&](UINT n, UINT from) { g_origDrawIndexedInstanced[1](c, n, 1, from, base, first); }))
+        return;
+    if (skin::SceneThingInstanced(1, c, count, start, instances, first, [&] { g_origDrawIndexedInstanced[1](c, count, instances, start, base, first); }))  // (what he holds in a scene, should the game draw it so)
+        return;
+    if (tankrun::Glass(1, c, count, start, [&] { g_origDrawIndexedInstanced[1](c, count, instances, start, base, first); }))  // (the tank's sight)
+        return;
     g_origDrawIndexedInstanced[1](c, count, instances, start, base, first);
 }
 void STDMETHODCALLTYPE DrawIndexedIndirect0(ID3D11DeviceContext* c, ID3D11Buffer* args, UINT offset) {
+    if (smokewatch::On())
+        smokewatch::Asked(c, 0, true);
     NoteDraw(c, kIndexedIndirect, 0, 0);
     g_origDrawIndexedIndirect[0](c, args, offset);
 }
 void STDMETHODCALLTYPE DrawIndexedIndirect1(ID3D11DeviceContext* c, ID3D11Buffer* args, UINT offset) {
+    if (smokewatch::On())
+        smokewatch::Asked(c, 0, true);
     NoteDraw(c, kIndexedIndirect, 0, 0);
     g_origDrawIndexedIndirect[1](c, args, offset);
 }
 void STDMETHODCALLTYPE DrawIndirect0(ID3D11DeviceContext* c, ID3D11Buffer* args, UINT offset) {
+    if (smokewatch::On())
+        smokewatch::Asked(c, 0, true);
     NoteDraw(c, kIndirect, 0, 0);
     g_origDrawIndirect[0](c, args, offset);
 }
 void STDMETHODCALLTYPE DrawIndirect1(ID3D11DeviceContext* c, ID3D11Buffer* args, UINT offset) {
+    if (smokewatch::On())
+        smokewatch::Asked(c, 0, true);
     NoteDraw(c, kIndirect, 0, 0);
     g_origDrawIndirect[1](c, args, offset);
 }
@@ -2115,6 +2263,21 @@ bool HookPair(void* const (&targets)[2], Fn hook0, Fn hook1, Fn (&original)[2]) 
 
 namespace effects {
 
+bool PlacementOf(ID3D11DeviceContext* ctx, bool instanced, UINT first, float (&rows)[12]) {
+    if (ctx->GetType() != D3D11_DEVICE_CONTEXT_IMMEDIATE)
+        return false;
+    ID3D11Buffer* buffer = nullptr;
+    UINT stride = 0, offset = 0;
+    if (instanced)
+        ctx->IAGetVertexBuffers(1, 1, &buffer, &stride, &offset);
+    else
+        ctx->VSGetConstantBuffers(0, 1, &buffer);
+    const bool ok = buffer && (!instanced || stride == kInstanceStride) && ReadBack(ctx, buffer, offset + first * stride, sizeof(rows), rows);
+    if (buffer)
+        buffer->Release();
+    return ok;
+}
+
 bool InstallHooks(const DrawFunctions& f) {
     bool ok = HookPair(f.draw, &Draw0, &Draw1, g_origDraw) &&
               HookPair(f.drawInstanced, &DrawInstanced0, &DrawInstanced1, g_origDrawInstanced) &&
@@ -2128,11 +2291,56 @@ bool InstallHooks(const DrawFunctions& f) {
 }
 
 
+// weapon.txt "leftout" (leftout.h): the ways to the graphics card counting what goes out, in the place of the game's own while it's on.
+namespace {
+DrawFn g_realDraw[2] = {};
+DrawInstancedFn g_realDrawInstanced[2] = {};
+DrawIndexedInstancedFn g_realDrawIndexedInstanced[2] = {};
+template <int W>
+void STDMETHODCALLTYPE SentDraw(ID3D11DeviceContext* c, UINT count, UINT start) {
+    leftout::Sent();
+    g_realDraw[W](c, count, start);
+}
+template <int W>
+void STDMETHODCALLTYPE SentDrawInstanced(ID3D11DeviceContext* c, UINT count, UINT instances, UINT start, UINT first) {
+    leftout::Sent();
+    g_realDrawInstanced[W](c, count, instances, start, first);
+}
+template <int W>
+void STDMETHODCALLTYPE SentDrawIndexedInstanced(ID3D11DeviceContext* c, UINT count, UINT instances, UINT start, INT base, UINT first) {
+    leftout::Sent();
+    g_realDrawIndexedInstanced[W](c, count, instances, start, base, first);
+}
+template <typename Fn>
+void Swap(bool on, Fn (&now)[2], Fn (&real)[2], Fn sent0, Fn sent1) {
+    for (int i = 0; i < 2; ++i) {
+        const Fn sent = i ? sent1 : sent0;
+        if (on && now[i] && now[i] != sent)
+            real[i] = now[i], now[i] = sent;
+        else if (!on && now[i] == sent)
+            now[i] = real[i];
+    }
+}
+}  // namespace
+void WatchSent(bool on) {
+    Swap<DrawFn>(on, g_origDraw, g_realDraw, &SentDraw<0>, &SentDraw<1>);
+    Swap<DrawInstancedFn>(on, g_origDrawInstanced, g_realDrawInstanced, &SentDrawInstanced<0>, &SentDrawInstanced<1>);
+    Swap<DrawIndexedInstancedFn>(on, g_origDrawIndexedInstanced, g_realDrawIndexedInstanced, &SentDrawIndexedInstanced<0>, &SentDrawIndexedInstanced<1>);
+}
+
+void DrawOwn(int which, ID3D11DeviceContext* ctx, UINT vertices, UINT first) {
+    if (const DrawFn draw = g_origDraw[which & 1])
+        draw(ctx, vertices, first);
+}
+
 int NoteDrawIndexed(ID3D11DeviceContext* ctx, UINT count, UINT start, INT base) {
+    casings::BeforeDraw(ctx, g_origDrawIndexedInstanced);
     t_start = start;
     t_base = base;
     NoteDraw(ctx, kIndexed, count, 1);
-    if (Hidden(count) || HiddenPs(ctx))
+    if (glowlog::Taking() && ctx->GetType() == D3D11_DEVICE_CONTEXT_IMMEDIATE)
+        glowlog::Take(ctx, 'i', count, 1, 1.0f, [&] { g_origDrawIndexedInstanced[0](ctx, count, 1, start, base, 0); });
+    if (Hidden(count) || HiddenPs(ctx) || tankrun::Hide(ctx, count, start))
         return kHide;
     return QuadBatch(ctx, count, start) ? kQuads : kNormal;
 }
@@ -2278,6 +2486,11 @@ void SetHidden(const UINT* counts, int n) {
             g_hideFx[2].load(), g_hideFx[3].load());
 }
 
+bool ReadsBlocks() {
+    return g_dumpFx.load(std::memory_order_relaxed) || g_surveyPhase.load(std::memory_order_relaxed) ||
+           GetTickCount64() <= g_probeUntil.load(std::memory_order_relaxed);
+}
+
 void StartFlashProbe() {
     g_probeUntil = GetTickCount64() + 10000;
     {
@@ -2338,10 +2551,11 @@ void StartCensus() {
 }
 
 void Update() {
+    glowlog::OnFrame();  // (weapon.txt "glowlog": what glares in the eyes' picture, in numbers; nothing without the word)
     // Shots: the rounds in the gun going down by one (the flash comes with them).
     int loaded = 0;
     if (ammo::RoundsInHand(loaded)) {
-        if (g_lastLoaded >= 0 && loaded == g_lastLoaded - 1) {
+        if (g_lastLoaded >= 0 && loaded == g_lastLoaded - 1 && !leverfeel::TakeThrown(GetTickCount64())) {  // (a round thrown out by the handle is no shot)
             NoteQuadsOpening();
             g_lastShot = GetTickCount64(), ++g_shots;
         }

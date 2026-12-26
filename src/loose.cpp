@@ -14,6 +14,8 @@
 #include <initializer_list>
 #include <iterator>
 
+#include "throwpeak.h"
+
 namespace loose {
 namespace {
 
@@ -49,6 +51,7 @@ constexpr float kNoGroundFor = 5.0f;       // s falling with no ground ever give
 constexpr float kFreeFor = 30.0f;          // s free and never at rest (down a slope with no end): gone once unseen
 constexpr float kJumpPlace = 0.5f, kJumpTurn = 1.5f;  // m, rad in a frame: the hand or the gun is another (a gun switch, tracking found again)
 constexpr float kPi = 3.14159265f;
+constexpr float kPopShown = 0.03f;         // m in a frame out of what it's in: more is eased in the drawing (a landing at 8 m/s: 2.8 cm a substep)
 
 float g_push = 0.8f;  // m/s out of the well (skin.cpp's kEjectSpeed)
 float g_wellFriction = 0.25f;
@@ -221,6 +224,8 @@ struct Shape {
     float discRadius[kDiscs] = {};
     float area = 0.0f;         // its biggest face, for the air
     float size = 0.0f;         // its biggest size, for how far it's seen
+    V3 end[2];                 // the two points of it furthest out along it, from its middle (Mover::ends)
+    V3 side[2];                // ... and across that (Mover::sides)
 };
 
 // A magazine: its top end and its bottom end, each its depth front to back, the bottom moved forward by the sweep, the back bowed by the sag. Its
@@ -371,6 +376,27 @@ void Build(const Spec& s, Shape& out) {
         out.points = points;
         std::copy(hull, hull + points, out.point);
     }
+    // Its two ends: its corner (or hull's point) furthest from its middle, and the one furthest the other way; a round thing's first and last rings'.
+    if (out.discs > 0) {
+        out.end[0] = out.discCentre[0], out.end[1] = out.discCentre[out.discs - 1];
+    } else if (out.points > 0) {
+        int far0 = 0, far1 = 0;
+        for (int i = 1; i < out.points; ++i)
+            if (Dot(out.point[i], out.point[i]) > Dot(out.point[far0], out.point[far0]))
+                far0 = i;
+        for (int i = 1; i < out.points; ++i)
+            if (Dot(out.point[i], out.point[far0]) < Dot(out.point[far1], out.point[far0]))
+                far1 = i;
+        out.end[0] = out.point[far0], out.end[1] = out.point[far1];
+        const V3 along = Unit(out.end[0] - out.end[1]);
+        const auto across = [&](V3 p) { return p - along * Dot(p, along); };
+        for (int i = 0; i < out.points; ++i)
+            if (Dot(across(out.point[i]), across(out.point[i])) > Dot(across(out.side[0]), across(out.side[0])))
+                out.side[0] = out.point[i];
+        for (int i = 0; i < out.points; ++i)
+            if (Dot(across(out.point[i]), across(out.side[0])) < Dot(across(out.side[1]), across(out.side[0])))
+                out.side[1] = out.point[i];
+    }
 }
 
 // The furthest it reaches along a way in its own axes, from its middle.
@@ -407,6 +433,8 @@ const Spec kSpecs[] = {
     // The Mk11's: a short straight steel box of ten 7.62 rounds (24 g a round, as the G3's), 9.6 cm tall, 8.4 cm from back to front; its top and bottom
     // lean 5 mm over that depth, no sweep worth the name; about 0.17 kg empty (an SR-25's ten-round magazine).
     {"mk11", {-0.015f, -0.189f, 0.023f}, {0.013f, -0.093f, 0.107f}, 0.0f, 0.0f, 0.17f, 0.024f, 10, 1.0f},
+    // The M40A5's (bolt40.h): a short steel box of ten 7.62 rounds, 4.5 cm tall, 8.8 cm from back to front.
+    {"m40a5", {-0.0107f, -0.1136f, 0.0641f}, {0.0105f, -0.0690f, 0.1521f}, 0.0f, 0.0f, 0.12f, 0.024f, 10, 1.0f},
     // The M249's box: a cloth pouch of a hundred linked 5.56 rounds (13.3 g a round with its link), 19 cm across the gun, 12 cm tall, 9.6 cm from back to
     // front, its own palette's bone 0 (skin.cpp's kM249Bones); about 0.2 kg empty; a soft thing, a soft bounce.
     {"m249", {-0.101f, -0.2006f, 0.0435f}, {0.092f, -0.0826f, 0.139f}, 0.0f, 0.0f, 0.20f, 0.0133f, 100, 0.4f},
@@ -436,6 +464,9 @@ const Spec kSpecs[] = {
     // The MP7's: a straight polymer box of twenty 4.6x30 rounds (6.4 g a round), 8.5 cm of it (mp7rows.h's regular box, skin.cpp's kMp7Bones), no sweep;
     // about 0.05 kg empty; hollow plastic. Only ever dropped once its reload by hand is in (mp7rows.h kReloadMeasured). Off with weapon.txt "mp7 0".
     {"mp7", {-0.0117f, -0.1785f, 0.0754f}, {0.0117f, -0.0936f, 0.1313f}, 0.0f, 0.0f, 0.05f, 0.0064f, 20, 1.15f},
+    // The MP7's extended one: forty of them, 15.9 cm of it (mp7xrows.h; Night Shift's
+    // and Kaffarov's), about 0.08 kg empty (the regular one's walls, twice as long). By weapon.txt "mp7x".
+    {"mp7x", {-0.0117f, -0.2527f, 0.0725f}, {0.0117f, -0.0936f, 0.1313f}, 0.0f, 0.0f, 0.08f, 0.0064f, 40, 1.15f},
     // The G36C's: a see-through polymer box of thirty 5.56 rounds (12.3 g a round), 19.1 cm tall, 10.2 cm from back to front at its widest (g36crows.h's
     // box, skin.cpp's kG36cBones), curved forward at its bottom: its back 2.6 cm forward from its top to its bottom, its middle 9.5 mm behind that line
     // (its mesh's back edge: straight down to 8 cm under the well, then forward); about 0.127 kg empty (an approximate published figure for HK's 30-round
@@ -555,6 +586,8 @@ struct History {
 History g_hand, g_gun;
 History g_by[2];  // each hand's (Frame::hands: [0] the left, as g_hand; [1] the right), for ReleaseBy
 
+throwpeak::Hand g_swing[2];  // ... as their sensors gave them (throwpeak.h)
+
 // The gun's frame at a substep: between last frame's and this one's (blend 0 last frame's, 1 this one's).
 void GunBetween(float blend, M3& turn, V3& at) {
     turn = g_gun.Turn(0), at = g_gun.At(0);
@@ -594,12 +627,19 @@ struct Thing {
     float asked = 0.0f;        // s since the ground was last asked, at rest
     // Lying.
     float quiet = 0.0f, rested = 0.0f, unseen = 0.0f, clock = 0.0f, freeFor = 0.0f, noGround = 0.0f;
+    float sinking = 0.0f;      // s of going into the ground, its time lain and looked at (kSinkSeconds): drawn so (SinkOf), its place as it was
     float lastSound = -10.0f, lastGainDb = -100.0f;
     bool heard = false;
     uint64_t touching = 0;     // its contact points (and round ends) touching in the last substep
     int props = 0;             // a gun stopped propped upright on a narrow base: the times it was tipped (kPropMost)
     bool tipBack = false;      // ... and on its back on one (Spec::tipBack)
     bool trueRest = false;     // never tipped; at rest only over its support (Spec::trueRest)
+    // For landing.h (Movers, PutOn): laid where it lay before; when it last touched anything (its clock's); moved out of what it was in further than a
+    // step's fall, it's drawn on its way there (ease: from its place to where it's drawn, all of it easeLeft from the end).
+    bool trusted = false;
+    float touchedAt = -1e9f;
+    V3 popped, ease;
+    float easeLeft = 0.0f;
 };
 Thing g_big[kMost], g_small[kCasings];
 int g_nextId = 1;
@@ -867,6 +907,12 @@ struct Contact {
 // reach that and be cut there: kept so every such body steps bit for bit as before); a launcher's longer hull 128 (its 64 points on 2 planes).
 constexpr int kContactsSmall = 48, kContacts = 128, kSmallHull = 22;
 
+// Whether a plane with a reach (Plane::reach) goes as far as this place.
+bool Reached(const Plane& plane, V3 world) {
+    const V3 normal = Load(plane.normal), off = world - Load(plane.point), across = off - normal * Dot(off, normal);
+    return Dot(across, across) <= plane.reach * plane.reach && (Len(Load(plane.toward)) < 0.5f || Dot(across, Load(plane.toward)) > -0.005f);
+}
+
 // One substep free: gravity, the air, its turn, its contacts with the ground it knows. Back: the fastest new contact into the ground, and its surface.
 float FreeStep(Thing& t, float h, int iterations, int& surface, int& contacts) {
     t.v.y -= kGravity * h;
@@ -895,6 +941,8 @@ float FreeStep(Thing& t, float h, int iterations, int& surface, int& contacts) {
         auto add = [&](V3 world, int key, bool disc, V3 axis) {
             const float depth = Dot(on - world, normal);
             if (depth < -kSkin || n >= mostContacts)
+                return;
+            if (plane.reach > 0.0f && !Reached(plane, world))
                 return;
             Contact& k = c[n++];
             k.r = world - t.p, k.n = normal, k.depth = depth, k.plane = pl;
@@ -974,8 +1022,11 @@ float FreeStep(Thing& t, float h, int iterations, int& surface, int& contacts) {
         for (int i = 0; i < n; ++i)
             if (c[i].plane == pl)
                 deepest = std::max(deepest, c[i].depth);
-        if (deepest > kSlop)
-            t.p = t.p + Load(t.ground[pl].normal) * (deepest - kSlop);
+        if (deepest > kSlop) {
+            const V3 out = Load(t.ground[pl].normal) * (deepest - kSlop);
+            t.p = t.p + out;
+            t.popped = t.popped + out;
+        }
     }
     return fastest;
 }
@@ -984,19 +1035,31 @@ float FreeStep(Thing& t, float h, int iterations, int& surface, int& contacts) {
 float Deepest(const Thing& t, const Plane& plane) {
     const M3 r = ToM3(t.q);
     const V3 normal = Load(plane.normal), on = Load(plane.point);
+    if (plane.reach > 0.0f) {  // (what of it the plane reaches: -1 none)
+        float most = -1.0f;
+        for (int i = 0; i < t.shape.points; ++i)
+            if (const V3 at = t.p + r * t.shape.point[i]; Reached(plane, at))
+                most = std::max(most, Dot(on - at, normal));
+        for (int i = 0; i < t.shape.discs; ++i)
+            if (const V3 at = t.p + r * t.shape.discCentre[i]; Reached(plane, at)) {
+                const V3 axis = r * t.shape.discAxis[i];
+                most = std::max(most, Dot(on - at, normal) + t.shape.discRadius[i] * Len(normal - axis * Dot(normal, axis)));
+            }
+        return most;
+    }
     return Dot(on - t.p, normal) + Support(t.shape, TMul(r, normal * -1.0f));
 }
 
 // The ground near it this frame, in its own space: kept while none's known (0), forgotten when there's none (-1). One lying moves only for a firm
 // ground that has it in it, or under it no longer.
 void AskGround(Thing& t, const Frame& f) {
-    if (!f.floor)
+    if (!f.floor && !f.about)
         return;
     const V3 shift = Shift(t, f);
     float at[3];
     Store(t.p + shift, at);
     Plane got[kPlanes] = {};
-    const int n = f.floor(f.floorUser, at, got, kPlanes);
+    const int n = f.about ? f.about(f.aboutUser, t.id, at, got, kPlanes) : f.floor(f.floorUser, at, got, kPlanes);
     if (n < 0) {
         t.grounds = 0;
         if (t.phase == Phase::kRest)
@@ -1027,7 +1090,7 @@ void AskGround(Thing& t, const Frame& f) {
             if (mine[i].firm) {
                 const float deepest = Deepest(t, mine[i]);
                 sunk |= deepest > kSlop + kWake;
-                held |= deepest >= kSlop - kWake;
+                held |= deepest >= kSlop - kWake && (!f.about || mine[i].normal[1] > 0.15f);  // (a wall it leans on holds nothing up)
             }
         if (sunk || !held)
             t.phase = Phase::kFree, t.quiet = 0.0f;
@@ -1044,9 +1107,33 @@ bool Seen(const Thing& t, const Frame& f) {
     return distance < 0.3f || Dot(toIt, Unit(Load(f.look))) > f.seenCos * distance;
 }
 
+// How far it's drawn from its place while it goes into the ground it lies on (Thing::sinking): against the normal of the ground that holds it, slowly
+// first, in the end by its whole height off it and kSinkMore, so nothing of it is left over the ground as it goes.
+V3 SinkOf(const Thing& t) {
+    if (t.sinking <= 0.0f)
+        return {};
+    V3 up{0.0f, 1.0f, 0.0f};
+    float holds = -1e9f;
+    for (int i = 0; i < t.grounds; ++i)
+        if (const float deepest = Deepest(t, t.ground[i]); deepest > holds && t.ground[i].normal[1] > 0.3f)  // (never into a wall it leans on)
+            holds = deepest, up = Load(t.ground[i].normal);
+    const M3 r = ToM3(t.q);
+    const float height = Support(t.shape, TMul(r, up)) + Support(t.shape, TMul(r, up * -1.0f));
+    const float x = std::min(t.sinking / kSinkSeconds, 1.0f);
+    return up * (-(height + kSinkMore) * x * x);
+}
+
+// Where it's drawn from its place, on its way there (Thing::ease): smoothly, all of it at easeLeft's start and none at its end.
+V3 EaseOf(const Thing& t) {
+    if (t.easeLeft <= 0.0f)
+        return {};
+    const float x = std::min(t.easeLeft / kEaseSeconds, 1.0f);
+    return t.ease * (x * x * (3.0f - 2.0f * x));
+}
+
 void ToPose(const Thing& t, const Frame& f, Pose& out) {
     const M3 r = ToM3(t.q);
-    const V3 place = t.p - r * t.shape.com + Shift(t, f);
+    const V3 place = t.p - r * t.shape.com + Shift(t, f) + SinkOf(t) + EaseOf(t);
     for (int i = 0; i < 3; ++i)
         for (int j = 0; j < 3; ++j)
             out.bone[i * 4 + j] = r.m[i * 3 + j];
@@ -1098,6 +1185,7 @@ void StepThing(Thing& t, const Frame& f, const Timing& time, Result& r) {
     int surface = kDirt;
     const bool wasResting = t.phase == Phase::kRest;  // (its minute counts from the frame after it came to rest)
     const V3 pull = t.phase == Phase::kWell ? time.gravityRoom - Shove(t) : V3{};
+    t.popped = {};
     for (int s = 0; s < time.substeps && dt > 0.0f; ++s) {
         if (t.phase == Phase::kWell) {
             if (g_gun.count < 2)
@@ -1110,6 +1198,8 @@ void StepThing(Thing& t, const Frame& f, const Timing& time, Result& r) {
             break;
         int contacts = 0, hitOn = kDirt;
         const float hit = FreeStep(t, time.h, t.small ? kCasingIterations : kIterations, hitOn, contacts);
+        if (contacts > 0)
+            t.touchedAt = t.clock;
         if (hit > fastest)
             fastest = hit, surface = hitOn;
         const M3 inv = InverseWorld(t, ToM3(t.q));
@@ -1130,6 +1220,10 @@ void StepThing(Thing& t, const Frame& f, const Timing& time, Result& r) {
         t.phase = Phase::kNone;
         return;
     }
+    // Taken out of something further than a frame's fall carries it in: drawn on its way out (landing.h's planes come a frame or two late).
+    t.easeLeft = std::max(t.easeLeft - dt, 0.0f);  // (whoever put it there; "landing" turned off meanwhile too, or it would stay drawn beside its place)
+    if (f.about && Len(t.popped) > kPopShown && t.clock > 2.5f * dt)
+        t.ease = EaseOf(t) - t.popped, t.easeLeft = kEaseSeconds;
     const bool seen = Seen(t, f);
     t.unseen = seen ? 0.0f : t.unseen + dt;
     if (t.phase == Phase::kFree) {
@@ -1141,15 +1235,25 @@ void StepThing(Thing& t, const Frame& f, const Timing& time, Result& r) {
             return;
         }
     }
-    // At rest it lies its time; then it goes once nobody has seen it for a moment. A gun lies until it's taken.
+    // At rest it lies its time; then it goes: at once if nobody has seen it for a moment, else into the ground. A gun lies until it's taken.
+    if (t.keep)
+        t.sinking = 0.0f;
+    if (t.sinking > 0.0f && t.phase != Phase::kRest) {  // (its ground found elsewhere on its way in: gone, never back up)
+        TellGone(t.id);
+        t.phase = Phase::kNone;
+        return;
+    }
     if (t.phase == Phase::kRest) {
         t.freeFor = 0.0f;
         if (wasResting)
             t.rested += dt;
-        if (!t.keep && t.rested >= g_lie && t.unseen >= kUnseenFor) {
-            TellGone(t.id);
-            t.phase = Phase::kNone;
-            return;
+        if (!t.keep && t.rested >= g_lie) {
+            t.sinking += dt;
+            if (t.unseen >= kUnseenFor || t.sinking >= kSinkSeconds) {
+                TellGone(t.id);
+                t.phase = Phase::kNone;
+                return;
+            }
         }
     }
     // Heard: kept apart, and within the gate only if as loud as the last (the slap flat after a corner's touch).
@@ -1172,7 +1276,7 @@ void StepThing(Thing& t, const Frame& f, const Timing& time, Result& r) {
 // Let go of by a hand (Release's left, or either of Frame::hands, ReleaseBy): tracked, its grip in the room, its sensors' speed and turn when
 // sensed, and its last frames (steps).
 int ReleaseFrom(const Spec& spec, int kind, const float* bone, int rounds, const Frame& f, bool hand, const float* handRoom, bool handSensed,
-                const float* handVelocity, const float* handSpin, const History& steps) {
+                const float* handVelocity, const float* handSpin, const History& steps, const throwpeak::Hand* swing = nullptr) {
     if (!bone || !Finite(bone, 12) || !Finite(f.roomToArms, 12) || !Finite(f.walk, 3))
         return 0;
     Thing* t = Slot(spec.casing);
@@ -1194,6 +1298,12 @@ int ReleaseFrom(const Spec& spec, int kind, const float* bone, int rounds, const
         // (The lever arm from the hand as given with the start: the caller may give this frame's hand, a step on from the steps' newest.)
         const V3 handAt = hand && Finite(handRoom, 12) ? PlaceOf(handRoom) : steps.At(0);
         v = sensed ? Load(handVelocity) + Cross(w, middleRoom - handAt) : steps.Speed() + Cross(w, middleRoom - handAt);
+        if (swing && sensed && throwpeak::On()) {  // (thrown, the fingers opening late: its swing's own speed: throwpeak.h)
+            float lever[3], now[3], look[3], swung[3], spun[3];
+            Store(middleRoom - handAt, lever), Store(v, now), Store(Transposed(toArms) * Load(f.look), look);
+            if (throwpeak::Swing(*swing, lever, now, look, swung, spun))
+                v = Load(swung);
+        }
         const float s = Len(v);
         if (s > kMostSpeed)
             v = v * (kMostSpeed / s);
@@ -1270,14 +1380,14 @@ int TipOut(const Spec& spec, int kind, const float* onGun, const float* axisOut,
 }
 
 int Release(const Spec& spec, int kind, const float* bone, int rounds, const Frame& f) {
-    return ReleaseFrom(spec, kind, bone, rounds, f, f.hand, f.handRoom, f.handSensed, f.handVelocity, f.handSpin, g_hand);
+    return ReleaseFrom(spec, kind, bone, rounds, f, f.hand, f.handRoom, f.handSensed, f.handVelocity, f.handSpin, g_hand, &g_swing[0]);
 }
 
 int ReleaseBy(const Spec& spec, int kind, const float* bone, int rounds, const Frame& f, int side) {
     if (side != 0 && side != 1)
         return 0;
     const HandAt& h = f.hands[side];
-    return ReleaseFrom(spec, kind, bone, rounds, f, h.tracked, h.room, h.sensed, h.velocity, h.spin, g_by[side]);
+    return ReleaseFrom(spec, kind, bone, rounds, f, h.tracked, h.room, h.sensed, h.velocity, h.spin, g_by[side], &g_swing[side]);
 }
 
 int Flick(const Spec& spec, int kind, const float* bone, int rounds, const float* velocity, const float* axis, float spin, const Frame& f) {
@@ -1302,7 +1412,7 @@ int Flick(const Spec& spec, int kind, const float* bone, int rounds, const float
     return t->id;
 }
 
-int Place(const Spec& spec, int kind, const float* bone, int rounds, const Frame& f) {
+int Place(const Spec& spec, int kind, const float* bone, int rounds, const Frame& f, bool byHand) {
     if (!bone || !Finite(bone, 12) || !Finite(f.roomToArms, 12))
         return 0;
     Thing* t = Slot(spec.casing);
@@ -1313,6 +1423,7 @@ int Place(const Spec& spec, int kind, const float* bone, int rounds, const Frame
     t->v = V3{};
     t->L = V3{};
     t->phase = Phase::kFree;
+    t->trusted = !byHand;
     return t->id;
 }
 
@@ -1336,6 +1447,11 @@ const Result& Step(const Frame& f) {
             g_by[s].Add(f.hands[s].room, time.dt);
         else
             g_by[s].Forget();
+    for (int s = 0; s < 2; ++s)
+        if (const HandAt& h = f.hands[s]; h.tracked && h.sensed && Finite(h.velocity, 3) && Finite(h.spin, 3))
+            g_swing[s].Add(time.dt, h.velocity, h.spin);
+        else
+            g_swing[s].Forget();
     time.substeps = std::clamp(static_cast<int>(std::ceil(time.dt / kSubstep)), 1, kMostSubsteps);
     time.h = time.dt / static_cast<float>(time.substeps);
     time.gravityRoom = placed ? TMul(RotationOf(f.roomToArms), V3{0.0f, -kGravity, 0.0f}) : V3{0.0f, -kGravity, 0.0f};
@@ -1375,6 +1491,17 @@ bool Has(int id) {
     return found;
 }
 
+bool Middle(int id, const Frame& f, float* middle, float* velocity, float& reach) {
+    for (const Thing& t : g_big)
+        if (t.id == id && (t.phase == Phase::kFree || t.phase == Phase::kRest)) {
+            Store(t.p + Shift(t, f), middle);
+            Store(t.phase == Phase::kFree ? t.v : V3{}, velocity);
+            reach = t.shape.size * 0.5f;
+            return true;
+        }
+    return false;
+}
+
 bool SetKeep(int id, bool keep) {
     bool found = false;
     ForEach([&](Thing& t) {
@@ -1384,12 +1511,98 @@ bool SetKeep(int id, bool keep) {
     return found;
 }
 
+int Movers(const Frame& f, Mover* out, int most) {
+    int n = 0, slot = -1;
+    ForEach([&](const Thing& t) {
+        ++slot;
+        if (t.phase == Phase::kNone || n >= most)
+            return;
+        Mover& m = out[n++];
+        m = Mover{};
+        m.slot = slot;
+        m.id = t.id, m.kind = t.kind, m.casing = t.small, m.keep = t.keep, m.trusted = t.trusted;
+        m.inGun = t.phase == Phase::kWell, m.resting = t.phase == Phase::kRest;
+        const V3 middle = t.p + Shift(t, f);
+        Store(middle, m.middle);
+        if (t.phase == Phase::kFree)
+            Store(t.v, m.velocity);
+        const M3 r = ToM3(t.q);
+        for (int e = 0; e < 2; ++e) {
+            Store(middle + r * t.shape.end[e], m.ends[e]);
+            Store(middle + r * t.shape.side[e], m.sides[e]);
+            m.half = std::max(m.half, Len(t.shape.end[e]));
+        }
+        m.age = t.clock;
+        m.sinceTouch = t.touchedAt > -1e8f ? t.clock - t.touchedAt : 1e9f;
+    });
+    return n;
+}
+
+bool LetGoAt(int id, const Frame& f, const float* middle, const float* velocity, float spin) {
+    bool done = false;
+    if (!Finite(middle, 3) || !Finite(velocity, 3) || !std::isfinite(spin))
+        return false;
+    ForEach([&](Thing& t) {
+        if (t.id != id || t.phase != Phase::kFree)
+            return;
+        t.p = Load(middle) - Shift(t, f);
+        t.v = Load(velocity);
+        t.L = InertiaWorld(t, ToM3(t.q)) * V3{0.0f, spin, 0.0f};
+        t.trusted = false;
+        done = true;
+    });
+    return done;
+}
+
+float Into(int id, const Frame& f, const float* point, const float* normal) {
+    float in = 0.0f;
+    if (!Finite(point, 3) || !Finite(normal, 3) || !(Len(Load(normal)) > 0.5f))
+        return in;
+    ForEach([&](const Thing& t) {
+        if (t.id != id || (t.phase != Phase::kFree && t.phase != Phase::kRest))
+            return;
+        Plane p{};
+        Store(Load(point) - Shift(t, f), p.point);
+        Store(Unit(Load(normal)), p.normal);
+        in = Deepest(t, p);
+    });
+    return in;
+}
+
+bool PutOn(int id, const Frame& f, const float* point, const float* normal, float keepSpeed, bool bounces, bool eased) {
+    bool done = false;
+    if (!Finite(point, 3) || !Finite(normal, 3) || !(Len(Load(normal)) > 0.5f))
+        return false;
+    ForEach([&](Thing& t) {
+        if (t.id != id || (t.phase != Phase::kFree && t.phase != Phase::kRest))
+            return;
+        const V3 n = Unit(Load(normal));
+        const M3 r = ToM3(t.q);
+        const V3 to = Load(point) - Shift(t, f) + n * (Support(t.shape, TMul(r, n * -1.0f)) - kSlop);
+        if (eased)
+            t.ease = EaseOf(t) + t.p - to, t.easeLeft = kEaseSeconds;
+        else
+            t.easeLeft = 0.0f;
+        t.p = to;
+        if (!bounces) {
+            const float into = Dot(t.v, n);
+            if (into < 0.0f)
+                t.v = t.v - n * into;
+            t.v = t.v * keepSpeed;
+        }
+        t.phase = Phase::kFree, t.quiet = 0.0f;
+        done = true;
+    });
+    return done;
+}
+
 void Clear() {
     ForEach([](Thing& t) { t.phase = Phase::kNone; });
     g_result.poses = g_result.hits = g_result.gone = 0;
     g_resultGiven = false;
     g_hand.Forget(), g_gun.Forget();
     g_by[0].Forget(), g_by[1].Forget();
+    g_swing[0].Forget(), g_swing[1].Forget();
 }
 
 int Count() {

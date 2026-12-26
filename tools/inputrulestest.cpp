@@ -89,6 +89,7 @@
 //  19  weapon.txt "zoom 1" with nobody in the headset (ZoomAlone; Uprising's run of 2026-12-02: the word logged "held" and the FOV stayed 55): the right
 //      mouse button held by the mod itself only with the word, the stand-in on and the game in front (one of the 8 ways); 19b input.cpp asks it so in
 //      Sync's not-focused branch, lets it go in ReleaseAll, hands it to the zoom's mapping as the session focuses again (HandAloneButtons)
+//  22  Night Shift's M40A5: the left trigger the game's own zoom, let go for X's reload, in scenes and in the menu (snipezoom.h)
 //  20  the session of 2026-12-02 (the 870 by hand): FireButton's TubeDry branch holds the pump's pull that fired off without a word (TubeDrySaid: refused
 //      aloud in the shot's own millisecond before), a fresh pull said, the M1014's as before; a film's pull begins on its first frame held
 //      (FilmPullBegins); 20c input.cpp lets FireButton's latches go as a film's pull begins while its pulls are the fire button's, and gives a film
@@ -113,12 +114,15 @@
 #include <limits>
 #include <string>
 #include <type_traits>
+#include <utility>
+#include <vector>
 
 #include "../src/ejectkey.h"
 #include "../src/heldkeys.h"
 #include "../src/inputrules.h"
 #include "../src/keybind.h"
 #include "../src/pickrules.h"
+#include "../src/snipezoom.h"
 #include "../src/stance.h"
 #include "../src/tracking.h"
 #include "../src/usepoint.h"
@@ -2700,6 +2704,38 @@ void RowFilmWiring() {
            input.empty() || hands.empty() ? " (src\\input.cpp or src\\hands.cpp not read: run from the project's folder)" : "");
 }
 
+// ---- 22: Night Shift's M40A5 and the left trigger (snipezoom.h; tools/snipezoomtest.cpp has the rest) ----
+void RowSnipeZoom() {
+    using snipezoom::Why;
+    snipezoom::Reload reload;
+    snipezoom::Menu menu;
+    unsigned long long now = 100000;
+    // A frame of play: this gun, whose it is, its trigger, an eye at its scope, X, the rounds in it, a scene, the menu's Escape.
+    const auto frame = [&](const char* gun, bool held, bool pull, bool eye, bool x, int loaded, bool scene = false, bool escape = false) {
+        now += 14;
+        snipezoom::In in;
+        in.gun = std::strcmp(gun, snipezoom::kGun) == 0, in.held = held, in.pull = pull, in.eye = eye, in.scene = scene;
+        in.reload = snipezoom::Reloading(reload, x, loaded, 11, now);
+        in.menu = snipezoom::InMenu(menu, escape, held ? eye : pull);
+        return snipezoom::Decide(in) == Why::kZoom;
+    };
+    const bool trigger = !frame("M40A5", false, false, false, false, 9) && frame("M40A5", false, true, false, false, 9) && frame("M40A5", false, true, true, false, 8);
+    const bool others = !frame("MP7", false, true, false, false, 9) && !frame("M98B", false, true, true, false, 9) && !frame("M416", true, true, true, false, 9);
+    const bool scene = !frame("M40A5", false, true, false, false, 8, true) && frame("M40A5", false, true, false, false, 8);
+    const bool escape = !frame("M40A5", false, true, false, false, 8, false, true) && !frame("M40A5", false, true, false, false, 8) &&
+                        !frame("M40A5", false, false, false, false, 8) && frame("M40A5", false, true, false, false, 8);
+    const bool eye = frame("M40A5", true, false, true, false, 8) && !frame("M40A5", true, true, false, false, 8);
+    const bool x = !frame("M40A5", false, true, false, true, 8) && !frame("M40A5", false, true, false, false, 8);
+    now += 3000;
+    const bool full = !frame("M40A5", false, true, false, false, 11);
+    now += 400;
+    const bool again = frame("M40A5", false, true, false, false, 11) && frame("M40A5", false, true, false, true, 11);
+    Report("22", "Night Shift's M40A5: the left trigger the game's zoom while it's the game's own gun, an eye at its scope while it's the mod's; no other gun; let go "
+                 "in a scene, from the pause menu's Escape till a new pull, and for X's reload till its rounds are in; X on a full magazine lets nothing go",
+           trigger && others && scene && escape && eye && x && full && again, "trigger %d, others %d, scene %d, menu %d, eye %d, X %d, till loaded %d, after %d", trigger,
+           others, scene, escape, eye, x, full, again);
+}
+
 // ---- 19: weapon.txt "zoom 1" with nobody in the headset (ZoomAlone) ----
 void RowZoomAlone() {
     int held = 0, ways = 0;
@@ -2829,6 +2865,81 @@ void RowANeverJumps() {
            order, once, noBack, names, words, input.empty() ? " (src\\input.cpp not read: run from the project's folder)" : "");
 }
 
+// The one round in the chamber with the magazine out: one pull, one shot, whatever the gun's rate, the game's frames and how late it takes the button.
+// A small game: it sees the button `late` ms after it was sent, fires while it sees it down, a round every `gap` ms, not before `ready`; its count is
+// seen to have fallen `slow` ms after a shot. alone: the magazine out from `out` ms on (0: from the start). rule: with inputrules::OneRoundStep.
+int ShotsOfAPull(double frame, double gap, double late, double slow, double ready, double out, double held, bool rule, int rounds) {
+    inputrules::OneRound s;
+    std::vector<std::pair<double, bool>> sent;  // the button's changes
+    std::vector<double> shots;
+    bool button = false;
+    int after = 0;
+    double next = ready, simulated = 0.0;
+    for (double t = 0.0; t < held + 1000.0; t += frame) {
+        // (the game's own time between two of the mod's frames, a millisecond at a time)
+        for (; simulated < t; simulated += 1.0) {
+            bool seen = false;
+            for (const auto& c : sent)
+                if (c.first + late <= simulated)
+                    seen = c.second;
+            if (seen && simulated >= next && static_cast<int>(shots.size()) < rounds + 1) {
+                shots.push_back(simulated), next = simulated + gap;
+                after += simulated >= out;
+            }
+        }
+        int seenShots = 0;
+        for (double shot : shots)
+            seenShots += shot + slow <= t && shot >= out;
+        const bool magOut = t >= out, live = seenShots < 1;
+        bool down = t < held && !(magOut && !live);  // (FireBlocked: the magazine is out and nothing live)
+        if (rule)
+            down = inputrules::OneRoundStep(s, down, magOut && live && t < held, t);
+        if (down != button)
+            sent.push_back({t, down}), button = down;
+    }
+    return after;
+}
+void RowOneRound() {
+    int wrong = 0, runs = 0, without = 0;
+    for (double fps : {30.0, 36.0, 45.0, 60.0, 72.0, 90.0, 120.0})
+        for (double rate : {600.0, 750.0, 800.0, 900.0, 950.0, 1000.0})
+            for (double late : {5.0, 14.0, 40.0, 80.0})
+                for (double held : {150.0, 400.0, 2000.0}) {
+                    ++runs;
+                    wrong += ShotsOfAPull(1000.0 / fps, 60000.0 / rate, late, 80.0, 0.0, 0.0, held, true, 30) != 1;
+                    without += ShotsOfAPull(1000.0 / fps, 60000.0 / rate, late, 80.0, 0.0, 0.0, held, false, 30) > 1;
+                }
+    Report("22a", "one pull with the magazine out fires the one round, at any rate of fire, frame rate and delay", wrong == 0 && without > runs / 2,
+           "%d of %d wrong; as it was before: more than one in %d", wrong, runs, without);
+    int lost = 0;
+    for (double ready : {60.0, 200.0, 350.0, 700.0})
+        lost += ShotsOfAPull(1000.0 / 72.0, 80.0, 14.0, 80.0, ready, 0.0, 2000.0, true, 30) != 1;
+    Report("22b", "a gun not ready at the press (running, coming up) still fires it, once, with the trigger held", lost == 0, "%d of 4 wrong", lost);
+    int more = 0;
+    for (double out : {200.0, 233.0, 261.0, 300.0, 340.0})
+        more += ShotsOfAPull(1000.0 / 72.0, 80.0, 14.0, 80.0, 0.0, out, 2000.0, true, 30) > 2;
+    Report("22c", "the magazine dropped while it fires: at most the round on its way and the chamber's own", more == 0, "%d of 5 wrong", more);
+    inputrules::OneRound s;
+    bool same = true;
+    for (int i = 0; i < 400; ++i) {
+        const bool pull = (i / 37) % 2 == 0;
+        same = same && inputrules::OneRoundStep(s, pull, false, i * 13.9) == pull;
+    }
+    Report("22d", "with the magazine in the button is the trigger's, frame for frame", same, "%d", same);
+    s = {};
+    int presses = 0;
+    bool was = false;
+    for (int i = 0; i < 20; ++i) {  // (a trigger resting near its threshold: the button up again by the rule, the pull dipping and back)
+        const bool now = inputrules::OneRoundStep(s, i % 5 != 4, true, i * 13.9);
+        presses += now && !was, was = now;
+    }
+    Report("22e", "a trigger that dips near its threshold presses once in a quarter of a second", presses == 1, "%d times", presses);
+    const std::string input = ReadSource("src\\input.cpp");
+    const bool wired = input.empty() || (input.find("OneRoundStep(g_oneRound, down, pull >= 0.4f && skin::MagazineOut() && ammo::LiveInChamber(), NowMs())") != std::string::npos &&
+                                         input.find("g_heldOffQuiet = nullptr, g_oneRound = {};") != std::string::npos);
+    Report("22f", "FireButton asks it last, and only the trigger really let go of starts it anew", wired, "%s", input.empty() ? "src\\input.cpp not read" : "in place");
+}
+
 }  // namespace
 
 int main() {
@@ -2854,8 +2965,10 @@ int main() {
     RowXDrop();
     RowFilmWiring();
     RowZoomAlone();
+    RowSnipeZoom();
     RowTubeDryFilmFresh();
     RowANeverJumps();
+    RowOneRound();
     std::printf("%d of %d checks failed\n", g_failed, g_counted);
     return g_failed;
 }

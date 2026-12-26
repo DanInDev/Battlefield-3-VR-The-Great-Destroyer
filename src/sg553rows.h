@@ -1,7 +1,7 @@
 // The SG 553's rows (Weapons/SG553LB/SG553LB: Comrades' street, the police's and the GIGN's drops; The Great Destroyer's forced kit, SP_Finale;
 // lane-streetguns-1209, docs/research/street-guns.md), in one place: skin.cpp draws and works the gun by them (its kHeldKinds, HeldMagBones,
-// handmag::Gun and kHeldParts rows; no kHeldEyes row till its zoomed eye is measured), and tools/sg553test.cpp holds these very rows to the gun's own
-// mesh, its recordings and its data, so an edit here is an edit the test sees.
+// handmag::Gun, kHeldParts and kHeldEyes rows), and tools/sg553test.cpp holds these very rows to the gun's own mesh, its recordings and its data, so an
+// edit here is an edit the test sees.
 //
 // MEASURED IN THE GAME ON 2026-12-09 (Comrades' first checkpoint, nobody in the headset, the gun swapped in for the AS Val in Dima's hands: the main
 // session's recordings build\survey\SG553LB_partial.bin, a tactical reload after 7 rounds, and SG553LB_empty.bin, fired dry, reloaded, then a second,
@@ -10,13 +10,14 @@
 // (tools\gamesounds.cpp --mesh weapons/sg553lb/sg553lb_1p_mesh and weapons/sg553lb/sg553lb_sights_1p_mesh, written into build\gamemesh\; the
 // "skeleton" lines name each palette entry), its blueprint (gamesounds --dump weapons/sg553lb/: its firing data, its shell effect, its gun sway) and its
 // reload waves (gamesounds --wav ssg553_reload).
-// UNPROVEN until the in-game runbook's Z1: the game's zoomed eye on it (the swap carried the AS Val's Kobra unlock, so its own irons weren't drawn, and
-// its draw scan was taken in the car ride, unzoomed). Its sights' line is its irons' mesh's, level. Its charging handle's travel is its mesh's alone: the
-// game's own reloads never draw it (its empty reload sends the bolt home at the release: measured), so the knob by hand is FLAGGED (its line says so).
+// Its zoomed eye the same day (the runbook's Z1, 11:57, the swap carrying Weapons/Common/NoOptics, so its own irons were drawn: SG553LB_zoom2.txt),
+// taken into its row on 2026-12-16, once its irons' mesh had settled which line it looks along: over the front post's tip, level with the tops of the
+// rear notch's walls (sg553test M3), not the front dot through the notch's middle, as these rows had it till then.
+// Its charging handle's travel is its mesh's alone: the game's own reloads never draw it (its empty reload sends the bolt home at the release:
+// measured), so the knob by hand is FLAGGED (its line says so).
 //
-// The game's own by default till its runbook passes (kOnByDefault below, false: with no "sg553" line in weapon.txt the game's own SG 553, drawn flat at
-// the view, as before this work; "sg553 1" gives the mod's, "sg553 0" the game's own again). The review of 2026-12-09: nothing of it had run in the
-// game, and a default on would have put it in every player's hands in a build cut before its runbook (docs/research/street-guns.md 1.2).
+// The mod's by default since 2026-12-23 (kOnByDefault below, true: with no "sg553" line in weapon.txt it is worked by the player's own hands; "sg553 0" gives the
+// game's own SG 553, drawn flat at the view, as before this work). It was the game's own until the owner had played with it (docs/research/street-guns.md 1.2).
 //
 // Places are on the gun's frame bone (palette entry 3, the skeleton's Wep_Root: receiver, stock, grip, barrel): x to its left, y up, z to the muzzle,
 // metres. Its bore lies 2.4 mm to the right of the frame's x 0 (x -0.0024: the muzzle's ring and the irons both). The colour draw's palette (17937/0,
@@ -32,6 +33,7 @@
 
 #include "handmag.h"
 #include "handpose.h"
+#include "sidelever.h"
 
 // Its fitted hands (tools/magfit.cpp at the glove's own width with its fingers whole, the left-hand lane's rule), included here, not through magposes.h
 // (lane-magbase-1209's file): once that lane lands they may move there, and must then leave here.
@@ -47,11 +49,10 @@ namespace sg553rows {
 // mod's). The ONE place it is set (as asvalrows::kOnByDefault, the AS Val's review of 2026-12-09): skin.cpp's g_sg553 starts from it, its reset with no
 // weapon.txt goes back to it, a read with no "sg553" line takes it, and its change line says "the default" by it (tools/sg553test.cpp S1 holds all four
 // to it and fails on any of them written as a bare true, false, 1 or 0). False till its runbook's steps pass in the game (docs/research/street-guns.md
-// 7): Z1's zoomed eye on its irons settled (2.2 mm off at the rear notch), the NoOptics step (its irons' three draws unzoomed on the held gun in both
-// eyes) and the street pickups (L), the L steps' films in both eyes of its hold, its magazine rocked out and in, its release slapped and its knob (over
-// and from below); then true, in this one line. A release made before then is built with it false (the owner's own build may carry it true meanwhile,
-// or his weapon.txt "sg553 1").
-inline constexpr bool kOnByDefault = false;
+// 7): the NoOptics step (its irons' three draws unzoomed on the held gun in both eyes) and the street pickups (L), the L steps' films in both eyes of
+// its hold, its magazine rocked out and in, its release slapped and its knob (over and from below); then true, in this one line. A release made before
+// then is built with it false (the owner's own build may carry it true meanwhile, or his weapon.txt "sg553 1").
+inline constexpr bool kOnByDefault = true;  // (2026-12-23: played by the owner on 2026-12-17 and since)
 
 // Its draws (index count, start) and their bones.
 inline constexpr unsigned kBody = 17937, kBodyStart = 0, kDepth = 18249;
@@ -67,9 +68,9 @@ inline constexpr float kRoundsRest[3] = {0.0f, 0.061297f, 0.365658f};
 
 // Its irons (weapons/sg553lb/sg553lb_sights_1p_mesh: a buffer of its own, vertices 32 bytes, rigid on its palette's bone 0 at the frame's own place):
 // the body 5616/0 (the rear sight's U notch and the hooded front post), its front dot 18/5616 (a hexagon on the post), the depth pass 5634/5634. The
-// game draws them only when the kit carries no optic of another's (Weapons/Common/NoOptics: the runbook's L step); with the AS Val's unlock carried in
-// the swap they weren't drawn, so these are the dump's draws, not seen in play yet. Drawn with the gun as its other parts are (kHeldParts); no
-// magnified sight row (kHeldSights' cap of 10 stays as it is).
+// game draws them only when the kit carries no optic of another's (Weapons/Common/NoOptics: the runbook's L step): all three seen drawn zoomed in Z1's
+// scan (SG553LB_zoom2.txt), not yet unzoomed on the held gun. Drawn with the gun as its other parts are (kHeldParts); no magnified sight row
+// (kHeldSights' cap of 10 stays as it is).
 inline constexpr unsigned kSightCount = 5616, kSightStart = 0, kSightDotCount = 18, kSightDotStart = 5616, kSightDepth = 5634;
 inline constexpr unsigned kSightIndexBytes = 22536, kSightVertexBytes = 81024;
 
@@ -81,16 +82,25 @@ inline constexpr size_t kSpreadRow = 22;  // after the F2000's (21): skin.cpp's 
 inline constexpr const char* kShape = "sg553";
 inline constexpr float kSpeed = 430.0f;
 
-// Its sights: its irons' line (sg553lb_sights_1p_mesh at the frame's own place: the front dot's hexagon centred at (-0.0024 0.0645) at z 0.6851, the
-// rear U notch at z 0.315 to 0.320, its bottom y 0.0620 and its walls' tops 0.0667 about x -0.0024: its middle 0.0645, so level: up 0, right 0), at
-// the muzzle's distance: where its bullets start. UNPROVEN as the game's zoomed eye till Z1 (kEyeMeasured false: no kHeldEyes row, and recoil gets no
-// eye, its once-a-gun line). kRearZ: its rear notch, what stands first on the line ahead of the eye (for the kHeldEyes row once the eye is measured).
-inline constexpr float kUp = 0.0f;
+// Its sights: its irons' line (sg553lb_sights_1p_mesh at the frame's own place), over the front post's tip (its flat top y 0.0657, z 0.6855 to 0.6919)
+// and the tops of the rear U notch's walls (y 0.0666, 8 mm either side of it at z 0.320): the post standing in the notch level with its shoulders, as
+// irons are aimed (the PKP's and the M249's rows are over their front posts' tips too), falling 0.15 degrees, so up 0.15, right 0; at the muzzle's
+// distance: where its bullets start. MEASURED as the game's zoomed eye (SG553LB_zoom2.txt, its frame's bone: the eye (-0.003 0.067 0.135), forward
+// (0.0008 -0.0020 1), FOV 40): 0.1 mm off that line in height at its own z and 0.6 mm beside it (its x is read to a millimetre only; 1.5 wanted:
+// sg553test M3). These rows had the front dot (its hexagon's middle y 0.0645, 1.2 mm under the post's tip) through the notch's middle height, level,
+// till 2026-12-16: 2.5 mm under that eye, and the rounds 0.15 degrees above the post's tip, 13 cm at 50 m. The tip through the notch's bottom or through
+// its middle height is 6 and 3 mm off the eye. So kEyeMeasured and its kHeldEyes row. Its rounds go along this line through whatever sight is on it, so
+// every sight's lens on it does too, with no word but its own (skin.cpp's DrawHeldPart: its EoTech's dot on its rounds, sightrowstest s5). kRearZ: where
+// the surface of the gun and its irons first comes within 1 cm of the line going forward from the eye: the rear sight's base, 8 mm behind its notch.
+inline constexpr float kUp = 0.15f;
 inline constexpr float kRight = 0.0f;
-inline constexpr float kSights[3] = {-0.0024f, 0.0645f, 0.7969f};
+inline constexpr float kSights[3] = {-0.0024f, 0.0654f, 0.7969f};
 inline constexpr float kRearNotchZ = 0.315f, kFrontDotZ = 0.6851f;
-inline constexpr bool kEyeMeasured = false;
-inline constexpr float kEyeZ = 0.0f, kRearZ = kRearNotchZ;  // (kEyeZ: none till measured)
+// The line's two marks, on the frame: the front post's tip (its highest, at its rear edge) and the notch's walls' tops (their highest, the two sides').
+inline constexpr float kPostTip[3] = {-0.0024f, 0.0657f, 0.6855f}, kNotchTops[3] = {-0.0024f, 0.0666f, 0.3201f};
+inline constexpr bool kEyeMeasured = true;
+inline constexpr float kEyeZ = 0.135f, kRearZ = 0.307f;
+inline constexpr float kScanEye[3] = {-0.003f, 0.067f, 0.135f}, kScanForward[3] = {0.0008f, -0.0020f, 1.0f};  // (SG553LB_zoom2.txt's bone 3 line, as read)
 // Its muzzle: the flash hider's front (the mesh: the frame's furthest vertices, z 0.7969, its last centimetre's middle (-0.0024 0.0024)). Its data's 1p
 // flash (fx_muzz_generic_rifle_1p at (-0.0024 0.0024 0.7196), 7.7 cm inside it, at the flash hider's root: the SCAR-H's way, the mesh's front and the
 // data's flash behind it).
@@ -143,7 +153,11 @@ inline constexpr float kBase[3] = {-0.0023f, -0.172f, 0.452f};
 // at its seat (5.578 to 5.641 s; 34.9 in the empty reload, 5.500 to 5.578; 33.7 in the second, 9.313 to 9.344), rocked home (seated 5.828, 5.766 and
 // 9.547 s). The partial reload's count is full (31) at 5.766 s; the empty one's 30 at 6.203 (no round chambered by the count's rule), 31 after the second
 // reload at 9.485.
-inline constexpr float kRockInDegrees = 33.0f;
+// The mod's starts at 26 degrees, not the game's 33.7: with a front grip on the gun (four of the GIGN's in Comrades) the little finger of the hand round the
+// magazine goes 11.8 mm (the Marines' glove, 7.0 Dima's, either hand) into the grip's post from 27.5 degrees up, and nowhere from 26 down (found by the
+// hands' review of 2026-12-16 with the grip's own mesh; 1.4 mm at the most then, against the whole gun). Its mouth being 0, the way home is the same but
+// for its first 7 degrees.
+inline constexpr float kRockInDegrees = 26.0f;
 inline constexpr double kOutFrom = 4.516, kOutFar = 4.969, kHookedFrom = 5.578, kInHome = 5.828;  // SG553LB_partial.bin's ms / 1000
 
 // Its bolt catch: the bolt holds open on an empty magazine and its own empty reload sends it home at the release on the receiver's LEFT, above the back
@@ -162,12 +176,13 @@ inline constexpr float kHandleTravel = 0.08f;
 inline constexpr bool kHandleTravelMeasured = false;
 
 // Its magazine and handle by hand (handmag.h), every place above: no magazine button (X does the game's own reload, held; out by hand),
-// so the AK family's block: the hand takes it and rocks it off its hook, a fresh one from the belly is drawn to its seat turned 33 degrees and rocked home
+// so the AK family's block: the hand takes it and rocks it off its hook, a fresh one from the belly is drawn to its seat turned 26 degrees and rocked home
 // about the hook, or a fresh one's back edge knocks the old one's paddle and the old one flies out (the Afghan flick); the bolt held open on an empty
 // magazine (boltCatch), sent home by a slap on the release (its own empty reload's way) or the knob drawn back; the knob on the right drawn straight
 // back. Its hands FITTED (tools/magfit.cpp at width 1 with the fingers whole, given the Marines' gloves' records by tools/dimagloves.cpp): on the
 // magazine its tactical reload's hand on the seated one before its rock (grip, SG553LB_partial_gloves.bin 4.500 to 4.562 s); on the knob a fist over the
-// top and one from below (magfit over and under at the knob: the game's own reload never takes it, so no recorded hand there).
+// top and one from below (magfit over and under at the knob: the game's own reload never takes it, so no recorded hand there); the right's on the knob,
+// a lefty's, its own over the top and from below (sidelever.h's kSg553, fitted with the right glove itself).
 inline constexpr handmag::Gun kMag{.top = {kTop[0], kTop[1], kTop[2]}, .grab = {kGrab[0], kGrab[1], kGrab[2]}, .paddle = {kRelease[0], kRelease[1], kRelease[2]},
                                    .hook = {kHook[0], kHook[1], kHook[2]}, .mouth = kMouth, .lever = {kKnob[0], kKnob[1], kKnob[2]},
                                    .leverTravel = kHandleTravel, .rockIn = kRockInDegrees * 3.14159265f / 180.0f, .handOffset = {0.0f, 0.0f, 0.0f},
@@ -175,7 +190,8 @@ inline constexpr handmag::Gun kMag{.top = {kTop[0], kTop[1], kTop[2]}, .grab = {
                                    .back = {{kBack[0][0], kBack[0][1]}, {kBack[1][0], kBack[1][1]}, {kBack[2][0], kBack[2][1]}},
                                    .leverHold = magposes::kSg553LeverHold, .leverFingers = magposes::kSg553LeverFingers, .boltCatch = true,
                                    .release = {kBoltRelease[0], kBoltRelease[1], kBoltRelease[2]}, .kickLever = 0.0f,
-                                   .leverUnderHold = magposes::kSg553LeverUnderHold, .leverUnderFingers = magposes::kSg553LeverUnderFingers};
+                                   .leverUnderHold = magposes::kSg553LeverUnderHold, .leverUnderFingers = magposes::kSg553LeverUnderFingers,
+                                   .rightLever = {sidelever::kSg553[0], sidelever::kSg553[1]}};
 // Its reload's hands are fitted, the magazine's from its own recorded reload and its release where its own empty reload slaps it: the magazine, the
 // release and the fresh one by hand are in play for every player (HeldKind::reloadUnfitted false), the knob too, its travel flagged (its log line says
 // it's the mesh's). Never true without the fitted holds: skin.cpp's UnfittedRowsRefused refuses any magazine without one whatever this says.
@@ -189,13 +205,16 @@ static_assert(kReloadMeasured == (kMag.hold != nullptr && kMag.fingers != nullpt
 // at 1.04: the fresh one brought), its hook 1.33 to 1.37 (-20 at 1.35), rocked home 1.55 to 1.66 (-9 dB at 1.61, the magazine's loudest), the release
 // slapped at 2.18 (-10 at 2.19) and the bolt home 2.24 to 2.30 (-10 at 2.27; the wave's peak, -0.4 dB at 2.258), the hand back at 2.67. Its recording's
 // bones (SG553LB_empty.bin, the wave's 0 at 4.180 s) have each 4.16 to 4.21 s later: the rock off from 4.594, home at 5.766, the slap 6.391 to 6.453.
-// Its short reload (2.700 s) has the magazine's alone. Neither draws the handle: the knob by hand has no lever clip of its own (hands.cpp's
-// PlayGunsOwn falls back to the shared "lever"), its let go the bolt's.
+// Its short reload (2.700 s) has the magazine's alone. Neither draws the handle, and its sound graph has no other wave of one: the knob drawn back by
+// hand is borrowed (gamesounds' BORROWED row: the Saiga 12K's own pull, the same kind of handle, the nearest of every gun's to this one's bolt by its
+// spectrum), the knob let go its own bolt home alone (lever_home: without the release's slap that "bolt" starts with; hands.cpp).
 inline constexpr double kShortWave = 2.700, kLongWave = 3.133;
 inline constexpr double kReloadStart = 4.180;                  // SG553LB_empty.bin: the wave's 0 in its recording's time
 inline constexpr double kMagOutFrom = 0.455, kMagOutTo = 0.575;  // the magazine rocked off and pulled out
 inline constexpr double kMagInFrom = 1.545, kMagInTo = 1.695;    // the fresh one rocked home (its hook at 1.33 left out)
 inline constexpr double kBoltFrom = 2.175, kBoltTo = 2.395;      // the release slapped: the bolt home
+inline constexpr double kKnobHomeFrom = 2.232, kKnobHomeTo = 2.395;  // the knob let go: the bolt home alone (the quiet between the slap and it on)
+inline constexpr double kKnobBackFrom = 2.595, kKnobBackTo = 2.825;  // the knob drawn back: the Saiga 12K's long reload's (borrowed)
 // The empty recording's own moments (SG553LB_empty.bin's ms / 1000): the old one rocked off, furthest, the fresh one home; its second, tactical
 // reload's window.
 inline constexpr double kEmptyOutFrom = 4.594, kEmptyOutFar = 4.953, kEmptyHome = 5.766;

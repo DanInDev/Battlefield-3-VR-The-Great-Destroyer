@@ -1,4 +1,5 @@
 #include "window.h"
+#include "menumap.h"
 
 #include <windows.h>
 #include <windowsx.h>
@@ -91,6 +92,16 @@ bool Told(HWND w, int& width, int& height) {
     return width > 0 && height > 0 && w && w == g_window.load(std::memory_order_relaxed);
 }
 
+// The piece of the game's picture the window shows (ShowPart), each two packed as the sizes are; g_partSize 0: all of it.
+std::atomic<uint32_t> g_partAt{0}, g_partSize{0};
+std::atomic<DWORD> g_partSaid{0};  // when it was last said: each frame, else the window shows something else by now (the headset gone, F8) and it's all of it
+menumap::Rect Part(int width, int height) {
+    const uint32_t size = g_partSize.load(std::memory_order_relaxed), at = g_partAt.load(std::memory_order_relaxed);
+    return size && GetTickCount() - g_partSaid.load(std::memory_order_relaxed) < menumap::kSaidMs
+               ? menumap::Rect{static_cast<int>(at >> 16), static_cast<int>(at & 0xFFFF), static_cast<int>(size >> 16), static_cast<int>(size & 0xFFFF)}
+                : menumap::Rect{0, 0, width, height};
+}
+
 BOOL RealClientRect(HWND w, RECT* r) {
     return g_getClientRect ? g_getClientRect(w, r) : GetClientRect(w, r);
 }
@@ -141,8 +152,9 @@ BOOL WINAPI ToldScreenToClient(HWND w, LPPOINT p) {
     RECT real;
     if (ok && p && Told(w, width, height) && FromGame(caller) && g_getClientRect(w, &real) && real.right > 0 &&
         real.bottom > 0) {
-        p->x = MulDiv(p->x, width, real.right);
-        p->y = MulDiv(p->y, height, real.bottom);
+        const menumap::Rect part = Part(width, height);
+        p->x = part.x + MulDiv(p->x, part.width, real.right);
+        p->y = part.y + MulDiv(p->y, part.height, real.bottom);
         g_pointsMoved.fetch_add(1, std::memory_order_relaxed);
     }
     return ok;
@@ -154,8 +166,9 @@ BOOL WINAPI ToldClientToScreen(HWND w, LPPOINT p) {
     RECT real;
     if (p && Told(w, width, height) && FromGame(caller) && g_getClientRect(w, &real) && real.right > 0 &&
         real.bottom > 0) {
-        p->x = MulDiv(p->x, real.right, width);
-        p->y = MulDiv(p->y, real.bottom, height);
+        const menumap::Rect part = Part(width, height);
+        p->x = MulDiv(p->x - part.x, real.right, part.width);
+        p->y = MulDiv(p->y - part.y, real.bottom, part.height);
         g_pointsMoved.fetch_add(1, std::memory_order_relaxed);
     }
     return g_clientToScreen(w, p);
@@ -198,8 +211,9 @@ LPARAM ToGame(HWND w, LPARAM lp, int width, int height) {
     RECT real;
     if (!RealClientRect(w, &real) || real.right <= 0 || real.bottom <= 0)
         return lp;
-    const int x = MulDiv(GET_X_LPARAM(lp), width, real.right);
-    const int y = MulDiv(GET_Y_LPARAM(lp), height, real.bottom);
+    const menumap::Rect part = Part(width, height);
+    const int x = part.x + MulDiv(GET_X_LPARAM(lp), part.width, real.right);
+    const int y = part.y + MulDiv(GET_Y_LPARAM(lp), part.height, real.bottom);
     return MAKELPARAM(static_cast<WORD>(static_cast<short>(x)), static_cast<WORD>(static_cast<short>(y)));
 }
 
@@ -351,8 +365,23 @@ POINT Clamp(POINT p, const RECT& r) {
     return {std::clamp(p.x, r.left, r.right - 1), std::clamp(p.y, r.top, r.bottom - 1)};
 }
 
-// The game's own pointer moves and clips, kept on the safe part of its window.
+// The laser has the pointer (vrmenu.cpp's HoldPointer, each frame): since when, and what became of it (TakeStrayed).
+constexpr DWORD kPointerHeldMs = 200;
+std::atomic<DWORD> g_pointerHeldAt{0};
+std::atomic<bool> g_pointerHeld{false};
+std::atomic<int> g_leftOut{0}, g_away{0}, g_awayMost{0};
+std::atomic<LONG> g_putX{-1}, g_putY{-1};
+
+// The game's own pointer moves and clips, kept on the safe part of its window; none of them while the laser has the pointer (the game moved it up and out of
+// its window from under a still hand).
 BOOL WINAPI KeptSetCursorPos(int x, int y) {
+    if (g_pointerHeld.load(std::memory_order_relaxed) && FromGame(_ReturnAddress())) {
+        if (GetTickCount() - g_pointerHeldAt.load(std::memory_order_relaxed) < kPointerHeldMs) {
+            g_leftOut.fetch_add(1, std::memory_order_relaxed);
+            return TRUE;
+        }
+        g_pointerHeld = false;
+    }
     RECT safe;
     if (SafeRect(safe)) {
         POINT p = Clamp({x, y}, safe);
@@ -527,6 +556,60 @@ void SetShape(float aspect) {
 
 bool GameSize(HWND__* w, int& width, int& height) {
     return Told(w, width, height);
+}
+
+HWND__* Game() {
+    return g_window.load(std::memory_order_relaxed);
+}
+
+void ShowPart(int x, int y, int width, int height) {
+    g_partAt = Pack(x, y);
+    g_partSize = width > 0 && height > 0 ? Pack(width, height) : 0;
+    g_partSaid = GetTickCount();
+}
+
+bool FittedShape(float& shape) {
+    HWND w = g_window.load(std::memory_order_relaxed);
+    int width, height;
+    RECT real;
+    if (!Told(w, width, height) || !RealClientRect(w, &real) || real.right <= 0 || real.bottom <= 0)
+        return false;
+    shape = static_cast<float>(real.right) / static_cast<float>(real.bottom);
+    return true;
+}
+
+bool PointAt(float x, float y, int width, int height) {
+    HWND w = g_window.load(std::memory_order_relaxed);
+    RECT real, safe;
+    if (!w || !GameInFront() || !RealClientRect(w, &real) || real.right <= 0 || real.bottom <= 0 || !SafeRect(safe))
+        return false;
+    const menumap::Rect part = Part(width, height);
+    POINT p{menumap::ToWindow(x, part.x, part.width, real.right), menumap::ToWindow(y, part.y, part.height, real.bottom)};
+    if (!ClientToScreen(w, &p))
+        return false;
+    p = Clamp(p, safe);
+    if (POINT at; g_putX.load(std::memory_order_relaxed) >= 0 && GetCursorPos(&at)) {
+        const int off = static_cast<int>(std::max(std::abs(at.x - g_putX.load(std::memory_order_relaxed)), std::abs(at.y - g_putY.load(std::memory_order_relaxed))));
+        if (off > 2) {
+            g_away.fetch_add(1, std::memory_order_relaxed);
+            if (off > g_awayMost.load(std::memory_order_relaxed))
+                g_awayMost = off;
+        }
+    }
+    g_putX = p.x, g_putY = p.y;
+    return SetCursorPos(p.x, p.y) != FALSE;
+}
+
+void HoldPointer() {
+    g_pointerHeldAt = GetTickCount();
+    g_pointerHeld = true;
+}
+
+Strayed TakeStrayed() {
+    g_putX = g_putY = -1;
+    Strayed s;
+    s.leftOut = g_leftOut.exchange(0), s.away = g_away.exchange(0), s.most = g_awayMost.exchange(0);
+    return s;
 }
 
 bool PointerOnGame() {

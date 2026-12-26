@@ -27,6 +27,12 @@ bool g_tried = false, g_hooked = false;
 
 std::atomic<SHORT> g_x{0}, g_y{0};
 std::atomic<ULONGLONG> g_setAt{0};  // when the mod last set the stick (it lets go if that stops)
+// The right stick (SetLook: Going Hunting's jet seats), and when it was last set (put in only within 250 ms of it).
+std::atomic<SHORT> g_rx{0}, g_ry{0};
+std::atomic<ULONGLONG> g_lookAt{0};
+// Thunder Run's tank (SetTank): the left trigger, the right, the left stick's X, the right stick, and when they were last set.
+std::atomic<int> g_tank[5];
+std::atomic<ULONGLONG> g_tankAt{0};
 // Buttons held on controller 0 for a while (PressButtons): the game's own actions that only a pad has (its keyboard has
 // no key for the grenade launcher under the rifle: the user's profile binds ConceptSwitchToGrenadeLauncher on the pad only).
 std::atomic<WORD> g_buttons{0};
@@ -65,6 +71,14 @@ constexpr int kKicks = 3;
 
 bool Active() {
     return GetTickCount64() - g_setAt.load(std::memory_order_relaxed) < 250;
+}
+
+bool TankActive() {
+    return GetTickCount64() - g_tankAt.load(std::memory_order_relaxed) < 250;
+}
+
+bool LookActive() {
+    return GetTickCount64() - g_lookAt.load(std::memory_order_relaxed) < 250;
 }
 
 // How the game comes to read a controller at all (bf3.exe 1.6, read 2026-11-02): as it starts, IDirectInput8::EnumDevices
@@ -184,19 +198,43 @@ DWORD WINAPI GetState(DWORD index, XINPUT_STATE* state) {
     if (!g_polled.exchange(true))
         Log("Pad: the game reads controller 0; walking goes through its left stick");
     const bool active = Active();
+    const bool look = LookActive();
     const WORD buttons = ButtonsNow();
     static WORD s_buttonsWere = 0;
     if (buttons != s_buttonsWere) {
         s_buttonsWere = buttons;
         ++g_packet;
     }
-    if (!active && !buttons && result == ERROR_SUCCESS)
-        return result;  // a real controller, the mod's stick not in use
+    static bool s_lookWas = false;
+    if (look != s_lookWas) {
+        s_lookWas = look;
+        ++g_packet;  // (the right stick put in, or given back: a new state for the game to read)
+    }
+    const bool tank = TankActive();
+    static bool s_tankWas = false;
+    if (tank != s_tankWas) {
+        s_tankWas = tank;
+        ++g_packet;
+    }
+    if (!active && !look && !tank && !buttons && result == ERROR_SUCCESS)
+        return result;  // a real controller, the mod's sticks not in use
     if (result != ERROR_SUCCESS)
-        std::memset(state, 0, sizeof(*state));  // no controller there: only the mod's stick
+        std::memset(state, 0, sizeof(*state));  // no controller there: only the mod's sticks
     state->dwPacketNumber = g_packet.load(std::memory_order_relaxed);
     state->Gamepad.sThumbLX = active ? g_x.load(std::memory_order_relaxed) : SHORT{0};
     state->Gamepad.sThumbLY = active ? g_y.load(std::memory_order_relaxed) : SHORT{0};
+    if (look) {
+        state->Gamepad.sThumbRX = g_rx.load(std::memory_order_relaxed);
+        state->Gamepad.sThumbRY = g_ry.load(std::memory_order_relaxed);
+    }
+    if (tank) {
+        state->Gamepad.bLeftTrigger = std::max(state->Gamepad.bLeftTrigger, static_cast<BYTE>(g_tank[0].load(std::memory_order_relaxed)));
+        state->Gamepad.bRightTrigger = std::max(state->Gamepad.bRightTrigger, static_cast<BYTE>(g_tank[1].load(std::memory_order_relaxed)));
+        state->Gamepad.sThumbLX = static_cast<SHORT>(g_tank[2].load(std::memory_order_relaxed));
+        state->Gamepad.sThumbLY = 0;
+        state->Gamepad.sThumbRX = static_cast<SHORT>(g_tank[3].load(std::memory_order_relaxed));
+        state->Gamepad.sThumbRY = static_cast<SHORT>(g_tank[4].load(std::memory_order_relaxed));
+    }
     state->Gamepad.wButtons |= buttons;
     return ERROR_SUCCESS;
 }
@@ -377,6 +415,44 @@ void Install() {
     if (!g_tried)
         g_hooked = Hook();
     HookEnumDevices();
+}
+
+bool SetLook(short x, short y) {
+    if (!g_tried)
+        g_hooked = Hook();
+    if (!g_hooked)
+        return false;
+    const SHORT sx = x < -32767 ? SHORT{-32767} : x, sy = y < -32767 ? SHORT{-32767} : y;
+    if (sx != g_rx.load() || sy != g_ry.load()) {
+        g_rx = sx;
+        g_ry = sy;
+        ++g_packet;
+    }
+    if (GetTickCount64() - g_lookAt.load() >= 250)
+        Log("Pad: the jet's seat: the right stick goes in as controller 0's right stick");
+    g_lookAt = GetTickCount64();
+    return true;
+}
+
+bool SetTank(unsigned char lt, unsigned char rt, short steer, short rx, short ry, bool on) {
+    if (!on) {
+        g_tankAt = 0;
+        return g_hooked;
+    }
+    if (!g_tried)
+        g_hooked = Hook();
+    if (!g_hooked)
+        return false;
+    const int given[5] = {lt, rt, steer, rx, ry};
+    bool changed = false;
+    for (int i = 0; i < 5; ++i)
+        changed |= g_tank[i].exchange(given[i], std::memory_order_relaxed) != given[i];
+    if (changed)
+        ++g_packet;
+    if (!TankActive())
+        Log("Pad: the tank's seat: the left stick goes in as controller 0's triggers and its left stick's X, the right one as its right stick");
+    g_tankAt = GetTickCount64();
+    return true;
 }
 
 bool SetMove(float x, float y) {

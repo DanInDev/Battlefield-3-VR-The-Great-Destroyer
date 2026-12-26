@@ -25,7 +25,7 @@ struct Settings {
     float renderFovDeg = 0.0f;
     float renderFovLastDeg = 90.0f;  // what Delete turns it back on at
 
-    // The angle the eyes' level of detail is picked by, in degrees ([stereo] detail_fov). Drawn wider, the game picks coarser models and terrain for the same
+    // The angle the eyes' level of detail is picked by, in degrees ([stereo] detail_fov). Drawn wider, the game picks coarser models (not the ground: docs/research/far-detail.md) for the same
     // thing at the same place; held at the angle it was at (100) it picks as it did. 0 = the angle the picture is drawn with.
     float detailFovDeg = 0.0f;
 
@@ -88,9 +88,15 @@ struct Settings {
     // hands' aim poses bound for grip_from_aim. 0 = the Touch's, the Index's and the Frame's alone, as before (any other controller as the runtime
     // maps it onto those).
     bool otherControllers = true;
+    // How strong the controllers' vibration is ([controllers] vibration): 1 as made for them, 0.5 half, 0 none at all (buzzrun.h).
+    float vibration = 1.0f;
     // A hand whose grip pose the runtime doesn't give while it gives that controller's aim pose: placed from the aim, by the aim-to-grip learned
     // ([controllers] grip_from_aim, input.cpp's Sync). 0 = such a hand untracked, as before.
     bool gripFromAim = true;
+    // The touches of the trigger, the grip and the thumb bound for the fingers that follow the player's own ([controllers] finger_touches,
+    // fingerfollow.h; 0 = never), and the runtime's finger joints asked for ([controllers] finger_joints).
+    bool fingerTouches = true;
+    bool fingerJoints = false;
     // The VR runtime's own recenter (a long press of the Quest's Meta button, SteamVR's Reset seated position) recenters the mod's view too, once
     // it has taken ([controllers] follow_recenter, spacechange.h). 0 = not followed, as before.
     bool followRecenter = true;
@@ -136,7 +142,7 @@ struct Settings {
     // something to take); 0 = off, nothing of the game's hooked, X held as before. Seconds a dropped gun stays (0 = the game's own TimeToLive, 180 s
     // for a soldier's; -1 = never, the nearest 48 kept); whether one at the end of its time goes only while nobody looks at it; and the same count
     // for the player's own gun once the game has swapped it into a dropped gun's place (-1 = kept until it's taken, 0 = as any other, N seconds).
-    int pickups = 0;
+    int pickups = 2;  // (2026-12-23: the release's files brought "level 2" already; now the code without them too)
     float pickupSeconds = 0.0f;
     bool pickupUnseen = false;
     float pickupOwnSeconds = -1.0f;

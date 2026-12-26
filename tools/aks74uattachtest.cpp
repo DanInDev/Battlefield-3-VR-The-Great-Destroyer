@@ -1,7 +1,8 @@
 // The AKS-74u's attachments on Uprising (the Silenced kit the stab gives: its Kobra, its suppressor, its light), measured in the game on 2026-12-02 and put
 // into the mod, held to that run, the game's own files and skin.cpp, without the game (docs/research/aks74u-attachments.md):
-//   a1  src/sightlines.h's Kobra row on the AKS-74u: the run's numbers (the eye on the frame, the forward's mean of the 11 seconds logged, the marks' eye,
-//       the projections); its line 0.132 degrees above the frame's z, 9.1 cm above the bore at the eye, 3.2 cm above the irons' line at the muzzle
+//   a1  src/sightlines.h's Kobra row on the AKS-74u, a measured one: the run's numbers (the eye on the frame, the forward's mean of the 11 seconds logged,
+//       the marks' eye, the projections); its line 0.132 degrees above the frame's z, 9.1 cm above the bore at the eye, 3.2 cm above the irons' line at
+//       the muzzle; every row there a Kobra's (the AS Val's and the AK-74M's are tools/sightrowstest.cpp's s3)
 //   a2  its marks (sightmodels::kKobraMarks) the game's own mesh's to the bit (build\gamemesh\kobra_reticule_1p_mesh, SKIP without it), their middle across
 //   a3  its bake: from the eye moved across onto the marks' middle, along the view's own forward, at 6.314 over 2.747 (bit for bit); the bars square on the
 //       line, the line just over their top (the game's own height), its reach the generic Kobra's less the eye's further distance
@@ -181,7 +182,7 @@ int main(int argc, char** argv) {
         float mean[2] = {};
         for (const auto& f : kKobraForwards)
             mean[0] += f[0] / std::size(kKobraForwards), mean[1] += f[1] / std::size(kKobraForwards);
-        const bool numbers = kobra && std::strcmp(kobra->gun, "AKS-74u") == 0 && kobra->eye[0] == 0.0f && kobra->eye[1] == 0.109f && kobra->eye[2] == 0.072f &&
+        const bool numbers = kobra && kobra->measured && std::strcmp(kobra->gun, "AKS-74u") == 0 && kobra->eye[0] == 0.0f && kobra->eye[1] == 0.109f && kobra->eye[2] == 0.072f &&
                              kobra->marksEye[0] == 0.0001f && kobra->marksEye[1] == 0.0397f && kobra->marksEye[2] == -0.4404f && kobra->weapon == 6.314f &&
                              std::fabs(kobra->world - 1.0f / std::tan(Rad(20.0f))) < 2e-5f && kobra->forward[2] == 1.0f &&
                              std::fabs(kobra->forward[0] - mean[0]) < 1e-5f && std::fabs(kobra->forward[1] - mean[1]) < 1e-5f && kobra->colour[0] == 1.0f &&
@@ -312,8 +313,8 @@ int main(int argc, char** argv) {
     if (!ownSources) {
         skinSkip("a5");
     } else {
-        const int startsOff = Count(skin, "std::atomic<bool> g_kobraLine{false};"), word = Count(skin, "std::strstr(line, \"kobraline\")"),
-                  offAgain = Count(skin, "int kobraLine = 0, rx01Lens = 0, suppressorOn = 0;"), set = Count(skin, "g_kobraLine.exchange(kobraLine != 0)"),
+        const int startsOff = Count(skin, "std::atomic<bool> g_kobraLine{kSightWordsOnByDefault};"), word = Count(skin, "std::strstr(line, \"kobraline\")"),
+                  offAgain = Count(skin, "int kobraLine = kSightWordsOnByDefault, rx01Lens = kSightWordsOnByDefault, suppressorOn = kSightWordsOnByDefault;"), set = Count(skin, "g_kobraLine.exchange(kobraLine != 0)"),
                   gated = Count(skin, "return g_kobraLine.load(std::memory_order_relaxed) ? sightlines::On(gunBody, s.body.indexCount, s.body.startIndex) : nullptr;"),
                   heldLine = Count(skin, "if (!kind.bodyIndices || !g_kobraLine.load(std::memory_order_relaxed))"),
                   marksFirst = Count(skin, "if (const sightlines::Line* line = MeasuredLine(s, gunBody))"),
@@ -325,7 +326,7 @@ int main(int argc, char** argv) {
                   lens = Count(skin, "const float lineFall = measured ? std::tan(sightlines::Up(*measured) * 3.14159265f / 180.0f) : fall;"),
                   lensUse = Count(skin, "at, lineFall, radius, sight.power,"), kindUp = Count(skin, "kind.up"), oldUp = Count(skin, "out.up = kind.up;");
         std::snprintf(what, sizeof(what),
-                      "a5 skin.cpp: weapon.txt \"kobraline\" off at the start (%d), read (%d), off again with its line gone (%d), set and said (%d); the measured line only "
+                      "a5 skin.cpp: weapon.txt \"kobraline\" on at the start (%d), read (%d), on again with its line gone (%d), set and said (%d); the measured line only "
                       "with it (%d, %d); the marks the line's first (%d); the held gun's up HeldUp's (its row's without: %d) in HeldNow (%d), LauncherUp (%d), recoil's "
                       "Sight (%d), the bullets (%d); recoil's eye the line's (%d); the lens along the line (%d, both lenses %d); kind.up read %d times (the fallback and "
                       "the rows' own fall), as before nowhere (%d)",
@@ -507,7 +508,7 @@ int main(int argc, char** argv) {
     if (!ownSources) {
         skinSkip("a9");
     } else {
-        const int startsOff = Count(skin, "std::atomic<bool> g_suppressorOn{false};"), word = Count(skin, "std::strstr(line, \"suppressor\")"),
+        const int startsOff = Count(skin, "std::atomic<bool> g_suppressorOn{kSightWordsOnByDefault};"), word = Count(skin, "std::strstr(line, \"suppressor\")"),
                   set = Count(skin, "g_suppressorOn.exchange(suppressorOn != 0)"),
                   gated = Count(skin, "if (!kind.bodyIndices || !g_suppressorOn.load(std::memory_order_relaxed) || g_suppressorKind != kind.bodyIndices || !g_suppressorFrame ||"),
                   seen = Count(skin, "if (!colour && !depth && kind.bodyIndices && suppressors::IsDraw(count, start, base) && suppressors::On(kind.bodyIndices)) {"),
@@ -519,7 +520,7 @@ int main(int argc, char** argv) {
                   hull = Count(skin, "if (const suppressors::Fitted* s = HeldSuppressor(HeldKindNow(), frameNow)) {"),
                   forget = Count(skin, "g_suppressorFrame = 0, g_suppressorKind = 0;"), oldMuzzle = Count(skin, "HeldKindNow().muzzle[");
         std::snprintf(what, sizeof(what),
-                      "a9 skin.cpp: weapon.txt \"suppressor\" off at the start (%d), read (%d), set and said (%d); the fitted suppressor only with it, on its own gun, drawn "
+                      "a9 skin.cpp: weapon.txt \"suppressor\" on at the start (%d), read (%d), set and said (%d); the fitted suppressor only with it, on its own gun, drawn "
                       "within 2 frames (%d), its draw seen with the gun (%d), forgotten at a change of gun (%d); the flash and smoke's muzzle by it (%d, used %d; the row's "
                       "read directly %d), the bullets' and recoil's line to its front (%d, %d), its row for the hull (%d)",
                       startsOff, word, set, gated, seen, forget, muzzle, muzzleUse, oldMuzzle, sights, shot, hull);
@@ -601,7 +602,7 @@ int main(int argc, char** argv) {
                       againGame = Count(skin, "int kobraFov = 18;"), set = Count(skin, "g_kobraFov15.exchange(kobraFov == 15)"),
                       gated = Count(skin, "if (s.marks == &scopemarks::kKobra && g_kobraFov15.load(std::memory_order_relaxed))"),
                       given = Count(skin, "return &kobrafov::kBeforeMarks;");
-            // In SightMarks a measured line's marks come first ("kobraline 1" keeps its own), then the word.
+            // In SightMarks a measured line's marks come first ("kobraline 1" keeps its own), then the EoTech's own row's (never a Kobra's), then the word.
             int lineAt = -1, wordAt = -1;
             for (size_t i = 0; i < skin.size(); ++i) {
                 if (skin[i].find("if (const sightlines::Line* line = MeasuredLine(s, gunBody))") != std::string::npos)
@@ -611,9 +612,9 @@ int main(int argc, char** argv) {
             }
             std::snprintf(what, sizeof(what),
                           "a11 skin.cpp: weapon.txt \"kobrafov\" off at the start (%d), read (%d), the game's 18 again with its line gone (%d), set and said (%d); the old "
-                          "marks only with it, for the generic Kobra row (%d, %d), after a measured line's (line %d, then %d)",
+                          "marks only with it, for the generic Kobra row (%d, %d), after a measured line's and the EoTech's own row's (line %d, then %d)",
                           startsOff, word, againGame, set, gated, given, lineAt + 1, wordAt + 1);
-            Check(startsOff == 1 && word == 1 && againGame == 1 && set == 1 && gated == 1 && given == 1 && lineAt >= 0 && wordAt == lineAt + 2, what);
+            Check(startsOff == 1 && word == 1 && againGame == 1 && set == 1 && gated == 1 && given == 1 && lineAt >= 0 && wordAt == lineAt + 4, what);
         }
     }
 

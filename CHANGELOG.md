@@ -4,6 +4,410 @@ Every upload to GitHub gets an entry here: what changed since the last one, and 
 project is at. Stages: pre-alpha, alpha, beta, release. A change of stage is also marked as a
 GitHub release.
 
+## 2026-12-26: BF3 VR 0.2.0-prealpha, the Kwanzaa update: ten of the twelve missions, the tank, the jet and a solid world (stage: pre-alpha, experimental)
+
+The biggest update so far: two weeks of work in one download. Ten of the campaign's twelve missions can be played in VR from start to end
+now, the tank's and the jet's among them. Walls are walls, the knife kills, and a glowing sign tells you when to squeeze.
+
+**How to read this.** Everything here was played in the headset or filmed in the running game, unless a line says otherwise. What nobody has
+seen in the game yet has a part of its own near the end, **Not tried in the game yet**, with the words that switch it off. Such a word
+(`knifestab 0`, for one) goes on a line of its own in `build\weapon.txt`, which is read while the game runs. Take the line out, and it's as
+it was.
+
+**The buttons in this text.** The use button is **Y** (on an Index the left **B**), the magazine button **X** (on an Index the left **A**).
+Plain **A** and **B** are the right controller's. Every other controller stands in the README, under Controls.
+
+**The big things**
+
+- **Ten of the twelve missions, from start to end.** New on the list are Comrades, Operation Guillotine, Thunder Run, Going Hunting, Fear No
+  Evil and Night Shift, beside Semper Fidelis, Operation Swordbreaker, Uprising and Rock and a Hard Place. Only Kaffarov and The Great
+  Destroyer are left.
+- **You drive the tank** (Thunder Run, Fear No Evil). One stick drives, the other aims, the triggers fire and zoom, and you feel the cannon
+  in both hands.
+- **You ride in the jet** (Going Hunting). You're Hawkins: her helmet in your arm on the way to the plane, her whole body in the seat, your
+  own hands on the stick. Give the deck crew a thumbs up, and you take off.
+- **Night Shift** puts its sniper rifle in both your hands, with a scope you can look through, and lets you set down its claymores yourself.
+- **Comrades** makes you Dima, with your own hands, guns and reloads, to its last scene.
+- **The world is solid.** Your gun and your hands stop at walls, floors, desks, crates and cars instead of sinking in, while you stand,
+  walk, sprint, crawl and reload, however hard you push. And you don't get stuck on any of it.
+- **Your free hand lies flat** on what you press it on, follows its shape, and glides round its edges.
+- **The big mounted guns are in your own hands,** the tank's, the Humvee's and the pickup truck's, and stay there through every blast.
+- **The knife kills.** Push its point into an enemy, from any side, and he's dead.
+- **Grenades by hand.** Pull the pin with a finger or with your teeth, and throw.
+- **Work the sniper rifle's bolt, throw the knife and catch it, climb ladders hand over hand.** Nothing to switch on.
+- **Scopes come to your eye,** also while you lie on the ground.
+- **After a scene you're back at once.** Your aim, your arms and your gun are yours again the moment it ends.
+- **One sign for everything you have to squeeze:** a small glowing controller in a blue ring that says [GRIP].
+- **The pause menu by laser and trigger,** with VR SETTINGS standing beside it.
+
+**Controls that are new or different**
+
+- **Sprint stays on.** One click of the left stick, and you run until you ease the stick back, pull a trigger, crouch or lie down.
+  `sprintlatch 0`: only while you hold it in, as before.
+- **Tap B for the gun's next fire mode,** on the guns that have more than one. Held for 1.5 s, B is still the pause menu. `fireselect 0`
+  switches it off; with `slotkeys 1` the tap stays the knife's.
+- **The pause menu opens in scenes too.** Hold B, only not in a fist fight or while the game waits for a squeeze. `scenemenu 0`: never in a
+  scene, as before.
+- **Turn in steps** of 30 or 45 degrees instead of smoothly: the row TURN in VR SETTINGS.
+- **Ladders hand over hand.** With empty hands squeeze the sides or the rungs and pull down to climb, all the way over the edge and down
+  again. The stick still climbs, and both mix: forward is up, back is down. Tried on one ladder, Night Shift's. `ladderhands 0`: by the
+  stick alone.
+
+**The missions**
+
+- **Comrades** wasn't playable in 0.1.24. It is now, from the car ride to Dima's last scene.
+- **Operation Guillotine** goes to its end. After the canal it could stand still for up to ten minutes. The likely cause is gone: the level
+  waits there for the next gunner at a nest, and he couldn't come while the last one's body still lay beside his gun. The mod kept bodies
+  for ten minutes; now they go after the game's own 15 seconds. On an older version you can do the same: with the game closed, change
+  `corpse_seconds=600` in `build\bf3vr.ini` to `corpse_seconds=0`, then load the last checkpoint. (Whoever wants the bodies back writes
+  another number there, 900 for example, and has the risk back too. Exactly 600 counts as 0 now, because every older file says it.)
+- **Operation Swordbreaker:** the laundry door to the street opens after the fist fight, also from the checkpoint. The game's own bug could
+  lock it. `levelfixes 0`: as the game has it.
+- **Thunder Run:** the highway counts as won only when all nine tanks and all eight trucks are wrecks. Follow the orange triangles to the
+  last one. And on the last ride somebody has to shoot, or it's lost and starts again. That somebody is you.
+- **Night Shift:** look at the infrared light through the rifle's scope, and the mission goes on, with nothing to press. The guard on the
+  stairs goes down by the knife in your fist: pull that hand's trigger, or squeeze either grip. In the mall the claymores come into your
+  right hand by themselves: hold one over the floor and pull that hand's trigger, and there it stands. `heldclaymore 0`: the game's own way
+  of placing them. And the toy dinosaur Campo puts back on the floor is yours: pick it up with either hand's grip, hand it over, throw it.
+  `loosegrab 0`: it isn't.
+- **Going Hunting:** the two looks before the takeoff, left and right, count once your head is turned about 60 degrees. They took nearly
+  120, and the mission waited there for good. Can't turn that far? Push the right stick to that side. `jetlook 0`: as the game has it.
+
+**The tank (Thunder Run, Fear No Evil)**
+
+- **The left stick** drives, brakes, reverses and steers. **The right stick** turns the turret, evenly, for the whole ride. **The right
+  trigger** fires, and the round lands where the cross is.
+- **Hold the left trigger** for the tank's own zoom: two and a half times, over your whole view. `tankzoom 0` takes it away.
+- **Click the left stick** for the boost, about a third faster, with the turbine's whistle. It stays on until you let go of the stick or
+  click again. Where the mission holds the tank back, the kick in your hands is all you get. `tankboost 0`: only while you hold the click.
+- **A** changes between the cannon and the machine gun. **A quick click of the right stick** is the thermal view (nobody has looked at that
+  one in the headset yet); held for a second, it still recenters.
+- One sight for both eyes, and no dark box or black bars round you: you sit in the open desert.
+- The game's orange triangles stand on every enemy tank and truck, in both eyes. They wait at the side of your view when you look away, and
+  they go once it's a wreck.
+- There's no button for smoke, because this tank has none to fire. The missions make their smoke themselves.
+- **Thunder Run's gunship camera** is all around you, at life size. The right stick aims, the left trigger zooms, and the right trigger or
+  either grip calls the strike. `podfull 0` puts it on a flat screen.
+- Small moving pictures of your own controller teach all this, one at a time. Each goes once you've done it. `cardplay 0`: none.
+- `tankseat 0` gives back the tank as it was in 0.1.24.
+
+**The jet (Going Hunting)**
+
+- **You carry Hawkins' helmet** in your arm on the whole walk through the ship, until it goes on your head. The original game shows none
+  there; it was added.
+- **Look down in the cockpit** and you see all of yourself: vest, harness, legs and both arms, for the whole flight.
+- **Aim with your head.** The right trigger fires the gun and the missiles, the left one throws flares. Flick the left stick left for the
+  gun, right for the missiles. The aiming circle stands still though your head trembles a little.
+- **A real thumbs up starts the takeoff:** close your fist, lift your thumb off the controller and hold it where you can see it. The use
+  button does it too. If your fist closes on a grab handle instead, lift it away from there.
+- **Hold on.** Squeeze a grip at the stick or at one of the two grab handles, and that hand holds on, with a small buzz. It steers nothing.
+  The pilot does the flying.
+- **The canopy's glass stays whole** however you lean. Lean further than the cockpit has room, and the jet comes along with you.
+- The cockpit stays still around you while the world turns, and the helmet's display is single and sharp in both eyes.
+- **The targeting camera over the airport** is all around you, at life size. The right stick aims, the right trigger fires. Each pull of the
+  left trigger goes closer, closer still, and back. Flick the left stick left, right or down for the weapon the game asks for. Its click is
+  meant to switch the infrared picture, which nobody has looked at yet. TARGET CAM in VR SETTINGS puts the camera on a flat screen.
+- The same small pictures teach the jet: the checklist, the takeoff and the camera. `cardplay 0`: none.
+- `jetseat 0` gives back the seat as it was in 0.1.24.
+
+**The mounted guns (the tank's, the Humvee's in Uprising, the pickup truck's in Operation Swordbreaker)**
+
+- **Your hands are free** until you squeeze a grip at the handles. They close with a buzz, one hand or both, and as long as you squeeze they
+  stay on, through fast swings, bumps and blasts.
+- **The gun goes where your hands go,** as fast as they do, and either trigger fires.
+- You stay straight behind the gun for the whole ride, after a recenter too.
+- Your arms are whole at every angle, and a free hand goes round the gun, not through it.
+- You feel every shot in your hands, those of the tank's cannon and the jet too, and a light tap when a gun is too hot. `gunrumble 0`: none
+  of it.
+- `turretall 0` gives the Humvee's and the truck's guns back to the game's own hands, `roofgun 0` the one on the tank's roof.
+
+**The solid world**
+
+- **Your gun stops** at walls, doorways, pillars, cars, parapets, floors and ledges. `solidgun 0` switches that off for the gun,
+  `solidhands 0` for the hands.
+- **It rests** on desks, crates and parapets, also with a grenade launcher under the barrel.
+- **Crates the plain game lets you reach through** stop your gun, your hands and what you drop. Tried on those of Rock and a Hard Place.
+- **Only what you can see stops you.** The game keeps unseen walls at the edges of balconies and roofs, so that you don't fall off. Your gun
+  and hands reach through them; you still can't walk off. Tried on Night Shift's balcony and rooftops. Not tried yet: glass, windows, fences
+  and railings. If your gun goes through something you can see, `seenplaces 0` makes it stop there again.
+- **Lying down,** the ground carries your gun, and you still aim through the scope. Your view rises a few centimetres, as if you propped
+  yourself up on your elbows. Tried with the M416 and its ACOG. `proneaim 2`: without that rise.
+- **A gun that hits something knocks,** softly or hard, with a small buzz. `gunknock 0`: it doesn't.
+- **What you drop** lands on floors, boxes, crates and cars, also when you lie down. You no longer see it through a wall, and a magazine
+  thrown at one bounces off. Magazines are gone after 20 seconds; a gun stays until you take it.
+
+**Your free hand**
+
+- **It lies flat** on walls, cars, crates, desks and the ground. Its fingers give way, and it glides round edges and into corners, also
+  while you walk or crawl. `handglide 0`: an older, simpler way.
+- **It stays on your side of the wall** however deep you push, and your wrist isn't twisted for it. Reach behind your head and come back,
+  and your wrist stays right as well.
+
+**Guns in your own hands**
+
+- **Now on for everyone:** the MP7 (its long magazine too), the AS Val, the F2000, the G36C, the SG 553 and the P90, each held, aimed and
+  reloaded by your own hands. A 0 behind its word gives you the game's own back: `mp7 0`, `asval 0`, `f2000 0`, `g36c 0`, `sg553 0`,
+  `p90 0`.
+- **The M40A5,** Night Shift's sniper rifle, lies in both your hands, with a scope you can look through, and you work it with either hand.
+  Take the bolt by its knob with the grip: lift it, pull it back (the case flies out), push it home, turn it down. If the rifle only clicks,
+  do that first, or hold the magazine button and it's done for you. A short press drops the magazine, and a fresh one comes from your belly.
+  `bolt40 0`: the game works bolt and magazine. `m40a5 0`: the whole rifle is the game's own.
+- **The AKS-74u and the AK-74M:** you hold their magazines as the game's own soldier does, the thumb up beside them. **The PKP:** clean
+  hands on its lid, its lever and its ammo box, and either hand can hold the box.
+- **The M1014:** a real hand closes round its bolt handle, over the top or from below, wherever you touch it. Its shells are held between
+  two fingers, as the game's soldier holds them. `shell1014 0`: the old pinch.
+- **The 870:** its shells go in by hand, one by one, and your hand lies round its pump instead of in it. `shell870 0`, `pump870 0`: as
+  before.
+- **Shotgun shells go in far more easily.** One held within a few centimetres of the port slides in by itself, and a small wobble no longer
+  pulls it out. `shellcatch 0`: the old, strict port. Shells are held in two ways by turns, so one never looks like the last (`shellmix 0`:
+  one way only).
+- **Your front hand wraps round the gun** instead of sinking into it, on thirteen guns: AS Val, AKS-74u, AK-74M, AEK-971, MP7, UMP-45, P90,
+  G36C, SG 553, F2000, PKP, M1014 and the M320. With a foregrip on the gun, it holds the foregrip. `fronthold 0`: as before.
+- **Left-handed?** Your right hand has a proper hold on side levers now. It was a fist floating beside them.
+
+**Reloads and gun switches**
+
+- **Levers are real.** Pull the lever of a loaded gun all the way, and its live round flies out, lost. A buzz tells you when the lever
+  reaches its end, and when you let it go.
+- **One round stays in the chamber** when you take the magazine out, and it fires, once. After that the gun clicks.
+- **Toss a magazine and catch it,** with either hand. `tosscatch 0`: it falls.
+- **Reload right beside a wall:** gun, hands and magazine stay out of it together.
+- **Your aim follows at once after a gun switch.** It could go on pointing where you had pointed at the switch, 45 seconds long in one test.
+  `aimslots 0`: the old way.
+- **No more flicker in one eye** when you put a gun away, switch guns or throw a grenade. The first gun you raise after a start no longer
+  brings a loose left arm or a black sleeve along.
+- **The first gun with a sight** no longer stops the picture for half a second.
+
+**The knife**
+
+- **Its point kills,** from any side, fast or slow. The edge isn't a stab, and nothing goes through a wall. Your own side's soldiers are
+  safe from it. `knifestab 0`: no stab.
+- **Let go of it, and it flies.** Throw it, toss it, catch it with either hand, hold it blade up. Thrown blade first it kills, handle first
+  it only knocks. After five seconds it's back in its sheath, at once if you reach for it there. `knifefree 0`: it stays in your hand until
+  you put it back.
+- The stab goes by where a man really is, also when he crouches, kneels or bends down.
+- **Dima's machete** sits in a proper fist.
+- After a death with the knife up, your hands are there at once.
+
+**Grenades by hand, after DanInDev's method**
+
+- **Take one at your left chest,** pull its pin with the other hand's finger or with your teeth, and throw it. Your gun stays in the other
+  hand meanwhile. `grenades 0` in a new file, `build\grenades.txt`: the game's own throw.
+- When your last one is gone, a small NO GRENADES shows by your hand. The very first one you ever take is still invisible.
+
+**Holsters, and guns on the floor**
+
+- **Two rifle holsters,** one on each shoulder, and never a third. Let go of a gun at a shoulder that's full, and it falls to the floor.
+- **A gun you draw is in your hand at once.** Only the first draw of each gun in a level still comes a third of a second late.
+  `holsternow 0`: as before.
+- **A gun on the floor is in your hand the moment you touch and squeeze it,** instead of flying there. That works with both shoulders full
+  too: your old gun then lies where you dropped it. A light tick tells your hand that it's there.
+- It stays in your hand, and never takes the place of a gun on your shoulder.
+- Your hands are on a gun from the first picture, also the first time you hold it.
+- Guns on the floor show the sights they carry, and the white shine the game gives them comes in both eyes at once.
+
+**Scenes**
+
+- **Your aim, your arms and your gun are back within a tenth of a second** when a scene ends, whole, and alike in both eyes. It took a
+  second or two before, sometimes far longer.
+- **Semper Fidelis:** Blackburn keeps the open handcuff on his right wrist. It hangs from its chain and swings with your hand.
+- **Comrades:** the man who attacks you in the lift is there whole when he comes. Your hands stay where the metro fight has them, the jammer
+  sits right in Dima's hand, and the picture no longer jumps as Vladimir's last scene begins.
+- **Solomon's revolver** is a whole gun in both eyes.
+- **Fear No Evil:** the last stand with your own hands on the gun. In the last scene it's dark under the bag, in both eyes, and no knife
+  floats at the killer's hip.
+- **Thunder Run:** the toy dinosaur stays in the hand that holds it.
+
+**Prompts, tips and menus**
+
+- **A glowing picture of a controller in a blue ring says [GRIP]** at every quick-time event, fight and door, and shows how: squeeze once,
+  hold, or tap again and again. One sign at a time, and none over ordinary guns on the floor.
+- **Slow squeezes win the tapping fights.** One a second is enough.
+- **Short tips** show each control once, in the first mission or where it first comes, then never again. `tips 0`: none. `tips again`: all
+  of them once more.
+- Prompts and tips name your own controller's button, not a key of a keyboard. So far only the Steam Frame's names were seen in play.
+  `controlwords 0`: the game's own words.
+- **The view stays empty:** no ammo counter, no compass, no hit marks, no red arrows, no objective text. The pause menu has your objective.
+  When your last round is gone, a small NO AMMO shows by your hand, then fades (`nowords 0`: not even that). `gamehud 1` brings the game's
+  own display back.
+- **Subtitles** are half as big, whole in each eye, and stand a few steps ahead of you, in scenes too. `hudpanel subtitles 0 -21 1.2 2`
+  makes them about twice as big.
+- Your objective's mark stands in one place for both eyes, and waits at the side of your view when you look away.
+- **The menus work by laser:** your hand points, the trigger clicks. The right stick works too: it moves, **A** picks, **B** goes back. Load
+  a checkpoint, restart, leave, or pick another mission, all without mouse or keyboard. `menulaser 0`: as before, and without VR SETTINGS.
+- **VR SETTINGS** stands beside the pause menu, with TURN, TURN SPEED, VIGNETTE, SEATED HEIGHT, VIBRATION, GAME HUD, TARGET CAM, RECENTER
+  and ALL AS IT WAS. TURN, TARGET CAM and ALL AS IT WAS were tried; the rest stands below, under Not tried. `vrpanel 0`: no such panel.
+- What you held before the pause menu, you still hold after it. A long pause no longer costs you your aim, and B no longer pauses the game
+  by accident in the middle of a fight.
+- After a mission the main menu is back on its flat screen, whole and with its picture. Loading screens are whole in both eyes too.
+
+**Sound and vibration**
+
+- **The mod makes all its sounds itself,** from your own copy of the game, and starts no other program for it. Before, an antivirus could
+  take the sounds away. Nobody has watched it on a fresh PC yet: if the sounds are missing on yours, please send a report.
+- **Your gear rustles** when you reach for your belly, chest or shoulder. A fresh magazine clacks against the old one, and spent casings
+  clink softly where they land. `gearsound 0`, `leversound 0`, `casingclink 0`: they don't.
+- One soft pulse in each hand as you start tells you that the vibration works.
+
+**Sights, sun and rain**
+
+- **Bring a scope to your eye and its picture comes to meet it:** larger, clear, and it stays while you aim. Tried on the M416's ACOG, the
+  AS Val's and the M40A5's. `scopeease 0`: as before.
+- **Red dots and holographic sights** have the right size, and the bullets go where the dot is: UMP-45, G36C, SG 553, P90, F2000, AS Val,
+  AKS-74u and AK-74M. An AKS-74u with a suppressor fires from the suppressor's front, smoke and all.
+- **The ACOG** no longer shows bolts through its lens with your eye close to it. Street lamps and rain drops no longer lie over a scope's
+  picture.
+- Night Shift's night scope shows the heat of men in its glass. `thermal 0`: it doesn't.
+- **The sun is a small bright disc** and no longer a white wall, so you can see who stands beside it. Looked at in the desert, on Thunder
+  Run's highway and in Rock and a Hard Place. Nothing of it was taken out, it's only smaller. `whiteglare 1`, `skysun 1` and `flareshape 0`,
+  each on a line of its own, bring the old glare back. Sunglasses are not included.
+- **Rain drops and dirt** on your view are round. They stood tall and thin.
+- A lamp's star no longer lies on your hand or gun in one eye, and both eyes have the same brightness and film grain.
+
+**Every headset**
+
+- **Pimax:** one picture instead of two, and hands the right size. A Pimax player confirmed it.
+- **After a recenter** your hands, and what they hold, are in place at once.
+- Tried with a simulated headset only: VR comes back by itself after a lost link (`relink 0`: it doesn't). A controller that drops out for a
+  moment doesn't make you drop what you hold (`gripkeep 0`: it does). The launch report says when your headset asks for more frames a second
+  than the game makes (`hzhint 0`: it doesn't). Sky, signs and loading screens are right on a Pimax.
+
+**Speed and crashes**
+
+- **A crash is gone** that could come while the mission after Comrades loaded.
+- **No more long standstill** the first time you let go of a gun.
+- **Comrades' long street** runs at about 70 frames a second. It used to drop to about 55.
+- With all of this on, Rock and a Hard Place, Comrades, Night Shift's mall and the jet run at 72 frames a second on the PC the mod is made
+  on (68 as the jet lands). That is one PC with a strong graphics card. Others haven't been measured since 0.1.24, so your reports help.
+- `build\weapon.txt` may hold four times as much text as before. This entry shows why.
+
+**Off until you switch it on**
+
+Each word goes on a line of its own in `build\weapon.txt`. These were seen working in the game:
+
+- `knifeswing 1`: **the knife's real swings.** A fast swing hurts the moment the blade lands, and a man struck from the front is thrown
+  back. In its last test it also killed men lying or kneeling whom the blade never touched. That's mended, but nobody has looked since. Not
+  seen yet either: that it spares a comrade beside him, and sparks on a wall.
+- `scarhhook 1`: the SCAR-H's lever pulled by one hooked finger, over the top or from below.
+
+Nobody has seen these at work in the game yet:
+
+- **Guns:** `trainpistol 1`: the train's M9 as a full gun, for either hand or both. `m320alone 1` with `launchers 1`: the M320 on its own,
+  broken open and loaded by hand. `launchers 1` alone: the M320 under a rifle held by its own grip, and rockets that kick only once they've
+  left. `m98b 1`: Operation Guillotine's sniper rifle in both your hands. `scarhshot 1`: the SCAR-H's bullets start where its sights point.
+- **Reloads:** `magrounds 1`: a half-empty magazine stays half empty. `chambercheck 1`: ease the lever back and see the round, on seven
+  guns. `lostfall 1`: a magazine in a hand the headset loses falls to the ground. `drawback 1`: your old gun is back at once if the game
+  refuses the new one. `kitshoulders 1`: a gun the mission hands you gets a shoulder of its own.
+- **Holding a gun:** `stockhold 1`: the stock at your shoulder steadies it (not with a scope at your eye yet). `triggerfinger 1`: your
+  finger lies along the gun until you touch the trigger. `lightbutton 1`: your free hand's trigger at the gun's light or laser switches it.
+  `lightmove 1` and `laserdot 1`: light, laser and dot come from the gun in your hand.
+- **Missions:** `loosegrab 1`: Night Shift's chairs and video camera to push, carry and throw, beside the toy dinosaur. `climbhands 1`:
+  The Great Destroyer's climb, hand over hand.
+- **Pictures:** `filmscreen 1`: the game's films on one screen in front of you. `scopesmoke 1`: smoke in a scope as sharp as the rest.
+  `armsall 1`, `cuffclose 1`, `pouchshade 1`: Blackburn's bare arms, Dima's glove cuffs and the M249's ammo pouch drawn clean. `rx01guns 1`,
+  `m145sight 1`: two more sights, for Kaffarov's guns.
+- **Help:** `novrbox 1`: a message on the monitor when no headset is found. `pulllog 1`: the report says why a pull of the trigger fired
+  nothing.
+
+**Not tried in the game yet**
+
+These are on for everyone. They're finished and tested outside the game, but nobody has seen them in it. If one misbehaves, its word
+switches it off, and a report helps.
+
+- **Soldiers are solid too:** your gun and your hands stop at them and slide over them. Now and then they still twitch there.
+  `solidsoldiers 0`.
+- **Barrels, boxes and rubble** stop them as well, as the crates of Rock and a Hard Place do. `solidprops 0`: none of them does, the crates
+  neither.
+- **Sandbags, shelves, counters and containers** stop them too. `solidgun 0`, `solidhands 0`.
+- A hand with a shell, a grenade or the knife in it stops at walls too, and your shots never start on the far side of one. `solidhands 0`,
+  `solidgun 0`.
+- **New hands on ten magazines:** M4A1, M16A4, M416, AEK-971, UMP-45, G3A3, KH2002, RPK-74M, Saiga 12K and MP7. `fits1223 0`, or
+  `fits1223 1 -g3a3` to leave out one gun. **More new hands** on older guns, on the SCAR-H and on the 870's pump: `fits1221 0`. The F2000's
+  small magazine taken by its base, palm up: `f2000base 0`.
+- **Machine guns:** what sits on the lid goes up with the lid (`lidrides 0`), an empty box you pull off stays off (`emptystays 0`), and a
+  sign tells you once: [GRIP] LIFT THE LID (`lidsign 0`).
+- **The M40A5's bolt:** the last round, and the magazine button held to work it. `bolt40 0`.
+- **Whole guns in other soldiers' hands.** The plain game draws their shotguns and a few others with parts out of place. `wholeguns 0`.
+- A magazine or gun you throw flies as fast as you swing it (`throwpeak 0`), and a magazine in your hand is always drawn (`magfollow 0`).
+- **Your free hand:** its thumb lies still while you use the sticks (`thumbstill 0`), its fingers open and close with yours
+  (`fingerfollow 0`), it gives a thumbs up on foot too (`thumbsup 0`), and it goes round your gun without a leap (`gloveease 0`,
+  `letgoease 0`).
+- A controller the headset can't see leaves no made-up hand in the air. `unseenhands 0`.
+- A recenter leaves your shoulders, your belly and your holsters where they are on you.
+- Turning fast while you lie down no longer takes your hands and your aim away for seconds. `pronelimit 0`.
+- **A scope allows for the drop of your bullets,** so they land where its cross is, near and far. `scopeease 2`: without that.
+- **The knife** kills a man who runs onto a blade you hold out, and hurts nobody while it hangs at your side. It's made to spare civilians,
+  unarmed men and anyone the mission needs alive.
+- **The knife's throw** by a real arm (a test did the throwing so far), and that the blade sticks in wood and earth. `knifefree 0`.
+- **A thrown grenade** stays one grenade from your hand to the bang: full throws stay strong, lobs get softer. You can toss one with its pin
+  in, too, and catch it. `grenades 0` in a new file, `build\grenades.txt`.
+- **Night Shift:** a real stab answers the guard on the stairs too; on the rope your eyes are where Blackburn's are (`sceneneck 0`); the
+  adrenaline shot really goes in (`scenestab 0`); a claymore you let go of at the floor or smack down stands there at once (`whackdown 0`);
+  and the MP7 comes to your hand by itself before the car (`scriptgun 0`).
+- **The night sight on a gun you pick up** (Kaffarov, The Great Destroyer) shows the heat of men too. `thermal 0`.
+- **Fist fights:** a pull that comes too early no longer spoils the next prompt. `fightguard 0`.
+- **Scenes:** Thunder Run's toy dinosaur is sharp from the first picture (`scenefocus 0`), Solomon's revolver stays whole right in front of
+  your eyes, and if you put the headset back on in the middle of a scene, you look straight ahead.
+- **Vehicles:** your head no longer goes through the tank's, the Humvee's and the truck's metal (`seatroom 0`), and Fear No Evil's seat inside
+  the tank is quiet and steady (`quietseat 0`).
+- **Your own settings in the vehicles:** if you use things with another key than **E** on foot, the use button still closes the jet's canopy
+  and calls the gunship's strike (`seatuse 0`). And a very low mouse sensitivity for vehicles no longer leaves a mounted gun and the jet's aim
+  almost standing (`seatmouse 0`).
+- **The jet's display** stays upright, and its boxes sit on their targets. `jethudroll 0`, `jethudboxes 2`.
+- **Names and orange triangles** stand on the men themselves, FOLLOW and MOVE on their person or place. `hudnames 0`, `hudmarkers 0`. The
+  game's own tips come once each: `tipsonce 0`. Hints and a mission's name stand where the subtitles do. The [GRIP] sign stands in front of
+  your hands, never on them, and tips give way while an enemy is near.
+- **In VR SETTINGS:** the turning speed, the vignette (a dark edge while you walk or turn, against motion sickness), the seated height (your
+  eyes up to 30 centimetres higher or lower), the vibration, GAME HUD, RECENTER, and that your picks are kept, after a restart and in the
+  next release. The left stick moves through the menus too.
+- Small pictures of your controller on foot too: climb, crouch, lie down, sprint, switch guns. `cardplay 0`: none.
+- **Sound:** a lever let go of halfway clacks home (`leversound 0`). Levers, magazines and the empty click are loud enough for a battle
+  (`handsounds 0.5`: half as loud). The M9's slide is heard when you pull it back. Casings, guns and magazines sound of the ground they land
+  on (`landground 0`). All of it follows the game's volume, and goes along when you change speakers or headphones.
+- **Vibration** works on every headset's controllers from the first start, and the short pulses are longer and stronger on Quest and Pico.
+- **Street lamps** glare less, so that you can make out a man beside one. `lampglare 1`: as bright as before.
+- **Windows Mixed Reality:** hold the right trackpad pressed for the pause menu.
+- **Starting:** the start window says when Steam waits for a click from you, and when you've started the mod twice. "Make a report.bat"
+  begins its report with a verdict, what went right and what didn't, and says which way your headset's two eyes look, which helps with
+  double pictures.
+- **The Great Destroyer:** either grip answers the jumps, and slower squeezes win the tapping fights.
+
+**Known**
+
+- **Kaffarov and The Great Destroyer** haven't been played through in VR yet.
+- **"Are you sure?" boxes:** B doesn't close them, and A says yes. To say no, point at CANCEL and pull the trigger. While the laser points,
+  two rows are lit; the trigger picks the pale blue one.
+- **In a blurred opening scene,** like Uprising's, B may have to be held a second or third time for the pause menu. While that menu is open
+  in Comrades' car ride, the car around you is missing.
+- **With your gun lying on the ground the knife can't be drawn.** Pick the gun up, or put it on a shoulder first.
+- **Comrades' gas mask** pops on, comes off to one side, and an empty hand can hang beside it.
+- **The films before the missions** are split between your eyes (`filmscreen 1`, above, is made against that).
+- **The tank's zoom** waits for a fresh pull after the pause menu.
+- **In the jet's own scenes,** like the takeoff, the climb and the way home, the game moves Hawkins' arms, not you. In between they're
+  yours.
+- **Your gun dips** for a moment when you walk fast past the gap between two desks, and your free hand skips about 10 cm when it slides fast
+  along the ground into a crate's edge.
+- **A scope at your eye** is drawn back toward you. On the M416 and the AS Val your other eye can see a part of its mount stick out past the
+  rail.
+- **At a mounted gun** you can see stripes in the cloth by your armpits when you look far down.
+- **Twelve guns you can't hold in your own hands yet,** the game's own arms do: MP-443, PP-2000, M27 IAR, M39 EMR, SVD, PDW-R, USAS-12,
+  DAO-12, M60E4, Type 88, M82A3 and SV-98. Operation Guillotine's M98B is one more, until you write `m98b 1`.
+- Some black can still show at the far edges of your view when you turn your head fast.
+
+**If you come from 0.1.24**
+
+- Unzip into a new folder and start from there. Copy your own lines of `build\weapon.txt` over by hand. Those that only switched on what's
+  on now (`asval 1`, `mp7 1`, `rx01lens 1` and the like) you can leave behind.
+- **If you have `knifeswing 1` in your file:** up to 0.1.24 it only let a stab answer the scripted stab prompts. Now it means the real
+  swings, whole. For the old meaning write `knifeswing 1 prompts`.
+- Your old `build\bf3vr.ini` you can copy over as it is: its `corpse_seconds=600` counts as 0 now (see Operation Guillotine, above).
+
+**Thanks**
+
+- To [DanInDev](https://github.com/DanInDev) for the holster ideas and the method for grenades by hand; to
+  [CaptainBrannigan](https://github.com/CaptainBrannigan), who makes [WarfighterVR](https://github.com/CaptainBrannigan/WarfighterVR), for
+  the engine research shared with this mod; to the Pimax player who tested until two pictures were one; and to everybody who sent a report.
+
 ## 2026-12-12: BF3 VR 0.1.24-prealpha, the Javelin in your own hands (stage: pre-alpha, experimental)
 
 **Operation Guillotine's Javelin is now held in your own hands, with a sight you can look through.** Before 0.1.24 the plaza's

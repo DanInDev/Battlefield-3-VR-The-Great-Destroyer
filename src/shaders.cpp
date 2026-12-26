@@ -12,9 +12,13 @@
 #include <unordered_map>
 #include <unordered_set>
 
+#include "bonelayout.h"
 #include "eyefx.h"
 #include "hudmarks.h"
+#include "jethuddraw.h"
+#include "lightblock.h"
 #include "log.h"
+#include "m67kit.h"
 #include "postpin.h"
 
 namespace {
@@ -88,6 +92,10 @@ HRESULT STDMETHODCALLTYPE HookedCreatePixelShader(ID3D11Device* device, const vo
         if (sky && g_skyMade.fetch_add(1, std::memory_order_relaxed) == 0)
             Log("Shaders: the sky's pixel shaders known by their constants and inputs (the first %016llx)", static_cast<unsigned long long>(c));
         postpin::NoteShader(*out, c);  // the vignette's shaders (postpin.h)
+        jethud::NoteShader(*out, code, size);  // the vehicles' HUD glass (jethuddraw.h)
+        lightblock::NoteShader(*out, code, size);  // which read the light where a thing stands (lightblock.h)
+        if (m67kit::Learning())
+            m67kit::NoteShader(*out, code, size, c, true);  // (no kit of the M67's on this PC yet: its code kept on it, m67kit.h)
         if (g_dumpCode)
             SaveCode(c, code, size);
     }
@@ -109,9 +117,25 @@ HRESULT STDMETHODCALLTYPE HookedCreateVertexShader(ID3D11Device* device, const v
             std::lock_guard lock(g_mutex);
             g_vsChecksums[*out] = c;
         }
+        if (m67kit::Learning())
+            m67kit::NoteShader(*out, code, size, c, false);
         if (g_dumpCode)
             SaveCode(c, code, size);
     }
+    return hr;
+}
+
+// The input layouts: Direct3D gives back no layout's elements, so while the M67's kit is learnt (m67kit.h) each one's are kept on it.
+using CreateInputLayoutFn = HRESULT(STDMETHODCALLTYPE*)(ID3D11Device*, const D3D11_INPUT_ELEMENT_DESC*, UINT, const void*, SIZE_T, ID3D11InputLayout**);
+CreateInputLayoutFn g_origCreateLayout = nullptr;
+
+HRESULT STDMETHODCALLTYPE HookedCreateInputLayout(ID3D11Device* device, const D3D11_INPUT_ELEMENT_DESC* elements, UINT count, const void* code, SIZE_T size,
+                                                  ID3D11InputLayout** out) {
+    const HRESULT hr = g_origCreateLayout(device, elements, count, code, size, out);
+    if (SUCCEEDED(hr) && out && *out)
+        bonelayout::Mark(*out, elements, count);  // (a mesh on bones or not: bonelayout.h)
+    if (SUCCEEDED(hr) && out && *out && m67kit::Learning())
+        m67kit::NoteLayout(*out, elements, count, code, size);
     return hr;
 }
 
@@ -134,6 +158,16 @@ uint64_t HashBytes(const void* data, size_t size) {
 // each time it's made, the first 32 a run (as its HUD movie is loaded: the game's start, maybe a level's load), with the texture's address for a 'tail'
 // dump; said only once a run, a check at a later load found no line (the review of 2026-12-02). The others once each kind.
 void MarkHudSheet(const D3D11_TEXTURE2D_DESC& desc, const D3D11_SUBRESOURCE_DATA* initial, ID3D11Texture2D* texture) {
+    // (The red arcs where a hit came from: their sheet by its data, the crosshair's of the same size told apart.)
+    if (hudmarks::ArcsMarkOf(desc.Width, desc.Height, static_cast<int>(desc.Format), desc.MipLevels, desc.ArraySize, initial ? initial->pSysMem : nullptr,
+                             initial ? initial->SysMemPitch : 0) == hudmarks::kDamageArcs) {
+        const hudmarks::Mark arcs = hudmarks::kDamageArcs;
+        texture->SetPrivateData(hudmarks::kMarkGuid, 1, &arcs);
+        static std::atomic<int> s_arcsSaid{0};
+        if (s_arcsSaid.fetch_add(1) < 32)
+            Log("Shaders: a 128x64 BC3 sheet made, %p: the game's damage indicator, by its data (left out of the HUD unless weapon.txt huddamage 1 or gamehud 1)", static_cast<void*>(texture));
+        return;
+    }
     if (!hudmarks::Sheet16(desc.Width, desc.Height, static_cast<int>(desc.Format), desc.MipLevels, desc.ArraySize))
         return;
     const hudmarks::Mark mark = hudmarks::MarkOf(desc.Width, desc.Height, static_cast<int>(desc.Format), desc.MipLevels, desc.ArraySize,
@@ -152,6 +186,8 @@ void MarkHudSheet(const D3D11_TEXTURE2D_DESC& desc, const D3D11_SUBRESOURCE_DATA
 
 HRESULT STDMETHODCALLTYPE HookedCreateTexture2D(ID3D11Device* device, const D3D11_TEXTURE2D_DESC* desc, const D3D11_SUBRESOURCE_DATA* initial, ID3D11Texture2D** out) {
     const HRESULT hr = g_origCreateTexture(device, desc, initial, out);
+    if (m67kit::Making())
+        return hr;  // (the M67's kit's own, or its staging copies: no sheet of the game's)
     if (SUCCEEDED(hr) && out && *out && desc)
         MarkHudSheet(*desc, initial, *out);
     if (SUCCEEDED(hr) && out && *out && desc && desc->Width == 512 && desc->Height == 512 && desc->MipLevels == 1 && desc->ArraySize == 1 &&
@@ -179,6 +215,14 @@ namespace shaders {
 void InstallTextureHook(void* createTexture2D) {
     if (!createTexture2D || MH_CreateHook(createTexture2D, &HookedCreateTexture2D, reinterpret_cast<void**>(&g_origCreateTexture)) != MH_OK)
         Log("Shaders: CreateTexture2D could not be hooked");
+}
+
+void InstallLayoutHook(void* createInputLayout) {
+    if (!createInputLayout || MH_CreateHook(createInputLayout, &HookedCreateInputLayout, reinterpret_cast<void**>(&g_origCreateLayout)) != MH_OK) {
+        Log("Shaders: CreateInputLayout could not be hooked: no kit of the game's M67 can be learnt on this PC (the run's first grenade in the hand isn't "
+            "drawn till the game draws its own)");
+        m67kit::NoLayoutHook();
+    }
 }
 
 ID3D11Texture2D* ScopeSheet() {
@@ -227,6 +271,11 @@ bool InstallHook(void* createPixelShader) {
         return false;
     }
     return true;
+}
+
+void NoteAs(ID3D11PixelShader* ps, uint64_t checksum) {
+    std::lock_guard lock(g_mutex);
+    g_checksums[ps] = checksum;
 }
 
 uint64_t ChecksumOf(ID3D11PixelShader* ps) {

@@ -29,6 +29,15 @@ int NoteDrawIndexed(ID3D11DeviceContext* ctx, UINT count, UINT start, INT base);
 // A batch of particles, the flash's among them, drawn with those near the game's muzzle moved with the gun: draw gets the base
 // vertex to use. False: draw it as usual.
 bool DrawQuads(ID3D11DeviceContext* ctx, UINT count, UINT start, INT base, const std::function<void(INT)>& draw);
+// Calls draw with a copy of the view constants bound in place of the game's, changed so that what it draws is moved by d in the world (a 4x4: rows, column
+// vectors), the eye staying: mats which of them (SetMoveMatrices). resource and view: the block the draw has bound and its 352 bytes; without them this
+// thread's latest upload (skin::LatestViewConstants). False when none is known or bound to the vertex shader: it hasn't drawn. which: the immediate (0) or
+// deferred (1) context's functions.
+bool DrawMovedBy(int which, ID3D11DeviceContext* ctx, const float d[16], int mats, const std::function<void()>& draw, ID3D11Resource* resource = nullptr,
+                 const uint8_t* view = nullptr);
+// Where a draw's mesh stands: its placement's three rows, from the card (the vertex shader's first constants, or its own in the instance stream). It waits for the card: a few
+// times a scene at the most. False: not on the immediate context, or none there.
+bool PlacementOf(ID3D11DeviceContext* ctx, bool instanced, UINT first, float (&rows)[12]);
 void SetFlashQuads(bool on, float across, float along);
 // The sun's yellow glare (Swordbreaker's APC exit) drawn at this part of its light; below 0: the built-in amount (effects.cpp kSunGlare).
 void SetSunGlare(float scale);
@@ -39,6 +48,12 @@ void SetCasings(bool on, float nearest, float farthest);
 // (free hands). False when it can't be moved (then it hasn't drawn). which: the immediate (0) or
 // deferred (1) context's functions.
 
+
+// The game's own Draw, unhooked (which: the immediate (0) or deferred (1) context's): the laser's dot draws its strip with it (laserdotdraw.h), so its
+// draw goes through none of the hooks.
+void DrawOwn(int which, ID3D11DeviceContext* ctx, UINT vertices, UINT first);
+// weapon.txt "leftout" (leftout.h): what goes out to the graphics card counted, or no longer.
+void WatchSent(bool on);
 
 // weapon.txt "hidefx 36 234": indexed draws with these index counts are skipped (up to four), to
 // tell in the headset which draws are the muzzle flash and the casings.
@@ -104,5 +119,9 @@ void Update();
 // F19 (tools/drawhunt.ps1): for 10 s, every draw with something placed within 1 m of the game's
 // own gun is logged once by its kind, with where (fire, with weapon.txt "watch").
 void StartFlashProbe();
+
+// Whether a test here reads the whole constant block of draws that aren't the player's own (the probe above, weapon.txt "flashsurvey", "dumpfx"):
+// skin.cpp keeps everyone's whole meanwhile, not only his.
+bool ReadsBlocks();
 
 }

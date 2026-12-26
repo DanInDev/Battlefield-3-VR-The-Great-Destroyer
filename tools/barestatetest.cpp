@@ -152,6 +152,19 @@ int main(int argc, char** argv) {
         Check(ok, "b2 the cuffs off: the AKS-74u's draws are nobody's");
         Check(!cuff && barestate::kStates[1].cuff.count == 0, "b2 the cuffs off: no draw of it is a cuff");
     }
+    {
+        // The depth-only copies (skin.cpp HideBareDepth: left out before any arm of their picture is moved): both states' body and hand, the chain's, the
+        // pistol's; no colour's draw, not the arms' own, with any base but 0 none.
+        int depth = 0, colour = 0;
+        for (const barestate::State& s : barestate::kStates) {
+            depth += barestate::DepthOnly(s.bodyDepth.count, s.bodyDepth.start, 0) + barestate::DepthOnly(s.handDepth.count, s.handDepth.start, 0);
+            colour += barestate::DepthOnly(s.arms.count, s.arms.start, 0) + barestate::DepthOnly(s.torso.count, s.torso.start, 0) + barestate::DepthOnly(s.legs.count, s.legs.start, 0) +
+                      barestate::DepthOnly(s.cuff.count, s.cuff.start, 0) + barestate::DepthOnly(s.bodyDepth.count, s.bodyDepth.start, 1);
+        }
+        depth += barestate::DepthOnly(3492, 3492, 0) + barestate::DepthOnly(11970, 11970, 0);
+        colour += barestate::DepthOnly(3492, 0, 0) + barestate::DepthOnly(222, 13149, 0) + barestate::DepthOnly(0, 0, 0);
+        Check(depth == 6 && colour == 0, "b2 the six depth-only copies known from the colour's draws");
+    }
     // b3
     {
         std::set<uint32_t> counts, starts;

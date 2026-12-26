@@ -37,6 +37,10 @@ bool NearHandle(const float* gunPose, const float* palm, bool byGrip, int side =
 // The bolt is back: the gun mustn't fire.
 bool BoltBack();
 
+// ... or home on an empty chamber (weapon.txt "racklive", leverfeel.h): nothing to fire, the handle chambers the next; the release does nothing for it.
+bool ChamberEmpty();
+void ChamberThrown();  // its handle at its end threw the chambered round out (hands.cpp)
+
 // A hand has hold of the charging handle (its glove is drawn on it, hooking it): HandleSide() >= 0.
 bool HandleHeld();
 int HandleSide();                 // 0 the left, 1 the right, -1 none; HandleHeld() is HandleSide() >= 0

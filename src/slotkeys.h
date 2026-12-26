@@ -105,9 +105,10 @@ constexpr unsigned short ScanOfKey(int key) {
 // slot 5; but slot 5 where slot 5's gun is a launcher and slot 1's is known to be none (Operation Guillotine's plaza: the M4A1, the 870 MCS in slot 1,
 // the Javelin in slot 5; the old rule raised the 870 and no button brought the Javelin back, the owner 2026-12-09). carried1: ammo::SecondaryCarried;
 // known1: slot 1's gun is in the guns' table (ammo::RowInSlot(1)); launcher1, launcher5: ammo::LauncherInSlot. A slot 1 gun not known (its name not read
-// yet, or one the table lacks) keeps slot 1, as before.
-constexpr int LauncherPickSlot(bool carried1, bool known1, bool launcher1, bool launcher5) {
-    return carried1 && (launcher1 || !known1 || !launcher5) ? 1 : 5;
+// yet, or one the table lacks) keeps slot 1, as before. gun5: "twoholsters" on and slot 5 holding a gun taken up into it, no launcher: always slot 5, so
+// the three in turn (ThreeGuns) reach it and slot 1's too.
+constexpr int LauncherPickSlot(bool carried1, bool known1, bool launcher1, bool launcher5, bool gun5 = false) {
+    return gun5 ? 5 : carried1 && (launcher1 || !known1 || !launcher5) ? 1 : 5;
 }
 // Y held's and the swap button's way (input.cpp): toward the launcher pick from slot 0 (the rifle up), toward the rifle from the launcher pick's own
 // slot; from any other slot (the M320 in 2, a grenade in 6, the knife in 7, Rock's SMAW in 5 with the Stinger carried in 1) or the game's slot not read
@@ -132,6 +133,10 @@ constexpr int SwapSlot(int gameSlot, int launcherSlot, bool carried1, bool toggl
            : ThreeGuns(launcherSlot, carried1) && gameSlot == 1 ? 0
            : SwapToLauncher(gameSlot, launcherSlot, toggle)     ? launcherSlot
                                                                 : 0;
+}
+// ... and slot 0 empty with a gun in slot 5 (gun5, as above): 5 in its place, so no gun is out of every button's reach.
+constexpr int NotEmptySlot(int slot, bool carried0, bool gun5) {
+    return slot == 0 && !carried0 && gun5 ? 5 : slot;
 }
 // The rifle pick's slot (the D-pad's and the trackpads' rifle pick; Y held and the swap button never come here): slot 0; but with three guns
 // (ThreeGuns: Guillotine's 870 MCS, which the launcher pick no longer raises) slot 1 at its second press within kRifleTwiceMs, the rifle up in a hand

@@ -20,7 +20,7 @@ bool Draw(ID3D11DeviceContext* ctx, UINT count, const std::function<void()>& dra
           UINT start = 0, INT base = 0);
 
 // From the Present hook, before NewFrame: the frame's HUD is done; the enemies' orange markers are
-// taken off it (unless SetKeepOrange).
+// taken off it (unless SetKeepOrange). What is drawn on this thread from here till NewFrame is the mod's own: Draw leaves it as it is.
 void FinishFrame(IDXGISwapChain* swap);
 // weapon.txt "orangemarkers 1": the enemies' orange markers left on.
 void SetKeepOrange(bool keep);
@@ -29,6 +29,9 @@ void SetKeepCrosshair(bool keep);
 // weapon.txt "hitmarkers 1": the game's own hit indicator (the X round the view's middle at a hit, on foot and seated: hudmarks.h) left on. Off (the
 // default): left out of the HUD.
 void SetKeepHitMarkers(bool keep);
+// weapon.txt "huddamage 1" or "gamehud 1": the game's red arcs round the view's middle where a hit came from (hudmarks.h) left on. Off (the default): left
+// out. Any thread.
+void SetKeepDamageArcs(bool keep);
 
 // From the Present hook: a new frame's pictures follow.
 void NewFrame();
@@ -45,11 +48,20 @@ void SetHudSkipTextures(const uint32_t (&sizes)[4]);
 
 // How many eyes' pictures have gone onto the window this frame so far (0: the left eye's scene is being drawn, 1: the right eye's, 2: the HUD's time).
 int EyePicturesSoFar();
+// Both of them so far came from the game's blur: the pause menu's, or a death's ("hudeye" on: the default).
+bool PictureBlurred();
 // The frame just finished: how many went onto the window in all (NewFrame keeps it). Two in the level's frames; one alone, the film's (filmwatch.h).
 int LastFramePictures();
+// The frame just finished: both its pictures came from the game's blur, half an eye square (behind the pause menu, a gun drawn or not, and in a death).
+// Counted only while WatchBlur is on (src/gearsounds.cpp's words), whatever "hudeye" is; nothing drawn differently for it.
+bool LastFrameBlurred();
+void WatchBlur(bool on);
 // A film on the headset's screen (filmwatch.h, weapon.txt "filmscreen 1"): what the game draws over its one picture is left as the game draws it
 // (not a HUD copied into the right eye: a subtitle would come out twice). Set at each Present for the frame that follows.
 void SetFilm(bool on);
+// The player's soldier there or not, at each Present for the frame that follows: the pause menu's blur is told from a death's by him ("hudeye": the menu's own
+// orange stays on it, a death's HUD loses its orange markers as in play).
+void SetSoldier(bool there);
 
 // Each eye's own passes (2026-11-25, build\designs\per_eye_effects.md; eyefx.h):
 // weapon.txt "dofroute 0": the depth of field's two composites routed by their viewport alone, as before (on by default: by their pixel shaders, each
@@ -66,5 +78,15 @@ void SetHold(bool on);
 void SetHudDepth(float metres);
 // "hudscale K": the HUD drawn K times its size about each eye's middle (1 by default, and for 0 or less; at least 0.5).
 void SetHudScale(float k);
+// "hudeye 1": the HUD and the pause menu whole in each eye's own square, hurt or not: a HUD draw that comes with the window's viewport (most
+// do: the HUD sets none of its own, and the last one set is the second eye's picture's) drawn with an eye's, in both eyes, as the game's own
+// come out while the soldier is hurt and all through some levels (overlay.cpp). Only after both views' own pictures: a film, a loading screen
+// and the flat main menu as the game starts are never touched; the main menu reached from a mission, with the VR view still on, is drawn over
+// both views' pictures and laid like the pause menu. The menus' mouse isn't moved: the game finds the row under the pointer by its layout
+// over the whole window (the arrow keys move the highlight, Enter or the right stick's click picks it). 0 (the default till the owner has
+// seen it): where the viewport it comes with puts it, as before.
+void SetHudEye(int mode);
+// Whether the HUD was laid into both eyes' pictures in the last frame ("hudeye 1", not the flat view, no loading screen): what hudplacerun.cpp places its pieces in.
+bool HudInEyes();
 
 }

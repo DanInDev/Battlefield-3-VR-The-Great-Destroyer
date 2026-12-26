@@ -1,11 +1,13 @@
 #pragma once
 
+#include <atomic>
 #include <cstdint>
 #include <functional>
 #include <vector>
 
 #include "flap.h"
 #include "handmag.h"
+#include "fingerpose.h"
 #include "handpose.h"
 #include "pump.h"
 #include "shellload.h"
@@ -42,6 +44,7 @@ int BareCap();
 // weapon.txt "baresleeves 0/1": Blackburn's arms whole up to the shoulders on the bare arms' levels (the torso's sleeves, collar and the strip over the shoulders
 // posed on the arms solved from the hands, skin.cpp DrawBareSleeves; on by default. 0: the forearms alone, the body hidden, as before).
 bool BareSleeves();
+bool ArmsAll();  // weapon.txt "armsall": the bare arms' sleeve kept on beyond the arm's reach (armlevels.h; off without its line)
 // weapon.txt "baretwist L R": degrees taken off each bare forearm's roll before it's solved (the solver's
 // no-roll may sit off by a fixed amount per arm: the candy-wrapper wrist).
 float BareTwist(int side);
@@ -115,8 +118,9 @@ void SetProjectionFix(float gameFov, float wideFov);
 void HuntStart();
 void HuntAnswer(bool vanished);
 
-// Every frame: logs the found draw's bone data about once a second.
-void Probe();
+// Every frame (vr::OnPresent, the game's Present): logs the found draw's bone data about once a second; the read-backs at the frame's end on the
+// immediate context (a gun's shape, the M67's kit: m67kit.h).
+void Probe(IDXGISwapChain* swap);
 
 // The magazine of the gun the mod knows (the campaign's M16-type rifle): out of the gun, falling
 // to the floor and lying there a while (false if the gun hasn't been drawn yet, or it's already
@@ -130,11 +134,19 @@ void SetMagazineOut(bool out);  // as the gun now in hand was left
 // none: from rest). This one goes by the left hand's motion; the right's is the overload with its
 // side and hand (below, after loose's names). False if it hasn't been drawn there lately.
 bool DropHeldMagazine(const float* velocityView = nullptr);
+int TossedMagazineNear(const float* at, float reach, float* apart);  // a let-go magazine in the air near a hand (tosscatch.h)
+void NoteThrown(int rounds, bool fromGun);  // of the one a hand let go of last: its rounds (-1 not known), and that it was pulled out of the gun
+int ThrownRounds(int id, bool* fromGun);    // ... as noted of this one
+bool DropLostMagazine();  // one in a hand not seen falls from where it was last drawn (lostfall.h)
 // Whether the magazine's seat in the gun (each of its bones' offset from the gun's body, as the game
 // draws it in the well) is known: until then a magazine can't be drawn in the hand.
 bool MagazineSeatKnown();
 // Whether that gun is the one in hand (drawn in the last half second).
 bool RifleInHand();
+// The game is paused with a gun drawn: its own hands and gun stood bit for bit still for a quarter of a second, seen in the last one. Any thread.
+bool GamePaused();
+// The gun or its hands drawn and moved since the frame before, in the last tenth of a second: the game runs. Any thread.
+bool GunMoving();
 
 // Every frame on the render thread: moves the dropped magazine.
 void Update();
@@ -188,9 +200,23 @@ const uint8_t* LatestViewConstants(ID3D11Resource*& resource);
 // slot it's in, then puts BF3's back. which: the immediate (0) or deferred (1) context's functions.
 bool DrawWithCopy(int which, ID3D11DeviceContext* ctx, ID3D11Resource* original, const uint8_t* bytes,
                   unsigned int size, const std::function<void()>& draw);
+// One of the gas mask's own draws (maskscene.h MaskOf; which, ctx and draw as DrawWithCopy's): with weapon.txt "maskscene 1", in a scripted picture with it at
+// the face, drawn there. False: not drawn, the caller's to draw as ever.
+bool DrawMask(int which, ID3D11DeviceContext* ctx, unsigned int count, unsigned int start, const std::function<void()>& draw);
+// weapon.txt "scenehold", "scenestab": a scene's toy or injector by DrawIndexedInstanced: noted as by DrawIndexed. True: drawn, moved.
+bool SceneThingInstanced(int which, ID3D11DeviceContext* ctx, unsigned int count, unsigned int start, unsigned int instances, unsigned int first, const std::function<void()>& draw);
+// weapon.txt "unposed" (scenefixes.h LeftOutInstanced): a draw by DrawIndexedInstanced of a man a scene is about to put before the player, left out.
+bool UnposedInstanced(unsigned int count, unsigned int start);
+// One of the draws of Solomon's .44 (revolver.h DrawOf), should the game draw it by DrawIndexedInstanced, one instance: draw(count, start) draws that much of
+// it. False: not his, or "revolver 0": the caller's to draw as ever.
+bool DrawRevolverInstanced(int which, ID3D11DeviceContext* ctx, unsigned int count, unsigned int start, int base, const std::function<void(unsigned int, unsigned int)>& draw);
 // The game's own gun body as last drawn (bone 2 of its passes), in the world: rows rotation |
 // translation.
 bool GameGunBody(float (&out)[12]);
+// Both of the gun as drawn last, whether a hand holds it, it flies to one or it lies (GunDeltaWorld is the last one held's): its own lights'.
+bool DrawnGunWorld(float (&body)[12], float (&delta)[16], bool& moved);
+// The gun in the hand by its body's colour draw (kHeldKinds' bodyIndices); 0: the rifle, a launcher or the pistol.
+unsigned int HeldGunKind();
 
 // How the right glove (the gloves' bones 23-44, the 'R' entries) is drawn (HandTargets::rightGlove):
 //   kRightGame    as the game sent it (the rifle drawn as the game's own, free hands off);
@@ -207,7 +233,11 @@ enum RightGlove : int { kRightGame = 0, kRightOnGrip = 1, kRightOwn = 2, kRightH
 // relative to the picture however the arms' space moves.
 struct HandTargets {
     bool gun = false, left = false;  // which of these is tracked
+    bool leftHidden = false;  // the left's controller lost (unseen.h): with left false, no game's left hand in its place either
+    bool gunUnseen = false;   // stowed only because the hand holding the gun is lost (unseen.h): it can still fire, its effects kept where it last was
     float gunPose[12] = {};
+    float scopeSlide = 0.0f;  // how far back along its line the magnified sight on the gun in hand is drawn, metres (scopeease.h: to the eye behind it)
+    float scopeAside[2] = {};  // ... and how far to the gun's right and up (kept to that eye while a floor or a wall pushes the gun from under it)
     // The rifle drawn (gunDrawn) though no hand holds it (gun false): flying into a hand, or lying (gunLying). Lying, it's
     // placed from the world: gunWorld, its model space into the arms' space with origin gunWorldOrigin (whole metres, as
     // the loose things are), so it stays put on the ground however the head moves (ToArms takes it into each draw's).
@@ -221,6 +251,9 @@ struct HandTargets {
     float rightGunPose[12] = {};
     float rightGlovePose[12] = {};
     float rightFingers[handpose::kRightBones][12] = {};
+    // [0 the left, 1 the right] The glove is on the gun by the game's own hold there (its pistol grip or its front, easing on and off it too) and its
+    // fingers are that hold's: none of its own hooked into the M67's ring (skin.cpp's M67PartsNow), as for the right on kRightOnGrip.
+    bool fingersOnGun[2] = {};
     // The gun and the train pistol where the world's picture shows them, in the arms' space: ToArms fills them. What the game
     // draws in the world and goes with the gun is placed by these (GunDeltaWorld), not by the poses above: those go through
     // the first-person view, with each eye's fake shift, and that view has neither the head's turn nor its move.
@@ -253,8 +286,12 @@ struct HandTargets {
     // it: LauncherLeftGrip); and its case: 0 where the game's animation has it, 1 drawn nowhere, 2 at launcherCasePose (its bone
     // into the view's space), 3 at launcherCaseRel on its frame (it lies).
     bool heldMagHidden = false;  // any other gun: its seated magazine not drawn, the hand is rocking it out (t.mag, t.magPose: handmag.cpp)
+    bool heldReloadAsked = false;  // ... its magazine out, and the game's own reload asked for by its key just now (X held, or the player's own): magfollow.h
+    bool heldBeltHeld = false;     // ... its belt (heldBeltDrawn's) in a hand, not only hanging out of its box: magfollow.h
     float heldLeverBack = 0.0f;  // ... its side lever drawn back this far along it
     float heldLeverSwing = 0.0f; // ... swung out this much first, a handle that swings out (radians)
+    int boltBrass = 0;           // ... a turn bolt by hand: what's on its face (boltbrass.h: 0 nothing, 1 a fired case, 2 a live round)
+    bool boltNext = true;        // ... and a next round waiting under it
     float heldLeverNotch = 0.0f; // ... turned up this much into its notch, a handle that has one (radians about the gun's z)
     bool heldPanels = false;     // ... the Stinger's aerial not as the game has it: these, its bones 3 to 6, on its frame
     float heldPanelBones[4][12] = {};
@@ -278,8 +315,8 @@ struct HandTargets {
     bool heldShellGame = false;
     bool heldPumpGame = false;
     int heldShells = 0;
-    bool heldShellOnGun[3] = {};
-    float heldShellPose[3][12] = {};
+    bool heldShellOnGun[4] = {};  // (4: one lying in the ejection port, one on the loading port's way, one going home by itself, one in a hand)
+    float heldShellPose[4][12] = {};
     bool launcherLeftFree = false;
     bool launcherGameHands = false;  // the game's own reload of it plays (or none of the mod's): its hands are followed on it, wherever they go
     int launcherCase = 0;
@@ -298,6 +335,10 @@ struct HandTargets {
     // Each of the left glove's bones bent as its fingers are held, in the gloves' bind space
     // (handpose.cpp): the glove is drawn with leftPose composed with these.
     float leftFingers[handpose::kBones][12] = {};
+    // A hand round a ladder's bar (ladder.h, weapon.txt "ladderhands"): its glove's place in the world, about ladderOrigin (whole metres); each draw puts it
+    // exactly there, its arm with it (ladderglove.h).
+    bool onLadder[2] = {};
+    float ladderGlove[2][12] = {}, ladderOrigin[3] = {};
     // A magazine in either hand or on its way into the well (pouch.cpp): where the gun's body
     // would be with that magazine seated in it, so its bones are drawn at magPose times their seat.
     bool mag = false;
@@ -327,6 +368,7 @@ struct HandTargets {
     float bareForearm[2][5][12] = {};
     float bareCap[2] = {};  // how much of a cap each one's open elbow end gets without its sleeve (armik::EndCap: 0 with the hand in reach, 1 beyond it)
     bool bareSleeve[2] = {};
+    float bareShare[2] = {};  // "armsall": how far each sleeve has let go of the chest (armlevels::Share; 0 with the word off)
     bool haveBareChest = false;
     float bareChest[3] = {};
     // The bare left hand's fingers while the right holds the train pistol (hands.cpp): each of the left
@@ -359,6 +401,9 @@ struct HandTargets {
     // The right glove on a launcher-pose gun's grip (kRightOnGrip): the gun it's drawn on, as rightGunPose is for the M416 (the same as launcherPose while the
     // right holds it; at the right hand's own place while the gun flies into it).
     float rightLauncherPose[12] = {};
+    // Its index on kRightOnGrip as the player's own (weapon.txt "triggerfinger": fingerfollow.h), instead of bent by the trigger's pull alone.
+    bool rightIndexOn = false;
+    fingerpose::Off rightIndex;
     // The right hand holds the gun's pistol grip (free hands dormant, or the right the trigger hand holding it or taking it): only then is the game's own left
     // hand drawn on a launcher-pose gun whose left hand isn't the player's (DrawLauncherRig).
     bool rightOnPistol = true;
@@ -426,6 +471,22 @@ bool BareHandsAllowedNow();
 bool SceneSnap();
 // weapon.txt "sceneburst N" (a test; 0 with no line): N pictures of both eyes saved from each scene's end (xr_runtime.cpp, depth3d's burst).
 int SceneBurst();
+// How many pictures in a row, the one just ended the last, were drawn from a scripted camera (0: that one wasn't), once a Present (xr_runtime.cpp, after
+// hands::Update): with weapon.txt "scenestart 1" (off by default) whether the next picture's arms and gun are the scene's own (scenestart.h).
+void NoteScriptedRun(int run);
+// Whether the picture to come, after a scripted camera's, has no arm or gun of the mod's in it (as NoteScriptedRun just told; Present's thread): its cameras'
+// turn says so (camera::ViewTurn::sceneArms). Always false with "scenestart 0".
+bool SceneArmsNext();
+// Once a Present, everything of the picture just ended known (xr_runtime.cpp, after hands::SetScripted and input::SetScripted): what has play now, for the
+// picture to come's arms and gun and for the log's "Back in play" lines (sceneends.h).
+struct HandOver {
+    bool scene = false, unturned = false;  // a scene's pictures (three in a row): its camera's, or drawn without the head's turn
+    bool raw = false;                      // the picture just ended one of a scene's, the first of them too
+    bool turn = false, fight = false;      // a scripted turn of the look; a fist fight's run
+    bool prompt = false;                   // a key of the game's awaited
+    bool headset = false;                  // somebody in it
+};
+void NoteHandOver(const HandOver& in);
 // weapon.txt "knifehold" measuring the game's own hold now (its pictures are of the game's hand: empty hands give way).
 bool KnifeHoldMeasuring();
 // The player's own first-person knife draws left out since the last call (HandTargets::hideKnife): for hands.cpp's line.
@@ -487,6 +548,7 @@ bool HeldGameMoving();
 bool HeldPalms(float* right, float* left);
 // It's a gun with no magazine button that the mod has measured (handmag.h): its numbers; null otherwise.
 const handmag::Gun* HeldMagGun();
+bool HeldMagExtended();  // ... and it's the MP7's extended one (mp7xrows.h)
 // The Stinger in hand, reloaded by the left hand: its aerial's tables (flap.cpp); null otherwise.
 const flap::Aerial* HeldAerial();
 bool HeldByHand();
@@ -495,10 +557,17 @@ const shellload::Gun* HeldTubeGun();
 // ... and a pump action (the 870 MCS): its fore-end's numbers (pump.h); null for any other (the M1014's bolt is its own).
 const pump::Gun* HeldPumpGun();
 bool HeldTubePump();
-// ... its shells by hand refused in play: a tube gun whose hand on a shell isn't fitted from its own animation (the 870's: r870rows.h kShellHoldFitted;
-// its reload the game's own by X held, its fore-end still by hand), unless weapon.txt "unfitted 1" (a measuring session's scripted test only). Said once
-// a gun. False for the M1014 (its own fitted pinch) and any other gun.
+// ... its shells by hand refused in play: the 870's with weapon.txt "shell870" off (r870rows.h kShellHoldFitted without the line; its reload the game's
+// own by X held, its fore-end still by hand), unless "unfitted 1" (a measuring session's scripted test only). Said once a gun. False for the M1014 (its
+// shells by hand with or without its word: its own hand, or the pinch fitted on its shell) and any other gun.
 bool TubeShellsRefused();
+// ... its own hand on its shell, for shellload (SetOwnHold): the 870's while "shell870" is on (r870rows.h kShellHold), the M1014's while "shell1014" is
+// (m1014rows.h kShellHold); null for any other gun, and with the word off (the pinch, as before it).
+const shellload::OwnHold* TubeOwnHold();
+// ... the other shotgun's own hand on its shell, its shells taken in that and in TubeOwnHold's by turns, shell by shell (shellload::SetOwnHold's other;
+// shellmix.h: the 870's hand on the M1014's shell, the M1014's on the 870's), while weapon.txt "shellmix" is on (its default) and TubeOwnHold isn't null;
+// null otherwise ("shellmix 0": each gun's own alone, as before it).
+const shellload::OwnHold* TubeOtherHold();
 // weapon.txt "pumpbyhand": the 870 MCS held and worked by the mod (its hold, its pump, its shells by hand); on without the line (since the owner tried it,
 // 2026-12-03). "pumpbyhand 0": the 870 is then a gun the mod doesn't know (drawn, fired and reloaded by the game, as before its rows were added); the
 // M1014's shells by hand are tubebyhand's alone.
@@ -512,10 +581,13 @@ bool HeldBodyOn(uint32_t body);
 // in play (heldpalms.h, a second at rest). ammo.cpp meets the 870's shells by hand only then (before, the hands don't hold it: no fore-end to pump).
 bool HeldPalmsKnown();
 // ... weapon.txt "tubebyhand 0" turns its reload by hand off (the game's own reload, as before); "shelltest N" a scripted hand (hands.cpp), "shelllog 1" its state
-// each frame.
+// each 250 ms, both only while their lines are there.
 bool TubeByHand();
 int ShellTest();
 bool ShellLog();
+// ... its loading port's forgiving catch (shellload Frame::forgiving): on without a line for every player (the owner, 2026-12-09); weapon.txt "shellcatch 0"
+// the catches as before it.
+bool ShellCatch();
 // Its collision shape's name (gunshape::Use); null if it hasn't one.
 const char* HeldShape();
 // Its seated magazine has come free in the hand (none falls), or been knocked out by a fresh one: it flies at this speed (the view's space), tumbling.
@@ -543,7 +615,16 @@ bool TakeRocketGameTest();
 // The game's own left glove on the launcher as its animation has it just now: each of its bones (handpose.cpp's 0-22) from the gloves'
 // bind space into the launcher's frame. False until drawn with the launcher in hand. atRest (gameleft.h's GripAtRest: the left the player's tracked hand):
 // where the game's arms rest on it once that rest is kept, whatever the game's own moves (its reload) do with its left hand meanwhile.
+// (The 870 MCS with weapon.txt "pump870" on, another gun of fronthold.h with "fronthold" on: its fitted hand there in place of the game's at rest; the
+// game's own for the rest.)
 bool LauncherLeftGrip(float (*bones)[12], bool atRest = false);
+// Whether the hand LauncherLeftGrip (atRest) and RigRestLeft give is that fitted one: its fingers close as far as the fit and no further (hands.cpp's
+// BendWithController).
+bool FrontGripFitted();
+// ... and how far a light grip opens that one's (fronthold.h's opens: 1 as far as handpose::FittedBend has it, 0 not at all; 1 with none).
+float FrontGripOpens();
+// SightNow::sight for the M416's own ACOG on the M416: beyond every row of kHeldSights (it was 10 till 2026-12-21, the number of the table's next row).
+constexpr int kSightM416Acog = 100;
 // The gun in hand's sights as its own row has them, for recoil's sight at the eye (design 6): the M416's, a held gun's (kHeldKinds). False for
 // none (the SMAW, the Stinger, the train pistol, a gun not drawn by the mod, a gun no hand holds). Render thread, from the last drawn frames (under
 // g_handsMutex); logged once a gun and sight.
@@ -554,8 +635,8 @@ struct SightNow {
     float eyeZ = 0.13f;      // the game's zoomed eye along z (the M416 0.148; the held guns 0.122-0.134)
     float power = 1.0f;      // the magnified sight drawn on it last frame (1: irons or a reflex, or the magnifying switched off)
     int sight = -1;          // which: kHeldSights' row (0 PSO-1, 1 PKS-07, 2 PK-A, 3 PK-AS, 4 Kobra, 5 EoTech, 6 the rifle scope, 7 the ACOG on a held gun: the
-                             // bridge M249's, the G3A3's; 8 the RX01; 9 the ballistic scope, the M98B's), 10 the M416's ACOG on the M416 (row 10 of the
-                             // table is free: a row 10 needs another number for the M416's), -1 none (irons)
+                             // bridge M249's, the G3A3's; 8 the RX01; 9 the ballistic scope, the M98B's), kSightM416Acog the M416's ACOG
+                             // on the M416, -1 none (irons)
     float glassZ = 0.0f;     // its rear glass along z (model), when haveGlass: any sight with glass drawn on it, magnifying or not (the Kobra's too)
     bool haveGlass = false;
     float rearZ = 0.0f;      // the gun's nearest point on that line toward the eye, along z (model): its rear glass; with none, where the gun itself
@@ -563,6 +644,8 @@ struct SightNow {
     uint32_t id = 0;         // which gun: the M416's colour draw's index count (12768), a held gun's (kHeldKinds' bodyIndices)
 };
 bool Sight(SightNow& out);
+// Where the foregrip drawn on that held gun (kHeldKinds' bodyIndices) is on it (foregrips.h's bone, the gun's own space); false: none is, or another gun is the one held.
+bool HeldForegripAt(uint32_t gun, float bone[3]);
 // recoil's hold on the gun in hand, for its scatter (design 6), each frame: oneHand, a long gun held by its pistol grip alone, as recoil.h has it this
 // frame (Output::hipSpread: its support hand's blend under a half; false for two hands, a pistol, a launcher, nothing held, recoil off or its one-hand
 // scatter off). One hand brings back the game's own unzoomed scatter on the guns whose scatter ClearRifleSpread took down to the zoomed one (even a
@@ -595,7 +678,7 @@ bool GameRightGrip(float (*bones)[12]);
 // colour draw's index count), so the gun before's isn't taken for this one's; palm: the right palm's point on the frame, as kHeldKinds' rightPalm was
 // measured. False until a rest is known.
 bool RigRestRight(float (*bones)[12], uint32_t& kind, float* palm);
-bool RigRestLeft(float (*bones)[12], uint32_t& kind);
+bool RigRestLeft(float (*bones)[12], uint32_t& kind);  // (the 870's fitted hand on its fore-end with "pump870" on: LauncherLeftGrip)
 // The held gun in hand (DrawHeldPart's), read once under the hands' lock: whether one is drawn last (HeldGunInHand), its kind (its colour draw's index
 // count, 0 none), where the game's palms rest on it (as HeldPalms writes them: palms is its return, but false from a new gun's first draw till the rig
 // has taken it, while its kind is still the gun's before, or none), its sights' up (LauncherUp's, degrees), its shape.
@@ -626,6 +709,8 @@ bool M320AloneHeld();
 // The gun in hand is held by two handgrips side by side (the Javelin's, under its CLU): each hand's grip is the game's own palm on its own side's grip,
 // never the right's mirrored across x = 0, and the hand on the other grip doesn't steer it. Any thread.
 bool HeldHandgrips();
+// The train's M9 in hand as a held gun (trainpistol.h, weapon.txt "trainpistol 1"): both hands round its one grip. Any thread.
+bool HeldPistol();
 // The attachments drawn with the held gun in hand in the last 2 frames (gunbodies::kAttach's draws), each one's points on the gun's frame, at most
 // "most" in all; set changes when the set of attachments does. How many points. With weapon.txt "suppressor 1" a fitted suppressor drawn on it too:
 // its row in *tube (nullptr: none), in the set but not among the points (its hull: suppressors::HullWith).
@@ -639,6 +724,8 @@ bool RifleM320Seen();
 // game's own eye in the world (the soldier's: its feet are the stance's eye height below). weapon.txt "loose 0" turns them off (the old straight fall).
 bool LatestSeenFrom(float* seenFrom, float* origin);
 bool GameEyeWorld(float* out);
+// How many scans of the game's memory run (skin.cpp's StartScan: one at a time): signalscope.cpp's own waits for them and is waited for. Any thread.
+std::atomic<int>& Scans();
 // The game's own eye in the world as the newest view build had it (its main camera's: the eye the launchers' starts are measured from, ShotStart's
 // seenEye), false when none was built in the last 250 ms. Grenades by hand (grenades.cpp) measure a throw's start from it. Any thread.
 bool GameShotEye(float* out);
@@ -666,6 +753,10 @@ struct HandAt;
 }
 namespace skin {
 void SetLoose(const loose::Result& r, const int* origin);
+// weapon.txt "loosetest" (looselook.h): one of the gun in the hand's magazines laid down at bone (the arms' space with this frame's origin); its number, or 0.
+int LayTestMagazine(const float* bone);
+// The old straight fall's magazines (the ones loose takes none of: skin.cpp's Drop, the pistol's) gone at once: another level, a new life.
+void ForgetFalls();
 // Hosting a gun that lies (hostrules.h, gunhost.h): the guns hands.cpp hosts this frame, each by its draws' kind (a held gun's colour draw's index
 // count) and where loose has it (its frame into the arms' space with origin, whole metres). Each is drawn from what was kept of it while it lay as the
 // game's, right after the colour draw and the depth pass of the gun the game draws, in each eye's passes. weapon.txt "lyinghost 0": none kept or drawn.
@@ -673,10 +764,20 @@ void SetLoose(const loose::Result& r, const int* origin);
 struct HostedPose {
     uint32_t kind = 0;
     bool keep = false;
+    bool both = false;  // kept, and drawn though the game draws one of its kind: that one is this very gun, at this very place, its draws ending with any picture
     float bone[12] = {};
     int origin[3] = {};
 };
 void SetHosted(const HostedPose* list, int count);
+// A gun just taken up, drawn from its kept draws in the hand while the game draws none of it (floorgrab.h): its kind and its frame in the head's space, as
+// HandTargets::launcherPose; kind 0: none. Each frame. beside: the gun of its kind the game draws is another one, still lying: drawn all the same.
+void SetGrabbed(uint32_t kind, const float* pose, bool beside = false);
+// Drawn in the hand at least once since it was last none.
+bool GrabbedDrawn();
+// In how many passes it was since last asked: the left eye's, the right's.
+void GrabbedPasses(uint32_t out[2]);
+// A gun drawn from a holster is shown before the game's own (holsternow.h): the arms stay the mod's with none of the game's drawn for longer meanwhile.
+void HoldArms(bool on);
 bool LyingHostOn();
 // weapon.txt "stretchcheck 1": the hands' stretch check (hands.cpp, stretch.h: a line a second at most naming the stage that made a stretched hand)
 // without the stand-in too; without the line it runs only while the stand-in holds the gun (weapon.txt standin 1 with the right controller not tracked:

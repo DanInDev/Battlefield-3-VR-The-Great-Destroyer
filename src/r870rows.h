@@ -14,9 +14,9 @@
 //   the run's draw scan held zoomed: its zoomed eye and the first person's zoomed FOV
 // (each an "allrec": every draw's bones each frame, 13.886 ms a frame). Every row here is the mod's with weapon.txt "pumpbyhand" on (skin.cpp's KindOn;
 // on without the line since the owner's first try, 2026-12-03; "pumpbyhand 0" the game's own 870). What is still the mod's own, not the game's: the
-// release lever's stand-in (a quick 4.5 cm pull), the detent at home (pump.cpp), home within 1.2 cm, the loading port's catch, the ejection port's
-// reach, and the fingers on a shell (the M1014's fitted pinch: the game's own hand holds a shell otherwise, r870.md section 3; so its shells by hand
-// are refused in play till its own is fitted: kShellHoldFitted, below).
+// release lever's stand-in (a quick 4.5 cm pull), the detent at home (pump.cpp), home within 1.2 cm, the loading port's catch and the ejection port's
+// reach. Its hand on a shell is its own since 2026-12-16 (kShellHold below, fitted from R870_partial.bin; before it the M1014's pinch, which isn't how the
+// game's own hand holds it), still behind weapon.txt "shell870" (kShellHoldFitted): without it its shells by hand are refused in play as before.
 //
 // Places are on the gun's frame bone (3): x to its left, y up, z to the muzzle, metres. The skeleton's bones in its palettes (colour 12246/0 and depth
 // 12720/12720, in the same order): 0 the trigger (skeleton 3), 1 the carrier, the shell's lifter under the receiver (skeleton 2), 2 the slide: the fore-end
@@ -28,8 +28,15 @@
 
 #include <cstddef>
 
+#include "handpose.h"
 #include "pump.h"
 #include "shellload.h"
+
+// Its fitted hands, from its own recorded reload and its own rest, included here as the street guns' are.
+namespace magposes {
+#include "magposes/r870_front.h"
+#include "magposes/r870_shell.h"
+}  // namespace magposes
 
 namespace r870rows {
 
@@ -132,7 +139,8 @@ inline constexpr float kReceiverFront = 0.5107f, kBoltFace = 0.4928f;
 // middle 8 mm inside the wall) lies there (portBase) and is chambered at home. Only with the bolt's face behind where it lies (pump::BoltFace: the fore-end
 // 7.10 cm back or more, its stop 7.54), as the game lays it with the action all its way open; drawn pushed on by the face as the action closes, never in the
 // bolt (hands.cpp). No bolt release, no handle: the slide works it (handleReach and releaseReach 0: shellload takes neither).
-// Its catch at the loading port, its own (shellload.h Gun::enterReach), after the owner's first try (Guillotine, 2026-12-03 02:19:40 to 02:20:58,
+// Its catch at the loading port, its own (shellload.h Gun::enterReach; since 2026-12-09 only with weapon.txt "shellcatch 0": the forgiving catch below is
+// every player's), after the owner's first try (Guillotine, 2026-12-03 02:19:40 to 02:20:58,
 // build\logs\bf3vr_1203owner_guillotine.log: "a little hard getting [the shells] in", "make the reloading a bit more reactive"). With the M1014's catch (the
 // nose within 3 cm of the mouth, the shell within 60 degrees of the way, pushed by where its base lies to 1.5 cm short of the way's end, home at 0.5 m/s)
 // his 16 shells took 0.28 to 1.75 s from the belly to the port (the median 0.79 s; the hand's own way there 0.28 to 0.31 s, the rest looking for the
@@ -163,14 +171,39 @@ inline constexpr shellload::Gun kShells = {
     0.26f,   // ... the shell within 75 degrees of the way
     0.02f,   // ... 2 cm in, home by itself
     0.66f,   // ... at the game's own pace (m/s)
+    // The forgiving catch (weapon.txt shellcatch, on by default; the owner, 2026-12-09, after his second play in Guillotine: "The shotgun needs to be
+    // easier to reload. I kind of miss the mark sometimes."; the catch above is weapon.txt "shellcatch 0"): its loading port's opening in the receiver's
+    // underside (mesh_12246_0: x -0.0115 to 0.0111, z 0.421 to 0.4865, the carrier's plate at y 0.060), the receiver's walls' outer faces at |x| 0.018,
+    // 2 cm up the way home by itself at the game's own 0.66 m/s. Its nose up to 5 cm under the opening, 3 cm past its sides (outside the walls only 0.5 cm
+    // under or more), 1.5 cm past its ends, or up the port within 1.5 cm of the way; drawn onto the way from where the hand has it; out only 6 cm back or
+    // 10 cm away; let go of there, it slides in (shellload.cpp, shellloadtest T13; r870.md 10).
+    {-0.0115f, 0.0111f, 0.421f, 0.4865f, 0.060f, 0.018f, 0.02f, 0.66f},
 };
-// The hand on a shell: NOT FITTED. shellload holds every gun's shell in the M1014's fitted pinch (shellposes.h: fitted on the meshes, thumb under, index and
-// middle on top of its base), moved the 6.7 mm the 870's lies further back on its bone; the game's own left hand holds the 870's otherwise (in its palm's
-// bone the shell's base 3.2 cm from the pinch's, its axis 64 to 75 degrees off it: R870_partial.bin, r870.md 8.5). So its shells by hand are refused in
-// play (skin.cpp's HeldTube::holdUnfitted, TubeShellsRefused: no shells by hand, its reload the game's own by X held, its fore-end still by hand), but for a
-// measuring session's scripted test (weapon.txt "unfitted 1"), till a hand of its own is fitted from the game's frames (R870_partial.bin 2.70 to 2.75 s:
-// the hand still on the shell, as magfit does magazines), given to shellload for this gun, and r870.md 7.2's shell pair matches. Set true only then:
-// skin.cpp's TubeHoldsFitted refuses any tube row but the M1014's that takes shells by hand till that hand is there to tell.
-inline constexpr bool kShellHoldFitted = false;
+// Its own left hand on its shell (src/magposes/r870_shell.h, 2026-12-16: the game's own hand at the loading port's mouth, R870_partial.bin at 2.734 s, its
+// fingers then moved out of the shell and the gun), given to shellload for this gun alone (skin.cpp's kHeldTubes; the M1014 keeps its pinch, shellposes.h).
+// On the way up the port the hand is drawn where it was measured clear of the gun, every part of it at most 1.4 mm in anything, on the Marines' gloves and
+// on Dima's hands, the left and the right, from 5 cm short of the mouth to 2.2 up the way:
+//   - its roll about the shell's line. The game's own hand lies 17 to 20 degrees round it from the way's own turn while the shell comes up to the mouth (18
+//     at the mouth): the left -18, the right, its mirror, +18. The port isn't in the gun's middle: at 2 cm up the left is clear from -20 to -10, the right from
+//     11 to 28 (the index finger's end or the middle's meets the receiver past them, 2 to 5 mm in 5 to 10 degrees further). So -15 and 21, 3 degrees from
+//     the game's, the hand's own roll kept within 5 of it.
+//   - no further up than the shell's catch, 2 cm. The game's own hand goes on with the shell to the way's end, 6.4 cm further, and into the gun with it: its
+//     index 4 mm in the receiver's wall from 3.2 cm up, its thumb 8 to 12 mm in the carrier from 5.7 on. This one lets go of it at the catch, from where
+//     the shell goes home by itself as it always has.
+//   - no further back down the port's line than 5 cm (the way lets go of it 6 cm back from its furthest push): at 6.5 the thumb of Dima's right hand is
+//     3 mm in the trigger guard.
+inline constexpr shellload::OwnHold kShellHold{&kShells, magposes::kR870ShellHold, magposes::kR870ShellFingers, magposes::kR870ShellLoose, {-15.0f, 21.0f}, 5.0f, 0.02f, 0.02f, 0.05f};
+// Whose its shells are with no "shell870" line in weapon.txt: true, the hands' for every player, in its own hand above ("shell870 0" gives the game's
+// reload back); false, the game's own reload (X held; its fore-end by hand all the same) and "shell870 1" gives them by hand. The ONE place it is set:
+// skin.cpp's g_shell870 starts from it, its reset with no weapon.txt goes back to it, a read with no line takes it, and its change line says "the
+// default" by it (tools/pumptest.cpp S4). True since 2026-12-23: played by the owner on 2026-12-17 (docs/research/r870.md 7.2, section 11).
+inline constexpr bool kShellHoldFitted = true;
+// The player's hand on its fore-end (the left, and the right its mirror about the gun's middle) fitted clear of it: src/magposes/r870_front.h, 2026-12-16,
+// from the game's own rest there (R870_rest.bin; kLeftPalm above), whose finger ends are up to 7.1 mm in the fore-end at every place of the pump, on Dima's
+// hands and the Marines' gloves alike, and through its wall up to 2.3 in the tube behind it. Drawn in place of that rest with weapon.txt "pump870" on
+// (skin.cpp's FittedFront); the gun held, steered and pumped by the same points as before (kLeftPalm stays the game's palm, the hand drawn round it).
+// Whose it is with no "pump870" line, set here alone as kShellHoldFitted is: false, the game's own rest; true since 2026-12-23, played by the owner on
+// 2026-12-17 (tools/pumptest.cpp S8; docs/research/r870.md, section 12).
+inline constexpr bool kFrontHoldFitted = true;
 
 }  // namespace r870rows

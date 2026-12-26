@@ -487,7 +487,7 @@ void RowsWiring() {
         return;
     }
     const bool gate = Has(runtime, "skin::SetBareHandsAllowed(aimrules::CalmStep(s_calm, g_cutscene, aim::Scripted(), GetTickCount64(), skin::SceneSnap(), "
-                                   "input::QteFightLive(), g_sceneRaw ? 1 : 0));") &&
+                                   "input::QteFightHolds(), g_sceneRaw ? 1 : 0));") &&
                       Has(runtime, "        g_cutscene = s_cutsceneRun >= 3;\n        g_sceneRaw = s_cutsceneRun > 0;");
     const bool burst = Has(runtime, "if (!cutsceneWas && g_cutscene && frames > 0) {\n                depth3d::BurstArm(frames);") &&
                        Has(runtime, "} else if (cutsceneWas && !g_cutscene && frames > 0) {\n                if (s_burstReady)\n                    "

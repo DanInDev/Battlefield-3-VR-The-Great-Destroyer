@@ -371,5 +371,8 @@ void Begin(unsigned waitMs, Say say);
 // While the build is being judged, one more look at once (the game's own code calling the mod: its code is there by then; pad.cpp's controller
 // callback, which comes once): whether the build is known.
 bool Settle();
+// The running bf3.exe's PE stamp as Begin read it at once (0: not read, or an image not at 0x400000): what the M67's kit is made with (m67kit.h: a kit of
+// another build's is refused). Any thread.
+uint32_t Stamp();
 
 }  // namespace gamebuild

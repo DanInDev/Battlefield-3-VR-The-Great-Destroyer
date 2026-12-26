@@ -12,6 +12,8 @@
 #include "camera.h"
 #include "config.h"
 #include "log.h"
+#include "sceneneckrun.h"
+#include "vrmenu.h"
 
 namespace {
 
@@ -49,6 +51,9 @@ std::atomic<float> g_leanFree{0.0f}, g_leanMost{0.0f};  // weapon.txt "sixlean":
 std::atomic<float> g_eyeArm{0.0773f};
 float g_armShare = 0.0f;
 constexpr float kArmEase = 0.12f;  // seconds
+// weapon.txt "armsnap" (headmove.h ArmSnap): the arm whole at once as a scene's camera hands play back. The view builder's thread only, but for the switch.
+std::atomic<bool> g_armSnapOn{headmove::kArmSnapByDefault};
+headmove::ArmSnap g_armSnap;
 // Along which yaw the arm is taken off (headmove.h): as it was guessed (weapon.txt "armby 0", the default), by the game's rows alone at each of the eye's steps ("armby 1", to compare), by the
 // rule ("armby 2"). All three are worked out every build, whichever is used, so one run's "Arm:" lines compare them. The view builder's thread only, but for the switch.
 std::atomic<int> g_armBy{2};  // the whole rule: the cameras stand still to a tenth of a millimetre in a fast turn (0: the old guess)
@@ -178,6 +183,13 @@ void Load() {
 
 namespace headmove {
 
+// VR SETTINGS' SEATED HEIGHT (vrmenu.h): the eyes that much higher in play, eased in and out; never in a scene's camera.
+static float RaisedNow(bool scripted, float dt) {
+    static float s_now = 0.0f;
+    const float wanted = scripted ? 0.0f : vrmenu::Raised(), most = 0.6f * dt;
+    return s_now += std::clamp(wanted - s_now, -most, most);
+}
+
 bool Build(const float* gameEye, const float* gameBack, bool rowsStale, float* world) {
     Load();
     const bool on = g_on.load(std::memory_order_relaxed);
@@ -200,7 +212,21 @@ bool Build(const float* gameEye, const float* gameBack, bool rowsStale, float* w
     float arm[3] = {};
     if (haveBody) {
         // (No arm on a mounted gun's eye either: the eye is the gunner's own place, ViewTurn::seat.)
-        const float wanted = in.scripted || turn.scriptedHint || turn.seat ? 0.0f : 1.0f;
+        const bool whole = !(in.scripted || turn.scriptedHint || turn.seat);
+        const float wanted = whole ? 1.0f : 0.0f;
+        // weapon.txt "armsnap 1", the default (headmove.h ArmSnap): whole at once as a scene's camera hands play back, in the game's own cut, never the
+        // world sliding 7.7 cm past the hands for a third of a second after it (and none at once should a scene's camera come straight back). Anywhere
+        // else eased as before.
+        const ArmSnapDo snap = ArmSnapStep(g_armSnap, in.scripted, whole);
+        if (snap != ArmSnapDo::kEase && g_armSnapOn.load(std::memory_order_relaxed) && g_armShare != wanted) {
+            if (snap == ArmSnapDo::kWhole)
+                Log("Head: the eye's arm whole at once as the scene's camera hands play back (it was at %.0f%%; weapon.txt armsnap 1, the default)",
+                    g_armShare * 100.0f);
+            else
+                Log("Head: the eye's arm none at once, a scene's camera back right after it was made whole (it was at %.0f%%; weapon.txt armsnap 1, "
+                    "the default)", g_armShare * 100.0f);
+            g_armShare = wanted;
+        }
         g_armShare += (wanted - g_armShare) * (1.0f - std::exp(-std::min(dt, 0.1f) / kArmEase));
         if (std::fabs(wanted - g_armShare) < 0.001f)
             g_armShare = wanted;
@@ -298,6 +324,8 @@ bool Build(const float* gameEye, const float* gameBack, bool rowsStale, float* w
     Step(g_state, g_tuning, in, out);
     for (int i = 0; i < 3; ++i)
         world[i] = out.world[i] + arm[i];
+    sceneneckrun::Keep(in.scripted, world);  // (weapon.txt "sceneneck": the eye never into his own neck in a scene)
+    world[1] += RaisedNow(in.scripted, dt);  // (VR SETTINGS, SEATED HEIGHT)
     camera::NoteBodyMove(world);
     NoteRough(gameEye, arm, world);
     g_stickX.store(out.stickX, std::memory_order_relaxed);
@@ -351,6 +379,16 @@ void SetEyeArm(float metres) {
 void SetArmBy(int rule) {
     if (g_armBy.exchange(rule) != rule)
         Log("Head: the eye's arm taken off by rule %d", rule);
+}
+
+void SetArmSnap(bool on) {
+    static std::atomic<bool> s_said{false};
+    const bool was = g_armSnapOn.exchange(on, std::memory_order_relaxed);
+    if (was == on && s_said.exchange(true, std::memory_order_relaxed))
+        return;
+    s_said.store(true, std::memory_order_relaxed);
+    Log(on ? "Head: the eye's arm whole at once as a scene's camera hands play back, no slide of the world after the cut (weapon.txt armsnap 1, the default)"
+           : "Head: the eye's arm eased back in over a third of a second after a scene's camera, as before (weapon.txt armsnap 0)");
 }
 
 void NoteStick(bool moving) {

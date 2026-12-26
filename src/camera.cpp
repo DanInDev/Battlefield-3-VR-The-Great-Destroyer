@@ -19,10 +19,15 @@
 #include <mutex>
 #include <vector>
 
+#include "aimback.h"
 #include "gamebuild.h"
+#include "guardread.h"
 #include "headtest.h"
+#include "jetseat.h"
 #include "log.h"
 #include "mountseat.h"
+#include "sceneneckrun.h"
+#include "tankrun.h"
 #include "views.h"
 #include "viewturn.h"
 
@@ -53,6 +58,10 @@ std::atomic<uintptr_t> g_weaponAddress{0};
 std::atomic<float> g_weaponYaw{0.0f}, g_weaponPitch{0.0f};  // pitch: -asin of the back row's y, as stored
 std::atomic<ULONGLONG> g_weaponYawAt{0};
 std::atomic<float> g_weaponUp[3] = {};  // its second row (its up: its roll), stored with the angles in the same build (GameWeaponFrame)
+// Its three rows whole (right, up, back) as the game wrote them, before any turn of the mod's, and that write's QueryPerformanceCounter, stored with the
+// angles in the same build (GameWeaponRows: Going Hunting's jet seat reads the gimbal from them, weapon.txt jetmeasure 2, and logs them).
+std::atomic<float> g_weaponRows[9] = {};
+std::atomic<long long> g_weaponRowsAt{0};
 // One more at each build of the weapon camera, before its angles are stored and after (odd between): GameWeaponBuild reads a build whole.
 std::atomic<uint32_t> g_weaponBuilds{0};
 std::atomic<bool> g_gunFlip{false};
@@ -146,6 +155,10 @@ float g_refusedMatrix[16] = {};
 // yaw taken out of it (high half), two floats in one word so the render thread reads them together.
 ViewTurnState g_frameView = {};
 bool g_frameLatched = false, g_frameFirst = false;
+// Going Hunting's jet, its back seat (SetFrameJet): this build's cameras the jet's frame turned by the head; taken away at every BeginViews.
+bool g_frameJetOn = false;
+bool g_frameJetTurned = false;  // (a camera of this build turned so: FrameJetTurned)
+jetseat::Frame g_frameJet;
 std::atomic<uint64_t> g_shown{0};
 std::atomic<ULONGLONG> g_shownAt{0};  // when it was (GetTickCount64; 0 never): older than kShownFresh, stale
 constexpr ULONGLONG kShownFresh = 250;
@@ -192,6 +205,7 @@ int g_bodyNext = 0;
 uint32_t g_bodyBuild = 0;
 bool g_bodyNoted = false;
 std::atomic<bool> g_bodyNewestValid{false};
+std::atomic<bool> g_newestPlayers{false};  // ... its camera was the player's own, turned with the head (NewestIsPlayers)
 std::atomic<ULONGLONG> g_bodyNewestAt{0};
 // This build's body (FrameBody; headmove.h): the view builder's thread only.
 bool g_frameBodyHave = false, g_frameBodyScripted = false;
@@ -207,6 +221,11 @@ struct BuildPose {
     uint32_t detail = 0;
     float made[9] = {}, madePlace[3] = {}, move[3] = {}, lookYaw = 0.0f, handYaw = 0.0f;
     bool look = false;
+    // Its main camera as the game made it, always: the game's scripted camera's (DrawnScripted), and of Going Hunting's jet (SetFrameJet), where the views of the
+    // pilot's own arms have those very rows (looking along the seat's gimbal, never turned with the head) and so name the build they were made in (OfBuild). A mounted gun's
+    // seat (ViewTurn::seat) likewise: the gunner's own view looks along the gun, and it is the first of the picture there too.
+    float game[9] = {};
+    bool scripted = false, jet = false;
 };
 std::atomic<bool> g_drawnDetail{false};
 constexpr uint32_t kBuildPoses = 8;
@@ -527,7 +546,9 @@ void NoteBuildPose(const float* turned, const camera::ViewTurn& turn, const floa
     std::memcpy(e.place, turn.headPlace, sizeof(e.place));
     for (int r = 0; r < 3; ++r)
         for (int i = 0; i < 3; ++i)
-            e.rows[3 * r + i] = turned[4 * r + i];
+            e.rows[3 * r + i] = turned[4 * r + i], e.game[3 * r + i] = made[4 * r + i];
+    e.scripted = viewturn::Classify(made, true) == viewturn::kScripted;
+    e.jet = g_frameJetOn || turn.seat;
     if (g_drawnDetail.load(std::memory_order_relaxed)) {
         e.detail = serial;
         for (int r = 0; r < 3; ++r)
@@ -611,6 +632,8 @@ void NoteBodyTurn(bool scripted, const float* before, const float* after, const 
     }
     g_bodyNewestAt.store(entry.turn.at, std::memory_order_relaxed);
     g_bodyNewestValid.store(entry.valid, std::memory_order_release);
+    if (!before)
+        g_newestPlayers.store(false, std::memory_order_relaxed);  // (a camera left as the game made it: TurnToHead)
 }
 
 // Camera copies the finder (F10) saw this session, which the F6 hunt tries one at a time.
@@ -738,17 +761,28 @@ LONG CALLBACK OnException(EXCEPTION_POINTERS* info) {
             g_weaponPitch.store(-std::asin(std::clamp(m[9], -1.0f, 1.0f)), std::memory_order_relaxed);
             for (int k = 0; k < 3; ++k)
                 g_weaponUp[k].store(m[4 + k], std::memory_order_relaxed);
+            for (int r = 0; r < 3; ++r)
+                for (int k = 0; k < 3; ++k)
+                    g_weaponRows[3 * r + k].store(m[4 * r + k], std::memory_order_relaxed);
+            LARGE_INTEGER written;
+            QueryPerformanceCounter(&written);
+            g_weaponRowsAt.store(written.QuadPart, std::memory_order_relaxed);
             g_weaponYawAt.store(GetTickCount64(), std::memory_order_relaxed);
             g_weaponBuilds.fetch_add(1, std::memory_order_release);
+            if (tankrun::Driving())
+                continue;  // (Thunder Run's tank aims and fires from it: as the game wrote it)
             // BF3 places the gun from the weapon camera relative to the picture's camera, so
             // turning the weapon camera the opposite way keeps the gun with the hand. Which way
-            // is "opposite" is confirmed in game (F1 flips it).
-            if (view.active) {
+            // is "opposite" is confirmed in game (F1 flips it). Never in Going Hunting's jet seats
+            // (jetseat::WeaponCameraTurned): the game aims and fires from it there as it wrote it,
+            // and nothing else of the mod's moves it (weapon.txt wcam's test neither).
+            const jetseat::Kind jetSeat = mountseat::Jet();
+            if (jetseat::WeaponCameraTurned(view.active, jetSeat)) {
                 if (!g_gunFlip.load(std::memory_order_relaxed))
                     local[0] = -local[0], local[1] = -local[1], local[2] = -local[2];
                 TurnLocal(m, local);
             }
-            if (g_weaponTest.load(std::memory_order_relaxed)) {
+            if (g_weaponTest.load(std::memory_order_relaxed) && jetSeat == jetseat::Kind::kNone) {
                 const float o[3] = {g_weaponTestOffset[0].load(std::memory_order_relaxed),
                                     g_weaponTestOffset[1].load(std::memory_order_relaxed),
                                     g_weaponTestOffset[2].load(std::memory_order_relaxed)};
@@ -969,14 +1003,9 @@ void LogWatch() {
 
 namespace camera {
 
-// Pointer chains go stale between levels, so every read must survive bad memory.
+// Pointer chains go stale between levels, so every read must survive bad memory, and no read may harm the game (a guard page touched: guardread.h).
 bool SafeRead(uintptr_t address, void* out, size_t size) {
-    __try {
-        std::memcpy(out, reinterpret_cast<const void*>(address), size);
-        return true;
-    } __except (EXCEPTION_EXECUTE_HANDLER) {
-        return false;
-    }
+    return guardread::Read(address, out, size);
 }
 
 bool Resolve(const config::CameraPointer& pointer, uintptr_t& address) {
@@ -1166,6 +1195,41 @@ bool TurnToHead(float* transform, float* body) {
             std::atan2(transform[8], -transform[10]) * deg, how, mark, std::asin(std::clamp(forward[1], -1.0f, 1.0f)) * deg,
             std::asin(std::clamp(-transform[9], -1.0f, 1.0f)) * deg);
     };
+    // Going Hunting's jet, its back seat (SetFrameJet, mountseat::JetBuild): the jet's frame turned by the head, whatever the game's camera looks at (the
+    // back seat's look gimbal swings it with the mouse; made level, the cockpit had swung round the head as the jet banked: the run of 2026-12-18). The
+    // picture's body the jet's heading (NoteFrameBody: the head's turn taken off leaves the jet's frame). A repeated camera comes out the same: its rows are
+    // made from the jet and the head alone.
+    // The player's body: from the player's own camera the game uploads no first-person view in the seat (the run of 2026-12-18: none between its
+    // scripted shots, where on foot the FOV fix widened 864 a second), so the view's first-person camera is left as the game made it and nothing goes to
+    // the body lock, as for the player's camera anywhere. A scripted camera given the jet's picture (a cockpit shot within 4 m of the jet) is turned with
+    // its first-person camera (+0x930) and its turn given to the body lock (NoteBodyTurn; skin.cpp turns the body's own views by it), as a scripted
+    // camera is anywhere: the game draws the player's body with views made from it there (the body lock turned 288 a second in every scripted shot in the
+    // seat that run), and left as the game made them they had stayed fixed in the picture and swum with the head, the fault of 2026-11-01 (the review of
+    // the jet's first build, 2026-12-18). The turn, from the scripted camera's rows to the jet's frame turned by the head, is any turn, never a level one:
+    // viewturn::OwnFrameTurn takes it as it is (tools/jetseattest.cpp p4). With the look angles written the mod places the body itself, as before.
+    if (g_frameJetOn) {
+        const bool withBody = body && scripted && !view.turn.BodyLeft();
+        float bodyBefore[16] = {};
+        if (body)
+            std::memcpy(bodyBefore, body, sizeof(bodyBefore));
+        jetseat::EyeRows(g_frameJet, view.turn.head, transform);
+        float whole[16];
+        std::memcpy(whole, transform, sizeof(whole));  // (the head's whole turn, for the body below)
+        tankrun::ZoomTurn(transform);  // (the tank's own zoom, tankzoom.h: without it nothing)
+        if (withBody)
+            viewturn::TurnWith(body, before, transform);
+        g_frameJetTurned = true;
+        g_frameFirst = false;
+        g_haveLast = false;  // (no last picture of the game's camera to tell a repeated one by, after the seat)
+        g_turned.fetch_add(scripted ? 1 + kScriptedTurned : 1, std::memory_order_relaxed);
+        if (body) {
+            NoteBodyTurn(withBody, before, transform, bodyBefore, body);
+            NoteFrameBody(whole, view.turn, mirrored, scripted);
+            NoteBuildPose(transform, view.turn, before);
+        }
+        logView(" | jet");
+        return true;
+    }
     // A camera the mod had already turned, offered again in this frame's views: its yaw the last frame's shown yaw
     // within 0.04 degrees after a jump of 5 to 75 degrees (19 frames in The Great Destroyer, 18:30-18:44; at the
     // game's own place, no eye shift: the weapon camera as OnException turned it). With a look yaw the turn reads
@@ -1222,7 +1286,7 @@ bool TurnToHead(float* transform, float* body) {
     // views come in the arms' space too, the world less whole metres (skin.cpp): a camera in that space at the main
     // camera's place is that origin turned round from it, the rest 0. It and the main camera's turn go to the body
     // lock (NoteBodyTurn), once a build: the main camera of each eye comes with it, both turned alike.
-    const bool logBody = body && scripted && !view.turn.haveLook && !s_bodyLogged;
+    const bool logBody = body && scripted && !view.turn.BodyLeft() && !s_bodyLogged;
     float bodyBefore[16] = {};
     if (body)
         std::memcpy(bodyBefore, body, sizeof(bodyBefore));
@@ -1245,15 +1309,58 @@ bool TurnToHead(float* transform, float* body) {
                 view.turn.sceneNumber, std::fabs(degrees), degrees >= 0.0f ? "left" : "right", cameraYaw * 57.29578f);
         }
     }
-    const float taken = viewturn::Turn(transform, view.turn, scripted, hand, mirrored, level, body, sceneYaw);
+    // The first pictures of the player's camera after a scene's shown where the scene was (aimback.h's SceneEnd; weapon.txt "aimback 1").
+    ViewTurn viewTurn = view.turn;
+    static aimback::SceneEnd s_sceneEnd;
+    const bool sceneEnds = aimback::On() && !mirrored;
+    if (sceneEnds && !scripted) {
+        viewTurn.controllerYaw = s_sceneEnd.Player(g_bodyBuild, cameraYaw, transform + 12, viewTurn.controllerYaw, viewTurn.haveLook, GetTickCount64(),
+                                                   mountseat::State() != mountgun::State::kOnFoot);
+        if (s_sceneEnd.said)
+            Log("View: the player's camera back after a scene, %.1f degrees and %.2f m from it: %s%s (aimback 1)", s_sceneEnd.turn * 57.29578f, s_sceneEnd.move,
+                s_sceneEnd.said == 1   ? "the picture held where the scene was shown"
+                : s_sceneEnd.said == 2 ? "a cut, the game's own facing shown"
+                : s_sceneEnd.said == 3 ? "too long after its last picture"
+                                       : "in a vehicle's seat",
+                s_sceneEnd.said > 2 ? ", the game's own facing shown" : "");
+    }
+    // And as the game takes the look over, the picture gone over to its camera (aimback.h's TakeOver).
+    static aimback::TakeOver s_takeOver;
+    const uint32_t thisBuild = g_bodyBuild;
+    if (sceneEnds && (scripted || !s_sceneEnd.held)) {
+        float& yawOut = scripted ? sceneYaw : viewTurn.controllerYaw;
+        yawOut = s_takeOver.Step(thisBuild, cameraYaw, before + 12, yawOut, viewTurn.haveLook && !scripted, scripted, GetTickCount64());
+        if (s_takeOver.began && std::fabs(s_takeOver.off) > 0.035f)
+            Log("View: the game takes the look over%s, its camera %.1f degrees off the view: gone over to it in %.1f s (aimback 1)", scripted ? " with a scene" : "",
+                s_takeOver.off * 57.29578f, s_takeOver.time / 1000.0f);
+        if (s_takeOver.late)
+            Log("View: the game takes the look over%s %llu ms after the last picture: too long, its camera shown at once (aimback 1)", scripted ? " with a scene" : "",
+                s_takeOver.late);
+    } else {
+        s_takeOver.easing = s_takeOver.scene = false;
+    }
+    aimback::g_sceneHeld.store(sceneEnds && !scripted && (s_sceneEnd.held || s_takeOver.easing), std::memory_order_relaxed);
+    const float taken = viewturn::Turn(transform, viewTurn, scripted, hand, mirrored, level, body, sceneYaw);
+    if (sceneEnds)
+        s_takeOver.Shown(thisBuild, cameraYaw + taken, cameraYaw, before + 12, viewTurn.haveLook && !scripted, GetTickCount64());
+    if (sceneEnds && scripted)
+        s_sceneEnd.Scripted(g_bodyBuild, std::atan2(level.back[0], -level.back[1]) + taken, before + 12, GetTickCount64());
     if (!scripted && !mirrored && hand > 0 && view.turn.haveLook && view.turn.lookSign < 0.0f && g_pureRows.load(std::memory_order_relaxed))
         viewturn::PureRows(transform, view.turn);  // nothing of the game's camera in the picture's turn
+    else if (!scripted && !mirrored && hand > 0 && sceneEnds && s_sceneEnd.held && g_pureRows.load(std::memory_order_relaxed)) {
+        // No look yet, the picture held where the scene was shown: level, as the scene was (MakeLevel), or its camera's own lean stood in it for a picture
+        // (the car ride's end in Comrades, 2026-12-22: the whole world 2.3 degrees over, in both eyes).
+        ViewTurn held = view.turn;
+        held.lookYaw = s_sceneEnd.body, held.currentYaw = 0.0f;
+        viewturn::PureRows(transform, held);
+    }
     if (scripted && !g_levelTaken) {
         g_level = level;
         g_levelTaken = true;
     }
     if (body) {
-        NoteBodyTurn(scripted && !view.turn.haveLook, before, transform, bodyBefore, body);
+        NoteBodyTurn(scripted && !view.turn.BodyLeft(), before, transform, bodyBefore, body);
+        g_newestPlayers.store(!scripted, std::memory_order_relaxed);
         NoteFrameBody(transform, view.turn, mirrored, scripted);
         NoteBuildPose(transform, view.turn, before);
     }
@@ -1317,12 +1424,15 @@ void BeginViews() {
     // the gunner's eye, as it should be.
     if (g_frameView.turn.seat && mountseat::State() != mountgun::State::kGun)
         g_frameView.turn.seat = false;
+    g_frameJetOn = false;  // (the jet's frame is a build's own: SetFrameJet, after this)
+    g_frameJetTurned = false;
     g_frameLatched = true;
     g_frameFirst = true;
     g_refCameraYaw = g_lastCameraYaw;
     g_refShownYaw = g_lastShownYaw;
     g_refShownPitch = g_lastShownPitch;
     g_haveRef = g_haveLast;
+    sceneneckrun::Latch(g_level, g_levelTaken);  // (weapon.txt "sceneneck": his own neck never before his eyes)
     g_levelRef = g_level;
     g_levelTaken = false;
     ++g_bodyBuild;
@@ -1342,6 +1452,48 @@ bool FrameSeatEye(float* eye) {
     return true;
 }
 
+void SetFrameJet(const float* rows9) {
+    g_frameJetOn = false;
+    if (!rows9)
+        return;
+    for (int i = 0; i < 9; ++i)
+        if (!std::isfinite(rows9[i]))
+            return;
+    for (int i = 0; i < 3; ++i) {
+        g_frameJet.right[i] = rows9[i];
+        g_frameJet.up[i] = rows9[3 + i];
+        g_frameJet.back[i] = rows9[6 + i];
+    }
+    g_frameJetOn = true;
+}
+
+bool FrameJetTurned() {
+    return g_frameJetTurned;
+}
+
+bool FrameHead(float* q) {
+    if (!g_frameLatched || !g_frameView.active)
+        return false;
+    std::memcpy(q, g_frameView.turn.head, sizeof(g_frameView.turn.head));
+    return std::isfinite(q[0] + q[1] + q[2] + q[3]);
+}
+
+bool FrameHeadPlace(float* place, bool& known) {
+    known = false;
+    if (!g_frameLatched || !g_frameView.active)
+        return false;
+    for (int i = 0; i < 3; ++i)
+        place[i] = g_frameView.turn.headPlace[i];
+    known = g_frameView.turn.placeTracked && std::isfinite(place[0]) && std::isfinite(place[1]) && std::isfinite(place[2]);
+    return true;
+}
+
+// A per-view upload's rows are a build's: its main camera's as turned, or in the jet and at a mounted gun its game camera's (the pilot's and the gunner's arms' views: the
+// first of a picture, before any main view, and drawn with before one comes: named by the main views alone, her depth pass had no correction for the head and her colour had one).
+static bool OfBuild(const BuildPose& e, const float* rows) {
+    return viewturn::RowsAlike(rows, e.rows) || (e.jet && viewturn::RowsAlike(rows, e.game));
+}
+
 void NoteDrawnView(const float* rows, const double* eye, uint32_t uploads) {
     std::lock_guard lock(g_buildPoseMutex);
     if (!g_buildPoseSerial)
@@ -1352,10 +1504,10 @@ void NoteDrawnView(const float* rows, const double* eye, uint32_t uploads) {
     // all fit: pictures go in order); else a build shown already, drawn again.
     if (!g_drawnSerial) {
         for (uint32_t s = std::max(oldest, g_lastDrawnSerial + 1); s <= newest && !g_drawnSerial; ++s)
-            if (const BuildPose& e = g_buildPoses[s % kBuildPoses]; e.serial == s && viewturn::RowsAlike(rows, e.rows))
+            if (const BuildPose& e = g_buildPoses[s % kBuildPoses]; e.serial == s && OfBuild(e, rows))
                 g_drawnSerial = s;
         for (uint32_t s = newest; s >= oldest && !g_drawnSerial; --s)
-            if (const BuildPose& e = g_buildPoses[s % kBuildPoses]; e.serial == s && viewturn::RowsAlike(rows, e.rows))
+            if (const BuildPose& e = g_buildPoses[s % kBuildPoses]; e.serial == s && OfBuild(e, rows))
                 g_drawnSerial = s;
         if (g_drawnSerial)
             g_drawnNamed.store(true, std::memory_order_relaxed);
@@ -1419,6 +1571,17 @@ void NoteDrawnView(const float* rows, const double* eye, uint32_t uploads) {
 
 bool DrawnNamed() {
     return g_drawnNamed.load(std::memory_order_relaxed);
+}
+
+bool DrawnScripted(bool& scripted) {
+    if (!DrawnNamed())
+        return false;
+    std::lock_guard lock(g_buildPoseMutex);
+    const BuildPose& e = g_buildPoses[g_drawnSerial % kBuildPoses];
+    if (!g_drawnSerial || e.serial != g_drawnSerial)
+        return false;
+    scripted = e.scripted;
+    return true;
 }
 
 void NoteEyePicture(int picture) {
@@ -1664,6 +1827,10 @@ bool BodyTurnWanted() {
            GetTickCount64() - g_bodyNewestAt.load(std::memory_order_relaxed) <= kShownFresh;
 }
 
+bool NewestIsPlayers() {
+    return g_newestPlayers.load(std::memory_order_relaxed);
+}
+
 bool ShownTurn(float& cameraYaw, float& takenYaw) {
     const ULONGLONG at = g_shownAt.load(std::memory_order_acquire);
     if (!at || GetTickCount64() - at > kShownFresh)
@@ -1673,6 +1840,12 @@ bool ShownTurn(float& cameraYaw, float& takenYaw) {
     std::memcpy(&cameraYaw, &low, sizeof(low));
     std::memcpy(&takenYaw, &high, sizeof(high));
     return std::isfinite(cameraYaw) && std::isfinite(takenYaw);
+}
+
+int TurnedSoFar(int* scripted) {
+    const uint64_t both = g_turned.load(std::memory_order_relaxed);
+    *scripted = static_cast<int>(both / kScriptedTurned);
+    return static_cast<int>(both % kScriptedTurned);
 }
 
 int TakeTurned(int* scripted) {
@@ -1795,6 +1968,33 @@ bool GameWeaponFrame(float& yaw, float& pitch, float* up) {
             continue;
         return before != 0 && GetTickCount64() - g_weaponYawAt.load(std::memory_order_relaxed) <= 200 && std::isfinite(yaw) && std::isfinite(pitch) &&
                std::isfinite(up[0]) && std::isfinite(up[1]) && std::isfinite(up[2]);
+    }
+    return false;
+}
+
+bool GameWeaponRows(float* rows9, double& ageMs) {
+    static LARGE_INTEGER s_frequency{};
+    if (!s_frequency.QuadPart)
+        QueryPerformanceFrequency(&s_frequency);
+    for (int tries = 0; tries < 4; ++tries) {
+        const uint32_t before = g_weaponBuilds.load(std::memory_order_acquire);
+        if (before & 1)
+            continue;
+        for (int k = 0; k < 9; ++k)
+            rows9[k] = g_weaponRows[k].load(std::memory_order_relaxed);
+        const long long at = g_weaponRowsAt.load(std::memory_order_relaxed);
+        std::atomic_thread_fence(std::memory_order_acquire);
+        if (g_weaponBuilds.load(std::memory_order_relaxed) != before)
+            continue;
+        if (before == 0 || at == 0 || !s_frequency.QuadPart)
+            return false;
+        LARGE_INTEGER now;
+        QueryPerformanceCounter(&now);
+        ageMs = 1000.0 * static_cast<double>(now.QuadPart - at) / static_cast<double>(s_frequency.QuadPart);
+        for (int k = 0; k < 9; ++k)
+            if (!std::isfinite(rows9[k]))
+                return false;
+        return true;
     }
     return false;
 }

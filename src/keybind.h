@@ -40,6 +40,8 @@ enum Key : uint8_t {
     kGrenade,                        // G
     kSlot1, kSlot2, kSlot5,          // 1, 2, 4: the rifle, the second gun, the launcher
     kSlot4, kSlot7,                  // 3, 6: the claymore's slot and the knife's, B's (slotkeys.h)
+    kFireMode,                       // V: the gun's fire mode, B tapped (fireselect.h)
+    kWeaponLight,                    // T: the gun's light and laser (lightbutton.h)
     kQteInteractDrag,                // E   \  the quick-time actions proper (the grips' presses: qte.h): the game's own defaults, never in the
     kQteFastMelee,                   // F    | player's settings (a line for one is followed all the same)
     kQteJumpClimb,                   // Space|
@@ -72,6 +74,8 @@ constexpr KeyInfo kKeys[kKeyCount] = {
     {"ConceptSelectInventoryItem5", -1, 0x05, "the launcher"},
     {"ConceptSelectInventoryItem4", -1, 0x04, "the claymore (slot 4)"},
     {"ConceptSelectInventoryItem7", -1, 0x07, "the knife (slot 7)"},
+    {"ConceptCycleFireMode", -1, 0x2F, "change the fire mode"},
+    {"ConceptToggleWeaponLight", -1, 0x14, "the gun's light and laser"},
     {"ConceptQuicktimeInteractDrag", -1, 0x12, "a quick-time E"},
     {"ConceptQuicktimeFastMelee", -1, 0x21, "a quick-time F"},
     {"ConceptQuicktimeJumpClimb", -1, 0x39, "a quick-time Space"},
@@ -82,9 +86,9 @@ constexpr KeyInfo kKeys[kKeyCount] = {
 constexpr const char* kConcepts[] = {
     "ConceptMoveFB", "ConceptMoveLR", "ConceptJump", "ConceptCrouchOnHold", "ConceptCrouch", "ConceptProne", "ConceptInteract",
     "ConceptReload", "ConceptSprint", "ConceptThrowGrenade", "ConceptSelectInventoryItem1", "ConceptSelectInventoryItem2",
-    "ConceptSelectInventoryItem5", "ConceptSelectInventoryItem4", "ConceptSelectInventoryItem7", "ConceptQuicktimeInteractDrag",
+    "ConceptSelectInventoryItem5", "ConceptSelectInventoryItem4", "ConceptSelectInventoryItem7", "ConceptCycleFireMode", "ConceptQuicktimeInteractDrag",
     "ConceptQuicktimeFastMelee", "ConceptQuicktimeJumpClimb",
-    "ConceptQuicktimeCrouchDuck", "ConceptFire", "ConceptZoom",
+    "ConceptQuicktimeCrouchDuck", "ConceptToggleWeaponLight", "ConceptFire", "ConceptZoom",
 };
 constexpr int kConceptCount = static_cast<int>(sizeof(kConcepts) / sizeof(kConcepts[0]));
 constexpr int kFire = kConceptCount - 2, kZoom = kConceptCount - 1;
@@ -486,8 +490,10 @@ inline Look LookAt(bool read, bool there, int lines, bool have, bool players, Ke
 }
 
 // What the log says of a table: the keys that differ from today's, those with none, two of the mod's on one key, Fire and Zoom off the mouse
-// buttons. Into text; the number of things said.
-inline int Describe(const Table& t, char* text, size_t size) {
+// buttons. Into text; the number of things said. quiet: keys (a bit each, 1 << Key) the mod doesn't press now, their feature off: nothing said of them.
+// light: the light button presses its key (weapon.txt "lightbutton"); else the mod sends that one never, and nothing's said of it.
+inline int Describe(const Table& t, char* text, size_t size, uint32_t quiet = 0, bool light = false) {
+    static_assert(kKeyCount <= 32, "quiet has a bit for each key");
     size_t used = 0;
     int said = 0;
     const auto add = [&](const char* fmt, auto... args) {
@@ -499,8 +505,13 @@ inline int Describe(const Table& t, char* text, size_t size) {
     };
     text[0] = 0;
     char a[40], b2[40];
+    const auto sent = [light](int k) { return light || k != kWeaponLight; };
     for (int k = 0; k < kKeyCount; ++k) {
+        if (!sent(k))
+            continue;
         const Out& o = t.key[k];
+        if (quiet >> k & 1)
+            continue;
         if (o.source == Source::kPlayer && o.dik != kKeys[k].dik) {
             add("%s%s %s (was %s)", said ? "; " : "", kKeys[k].action, KeyName(o.dik, a, sizeof(a)), KeyName(kKeys[k].dik, b2, sizeof(b2)));
             ++said;
@@ -516,7 +527,7 @@ inline int Describe(const Table& t, char* text, size_t size) {
     // Two of the mod's keys (not the quick-time ones, which share play's by default) on one key.
     for (int k = 0; k < kQteInteractDrag; ++k)
         for (int j = k + 1; j < kQteInteractDrag; ++j)
-            if (t.key[k].dik && t.key[k].dik == t.key[j].dik) {
+            if (t.key[k].dik && t.key[k].dik == t.key[j].dik && sent(k) && sent(j) && !(quiet >> k & 1) && !(quiet >> j & 1)) {
                 add("%s%s and %s are both on %s", said ? "; " : "", kKeys[k].action, kKeys[j].action, KeyName(t.key[k].dik, a, sizeof(a)));
                 ++said;
             }

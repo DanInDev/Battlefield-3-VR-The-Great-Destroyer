@@ -13,9 +13,11 @@
 #include <mutex>
 #include <system_error>
 #include <thread>
+#include <utility>
 
 #include "gunshape.h"
 #include "log.h"
+#include "shapecut.h"
 
 namespace shapemake {
 
@@ -34,7 +36,7 @@ ULONGLONG g_settle = 1500;      // ms after the gun's first asked for before its
 ULONGLONG g_drawWait = 20000;   // ms of the gun held for its draw to come, as known and at rest
 ULONGLONG g_retry = 60000;      // ms before a gun whose draw didn't come so is waited for again
 constexpr ULONGLONG kAskEvery = 3000;  // ms between two asks for the gun in hand while it has no shape
-std::wstring g_toolGuns, g_toolExe;  // tools: set before anything runs
+std::wstring g_toolGuns;  // tools: set before anything runs
 std::mutex g_lineMutex;
 std::string g_lastLine;
 int g_lines = 0;
@@ -77,8 +79,6 @@ std::map<std::string, Known> g_states;  // by name: nothing that failed is tried
 std::deque<const Recipe*> g_queue;      // wanted while another was being made
 Job g_job;                              // the one being made (recipe null: none)
 std::atomic<int> g_news{0};             // shapes made that Ready hasn't told of yet
-bool g_noExe = false;                   // gunshape.exe isn't there: said once
-bool g_exeThere = false;                // ... it is: looked for once
 std::atomic<const char*> g_holding{nullptr};  // the shape's name of the gun in hand (hands.cpp)
 std::atomic<const char*> g_askedFor{nullptr};  // the last gun asked for by Holding, and when
 std::atomic<ULONGLONG> g_askedAt{0};
@@ -110,9 +110,6 @@ void Release(ID3D11Buffer*& b) {
 
 std::wstring GunsFolder() {
     return g_toolGuns.empty() ? ModFolder() + L"guns\\" : g_toolGuns;
-}
-std::wstring ExePath() {
-    return g_toolExe.empty() ? ModFolder() + L"gunshape.exe" : g_toolExe;
 }
 
 void Say(const std::string& line) {
@@ -177,23 +174,31 @@ void GiveUp(End end, const char* why) {
 // The mod's own thread. Nothing thrown leaves it (the game is a 32-bit process near its limit: no memory is the likely one): the gun then
 // has no shape this launch, as when anything else fails.
 void Work(const Recipe* recipe, Capture capture, ULONGLONG started) {
-    bool ok = false;
+    SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);  // (the making itself lower still: Make)
+    bool ok = false, later = false;
     try {
         static std::once_flag swept;
         const std::wstring guns = GunsFolder();
         std::call_once(swept, [&] { Sweep(guns); });
-        Result made = Make(*recipe, capture, guns, ExePath());
+        Result made = Make(*recipe, capture, guns);
         if (made.ok && !gunshape::Reload(recipe->name)) {
             made.ok = false;
             made.line = Line(*recipe, "the new file didn't load");
         }
         if (made.ok) {
-            char text[160];
-            std::snprintf(text, sizeof(text), "Gun shape: %s's shape made on this PC from the game's own mesh in %.1f s", recipe->name,
-                          static_cast<double>(GetTickCount64() - started) / 1000.0);
+            char text[200];
+            std::snprintf(text, sizeof(text), "Gun shape: %s's shape made on this PC from the game's own mesh in %.1f s (%.1f s of work in the background, %u MB held for it)",
+                          recipe->name, static_cast<double>(GetTickCount64() - started) / 1000.0, made.seconds, made.mostMb);
             made.line = text;
         }
-        Say(made.line);
+        later = made.later;
+        bool say = true;
+        if (later) {  // (once a launch, as a draw waited for in vain)
+            std::lock_guard lock(g_mutex);
+            say = !std::exchange(g_states[recipe->name].said, true);
+        }
+        if (say)
+            Say(made.line);
         ok = made.ok;
     } catch (...) {
         ok = false;
@@ -204,7 +209,9 @@ void Work(const Recipe* recipe, Capture capture, ULONGLONG started) {
     }
     std::lock_guard lock(g_mutex);
     try {
-        g_states[recipe->name].state = ok ? State::kMade : State::kTried;
+        Known& k = g_states[recipe->name];
+        k.state = ok ? State::kMade : later ? State::kLater : State::kTried;
+        k.again = GetTickCount64() + g_retry;
         if (ok)
             g_news.fetch_add(1, std::memory_order_relaxed);
     } catch (...) {
@@ -242,6 +249,71 @@ void RemoveFolder(const std::wstring& dir, int depth = 0) {
     RemoveDirectoryW(dir.substr(0, dir.size() - 1).c_str());
 }
 
+// ---- The mod's own Host: whole pages of the system's, given back when they're done with; a rest after every kWork of work ----
+
+double ThreadSeconds() {
+    FILETIME made, ended, kernel, user;
+    if (!GetThreadTimes(GetCurrentThread(), &made, &ended, &kernel, &user))
+        return 0.0;
+    const auto of = [](const FILETIME& t) { return static_cast<double>(static_cast<uint64_t>(t.dwHighDateTime) << 32 | t.dwLowDateTime) * 1e-7; };
+    return of(kernel) + of(user);
+}
+double Seconds() {
+    LARGE_INTEGER perSecond, now;
+    QueryPerformanceFrequency(&perSecond), QueryPerformanceCounter(&now);
+    return static_cast<double>(now.QuadPart) / static_cast<double>(perSecond.QuadPart);
+}
+
+// The lowest priority runs only where nothing else on the PC would: with its processor full (2026-12-22, a PC busy building: 2 s of work in 8 minutes) the
+// shape would never come. So one that has had under a fifth of the first kPatience goes on a step higher, still under every thread of the game's, with
+// longer rests: a fifth of one core at the most.
+constexpr double kWork = 0.003, kPatience = 5.0;  // s
+struct Pace {
+    double began = Seconds(), worked = ThreadSeconds(), from = began;
+    bool pressed = false;
+};
+void* TakePages(void*, size_t bytes) { return VirtualAlloc(nullptr, bytes, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE); }
+void GivePages(void*, void* at, size_t) { VirtualFree(at, 0, MEM_RELEASE); }
+bool Rest(void* self) {
+    Pace& pace = *static_cast<Pace*>(self);
+    const double now = Seconds();
+    if (now - pace.from < kWork)
+        return true;
+    if (!pace.pressed && now - pace.began > kPatience && ThreadSeconds() - pace.worked < 0.2 * (now - pace.began)) {
+        pace.pressed = true;
+        SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_LOWEST);
+    }
+    Sleep(pace.pressed ? 12 : 1);
+    pace.from = Seconds();
+    return true;
+}
+
+// The shape's bytes into file, on this thread at the lowest priority; a fault in it (a mesh stranger than any known) ends it and not the game.
+DWORD g_fault = 0;
+bool Cut(shapecut::Cutter& cutter, uint8_t* file, shapecut::End& end) {
+    __try {
+        end = cutter.Cut(file);
+        return true;
+    } __except (g_fault = GetExceptionCode(), EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
+const char* WhyNot(shapecut::End end) {
+    switch (end) {
+    case shapecut::End::kNoMesh:
+        return "its mesh isn't whole, or nothing of it is left";
+    case shapecut::End::kPalette:
+        return "its bones are short of one its mesh names";
+    case shapecut::End::kSize:
+        return "its mesh is out of all size for a gun";
+    case shapecut::End::kNoRoom:
+        return "no memory left for the making";
+    default:
+        return "the making was stopped";
+    }
+}
+
 }
 
 void Sweep(const std::wstring& gunsFolder) {
@@ -260,7 +332,7 @@ void Sweep(const std::wstring& gunsFolder) {
 std::string Refused(const std::wstring& file, const Recipe& recipe) {
     FILE* f = nullptr;
     if (_wfopen_s(&f, file.c_str(), L"rb") || !f)
-        return "gunshape.exe wrote no file";
+        return "its file can't be read back";
     char magic[4] = {};
     int32_t version = 0, n[3] = {};
     float origin[3] = {}, cell = 0.0f;
@@ -270,7 +342,7 @@ std::string Refused(const std::wstring& file, const Recipe& recipe) {
     const long long size = _ftelli64(f);
     fclose(f);
     if (!head || std::memcmp(magic, "GSDF", 4) || version != 2)
-        return "what gunshape.exe wrote isn't a version-2 shape";
+        return "what was made isn't a version-2 shape";
     char text[160];
     for (int k = 0; k < 3; ++k)
         if (std::abs(n[k] - recipe.cells[k]) > shaperecipes::kCellsApart) {
@@ -279,124 +351,87 @@ std::string Refused(const std::wstring& file, const Recipe& recipe) {
             return text;
         }
     if (!(std::fabs(cell - recipe.cell) < 1e-6f) || size != 36 + 2ll * n[0] * n[1] * n[2])
-        return "what gunshape.exe wrote isn't whole";
+        return "what was made isn't whole";
     for (float o : origin)
         if (!(std::fabs(o) < 5.0f))
-            return "what gunshape.exe wrote is out of place";
+            return "what was made is out of place";
     return {};
 }
 
-Result Make(const Recipe& recipe, const Capture& capture, const std::wstring& gunsFolder, const std::wstring& exe, unsigned long timeoutMs) {
+Result Make(const Recipe& recipe, const Capture& capture, const std::wstring& gunsFolder, const shapecut::Host* host, uint64_t room) {
     Result out;
     auto fail = [&](const std::string& why) {
         out.ok = false;
         out.line = Line(recipe, why.c_str());
         return out;
     };
-    const std::wstring name = Wide(recipe.name);
-    const std::wstring make = gunsFolder + L"make\\", dir = make + name + L"\\";
-    const std::wstring tmp = gunsFolder + name + L".bin.tmp", bin = gunsFolder + name + L".bin";
-    struct Tidy {  // the dump and the .tmp never stay
-        const std::wstring &dir, &make, &tmp;
-        ~Tidy() {
-            RemoveFolder(dir);
-            RemoveDirectoryW(make.substr(0, make.size() - 1).c_str());  // (only if empty)
-            DeleteFileW(tmp.c_str());
-        }
-    } tidy{dir, make, tmp};
+    const std::wstring name = Wide(recipe.name), tmp = gunsFolder + name + L".bin.tmp", bin = gunsFolder + name + L".bin";
+    struct Tidy {  // the .tmp never stays
+        const std::wstring& tmp;
+        ~Tidy() { DeleteFileW(tmp.c_str()); }
+    } tidy{tmp};
     if (static_cast<int>(capture.draws.size()) != recipe.drawCount)
         return fail("its mesh wasn't all read");
-    if (GetFileAttributesW(exe.c_str()) == INVALID_FILE_ATTRIBUTES)
-        return fail("build\\gunshape.exe isn't there");
-    RemoveFolder(dir);
-    DeleteFileW(tmp.c_str());
+    shapecut::Source sources[shaperecipes::kMostDraws];
+    for (size_t d = 0; d < capture.draws.size(); ++d) {
+        const CapturedDraw& c = capture.draws[d];
+        sources[d] = {c.ib.data(), c.ib.size(), c.vb.data(), c.vb.size(), c.bones.data(), c.bones.size(), c.vbOffset};
+    }
+    shapecut::Mesh gun;
+    if (const shapecut::End end = shapecut::Load(recipe, sources, gun); end != shapecut::End::kDone)
+        return fail(WhyNot(end));
+    shapecut::Plan plan;
+    if (const shapecut::End end = shapecut::PlanOf(gun, recipe.cell, plan); end != shapecut::End::kDone)
+        return fail(WhyNot(end));
+    // The game is a 32-bit process: what this takes for a moment must leave it room of its own.
+    MEMORYSTATUSEX memory{sizeof(memory)};
+    if (!room)
+        room = GlobalMemoryStatusEx(&memory) ? memory.ullAvailVirtual : ~0ull;
+    const uint64_t need = plan.gridBytes + plan.fileBytes + (8u << 20);  // (and room for the list)
+    if (room < need + kLeaveRoom) {
+        char text[128];
+        std::snprintf(text, sizeof(text), "it takes %u MB for a moment and the game has %u MB left: tried again later", static_cast<unsigned>(need >> 20),
+                      static_cast<unsigned>(room >> 20));
+        out.later = true;
+        return fail(text);
+    }
+    Pace pace;
+    const shapecut::Host own{TakePages, GivePages, Rest, &pace};
+    const shapecut::Host& from = host ? *host : own;
+    struct Pages {  // the file's bytes till they're written
+        const shapecut::Host& host;
+        size_t bytes;
+        uint8_t* at;
+        ~Pages() {
+            if (at)
+                host.give(host.self, at, bytes);
+        }
+    } file{from, plan.fileBytes, static_cast<uint8_t*>(from.take(from.self, plan.fileBytes))};
+    shapecut::End end = shapecut::End::kNoRoom;
+    {
+        shapecut::Cutter cutter(gun, plan, from);
+        const int before = GetThreadPriority(GetCurrentThread());
+        const double since = ThreadSeconds();
+        if (!host)
+            SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_IDLE);
+        const bool whole = !file.at || Cut(cutter, file.at, end);
+        if (!host)
+            SetThreadPriority(GetCurrentThread(), before);
+        out.seconds = ThreadSeconds() - since;
+        out.mostMb = static_cast<unsigned>((cutter.Most() + plan.fileBytes) >> 20);
+        if (!whole) {
+            char text[64];
+            std::snprintf(text, sizeof(text), "a fault in the making, %08lX", g_fault);
+            return fail(text);
+        }
+    }
+    if (end != shapecut::End::kDone) {
+        out.later = end == shapecut::End::kNoRoom;
+        return fail(WhyNot(end));
+    }
     CreateDirectoryW(gunsFolder.substr(0, gunsFolder.size() - 1).c_str(), nullptr);
-    CreateDirectoryW(make.substr(0, make.size() - 1).c_str(), nullptr);
-    // (A folder still there after RemoveFolder, an earlier launch's helper not yet out of it: used as it is; what can't be written says so.)
-    if (!CreateDirectoryW(dir.substr(0, dir.size() - 1).c_str(), nullptr) && GetLastError() != ERROR_ALREADY_EXISTS)
-        return fail("the folder guns\\make couldn't be written");
-    // The dump, as weapon.txt "dump" writes one (skin.cpp WriteDump): tools/meshdump.h reads these.
-    for (const CapturedDraw& d : capture.draws) {
-        const std::wstring prefix = dir + Wide(shaperecipes::FilePrefix(Draw{d.count, d.start}));
-        char text[256];
-        const int length = std::snprintf(text, sizeof(text), "draw %u %u %d topology %d\nib format %u offset %u size %zu saved\nvb 0 stride %u offset %u size %zu saved\n",
-                                         d.count, d.start, d.base, d.topology, d.ibFormat, d.ibOffset, d.ib.size(), d.stride, d.vbOffset, d.vb.size());
-        if (!WriteAll(prefix + L"dump.txt", text, static_cast<size_t>(length)) || !WriteAll(prefix + L"ib.bin", d.ib.data(), d.ib.size()) ||
-            !WriteAll(prefix + L"vb0.bin", d.vb.data(), d.vb.size()) || !WriteAll(prefix + L"bones.bin", d.bones.data(), d.bones.size()))
-            return fail("its mesh couldn't be written to guns\\make (the disk full?)");
-    }
-    // gunshape.exe from the dump's own folder, its paths relative: a folder name outside the PC's code page never reaches its narrow arguments. Its
-    // cell the recipe's (3 mm; the Javelin's 5 mm).
-    std::wstring command = L"\"" + exe + L"\" . \"..\\..\\" + name + L".bin.tmp\" " + Wide(shaperecipes::CellArgument(recipe)) + L" " +
-                           Wide(shaperecipes::Arguments(recipe));
-    // Its words go to guns\gunshape.log; only that file is handed to it, none of the game's own handles (as sounds.cpp starts gamesounds.exe).
-    SECURITY_ATTRIBUTES inherit{sizeof(inherit), nullptr, TRUE};
-    HANDLE log = CreateFileW((gunsFolder + L"gunshape.log").c_str(), GENERIC_WRITE, FILE_SHARE_READ, &inherit, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-    SIZE_T size = 0;
-    InitializeProcThreadAttributeList(nullptr, 1, 0, &size);
-    std::vector<BYTE> attributes(size ? size : 1);
-    auto list = reinterpret_cast<LPPROC_THREAD_ATTRIBUTE_LIST>(attributes.data());
-    const bool handOver = log != INVALID_HANDLE_VALUE && size && InitializeProcThreadAttributeList(list, 1, 0, &size) &&
-                          UpdateProcThreadAttribute(list, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST, &log, sizeof(log), nullptr, nullptr);
-    STARTUPINFOEXW start{};
-    start.StartupInfo.cb = handOver ? sizeof(STARTUPINFOEXW) : sizeof(STARTUPINFOW);
-    if (handOver) {
-        start.lpAttributeList = list;
-        start.StartupInfo.dwFlags = STARTF_USESTDHANDLES;
-        start.StartupInfo.hStdOutput = log;
-        start.StartupInfo.hStdError = log;
-    }
-    // The helper ends with the game: closed or crashed while it runs, the game's handle to this job goes and Windows ends the helper with it,
-    // so none is left writing into guns\ at the next launch (nor keeps Steam showing the game as running). No job to be had: as before.
-    struct Helper {
-        HANDLE job = nullptr;
-        ~Helper() {
-            if (job)
-                CloseHandle(job);
-        }
-    } helper;
-    helper.job = CreateJobObjectW(nullptr, nullptr);
-    if (helper.job) {
-        JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits{};
-        limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
-        if (!SetInformationJobObject(helper.job, JobObjectExtendedLimitInformation, &limits, sizeof(limits))) {
-            CloseHandle(helper.job);
-            helper.job = nullptr;
-        }
-    }
-    PROCESS_INFORMATION process{};
-    const BOOL ok = CreateProcessW(exe.c_str(), command.data(), nullptr, nullptr, handOver,
-                                   CREATE_NO_WINDOW | IDLE_PRIORITY_CLASS | CREATE_SUSPENDED | (handOver ? EXTENDED_STARTUPINFO_PRESENT : 0), nullptr,
-                                   dir.c_str(), &start.StartupInfo, &process);
-    const DWORD error = GetLastError();
-    if (handOver)
-        DeleteProcThreadAttributeList(list);
-    if (log != INVALID_HANDLE_VALUE)
-        CloseHandle(log);
-    if (!ok) {
-        char text[96];
-        std::snprintf(text, sizeof(text), "build\\gunshape.exe couldn't be started, error %lu: an antivirus?", error);
-        return fail(text);
-    }
-    if (helper.job)
-        AssignProcessToJobObject(helper.job, process.hProcess);  // (refused: it runs on without one)
-    ResumeThread(process.hThread);
-    CloseHandle(process.hThread);
-    DWORD code = 1;
-    const DWORD waited = WaitForSingleObject(process.hProcess, timeoutMs);
-    if (waited != WAIT_OBJECT_0) {
-        TerminateProcess(process.hProcess, 1);
-        WaitForSingleObject(process.hProcess, 5000);
-        CloseHandle(process.hProcess);
-        return fail("build\\gunshape.exe took too long and was stopped");
-    }
-    GetExitCodeProcess(process.hProcess, &code);
-    CloseHandle(process.hProcess);
-    if (code != 0) {
-        char text[96];
-        std::snprintf(text, sizeof(text), "build\\gunshape.exe gave up, code %lu; guns\\gunshape.log says why", code);
-        return fail(text);
-    }
+    if (!WriteAll(tmp, file.at, plan.fileBytes))
+        return fail("its file couldn't be written to guns\\ (the disk full?)");
     if (const std::string why = Refused(tmp, recipe); !why.empty())
         return fail(why);
     if (!MoveFileExW(tmp.c_str(), bin.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
@@ -406,9 +441,8 @@ Result Make(const Recipe& recipe, const Capture& capture, const std::wstring& gu
     return out;
 }
 
-void ForTools(const wchar_t* gunsFolder, const wchar_t* exe, unsigned long settleMs, unsigned long drawWaitMs, unsigned long retryMs) {
+void ForTools(const wchar_t* gunsFolder, unsigned long settleMs, unsigned long drawWaitMs, unsigned long retryMs) {
     g_toolGuns = gunsFolder ? gunsFolder : L"";
-    g_toolExe = exe ? exe : L"";
     g_settle = settleMs;
     g_drawWait = drawWaitMs;
     g_retry = retryMs;
@@ -437,14 +471,6 @@ void Want(const char* name) {
             g_states[name].state = State::kTried;  // (gunshape.cpp has said its file isn't there)
             return;
         }
-        if (!g_exeThere && GetFileAttributesW(ExePath().c_str()) == INVALID_FILE_ATTRIBUTES) {
-            g_states[name].state = State::kTried;
-            if (!g_noExe)
-                Say("Gun shape: build\\gunshape.exe isn't there, so no gun's shape can be made on this PC: the hands go through the guns, as before");
-            g_noExe = true;
-            return;
-        }
-        g_exeThere = true;
         g_queue.push_back(recipe);
         g_states[name].state = State::kQueued;
         if (!g_job.recipe)

@@ -9,7 +9,9 @@
 //     (the left palm and the right hand's root), with skin.cpp's palm points, so one set of palms serves both arms;
 //   - the rest before the first shot (the medians of the still frames), a bone's travel windows on the frame against that rest, the first round's kick
 //     (back along the frame's -z, up about its x, cut at the second round's count) and held fire's push back, the count's rises;
-//   - the mesh dumps (tools/gamesounds --mesh: <stem>ib.bin, vb0.bin, dump.txt and its "skeleton" line), posed by the bones' rests.
+//   - the mesh dumps (tools/gamesounds --mesh: <stem>ib.bin, vb0.bin, dump.txt and its "skeleton" line), posed by the bones' rests;
+//   - the game's zoomed eye on a gun's bones, from a zoomed draw scan's lines (build\survey\<G>_zoom2.txt), and where a gun's surface first comes
+//     within a centimetre of its sights' line ahead of that eye (skin.cpp's kHeldEyes: rearZ).
 // The counts and the bones in a record are the recorder's: the draw's index count, the frame's serial, the eye, its start, the rounds the mod's tracker
 // reads (the game's count for the gun in the AS Val's slot), the spare, the ms, the palette's entries (past a draw's own entries, stale: never read).
 
@@ -559,6 +561,82 @@ inline std::vector<std::vector<float>> Slice(const Mesh& m, int axis, float at, 
         }
     }
     return out;
+}
+
+// ---------------------------------------------------------------- the game's zoomed eye
+
+// "<body>: the view in its bone <b>: eye (x y z), forward (x y z), the game's FOV f" of a zoomed draw scan (its lines prefixed by the log's time: found
+// where they stand): the flat game's camera on that bone of the gun.
+struct ZoomedEye {
+    float eye[3] = {}, forward[3] = {}, fov = 0.0f;
+    bool ok = false;
+};
+inline ZoomedEye ZoomedIn(const std::string& scan, unsigned body, int bone) {
+    ZoomedEye z;
+    char head[64];
+    std::snprintf(head, sizeof(head), "%u: the view in its bone %d: eye (", body, bone);
+    const size_t at = scan.find(head);
+    z.ok = at != std::string::npos && std::sscanf(scan.c_str() + at + std::strlen(head), "%f %f %f), forward (%f %f %f), the game's FOV %f", &z.eye[0],
+                                                  &z.eye[1], &z.eye[2], &z.forward[0], &z.forward[1], &z.forward[2], &z.fov) == 7;
+    return z;
+}
+// The frame's eye in the gun's other bones, through their rests on the frame (3x4s in a row, by palette entry), against the scan's own lines for them: the
+// most it's off (metres, and any part of its forward). false: one of them has no line.
+inline bool OtherBones(const std::string& scan, unsigned body, int frame, int entries, const float* rests, const ZoomedEye& on, float& offEye,
+                       float& offForward) {
+    offEye = offForward = 0.0f;
+    for (int b = 0; b < entries; ++b) {
+        if (b == frame)
+            continue;
+        const ZoomedEye z = ZoomedIn(scan, body, b);
+        if (!z.ok)
+            return false;
+        float inverse[12], want[3];
+        Invert(rests + static_cast<size_t>(b) * 12, inverse);
+        Apply(inverse, on.eye, want);
+        offEye = std::max(offEye, Distance(z.eye, want));
+        for (int i = 0; i < 3; ++i)
+            offForward = std::max(offForward, std::fabs(z.forward[i] - (inverse[i * 4] * on.forward[0] + inverse[i * 4 + 1] * on.forward[1] +
+                                                                        inverse[i * 4 + 2] * on.forward[2])));
+    }
+    return true;
+}
+// A line near a gun's z: its x and y at a z, from two places on it.
+struct AlongZ {
+    float a[3], b[3];  // the rear place, the front one
+    void At(float z, float* xy) const {
+        const float s = (z - a[2]) / (b[2] - a[2]);
+        xy[0] = a[0] + s * (b[0] - a[0]), xy[1] = a[1] + s * (b[1] - a[1]);
+    }
+    // How far a place is from it, across the gun, at its own z.
+    float Off(const float* q) const {
+        float xy[2];
+        At(q[2], xy);
+        return std::sqrt((q[0] - xy[0]) * (q[0] - xy[0]) + (q[1] - xy[1]) * (q[1] - xy[1]));
+    }
+    float Up() const { return std::atan((a[1] - b[1]) / (b[2] - a[2])) / kDegree; }  // HeldKind::up's sense: degrees it falls toward the muzzle
+};
+// Where the surface of those meshes (each triangle looked at on a 24 by 24 grid) first comes within a centimetre of a line, going forward from eyeZ.
+inline float FirstWithin(const std::vector<const Mesh*>& meshes, const AlongZ& line, float eyeZ, float reach = 0.01f) {
+    float first = 1e9f;
+    for (const Mesh* mesh : meshes)
+        for (size_t t = 0; t + 2 < mesh->tri.size(); t += 3) {
+            const float* a = mesh->At(mesh->tri[t]);
+            const float* b = mesh->At(mesh->tri[t + 1]);
+            const float* c = mesh->At(mesh->tri[t + 2]);
+            if (std::min({a[2], b[2], c[2]}) >= first || std::max({a[2], b[2], c[2]}) <= eyeZ)
+                continue;
+            constexpr int kGrid = 24;
+            for (int i = 0; i <= kGrid; ++i)
+                for (int j = 0; i + j <= kGrid; ++j) {
+                    const float u = static_cast<float>(i) / kGrid, w = static_cast<float>(j) / kGrid;
+                    const float q[3] = {a[0] + (b[0] - a[0]) * u + (c[0] - a[0]) * w, a[1] + (b[1] - a[1]) * u + (c[1] - a[1]) * w,
+                                        a[2] + (b[2] - a[2]) * u + (c[2] - a[2]) * w};
+                    if (q[2] > eyeZ && q[2] < first && line.Off(q) < reach)
+                        first = q[2];
+                }
+        }
+    return first;
 }
 
 }  // namespace streetrec

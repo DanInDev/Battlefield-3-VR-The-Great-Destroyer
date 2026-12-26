@@ -89,7 +89,8 @@
 //      bit for bit. The FOV fix after the turn as before it (1e-6). The time. Then the review of a8f26b1's findings
 //      (2026-11-01), through skin.cpp's order (the lock, then the FOV fix, its rule copied): f, the body's field of
 //      view (the game draws the body at 55, and in the drive the FOV fix found nothing at the game's 49.5): at another
-//      made the picture's (its scale 1e-6, its aspect and x offset kept, the view-projections remade from the
+//      made the picture's (its scale 1e-6, its aspect kept, its x offset kept where it is in the picture: a share of it,
+//      as the game's window takes one at any field of view, offcentre.h; the view-projections remade from the
 //      projection, the eye kept, the rest bit for bit, the FOV fix finding nothing more), at the game's left for the
 //      FOV fix and widened by it as before, at the picture's or with the FOV fix off left, its world view-projection
 //      alike; g, the knees, hands and gun on the scene as the head turns at the picture's field of view (0.001 deg; the
@@ -98,6 +99,9 @@
 //      88 degrees off), those of its own kind turned as before; i, a frame's build, over runs drawn 0 to 2 builds
 //      behind, the body before or after the main view: a normal picture drawn while a run's first builds come left bit
 //      for bit, the run's body turned by its own picture's build bit for bit once a main view has named one
+//      l, the head looking the scene's way as level as its camera (the jammer in Comrades' corridor, 2026-12-16): the
+//      body's views told its own though the turned camera's rows are theirs too, and moved to their eye's place, the
+//      main view's left bit for bit; m, every other upload judged and changed bit for bit as without that
 // Usage: viewturntest   The exit code is the number of failed checks.
 
 #include <windows.h>
@@ -111,6 +115,7 @@
 #include <random>
 
 #include "../src/viewturn.h"
+#include "owntime.h"
 
 namespace {
 
@@ -1111,33 +1116,23 @@ void Check11() {
         MakeCamera(cameras[k], RandomScripted(89), 1, RandomPlace(), true);
         turns[k] = TurnFor(RandomHead());
     }
-    LARGE_INTEGER frequency, a, b;
-    QueryPerformanceFrequency(&frequency);
+    // (The quickest of 200 sets, by the thread's own time: a busy PC's other programs aren't in it.)
     viewturn::Level level;
     volatile float sink = 0;
-    constexpr int kTurns = 2000000;
-    QueryPerformanceCounter(&a);
-    for (int n = 0; n < kTurns; ++n) {
+    const double us = owntime::Quickest(200, 6400, [&](int n) {
         float m[16];
         std::memcpy(m, cameras[n & 63], sizeof(m));
         viewturn::Turn(m, turns[n & 63], true, 1, false, level);
         sink = sink + m[0];
-    }
-    QueryPerformanceCounter(&b);
-    const double us =
-        static_cast<double>(b.QuadPart - a.QuadPart) * 1e6 / static_cast<double>(frequency.QuadPart) / kTurns;
+    });
     // With its first-person camera (the same rows) turned along, as views.cpp has each eye's main camera turned.
-    QueryPerformanceCounter(&a);
-    for (int n = 0; n < kTurns; ++n) {
+    const double withBody = owntime::Quickest(200, 6400, [&](int n) {
         float m[16], body[16];
         std::memcpy(m, cameras[n & 63], sizeof(m));
         std::memcpy(body, cameras[n & 63], sizeof(body));
         viewturn::Turn(m, turns[n & 63], true, 1, false, level, body);
         sink = sink + m[0] + body[0];
-    }
-    QueryPerformanceCounter(&b);
-    const double withBody =
-        static_cast<double>(b.QuadPart - a.QuadPart) * 1e6 / static_cast<double>(frequency.QuadPart) / kTurns;
+    });
     Report("11", "the time a scripted camera's turn takes", us < 1.0 && withBody < 1.0,
            "%.3f us a turn, %.3f with its first-person camera turned along (< 1)", us, withBody);
 }
@@ -2611,17 +2606,9 @@ void Check16() {
             for (float& x : junk[i])
                 x = static_cast<float>(Uniform(-2, 2));
         }
-        LARGE_INTEGER frequency, a, b;
-        QueryPerformanceFrequency(&frequency);
         volatile float sink = 0;
-        constexpr int kCalls = 400000;
-        auto time = [&](auto call) {
-            QueryPerformanceCounter(&a);
-            for (int n = 0; n < kCalls; ++n)
-                call(n & 63);
-            QueryPerformanceCounter(&b);
-            return static_cast<double>(b.QuadPart - a.QuadPart) * 1e6 / static_cast<double>(frequency.QuadPart) / kCalls;
-        };
+        // (The quickest of 100 sets, by the thread's own time.)
+        auto time = [&](auto call) { return owntime::Quickest(100, 1280, [&](int n) { call(n & 63); }); };
         viewturn::BodyView v;
         viewturn::PerViewFault fault;
         const float wide = static_cast<float>(1.0 / std::tan(Rad(100) / 2)),
@@ -2664,7 +2651,8 @@ const V3 kBodyWays[] = {{0.12, -0.27, -1.0}, {0.12, -0.47, -1.0}, {-0.12, -0.70,
 // In the drive the FOV fix found nothing at the game's 49.5, and a body drawn at another field of view in the picture's
 // 100 moves off the scene as the head turns. Through skin.cpp's order (the lock, then the FOV fix): a body view at
 // another (BF3's own 55, or 40 to 110 degrees, square or not, an x offset or not) made the picture's: the projection's
-// scale the picture's, its aspect and x offset kept, the view-projections the projection times the turned view, the
+// scale the picture's, its aspect kept and its x offset where it was in the picture (offcentre.h: the share of the picture a
+// window moved off its middle puts there, at any field of view), the view-projections the projection times the turned view, the
 // eye kept, the view and the rest bit for bit as turned, and the FOV fix finding nothing more to widen; at the game's,
 // left for the FOV fix, which widens it as before (as widened here: 1e-6); at the picture's already, or with the FOV
 // fix off, left at its own. Its view-projection in the world alike. The knees, hands and gun on the scene they were
@@ -2728,13 +2716,16 @@ void Check16Fov() {
         const float* proj = f + viewturn::kProjectionAt;
         const float* view = f + viewturn::kViewAt;
         if (kind == 0) {
-            // Widened here: its scale the picture's, its aspect and x offset as they came, the view-projections remade
+            // Widened here: its scale the picture's, its aspect as it came, its x offset where it was in the picture (the
+            // part along w kept: offcentre.h; 2026-12-17, the Pimax's off-centre pictures), the view-projections remade
             // alike, the eye kept; the view and everything but the x and y rows as turned, bit for bit; the FOV fix
             // finding nothing more.
             const float* was = turned + viewturn::kProjectionAt;
             scaleOff = std::max(scaleOff, std::fabs(viewturn::RowLength(proj + 4) / wide - 1.0));
             aspectOff = std::max(aspectOff, std::fabs((proj[0] / proj[5]) / (was[0] / was[5]) - 1.0));
-            offsetOff = std::max(offsetOff, static_cast<double>(std::fabs(proj[2] / proj[0] - was[2] / was[0])));
+            // (One under offcentre::kNoShift, 0.0001 of the picture, is read as none and goes with the row, as ever: k times it.)
+            const double k = static_cast<double>(proj[5]) / was[5];
+            offsetOff = std::max(offsetOff, std::fabs(was[2]) < offcentre::kNoShift ? std::fabs(proj[2] - k * was[2]) : std::fabs(proj[2] - was[2]));
             double pv[16], fe[16];
             ProductOf(proj, view, pv);
             vpOff = std::max(vpOff, RelOff(f + viewturn::kViewProjectionAt, pv, 16));
@@ -3315,6 +3306,241 @@ void Check16Shift() {
            cases, unread, eyeBad, eyeOff, keptBad, at320Bad);
 }
 
+// ---- 16l, 16m. The head looking the scene's way, as level as its camera (the owner, 2026-12-16, on a film of Comrades' corridor: "he isn't holding the
+// jammer properly") ----
+// The turn is nothing then, the camera's rows as the game made them and as turned the same, and the body's views were taken for the main view's and left in the
+// middle of the eyes. Through skin.cpp's order for each eye's pass (body views, 352 bytes in the arms' space and 80 in the world, before and after the main
+// view's own two): every one of the body's told its own and drawn at the picture's field of view from its eye's place, the main view's left bit for bit.
+double Far(const V3& a, const V3& b) {
+    return std::sqrt(Dot(a - b, a - b));
+}
+// A place in the world 30 m or more from its origin across (the arms' space's is taken to whole metres near the soldier).
+V3 PlaceInWorld() {
+    return {(Coin() ? 1 : -1) * Uniform(30, 2000), Uniform(-50, 150), Uniform(-2000, 2000)};
+}
+struct LevelRun {
+    int body = 0, bodyWrong = 0, world = 0, worldWrong = 0, main = 0, mainWrong = 0, flat = 0, told = 0;
+};
+// One picture of it: cam, the scene's camera as the game made it; head, the head's turn; arms, the body's eye in the arms' space; picture: what the lock is
+// told of the picture's field of view (0: as before). The eye's shift as skin.cpp puts it on: half the eyes' distance along the turned right.
+void LevelPicture(const float* cam, const Q& head, int hand, const V3& arms, const V3& headAt, double bodyFov, double wideFov, double gameFov, float picture,
+                  LevelRun& r) {
+    const V3 place(cam[12], cam[13], cam[14]);
+    float turned[16];
+    camera::BodyTurn build = MakeBuild(cam, head, hand, false, nullptr, turned);
+    for (int i = 0; i < 3; ++i)
+        build.move[i] = static_cast<float>(headAt[i]);
+    camera::BodyTurn builds[4] = {build, build, build, build};
+    viewturn::BodyPick pick;
+    pick.guess = 1;
+    const float wide = ScaleOf(wideFov), game = ScaleOf(gameFov);
+    double own[16], main[16];
+    MakeProjection(own, bodyFov, 1.0, 0.0, 0.05, 2000, true);
+    MakeProjection(main, wideFov, 1.0, 0.0, 0.06, 5000, true);
+    const V3 right(turned[0], turned[1], turned[2]);
+    for (int eye = 0; eye < 2; ++eye) {
+        const double side = eye ? 0.032 : -0.032;
+        const V3 eyeAt = place + headAt + right * side;
+        for (int k = 0; k < 10; ++k) {
+            viewturn::BodyView v;
+            if (k == 4 || k == 9) {  // the main view's own, 352 bytes and 80
+                float f[kUploadFloats], was[kUploadFloats];
+                viewturn::PerViewFault fault;
+                MakeUpload(f, turned, eyeAt, main, true, Coin());
+                std::memcpy(was, f, sizeof(f));
+                ++r.main;
+                r.mainWrong += viewturn::LockBodyPerView(f, builds, 4, pick, v, fault, picture) != viewturn::kMainView || std::memcmp(f, was, sizeof(f)) != 0;
+                float w[kWorldFloats], wasWorld[kWorldFloats];
+                MakeWorldUpload(w, turned, eyeAt, main, true);
+                std::memcpy(wasWorld, w, sizeof(w));
+                ++r.main;
+                r.mainWrong += viewturn::LockBodyWorldView(w, builds, 4, pick, v, picture) != viewturn::kMainView || std::memcmp(w, wasWorld, sizeof(w)) != 0;
+            } else if (k % 3 == 2) {  // the body's in the world
+                float w[kWorldFloats];
+                MakeWorldUpload(w, cam, place, own, true);
+                ++r.world;
+                viewturn::BodyFov fov = viewturn::kFovLeft;
+                float from = 0.0f;
+                const bool ok = viewturn::LockBodyWorldView(w, builds, 4, pick, v, picture) == viewturn::kBodyTurned;
+                if (ok)
+                    fov = viewturn::WidenViewProjection(w, wide, game, from);
+                FovFix(w, kWorldFloats, game, wide);
+                const bool atPicture = std::fabs(viewturn::RowLength(w + 4) - wide) < 1e-3f * wide;
+                const V3 at = EyeOf(w);
+                r.told += v.alike;
+                r.worldWrong += !(ok && atPicture && (fov == viewturn::kFovWidened || fov == viewturn::kFovGame) && Far(at, place + headAt) < 5e-3);
+            } else {  // the body's in the arms' space, then moved to its eye's place
+                float f[kUploadFloats];
+                MakeUpload(f, cam, arms, own, true, Coin());
+                viewturn::PerViewFault fault;
+                ++r.body;
+                float from = 0.0f;
+                const bool ok = viewturn::LockBodyPerView(f, builds, 4, pick, v, fault, picture) == viewturn::kBodyTurned;
+                if (ok) {
+                    viewturn::WidenPerView(f, wide, game, from);
+                    viewturn::ShiftPerView(f, v, side);
+                }
+                FovFix(f, kUploadFloats, game, wide);
+                const V3 at = EyeOfView(f + viewturn::kViewAt);
+                const double off = Far(at, arms + headAt + right * side);
+                double rowsOff = 0.0;
+                for (int row = 0; row < 3; ++row)
+                    for (int i = 0; i < 3; ++i)
+                        rowsOff = std::max(rowsOff, std::fabs(static_cast<double>(f[viewturn::kViewAt + 4 * row + i]) - turned[4 * row + i]));
+                r.told += v.alike;
+                r.flat += !ok && off > 0.03;
+                r.bodyWrong += !(ok && off < 1e-4 && rowsOff < 2e-6 && std::fabs(viewturn::RowLength(f + viewturn::kProjectionAt + 4) - wide) < 1e-3f * wide);
+            }
+        }
+    }
+}
+
+void Check16Level() {
+    // The corridor itself: the scene's camera as the log of 06:38:18.804 has it (its up 0.00018 1 -0.00022, its back -0.63032 0.00028 0.77633: 0.016 degrees
+    // off level), the body's eye in the arms' space 0.734 8.117 0.037 and its field of view 55 degrees in a picture of 105.9, the headset level and looking the
+    // scene's way; then that camera nearer level, to level.
+    LevelRun before, now;
+    int steps = 0, stepsFlat = 0;
+    double flatFrom = 1e9;
+    for (int s = 0; s <= 40; ++s, ++steps) {
+        const double pitch = Rad(0.02 * (40 - s) / 40);  // 0.02 degrees to none
+        float cam[16];
+        MakeCamera(cam, Ypr(std::atan2(-0.63032, 0.77633), pitch, 0.0), 1, V3(-206.266, 8.117, 88.037), true);
+        LevelRun old;
+        LevelPicture(cam, Q{}, 1, V3(0.734, 8.117, 0.037), V3(0, 0, 0), 55.0, 105.9, 55.0, 0.0f, old);
+        if (old.flat) {
+            ++stepsFlat;
+            flatFrom = std::min(flatFrom, 0.02 * s / 40);
+        }
+        before.body += old.body, before.flat += old.flat, before.mainWrong += old.mainWrong;
+        LevelPicture(cam, Q{}, 1, V3(0.734, 8.117, 0.037), V3(0, 0, 0), 55.0, 105.9, 55.0, ScaleOf(105.9), now);
+    }
+    Report("16l", "the jammer's corridor, the head looking the scene's way and as level as its camera: the body's views its own, each drawn from its eye's place at "
+                  "the picture's field of view, the main view's left bit for bit",
+           now.bodyWrong == 0 && now.worldWrong == 0 && now.mainWrong == 0 && now.told > 0 && before.flat > 0 && before.mainWrong == 0,
+           "%d pictures, the scene's camera from 0.02 degrees off level to level: %d of %d views of the body in the arms' space not its own or not at their eye's "
+           "place, %d of %d in the world, %d of %d of the main view's turned or changed; %d told by their field of view and their eye. Without that (the code "
+           "filmed on 2026-12-16): %d of %d left flat between the eyes, from %.4f degrees off level on",
+           steps, now.bodyWrong, now.body, now.worldWrong, now.world, now.mainWrong, now.main, now.told, before.flat, before.body, 0.02 - flatFrom);
+
+    // Any scene: cameras at any yaw, pitch and roll, the head's turn none to a few hundredths of a degree from what the camera has, the head moved by up to 25 cm
+    // or not, the game's field of view the body's or another (the drive's 49.5), the picture's 80 to 110 degrees.
+    LevelRun any, anyBefore;
+    for (int n = 0; n < 20000; ++n) {
+        const double yaw = Uniform(-kPi, kPi), pitch = Coin(0.3) ? 0.0 : Rad(Uniform(-60, 60)), roll = Coin(0.6) ? 0.0 : Rad(Uniform(-20, 20));
+        float cam[16];
+        MakeCamera(cam, Ypr(yaw, pitch, roll), 1, PlaceInWorld(), true);
+        // The head's turn as level and turned as the camera (its own pitch and roll are left out), off it by 0 to 0.03 degrees, often by next to nothing.
+        const double off = Coin(0.2) ? 0.0 : std::pow(10.0, Uniform(-6, -1.5));
+        const Q head = Ypr(Rad(off * Uniform(-1, 1)), pitch + Rad(off * Uniform(-1, 1)), roll + Rad(off * Uniform(-1, 1)));
+        const V3 headAt = Coin(0.3) ? V3(0, 0, 0) : V3(Uniform(-0.25, 0.25), Uniform(-0.25, 0.1), Uniform(-0.25, 0.25));
+        const V3 arms(Uniform(-1, 1), Coin() ? Uniform(0.5, 2) : Uniform(5.2, 12), Uniform(-1, 1));
+        const double gameFov = Coin(0.3) ? 49.5 : 55.0, wideFov = Uniform(80, 110);
+        LevelPicture(cam, head, 1, arms, headAt, 55.0, wideFov, gameFov, ScaleOf(wideFov), any);
+        LevelPicture(cam, head, 1, arms, headAt, 55.0, wideFov, gameFov, 0.0f, anyBefore);
+    }
+    Report("16l2", "any scene's camera, the head's turn none to 0.03 degrees off it, the head moved or not: the same",
+           any.bodyWrong == 0 && any.worldWrong == 0 && any.mainWrong == 0 && any.told > 1000 && anyBefore.flat > 1000,
+           "20000 pictures: %d of %d views in the arms' space wrong, %d of %d in the world, %d of %d of the main view's; %d told by their field of view and their eye; "
+           "without that %d left flat",
+           any.bodyWrong, any.body, any.worldWrong, any.world, any.mainWrong, any.main, any.told, anyBefore.flat);
+}
+
+// Every upload whose rows aren't a turned camera's and a made one's at once judged and changed as without the picture's field of view given, to the bit; and where
+// that can't tell (the picture's field of view not known, a view at it, an eye at the camera's own place in the world), as before too.
+void Check16LevelElse() {
+    int uploads = 0, changed = 0, unknownChanged = 0, atPictureChanged = 0, inWorldChanged = 0, close = 0;
+    for (int n = 0; n < 60000; ++n) {
+        const int count = 1 + n % 4;
+        camera::BodyTurn builds[4];
+        Q q = RandomScripted(70);
+        const Q head = Coin(0.5) ? RandomHead() : Ypr(Uniform(-0.3, 0.3), Uniform(-0.3, 0.3), Uniform(-0.1, 0.1));
+        V3 at = RandomPlace();
+        float turned[16], cam[16], fp[16];
+        for (int b = count - 1; b >= 0; --b) {
+            q = Mul(AxisAngle({Uniform(-1, 1), Uniform(-1, 1), Uniform(-1, 1)}, Rad(Uniform(0, 1))), q);
+            at = at + V3(Uniform(-0.1, 0.1), 0, Uniform(-0.1, 0.1));
+            MakeCamera(cam, q, 1, at, true);
+            TurnedInOwnFrame(cam, AxisAngle({Uniform(-1, 1), Uniform(-1, 1), Uniform(-1, 1)}, Rad(Uniform(0, 4))), fp);
+            fp[3] = fp[7] = fp[11] = 0.0f;
+            builds[b] = MakeBuild(cam, head, 1, false, fp, turned);
+        }
+        const int k = static_cast<int>(Uniform(0, count - 1e-9));
+        const double wideFov = Uniform(80, 110);
+        const float picture = ScaleOf(wideFov);
+        double p[16];
+        MakeProjection(p, Coin(0.4) ? wideFov : Uniform(30, 120), 1.0, 0.0, 0.05, 2000, true);
+        float rows[16];
+        const V3 place(builds[k].place[0], builds[k].place[1], builds[k].place[2]);
+        const int kind = n % 5;  // the body's, the main view's, the first-person camera's turned, as made, another's
+        CameraOf(kind == 0 ? builds[k].before : kind == 1 ? builds[k].after : kind == 2 ? builds[k].firstPerson : builds[k].firstPersonMade, place, rows);
+        if (kind == 4)
+            MakeCamera(rows, RandomScripted(80), 1, place, false);
+        const V3 eye = Coin() ? RandomArmsEye() : Coin() ? place : place + V3(Uniform(-3, 3), Uniform(-3, 3), Uniform(-3, 3));
+        float f[kUploadFloats], g[kUploadFloats], w[kWorldFloats], x[kWorldFloats];
+        MakeUpload(f, rows, eye, p, true, Coin());
+        std::memcpy(g, f, sizeof(f));
+        MakeWorldUpload(w, rows, Coin() ? place : eye, p, true);
+        std::memcpy(x, w, sizeof(w));
+        viewturn::BodyPick a, b2;
+        a.guess = b2.guess = static_cast<int>(Uniform(-1, 3));
+        viewturn::BodyView va, vb;
+        viewturn::PerViewFault fa, fb;
+        // Not one whose rows are a turned camera's and a made one's at once (those are 16l's).
+        bool both = false;
+        for (int i = 0; i < count; ++i)
+            for (int j = 0; j < count; ++j) {
+                float r9[9];
+                for (int r = 0; r < 3; ++r)
+                    for (int c = 0; c < 3; ++c)
+                        r9[3 * r + c] = rows[4 * r + c];
+                both = both || (viewturn::RowsOff(r9, builds[i].before) < 3e-4f &&
+                                (viewturn::RowsOff(r9, builds[j].after) < 3e-4f || viewturn::RowsOff(r9, builds[j].firstPerson) < 3e-4f));
+            }
+        if (both) {
+            ++close;
+            continue;
+        }
+        ++uploads;
+        const auto va1 = viewturn::LockBodyPerView(f, builds, count, a, va, fa);
+        const auto vb1 = viewturn::LockBodyPerView(g, builds, count, b2, vb, fb, picture);
+        const auto va2 = viewturn::LockBodyWorldView(w, builds, count, a, va);
+        const auto vb2 = viewturn::LockBodyWorldView(x, builds, count, b2, vb, picture);
+        changed += va1 != vb1 || va2 != vb2 || fa != fb || std::memcmp(f, g, sizeof(f)) != 0 || std::memcmp(w, x, sizeof(w)) != 0 || a.use != b2.use ||
+                   a.named != b2.named || vb.alike;
+    }
+    // The head's turn nothing, but nothing else to tell by: the same as before.
+    for (int n = 0; n < 4000; ++n) {
+        float cam[16], turned[16];
+        const double yaw = Uniform(-kPi, kPi);
+        MakeCamera(cam, Ypr(yaw, 0, 0), 1, PlaceInWorld(), true);
+        camera::BodyTurn builds[3];
+        for (camera::BodyTurn& b : builds)
+            b = MakeBuild(cam, Q{}, 1, false, nullptr, turned);
+        const V3 place(cam[12], cam[13], cam[14]);
+        double own[16], at[16];
+        MakeProjection(own, 55, 1.0, 0.0, 0.05, 2000, true);
+        MakeProjection(at, 105.9, 1.0, 0.0, 0.05, 2000, true);
+        auto judged = [&](const double* p, const V3& eye, float picture) {
+            float f[kUploadFloats];
+            MakeUpload(f, cam, eye, p, true, Coin());
+            viewturn::BodyPick pick;
+            viewturn::BodyView v;
+            viewturn::PerViewFault fault;
+            return viewturn::LockBodyPerView(f, builds, 3, pick, v, fault, picture);
+        };
+        unknownChanged += judged(own, RandomArmsEye(), 0.0f) != viewturn::kMainView;
+        atPictureChanged += judged(at, RandomArmsEye(), ScaleOf(105.9)) != viewturn::kMainView;
+        inWorldChanged += judged(own, place + V3(0.032, 0, 0), ScaleOf(105.9)) != viewturn::kMainView;
+    }
+    Report("16m", "every other upload judged and changed bit for bit as before; with nothing to tell by, as before",
+           changed == 0 && unknownChanged == 0 && atPictureChanged == 0 && inWorldChanged == 0 && uploads > 50000,
+           "%d uploads of 1 to 4 builds' views, the body's, the main's, the first-person camera's, others', at any field of view (%d with both cameras' rows left to 16l): %d "
+           "judged or changed otherwise; 4000 with the turn nothing: %d with the picture's field of view not known, %d at the picture's, %d with the eye at the camera's "
+           "place in the world taken otherwise than before",
+           uploads, close, changed, unknownChanged, atPictureChanged, inWorldChanged);
+}
+
 }  // namespace
 
 // 17: the head's place (headmove.h) moves a body view as far as the main camera went: a point in the world is drawn by the
@@ -3455,6 +3681,8 @@ int main() {
     Check16Shift();
     Check17Move();
     Check18();
+    Check16Level();  // (last: the checks above keep their random numbers)
+    Check16LevelElse();
     std::printf("%d of %d checks failed\n", g_failed, g_counted);
     return g_failed;
 }

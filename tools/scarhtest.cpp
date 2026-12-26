@@ -15,6 +15,28 @@
 //       drawn 3 cm and let go: none
 //   B4  either hand: the right takes the knob on the gun's left (a fist with the real wrist; the lever is off the gun's middle) and draws it as far; the
 //       right takes the magazine, its hold the left's mirrored about the magazine's middle
+//   (The B rows with weapon.txt "scarhhook" off, the default. The H rows with it on: the knob hooked by the index finger, over the top or from below by
+//   how the hand comes in, the owner's two photos of 2026-12-09: src/leverhook.h, src/scarhhook.h, written and held to the gun's dumps by hookfit.)
+//   H1  the hooks: the post the rows' knob; each hook's crook on the knob's axis, its hold a turn, its box holding it (30 degrees at most), clear by
+//       the fit's rule (1.5 mm); each hand a hook
+//   H2  each hand at each of its hooks, by the trigger and the grip: taken as that hook, drawn on it with its table, the crook on the knob
+//   H3  the pull: the knob with the real crook, the drawn crook on the knob every frame (0.5 mm), all 14.1 cm, a round chambered, the hold said at the
+//       let-go; 3 cm: none
+//   H4  the wrist turned 20 degrees each way about each axis at the crook: the drawn turn the real one clamped into its box, the crook on the knob, the
+//       knob not drawn; turned about the hand's middle: the knob drawn by the real crook (a hooked finger pulls: the critic's amendment 2)
+//   H5  the take's cap (leverhook::kTakeCap, 30 degrees past the box): 25 past, the hook's own take; 40 past, or any hand the fist's own reach takes, the
+//       nearer hook given it all the same (never the fist: 3000 hands any way), its pull the hand's middle's; and 40 past was, before, a fist as without
+//       hooks, frame for frame
+//   H6  how the hand comes in picks the hook: 1 cm and 10 degrees any way off each hold, that hook every time, never the other
+//   H7  the reach (the trigger's 6 cm, the grip's 5 and nearer than the front), the front's place at the hand's middle (the grip's squeeze the
+//       front's), Claims and Update agreeing on 2000 hands (a hook's claim its crook's distance), the measured palms slid and turned: no hook by the
+//       grip within 3 cm of them, further only with the crook nearer its place than the hand to the front's; the magazine still the magazine's
+//   H8  the let-go: slid 2.5 cm off the post, exactly the pose hookfit holds clear of its way home, and held there, its table, while the knob springs
+//       home (0.06 s at 60, 72, 90 and 120 Hz), the index's bones never inside the post, then eased back in 3 frames
+//   H9  the word: off in a fresh program; off, exactly as without hooks frame for frame; B3's fist the same with it on; switched mid-pull, the pull
+//       ends as it began and the next take is the word's
+//   H10 the sources: skin.cpp's word (alone, off without its line and with the file gone, said), handmag's default off, heldtest 3 and 4 through
+//       leverhook::Scripted, the lines said, the SCAR-H's row the only one with hooks
 //   S1  the sources (beside this program's build: ..\src, or the folder given): its kHeldKinds row opt-in by its own word (kOptInScarh, KindOn), the word
 //       read where it stands alone (WordAt "scarh") and said when it changes; the magazine by hand only once the palms are learned (HeldMagGun); its
 //       spread row (18, the M98B's 19 after it), its irons in kHeldParts, its casings, its loose magazine, its name, its recoil row (body 15030, shape scarh),
@@ -48,13 +70,17 @@
 #include <cstdio>
 #include <cstring>
 #include <fstream>
+#include <initializer_list>
 #include <iterator>
+#include <random>
 #include <sstream>
 #include <string>
 #include <vector>
 
 #include "../src/handmag.h"
+#include "../src/leverhook.h"
 #include "../src/pouch.h"
+#include "../src/scarhhook.h"
 #include "../src/scarhrows.h"
 #include "../src/sidehandles.h"
 
@@ -102,6 +128,8 @@ void T1() {
     const bool row = kMag.button && kMag.boltCatch && !kMag.noKnock && kMag.hold == nullptr && kMag.leverHold == nullptr && kMag.rockIn == 0.0f &&
                      !kMag.straight && kMag.leverNotch == 0.0f && kMag.leverSwing == 0.0f && kMag.kickLever == 0.0f && kMag.way == nullptr &&
                      !kMag.belt && kMag.leverTravel == kHandleTravel && kMag.mouth == kMouth;
+    // Its knob hooked by the index (weapon.txt "scarhhook 1"): its hooks src/scarhhook.h's (tools/hookfit.cpp's), the only row with any (H10).
+    const bool hooks = kMag.leverHooks == &scarhhook::kHooks;
     // Measured since the Guillotine run (2026-12-02): the palms and the zoomed eye (both: skin.cpp's OptInRowsOneEach), each as its held line read; the
     // kick (a two-round pull) and the reload's hands still not.
     const bool unmeasured = kPalmsMeasured && kEyeMeasured && !kKickMeasured && !kReloadMeasured && Near(kRightPalm[0], -0.054f, 1e-6f) &&
@@ -111,10 +139,11 @@ void T1() {
     char what[700];
     std::snprintf(what, sizeof(what), "the magazine's box at rest y %.4f..%.4f z %.4f..%.4f: top %d, grab %d, hook %d, mouth %.3f %d; the hand's offset %d; the knob (%.4f "
                                       "%.4f %.4f) on the family's %d; travel %.4f %d; the sights' line %.3f degrees, %d; the stand-in palms the M4A1's %d; the row a button "
-                                      "gun with a bolt catch, no fitted hands, nothing else %d; the palms and the eye measured, the kick and the reload's hands not %d",
+                                      "gun with a bolt catch, no fitted hands, nothing else %d; its knob's hooks scarhhook.h's %d; the palms and the eye measured, the kick "
+                                      "and the reload's hands not %d",
                   lo[1], hi[1], lo[2], hi[2], top, grab, hook, kMouth, mouth, offset, kKnob[0], kKnob[1], kKnob[2], knob, kHandleTravel, travel,
-                  std::atan(-fall) * 57.29578f, sights, palms, row, unmeasured);
-    Check(top && grab && hook && mouth && offset && knob && travel && sights && palms && row && unmeasured, "T1", what);
+                  std::atan(-fall) * 57.29578f, sights, palms, row, hooks, unmeasured);
+    Check(top && grab && hook && mouth && offset && knob && travel && sights && palms && row && hooks && unmeasured, "T1", what);
 }
 
 void T2() {
@@ -475,7 +504,7 @@ void S3(const std::string& src) {
     const bool line = magGun.find("if (kind.reloadUnfitted && kind.standInReload) {") != std::string::npos &&
                       magGun.find("From the \"\n                \"game: its palms at rest and its handle's travel") != std::string::npos &&
                       magGun.find("From its mesh: its magazine's box") != std::string::npos && magGun.find("Stand-ins \"") != std::string::npos;
-    const size_t give = magGun.find("return mag ? mag->gun : nullptr;");
+    const size_t give = magGun.find("return mag ? fits1221::Of(mag->gun) : nullptr;");
     const bool gate = refuse != std::string::npos && give != std::string::npos && refuse < give &&
                       magGun.find("return nullptr;", refuse) < give && Has(skin, "bool HeldByHand() {\n    return HeldMagGun() != nullptr;");
     const bool word = Has(skin, "std::atomic<bool> g_unfitted{false};") && Has(skin, "int unfitted = 0;") &&
@@ -491,6 +520,849 @@ void S3(const std::string& src) {
                                       "stand-ins (kStandInReload) %d",
                   src.c_str(), field, gate, line, word, measured);
     Check(field && gate && line && word && measured, "S3", what);
+}
+
+// ---------------------------------------------------------------- H: the handle hooked by the index finger (src/leverhook.h, src/scarhhook.h)
+// weapon.txt "scarhhook 1" (handmag::SetHooks; off by default): the owner's two photos of 2026-12-09, the index hooked on the knob over the top or from
+// below by how the hand comes in, on the very module hands.cpp runs. The hooks themselves are tools/hookfit.cpp's: its --check holds them to the gun's
+// own dumps (its collision shape, the ACOG, the gloves as drawn); these rows hold the module to them.
+
+const leverhook::Hooks& TheHooks() {
+    return *scarhrows::kMag.leverHooks;
+}
+const char* const kSideName[2] = {"left", "right"};
+const char* const kHookName[3] = {"", "over the top", "from below"};
+constexpr float kRad = 3.14159265f / 180.0f;
+// hands.cpp's palm point on each glove (g_leftAnchor; the right's x negated): Frame::palm, the front grip's own measure.
+constexpr float kAnchorInGlove[2][3] = {{0.502f, 1.146f, 0.144f}, {-0.502f, 1.146f, 0.144f}};
+
+// The SCAR-H's row with no hooks: the module as it was before them (H5's and H9's "as before", frame for frame).
+handmag::Gun MakeNoHooks() {
+    handmag::Gun g = scarhrows::kMag;
+    g.leverHooks = nullptr;
+    return g;
+}
+const handmag::Gun g_noHooks = MakeNoHooks();
+
+void InvertRigid(const float* m, float* out) {
+    for (int i = 0; i < 3; ++i)
+        for (int j = 0; j < 3; ++j)
+            out[i * 4 + j] = m[j * 4 + i];
+    for (int i = 0; i < 3; ++i)
+        out[i * 4 + 3] = -(out[i * 4] * m[3] + out[i * 4 + 1] * m[7] + out[i * 4 + 2] * m[11]);
+}
+void Apply(const float* m, const float* p, float* out) {
+    const float r[3] = {m[0] * p[0] + m[1] * p[1] + m[2] * p[2] + m[3], m[4] * p[0] + m[5] * p[1] + m[6] * p[2] + m[7],
+                        m[8] * p[0] + m[9] * p[1] + m[10] * p[2] + m[11]};
+    out[0] = r[0], out[1] = r[1], out[2] = r[2];
+}
+float Apart3(const float* a, const float* b) {
+    const float d[3] = {a[0] - b[0], a[1] - b[1], a[2] - b[2]};
+    return std::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+}
+float MostApart12(const float* a, const float* b) {
+    float d = 0.0f;
+    for (int i = 0; i < 12; ++i)
+        d = std::max(d, std::fabs(a[i] - b[i]));
+    return d;
+}
+// A glove in the view's space on the gun's frame.
+void OnGun(const float* glove, float* onGun) {
+    float inverse[12];
+    InvertRigid(kGunPose, inverse);
+    Compose(inverse, glove, onGun);
+}
+bool Present(int side, int kind) {
+    return TheHooks().hand[side][kind - 1].present;
+}
+// That hand's hook as a real hand has it: its hold turned by angles (roll, tilt, yaw: degrees; any, in its box or not) about its crook, drawn back pull,
+// moved by `by` on the gun's frame; the glove in the view's space.
+void HookGlove(int side, int kind, const float angles[3], float pull, const float by[3], float* glove) {
+    float onGun[12];
+    leverhook::Placed(TheHooks().hand[side][kind - 1], angles, pull, onGun);
+    for (int i = 0; i < 3; ++i)
+        onGun[i * 4 + 3] += by[i];
+    Compose(kGunPose, onGun, glove);
+}
+// A glove (the view's space) turned about a point of the gun's frame, about the gun's x, y or z (0, 1, 2) by degrees.
+void TurnedAbout(const float* glove, const float* point, int axis, float degrees, float* out) {
+    const float c = std::cos(degrees * kRad), s = std::sin(degrees * kRad);
+    float r[12] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
+    const int a = (axis + 1) % 3, b = (axis + 2) % 3;
+    r[a * 4 + a] = c, r[a * 4 + b] = -s, r[b * 4 + a] = s, r[b * 4 + b] = c;
+    for (int i = 0; i < 3; ++i)
+        r[i * 4 + 3] = point[i] - (r[i * 4] * point[0] + r[i * 4 + 1] * point[1] + r[i * 4 + 2] * point[2]);
+    float onGun[12], turned[12];
+    OnGun(glove, onGun);
+    Compose(r, onGun, turned);
+    Compose(kGunPose, turned, out);
+}
+// The hook's crook where the module draws the glove (Result::glove), on the gun's frame; and its place on the knob drawn back `back`.
+void DrawnCrook(int side, int kind, const handmag::Result& r, float* crook) {
+    float onGun[12];
+    OnGun(r.glove, onGun);
+    leverhook::CrookOf(TheHooks().hand[side][kind - 1], onGun, crook);
+}
+void KnobPlace(int side, int kind, float back, float* place) {
+    leverhook::Pivot(TheHooks().hand[side][kind - 1], place);
+    place[2] -= back;
+}
+// The frame for a hand at the knob: Base's, with that hand's place on the front (the measured left palm's; the right's mirrored, as gunprofile's
+// support[1] has it) and that gun.
+handmag::Frame HookFrame(int side, float dt = kDt, const handmag::Gun* gun = &scarhrows::kMag) {
+    handmag::Frame f = Base(side);
+    f.dt = dt;
+    f.gun = gun;
+    f.frontGrip[0] = side == 1 ? -kFront[0] : kFront[0];
+    return f;
+}
+// The module afresh with that gun fed: nothing held, that hand's grip and trigger armed.
+void Fresh(int side, const handmag::Gun* gun = &scarhrows::kMag) {
+    handmag::Clear();
+    handmag::Frame f = HookFrame(side, kDt, gun);
+    f.gun = nullptr;
+    handmag::Update(f);
+    handmag::Update(HookFrame(side, kDt, gun));
+}
+// The hand put at its hook (turned, moved), a frame there, then the trigger (or the grip) squeezed: the take's Result (f, the frame to go on with).
+handmag::Result TakeAt(int side, int kind, const float angles[3], const float by[3], bool byGrip, handmag::Frame& f, float dt = kDt) {
+    Fresh(side);
+    f = HookFrame(side, dt);
+    HookGlove(side, kind, angles, 0.0f, by, f.glove);
+    handmag::Update(f);
+    (byGrip ? f.squeeze : f.trigger) = 1.0f;
+    return handmag::Update(f);
+}
+// A run's frames: the glove (the view's space), the trigger and the grip.
+struct Step {
+    float glove[12] = {};
+    float trigger = 0.0f, squeeze = 0.0f;
+};
+std::vector<handmag::Result> RunSteps(int side, const handmag::Gun* gun, const std::vector<Step>& steps) {
+    Fresh(side, gun);
+    std::vector<handmag::Result> out;
+    for (const Step& s : steps) {
+        handmag::Frame f = HookFrame(side, kDt, gun);
+        std::memcpy(f.glove, s.glove, sizeof(f.glove));
+        f.trigger = s.trigger, f.squeeze = s.squeeze;
+        out.push_back(handmag::Update(f));
+    }
+    return out;
+}
+// A pull as a real hand does it at a hook: there a frame, squeezed (the trigger or the grip), drawn back `to` over `frames` frames (turned by angles and
+// moved by `by` all the way), let go of, `after` frames more where it let go.
+std::vector<Step> PullSteps(int side, int kind, const float angles[3], const float by[3], bool byGrip, float to, int frames, int after) {
+    std::vector<Step> s;
+    Step st;
+    HookGlove(side, kind, angles, 0.0f, by, st.glove);
+    s.push_back(st);
+    st.trigger = byGrip ? 0.0f : 1.0f, st.squeeze = byGrip ? 1.0f : 0.0f;
+    for (int i = 0; i <= frames; ++i) {
+        HookGlove(side, kind, angles, to * i / frames, by, st.glove);
+        s.push_back(st);
+    }
+    st.trigger = st.squeeze = 0.0f;
+    for (int i = 0; i <= after; ++i)
+        s.push_back(st);
+    return s;
+}
+// Two runs the same, frame for frame: what the hands draw and what happens (not what's said of a near miss). The frames apart; the first at *first.
+int Differ(const std::vector<handmag::Result>& a, const std::vector<handmag::Result>& b, int* first) {
+    int n = a.size() == b.size() ? 0 : 1;
+    *first = -1;
+    for (size_t i = 0; i < a.size() && i < b.size(); ++i) {
+        const handmag::Result &x = a[i], &y = b[i];
+        const bool same = x.leverTaken == y.leverTaken && x.leverLet == y.leverLet && x.charged == y.charged && x.fist == y.fist &&
+                          x.leverFingers == y.leverFingers && x.leverHook == y.leverHook && x.leverMoving == y.leverMoving && x.grabbed == y.grabbed &&
+                          x.took == y.took && x.holding == y.holding && std::fabs(x.leverBack - y.leverBack) < 1e-6f &&
+                          std::fabs(x.leverPulled - y.leverPulled) < 1e-6f && std::fabs(x.gloveBlend - y.gloveBlend) < 1e-6f &&
+                          MostApart12(x.glove, y.glove) < 1e-6f;
+        if (!same) {
+            ++n;
+            if (*first < 0)
+                *first = static_cast<int>(i);
+        }
+    }
+    return n;
+}
+// The index's line (the hook's own joints and tip, Hold::index) with the glove on the gun, against the knob's post's axis (its receiver side to its cap)
+// drawn back `back`: the nearest they come (m).
+float IndexToPost(const leverhook::Hold& h, const float* onGun, float back) {
+    const leverhook::Hooks& hooks = TheHooks();
+    const float a[3] = {hooks.post[0][0], hooks.post[0][1], hooks.post[0][2] - back}, b[3] = {hooks.post[1][0], hooks.post[1][1], hooks.post[1][2] - back};
+    const float ab[3] = {b[0] - a[0], b[1] - a[1], b[2] - a[2]};
+    const float abab = ab[0] * ab[0] + ab[1] * ab[1] + ab[2] * ab[2];
+    float p[4][3];
+    for (int j = 0; j < 4; ++j)
+        Apply(onGun, h.index[j], p[j]);
+    float nearest = 1e9f;
+    for (int s = 0; s < 3; ++s)
+        for (int t = 0; t <= 20; ++t) {
+            float q[3], aq[3];
+            for (int i = 0; i < 3; ++i)
+                q[i] = p[s][i] + (p[s + 1][i] - p[s][i]) * static_cast<float>(t) / 20.0f, aq[i] = q[i] - a[i];
+            const float k = std::clamp((aq[0] * ab[0] + aq[1] * ab[1] + aq[2] * ab[2]) / abab, 0.0f, 1.0f);
+            const float on[3] = {a[0] + ab[0] * k, a[1] + ab[1] * k, a[2] + ab[2] * k};
+            nearest = std::min(nearest, Apart3(q, on));
+        }
+    return nearest;
+}
+
+// H1: the hooks themselves: the post the rows' knob; each hook's crook on the knob's axis (on the post, or within 3.5 mm past its cap: the fit's own
+// limit), its hold a turn, its box holding the hold itself and no wider than 30 degrees, its clearance the fit's rule (no deeper than 1.5 mm); each hand
+// at least one hook.
+void H1() {
+    const leverhook::Hooks& hooks = TheHooks();
+    bool post = Near(hooks.post[0][0], 0.0114f, 1e-4f) && Near(hooks.post[1][0], 0.0296f, 1e-4f) && hooks.post[0][0] < scarhrows::kKnob[0] &&
+                hooks.post[1][0] > scarhrows::kKnob[0] && Near(hooks.postRadius, 0.0048f, 3e-4f);
+    for (int e = 0; e < 2; ++e)
+        post = post && Near(hooks.post[e][1], scarhrows::kKnob[1], 1e-4f) && Near(hooks.post[e][2], scarhrows::kKnob[2], 1e-4f);
+    bool each = true, hands[2] = {};
+    std::string said;
+    for (int side = 0; side < 2; ++side)
+        for (int kind = 1; kind <= 2; ++kind) {
+            const leverhook::Hold& h = hooks.hand[side][kind - 1];
+            char line[400];
+            if (!h.present) {
+                std::snprintf(line, sizeof(line), "; the %s hand %s withdrawn (no clear fit)", kSideName[side], kHookName[kind]);
+                said += line;
+                continue;
+            }
+            hands[side] = true;
+            float pivot[3];
+            leverhook::Pivot(h, pivot);
+            const float radial = std::hypot(pivot[1] - hooks.post[0][1], pivot[2] - hooks.post[0][2]);
+            const bool onPost = radial < 0.0005f && pivot[0] >= hooks.post[0][0] && pivot[0] <= hooks.post[1][0] + 0.0035f;
+            float square = 0.0f;
+            for (int i = 0; i < 3; ++i)
+                for (int j = 0; j < 3; ++j) {
+                    const float d = h.hold[i * 4] * h.hold[j * 4] + h.hold[i * 4 + 1] * h.hold[j * 4 + 1] + h.hold[i * 4 + 2] * h.hold[j * 4 + 2];
+                    square = std::max(square, std::fabs(d - (i == j ? 1.0f : 0.0f)));
+                }
+            const float* m = h.hold;
+            const float det = m[0] * (m[5] * m[10] - m[6] * m[9]) - m[1] * (m[4] * m[10] - m[6] * m[8]) + m[2] * (m[4] * m[9] - m[5] * m[8]);
+            const bool turn = square < 1e-4f && Near(det, 1.0f, 1e-4f);
+            bool box = true;
+            for (int a = 0; a < 3; ++a)
+                box = box && h.box.lo[a] <= 0.0f && h.box.hi[a] >= 0.0f && h.box.hi[a] - h.box.lo[a] <= 30.0f;
+            const bool clear = h.clearance >= -1.5f;
+            each = each && onPost && turn && box && clear;
+            std::snprintf(line, sizeof(line), "; the %s hand %s: its crook (%.4f %.4f %.4f) %.2f mm off the knob's axis %d, a turn %d, its box roll %+.0f..%+.0f tilt "
+                                              "%+.0f..%+.0f yaw %+.0f..%+.0f %d, clear by %+.1f mm %d",
+                          kSideName[side], kHookName[kind], pivot[0], pivot[1], pivot[2], radial * 1000.0f, onPost, turn, h.box.lo[0], h.box.hi[0], h.box.lo[1],
+                          h.box.hi[1], h.box.lo[2], h.box.hi[2], box, h.clearance, clear);
+            said += line;
+        }
+    char what[2400];
+    std::snprintf(what, sizeof(what), "src/scarhhook.h: its post the rows' knob (x %.4f to %.4f, %.1f mm across) %d%s; each hand a hook %d", hooks.post[0][0],
+                  hooks.post[1][0], hooks.postRadius * 2000.0f, post, said.c_str(), hands[0] && hands[1]);
+    Check(post && each && hands[0] && hands[1], "H1", what);
+}
+
+// H2: each hand at each of its hooks (the hand where the hook's hold puts it), by the trigger and by the grip (its front the measured palm's): taken as that
+// hook, its crook on its place; the next frame drawn on it, its table, the crook on the knob.
+void H2() {
+    const float zero[3] = {};
+    for (int side = 0; side < 2; ++side)
+        for (int kind = 1; kind <= 2; ++kind) {
+            if (!Present(side, kind))
+                continue;
+            const leverhook::Hold& h = TheHooks().hand[side][kind - 1];
+            for (int grip = 0; grip < 2; ++grip) {
+                handmag::Frame f;
+                const handmag::Result take = TakeAt(side, kind, zero, zero, grip == 1, f);
+                const bool taken = take.leverTaken && take.leverHook == kind && !take.hookMissed && take.hookOff < 1e-4f && take.side == side;
+                const handmag::Result r = handmag::Update(f);
+                float crook[3], place[3];
+                DrawnCrook(side, kind, r, crook);
+                KnobPlace(side, kind, 0.0f, place);
+                const float off = Apart3(crook, place);
+                const bool drawn = r.leverHook == kind && r.leverFingers == h.fingers && r.fist && off < 0.0005f && r.gloveBlend > 0.0f && r.leverBack < 1e-5f;
+                char what[500];
+                std::snprintf(what, sizeof(what), "the %s hand at its hook %s, by its %s: taken as that hook %d (its crook %.2f mm off its place; the other hook "
+                                                  "%.1f cm and %.0f deg off); drawn on it the next frame with its table %d (its crook %.2f mm off the knob)",
+                              kSideName[side], kHookName[kind], grip ? "grip" : "trigger", taken, take.hookOff * 1000.0f, take.hookOtherOff * 100.0f,
+                              take.hookOtherTurn, drawn, off * 1000.0f);
+                Check(taken && drawn, "H2", what);
+            }
+        }
+}
+
+// H3: the pull, the real hand drawn straight back at its hook: the knob with its real crook (the pull read there), the drawn crook on the knob every frame
+// (within 0.5 mm), the hook kept, all 14.1 cm drawn; let go of: a round chambered, the hold said (its frames, the crook's farthest, none at its box's
+// edge); drawn 3 cm and let go of: none.
+void H3() {
+    const float zero[3] = {};
+    const float travel = scarhrows::kHandleTravel;
+    for (int side = 0; side < 2; ++side)
+        for (int kind = 1; kind <= 2; ++kind) {
+            if (!Present(side, kind))
+                continue;
+            const leverhook::Hold& h = TheHooks().hand[side][kind - 1];
+            handmag::Frame f;
+            handmag::Result r = TakeAt(side, kind, zero, zero, false, f);
+            bool kept = r.leverTaken && r.leverHook == kind;
+            float worst = 0.0f, backOff = 0.0f, most = 0.0f;
+            for (int i = 1; i <= 47; ++i) {
+                const float pull = std::min(0.003f * i, travel);
+                HookGlove(side, kind, zero, pull, zero, f.glove);
+                r = handmag::Update(f);
+                kept = kept && r.leverHook == kind && r.leverFingers == h.fingers && !r.leverLet;
+                float crook[3], place[3];
+                DrawnCrook(side, kind, r, crook);
+                KnobPlace(side, kind, r.leverBack, place);
+                worst = std::max(worst, Apart3(crook, place));
+                backOff = std::max(backOff, std::fabs(r.leverBack - pull));
+                most = std::max(most, r.leverBack);
+            }
+            f.trigger = 0.0f;
+            r = handmag::Update(f);
+            const bool let = r.leverLet && r.charged && r.leverHook == kind && Near(r.leverPulled, travel, 1e-4f) && r.hookFrames > 40 && r.hookFar < 5e-4f &&
+                             r.hookEdge == 0 && r.hookWorst < 0.5f;
+            const int frames = r.hookFrames;
+            const float farthest = r.hookFar;
+            // Drawn 3 cm: no round.
+            r = TakeAt(side, kind, zero, zero, false, f);
+            for (int i = 1; i <= 10; ++i) {
+                HookGlove(side, kind, zero, 0.003f * i, zero, f.glove);
+                handmag::Update(f);
+            }
+            f.trigger = 0.0f;
+            r = handmag::Update(f);
+            const bool short3 = r.leverLet && !r.charged && Near(r.leverPulled, 0.03f, 1e-4f);
+            char what[500];
+            std::snprintf(what, sizeof(what), "the %s hand's hook %s drawn straight back: kept %d, the drawn crook at most %.2f mm off the knob, the knob %.3f mm off the "
+                                              "real crook's pull at most, drawn %.4f m of %.3f; let go of: a round chambered, the hold said (%d frames, the crook %.2f mm "
+                                              "off at most) %d; drawn 3 cm and let go of: none %d",
+                          kSideName[side], kHookName[kind], kept, worst * 1000.0f, backOff * 1000.0f, most, travel, frames, farthest * 1000.0f, let, short3);
+            Check(kept && worst < 0.0005f && backOff < 1e-4f && Near(most, travel, 1e-4f) && let && short3, "H3", what);
+        }
+}
+
+// H4: the wrist followed in its box: the real hand turned about the crook up to 20 degrees each way about each axis, 2 degrees a frame: the drawn turn
+// the real one clamped into the box (within half a degree), never out of it, the crook on the knob (0.5 mm), the knob not drawn by a turn about the
+// crook; the real hand turned about its middle instead (the crook swung): the knob drawn by the real crook along the gun, as the hook pulls it (the
+// critic's amendment 2, kept).
+void H4() {
+    const float zero[3] = {};
+    for (int side = 0; side < 2; ++side)
+        for (int kind = 1; kind <= 2; ++kind) {
+            if (!Present(side, kind))
+                continue;
+            const leverhook::Hold& h = TheHooks().hand[side][kind - 1];
+            handmag::Frame f;
+            handmag::Result r = TakeAt(side, kind, zero, zero, false, f);
+            bool kept = r.leverTaken && r.leverHook == kind, inBox = true;
+            float crookOff = 0.0f, angleOff = 0.0f, backMost = 0.0f;
+            for (int axis = 0; axis < 3; ++axis)
+                for (int i = 0; i <= 40; ++i) {
+                    const float a = i <= 10 ? -2.0f * i : i <= 30 ? -20.0f + 2.0f * (i - 10) : 20.0f - 2.0f * (i - 30);
+                    float angles[3] = {};
+                    angles[axis] = a;
+                    HookGlove(side, kind, angles, 0.0f, zero, f.glove);
+                    r = handmag::Update(f);
+                    kept = kept && r.leverHook == kind && !r.leverLet;
+                    float crook[3], place[3];
+                    DrawnCrook(side, kind, r, crook);
+                    KnobPlace(side, kind, r.leverBack, place);
+                    crookOff = std::max(crookOff, Apart3(crook, place));
+                    for (int k = 0; k < 3; ++k) {
+                        angleOff = std::max(angleOff, std::fabs(r.hookAngles[k] - std::clamp(angles[k], h.box.lo[k], h.box.hi[k])));
+                        inBox = inBox && r.hookAngles[k] >= h.box.lo[k] - 1e-3f && r.hookAngles[k] <= h.box.hi[k] + 1e-3f;
+                    }
+                    backMost = std::max(backMost, r.leverBack);
+                }
+            // About the hand's middle: the crook swung (forward or back); the knob drawn by it (never past its travel, never forward of home).
+            float hold[12], middle[3], pivot[3];
+            leverhook::Placed(h, zero, 0.0f, hold);
+            Apply(hold, kHandInGlove[side], middle);
+            leverhook::Pivot(h, pivot);
+            float follow = 0.0f, swung = 0.0f;
+            for (int i = -10; i <= 10; ++i) {
+                float at[12];
+                HookGlove(side, kind, zero, 0.0f, zero, at);
+                TurnedAbout(at, middle, 1, 2.0f * i, f.glove);
+                r = handmag::Update(f);
+                kept = kept && r.leverHook == kind && !r.leverLet;
+                float onGun[12], crook[3];
+                OnGun(f.glove, onGun);
+                leverhook::CrookOf(h, onGun, crook);
+                follow = std::max(follow, std::fabs(r.leverBack - std::clamp(pivot[2] - crook[2], 0.0f, scarhrows::kHandleTravel)));
+                swung = std::max(swung, r.leverBack);
+            }
+            char what[500];
+            std::snprintf(what, sizeof(what), "the %s hand's hook %s, the wrist turned 20 degrees each way about each axis at the crook: kept %d, the drawn turn the "
+                                              "real one in its box (%.2f deg off at most) and in it %d, the crook %.2f mm off the knob at most, the knob drawn %.2f mm; "
+                                              "turned about the hand's middle (yaw 20 each way): the knob with the real crook (%.4f mm off; drawn %.1f mm at most)",
+                          kSideName[side], kHookName[kind], kept, angleOff, inBox, crookOff * 1000.0f, backMost * 1000.0f, follow * 1000.0f, swung * 1000.0f);
+            Check(kept && angleOff < 0.5f && inBox && crookOff < 0.0005f && backMost < 1e-5f && follow < 1e-4f, "H4", what);
+        }
+}
+
+// H5: the take's cap: the real hand rolled 25 degrees past its box: the hook's own take (the drawn roll at its box's edge, the crook on the knob); rolled
+// 40 past (more than leverhook::kTakeCap): the lever's take as without hooks, but the hook, said as loose, on the knob every frame, drawn as far and let go
+// of as the fist was. Then 3000 hands any way about the knob: a lever taken exactly where the fist took it (or a hook did), never by a fist.
+void H5() {
+    const float zero[3] = {};
+    for (int side = 0; side < 2; ++side)
+        for (int kind = 1; kind <= 2; ++kind) {
+            if (!Present(side, kind))
+                continue;
+            const leverhook::Hold& h = TheHooks().hand[side][kind - 1];
+            const float rolled25[3] = {h.box.hi[0] + 25.0f, 0.0f, 0.0f}, past[3] = {h.box.hi[0] + 40.0f, 0.0f, 0.0f};
+            handmag::Frame f;
+            const handmag::Result take = TakeAt(side, kind, rolled25, zero, false, f);
+            const handmag::Result r = handmag::Update(f);
+            float crook[3], place[3];
+            DrawnCrook(side, kind, r, crook);
+            KnobPlace(side, kind, r.leverBack, place);
+            const bool within = take.leverTaken && take.leverHook == kind && !take.hookMissed && Near(take.hookTurn, 25.0f, 0.5f) && r.leverHook == kind &&
+                                Near(r.hookAngles[0], h.box.hi[0], 0.01f) && Apart3(crook, place) < 0.0005f;
+            const std::vector<Step> steps = PullSteps(side, kind, past, zero, false, scarhrows::kHandleTravel, 36, 8);
+            const std::vector<handmag::Result> hooked = RunSteps(side, &scarhrows::kMag, steps), before = RunSteps(side, &g_noHooks, steps);
+            const bool said = hooked.size() > 1 && hooked[1].leverTaken && hooked[1].hookLoose && !hooked[1].hookMissed && hooked[1].leverHook != 0;
+            bool fist = false, same = hooked.size() == before.size();
+            float offKnob = 0.0f;
+            for (size_t i = 0; i < hooked.size() && i < before.size(); ++i) {
+                const handmag::Result &x = hooked[i], &y = before[i];
+                fist = fist || (x.fist && x.leverFingers == nullptr);
+                same = same && x.leverTaken == y.leverTaken && x.leverLet == y.leverLet && x.charged == y.charged && std::fabs(x.leverBack - y.leverBack) < 1e-6f;
+                if (x.fist && x.leverHook != 0) {
+                    DrawnCrook(side, x.leverHook, x, crook);
+                    KnobPlace(side, x.leverHook, x.leverBack, place);
+                    offKnob = std::max(offKnob, Apart3(crook, place));
+                }
+            }
+            char what[500];
+            std::snprintf(what, sizeof(what), "the %s hand's hook %s rolled past its box: 25 degrees, the hook (%.1f deg left over, the drawn roll at its edge %+.1f, "
+                                              "the crook on the knob) %d; 40 degrees, a hook all the same, said (%.1f deg) %d, a fist in it %d, the crook %.2f mm off "
+                                              "the knob at most, taken, drawn and let go of as the fist was %d (%zu frames)",
+                          kSideName[side], kHookName[kind], take.hookTurn, r.hookAngles[0], within, hooked.size() > 1 ? hooked[1].hookTurn : 0.0f, said, fist,
+                          offKnob * 1000.0f, same, hooked.size());
+            Check(within && said && !fist && offKnob < 0.0005f && same, "H5", what);
+        }
+    std::mt19937 rng(1222);
+    std::uniform_real_distribution<float> u(-1.0f, 1.0f);
+    int taken = 0, own = 0, loose = 0, fists = 0, lost = 0, offKnob = 0, wrongPull = 0;
+    for (int n = 0; n < 3000; ++n) {
+        const int side = n % 2, kind = 1 + (n / 2) % 2;
+        if (!Present(side, kind))
+            continue;
+        const float turn = n % 8 < 4 ? 40.0f : 180.0f;  // (half of them near a hold's own turn)
+        const float by[3] = {0.12f * u(rng), 0.12f * u(rng), 0.12f * u(rng)}, angles[3] = {turn * u(rng), turn * u(rng), turn * u(rng)};
+        const std::vector<Step> steps = PullSteps(side, kind, angles, by, n % 3 == 0, 0.10f, 20, 4);
+        const std::vector<handmag::Result> with = RunSteps(side, &scarhrows::kMag, steps), without = RunSteps(side, &g_noHooks, steps);
+        const bool took = with[1].leverTaken;
+        taken += took;
+        lost += without[1].leverTaken && !took;
+        if (!took)
+            continue;
+        (with[1].hookLoose ? loose : own) += 1;
+        for (size_t i = 1; i < with.size(); ++i) {
+            const handmag::Result& x = with[i];
+            if (x.fist && (x.leverHook == 0 || x.leverFingers == nullptr))
+                ++fists;
+            if (x.fist && x.leverHook != 0) {
+                float crook[3], place[3];
+                DrawnCrook(side, x.leverHook, x, crook);
+                KnobPlace(side, x.leverHook, x.leverBack, place);
+                offKnob += Apart3(crook, place) > 0.0005f;
+            }
+            if (x.leverLet)
+                wrongPull += !Near(x.leverPulled, 0.10f, 0.001f) || !x.charged;
+        }
+    }
+    char what[400];
+    std::snprintf(what, sizeof(what), "3000 hands any way, 12 cm about the knob: %d levers taken (%d by a hook's own reach, %d by the lever's and given the nearer hook), "
+                                      "%d the fist took and this doesn't, %d frames of a fist, %d with the crook off the knob, %d pulls not the hand's 10 cm",
+                  taken, own, loose, lost, fists, offKnob, wrongPull);
+    Check(own > 20 && loose > 200 && lost == 0 && fists == 0 && offKnob == 0 && wrongPull == 0, "H5", what);
+}
+
+// H6: how the hand comes in picks the hook: each hand near each of its hooks (1 cm and 10 degrees any way off its hold), by the trigger and the grip: that
+// hook, 200 times of 200 (never the other: no flip at the take; H3 and H4 keep it through the pull).
+void H6() {
+    std::mt19937 rng(1209);
+    std::uniform_real_distribution<float> u(-1.0f, 1.0f);
+    for (int side = 0; side < 2; ++side)
+        for (int kind = 1; kind <= 2; ++kind) {
+            if (!Present(side, kind))
+                continue;
+            int own = 0, other = 0, missed = 0, n = 0;
+            for (int i = 0; i < 200; ++i) {
+                const float by[3] = {0.01f * u(rng), 0.01f * u(rng), 0.01f * u(rng)};
+                const float angles[3] = {10.0f * u(rng), 10.0f * u(rng), 10.0f * u(rng)};
+                handmag::Frame f;
+                const handmag::Result r = TakeAt(side, kind, angles, by, i % 2 == 1, f);
+                ++n;
+                own += r.leverTaken && r.leverHook == kind;
+                other += r.leverHook == 3 - kind;
+                missed += r.hookMissed;
+            }
+            char what[300];
+            std::snprintf(what, sizeof(what), "the %s hand coming in near its hook %s (1 cm, 10 degrees any way; the trigger and the grip): that hook %d of %d, the other %d, "
+                                              "near misses %d", kSideName[side], kHookName[kind], own, n, other, missed);
+            Check(own == n && other == 0 && missed == 0, "H6", what);
+        }
+}
+
+// H7: the reach (by the trigger 6 cm at the crook, by the grip 5 and nearer than the front's place); the front's place where the hand's middle is: the
+// grip's squeeze the front's, the trigger's the hook's; Claims (the regrip's guard) and Update agree on 2000 hands round the knob (its claim's distance
+// the hook's crook's); the measured palms (the front's, the pistol grip's) slid up to 4 cm and turned 30 degrees, or any way: no hook by the grip within
+// 3 cm of them, further only the nearer wins. (The magazine with hooks on: B1 and B2 again, said as H7.)
+void H7() {
+    const float zero[3] = {};
+    for (int side = 0; side < 2; ++side)
+        for (int kind = 1; kind <= 2; ++kind) {
+            if (!Present(side, kind))
+                continue;
+            struct Case {
+                float d;
+                bool grip, hook;
+            };
+            const Case cases[] = {{0.059f, false, true}, {0.061f, false, false}, {0.049f, true, true}, {0.051f, true, false}};
+            bool reach = true;
+            std::string said;
+            for (const Case& c : cases) {
+                const float by[3] = {c.d, 0.0f, 0.0f};  // (out from the gun's left along the knob's own axis: the crook that far from its place)
+                handmag::Frame f;
+                const handmag::Result r = TakeAt(side, kind, zero, by, c.grip, f);
+                const bool hooked = r.leverTaken && r.leverHook == kind && !r.hookLoose;
+                reach = reach && hooked == c.hook && (c.hook || r.leverHook == 0 || r.hookLoose);
+                char line[120];
+                std::snprintf(line, sizeof(line), "%s %.1f cm by the %s: %s", said.empty() ? "" : ",", c.d * 100.0f, c.grip ? "grip" : "trigger",
+                              hooked ? "the hook" : r.hookLoose ? "the lever's reach, a hook" : r.leverTaken ? "the fist" : r.hookMissed ? "none (a near miss)" : "none");
+                said += line;
+            }
+            // The front's place at the hand's middle.
+            float onGunGlove[12], middle[3];
+            handmag::Frame f;
+            Fresh(side);
+            f = HookFrame(side);
+            HookGlove(side, kind, zero, 0.0f, zero, f.glove);
+            OnGun(f.glove, onGunGlove);
+            Apply(onGunGlove, kHandInGlove[side], middle);
+            std::memcpy(f.frontGrip, middle, sizeof(middle));
+            handmag::Update(f);
+            f.squeeze = 1.0f;
+            handmag::Result r = handmag::Update(f);
+            const bool gripFront = !r.leverTaken && r.leverHook == 0;
+            Fresh(side);
+            f.squeeze = 0.0f;
+            handmag::Update(f);
+            f.trigger = 1.0f;
+            r = handmag::Update(f);
+            const bool triggerHook = r.leverTaken && r.leverHook == kind;
+            char what[600];
+            std::snprintf(what, sizeof(what), "the %s hand's hook %s: its reach (%s) %d; the front's place at the hand's middle: the grip's squeeze the front's %d, the "
+                                              "trigger's the hook's %d", kSideName[side], kHookName[kind], said.c_str(), reach, gripFront, triggerHook);
+            Check(reach && gripFront && triggerHook, "H7", what);
+        }
+    // Claims and Update, 2000 hands round the knob: each hand near one of its hooks, 7 cm and 60 degrees any way, a third measured by the palm too.
+    std::mt19937 rng(2000);
+    std::uniform_real_distribution<float> u(-1.0f, 1.0f);
+    int tried = 0, took = 0, hooks = 0, apart = 0, fromOff = 0;
+    for (int n = 0; n < 2000; ++n) {
+        const int side = n % 2;
+        int kind = 1 + (n / 2) % 2;
+        if (!Present(side, kind))
+            kind = 3 - kind;
+        if (!Present(side, kind))
+            continue;
+        const float by[3] = {0.07f * u(rng), 0.07f * u(rng), 0.07f * u(rng)};
+        const float angles[3] = {60.0f * u(rng), 60.0f * u(rng), 60.0f * u(rng)};
+        Fresh(side);
+        handmag::Frame f = HookFrame(side);
+        HookGlove(side, kind, angles, 0.0f, by, f.glove);
+        if (n % 3 == 0) {
+            Apply(f.glove, kAnchorInGlove[side], f.palm);
+            f.havePalm = true;
+        }
+        handmag::Update(f);
+        float from = -1.0f;
+        const bool claims = handmag::Claims(scarhrows::kMag, kGunPose, f.glove, f.havePalm ? f.palm : nullptr, side, &from);
+        f.squeeze = 1.0f;
+        const handmag::Result r = handmag::Update(f);
+        const bool takes = r.leverTaken || r.grabbed || r.lidTaken || r.beltTaken || r.knocked;
+        ++tried, took += takes, apart += claims != takes, hooks += r.leverHook != 0;
+        fromOff += r.leverHook != 0 && !r.hookLoose && std::fabs(from - r.hookOff) > 1e-6f;
+    }
+    char what[400];
+    std::snprintf(what, sizeof(what), "Claims and Update on %d hands round the knob (7 cm, 60 degrees any way; a third by the palm too): %d taking something, %d of them a hook; "
+                                      "apart on %d; a hook's claim not its crook's distance %d", tried, took, hooks, apart, fromOff);
+    Check(apart == 0 && hooks > 0 && fromOff == 0, "H7", what);
+    // The measured palms: the front's (the left palm's, the right's mirrored) and the pistol grip's (the right palm's, the left's mirrored), the hand's
+    // middle slid up to 4 cm any way, turned 30 degrees off a hook's hold or any way: within 3 cm of the palm's place, never a hook by the grip; further,
+    // a hook only with its crook nearer its place than the hand is to the front's (the nearer wins, each by its own point), said.
+    int near3 = 0, nearHooks = 0, further = 0, furtherHooks = 0, furtherWrong = 0;
+    std::string firstHook;
+    for (int n = 0; n < 1200; ++n) {
+        const int side = n % 2;
+        const bool pistol = (n / 2) % 3 == 2;
+        const float* palm = pistol ? scarhrows::kRightPalm : scarhrows::kLeftPalm;
+        const float sx = (pistol ? side == 0 : side == 1) ? -1.0f : 1.0f;
+        const float at[3] = {sx * palm[0] + 0.04f * u(rng), palm[1] + 0.04f * u(rng), palm[2] + 0.04f * u(rng)};
+        int kind = 1 + (n / 6) % 2;
+        if (!Present(side, kind))
+            kind = 3 - kind;
+        if (!Present(side, kind))
+            continue;
+        const float spread = n % 4 < 2 ? 30.0f : 180.0f;
+        const float angles[3] = {spread * u(rng), spread * u(rng), spread * u(rng)};
+        float glove[12], onGunGlove[12], middle[3];
+        HookGlove(side, kind, angles, 0.0f, zero, glove);
+        OnGun(glove, onGunGlove);
+        Apply(onGunGlove, kHandInGlove[side], middle);
+        const float by[3] = {at[0] - middle[0], at[1] - middle[1], at[2] - middle[2]};
+        Fresh(side);
+        handmag::Frame f = HookFrame(side);
+        HookGlove(side, kind, angles, 0.0f, by, f.glove);
+        handmag::Update(f);
+        f.squeeze = 1.0f;
+        const handmag::Result r = handmag::Update(f);
+        const float place[3] = {sx * palm[0], palm[1], palm[2]};
+        const float slid = Apart3(at, place), toFront = Apart3(at, f.frontGrip);
+        if (slid <= 0.03f) {
+            ++near3;
+            nearHooks += r.leverHook != 0;
+        } else {
+            ++further;
+            furtherHooks += r.leverHook != 0;
+            furtherWrong += r.leverHook != 0 && !r.hookLoose && r.hookOff >= toFront;
+        }
+        if (r.leverHook != 0 && firstHook.empty()) {
+            char line[300];
+            std::snprintf(line, sizeof(line), " (the first: the %s hand %s at the %s, its middle %.1f cm off the palm's place and %.1f cm from the front's, the crook %.1f "
+                                              "cm off, turned %.0f deg past the box)",
+                          kSideName[side], kHookName[r.leverHook], pistol ? "pistol grip" : "front", slid * 100.0f, toFront * 100.0f, r.hookOff * 100.0f,
+                          r.hookTurn);
+            firstHook = line;
+        }
+    }
+    std::snprintf(what, sizeof(what), "the measured palms (the front's and the pistol grip's, either hand), turned 30 degrees off a hook's hold or any way: %d squeezes "
+                                      "of the grip within 3 cm of the palm's place, a hook taken %d; %d slid 3 to 7 cm, a hook %d, its crook not nearer its place than "
+                                      "the hand to the front's %d%s",
+                  near3, nearHooks, further, furtherHooks, furtherWrong, firstHook.c_str());
+    Check(near3 > 0 && nearHooks == 0 && furtherWrong == 0, "H7", what);
+}
+
+// H8: the let-go: the glove slid leverhook::kLetOut out along the gun's x (off the post's end) on the let-go's frame, exactly the pose tools/hookfit.cpp
+// holds clear of the post's way home (the hook's hold turned as drawn, drawn back as far as the knob went, slid), and held there with the hook's
+// fingers for as long as the knob springs home (by time: 0.06 s at 60, 72, 90 and 120 frames a second; eased at once, the knob went home through the
+// finger: the critic's amendment 3), the index's bones never inside the post on its way; then eased back to the hand in 3 frames. Let go of at the
+// whole travel unturned, and at 7.3 cm turned to its box's far corner.
+void H8() {
+    const float zero[3] = {};
+    const float travel = scarhrows::kHandleTravel;
+    struct LetGo {
+        bool slid = false, heldRight = true, homeHeld = false;
+        int held = 0, easing = 0;
+        float poseOff = 0.0f, nearest = 1.0f;
+    };
+    for (const float hz : {60.0f, 72.0f, 90.0f, 120.0f})
+        for (int side = 0; side < 2; ++side)
+            for (int kind = 1; kind <= 2; ++kind) {
+                if (!Present(side, kind))
+                    continue;
+                const leverhook::Hold& h = TheHooks().hand[side][kind - 1];
+                const leverhook::Hooks& hooks = TheHooks();
+                const float dt = 1.0f / hz;
+                const auto letGo = [&](float to, const float angles[3]) {
+                    LetGo o;
+                    handmag::Frame f;
+                    handmag::Result r = TakeAt(side, kind, angles, zero, false, f, dt);
+                    for (int i = 1; i <= 36; ++i) {
+                        HookGlove(side, kind, angles, to * i / 36.0f, zero, f.glove);
+                        r = handmag::Update(f);
+                    }
+                    float drawn[3];
+                    std::memcpy(drawn, r.hookAngles, sizeof(drawn));
+                    f.trigger = 0.0f;
+                    r = handmag::Update(f);
+                    // The pose hookfit holds clear: the hold turned as drawn, drawn back as far as the knob went, slid off the post's end.
+                    float expect[12], expectGlove[12];
+                    leverhook::Placed(h, drawn, r.leverBack, expect);
+                    expect[3] += leverhook::kLetOut;
+                    Compose(kGunPose, expect, expectGlove);
+                    o.poseOff = MostApart12(r.glove, expectGlove);
+                    o.slid = r.leverLet && r.leverHook == kind && Near(r.leverBack, to, 1e-4f) && o.poseOff < 1e-5f && r.gloveBlend >= 1.0f;
+                    float slidGlove[12], slidOnGun[12];
+                    std::memcpy(slidGlove, r.glove, sizeof(slidGlove));
+                    OnGun(r.glove, slidOnGun);
+                    o.nearest = IndexToPost(h, slidOnGun, r.leverBack);
+                    for (int i = 1; i <= 40; ++i) {
+                        r = handmag::Update(f);
+                        if (r.leverHook == kind && o.easing == 0) {
+                            ++o.held;
+                            o.heldRight = o.heldRight && r.gloveBlend >= 1.0f && r.leverFingers == h.fingers && MostApart12(r.glove, slidGlove) < 1e-6f;
+                            o.nearest = std::min(o.nearest, IndexToPost(h, slidOnGun, r.leverBack));
+                            o.homeHeld = o.homeHeld || r.leverBack <= 0.0f;
+                        } else if (r.gloveBlend > 0.0f) {
+                            ++o.easing;
+                            o.heldRight = o.heldRight && r.leverHook == 0 && r.leverFingers == nullptr;
+                        } else {
+                            ++o.easing;  // (the frame it's back on the hand)
+                            break;
+                        }
+                    }
+                    return o;
+                };
+                const float corner[3] = {h.box.hi[0], h.box.hi[1], h.box.hi[2]};
+                const LetGo full = letGo(travel, zero), part = letGo(0.073f, corner);
+                bool ok = true;
+                for (const LetGo* o : {&full, &part}) {
+                    const bool byTime = o->held * dt <= 0.06f + 1e-5f && (o->held + 1) * dt >= 0.06f - 1e-5f;
+                    ok = ok && o->slid && o->held > 0 && byTime && o->heldRight && !o->homeHeld && o->nearest >= hooks.postRadius && o->easing >= 1 &&
+                         o->easing <= 3;
+                }
+                char what[700];
+                std::snprintf(what, sizeof(what), "%.0f Hz, the %s hand's hook %s let go of at 14.1 cm unturned and at 7.3 cm turned to its box's corner: slid %.1f cm off "
+                                                  "the post as hookfit holds it (%.1g and %.1g off) %d %d; held there %d and %d frames (%.3f s, the spring's 0.06), its "
+                                                  "table, the knob home under it %d %d; the index's bones %.1f and %.1f mm from the post's axis on its way home (its "
+                                                  "radius %.1f); back on the hand in %d and %d frames",
+                              hz, kSideName[side], kHookName[kind], leverhook::kLetOut * 100.0f, full.poseOff, part.poseOff, full.slid, part.slid, full.held,
+                              part.held, full.held * dt, full.heldRight && !full.homeHeld, part.heldRight && !part.homeHeld, full.nearest * 1000.0f,
+                              part.nearest * 1000.0f, hooks.postRadius * 1000.0f, full.easing, part.easing);
+                Check(ok, "H8", what);
+            }
+}
+
+// H9: the word: off in a fresh program; off, exactly as before (the gun with no hooks) frame for frame, each hand at each hook's hold by the trigger and
+// the grip; the fist's own take (B3's hand) with it on taken and let go of as the fist was, by a hook; switched mid-pull, the pull ends as it began (the hook, or the fist), the next take
+// by the word.
+void H9(bool atStart) {
+    const float zero[3] = {};
+    handmag::SetHooks(false);
+    int runs = 0, apart = 0, hooked = 0;
+    for (int side = 0; side < 2; ++side)
+        for (int kind = 1; kind <= 2; ++kind) {
+            if (!Present(side, kind))
+                continue;
+            for (int grip = 0; grip < 2; ++grip) {
+                const std::vector<Step> steps = PullSteps(side, kind, zero, zero, grip == 1, scarhrows::kHandleTravel, 36, 8);
+                const std::vector<handmag::Result> off = RunSteps(side, &scarhrows::kMag, steps), before = RunSteps(side, &g_noHooks, steps);
+                int first = -1;
+                apart += Differ(off, before, &first);
+                ++runs;
+                for (const handmag::Result& r : off)
+                    hooked += r.leverHook != 0 || r.hookMissed;
+            }
+        }
+    // B3's hand (the hand's middle 3 cm out from the cap, the fingers down the gun's left, the palm in) with the word on: the same pull, never a fist.
+    handmag::SetHooks(true);
+    int fistApart = 0, fistHooked = 0;
+    for (int side = 0; side < 2; ++side) {
+        std::vector<Step> steps;
+        Step st;
+        const float at[3] = {scarhrows::kKnob[0] + 0.03f, scarhrows::kKnob[1], scarhrows::kKnob[2]};
+        GloveAtKnob(side, at, st.glove);
+        steps.push_back(st);
+        st.trigger = 1.0f;
+        for (int i = 0; i < 40; ++i) {
+            const float back[3] = {at[0], at[1], at[2] - 0.004f * i};
+            GloveAtKnob(side, back, st.glove);
+            steps.push_back(st);
+        }
+        st.trigger = 0.0f;
+        for (int i = 0; i < 8; ++i)
+            steps.push_back(st);
+        const std::vector<handmag::Result> on = RunSteps(side, &scarhrows::kMag, steps), before = RunSteps(side, &g_noHooks, steps);
+        for (size_t i = 0; i < on.size(); ++i) {
+            fistApart += on[i].leverTaken != before[i].leverTaken || on[i].leverLet != before[i].leverLet || std::fabs(on[i].leverPulled - before[i].leverPulled) > 1e-6f;
+            fistHooked += on[i].fist && on[i].leverHook == 0;
+        }
+    }
+    // Switched mid-pull: a hook taken with it on, off at 5 cm: the hook to the let-go; the next take the fist. A fist taken with it off, on at 5 cm: the
+    // fist to the let-go.
+    bool hookKept = true, nextFist = true, fistKept = true;
+    int switched = 0;
+    for (int side = 0; side < 2; ++side)
+        for (int kind = 1; kind <= 2; ++kind) {
+            if (!Present(side, kind))
+                continue;
+            ++switched;
+            handmag::SetHooks(true);
+            handmag::Frame f;
+            handmag::Result r = TakeAt(side, kind, zero, zero, false, f);
+            hookKept = hookKept && r.leverHook == kind;
+            for (int i = 1; i <= 36; ++i) {
+                if (i == 13)
+                    handmag::SetHooks(false);
+                HookGlove(side, kind, zero, scarhrows::kHandleTravel * i / 36.0f, zero, f.glove);
+                r = handmag::Update(f);
+                hookKept = hookKept && r.leverHook == kind && !r.leverLet;
+            }
+            f.trigger = 0.0f;
+            r = handmag::Update(f);
+            hookKept = hookKept && r.leverLet && r.charged && r.leverHook == kind;
+            r = TakeAt(side, kind, zero, zero, false, f);
+            nextFist = nextFist && r.leverHook == 0 && !r.hookMissed;
+            r = handmag::Update(f);
+            nextFist = nextFist && r.leverHook == 0 && r.leverFingers == nullptr;
+            // The other way: the fist (the word off) at the same hold, on at 5 cm.
+            r = TakeAt(side, kind, zero, zero, false, f);
+            fistKept = fistKept && r.leverTaken && r.leverHook == 0;
+            for (int i = 1; i <= 36; ++i) {
+                if (i == 13)
+                    handmag::SetHooks(true);
+                HookGlove(side, kind, zero, scarhrows::kHandleTravel * i / 36.0f, zero, f.glove);
+                r = handmag::Update(f);
+                fistKept = fistKept && r.leverHook == 0 && r.leverFingers == nullptr && r.fist && !r.leverLet;
+            }
+            f.trigger = 0.0f;
+            r = handmag::Update(f);
+            fistKept = fistKept && r.leverLet && r.leverHook == 0;
+        }
+    handmag::SetHooks(true);
+    char what[700];
+    std::snprintf(what, sizeof(what), "the word: off in a fresh program %d; off, each hand at each hook's hold by the trigger and the grip, %d runs: exactly as without "
+                                      "hooks (%d frames apart; a hook taken or said %d); B3's hand with it on: taken, drawn and let go of as the fist (%d frames apart), a fist in %d; switched "
+                                      "mid-pull (%d hooks): the hook kept to its let-go %d, the next take the fist %d, a fist kept to its let-go %d",
+                  !atStart, runs, apart, hooked, fistApart, fistHooked, switched, hookKept, nextFist, fistKept);
+    Check(!atStart && runs > 0 && apart == 0 && hooked == 0 && fistApart == 0 && fistHooked == 0 && hookKept && nextFist && fistKept, "H9", what);
+}
+
+// H10: the sources: skin.cpp reads "scarhhook" where it stands alone (off unless a line says otherwise, off with the file gone) and says it when it
+// changes; handmag.cpp's own default off; hands.cpp scripts heldtest 3 and 4 onto the hooks through leverhook::Scripted and says the take, a near miss
+// and the hold at the let-go; the SCAR-H's row the only one with hooks.
+void H10(const std::string& src) {
+    const std::string skin = NoCr(ReadText(src + "\\skin.cpp")), hands = NoCr(ReadText(src + "\\hands.cpp")), mag = NoCr(ReadText(src + "\\handmag.cpp")),
+                      rows = NoCr(ReadText(src + "\\scarhrows.h"));
+    if (skin.empty() || hands.empty() || mag.empty() || rows.empty()) {
+        Skip("H10", ("no skin.cpp, hands.cpp, handmag.cpp or scarhrows.h in " + src).c_str());
+        return;
+    }
+    const bool word = Has(skin, "    int scarhHook = leverhook::kOnByDefault ? 1 : 0; ") && Has(skin, "weaponwords::WordAt(line, \"scarhhook\")") &&
+                      Has(skin, "    if (handmag::HooksOn() != (scarhHook != 0)) {\n        handmag::SetHooks(scarhHook != 0);") &&
+                      After(skin, "void ReadWeaponSelection()", "WordAt(line, \"scarhhook\")") != std::string::npos &&
+                      Has(skin, "        handmag::SetHooks(leverhook::kOnByDefault);  // (the SCAR-H's handle as with no \"scarhhook\" line)");
+    const bool off = Has(mag, "std::atomic<bool> g_hooksOn{leverhook::kOnByDefault};") && !leverhook::kOnByDefault;
+    const bool scripted = Has(hands, "leverhook::Scripted(*magGun->leverHooks, 0, heldTest == 4, hookGlove)") &&
+                          Has(hands, "Compose(t.launcherPose, hookGlove, heldTestGlove);");
+    const bool lines = Has(hands, "Held magazine: the index hooked on the knob %s") && Has(hands, "(hooked %s: the index on the knob throughout") &&
+                       Has(hands, "a hook was in reach (its crook %.1f cm off the knob) but turned %.0f deg past its box");
+    const bool row = Has(rows, ".leverHooks = &scarhhook::kHooks};");
+    // Every source in src: ".leverHooks = " only in scarhrows.h.
+    int others = 0;
+    WIN32_FIND_DATAA found;
+    const HANDLE find = FindFirstFileA((src + "\\*").c_str(), &found);
+    if (find != INVALID_HANDLE_VALUE) {
+        do {
+            const std::string name = found.cFileName;
+            if ((found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) || name == "scarhrows.h")
+                continue;
+            if (name.size() < 2 || (name.substr(name.size() - 2) != ".h" && (name.size() < 4 || name.substr(name.size() - 4) != ".cpp")))
+                continue;
+            others += Has(ReadText(src + "\\" + name), ".leverHooks = ");
+        } while (FindNextFileA(find, &found));
+        FindClose(find);
+    }
+    char what[600];
+    std::snprintf(what, sizeof(what), "%s: the word \"scarhhook\" read alone, off without its line and with the file gone, said when it changes %d; handmag's "
+                                      "default off %d; heldtest 3 and 4 onto the hooks by leverhook::Scripted %d; the take, the near miss and the let-go said %d; "
+                                      "the SCAR-H's row with its hooks %d, no other source's %d",
+                  src.c_str(), word, off, scripted, lines, row, others == 0);
+    Check(word && off && scripted && lines && row && others == 0 && find != INVALID_HANDLE_VALUE, "H10", what);
 }
 
 // ---------------------------------------------------------------- M: the mesh
@@ -954,12 +1826,22 @@ int main(int argc, char** argv) {
         return WriteRest(argv[2]);
     const std::string dir = argc > 1 ? argv[1] : "build";
     const std::string src = argc > 2 ? argv[2] : OwnSources();
+    const bool hooksAtStart = handmag::HooksOn();  // (H9: off in a fresh program)
     T1(), T2();
+    // The B rows with weapon.txt's "scarhhook" off, the default: the handle by a fist with the real wrist, as before the hooks.
+    handmag::SetHooks(false);
     B1B2(0, "B1", "B2");
     B3B4(0, "B3");
     B1B2(1, "B4", "B4");
     B3B4(1, "B4");
     B4Mirror();
+    // The H rows with "scarhhook 1": the index hooked on the knob (and the magazine still the magazine's: B1 and B2 again, said as H7).
+    handmag::SetHooks(true);
+    H1(), H2(), H3(), H4(), H5(), H6(), H7();
+    B1B2(0, "H7", "H7");
+    B1B2(1, "H7", "H7");
+    H8(), H9(hooksAtStart), H10(src);
+    handmag::SetHooks(false);
     S1(src), S2(src), S3(src), S4(src);
     M1(dir), M2(dir), M3(dir), M4(dir), F1(dir);
     R1(dir);

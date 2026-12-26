@@ -52,7 +52,7 @@ struct Recipe {
     Draw draws[kMostDraws];
     int drawCount;
     // Its cell (m): kCell, 3 mm, for every gun. The Javelin's 5 mm: at 3 mm its 1.37 m would be 202 x 227 x 489 cells, a 44.8 MB file and 1.74 GB to
-    // make, which the 32-bit gunshape.exe can't (it stopped at about 1.3 GB); at 5 mm 9.8 MB, 516 MB and 8.9 s to make, 1.1 mm off the 3 mm field near
+    // make, which the 32-bit gunshape.exe couldn't (it stopped at about 1.3 GB; the mod's own way takes 4 bytes a voxel, shapecut.h, 300 MB of it there); at 5 mm 9.8 MB, 516 MB and 8.9 s to make, 1.1 mm off the 3 mm field near
     // its surface on average (2.9 mm at the 95th percentile). The game's loader reads any cell (gunshape.cpp).
     float cell = kCell;
 };
@@ -81,6 +81,7 @@ constexpr Rest kRestSaiga12k[] = {{1, {0.0f, 0.05324f, 0.15371f}}};  // its trig
 constexpr Rest kRestR870[] = {{0, {0.0f, 0.1208f, 0.1778f}}, {2, {0.0f, 0.0f, 0.2656f}}};  // its trigger, its slide (the fore-end home)
 constexpr Rest kRestScarh[] = {{0, {0.0f, 0.0346368f, 0.202407f}}};  // its trigger (the blueprint's skeleton at rest: scarhrows.h kTriggerRest)
 constexpr Rest kRestM98b[] = {{1, {0.0f, 0.0715573f, 0.238062f}}};   // its trigger (the blueprint's skeleton at rest: m98brows.h kTriggerRest)
+constexpr Rest kRestM40a5[] = {{0, {0.0f, 0.0495f, 0.2396f}}};  // its trigger (m40a5rows.h kTriggerRest)
 constexpr Rest kRestAsVal[] = {{2, {0.0f, 0.054977f, 0.153949f}}};   // its trigger (its dump's palette, at rest: asvalrows.h kTriggerRest)
 constexpr Rest kRestF2000[] = {{0, {0.0f, 0.055341f, 0.248529f}}};   // its trigger (its recordings' rest, the dump's palette: f2000rows.h kTriggerRest)
 constexpr Rest kRestSg553[] = {{2, {0.0f, 0.023676f, 0.202407f}}};   // its trigger (its recordings' rest, the dump's palette: sg553rows.h kTriggerRest)
@@ -90,6 +91,10 @@ constexpr Rest kRestMp7[] = {{1, {0.0f, 0.201388f, 0.050112f}, true, {1.0f, 0.0f
                              {2, {0.0f, 0.044840f, 0.174685f}}};  // (mp7rows.h kStockRest, kTriggerRest)
 constexpr Rest kRestG36c[] = {{1, {0.0f, 0.047430f, 0.161812f}}};   // its trigger (its recordings' rest, the dump's palette: g36crows.h kTriggerRest)
 constexpr Rest kRestP90[] = {{2, {0.0f, 0.055341f, 0.248529f}}};    // its trigger (its recordings' rest, the dump's palette: p90rows.h kTriggerRest)
+// The M9's trigger and slide (its skeleton at rest: trainpistol.h kTriggerRest, kSlideRest). Its hammer (1) isn't among them, it's left out of the shape: the
+// skeleton has it down and the game holds the gun with it cocked (every one of 4528 draws in the game on 2026-12-22, and its dump of 2026-10-31), so the
+// shape was never made for anybody; and it's a centimetre of metal behind the slide, down or up by what was done last.
+constexpr Rest kRestM9[] = {{2, {0.0f, 0.08407f, -0.07379f}}, {4, {0.0f, -0.02376f, -0.29956f}}};
 constexpr Rest kRestM249[] = {{1, {0.0f, -0.08879f, 0.28432f}},
                                {2, {-0.03730f, 0.02851f, 0.09012f}, true, {-0.77566f, 0.63115f, 0.0f, -0.63115f, -0.77566f, 0.0f, 0.0f, 0.0f, 1.0f}}};
 // The PKP's cases' port flap (1), its cover's feed arm (2), the part under its cover (3), its links' port flap (5), its trigger (6) and its feed cover (8): all
@@ -97,9 +102,9 @@ constexpr Rest kRestM249[] = {{1, {0.0f, -0.08879f, 0.28432f}},
 // only made from a palette at rest, as every gun's.
 constexpr Rest kRestPkp[] = {{1, {0.02325f, -0.07788f, 0.46253f}}, {2, {-0.05393f, 0.06248f, 0.21961f}}, {3, {0.00347f, 0.10801f, 0.17749f}},
                               {5, {0.02356f, -0.05616f, 0.33597f}}, {6, {0.0f, 0.03502f, 0.21593f}}, {8, {0.00003f, -0.07554f, 0.42469f}}};
-// The standalone M320's piece under its barrel (1) and its barrel (2), unturned on its frame at rest (its blueprint's Mesh3pTransforms, m320alone.h's kRest:
-// skeleton 4 and 7; shapemaketest "rest" from build\mesh_12450_0_*).
-constexpr Rest kRestM320Alone[] = {{1, {-0.00929f, -0.08481f, 0.07473f}}, {2, {-0.01937f, 0.13173f, 0.40625f}}};
+// The standalone M320's piece under its barrel (1), swung down as the game holds it in play (its recordings of 2026-12-02: m320alone.h's kLatchInPlay; its
+// files' rest has it folded under the barrel, which it never is in the hands), and its barrel (2), unturned.
+constexpr Rest kRestM320Alone[] = {{1, {-0.00929f, -0.41088f, 0.55460f}, true, {1, 0, 0, 0, 0, 1, 0, -1, 0}}, {2, {-0.01937f, 0.13173f, 0.40625f}}};
 
 constexpr Recipe kRecipes[] = {
     // name      frame  left out      cells              count  start  ib      vb      bound from, (a further draw's bones), palette bones, at rest
@@ -148,10 +153,10 @@ constexpr Recipe kRecipes[] = {
     // left out; its trigger kept as it rests.
     {"scarh",    3, "1,2",       {53, 104, 301},  {{15030, 0, 61368, 339488, 0, 0, 0, 4, kRestScarh, 1}}, 1},  // its magazine, its slide
     // The standalone M320 (src/m320alone.h: Operation Guillotine's pickup, held only with weapon.txt m320alone 1; from the game's own files, never dumped
-    // in play: its dump gamesounds --mesh's, its palette the skeleton at rest, m320alonetest --rest), as the 870's was made: frame bone 0; its leaf sight (3)
-    // left out (the game raises it zoomed); the piece under its barrel and its barrel kept, closed: read back only with the barrel shut (a barrel swung
+    // in play: its dump gamesounds --mesh's, its palette its recordings' in play, m320alonetest --play), as the 870's was made: frame bone 0; its leaf sight
+    // (3) left out; the upright grip under its barrel and its barrel kept, closed: read back only with the barrel shut (a barrel swung
     // open in a reload is not the gun at rest). Its round is a draw of its own, never in it.
-    {"m320alone", 0, "3",        {64, 122, 217},  {{12450, 0, 55560, 297216, 0, 0, 0, 4, kRestM320Alone, 2}}, 1},
+    {"m320alone", 0, "3",        {64, 129, 217},  {{12450, 0, 55560, 297216, 0, 0, 0, 4, kRestM320Alone, 2}}, 1},
     // The M98B (src/m98brows.h: from the game's own files, never dumped in play; its dump gamesounds --mesh's, its palette the skeleton at rest:
     // m98btest --rest): frame bone 3; its magazine (0) and its bolt (2: the bolt with its handle out of the right, which the hand turns and draws back)
     // left out; its trigger kept as it rests. Its body alone: the ballistic scope, the flash suppressor and the bipod are draws of their own.
@@ -179,6 +184,12 @@ constexpr Recipe kRecipes[] = {
     // for byte build\guns\g36c.bin and p90.bin (each gun's test holds its row to it).
     {"g36c",     0, "2,3,4",     {57, 111, 279},  {{21105, 0, 86100, 456384, 0, 0, 0, 5, kRestG36c, 1}}, 1},  // its handle, its carrier, its magazine
     {"p90",      3, "0,1",       {52, 92, 200},   {{16398, 0, 65592, 330976, 0, 0, 0, 4, kRestP90, 1}}, 1},  // its magazine, its knobs
+    // The M9 (src/trainpistol.h: the trains', from the game's own files 2026-12-21): frame bone 3; its magazine (0) and its hammer (1) left out; its slide
+    // kept, home: read back only with the slide home (never as it's held back on an empty magazine).
+    {"m9",       3, "0,1",       {47, 83, 119},   {{11970, 0, 47880, 254672, 0, 0, 0, 5, kRestM9, 2}}, 1},  // its magazine, its hammer
+    // The M40A5 (src/m40a5rows.h: Night Shift's, from the game's own files, its palette the skeleton at rest): frame bone 3; its bolt (1) and its magazine
+    // (2) left out. Its body alone: the piece round its fore-end, its night scope and its silencer are draws of their own.
+    {"m40a5",    3, "1,2",       {48, 95, 413},   {{14127, 0, 64044, 279936, 0, 0, 0, 4, kRestM40a5, 1}}, 1},  // its bolt, its magazine
 };
 
 inline const Recipe* Find(const char* name) {
@@ -187,6 +198,14 @@ inline const Recipe* Find(const char* name) {
             if (!std::strcmp(r.name, name))
                 return &r;
     return nullptr;
+}
+
+// A shape's grid the recipe's (within kCellsApart each way, its cell the row's): false, a file made by an older row, another pose or another mesh.
+inline bool GridIs(const Recipe& r, const int* n, float cell) {
+    for (int k = 0; k < 3; ++k)
+        if (n[k] - r.cells[k] > kCellsApart || r.cells[k] - n[k] > kCellsApart)
+            return false;
+    return cell - r.cell < 1e-6f && r.cell - cell < 1e-6f;
 }
 
 // tools/gunshape.exe's arguments after the dump folder, the file and the cell: "<count>[@start] <frame bone> <bones left out>", and for a gun in

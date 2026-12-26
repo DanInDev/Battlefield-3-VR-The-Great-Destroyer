@@ -2,13 +2,13 @@
 // The game's own pause menu from the controllers. BF3 opens it with Escape, and no control of the mod's pressed Escape (keybind.h: never sent for one of the
 // player's actions), so in the headset the menu (GAME MENU: RETURN TO GAME, LOAD LAST CHECKPOINT, RESTART MISSION, OPTIONS, EXIT TO MENU, QUIT) was out of
 // reach: the owner, 2026-12-02, told to use the pause menu, pressed the Steam button looking for it and opened SteamVR's menu 16 times (4.7 minutes
-// without his hands). B only opens and closes it: a row is chosen with the mouse, or the arrow keys and Enter (nothing of the mod's picks one; the right
-// trigger is still the mouse's left button, so a pull with the menu up clicks wherever the game's pointer is).
+// without his hands). B held only opens and closes it: a row is chosen with the sticks and A (menunav.h), the mouse or the keyboard; the right trigger
+// is still the mouse's left button, so a pull with the menu up clicks wherever the game's pointer is.
 //
 // B held kHoldMs: Escape tapped (held kTapMs, then let go). Again, the same: Escape closes the menu (the game's RETURN TO GAME). B on the right hand, on every
 // controller the mod binds with one: the Steam Frame (A, B, X, Y all on its right hand), the Quest 3 and 2 (A and B on the right), the Index (its right
-// B), the Touch layout's others (the Reverb G2, the Vive Cosmos and Focus 3, the Pico 4); not the Vive's wands nor Windows Mixed Reality's (no B: the
-// keyboard's Escape there). B presses nothing by itself since 2026-11-05 (its crouch went to the right stick and the head; weapon.txt "slotkeys 1", off
+// B), the Touch layout's others (the Reverb G2, the Vive Cosmos and Focus 3, the Pico 4); not the Vive's wands (no B, and no button free: the
+// keyboard's Escape there); Windows Mixed Reality's right trackpad's click, which does nothing in play, is held for it instead (input.cpp). B presses nothing by itself since 2026-11-05 (its crouch went to the right stick and the head; weapon.txt "slotkeys 1", off
 // by default, gives it the knife on a tap and the claymore at 0.7 s held), so a hold of a second and a half is a deliberate press: nothing in play holds
 // it. Once a hold: B must be let go before the next.
 // Never sent: with bf3's window not in front (the keys go to whatever is in front), while a quick-time event is live (a trigger awaited, a fist fight,
@@ -30,7 +30,7 @@ constexpr unsigned long long kHoldMs = 1500;  // B held this long (the recenter'
 constexpr unsigned long long kTapMs = 100;    // Escape held this long (the game reads its keys once a frame of its own: a press let go at once can be missed)
 constexpr uint8_t kScanEscape = 0x01;         // Escape's scan code (DIK_ESCAPE)
 
-enum class Why : uint8_t { kNone, kOff, kBehind, kQuickTime, kPrompt, kScene, kTaken, kModifier };
+enum class Why : uint8_t { kNone, kOff, kBehind, kQuickTime, kPrompt, kScene, kTaken, kModifier, kTrigger, kHand, kHurt };  // (the last three: pauseguard.h)
 
 // A key that makes Escape Windows' own rather than the game's (DirectInput codes, as keybind.h has them: extended keys over 0x80): Left and Right
 // Ctrl (Ctrl+Esc, the Start menu), Left and Right Alt (Alt+Esc, the next window to the front), the Windows keys.
@@ -47,6 +47,7 @@ struct In {
     bool prompt = false;     // a scripted prompt the game targets now, or the knife's prompt on Fire
     bool scene = false;      // a scripted scene: the game draws from its own camera
     bool taken = false;      // this hold of B already pressed something else (slotkeys' claymore)
+    Why careful = Why::kNone;  // pauseguard.h's: a fight, by the triggers, the hand or the game's blur (kNone: none)
     bool modifier = false;   // a Ctrl, Alt or Windows key down (Modifier: one the mod holds, the real crouch's Left Ctrl; or the keyboard's)
 };
 
@@ -92,7 +93,7 @@ inline Out Step(State& s, const In& in) {
                 : in.scene     ? Why::kScene
                 : in.taken     ? Why::kTaken
                 : in.modifier  ? Why::kModifier
-                               : Why::kNone;
+                               : in.careful;
     if (o.refused == Why::kNone && !s.escDown) {
         s.escDown = true;
         s.escUntil = in.nowMs + kTapMs;
@@ -126,6 +127,9 @@ inline const char* WhyWord(Why w) {
     case Why::kModifier:
         return "Ctrl, Alt or a Windows key is down (the real crouch holds the game's crouch key, Left Ctrl, while your head is low): Escape with it is "
                "Windows' own (Ctrl+Esc its Start menu, Alt+Esc another window), never sent; stand up, or crouch with the stick, and hold B again";
+    case Why::kTrigger: return "a trigger was just pulled: an accident, by the looks of it";
+    case Why::kHand: return "the hand holding B moves fast: an accident, by the looks of it";
+    case Why::kHurt: return "the game's picture is blurred, by fire or a blast: an accident, by the looks of it";
     default: return "nothing";
     }
 }

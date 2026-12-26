@@ -15,7 +15,7 @@ suppressor, the Kobra on its side mount and a weapon light. It is the gun of the
 | What | weapon.txt | Default | What it changes |
 |---|---|---|---|
 | The Kobra's marks at the game's own projection (K1) | `kobrafov 15` puts the old size back | **on** | every gun's Kobra marks 17 % smaller (reach 0.0284 to 0.0236 of slope): the game draws them at 6.314 (FOV 18), the bake had 7.596 (FOV 15). `kobrafov 15` draws them as before, for K1's comparison film and as the way back should it fail (section 1) |
-| The AKS-74u's Kobra on its own line | `kobraline 1` | off | the gun aims along the line the game's zoom looks through the Kobra (0.132 degrees above its z, not the irons' 0.42); the lens and its marks along it; the marks baked from that gun's own zoomed eye; recoil's eye at z 0.072. Off, its rounds land 4.5 mrad (23 cm at 50 m) higher against the reticle than in the game |
+| The AKS-74u's Kobra on its own line | `kobraline 1` | off | the gun aims along the line the game's zoom looks through the Kobra (0.132 degrees above its z, not the irons' 0.42); the lens and its marks along it; the marks baked from that gun's own zoomed eye; recoil's eye at z 0.072. Off, its rounds land 4.5 mrad (23 cm at 50 m) higher against the reticle than in the game. Since 2026-12-16 the same word has the AS Val's Kobra (measured) and the AK-74M's (worked out): their marks at the game's size (section 2) |
 | The RX01's dot on the G3A3 | `rx01lens 1` | off | the G3A3's RX01 gets its lens and red dot (measured, R3); off, it's refused as before |
 | The suppressor | `suppressor 1` | off | the AKS-74u's muzzle at the suppressor's front (z 0.8532, 14.3 cm on) for the smoke's place and moved region and the bullets' start; the tube in the gun's hull, its front face first (never the gun's box: the hands' near-the-gun zone stays as it is); let go of, it never rests on its back on the Kobra (rolled onto its side: the second session's drop lay so, section 3) |
 | The weapon light | none | - | research and a plan only (section 4) |
@@ -50,9 +50,9 @@ align it in turn: `aligneye.ps1 ... -EyeX -0.064`. Every "the marks in the glass
   4 % is the AKS-74u's own, not an error of the row; it is under the runbook's 4 % line; and the AKS-74u's own numbers go into its own row (section 2),
   where its marks are baked from them exactly. Other guns keep the 2026-11-05 eye until each is measured (a `glassdump` zoomed through its Kobra).
 - **Open:** the game has two Kobra reticles. The AKS-74u, G3A3, M416 and M240 blueprints name `kobra_reticule_1p_mesh` (the very bytes of
-  `build\mesh_18_0_*`, which the bake uses); the M249's names `kobra_reticule_small_1p_mesh`, whose bars reach 3.4 mm against 4.3 mm. The blueprints of
-  the other Kobra guns aren't in `build\gamedata`: a held gun whose socket names the small one would show the big one's marks, about 29 % too large.
-  Check each gun's socket (its `Asset1pzoom`) when it gets a measured line.
+  `build\mesh_18_0_*`, which the bake uses), and so do the AK-74M's, the AN-94's and the AS Val's (read 2026-12-16); the M249's names
+  `kobra_reticule_small_1p_mesh`, whose bars reach 3.4 mm against 4.3 mm. The blueprints of the other Kobra guns aren't read: a held gun whose socket
+  names the small one would show the big one's marks, about 29 % too large. Check each gun's socket (its `Asset1pzoom`) when it gets a line.
 - **The way back, `kobrafov 15`** (`src\kobrafov.h`): the marks as baked before, made again from today's times 7.596 / 6.314 (the bake is linear in
   that number), within 1.2e-5 of slope of the old file's (aks74uattachtest a11); any other number or no line: the game's 6.314. A gun on its measured
   line (`kobraline 1`) keeps that line's own marks either way. K1 is the only default this branch changes, and no film has shown it yet: the word keeps
@@ -118,7 +118,7 @@ With the Kobra drawn on the AKS-74u in a hand (its body 6492/210 seen within 2 f
 Nobody in the headset, the AKS-74u with its Kobra in hand (Uprising from the stab on; the save `build\saves\up_SaveAfterSneak_2026-12-02` is the door's,
 before the stab):
 
-1. weapon.txt `kobraline 1`; the log says `Held gun: a Kobra on a gun with its line measured ...` once, and with `heldlog 1` zoomed nothing else
+1. weapon.txt `kobraline 1`; the log says `Held gun: a Kobra on a gun with a line of its own ...` once, and with `heldlog 1` zoomed nothing else
    changes (the game's own zoom is untouched).
 2. Stills (burstnow) with the RIGHT eye on the lens's axis: `build\guntools\aligneye.ps1 -Y 0.1087 -Z 0.072` (with `kobraline 1` the axis runs through
    the glass's middle, (0 0.1094 0.3770) on the frame, rising 0.00231 a metre toward the muzzle: 0.1087 at the eye's z; the game's own eye, 0.109, is
@@ -132,6 +132,23 @@ before the stab):
    rounds at a wall 50 m out, once with `kobraline 0` (expected about 25 cm over the bars' top: 23 cm over where the game puts them) and once with
    `kobraline 1` (on the bars' top).
 4. The never-break list, 72 frames a second.
+
+### The same word on two more guns (2026-12-16, not filmed)
+
+`src\sightlines.h` has a Kobra row for the AS Val and the AK-74M too. On both the line is the gun's own (to 0.006 degrees on the AS Val, 0.04 on the
+AK-74M: 3.6 cm at 50 m); what changes is the marks' size, which is each gun's own zoomed eye's distance from them:
+
+- **The AS Val** (Dima's, Comrades; only with "asval 1"), MEASURED 2026-12-12 (`build\survey\ASVal_zoom2.txt`): the eye (0.000 0.104 0.153) on the
+  frame, level; the marks' eye (0.0001 0.0402 -0.5849), projection 6.314, red. Every gun's marks (the AN-94's eye, 0.4236 behind them) are **1.38
+  times** too big on it: the bars 47.0 mrad end to end against 34.1.
+- **The AK-74M** (Comrades' upper office's, and drops on many levels), MEASURED 2026-12-16 (`build\survey\ak74m_Kobra_glass.txt`; worked out from its
+  blueprint first, 0.2 mm out: `g3a3-sights.md`, "The zoomed eye worked out from the game's data"): the eye (0.000 0.107 0.114) on the frame, its forward
+  (-0.0002 0.0002 1); the marks' eye (0.0000 0.0401 -0.5745), projection 6.314, red. Every gun's marks are **1.36 times** too big there (34.7 mrad).
+
+Film: the right eye on the line (`aligneye.ps1 -Y 0.104 -Z 0.153` on the AS Val, `-Y 0.107 -Z 0.114` on the AK-74M), `kobraline 0` and `1`: the bars end
+to end about 42.6 px with `0`, with `1` 30.9 on the AS Val and 31.4 on the AK-74M (906.2 pixels per unit of tangent), the bars' foot at the glass's
+middle either way.
+`tools\sightrowstest.cpp` s3 holds both rows.
 
 ## 3. The suppressor: `suppressor 1`
 
@@ -245,6 +262,14 @@ points run out on another gun, that check shows what is lost). A friendly's (Cam
 6. The never-break list, 72 frames a second.
 
 ## 4. The weapon light (research only; nothing built)
+
+**The laser's dot took another way (2026-12-09, lane-laserdot-1209): docs/research/laser-dot.md.** The game's light isn't moved: the mod draws its
+own dot where the held gun's beam meets the world, in each eye by its own depth, and skips the game's (or switches it off in its data), behind
+weapon.txt `laserdot`, off by default. The flashlight below is still the game's, at the game's gun; the plan for A stands for it.
+
+**Built 2026-12-21 (lane-scopes-1221), offline only: `lightmove 1`, off by default (docs/research/laser-dot.md section 17).** It's way A, without the
+search of steps 1 to 3: the game asks for each first-person light's place every frame with a transform it makes for it, and the mod gives the held
+gun's instead. Step 5's films are still to do.
 
 ### What it is
 

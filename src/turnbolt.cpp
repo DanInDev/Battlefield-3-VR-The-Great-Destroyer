@@ -98,6 +98,8 @@ Result Update(const Frame& f) {
     }
     float hand[3];
     ToFrame(f.gunPose, f.hand, hand);
+    if (f.magazine < 0)
+        g_roundUp = false;  // (the magazine out: the round it had lifted goes with it, as the count has it)
     // The other hand while one has it: nothing (the module serves the hand that has the knob till it's let go of).
     if (g_held && side != g_side) {
         Result r = State(f.gun);
@@ -152,7 +154,8 @@ Result Update(const Frame& f) {
             ev.thrownWhat = g_chamber;
             g_chamber = Chamber::kEmpty;
         }
-        if (wasBack < gun.feedFrom && g_back >= gun.feedFrom && g_chamber == Chamber::kEmpty && !g_roundUp && f.magazine > 0) {
+        // (Not only as it passes: a magazine put in with the bolt already back feeds too.)
+        if (g_back >= gun.feedFrom && g_chamber == Chamber::kEmpty && !g_roundUp && f.magazine > 0) {
             g_roundUp = true;
             ev.fed = true;
         }

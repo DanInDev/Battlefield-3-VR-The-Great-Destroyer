@@ -57,6 +57,22 @@
 //  22  the hold's rest after firing (kHoldAfterFire; its F5) and the box's side through a walk's bob (kSideBack; its F4): quick taps 250 to 1000 ms apart,
 //      from the second on within a degree now (as it was, over 3 degrees in most taps 400 ms apart and more); a bob of 1.4 degrees at 1.8 Hz across level
 //      inside a search's hold: the side never flipped (as it was, 0.02: 36 times)
+//  23 to 29: weapon.txt "aimslots", the look's other slots wherever they lie and a look written that the game doesn't read (the plays: tools/slotplay.h)
+//  23  LookApart, LookRing and LooksSeen at their edges: across the wrap, a pause, a look not finite, the same look counted once
+//  24  Sisters: a slot 0x50EE80 from the one found, its first word another gun's (2026-12-16 12:07:52), taken in at the third look it's seen following at
+//      and not before; never a slot of an earlier life, a float that matches once, a pointer before nulls; let go of with its page, its nulls or its first
+//      word; another soldier, another slot found, the set full, one known beside the slot found. With one look enough the dead slot would be written, with
+//      the found slot's first word asked for the true one never
+//  25  HuntPlan and HuntNow: nothing ever found for ten minutes: four looks through memory, one more after each change of gun, 3 s apart at the least; none
+//      with enough known, in a scene, level, turning
+//  26  four guns, the other three's slots far off and three dead ones at the same look, 30 to 144 frames a second at five phases of the game's ticks: all
+//      three taken in, no write elsewhere, the play as with every slot known from the start; with the word at 0 the game stays where it was
+//  27  the freezes of the logs (12:08:53 and 12:11:03 of 2026-12-16, the knife of 2026-12-02, the Javelin of 2026-12-09, the owner's swing of 2026-11-19, a
+//      shot and then the look held, a stick's turn): each noticed once, 0.3 to 0.5 s after the hand is a degree off, and looked for again; with 0 never
+//  28  none noticed where there's none, and every write as with the word at 0: (a) recoil, fast turns, scenes that turn or hold the look, the train, the
+//      AT4's raise, the pitch's limits, a still hand, a grenade's 0.46 s, a hand-over, a launcher's sway; the rule broken three ways sees one in each; (b)
+//      24 fights of two minutes; (c) a grenade held 1.5 s with no slot known costs a search
+//  29  broken inputs; a frame's time with 16 places waiting
 // Usage: aimrulestest
 // The exit code is the number of failed checks.
 
@@ -69,11 +85,13 @@
 #include <cstdio>
 #include <cstring>
 #include <deque>
+#include <functional>
 #include <limits>
 #include <random>
 #include <vector>
 
 #include "../src/aimrules.h"
+#include "slotplay.h"
 
 namespace {
 
@@ -566,6 +584,477 @@ ProbeRun RunProbe(float learnedMin, float wanted, float clamp, bool copyOver, fl
     }
     return out;
 }
+
+// ---- 23 to 29: the look's other slots, and a look the game doesn't read (weapon.txt "aimslots"; tools/slotplay.h: the game and the mod about them) ----
+using slotplay::Dice;
+using slotplay::Look;
+using slotplay::Turned;
+
+// Made-up memory in blocks of 0x40 (a word never set isn't there to read).
+struct Words {
+    struct Block {
+        uintptr_t at = 0;
+        uint32_t word[16] = {};
+        uint32_t set = 0;
+    };
+    std::vector<Block> blocks;
+    Block* Of(uintptr_t at) {
+        for (Block& b : blocks)
+            if (b.at == (at & ~uintptr_t{0x3F}))
+                return &b;
+        return nullptr;
+    }
+    bool Read(uintptr_t at, void* out, size_t size) {
+        for (size_t k = 0; k < size / 4; ++k) {
+            const uintptr_t a = at + k * 4;
+            const Block* b = Of(a);
+            if (!b || !(b->set >> ((a >> 2) & 15) & 1))
+                return false;
+            std::memcpy(static_cast<uint8_t*>(out) + k * 4, &b->word[(a >> 2) & 15], 4);
+        }
+        return true;
+    }
+    float Float(uintptr_t at) {
+        float v = 0.0f;
+        Read(at, &v, 4);
+        return v;
+    }
+    void SetWord(uintptr_t at, uint32_t v) {
+        Block* b = Of(at);
+        if (!b)
+            blocks.push_back({at & ~uintptr_t{0x3F}}), b = &blocks.back();
+        b->word[(at >> 2) & 15] = v, b->set |= 1u << ((at >> 2) & 15);
+    }
+    void Set(uintptr_t at, float v) {
+        uint32_t bits = 0;
+        std::memcpy(&bits, &v, 4);
+        SetWord(at, bits);
+    }
+    void MakeSlot(uintptr_t at, float yaw, float pitch, uint32_t pointer) {
+        SetWord(at - 0xC, pointer);
+        SetWord(at - 8, 0), SetWord(at - 4, 0), SetWord(at + 4, 0), SetWord(at + 8, 0);
+        Set(at, yaw), Set(at + 0xC, pitch);
+    }
+    void Gone(uintptr_t at) {  // (its page given back)
+        if (Block* b = Of(at))
+            b->set = 0;
+    }
+};
+// The slots of 2026-12-16 12:07:52: the one found, then the one read after the switch and the two beside that one; each with its own weapon's first word.
+constexpr uintptr_t kFoundSlot = 0xE75FCE8C, kOtherSlots[3] = {0xE70EE00C, 0xE70EDFCC, 0xE70EDF8C};
+constexpr uint32_t kFirstWords[4] = {0xE85AFEA0, 0xE843F6F0, 0xE84135C0, 0xE8BDC110};
+constexpr Look kSwitchLook = {1.5354f, -0.1745f};  // where the hand stood at both switches of that day
+
+// The watch fed by hand, 72 frames a second: the found slot's look each frame (read, written and the weapon camera's alike), whatever the test keeps about it.
+struct Fed {
+    Words m;
+    aimrules::SlotsWatch w;
+    aimrules::SlotsFrame f;
+    std::vector<uintptr_t> known, taken, lost;
+    Fed() {
+        f.found = kFoundSlot, f.soldier = 0x4000, f.serial = 1, f.find = 1;
+        f.gun = f.provedWith = 0x7000000;
+        f.haveCamera = f.build = true;
+        f.now = 5000000;
+    }
+    bool Step(Look look) {
+        f.now += 14;
+        f.yaw = f.cameraYaw = look.yaw, f.pitch = f.cameraPitch = look.pitch;
+        const bool unread = aimrules::SlotsStep(
+            w, f, [this](uintptr_t at, uint32_t* words) { return m.Read(at - 0xC, words, 28); },
+            [this](uintptr_t at) { return std::find(known.begin(), known.end(), at) != known.end(); },
+            [this](const aimrules::Sisters::Place& p) { taken.push_back(p.at); }, [this](const aimrules::Sisters::Place& p) { lost.push_back(p.at); });
+        f.wrote = true, f.wroteYaw = look.yaw, f.wrotePitch = look.pitch;
+        return unread;
+    }
+    // So many frames at one look, the places in `with` the game's: at it too.
+    void Rest(Look look, int frames, const std::vector<uintptr_t>& with) {
+        for (int k = 0; k < frames; ++k) {
+            for (const uintptr_t at : with)
+                m.Set(at, look.yaw), m.Set(at + 0xC, look.pitch);
+            Step(look);
+        }
+    }
+    bool Taken(uintptr_t at) const { return std::find(taken.begin(), taken.end(), at) != taken.end(); }
+    bool Waits(uintptr_t at) const {
+        for (int k = 0; k < w.sisters.count; ++k)
+            if (w.sisters.place[k].at == at)
+                return true;
+        return false;
+    }
+};
+
+// A play with so many weapons carried, a slot each; the others known to the mod (written as those beside the one found are) or not.
+slotplay::Play<Words> MakePlay(Words& memory, int carried, bool known) {
+    slotplay::Play<Words> play(memory);
+    play.slots = {kFoundSlot};
+    memory.MakeSlot(kFoundSlot, 0.0f, 0.0f, kFirstWords[0]);
+    for (int k = 1; k < carried; ++k) {
+        play.slots.push_back(kOtherSlots[k - 1]);
+        memory.MakeSlot(kOtherSlots[k - 1], 0.0f, 0.0f, kFirstWords[k]);
+        if (known)
+            play.beside.push_back(kOtherSlots[k - 1]);
+    }
+    play.found = kFoundSlot;
+    play.row = known;
+    play.carried = carried;
+    return play;
+}
+
+// A hand going from one look to the next: each step's time (ms) and the look from then on (degrees from the first one), got to over `over` ms.
+struct Step {
+    double ms, yaw, pitch;
+};
+std::function<Look(double)> Steps(Look from, std::vector<Step> steps, double over = 40.0) {
+    return [from, steps, over](double ms) {
+        double yaw = 0.0, pitch = 0.0;
+        for (const Step& s : steps) {
+            const double part = std::clamp((ms - s.ms) / over, 0.0, 1.0);
+            yaw += (s.yaw - yaw) * part, pitch += (s.pitch - pitch) * part;
+        }
+        return Turned(from, yaw, pitch);
+    };
+}
+// The gun in hand: the first till `ms`, then slot `to` (the first again from `backAt` on, 0: never).
+std::function<int(double)> Switch(double ms, int to = 1, double backAt = 0.0) {
+    return [=](double t) { return t >= ms && !(backAt > 0.0 && t >= backAt) ? to : 0; };
+}
+// When the hand is first a degree and more from where it stood at `ms`.
+double FirstOff(const std::function<Look(double)>& hand, double ms, double most) {
+    const Look at = hand(ms);
+    for (double t = ms; t < most; t += 1.0)
+        if (const Look h = hand(t); aimrules::LookApart(h.yaw, h.pitch, at.yaw, at.pitch) >= aimrules::kOneDegree)
+            return t;
+    return most;
+}
+
+// The freezes of the logs, each the gun changed at 2000 ms and the slot then read known to nobody: what the hand asked for, what the game did.
+struct Freeze {
+    const char* name;
+    double ms;  // how long it lasted in the game (2000 ms before it too)
+    std::function<Look(double)> hand;
+    std::function<void(double, Look&)> camera, game;
+    std::vector<double> shots;
+    bool armed;         // a gun in hand (the knife: none)
+    double between[2];  // noticed between these (0, 0: 0.3 to 0.5 s after the hand is first a degree off)
+    int scripted = 0;   // scripted moments before it
+};
+std::vector<Freeze> Freezes() {
+    std::vector<Freeze> all;
+    // 2026-12-16, the switch of 12:08:53.826, over at 12:09:11.137: the hand still 3.05 s, then the pitch 14 degrees up and 2 degrees of yaw a second to 8.
+    all.push_back({"12:08:53", 17300.0, Steps(kSwitchLook, {{5050, -2, 14}, {6150, -4, 14}, {7150, -6, 14}, {8150, -8, 14}}), {}, {}, {}, true, {}});
+    // 2026-12-16, the switch of 12:11:03.694, over at 12:11:52.930: the same steps from 3.25 s on, the hand thrown about by a burst (12:11:17 to 21), back where
+    // it was by 12:11:28, the pitch alone off at 12:11:42, 90 degrees at 12:11:50.654.
+    all.push_back({"12:11:03", 49200.0,
+                   Steps(kSwitchLook, {{5250, -2, 14}, {6250, -4, 14}, {7250, -6, 14}, {8250, -8, 14}, {15300, -5, 27}, {16300, -6, 20}, {17300, -2, 24}, {19300, -8, 14},
+                                       {22300, -6, 14}, {24300, -4, 14}, {25500, -2, 14}, {26300, 0, 0}, {40300, 0, 14}, {41300, 0, 0}, {48900, 90, 0}}),
+                   {}, {}, {}, true, {}});
+    // That pitch alone (12:11:42.398: the yaw 1.5354 as held, the pitch 0.0698 for -0.1745), with nothing before it.
+    all.push_back({"the pitch alone", 9000.0, Steps(kSwitchLook, {{3000, 0, 14}}), {}, {}, {}, true, {}});
+    // 2026-12-02 19:35:47.790 (bf3vr_1202og_final.log): the knife drawn, the look held at 4.7872, -0.2618 to the bit; still 4.4 s, then swept 8 degrees to
+    // either side at that pitch, over 10 from 19:36:20.992 on. No gun in hand: the first jump over 10 degrees was taken for a scripted moment.
+    all.push_back({"the knife", 46000.0,
+                   [](double ms) {
+                       const double t = (ms - 6400.0) / 1000.0;
+                       return Turned({4.7872f, -0.2618f}, t < 0.0 ? 0.0 : (t < 28.0 ? 8.0 : 25.0) * std::sin(2.0 * 3.14159265 * 0.25 * t), 0.0);
+                   },
+                   {}, {}, {}, false, {}});
+    // 2026-12-09 06:38:57.331: the Javelin taken, the look held at pitch -0.5796 to the bit, its weapon camera swaying up to 0.6 degrees about it; the hand 13
+    // and 14.4 degrees off, taken for a scripted moment for 13 s.
+    all.push_back({"the Javelin", 15000.0, Steps({2.0f, -0.5796f}, {{2600, 3, 1}, {3000, 13, 2}, {3600, 14.4, 2}}),
+                   [](double ms, Look& c) {
+                       c.yaw += 0.6f * aimrules::kOneDegree * static_cast<float>(std::sin(ms / 400.0));
+                       c.pitch += 0.4f * aimrules::kOneDegree * static_cast<float>(std::sin(ms / 630.0));
+                   },
+                   {}, {}, true, {}});
+    // 2026-11-19 01:01:08.949 (the owner's play): the hand 11.1 degrees off 0.37 s after the switch and 24.4 after 0.47 s, taken for a scripted moment.
+    all.push_back({"the owner's swing", 4600.0, Steps({6.0907f, -0.0602f}, {{2290, 24.4, 0}}, 180.0), {}, {}, {}, true, {2500.0, 2800.0}});
+    // 2026-12-09 06:36:35.278, the 870 to the M4A1: a shot 0.9 s after the switch kicks the held look up a degree, which settles half a degree a second.
+    all.push_back({"a shot, then held", 8300.0, Steps({3.2f, -0.21f}, {{2500, 0.6, 0}, {3600, 4, -1}, {4200, 9, -2}, {5200, 6, 1}, {6200, -5, 2}}, 300.0), {},
+                   [](double ms, Look& look) {
+                       if (ms >= 2900.0 && ms < 2900.0 + slotplay::kTick)
+                           look.pitch += 1.0f * aimrules::kOneDegree;
+                       else if (ms >= 2900.0 && ms < 5000.0)
+                           look.pitch -= 0.5f * aimrules::kOneDegree / 30.0f;
+                   },
+                   {2895.0}, true, {3700.0, 4500.0}});
+    // A hand at rest since the switch, then 45 degrees in one frame by the stick: a gun in hand; and nothing (the knife), where one such jump is enough for a
+    // scripted moment: noticed as soon as the look's written again, 1.5 s later.
+    all.push_back({"a stick's turn", 9000.0, Steps(kSwitchLook, {{3000, 45, 0}}, 0.001), {}, {}, {}, true, {}});
+    all.push_back({"... the knife in hand", 9000.0, Steps(kSwitchLook, {{3000, 45, 0}}, 0.001), {}, {}, {}, false, {4700.0, 5200.0}, 1});
+    return all;
+}
+slotplay::Out RunFreeze(const Freeze& freeze, double fps, double phase, bool on) {
+    Words memory;
+    slotplay::Play<Words> play = MakePlay(memory, 2, false);
+    play.on = on;
+    play.script.fps = fps, play.script.phase = phase;
+    play.script.ms = freeze.ms;
+    play.script.hand = freeze.hand;
+    play.script.gun = Switch(2000.0);
+    play.script.camera = freeze.camera;
+    play.script.game = freeze.game;
+    play.script.shots = freeze.shots;
+    if (!freeze.armed)
+        play.script.armed = [](double) { return false; };
+    return play.Run();
+}
+
+// Play that is no freeze, or one nobody may act on (28): the slots known or not, the gun's switches, what the game does to the look itself.
+enum class Broken { kNone, kNoChange, kNotFollowed, kAnyLook };  // FreezeWatch without: its change of gun; "seen followed ends it"; the look of the change
+struct Calm {
+    const char* name;
+    bool known;  // every slot written
+    slotplay::Script script;
+    std::function<void(double, slotplay::Play<Words>&)> before = {};
+    Broken breaks = Broken::kNone;  // the rule without this notices a freeze here
+};
+// Recoil as the game makes it: at the tick after each round the look kicked 0.1 to 0.4 degrees up and up to 0.15 aside, the weapon camera up to 3 degrees
+// more off it, gone within a quarter of a second.
+std::function<void(double, Look&)> Kicks(std::vector<double> shots) {
+    return [shots](double ms, Look& look) {
+        for (size_t k = 0; k < shots.size(); ++k)
+            if (shots[k] <= ms && shots[k] > ms - slotplay::kTick) {
+                look.pitch += static_cast<float>(0.1 + 0.3 * Dice(static_cast<uint32_t>(k))) * aimrules::kOneDegree;
+                look.yaw += static_cast<float>(0.3 * Dice(static_cast<uint32_t>(k) + 7777u) - 0.15) * aimrules::kOneDegree;
+            }
+    };
+}
+std::function<void(double, Look&)> CameraKicks(std::vector<double> shots) {
+    return [shots](double ms, Look& camera) {
+        double up = 0.0, aside = 0.0;
+        for (size_t k = 0; k < shots.size(); ++k)
+            if (shots[k] <= ms && shots[k] > ms - 250.0) {
+                const double left = 1.0 - (ms - shots[k]) / 250.0;
+                up += 1.4 * left, aside += (1.2 * Dice(static_cast<uint32_t>(k) + 99u) - 0.6) * left;
+            }
+        camera.pitch += static_cast<float>(std::min(up, 3.0)) * aimrules::kOneDegree;
+        camera.yaw += static_cast<float>(std::clamp(aside, -2.0, 2.0)) * aimrules::kOneDegree;
+    };
+}
+std::vector<double> Burst(double from, double to, double aSecond) {
+    std::vector<double> shots;
+    for (double t = from; t < to; t += 1000.0 / aSecond)
+        shots.push_back(t);
+    return shots;
+}
+std::vector<Calm> CalmPlays() {
+    std::vector<Calm> all;
+    const std::vector<double> burst = Burst(2300.0, 6000.0, 13.0);
+    slotplay::Script s;
+    // Recoil: 13 rounds a second from 0.3 s after a switch on, the hand about still; then one tracking meanwhile.
+    s.ms = 8000.0, s.gun = Switch(2000.0), s.shots = burst, s.game = Kicks(burst), s.camera = CameraKicks(burst);
+    s.hand = [](double ms) { return Turned(kSwitchLook, 0.15 * std::sin(ms / 60.0), 0.1 * std::sin(ms / 47.0)); };
+    all.push_back({"recoil, the hand still", true, s});
+    s.hand = [](double ms) { return Turned(kSwitchLook, 12.0 * std::sin(ms / 500.0), 3.0 * std::sin(ms / 700.0)); };
+    all.push_back({"recoil, tracking", true, s});
+    // The hand let down 1.3 degrees after the switch, each round kicking the look back up onto that of the switch, the same each time, the weapon camera there.
+    s.camera = {}, s.hand = Steps(kSwitchLook, {{2060, 0, -1.3}});
+    s.game = [burst](double ms, Look& look) {
+        for (const double shot : burst)
+            if (shot <= ms && shot > ms - slotplay::kTick)
+                look.pitch += 1.3f * aimrules::kOneDegree;
+    };
+    all.push_back({"recoil, each kick back to the switch's look", true, s});
+    // Fast turns from the switch on: 120 degrees to and fro, up to 1000 degrees a second, the game's copies 8 ms after its read; quick small shakes.
+    s = {};
+    s.ms = 8000.0, s.gun = Switch(2000.0), s.tickWork = 8.0;
+    s.hand = [](double ms) { return Turned(kSwitchLook, ms < 2000.0 ? 0.0 : 60.0 * std::sin((ms - 2000.0) / 60.0), 0.0); };
+    all.push_back({"fast turns", true, s});
+    s.hand = [](double ms) { return Turned(kSwitchLook, ms < 2000.0 ? 0.0 : 3.0 * std::sin((ms - 2000.0) / 70.0), 0.0); };
+    all.push_back({"quick shakes about the switch's look", true, s});
+    // Comrades' fight of 2026-12-16 05:40:25: the scene takes the gun (the hands' slot, no gun in hand) and 0.6 s later turns the look itself, 2, 5, 9.6 and
+    // then 29.3 degrees off and level, for 5 s; the gun back, the look left to the hand. Every slot known, as that day (3 beside it), the hand moving; and none
+    // known, the hand still as it was.
+    for (const bool known : {true, false}) {
+        s = {};
+        s.ms = 12000.0, s.gun = Switch(2000.0, 1, 7800.0), s.armed = [](double ms) { return ms < 2000.0 || ms >= 7800.0; };
+        s.hand = [known](double ms) { return Turned({0.7926f, -0.2618f}, !known || ms < 2000.0 ? 0.0 : 4.0 * std::sin((ms - 2000.0) / 900.0), 0.0); };
+        s.game = [](double ms, Look& look) {
+            if (ms < 2600.0 || ms >= 7700.0)
+                return;
+            const double part = std::min(1.0, (ms - 2600.0) / 170.0);
+            look = Turned({0.7926f, -0.2618f}, 29.3 * part * part, 15.0 * part);
+        };
+        all.push_back({known ? "a fight's scene, the slots known" : "a fight's scene, none known", known, s, {}, Broken::kAnyLook});
+    }
+    // A scene's turn with the gun in hand 1 s after a switch, the hand moving: 120 degrees over 0.5 s, held 3 s.
+    s = {};
+    s.ms = 9000.0, s.gun = Switch(2000.0);
+    s.hand = [](double ms) { return Turned(kSwitchLook, 6.0 * std::sin(ms / 800.0), 2.0 * std::sin(ms / 600.0)); };
+    s.game = [](double ms, Look& look) {
+        if (ms >= 3000.0 && ms < 6500.0)
+            look = Turned(kSwitchLook, 120.0 * std::min(1.0, (ms - 3000.0) / 500.0), 0.0);
+    };
+    all.push_back({"a scripted turn", true, s});
+    // The moving train, the AT4's raise, a seat (frames aim.cpp's WatchSlots excuses): the freeze's own pattern in them.
+    s = {};
+    s.ms = 8000.0, s.gun = Switch(2000.0), s.excused = [](double) { return true; };
+    s.hand = Steps(kSwitchLook, {{2500, 6, 0}, {4000, -7, 3}});
+    all.push_back({"the train, the AT4's raise, a seat", false, s});
+    // The AT4's raise on its own: the weapon camera up to 17 degrees off the look for 2 s, the look the one the game reads.
+    s = {};
+    s.ms = 8000.0, s.gun = Switch(2000.0);
+    s.hand = [](double ms) { return Turned(kSwitchLook, 1.5 * std::sin(ms / 400.0), 1.0 * std::sin(ms / 500.0)); };
+    s.camera = [](double ms, Look& camera) {
+        if (ms >= 2400.0 && ms < 4400.0)
+            camera.pitch += static_cast<float>(17.0 * std::sin((ms - 2400.0) / 2000.0 * 3.14159265)) * aimrules::kOneDegree;
+    };
+    all.push_back({"the weapon camera raised by a scene", true, s});
+    // A still hand (its tremor 0.2 degrees) for a minute after a switch to a slot nobody writes: nothing far enough off to say so, and nothing lost by it.
+    s = {};
+    s.ms = 62000.0, s.gun = Switch(2000.0);
+    s.hand = [](double ms) { return Turned(kSwitchLook, 0.1 * std::sin(ms / 60.0), 0.1 * std::sin(ms / 47.0)); };
+    all.push_back({"a still hand, the slot not known", false, s});
+    // A scene that holds the look 10 s with no switch before it: the hand 3 to 9 degrees off.
+    s = {};
+    s.ms = 14000.0;
+    s.hand = Steps(kSwitchLook, {{3000, 3, 0}, {5000, 9, 4}});
+    s.game = [](double ms, Look& look) {
+        if (ms >= 2500.0 && ms < 12500.0)
+            look = kSwitchLook;
+    };
+    all.push_back({"a scene holding the look, no switch", true, s, {}, Broken::kNoChange});
+    // ... with a switch before it at that very look, the look seen followed since.
+    s.gun = Switch(500.0);
+    s.hand = [](double ms) { return Turned(kSwitchLook, ms < 500.0 ? 0.0 : ms < 2400.0 ? 5.0 * std::sin((ms - 500.0) / 250.0) : ms < 5000.0 ? 4.0 : 9.0, 0.0); };
+    all.push_back({"a scene holding the look, the switch followed", true, s, {}, Broken::kNotFollowed});
+    // A scene that takes the look 6 degrees from where it stood at the switch and holds it there 5 s (under what's taken for a scene's turn, so nothing else tells
+    // of it), the hand still and then a little about.
+    s = {};
+    s.ms = 9000.0, s.gun = Switch(2000.0);
+    s.hand = [](double ms) { return Turned(kSwitchLook, ms < 4000.0 ? 0.0 : 1.5 * std::sin((ms - 4000.0) / 500.0), 0.0); };
+    s.game = [](double ms, Look& look) {
+        if (ms >= 2200.0 && ms < 7200.0)
+            look = Turned(kSwitchLook, 6.0 * std::min(1.0, (ms - 2200.0) / 150.0), 0.0);
+    };
+    all.push_back({"a scene holding another look after the switch", true, s, {}, Broken::kAnyLook});
+    // A scene with nothing in the hands that turns the look 40 degrees away for a second, back to where it stood at the switch, and holds it there 5 s: the mod
+    // writes again once it has been quiet 1.5 s, the hand 4 degrees off.
+    s = {};
+    s.ms = 10000.0, s.gun = Switch(2000.0), s.armed = [](double) { return false; };
+    s.hand = Steps(kSwitchLook, {{2700, 4, 0}});
+    s.game = [](double ms, Look& look) {
+        if (ms >= 2600.0 && ms < 8600.0)
+            look = Turned(kSwitchLook, ms < 3600.0 ? 40.0 : 0.0, 0.0);
+    };
+    all.push_back({"a scene back at the switch's look", true, s, {}, Broken::kNoChange});
+    // A scene that holds the look where it stood at the switch and leads the weapon camera itself, 6 degrees over it (a gun raised for him), the hand 3 off.
+    s = {};
+    s.ms = 9000.0, s.gun = Switch(2000.0);
+    s.hand = Steps(kSwitchLook, {{2300, 3, 0}});
+    s.game = [](double ms, Look& look) {
+        if (ms >= 2050.0 && ms < 8000.0)
+            look = kSwitchLook;
+    };
+    s.camera = [](double ms, Look& camera) {
+        if (ms >= 2050.0 && ms < 8000.0)
+            camera.pitch += 6.0f * aimrules::kOneDegree;
+    };
+    all.push_back({"a scene leading the weapon camera", true, s});
+    // The game's own limits of the pitch, the hand past them from before the switch on, its yaw still and then turning.
+    for (const double limit : {-70.0, -45.0, 45.0, 85.0}) {
+        s = {};
+        s.ms = 9000.0, s.gun = Switch(2000.0);
+        s.hand = [limit](double ms) { return Turned({2.0f, 0.0f}, ms < 5000.0 ? 0.0 : 25.0 * std::sin((ms - 5000.0) / 600.0), limit + (limit < 0.0 ? -6.0 : 4.0)); };
+        s.game = [limit](double, Look& look) {
+            const float most = static_cast<float>(limit) * aimrules::kOneDegree;
+            look.pitch = limit < 0.0 ? std::max(look.pitch, most) : std::min(look.pitch, most);
+        };
+        all.push_back({limit == -70.0 ? "the pitch's limit at -70" : limit == -45.0 ? "... at -45" : limit == 45.0 ? "... at 45" : "... at 85", true, s});
+    }
+    // A grenade thrown by its key (its own slot read for 0.46 s: bf3vr_1202s2_p5_before_relaunch.log 11:13:36.560), nobody writing it, the hand turning.
+    s = {};
+    s.ms = 8000.0, s.gun = Switch(2000.0, 1, 2460.0);
+    s.hand = [](double ms) { return Turned(kSwitchLook, 8.0 * std::sin(ms / 400.0), 0.0); };
+    all.push_back({"a grenade's 0.46 s", false, s});
+    // The runtime's menu closed just after a switch (a hand-over): the desktop's pointer turns the game's look 60 degrees and holds it there 0.4 s.
+    s = {};
+    s.ms = 8000.0, s.gun = Switch(2000.0);
+    s.hand = [](double ms) { return Turned(kSwitchLook, 4.0 * std::sin(ms / 700.0), 0.0); };
+    s.game = [](double ms, Look& look) {
+        if (ms >= 2600.0 && ms < 3000.0)
+            look = Turned(kSwitchLook, 60.0, 0.0);
+    };
+    all.push_back({"a hand-over's jump", true, s, [](double ms, slotplay::Play<Words>& p) { aimrules::NoteFocus(p.jumps, ms < 1000.0 || ms >= 2550.0, p.Clock(ms)); }});
+    // A launcher's sway: the weapon camera up to 0.6 degrees about a look that's followed.
+    s = {};
+    s.ms = 10000.0, s.gun = Switch(2000.0);
+    s.hand = [](double ms) { return Turned(kSwitchLook, 5.0 * std::sin(ms / 900.0), 2.0 * std::sin(ms / 1100.0)); };
+    s.camera = [](double ms, Look& camera) {
+        camera.yaw += 0.6f * aimrules::kOneDegree * static_cast<float>(std::sin(ms / 400.0));
+        camera.pitch += 0.4f * aimrules::kOneDegree * static_cast<float>(std::sin(ms / 630.0));
+    };
+    all.push_back({"a launcher's sway", true, s});
+    return all;
+}
+slotplay::Out RunCalm(const Calm& calm, double fps, double phase, bool on, Broken broken = Broken::kNone) {
+    Words memory;
+    slotplay::Play<Words> play = MakePlay(memory, 2, calm.known);
+    play.on = on;
+    play.script = calm.script;
+    play.script.fps = fps, play.script.phase = phase;
+    play.keepWrites = true;
+    play.before = [&calm, broken](double ms, slotplay::Play<Words>& p) {
+        if (calm.before)
+            calm.before(ms, p);
+        aimrules::FreezeWatch& w = p.watch.freeze;
+        if (broken == Broken::kNotFollowed)
+            w.followed = aimrules::LooksSeen{};
+        if (broken != Broken::kNoChange && broken != Broken::kAnyLook)
+            return;
+        const uintptr_t gun = w.gun;
+        if (gun && !w.armed)  // (as if the gun had changed long ago, every time)
+            w.gun = 1, w.Gun(gun, p.watch.ring, 1);
+        if (broken == Broken::kAnyLook)
+            w.atChange.Add(p.m.Float(p.found), p.m.Float(p.found + 0xC), p.Clock(ms));
+    };
+    return play.Run();
+}
+
+// A hand in a fight, two minutes of it: it sways and tracks, and about once a second flicks up to `most` degrees within 0.15 to 0.35 s; the pitch within 35
+// degrees of level.
+std::function<Look(double)> Fighting(uint32_t seed, double most) {
+    struct Flick {
+        double ms, over, yaw, pitch;  // from when on, how long it takes, how far it turns; where it's gone to before it
+        double yawBefore, pitchBefore;
+    };
+    std::vector<Flick> flicks;
+    double yawAt = 0.0, pitchAt = -6.0;
+    for (uint32_t k = 0; k < 140; ++k) {
+        const uint32_t n = seed * 1000003u + k * 17u;
+        const double yaw = most * (2.0 * Dice(n + 2) - 1.0), pitch = std::clamp(0.2 * most * (2.0 * Dice(n + 3) - 1.0), -33.0 - pitchAt, 33.0 - pitchAt);
+        flicks.push_back({k * 900.0 + 500.0 * Dice(n), 150.0 + 200.0 * Dice(n + 1), yaw, pitch, yawAt, pitchAt});
+        yawAt += yaw, pitchAt += pitch;
+    }
+    return [flicks](double ms) {
+        double yaw = 0.0, pitch = -6.0;
+        const size_t now = std::min(flicks.size() - 1, static_cast<size_t>(ms / 900.0));
+        for (size_t k = now > 0 ? now - 1 : 0; k <= now; ++k) {  // (each is over by the next)
+            const double part = std::clamp((ms - flicks[k].ms) / flicks[k].over, 0.0, 1.0), smooth = part * part * (3.0 - 2.0 * part);
+            if (k + 1 == now || now == 0 || part > 0.0)
+                yaw = flicks[k].yawBefore + flicks[k].yaw * smooth, pitch = flicks[k].pitchBefore + flicks[k].pitch * smooth;
+        }
+        return Turned({1.1f, 0.0f}, yaw + 3.0 * std::sin(ms / 1130.0) + 0.1 * std::sin(ms / 19.0), pitch + 2.0 * std::sin(ms / 870.0) + 0.08 * std::sin(ms / 23.0));
+    };
+}
+// The gun in hand, changed at random every 2 to 14 s among `guns` slots.
+std::function<int(double)> Switches(uint32_t seed, int guns, double ms) {
+    std::vector<std::pair<double, int>> at{{0.0, 0}};
+    for (uint32_t n = 0; at.back().first < ms; ++n) {
+        const int other = (at.back().second + 1 + static_cast<int>(Dice(seed * 31u + n * 3u + 1u) * (guns - 1))) % guns;
+        at.push_back({at.back().first + 2000.0 + 12000.0 * Dice(seed * 31u + n * 3u), other});
+    }
+    return [at](double t) {
+        int gun = 0;
+        for (const auto& [from, g] : at)
+            if (t >= from)
+                gun = g;
+        return gun;
+    };
+}
+constexpr double kRates[] = {30.0, 36.0, 48.0, 60.0, 66.0, 72.0, 90.0, 120.0, 144.0};  // frames a second (the two freezes of 2026-12-16: 48 to 72)
+constexpr int kPhases = 5;
 
 }  // namespace
 
@@ -1497,6 +1986,509 @@ int main() {
                "quick taps, from the second on within (by their spacing) %s degrees now (kHoldAfterFire %llu); as it was, 400 ms apart and more, %d of %d over 3 "
                "degrees %d; a walk's bob across level inside a search's hold: the side flipped %d times now (kSideBack %.3f), %d as it was %d",
                line, static_cast<unsigned long long>(aimrules::kHoldAfterFire), oldOver3, oldTaps, rest, bNow.flips, aimrules::kSideBack, bOld.flips, steady);
+    }
+
+    // ---- 23 ----
+    {
+        using aimrules::LookApart;
+        constexpr float deg = aimrules::kOneDegree;
+        const bool apart = std::fabs(LookApart(0.01f, 0.1f, 2.0f * kPi - 0.01f, 0.1f) - 0.02f) < 1e-5f && std::fabs(LookApart(1.0f, -0.2f, 1.01f, 0.1f) - 0.3f) < 1e-6f &&
+                           LookApart(kNaN, 0.0f, 0.0f, 0.0f) > 1e8f && LookApart(0.0f, 0.0f, 0.0f, kInf) > 1e8f;
+        aimrules::LookRing ring;
+        bool keeps = !ring.Has(0.0f, 0.0f, 1.0f) && !ring.Still(1, 1.0f);
+        for (int k = 0; k < 20; ++k)
+            ring.Add(0.01f * k, -0.1f, 1000 + 14 * k);
+        keeps = keeps && ring.count == aimrules::kLookRing && ring.Has(0.19f, -0.1f, 0.001f) && ring.Has(0.08f, -0.1f, 0.001f) && !ring.Has(0.07f, -0.1f, 0.001f) &&
+                !ring.Has(0.19f, -0.098f, 0.001f) && !ring.Has(kNaN, -0.1f, 0.001f);
+        aimrules::LookRing paused = ring;
+        ring.Add(0.2f, -0.1f, ring.at + aimrules::kLookRingGap);
+        paused.Add(0.2f, -0.1f, paused.at + aimrules::kLookRingGap + 1);
+        const bool pause = ring.count == aimrules::kLookRing && paused.count == 1;
+        aimrules::LookRing rest;
+        for (int k = 0; k < 5; ++k)
+            rest.Add(6.283f, 0.2f, 1000 + k);
+        bool still = !rest.Still(6, 0.5f * deg);
+        rest.Add(0.001f, 0.2f, 1006);  // (the same look across the wrap)
+        still = still && rest.Still(6, 0.5f * deg);
+        rest.Add(0.001f, 0.2f + 0.6f * deg, 1007);
+        still = still && !rest.Still(6, 0.5f * deg);
+        aimrules::LooksSeen seen;
+        bool looks = !seen.Note(1.0f, -0.2f, deg) && !seen.Note(1.0f, -0.2f, deg) && !seen.Note(1.0f + 0.9f * deg, -0.2f, deg) && seen.count == 1 &&
+                     !seen.Note(1.0f + 1.1f * deg, -0.2f, deg) && !seen.Note(1.0f, -0.2f, deg) && !seen.Note(kNaN, -0.2f, deg) && seen.count == 2;
+        looks = looks && seen.Note(1.0f, -0.2f + 1.1f * deg, deg) && seen.Note(1.0f, -0.2f, deg) && seen.count == 3;
+        Report("23", "how far looks lie apart, the last of them kept, three clearly apart", apart && keeps && pause && still && looks,
+               "apart across the wrap, the larger of yaw and pitch, not finite far off %d; the last %d kept, matched within a milliradian %d; a pause of %llu ms and more "
+               "forgets them %d; at rest only with all its frames %d; three looks a degree apart, the same one counted once, not finite never %d",
+               apart, aimrules::kLookRing, keeps, static_cast<unsigned long long>(aimrules::kLookRingGap) + 1, pause, still, looks);
+    }
+
+    // ---- 24 ----
+    {
+        constexpr uintptr_t kTrue = kOtherSlots[0], kStale = kOtherSlots[1], kStray = kOtherSlots[2], kNulls = 0xE7A0004C, kHeading = 0xE7A0010C;
+        const Look a = kSwitchLook, b = Turned(a, 2.0, 0.0), c = Turned(a, 2.0, 2.0), d = Turned(a, -3.0, 2.0), e = Turned(a, -3.0, 5.0);
+        // The slot read after the switch of 2026-12-16 (another weapon's: another first word), one of an earlier life still at the look the search matched.
+        Fed one;
+        one.m.MakeSlot(kTrue, a.yaw, a.pitch, kFirstWords[1]);
+        one.m.MakeSlot(kStale, a.yaw, a.pitch, kFirstWords[0]);
+        one.Rest(a, 1, {kTrue});
+        one.w.sisters.Offer(kTrue, true), one.w.sisters.Offer(kStale, true);
+        one.Rest(a, 40, {kTrue});
+        const bool atFirst = one.taken.empty();
+        one.Rest(b, 50, {kTrue});
+        const bool atSecond = one.taken.empty(), staleGone = !one.Waits(kStale) && one.Waits(kTrue);
+        one.Rest(c, 1, {kTrue});
+        const bool atThird = one.Taken(kTrue) && one.w.sisters.Written() == 1;
+        one.Rest(d, 200, {kTrue}), one.Rest(e, 200, {kTrue});
+        const bool once = one.taken.size() == 1 && one.lost.empty() && one.w.sisters.Written() == 1;
+        // The rule broken two ways: a look enough (the dead slot written at once); the slot found's own first word asked for (the true one never).
+        uint32_t words[7] = {};
+        float yaw = 0.0f, pitch = 0.0f;
+        Fed broken;
+        broken.m.MakeSlot(kStale, a.yaw, a.pitch, kFirstWords[0]);
+        const bool oneLook = broken.m.Read(kStale - 0xC, words, 28) && aimrules::SlotWords(words, yaw, pitch) && aimrules::StrictPair(yaw, pitch, a.yaw, a.pitch, false);
+        const bool otherWord = kFirstWords[1] != kFirstWords[0];
+        Report("24a", "another slot taken in once seen following at three looks, not before", atFirst && atSecond && atThird && once && staleGone && oneLook && otherWord,
+               "0x50EE80 from the slot found, its first word another gun's: not at one look (41 frames) %d, nor at two (50 more) %d, at the third's first frame %d, once and for "
+               "good %d; a slot of an earlier life at the look it was searched at: never, let go of once the look left it %d. With one look enough it would have been "
+               "written %d; with the slot found's first word asked for the true one never %d",
+               atFirst, atSecond, atThird, once, staleGone, oneLook, otherWord);
+
+        // A stray float that matches once and never again; one that's on the look at two places, off it between, then again.
+        Fed stray;
+        stray.m.MakeSlot(kStray, a.yaw, a.pitch, kFirstWords[2]);
+        stray.Rest(a, 1, {});
+        stray.w.sisters.Offer(kStray, false);
+        stray.Rest(a, 3, {});
+        for (int k = 0; k < 300; ++k) {
+            stray.m.Set(kStray, 6.28f * static_cast<float>(Dice(k))), stray.m.Set(kStray + 0xC, 1.5f * static_cast<float>(Dice(k + 5000)) - 0.7f);
+            stray.Step(Turned(a, 5.0 * std::sin(k / 20.0), 4.0 * std::sin(k / 31.0)));
+        }
+        const bool strayNever = stray.taken.empty() && !stray.Waits(kStray);
+        Fed trails;
+        trails.m.MakeSlot(kStray, a.yaw, a.pitch, kFirstWords[2]);
+        trails.Rest(a, 1, {});
+        trails.w.sisters.Offer(kStray, false);
+        trails.Rest(a, 10, {kStray}), trails.Rest(b, 10, {kStray});
+        trails.Rest(c, aimrules::kLookRing + aimrules::kSisterBreak, {});  // (off the look: it stands at b)
+        trails.Rest(c, 10, {kStray}), trails.Rest(d, 10, {kStray});
+        const bool startsAgain = trails.taken.empty() && trails.Waits(kStray);
+        trails.Rest(e, 1, {kStray});
+        const bool thenTaken = trails.Taken(kStray);
+        // A pointer before nulls, the soldier looking due north and level; a heading before a null pitch, on the look at four level ones.
+        Fed nulls;
+        nulls.m.MakeSlot(kNulls, 0.0f, 0.0f, 0xE8123450), nulls.m.MakeSlot(kHeading, 1.2f, 0.0f, 0xE8123450);
+        nulls.Rest({0.0f, 0.0f}, 1, {});
+        nulls.w.sisters.Offer(kNulls, true);
+        nulls.Rest({0.0f, 0.0f}, 60, {});
+        nulls.Rest({1.2f, 0.0f}, 1, {});
+        nulls.w.sisters.Offer(kHeading, true);
+        int headingLooks = 0;
+        for (const float heading : {1.2f, 1.3f, 1.4f, 1.5f}) {
+            nulls.m.Set(kHeading, heading);
+            nulls.Rest({heading, 0.0f}, 20, {});
+            headingLooks += nulls.Waits(kHeading);
+        }
+        const bool headingWaited = headingLooks == 4 && nulls.taken.empty();
+        nulls.Rest(a, 60, {});
+        const bool nullsNever = headingWaited && nulls.taken.empty() && !nulls.Waits(kNulls) && !nulls.Waits(kHeading);
+        Report("24b", "a float that matches by chance, and a pointer before nulls, never taken in", strayNever && startsAgain && thenTaken && nullsNever,
+               "matching once and never again: never, let go of %d; off the look between two matches: counted from nothing again %d, taken in at three after it %d; nulls at "
+               "a look level and due north, and a heading before a null through four level looks: never, let go of once the look is off level %d",
+               strayNever, startsAgain, thenTaken, nullsNever);
+
+        // Its page given back, a null after its yaw filled, its first word another: let go of at once, waiting or written (then told).
+        int gone = 0, told = 0;
+        for (int how = 0; how < 3; ++how)
+            for (const bool written : {false, true}) {
+                Fed f;
+                f.m.MakeSlot(kTrue, a.yaw, a.pitch, kFirstWords[1]);
+                f.Rest(a, 1, {kTrue});
+                f.w.sisters.Offer(kTrue, true);
+                f.Rest(a, 5, {kTrue});
+                if (written)
+                    f.Rest(b, 5, {kTrue}), f.Rest(c, 5, {kTrue});
+                const bool was = f.Waits(kTrue) && f.Taken(kTrue) == written;
+                if (how == 0)
+                    f.m.Gone(kTrue);
+                else if (how == 1)
+                    f.m.SetWord(kTrue + 4, 0x3F800000);
+                else
+                    f.m.SetWord(kTrue - 0xC, kFirstWords[2]);
+                f.Step(written ? c : a);
+                gone += was && !f.Waits(kTrue);
+                told += (f.lost == std::vector<uintptr_t>{kTrue}) == written;
+            }
+        // The soldier changed while candidates wait, and while two are written: none left, and seen at the next looks none comes back; the same by his serial
+        // alone (another life at the same address).
+        int forgotten = 0;
+        for (const bool byAddress : {true, false})
+            for (const bool written : {false, true}) {
+                Fed f;
+                f.m.MakeSlot(kTrue, a.yaw, a.pitch, kFirstWords[1]), f.m.MakeSlot(kStale, a.yaw, a.pitch, kFirstWords[0]);
+                f.Rest(a, 1, {kTrue, kStale});
+                f.w.sisters.Offer(kTrue, true), f.w.sisters.Offer(kStale, true);
+                f.Rest(a, 5, {kTrue, kStale}), f.Rest(b, 5, {kTrue, kStale});
+                if (written)
+                    f.Rest(c, 5, {kTrue, kStale});
+                const int was = f.w.sisters.Written();
+                if (byAddress)
+                    f.f.soldier = 0x5000;
+                else
+                    f.f.serial = 2;
+                f.Rest(d, 20, {kTrue, kStale}), f.Rest(e, 20, {kTrue, kStale});
+                forgotten += was == (written ? 2 : 0) && f.w.sisters.count == 0 && static_cast<int>(f.taken.size()) == was;
+            }
+        Report("24c", "a slot that isn't one any more let go of, and none kept past its soldier", gone == 6 && told == 6 && forgotten == 4,
+               "its page gone, a null filled, its first word another, waiting and written: gone at the next frame %d of 6, told only of one written %d of 6; the soldier "
+               "changed (his address, his serial) while two wait and while two are written: none left, none taken after %d of 4",
+               gone, told, forgotten);
+
+        // Another slot found in the same life (after a switch): it's no sister any more, the one found before is a candidate; what was taken in and holds the look
+        // stays so, one that doesn't waits again.
+        Fed next;
+        next.m.MakeSlot(kFoundSlot, a.yaw, a.pitch, kFirstWords[0]);
+        next.m.MakeSlot(kTrue, a.yaw, a.pitch, kFirstWords[1]), next.m.MakeSlot(kStale, a.yaw, a.pitch, kFirstWords[2]), next.m.MakeSlot(kStray, a.yaw, a.pitch, kFirstWords[3]);
+        const std::vector<uintptr_t> rest = {kFoundSlot, kTrue, kStale, kStray};
+        next.Rest(a, 1, rest);
+        for (const uintptr_t at : {kTrue, kStale, kStray})
+            next.w.sisters.Offer(at, true);
+        next.Rest(a, 5, rest), next.Rest(b, 5, rest), next.Rest(c, 5, rest);
+        const bool all = next.w.sisters.Written() == 3;
+        next.f.found = kTrue, ++next.f.find;
+        next.m.Set(kStray, a.yaw + 0.2f);  // (one that isn't at the look as it's found)
+        next.Step(c);
+        const bool moved = !next.Waits(kTrue) && next.Waits(kFoundSlot) && next.Waits(kStale) && next.Waits(kStray) && next.w.sisters.Written() == 1;
+        next.Rest(d, 20, rest), next.Rest(e, 20, rest);
+        const int afterTwo = next.w.sisters.Written();  // (c, d and e: the one found before is in; the stray one was at d and e alone)
+        next.Rest(a, 5, rest);
+        const bool whole = next.w.sisters.Written() == 3 && next.lost.empty();
+        // Full: 16 kept of 20, 8 written of those; none twice, none at 0; those the row beside the slot has meanwhile kept no more.
+        Fed full;
+        std::vector<uintptr_t> many;
+        for (int k = 0; k < 20; ++k) {
+            many.push_back(0xE7B0000C + k * 0x40);
+            full.m.MakeSlot(many.back(), a.yaw, a.pitch, kFirstWords[k % 4]);
+        }
+        full.Rest(a, 1, many);
+        int offered = 0;
+        for (const uintptr_t at : many)
+            offered += full.w.sisters.Offer(at, true);
+        const int kept = full.w.sisters.count;
+        full.Rest(a, 5, many), full.Rest(b, 5, many), full.Rest(c, 5, many), full.Rest(d, 5, many);
+        const int writes = full.w.sisters.Written();
+        full.known = {many[0], many[1]};
+        full.Rest(e, 5, many);
+        const bool known = full.w.sisters.count == kept - 2 && !full.Waits(many[0]) && !full.Waits(many[1]) && full.w.sisters.Written() == aimrules::kSistersWritten;
+        const bool twice = full.w.sisters.Offer(many[3], true) || full.w.sisters.Offer(0, true);
+        Report("24d", "another slot found, the set full, one the row beside has",
+               all && moved && afterTwo == 2 && whole && offered == aimrules::kSistersMost && !twice && kept == aimrules::kSistersMost && writes == aimrules::kSistersWritten && known,
+               "3 taken in %d; one of them found: no sister any more, the slot found before waits, one off the look waits again %d; taken in again at their third looks (%d, "
+               "then all %d); 20 offered: %d kept, %d written, none twice nor at 0 %d; two known beside the slot: kept no more, two others written for them %d",
+               all, moved, afterTwo, whole, kept, writes, !twice, known);
+    }
+
+    // ---- 25 ----
+    {
+        // When memory is looked through: the watch fed for so long, the gun changed every so many seconds (0: never), so many known of those carried.
+        const auto hunts = [](double seconds, double every, const std::function<Look(double)>& look, int known, int carried, bool scripted) {
+            Fed fed;
+            fed.f.scripted = scripted;
+            const uint64_t begin = fed.f.now + 14;
+            std::vector<double> at;
+            for (double ms = 0.0; ms < seconds * 1000.0; ms += 14.0) {
+                fed.f.gun = 0x7000000 + (every > 0.0 ? static_cast<uintptr_t>(ms / (every * 1000.0)) % 2 * 0x100 : 0);
+                fed.Step(look(ms));
+                if (aimrules::HuntNow(fed.w, fed.f, known, carried)) {
+                    fed.w.hunts.Begun(fed.f.now);
+                    at.push_back(static_cast<double>(fed.f.now - begin));
+                }
+            }
+            return at;
+        };
+        const auto atRest = [](double) { return kSwitchLook; };
+        const std::vector<double> plain = hunts(600.0, 0.0, atRest, 0, 4, false);
+        const bool four = plain.size() == 4 && plain[0] >= 300.0 && plain[0] < 330.0 && plain[1] >= 3300.0 && plain[1] < 3330.0 && plain[2] >= 12000.0 && plain[2] < 12030.0 &&
+                          plain[3] >= 45000.0 && plain[3] < 45030.0;
+        const std::vector<double> changing = hunts(600.0, 20.0, atRest, 0, 4, false), often = hunts(600.0, 0.7, atRest, 0, 4, false);
+        double closest = 1e9;
+        for (const auto& list : {plain, changing, often})
+            for (size_t k = 1; k < list.size(); ++k)
+                closest = std::min(closest, list[k] - list[k - 1]);
+        bool afterEach = changing.size() == 4 + 29;
+        for (int k = 1; k <= 29; ++k) {
+            const double from = k * 20000.0;
+            afterEach = afterEach && std::any_of(changing.begin(), changing.end(), [&](double t) { return t >= from + 1000.0 && t < from + 1050.0; });
+        }
+        const bool none = hunts(60.0, 5.0, atRest, 3, 4, false).empty() && hunts(60.0, 5.0, atRest, 0, 1, false).empty() && hunts(60.0, 5.0, atRest, 3, 0, false).empty() &&
+                          hunts(60.0, 5.0, atRest, 0, 4, true).empty() && hunts(60.0, 5.0, [](double) { return Look{1.2f, 0.0f}; }, 0, 4, false).empty() &&
+                          hunts(60.0, 5.0, [](double ms) { return Turned(kSwitchLook, ms * 0.05, 0.0); }, 0, 4, false).empty();
+        const bool some = !hunts(60.0, 0.0, atRest, 2, 0, false).empty() && !hunts(60.0, 0.0, atRest, 2, 4, false).empty();
+        aimrules::HuntPlan again;  // (found again a second after the last look: that find's first look 0.3 s after it)
+        again.Found(1000), again.Begun(1300);
+        const bool sooner = !again.Due(2300);
+        again.Found(2300);
+        const bool anew = sooner && !again.Due(2599) && again.Due(2600);
+        Report("25", "memory looked through a few times after a find, once after a change of gun",
+               four && afterEach && closest >= static_cast<double>(aimrules::kHuntApart) && often.size() <= 200 && none && some && anew,
+               "nothing ever found, ten minutes: %d looks, at %.1f, %.1f, %.1f and %.1f s %d; the gun changed every 20 s: one more within 1.05 s of each %d (%d in all); every "
+               "0.7 s: %d; never two within %.2f s; none with as many known as weapons carried less one, in a scene, level, turning %d; with one too few, yes %d; a new "
+               "find begins again %d",
+               static_cast<int>(plain.size()), plain.size() > 0 ? plain[0] / 1000.0 : 0.0, plain.size() > 1 ? plain[1] / 1000.0 : 0.0,
+               plain.size() > 2 ? plain[2] / 1000.0 : 0.0, plain.size() > 3 ? plain[3] / 1000.0 : 0.0, four, afterEach, static_cast<int>(changing.size()),
+               static_cast<int>(often.size()), closest / 1000.0, none, some, anew);
+    }
+
+    // ---- 26 ----
+    {
+        // Four weapons, the other three's slots 0x50EE80 and more away and known to nobody, three slots of an earlier life at the look of the find: the places a look
+        // through memory gives are taken in before the first switch, and from then on the play goes as with every slot known from the start; with the word at 0
+        // the game stays where it was.
+        struct Hand {
+            const char* name;
+            std::function<Look(double)> look;
+        };
+        const Hand hands[] = {
+            {"slow", [](double ms) { return Turned(kSwitchLook, ms < 800.0 ? 0.0 : 6.0 * std::sin((ms - 800.0) / 900.0), ms < 800.0 ? 0.0 : 2.0 * std::sin((ms - 800.0) / 1300.0)); }},
+            {"fast", [](double ms) { return Turned(kSwitchLook, ms < 800.0 ? 0.0 : 30.0 * std::sin((ms - 800.0) / 120.0), ms < 800.0 ? 0.0 : 12.0 * std::sin((ms - 800.0) / 170.0)); }},
+            {"a fight's", Fighting(11, 60.0)}};
+        constexpr uintptr_t kDead[3] = {0xE6A1000C, 0xE6A1004C, 0xE6A1008C};
+        double latest = 0.0, worst = 0.0, oldLeast = 1e9;
+        long long writes = 0, strays = 0;
+        int runs = 0, whole = 0, noticed = 0, asKnown = 0;
+        for (const Hand& hand : hands)
+            for (const double fps : kRates)
+                for (int phase = 0; phase < kPhases; ++phase) {
+                    slotplay::Out healthy;
+                    for (const int way : {0, 1, 2}) {  // every slot known from the start, with the word at 0; none known, with 1; none known, with 0
+                        const bool on = way == 1;
+                        Words memory;
+                        slotplay::Play<Words> play = MakePlay(memory, 4, way == 0);
+                        const Look first = hand.look(0.0);
+                        for (const uintptr_t at : kDead)
+                            memory.MakeSlot(at, first.yaw, first.pitch, kFirstWords[0]);
+                        play.on = on, play.keepWrites = true;
+                        play.reach = [&](uintptr_t found, float yaw, float pitch, double& ms) {
+                            ms = 12.1;  // (the middle of 551 in the logs)
+                            std::vector<uintptr_t> places;
+                            for (const auto& list : {play.slots, std::vector<uintptr_t>(std::begin(kDead), std::end(kDead))})
+                                for (const uintptr_t at : list)
+                                    if (at != found && aimrules::StrictPair(memory.Float(at), memory.Float(at + 0xC), yaw, pitch, false))
+                                        places.push_back(at);
+                            return places;
+                        };
+                        play.script.fps = fps, play.script.phase = phase / static_cast<double>(kPhases);
+                        play.script.ms = 22000.0;
+                        play.script.hand = hand.look;
+                        play.script.gun = [](double ms) { return ms < 6000.0 ? 0 : ms < 10000.0 ? 1 : ms < 14000.0 ? 2 : ms < 18000.0 ? 3 : 0; };
+                        const slotplay::Out out = play.Run();
+                        if (way == 0)
+                            healthy = out;
+                        if (way == 2)
+                            oldLeast = std::min(oldLeast, out.awayMs);
+                        if (!on)
+                            continue;
+                        ++runs;
+                        whole += out.taken.size() == 3 && out.lost.empty();
+                        for (const slotplay::Taken& t : out.taken)
+                            latest = std::max(latest, t.ms);
+                        for (const slotplay::Write& w : out.writes)
+                            ++writes, strays += std::none_of(play.slots.begin(), play.slots.end(), [&](uintptr_t at) { return w.at == at || w.at == at + 0xC; });
+                        worst = std::max(worst, out.awayMs);
+                        noticed += static_cast<int>(out.noticed.size());
+                        asKnown += out.awayMs == healthy.awayMs && out.scripted == healthy.scripted && out.gaveUp == healthy.gaveUp;
+                    }
+                }
+        Report("26", "the slots far off taken in, every switch after it followed",
+               whole == runs && strays == 0 && latest < 6000.0 && asKnown == runs && noticed == 0 && oldLeast > 1.5 * worst && oldLeast > 2000.0,
+               "a slow hand, a fast one, a fight's, %.0f to %.0f frames a second, %d tick phases: all three taken in in %d of %d plays, the latest %.1f s after the find; of %lld "
+               "writes %lld elsewhere than the game's four slots (three dead ones at the same look); four switches, the weapon camera off the hand's line as long as "
+               "with every slot known from the start, to the tick, in %d (%.2f s of 22 at most), %d noticed; with aimslots 0 off it at least %.1f s in every play",
+               kRates[0], kRates[std::size(kRates) - 1], kPhases, whole, runs, latest / 1000.0, writes, strays, asKnown, worst / 1000.0, noticed, oldLeast / 1000.0);
+    }
+
+    // ---- 27 ----
+    {
+        char each[1100] = {};
+        int used = 0, runs = 0, right = 0, oldNoticed = 0;
+        bool oldLong = true;
+        for (const Freeze& freeze : Freezes()) {
+            const double off = FirstOff(freeze.hand, 2000.0, freeze.ms);
+            const double from = freeze.between[0] > 0.0 ? freeze.between[0] : off + 300.0, to = freeze.between[1] > 0.0 ? freeze.between[1] : off + 500.0;
+            double first = 1e9, last = 0.0, worst = 0.0, oldLeast = 1e9;
+            int oldScripted = 0;
+            for (const double fps : kRates)
+                for (int phase = 0; phase < kPhases; ++phase) {
+                    const slotplay::Out now = RunFreeze(freeze, fps, phase / static_cast<double>(kPhases), true);
+                    const slotplay::Out was = RunFreeze(freeze, fps, phase / static_cast<double>(kPhases), false);
+                    ++runs;
+                    const double at = now.noticed.empty() ? -1.0 : now.noticed[0];
+                    right += now.noticed.size() == 1 && at >= from && at <= to && static_cast<int>(now.scripted.size()) == freeze.scripted && now.finds.size() == 1;
+                    first = std::min(first, at), last = std::max(last, at), worst = std::max(worst, now.awayMs);
+                    oldNoticed += !was.noticed.empty();
+                    oldScripted += !was.scripted.empty();
+                    oldLeast = std::min(oldLeast, was.awayMs);
+                }
+            oldLong = oldLong && oldLeast > 1.5 * worst;
+            if (used >= 0 && used < static_cast<int>(sizeof(each)))
+                used += std::snprintf(each + used, sizeof(each) - used, "%s%s %.2f to %.2f s, %.2f s (%.1f%s)", used ? "; " : "", freeze.name, (first - off) / 1000.0,
+                                      (last - off) / 1000.0, worst / 1000.0, oldLeast / 1000.0, oldScripted ? ", taken for a scripted moment" : "");
+        }
+        Report("27", "the freezes of the logs noticed, none by the code as it was", right == runs && oldNoticed == 0 && oldLong,
+               "%d of %d plays (%.0f to %.0f frames a second) noticed once, in time, found again, no scripted moment before it but the last kind's; with aimslots 0 %d. "
+               "How long after the hand's first degree, and how long the camera was off the hand's line in all at most (with 0 at least): %s",
+               right, runs, kRates[0], kRates[std::size(kRates) - 1], oldNoticed, each);
+    }
+
+    // ---- 28 ----
+    {
+        int runs = 0, noticed = 0, differ = 0, taken = 0;
+        char wrong[400] = {}, broken[600] = {};
+        int usedWrong = 0, usedBroken = 0;
+        bool breaks = true;
+        const std::vector<Calm> plays = CalmPlays();
+        for (const Calm& calm : plays) {
+            int here = 0, byBroken = 0, of = 0;
+            for (const double fps : kRates)
+                for (int phase = 0; phase < kPhases; ++phase) {
+                    const slotplay::Out now = RunCalm(calm, fps, phase / static_cast<double>(kPhases), true);
+                    const slotplay::Out was = RunCalm(calm, fps, phase / static_cast<double>(kPhases), false);
+                    ++runs;
+                    const bool same = now.writes == was.writes && now.scripted == was.scripted && now.gaveUp == was.gaveUp;
+                    here += !now.noticed.empty() || !same;
+                    noticed += static_cast<int>(now.noticed.size()), differ += !same, taken += static_cast<int>(now.taken.size());
+                    if (calm.breaks != Broken::kNone)
+                        ++of, byBroken += !RunCalm(calm, fps, phase / static_cast<double>(kPhases), true, calm.breaks).noticed.empty();
+                }
+            if (here && usedWrong >= 0 && usedWrong < static_cast<int>(sizeof(wrong)))
+                usedWrong += std::snprintf(wrong + usedWrong, sizeof(wrong) - usedWrong, " [%s: %d]", calm.name, here);
+            if (of && usedBroken >= 0 && usedBroken < static_cast<int>(sizeof(broken)))
+                usedBroken += std::snprintf(broken + usedBroken, sizeof(broken) - usedBroken, "%s%s, without %s: %d of %d", usedBroken ? "; " : "", calm.name,
+                                            calm.breaks == Broken::kNoChange      ? "the change of gun asked for"
+                                            : calm.breaks == Broken::kNotFollowed ? "a look seen followed ending it"
+                                                                                  : "the look of the change asked for",
+                                            byBroken, of);
+            breaks = breaks && byBroken == of;
+        }
+        Report("28a", "no freeze seen where there's none, and every write as with the word at 0", noticed == 0 && differ == 0 && taken == 0 && breaks,
+               "%d kinds of play (recoil, fast turns, scenes that turn or hold the look, the train, the pitch's limits, a still hand, a hand-over ...), %d plays: noticed %d, "
+               "their writes other than with aimslots 0 %d%s. The rule broken: %s",
+               static_cast<int>(plays.size()), runs, noticed, differ, wrong, broken);
+    }
+    {
+        // Two minutes of fights, 24 of them, four weapons changed every 2 to 14 s, bursts on and off: every slot known beside the one found (nothing may change);
+        // and none known, memory looked through for them.
+        int noticed = 0, differ = 0, switches = 0;
+        double frozenNow = 0.0, frozenWas = 0.0, longestNow = 0.0, longestWas = 0.0;
+        int noticedFar = 0, wholeFar = 0;
+        constexpr int kFights = 24;
+        for (uint32_t seed = 1; seed <= kFights; ++seed) {
+            std::vector<double> shots;
+            for (uint32_t k = 0; k < 40; ++k)
+                for (const double t : Burst(3000.0 * k + 2000.0 * Dice(seed * 77u + k), 3000.0 * k + 2000.0 * Dice(seed * 77u + k) + 900.0 * Dice(seed * 79u + k), 12.0))
+                    shots.push_back(t);
+            for (const bool known : {true, false}) {
+                slotplay::Out outs[2];
+                for (const bool on : {false, true}) {
+                    Words memory;
+                    slotplay::Play<Words> play = MakePlay(memory, 4, known);
+                    play.on = on, play.keepWrites = known;
+                    play.reach = [&](uintptr_t found, float yaw, float pitch, double& ms) {
+                        ms = 12.1;
+                        std::vector<uintptr_t> places;
+                        for (const uintptr_t at : play.slots)
+                            if (at != found && aimrules::StrictPair(memory.Float(at), memory.Float(at + 0xC), yaw, pitch, false))
+                                places.push_back(at);
+                        return places;
+                    };
+                    play.script.fps = kRates[seed % std::size(kRates)], play.script.phase = Dice(seed);
+                    play.script.tickWork = 1.0 + 9.0 * Dice(seed + 400u);
+                    play.script.ms = 120000.0;
+                    play.script.hand = Fighting(seed, 90.0);
+                    play.script.gun = Switches(seed, 4, 120000.0);
+                    play.script.shots = shots, play.script.game = Kicks(shots), play.script.camera = CameraKicks(shots);
+                    outs[on] = play.Run();
+                }
+                if (known) {
+                    noticed += static_cast<int>(outs[1].noticed.size());
+                    differ += !(outs[1].writes == outs[0].writes && outs[1].scripted == outs[0].scripted && outs[1].gaveUp == outs[0].gaveUp);
+                } else {
+                    noticedFar += static_cast<int>(outs[1].noticed.size());
+                    wholeFar += outs[1].taken.size() >= 3;
+                    frozenNow += outs[1].awayMs, frozenWas += outs[0].awayMs;
+                    longestNow = std::max(longestNow, outs[1].awayLongest), longestWas = std::max(longestWas, outs[0].awayLongest);
+                }
+            }
+            const auto gun = Switches(seed, 4, 120000.0);
+            for (double t = 10.0; t < 120000.0; t += 10.0)
+                switches += gun(t) != gun(t - 10.0);
+        }
+        Report("28b", "two minutes of fighting, over and over", noticed == 0 && differ == 0 && wholeFar == kFights && longestNow < 1500.0 && frozenWas > 10.0 * frozenNow,
+               "%d fights, %d switches: every slot known, noticed %d, writes other than with aimslots 0 in %d; none known: all taken in in %d, %d freezes noticed before that, "
+               "the weapon camera off the hand's line %.1f s of %d in all, %.2f s at most at a stretch; with aimslots 0 %.0f s, %.1f at a stretch",
+               kFights, switches, noticed, differ, wholeFar, noticedFar, frozenNow / 1000.0, kFights * 120, longestNow / 1000.0, frozenWas / 1000.0, longestWas / 1000.0);
+    }
+    {
+        // A grenade taken in the hand and put away after 1.5 s, the hand turning, no slot known but the gun's: its slot looked for, the gun's again after it. (9 of 33
+        // such visits in the logs lasted 1 to 2 s, 23 under half a second.) It costs a search each way, as it costs the aim without the word.
+        int most = 0, runs = 0, found = 0;
+        double worst = 0.0, was = 1e9;
+        for (const double fps : kRates)
+            for (int phase = 0; phase < kPhases; ++phase)
+                for (const bool on : {true, false}) {
+                    Calm visit{"", false, {}};
+                    visit.script.ms = 9000.0, visit.script.gun = Switch(2000.0, 1, 3500.0);
+                    visit.script.hand = [](double ms) { return Turned(kSwitchLook, 20.0 * std::sin(ms / 400.0), 0.0); };
+                    const slotplay::Out out = RunCalm(visit, fps, phase / static_cast<double>(kPhases), on);
+                    if (!on) {
+                        was = std::min(was, out.awayMs);
+                        continue;
+                    }
+                    ++runs;
+                    most = std::max(most, static_cast<int>(out.noticed.size())), worst = std::max(worst, out.awayMs);
+                    found += out.finds.size() == out.noticed.size() && out.awayLast < 5500.0;
+                }
+        Report("28c", "a grenade held 1.5 s with no other slot known", most <= 2 && found == runs, "%d searches at most, the look found again and followed after %d of %d; the weapon "
+               "camera off the hand's line %.2f s at most (with aimslots 0 at least %.2f)", most, found, runs, worst / 1000.0, was / 1000.0);
+    }
+
+    // ---- 29 ----
+    {
+        // Broken inputs, and the time: nothing not finite is ever taken for a look, a freeze or a sister; a frame with 16 places waiting in under 20 microseconds.
+        Fed f;
+        f.m.MakeSlot(kOtherSlots[0], kNaN, kInf, kFirstWords[1]);
+        f.Rest(kSwitchLook, 1, {});
+        f.w.sisters.Offer(kOtherSlots[0], true), f.w.sisters.Offer(kOtherSlots[1], true);  // (the second's page isn't there)
+        bool fine = true;
+        for (int k = 0; k < 400; ++k) {
+            f.f.gun = 0x7000000 + (k / 100) * 0x100;
+            f.f.wroteYaw = k % 3 ? kNaN : 1.0f, f.f.wrotePitch = k % 5 ? kInf : -0.2f;
+            const float y = k % 2 ? kNaN : kSwitchLook.yaw, p = k % 7 ? -kInf : kSwitchLook.pitch;
+            fine = fine && !f.Step({y, p});
+        }
+        fine = fine && f.taken.empty() && !f.Waits(kOtherSlots[0]) && !f.Waits(kOtherSlots[1]);
+        Fed t;
+        std::vector<uintptr_t> places;
+        for (int k = 0; k < aimrules::kSistersMost; ++k) {
+            places.push_back(0xE7B0000C + k * 0x40);
+            t.m.MakeSlot(places.back(), kSwitchLook.yaw, kSwitchLook.pitch, kFirstWords[k % 4]);
+        }
+        t.Rest(kSwitchLook, 1, places);
+        for (const uintptr_t at : places)
+            t.w.sisters.Offer(at, true);
+        LARGE_INTEGER begin, end, perSecond;
+        QueryPerformanceFrequency(&perSecond);
+        double best = 1e9;
+        for (int go = 0; go < 20; ++go) {
+            QueryPerformanceCounter(&begin);
+            for (int k = 0; k < 1000; ++k)
+                t.Step(kSwitchLook);
+            QueryPerformanceCounter(&end);
+            best = std::min(best, static_cast<double>(end.QuadPart - begin.QuadPart) / static_cast<double>(perSecond.QuadPart) * 1e6 / 1000.0);
+        }
+        Report("29", "broken inputs, the time", fine && best < 20.0 && t.w.sisters.count == aimrules::kSistersMost,
+               "looks and writes not finite, a place not finite, one not there: no freeze, none taken in, both let go of %d; a frame with %d places waiting %.2f microseconds (the "
+               "best of 20 thousands)",
+               fine, aimrules::kSistersMost, best);
     }
 
     std::printf("%d of %d checks failed\n", g_failed, g_counted);

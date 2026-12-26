@@ -841,4 +841,38 @@ inline bool NoteResult(SessionLoss& l, int result) {
     return l.lost;
 }
 
+// The one round left in the chamber with the magazine out (weapon.txt "racklive"): a pull fires it, and nothing after it. The count is seen to fall only
+// some 90 ms after the press (2026-12-22 14:39:30, the M416: the button down at .198, the count down at .291), and a gun on full auto fires its next, the
+// hidden round that must stay in the game's count, 60 to 80 ms after its first: a short pull fired two. So the button is down for kOnePress and no
+// longer. The count still not down kOneWait after it came up, the game didn't take the press (running, the gun not up yet): it's pressed again, as long as
+// the trigger's held.
+constexpr double kOnePress = 33.0;  // ms: a whole frame of the game's at 30 a second; three at 72 (42 ms), before the fastest gun's second round (60)
+constexpr double kOneWait = 250.0;  // ms
+struct OneRound {
+    bool down = false;  // the button's down as this pull's last frame left it
+    bool wait = false;  // it came up with that round still there: kOneWait before the next press
+    double at = 0.0;    // since when it's been down or up
+    int presses = 0;    // the short presses of this pull
+};
+// One frame of a pull: down, whether the button would be down by every other rule; alone, the magazine out and a live round in the chamber; now in ms.
+// Whether it's to be down. (The trigger really let go of: s = {}. A dip of a trigger resting near its threshold isn't that.)
+inline bool OneRoundStep(OneRound& s, bool down, bool alone, double now) {
+    if (!alone || !down) {
+        if (s.down != down)
+            s.at = now, s.wait = alone;
+        s.down = down;
+        return down;
+    }
+    if (s.down) {
+        if (now - s.at < kOnePress)
+            return true;
+        s.down = false, s.wait = true, s.at = now;
+        return false;
+    }
+    if (s.wait && now - s.at < kOneWait)
+        return false;
+    s.down = true, s.wait = false, s.at = now, ++s.presses;
+    return true;
+}
+
 }  // namespace inputrules

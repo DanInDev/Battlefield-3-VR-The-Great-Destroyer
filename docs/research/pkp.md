@@ -39,7 +39,8 @@ of its own (as the M249's pouch is). Its recordings have the M249's unknown 96/0
 - **The belt laid** (the empty reload's 4.61 to 15.99 s, 821 frames within 0.4 mm and 0.2 degrees): its free end's piece across the tray, its middle
   at (-0.0200 0.0576 0.5557); its last piece's end into the box at (-0.0799 -0.0606 0.5541), by the box's top on the right. Pieces of 111, 220, 221,
   219 and 435 vertices.
-- **Sights:** iron. The front post's tip (0 0.1124 1.125) in a round hood whose ears stand to y 0.1167. **No rear sight stands on the line:** the
+- **Sights:** iron. The front post's tip (0 0.1124 1.125) in a round hood whose ears stand to y 0.1167. **No rear sight stands on the line** in
+  the body's mesh and in the recordings (a gun given without its unlocks); the campaign's PKPs have one, a mesh of its own on the cover (below). The
   cover's top lies 1.64 cm under it at its nearest, the carrying handle 1.35 cm off it. Zoomed (FOV 40) the game's eye (its one sample, the view in each
   of the six bones agreeing to 0.6 mm) is at (0 0.1148 0.1588) looking 0.18 degrees down and 0.07 right, on the post's tip to 0.5 mm: the line from
   that eye through the tip lies 0.14 degrees below z and meets the muzzle's plane at y 0.1122. The first of the gun within 1 cm of that line ahead of
@@ -92,13 +93,14 @@ bones, its sights, port, palms and eye row, from which `skin.cpp` builds kPkpBon
   frame within 1 cm of the seat's height) would free it at 2 cm, its right end already going down by then: so it's given. On: 7 rows over 0.094 s, from
   8.6 cm off its seat (6.7 cm to the right, 5 cm below), turned 32.7 degrees, swung up into the seat. The magnet takes a fresh box within 10 cm of where
   its way on starts; `heldtest 7` brings it 3 cm further out on the side it comes in from (now the PKP's right; the M249's left as before).
-- **Taken anywhere along it** (`handmag::Gun::wide`, from the fitted hold's place, 2 cm beyond its left end, to its bail at its right end, grabTo
-  -0.136). A 29 cm box turning 19.5 degrees as it comes off sends its bail end 10 cm down while its left end slides 8 cm, so a box taken away from its
+- **Taken anywhere along it** (`handmag::Gun::wide`, from the fitted hold's place, 2 cm beyond its left end, to 3 cm past its bail at its right end,
+  grabTo -0.167). A 29 cm box turning 19.5 degrees as it comes off sends its bail end 10 cm down while its left end slides 8 cm, so a box taken away from its
   end (held where the hand took it) now follows the nearer of two ways (`handmag.cpp` WayAlong): the grab point's (as the game's own hand draws it) and
   the held point's own (as the box turns there). Drawn as the box turns, the glove stays on the hand (0.7 cm off in its middle, 0.8 by its bail); drawn
   level, it still comes free after the hand's 8.8 cm, the glove drawn down with the box's turning end (3.9 cm in its middle, 7.6 by its bail). Taken at
   the fitted place, only the grab point's, as before; the M249's numbers in m249test come out byte for byte as before. The right's own place (either
-  hand, `workhand.h`) is the left's mirrored about the box's middle, its bail: taken there by the right it follows the nearer of the two ways too, as
+  hand, `workhand.h`) is the left's mirrored about the middle of that line, by its bail (until 2026-12-16 the line ended at the bail, -0.136: the right
+  hand's palm was drawn 24 mm through the bail and the end wall; 1.41 mm at most now, on both right gloves): taken there by the right it follows the nearer of the two ways too, as
   the left's take by the bail does (a probe of seven pulls: the left's numbers to 0.1 mm). Drawn as the box turns it comes free after 9.0 cm along its
   way, the glove within 0.83 cm of the hand (`otherhandtest` h3); by the bail a pull 60 degrees down frees it too (the bail's own way goes that steeply
   down), straight down it stays in. (The review of 92a0b56: the right's take there had followed only the grab point's way, and drawn as the box turns
@@ -107,6 +109,16 @@ bones, its sights, port, palms and eye row, from which `skin.cpp` builds kPkpBon
   gun has none: bit for bit as before). Lifted by `lidride`'s turn to 93 degrees they sit as the empty reload's resting open to 0.14 mm and 0.06 degrees.
   The feed arm goes with the cover rigidly, as the game's own does while the cover opens; the game's then turns it its own way (42 degrees off the
   cover while it rests open, 39 as the handle is drawn, up to 95 as the cover is slammed shut): not done by hand (below).
+- **What the game hangs on the cover goes up with it** (`src\lidmounts.h`, `lidrides`, 2026-12-23): the rear sight's leaf (pecheneg_ironsight, 3666 indices
+  in the colour pass, 3666/3666 in the depth pass), a mesh of its own with one bone, stood in the air over the open tray while the cover was up, and so
+  would any of the 12 other places the gun's blueprint has for sights there (the socket `Wep_Extra1` is the cover's bone; its base, on the body, stays). A part's
+  place is the cover's bind point (0 0.14631 0.19084) off its bone, found from the recorded reload to 0.01 mm and the same on the M249 and the M240, and the
+  blueprint's own offset. `lidmountstest` has the places, the turn at 0, 45 and 90 degrees and what must stay; the leaf itself is in no recording.
+- **An empty box pulled off stays in the hand** till it has been 25 cm from its seat (`src\emptymag.h`, `emptystays`): the magnet had put it back twice from
+  12 cm. From there it goes home as ever; let go of it falls. One with rounds in it and a fresh one: as before. The same for every magazine pulled off by hand.
+- **"[GRIP] LIFT THE LID"** stands by the shut cover once in a player's life (`src\lidsign.h`, `lidsign`; `vr-tips.md`): when the hand closes on the seated box to
+  take it off (at the first squeeze with the gun run dry, else at the second within 4 s), or brings a fresh one near. On 2026-12-22 the box was squeezed some
+  25 times in 42 s with the cover shut, each time left for the front grip, with nothing to say why; no fresh box was in the hand till the cover was up.
 - Nothing knocks the box out (`noKnock`); no magazine button; no bolt catch.
 
 So, by hand (the free left hand, from the gun's right):
@@ -178,7 +190,7 @@ The game's own reload is all its right hand's; the mod's is the free left hand's
   the right; the belt hanging on the box's right, pinched and laid; a burst's kick at the eye.
 - **The hands:** mirrored from the game's right hand and fitted by numbers (above), never seen in the headset; whether the left hand reaching across the
   gun to the handle on its right, over or under, looks right only the headset will show.
-- **The sights:** no rear sight stands on the line, so the line is the game's own zoomed eye's to the front post's tip. Where a player's eye is, the
+- **The sights:** no rear sight of the body's stands on the line, so the line is the game's own zoomed eye's to the front post's tip. Where a player's eye is, the
   post is what they put on the target; the bullets go along that line. Whether it reads that way in the headset is a check.
 - **The links in flight:** its links' effect is the game's own; the mod moves a casing's or link's draw to the gun in hand only by its index count
   (`effects.cpp` IsCasingCount: 234, 114, and 303 the M240's links). The PKP's links' count isn't known: if it isn't one of those, they fly from the

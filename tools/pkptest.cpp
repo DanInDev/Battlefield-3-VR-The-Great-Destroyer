@@ -723,7 +723,7 @@ int main(int argc, char** argv) {
             Check(Dist(feedAt, kBelt.feed) < 0.0015f && Dist(anchorAt, kBelt.anchor) < 0.0015f, what);
         }
         // The box: a bone of the body (0): its own vertices' box as the row's; its bone at rest on the frame, unturned; on the frame its top under the gun, its
-        // front, its back; the fitted grab beyond its left end, the far end of its line at its bail.
+        // front, its back; the fitted grab beyond its left end, the far end of its line past its bail (the right hand's).
         Box own;
         for (const Vertex& v : body.vertices)
             if (v.bone == kBoxBone)
@@ -742,12 +742,12 @@ int main(int argc, char** argv) {
         const Box& onFrame = bones[0];
         std::snprintf(what, sizeof(what), "p2 its box (bone 0): %d vertices, its own box %.1f mm off the row's; at rest on the frame at (%.4f %.4f %.4f), turned %.3f degrees; on the frame x %.3f to "
                       "%.3f, y %.3f to %.3f, z %.3f to %.3f: its top under the gun y %.4f (the row's %.3f), its front z %.4f (the hook's %.3f), its back z %.4f (the paddle's %.3f); the grab %.1f cm "
-                      "beyond its left end, its line to its bail (%.3f)",
+                      "beyond its left end, its line to %.1f cm past its right end, its bail (%.3f: the right hand's place)",
                       own.count, boxOff * 1000.0f, rest[3], rest[7], rest[11], TurnBetween(rest, none12), onFrame.lo[0], onFrame.hi[0], onFrame.lo[1], onFrame.hi[1], onFrame.lo[2], onFrame.hi[2],
-                      topY, kGun.top[1], onFrame.hi[2], kGun.hook[2], onFrame.lo[2], kGun.paddle[2], (kGun.grab[0] - onFrame.hi[0]) * 100.0f, kGun.grabTo);
+                      topY, kGun.top[1], onFrame.hi[2], kGun.hook[2], onFrame.lo[2], kGun.paddle[2], (kGun.grab[0] - onFrame.hi[0]) * 100.0f, (onFrame.lo[0] - kGun.grabTo) * 100.0f, kGun.grabTo);
         Check(own.count > 1000 && boxOff < 0.001f && std::fabs(rest[3] - kBoxRest[0]) < 0.0005f && std::fabs(rest[7] - kBoxRest[1]) < 0.0005f && std::fabs(rest[11] - kBoxRest[2]) < 0.0005f &&
                   TurnBetween(rest, none12) < 0.05f && std::fabs(topY - kGun.top[1]) < 0.0015f && std::fabs(onFrame.hi[2] - kGun.hook[2]) < 0.002f &&
-                  std::fabs(onFrame.lo[2] - kGun.paddle[2]) < 0.004f && kGun.grab[0] > onFrame.hi[0] && kGun.grab[0] < onFrame.hi[0] + 0.04f && std::fabs(kGun.grabTo - onFrame.lo[0]) < 0.001f,
+                  std::fabs(onFrame.lo[2] - kGun.paddle[2]) < 0.004f && kGun.grab[0] > onFrame.hi[0] && kGun.grab[0] < onFrame.hi[0] + 0.04f && kGun.grabTo < onFrame.lo[0] && kGun.grabTo > onFrame.lo[0] - 0.04f,
               what);
     }
 
@@ -784,7 +784,7 @@ int main(int argc, char** argv) {
         int palmN = 0;
         float leftRest[3] = {}, leftMost = 0.0f;
         bool haveLeftRest = false;
-        float lidHand = 1e9f, boxHand = 1e9f, boxHandBeyond = -1.0f;
+        float lidHand = 1e9f, lidAlong = 1e9f, boxHand = 1e9f, boxHandBeyond = -1.0f;
         struct Shot {
             int ms;
             float back, rise;
@@ -914,8 +914,10 @@ int main(int argc, char** argv) {
                 Compose(inverse, g->Bone(kRightPalmBone), rightOn);
                 Mirror(rightOn, mirrored);
                 Apply(mirrored, kHandInGlove, middle);  // (the right glove's own middle, mirrored onto the left's)
-                if (empty && first.ms >= 1600 && first.ms <= 1770)
+                if (empty && first.ms >= 1600 && first.ms <= 1770) {
                     lidHand = std::min(lidHand, Dist(middle, kBelt.lidGrab));
+                    lidAlong = std::min(lidAlong, std::fabs(middle[2] - kBelt.lidGrab[2]));
+                }
                 if (empty && first.ms >= 2300 && first.ms <= 2560) {
                     boxHand = std::min(boxHand, Dist(middle, kGun.grab));
                     boxHandBeyond = std::max(boxHandBeyond, middle[0]);
@@ -996,9 +998,9 @@ int main(int argc, char** argv) {
                           palmWorst * 1000.0f);
             Check(laidN > 600 && laidWorst < 0.0005f && laidTurn < 0.25f && hangN >= 4 && hangWorst < 0.002f && hangTurn < 1.5f && palmN > 100 && palmWorst < 0.003f, what);
             std::snprintf(what, sizeof(what), "p3 ... its own reload all its right hand's: the left on the handguard to %.1f mm all through it; the right on the cover's top (1.6 to 1.77 s), mirrored "
-                          "onto the left, %.1f cm from the row's grab on the cover; on the box (2.3 to 2.56 s), mirrored, %.1f cm from the fitted grab, out at x %.3f beyond the box's left end",
-                          leftMost * 1000.0f, lidHand * 100.0f, boxHand * 100.0f, boxHandBeyond);
-            Check(haveLeftRest && leftMost < 0.004f && lidHand < 0.03f && boxHand < 0.045f && boxHandBeyond > kBoxMax[0], what);
+                          "onto the left, %.1f cm from the row's grab on the cover, %.1f mm along it (the game's hand lies round its edge, in it; the row's over its top, clear of it since 2026-12-16); on the box (2.3 to 2.56 s), mirrored, %.1f cm from the fitted grab, out at x %.3f beyond the box's left end",
+                          leftMost * 1000.0f, lidHand * 100.0f, lidAlong * 1000.0f, boxHand * 100.0f, boxHandBeyond);
+            Check(haveLeftRest && leftMost < 0.004f && lidHand < 0.045f && lidAlong < 0.01f && boxHand < 0.045f && boxHandBeyond > kBoxMax[0], what);
         } else {
             const recoilguns::Row* row = recoilguns::ByBody(kBody[0]);
             std::snprintf(what, sizeof(what), "p3 ... its kick: %zu bursts from rest; the first rounds %.2f and %.2f cm back, %.2f and %.2f degrees up (until the next round's count); the row's back %.2f cm",
@@ -1135,12 +1137,15 @@ int main(int argc, char** argv) {
             auto onGun = [&](const float* p) { return gun.At(p); };
             InvertRigid(magposes::kPkpLeverUnderHold, toGun);
             const float underPalm = GapOf(glove, glove.palm, magposes::kPkpLeverUnderFingers, toGun, onGun) * 1000.0f;
-            float underDeepest = underPalm;
+            float underDeepest = underPalm, hook = 1e9f;  // (since 2026-12-16 a hook: the index round the handle's front, the palm 17 mm clear of the gun and its optics)
+            for (int d = 1; d <= 3; ++d)
+                hook = std::min(hook, std::fabs(GapOf(glove, glove.part[1][d], magposes::kPkpLeverUnderFingers, toGun, onGun) * 1000.0f));
             for (int fi = 0; fi < 5; ++fi)
                 for (int d = 1; d <= 3; ++d)
                     underDeepest = std::min(underDeepest, GapOf(glove, glove.part[fi][d], magposes::kPkpLeverUnderFingers, toGun, onGun) * 1000.0f);
-            std::snprintf(what, sizeof(what), "p4 the hand from under the handle, against the gun and its knob (2 mm cells): palm %.1f mm off, the hand's deepest %.1f mm in", underPalm, -underDeepest);
-            Check(underPalm <= 8.0f && underPalm >= -2.0f && underDeepest >= -4.0f, what);
+            std::snprintf(what, sizeof(what), "p4 the hand from under the handle, against the gun and its knob (2 mm cells): its index hooked on it to %.1f mm, palm %.1f mm off, the hand's deepest %.1f mm in", hook,
+                          underPalm, -underDeepest);
+            Check(hook <= 2.0f && underPalm <= 20.0f && underPalm >= -2.0f && underDeepest >= -4.0f, what);
         }
     }
     // The box's and the cover's holds against the gun's own shape (build\guns\pkp.bin, what the hands collide with in the game; the cover is in it, shut): no

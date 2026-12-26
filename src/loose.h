@@ -15,7 +15,8 @@
 //   - Thrown off the gun (Flick): knocked out by a fresh one (handmag's flick), a casing out of the port, the launcher's case slid off its back: the
 //     gun's own speed and turn there, and its own on top.
 //   - Free: gravity, the air, its corners (or its round ends) on the ground: bounce, friction, rolling, tipping onto a flat side; at rest it sleeps.
-//   - It lies 30 s (kLieSeconds) once at rest, then goes only while nobody looks at it: never in view. A gun (Spec::keep) lies until it's taken.
+//   - It lies 20 s (kLieSeconds) once at rest, each by its own clock, then it goes: at once with nobody looking, looked at it sinks into the ground it lies
+//     on (kSinkSeconds), never a pop. A gun (Spec::keep) lies until it's taken.
 // Pure: no game calls and no logs, as handmag.cpp. One thread (the render thread at Present, where hands.cpp runs): a frame's starts, then that
 // frame's Step with the same Frame. skin.cpp draws each Pose through each draw's own way from the world (HandTargets::drawnFromWorld,
 // WorldToDrawn with Frame::origin), as the dropped magazine is.
@@ -30,9 +31,12 @@ constexpr int kCasings = 192;         // casings, lying and moving at once: a mi
 constexpr int kAll = kMost + kCasings;
 constexpr int kHits = 32;             // sounds a frame at most (the loudest kept)
 constexpr int kPlanes = 4;            // the most planes the ground gives for one place
-// At rest this long, then it goes when out of view. A minute at first ("I want it to stay there for a minute"); the user, 2026-11-05: "let's have them disappear after 30
-// seconds. Because I don't want to flood the map full of artifacts" (magazines, casings, the launchers' cases, the 40 mm cases: all of them).
-constexpr float kLieSeconds = 30.0f;
+// At rest this long, then it goes. A minute at first ("I want it to stay there for a minute"); the user, 2026-11-05: "let's have them disappear after 30
+// seconds. Because I don't want to flood the map full of artifacts" (magazines, casings, the launchers' cases, the 40 mm cases: all of them); 2026-12-21:
+// "give magazines a despawn after 20 seconds per magazine on the floor". Looked at then, it stayed as long as it was looked at till that day; now it sinks
+// into the ground it lies on, along the ground's own normal, by its own height off it and kSinkMore, and is gone.
+constexpr float kLieSeconds = 20.0f;
+constexpr float kSinkSeconds = 0.4f, kSinkMore = 0.01f;
 
 // The game's own sound material index: its footsteps' graph (sound/character/soldier_movement_footsteps_sp) switches on it, and its dropped
 // weapons' (sound/maoism/.../soldier_ragdoll_and_weapon_drop_sp) maps it to weapon_on_<surface>: parameter hash 0xD565F120 in both.
@@ -100,11 +104,18 @@ struct Plane {
     // The game's own ground (its ray cast): one lying where this says the ground is not settles again on it. Not firm, a guess (the soldier's
     // feet): it lands things, but never moves one lying (the feet go up a hill, or the eye down a crouch, with the magazine where it fell).
     bool firm = false;
+    // Only what of the thing lies within this of point, across the plane, meets it (m): the side of a crate, a step's edge, met by a ray (landing.h).
+    // 0: all of it, everywhere (the ground under its middle).
+    float reach = 0.0f;
+    float toward[3] = {};  // with a reach: only from point on this way across (unit; 0: all round it): a top met by one end, not known nearer its middle
 };
 // The caller's: the planes near this place (the arms' space this frame), at most `most`, and how many; 0: none known now (a ray not back yet, a
 // place the guess doesn't reach: each keeps the ground it had); -1: nothing there (a ray that found nothing: it falls, and goes after 5 s of it).
 // Asked each frame for each one moving, every 0.25 s for each one lying (spread over frames), at its middle.
 using FloorFn = int (*)(void* user, const float* at, Plane* planes, int most);
+// The same for one thing known by its id (landing.h): what lies about it, asked where it's known to be in the open, not from its middle. In floor's place
+// when a Frame has it.
+using AboutFn = int (*)(void* user, int id, const float* at, Plane* planes, int most);
 
 // A hand, either one: tracked, its grip in the room (its turn and its grip point), and its controller's own speed (m/s) and turn (rad/s) in the
 // room when the runtime gives them (sensed).
@@ -132,6 +143,8 @@ struct Frame {
     float seenCos = 0.34f;            // within acos of this of the look (70 degrees: the headset's view and some) is seen
     FloorFn floor = nullptr;
     void* floorUser = nullptr;
+    AboutFn about = nullptr;          // (none: floor, and everything here steps bit for bit as before it)
+    void* aboutUser = nullptr;
     HandAt hands[2];                  // both hands, [0] the left (the same as hand... above), [1] the right: ReleaseBy's
 };
 
@@ -158,7 +171,7 @@ struct Result {
     int hits = 0;
     Hit hit[kHits];
     int gone = 0;
-    int goneId[kAll] = {};  // went since the last Step: unseen after its minute, fallen out of the world, or pushed out by a newer one
+    int goneId[kAll] = {};  // went since the last Step: its time lain, fallen out of the world, or pushed out by a newer one
 };
 
 // The starts. Each gives an id (0: not started: no room, no gun, or broken numbers); kind is the caller's (which gun's draws it's drawn with).
@@ -180,14 +193,18 @@ int ReleaseBy(const Spec& spec, int kind, const float* bone, int rounds, const F
 int Flick(const Spec& spec, int kind, const float* bone, int rounds, const float* velocity, const float* axis, float spin, const Frame& f);
 // Laid down still where it lay before (bone: its vertices' space into the arms' space with this frame's origin): no hand's, gun's or walk's speed, no
 // turn; free, so it settles onto the ground again (a gun a scene took away while it lay, given back: hands.cpp's flow (b) on the hotel roof).
-int Place(const Spec& spec, int kind, const float* bone, int rounds, const Frame& f);
+// byHand: a hand let go of it there all the same (its hand not seen any more: lostfall.h), so its start is looked at as any other's (landing.h).
+int Place(const Spec& spec, int kind, const float* bone, int rounds, const Frame& f, bool byHand = false);
 
 // Once a frame, after the starts: moves them all. What it gives stays until the next Step or start.
 const Result& Step(const Frame& f);
 // Taken back (the barrel shut on it, the hand catching it): no longer here, and not told as gone.
 bool Remove(int id);
 bool Has(int id);
-// Whether it lies until it's taken (a gun, Spec::keep) or as a magazine does (kLieSeconds from its rest, then gone only unseen; pushed out by a newer
+// Its middle (the arms' space with this frame's origin), its speed (m/s, 0 at rest) and its longest half length (m): a big one out of its well; false for
+// any other.
+bool Middle(int id, const Frame& f, float* middle, float* velocity, float& reach);
+// Whether it lies until it's taken (a gun, Spec::keep) or as a magazine does (kLieSeconds from its rest, then gone; pushed out by a newer
 // one when there's no room): a gun the game no longer has (hostrules.h's junk: the spent AT4 once the kit takes it back) is made one that goes. Its
 // time at rest so far counts. False: no such thing.
 bool SetKeep(int id, bool keep);
@@ -196,6 +213,33 @@ void Clear();
 // How many there are now, and at rest.
 int Count();
 int Resting();
+
+// The things out in the world or still in their wells, for whoever watches where they go (landing.h): each one's place now, in the arms' space with this
+// frame's origin.
+struct Mover {
+    int id = 0, kind = 0;
+    int slot = 0;                       // its place among them: the same for its whole life, under kMost + kCasings
+    bool casing = false, keep = false;   // a casing; a gun
+    bool inGun = false, resting = false;
+    bool trusted = false;               // laid where it lay before (Place): no hand put it there
+    float middle[3] = {}, velocity[3] = {};
+    float half = 0.0f;                  // its longest half length, m
+    float ends[2][3] = {};              // the two points of it furthest apart along it
+    float sides[2][3] = {};             // the two furthest out across that, each its own way (a round thing's: its middle)
+    float age = 0.0f;                   // s since it started
+    float sinceTouch = 1e9f;            // s since it last touched anything (1e9: never)
+};
+int Movers(const Frame& f, Mover* out, int most);
+// Put against a surface: its middle straight out from point along normal (the arms' space, this frame's origin) by as much as its own shape needs as it's
+// turned now, so it lies on it, or stands before it. Its speed into the surface is taken out and the rest of it times keepSpeed (bounces: all its speed
+// left, for its contact there to bounce it). eased: drawn on its way there over kEaseSeconds, else there at once. False: no such thing out of its well.
+constexpr float kEaseSeconds = 0.05f;
+bool PutOn(int id, const Frame& f, const float* point, const float* normal, float keepSpeed, bool bounces, bool eased);
+// One just laid (Place), let go of from there instead: its middle at middle (the arms' space), at velocity (m/s), turning at spin rad/s about its middle's
+// upright; no longer trusted where it is (dropgrid.h's). False: no such thing.
+bool LetGoAt(int id, const Frame& f, const float* middle, const float* velocity, float spin);
+// How far its lowest point is under a plane (the arms' space), m: below 0 clear of it.
+float Into(int id, const Frame& f, const float* point, const float* normal);
 
 // weapon.txt, for tuning in the headset: the push out of a well (m/s), its walls' friction, how long they lie (s), how bouncy every ground is (x),
 // how many may lie at once (big ones, casings).

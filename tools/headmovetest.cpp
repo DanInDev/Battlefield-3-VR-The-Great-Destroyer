@@ -5,6 +5,10 @@
 // the smooth turn about the head, cutscenes, tracking lost and found, a recenter, the soldier put somewhere else.
 // And the game's eye taken off its arm (ArmTell) on a made-up game with the game's 30 ticks a second: the look shaking with the soldier standing, walking and sprinting, the game moving the
 // look itself, the mod's own rows in a build or in every one, a step of the look, a wrong start. With "--replay <log> [from] [to] [limit]" a log's "View:" lines are put through it instead.
+// And the arm whole at once as a scene's camera hands play back (ArmSnap, weapon.txt "armsnap"): in the first build that wants it whole, eased as before with
+// the word at 0, into a scene, after a seat, the game's own turn, a build or two of a scripted camera, a hint that stays on, a lone build of a scene; none
+// at once should the scene's camera come back within 8 builds (play's camera in a scene's own cut, a stray build of it after its end) and whole again after
+// it, eased out as ever after 10.
 #define HEADMOVE_CORE_ONLY
 #include "../src/headmove.h"
 
@@ -1112,6 +1116,143 @@ void ArmTime() {
                 us, r.how[kArmBefore], r.how[kArmThis], r.how[kArmOlder], r.how[kArmRows], r.how[kArmStep], r.how[kArmRest], r.how[kArmKept]);
 }
 
+// ---- The eye's arm whole at once as a scene's camera hands play back (ArmSnap, weapon.txt "armsnap") ----
+// headmove.cpp's share of the arm each build, eased over 0.12 s toward what's wanted (none with a scripted camera, the hint of one, or a gun's seat), with
+// ArmSnapStep before the ease as Build has it (whole or none at once: what's wanted); the builds' shares, with the word at 1 or at 0.
+struct SnapBuild {
+    bool scripted = false, hint = false, seat = false;
+};
+std::vector<float> SnapShares(const std::vector<SnapBuild>& builds, bool snapOn) {
+    ArmSnap s;
+    float share = 1.0f;
+    std::vector<float> shares;
+    for (const SnapBuild& b : builds) {
+        const bool whole = !(b.scripted || b.hint || b.seat);
+        const float wanted = whole ? 1.0f : 0.0f;
+        if (ArmSnapStep(s, b.scripted, whole) != ArmSnapDo::kEase && snapOn)
+            share = wanted;
+        share += (wanted - share) * (1.0f - std::exp(-kDt / 0.12f));
+        if (std::fabs(wanted - share) < 0.001f)
+            share = wanted;
+        shares.push_back(share);
+    }
+    return shares;
+}
+void Builds(std::vector<SnapBuild>& out, int n, bool scripted, bool hint, bool seat = false) {
+    for (int i = 0; i < n; ++i)
+        out.push_back(SnapBuild{scripted, hint, seat});
+}
+
+void ArmSnapBack() {
+    Check(kArmSnapByDefault && kArmSnapRun == 3 && kArmSnapWithin == 8, "arm snap: on with no line; a scene's run 3 builds or more, whole within 8 builds of its end");
+    // A scene: a second of play, its camera's 300 builds (the hint on from its third: a picture late, and the cutscene's three pictures), the camera gone with the
+    // hint still on for a build (it's told a picture late), then play.
+    std::vector<SnapBuild> scene;
+    Builds(scene, 72, false, false);
+    Builds(scene, 2, true, false);
+    Builds(scene, 298, true, true);
+    Builds(scene, 1, false, true);
+    Builds(scene, 100, false, false);
+    const size_t first = 72 + 300 + 1;  // the first build that wants it whole
+    const std::vector<float> snapped = SnapShares(scene, true), eased = SnapShares(scene, false);
+    Check(snapped[first - 1] == 0.0f && snapped[first] == 1.0f, "arm snap: whole in the first build after a scene's camera that wants it whole", snapped[first], 1.0);
+    bool after = true;
+    for (size_t i = first; i < snapped.size(); ++i)
+        after = after && snapped[i] == 1.0f;
+    Check(after, "arm snap: and whole from then on");
+    int reached = 1;  // the builds from the first till 95% (the first counted)
+    while (first + reached - 1 < eased.size() && eased[first + reached - 1] < 0.95f)
+        ++reached;
+    Check(eased[first] > 0.10f && eased[first] < 0.12f && reached >= 25 && reached <= 27,
+          "arm snap: with the word at 0 eased as before (11% in the first build, 95% in the 26th: the world sliding 7.7 cm for 0.36 s)", reached, 26.0);
+    bool inSame = true;  // the way into the scene and the scene itself as before
+    for (size_t i = 0; i < first; ++i)
+        inSame = inSame && snapped[i] == eased[i];
+    Check(inSame, "arm snap: the way into a scene and the scene itself as before");
+    // Everything else as before, build for build: a gun's seat, the game turning the look itself (the hint alone), a build or two of a scripted camera in play, a
+    // scene whose hint stays on past the 8 builds (eased whenever it drops), a lone build of a scene not from its camera with the hint on (no jump in it).
+    std::vector<SnapBuild> seat, turned, blip, late, lone;
+    Builds(seat, 72, false, false);
+    Builds(seat, 300, false, false, true);
+    Builds(seat, 100, false, false);
+    Builds(turned, 72, false, false);
+    Builds(turned, 108, false, true);
+    Builds(turned, 100, false, false);
+    Builds(blip, 72, false, false);
+    Builds(blip, 2, true, false);
+    Builds(blip, 1, false, true);
+    Builds(blip, 100, false, false);
+    Builds(late, 72, false, false);
+    Builds(late, 300, true, true);
+    Builds(late, 9, false, true);
+    Builds(late, 100, false, false);
+    Builds(lone, 72, false, false);
+    Builds(lone, 300, true, true);
+    Builds(lone, 1, false, true);
+    Builds(lone, 300, true, true);
+    const char* const names[] = {"a gun's seat", "the game turning the look itself", "two builds of a scripted camera in play", "the hint on 9 builds past the camera"};
+    const std::vector<SnapBuild>* const runs[] = {&seat, &turned, &blip, &late};
+    for (int k = 0; k < 4; ++k) {
+        const std::vector<float> a = SnapShares(*runs[k], true), b = SnapShares(*runs[k], false);
+        char name[160];
+        std::snprintf(name, sizeof(name), "arm snap: %s eased as before, build for build", names[k]);
+        Check(a == b, name);
+    }
+    const std::vector<float> l = SnapShares(lone, true);
+    float most = 0.0f;
+    for (size_t i = 72 + 100; i < l.size(); ++i)  // (from the scene's 100th build: eased to none by its 60th)
+        most = std::max(most, l[i]);
+    Check(most == 0.0f, "arm snap: a lone build of a scene not from its camera, the hint on: no arm in the scene", most, 0.0);
+    // ... and its end after: whole at once all the same.
+    Builds(lone, 1, false, true);
+    Builds(lone, 10, false, false);
+    const std::vector<float> l2 = SnapShares(lone, true);
+    Check(l2[72 + 300 + 1 + 300 + 1] == 1.0f, "arm snap: and that scene's end whole at once", l2[72 + 300 + 1 + 300 + 1], 1.0);
+    // Play's camera in a scene's own cut for two builds (the first with the hint still on, the second whole: made whole), then the scene's camera again: none
+    // at once in it, never its picture sliding 7.7 cm off and back; and its end whole at once again. With the word at 0 as before.
+    std::vector<SnapBuild> cut;
+    Builds(cut, 72, false, false);
+    Builds(cut, 300, true, true);
+    Builds(cut, 1, false, true);
+    Builds(cut, 1, false, false);
+    Builds(cut, 300, true, true);
+    Builds(cut, 1, false, true);
+    Builds(cut, 10, false, false);
+    const size_t made = 72 + 300 + 1, back = made + 1, ends = back + 300 + 1;
+    const std::vector<float> c = SnapShares(cut, true), cOld = SnapShares(cut, false);
+    float inScene = 0.0f;
+    for (size_t i = back; i < back + 300; ++i)
+        inScene = std::max(inScene, c[i]);
+    Check(c[made] == 1.0f && inScene == 0.0f && c[ends] == 1.0f, "arm snap: play's camera for two builds in a scene: whole in the second, none at once as the scene's camera comes back, whole at its end",
+          inScene, 0.0);
+    Check(cOld[made] > 0.10f && cOld[made] < 0.12f && cOld[back] > 0.09f && cOld[ends] < 0.12f, "arm snap: ... with the word at 0 eased as before", cOld[back], 0.097);
+    // A stray build of the scene's camera right after its end (the hint off: one build): none in it, whole again in the next, whole from then on.
+    std::vector<SnapBuild> stray;
+    Builds(stray, 72, false, false);
+    Builds(stray, 300, true, true);
+    Builds(stray, 1, false, true);
+    Builds(stray, 1, false, false);
+    Builds(stray, 1, true, false);
+    Builds(stray, 20, false, false);
+    const std::vector<float> st = SnapShares(stray, true), stOld = SnapShares(stray, false);
+    bool wholeAfter = true;
+    for (size_t i = made + 2; i < st.size(); ++i)
+        wholeAfter = wholeAfter && st[i] == 1.0f;
+    Check(st[made] == 1.0f && st[made + 1] == 0.0f && wholeAfter, "arm snap: a stray build of the scene's camera right after its end: none in it, whole again in the next and on",
+          st[made + 1], 0.0);
+    Check(stOld[made + 1] < stOld[made] && stOld[made + 2] > stOld[made + 1] && stOld[made + 2] < 0.3f, "arm snap: ... with the word at 0 eased as before", stOld[made + 2], 0.2);
+    // The scene's camera back 10 builds after the arm was made whole (play for that long): eased out as into any scene.
+    std::vector<SnapBuild> later;
+    Builds(later, 72, false, false);
+    Builds(later, 300, true, true);
+    Builds(later, 1, false, true);
+    Builds(later, 10, false, false);
+    Builds(later, 100, true, true);
+    const std::vector<float> g = SnapShares(later, true);
+    Check(g[72 + 300 + 1 + 10] > 0.88f && g[72 + 300 + 1 + 10] < 0.90f, "arm snap: a scene's camera 10 builds after the arm was made whole eased out as into any scene", g[72 + 300 + 1 + 10],
+          0.89);
+}
+
 // ---- A log's "View:" lines replayed ----
 // headmovetest --replay <log> [from hh:mm:ss] [to hh:mm:ss] [limit mm] [trace|half]: every view build of the log ("viewlog" must have been on) put through the three ways, and where the
 // soldier stands (seconds in which the eye less its arm by the game's own rows keeps within 4 mm, all but two of its builds within 8) how far each way puts the cameras from his middle, by
@@ -1408,6 +1549,7 @@ int main(int argc, char** argv) {
     ArmRows();
     ArmUnknowns();
     ArmTime();
+    ArmSnapBack();
     std::printf("%d of %d checks failed\n", g_failed, g_checks);
     return g_failed;
 }

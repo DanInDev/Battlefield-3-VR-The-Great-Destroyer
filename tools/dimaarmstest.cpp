@@ -33,6 +33,7 @@
 #include "../src/sg553rows.h"
 #include "../src/g36crows.h"
 #include "../src/p90rows.h"
+#include "../src/trainpistol.h"
 #include "../src/barestate.h"
 #include "../src/dimaarms.h"
 #include "../src/emptyhands.h"
@@ -414,6 +415,8 @@ void NobodyElses() {
     others.push_back({g36crows::kDotsCount, g36crows::kDotsStart});
     others.push_back({p90rows::kBody, p90rows::kBodyStart});
     others.push_back({p90rows::kDepth, p90rows::kDepth});  // (16398 from 16398)
+    others.push_back({trainpistol::kBody, trainpistol::kBodyStart});  // (the trains' M9)
+    others.push_back({trainpistol::kDepth, trainpistol::kDepthStart});
     others.push_back({p90rows::kBackSightCount, p90rows::kBackSightStart});
     others.push_back({p90rows::kBackDotsCount, p90rows::kBackDotsStart});
     others.push_back({p90rows::kBackSightDepth, p90rows::kBackSightDepth});
@@ -840,7 +843,7 @@ void Wiring() {
     // ... and Dima's machete in his hand (Comrades: its own switch, weapon.txt "machetehand", kniferows.h kMacheteApproval): its draws the knife's way only on
     // his levels with its switch on (DrawKnifePart; MacheteOnDima as before otherwise), paired with his gloves' row as the Marines' gloves' (NoteKnifeGameHand
     // from DrawDimaArms, its fresh rows only: the row's 45 entries hold the right hand's 23-44 and its palm 32), his glove drawn by the machete's own hand
-    // and grip (hands.cpp's GloveHand by the blade: kniferows.h kMacheteHoldHand, kMacheteGrip, fitted on his own hand).
+    // (hands.cpp's GloveHand by the blade: kniferows.h kMacheteFistHand, the fist fitted round its handle on his own hands and the Marines').
     const std::string step = BodyOf(hands, "void KnifeInHandStep(skin::HandTargets& t) {");
     const int rowEntries = static_cast<int>(dimaarms::kMarineRows[dimaarms::kGlovesRow].count);
     const bool inHand = Has(knifePart, "if (draw.machete && !(skin::MacheteInHand() && skin::DimaArmsLately()))") &&

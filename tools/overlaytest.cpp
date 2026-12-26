@@ -22,17 +22,58 @@
 //       both eyes as before; the crosshair's 128x64 BC3 quad left out as before
 //   o12 its lines: said once as the first goes (by its data), "tail" a line a draw, the second's count
 //   o13 weapon.txt hitmarkers 1 keeps them in both eyes (the crosshair still out), off again they go; crosshair 1 keeps the crosshair alone
+//   o13b, o14a the red arcs where a hit came from, by their own sheet's mark: out by default, "huddamage 1" keeps them; the sheet by its data
 //   o14 the texture hook's marks (hudmarks::MarkOf): the game's own sheet (build\gameui, tools\gamesounds --ui hitindicator --out build\gameui; its
 //       half SKIP without it) the hit indicator's by the code's hash, a padded pitch the same; other data another's; no data or another kind nothing
+//   weapon.txt "hudeye 1", the HUD laid into each eye's square: its pieces drawn by indices with the viewport the draw before left, as the game draws them.
+//   Each row says the same with the word off, where it must not hold (or, where nothing may change, that the two are the same picture).
+//   o0h as the mod starts, no word set: on, a marker of the layout's right half in both eyes at half its window column
+//   o15 a marker, a prompt straight ahead and the two corner panels at x / 2 of their window place in both eyes, to the pixel, nothing of them elsewhere
+//   o16 hurt or not the same picture: a damage effect's pass (an eye's viewport) before the HUD, or in its middle, changes no pixel
+//   o17 a piece cut by a scissor rectangle of the window's: cut at the same place in both eyes, odd edges outward
+//   o18 masks in the stencil, one after another, and what they cut: each eye's inside its own eye's mask (a mask drawn unblended with no colour, and one
+//       with no render target, too)
+//   o19 a film's frame, a film's flag or not: every pixel as the game draws it, nothing taken
+//   o20 the views' own passes, and a piece that reads an eye's picture: the same pictures with the word on
+//   o21 two pictures that aren't both an eye's own (a loading screen's), or one view: the same pictures with the word on, and said once
+//   o22 a text of 1200 indices in both eyes
+//   o23 an unblended piece in both eyes, and all that comes after it
+//   o24 at a depth and smaller (huddepth, hudscale): where they'd be in an eye's square, hurt or not the same picture
+//   o25 the orange markers taken off in both eyes, a first long one too, the blue ones left; "orangemarkers 1" keeps them
+//   o26 a dark over the whole layout darkens every pixel of both eyes once; a piece past the layout's edge stops at each eye's own
+//   o27 a pause menu's layout (a dark, a list, a picture): whole, centred and alike in both eyes, the eyes' pictures behind it from an eye square or, as the
+//       game draws them there, from one half its size
+//   o27b the main menu reached from a mission (EXIT TO MENU leaves the VR view on; the player's soldier is gone): its list, the mission's picture and BACK whole
+//       in both eyes, the views' pictures behind it from an eye square or from one half its size; no soldier changes nothing of a HUD (the 5 s after a death:
+//       laying it must never go by the soldier); the flat main menu as the game starts, one view, as the game draws it
+//   o28 the second's line and "tail" say what was laid: all of it unhurt, none hurt, nothing of it with the word off
+//   o28b the log's line as the word goes on names all it lays, the main menu from a mission too, and the menus' mouse left where it was; said once, and once off
+//   o29 the game's viewport, scissor rectangles and rasterizer state as they were after every piece above
+//   o30 the window's one picture (src/streamview.cpp, compiled in) of that: the prompt straight ahead in its middle, hurt or not the same
+//   o31 letters on a sheet half an eye square (1024 px with a 2048 px eye): in both eyes, not taken for a pass of the second view's
+//   o32 what isn't the HUD's onto the window, left alone: a draw with no indices or with a viewport of its own (each said once), one into a picture of its own
+//   o33 the frame's count of pictures (LastFramePictures: what a film and a loading screen are told by, filmwatch.h and loadeye.h) the same with the word
+//       on and off: two in a level's frame, hurt or not, and over the pause menu's blur, one in a film's, none in a loading screen's, whose own pieces
+//       (every one blended, the window's viewport) are drawn as the game draws them
+//   o33b the pause menu's blur (LastFrameBlurred) told in the same frames with the word on and off, only while it's watched, the picture the same
+//   o34 the pause menu's own orange (its header, a box's title) whole in both eyes over its blur, with the word off taken off with the markers as before; a
+//       marker's orange still taken off in a death (the same blur, no soldier) and in a level's frame right after
+//   o34b the main menu reached from a mission, told by src/menustate.h, alike; o34c the pause menu's picture of 2026-12-16 by its own numbers, OPTIONS and the
+//       main menu, every piece whole in both eyes, and cut as it was then with nothing telling it's a menu
+//   o35 the jet's target boxes (src/jethud.h LayerFor): the orange gone from where the game drew it and laid again in each eye where the game's camera saw
+//       it, by its angles there, over the picture under it, a see-through one too; what isn't orange left; the word off, or no layer: as o25
+//   o36-o39 weapon.txt "hudplace 1", the HUD's pieces placed one by one (src/hudplacerun.cpp): tools/overlayplace.h says them
 //   o10 the time
-// Usage: overlaytest   (the exit code is the number of failed checks)
+// Usage: overlaytest            (the exit code is the number of failed checks)
+//        overlaytest --frames   also the hash of each of o15-o34's pictures with the word off, to hold two builds of src/overlay.cpp against each other
 
 #include <windows.h>
 #include <d3d11_1.h>
 #include <d3dcompiler.h>
 
+#include <algorithm>
+#include <array>
 #include <atomic>
-#include <chrono>
 #include <cmath>
 #include <cstdarg>
 #include <cstdint>
@@ -43,35 +84,105 @@
 #include <string>
 #include <vector>
 
+#include "../src/config.h"
+#include "../src/depth3d.h"
+#include "../src/god.h"
 #include "../src/gputime.h"
 #include "../src/hudmarks.h"
+#include "../src/hudplacerun.h"
+#include "../src/nametags.h"
+#include "../src/jethuddraw.h"
+#include "../src/menustate.h"
 #include "../src/overlay.h"
 #include "../src/scopeview.h"
 #include "../src/shaders.h"
+#include "../src/streamview.h"
 #include "../src/views.h"
+#include "owntime.h"
 
 // ---- The game's side, stubbed ----
 namespace test {
 bool g_rightAtLeft = true;
+bool g_soldier = true;  // the player's soldier in the game: none in the main menu, in a load, or for the 5 s after a death
 float g_offsets[2] = {-0.032f, 0.032f};
 float g_fov = 0.0f;  // set in main: 1250 px per unit tangent on a 1000 px eye
+views::BuiltCameras g_cameras;  // the head's and the game's, while there (o37b)
+bool g_haveCameras = false;
 std::map<ID3D11PixelShader*, uint64_t> g_sums;
 std::vector<std::string> g_log;
+int g_saidTwoPictures = 0;  // how often the overlay has said it left a frame's pictures alone (o21; the log itself is emptied on the way)
 }  // namespace test
 
 namespace views {
 bool RightEyeAtLeft() { return test::g_rightAtLeft; }
 float EyeOffset(int eye) { return eye == 0 || eye == 1 ? test::g_offsets[eye] : 0.0f; }
 float RenderedFov() { return test::g_fov; }
+// Each eye's window as off-centre pictures move it (views.cpp): none here, the pictures centred (the HUD's middle then left where it was).
+bool OffCentre(int, float& right, float& up) {
+    right = up = 0.0f;
+    return false;
+}
+bool LastCameras(BuiltCameras& out) {
+    out = test::g_cameras;
+    return test::g_haveCameras;
+}
 }  // namespace views
+namespace jethud {  // (the jet's back seat's: o35's alone)
+bool g_haveLayer = false;
+Layer g_testLayer;
+bool KeepOrange() { return false; }
+bool LayerReady() { return g_haveLayer; }
+bool TakeLayer(Layer& out) {
+    out = g_testLayer;
+    return g_haveLayer;
+}
+float HudDepth(float otherwise) { return otherwise; }
+}  // namespace jethud
 namespace scopeview {
 std::atomic<bool> g_drawing{false};
 }
+namespace god {  // (src/overlay.cpp never asks for the soldier: what must not go by it, should it ever, is o27b's)
+uintptr_t PlayerClientSoldier() { return test::g_soldier ? 0x10000 : 0; }
+}  // namespace god
 namespace camera {
 void NoteEyePicture(int) {}
 }
+namespace gripicon {
+#ifndef THE_REAL_GRIPICON  // (tools/gripiconframetest.cpp has the mod's own)
+std::atomic<bool> g_watching{false};
+void EyePicture(ID3D11DeviceContext*, int) {}
+#endif
+}  // namespace gripicon
+namespace scenebagrun {  // (the bag's dark at Fear No Evil's end: tools/scenebagtest.cpp's)
+std::function<void(int)> g_laid;  // (o47)
+int g_missed = 0;
+void Lay(ID3D11DeviceContext*, int halves) {
+    if (g_laid)
+        g_laid(halves);
+}
+void Missed() { ++g_missed; }
+}  // namespace scenebagrun
+namespace vrmenu {  // (the menu's own picture, while one is up: o45)
+bool g_taking = false;
+int g_taken = 0;
+bool Taking() { return g_taking; }
+bool Take(ID3D11DeviceContext*, const std::function<void()>&) {
+    g_taken += g_taking;
+    return g_taking;
+}
+}  // namespace vrmenu
 namespace gputime {
 void Stamp(Mark, ID3D11DeviceContext*) {}
+}
+namespace config {  // (the stream view's: o30)
+const Settings& Get() {
+    static Settings s;
+    return s;
+}
+Settings& Mutable() { return const_cast<Settings&>(Get()); }
+}  // namespace config
+namespace depth3d {
+bool SaveFinalIfAsked(ID3D11Device*, ID3D11Texture2D*, const wchar_t*) { return false; }
 }
 namespace shaders {
 uint64_t ChecksumOf(ID3D11PixelShader* ps) {
@@ -88,6 +199,7 @@ void Write(const char* fmt, ...) {
     std::vsnprintf(line, sizeof(line), fmt, args);
     va_end(args);
     test::g_log.push_back(line);
+    test::g_saidTwoPictures += std::strstr(line, "two pictures went onto the window in a frame") != nullptr;
 }
 }  // namespace logx
 
@@ -138,6 +250,7 @@ struct Gpu {
     ID3D11BlendState* blended = nullptr;
     ID3D11Texture2D* eyePicture = nullptr;  // half an eye: what the game's blur and its readers sample
     ID3D11ShaderResourceView* eyeView = nullptr;
+    ID3D11ShaderResourceView* ownView = nullptr;  // an eye square: what each eye's picture is drawn from, while set (o20)
     std::vector<uint8_t> pixels;  // the last frame read back, RGBA
 };
 
@@ -243,7 +356,7 @@ bool Quad(Gpu& g, ID3D11PixelShader* ps, Vp vp, float x0, float x1, float y0, fl
     ctx->VSSetConstantBuffers(0, 1, &g.constants);
     ctx->PSSetShader(ps, nullptr, 0);
     ctx->PSSetConstantBuffers(0, 1, &g.constants);
-    ID3D11ShaderResourceView* view = reads ? g.eyeView : nullptr;
+    ID3D11ShaderResourceView* view = reads ? g.eyeView : blended ? nullptr : g.ownView;
     ctx->PSSetShaderResources(0, 1, &view);
     ctx->IASetInputLayout(nullptr);
     ctx->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
@@ -386,6 +499,7 @@ void Defaults() {
     overlay::SetHold(false);
     overlay::SetHudDepth(2.0f);
     overlay::SetHudScale(1.0f);
+    overlay::SetHudEye(0);
     test::g_rightAtLeft = true;
     scopeview::g_drawing = false;
 }
@@ -569,6 +683,54 @@ void HitMarkRows(Gpu& g, const Shaders& s) {
         Report("o13", "weapon.txt hitmarkers 1 keeps them in both eyes (the crosshair still out); off again they go; crosshair 1 keeps the crosshair alone",
                keptAll && crossKept, "hitmarkers 1: %s; crosshair 1: %s", kept.c_str(), crossOnly.c_str());
     }
+    // o13b: the red arcs where a hit came from, on a sheet of the crosshair's size told by its mark: out by default, whatever the crosshair's word; kept by
+    // their own ("huddamage 1", "gamehud 1"), the crosshair out all the same.
+    if (Sheet arcs = MakeSheet(g, 128, 64, DXGI_FORMAT_BC3_UNORM, hudmarks::kDamageArcs), ticks = MakeSheet(g, 128, 64, DXGI_FORMAT_BC3_UNORM, hudmarks::kNone); arcs.view && ticks.view) {
+        const auto run = [&](bool keepArcs, bool keepCross, const Color& arcAt, const Color& arcRight, const Color& crossAt, std::string& said) {
+            overlay::SetKeepDamageArcs(keepArcs);
+            overlay::SetKeepCrosshair(keepCross);
+            RunPieces(g, s, {{arcs.view, 6, 100, kHit}, {ticks.view, 6, 520, kHit}});
+            return All(g, {{120, 500, arcAt, "left: the arcs"}, {1120, 500, arcRight, "right: the arcs"}, {540, 500, crossAt, "left: the crosshair"}}, said);
+        };
+        std::string a, b, c;
+        const bool out = run(false, false, kLeftPicture, kRightPicture, kLeftPicture, a), cross = run(false, true, kLeftPicture, kRightPicture, kHit, b),
+                   kept = run(true, false, kHit, kHit, kLeftPicture, c);
+        overlay::SetKeepDamageArcs(false);
+        overlay::SetKeepCrosshair(false);
+        Report("o13b", "the red arcs where a hit came from left out of both eyes, with the crosshair kept too; \"huddamage 1\" keeps them, the crosshair out", out && cross && kept,
+               "%s; crosshair 1: %s; huddamage 1: %s", a.c_str(), b.c_str(), c.c_str());
+        Drop(arcs), Drop(ticks);
+    }
+    // o14a: their sheet by its data, the crosshair's told apart (the game's own: tools\gamesounds --ui ui/assets/damageindicator --out build\gameui, and --ui ui/assets/crosshair).
+    {
+        std::vector<uint8_t> bytes(8192);
+        for (size_t i = 0; i < bytes.size(); ++i)
+            bytes[i] = static_cast<uint8_t>(i * 13 + 5);
+        const bool rules = hudmarks::ArcsMarkOf(128, 64, 77, 1, 1, bytes.data(), 512) == hudmarks::kNone && hudmarks::ArcsMarkOf(128, 64, 77, 1, 1, nullptr, 512) == hudmarks::kNone &&
+                           hudmarks::MarkOf(128, 64, 77, 1, 1, bytes.data(), 512) == hudmarks::kNone;
+        const auto sheet = [](const char* path) {
+            std::vector<uint8_t> b;
+            FILE* f = nullptr;
+            if (fopen_s(&f, path, "rb") != 0 || !f)
+                return b;
+            b.resize(10000);
+            b.resize(std::fread(b.data(), 1, b.size(), f));
+            std::fclose(f);
+            return b;
+        };
+        const std::vector<uint8_t> arcs = sheet("build\\gameui\\ui\\ui_assets_damageindicator_damageindicator_i1.mip0.bin"), cross = sheet("build\\gameui\\ui\\ui_assets_crosshair_crosshair_i1.mip0.bin");
+        if (arcs.size() != 8192 || cross.size() != 8192) {
+            Skip("o14a", "the game's own damage indicator and crosshair sheets aren't in build\\gameui\\ui (tools\\gamesounds --ui)");
+        } else {
+            std::vector<uint8_t> padded(16 * 640, 0);
+            for (int row = 0; row < 16; ++row)
+                std::memcpy(padded.data() + row * 640, arcs.data() + row * 512, 512);
+            Report("o14a", "the game's own damage indicator sheet told by its data, a padded pitch too; its crosshair's, of the same size, not", rules &&
+                   hudmarks::ArcsMarkOf(128, 64, 77, 1, 1, arcs.data(), 512) == hudmarks::kDamageArcs && hudmarks::ArcsMarkOf(128, 64, 77, 1, 1, padded.data(), 640) == hudmarks::kDamageArcs &&
+                   hudmarks::ArcsMarkOf(128, 64, 77, 1, 1, cross.data(), 512) == hudmarks::kNone, "%016llx, the crosshair's %016llx",
+                   static_cast<unsigned long long>(hudmarks::HashSheet(arcs.data(), 512, 16, 512)), static_cast<unsigned long long>(hudmarks::HashSheet(cross.data(), 512, 16, 512)));
+        }
+    }
     // o14: the texture hook's marks (hudmarks::MarkOf, as shaders.cpp runs it as the game makes a texture): the game's own sheet (build\gameui, made by
     // tools\gamesounds --ui hitindicator --out build\gameui) the hit indicator's, by its hash as the code has it; other data another's; its rows read by
     // their pitch (a padded pitch the same); no data, another size, kind, mip count or slice count, nothing.
@@ -612,10 +774,1009 @@ void HitMarkRows(Gpu& g, const Shaders& s) {
     Defaults();
 }
 
+// ---- o0h, o15-o32: "hudeye", the HUD laid into each eye's own square ----
+// The HUD's layout as its movies have it: over the whole window, here 2000 x 1000. The game draws its pieces by indices, blended by their alpha, with the
+// window's depth view bound, and sets no viewport for them: they come with the one set last. Here too: the pictures and the damage effect set theirs, the
+// pieces none, so a viewport the overlay left behind would show in the next one.
+bool g_frames = false;  // --frames: the hash of each picture with the word off
+
+const Color kMarker{0.0f, 0.5f, 1.0f}, kPrompt{1.0f, 1.0f, 1.0f}, kMap{0.0f, 1.0f, 1.0f}, kAmmo{0.5f, 0.5f, 1.0f};
+const Color kFilm{0.1f, 0.1f, 0.4f}, kOrange{1.0f, 0.5f, 0.0f};
+
+using Picture = std::vector<uint8_t>;
+
+constexpr char kHudShader[] = R"(
+cbuffer C : register(b0) { float4 rect; float4 color; };
+float4 PS(float4 pos : SV_Position) : SV_Target { return color; }
+)";
+
+struct HudGpu {
+    ID3D11PixelShader *piece = nullptr, *mask = nullptr, *effect = nullptr, *letters = nullptr, *reader = nullptr;
+    ID3D11BlendState *alpha = nullptr, *add = nullptr;      // the HUD's two blends
+    ID3D11BlendState *tint = nullptr, *noColour = nullptr;  // the damage effect's (added on, colours alone); a mask drawn unblended that writes no colour
+    ID3D11DepthStencilState *flat = nullptr, *write = nullptr, *test = nullptr;  // no depth, no stencil; a mask into the stencil; what it cuts
+    ID3D11RasterizerState* cut = nullptr;                                    // the scissor test on
+    ID3D11Texture2D *depth = nullptr, *aside = nullptr;
+    ID3D11DepthStencilView* dsv = nullptr;
+    ID3D11RenderTargetView* asideView = nullptr;  // a picture of the HUD's own, an eye square
+    Sheet half;  // half an eye square: what each eye's picture is drawn from behind the pause menu
+    Sheet own, other, font;  // an eye square, as each eye's picture is drawn from; a film's or a loading screen's; one channel of 8 bits, half an eye square
+    bool ok = false;
+};
+
+HudGpu MakeHudGpu(Gpu& g) {
+    HudGpu h;
+    ID3DBlob* code = nullptr;
+    if (FAILED(D3DCompile(kHudShader, sizeof(kHudShader) - 1, "hud", nullptr, nullptr, "PS", "ps_4_0", 0, 0, &code, nullptr)))
+        return h;
+    const auto shader = [&](uint64_t sum) {
+        ID3D11PixelShader* ps = nullptr;
+        if (SUCCEEDED(g.device->CreatePixelShader(code->GetBufferPointer(), code->GetBufferSize(), nullptr, &ps)))
+            test::g_sums[ps] = sum;
+        return ps;
+    };
+    // (The game's own checksums: its icons', its masks', the damage effect's, its letters', a panel's.)
+    h.piece = shader(0xd3ecc4db494e15b8ull);
+    h.mask = shader(0x5bada304376d5246ull);
+    h.effect = shader(0xc5e1435d61066610ull);
+    h.letters = shader(0x3e75fa4c5758a802ull);
+    h.reader = shader(0x2372326c044f75dbull);
+    code->Release();
+    D3D11_BLEND_DESC b{};
+    b.RenderTarget[0] = {TRUE, D3D11_BLEND_SRC_ALPHA, D3D11_BLEND_INV_SRC_ALPHA, D3D11_BLEND_OP_ADD, D3D11_BLEND_ONE, D3D11_BLEND_ZERO, D3D11_BLEND_OP_ADD,
+                         D3D11_COLOR_WRITE_ENABLE_ALL};
+    g.device->CreateBlendState(&b, &h.alpha);
+    b.RenderTarget[0].DestBlend = D3D11_BLEND_ONE;
+    g.device->CreateBlendState(&b, &h.add);
+    b.RenderTarget[0].RenderTargetWriteMask = D3D11_COLOR_WRITE_ENABLE_RED | D3D11_COLOR_WRITE_ENABLE_GREEN | D3D11_COLOR_WRITE_ENABLE_BLUE;
+    g.device->CreateBlendState(&b, &h.tint);
+    b.RenderTarget[0] = {FALSE, D3D11_BLEND_ONE, D3D11_BLEND_ZERO, D3D11_BLEND_OP_ADD, D3D11_BLEND_ONE, D3D11_BLEND_ZERO, D3D11_BLEND_OP_ADD, 0};
+    g.device->CreateBlendState(&b, &h.noColour);
+    D3D11_DEPTH_STENCIL_DESC d{};
+    d.DepthFunc = D3D11_COMPARISON_ALWAYS;
+    d.StencilReadMask = d.StencilWriteMask = 0xFF;
+    d.FrontFace = {D3D11_STENCIL_OP_KEEP, D3D11_STENCIL_OP_KEEP, D3D11_STENCIL_OP_REPLACE, D3D11_COMPARISON_ALWAYS};
+    d.BackFace = d.FrontFace;
+    g.device->CreateDepthStencilState(&d, &h.flat);
+    d.StencilEnable = TRUE;
+    g.device->CreateDepthStencilState(&d, &h.write);
+    d.FrontFace = {D3D11_STENCIL_OP_KEEP, D3D11_STENCIL_OP_KEEP, D3D11_STENCIL_OP_KEEP, D3D11_COMPARISON_EQUAL};
+    d.BackFace = d.FrontFace;
+    g.device->CreateDepthStencilState(&d, &h.test);
+    D3D11_RASTERIZER_DESC r{};
+    r.FillMode = D3D11_FILL_SOLID;
+    r.CullMode = D3D11_CULL_NONE;
+    r.DepthClipEnable = TRUE;
+    r.ScissorEnable = TRUE;
+    g.device->CreateRasterizerState(&r, &h.cut);
+    D3D11_TEXTURE2D_DESC t{};
+    t.Width = kWidth;
+    t.Height = kEye;
+    t.MipLevels = t.ArraySize = 1;
+    t.Format = DXGI_FORMAT_D24_UNORM_S8_UINT;
+    t.SampleDesc.Count = 1;
+    t.BindFlags = D3D11_BIND_DEPTH_STENCIL;
+    if (SUCCEEDED(g.device->CreateTexture2D(&t, nullptr, &h.depth)))
+        g.device->CreateDepthStencilView(h.depth, nullptr, &h.dsv);
+    t.Width = kEye;
+    t.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+    t.BindFlags = D3D11_BIND_RENDER_TARGET;
+    if (SUCCEEDED(g.device->CreateTexture2D(&t, nullptr, &h.aside)))
+        g.device->CreateRenderTargetView(h.aside, nullptr, &h.asideView);
+    h.own = MakeSheet(g, kEye, kEye, DXGI_FORMAT_R8G8B8A8_UNORM, hudmarks::kNone);
+    h.half = MakeSheet(g, kEye / 2, kEye / 2, DXGI_FORMAT_R8G8B8A8_UNORM, hudmarks::kNone);
+    h.other = MakeSheet(g, 1280, 720, DXGI_FORMAT_R8G8B8A8_UNORM, hudmarks::kNone);
+    h.font = MakeSheet(g, kEye / 2, kEye / 2, DXGI_FORMAT_R8_UNORM, hudmarks::kNone);
+    h.ok = h.piece && h.mask && h.effect && h.letters && h.reader && h.alpha && h.add && h.tint && h.noColour && h.flat && h.write && h.test && h.cut &&
+           h.dsv && h.asideView && h.own.view && h.half.view && h.other.view && h.font.view;
+    return h;
+}
+
+// A piece of the HUD, at its place in the layout (px of the window's 2000 x 1000).
+struct HudPiece {
+    float x0, x1, y0, y1;
+    Color c;
+    float alpha = 1.0f;
+    UINT count = 6;  // its indices (more than 6: the same quad again)
+    // Plain; added on; a mask into the stencil (blended, nothing of it seen, as the game's), one drawn unblended with no colour, one with no render target;
+    // what a mask cuts; one drawn unblended; one into a picture of the HUD's own.
+    enum Kind { kPlain, kAdd, kMask, kMaskBare, kMaskAlone, kMasked, kBare, kAside } kind = kPlain;
+    UINT ref = 0;                     // the mask's number in the stencil
+    ID3D11PixelShader* ps = nullptr;  // (none: the HUD's own)
+    ID3D11ShaderResourceView* sheet = nullptr;
+    const D3D11_RECT* cut = nullptr;       // the scissor test on, with this rectangle of the window's
+    const D3D11_VIEWPORT* own = nullptr;  // a viewport the game sets for it
+    bool indices = true;
+    const float* block = nullptr;  // drawn the game's way, with constants of its own (overlayplace.h): these instead of the rectangle and the colour above
+};
+void (*g_setBlock)(Gpu& g, ID3D11PixelShader* ps, ID3D11ShaderResourceView* sheet, const float* block) = nullptr;
+// The same piece, of another kind.
+HudPiece With(HudPiece p, HudPiece::Kind kind, UINT ref = 0) {
+    p.kind = kind;
+    p.ref = ref;
+    return p;
+}
+
+// An eye's own for each eye; the same at half the size; two of another size (a loading screen's); a film's one; none (the loading screens of 2026-12-16).
+enum class Pictures { kLevel, kPaused, kLoading, kFilm, kNone };
+struct HudFrame {
+    int effectAt = -1;  // the damage effect's pass before that piece: 24 vertices with an eye's viewport (black added on: no pixel changes); -1 none
+    Pictures pictures = Pictures::kLevel;
+    bool bare = false;  // drawn with no overlay at all, as the game itself draws
+};
+
+// What a draw must find as it was once the overlay has been: compared before and after every piece (o29).
+struct State {
+    UINT viewports = 4, rects = 4;
+    D3D11_VIEWPORT viewport[4] = {};
+    D3D11_RECT rect[4] = {};
+    void *raster = nullptr, *target = nullptr, *depth = nullptr;
+    explicit State(ID3D11DeviceContext* ctx) {
+        ctx->RSGetViewports(&viewports, viewport);
+        ctx->RSGetScissorRects(&rects, rect);
+        ID3D11RasterizerState* rs = nullptr;
+        ID3D11RenderTargetView* rtv = nullptr;
+        ID3D11DepthStencilView* dsv = nullptr;
+        ctx->RSGetState(&rs);
+        ctx->OMGetRenderTargets(1, &rtv, &dsv);
+        raster = rs, target = rtv, depth = dsv;
+        for (IUnknown* u : {static_cast<IUnknown*>(rs), static_cast<IUnknown*>(rtv), static_cast<IUnknown*>(dsv)})
+            if (u)
+                u->Release();  // (only compared)
+    }
+    bool operator==(const State& o) const {
+        return viewports == o.viewports && rects == o.rects && raster == o.raster && target == o.target && depth == o.depth &&
+               std::memcmp(viewport, o.viewport, viewports * sizeof(viewport[0])) == 0 && std::memcmp(rect, o.rect, rects * sizeof(rect[0])) == 0;
+    }
+};
+int g_piecesDrawn = 0, g_stateLost = 0;
+int g_cardDraws = 0;  // how many times the last frame's pieces went to the card
+
+// A quad from (x0, y0), its top left, to (x1, y1) in the viewport's own -1..1 (y up).
+void SetQuad(Gpu& g, ID3D11PixelShader* ps, ID3D11ShaderResourceView* sheet, float x0, float x1, float y0, float y1, const Color& c, float alpha) {
+    ID3D11DeviceContext* ctx = g.ctx;
+    D3D11_MAPPED_SUBRESOURCE m{};
+    if (SUCCEEDED(ctx->Map(g.constants, 0, D3D11_MAP_WRITE_DISCARD, 0, &m))) {
+        const float data[8] = {x0, y1, x1, y0, c.r, c.g, c.b, alpha};
+        std::memcpy(m.pData, data, sizeof(data));
+        ctx->Unmap(g.constants, 0);
+    }
+    ctx->VSSetShader(g.vs, nullptr, 0);
+    ctx->VSSetConstantBuffers(0, 1, &g.constants);
+    ctx->PSSetShader(ps, nullptr, 0);
+    ctx->PSSetConstantBuffers(0, 1, &g.constants);
+    ctx->PSSetShaderResources(0, 1, &sheet);
+    ctx->IASetInputLayout(nullptr);
+    ctx->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+}
+
+// A frame of the pictures and these pieces, finished and read back; how many of the pieces the overlay took.
+int RunHud(Gpu& g, const HudGpu& h, const Shaders& s, const HudFrame& f, const std::vector<HudPiece>& pieces) {
+    ID3D11DeviceContext* ctx = g.ctx;
+    const auto emit = [&](UINT count, bool indexed) {
+        const auto draw = [&] {
+            ctx->Draw(count, 0);
+            ++g_cardDraws;
+        };
+        const bool took = !f.bare && overlay::Draw(ctx, count, draw, indexed);
+        if (!took)
+            draw();
+        return took;
+    };
+    const D3D11_VIEWPORT window{0.0f, 0.0f, float(kWidth), float(kEye), 0.0f, 1.0f}, eye{0.0f, 0.0f, float(kEye), float(kEye), 0.0f, 1.0f};
+    const float black[4] = {0, 0, 0, 1};
+    ctx->ClearRenderTargetView(g.rtv, black);
+    ctx->ClearDepthStencilView(h.dsv, D3D11_CLEAR_DEPTH | D3D11_CLEAR_STENCIL, 1.0f, 0);
+    ctx->RSSetScissorRects(0, nullptr);
+    const auto picture = [&](const Color& c, float x0, float x1) {
+        ctx->RSSetViewports(1, &window);
+        ctx->RSSetState(nullptr);
+        ctx->OMSetRenderTargets(1, &g.rtv, nullptr);
+        ctx->OMSetBlendState(nullptr, nullptr, 0xFFFFFFFF);
+        ctx->OMSetDepthStencilState(h.flat, 0);
+        SetQuad(g, s.picture, f.pictures == Pictures::kLevel ? h.own.view : f.pictures == Pictures::kPaused ? h.half.view : h.other.view, x0, x1, 1.0f, -1.0f, c, 1.0f);
+        emit(6, false);
+    };
+    const auto effect = [&] {
+        ctx->RSSetViewports(1, &eye);
+        ctx->RSSetState(nullptr);
+        ctx->OMSetBlendState(h.tint, nullptr, 0xFFFFFFFF);
+        ctx->OMSetDepthStencilState(h.flat, 0);
+        SetQuad(g, h.effect, nullptr, -1.0f, 1.0f, 1.0f, -1.0f, kBlack, 1.0f);
+        emit(24, false);
+    };
+    if (f.pictures == Pictures::kFilm) {
+        picture(kFilm, -8.0f / 9.0f, 8.0f / 9.0f);  // (16:9 in the window's 2:1, black at its sides)
+    } else if (f.pictures == Pictures::kNone) {
+        ctx->RSSetViewports(1, &window);
+    } else {
+        picture(kLeftPicture, -1.0f, 0.0f);
+        if (f.effectAt >= 0)
+            effect();  // (the first view's: left out, its like from the second view drawn into both eyes)
+        picture(kRightPicture, -1.0f, 0.0f);
+    }
+    int taken = 0, at = 0;
+    g_cardDraws = 0;
+    for (const HudPiece& p : pieces) {
+        if (at++ == f.effectAt)
+            effect();
+        if (p.own)
+            ctx->RSSetViewports(1, p.own);
+        ctx->OMSetRenderTargets(p.kind == HudPiece::kMaskAlone ? 0 : 1, p.kind == HudPiece::kAside ? &h.asideView : &g.rtv, p.kind == HudPiece::kAside ? nullptr : h.dsv);
+        const bool mask = p.kind == HudPiece::kMask || p.kind == HudPiece::kMaskBare || p.kind == HudPiece::kMaskAlone;
+        ctx->OMSetBlendState(p.kind == HudPiece::kAdd        ? h.add
+                             : p.kind == HudPiece::kMaskBare ? h.noColour
+                             : p.kind == HudPiece::kBare     ? nullptr
+                                                             : h.alpha,
+                             nullptr, 0xFFFFFFFF);
+        ctx->OMSetDepthStencilState(mask ? h.write : p.kind == HudPiece::kMasked ? h.test : h.flat, p.ref);
+        ctx->RSSetState(p.cut ? h.cut : nullptr);
+        if (p.cut)
+            ctx->RSSetScissorRects(1, p.cut);
+        if (p.block)
+            g_setBlock(g, p.ps, p.sheet, p.block);
+        else
+            SetQuad(g, p.ps ? p.ps : mask ? h.mask : h.piece, p.sheet, p.x0 / kEye - 1.0f, p.x1 / kEye - 1.0f, 1.0f - 2.0f * p.y0 / kEye, 1.0f - 2.0f * p.y1 / kEye, p.c,
+                p.kind == HudPiece::kMask ? 0.0f : p.alpha);
+        const State before(ctx);
+        taken += emit(p.count, p.indices);
+        ++g_piecesDrawn;
+        g_stateLost += !(State(ctx) == before);
+    }
+    overlay::FinishFrame(nullptr);
+    overlay::NewFrame();
+    ReadBack(g);
+    ID3D11ShaderResourceView* none = nullptr;
+    ctx->PSSetShaderResources(0, 1, &none);
+    return taken;
+}
+
+void SayFrame(const char* name, const Picture& p) {
+    if (!g_frames)
+        return;
+    uint64_t hash = 1469598103934665603ull;  // FNV-1a
+    for (uint8_t b : p)
+        hash = (hash ^ b) * 1099511628211ull;
+    std::printf("frame %s: %016llx\n", name, static_cast<unsigned long long>(hash));
+}
+
+// The frame's picture with the word off and on.
+struct Both {
+    Picture off, on;
+    int tookOff = 0, tookOn = 0;
+};
+Both RunBoth(Gpu& g, const HudGpu& h, const Shaders& s, const char* name, const HudFrame& f, const std::vector<HudPiece>& pieces) {
+    Both b;
+    overlay::SetHudEye(0);
+    b.tookOff = RunHud(g, h, s, f, pieces);
+    b.off = g.pixels;
+    SayFrame(name, b.off);
+    overlay::SetHudEye(1);
+    b.tookOn = RunHud(g, h, s, f, pieces);
+    b.on = g.pixels;
+    overlay::SetHudEye(0);
+    return b;
+}
+
+// How many pixels two pictures differ in, and where first.
+std::string Differ(const Picture& a, const Picture& b, int& count) {
+    count = 0;
+    char first[48] = "";
+    for (size_t i = 0; i + 3 < a.size() && i + 3 < b.size(); i += 4)
+        if (std::memcmp(&a[i], &b[i], 4) != 0 && count++ == 0)
+            std::snprintf(first, sizeof(first), " (the first at %zu,%zu)", i / 4 % kWidth, i / 4 / kWidth);
+    return std::to_string(count) + " pixels differ" + first;
+}
+
+// Where a colour is between two columns of the window: the box round all of it and how many pixels have it.
+struct Box {
+    int left = 0, top = 0, right = 0, bottom = 0, count = 0;  // right and bottom: past its last pixel
+};
+Box Find(const Picture& p, const Color& c, int from, int to) {
+    const int want[3] = {int(c.r * 255.0f + 0.5f), int(c.g * 255.0f + 0.5f), int(c.b * 255.0f + 0.5f)};
+    Box b;
+    for (int y = 0; y < int(kEye); ++y)
+        for (int x = from; x < to; ++x) {
+            const uint8_t* q = &p[(size_t(y) * kWidth + x) * 4];
+            if (std::abs(q[0] - want[0]) > 2 || std::abs(q[1] - want[1]) > 2 || std::abs(q[2] - want[2]) > 2)
+                continue;
+            if (!b.count++)
+                b = {x, y, x + 1, y + 1, 1};
+            b.left = std::min(b.left, x), b.right = std::max(b.right, x + 1), b.bottom = y + 1;
+        }
+    return b;
+}
+// All of it there and nothing missing inside.
+bool Filled(const Box& b, int left, int right, int top, int bottom) {
+    return b.left == left && b.right == right && b.top == top && b.bottom == bottom && b.count == (right - left) * (bottom - top);
+}
+std::string Say(const Box& b) {
+    if (!b.count)
+        return "none";
+    char t[96];
+    std::snprintf(t, sizeof(t), "%d-%d x %d-%d%s", b.left, b.right, b.top, b.bottom, b.count == (b.right - b.left) * (b.bottom - b.top) ? "" : " (not whole)");
+    return t;
+}
+// A colour in both eyes at the same place of each eye's square, and nowhere else; said as it is.
+bool InBoth(const Picture& p, const Color& c, int left, int right, int top, int bottom, std::string& said) {
+    const Box l = Find(p, c, 0, kEye), r = Find(p, c, kEye, kWidth);
+    said = "left eye " + Say(l) + ", right " + Say(r);
+    return Filled(l, left, right, top, bottom) && Filled(r, int(kEye) + left, int(kEye) + right, top, bottom);
+}
+// A piece's, where the word is to put it: half its column of the window, its rows.
+bool InBoth(const Picture& p, const HudPiece& q, std::string& said) {
+    return InBoth(p, q.c, int(q.x0) / 2, int(q.x1) / 2, int(q.y0), int(q.y1), said);
+}
+
+// A whole HUD: a dark panel, a glow, a marker, a prompt straight ahead, the two corner panels, one of them cut by a mask.
+std::vector<HudPiece> WholeHud() {
+    return {{300, 900, 100, 300, kBlack, 0.5f},
+            With({1250, 1450, 200, 400, {0.2f, 0.2f, 0.5f}, 0.4f}, HudPiece::kAdd),
+            {1300, 1400, 250, 350, kMarker},
+            {700, 1300, 600, 640, kPrompt, 0.8f},
+            With({0, 84, 930, 1000, kBlack}, HudPiece::kMask, 1),
+            With({-300, 400, 940, 990, kMap}, HudPiece::kMasked, 1),
+            {1916, 2000, 930, 1000, kAmmo}};
+}
+
+int CountLog(size_t from, const char* text) {
+    int n = 0;
+    for (size_t i = from; i < test::g_log.size(); ++i)
+        n += test::g_log[i].find(text) != std::string::npos;
+    return n;
+}
+
+// Before any word is set: what a player without a weapon.txt has.
+void HudEyeDefault(Gpu& g, const HudGpu& h, const Shaders& s) {
+    if (!h.ok) {
+        Skip("o0h", "WARP made no sheet, state or depth view for the HUD's rows here (o0h, o15-o32)");
+        return;
+    }
+    const HudPiece marker{1300, 1400, 250, 350, kMarker};
+    RunHud(g, h, s, HudFrame{}, {marker});
+    std::string said;
+    const bool both = InBoth(g.pixels, marker, said);
+    Report("o0h", "hudeye as the mod starts, no word set: on (since 2026-12-22): a marker of the layout's right half whole in BOTH eyes, at half its window column", both, "%s", said.c_str());
+}
+
+#include "overlayplace.h"
+
+// o45: a menu of the game's up and shown in the room (vrmenu.h): every piece of it into the menu's own picture, once, whatever "hudeye" says, the orange
+// title and a mask with no target among them, and none of it into either eye; the eyes' pictures as ever. With nothing taken all goes as before.
+void MenuRows(Gpu& g, const Shaders& s, HudGpu& h) {
+    if (!h.ok)
+        return;
+    const std::vector<HudPiece> pieces = {With({600, 800, 200, 400, kBlack}, HudPiece::kMask, 1), With({400, 1000, 250, 350, kMarker}, HudPiece::kMasked, 1),
+                                          With({200, 400, 700, 900, kBlack}, HudPiece::kMaskAlone, 2), {900, 1100, 600, 640, kPrompt}, {1100, 1500, 700, 760, kOrange}};
+    for (const int word : {0, 1})
+        for (const int at : {-1, 0}) {
+            Defaults();
+            overlay::SetHudEye(word);
+            const HudFrame frame{at, Pictures::kPaused};
+            const int before = RunHud(g, h, s, frame, pieces), beforeDraws = g_cardDraws;
+            vrmenu::g_taking = true, vrmenu::g_taken = 0;
+            const int took = RunHud(g, h, s, frame, pieces), draws = g_cardDraws;
+            vrmenu::g_taking = false;
+            const std::string left = At(g, 700, 300), right = At(g, 1700, 300);
+// (Where each would be, in an eye by "hudeye" and across the window without it; a damage effect alone is drawn, once an eye.)
+            bool clean = true;
+            for (const int x : {350, 450, 500, 600, 650, 700, 900})
+                for (const int y : {300, 620, 730})
+                    clean = clean && Is(g, x, y, kLeftPicture) && Is(g, x + kEye, y, kRightPicture);
+            const int after = RunHud(g, h, s, frame, pieces);
+            Report("o45", "a menu shown in the room: its pieces taken once each into its own picture and none into an eye; not taken, all as before",
+                   took == 5 && vrmenu::g_taken == 5 && draws == (at < 0 ? 0 : 2) && clean && before == after && g_cardDraws == beforeDraws,
+                   "hudeye %d%s: %d pieces, %d taken, %d drawn by the overlay's own; the eyes %s %s; before %d (%d draws), after %d (%d)", word, at < 0 ? "" : ", hurt", took,
+                   vrmenu::g_taken, draws, left.c_str(), right.c_str(), before, beforeDraws, after, g_cardDraws);
+        }
+    Defaults();
+}
+
+void HudEyeRows(Gpu& g, const Shaders& s, HudGpu& h) {
+    Defaults();
+    overlay::SetHudDepth(0.0f);
+    if (!h.ok)
+        return;  // (said at o0h)
+    const HudFrame calm, hurt{0};
+    {
+        const HudPiece marker{1300, 1400, 250, 350, kMarker}, prompt{900, 1100, 600, 640, kPrompt}, map{0, 84, 930, 1000, kMap}, ammo{1916, 2000, 930, 1000, kAmmo};
+        const Both b = RunBoth(g, h, s, "o15", calm, {marker, prompt, map, ammo});
+        std::string said[4], off[4];
+        bool on = true;
+        int offRight = 0;
+        const HudPiece* const all[4] = {&marker, &prompt, &map, &ammo};
+        for (int i = 0; i < 4; ++i) {
+            on = InBoth(b.on, *all[i], said[i]) && on;
+            offRight += InBoth(b.off, *all[i], off[i]);
+        }
+        Report("o15", "hudeye 1: a marker, a prompt straight ahead and the corner panels, drawn with the window's viewport, at half their window column in BOTH eyes, to the pixel",
+               on && offRight == 0, "marker %s; prompt %s; map %s; ammo %s. The word off: marker %s; prompt %s; map %s; ammo %s", said[0].c_str(), said[1].c_str(),
+               said[2].c_str(), said[3].c_str(), off[0].c_str(), off[1].c_str(), off[2].c_str(), off[3].c_str());
+    }
+    {
+        const std::vector<HudPiece> hud = WholeHud();
+        const Both unhurt = RunBoth(g, h, s, "o16 unhurt", calm, hud), first = RunBoth(g, h, s, "o16 hurt", hurt, hud),
+                   middle = RunBoth(g, h, s, "o16 hurt in its middle", HudFrame{3}, hud);
+        int a = 0, c = 0, d = 0, e = 0;
+        const std::string sa = Differ(unhurt.on, first.on, a), sc = Differ(unhurt.on, middle.on, c), sd = Differ(unhurt.off, first.off, d),
+                          se = Differ(unhurt.on, first.off, e);
+        Report("o16", "hudeye 1: hurt or not the SAME picture (a damage effect's pass, an eye's viewport, before the HUD or in its middle), and it's the one an eye's viewport gave before",
+               a == 0 && c == 0 && e == 0 && d > 0, "before it: %s; in its middle: %s; against the hurt one with the word off: %s. The word off, hurt against not: %s", sa.c_str(),
+               sc.c_str(), se.c_str(), sd.c_str());
+    }
+    {
+        const D3D11_RECT odd{1301, 251, 1399, 349}, across{901, 520, 1103, 580};
+        HudPiece one{1200, 1500, 200, 400, kMarker}, two{700, 1300, 500, 600, kPrompt};
+        one.cut = &odd, two.cut = &across;
+        const Both b = RunBoth(g, h, s, "o17", calm, {one, two});
+        std::string a, c, offA, offC;
+        const bool oneOn = InBoth(b.on, kMarker, 650, 700, 251, 349, a), twoOn = InBoth(b.on, kPrompt, 450, 552, 520, 580, c);
+        const bool oneOff = InBoth(b.off, kMarker, 650, 700, 251, 349, offA), twoOff = InBoth(b.off, kPrompt, 450, 552, 520, 580, offC);
+        Report("o17", "hudeye 1: pieces cut by the window's scissor rectangles (1301-1399 and 901-1103): cut at the same place in both eyes, odd edges outward",
+               oneOn && twoOn && !oneOff && !twoOff, "%s; %s. The word off: %s; %s", a.c_str(), c.c_str(), offA.c_str(), offC.c_str());
+    }
+    {
+        // Four masks, what each cuts three times as wide: a HUD's own kind twice, one drawn unblended with no colour, one with no render target.
+        const Color colours[4] = {kMarker, kPrompt, {0.6f, 0.2f, 1.0f}, kMap};
+        const HudPiece::Kind kinds[4] = {HudPiece::kMask, HudPiece::kMask, HudPiece::kMaskBare, HudPiece::kMaskAlone};
+        const float lefts[4] = {600, 900, 1200, 200}, tops[4] = {200, 500, 200, 700};
+        std::vector<HudPiece> masks;
+        for (int i = 0; i < 4; ++i) {
+            const UINT ref = static_cast<UINT>(i + 1);
+            masks.push_back(With({lefts[i], lefts[i] + 200, tops[i], tops[i] + 200, kBlack}, kinds[i], ref));
+            masks.push_back(With({lefts[i] - 200, lefts[i] + 400, tops[i] + 50, tops[i] + 150, colours[i]}, HudPiece::kMasked, ref));
+        }
+        const Both b = RunBoth(g, h, s, "o18", calm, masks);
+        std::string on, off;
+        int right = 0, before = 0;
+        for (int i = 0; i < 4; ++i) {
+            std::string a, c;
+            const int left = static_cast<int>(lefts[i]) / 2, top = static_cast<int>(tops[i]) + 50;
+            right += InBoth(b.on, colours[i], left, left + 100, top, top + 100, a);
+            before += InBoth(b.off, colours[i], left, left + 100, top, top + 100, c);
+            on += (i ? "; " : "") + a, off += (i ? "; " : "") + c;
+        }
+        Report("o18", "hudeye 1: masks in the stencil one after another (one drawn unblended with no colour, one with no render target), each eye's piece cut by its own eye's mask",
+               right == 4 && before == 0, "%s. The word off: %s", on.c_str(), off.c_str());
+    }
+    {
+        const std::vector<HudPiece> over{{700, 1300, 850, 900, kPrompt, 0.9f}, {1850, 1950, 40, 140, kMap}};  // its subtitles, the save icon
+        HudFrame film;
+        film.pictures = Pictures::kFilm;
+        HudFrame game = film;
+        game.bare = true;
+        RunHud(g, h, s, game, over);
+        const Picture as = g.pixels;
+        const Both plain = RunBoth(g, h, s, "o19", film, over);
+        overlay::SetFilm(true);
+        const Both flagged = RunBoth(g, h, s, "o19 with the film's flag", film, over);
+        overlay::SetFilm(false);
+        int a = 0, c = 0;
+        const std::string sa = Differ(as, plain.on, a), sc = Differ(as, flagged.on, c);
+        Report("o19", "hudeye 1: a film's frame (one picture over the window, its subtitles and the save icon over it) every pixel as the game draws it, the film's flag on or not",
+               a == 0 && c == 0 && plain.tookOn == 0 && flagged.tookOn == 0 && Find(plain.on, kFilm, 0, kWidth).count > 1000000, "%s, %d taken; with the flag %s, %d taken",
+               sa.c_str(), plain.tookOn, sc.c_str(), flagged.tookOn);
+    }
+    {
+        // The frames of o0 to o8, their pictures drawn from an eye's own this time, so that the HUD's time comes: what they draw has no indices or comes with
+        // an eye's viewport. Then a piece by indices with the window's that reads an eye's picture.
+        Frame everything;
+        everything.alone = everything.reader = everything.hudReader = true;
+        g.ownView = h.own.view;
+        Picture views[2][2];
+        for (int readers = 0; readers < 2; ++readers)
+            for (int word = 0; word < 2; ++word) {
+                overlay::SetReaders(readers != 0);
+                overlay::SetHudEye(word);
+                RunFrame(g, s, everything);
+                views[readers][word] = g.pixels;
+                if (!word)
+                    SayFrame(readers ? "o20 the views' passes, fxreaders 1" : "o20 the views' passes", g.pixels);
+            }
+        g.ownView = nullptr;
+        overlay::SetReaders(false);
+        HudPiece reader{300, 400, 250, 350, kHudReader};
+        reader.ps = h.reader, reader.sheet = g.eyeView;
+        const Both b = RunBoth(g, h, s, "o20 a piece reading an eye's picture", calm, {reader});
+        int a = 0, c = 0, d = 0;
+        const std::string sa = Differ(views[0][0], views[0][1], a), sc = Differ(views[1][0], views[1][1], c), sd = Differ(b.off, b.on, d);
+        const Box right = Find(b.on, kHudReader, kEye, kWidth);
+        Report("o20",
+               "hudeye 1 changes nothing of the views' own passes (the depth of field's two, the tint, the readers) nor of a piece reading an eye's picture (the second "
+               "view's: the right half alone)",
+               a == 0 && c == 0 && d == 0 && !Find(b.on, kHudReader, 0, kEye).count && Filled(right, 1300, 1400, 250, 350), "%s; fxreaders 1: %s; the reader: %s, at %s", sa.c_str(),
+               sc.c_str(), sd.c_str(), Say(right).c_str());
+    }
+    {
+        HudFrame loading;
+        loading.pictures = Pictures::kLoading;
+        const Both two = RunBoth(g, h, s, "o21 a loading screen's", loading, WholeHud());
+        RunBoth(g, h, s, "o21 again", loading, WholeHud());
+        const int said = test::g_saidTwoPictures;  // (once a run: o0's own frame says it, the word on from the start)
+        test::g_rightAtLeft = false;
+        const Both one = RunBoth(g, h, s, "o21 one view", calm, WholeHud());
+        test::g_rightAtLeft = true;
+        int a = 0, c = 0;
+        const std::string sa = Differ(two.off, two.on, a), sc = Differ(one.off, one.on, c);
+        Report("o21", "hudeye 1 changes nothing of a frame whose two pictures aren't an eye's own (a loading screen's), said once, nor with one view",
+               a == 0 && c == 0 && said == 1 && one.tookOn == 0, "two other pictures: %s, said %d time(s); one view: %s, %d taken", sa.c_str(), said, sc.c_str(), one.tookOn);
+    }
+    {
+        HudPiece text{400, 1600, 700, 740, kPrompt};
+        text.count = 1200;
+        const Both b = RunBoth(g, h, s, "o22", calm, {text});
+        std::string on, off;
+        const bool right = InBoth(b.on, text, on), before = InBoth(b.off, text, off);
+        Report("o22", "hudeye 1: a text of 1200 indices (past the 600 the pictures are told by) in both eyes", right && !before && b.tookOn == 1 && b.tookOff == 0,
+               "%s. The word off: %s", on.c_str(), off.c_str());
+    }
+    {
+        const HudPiece bare = With({1100, 1200, 100, 150, kMap}, HudPiece::kBare), after{1300, 1400, 250, 350, kMarker};
+        const Both b = RunBoth(g, h, s, "o23", calm, {{200, 300, 400, 500, kAmmo}, bare, after});
+        std::string a, c, offA, offC;
+        const bool bareOn = InBoth(b.on, bare, a), afterOn = InBoth(b.on, after, c), bareOff = InBoth(b.off, bare, offA), afterOff = InBoth(b.off, after, offC);
+        Report("o23", "hudeye 1: a piece drawn unblended in both eyes, and what comes after it too (not taken for a third picture)", bareOn && afterOn && !bareOff && !afterOff,
+               "%s; after it %s. The word off: %s; after it %s", a.c_str(), c.c_str(), offA.c_str(), offC.c_str());
+    }
+    {
+        // The marker's 650-700 of the eye, rows 250-350: at 2 m each eye's copy 20 px toward the other; half its size about the eye's middle 575-600, rows
+        // 375-425.
+        struct Case {
+            float depth, scale;
+            int left, right, top, bottom, shift;
+            const char* name;
+        };
+        const Case cases[] = {{2.0f, 1.0f, 650, 700, 250, 350, kShift, "o24 huddepth 2"},
+                              {0.0f, 0.5f, 575, 600, 375, 425, 0, "o24 hudscale 0.5"},
+                              {2.0f, 0.5f, 575, 600, 375, 425, kShift, "o24 both"}};
+        bool all = true, before = false;
+        std::string said;
+        for (const Case& c : cases) {
+            overlay::SetHudDepth(c.depth);
+            overlay::SetHudScale(c.scale);
+            std::vector<HudPiece> hud = WholeHud();
+            std::swap(hud[1], hud[2]);  // (the marker before the glow that surrounds it ...
+            hud[1].c = kMarker;
+            hud.erase(hud.begin() + 2);  // ... which is left out here: it would change the marker's colour)
+            const Both unhurt = RunBoth(g, h, s, c.name, calm, hud), was = RunBoth(g, h, s, (std::string(c.name) + " hurt").c_str(), hurt, hud);
+            const auto placed = [&](const Picture& p, std::string& t) {
+                const Box l = Find(p, kMarker, 0, kEye), r = Find(p, kMarker, kEye, kWidth);
+                t = Say(l) + " and " + Say(r);
+                return Filled(l, c.left + c.shift, c.right + c.shift, c.top, c.bottom) &&
+                       Filled(r, int(kEye) + c.left - c.shift, int(kEye) + c.right - c.shift, c.top, c.bottom);
+            };
+            std::string on, off;
+            int d = 0;
+            const std::string same = Differ(unhurt.on, was.on, d);
+            all = placed(unhurt.on, on) && d == 0 && all;
+            before = placed(unhurt.off, off) || before;
+            said += std::string(said.empty() ? "" : "; ") + (c.name + 4) + ": " + on + " (the word off " + off + "), hurt or not " + same;
+        }
+        overlay::SetHudDepth(0.0f);
+        overlay::SetHudScale(1.0f);
+        Report("o24", "hudeye 1 with a depth, a scale and both: the marker where an eye's viewport puts it, hurt or not the same picture", all && !before, "%s", said.c_str());
+    }
+    {
+        HudPiece first{300, 500, 100, 140, kOrange};
+        first.count = 1200;
+        const std::vector<HudPiece> hud{first, {1300, 1400, 250, 350, kOrange}, {500, 600, 700, 760, kMarker}};
+        const Both off = RunBoth(g, h, s, "o25", calm, hud);
+        overlay::SetKeepOrange(true);
+        const Both kept = RunBoth(g, h, s, "o25 orangemarkers 1", calm, hud);
+        overlay::SetKeepOrange(false);
+        std::string blue;
+        const bool blueThere = InBoth(off.on, hud[2], blue);
+        const int left = Find(off.on, kOrange, 0, kWidth).count, leftOff = Find(off.off, kOrange, 0, kWidth).count;
+        const Box l = Find(kept.on, kOrange, 0, kEye), r = Find(kept.on, kOrange, kEye, kWidth);
+        const int area = 100 * 40 + 50 * 100;
+        Report("o25", "hudeye 1: the orange markers taken off in both eyes, one that comes first and long too, the blue left; orangemarkers 1: all there in both",
+               left == 0 && leftOff > 0 && blueThere && l.count == area && r.count == area, "%d orange pixels (the word off: %d); the blue %s; kept: %d and %d of %d", left,
+               leftOff, blue.c_str(), l.count, r.count, area);
+    }
+    {
+        const Both b = RunBoth(g, h, s, "o26", calm, {{0, 2000, 0, 1000, kBlack, 0.5f}, {1900, 2300, 400, 500, kPrompt}});
+        std::string edge, offEdge;
+        const bool stops = InBoth(b.on, kPrompt, 950, 1000, 400, 500, edge);
+        InBoth(b.off, kPrompt, 950, 1000, 400, 500, offEdge);
+        const Color halfLeft{0.1f, 0.0f, 0.0f}, halfRight{0.0f, 0.1f, 0.0f};
+        const int once = Find(b.on, halfLeft, 0, kEye).count + Find(b.on, halfRight, kEye, kWidth).count;
+        const int onceOff = Find(b.off, halfLeft, 0, kEye).count + Find(b.off, halfRight, kEye, kWidth).count;
+        const int whole = int(kWidth * kEye) - 2 * 50 * 100;
+        Report("o26", "hudeye 1: a dark over the whole layout darkens every pixel of both eyes once; a piece past the layout's right edge stops at each eye's own",
+               once == whole && onceOff < whole && stops, "%d of %d pixels darkened once (the word off: %d, the right eye twice); the piece %s (the word off %s)", once, whole, onceOff,
+               edge.c_str(), offEdge.c_str());
+    }
+    {
+        std::vector<HudPiece> menu{{0, 2000, 0, 1000, kBlack, 0.6f}};
+        for (int row = 0; row < 5; ++row)
+            menu.push_back({700, 960, 365.0f + 40 * row, 385.0f + 40 * row, kPrompt});
+        menu.push_back({1040, 1300, 365, 545, kMap});
+        HudFrame paused;
+        paused.pictures = Pictures::kPaused;
+        const Both b = RunBoth(g, h, s, "o27", calm, menu), p = RunBoth(g, h, s, "o27 paused", paused, menu);
+        const auto look = [&](const Picture& p, std::string& t) {
+            bool good = true;
+            for (int e = 0; e < 2; ++e) {
+                const int x = e * int(kEye);
+                const Box list = Find(p, kPrompt, x, x + int(kEye)), picture = Find(p, kMap, x, x + int(kEye));
+                good = good && list.left == x + 350 && list.right == x + 480 && list.top == 365 && list.bottom == 545 && list.count == 5 * 130 * 20 &&
+                       Filled(picture, x + 520, x + 650, 365, 545);
+                char part[160];
+                std::snprintf(part, sizeof(part), "%s%s %d-%d, %s %d-%d", e ? "; right eye " : "left eye ", list.count ? "the list" : "no list", list.left, list.right,
+                              picture.count ? "the picture" : "no picture", picture.left, picture.right);
+                t += part;
+            }
+            return good;
+        };
+        std::string on, off, blurred;
+        const bool right = look(b.on, on), before = look(b.off, off), half = look(p.on, blurred);
+        Report("o27",
+               "hudeye 1: a pause menu's layout (a dark, a list, a picture) whole in both eyes, its middle the eye's (350-650 of 1000), the eyes' pictures behind it "
+               "from an eye square or from one half its size (the game's own blur)",
+               right && half && !before, "%s; from half size: %s. The word off: %s", on.c_str(), blurred.c_str(), off.c_str());
+    }
+    {
+        const std::vector<HudPiece> hud = WholeHud();
+        Sleep(1050);
+        overlay::NewFrame();  // (what came before said, and out of the count)
+        const auto second = [&](int word, const HudFrame& f, unsigned (&said)[3]) {
+            overlay::SetHudEye(word);
+            RunHud(g, h, s, f, hud);
+            Sleep(1050);
+            const size_t from = test::g_log.size();
+            overlay::NewFrame();
+            said[0] = said[1] = 0, said[2] = 12345;
+            for (size_t i = from; i < test::g_log.size(); ++i)
+                if (test::g_log[i].rfind("Overlay: last second ", 0) == 0 && test::g_log[i].find("HUD draws in the left eye") != std::string::npos)
+                    sscanf_s(test::g_log[i].c_str(), "Overlay: last second %u HUD draws in the left eye, %u copied into the right; %u came with the window's viewport, laid",
+                             &said[0], &said[1], &said[2]);
+        };
+        unsigned a[3], c[3], d[3];
+        second(1, calm, a);
+        second(1, hurt, c);
+        second(0, calm, d);
+        overlay::SetHudEye(1);
+        overlay::LogNextFrame();
+        overlay::NewFrame();
+        const size_t from = test::g_log.size();
+        RunHud(g, h, s, calm, hud);
+        const int tail = CountLog(from, "(laid into the eye's square: hudeye)");
+        overlay::SetHudEye(0);
+        const unsigned all = static_cast<unsigned>(hud.size());
+        Report("o28", "the second's line says how many were laid: all of them unhurt, none hurt (the effect's pass counted with them); the word off, as it was; \"tail\" a line each",
+               a[0] == all && a[1] == all && a[2] == all && c[0] == all + 1 && c[1] == all + 1 && c[2] == 0 && d[0] == all && d[1] == all && d[2] == 12345 && tail == int(all),
+               "unhurt %u, %u, laid %u; hurt %u, %u, laid %u; the word off %u, %u, %s; %d \"tail\" lines of %u", a[0], a[1], a[2], c[0], c[1], c[2], d[0], d[1],
+               d[2] == 12345 ? "nothing of laying" : "SAID laid", tail, all);
+    }
+    {
+        // A loading screen's pieces: the mission's picture in the middle of the window, a text over it, the save icon.
+        const std::vector<HudPiece> over{{733, 1267, 350, 650, kMap}, {760, 900, 600, 630, kPrompt, 0.9f}, {1915, 1960, 70, 90, kPrompt}};
+        struct Case {
+            const char* name;
+            Pictures pictures;
+            int effectAt, count;
+        };
+        const Case cases[] = {{"a level", Pictures::kLevel, -1, 2}, {"hurt", Pictures::kLevel, 0, 2}, {"the pause menu", Pictures::kPaused, -1, 2}, {"a film", Pictures::kFilm, -1, 1},
+                              {"a loading screen", Pictures::kNone, -1, 0}};
+        int wrong = 0, blurWrong = 0;
+        std::string said;
+        for (const Case& c : cases) {
+            HudFrame f;
+            f.pictures = c.pictures, f.effectAt = c.effectAt;
+            int counted[2];
+            for (int word = 0; word < 2; ++word) {
+                overlay::SetHudEye(word);
+                RunHud(g, h, s, f, over);
+                counted[word] = overlay::LastFramePictures();
+                wrong += counted[word] != c.count;
+                blurWrong += overlay::LastFrameBlurred();  // (not watched: never said)
+                const Picture plain = g.pixels;
+                overlay::WatchBlur(true);
+                RunHud(g, h, s, f, over);
+                overlay::WatchBlur(false);
+                int apart = 0;
+                Differ(plain, g.pixels, apart);
+                blurWrong += overlay::LastFrameBlurred() != (c.pictures == Pictures::kPaused);
+                blurWrong += apart != 0;
+            }
+            char one[96];
+            std::snprintf(one, sizeof(one), "%s%s %d and %d", said.empty() ? "" : ", ", c.name, counted[0], counted[1]);
+            said += one;
+        }
+        overlay::SetHudEye(0);
+        Report("o33b", "the pause menu's blur told by the pictures alone (LastFrameBlurred, src/gearsounds.cpp's pause with no gun drawn), hudeye 0 and 1: under the pause "
+                       "menu only, never unwatched, and nothing drawn differently for it", blurWrong == 0, "%d wrong", blurWrong);
+        HudFrame load;
+        load.pictures = Pictures::kNone;
+        HudFrame game = load;
+        game.bare = true;
+        RunHud(g, h, s, game, over);
+        const Picture as = g.pixels;
+        const Both b = RunBoth(g, h, s, "o33 a loading screen", load, over);
+        int a = 0, c = 0;
+        const std::string sa = Differ(as, b.off, a), sc = Differ(as, b.on, c);
+        Report("o33", "the frame's count of pictures the same with hudeye 0 and 1: two in a level's and over the pause menu's blur, one in a film's, none in a loading screen's, "
+                      "itself drawn as the game draws it",
+               wrong == 0 && a == 0 && c == 0 && b.tookOff == 0 && b.tookOn == 0 && Find(b.on, kMap, 0, kWidth).count > 100000, "%s; the loading screen: %s, with the word %s, %d and %d taken",
+               said.c_str(), sa.c_str(), sc.c_str(), b.tookOff, b.tookOn);
+    }
+    {
+        // The menu's dark, its list, its orange header and, beside the header, a piece of its own that isn't orange.
+        const std::vector<HudPiece> menu{{0, 2000, 0, 1000, kBlack, 0.6f}, {700, 960, 365, 385, kPrompt}, {1040, 1300, 330, 350, kOrange}, {1040, 1300, 352, 362, kMap}};
+        HudFrame paused;
+        paused.pictures = Pictures::kPaused;
+        overlay::SetSoldier(true);
+        const Both p = RunBoth(g, h, s, "o34", paused, menu);
+        std::string header, beside;
+        const bool whole = InBoth(p.on, menu[2], header) && InBoth(p.on, menu[3], beside);
+        const int offOrange = Find(p.off, kOrange, 0, kWidth).count, offBeside = Find(p.off, kMap, 0, kWidth).count;
+        // The main menu reached from a mission: no soldier, its pictures sharp; told by menustate.h.
+        overlay::SetSoldier(false);
+        menustate::g_upNow = true, menustate::g_lookedAt = GetTickCount64() + 60000;
+        HudFrame sharp;
+        const Both m = RunBoth(g, h, s, "o34b", sharp, menu);
+        menustate::g_upNow = false;
+        std::string mHeader, mBeside;
+        const bool mWhole = InBoth(m.on, menu[2], mHeader) && InBoth(m.on, menu[3], mBeside);
+        const int mOff = Find(m.off, kOrange, 0, kWidth).count;
+        Report("o34b", "any other menu (menustate::Up: the main menu reached from a mission, no soldier, nothing blurred): its orange titles and what is beside them whole, hudeye 0 and 1",
+               mWhole && mOff > 1000, "the header %s; beside it %s; the word off: %d orange pixels", mHeader.c_str(), mBeside.c_str(), mOff);
+        // The pause menu of Comrades as its pictures of 2026-12-16 have it (build\survey\hudeye_1216\pause_fixed_zoom.png, hud_1216_menu_both.png), its places kept to
+        // each other and drawn larger, the orange bar 330 px wide in an eye: the lit row, LOAD LAST CHECKPOINT, the bar with its black words, DIFFICULTY's box and
+        // the mission's picture under them. There the bar was gone, and with it the rows' ends (CHECKP...) and the box's left end, all within 40 px of it.
+        const Color kBox{0.2f, 0.5f, 0.7f}, kArt{0.4f, 0.4f, 0.4f};
+        const std::vector<HudPiece> comrades{{0, 2000, 0, 1000, kBlack, 0.6f}, {204, 774, 330, 360, kPrompt},  {216, 766, 366, 386, kMarker}, {790, 1450, 334, 406, kOrange},
+                                             {860, 1300, 350, 390, kBlack},    {1494, 1788, 330, 380, kBox}, {752, 1788, 416, 636, kArt}};
+        struct Case {
+            const char* name;
+            Pictures pictures;
+            bool soldier, told, cut;
+        };
+        const Case cases[] = {{"the pause menu", Pictures::kPaused, true, false, false},
+                              {"... told by menustate.h", Pictures::kPaused, true, true, false},
+                              {"OPTIONS, its pictures sharp", Pictures::kLevel, true, true, false},
+                              {"the main menu from a mission", Pictures::kLevel, false, true, false},
+                              {"... blurred", Pictures::kPaused, false, true, false},
+                              {"told by nothing, as on 12-16", Pictures::kLevel, true, false, true}};
+        std::string wrongs, asThen;
+        for (const Case& c : cases) {
+            overlay::SetSoldier(c.soldier);
+            menustate::g_upNow = c.told;
+            HudFrame f;
+            f.pictures = c.pictures;
+            const Both b = RunBoth(g, h, s, "o34c", f, comrades);
+            menustate::g_upNow = false;
+            std::string row, checkpoint, words, box, art;
+            bool all = InBoth(b.on, comrades[1], row) && InBoth(b.on, comrades[2], checkpoint) && InBoth(b.on, comrades[4], words) && InBoth(b.on, comrades[5], box) &&
+                       InBoth(b.on, comrades[6], art);
+            for (int eye = 0; eye < 2; ++eye) {
+                const Box bar = Find(b.on, kOrange, eye * int(kEye), (eye + 1) * int(kEye));
+                all &= bar.left == eye * int(kEye) + 395 && bar.right == bar.left + 330 && bar.top == 334 && bar.bottom == 406 && bar.count == 330 * 72 - 220 * 40;
+                if (c.cut && !eye) {
+                    const Box lit = Find(b.on, kPrompt, 0, kEye), load = Find(b.on, kMarker, 0, kEye), difficulty = Find(b.on, kBox, 0, kEye);
+                    asThen = "the bar " + Say(bar) + ", the lit row " + Say(lit) + ", CHECKPOINT's " + Say(load) + ", DIFFICULTY's box " + Say(difficulty);
+                    if (bar.count || lit.right >= 387 || load.right >= 383 || difficulty.left <= 747)
+                        wrongs += " (12-16's fault not made again)";
+                }
+            }
+            if (all == c.cut)
+                wrongs += std::string(" ") + c.name;
+        }
+        Report("o34c", "the pause menu's picture of 2026-12-16 again, by its own numbers: the orange bar 330 px wide with its black words, LOAD LAST CHECKPOINT, the lit row, DIFFICULTY's box and "
+                       "the mission's picture whole in both eyes; so in OPTIONS and in the main menu; told by nothing they are cut as they were then",
+               wrongs.empty(), "wrong:%s; as then: %s", wrongs.empty() ? " none" : wrongs.c_str(), asThen.c_str());
+        overlay::SetSoldier(true);
+        // The level again, a marker there: taken off, the blue one left. And in a death, drawn over the same blur with no soldier.
+        const std::vector<HudPiece> hud{{1300, 1400, 250, 350, kOrange}, {500, 600, 700, 760, kMarker}};
+        const Both l = RunBoth(g, h, s, "o34 the level after", calm, hud);
+        overlay::SetSoldier(false);
+        const Both dead = RunBoth(g, h, s, "o34 a death", paused, hud);
+        std::string blue, deadBlue;
+        const bool blueThere = InBoth(l.on, hud[1], blue) && InBoth(dead.on, hud[1], deadBlue);
+        const int left = Find(l.on, kOrange, 0, kWidth).count, leftDead = Find(dead.on, kOrange, 0, kWidth).count;
+        Report("o34", "hudeye 1: the pause menu's own orange header whole in both eyes, with what is beside it; a marker's orange still taken off in the level after it, and in a "
+                      "death over the same blur",
+               whole && offOrange == 0 && offBeside == 0 && left == 0 && leftDead == 0 && blueThere,
+               "the header %s; beside it %s (the word off: %d and %d pixels of them left, put back to the blur as before); the level after: %d orange pixels, the blue %s; a death: %d, the "
+               "blue %s",
+               header.c_str(), beside.c_str(), offOrange, offBeside, left, blue.c_str(), leftDead, deadBlue.c_str());
+    }
+    {
+        // The game's camera 65 degrees high, its layer twice as wide; the head turned 14 degrees left and 6 down of it, the eyes' pictures 105.88 degrees.
+        const float half = std::tan(105.88f / 2 / 57.2957795f), gameHalf = std::tan(32.5f / 57.2957795f);
+        const float yaw = 14.0f / 57.2957795f, pitch = -6.0f / 57.2957795f;
+        const float cy = std::cos(yaw), sy = std::sin(yaw), cp = std::cos(pitch), sp = std::sin(pitch);
+        const float view[16] = {cy, 0, -sy, 0, sy * sp, cp, cy * sp, 0, sy * cp, -sp, cy * cp, 0, 0, 0, 0, 1};
+        const float projection[16] = {1 / half, 0, 0, 0, 0, 1 / half, 0, 0, 0, 0, -1, -0.06f, 0, 0, -1, 0};
+        const float right[3] = {1, 0, 0}, up[3] = {0, 1, 0}, ahead[3] = {0, 0, -1};
+        const bool made = jethud::LayerFor(view, projection, right, up, ahead, gameHalf, 2.0f, jethud::g_testLayer.to[0]) &&
+                          jethud::LayerFor(view, projection, right, up, ahead, gameHalf, 2.0f, jethud::g_testLayer.to[1]);
+        // Two marks (by the window's columns; half of them in an eye's square), one see-through, and a blue one far from both.
+        const std::vector<HudPiece> hud{{1080, 1160, 380, 460, kOrange}, {300, 380, 560, 640, kOrange, 0.5f}, {500, 600, 860, 920, kMarker}};
+        jethud::g_haveLayer = made;
+        const Both b = RunBoth(g, h, s, "o35", calm, hud);
+        jethud::g_haveLayer = false;
+        const Both none = RunBoth(g, h, s, "o35 no layer", calm, hud);
+        // Where a mark's middle is to be: its direction in the game's camera, through the head's view.
+        const auto wanted = [&](const HudPiece& q, float& x, float& y) {
+            const float nx = (q.x0 + q.x1) / 2 / float(kWidth) * 2 - 1, ny = 1 - (q.y0 + q.y1) / 2 / float(kEye) * 2;
+            const float d[3] = {nx * gameHalf * 2, ny * gameHalf, -1};
+            const float v[3] = {view[0] * d[0] + view[1] * d[1] + view[2] * d[2], view[4] * d[0] + view[5] * d[1] + view[6] * d[2], view[8] * d[0] + view[9] * d[1] + view[10] * d[2]};
+            x = (v[0] / -v[2] / half + 1) * kEye / 2, y = (1 - v[1] / -v[2] / half) * kEye / 2;
+        };
+        // What differs from the picture with no layer: the marks laid, and nothing else.
+        const auto marks = [&](int from, float x, float y, int reach, int& changed) {
+            float sx = 0, sy2 = 0, n = 0;
+            changed = 0;
+            for (int py = 0; py < int(kEye); ++py)
+                for (int px = from; px < from + int(kEye); ++px) {
+                    const size_t i = (size_t(py) * kWidth + px) * 4;
+                    if (std::memcmp(&b.on[i], &none.on[i], 3) == 0)
+                        continue;
+                    ++changed;
+                    if (std::fabs(px + 0.5f - from - x) < reach && std::fabs(py + 0.5f - y) < reach)
+                        sx += px + 0.5f - from, sy2 += py + 0.5f, n += 1;
+                }
+            return std::array<float, 3>{n ? sx / n : -1, n ? sy2 / n : -1, n};
+        };
+        bool all = made;
+        std::string said;
+        for (int e = 0; e < 2; ++e) {
+            float inMarks = 0;
+            int changed = 0;
+            for (int i = 0; i < 2; ++i) {
+                float x, y;
+                wanted(hud[i], x, y);
+                const auto m = marks(e * int(kEye), x, y, 60, changed);
+                inMarks += m[2];
+                all = all && m[2] > 200 && std::fabs(m[0] - x) < 1.5f && std::fabs(m[1] - y) < 1.5f;
+                char t[160];
+                std::snprintf(t, sizeof(t), "%s%s %.1f,%.1f of %.1f,%.1f (%.0f px)", said.empty() ? "" : "; ", e ? "right" : "left", m[0], m[1], x, y, m[2]);
+                said += t;
+                // Its middle's colour: the orange as it was blended, over the picture there.
+                const size_t at = (size_t(y) * kWidth + e * kEye + size_t(x)) * 4;
+                const float cover = hud[i].alpha;
+                const float c[3] = {kOrange.r, kOrange.g, kOrange.b};
+                for (int k = 0; k < 3; ++k)
+                    all = all && std::fabs(b.on[at + k] - (255 * c[k] * cover + none.on[at + k] * (1 - cover))) < 4.0f;
+            }
+            all = all && inMarks == changed;
+        }
+        std::string blue;
+        const bool blueThere = InBoth(b.on, hud[2], blue);
+        const int left = Find(none.on, kOrange, 0, kWidth).count;
+        Report("o35", "the jet's target boxes laid where the game's camera saw them, in both eyes, solid and see-through, nothing else changed; no layer: the orange taken off as in o25",
+               all && blueThere && left == 0, "%s; the blue %s; no layer: %d orange pixels", said.c_str(), blue.c_str(), left);
+    }
+    Report("o29", "the game's viewport, scissor rectangles, rasterizer state and targets as they were after every piece above, taken or not", g_stateLost == 0 && g_piecesDrawn > 100,
+           "%d of %d pieces left something else", g_stateLost, g_piecesDrawn);
+    {
+        // The window drawn over with its one picture: the middle of the left eye's (no session: no head's pose), in a 16:9 shape squeezed into the window's 2:1.
+        const float angle = std::atan(1200.0f / 906.2271f);  // (half of the owner's 105.88 degrees)
+        const XrFovf fov{-angle, angle, angle, -angle};
+        const std::vector<HudPiece> ahead{{960, 1040, 480, 520, kPrompt}};
+        const auto stream = [&](int word, const HudFrame& f, const char* name) {
+            overlay::SetHudEye(word);
+            RunHud(g, h, s, f, ahead);
+            streamview::DrawIdle(g.device, g.window, fov);
+            ReadBack(g);
+            if (!word)
+                SayFrame(name, g.pixels);
+            return g.pixels;
+        };
+        const Picture on = stream(1, calm, ""), onHurt = stream(1, hurt, ""), off = stream(0, calm, "o30"), offHurt = stream(0, hurt, "o30 hurt");
+        overlay::SetHudEye(0);
+        const auto middle = [](const Box& b) { return b.count > 400 && std::abs(b.left + b.right - int(kWidth)) <= 4 && std::abs(b.top + b.bottom - int(kEye)) <= 4; };
+        const Box here = Find(on, kPrompt, 0, kWidth), was = Find(off, kPrompt, 0, kWidth);
+        int d = 0, e = 0;
+        const std::string same = Differ(on, onHurt, d), jumped = Differ(off, offHurt, e);
+        Report("o30", "hudeye 1: the window's one picture of it (src/streamview.cpp): what's straight ahead in its middle, hurt or not the same picture",
+               middle(here) && d == 0 && !middle(was) && e > 0, "%s; hurt or not %s. The word off: %s; hurt or not %s", Say(here).c_str(), same.c_str(), Say(was).c_str(),
+               jumped.c_str());
+    }
+    {
+        HudPiece letters{300, 400, 250, 350, kPrompt};
+        letters.ps = h.letters, letters.sheet = h.font.view;
+        const Both b = RunBoth(g, h, s, "o31", calm, {letters});
+        std::string on, off;
+        const bool right = InBoth(b.on, letters, on), before = InBoth(b.off, letters, off);
+        Report("o31",
+               "hudeye 1: letters on a sheet half an eye square (one channel of 8 bits: the game's 1024 with a 2048 px eye) in both eyes, not taken for the second view's own pass",
+               right && !before, "%s. The word off: %s", on.c_str(), off.c_str());
+    }
+    {
+        HudPiece bare{1300, 1400, 250, 350, kMarker};
+        bare.indices = false;
+        const D3D11_VIEWPORT part{300.0f, 200.0f, 700.0f, 500.0f, 0.0f, 1.0f};
+        HudPiece own{500, 1500, 250, 750, kMarker};
+        own.own = &part;
+        const HudPiece aside = With({200, 600, 250, 350, kMarker}, HudPiece::kAside);
+        const size_t from = test::g_log.size();
+        const Both noIndices = RunBoth(g, h, s, "o32 no indices", calm, {bare}), itsOwn = RunBoth(g, h, s, "o32 a viewport of its own", calm, {own});
+        RunBoth(g, h, s, "o32 no indices again", calm, {bare});
+        RunBoth(g, h, s, "o32 a viewport of its own again", calm, {own});
+        const int saidBare = CountLog(from, "came with the window's viewport and no indices"), saidOwn = CountLog(from, "came with a viewport of its own");
+        overlay::SetHudEye(1);
+        const int tookOn = RunHud(g, h, s, calm, {aside}), drawsOn = g_cardDraws;
+        overlay::SetHudEye(0);
+        const int tookOff = RunHud(g, h, s, calm, {aside}), drawsOff = g_cardDraws;
+        int a = 0, c = 0;
+        const std::string sa = Differ(noIndices.off, noIndices.on, a), sc = Differ(itsOwn.off, itsOwn.on, c);
+        const Box in = Find(itsOwn.on, kMarker, 0, kWidth);
+        Report("o32", "hudeye 1 leaves alone what isn't the HUD's onto the window: a draw with no indices (as before) or with its own viewport (as the game's), each said once; one into a picture of its own drawn once",
+               a == 0 && c == 0 && saidBare == 1 && saidOwn == 1 && itsOwn.tookOn == 0 && Filled(in, 475, 825, 325, 575) && tookOn == 0 && drawsOn == 1,
+               "no indices: %s, said %d time(s); its own viewport: %s, at %s, %d taken, said %d time(s); into its own picture: %d draw(s), %d taken (the word off: %d, %d taken)",
+               sa.c_str(), saidBare, sc.c_str(), Say(in).c_str(), itsOwn.tookOn, saidOwn, drawsOn, tookOn, drawsOff, tookOff);
+    }
+    {
+        // The main menu after EXIT TO MENU, at the places it had on 2026-11-18 at 21:19 (MAIN / CAMPAIGN and its three rows, the mission's picture over the seam,
+        // BACK under them), the VR view still on, the player's soldier gone. Behind a question of its own it's blurred like the pause menu: half the size.
+        const HudPiece list{780, 924, 410, 452, kPrompt}, mission{930, 1230, 408, 562, kMap}, back{776, 814, 610, 624, kAmmo};
+        const std::vector<HudPiece> menu{list, mission, back};
+        const auto whole = [&](const Picture& p, std::string& t) {
+            int n = 0;
+            const char* const names[3] = {"the list ", "; the mission's picture ", "; BACK "};
+            const HudPiece* const pieces[3] = {&list, &mission, &back};
+            for (int i = 0; i < 3; ++i) {
+                std::string one;
+                n += InBoth(p, *pieces[i], one);
+                t += names[i] + one;
+            }
+            return n;
+        };
+        HudFrame question;
+        question.pictures = Pictures::kPaused;
+        const Both alive = RunBoth(g, h, s, "o27b a HUD", calm, WholeHud());
+        test::g_soldier = false;
+        const Both square = RunBoth(g, h, s, "o27b", calm, menu), half = RunBoth(g, h, s, "o27b behind a question", question, menu),
+                   dead = RunBoth(g, h, s, "o27b a HUD with no soldier", calm, WholeHud());
+        test::g_rightAtLeft = false;
+        const Both flat = RunBoth(g, h, s, "o27b one view", calm, menu);
+        test::g_rightAtLeft = true;
+        test::g_soldier = true;
+        std::string on, behind, off;
+        const int right = whole(square.on, on), blurred = whole(half.on, behind), before = whole(square.off, off);
+        int a = 0, c = 0;
+        const std::string sa = Differ(alive.on, dead.on, a), sc = Differ(flat.off, flat.on, c);
+        Report("o27b",
+               "hudeye 1: the main menu reached from a mission (the VR view still on, no soldier) whole in both eyes, behind a question of its own too; a HUD with no soldier (a "
+               "death) as with one; the flat main menu of the game's start, one view, as the game draws it",
+               right == 3 && blurred == 3 && before == 0 && a == 0 && dead.tookOn == alive.tookOn && c == 0 && flat.tookOn == 0,
+               "%s; behind a question %d of 3 whole; no soldier: %s; one view: %s, %d taken. The word off: %s", on.c_str(), blurred, sa.c_str(), sc.c_str(), flat.tookOn,
+               off.c_str());
+    }
+    {
+        const size_t from = test::g_log.size();
+        overlay::SetHudEye(1);
+        overlay::SetHudEye(1);  // (weapon.txt read again, the word still there)
+        const int lines = static_cast<int>(test::g_log.size() - from), word = CountLog(from, "(hudeye 1)");
+        const int hud = CountLog(from, "Overlay: the HUD and the pause menu"), menu = CountLog(from, "the main menu when it's reached from a mission"),
+                  mouse = CountLog(from, "the menus' mouse stays where it was");
+        overlay::SetHudEye(0);
+        const int off = CountLog(from, "as before (hudeye 0)");
+        Report("o28b", "the log's line as \"hudeye 1\" goes on names what it lays, the main menu reached from a mission too, and says the menus' mouse stays; once, and once off again",
+               lines == 1 && word == 1 && hud == 1 && menu == 1 && mouse == 1 && off == 1,
+               "%d line(s): the word's %d, the HUD and the pause menu %d, the main menu %d, the mouse %d; off %d", lines, word, hud, menu, mouse, off);
+    }
+    HudPlaceRows(g, s, h);
+    MenuRows(g, s, h);
+    for (Sheet* sh : {&h.own, &h.half, &h.other, &h.font})
+        Drop(*sh);
+    for (IUnknown* u : {static_cast<IUnknown*>(h.piece), static_cast<IUnknown*>(h.mask), static_cast<IUnknown*>(h.effect), static_cast<IUnknown*>(h.letters),
+                        static_cast<IUnknown*>(h.reader), static_cast<IUnknown*>(h.alpha), static_cast<IUnknown*>(h.add), static_cast<IUnknown*>(h.tint),
+                        static_cast<IUnknown*>(h.noColour), static_cast<IUnknown*>(h.flat), static_cast<IUnknown*>(h.write), static_cast<IUnknown*>(h.test),
+                        static_cast<IUnknown*>(h.cut), static_cast<IUnknown*>(h.dsv), static_cast<IUnknown*>(h.depth), static_cast<IUnknown*>(h.asideView),
+                        static_cast<IUnknown*>(h.aside)})
+        u->Release();
+    Defaults();
+}
+
 }  // namespace
 
-int main() {
-    const auto start = std::chrono::steady_clock::now();
+int main(int argc, char** argv) {
+    const double start = owntime::Micros();
+    for (int i = 1; i < argc; ++i)
+        g_frames = g_frames || std::strcmp(argv[i], "--frames") == 0;
     SetPriorityClass(GetCurrentProcess(), IDLE_PRIORITY_CLASS);
     test::g_fov = 2.0f * std::atan(500.0f / 1250.0f);
     Gpu g;
@@ -643,6 +1804,9 @@ int main() {
               {{650, 700, kDistance0, "left depth of field: the first view's"}, {1650, 700, kDistance1, "right: the second's"}, {300, 500, kHud, "left HUD"},
                {245, 500, kLeftPicture, "left of the left HUD"}, {1300, 500, kHud, "right HUD"}, {1245, 500, kRightPicture, "left of the right HUD"},
                {450, 500, kTint1, "left tint"}, {1450, 500, kTint1, "right tint"}, {500, 50, kClear0, "left clear middle"}, {1500, 50, kClear1, "right clear middle"}});
+
+    HudGpu h = MakeHudGpu(g);
+    HudEyeDefault(g, h, s);
 
     // o1: as before 2026-11-25.
     Defaults();
@@ -848,8 +2012,54 @@ int main() {
     Report("o9", "nothing taken with one view or while the scope's own picture is drawn", oneView == 0 && scope == 0, "taken: %d with one view, %d in the scope's",
            oneView, scope);
     HitMarkRows(g, s);
-    const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
-    Report("o10", "the time", ms < 60000.0, "%.0f ms", ms);
+    HudEyeRows(g, s, h);
+    {
+        // o47: the bag's dark (scenebag.h): each eye's half laid once a picture, over all of that eye's own passes and under the HUD. In the game on 2026-12-23 it was laid as the right eye's picture had come,
+        // and the second view's depth of field, drawn after it, put the blurred room back round the bag in the right eye alone.
+        struct Laid {
+            int halves;
+            bool left, right, hud;  // the first view's own pass is there, the second's, the HUD
+        };
+        std::vector<Laid> laid;
+        scenebagrun::g_laid = [&](int halves) {
+            ReadBack(g);
+            laid.push_back({halves, Is(g, 650, 700, kDistance0), Is(g, 1650, 700, kDistance1), Is(g, 300, 500, kHud) || Is(g, 1300, 500, kHud)});
+        };
+        std::string said;
+        const auto run = [&](const char* what, const Frame& f) {
+            Defaults();
+            overlay::SetHudDepth(0.0f);
+            laid.clear();
+            scenebagrun::g_missed = 0;
+            RunFrame(g, s, f);
+            said += std::string(what) + ":";
+            for (const Laid& l : laid)
+                said += " " + std::to_string(l.halves) + (l.left ? "L" : "") + (l.right ? "R" : "") + (l.hud ? "H" : "");
+            said += scenebagrun::g_missed ? " missed; " : "; ";
+        };
+        run("both views' own", Frame{});
+        const bool own = laid.size() == 2 && laid[0].halves == 1 && laid[0].left && !laid[0].right && laid[1].halves == 2 && laid[1].right && !laid[0].hud && !laid[1].hud && !scenebagrun::g_missed;
+        Frame f;
+        f.hud = f.edges = false;
+        run("no HUD", f);
+        const bool bare = laid.size() == 2 && laid[1].halves == 2 && laid[1].right && !scenebagrun::g_missed;
+        f = Frame{};
+        f.clear = f.distance = false;
+        run("none of their own", f);
+        const bool none = laid.size() == 1 && laid[0].halves == 3 && !laid[0].hud && !scenebagrun::g_missed;
+        f = Frame{};
+        f.secondClear = f.secondDistance = false;
+        run("the first view's alone", f);
+        const bool first = laid.size() == 2 && laid[1].halves == 2 && !laid[1].hud && !scenebagrun::g_missed;
+        f.hud = f.edges = false;
+        run("the first view's alone, no HUD", f);
+        const bool lost = laid.size() == 1 && laid[0].halves == 1 && scenebagrun::g_missed == 1;
+        scenebagrun::g_laid = nullptr;
+        Defaults();
+        Report("o47", "the bag's dark over each eye's own passes and under the HUD, each half once a picture; a right half never laid is counted", own && bare && none && first && lost, "%s", said.c_str());
+    }
+    const double ms = (owntime::Micros() - start) / 1000.0;  // (the thread's own, 2.7 s: by the clock it took 12 s alone, and 521 on a full PC)
+    Report("o10", "the time", ms < 30000.0, "%.0f ms", ms);
     std::printf("%d checks, %d failed, %d skipped\n", g_counted, g_failed, g_skipped);
     return g_failed;
 }

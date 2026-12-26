@@ -165,6 +165,14 @@ uintptr_t PlayerServerSoldier() {
     return ServerSoldier(base, data);
 }
 
+bool PlayerDead() {
+    const auto base = reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
+    const uintptr_t client = ClientSoldier(base);
+    const uintptr_t data = client ? ReadPointer(client + kSoldierData) : 0;
+    float health = 0.0f;
+    return data && ReadPointer(data) == base + kSoldierDataType && camera::SafeRead(client + kHealth, &health, sizeof(health)) && health <= 0.0f;
+}
+
 unsigned SoldierSerial() {
     return g_soldierSerial.load(std::memory_order_acquire);
 }

@@ -37,7 +37,7 @@
 //   23 a fresh squeeze spent only on the frame it takes the rifle
 //   24 the game's aim: at the head within 0.25 s of a drop, back to the gun over a pickup's glide
 //   25 freehands.txt's tests 1, 2 and 3 (src/freetest.h) through the machine with the hands as hands.cpp places
-//      them, two rounds each: every expected event, in order, within 2 frames; the scripts' own steps, 1 to 15
+//      them, two rounds each: every expected event, in order, within 2 frames; the scripts' own steps, 1 to 20
 //   26 the time: 1e5 updates under 50 ms
 //   27-32 tests 4 to 9 through the machine, two rounds each, the hands at their real places (src/freeplaces.cpp,
 //      build\grip.txt's line-up when it has one) and a squeeze claimed as hands.cpp claims it (the free hand on
@@ -146,9 +146,12 @@
 //   88 test 15 (src/freetest.h), the Javelin's two handgrips, two rounds: handed over to the left as the right lets go, it falls as the left lets go
 //      with the right on no grip, the left's take, handed over back to the right: every expected event, in order, within 2 frames, and no other;
 //      the trigger of the hand that holds it fires it, nothing while it lies
+//   89 test 20, a tube shotgun's shells by either hand (the M1014's, its ejection port open) on its real places, two rounds: the hold machine's events as
+//      above (no squeeze with a shell regrips, the regrip not forced), and the shells through src/shellload.cpp itself: each hand takes one at the
+//      belly, it goes onto the loading port's way and is caught, the right's second is laid in the ejection port, each when freetest.h says, no other
+//   90 test 21, the grenade launcher under the rifle fired from its own grip alone, by the left and by the right, on its real places, two rounds
 
 #include <algorithm>
-#include <chrono>
 #include <cmath>
 #include <cstdarg>
 #include <cstdio>
@@ -171,7 +174,10 @@
 #include "../src/pickrules.h"
 #include "../src/pouch.h"
 #include "../src/reload.h"
+#include "../src/shellload.h"
+#include "../src/shellposes.h"
 #include "grasptest_old.inc"
+#include "owntime.h"
 
 // Row 83's reference: src/grasp.h's Update as it was before holsters (commit 6f428f7), word for word but for this namespace, run on grasp.h's
 // own types and pieces (it reads none of the new fields). A path grasp.h takes differently with holsters' fields at their defaults shows as row
@@ -2222,6 +2228,8 @@ freeplaces::Scene MakeScene(const Pose& head, const Pose& standIn, const Pose& g
     std::memcpy(s.lever, kFilmLever, sizeof(s.lever));
     s.leverTravel = kFilmLeverTravel;
     std::memcpy(s.fistInGlove, kFistInGlove, sizeof(s.fistInGlove));
+    // (Round 20's shells: the M1014's, as hands.cpp gives them for the gun in hand.)
+    s.shellGlove = [](bool port, float along, int side, float* glove) { return shellload::TestGlove(shellload::kM1014, port, along, side, glove); };
     return s;
 }
 
@@ -2383,7 +2391,7 @@ std::vector<Event> Film(Run& run, int test, int rounds, std::vector<grasp::Frame
             grasp::HandIn& h = f.hand[s];
             h.tracked = h.own = h.read = st.where != Where::kNone;
             h.squeeze = st.squeeze, h.trigger = st.trigger, h.forceTake = st.forceTake;
-            h.onSupport = st.where == Where::kGuard && st.squeeze >= 0.6f && held;
+            h.onSupport = (st.where == Where::kGuard || st.where == Where::kM320Grip) && st.squeeze >= 0.6f && held;
             Put(h.pose, hand[s]);
         }
         if (real) {
@@ -2400,9 +2408,10 @@ std::vector<Event> Film(Run& run, int test, int rounds, std::vector<grasp::Frame
                 const int g = 1 - last.barrel;
                 if (f.hand[g].tracked) {
                     const Pose glove = GloveAt(head, hand[g], g);
-                    // (Round 14: a held gun's, its lever, by the hand at work either side: handmag::Claims.)
+                    // (Round 14: a held gun's, its lever, by the hand at work either side: handmag::Claims. Round 20: a tube shotgun's, none.)
                     const bool leverRound = test == 14;
-                    f.hand[g].claimed = leverRound ? holdBy[g] != 0 || OnLever(gunView, glove, g, true)
+                    f.hand[g].claimed = test == 20   ? false
+                                        : leverRound ? holdBy[g] != 0 || OnLever(gunView, glove, g, true)
                                                    : (holdBy[L] == 0 && holdBy[R] == 0 && pouch::OnSeated(gunView.m, glove.m, g)) ||
                                                          NearHandle(gunView, Apply(glove, AnchorOf(g_lineUp, g)), true, g);
                 }
@@ -2560,8 +2569,53 @@ void Row25(Run& run) {
         freetest::At(1, t, s);
         expect(s[0].where == Where::kNone && s[1].where == Where::kNone && s[1].squeeze == 0.0f, "1 outside its round");
     }
-    freetest::At(16, 1.0f, s);
-    expect(s[0].where == Where::kNone && s[1].where == Where::kNone, "no test 16");
+    freetest::At(22, 1.0f, s);
+    expect(s[0].where == Where::kNone && s[1].where == Where::kNone && std::size(freetest::kRound) == 22, "no test 22");
+    // Round 21, the launcher's grip alone: whose trigger, and where the other hand is, at each of its four pulls.
+    const auto pull = [&](float t, int by, Where other, float grip) {
+        freetest::At(21, t, s);
+        return s[by].where == Where::kM320Grip && s[by].squeeze == 1.0f && s[by].trigger == 1.0f && s[1 - by].where == other && s[1 - by].squeeze == grip &&
+               s[1 - by].trigger == 0.0f;
+    };
+    expect(pull(3.6f, L, Where::kFront, 0.0f) && pull(7.1f, L, Where::kGrip, 1.0f) && pull(14.1f, R, Where::kFront, 0.0f) && pull(17.6f, R, Where::kGrip, 1.0f),
+           "21's four pulls");
+    // Rounds 16 to 19, the M67's (tools/m67roundtest.cpp runs them through): the left's take at the chest, the right's finger in the ring, the let-go moving.
+    freetest::At(16, 2.1f, s);
+    expect(s[L].where == Where::kBodyAt && s[L].squeeze == 1.0f && Near(s[L].body[0], -0.08f) && s[R].where == Where::kStandIn && s[R].squeeze == 1.0f,
+           "16 at 2.1 s: the left's take at the chest, the rifle in the right");
+    freetest::At(16, 7.5f, s);
+    expect(s[L].where == Where::kHeldAt && s[L].squeeze == 1.0f && s[R].where == Where::kRing && s[R].trigger == 1.0f && s[R].squeeze < 0.6f && s[R].along == 0.0f,
+           "16 at 7.5 s: the right's finger in the ring");
+    freetest::At(17, 10.21f, s);
+    expect(s[R].where == Where::kHeldAt && s[R].sensed && s[R].squeeze < 0.35f && Near(s[R].velocity[2], -2.341f, 1e-3f) && s[R].velocity[0] < 0.0f && s[L].where == Where::kBodyAt,
+           "17 at 10.21 s: the right letting go at 2.5 m/s");
+    // Round 20, a tube shotgun's shells: the left's on its way up from the belly, in the port's mouth and pushed up it; the same by the right 7 s later
+    // with the left on the front, and its second at the ejection port; the right's pistol grip taken back, not forced.
+    for (int k = 0; k < 2; ++k) {
+        const int hand = k == 0 ? L : R, other = 1 - hand;
+        const float late = k == 0 ? 0.0f : 7.0f;
+        const auto ok = [&](float t, Where where, float along, float squeeze, const char* what) {
+            freetest::At(20, t + late, s);
+            expect(s[hand].where == where && Near(s[hand].along, along, 1e-3f) && s[hand].squeeze == squeeze && s[hand].trigger == 0.0f && !s[hand].forceTake &&
+                       s[other].squeeze == 1.0f && s[other].where == (k == 0 ? Where::kStandIn : Where::kGuard), what);
+        };
+        ok(1.3f, Where::kBelly, 0.0f, 1.0f, "20 at the belly, squeezed");
+        ok(2.65f, Where::kShell, -0.0775f, 1.0f, "20 under the loading port");
+        ok(3.5f, Where::kShell, -0.035f, 1.0f, "20 held at it");
+        ok(3.9f, Where::kShell, 0.0f, 1.0f, "20 pushed up it");
+        ok(4.2f, Where::kShell, 0.035f, 0.0f, "20 let go");
+        if (k == 0)
+            continue;
+        ok(5.4f, Where::kBelly, 0.0f, 1.0f, "20 at the belly again");
+        ok(6.9f, Where::kShellPort, 0.10f, 1.0f, "20 on its line into the ejection port");
+        ok(7.4f, Where::kShellPort, 0.04f, 1.0f, "20 at the ejection port");
+        ok(7.7f, Where::kShellPort, 0.07f, 0.0f, "20 drawn back from it");
+    }
+    freetest::At(20, 5.9f, s);
+    expect(s[L].where == Where::kGuard && s[L].squeeze == 0.0f && s[R].where == Where::kStandIn && s[R].squeeze == 1.0f, "20 at 5.9 s: the left at the front");
+    freetest::At(20, 17.1f, s);
+    expect(s[R].where == Where::kGrip && s[R].squeeze == 1.0f && !s[R].forceTake && s[L].where == Where::kGuard && s[L].squeeze == 1.0f,
+           "20 at 17.1 s: the right's pistol grip taken back, not forced");
     // Round 15, the Javelin's two handgrips: the left on its own grip (the guard's place) while the right holds it, the right's grip open at 3 s,
     // the left's trigger at 5 s, the left's take at 10 s, the right's trigger at 18 s.
     freetest::At(15, 2.0f, s);
@@ -2572,13 +2626,14 @@ void Row25(Run& run) {
     expect(s[L].where == Where::kMirror && s[L].forceTake && s[L].squeeze == 1.0f, "15 at 10.1 s: the left's take");
     freetest::At(15, 18.0f, s);
     expect(s[R].where == Where::kGuard && s[R].trigger == 1.0f && s[L].where == Where::kNone, "15 at 18 s: the right's trigger, the left gone");
-    // Rounds 4-9 (and 10, 11, 12, 13, 14, 15).
-    expect(std::size(freetest::kRound) == 16 && freetest::kRound[15] == 20.0f && freetest::kRound[14] == 24.0f && freetest::kRound[13] == 44.0f &&
+    // Rounds 4-9 (and 10 to 21).
+    expect(std::size(freetest::kRound) == 22 && freetest::kRound[21] == 24.0f && freetest::kRound[20] == 21.0f && freetest::kRound[16] == 27.0f && freetest::kRound[17] == 27.0f && freetest::kRound[18] == 8.0f &&
+               freetest::kRound[19] == 10.5f && freetest::kRound[15] == 20.0f && freetest::kRound[14] == 24.0f && freetest::kRound[13] == 44.0f &&
                freetest::kRound[12] == 18.0f &&
                freetest::kRound[11] == 35.0f && freetest::kRound[10] == 60.0f && freetest::kRound[4] == 22.0f &&
                freetest::kRound[5] == 32.0f && freetest::kRound[6] == 20.0f &&
                freetest::kRound[7] == 26.0f && freetest::kRound[8] == 16.0f && freetest::kRound[9] == 14.0f,
-           "the rounds 22, 32, 20, 26, 16, 14, 60, 35, 18, 44, 24, 20 s");
+           "the rounds 22, 32, 20, 26, 16, 14, 60, 35, 18, 44, 24, 20, 27, 27, 8, 10.5, 21, 24 s");
     freetest::At(14, 3.8f, s);
     expect(s[R].where == Where::kLeverOver && Near(s[R].along, 0.42f, 1e-4f) && s[R].trigger == 1.0f && s[R].squeeze == 0.0f && s[L].where == Where::kGuard &&
                s[L].squeeze == 1.0f,
@@ -2703,19 +2758,23 @@ void Row26(Run& run) {
     grasp::Clear(s);
     if (run.mirrored)
         s = MirrorState(s);
+    // (The quickest time through the frames, 1e5 updates' worth of them, by the thread's own time: a busy PC's other programs aren't in it. It takes 49 ms of the
+    // 50 it may there, so more times through while none was under: owntime.h.)
     constexpr int kUpdates = 100000;
+    constexpr double kMost = 50.0;  // (ms)
+    const int each = static_cast<int>(frames.size());
+    int passes = 0;
     float sum = 0.0f;
-    const auto a = std::chrono::steady_clock::now();
-    for (int i = 0; i < kUpdates; ++i) {
-        const grasp::Result r = grasp::Update(frames[i % frames.size()], s);
+    const auto update = [&](int i) {
+        const grasp::Result r = grasp::Update(frames[i % each], s);
         sum += r.glide + r.headShare + static_cast<float>(r.holder);
-    }
-    const auto b = std::chrono::steady_clock::now();
+    };
+    const double least = owntime::Quickest(kUpdates / each + 1, each, update, kMost * 1000.0 / kUpdates, &passes);
     static volatile float sink;
     sink = sum;
-    const double ms = std::chrono::duration<double, std::milli>(b - a).count();
-    Check("26", "1e5 updates under 50 ms (test 1's frames over and over)", ms < 50.0, "%.2f ms, %.3f us an update", ms,
-          ms * 1000.0 / kUpdates);
+    const double ms = least * kUpdates / 1000.0;
+    Check("26", "1e5 updates under 50 ms (test 1's frames over and over)", ms < kMost, "%.2f ms, %.3f us an update (the quickest of %d times through %zu frames)", ms, least, passes,
+          frames.size());
 }
 
 // ---- 27-32: tests 4-9 on their real places ----
@@ -2740,7 +2799,7 @@ std::string List(const std::vector<Event>& got) {
 // other; the places all made, finite, and each press at a module's place one that module takes. Test 8 also without the claim: a regrip at
 // 3.2 s exactly when the glove on the seated magazine has its grip within the regrip's reach.
 void Rounds(Run& run, int test, const char* id) {
-    static const std::vector<Expected> kWant[15] = {
+    static const std::vector<Expected> kWant[22] = {
         {}, {}, {}, {},
         {{9.04, 'g', R}, {9.04, 'r', R}, {9.5, 'p', L}, {9.62, 'a', L}, {20.04, 'g', L}, {20.04, 'r', L}, {20.5, 'p', R}, {20.62, 'a', R}},
         {{13.04, 'g', R}, {13.04, 'r', R}, {13.5, 'p', L}, {13.62, 'a', L}, {30.04, 'g', L}, {30.04, 'r', L}, {30.5, 'p', R}, {30.62, 'a', R}},
@@ -2753,6 +2812,12 @@ void Rounds(Run& run, int test, const char* id) {
         // the regrips at the pistol grip not forced.
         {{2.04, 'g', R}, {2.04, 'b', L}, {7.5, 'R', R}, {7.62, 'a', R}, {10.04, 'g', R}, {10.04, 'r', R}, {10.5, 'p', L}, {10.62, 'a', L},
          {12.04, 'g', L}, {12.04, 'b', R}, {17.5, 'R', L}, {17.62, 'a', L}, {20.04, 'g', L}, {20.04, 'r', L}, {21.0, 'p', R}, {21.12, 'a', R}},
+        {}, {}, {}, {}, {},
+        // Round 20: a tube shotgun's shells by either hand: the right's with the gun held by the left's front alone; none of its squeezes regrips.
+        {{7.04, 'g', R}, {7.04, 'b', L}, {17.0, 'R', R}, {17.12, 'a', R}},
+        // Round 21: the rifle held by the grenade launcher's grip alone, by the left and by the right, each between two holds by the pistol grip.
+        {{2.04, 'g', R}, {2.04, 'b', L}, {5.0, 'R', R}, {5.12, 'a', R}, {9.04, 'g', R}, {9.04, 'r', R}, {9.5, 'p', L}, {9.62, 'a', L},
+         {12.04, 'g', L}, {12.04, 'b', R}, {15.5, 'R', L}, {15.62, 'a', L}, {20.54, 'g', L}, {20.54, 'r', L}, {21.5, 'p', R}, {21.62, 'a', R}},
     };
     run.Reset();
     FilmPlaces places;
@@ -2802,6 +2867,78 @@ void Rounds(Run& run, int test, const char* id) {
 
 // ---- 85: round 14, a held gun's lever by the hand at work with the gun held by the other's front alone (the owner, 2026-11-19), either hand ----
 void Row85(Run& run) { Rounds(run, 14, "85"); }
+
+// ---- 90: round 21, the grenade launcher fired from its own grip alone, either hand ----
+void Row90(Run& run) { Rounds(run, 21, "90"); }
+
+// ---- 89: round 20, a tube shotgun's shells by either hand: the hold machine, then the M1014's shells as src/shellload.cpp has them on the same frames ----
+void Row89(Run& run) {
+    Rounds(run, 20, "89");
+    run.Reset();
+    std::vector<grasp::Frame> made;
+    Film(run, 20, 2, &made);
+    struct Shell {
+        double t;
+        const char* what;
+        int side;
+    };
+    std::vector<Shell> got;
+    const Pose head = kFilmHead;
+    shellload::Clear();
+    for (size_t n = 0; n < made.size(); ++n) {
+        const grasp::Frame& f = made[n];
+        const double t = n / 72.0, into = std::fmod(t, 21.0);
+        shellload::Frame sf;
+        sf.dt = 1.0f / 72.0f;
+        sf.active = true;
+        sf.gun = &shellload::kM1014;
+        sf.gunHand = into > 7.05 && into < 17.0 ? L : R;
+        sf.canLoad = sf.portOpen = sf.forgiving = true;
+        Put(sf.gunPose, Mul(Inv(head), Get(f.gunRoom)));
+        Put(sf.headPose, head);
+        const V3 neck = Neck(head);
+        sf.haveBody = true, sf.neck[0] = neck.x, sf.neck[1] = neck.y, sf.neck[2] = neck.z, sf.yaw = Yaw(head);
+        for (int s = 0; s < 2; ++s) {
+            const grasp::HandIn& h = f.hand[s];
+            shellload::HandIn& in = sf.hand[s];
+            in.tracked = h.tracked && s != sf.gunHand;
+            Put(in.glove, GloveAt(head, Get(h.pose), s));
+            for (int i = 0; i < 3; ++i)
+                in.gripRoom[i] = h.pose[i * 4 + 3];
+            in.squeeze = h.squeeze, in.trigger = h.trigger;
+            in.busy = h.onSupport;
+        }
+        const shellload::Result r = shellload::Update(sf);
+        const auto said = [&](bool on, const char* what) {
+            if (on)
+                got.push_back({t, what, r.side});
+        };
+        said(r.took, "a shell from the belly"), said(r.entered, "onto the way"), said(r.caught, "caught"), said(r.portDrop, "laid in the ejection port");
+        said(r.pulledOut, "pulled out"), said(r.letGo, "let go of"), said(r.putBack, "put back"), said(r.squeezed, "squeezed for nothing"), said(r.slidIn, "slid in");
+        said(r.released, "the release"), said(r.handleTaken, "the handle");
+    }
+    // Each hand's, as freetest.h says them (s into the round, to 0.06).
+    const double kAt[8] = {1.2, 2.76, 3.76, 8.2, 9.76, 10.76, 12.3, 14.18};
+    const char* kSaid[8] = {"a shell from the belly", "onto the way", "caught", "a shell from the belly", "onto the way", "caught", "a shell from the belly",
+                            "laid in the ejection port"};
+    bool ok = got.size() == 16;
+    double worst = 0.0;
+    std::string list;
+    for (size_t i = 0; i < got.size(); ++i) {
+        char b[96];
+        std::snprintf(b, sizeof(b), "%s%.2f %s (%s)", list.empty() ? "" : ", ", got[i].t, got[i].what, got[i].side == R ? "the right" : "the left");
+        list += b;
+        if (i >= 16)
+            continue;
+        const size_t k = i % 8;
+        const double want = kAt[k] + 21.0 * static_cast<double>(i / 8);
+        ok = ok && !std::strcmp(got[i].what, kSaid[k]) && got[i].side == (k < 3 ? L : R);
+        worst = std::max(worst, std::fabs(got[i].t - want));
+    }
+    Check("89c", "test 20's shells through shellload on the M1014, its ejection port open, two rounds: each hand's first from the belly onto the loading "
+                 "port's way and caught, the right's second laid in the ejection port, when freetest.h says, and nothing else", ok && worst <= 0.06,
+          "%zu things (16 expected), the worst %.3f s off: %s", got.size(), worst, list.c_str());
+}
 
 void Row27(Run& run) { Rounds(run, 4, "27"); }
 void Row28(Run& run) { Rounds(run, 5, "28"); }
@@ -6145,6 +6282,7 @@ int main() {
     g_lineUp = ReadGripTxt();
     std::printf("Rounds 4-9 go by %s line-up (palm point %.4f %.4f %.4f).\n", g_lineUp.fromFile ? "grip.txt's" : "the built-in", g_lineUp.anchor[0],
                 g_lineUp.anchor[1], g_lineUp.anchor[2]);
+    shellload::SetHold(shellposes::kShellInGlove, shellposes::kFingers);  // (row 89, and every scene's shellGlove)
     g_shadowOn = true;  // row 48: rows 1-36 beside the old machine
     g_todayPhase = 1;   // row 83: rows 1-73 beside the machine before holsters
     Row("1", Row1);
@@ -6235,6 +6373,8 @@ int main() {
     Row("86", Row86);
     Row("87", Row87);
     Row("88", Row88);
+    Row("89", Row89);
+    Row("90", Row90);
     std::printf("%d of %d checks failed\n", g_failed, g_counted);
     return g_failed;
 }

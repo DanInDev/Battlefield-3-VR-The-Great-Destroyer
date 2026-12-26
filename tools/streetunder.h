@@ -4,9 +4,12 @@
 // tools/asvaltest.cpp's A10 the AS Val's (lane-asval-1209's review of 2026-12-09, its first fit's fist hovering 29.7 mm off the gun): the gun less its
 // lever's bone, what lies between its two sides at any height and place along it counted as in it (a gun's model is hollow, and open where a grid cuts
 // it), and the lever's bone alone; a place's gap the nearer of the two; 2 mm cells round the knob, as tools/m249test.cpp's w4 its M249's. The limits
-// are A10's: the palm -2 to 8 mm off the gun or its knob, the index's tip on the knob (3 mm off at most, within 2 cm of the knob's middle), no part of
-// the hand more than 4 mm in. A fist from below that never reaches the knob fails it (the review: the F2000's first fit's palm 34.9 mm off, the SG
-// 553's 18.4). Header only, reads only; its program links src/handpose.cpp.
+// were A10's (the palm -2 to 8 mm off, 4 mm in at most) until 2026-12-16, when both hands were fitted again against the whole gun, its sights on it: the
+// index's tip on the knob (3 mm off at most, within 2 cm of the knob's middle), the palm -2 to 20 mm off the gun or its knob (it hangs on the knob by the
+// hooked index, beside the gun: the F2000's 12 mm off, the SG 553's 18, its optic, which isn't in this check, 3 mm from it; nearer, the optic was 19 mm
+// in the thumb), no part of the hand more than 2.5 mm in (the hands are fitted to 1.5, these cells are 2). A fist from below that never reaches the knob
+// fails it (the review: the F2000's first fit's palm 34.9 mm off, its index's tip 12.5 from the knob). Header only, reads only; its program links
+// src/handpose.cpp.
 
 #pragma once
 
@@ -138,8 +141,8 @@ struct Fit {
     float deepest = 0.0f;   // the furthest in of the palm and every part (- in it)
     float toKnob = 0.0f;    // the index's tip's nearest vertex to the knob's middle
 };
-// The limits asvaltest A10 holds the AS Val's fit from below to.
-inline constexpr float kPalmMost = 8.0f, kPalmLeast = -2.0f, kTipMost = 3.0f, kTipToKnob = 20.0f, kDeepestIn = 4.0f;
+// (the limits: above)
+inline constexpr float kPalmMost = 20.0f, kPalmLeast = -2.0f, kTipMost = 3.0f, kTipToKnob = 20.0f, kDeepestIn = 2.5f;
 inline bool OnTheGun(const Fit& f) {
     return f.read && f.palm <= kPalmMost && f.palm >= kPalmLeast && f.part[1][2] <= kTipMost && f.toKnob <= kTipToKnob && f.deepest >= -kDeepestIn;
 }
@@ -183,7 +186,7 @@ inline Fit Measure(const std::string& dir, int count, int start, int frameBone, 
 inline std::string Said(const Fit& f) {
     char text[400];
     std::snprintf(text, sizeof(text), "palm %.1f mm (%.0f to %.0f); thumb %.1f %.1f %.1f; index %.1f %.1f %.1f; middle %.1f %.1f %.1f; ring %.1f %.1f %.1f; little %.1f %.1f "
-                                      "%.1f (- in it); the index's tip %.1f mm off (%.0f at most), %.1f mm from the knob's middle (%.0f at most); the deepest %.1f mm in (%.0f "
+                                      "%.1f (- in it); the index's tip %.1f mm off (%.0f at most), %.1f mm from the knob's middle (%.0f at most); the deepest %.1f mm in (%.1f "
                                       "at most)",
                   f.palm, kPalmLeast, kPalmMost, f.part[0][0], f.part[0][1], f.part[0][2], f.part[1][0], f.part[1][1], f.part[1][2], f.part[2][0], f.part[2][1],
                   f.part[2][2], f.part[3][0], f.part[3][1], f.part[3][2], f.part[4][0], f.part[4][1], f.part[4][2], f.part[1][2], kTipMost, f.toKnob, kTipToKnob,

@@ -14,6 +14,7 @@
 // default, and then no seat is ever a gun's (Seated() false everywhere: every gate passes everything as before). Said once a run, with the first row a
 // gun lacks.
 
+#include "jetseat.h"
 #include "mountgun.h"
 
 namespace mountseat {
@@ -26,15 +27,55 @@ mountgun::State State();
 // In a gun's seat (its climb-in or the gun): the single state the gates read. False whenever the seat isn't a gun's: on foot, in any other seat, the
 // reader not borne out, the gun's rows not all measured, weapon.txt "mountgun 1" not given.
 bool Seated();
-// What the seat holds quiet now (mountgun::Quiet on this state). Any thread.
+int Gun();  // which gun of mountgun::kGuns he sits at; -1 none of them
+// What the seat holds quiet now (mountgun::Quiet on this state, and in Going Hunting's jet seats jetseat::Quiet: Jet). Any thread.
 bool Quiet(mountgun::What w);
 // The plain fixes' question (mountgun::FixSeat on weapon.txt's "seatfix"): the player sits in a vehicle's seat and controls that vehicle (the reader
 // borne out: his +0x3D0 holds a ClientVehicleEntity and his +0x3D8, the soldier's place, is that vehicle; a read missed a moment holds it 0.25 s), and
 // it's a seat the switch is on in: without its line one told by its vehicle's measured name (the Humvee's gunner seat), with "seatfix 1" any such seat.
 // False with "seatfix 0", in any other seat without the line (Swordbreaker's truck, Going Hunting's jet, Thunder Run's tank: as before), on foot, in a
 // seat where he keeps his own soldier (a ride with his own gun: the look and the stance as on foot), and while the reader isn't borne out (another
-// bf3.exe): as before. Any thread.
+// bf3.exe): as before. In Going Hunting's jet seats (Jet) true whatever seatfix says. Any thread.
 bool InVehicle();
+
+// Going Hunting's jet (src/jetseat.h, weapon.txt "jetseat 1", the default): the seat the player sits in now, told each frame by Frame from the seat's
+// reader (the back seat, entry 1 of the jet's mesh while he controls the jet; the pod seat, entry 2; a read missed a moment held 0.25 s); kNone off the
+// jet, with "jetseat 0" (an ordinary vehicle's seat, as before), and while the reader isn't borne out. Any thread.
+jetseat::Kind Jet();
+uint32_t JetSerial();  // one more each time that seat, the jet or the player's soldier is another (a checkpoint's load, the level begun again)
+// The back seat's look turned by the head (weapon.txt "jethead 1", the default: JetLook steers the game's camera by the mouse); false ("jethead 0"): by
+// the right stick through the pad's right stick, as in the pod seat. Any thread.
+bool JetHead();
+
+// The back seat's picture, made on the game's view-builder thread (views.cpp's MakeEyes) once a build, before the eyes are turned: true with the jet's
+// frame (frame: its right, up and back rows and place, jetseat::FrameOf) when the eyes are to be the jet's frame turned by the head (jetseat::EyeRows)
+// with the eye at the game's camera and the head's place in the jet (jetseat::HeadOffset) on it: in the back seat, the jet's transform read and sound,
+// the game's camera the player's (cameraKind 1, viewturn::kOrdinary) or a scripted one within 4 m of the jet (2). False otherwise (the picture as
+// before for that build). gameRows: the main camera as the game built it (16 floats); rowsLeft: its rows are the ones the mod left there at the build
+// before, number by number (headmove::ArmRowsAlike; never by the yaw alone, as ArmRowsStale tells them: the game's rows and the head's stand at one yaw
+// as the steering keeps them, their pitches apart); fov: its field of view (radians). The gimbal (the game's camera in the jet's frame) is read from the
+// player's own camera of this build alone (rows left by the mod: the last fresh reading held while the jet hasn't moved, jetseat::ReadRows), the weapon
+// camera's beside it, and handed to JetLook. eyeMove (3 floats, always written): the world's move from the game's camera to the seat's eye for this
+// build's picture (weapon.txt jeteye: the player's own camera in the back seat, the seat's fixed point, jetseat::SeatEyeMove), else nothing; the head's
+// place goes on top of it (views.cpp).
+bool JetBuild(const float* gameRows, int cameraKind, bool rowsLeft, float fov, jetseat::Frame& frame, float* eyeMove);
+
+// The pod seat's own camera in the jet's frame, from the game's main camera as built (gameRows: 16 floats) and the jet's transform: out its yaw and pitch
+// (degrees) and its place right, up, forward (metres). False off that seat and with the transform not read. The view builder's thread (podrun.cpp).
+bool PodCamera(const float* gameRows, float out[5]);
+// ... and the jet's frame alone, for that build (fullcamrun.cpp: the pod's turn in the jet is evened, never the jet's own).
+bool PodFrame(const float* gameRows, jetseat::Frame& f);
+
+// Each frame on the render thread (xr_runtime.cpp, with the head's pose): in the back seat with "jethead 1", the game's camera steered by the mouse to
+// where the head looks in the jet (jetseat::TargetStep, LookStep's SteerStep), from the gimbal JetBuild read (weapon.txt jetmeasure: its source), the
+// reading trusted only from the player's own camera with the jet calm (or the camera's model borne out), the counts for the head's moves sent all the
+// same; counts only with the game's window in front, the player's own camera, no cutscene. The look starts afresh (jetseat::LookReset) whenever the
+// seat's key changes (Frame: the seat, the jet's address, the soldier as the server found it: a new life, a checkpoint's load, a level). Once a second
+// while in a jet seat, the seat's line; with weapon.txt jetlog a line a build. All of that is the second build's (weapon.txt "jetsteer 1"); by default
+// ("jetsteer 2") the counts are jetsteer.h's Step's, from the reading of every build of the player's own camera, in turns too. head: the head's
+// orientation in the room (x, y, z, w); cutscene: the game
+// draws from a scripted camera now.
+void JetLook(const float head[4], bool cutscene);
 
 // With weapon.txt "seatarms 1" (ON by default since 2026-12-02, "seatarms 0" off: docs/research/mounted_gun.md 14, 16): the player sits in a vehicle's
 // seat he controls (as InVehicle asks, the reader borne out, whatever seatfix says) that is told by its vehicle's measured name (the Humvee's M2:
@@ -78,5 +119,20 @@ void SetSeatArms(int mode, bool anySeat);
 void SetLog(float seconds);
 void SetTurnMost(float degreesPerSecond);
 void StartTest(float seconds, bool fire);
+// weapon.txt "jetseat" (Jet: 1 the default, 0 none) and "jethead" (JetHead: 1 the default, 0 the right stick). Any thread; said as they change.
+void SetJetSeat(bool on);
+void SetJetHead(bool on);
+// weapon.txt "jetmeasure N": where the back seat's look reads the gimbal (jetseat::LookStep): 0 the game camera's rows as read, 1 (the default) those
+// de-biased in a turn by a model of the camera's filter, 2 the weapon camera's rows as the game wrote them. Any thread; said as it changes.
+void SetJetMeasure(int source);
+// weapon.txt "jetlog N": a line for each build in a jet seat for N seconds (600 at most; 0 stops it), then it stops by itself (JetLook). Any thread.
+void SetJetLog(float seconds);
+// weapon.txt "jeteye right up forward" (metres in the jet's frame): the back seat's eye at that fixed point of the seat, the head's place on top
+// (fixed true; without the line jetseat::kSeatEye, the default); "jeteye game" (fixed false): at the game camera's place (the first build's). Any
+// thread; said as it changes.
+void SetJetEye(bool fixed, float right, float up, float forward);
+// weapon.txt "jetsteer N": the rule the back seat's look is steered by: 2 (the default) jetsteer.h's, 1 the second build's (jetseat::LookStep), for
+// comparing them live. Any thread; said as it changes, the look started afresh.
+void SetJetSteer(int rule);
 
 }  // namespace mountseat

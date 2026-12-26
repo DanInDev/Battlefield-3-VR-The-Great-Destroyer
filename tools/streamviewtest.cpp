@@ -9,7 +9,7 @@
 //       OnPresent's no-session ways, the window fitted to the one eye's shape then, RenderFrame's own stream view as it was
 //   s6  the launch report's one line (launchreport::NoHeadsetYet), each way in a process of its own: SteamVR's hint, VDXR's, VR that can't start,
 //       the session stopped after VR was up; said once
-//   s7  the smoothed way ("streamsteady 2", src/streamsmooth.h) with a session: 108 frames 14 ms apart (by the clock: Paint times itself) of a head
+//   s7  the smoothed way ("streamsteady 2", src/streamsmooth.h) with a session: 108 frames 14 ms apart (tools/streamviewclock.cpp's clock) of a head
 //       turning 90 degrees a second from still, nodding 25 degrees and rolling 40 either way, then 10 frames jumping 12 degrees each (the
 //       90-degree picture leaves 3.9 degrees of room: held to the picture's edge until the speed they make opens the filter), then still (1.1 s):
 //       every pixel of every frame the left eye's (no black corner, none of the right eye's blue); the once-a-second line said, the jumps held
@@ -21,6 +21,12 @@
 //       yaw the hand faced, 26), then the head's again: every frame the eye's own view as a frame started afresh draws it (no pixel more than 1
 //       level off it: the scene never shown off its middle, at its start or its end), none of the right eye's blue; then a 4-degree nod of the
 //       head's own still smoothed, not cut (the window's middle more than 1 degree off the eye's)
+//   s10 a loading screen shown whole (weapon.txt "loadeye 1", src/loadeye.h), the picture of 2026-12-16 at a quarter of its size across the seam between the
+//       eyes: with the middle half asked the window holds all of it, in its middle and in its own shape, both ways (a session's, and none), and so it does
+//       with a view set narrower than it and lowered ("streamtilt"), in the window's own shape, in a wider one, and fitted; as before (from the left edge)
+//       its left half alone, at the window's right
+//   s12 a film with the stream view off: untouched with a VR session, whole in the window without one
+//   s11 the jet's targeting pod's one view (DrawFilm, all of the back buffer): whole in a 16:9 window with black above and below, untouched in the window's own shape
 // Usage: streamviewtest. The exit code is the number of failed checks.
 #include <windows.h>
 #include <d3d11.h>
@@ -40,6 +46,7 @@
 #include "../src/config.h"
 #include "../src/depth3d.h"
 #include "../src/launchreport.h"
+#include "../src/loadeye.h"
 #include "../src/streamview.h"
 
 // The lines logged, kept for s7.
@@ -364,32 +371,20 @@ int wmain(int argc, wchar_t** argv) {
            "red %d, blue %d of %d", left.red, left.blue, left.total);
     odd->Release();
 
-    // s7: the smoothed way with a session, frames 14 ms apart by the clock (Paint times itself), the head moving.
+    // s7: the smoothed way with a session, frames 14 ms apart (streamviewclock.cpp: every frame's, however busy the PC is), the head moving.
     {
         streamview::SetSteady(2);
         const size_t logFrom = g_logged.size();
-        LARGE_INTEGER frequency, start, now;
-        QueryPerformanceFrequency(&frequency);
-        QueryPerformanceCounter(&start);
-        now = start;
         int frames = 0, whole = 0;
         Counts worst;
         double yaw = 0.0, pitch = 0.0, roll = 0.0;
-        LONGLONG jumped = 0;  // the clock at the last jump
-        // (Then held still, 170 frames in all and at least 1.1 s after the last jump, so a once-a-second line after them counts them.)
-        for (int k = 0; k < 170 || (now.QuadPart - jumped < frequency.QuadPart * 11 / 10 && k < 400); ++k) {
-            const LONGLONG due = start.QuadPart + frequency.QuadPart * 14 * k / 1000;
-            do {
-                QueryPerformanceCounter(&now);
-                if (now.QuadPart < due)
-                    Sleep(0);
-            } while (now.QuadPart < due);
+        // (Then held still for 1.1 s, 80 frames, so a once-a-second line after the jumps counts them.)
+        for (int k = 0; k < 198; ++k) {
             if (k < 108) {
                 const double s = k * 0.014, pi = 3.14159265358979323846;
                 yaw = 90.0 * s, pitch = 25.0 * std::sin(2.0 * pi * 0.8 * s), roll = 40.0 * std::sin(2.0 * pi * 0.6 * s);
             } else if (k < 118) {
                 yaw += 12.0;  // (under the 20 degrees that start afresh: held to the edge)
-                jumped = now.QuadPart;
             }
             const XrQuaternionf q = HeadTurn(yaw, pitch, roll);
             Fill(c, back, w, h);
@@ -416,10 +411,9 @@ int wmain(int argc, wchar_t** argv) {
             }
             ++lines;
         }
-        // (The jumps are held to the edge until the speed they make opens the filter enough to land inside the room by itself: 6 to 8 of the 10 at
-        // 14 ms a frame; on a machine too slow for 14 ms, frames of up to 30 ms still hold the first 3 or so.)
+        // (The jumps are held to the edge until the speed they make opens the filter enough to land inside the room by itself: 6 to 8 of the 10.)
         Report("s7", "the smoothed way with a session: every pixel of every frame the left eye's, through turns, nods, rolls and jumps held to the edge",
-               whole == frames && lines >= 2 && heldAll >= 3 && firstOf > 0,
+               whole == frames && lines >= 2 && heldAll >= 6 && heldAll <= 8 && firstOf > 0,
                "%d of %d frames wholly the left eye's (the worst: red %d, blue %d, other %d of %d); the once-a-second line said %d times, held to the "
                "edge in %d of %d frames in the first, %d frames in all (the jumps')",
                whole, frames, worst.red, worst.blue, worst.other, worst.total, lines, firstHeld, firstOf, heldAll);
@@ -473,6 +467,92 @@ int wmain(int argc, wchar_t** argv) {
                off, frames, mostLevels, switchOff[0], switchOff[1], worstMiddle, blue, nodMiddle);
     }
 
+    // s10: a loading screen across the seam. 1280 x 720 in the middle of 4800 x 2400, here 320 x 180 of 1200 x 600: its left half red, its right half blue, a
+    // green edge 4 px wide all round (so a side cut off is seen), the rest black.
+    {
+        streamview::SetSteady(2);  // (the owner's way: with no pose the window's middle is the picture's at once, whatever the way)
+        const UINT lw = 1200, lh = 600;
+        const float half = 0.5f * 105.881f * 3.14159265f / 180.0f;
+        const XrFovf own{-half, half, half, -half};
+        const XrQuaternionf head = HeadTurn(20.0, -5.0, 3.0);
+        ID3D11Texture2D* wide = Back(d, lw, lh);
+        std::vector<uint32_t> screen(static_cast<size_t>(lw) * lh, 0xFF000000u);
+        for (UINT y = 210; y < 390; ++y)
+            for (UINT x = 440; x < 760; ++x)
+                screen[static_cast<size_t>(y) * lw + x] = x < 444 || x >= 756 || y < 214 || y >= 386 ? 0xFF00FF00u : x < 600 ? 0xFF0000FFu : 0xFFFF0000u;
+        struct Found {
+            int left = 1 << 20, top = 1 << 20, right = -1, bottom = -1, red = 0, blue = 0, redLast = -1, blueFirst = 1 << 20;
+            bool edges[4] = {};  // its green edge seen left, right, above, below
+        };
+        auto look = [&](bool session, int from) {
+            c->UpdateSubresource(wide, 0, nullptr, screen.data(), lw * 4, 0);
+            if (session)
+                streamview::Draw(d, wide, from ? nullptr : &head, own, from);
+            else
+                streamview::DrawIdle(d, wide, own, from);
+            const std::vector<uint32_t> p = Pixels(d, c, wide, lw, lh);
+            Found f;
+            for (UINT y = 0; y < lh && !p.empty(); ++y)
+                for (UINT x = 0; x < lw; ++x) {
+                    const uint32_t v = p[static_cast<size_t>(y) * lw + x];
+                    const int r = v & 0xFF, g = (v >> 8) & 0xFF, b = (v >> 16) & 0xFF, ix = static_cast<int>(x), iy = static_cast<int>(y);
+                    if (r + g + b < 128)
+                        continue;
+                    f.left = std::min(f.left, ix), f.right = std::max(f.right, ix), f.top = std::min(f.top, iy), f.bottom = std::max(f.bottom, iy);
+                    if (r > 200)
+                        ++f.red, f.redLast = std::max(f.redLast, ix);
+                    if (b > 200)
+                        ++f.blue, f.blueFirst = std::min(f.blueFirst, ix);
+                }
+            auto green = [&](int x, int y) { return x >= 0 && y >= 0 && x < static_cast<int>(lw) && y < static_cast<int>(lh) && ((p[static_cast<size_t>(y) * lw + x] >> 8) & 0xFF) > 200; };
+            if (f.right >= 0) {
+                const int mx = (f.left + f.right) / 2, my = (f.top + f.bottom) / 2;
+                f.edges[0] = green(f.left + 2, my), f.edges[1] = green(f.right - 2, my), f.edges[2] = green(mx, f.top + 2), f.edges[3] = green(mx, f.bottom - 2);
+            }
+            return f;
+        };
+        // Whole: its green edge on all four sides, black beyond it; in the window's middle, red and blue meeting there; shape: its width over its height once the
+        // window is shown in that shape (16:9 the view's own).
+        auto whole = [&](const Found& f, float shape) {
+            const float drawn = static_cast<float>(f.right - f.left + 1) / lw * shape / (static_cast<float>(f.bottom - f.top + 1) / lh);
+            return f.edges[0] && f.edges[1] && f.edges[2] && f.edges[3] && f.left > 4 && f.top > 4 && std::abs(f.left + f.right + 1 - static_cast<int>(lw)) <= 2 &&
+                   std::abs(f.top + f.bottom + 1 - static_cast<int>(lh)) <= 2 && std::abs(f.redLast + f.blueFirst + 1 - static_cast<int>(lw)) <= 3 && std::fabs(drawn - 16.0f / 9.0f) < 0.02f;
+        };
+        auto say = [](const Found& f) {
+            char t[120];
+            std::snprintf(t, sizeof(t), "%d-%d x %d-%d (red %d, blue %d)", f.left, f.right + 1, f.top, f.bottom + 1, f.red, f.blue);
+            return std::string(t);
+        };
+        const int from = loadeye::MiddleRect(static_cast<int>(lw), static_cast<int>(lh)).x;
+        const Found before = look(true, 0), beforeIdle = look(false, 0), on = look(true, from), idleOn = look(false, from);
+        streamview::SetFov(50.0f);
+        const Found narrow = look(true, from), narrowBefore = look(true, 0);
+        streamview::SetTilt(10.0f);
+        const Found lowered = look(true, from), loweredIdle = look(false, from);
+        streamview::SetTilt(0.0f);
+        streamview::SetFov(85.0f);
+        streamview::SetAspect(0.0f);
+        const Found ownShape = look(true, from);
+        streamview::SetAspect(2.3333f);
+        const Found wider = look(true, from);
+        streamview::SetAspect(16.0f / 9.0f);
+        streamview::SetFit(true);
+        const Found fitted = look(true, from);
+        streamview::SetFit(false);
+        const bool cut = before.blue == 0 && before.red > 0 && !before.edges[1] && beforeIdle.blue == 0 && beforeIdle.red > 0 && beforeIdle.right == static_cast<int>(lw) - 1 && narrowBefore.blue == 0;
+        const float shape = 16.0f / 9.0f;
+        // (85 degrees of the eye's 105.9: the picture's 0.706 of the view's 0.916, 925 columns of the window's 1200.)
+        const bool sized = std::abs(on.right - on.left + 1 - 925) <= 3;
+        Report("s10", "a loading screen across the seam: with the middle half asked all of it, in the window's middle and its own shape; as before its left half alone",
+               from == 300 && cut && sized && whole(on, shape) && whole(idleOn, shape) && whole(narrow, shape) && whole(lowered, shape) && whole(loweredIdle, shape) && whole(ownShape, 2.0f) &&
+                   whole(wider, 2.3333f) && whole(fitted, shape),
+               "from column %d: %s, with no session %s; the view set to 50 degrees %s, lowered 10 as well %s; the window's own shape %s; 21:9 %s; fitted %s; as before %s, with no "
+               "session %s",
+               from, say(on).c_str(), say(idleOn).c_str(), say(narrow).c_str(), say(lowered).c_str(), say(ownShape).c_str(), say(wider).c_str(), say(fitted).c_str(), say(before).c_str(),
+               say(beforeIdle).c_str());
+        wide->Release();
+    }
+
     back->Release();
     c->Release();
     d->Release();
@@ -498,6 +578,51 @@ int wmain(int argc, wchar_t** argv) {
         Report("s5", "the mod's wiring: DrawNoHeadset in both no-session ways, the window's shape then, the session's own stream view as it was, the line after 5 s",
                both && shape && sessionWay && rule && told, "both ways %d, shape %d, the session's %d, the rule %d, the line %d", both, shape, sessionWay, rule, told);
         }
+    }
+
+    // s11: the jet's targeting pod's picture (src/podscreen.h): the game's one 2:1 view, its left half red and its right half blue.
+    {
+        streamview::SetOn(true);
+        streamview::SetFit(false);
+        streamview::SetAspect(16.0f / 9.0f);
+        ID3D11Texture2D* one = Back(d, 640, 320);
+        Fill(c, one, 640, 320);
+        streamview::DrawFilm(d, one, 0, 0, 640, 320);
+        const std::vector<uint32_t> px = Pixels(d, c, one, 640, 320);
+        // (The window squeezes its 2:1 back buffer into 16:9: 2:1 in proportion is the whole width and 8/9 of the height, 284 of 320 rows, 18 black each way.)
+        int first = -1, last = -1;
+        bool wide = !px.empty();
+        for (int y = 0; y < 320 && !px.empty(); ++y) {
+            const uint32_t left = px[y * 640 + 2] & 0xFFFFFF, right = px[y * 640 + 637] & 0xFFFFFF;
+            if (left == 0 && right == 0)
+                continue;
+            first = first < 0 ? y : first;
+            last = y;
+            wide = wide && (y == first || y > last - 1) && ((left & 0xFF) > 100) && (((right >> 16) & 0xFF) > 100);
+        }
+        streamview::SetAspect(0.0f);
+        Fill(c, one, 640, 320);
+        const std::vector<uint32_t> before = Pixels(d, c, one, 640, 320);
+        streamview::DrawFilm(d, one, 0, 0, 640, 320);
+        const bool own = Compare(before, Pixels(d, c, one, 640, 320)).pixels == 0;
+        streamview::SetAspect(16.0f / 9.0f);
+        streamview::FilmOver();
+        Report("s11", "the jet's targeting pod: the game's one 2:1 view whole in a 16:9 window, in proportion, black above and below; in the window's own shape as drawn",
+               wide && first >= 17 && first <= 19 && last >= 300 && last <= 302 && own, "rows %d to %d of 320, the whole width %d, the own shape untouched %d", first, last, wide, own);
+        // s12: a film with the stream view off: the window as drawn with a session, whole and in proportion without one (DrawNoHeadset).
+        streamview::SetOn(false);
+        Fill(c, one, 640, 320);
+        const std::vector<uint32_t> as = Pixels(d, c, one, 640, 320);
+        streamview::DrawFilm(d, one, 0, 0, 640, 320);
+        const int off = Compare(as, Pixels(d, c, one, 640, 320)).pixels;
+        streamview::DrawFilm(d, one, 0, 0, 640, 320, true);
+        const std::vector<uint32_t> drawn = Pixels(d, c, one, 640, 320);
+        const bool always = !px.empty() && Compare(px, drawn).pixels == 0;
+        streamview::SetOn(true);
+        streamview::FilmOver();
+        Report("s12", "a film with the stream view off: untouched with a session, whole without one as with it on", off == 0 && always, "%d pixels changed off, the same as on %d", off,
+               always);
+        one->Release();
     }
 
     // s6: the launch report's line.

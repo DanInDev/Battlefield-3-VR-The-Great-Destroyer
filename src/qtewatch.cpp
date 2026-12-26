@@ -8,6 +8,7 @@
 #include <cstring>
 
 #include "camera.h"
+#include "finale.h"
 #include "gamebuild.h"
 #include "log.h"
 #include "pad.h"
@@ -577,6 +578,7 @@ Frame Update(bool scripted, bool fights, unsigned barred, bool ride) {
     frame.mash = f.mash;
     frame.unknown = f.unknown;
     frame.fights = f.fights;
+    frame.armed = f.armed;
     frame.live = f.live;
     frame.quick = f.prompt || f.unknown ? 0u : qtelist::QuickKeys(list, &f.skip) & f.await;  // (a grip squeezed already: qte.h)
     frame.proper = f.prompt || f.unknown ? 0u : qtelist::ProperKeys(list, &f.skip) & f.await;  // (the key each goes down as: input.cpp)
@@ -600,6 +602,8 @@ Frame Update(bool scripted, bool fights, unsigned barred, bool ride) {
     }
     frame.read = list.status == qtelist::Status::kOk || list.status == qtelist::Status::kNone;
     frame.climb = qtelist::Climb(list);
+    finale::LiveOf(list, qtelist::kThrottle, frame.climbBus);
+    frame.jump = finale::LiveOf(list, finale::kUseJump, frame.jumpBus);
     // The game's own input: its quick-time keys and Throttle with the list read, as before (also with nothing awaited: the frame a trigger goes, its
     // last press may show); Left Ctrl's Clutch whatever the list's state (qtelist::OwnInput).
     const qtelist::Own own = qtelist::OwnInput(read, g_base + qtelist::kGameContext, list.status == qtelist::Status::kOk);
@@ -625,6 +629,13 @@ bool FireDown(bool* read) {
     if (read)
         *read = input.read;
     return qtelist::ActionOn(input, 0x07);
+}
+
+void Live(qtelist::List& out) {
+    out = {};
+    out.status = qtelist::Status::kUnreadable;
+    if (g_find == Find::kPicked && gamebuild::Known())
+        out = qtelist::Read(GameReader(), g_global, qtelist::TypesAt(g_base));
 }
 
 }  // namespace qtewatch

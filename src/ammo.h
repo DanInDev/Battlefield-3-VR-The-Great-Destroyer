@@ -17,17 +17,18 @@ namespace ammo {
 // The rounds in the gun in hand and the spare ones, as the game's own server counts them: that
 // count decides whether the gun fires and when it reloads, and the HUD's copy follows it. The gun
 // in hand is the one in HandSlot's slot. Render thread. False when the soldier or the gun can't be found.
-// The HUD shows one round more than the gun holds (31 of a 30-round magazine, 101 of the M249's box):
+// The HUD shows one round more than the gun holds (31 of a 30-round magazine, 101 of the M249's box; the gun's own with weapon.txt "hudplace 1", its
+// "hudcount": the function that answers the HUD's ammo panel was found on 2026-12-21, hudgame.cpp takes the round off its answer, and nothing the game
+// counts is written):
 // the mod's hidden round (ammo.cpp's Gun::hidden) is in the game's count so the game never finds the
 // gun empty and never reloads it by itself on top of the hand's; the mod's own count stops the trigger.
-// Not corrected (2026-11-25, looked at offline): the HUD is the game's client side, and the client's
+// Not corrected in the game's own data (2026-11-25, looked at offline): the HUD is the game's client side, and the client's
 // copy of the count (the objects that follow the server's, ammo.cpp's head) is set again from the
 // server's at a round fired, not every frame (the M249's belt pieces, shortened by that copy, stay
 // squashed after a magazine written in by hand until a shot: docs/research/other-guns.md). Written one
 // lower there it would come back high at every round, and at the gun's last real round that copy would
 // read empty: the count the game's own firing logic goes by, the self-reload the hidden round is there
-// to stop. Changing only what the HUD draws means finding the game's UI code that formats the number,
-// which can't be found or proven without the game running. So the HUD keeps the game's count.
+// to stop. So without "hudplace 1" the HUD keeps the game's count.
 bool Get(int& loaded, int& spare);
 
 // The soldier's slot (0 or 1) the gun in the hands is in, as Update last worked it out (pickrules::HandSlot): the first for the M416, the
@@ -75,14 +76,43 @@ bool SlotIdentity(int slot, uint32_t& weapon, uint32_t& blueprint);
 // The rounds in the gun in hand as the game counts them, to tell shots by, on any gun: the train's pistol isn't on
 // Get's path. Only ever reads. Render thread.
 bool RoundsInHand(int& loaded);
+// The gun in hand's rounds as the game's own animations go by them, the mod's hidden round with them (loaded 0: its reload is the one from empty; with
+// the magazine by hand on, never), and its spare ones. False: not read, or a gun the mod counts on its own (a pistol, a tube shotgun). Only ever reads.
+// Render thread.
+bool GameRounds(int& loaded, int& spare);
+// The gun's rounds in that slot as the game counts them (the mod's hidden round with them where it counts one), any gun, and its spare ones. False: none
+// there, or not read. Only ever reads. Render thread.
+bool SlotRounds(int slot, int& loaded, int& spare);
+// The game's own reload last asked for with its key: the mod's own press (X held: input::GameReloadSince) or the keyboard's (the player's own key for it): 0
+// while it's down, else the ms since; ~0ULL never. Render thread.
+unsigned long long ReloadAskedSince();
 // Something in the soldier's slot 1, the second key's: on Rock and a Hard Place, the Stinger once it's been taken up.
 bool SecondaryCarried();
 
 // The magazine came out: one round stays in the chamber, the rest go back to the spare rounds.
 void Eject();
+// Whether the magazine Eject last took out had no rounds in it.
+bool OutEmpty();
 
 // A new magazine went in: as full as the spare rounds allow, plus the chambered round.
 void Insert();
+// weapon.txt "racklive" (leverfeel.h). A live round in the chamber of the gun in the hands, reloaded by hand: with its magazine out it can still be fired.
+bool LiveInChamber();
+// Its handle drawn to its end: that round out, one less loaded at once, the spare ones as they were. False: none there (or an open bolt, or the gun changing
+// in this very frame), nothing written; loaded and spare after it.
+// bolt: a turn bolt's, which knows its own chamber (bolt40.h).
+bool ThrowChambered(int& loaded, int& spare, bool bolt = false);
+// The M40A5's own bolt cycle after a shot off with "bolt40 1" (boltmode.h): 0 not, 1 where it decides (the next shot waits for nothing), 2 where it's seen and
+// heard too.
+int BoltQuiet();
+
+// A hand and a magazine (weapon.txt "magrounds 1", magrounds.h; nothing without it): one taken at the belly; the seated one pulled out (after Eject); put
+// back at the belly; gone from the hand any other way but home (let go of, lost). Before Insert. Render thread.
+void MagHand(bool took, bool pulledOut, bool putBack, bool gone);
+// One caught in the air (weapon.txt "tosscatch 1"), with the rounds it had when it was let go of (-1 not known: as from the belly). In MagHand's took's place.
+void MagCaught(int rounds);
+// The rounds in the magazine in a hand, -1 not known (none in one, the word off).
+int MagHandRounds();
 
 // X held with a gun in a hand (input.cpp's XButton): the game's own reload asked for (R held). Nothing of it is drawn at the hold: the magazine put in,
 // and the M416's bolt home or a held gun's chamber filled, come when the game's count of that gun rises, a rise of any size within 8 s (Update,
@@ -90,6 +120,9 @@ void Insert();
 // magazine after that is undone: inputrules.h's StillAsked). Said. The M416 and the held guns only (the train pistol, the launchers and the Stinger
 // have their own: input.cpp). Render thread.
 void HeldPress();
+// X held with a turn bolt by hand on the case it fired (or on nothing) and nothing for the game's own reload to put in (boltplay.h HoldWorksIt): the hold
+// works the bolt, said. True: done, no R to send. Render thread.
+bool BoltByHold();
 
 // Every frame: notes how full the gun gets (a magazine plus a chambered round), which gives the
 // magazine's size for Insert.
@@ -124,6 +157,8 @@ bool PistolInsert();
 // Its slide let go after a rack by hand or a tug off its stop (byTrigger: sent home or cycled by the trigger, PistolPull): a chambered round is
 // thrown out (lost), the next is fed from the magazine; an empty magazine in, the stop holds it open; none in, it goes home empty.
 pistolammo::Racked PistolRack(bool byTrigger);
+// weapon.txt "racklive": its slide drawn to its end with a round chambered: that round out and lost at once (its let-go then feeds the next). False: none.
+bool PistolThrow();
 // The right trigger pulled with nothing in its chamber (input.cpp held it off): the slide on its stop with rounds in the magazine goes home and
 // chambers one (kSendsHome); home on an empty chamber with rounds in the magazine and the slide not worked by hand, it cycles and chambers one
 // (kRacks); otherwise nothing (kClick). kFires: a round is chambered after all, or it isn't counted.
@@ -183,6 +218,8 @@ shotgunammo::Load TubePortLoad();
 shotgunammo::Bolt TubeBoltHome();
 // The handle drawn back from home and let go: what is chambered thrown out (a live shell lost), the next fed, or the bolt left open. (Likewise.)
 shotgunammo::Bolt TubeRack();
+// weapon.txt "racklive": its handle drawn to its end with a live shell chambered, as PistolThrow. (A pump's stroke has its own: TubePumpBack.)
+bool TubeThrow();
 // The trigger pulled with nothing to fire (input.cpp held it off): a click with the bolt home on an empty chamber, once; else nothing. (The pump's
 // handleHeld: its fore-end off home.)
 shotgunammo::Pull TubePull(bool handleHeld);
@@ -250,6 +287,14 @@ bool M320GameReload();
 void M320LoadByHand();
 // A live round out of it again (tipped out of the open barrel, pulled out): back to the spare ones; the game's count stays at 1.
 void M320Unload();
+// The standalone M320 with its reload by hand (m320open.h, launchers.h): what is in it as the mod counts (-1: not in the hands, or its word off), its
+// spare rounds, whether the game's own reload of it was asked for and hasn't landed; how often the mod itself wrote its count down (such a drop is no
+// shot); a round into it by hand from the spare ones (in), or a live one out of it back to them.
+int M320AloneLoaded();
+int M320AloneSpare();
+bool M320AloneReloading();
+unsigned M320AloneWroteDown();
+void M320AloneByHand(bool in);
 int M320Loaded();
 int M320Spare();
 
@@ -270,6 +315,11 @@ unsigned CountWrites();
 // round in it (the rifle's, a held gun's, the launchers'); the grenade launcher under the rifle the mod's own count (the game's is kept at 1). False
 // if that slot has no weapon with a firing state. Render thread.
 bool HandOverCount(int slot, uint32_t& firing, int& loaded);
+// The rounds the HUD is to show (weapon.txt "hudcount", hudgame.cpp). PublishHud, once a Present after Update: each slot's gun the mod keeps a count of, as
+// Read has it (the hidden round off), the grenade launcher's as the mod counts it; nothing through a take's window. Drawing thread. HudRounds: a slot's as last
+// published; false for one the mod keeps none of (the game's own number is right there), or older than half a second. Any thread, no lock.
+void PublishHud();
+bool HudRounds(int slot, int& loaded, int& spare);
 // A swap the game made (pickups.h; pickups::OnFrame calls it before Update meets the new gun). Every firing state in it is forgotten, those that went
 // and those that came (their objects are new; one at an old address is another gun). The gun in hand is forgotten only if its slot (HandSlot's) is
 // among the swap's or its firing state went, the grenade launcher only if its slot (2) is or its firing state went (pickrules::Forgets): the new gun's
@@ -278,8 +328,8 @@ bool HandOverCount(int slot, uint32_t& firing, int& loaded);
 // HandSlot. Said once a swap. Render thread.
 void Swapped(const pickups::Swap& swap);
 
-// Testing (weapon.txt "refill"): the gun in hand gets 300 spare rounds. Render thread.
-void Refill();
+// Testing (weapon.txt "refill"): the gun in hand gets 300 spare rounds; as many as asked ("pouchempty": none, tutorial_run.h). Render thread.
+void Refill(int to = 300);
 
 // Testing (weapon.txt "empty"): no rounds left in the gun in hand, so the game's own reload (R)
 // is its empty one, bolt release and all, to record its sounds from. Render thread.

@@ -163,8 +163,10 @@ void T1() {
     const Table tables[] = {
         {"kP90Hold", magposes::kP90Hold, 1, true},
         {"kP90LeverHold", magposes::kP90LeverHold, 1, true},
+        {"kP90LeverRightHold", magposes::kP90LeverRightHold, 1, true},
         {"kP90Fingers", magposes::kP90Fingers[0], handpose::kBones, false},
         {"kP90LeverFingers", magposes::kP90LeverFingers[0], handpose::kBones, false},
+        {"kP90LeverRightFingers", magposes::kP90LeverRightFingers[0], handpose::kBones, false},
     };
     float worstDet = 0.0f, worstTurn = 0.0f;
     const char* worstName = "none";
@@ -214,7 +216,9 @@ void T2() {
         back = back && g.back[i][0] == kBack[i][0] && g.back[i][1] == kBack[i][1];
     back = back && kBack[0][0] > kBack[1][0] && kBack[1][0] > kBack[2][0] && kBack[0][0] == kRelease[1] && kBack[2][0] == kTop[1];
     const bool hands = g.hold == magposes::kP90Hold && g.fingers == magposes::kP90Fingers && g.leverHold == magposes::kP90LeverHold &&
-                       g.leverFingers == magposes::kP90LeverFingers && g.leverUnderHold == nullptr && g.leverUnderFingers == nullptr && kReloadMeasured;
+                       g.leverFingers == magposes::kP90LeverFingers && g.leverUnderHold == nullptr && g.leverUnderFingers == nullptr &&
+                       g.rightLever[0].hold == magposes::kP90LeverRightHold && g.rightLever[0].fingers == magposes::kP90LeverRightFingers &&
+                       g.rightLever[1].hold == nullptr && kReloadMeasured;
     const bool box = !g.button && g.noKnock && !g.boltCatch && !g.straight && g.rockIn == 0.0f && g.kickLever == 0.0f && g.belt == nullptr &&
                      g.leverNotch == 0.0f && g.leverSwing == 0.0f && g.wide && g.way == &kWay;
     // Its way: off along increasing lengths from the seat (no turn, no move), free inside it; on in increasing times to home (no turn, no move).
@@ -1097,7 +1101,7 @@ Rack DrawKnobs(int side, int frames) {
         if (i == 1) {  // (the glove where the module draws it on the knobs: its hand's middle, back where the knobs are)
             MiddleOnGun(r.glove, side, k.middle);
             k.middle[2] += r.leverBack;
-            k.fitted = r.leverFingers == magposes::kP90LeverFingers;
+            k.fitted = r.leverFingers == (side == 1 ? magposes::kP90LeverRightFingers : magposes::kP90LeverFingers);
         }
     }
     f.trigger = 0.0f;
@@ -1134,7 +1138,8 @@ void B6() {
     const float middle = handmag::PartMiddle(kMag);
     const bool mag = Near(lg[0] - middle, middle - rg[0], 0.002f) && Near(lg[1], rg[1], 0.002f) && Near(lg[2], rg[2], 0.002f) && lg[0] > 0.02f && rg[0] < -0.02f;
     const Rack l = DrawKnobs(0, 2), r = DrawKnobs(1, 2);
-    const bool knobs = Near(l.middle[0], -r.middle[0], 0.002f) && Near(l.middle[1], r.middle[1], 0.002f) && Near(l.middle[2], r.middle[2], 0.002f);
+    // (5 mm: the right hand has a table of its own there, p90_lever_right.h, 1.9 mm and 3 degrees off the left's mirror image)
+    const bool knobs = Near(l.middle[0], -r.middle[0], 0.005f) && Near(l.middle[1], r.middle[1], 0.005f) && Near(l.middle[2], r.middle[2], 0.005f);
     char what[500];
     std::snprintf(what, sizeof(what), "the hands' middles on the seated magazine: left (%.4f %.4f %.4f), right (%.4f %.4f %.4f): mirrored about its middle x %.4f, each "
                                       "on its own side %d; on the knobs: left (%.4f %.4f %.4f), right (%.4f %.4f %.4f): mirrored about the gun's middle %d",
@@ -1330,7 +1335,7 @@ void S1(const std::string& src) {
                        Has(skin, "{p90rows::kBody, p90rows::kFrontSightDepth, p90rows::kFrontSightDepth},") &&
                        Has(skin, "{p90rows::kBody, p90rows::kEyeZ, p90rows::kRearZ},");
     const bool spread = Has(skin, "p90rows::kSpeed},  // the P90 (p90rows::kSpreadRow)") && Has(skin, "\"p90rows.h's spread row is the P90's\"") &&
-                        Has(skin, "g36crows::kSpreadRow + 1 == p90rows::kSpreadRow && std::size(kGuns) == p90rows::kSpreadRow + 1,");
+                        Has(skin, "g36crows::kSpreadRow + 1 == p90rows::kSpreadRow && ");  // (newguns.h's rows after it)
     // Its 420: never IsBulletSpeed's (the SCAR-H's start dropped as on main), taken at the held write only with its row in hand, asserted its own.
     const std::string speeds = Function(skin, "bool IsBulletSpeed(float v) {");
     const bool listed = !speeds.empty() && !Has(speeds, "420.0f") && !Has(speeds, "p90rows::kSpeed");

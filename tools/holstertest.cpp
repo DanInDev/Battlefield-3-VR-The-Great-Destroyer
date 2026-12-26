@@ -102,7 +102,6 @@
 #include <windows.h>
 
 #include <algorithm>
-#include <chrono>
 #include <cmath>
 #include <cstdarg>
 #include <cstdint>
@@ -120,6 +119,7 @@
 #include "../src/recoilguns.h"
 #include "../src/slotkeys.h"
 #include "../src/usepoint.h"
+#include "owntime.h"
 
 using namespace holster;
 // The checks below were written for launchers behind the neck, the default until 2026-11-15: they pin it. The shoulder default's own checks
@@ -2821,13 +2821,11 @@ void Broken() {
     State st;
     Result r;
     After a;
-    const int n = 200000;
-    const auto start = std::chrono::steady_clock::now();
-    for (int k = 0; k < n; ++k) {
+    // (The quickest thousand of 200, by the thread's own time: a busy PC's other programs aren't in it.)
+    const double us = owntime::Quickest(200, 1000, [&](int) {
         Update(t.set, f, st, r);
         Settle(t.set, f, a, st, r);
-    }
-    const double us = std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - start).count() / n;
+    });
     Report("N2", "a frame's Update and Settle in well under a microsecond or two", us < 5.0, "%.3f us a frame", us);
 }
 
@@ -2910,6 +2908,25 @@ void OwnHeading() {
         Report("H5", "a recentre (the head's heading jumps 90 degrees in a frame): started afresh from the body's", std::fabs(y - 90.0f) < 0.5f,
                "the heading %.1f degrees", y);
     }
+    // Sat turned for a while, then the room recentered: his head at nothing from then on, he as he was (pouch.cpp's RoomMoved has the body's heading so). The places on him don't move,
+    // whatever the angle; without the turn told they were thrown aside by all of it and crept back for seconds.
+    float moved = 0.0f, thrown = 0.0f;
+    for (const float turned : {15.0f, 20.0f, 30.0f, 40.0f, 60.0f, -35.0f})
+        for (const bool told : {true, false}) {
+            holster::Heading h;
+            Pose sat = low;
+            sat.handsYaw = turned * kDeg;
+            const float before = run(h, turned, turned, 0.0f, 3.0f, sat, turned);  // (the head's own angle: where his body is by then)
+            if (told)
+                holster::TurnRoom(h, turned * kDeg);
+            float& worst = told ? moved : thrown;
+            for (int k = 0; k < 72; ++k) {
+                const float now = run(h, 0.0f, 0.0f, 0.0f, kDt, low, 0.0f);
+                worst = std::fmax(worst, std::fabs(now - (before - turned)));
+            }
+        }
+    Report("H5b", "sat turned by 15 to 60 degrees and recentered: the places stay where they are on him", moved < 0.1f && thrown > 15.0f,
+           "moved %.2f degrees; the turn not told: %.1f", moved, thrown);
     {
         holster::Heading h;
         const float y = run(h, 0.0f, 10.0f, 0.2f, 6.0f, low, 0.0f);

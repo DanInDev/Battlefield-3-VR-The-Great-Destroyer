@@ -29,6 +29,7 @@ struct In {
     int support = -1;             // which hand holds the front (0 left, 1 right), -1 none
     float pivot[3] = {};          // the trigger hand's anchor on the gun (model)
     float eyes[2][3] = {};        // both eyes in the gun's model space (the pose as held)
+    float climb = 1.0f;           // a round's climb, a share of the gun's own (the stock at the shoulder: stockrun.h)
     int extraShots = 0;           // rounds hands.cpp saw leave: the SMAW's, the Stinger's
     int stance = 0;               // input::StanceIndex(): 0 standing, 1 crouched, 2 prone
     const float* heldPose = nullptr;  // the pose as held (12 floats, rows: the gun's model space into the view's), for the aim's clamp log; null: none
@@ -37,6 +38,8 @@ struct In {
 // first shot, or another gun drawn while its change waits out its frames). Also sends its pulses and the scope's slack. The reference stays good
 // until the next call.
 const recoil::Output& Step(const In& in);
+// The sights at the eye with the gun held by its pistol grip, as the last Step had it; false once Step hasn't run for 0.25 s (gearsounds.cpp).
+bool AtEye();
 bool On();     // no "off" line in build\recoil.txt
 void Clear();  // a new life (hands::HeldChambered(true)), free hands toggled (hands::Toggle): the kick gone at once
 // Each Present, whatever is drawn (ammo::Update): a gun whose kick is out of its data gets it back once Step hasn't run for a second (free hands

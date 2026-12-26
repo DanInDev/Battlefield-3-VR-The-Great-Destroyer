@@ -4,13 +4,13 @@
 // (docs/research/street-guns.md). The street guns' template (tools/f2000test.cpp, tools/streetrec.h), the gun one GunSpec. Each check prints PASS or
 // FAIL, SKIP with the command that makes what it reads, or UNPROVEN (what only the game in play proves); then the totals. The exit code is the number
 // failed. Reads only (but --rest).
-//   T1  every fitted table of the gun (its magazine's hold and fingers, its knob's over and under): each turn's determinant within 0.001 of 1
-//       (bareholdtest h9a's rule), the holds rigid
+//   T1  every fitted table of the gun (its magazine's hold and fingers, its knob's over and under, the left's and the right's): each turn's determinant
+//       within 0.001 of 1 (bareholdtest h9a's rule), the holds rigid
 //   T2  the rows themselves: its magazine's block every named place, its back edges in order, its own fitted hands; the AK family's block with a bolt
-//       catch (no button, a fresh one knocks it out, rocked in its 33 degrees, not straight, no way, no kick of its lever: the game never moves its
-//       handle), its release on the gun's left above the back of the well (not above the trigger); its sights along z at the muzzle's distance; what's
-//       measured (palms, kick, reload) and what isn't (the zoomed eye, the handle's travel); its waves' clips in order inside the long wave, the
-//       recording's moments in them; its spread row after the F2000's, 430 m/s, "sg553", its draws' sizes
+//       catch (no button, a fresh one knocks it out, rocked in from 26 degrees (the game's own 33.7), not straight, no way, no kick of its lever: the game never moves its
+//       handle), its release on the gun's left above the back of the well (not above the trigger); its sights over the front post's tip at the muzzle's
+//       distance; what's measured (palms, zoomed eye, kick, reload) and what isn't (the handle's travel); its waves' clips in order inside the long
+//       wave, the recording's moments in them; its spread row after the F2000's, 430 m/s, "sg553", its draws' sizes
 //   R1  the palms: Dima's gloves (entry 4 the left palm, 7 the right hand's root, skin.cpp's palm points) on the frame entry, the median of the still
 //       frames before the first shot in both recordings (build\survey\SG553LB_partial.bin, SG553LB_empty.bin): spread 0.5 mm or less, the rows' within
 //       1 mm; the same read on every other entry of the body more than 5 mm off
@@ -33,8 +33,12 @@
 //       hook within 2 cm of its top's front corner; the muzzle the frame's furthest (to 1 mm), its height and side the flash hider's middle; the port
 //       inside the frame's outline, on its right; the knob the middle of the handle's vertices out of the gun's right (to 1 mm); the release 1 to 3.5
 //       cm out from the receiver's left side there (a palm on it)
-//   M3  its irons' line: the front dot's hexagon and the rear U notch's middle height give the rows' line (to 1 mm), or it's UNPROVEN, never a
-//       failure; the game's zoomed eye on it UNPROVEN till the runbook's Z1 (kEyeMeasured false: no kHeldEyes row)
+//   M3  its irons' line and the game's zoomed eye on it: the front post's tip and the tops of the rear U notch's walls (the irons' mesh, on the frame)
+//       give the rows' line (to 0.5 mm and 0.05 degrees); the eye the rows have lies on it (1.5 mm at most at its own z, and its own line past the tip
+//       and the walls' tops by no more) and on none of the other lines those irons have (the tip through the notch's bottom or its middle height, the
+//       front dot through its middle height, as the rows had it till 2026-12-16: each more than 2 mm off); kRearZ where the surface of the gun and its
+//       irons first comes within 1 cm of it; and that eye is the recording's (build\survey\SG553LB_zoom2.txt, zoomed, FOV 40): its frame's line the
+//       rows' copy, its other three bones' the same eye through their rests
 //   B1  either hand: the seated magazine taken by its fitted hold, rocked off its hook, free a little over 5 cm down
 //   B2  either hand: a fresh one from the belly near the empty well goes home by itself
 //   B3  either hand: a fresh one swept into the seated one at 2 m/s knocks it out (the Afghan flick); at 0.4 m/s it only touches
@@ -42,21 +46,23 @@
 //   B5  the release by either hand (reload.cpp's Slapped, as hands.cpp calls it with the gun's release): a glove arriving on it, on the gun's left,
 //       slaps it; the same glove staying there doesn't again; a touch on the gun's right, or a hand hovering by it with the shape loaded, doesn't;
 //       without the shape a quick hand by it does, a slow one doesn't
-//   B6  either hand: the knob on the gun's right by the trigger: taken, drawn its whole travel (8 cm, the mesh's: flagged), let go: a round chambered;
-//       drawn 3.6 cm (under half): none; 4.8 cm (past half): one
+//   B6  either hand, over the top and from below: the knob on the gun's right by the trigger: taken, drawn its whole travel (8 cm, the mesh's: flagged),
+//       let go: a round chambered; drawn 3.6 cm (under half): none; 4.8 cm (past half): one; the fingers on it that hand's own table's for that way
+//       every frame (sidelevertest measures the right's on the gun's mesh)
 //   B7  the right's hold on the magazine the left's mirrored about its middle
-//   U1  the fitted hand on the knob from below (magfit "under ... palm 7") against the gun's mesh at its rows' rests (build\mesh_17937_0_*, sg553test
+//   U1  the fitted hand on the knob from below (fitted again 2026-12-16) against the gun's mesh at its rows' rests (build\mesh_17937_0_*, sg553test
 //       --rest) and the gloves' dump (build\mesh_13755_15051_*), as asvaltest A10 measures the AS Val's (tools/streetunder.h: the gun less its
-//       handle's bone with what lies between its sides counted as in it, and the handle's bone alone; 2 mm cells): its palm -2 to 8 mm off the gun or
-//       its knob, the index's tip on the knob (3 mm off at most, within 2 cm of its middle), no part more than 4 mm in (the review of 2026-12-09: the
-//       first fit's palm stood 18.4 mm off)
+//       handle's bone with what lies between its sides counted as in it, and the handle's bone alone; 2 mm cells): its palm -2 to 20 mm off the gun or
+//       its knob, the index's tip on the knob (3 mm off at most, within 2 cm of its middle), no part more than 2.5 mm in
 //   S1  skin.cpp: the row of its header's constants (its reload's note), its HeldMagBones, the word's nine sites (its default sg553rows::kOnByDefault
 //       in the flag, its reset with no weapon.txt and a read with no line, none a bare true, false, 1 or 0, and its change line saying "the default"
-//       by it), kStreetGuns' row, kHeldParts' three irons rows, no kHeldEyes row, its scatter row and both asserts (the chain after the F2000's),
-//       IsBulletSpeed's 430 and never 420
+//       by it), kStreetGuns' row, kHeldParts' three irons rows, its kHeldEyes row, its scatter row and both asserts (the chain after the F2000's),
+//       IsBulletSpeed's 430 and never 420; every sight's lens on it along its sights' line, its rounds' (its EoTech's dot: sightrowstest s5)
 //   S2  the other tables: gunprofile's name (after the F2000's), shaperecipes::Find("sg553"), gunbodies::For("sg553") and its irons, loose.cpp's and
-//       casings.cpp's rows, magsound (polymer), kick.tsv's line and recoilguns.h's row, gamesounds' alias, wave and three cuts at sg553rows.h's times
-//       (no lever clip), holdpic's and gunbodyfit's rows, bulletspeedtest's 430, input.cpp's X (the button guns' only)
+//       casings.cpp's rows, magsound (polymer), kick.tsv's line and recoilguns.h's row, gamesounds' alias, wave and three cuts at sg553rows.h's times,
+//       its knob's two (drawn back: the Saiga 12K's own pull, flagged BORROWED, its own waves having none; let go: its own bolt home without the
+//       release's slap), holdpic's and gunbodyfit's rows, bulletspeedtest's 430, input.cpp's X (the button guns' only)
+//   S3  hands.cpp's lever let go: the gun's own lever_home where it has one (the SG 553's), else its "bolt", and neither while its bolt stays locked back
 // The heldmagtest, otherhandtest, leverfingerstest, stretchtest and magseattest rows run its magazine and handle through the module too; seatresttest
 // replays its recordings' seats; loosetest drops its magazine; learntest and profiletest hold its palms; dimaarmstest keeps its draws out of Dima's.
 // Usage: sg553test [build folder [src folder]]   (the recordings' and dumps' folder: build by default; the sources: this program's ..\src by default)
@@ -78,6 +84,7 @@
 #include "../src/f2000rows.h"
 #include "../src/gunbodies.h"
 #include "../src/gunprofile.h"
+#include "../src/handlesound.h"
 #include "../src/handmag.h"
 #include "../src/magsound.h"
 #include "../src/recoilguns.h"
@@ -111,6 +118,7 @@ ULONGLONG LastShot() {
 }  // namespace effects
 namespace sounds {
 void Play(const char*, float) {}
+void PlayHandle(const char*, handlesound::When) {}
 }  // namespace sounds
 namespace logx {
 void Write(const char*, ...) {}
@@ -177,9 +185,13 @@ void T1() {
         {"kSg553Hold", magposes::kSg553Hold, 1, true},
         {"kSg553LeverHold", magposes::kSg553LeverHold, 1, true},
         {"kSg553LeverUnderHold", magposes::kSg553LeverUnderHold, 1, true},
+        {"kSg553LeverRightHold", magposes::kSg553LeverRightHold, 1, true},
+        {"kSg553LeverRightUnderHold", magposes::kSg553LeverRightUnderHold, 1, true},
         {"kSg553Fingers", magposes::kSg553Fingers[0], handpose::kBones, false},
         {"kSg553LeverFingers", magposes::kSg553LeverFingers[0], handpose::kBones, false},
         {"kSg553LeverUnderFingers", magposes::kSg553LeverUnderFingers[0], handpose::kBones, false},
+        {"kSg553LeverRightFingers", magposes::kSg553LeverRightFingers[0], handpose::kBones, false},
+        {"kSg553LeverRightUnderFingers", magposes::kSg553LeverRightUnderFingers[0], handpose::kBones, false},
     };
     float worstDet = 0.0f, worstTurn = 0.0f;
     const char* worstName = "none";
@@ -214,19 +226,24 @@ void T2() {
            std::fabs(kBase[2] - kBack[2][1]) < 0.001f && kBase[0] == kTop[0];
     const bool hands = g.hold == magposes::kSg553Hold && g.fingers == magposes::kSg553Fingers && g.leverHold == magposes::kSg553LeverHold &&
                        g.leverFingers == magposes::kSg553LeverFingers && g.leverUnderHold == magposes::kSg553LeverUnderHold &&
-                       g.leverUnderFingers == magposes::kSg553LeverUnderFingers && kReloadMeasured;
+                       g.leverUnderFingers == magposes::kSg553LeverUnderFingers && kReloadMeasured &&
+                       g.rightLever[0].hold == magposes::kSg553LeverRightHold && g.rightLever[0].fingers == magposes::kSg553LeverRightFingers &&
+                       g.rightLever[1].hold == magposes::kSg553LeverRightUnderHold && g.rightLever[1].fingers == magposes::kSg553LeverRightUnderFingers;
     const bool ak = !g.button && !g.noKnock && g.boltCatch && !g.straight && std::fabs(g.rockIn - kRockInDegrees * kDegree) < 1e-6f && g.kickLever == 0.0f &&
                     g.belt == nullptr && g.leverNotch == 0.0f && g.leverSwing == 0.0f && !g.wide && g.way == nullptr;
     // Its release: the gun's, on its left (reload.cpp's kSlapSide 5 mm), above the back of the well (within 1 cm of the magazine's back edge's z at
     // the receiver's underside, above that underside), 15 cm and more ahead of the trigger (the critic's 9th: never "above the trigger guard").
     const bool release = same(g.release, kBoltRelease) && kBoltRelease[0] > 0.005f && std::fabs(kBoltRelease[2] - kBack[0][1]) < 0.01f &&
                          kBoltRelease[1] > kLowestLip && kBoltRelease[2] - kTriggerRest[2] > 0.15f;
-    // Its sights: along z (level: up 0, right 0), at the muzzle's distance and side; the rear notch and the front dot in order behind the muzzle.
-    const bool sights = kUp == 0.0f && kRight == 0.0f && kSights[0] == kMuzzle[0] && kSights[2] == kMuzzle[2] && kRearNotchZ < kFrontDotZ &&
-                        kFrontDotZ < kMuzzle[2] && kRearZ == kRearNotchZ && kDataFlash[2] < kMuzzle[2] && kDataFlash[1] == kMuzzle[1];
-    const bool measured = kPalmsMeasured && !kEyeMeasured && kKickMeasured && kReloadMeasured && kEyeZ == 0.0f && !kHandleTravelMeasured;
+    // Its sights: over the front post's tip level with the rear notch's walls' tops, at the muzzle's distance and side; the zoomed eye, the rear sight's
+    // base, its notch and the front dot in order behind the muzzle.
+    const bool sights = kUp == 0.15f && kRight == 0.0f && kSights[0] == kMuzzle[0] && kSights[2] == kMuzzle[2] && kEyeZ < kRearZ && kRearZ < kRearNotchZ &&
+                        kRearNotchZ < kNotchTops[2] && kNotchTops[2] < kFrontDotZ && kFrontDotZ < kPostTip[2] && kPostTip[2] < kMuzzle[2] &&
+                        kDataFlash[2] < kMuzzle[2] && kDataFlash[1] == kMuzzle[1];
+    const bool measured = kPalmsMeasured && kEyeMeasured && kKickMeasured && kReloadMeasured && kEyeZ > 0.0f && !kHandleTravelMeasured;
     const bool waves = kMagOutFrom > 0.0 && kMagOutFrom < kMagOutTo && kMagOutTo < kMagInFrom && kMagInFrom < kMagInTo && kMagInTo < kBoltFrom &&
-                       kBoltFrom < kBoltTo && kBoltTo < kLongWave && kShortWave < kLongWave;
+                       kBoltFrom < kBoltTo && kBoltTo < kLongWave && kShortWave < kLongWave &&
+                       kKnobHomeFrom > kBoltFrom && kKnobHomeTo == kBoltTo && kKnobHomeFrom < 2.24 && kKnobBackFrom < kKnobBackTo;  // (after the slap, the same end)
     // The empty recording's moments in the long wave's clips (the wave kReloadStart ahead of the bones): the rock off by the magazine's, home in the
     // fresh one's, the slap in the bolt's (each to 50 ms).
     const double out = kEmptyOutFrom - kReloadStart, home = kEmptyHome - kReloadStart, slapFrom = kSlapFrom - kReloadStart, slapTo = kSlapTo - kReloadStart;
@@ -241,7 +258,8 @@ void T2() {
     char what[900];
     std::snprintf(what, sizeof(what), "its magazine's block every named place %d, its back edges in order %d, its own fitted hands %d, the AK family's block with a bolt "
                                       "catch (no button, knocked out, rocked in %.0f degrees, no way, no kick of its lever) %d, its release on the left above the "
-                                      "well's back %d; its sights along z at the muzzle %d; palms, kick and reload measured, the eye and the handle's travel not %d; "
+                                      "well's back %d; its sights over the post's tip at the muzzle %d; palms, zoomed eye, kick and reload measured, the handle's "
+                                      "travel not %d; "
                                       "the clips in order in the %.3f s wave %d, the empty reload's moments in them %d; the reload's %d; its draws, bones, spread row "
                                       "%zu (the F2000's + 1), 430 m/s, \"sg553\" %d",
                   places, back, hands, kRockInDegrees, ak, release, sights, measured, kLongWave, waves, moments, reload, kSpreadRow, rows);
@@ -670,38 +688,79 @@ void M2(const std::string& dir) {
 void M3(const std::string& dir) {
     const std::string sights = dir + "\\gamemesh\\sg553lb_sights_1p_mesh\\";
     const Mesh dot = LoadMesh(sights + "mesh_18_5616_", kSightDotCount, kSightDotStart), irons = LoadMesh(sights + "mesh_5616_0_", kSightCount, kSightStart);
-    if (!dot.ok || !irons.ok) {
-        Skip("M3", std::string("no SG 553 irons dumps in ") + sights + " (" + kMakeSights + ")");
+    float rests[5][12];
+    Rests(rests);
+    const float* restOf[4] = {rests[0], rests[1], rests[2], rests[3]};
+    const Mesh posed = LoadMesh(dir + "\\gamemesh\\sg553lb_1p_mesh\\mesh_17937_0_", kBody, kBodyStart, restOf, 4);
+    char what[1400];
+    if (!dot.ok || !irons.ok || !posed.ok) {
+        Skip("M3", "no SG 553 irons or body dumps in " + dir + "\\gamemesh\\ (" + kMakeSights + "; " + kMakeMesh + ")");
     } else {
-        // The front dot: its hexagon's middle. The rear U notch (its vertices 3 mm about kRearNotchZ, within 6 mm of the dot's side): its walls' tops (their
-        // highest) and its bottom (the highest of what lies between its walls, within 1 mm of the dot's side, under the walls' tops by 2 mm and more).
+        // The front dot: its hexagon's middle, on the post. The post's tip: the highest of the irons within 1.5 mm of the dot's side and 1 cm of its z, up
+        // to 4 mm over it (the hood round the post stands 9 mm over it). The rear U notch (its vertices within 3 mm of the walls' tops' z, 1.2 cm either
+        // side): each wall's highest; its bottom the highest of what lies between them (within 1 mm of the dot's side, 2 mm and more under the tops).
         const Box d = BoxOf(dot, [](const float*, int) { return true; });
         const float dx = (d.lo[0] + d.hi[0]) * 0.5f, dy = (d.lo[1] + d.hi[1]) * 0.5f, dz = (d.lo[2] + d.hi[2]) * 0.5f;
-        const Box rear = BoxOf(irons, [&](const float* q, int) { return std::fabs(q[2] - kRearNotchZ - 0.0025f) < 0.0035f && std::fabs(q[0] - dx) < 0.006f; });
-        float bottom = -1e9f;
+        float tip[3] = {dx, -1e9f, 1e9f}, tops[2] = {-1e9f, -1e9f}, topsZ[2] = {}, bottom = -1e9f;
         for (size_t v = 0; v < irons.bone.size(); ++v) {
             const float* q = irons.At(v);
-            if (std::fabs(q[2] - kRearNotchZ - 0.0025f) < 0.0035f && std::fabs(q[0] - dx) < 0.001f && q[1] < rear.hi[1] - 0.002f && q[1] > bottom)
+            if (std::fabs(q[0] - dx) < 0.0015f && std::fabs(q[2] - dz) < 0.01f && q[1] < dy + 0.004f && (q[1] > tip[1] || (q[1] == tip[1] && q[2] < tip[2])))
+                tip[1] = q[1], tip[2] = q[2];
+            const int side = q[0] > dx ? 1 : 0;
+            if (std::fabs(q[2] - kNotchTops[2]) < 0.003f && std::fabs(q[0] - dx) > 0.004f && std::fabs(q[0] - dx) < 0.012f && q[1] > tops[side])
+                tops[side] = q[1], topsZ[side] = q[2];
+        }
+        const float top = (tops[0] + tops[1]) * 0.5f, topZ = (topsZ[0] + topsZ[1]) * 0.5f;
+        for (size_t v = 0; v < irons.bone.size(); ++v) {
+            const float* q = irons.At(v);
+            if (std::fabs(q[2] - kRearNotchZ - 0.0025f) < 0.0035f && std::fabs(q[0] - dx) < 0.001f && q[1] < top - 0.002f && q[1] > bottom)
                 bottom = q[1];
         }
-        const float notch = (bottom + rear.hi[1]) * 0.5f;
-        const float up = std::atan((notch - dy) / (dz - kRearNotchZ)) / kDegree;
-        char what[600];
-        std::snprintf(what, sizeof(what), "its irons' line: the front dot's middle (%.4f %.4f %.4f, %d vertices), the rear notch's walls' tops y %.4f and its bottom %.4f "
-                                          "(their middle %.4f) at z %.3f..%.3f: %.3f degrees off level; the rows' line x %.4f y %.4f, up %.1f, right %.1f, the dot at z "
-                                          "%.4f, the notch at %.4f (1 mm and 0.1 degrees)",
-                      dx, dy, dz, d.n, rear.hi[1], bottom, notch, rear.lo[2], rear.hi[2], up, kSights[0], kSights[1], kUp, kRight, kFrontDotZ, kRearNotchZ);
-        if (d.n > 6 && rear.n > 8 && Near(dx, kSights[0], 0.001f) && Near(dy, kSights[1], 0.001f) && Near(notch, kSights[1], 0.001f) && Near(dz, kFrontDotZ, 0.001f) &&
-            std::fabs(up - kUp) <= 0.1f && rear.lo[2] >= kRearNotchZ - 0.002f)
-            Check(true, "M3", what);
-        else
-            Unproven("M3", what);
+        const float middle = (bottom + top) * 0.5f;
+        const AlongZ line{{dx, top, topZ}, {dx, tip[1], tip[2]}};
+        float atMuzzle[2];
+        line.At(kSights[2], atMuzzle);
+        const bool rows = d.n > 6 && Near(atMuzzle[0], kSights[0], 0.0005f) && Near(atMuzzle[1], kSights[1], 0.0005f) && std::fabs(line.Up() - kUp) <= 0.05f &&
+                          Near(tip[1], kPostTip[1], 0.0005f) && Near(tip[2], kPostTip[2], 0.001f) && Near(top, kNotchTops[1], 0.0005f) &&
+                          Near(topZ, kNotchTops[2], 0.001f) && Near(dx, kPostTip[0], 0.0005f) && Near(dz, kFrontDotZ, 0.001f);
+        // The game's zoomed eye: on that line, and on none of the others these irons have.
+        AlongZ looks{};
+        for (int i = 0; i < 3; ++i)
+            looks.a[i] = kScanEye[i], looks.b[i] = kScanEye[i] + kScanForward[i];
+        const float off = line.Off(kScanEye), pastTip = looks.Off(line.b), pastTops = looks.Off(line.a);
+        const AlongZ throughBottom{{dx, bottom, kRearNotchZ}, {dx, tip[1], tip[2]}}, throughMiddle{{dx, middle, kRearNotchZ}, {dx, tip[1], tip[2]}},
+            dotMiddle{{dx, middle, kRearNotchZ}, {dx, dy, dz}};
+        const float others[3] = {throughBottom.Off(kScanEye), throughMiddle.Off(kScanEye), dotMiddle.Off(kScanEye)};
+        const float first = FirstWithin({&posed, &irons, &dot}, line, kScanEye[2]);
+        std::snprintf(what, sizeof(what), "its irons' line: the front post's tip (%.4f %.4f %.4f), the rear notch's walls' tops y %.4f and %.4f at z %.4f, its bottom "
+                                          "%.4f; tip and tops %.3f degrees down, at the muzzle's distance (%.4f %.4f): the rows' line %d; the game's zoomed eye (%.3f "
+                                          "%.3f %.3f) %.2f mm off it at its own z, its own line past the tip %.2f mm and the tops %.2f mm (1.5 wanted: kEyeMeasured, its "
+                                          "kHeldEyes row); the other lines of those irons: the tip through the notch's bottom %.1f mm off that eye, through its middle "
+                                          "height %.1f, the front dot (y %.4f) through its middle height, the rows' till 2026-12-16, %.1f (more than 2 wanted); the first "
+                                          "of the gun's and its irons' surface within 1 cm of the line forward of the eye at z %.4f (kRearZ %.4f, to 1 mm)",
+                      tip[0], tip[1], tip[2], tops[0], tops[1], topZ, bottom, line.Up(), atMuzzle[0], atMuzzle[1], rows, kScanEye[0], kScanEye[1], kScanEye[2],
+                      off * 1000.0f, pastTip * 1000.0f, pastTops * 1000.0f, others[0] * 1000.0f, others[1] * 1000.0f, dy, others[2] * 1000.0f, first, kRearZ);
+        Check(rows && kEyeMeasured && off <= 0.0015f && pastTip <= 0.0015f && pastTops <= 0.0015f && others[0] > 0.002f && others[1] > 0.002f &&
+                  others[2] > 0.002f && Near(first, kRearZ, 0.001f),
+              "M3", what);
     }
-    if (kEyeMeasured)
-        Check(false, "M3", "kEyeMeasured is true: set it, with its kHeldEyes row, only once Z1's zoomed eye lies on the irons' line, and hold it to that scan here");
-    else
-        Unproven("M3", "the game's zoomed eye on its irons' line: kEyeMeasured false, no kHeldEyes row, recoil gives it no eye; Z1 (its irons drawn: "
-                       "Weapons/Common/NoOptics; drawscan while zoomed after \"FOV: source 40.0\") proves it");
+    // That eye the recording's: the runbook's Z1, its own irons drawn (Weapons/Common/NoOptics).
+    const std::string scan = ReadFile(dir + "\\survey\\SG553LB_zoom2.txt");
+    const ZoomedEye z = ZoomedIn(scan, kBody, kFrameBone);
+    if (!z.ok) {
+        Skip("M3", "no zoomed line in " + dir + "\\survey\\SG553LB_zoom2.txt (the main session's drawscan 40, zoomed after \"FOV: source 40.0\", in Comrades)");
+        return;
+    }
+    bool copied = Near(z.fov, 40.0f, 0.01f) && Near(z.eye[2], kEyeZ, 0.0005f);
+    for (int i = 0; i < 3; ++i)
+        copied = copied && Near(z.eye[i], kScanEye[i], 0.0001f) && Near(z.forward[i], kScanForward[i], 0.0001f);
+    float offEye = 0.0f, offForward = 0.0f;
+    const bool otherBones = OtherBones(scan, kBody, kFrameBone, 4, rests[0], z, offEye, offForward);
+    std::snprintf(what, sizeof(what), "that eye is SG553LB_zoom2.txt's: (%.3f %.3f %.3f), forward (%.4f %.4f %.4f), FOV %.2f: the rows' copy %d; in the handle's, the "
+                                      "magazine's and the trigger's bones the frame's through their rests to %.2f mm and %.4f (1.5 and 0.002) %d",
+                  z.eye[0], z.eye[1], z.eye[2], z.forward[0], z.forward[1], z.forward[2], z.fov, copied, offEye * 1000.0f, offForward,
+                  otherBones && offEye <= 0.0015f && offForward <= 0.002f);
+    Check(copied && otherBones && offEye <= 0.0015f && offForward <= 0.002f, "M3", what);
 }
 
 // ---------------------------------------------------------------- B: by hand (handmag.cpp and reload.cpp's Slapped, as hands.cpp feeds them)
@@ -743,11 +802,11 @@ void GloveMoved(int side, float x, float y, float z, float* glove) {
     Compose(kGunPose, off, inView);
     handmag::GloveFor(kMag, inView, glove, side);
 }
-// The glove of that side as a fist on the knob (the back of the hand up), its hand's middle at this place on the gun (f2000test's: the take needs only
-// the hand's middle and the palm's way).
-void GloveAtKnob(int side, const float* place, float* glove) {
-    const float sx = side == 1 ? -1.0f : 1.0f;
-    float inGun[12] = {0.0f, 0.0f, sx, 0.0f, -1.0f, 0.0f, 0.0f, 0.0f, 0.0f, -1.0f, 0.0f, 0.0f};
+// The glove of that side at the knob, its hand's middle at this place on the gun and its palm facing down (over the top) or up (from below), forward
+// either way (f2000test's: the take needs only the hand's middle and the palm's way).
+void GloveAtKnob(int side, bool below, const float* place, float* glove) {
+    const float up = (side == 0) == below ? -1.0f : 1.0f;  // the glove's x axis on the gun: the left's palm looks along the other end of it than the right's
+    float inGun[12] = {0.0f, 0.0f, -up, 0.0f, up, 0.0f, 0.0f, 0.0f, 0.0f, -1.0f, 0.0f, 0.0f};
     float at[3];
     for (int i = 0; i < 3; ++i)
         at[i] = inGun[i * 4] * kHandInGlove[side][0] + inGun[i * 4 + 1] * kHandInGlove[side][1] + inGun[i * 4 + 2] * kHandInGlove[side][2];
@@ -907,24 +966,28 @@ void B5() {
 }
 
 struct Rack {
-    bool taken = false, let = false, charged = false, home = false;
+    bool taken = false, let = false, charged = false, home = false, own = false;  // own: this hand's fingers on it its own table's that way, every frame
     float back = 0.0f;
 };
-Rack DrawKnob(int side, int frames) {
+Rack DrawKnob(int side, bool below, int frames) {
     Reset(side);
     handmag::Frame f = Base(side);
     const float at[3] = {kKnob[0] - 0.03f, kKnob[1], kKnob[2]};  // the hand's middle just out from the knob, on the gun's right
-    GloveAtKnob(side, at, f.glove);
+    GloveAtKnob(side, below, at, f.glove);
     handmag::Update(f);
     f.trigger = 1.0f;
     Rack k;
     handmag::Result r = handmag::Update(f);
+    const float(*const table)[12] = side == 1 ? (below ? magposes::kSg553LeverRightUnderFingers : magposes::kSg553LeverRightFingers)
+                                              : (below ? magposes::kSg553LeverUnderFingers : magposes::kSg553LeverFingers);
     k.taken = r.leverTaken;
+    k.own = r.leverFingers == table;
     for (int i = 1; i <= frames; ++i) {
         const float back[3] = {at[0], at[1], at[2] - 0.004f * i};
-        GloveAtKnob(side, back, f.glove);
+        GloveAtKnob(side, below, back, f.glove);
         r = handmag::Update(f);
         k.back = r.leverBack;
+        k.own = k.own && r.leverFingers == table;
     }
     f.trigger = 0.0f;
     r = handmag::Update(f);
@@ -935,14 +998,14 @@ Rack DrawKnob(int side, int frames) {
     k.home = last == 0.0f;
     return k;
 }
-void B6(int side) {
-    const Rack all = DrawKnob(side, 20), short9 = DrawKnob(side, 9), past12 = DrawKnob(side, 12);
+void B6(int side, bool below) {
+    const Rack all = DrawKnob(side, below, 20), short9 = DrawKnob(side, below, 9), past12 = DrawKnob(side, below, 12);
     char what[400];
-    std::snprintf(what, sizeof(what), "the %s hand's trigger at the knob on the gun's right: taken %d, drawn %.1f mm (its travel %.1f, the mesh's: flagged), let go: a "
-                                      "round chambered %d, the handle home %d; drawn %.0f mm: none %d; drawn %.0f mm (past half): one %d",
-                  kSide[side], all.taken, all.back * 1000.0f, kHandleTravel * 1000.0f, all.let && all.charged, all.home, short9.back * 1000.0f,
+    std::snprintf(what, sizeof(what), "the %s hand's trigger at the knob on the gun's right, %s: taken %d, its fingers on it its own table's %d, drawn %.1f mm (its travel "
+                                      "%.1f, the mesh's: flagged), let go: a round chambered %d, the handle home %d; drawn %.0f mm: none %d; drawn %.0f mm (past half): one %d",
+                  kSide[side], below ? "from below" : "over the top", all.taken, all.own, all.back * 1000.0f, kHandleTravel * 1000.0f, all.let && all.charged, all.home, short9.back * 1000.0f,
                   short9.let && !short9.charged, past12.back * 1000.0f, past12.let && past12.charged);
-    Check(all.taken && Near(all.back, kHandleTravel, 0.002f) && all.let && all.charged && all.home && short9.taken && short9.let && !short9.charged &&
+    Check(all.taken && all.own && Near(all.back, kHandleTravel, 0.002f) && all.let && all.charged && all.home && short9.taken && short9.let && !short9.charged &&
               past12.taken && past12.let && past12.charged && short9.back < kHandleTravel * 0.5f && past12.back > kHandleTravel * 0.5f,
           "B6", what);
 }
@@ -968,7 +1031,9 @@ void B7() {
 // The review of 2026-12-09: the first fit from below (magfit under, no bound on the palm) stood its palm 18.4 mm off the gun, its index's tip 4.4 mm
 // from the knob, which no check saw (T1 holds its turns, B7 the two hands' mirror). Refitted with the palm kept within 7 mm (magfit under ... palm 7,
 // at the glove's own width with its fingers whole, as lane-asval-1209's review refitted the AS Val's), and measured here as asvaltest A10 measures
-// that one (tools/streetunder.h): the gloves' dump posed by the table, against the gun's mesh at its rows' rests.
+// that one (tools/streetunder.h): the gloves' dump posed by the table, against the gun's mesh at its rows' rests. Fitted again on 2026-12-16 with the
+// gun's sights on it: so near, the palm and the index's knuckle were 15 mm in the receiver and the optic 19 in the thumb over the pull; the palm is 18
+// off the gun now, 3 from the optic, the index hooked round the knob.
 void U1(const std::string& dir) {
     const streetunder::Fit fit = streetunder::Measure(dir, static_cast<int>(kBody), static_cast<int>(kBodyStart), kFrameBone, kHandleBone, kKnob,
                                                       magposes::kSg553LeverUnderHold, magposes::kSg553LeverUnderFingers);
@@ -976,7 +1041,7 @@ void U1(const std::string& dir) {
         Skip("U1", fit.missing + "; the body's dump: " + kMakeMesh + ", copied into the build folder, then sg553test --rest there");
         return;
     }
-    const std::string what = "the hand on the knob from below (magfit under ... palm 7), against the gun at its rests and its knob (2 mm cells): " +
+    const std::string what = "the hand on the knob from below, against the gun at its rests and its knob (2 mm cells): " +
                              streetunder::Said(fit);
     Check(streetunder::OnTheGun(fit), "U1", what.c_str());
 }
@@ -1032,18 +1097,20 @@ void S1(const std::string& src) {
         site += s;
     const bool parts = Has(skin, "{sg553rows::kBody, sg553rows::kSightCount, sg553rows::kSightStart},") &&
                        Has(skin, "{sg553rows::kBody, sg553rows::kSightDotCount, sg553rows::kSightDotStart},") &&
-                       Has(skin, "{sg553rows::kBody, sg553rows::kSightDepth, sg553rows::kSightDepth},") && !Has(skin, "{sg553rows::kBody, sg553rows::kEyeZ");
+                       Has(skin, "{sg553rows::kBody, sg553rows::kSightDepth, sg553rows::kSightDepth},") &&
+                       Has(skin, "{sg553rows::kBody, sg553rows::kEyeZ, sg553rows::kRearZ},");
     const bool spread = Has(skin, "sg553rows::kSpeed},  // the SG 553 (sg553rows::kSpreadRow)") && Has(skin, "\"sg553rows.h's spread row is the SG 553's\"") &&
                         Has(skin, "static_assert(asvalrows::kSpreadRow + 1 == f2000rows::kSpreadRow && f2000rows::kSpreadRow + 1 == sg553rows::kSpreadRow &&");
     const std::string speeds = Function(skin, "bool IsBulletSpeed(float v) {");
     const bool listed = Has(speeds, "if (v == 430.0f || v == 390.0f)") && !Has(speeds, "420.0f");
-    char what[600];
+    const bool lens = Has(skin, "EotechRow(sight, kind.bodyIndices) ||\n                                      kind.optIn == kOptInSg553;");
+    char what[700];
     std::snprintf(what, sizeof(what), "skin.cpp: its kHeldKinds row of its header's constants (its reload's own note) %d, its HeldMagBones %d, the word's nine sites "
                                       "(its default sg553rows::kOnByDefault, %s, in the flag, its reset and a read with no line, never a bare value; its change line's "
-                                      "\"the default\" by it) %d of 9, kHeldParts' three irons rows and no kHeldEyes row %d, its scatter row and both asserts (the "
-                                      "chain after the F2000's) %d, IsBulletSpeed's 430 and never 420 %d",
-                  row, bones, sg553rows::kOnByDefault ? "on" : "off", site, parts, spread, listed);
-    Check(row && bones && site == 9 && parts && spread && listed, "S1", what);
+                                      "\"the default\" by it) %d of 9, kHeldParts' three irons rows and its kHeldEyes row %d, its scatter row and both asserts (the "
+                                      "chain after the F2000's) %d, IsBulletSpeed's 430 and never 420 %d, every sight's lens on it along its sights' line %d",
+                  row, bones, sg553rows::kOnByDefault ? "on" : "off", site, parts, spread, listed, lens);
+    Check(row && bones && site == 9 && parts && spread && listed && lens, "S1", what);
 }
 
 void S2(const std::string& src) {
@@ -1079,17 +1146,21 @@ void S2(const std::string& src) {
     std::snprintf(want, sizeof(want), "SG 553\tweapons/sg553lb/sg553lb\trifle\t%u\tsg553\trecorded\t%.2f\t%d\t%.2f\t%d\t-\t0\tauto\t0.9\t0.25\t0.1\t1\t0\t%.2f\t-\t", kBody,
                   kKickBackCm, kKickBackMs, kKickRiseDeg, kKickRiseMs, kHeldBackCm);
     const bool kickLine = Has(kick, want);
-    // gamesounds: its alias, its wave, its three cuts at sg553rows.h's times; no lever clip (its waves never draw the handle).
-    bool cuts = Has(sounds, "{\"SG 553\", {\"sg553\", \"sg553lb\", \"ssg553\"}},") && Has(sounds, "static const char* const kSg553Long = \"sg553/ssg553_reload_long_wave\";") &&
-                !Has(sounds, "{\"lever\", \"sg553\"");
+    // gamesounds: its alias, its wave, its cuts at sg553rows.h's times; its waves never draw the handle, so its knob's pull is the Saiga 12K's (the
+    // same cut as lever_saiga12k), flagged BORROWED.
+    bool cuts = Has(sounds, "{\"SG 553\", {\"sg553\", \"sg553lb\", \"ssg553\"}},") && Has(sounds, "static const char* const kSg553Long = \"sg553/ssg553_reload_long_wave\";");
     const struct {
         const char* clip;
         double from, to;
-    } clips[] = {{"mag_out", kMagOutFrom, kMagOutTo}, {"mag_in", kMagInFrom, kMagInTo}, {"bolt", kBoltFrom, kBoltTo}};
+    } clips[] = {{"mag_out", kMagOutFrom, kMagOutTo}, {"mag_in", kMagInFrom, kMagInTo}, {"bolt", kBoltFrom, kBoltTo}, {"lever_home", kKnobHomeFrom, kKnobHomeTo}};
     for (const auto& c : clips) {
         std::snprintf(want, sizeof(want), "{\"%s\", \"sg553\", kSg553Long, %.3f, %.3f, ", c.clip, c.from, c.to);
         cuts = cuts && Has(sounds, want);
     }
+    std::snprintf(want, sizeof(want), "{\"lever\", \"sg553\", kSaigaLong, %.3f, %.3f, \"BORROWED\", ", kKnobBackFrom, kKnobBackTo);
+    bool knob = Has(sounds, want);
+    std::snprintf(want, sizeof(want), "{\"lever\", \"saiga12k\", kSaigaLong, %.3f, %.3f, ", kKnobBackFrom, kKnobBackTo);
+    knob = knob && Has(sounds, want);
     std::snprintf(want, sizeof(want), "{\"sg553\", \"SG553LB_partial_gloves.bin\", %u, %u, \"mesh_17937_0_\", %d, {%.4ff, %.4ff, %.4ff}, {%.4ff, %.4ff, %.4ff}, false},",
                   kBody, kBodyStart, kFrameBone, kRightPalm[0], kRightPalm[1], kRightPalm[2], kLeftPalm[0], kLeftPalm[1], kLeftPalm[2]);
     const bool hold = Has(holdpic, want);
@@ -1100,10 +1171,37 @@ void S2(const std::string& src) {
     char what[800];
     std::snprintf(what, sizeof(what), "gunprofile's name after the F2000's %d; its shape's recipe (frame 3, 0 1 left out, the buffer's counts, its trigger's rest) %d; its "
                                       "loose body (30 of 12.3 g, 3.2 kg, the hull to its muzzle, its irons' points) %d; its magazine polymer %d; recoilguns.h's row %d; "
-                                      "loose.cpp's row %d, casings.cpp's %d, kick.tsv's line %d; gamesounds' alias, wave and three cuts, no lever clip %d; holdpic's row "
-                                      "%d, gunbodyfit's %d; bulletspeedtest's 430 %d; input.cpp's X for button guns alone %d",
-                  name, shape, fitted, sound, recoil, looseRow, casing, kickLine, cuts, hold, fitRows, bullets, x);
-    Check(name && shape && fitted && sound && recoil && looseRow && casing && kickLine && cuts && hold && fitRows && bullets && x, "S2", what);
+                                      "loose.cpp's row %d, casings.cpp's %d, kick.tsv's line %d; gamesounds' alias, wave and cuts %d, its knob's pull the Saiga "
+                                      "12K's, flagged %d; holdpic's row %d, gunbodyfit's %d; bulletspeedtest's 430 %d; input.cpp's X for button guns alone %d",
+                  name, shape, fitted, sound, recoil, looseRow, casing, kickLine, cuts, knob, hold, fitRows, bullets, x);
+    Check(name && shape && fitted && sound && recoil && looseRow && casing && kickLine && cuts && knob && hold && fitRows && bullets && x, "S2", what);
+}
+
+void S3(const std::string& src) {
+    const std::string hands = ReadText(src + "\\hands.cpp");
+    if (hands.empty()) {
+        Skip("S3", "no " + src + "\\hands.cpp");
+        return;
+    }
+    const size_t let = hands.find("if (heldMag.leverLet) {");
+    const size_t next = let == std::string::npos ? std::string::npos : hands.find("if (heldMag.notched) {", let);
+    const char* kRule = "if (!magGun || !magGun->boltCatch || !g_heldDry || g_heldHomeEmpty)\n                    HandleClip(handlesound::When::kLetGo);";
+    const size_t rule = let == std::string::npos ? std::string::npos : hands.find(kRule, let);
+    const bool there = rule != std::string::npos && next != std::string::npos && rule < next;
+    // The clip by its own name or nothing: its gun's shape on the kind, nothing else played in its place.
+    const size_t own = hands.find("static bool PlayGunsOwnOnly(const char* kind) {");
+    const size_t ownEnd = own == std::string::npos ? std::string::npos : hands.find("\n}\n", own);
+    const std::string body = ownEnd == std::string::npos ? std::string() : hands.substr(own, ownEnd - own);
+    const bool home = Has(hands, "for (const char* kind : {home ? \"lever_home\" : \"lever\", home ? \"bolt\" : \"lever\"}) {");  // (its lever_home first, else its bolt)
+    const bool only = home && Has(body, "std::snprintf(name, sizeof(name), \"%s_%s\", kind, shape);") && Has(body, "if (!sounds::Have(name))\n        return false;") &&
+                      Has(body, "sounds::Play(name);\n    return true;");
+    // Its release still plays its own whole: the slap and the bolt home.
+    const bool slap = Has(hands, "PlayGunsOwn(\"bolt\", \"bolt\");\n                Log(\"Held magazine: the bolt release slapped%s: a round chambered\"");
+    char what[300];
+    std::snprintf(what, sizeof(what), "the knob let go: its own lever_home, else its bolt, in the lever's own block %d; a clip of the gun's own or nothing %d; its release slapped "
+                                      "still the whole bolt %d",
+                  there, only, slap);
+    Check(there && only && slap, "S3", what);
 }
 
 // ---------------------------------------------------------------- --rest
@@ -1169,12 +1267,13 @@ int main(int argc, char** argv) {
         B2(side);
         B3(side);
         B4(side);
-        B6(side);
+        B6(side, false), B6(side, true);
     }
     B5();
     B7();
     U1(dir);
     S1(src);
     S2(src);
+    S3(src);
     return Totals("sg553test");
 }

@@ -10,26 +10,40 @@
 #include <iterator>
 #include <unordered_map>
 
+#include "bolt40.h"
+#include "boltmode.h"
+#include "boltplay.h"
 #include "bulletspeed.h"
 #include "camera.h"
 #include "config.h"
 #include "gamebuild.h"
 #include "god.h"
 #include "grenade.h"
+#include "gundetail.h"
 #include "gunprofile.h"
 #include "hands.h"
+#include "hudplace.h"
 #include "input.h"
 #include "inputrules.h"
 #include "keybindfile.h"
+#include "leverfeel.h"
+#include "launchers.h"
 #include "log.h"
+#include "magrounds.h"
+#include "mp7xrows.h"
+#include "m320open.h"
 #include "pickups.h"
 #include "pickrules.h"
+#include "twoholsters.h"
 #include "pistolammo.h"
+#include "scopeeaserun.h"
 #include "shotgunammo.h"
 #include "recoilguns.h"
 #include "recoilrun.h"
 #include "reload.h"
 #include "skin.h"
+#include "solidrun.h"
+#include "trainpistol.h"
 #include "tubeask.h"
 
 namespace {
@@ -62,11 +76,13 @@ struct Gun {
     int fullest = 0;      // the most rounds seen in it before the mod wrote its count
     int learned = 0;      // the magazine's size from the game's own reload, 0 not seen
     int hidden = 0;       // the extra round in the game's count
+    bool alone = false;   // ... the standalone M320's (AloneByHand): out of it again once its reload by hand is switched off
     int last = -1;        // the game's count last frame
     bool written = false;
     bool magOut = false;  // its magazine was out when another was taken in hand
     bool emptied = false;  // weapon.txt "empty" left it at none for the game's own reload (no hidden round till it has reloaded)
     int putBacks = 0;      // its hidden round put back after the game fired it, since its count was last 2 or more (pickrules::SeeCount)
+    magrounds::Belt belt;  // its part-used magazines at the belly (weapon.txt "magrounds 1"; magrounds.h)
 };
 
 uintptr_t g_soldier = 0;  // the server's soldier the guns below belong to
@@ -75,6 +91,8 @@ uintptr_t g_firing = 0;   // the gun in hand
 uintptr_t g_weapon = 0, g_blueprint = 0;  // its weapon and blueprint: a new gun at an old address is still a new gun
 ULONGLONG g_firingSince = 0;  // when the gun in hand last changed (the old rifle is still drawn a while)
 std::unordered_map<uintptr_t, Gun> g_guns;
+magrounds::InHand g_magInHand;  // the magazine out of its gun and in a hand, its rounds ("magrounds 1"; all of them in the gun's spare count)
+int g_magOutRounds = 0;         // ... the rounds of the one Eject last took out
 
 // A gun the game swapped out of the first slot into one of its pickups (Swapped): its magazine out or in, kept by that pickup and the gun's name
 // until it comes out of that pickup again, then given to it at its new-gun path (pending). The oldest of 8 replaced.
@@ -331,6 +349,19 @@ std::atomic<ULONGLONG> g_m320UpAt{0};  // when it was last seen in hand
 // seen, and again for a new life). Its own reload asked for (M320GameReload): the game's count left at 0 till a round's in.
 int g_m320Rounds = -1;
 uintptr_t g_m320Firing = 0;
+// The standalone M320 loaded by hand (m320open.h): the hand slot's gun, its hidden round the main path's own (Update: ByHandNow). What it holds as the mod
+// counts (-1 not in the hands), its spare rounds, the game's own reload of it under way, and one more each time the mod itself wrote its count down.
+std::atomic<int> g_aloneLoaded{-1}, g_aloneSpare{0};
+std::atomic<bool> g_aloneReload{false};
+std::atomic<unsigned> g_aloneWroteDown{0};
+
+// The same three things the trigger's stop goes by (hands::M320AloneNotReady): with any of them off the hidden round is no gun's to fire, so it's out.
+bool AloneSwitchesOn() {
+    return launchers::BreakOpen() && m320::ByHand() && hands::On();
+}
+bool AloneByHand() {
+    return AloneSwitchesOn() && skin::M320AloneHeld();
+}
 std::atomic<bool> g_m320GameReload{false};
 
 // The rifle and the launcher under it are each other's "alt deploy" (both AltDeployId 3 in their WeaponFiringData, the firing state's +0x94): switching between them takes its
@@ -401,6 +432,7 @@ void Write(uintptr_t firing, int loaded, int spare) {
     Gun& gun = g_guns[firing];
     gun.written = true;
     gun.last = loaded + gun.hidden;
+    gun.belt.spareSeen = spare;
     WriteInt(firing + kSpare, spare);
     WriteInt(firing + kLoaded, gun.last);
 }
@@ -419,6 +451,27 @@ const pickrules::OpenBolt* BoltOf(const recoilguns::Row* row) {
     return row ? pickrules::OpenBoltOf(row->shape) : nullptr;
 }
 
+// The table's own size of the gun in the hands' magazine with the round in its chamber (the game's MagazineCapacity: 31), nothing learned; 0: not known.
+int TableCapacity() {
+    if (skin::RifleInHand() && !skin::HeldGunInHand())
+        return kRifleMagazine + 1;
+    const recoilguns::Row* row = HeldRow();
+    return !row ? 0 : skin::HeldMagExtended() ? mp7xrows::kRounds + 1 : row->magazine;
+}
+
+// weapon.txt "racklive" (leverfeel.h): the gun in the hands fires from an open bolt; and a live round in its chamber, with this many loaded.
+bool OpenBoltInHands() {
+    return skin::HeldByHand() && leverfeel::OpenBolt(skin::HeldShape());
+}
+bool LiveChamber(int loaded) {
+    const bool held = skin::HeldByHand();
+    if (!leverfeel::RackLive() || (!held && (!skin::RifleInHand() || skin::HeldGunInHand())))
+        return false;
+    if (const int bolt = held ? hands::HeldBoltChamber() : -1; bolt >= 0)  // (a turn bolt by hand knows its own: bolt40.h)
+        return bolt == 1 && loaded > leverfeel::kFloor;
+    return leverfeel::ChamberLive(true, OpenBoltInHands(), held ? hands::HeldChamberEmpty() : reload::ChamberEmpty(), loaded);
+}
+
 // The magazine's size for the gun in hand. A held gun's at least its row's (Ammo.MagazineCapacity less the chambered round: the M416's and the
 // AN-94's 31, 30 a magazine): a gun taken up from a dead soldier comes part empty, and the most rounds seen in it would be a short magazine. An open
 // bolt's box is its whole count (pickrules::MagazineHolds: the M249's 100, the bridge's 200).
@@ -426,11 +479,11 @@ int Capacity() {
     if (skin::RifleInHand() && !skin::HeldGunInHand())
         return kRifleMagazine;
     const recoilguns::Row* row = HeldRow();
-    const int table = row ? row->magazine : 0;
+    const int table = !row ? 0 : skin::HeldMagExtended() ? mp7xrows::kRounds + 1 : row->magazine;  // (the MP7's extended one: forty)
     auto it = g_guns.find(g_firing);
     if (it == g_guns.end())
         return pickrules::MagazineHolds(table, 0, 0, BoltOf(row));
-    return pickrules::MagazineHolds(table, it->second.fullest, it->second.learned, BoltOf(row));
+    return pickrules::MagazineHolds(table, leverfeel::GameMost(leverfeel::RackLive(), row && leverfeel::OpenBolt(row->shape), table, it->second.fullest), it->second.learned, BoltOf(row));
 }
 
 // ---- The soldier's slots, read here (no hook of the game's needed): the first two are pickrules::HandSlot's inputs, all ten the holsters' ----
@@ -471,7 +524,7 @@ const char* NameIn(int slot, uintptr_t blueprint) {
     buffer[sizeof(buffer) - 1] = 0;
     std::memcpy(n.name, buffer, sizeof(n.name));
     n.row = n.name[0] ? recoilguns::ByName(n.name) : nullptr;
-    n.handGun = n.row && n.row->body && !recoil::Launcher(n.row->kind) && n.row->kind != recoil::Kind::kPistol;
+    n.handGun = n.row && n.row->body && !recoil::Launcher(n.row->kind) && (n.row->kind != recoil::Kind::kPistol || n.row->body == trainpistol::kBody);  // (the M9: trainpistol.h)
     n.launcher = n.row && (n.row->kind == recoil::Kind::kRocket || n.row->kind == recoil::Kind::kMissile || n.row->kind == recoil::Kind::kAt4);
     return n.name;
 }
@@ -621,6 +674,7 @@ float StepBullets(uintptr_t fire, const recoilguns::Row* row, float factor, cons
     float shot[bulletspeed::kShotFloats];
     if (!fire || !row || !camera::SafeRead(fire + bulletspeed::kShotAt, shot, sizeof(shot)))
         return 0.0f;
+    solidrun::Straighten(fire + bulletspeed::kShotAt, shot);  // (its way as the game has it, where the mod turned it: weapon.txt "cornertest")
     const bulletspeed::Look l = bulletspeed::Decide(row, shot, factor);
     const bool bullets = bulletspeed::BulletKind(row->kind);
     if (l.what == bulletspeed::What::kNotShot || l.what == bulletspeed::What::kNotKnown) {
@@ -674,6 +728,7 @@ void UpdateBullets() {
         if (!(speed > 0.0f))
             continue;
         seen[s] = fire;
+        scopeeaserun::NoteRound(name.row, fire, speed);  // (its round's drop, for a magnified sight's glass: scopeease.h)
         BulletWritten* known = nullptr;
         for (BulletWritten& w : g_bulletsWritten)
             if (w.fire == fire)
@@ -694,6 +749,53 @@ void UpdateBullets() {
         const float speed = StepBullets(w.fire, w.row, factor, &w.to);
         w = speed > 0.0f && bulletspeed::Written(speed) ? BulletWritten{w.fire, w.row, speed} : BulletWritten{};
     }
+}
+
+// The M40A5 with its bolt by hand (bolt40.h): the game's own cycle after a shot off for the player's one, wherever it's carried, and as the game has it
+// again once the word is off (boltmode.h). Twice a second; nothing read before the word has once been on. g_boltQuiet: how much of it is off (0 none, 1
+// the server's, 2 the client's too). Render thread (Update, past the take's gate).
+std::atomic<int> g_boltQuiet{0};
+void UpdateBoltMode() {
+    static ULONGLONG s_at = 0;
+    static int s_said = -1, s_misses = 0;
+    static bool s_ever = false;
+    const bool quiet = bolt40::Quiet() && m40a5rows::On();
+    s_ever = s_ever || quiet;
+    const ULONGLONG now = GetTickCount64();
+    if (!s_ever || now - s_at < 500)
+        return;
+    s_at = now;
+    uintptr_t firing = 0;
+    for (int s = 0; s < kSlots; ++s)
+        if (g_slots[s].firing && g_slotNames[s].row && g_slotNames[s].blueprint == g_slots[s].blueprint && std::strcmp(g_slotNames[s].row->name, m40a5rows::kName) == 0)
+            firing = g_slots[s].firing;
+    if (!firing) {
+        g_boltQuiet.store(0, std::memory_order_relaxed);
+        s_said = -1, s_misses = 0;
+        return;
+    }
+    boltmode::Types types;
+    types.firing = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr)) + kFiringType);
+    types.function = static_cast<uint32_t>(static_cast<uintptr_t>(grenade::data::kFiringVtable));
+    const boltmode::Seen seen = boltmode::Look([](uint32_t at, uint32_t* out) { return camera::SafeRead(at, out, sizeof(*out)); },
+                                               [](uint32_t at, int value) { return WriteInt(at, value); }, types, static_cast<uint32_t>(firing),
+                                               static_cast<uint32_t>(god::PlayerClientSoldier()), quiet);
+    const int have = !quiet || !seen.server ? 0 : seen.client ? 2 : 1;
+    g_boltQuiet.store(have, std::memory_order_relaxed);
+    const int say = !quiet ? 3 : have;
+    s_misses = quiet && have < 2 ? s_misses + 1 : 0;
+    if (say == s_said || (s_misses && s_misses < 6))  // (the client's soldier comes a moment after the server's: not said before 3 s)
+        return;
+    s_said = say;
+    if (!quiet)
+        Log("Held bolt: the game's own bolt cycle of the M40A5 as the game has it again (%d of its firing states)", seen.server + seen.client);
+    else if (have == 2)
+        Log("Held bolt: the game's own bolt cycle after a shot is off for this M40A5: its fire mode single in the server's firing state and %d of the client's", seen.client);
+    else if (have == 1)
+        Log("Held bolt: the game's own bolt cycle is off in the server's firing state alone: the client's not found, its animation and its sounds may still play, unseen");
+    else
+        Log("Held bolt: the game's own bolt cycle not switched off: its firing state isn't as expected; it runs unseen and the next shot waits for it (%.2f s)",
+            static_cast<double>(bolt40::kGameCycle));
 }
 
 // The game's own current weapon: the slot in its soldier's hands. The soldier's weapons (its +0x4EC, set at 00ABFE4E) keep an object at +0x68 (made
@@ -863,7 +965,11 @@ void UpdateHandSlot() {
             }
         }
     }
-    const pickrules::HandSlotOut out = pickrules::HandSlot(in);
+    pickrules::HandSlotOut out = pickrules::HandSlot(in);
+    if (const int five = twoholsters::HandSlot(out.slot, in.current, g_slots[5].firing && g_slotNames[5].row && !recoil::Launcher(g_slotNames[5].row->kind) && skin::HeldBodyOn(g_slotNames[5].row->body), row != nullptr,
+                                               row && recoilguns::SameName(g_slotNames[5].name, row->blueprint), was);
+        five != out.slot)
+        out.slot = five, out.why = "the game's own current weapon, a gun taken up into the launchers' slot";  // (twoholsters.h)
     g_handSlot.store(out.slot, std::memory_order_relaxed);
     // (At most 8 of these lines in 5 s: a slot that flapped every frame would fill the log.)
     static ULONGLONG s_windowAt = 0;
@@ -1049,6 +1155,11 @@ void UpdatePistol() {
         }
         gun.hidden = 0;
         gun.last = raw;
+        if (trainpistol::On()) {  // (a held gun from this look on, met afresh: its magazine out if it was)
+            gun.magOut = !p.state.magIn;
+            if (g_firing == p.firing)
+                g_firing = 0;
+        }
         Log("Pistol: its rounds the game's own again (build\\pistol.txt, or the hands off): %d loaded, %d spare%s", raw, spare,
             raw < 1 ? ": empty, the game reloads it by itself" : "");
         ForgetPistol();
@@ -1601,6 +1712,43 @@ bool RoundsInHand(int& loaded) {
     return firing && ReadRaw(firing, loaded, spare);
 }
 
+bool GameRounds(int& loaded, int& spare) {
+    const uintptr_t firing = Firing();
+    return firing && ReadRaw(firing, loaded, spare);
+}
+
+bool SlotRounds(int slot, int& loaded, int& spare) {
+    return SlotCarried(slot) && g_slots[slot].firing && ReadRaw(g_slots[slot].firing, loaded, spare);
+}
+
+unsigned long long ReloadAskedSince() {
+    return std::min(input::GameReloadSince(), KeyRSince());
+}
+
+// The train's M9 as a held gun with nothing left (trainpistol.h SeeBare: the car ride gives its rounds only to a pistol it sees empty).
+static void BareM9(uintptr_t firing, pickrules::CountIn& seen, Gun& gun) {
+    if (!seen.byHand || !skin::HeldPistol())
+        return;
+    const trainpistol::Bare bare = trainpistol::SeeBare(seen.last, seen.raw, seen.spare, seen.hidden, skin::MagazineOut(), seen.asked);
+    if (bare == trainpistol::Bare::kNone)
+        return;
+    const bool given = bare == trainpistol::Bare::kGiven;
+    const int count = given ? seen.raw + trainpistol::kHiddenAndKept : 0;
+    if (count != seen.raw && !WriteInt(firing + kLoaded, count))
+        return;
+    if (given) {
+        Log("Ammo: the M9, empty with no spare rounds, was given %d: they stay in it, all to fire (the game's count %d)", seen.raw, count);
+        if (skin::MagazineOut())
+            skin::InsertMagazine();
+    } else {
+        Log("Ammo: the M9 run dry with no spare rounds: the game's count %d -> 0, so a script that gives rounds to an empty pistol sees it", seen.raw);
+    }
+    gun.hidden = given ? 1 : 0;
+    gun.last = count;
+    gun.written = true;
+    seen.last = seen.raw = count, seen.hidden = gun.hidden;
+}
+
 void Update() {
     // Recoil's kick taken out of a gun's data goes back once the mod stops drawing it (free hands off, the headset not rendering): looked at each
     // Present, whatever is drawn.
@@ -1624,6 +1772,7 @@ void Update() {
         g_soldier = soldier;
         g_lifeSerial.fetch_add(1, std::memory_order_relaxed);  // (LifeSerial: skin.cpp's Javelin looks for its data afresh)
         g_guns.clear();
+        g_magInHand = magrounds::InHand{};
         ForgetPistol();  // (met again below as the new life has it, its magazine in)
         ForgetTube();    // (the shotgun alike: met again as the new life's count has it)
         ForgetTubesAway();  // (and any put away: the new life's guns are new)
@@ -1646,6 +1795,7 @@ void Update() {
     ReadSlots();
     SaySlots();
     UpdateBullets();
+    UpdateBoltMode();
     UpdateHandSlot();
     // The train pistol with its rounds by hand (pistolammo.h): nothing done unless hands.cpp says so (SetPistolByHand) or it was counted so before.
     UpdatePistol();
@@ -1805,13 +1955,16 @@ void Update() {
     seen.raw = raw;
     seen.spare = spare;
     seen.hidden = gun.hidden;
-    seen.byHand = (skin::RifleInHand() || skin::HeldByHand()) && DrawnNow() != pickrules::Drawn::kOwnPath;
+    const bool aloneByHand = AloneByHand();
+    seen.byHand = (skin::RifleInHand() || skin::HeldByHand() || aloneByHand) && DrawnNow() != pickrules::Drawn::kOwnPath;
     const unsigned long long rSince = std::min(input::GameReloadSince(), KeyRSince());  // (the keyboard's looked at every frame)
     const bool asked = gun.emptied || rSince < pickrules::kReloadAskedMs ||
                        (g_swappedAt && GetTickCount64() - g_swappedAt < pickrules::kSwapAskedMs);
     // (A magazine pushed home by hand while X held's wait ran: that hold's reload is the hand's now, and the game's, landing after it, is undone.)
     seen.asked = inputrules::StillAsked(g_handOver, asked, newGun ? 0 : static_cast<uint64_t>(firing), rSince);
     const bool overHand = asked && !seen.asked;
+    BareM9(firing, seen, gun);
+    raw = seen.raw;
     seen.putBacks = gun.putBacks;
     const pickrules::CountOut count = pickrules::SeeCount(seen);
     // The gun's bolt, by its slot's row (an open one's box is its whole count: pickrules::ReloadHolds, FloorFromSpare).
@@ -1821,7 +1974,10 @@ void Update() {
         gun.learned = pickrules::ReloadHolds(raw, bolt);
         // (An open bolt's box is the game's count alone: its floor from the spare ones on top, so the whole box fires, as a box pushed home by hand. Only
         // on a gun worked by hand: the trigger's stop is what keeps that round; the game's own way, its count is right as it is.)
-        const int floor = seen.byHand ? pickrules::FloorFromSpare(bolt, raw, spare) : 0;
+        // (A closed bolt's alike on a round still in its chamber: leverfeel.h.)
+        const int floor = !seen.byHand ? 0
+                          : bolt       ? pickrules::FloorFromSpare(bolt, raw, spare)
+                                       : leverfeel::FloorFromSpare(leverfeel::RackLive(), LiveChamber(seen.last - gun.hidden), TableCapacity(), raw, spare);
         if (gun.hidden) {
             WriteInt(firing + kLoaded, raw + gun.hidden);
             raw += gun.hidden;
@@ -1831,8 +1987,10 @@ void Update() {
             spare -= floor;
         }
         Log("Ammo: the game reloaded by itself: %d rounds loaded (a magazine holds %d)%s", raw - gun.hidden, gun.learned,
-            floor ? " (an open bolt: its floor round from the spare ones on top)" : "");
+            floor ? bolt ? " (an open bolt: its floor round from the spare ones on top)" : " (on the round in its chamber: its floor round from the spare ones on top)" : "");
         skin::InsertMagazine();  // it put one in, whatever the hand did meanwhile
+        magrounds::Forget(gun.belt);
+        g_magInHand = magrounds::InHand{};
     } else if (count.what == pickrules::CountSeen::kUndone) {
         // (The count first: back at its hidden round before the spare ones come back, the game's next look finds nothing to reload.)
         if (!WriteInt(firing + kLoaded, count.loaded) || !WriteInt(firing + kSpare, count.spare))
@@ -1860,6 +2018,17 @@ void Update() {
         PressFrame(inputrules::StepPress(g_press, GetTickCount64(), newGun ? 0 : static_cast<uint64_t>(firing), gameRose), hold, std::max(0, raw - gun.hidden),
                    spare);
     }
+    // The standalone M320 by hand: X (or R) with nothing in it: its hidden round out, so the game finds it empty and reloads it itself (the hidden round
+    // goes back in below once its round is in). The word turned off with it in the hands: its hidden round out of the game's count.
+    if (aloneByHand && m320open::LeaveEmpty(raw, gun.hidden, spare, rSince == 0) && WriteInt(firing + kLoaded, 0)) {
+        raw = 0, gun.hidden = 0, gun.emptied = true;
+        g_aloneWroteDown.fetch_add(1, std::memory_order_relaxed);
+        Log("Ammo: the M320 left empty for the game's own reload (%d spare)", spare);
+    } else if (gun.alone && gun.hidden && !AloneSwitchesOn() && WriteInt(firing + kLoaded, std::max(0, raw - gun.hidden))) {
+        raw = std::max(0, raw - gun.hidden), gun.hidden = 0, gun.alone = false;
+        g_aloneWroteDown.fetch_add(1, std::memory_order_relaxed);
+        Log("Ammo: the M320's hidden round out of the game's count again (its reload by hand off): %d in it", raw);
+    }
     if (raw >= 2)
         gun.putBacks = 0;
     if (!gun.written)
@@ -1869,8 +2038,18 @@ void Update() {
     // weapon.txt "empty", which leaves it for the game's own reload.
     if (raw >= 1)
         gun.emptied = false;
-    if (!gun.hidden && (skin::RifleInHand() || skin::HeldByHand()) && (raw >= 1 || (spare > 0 && !gun.emptied))) {
-        if (pickrules::HiddenAlreadyIn(bolt, raw)) {
+    if (!gun.hidden && (skin::RifleInHand() || skin::HeldByHand() || aloneByHand) && (raw >= 1 || (spare > 0 && !gun.emptied))) {
+        if (aloneByHand) {
+            // (It holds one: two or more already has the hidden round in it, a count a checkpoint or a pickup brought back. Never another on top.)
+            const int with = m320open::WithHidden(raw);
+            if (with < raw)
+                Log("Ammo: the M320's count of %d, more than its one round and the hidden one: %d again", raw, with);
+            gun.hidden = 1;
+            gun.alone = gun.written = true;
+            gun.fullest = 1;
+            if (with != raw && WriteInt(firing + kLoaded, with))
+                raw = with;
+        } else if (pickrules::HiddenAlreadyIn(bolt, raw)) {
             // (An open bolt's whole box with its floor and its hidden round on top: a count the mod wrote, back with a checkpoint's new life or out of a
             // pickup the game's own take swapped it into. Its hidden round is in it: another on top each such time grew it, and 103 read as the bridge's
             // box of 200.)
@@ -1879,14 +2058,22 @@ void Update() {
                 raw, raw - 1, spare);
             gun.hidden = 1;
             gun.written = true;
+        } else if (leverfeel::HiddenIn(leverfeel::RackLive(), bolt || OpenBoltInHands(), TableCapacity(), raw)) {
+            // (A closed bolt's alike: more than the game ever has in it, so the mod's own count come back.)
+            Log("Ammo: a count of %d, more than the game's own %d in this gun (a count the mod wrote): its hidden round already in it, %d rounds loaded, %d spare",
+                raw, TableCapacity(), raw - 1, spare);
+            gun.hidden = 1;
+            gun.written = true;
         } else {
             if (raw < 1)
                 Log("Ammo: the gun in the hands is empty (%d spare): a hidden round in it, so the game doesn't reload it by itself", spare);
             // An open bolt met with a whole box (the game's own count, nothing chambered): its floor from the spare ones on top too, so all of the box fires.
-            const int floor = pickrules::FloorFromSpare(bolt, raw, spare);
+            // (A closed bolt's full magazine and the one in its chamber alike: leverfeel.h.)
+            const int floor = bolt ? pickrules::FloorFromSpare(bolt, raw, spare)
+                                   : leverfeel::FloorFromSpare(leverfeel::RackLive() && !gun.written, LiveChamber(raw), TableCapacity(), raw, spare);
             if (floor && WriteInt(firing + kLoaded, raw + floor) && WriteInt(firing + kSpare, spare - floor)) {
-                Log("Ammo: an open bolt's box of %d, its whole count: its floor round from the spare ones on top, %d rounds loaded, %d spare", raw, raw + floor,
-                    spare - floor);
+                Log("Ammo: %s of %d, its whole count: its floor round from the spare ones on top, %d rounds loaded, %d spare", bolt ? "an open bolt's box" : "a gun's count",
+                    raw, raw + floor, spare - floor);
                 raw += floor;
                 spare -= floor;
             }
@@ -1897,6 +2084,19 @@ void Update() {
         }
     }
     gun.last = raw;
+    if (gundetail::MagRounds()) {
+        const int was = gun.belt.spareSeen, held = std::max(0, magrounds::RoundsOf(g_magInHand, firing));
+        const magrounds::Seen belt = magrounds::See(gun.belt, spare, held);
+        if (belt != magrounds::Seen::kNone)
+            Log("Magazine: the spare rounds %d -> %d, not by a hand: %s", was, spare,
+                belt == magrounds::Seen::kGiven ? "rounds given: the part-used magazines made full ones again" : "fewer than the part-used magazines held: the emptiest gone");
+    } else if (gun.belt.partials || g_magInHand.gun) {
+        magrounds::Forget(gun.belt);  // ("magrounds 0" since: as before it)
+        g_magInHand = magrounds::InHand{};
+    }
+    g_aloneLoaded = aloneByHand ? std::max(0, raw - gun.hidden) : -1;
+    g_aloneSpare = aloneByHand ? spare : 0;
+    g_aloneReload = aloneByHand && gun.emptied;
     // With god mode on, the spare rounds don't run out: testing the reloads by hand over and over
     // emptied them, and with none left the gun stayed locked back (2026-10-30).
     if (config::GetGod().enabled && spare < 60) {
@@ -1913,12 +2113,43 @@ void Eject() {
         return;
     }
     // One round stays (the chambered one, or the one an empty gun keeps), from the spare if the game fired it (pickrules::StaysAtEject).
-    const int kept = pickrules::StaysAtEject(loaded, spare);
+    // (With racklive a closed bolt's chambered round stays on top of that one, to be fired: leverfeel.h.)
+    const bool live = LiveChamber(loaded);
+    const int kept = live ? leverfeel::KeptAtEject(live, loaded, spare) : pickrules::StaysAtEject(loaded, spare);
+    g_magOutRounds = std::max(0, loaded - kept);
     Write(firing, kept, spare + loaded - kept);
     if (loaded < 1 && kept)
         Log("Magazine: out; the gun was empty: one round from the spare ones left in it, as the trigger's stop keeps (%d spare)", spare - kept);
+    else if (live)
+        Log("Magazine: out; %d rounds back to the spare ones with it, one still in the chamber: it can be fired (%d spare)", loaded - kept, spare + loaded - kept);
     else
         Log("Magazine: out; %d rounds back to the spare ones, %d left in the chamber", loaded - kept, kept);
+}
+
+bool OutEmpty() { return g_magOutRounds == 0; }
+
+int BoltQuiet() { return g_boltQuiet.load(std::memory_order_relaxed); }
+
+bool LiveInChamber() {
+    int loaded = 0, spare = 0;
+    return leverfeel::RackLive() && Get(loaded, spare) && LiveChamber(loaded);
+}
+
+bool ThrowChambered(int& loaded, int& spare, bool bolt) {
+    // (Only the gun this frame's look at the counts had in the hands, its hidden round in, and by its name the one drawn: in the frame a gun changes, or
+    // with another in the slot under the drawn one, nothing is taken from either.)
+    const uintptr_t firing = Firing();
+    if (!firing || firing != g_firing || !Read(firing, loaded, spare) || !(bolt ? loaded > leverfeel::kFloor : LiveChamber(loaded)))
+        return false;
+    if (const auto it = g_guns.find(firing); it == g_guns.end() || !it->second.hidden)
+        return false;
+    const recoilguns::Row* const drawn = skin::HeldByHand() ? HeldRow() : recoilguns::ByName("M416");
+    if (pickrules::OtherGun(drawn, RowInSlot(g_handSlot.load(std::memory_order_relaxed))))
+        return false;
+    Write(firing, loaded - 1, spare);
+    leverfeel::NoteThrown(GetTickCount64());
+    --loaded;
+    return true;
 }
 
 void Insert() {
@@ -1929,6 +2160,8 @@ void Insert() {
         return;
     }
     int take = std::min(Capacity(), spare);
+    if (gundetail::MagRounds())  // (its own rounds: the hand's, else what the belly has)
+        take = magrounds::Seat(g_guns[firing].belt, g_magInHand, firing, spare, Capacity());
     Write(firing, loaded + take, spare - take);
     Log("Magazine: in; %d rounds loaded, %d spare (a magazine holds %d)", loaded + take, spare - take, Capacity());
     // (A held press still waiting for the game's reload: the hand loaded it first. The game's own reload, if it still comes, would land on top of the
@@ -1941,6 +2174,60 @@ void Insert() {
         g_handOver.gun = g_press.gun;
         g_press = inputrules::PressWait{};
     }
+}
+
+void MagHand(bool took, bool pulledOut, bool putBack, bool gone) {
+    if (!gundetail::MagRounds() || !(took || pulledOut || putBack || gone))
+        return;
+    const uintptr_t firing = Firing();
+    int loaded = 0, spare = 0;
+    if (!firing || !Read(firing, loaded, spare)) {
+        g_magInHand = magrounds::InHand{};
+        return;
+    }
+    magrounds::Belt& belt = g_guns[firing].belt;
+    const int capacity = Capacity();
+    if (took) {
+        const magrounds::Taken t = magrounds::Take(belt, spare, capacity);
+        g_magInHand = {firing, t.rounds};
+        Log("Magazine: from the belly: %d rounds in it (%s; a magazine holds %d, %d spare with it, %d part-used left there)", t.rounds,
+            t.partUsed ? "a part-used one put back before" : t.rounds >= capacity ? "a full one" : "what was left over", capacity, spare, belt.partials);
+    } else if (pulledOut) {
+        g_magInHand = {firing, g_magOutRounds};
+        Log("Magazine: in the hand with its own %d rounds (a magazine holds %d)", g_magOutRounds, capacity);
+    }
+    if (putBack) {
+        const int rounds = magrounds::RoundsOf(g_magInHand, firing);
+        const bool kept = rounds >= 0 && magrounds::PutBack(belt, spare, capacity, rounds);
+        Log("Magazine: back at the belly with %d rounds%s (%d part-used there, %d rounds in them, of %d spare)", std::max(0, rounds),
+            kept ? ": kept as it is" : "", belt.partials, magrounds::InPartials(belt), spare);
+        g_magInHand = magrounds::InHand{};
+    } else if (gone) {
+        if (const int rounds = magrounds::RoundsOf(g_magInHand, firing); rounds > 0)
+            Log("Magazine: out of the hand: its %d rounds loose at the belly again (%d spare)", rounds, spare);
+        g_magInHand = magrounds::InHand{};
+    }
+}
+
+void MagCaught(int rounds) {
+    if (rounds < 0) {
+        MagHand(true, false, false, false);
+        return;
+    }
+    if (!gundetail::MagRounds())
+        return;
+    const uintptr_t firing = Firing();
+    int loaded = 0, spare = 0;
+    if (!firing || !Read(firing, loaded, spare)) {
+        g_magInHand = magrounds::InHand{};
+        return;
+    }
+    g_magInHand = {firing, magrounds::Caught(g_guns[firing].belt, spare, rounds)};
+    Log("Magazine: caught with %d rounds in it (it had %d when it was let go of; %d spare with it)", g_magInHand.rounds, rounds, spare);
+}
+
+int MagHandRounds() {
+    return gundetail::MagRounds() ? magrounds::RoundsOf(g_magInHand, Firing()) : -1;
 }
 
 void HeldPress() {
@@ -1959,12 +2246,25 @@ void HeldPress() {
         spare);
 }
 
+bool BoltByHold() {
+    const uintptr_t firing = Firing();
+    int loaded = 0, spare = 0;
+    if (DrawnNow() != pickrules::Drawn::kHeld || !firing || !Read(firing, loaded, spare) ||
+        !boltplay::HoldWorksIt(hands::HeldBoltChamber(), skin::MagazineOut(), loaded, leverfeel::kFloor, spare, g_guns[firing].hidden, TableCapacity()))
+        return false;
+    Log("Ammo: X held: nothing for the game's own reload to put in (%d rounds loaded, %d spare, a magazine holds %d): the bolt worked, a round chambered", loaded, spare,
+        TableCapacity());
+    hands::HeldChambered(false);
+    hands::HeldBoltByHold();
+    return true;
+}
+
 int MagazineSize() {
     return Capacity();
 }
 
 void SetPistolByHand(bool on) {
-    g_pistolByHand = on;
+    g_pistolByHand = on && !trainpistol::On();  // (the M9 a held gun: UpdatePistol gives it back, and it's counted as every other)
 }
 
 bool PistolLive() {
@@ -2050,6 +2350,24 @@ pistolammo::Racked PistolRack(bool byTrigger) {
                     : "no magazine in: home on an empty chamber",
         PistolWords(p.state, words, sizeof(words)), g_pistolSpare.load(std::memory_order_relaxed));
     return r;
+}
+
+bool PistolThrow() {
+    Pistol& p = g_pistol;
+    if (!p.firing || !leverfeel::RackLive())
+        return false;
+    StepPistol(false);
+    if (!p.state.chamber || p.state.locked)
+        return false;
+    // (As Rack throws it, let go; the slide's let-go then feeds the next, or its stop takes it.)
+    p.state.chamber = false;
+    ++p.lost;
+    StepPistol(true);
+    leverfeel::NoteThrown(GetTickCount64());
+    char words[128];
+    Log("Pistol: the slide at its end: the chambered round thrown out (lost); %s (%d spare)", PistolWords(p.state, words, sizeof(words)),
+        g_pistolSpare.load(std::memory_order_relaxed));
+    return true;
 }
 
 pistolammo::Pull PistolPull(bool slideByHand) {
@@ -2226,6 +2544,24 @@ shotgunammo::Bolt TubeRack() {
         b.fromPort ? "the port's shell chambered" : b.fromTube ? "one from the tube chambered" : b.locked ? "the tube empty: the bolt held open" : "on an empty chamber",
         TubeWords(t.state, words, sizeof(words)), g_tubeSpare.load(std::memory_order_relaxed));
     return b;
+}
+
+bool TubeThrow() {
+    Tube& t = g_tube;
+    if (!t.firing || t.state.pump || !leverfeel::RackLive())
+        return false;
+    StepTube(false);
+    if (t.state.locked || t.state.chamber != shotgunammo::Chamber::kLive)
+        return false;
+    // (As Rack throws it, let go; the handle's let-go then feeds the next, or holds the bolt open.)
+    t.state.chamber = shotgunammo::Chamber::kNone;
+    ++t.lost;
+    StepTube(true);
+    leverfeel::NoteThrown(GetTickCount64());
+    char words[160];
+    Log("Shotgun: the handle at its end: the chambered shell thrown out (lost); %s (%d spare)", TubeWords(t.state, words, sizeof(words)),
+        g_tubeSpare.load(std::memory_order_relaxed));
+    return true;
 }
 
 shotgunammo::Pull TubePull(bool handleHeld) {
@@ -2454,6 +2790,37 @@ void M320Unload() {
     Log("Ammo: a live round out of the launcher under the rifle, back to the spare ones (%d spare)", spare + 1);
 }
 
+int M320AloneLoaded() {
+    return g_aloneLoaded.load(std::memory_order_relaxed);
+}
+
+int M320AloneSpare() {
+    return g_aloneSpare.load(std::memory_order_relaxed);
+}
+
+bool M320AloneReloading() {
+    return g_aloneReload.load(std::memory_order_relaxed);
+}
+
+unsigned M320AloneWroteDown() {
+    return g_aloneWroteDown.load(std::memory_order_relaxed);
+}
+
+void M320AloneByHand(bool in) {
+    const uintptr_t firing = Firing();
+    int loaded = 0, spare = 0;
+    if (!AloneByHand() || !firing || !Read(firing, loaded, spare) || (in ? loaded >= 1 || spare < 1 : loaded < 1))
+        return;  // (one in it already, or none to take; nothing in it to come out)
+    Write(firing, in ? 1 : 0, in ? spare - 1 : spare + 1);
+    if (!in)
+        g_aloneWroteDown.fetch_add(1, std::memory_order_relaxed);
+    g_aloneLoaded = in ? 1 : 0, g_aloneSpare = in ? spare - 1 : spare + 1;
+    if (in)
+        Log("Ammo: a round into the M320 by hand (%d spare)", spare - 1);
+    else
+        Log("Ammo: a live round out of the M320, back to the spare ones (%d spare)", spare + 1);
+}
+
 int M320Loaded() {
     return g_m320Loaded.load(std::memory_order_relaxed);
 }
@@ -2506,6 +2873,32 @@ bool HandOverCount(int slot, uint32_t& firing, int& loaded) {
     const auto it = g_guns.find(state);
     loaded = std::max(0, raw - (it != g_guns.end() ? it->second.hidden : 0));
     return true;
+}
+
+static std::atomic<uint64_t> g_hudRounds[pickups::kMostSlots] = {};  // (hudplace::PackRounds; 0: none kept by the mod)
+
+void PublishHud() {
+    if (pickups::TakeOpen())
+        return;  // (these weapons may be on their way out: what was said goes stale by itself)
+    const auto base = reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
+    const uintptr_t soldier = god::PlayerServerSoldier();
+    const uintptr_t handler = soldier ? ReadPointer(soldier + kWeaponHandler) : 0;
+    const uint32_t now = GetTickCount();
+    for (int slot = 0; slot < pickups::kMostSlots; ++slot) {
+        uintptr_t weapon = 0, blueprint = 0;
+        const uintptr_t firing = FiringInList(base, handler, slot, weapon, blueprint);
+        int loaded = 0, spare = 0;
+        uint64_t v = 0;
+        if (firing && slot == kM320Slot && firing == g_m320Firing && g_m320Rounds >= 0)
+            v = hudplace::PackRounds(M320Loaded(), M320Spare(), now);
+        else if (firing && g_guns.find(firing) != g_guns.end() && Read(firing, loaded, spare))
+            v = hudplace::PackRounds(loaded, spare, now);
+        g_hudRounds[slot].store(v, std::memory_order_relaxed);
+    }
+}
+
+bool HudRounds(int slot, int& loaded, int& spare) {
+    return slot >= 0 && slot < pickups::kMostSlots && hudplace::UnpackRounds(g_hudRounds[slot].load(std::memory_order_relaxed), GetTickCount(), loaded, spare);
 }
 
 void Swapped(const pickups::Swap& swap) {
@@ -2645,14 +3038,14 @@ void Swapped(const pickups::Swap& swap) {
         given ? (g_pendingMagOut ? "; its magazine out again, as it went in" : "; its magazine in, as it went in") : "");
 }
 
-void Refill() {
+void Refill(int to) {
     // The launcher's own, with it in hand.
     if (skin::LauncherInHand()) {
         if (const uintptr_t launcher = LauncherFiringState()) {
             int loaded = 0, spare = 0;
             if (Read(launcher, loaded, spare)) {
-                Write(launcher, loaded, 30);
-                Log("Ammo: spare rockets %d -> 30 (weapon.txt \"refill\"), %d loaded", spare, loaded);
+                Write(launcher, loaded, to < 30 ? to : 30);
+                Log("Ammo: spare rockets %d -> %d (weapon.txt \"refill\", \"pouchempty\"), %d loaded", spare, to < 30 ? to : 30, loaded);
                 return;
             }
         }
@@ -2663,8 +3056,8 @@ void Refill() {
         Log("Ammo: the gun's rounds weren't found; no refill");
         return;
     }
-    Write(firing, loaded, 300);
-    Log("Ammo: spare rounds %d -> 300 (weapon.txt \"refill\"), %d loaded", spare, loaded);
+    Write(firing, loaded, to);
+    Log("Ammo: spare rounds %d -> %d (weapon.txt \"refill\", \"pouchempty\"), %d loaded", spare, to, loaded);
 }
 
 void Empty() {

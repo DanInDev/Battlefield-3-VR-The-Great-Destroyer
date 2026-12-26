@@ -13,7 +13,9 @@
 //      game's -99.2 (the hand against its forearm bone, about the elbow-wrist line); the right
 //      forearm within 3 degrees
 //   4  the hand rolled 1 degree a frame about its forearm, 400 frames: twist bone B turns 0.7
-//      degrees a frame at most, apart from the one flip back after the hold at 150 degrees
+//      degrees a frame at most, apart from the one turn back (Params::wound) after the hold at 150 degrees: there no more than two thirds of unwindStep a frame
+//   4b wound up (the owner's word on Dima's wrist, 2026-12-22): the hand from in front taken back over the shoulder and round behind it, and in front again as it
+//      was: its forearm as one solved afresh has it, each arm, whichever way round; without the rule some stay wound (said with it)
 //   5  the hand bent about its wrist joint (flexion, then ulnar deviation, -80 to 80 degrees): read
 //      within 0.5 degrees of the bend, held at the range's limits (flexion 70, extension 65, ulnar
 //      40, radial 25) and only there
@@ -53,7 +55,7 @@
 //      the film, 2026-11-18, the shoulder's cloth a pointed tail), its shoulder joint on the upper arm's far end whenever the shoulder is brought along; the sleeve
 //      is on only up to 12 cm of that (barehold::SleeveStays: what the cloth takes, tools\baresleevetest.cpp s7), back on within 10, and an arm without it is
 //      capped whole; an elbow end nearer the shoulder than the bone is long leaves the bone's end past the shoulder by the reach limit at most
-// Usage: armtest [dump folder]   (the mesh dumps' folder; default E:\BF3 VR PROJECT\build)
+// Usage: armtest [dump folder]   (the mesh dumps' folder; default: build, tools/buildfolder.h)
 // The exit code is the number of failed checks.
 
 #include <windows.h>
@@ -72,6 +74,8 @@
 #include "../src/armik.h"
 #include "../src/barehold.h"
 #include "armtest_old.inc"
+#include "owntime.h"
+#include "buildfolder.h"
 
 namespace {
 
@@ -409,9 +413,10 @@ void Bends(const Pose& s, const armik::Params& p) {
 void TwistSweep(const Pose& s, const armik::Params& p) {
     const V3 f0 = Unit(Joint(armik::kWrist, false) - Joint(armik::kElbow, false));
     armik::State st;
-    double mostB = 0, last = 0;
+    double mostB = 0, mostBack = 0, last = 0;
     int heldFrom = -1, flips = 0, flipAt = -1;
     M34 lastB;
+    bool back = false;
     for (int deg = 0; deg <= 400; ++deg) {
         const M34 H = Mul(RotAbout(Unit(s.base.Rot(f0)), deg * kPiD / 180, s.wrist), s.base);
         float h[12];
@@ -426,15 +431,67 @@ void TwistSweep(const Pose& s, const armik::Params& p) {
             flipAt = deg;
         flips += flip;
         const M34 B = ToM(r.frame[2]);
-        if (deg > 0 && !flip)
-            mostB = std::max(mostB, TurnBetween(B, lastB));
+        if (deg > 0)
+            (flip || back ? mostBack : mostB) = std::max(flip || back ? mostBack : mostB, TurnBetween(B, lastB));
+        back = st.over != 0.0f;
         lastB = B;
         last = twist;
     }
-    Report("4", "the hand rolled about its forearm", mostB <= 0.7 && flips == 1 && heldFrom >= 0,
+    Report("4", "the hand rolled about its forearm", mostB <= 0.7 && mostBack <= Deg(p.unwindStep) * p.share[2] + 0.7 && flips == 1 && heldFrom >= 0,
            "twist bone B turns %.3f deg a frame at most (<= 0.7) with the hand's 1; the twist held from %d deg of roll, "
-           "%d flip%s back (at %d deg; one wanted)",
-           mostB, heldFrom, flips, flips == 1 ? "" : "s", flipAt);
+           "%d turn%s back (at %d deg; one wanted), %.1f deg a frame at most",
+           mostB, heldFrom, flips, flips == 1 ? "" : "s", flipAt, mostBack);
+}
+
+// The hand carried round its shoulder, back over it (or out and under it) and in front again, its own turn as it was in the room or carried with the way.
+void WoundUp(const armik::Params& left) {
+    int runs = 0, off = 0, offBefore = 0;
+    double worst = 0, worstBefore = 0;
+    for (int right = 0; right < 2; ++right)
+        for (int way = 0; way < 6; ++way)
+            for (int carried = 0; carried < 2; ++carried)
+                for (int roll = -90; roll <= 90; roll += 45)
+                    for (int rule = 0; rule < 2; ++rule) {
+                        armik::Params p = left;
+                        if (!rule)
+                            p.wound = 0.0f;
+                        const float shoulder[3] = {right ? 0.18f : -0.18f, -0.25f, 0.10f}, out[3] = {right ? 1.0f : -1.0f, 0, 0}, up[3] = {0, 1, 0}, behind[3] = {0, 0, 1};
+                        const V3 front(right ? -0.05 : 0.05, 0.05, -0.38);  // from the shoulder: ahead of the face
+                        // Round it in planes from the level one to the upright one, either way.
+                        const double tilt = (way / 2) * kPiD / 4;
+                        const V3 axis = Unit(V3(std::sin(tilt), std::cos(tilt), 0));
+                        armik::State st;
+                        armik::Result r{}, fresh{};
+                        for (int deg = 0; deg <= 360; deg += 3) {
+                            const double turn = (way % 2 ? -deg : deg) * kPiD / 180;
+                            const M34 round = RotAbout(axis, turn, V3(0, 0, 0));
+                            const V3 at = round.Rot(front) + V3(shoulder[0], shoulder[1], shoulder[2]);
+                            // The hand upright, its palm ahead, rolled so far; the wrist's joint where it's carried to.
+                            M34 turned = RotAbout(V3(0, 0, 1), roll * kPiD / 180, V3(0, 0, 0));
+                            if (carried)
+                                turned = Mul(round, turned);
+                            const V3 wrist = Joint(armik::kWrist, right != 0), there = turned.Apply(wrist);
+                            float h[12];
+                            ToF(turned, h);
+                            h[3] += static_cast<float>(at.x - there.x), h[7] += static_cast<float>(at.y - there.y), h[11] += static_cast<float>(at.z - there.z);
+                            armik::Solve(h, shoulder, out, up, behind, right != 0, p, st, r);
+                            if (deg == 360) {
+                                for (int still = 0; still < 60; ++still)  // (the elbow's way, and a turn being taken back, come to rest)
+                                    armik::Solve(h, shoulder, out, up, behind, right != 0, p, st, r);
+                                armik::State none;
+                                armik::Solve(h, shoulder, out, up, behind, right != 0, p, none, fresh);
+                            }
+                        }
+                        // (Held at 150 one way or the other is the hand's own doing: its turn is out of an arm's range there.)
+                        const double apart = TurnBetween(ToM(r.frame[2]), ToM(fresh.frame[2]));
+                        const bool same = apart <= 1.0 || std::fabs(Deg(fresh.twist)) >= 149.0;
+                        if (rule)
+                            ++runs, off += !same, worst = std::max(worst, same ? 0.0 : apart);
+                        else
+                            offBefore += !same, worstBefore = std::max(worstBefore, same ? 0.0 : apart);
+                    }
+    Report("4b", "wound up behind the shoulder", off == 0, "%d ways round each: the forearm not as one solved afresh in %d (%.0f deg at the worst); without the rule in %d (%.0f deg)", runs, off, worst,
+           offBefore, worstBefore);
 }
 
 void Degenerate(const Pose& s, const armik::Params& p) {
@@ -462,22 +519,17 @@ void Degenerate(const Pose& s, const armik::Params& p) {
 }
 
 void Cost(const Pose& s, const armik::Params& p) {
-    LARGE_INTEGER frequency, a, b;
-    QueryPerformanceFrequency(&frequency);
     float h[12];
     ToF(s.base, h);
     armik::State st;
     armik::Result r;
     volatile float sink = 0;
-    constexpr int kSolves = 200000;
-    QueryPerformanceCounter(&a);
-    for (int n = 0; n < kSolves; ++n) {
+    // (The quickest of 100 sets, by the thread's own time: a busy PC's other programs aren't in it.)
+    const double us = owntime::Quickest(100, 2000, [&](int n) {
         h[3] = -0.5f + (n % 100) * 0.002f;
         armik::Solve(h, s.shoulder, s.out, s.up, s.back, false, p, st, r);
         sink = sink + r.frame[2][3];
-    }
-    QueryPerformanceCounter(&b);
-    const double us = static_cast<double>(b.QuadPart - a.QuadPart) * 1e6 / static_cast<double>(frequency.QuadPart) / kSolves;
+    });
     Report("7", "the time a solve takes", us < 5.0, "%.3f us a solve (< 5)", us);
 }
 
@@ -659,6 +711,7 @@ void ReachOff() {
         for (int side = 0; side < 2; ++side) {
             const bool right = side == 1;
             armik::Params p = set ? BareParams(right) : armik::Params{};
+            p.wound = 0.0f;  // (nor a wound arm taken back: 4b)
             if (!set && right)
                 p.poleOut = 0.9f, p.ulnar = 55.0f;
             const armik_old::Params po = Old(p);
@@ -1116,7 +1169,7 @@ void WholeBareArm() {
 }  // namespace
 
 int main(int argc, char** argv) {
-    const std::string dir = argc > 1 ? argv[1] : "E:\\BF3 VR PROJECT\\build";
+    const std::string dir = argc > 1 ? argv[1] : buildfolder::With("mesh_8529_0_bones.bin");
     const armik::Params p;  // the left's
     std::printf("armtest: src/armik.h, the forearm from its hand. Upper arm %.4f m, forearm %.4f m; the left's pole "
                 "out %.1f down %.1f back %.1f, wrist range flexion %.0f extension %.0f radial %.0f ulnar %.0f, twist "
@@ -1127,6 +1180,7 @@ int main(int argc, char** argv) {
     GameHold(dir);
     const Pose pose = MakePose(p);
     TwistSweep(pose, p);
+    WoundUp(p);
     Bends(pose, p);
     Degenerate(pose, p);
     Cost(pose, p);

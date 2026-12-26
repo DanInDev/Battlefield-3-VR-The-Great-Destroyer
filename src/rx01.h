@@ -1,5 +1,5 @@
-// The RX01, a red dot (Uprising's G3A3 drops carry it; so do the UMP-45 of Comrades' police, the G36C, the SG 553, and Kaffarov's SCAR-H, M27, DAO-12,
-// MP7 and M60E4): its numbers in one place, every one from the game's own files (weapons/accessories/rx01/rx_01_1p_mesh and rx01_reticule_small_1p_mesh
+// The RX01, a red dot (Uprising's G3A3 drops carry it; so do the UMP-45, the G36C, the SG 553 and the P90 of Comrades' police, and Kaffarov's SCAR-H, M27,
+// DAO-12, MP7 and M60E4): its numbers in one place, every one from the game's own files (weapons/accessories/rx01/rx_01_1p_mesh and rx01_reticule_small_1p_mesh
 // as gamesounds --mesh writes them, the G3A3's blueprint and its zoom modifiers: docs/research/g3a3-sights.md), which skin.cpp builds its row of
 // kHeldSights from and tools/g3a3sighttest.cpp holds to those files (an edit here is an edit the test sees). Pure, no game.
 //
@@ -8,13 +8,26 @@
 // the first person's zoomed projection: the mod draws it on its lens instead, as it does the Kobra's and the EoTech's, at the slope the game's zoomed
 // picture shows it at. That needs numbers only the game gives, and two of them are the GUN's, not the sight's: the dot's socket sits at a different
 // distance ahead of the RX01 on each gun (the game's data: the UMP-45's 8.1 cm, the M416's 13.3, the G3A3's 18.1, the AKS-74u's 19.9) and each gun zooms
-// it by a modifier of its own, so the zoomed eye in the dot's own bone 0 (how big the dot looks) and the view's forward there are measured on each gun
-// (kOnGuns); the dot's colour (its shader's constant) is the sight's. Measured on the G3A3 (Uprising, 2026-12-02, the runbook's R3: glassdump with the
-// RX01 zoomed on a held G3A3): its row and the colour below. On any other gun its lens is refused and skin.cpp says why, once a launch for each gun: the
-// RX01 is drawn as the game draws it, moved with the gun, its glass taken for the bullets' line (that is the mesh's own, not a guess). Never another gun's
-// dot: a gun with no row here, or whose row isn't measured, has no lens. A gun measured: put its eye and forward in its row and set its eyeMeasured,
-// build; the dot is baked below as tools/scopemarks.ps1 bakes every other sight's, from the view's own line. Even measured, skin.cpp draws the lens only
-// with weapon.txt "rx01lens 1" till a film has shown it (docs/research/g3a3-sights.md R5).
+// it by a modifier of its own, so the zoomed eye in the dot's own bone 0 (how big the dot looks) and the view's forward there are each gun's own
+// (kOnGuns); the dot's colour (its shader's constant) is the sight's. Read in the game on every gun with a row: the G3A3 (Uprising, 2026-12-02, the
+// runbook's R3: glassdump with the RX01 zoomed on a held G3A3), its row and the colour below; the UMP-45, the G36C, the SG 553 and the P90 (Comrades,
+// 2026-12-16, the same way), after their rows had been worked out from the game's data (below). On any other gun its lens is refused and skin.cpp says
+// why, once a launch for each gun: the RX01 is drawn as the game draws it, moved with the gun, its glass taken for the bullets' line (that is the mesh's
+// own, not a guess). Never another gun's dot: a gun with no row here, or whose row isn't known, has no lens. Another gun: its row worked out as below
+// (Known::kWorkedOut), or its distance read on it (kMeasured), and build; the dot is baked below as tools/scopemarks.ps1 bakes every other sight's, from
+// the row's own line. Either way skin.cpp draws the lens only with weapon.txt "rx01lens 1" till a film has shown it (docs/research/g3a3-sights.md R5).
+//
+// Worked out (docs/research/g3a3-sights.md, "The zoomed eye worked out from the game's data"): the gun's blueprint says how the game's zoomed pose is
+// changed for a sight on it, WeaponZoomedOffsetY and Z, from -1 to 1, the gun's own and one for each sight. On ten sights read on five guns the zoomed eye
+// is its gun's irons' moved by 6.20 cm toward the stock a whole unit of Z above 0 and 7.62 cm toward the muzzle a unit below, and by 8.93 cm up a unit of
+// Y below 0: to 0.6 mm along the gun and 0.5 mm up it, every one (tools/sightrowstest.cpp s1, each with its error). So a gun whose irons' zoomed eye is
+// measured gives any sight's from its blueprint, and the dot's distance is what its size comes from. The four police guns' rows were made so, and the
+// game, read afterwards, had the eye as far behind the dot to 0.6 mm (the P90's; the others' to 0.1).
+//
+// What a row takes from either is that distance alone, but for the G3A3's: its line is the gun's own sights' line (HeldKind::up), the one its lens and its
+// bullets go along, and its eye as high over the dot as puts the dot's middle on that line. The game's own zoomed view has another line on each gun (its
+// pose for that sight: 0.45, 0.05, 0.16 and 0.50 degrees down), and it goes through the dot's middle too, within 0.17 mm of it: so the dot is where the
+// game has it, on the line its bullets fly.
 //
 // The decision in the bake (BakeEye): the game's zoomed eye on the G3A3 sits 5.2 mm right of the dot's middle (its x -0.0052, steady over 13 s and two
 // readings; with the irons the game's eye is on the gun's middle, x 0), looking straight ahead (its forward's x 0.0001 on average): in the flat game its
@@ -53,18 +66,27 @@ inline constexpr float kPower = 1.0f;
 // zoomed, 1 / tan(FOV / 2), DefaultIronSights' FieldOfView 40, as the Kobra's bake has it.
 inline constexpr float kWeapon = 6.691156f;
 inline constexpr float kWorld = 2.747477f;
+// How a row's eye and forward are known.
+enum class Known {
+    kNot,        // not at all: they are never used (no lens on this gun)
+    kWorkedOut,  // its distance from the game's own data, never read with this sight on this gun (the paragraph above; no row here is one now,
+                 // src/eotechrows.h's MP7 is)
+    kMeasured,   // read in the game: glassdump's "Glass 60/0: the view in its bone 0: eye (x y z), forward (x y z)" with the RX01 zoomed on this gun (R3)
+};
 // The RX01 on one gun: what its dot needs there.
 struct OnGun {
     const char* gun;      // for the log
     unsigned body;        // the gun's colour draw's index count (skin.cpp's HeldKind::bodyIndices)
     float weapon, world;  // the first person's zoomed projection and the world's (the game's data, the gun's modifiers)
-    // NOT MEASURED while false: eye and forward are never used (no lens on this gun). From glassdump's "Glass 60/0: the view in its bone 0: eye (x y z),
-    // forward (x y z)" with the RX01 zoomed on this gun (runbook R3).
-    bool eyeMeasured;
-    float eye[3];      // the zoomed eye in the dot's bone 0, as measured (BakeEye moves it across onto the dot's middle: the decision above)
-    float forward[3];  // the zoomed view's forward there, the mean of the steady stretch (the game's sway swings it about 0.002 each way): the dot's slopes
-                       // are from this line (on a gun whose up isn't 0 the game's zoomed view can lie off the sight's z); until measured the bone's z
+    Known known;
+    float eye[3];      // the eye its dot is baked from, in the dot's bone 0: as far behind it as the game's zoomed one; on the G3A3 as read in all three (BakeEye
+                       // moves it across onto the dot's middle, the decision above), on the others as high as puts the dot's middle on the line
+    float forward[3];  // the line the dot's slopes are from: on the G3A3 the zoomed view's forward, the mean of the steady stretch (the game's sway swings it
+                       // about 0.002 each way), on the others the gun's own sights' line
 };
+constexpr bool HasEye(const OnGun& g) {
+    return g.known != Known::kNot;
+}
 inline constexpr OnGun kOnGuns[] = {
     // The G3A3 (Uprising's drops; the dot's socket B597CCCC at (0 0.0969 0.5602) on Wep_Root, 18.1 cm ahead of the RX01's own). Measured 2026-12-02 on the
     // Parking Lot's RX01 G3A3, zoomed by the right mouse button (FOV source 40.0): "Glass 60/0: the view in its bone 0: eye (-0.0052 0.0373 -0.4026),
@@ -72,7 +94,24 @@ inline constexpr OnGun kOnGuns[] = {
     // projection 6.691: a FOV of 17.00" (kWeapon); the eye on the frame (-0.005 0.134 0.158) in all 13 seconds 07:05:22 to :34, the forward's x from
     // -0.0019 to 0.0019 and its y from -0.0085 to -0.0067 (the sway), its mean (0.00009 -0.00761 1): 0.436 degrees down, 0.044 off the G3A3's sights' line
     // (0.48).
-    {"G3A3", 23064, kWeapon, kWorld, true, {-0.0052f, 0.0373f, -0.4026f}, {0.00009f, -0.00761f, 1.0f}},
+    {"G3A3", 23064, kWeapon, kWorld, Known::kMeasured, {-0.0052f, 0.0373f, -0.4026f}, {0.00009f, -0.00761f, 1.0f}},
+    // The four below: MEASURED (their distances) in Comrades on 2026-12-16, each with its RX01 zoomed by the right mouse button (FOV source 40.0, "the view's
+    // projection 6.691: a FOV of 17.00", "c0: 1 0 0"), after they had been worked out. With each, the eye and the mean forward as read, then the sum: its
+    // irons' zoomed eye along its frame (kHeldEyes'), the RX01's WeaponZoomedOffsetZ on it, the eye's z with it, its dot's socket on Wep_Root. Its forward is
+    // its sights' line (0 -tan(up) 1), its eye's height 0.0342 plus tan(up) times the distance. tools/sightrowstest.cpp s2 holds each to the recording and
+    // to the sum.
+    // The UMP-45 (09:11; build\survey\ump45_RX01_glass.txt): eye (0.0000 0.0366 -0.3014), forward (-0.0003 -0.0078 1). Worked out: irons z 0.080, offset
+    // -0.736: z 0.1361; the socket (0 0.0810 0.4375): 30.14 cm. Up 0.05.
+    {"UMP-45", 19314, kWeapon, kWorld, Known::kMeasured, {0.0f, 0.03446f, -0.3014f}, {0.0f, -0.000873f, 1.0f}},
+    // The G36C (09:06; g36c_RX01_glass.txt): eye (-0.0001 0.0343 -0.2845), forward (-0.0001 -0.0009 1). Worked out: irons z 0.101, offset -0.625: z 0.1486;
+    // the socket (0 0.0927 0.4331): 28.45 cm. Up -0.06.
+    {"G36C", 21105, kWeapon, kWorld, Known::kMeasured, {0.0f, 0.03390f, -0.2845f}, {0.0f, 0.001047f, 1.0f}},
+    // The SG 553 (09:19; sg553_RX01_glass.txt): eye (-0.0001 0.0352 -0.3171), forward (0.0004 -0.0028 1). Worked out: irons z 0.135, offset -0.813: z 0.1970;
+    // the socket (-0.0023 0.0432 0.5140): 31.70 cm. Up 0.15.
+    {"SG 553", 17937, kWeapon, kWorld, Known::kMeasured, {0.0f, 0.03503f, -0.3171f}, {0.0f, -0.002618f, 1.0f}},
+    // The P90 (09:18; p90_RX01_glass.txt): eye (0.0000 0.0366 -0.2681), forward (0.0004 -0.0088 1). Worked out: irons z 0.204, offset -0.011: z 0.2048; the
+    // socket (0 0.0865 0.4723): 26.75 cm. Up 0.80.
+    {"P90", 16398, kWeapon, kWorld, Known::kMeasured, {0.0f, 0.03794f, -0.2681f}, {0.0f, -0.013964f, 1.0f}},
 };
 // Its colour, the constant its shader draws it in: "Glass 87_60_0: its pixel shader's constants 1, c0: 1 0 0 0" (and 88's the same): red.
 inline constexpr bool kColourMeasured = true;
@@ -120,16 +159,16 @@ constexpr scopemarks::Vertex BakedAlong(const sightmodels::Vertex& v, const floa
     return {(d[0] * across[0] + d[1] * across[1] + d[2] * across[2]) / along * scale, (d[0] * up[0] + d[1] * up[1] + d[2] * up[2]) / along * scale, v.u, v.v};
 }
 
-// The eye its dot is baked from on a gun (the decision above): the measured one moved across (x only) until the view's line crosses the dot's plane (z 0
-// of its bone) at the dot's middle; along and up as measured.
+// The eye its dot is baked from on a gun (the decision above): the row's moved across (x only) until the view's line crosses the dot's plane (z 0 of its
+// bone) at the dot's middle; along and up as the row has it.
 constexpr std::array<float, 3> BakeEye(const OnGun& g) {
     return {kDotMiddleX - (0.0f - g.eye[2]) * g.forward[0] / g.forward[2], g.eye[1], g.eye[2]};
 }
-// Its dot baked on each gun: zeros while that gun's eye isn't measured (nothing divides by it then).
+// Its dot baked on each gun: zeros while that gun's eye isn't known (nothing divides by it then).
 using Dot = std::array<scopemarks::Vertex, std::size(sightmodels::kRx01Dot)>;
 constexpr Dot Bake(const OnGun& g) {
     Dot out{};
-    if (!g.eyeMeasured)
+    if (!HasEye(g))
         return out;
     const std::array<float, 3> eye = BakeEye(g);
     for (size_t i = 0; i < out.size(); ++i)
@@ -152,7 +191,7 @@ constexpr float Reach(const Dot& dot) {
     }
     return most;
 }
-// Its marks on each gun: the dot alone, drawn in its colour (no dark part). Used only once measured there (MarksOn).
+// Its marks on each gun: the dot alone, drawn in its colour (no dark part). Used only where its eye is known (MarksOn).
 constexpr std::array<scopemarks::Marks, std::size(kOnGuns)> MarksAll() {
     std::array<scopemarks::Marks, std::size(kOnGuns)> out{};
     for (size_t g = 0; g < out.size(); ++g)
@@ -164,16 +203,16 @@ inline constexpr std::array<scopemarks::Marks, std::size(kOnGuns)> kMarks = Mark
 // Its lens on a gun (skin.cpp's HeldSight::marksOn and unmeasuredOn, by the gun's colour draw): its marks there, or why there are none, never both.
 constexpr const scopemarks::Marks* MarksOn(unsigned gunBody) {
     const OnGun* g = On(gunBody);
-    return g && g->eyeMeasured && kColourMeasured ? &kMarks[IndexOf(g)] : nullptr;
+    return g && HasEye(*g) && kColourMeasured ? &kMarks[IndexOf(g)] : nullptr;
 }
 constexpr const char* WhyNot(unsigned gunBody) {
     const OnGun* g = On(gunBody);
     if (!g)
         return "its zoomed eye on this gun isn't measured (no row for the gun in src/rx01.h: glassdump with the RX01 zoomed on it, "
                "docs/research/g3a3-sights.md R3)";
-    if (!g->eyeMeasured && !kColourMeasured)
+    if (!HasEye(*g) && !kColourMeasured)
         return "its zoomed eye on this gun and its dot's colour aren't measured yet (glassdump with the RX01 zoomed on it: docs/research/g3a3-sights.md R3)";
-    if (!g->eyeMeasured)
+    if (!HasEye(*g))
         return "its zoomed eye on this gun isn't measured yet (glassdump with the RX01 zoomed on it: docs/research/g3a3-sights.md R3)";
     if (!kColourMeasured)
         return "its dot's colour isn't measured yet (glassdump with the RX01 zoomed: docs/research/g3a3-sights.md R3)";

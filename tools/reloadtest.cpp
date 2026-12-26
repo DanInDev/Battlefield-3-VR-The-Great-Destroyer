@@ -37,6 +37,8 @@
 //   r9  broken inputs (palms, touches, presses and the gun's pose not numbers, or infinite): nothing taken or slapped,
 //       a hand holding the handle lets it go, every output a number; TestClock not a number: the real clock
 //   r10 both hands slap in one frame: one chamber, one 'bolt'
+//   r12 the chambered round thrown out by the handle, and the one left in the chamber (weapon.txt "racklive", src/leverfeel.h): home on an empty
+//       chamber, fed by the let-go or by the hand easing it home, caught back by an empty magazine; the release does nothing for it; off, as before
 //   r11 a held gun drawn while the rifle is still drawn lately: its count locks no bolt on the rifle; the rifle's own run dry as ever
 // Usage: reloadtest [-v]   (-v prints each line as it's said: r1's from the reference's first run of the script)
 // The exit code is the number of failed checks.
@@ -57,6 +59,7 @@
 
 #include "../src/ammo.h"
 #include "../src/effects.h"
+#include "../src/leverfeel.h"
 #include "../src/log.h"
 #include "../src/reload.h"
 #include "../src/skin.h"
@@ -123,6 +126,9 @@ void Play(const char* name, float pan) {
         what += text;
     }
     g_record->sounds.push_back(what);
+}
+void PlayHandle(const char* name, handlesound::When) {  // (which clip and when: how much of it is leverfeeltest's h1 to h3)
+    Play(name, 0.0f);
 }
 }  // namespace sounds
 namespace logx {
@@ -1437,6 +1443,110 @@ void R11() {
     Step(2);
 }
 
+// The left hand takes the handle and draws it back 7 cm, held there.
+void DrawBack() {
+    Side& l = g_hand[0];
+    l = Side{};
+    l.palm = true;
+    Put(l, kGrip[0], 0.0f, 0.0f, 0.0f);
+    Step(2);
+    l.trigger = 1.0f;
+    Step();
+    Glide(l, 0.0f, 0.0f, -0.072f, 12);
+}
+void LetGo() {
+    g_hand[0].trigger = 0.0f;
+    Step();
+    g_hand[0] = Side{};
+    Step(8);
+}
+
+void R12() {
+    std::printf("r12 a round thrown out by the handle, the one left in the chamber (racklive)\n");
+    // Thrown out at the end (hands.cpp: ammo's count one less, reload told), let go of: the next is fed.
+    Fresh();
+    g_game.loaded = 20;
+    Step(3);
+    DrawBack();
+    g_game.loaded = 19;
+    reload::ChamberThrown();
+    Step(3);
+    Check(reload::ChamberEmpty() && !reload::BoltBack() && SaidAny("ran dry") == 0, "thrown out at the end: the chamber empty, the bolt not caught, nothing said to have run dry");
+    Forget();
+    LetGo();
+    Check(!reload::ChamberEmpty() && Said("Reload: charging handle pulled: a round is chambered") == 1 && Sounds({"bolt"}), "let go of: the next is fed, one 'bolt'");
+    // Eased home by the hand still on it: fed all the same, once; drawn again it's another pull.
+    DrawBack();
+    g_game.loaded = 18;
+    reload::ChamberThrown();
+    Forget();
+    Glide(g_hand[0], 0.0f, 0.0f, 0.072f, 20);
+    Step(5);
+    const bool eased = !reload::ChamberEmpty() && reload::HandleSide() == 0 && Said("Reload: charging handle eased home: a round is chambered") == 1;
+    LetGo();
+    Check(eased && !reload::ChamberEmpty() && SaidAny("is chambered") == 1, "eased home with the hand on it: fed, once");
+    // The last one thrown out, an empty magazine in: caught back as it's let go of, and a new magazine's round needs only the release.
+    g_game.loaded = 2;
+    Step(3);
+    DrawBack();
+    g_game.loaded = 1;
+    reload::ChamberThrown();
+    Step(2);
+    Forget();
+    LetGo();
+    const bool caught = reload::BoltBack() && reload::ChamberEmpty() && Sounds({});
+    g_game.loaded = 31;
+    Forget();
+    SlapIn(1, kOnRelease, 0.1f);
+    Check(caught && !reload::ChamberEmpty() && Sounds({"bolt"}) && leverfeel::TakeSlap() == 1 && leverfeel::TakeSlap() == -1,
+          "the last one thrown out: the empty magazine catches the bolt; a new one in, the slap feeds it, told as the right hand's once");
+    LiftOff(1);
+    g_hand[1] = Side{};
+    // The magazine out, the chamber's round fired: the bolt home on nothing; a slap does nothing for it, the handle does.
+    g_game.loaded = 2;
+    g_game.magOut = true;
+    Step(3);
+    const bool there = !reload::ChamberEmpty();
+    Forget();
+    g_game.loaded = 1;
+    Step(3);
+    const bool gone = reload::ChamberEmpty() && !reload::BoltBack() && SaidAny("fired with the magazine out") == 1;
+    DrawBack();
+    Forget();
+    LetGo();
+    const bool nothing = reload::ChamberEmpty() && !reload::BoltBack() && Sounds({"bolt"}) && SaidAny("no rounds to chamber") == 1;
+    g_game.loaded = 31;
+    g_game.magOut = false;
+    Step(3);
+    Forget();
+    SlapIn(0, kOnRelease, 0.1f);
+    const bool slap = reload::ChamberEmpty() && SaidAny("chambered") == 0 && leverfeel::TakeSlap() == -1;
+    LiftOff(0);
+    DrawBack();
+    LetGo();
+    Check(there && gone && nothing && slap && !reload::ChamberEmpty(),
+          "the magazine out: its last round there (%d), fired: the bolt home on nothing (%d), the handle alone feeds nothing and slams (%d); a full one in, a slap does "
+          "nothing (%d), the handle chambers", there, gone, nothing, slap);
+    // The game's own reload puts one in as ever; off, the magazine's last round out of the gun leaves nothing to say.
+    g_game.loaded = 2, g_game.magOut = true;
+    Step(3);
+    g_game.loaded = 1;
+    Step(3);
+    Forget();
+    reload::ReleaseBolt();
+    const bool own = !reload::ChamberEmpty() && Lines({"Reload: the game's own reload chambers a round"});
+    g_game.loaded = 20;
+    Step(3);
+    leverfeel::g_rackLive.store(false);
+    Forget();
+    g_game.loaded = 1;
+    Step(3);
+    Check(own && !reload::ChamberEmpty() && Lines({}), "the game's own reload: a round in the chamber; \"racklive 0\": the magazine out with one left, nothing, as before");
+    leverfeel::g_rackLive.store(leverfeel::kRackLiveByDefault);
+    g_game = Game{};
+    Step(3);
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -1458,6 +1568,7 @@ int main(int argc, char** argv) {
     R9();
     R10();
     R11();
+    R12();
     g_echo = nullptr;
     Check(g_notNumbers == 0, "r2-r10: every frame's HandleBack and CoverAngle a number (%d frames not)", g_notNumbers);
     {  // What a frame costs: both hands by the handle and the release, nothing said.

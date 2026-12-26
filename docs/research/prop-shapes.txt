@@ -1,0 +1,1696 @@
+coarse alone  animations/characters/sp/shared/objects/cloths/big_curtain/big_curtainmodel_strongwind
+coarse alone  animations/characters/sp/shared/objects/cloths/flags/flagbannerhuge_01
+coarse alone  animations/characters/sp/shared/objects/cloths/flags/flagnormalmodel
+coarse alone  animations/characters/sp/shared/objects/destruction/falling_highrise_model
+coarse alone  architecture/backdropbuildings/roofdome_01/roofdome_01
+coarse alone  architecture/bigradiotower_01/bigradiotower_02_animation_ruin
+coarse alone  architecture/bridgeconcrete_01/bridgeconcrete_01_canals_4x
+coarse alone  architecture/bridgeconcrete_01/bridgeconcrete_01_pillar_canals
+coarse alone  architecture/building_site_01/bottomplate
+coarse alone  architecture/building_site_01/building_site_01_combined
+coarse alone  architecture/building_site_01/building_site_01_pillar_02_nodest
+coarse alone  architecture/building_site_01/middlefloor_plate
+coarse alone  architecture/building_site_01/stair_indoor_01
+coarse alone  architecture/building_site_01/wall_01
+coarse alone  architecture/construction_site/construction_site_01_wall_01_destruction
+coarse alone  architecture/construction_site/construction_site_01_wall_02_destruction
+coarse alone  architecture/construction_site/construction_site_01_wall_03_destruction
+coarse alone  architecture/construction_site/construction_site_01_wall_04_destruction
+coarse alone  architecture/construction_site/construction_site_01_wall_05_destruction
+coarse alone  architecture/earthquake_buildings/quakehouse_g_5
+coarse alone  architecture/facadedecorations/concrete_edgedecorationhighres_s128_02
+coarse alone  architecture/facadedecorations/concrete_edgedecorationhighres_s256_01
+coarse alone  architecture/facadedecorations/concrete_edgedecorationhighres_s256_02
+coarse alone  architecture/facadedecorations/concrete_edgedecorationhighres_s512_01
+coarse alone  architecture/facadedecorations/concrete_edgedecorationhighres_s512_02
+coarse alone  architecture/footbridge_01/footbridge_01_diagonalplatelonge_right
+coarse alone  architecture/footbridge_01/footbridge_01_longplate
+coarse alone  architecture/ind_servicebuilding_01/ind_servicebuilding_01_destruction
+coarse alone  architecture/ind_servicebuilding_02/ind_servicebuilding_02_destruction
+coarse alone  architecture/me_highrise_backdrop_01/me_highrise_backdrop_01_wet
+coarse alone  architecture/me_house01/concretewall_backdrop01
+coarse alone  architecture/me_house01/concretewall_backdrop02
+coarse alone  architecture/me_house01/concretewall_backdrop03
+coarse alone  architecture/me_house01/concretewall_backdrop04
+coarse alone  architecture/me_house01/concretewall_backdrop05
+coarse alone  architecture/me_house01/concretewall_backdrop06
+coarse alone  architecture/me_house01/concretewall_backdrop07
+coarse alone  architecture/me_house01/concretewall_backdrop08
+coarse alone  architecture/me_house01/concretewall_backdrop09
+coarse alone  architecture/me_house01/concretewall_backdrop10
+coarse alone  architecture/me_house01/concretewall_backdrop11
+coarse alone  architecture/me_house01/concretewall_backdrop12
+coarse alone  architecture/me_house01/me_house01_door_frame
+coarse alone  architecture/me_house01/me_house01_doorframe_storefront
+coarse alone  architecture/me_house01/me_house01_garage
+coarse alone  architecture/me_house01/me_house01_garage_backdrop
+coarse alone  architecture/me_house01/me_house01_garage_destruction
+coarse alone  architecture/me_house01/me_house01_large_backdrop
+coarse alone  architecture/me_house01/me_house01_large_destruction
+coarse alone  architecture/me_house01/me_house01_medium_backdrop
+coarse alone  architecture/me_house01/me_house01_medium_destruction
+coarse alone  architecture/me_house01/me_house01_window_large
+coarse alone  architecture/me_house01/me_house01_window_medium
+coarse alone  architecture/me_house01/me_house01_window_small
+coarse alone  architecture/me_house01/me_house_door_garage
+coarse alone  architecture/me_residential_05/me_residential_05_c90_destruction
+coarse alone  architecture/me_residential_05/me_residential_05_corner_mp
+coarse alone  architecture/me_residential_05/me_residential_05_corner_wet
+coarse alone  architecture/me_residential_05/me_residential_05_mp
+coarse alone  architecture/me_residential_05/me_residential_05_s1024_destruction
+coarse alone  architecture/me_residential_05/me_residential_05_wet
+coarse alone  architecture/me_residential_05/me_residential_1fl_05
+coarse alone  architecture/me_residential_05/me_residential_1fl_05_wet
+coarse alone  architecture/me_residential_05/me_residential_2fl_05_corner
+coarse alone  architecture/me_residential_05/me_residential_2fl_05_corner_destruction
+coarse alone  architecture/me_residential_05/me_residential_2fl_05_corner_wet
+coarse alone  architecture/me_residential_05/me_residential_2fl_05_s1024_destruction
+coarse alone  architecture/me_residential_06/me_residential_06
+coarse alone  architecture/me_residential_06/me_residential_06_c90_destruction
+coarse alone  architecture/me_residential_06/me_residential_06_corner
+coarse alone  architecture/me_residential_06/me_residential_06_corner_mp
+coarse alone  architecture/me_residential_06/me_residential_06_corner_wet
+coarse alone  architecture/me_residential_06/me_residential_06_mp
+coarse alone  architecture/me_residential_06/me_residential_06_s1024_destruction
+coarse alone  architecture/me_residential_06/me_residential_06_wet
+coarse alone  architecture/me_residential_07/me_residential_07_c90_destruction
+coarse alone  architecture/me_residential_07/me_residential_07_s1024_destruction
+coarse alone  architecture/me_residential_07/me_residential_corner_07
+coarse alone  architecture/me_residential_07/me_residential_corner_07_wet
+coarse alone  architecture/me_storefrontprops/me_storefront_door_destruction
+coarse alone  architecture/me_storefrontprops/me_storeprops_doubledoors_01
+coarse alone  architecture/me_storefrontprops/me_storeprops_window_01
+coarse alone  architecture/me_storefrontprops/me_storeprops_window_01_destruction
+coarse alone  architecture/me_storefrontprops/me_storeprops_window_02
+coarse alone  architecture/me_storefrontprops/me_storeprops_window_02_destruction
+coarse alone  architecture/me_storefrontprops/me_storepropsgaragedoorpart_01
+coarse alone  architecture/me_storefronts/me_concretewall
+coarse alone  architecture/me_storefronts/me_storefront_largeopening_iraq01
+coarse alone  architecture/me_storefronts/me_storefront_leftopening_iraq01
+coarse alone  architecture/me_storefronts/me_storefront_resident_iran_01
+coarse alone  architecture/me_storefronts/me_storefront_resident_iran_02
+coarse alone  architecture/me_storefronts/me_storefront_resident_iran_03
+coarse alone  architecture/me_storefronts/me_storefront_rightopening_iraq01
+coarse alone  architecture/me_storefronts/me_storefront_rightopeningdoor_iran
+coarse alone  architecture/me_storefronts/me_storefront_twoopening_iraq01_wet
+coarse alone  architecture/me_storefronts/me_storefront_windoorsopening_iraq01
+coarse alone  architecture/me_storefronts/me_storefront_windoorsopening_iraq01_wet
+coarse alone  architecture/me_storefronts/me_storefront_windows_iraq01
+coarse alone  architecture/me_storefronts/me_storefront_windows_iraq01_wet
+coarse alone  architecture/me_storefronts/me_storefronts_largeopening_iraq01_destruction
+coarse alone  architecture/me_storefronts/me_storefronts_largeopening_iraq01_destruction_wet
+coarse alone  architecture/me_storefronts/me_storefronts_largeopening_iraq01_mp_destruction
+coarse alone  architecture/me_storefronts/me_storefronts_largeopeningbackcellaropening_01_destruction
+coarse alone  architecture/me_storefronts/me_storefronts_leftopening_01_destruction
+coarse alone  architecture/me_storefronts/me_storefronts_leftopeningbackcellaropening_01_destruction
+coarse alone  architecture/me_storefronts/me_storefronts_resident_iran_02_destruction
+coarse alone  architecture/me_storefronts/me_storefronts_rightopening_01_destruction
+coarse alone  architecture/me_storefronts/me_storefronts_rightopening_01_mp_destruction
+coarse alone  architecture/me_storefronts/me_storefronts_rightopeningbackcellaropening_01_destruction
+coarse alone  architecture/me_storefronts/me_storefronts_twoopening_iraq01_destruction
+coarse alone  architecture/me_storefronts/me_storefronts_twoopening_iraq01_mp_destruction
+coarse alone  architecture/me_storefronts/me_storefronts_twoopening_iraq_02_inside_destruction
+coarse alone  architecture/me_storefronts/me_storefronts_twoopeningbackcellaropening_01_destruction
+coarse alone  architecture/me_storefronts/me_storefronts_windoorsopening_01_destruction
+coarse alone  architecture/me_storefronts/me_storefronts_windoorsopening_01_mp_destruction
+coarse alone  architecture/me_storefronts/me_storefronts_windoorsopeningbackcellaropening_01_destruction
+coarse alone  architecture/me_storefrontsaddons/me_storefronts_narrowramp_01
+coarse alone  architecture/me_storefrontsaddons/me_storefronts_narrowrampwall_01
+coarse alone  architecture/me_storefrontsaddons/me_storefronts_wideramp_01
+coarse alone  architecture/me_storefrontsaddons/me_storefrontsroof_02
+coarse alone  architecture/me_storefrontsaddons/me_storefrontsroof_02_wet
+coarse alone  architecture/me_storefrontsaddons/me_storefrontsroof_03
+coarse alone  architecture/me_storefrontsaddons/me_storefrontsroof_03_wet
+coarse alone  architecture/me_storefrontsaddons/me_storefrontsstair_corner_01
+coarse alone  architecture/me_storefrontsaddons/me_storefrontsstair_narrow_01
+coarse alone  architecture/me_storefrontsaddons/me_storefrontsstair_small_01
+coarse alone  architecture/me_storefrontsaddons/me_storefrontswalkway_high_01
+coarse alone  architecture/modernfacade_01/modernfacade_01_c90_destruction
+coarse alone  architecture/modernfacade_01/modernfacade_01_s1024_destruction
+coarse alone  architecture/pariscanal/pariscanal_wallsegment_01
+coarse alone  architecture/pariscanal/pariscanal_wallsegment_01_8
+coarse alone  architecture/pariscanal/pariscanal_wallsegment_01_b
+coarse alone  architecture/pariscanal/pariscanal_wallsegment_01_b_8
+coarse alone  architecture/pariscanal/pariscanalembankment_01
+coarse alone  architecture/pariscanal/pariscanalembankment_01_static
+coarse alone  architecture/parisceiling_01/parisceiling_01_c45
+coarse alone  architecture/parisceiling_01/parisceiling_01_co135
+coarse alone  architecture/parisceiling_01/parisceiling_01_piecea
+coarse alone  architecture/parisfacade_01/parisfacade_01_c90_bd
+coarse alone  architecture/parisfacade_01/parisfacade_01_c90_bd_dynamic
+coarse alone  architecture/parisfacade_01/parisfacade_01_c90_sp
+coarse alone  architecture/parisfacade_01/parisfacade_01_s1024_bd
+coarse alone  architecture/parisfacade_01/parisfacade_01_s1024_bd_dynamic
+coarse alone  architecture/parisfacade_01/parisfacade_01_s1024_sp
+coarse alone  architecture/parisfacade_02/parisfacade_02_c45_bd
+coarse alone  architecture/parisfacade_02/parisfacade_02_c45_destruction2
+coarse alone  architecture/parisfacade_02/parisfacade_02_c45_sp
+coarse alone  architecture/parisfacade_02/parisfacade_02_c45_static
+coarse alone  architecture/parisfacade_02/parisfacade_02_c90_bd
+coarse alone  architecture/parisfacade_02/parisfacade_02_c90_destruction
+coarse alone  architecture/parisfacade_02/parisfacade_02_c90_sp
+coarse alone  architecture/parisfacade_02/parisfacade_02_s1024_bd
+coarse alone  architecture/parisfacade_02/parisfacade_02_s1024_destruction
+coarse alone  architecture/parisfacade_02/parisfacade_02_s1024_sp
+coarse alone  architecture/parisfacade_04/parisfacade04_c90_open_destruction
+coarse alone  architecture/parisfacade_04/parisfacade_04_c90_bd
+coarse alone  architecture/parisfacade_04/parisfacade_04_c90_destruction
+coarse alone  architecture/parisfacade_04/parisfacade_04_c90_sp
+coarse alone  architecture/parisfacade_04/parisfacade_04_co135_sp
+coarse alone  architecture/parisfacade_04/parisfacade_04_s1024_bd
+coarse alone  architecture/parisfacade_04/parisfacade_04_s1024_bd_dynamic
+coarse alone  architecture/parisfacade_04/parisfacade_04_s1024_destruction
+coarse alone  architecture/parisfacade_04/parisfacade_04_s1024_destruction_noclusterexplosion
+coarse alone  architecture/parisfacade_04/parisfacade_04_s1024_sp
+coarse alone  architecture/parispillar_01/parispillar_01
+coarse alone  architecture/parisstairwell_01/parisstairwell_door_01
+coarse alone  architecture/parisstairwell_01/parisstairwell_end
+coarse alone  architecture/parisstairwell_01/parisstairwell_facade_02_clean
+coarse alone  architecture/parisstairwell_01/parisstairwell_facade_02_destruction
+coarse alone  architecture/parisstorefront_01/parisstorefront_01_c90_closed_bd
+coarse alone  architecture/parisstorefront_01/parisstorefront_01_c90_roomruin
+coarse alone  architecture/parisstorefront_01/parisstorefront_01_cinemaentrance_01
+coarse alone  architecture/parisstorefront_01/parisstorefront_01_s1024_passage_a
+coarse alone  architecture/parisstorefront_01/parisstorefront_01_s1024_passage_a_corner
+coarse alone  architecture/parisstorefront_01/parisstorefront_01_s1024_passage_b
+coarse alone  architecture/parisstorefront_01/parisstorefront_01_s1024_passage_c
+coarse alone  architecture/parisstorefront_01/parisstorefront_01_s1024_passage_d
+coarse alone  architecture/parisstorefront_01/parisstorefront_01_s1024_passage_e
+coarse alone  architecture/parisstorefront_01/parisstorefront_01_s1024_passagegate
+coarse alone  architecture/parisstorefront_01/parisstorefront_01_s1024_passageintwall
+coarse alone  architecture/parisstorefront_01/parisstorefront_01_s1024_passageintwall_sp
+coarse alone  architecture/parisstorefront_01/parisstorefront_01_s1024_roomruin
+coarse alone  architecture/parisstorefront_01/parisstorefront_01_s1024_wall_01
+coarse alone  architecture/parisstorefront_01/parisstorefront_01_s512_wall_01
+coarse alone  architecture/parisstorefront_01/parisstorefront_01_subwayentrance_01
+coarse alone  architecture/parisstorefront_01/parisstorefront_01_subwayentrance_02
+coarse alone  architecture/parisstorefront_01/parisstorefront_01_subwayentrance_03
+coarse alone  architecture/parisstorefront_01/parisstorefront_01_subwayentrance_door_01
+coarse alone  architecture/parisstorefront_01/parisstorefront_01_subwayentrance_door_02
+coarse alone  architecture/parisstorefront_01/parisstorefront_01_windowgrating
+coarse alone  architecture/parisstorefront_01/parisstorefront_01_windowgrating_c90combined
+coarse alone  architecture/parisstorefront_01/parisstorefront_01_windowgrating_s1024combined
+coarse alone  architecture/refinery_01/refinery_stairs
+coarse alone  architecture/smallwallset/smallwall_01
+coarse alone  architecture/smallwallset/smallwall_02
+coarse alone  architecture/smallwallset/smallwall_03
+coarse alone  architecture/smallwallset/smallwall_04
+coarse alone  architecture/smallwallset/smallwall_05
+coarse alone  architecture/smallwallset/smallwall_stair_01
+coarse alone  architecture/smallwallset/smallwall_stair_02
+coarse alone  architecture/smallwallset/smallwall_stairwall_01
+coarse alone  architecture/smallwallset/smallwall_walkway_01
+coarse alone  architecture/smallwallset/smallwall_walkway_02
+coarse alone  architecture/smallwallset/smallwall_walkway_03
+coarse alone  architecture/smallwallset/smallwall_walkway_04
+coarse alone  architecture/smallwallset/smallwall_walkway_05
+coarse alone  architecture/smallwallset/smallwall_walkway_06
+coarse alone  architecture/stairs_01/stairs_01
+coarse alone  architecture/teheran_facade_01/teheran_facade_01_c90_destruction
+coarse alone  architecture/teheran_facade_01/teheran_facade_01_s1024_destruction
+coarse alone  architecture/teheran_facade_02/teheran_facade_02_s1024_destruction
+coarse alone  architecture/warehouse_system_01/i_balk_roof_64x64x1024
+coarse alone  architecture/warehouse_system_01/i_balk_roof_64x64x992
+coarse alone  architecture/warehouse_system_01/warehouse_baseplate_1024x1024
+coarse alone  architecture/warehouse_system_01/warehouse_baseplate_1024x1024x64
+coarse alone  architecture/warehouse_system_01/warehouse_baseplate_2048x2048
+coarse alone  architecture/warehouse_system_01/warehouse_baseplate_3072x4049
+coarse alone  architecture/warehouse_system_01/warehouse_door_01
+coarse alone  architecture/warehouse_system_01/warehouse_garageport_01
+coarse alone  architecture/warehouse_system_01/warehouse_innerwall_corner_floor_01
+coarse alone  architecture/warehouse_system_01/warehouse_metalpillar_floortoroof_32_02
+coarse alone  architecture/warehouse_system_01/warehouse_metalpillar_floortoroof_64_01
+coarse alone  architecture/warehouse_system_01/warehouse_metalpillar_floortoroof_64_02
+coarse alone  architecture/warehouse_system_01/warehouse_roofmetalsheet_01
+coarse alone  architecture/warehouse_system_01/warehouse_roofplate_1024
+coarse alone  architecture/warehouse_system_01/warehouse_steelbeam_c90
+coarse alone  architecture/warehouse_system_01/warehouse_steelbeam_roof
+coarse alone  architecture/warehouse_system_01/warehouse_wall_beamcluster_corner_plain
+coarse alone  architecture/warehouse_system_01/warehouse_wall_beamcluster_corner_windows_01
+coarse alone  architecture/warehouse_system_01/warehouse_wall_beamcluster_garageport_01
+coarse alone  architecture/warehouse_system_01/warehouse_wall_beamcluster_plain_01
+coarse alone  architecture/warehouse_system_01/warehouse_wall_beamcluster_windows_01
+coarse alone  architecture/warehouse_system_01/warehouse_wall_inner_corner_02
+coarse alone  architecture/warehouse_system_01/warehouse_wallpillar_01
+coarse alone  architecture/warehouse_system_01/warehouse_wallpillar_02_indoor
+coarse alone  architecture/warehouse_system_01/warehouse_wallpillar_03_indoor
+coarse alone  fx/meshparticles/props/debrispiles/meshp_debrispile_cardboard_02
+coarse alone  levels/coop_001/objects/pipe
+coarse alone  levels/coop_002/props/ceilinglight_spotlight
+coarse alone  levels/coop_002/props/centerpiece
+coarse alone  levels/coop_002/props/coop2office_01
+coarse alone  levels/coop_002/props/coop2office_02
+coarse alone  levels/coop_002/props/coopdoorgeneric_metal
+coarse alone  levels/coop_002/props/coopoffice_garagesluss
+coarse alone  levels/coop_002/props/coopoffice_sluss
+coarse alone  levels/coop_002/props/coopofficedoor
+coarse alone  levels/coop_002/props/coopofficedoorframe
+coarse alone  levels/coop_002/props/sidepiece
+coarse alone  levels/coop_002/props/spotlights2office
+coarse alone  levels/coop_002/props/spotlights6st
+coarse alone  levels/coop_002/props/spotlightsatrium01
+coarse alone  levels/coop_002/props/spotlightsatrium02
+coarse alone  levels/coop_002/props/spotlightsatriumroom
+coarse alone  levels/coop_002/props/spotlightscoop002_01
+coarse alone  levels/coop_002/props/spotlightscoop002_02
+coarse alone  levels/coop_002/whiteboxprops/breachedexterior
+coarse alone  levels/coop_003/props/bridgeroad_02
+coarse alone  levels/coop_003/props/canalextrapiece
+coarse alone  levels/coop_003/props/canalpart01
+coarse alone  levels/coop_003/props/coop003road_long
+coarse alone  levels/coop_003/props/coop003sidewalk_short
+coarse alone  levels/coop_003/props/coopcoplights
+coarse alone  levels/coop_003/props/embassypillar
+coarse alone  levels/coop_003/props/embassywall
+coarse alone  levels/coop_003/props/embassywallsmall
+coarse alone  levels/coop_003/props/embassywallstairs
+coarse alone  levels/coop_003/props/parisbridge01
+coarse alone  levels/coop_003/props/parisbridge_part01
+coarse alone  levels/coop_003/props/parisbridge_part02
+coarse alone  levels/coop_003/props/parisbridge_part03
+coarse alone  levels/coop_003/props/parisbridge_part04
+coarse alone  levels/coop_003/props/parisbridge_part05
+coarse alone  levels/coop_003/props/parisbridge_part06
+coarse alone  levels/coop_003/props/parisbridge_stairs
+coarse alone  levels/coop_003/props/parisbridgeroad01
+coarse alone  levels/coop_003/props/pariscanalbend01
+coarse alone  levels/coop_003/props/pariscanalbend02
+coarse alone  levels/coop_003/props/pariscanalbend03
+coarse alone  levels/coop_003/props/pariscanalbend04
+coarse alone  levels/coop_003/props/parisfacade_c90_coop_003
+coarse alone  levels/coop_003/props/parisfacade_coop_003
+coarse alone  levels/coop_003/props/parisroad01
+coarse alone  levels/coop_003/props/parisroad02
+coarse alone  levels/coop_003/props/parisroad03
+coarse alone  levels/coop_003/props/parisroad04
+coarse alone  levels/coop_003/props/parisroad05
+coarse alone  levels/coop_003/props/parisroad06
+coarse alone  levels/coop_003/props/parisroadcrossing
+coarse alone  levels/coop_003/props/parisstairwell_door_01_coop03
+coarse alone  levels/coop_003/props/roadtrees
+coarse alone  levels/coop_003/props/sewerlid_02
+coarse alone  levels/coop_003/props/sewerpipe_02
+coarse alone  levels/coop_003/props/sewerroom_03
+coarse alone  levels/coop_003/props/streetnarrow01
+coarse alone  levels/coop_003/props/streetnarrow02
+coarse alone  levels/coop_003/props/threefloorfacade_c90
+coarse alone  levels/coop_003/whiteboxprops/busstop
+coarse alone  levels/coop_003/whiteboxprops/intersection2
+coarse alone  levels/coop_003/whiteboxprops/road_02a
+coarse alone  levels/coop_003/whiteboxprops/stairs
+coarse alone  levels/coop_006/props/bridgesmall
+coarse alone  levels/coop_006/props/distantcar
+coarse alone  levels/coop_007/props/alleystair
+coarse alone  levels/coop_007/props/concretewall_01_coop_nodestruction
+coarse alone  levels/coop_007/props/extraspecial
+coarse alone  levels/coop_007/props/intersectionwider
+coarse alone  levels/coop_007/props/parking
+coarse alone  levels/coop_007/props/parkinglow
+coarse alone  levels/coop_007/props/roadblockcrack
+coarse alone  levels/coop_007/props/roadcracked
+coarse alone  levels/coop_007/props/roadcrater_coop007
+coarse alone  levels/coop_007/props/roaddistantcrack
+coarse alone  levels/coop_007/props/roadintersectionnarrow
+coarse alone  levels/coop_007/props/roadintersectionparkingcracked
+coarse alone  levels/coop_007/props/roadintersectionwide_cracked
+coarse alone  levels/coop_007/props/roadintersectionwider
+coarse alone  levels/coop_007/props/roadnarrowtree
+coarse alone  levels/coop_007/props/roadwide_cracked
+coarse alone  levels/coop_007/props/roadwider
+coarse alone  levels/coop_007/props/roadwidewalkwaycracked
+coarse alone  levels/coop_007/props/rubblepile
+coarse alone  levels/coop_007/props/sidewalkcracked
+coarse alone  levels/coop_007/props/soccerfieldfield
+coarse alone  levels/coop_007/props/stadiumparking
+coarse alone  levels/coop_009/architecture/bridgeoverpass
+coarse alone  levels/coop_009/architecture/cellar_big/apartment
+coarse alone  levels/coop_009/architecture/cellar_big/cellar_big02
+coarse alone  levels/coop_009/architecture/cellar_big/cellargaragedoor01
+coarse alone  levels/coop_009/architecture/cellar_big/cellarmiddle
+coarse alone  levels/coop_009/architecture/cellar_big/garage_coop009
+coarse alone  levels/coop_009/architecture/cellar_big/garageinnerdoor01
+coarse alone  levels/coop_009/architecture/cellar_big/garageinnerdoor01frame
+coarse alone  levels/coop_009/architecture/cellar_big/hallway
+coarse alone  levels/coop_009/architecture/cellar_big/vip_window01
+coarse alone  levels/coop_009/architecture/cellar_big/vip_window02
+coarse alone  levels/coop_009/architecture/cellar_big/windowgrid01
+coarse alone  levels/coop_009/architecture/coverplate_01
+coarse alone  levels/coop_009/architecture/curve
+coarse alone  levels/coop_009/architecture/curve_first
+coarse alone  levels/coop_009/architecture/curvecollisionhack
+coarse alone  levels/coop_009/architecture/dig
+coarse alone  levels/coop_009/architecture/financebuilding
+coarse alone  levels/coop_009/architecture/financebuilding_window
+coarse alone  levels/coop_009/architecture/financebuilding_windowdoor
+coarse alone  levels/coop_009/architecture/intersection
+coarse alone  levels/coop_009/architecture/metalroof_coop009
+coarse alone  levels/coop_009/architecture/metalsupport_coop009
+coarse alone  levels/coop_009/architecture/rollupdoor
+coarse alone  levels/coop_009/architecture/square
+coarse alone  levels/coop_009/props/coop009_me_storefront_door
+coarse alone  levels/coop_009/props/metaldoor_01b
+coarse alone  levels/coop_009/props/oildrumexplodesupernova
+coarse alone  levels/coop_009/props/sofa
+coarse alone  levels/coop_009/props/woodengate_frame
+coarse alone  levels/coop_010/props/coop010_officemini
+coarse alone  levels/coop_010/props/scaffoldingsmall_01
+coarse alone  levels/coop_010/props/scaffoldingsmall_plate
+coarse alone  levels/coop_010/props/spotlightscoop010
+coarse alone  levels/coop_010/props/tarp_13m
+coarse alone  levels/coop_010/props/ticketcorridor
+coarse alone  levels/coop_010/props/tickethall_01
+coarse alone  levels/coop_010/props/tickethall_booth
+coarse alone  levels/coop_010/props/tickethall_roofset
+coarse alone  levels/coop_010/props/tickethall_shaft
+coarse alone  levels/coop_010/props/whinerhank_01
+coarse alone  levels/coop_010/props/whinerhank_02
+coarse alone  levels/coop_010/props/whinerhank_03
+coarse alone  levels/mp_001/architecture/hotel/hotel_nodestruction
+coarse alone  levels/mp_001/props/me_garageclosed_mp001
+coarse alone  levels/mp_001/props/me_garagelarge_mp001
+coarse alone  levels/mp_001/props/mp001_occluderwall/mp001_occluderwall_01
+coarse alone  levels/mp_001/props/mp001_signadgiganticdestruction
+coarse alone  levels/mp_001/props/mp001_signadgigantichangingdestruction
+coarse alone  levels/mp_001/props/mp001_stair_custom/mp001_stair_custom_01
+coarse alone  levels/mp_001/props/mp001_stair_custom/mp001_stair_custom_02
+coarse alone  levels/mp_001/props/mp001_stair_custom/mp001_stair_custom_03
+coarse alone  levels/mp_001/props/mp001_stair_custom/mp001_stair_custom_04
+coarse alone  levels/mp_001/props/mp001_walkway/mp001_walkway_01
+coarse alone  levels/mp_001/props/mp001_walkway/mp001_walkway_02
+coarse alone  levels/mp_001/props/mp001_walkway/mp001_walkway_03
+coarse alone  levels/mp_001/props/mp001_walkway/mp001_walkway_04
+coarse alone  levels/mp_001/props/mp001_walkway/mp001_walkway_05
+coarse alone  levels/mp_001/props/mp001_walkway/mp001_walkway_06
+coarse alone  levels/mp_001/props/mp001_walkway/mp001_walkway_07
+coarse alone  levels/mp_001/props/mp001_walkway/mp001_walkway_08
+coarse alone  levels/mp_001/props/mp001_walkway/mp001_walkway_10
+coarse alone  levels/mp_001/props/roads/mp001road_custom
+coarse alone  levels/mp_003/props/hb01_12degright01
+coarse alone  levels/mp_003/props/hb01_12degslipway01
+coarse alone  levels/mp_003/props/hb01_6degleft01
+coarse alone  levels/mp_003/props/hb01_6degslipway01
+coarse alone  levels/mp_003/props/hb01_splitslipway03
+coarse alone  levels/mp_003/props/hb01_straight01
+coarse alone  levels/mp_003/props/hb_straighttunnel01
+coarse alone  levels/mp_003/props/mp003_concretebrickbox_custom_01
+coarse alone  levels/mp_003/props/mp003_concretebrickboxlong
+coarse alone  levels/mp_003/props/mp_003_buildingblock_corner
+coarse alone  levels/mp_003/props/mp_003_buildingblock_straight
+coarse alone  levels/mp_003/props/mp_003_concretebrickbox
+coarse alone  levels/mp_003/props/mp_003_ground_01
+coarse alone  levels/mp_003/props/mp_003_pavementcorner
+coarse alone  levels/mp_003/props/mp_003_pavementstraight
+coarse alone  levels/mp_003/props/mp_003_pavementstraightlong
+coarse alone  levels/mp_007/props/mp_07_smallwall_walkway_custom_01
+coarse alone  levels/mp_011/objects/mp011_backdropesplanade_02
+coarse alone  levels/mp_013/props/mp013_helipad/mp013_helipad
+coarse alone  levels/mp_013/props/mp013_helipad_interior
+coarse alone  levels/mp_013/props/mp013_hugecliff
+coarse alone  levels/mp_013/props/mp013_rock03
+coarse alone  levels/mp_013/props/mp013_rock07
+coarse alone  levels/mp_013/props/mp013_tunnel_01_pillar
+coarse alone  levels/mp_013/props/mp013_tunnel_01_sidetunnel_a
+coarse alone  levels/mp_013/props/mp013_tunnel_01_sidetunnel_b
+coarse alone  levels/mp_013/props/mp013_tunnelmountaincap
+coarse alone  levels/mp_013/props/tunnel/mp013_tunnelbendlong
+coarse alone  levels/mp_013/props/tunnel/mp013_tunnelbox
+coarse alone  levels/mp_013/props/tunnel/mp013_tunnelpillarbase
+coarse alone  levels/mp_013/props/tunnel/mp013_tunnelroom
+coarse alone  levels/mp_017/objects/concrete_platform_mp017
+coarse alone  levels/mp_017/objects/grating
+coarse alone  levels/mp_017/objects/harborblock/harborblock_concretestrip_1024
+coarse alone  levels/mp_017/objects/harborblock/harborblock_concretestrip_4096
+coarse alone  levels/mp_017/objects/harborblock/harborblock_concretestrip_8192
+coarse alone  levels/mp_017/objects/harborblock/harborblock_side_1024_512_corner
+coarse alone  levels/mp_017/objects/harborblock/harborblock_side_45d_1024
+coarse alone  levels/mp_017/objects/signcardboard_canals_01/signcardboard_canals_01
+coarse alone  levels/mp_subway/objects/financialwall_01/financialwall_01
+coarse alone  levels/mp_subway/objects/ground/groundplane_01
+coarse alone  levels/mp_subway/objects/ground/groundplane_02
+coarse alone  levels/mp_subway/objects/lakeedge/edge_c10m
+coarse alone  levels/mp_subway/objects/lakeedge/edge_c40m
+coarse alone  levels/mp_subway/objects/lakeedge/edge_pond
+coarse alone  levels/mp_subway/objects/lakeedge/edge_s10m
+coarse alone  levels/mp_subway/objects/mp_subway_buildingblock_corner
+coarse alone  levels/mp_subway/objects/mp_subway_buildingblock_straight
+coarse alone  levels/mp_subway/objects/parkentrance/brokenstair_01
+coarse alone  levels/mp_subway/objects/parkentrance/debris_01
+coarse alone  levels/mp_subway/objects/parkentrance/debris_02
+coarse alone  levels/mp_subway/objects/parkentrance/parkentranced_piece01
+coarse alone  levels/mp_subway/objects/parkentrance/parkentranceundestroyed
+coarse alone  levels/mp_subway/objects/parkentrance/ped_01
+coarse alone  levels/mp_subway/objects/parkentrance/ped_02
+coarse alone  levels/mp_subway/objects/parkentrance/ped_03
+coarse alone  levels/mp_subway/objects/parkentrance/ped_04
+coarse alone  levels/mp_subway/objects/parkentrance/ped_05
+coarse alone  levels/mp_subway/objects/parkentrance/tilepile_01
+coarse alone  levels/mp_subway/objects/parkentrance/tilepile_03
+coarse alone  levels/mp_subway/objects/parkentrance/tilepile_06
+coarse alone  levels/mp_subway/objects/plaza_cornerstairtile_01
+coarse alone  levels/mp_subway/objects/plaza_stairtile_01_main
+coarse alone  levels/mp_subway/objects/road/p_4w
+coarse alone  levels/mp_subway/objects/road/p_sq
+coarse alone  levels/mp_subway/objects/road/p_sq_noenligten
+coarse alone  levels/mp_subway/objects/road/p_xlsp
+coarse alone  levels/mp_subway/objects/road/padol_sp
+coarse alone  levels/mp_subway/objects/road/pador_sp
+coarse alone  levels/mp_subway/objects/road/rnc_sp
+coarse alone  levels/mp_subway/objects/road/rs_sq
+coarse alone  levels/mp_subway/objects/road/rs_sq_gutter
+coarse alone  levels/mp_subway/objects/road/rs_sq_leveled
+coarse alone  levels/mp_subway/objects/road/rs_sq_variation
+coarse alone  levels/mp_subway/objects/road/rw_n
+coarse alone  levels/mp_subway/objects/road/rw_n2_asphalt
+coarse alone  levels/mp_subway/objects/road/rw_n_variation02
+coarse alone  levels/mp_subway/objects/road/rw_n_variation05
+coarse alone  levels/mp_subway/objects/road/rwasphalt_n
+coarse alone  levels/mp_subway/objects/road/rwasphalt_n_short
+coarse alone  levels/mp_subway/objects/road/rwc_sp
+coarse alone  levels/mp_subway/objects/road/rwt4w_n
+coarse alone  levels/mp_subway/objects/road/rwts_w
+coarse alone  levels/mp_subway/objects/road/rwtsasphalt_n
+coarse alone  levels/mp_subway/objects/road/rwtsasphalt_n2
+coarse alone  levels/mp_subway/objects/road/rwx3_n_right_02
+coarse alone  levels/mp_subway/objects/road/rwx3asphalt_n_right_02
+coarse alone  levels/mp_subway/objects/road/rwx3r_w
+coarse alone  levels/mp_subway/objects/road/rwx4w_nw
+coarse alone  levels/mp_subway/objects/road/rwx6w_n
+coarse alone  levels/mp_subway/objects/road/s2_00ww_medium
+coarse alone  levels/mp_subway/objects/road/x3_00ww_90n
+coarse alone  levels/mp_subway/objects/servicetunnel/servicetunnel_broken
+coarse alone  levels/mp_subway/objects/simplefountain/simplefountain_01
+coarse alone  levels/mp_subway/objects/sub_tunnel_end01
+coarse alone  levels/mp_subway/objects/sub_tunnel_end02
+coarse alone  levels/mp_subway/objects/subway/platform/sub_tunnel_stairs_03
+coarse alone  levels/mp_subway/objects/subway/platform/sub_tunnel_wall_01
+coarse alone  levels/mp_subway/objects/subway/props/pillar
+coarse alone  levels/mp_subway/objects/subway/props/pillarpiece_01
+coarse alone  levels/mp_subway/objects/subway/props/pillarpiece_02
+coarse alone  levels/mp_subway/objects/subway/props/pillarsingle
+coarse alone  levels/mp_subway/objects/subway/sidepillar
+coarse alone  levels/mp_subway/objects/subway/sidepillar02
+coarse alone  levels/mp_subway/objects/subway/sub_ticketbooth_01_wall_01_destruction
+coarse alone  levels/mp_subway/objects/subway/sub_tickethall_01
+coarse alone  levels/mp_subway/objects/subway/sub_tickethall_01_ceiling
+coarse alone  levels/mp_subway/objects/subway/sub_tickethall_01_wall_01_destruction
+coarse alone  levels/mp_subway/objects/subway/sub_tickethall_01_wall_02_destruction
+coarse alone  levels/mp_subway/objects/subway/sub_tickethall_booth_exterior
+coarse alone  levels/mp_subway/objects/subway/sub_tickethall_booth_interior
+coarse alone  levels/mp_subway/objects/subway/sub_tickethall_border_01
+coarse alone  levels/mp_subway/objects/subway/sub_tickethall_border_02
+coarse alone  levels/mp_subway/objects/subway/sub_tickethall_pillar_01
+coarse alone  levels/mp_subway/objects/subway/sub_tickethall_shopframe_01
+coarse alone  levels/mp_subway/objects/subway/sub_tickethall_shopwall_01
+coarse alone  levels/mp_subway/objects/subway/sub_tickethall_shopwall_02
+coarse alone  levels/mp_subway/objects/subway/sub_tickethall_shopwall_03
+coarse alone  levels/mp_subway/objects/subway/sub_tickethall_shopwall_04
+coarse alone  levels/mp_subway/objects/subway/sub_tunnel_beam_01
+coarse alone  levels/mp_subway/objects/subway/sub_tunnel_entrance_01
+coarse alone  levels/mp_subway/objects/subway/sub_tunnel_entrance_02
+coarse alone  levels/mp_subway/objects/subway/sub_tunnel_rooms_01
+coarse alone  levels/mp_subway/objects/subway/sub_tunnel_rooms_01_wall_01_destruction
+coarse alone  levels/mp_subway/objects/subway/sub_tunnel_rooms_02
+coarse alone  levels/mp_subway/objects/subway/sub_tunnel_rooms_02_walls_01_destruction
+coarse alone  levels/mp_subway/objects/subway/sub_tunnel_rooms_03
+coarse alone  levels/mp_subway/objects/subway/tunnel/connector
+coarse alone  levels/mp_subway/objects/subway/tunnel/subway_left_tunnel_part_01
+coarse alone  levels/mp_subway/objects/subway/tunnel/subway_left_tunnel_part_02
+coarse alone  levels/mp_subway/objects/subway/tunnel/subway_left_tunnel_part_03
+coarse alone  levels/mp_subway/objects/subway/tunnel/subway_left_tunnel_part_04
+coarse alone  levels/mp_subway/objects/subway/tunnel/tunnel_part2
+coarse alone  levels/mp_subway/objects/subway/tunnel/tunnel_part3
+coarse alone  levels/mp_subway/objects/subway/tunnel/tunnel_part4
+coarse alone  levels/sp_bank/architecture/bank_interior/bank_b_cornerfront_destruction
+coarse alone  levels/sp_bank/architecture/bank_interior/bank_b_cornerfrontwindows
+coarse alone  levels/sp_bank/architecture/bank_interior/bank_b_entrance_destruction
+coarse alone  levels/sp_bank/architecture/bank_interior/bank_b_staircenter
+coarse alone  levels/sp_bank/architecture/bank_interior/bank_b_wall1
+coarse alone  levels/sp_bank/architecture/bank_interior/bank_b_wall2
+coarse alone  levels/sp_bank/architecture/bank_interior/bank_b_wall3
+coarse alone  levels/sp_bank/architecture/bank_interior/bank_depositefloor
+coarse alone  levels/sp_bank/architecture/bank_interior/bank_depositeroom
+coarse alone  levels/sp_bank/architecture/bank_interior/bank_vaultlarge
+coarse alone  levels/sp_bank/architecture/bank_interior/bank_vaultroom
+coarse alone  levels/sp_bank/architecture/bank_interior/bank_vaultsmall
+coarse alone  levels/sp_bank/architecture/bank_interior/elevatordoor
+coarse alone  levels/sp_bank/architecture/bridgeaccesstunnel_01
+coarse alone  levels/sp_bank/architecture/cellar_stairway_02
+coarse alone  levels/sp_bank/architecture/corridor/corridor_01
+coarse alone  levels/sp_bank/architecture/corridor/corridor_02
+coarse alone  levels/sp_bank/architecture/corridor/corridor_03
+coarse alone  levels/sp_bank/architecture/corridor/corridor_04
+coarse alone  levels/sp_bank/architecture/corridor/corridor_05
+coarse alone  levels/sp_bank/architecture/corridor/corridor_06
+coarse alone  levels/sp_bank/architecture/corridor/corridor_07
+coarse alone  levels/sp_bank/architecture/corridor/corridor_08
+coarse alone  levels/sp_bank/architecture/electricpolehuge_01/electricpolehuge_01
+coarse alone  levels/sp_bank/architecture/maintanencehouse_01
+coarse alone  levels/sp_bank/architecture/mod/cellar_corridor_doors
+coarse alone  levels/sp_bank/architecture/mod/cellar_corridor_out
+coarse alone  levels/sp_bank/architecture/mod/cellar_stairwayfloor_01
+coarse alone  levels/sp_bank/architecture/mod/mod_fasad_09
+coarse alone  levels/sp_bank/architecture/plaza/plaza_centertile_01_main
+coarse alone  levels/sp_bank/architecture/plaza/plaza_fenceshort_01_main
+coarse alone  levels/sp_bank/architecture/plaza/plaza_fenceshortend_01_main
+coarse alone  levels/sp_bank/architecture/plaza/plaza_fenceshortendright_01_main
+coarse alone  levels/sp_bank/architecture/plaza/plaza_fountainbigcostom_01
+coarse alone  levels/sp_bank/architecture/plaza/plaza_stairtile_01_main
+coarse alone  levels/sp_bank/architecture/plaza/plazasidetile45_01_main
+coarse alone  levels/sp_bank/architecture/plazacombined/plazacombined
+coarse alone  levels/sp_bank/architecture/trench/trench_main
+coarse alone  levels/sp_bank/architecture/win_night/win_night_01
+coarse alone  levels/sp_bank/architecture/win_night/win_night_02
+coarse alone  levels/sp_bank/architecture/win_night/win_night_03
+coarse alone  levels/sp_bank/architecture/win_night/win_night_04
+coarse alone  levels/sp_bank/props/bathroommirror01
+coarse alone  levels/sp_bank/props/vault_wall
+coarse alone  levels/sp_earthquake/architecture/breach/breach
+coarse alone  levels/sp_earthquake/architecture/breach/breach_sniper
+coarse alone  levels/sp_earthquake/architecture/cellar/cellarprop_pipes
+coarse alone  levels/sp_earthquake/architecture/cellar/cellarprop_pipes10
+coarse alone  levels/sp_earthquake/architecture/cellar/cellarprop_pipes11
+coarse alone  levels/sp_earthquake/architecture/cellar/cellarprop_pipes12
+coarse alone  levels/sp_earthquake/architecture/cellar/cellarprop_pipes2
+coarse alone  levels/sp_earthquake/architecture/cellar/cellarprop_pipes3
+coarse alone  levels/sp_earthquake/architecture/cellar/cellarprop_pipes4
+coarse alone  levels/sp_earthquake/architecture/cellar/cellarprop_pipes5
+coarse alone  levels/sp_earthquake/architecture/cellar/cellarprop_pipes7
+coarse alone  levels/sp_earthquake/architecture/cellar/cellarprop_pipes8
+coarse alone  levels/sp_earthquake/architecture/cellar/cellarprop_pipes9
+coarse alone  levels/sp_earthquake/architecture/cellar/cellarprop_pipes_06
+coarse alone  levels/sp_earthquake/architecture/cellar/cellarprop_shelves
+coarse alone  levels/sp_earthquake/architecture/cellar/cellarroom
+coarse alone  levels/sp_earthquake/architecture/cellar/cellarroomprop
+coarse alone  levels/sp_earthquake/architecture/eq_pieces/eqbrokentarmac_01
+coarse alone  levels/sp_earthquake/architecture/eq_pieces/eqpiececurb_main
+coarse alone  levels/sp_earthquake/architecture/eq_pieces/eqpiecedouble_main
+coarse alone  levels/sp_earthquake/architecture/eq_pieces/eqpiecedoubleshort
+coarse alone  levels/sp_earthquake/architecture/hotel/hotel
+coarse alone  levels/sp_earthquake/architecture/hotel_ruin_sp_earthquake2
+coarse alone  levels/sp_earthquake/architecture/largebuilding/largebuilding_floor01
+coarse alone  levels/sp_earthquake/architecture/largebuilding/largebuilding_stair1
+coarse alone  levels/sp_earthquake/architecture/largebuilding/largebuilding_stair2
+coarse alone  levels/sp_earthquake/architecture/largebuilding/largebuilding_w_garagenew
+coarse alone  levels/sp_earthquake/architecture/parkingdivider/parkingdivider02
+coarse alone  levels/sp_earthquake/props/invisiblewalleq1/invisiblewalleq1
+coarse alone  levels/sp_earthquake/props/lightcone/lightcone_03_col_on
+coarse alone  levels/sp_earthquake2/architecture/buslamp/buslamp_01
+coarse alone  levels/sp_earthquake2/architecture/middleeasterngatebig_collision/middleeasterngatebig_collision
+coarse alone  levels/sp_finale/architecture/office/office01
+coarse alone  levels/sp_finale/architecture/office02/office2
+coarse alone  levels/sp_finale/architecture/office02/officecorner2
+coarse alone  levels/sp_finale/architecture/office02/officecorner3
+coarse alone  levels/sp_finale/architecture/office02/officecorner4
+coarse alone  levels/sp_finale/architecture/railroad/railtracks
+coarse alone  levels/sp_finale/architecture/sewersystem/sewer_3way
+coarse alone  levels/sp_finale/architecture/sewersystem/sewer_3waydeep
+coarse alone  levels/sp_finale/architecture/sewersystem/sewer_4waydeep
+coarse alone  levels/sp_finale/architecture/sewersystem/sewer_4waydeepend
+coarse alone  levels/sp_finale/architecture/sewersystem/sewer_corner
+coarse alone  levels/sp_finale/architecture/sewersystem/sewer_cornerdeep
+coarse alone  levels/sp_finale/architecture/sewersystem/sewer_endcap
+coarse alone  levels/sp_finale/architecture/sewersystem/sewer_raised
+coarse alone  levels/sp_finale/architecture/sewersystem/sewer_raiseddoor
+coarse alone  levels/sp_finale/architecture/sewersystem/sewer_raisedstart
+coarse alone  levels/sp_finale/architecture/sewersystem/sewer_straight
+coarse alone  levels/sp_finale/architecture/tunnel01/tunnel
+coarse alone  levels/sp_finale/architecture/warehouse/warehouse
+coarse alone  levels/sp_finale/architecture/warehouse/warehouse02
+coarse alone  levels/sp_finale/architecture/warehouse/warehouse_finale
+coarse alone  levels/sp_finale/architecture/warehouse/warehousecorner
+coarse alone  levels/sp_finale/architecture/warehouse/warehousecorner02
+coarse alone  levels/sp_finale/architecture/warehouse/warehouseshort01
+coarse alone  levels/sp_finale/architecture/warehouse/warehousewindow01_finale
+coarse alone  levels/sp_finale/objects/tl_light_01
+coarse alone  levels/sp_finale/objects/tl_walk_stop_f_nyc_01
+coarse alone  levels/sp_jet/areas/airfield_ground
+coarse alone  levels/sp_jet/areas/airportgate_segment_01
+coarse alone  levels/sp_jet/areas/antiair_groundplate_small
+coarse alone  levels/sp_jet/areas/building_01
+coarse alone  levels/sp_jet/areas/building_02
+coarse alone  levels/sp_jet/areas/building_03
+coarse alone  levels/sp_jet/areas/building_04
+coarse alone  levels/sp_jet/areas/building_05
+coarse alone  levels/sp_jet/areas/building_06
+coarse alone  levels/sp_jet/areas/building_07
+coarse alone  levels/sp_jet/areas/building_08
+coarse alone  levels/sp_jet/areas/building_09
+coarse alone  levels/sp_jet/areas/building_airport_main
+coarse alone  levels/sp_jet/areas/building_airport_mall
+coarse alone  levels/sp_jet/areas/building_airportbuilding_01
+coarse alone  levels/sp_jet/areas/building_airportbuilding_02
+coarse alone  levels/sp_jet/areas/building_airportbuilding_03
+coarse alone  levels/sp_jet/areas/building_control_tower
+coarse alone  levels/sp_jet/areas/building_radartower
+coarse alone  levels/sp_jet/areas/building_radartower_radar
+coarse alone  levels/sp_jet/areas/container_blue
+coarse alone  levels/sp_jet/areas/container_red
+coarse alone  levels/sp_jet/areas/fuel_truck_civilian
+coarse alone  levels/sp_jet/areas/fuel_truck_military
+coarse alone  levels/sp_jet/areas/gatebridge_01
+coarse alone  levels/sp_jet/areas/hangar_01
+coarse alone  levels/sp_jet/areas/hind_01
+coarse alone  levels/sp_jet/areas/large_hangar_01
+coarse alone  levels/sp_jet/areas/largecrate
+coarse alone  levels/sp_jet/areas/missilerack
+coarse alone  levels/sp_jet/areas/oil_cistern_01
+coarse alone  levels/sp_jet/areas/props/lightcone_01
+coarse alone  levels/sp_jet/areas/props/nimizcarrierisland_radar
+coarse alone  levels/sp_jet/areas/props/us_carrier
+coarse alone  levels/sp_jet/areas/props/us_carrier_blastshield
+coarse alone  levels/sp_jet/areas/props/us_carrier_interior_01_01
+coarse alone  levels/sp_jet/areas/props/us_carrier_interior_01_02
+coarse alone  levels/sp_jet/areas/props/us_carrier_interior_01_03
+coarse alone  levels/sp_jet/areas/props/us_carrier_interior_01_04
+coarse alone  levels/sp_jet/areas/props/us_carrier_interior_01_05
+coarse alone  levels/sp_jet/areas/radar_truck_01
+coarse alone  levels/sp_jet/areas/radar_truck_01_radar
+coarse alone  levels/sp_jet/areas/small_hangar01
+coarse alone  levels/sp_jet/areas/small_hangar02
+coarse alone  levels/sp_jet/areas/smallcrate
+coarse alone  levels/sp_jet/planebase
+coarse alone  levels/sp_jet/props/civiliancar_03_backdrop_copy
+coarse alone  levels/sp_new_york/architecture/interrogationroom/interrogationroom
+coarse alone  levels/sp_new_york/architecture/interrogationroom/ir_chairclosed
+coarse alone  levels/sp_new_york/architecture/interrogationroom/ir_chairopen
+coarse alone  levels/sp_new_york/architecture/interrogationroom/ir_doorframe
+coarse alone  levels/sp_new_york/architecture/interrogationroom/ir_radiator
+coarse alone  levels/sp_new_york/architecture/interrogationroom/ir_tabledown
+coarse alone  levels/sp_new_york/architecture/interrogationroom/ir_tableup
+coarse alone  levels/sp_new_york/architecture/interrogationroom/ir_window_large
+coarse alone  levels/sp_new_york/architecture/interrogationroom/ir_window_medium
+coarse alone  levels/sp_new_york/architecture/interrogationroom/ir_window_small
+coarse alone  levels/sp_new_york/architecture/interrogationroom/ir_window_xlarge
+coarse alone  levels/sp_new_york/architecture/interrogationroom/ir_windowshelf
+coarse alone  levels/sp_new_york/architecture/roads/ny_road_man_07
+coarse alone  levels/sp_new_york/architecture/roads/ny_road_man_08
+coarse alone  levels/sp_new_york/architecture/roads/ny_road_man_09
+coarse alone  levels/sp_new_york/architecture/roads/ny_road_man_13
+coarse alone  levels/sp_new_york/architecture/roads/usa_road
+coarse alone  levels/sp_paris/architecture/elevatedmetro/elevatedmetrostairs_01
+coarse alone  levels/sp_paris/architecture/elevatedmetro/elevatedmetrostation_01
+coarse alone  levels/sp_paris/architecture/elevatedmetro/pillar_02
+coarse alone  levels/sp_paris/architecture/office/office_01
+coarse alone  levels/sp_paris/architecture/office/office_02
+coarse alone  levels/sp_paris/architecture/office/office_sluice_01
+coarse alone  levels/sp_paris/architecture/stockmarket/stockexchange_01_screens_01
+coarse alone  levels/sp_paris/architecture/stockmarket/stockexcorridor_01
+coarse alone  levels/sp_paris/architecture/streets/garageroad_01
+coarse alone  levels/sp_paris/architecture/streets/heatroad_01
+coarse alone  levels/sp_paris/architecture/streets/heatroad_02
+coarse alone  levels/sp_paris/architecture/streets/heatroad_03
+coarse alone  levels/sp_paris/architecture/streets/metrostreet_01
+coarse alone  levels/sp_paris/architecture/streets/railintersection_01
+coarse alone  levels/sp_paris/architecture/streets/railintersection_02
+coarse alone  levels/sp_paris/architecture/streets/roadslope_01
+coarse alone  levels/sp_paris/bridgeparis_01/bridgeparisrail_01
+coarse alone  levels/sp_paris/decals/grating_01
+coarse alone  levels/sp_paris/decals/manhole_01
+coarse alone  levels/sp_paris/decals/manhole_02
+coarse alone  levels/sp_paris/decals/panel_01
+coarse alone  levels/sp_paris/decals/panel_02
+coarse alone  levels/sp_paris/decals/treegrating_01
+coarse alone  levels/sp_paris/financeinstitute/financeinstitute_wallpart2
+coarse alone  levels/sp_paris/financeinstitute/spotlightsatrium02_sp_paris
+coarse alone  levels/sp_paris/garageentrance01/garagepillar02
+coarse alone  levels/sp_paris/lobbysluice_001/lobby_01
+coarse alone  levels/sp_paris/lobbysluice_001/lobbycloseddoor01
+coarse alone  levels/sp_paris/lobbysluice_001/lobbyrail01
+coarse alone  levels/sp_paris/lobbysluice_001/lobbyrail02
+coarse alone  levels/sp_paris/lobbysluice_001/lobbyrail03
+coarse alone  levels/sp_paris/lobbysluice_001/lobbywoodpart01
+coarse alone  levels/sp_paris/props/doorparis_01_doorleft
+coarse alone  levels/sp_paris/props/doorparis_01_doorright
+coarse alone  levels/sp_paris/props/doorparis_01_frame
+coarse alone  levels/sp_paris/traidingfloorcollisioncube/tradingfloorlamptop
+coarse alone  levels/sp_paris/traidingfloorcollisioncube/traidingfloorcollisioncube
+coarse alone  levels/sp_paris/tunnelparis_01/tunnelparis_a_01
+coarse alone  levels/sp_paris/tunnelparis_01/tunnelparis_b_01
+coarse alone  levels/sp_paris/tunnelparis_01/tunnelparis_c_01
+coarse alone  levels/sp_paris/tunnelparis_01/tunnelparis_d_01
+coarse alone  levels/sp_paris/tunnelparis_01/tunnelparis_e_01
+coarse alone  levels/sp_paris/tunnelparis_01/tunnelparismark_01
+coarse alone  levels/sp_paris/tunnelparis_01/tunnelparispillar_01
+coarse alone  levels/sp_sniper/architecture/baziraparments_01/bazirapartments_01
+coarse alone  levels/sp_sniper/architecture/baziraparments_01/me_storepropsgaragedoorpart_01_animate
+coarse alone  levels/sp_sniper/architecture/building_destroyed_01/building01_facadeback
+coarse alone  levels/sp_sniper/architecture/building_destroyed_01/building01_facadefront
+coarse alone  levels/sp_sniper/architecture/building_destroyed_01/building01a_facadeback
+coarse alone  levels/sp_sniper/architecture/building_destroyed_01/building01a_facadefront
+coarse alone  levels/sp_sniper/architecture/building_destroyed_01/room_01
+coarse alone  levels/sp_sniper/architecture/mall_01/mall_01_storefront_02
+coarse alone  levels/sp_sniper/architecture/sniperhotel_01/sniperhotel_01_main
+coarse alone  levels/sp_sniper/architecture/sniperhotel_01/sniperhotel_01_storefront
+coarse alone  levels/sp_sniper/architecture/warehouse01_details_01
+coarse alone  levels/sp_sniper/architecture/warehouse01_pillar_01
+coarse alone  levels/sp_sniper/props/pillar_nodes_01
+coarse alone  levels/sp_sniper/props/sp_sniper_manhole_01
+coarse alone  levels/sp_sniper/sewer01/roadsewer_01
+coarse alone  levels/sp_sniper/sewer01/sewerlid01
+coarse alone  levels/sp_tank/props/backdrop_sleepers_pile
+coarse alone  levels/sp_tank/props/backdrop_tractor
+coarse alone  levels/sp_tank/props/backdrop_wall_01
+coarse alone  levels/sp_tank/props/backdrop_wall_01_clustered
+coarse alone  levels/sp_tank/props/backdrop_wall_01_long
+coarse alone  levels/sp_tank/props/backdrop_wall_02_long
+coarse alone  levels/sp_tank/props/backdrop_watertower
+coarse alone  levels/sp_tank/props/highwaybridgewall_01
+coarse alone  levels/sp_tank/props/highwayofdeathwrecks_01
+coarse alone  levels/sp_tank/props/lcac/lcac_static
+coarse alone  levels/sp_tank/props/stationfloor_01
+coarse alone  levels/sp_tank/props/suburbancluster/subcluster_construction_02
+coarse alone  levels/sp_valley/props/small_rocks
+coarse alone  levels/sp_villa/architecture/gardenmonumentdestruin/gardenmonumentdestruin
+coarse alone  levels/sp_villa/architecture/villa/light_01_medium
+coarse alone  levels/sp_villa/architecture/villa/light_01_small
+coarse alone  levels/sp_villa/architecture/villa/pillarbase_01
+coarse alone  levels/sp_villa/architecture/villa/pillarbase_01_spsniper
+coarse alone  levels/sp_villa/architecture/villa/pillarmiddle_01
+coarse alone  levels/sp_villa/architecture/villa/vent_01_128
+coarse alone  levels/sp_villa/architecture/villa/windowbars_01
+coarse alone  levels/sp_villa/props/culvert_01
+coarse alone  levels/sp_villa/props/furniture/dresserlong_01
+coarse alone  levels/sp_villa/props/furniture/dressertall_01
+coarse alone  levels/sp_villa/props/furniture/shelfwall_01
+coarse alone  levels/sp_villa/props/shootingrange_01/shootingrange_01_beams
+coarse alone  levels/sp_villa/props/shootingrange_01/shootingrange_01_booth
+coarse alone  objects/adframe_01/adframe_06c
+coarse alone  objects/adframe_01/adframe_07c
+coarse alone  objects/airductsystem_01/airductsystem_01a
+coarse alone  objects/airductsystem_01/airductsystem_01b
+coarse alone  objects/airductsystem_01/airductsystem_01c
+coarse alone  objects/airductsystem_01/airductsystem_01d
+coarse alone  objects/airductsystem_01/airductsystem_01e
+coarse alone  objects/airfieldblastbarrier_01/airfieldblastbarrier_01
+coarse alone  objects/an22interior_01/an22interior_01_interior
+coarse alone  objects/antennaparts_01/dishset_wall_1
+coarse alone  objects/autoinjector_01/autoinjector_01
+coarse alone  objects/awningparis_01/awningparis_01
+coarse alone  objects/backdrop_sign/backdrop_sign
+coarse alone  objects/backdrop_sign/backdrop_sign_cartech
+coarse alone  objects/backdrop_sign/backdrop_sign_star
+coarse alone  objects/backdrop_sign/backdrop_sign_thin_01
+coarse alone  objects/backdrop_sign/backdrop_sign_thin_02
+coarse alone  objects/barge_01/barge_01
+coarse alone  objects/bathroomstall_01/bathroomstall_01_bank
+coarse alone  objects/bazaararchwaycentre/bazaardoor_01
+coarse alone  objects/bazaararchwaycentre/bazaardoorsmall_01
+coarse alone  objects/bedluxary_01/bedluxary_01
+coarse alone  objects/binoculars_01/binoculars_01
+coarse alone  objects/binoculars_01/binoculars_01_sp_sniper
+coarse alone  objects/blastingcap_01/blastingcap_01
+coarse alone  objects/borderfence_01/borderfencedoor_01
+coarse alone  objects/borderfence_01/borderfencepole_02
+coarse alone  objects/brickwall_01/brickwall_01_custom
+coarse alone  objects/buoysmall_01/buoysmall_01
+coarse alone  objects/canalbridge_01/canalbridge_01_concretebase
+coarse alone  objects/canalbridge_01/canalbridge_01_concreteground_b
+coarse alone  objects/canalbridge_02/canalbridge_02_concretebase
+coarse alone  objects/canalbridge_02/canalbridge_02_concreteground
+coarse alone  objects/canalbridge_03/canalbridge_03_concretebase
+coarse alone  objects/carriertractor_01/carriertractor_01b
+coarse alone  objects/catwalksystem_01/cws_plateau128_01
+coarse alone  objects/catwalksystem_01/cws_plateau128_02
+coarse alone  objects/catwalksystem_01/cws_plateau192
+coarse alone  objects/catwalksystem_01/cws_plateau256_01
+coarse alone  objects/catwalksystem_01/cws_plateau96
+coarse alone  objects/catwalksystem_01/cws_railingcorner
+coarse alone  objects/catwalksystem_01/cws_railinggatebracket
+coarse alone  objects/catwalksystem_01/cws_railinggateleft
+coarse alone  objects/catwalksystem_01/cws_stairs64
+coarse alone  objects/catwalksystem_01/cws_support128
+coarse alone  objects/catwalksystem_01/cws_support_01
+coarse alone  objects/catwalksystem_01/cws_support_02
+coarse alone  objects/catwalksystem_01/cws_support_03
+coarse alone  objects/catwalksystem_01/cws_support_04
+coarse alone  objects/ceilinglight_02/ceilinglight_02
+coarse alone  objects/ceilinglight_02/ceilinglight_02_bluelight
+coarse alone  objects/ceilinglight_02/ceilinglight_02_bluelight_02
+coarse alone  objects/ceilinglight_02/ceilinglight_02_bluelight_small
+coarse alone  objects/ceilinglight_02/ceilinglight_02_orangelight
+coarse alone  objects/ceilinglight_02/ceilinglight_02_whitelight_big
+coarse alone  objects/ceilinglight_02/ceilinglight_02_yellowlight
+coarse alone  objects/ceilinglight_02/ceilinglight_02_yellowlight_big
+coarse alone  objects/ceilinglight_02/ceilinglight_02_yellowlight_big_low_bounce
+coarse alone  objects/cellphone_01/cellphone_01
+coarse alone  objects/climbingrope_01/climbingrope_01
+coarse alone  objects/computer_01/computer_sp_paris_01_banger
+coarse alone  objects/computer_01/mousekeyboard_01
+coarse alone  objects/computerrig_01/computerrig_01
+coarse alone  objects/concrete_platform_01/concreteplatform_chunk01
+coarse alone  objects/concrete_platform_01/concreteplatform_chunk02
+coarse alone  objects/concrete_platform_01/concreteplatform_chunk03
+coarse alone  objects/concrete_platform_01/concreteplatform_chunk04
+coarse alone  objects/concrete_platform_01/concreteplatform_chunk05
+coarse alone  objects/concreteblock_01/concreteblock_01
+coarse alone  objects/concreteblock_01/concreteblock_01b
+coarse alone  objects/concreteblock_01/concreteblock_01c
+coarse alone  objects/concreteblockscurved_01/concreteblockscurved_01
+coarse alone  objects/concreteblockscurved_02/concreteblockscurved_02
+coarse alone  objects/concretewall_01/concretewall_01
+coarse alone  objects/container_04/container_04_door_left
+coarse alone  objects/container_04/container_04_door_right
+coarse alone  objects/containerbackdrops_01/containerbackdrops_01
+coarse alone  objects/conveyorline_01/conveyorline_01b
+coarse alone  objects/copymachine_01/copymachine_01
+coarse alone  objects/coverbox_01/coverbox_01
+coarse alone  objects/debrisbus_01/debrisbus_01
+coarse alone  objects/destuction_props/asphaltbroken_10m
+coarse alone  objects/destuction_props/asphaltbroken_smallpieces_01
+coarse alone  objects/destuction_props/asphaltbroken_smallpieces_02
+coarse alone  objects/destuction_props/asphaltbrokenbig_10m
+coarse alone  objects/destuction_props/concrete_pile_01
+coarse alone  objects/destuction_props/concretepiece01
+coarse alone  objects/destuction_props/concretepiece02
+coarse alone  objects/destuction_props/concretepiece03
+coarse alone  objects/doorgeneric_01/doorgeneric_01_door224
+coarse alone  objects/doorgeneric_01/doorgeneric_01_door240
+coarse alone  objects/doorgeneric_01/doorgeneric_01_door240_standalone
+coarse alone  objects/doorgeneric_01/doorgeneric_01_frame224
+coarse alone  objects/doorgeneric_01/doorgeneric_01_frame224_16
+coarse alone  objects/doorgeneric_01/doorgeneric_01_frame240
+coarse alone  objects/doorluxury_01/doorluxury_01_door224
+coarse alone  objects/doorluxury_01/doorluxury_01_door224_des
+coarse alone  objects/doorluxury_01/doorluxury_01_frame224
+coarse alone  objects/drydock_01/drydockmetalplates_01
+coarse alone  objects/drydock_01/drydockroof_01
+coarse alone  objects/electricpole_01/electricpole_01
+coarse alone  objects/electricwire_01/electricwire_lamp01
+coarse alone  objects/electricwire_01/electricwire_lamp02_fragile
+coarse alone  objects/electricwire_01/electricwire_lampsniper
+coarse alone  objects/emergencyphone_01/emergencyphone_01
+coarse alone  objects/fenceconstruction_01/fenceconstructionbase_01
+coarse alone  objects/fenceparc_01/fenceparc_crossing_01
+coarse alone  objects/flagbanner_01/bannerholder_01
+coarse alone  objects/flagpolemobile_01/flagconquestneutral
+coarse alone  objects/flagpolemobile_01/flagconquestrussia
+coarse alone  objects/flagpolemobile_01/flagconquestusa
+coarse alone  objects/generator_01/generator_01
+coarse alone  objects/groundblock_01/groundblock_01
+coarse alone  objects/halojumpsupplyairdrop_01/halojumpsupplyairdrop_01
+coarse alone  objects/handdryer_01/handdryer_01
+coarse alone  objects/harbour_fence_01/harbour_fence_03
+coarse alone  objects/helicopterpad_01/helicopterpad_01
+coarse alone  objects/highwaysign_02/signframe_01_l
+coarse alone  objects/highwaysign_02/signframe_01_l_spvalley
+coarse alone  objects/highwaysign_02/signframe_01_m
+coarse alone  objects/highwayunderpass_01/highwayunderpass_01
+coarse alone  objects/invisiblecharactercollision_01/parisfacadeinvcollision_1024
+coarse alone  objects/invisiblecharactercollision_01/parisfacadeinvcollision_c90
+coarse alone  objects/invisiblecollision_02/block_20m
+coarse alone  objects/invisiblecollision_02/block_40m
+coarse alone  objects/invisiblecollision_02/sphere_20m
+coarse alone  objects/invisiblecollision_02/sphere_2m
+coarse alone  objects/invisiblecollision_02/sphere_4m
+coarse alone  objects/invisiblecollision_02/sphere_8m
+coarse alone  objects/key_01/key_01
+coarse alone  objects/lamppost_ad_01/lamppost_ad_01
+coarse alone  objects/lamppost_wood_01/lamppost_lamp
+coarse alone  objects/lamppost_wood_01/lamppost_lamp_banger
+coarse alone  objects/lamppost_wood_01/lamppost_wood_01
+coarse alone  objects/lightbulbfixture_01/lightbulbfixture_01
+coarse alone  objects/mailboxes_01/mailboxes_01
+coarse alone  objects/matress_01/matress_01
+coarse alone  objects/metaldoor_01/metaldoor_01_frame
+coarse alone  objects/metaldoor_01/metaldoor_01_standalone
+coarse alone  objects/metaldoor_01/metaldoor_02_banger
+coarse alone  objects/metaldoor_01/metaldoor_02_standalone
+coarse alone  objects/metaldrain_01/metaldrain_01
+coarse alone  objects/metrosigns/clusters/metrosigndestruction_51
+coarse alone  objects/metrosigns/metrosign_01
+coarse alone  objects/metrosigns/metrosign_01_banger
+coarse alone  objects/metrosigns/metrosign_02
+coarse alone  objects/metrosigns/metrosign_02_banger
+coarse alone  objects/metrosigns/metrosign_03
+coarse alone  objects/metrosigns/metrosign_04
+coarse alone  objects/metrosigns/metrosign_05
+coarse alone  objects/metrosigns/metrosign_06
+coarse alone  objects/metrosigns/metrosign_07
+coarse alone  objects/metrosigns/metrosign_08
+coarse alone  objects/metrosigns/metrosign_09
+coarse alone  objects/metrosigns/metrosign_10
+coarse alone  objects/metrosigns/metrosign_12
+coarse alone  objects/metrosigns/metrosign_13
+coarse alone  objects/metrosigns/metrosign_14
+coarse alone  objects/metrosigns/metrosign_15
+coarse alone  objects/metrosigns/metrosign_16
+coarse alone  objects/metrosigns/metrosign_17
+coarse alone  objects/metrosigns/metrosign_19
+coarse alone  objects/metrosigns/metrosign_20
+coarse alone  objects/metrosigns/metrosign_21
+coarse alone  objects/metrosigns/metrosign_22
+coarse alone  objects/metrosigns/metrosign_23
+coarse alone  objects/metrosigns/metrosign_24
+coarse alone  objects/metrosigns/metrosign_25
+coarse alone  objects/metrosigns/metrosign_26
+coarse alone  objects/metrosigns/metrosign_27
+coarse alone  objects/metrosigns/metrosign_28
+coarse alone  objects/metrosigns/metrosign_30
+coarse alone  objects/metrosigns/metrosign_31
+coarse alone  objects/metrosigns/metrosign_32
+coarse alone  objects/metrosigns/metrosign_35
+coarse alone  objects/metrosigns/metrosign_36
+coarse alone  objects/metrosigns/metrosign_37
+coarse alone  objects/metrosigns/metrosign_38
+coarse alone  objects/metrosigns/metrosign_43
+coarse alone  objects/metrosigns/metrosign_44
+coarse alone  objects/metrosigns/metrosign_45
+coarse alone  objects/metrosigns/metrosign_46
+coarse alone  objects/metrosigns/metrosign_49
+coarse alone  objects/metrosigns/metrosign_51
+coarse alone  objects/metrosigns/metrosign_52
+coarse alone  objects/metrosigns/metrosign_53
+coarse alone  objects/metrosigns/metrosign_54
+coarse alone  objects/metrosigns/metrosign_55
+coarse alone  objects/metrosigns/metrosign_56
+coarse alone  objects/metrosigns/metrosign_57
+coarse alone  objects/newspapers_01/meshp_newspapers_01
+coarse alone  objects/newspapers_01/meshp_newspapers_02
+coarse alone  objects/newspapers_01/meshp_newspapers_03
+coarse alone  objects/newspapers_01/meshp_newspapers_04
+coarse alone  objects/newsstand/newspaperlarge
+coarse alone  objects/newsstand/newspapersmall
+coarse alone  objects/officecabinet_01/officecabinet_01
+coarse alone  objects/officedesk_02/officedesk_02
+coarse alone  objects/oilcan_01/oilcan_01
+coarse alone  objects/oiltanker_01/oiltanker_01
+coarse alone  objects/osbboard_01/osbboard_01
+coarse alone  objects/palletbox_01/palletbox_01
+coarse alone  objects/paperpile_01/paperpile_03
+coarse alone  objects/paperpile_01/paperpile_04
+coarse alone  objects/paperpile_01/paperpile_05
+coarse alone  objects/parachute_ground/parachute_ground_sp_villa
+coarse alone  objects/pavilion_01/pavilion_01b
+coarse alone  objects/pavilion_01/pavilion_01c
+coarse alone  objects/photobooth_01/photobooth_01
+coarse alone  objects/pipesubsurface_01/pipesubsurface_10m
+coarse alone  objects/pipesubsurface_01/pipesubsurface_30m
+coarse alone  objects/pipesubsurface_01/pipesubsurface_joint
+coarse alone  objects/pipesystem_01/pipesystem_01a
+coarse alone  objects/pipesystem_01/pipesystem_01a_lightprobe
+coarse alone  objects/pipesystem_01/pipesystem_01b
+coarse alone  objects/pipesystem_01/pipesystem_01c
+coarse alone  objects/pipesystem_01/pipesystem_01d
+coarse alone  objects/pipesystem_02/pipesystem_02a
+coarse alone  objects/pipesystem_02/pipesystem_02b
+coarse alone  objects/pipesystem_02/pipesystem_02c
+coarse alone  objects/pipesystem_02/pipesystem_02d
+coarse alone  objects/pipesystem_02/pipesystem_02e
+coarse alone  objects/pipesystem_02/pipesystem_02f
+coarse alone  objects/pipesystem_02/pipesystem_02g
+coarse alone  objects/pipesystem_02/pipesystem_02h
+coarse alone  objects/pipesystem_02/pipesystem_02i
+coarse alone  objects/plankstack_big_01/plankstack_big_01
+coarse alone  objects/planterlarge_01/planterlarge_01
+coarse alone  objects/planterlarge_01/planterlarge_02
+coarse alone  objects/planterlarge_01/planterlargesquare_01
+coarse alone  objects/planterlarge_01/planterlargesquare_01_des
+coarse alone  objects/planterlarge_01/planterlargesquare_02
+coarse alone  objects/planterlarge_02/planterlarge_02
+coarse alone  objects/plasticcrate_01/plasticcrate_01
+coarse alone  objects/plaza_fence_01/plaza_fencelong_01
+coarse alone  objects/plaza_fence_01/plaza_fenceshort_01
+coarse alone  objects/prowler_01/prowler_02
+coarse alone  objects/radiotower_01/radiotower_01_dish_a
+coarse alone  objects/radiotower_01/radiotower_01_dish_b
+coarse alone  objects/railingslow_01/railingslow_01
+coarse alone  objects/ricesacks_01/ricesack_01_lean
+coarse alone  objects/roadbarrier_01/roadbarrier_01_barrierpart1
+coarse alone  objects/roadbarrier_01/roadbarrier_01_barrierpart2
+coarse alone  objects/roadbarrier_01/roadbarrier_01_hingepart1
+coarse alone  objects/roadbarrier_01/roadbarrier_01_hingepart2
+coarse alone  objects/rocks_01/rock01cluster_01
+coarse alone  objects/rocks_01/rock01cluster_02
+coarse alone  objects/rocks_01/rock_01c
+coarse alone  objects/rocks_01/rock_01d
+coarse alone  objects/rocks_01/rock_01e
+coarse alone  objects/rocks_01/rock_01wall
+coarse alone  objects/rocks_01/rock_01wall_simplecollision
+coarse alone  objects/rocks_02/rock_02c
+coarse alone  objects/rocks_02/rock_02wall_mp
+coarse alone  objects/rooftiles_mp01/rooftilespiece01
+coarse alone  objects/rooftiles_mp01/rooftilespiece02
+coarse alone  objects/rugpile_01/rugpile_01
+coarse alone  objects/rugpile_02/rugpile_02
+coarse alone  objects/sandbags/sandbags_end
+coarse alone  objects/sandbags/sandbags_mount
+coarse alone  objects/sandbags/sandbags_single
+coarse alone  objects/sandbags/sandbags_wall_straight
+coarse alone  objects/sandbags/sandbags_wall_straight_base
+coarse alone  objects/sandbags/sandbags_wall_straight_chunk1
+coarse alone  objects/sandbags/sandbags_wall_straight_chunk2
+coarse alone  objects/sandcastle_02/sandcastle_02
+coarse alone  objects/scaffolding_01/scaffoldingsinglegangway
+coarse alone  objects/shippingcontainersmall_01/shippingcontainersmall_01
+coarse alone  objects/shoothousewalls_01/shoothousewalls_01_1m
+coarse alone  objects/shoothousewalls_01/shoothousewalls_01_5m
+coarse alone  objects/shoothousewalls_01/shoothousewalls_01_5md
+coarse alone  objects/shoothousewalls_01/shoothousewalls_01_5mw
+coarse alone  objects/shopcounter_01/shopcounter_01
+coarse alone  objects/shopglassdisplay/foodshop
+coarse alone  objects/shopshowcase_01
+coarse alone  objects/shopshowcase_02/shopshowcase_02
+coarse alone  objects/signalsubway_01/signalsubway_01
+coarse alone  objects/signsborder_01/sign_100m_01
+coarse alone  objects/signsborder_01/sign_5mph_01
+coarse alone  objects/signsborder_01/sign_arrowside_01
+coarse alone  objects/signsborder_01/sign_arrowup_01
+coarse alone  objects/signsborder_01/sign_followdirection_01
+coarse alone  objects/signsborder_01/sign_height_01
+coarse alone  objects/signsborder_01/sign_led_enter_01
+coarse alone  objects/signsborder_01/sign_led_wait_01
+coarse alone  objects/signsborder_01/sign_narrowroad_01
+coarse alone  objects/signsborder_01/sign_noentry_01
+coarse alone  objects/signsborder_01/sign_pipe3m_01
+coarse alone  objects/signsborder_01/sign_pipe3m_01_banger
+coarse alone  objects/signsborder_01/sign_slow_01
+coarse alone  objects/signsborder_01/sign_stop_01
+coarse alone  objects/signsborder_01/sign_stophand_01
+coarse alone  objects/signsborder_01/sign_thislane_01
+coarse alone  objects/signstraffic/signstraffic_01a
+coarse alone  objects/signstraffic/signstraffic_01a_banger
+coarse alone  objects/signstraffic/signstraffic_01a_mp12
+coarse alone  objects/signstraffic/signstrafficpost_256_01
+coarse alone  objects/signstraffic/signstrafficpost_256_01_banger
+coarse alone  objects/signstraffic/signstrafficpost_256_01_mp12
+coarse alone  objects/signvideostore/retrofutur
+coarse alone  objects/smokedetector_01/smokedetector_01
+coarse alone  objects/spotlight_02/spotlight_02
+coarse alone  objects/sprinkler_01/sprinkler_01
+coarse alone  objects/sprinkler_01/sprinkler_01_short
+coarse alone  objects/storedisplay_01/storedisplay_01_a
+coarse alone  objects/storedisplay_01/storedisplay_01_b
+coarse alone  objects/storestack_01/storestack_01
+coarse alone  objects/storestack_03/storestack_03
+coarse alone  objects/stove_01/stove_01
+coarse alone  objects/stoveluxury_01/stoveluxury_01
+coarse alone  objects/stoveluxury_01/stoveventluxury_01
+coarse alone  objects/streetlight_03/streetlight_03
+coarse alone  objects/streetlight_03/streetlight_03_banger
+coarse alone  objects/streetlight_03/streetlight_03_lampdestruction
+coarse alone  objects/streetlight_05/streetlight_05
+coarse alone  objects/streetlight_05/streetlight_05_n
+coarse alone  objects/subwaymapbig/basemaptile
+coarse alone  objects/subwaytrain_01/subwaytrain_01_messagepanel
+coarse alone  objects/subwaytrain_01/subwaytrain_01_outsidelamp_spearthquake
+coarse alone  objects/subwaytrain_01/subwaytrain_door_01
+coarse alone  objects/subwaytrain_01/subwaytrain_door_02
+coarse alone  objects/subwaytrain_01/subwaytrain_hatch_01
+coarse alone  objects/subwaytrain_01/subwaytrain_shelf_01
+coarse alone  objects/subwaytrain_01/subwaytrain_toilet_01
+coarse alone  objects/subwaytrain_01/subwaytrain_toilet_02
+coarse alone  objects/subwaytrain_01/windowbreakable_01
+coarse alone  objects/subwaytrain_01/windowdoor
+coarse alone  objects/supportbeam_01/supportbeamattachment_02
+coarse alone  objects/tablestuff_01/baguette_01
+coarse alone  objects/toiletluxury_01/toiletluxury_01
+coarse alone  objects/trainssystemfrombc2/railroadcrossing_01
+coarse alone  objects/tv_01/tv_02
+coarse alone  objects/tv_01/tv_03
+coarse alone  objects/uscarrierwasp_01/antenna_02
+coarse alone  objects/uscarrierwasp_01/us_carrier_wasp_back/us_carrier_wasp_back
+coarse alone  objects/uscarrierwasp_01/us_carrier_wasp_bridge/us_carrier_wasp_bridge
+coarse alone  objects/uscarrierwasp_01/us_carrier_wasp_front/us_carrier_wasp_front
+coarse alone  objects/uscarrierwasp_01/us_carrier_wasp_interior/us_carrier_wasp_interior
+coarse alone  objects/uscarrierwasp_01/us_carrier_wasp_mid/us_carrier_wasp_mid
+coarse alone  objects/ventceiling_01/ventceiling_01
+coarse alone  objects/ventceiling_01/ventceiling_01_banger
+coarse alone  objects/ventceiling_01/ventceiling_01_chute
+coarse alone  objects/ventceiling_01/ventceiling_01_vent
+coarse alone  objects/walkietalkie_01/walkietalkie_01
+coarse alone  objects/wallblock_mp01/wallblock
+coarse alone  objects/warehouserack_01/warehouserack_bottom_01
+coarse alone  objects/warehouserack_01/warehouserack_top_01
+coarse alone  objects/windowprotector_01/windowprotector_01
+coarse alone  objects/woodenboard_01/woodenboard_01
+coarse alone  objects/woodenboard_01/woodenboard_02
+coarse alone  objects/woodenboard_01/woodenboard_03
+coarse alone  props/backdropprops/backdropconstructioncrane_01/backdropconstructioncrane_01
+coarse alone  props/buildingprops/awning_small_straight_01/awning_small_straight_01
+coarse alone  props/buildingprops/awning_small_straight_01/awning_small_straight_01_x4
+coarse alone  props/buildingprops/cardboardbox_01/cardboardbox_01
+coarse alone  props/buildingprops/cardboardbox_01/cardboardbox_01_banger
+coarse alone  props/buildingprops/cardboardbox_01/cardboardbox_01_banger_notext
+coarse alone  props/buildingprops/cardboardbox_01/cardboardbox_01_notext
+coarse alone  props/buildingprops/chimney_01/chimney_01
+coarse alone  props/buildingprops/concretestructures_01/groundblock_01
+coarse alone  props/buildingprops/doorsteelframe_128_240_01/doorsteelframe_128_240_01
+coarse alone  props/buildingprops/doorsteelframe_128_240_01/doorsteelframe_128_240_02
+coarse alone  props/buildingprops/drainpipe_01/drainpipe_01
+coarse alone  props/buildingprops/flowerbox01/flowerbox_01
+coarse alone  props/buildingprops/garageentrancedoors/garageentrancedoor_closed01
+coarse alone  props/buildingprops/garageentrancedoors/garageentrancedoor_open01
+coarse alone  props/buildingprops/me_cafeprops/me_cafewallcounter_01
+coarse alone  props/buildingprops/me_storesignset/me_storesign_01
+coarse alone  props/buildingprops/me_storesignset/me_storesign_02
+coarse alone  props/buildingprops/me_storesignset/me_storesign_03
+coarse alone  props/buildingprops/me_waterpipetobacco/tobaccolarge_01
+coarse alone  props/buildingprops/me_waterpipetobacco/tobaccolarge_02
+coarse alone  props/buildingprops/me_waterpipetobacco/tobaccolarge_03
+coarse alone  props/buildingprops/me_waterpipetobacco/tobaccosmall_01
+coarse alone  props/buildingprops/me_waterpipetobacco/tobaccosmall_02
+coarse alone  props/buildingprops/me_waterpipetobacco/tobaccosmall_03
+coarse alone  props/buildingprops/parisgable_01/parisgable_01
+coarse alone  props/buildingprops/parisgable_01/parisgable_02
+coarse alone  props/buildingprops/roof_divider_01/roof_divider_01
+coarse alone  props/buildingprops/roofparaboltower_01/roofparaboltower_01a
+coarse alone  props/buildingprops/steeldoor_01/steeldoor_01_rightmount
+coarse alone  props/buildingprops/storesignset_02/storesignset_02a
+coarse alone  props/buildingprops/tinofpaint_01/tinofpaint_01
+coarse alone  props/destructionprops/debrispile_01/debrispile_01
+coarse alone  props/destructionprops/debrispile_02/debrispile_02
+coarse alone  props/destructionprops/debrispilelarge_01/debrispilelarge_01
+coarse alone  props/destructionprops/debrispilesmall_01/debrispilesmall_01
+coarse alone  props/dubaiprops/flowerboxsidewalk_01/flowerboxsidewalk_01
+coarse alone  props/dubaiprops/flowerboxsidewalk_01/flowerboxsidewalk_end_01
+coarse alone  props/eastereggs/teddy/teddy
+coarse alone  props/eastereggs/teddy/teddy_wire
+coarse alone  props/ground/roadquakeirak_01/road_q_irak_01
+coarse alone  props/ground/roadquakeirak_01/road_q_irak_02
+coarse alone  props/ground/roadquakeirak_01/road_q_irak_03
+coarse alone  props/ground/roadquakeirak_01/road_q_irak_04
+coarse alone  props/ground/roadquakeirak_01/road_q_irak_06
+coarse alone  props/ground/roadquakeirak_01/roadcrater_iraq_01
+coarse alone  props/ground/sidewalkirak_01/sidehighturn_01
+coarse alone  props/ground/sidewalkirak_01/sidehighturninner_01
+coarse alone  props/highwayprops/highwaycurb_01/highwaycurb_02_s1024
+coarse alone  props/highwayprops/highwaycurb_01/highwaycurb_02_s1024_concrete01
+coarse alone  props/highwayprops/highwaycurb_01/highwaycurb_02_s256
+coarse alone  props/industrialprops/pipeline_01/pipeline_01_legs
+coarse alone  props/interiorprops/chairlobby_01/chairlobby_01
+coarse alone  props/interiorprops/elevatordoor01/elevatordoor01
+coarse alone  props/interiorprops/metalshelf_01/metalshelf_01
+coarse alone  props/interiorprops/storeshelves_01/storeshelf_02
+coarse alone  props/interiorprops/storewallpanel_01/storewallpanel_01
+coarse alone  props/interiorprops/worklight_01/worklight_01
+coarse alone  props/militaryprops/capturepoint_01/capturelight
+coarse alone  props/militaryprops/sandbag_01/sandbag_01_pile01
+coarse alone  props/militaryprops/sandbag_01/sandbag_01_pile02
+coarse alone  props/sp01/subway/subwaysystem_roof
+coarse alone  props/sp01/subway/subwaysystem_straight_3
+coarse alone  props/sp06/elevatordoor/elevatordoor
+coarse alone  props/sp06/offices/office_ceilinglightsingle_01
+coarse alone  props/sp06/offices/office_glasswall_01_small
+coarse alone  props/sp06/offices/office_hanginglights_01
+coarse alone  props/sp06/offices/office_movablewall_01
+coarse alone  props/streetprops/acwallsmall_03/acwallsmall_03
+coarse alone  props/streetprops/acwallsmall_03/acwallsmall_03_banger
+coarse alone  props/streetprops/ammopallet_01/ammopallet_01
+coarse alone  props/streetprops/atm_01/atm_01
+coarse alone  props/streetprops/benchplaza01/benchplaza_01_ruin
+coarse alone  props/streetprops/bollardstone01/bollardstone01
+coarse alone  props/streetprops/buildingbarrack_01/buildingbarrack_01_destr
+coarse alone  props/streetprops/buildingbarrier_01/buildingbarrier_01
+coarse alone  props/streetprops/concreteblock_01/concreteblock_combined
+coarse alone  props/streetprops/constructionfence_01/constructionfence_01
+coarse alone  props/streetprops/constructionfence_01/constructionfence_01_row
+coarse alone  props/streetprops/constructionfence_01/constructionfence_01banger
+coarse alone  props/streetprops/constructionfence_02/constructionfence_02
+coarse alone  props/streetprops/constructionfence_02/constructionfence_02_banger
+coarse alone  props/streetprops/crashguardsandbarrel_01/crashguardsandbarrel_01
+coarse alone  props/streetprops/electric_box_01/electric_box_01
+coarse alone  props/streetprops/electricboxmedium_02/electricboxmedium_02
+coarse alone  props/streetprops/generator_03/generator_03
+coarse alone  props/streetprops/generator_03/generator_03_ruin
+coarse alone  props/streetprops/groundcover_01/groundcover_01
+coarse alone  props/streetprops/me_marketstand_01/me_marketstand_01_v2_nodestruction
+coarse alone  props/streetprops/me_marketstand_01/me_marketstand_01_v3_nodestruction
+coarse alone  props/streetprops/me_wall/me_wall_spikes_02
+coarse alone  props/streetprops/metaldoor_01/metaldoor_01_frame
+coarse alone  props/streetprops/metaldoor_01/metaldoor_01_frame_spearthquake_sniperbuilding
+coarse alone  props/streetprops/roadblockconcretecylinder_01/roadblockconcretecylinder_01_destru
+coarse alone  props/streetprops/sandcastle_01/sandcastle_01
+coarse alone  props/streetprops/streetlight_01/streetlight_01
+coarse alone  props/streetprops/walllamp_01/walllamp_01
+coarse alone  props/streetprops/walllamp_01/walllamp_01_destruction
+coarse alone  props/streetprops/walllamp_01/walllamp_01_villa
+coarse alone  props/vegetation/rockformation_02/rockformation_02
+coarse alone  props/vehicles/civiliancar_03/civiliancar_03_backdrop
+coarse alone  props/vehicles/deliveryvan/deliveryvan_01_distant
+coarse alone  vehicles/f18_sp03/props/f18ladder
+coarse alone  xp_raw/props/buildingdetails/cableset_01
+coarse alone  xp_raw/props/buildingdetails/cableset_02
+coarse alone  xp_raw/props/buildingdetails/cableset_03
+coarse alone  xp_raw/props/buildingdetails/cableset_05
+coarse alone  xp_raw/props/buildingdetails/watermeter_01
+coarse alone  xp_raw/props/buildingdetails/watermeter_02
+coarse alone  xp_raw/props/buildingdetails/watermeter_03
+coarse alone  xp_raw/props/hbeam_01/hbeam_01
+coarse alone  xp_raw/props/metalplate_01/metalplate_01
+coarse alone  xp_raw/props/storesigns_01/storesign_medium_01
+coarse alone  xp_raw/props/storesigns_01/storesign_small_01
+coarse alone  xp_raw/props/storesigns_01/storesigns_01_large
+none          animations/characters/sp/shared/objects/cloths/big_curtain/longcurtain_01
+none          animations/characters/sp/shared/objects/cloths/clothmarquis/clothlines_01
+none          animations/characters/sp/shared/objects/cloths/clothmarquis/clothmarquishuge
+none          animations/characters/sp/shared/objects/cloths/flags/flagbanner_01
+none          animations/characters/sp/shared/objects/cloths/windowcurtains/windowcurtain01
+none          animations/characters/sp/shared/objects/cloths/windowcurtains/windowcurtain01_holder
+none          architecture/backdropbuildings/backdropteheran_01/backdropteheran_01
+none          architecture/backdropbuildings/backdropteheran_02/backdropteheran_02
+none          architecture/backdropbuildings/backdropteheran_03/backdropteheran_03
+none          architecture/backdropbuildings/bg_house/bg_house_02
+none          architecture/backdropbuildings/parliamentlevel02_01/parliamentlevel02_01
+none          architecture/backdropbuildings/skyscraper_01/skyscraper_01v2
+none          architecture/backdropbuildings/skyscraper_02/skyscraper_02
+none          architecture/backdropbuildings/skyscraper_03/skyscraper_03
+none          architecture/backdropbuildings/skyscraper_04/skyscraper_04
+none          architecture/backdropbuildings/skyscraper_05/skyscraper_05
+none          architecture/backdropbuildings/skyscraper_06/skyscraper_06
+none          architecture/backdropbuildings/skyscraper_08/skyscraper_08
+none          architecture/backdropbuildings/skyscraper_08/skyscraper_08_paris
+none          architecture/backdropbuildings/tallbuilding_02/tallbuilding_02v2
+none          architecture/backdropbuildings/tallbuilding_03/tallbuilding_03
+none          architecture/backdropbuildings/tallbuilding_04/tallbuilding_04
+none          architecture/earthquake_buildings/quakehouses_g_4_distant
+none          architecture/earthquake_buildings/quakehouses_g_5_distant
+none          architecture/earthquake_buildings/quakehouses_g_8_distant
+none          architecture/earthquake_buildings/quakehouses_g_9_distant
+none          architecture/miladtower_01/miladtower_01
+none          architecture/warehouse_02/debrisclusters/warehouse_02_windowbroken_01
+none          architecture/warehouse_02/debrisclusters/warehouse_02_windowbroken_02
+none          architecture/warehouse_02/debrisclusters/warehouse_02_windowbroken_03
+none          fx/meshparticles/props/glassshard_01_m
+none          levels/coop_002/props/artonwood
+none          levels/coop_002/props/backdrop_coop002
+none          levels/coop_002/props/coop2office_01_shell
+none          levels/coop_002/props/coop2office_02_shell
+none          levels/coop_002/props/coopgaragepillartop
+none          levels/coop_002/props/coopoffice_gsluss_endrail
+none          levels/coop_002/props/coopoffice_sluss_shell
+none          levels/coop_002/props/coopsign
+none          levels/coop_002/props/garageoccluder
+none          levels/coop_002/props/occ
+none          levels/coop_002/props/painting
+none          levels/coop_002/props/stairs
+none          levels/coop_002/props/stairs_narrow
+none          levels/coop_003/props/backdrop
+none          levels/coop_003/props/fillgaps
+none          levels/coop_003/props/paris_apartment_windows
+none          levels/coop_003/props/river
+none          levels/coop_003/props/seweroccluder
+none          levels/coop_009/props/carpet_01_dirty
+none          levels/coop_009/props/drapes
+none          levels/coop_009/props/drapes_small
+none          levels/coop_010/props/coop010_officeminishell
+none          levels/coop_010/props/orblightholder_01
+none          levels/coop_010/props/subwayocc
+none          levels/coop_010/props/tunnelending_door
+none          levels/frontend/objects/calibrationsquare
+none          levels/frontend/objects/ui_backgrobj_01
+none          levels/frontend/objects/ui_bluestreak_left
+none          levels/frontend/objects/ui_bluestreak_right
+none          levels/frontend/objects/ui_citybackdrop_01
+none          levels/frontend/objects/ui_helis_01
+none          levels/frontend/objects/ui_jets_01
+none          levels/frontend/objects/ui_lav25_01
+none          levels/frontend/objects/ui_lav25_01_refl
+none          levels/frontend/objects/ui_lav25_02
+none          levels/frontend/objects/ui_lightstreaks_01
+none          levels/frontend/objects/ui_lightstreaks_02
+none          levels/frontend/objects/ui_lightstreaks_04
+none          levels/frontend/objects/ui_lightstreaks_05
+none          levels/frontend/objects/ui_mainsoldier_03
+none          levels/frontend/objects/ui_mainsoldier_03_smoke
+none          levels/frontend/objects/ui_maintank_01
+none          levels/frontend/objects/ui_maintank_01_refl
+none          levels/frontend/objects/ui_soldiersback_01
+none          levels/frontend/objects/ui_tank2_01
+none          levels/frontend/objects/ui_tank2_02
+none          levels/mp_001/props/treelightcaster01
+none          levels/mp_007/props/burntforest/burntforest_01_cluster
+none          levels/mp_007/props/forestfire_backdrop_01
+none          levels/mp_011/objects/mp011_backdrop_01
+none          levels/mp_011/objects/mp011_backdropesplanade_01
+none          levels/mp_012/objects/smokestacks/smokestack_01
+none          levels/mp_013/props/backdrops/mp013_bushshrubbery_01a_mountaincap
+none          levels/mp_013/props/mp013_mattepainting01
+none          levels/mp_013/props/mp013_mattepainting02
+none          levels/mp_013/props/mp013_mattepainting03
+none          levels/mp_013/props/mp013_mattepainting04
+none          levels/mp_013/props/mp013_mattepainting05
+none          levels/mp_017/objects/watershadow_mp013/watershadow_mp013
+none          levels/mp_017/objects/watershadow_mp013/watershadow_mp013_02
+none          levels/mp_018/objects/background/background_city_fire_01
+none          levels/mp_018/objects/mp18_pipeline_01_custom/mp18_pipeline_01_base_custom
+none          levels/mp_subway/objects/backdrops/mp15_backdropcity_02
+none          levels/mp_subway/objects/backdrops/mp15_backdropsacrecoeur_01
+none          levels/mp_subway/objects/backdrops/mp15_smokepillar_01
+none          levels/mp_subway/objects/backdrops/mp15_smokepillarwhite_01
+none          levels/mp_subway/objects/backdrops/mp_subway_smokepillar02
+none          levels/mp_subway/objects/backdrops/subway_skyscraper_01
+none          levels/mp_subway/objects/bag/bag
+none          levels/mp_subway/objects/cloth_01/cloth_01
+none          levels/mp_subway/objects/cloth_01/clothwide_01
+none          levels/mp_subway/objects/parkentrance/entranceoccluder
+none          levels/mp_subway/objects/parkentrance/fencebroken_01
+none          levels/mp_subway/objects/parkentrance/fencebroken_02
+none          levels/mp_subway/objects/parkpillars/parkpillars_02
+none          levels/mp_subway/objects/road/asphalt_02_brick
+none          levels/mp_subway/objects/road/rws_bd
+none          levels/mp_subway/objects/subway/debrissmall
+none          levels/mp_subway/objects/subway/sub_tunnel_beam_02
+none          levels/mp_subway/objects/subway/subwayoccluder
+none          levels/mp_subway/objects/subway/tunnelwire03
+none          levels/mp_subway/objects/subway/tunnelwire04
+none          levels/mp_subway/objects/subway/tunnelwire05
+none          levels/mp_subway/objects/subway/tunnelwire06
+none          levels/mp_subway/objects/waterlily/mp_subway_waterlilypad_01
+none          levels/sp_bank/architecture/bank_interior/bank_b_top3_predestructed
+none          levels/sp_bank/architecture/bank_interior/bank_deposite_rug_01
+none          levels/sp_bank/architecture/bank_interior/bank_logo_01
+none          levels/sp_bank/architecture/bank_interior/bank_noticeboard_02
+none          levels/sp_bank/architecture/bank_interior/vaultenlightenenclosure_01
+none          levels/sp_bank/architecture/eqhouse/eqhouse
+none          levels/sp_bank/props/animladder/bank_animladder
+none          levels/sp_bank/props/caribiner_01/caribiner_01
+none          levels/sp_bank/props/timetable/clipboard
+none          levels/sp_bank/terrain/spbank_backdropmatte_01
+none          levels/sp_earthquake/architecture/cellar/bombcable_10
+none          levels/sp_earthquake/architecture/cellar/bombcable_11
+none          levels/sp_earthquake/architecture/cellar/bombcable_8
+none          levels/sp_earthquake/architecture/cellar/bombcable_9
+none          levels/sp_earthquake/architecture/steeloverhang_01/steeloverhang_01
+none          levels/sp_earthquake/props/lightcone/lightcone_02_blue
+none          levels/sp_earthquake/props/shadowcaster_01
+none          levels/sp_earthquake/props/smallrocks_01/smallrocks_01
+none          levels/sp_earthquake/props/smallrocks_01/smallrocks_02
+none          levels/sp_earthquake/props/smallrocks_01/smallrocks_03
+none          levels/sp_earthquake2/architecture/bazaarsign/bazaarsign
+none          levels/sp_earthquake2/architecture/crawlpipe/crawlpipe_01_addon
+none          levels/sp_earthquake2/rat/rat_model
+none          levels/sp_finale/architecture/companysigns/newyork_signage_01
+none          levels/sp_finale/architecture/companysigns/sign_01
+none          levels/sp_finale/architecture/companysigns/sign_02
+none          levels/sp_finale/architecture/companysigns/sign_03
+none          levels/sp_finale/architecture/companysigns/sign_04
+none          levels/sp_finale/architecture/newyorkbackdrop/bridgebackdrop_01
+none          levels/sp_finale/architecture/newyorkbackdrop/manhattanbackdrop_01
+none          levels/sp_finale/architecture/newyorkbackdrop/manhattanbackdrop_02
+none          levels/sp_finale/architecture/newyorkbackdrop/newyorkbackdrop_01
+none          levels/sp_finale/architecture/newyorkbackdrop/water_01
+none          levels/sp_finale/architecture/office02/roof
+none          levels/sp_finale/architecture/platform/platform
+none          levels/sp_finale/architecture/platform/platformpillar
+none          levels/sp_finale/architecture/scyscrapers/actorsequity/actorsequity
+none          levels/sp_finale/architecture/scyscrapers/bertelsmannbuilding/bertelsmannbuilding
+none          levels/sp_finale/architecture/scyscrapers/crownplaza/crownplaza
+none          levels/sp_finale/architecture/scyscrapers/doubletree/doubletree
+none          levels/sp_finale/architecture/scyscrapers/fivets/fivets
+none          levels/sp_finale/architecture/scyscrapers/fourts/fourts
+none          levels/sp_finale/architecture/scyscrapers/gen_bld_01/gen_bld_01
+none          levels/sp_finale/architecture/scyscrapers/gen_bld_02/gen_bld_02
+none          levels/sp_finale/architecture/scyscrapers/gen_bld_04/gen_bld_04
+none          levels/sp_finale/architecture/scyscrapers/gen_scyscraper_01/gen_scyscraper_01
+none          levels/sp_finale/architecture/scyscrapers/gen_scyscraper_02/gen_scyscraper_02
+none          levels/sp_finale/architecture/scyscrapers/gen_scyscraper_04/gen_skyscraper_04
+none          levels/sp_finale/architecture/scyscrapers/jvc/jvc
+none          levels/sp_finale/architecture/scyscrapers/lehmannbros/lehmanbros
+none          levels/sp_finale/architecture/scyscrapers/marriot/marriot
+none          levels/sp_finale/architecture/scyscrapers/mnm/mnm
+none          levels/sp_finale/architecture/scyscrapers/oneap/oneap
+none          levels/sp_finale/architecture/scyscrapers/onets/onets
+none          levels/sp_finale/architecture/scyscrapers/paramount_hotel/paramounthotel
+none          levels/sp_finale/architecture/scyscrapers/paramountbld/paramountbld
+none          levels/sp_finale/architecture/scyscrapers/ramadarenaissance/ramadarenaissance
+none          levels/sp_finale/architecture/scyscrapers/reuters/reuters
+none          levels/sp_finale/architecture/scyscrapers/seventhavenuebld/seventhavenuebld
+none          levels/sp_finale/architecture/scyscrapers/timessquaretower/timessquaretower
+none          levels/sp_finale/architecture/scyscrapers/worldapparelbld/worldapparelbld
+none          levels/sp_finale/architecture/scyscrapers/wts/wts
+none          levels/sp_finale/architecture/warehousebd/warehousebd
+none          levels/sp_finale/architecture/warehousebd/warehousebd2
+none          levels/sp_finale/architecture/warehousebd/warehousebd3
+none          levels/sp_finale/architecture/wires
+none          levels/sp_finale/objects/crowd_billboard_01_chase_01
+none          levels/sp_finale/objects/crowd_billboard_01_chase_02
+none          levels/sp_finale/objects/crowd_billboard_01_chase_03
+none          levels/sp_finale/objects/crowd_billboard_01_endfight
+none          levels/sp_finale/objects/detonator_01
+none          levels/sp_finale/objects/sp_finale_terrain_mesh_01
+none          levels/sp_jet/areas/antiairmissile_01
+none          levels/sp_jet/areas/bus_01
+none          levels/sp_jet/areas/bush_01_cluster
+none          levels/sp_jet/areas/bush_01_single
+none          levels/sp_jet/areas/carcluster_01
+none          levels/sp_jet/areas/carcluster_02
+none          levels/sp_jet/areas/crater_01
+none          levels/sp_jet/areas/fences
+none          levels/sp_jet/areas/gasstation_01
+none          levels/sp_jet/areas/highaltclouds
+none          levels/sp_jet/areas/military_tent
+none          levels/sp_jet/areas/powerline_01
+none          levels/sp_jet/areas/props/interior_light
+none          levels/sp_jet/areas/props/nimizcarrierisland_01
+none          levels/sp_jet/areas/props/radardish_01
+none          levels/sp_jet/areas/props/sp_jet_backdropclouds_01
+none          levels/sp_jet/areas/props/sp_jet_backdropclouds_02
+none          levels/sp_jet/areas/props/sp_jet_backdropclouds_03
+none          levels/sp_jet/areas/props/sp_jet_backdropclouds_04
+none          levels/sp_jet/areas/props/sp_jet_backdropgodray_01
+none          levels/sp_jet/areas/props/sp_jet_waves_01
+none          levels/sp_jet/areas/props/sp_jet_waves_distance_01
+none          levels/sp_jet/areas/props/supportship
+none          levels/sp_jet/areas/skyguard_01
+none          levels/sp_jet/areas/tree_01
+none          levels/sp_jet/props/carrier_net_01
+none          levels/sp_jet/props/destroyer/destroyer
+none          levels/sp_jet/props/sub/sub
+none          levels/sp_new_york/architecture/interrogationroom/ir_lightbox
+none          levels/sp_new_york/architecture/interrogationroom/ir_tableupleg
+none          levels/sp_new_york/architecture/interrogationroom/ir_window_jumpthrough
+none          levels/sp_new_york/architecture/interrogationroom/ir_windowsshades
+none          levels/sp_new_york/architecture/roads/ny_manhole
+none          levels/sp_new_york/architecture/roads/ny_road_man_06
+none          levels/sp_new_york/architecture/roads/ny_road_man_10
+none          levels/sp_new_york/architecture/roads/ny_road_man_11
+none          levels/sp_new_york/architecture/roads/ny_road_man_12
+none          levels/sp_new_york/architecture/roads/usa_road_man
+none          levels/sp_paris/architecture/eiffeltower_01/eiffeltower_01
+none          levels/sp_paris/architecture/facadebackdrop_01/facadebackdrop_01
+none          levels/sp_paris/architecture/office/carpet_01
+none          levels/sp_paris/architecture/office/carpet_02
+none          levels/sp_paris/architecture/office/pillar_lists_01
+none          levels/sp_paris/bridgeparis_01/bridgeparis_skyline_01
+none          levels/sp_paris/bridgeparis_01/railingparisrail_01
+none          levels/sp_paris/bridgeparis_01/terrainparisrail_01
+none          levels/sp_paris/bridgeparis_01/waterparisrail_01
+none          levels/sp_paris/decals/damagedfloor
+none          levels/sp_paris/decals/paristunnel_tilesbrokenend_01
+none          levels/sp_paris/financeinstitute/elevator_01
+none          levels/sp_paris/financeinstitute/lobbygate01_shad
+none          levels/sp_paris/financeinstitute/office_ceilinglights_01_combined
+none          levels/sp_paris/financeinstitute/spotlight_decal_sp_paris
+none          levels/sp_paris/garageentrance01/garage_carheightbarrier01
+none          levels/sp_paris/lobbysluice_001/lobbysluice_railing_01
+none          levels/sp_paris/lobbysluice_001/lobbysluice_railing_02
+none          levels/sp_paris/props/officewindowlightshaft_01
+none          levels/sp_paris/props/officewindowlightshaft_02
+none          levels/sp_paris/props/scaleablelist_01
+none          levels/sp_paris/props/stairlightshaft_01
+none          levels/sp_paris/tunnelparis_01/tunnelparisshell_01
+none          levels/sp_sniper/architecture/mall_01/mall_01_storefront_01_upperlevels
+none          levels/sp_sniper/architecture/mall_01/mall_01_upper_rails_01
+none          levels/sp_sniper/architecture/plr_flag_01_hanging
+none          levels/sp_sniper/props/spsniper_backdropmatte_01
+none          levels/sp_sniper/props/spsniper_citylights_01
+none          levels/sp_sniper/props/spsniper_citylights_02
+none          levels/sp_sniper/sewer01/darkplane_01
+none          levels/sp_sniper/sewer01/sewer_drip_01
+none          levels/sp_tank/props/ah1z_static
+none          levels/sp_tank/props/b1_lancer
+none          levels/sp_tank/props/backdrop_barrack
+none          levels/sp_tank/props/backdrop_deserttrash
+none          levels/sp_tank/props/backdrop_dirtmound1
+none          levels/sp_tank/props/backdrop_dirtmound2
+none          levels/sp_tank/props/backdrop_dirtmound3
+none          levels/sp_tank/props/backdrop_dirtmound5
+none          levels/sp_tank/props/backdrop_dirtmound7
+none          levels/sp_tank/props/backdrop_dirtmounds
+none          levels/sp_tank/props/backdrop_fence_white_group
+none          levels/sp_tank/props/backdrop_flags
+none          levels/sp_tank/props/backdrop_fueltank
+none          levels/sp_tank/props/backdrop_gate
+none          levels/sp_tank/props/backdrop_gate_low
+none          levels/sp_tank/props/backdrop_oilsilo
+none          levels/sp_tank/props/backdrop_plankpile_01
+none          levels/sp_tank/props/backdrop_plankpile_02
+none          levels/sp_tank/props/backdrop_shed
+none          levels/sp_tank/props/backdrop_silo
+none          levels/sp_tank/props/backdrop_storagehouse
+none          levels/sp_tank/props/backdrop_wires_01
+none          levels/sp_tank/props/backdrop_woodpile
+none          levels/sp_tank/props/buildinginterior_01/ceilingdamage
+none          levels/sp_tank/props/cable
+none          levels/sp_tank/props/debris
+none          levels/sp_tank/props/fencepost
+none          levels/sp_tank/props/highwayofdeathwrecks_02
+none          levels/sp_tank/props/lamppostairport
+none          levels/sp_tank/props/lvtp7/lvtp7_static
+none          levels/sp_tank/props/micliccord_01
+none          levels/sp_tank/props/smokeplume/sptank_backdropsmokepillars
+none          levels/sp_tank/props/smokeplume/vistasmokefire_01
+none          levels/sp_tank/props/sp_tank_vista01
+none          levels/sp_tank/props/suburbancluster/subcluster_12
+none          levels/sp_tank/props/suburbancluster/subcluster_13
+none          levels/sp_tank/props/suburbancluster/subcluster_14
+none          levels/sp_tank/props/suburbancluster/subcluster_15
+none          levels/sp_tank/props/suburbancluster/subcluster_16
+none          levels/sp_tank/props/suburbancluster/subcluster_17
+none          levels/sp_tank/props/suburbancluster/subcluster_18
+none          levels/sp_tank/props/suburbancluster/subcluster_construction_01
+none          levels/sp_tank/props/suburbancluster/subcluster_large_07
+none          levels/sp_tank/props/suburbancluster/subcluster_large_24
+none          levels/sp_tank/props/suburbancluster/subcluster_warehouse_01
+none          levels/sp_tank/props/suburbancluster/subcluster_warehouse_02
+none          levels/sp_tank/props/suburbancluster/subcluster_warehouse_03
+none          levels/sp_tank/props/suburbancluster/subcluster_warehouse_04
+none          levels/sp_tank/props/suburbancluster/subcluster_warehouse_05
+none          levels/sp_tank/props/trash_light
+none          levels/sp_tank/terrain/desertsand_spary
+none          levels/sp_tank/terrain/desertsand_spary2
+none          levels/sp_tank/terrain/sp_tank_backdropmatte
+none          levels/sp_tank/terrain/sp_tank_backdropmatte_02
+none          levels/sp_tank_b/architecture/earthquakehouse_01
+none          levels/sp_tank_b/architecture/eqhouse_02
+none          levels/sp_tank_b/architecture/hugeclothad/hugeclothad_01
+none          levels/sp_tank_b/props/emissiveplane
+none          levels/sp_tank_b/props/stairmetal_endplate
+none          levels/sp_tank_b/props/stairsmetal_01
+none          levels/sp_valley/props/spvalley_deadtree_01
+none          levels/sp_valley/terrain/cloud_moving
+none          levels/sp_valley/terrain/sp_valley_backdropmatte_01
+none          levels/sp_villa/architecture/gatehouse_01_fence_01
+none          levels/sp_villa/architecture/poolhouse_caustics_01
+none          levels/sp_villa/architecture/poolhouse_skylight_shards
+none          levels/sp_villa/props/decalplane_01
+none          levels/sp_villa/props/haloterrain_01
+none          levels/sp_villa/props/oceanplane_02
+none          levels/sp_villa/props/poolwater_cutscene02
+none          objects/backdrop_sign/backdrop_sign_cartech_big
+none          objects/backdrop_sign/backdrop_sign_disco_spfinale
+none          objects/backdrop_sign/backdrop_sign_drugstore
+none          objects/backdrop_sign/backdrop_sign_star_big
+none          objects/brick_01/brick_01
+none          objects/cableboxsystem_01/cablebox_01
+none          objects/carpet_01/carpet_01
+none          objects/clothlines_01/clothlines_01_mp
+none          objects/deadperson_01/deadperson_01
+none          objects/deadperson_01/deadperson_02
+none          objects/deadperson_01/deadperson_03
+none          objects/deadperson_01/deadperson_04
+none          objects/debris/glassshards/glassshards_01
+none          objects/debris/variousdebris/debrisscattered_01
+none          objects/debris/variousdebris/debrisscattered_02
+none          objects/debris_branches_01/debris_branches_large
+none          objects/debris_branches_01/debris_branches_large_noleaves
+none          objects/debris_branches_01/debris_branches_small
+none          objects/debrispile_02/debrispile_02_b
+none          objects/debrispile_02/debrispile_02_c
+none          objects/debrispile_02/debrispile_02_e
+none          objects/debrispile_02/debrispile_02_f
+none          objects/debrispile_02/debrispile_02_g
+none          objects/debrispile_02/debrispile_02_h
+none          objects/destuction_props/concretepiece01_nocollision
+none          objects/destuction_props/concretepiece02_nocollision
+none          objects/destuction_props/concretepiece03_nocollision
+none          objects/dockcrane_01/dockcrane_01
+none          objects/electricwire_01/electricwire_01
+none          objects/electricwire_02/electricwire_02_a
+none          objects/electricwire_02/electricwire_02_b
+none          objects/electricwire_02/electricwire_02_c
+none          objects/electricwire_02/electricwire_02_d
+none          objects/electricwire_02/electricwire_02_pole
+none          objects/garbagepile_01/garbagepile_01
+none          objects/gasstation_01/gasstation_01b_planks_01
+none          objects/gasstation_01/gasstation_01b_planks_02
+none          objects/gasstation_01/gasstation_01b_planks_03
+none          objects/gasstation_01/gasstation_01b_planks_04
+none          objects/helipaddecal_01/helipaddecal_01
+none          objects/hoteltehransign/hoteltehransign
+none          objects/interiordetails/officedetails_01/generic_wallbox_01
+none          objects/interiordetails/officedetails_01/smoke_detector_01
+none          objects/interiordetails/officedetails_01/sprinkler_single_01
+none          objects/interiordetails/officedetails_01/vent_small_01
+none          objects/litter_01/litter_01
+none          objects/litter_01/litter_01b
+none          objects/me_lineofcars_backdrop/me_lineofcars_backdrop
+none          objects/metaldebris/metaldebris
+none          objects/nimitzcarrierbackdrop_01/nimitzcarrierbackdrop_01
+none          objects/nukejammer_01/nukejammer_01
+none          objects/ny_props/ny_props_trafficlight_redlightaddon
+none          objects/parachute_ground/parachute_ground
+none          objects/parachute_ground/parachute_string_01
+none          objects/parachute_ground/parachute_string_02
+none          objects/parachute_ground/parachute_string_07
+none          objects/parisstreetsign_01/parisstreetsign_01
+none          objects/pixeloccluder_01/pixeloccluder_01
+none          objects/railroadpowerline_01/railroadpowerline_01
+none          objects/rainplanes/rainplane_01
+none          objects/subwaytrain_01/subwaytrain_01_outsidelamp
+none          objects/subwaytrain_01/subwaytrain_ladder_01
+none          objects/subwaytrain_01/subwaytrain_sign_01
+none          objects/subwaytrain_01/subwaytrain_sign_02
+none          objects/subwaytrain_01/subwaytrain_sign_03
+none          objects/subwaytrain_01/subwaytrain_sign_04
+none          objects/subwaytrain_01/subwaytrain_sign_05
+none          objects/subwaytrain_01/subwaytrain_sign_06
+none          objects/subwaytrain_01/subwaytrain_sign_07
+none          objects/tablestuff_01/fork_01
+none          objects/tablestuff_01/knife_01
+none          objects/tablestuff_01/napkin_01
+none          objects/tablestuff_01/tablecloth_01
+none          objects/touristboat_01/touristboat_01
+none          objects/toydino/toydino
+none          objects/toydino/toydino_sp_sniper
+none          objects/ui_characterbackdrop/ui_characterbackdrop_01
+none          objects/ui_characterbackdrop/ui_menu_blackcover
+none          objects/uscarrierwasp_01/antenna_01
+none          objects/uscarrierwasp_01/antenna_03
+none          objects/uscarrierwasp_01/contactshadow_01
+none          objects/uscarrierwasp_01/us_carrier_wasp_distant
+none          objects/vegetation/bushbig_l_01/bushbig_l_01
+none          objects/vegetation/bushshrubbery_01/bushshrubbery_01a
+none          objects/vegetation/bushshrubbery_01/bushshrubbery_01b
+none          objects/vegetation/bushtreedry_m_01/bushtreedry_m_01_nophysics
+none          objects/vegetation/treeparisavenue_l_01/treeparisavenue_l_01_backdrop
+none          objects/vegetation/treeparkchestnut_m_01/treeparkchestnut_m_01_backdrop
+none          objects/ventpipesset_01/ventset_fan_02
+none          objects/ventpipesset_01/ventset_fan_03
+none          props/backdropprops/smokepillar_01/smokepillar_01
+none          props/backdropprops/smokepillar_02/smokepillar_03
+none          props/destructionprops/rebars_01/rebars_cube_01
+none          props/destructionprops/rebars_01/rebars_line_01
+none          props/militaryprops/c4_explosives_01/c4_explosives_01
+none          props/sp06/offices/office_glasswall_mount_02
+none          props/sp08/backdrop/sp008_vista_02
+none          props/sp08/backdrop/terrain_02
+none          props/sp08/backdrop/terrain_03
+none          props/sp08/backdrop/terrain_04
+none          props/streetprops/debrispile_03/debrispile_03_v2
+none          props/streetprops/debrispile_03/debrispile_03_v3
+none          props/streetprops/debrispile_03/debrispile_03_v4
+none          props/streetprops/debrispile_03/debrispile_03_v5
+none          props/streetprops/electricwire_03/electricwire_03
+none          props/streetprops/flagpole_01/flag_01_eu
+none          props/streetprops/flagpole_01/flag_01_france
+none          props/streetprops/flagpole_01/flag_01_germany
+none          props/streetprops/flagpole_01/flag_01_spain
+none          props/streetprops/flagpole_01/flag_01_sweden
+none          props/streetprops/flagpole_01/flag_01_uk
+none          props/streetprops/hawklauncher_01/hawklauncher_flame_01
+none          props/vegetation/desertbush_02/desertbush_02
+none          props/vegetation/desertbush_02/desertbush_ruin
+none          props/vegetation/desertbush_03/desertbush_03_ruin
+none          props/vegetation/desertbush_04/desertbush_04
+none          props/vehicles/carshadows/carshadow_01
+none          props/vehicles/luxurycar_01/luxurycar_01_driving/luxurycar_01_driving_main
+none          props/vehicles/luxurycar_01/luxurycar_01_driving/luxurycar_01_driving_wheels
+none          props/vehicles/luxurycar_01/luxurycar_01_nytaxi_addons_lights
+none          props/vehicles/luxurycar_01/luxurycar_01_nytaxi_addons_projected_lights
+none          props/vehicles/luxurycar_01/luxurycar_01_nytaxi_backdrop
+none          props/vehicles/luxurycar_01/luxurycar_cop_01_addonsirens
+none          xp_raw/props/electricitycable_01/electricitycable_01
+none          xp_raw/props/electricitycable_01/electricitycable_02
+none          xp_raw/props/electricitycable_01/electricitycable_03
+none          xp_raw/props/electricitycable_01/electricitycable_04

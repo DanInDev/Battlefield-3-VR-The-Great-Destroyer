@@ -18,27 +18,30 @@
 //       bones' vertices', not its joints'), each nearer its own twin than any other
 //   B1  the free left (Pose) at 1/1 and at the old 1.15/0.88 over 12 finger states: every bone's determinant above 0, s the left's
 //   B2  the free right (PoseRight) at 1 and 1.15: LeftToRight(Pose) bit for bit, every determinant above 0, s the right's
-//   B3  every left-layout table, as made and through leftlike::Skinned, on the left, and its LeftToRight on the right; the M67's grip (grenaderows.h
-//       kHandLeft through PoseJoints) too; the SCAR-H's hook fingers once scarhhook.h is here (lane-scarhlever-1209: a note while it isn't)
-//   B4  every right-layout table (the knife's hold and its firm grip, Dima's machete's hold and its firm grip, the M224's right hand): as made on the
-//       right, RightToLeft on the left
-//   B5  RightToLeft(LeftToRight(T)) is T bit for bit (the cuff's 5 comes back as 4, its one twin); the M67's pin hook bends only the index's last two
-//       bones (31 and 38 on the right, 15 and 19 on the left)
+//   B3  every left-layout table, as made and through leftlike::Skinned, on the left, and its LeftToRight on the right; the M67's fingers (grenaderows.h
+//       kFingers, every hold's for either mesh, and the pin hand's hooked index, through PoseJoints) too; the SCAR-H's hook fingers (scarhhook.h)
+//   B4  every right-layout table (the knife's hold and its firm grip, the game's hold on Dima's machete and the fist round it, the M224's right hand): as
+//       made on the right, RightToLeft on the left
+//   B5  RightToLeft(LeftToRight(T)) is T bit for bit (the cuff's 5 comes back as 4, its one twin); the M67's hooked index (grenaderows.h kPinHand) moves
+//       only the index's three bones (26, 31 and 38 on the right, 9, 15 and 19 on the left), each the other's twin
 //   B6  the bare arms (barehold::kBareGlove): no bone paired across sides, each glove bone once, the two sides' glove bones each other's twins
 //   B7  Dima's gloves (dimaarms::kMarineGloves): his left 47-74 for entries 0-22, his right 121-147 for 23-44
 //   B8  every finger table and magazine, lever, lid or base hold in src\magposes.h, src\magposes\*.h, src\*rows.h and the other pose headers is one of
 //       B3's, B4's or C4's (a wider l9: a table added there fails this until it's added here; the AS Val's, the twelve base grips', the machete's
 //       and the street guns' are, merged into int-1209 on 2026-12-09); a lane's file not on this branch is a note
 //   C1  knifehand::Place either side: a turn (determinant 1 within 1e-3), the left's tip and edge the right's mirrored
-//   C2  the M67 in a hand (BodyInHand, Z1 and Z2): its middle on the drawn palm's middle within 0.5 mm, palms posed at 1.15/0.88 and 1/1, either hand
+//   C2  the M67 in a hand (BodyInHand, each hand's own hold): its middle on the drawn palm's middle within 0.5 mm, palms posed at 1.15/0.88 and 1/1, either hand
 //   C3  the ring on the drawn index's tip within 0.5 mm (RingPose on 15 and 31), the fingers at 0.88 and 1
 //   C4  every held gun's magazine (held by its middle and, where the gun has the base grip, by its base: HoldFor's base), lever and lid, both hands
 //       (the AS Val's and the street guns' too): the right's hold the left's mirrored about the part's middle (MirrorHold), the gloves on it each
-//       other's mirror image and a turn each; a lever off the gun's middle never a mirrored table (the right's a fist with its real wrist)
+//       other's mirror image and a turn each; a gun with a table of the right's own on its lever (Gun::rightLever: the left hand on the gun mirrored,
+//       mirrored back the same way) that one, never the left's; a lever off the gun's middle never the left's mirrored (the right's its own, or a fist
+//       with its real wrist)
 //   C5  the M416's magazine (pouch), C6 the grenade launcher's holds (GloveFor, DrawnGloveFor), C7 a shell's pinch (shellload): each hand's glove the
 //       other's mirror image, a turn
-//   C8  the SCAR-H's hooks (scarhhook.h: a note while it isn't here)
+//   C8  the SCAR-H's hooks (scarhhook.h)
 //   C9  the knife's stand-in left (knifehand::Mirror of the right's place) a turn; C10 the right glove's line-up (the left's, S offset S) a turn
+//   C11 the M1014's hands on its bolt handle (shellload::HandleGlove): each its own hold's, the right's mirrored back, a turn, on the handle's side
 //   D1  grasp.h over freetest's rounds 1, 12 and 14 at 72 Hz: the hand-overs in the round's order, and on every frame its outputs the holding side's
 //       (fireHand, armed, spent, the events), never the side that let go
 //   D2  handmag::Update with the hand at work changed while the last one has something (the AN-94's magazine): the old side's let-go on the switch
@@ -82,7 +85,10 @@
 #include "../src/barehold.h"
 #include "../src/dimaarms.h"
 #include "../src/f2000rows.h"
+#include "../src/mp7rows.h"
+#include "../src/mp7xrows.h"
 #include "../src/freetest.h"
+#include "../src/fronthold.h"
 #include "../src/g36crows.h"
 #include "../src/grasp.h"
 #include "../src/grenade.h"
@@ -93,6 +99,7 @@
 #include "../src/handpose.h"
 #include "../src/knifehand.h"
 #include "../src/kniferows.h"
+#include "../src/knifeup.h"
 #include "../src/leftlike.h"
 #include "../src/m224hold.h"
 #include "../src/m249rows.h"
@@ -100,16 +107,21 @@
 #include "../src/m320carry.h"
 #include "../src/magposes.h"
 #include "../src/p90rows.h"
+#include "../src/bolt40.h"
 #include "../src/pistolposes.h"
 #include "../src/pkprows.h"
 #include "../src/pouch.h"
+#include "../src/m1014rows.h"  // (the M1014's own hand on its shell, 2026-12-16)
 #include "../src/r870rows.h"
 #include "../src/rocketposes.h"
 #include "../src/saiga12krows.h"
+#include "../src/scarhhook.h"
 #include "../src/scarhrows.h"
 #include "../src/sg553rows.h"
 #include "../src/shellload.h"
 #include "../src/shellposes.h"
+#include "../src/shellmix.h"  // (each shotgun's own hand on the other's shell, by turns: 2026-12-17)
+#include "../src/sidelever.h"
 
 namespace {
 
@@ -367,8 +379,31 @@ const Named kLeftTables[] = {
     // The AS Val's held by its base (lane-asvalmag-1209, 2026-12-09 evening, fitted with the twelve's refit: the magazine standing on the palm).
     {"src/magposes/asval_base.h", "kAsValBaseFingers", magposes::kAsValBaseFingers},
     // Merged into int-1209 on 2026-12-09 too: Comrades' street guns' magazines and levers (lane-streetguns-1209: the F2000's, the SG 553's, the
-    // G36C's and the P90's; the MP7 has none while its reload by hand waits, mp7rows.h kReloadMeasured).
+    // G36C's and the P90's; the MP7's, its own recorded reload, 2026-12-12, and its T handle's, 2026-12-16).
     {"src/magposes/f2000.h", "kF2000Fingers", magposes::kF2000Fingers},
+    {"src/magposes/f2000_base1.h", "kF2000Base1Fingers", magposes::kF2000Base1Fingers},
+    {"src/magposes/f2000_base2.h", "kF2000Base2Fingers", magposes::kF2000Base2Fingers},
+    {"src/magposes/f2000_base3.h", "kF2000Base3Fingers", magposes::kF2000Base3Fingers},
+    {"src/magposes/mp7.h", "kMp7Fingers", magposes::kMp7Fingers},
+    {"src/magposes/mp7_lever.h", "kMp7LeverFingers", magposes::kMp7LeverFingers},
+    {"src/magposes/mp7_lever_right.h", "kMp7LeverRightFingers", magposes::kMp7LeverRightFingers},
+    // The right's on the levers off the gun's middle (src/sidelever.h, 2026-12-16): the plain hook's two, and the guns' it is too small for.
+    {"src/magposes/bar_lever.h", "kBarIndexFingers", magposes::kBarIndexFingers},
+    {"src/magposes/bar_lever.h", "kBarLittleFingers", magposes::kBarLittleFingers},
+    {"src/magposes/an94_lever_right.h", "kAn94LeverRightFingers", magposes::kAn94LeverRightFingers},
+    {"src/magposes/g3a3_lever_right.h", "kG3a3LeverRightFingers", magposes::kG3a3LeverRightFingers},
+    {"src/magposes/g3a3_lever_right_under.h", "kG3a3LeverRightUnderFingers", magposes::kG3a3LeverRightUnderFingers},
+    {"src/magposes/m240_lever_right.h", "kM240LeverRightFingers", magposes::kM240LeverRightFingers},
+    {"src/magposes/m240_lever_right_under.h", "kM240LeverRightUnderFingers", magposes::kM240LeverRightUnderFingers},
+    {"src/magposes/m249_lever_right.h", "kM249LeverRightFingers", magposes::kM249LeverRightFingers},
+    {"src/magposes/m249_lever_right_under.h", "kM249LeverRightUnderFingers", magposes::kM249LeverRightUnderFingers},
+    {"src/magposes/pkp_lever_right.h", "kPkpLeverRightFingers", magposes::kPkpLeverRightFingers},
+    {"src/magposes/pkp_lever_right_under.h", "kPkpLeverRightUnderFingers", magposes::kPkpLeverRightUnderFingers},
+    {"src/magposes/saiga12k_lever_right.h", "kSaiga12kLeverRightFingers", magposes::kSaiga12kLeverRightFingers},
+    {"src/magposes/sg553_lever_right.h", "kSg553LeverRightFingers", magposes::kSg553LeverRightFingers},
+    {"src/magposes/sg553_lever_right_under.h", "kSg553LeverRightUnderFingers", magposes::kSg553LeverRightUnderFingers},
+    {"src/magposes/f2000_lever_right.h", "kF2000LeverRightFingers", magposes::kF2000LeverRightFingers},
+    {"src/magposes/f2000_lever_right_under.h", "kF2000LeverRightUnderFingers", magposes::kF2000LeverRightUnderFingers},
     {"src/magposes/f2000_lever.h", "kF2000LeverFingers", magposes::kF2000LeverFingers},
     {"src/magposes/f2000_lever_under.h", "kF2000LeverUnderFingers", magposes::kF2000LeverUnderFingers},
     {"src/magposes/sg553.h", "kSg553Fingers", magposes::kSg553Fingers},
@@ -376,13 +411,65 @@ const Named kLeftTables[] = {
     {"src/magposes/sg553_lever_under.h", "kSg553LeverUnderFingers", magposes::kSg553LeverUnderFingers},
     {"src/magposes/g36c.h", "kG36cFingers", magposes::kG36cFingers},
     {"src/magposes/g36c_lever.h", "kG36cLeverFingers", magposes::kG36cLeverFingers},
+    {"src/magposes/g36c_lever_right.h", "kG36cLeverRightFingers", magposes::kG36cLeverRightFingers},  // (its handle out to the gun's right: handmag::SwingSide)
     {"src/magposes/p90.h", "kP90Fingers", magposes::kP90Fingers},
     {"src/magposes/p90_lever.h", "kP90LeverFingers", magposes::kP90LeverFingers},
+    {"src/magposes/p90_lever_right.h", "kP90LeverRightFingers", magposes::kP90LeverRightFingers},
+    {"src/magposes/m40a5.h", "kM40a5Fingers", magposes::kM40a5Fingers},
+    {"src/magposes/m40a5_bolt_right.h", "kM40a5BoltRightFingers", magposes::kM40a5BoltRightFingers},
+    {"src/magposes/m40a5_bolt_right_turned.h", "kM40a5BoltRight1Fingers", magposes::kM40a5BoltRight1Fingers},
+    {"src/magposes/m40a5_bolt_right_turned.h", "kM40a5BoltRight2Fingers", magposes::kM40a5BoltRight2Fingers},
+    {"src/magposes/m40a5_bolt_right_turned.h", "kM40a5BoltRight3Fingers", magposes::kM40a5BoltRight3Fingers},
+    {"src/magposes/m40a5_bolt_right_turned.h", "kM40a5BoltRight4Fingers", magposes::kM40a5BoltRight4Fingers},
+    {"src/magposes/m40a5_bolt_right_turned.h", "kM40a5BoltRight5Fingers", magposes::kM40a5BoltRight5Fingers},
+    {"src/magposes/m40a5_bolt_right_turned.h", "kM40a5BoltRight6Fingers", magposes::kM40a5BoltRight6Fingers},
+    {"src/magposes/m40a5_bolt_right_turned.h", "kM40a5BoltRight7Fingers", magposes::kM40a5BoltRight7Fingers},
+    {"src/magposes/m40a5_bolt_right_turned.h", "kM40a5BoltRight8Fingers", magposes::kM40a5BoltRight8Fingers},
+    {"src/magposes/m40a5_bolt_left.h", "kM40a5BoltLeftFingers", magposes::kM40a5BoltLeftFingers},
+    {"src/magposes/m40a5_bolt_left.h", "kM40a5BoltLeft1Fingers", magposes::kM40a5BoltLeft1Fingers},
+    {"src/magposes/m40a5_bolt_left.h", "kM40a5BoltLeft2Fingers", magposes::kM40a5BoltLeft2Fingers},
+    {"src/magposes/m40a5_bolt_left.h", "kM40a5BoltLeft3Fingers", magposes::kM40a5BoltLeft3Fingers},
+    {"src/magposes/m40a5_bolt_left.h", "kM40a5BoltLeft4Fingers", magposes::kM40a5BoltLeft4Fingers},
+    {"src/magposes/m40a5_bolt_left.h", "kM40a5BoltLeft5Fingers", magposes::kM40a5BoltLeft5Fingers},
+    {"src/magposes/m40a5_bolt_left.h", "kM40a5BoltLeft6Fingers", magposes::kM40a5BoltLeft6Fingers},
+    {"src/magposes/m40a5_bolt_left.h", "kM40a5BoltLeft7Fingers", magposes::kM40a5BoltLeft7Fingers},
+    {"src/magposes/m40a5_bolt_left.h", "kM40a5BoltLeft8Fingers", magposes::kM40a5BoltLeft8Fingers},
+    {"src/magposes/m40a5_bolt_left_under.h", "kM40a5BoltLeftUnderFingers", magposes::kM40a5BoltLeftUnderFingers},
+    {"src/magposes/m40a5_bolt_left_under.h", "kM40a5BoltLeftUnder1Fingers", magposes::kM40a5BoltLeftUnder1Fingers},
+    {"src/magposes/m40a5_bolt_left_under.h", "kM40a5BoltLeftUnder2Fingers", magposes::kM40a5BoltLeftUnder2Fingers},
+    {"src/magposes/m40a5_bolt_left_under.h", "kM40a5BoltLeftUnder3Fingers", magposes::kM40a5BoltLeftUnder3Fingers},
+    {"src/magposes/m40a5_bolt_left_under.h", "kM40a5BoltLeftUnder4Fingers", magposes::kM40a5BoltLeftUnder4Fingers},
+    {"src/magposes/m40a5_bolt_left_under.h", "kM40a5BoltLeftUnder5Fingers", magposes::kM40a5BoltLeftUnder5Fingers},
+    {"src/magposes/m40a5_bolt_left_under.h", "kM40a5BoltLeftUnder6Fingers", magposes::kM40a5BoltLeftUnder6Fingers},
+    {"src/magposes/m40a5_bolt_left_under.h", "kM40a5BoltLeftUnder7Fingers", magposes::kM40a5BoltLeftUnder7Fingers},
+    {"src/magposes/m40a5_bolt_left_under.h", "kM40a5BoltLeftUnder8Fingers", magposes::kM40a5BoltLeftUnder8Fingers},
+    // The 870 MCS's own hand on its shell (held, and as the shell slides out of it) and on its fore-end, 2026-12-16 (src/r870rows.h).
+    {"src/magposes/r870_shell.h", "kR870ShellFingers", magposes::kR870ShellFingers},
+    {"src/magposes/r870_shell.h", "kR870ShellLoose", magposes::kR870ShellLoose},
+    {"src/magposes/r870_front.h", "kR870FrontFingers", magposes::kR870FrontFingers},
+    // The M1014's own hand on its shell, 2026-12-16 (src/m1014rows.h).
+    {"src/magposes/m1014_shell.h", "kM1014ShellFingers", magposes::kM1014ShellFingers},
+    // The player's hand on the other guns' front grips (src/fronthold.h), 2026-12-16.
+    {"src/magposes/asval_front.h", "kAsValFrontFingers", magposes::kAsValFrontFingers},
+    {"src/magposes/aks74u_front.h", "kAks74uFrontFingers", magposes::kAks74uFrontFingers},
+    {"src/magposes/ak74_front.h", "kAk74FrontFingers", magposes::kAk74FrontFingers},
+    {"src/magposes/aek971_front.h", "kAek971FrontFingers", magposes::kAek971FrontFingers},
+    {"src/magposes/mp7_front.h", "kMp7FrontFingers", magposes::kMp7FrontFingers},
+    {"src/magposes/m320_front.h", "kM320FrontFingers", magposes::kM320FrontFingers},
+    {"src/magposes/ump45_front.h", "kUmp45FrontFingers", magposes::kUmp45FrontFingers},
+    {"src/magposes/p90_front.h", "kP90FrontFingers", magposes::kP90FrontFingers},
+    {"src/magposes/g36c_front.h", "kG36cFrontFingers", magposes::kG36cFrontFingers},
+    {"src/magposes/sg553_front.h", "kSg553FrontFingers", magposes::kSg553FrontFingers},
+    {"src/magposes/f2000_front.h", "kF2000FrontFingers", magposes::kF2000FrontFingers},
+    {"src/magposes/pkp_front.h", "kPkpFrontFingers", magposes::kPkpFrontFingers},
+    {"src/magposes/m1014_front.h", "kM1014FrontFingers", magposes::kM1014FrontFingers},
 };
 // The right glove's layout (bones 23-44, [bone - 23]).
 const Named kRightTables[] = {
     {"src/kniferows.h", "kHoldHand", kniferows::kHoldHand},
     {"src/kniferows.h", "kMacheteHoldHand", kniferows::kMacheteHoldHand},  // (Dima's machete, lane-machete-1209)
+    {"src/kniferows.h", "kMacheteFistHand", kniferows::kMacheteFistHand},  // (... and the fist drawn round it, 2026-12-16)
+    {"src/knifeup.h", "kUpHand", knifeup::kUpHand},  // (the knife blade up, "knifefree")
     {"src/m224hold.h", "kRightHand", m224hold::kRightHand},
 };
 // The holds a glove's place is put on (C4 reaches them through each gun; B8 checks each is one of these).
@@ -452,6 +539,30 @@ const NamedHold kHolds[] = {
     {"src/magposes/ump45_base.h", "kUmp45BaseHold", magposes::kUmp45BaseHold},
     {"src/magposes/asval_base.h", "kAsValBaseHold", magposes::kAsValBaseHold},
     {"src/magposes/f2000.h", "kF2000Hold", magposes::kF2000Hold},
+    {"src/magposes/f2000_base1.h", "kF2000Base1Hold", magposes::kF2000Base1Hold},
+    {"src/magposes/f2000_base2.h", "kF2000Base2Hold", magposes::kF2000Base2Hold},
+    {"src/magposes/f2000_base3.h", "kF2000Base3Hold", magposes::kF2000Base3Hold},
+    {"src/magposes/mp7.h", "kMp7Hold", magposes::kMp7Hold},
+    {"src/magposes/mp7x.h", "kMp7xHold", magposes::kMp7xHold},
+    {"src/magposes/mp7_lever.h", "kMp7LeverHold", magposes::kMp7LeverHold},
+    {"src/magposes/mp7_lever_right.h", "kMp7LeverRightHold", magposes::kMp7LeverRightHold},
+    // The right's on the levers off the gun's middle (src/sidelever.h, 2026-12-16): the plain hook's two, and the guns' it is too small for.
+    {"src/magposes/bar_lever.h", "kBarIndexHold", magposes::kBarIndexHold},
+    {"src/magposes/bar_lever.h", "kBarLittleHold", magposes::kBarLittleHold},
+    {"src/magposes/an94_lever_right.h", "kAn94LeverRightHold", magposes::kAn94LeverRightHold},
+    {"src/magposes/g3a3_lever_right.h", "kG3a3LeverRightHold", magposes::kG3a3LeverRightHold},
+    {"src/magposes/g3a3_lever_right_under.h", "kG3a3LeverRightUnderHold", magposes::kG3a3LeverRightUnderHold},
+    {"src/magposes/m240_lever_right.h", "kM240LeverRightHold", magposes::kM240LeverRightHold},
+    {"src/magposes/m240_lever_right_under.h", "kM240LeverRightUnderHold", magposes::kM240LeverRightUnderHold},
+    {"src/magposes/m249_lever_right.h", "kM249LeverRightHold", magposes::kM249LeverRightHold},
+    {"src/magposes/m249_lever_right_under.h", "kM249LeverRightUnderHold", magposes::kM249LeverRightUnderHold},
+    {"src/magposes/pkp_lever_right.h", "kPkpLeverRightHold", magposes::kPkpLeverRightHold},
+    {"src/magposes/pkp_lever_right_under.h", "kPkpLeverRightUnderHold", magposes::kPkpLeverRightUnderHold},
+    {"src/magposes/saiga12k_lever_right.h", "kSaiga12kLeverRightHold", magposes::kSaiga12kLeverRightHold},
+    {"src/magposes/sg553_lever_right.h", "kSg553LeverRightHold", magposes::kSg553LeverRightHold},
+    {"src/magposes/sg553_lever_right_under.h", "kSg553LeverRightUnderHold", magposes::kSg553LeverRightUnderHold},
+    {"src/magposes/f2000_lever_right.h", "kF2000LeverRightHold", magposes::kF2000LeverRightHold},
+    {"src/magposes/f2000_lever_right_under.h", "kF2000LeverRightUnderHold", magposes::kF2000LeverRightUnderHold},
     {"src/magposes/f2000_lever.h", "kF2000LeverHold", magposes::kF2000LeverHold},
     {"src/magposes/f2000_lever_under.h", "kF2000LeverUnderHold", magposes::kF2000LeverUnderHold},
     {"src/magposes/sg553.h", "kSg553Hold", magposes::kSg553Hold},
@@ -459,26 +570,74 @@ const NamedHold kHolds[] = {
     {"src/magposes/sg553_lever_under.h", "kSg553LeverUnderHold", magposes::kSg553LeverUnderHold},
     {"src/magposes/g36c.h", "kG36cHold", magposes::kG36cHold},
     {"src/magposes/g36c_lever.h", "kG36cLeverHold", magposes::kG36cLeverHold},
+    {"src/magposes/g36c_lever_right.h", "kG36cLeverRightHold", magposes::kG36cLeverRightHold},
     {"src/magposes/p90.h", "kP90Hold", magposes::kP90Hold},
     {"src/magposes/p90_lever.h", "kP90LeverHold", magposes::kP90LeverHold},
+    {"src/magposes/p90_lever_right.h", "kP90LeverRightHold", magposes::kP90LeverRightHold},
+    {"src/magposes/m40a5.h", "kM40a5Hold", magposes::kM40a5Hold},
+    {"src/magposes/m40a5_bolt_right.h", "kM40a5BoltRightHold", magposes::kM40a5BoltRightHold},
+    {"src/magposes/m40a5_bolt_right_turned.h", "kM40a5BoltRight1Hold", magposes::kM40a5BoltRight1Hold},
+    {"src/magposes/m40a5_bolt_right_turned.h", "kM40a5BoltRight2Hold", magposes::kM40a5BoltRight2Hold},
+    {"src/magposes/m40a5_bolt_right_turned.h", "kM40a5BoltRight3Hold", magposes::kM40a5BoltRight3Hold},
+    {"src/magposes/m40a5_bolt_right_turned.h", "kM40a5BoltRight4Hold", magposes::kM40a5BoltRight4Hold},
+    {"src/magposes/m40a5_bolt_right_turned.h", "kM40a5BoltRight5Hold", magposes::kM40a5BoltRight5Hold},
+    {"src/magposes/m40a5_bolt_right_turned.h", "kM40a5BoltRight6Hold", magposes::kM40a5BoltRight6Hold},
+    {"src/magposes/m40a5_bolt_right_turned.h", "kM40a5BoltRight7Hold", magposes::kM40a5BoltRight7Hold},
+    {"src/magposes/m40a5_bolt_right_turned.h", "kM40a5BoltRight8Hold", magposes::kM40a5BoltRight8Hold},
+    {"src/magposes/m40a5_bolt_left.h", "kM40a5BoltLeftHold", magposes::kM40a5BoltLeftHold},
+    {"src/magposes/m40a5_bolt_left.h", "kM40a5BoltLeft1Hold", magposes::kM40a5BoltLeft1Hold},
+    {"src/magposes/m40a5_bolt_left.h", "kM40a5BoltLeft2Hold", magposes::kM40a5BoltLeft2Hold},
+    {"src/magposes/m40a5_bolt_left.h", "kM40a5BoltLeft3Hold", magposes::kM40a5BoltLeft3Hold},
+    {"src/magposes/m40a5_bolt_left.h", "kM40a5BoltLeft4Hold", magposes::kM40a5BoltLeft4Hold},
+    {"src/magposes/m40a5_bolt_left.h", "kM40a5BoltLeft5Hold", magposes::kM40a5BoltLeft5Hold},
+    {"src/magposes/m40a5_bolt_left.h", "kM40a5BoltLeft6Hold", magposes::kM40a5BoltLeft6Hold},
+    {"src/magposes/m40a5_bolt_left.h", "kM40a5BoltLeft7Hold", magposes::kM40a5BoltLeft7Hold},
+    {"src/magposes/m40a5_bolt_left.h", "kM40a5BoltLeft8Hold", magposes::kM40a5BoltLeft8Hold},
+    {"src/magposes/m40a5_bolt_left_under.h", "kM40a5BoltLeftUnderHold", magposes::kM40a5BoltLeftUnderHold},
+    {"src/magposes/m40a5_bolt_left_under.h", "kM40a5BoltLeftUnder1Hold", magposes::kM40a5BoltLeftUnder1Hold},
+    {"src/magposes/m40a5_bolt_left_under.h", "kM40a5BoltLeftUnder2Hold", magposes::kM40a5BoltLeftUnder2Hold},
+    {"src/magposes/m40a5_bolt_left_under.h", "kM40a5BoltLeftUnder3Hold", magposes::kM40a5BoltLeftUnder3Hold},
+    {"src/magposes/m40a5_bolt_left_under.h", "kM40a5BoltLeftUnder4Hold", magposes::kM40a5BoltLeftUnder4Hold},
+    {"src/magposes/m40a5_bolt_left_under.h", "kM40a5BoltLeftUnder5Hold", magposes::kM40a5BoltLeftUnder5Hold},
+    {"src/magposes/m40a5_bolt_left_under.h", "kM40a5BoltLeftUnder6Hold", magposes::kM40a5BoltLeftUnder6Hold},
+    {"src/magposes/m40a5_bolt_left_under.h", "kM40a5BoltLeftUnder7Hold", magposes::kM40a5BoltLeftUnder7Hold},
+    {"src/magposes/m40a5_bolt_left_under.h", "kM40a5BoltLeftUnder8Hold", magposes::kM40a5BoltLeftUnder8Hold},
+    {"src/grenaderows.h", "kGameHold", grenaderows::kGameHold},  // (the M67 on the game's own right palm, never put on a hand: B8's other half says so)
+    {"src/magposes/r870_shell.h", "kR870ShellHold", magposes::kR870ShellHold},  // (C7, through shellload's own hold)
+    {"src/magposes/r870_front.h", "kR870FrontHold", magposes::kR870FrontHold},  // (C7, as skin.cpp's FittedFront gives it; the other guns' alike)
+    {"src/magposes/m1014_shell.h", "kM1014ShellHold", magposes::kM1014ShellHold},  // (C7, through shellload's own hold)
+    {"src/magposes/m1014_shell_on870.h", "kM1014ShellOn870Hold", magposes::kM1014ShellOn870Hold},  // (C7, the other's hand on the 870: shellmix.h)
+    {"src/magposes/asval_front.h", "kAsValFrontHold", magposes::kAsValFrontHold},
+    {"src/magposes/aks74u_front.h", "kAks74uFrontHold", magposes::kAks74uFrontHold},
+    {"src/magposes/ak74_front.h", "kAk74FrontHold", magposes::kAk74FrontHold},
+    {"src/magposes/aek971_front.h", "kAek971FrontHold", magposes::kAek971FrontHold},
+    {"src/magposes/mp7_front.h", "kMp7FrontHold", magposes::kMp7FrontHold},
+    {"src/magposes/m320_front.h", "kM320FrontHold", magposes::kM320FrontHold},
+    {"src/magposes/ump45_front.h", "kUmp45FrontHold", magposes::kUmp45FrontHold},
+    {"src/magposes/p90_front.h", "kP90FrontHold", magposes::kP90FrontHold},
+    {"src/magposes/g36c_front.h", "kG36cFrontHold", magposes::kG36cFrontHold},
+    {"src/magposes/sg553_front.h", "kSg553FrontHold", magposes::kSg553FrontHold},
+    {"src/magposes/f2000_front.h", "kF2000FrontHold", magposes::kF2000FrontHold},
+    {"src/magposes/pkp_front.h", "kPkpFrontHold", magposes::kPkpFrontHold},
+    {"src/magposes/m1014_front.h", "kM1014FrontHold", magposes::kM1014FrontHold},
 };
 
 // ---- skin.cpp's held guns (copied, as otherhandtest's and heldmagtest's are, with their base grips since lane-magbase-1209's merge; the M249's, the
 // Saiga 12K's, the PKP's, the SCAR-H's, the AS Val's and the street guns' their headers') ----
-constexpr handmag::Gun kAn94Mag = handmag::WithBase(handmag::Gun{{0.0f, 0.033f, 0.386f}, {0.0f, -0.075f, 0.410f}, {0.0f, -0.012f, 0.340f}, {0.0f, 0.005f, 0.424f}, -0.05f, {-0.034f, 0.068f, 0.495f}, 0.113f, 25.0f * 3.14159265f / 180.0f, {0.0f, -0.008f, 0.010f}, magposes::kAn94Hold, magposes::kAn94Fingers, false, false, {{0.023f, 0.348f}, {-0.065f, 0.365f}, {-0.152f, 0.404f}}, magposes::kAn94LeverHold, magposes::kAn94LeverFingers, false, {},0.0f, {}, 0.0f, nullptr, magposes::kAn94LeverUnderHold, magposes::kAn94LeverUnderFingers}, magposes::kAn94BaseHold, magposes::kAn94BaseFingers, magposes::kAn94BasePlate);
-constexpr handmag::Gun kRpkMag = handmag::WithBase(handmag::Gun{{0.0f, 0.013f, 0.414f}, {0.0f, -0.10f, 0.46f}, {0.0f, -0.03f, 0.36f}, {0.0f, -0.01f, 0.45f}, -0.05f, {-0.05f, 0.04f, 0.48f}, 0.10f, 25.0f * 3.14159265f / 180.0f, {0.0f, -0.015f, 0.06f}, magposes::kRpkHold, magposes::kRpkFingers, false, false, {{0.001f, 0.378f}, {-0.102f, 0.414f}, {-0.205f, 0.524f}}, magposes::kRpkLeverOverHold, magposes::kRpkLeverOverFingers, false, {},0.0f, {}, 0.08f, nullptr, magposes::kRpkLeverUnderHold, magposes::kRpkLeverUnderFingers}, magposes::kRpkBaseHold, magposes::kRpkBaseFingers, magposes::kRpkBasePlate);
-constexpr handmag::Gun kAek971Mag = handmag::WithBase(handmag::Gun{{0.0f, 0.014f, 0.415f}, {0.0f, -0.088f, 0.436f}, {0.0f, -0.031f, 0.370f}, {0.0f, -0.014f, 0.453f}, -0.05f, {-0.031f, 0.054f, 0.451f}, 0.092f, 25.0f * 3.14159265f / 180.0f, {0.0f, 0.0f, 0.0f}, magposes::kAek971Hold, magposes::kAek971Fingers, false, false, {{0.005f, 0.378f}, {-0.082f, 0.395f}, {-0.169f, 0.433f}}, magposes::kAek971LeverHold, magposes::kAek971LeverFingers, false, {},0.0f, {}, 0.0f, nullptr, magposes::kAek971LeverUnderHold, magposes::kAek971LeverUnderFingers}, magposes::kAek971BaseHold, magposes::kAek971BaseFingers, magposes::kAek971BasePlate);
-constexpr handmag::Gun kAk74Mag = handmag::WithBase(handmag::Gun{{0.0f, -0.002f, 0.417f}, {0.0f, -0.102f, 0.438f}, {0.0f, -0.047f, 0.372f}, {0.0f, -0.030f, 0.455f}, -0.05f, {-0.037f, 0.036f, 0.497f}, 0.099f, 25.0f * 3.14159265f / 180.0f, {0.0f, 0.0f, 0.0f}, magposes::kAk74Hold, magposes::kAk74Fingers, false, false, {{-0.012f, 0.380f}, {-0.099f, 0.396f}, {-0.187f, 0.435f}}, magposes::kAk74LeverHold, magposes::kAk74LeverFingers, false, {},0.0f, {}, 0.0f, nullptr, magposes::kAk74LeverUnderHold, magposes::kAk74LeverUnderFingers}, magposes::kAk74BaseHold, magposes::kAk74BaseFingers, magposes::kAk74BasePlate);
-constexpr handmag::Gun kG3Mag = handmag::WithBase(handmag::Gun{{0.0f, 0.033f, 0.481f}, {0.0f, -0.055f, 0.450f}, {0.0f, -0.012f, 0.429f}, {0.0f, 0.005f, 0.525f}, -0.05f, {0.022f, 0.078f, 0.770f}, 0.17f, 10.0f * 3.14159265f / 180.0f, {0.0f, 0.0f, 0.0f}, magposes::kG3a3Hold, magposes::kG3a3Fingers, false, false, {{0.026f, 0.438f}, {-0.045f, 0.441f}, {-0.115f, 0.460f}}, magposes::kG3a3LeverHold, magposes::kG3a3LeverFingers, false, {},53.0f * 3.14159265f / 180.0f, {0.001f, 0.738f}}, magposes::kG3a3BaseHold, magposes::kG3a3BaseFingers, magposes::kG3a3BasePlate);
+constexpr handmag::Gun kAn94Mag = handmag::WithRight(handmag::WithBase(handmag::Gun{{0.0f, 0.033f, 0.386f}, {0.0f, -0.075f, 0.410f}, {0.0f, -0.012f, 0.340f}, {0.0f, 0.005f, 0.424f}, -0.05f, {-0.034f, 0.068f, 0.495f}, 0.113f, 25.0f * 3.14159265f / 180.0f, {0.0f, -0.008f, 0.010f}, magposes::kAn94Hold, magposes::kAn94Fingers, false, false, {{0.023f, 0.348f}, {-0.065f, 0.365f}, {-0.152f, 0.404f}}, magposes::kAn94LeverHold, magposes::kAn94LeverFingers, false, {},0.0f, {}, 0.0f, nullptr, magposes::kAn94LeverUnderHold, magposes::kAn94LeverUnderFingers}, magposes::kAn94BaseHold, magposes::kAn94BaseFingers, magposes::kAn94BasePlate), sidelever::kAn94);
+constexpr handmag::Gun kRpkMag = handmag::WithRight(handmag::WithBase(handmag::Gun{{0.0f, 0.013f, 0.414f}, {0.0f, -0.10f, 0.46f}, {0.0f, -0.03f, 0.36f}, {0.0f, -0.01f, 0.45f}, -0.05f, {-0.05f, 0.04f, 0.48f}, 0.10f, 25.0f * 3.14159265f / 180.0f, {0.0f, -0.015f, 0.06f}, magposes::kRpkHold, magposes::kRpkFingers, false, false, {{0.001f, 0.378f}, {-0.102f, 0.414f}, {-0.205f, 0.524f}}, magposes::kRpkLeverOverHold, magposes::kRpkLeverOverFingers, false, {},0.0f, {}, 0.08f, nullptr, magposes::kRpkLeverUnderHold, magposes::kRpkLeverUnderFingers}, magposes::kRpkBaseHold, magposes::kRpkBaseFingers, magposes::kRpkBasePlate), sidelever::kRpk);
+constexpr handmag::Gun kAek971Mag = handmag::WithRight(handmag::WithBase(handmag::Gun{{0.0f, 0.014f, 0.415f}, {0.0f, -0.088f, 0.436f}, {0.0f, -0.031f, 0.370f}, {0.0f, -0.014f, 0.453f}, -0.05f, {-0.031f, 0.054f, 0.451f}, 0.092f, 25.0f * 3.14159265f / 180.0f, {0.0f, 0.0f, 0.0f}, magposes::kAek971Hold, magposes::kAek971Fingers, false, false, {{0.005f, 0.378f}, {-0.082f, 0.395f}, {-0.169f, 0.433f}}, magposes::kAek971LeverHold, magposes::kAek971LeverFingers, false, {},0.0f, {}, 0.0f, nullptr, magposes::kAek971LeverUnderHold, magposes::kAek971LeverUnderFingers}, magposes::kAek971BaseHold, magposes::kAek971BaseFingers, magposes::kAek971BasePlate), sidelever::kAek971);
+constexpr handmag::Gun kAk74Mag = handmag::WithRight(handmag::WithBase(handmag::Gun{{0.0f, -0.002f, 0.417f}, {0.0f, -0.102f, 0.438f}, {0.0f, -0.047f, 0.372f}, {0.0f, -0.030f, 0.455f}, -0.05f, {-0.037f, 0.036f, 0.497f}, 0.099f, 25.0f * 3.14159265f / 180.0f, {0.0f, 0.0f, 0.0f}, magposes::kAk74Hold, magposes::kAk74Fingers, false, false, {{-0.012f, 0.380f}, {-0.099f, 0.396f}, {-0.187f, 0.435f}}, magposes::kAk74LeverHold, magposes::kAk74LeverFingers, false, {},0.0f, {}, 0.0f, nullptr, magposes::kAk74LeverUnderHold, magposes::kAk74LeverUnderFingers}, magposes::kAk74BaseHold, magposes::kAk74BaseFingers, magposes::kAk74BasePlate), sidelever::kAk74);
+constexpr handmag::Gun kG3Mag = handmag::WithRight(handmag::WithBase(handmag::Gun{{0.0f, 0.033f, 0.481f}, {0.0f, -0.055f, 0.450f}, {0.0f, -0.012f, 0.429f}, {0.0f, 0.005f, 0.525f}, -0.05f, {0.022f, 0.078f, 0.770f}, 0.17f, 10.0f * 3.14159265f / 180.0f, {0.0f, 0.0f, 0.0f}, magposes::kG3a3Hold, magposes::kG3a3Fingers, false, false, {{0.026f, 0.438f}, {-0.045f, 0.441f}, {-0.115f, 0.460f}}, magposes::kG3a3LeverHold, magposes::kG3a3LeverFingers, false, {},53.0f * 3.14159265f / 180.0f, {0.001f, 0.738f}}, magposes::kG3a3BaseHold, magposes::kG3a3BaseFingers, magposes::kG3a3BasePlate), sidelever::kG3a3);
 constexpr handmag::Gun kKh2002Mag = handmag::WithBase(handmag::Gun{{0.0f, -0.010f, 0.159f}, {0.0f, -0.060f, 0.150f}, {0.0f, -0.055f, 0.123f}, {0.0f, -0.038f, 0.187f}, -0.05f, {0.0f, 0.058f, 0.392f}, 0.085f, 0.0f, {0.0f, 0.0f, 0.0f}, magposes::kKh2002Hold, magposes::kKh2002Fingers, true, false, {}, magposes::kKh2002LeverHold, magposes::kKh2002LeverFingers}, magposes::kKh2002BaseHold, magposes::kKh2002BaseFingers, magposes::kKh2002BasePlate);
 constexpr handmag::Gun kM16Mag = handmag::WithBase(handmag::Gun{{0.0f, 0.016f, 0.451f}, {0.0f, -0.136f, 0.464f}, {0.0f, -0.029f, 0.407f}, {0.0f, -0.012f, 0.487f}, -0.075f, {0.0f, 0.05f, 0.292f}, 0.08f, 0.0f, {0.0f, 0.0f, 0.0f}, magposes::kM16a4Hold, magposes::kM16a4Fingers, true, false, {}, magposes::kM16a4LeverHold, magposes::kM16a4LeverFingers, true, {0.03f, -0.015f, 0.406f}}, magposes::kM16a4BaseHold, magposes::kM16a4BaseFingers, magposes::kM16a4BasePlate);
 constexpr handmag::Gun kM4Mag = handmag::WithBase(handmag::Gun{{0.0f, 0.016f, 0.451f}, {0.0f, -0.133f, 0.461f}, {0.0f, -0.029f, 0.407f}, {0.0f, -0.012f, 0.487f}, -0.077f, {0.0f, 0.05f, 0.292f}, 0.08f, 0.0f, {0.0f, 0.0f, 0.0f}, magposes::kM4a1Hold, magposes::kM4a1Fingers, true, false, {}, magposes::kM4a1LeverHold, magposes::kM4a1LeverFingers, true, {0.03f, -0.015f, 0.406f}}, magposes::kM4a1BaseHold, magposes::kM4a1BaseFingers, magposes::kM4a1BasePlate);
 constexpr handmag::BeltGun kM240Belt{{0.068f, 0.568f}, 103.0f * 3.14159265f / 180.0f, {0.048f, 0.087f, 0.335f}, magposes::kM240LidHold, magposes::kM240LidFingers, magposes::kM240BeltHanging, magposes::kM240BeltLaid, {0.4884f, 1.0245f, 0.2538f}, magposes::kBeltPinchFingers, {0.012f, 0.0535f, 0.519f}, {0.085f, -0.035f, 0.52f},
     {{-0.001f, -0.0445f, 0.025f, -0.0445f}, {0.0f, -0.0625f, 0.027f, -0.0625f}, {0.0f, -0.0765f, 0.024f, -0.0765f}, {0.005f, -0.079f, 0.005f, -0.105f}, {-0.003f, -0.088f, -0.003f, -0.143f}}, 0.308f,
     {0.197f, -0.05f, 0.514f}};  // (heldtest 7's pinch, as filmed)
-constexpr handmag::Gun kM240Mag{{0.0f, -0.022f, 0.508f}, {0.095f, -0.09f, 0.50f}, {0.0f, -0.067f, 0.438f}, {0.0f, -0.05f, 0.57f}, -0.05f, {-0.062f, -0.002f, 0.442f}, 0.129f, 0.0f, {0.0f, 0.0f, 0.0f}, magposes::kM240Hold, magposes::kM240Fingers, false, true, {}, magposes::kM240LeverOverHold, magposes::kM240LeverOverFingers, false, {},0.0f, {}, 0.0f, &kM240Belt, magposes::kM240LeverUnderHold, magposes::kM240LeverUnderFingers};
-constexpr handmag::Gun kAks74uMag = handmag::WithBase(handmag::Gun{{0.0f, 0.011f, 0.410f}, {0.0f, -0.092f, 0.430f}, {0.0f, -0.034f, 0.365f}, {0.0f, -0.017f, 0.447f}, -0.05f, {-0.037f, 0.036f, 0.4715f}, 0.094f, 25.0f * 3.14159265f / 180.0f, {0.0f, 0.0f, 0.0f}, magposes::kAks74uHold, magposes::kAks74uFingers, false, false, {{0.001f, 0.378f}, {-0.084f, 0.390f}, {-0.169f, 0.428f}}, magposes::kAks74uLeverHold, magposes::kAks74uLeverFingers, false, {},0.0f, {}, 0.0f, nullptr, magposes::kAks74uLeverUnderHold, magposes::kAks74uLeverUnderFingers}, magposes::kAks74uBaseHold, magposes::kAks74uBaseFingers, magposes::kAks74uBasePlate);
-constexpr handmag::Gun kUmp45Mag = handmag::WithBase(handmag::Gun{{0.0f, 0.027f, 0.436f}, {0.0f, -0.120f, 0.461f}, {0.0f, -0.018f, 0.408f}, {0.0f, -0.001f, 0.456f}, -0.054f, {0.026f, 0.061f, 0.5715f}, 0.083f, 0.0f, {0.0f, 0.0f, 0.0f}, magposes::kUmp45Hold, magposes::kUmp45Fingers, false, true, {}, magposes::kUmp45LeverHold, magposes::kUmp45LeverFingers, false, {},0.0f, {}, 0.0f, nullptr, nullptr, nullptr, true, 51.8f * 3.14159265f / 180.0f, {0.0f, 0.0564f}, 0.0655f}, magposes::kUmp45BaseHold, magposes::kUmp45BaseFingers, magposes::kUmp45BasePlate);
+constexpr handmag::Gun kM240Mag = handmag::WithRight(handmag::Gun{{0.0f, -0.022f, 0.508f}, {0.095f, -0.09f, 0.50f}, {0.0f, -0.067f, 0.438f}, {0.0f, -0.05f, 0.57f}, -0.05f, {-0.062f, -0.002f, 0.442f}, 0.129f, 0.0f, {0.0f, 0.0f, 0.0f}, magposes::kM240Hold, magposes::kM240Fingers, false, true, {}, magposes::kM240LeverOverHold, magposes::kM240LeverOverFingers, false, {},0.0f, {}, 0.0f, &kM240Belt, magposes::kM240LeverUnderHold, magposes::kM240LeverUnderFingers}, sidelever::kM240);
+constexpr handmag::Gun kAks74uMag = handmag::WithRight(handmag::WithBase(handmag::Gun{{0.0f, 0.011f, 0.410f}, {0.0f, -0.092f, 0.430f}, {0.0f, -0.034f, 0.365f}, {0.0f, -0.017f, 0.447f}, -0.05f, {-0.037f, 0.036f, 0.4715f}, 0.094f, 25.0f * 3.14159265f / 180.0f, {0.0f, 0.0f, 0.0f}, magposes::kAks74uHold, magposes::kAks74uFingers, false, false, {{0.001f, 0.378f}, {-0.084f, 0.390f}, {-0.169f, 0.428f}}, magposes::kAks74uLeverHold, magposes::kAks74uLeverFingers, false, {},0.0f, {}, 0.0f, nullptr, magposes::kAks74uLeverUnderHold, magposes::kAks74uLeverUnderFingers}, magposes::kAks74uBaseHold, magposes::kAks74uBaseFingers, magposes::kAks74uBasePlate), sidelever::kAks74u);
+constexpr handmag::Gun kUmp45Mag = handmag::WithRight(handmag::WithBase(handmag::Gun{{0.0f, 0.027f, 0.436f}, {0.0f, -0.120f, 0.461f}, {0.0f, -0.018f, 0.408f}, {0.0f, -0.001f, 0.456f}, -0.054f, {0.026f, 0.061f, 0.5715f}, 0.083f, 0.0f, {0.0f, 0.0f, 0.0f}, magposes::kUmp45Hold, magposes::kUmp45Fingers, false, true, {}, magposes::kUmp45LeverHold, magposes::kUmp45LeverFingers, false, {},0.0f, {}, 0.0f, nullptr, nullptr, nullptr, true, 51.8f * 3.14159265f / 180.0f, {0.0f, 0.0564f}, 0.0655f}, magposes::kUmp45BaseHold, magposes::kUmp45BaseFingers, magposes::kUmp45BasePlate), sidelever::kUmp45);
 constexpr handmag::Gun kMk11Mag = handmag::WithBase(handmag::Gun{{0.0f, -0.026f, 0.450f}, {0.0f, -0.090f, 0.450f}, {0.0f, -0.071f, 0.400f}, {0.0f, -0.054f, 0.492f}, -0.032f, {0.0f, 0.051f, 0.274f}, 0.08f, 0.0f, {0.0f, 0.0f, 0.0f}, magposes::kMk11Hold, magposes::kMk11Fingers, true, false, {}, magposes::kMk11LeverHold, magposes::kMk11LeverFingers, true, {0.024f, 0.005f, 0.401f}}, magposes::kMk11BaseHold, magposes::kMk11BaseFingers, magposes::kMk11BasePlate);
 struct GunRow {
     const char* name;
@@ -489,7 +648,7 @@ const GunRow kGuns[] = {
     {"KH2002", &kKh2002Mag}, {"M16A4", &kM16Mag},  {"M4A1", &kM4Mag},               {"M240", &kM240Mag},          {"AKS-74u", &kAks74uMag},
     {"UMP-45", &kUmp45Mag}, {"Mk11", &kMk11Mag},   {"M249", &m249rows::kMag},       {"Saiga 12K", &saiga12krows::kMag},
     {"PKP", &pkprows::kMag}, {"SCAR-H", &scarhrows::kMag}, {"AS Val", &asvalrows::kMag},
-    {"F2000", &f2000rows::kMag}, {"SG 553", &sg553rows::kMag}, {"G36C", &g36crows::kMag}, {"P90", &p90rows::kMag},  // (the street guns: their headers')
+    {"F2000", &f2000rows::kMag}, {"SG 553", &sg553rows::kMag}, {"G36C", &g36crows::kMag}, {"P90", &p90rows::kMag}, {"M40A5", &bolt40::kMag}, {"MP7", &mp7rows::kMag}, {"MP7 (extended)", &mp7xrows::kMag},  // (the street guns: their headers')
 };
 
 // The gun's frame in the view's space (anywhere, turned: heldmagtest's).
@@ -770,20 +929,27 @@ void RowsB() {
         };
         for (const Named& t : kLeftTables)
             one(t.name, t.table);
-        // The M67's grip, posed from its joints as hands.cpp poses it (at the glove's own width with the fingers whole, and on the old glove).
-        for (const auto& size : sizes) {
-            LeftTable grip;
-            handpose::PoseJoints(grenaderows::kHandLeft, size[0], grip, size[1]);
-            one(size[0] == 1.0f ? "grenaderows::kHandLeft at 1/1" : "grenaderows::kHandLeft at 1.15/0.88", grip);
-        }
-        Check("B3", c.ok, "%d left-layout tables (magposes', the Stinger's lift, a shell's pinch, the launcher case's, the M320's carry, the pistol's, the "
-                          "M224's left; the M67's grip from its joints): as made and on skin s the left's, flipped onto the right s the right's, every "
+        // The M67's fingers, posed from their joints as hands.cpp poses them (at the glove's own width with the fingers whole, and on the old glove).
+        for (const auto& size : sizes)
+            for (int row = 0; row <= grenaderows::kGrips * grenaderows::kSkins; ++row) {
+                const bool hook = row == grenaderows::kGrips * grenaderows::kSkins;
+                const std::string name = (hook ? std::string("grenaderows::kPinHand") : "grenaderows::kFingers row " + std::to_string(row)) +
+                                         (size[0] == 1.0f ? " at 1/1" : " at 1.15/0.88");
+                LeftTable grip;
+                handpose::PoseJoints(hook ? grenaderows::kPinHand : grenaderows::kFingers[row / grenaderows::kSkins][row % grenaderows::kSkins], size[0], grip,
+                                     size[1]);
+                one(name.c_str(), grip);
+            }
+        // The SCAR-H's hooks, each hand's over the top and from below, all in the left's layout.
+        for (int s = 0; s < 2; ++s)
+            for (int kind = 0; kind < 2; ++kind)
+                if (scarhhook::kHooks.hand[s][kind].present)
+                    one((std::string("scarhhook::kHooks the ") + (s ? "right" : "left") + (kind ? " from below" : " over the top")).c_str(),
+                        scarhhook::kHooks.hand[s][kind].fingers);
+        Check("B3", c.ok, "%d left-layout tables (magposes', the SCAR-H's hooks', the Stinger's lift, a shell's pinch, the launcher case's, the M320's carry, the pistol's, the "
+                          "M224's left; the M67's fingers from their joints): as made and on skin s the left's, flipped onto the right s the right's, every "
                           "determinant above 0 (the least %.3f; s the least %.3f of the way)%s%s",
               n, c.leastDet, c.leastS, c.ok ? "" : "; the first off: ", c.first.c_str());
-        if (Exists("src\\scarhhook.h"))
-            Check("B3", false, "src\\scarhhook.h is on this branch: its hook fingers need their row here (the left's as made and on skin, flipped onto the right)");
-        else
-            Note("B3", "src\\scarhhook.h is not on this branch (lane-scarhlever-1209 not merged): the SCAR-H's hook fingers skipped, not failed");
     }
     {
         // Every right-layout table: as made on the right, RightToLeft on the left.
@@ -798,17 +964,15 @@ void RowsB() {
         };
         for (const Named& t : kRightTables)
             one(t.name, t.table);
-        RightTable firm, macheteFirm;
+        RightTable firm;
         knifehand::FirmHand(kniferows::kHoldHand, firm);
         one("the knife's hold made firm (knifehand::FirmHand)", firm);
-        knifehand::FirmHand(kniferows::kMacheteHoldHand, macheteFirm, true);
-        one("the machete's hold made firm (knifehand::FirmHand, its own grip)", macheteFirm);
-        Check("B4", c.ok, "%d right-layout tables (the knife's hold and its firm grip, Dima's machete's and its firm grip, the M224's right hand): as made "
+        Check("B4", c.ok, "%d right-layout tables (the knife's hold and its firm grip, the game's on Dima's machete and the fist's, the M224's right hand): as made "
                           "s the right's, onto the left s the left's, every determinant above 0 (the least %.3f; s the least %.3f)%s%s",
               n, c.leastDet, c.leastS, c.ok ? "" : "; the first off: ", c.first.c_str());
     }
     {
-        // There and back, bit for bit; the pin hook's bones.
+        // There and back, bit for bit; the hooked index's bones.
         bool back = true;
         for (const auto& size : sizes)
             for (const handpose::Fingers& s : states) {
@@ -824,28 +988,27 @@ void RowsB() {
                 handpose::LeftToRight(again, rAgain);
                 back = back && std::memcmp(rAgain, r, sizeof(r)) == 0;
             }
+        // The M67's hooked index (kPinHand) put on a hand of the controller's own as hands.cpp puts it (the index's bones alone): the left's table, and the
+        // right's (that table flipped, its bones taken by their twins).
         handpose::Fingers f;
         f.slim = 1.0f;
-        f.curl[0] = 0.4f;
-        LeftTable left, bent;
+        f.curl[0] = 1.0f;
+        LeftTable left, hook;
+        RightTable right, hookRightTable;
         handpose::Pose(f, 1.0f, left);
-        std::memcpy(bent, left, sizeof(bent));
-        handpose::BendFingerJoints(bent, 1, grenaderows::kPinHook);
+        handpose::PoseRight(f, 1.0f, right);
+        handpose::PoseJoints(grenaderows::kPinHand, 1.0f, hook, 1.0f);
+        handpose::LeftToRight(hook, hookRightTable);
         std::vector<int> movedLeft, movedRight;
         for (int b = 0; b < handpose::kBones; ++b)
-            if (std::memcmp(bent[b], left[b], sizeof(bent[b])) != 0)
+            if (handpose::FingerOf(b) == 1 && std::memcmp(hook[b], left[b], sizeof(hook[b])) != 0)
                 movedLeft.push_back(b);
-        float palette[handpose::kRightFirst + handpose::kRightBones][12] = {};
-        RightTable right;
-        handpose::LeftToRight(left, right);
-        std::memcpy(palette[handpose::kRightFirst], right, sizeof(right));
-        handpose::BendRightJoints(palette, 1, grenaderows::kPinHook);
         for (int r = 0; r < handpose::kRightBones; ++r)
-            if (std::memcmp(palette[handpose::kRightFirst + r], right[r], sizeof(right[r])) != 0)
+            if (handpose::FingerOf(handpose::kLeftOfRight[r]) == 1 && std::memcmp(hookRightTable[r], right[r], sizeof(right[r])) != 0)
                 movedRight.push_back(r + handpose::kRightFirst);
-        const bool hookLeft = movedLeft == std::vector<int>{15, 19};
-        const bool hookRight = movedRight == std::vector<int>{31, 38};
-        const bool twins = handpose::kRightOfLeft[15] == 31 && handpose::kRightOfLeft[19] == 38;
+        const bool hookLeft = movedLeft == std::vector<int>{9, 15, 19};
+        const bool hookRight = movedRight == std::vector<int>{26, 31, 38};
+        const bool twins = handpose::kRightOfLeft[15] == 31 && handpose::kRightOfLeft[19] == 38 && handpose::kRightOfLeft[9] == 26;
         std::string l, r;
         for (int b : movedLeft)
             l += " " + std::to_string(b);
@@ -853,8 +1016,8 @@ void RowsB() {
             r += " " + std::to_string(b);
         Check("B5", back && hookLeft && hookRight && twins,
               "RightToLeft(LeftToRight(T)) is T bit for bit over 24 poses (the forearm's 5 back as the cuff's 4) and the right's way round too: %d; the "
-              "M67's pin hook (%.0f %.0f %.0f degrees) moves the left's bones%s (want 15 19) and the right's%s (want 31 38), twins %d",
-              back, grenaderows::kPinHook[0], grenaderows::kPinHook[1], grenaderows::kPinHook[2], l.c_str(), r.c_str(), twins);
+              "M67's hooked index (%.0f %.0f %.0f degrees) moves the left's bones%s (want 9 15 19) and the right's%s (want 26 31 38), twins %d",
+              back, grenaderows::kPinHand.finger[0][0], grenaderows::kPinHand.finger[0][1], grenaderows::kPinHand.finger[0][2], l.c_str(), r.c_str(), twins);
     }
     {
         // The bare arms (barehold.h): a bare left bone (26-51) only on a left glove bone (0-22), a bare right one (0-25) only on a right glove bone
@@ -986,14 +1149,14 @@ void RowsC(std::set<const float*>& reached) {
               Det(outR.data()), Det(outL.data()), most);
     }
     {
-        // The M67 in a hand: its mesh's origin put at the hand's middle (S H's place there, the right's H's), drawn on a palm posed at 1.15/0.88 and at
-        // 1/1; it must sit where that drawn palm's middle is, either hand, Z1 and Z2.
+        // The M67 in a hand: its mesh's origin put at that hand's middle (the hold's place there), drawn on a palm posed at 1.15/0.88 and at 1/1; it must
+        // sit where that drawn palm's middle is, either hand. And each hand's own hold (grenaderows.h kHold): a turn and a place on that palm, within 7 cm
+        // of the drawn palm's middle.
         float middle[3];
         handpose::Pivot(1, middle);
         const M place = Turned(axisA, 0.8f, 0.3f, -1.1f, 0.6f);
-        const M hold = Turned(axisB, -0.4f, -middle[0], middle[1], middle[2]);
         const float origin[3] = {0.0f, 0.0f, 0.0f};
-        float most = 0.0f;
+        float most = 0.0f, farthest = 0.0f;
         bool turns = true;
         const float sizes[2][2] = {{1.15f, leftlike::kOldSlim}, {1.0f, 1.0f}};
         for (const auto& size : sizes) {
@@ -1010,18 +1173,24 @@ void RowsC(std::set<const float*>& reached) {
                 const std::array<float, 3> drawn = Apply(Mul(place, move), at);  // (the widening is about the hand's middle: drawn there exactly)
                 float palm[12];
                 grenadedraw::HandBone(place.data(), side == 0 ? 1 : 32, move.data(), palm);
-                for (const float* mirror : {grenaderows::kMirror, grenaderows::kMirrorInverted}) {
-                    float body[12], p[3];
-                    grenadedraw::BodyInHand(side, palm, hold.data(), mirror, body);
-                    grenadedraw::Transform(body, origin, p);
-                    most = std::max(most, Dist(p, drawn.data()));
+                const M hold = Turned(axisB, -0.4f, side == 0 ? middle[0] : -middle[0], middle[1], middle[2]);
+                float body[12], p[3];
+                grenadedraw::BodyInHand(palm, hold.data(), body);
+                grenadedraw::Transform(body, origin, p);
+                most = std::max(most, Dist(p, drawn.data()));
+                turns = turns && grenadedraw::IsRigid(body, 1e-4f) && Det(body) > 0.0f;
+                for (const bool inverted : {false, true}) {
+                    grenadedraw::BodyInHand(palm, grenaderows::kHold[grenaderows::GripOf(side, inverted)], body);
+                    grenadedraw::Transform(body, grenaderows::kMesh.centre, p);
+                    farthest = std::max(farthest, Dist(p, drawn.data()));
                     turns = turns && grenadedraw::IsRigid(body, 1e-4f) && Det(body) > 0.0f;
                 }
             }
         }
-        Check("C2", most < 0.0005f && turns, "the M67 on the drawn palm (BodyInHand on HandBone, Z1 and Z2, either hand, palms at 1.15/0.88 and 1/1): its "
-                                             "middle %.3f mm from the drawn palm's middle at most; a turn every time %d",
-              most * 1000.0f, turns);
+        Check("C2", most < 0.0005f && turns && farthest < 0.07f,
+              "the M67 on the drawn palm (BodyInHand on HandBone, either hand, palms at 1.15/0.88 and 1/1): a thing held at the hand's middle %.3f mm from the "
+              "drawn palm's middle at most; each hand's own hold (kHold, the left's two) its body's middle %.0f mm from it at most; a turn every time %d",
+              most * 1000.0f, farthest * 1000.0f, turns);
     }
     {
         // The ring on the pin hand's index: K the M67's origin at that side's index tip; drawn on the last segment (15, 31) at 0.88 and at 1.
@@ -1029,7 +1198,6 @@ void RowsC(std::set<const float*>& reached) {
         handpose::Joints(j);
         const float* tip = j[1][3];
         const M place = Turned(axisB, -0.7f, 0.4f, 0.9f, -0.3f);
-        const M onIndex = Turned(axisA, 0.3f, -tip[0], tip[1], tip[2]);
         const float origin[3] = {0.0f, 0.0f, 0.0f};
         float most = 0.0f;
         const float sizes[2][2] = {{1.15f, leftlike::kOldSlim}, {1.0f, 1.0f}};
@@ -1047,12 +1215,11 @@ void RowsC(std::set<const float*>& reached) {
                 const std::array<float, 3> drawn = Apply(Mul(place, move), at);  // (slimmed about the knuckle across: the middle line's tip as drawn)
                 float finger[12], ring[12], p[3];
                 grenadedraw::HandBone(place.data(), side == 0 ? 15 : 31, move.data(), finger);
+                const M onIndex = Turned(axisA, 0.3f, at[0], at[1], at[2]);
                 grenadedraw::RingIn in;
                 in.mode = grenadedraw::Ring::kOnFinger;
                 in.finger = finger;
-                in.fingerSide = side;
                 in.onIndex = onIndex.data();
-                in.ringMirror = grenaderows::kRingMirror;
                 in.blend = 1.0f;
                 if (!grenadedraw::RingPose(in, ring)) {
                     most = 1.0f;
@@ -1069,7 +1236,7 @@ void RowsC(std::set<const float*>& reached) {
     {
         // Every held gun: its magazine's hold (by its middle, and by its base where it has the base grip), its lever's (over and from below) and its
         // lid's, both hands.
-        int guns = 0, mags = 0, bases = 0, levers = 0, offMiddle = 0, lids = 0;
+        int guns = 0, mags = 0, bases = 0, levers = 0, owns = 0, offMiddle = 0, lids = 0;
         bool magsOk = true, basesOk = true, leversOk = true, lidsOk = true;
         float most = 0.0f, leastDet = 1e9f;
         std::string first;
@@ -1108,6 +1275,24 @@ void RowsC(std::set<const float*>& reached) {
                 if (gun.hold)
                     reached.insert(gun.hold);
             }
+            for (int pick = 1; pick <= gun.pickCount; ++pick) {
+                // Other hands on the magazine, picked by a word (magpick.h, weapon.txt's f2000base): the left's its own table, the right's it mirrored.
+                magpick::g_on = pick;
+                float h0[12], h1[12], want[12];
+                handmag::HoldFor(gun, h0, 0);
+                handmag::HoldFor(gun, h1, 1);
+                magpick::g_on = 0;
+                const float middle = handmag::PartMiddle(gun);
+                handmag::MirrorHold(h0, middle, want);
+                const float* own = gun.picks[pick - 1].hold;
+                std::string what = std::string(row.name) + "'s magazine, picked hand " + std::to_string(pick);
+                const bool same = std::memcmp(h0, own, sizeof(h0)) == 0 && std::memcmp(h1, want, sizeof(h1)) == 0;
+                magsOk = magsOk && same && mirrorGloves(part, h0, h1, middle, what.c_str());
+                if (!same && first.empty())
+                    first = what;
+                ++mags;
+                reached.insert(own);
+            }
             if (gun.baseHold) {
                 // Held by its base (lane-magbase-1209, Gun::baseHold): the left's its own fitted table as it is, the right's it mirrored about the same
                 // middle (HoldFor's base, as the middle grip's), never the middle grip's; the gloves each other's mirror image, a turn each.
@@ -1131,31 +1316,61 @@ void RowsC(std::set<const float*>& reached) {
                 reached.insert(gun.baseHold);
             }
             for (const bool under : {false, true}) {
-                if (!gun.leverHold || (under && !gun.leverUnderHold))
+                if (!gun.leverHold || (under && !gun.leverUnderHold && !gun.rightLever[1].hold))
                     continue;
                 float b0[12], b1[12];
                 const float (*f0)[12] = nullptr, (*f1)[12] = nullptr;
                 const float* t0 = handmag::LeverHoldFor(gun, 0, under, b0, &f0);
                 const float* t1 = handmag::LeverHoldFor(gun, 1, under, b1, &f1);
-                const float* table = under ? gun.leverUnderHold : gun.leverHold;
+                const bool leftUnder = under && gun.leverUnderHold;
+                const float* table = leftUnder ? gun.leverUnderHold : gun.leverHold;
                 reached.insert(table);
-                bool ok = t0 == table && f0 == (under ? gun.leverUnderFingers : gun.leverFingers);
+                bool ok = t0 == table && f0 == (leftUnder ? gun.leverUnderFingers : gun.leverFingers);
                 std::string what = std::string(row.name) + (under ? "'s lever from below" : "'s lever over the top");
-                if (handmag::OffMiddle(gun.lever[0])) {
-                    ok = ok && t1 == nullptr && f1 == nullptr;  // (never a mirrored table: a fist with the real wrist)
+                const bool own = gun.rightLever[0].hold != nullptr;
+                if (!own && handmag::OffMiddle(gun.lever[0])) {
+                    ok = ok && t1 == nullptr && f1 == nullptr;  // (never the left's mirrored: a fist with the real wrist)
                     ++offMiddle;
                 } else {
+                    // (The right's: its own, a left hand's on the gun mirrored, or the left's; either mirrored.)
+                    const handmag::LeverHand& right = gun.rightLever[under && gun.rightLever[1].hold ? 1 : 0];
+                    const float* from = own ? right.hold : t0;
+                    const float (*fingers)[12] = own ? right.fingers : f0;
                     float want[12];
-                    handmag::MirrorHold(t0, 0.0f, want);
-                    ok = ok && t1 == b1 && std::memcmp(b1, want, sizeof(want)) == 0 && f1 == f0;
+                    handmag::MirrorHold(from, 0.0f, want);
+                    ok = ok && fingers && (!own || from != t0) && t1 == b1 && std::memcmp(b1, want, sizeof(want)) == 0 && f1 == fingers;
                     const M lever = Mul(kGunPose, Turned(axisA, 0.4f, gun.lever[0], gun.lever[1], gun.lever[2]));
-                    ok = ok && t1 && mirrorGloves(lever, t0, t1, 0.0f, what.c_str());
+                    ok = ok && t1 && mirrorGloves(lever, from, t1, 0.0f, what.c_str());
+                    if (own) {
+                        // (One of sidelever.h's plain hooks is magposes/bar_lever.h's on this gun's bar, moved and, from below, turned half round about the
+                        // gun's length, with the hook's own fingers: that hook reached.)
+                        const float* hook = fingers == magposes::kBarIndexFingers ? magposes::kBarIndexHold : fingers == magposes::kBarLittleFingers ? magposes::kBarLittleHold : nullptr;
+                        for (int i = 0; hook && i < 3; ++i)
+                            for (int j = 0; hook && j < 3; ++j)
+                                if (from[i * 4 + j] != (under && j != 2 ? -1.0f : 1.0f) * hook[i * 4 + j])
+                                    hook = nullptr;
+                        reached.insert(hook ? hook : from);
+                        ++owns;
+                    }
                 }
                 if (!ok && first.empty())
                     first = what;
                 leversOk = leversOk && ok;
                 ++levers;
             }
+            // (A turn bolt's knob with its handle turned up by eighths, Gun::boltTurned: [1] the right's, kept as rightLever's: its glove is that hold mirrored;
+            // [0] and [2] the left's own. How they're blended along the turn: bolt40test T1 and H1.)
+            for (int k = 0; k < 3 && gun.bolt; ++k)
+                for (int i = 0; gun.boltTurned[k] && i < handmag::kBoltTurned; ++i) {
+                    const float* turned = gun.boltTurned[k][i].hold;
+                    if (k == 1) {
+                        float want[12];
+                        handmag::MirrorHold(turned, 0.0f, want);
+                        const M knob = Mul(kGunPose, Turned(axisA, 0.4f, gun.lever[0], gun.lever[1], gun.lever[2]));
+                        leversOk = mirrorGloves(knob, turned, want, 0.0f, "a turn bolt's knob, turned") && leversOk;
+                    }
+                    reached.insert(turned);
+                }
             if (gun.belt && gun.belt->lidHold) {
                 // (handmag.cpp's LidHoldFor, not exported: the left's fitted table, the right's it mirrored about the gun's middle; the same rule here.)
                 float want[12];
@@ -1169,9 +1384,9 @@ void RowsC(std::set<const float*>& reached) {
         }
         Check("C4", magsOk && basesOk && leversOk && lidsOk && bases > 0,
               "%d held guns, both hands: %d magazines and %d held by their base (the right's hold MirrorHold of the left's about the part's middle, bit for "
-              "bit; the base's the gun's own base table, not the middle's), %d levers (%d off the gun's middle: the right's never a mirrored table), %d "
+              "bit; the base's the gun's own base table, not the middle's), %d levers (%d with a hand of the right's own, never the left's there; %d off the gun's middle without one: the right's never the left's mirrored), %d "
               "lids: the gloves each other's mirror image across the part's middle (R g0 S, the most off %.1e), a turn each (the least determinant %.5f)%s%s",
-              guns, mags, bases, levers, offMiddle, lids, most, leastDet, first.empty() ? "" : "; the first off: ", first.c_str());
+              guns, mags, bases, levers, owns, offMiddle, lids, most, leastDet, first.empty() ? "" : "; the first off: ", first.c_str());
     }
     {
         // The M416's magazine (pouch.cpp): its hold, the right's the left's mirrored about the magazine's own middle.
@@ -1228,14 +1443,128 @@ void RowsC(std::set<const float*>& reached) {
         shellload::GloveFor(0, shell.data(), g0);
         shellload::GloveFor(1, SmS(shell).data(), g1);
         const float d = MaxDiff(g1, SmS(Load(g0)).data());
-        Check("C7", d < 2e-5f && Det(g0) > 0.99f && Det(g1) > 0.99f,
-              "a shell's pinch (shellload), either hand: the right's glove the left's mirrored %.1e; determinants %.5f %.5f", d, Det(g0), Det(g1));
+        // The 870's own hand on its shell (shellload::SetOwnHold, r870rows.h kShellHold), and the M1014's on its own (m1014rows.h kShellHold): on a shell
+        // flipped about its own line (which lies off its bone's 0, so the flip is of the gun's frame there, not of the bone), the right's glove the left's
+        // mirrored, with the two sides' rolls made each other's flips here (the 870's rows' -15 and 21 aren't: the port is off the gun's middle; the
+        // M1014's -31 and 31 are). And as the rows have them, each side a turn. Each one's hand on the other's shell too, lined up on it (shellmix.h).
+        float own = 0.0f, off = 1e9f, unpinched = 1e9f;
+        float o0[12], o1[12], r0[12], r1[12];
+        bool turns = true;
+        for (const shellload::OwnHold* const rows : {&m1014rows::kShellHold, &shellmix::kR870HandOnM1014, &shellmix::kM1014HandOn870,
+                                                      &r870rows::kShellHold}) {  // (the 870's last: its numbers said)
+            shellload::OwnHold even = *rows;
+            even.roll[0] = -18.0f, even.roll[1] = 18.0f;
+            shellload::Frame sf;  // (no hand tracked: an Update for the hold to be taken)
+            sf.dt = kDt;
+            sf.active = true;
+            sf.gun = rows->gun;
+            std::memcpy(sf.gunPose, Id().data(), sizeof(sf.gunPose));
+            std::memcpy(sf.headPose, Id().data(), sizeof(sf.headPose));
+            const M line = {1, 0, 0, -2.0f * rows->gun->baseOnBone[0], 0, 1, 0, 0, 0, 0, 1, 0};  // (S about the shell's line, on its bone: S times this)
+            shellload::SetOwnHold(&even);
+            shellload::Update(sf);
+            shellload::GloveFor(0, shell.data(), o0);
+            shellload::GloveFor(1, Mul(SmS(shell), line).data(), o1);
+            own = std::max(own, MaxDiff(o1, SmS(Load(o0)).data()));
+            shellload::SetOwnHold(rows);
+            shellload::Update(sf);
+            shellload::GloveFor(0, shell.data(), r0);
+            shellload::GloveFor(1, shell.data(), r1);
+            off = std::min(off, MaxDiff(r0, o0));
+            shellload::SetOwnHold(nullptr);
+            shellload::Update(sf);
+            float back[12];
+            shellload::GloveFor(0, shell.data(), back);
+            unpinched = std::min(unpinched, MaxDiff(back, r0));
+            turns = turns && Det(o0) > 0.99f && Det(o1) > 0.99f && Det(r0) > 0.99f && Det(r1) > 0.99f;
+            shellload::Clear();
+            reached.insert(rows->shellInGlove);
+        }
+        // ... and on its fore-end, and on the other guns' front grips (src/fronthold.h; skin.cpp's FittedFront: the table on the gun's frame; the right's the
+        // left's flipped across the gun's middle, handpose::LeftToRight): the palm's middle mirrored about x 0, every bone a turn.
+        std::vector<const fronthold::Fitted*> fronts{&fronthold::kR870};
+        for (const fronthold::Fitted& f : fronthold::kFitted)
+            fronts.push_back(&f);
+        float least = 1e9f, palms = 0.0f;
+        for (const fronthold::Fitted* f : fronts) {
+            LeftTable front;
+            const M onFrame = Inv(Load(f->hold));
+            for (int b = 0; b < handpose::kBones; ++b) {
+                const M at = Mul(onFrame, Load(f->fingers[b]));
+                std::memcpy(front[b], at.data(), sizeof(front[b]));
+                least = std::min(least, Det(front[b]));
+            }
+            RightTable frontRight;
+            handpose::LeftToRight(front, frontRight);
+            for (const auto& bone : frontRight)
+                least = std::min(least, Det(bone));
+            float middle[3];
+            handpose::Pivot(1, middle);
+            const float rightMiddle[3] = {-middle[0], middle[1], middle[2]};
+            const std::array<float, 3> lp = Apply(Load(front[1]), middle), rp = Apply(Load(frontRight[32 - handpose::kRightFirst]), rightMiddle);
+            palms = std::max({palms, std::fabs(lp[0] + rp[0]), std::fabs(lp[1] - rp[1]), std::fabs(lp[2] - rp[2])});
+            reached.insert(f->hold);
+        }
+        Check("C7", d < 2e-5f && Det(g0) > 0.99f && Det(g1) > 0.99f && own < 2e-5f && turns && off > 1e-3f && unpinched > 1e-3f && least > 0.99f && palms < 1e-5f,
+              "a shell's pinch (shellload), either hand: the right's glove the left's mirrored %.1e; determinants %.5f %.5f; the 870's own hand on its shell, "
+              "the M1014's on its, and each on the other's, about the shell's line alike %.1e, the 870's determinants %.5f %.5f, as its rows roll it %.5f %.5f; the hand on "
+              "its fore-end and on the other guns' front grips: the least determinant of either hand's bones %.5f, the palms' middles mirrored about the gun's "
+              "middle to %.1e m",
+              d, Det(g0), Det(g1), own, Det(o0), Det(o1), Det(r0), Det(r1), least, palms);
     }
-    if (Exists("src\\scarhhook.h"))
-        Check("C8", false, "src\\scarhhook.h is on this branch: the SCAR-H's hooks need their row here (each a turn, the right's never MirrorHold of the left's, "
-                           "its crook on its own glove's side)");
-    else
-        Note("C8", "src\\scarhhook.h is not on this branch (lane-scarhlever-1209 not merged): the SCAR-H's hooks skipped, not failed");
+    // The M1014's bolt handle's hands (shellload::HandleGlove, kM1014's handleHand): the left's its hold's inverse, the right's that of a left hand on the
+    // gun mirrored, mirrored back; each a turn, its middle on the handle's own side of the gun.
+    {
+        float most = 0.0f, least = 1e9f, inmost = 1e9f;
+        int have = 0;
+        for (const int s : {0, 1})
+            for (const bool below : {false, true}) {
+                const shellload::Gun::HandleHand& hand = shellload::kM1014.handleHand[s][below ? 1 : 0];
+                float glove[12], middle[3];
+                const float (*fingers)[12] = nullptr;
+                if (!shellload::HandleGlove(shellload::kM1014, s, below, glove, &fingers) || fingers != hand.fingers)
+                    continue;
+                ++have;
+                const M want = Inv(Load(hand.hold));
+                most = std::max(most, MaxDiff(glove, (s == 1 ? SmS(want) : want).data()));
+                least = std::min(least, Det(glove));
+                handpose::Pivot(1, middle);
+                middle[0] = s == 1 ? -middle[0] : middle[0];
+                const std::array<float, 3> at = Apply(Load(glove), middle);
+                inmost = std::min(inmost, at[0] * (shellload::kM1014.handle[0] < 0.0f ? -1.0f : 1.0f));
+            }
+        Check("C11", have == 4 && most < 2e-5f && least > 0.99f && inmost > 0.02f,
+              "the M1014's bolt handle's hands: %d of 4, each its own hold's inverse, the right's mirrored back (%.1e), a turn (%.5f), its palm's middle %.1f cm or more "
+              "out on the handle's side", have, most, least, inmost * 100.0f);
+    }
+    {
+        // The SCAR-H's hooks: each hand's own fit on a knob off the gun's middle (never the other's mirrored about it), its glove on the gun a turn, its
+        // crook on its own glove's side.
+        int have = 0;
+        float worst = 0.0f, side = 1e9f, apart = 1e9f;
+        for (int kind = 0; kind < 2; ++kind) {
+            for (int s = 0; s < 2; ++s) {
+                const leverhook::Hold& h = scarhhook::kHooks.hand[s][kind];
+                if (!h.present)
+                    continue;
+                ++have;
+                const float none[3] = {};
+                float glove[12];
+                leverhook::Placed(h, none, 0.0f, glove);
+                worst = std::max({worst, std::fabs(Det(h.hold) - 1.0f), std::fabs(Det(glove) - 1.0f), MaxDiff(glove, Inv(Load(h.hold)).data())});
+                side = std::min(side, s == 0 ? h.crook[0] : -h.crook[0]);
+            }
+            const leverhook::Hold &l = scarhhook::kHooks.hand[0][kind], &r = scarhhook::kHooks.hand[1][kind];
+            if (l.present && r.present) {
+                float mirrored[12];
+                handmag::MirrorHold(l.hold, 0.0f, mirrored);
+                apart = std::min(apart, MaxDiff(mirrored, r.hold));
+            }
+        }
+        Check("C8", have >= 2 && worst < 2e-5f && side > 0.1f && apart > 0.01f,
+              "the SCAR-H's hooks: %d of 4, each glove on the gun a turn, its own hold's inverse (%.1e off); the right's never the left's mirrored (%.2f apart at the "
+              "least); each crook on its own glove's side (%.2f m or more)", have, worst, apart, side);
+    }
     {
         const M right = Turned(axisB, 2.1f, 0.21f, -0.3f, -0.4f);
         M left;
@@ -1901,7 +2230,7 @@ void RowsE() {
         const bool body = InOrder(m67, {"if (d.hand == 1 && t.rightGlove == skin::kRightOwn) {", "grenadedraw::HandBone(t.rightGlovePose, 32,",
                                         "} else if (d.hand == 0 && t.left) {", "grenadedraw::HandBone(t.leftPose, 1,"},
                                   &missing);
-        const bool ring = InOrder(m67, {"const bool fingerDrawn = d.ringHand == 1 ? t.rightGlove == skin::kRightOwn : d.ringHand == 0 && t.left;",
+        const bool ring = InOrder(m67, {"const bool fingerDrawn = d.ringHand == 1 ? t.rightGlove == skin::kRightOwn && !t.fingersOnGun[1] : d.ringHand == 0 && t.left && !t.fingersOnGun[0];",
                                         "if (d.ringHand == 1 && t.rightGlove == skin::kRightOwn) {", "grenadedraw::HandBone(t.rightGlovePose, 31,",
                                         "} else if (d.ringHand == 0 && t.left) {", "grenadedraw::HandBone(t.leftPose, 15,"},
                                   &missing);
@@ -1919,7 +2248,7 @@ void RowsE() {
             const size_t from = at > 700 ? at - 700 : 0;
             covers = covers && held.substr(from, at - from).find("other side") != std::string::npos;
         }
-        const std::string keep = BodyOf(hands, "bool KeepOutOfGunRight(const float* gunPose, const float* glove, const handpose::Fingers& fingers, float width, float* shiftView, float* touch) {");
+        const std::string keep = BodyOf(hands, "bool KeepOutOfGunRight(const float* gunPose, const float* glove, const handpose::Fingers& fingers, float width, float* shiftView, float* touch, float seconds,\n");
         int strays = 0;
         std::istringstream lines(keep);
         for (std::string line; std::getline(lines, line);) {
@@ -1928,7 +2257,8 @@ void RowsE() {
             const bool known = line.find("float bones[handpose::kBones][12], inverse[12], mirrored[12], toGun[12], shift[3];") != std::string::npos ||
                                line.find("std::memcpy(mirrored, glove, sizeof(mirrored));") != std::string::npos ||
                                line.find("mirrored[0] = -mirrored[0], mirrored[4] = -mirrored[4], mirrored[8] = -mirrored[8];") != std::string::npos ||
-                               line.find("Compose(inverse, mirrored, toGun);") != std::string::npos;
+                               line.find("Compose(inverse, mirrored, toGun);") != std::string::npos ||
+                               line.find("LeapLeft(1, bones, gunThere ? gunPose : nullptr, mirrored, quick, seconds, shiftView);") != std::string::npos;  // (where it is, for its side: handleap.h)
             strays += !known;
         }
         const bool keepOk = !keep.empty() && strays == 0 && keep.find("palette") == std::string::npos && keep.find("Draw") == std::string::npos;
@@ -1955,14 +2285,14 @@ int main() {
         for (const NamedHold& h : kHolds) {
             if (reached.count(h.hold))
                 continue;
-            if (std::strcmp(h.name, "kBeltPinchHold") == 0) {
+            if (std::strcmp(h.name, "kBeltPinchHold") == 0 || std::strcmp(h.name, "kGameHold") == 0) {
                 ++unread;
                 continue;
             }
             unreached += std::string(" ") + h.name;
         }
-        Check("B8", unreached.empty(), "every listed hold reached by C4 through its gun (%zu of %zu; %d read by no code of the game's, the M240's belt pinch: "
-                                       "tools\\stretchtest's only)%s%s",
+        Check("B8", unreached.empty(), "every listed hold reached by C4 through its gun (%zu of %zu; %d read by no code of the game's: the M240's belt pinch, "
+                                       "tools\\stretchtest's only, and the game's own hold of the M67, tools\\grenadefit's and grenadetest's)%s%s",
               reached.size(), std::size(kHolds), unread, unreached.empty() ? "" : "; not reached:", unreached.c_str());
     }
     RowsD();

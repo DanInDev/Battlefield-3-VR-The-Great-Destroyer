@@ -8,17 +8,19 @@
 //      colour draw are copied to staging buffers (CopyResource) and those are mapped for reading. Never a pointer the game mapped for writing
 //      (AMD: 1400 times slower, never again). Unlike "dump" the map never waits for the graphics card (DO_NOT_WAIT, tried again the next
 //      frame, given up after 2 s), one buffer a frame at most, and nothing but the recipe's draws is ever looked at;
-//   2. a thread of the mod's own writes the dump to guns\make\<name>\ and runs build\gunshape.exe on it as a process of its own at idle
-//      priority, with no window, into guns\<name>.bin.tmp; only when that exits 0 and the file reads back as a version-2 field of that gun's
-//      size is it renamed to guns\<name>.bin;
+//   2. a thread of the mod's own makes the shape of it in memory (shapecut.h), at the lowest priority (a step higher when that never gets to run) and in
+//      pieces of a few milliseconds with a rest between them, holding no lock and nothing of the heap meanwhile; it's written to guns\<name>.bin.tmp, and only when that reads back as a
+//      version-2 field of that gun's size is it renamed to guns\<name>.bin. No other program is started for it (until 2026-12-22 build\gunshape.exe
+//      was: the file is bit for bit the one it made);
 //   3. gunshape::Reload loads it (on that thread), and hands.cpp's next look (Ready) switches to it.
 // Whatever fails, the mod goes on exactly as before, with no shape for that gun, and one line in the log says why. Nothing that failed is tried
-// twice in a launch; what a crash left behind (guns\make, a .tmp) is cleared at the next launch's first try, and gunshape.exe ends with the game
-// (a job object). A gun whose draw doesn't come as known in 20 s of holding it (another mesh, a part not at rest, never the player's own bones)
+// twice in a launch, but for too little memory left to the game at that moment (it's waited for again a minute later); what a crash left behind (a .tmp,
+// guns\make of an older version) is cleared at the next launch's first try. The game's end takes the thread with it at once, as every other.
+// A gun whose draw doesn't come as known in 20 s of holding it (another mesh, a part not at rest, never the player's own bones)
 // has nothing read back: one line says what was seen, once a launch, and it's waited for again a minute later for as long as it's held.
 //
 // Threads. Want and Ready: hands.cpp's (any). NoteDraw: the threads the game records its draws on. OnFrame: the thread that presents (the
-// immediate context's). One mutex of this file's own, never held while another of the mod's is waited for, nor while the process runs.
+// immediate context's). One mutex of this file's own, never held while another of the mod's is waited for, nor while a shape is made.
 
 #include <atomic>
 #include <cstdint>
@@ -28,6 +30,9 @@
 #include "shaperecipes.h"
 
 struct ID3D11DeviceContext;
+namespace shapecut {
+struct Host;
+}
 
 namespace shapemake {
 
@@ -58,9 +63,9 @@ inline void OnFrame(void* map, void* unmap) {
         OnFrameWork(map, unmap);
 }
 
-// For tools (tools/shapemaketest.cpp), before anything else is called: the shapes' folder (with its last backslash) and gunshape.exe instead of
-// those next to the module, and the waits (ms) before a gun's draw is taken, for it to come, and before it's waited for again.
-void ForTools(const wchar_t* gunsFolder, const wchar_t* exe, unsigned long settleMs, unsigned long drawWaitMs, unsigned long retryMs);
+// For tools (tools/shapemaketest.cpp), before anything else is called: the shapes' folder (with its last backslash) instead of the one next to the
+// module, and the waits (ms) before a gun's draw is taken, for it to come, and before it's waited for again.
+void ForTools(const wchar_t* gunsFolder, unsigned long settleMs, unsigned long drawWaitMs, unsigned long retryMs);
 // The last line this logged, and how many it has.
 std::string LastLine();
 int Lines();
@@ -78,13 +83,16 @@ struct Capture {
 };
 struct Result {
     bool ok = false;
-    std::string line;  // the one log line: made, or why not
+    bool later = false;  // not made for want of memory: worth another try
+    std::string line;    // the one log line: made, or why not
+    double seconds = 0.0;    // what the making took of the thread's own time, the rests left out,
+    unsigned mostMb = 0;     // and the most memory it held
 };
-// Writes the capture as a dump to <gunsFolder>make\<name>\, runs exe (gunshape.exe) on it at idle priority with no window, checks what it
-// wrote and renames it to <gunsFolder><name>.bin; the make folder and the .tmp are gone afterwards either way. gunsFolder with its last
-// backslash. Waits for the process: never on a thread of the game's.
-Result Make(const shaperecipes::Recipe& recipe, const Capture& capture, const std::wstring& gunsFolder, const std::wstring& exe,
-            unsigned long timeoutMs = 300000);
+// The capture's shape made and put in <gunsFolder><name>.bin (gunsFolder with its last backslash); on a failure no file of it stays. Takes seconds: never
+// on a thread of the game's. host: where its memory comes from and how it rests (null: the system's pages, a rest after every three milliseconds of
+// work, at the lowest priority). room: bytes of the address space taken as free (0: as it is); under what it needs and kLeaveRoom, it's for later.
+constexpr size_t kLeaveRoom = 256u << 20;
+Result Make(const shaperecipes::Recipe& recipe, const Capture& capture, const std::wstring& gunsFolder, const shapecut::Host* host = nullptr, uint64_t room = 0);
 // What a crash or a closed game left in gunsFolder: make\ and every *.bin.tmp.
 void Sweep(const std::wstring& gunsFolder);
 // The file a version-2 field whole, its grid within shaperecipes::kCellsApart of the recipe's; why not, otherwise (empty: it is).

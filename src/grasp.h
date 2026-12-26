@@ -129,6 +129,7 @@ struct Frame {
     float magnetSphere = 0.35f;                     // m from the box all round (never less than pickReach)
     float magnetDown = 1.2f, magnetUp = 0.7f;       // m the column reaches below and above a hand reaching down
     float magnetWiden = 0.2f;                       // the column's radius: magnetSphere and this much more a metre down (or up)
+    float worldGlide = 0.0f;                        // s: every glide of a gun from the world into a hand this long ("floorgrab": floorgrab.h); 0: as below
     float snapPerMetre = 0.1f, snapMost = 0.25f;    // s: a magnet take's glide, Frame::glide and this a metre past pickReach, at most snapMost
     bool lyingResting = false;  // the lying gun settled (hands.cpp: at rest now or within the last second, or let go of a while ago): the column's
     bool arriveMagnet = false;  // the take the game gave (arriveSide) was won by the magnet: it flies in as a magnet take does (hands.cpp keeps it with the take)
@@ -148,6 +149,8 @@ struct Frame {
     // armed as its grip is, its trigger firing only once it has been under kArm (never at the hand-over with it squeezed: the review of 2026-12-09);
     // no front held alone (kBarrel). Both let go: it falls, or is put away, as from any hold. False (every other gun): as before.
     bool handgrips = false;
+    // ... whose places aren't the same (the train's M9: the other hand cups the grip, alone it holds it): the gun glides to that hand, over `glide`.
+    bool handgripsApart = false;
 };
 
 struct State {
@@ -438,6 +441,8 @@ inline Result Update(const Frame& f, State& s) {
         s.glideTime = 0.0f, s.glideFromWorld = true, s.headShare = 1.0f;
         if (f.magnet && f.arriveMagnet)  // (won by the magnet: as long as its pull from where it lay; a hand not seen, Frame::glide)
             s.glideFor = h[a].tracked ? snap(pullTo(h[a].at, f.arriveFrom, a)) : glide;
+        if (f.worldGlide > 0.0f)
+            s.glideFor = f.worldGlide;
         take(a);
         if (f.arriveUnarmed)  // (a scene's gift: armed only by a grip squeezed now, as 3 arms the pistol-grip hand)
             s.armed[a] = h[a].live && !f.gameReload && h[a].squeeze >= kTake;
@@ -494,6 +499,8 @@ inline Result Update(const Frame& f, State& s) {
                 s.low[o] = 0;
                 s.fireReset[o] = h[o].triggerRead && h[o].trigger < kArm;
                 r.handedOver = o;
+                if (f.handgripsApart)
+                    s.holder = Holder::kGlide, s.glideTime = 0.0f, s.glideFromWorld = true, s.glideFor = 0.0f;
             } else if (barrelPossible && h[o].onSupport && h[o].tracked) {
                 s.holder = Holder::kBarrel, s.trigger = -1, s.barrel = o;
                 r.toBarrel = o;
@@ -702,7 +709,7 @@ inline Result Update(const Frame& f, State& s) {
                 if (best >= 0 && bestThing < 0) {
                     s.holder = Holder::kGlide, s.trigger = best, s.barrel = -1;
                     s.glideTime = 0.0f, s.glideFromWorld = true;
-                    s.glideFor = r.magnet ? snap(pullTo(h[best].at, f.lyingRoom, best)) : 0.0f;
+                    s.glideFor = f.worldGlide > 0.0f ? f.worldGlide : r.magnet ? snap(pullTo(h[best].at, f.lyingRoom, best)) : 0.0f;
                     take(best);
                     r.pickedUp = best;
                     r.reach = bestD;

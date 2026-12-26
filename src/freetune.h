@@ -3,7 +3,12 @@
 // changes (checked every 300 ms), so deleting it puts every line back to its default: nothing sticks.
 // Each works on whatever gun is in hand.
 //   "off"                free hands off: the right hand holds the gun as before
-//   "test N"             a test round with nobody in the headset (freetest.h: 1 to 14); none by default
+//   "test N"             a test round with nobody in the headset (freetest.h: 1 to 20); none by default
+//   "burst s n"          16 pictures (build\eye_burst_0..15.bmp) of the test round, the first the very picture drawn with the hands of its frame at s
+//                        seconds into the round, n frames from each to the next (1 to 72): armed as this line is read, once for each time the file is
+//                        read (written again with the same test, the round goes on and a later second may be asked for); none by default
+//   "live"               what a test round's hands throw (16 to 19: the M67) goes off; by default ("live 0" too) every one is a dud, also one whose
+//                        round ends or whose hand is a real controller's by the time it's let go of
 //   "rightpose 0"        the free right glove is the game's grip carried at the right controller
 //   "lefthold dx dy dz"  the gun in the left hand shifted (metres, in the left grip's axes)
 //   "lefthold lineup"    the gun in the left hand put where the left glove already is
@@ -26,6 +31,9 @@
 //                        Frame and other controllers never. A never jumps: the jump is the right stick's click
 //   "fire 1"             a test round's trigger pulls fire real rounds, and then only with two hands on the gun and the stand-in's head 45 degrees
 //                        down or more (input.cpp's FireAlone); none by default: the rounds, the self-test's among them, press no fire button
+//   "m320alone 0|1"      the rifle held by the grenade launcher's grip alone, by either hand, fires its grenade (m320pull.h); no line: as weapon.txt
+//                        "launchers" says. (weapon.txt's own "m320alone" is another word: the standalone M320 held in the hands.)
+//   "m320dry 1"          a pull that would fire the grenade launcher gives its kick, its buzz and a line, never a grenade (films); off by default
 
 namespace freetune {
 void Read();                          // hands::Update, each frame (the file's time checked every 300 ms; deleted: all defaults)
@@ -46,4 +54,9 @@ bool LowSqueeze();                    // "lowsqueeze 1"
 int DpadEject();                      // "dpadeject N": 0, 1 (the default) or 2 (ejectkey.h); safe from any thread
 bool AEject();                        // "aeject N": true unless 0 (ejectkey.h's StepA); safe from any thread
 bool RoundsFire();                    // "fire 1": a test round's trigger pulls may fire real rounds (input.cpp's rule for them); false by default
+int M320Alone();                      // "m320alone 0|1": the rifle held by the grenade launcher's grip alone fires its grenade; -1 no line (launchers.h); any thread
+bool M320Dry();                       // "m320dry 1": a grenade's pull gives its kick only, no grenade (films); any thread
+bool Burst(float& at, int& every);    // "burst s n": false none
+unsigned Reads();                     // how many times the file has been read: a burst is armed once for each
+bool Live();                          // "live" (not "live 0"): a test round's grenades go off; false by default: duds
 }

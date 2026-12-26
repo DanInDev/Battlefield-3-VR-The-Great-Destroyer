@@ -1,6 +1,9 @@
 #include "pouch.h"
 
 #include "ammozone.h"
+#include "emptymag.h"
+#include "holdtake.h"
+#include "pouchfit.h"
 
 #include <algorithm>
 #include <cmath>
@@ -65,6 +68,8 @@ constexpr float kBodyLag = 35.0f * kDegree, kBodyTurn = 4.0f, kBodySettle = 5.0f
                 kBodySteady = 20.0f * kDegree, kBodyJump = 45.0f * kDegree;
 float g_bodyYaw = 0.0f, g_headYaw = 0.0f;
 bool g_haveBody = false;
+bool g_roomMoved = false;  // a recenter since the last frame (RoomMoved)
+float g_roomTurn = 0.0f;   // how far the room was turned under him by the recenters so far (radians, wrapped: RoomTurn)
 float g_neck[3] = {};  // the neck point as of the last Update (room), for BodyFrame
 
 // ---- The squeeze: armed below 0.4, crossing 0.6 from there; it reaches the zone if the hand is in
@@ -112,6 +117,7 @@ float g_grabAt[3] = {};  // where the hand took hold, on the gun
 int g_heldFrames = 0, g_homeFor = 0;
 int g_offFor = 0;          // frames running the hand has been off the line
 bool g_fromAbove = false;  // the held magazine's top went above the mouth in the gun's way
+emptymag::Hold g_empty;
 float g_along = 0.0f;       // the drawn magazine's s on the line
 float g_line[12] = {};      // its place in the gun's space there (as last drawn)
 float g_lostFor = 0.0f;
@@ -169,6 +175,8 @@ const bool g_holdTidy = (Tidy(g_hold), MirrorHold(), true);
 
 // That side's numbers (0 the left, 1 the right).
 const float* HoldOf(int side) {
+    if (const float* fitted = pouchfit::Hold(side))  // ("fits1223")
+        return fitted;
     return g_holdBy[side == 1 ? 1 : 0];
 }
 const float* HandInGlove(int side) {
@@ -256,6 +264,15 @@ float Wrap(float a) {
 void FromNeck(const Frame& f, float* out) {
     const XrQuaternionf& q = f.head.orientation;
     const float head = 2.0f * std::atan2(q.y, q.w);  // the head's twist about the vertical
+    // A recenter turned the room under him, not him in it: what's remembered of him turns with it, so nothing of him moves in the picture. (Told by a leap of the head alone, a
+    // turn under kBodyJump threw his shoulders aside by all of it, and they crept back for seconds: seen in the game, 2026-12-23.)
+    if (g_roomMoved) {
+        g_roomMoved = false;
+        const float turn = g_haveBody ? Wrap(g_headYaw - head) : 0.0f;
+        g_roomTurn = Wrap(g_roomTurn + turn);
+        g_bodyYaw = Wrap(g_bodyYaw - turn);
+        g_headYaw = head;
+    }
     const float jump = std::fabs(Wrap(head - g_headYaw));
     const float headTurn = f.dt > 0.0f ? jump / f.dt : 0.0f;
     g_headYaw = head;
@@ -343,7 +360,8 @@ bool SeatedGrab(const float* gunPose, const float* glove, int side, float* onGun
     const float reach = std::sqrt(from[0] * from[0] + from[1] * from[1] + from[2] * from[2]);
     const float* palm = PalmInGlove(side);
     const float palmUp = gloveInGun[4] * palm[0] + gloveInGun[5] * palm[1] + gloveInGun[6] * palm[2];
-    return reach <= kGrabReach && from[2] <= kGrabForward && (from[1] < -kGrabLow || palmUp <= kPalmUp);
+    return (reach <= kGrabReach && from[2] <= kGrabForward && (from[1] < -kGrabLow || palmUp <= kPalmUp)) ||
+           holdtake::Off(pouchfit::Hold(side), HandInGlove(side), onGun, palmUp, kPalmUp, 0.03f) < holdtake::kNever;  // ("fits1223": where its fitted hand is drawn, 3 cm about: the grenade launcher's grip is just ahead)
 }
 
 // Let go of: back in the pouch if let go at it, otherwise it falls from where it's drawn, at the hand's
@@ -499,7 +517,7 @@ Result Update(const Frame& f) {
             // A squeeze at the pouch: a magazine if the hand and the gun can take one.
             r.note = !f.handFree               ? "the hand is busy"
                      : !f.gun                  ? "no gun the pouch knows (its own reload)"
-                     : !f.gunTracked           ? "the gun not tracked this frame"
+                     : !f.gunTracked && !f.carried ? "the gun not tracked this frame"
                      : f.atHandle && !f.wellEmpty ? "at the charging handle"
                      : f.guardDistance < 0.10f ? "too near the handguard"
                      : !f.wellEmpty && !f.dry  ? "the magazine is in and has rounds: X first"
@@ -513,10 +531,25 @@ Result Update(const Frame& f) {
             g_heldFrames = 0;
             g_lostFor = 0.0f;
             g_fromAbove = false;
+            g_empty.Fresh();
             g_gripCount = 0;
             r.took = true;
             r.note = "took a magazine";
         }
+    }
+
+    // The gun in neither hand, the magazine carried on in this one (Frame::carried).
+    if (f.carried && f.left && !f.gunTracked && g_state != State::kOnGun) {
+        g_state = State::kHand;
+        g_lostFor = 0.0f;
+        ++g_heldFrames;
+        g_gripAt[g_gripNext] = f.leftGrip, g_gripDt[g_gripNext] = dt;
+        g_gripNext = (g_gripNext + 1) % 4, g_gripCount = std::min(g_gripCount + 1, 4);
+        Compose(f.glove, HoldOf(g_side), r.magPose);
+        r.mag = r.holding = true;
+        if (f.squeeze < kArm)
+            LetGo(atPouch, r);
+        return r;
     }
 
     // The hand lost, or the gun (the controller holding it): the magazine kept (not drawn in the hand; on
@@ -589,6 +622,7 @@ Result Update(const Frame& f) {
         g_state = State::kHand;
         g_heldFrames = kHeldFrames;
         g_fromAbove = true;
+        g_empty.PulledOut();
         g_gripCount = 0;
         g_gloveBlend = 0.0f;  // in the hand as it's held, with the magazine: no ease back to where it was on the line
         r.pulledOut = true;
@@ -605,7 +639,12 @@ Result Update(const Frame& f) {
             g_fromAbove = false;
         else if (h < 0.0f)
             g_fromAbove = true;
+        const float off[3] = {top[0] - kTop[0], top[1] - kTop[1], top[2] - kTop[2]};
+        const bool stays = g_empty.Stays(f.outEmpty, std::sqrt(off[0] * off[0] + off[1] * off[1] + off[2] * off[2]));
         if (!g_fromAbove && f.wellEmpty && g_heldFrames >= kHeldFrames && h >= 0.0f && h <= kFunnelDepth &&
+            lateral <= FunnelRadius(h) && turned <= FunnelAngle(h) && stays) {
+            r.stays = g_empty.Said();
+        } else if (!g_fromAbove && f.wellEmpty && g_heldFrames >= kHeldFrames && h >= 0.0f && h <= kFunnelDepth &&
             lateral <= FunnelRadius(h) && turned <= FunnelAngle(h)) {
             g_state = State::kLine;
             g_along = std::min(s, 0.0f);
@@ -679,12 +718,36 @@ float HeadYaw() {
     return g_headYaw;
 }
 
+void RoomMoved() {
+    g_roomMoved = true;
+}
+
+float RoomTurn() {
+    return g_roomTurn;
+}
+
+void SeatBody(const XrPosef& head, float dt) {
+    Frame f;
+    f.head = head;
+    f.dt = dt;
+    float unused[3];
+    FromNeck(f, unused);
+}
+
 bool BodyFrame(float neck[3], float& yaw) {
     if (!g_haveBody)
         return false;
     std::memcpy(neck, g_neck, sizeof(g_neck));
     yaw = g_bodyYaw;
     return true;
+}
+
+void BodyOnly(const XrPosef& head, float dt) {
+    Frame f;
+    f.head = head;
+    f.dt = dt;
+    float unused[3];
+    FromNeck(f, unused);
 }
 
 void Clear() {

@@ -32,8 +32,26 @@ void SetShape(float aspect);
 // chain's). False when it's not the game's window or the window isn't fitted.
 bool GameSize(HWND__* window, int& width, int& height);
 
+// The window shows this piece of the game's picture stretched over all of it (the menu's, vrmenu.cpp), so the mouse is found in it alike; width 0: the whole.
+// Said every frame: half a second without it, the whole again.
+void ShowPart(int x, int y, int width, int height);
+// The shape of the window, width over height, while it's fitted (false: not).
+bool FittedShape(float& shape);
+// The mouse pointer to a pixel of the game's picture (width x height), with BF3 in front, kept on the window and off the taskbar.
+bool PointAt(float x, float y, int width, int height);
+// The laser has the pointer (vrmenu.cpp, called every frame it has it): the game's own moves of it are left out for the next fifth of a second.
+void HoldPointer();
+// Since the last call: the game's own moves left out, how often PointAt found the pointer away from where it had put it, and the furthest (pixels of the monitor).
+struct Strayed {
+    int leftOut = 0, away = 0, most = 0;
+};
+Strayed TakeStrayed();
+
 // True with the mouse pointer on BF3's own window, moving it there first if it can. An injected
 // click also lands on the window under the pointer, so the mod's clicks wait for this.
 bool PointerOnGame();
+
+// The game's own window (null before Maintain has found it). Any thread.
+HWND__* Game();
 
 }

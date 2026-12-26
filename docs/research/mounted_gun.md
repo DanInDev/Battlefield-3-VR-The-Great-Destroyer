@@ -556,7 +556,7 @@ the hands (drawn on the handles in step 2) lag with it, which reads as weight; p
 - The overheat is the game's: it stops the rounds and shows its bar. The buzz a round (the recoil foundation) goes to
   each hand on a handle at the game's 550 a minute while the button is down, stopped by a copy of the game's heat
   (0.075 a round, 0.5 a second down, 1.2 s penalty: 2.6) until R8 finds the game's own firing state to read instead
-  (found by the second session of 2026-12-02: the rows `kRowFiring` and `kRowHeat`, section 14.4; the buzz isn't built).
+  (found by the second session of 2026-12-02: the rows `kRowFiring` and `kRowHeat`, section 14.4; built on 2026-12-23 for every seat, from the gun's own firing state: [gun-rumble.md](gun-rumble.md)).
 - Never the zoom: the left trigger sends no right button in the seat. If the game ever zooms anyway, the mod's render
   field of view must win (R7 checks).
 
@@ -731,7 +731,7 @@ THE WALKWAY AREA, HOLD THE WALKWAY AREA, GET ON 50 CAL at (-609.0, 79.9, -2091.2
 -2091.8)). The first run (2026-11-25, "fifty": `build\logs\bf3vr_1125_fifty_part1.log`, `_part2.log`) did not reach it:
 from the owner's save (the cellar fight's end) the laundry's street door at (-590.3, 77.0, -2079.8) stayed shut after
 both loads (its sequence starts from the street-side breach prompt or the bridge fight's door trigger, which did not fire
-after a load), and the route from `build\saves\sb_PARKOURSTARTSAVEb_2026-11-18` didn't finish in the time box. Its next
+after a load; the game's own fault; the mod opens that door the level's own way now, `levelfixes` in weapon.txt, on with no line (seen in the 2026-12-10 version of the game: out through it, and the mission went on): src/levelfix.h), and the route from `build\saves\sb_PARKOURSTARTSAVEb_2026-11-18` didn't finish in the time box. Its next
 route, at least 2 hours in one session: from the parkour save, the bomb site and its 55 s timer, the breach door from the
 street side, the laundry, the corridor and the landing, the crawl under the fallen shelf (prone at (-584.6, 73.2,
 -2100.0), along x -584.7 to z -2108, down at (-589.9, 72.85, -2109.3); copy the checkpoint saved there), E at (-593.13,
@@ -2244,3 +2244,327 @@ after with `tools\seatlines.ps1 -From <the use's time>`:
    24 px of the grips' shift; 72 frames a second in the quiet seconds; no `Seat arms` line on foot.
 4. **Then**: `seatfold` on by default in a seat with `seatarms 1` (skin.cpp's `int seatFold = 0;` and the file-gone reset to 1, the p5 check
    told so), the owner's look at the nose-down stop with his head turned. Swordbreaker's truck gets the same pass in 18.3 step 6.
+
+## 20. Every mounted gun alike (2026-12-23, lane-roofgun-1223)
+
+Each piece is a repair, on without its line in weapon.txt; its word with 0 puts back what was before it (`src\turretwords.h`).
+
+### 20.1 The arms' flicker while the vehicle drives (`turretsteady`)
+
+- **What was seen**: at the tank's roof gun, driving, the gunner's arms and the gun itself jump off their place for a picture now and then, in one eye or
+  both; standing still never.
+- **Why** (measured in the film of a ride, 2026-12-23): the arms are drawn in a space of their own, the world less an origin of whole metres near the man
+  (14). As the drive carries him a metre on, that origin **doesn't leap**: over one step of the simulation (1/30 s, 2.4 pictures at 72) the game blends the old one
+  into the new, the view's eye and the arms' bones alike. The game's own picture is right all the while. The mod takes the origin for whole metres, and put
+  the view's eye off by the part still missing: 0.25, 0.67; 0.09, 0.53, 0.97; ... of a metre in successive pictures, always along one axis of the world at a time.
+  Both arms, stiff, stood that far beside the gun: one picture in five of the ride. (The first try of the day, telling the views by the weapon camera's own
+  kept places, was built on another guess, changed nothing in the film, and is gone.)
+- **It needs no drive**: the gunner's camera hangs a metre behind the gun's pivot, so a gun turned on a standing tank carries it over a whole metre as well (a
+  halt on the highway: 23 of 123 standing seconds). With no metre going over, the view's eye is within 19 mm of the game's camera in every one of 500 seconds.
+- **Now** (`src\seatdrive.h` `Space`, `src\seatbody.h` `DrivenPlace`): on an axis where the view's eye is not a whole number of metres from its picture's own game
+  camera, that distance itself is the origin. One axis alone so, 3 cm or more off, the two others whole to 2 cm, is the space on its way, at any speed; two axes at
+  once only while the vehicle drives. The picture's own build is asked, never the best of the last few (an older one hides the blend behind the drive, or stands a
+  whole metre back and reads as right). What stays: a blend within 3 cm of its end is taken for whole.
+- **Nobody else's view** (`Follows`): since his last view told the origin it can have gone a metre a step of the simulation, his way, and no further. A view that says otherwise is another
+  man's and stays as the game made it (his own left so for once would be in its place, only without depth). A man whole metres off on every axis to 2 cm can't be told from him. None has been seen in
+  the campaign: his are the space's only ones. The rule is a seat's alone: Swordbreaker's van, whose throw has the same placing, goes by the old one.
+- **Offline** (`tools\turrettest.cpp`, d1 to d9): a gunner a metre beside him taken for him in 2 of 33,360 views (11,886 by the old rule), his own never left meanwhile; alone, 12 of 2.2 million of his own views are left as the game made them, for one picture each, a man running past in none, his own feet after getting out in none; every palm on its handle in both eyes at 0 to 25 m/s, straight, turning 60 degrees a second and bouncing, at 30 to 144 pictures a second, 366,812 of 1,107,072 views told between two metres, the worst 4.2 cm off (the ends of a blend on two axes at once), and with the tank standing and the gun turned at 2 to 90 degrees a second over a border, 1.7 cm; with the view's camera 1.2 cm off the picture's: 4.5 cm the worst. The way before it: 796 of 2,800 views of a drive at 7.5 m/s off by up to 71 cm.
+- **In the log**: `Seat arms (turretsteady 1): the vehicle drives at V m/s: A of the views told with the arms' space between two whole metres (B at no place)`.
+- **In the game** (2026-12-23 07:30, build 74): no arm off its handle in 357 pictures of a ride and 112 in bursts; with the word off at least 20 of 353.
+
+### 20.2 His own hands at the controllers (`turrethands`)
+
+- **What was seen**: with no hand on the gun the game's gloves and arms stay on the two handles and no hand is at the controllers, in both eyes, all
+  through the ride.
+- **Why**: the mod's own hands were made for this gun and never drawn: `DrawRoofArms` took a draw for the player's arms only with **32** in the stencil's
+  reference, the value the game writes on foot. In a vehicle's seat it draws the same arms with another one (2 in the jet). Every arms' draw of the seat
+  was turned away by that one number, silently: the `rooflog 1` line said `yours 0 0 0 0 0 0, the game's 0`.
+- **Now** (`src\turrethands.h`): at a mounted gun the arms' own draws (known by their mesh, and by the bones they bring) are his whatever the stencil
+  holds. A hand that doesn't hold is his own open hand exactly at the controller, in both eyes, from the first picture of the seat on. One that takes a
+  handle closes on it in a tenth of a second, one that lets go is open and back at the controller in a tenth of a second; a game's hand is never left on a handle. A controller
+  not seen while its hand holds the gun leaves that hand on the gun; a free one is folded away.
+- **Offline** (`turrettest`, h1 to h4): the draws told, the hands at the controllers to a hundredth of a millimetre, the closing 100 to 111 ms at 30 and
+  72 pictures a second.
+- **In the log**, once a seat: `Roof gun (turrethands 1): your own hands are drawn N s after the seat was taken (the arms' draws have S in the stencil)`,
+  or `... your own hands were NOT drawn in the first 3 s: ...` with each reason counted (another stencil with the word off, no bones brought, the arms too far
+  from the seat, no view, no place). That second line names what is left to find.
+- **Not proven here**: the running game. The first ride tells: open both hands beside the gun and look for them there.
+
+### 20.3 The arms hung on the gun (`turrethang`)
+
+The net below 20.1: whatever else is wrong with a picture's views, the hands that hold are on the handles.
+
+- **How** (`src\gunhang.h`, run by `roofrun.cpp` `Place` in every draw of the arms): the draw has both the game's two palms and the eye it is drawn for. Put onto the
+  gun by the picture's own build (its head, its rows, the gun as it stood), they are where they are seen on it. The middle one of the last 31 such places is
+  their usual one; what a draw is off it, any distance, is taken off all its bones alike. Under 0.8 cm nothing is moved (the game's own small moves with the
+  gun), from 1.6 cm on all of it. The rows without palms (forearms, sleeves) go by the forearms' elbow ends, their place from the palms kept from the last gloves' draw.
+  A view left with the game's own rows is turned into the picture's.
+- **Nothing is learned** from a pose that isn't the gunner's (the seat's first pictures have the arms in their bind pose, two metres off, the palms a metre apart), nor from a
+  place over 12 cm from the usual one; before nine good pictures only what is over 30 cm off the handles is moved.
+- **His upper arms** (the muzzle well down): the game tips its gunner with the gun, the player's head stays, so from -12 degrees the game's sleeves and shoulders come
+  before his eyes, at -19 they fill the view. The body is folded onto the eye since 20.2; an upper arm whose middle line comes within 25 cm of the eye is
+  now drawn into its elbow, gone at 17 cm. The forearms and hands stay.
+- **Offline** (`turrettest`, g1 to g4): one picture in five of a ride a metre or a step or two of the drive off, by up to 1.7 m, now and then with the game's own rows: 4.9 mm off the gun at the most in either eye, forearm and glove together; the good pictures untouched; nothing learned from the bind pose; the upper arms gone before the eye is 17 cm from them, without a jump.
+- **In the log**, with `rooflog 1` once a second: `Roof gun (turrethang 1): N of the arms' M draws put back onto the gun, X cm at the most, T of them turned into the
+  picture's own view; the palms' usual middle on the gun (...)`; as the gun is left, once, the same for the whole seat.
+- **Not proven here**: the running game. The aim: no picture of the ride's film with the arms off the gun; with 20.1 right N is near 0.
+
+- **The muzzle well down** (the film of 2026-12-23 07:41, build 74: from -12.6 degrees on a steady black sheet from sleeve to sleeve, half of the view at -19): the cloth across his chest hangs
+  on the two collar bones (44, 117), and those went into the elbows with the upper arms, one to each side. They go to where his body folds now, between and behind the player's own shoulders, as his
+  eyes come within 42 to 30 cm of the line between the game's two shoulders (45 cm below them with the gun level), or as an arm is drawn in. `turrettest` g5: nothing of the cloth left with the
+  shoulders within 25 cm of his eyes. Not seen in the game yet: look at -13, -16 and -19 first.
+
+### 20.4 Both triggers (`turrettrigger`)
+
+- With one hand on the gun either hand's trigger fires, wherever the other hand is. With none on it neither does.
+- A trigger pulled with its hand within **15 cm** of the nearer handle takes that handle and fires in the same frame. The hand stays on it while the
+  trigger is pulled and 0.6 s after (a tapped burst never lets go), or as long as the grip is closed.
+- A trigger already pulled as a grip closes on a handle still waits to be let go of: closing a hand on the gun never fires by itself. A grip opened in the
+  middle of a burst doesn't end it.
+- Offline: `turrettest` t1 to t3.
+
+### 20.5 The gun never lost (`turrethold`)
+
+- **What was seen**: eleven let-gos in five minutes of one Thunder Run, his hands closed all along.
+- **Why**: a hand more than **25 cm** from its handle let go. The gun turns about the ring's axis, the hands about the man, who sat 11 cm behind that axis
+  and faced where the stick had last turned him: far enough round, hands and handles are that far apart with the gun exactly where the hands point. The
+  rest were the first push of the seat (no more than two degrees asked at a time till the mouse's answer was told, and only at rest), a wrong way believed after half a
+  degree (the ring's own last turning), a second's wait after a push the game didn't take, and a recenter, which threw both hands off.
+- **Now** (`src\turrethold.h`): a closed hand never lets go. Only an opened grip does, or a controller not seen for 2 s, a scene of the game's, or the seat
+  left. A hand closed all through a scene, or lost and seen again still closed, has its handle again by itself within 40 cm. Where the mount is slower
+  than the hands, they stay on the handles and it comes after them at its own speed and stops where they are. The mouse's answer is told on the move;
+  a wrong way takes 1.5 degrees to be believed; where a count turns another angle than taken, all that was asked is put into the new measure at once; an axis that didn't answer is asked again after a quarter of a second; a stop found is forgotten after
+  half a second, so the gun leaves its pitch's stops with the hands. The ring takes all of its vehicle's turning or none, by its own data.
+- **A recenter** turns the man, his hands and the gun as one: his heading takes the room's turn, the gun stands. The turn is where his head last looked in the mod's own room: the headset's own recenter
+  moves the runtime's room, so two readings of that say nothing. A holding controller out of sight just then is turned with it. His head 15 cm aside between two pictures with no recenter (a hitch)
+  takes the hands' places afresh and moves nothing else.
+- **A count up and down** (the logs of 2026-12-23, builds 76 and 79): on the drive it was still learned wrong, 0.2258 and 0.0607 for 0.1085, from bumps that ended where they began. All of the
+  vehicle's tipping there and back counts against a judgment now, and with the heading's answer known the pitch takes its measure: one mouse, one number. A gap under half a count asks nothing:
+  under it a still gun went one count up and one down for ever (10 to 23 a second at 0.2258). `turrettest` k12, k13: fifty rides over broken ground, 1.00 to 1.03 of itself (0.50 to 2.36 before),
+  no count in the still second at the end (26 before), an inverted mouse found out in every ride that had one. Not seen in the game yet.
+- **The word live**: `turrethold 0` by itself puts back the let-go at 25 cm, the nearer handle, the pitch's old count (0.105) and a recenter that throws the hands off; switched on in the seat it has
+  the ring's share at once.
+- **Nobody's hand on it: nothing is sent.** Let go of in the middle of a swing it stays where it is; before, it ran on to where the hands had last wanted it, which in
+  the seat's first seven seconds, the game taking no mouse yet, was tens of degrees off by the time it did. While it doesn't answer the hands stay on it.
+- **The pitch and the ground**: the vehicle's tipping moves the gun up and down with no count sent, and the learning took that for the mouse's answer (a count worth
+  0.045 to 0.13 degrees within one ride, its way turned round once). While the vehicle tips, and till the gun is at rest after it, nothing is learned from
+  the pitch. A count is 0.1085 degrees up and down as sideways (measured 2026-12-23).
+- **In the log**: `Roof gun: the left hand let go: WHY (...)`: "its grip opened", "its controller not seen", "a scene of the game's", "too far from its handle"
+  (the way before alone), and `Roof gun (turrethold 1): the room moved under the head (a recenter, turned N degrees): ...`.
+- **Offline** (`turrettest`, k1 to k11): 100 degrees round and back in one, two and three seconds, nodding, both hands or one, at 36, 72 and 90 pictures a second, the
+  tank standing or turning 25 degrees a second: no hand lost in 216 swings, never off where the hands had been within the last tenth of a second, 0.1 degrees off at the
+  end; a mount of 45 degrees a second 0.4 degrees past the hands at the most; seven seconds of no answer: nothing lost, nothing owed; twenty seconds over rough
+  ground: the count learned as it was (before: 0.45 of itself, its way turned round twice).
+
+### 20.6 Behind the gun (`turretcenter`)
+
+- **What was seen**: the gun off to one side after a while, and never in the middle again.
+- **Measured** in the logs: driving, the ring's place is right (0.0 cm across, -0.2 cm up at rest). What was off was the man: his place on the ring faced
+  his own heading, whatever his hands had done with the gun, so a quarter turn round he sat 16 cm beside it.
+- **Now**: his place goes round the ring with the gun in his hands, as a gunner walks round it; where he looks stays his own, and the hands' angle about
+  him is the gun's, one for one. As both hands take it, whatever lies between his head and the gunner's place (a lean, an old angle) goes in half a
+  second, smoothly. A lean after that is his own; a recenter, with a hand on the gun or none, puts him behind it with nothing left over (`turrettest` r1). One hand: he goes round with it, nothing is eased away. No hand: the stick turns him, the gun stays.
+- **Offline** (`turrettest`, c1 to c4): a quarter turn round: 0.9 cm off at the most on the way, 0.0 at its end; 14 cm of lean gone in half a second, 6 mm a picture, the gun not
+  moved; the tank driving, turning and rocking: 0.1 cm.
+
+### 20.7 Every mounted gun of the campaign (`turretall`)
+
+From the levels' own data (every vehicle a level names, every entry of it that has a gun) and from every log kept so far (every seat the player ever had):
+
+| Gun | Mission, where | Seat | Before 2026-12-23 | Now |
+|---|---|---|---|---|
+| the Abrams' roof .50 | Thunder Run, the ride on rails to Tehran after the tank is left | `m1abrams_sp_rail`, entry 2 | own hands (`roofgun`) | 20.1 to 20.6 |
+| the Abrams' roof .50 | Fear No Evil, the drive in and the last stand on the plaza | `m1abrams_sp007`, entry 1 | own hands (`roofgun`) | 20.1 to 20.6 |
+| the Humvee's M2 | Uprising, the staging area, about (126.4, 62.1, -68.2), parked | `humveearmored_hmg`, entry 1 | the game's hands, mouse and stick (`seatarms`) | the same as the tank's, `turretall 0` gives the old way back |
+| the truck's .50 | Swordbreaker's end, about (-609.0, 80.7, -2091.8), parked | `technicaltruck_restricted`, entry 1 | the game's hands, mouse and stick (`seatarms`) | the same as the tank's, `turretall 0` gives the old way back |
+
+Not the player's, as far as the data and the logs go: Guillotine's Humvee with the grenade launcher (`levels/sp_bank/.../humveearmored_sp_bank`, entry 4, about
+(-955.5, 140.4, -104.5) in the ministry's part; both plays of the mission kept in the logs have no seat in it), Rock and a Hard Place's Growlers, LAV and
+buggies, Swordbreaker's and Uprising's other vehicles, the tank missions' enemies. Should the player ever be put into one, it stays with the plain seat's
+fixes (18) and the log's seat line names it.
+
+- **Their numbers** (`mountgun::kRoofGuns`, `roofgun::kMounts`): the ring, the pivot, the camera and the pitch's stops are the vehicles' own components; the
+  handles are measured in their meshes: the Humvee's M2 has the tank's grips (its part 31), hung 1.3 cm left of its camera; the truck's gun two upright
+  bars 19 cm apart (its part 9). The ring hangs on the vehicle itself (no turret under it), so its place needs no finding.
+- **The Humvee's ring rides the vehicle, the truck's keeps its heading** (their data's world lock 0 and 1; both stand parked).
+- **The flicker of 20.1 is theirs too**, standing, as their guns swing over a whole metre (270 and 294 mm off in the logs of 2026-12-03): the same repair cures it, with `turretall 0` as well.
+- **Offline**: the swings of 20.5 run on all four (432 of them, no hand lost, 3 degrees past the last tenth of a second at the most); a1 to a3 on these two.
+- **Not proven here**: neither has been sat in with this. The camera more than 25 cm from the place the numbers give for 8 s falls back to the camera's own place
+  (the log says so), and `turretall 0` is the way both were played till now.
+
+### 20.8 The black shapes over the picture (2026-12-23, seen 07:31, build 74)
+
+In the first film with the arms' flicker cured, half of all pictures at the roof gun had black wedges and sheets over them, in one eye or both, standing and
+driving, whatever "turrethang" and "turretsteady" said; with "roofgun 0" none. His body (and a hand whose controller isn't seen) was folded onto the eye of the
+very view the draw is drawn with, where a triangle through it has no area to be seen. But these draws aren't cut at the near plane (skin.cpp's NoNearCut, so
+that a hand at his face isn't cut open): a corner at the eye has no place in the picture then, its x, y and depth are all rounding, and the triangle from his
+collar to it goes to anywhere, cut at the picture's middle height where the rounding is exactly nothing.
+
+Now they fold where the jet's back seat and the arms on foot fold theirs: between the player's own shoulders (hands.cpp's chest), with no arm solved 28 cm under
+his eyes and 12 cm behind them (seathands::BodyFold, kNape). turrettest h5 goes through every draw of his arms, each hand seen or not, free or on the gun: no
+fold nearer than 15 cm to either eye, the same place for both.
+
+A RULE for any draw made without the near cut: nothing of it may lie on the eye.
+
+### 20.9 The arms on the gun with the muzzle well down (`turretarms`, 2026-12-23)
+
+- **Seen** (the film of 2026-12-23 08:11, build 79, the muzzle 14 to 20 degrees down): the left sleeve an open black end in the left eye, the right one in the right; the other
+  eye had that arm whole, up to its shoulder. 20.3 draws an upper arm into its elbow as the picture's OWN eye comes within 25 cm of it, and the two eyes are 6.4 cm apart: one
+  of them always comes first.
+- **Now** (`src\heldarms.h`, run by `roofrun.cpp` `Place` after `gunhang::Apply`): as the game's upper arm comes within 40 cm of the middle between the eyes the arm goes over from the
+  game's to one solved from the same hand to the player's OWN shoulder (`armik.h`, the shoulder of `hands.cpp` `SquareShoulder`), and is his own at 27 cm. The hand and its fingers stay the
+  game's, on the handle. Between the two the wrist stays on the hand, each bone's long axis goes straight round from the one's to the other's and the twist about it alongside, and each joint
+  sits on the last: whole, rigid, nothing drawn in, no open end. How far over is told once a frame, so both eyes and every draw of a picture have one arm.
+- **What a draw lacks** (the sleeves have no hand's bone, the gloves no upper arm) is kept as the forearm's own bone has it (47 the left's, 121 the right's), one skeleton being behind all of them.
+  An arm not known enough yet (the seat's very first draw) is drawn in as in 20.3, told from the middle between the eyes.
+- **Offline** (`heldarmstest`): every mounted gun, 15 degrees up to its lower stop, the head still, looking down and looking about: both eyes the same to 0.001 mm, joints within 0.03 mm, the upper
+  arm never nearer to an eye than 23 cm, level and up every bone bit for bit the game's. `turretarms 0`: 20.3 as it was.
+- **Seen in the game** (2026-12-23, build 89, 5,805 pictures, looked at twice): with the muzzle 0 to 20 degrees down both arms whole in both eyes, from the glove to his own shoulder: both hands, one
+  hand, the head level, down, 40 degrees to either side; no jump as the arm goes over. `turretarms 0` brings the open black sleeves back.
+
+### 20.10 An arm black in one eye for a blink, and three smaller leftovers (`turretpair`, 2026-12-23)
+
+- **Seen** (the films of 2026-12-23 08:07 to 08:32, builds 79 and 83, both hands on the gun): in 16 of some 12,000 pictures an arm is black in one eye, its hand where it belongs, the other eye
+  whole. An eye's arms are drawn twice: their depth alone at the start of the eye's pass, their colour some passes later, with the same view sent again before it, and what isn't exactly at its own
+  depth isn't drawn. A hundredth of a millimetre between the two is enough.
+- **Why the two weren't alike**, each by itself enough:
+  1. The view was placed twice (`seatbody.h` `PlacePerView`), and a build may come between. The first eye's first view comes before any main view has named the picture's build, so it went by the
+     age the last picture had **as it ended**: a build too far behind whenever the next build comes in the middle of a picture. In the test's rides that is so in three pictures of four. With the
+     test's head at rest the build before gives nearly the same place; with a real head that never rests the first eye's depth was from the head a picture earlier.
+  2. The arms were hung on the gun (`gunhang.h`) as the newest build has it at each draw, not as the build of the picture has it.
+  3. A free hand's correction for the head the picture is drawn from (`camera::HandsOffDrawn`) isn't known before the picture's first main view: its depth went without, its colour with it. The
+     jet's back seat had met the same (`jethands.cpp`). Not seen in the films: the test's head rests.
+- **Now**, with `turretpair` (on without its line): the second view of a pass is placed as the first was, bit for bit (`Passes::Told`); a picture's first view is told its build by the pictures' order
+  and by its own rows, the weapon camera's copied (`ViewsBuild`); the build it was told with goes to `roofrun::NoteView`, the arms hang on that build's gun, and what an eye's first draw is moved by
+  every later one is (`gunhang::Once`); his hands, his body and the head's correction are taken at a frame's first draw and kept for all of it (`OfFrame`), the gunner's own view naming the picture as the
+  pilot's does (`camera.cpp` `OfBuild`). `turretpair 0`: as before.
+- **The log**, a line a second at the gun: `Seat arms (turretpair 1): N of them sent again ...` (half of all; the last three numbers small) and `Roof gun (turretpair 1): N views ... M more draws ... K hung
+  on the very build they were told with, 0 on the newest`.
+- **His own arms left as the game made them for single pictures of a drive** (12 in 150 s, build 83): the space whole and one metre on, less than 25 ms after his last whole one by the builds' own
+  times, which go to and fro by some milliseconds. A whole space one metre on is his now however soon it comes (`seatdrive.h` `Follows`); a refusal is one line in the log, with how far and how soon.
+- **A hand that lets go** went the 10 cm and more from the handle to its controller in one picture; it takes the tenth of a second now that taking the handle takes (`turrethands.h` `CloseStep`).
+- **A recenter** was a slip of the tracking to the hands' steadying (`input.cpp` `SteadyHand`): the hands' leap was taken out and let back in over half a second, in every level, and the gun went along
+  (31 and 35 degrees after a turn of 60). `input::RoomMoved`, called by the recenter itself: the steadying starts afresh, the hands are where they are.
+- **Offline** (`turrettest` p1 to p7, h3): 72 rides with builds coming between any two views, 0 of 202,320 eyes with their two views apart (73,715 before). **Not seen in the game yet.**
+
+### 20.11 Where the ring stands, read from the game (`turretring`, 2026-12-23)
+
+- **Seen** (Thunder Run's highway, builds 83 and 89): the reckoned handles beside the game's own by up to 28 cm; the arms put back onto the gun by up to 36 cm in half of the pictures, and black in one
+  eye in the swings; once in fourteen swings `the game's camera isn't at the gunner's place (+0.35 m across ...): taken for a scene`, both hands off the gun for a second.
+- **Why**: the ring sits on the main turret, and there that turret has a gunner of its own who turns it all the way (170 to -96 degrees within seconds). Its turn was worked out from the game's camera,
+  which leans up to 14 cm along its own right as the gun swings; where that right lies along the turret's circle (twice round) the lean and the turn look the same. In Fear No Evil the turret stands
+  still, so nobody saw it there.
+- **Now**: the game keeps every part of a vehicle in one list (`src/ringread.h` has its layout: read in the running game, all 158 parts of the jet right to the centimetre at 200 m a second). The turret and
+  the ring are found in it once a seat by where the game's files have them (`roofgun::kMounts`, 2 cm), never by a number; each view build reads the ring's place with the tank's own, again if the
+  game was writing them meanwhile. A place off its circle by 5 cm is refused. Not found or not read: the camera's way, going on from where the ring last was. The camera then only says how far it leans
+  and whether it is the gunner's at all. `turretring 0`: as before. The Humvee's and the truck's rings sit on the vehicle itself: nothing to read.
+- **The gun's way turned round by mistake** (six times in that sitting): one reading of the gun that wasn't the gun's (a hitch, both axes in the same instant), and the steering took the mouse for
+  inverted: the gun ran from the hands for up to two seconds. With `turrethold` now a reading further off than any count of ours explains (1.2 degrees, 2 while it fires) isn't believed for a tenth of a second; if it stays,
+  the steering begins again from there and judges nothing by it. A way once known is turned round only by a turn asked of 6 degrees, gone against by six tenths of it (`mountgun::AngleRules` sureTurn). While it
+  fires nothing is judged. What a count is worth is taken whole only from a turn of 10 degrees, else half way.
+- **One more way to a black sleeve** (found by the second look at the films of build 89, proven offline): an eye's first draw of him, the body's depth, has no bone of the right hand, so in the picture's first eye
+  the right sleeve's depth went by the last picture's hand and its colour by this one's. Every draw of a picture goes by the hand as the last one left it (`heldarms.h` held).
+- **The card** BOTH GRIPS HOLD THE GUN came up over hands that held it already: at a gun nothing is taught that he is doing (`cardplay.h` Pick).
+- **The log**, once a second at the gun: `Roof gun (turretring 1): the ring's place the game's own in N of the last second's N frames; the camera's guess up to X cm from it; R readings of the gun not believed, B times
+  begun again`; once a seat: `the main turret is part T and the gun's ring part R of the vehicle's N`.
+- **Offline**: `roofguntest` f6 to f8 (the turret swinging at 40 degrees a second under a swinging gun: on the ring to the millimetre, never a scene; guessed: tens of centimetres), all of its seat's checks both ways;
+  `turrettest` k14 to k16 (240 seats with one to five false readings: no way turned round, 180 before; a blow of 12 degrees made good in 0.22 s; three seconds of fire); `heldarmstest` a6. **Seen in the game** (build 94, both missions' guns, the head always moving): 0 of 4,591 and 0 of 6,811 pictures with a black arm, no hand let go by itself, he stays behind it.
+
+### 20.12 What a count is worth, told by whole sweeps (2026-12-23)
+
+- **Seen in the game** (build 94, Thunder Run's gun): 20.11's ring and hands held in 4,591 pictures. But for 48 seconds a count of the mouse was taken for 1.41 of what it is (0.1530 for 0.1082 degrees), and the gun
+  followed the hands twice as far behind (8.7 to 9.0 degrees in a swing, 19.9 at most; 3.4 to 5.3 and 9.2 with the right one).
+- **Why**: the worth of a count was told at each rest from the turn made against the turn asked since the last one. Swept out and back, what's left of two hundred degrees asked is one or two, and what the game
+  missed on the way (a beat that took no mouse, the main turret's start) is as much again: twice the answer asked for, the root of it learned.
+- **Now** (`turrethold.h` TellBySweeps): once known, a count is told by whole sweeps: from one moment the gun nearly stands to the next, ten degrees and more, four fifths of all that was asked one way. Within 12 % of
+  what's known it's half taken; farther off only once the next sweep says the same. A rest says what a count is worth no more; whether the way is wrong or nothing answers it still says, but from a turn that went one way.
+- **Offline**: `turrettest` k17 (sixty rides swept out and back with something missed in 568 sweeps: 0.951 to 1.015 of itself; by the old rule 0.70 to 1.20), k18 (a mouse set to another speed on the way: right again
+  after 4.8 s at most, 11.7 by the old). The log's `turretring` line says how often a count was set right by sweeps. **Not seen in the game yet.**
+
+### 20.13 A blast shakes the camera, not the gun; a hitch leaves a picture without one (2026-12-23)
+
+- **Seen in the game** (build 94, Thunder Run): the gloves 3 to 9 cm off the handles for 0.2 to 0.6 s with each blast beside the tank, eight times in 250 seconds; both arms across the view for one picture after each
+  hitch of more than 80 ms, now and then in one eye alone, on both maps.
+- **Why**: the gun's direction came from the game's camera on it, which a blast shakes by up to 8 degrees while the gun stands still, and which is too old to be believed after a hitch; the arms were then hung on
+  pictures of the ride's beginning. A blast in the middle of a swing was also what set off the wrong count of 20.12.
+- **Now** (`turretring`): the gun's own part in the game's list (`ringread.h`: the ring's child at the gun's pivot, to 2 cm) is read besides. The camera is believed as before; only while it stands off that part by more
+  than 0.6 degrees and 1.5 times what the part turned since the last build is the part believed, and for 0.3 s after. After a hitch the picture's arms have their gun by that part and the steering waits for the next
+  reading (`Build::late`). `HangOf` never takes pictures more than three frames old.
+- **Offline**: `roofguntest` f9 to f13 (48 blasts with the hands still: 0.15 degrees off and 150 counts sent; by the camera alone 8.0 and 1396). **Not seen in the game yet**: whether the part stays calm in every blast,
+  and whether Fear No Evil's gun has one (the log's line says once "the gun itself is part N", and each second how often it was believed).
+
+### 20.14 A free hand outside the gun's metal (`turretmetal`, 2026-12-23)
+
+- **Seen in the game** (build 94, both maps): a free open hand at a handle stood in the gun: its fingertips in the back plate, the buffer's tube through the palm, in both eyes. A mounted gun had no shape for the hands.
+- **Now**: the three guns' metal as boxes, each in its gun's own frame (`turretmetaldata.h`, 330, 330 and 320 of them), out of the vehicles' own meshes by `tools/turretmetalmake.cpp`: 3 mm cells, gaps under a 5 mm
+  ball closed, the shell covered box by box, the rear 25 cm first. There 98 % of the mesh's outside is within 2 mm of the boxes', none 6 mm off (the Humvee's one spot 11 mm); farther along the gun up to 3 or 4 cm of
+  a thin part may stand out of them. `gunshape::While` makes a field of 6 mm cells of them (4 MB, on a thread of its own as he sits down) and lets it stand for the gun in hand while the seat's hands are made.
+- `roofhands.inc` keeps each hand that doesn't hold the gun out of it by the very rules of a free hand at the rifle (`collide.cpp`, `handleap.h`), where the last picture's build had the gun in the room
+  (`roofrun::GunInRoom`, `roofgun::GunInHead`). A hand that holds is watched only; let go of, it comes out by the side it went in. Whether a handle is in reach is still told from the real hand.
+- **Offline**: `turretmetaltest` (288 paths, both hands, the gun still and swinging: 0.7 mm in at the deepest, 76 mm without; no leap onto it; 1 of 64 paths along it, 3 cm in at 1.3 m/s, passes over a part of the
+  truck's gun with 5 cm in one picture), `roofguntest` x2 (the gun's frame in the head's space). The log: "Gun shape: the Abrams' M2's metal made of 330 boxes", "Roof gun (turretmetal 1): the free left hand stops at
+  the gun's metal, N cm from the real one". **Not seen in the game yet.** Not covered: the vehicle round the gun (hatch, shield, ring), and Guillotine's Humvee.
+
+### 20.15 A recenter turns the room, not him (2026-12-23)
+
+- **Seen in the game** (build 94): after a recenter nothing slid at the gun, but the sleeves crept for 3 to 9 seconds: a turn under 45 degrees was taken for his own body turning, and the shoulders (with them on foot the
+  holsters and the belly's magazines) followed it at 5 degrees a second.
+- **Now**: `pouch::RoomMoved()` (called by `xr_runtime.cpp`'s Recenter) takes the turn between the two rooms off the body's yaw at the next frame's head; the holsters' heading and the elbows' go with it
+  (`pouch::RoomTurn`, `holster::TurnRoom`). `holstertest` H5b, `emptymagtest` e4b: 0.00 degrees moved. **Not seen in the game yet.**
+
+### 20.16 The Humvee's gun: a blast, the lowest muzzle, a stall (2026-12-23)
+
+- **Seen in the game** (Uprising, build 97, 13:38 to 13:55): the hands, both triggers, the beats and the free hands at the metal are right there; three things weren't.
+- **A blast** with both hands on it threw the gun 8 degrees up and 2 down for 1.3 s, and a count was taken for a quarter of its worth for four seconds after. 20.13's cure never reached that gun: the part was looked for
+  under the vehicle's main turret, and this ring stands on the hull itself (Swordbreaker's truck the same). Now every part that stands on the pivot's circle round the ring is asked (`ringread::AskOnCircle`, to 2 cm,
+  whichever way the gun has turned): a holder that turns with the gun and never tips may stand at the very same point, so places alone don't tell. Told is the one that points where the game's camera on the gun points in
+  24 builds at rest with the gun tipped by 2 degrees and more (`Watch`), and it is kept for the game's run; till then, and after 720 such builds without one, the camera alone, as before. The log says once "N of the
+  vehicle's M parts in the game's own list stand where this gun turns up and down" and then "the gun itself is part N of the vehicle's M".
+- **The muzzle at its stop** (34 degrees down, the Abrams' 19): from 28 on his arms came level from the sides, at 32 from above, and from 33 on sheets of cloth stretched across the view. How far an arm goes over to his
+  own (20.9) was told by the distance of the game's upper arm from between his eyes alone, and there the game's shoulders are 35 cm above them. Now by their height too: from 20 cm under his eyes on it goes over, at 10 cm
+  under and anywhere above it is his own.
+- **A stall** of 0.1 s and more with a hand pushed into the gun: the glove came out on the other side and stayed there for up to 3 s. Every such picture began the hands' rule afresh, and the nearest way out of a hand past
+  the gun's middle is its far side. The gun now stays where it was in the room for up to half a second without a place of its own, and each glove on the side it was on.
+- **A gun swung onto a free hand and past it** left the glove on its other side for 1.3 s: a glove goes round to its hand only once that is 20 cm off. At a mounted gun it now goes as soon as the hand has been clear of the
+  metal for 0.15 s (`handleap::Keep::round`, `turretmetaltest` m8: 0.28 s at the longest, 1.29 s and more before). The gun in the other hand is as it was.
+- **Offline**: `roofguntest` f14 to f16, `heldarmstest` a7 (a gunner whose shoulders are 25 cm under his eyes: by the distance alone 0.99 his own at 27 degrees, 0.67 at 30, 0.20 at 33, as the film has it), `turretmetaltest`
+  m7. **Not seen in the game yet.**
+
+### 20.17 Near the level's own zero: the arms beside the gun (`turretzero`, 2026-12-23)
+
+- **Seen** (Thunder Run's highway, build 98, 14:05:38 to :50, the same in two more rides and in build 94): 62 to 65 and 67 to 70 seconds after he sits down both gloves stand 10 to 15 cm beside the handles, for as long as
+  the tank takes to cross z = 0. The log's seconds there: "0 of the gunner's first-person views", "yours 0 0 0 0 0 0".
+- **The cause.** The game draws a gunner's arms in a space whose origin is a whole metre near him: `floor` of his place, axis by axis. But not near the level's zero: on an axis where he is within 20 m of it the origin
+  stays AT zero (7,764 seconds of 25 logs: 20 and more, 0, or -21 and less; nothing between). There his eye and arms are up to 20 m from the origin of their own space, and the mod knew a view for his by its eye within
+  5 m of the origin, a draw for his by its first bone within 5 m. Going over the band's border the origin goes its 20 m within one step of the simulation, blended, which looked like another man's space.
+- **Now** (`src/armszero.h`): on such an axis a view is his with its eye anywhere between the origin and his place, and a draw is his with its first bone within 5 m of the eye his own views of this picture had
+  (`skin.cpp` OwnByTheSeat). Going over the border counts as no way gone, for the last view's space and for the last one whole on every axis alike (`seatdrive.h` Follows, Told). In the middle of the level, where his
+  space is the world itself, a view that can be one of the frame's main ones by its place stays one.
+- **Only Thunder Run's highway is concerned**: Fear No Evil's guns, Uprising's Humvee and Swordbreaker's truck stand far from zero on both axes, and on foot no such rule is asked.
+- **Offline**: `turrettest` z1 to z5: 720 drives over the zero, 1,179,840 views, none left (before 629,784), his palms within 4 cm of the handles; the highway as filmed: 1,656 views left before (5.8 s), now none; a
+  gunner a metre beside him and a man running past are taken for him in 13 of 13,504. The log says once a second there: "Seat arms (turretzero 1): N of the gunner's views with the origin of his arms' space at the
+  level's zero". `turretzero 0` is the way before. **Not seen in the game yet.**
+
+### 20.18 The first blast, and sleeves wrung at a low muzzle (2026-12-23)
+
+- **The first blast of the first seat** (Uprising, build 99, 14:36:19): the gun's own part of the vehicle's list is known only once the gun was held tipped for 24 builds, 52 seconds in; the blast comes 8 to 11 seconds after
+  he sits down, and slid his gloves 5 cm along the handles three times in 2.6 s. The two parts that were told that day (the Humvee's 11 of 97, the truck's 12 of 39) are now believed from the start, where the list is as
+  long and that very part stands on the gun's circle (`ringread::AsTold`, `roofrun.cpp` kToldGun; `roofguntest` f17). Anywhere else they are told as before.
+- **The sleeves**: with the muzzle 20 degrees and more down his wrists are 56 to 66 cm from his own shoulders, and the arm's two bones are 56 cm long. The elbow was straight, and a sleeve made for one bent by 36 degrees
+  hung wrung along the forearm, up to the wrist (`film_p1` 13:44:02.9 to :05.3; both sleeves in 14 of 14 pictures at the stop in build 99). Now the shoulder comes along once the wrist is more than 52.5 cm off
+  (`heldarms.h` kReach), as a man leans to what he holds: the elbow stays bent by 40 degrees and more, the shoulder never nearer than 15 cm under his eyes (`heldarmstest` a8, his body up to 35 degrees behind his head).
+  Nearer than that nothing changes: the level gun is as it was. **Neither seen in the game yet.**
+
+### 20.19 One of two hands opens (2026-12-23)
+
+Both hands on it, the gun follows the middle of them; what their spread has changed since they took it does nothing. As one opened, the gun went to where the OTHER's own take had it: 1 to 2 degrees in 0.15 s for
+a spread changed by 2 cm (the truck's gun, 14:34:12.7, by the second reader's eye). Now the hold of the hand that stays is taken afresh where the two had the gun (`roofgun.h` HoldOn, inside "turrethold"): it doesn't
+move, the hand left swings it as before, and the first one coming back moves nothing (`roofguntest` t9: all four guns, either hand, 0.00 degrees; the old rule 2.1). The hand that stays is then as far from its
+glove as it was with both on. **Not seen in the game yet.**
+
+### 20.20 One picture now and then with the right glove beside its handle, the right eye alone (2026-12-23, 17:00)
+
+Filmed five times on three rides (14:05 to 15:42), at most 113 pictures in 574 s on Thunder Run: the right eye's gloves 6 to 14 cm off the handles for a single picture. Found by the second reader of the
+sitting fne-95 in its log (15:41:35.862: 63 views, 62 on their own build, 1 on the newest). When a picture's two views are left as the game made them (no place told), they are one camera, alike bit for bit, and
+the shift kept for a view (`gunhang.h` Kept) was taken for the other eye's too: the right eye's arms went where the left's belong, the eyes' whole distance aside. The kept shift knows the eye it's for now
+(`of`; 0 where the view stands at its own eye, as ever). `turrettest` p8, 64.0 mm without it. Not seen in the game yet.

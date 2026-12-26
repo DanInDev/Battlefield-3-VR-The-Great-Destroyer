@@ -20,17 +20,43 @@
 //   w8  the base grip's default, off again since 0.1.23 (the owner, 2026-12-11: "it needs more work", for the polishing stage; on in 0.1.22):
 //       skin.cpp's read with no "magbase" line off ("int magBase = 0;"), its reset with no weapon.txt off ("handmag::SetBaseGrip(false, 0.5f);"),
 //       neither written on, and the word alone still on (its handler sets 1 before it reads the number) (skipped where the sources have no "magbase")
-// Usage: weaponwordstest   (from the project folder: it reads src\skin.cpp, tools\weaponkeep.ps1 and tools\gamesounds.cpp)
+//   w12 the sights' four words (2026-12-16): "sightsline", "kobraline", "rx01lens" and "eotechline" lines each taken by their own handler; each as
+//       kSightWordsOnByDefault has it (on since 2026-12-23) at the start, with no line and with weapon.txt gone (before, the last line read stayed in force
+//       with the file gone)
+//   w9  the shotguns' shells (2026-12-16): "shellcatch", "shelltest" and "shelllog" lines each taken by their own handler; the forgiving catch on with
+//       no line ("int shellCatch = 1;") and with no weapon.txt; a test's scripted hand and its state's lines off with no line and with no weapon.txt,
+//       set after the whole file is read and never by their line itself (before, the last "shelltest N" stayed in force with its line gone); both
+//       shotguns' hands on their shells by turns ("shellmix", 2026-12-17) taken by its own handler, on with no line and with no weapon.txt
+//   w10 the HUD in each eye's square ("hudeye"), on for everyone since 2026-12-22: skin.cpp's read with no line 1, the word alone 1, handed over at every read
+//       (so a line taken away is the default again), on with no weapon.txt and as the mod starts (overlay.cpp) (skipped where the sources have no "hudeye")
+//   w10r README.md's item on "hudeye 1": there; "off by default" in it exactly while the code has it off (src\skin.cpp and src\overlay.cpp); the main menu
+//       after a mission named; and that the menus' mouse isn't moved with them (without the laser), with what to use instead (the review of 2026-12-16: whoever puts the word
+//       on by default has to have this said to the players first) (skipped where the sources have no "hudeye"; w10 is the row above, where the shotguns'
+//       shells' w9 came first)
+//   w11 the game's loading screens whole in both eyes ("loadeye"), off till they've been filmed: skin.cpp's read with no line 0, the word alone 1, handed
+//       over at every read, off with no weapon.txt; its lines taken by its own handler (skipped where the sources have no "loadeye")
+//   w13 the look's other slots after a weapon switch ("aimslots", 2026-12-16): its lines, the test's second number with them, taken by its own handler; on
+//       and no test at the start, with no line and with no weapon.txt; handed over at every read (skipped where the sources have no "aimslots")
+//   w14 the hands on the guns' front grips ("fronthold", 2026-12-16): its lines taken by its own handler; as src/fronthold.h's constant has them at the
+//       start, with no line and with no weapon.txt (skipped where the sources have no "fronthold")
+//   w15 guns off the floor with every slot full ("floorswap", 2026-12-22), and the two words it goes with ("twoholsters", "floorgrab"): their lines each
+//       taken by their own handler; each as its header has it with no line and with no weapon.txt, set after the whole file is read and said at its first
+//       read (skipped where the sources have no "floorswap")
+// Usage: weaponwordstest   (from the project folder: it reads src\skin.cpp, src\overlay.cpp, src\aim.cpp, tools\weaponkeep.ps1, tools\gamesounds.cpp and
+// README.md)
 // The exit code is the number of failed checks.
 
 #include <algorithm>
+#include <cctype>
 #include <cstdarg>
 #include <cstddef>
 #include <cstdio>
 #include <cstring>
+#include <initializer_list>
 #include <string>
 #include <vector>
 
+#include "../src/loadeye.h"
 #include "../src/weaponwords.h"
 
 namespace {
@@ -150,7 +176,18 @@ std::vector<Handler> ReadChain(const std::string& code) {
     static const char* const kWordAt = "WordAt(line, \"";
     static const char* const kWords = "const Word words[] = {";
     static const char* const kTries = "kTries[camera::kPoseTryCount] = {";
+    // (A word read by its own header, the namespace named as the word is: f2000base.h's Parse, floorswap.h's ParseWord; standing alone.)
+    static const char* const kParses[] = {"::Parse(line, ", "::ParseWord(line, "};
     for (size_t at = from; at < to;) {
+        const char* kParse = code.find(kParses[0], at) < code.find(kParses[1], at) ? kParses[0] : kParses[1];
+        if (const size_t own = code.find(kParse, at); own < std::min({code.find(kStrstr, at), code.find(kWordAt, at), code.find(kWords, at), code.find(kTries, at), to})) {
+            size_t name = own;
+            while (name > at && (std::isalnum(static_cast<unsigned char>(code[name - 1])) || code[name - 1] == '_'))
+                --name;
+            chain.push_back({code.substr(name, own - name), true, lineOf(own)});
+            at = own + std::strlen(kParse);
+            continue;
+        }
         const size_t s = code.find(kStrstr, at), w = code.find(kWordAt, at), t = code.find(kWords, at), p = code.find(kTries, at);
         const size_t next = std::min(std::min(s, w), std::min(t, p));
         if (next == std::string::npos || next >= to)
@@ -193,7 +230,7 @@ void RowChain(const std::string& code) {
     const std::vector<Handler> chain = ReadChain(code);
     // The words every build of the chain has had since the review (each kind of handler among them).
     const char* const known[] = {"bodystereo", "filmtrigger", "xhold", "standin", "fxhold", "hudscale", "forceheadless", "stretchcheck", "posefilter",
-                                 "poserate", "heldtest", "dump"};
+                                 "poserate", "heldtest", "dump", "f2000base", "lightmove", "nearslab", "scarhhook", "twoholsters", "floorgrab"};
     int missing = 0;
     std::string missed;
     for (const char* k : known)
@@ -393,7 +430,251 @@ void RowMagBaseDefault(const std::string& code) {
            read && reset && alone, "the read's default off %d, the reset off %d, the word alone on %d", read, reset, alone);
 }
 
+// ---- w12: the sights' four words: as built in at the start, without their lines and without weapon.txt ----
+void RowSightWords(const std::string& code) {
+    struct Word {
+        const char *word, *flag, *value;  // weapon.txt's, skin.cpp's flag, its reader's number
+    };
+    const Word words[] = {{"sightsline", "g_sightsLineAll", "sightsLine"}, {"kobraline", "g_kobraLine", "kobraLine"}, {"rx01lens", "g_rx01Lens", "rx01Lens"},
+                          {"eotechline", "g_eotechLine", "eotechLine"}};
+    const std::vector<Handler> chain = ReadChain(code);
+    const size_t read = code.find("void ReadWeaponSelection() {"), gone = code.find("        lastWrite = {};\n        return;\n", read);
+    const size_t end = code.find("\n}\n", read);
+    const std::string none = read != std::string::npos && gone != std::string::npos ? code.substr(read, gone - read) : std::string();
+    const std::string reader = read != std::string::npos && end != std::string::npos ? code.substr(read, end - read) : std::string();
+    const auto times = [](const std::string& in, const std::string& text) {
+        int n = 0;
+        for (size_t at = in.find(text); at != std::string::npos; at = in.find(text, at + 1))
+            ++n;
+        return n;
+    };
+    int taken = 0, starts = 0, noLine = 0, set = 0, noFile = 0;
+    std::string kept;  // (the words weapon.txt's going leaves on)
+    for (const Word& w : words) {
+        const std::string word = w.word, flag = w.flag, value = w.value;
+        const int own = Own(chain, w.word);
+        taken += own >= 0 && Taker(chain, (word + " 1").c_str()) == own && Taker(chain, (word + " 0").c_str()) == own && Taker(chain, word.c_str()) == own;
+        starts += times(code, "std::atomic<bool> " + flag + "{kSightWordsOnByDefault};") == 1;
+        noLine += times(reader, " " + value + " = kSightWordsOnByDefault") == 1 && times(reader, " " + value + " = ") == 1;
+        set += times(reader, "if (" + flag + ".exchange(" + value + " != 0) != (" + value + " != 0))") == 1;
+        const bool back = times(none, flag + ".store(kSightWordsOnByDefault, std::memory_order_relaxed);") == 1;
+        noFile += back;
+        if (!back)
+            kept += (kept.empty() ? "" : ", ") + word;
+    }
+    const int all = static_cast<int>(sizeof(words) / sizeof(words[0]));
+    Report("w12", "the sights' four words (sightsline, kobraline, rx01lens, eotechline): each on, by the one constant, at the start, with no line and with weapon.txt gone",
+           taken == all && starts == all && noLine == all && set == all && noFile == all && times(code, "constexpr bool kSightWordsOnByDefault = true;") == 1,
+           "of %d: their lines taken by their own handlers %d, by the constant at the start %d, with no line %d, set after the whole file is read %d, with no "
+           "weapon.txt %d%s%s", all, taken, starts, noLine, set, noFile, kept.empty() ? "" : ", left as they were: ", kept.c_str());
+}
+
+// ---- w9: the shotguns' shells: the forgiving catch's default, a test's words off without their lines ----
+void RowShells(const std::string& code) {
+    const std::vector<Handler> chain = ReadChain(code);
+    struct Line { const char* line; const char* word; };
+    const Line lines[] = {{"shellcatch 0", "shellcatch"}, {"shellcatch 1", "shellcatch"}, {"shellcatch", "shellcatch"}, {"shelltest 0", "shelltest"},
+                          {"shelltest 1", "shelltest"},   {"shelltest 5", "shelltest"},   {"shelllog 1", "shelllog"},
+                          // (The 870's two hands, on its shells and on its fore-end, 2026-12-16: "pump870" never "pumpbyhand"'s, nor "shell870" another's.)
+                          {"shell870 0", "shell870"},     {"shell870 1", "shell870"},     {"shell870", "shell870"},
+                          {"pump870 0", "pump870"},       {"pump870 1", "pump870"},       {"pump870", "pump870"},
+                          // (The M1014's hand on its shells: never the 870's word, nor it this one's.)
+                          {"shell1014 0", "shell1014"},   {"shell1014 1", "shell1014"},   {"shell1014", "shell1014"},
+                          // (Both hands by turns, 2026-12-17: "shellmix" never "shell870"'s or "shell1014"'s, nor they this one's.)
+                          {"shellmix 0", "shellmix"},     {"shellmix 1", "shellmix"},     {"shellmix", "shellmix"},
+                          {"pumpbyhand 1", "pumpbyhand"}};
+    int wrong = 0;
+    std::string list;
+    for (const Line& l : lines) {
+        const int own = Own(chain, l.word), taker = Taker(chain, l.line);
+        if (own < 0 || taker != own) {
+            ++wrong;
+            char one[128];
+            std::snprintf(one, sizeof(one), "%s\"%s\" by %s", list.empty() ? "" : ", ", l.line, WordOf(chain, taker));
+            list += one;
+        }
+    }
+    const auto has = [&](const char* text) { return code.find(text) != std::string::npos; };
+    const size_t read = code.find("void ReadWeaponSelection() {"), gone = code.find("        lastWrite = {};\n        return;\n", read);
+    const std::string none = read != std::string::npos && gone != std::string::npos ? code.substr(read, gone - read) : std::string();
+    const auto reset = [&](const char* text) { return none.find(text) != std::string::npos; };
+    const bool catchOn = has("    int shellCatch = 1;") && has("if (g_shellCatch.exchange(shellCatch != 0) != (shellCatch != 0)") &&
+                         reset("g_shellCatch.store(true, std::memory_order_relaxed);");
+    const bool testOff = has("    int shellTest = 0, shellLog = 0;") && has("if (g_shellTest.exchange(shellTest) != shellTest)") &&
+                         has("    g_shellLog = shellLog != 0;") && reset("g_shellTest.store(0, std::memory_order_relaxed);") &&
+                         reset("g_shellLog.store(false, std::memory_order_relaxed);");
+    const bool sticky = has("g_shellTest = mode;") || has("g_shellLog = on != 0;");
+    // (Their defaults the rows' two constants, with no line and with no file: tools/pumptest.cpp S4 and S8 have the rest.)
+    const bool hands870 = has("    int shell870 = r870rows::kShellHoldFitted ? 1 : 0;") && has("    int pump870 = r870rows::kFrontHoldFitted ? 1 : 0;") &&
+                          reset("g_shell870.store(r870rows::kShellHoldFitted, std::memory_order_relaxed);") &&
+                          reset("g_pump870.store(r870rows::kFrontHoldFitted, std::memory_order_relaxed);");
+    const bool hand1014 = has("    int shell1014 = m1014rows::kShellHoldFitted ? 1 : 0;") &&
+                          reset("g_shell1014.store(m1014rows::kShellHoldFitted, std::memory_order_relaxed);");
+    const bool mixOn = has("    int shellMix = 1;") && has("if (g_shellMix.exchange(shellMix != 0) != (shellMix != 0)") &&
+                       reset("g_shellMix.store(true, std::memory_order_relaxed);");
+    Report("w9", "the shotguns' shells: the forgiving catch on with no line and no file, a test's scripted hand and its lines off without theirs",
+           wrong == 0 && catchOn && testOff && !sticky && hands870 && hand1014 && mixOn,
+           "%d of %d lines taken by another%s%s; the catch on by default %d; shelltest and shelllog off without "
+           "their lines %d, set by the line itself %d; the 870's two hands as their constants have them without theirs %d, the M1014's on its shells %d; "
+           "both hands by turns on by default %d", wrong,
+           static_cast<int>(sizeof(lines) / sizeof(lines[0])), list.empty() ? "" : ": ", list.c_str(), catchOn, testOff, sticky, hands870, hand1014, mixOn);
+}
+
 }  // namespace
+
+// ---- w10: the HUD in each eye's square ----
+void RowHudEyeDefault(const std::string& code, const std::string& overlay) {
+    if (code.find("\"hudeye\"") == std::string::npos) {
+        std::printf("%-4s %-5s %s\n", "w10", "SKIP", "no \"hudeye\" in these sources (main before the hudeye lane): nothing to check");
+        return;
+    }
+    const auto times = [](const std::string& in, const char* text) {
+        int n = 0;
+        for (size_t at = in.find(text); at != std::string::npos; at = in.find(text, at + 1))
+            ++n;
+        return n;
+    };
+    const int on = times(code, " hudEye = 1;"), any = times(code, " hudEye = "), alone = times(code, "{\"hudeye\", &hudEye, 1}"),
+              handed = times(code, "overlay::SetHudEye(hudEye);"), start = times(overlay, "std::atomic<int> g_hudEye{1};");
+    const size_t read = code.find("void ReadWeaponSelection() {"), gone = code.find("        lastWrite = {};\n        return;\n", read);
+    const int none = read != std::string::npos && gone != std::string::npos ? times(code.substr(read, gone - read), "overlay::SetHudEye(1)") : 0;
+    Report("w10", "the HUD in each eye's square for everyone: skin.cpp's read with no \"hudeye\" line 1, the word alone 1, handed over at every read; on with no file and as the mod starts",
+           on == 1 && any == 1 && alone == 1 && handed == 1 && none == 1 && start == 1, "1 with no line %d time(s) of %d, the word alone 1 %d, handed over %d, on with no file %d, at the start %d", on, any,
+           alone, handed, none, start);
+}
+
+// ---- w10r: what README.md says of it ----
+void RowHudEyeReadme(const std::string& code, const std::string& overlay, const std::string& readme) {
+    if (code.find("\"hudeye\"") == std::string::npos) {
+        std::printf("%-4s %-5s %s\n", "w10r", "SKIP", "no \"hudeye\" in these sources (main before the hudeye lane): nothing to check");
+        return;
+    }
+    // Its item of the list, from its own "- **" to the next, the lines' breaks and indents one space each (the words may be wrapped anywhere).
+    const size_t at = readme.find("`hudeye 1`");
+    const size_t from = at == std::string::npos ? at : readme.rfind("\n- **", at), to = at == std::string::npos ? at : readme.find("\n- **", at);
+    std::string item;
+    if (from != std::string::npos)
+        for (char c : readme.substr(from, to == std::string::npos ? to : to - from))
+            if (c != '\n' && (c != ' ' || item.empty() || item.back() != ' '))
+                item += c;
+            else if (c == '\n' && !item.empty() && item.back() != ' ')
+                item += ' ';
+    const auto says = [&](const char* text) { return item.find(text) != std::string::npos; };
+    const bool codeOff = code.find(" hudEye = 0;") != std::string::npos || overlay.find("std::atomic<int> g_hudEye{0};") != std::string::npos;
+    // (With the menus' laser, vrmenu.cpp, the window shows the menu and the mouse finds its rows: it's without the laser that it doesn't.)
+    const bool laser = !ReadText("src\\vrmenu.cpp").empty();
+    const bool off = says("off by default"), menu = says("the main menu after a mission"),
+               mouse = laser ? says("With `menulaser 0` the mouse doesn't move with the menus") : says("The mouse doesn't move with the menus"),
+               instead = says("either stick") && says("**A**") && says("arrow keys") && says("Enter") && says("F8");
+    Report("w10r", "README.md on \"hudeye 1\": off by default exactly while the code has it off; the main menu after a mission named; the menus' mouse not moved, and what to use instead",
+           !item.empty() && off == codeOff && menu && mouse && instead, "%s; \"off by default\" %s, the code's %s; the main menu %s; the mouse %s; the stick and A, the arrow keys and Enter, and F8 %s",
+           item.empty() ? "NO item names the word" : "its item read", off ? "said" : "not said", codeOff ? "off" : "on", menu ? "named" : "NOT named",
+           mouse ? "said" : "NOT said", instead ? "said" : "NOT said");
+}
+
+// ---- w11: the game's loading screens whole in both eyes ----
+void RowLoadEyeDefault(const std::string& code) {
+    if (code.find("\"loadeye\"") == std::string::npos) {
+        std::printf("%-4s %-5s %s\n", "w11", "SKIP", "no \"loadeye\" in these sources (main before the loadeye lane): nothing to check");
+        return;
+    }
+    const auto times = [](const std::string& in, const char* text) {
+        int n = 0;
+        for (size_t at = in.find(text); at != std::string::npos; at = in.find(text, at + 1))
+            ++n;
+        return n;
+    };
+    const std::vector<Handler> chain = ReadChain(code);
+    const int own = Own(chain, "loadeye");
+    int wrong = 0;
+    for (const char* line : {"loadeye 1", "loadeye 0", "loadeye", "  loadeye 1\r"})
+        wrong += own < 0 || Taker(chain, line) != own;
+    const int standard = times(code, " loadEye = loadeye::kOnByDefault;"), any = times(code, " loadEye = "), alone = times(code, "{\"loadeye\", &loadEye, 1}"),
+              handed = times(code, "vr::SetLoadEye(loadEye != 0);");
+    const size_t read = code.find("void ReadWeaponSelection() {"), gone = code.find("        lastWrite = {};\n        return;\n", read);
+    const std::string none = read != std::string::npos && gone != std::string::npos ? code.substr(read, gone - read) : std::string();
+    const int reset = times(none, "vr::SetLoadEye(loadeye::kOnByDefault);");
+    Report("w11", "the loading screens whole in both eyes with no \"loadeye\" line and with no file (loadeye.h's kOnByDefault), the word alone 1, handed over at every read",
+           wrong == 0 && loadeye::kOnByDefault && standard == 1 && any == 1 && alone == 1 && handed == 1 && reset == 1,
+           "%d of 4 lines taken by another; the default with no line %d time(s) of %d, the word alone 1 %d, handed over %d, the default with no file %d", wrong, standard, any, alone, handed, reset);
+}
+
+// ---- w13: the look's other slots after a weapon switch ----
+void RowAimSlots(const std::string& code, const std::string& aim) {
+    if (code.find("\"aimslots\"") == std::string::npos) {
+        std::printf("%-4s %-5s %s\n", "w13", "SKIP", "no \"aimslots\" in these sources (main before the aimslots lane): nothing to check");
+        return;
+    }
+    const auto times = [](const std::string& in, const char* text) {
+        int n = 0;
+        for (size_t at = in.find(text); at != std::string::npos; at = in.find(text, at + 1))
+            ++n;
+        return n;
+    };
+    const std::vector<Handler> chain = ReadChain(code);
+    const int own = Own(chain, "aimslots");
+    int wrong = 0, lines = 0;
+    for (const char* line : {"aimslots 0", "aimslots 1", "aimslots 0 1", "aimslots 1 1", "aimslots 1 2", "aimslots 1 3\r", "  aimslots"})
+        wrong += own < 0 || Taker(chain, line) != own, ++lines;
+    const int noLine = times(code, "    int aimSlots[2] = {1, 0};"), reads = times(code, "sscanf_s(as + 8, \"%d %d\", &aimSlots[0], &aimSlots[1]);"),
+              uses = times(code, "aimSlots"), handed = times(code, "\n    aim::SetSlots(aimSlots[0] != 0, aimSlots[1]);"), start = times(aim, "std::atomic<int> g_slotsWord{1};");
+    const size_t read = code.find("void ReadWeaponSelection() {"), gone = code.find("        lastWrite = {};\n        return;\n", read);
+    const std::string none = read != std::string::npos && gone != std::string::npos ? code.substr(read, gone - read) : std::string();
+    const int reset = times(none, "aim::SetSlots(true, 0);");
+    Report("w13", "the look's other slots after a weapon switch on and no test with no \"aimslots\" line, with no file and at the start, handed over at every read",
+           wrong == 0 && noLine == 1 && reads == 1 && uses == 5 && handed == 1 && start == 1 && reset == 1,
+           "%d of %d lines taken by another; on with no line %d, both numbers read %d, handed over %d (its %d mentions), on at the start %d, with no file %d", wrong, lines,
+           noLine, reads, handed, uses, start, reset);
+}
+
+// ---- w14: the hand on the guns' front grips ----
+void RowFrontHold(const std::string& code) {
+    if (code.find("\"fronthold\"") == std::string::npos) {
+        std::printf("%-4s %-5s %s\n", "w14", "SKIP", "no \"fronthold\" in these sources (before 2026-12-16's front hands): nothing to check");
+        return;
+    }
+    const std::vector<Handler> chain = ReadChain(code);
+    const int own = Own(chain, "fronthold");
+    int wrong = 0, lines = 0;
+    for (const char* line : {"fronthold 0", "fronthold 1", "fronthold", "  fronthold 1\r"})
+        wrong += own < 0 || Taker(chain, line) != own, ++lines;
+    const auto has = [](const std::string& in, const char* text) { return in.find(text) != std::string::npos; };
+    const size_t read = code.find("void ReadWeaponSelection() {"), gone = code.find("        lastWrite = {};\n        return;\n", read);
+    const std::string none = read != std::string::npos && gone != std::string::npos ? code.substr(read, gone - read) : std::string();
+    const bool start = has(code, "std::atomic<bool> g_frontHold{fronthold::kOnByDefault};"), noLine = has(code, "    int frontHold = fronthold::kOnByDefault ? 1 : 0;"),
+               set = has(code, "if (g_frontHold.exchange(frontHold != 0) != (frontHold != 0)) {"),
+               noFile = has(none, "g_frontHold.store(fronthold::kOnByDefault, std::memory_order_relaxed);");
+    Report("w14", "the hands on the guns' front grips as src/fronthold.h's constant has them at the start, with no \"fronthold\" line and with no file", wrong == 0 && start && noLine && set && noFile,
+           "%d of %d lines taken by another; at the start %d, with no line %d, set after the whole file is read %d, with no file %d", wrong, lines, start, noLine, set, noFile);
+}
+
+// ---- w15: guns off the floor with every slot full, and the two words it goes with ----
+void RowFloorSwap(const std::string& code) {
+    if (code.find("floorswap::ParseWord(line, ") == std::string::npos) {
+        std::printf("%-4s %-5s %s\n", "w15", "SKIP", "no \"floorswap\" in these sources (before 2026-12-22): nothing to check");
+        return;
+    }
+    const std::vector<Handler> chain = ReadChain(code);
+    int wrong = 0, lines = 0;
+    const auto own = [&](const char* word, std::initializer_list<const char*> each) {
+        const int k = Own(chain, word);
+        for (const char* line : each)
+            wrong += k < 0 || Taker(chain, line) != k, ++lines;
+    };
+    own("floorswap", {"floorswap 0", "floorswap 1", "floorswap", "  floorswap 1\r", "floorswap 0 // the game's own swap"});
+    own("floorgrab", {"floorgrab 0", "floorgrab 1", "floorgrab 2 1.2", "floorgrab"});
+    own("twoholsters", {"twoholsters 0", "twoholsters 1", "twoholsters"});
+    const auto has = [](const std::string& in, const char* text) { return in.find(text) != std::string::npos; };
+    const size_t read = code.find("void ReadWeaponSelection() {"), gone = code.find("        lastWrite = {};\n        return;\n", read);
+    const std::string none = read != std::string::npos && gone != std::string::npos ? code.substr(read, gone - read) : std::string();
+    const bool noLine = has(code, "    int floorSwap = floorswap::kOnByDefault ? 1 : 0;") && has(code, "    int twoHolsters = twoholsters::kOnByDefault ? 1 : 0;") &&
+                        has(code, "    floorgrab::Asked floorGrab;"),
+               set = has(code, "if (floorswap::On() != (floorSwap != 0) || !s_floorSaid) {") && has(code, "floorswap::g_on.store(floorSwap != 0, std::memory_order_relaxed);"),
+               noFile = has(none, "floorswap::g_on.store(floorswap::kOnByDefault, std::memory_order_relaxed);");
+    Report("w15", "guns off the floor with every slot full, and the two words it goes with: their own lines, as their headers have them with no line and with no file",
+           wrong == 0 && noLine && set && noFile, "%d of %d lines taken by another; with no line %d, set after the whole file is read %d, with no file %d", wrong, lines, noLine, set,
+           noFile);
+}
 
 int main() {
     RowWordAt();
@@ -408,6 +689,14 @@ int main() {
         RowMoreWords(code);
         RowMagBase(code);
         RowMagBaseDefault(code);
+        RowSightWords(code);
+        RowShells(code);
+        RowHudEyeDefault(code, ReadText("src\\overlay.cpp"));
+        RowHudEyeReadme(code, ReadText("src\\overlay.cpp"), ReadText("README.md"));
+        RowLoadEyeDefault(code);
+        RowAimSlots(code, ReadText("src\\aim.cpp"));
+        RowFrontHold(code);
+        RowFloorSwap(code);
     }
     std::printf("%d of %d checks failed\n", g_failed, g_counted);
     return g_failed;

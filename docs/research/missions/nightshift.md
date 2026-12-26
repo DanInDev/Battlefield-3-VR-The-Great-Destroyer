@@ -57,6 +57,11 @@ PreAssaultStart, Intercept, AfterIntercept, MallDefenceStart, MallDefenceWave, E
 | 14 | Mall defence | BREACH prompt at the mall door; the claymore kit; five waves; the Osprey | Use, two claymores, hold |
 | 15 | Extraction | An 85 s scene aboard the Osprey (Al-Bashir dying), look only | Watch |
 
+**The Al-Bashir strike ends in MISSION FAILED, with no word why, in four ways** [data, 2026-12-24]: the man at the generator (marked ATTACK) gets to the end of his way out
+(patrol order bff775bd); anyone gets into either of the two areas at the Marines (geometry triggers f87ff565, ac06a144: one runner is enough, and none is marked, only
+the Marine is, DEFEND); a Marine there is killed (character spawns 9dd3833d, e6972058); the technical's crew (ed0d6105, marked ATTACK) still stands 15 s after it came
+(delay 985fbefc, gate 8b2e502d).
+
 ## Guns
 
 ### The kit

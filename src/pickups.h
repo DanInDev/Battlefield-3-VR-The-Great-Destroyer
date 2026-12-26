@@ -26,7 +26,9 @@ struct Content {
     char name[kName] = {};      // "Weapons/AN94/AN94"; "" a null entry (that slot emptied)
     uint32_t blueprint = 0;     // (an identity: never followed off the game's thread)
     int slot = -1, altSlot = -1, linkedSlot = -1, clip = -1, spare = -1;
-    float offset[3] = {}, rotation[3] = {};  // its gun data's PickupSettings: MeshRenderOffset (m, the world), MeshRenderRotation (degrees x y z)
+    // Its gun data's PickupSettings, as the client draws it lying: MeshRenderOffset (m, the world), MeshRenderRotation (degrees x y z). Only a gun the level
+    // laid out is drawn so: one somebody let fall is drawn by its pickup's transform as it is, and has none here (pickups.cpp's kPickupDropped).
+    float offset[3] = {}, rotation[3] = {};
 };
 
 struct Pickup {
@@ -63,6 +65,8 @@ struct Swap {
     int side = -1;                   // byHand: the hand that asked (-1 none: pickups.txt "take")
     uint32_t entity = 0;             // the pickup (the game's own: its target, read before its update and again after)
     bool removed = false;            // the pickup went with the take (UnspawnOnPickup, or nothing left in it)
+    bool bodyKept = false;           // byHand: the pickup left as it was for its body (Put::keep), till FinishTake
+    bool stays = false;              // byHand: the gun given up lies where it was let go of (Put::swap): in its pickup there, or not in it yet (SwapSettled)
     bool keepsNoPlace = false;       // its UnspawnOnPickup or ContentIsStatic, read before the take: the guns of the slots it named are gone, none in it
     bool replaceAll = false;         // its ReplaceAllContent, read before the take: it holds a copy of every gun now (holsters: none can come back alone)
     bool forceSlot = false;          // the pickup's ForceWeaponSlotSelection, read before the take: the game selects the slot the gun went into
@@ -91,6 +95,7 @@ struct Tick {
     int gameTargetEntries = 0, gameTargetEntriesAll = 0;  // ... its content entries' slots (read, and all it has), whether each holds a gun, its flags
     int gameTargetSlot[kMostContent] = {-1, -1, -1, -1};
     bool gameTargetGun[kMostContent] = {};
+    int gameTargetAlt[kMostContent] = {-1, -1, -1, -1}, gameTargetLinked[kMostContent] = {-1, -1, -1, -1};  // (Reach's entryAlt, entryLinked)
     bool gameTargetReplaceAll = false, gameTargetUnspawnOrStatic = false;
     Kind gameTargetKind = kNoKind;   // ... its data's class: a soldier's drop, or the level's own (holsters never refuse the level's)
     bool gatesUp = false;            // the game allows no pickup just now (the soldier's +0xA bit clear, or one of its three gates up)
@@ -172,6 +177,7 @@ struct Reach {
     int entries = 0, entriesAll = 0;  // (read, and all it has)
     int entrySlot[kMostContent] = {-1, -1, -1, -1};
     bool entryGun[kMostContent] = {};
+    int entryAlt[kMostContent] = {-1, -1, -1, -1}, entryLinked[kMostContent] = {-1, -1, -1, -1};  // (its other slot, the slot it follows; -1 none: twoholsters.h)
     bool replaceAll = false, unspawnOrStatic = false;
     Kind kind = kNoKind;              // its data's class: a soldier's drop (kDrop), the level's own (kPlaced), or another
 };
@@ -212,7 +218,34 @@ int Reachable(const float* eyeWorld, float within, Reach* out, int most);
 // A take asked by a hand (side 0 left, 1 right; -1 none): the game's own take of that pickup on its thread, within 0.5 s, if it's still there with that
 // first blueprint and the game's own checks pass then. The rounds its guns carry into the pickup are the mod's counts (ammo::HandOverCount). Returns
 // the request's serial; 0: not asked (why: pickups off or not hooked, the tick stale, a request already waiting, not in the census, keepsNoPlace).
-uint32_t RequestTake(uint32_t entity, uint32_t blueprint, int side, const char** why = nullptr);
+// put (null: the game's own way): twoholsters.h's plan, each entry's slot written right before the take with no other choice (its slot +0xA8, its other
+// slot +0xAC none), as the pickup still has these entries and the plan's slot is still as it was then (its weapon, 0 none); else not taken (said).
+// keep: the pickup's body wanted till FinishTake (floorgrab.h: the gun shown in the hand by it): for a take that puts nothing into the pickup, or a swap.
+// swap (floorswap.h; docs/research/floor-guns.md 7): the slot's gun lies on the ground already, given up for this one: it stays where it was let go of.
+// With keep it goes into the pickup at FinishTake (3 s on by itself), without it in the take as ever; either way the pickup itself is put where that gun
+// lies: at (lies: its drawn pose, the world, rows rotation | translation), and left at rest there or falling on (rests).
+struct Put {
+    int entries = 0;
+    int slot[kMostContent] = {-1, -1, -1, -1};
+    bool gun[kMostContent] = {};
+    int gunSlot = -1;
+    uint32_t gunSlotWeapon = 0;
+    bool keep = false;
+    bool swap = false, lies = false, rests = false;
+    float at[12] = {};
+};
+uint32_t RequestTake(uint32_t entity, uint32_t blueprint, int side, const char** why = nullptr, const Put* put = nullptr);
+// A pickup kept through its take (Put::keep) goes: its time run out, on the game's thread; or, kept through a swap, gets the gun given up. Offered to no
+// hand from its take till then.
+void FinishTake(uint32_t entity);
+// A swap's code (the game's own: a gun made a pickup's entry, one copied, undone, the mark for the client, the pickup and its body put somewhere) as read,
+// every byte, and none of it has faulted. Render thread.
+bool SwapReady();
+// The gun given up in a swap whose pickup hasn't got it yet, each frame: where it lies now (as Put::at), for the pickup to be put there. Render thread.
+void LiesAt(uint32_t entity, const float* world12, bool rests);
+// What became of the gun given up in that swap (Swap::serial, one with stays): 0 not in its pickup yet, 1 in it, where it was let go of, 2 in it, where the
+// taken one lay (why), -1 in none (why: the pickup went, or another life). Render thread.
+int SwapSettled(uint32_t swap, const char** why = nullptr);
 // What became of a request: 0 waiting, 1 taken (its swap is among the swaps), -1 not taken (why: a short line).
 int Outcome(uint32_t request, const char** why = nullptr);
 // The next swap after serial `after` (the game's own R's too), oldest first. False if none newer. The newest one's serial (0 none).
@@ -225,9 +258,10 @@ void SwapDrawn(const Swap& swap, float* out12);
 // held does as before).
 int GameWouldTake();
 // The game's own pickup's target now (GameWouldTake 1): its content entries' slots, whether each holds a gun, its flags, into entrySlot/entryGun
-// (kMostContent each); the name of its first gun; its data's class (kind). False when there's none, or it isn't known (the tick stale, pickups off).
+// (kMostContent each); the name of its first gun; its data's class (kind); each entry's other slot and the slot it follows
+// (entryAlt, entryLinked: Reach's). False when there's none, or it isn't known (the tick stale, pickups off).
 bool GameTargetTake(int& entries, int* entrySlot, bool* entryGun, bool& replaceAll, bool& unspawnOrStatic, const char** name = nullptr,
-                    int* entriesAll = nullptr, Kind* kind = nullptr);
+                    int* entriesAll = nullptr, Kind* kind = nullptr, int* entryAlt = nullptr, int* entryLinked = nullptr);
 // Holsters: a holstered gun the game's take put into a pickup (holster.h's Away, its pickup and its blueprint) as this frame's census has that pickup: 1
 // there with that gun among its entries, 0 there holding none of it, -1 not in a fresh census, -2 no census now (nothing known). distance: from the
 // soldier (m); reach: the game allows it and its own check of it passed at its last look (2.5 m, in sight: what a take asks).

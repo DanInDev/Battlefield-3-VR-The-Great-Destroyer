@@ -10,6 +10,7 @@
 //   6  the Vive wands' right trackpad (the review of 2026-11-25: a thumb resting on it turned, crouched, lay down): only that profile turns on a
 //      trackpad; its place counts only clicked away from its middle (PadTurn), a click held at its edge never recenters (HeldForRecenter), every
 //      stick as ever; the runtime's profile told by its path (TurnsOnPad)
+//   7  the fingers' touches (src/fingertouches.h) on the profiles listed here: each path the specification's, and none of a profile's own left out
 // Usage: xrprofilestest
 // The exit code is the number of failed checks.
 
@@ -20,6 +21,7 @@
 #include <string>
 #include <vector>
 
+#include "../src/fingertouches.h"
 #include "../src/xrprofiles.h"
 
 namespace {
@@ -194,6 +196,33 @@ void Paths() {
            "%d not of their kind", misfit);
 }
 
+void Touches() {
+    int profiles = 0, checked = 0;
+    std::string wrong;
+    for (const fingertouches::Paths& p : fingertouches::Profiles()) {
+        const SpecProfile* s = SpecOf(p.profile);
+        if (!s)
+            continue;  // (the Index's, the Touch's and the Frame's aren't in this list)
+        ++profiles;
+        for (int side = 0; side < 2; ++side) {
+            std::set<std::string> mine;
+            for (const auto& finger : p.on[side])
+                for (const char* on : finger) {
+                    const std::string path = std::string("/user/hand/") + (side ? "right" : "left") + "/input/" + on;
+                    ++checked;
+                    mine.insert(std::string("input/") + on);
+                    if (!Listed(*s, path) || !Fits('t', path))
+                        wrong += " not the specification's: " + path;
+                }
+            for (const auto* list : {&s->both, side ? &s->right : &s->left})
+                for (const char* on : *list)  // (the stick's own touch is read as before)
+                    if (Fits('t', on) && !std::strstr(on, "thumbstick") && !mine.count(on))
+                        wrong += std::string(" left out: ") + p.profile + (side ? " right " : " left ") + on;
+        }
+    }
+    Report("7", "the fingers' touches: each path the specification's, none of a profile's left out", profiles == 2 && wrong.empty(), "%d profiles, %d paths%s", profiles, checked, wrong.c_str());
+}
+
 void Controls() {
     int complete = 0, dpad = 0, twice = 0, jumps = 0, gripsBoth = 0;
     std::string missing;
@@ -356,6 +385,7 @@ int main() {
     TouchLayout();
     Extensions();
     Trackpad();
+    Touches();
     std::printf("\n%d checks, %d failed\n", g_counted, g_failed);
     return g_failed;
 }

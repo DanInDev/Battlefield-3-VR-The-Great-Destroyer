@@ -3,6 +3,8 @@
 //   e2  each eye's share in whole pixels; capped; held against a hair's change of the eye distance
 //   e3  the HUD's viewport and scissor placed: unchanged at k 1 and no shift; scaled about the eye's middle; moved; a window's viewport alike; the clip
 //   e4  the scale kept within [0.5, 1], 0 or less as 1; the depth of field's two composites by their checksums
+//   e5  the window's viewport laid into the eye's square ("hudeye"): an eye's own, every place of the layout at half its column and its row, placed after
+//       (a scale, a shift) as an eye's is; the window's scissor rectangles alike, outward to whole pixels, left of the window too
 //   m1  the markers' matrix taken apart and put back: cameras turned every way, far from the origin, 30-120 degrees, off-centre windows, three depth
 //       mappings, a scale, both layouts: the layout, axes, eye, angles and depth mapping found again
 //   m2  what isn't a camera's view-projection refused: an orthographic one, a sheared one, a broken one, garbage
@@ -20,6 +22,7 @@
 //   s3  the mod's sky vertex shader on a software graphics card (WARP): its outputs as the sky's shader reads them (SV_Position in register 0, the ray in
 //       TEXCOORD0's x, y, z in register 1); each pixel's ray along its own line to 0.005 degrees, centred and off-centre (0.2 out, 0.15 down); the corners
 //       normalised one by one (the bend the mod's rays don't have) shown off-centre and not centred
+//   s3d the rays' lengths the game's: a centred picture's corners 1 (its corners come normalised), straight ahead 1 over the corner length, centred or not
 //   s4  src/skyrays.cpp itself (the game's side stubbed) on WARP: the sky taken into either eye's own picture and the game's state put back after; left to
 //       the game for an environment map's face, the eye's square in a bigger target, another size, the depth on (ALWAYS with writes, LESS, no state), after
 //       both pictures, in the scope's picture, another shader, not 6 vertices, skyrays 0, skyrays 1 centred; the refusal said with its numbers
@@ -34,6 +37,7 @@
 #include <d3d11.h>
 #include <d3dcompiler.h>
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdarg>
@@ -43,6 +47,7 @@
 #include <cstring>
 #include <random>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include <atomic>
@@ -64,6 +69,7 @@ std::vector<std::string> log;
 }  // namespace stub
 namespace views {
 float RenderedFov() { return stub::fov; }
+float DrawnFov() { return stub::fov; }
 bool OffCentre(int eye, float& right, float& up) {
     if (!stub::offCentre || (eye != 0 && eye != 1))
         return false;
@@ -77,6 +83,9 @@ bool EyeSize(int& width, int& height) {
     return width > 0 && height > 0;
 }
 }  // namespace views
+namespace fullcamrun {
+float TrueFov(float told) { return told; }
+}  // namespace fullcamrun
 namespace overlay {
 int EyePicturesSoFar() { return stub::eyePictures; }
 }  // namespace overlay
@@ -188,6 +197,30 @@ void Hud() {
     Report("e4b", "the scale 0 or below: 1, as the game lays it out (0 means \"as before\" for every new word); 0.49 -> 0.5",
            eyefx::HudScale(0.0f) == 1.0f && eyefx::HudScale(-1.0f) == 1.0f && eyefx::HudScale(-0.0f) == 1.0f && eyefx::HudScale(0.49f) == 0.5f,
            "0 -> %.2f, -1 -> %.2f, 0.49 -> %.2f", eyefx::HudScale(0.0f), eyefx::HudScale(-1.0f), eyefx::HudScale(0.49f));
+    // "hudeye": where a place of the layout (0..1 of its width and height, as the game's matrices put it: -1..1 of the viewport) comes out, by a viewport.
+    const auto at = [](const eyefx::Viewport& v, double x, double y) { return std::pair<double, double>{v.x + x * v.w, v.y + y * v.h}; };
+    const eyefx::Viewport laid = eyefx::InEyeSquare(window), laidSmall = eyefx::Place(laid, 2400.0f, 0.8f, -15.0f);
+    double worst = 0.0;
+    for (int i = 0; i <= 20; ++i)
+        for (int j = 0; j <= 20; ++j) {
+            const double x = i / 20.0, y = j / 20.0;
+            const auto whole = at(window, x, y), square = at(laid, x, y);
+            worst = std::max({worst, std::fabs(square.first - 0.5 * whole.first), std::fabs(square.second - whole.second)});
+        }
+    const auto marker = at(laid, 0.6575, 0.305), ahead = at(laid, 0.5, 0.5);
+    Report("e5a", "the window's viewport laid into the eye's square is an eye's own; every place at half its column, its row kept; placed after (0.8, -15) as an eye's",
+           laid.x == eye.x && laid.y == eye.y && laid.w == eye.w && laid.h == eye.h && worst < 1e-9 && laidSmall.x == both.x && laidSmall.y == both.y && laidSmall.w == both.w &&
+               laidSmall.h == both.h && ahead.first == 1200.0 && ahead.second == 1200.0,
+           "%.0f %.0f %.0f %.0f; the worst of 441 places %.1e px off; the marker of 2026-12-16 at %.0f, %.0f; straight ahead at %.0f, %.0f", laid.x, laid.y, laid.w, laid.h, worst,
+           marker.first, marker.second, ahead.first, ahead.second);
+    const eyefx::Rect all = eyefx::InEyeSquare(eyefx::Rect{0, 0, 4800, 2400}), odd = eyefx::InEyeSquare(eyefx::Rect{1301, 251, 1399, 349}),
+                      left = eyefx::InEyeSquare(eyefx::Rect{-3, -5, -1, 7}), empty5 = eyefx::InEyeSquare(eyefx::Rect{10, 10, 10, 10}),
+                      most = eyefx::InEyeSquare(eyefx::Rect{-32768, 0, 32767, 32767});
+    const auto is = [](const eyefx::Rect& a, long l, long t, long rr, long b) { return a.left == l && a.top == t && a.right == rr && a.bottom == b; };
+    Report("e5b", "the window's scissor rectangles laid alike: all of it the eye's square; odd edges outward (1301..1399 -> 650..700); left of the window; an empty one empty; D3D11's widest",
+           is(all, 0, 0, 2400, 2400) && is(odd, 650, 251, 700, 349) && is(left, -2, -5, 0, 7) && is(empty5, 5, 10, 5, 10) && is(most, -16384, 0, 16384, 32767),
+           "%ld..%ld; %ld..%ld, rows %ld..%ld; %ld..%ld; %ld..%ld; %ld..%ld", all.left, all.right, odd.left, odd.right, odd.top, odd.bottom, left.left, left.right, empty5.left, empty5.right,
+           most.left, most.right);
 }
 
 // ---- m: the markers' matrix ----
@@ -717,7 +750,7 @@ void SkyVertexShader() {
     const SkyCase cases[] = {{"centred", 0.0, 0.0}, {"off-centre (0.2 out, 0.15 down)", -0.2, -0.15}};
     char detail[600] = "";
     bool all = true;
-    double bend[2] = {}, twinWorst = 0;
+    double bend[2] = {}, twinWorst = 0, lengthWorst = 0;
     for (int ci = 0; ci < 2; ++ci) {
         const SkyCase& sc = cases[ci];
         // The eye: 105.88 degrees, square, the game's 6 cm near plane, 10 km far, its window moved as views.cpp's offcentre moves it (left = -w + 2 w x off.x ...).
@@ -766,8 +799,23 @@ void SkyVertexShader() {
         eyefx::SkyRay(rows, cam, eyeNumbers, 0.0f, 0.0f, twin);
         float middleLine[3];
         for (int i = 0; i < 3; ++i)
-            middleLine[i] = float(0.5 * (l + r) * c.right[i] + 0.5 * (t + b) * c.up[i] - n * c.back[i]);
+            middleLine[i] = -float(0.5 * (l + r) * c.right[i] + 0.5 * (t + b) * c.up[i] - n * c.back[i]);  // (the game's way: back to the eye)
         twinWorst = std::max(twinWorst, double(markermath::AngleDeg(twin, middleLine)));
+        // The rays' lengths as the game's own (its corners normalised): a centred picture's corners of length 1; straight ahead the centred middle's,
+        // 1 over the corner length, wherever the window is moved (a square picture here: across as tall).
+        {
+            const auto length = [](const float* v) { return std::sqrt(double(v[0]) * v[0] + double(v[1]) * v[1] + double(v[2]) * v[2]); };
+            const double cornerLength = std::sqrt(1.0 + 2.0 * double(eyeNumbers[0]) * eyeNumbers[0]);
+            float ahead[3];
+            eyefx::SkyRay(rows, cam, eyeNumbers, -2.0f * eyeNumbers[1], -2.0f * eyeNumbers[2], ahead);
+            lengthWorst = std::max(lengthWorst, std::fabs(length(ahead) * cornerLength - 1.0));
+            if (sc.offX == 0.0 && sc.offY == 0.0)
+                for (int k = 0; k < 4; ++k) {
+                    float at[3];
+                    eyefx::SkyRay(rows, cam, eyeNumbers, k & 1 ? 1.0f : -1.0f, k & 2 ? 1.0f : -1.0f, at);
+                    lengthWorst = std::max(lengthWorst, std::fabs(length(at) - 1.0));
+                }
+        }
         const D3D11_VIEWPORT v{0, 0, float(kSize), float(kSize), 0, 1};
         ctx->RSSetViewports(1, &v);
         ctx->RSSetState(nullptr);  // the default culls the back: the corners turn as the front (clockwise on the screen)
@@ -791,12 +839,12 @@ void SkyVertexShader() {
                     if (p[3] != 1.0f)
                         continue;
                     ++covered;
-                    // The pixel's own line: through its centre on the near plane, in the world.
+                    // The pixel's own line: through its centre on the near plane, in the world, run back to the eye as the game's corners run.
                     const double sx = (x + 0.5) / kSize, sy = (y + 0.5) / kSize;
                     const double X = l + sx * (r - l), Y = t - sy * (t - b);
                     double d[3];
                     for (int i = 0; i < 3; ++i)
-                        d[i] = X * c.right[i] + Y * c.up[i] - n * c.back[i];
+                        d[i] = -(X * c.right[i] + Y * c.up[i] - n * c.back[i]);  // the game's way: from the far point back to the eye
                     const float dir[3] = {float(d[0]), float(d[1]), float(d[2])};
                     worst = std::max(worst, double(markermath::AngleDeg(p, dir)));
                 }
@@ -827,6 +875,8 @@ void SkyVertexShader() {
     }
     Report("s3b", "every pixel's ray along its own line to 0.005 degrees, centred and off-centre, the camera 3 km from the world's middle (the game's constants as its own shader reads them)",
            all && twinWorst < 0.005, "%sthe CPU's twin at the middle %.5f deg", detail, twinWorst);
+    Report("s3d", "the rays' lengths the game's: a centred picture's corners 1 (the game normalises them), straight ahead 1 over the corner length centred or not",
+           lengthWorst < 1e-4, "worst %.2e of a length", lengthWorst);
     Report("s3c", "why: corners normalised one by one bend the middle off-centre (more than 0.05 degrees here) and not centred", bend[0] < 1e-3 && bend[1] > 0.05,
            "centred %.5f deg, off-centre %.4f deg", bend[0], bend[1]);
     for (IUnknown* u : std::initializer_list<IUnknown*>{eyeBuffer, constants, staging, rtv, target, ps, vs, ctx, device})

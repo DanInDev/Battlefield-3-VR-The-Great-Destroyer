@@ -56,6 +56,9 @@ void PlayGunsOwn(const char* kind, const char* otherwise);
 // A hand holding the grenade launcher's own grip under the rifle (its second hold): input.cpp puts the launcher in hand and the trigger of the hand
 // on its grip fires it. M320HeldBy() >= 0.
 bool M320Held();
+// The standalone M320 with its reload by hand (m320open.h) in the hands and not ready to fire (fired, open, or swinging shut): the trigger of the hand on
+// its grip is its release then (m320::PressRelease), never the game's fire button.
+bool M320AloneNotReady();
 // The hand on the grenade launcher's own grip: 0 the left, 1 the right, -1 none; M320Held() is M320HeldBy() >= 0.
 int M320HeldBy();
 // X held (the game's own reload, R), alike: the pistol's magazine is in again (one part way in drops out first, one in
@@ -97,8 +100,16 @@ bool At4Spent();
 void LauncherGameReload();
 // A gun with no magazine button has run dry: nothing fires until a magazine's in and its lever's been pulled.
 bool HeldChamberEmpty();
+// A turn bolt's gun in the hands with its bolt by hand (bolt40.h, boltrun.h): why its trigger fires nothing now, or null; its chamber (1 a live round, 0
+// none, -1 no such gun); the game's own bolt cycle after its last shot, where that isn't off: it fires nothing till it's over (Waits), its own unseen hands
+// are off their rest (Cycling: any thread).
+const char* HeldBoltWhy();
+int HeldBoltChamber();
+bool HeldBoltWaits();
+bool HeldBoltCycling();
+void HeldBoltByHold();  // the magazine button held has worked it: heard and felt (ammo::BoltByHold)
 // The game's own reload (X held) or a new life (newLife: its lid and belt as they come too): a round in a held gun's chamber.
-void HeldChambered(bool newLife);
+void HeldChambered(bool newLife, bool swapped = false);  // (swapped: a gun the game gave, not the one in the hands reloaded)
 // The tube shotgun the mod counted is forgotten (ammo.cpp: a new life, a checkpoint, another level, a swap of the game's, out of the soldier's slots,
 // its shells the game's own again): nothing of it stays in a hand, no handle held, its bolt drawn as the next count has it (shellload::Clear).
 // Render thread.
@@ -109,6 +120,9 @@ void TubeForgotten();
 // Whose trigger fires the rifle: 0 the left, 1 the right, -1 none (nobody on its pistol grip, or a newly taking hand's trigger
 // not let go once yet). 1 whenever free hands are dormant (another gun, seated, off): today's right trigger.
 int FireHand();
+// The hand on the grenade launcher's grip (0 the left, 1 the right) while it is seen (or within input's hold of a loss) and the rifle drawn on the hands
+// (never drawn nowhere); -1 otherwise and while free hands are dormant. One frame old for input.cpp, as every flag here.
+int M320GripSeen();
 // The gun in two hands as recoil counts them: held by its pistol grip, the other hand's glove on its front (handguard, front grip, the grenade
 // launcher's grip) at least half way. False with free hands off. A film round's trigger fires real rounds only so (input.cpp).
 bool TwoHands();
@@ -121,6 +135,9 @@ int GripHand();
 // As GripHand, but -1 whenever free hands are not awake this frame (off, dormant: empty hands, the knife, a gun with no profile, a launcher, the
 // train pistol, seated) or the gun is put away: a hand truly holding the gun by its pistol grip (the right A as X's, input.cpp AAsX).
 int GripHandAwake();
+// Free hands awake as the last Update left them (off or dormant: false; the reasons above): a hand takes a gun off the ground, and a free grip's click
+// taps the interact key, only then (gripprompts.cpp: whether their prompts say GRIP). Any thread.
+bool FreeAwake();
 // Holsters (src/holster.h): the game's weapon is put away at its place on the body, in no hand and lying nowhere (HoldsGun() false); false while dormant or off.
 bool GunStowed();
 // One owner per squeeze (the audit of 2026-11-19): that hand (0 left, 1 right) carries something as the last Update left it: a magazine, a round, a
@@ -133,6 +150,9 @@ bool HoldsSomething(int hand);
 // the train pistol either, nothing carried); the right never with free hands asleep (the game's gun in it). input.cpp's quick-time step lets such a
 // hand's grip held from before press E in play (an InteractDrag's "hold E": qte.h's HeldMay). False with the mod's hands off. Any thread.
 bool HandEmpty(int hand);
+// As HandEmpty, the right too with free hands asleep and no gun in hand (the knife up or in the other one, a ladder let go of): its fist is only a fist
+// (input.cpp's thumbs, thumbstill.h). The render thread's.
+bool HandBare(int hand);
 // weapon.txt "usetest N" (src/usepoint.h, UseFrame): for N seconds (900 at most), with nobody in the headset (the stand-in on, the left controller not
 // tracked), a test left hand, free, 40 cm ahead of the neck point and 35 cm to its left: its grip let go, and squeezed 0.3 s after a prompt a hand uses
 // shows till it shows no more; "usetest N held" (heldThroughout): squeezed the whole test from 0.3 s on (a grip held from before the prompt). 0 stops

@@ -17,12 +17,20 @@
 //     and read, its own controller, in the left chest's place (holster.h's kLeftChestEgg grown by Settings::chestMore, nearer it than the belly's zone),
 //     while the game has a grenade (count above 0), no throw is with the game and its next is ready (readyAfter). Either hand; the other keeps whatever
 //     it holds (the gun stays in it).
-//   - The pin: the other hand's grip point within pinReach of the grenade and its trigger pulled past kTrigOn hooks the ring, for a pull begun near it
-//     (within pinReach and kClaimMore: a trigger held from firing the gun never hooks). Held past kTrigOff and pulled pinPull further apart than at the
-//     hook (ending over half pinReach apart), the pin is out; the trigger let go first, the ring is let go and the pin stays. Near the grenade with its
-//     pin in (pinReach and kClaimMore), and while it hooks the ring, that hand's trigger is the ring's: it fires nothing (input.cpp). "teeth 1": the
-//     grenade held at the mouth biteSeconds puts the pin in the teeth; moved mouthPull from the mouth, the pin is out (one hand, the gun kept in the
-//     other; from DanInDev's work, where it was tried in the headset; off by default: the owner decides).
+//   - The pin: the other hand's grip point within pinReach of the grenade, or its index finger as drawn (Hand::finger, pinhand.h) within half that of the
+//     pull ring as drawn (Hand::ring), and its trigger pulled past kTrigOn hooks the ring, for a pull begun near it (kClaimMore further on each: a trigger
+//     held from firing the gun never hooks). Held past kTrigOff and pulled pinPull further apart than at the hook (ending over half pinReach apart), or the
+//     finger pinPull further from the ring than its nearest since the hook, the pin is out; the trigger let go first, the ring is let go and the pin
+//     stays. (The grip point alone, till 2026-12-16: with the owner's line-up, grip.txt leftpose, the pin hand's is 12.6 to 14.3 cm from the grenade's
+//     point with its finger drawn in the ring, so a finger put through the ring hooked nothing; either way in hooks and pulls now, so nothing that did
+//     before doesn't.) Near the grenade with its pin in (by the same reaches and kClaimMore), and while it hooks the ring, that hand's trigger is the
+//     ring's: it fires nothing (input.cpp). "teeth 1" (the default since the owner's word of 2026-12-09): the grenade brought to the mouth and held there
+//     biteSeconds has its pin in the teeth; moved mouthPull from the mouth, the pin is out (one hand, the gun kept in the other; from DanInDev's work,
+//     where it was tried in the headset). Brought: kBrought nearer it than the furthest it has been since it was taken, and nearer it than the left chest's
+//     place, where the hand takes and puts back (each by its own size). Held: stopped there (slower than kStopped past the mouth), not carried by. Moved:
+//     the hand, kYank or more since the bite; the head alone gone from a hand that stays, the teeth let go of the ring and the pin stays in. (Looking down
+//     at the chest the mouth is within mouthReach of it: a grenade just taken had its pin in the teeth, and out as the hand brought it up; one being put
+//     back had it out as the player looked up again, a live one let go of at his feet. Found 2026-12-16.)
 //   - Let go (the holding hand's grip under kLetGo letGoFrames frames, read and seen): the pin in, back to the chest; the pin out, a release velocity of
 //     throwSpeed or more is a throw, slower a drop (the game's grenade as slow as the hand: it goes off where it falls).
 //   - Back to the chest, never thrown: the holding hand not seen for lostMost, or its grip opening while it isn't seen; free hands asleep; a scripted
@@ -49,7 +57,9 @@
 
 #include "ammozone.h"
 #include "gamebuild.h"
+#include "grenadeflight.h"
 #include "holster.h"
+#include "tosscatch.h"
 
 namespace grenade {
 
@@ -59,6 +69,9 @@ constexpr float kClaimMore = 0.05f;  // m past pinReach where a hand's trigger i
 constexpr float kGravity = -9.81f;   // m/s/s, the world's y (the game's own is read for a throw: GrenadeEntityData's Gravity)
 constexpr int kSamples = 64;         // the holding hand's last frames (0.15 s at 144 Hz is 22)
 constexpr float kMouthDown = 0.08f, kMouthAhead = 0.09f;  // the mouth from the middle of the eyes (DanInDev's measure)
+constexpr float kBrought = 0.05f;  // m nearer the mouth than it has been since the take: brought there, not taken there
+constexpr float kStopped = 0.2f;   // m/s past the mouth: slower, it has stopped there
+constexpr float kYank = 0.05f;     // m the hand itself moves from the bite for the pin to come out by the teeth
 // s: with steer, a holding hand last seen this recently as its grip opens counts as seen (a throw's speed blurs the cameras for a frame or two: its last
 // seen place is the start, at most this old); longer, it goes back. Without steer, lostMost (the game throws from its own eye: the hand's place unused).
 constexpr float kSeenAtLetGo = 0.05f;
@@ -131,15 +144,23 @@ constexpr bool LeaveOut(bool viewHands, bool hold, uint32_t armsFrame, uint32_t 
 }
 }  // namespace draws
 
+// Whether a player with grenades by hand and no "show" line in grenades.txt has the M67 drawn in the hand, its pin and ring and the copy that leaves the hand
+// (grenade-hand.md): yes since 2026-12-16, filmed in the game (taken, shown, its pin out by a finger and by the teeth, thrown, dropped and put back by either
+// hand); "show 0" doesn't draw it. This one constant turns it off for everyone.
+constexpr bool kShowForEveryone = true;
+
 // ---- Settings: build\grenades.txt (Parse; every line optional, no file: every default; read again whole when it changes) ----
 struct Settings {
-    bool on = false;            // grenades 0|1: off (the default till the owner's first try): nothing of this runs, every hand as before
-    bool steer = false;         // steer 0|1: the game's throw steered from the hand (its launch data written, and back); 0: the game's own throw as it
-                                // is (from its eye, along its aim, at its own speed) at the let-go. Off until the in-game probe proves it.
+    bool toss = false;         // weapon.txt "tosscatch 1" (never grenades.txt's): let go with the pin in and tossed, it flies and is caught (tosscatch.h)
+    bool on = true;             // grenades 0|1: on with no line and no file (played with in the headset since 2026-12-03); 0: nothing of this runs, every
+                                // hand as before
+    bool steer = true;          // steer 0|1: the game's throw steered from the hand (its launch data written, and back); on with no line (measured in the
+                                // game: docs/research/grenades.md); 0: the game's own throw as it is (from its eye, along its aim, at its own speed) at
+                                // the let-go
     bool zeroDelay = true;      // delays zero|game: with steer, the shot's SpawnDelay and HoldAndRelease's Delay written 0 for the throw (DanInDev's
                                 // monitor: 0.97 s from the key to the grenade with the game's, 0.12 s with both 0)
-    bool camera = true;         // camera game|off: with steer, ForceSpawnToCamera as the data has it (the launchers' starts work with it on in this
-                                // game), or written off for the throw (it had to be off in his game for the start to count)
+    int camera = -1;            // camera game|off: with steer, ForceSpawnToCamera as the data has it (the launchers' starts work with it on in this
+                                // game), or written off for the throw; -1 (no word): off with the instant copy (m67rows.h's choice, CameraOffOn)
     bool fly = true;            // fly 1|0: with steer, the copy flying on from the let-go written again each frame until the spawn; 0: the let-go's once
     bool startHand = false;     // start game|hand: with steer, the start toward where the hand let go, never further from the eye than the game's own
                                 // throw starts (its data's InitialPosition's length: game, the default) or up to startMost (hand). No wall check
@@ -183,10 +204,12 @@ struct Settings {
                                 // held gun's grip and the game's left arm let go of 30 frames after the gun's last draw, docs/research/grenades.md)
     float buzz = 1.0f;          // the pulses' strength: 0 none
     bool log = false;           // log 1: the hands at the chest and the ring said, once a second at most
-    // The grenade in the hand and the instant throw (grenadedraw.h, docs/research/grenade-hand.md). None of these does anything with "grenades 0" or no
-    // file (the Effective rules below): nothing hooked, caught or changed.
-    bool show = true;           // show 1|0: the M67 drawn in the holding hand, its pin and ring; 0: as before (nothing drawn of the mod's)
-    bool first = true;          // first 1|0: the run's first take drawn too, before the game has drawn its own M67 (Layer 2: m67kit, from the record)
+    // The grenade in the hand and the instant throw (grenadedraw.h, docs/research/grenade-hand.md). None of these does anything with "grenades 0"
+    // (the Effective rules below): nothing hooked, caught or changed.
+    bool show = kShowForEveryone;  // show 1|0: the M67 drawn in the holding hand, its pin and ring; 0: as before (nothing drawn of the mod's)
+    bool first = true;          // first 1|0: the run's first take drawn too, before the game has drawn its own M67 (Layer 2: m67kit.h, the game's own
+                                // draws of it this PC keeps in build\m67\kit.bin, learnt at the first throw it saw; deleted, forgotten); 0: nothing of it
+                                // read, kept or made
     int instant = -1;           // instant 1|0: the copy leaves the hand at the let-go and the game's grenade takes over from it; -1 (no word): 1 with
                                 // steer 1. Refused with steer 0 (said once): the game's own throw starts from its eye. Forces throwview hands.
     int visualCopy = -1;        // visual copy|game: copy writes the shot's SpawnVisualAtWeaponBone 0 at the key; -1 (no word): m67rows.h's choice
@@ -196,12 +219,16 @@ struct Settings {
     bool ring = true;           // ring 1|0: the ring falls and lies (30 s); 0: it's gone when the finger lets go
     float late = -1.0f;         // late s (0.2-2): the copy hidden this long after the key with no grenade out; -1: 0.45 with both delays 0, 1.10 the game's
     float lead = -1.0f;         // lead s (-0.05-0.10): the write's lead ahead of the copy; -1: the record's (m67rows.h), else 1/72 s
-    int leftHold = -1;          // lefthold mirror|inverted: the left hand's M67 mirrored across its fuze-and-spoon plane (Z1) or its equator (Z2);
-                                // -1: the fitter's choice (grenaderows.h)
-    bool gripGame = false;      // grip photos|game: the fingers the fitter closed onto it by the owner's photos, or the game's own right hand's
+    int leftHold = -1;          // lefthold inverted|mirror: the left hand's M67 turned over (the fuze by the little finger, the spoon under the hand, the
+                                // ring towards the free hand) or upright (the fuze by the thumb, the ring away from it); -1: grenaderows.h's, upright
+    // The flight in one (grenadeflight.h): off here, as every number above is the old way's; Parse turns them on, so the game has them with no line.
+    bool peak = false;          // peak 1|0: the let-go at the swing's peak, within 0.12 s round the fingers' opening; 0: the fastest 80 ms ended by then
+    bool curve = false;         // curve 1|0: the power by the curve (strength, ratio and most say nothing); 0: strength over ratio, at most most
+    bool one = false;           // oneflight 1|0: the mod's body from the hand to the bang, led onto the game's own; 0: the game's own takes over as it's out
+    bool gripGame = false;      // grip fitted|game: read, and nothing more: the fingers are the fitter's (the game's own hand is up to 20 mm in the body)
 };
 
-// What each word does with everything else said (players without "grenades 1" get none of it).
+// What each word does with everything else said (players with "grenades 0" get none of it).
 inline bool ShowOn(const Settings& s) { return s.on && s.show; }
 inline bool FirstOn(const Settings& s) { return s.on && s.show && s.first; }
 // The instant copy: steer 1 and instant not 0 ("instant 1" with steer 0 refused: InstantRefused).
@@ -209,8 +236,9 @@ inline bool InstantOn(const Settings& s) { return s.on && s.steer && s.instant !
 inline bool InstantRefused(const Settings& s) { return s.on && !s.steer && s.instant == 1; }
 // The hands' view through a throw: "throwview hands", or forced by that throw's own instant copy drawn (copyDrawn: it left the hand from the body drawn
 // in it; grenades.cpp sets it at each throw's key, g_copyView): the game's throw arm and its grenade never shown with it, so never a second grenade. A
-// throw with no copy drawn (the hold owed, the run's first take before the game drew its M67, a hand not drawn, a copy that couldn't start, a test's
-// flown unseen) keeps the view as grenades.txt says: the game's throw arm and its grenade as before (never a throw with no grenade seen).
+// throw with no copy drawn (the hold owed, the run's first take before the game drew its M67 on a PC with no kit yet, a hand not drawn, a copy that
+// couldn't start, a test's flown unseen) keeps the view as grenades.txt says: the game's throw arm and its grenade as before (never a throw with no
+// grenade seen).
 inline bool ThrowHands(const Settings& s, bool copyDrawn) { return s.throwHands || (InstantOn(s) && copyDrawn); }
 inline float LateFor(const Settings& s) { return s.late > 0.0f ? s.late : s.zeroDelay ? 0.45f : 1.10f; }
 // The write's lead: the word's, else the record's (recorded: m67rows.h), else a frame.
@@ -219,7 +247,10 @@ inline float LeadFor(const Settings& s, bool recorded, float recordedLead) {
         return s.lead;
     return recorded && std::isfinite(recordedLead) ? recordedLead : 1.0f / 72.0f;
 }
-// The two writes at the key: the word's, else the record's default (false while it's owed).
+// The three writes at the key: the word's, else the record's default (false while it's owed). (The camera's said off goes for any steered throw.)
+inline bool CameraOffOn(const Settings& s, bool recordedDefault) {
+    return s.on && s.steer && (s.camera < 0 ? InstantOn(s) && recordedDefault : s.camera == 0);
+}
 inline bool VisualCopyOn(const Settings& s, bool recordedDefault) { return InstantOn(s) && (s.visualCopy < 0 ? recordedDefault : s.visualCopy == 1); }
 inline bool DeployZeroOn(const Settings& s, bool recordedDefault) { return InstantOn(s) && (s.deployZero < 0 ? recordedDefault : s.deployZero == 1); }
 
@@ -316,7 +347,7 @@ inline bool ParseLine(const char* p, const char* end, Settings& s, char* why, si
         bool off = false;
         if (!flag(off, "off", "game", "camera: game or off"))
             return false;
-        s.camera = !off;
+        s.camera = off ? 0 : 1;
         return true;
     }
     if (Same(w0, w1, "fly"))
@@ -388,6 +419,12 @@ inline bool ParseLine(const char* p, const char* end, Settings& s, char* why, si
         return flag(s.converge, "on", "off", "converge: 1 (the copy slides onto the game's path) or 0");
     if (Same(w0, w1, "ring"))
         return flag(s.ring, "on", "off", "ring: 1 (the ring falls and lies) or 0 (gone when let go)");
+    if (Same(w0, w1, "peak"))
+        return flag(s.peak, "on", "off", "peak: 1 (let go at the swing's peak) or 0 (as the fingers open)");
+    if (Same(w0, w1, "curve"))
+        return flag(s.curve, "on", "off", "curve: 1 (the power by the curve) or 0 (strength over ratio, at most most)");
+    if (Same(w0, w1, "oneflight"))
+        return flag(s.one, "on", "off", "oneflight: 1 (one grenade from the hand to the bang) or 0 (the game's own takes over)");
     if (Same(w0, w1, "instant")) {
         bool on = false;
         if (!flag(on, "on", "off", "instant: 1 (the grenade leaves the hand at the let-go) or 0"))
@@ -402,7 +439,7 @@ inline bool ParseLine(const char* p, const char* end, Settings& s, char* why, si
     if (Same(w0, w1, "lefthold"))
         return second("mirror") ? (s.leftHold = 0, true) : second("inverted") ? (s.leftHold = 1, true) : no("lefthold: mirror or inverted");
     if (Same(w0, w1, "grip"))
-        return second("photos") ? (s.gripGame = false, true) : second("game") ? (s.gripGame = true, true) : no("grip: photos or game");
+        return second("fitted") ? (s.gripGame = false, true) : second("game") ? (s.gripGame = true, true) : no("grip: fitted or game");
     if (Same(w0, w1, "late"))
         return number(1, v) && within(v, 0.2f, 2.0f) ? (s.late = v, true) : no("late: s, 0.2 to 2");
     if (Same(w0, w1, "lead"))
@@ -413,6 +450,7 @@ inline bool ParseLine(const char* p, const char* end, Settings& s, char* why, si
 
 inline Settings Parse(const char* text, size_t length, ParseReport* report = nullptr) {
     Settings s;
+    s.peak = s.curve = s.one = grenadeflight::kOnForEveryone;
     ParseReport rep;
     if (text) {
         const char* p = text;
@@ -488,6 +526,11 @@ struct Hand {
     float squeeze = 0.0f, trigger = 0.0f;  // 0-1
     bool sensed = false;    // the runtime gave its own speed and turn (input::HandVelocity)
     float velocity[3] = {}, spin[3] = {};  // m/s and rad/s, the room's axes
+    // The pin by what's drawn (pinhand.h; the room): where the pull ring of an M67 held in this hand is (its hole's middle, the pin in), and where a ring
+    // on this hand's index sits with its glove at its controller, the finger relaxed ([0]) and hooked ([1]). Not given: the hands' distance alone.
+    bool haveRing = false, haveFinger = false;
+    float ring[3] = {}, finger[2][3] = {};
+    bool dud = false;       // a film round's hand (freehands.txt "test N" without "live"): an M67 it takes or lets go of never goes off
 };
 
 struct Frame {
@@ -505,7 +548,7 @@ struct Frame {
     float headPose[12] = {};
 };
 
-enum class Event : uint8_t { kNone, kTaken, kHooked, kUnhooked, kBitten, kPinPulled, kPutBack, kThrown, kDropped };
+enum class Event : uint8_t { kNone, kTaken, kHooked, kUnhooked, kBitten, kPinPulled, kPutBack, kThrown, kDropped, kTossed, kCaught };
 enum class Why : uint8_t {
     kNone,
     kPinIn,         // let go with the pin in
@@ -521,6 +564,7 @@ enum class Why : uint8_t {
     kCountUnread,   // the game's count not read
     kPending,       // a throw is still with the game
     kNotReady,      // the game's next isn't ready yet
+    kNotCaught,     // tossed with its pin in, and not caught (tosscatch.h)
 };
 
 struct Result {
@@ -529,7 +573,7 @@ struct Result {
     int side = -1;              // the hand holding the grenade (or that let go of it, or that took it)
     int pinSide = -1;           // the other hand (-1 none held)
     bool holding = false, armed = false, hooked = false, bitten = false;
-    bool byTeeth = false;       // kPinPulled: by the teeth
+    bool byTeeth = false;       // kPinPulled: by the teeth; kUnhooked: they let go of the ring, the pin still in
     float point[3] = {};        // the grenade's middle now (the room); a let-go's: where it left the hand
     float pointNow[3] = {};     // a let-go's: the grenade's middle in the frame the let-go is seen (the room; its last seen place): where it's drawn then,
                                 // the instant copy's start while the hold isn't drawn (grenade-hand.md: no jump from the hand)
@@ -537,8 +581,13 @@ struct Result {
     float speed = 0.0f;
     bool sensedVelocity = false;  // from the runtime's own speeds (else the steps between places)
     float sinceOpen = 0.0f;     // a let-go's: s from the frame the grip opened to now (the copy has flown that long already)
-    float endsAgo = 0.0f;       // ... its fastest window's end, s before the grip opened
+    float endsAgo = 0.0f;       // ... its fastest window's end, s before the grip opened (after it: under 0, "peak 1")
+    float peakSpeed = 0.0f, openedSpeed = 0.0f;  // "peak 1": its fastest window's speed (what it counts as), and the same swing's by the old measure
+    float waited = 0.0f;        // ... s the hand kept it past the fingers' opening, still speeding up or on its way back
     float apart = 0.0f;         // the other hand's grip point from the grenade (m), while held
+    float fingerApart = -1.0f;  // its finger from the ring (m, the nearest of it from relaxed to hooked), while held; -1 not given
+    float pulled = 0.0f;        // how far the ring has been drawn since the hook (m, at most pinPull): how far out it's drawn (grenadedraw.h RingPose)
+    bool dud = false;           // a let-go's: it never goes off (a film round's hand took it, or lets go of it: Hand::dud)
     bool busy[2] = {};          // that hand's squeeze is the grenade's this frame: nothing else takes it (the holder; a take's hand)
     bool triggerTaken[2] = {};  // that hand's trigger is the ring's: it fires nothing (input.cpp, a frame later)
     bool atChest[2] = {};       // that hand, empty, in the chest's place while a take could be made: a prompt's use or the use key's tap never takes it
@@ -555,19 +604,31 @@ struct Sample {
 };
 
 struct State {
+    tosscatch::Toss toss;        // one in the air with its pin in (nothing held)
+    bool tossDud = false;
     float clock = 0.0f;
     bool holding = false;
     int side = -1;
+    bool dud = false;            // the one held was taken by a film round's hand (Hand::dud): a dud whoever has that hand when it's let go (the round cut off
+                                 // with its pin out by a real controller woken there: else its open grip lets go of a live one at the player's feet)
     bool armed = false, hooked = false, bitten = false, pullNear = false;
-    float hookApart = 0.0f;      // the hands' distance at the hook
+    float hookApart = 0.0f;      // the hands' distance at the hook (by the finger from further apart than pinReach: as they first come within it)
     float biteFor = 0.0f;
+    float mouthFar = 0.0f;       // the furthest the grenade has been from the mouth since the take (m)
+    bool mouthKnown = false, mouthStopped = false;  // the next known; stopped at the mouth since it came within its reach
+    float fromMouth[3] = {};     // the grenade from the mouth the frame before
+    float biteAt[3] = {};        // the hand's grip point at the bite, from the neck point
     float unseenFor = 0.0f;
     int openFrames = 0;          // frames the holder's grip has been under kLetGo
     float openAt = 0.0f;         // the clock at the first of them
     float openUnseen = 0.0f;     // s the holder had been unseen at the first of them (0: seen)
+    bool leaving = false, rose = false;  // "peak 1": let go of, the swing's peak not come yet; it was still speeding up as the fingers opened
     bool pinKnown = false;       // the other hand seen since the take: its grip point last seen, and how long ago
     float pinAt[3] = {};
     float pinUnseenFor = 0.0f;
+    bool ringKnown = false, fingerKnown = false;  // the ring as the holder was last seen, the finger as the other hand was (Hand::ring, finger)
+    float ringAt[3] = {}, fingerAt[2][3] = {};
+    float hookFinger = 1e9f;     // the hooked finger's nearest to the ring since the hook (m)
     float gripWas[2] = {}, triggerWas[2] = {};
     // Under kArm (kTrigOff) since the last time past kTake (kTrigOn): a fresh one counts. Not at the start: a grip or trigger held as grenades come on
     // (or as the grip is first read) is no fresh squeeze or pull until it has opened.
@@ -675,6 +736,48 @@ inline Release ReleaseVelocity(const Sample* ring, int count, int next, float at
     return out;
 }
 
+// "peak 1" (grenadeflight.h): the way the head looks, level (the body's heading with no head given); null in the end: neither known.
+inline const float* Ahead(const Frame& f, float ahead[3]) {
+    const float yaw = f.yaw;
+    ahead[0] = f.head ? -f.headPose[2] : -std::sin(yaw), ahead[1] = 0.0f, ahead[2] = f.head ? -f.headPose[10] : -std::cos(yaw);
+    const float l = std::sqrt(ahead[0] * ahead[0] + ahead[2] * ahead[2]);
+    if ((!f.head && !f.body) || !std::isfinite(l) || l < 0.05f)
+        return nullptr;
+    ahead[0] /= l, ahead[2] /= l;
+    return ahead;
+}
+// Its let-go waits a frame more in the hand (still speeding up, or on its way back; seen now, by its own sensors or steps).
+inline bool WaitsForPeak(const Settings& s, const Frame& f, State& st) {
+    if (!s.peak || st.unseenFor > 0.0f)
+        return false;
+    const auto get = [&](int back) -> const Sample& { return st.samples[((st.next - 1 - back) % kSamples + kSamples) % kSamples]; };
+    float ahead[3];
+    const grenadeflight::Wait w = grenadeflight::Waits(get, st.count, st.openAt, st.clock, Ahead(f, ahead));
+    if (w == grenadeflight::Wait::kNow)
+        return false;
+    st.leaving = true;
+    st.rose = st.rose || w == grenadeflight::Wait::kRising;
+    return true;
+}
+// The let-go's own speed by its swing's peak into r (the old way's release rel there already): what it counts as, and whether that's a throw.
+inline void PeakRelease(const Settings& s, const Frame& f, const State& st, const Release& rel, Result& r) {
+    const auto get = [&](int back) -> const Sample& { return st.samples[((st.next - 1 - back) % kSamples + kSamples) % kSamples]; };
+    float ahead[3];
+    const grenadeflight::Pick p = grenadeflight::Best(get, st.count, st.openAt, s.window, Ahead(f, ahead));
+    r.openedSpeed = r.peakSpeed = r.speed;
+    if (!p.ok || !(p.speed > 1e-4f))
+        return;
+    const float opened[3] = {rel.ok ? rel.velocity[0] : 0.0f, rel.ok ? rel.velocity[1] : 0.0f, rel.ok ? rel.velocity[2] : 0.0f};
+    // (It was still speeding up as the fingers opened: seen so while it was waited for, or by its peak after it; or still winding up, the swing after it.)
+    const bool rose = st.rose || (p.ends > 0.001f && (p.speed >= grenadeflight::kRises * r.openedSpeed || detail::Dot(opened, p.v) <= 0.0f));
+    r.event = p.speed >= s.throwSpeed || (rose && p.speed >= grenadeflight::kTossFrom * s.throwSpeed) ? Event::kThrown : Event::kDropped;
+    if (r.event == Event::kDropped && !(p.ends > 0.001f && detail::Dot(opened, p.v) < 0.0f))
+        return;  // (a drop: as it always was; but never the way of a wind-up the hand has come round from)
+    r.speed = r.peakSpeed = p.speed;
+    r.endsAgo = -p.ends;
+    std::memcpy(r.velocity, p.v, sizeof(r.velocity));
+}
+
 // ---- The hands, a frame ----
 
 namespace detail {
@@ -701,6 +804,89 @@ inline void PutBack(State& st, Result& r, Why why) {
     r.why = why;
     r.side = st.side;
     detail::Clear(st);
+}
+
+// The one in a hand, or tossed and in the air (tosscatch.h): back at the chest, for whatever stops the hands. False: there was none.
+inline bool GiveUp(State& st, Result& r, Why why) {
+    if (!st.holding && !st.toss.on)
+        return false;
+    if (!st.holding)
+        st.side = st.toss.from;
+    PutBack(st, r, why);
+    return true;
+}
+
+// How near a point is to the finger, from where a ring sits on it relaxed (a) to hooked (b): the segment between.
+inline float FromFinger(const float p[3], const float a[3], const float b[3]) {
+    const float ab[3] = {b[0] - a[0], b[1] - a[1], b[2] - a[2]}, ap[3] = {p[0] - a[0], p[1] - a[1], p[2] - a[2]};
+    const float l = detail::Dot(ab, ab);
+    float u = l > 1e-12f ? detail::Dot(ap, ab) / l : 0.0f;
+    u = u > 0.0f ? (u < 1.0f ? u : 1.0f) : 0.0f;
+    const float on[3] = {a[0] + ab[0] * u, a[1] + ab[1] * u, a[2] + ab[2] * u};
+    return detail::Dist(p, on);
+}
+
+// Let go of with its pin in, away from the chest and at a toss's speed: in the air (tosscatch.h). False: back to the chest, as ever.
+inline bool Tossed(const Settings& s, const Frame& f, State& st, Result& r, const float point[3]) {
+    const Release rel = ReleaseVelocity(st.samples, st.count, st.next, st.openAt, s.lookBack, s.window);
+    const Hand& h = f.hand[st.side == 1 ? 1 : 0];
+    const float grip[3] = {h.pose[3], h.pose[7], h.pose[11]};
+    float fromNeck[3];
+    const bool atChest = f.body && FromNeck(grip, f.neck, f.yaw, fromNeck) && AtChest(fromNeck, s.chestMore);
+    if (!rel.ok || rel.speed < tosscatch::kTossSpeed || atChest)
+        return false;
+    r.event = Event::kTossed;
+    r.side = st.side;
+    r.speed = rel.speed;
+    std::memcpy(r.velocity, rel.velocity, sizeof(r.velocity));
+    std::memcpy(r.point, point, 3 * sizeof(float));
+    std::memcpy(r.pointNow, point, 3 * sizeof(float));
+    const bool dud = st.dud || h.dud;
+    detail::Clear(st);
+    tosscatch::Start(st.toss, point, r.velocity, r.side);
+    st.tossDud = dud;
+    return true;
+}
+// One in the air, a frame: caught (in that hand from this frame on), fallen (back at the chest), or flying on (false: the frame goes on as with none).
+inline bool TossFrame(const Settings& s, const Frame& f, State& st, Result& r, const bool fresh[2], float dt) {
+    const Why over = !s.toss ? Why::kOff : !f.awake ? Why::kAsleep : f.frozen ? Why::kScripted : f.count == 0 ? Why::kNoneLeft : Why::kNone;
+    if (over != Why::kNone || !tosscatch::Step(st.toss, dt, f.body, f.neck[1])) {
+        st.side = st.toss.from;
+        PutBack(st, r, over != Why::kNone ? over : Why::kNotCaught);
+        return true;
+    }
+    int by = -1;
+    float nearest = 1e9f, at[2][3] = {};
+    for (int k = 0; k < 2; ++k) {
+        const Hand& h = f.hand[k];
+        float lever[3], apart = 1e9f;
+        if (h.tracked)
+            GrenadePoint(h, k, s.offset, at[k], lever);
+        if (tosscatch::Catches(st.toss, k, fresh[k], h.read && h.squeeze >= kTake, h.tracked && h.read && h.own && h.empty, at[k], dt, &apart) && apart < nearest)
+            by = k, nearest = apart;
+    }
+    if (by < 0)
+        return false;
+    const bool dud = st.tossDud || f.hand[by].dud;
+    r.sinceOpen = st.toss.t;
+    detail::Clear(st);
+    st.holding = true;
+    st.side = by;
+    st.dud = dud;
+    r.event = Event::kCaught;
+    r.side = by;
+    r.pinSide = 1 - by;
+    r.holding = true;
+    r.apart = nearest;
+    r.busy[by] = true;
+    std::memcpy(r.point, at[by], sizeof(r.point));
+    Sample& sm = st.samples[st.next];
+    sm = Sample{};
+    sm.t = st.clock;
+    std::memcpy(sm.point, r.point, sizeof(sm.point));
+    st.next = (st.next + 1) % kSamples;
+    st.count = 1;
+    return true;
 }
 
 inline Result Update(const Settings& s, const Frame& f, State& st) {
@@ -732,8 +918,7 @@ inline Result Update(const Settings& s, const Frame& f, State& st) {
         st.triggerWas[k] = h.trigger;
     }
     if (!s.on) {
-        if (st.holding)
-            PutBack(st, r, Why::kOff);
+        GiveUp(st, r, Why::kOff);
         return r;
     }
 
@@ -766,6 +951,9 @@ inline Result Update(const Settings& s, const Frame& f, State& st) {
                 GrenadeVelocity(h, lever, sm.velocity);
             st.next = (st.next + 1) % kSamples;
             st.count = st.count < kSamples ? st.count + 1 : kSamples;
+            st.ringKnown = h.haveRing && detail::Finite3(h.ring);
+            if (st.ringKnown)
+                std::memcpy(st.ringAt, h.ring, sizeof(st.ringAt));
         } else if (st.count > 0) {
             std::memcpy(point, st.samples[(st.next - 1 + kSamples) % kSamples].point, sizeof(point));  // (its last place seen)
         }
@@ -778,7 +966,7 @@ inline Result Update(const Settings& s, const Frame& f, State& st) {
         } else if (h.read) {
             st.openFrames = 0;
         }
-        if (st.openFrames >= (s.letGoFrames > 0 ? s.letGoFrames : 1)) {
+        if (st.openFrames >= (s.letGoFrames > 0 ? s.letGoFrames : 1) || st.leaving) {
             // Seen as it let go: last seen within kSeenAtLetGo with steer (its last seen place is the start), within lostMost without (its place unused;
             // past lostMost it went back above). The first open frame's and this one's alike.
             const float seenWithin = s.steer ? kSeenAtLetGo : s.lostMost;
@@ -787,7 +975,15 @@ inline Result Update(const Settings& s, const Frame& f, State& st) {
                 return r;
             }
             if (!st.armed) {
+                if (s.toss && Tossed(s, f, st, r, point))
+                    return r;
                 PutBack(st, r, Why::kPinIn);
+                return r;
+            }
+            if (WaitsForPeak(s, f, st)) {  // ("peak 1": the hand has it till its swing's peak is past)
+                r.holding = r.armed = true;
+                r.side = g, r.pinSide = o;
+                r.busy[g] = true;
                 return r;
             }
             const Release rel = ReleaseVelocity(st.samples, st.count, st.next, st.openAt, s.lookBack, s.window);
@@ -807,8 +1003,16 @@ inline Result Update(const Settings& s, const Frame& f, State& st) {
             r.sinceOpen = st.clock - st.openAt;
             r.endsAgo = rel.endsAgo;
             r.event = r.speed >= s.throwSpeed ? Event::kThrown : Event::kDropped;
+            if (s.peak)
+                PeakRelease(s, f, st, rel, r);
+            if (st.leaving) {  // (kept in the hand past the opening: it leaves from where the hand is now)
+                r.waited = st.clock - st.openAt;
+                r.sinceOpen = 0.0f;
+                std::memcpy(r.point, point, sizeof(r.point));
+            }
             r.side = g;
             r.pinSide = o;
+            r.dud = st.dud || h.dud;
             detail::Clear(st);
             return r;
         }
@@ -822,6 +1026,9 @@ inline Result Update(const Settings& s, const Frame& f, State& st) {
             std::memcpy(st.pinAt, pinNow, sizeof(pinNow));
             st.pinKnown = true;
             st.pinUnseenFor = 0.0f;
+            st.fingerKnown = p.haveFinger && detail::Finite3(p.finger[0]) && detail::Finite3(p.finger[1]);
+            if (st.fingerKnown)
+                std::memcpy(st.fingerAt, p.finger, sizeof(st.fingerAt));
         } else {
             st.pinUnseenFor += dt;
         }
@@ -829,43 +1036,85 @@ inline Result Update(const Settings& s, const Frame& f, State& st) {
         const bool pinLive = pinNear && p.tracked && h.tracked;
         const float apart = pinNear ? detail::Dist(point, st.pinAt) : 1e9f;
         r.apart = pinNear ? apart : 0.0f;
+        // The finger at the ring, both as drawn, when the hands were given with them (by the places last seen, as the grip points are).
+        const bool byFinger = pinNear && st.ringKnown && st.fingerKnown;
+        const float finger = byFinger ? FromFinger(st.ringAt, st.fingerAt[0], st.fingerAt[1]) : 1e9f;
+        const float hookedFinger = byFinger ? detail::Dist(st.ringAt, st.fingerAt[1]) : 1e9f;
+        const float fingerReach = 0.5f * s.pinReach;
+        r.fingerApart = byFinger ? finger : -1.0f;
+        const auto atRing = [&](float more) { return pinNear && (apart <= s.pinReach + more || finger <= fingerReach + more); };
         if (!st.armed) {
             if (!st.hooked) {
-                if (pinNear && pull[o] && apart <= s.pinReach + kClaimMore)
+                if (pull[o] && atRing(kClaimMore))
                     st.pullNear = true;
                 if (p.read && p.trigger < kTrigOff)
                     st.pullNear = false;
-                if (st.pullNear && pinNear && p.trigger >= kTrigOn && apart <= s.pinReach) {
+                if (st.pullNear && p.trigger >= kTrigOn && atRing(0.0f)) {
                     st.hooked = true;
                     st.hookApart = apart;
+                    st.hookFinger = hookedFinger;
                     r.event = Event::kHooked;
                 }
             } else if (p.read && p.trigger < kTrigOff) {
                 st.hooked = st.pullNear = false;
                 r.event = Event::kUnhooked;
-            } else if (pinLive && apart - st.hookApart >= s.pinPull && apart > 0.5f * s.pinReach) {
-                st.armed = true;
-                st.hooked = st.pullNear = st.bitten = false;
-                r.event = Event::kPinPulled;
+            } else {
+                // Pulled: the hands further apart than at the hook, or the finger further from the ring than its nearest since (it may only then be put
+                // all the way through it). (Hooked by the finger with the hands further apart than pinReach: their distance from where it would have
+                // hooked by them alone, so the pin comes out no later than it did then.)
+                if (pinNear && st.hookApart > s.pinReach && apart <= s.pinReach)
+                    st.hookApart = apart;
+                const float byHands = pinNear ? apart - st.hookApart : 0.0f;
+                if (byFinger)
+                    st.hookFinger = st.hookFinger < hookedFinger ? st.hookFinger : hookedFinger;
+                const float byRing = byFinger ? hookedFinger - st.hookFinger : 0.0f;
+                const float most = byHands > byRing ? byHands : byRing;
+                r.pulled = most > 0.0f ? (most < s.pinPull ? most : s.pinPull) : 0.0f;
+                if (pinLive && ((byHands >= s.pinPull && apart > 0.5f * s.pinReach) || byRing >= s.pinPull)) {
+                    st.armed = true;
+                    st.hooked = st.pullNear = st.bitten = false;
+                    r.event = Event::kPinPulled;
+                    r.pulled = s.pinPull;
+                }
             }
-            // The teeth (teeth 1): the grenade at the mouth biteSeconds, then away mouthPull.
-            if (!st.armed && s.teeth && f.head && h.tracked && r.event == Event::kNone) {
+            // The teeth (teeth 1): the grenade brought to the mouth and held there biteSeconds, then away mouthPull.
+            if (!st.armed && f.head && h.tracked) {
                 const float* hp = f.headPose;
                 // The head's down (-y) and ahead (-z) columns.
                 const float mouth[3] = {hp[3] - kMouthDown * hp[1] - kMouthAhead * hp[2], hp[7] - kMouthDown * hp[5] - kMouthAhead * hp[6],
                                         hp[11] - kMouthDown * hp[9] - kMouthAhead * hp[10]};
-                const float toMouth = detail::Finite3(mouth) ? detail::Dist(point, mouth) : 1e9f;
-                if (!st.bitten) {
-                    st.biteFor = toMouth < s.mouthReach ? st.biteFor + dt : 0.0f;
-                    if (st.biteFor >= s.biteSeconds) {
-                        st.bitten = true;
-                        r.event = Event::kBitten;
+                const bool known = detail::Finite3(mouth);
+                const float toMouth = known ? detail::Dist(point, mouth) : 1e9f;
+                if (known && toMouth > st.mouthFar)
+                    st.mouthFar = toMouth;
+                const float fromMouth[3] = {point[0] - mouth[0], point[1] - mouth[1], point[2] - mouth[2]};
+                const bool still = known && st.mouthKnown && detail::Dist(fromMouth, st.fromMouth) < kStopped * dt;
+                st.mouthKnown = known;
+                std::memcpy(st.fromMouth, fromMouth, sizeof(fromMouth));
+                if (s.teeth && r.event == Event::kNone) {
+                    const float grip[3] = {h.pose[3], h.pose[7], h.pose[11]};
+                    float chest = 1e9f, fromNeck[3];
+                    const bool atChest = f.body && FromNeck(grip, f.neck, f.yaw, fromNeck) && AtChest(fromNeck, s.chestMore, &chest);
+                    if (!st.bitten) {
+                        const bool brought = toMouth < s.mouthReach && st.mouthFar - toMouth >= kBrought && !(atChest && chest <= toMouth / s.mouthReach);
+                        st.biteFor = brought ? st.biteFor + dt : 0.0f;
+                        st.mouthStopped = brought && (st.mouthStopped || still);
+                        if (st.biteFor >= s.biteSeconds && st.mouthStopped) {
+                            st.bitten = true;
+                            for (int i = 0; i < 3; ++i)
+                                st.biteAt[i] = grip[i] - (f.body ? f.neck[i] : 0.0f);
+                            r.event = Event::kBitten;
+                        }
+                    } else if (toMouth > s.mouthPull) {
+                        const float from[3] = {st.biteAt[0] + (f.body ? f.neck[0] : 0.0f), st.biteAt[1] + (f.body ? f.neck[1] : 0.0f),
+                                               st.biteAt[2] + (f.body ? f.neck[2] : 0.0f)};
+                        st.bitten = false;
+                        st.armed = detail::Dist(grip, from) >= kYank;
+                        if (st.armed)
+                            st.hooked = st.pullNear = false;  // (else a finger in the ring too stays in it)
+                        r.event = st.armed ? Event::kPinPulled : Event::kUnhooked;
+                        r.byTeeth = true;
                     }
-                } else if (toMouth > s.mouthPull) {
-                    st.armed = true;
-                    st.bitten = st.hooked = st.pullNear = false;
-                    r.event = Event::kPinPulled;
-                    r.byTeeth = true;
                 }
             }
         }
@@ -877,9 +1126,12 @@ inline Result Update(const Settings& s, const Frame& f, State& st) {
         r.bitten = st.bitten;
         r.busy[g] = true;
         // (Hooked, the trigger is the ring's till it's let go, seen or not.)
-        r.triggerTaken[o] = !st.armed && (st.hooked || (pinNear && apart <= s.pinReach + kClaimMore));
+        r.triggerTaken[o] = !st.armed && (st.hooked || atRing(kClaimMore));
         return r;
     }
+
+    if (st.toss.on && TossFrame(s, f, st, r, fresh, dt))
+        return r;
 
     // ---- Empty-handed: a take at the chest ----
     const bool takes = f.awake && !f.frozen && f.count > 0 && !f.throwPending && f.sinceThrow >= s.readyAfter;
@@ -907,6 +1159,7 @@ inline Result Update(const Settings& s, const Frame& f, State& st) {
         detail::Clear(st);
         st.holding = true;
         st.side = k;
+        st.dud = h.dud;
         r.event = Event::kTaken;
         r.side = k;
         r.pinSide = 1 - k;
@@ -1013,10 +1266,13 @@ inline Launch MakeLaunch(const Settings& s, const LaunchIn& in) {
         metres = reach;
         out.pulledIn = true;
     }
-    const float scale = in.thrown ? s.strength / (s.ratio > 0.0f ? s.ratio : 1.0f) : 1.0f;
+    const float hand = detail::Length(in.velocity);
+    const float scale = s.curve ? (hand > 1e-6f ? grenadeflight::Power(hand, in.thrown, s.throwSpeed) / hand : 1.0f)  // ("curve 1": strength, ratio and most say nothing)
+                        : in.thrown ? s.strength / (s.ratio > 0.0f ? s.ratio : 1.0f)
+                                    : 1.0f;
     float v[3] = {in.velocity[0] * scale, in.velocity[1] * scale, in.velocity[2] * scale};
     out.asked = detail::Length(v);
-    if (out.asked > s.most && out.asked > 0.0f) {
+    if (!s.curve && out.asked > s.most && out.asked > 0.0f) {
         for (float& c : v)
             c *= s.most / out.asked;
         out.capped = true;
@@ -1404,6 +1660,8 @@ inline const char* EventName(Event e) {
     case Event::kPutBack: return "put back";
     case Event::kThrown: return "thrown";
     case Event::kDropped: return "dropped";
+    case Event::kTossed: return "tossed with its pin in";
+    case Event::kCaught: return "caught";
     default: return "nothing";
     }
 }
@@ -1421,6 +1679,7 @@ inline const char* WhyWords(Why w) {
     case Why::kCountUnread: return "the game's count not read";
     case Why::kPending: return "the last throw is still with the game";
     case Why::kNotReady: return "the game's next grenade isn't ready yet";
+    case Why::kNotCaught: return "tossed with its pin in, not caught";
     default: return "";
     }
 }

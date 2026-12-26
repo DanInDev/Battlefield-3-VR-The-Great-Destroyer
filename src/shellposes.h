@@ -6,7 +6,7 @@
 // pads on its base end, the thumb's pad across from them, the ring and little fingers folded and clear. Used for a shell carried from the belly and pushed up
 // the loading port or laid into the ejection port (shellload.h); the right hand's is this flipped (handpose::Mirror, LeftToRight).
 // Fitted on the meshes offline, not from the game's own hand (the level's bare arms have another skeleton): look at build\shellgrip\basegrip_A.bmp.
-// Into the shell: the deepest the glove goes anywhere (all 23 bones' vertices) 1.00 mm (bone 15) into its outline, 0.09 into its own flat faces (2.5 the most).
+// As first fitted (the tables below are fitted again: the comments by them). Into the shell: the deepest the glove goes anywhere (all 23 bones' vertices) 1.00 mm (bone 15) into its outline, 0.09 into its own flat faces (2.5 the most).
 // The pads touch it (gap, negative in): thumb -1.0 mm, index -1.0, middle -1.0; the rest of their last parts 0.3 5.4 7.9. Along the shell from its
 // base's face the pads touch at: thumb 2.6 mm, index 10.0, middle 14.4; the thumb's touch 170 degrees round the shell from the index and middle's (180: straight across).
 // Clear of it (mm): the palm 53.7, the ring finger 22.4, the little finger 46.0; the thumb's other parts 50.7 34.4, the index's 33.1 10.4, the middle's 28.0 6.4.
@@ -26,7 +26,16 @@ namespace shellposes {
 
 // The shell's bone (draw 450's bone 0: the shell's line at x -0.0013, y -0.1026 on it, its base at z 0.049, its nose at 0.113) into the left glove's bind space
 // (3x4 rows: rotation | translation, rigid).
-constexpr float kShellInGlove[12] = {0.685538f, -0.624611f, -0.374031f, 0.456120f, -0.154214f, 0.377513f, -0.913073f, 1.117380f, 0.711517f, 0.683627f, 0.162476f, 0.297689f};
+// Fitted again on 2026-12-16 against the shell's own drawn surface and the M1014's, the shell in the air and on its way up the loading port, with the Marines'
+// glove and with Dima's hand, the left and the right (this flipped about the shell's bone's own middle, 1.3 mm off the shell's line: the right's fingers stand
+// 2.6 mm to the side of where the left's do, which the fits before hadn't seen). The right's index had been 4.4 mm in the shell, its middle finger 2.6, the
+// left's index 2.5, and from 4 cm up the port on the right's fingers were up to 12 mm in the receiver. The same pinch by the base end, the shell's direction
+// in the hand and the wrist's place at the port as they were; the shell's base 15 mm from where it was in the hand (10 out along the fingers, 12 in towards
+// the palm's plane). Nothing more than 1.3 mm into anything (points 1 mm apart over the skin's triangles and over the shell's and the gun's): carried, and from
+// the port's mouth to 56 mm up the way, the hand rolled up to 18 degrees either way about the shell. From 60 on (the shell's base at the receiver's edge) any
+// hand that stays on it is in the gun: it has to let go there or before.
+// The left's gaps to it as fitted (mm, - in): palm 50.0; thumb 47.9 34.1 0.5; index 23.7 6.6 1.0; middle 26.6 -0.1 0.5; ring 28.4 21.6 24.4; little 44.7 42.5 45.5.
+constexpr float kShellInGlove[12] = {0.63721f, -0.67385f, -0.37403f, 0.45957f, -0.12572f, 0.38793f, -0.91307f, 1.12433f, 0.76037f, 0.62884f, 0.16248f, 0.30302f};
 
 // Fitted again for the new hand (the glove's own width, the fingers whole) 2026-12-09 by tools\basegrip.cpp refit (on its outline), from this table
 // as fitted on the old glove (1.15 wide, the fingers at 0.88; tools/refit.h): drawn whole, each finger that went further in or off what it touched
@@ -36,29 +45,29 @@ constexpr float kShellInGlove[12] = {0.685538f, -0.624611f, -0.374031f, 0.456120
 // Each left glove bone (0-22) (bind space -> glove space): the fitted pinch, as handpose::PoseJoints gave it at width 1.15, fitted again for the new
 // hand above.
 constexpr float kFingers[23][12] = {
-    {1.000000f, -0.000001f, -0.000000f, -0.000000f, -0.000000f, 1.000000f, 0.000000f, -0.000000f, -0.000000f, 0.000001f, 1.000000f, -0.000000f},
-    {1.000000f, -0.000000f, 0.000000f, -0.000000f, -0.000000f, 1.000000f, 0.000000f, -0.000000f, 0.000000f, 0.000000f, 1.000000f, -0.000000f},
-    {-0.088978f, -0.943866f, 0.318083f, 1.468903f, 0.277666f, -0.330195f, -0.902137f, 1.524789f, 0.956538f, 0.008051f, 0.291463f, -0.333338f},
-    {-0.183866f, -0.195027f, -0.963409f, 1.074921f, -0.688386f, -0.674084f, 0.267836f, 2.078909f, -0.701655f, 0.712443f, -0.010312f, -0.134278f},
-    {1.000000f, -0.000001f, -0.000000f, -0.000000f, -0.000000f, 1.000000f, 0.000000f, -0.000000f, -0.000000f, 0.000001f, 1.000000f, -0.000000f},
-    {1.000000f, -0.000001f, -0.000000f, -0.000000f, -0.000000f, 1.000000f, 0.000000f, -0.000000f, -0.000000f, 0.000001f, 1.000000f, -0.000000f},
-    {1.000000f, -0.000000f, 0.000000f, -0.000000f, -0.000000f, 1.000000f, 0.000000f, -0.000000f, 0.000000f, 0.000000f, 1.000000f, -0.000000f},
-    {0.643071f, 0.516247f, -0.565638f, -0.228205f, -0.760997f, 0.513436f, -0.396570f, 1.047720f, 0.085692f, 0.685473f, 0.723039f, -0.727613f},
-    {1.000000f, -0.000000f, 0.000000f, -0.000000f, -0.000000f, 1.000000f, 0.000000f, -0.000000f, 0.000000f, 0.000000f, 1.000000f, -0.000000f},
-    {0.644430f, 0.557858f, -0.522976f, -0.288688f, -0.762952f, 0.514820f, -0.390980f, 1.041960f, 0.051127f, 0.650965f, 0.757384f, -0.680634f},
-    {-0.176970f, -0.223879f, -0.958415f, 1.120442f, -0.683969f, -0.672245f, 0.283326f, 2.058711f, -0.707720f, 0.705667f, -0.034160f, -0.093240f},
-    {0.736746f, 0.462223f, -0.493512f, -0.242979f, -0.665283f, 0.625968f, -0.406894f, 0.864134f, 0.120847f, 0.628104f, 0.768690f, -0.693895f},
-    {1.000000f, -0.000000f, 0.000000f, -0.000000f, -0.000000f, 1.000000f, 0.000000f, -0.000000f, 0.000000f, 0.000000f, 1.000000f, -0.000000f},
-    {0.694971f, 0.484051f, -0.531704f, -0.242935f, -0.711666f, 0.568664f, -0.412495f, 0.945076f, 0.102693f, 0.665069f, 0.739689f, -0.720348f},
-    {1.000000f, -0.000000f, 0.000000f, -0.000000f, -0.000000f, 1.000000f, 0.000000f, -0.000000f, 0.000000f, 0.000000f, 1.000000f, -0.000000f},
-    {0.570082f, 0.573415f, -0.588388f, -0.245028f, -0.821393f, 0.413366f, -0.392991f, 1.183422f, 0.017874f, 0.707336f, 0.706652f, -0.707676f},
-    {0.062997f, 0.236110f, -0.969681f, 0.481160f, -0.935310f, -0.324999f, -0.139899f, 1.956091f, -0.348177f, 0.915768f, 0.200360f, -0.604205f},
-    {0.006990f, -0.977011f, -0.213021f, 1.599544f, 0.358722f, 0.201298f, -0.911469f, 0.904788f, 0.933408f, -0.070045f, 0.351886f, -0.252453f},
-    {0.161890f, -0.632281f, -0.757621f, 1.261067f, 0.371347f, 0.750348f, -0.546861f, 0.202911f, 0.914261f, -0.192811f, 0.356274f, -0.106867f},
-    {0.597729f, 0.569073f, -0.564690f, -0.263130f, -0.801103f, 0.451094f, -0.393380f, 1.132026f, 0.030866f, 0.687511f, 0.725518f, -0.699618f},
-    {0.080564f, 0.230676f, -0.969689f, 0.498297f, -0.939876f, -0.306339f, -0.150961f, 1.942758f, -0.331877f, 0.923552f, 0.192126f, -0.601161f},
-    {0.592940f, 0.523565f, -0.611801f, -0.194961f, -0.802774f, 0.443837f, -0.398200f, 1.145841f, 0.063057f, 0.727248f, 0.683473f, -0.748391f},
-    {0.564077f, 0.525231f, -0.637141f, -0.172704f, -0.824283f, 0.403715f, -0.396953f, 1.200044f, 0.048730f, 0.749097f, 0.660667f, -0.756462f},
+    {1.00000f, -0.00000f, -0.00000f, -0.00000f, -0.00000f, 1.00000f, 0.00000f, -0.00000f, -0.00000f, 0.00000f, 1.00000f, -0.00000f},
+    {1.00000f, -0.00000f, 0.00000f, -0.00000f, -0.00000f, 1.00000f, 0.00000f, -0.00000f, 0.00000f, 0.00000f, 1.00000f, -0.00000f},
+    {0.07577f, -0.93288f, 0.35211f, 1.37931f, 0.47075f, -0.27783f, -0.83737f, 1.36114f, 0.87900f, 0.22920f, 0.41810f, -0.56617f},
+    {-0.13503f, -0.10382f, -0.98539f, 0.96078f, -0.71471f, -0.67860f, 0.16943f, 2.11929f, -0.68627f, 0.72714f, 0.01743f, -0.16313f},
+    {1.00000f, -0.00000f, -0.00000f, -0.00000f, -0.00000f, 1.00000f, 0.00000f, -0.00000f, -0.00000f, 0.00000f, 1.00000f, -0.00000f},
+    {1.00000f, -0.00000f, -0.00000f, -0.00000f, -0.00000f, 1.00000f, 0.00000f, -0.00000f, -0.00000f, 0.00000f, 1.00000f, -0.00000f},
+    {1.00000f, -0.00000f, 0.00000f, -0.00000f, -0.00000f, 1.00000f, 0.00000f, -0.00000f, 0.00000f, 0.00000f, 1.00000f, -0.00000f},
+    {0.56614f, 0.48652f, -0.66542f, -0.12922f, -0.82430f, 0.33771f, -0.45441f, 1.28800f, 0.00365f, 0.80576f, 0.59222f, -0.78165f},
+    {1.00000f, -0.00000f, 0.00000f, -0.00000f, -0.00000f, 1.00000f, 0.00000f, -0.00000f, 0.00000f, 0.00000f, 1.00000f, -0.00000f},
+    {0.92264f, 0.29764f, -0.24527f, -0.22313f, -0.38440f, 0.76129f, -0.52218f, 0.60026f, 0.03130f, 0.57607f, 0.81680f, -0.60270f},
+    {-0.11730f, -0.12192f, -0.98559f, 0.98843f, -0.71819f, -0.67503f, 0.16897f, 2.10776f, -0.68589f, 0.72766f, -0.00839f, -0.13651f},
+    {0.76020f, 0.43432f, -0.48317f, -0.22840f, -0.64282f, 0.61070f, -0.46242f, 0.87981f, 0.09423f, 0.66212f, 0.74344f, -0.71008f},
+    {1.00000f, -0.00000f, 0.00000f, -0.00000f, -0.00000f, 1.00000f, 0.00000f, -0.00000f, 0.00000f, 0.00000f, 1.00000f, -0.00000f},
+    {0.77608f, 0.43929f, -0.45246f, -0.25625f, -0.62378f, 0.64023f, -0.44834f, 0.82558f, 0.09273f, 0.63018f, 0.77089f, -0.68337f},
+    {1.00000f, -0.00000f, 0.00000f, -0.00000f, -0.00000f, 1.00000f, 0.00000f, -0.00000f, 0.00000f, 0.00000f, 1.00000f, -0.00000f},
+    {0.55036f, 0.53412f, -0.64173f, -0.15480f, -0.80405f, 0.13198f, -0.57973f, 1.52134f, -0.22495f, 0.83504f, 0.50210f, -0.64629f},
+    {0.15246f, 0.30132f, -0.94126f, 0.35835f, -0.93097f, -0.27589f, -0.23912f, 1.92266f, -0.33173f, 0.91274f, 0.23846f, -0.61762f},
+    {0.09345f, -0.99532f, -0.02397f, 1.53880f, 0.41512f, 0.06084f, -0.90771f, 1.03472f, 0.90495f, 0.07488f, 0.41887f, -0.40944f},
+    {0.28048f, -0.69788f, -0.65899f, 1.25775f, 0.50266f, 0.69167f, -0.51855f, 0.19910f, 0.81771f, -0.18582f, 0.54480f, -0.10370f},
+    {0.69265f, 0.50370f, -0.51625f, -0.24044f, -0.71126f, 0.35817f, -0.60483f, 1.23631f, -0.11975f, 0.78613f, 0.60635f, -0.68500f},
+    {0.19779f, 0.30799f, -0.93060f, 0.34061f, -0.93461f, -0.22706f, -0.27378f, 1.88532f, -0.29562f, 0.92390f, 0.24294f, -0.63699f},
+    {0.58885f, 0.48595f, -0.64585f, -0.14683f, -0.80805f, 0.37165f, -0.45710f, 1.24344f, 0.01790f, 0.79103f, 0.61151f, -0.77934f},
+    {0.51037f, 0.48334f, -0.71127f, -0.07983f, -0.85930f, 0.25449f, -0.44366f, 1.39220f, -0.03342f, 0.83762f, 0.54523f, -0.77944f},
 };
 
 }  // namespace shellposes

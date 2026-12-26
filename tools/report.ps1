@@ -16,6 +16,10 @@ $repRoot = Split-Path $PSScriptRoot
 $repBuild = Join-Path $repRoot 'build'
 $repFile = Join-Path $repRoot 'BF3 VR report.txt'
 
+# The verdict at the report's top and the EA app's harmless lines (tools\startwatch.ps1): a report is made without them if it isn't there.
+$repWatch = Join-Path $PSScriptRoot 'startwatch.ps1'
+try { if (Test-Path -LiteralPath $repWatch) { . $repWatch } } catch {}
+
 # Private details out of a line (review of 2026-11-18: a public post must carry none). The line is read decoded first (URL-encoded
 # %5C and %3D, JSON's \\ and \"), so nothing hides behind an encoding. Then out: the names (the Windows user's, the PC's, the profile
 # folder's, the account's full name and its words), the user's folder, e-mail and IP addresses, sign-in codes and tokens in any
@@ -118,6 +122,15 @@ function RepSoundsIn([string]$dir) {
 # Where they are, in the report's words.
 function RepSoundsWhere([int]$inMod, [int]$inUser) {
     if (-not $inUser) { 'build\sounds' } elseif (-not $inMod) { '%LOCALAPPDATA%\BF3 VR\sounds, the Windows user''s own folder' } else { "$inMod in build\sounds, $inUser in %LOCALAPPDATA%\BF3 VR\sounds" }
+}
+# What the mod said of its sounds in its launch report, the last such line; '' when it said nothing.
+function RepSoundsSaid([string]$launchLog) {
+    try {
+        $stream = [IO.File]::Open($launchLog, 'Open', 'Read', 'ReadWrite, Delete')
+        try { $text = (New-Object IO.StreamReader $stream, ([Text.Encoding]::UTF8)).ReadToEnd() } finally { $stream.Dispose() }
+        $found = [regex]::Matches($text, "(?m)the mod's sounds: \d+ of \d+ ready[^\r\n]*")
+        if ($found.Count) { $found[$found.Count - 1].Value.Trim() } else { '' }
+    } catch { '' }
 }
 # A program file's kind from its header (the machine it's built for): '32-bit', '64-bit', ..., or why it can't be told.
 function RepBits([string]$path) {
@@ -233,12 +246,29 @@ function MakeReport([string]$why, [string]$note = '') {
     if ($note) { RepAdd $note }
     RepAdd 'Send this whole file when asking for help. Private details are taken out: the Windows user and PC names, e-mail addresses, account and session ids, tokens.'
 
+    # In short, first: whether the last start had the mod in it, how the game ended, whether Steam waits for a click (a player's report, 2026-12-19: 900
+    # lines, and that Steam waited stood in two of them).
+    if (Get-Command StartVerdict -ErrorAction SilentlyContinue) {
+        RepSection 'In short'
+        RepTry {
+            $repSteam = [string](Get-ItemProperty 'HKCU:\Software\Valve\Steam' -ErrorAction SilentlyContinue).SteamPath -replace '/', '\'
+            $repBack = $now.AddDays(-7)
+            $repCrashes = @()
+            try {
+                $repCrashes = @(Get-WinEvent -FilterHashtable @{ LogName = 'Application'; Id = 1000, 1002; StartTime = $repBack } -ErrorAction Stop | Where-Object { $_.Message -match '(?i)\bbf3\.exe' } |
+                    ForEach-Object { New-Object PSObject -Property @{ Time = $_.TimeCreated; Id = $_.Id } })
+            } catch { if ($_.FullyQualifiedErrorId -notmatch '^NoMatchingEventsFound') { $repBack = $null } }
+            foreach ($line in @(StartVerdict @{ Build = $repBuild; SteamLog = (RepJoin $repSteam 'logs\console_log.txt'); SteamRuns = [bool](Get-Process steam -ErrorAction SilentlyContinue)
+                                                GameRuns = [bool](Get-Process bf3 -ErrorAction SilentlyContinue); Crashes = $repCrashes; CrashesFrom = $repBack; Now = $now })) { RepAdd $line }
+        } 'the last start'
+    }
+
     RepSection 'The mod'
     RepTry {
         $ver = Join-Path $repRoot 'VERSION'
         RepAdd $(if (Test-Path -LiteralPath $ver) { '  Version: ' + ((Get-Content -LiteralPath $ver -TotalCount 3) -join ' ') } else { '  Version: no VERSION file (a build from the source)' })
         RepAdd "  Folder: $repRoot"
-        foreach ($f in 'injector.exe', 'bf3vr.dll', 'gamesounds.exe', 'gunshape.exe') {
+        foreach ($f in 'injector.exe', 'bf3vr.dll') {
             $p = Join-Path $repBuild $f
             if (Test-Path -LiteralPath $p) {
                 $i = Get-Item -LiteralPath $p
@@ -263,28 +293,11 @@ function MakeReport([string]$why, [string]$note = '') {
         $repInMod = @(RepSoundsIn (Join-Path $repBuild 'sounds'))
         $repInUser = @(RepSoundsIn $repUserSounds)
         $repWavs = @(@($repInMod) + @($repInUser) | Select-Object -Unique)
-        # Which of this version's sounds aren't there (a new gun's, after an update in place): gamesounds.exe lists every one the mod plays
-        # (--list: at once, the game not read); the launcher and the mod make the missing ones at the next start.
-        $repPlays = @()
-        try {
-            $repCut = New-Object Diagnostics.ProcessStartInfo
-            $repCut.FileName = Join-Path $repBuild 'gamesounds.exe'
-            $repCut.Arguments = '--list'
-            $repCut.WorkingDirectory = $repBuild
-            $repCut.UseShellExecute = $false
-            $repCut.CreateNoWindow = $true
-            $repCut.RedirectStandardOutput = $true
-            $repLister = [Diagnostics.Process]::Start($repCut)
-            $repListed = $repLister.StandardOutput.ReadToEndAsync()
-            if (-not $repLister.WaitForExit(10000)) { try { $repLister.Kill() } catch {} }
-            elseif ($repLister.ExitCode -eq 0) {
-                $repNames = @($repListed.Result -split "`r?`n" | ForEach-Object { $_.Trim() } | Where-Object { $_ })
-                if ($repNames.Count -and -not @($repNames | Where-Object { $_ -notmatch '^[a-z0-9_-]{1,63}$' }).Count) { $repPlays = $repNames }
-            }
-        } catch {}
-        $repGone = @($repPlays | Where-Object { $repWavs -notcontains $_ })
-        RepAdd ("  Sounds made: {0} ({1}){2}" -f $repWavs.Count, (RepSoundsWhere $repInMod.Count $repInUser.Count),
-                $(if (-not $repPlays.Count) { '' } elseif ($repGone.Count) { "; this version plays $($repPlays.Count), NOT THERE: $($repGone -join ', ') (made at the next start from the game's own files)" } else { "; all $($repPlays.Count) this version plays are there" }))
+        # What the mod itself said of its sounds in the last start: it makes them from the game's own files as it starts (src\soundmake.h).
+        $repSaid = RepSoundsSaid (Join-Path $repBuild 'launch.log')
+        if (-not $repSaid -and ($repSaid = RepSoundsSaid (Join-Path $repBuild 'launch.prev.log'))) { $repSaid += ' (the start before it)' }
+        RepAdd ('  Sounds, the last start: ' + $(if ($repSaid) { $repSaid } else { 'nothing said of them in build\launch.log (the game not started with this version yet, or closed within seconds)' }))
+        RepAdd ("  Sounds kept for the next start: {0} ({1})" -f $repWavs.Count, (RepSoundsWhere $repInMod.Count $repInUser.Count))
         $rt = Join-Path $repBuild 'runtime.txt'
         if (Test-Path -LiteralPath $rt) {
             RepAdd ("  build\runtime.txt: {0} (written {1:yyyy-MM-dd HH:mm})" -f ((Get-Content -LiteralPath $rt | Where-Object { $_ -notmatch '^\s*#' }) -join ' '), (Get-Item -LiteralPath $rt).LastWriteTime)
@@ -517,8 +530,9 @@ function MakeReport([string]$why, [string]$note = '') {
         # word right after the log's time, so "localhost:" inside another line isn't one; its once-a-second line comes once, with its count. Use,
         # Use grips, Use test: a scripted prompt by a hand's grip (the prompt the game shows, the grip's squeeze, the use asked and made, or why not),
         # word right after the log's time alike. Interact: what each click of a hand came to (a prompt's use, the use key tapped, or why nothing), its word
-        # right after the log's time too.)
-        $keys = '(?i)Held gun|Ammo: the gun in (hand|the hands)|Ammo: the soldier''s slots|Free hands|Hands: draws placed|Holster:|\] Host: |\] Use( grips| test)?: |\] Interact: |Weapon: bones|Swapchains|Window: fitted|Render FOV|Display FOV|the player''s own view|FOV: source|Mode -> |Controllers: |Tracking: |Bare arms: (allowed|off|on)|Arms: |Recoil: (on|the gun)|Pickups?: |Magazine: in a hand but not drawn|a new soldier stands|stands the soldier up|Keys: |Aim: (no look angles|the look angles|the search took|the view steered|mouse aim|the scripted moment|trying the last|firing with the gun|the reach read)|QTE: .*(in play|holds something)|QTE fight: .*outside|Scope view: (held back|the frame|with it on, under 60)|OpenXR (check|loader): |CRASH|PROBLEM|didn''t|refused|not known|unknown gun'
+        # right after the log's time too. Eyes: how far apart in direction the headset's two eyes look, and each one's field of view (a Pimax player's two
+        # pictures, 2026-12-15: whether its screens are angled was only on this line, which the report left out), right after the log's time too.)
+        $keys = '(?i)Held gun|Ammo: the gun in (hand|the hands)|Ammo: the soldier''s slots|Free hands|Hands: draws placed|Holster:|\] Host: |\] Use( grips| test)?: |\] Interact: |\] Eyes: |Weapon: bones|Swapchains|Window: fitted|Render FOV|Display FOV|the player''s own view|FOV: source|Mode -> |Controllers: |Tracking: |Bare arms: (allowed|off|on)|Arms: |Recoil: (on|the gun)|Pickups?: |Level fix: |Untracked: |Far detail: |Pouch shade: |Magazine: in a hand but not drawn|a new soldier stands|stands the soldier up|Keys: |Aim: (no look angles|the look angles|the search took|the view steered|mouse aim|the scripted moment|trying the last|firing with the gun|the reach read)|QTE: .*(in play|holds something)|QTE fight: .*outside|Scope view: (held back|the frame|with it on, under 60)|OpenXR (check|loader): |CRASH|PROBLEM|didn''t|refused|not known|unknown gun'
         $last = @{}
         $hits = @(Select-String -LiteralPath $mlog -Pattern $keys -Encoding UTF8 -ErrorAction Stop | ForEach-Object { $_.Line })
         # A line that repeats every second (with numbers changing) is kept once, its last time, with how many times it came. (The count in its
@@ -551,8 +565,9 @@ function MakeReport([string]$why, [string]$note = '') {
     # (Its log in the Windows user's own folder when build\ couldn't be written.)
     $repMakerLog = Join-Path $repBuild 'gamesounds.log'
     if (-not (Test-Path -LiteralPath $repMakerLog) -and $repUserRoot -and (Test-Path -LiteralPath (Join-Path $repUserRoot 'gamesounds.log'))) { $repMakerLog = Join-Path $repUserRoot 'gamesounds.log' }
-    RepLog 'The sound maker (build\gamesounds.log): its end' $repMakerLog 0 15
-    RepLog 'The gun shape maker (build\guns\gunshape.log): its last run''s end' (Join-Path $repBuild 'guns\gunshape.log') 0 15
+    if (Test-Path -LiteralPath $repMakerLog) { RepLog 'An older version''s sound maker (build\gamesounds.log): its end' $repMakerLog 0 15 }
+    $repShapeLog = Join-Path $repBuild 'guns\gunshape.log'
+    if (Test-Path -LiteralPath $repShapeLog) { RepLog 'An older version''s gun shape maker (build\guns\gunshape.log): its last run''s end' $repShapeLog 0 15 }
 
     RepSection 'Steam''s own log: its lines about Battlefield 3 (logs\console_log.txt)'
     RepTry {
@@ -576,9 +591,17 @@ function MakeReport([string]$why, [string]$note = '') {
                 # launch's own lines out of the last 50: a player's second report, 2026-11-18. Those are left out.)
                 $noise = '(?i)\[CloudSync\] New file added|Skipping license request|requestLicenseRefresh|launchInfo for license refresh|evaluateLicenseRefresh|LicenseManager::requestLicense|No bundled OOA|suppressed by another offerId|fixParentChildRelationships|fillCatalogLocalUninstall|reconcileContentInstallInfo|getBaseSlug|fillLocalInstallProperties|Entitlement data (changed|loaded)|Reconciling content|handleEntitlementDataLoaded|entitlement store loaded|refreshEntitlements|reloadEntitlements|auto-refresh'
                 $hits = @(Select-String -LiteralPath $p -Pattern '(?i)error|fail|denied|exception|crash|launch|1238820|bf3|battlefield 3|terminat|proxied|ProcessCoordinator' -Encoding UTF8 -ErrorAction SilentlyContinue |
-                    Where-Object { $_.Line -notmatch $noise } | Select-Object -Last 60)
+                    Where-Object { $_.Line -notmatch $noise })
+                # (Its errors that mean nothing, once and marked so, instead of among the others.)
+                $harmless = @()
+                if (Get-Command EaHarmless -ErrorAction SilentlyContinue) {
+                    $harmless = @($hits | ForEach-Object { EaHarmless $_.Line } | Where-Object { $_ })
+                    $hits = @($hits | Where-Object { -not (EaHarmless $_.Line) })
+                }
+                $hits = @($hits | Select-Object -Last 60)
                 if (-not $hits.Count) { RepAdd '  none' }
                 foreach ($h in $hits) { RepAdd ('  ' + $h.Line) 400 }
+                if ($harmless.Count) { RepAdd (EaHarmlessSays $harmless) }
             }
         }
     } 'the EA app''s logs'
