@@ -569,7 +569,8 @@ inline float GunSpeed(float off) {
     const float a = std::fabs(Finite(off));
     return a <= kGunThere ? 0.0f : std::copysign(kGunLeast + (1.0f - kGunLeast) * std::min(1.0f, a / kGunFull), off);
 }
-inline void StepPointed(Pointed& p, const Hand& hand, const Grip& grip, bool fresh, bool known, Aim gun, float& right, float& up) {
+// around: the gun turns all the way round, so the short way may lead behind; else it goes back through the front, never to its stop and on against it.
+inline void StepPointed(Pointed& p, const Hand& hand, const Grip& grip, bool fresh, bool known, Aim gun, bool around, float& right, float& up) {
     right = up = 0.0f;
     if (!grip.closed) {
         p.held = false;
@@ -580,7 +581,8 @@ inline void StepPointed(Pointed& p, const Hand& hand, const Grip& grip, bool fre
         p.held = true, p.hand = now, p.gun = gun;
     if (!p.held || !known || std::fabs(now.up) >= kGunUpMost)
         return;  // (not known this moment: the gun rests)
-    right = GunSpeed(Wrap(p.gun.right + now.right - p.hand.right - gun.right));
+    const float to = Wrap(p.gun.right + now.right - p.hand.right);
+    right = GunSpeed(around ? Wrap(to - gun.right) : to - gun.right);
     up = GunSpeed(p.gun.up + now.up - p.hand.up - gun.up);
 }
 
@@ -750,7 +752,7 @@ inline Out Step(State& s, Kind kind, const Input& in) {
         // The hand whose grip closes on the gun points it; the right one when both do. The right thumb turns it too.
         float right[2], up[2];
         for (int h = 0; h < 2; ++h) {
-            StepPointed(s.gun[h], in.hand[h], s.grip[h], fresh[h], in.gunKnown, in.gun, right[h], up[h]);
+            StepPointed(s.gun[h], in.hand[h], s.grip[h], fresh[h], in.gunKnown, in.gun, true, right[h], up[h]);
             holds[h] = s.gun[h].held;
         }
         const int h = holds[1] || !holds[0] ? 1 : 0;
@@ -764,12 +766,17 @@ inline Out Step(State& s, Kind kind, const Input& in) {
         // The gun goes where he looks, as with a helmet sight; while a hand holds it, where that hand points, and the eyes are free.
         float right[2], up[2];
         for (int h = 0; h < 2; ++h) {
-            StepPointed(s.gun[h], in.hand[h], s.grip[h], fresh[h], in.gunKnown, in.gun, right[h], up[h]);
+            StepPointed(s.gun[h], in.hand[h], s.grip[h], fresh[h], in.gunKnown, in.gun, false, right[h], up[h]);
             holds[h] = s.gun[h].held;
         }
         const int h = holds[1] || !holds[0] ? 1 : 0;
-        if (!holds[h] && in.lookKnown && in.gunKnown && std::fabs(in.look.up) < kGunUpMost)
-            right[h] = GunSpeed(Wrap(in.look.right - in.gun.right)), up[h] = GunSpeed(in.look.up - in.gun.up);
+        if (!holds[h] && in.lookKnown && in.gunKnown) {
+            // (Not Wrap: from its stop on one side to a look at the other the short way lies behind, where the gun can't go. Looking steeper than it is led,
+            // it still turns with him, but not straight down, where "aside" means nothing.)
+            up[h] = GunSpeed(std::clamp(in.look.up, -kGunUpMost, kGunUpMost) - in.gun.up);
+            if (std::fabs(in.look.up) < 85.0f * kDeg)
+                right[h] = GunSpeed(in.look.right - in.gun.right);
+        }
         out.leftX = out.leftY = 0.0f;
         out.rightX = in.gunKnown ? right[h] - Finite(in.slide.right) / kChinSpeed : 0.0f;
         out.rightY = in.gunKnown ? up[h] - Finite(in.slide.up) / kChinSpeed : 0.0f;

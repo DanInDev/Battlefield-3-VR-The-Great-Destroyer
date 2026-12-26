@@ -407,6 +407,23 @@ void Frame() {
                 Log("Cockpit: the vehicle's own direction can't be read or isn't where the game's camera looks: the picture stays with the game's camera (said once a run)");
             }
         }
+        // A helicopter's gunner whose helicopter's direction can't be read has no gun to lead (cockpit.h): after a second his seat is as before, till he leaves it.
+        {
+            static ULONGLONG s_since = 0;
+            static bool s_without = false;
+            if (kind != cockpit::Kind::kHelmet)
+                s_since = 0, s_without = false;
+            else if (g_haveHull)
+                s_since = at;
+            else if (!s_since)
+                s_since = at;
+            else if (!s_without && at - s_since > 1000) {
+                s_without = true;
+                Log("Cockpit: the helicopter's own direction can't be read: this gunner's seat aims as before");
+            }
+            if (s_without)
+                kind = cockpit::Kind::kNone;
+        }
         g_hullParts.store(hullParts, std::memory_order_relaxed);
         g_cockpit.store(kind, std::memory_order_relaxed);
     }
