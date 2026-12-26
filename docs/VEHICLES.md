@@ -27,6 +27,7 @@ The plan for driving, flying and gunning in VR, what is built, and what has to b
 | Helicopter | Right hand the stick (pitch and roll), left hand the collective, which stays where it is left. The left thumb sideways is the pedals. Right trigger fires |
 | Jet | Right hand the stick, left hand the throttle, which stays where it is left. The left thumb sideways is the rudder. Right trigger fires |
 | Tank, IFV, AA driver | You sit in the turret with the game's sight box standing still before you. The right hand closes on a gunner's grip: tipped to a side it turns the turret, tipped back it lifts the gun, the further the faster. The left thumb drives, the right trigger fires (#142) |
+| A jeep's roof gun (Growler, VDV Buggy) | The jeep stands solid around you and turns with the road; swinging the gun turns only the gun. Close the right hand and point: the gun swings to where the hand points, 73 degrees a second at the most. Right trigger fires (#145) |
 | Every other seat | As before |
 
 **With the cockpit off** the seats look and aim as before, but on a server the driver's thumbstick now reaches the game as a controller: throttle
@@ -51,6 +52,8 @@ an ordinary controller's input: the mod writes nothing into the vehicle.
 | Helicopter's picture in the air | the cabin stands at the same place level, 33 degrees nose down and banked, the head turned 30 degrees too; the world tips. Before the last fix the cabin slid out of view as the nose dropped: the game's weapon camera was given the walker's turn, which takes the pitch out (`viewturn::LocalOf`) |
 | Tank (M1 Abrams, `tools/scenarios/tankgrip.txt`) | 12 of 12: the grip turns the turret and lifts and lowers the gun, the thumb drives, the trigger fires with the grip held, the left menu button is the scoreboard. The sight box stands at the same place with the gun up and down |
 | Anti-air (LAV-AD) | the grip turns the turret and lifts the gun, the sight box stands still |
+| Roof gun (`tools/scenarios/roofgun.txt`) | 8 of 8: the hand turned 30 degrees and lifted 10, the gun came to rest within 0.4 degrees of both; the picture stood still meanwhile |
+| Roof gun, the jeep driven round a curve by VR_Stand | the picture turned with the jeep, about 90 degrees over 18 m; with the cockpit off it keeps its direction in the world and the jeep turns under you |
 | Looking aside in either | the game's sight box has no side walls: past its edge the outside shows |
 
 The wheel's first few degrees do little: that is the game's own steering curve, on top of the exact stick it is given.
@@ -70,12 +73,8 @@ Still to measure:
 
 ## Later, in this order
 
-1. **Gunners in the open** (a jeep's roof gun). The hand aims the gun and the picture is fixed to the hull, so turning the gun does
-   not turn the world. The vehicle's own place is known now ([vehicle-parts.md](research/vehicle-parts.md)). The laws for the
-   campaign's .50s (`mountgun.h`) turn the hand's aim into the game's. Not for a tank: its closed sight box turns with the turret,
-   so a picture fixed to the hull would swing it off the face.
-2. **The hands on the drawn controls.** The gloves close on the vehicle's real wheel and stick, once their places are measured.
-3. **Dials and sights:** the vehicle's HUD at a readable distance in the cabin, not on the face.
-4. **Getting in and out by hand:** the door or the grab handle instead of a held key.
-5. **Comfort choices:** a level horizon and a darkened edge, both off unless chosen.
-6. **The rest:** the helicopter's gunner, the TOW and Kornet, the anti-air guns, the boats.
+1. **The hands on the drawn controls.** The gloves close on the vehicle's real wheel and stick, once their places are measured.
+2. **Dials and sights:** the vehicle's HUD at a readable distance in the cabin, not on the face.
+3. **Getting in and out by hand:** the door or the grab handle instead of a held key.
+4. **Comfort choices:** a level horizon and a darkened edge, both off unless chosen.
+5. **The rest:** the helicopter's gunner, the TOW and Kornet, the anti-air guns, the boats.
