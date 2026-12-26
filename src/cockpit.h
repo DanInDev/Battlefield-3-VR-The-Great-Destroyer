@@ -110,6 +110,17 @@ inline constexpr Named kNames[] = {
 
 // A transport helicopter's door guns, its second and third seat (the Venom's seen 2026-12-26; the Ka-60's taken to be the same).
 inline bool DoorGun(const char* name, int entry) { return name && (entry == 1 || entry == 2) && (Has(name, "venom") || Has(name, "ka-60") || Has(name, "ka60")); }
+// The gun on the roof of armour worked from a screen inside, its second seat: the picture turns with the gun, as a turret's (the M1 Abrams', the LAV-25's, the
+// armoured Humvee's and the Vodnik's seen 2026-12-26, #159; the others taken to be the same). Not the campaign's own builds ("spec"): its Humvee's gunner
+// stands at a real gun, mountgun.h's.
+inline bool RoofScreen(const char* name, int entry) {
+    if (!name || entry != 1 || Has(name, "spec") || Has(name, "hmg"))
+        return false;
+    for (const char* part : {"m1a2", "m1abrams", "t90", "t-90", "lav25", "bmp2", "bmp-2", "btr90", "btr-90", "humveearmored", "vodnik"})
+        if (Has(name, part))
+            return true;
+    return false;
+}
 // controls: he controls the vehicle he sits in (seatread::Seat::controls); entry 0 the driver.
 inline Kind KindOf(const char* name, int entry, bool controls) {
     if (!name || !controls)
@@ -121,7 +132,7 @@ inline Kind KindOf(const char* name, int entry, bool controls) {
     // An attack helicopter's second seat: the gun under its nose (the Mi-28's seen 2026-12-26, #155; the AH-1Z's taken to be the same).
     if (entry == 1)
         return Has(name, "growler") || Has(name, "vdv") || Has(name, "rhib")     ? Kind::kGunner
-               : Has(name, "aav")                                                 ? Kind::kLauncher
+               : Has(name, "aav") || RoofScreen(name, entry)                      ? Kind::kLauncher
                : Has(name, "ah1z") || Has(name, "mi28") || Has(name, "mi-28") ? Kind::kHelmet
                                                                                  : Kind::kNone;
     if (entry != 0)
