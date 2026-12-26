@@ -679,6 +679,13 @@ float HeadYaw() {
     return g_headYaw;
 }
 
+void SeatBody(const XrPosef& head, float yaw) {
+    const XrVector3f n = Rotate(head.orientation, {kNeck[0], kNeck[1], kNeck[2]});
+    g_neck[0] = head.position.x + n.x, g_neck[1] = head.position.y + n.y, g_neck[2] = head.position.z + n.z;
+    g_bodyYaw = Wrap(yaw);
+    g_haveBody = true;
+}
+
 bool BodyFrame(float neck[3], float& yaw) {
     if (!g_haveBody)
         return false;
