@@ -9,8 +9,12 @@ bench key 1
 wait 2
 sim 0 head 0 0 0 0 0 0
 sim 0 left squeeze 0
+# the rifle taken from its sling, and held
 sim 0 right squeeze 0
-sim 0 right 0.15 -0.25 -0.4 0 0 0
+sim 0 right 0.10 -0.50 -0.12 0 -20 0 over 0.5
+sim 0.8 right squeeze 1 over 0.1
+sim 1.1 right 0.15 -0.25 -0.4 0 0 0 over 0.4
+wait 3
 rcon bfvr.sync stand beside me venom
 wait 3
 rcon bfvr.sync stand seat 3 me venom
@@ -26,9 +30,10 @@ wait 3
 mark
 log 3 Cockpit: the game's aim -(24|25|26) right, (9|10|11) up of the vehicle's ahead
 sim 0 save ride_left
-sim 0 right 0.22 -0.75 0 0 -60 0 over 0.5
-sim 0.8 right squeeze 1 over 0.1
-sim 1.1 right 0.12 -0.20 -0.45 -20 -5 0 over 0.5
+sim 0 right squeeze 0
+sim 1.0 right 0.22 -0.75 0 0 -60 0 over 0.5
+sim 1.8 right squeeze 1 over 0.1
+sim 2.1 right 0.12 -0.20 -0.45 -20 -5 0 over 0.5
 log 4 (Hip: the sidearm taken from the hip into the right hand|Together draw: the sidearm \(right hip\): switched)
 wait 6
 mark
