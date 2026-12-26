@@ -503,7 +503,7 @@ struct WheelConfig {
     bool measured = false;           // the drawn wheel's own: it stays there, wherever on its rim the hands hold it
 };
 // The drawn wheels, from both eyes' pictures of each driver's seat (2026-12-26, #162: a ring fitted to the rim, to some 5 pixels of 2900, about a
-// centimetre): the middle from the driver's eye, and the rake. Their rims are 16 to 19 cm out.
+// centimetre): the middle from the driver's eye, and the rake. Their rims are 16 to 22 cm out.
 struct WheelPlace {
     const char* part;
     V centre;
@@ -513,6 +513,8 @@ inline constexpr WheelPlace kWheels[] = {
     {"growler", {0.08f, -0.47f, -0.29f}, 17.0f * kDeg},
     {"vdv", {0.01f, -0.32f, -0.28f}, 31.0f * kDeg},
     {"rhib", {0.00f, -0.60f, -0.20f}, 28.0f * kDeg},
+    {"humvee", {0.00f, -0.41f, -0.19f}, 19.0f * kDeg}, {"hmmwv", {0.00f, -0.41f, -0.19f}, 19.0f * kDeg},
+    {"vodnik", {0.01f, -0.53f, -0.37f}, 49.0f * kDeg},
 };
 // The wheel of the vehicle of this name: which of kWheels, -1 none measured.
 inline int WheelIndex(const char* name) {
