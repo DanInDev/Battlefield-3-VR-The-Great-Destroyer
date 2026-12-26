@@ -2488,6 +2488,7 @@ void Forget(const char* why) {
 // and the game's camera in the vehicle's axes. Nothing is nudged; both angles off zero, which too much of memory is.
 std::atomic<bool> g_seatSearching{false};
 std::atomic<uintptr_t> g_seatFound[4] = {};   // proved: written
+std::atomic<uintptr_t> g_seatCopies[8] = {};  // went with the view but it didn't obey them: copies, skipped (read by the search's thread)
 std::atomic<uintptr_t> g_seatMaybe[4] = {};   // of the shape and the camera's angles: not written until they follow a nudge of the game's own stick
 std::atomic<uint32_t> g_seatWord[4] = {};
 void SeatSearch(uintptr_t soldier, float right, float up) {
@@ -2513,6 +2514,8 @@ void SeatSearch(uintptr_t soldier, float right, float up) {
                         continue;
                     const uintptr_t at = v + i * 4 + 0xC;
                     bool have = false;
+                    for (const auto& copy : g_seatCopies)
+                        have = have || copy.load() == at;
                     for (int k = 0; k < n; ++k)
                         have = have || g_seatMaybe[k].load() == at;
                     if (!have)
@@ -2524,6 +2527,9 @@ void SeatSearch(uintptr_t soldier, float right, float up) {
         next.clear();
     }
     Log("Aim: in a passenger's seat: %d looks of the seat's shape (%.1f right, %.1f up of the vehicle's ahead)", n, right * kRadToDeg, up * kRadToDeg);
+    if (!n)
+        for (auto& copy : g_seatCopies)  // (nothing better: none is ruled out for good)
+            copy = 0;
     g_seatSearching = false;
 }
 
@@ -2545,6 +2551,8 @@ bool PointSeated(float right, float up, bool gameKnown, float gameRight, float g
         s_soldier = soldier;
         for (int k = 0; k < 4; ++k)
             g_seatFound[k] = 0, g_seatMaybe[k] = 0;
+        for (auto& copy : g_seatCopies)
+            copy = 0;
     }
     int written = 0;
     const auto write = [&](uintptr_t at, uint32_t first) {
@@ -2565,9 +2573,16 @@ bool PointSeated(float right, float up, bool gameKnown, float gameRight, float g
         for (int k = 0; k < 4; ++k)
             write(g_seatFound[k].load(), g_seatWord[k].load());
     static aimrules::SeatFollow s_follow;
+    static bool s_told = false;  // (the view nudged by the search since he sat down: it is where it was last told to be)
     if (sat)
-        s_follow = {};
-    if (written && !s_follow.Step(right, up, gameRight, gameUp, now)) {
+        s_follow = {}, s_told = false;
+    if (written && !s_follow.Step(right, up, gameRight, gameUp, now, s_told)) {
+        for (auto& found : g_seatFound)
+            if (const uintptr_t at = found.exchange(0)) {
+                static size_t s_copy = 0;
+                g_seatCopies[s_copy++ % std::size(g_seatCopies)] = at;
+            }
+        s_searched = 0;
         if (static ULONGLONG s_doubtSaid = 0; now - s_doubtSaid > 3000) {
             s_doubtSaid = now;
             Log("Aim: in a passenger's seat: the game's view stays at %.0f right, %.0f up with the hand at %.0f right, %.0f up: the look written isn't the one it reads (another weapon's)",
@@ -2586,7 +2601,7 @@ bool PointSeated(float right, float up, bool gameKnown, float gameRight, float g
             Log("Aim: in a passenger's seat: %s", written ? "the look written from the hand, in the vehicle's axes" : "no look known there yet; looked for by the seat's shape");
         }
         // None known: the game's view brought off its straight ahead by its own stick, then looked for.
-        if (!written && now - s_satAt > 300 && !g_seatSearching.load() && (now - s_searched > 1500 || g_seatMaybe[0].load())) {
+        if (!written && now - s_satAt > 300 && !g_seatSearching.load() && (now - s_searched > 700 || g_seatMaybe[0].load())) {
             // Those found are proved before any is written: the game's stick turns the view on, and the ones that went with the camera are the look. (A copy the
             // game no longer fills keeps the shape and the old angles.)
             static float s_foundRight = 0.0f, s_foundUp = 0.0f;
@@ -2614,6 +2629,8 @@ bool PointSeated(float right, float up, bool gameKnown, float gameRight, float g
                         aimrules::SeatedLook(words, gameRight, gameUp, yaw, pitch))
                         g_seatFound[k] = at, ++proved;
                 }
+                s_told = s_told || moved, s_follow = {};
+
                 Log("Aim: in a passenger's seat: %d of %d went with the game's own view as its stick turned it from %.1f right, %.1f up to %.1f right, %.1f up: %s", proved, of,
                     s_foundRight * kRadToDeg, s_foundUp * kRadToDeg, gameRight * kRadToDeg, gameUp * kRadToDeg, proved ? "written from now on" : "none written");
                 return false;

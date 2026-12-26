@@ -120,15 +120,21 @@ inline bool SeatedLook(const uint32_t* words, float right, float up, float& yaw,
 
 // Whether the look written in a passenger's seat is the one the game reads: its camera comes to where the hand points. Each weapon has a look of its own (#98),
 // and in the seat too the one known may be another's (a RHIB, 2026-12-26: written for a whole ride, the rounds dead ahead). The camera is told only as it
-// moves, so one that stands still counts as it last was; a hand near dead ahead says nothing. Off for kDoubt ms: false, looked for anew.
+// moves, so one that stands still counts as it last was; a hand near dead ahead says nothing, unless the view was seen to move since he sat down (told). Only
+// a view that stands still can disobey: a burst's kick keeps it moving, 5 to 10 degrees off the hand. Off for kDoubt ms: false, looked for anew.
 struct SeatFollow {
-    static constexpr float kNear = 0.105f;     // 6 degrees: a burst's kick and the tick behind the hand are less
+    static constexpr float kNear = 0.0524f;    // 3 degrees
+    static constexpr float kStill = 0.005f;    // 0.3 degrees
     static constexpr unsigned kDoubt = 700;    // ms
     unsigned long long offSince = 0;
-    bool Step(float handRight, float handUp, float gameRight, float gameUp, unsigned long long now) {
+    float lastRight = 0.0f, lastUp = 0.0f;
+    bool Step(float handRight, float handUp, float gameRight, float gameUp, unsigned long long now, bool told = false) {
         const auto apart = [](float a, float b) { return std::fabs(std::remainder(a - b, 6.2831853f)); };
-        const bool ahead = apart(handRight, 0.0f) < kNear && std::fabs(handUp) < kNear;
-        if (ahead || (apart(handRight, gameRight) < kNear && std::fabs(handUp - gameUp) < kNear))
+        const bool ahead = !told && apart(handRight, 0.0f) < kNear && std::fabs(handUp) < kNear;
+        const bool moves = apart(gameRight, lastRight) > kStill || std::fabs(gameUp - lastUp) > kStill;
+        if (moves)
+            lastRight = gameRight, lastUp = gameUp;
+        if (ahead || moves || (apart(handRight, gameRight) < kNear && std::fabs(handUp - gameUp) < kNear))
             offSince = 0;
         else if (!offSince)
             offSince = now;
