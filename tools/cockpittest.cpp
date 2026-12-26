@@ -122,6 +122,19 @@ void Picture() {
     viewturn::Turn(m, turn, true, 1, false, level);
     m[3] = m[7] = m[11] = 0;
     Check(same(m, want), "23 a camera with its w lanes filled the same: not made level");
+    // The mod's own rows told from the vehicle's: right, up, back.
+    const auto rows = [](float yaw, float pitch, float* m) {
+        const V right = Rotate(YawTurn(yaw), {1, 0, 0}), up = Rotate(Mul(YawTurn(yaw), Q{std::sin(pitch / 2), 0, 0, std::cos(pitch / 2)}), {0, 1, 0}),
+                back = Rotate(Mul(YawTurn(yaw), Q{std::sin(pitch / 2), 0, 0, std::cos(pitch / 2)}), {0, 0, 1});
+        const V all[3] = {right, up, back};
+        for (int i = 0; i < 3; ++i)
+            m[3 * i] = all[i].x, m[3 * i + 1] = all[i].y, m[3 * i + 2] = all[i].z;
+    };
+    float left[9], same[9], lifted[9], barely[9];
+    rows(0.7f, 0, left), rows(0.7f, 0, same), rows(0.7f, 5 * kDeg, lifted), rows(0.7f, 0.02f * kDeg, barely);
+    Check(RowsLeft(same, left), "28 the rows the mod left: not the vehicle's");
+    Check(!RowsLeft(lifted, left), "29 the same heading, the nose lifted: the vehicle's own, the picture goes with it");
+    Check(!RowsLeft(barely, left), "29a ... from the first fiftieth of a degree");
 }
 
 void Wheels() {
