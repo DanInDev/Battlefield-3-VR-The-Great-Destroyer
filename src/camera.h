@@ -206,7 +206,7 @@ struct DrawnWorld {
     bool mixed = false, handsOff = false;
 };
 bool DrawnWorldView(DrawnWorld& out);
-// Riding in a vehicle (ViewTurn::ride), where the game's own camera looks in the picture now being drawn (tangents right and up of its middle, eyefx::Ahead), by
+// Riding in a vehicle (ViewTurn::ride), where the vehicle's own ahead (in a turret the game's own camera's) is in the picture now being drawn (tangents right and up of its middle, eyefx::Ahead), by
 // the build that picture is named by. 0 not riding, 1 there, 2 too far aside to be seen.
 int DrawnAhead(float& x, float& y);
 // xr_runtime.cpp, once a Present: the pose the picture about to be shown was drawn with, by the build it is named by ("nameby"). False if nothing named it.

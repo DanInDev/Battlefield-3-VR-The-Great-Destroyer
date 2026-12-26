@@ -539,7 +539,10 @@ void NoteBuildPose(const float* turned, const camera::ViewTurn& turn, const floa
     for (int r = 0; r < 3; ++r)
         for (int i = 0; i < 3; ++i)
             e.rows[3 * r + i] = turned[4 * r + i];
-    const float way[3] = {-made[8], -made[9], -made[10]};
+    // (Outside a turret the vehicle's own ahead: there the game's camera comes back with the head's turn of the build before still on it, and the HUD stayed on
+    // the face, 2026-12-26.)
+    const float* back = turn.hull ? turn.hullRows + 6 : made + 8;
+    const float way[3] = {-back[0], -back[1], -back[2]};
     e.ahead = !turn.ride ? 0 : eyefx::Ahead(e.rows, way, e.aheadX, e.aheadY) ? 1 : 2;
     if (g_drawnDetail.load(std::memory_order_relaxed)) {
         e.detail = serial;
