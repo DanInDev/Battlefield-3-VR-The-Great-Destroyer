@@ -35,6 +35,7 @@ cockpit::Ride g_ride;                // (the headset's thread)
 bool g_haveHull = false;  // a roof gunner's vehicle's own turn (Hull), render thread
 float g_hull[9] = {};
 std::atomic<int> g_seatIndex{-1};
+std::atomic<uint32_t> g_hullParts{0};  // that vehicle's parts, for HullNow; 0: not a roof gunner's
 std::atomic<bool> g_drives{false};
 // weapon.txt "seatfix": the plain fixes' seats (mountgun::FixSeats: 0 off, 1 every seat the player controls, 2 the Humvee's alone, without the line;
 // off till the reader's first read: InVehicle)
@@ -122,6 +123,15 @@ struct Reader {
         return address >= 0x10000 && address <= 0xFFFFFFFFu - static_cast<uint32_t>(size) && camera::SafeRead(address, out, size);
     }
 };
+
+// The body's rows of a vehicle's parts, out of the list the game draws by (+0x84 how many, +0x88 where; vehicle-parts.md).
+bool ReadHull(uint32_t parts, float (&rows)[9]) {
+    const Reader read;
+    uint32_t drawn[2] = {};
+    float part[16];
+    return read(parts + 0x84, drawn, sizeof(drawn)) && drawn[0] > 0 && drawn[0] < 1000 && drawn[1] && read(drawn[1], part, sizeof(part)) &&
+           cockpit::HullRows(part, rows);
+}
 
 double Seconds() {
     static LARGE_INTEGER s_frequency{};
@@ -376,20 +386,23 @@ void Frame() {
             Log("Cockpit: %s%s%s", kind == cockpit::Kind::kNone ? "left" : cockpit::KindName(kind), kind == cockpit::Kind::kNone ? "" : ": ",
                 kind == cockpit::Kind::kNone ? "" : s.name);
         s_kind = kind;
-        // (docs/research/vehicle-parts.md: the first part is the body, a roof gun's turn isn't in it.)
+        // (docs/research/vehicle-parts.md: the first part is the body, a roof gun's turn isn't in it. From the list the game draws by, new each frame:
+        // the parts' own rows are the physics step's, 30 a second, and a picture on them turned in jerks, 2026-12-26.)
         g_haveHull = false;
+        uint32_t hullParts = 0;
         if (cockpit::KeepsToHull(kind) && s.ok && s.controllable) {
             const Reader read4;
             uint32_t parts = 0, table = 0;
-            float part[16];
             g_haveHull = read4(s.controllable + 0xF8, &parts, sizeof(parts)) && read4(parts, &table, sizeof(table)) && table == 0x020841B8 &&
-                         read4(parts + 0x150, part, sizeof(part)) && cockpit::HullRows(part, g_hull);
+                         ReadHull(parts, g_hull);
+            hullParts = g_haveHull ? parts : 0;
             static bool s_said = false;
             if (!g_haveHull && !s_said) {
                 s_said = true;
                 Log("Cockpit: the vehicle's own direction can't be read: the picture stays with the game's camera (said once a run)");
             }
         }
+        g_hullParts.store(hullParts, std::memory_order_relaxed);
         g_cockpit.store(kind, std::memory_order_relaxed);
     }
     g_inVehicle.store(fixes || g_cockpit.load(std::memory_order_relaxed) != cockpit::Kind::kNone, std::memory_order_relaxed);
@@ -534,6 +547,11 @@ bool InVehicle() {
 
 cockpit::Kind Cockpit() {
     return g_cockpit.load(std::memory_order_relaxed);
+}
+
+bool HullNow(float (&rows)[9]) {
+    const uint32_t parts = g_hullParts.load(std::memory_order_relaxed);
+    return parts && ReadHull(parts, rows);
 }
 
 bool Hull(float (&rows)[9]) {
