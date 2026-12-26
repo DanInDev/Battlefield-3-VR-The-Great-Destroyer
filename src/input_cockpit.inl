@@ -10,6 +10,7 @@ void CockpitStep(XrSession session, Walk& walk) {
     cockpit::Input in;
     in.dt = static_cast<float>(std::clamp((now - s_at) / 1000.0, 0.0, 0.1));
     s_at = now;
+    in.wheel = cockpit::WheelOf(mountseat::WheelIndex());
     if (cockpit::OwnHands(kind)) {
         g_cockpitHolds[0] = g_cockpitHolds[1] = false;
         cockpit::Step(s_state, kind, in);

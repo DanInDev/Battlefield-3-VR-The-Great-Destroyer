@@ -494,16 +494,43 @@ inline bool In(const Box& b, V p) {
 }
 
 struct WheelConfig {
-    V centre{0.0f, -0.35f, -0.42f};  // from the eye; each vehicle's own not measured, so two hands on it show where it is
+    V centre{0.0f, -0.35f, -0.42f};  // from the eye; a guess (WheelOf has the measured ones), so two hands on it show where it is
     float rake = 25.0f * kDeg;       // its top leans away from the driver
     float reach = 0.34f;             // a hand closes on it within this of its middle
     float least = 0.05f;             // a hand nearer the middle than this turns nothing
     float lock = 135.0f * kDeg;      // turned this far, the game's whole steering
     float back = 300.0f * kDeg;      // its way back to straight, a second
+    bool measured = false;           // the drawn wheel's own: it stays there, wherever on its rim the hands hold it
 };
+// The drawn wheels, from both eyes' pictures of each driver's seat (2026-12-26, #162: a ring fitted to the rim, to some 5 pixels of 2900, about a
+// centimetre): the middle from the driver's eye, and the rake. Their rims are 16 to 22 cm out.
+struct WheelPlace {
+    const char* part;
+    V centre;
+    float rake;
+};
+inline constexpr WheelPlace kWheels[] = {
+    {"growler", {0.08f, -0.47f, -0.29f}, 17.0f * kDeg},
+    {"vdv", {0.01f, -0.32f, -0.28f}, 31.0f * kDeg},
+    {"rhib", {0.00f, -0.60f, -0.20f}, 28.0f * kDeg},
+    {"humvee", {0.00f, -0.41f, -0.19f}, 19.0f * kDeg}, {"hmmwv", {0.00f, -0.41f, -0.19f}, 19.0f * kDeg},
+    {"vodnik", {0.01f, -0.53f, -0.37f}, 49.0f * kDeg},
+};
+// The wheel of the vehicle of this name: which of kWheels, -1 none measured.
+inline int WheelIndex(const char* name) {
+    for (int i = 0; name && i < static_cast<int>(std::size(kWheels)); ++i)
+        if (Has(name, kWheels[i].part))
+            return i;
+    return -1;
+}
+inline WheelConfig WheelOf(int index) {
+    WheelConfig c;
+    if (index >= 0 && index < static_cast<int>(std::size(kWheels)))
+        c.centre = kWheels[index].centre, c.rake = kWheels[index].rake, c.measured = true;
+    return c;
+}
 struct Wheel {
     V centre;
-    bool have = false;
     bool held[2] = {};
     bool pair = false;
     bool placed = false;  // its middle taken from the hands, till both let go
@@ -517,8 +544,8 @@ inline void OnFace(const WheelConfig& c, V from, float& right, float& up) {
 }
 // fresh: a grip closed this frame. Returns the steering, right positive.
 inline float StepWheel(Wheel& w, const WheelConfig& c, const Hand (&hands)[2], const Grip (&grips)[2], const bool (&fresh)[2], float dt) {
-    if (!w.have)
-        w.centre = c.centre, w.have = true;
+    if (!w.held[0] && !w.held[1])
+        w.centre = c.centre;
     float right[2], up[2], turn = 0.0f;
     bool was[2] = {w.held[0], w.held[1]};
     for (int h = 0; h < 2; ++h) {
@@ -528,7 +555,7 @@ inline float StepWheel(Wheel& w, const WheelConfig& c, const Hand (&hands)[2], c
             w.held[h] = true;
     }
     const bool pair = w.held[0] && w.held[1];
-    if (pair && !w.placed) {
+    if (pair && !w.placed && !c.measured) {
         // Both on it: its middle is between them, whatever the drawn wheel's place. Only the first time since it was free: hand over hand the two
         // meet on one side of it, and their middle is not its own.
         w.centre = (hands[0].at + hands[1].at) * 0.5f;
@@ -699,6 +726,7 @@ struct Input {
     Aim look;
     Aim slide;                        // how fast a gun that stays still in the world slides in those axes, radians a second, the helicopter turning (Slide)
     bool door = false;                // a door gun: it has stops
+    WheelConfig wheel;                // where the car's or the boat's wheel is
 };
 struct Out {
     bool on = false;             // the game's sticks are these
@@ -761,7 +789,7 @@ inline Out Step(State& s, Kind kind, const Input& in) {
     case Kind::kBike: {
         float steer = 0.0f;
         if (kind == Kind::kCar) {
-            steer = StepWheel(s.wheel, WheelConfig{}, in.hand, s.grip, fresh, dt);
+            steer = StepWheel(s.wheel, in.wheel, in.hand, s.grip, fresh, dt);
             holds[0] = s.wheel.held[0], holds[1] = s.wheel.held[1];
         } else {
             steer = StepBars(s.bars, in.hand, s.grip);
