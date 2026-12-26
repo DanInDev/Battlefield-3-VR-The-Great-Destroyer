@@ -39,6 +39,9 @@ bool InVehicle();
 // The player sits in a vehicle's first seat and controls it: its driver, its pilot. Any thread.
 bool Drives();
 
+// The seat he sits in, whoever controls the vehicle: 0 its first (the driver's); -1 on foot, or not known for 0.25 s. Any thread.
+int SeatIndex();
+
 // With weapon.txt "seatarms 1" (ON by default since 2026-12-02, "seatarms 0" off: docs/research/mounted_gun.md 14, 16): the player sits in a vehicle's
 // seat he controls (as InVehicle asks, the reader borne out, whatever seatfix says) that is told by its vehicle's measured name (the Humvee's M2:
 // mountgun::ArmsSeat; "seatarms 1 any": any seat he controls, a test), where the game draws the gunner's own first-person arms from one place for both
