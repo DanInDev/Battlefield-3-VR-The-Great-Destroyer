@@ -64,7 +64,7 @@ an ordinary controller's input: the mod writes nothing into the vehicle.
 | Getting out of a jeep | the picture faces where the cabin did, the gun is back in the hands within a third of a second, fires, and turning and walking by the sticks work; the aim's own angles are found after 1.6 s |
 | Level horizon, a Mi-28 | 0: the cabin 0 degrees off upright in four pictures, banked 6 to 14. 50: tipped 11, 16, 27 and 29 at banks of 26, 39, 60 and 62 (matched by the picture's edges, roughly). 100: the horizon level by eye in four pictures at banks of 24 to 52; in a dive the dashboard sinks to the bottom of the view |
 | Level horizon, a jeep on a slope, its wheel and its roof gun | the cabin tips, the hands, the wheel and the gun stay where they belong in it |
-| Dark edge, a TOW swung at about 45 to 60 degrees a second | 100: black from 45 degrees out while it turns, the middle clear and round, clear again three seconds later. 50: a little over half as bright at the edge. In a jeep it was seen only faintly: it had run into a wall |
+| Dark edge | 100: a TOW swung and a Growler turning at 81 degrees a second: black from 45 degrees out while it turns, the middle clear and round, clear again three seconds after stopping. 50, the TOW: a little over half as bright at the edge. A helicopter was not measured yet |
 | Looking aside in either | the game's sight box has no side walls: past its edge the outside shows |
 
 The wheel's first few degrees do little: that is the game's own steering curve, on top of the exact stick it is given.
