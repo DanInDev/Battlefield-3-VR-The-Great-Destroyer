@@ -365,10 +365,11 @@ struct Pointed {
     Aim hand, gun;
 };
 constexpr float kGunFull = 14.0f * kDeg, kGunThere = 0.25f * kDeg;  // full speed from this far off; there within this
+constexpr float kGunLeast = 0.25f;  // under about 0.15 the game moves a vehicle's gun not at all: it stood 2 degrees short (the bench, 2026-12-26)
 constexpr float kGunUpMost = 70.0f * kDeg;                        // (a hand pointed straight up has no heading)
 inline float GunSpeed(float off) {
     const float a = std::fabs(Finite(off));
-    return a <= kGunThere ? 0.0f : std::copysign(std::min(1.0f, a / kGunFull), off);
+    return a <= kGunThere ? 0.0f : std::copysign(kGunLeast + (1.0f - kGunLeast) * std::min(1.0f, a / kGunFull), off);
 }
 inline void StepPointed(Pointed& p, const Hand& hand, const Grip& grip, bool fresh, bool known, Aim gun, float& right, float& up) {
     right = up = 0.0f;
