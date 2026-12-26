@@ -370,15 +370,6 @@ struct OwnGrip {
     }
 };
 
-// The two numbers as a pad's stick, past the game's own dead zone (0 to 1 of the range) as soon as either moves. Each axis goes to its own end, unlike
-// a thumb's round one: all of the throttle takes nothing from the steering.
-inline void PadStick(float x, float y, float dead, float& outX, float& outY) {
-    x = Unit(x), y = Unit(y);
-    const float most = std::max(std::fabs(x), std::fabs(y));
-    const float scale = most > 0.001f ? (dead + (1.0f - dead) * most) / most : 0.0f;
-    outX = Unit(x * scale), outY = Unit(y * scale);
-}
-
 inline Out Step(State& s, Kind kind, const Input& in) {
     Out out;
     if (kind != s.kind) {
