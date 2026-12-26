@@ -52,7 +52,7 @@ inline float Unit(float v) { return std::clamp(Finite(v), -1.0f, 1.0f); }
 
 // ------------------------------------------------------------------- the seat -------------------------------------------------------------------
 
-enum class Kind : unsigned char { kNone, kCar, kBike, kTracked, kHelicopter, kJet, kGunner };
+enum class Kind : unsigned char { kNone, kCar, kBike, kTracked, kHelicopter, kJet, kGunner, kLauncher };
 inline const char* KindName(Kind k) {
     switch (k) {
     case Kind::kNone: return "no cockpit";
@@ -62,6 +62,7 @@ inline const char* KindName(Kind k) {
     case Kind::kHelicopter: return "a helicopter's stick and collective";
     case Kind::kJet: return "a jet's stick and throttle";
     case Kind::kGunner: return "a roof gun, aimed by the hand";
+    case Kind::kLauncher: return "a missile launcher's grip";
     }
     return "?";
 }
@@ -85,8 +86,10 @@ struct Named {
     Kind kind;
 };
 inline constexpr Named kNames[] = {
-    // Emplacements and air defence: nothing to drive by hand. (First: an "_aa" on a car's body is not a car's seat.)
-    {"tow2", Kind::kNone}, {"kornet", Kind::kNone}, {"c-ram", Kind::kNone}, {"pantsir", Kind::kNone},
+    // Launchers on the ground: the sight tube at the eye turns with them, as a turret's sight box does (seen 2026-12-26).
+    {"tow2", Kind::kLauncher}, {"kornet", Kind::kLauncher},
+    // Air defence: not looked at. (First: an "_aa" on a car's body is not a car's seat.)
+    {"c-ram", Kind::kNone}, {"pantsir", Kind::kNone},
     // Bars.
     {"quadbike", Kind::kBike}, {"kawasaki", Kind::kBike}, {"klr650", Kind::kBike}, {"dirtbike", Kind::kBike},
     // Tracks, and wheeled armour with a turret: the driver aims the gun.
@@ -123,7 +126,7 @@ inline Kind KindOf(const char* name, int entry, bool controls) {
 inline bool Rides(Kind k) { return k != Kind::kNone; }
 // ... and those whose picture keeps to the vehicle's body, not to the game's camera. A roof gunner's camera swings with his gun, and the world with it. A
 // driver's sways up to 6 degrees against his jeep and a pilot's takes out an eighth of the pitch and bank (2026-12-26): the cabin swam. Not in a turret.
-inline bool KeepsToHull(Kind k) { return Rides(k) && k != Kind::kTracked; }
+inline bool KeepsToHull(Kind k) { return Rides(k) && k != Kind::kTracked && k != Kind::kLauncher; }
 
 // A vehicle part's transform in the game's memory (docs/research/vehicle-parts.md: four rows of four, left, up, ahead, place) as a camera's nine numbers:
 // right, up, back. False: not a turn.
@@ -515,12 +518,15 @@ inline Out Step(State& s, Kind kind, const Input& in) {
         out.look = true;
         break;
     }
+    case Kind::kLauncher:
     case Kind::kTracked: {
         // A gunner's grip: the right hand closes where it rests; tipped to a side the turret turns that way, the further the faster, tipped back the gun
         // lifts. The left thumb drives and the right trigger fires.
         float forward = 0.0f, right = 0.0f;
         StepStick(s.stick, in.hand[1], s.grip[1], fresh[1], forward, right);
         holds[1] = s.stick.held;
+        if (kind == Kind::kLauncher)
+            out.leftX = out.leftY = 0.0f;  // (nothing to drive)
         out.rightX = Either(right, Thumb(in.rightX));
         out.rightY = Either(in.invertPitch ? forward : -forward, Thumb(in.rightY));
         out.look = true;
