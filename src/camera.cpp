@@ -1421,6 +1421,9 @@ void BeginViews() {
     // (The same for a cockpit's ride: out of the seat, the picture is no longer the vehicle's, whether or not the headset has asked for a frame since.)
     if (g_frameView.turn.ride && !cockpit::Rides(mountseat::Cockpit()))
         g_frameView.turn.ride = false;
+    // (A roof gunner's vehicle as it stands in the frame now being built.)
+    if (g_frameView.turn.ride && g_frameView.turn.hull)
+        mountseat::HullNow(g_frameView.turn.hullRows);
     g_frameLatched = true;
     g_frameFirst = true;
     g_refCameraYaw = g_lastCameraYaw;
