@@ -80,6 +80,7 @@ struct ViewTurn {
     // ... outside a turret (cockpit::KeepsToHull) the vehicle's own turn in place of the camera's, which sways or swings with a gun: right, up and back.
     bool hull = false;
     float hullRows[9] = {};
+    bool sightOnGun = false;  // the HUD keeps to the game's own camera all the same (cockpit::SightOnGun)
 };
 // How dark the view's edge is to be in the picture now being made, 0 to 1 (mountseat::DarkEdge and the vehicle's turning).
 float EdgeDark();
@@ -319,6 +320,9 @@ float RenderedFov();
 // mod turns it, as the player's look angles store them: yaw atan2 of its back row's x and -z, pitch
 // -asin of its y (radians). False if it hasn't been written in the last 200 ms. Any thread.
 bool GameWeaponAngles(float& yaw, float& pitch);
+// The same angles of the camera the game made for a vehicle's seat, before the head is put on it (views.cpp notes its rows each build). False: none for 200 ms.
+void NoteSeatCamera(const float* rows);
+bool SeatCameraAngles(float& yaw, float& pitch);
 // The rows a vehicle's picture is made from in this build in place of the game camera's (ViewTurn::hull; right, up and back, three each).
 bool FrameHull(float* rows);
 // The same, written within freshMs (the mounted gun's steering asks for 80 ms: the game writes it every frame in the seat).

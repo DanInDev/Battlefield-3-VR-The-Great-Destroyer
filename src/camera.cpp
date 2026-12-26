@@ -544,12 +544,13 @@ void NoteBuildPose(const float* turned, const camera::ViewTurn& turn, const floa
             e.rows[3 * r + i] = turned[4 * r + i];
     // (Outside a turret the vehicle's own ahead: there the game's camera comes back with the head's turn of the build before still on it, and the HUD stayed on
     // the face, 2026-12-26.)
-    const float* back = turn.hull ? turn.hullRows + 6 : made + 8;
+    const bool body = turn.hull && !turn.sightOnGun;
+    const float* back = body ? turn.hullRows + 6 : made + 8;
     const float way[3] = {-back[0], -back[1], -back[2]};
     e.faced = false;
     for (int r = 0; r < 3; ++r)
         for (int i = 0; i < 3; ++i)
-            e.face.seat[3 * r + i] = turn.hull ? turn.hullRows[3 * r + i] : made[4 * r + i];
+            e.face.seat[3 * r + i] = body ? turn.hullRows[3 * r + i] : made[4 * r + i];
     std::memcpy(e.face.rows, e.rows, sizeof(e.rows));
     e.ahead = !turn.ride ? 0 : eyefx::Ahead(e.rows, way, e.aheadX, e.aheadY) ? 1 : 2;
     if (g_drawnDetail.load(std::memory_order_relaxed)) {
@@ -781,10 +782,10 @@ LONG CALLBACK OnException(EXCEPTION_POINTERS* info) {
             // BF3 places the gun from the weapon camera relative to the picture's camera, so
             // turning the weapon camera the opposite way keeps the gun with the hand. Which way
             // is "opposite" is confirmed in game (F1 flips it).
-            // Not in a turret or at a launcher (by the seat's kind, not by a hull not read this moment): no gun is held there, and the game makes the seat's picture from this very
+            // Not in a turret, at a launcher or on a helicopter's gun (by the seat's kind, not by a hull not read this moment): no gun is held there, and the game makes the seat's picture from this very
             // camera, now and then after it was turned here: the head's turn came in twice, 52 degrees off in a tank while the head swung (#153).
             const cockpit::Kind seat = mountseat::Cockpit();
-            if (view.active && !(view.turn.ride && cockpit::Rides(seat) && !cockpit::KeepsToHull(seat))) {
+            if (view.active && !(view.turn.ride && cockpit::SightOnGun(seat))) {
                 if (!g_gunFlip.load(std::memory_order_relaxed))
                     local[0] = -local[0], local[1] = -local[1], local[2] = -local[2];
                 TurnLocal(m, local);
@@ -1988,6 +1989,22 @@ bool SceneFacing(unsigned number, float& yaw) {
 void LogTurns(int seconds) {
     g_turnLogUntil.store(GetTickCount64() + 1000ull * seconds, std::memory_order_relaxed);
     Log("View: logging the view's turn each frame for %d s", seconds);
+}
+
+namespace {
+std::atomic<float> g_seatYaw{0.0f}, g_seatPitch{0.0f};
+std::atomic<ULONGLONG> g_seatCameraAt{0};
+}  // namespace
+void NoteSeatCamera(const float* m) {
+    g_seatYaw.store(std::atan2(m[8], -m[10]), std::memory_order_relaxed);
+    g_seatPitch.store(-std::asin(std::clamp(m[9], -1.0f, 1.0f)), std::memory_order_relaxed);
+    g_seatCameraAt.store(GetTickCount64(), std::memory_order_relaxed);
+}
+bool SeatCameraAngles(float& yaw, float& pitch) {
+    if (GetTickCount64() - g_seatCameraAt.load(std::memory_order_relaxed) > 200)
+        return false;
+    yaw = g_seatYaw.load(std::memory_order_relaxed), pitch = g_seatPitch.load(std::memory_order_relaxed);
+    return std::isfinite(yaw) && std::isfinite(pitch);
 }
 
 bool GameWeaponAngles(float& yaw, float& pitch) {

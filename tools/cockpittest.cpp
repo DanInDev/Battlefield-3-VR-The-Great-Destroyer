@@ -363,8 +363,9 @@ void Grips() {
 // A roof gunner: the picture on the vehicle's body whatever way his gun swings, and the gun led to where the hand points.
 void Gunner() {
     Check(KindOf("vehicles/growleritv/growleritv_Mesh", 1, true) == Kind::kGunner && KindOf("vehicles/humvee/humvee_Mesh", 1, true) == Kind::kNone &&
-              KindOf("vehicles/ah1z/ah1z_Mesh", 1, true) == Kind::kNone && KindOf("vehicles/growleritv/growleritv_Mesh", 2, true) == Kind::kNone,
-          "100 the Growler's second seat is a roof gunner's, no other vehicle's");
+              KindOf("vehicles/ah1z/ah1z_Mesh", 1, true) == Kind::kHelmet && KindOf("vehicles/mi28/mi28_Mesh", 1, true) == Kind::kHelmet &&
+              KindOf("vehicles/mi28/mi28_Mesh", 2, true) == Kind::kNone && KindOf("vehicles/growleritv/growleritv_Mesh", 2, true) == Kind::kNone,
+          "100 the Growler's second seat is a roof gunner's, an attack helicopter's its gunner's, no other vehicle's");
     // As read in the game (2026-12-26): the body ahead (0.39, -0.019, -0.92); its rows are left, up, ahead.
     const float n = std::sqrt(0.39f * 0.39f + 0.019f * 0.019f + 0.92f * 0.92f);
     const V ahead{0.39f / n, -0.019f / n, -0.92f / n};
@@ -415,6 +416,50 @@ void Gunner() {
     Check(Near(-m[8], want.x) && Near(-m[9], want.y) && Near(-m[10], want.z), "105 the head turned aside looks that far off the vehicle's ahead");
 
     // The gun follows: a game's gun of 120 degrees a second at full stick.
+    // A helicopter's gunner (#155): the gun goes where he looks, whatever the helicopter's tilt; held by a hand, where that points.
+    {
+        const auto look = [&](float right, float lift) { return LookInHull(hull, hull, Mul(Turned({0, 1, 0}, -right), Turned({1, 0, 0}, lift))); };
+        const float level[9] = {1, 0, 0, 0, 1, 0, 0, 0, 1};
+        float banked[9] = {std::cos(0.5f), std::sin(0.5f), 0, -std::sin(0.5f), std::cos(0.5f), 0, 0, 0, 1};
+        const Aim tipped = LookInHull(banked, level, Turned({1, 0, 0}, -35 * kDeg));
+        Check(Near(look(0.6f, 0).right, 0.6f) && Near(look(0.6f, -0.5f).right, 0.6f) && Near(look(0.6f, -0.5f).up, -0.5f) && Near(look(0, 0).up, 0),
+              "132 where the head looks, in the helicopter's axes");
+        const float cu = std::cos(tipped.up);
+        const V back{std::sin(tipped.right) * cu, std::sin(tipped.up), -std::cos(tipped.right) * cu};
+        Check(std::fabs(tipped.right) > 0.2f && Near(back.x * banked[0] + back.y * banked[3], 0, 0.001f) &&
+                  Near(back.x * banked[1] + back.y * banked[4], std::sin(-35 * kDeg), 0.001f),
+              "133 ... with the picture levelled in a bank: down is the world's down, the gun turned aside for it");
+        Rig rig(Kind::kHelmet);
+        Aim gun{};
+        const auto play = [&](int frames) {
+            Out o;
+            for (int i = 0; i < frames; ++i) {
+                rig.in.gunKnown = rig.in.lookKnown = true, rig.in.gun = gun;
+                o = rig.Go();
+                gun.right = Wrap(gun.right + o.rightX * 120 * kDeg * kDt), gun.up += o.rightY * 120 * kDeg * kDt;
+            }
+            return o;
+        };
+        rig.in.look = {40 * kDeg, -35 * kDeg};
+        Out o = play(1);
+        Check(o.on && o.look && o.fire && o.rightX == 1 && o.rightY == -1 && !o.took[0] && !o.took[1], "134 he looks right and down: the gun after him, the trigger fires");
+        play(144);
+        Check(Near(gun.right, 40 * kDeg, 0.01f) && Near(gun.up, -35 * kDeg, 0.01f), "135 ... and it stops where he looks");
+        rig.in.hand[1].points = Turned({0, 1, 0}, 0.3f), rig.in.hand[1].squeeze = 1;
+        o = play(1);
+        rig.in.look = {-1.0f, 0.3f};
+        rig.in.hand[1].points = Turned({0, 1, 0}, 0.3f - 20 * kDeg);
+        play(144);
+        Check(o.took[1] && Near(gun.right, 60 * kDeg, 0.01f) && Near(gun.up, -35 * kDeg, 0.01f), "136 held: the hand points it, wherever he looks");
+        rig.in.hand[1].squeeze = 0;
+        play(288);
+        Check(Near(gun.right, -1.0f, 0.01f) && Near(gun.up, 0.3f, 0.01f), "137 let go: back to where he looks");
+        rig.in.gunKnown = rig.in.lookKnown = false;
+        o = rig.Go();
+        Check(o.rightX == 0 && o.rightY == 0, "138 the gun or the look not known: it rests");
+        Check(KeepsToHull(Kind::kHelmet) && SightOnGun(Kind::kHelmet) && SightOnGun(Kind::kTracked) && !SightOnGun(Kind::kGunner) && !SightOnGun(Kind::kHelicopter),
+              "139 his picture keeps to the helicopter, his sight to the gun");
+    }
     Rig roof(Kind::kGunner);
     Aim gun{0.4f, 0.0f};
     const auto play = [&](int frames) {

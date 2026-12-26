@@ -33,6 +33,8 @@ void CockpitStep(XrSession session, Walk& walk) {
     in.invertPitch = config::Get().vehicleInvertPitch;
     if (float hull[9], yaw = 0.0f, pitch = 0.0f; kind == cockpit::Kind::kGunner && mountseat::Hull(hull) && camera::GameWeaponAngles(yaw, pitch))
         in.gunKnown = true, in.gun = cockpit::GunInHull(hull, yaw, pitch);
+    if (float hull[9], yaw = 0.0f, pitch = 0.0f; kind == cockpit::Kind::kHelmet && mountseat::Hull(hull) && camera::SeatCameraAngles(yaw, pitch))
+        in.gunKnown = true, in.gun = cockpit::GunInHull(hull, yaw, pitch), in.lookKnown = mountseat::Look(in.look);
     const cockpit::Out out = cockpit::Step(s_state, kind, in);
     // (The keys' fallback reads mo: W, A, S and D past half the way.)
     walk.x = walk.mo.x = out.leftX;
@@ -55,6 +57,8 @@ void CockpitStep(XrSession session, Walk& walk) {
         Log("Cockpit: the game's sticks: left %.2f %.2f, right %.2f %.2f%s", out.leftX, out.leftY, out.rightX, out.rightY, out.look ? "" : " (the right not sent)");
         if (in.gunKnown) {
             const cockpit::Aim right = cockpit::AimOf(cockpit::Rotate(in.hand[1].points, {0.0f, 0.0f, -1.0f}));
+            if (in.lookKnown)
+                Log("Cockpit: the head looks %.0f right, %.0f up of the vehicle's ahead", in.look.right / cockpit::kDeg, in.look.up / cockpit::kDeg);
             Log("Cockpit: the gun %.0f right, %.0f up of the vehicle's ahead; the right hand points %.0f right, %.0f up", in.gun.right / cockpit::kDeg,
                 in.gun.up / cockpit::kDeg, right.right / cockpit::kDeg, right.up / cockpit::kDeg);
         }

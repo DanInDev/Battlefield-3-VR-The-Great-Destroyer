@@ -296,6 +296,7 @@ void MakeEyes(uint8_t* views) {
         if (!(s_haveLeft && cockpit::RowsLeft(builtRows, s_leftRows)) && !s_left.Has(builtRows)) {
             std::memcpy(s_rideRows, game, sizeof(s_rideRows));
             s_haveRide = true;
+            camera::NoteSeatCamera(s_rideRows);
             static cockpit::Lurch s_lurch;
             static ULONGLONG s_lurchAt = 0;
             const ULONGLONG at = GetTickCount64();

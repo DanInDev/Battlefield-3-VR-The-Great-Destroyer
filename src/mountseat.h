@@ -69,6 +69,10 @@ void SetCockpit(int mode);
 // The ride (cockpit::StepRide), each frame on the headset's thread before the view is made; again: a recenter. The one input.cpp takes the hands' places by.
 const cockpit::Ride& StepRide(bool riding, bool again, float headYaw, const float head[3], bool tracked);
 const cockpit::Ride& RideNow();
+// Where the head looks in the vehicle's axes (cockpit::LookInHull), noted as the view is made and taken by the frame's next CockpitStep, on the same thread.
+// False: not lately.
+void NoteLook(cockpit::Aim look);
+bool Look(cockpit::Aim& look);
 
 // The right stick's turn this frame while seated (input::TakeTurn's: radians, left positive; xr_runtime.cpp): the body's turn about the ring's axis
 // (mountgun::SeatTurn) for the seat's view. Never the mouse's (mountgun::StickDirect).

@@ -394,11 +394,11 @@ void Frame() {
         g_haveHull = false;
         uint32_t hullParts = 0;
         // ("cockpit 2": the game's own camera for drivers and pilots, sway and all, to compare in the headset.)
-        if (cockpit::KeepsToHull(kind) && (mode != 2 || kind == cockpit::Kind::kGunner) && s.ok && s.controllable) {
+        if (cockpit::KeepsToHull(kind) && (mode != 2 || cockpit::GunSwings(kind)) && s.ok && s.controllable) {
             const Reader read4;
             uint32_t parts = 0;
             g_haveHull = read4(s.controllable + 0xF8, &parts, sizeof(parts)) && ReadHull(parts, g_hull);
-            if (float yaw = 0.0f, pitch = 0.0f; g_haveHull && kind != cockpit::Kind::kGunner && camera::GameWeaponAngles(yaw, pitch))
+            if (float yaw = 0.0f, pitch = 0.0f; g_haveHull && !cockpit::GunSwings(kind) && camera::GameWeaponAngles(yaw, pitch))
                 g_haveHull = cockpit::BodyFits(g_hull, yaw, pitch);
             hullParts = g_haveHull ? parts : 0;
             static bool s_said = false;
@@ -602,6 +602,18 @@ const cockpit::Ride& StepRide(bool riding, bool again, float headYaw, const floa
 
 const cockpit::Ride& RideNow() {
     return g_ride;
+}
+
+namespace {
+cockpit::Aim g_look;
+ULONGLONG g_lookAt = 0;
+}  // namespace
+void NoteLook(cockpit::Aim look) {
+    g_look = look, g_lookAt = GetTickCount64();
+}
+bool Look(cockpit::Aim& look) {
+    look = g_look;
+    return g_lookAt && GetTickCount64() - g_lookAt < 250 && std::isfinite(look.right) && std::isfinite(look.up);
 }
 
 int ArmsMode() {
