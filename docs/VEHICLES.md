@@ -59,7 +59,7 @@ an ordinary controller's input: the mod writes nothing into the vehicle.
 | Anti-air (LAV-AD) | the grip turns the turret and lifts the gun, the sight box stands still |
 | Roof gun (`tools/scenarios/roofgun.txt`) | 8 of 8: the hand turned 30 degrees and lifted 10, the gun came to rest within a degree of both; the picture stood still meanwhile |
 | Roof gun, the jeep driven round a curve by VR_Stand | the picture turned with the jeep, about 90 degrees over 18 m; with the cockpit off it keeps its direction in the world and the jeep turns under you |
-| TOW (`tools/scenarios/towgrip.txt`) | 11 of 11: the grip turns it, lifts and lowers it, the trigger fires; the tube at one place in every picture |
+| TOW (`tools/scenarios/towgrip.txt`) | the grip turns it both ways, lifts and lowers it; the tube at one place in every picture; a picture shows the missile's sparks after the trigger. The Kornet was not sat in |
 | Getting out of a jeep | the picture faces where the cabin did, the gun is back in the hands within a third of a second, fires, and turning and walking by the sticks work; the aim's own angles are found after 1.6 s |
 | Level horizon, a Mi-28 | 0: the cabin 0.0 degrees off upright in four pictures, banked 6 to 14. 50: the cabin tipped 8, 14, 22.5 and 23.5 at banks of 22, 34, 48 and 50 (nose 12 to 26 up). 100: the horizon level by eye in four pictures at banks of 24 to 52; in a dive of 41 the dashboard sinks to the bottom of the view |
 | Looking aside in either | the game's sight box has no side walls: past its edge the outside shows |

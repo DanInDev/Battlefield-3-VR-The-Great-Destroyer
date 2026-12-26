@@ -86,7 +86,7 @@ struct Named {
     Kind kind;
 };
 inline constexpr Named kNames[] = {
-    // Launchers on the ground: the sight tube at the eye turns with them, as a turret's sight box does (seen 2026-12-26).
+    // Launchers on the ground: the sight tube at the eye turns with them, as a turret's sight box does (the TOW's seen 2026-12-26; the Kornet's taken to be the same).
     {"tow2", Kind::kLauncher}, {"kornet", Kind::kLauncher},
     // Air defence: not looked at. (First: an "_aa" on a car's body is not a car's seat.)
     {"c-ram", Kind::kNone}, {"pantsir", Kind::kNone},
