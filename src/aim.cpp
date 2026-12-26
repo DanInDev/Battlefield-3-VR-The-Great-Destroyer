@@ -2569,7 +2569,7 @@ bool PointSeated(float right, float up, bool gameKnown, float gameRight, float g
     if (static ULONGLONG s_satAt = 0; true) {
         if (sat)
             s_satAt = now;
-        if (now - s_satAt > 300 && (written > 0) != (s_said > 0)) {
+        if (now - s_satAt > 300 && (s_said < 0 || (written > 0) != (s_said > 0))) {
             s_said = written;
             Log("Aim: in a passenger's seat: %s", written ? "the look written from the hand, in the vehicle's axes" : "no look known there yet; looked for by the seat's shape");
         }
