@@ -86,7 +86,7 @@ struct Named {
     Kind kind;
 };
 inline constexpr Named kNames[] = {
-    // Launchers on the ground: the sight tube at the eye turns with them, as a turret's sight box does (seen 2026-12-26).
+    // Launchers on the ground: the sight tube at the eye turns with them, as a turret's sight box does (the TOW's seen 2026-12-26; the Kornet's taken to be the same).
     {"tow2", Kind::kLauncher}, {"kornet", Kind::kLauncher},
     // Air defence: not looked at. (First: an "_aa" on a car's body is not a car's seat.)
     {"c-ram", Kind::kNone}, {"pantsir", Kind::kNone},
@@ -186,6 +186,41 @@ inline void Steady(float (&rows)[9], float share) {
         for (int k = 0; k < 3; ++k)
             rows[3 * i + k] = n.x * level[k] + n.y * level[3 + k] + n.z * level[6 + k];
     }
+}
+
+// The view's edge darkened while the vehicle turns ([vehicles] dark_edge, #150): how much, 0 to 1. Nothing below 8 degrees a second, all of it from 40;
+// it comes within a tenth of a second or so and leaves over half a second. A step of more than 20 degrees is another seat, not a turn.
+struct EdgeDark {
+    bool have = false;
+    float rows[9] = {};
+    float rate = 0.0f, now = 0.0f;
+};
+// rows: the picture's own turn without the head (right, up, back); null: no vehicle.
+inline float StepEdgeDark(EdgeDark& e, const float* rows, float dt) {
+    if (!(dt > 0.0f))
+        return e.now;
+    dt = std::min(dt, 0.1f);
+    float turned = 0.0f;
+    if (rows && e.have) {
+        // (By the difference of the rows, not by an arc cosine: a tenth of a degree would drown in a float's rounding.)
+        float sum = 0.0f;
+        for (int i = 0; i < 9; ++i)
+            sum += (rows[i] - e.rows[i]) * (rows[i] - e.rows[i]);
+        turned = 2.0f * std::asin(std::min(std::sqrt(sum / 8.0f), 1.0f)) / kDeg;
+        if (!(turned <= 20.0f))
+            turned = 0.0f, e.rate = 0.0f;
+    }
+    e.have = rows != nullptr;
+    if (rows)
+        std::copy(rows, rows + 9, e.rows);
+    else
+        e.rate = 0.0f;
+    e.rate += (turned / dt - e.rate) * (1.0f - std::exp(-dt / 0.08f));
+    const float want = std::clamp((e.rate - 8.0f) / 32.0f, 0.0f, 1.0f);
+    e.now += (want - e.now) * (1.0f - std::exp(-dt / (want > e.now ? 0.1f : 0.5f)));
+    if (!(e.now >= 0.004f) && want <= 0.0f)
+        e.now = 0.0f;
+    return e.now;
 }
 
 // Whether these rows are a driver's or a pilot's vehicle at all: his camera looks along it (the game's sway is under 10 degrees). In a vehicle whose first

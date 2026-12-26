@@ -465,6 +465,30 @@ void OwnActions() {
     }
     Check(turns, "119 through a loop and a roll it stays a turn");
     Check(smooth, "120 ... and jumps nowhere");
+    // #150: a vehicle turning at so many degrees a second for so long, 72 pictures a second, every third one read twice.
+    EdgeDark edge;
+    float heading = 0;
+    const auto turning = [&](float rate, float seconds) {
+        float dark = edge.now, now[9];
+        for (int i = 0; i < static_cast<int>(seconds * 72); ++i) {
+            heading += i % 3 == 1 ? 0 : (i % 3 == 2 ? 2 : 1) * rate * kDeg / 72;
+            tipped(heading, 0, 0, now);
+            dark = StepEdgeDark(edge, now, 1.0f / 72);
+        }
+        return dark;
+    };
+    Check(turning(0, 1) == 0 && turning(6, 2) == 0, "121 standing or in a gentle bend: no dark edge");
+    Check(turning(60, 0.5f) > 0.9f, "122 a fast turn: dark within half a second");
+    const float after = turning(0, 0.2f), later = turning(0, 3);
+    Check(after > 0.5f && later == 0, "123 out of the turn it clears slowly, and wholly");
+    Check(turning(24, 2) > 0.4f && turning(24, 1) < 0.6f, "124 half as fast: half as dark");
+    turning(0, 4);
+    heading += 90 * kDeg;
+    Check(turning(0, 0.1f) == 0, "125 another seat, faced elsewhere: no flash");
+    turning(60, 1);
+    for (int i = 0; i < 300; ++i)
+        StepEdgeDark(edge, nullptr, 1.0f / 72);
+    Check(edge.now == 0, "126 out of the vehicle: gone");
     const float level[9] = {-1, 0, 0, 0, 1, 0, 0, 0, -1};  // (looks where the game's angles are 0)
     const float quarter = 1.5707963f;
     Check(BodyFits(level, 0, 0) && BodyFits(level, 0.14f, -0.12f) && !BodyFits(level, quarter, 0) && !BodyFits(level, 0, quarter) && !BodyFits(level, 2 * quarter, 0),
