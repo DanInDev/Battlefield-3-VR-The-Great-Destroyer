@@ -676,7 +676,7 @@ void RecordWriter(uintptr_t ip) {
 // player's camera's kind, is the check everything here keeps to; only TurnToHead takes scripted ones as well.
 using viewturn::IsCamera;
 using viewturn::TurnLocal;
-using viewturn::ViewTurnLocal;
+using viewturn::LocalOf;
 
 // The handler wrote a watched float itself (a camera's translation y, where the breakpoint sits):
 // the breakpoint fires again inside it. Writing it unguarded recursed until the stack overflowed
