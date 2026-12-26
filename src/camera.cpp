@@ -781,9 +781,10 @@ LONG CALLBACK OnException(EXCEPTION_POINTERS* info) {
             // BF3 places the gun from the weapon camera relative to the picture's camera, so
             // turning the weapon camera the opposite way keeps the gun with the hand. Which way
             // is "opposite" is confirmed in game (F1 flips it).
-            // Not in a turret or at a launcher (ViewTurn::ride without a hull): no gun is held there, and the game makes the seat's picture from this very
+            // Not in a turret or at a launcher (by the seat's kind, not by a hull not read this moment): no gun is held there, and the game makes the seat's picture from this very
             // camera, now and then after it was turned here: the head's turn came in twice, 52 degrees off in a tank while the head swung (#153).
-            if (view.active && !(view.turn.ride && !view.turn.hull)) {
+            const cockpit::Kind seat = mountseat::Cockpit();
+            if (view.active && !(view.turn.ride && cockpit::Rides(seat) && !cockpit::KeepsToHull(seat))) {
                 if (!g_gunFlip.load(std::memory_order_relaxed))
                     local[0] = -local[0], local[1] = -local[1], local[2] = -local[2];
                 TurnLocal(m, local);
@@ -1511,6 +1512,11 @@ bool FrameHull(float* rows) {
 namespace {
 std::atomic<bool> g_seatFixed{true};
 std::atomic<uint32_t> g_facedSerial{0};  // the newest build whose eyes are known; 0 not riding
+std::atomic<ULONGLONG> g_facedAt{0};     // when that was
+// With no view built lately (the headset idle, the turn off) nothing is known of the seat any more: the HUD is as the game draws it.
+bool FacedLately() {
+    return GetTickCount64() - g_facedAt.load(std::memory_order_relaxed) < 250;
+}
 }  // namespace
 
 void SetSeatFixed(bool on) {
@@ -1525,12 +1531,13 @@ void NoteBuildEyes(const float* left, const float* right) {
     e.faced = e.ahead != 0;
     std::memcpy(e.face.eye[0], left, sizeof(e.face.eye[0]));
     std::memcpy(e.face.eye[1], right, sizeof(e.face.eye[1]));
+    g_facedAt.store(GetTickCount64(), std::memory_order_relaxed);
     g_facedSerial.store(e.faced ? e.serial : 0, std::memory_order_release);
 }
 
 bool FaceToSeat(float* m) {
     const uint32_t newest = g_facedSerial.load(std::memory_order_acquire);
-    if (!newest || !g_seatFixed.load(std::memory_order_relaxed))
+    if (!newest || !g_seatFixed.load(std::memory_order_relaxed) || !FacedLately())
         return false;
     // Each thread keeps the last builds by itself: thousands of uploads a picture ask, and nearly all are far from the eye.
     thread_local uint32_t t_have = 0;
@@ -1561,6 +1568,8 @@ bool FaceToSeat(float* m) {
 }
 
 int DrawnAhead(float& x, float& y) {
+    if (!FacedLately())
+        return 0;
     std::lock_guard lock(g_buildPoseMutex);
     const uint32_t s = g_drawnSerial ? g_drawnSerial : g_buildPoseSerial;
     const BuildPose& e = g_buildPoses[s % kBuildPoses];
