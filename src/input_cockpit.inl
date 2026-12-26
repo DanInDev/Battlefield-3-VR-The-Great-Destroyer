@@ -38,6 +38,7 @@ void CockpitStep(XrSession session, Walk& walk) {
         in.gunKnown = true, in.gun = cockpit::GunInHull(hull, yaw, pitch), in.lookKnown = mountseat::Look(in.look), in.slide = s_slide.Step(hull, yaw, pitch, in.dt);
     else
         s_slide = {};
+    const bool wasClosed[2] = {s_state.grip[0].closed, s_state.grip[1].closed};
     const cockpit::Out out = cockpit::Step(s_state, kind, in);
     // (The keys' fallback reads mo: W, A, S and D past half the way.)
     walk.x = walk.mo.x = out.leftX;
@@ -49,6 +50,8 @@ void CockpitStep(XrSession session, Walk& walk) {
         g_cockpitHolds[h] = s_state.holds[h];
         if (out.took[h] || out.left[h])
             Log("Cockpit: the %s hand %s the controls", h ? "right" : "left", out.took[h] ? "takes" : "lets go of");
+        else if (s_state.grip[h].closed && !wasClosed[h])
+            Log("Cockpit: the %s hand closes and takes nothing: %.2f right, %.2f up, %.2f ahead of the eyes' place as he sat down", h ? "right" : "left", in.hand[h].at.x, in.hand[h].at.y, -in.hand[h].at.z);
         if (out.took[h])
             input::Buzz(h, 0.6f, 0.03f);
     }
