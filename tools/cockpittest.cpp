@@ -130,9 +130,9 @@ void Picture() {
         for (int i = 0; i < 3; ++i)
             m[3 * i] = all[i].x, m[3 * i + 1] = all[i].y, m[3 * i + 2] = all[i].z;
     };
-    float left[9], same[9], lifted[9], barely[9];
-    rows(0.7f, 0, left), rows(0.7f, 0, same), rows(0.7f, 5 * kDeg, lifted), rows(0.7f, 0.02f * kDeg, barely);
-    Check(RowsLeft(same, left), "28 the rows the mod left: not the vehicle's");
+    float left[9], again[9], lifted[9], barely[9];
+    rows(0.7f, 0, left), rows(0.7f, 0, again), rows(0.7f, 5 * kDeg, lifted), rows(0.7f, 0.02f * kDeg, barely);
+    Check(RowsLeft(again, left), "28 the rows the mod left: not the vehicle's");
     Check(!RowsLeft(lifted, left), "29 the same heading, the nose lifted: the vehicle's own, the picture goes with it");
     Check(!RowsLeft(barely, left), "29a ... from the first fiftieth of a degree");
 }
