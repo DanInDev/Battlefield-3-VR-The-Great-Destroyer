@@ -80,6 +80,39 @@ inline Rect PlaceRect(const Rect& r, float eye, float k, float dx) {
     return {static_cast<long>(std::floor(c + k * (static_cast<float>(r.left) - c) + dx)), static_cast<long>(std::floor(c + k * (static_cast<float>(r.top) - c))),
             static_cast<long>(std::ceil(c + k * (static_cast<float>(r.right) - c) + dx)), static_cast<long>(std::ceil(c + k * (static_cast<float>(r.bottom) - c)))};
 }
+// The same with a size and a move of its own each way.
+inline Viewport Place(const Viewport& v, float eye, float kx, float ky, float dx, float dy) {
+    const float c = 0.5f * eye;
+    return {c + kx * (v.x - c) + dx, c + ky * (v.y - c) + dy, kx * v.w, ky * v.h};
+}
+inline Rect PlaceRect(const Rect& r, float eye, float kx, float ky, float dx, float dy) {
+    const Viewport p = Place({static_cast<float>(r.left), static_cast<float>(r.top), static_cast<float>(r.right - r.left), static_cast<float>(r.bottom - r.top)}, eye, kx,
+                             ky, dx, dy);
+    return {static_cast<long>(std::floor(p.x)), static_cast<long>(std::floor(p.y)), static_cast<long>(std::ceil(p.x + p.w)), static_cast<long>(std::ceil(p.y + p.h))};
+}
+// ---- A vehicle's HUD (#152) ----
+// Where a way in the world (the vehicle's camera's own ahead) stands in a picture with these rows (right, up, back): tangents to the right and up. False: more
+// than 60 degrees off, or behind.
+inline bool Ahead(const float* rows, const float* way, float& x, float& y) {
+    const float right = way[0] * rows[0] + way[1] * rows[1] + way[2] * rows[2], up = way[0] * rows[3] + way[1] * rows[4] + way[2] * rows[5],
+                deep = -(way[0] * rows[6] + way[1] * rows[7] + way[2] * rows[8]);
+    if (!(deep >= 0.5f * std::sqrt(right * right + up * up + deep * deep)))
+        return false;
+    x = right / deep, y = up / deep;
+    return true;
+}
+// A HUD drawn flat for a picture looking that way, moved to it in this one: its middle there, and stretched as the flat picture stretches round that place
+// (a turned head's exact picture of it near its middle; further out a little off).
+struct Moved {
+    float kx = 1.0f, ky = 1.0f, dx = 0.0f, dy = 0.0f;
+};
+inline Moved MoveAhead(float x, float y, float eyePixels, float fovAcross) {
+    if (!(fovAcross > 0.2f && fovAcross < 3.0f) || !std::isfinite(x) || !std::isfinite(y))
+        return {};
+    const float f = 0.5f * eyePixels / std::tan(0.5f * fovAcross), across = 1.0f + x * x, along = 1.0f + y * y;
+    // (Whole pixels: the text stays as sharp with the head still.)
+    return {across * std::sqrt(along), along * std::sqrt(across), std::round(x * f), std::round(-y * f)};
+}
 // What two rectangles share; nothing (right <= left) draws nothing.
 inline Rect Intersect(const Rect& a, const Rect& b) {
     Rect r{std::max(a.left, b.left), std::max(a.top, b.top), std::min(a.right, b.right), std::min(a.bottom, b.bottom)};
