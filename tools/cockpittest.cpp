@@ -122,6 +122,15 @@ void Picture() {
     viewturn::Turn(m, turn, true, 1, false, level);
     m[3] = m[7] = m[11] = 0;
     Check(same(m, want), "23 a camera with its w lanes filled the same: not made level");
+    // The game's own camera (the cabin is placed from it): the head alone put on it, its climb left in.
+    camera::ViewTurn sits{};
+    sits.head[3] = 1.0f, sits.ride = true;
+    float climbing[16] = {-1, 0, 0, 0, 0, std::cos(0.3f), std::sin(0.3f), 0, 0, std::sin(0.3f), -std::cos(0.3f), 0, 0, 0, 0, 1}, put[4];
+    viewturn::LocalOf(climbing, sits, put);
+    Check(Near(put[0], 0) && Near(put[1], 0) && Near(put[2], 0) && Near(std::fabs(put[3]), 1), "27 a climbing seat, the head straight: its camera left as it is");
+    sits.ride = false;
+    viewturn::LocalOf(climbing, sits, put);
+    Check(std::fabs(put[0]) > 0.1f, "27a on foot the pitch is taken out, as ever");
     // The mod's own rows told from the vehicle's: right, up, back.
     const auto rows = [](float yaw, float pitch, float* m) {
         const V right = Rotate(YawTurn(yaw), {1, 0, 0}), up = Rotate(Mul(YawTurn(yaw), Q{std::sin(pitch / 2), 0, 0, std::cos(pitch / 2)}), {0, 1, 0}),
