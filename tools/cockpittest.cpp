@@ -160,6 +160,26 @@ void SeatRows() {
         Check(!RowsLeft(old, turned) && kept.Has(old) && kept.Has(turned) && !kept.Has(own), "28a rows left some builds ago are the mod's too; the gun's own between them are not");
         Check(!LeftRows{}.Has(turned), "28b none left yet: nothing is the mod's");
     }
+    {
+        // The tank's steps as the bench had them (degrees a picture, 2026-12-26), and a smooth turn, and a hand going to and fro twice a second.
+        const float lurching[] = {2.7f, 2.7f, 2.6f, 2.8f, -0.5f, -4.1f, -3.0f, 5.5f, 2.7f, 2.7f, 0.9f, -4.8f, -1.7f, 2.8f, 2.7f, 4.1f, 2.1f, -3.4f, -3.4f, 0.9f};
+        const auto turns = [&](auto step) {
+            Lurch l;
+            float yaw = 3.0f;  // (over the half turn's seam on the way)
+            int most = 0, said = 0;
+            for (int i = 0; i < 72 * 4; ++i) {
+                int times = 0;
+                yaw = Wrap(yaw + step(i) * kDeg);
+                said += l.Step(yaw, 1 / 72.0f, times);
+                most = std::max(most, times);
+            }
+            return std::pair{said, most};
+        };
+        const auto bad = turns([&](int i) { return lurching[i % 20]; }), even = turns([](int) { return 0.7f; }),
+                   hand = turns([](int i) { return 3.0f * std::cos(i * 2 * kPi * 2 / 72); }), still = turns([](int) { return 0.0f; });
+        Check(bad.first >= 3 && bad.second >= 8 && !even.first && !even.second && !hand.first && !still.first,
+              "28c a turret pulled back over and over while it turns is told; an even turn, a hand's to and fro and rest are not");
+    }
     Check(!RowsLeft(lifted, left), "29 the same heading, the nose lifted: the vehicle's own, the picture goes with it");
     Check(!RowsLeft(barely, left), "29a ... from the first fiftieth of a degree");
 }
