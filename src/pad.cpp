@@ -193,7 +193,8 @@ void __fastcall PadUpdate(void* self, void* edx, float dt, bool more) {
         const latepad::Look look = latepad::At(GuardedReader{}, m, false);
         if (look == latepad::Look::kAdd) {
             AddController(gamebuild::Ptr(kPadCallback), gamebuild::Ptr(latepad::kManager));
-            const bool picked = reinterpret_cast<bool(__cdecl*)()>(gamebuild::Ptr(latepad::kPick))();
+            reinterpret_cast<bool(__cdecl*)()>(gamebuild::Ptr(latepad::kPick))();  // (it says yes with no controller there too: looked at instead)
+            const bool picked = latepad::Picked(GuardedReader{});
             g_late.store(picked);
             Log("Pad: the game's pad %s", picked ? "reads it from now on" : "didn't take it (walking on W/A/S/D)");
         } else {
