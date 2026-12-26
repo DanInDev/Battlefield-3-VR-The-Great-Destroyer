@@ -584,6 +584,29 @@ inline void StepPointed(Pointed& p, const Hand& hand, const Grip& grip, bool fre
     up = GunSpeed(p.gun.up + now.up - p.hand.up - gun.up);
 }
 
+// A helicopter's gun is kept still in the world by the game, so with the helicopter turning (75 degrees a second in a bank, 2026-12-26) it hung 9 to 12
+// degrees behind the look. How fast the direction it points slides in the vehicle's axes, from the body's rows of this frame and the last, smoothed.
+struct Slide {
+    bool have = false;
+    float hull[9] = {};
+    Aim rate;
+    Aim Step(const float (&now)[9], float yaw, float pitch, float dt) {
+        if (have && dt > 0.0005f && dt < 0.1f) {
+            const Aim a = GunInHull(now, yaw, pitch), b = GunInHull(hull, yaw, pitch);
+            const float part = dt / (dt + 0.07f), most = 3.5f;  // (200 degrees a second: more is the body read anew elsewhere, not turned)
+            const float right = Wrap(a.right - b.right) / dt, up = (a.up - b.up) / dt;
+            if (std::fabs(right) < most && std::fabs(up) < most)
+                rate.right += (right - rate.right) * part, rate.up += (up - rate.up) * part;
+        } else {
+            rate = {};
+        }
+        std::copy(now, now + 9, hull);
+        have = true;
+        return rate;
+    }
+};
+constexpr float kChinSpeed = 88.0f * kDeg;  // the Mi-28's gun at full stick, a second (measured)
+
 // A lever that stays where it's left: -1 to 1, a notch at 0.
 struct Lever {
     bool held = false;
@@ -617,6 +640,7 @@ struct Input {
     Aim gun;
     bool lookKnown = false;           // where the head looks in the same axes (a helicopter's gunner's)
     Aim look;
+    Aim slide;                        // how fast a gun that stays still in the world slides in those axes, radians a second, the helicopter turning (Slide)
 };
 struct Out {
     bool on = false;             // the game's sticks are these
@@ -747,8 +771,8 @@ inline Out Step(State& s, Kind kind, const Input& in) {
         if (!holds[h] && in.lookKnown && in.gunKnown && std::fabs(in.look.up) < kGunUpMost)
             right[h] = GunSpeed(Wrap(in.look.right - in.gun.right)), up[h] = GunSpeed(in.look.up - in.gun.up);
         out.leftX = out.leftY = 0.0f;
-        out.rightX = right[h];
-        out.rightY = up[h];
+        out.rightX = in.gunKnown ? right[h] - Finite(in.slide.right) / kChinSpeed : 0.0f;
+        out.rightY = in.gunKnown ? up[h] - Finite(in.slide.up) / kChinSpeed : 0.0f;
         out.look = true;
         break;
     }
