@@ -36,6 +36,7 @@ HangKnown g_hangKnown[skin::kHangs];
 // g_sweeping: last frame's word (HangStep runs before the sweep's step): the primary at the hand, the items' VR-hand drawing off, the hang's settle short.
 kitsweep::Sweep g_kitSweep;
 bool g_sweeping = false;
+bool KitSweeping() { return g_sweeping; }
 constexpr ULONGLONG kSweepSettleMs = 300;  // an item's kind is its row's (never a lagging hand's): kept once its slot has been current this long
 
 // The primary at the right hand while the sweep has another weapon out: the gun along the controller's aim ray (its barrel, the gun's z, ahead: the aim's
@@ -154,7 +155,9 @@ void HangStep(int i, const XrPosef& head, const float* fromHead, const skin::Hel
     const bodyzones::Q4 q{head.orientation.x, head.orientation.y, head.orientation.z, head.orientation.w};
     const float len = std::sqrt(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w);
     // (Hung while another slot is out, or while it is the game's weapon itself but let go of: put away there, #67, #95.)
-    const bool letGo = !item && slots.current == slot && g_stowedNow.load(std::memory_order_relaxed);
+    // (And the M67 the game's weapon with no VR hand holding one: on the chest, the game's own view of it in its arms left out, 2026-12-28.)
+    const bool letGo = slots.current == slot && (item ? i == skin::kHangGrenade && !g_grenadeHands.Holding() && !g_sweeping
+                                                      : g_stowedNow.load(std::memory_order_relaxed));
     // (The M67 with none left, as the server tells the count: off the chest, as a real vest's last grenade gone; kept for when more come.)
     const bool spent = i == itemrows::kGrenadePlace && posebridge::ServerGrenades() == 0;
     // (#124: the M67 in a VR hand from the grab on, the game still bringing it out: off the chest, drawn in that hand at once, not a bare fist for its

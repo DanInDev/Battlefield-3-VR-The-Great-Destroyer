@@ -99,10 +99,10 @@
 //      press by JumpMappingDown before the stance's belief reads it; no AJumps anywhere; the actions' names kept ("jump", "recenter") and their
 //      names on SteamVR's screen saying what they do now; no profile's words calling A or a trackpad's click a jump
 // Together mode (issue #40):
-//  22  the right B (StepB, input.cpp's NoteViewButton): a tap throws a grenade at its let-go (the game's G, the player's key for ConceptThrowGrenade),
-//      held 0.7 s the view switch once and no grenade, 0.69 s still a grenade; never on the flat screen or in the campaign; held through a clock gone
-//      back; 22b input.cpp sending it so (G down by the rule, let go kGrenadeTapMs later and by ReleaseAll), and keybind.h's G the game's default for
-//      ConceptThrowGrenade, a player's own key for it followed
+//  22  the right B (StepB, input.cpp's NoteViewButton): a tap told at its let-go (with no gun in a hand it does nothing of the game's: its quick throw
+//      till the owner, 2026-12-28), held 0.7 s the view switch once and no tap, 0.69 s still a tap; never on the flat screen or in the campaign; held
+//      through a clock gone back; 22b input.cpp: on a server the game's grenade key is never pressed: not by B, not by an action bound to it, not by the
+//      hand's throw; and the trigger never throws the game's own M67; keybind.h's G the game's default for ConceptThrowGrenade
 // Usage: inputrulestest (from the project's folder, for rows 9k, 11c, 13d, 14c, 14d, 15c, 15d, 15e, 16e, 17b, 18g, 19b, 20c, 21b, 22b, 23c)
 // The exit code is the number of failed checks.
 
@@ -2848,11 +2848,11 @@ BRun BHold(unsigned long long ms, bool together = true, bool flat = false) {
     for (const unsigned long long from = t; t - from <= ms; t += kStepMs) {
         const inputrules::BOut o = inputrules::StepB(s, true, t, together, flat);
         r.views += o.view;
-        r.grenades += o.grenade;
+        r.grenades += o.bare;
     }
     const inputrules::BOut o = inputrules::StepB(s, false, t, together, flat);
     r.views += o.view;
-    r.grenades += o.grenade;
+    r.grenades += o.bare;
     return r;
 }
 void RowGrenade() {
@@ -2870,10 +2870,10 @@ void RowGrenade() {
     int quiet = 0;
     for (unsigned long long t = 100; t < 2000; t += kStepMs) {
         const inputrules::BOut o = inputrules::StepB(s, false, t, true, false);
-        quiet += o.view + o.grenade;
+        quiet += o.view + o.bare;
     }
     const inputrules::BOut first = inputrules::StepB(s, true, 3000, true, false);
-    Report("22", "B up: nothing; its press: nothing yet", quiet == 0 && !first.view && !first.grenade, "%d outputs over 2 s up", quiet);
+    Report("22", "B up: nothing; its press: nothing yet", quiet == 0 && !first.view && !first.bare, "%d outputs over 2 s up", quiet);
     // #130: a gun in a hand, B held 0.5 s: the game's reload once, never the view nor the magazine; a tap still the magazine; on the flat screen the view.
     auto gunHold = [](unsigned long long ms, bool flat) {
         inputrules::BState g;
@@ -2881,10 +2881,10 @@ void RowGrenade() {
         unsigned long long t = 7000000;
         for (const unsigned long long from = t; t - from <= ms; t += kStepMs) {
             const inputrules::BOut o = inputrules::StepB(g, true, t, true, flat, true);
-            reloads += o.reload, views += o.view, mags += o.magazine, grenades += o.grenade;
+            reloads += o.reload, views += o.view, mags += o.magazine, grenades += o.bare;
         }
         const inputrules::BOut o = inputrules::StepB(g, false, t, true, flat, true);
-        reloads += o.reload, views += o.view, mags += o.magazine, grenades += o.grenade;
+        reloads += o.reload, views += o.view, mags += o.magazine, grenades += o.bare;
         return std::array<int, 4>{reloads, views, mags, grenades};
     };
     const auto gunTap = gunHold(140, false), gunShort = gunHold(486, false), gunHeld = gunHold(3000, false), gunFlat = gunHold(3000, true);
@@ -2911,19 +2911,25 @@ void RowGrenade() {
     inputrules::BState c;
     inputrules::StepB(c, true, 9000, true, false);
     const inputrules::BOut back = inputrules::StepB(c, true, 8000, true, false), backUp = inputrules::StepB(c, false, 8100, true, false);
-    Report("22", "the clock gone back mid-hold: counted afresh", !back.view && backUp.grenade, "view %d, grenade at the let-go %d", back.view, backUp.grenade);
+    Report("22", "the clock gone back mid-hold: counted afresh", !back.view && backUp.bare, "view %d, grenade at the let-go %d", back.view, backUp.bare);
 
     const std::string input = ReadSource("src/input.cpp");
     const bool rule = input.find("inputrules::StepB(g_bState, down, GetTickCount64(), togetherpolicy::Current() == togetherpolicy::Mode::kTogether,") != std::string::npos &&
                       input.find("config::Get().mode == config::Mode::Theater,") != std::string::npos &&
                       input.find("config::Get().togetherXMenu && hands::HoldsGun());") != std::string::npos;
-    const bool sent = input.find("if (std::exchange(g_grenadeTapWanted, false) && !g_grenadeUntil) {") != std::string::npos &&
-                      input.find("            SendKey(kScanG, true);\n            g_grenadeUntil = nowTap + inputrules::kGrenadeTapMs;") != std::string::npos &&
-                      input.find("        if (g_grenadeUntil && nowTap >= g_grenadeUntil) {\n            g_grenadeUntil = 0;\n            SendKey(kScanG, false);") != std::string::npos;
-    const bool released = input.find("    if (g_grenadeUntil) {  // (B's grenade tap: let go with everything else; a tap asked meanwhile dropped)\n        SendKey(kScanG, false);") != std::string::npos;
+    // (The one place left that presses it is GrenadeKey, the campaign's grenades by hand: grenades.cpp.)
+    size_t presses = 0;
+    for (size_t at = input.find("SendKey(kScanG, true)"); at != std::string::npos; at = input.find("SendKey(kScanG, true)", at + 1))
+        ++presses;
+    const size_t key = input.find("bool GrenadeKey(bool down, const char* by) {"), only = input.find("SendKey(kScanG, true)");
+    const bool never = presses == 1 && key != std::string::npos && only > key &&
+                       input.find("if (m.action == &g_grenade && togetherpolicy::Current() == togetherpolicy::Mode::kTogether)\n            down = false;") != std::string::npos;
+    const size_t fire = input.find("bool FireButton(const Mapping& m, bool rightDown, float leftPull, float rightPull) {"),
+                 blocked = input.find("if (togetherpolicy::Current() == togetherpolicy::Mode::kTogether && input::M67InHands()) {");
+    const bool trigger = fire != std::string::npos && blocked != std::string::npos && blocked > fire && blocked < input.find("bool down = rightDown;", fire);
     const bool mapped = input.find("    case kScanG: return keybind::kGrenade;") != std::string::npos;
-    Report("22b", "input.cpp: B's rule, G down and let go, by ReleaseAll too", !input.empty() && rule && sent && released && mapped,
-           "read %d, rule %d, sent %d, ReleaseAll %d, G the grenade's binding %d", !input.empty(), rule, sent, released, mapped);
+    Report("22b", "input.cpp: B's rule, the quick throw's key never pressed on a server, no trigger on the game's M67", !input.empty() && rule && never && trigger && mapped,
+           "read %d, rule %d, never pressed %d (%d places), the trigger off it %d, G the grenade's binding %d", !input.empty(), rule, never, static_cast<int>(presses), trigger, mapped);
     const keybind::KeyInfo& g = keybind::kKeys[keybind::kGrenade];
     Report("22b", "keybind.h: the grenade is ConceptThrowGrenade, G by default", std::strcmp(g.name, "ConceptThrowGrenade") == 0 && g.dik == 0x22 &&
            keybind::ConceptOf(keybind::kGrenade) >= 0, "%s, DIK %02X, concept %d", g.name, g.dik, keybind::ConceptOf(keybind::kGrenade));
@@ -2967,17 +2973,17 @@ void RowMenuLight() {
         }
         sum.reload = reloads > 0;
         const inputrules::BOut up = inputrules::StepB(s, false, t, true, flat, magazine);
-        sum.grenade = up.grenade;
+        sum.bare = up.bare;
         sum.magazine = up.magazine;
         sum.view = views + up.view > 0;
         return sum;
     };
     const inputrules::BOut mag = bTap(140, true, false), noGun = bTap(140, false, false), magHold = bTap(800, true, false), magFlat = bTap(140, true, true);
     Report("23d", "B: with a gun the tap is the magazine release, without one a grenade; held the reload (#130); flat nothing",
-           mag.magazine && !mag.grenade && !noGun.magazine && noGun.grenade && !magHold.view && magHold.reload && !magHold.magazine && !magFlat.magazine &&
-               !magFlat.grenade,
-           "gun %d/%d, none %d/%d, held view %d reload %d mag %d, flat %d/%d", mag.magazine, mag.grenade, noGun.magazine, noGun.grenade, magHold.view, magHold.reload, magHold.magazine,
-           magFlat.magazine, magFlat.grenade);
+           mag.magazine && !mag.bare && !noGun.magazine && noGun.bare && !magHold.view && magHold.reload && !magHold.magazine && !magFlat.magazine &&
+               !magFlat.bare,
+           "gun %d/%d, none %d/%d, held view %d reload %d mag %d, flat %d/%d", mag.magazine, mag.bare, noGun.magazine, noGun.bare, magHold.view, magHold.reload, magHold.magazine,
+           magFlat.magazine, magFlat.bare);
 
     // The light: a short pull with both hands free on the gun, at its let-go; the edges.
     const auto pull = [](unsigned long long ms, bool freeAtPress, bool freeLater, bool on = true, float most = 1.0f) {

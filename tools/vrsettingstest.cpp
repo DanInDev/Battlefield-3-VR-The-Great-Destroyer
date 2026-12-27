@@ -51,7 +51,7 @@ int main(int argc, char** argv) {
                 missing += std::string(" ") + r.key;
         const bool fallbacks = RowOf("hitpulse").fallback == 1 && RowOf("gamerumble").fallback == 1 && RowOf("menuwide").fallback == 1 &&
                                RowOf("steadyhands").fallback == 1 && RowOf("turnspeed").fallback == 15;
-        Check(!skin.empty() && missing.empty() && fallbacks && RowsOn(0).size() == 6, "1",
+        Check(!skin.empty() && missing.empty() && fallbacks && RowsOn(0).size() == 5, "1",
               "skin.cpp read " + std::to_string(skin.size()) + " bytes; rows its reader doesn't know:" + (missing.empty() ? " none" : missing) +
                   "; fallbacks the mod's (switches on, turn speed bf3vr.ini's 15) " + std::to_string(fallbacks));
     }

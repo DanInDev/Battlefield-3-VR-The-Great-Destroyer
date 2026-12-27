@@ -131,9 +131,9 @@ as you spawn. On the flat screen the **right controller points the game's cursor
 kit, weapons, DEPLOY. The pointer moves the cursor only while the game's window is in front and the controller moves. **The
 right B held 0.7 s** switches the flat screen and the VR view by hand (as F8 does), for any menu the death switch doesn't catch:
 the scoreboard, the round's end, VU's own screens. (Issue #1; the switch is checked on the monitor, the pointer is waiting for a headset check.)
-**The right B tapped** (let go before 0.7 s) throws a grenade: the game's own throw, G or the key the player bound
-ConceptThrowGrenade to, tapped 150 ms at the let-go, so a hold for the view never throws; not on the flat screen (issue #40,
-`inputrules.h` StepB, `inputrulestest` 22). A grenade thrown by hand is later work.
+**The right B tapped** with no gun in a hand does nothing (the game's quick throw till 2026-12-28). A grenade is always thrown by hand, as in BF4-VR:
+taken at the right chest, its pin pulled (by the other hand, the teeth, or hooked on the hand on the gun), let go in the throw (`grenadehands.h`). On a
+server the mod never presses the game's grenade key, and the trigger never throws the game's own grenade (`inputrulestest` 22b).
 
 **Multiplayer's own actions** (issue #41, `src/mpactions.h`, `mpactionstest`): the pick input (Touch's left menu button, Index's
 left trackpad press) held is **the scoreboard** (Tab; on a server its key 4 was the second gadget, not the campaign's launcher). **No button

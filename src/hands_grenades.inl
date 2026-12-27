@@ -4,7 +4,7 @@
 
 // ---- #54: grenades by hand in together mode (BF4-VR's grenade_hands and physical_grenade, the throw written by our server) ----
 // The off hand takes a grenade at the right chest (bodyzones' kGrenade): the game's M67 put in the hands (its key, 5). The gun hand pulls the pin (open,
-// close on it within 10 cm, pull 5 cm), the gun held still meanwhile. A let-go throws it along the arm at the hand's speed (input::ThrowGrenade: our
+// close on it within 18 cm, the hands 5 cm further apart: BF4-VR's), the gun held still meanwhile. A let-go throws it along the arm at the hand's speed (input::ThrowGrenade: our
 // server writes the M67's shot, the game throws); slow with the pin out, it falls at the hand; with the pin in, back to the weapon before.
 // [together] holsters only (togetherdraw::On), a right-handed body as the draws'.
 grenadehands::Hands g_grenadeHands;
@@ -74,7 +74,6 @@ void GrenadeStep(const XrPosef& head) {
     f.hasMouth = true;  // (the pin in the teeth, BF4-VR's: the mouth 10 cm below the eyes and 8 cm ahead, turning and tipping with the head)
     f.mouth = grenadehands::MouthPoint({head.position.x, head.position.y, head.position.z}, q);
     f.reachScale = size.scale;
-    f.quickThrow = vrsettings::On("panelflingnade");  // (the VR settings panel's "Throw with the pin in")
     // (A death, a respawn or the last grenade gone ends a hold: never a frozen grip waiting on a let-go that would throw nothing, #54's review.)
     gunslots::Slots before;
     const bool soldier = posebridge::GunSlots(before);
@@ -84,6 +83,12 @@ void GrenadeStep(const XrPosef& head) {
         g_grenadeHands = grenadehands::Hands{};
         g_grenadeClaims[0] = g_grenadeClaims[1] = false;
     }
+    // (The ring hooked on the left hand on the gun: on it as the right hand took the grenade, and its grip never opened since.)
+    static bool s_leftOnGun = false;
+    if (!g_grenadeHands.Holding())
+        s_leftOnGun = !freeHand[0] && f.offGrip;
+    s_leftOnGun = s_leftOnGun && f.offGrip;
+    f.offHoldsGun = s_leftOnGun;
     f.haveGrenade = hasM67;  // (the M67 in the kit, the server not saying none are left)
     const grenadehands::Result r = g_grenadeHands.Update(f);
     for (int side = 0; side < 2; ++side) {
@@ -119,10 +124,6 @@ void GrenadeStep(const XrPosef& head) {
     case grenadehands::Event::Dropped: {
         g_grenadeReleaseUntil = now + 1500;
         g_grenadeBackAt = now + 1200;
-        if (r.quick) {
-            sounds::Play("pin_m67");
-            Log("Grenade: let go in a throw with the pin still in, %.2f s after it was taken: the pin out on the way", r.held);
-        }
         posewire::Pose h, a;
         h.q = {head.orientation.x, head.orientation.y, head.orientation.z, head.orientation.w};
         h.p = {head.position.x, head.position.y, head.position.z};
@@ -164,6 +165,21 @@ void GrenadeStep(const XrPosef& head) {
             const int back = g_grenadeSlotBefore == 0 || g_grenadeSlotBefore == 1 ? g_grenadeSlotBefore + 1 : 1;
             Log("Grenade: thrown, the M67 still out: the weapon before's key (%d) %s", back, input::SelectKey(back) ? "pressed" : "not sent");
         }
+    }
+    // The game's own grenade, held out before the player like a gun and thrown by the trigger, is never the player's (the owner, 2026-12-28): with the M67
+    // the game's weapon and no VR hand holding one, the weapon before is asked for till it comes. (A let-go soon after the take: the game, still bringing
+    // the M67 out, took no other key, and it stayed out.) Till then its own draws are left out (hands_hangs.inl) and the trigger fires nothing (input.cpp).
+    static ULONGLONG s_outSince = 0, s_askedAt = 0;
+    const bool gamesOwn = slotsKnown && slots.current == 6 && std::strstr(slots.name[6], "M67") && !g_grenadeHands.Holding() && !hands::KitSweeping() &&
+                          !g_grenadeBackAt && !input::ThrowUnderWay();
+    if (!gamesOwn)
+        s_outSince = 0;
+    else if (!s_outSince)
+        s_outSince = now;
+    else if (now - s_outSince >= 250 && now - s_askedAt >= 500) {
+        s_askedAt = now;
+        const int back = g_grenadeSlotBefore == 0 || g_grenadeSlotBefore == 1 ? g_grenadeSlotBefore + 1 : 1;
+        Log("Grenade: the game has the M67 out and no hand holds one: the weapon before's key (%d) %s", back, input::SelectKey(back) ? "pressed" : "not sent");
     }
 }
 

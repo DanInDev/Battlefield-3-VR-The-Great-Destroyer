@@ -558,15 +558,15 @@ void SlideStop() {
     const std::string input = ReadText("src\\input.cpp"), hands = ReadText("src\\hands.cpp");
     bool wired = true;
     if (!input.empty() && !hands.empty()) {
-        const size_t b = input.find("if ((b.grenade || b.magazine) && hands::HeldSlideStopReady()) {"), grenade = input.find("    if (b.grenade)\r\n        g_grenadeTapWanted = true;");
+        const size_t b = input.find("if ((b.bare || b.magazine) && hands::HeldSlideStopReady()) {"), magazine = input.find("g_bMagazineWanted = true;", b);
         const size_t pull = input.find("hands::HeldSlideStop(2);"), blocked = input.find("const char* why = down ? FireBlocked() : nullptr;");
-        wired = b != std::string::npos && grenade != std::string::npos && b < grenade && pull != std::string::npos && blocked != std::string::npos && pull < blocked &&
+        wired = b != std::string::npos && magazine != std::string::npos && b < magazine && pull != std::string::npos && blocked != std::string::npos && pull < blocked &&
                 hands.find("workhand::SlideStopReady(magGun->leverLock") != std::string::npos;
     }
     Report("12", "the slide stop by B or the trigger", open && notDry && emptyIn && magOut && fist && uncounted && rifle && wired,
            "open on its stop with a fresh magazine: %s; not dry %s, the empty magazine in %s, out %s, a fist on the slide %s, uncounted %s, a rifle %s; %s",
            open ? "drops" : "NOT", notDry ? "no" : "DROPS", emptyIn ? "no (B drops it)" : "DROPS", magOut ? "no" : "DROPS", fist ? "no" : "DROPS",
-           uncounted ? "no" : "DROPS", rifle ? "no" : "DROPS", wired ? "B before the grenade, the pull before the dry gun's block" : "NOT wired");
+           uncounted ? "no" : "DROPS", rifle ? "no" : "DROPS", wired ? "B before the magazine, the pull before the dry gun's block" : "NOT wired");
 }
 
 // 12b: a rifle's locked bolt sent home by the trigger (#72; [together] trigger_bolt, off unless set): only with a catch to slap, run dry, a fresh
