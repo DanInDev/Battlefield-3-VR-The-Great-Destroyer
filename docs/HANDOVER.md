@@ -1,21 +1,11 @@
 # Handover: VR together (BF3 multiplayer through Venice Unleashed)
 
-The state of the together work on branch `vu/main` (2026-12-01), for whoever continues it. Open work is in the repository's
-issues, labelled `vr-native` (closer to a native VR feel), `bench` (can be built and checked on the monitor), `needs-headset`
-(only the headset can judge it) and `research`. Start with the issue list, then this page, then [TOGETHER.md](TOGETHER.md)
-(how it works, hosting, the test bench) and [HEADSET-CHECKS.md](HEADSET-CHECKS.md) (what waits for the headset, and the first
-headset test's results).
+How the together work's pieces fit and what was learned building them. Not here: the rules ([SAFETY.md](SAFETY.md)), what to do next
+([ROADMAP.md](ROADMAP.md)), hosting and the bench ([TOGETHER.md](TOGETHER.md)), what waits for the headset ([HEADSET-CHECKS.md](HEADSET-CHECKS.md)).
 
 ## Ground rules (the owner's)
 
-- **Our own server only:** unlisted, passworded, VU. Never a public server, never official multiplayer. Never print or read the
-  server key or passwords; the join link (`invite.txt`) is never shown.
-- **Nothing while Battlefield 6 or EasyAntiCheat games run** (the EA app's own `EACefSubProcess` is not EasyAntiCheat).
-- **The bench may run at any time**, with no wait for the owner to be idle ([SAFETY.md](SAFETY.md), rule 9). Ask before taking the PC over for long.
-- **Screenshots and dumps never go into the repository.**
-- **Done means checked:** the monitor (bench) for what it can show, a row in HEADSET-CHECKS.md for what only the headset can.
-  Say what wasn't checked.
-- Commits end with the `Co-Authored-By:` line the session asks for. Releases (#6) need the owner's go.
+[SAFETY.md](SAFETY.md) has them, and is the only place that does. How work is done and merged: `CLAUDE.md`.
 
 ## Where things are
 
@@ -27,7 +17,7 @@ headset test's results).
 | Test install | `%LOCALAPPDATA%\bf3vr-together` (DLL, injector, `bf3vr.ini`, `weapon.txt`, logs `bf3vr.log`, `injector-together.log`); owner's desktop shortcuts "BF3 VR test" (`start-test.ps1`) and "BF3 VR mirror me" (`mirror-me.ps1`) |
 | Friend package | `tools\package-together.ps1` -> `build\bf3vr-together.zip` (`together\join.ps1`, `Join BF3 VR.bat`, README) |
 | Bench | `tools\together-bench.ps1` (TOGETHER.md "Test bench") |
-| Tests | `build\posewiretest.exe` (35), `togethertest` (33), `menupointertest` (12); build one with `cmake --build build --target <name>` after `vcvarsall x86` (build.bat builds the DLL and injector only) |
+| Tests | `tools\gate.ps1` runs them all; `tools\make.bat <name>` builds one into `build\`; what each checks is above it in `CMakeLists.txt` |
 
 ## How the pieces talk
 
@@ -80,50 +70,3 @@ VR mod (DLL, together mode)  --GET /pose (30/s), second line "ammo outs ins relo
 - **Focus tests:** don't open Notepad (Windows 11 restored the owner's own tabs, one unsaved); use another window of our own.
 - `givegun`-style tools from BF4-VR don't exist here; GD's live file is `weapon.txt` beside the DLL (180-odd commands, listed in
   `src/skin.cpp` near "standin 1").
-
-## Order of work (as left)
-
-**Superseded 2026-12-05 by [ROADMAP.md](ROADMAP.md)** (the order now, and what each step needs); the table below is history.
-
-The owner, 2026-12-02: the headset session comes when the work can't move any further without it, not on a schedule and
-with no limit on checks. Until then:
-
-1. **The body layout from BF4-VR** (`priority:high`): #35 (primary on the sling, sidearm at the right hip, knife on the
-   left chest, gadgets over the shoulders), #54 (grenades by hand from the right chest, the game's grenade in 3D), #53 (the
-   minimap on the left wrist), #22 (the ammo counter on the right wrist), #55 (what you carry seen on the body in 3D).
-   `..\..\bf4-vr` is the reference for how holsters work and how guns and items are drawn (the owner): its engine-free
-   pieces are ported, credited; its `stereo/extra_mesh` (draws captured, then re-issued at a body place) maps onto this
-   fork's `gunhost` (kept draws hosted after another gun's, in the G-buffer). Their parts that need no game client or
-   focus are their own issues, labelled `no-game`: #56-#61 (ports with tests, a software graphics card) and #62 (our
-   server alone); the parents keep the bench part.
-   The campaign keeps the original's layout (`holster.h`) unless the owner says otherwise.
-2. The other `agent-ready` and `bench` issues, each checked on the monitor and given a headset row.
-3. **The headset session**, when only headset work is left: every open row of `docs/HEADSET-CHECKS.md` (#19's 11-19
-   included), foundations first. Collect `bf3vr.log` and `rcon bfvr.sync stats`.
-
-| Issue | What | Labels | State |
-| --- | --- | --- | --- |
-| #19 | The next headset session: checks 11-19 | needs-headset | waits for the owner |
-| #11 | Own hands and gun in first person (camera + FOV 55) | needs-headset | fixed on the monitor |
-| #14 | The stand-in's jitter, the one-eyed blur | needs-headset | likely fixed with #11 |
-| #12, #1 | Menus in VR (16:9 done; pointer works) | vr-native, needs-headset | part 2 is #20 |
-| #10, #4 | Reload by hand set by the server, the pouch, the belly | needs-headset | done on the monitor |
-| #17 | Haptics: hits, the game's rumble | vr-native, needs-headset | hits done; explosions to check |
-| #13 | Focus: the game in front, red bands | needs-headset | done on the monitor |
-| #18 | The wrists for the others | vr-native, needs-headset | done on the monitor |
-| #15 | Picture quality, frame rate | needs-headset, research | measured on the bench |
-| #20 | A laser pointer for the menus | vr-native, needs-headset | to build |
-| #21 | Fingers for the others | vr-native, bench | to build |
-| #22 | The ammo counter on the right wrist (the HUD shows 0 spare) | vr-native, research | to research |
-| #35 | The body layout from BF4-VR: sling, right hip, left-chest knife, shoulders | vr-native, bench | to build |
-| #53 | The minimap on the left wrist | vr-native, bench, research | to research |
-| #54 | Grenades by hand from the right chest, in 3D | vr-native, bench, research | to research |
-| #55 | Weapons and items seen on the body in 3D (`gunhost` at body places) | vr-native, bench, research | to research |
-| #23 | Pick up kits by reaching on a server | vr-native, needs-headset | to build |
-| #24 | VR players in vehicles: the head's turn | vr-native, bench | built (bfvr-sync 0.2.39), headset row 205 |
-| #25 | Controllers on the bench without the headset | bench, research | to research |
-| #26 | An in-VR settings panel | vr-native, bench | to build |
-| #16 | The test bench | bench | done; its gap is #25 |
-| #9 | Hit boxes against the posed body | research | needs a known shooter |
-| #2 | The customize screen's soldier mirrors you | needs-headset | done on the monitor |
-| #6 | A release zip | (owner's go) | package ready |

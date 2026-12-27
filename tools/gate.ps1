@@ -189,6 +189,11 @@ try {
 		}
 	}
 
+	Step 'the documents agree (links, headset rows, the ranked list)' {
+		$said = & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'docscheck.ps1')
+		if ($LASTEXITCODE -ne 0) { $said }
+	}
+
 	# The PowerShell tests that need no game (each exits with its count of failures). The others (selftest, lifttest, weapontest ...) need
 	# BF3 running and are never run here.
 	if (-not $Only) {

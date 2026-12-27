@@ -1,5 +1,31 @@
 # Headset checks for VR together
 
+## The next session: these first (2026-12-27)
+
+About 45 minutes on our server, Metro Rush with bots; most open issues hang on these. Say what felt wrong in your own words; the numbers are the rows below.
+
+| Order | Row | What |
+| --- | --- | --- |
+| 1 | 225 | The Mk11 with the 4x scope, then the M16A4 and an LMG: do the shots go where you point? Recoil on the shots, or only seen? |
+| 2 | 226 | No lens flare, no glare from lasers and flashlights |
+| 3 | 228 | Grenades: taken at the chest, the pin always, the throw |
+| 4 | 139, 151 | Drawing and putting away the rifle and the pistol: quick enough, never the wrong one? |
+| 5 | 154, 149 | A reload by hand, B held, and an empty gun that stays empty |
+| 6 | 147 | Magazines at the belly after a revive |
+| 7 | 150, 140 | Gadgets: no draw animation in the eyes, no slow turn |
+| 8 | 95 | Every gun you happen to pick: held right? |
+| 9 | 227 | The HUD part by part, and the comfort settings |
+| 10 | 136, 138 | The points beside the gun |
+| 11 | 144, 145 | M-COMs and revive marks at the brow |
+| 12 | 162 | The vibration |
+| 13 | 132, 133 | The menu and its laser |
+| 14 | 206, 221 | Last, on a vehicle map: driving, and your own body in the seat |
+
+**Two settings hide what some rows ask about** (both off by default): `[together] wrist_panels=1` for the wrist map (53, 67, 68, 86, 117), and
+`[vehicles] cockpit=1` for the cabin around you (206, 221 to 224). Row numbers are never used again: 33, 34, 135 and 170 are gone.
+
+## Every row
+
 Everything below works on the monitor (bench runs on our own server, 2026-12-01) and waits for a check in the headset. One
 sitting covers it: our server with bots, SteamVR with the Quest, `server\vu-server.ps1 join -Mod <the together folder>` (or the
 package's `Join BF3 VR.bat`). Note the result on the issue named.
@@ -47,7 +73,7 @@ Logs for a report: `bf3vr.log` and `injector-together.log` in the together folde
 | 20 | Your hands and the M16A4 | As US Assault (the default M16A4): your gloved hands follow the controllers and the rifle sits in the right hand, the left can take its handguard. If not, `weapon.txt owntrace 5` and send the `Own trace` lines | #29, #11 |
 | 21 | Switching guns | As US Assault: the pistol (2) and back to the rifle (1), then a gadget (4) and back. The mod now knows the slots in multiplayer: nothing is drawn where it shouldn't be (no second rifle at a holster, nothing left floating). Send `Ammo:` lines if something is | #30 |
 | 22 | A belt gun's box | As US Support (the M249, its 200-round belt): fire a few, take the box out (the gun must not fire: no round stays), put a box in: the count on screen 200. Empty it, X held: 200 again after the reload time | #37 |
-| 23 | A grenade from B | On a server: tap the right B: a grenade flies where you look, nothing else happens (no crouch, no view switch); hold B 0.7 s: the flat screen as before, no grenade. Say if the tap is easy to hit by accident | #40 |
+| 23 | (Replaced by row 228, #124: no button throws a grenade any more) | | #40 |
 | 25 | The gun steers the aim on a server | On our server, hold the gun off your head's line (point it 20-30 degrees left of where you look) and fire at a wall: the hits land where the gun points, not where you look. If they land where you look, send `log 'Aim:' 20` (the look angles found or not) and the `Weapon camera (together)` lines | #32 |
 | 26 | A laser's dot and the ACOG's reticle | On our server as Recon (the SVD and its G17C pistol carry a laser): the laser's red dot stays at the laser on the gun, it doesn't jump into the sight. As Assault (the M16A4 with its ACOG), and in the campaign with the M416's ACOG: the reticle in the glass as before | #46 |
 | 24 | Frame memory in a crowd | A round on our server with bots near you: scope in and out with a magnified optic for a minute. No crash; if the scope's picture drops out for a moment, the log says `Scope view: left out of N frames` at that time. Send the `Frame memory (together)` lines | #31 |
@@ -227,7 +253,6 @@ report.bat` and sends the zip to the host; the host adds `-Server`. File them on
 | 152 | Suppression on VR guns (#126) | Merged into row 225 (2026-12-27): 0.2 by default, the same scatter for every gun | | #126 |
 | 153 | Shotgun shells by hand on a server (#38, the M1014) | On our server, the M1014 emptied: take a shell from the belly with the left hand and push it up the loading port, one at a time. Each one should go in (sound) and stay counted (the HUD count rises, the gun fires that many). Then hold B: the server reloads it from the pouch. The 870's shells by hand aren't fitted yet (its reload is B held) |
 | 154 | Hold B to reload on our server (#130, the pouch) | On our server, empty a rifle and hold B: it reloads from the pouch after the gun's reload time (it used to do nothing with the server's pouch on). Same with the 870 and a pistol |
-| 155 | The MP7's magazine by hand (#117; weapon.txt mp7 1) | Hold the MP7, empty it, cup the magazine's floor plate under the grip from below and pull straight down; a fresh one from the belly goes up into the grip; pull the T handle back. Does the hand sit right under the grip, and does a left hand wrapped round the grip (two-handed) leave the magazine alone? |
 | 155 | The MP7's magazine by hand (#117; weapon.txt mp7 1) | Hold the MP7, empty it, cup the magazine's floor plate under the grip from below and pull straight down; a fresh one from the belly goes up into the grip; pull the T handle back. Does the hand sit right under the grip, and does a left hand wrapped round the grip (two-handed) leave the magazine alone? |
 | 156 | A dropped kit taken by the hand on a server (#23) | Kill an enemy near you so his kit drops. Reach a free (left) hand down to the kit: a short buzz when it's over it. Close the fist there and hold it: the kit should swap as with X held. Does the reach feel right (30 cm), and is the fist's hold long enough for the game? A fist closed before reaching it, or the hand holding the gun, must not take it |
 | 157 | The in-VR settings panel on the flat screen (#26) | Open the menu (Y) or die so the deploy screen shows: a VR SETTINGS tab at the top right. Point at it and pull the right trigger: the panel opens with Pulse when hit, Game's rumble, Menus 16:9, Steady hands and Turn speed. Click each: does it change at once (the turn on the stick, the rumble), and is it kept after a restart? Is the text big enough to read in the headset, and does a click on the panel never click the game's menu under it? |

@@ -1884,7 +1884,7 @@ level's own slot-0 gun** [inferred].
   [Modern Firearms](https://modernfirearms.net/), [American Rifleman](https://www.americanrifleman.org/),
   the US Army's FM 23-14 and FM 23-90 and the M18A1 and M136 training material, and the Navy's
   Remington 870 pages on [tpub](https://tpub.com/).
-- This repository: [rock-and-a-hard-place-weapons.md](rock-and-a-hard-place-weapons.md),
+- This repository: `rock-and-a-hard-place-weapons.md` (the original author's notes, kept out of the repository),
   [smaw.md](smaw.md), [pistol-manual-reload.md](pistol-manual-reload.md),
   [other-guns.md](other-guns.md), `build/survey/` (the recorded reloads), `build/gamesounds/` (the
   decoded waves), `CHANGELOG.md`.
