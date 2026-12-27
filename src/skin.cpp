@@ -850,6 +850,7 @@ std::atomic<uint32_t> g_dimaFrame{0};
 std::mutex g_dimaMutex;
 dimaarms::Cache g_dimaCache;
 std::atomic<uint32_t> g_dimaMoved{0}, g_dimaGame{0};
+std::atomic<bool> g_dimaPilot{false};  // the last of those was a pilot's (dimaarms::kPilotDraws), not Dima's: the log's word
 void SetEmptyHands(int mode) {
     mode = mode ? 1 : 0;
     if (g_emptyHandsMode.exchange(mode, std::memory_order_relaxed) == mode)
@@ -17823,6 +17824,7 @@ bool DrawDimaArms(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, I
     Upload& u = t_upload;
     if (!u.resource || u.bytes.size() != kGloveUploadSize || !PlayersOwn(u.bytes))
         return false;
+    g_dimaPilot.store(draw.keepsBody, std::memory_order_relaxed);
     const unsigned rows = dimaarms::RowsOf(draw);
     thread_local std::vector<uint8_t> t_rowIn[dimaarms::kRowCount], t_rowOut[dimaarms::kRowCount];
     bool fresh[dimaarms::kRowCount] = {};
@@ -19316,7 +19318,8 @@ void Update() {
         // drawn the mod's way: no gun, knife or throw to place them by).
         const uint32_t dimaMoved = g_dimaMoved.exchange(0), dimaGame = g_dimaGame.exchange(0);
         if (dimaMoved || dimaGame)
-            Log("Dima's arms: the last 10 s, %u of his draws drawn by the Marines' rows (your own hands), %u as the game sent them", dimaMoved, dimaGame);
+            Log("%s arms: the last 10 s, %u of his draws drawn by the Marines' rows (your own hands), %u as the game sent them",
+                g_dimaPilot.load(std::memory_order_relaxed) ? "The pilot's" : "Dima's", dimaMoved, dimaGame);
     }
     if (int frames = g_fpProbeFrames.load(std::memory_order_relaxed); frames > 0)
         g_fpProbeFrames.store(frames - 1, std::memory_order_relaxed);
