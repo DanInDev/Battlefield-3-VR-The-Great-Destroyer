@@ -395,7 +395,8 @@ void Frame() {
                    : s.controls                                     ? cockpit::KindOf(s.name, s.entry, true)
                    : g_seatsCamera.load(std::memory_order_relaxed) && cockpit::PassengerSeat(s.name, s.entry) ? cockpit::Kind::kPassenger
                                                                     : cockpit::Kind::kNone,
-            g_wheel.store(kind == cockpit::Kind::kCar ? cockpit::WheelIndex(s.name) : -1, std::memory_order_relaxed), s_readAt = at;
+            g_wheel.store(kind == cockpit::Kind::kCar ? cockpit::WheelIndex(s.name)
+                          : kind == cockpit::Kind::kHelicopter || kind == cockpit::Kind::kJet ? cockpit::StickIndex(s.name) : -1, std::memory_order_relaxed), s_readAt = at;
         else if (at - s_readAt > 250)
             kind = cockpit::Kind::kNone;
         if (kind != s_kind)

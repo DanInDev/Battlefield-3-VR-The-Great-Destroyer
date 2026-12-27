@@ -546,6 +546,29 @@ inline WheelConfig WheelOf(int index) {
         c.centre = kWheels[index].centre, c.rake = kWheels[index].rake, c.rim = kWheels[index].rim, c.measured = true;
     return c;
 }
+// The drawn stick and collective or throttle of a pilot's seat (#164), each its grip's middle from the pilot's eye, from both eyes' pictures (2026-12-27; the
+// AH-1Z's have the game's own hands on them: StickHand). They barely move when flown.
+struct StickPlace {
+    const char* part;
+    V stick, lever;
+};
+inline constexpr StickPlace kSticks[] = {
+    {"f18", {0.00f, -0.53f, -0.08f}, {-0.29f, -0.62f, 0.07f}},
+    {"mi28", {0.00f, -0.59f, -0.17f}, {-0.25f, -0.58f, -0.08f}},
+};
+inline int StickIndex(const char* name) {
+    for (int i = 0; name && i < static_cast<int>(std::size(kSticks)); ++i)
+        if (Has(name, kSticks[i].part))
+            return i;
+    return -1;
+}
+// The drawn control of a side (0 the lever, 1 the stick) of the aircraft of that index; false: not measured.
+inline bool StickAt(int index, int side, V& at) {
+    if (index < 0 || index >= static_cast<int>(std::size(kSticks)))
+        return false;
+    at = side == 1 ? kSticks[index].stick : kSticks[index].lever;
+    return true;
+}
 struct Wheel {
     V centre;
     bool held[2] = {};
