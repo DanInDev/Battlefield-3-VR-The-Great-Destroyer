@@ -3,7 +3,7 @@
 -- weapons/accessories/. Each element's size is taken to nothing in this client's copy; the light itself, on the walls and in the beam, is another
 -- entity and stays. What each player wants is their own bf3vr.ini's ([together] lens_flare, light_glare: the VR mod's GET /look/flares, "flares 0 0");
 -- no answer (no VR mod, or an older one): the game's.
--- 'bfvr.sync set glare list' for tests: what was found.
+-- What was found is in the client's report (G.Report).
 
 local LevelData = require('__shared/leveldata')
 
