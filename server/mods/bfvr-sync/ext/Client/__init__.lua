@@ -1066,7 +1066,7 @@ Events:Subscribe('Level:Destroy', function()
 end)
 
 -- The server mod's version for the VR mod (docs/MULTIPLAYER.md: the same build on every side): told every 30 s, the DLL logs a change.
-local MOD_VERSION = '0.2.42' -- in step with mod.json and the server part's (gunslotstest s10)
+local MOD_VERSION = '0.2.43' -- in step with mod.json and the server part's (gunslotstest s10)
 local versionDue = 0
 
 -- The server's recoil multiplier (bfvr.sync recoil, the host's launcher): told to the VR mod with the version, and at once when it changes.
@@ -1158,12 +1158,21 @@ end)
 Events:Subscribe('UpdateManager:Update', function(deltaTime, pass)
 	local me = PlayerManager:GetLocalPlayer()
 	if me ~= nil and me.soldier ~= nil and me.attachedControllable == nil and bridge.at > 0 and SharedUtils:GetTimeMS() - bridge.at < 5000 then
-		GunSway.StepOne(me, GunFeel.wanted.kick, GunFeel.wanted.spread, Suppression.wanted)
+		-- (its recoil and hip spread are taken out of the client's own data, gunfeel.lua: only suppression's scatter here)
+		GunSway.StepOne(me, 1, 1, Suppression.wanted)
 	end
 end)
-NetEvents:Subscribe('bfvr:sync:swaytest', function(disp, level)
+NetEvents:Subscribe('bfvr:sync:swaytest', function(disp, level, mark)
 	GunSway.test.disp, GunSway.test.level = tonumber(disp), tonumber(level)
-	NetEvents:Send('bfvr:sync:gunfeelReport', 'client\'s ' .. GunSway.Report())
+	local me = PlayerManager:GetLocalPlayer()
+	if me ~= nil and me.soldier ~= nil then
+		GunSway.Mark(me, tonumber(mark))
+	end
+end)
+NetEvents:Subscribe('bfvr:sync:swayask', function()
+	local me = PlayerManager:GetLocalPlayer()
+	local marks = me ~= nil and me.soldier ~= nil and GunSway.Mark(me, GunSway.mark) or 'no soldier'
+	NetEvents:Send('bfvr:sync:gunfeelReport', marks .. '; client\'s ' .. GunSway.Report())
 end)
 
 -- What the attachments on the gun in hand do to its recoil (the server's gunmods.lua, #78): told to the VR mod as it changes.

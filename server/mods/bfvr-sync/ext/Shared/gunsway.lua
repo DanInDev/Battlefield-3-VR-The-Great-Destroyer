@@ -9,7 +9,7 @@
 
 local SUPPRESSED = 1.0 -- degrees at full suppression and setting 1
 
-local G = { touched = 0, failed = 0, why = nil, last = {}, test = {}, live = '' } -- last[player id] = { gun, pitch, yaw, dp, dy }
+local G = { touched = 0, failed = 0, why = nil, last = {}, test = {}, live = {}, mine = {}, events = 0, tick = 1 / 30, peak = 0, peakLevel = 0, under = 0, mark = nil } -- last[player id .. the sway's name] = { gun, pitch, yaw }
 
 local STANCE = { [CharacterPoseType.CharacterPoseType_Stand] = 'stand', [CharacterPoseType.CharacterPoseType_Crouch] = 'crouch',
 	[CharacterPoseType.CharacterPoseType_Prone] = 'prone' }
@@ -22,18 +22,50 @@ function G.Kept(before, now, share)
 	return before + (now - before) * share
 end
 
-local function one(player, kick, spread, suppression)
-	local soldier = player.soldier
-	local weapon = soldier.weaponsComponent ~= nil and soldier.weaponsComponent.currentWeapon or nil
-	local sway = weapon ~= nil and weapon.weaponFiring ~= nil and weapon.weaponFiring.gunSway or nil
-	if sway == nil then
-		G.last[player.id] = nil
-		return
+-- The soldier's suppression as the game's data has it: nothing until enough fire has gathered to pass the high mark, then suppressed till it's faded to the
+-- low one. mark (bench only, bfvr.sync swaytest x x both <mark>): that high mark instead, a tenth of it the low one; nil: the game's own back.
+local marks = nil -- { high, low } as loaded
+function G.Mark(player, mark)
+	local function find(list, depth)
+		for _, part in ipairs(list) do
+			if part ~= nil and part:Is('SoldierSuppressionComponentData') then
+				return SoldierSuppressionComponentData(part)
+			end
+			if part ~= nil and depth < 4 and part:Is('ComponentData') then
+				local found = find(ComponentData(part).components, depth + 1)
+				if found ~= nil then
+					return found
+				end
+			end
+		end
 	end
-	local l = G.last[player.id]
+	local ok, said = pcall(function()
+		local data = find(SoldierEntityData(player.soldier.data).components, 0)
+		if data == nil then
+			return 'no suppression data on the soldier'
+		end
+		local r = data.reactionToSuppression
+		if mark ~= G.mark then
+			marks = marks or { r.suppressionHighThreshold, r.suppressionLowThreshold }
+			data:MakeWritable()
+			r.suppressionHighThreshold = mark or marks[1]
+			r.suppressionLowThreshold = mark and mark / 10 or marks[2]
+			data.reactionToSuppression = r
+			G.mark = mark
+		end
+		return string.format('suppressed past %.3f, till %.3f (shown %.3f), fades %.3f, reach %.2f m, waits %.2f x%.2f', r.suppressionHighThreshold, r.suppressionLowThreshold,
+			r.suppressionUIThreshold, data.suppressionDecay, data.suppressionSphereRadius, data.fallOffDelay, data.fallOffMultiplier)
+	end)
+	return ok and said or 'marks not read: ' .. tostring(said)
+end
+
+-- One of a gun's live sways: the server has one (weaponFiring), a client two (predictedWeaponFiring, correctedWeaponFiring; its weaponFiring is nil).
+local function turn(player, weapon, which, sway, kick, spread, suppression)
+	local soldier, key = player.soldier, player.id .. which
+	local l = G.last[key]
 	if l == nil or l.gun ~= weapon.name then
 		l = { gun = weapon.name, pitch = 0, yaw = 0 }
-		G.last[player.id] = l
+		G.last[key] = l
 	end
 	if kick < 1 then
 		local r = sway.currentRecoilDeviation
@@ -48,14 +80,20 @@ local function one(player, kick, spread, suppression)
 	-- How suppressed: the game's live factor (0 not at all) against what full suppression adds to this gun's (a pistol's is 0: left alone).
 	local full = sway.data ~= nil and GunSwayData(sway.data).suppressionModifierUnzoomed.dispersionMod.minAngleModifier or 0
 	local level = G.test.level or (full > 0 and math.max(0, math.min(1, sway.suppressionMinDispersionAngleFactor / full)) or 0)
+	G.peak, G.peakLevel = math.max(G.peak, sway.suppressionMinDispersionAngleFactor), math.max(G.peakLevel, level)
 	local extra = G.test.disp or suppression * level * SUPPRESSED
 	if sway.data ~= nil and not sway.isJumping then
 		local z = GunSwayData(sway.data)[STANCE[soldier.pose] or 'stand']
 		local moves = sway.isMoving and 'moving' or 'baseValue'
 		local hip, sights = z.noZoom[moves].minAngle, z.zoom[moves].minAngle
-		local top = math.max(sights + math.max(0, hip - sights) * spread, extra)
-		if (spread < 1 and sway.dispersionAngle > top) or sway.dispersionAngle < extra then
-			sway.dispersionAngle = top
+		local top = sights + math.max(0, hip - sights) * spread + extra
+		-- (The game's next update takes a tick's worth of the gun's recovery off the angle before a round draws from it: a Mk11 suppressed at 0.2 flew as
+		-- if not suppressed at all, its 0.2 degrees gone within the tick (the bench, 2026-12-27). That much is put on top.)
+		local fades = extra > 0 and math.max(0, z.zoom[moves].decreasePerSecond, z.noZoom[moves].decreasePerSecond) * G.tick or 0
+		if spread < 1 and sway.dispersionAngle > top + fades then
+			sway.dispersionAngle = top + fades
+		elseif extra > 0 and sway.dispersionAngle < sights + extra + fades then -- (on top of the gun's own at its sights: 0.2 of it was lost in the M16A4's 0.2)
+			sway.dispersionAngle = sights + extra + fades
 		end
 		local d = sway.currentDispersionDeviation
 		local size, most = math.sqrt(d.pitch * d.pitch + d.yaw * d.yaw), math.rad(top)
@@ -65,14 +103,36 @@ local function one(player, kick, spread, suppression)
 		end
 	end
 	local d = sway.currentDispersionDeviation
-	G.live = string.format('%s level %.2f extra %.2f angle %.3f min %.3f suppressed x%.3f deviation %.4f/%.4f', weapon.name, level, extra, sway.dispersionAngle, sway.minDispersionAngle,
+	G.live[which] = string.format('%s: %s level %.2f extra %.2f angle %.3f min %.3f suppressed x%.3f deviation %.4f/%.4f', which, weapon.name, level, extra, sway.dispersionAngle, sway.minDispersionAngle,
 		sway.suppressionMinDispersionAngleFactor, d.pitch, d.yaw)
 end
 
-function G.StepOne(player, kick, spread, suppression)
+local PLACES = { 'weaponFiring', 'predictedWeaponFiring', 'correctedWeaponFiring' }
+local function one(player, kick, spread, suppression)
+	local component = player.soldier.weaponsComponent
+	local weapon = component ~= nil and component.currentWeapon or nil
+	if weapon == nil then
+		return
+	end
+	for _, which in ipairs(PLACES) do
+		local firing = weapon[which]
+		local sway = firing ~= nil and firing.gunSway or nil
+		if sway ~= nil then
+			turn(player, weapon, which, sway, kick, spread, suppression)
+		else
+			G.last[player.id .. which] = nil
+		end
+	end
+	return weapon.instanceId
+end
+
+-- again: from the game's own update (below): it doesn't keep a player who stopped being a VR one on the list.
+function G.StepOne(player, kick, spread, suppression, again)
 	local ok, why = pcall(one, player, kick, spread, suppression)
 	if not ok then
 		G.failed, G.why = G.failed + 1, tostring(why)
+	elseif why ~= nil and not again then
+		G.mine[why] = { name = player.name, kick = kick, spread = spread, suppression = suppression, at = SharedUtils:GetTimeMS() }
 	end
 end
 
@@ -85,8 +145,30 @@ function G.Step(kick, spread, suppression, isVr)
 	end
 end
 
+-- Again right after the game's own update of that gun's sway: a round leaving in the same update takes the game's fresh number otherwise.
+Events:Subscribe('GunSway:Update', function(sway, weapon, firing, deltaTime)
+	local m = weapon ~= nil and G.mine[weapon.instanceId] or nil
+	local player = m ~= nil and PlayerManager:GetPlayerByName(m.name) or nil
+	if player == nil and m ~= nil or m ~= nil and SharedUtils:GetTimeMS() - m.at > 1000 then
+		G.mine[weapon.instanceId] = nil
+		return
+	end
+	if player ~= nil and player.soldier ~= nil and player.attachedControllable == nil then
+		G.events = G.events + 1
+		G.tick = math.max(0, math.min(0.1, deltaTime))
+		G.StepOne(player, m.kick, m.spread, m.suppression, true)
+		if sway.suppressionMinDispersionAngleFactor > 0 then
+			G.under = G.under + deltaTime
+		end
+	end
+end)
+
 function G.Report()
-	return string.format('server: recoil taken out %d times (%d failed%s)', G.touched, G.failed, G.why and (': ' .. G.why) or '') .. '; ' .. G.live
+	local live = {}
+	for _, which in ipairs(PLACES) do
+		live[#live + 1] = G.live[which]
+	end
+	return string.format('sway: recoil taken out %d times (%d failed%s), %d updates, most suppressed x%.3f level %.2f, for %.1f s; ', G.touched, G.failed, G.why and (': ' .. G.why) or '', G.events, G.peak, G.peakLevel, G.under) .. table.concat(live, '; ')
 end
 
 return G

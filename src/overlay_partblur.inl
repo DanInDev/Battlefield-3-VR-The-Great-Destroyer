@@ -96,6 +96,10 @@ bool Keep(ID3D11DeviceContext* ctx) {
         ok = device && d.SampleDesc.Count == 1 && d.MipLevels == 1 && d.ArraySize == 1 && Ensure(device, d);
         if (ok)
             ctx->CopyResource(g_kept.copy, texture);
+        static std::atomic<bool> s_told{false};
+        if (!ok && !g_kept.failed && !s_told.exchange(true))
+            Log("Overlay: the suppression blur can't be drawn in part on this picture (%u samples, %u mips, %u slices): the whole of it is", d.SampleDesc.Count,
+                d.MipLevels, d.ArraySize);
         Drop(device);
     }
     Drop(texture);

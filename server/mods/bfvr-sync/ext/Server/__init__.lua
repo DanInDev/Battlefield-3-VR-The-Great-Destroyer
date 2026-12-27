@@ -328,6 +328,12 @@ local points = true
 -- modifiers (ext/Client/suppression.lua); bots and plain players keep the game's. What each client wrote, as it told it last.
 local suppression = 0.2
 local suppressionReports = {}
+local suppressedTold = {} -- how often the game said each human was suppressed (its own event; for 'bfvr.sync swaytest')
+Events:Subscribe('Player:SuppressedEnemy', function(player, enemy)
+	if enemy ~= nil and enemy.onlineId ~= 0 then
+		suppressedTold[enemy.name] = (suppressedTold[enemy.name] or 0) + 1
+	end
+end)
 -- The game's own recoil and hip spread on a VR player's gun (#167; ext/Client/gunfeel.lua): what is left of each, 0 none, 1 the game's.
 local gunFeel = { kick = 0.0, spread = 0.0 }
 -- (the owner, 2026-12-27: suppression and recoil each set for the server, what it does and what is seen) aim: how much of the kick drawn on a VR player's gun
@@ -337,7 +343,7 @@ local gunFeelReports = {}
 local GunSway = require('__shared/gunsway') -- (the server's own copy of a VR player's rounds)
 NetEvents:Subscribe('bfvr:sync:gunfeelReport', function(player, text)
 	if player ~= nil and type(text) == 'string' then
-		gunFeelReports[player.name] = string.sub(text, 1, 300)
+		gunFeelReports[player.name] = string.sub(text, 1, 700)
 	end
 end)
 NetEvents:Subscribe('bfvr:sync:suppressionReport', function(player, text)
@@ -347,7 +353,11 @@ NetEvents:Subscribe('bfvr:sync:suppressionReport', function(player, text)
 end)
 Events:Subscribe('Player:Left', function(player)
 	gunFeelReports[player.name] = nil
-	GunSway.last[player.id] = nil
+	for key in pairs(GunSway.last) do
+		if string.find(key, '^' .. player.id .. '%a') then
+			GunSway.last[key] = nil
+		end
+	end
 	suppressionReports[player.name] = nil  -- (only who's here: the review of 579ad73)
 end)
 
@@ -1361,7 +1371,7 @@ end
 
 -- (a bench test, #160: where the human's rounds land. 'bfvr.sync shots on' installs nothing until asked; 'shots' reads them, 'shots off' stops keeping
 -- them. Each by the round's own flight and by its hole from the human's soldier: degrees right and up of the vehicle he sits in, or of the world on foot.)
-local shots = { on = false, hooked = false, list = {}, errors = 0, last = '', client = {} } -- client: the player's own rounds, as its client flies them
+local shots = { on = false, hooked = false, list = {}, errors = 0, last = '', client = {}, hits = 0, lost = 0 } -- hits: what the human's rounds did to anyone (Soldier:Damage); client: the player's own rounds, as its client flies them
 NetEvents:Subscribe('bfvr:sync:shot', function(player, text)
 	if shots.on and type(text) == 'string' and #shots.client < 40 then
 		table.insert(shots.client, string.sub(text, 1, 60))
@@ -1385,7 +1395,7 @@ local function shotLine(entity, hit, giver)
 			left = v.x * frame.left.x + v.y * frame.left.y + v.z * frame.left.z
 			up = v.x * frame.up.x + v.y * frame.up.y + v.z * frame.up.z
 		end
-		return string.format('%.1f right %.1f up', -math.deg(math.atan(left, ahead)), math.deg(math.asin(math.max(-1, math.min(1, up / len)))))
+		return string.format('%.2f right %.2f up', -math.deg(math.atan(left, ahead)), math.deg(math.asin(math.max(-1, math.min(1, up / len)))))
 	end
 	local from = human.soldier.worldTransform.trans
 	local hole = Vec3(hit.position.x - from.x, hit.position.y - from.y - 1.2, hit.position.z - from.z)
@@ -1396,6 +1406,12 @@ local function hookShots()
 		return
 	end
 	shots.hooked = true
+	Hooks:Install('Soldier:Damage', 100, function(hook, soldier, info, giverInfo)
+		local human = shots.on and firstHuman() or nil
+		if human ~= nil and giverInfo ~= nil and giverInfo.giver ~= nil and giverInfo.giver.name == human.name and info ~= nil and info.damage > 0 then
+			shots.hits, shots.lost = shots.hits + 1, shots.lost + info.damage
+		end
+	end)
 	Hooks:Install('BulletEntity:Collision', 100, function(hook, entity, hit, giverInfo)
 		if not shots.on then
 			return
@@ -1942,6 +1958,7 @@ RCON:RegisterCommand('bfvr.sync', RemoteCommandFlag.RequiresLogin, function(comm
 		if args[2] == 'on' then
 			hookShots()
 			shots.on, shots.list, shots.errors, shots.last, shots.client = true, {}, 0, '', {}
+			shots.hits, shots.lost = 0, 0
 			NetEvents:Broadcast('bfvr:sync:shots', true)
 			return { 'OK', 'shots kept from now on' }
 		elseif args[2] == 'off' then
@@ -1949,12 +1966,29 @@ RCON:RegisterCommand('bfvr.sync', RemoteCommandFlag.RequiresLogin, function(comm
 			NetEvents:Broadcast('bfvr:sync:shots', false)
 			return { 'OK', 'shots not kept' }
 		end
-		return { 'OK', string.format('%d shots kept, %d not read %s| %s', #shots.list, shots.errors, shots.last, table.concat(shots.list, ' | ')), 'client: ' .. table.concat(shots.client, ' ') }
+		return { 'OK', string.format('%d hits for %.0f damage; %d shots kept, %d not read %s| %s', shots.hits, shots.lost, #shots.list, shots.errors, shots.last, table.concat(shots.list, ' | ')), 'client: ' .. table.concat(shots.client, ' ') }
 	elseif what == 'swaytest' then
-		-- (a bench test: 'bfvr.sync swaytest <degrees|-> <level|->': that much scatter forced on the VR players' guns, or that much suppression (0..1); '-' as it is)
-		GunSway.test.disp, GunSway.test.level = tonumber(args[2] or ''), tonumber(args[3] or '')
-		NetEvents:Broadcast('bfvr:sync:swaytest', GunSway.test.disp, GunSway.test.level)
-		return { 'OK', GunSway.Report() }
+		if args[2] == nil then -- (no words: both sides' live numbers, the clients' as they answered the last ask)
+			NetEvents:Broadcast('bfvr:sync:swayask')
+			local said = {}
+			for name, text in pairs(gunFeelReports) do
+				said[#said + 1] = name .. ' (suppressed ' .. (suppressedTold[name] or 0) .. ' times): ' .. text
+			end
+			return { 'OK', GunSway.Report() .. ' || ' .. table.concat(said, ' | ') }
+		end
+		-- (a bench test: 'bfvr.sync swaytest <degrees|x> <level|x> [server|client]': that much scatter forced on the VR players' guns, or that much suppression (0..1); 'x' as it is; a bare - never leaves the bench's rcon)
+		-- (a third word, server or client: on that side's copy of the rounds alone: whose copy does the harm?)
+		local disp, level, side = tonumber(args[2] or ''), tonumber(args[3] or ''), args[4]
+		GunSway.test.disp, GunSway.test.level = side ~= 'client' and disp or nil, side ~= 'client' and level or nil
+		-- (a fourth, the third 'both': the mark past which the game calls a soldier suppressed, lowered; everyone's on this server till it's set back with x)
+		local mark, marks = tonumber(args[5] or ''), 'no human alive'
+		NetEvents:Broadcast('bfvr:sync:swaytest', side ~= 'server' and disp or nil, side ~= 'server' and level or nil, mark)
+		for _, player in pairs(PlayerManager:GetPlayers()) do
+			if player.onlineId ~= 0 and player.soldier ~= nil then
+				marks = GunSway.Mark(player, mark)
+			end
+		end
+		return { 'OK', marks .. '; ' .. GunSway.Report() }
 	elseif what == 'mirror' then
 		if args[2] == 'probe' then
 			-- (research, the mirror's attachments: what VU shows of a player's fitted unlocks; bfvr.sync mirror probe <player>)

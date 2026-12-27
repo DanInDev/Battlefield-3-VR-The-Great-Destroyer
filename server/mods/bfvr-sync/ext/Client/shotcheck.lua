@@ -1,6 +1,6 @@
 -- A bench check (#167): where this client's own rounds go. The game's hits are the client's, and the server's copy of a round shows no hip scatter, so the
--- server's 'bfvr.sync shots' alone can't say a gun shoots where it points. Asked by the server ('shots on'); each round's flight told back to it, in
--- degrees right and up of the world. Nothing is hooked till asked.
+-- server's 'bfvr.sync shots' alone can't say a gun shoots where it points. Asked by the server ('shots on'); each round's hole told back to it, in
+-- degrees right and up of the world from the soldier's chest. Nothing is hooked till asked.
 
 local C = { on = false, hooked = false }
 
@@ -17,7 +17,9 @@ local function line(entity, hit)
 	if along < 0.5 or dx * dx + dy * dy + dz * dz > 1.0 then
 		return nil
 	end
-	return string.format('%.2f/%.2f', -math.deg(math.atan(v.x, v.z)), math.deg(math.asin(math.max(-1, math.min(1, v.y)))))
+	-- (Where the hole is, not the round's own transform: that one keeps the barrel's line and never shows the scatter. The bench, 2026-12-27: 3 degrees
+	-- forced, the holes 2-3 degrees apart, every transform the same.)
+	return string.format('%.2f/%.2f', -math.deg(math.atan(x, z)), math.deg(math.atan(y, math.sqrt(x * x + z * z))))
 end
 
 NetEvents:Subscribe('bfvr:sync:shots', function(on)
