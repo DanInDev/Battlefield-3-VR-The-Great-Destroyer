@@ -468,7 +468,8 @@ void SlingStep(const XrPosef& head, const float* fromHead, const skin::HeldNowOu
     slots.current = underbarrel::HeldSlot(slots);  // (the launcher under the rifle selected: the rifle is in the hands, not on the sling too, #78)
     for (int i = 0; i < skin::kHangs; ++i)
         HangStep(i, head, fromHead, held, slots);
-    KitSweepStep(&slots, held);
+    if (g_sweeping || !itemcache::Reading())  // (its saves read first, itemcache.h)
+        KitSweepStep(&slots, held);
     // The item in a hand this frame (the knife's place first, then the M67's and the gadgets': the game has one weapon out): its hand for the gloves, its kind left out of
     // the game's draws.
     int hand = -1, what = 0;

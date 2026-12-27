@@ -16,6 +16,9 @@ namespace itemcache {
 void Install();
 void OnPresent(IDXGISwapChain* swap);
 
+// weapon.txt "saveditems 0": none read or written till it's 1 again (what hangs already stays).
+void SetOn(bool on);
+
 // The item put away on the body, its draws as they stay there: saved if there's no save of it, or a lesser one (gunhost::Better). Once a hang.
 void PutAway(uint32_t kind, const char* name, int place, const float* palm);
 
@@ -26,5 +29,7 @@ struct Item {
 };
 // name's save, made again and ready to be hung; false: none, or not yet (asked for: ask again next frame).
 bool Take(const char* name, Item& out);
+// A save asked for by Take still being read (the kit sweep waits: it would press keys for items about to be there).
+bool Reading();
 
 }  // namespace itemcache

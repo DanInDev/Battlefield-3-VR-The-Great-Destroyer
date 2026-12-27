@@ -95,6 +95,7 @@
 #include "gunshape.h"
 #include "handleruns.h"
 #include "hostrules.h"
+#include "itemcache.h"
 #include "itemrows.h"
 #include "hands.h"
 #include "heldpalms.h"
@@ -2005,6 +2006,7 @@ void ReadWeaponSelection() {
     //   "pull 30"            the charging handle held 30 mm back (reload.cpp), to see the cover
     //   "itemgrip 5664"      how the game's own hands hold the item with that draw (5664 the defibrillator's; "itemgrip 8070 7239" one drawn from 7239), a line a second: each hand's palm bone,
     //                        the item's bone nearest it and that bone's place on the palm (itemrows.h's HandPart rows are written from it; 0 off)
+    //   "saveditems 0"       the kit's items neither shown from their saves nor saved (itemcache.h), to compare;
     //   "kitsweep 1"         a sweep at a life's start: each item not kept yet selected by its key for a moment, hidden, the primary held meanwhile (kitsweep.h;
     //                        together holsters only). Off by default (the owner, 2026-12-27: the cycling is in the way in a round): an item hangs at its body
     //                        place from its first draw on
@@ -2192,6 +2194,7 @@ void ReadWeaponSelection() {
     bool knifeRay = false;  // "knifehand ray"
     int knifeHand = 1;                      // "knifehand": the knife at the right controller (BF4-VR), on unless a line says otherwise
     float knifeTurn[3] = {}, knifeAt[3] = {0.0f, 0.0f, -0.04f};
+    bool savedItems = true;  // "saveditems": on, as [together] saved_items has it
     int kitSweep = 0;       // "kitsweep": the kit swept at a life's start, off unless a line says otherwise (the owner, 2026-12-27)
     int gadgetHand = 1;     // "gadgethand": a gadget both hands hold in the VR hands, on unless a line says otherwise
     unsigned itemGrip = 0, itemGripStart = 0;  // "itemgrip": off unless a line says otherwise; from index 0 unless it gives a start
@@ -3213,6 +3216,13 @@ void ReadWeaponSelection() {
         }
         if (const char* le = std::strstr(line, "lyinghostexact")) {  // (before "lyinghost": its name starts with it)
             sscanf_s(le + 14, "%d", &lyingHostExact);
+            line = next;
+            continue;
+        }
+        if (const char* si = std::strstr(line, "saveditems")) {  // "saveditems 0": the kit's saves neither read nor written (itemcache.h)
+            int v = 1;
+            if (std::sscanf(si + 10, "%d", &v) == 1)
+                savedItems = v != 0;
             line = next;
             continue;
         }
@@ -4571,6 +4581,7 @@ void ReadWeaponSelection() {
     gunlearn::Set(learnGuns, learnTest);  // (said only when it changes)
     g_itemGripCount.store(itemGrip, std::memory_order_relaxed);
     g_itemGripStart.store(itemGripStart, std::memory_order_relaxed);
+    itemcache::SetOn(savedItems);
     if (g_kitSweepOn.exchange(kitSweep != 0) != (kitSweep != 0))
         Log("Kit sweep: %s", kitSweep ? "on: each kit item kept for its body place at a life's start" : "off (kitsweep 0): each item kept at its first draw");
     if (g_gadgetHandOn.exchange(gadgetHand != 0) != (gadgetHand != 0))

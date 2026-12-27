@@ -45,6 +45,7 @@ struct Entry {
     unsigned long long keptAt = 0;  // the kind's newest note when it was last looked at for a save: nothing new since, nothing to look at
     unsigned long long readAt = 0;
     int saves = 0;  // this run
+    bool asked = false;  // Take asked for it: a read queued or under way while kAsked
 };
 
 std::wstring g_folder;  // empty: off
@@ -56,6 +57,7 @@ std::shared_ptr<gunhost::Save> g_save;  // the one under way, for the present's 
 ID3D11Device* g_device = nullptr;       // the game's (referenced)
 std::atomic<bool> g_started{false};
 const std::atomic<bool> g_stop{false};
+std::atomic<bool> g_on{true};  // weapon.txt "saveditems"
 
 std::wstring PathOf(const std::string& name) {
     std::wstring path = g_folder;
@@ -267,8 +269,13 @@ void OnPresent(IDXGISwapChain* swap) {
     immediate->Release();
 }
 
+void SetOn(bool on) {
+    if (g_on.exchange(on) != on)
+        Log("Items: the saves %s", on ? "read and written again" : "neither read nor written (saveditems 0)");
+}
+
 void PutAway(uint32_t kind, const char* name, int place, const float* palm) {
-    if (g_folder.empty() || !kind || !name || !name[0] || std::strlen(name) >= sizeof(gunhost::Tag::name))
+    if (g_folder.empty() || !g_on.load(std::memory_order_relaxed) || !kind || !name || !name[0] || std::strlen(name) >= sizeof(gunhost::Tag::name))
         return;
     Job job;
     job.name = name;
@@ -284,8 +291,15 @@ void PutAway(uint32_t kind, const char* name, int place, const float* palm) {
     Ask(std::move(job));
 }
 
+bool Reading() {
+    if (g_folder.empty())
+        return false;
+    std::lock_guard lock(g_mutex);
+    return std::any_of(g_entries.begin(), g_entries.end(), [](const auto& e) { return e.second.state == Entry::kAsked && e.second.asked; });
+}
+
 bool Take(const char* name, Item& out) {
-    if (g_folder.empty() || !name || !name[0] || std::strlen(name) >= sizeof(gunhost::Tag::name))
+    if (g_folder.empty() || !g_on.load(std::memory_order_relaxed) || !name || !name[0] || std::strlen(name) >= sizeof(gunhost::Tag::name))
         return false;
     const unsigned long long now = GetTickCount64();
     uint32_t kind = 0;
@@ -293,7 +307,7 @@ bool Take(const char* name, Item& out) {
         std::lock_guard lock(g_mutex);
         const auto it = g_entries.find(name);
         if (it == g_entries.end()) {
-            g_entries.emplace(name, Entry{});
+            g_entries[name].asked = true;
             Job job;
             job.name = name;
             Ask(std::move(job));
@@ -313,6 +327,7 @@ bool Take(const char* name, Item& out) {
     Entry& e = g_entries[name];
     if (e.state == Entry::kHave && now - e.readAt > kAgainMs) {
         e.state = Entry::kAsked;
+        e.asked = true;
         Job job;
         job.name = name;
         Ask(std::move(job));
