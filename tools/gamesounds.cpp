@@ -36,6 +36,7 @@
 //   gamesounds --mesh <name> [--seat <count>@<start> <frame bone> <x> <y> <z>]   a mesh's first LOD as the mod's own dumps (mesh_<count>_<start>_*, as weapon.txt
 //                               "dump" writes them) into the --out folder, and nothing else: a mesh the game never drew in a recording (the Saiga 12K's
 //                               magazine: gamesounds --mesh weapons/saiga20k/saiga_20k_regularmag_1p_mesh --seat 14970@0 2 0 0.0989 0.376 --out build)
+//   gamesounds --meshes <text>  every mesh whose name holds the text, written as --mesh does, each in a folder of its own name in the --out folder
 //   gamesounds --ui <text> [--out <folder>]   the game's interface pieces whose name holds the text, read only: every EBX asset and bundle resource
 //                               named (with its type and size), each resource's payload into <out>\ui\, a texture's header said and its first mip
 //                               written (a .bmp when it's RGBA, BC1 or BC3): the HUD's own sheets and Flash movies (Scaleform GFx: a SWF's tags)
@@ -2734,7 +2735,7 @@ int wmain(int argc, wchar_t** argv) {
     std::vector<std::pair<fs::path, std::string>> fits;
     bool reloads = false, doStudy = false, doTrace = false, doFinal = false, doVerify = false;
     double finalGain = kFinalGainDb;
-    std::string meshName, uiText;
+    std::string meshName, meshesText, uiText;
     MeshSeat meshSeat;
     auto narrow = [](const wchar_t* w) { std::string s; for (; *w; ++w) s += char(*w); return lower(s); };
     for (int i = 1; i < argc; ++i) {
@@ -2767,6 +2768,7 @@ int wmain(int argc, wchar_t** argv) {
             dumpText = lower(dumpText);
         }
         else if (a == L"--mesh" && i + 1 < argc) meshName = narrow(argv[++i]);
+        else if (a == L"--meshes" && i + 1 < argc) meshesText = lower(narrow(argv[++i]));
         else if (a == L"--ui" && i + 1 < argc) uiText = narrow(argv[++i]);
         else if (a == L"--seat" && i + 5 < argc) {
             const std::string draw = narrow(argv[++i]);
@@ -2880,6 +2882,12 @@ int wmain(int argc, wchar_t** argv) {
            g_ebx.size(), g_chunks.size(), g_nameConflicts, g_ebxNoSha, g_noncasChunks);
     if (!meshName.empty())
         return writeMesh(meshName, outDir, meshSeat);
+    if (!meshesText.empty()) {
+        for (const auto& [name, ref] : g_res)
+            if (name.find(meshesText) != std::string::npos && name.ends_with("_mesh"))
+                writeMesh(name, outDir / name.substr(name.rfind('/') + 1), {});
+        return 0;
+    }
     if (!uiText.empty())
         return writeUi(uiText, outDir);
 
