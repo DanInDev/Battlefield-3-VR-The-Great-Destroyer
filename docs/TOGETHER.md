@@ -232,6 +232,31 @@ icons) are in `docs/research/mp-loadouts.md`. `rcon admin.killPlayer <me>` bring
 TDM the bots end the round in about 20 min: the level reloads (a black window for ~40 s) and a `deploy` meanwhile fails with
 "Not deployed after 4 clicks"; wait for the deploy screen and deploy again (2026-12-02).
 
+### A bot that copies you
+
+To see on your own how the others see you: on our server (bfvr-sync 0.2.45 or newer), deployed, in the headset or on the bench:
+
+```powershell
+tools\mirror-bot.ps1                  # the copy 4 m in front, face to face; run again: gone
+tools\mirror-bot.ps1 beside           # ahead and to your left, facing and walking your way: your own back, side and gun
+tools\mirror-bot.ps1 facing 40        # as somebody 40 m away sees you, your pose sent as seldom as to them
+tools\mirror-bot.ps1 status           # how far off your path it is, and which of your buttons the server sees
+```
+
+Your pose goes from your headset to the server and back by the same relay another player gets it by, thinned by distance like theirs. The copy's
+walk is made on the server from where your soldier went, so its legs follow a moment later than a real player's would.
+
+| Copied | How |
+| --- | --- |
+| Head, lean, both hands, fingers, the gun's aim and roll, the magazine in the hand | your real pose, through the relay |
+| Weapon in hand and attachments | `mirror kit`, five times a second |
+| Walking, its direction and speed, turning | the copy walks your path (`ext/Server/mirrorbody.lua`, `mirrorbodytest`) |
+| Crouch and prone | the game's own pose (a real crouch of yours shows only as the game's, `docs/research/others-view.md`) |
+| Jump, sprint, fire, aim | your buttons, if the server sees them: `mirror body` counts each. **Not checked in the game yet** |
+
+Behind a wall for a second it gives up and goes on from where it stands. In a vehicle it waits. After your next spawn it stands in front of you
+again. What it can't show: a real internet connection (`together-bench.ps1 delay` holds the bench's own packets back).
+
 RCON commands of the server mod (`server\vu-server.ps1 rcon bfvr.sync ...`):
 
 | Command | What it does |
@@ -240,6 +265,7 @@ RCON commands of the server mod (`server\vu-server.ps1 rcon bfvr.sync ...`):
 | `points on\|off` (default on) | the game's points and kill messages in the VR players' eyes: off, every VR client leaves the middle below the crosshair out of its HUD (#68; that rectangle not measured yet, `src/hudsafe.h` kPoints). No word: what it is; with no word it also says the last six scores, each with its reason (`measuring=` the game's StatEvent, `sid=` its name: 0 a kill, 50 a headshot, 57 a spot; #104) |
 | `bring [metres, 4]` / `kills` | bench aids for #68: the nearest living enemy moved in front of the first human and held there 6 s; the server's last six kills (killer, victim, weapon). A kill on the bench since 2026-12-16: `bring 4`, the gun 9 degrees down, 4 or 5 single shots (fun-bots cuts the M16 to 25 a hit); `tools/scenarios/worldmarks.txt` does it. Not our stand-in: it takes no damage |
 | `mirror <player name>` / `mirror off` / `mirror kit` | that player's poses also shown on VR_Stand: check your own head, hands and gun in the headset. Since 0.2.15 VR_Stand also carries that player's weapons (from their loadout) and holds the one in their hands, so the others' view of the pistol, knife, grenade and gadgets can be checked too; since 0.2.16 with each gun's attachments from that player's loadout (`player.weaponUnlocks`; a gun given by RCON isn't in it), kept through every switch; `mirror kit` says what the copy last did, `mirror probe <player>` what VU shows of a player's unlocks |
+| `mirror me [facing\|beside] [metres]` / `mirror body` / `mirror fire on\|off` | (0.2.45) the first human copied whole, VR_Stand's body too (above, "A bot that copies you"); how that goes; whether it shoots when you do (default on). `mirror off` then removes the stand-in. A plain `mirror <player name>` leaves its body still, as before |
 | `fake sweep\|reach\|up\|side\|look\|down\|leanleft\|leanright\|twist\|cant\|leftitem\|knifeup\|knifeside\|grenade\|leftgrenade\|off` (`leftitem`: the weapon in hand carried in the left hand, flag 128; 0.2.18 with the stand-in holding that item: `knifeup` the knife at the controller, flag 256, blade 45 degrees up, `knifeside` level with the wrist rolled 90, `grenade` the M67 in the right, flag 512, `leftgrenade` in the left with its controller tipped forward) | every client makes up its own pose instead of the VR mod's (`twist`: the left hand turned 90 degrees, `cant`: the gun 30, issue #18; the fingers, issue #21: `fist` and `open` the free left hand, `ready` and `trigger` the gun held with the finger off or pulled, `flex` opening and closing) |
 | `set wrists on\|off` | the wrists' turns sent to the others (default on) |
 | `set held on\|off` | (0.2.18, default on) what a VR player holds turned as their controller is: the gun along the ray with the wrist's roll (not the animation's roll kept), the knife (flag 256) as the game's hand holds it, the blade out past the little finger (along the ray before 0.2.21, #119) and the M67 (flag 512) upright in the hand, both at the hand's palm, as the player's own view draws them (`itemrows.h`); an M67 in the left by the left controller's own aim. The report's `held:` line: the drawn weapon bone against the frame written, and where it points. Off: the gun's forward turned to the aim alone, the items where the animation holds them |
