@@ -104,12 +104,43 @@ constexpr int kSlotsEachWay = 36;
 
 // A slot of the row by its seven words, from three words before its yaw: a pointer's shape, two zeros, the yaw, two zeros, the pitch (2026-11-04, in
 // memory), two plausible angles.
-inline bool SlotWords(const uint32_t* words, float& yaw, float& pitch) {
+// seated: a passenger's in a vehicle, his own gun in hand, has a pointer in the first zero's place, and its angles are the vehicle's, not the world's (#160).
+inline bool PointerShaped(uint32_t word) { return word >= 0x10000 && word < 0xFFFF0000u && !(word & 3); }
+inline bool SlotWords(const uint32_t* words, float& yaw, float& pitch, bool seated = false) {
     std::memcpy(&yaw, &words[3], 4);
     std::memcpy(&pitch, &words[6], 4);
-    return words[0] >= 0x10000 && words[0] < 0xFFFF0000u && !(words[0] & 3) && !words[1] && !words[2] && !words[4] && !words[5] && LooksLikeAngle(yaw, false) &&
+    return PointerShaped(words[0]) && (seated ? PointerShaped(words[1]) : !words[1]) && !words[2] && !words[4] && !words[5] && LooksLikeAngle(yaw, false) &&
            LooksLikeAngle(pitch, true);
 }
+
+// A passenger's look told by itself, from its first word: the seat's shape, and its angles the game camera's right and up of the vehicle's ahead (#160).
+inline bool SeatedLook(const uint32_t* words, float right, float up, float& yaw, float& pitch) {
+    return SlotWords(words, yaw, pitch, true) && std::fabs(yaw) > 1e-6f && std::fabs(std::remainder(yaw - right, 6.2831853f)) < 0.02f && std::fabs(pitch - up) < 0.02f;
+}
+
+// Whether the look written in a passenger's seat is the one the game reads: its camera comes to where the hand points. Each weapon has a look of its own (#98),
+// and in the seat too the one known may be another's (a RHIB, 2026-12-26: written for a whole ride, the rounds dead ahead). The camera is told only as it
+// moves, so one that stands still counts as it last was; a hand near dead ahead says nothing, unless the view was seen to move since he sat down (told). Only
+// a view that stands still can disobey: a burst's kick keeps it moving, 5 to 10 degrees off the hand. Off for kDoubt ms: false, looked for anew.
+struct SeatFollow {
+    static constexpr float kNear = 0.0524f;    // 3 degrees
+    static constexpr float kStill = 0.005f;    // 0.3 degrees
+    static constexpr unsigned kDoubt = 700;    // ms
+    unsigned long long offSince = 0;
+    float lastRight = 0.0f, lastUp = 0.0f;
+    bool Step(float handRight, float handUp, float gameRight, float gameUp, unsigned long long now, bool told = false) {
+        const auto apart = [](float a, float b) { return std::fabs(std::remainder(a - b, 6.2831853f)); };
+        const bool ahead = !told && apart(handRight, 0.0f) < kNear && std::fabs(handUp) < kNear;
+        const bool moves = apart(gameRight, lastRight) > kStill || std::fabs(gameUp - lastUp) > kStill;
+        if (moves)
+            lastRight = gameRight, lastUp = gameUp;
+        if (ahead || moves || (apart(handRight, gameRight) < kNear && std::fabs(handUp - gameUp) < kNear))
+            offSince = 0;
+        else if (!offSince)
+            offSince = now;
+        return !offSince || now - offSince < kDoubt;
+    }
+};
 
 // The look the aim writes to is still the one that proved itself: the row's shape, and the first word it had then (0: it hadn't the shape, not judged).
 // A gun replaced on a server frees its look, and the game makes a component of the soldier in its place, whose place among the others is the byte the yaw

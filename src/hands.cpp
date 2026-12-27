@@ -5168,6 +5168,7 @@ constexpr float kArmYawJump = 30.0f * 3.14159265f / 180.0f, kArmWristJump = 0.3f
 float g_chestBlade = 0.0f;
 constexpr float kChestBladePerMetre = 100.0f * 3.14159265f / 180.0f, kChestBladeMost = 45.0f * 3.14159265f / 180.0f, kChestBladeEase = 0.2f;
 constexpr float kCollarDrawsIn = 0.12f, kCollarDrawnIn = 0.26f;
+constexpr float kPilotCollarBack = 0.25f;  // a pilot's collar bones behind the shoulder (metres)
 
 // The hand the arm is solved from: the glove's palm bone (1) as it's drawn, turned as the glove is
 // times that bone's own turn (its quaternion: the widened palm's is none, the game's grip's rigid),
@@ -5387,7 +5388,8 @@ void PlaceForearms(skin::HandTargets& t, const float* fromHead, const float* toV
         if (const armik::State& s = g_armState[side];
             !(std::isfinite(s.twist) && std::isfinite(s.azimuth) && std::isfinite(s.pole[0]) && std::isfinite(s.pole[1]) && std::isfinite(s.pole[2])))
             g_armState[side] = armik::State{};
-        armik::Solve(hand, shoulder, out, up, back, side == 1, g_armParams[side], g_armState[side], r);
+        // (A pilot's hand on the drawn stick: further off than an arm reaches in most cabins, so the arm lengthens, #164. Else 0: Solve.)
+        armik::SolveLong(hand, shoulder, out, up, back, side == 1, g_armParams[side], g_armState[side], r, t.onStick[side]);
         if (side == 0) {
             // The cuff on the forearm as wide as the glove's on the hand: none on the handguard (the game's grip), nor on the game's own hand (the game's
             // left on a rig; the knife in the left hand, its glove the game's own right hand mirrored at width 1: KnifeInHandStep, the review of
@@ -5417,6 +5419,11 @@ void PlaceForearms(skin::HandTargets& t, const float* fromHead, const float* toV
                 c[i * 4] = chestLeft[i] * keep, c[i * 4 + 1] = up[i] * keep, c[i * 4 + 2] = -chestBack[i] * keep;
                 c[i * 4 + 3] = r.shoulder[i] - (c[i * 4] * sb[0] + c[i * 4 + 1] * sb[1] + c[i * 4 + 2] * sb[2]);
             }
+            // (A pilot's sleeve ends open at the armpit, nothing of a chest behind it, and its rim hangs half on this bone: drawn straight back behind the shoulder, so that
+            // looking down at the stick doesn't look into it: #164. Never away from the elbow: with the arm bent that was forward, into the picture.)
+            if (t.cockpit && (mountseat::Cockpit() == cockpit::Kind::kHelicopter || mountseat::Cockpit() == cockpit::Kind::kJet))
+                for (int i = 0; i < 3; ++i)
+                    c[i * 4 + 3] += chestBack[i] * kPilotCollarBack;
         }
         std::memcpy(fold, r.fold, sizeof(r.fold));
         (rig ? t.rigLeftArm : t.arm[side]) = true;
@@ -9778,6 +9785,118 @@ bool KnifeBridgeOff() {
            (mode == static_cast<int>(knifehand::Mode::kTest) || (mode == static_cast<int>(knifehand::Mode::kOn) && kniferows::HoldReady()));
 }
 
+// How far each hand is onto the control it holds in a cockpit, 0 to 1 (CockpitGloves), eased as it takes it and lets go.
+float g_cockpitOn[2] = {};
+
+// ... and onto the drawn stick or lever, which it only is when it closed near it (cockpit::StickHand).
+float g_stickOn[2] = {};
+cockpit::StickHand g_stickHand[2];
+
+// The glove (in the room) of a hand that holds a control, moved so that its palm (in the glove's own space) lies on the drawn one: the wheel's rim, a pilot's
+// stick or lever whose place is known (cockpit::kSticks). True: the hand to be left the game's own, which holds the drawn stick there (the AH-1Z's: #164).
+bool OntoControl(const cockpit::Ride& ride, int side, const float* palm, float* glove) {
+    const cockpit::Kind kind = mountseat::Cockpit();
+    const bool holds = input::CockpitHolds(side);
+    g_cockpitOn[side] += ((holds ? 1.0f : 0.0f) - g_cockpitOn[side]) * 0.25f;
+    float at[3];
+    Transform(glove, palm, at);
+    const cockpit::V seat = cockpit::ToSeat(ride, cockpit::V{at[0], at[1], at[2]});
+    cockpit::V place = seat;
+    float on = g_cockpitOn[side];
+    if (kind == cockpit::Kind::kCar) {
+        place = cockpit::OnRim(cockpit::WheelOf(mountseat::WheelIndex()), seat);
+    } else {
+        const bool known = cockpit::StickAt(mountseat::WheelIndex(), side, place);
+        const cockpit::V off = place - seat;
+        const float gap = known ? std::sqrt(off.x * off.x + off.y * off.y + off.z * off.z) : skin::CockpitHandGap(side);
+        const bool was = g_stickHand[side].held, closeBy = g_stickHand[side].Step(kind, holds, gap);
+        if (g_stickHand[side].held && !was)
+            Log("Cockpit: the %s hand took its control %.2f m from the drawn one: drawn %s", side ? "right" : "left", gap, closeBy ? "on it" : "where it is");
+        if (!known)
+            return closeBy;
+        g_stickOn[side] += ((closeBy ? 1.0f : 0.0f) - g_stickOn[side]) * 0.25f;
+        on = g_stickOn[side];
+    }
+    if (on < 0.01f)
+        return false;
+    const cockpit::V by = cockpit::Rotate(cockpit::YawTurn(ride.yaw), place - seat);
+    const float d[3] = {by.x, by.y, by.z};
+    for (int i = 0; i < 3; ++i)
+        glove[i * 4 + 3] += d[i] * on;
+    return false;
+}
+
+// In a vehicle's cockpit (cockpit.h ArmsFollow): the arms of the driver's own body where his hands are, whatever they hold, on the vehicle's controls or not:
+// both gloves at their controllers, their fingers by them, the arms solved from them next (PlaceForearms), nothing of a gun's. A hand not seen is left the
+// game's own. False: neither seen, or no such seat, t as it was.
+bool CockpitGloves(const XrPosef& head, const float* fromHead, skin::HandTargets& out) {
+    const cockpit::Ride& ride = mountseat::RideNow();
+    if (!cockpit::ArmsFollow(mountseat::Cockpit()) || !skin::CockpitArmsOn() || !ride.on) {
+        g_cockpitOn[0] = g_cockpitOn[1] = g_stickOn[0] = g_stickOn[1] = 0.0f;
+        g_stickHand[0] = g_stickHand[1] = {};
+        return false;
+    }
+    skin::HandTargets t;
+    const auto pose = [](const XrPosef& p, float* out) {
+        float m[9];
+        QuatToMatrix(p.orientation, m);
+        const float at[3] = {p.position.x, p.position.y, p.position.z};
+        for (int i = 0; i < 3; ++i)
+            out[i * 4] = m[i * 3], out[i * 4 + 1] = m[i * 3 + 1], out[i * 4 + 2] = m[i * 3 + 2], out[i * 4 + 3] = at[i];
+    };
+    bool games[2] = {};  // left the game's own (OntoControl)
+    MakeLeftOffset();
+    XrPosef grip;
+    float controller[12], glove[12];
+    if (HandPoseOf(0, grip)) {
+        pose(grip, controller);
+        Compose(controller, g_leftOffset, glove);
+        games[0] = OntoControl(ride, 0, g_leftAnchor, glove);
+        Compose(fromHead, glove, t.leftPose);
+        Transform(t.leftPose, g_leftAnchor, t.leftWrist);
+        // (On a control the whole hand is closed round it, the index and the thumb too.)
+        g_index += (std::fmax(TriggerOf(0), 0.7f * g_cockpitOn[0]) - g_index) * 0.35f;
+        g_grip += (SqueezeOf(0) - g_grip) * 0.35f;
+        g_thumb += (std::fmax(ThumbOf(0) ? 1.0f : 0.0f, 0.7f * g_cockpitOn[0]) - g_thumb) * 0.35f;
+        handpose::Fingers f;
+        f.curl[0] = g_index;
+        f.curl[1] = f.curl[2] = f.curl[3] = g_grip;
+        f.thumb = g_thumb * (0.6f + 0.4f * g_grip);
+        f.spread = g_spread;
+        f.slim = g_leftLike ? 1.0f : leftlike::kOldSlim;
+        handpose::Pose(f, LeftWidth(), t.leftFingers);
+        t.left = Finite(t.leftPose, 12) && !games[0];
+    }
+    g_rightSeen = HandPoseOf(1, grip);
+    if (g_rightSeen) {  // (the left's line-up mirrored, as Update has it)
+        float mirrored[12];
+        std::memcpy(mirrored, g_leftOffset, sizeof(mirrored));
+        mirrored[1] = -mirrored[1], mirrored[2] = -mirrored[2], mirrored[3] = -mirrored[3];
+        mirrored[4] = -mirrored[4], mirrored[8] = -mirrored[8];
+        pose(grip, controller);
+        Compose(controller, mirrored, glove);
+        const float rightAnchor[3] = {-g_leftAnchor[0], g_leftAnchor[1], g_leftAnchor[2]};
+        games[1] = OntoControl(ride, 1, rightAnchor, glove);
+        Compose(fromHead, glove, g_rightFree);
+        if (Finite(g_rightFree, 12) && !games[1])
+            EmptyRightGlove(t);
+        if (const float closed = 0.7f * g_cockpitOn[1]; t.rightGlove == skin::kRightOwn && closed > 0.01f) {  // (as the left's on a control)
+            g_indexBy[1] = std::fmax(g_indexBy[1], closed);
+            g_thumbBy[1] = std::fmax(g_thumbBy[1], closed);
+            float width = 1.0f, slim = 1.0f;
+            freetune::RightWidth(width, slim);
+            handpose::PoseRight(RightFreeFingers(slim), width, t.rightFingers);
+        }
+    }
+    if (!t.left && t.rightGlove != skin::kRightOwn && !games[0] && !games[1])
+        return false;
+    t.cockpit = t.emptyHands = true;
+    std::memcpy(t.onStick, g_stickOn, sizeof(t.onStick));
+    pouch::SeatBody(head, ride.yaw);
+    out = t;
+    return true;
+}
+
 void Update(const XrPosef& head) {
     togetherdraw::Update(head);  // ([together] holsters, #57: first, so a squeeze at a place on the body is the draw's before the hands' paths see it)
     GrenadeStep(head);           // (#54: a grenade by hand: before the hands' paths read the grips, so a grip the grenade holds is never the gun's)
@@ -13097,6 +13216,15 @@ void Update(const XrPosef& head) {
     if (launcherHeld && t.gun && t.rightOnPistol && !(t.launcherLeftFree && t.left) && skin::LeftHandOnRig(t.launcherGameHands, t.rigLeftHand)) {
         Compose(t.launcherPose, t.rigLeftHand, rigLeft);
         haveRigLeft = Finite(rigLeft, 12);
+    }
+    {
+        const bool seated = CockpitGloves(head, fromHead, t);
+        if (seated)
+            haveRigLeft = standInLeft = false;
+        if (static bool s_was = false; seated != s_was) {
+            s_was = seated;
+            Log(seated ? "Cockpit: your own arms at the controllers, the body in the seat as the game has it" : "Cockpit: the arms as the game draws them");
+        }
     }
     // Each forearm solved from its hand: the foundation of the arms, on every level.
     PlaceForearms(t, fromHead, toView, standInLeft, haveRigLeft ? rigLeft : nullptr);

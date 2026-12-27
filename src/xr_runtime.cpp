@@ -1744,7 +1744,26 @@ bool HoldLeftEye(ID3D11Texture2D* back, const D3D11_TEXTURE2D_DESC& desc) {
     return put;
 }
 
-bool SubmitImage(ID3D11Texture2D* back, const D3D11_TEXTURE2D_DESC& desc, Swapchain& sc) {
+// The view's edge darkened while a vehicle turns ([vehicles] dark_edge), in the headset's own image: width by height for each eye, side by side.
+void DarkenEdge(ID3D11Texture2D* target, float width, float height, const XrFovf (&fov)[2]) {
+    const float dark = camera::EdgeDark();
+    if (!(dark > 0.0f))
+        return;
+    edgefill::EyeView eyes[2];
+    for (int e = 0; e < 2; ++e) {
+        const float left = std::tan(fov[e].angleLeft), right = std::tan(fov[e].angleRight), up = std::tan(fov[e].angleUp), down = std::tan(fov[e].angleDown);
+        if (!(right - left > 0.01f) || !(up - down > 0.01f))
+            return;
+        edgefill::EyeView& v = eyes[e];
+        v.x = e * width, v.width = width, v.height = height;
+        v.perX = width / (right - left), v.perY = height / (up - down);
+        v.aheadX = v.x - left * v.perX, v.aheadY = up * v.perY;
+    }
+    edgefill::Darken(g_device, target, eyes, dark);
+}
+
+// eyes: both eyes' fields, when the image is the two side by side.
+bool SubmitImage(ID3D11Texture2D* back, const D3D11_TEXTURE2D_DESC& desc, Swapchain& sc, const XrFovf (*eyes)[2] = nullptr) {
     uint32_t index = 0;
     XrSwapchainImageAcquireInfo acquire{XR_TYPE_SWAPCHAIN_IMAGE_ACQUIRE_INFO};
     XrSwapchainImageWaitInfo wait{XR_TYPE_SWAPCHAIN_IMAGE_WAIT_INFO};
@@ -1764,6 +1783,8 @@ bool SubmitImage(ID3D11Texture2D* back, const D3D11_TEXTURE2D_DESC& desc, Swapch
     else
         context->CopyResource(sc.images[index].texture, back);
     context->Release();
+    if (eyes)
+        DarkenEdge(sc.images[index].texture, desc.Width * 0.5f, static_cast<float>(desc.Height), *eyes);
 
     return Check(xrReleaseSwapchainImage(sc.handle, &release), "xrReleaseSwapchainImage");
 }
@@ -2070,6 +2091,8 @@ bool PrepareFill(const D3D11_TEXTURE2D_DESC& desc, const XrView* views) {
     return true;
 }
 
+XrFovf FilledFov(int eye);
+
 // The picture and its filled edge into the next image.
 bool SubmitFilled(ID3D11Texture2D* back, const D3D11_TEXTURE2D_DESC& desc) {
     uint32_t index = 0;
@@ -2085,6 +2108,8 @@ bool SubmitFilled(ID3D11Texture2D* back, const D3D11_TEXTURE2D_DESC& desc) {
     }
     if (!edgefill::Draw(g_device, back, desc, g_fillChain.images[index].texture, g_fillLayout))
         g_fillBroken = true;  // (the image goes out as it is this once)
+    const XrFovf fields[2] = {FilledFov(kLeftEye), FilledFov(kRightEye)};
+    DarkenEdge(g_fillChain.images[index].texture, static_cast<float>(g_fillLayout.eyeWidth), static_cast<float>(g_fillLayout.eyeHeight), fields);
     return Check(xrReleaseSwapchainImage(g_fillChain.handle, &release), "xrReleaseSwapchainImage");
 }
 
@@ -3108,7 +3133,9 @@ void BuildStereo(ID3D11Texture2D* back, const D3D11_TEXTURE2D_DESC& desc, XrTime
         // each eye shows its half; or, with the picture's edge carried outwards round it, a bigger one.
         const bool fill = camera::PoseTry(camera::kEdgeFill) != 0.0f && desc.SampleDesc.Count == 1 && PrepareFill(desc, views);
         const bool leftHeld = HoldLeftEye(back, desc);
-        if (fill ? !SubmitFilled(back, desc) : !SubmitImage(back, desc, g_swapchains[kLeftEye]))
+        const XrFovf shared = GameFov(true);  // (one eye's half)
+        const XrFovf fields[2] = {EyeFov(kLeftEye, shared), EyeFov(kRightEye, shared)};
+        if (fill ? !SubmitFilled(back, desc) : !SubmitImage(back, desc, g_swapchains[kLeftEye], &fields))
             return;
         g_fillActive = fill;
         for (int e = 0; e < 2; ++e) {
@@ -3298,6 +3325,7 @@ void BuildStereo(ID3D11Texture2D* back, const D3D11_TEXTURE2D_DESC& desc, XrTime
         static int s_viewMode = -1;  // the last frame's ViewMode
         // Started again (a recenter, a mode switch: ResetEyes) or without the view turn (the head aiming): a body
         // from before is stale, so the next look starts from the game's camera, as before.
+        const bool bodyStale = g_bodyStale;  // (a recenter: the ride's straight ahead taken again)
         if (g_bodyStale || !useHand) {
             s_haveBody = false;
             s_viewMode = -1;
@@ -3328,8 +3356,25 @@ void BuildStereo(ID3D11Texture2D* back, const D3D11_TEXTURE2D_DESC& desc, XrTime
                                     : aim::Source::kRightController,
                         aimRightDeg, aimUpDeg, config::Get().maxAimOffsetDeg, aimClamped, !(g_cutscene || seated));
         mountseat::View seatView;
-        if (g_cutscene || seated) {
-            aim::Forget(seated ? "the gunner's seat: the game locks the look to it" : nullptr);
+        // In a vehicle's cockpit (cockpit.h) the look aims nothing either: the vehicle's camera is the seat, the head put on it, no mouse sent.
+        static bool s_rode = false;
+        const bool rides = useHand && !g_cutscene && cockpit::Rides(mountseat::Cockpit());
+        cockpit::Ride ride;
+        {
+            constexpr XrViewStateFlags kHeadKnown = XR_VIEW_STATE_POSITION_VALID_BIT | XR_VIEW_STATE_POSITION_TRACKED_BIT;
+            const float place[3] = {(a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2};
+            float faceYaw = 0.0f, facePitch = 0.0f;
+            LookAngles(facing, faceYaw, facePitch);
+            ride = mountseat::StepRide(rides, bodyStale, faceYaw, place, g_replay.thisFrame || (viewState.viewStateFlags & kHeadKnown) == kHeadKnown);
+        }
+        if (s_rode && !rides)
+            headmove::NoteRecentered();  // (out of it: the soldier stands under the head where he got out)
+        s_rode = rides;
+        const bool passenger = rides && mountseat::Cockpit() == cockpit::Kind::kPassenger;  // (his own gun: the look written below, in the vehicle's axes)
+        if (passenger) {
+            g_turnDirect = false;
+        } else if (g_cutscene || seated || rides) {
+            aim::Forget(rides ? "a vehicle's cockpit: the picture rides with it" : seated ? "the gunner's seat: the game locks the look to it" : nullptr);
             g_turnDirect = false;
             if (seated) {
                 mountseat::NoteStickTurn(stick);
@@ -3409,6 +3454,8 @@ void BuildStereo(ID3D11Texture2D* back, const D3D11_TEXTURE2D_DESC& desc, XrTime
                 s_heldYaw = shownTaken;
             else if (g_scriptedLogged && camera::SceneFacing(g_sceneNumber, sceneHeld))
                 s_heldYaw = sceneHeld;
+            if (ride.on)
+                s_heldYaw = ride.yaw;  // (the yaw the picture takes out: on foot again the view goes on from it)
             if (shown)
                 s_body = std::remainder(shownCamera + s_heldYaw, 2 * kPi);
             s_viewMode = kViewFollow;
@@ -3470,6 +3517,36 @@ void BuildStereo(ID3D11Texture2D* back, const D3D11_TEXTURE2D_DESC& desc, XrTime
             turn.smoothHead[0] = facing.x, turn.smoothHead[1] = facing.y, turn.smoothHead[2] = facing.z, turn.smoothHead[3] = facing.w;
             turn.currentYaw = viewYaw;
             turn.seat = seatView.on;
+            turn.ride = ride.on;
+            turn.rideYaw = ride.yaw;
+            turn.hull = ride.on && mountseat::Hull(turn.hullRows);
+            turn.sightOnGun = cockpit::SightOnGun(mountseat::Cockpit());
+            if (turn.hull) {
+                // Where he looks in the vehicle's own axes, for a gun that follows it: along the picture as it will be shown, levelled or not.
+                float shown[9];
+                std::memcpy(shown, turn.hullRows, sizeof(shown));
+                cockpit::Steady(shown, static_cast<float>(mountseat::LevelHorizon()) / 100.0f);
+                mountseat::NoteLook(cockpit::LookInHull(turn.hullRows, shown, cockpit::ToSeat(ride, cockpit::Q{head.x, head.y, head.z, head.w})));
+                if (passenger) {
+                    const float sy = std::sin(yaw / 2), cy = std::cos(yaw / 2), sp = std::sin(pitch / 2), cp = std::cos(pitch / 2);  // (the hand's aim in the room, as on foot)
+                    const cockpit::Aim to = cockpit::LookInHull(turn.hullRows, shown, cockpit::ToSeat(ride, cockpit::Q{cy * sp, sy * cp, -sy * sp, cy * cp}));
+                    float gameYaw = 0.0f, gamePitch = 0.0f;
+                    const bool game = camera::SeatCameraAngles(gameYaw, gamePitch, 3000);  // (the weapon camera isn't always read in a seat; this one is told as it moves)
+                    static cockpit::Aim now;  // (not told: as it last was, in the vehicle's axes)
+                    if (game)
+                        now = cockpit::GunInHull(turn.hullRows, gameYaw, gamePitch);
+                    aim::PointSeated(to.right, to.up, game, now.right, now.up);
+                    if (static ULONGLONG s_at = 0; GetTickCount64() - s_at >= 1000) {
+                        s_at = GetTickCount64();
+                        Log("Cockpit: the game's aim %.0f right, %.0f up of the vehicle's ahead; the hand's %.0f right, %.0f up%s", now.right / cockpit::kDeg, now.up / cockpit::kDeg,
+                            to.right / cockpit::kDeg, to.up / cockpit::kDeg, game ? "" : " (the game's not known)");
+                    }
+                }
+            }
+            // (Levelled here too: the weapon camera is turned by these, and the arms and a gun must stay in the cabin as the picture shows it.)
+            if (turn.hull)
+                cockpit::Steady(turn.hullRows, static_cast<float>(mountseat::LevelHorizon()) / 100.0f);
+            turn.rideAt[0] = ride.at.x, turn.rideAt[1] = ride.at.y, turn.rideAt[2] = ride.at.z;
             for (int i = 0; i < 3; ++i)
                 turn.seatEye[i] = seatView.eye[i];
             g_viewTurnOn = true;

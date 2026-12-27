@@ -72,7 +72,18 @@ struct ViewTurn {
     // it). The turn's look yaw is then the body's, fixed to the vehicle (haveLook with currentYaw 0).
     bool seat = false;
     float seatEye[3] = {};
+    // Riding in a vehicle's cockpit (cockpit.h): the game's camera is the seat, whole, and the head is put on it in the seat's axes: turned from rideYaw,
+    // the room's yaw he sat down facing, and moved by headPlace less rideAt (views.cpp).
+    bool ride = false;
+    float rideYaw = 0.0f;
+    float rideAt[3] = {};
+    // ... outside a turret (cockpit::KeepsToHull) the vehicle's own turn in place of the camera's, which sways or swings with a gun: right, up and back.
+    bool hull = false;
+    float hullRows[9] = {};
+    bool sightOnGun = false;  // the HUD keeps to the game's own camera all the same (cockpit::SightOnGun)
 };
+// How dark the view's edge is to be in the picture now being made, 0 to 1 (mountseat::DarkEdge and the vehicle's turning).
+float EdgeDark();
 // nullptr = off (render cameras keep the game's own direction).
 void SetViewTurn(const ViewTurn* turn);
 
@@ -196,6 +207,15 @@ struct DrawnWorld {
     bool mixed = false, handsOff = false;
 };
 bool DrawnWorldView(DrawnWorld& out);
+// Riding in a vehicle (ViewTurn::ride), where the vehicle's own ahead (in a turret the game's own camera's) is in the picture now being drawn (tangents right and up of its middle, eyefx::Ahead), by
+// the build that picture is named by. 0 not riding, 1 there, 2 too far aside to be seen.
+int DrawnAhead(float& x, float& y);
+// views.cpp, as a build's cameras stand: each eye's place, for FaceToSeat.
+void NoteBuildEyes(const float* left, const float* right);
+// Riding: an object's placement as the game uploads it (rows of three, its place fourth), put where the seat has it if it hangs before the face
+// (cockpit::FaceView). True: changed. Any thread.
+bool FaceToSeat(float* placement);
+void SetSeatFixed(bool on);  // weapon.txt "hudseat": on by default
 // xr_runtime.cpp, once a Present: the pose the picture about to be shown was drawn with, by the build it is named by ("nameby"). False if nothing named it.
 bool TakeDrawnPose(uint32_t& poseId);
 // The pose the next picture's views were built with, if they have been (after TakeDrawnPose): what the hands' places
@@ -253,6 +273,9 @@ float HeadWaveYaw();
 bool FrameBody(float* right, float* back, bool& scripted, ViewTurn& turn);
 // The head's place moved this build's main camera so far (headmove.h): for the body lock's views (BodyTurn::move).
 void NoteBodyMove(const float* move);
+// Riding in a vehicle's cockpit in the frame being built (ViewTurn::ride): the head's move from the seat's eye in the seat's axes (metres; none while the
+// headset doesn't know its place). The view builder's thread.
+bool FrameRide(float seat[3]);
 // The latest frame's first camera turned (the left eye's): its yaw as the game built it and the yaw the turn
 // took out of it (radians; shown = camera + taken - head, in the look yaw's sense); for a scripted camera (a
 // cutscene's or a ride's), its yaw as made level and its scene's straight ahead taken out (sceneview.h; nothing with
@@ -297,6 +320,11 @@ float RenderedFov();
 // mod turns it, as the player's look angles store them: yaw atan2 of its back row's x and -z, pitch
 // -asin of its y (radians). False if it hasn't been written in the last 200 ms. Any thread.
 bool GameWeaponAngles(float& yaw, float& pitch);
+// The same angles of the camera the game made for a vehicle's seat, before the head is put on it (views.cpp notes its rows each build). False: none for 200 ms.
+void NoteSeatCamera(const float* rows);
+bool SeatCameraAngles(float& yaw, float& pitch, unsigned freshMs = 200);
+// The rows a vehicle's picture is made from in this build in place of the game camera's (ViewTurn::hull; right, up and back, three each).
+bool FrameHull(float* rows);
 // The same, written within freshMs (the mounted gun's steering asks for 80 ms: the game writes it every frame in the seat).
 bool GameWeaponAnglesWithin(float& yaw, float& pitch, unsigned freshMs);
 // The newest build of the weapon camera, read whole: its number (one more at each build) and its angles as GameWeaponAngles gives them. False with

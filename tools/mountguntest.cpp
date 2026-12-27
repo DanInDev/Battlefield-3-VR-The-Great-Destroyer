@@ -3207,7 +3207,12 @@ void PlainFixes() {
             // (Since the review of lane-seat4-1202, its second and fourth findings: without its line, or with the file gone, only in the seat told by its
             // vehicle's measured name, the Humvee's; "seatfix 1" every seat whose vehicle the player controls; "seatfix 0" none: mountgun::FixSeat, p4.)
             const bool switchOk = has(seatCpp, "std::atomic<int> g_seatFix{static_cast<int>(mountgun::FixSeats::kOff)};") &&
-                                  has(seatCpp, "    const bool fixes = mountgun::FixSeat(g_seat, fixSeats);\n    g_inVehicle.store(fixes, std::memory_order_relaxed);") &&
+                                  has(seatCpp, "    const bool fixes = mountgun::FixSeat(g_seat, fixSeats);\n") &&
+                                  // (A cockpit's seat too, cockpit.h: only with "[vehicles] cockpit" or weapon.txt's "cockpit 1", off by default.)
+                                  has(seatCpp, "    g_inVehicle.store(fixes || !cockpit::OwnHands(g_cockpit.load(std::memory_order_relaxed)), "
+                                               "std::memory_order_relaxed);") &&
+                                  has(seatCpp, "        if (mode == 0 || (mode < 0 && !config::Get().vehicleCockpit))\n            kind = cockpit::Kind::kNone;") &&
+                                  has(seatCpp, "std::atomic<int> g_cockpitMode{-1};") && has(ReadSource("src\\config.h"), "bool vehicleCockpit = false;") &&
                                   has(skin, "        if (const char* sf = weaponwords::WordAt(line, \"seatfix\")) {\n            seatFix = 1;") &&
                                   has(skin, "    int seatFix = -1; ") &&
                                   has(skin, "    mountseat::SetSeatFix(seatFix < 0    ? mountgun::FixSeats::kNamed\n"
@@ -3373,6 +3378,85 @@ void SeatViews() {
                      "found) and in the world; 5 mm off them all: none",
                ok && none == Source::kNone && residual > 0.0045 && residual < 0.0055, "%s; 5 mm off: %s (%.1f mm)", said.c_str(), seatbody::SourceName(none),
                residual * 1000.0);
+    }
+    {
+        // v1b (#161): a Growler driver's arms' space, its origin 5 to 6 m off: the body's view moved to its pass's eye all the same. And a main view that
+        // stands within that reach of the map's middle stays the main view, untouched.
+        double eye[3], fromMiddle[3];
+        SeatScene far = sc;
+        far.origin[0] -= 6.0;
+        ArmsEye(far, far.middle, fromMiddle);
+        float f[kPerViewFloats];
+        MakePerView(f, sc.build.rows, fromMiddle, 3);
+        seatbody::Passes passes;
+        seatbody::BeginFrame(passes, 1);
+        const seatbody::Placed p = seatbody::PlacePerView(f, &sc.build, 1, 0, passes, true);
+        seatbody::Build near0 = sc.build;
+        for (int i = 0; i < 3; ++i) {
+            const double shift = std::round(sc.middle[i]) - 2.0;
+            near0.eye[0][i] -= shift, near0.eye[1][i] -= shift, near0.game[i] -= shift;
+            eye[i] = near0.eye[0][i];
+        }
+        float g[kPerViewFloats], was[kPerViewFloats];
+        MakePerView(g, near0.rows, eye, 3);
+        std::memcpy(was, g, sizeof(was));
+        seatbody::Passes other;
+        seatbody::BeginFrame(other, 1);
+        const seatbody::Placed m = seatbody::PlacePerView(g, &near0, 1, 1, other, true);
+        // ... and in a cockpit seat one from the game's camera or the eyes' middle there, or the body's space looking behind, is left as it is.
+        bool left = true;
+        const double middle[3] = {0.5 * (near0.eye[0][0] + near0.eye[1][0]), 0.5 * (near0.eye[0][1] + near0.eye[1][1]), 0.5 * (near0.eye[0][2] + near0.eye[1][2])};
+        for (const double* from : {static_cast<const double*>(near0.game), middle}) {
+            float h[kPerViewFloats], had[kPerViewFloats];
+            MakePerView(h, near0.rows, from, 3);
+            std::memcpy(had, h, sizeof(had));
+            left = left && seatbody::PlacePerView(h, &near0, 1, 0, other, true, true).verdict == Verdict::kWorldLeft && SameFloats(h, had, kPerViewFloats);
+        }
+        float behind[kPerViewFloats], away[9];
+        for (int i = 0; i < 9; ++i)
+            away[i] = i / 3 == 1 ? sc.build.rows[i] : -sc.build.rows[i];
+        MakePerView(behind, away, fromMiddle, 3);
+        left = left && seatbody::PlacePerView(behind, &sc.build, 1, 0, other, true, true).verdict == Verdict::kOtherRows;
+        Report("v1b", "a body's view whose space starts 6 m further off is moved as well; a main view near the middle of the map is still a main view",
+               p.verdict == Verdict::kMoved && m.verdict == Verdict::kMainView && SameFloats(g, was, kPerViewFloats) && left, "%s (its eye %.1f m off); %s",
+               seatbody::VerdictName(p.verdict), std::fabs(fromMiddle[0]), seatbody::VerdictName(m.verdict));
+    }
+    {
+        // v1c (#161): the same seat under way: the space's origin between two whole metres, the vehicle 16 cm a frame, the view's rows the build's before.
+        // Every fraction of a metre, each pass, the head leaned (the eyes 20 cm off the game's camera): moved to its own eye. The rule for the
+        // standing seat, for comparison, puts some of them wrong.
+        double most = 0.0, mostStanding = 0.0;
+        int moved = 0, all = 0;
+        for (int step = 0; step < 50; ++step)
+            for (int pass = 0; pass < 2; ++pass) {
+                seatbody::Build two[2] = {sc.build, sc.build};
+                two[0].serial = 8, two[1].serial = 7;
+                for (int e = 0; e < 2; ++e)
+                    two[0].eye[e][0] = sc.build.game[0] + 0.2 + (e ? 0.032 : -0.032);
+                for (int e = 0; e < 2; ++e)
+                    two[1].eye[e][0] = two[0].eye[e][0] - 0.12, two[1].eye[e][2] = two[0].eye[e][2] + 0.10;
+                two[1].game[0] -= 0.12, two[1].game[2] += 0.10;
+                const double slide[3] = {std::round(sc.build.game[0]) - 1.0 + 0.02 * step, std::round(sc.build.game[1]) - 2.0,
+                                         std::round(sc.build.game[2]) + 1.0 - 0.02 * step};
+                const double eye[3] = {two[0].game[0] - slide[0], two[0].game[1] - slide[1], two[0].game[2] - slide[2]};
+                for (const bool seat : {true, false}) {
+                    float f[kPerViewFloats];
+                    MakePerView(f, two[1].rows, eye, 3);
+                    seatbody::Passes passes;
+                    seatbody::BeginFrame(passes, 1);
+                    const seatbody::Placed p = seatbody::PlacePerView(f, two, 2, pass, passes, true, seat);
+                    double off = 0.0;
+                    for (int i = 0; i < 3; ++i)
+                        off = std::max(off, std::fabs(f[viewturn::kEyeAt + i] - (two[0].eye[pass][i] - slide[i])));
+                    (seat ? most : mostStanding) = std::max(seat ? most : mostStanding, off);
+                    if (seat)
+                        ++all, moved += p.verdict == Verdict::kMoved;
+                }
+            }
+        Report("v1c", "a cockpit seat's body under way, its space's origin anywhere between two whole metres: moved to its pass's eye, where whole metres alone "
+                      "put it wrong",
+               moved == all && most < 1e-4 && mostStanding > 0.05, "%d of %d moved, the worst %.2f mm off; by whole metres %.0f mm", moved, all, most * 1000.0,
+               mostStanding * 1000.0);
     }
     {
         // v2: the defect's view (the game's own, at the eyes' middle, both passes alike) moved in each pass to its own eye: the same, number for number, as
@@ -4806,7 +4890,7 @@ void SeatArmsWired() {
         has(skin, "bool SeatArmsWanted() {\n    return SeatArmsMode() != 0 && views::Active();\n}") &&
         has(skin, "    const int mode = SeatArmsMode();\n    if (!mode || !views::Active() || camera::BodyTurnWanted())\n        return;");
     const bool gates = (seatGate || sceneGate) &&
-                       has(skin, "seatbody::PlacePerView(f, builds, count, pass, g_seatPasses, mode == 1);") &&
+                       has(skin, "seatbody::PlacePerView(f, builds, count, pass, g_seatPasses, mode == 1, !cockpit::OwnHands(mountseat::Cockpit()));") &&
                        has(skin, "seatbody::PlaceViewProjection(f, builds, count, pass, g_seatPasses, false, scales, 2);") &&
                        has(skin, "            camera::BodyTurnWanted()) ||\n           SeatArmsWanted();");
     // (On by default since lane-seat4-1202 in the seat ArmsSeat says, the Humvee's: "seatarms 0" off, the file gone on; "any" never without its word.)
@@ -4822,7 +4906,7 @@ void SeatArmsWired() {
                         has(skin, "    c.seat.haveGameRows = gameRows != nullptr;") && has(skin, "    c.seat.serial = ++s_seatSerial;");
     // The seat's ArmsMode the switch's only in a seat ArmsSeat says (the player controlling it, told by its measured name, or any with "any": v11).
     const bool mode = has(seatCpp, "std::atomic<int> g_seatArms{0};") && has(seatCpp, "std::atomic<bool> g_seatArmsAny{false};") &&
-                      has(seatCpp, "    const int arms = mountgun::ArmsSeat(g_seat, g_seatArmsAny.load(std::memory_order_relaxed)) ? armsAsked : 0;\n"
+                      has(seatCpp, "    const int arms = cockpitSeat || mountgun::ArmsSeat(g_seat, g_seatArmsAny.load(std::memory_order_relaxed)) ? armsAsked : 0;\n"
                                    "    g_armsMode.store(arms, std::memory_order_relaxed);") &&
                       has(seatCpp, "    const int m = mode == 1 || mode == 2 ? mode : 0;\n    const bool any = m != 0 && anySeat;");
     // The passes learned per frame from a whole frame's main views (v5, v10), each pass's word counted for the log, learned again after a gap.
@@ -4854,7 +4938,7 @@ void SeatArmsWired() {
     const bool hook = gloves != std::string::npos && called != std::string::npos && gloves < called;
     // Each pass's eye kept by SeatBody from each view as it is placed or left (seatbody.h NoteFoldView, b4), right after it is placed, the pass by the same
     // rule the draws ask theirs by; both taken away when no fresh build is there to place a view (the review of lane-next-1202, its first and fifth findings).
-    const size_t placedAt = skin.find("    const seatbody::Placed p = seatbody::PlacePerView(f, builds, count, pass, g_seatPasses, mode == 1);\n"),
+    const size_t placedAt = skin.find("    const seatbody::Placed p = seatbody::PlacePerView(f, builds, count, pass, g_seatPasses, mode == 1, !cockpit::OwnHands(mountseat::Cockpit()));\n"),
                  notedAt = skin.find("    if (mode == 1)\n        seatbody::NoteFoldView(g_seatFoldEyes, p, pass, g_frameSerial.load(std::memory_order_relaxed));\n");
     const bool eyeKept = placedAt != std::string::npos && notedAt != std::string::npos && placedAt < notedAt &&
                          has(skin, "    const int pass = seatbody::PassOfPictures(l.pictures, l.lastPictures);") &&

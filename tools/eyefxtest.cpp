@@ -179,6 +179,43 @@ void Hud() {
            same2.left == 100 && same2.top == 200 && same2.right == 300 && same2.bottom == 400 && half.left == 1 && half.right == 3 && clipped.left == 2365 &&
                clipped.right == 2400 && empty.right <= empty.left && empty.bottom <= empty.top,
            "scaled %ld..%ld; clipped %ld..%ld; empty %ld..%ld", half.left, half.right, clipped.left, clipped.right, empty.left, empty.right);
+    // #152: a vehicle's HUD where the vehicle points, in the picture of a head turned to the left by yaw and up by pitch.
+    {
+        const auto rows = [](double yaw, double pitch, float (&out)[9]) {
+            const double sy = std::sin(yaw), cy = std::cos(yaw), sp = std::sin(pitch), cp = std::cos(pitch);
+            const double all[9] = {cy, 0, -sy, sy * sp, cp, cy * sp, sy * cp, -sp, cy * cp};
+            for (int i = 0; i < 9; ++i)
+                out[i] = static_cast<float>(all[i]);
+        };
+        const float way[3] = {0, 0, -1}, fov = 2.0f, f = 1200.0f / std::tan(1.0f);
+        float r9[9], x = 9, y = 9;
+        rows(0, 0, r9);
+        const bool there = eyefx::Ahead(r9, way, x, y);
+        const eyefx::Moved still = eyefx::MoveAhead(x, y, 2400.0f, fov);
+        Report("e5a", "a head straight: nothing moved", there && still.kx == 1 && still.ky == 1 && still.dx == 0 && still.dy == 0, "%.2f %.2f", still.dx, still.dy);
+        // A line of the HUD 4 degrees right of and 3 under its middle: where it lands against where the world's own point stands.
+        double worst = 0;
+        bool all = true;
+        for (const double yaw : {-0.52, -0.2, 0.0, 0.3, 0.52})
+            for (const double pitch : {-0.35, 0.0, 0.35}) {
+                rows(yaw, pitch, r9);
+                all = all && eyefx::Ahead(r9, way, x, y);
+                const eyefx::Moved m = eyefx::MoveAhead(x, y, 2400.0f, fov);
+                const float hx = std::tan(0.07f), hy = -std::tan(0.052f), point[3] = {hx, hy, -1};
+                float px = 0, py = 0;
+                all = all && eyefx::Ahead(r9, point, px, py);
+                const eyefx::Viewport v = eyefx::Place({1200 + hx * f, 1200 - hy * f, 1, 1}, 2400.0f, m.kx, m.ky, m.dx, m.dy);
+                worst = std::max(worst, std::hypot(v.x - (1200.0 + px * f), v.y - (1200.0 - py * f)) / f * 57.3);
+            }
+        Report("e5b", "a head turned 30 and tipped 20 degrees each way: a line of the HUD within 2.5 degrees of its place in the world", all && worst < 2.5, "%.2f", worst);
+        rows(0.3, 0, r9);
+        eyefx::Ahead(r9, way, x, y);
+        Report("e5c", "a head turned left: the HUD to the right by the tangent", std::fabs(x - std::tan(0.3)) < 1e-4 && std::fabs(y) < 1e-6, "%.3f", x);
+        rows(1.1, 0, r9);
+        const bool far1 = eyefx::Ahead(r9, way, x, y);
+        rows(3.0, 0, r9);
+        Report("e5d", "over 60 degrees aside, and behind: not drawn", !far1 && !eyefx::Ahead(r9, way, x, y), "%d", far1);
+    }
     Report("e4", "the scale within [0.5, 1] (1.2 -> 1, 0.3 -> 0.5, NaN -> 1); the depth of field's two composites by checksum, nothing else",
            eyefx::HudScale(1.2f) == 1.0f && eyefx::HudScale(0.3f) == 0.5f && eyefx::HudScale(NAN) == 1.0f && eyefx::HudScale(0.8f) == 0.8f &&
                eyefx::IsDofComposite(0x94a5f6c1e17c947dull) && eyefx::IsDofComposite(0x2b2ca40a51aa1b4dull) && !eyefx::IsDofComposite(0x5553fe3fbb6528bbull) &&

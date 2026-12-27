@@ -34,6 +34,7 @@
 #include "inputrec.h"
 #include "inputrules.h"
 #include "kitgrab.h"
+#include "vehiclegrab.h"
 #include "mpactions.h"
 #include "keybindfile.h"
 #include "knifeprompt.h"
@@ -58,6 +59,7 @@
 #include "skin.h"
 #include "slotkeys.h"
 #include "sounds.h"
+#include "seatswitch.h"
 #include "stance.h"
 #include "togetherdraw.h"
 #include "togetherpolicy.h"
@@ -615,6 +617,30 @@ void KitGrabStep(ULONGLONG now) {
         Log("Kit grab: the %s fist closed on the dropped kit: the game's interact held (its own pickup)", kSide[out.took]);
     if (out.letGo >= 0)
         Log("Kit grab: the %s hand's hold let go (%s)", kSide[out.letGo], !in.kit ? "the kit gone or taken" : !in.hand[out.letGo].tracked ? "the hand not tracked" : in.hand[out.letGo].squeeze > kitgrab::kOpen ? "held its longest" : "the fist opened");
+}
+// #165: a free hand taking hold of the vehicle the prompt names holds the game's interact (E), as X does (vehiclegrab.h). Each frame of Sync.
+bool g_vehicleGrabOn = true, g_vehicleHold = false;
+vehiclegrab::State g_vehicleGrab;
+void VehicleGrabStep(ULONGLONG now) {
+    vehiclegrab::In in;
+    in.now = now;
+    bool at[2] = {};
+    in.vehicle = g_vehicleGrabOn && YMenuOn() && !mountseat::InVehicle() && worldmarks::VehicleAtHand(at);
+    for (int h = 0; h < 2; ++h)
+        in.hand[h].tracked = g_handTracked[h], in.hand[h].empty = hands::HandEmpty(h), in.hand[h].at = at[h], in.hand[h].squeeze = input::Squeeze(h);
+    const vehiclegrab::Out out = vehiclegrab::Step(g_vehicleGrab, in);
+    g_vehicleHold = out.hold;
+    static const char* const kSide[2] = {"left", "right"};
+    if (out.buzz >= 0) {
+        input::Buzz(out.buzz, 0.35f, 0.04f);
+        Log("Vehicle grab: the %s hand at the vehicle: a buzz; a fist there gets in", kSide[out.buzz]);
+    }
+    if (out.took >= 0) {
+        input::Buzz(out.took, 0.6f, 0.05f);
+        Log("Vehicle grab: the %s fist closed on the vehicle: the game's interact held (its own way in)", kSide[out.took]);
+    }
+    if (out.gaveUp >= 0)
+        Log("Vehicle grab: the %s fist by the vehicle was for something else, or opened: nothing", kSide[out.gaveUp]);
 }
 bool g_aProfile = false;
 ULONGLONG g_aSince = 0;
@@ -3410,6 +3436,9 @@ XrPosef g_lastHead{};          // the head as the frame loop last placed the han
 ULONGLONG g_lastHeadAt = 0;    // when (0: never)
 XrTime g_thrustAt = 0;         // the thrust's last step (its seconds)
 bool g_boardDown = false;      // Tab held for the scoreboard
+seatswitch::State g_seatSwitch;
+WORD g_seatKey = 0;             // the seat's key now down (F1 to F8), let go at g_seatUntil
+ULONGLONG g_seatUntil = 0;
 ULONGLONG g_spotUntil = 0, g_meleeUntil = 0;  // a tapped Q / F let go then (0: not down)
 ULONGLONG g_mpSyncAt = 0;      // the session's Sync last stepped these (the bench's test never runs over it)
 bool g_spotHoldsZoom = false;  // the left trigger's pull is the spot's: the zoom (right mouse) held off for it
@@ -3448,6 +3477,10 @@ void MpRelease(bool all) {
     if (g_meleeUntil && (all || now >= g_meleeUntil)) {
         g_meleeUntil = 0;
         SendKey(kLogMelee, false);
+    }
+    if (g_seatUntil && (all || now >= g_seatUntil)) {
+        g_seatUntil = 0;
+        SendKey(g_seatKey, false);
     }
     if (all && g_boardDown) {
         const Sender s("everything let go");
@@ -3922,21 +3955,30 @@ struct Walk {
     float mx = 0.0f, my = 0.0f, x = 0.0f, y = 0.0f;
     inputrules::MoveOut mo;
 };
+// Driving on a server: the stick's forward and back are the controller's triggers in a vehicle (pad::SetMove). The campaign's few seats as they were.
+bool DrivesByPad() {
+    return mountseat::Drives() && togetherpolicy::Current() == togetherpolicy::Mode::kTogether;
+}
+
 Walk WalkStick(XrSession session) {
     XrVector2f move = Stick(session, g_move);
     if (mountseat::Quiet(mountgun::kWalk))
         move = {0.0f, 0.0f};  // (in a gun's seat the left stick and W/A/S/D are the seat's throttle and yaw: nothing, and nothing walked under the head)
     Walk w;
-    w.mo = inputrules::GameMove(move.x, move.y, g_moveTurn, g_climbNow);
+    const bool drives = DrivesByPad();  // (a wheel and pedals: as the thumb gives them, not turned to where the head faces)
+    w.mo = inputrules::GameMove(move.x, move.y, drives ? 0.0f : g_moveTurn, g_climbNow);
     w.mx = w.mo.x;
     w.my = w.mo.y;
     headmove::NoteStick(w.mo.stickBusy);
     w.x = w.mo.gameX;
     w.y = w.mo.gameY;
-    if (float followX = 0.0f, followY = 0.0f; w.mo.followMay && headmove::FollowStick(followX, followY) && !mountseat::Quiet(mountgun::kWalk))
+    // (Nor does a lean in a driver's seat drive.)
+    if (float followX = 0.0f, followY = 0.0f; w.mo.followMay && !drives && headmove::FollowStick(followX, followY) && !mountseat::Quiet(mountgun::kWalk))
         w.x = followX, w.y = followY;
     return w;
 }
+
+#include "input_cockpit.inl"
 
 // The stick walking with another window in front, said as it begins and ends.
 void SayWalkBehind(bool behind) {
@@ -4630,7 +4672,7 @@ void HeadMoveAlone() {
         }
     }
     float x = 0.0f, y = 0.0f;
-    if (!walkQuiet)
+    if (!walkQuiet && !DrivesByPad())
         headmove::FollowStick(x, y);
     pad::SetMove(x, y);
 }
@@ -5328,10 +5370,11 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
         ReleaseAll();
         // The game reads its pad with its window behind another (pad::GlobalInputOn: its UseGlobalGamePadInput set): the left stick walks on through
         // the pad's stick. The buttons wait for the game's window (keys and clicks go to the window in front).
-        const bool behind = pad::GlobalInputOn() && config::Get().analogMove;
+        // (Not in a vehicle's cockpit: nothing drives on with nobody at the game.)
+        const bool behind = pad::GlobalInputOn() && config::Get().analogMove && mountseat::Cockpit() == cockpit::Kind::kNone;
         if (behind) {
             const Walk walk = WalkStick(session);
-            pad::SetMove(walk.x, walk.y);
+            pad::SetMove(walk.x, walk.y, DrivesByPad());
         } else {
             headmove::NoteStick(false);
         }
@@ -5384,7 +5427,11 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
     // Multiplayer's own actions (mpactions.h, #41), together mode only and never in a gun's seat: spot from the free left hand pointed and its trigger
     // pulled (judged before the mappings, so that pull is never the zoom, not even for a frame), the quick knife from a thrust of the gun hand. Both
     // against the head the hands were last placed from (NoteHead, a frame old); with no head in the last 0.2 s, neither.
+    // (In a vehicle's cockpit only what cockpit.h's ActionsIn leaves: the scoreboard always, spotting where the left trigger isn't the brake.)
+    const cockpit::Kind cabin = mountseat::Cockpit();
+    const bool drives = cabin == cockpit::Kind::kCar || cabin == cockpit::Kind::kBike;
     const bool mpTogether = togetherpolicy::Current() == togetherpolicy::Mode::kTogether && !seated;
+    const cockpit::HandActions own = cockpit::ActionsIn(cabin, g_cockpitHolds[0]);
     bool boardWanted = false;  // (the pick input held: the scoreboard, after the mappings)
     {
         const ULONGLONG nowMs = GetTickCount64();
@@ -5393,7 +5440,7 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
         const float q[4] = {g_lastHead.orientation.x, g_lastHead.orientation.y, g_lastHead.orientation.z, g_lastHead.orientation.w};
         const float eyes[3] = {g_lastHead.position.x, g_lastHead.position.y, g_lastHead.position.z};
         const float left[3] = {g_handPoses[0].position.x, g_handPoses[0].position.y, g_handPoses[0].position.z};
-        const mpactions::SpotOut spot = mpactions::StepSpot(g_spot, mpTogether && headKnown, g_handTracked[0], hands::HandEmpty(0),
+        const mpactions::SpotOut spot = mpactions::StepSpot(g_spot, mpTogether && own.spot && headKnown, g_handTracked[0], hands::HandEmpty(0),
                                                             mpactions::Measure(q, eyes, left), g_leftTrigger);
         g_spotHoldsZoom = spot.holdZoom;
         if (spot.tap)
@@ -5402,7 +5449,7 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
         const float hand[3] = {g_handPoses[gunHand].position.x, g_handPoses[gunHand].position.y, g_handPoses[gunHand].position.z};
         const float seconds = g_thrustAt && time > g_thrustAt ? static_cast<float>(static_cast<double>(time - g_thrustAt) / 1e9) : 0.0f;
         g_thrustAt = time;
-        if (!mpTogether || !headKnown) {
+        if (!mpTogether || !own.knife || !headKnown) {
             g_thrust = mpactions::Thrust{};
         } else if (mpactions::StepThrust(g_thrust, mpactions::ThrustConfig{}, q, hand, g_handTracked[gunHand],
                                          !hands::On() || hands::HoldsSomething(gunHand), seconds)) {
@@ -5436,13 +5483,25 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
         if (m.action == &g_use) {
             g_yAsRead = down;  // (the menu's, while it's on Y: the use mapping's E is the left X's then)
             if (YMenuOn())
-                down = g_xForUse || g_kitHold;
+                down = g_xForUse || g_kitHold || g_vehicleHold;
         }
-        if (m.action == &g_jump && togetherpolicy::Current() == togetherpolicy::Mode::kTogether && config::Get().togetherAFireMode && !seated) {
+        // (In a vehicle the tap is the next seat, #146: seatswitch.h; held, the reload as on foot.)
+        const int inSeat = togetherpolicy::Current() == togetherpolicy::Mode::kTogether && !seated ? mountseat::SeatIndex() : -1;
+        if (m.action == &g_jump && togetherpolicy::Current() == togetherpolicy::Mode::kTogether && (config::Get().togetherAFireMode || inSeat >= 0) && !seated) {
             const ULONGLONG nowA = GetTickCount64();
             const inputrules::TogetherAOut a = inputrules::StepTogetherA(g_togetherA, down, nowA, true);
+            const seatswitch::Out to = seatswitch::Step(g_seatSwitch, a.fireMode && inSeat >= 0, inSeat, nowA);
+            if (to.seat >= 0 && !g_seatUntil && GameHasFocus()) {
+                const Sender who("the right A");
+                g_seatKey = static_cast<WORD>(0x3B + to.seat);  // (F1 to F8)
+                SendKey(g_seatKey, true);
+                g_seatUntil = nowA + seatswitch::kKeyMs;
+                Log("Input: the right A in a vehicle's seat %d: seat %d asked for (F%d)", inSeat, to.seat, to.seat + 1);
+            }
+            if (to.moved || to.gaveUp)
+                Log("Input: %s seat %d", to.moved ? "moved to" : "no other seat is free: still in", inSeat);
             g_aPressNow = false;  // (never X's while it's the fire mode's)
-            if ((a.fireMode || a.reload) && !g_aTapUntil) {
+            if (((a.fireMode && inSeat < 0) || a.reload) && !g_aTapUntil) {
                 const Sender who("the right A");
                 g_aTapScan = a.fireMode ? kScanV : kScanR;
                 SendKey(g_aTapScan, true);
@@ -5490,6 +5549,8 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
             down = true;
         if (seated && m.action != &g_fire && m.action != &g_use)
             down = false;
+        if (drives && (m.action == &g_fire || m.action == &g_ads))
+            down = false;  // (the right trigger is the throttle, the left the brake)
         if (m.action == &g_sprint && down)
             g_sprintAt = GetTickCount64();
         if (m.action == &g_sprint)
@@ -5518,7 +5579,7 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
             if (!clutchKey && g_crouchForClutch)
                 g_clutchUpAt = at;
             g_crouchForClutch = clutchKey;
-            const bool head = !seated && headmove::CrouchWanted() && (headWas ? stance::HeadMayHold(g_stanceState)
+            const bool head = !seated && !cockpit::Rides(cabin) && headmove::CrouchWanted() && (headWas ? stance::HeadMayHold(g_stanceState)
                                                                               : stance::HeadMayStart(g_stanceState) && at - g_clutchUpAt >= 100);
             down = head || clutchKey;
             // (Not pressed while the pause menu's Escape is down, 0.1 s at most, when the crouch key is Ctrl or Alt: going down with it, it made Ctrl+Esc,
@@ -5533,7 +5594,7 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
         // Together mode: the pick input (Touch's left menu button, Index's left trackpad press, a WMR's D-pad up) is the scoreboard, held while it's held
         // (mpactions.h, #41): its key 4 there is multiplayer's second gadget (C4 for the Support), not the campaign's launcher. Tab goes after the
         // mappings (MpBoard), so whatever ends the hold lets it go; a hold carried out of together mode picks nothing till it's let go (m.down).
-        if ((m.action == &g_selectLauncher || m.action == &g_selectSwap) && mpactions::PickIsScoreboard(mpTogether)) {
+        if ((m.action == &g_selectLauncher || m.action == &g_selectSwap) && mpactions::PickIsScoreboard(mpTogether && own.board)) {
             boardWanted = boardWanted || down;
             m.down = down;
             continue;
@@ -5655,6 +5716,7 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
     g_xForUse = YMenuOn() && x;  // (the left X the game's interact while the menu is on Y: the use mapping's E next frame)
     ULONGLONG now = GetTickCount64();
     KitGrabStep(now);
+    VehicleGrabStep(now);
     // A test's X held (weapon.txt xhold): X as read, only with neither controller tracked (this frame's own read: the stand-in's hand comes after Sync).
     // Cut short after it held X, with no real X down: let go with nothing tapped (inputrules::XHoldDrops; refused at its first step, X is XButton's).
     const inputrules::XHoldOut testX = XHoldStep(g_handTracked[0], g_handTracked[1] || g_aimTracked);
@@ -5722,13 +5784,14 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
     // The left stick walks where the head faces (user, 2026-10-30: not where the gun points), into the game as a controller's left stick (pad.cpp),
     // or as W/A/S/D. In a climb on the stick (the game reads its Throttle: QteStep's g_climbNow) its own forward goes in unturned, and the head walks
     // nothing (WalkStick: inputrules::GameMove).
-    const Walk walk = WalkStick(session);
+    Walk walk = WalkStick(session);
+    CockpitStep(session, walk);  // (in a vehicle's cockpit the sticks are the vehicle's: the hands and thumbs by cockpit.h's rules)
     const inputrules::MoveOut& mo = walk.mo;
     const float gameX = walk.x, gameY = walk.y;
     // The keys when the game isn't reading the stick (pad.cpp); none with another window in front, which they'd
     // type into (any held one is let go).
     const bool focus = GameHasFocus();
-    const bool analog = config::Get().analogMove && focus && pad::SetMove(gameX, gameY);
+    const bool analog = config::Get().analogMove && focus && pad::SetMove(gameX, gameY, cockpit::Rides(cabin) || DrivesByPad());
     const bool keys = focus && !analog;
     bool want[4] = {keys && mo.y > 0.5f, keys && mo.y < -0.5f, keys && mo.x < -0.5f, keys && mo.x > 0.5f};
     NoteClimb(mo, gameY, analog, g_moveTurn);
@@ -5746,6 +5809,8 @@ void Sync(XrSession session, XrSpace space, XrTime time) {
         const xrprofiles::Pad pad = xrprofiles::PadTurn(rightStick.x, rightStick.y, g_rightClickNow, kJumpStickMost);
         rightStick = {pad.x, pad.y};
     }
+    if (cockpit::Rides(cabin))
+        rightStick = {0.0f, 0.0f};  // (the head looks about; flying, CockpitStep has it)
     g_stickTurn = rightStick.x;  // turned in UpdateTurn
     // In a gun's seat the stick's down and up do nothing (the level locks the stance, and X is the seat's countermeasures): taken as a cutscene's, a change
     // under way given up, nothing pressed. In a vehicle's seat the player controls the same (mountseat::InVehicle, by seatfix: the Humvee's seat by default; the stance
@@ -6158,6 +6223,10 @@ bool KnifeAimPose(XrPosef& out) {
         return false;
     out = g_leftAimPose;
     return true;
+}
+
+bool CockpitHolds(int side) {
+    return g_cockpitHolds[side == 1 ? 1 : 0];
 }
 
 float LeftSqueeze() {
@@ -6872,6 +6941,10 @@ bool Sprinting() {
 
 void SetSteadyHands(bool on) {
     g_steadyHands = on;
+}
+
+void SetVehicleGrab(bool on) {
+    g_vehicleGrabOn = on;
 }
 
 void SetKitGrab(bool on) {

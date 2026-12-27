@@ -1116,6 +1116,72 @@ void WholeBareArm() {
     }
 }
 
+// A pilot's hand on a drawn stick out of an arm's reach (SolveLong, #164): the joints meet, the shoulder stays, no jump at the reach.
+void LongArm(const armik::Params& p) {
+    std::mt19937 rng(164);
+    std::uniform_real_distribution<float> u(-1.0f, 1.0f);
+    const auto apply = [](const float* m, const float* v, float* o) {
+        for (int i = 0; i < 3; ++i)
+            o[i] = m[i * 4] * v[0] + m[i * 4 + 1] * v[1] + m[i * 4 + 2] * v[2] + m[i * 4 + 3];
+    };
+    const auto apart = [](const float* a, const float* b) { return std::sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]) + (a[2] - b[2]) * (a[2] - b[2])); };
+    float joints = 0, along = 0, same = 0, step = 0;
+    int beyondIt = 0;
+    for (int n = 0; n < 4000; ++n) {
+        const bool right = n & 1;
+        const float sx = right ? -1.0f : 1.0f;
+        const float shoulder[3] = {0.16f * -sx, -0.2f, 0.0f}, out[3] = {-sx, 0, 0}, up[3] = {0, 1, 0}, back[3] = {0, 0, 1};
+        // The hand's own bind pose turned half about, so the fingers point ahead (-z), its wrist a chosen way off.
+        const float reach = 0.40f + 0.225f * (u(rng) + 1.0f);
+        float way[3] = {0.35f * u(rng), -0.3f + 0.35f * u(rng), -1.0f};
+        const float l = std::sqrt(way[0] * way[0] + way[1] * way[1] + 1.0f);
+        const float W[3] = {armik::kWrist[0] * sx, armik::kWrist[1], armik::kWrist[2]};
+        const auto handAt = [&](float d, float* hand) {
+            const float turn[9] = {-1, 0, 0, 0, 1, 0, 0, 0, -1};
+            for (int i = 0; i < 3; ++i) {
+                for (int j = 0; j < 3; ++j)
+                    hand[i * 4 + j] = turn[i * 3 + j];
+                hand[i * 4 + 3] = shoulder[i] + way[i] / l * d - (turn[i * 3] * W[0] + turn[i * 3 + 1] * W[1] + turn[i * 3 + 2] * W[2]);
+            }
+        };
+        float hand[12];
+        handAt(reach, hand);
+        armik::State a, b;
+        armik::Result plain, held;
+        armik::Solve(hand, shoulder, out, up, back, right, p, a, plain);
+        armik::SolveLong(hand, shoulder, out, up, back, right, p, b, held, reach > armik::kUpper + armik::kFore ? 0.0f : 1.0f);
+        same += std::memcmp(&plain, &held, sizeof(plain)) != 0;
+        if (reach <= armik::kUpper + armik::kFore)
+            continue;
+        ++beyondIt;
+        armik::State c;
+        armik::Params loose = p;  // (the wrist's range let go: it alone may take the elbow off the triangle, and the shoulder with it, as in Solve)
+        loose.flex = loose.ext = loose.radial = loose.ulnar = 179.0f;
+        armik::SolveLong(hand, shoulder, out, up, back, right, loose, c, held, 1.0f);
+        const float E[3] = {armik::kElbow[0] * sx, armik::kElbow[1], armik::kElbow[2]}, Sb[3] = {armik::kShoulder[0] * sx, armik::kShoulder[1], armik::kShoulder[2]};
+        float at[3], at2[3];
+        for (const auto& frame : held.frame) {
+            apply(frame, W, at), joints = std::max(joints, apart(at, held.wrist));
+            apply(frame, E, at), joints = std::max(joints, apart(at, held.elbow));
+        }
+        apply(held.upper, E, at), joints = std::max(joints, apart(at, held.elbow));
+        apply(held.upper, Sb, at2), joints = std::max(joints, apart(at2, held.shoulder));
+        along = std::max(along, apart(held.shoulder, shoulder));
+        // Just within and just past the reach: the same arm.
+        armik::State e, f;
+        armik::Result in, past;
+        handAt(armik::kUpper + armik::kFore - 1e-4f, hand);
+        armik::SolveLong(hand, shoulder, out, up, back, right, loose, e, in, 1.0f);
+        handAt(armik::kUpper + armik::kFore + 1e-4f, hand);
+        armik::SolveLong(hand, shoulder, out, up, back, right, loose, f, past, 1.0f);
+        step = std::max(step, apart(in.elbow, past.elbow));
+    }
+    Report("164", "the long arm on a drawn stick", beyondIt > 1000 && same == 0 && joints < 1e-4f && along <= 2e-3f && step < 6e-3f,
+           "%d hands out to 0.85 m: every joint within %.3f mm of its neighbour's (<= 0.1), the shoulder brought along %.4f m at most (<= 0.002), the elbow %.1f mm apart just "
+           "within and past the reach (<= 6); share 0 or a hand in reach is Solve's own, %d differ (0)",
+           beyondIt, joints * 1000, along, step * 1000, static_cast<int>(same));
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -1141,6 +1207,7 @@ int main(int argc, char** argv) {
     RestPicture();
     InReach();
     WholeBareArm();
+    LongArm(p);
     std::printf("%d of %d checks failed%s\n", g_failed, g_counted,
                 g_skipped ? " (the game's hold skipped: no mesh dumps)" : "");
     return g_failed;

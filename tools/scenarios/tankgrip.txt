@@ -1,0 +1,52 @@
+title a tank's turret turned and its gun lifted by the right hand's grip, the sight box still in the picture (docs/VEHICLES.md)
+# Caspian Border, an M1 Abrams standing free. The pictures: tank_seat (straight), tank_aside (the head turned and leaned: the sight box stands in the
+# cabin), tank_up (the gun lifted), tank_down (lowered), tank_fire (the shot). The turret's own turn is in the log's "Camera probe" forward; no line here checks it.
+needs server MP_007
+needs ini holsters\s*=\s*1
+bench set "cockpit 1"
+wait 2
+sim 0 head 0 0 0 0 0 0
+sim 0 left squeeze 0
+sim 0 right squeeze 0
+sim 0 left -0.35 -0.55 -0.25 0 0 0
+sim 0 right 0.2 -0.5 -0.3 0 0 0
+rcon bfvr.sync stand beside me m1abrams
+wait 3
+rcon bfvr.sync stand seat 0 me m1abrams
+log 8 Cockpit: an armoured driver's: vehicles/m1a2
+log 5 Cockpit: sat down
+sim 0.5 save tank_seat
+sim 1.0 head 0.15 0 0 35 -8 0 over 0.3
+sim 1.8 save tank_aside
+sim 2.2 head 0 0 0 0 0 0 over 0.3
+never 3 Aim: the look angles found
+sim 0 right squeeze 1
+log 3 Cockpit: the right hand takes the controls
+# tipped right: the turret right
+sim 0 right 0.2 -0.5 -0.3 0 0 -14 over 0.3
+log 4 Cockpit: the game's sticks: left -?0\.00 -?0\.00, right 0\.4\d
+# tipped back: the gun up
+sim 0 right 0.2 -0.5 -0.3 0 14 0 over 0.3
+log 4 Cockpit: the game's sticks: left -?0\.00 -?0\.00, right -?0\.0\d 0\.4\d
+sim 1.5 save tank_up
+# tipped ahead: the gun down again; the trigger pulled with the grip held
+sim 1.6 right 0.2 -0.5 -0.3 0 -14 0 over 0.3
+log 5 Cockpit: the game's sticks: left -?0\.00 -?0\.00, right -?0\.0\d -0\.4\d
+sim 1.8 save tank_down
+sim 2.0 right trigger 1
+sim 2.25 save tank_fire
+sim 2.4 right trigger 0
+# let go: the turret stands; the left thumb drives
+sim 3.0 right squeeze 0
+log 4 Cockpit: the right hand lets go of the controls
+sim 0 left stick 0 1
+log 3 Cockpit: the game's sticks: left -?0\.00 1\.00, right -?0\.00 -?0\.00
+sim 1.0 left stick 0 0
+# the left menu button is the scoreboard here too
+sim 0 left menu 1
+log 3 Input: .*: the scoreboard shown
+sim 0 left menu 0
+log 3 Input: .*: the scoreboard let go
+rcon bfvr.sync stand unseat me
+log 6 Cockpit: left
+bench set "-cockpit"

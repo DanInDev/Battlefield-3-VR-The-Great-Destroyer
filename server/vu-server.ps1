@@ -65,6 +65,18 @@ function Get-VuServer {
 		Where-Object { $_.CommandLine -match '(^|\s)-server(\s|$)' -and $_.CommandLine -notmatch '-crashserver' }
 }
 
+# Of these processes (ProcessId, CommandLine) the crash reporters of servers that are gone: a server's own line, -server, is in its reporter's
+# too, so the client's are left alone. $Living holds the process ids there are.
+function Select-DeadServerReporter($Processes, [int[]]$Living) {
+	@($Processes | Where-Object { $_.CommandLine -match '(^|\s)-server(\s|$)' -and $_.CommandLine -match '-crashserver' -and
+		$_.CommandLine -match '-crashpid\s+(\d+)' -and $Living -notcontains [int]$Matches[1] })
+}
+
+# Whether a server crashed and stands at its own error window ("encountered an unexpected problem and had to shut down"), its process still there: a living
+# one is never without work, this one uses no processor time at all (2026-12-26, 18:49: "already running" was all the start said). $Before and $After:
+# its processor time, seconds apart; $Title its window's.
+function Test-StoppedServer([double]$Before, [double]$After, [string]$Title) { $After -eq $Before -and $Title -match '^(Venice Unleashed|VU Error)$' }
+
 # VU's crash reporters (vu.exe ... -crashserver N -crashpid <pid>, no window) whose process is gone.
 function Stop-OrphanReporter {
 	foreach ($reporter in @(Get-CimInstance Win32_Process -Filter "Name = 'vu.exe'" | Where-Object { $_.CommandLine -match '-crashpid\s+(\d+)' })) {
@@ -295,8 +307,23 @@ switch ($Action) {
 		if ((Test-Path -LiteralPath $modDll) -and -not $AllowModDll) {
 			throw "Refused: $modDll is in the game folder. A build with hooks needs the guard first (README.md, 'Safety'); remove it or pass -AllowModDll."
 		}
+		foreach ($server in @(Get-VuServer)) {
+			$process = Get-Process -Id $server.ProcessId -ErrorAction SilentlyContinue
+			if (-not $process) { continue }
+			$before = $process.TotalProcessorTime.TotalSeconds; Start-Sleep 3; $process.Refresh()
+			if ($process.HasExited -or -not (Test-StoppedServer $before $process.TotalProcessorTime.TotalSeconds $process.MainWindowTitle)) { continue }
+			Stop-Process -Id $server.ProcessId -Force -ErrorAction SilentlyContinue
+			[void]$process.WaitForExit(5000)
+			Write-Host "Closed a server that had crashed and stood at its error window (pid $($server.ProcessId))."
+		}
 		$running = @(Get-VuServer)
 		if ($running.Count) { throw "A VU server is already running (pid $($running.ProcessId -join ', '))." }
+		# A crashed server's "VU Error" window held the next server's start up until it was closed (2026-12-26, #144).
+		$vuProcesses = @(Get-CimInstance Win32_Process -Filter "Name = 'vu.exe' OR Name = 'vu.com'")
+		foreach ($reporter in @(Select-DeadServerReporter $vuProcesses @(Get-Process | ForEach-Object { $_.Id }))) {
+			Stop-Process -Id $reporter.ProcessId -Force -ErrorAction SilentlyContinue
+			Write-Host "Closed the error window of a server that crashed (pid $($reporter.ProcessId))."
+		}
 		if (Get-Process bf4 -ErrorAction SilentlyContinue) { Write-Warning 'bf4.exe is running: both games on one PC may be slow.' }
 		$process = Start-Process -FilePath $VuPath -ArgumentList (Get-ServerArguments) -WorkingDirectory (Split-Path $VuPath) -PassThru
 		Write-Host "VU server started (pid $($process.Id)), unlisted, RCON on 127.0.0.1:$RconPort. Logs: $(Join-Path $InstancePath 'logs')"

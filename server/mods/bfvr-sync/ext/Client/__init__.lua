@@ -1062,7 +1062,7 @@ Events:Subscribe('Level:Destroy', function()
 end)
 
 -- The server mod's version for the VR mod (docs/MULTIPLAYER.md: the same build on every side): told every 30 s, the DLL logs a change.
-local MOD_VERSION = '0.2.39' -- in step with mod.json and the server part's (gunslotstest s10)
+local MOD_VERSION = '0.2.41' -- in step with mod.json and the server part's (gunslotstest s10)
 local versionDue = 0
 
 -- The server's recoil multiplier (bfvr.sync recoil, the host's launcher): told to the VR mod with the version, and at once when it changes.
@@ -1324,6 +1324,11 @@ Events:Subscribe('Engine:Update', function(deltaTime)
 		table.insert(lines, string.format('perf: %.0f fps, posing %.3f ms a frame (reads %.1f taking %.3f ms, writes %.1f taking %.3f ms; clock %s)',
 			frames.count / frames.time, 1000 * applied.cost / n, p.reads / n, 1000 * p.tRead / n, p.writes / n, 1000 * p.tWrite / n, S.clockKind))
 	end
+	-- (The simulation's steps as this client takes them: a client stepping at another rate than the server is pulled back over and over, #154.)
+	local ok, rate = pcall(function() return SharedUtils:GetTickrate() end)
+	table.insert(lines, string.format('steps: the rate given %s; %d taken in %.2f s, each %.4f s', ok and tostring(rate) or 'unread', frames.steps or 0,
+		frames.time, (frames.stepTime or 0) / math.max(frames.steps or 0, 1)))
+	frames.steps, frames.stepTime = 0, 0
 	frames.count, frames.time, applied.cost, applied.costFrames = 0, 0, 0, 0
 	S.prof.reads, S.prof.writes, S.prof.tRead, S.prof.tWrite = 0, 0, 0, 0
 	if S.checking then
@@ -1407,4 +1412,13 @@ Events:Subscribe('Engine:Update', function(deltaTime)
 	NetEvents:Send('bfvr:sync:report', table.concat(lines, ' || '))
 end)
 
+Events:Subscribe('UpdateManager:Update', function(deltaTime, pass)
+	if pass == UpdatePass.UpdatePass_PreSim then
+		frames.steps, frames.stepTime = (frames.steps or 0) + 1, (frames.stepTime or 0) + deltaTime
+	end
+end)
+
 print('bfvr-sync: client part loaded')
+
+-- (Last of all: every other Level:Destroy handler has let go of its own by then, #139.)
+require('__shared/leveldata').Listen()

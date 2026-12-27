@@ -14,6 +14,7 @@
 // default, and then no seat is ever a gun's (Seated() false everywhere: every gate passes everything as before). Said once a run, with the first row a
 // gun lacks.
 
+#include "cockpit.h"
 #include "mountgun.h"
 
 namespace mountseat {
@@ -35,6 +36,15 @@ bool Quiet(mountgun::What w);
 // seat where he keeps his own soldier (a ride with his own gun: the look and the stance as on foot), and while the reader isn't borne out (another
 // bf3.exe): as before. Any thread.
 bool InVehicle();
+// In a vehicle's seat, any, where a camera that looks like a cutscene's is the seat's own (cockpit::CameraIsTheSeats). Any thread.
+bool CameraIsTheSeats();
+// At a transport helicopter's door gun (cockpit::DoorSide), its side known.
+bool AtDoor();
+// The player sits in a vehicle's first seat and controls it: its driver, its pilot. Any thread.
+bool Drives();
+
+// The seat he sits in, whoever controls the vehicle: 0 its first (the driver's); -1 on foot, or not known for 0.25 s. Any thread.
+int SeatIndex();
 
 // With weapon.txt "seatarms 1" (ON by default since 2026-12-02, "seatarms 0" off: docs/research/mounted_gun.md 14, 16): the player sits in a vehicle's
 // seat he controls (as InVehicle asks, the reader borne out, whatever seatfix says) that is told by its vehicle's measured name (the Humvee's M2:
@@ -42,6 +52,33 @@ bool InVehicle();
 // eyes: skin.cpp moves their views to each eye's own place (1), or works it out and says it with nothing moved ("seatarms 2"). 0: off ("seatarms 0", on
 // foot, a ride where he keeps his own soldier, a seat not told by its name without "any", the reader not borne out): as before. Any thread.
 int ArmsMode();
+
+// The cockpit the player sits in (cockpit.h: entry 0 of a vehicle he controls, told by its name; a read missed a moment holds it 0.25 s): kNone on foot,
+// in any other seat, or with it off (bf3vr.ini "[vehicles] cockpit", weapon.txt "cockpit N" over it). InVehicle is true in one. Any thread.
+cockpit::Kind Cockpit();
+// ... and its steering wheel, if measured (cockpit::WheelOf); -1 none. Any thread.
+int WheelIndex();  // ... in a pilot's seat the drawn sticks' (cockpit::StickIndex)
+// The vehicle whose body the picture keeps to (cockpit::KeepsToHull): its body's own turn, right, up and back, as read this frame; false: not read (then the game's camera).
+// Render thread.
+bool Hull(float (&rows)[9]);
+// The same read this moment, for the picture the game is about to build: Hull's were up to three frames behind the drawn jeep, now one, now three, and
+// a curve trembled (2026-12-26). false: rows untouched. Any thread.
+bool HullNow(float (&rows)[9]);
+// How much of the vehicle's pitch and roll the picture leaves out, percent: bf3vr.ini "[vehicles] level_horizon", weapon.txt "horizon N" over it (-1: no line).
+int LevelHorizon();
+void SetLevelHorizon(int percent);
+// How dark the view's edge gets while the vehicle turns, percent: "[vehicles] dark_edge", weapon.txt "darkedge N" over it (-1: no line).
+int DarkEdge();
+void SetDarkEdge(int percent);
+// weapon.txt "cockpit N": 1 on, 0 off, -1 (no line) as bf3vr.ini has it.
+void SetCockpit(int mode);
+// The ride (cockpit::StepRide), each frame on the headset's thread before the view is made; again: a recenter. The one input.cpp takes the hands' places by.
+const cockpit::Ride& StepRide(bool riding, bool again, float headYaw, const float head[3], bool tracked);
+const cockpit::Ride& RideNow();
+// Where the head looks in the vehicle's axes (cockpit::LookInHull), noted as the view is made and taken by the frame's next CockpitStep, on the same thread.
+// False: not lately.
+void NoteLook(cockpit::Aim look);
+bool Look(cockpit::Aim& look);
 
 // The right stick's turn this frame while seated (input::TakeTurn's: radians, left positive; xr_runtime.cpp): the body's turn about the ring's axis
 // (mountgun::SeatTurn) for the seat's view. Never the mouse's (mountgun::StickDirect).

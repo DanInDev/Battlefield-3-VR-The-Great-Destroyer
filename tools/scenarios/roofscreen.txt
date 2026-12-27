@@ -1,0 +1,42 @@
+title the roof gun worked from a screen inside, by the grip (docs/VEHICLES.md, #159)
+# Tehran Highway (MP_003 ConquestLarge0), an M1 Abrams free (rcon funbots.config.UseVehicles false, and a fresh round, keep the bots out). The first seat after joining costs
+# the soldier's life: play it a second time then. The pictures: roof_a (sat down), roof_b (the gun turned and lifted: another view, the same screen), roof_fire.
+needs server MP_003
+bench set "cockpit 1"
+wait 2
+bench deploy
+sim 0 head 0 0 0 0 0 0
+sim 0 left squeeze 0
+sim 0 right squeeze 0
+sim 0 right 0.2 -0.35 -0.4 0 0 0
+rcon bfvr.sync stand beside me m1abrams
+wait 3
+rcon bfvr.sync stand seat 1 me m1abrams
+log 8 Cockpit: a ground gun's grip: vehicles/m1a2
+wait 1
+sim 0 right 0.2 -0.35 -0.4 0 0 0
+sim 0.4 right squeeze 1
+sim 0.6 save roof_a
+log 3 Cockpit: the right hand takes the controls
+mark
+sim 0 right 0.2 -0.35 -0.4 0 0 -25 over 0.3
+log 4 Cockpit: the game's sticks: left 0\.00 0\.00, right 1\.00 
+mark
+sim 0 right 0.2 -0.35 -0.4 0 25 0 over 0.3
+log 4 Cockpit: the game's sticks: left 0\.00 0\.00, right -?0\.00 1\.00
+mark
+sim 0 right 0.2 -0.35 -0.4 0 0 25 over 0.3
+log 4 Cockpit: the game's sticks: left 0\.00 0\.00, right -1\.00 
+mark
+sim 0 right 0.2 -0.35 -0.4 0 -25 0 over 0.3
+log 4 Cockpit: the game's sticks: left 0\.00 0\.00, right -?0\.00 -1\.00
+sim 0 right 0.2 -0.35 -0.4 0 0 0 over 0.3
+sim 0.5 save roof_b
+sim 0.7 right trigger 1
+sim 1.2 save roof_fire
+sim 1.4 right trigger 0
+sim 1.6 right squeeze 0
+wait 2
+rcon bfvr.sync stand unseat me
+log 6 Cockpit: left
+bench set "-cockpit"

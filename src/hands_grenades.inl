@@ -27,7 +27,7 @@ void GrenadeStep(const XrPosef& head) {
     g_grenadeLast = now;
     XrPosef hand[2];
     float yaw = 0.0f;
-    if (!togetherdraw::On() || !togetherdraw::BodyYaw(yaw) || !HandPoseOf(0, hand[0]) || !HandPoseOf(1, hand[1])) {
+    if (!cockpit::OwnHands(mountseat::Cockpit()) || !togetherdraw::On() || !togetherdraw::BodyYaw(yaw) || !HandPoseOf(0, hand[0]) || !HandPoseOf(1, hand[1])) {
         g_grenadeHands = grenadehands::Hands{};
         g_grenadeClaims[0] = g_grenadeClaims[1] = false;
         return;
@@ -69,8 +69,8 @@ void GrenadeStep(const XrPosef& head) {
             Log("Grenade: the %s hand squeezed at the right chest and took nothing: it holds something (grenadefree.h)", side ? "right" : "left");
         g_grenadeSqueezeWas[side] = squeezed;
     }
-    f.offGrip = g_grenadeGrip[0].Step(RawSqueezeOf(0));
-    f.gunGrip = g_grenadeGrip[1].Step(RawSqueezeOf(1));
+    f.offGrip = g_grenadeGrip[0].Step(RawSqueezeOf(0)) && !togetherdraw::CockpitGrip(0);
+    f.gunGrip = g_grenadeGrip[1].Step(RawSqueezeOf(1)) && !togetherdraw::CockpitGrip(1);
     f.hasMouth = true;  // (the pin in the teeth, BF4-VR's: the mouth 10 cm below the eyes and 8 cm ahead, turning and tipping with the head)
     f.mouth = grenadehands::MouthPoint({head.position.x, head.position.y, head.position.z}, q);
     f.reachScale = size.scale;

@@ -6,12 +6,17 @@
 //      dump's own ClientSettings can't be read there (heap, not in the image): the look says so, never a fault
 //   3e-3h the same against build\bf3_mem_20261210_update.exe (the 2026-12-10 update), by its own places and bytes (gamebuild.h)
 //   4  the time a look takes
+//   5  a controller made after the game's start (latepad.h): what each state of the game's list of devices is taken as
+//   5l the same against VU's running client (build\\vu_mem.exe, SKIP without it): its code as read, looked already
+//   6  what the controller gives the game (padmath.h), through the game's own dead zone as its code has it: the number meant comes out
 // Usage: globalpadtest
 // The exit code is the number of failed checks.
 
 #include <windows.h>
 
+#include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstdarg>
 #include <cstdint>
 #include <cstdio>
@@ -21,6 +26,8 @@
 #include <vector>
 
 #include "../src/globalpad.h"
+#include "../src/latepad.h"
+#include "../src/padmath.h"
 
 namespace {
 
@@ -377,6 +384,110 @@ void Time() {
            "the game's own reads are plain), the proofs %.0f us", us, proveUs);
 }
 
+// ------------------------------------------------- a controller made after the start (latepad.h) -------------------------------------------------
+
+void BuildLate(Image& m) {
+    for (const latepad::Code& c : latepad::kCode)
+        m.Put(c.at.old + c.plus, c.bytes, c.size);
+    m.W32(latepad::kPad.old + latepad::kPadDevice, 0);
+    m.W8(latepad::kLookWanted.old, 0);
+    // (As a running VU client had it, 2026-12-26: the keyboard and the mouse, room for 8.)
+    const latepad::Manager live{latepad::kVtable.old, 0xF9E9AAE0u, 0xF9E9AAE8u, 0xF9E9AB00u, {}, 0};
+    m.Put(latepad::kManager.old, &live, sizeof(live));
+}
+
+void Late() {
+    using latepad::Look;
+    constexpr uint32_t kM = latepad::kManager.old;
+    const auto look = [](auto&& change) {
+        Image m;
+        BuildLate(m);
+        change(m);
+        latepad::Manager got{};
+        return latepad::At(m, got);
+    };
+    const auto is = [&](const char* id, const char* what, Look want, auto&& change) {
+        const Look got = look(change);
+        Report(id, what, got == want, "%s", latepad::Say(got));
+    };
+    is("5a", "a VU client's own list, the keyboard and the mouse: one is added", Look::kAdd, [](Image&) {});
+    is("5b", "a controller there already: none added", Look::kHasOne, [](Image& m) { m.W32(kM + 0x24, 1); });
+    is("5c", "not looked for its devices yet: left to its own look", Look::kNotYet, [](Image& m) { m.W8(latepad::kLookWanted.old, 1); });
+    is("5d", "the manager not made yet", Look::kNotYet, [](Image& m) { m.W32(kM, 0); });
+    is("5e", "a device the pad reads already, whatever the count says", Look::kHasOne, [](Image& m) { m.W32(latepad::kPad.old + latepad::kPadDevice, 0xF9E9A000u); });
+    is("5f", "its end before its start", Look::kOdd, [](Image& m) { m.W32(kM + 8, 0xF9E9AAD0u); });
+    is("5g", "another's table on it", Look::kOdd, [](Image& m) { m.W32(kM, 0x5E000000u); });
+    is("5h", "a count of controllers that can't be", Look::kOdd, [](Image& m) { m.W32(kM + 0x24, 0x213FAF0u); });
+    is("5i", "the getter's code another's", Look::kUnknown, [](Image& m) { m.W8(latepad::kGetter.old + 3, 0x90); });
+    is("5j", "the pad's update hooked by another", Look::kUnknown, [](Image& m) { m.W8(latepad::kUpdate.old, 0xE9); });
+    const auto picked = [](uint32_t pads, uint32_t device) {
+        Image m;
+        BuildLate(m);
+        m.W32(kM + 0x24, pads);
+        m.W32(latepad::kPad.old + latepad::kPadDevice, device);
+        return latepad::Picked(m);
+    };
+    Report("5m", "said to be read only with a controller counted and picked", picked(1, 0xF9E9A000u) && !picked(1, 0) && !picked(0, 0xF9E9A000u) && !picked(0, 0), "");
+    gamebuild::Set(gamebuild::kUpdate1210);
+    is("5k", "a later build, not read there: nothing done", Look::kUnknown, [](Image&) {});
+    gamebuild::Set(gamebuild::kOriginal);
+    // The real code.
+    std::vector<uint8_t> bytes;
+    if (!LoadFile(OwnFolder() + L"vu_mem.exe", bytes) && !LoadFile(L"build\\vu_mem.exe", bytes)) {
+        Skip("5l", "build\\vu_mem.exe (VU's running client's memory) isn't there");
+        return;
+    }
+    const auto read = [&](uint32_t at, void* out, size_t n) {
+        if (at < kBase || at - kBase > bytes.size() || n > bytes.size() - (at - kBase))
+            return false;
+        std::memcpy(out, bytes.data() + (at - kBase), n);
+        return true;
+    };
+    latepad::Manager got{};
+    const Look real = latepad::At(read, got);
+    Report("5l", "VU's running client: its code as read here, looked already", real == Look::kAdd || real == Look::kHasOne, "%s, %u devices, %u controllers",
+           latepad::Say(real), (got.end - got.first) / 4, got.pads);
+}
+
+// The game's dead zone on one stick (0x00FCB7C0), its whole numbers and all.
+void Game(int& x, int& y, float dead) {
+    const double r = static_cast<float>(std::sqrt(static_cast<double>(x) * x + static_cast<double>(y) * y)) / 32767.0;
+    if (r <= dead) {
+        x = y = 0;
+        return;
+    }
+    const double k = (r - dead) / (1.0 - dead) / r;
+    x = std::clamp(static_cast<int>(x * k), -32768, 32767), y = std::clamp(static_cast<int>(y * k), -32768, 32767);
+}
+
+void Given() {
+    float worst = 0.0f, worstX = 0.0f, worstY = 0.0f, worstDead = 0.0f;
+    int n = 0;
+    for (float dead : {0.0f, 0.1f, 0.24f, 0.3f, 0.5f})
+        for (int i = -20; i <= 20; ++i)
+            for (int j = -20; j <= 20; ++j, ++n) {
+                const float x = i / 20.0f, y = j / 20.0f;
+                float gx = 0.0f, gy = 0.0f;
+                padmath::Stick(x, y, dead, gx, gy);
+                int ix = static_cast<short>(gx * 32767.0f), iy = static_cast<short>(gy * 32767.0f);
+                Game(ix, iy, dead);
+                const float off = std::max(std::fabs(ix / 32767.0f - x), std::fabs(iy / 32767.0f - y));
+                if (off > worst)
+                    worst = off, worstX = x, worstY = y, worstDead = dead;
+            }
+    Report("6a", "any stick at any dead zone: the game reads it as meant, both axes whole at once too", worst < 0.001f, "%d sticks, off by %.5f at the most (%.2f, %.2f at %.2f)",
+           n, worst, worstX, worstY, worstDead);
+    const padmath::Vehicle go = padmath::Drive(0.25f, 1.0f, 0.3f), back = padmath::Drive(-1.0f, -0.5f, 0.3f), rest = padmath::Drive(0.0f, 0.0f, 0.3f);
+    int ix = static_cast<short>(go.stickX * 32767.0f), iy = 0;
+    Game(ix, iy, 0.3f);
+    Report("6b", "all of the throttle takes nothing from a quarter of the lock", go.throttle == 255 && go.brake == 0 && std::fabs(ix / 32767.0f - 0.25f) < 0.001f,
+           "throttle %d, brake %d, the wheel read as %.3f", go.throttle, go.brake, ix / 32767.0f);
+    Report("6c", "back is the brake's trigger, half of it", back.brake == 128 && back.throttle == 0 && back.stickX == -1.0f, "throttle %d, brake %d, the stick %.3f",
+           back.throttle, back.brake, back.stickX);
+    const padmath::Vehicle nan = padmath::Drive(NAN, NAN, 0.3f);
+    Report("6d", "nothing, or no number: all at rest", !rest.brake && !rest.throttle && rest.stickX == 0.0f && !nan.brake && !nan.throttle && nan.stickX == 0.0f, "");
+}
+
 }  // namespace
 
 int main() {
@@ -385,6 +496,8 @@ int main() {
     Real(L"bf3_mem.exe", gamebuild::kOriginal, {"3a", "3b", "3c", "3d"});
     Real(L"bf3_mem_20261210_update.exe", gamebuild::kUpdate1210, {"3e", "3f", "3g", "3h"});
     Time();
+    Late();
+    Given();
     std::printf("\n%d checks, %d failed, %d skipped\n", g_counted, g_failed, g_skipped);
     return g_failed;
 }

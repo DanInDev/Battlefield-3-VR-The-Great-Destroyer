@@ -10,10 +10,12 @@
 
 #include "camera.h"
 #include "gamebuild.h"
+#include "cockpit.h"
 #include "headmove.h"
 #include "skin.h"
 #include "input.h"
 #include "log.h"
+#include "mountseat.h"
 
 namespace {
 
@@ -284,6 +286,32 @@ void MakeEyes(uint8_t* views) {
     // game's camera, which swings on its arm as the gun turns and tilts (mounted_gun.md 4.2). Without it nothing changes here.
     float seatEye[3] = {};
     const bool seat = camera::FrameSeatEye(seatEye);
+    // In a vehicle's cockpit (cockpit.h) the picture is the game's camera whole, the head on it. A build that comes with the rows the mod left there
+    // (cockpit::RowsLeft) would have the head put on twice: those are made the last ones the game built.
+    float rideSeat[3] = {};
+    const bool ride = camera::FrameRide(rideSeat);
+    static float s_rideRows[12] = {};
+    static bool s_haveRide = false;
+    static cockpit::LeftRows s_left;  // (as each ride's build was left, below)
+    if (ride) {
+        if (!(s_haveLeft && cockpit::RowsLeft(builtRows, s_leftRows)) && !s_left.Has(builtRows)) {
+            std::memcpy(s_rideRows, game, sizeof(s_rideRows));
+            s_haveRide = true;
+            camera::NoteSeatCamera(s_rideRows);
+            static cockpit::Lurch s_lurch;
+            static ULONGLONG s_lurchAt = 0;
+            const ULONGLONG at = GetTickCount64();
+            if (int times = 0; s_lurch.Step(std::atan2(s_rideRows[8], -s_rideRows[10]), (at - s_lurchAt) / 1000.0f, times) && mountseat::Cockpit() != cockpit::Kind::kPassenger)  // (his own gun's kick)
+                Log("Cockpit: the game's own view lurched back %d times in the last second while it turned (the server pulling the client's turn back? #154)", times);
+            s_lurchAt = at;
+        } else if (s_haveRide) {
+            for (int e = 0; e < 2; ++e)
+                for (const size_t camera : {static_cast<size_t>(kMainCamera), static_cast<size_t>(kCullCamera)})
+                    std::memcpy(eye[e] + camera, s_rideRows, sizeof(s_rideRows));
+        }
+    } else {
+        s_haveRide = false;
+    }
     for (int e = 0; e < 2; ++e) {
         auto main = reinterpret_cast<float*>(eye[e] + kMainCamera);
         auto cull = reinterpret_cast<float*>(eye[e] + kCullCamera);
@@ -295,8 +323,22 @@ void MakeEyes(uint8_t* views) {
                 for (int i = 0; i < 3; ++i)
                     m[12 + i] += seatEye[i] - gameEye[i];
         // The head's place in the room moves all of them alike, once a build (headmove.h): the eyes' turns are the same.
-        if (e == 0)
+        if (e == 0 && ride) {
+            // (In the vehicle's own axes, not the ground's: a lean in a banked cabin goes with the cabin. The walk under the head sleeps meanwhile.)
+            headMoved = s_haveRide;
+            if (headMoved) {
+                // (Outside a turret the lean goes along the vehicle, as the picture does.)
+                float lean[12];
+                std::memcpy(lean, s_rideRows, sizeof(lean));
+                if (float hull[9]; camera::FrameHull(hull))
+                    for (int i = 0; i < 9; ++i)
+                        lean[i / 3 * 4 + i % 3] = hull[i];
+                cockpit::LeanWorld(lean, {rideSeat[0], rideSeat[1], rideSeat[2]}, headMove);
+                camera::NoteBodyMove(headMove);
+            }
+        } else if (e == 0) {
             headMoved = headmove::Build(seat ? seatEye : gameEye, gameBack, rowsStale, headMove);
+        }
         if (headMoved)
             for (float* m : {main, cull, firstPerson})
                 for (int i = 0; i < 3; ++i)
@@ -323,6 +365,7 @@ void MakeEyes(uint8_t* views) {
                 built.headRows[3 * r + i] = left[4 * r + i];
         for (int i = 0; i < 3; ++i)
             built.headEye[i] = 0.5f * (left[12 + i] + right[12 + i]);
+        camera::NoteBuildEyes(left + 12, right + 12);
         built.eyeFov = left[kFovPair / 4];
         built.eyeAspect = left[kAspect / 4];
         built.nearPlane = left[0x50 / 4];
@@ -340,6 +383,7 @@ void MakeEyes(uint8_t* views) {
         for (int i = 0; i < 3; ++i)
             s_leftRows[3 * r + i] = game[4 * r + i];
     s_haveLeft = true;
+    s_left.Add(s_leftRows);
     // What the near and far planes are, once a level: everything nearer than the near plane has one depth.
     if (static bool s_said = false; !s_said) {
         s_said = true;

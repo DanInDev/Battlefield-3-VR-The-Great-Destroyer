@@ -9,6 +9,7 @@
 
 #include "gamebase.h"
 #include "camera.h"
+#include "cockpit.h"
 
 #include <windows.h>
 
@@ -22,6 +23,7 @@
 
 #include "gamebuild.h"
 #include "headtest.h"
+#include "eyefx.h"
 #include "log.h"
 #include "mountseat.h"
 #include "views.h"
@@ -210,6 +212,10 @@ struct BuildPose {
     uint32_t serial = 0, poseId = 0;
     float rows[9] = {};
     float head[4] = {0.0f, 0.0f, 0.0f, 1.0f}, place[3] = {};  // the head's as that pose has it
+    int ahead = 0;  // DrawnAhead's
+    cockpit::FaceView face;  // riding, and its eyes known (faced)
+    bool faced = false;
+    float aheadX = 0.0f, aheadY = 0.0f;
     // Only with detail asked for (SetDrawnDetail: the head test's meters), and then this serial's own while detail == serial: its main camera as the game made it (rows and place), the look
     // yaw and the hand's yaw of its turn, whether the look was written, and how far the head's place moved it (NoteBodyMove).
     uint32_t detail = 0;
@@ -536,6 +542,17 @@ void NoteBuildPose(const float* turned, const camera::ViewTurn& turn, const floa
     for (int r = 0; r < 3; ++r)
         for (int i = 0; i < 3; ++i)
             e.rows[3 * r + i] = turned[4 * r + i];
+    // (Outside a turret the vehicle's own ahead: there the game's camera comes back with the head's turn of the build before still on it, and the HUD stayed on
+    // the face, 2026-12-26.)
+    const bool body = turn.hull && !turn.sightOnGun;
+    const float* back = body ? turn.hullRows + 6 : made + 8;
+    const float way[3] = {-back[0], -back[1], -back[2]};
+    e.faced = false;
+    for (int r = 0; r < 3; ++r)
+        for (int i = 0; i < 3; ++i)
+            e.face.seat[3 * r + i] = body ? turn.hullRows[3 * r + i] : made[4 * r + i];
+    std::memcpy(e.face.rows, e.rows, sizeof(e.rows));
+    e.ahead = !turn.ride ? 0 : eyefx::Ahead(e.rows, way, e.aheadX, e.aheadY) ? 1 : 2;
     if (g_drawnDetail.load(std::memory_order_relaxed)) {
         e.detail = serial;
         for (int r = 0; r < 3; ++r)
@@ -676,7 +693,7 @@ void RecordWriter(uintptr_t ip) {
 // player's camera's kind, is the check everything here keeps to; only TurnToHead takes scripted ones as well.
 using viewturn::IsCamera;
 using viewturn::TurnLocal;
-using viewturn::ViewTurnLocal;
+using viewturn::LocalOf;
 
 // The handler wrote a watched float itself (a camera's translation y, where the breakpoint sits):
 // the breakpoint fires again inside it. Writing it unguarded recursed until the stack overflowed
@@ -752,7 +769,7 @@ LONG CALLBACK OnException(EXCEPTION_POINTERS* info) {
         const ViewTurnState& view = g_view[g_viewIndex.load(std::memory_order_acquire)];
         float local[4];
         if (view.active)
-            ViewTurnLocal(m, view.turn, local);
+            LocalOf(m, view.turn, local);  // (riding: the seat's pitch and roll stay in it, or the cabin tipped out of the picture)
         if (watched == g_weaponAddress.load(std::memory_order_relaxed)) {
             // As the game wrote it, built from the real look angles (aim.cpp tells them by it).
             g_weaponBuilds.fetch_add(1, std::memory_order_acq_rel);
@@ -765,7 +782,10 @@ LONG CALLBACK OnException(EXCEPTION_POINTERS* info) {
             // BF3 places the gun from the weapon camera relative to the picture's camera, so
             // turning the weapon camera the opposite way keeps the gun with the hand. Which way
             // is "opposite" is confirmed in game (F1 flips it).
-            if (view.active) {
+            // Not in a turret, at a launcher or on a helicopter's gun (by the seat's kind, not by a hull not read this moment): no gun is held there, and the game makes the seat's picture from this very
+            // camera, now and then after it was turned here: the head's turn came in twice, 52 degrees off in a tank while the head swung (#153).
+            const cockpit::Kind seat = mountseat::Cockpit();
+            if (view.active && !(view.turn.ride && cockpit::SightOnGun(seat))) {
                 if (!g_gunFlip.load(std::memory_order_relaxed))
                     local[0] = -local[0], local[1] = -local[1], local[2] = -local[2];
                 TurnLocal(m, local);
@@ -1200,6 +1220,8 @@ bool TurnToHead(float* transform, float* body) {
     // turn goes to the body lock (NoteBodyTurn; skin.cpp): the player's own arms, gun and legs are drawn with views the
     // game uploads, which it doesn't make from that camera, and left as the game made them they moved with the head
     // ("lock the body while I move my head", the user, 2026-11-01; still so with that camera turned, 09:24).
+    if (mountseat::CameraIsTheSeats())
+        viewturn::TakeLeftoversOut(transform);
     const viewturn::Kind kind = viewturn::Classify(transform, g_cutsceneTurn.load(std::memory_order_relaxed));
     if (kind == viewturn::kNone) {
         if (g_refusedNotCamera.fetch_add(1, std::memory_order_relaxed) == 0)
@@ -1274,7 +1296,7 @@ bool TurnToHead(float* transform, float* body) {
     // picture flicked for a frame by the hand's angle from the head (-75 degrees at 18:42:40.994, 18:42:45.660,
     // 18:43:03.694 and 18:44:27.259, standing still on the train). It's left as it was turned.
     const float cameraYaw = std::atan2(before[8], -before[10]);
-    if (!view.turn.haveLook && !mirrored && g_haveRef &&
+    if (!view.turn.haveLook && !view.turn.ride && !mirrored && g_haveRef &&
         std::fabs(std::remainder(cameraYaw - g_refShownYaw, 2 * kPi)) < kRepeatSame &&
         std::fabs(std::remainder(cameraYaw - g_refCameraYaw, 2 * kPi)) > kRepeatJump &&
         std::fabs(std::asin(std::clamp(-before[9], -1.0f, 1.0f)) - g_refShownPitch) < kRepeatPitch) {
@@ -1347,7 +1369,7 @@ bool TurnToHead(float* transform, float* body) {
         }
     }
     const float taken = viewturn::Turn(transform, view.turn, scripted, hand, mirrored, level, body, sceneYaw);
-    if (!scripted && !mirrored && hand > 0 && view.turn.haveLook && view.turn.lookSign < 0.0f && g_pureRows.load(std::memory_order_relaxed))
+    if (!view.turn.ride && !scripted && !mirrored && hand > 0 && view.turn.haveLook && view.turn.lookSign < 0.0f && g_pureRows.load(std::memory_order_relaxed))
         viewturn::PureRows(transform, view.turn);  // nothing of the game's camera in the picture's turn
     if (scripted && !g_levelTaken) {
         g_level = level;
@@ -1401,6 +1423,16 @@ bool TurnToHead(float* transform, float* body) {
     return true;
 }
 
+namespace {
+std::atomic<float> g_edgeDark{0.0f};
+std::atomic<ULONGLONG> g_edgeDarkAt{0};
+}
+
+float EdgeDark() {
+    // (No view built lately, a loading screen's pictures: not the last one's darkness.)
+    return GetTickCount64() - g_edgeDarkAt.load(std::memory_order_relaxed) < 250 ? g_edgeDark.load(std::memory_order_relaxed) : 0.0f;
+}
+
 void BeginViews() {
     // The last build's cameras, if a scripted one came with another kind (TakeTurned logs it).
     if (g_buildKinds[1] > 0 && (g_buildKinds[0] > 0 || g_buildKinds[2] > 0)) {
@@ -1418,6 +1450,26 @@ void BeginViews() {
     // the gunner's eye, as it should be.
     if (g_frameView.turn.seat && mountseat::State() != mountgun::State::kGun)
         g_frameView.turn.seat = false;
+    // (The same for a cockpit's ride: out of the seat, the picture is no longer the vehicle's, whether or not the headset has asked for a frame since.)
+    if (g_frameView.turn.ride && !cockpit::Rides(mountseat::Cockpit()))
+        g_frameView.turn.ride = false;
+    // (The vehicle as it stands in the frame now being built.)
+    // (Not read: the published ones stand, levelled already.)
+    if (g_frameView.turn.ride && g_frameView.turn.hull && mountseat::HullNow(g_frameView.turn.hullRows))
+        cockpit::Steady(g_frameView.turn.hullRows, static_cast<float>(mountseat::LevelHorizon()) / 100.0f);
+    {
+        static cockpit::EdgeDark s_edge;
+        static std::chrono::steady_clock::time_point s_last;
+        const auto now = std::chrono::steady_clock::now();
+        const float dt = std::chrono::duration<float>(now - s_last).count();
+        s_last = now;
+        const int most = mountseat::DarkEdge();
+        // (In a turret the picture is the game's own camera, which the view turns by its heading alone: that one's turn.)
+        const float level[9] = {std::cos(g_lastCameraYaw), 0.0f, std::sin(g_lastCameraYaw), 0.0f, 1.0f, 0.0f, -std::sin(g_lastCameraYaw), 0.0f, std::cos(g_lastCameraYaw)};
+        const float* rows = !g_frameView.active || !g_frameView.turn.ride ? nullptr : g_frameView.turn.hull ? g_frameView.turn.hullRows : level;
+        g_edgeDark.store(cockpit::StepEdgeDark(s_edge, most > 0 ? rows : nullptr, dt) * static_cast<float>(most) / 100.0f, std::memory_order_relaxed);
+        g_edgeDarkAt.store(GetTickCount64(), std::memory_order_relaxed);
+    }
     g_frameLatched = true;
     g_frameFirst = true;
     g_refCameraYaw = g_lastCameraYaw;
@@ -1441,6 +1493,93 @@ bool FrameSeatEye(float* eye) {
     for (int i = 0; i < 3; ++i)
         eye[i] = g_frameView.turn.seatEye[i];
     return true;
+}
+
+bool FrameRide(float seat[3]) {
+    if (!g_frameLatched || !g_frameView.active || !g_frameView.turn.ride)
+        return false;
+    const ViewTurn& t = g_frameView.turn;
+    const cockpit::Ride ride{true, t.rideYaw, {t.rideAt[0], t.rideAt[1], t.rideAt[2]}};
+    const cockpit::V move = t.placeTracked ? cockpit::ToSeat(ride, cockpit::V{t.headPlace[0], t.headPlace[1], t.headPlace[2]}) : cockpit::V{};
+    seat[0] = move.x, seat[1] = move.y, seat[2] = move.z;
+    return true;
+}
+
+bool FrameHull(float* rows) {
+    if (!g_frameLatched || !g_frameView.active || !g_frameView.turn.ride || !g_frameView.turn.hull)
+        return false;
+    std::copy(g_frameView.turn.hullRows, g_frameView.turn.hullRows + 9, rows);
+    return true;
+}
+
+namespace {
+std::atomic<bool> g_seatFixed{true};
+std::atomic<uint32_t> g_facedSerial{0};  // the newest build whose eyes are known; 0 not riding
+std::atomic<ULONGLONG> g_facedAt{0};     // when that was
+// With no view built lately (the headset idle, the turn off) nothing is known of the seat any more: the HUD is as the game draws it.
+bool FacedLately() {
+    return GetTickCount64() - g_facedAt.load(std::memory_order_relaxed) < 250;
+}
+}  // namespace
+
+void SetSeatFixed(bool on) {
+    g_seatFixed.store(on, std::memory_order_relaxed);
+}
+
+void NoteBuildEyes(const float* left, const float* right) {
+    if (!g_buildPoseNoted)
+        return;
+    std::lock_guard lock(g_buildPoseMutex);
+    BuildPose& e = g_buildPoses[g_buildPoseSerial % kBuildPoses];
+    e.faced = e.ahead != 0;
+    std::memcpy(e.face.eye[0], left, sizeof(e.face.eye[0]));
+    std::memcpy(e.face.eye[1], right, sizeof(e.face.eye[1]));
+    g_facedAt.store(GetTickCount64(), std::memory_order_relaxed);
+    g_facedSerial.store(e.faced ? e.serial : 0, std::memory_order_release);
+}
+
+bool FaceToSeat(float* m) {
+    const uint32_t newest = g_facedSerial.load(std::memory_order_acquire);
+    if (!newest || !g_seatFixed.load(std::memory_order_relaxed) || !FacedLately())
+        return false;
+    // Each thread keeps the last builds by itself: thousands of uploads a picture ask, and nearly all are far from the eye.
+    thread_local uint32_t t_have = 0;
+    thread_local cockpit::FaceView t_views[kBuildPoses];
+    thread_local int t_count = 0;
+    if (t_have != newest) {
+        std::lock_guard lock(g_buildPoseMutex);
+        t_count = 0;
+        for (const BuildPose& e : g_buildPoses)
+            if (e.serial && e.faced)
+                t_views[t_count++] = e.face;
+        t_have = newest;
+    }
+    float best = cockpit::kFaceAlike;
+    int which = -1, eye = 0;
+    for (int i = 0; i < t_count; ++i) {
+        int at = 0;
+        if (const float apart = cockpit::FaceApart(m, t_views[i], at); apart < best)
+            best = apart, which = i, eye = at;
+    }
+    if (which < 0)
+        return false;
+    cockpit::FaceToSeat(m, t_views[which], eye);
+    static std::atomic<ULONGLONG> s_said{0};
+    if (const ULONGLONG now = GetTickCount64(); now - s_said.exchange(now, std::memory_order_relaxed) > 5000)
+        Log("Cockpit: the game's own sight, hung before the face, stands in the seat (its axes %.5f from the picture's)", best);
+    return true;
+}
+
+int DrawnAhead(float& x, float& y) {
+    if (!FacedLately())
+        return 0;
+    std::lock_guard lock(g_buildPoseMutex);
+    const uint32_t s = g_drawnSerial ? g_drawnSerial : g_buildPoseSerial;
+    const BuildPose& e = g_buildPoses[s % kBuildPoses];
+    if (!s || e.serial != s)
+        return 0;
+    x = e.aheadX, y = e.aheadY;
+    return e.ahead;
 }
 
 void NoteDrawnView(const float* rows, const double* eye, uint32_t uploads) {
@@ -1852,6 +1991,22 @@ bool SceneFacing(unsigned number, float& yaw) {
 void LogTurns(int seconds) {
     g_turnLogUntil.store(GetTickCount64() + 1000ull * seconds, std::memory_order_relaxed);
     Log("View: logging the view's turn each frame for %d s", seconds);
+}
+
+namespace {
+std::atomic<float> g_seatYaw{0.0f}, g_seatPitch{0.0f};
+std::atomic<ULONGLONG> g_seatCameraAt{0};
+}  // namespace
+void NoteSeatCamera(const float* m) {
+    g_seatYaw.store(std::atan2(m[8], -m[10]), std::memory_order_relaxed);
+    g_seatPitch.store(-std::asin(std::clamp(m[9], -1.0f, 1.0f)), std::memory_order_relaxed);
+    g_seatCameraAt.store(GetTickCount64(), std::memory_order_relaxed);
+}
+bool SeatCameraAngles(float& yaw, float& pitch, unsigned freshMs) {
+    if (GetTickCount64() - g_seatCameraAt.load(std::memory_order_relaxed) > freshMs)
+        return false;
+    yaw = g_seatYaw.load(std::memory_order_relaxed), pitch = g_seatPitch.load(std::memory_order_relaxed);
+    return std::isfinite(yaw) && std::isfinite(pitch);
 }
 
 bool GameWeaponAngles(float& yaw, float& pitch) {

@@ -9,11 +9,13 @@
 #include <cstring>
 
 #include "camera.h"
+#include "config.h"
 #include "gamebuild.h"
 #include "god.h"
 #include "input.h"
 #include "log.h"
 #include "seatread.h"
+#include "togetherpolicy.h"
 #include "views.h"
 
 namespace {
@@ -28,6 +30,19 @@ constexpr uint32_t kWay = mountgun::kNeedAngle;
 
 std::atomic<int> g_state{static_cast<int>(mountgun::State::kOnFoot)};
 std::atomic<bool> g_inVehicle{false};
+std::atomic<cockpit::Kind> g_cockpit{cockpit::Kind::kNone};
+std::atomic<int> g_cockpitMode{-1};  // (weapon.txt "cockpit")
+std::atomic<int> g_levelHorizon{-1};  // (weapon.txt "horizon")
+std::atomic<int> g_darkEdge{-1};  // (weapon.txt "darkedge")
+cockpit::Ride g_ride;                // (the headset's thread)
+bool g_haveHull = false;  // the vehicle's own turn (Hull), render thread
+float g_hull[9] = {};
+std::atomic<int> g_wheel{-1};    // cockpit::WheelIndex of the vehicle he drives
+std::atomic<int> g_doorSide{0};  // a door gunner's (cockpit::DoorSide), for HullNow; 0: none
+std::atomic<bool> g_seatsCamera{false};
+std::atomic<uint32_t> g_hullParts{0};  // that vehicle's parts, for HullNow; 0: none the picture keeps to
+std::atomic<int> g_seatIndex{-1};
+std::atomic<bool> g_drives{false};
 // weapon.txt "seatfix": the plain fixes' seats (mountgun::FixSeats: 0 off, 1 every seat the player controls, 2 the Humvee's alone, without the line;
 // off till the reader's first read: InVehicle)
 std::atomic<int> g_seatFix{static_cast<int>(mountgun::FixSeats::kOff)};
@@ -114,6 +129,16 @@ struct Reader {
         return address >= 0x10000 && address <= 0xFFFFFFFFu - static_cast<uint32_t>(size) && camera::SafeRead(address, out, size);
     }
 };
+
+// The body's rows of a vehicle's parts, out of the list the game draws by (+0x84 how many, +0x88 where; vehicle-parts.md).
+bool ReadHull(uint32_t parts, float (&rows)[9]) {
+    const Reader read;
+    uint32_t table = 0, drawn[2] = {};
+    float part[16];
+    static const uint32_t s_table = gamebuild::MapVa(gamebuild::Current(), 0x020841B8);  // (ground.cpp's "something that moves")
+    return read(parts, &table, sizeof(table)) && table == s_table && read(parts + 0x84, drawn, sizeof(drawn)) && drawn[0] > 0 && drawn[0] < 1000 && drawn[1] && read(drawn[1], part, sizeof(part)) &&
+           cockpit::HullRows(part, rows);
+}
 
 double Seconds() {
     static LARGE_INTEGER s_frequency{};
@@ -351,11 +376,111 @@ void Frame() {
     // without the line only in the seat told by its vehicle's measured name (the Humvee's), "seatfix 1" in every such seat (mountgun::FixSeat).
     const auto fixSeats = static_cast<mountgun::FixSeats>(g_seatFix.load(std::memory_order_relaxed));
     const bool fixes = mountgun::FixSeat(g_seat, fixSeats);
-    g_inVehicle.store(fixes, std::memory_order_relaxed);
+    // The cockpit (cockpit.h): the plain fixes are its too, whatever seatfix says.
+    {
+        static cockpit::Kind s_kind = cockpit::Kind::kNone;
+        static ULONGLONG s_readAt = 0;
+        const ULONGLONG at = GetTickCount64();
+        const int mode = g_cockpitMode.load(std::memory_order_relaxed);
+        cockpit::Kind kind = s_kind;
+        static ULONGLONG s_seenAt = 0;
+        if (s.ok)
+            g_seatsCamera.store(cockpit::CameraIsTheSeats(togetherpolicy::Current() == togetherpolicy::Mode::kTogether, s.vehicle), std::memory_order_relaxed), s_seenAt = at;
+        else if (at - s_seenAt > 250)
+            g_seatsCamera.store(false, std::memory_order_relaxed);
+        if (mode == 0 || (mode < 0 && !config::Get().vehicleCockpit))
+            kind = cockpit::Kind::kNone;
+        else if (s.ok && !(s.vehicle && s.controls && !s.named))
+            kind = !s.vehicle                                        ? cockpit::Kind::kNone
+                   : s.controls                                     ? cockpit::KindOf(s.name, s.entry, true)
+                   : g_seatsCamera.load(std::memory_order_relaxed) && cockpit::PassengerSeat(s.name, s.entry) ? cockpit::Kind::kPassenger
+                                                                    : cockpit::Kind::kNone,
+            g_wheel.store(kind == cockpit::Kind::kCar ? cockpit::WheelIndex(s.name)
+                          : kind == cockpit::Kind::kHelicopter || kind == cockpit::Kind::kJet ? cockpit::StickIndex(s.name) : -1, std::memory_order_relaxed), s_readAt = at;
+        else if (at - s_readAt > 250)
+            kind = cockpit::Kind::kNone;
+        if (kind != s_kind)
+            Log("Cockpit: %s%s%s", kind == cockpit::Kind::kNone ? "left" : cockpit::KindName(kind), kind == cockpit::Kind::kNone ? "" : ": ",
+                kind == cockpit::Kind::kNone ? "" : s.name);
+        s_kind = kind;
+        // (docs/research/vehicle-parts.md: the first part is the body, a roof gun's turn isn't in it. From the list the game draws by, new each frame:
+        // the parts' own rows are the physics step's, 30 a second, and a picture on them turned in jerks, 2026-12-26.)
+        g_haveHull = false;
+        uint32_t hullParts = 0;
+        int doorSide = 0;
+        // ("cockpit 2": the game's own camera for drivers and pilots, sway and all, to compare in the headset.)
+        if (cockpit::KeepsToHull(kind) && (mode != 2 || cockpit::GunSwings(kind)) && s.ok && s.controllable) {
+            const Reader read4;
+            uint32_t parts = 0;
+            cockpit::Aim off;
+            bool offKnown = false;
+            g_haveHull = read4(s.controllable + 0xF8, &parts, sizeof(parts)) && ReadHull(parts, g_hull);
+            if (float yaw = 0.0f, pitch = 0.0f; g_haveHull && !cockpit::GunSwings(kind) && camera::GameWeaponAngles(yaw, pitch)) {
+                g_haveHull = cockpit::BodyFits(g_hull, yaw, pitch);
+                off = cockpit::GunInHull(g_hull, yaw, pitch), offKnown = true;
+            }
+            // A door gunner faces out of his door.
+            doorSide = cockpit::DoorSide(s.name, s.entry);
+            cockpit::FaceOut(g_hull, doorSide);
+            hullParts = g_haveHull ? parts : 0;
+            // Said once a seat, a second in (at the first frame the game's camera isn't in the seat yet).
+            static std::uintptr_t s_seat = 0;
+            static ULONGLONG s_seatAt = 0;
+            static bool s_said = false;
+            if (s.controllable != s_seat)
+                s_seat = s.controllable, s_seatAt = at, s_said = false;
+            if (!s_said && at - s_seatAt > 1000) {
+                s_said = true;
+                char where[80] = "";
+                if (offKnown)
+                    snprintf(where, sizeof(where), "; the game's camera looks %.0f right, %.0f up of it", off.right / cockpit::kDeg, off.up / cockpit::kDeg);
+                Log("Cockpit: the vehicle's own direction %s%s", g_haveHull ? "is read: the picture keeps to it" : "can't be read or isn't where the game's camera looks: the picture stays with the game's camera", where);
+            }
+        }
+        // A helicopter's gunner whose helicopter's direction can't be read has no gun to lead (cockpit.h): after a second his seat is as before, till he leaves it.
+        {
+            static ULONGLONG s_since = 0;
+            static bool s_without = false;
+            if (kind != cockpit::Kind::kHelmet)
+                s_since = 0, s_without = false;
+            else if (g_haveHull)
+                s_since = at;
+            else if (!s_since)
+                s_since = at;
+            else if (!s_without && at - s_since > 1000) {
+                s_without = true;
+                Log("Cockpit: the helicopter's own direction can't be read: this gunner's seat aims as before");
+            }
+            if (s_without)
+                kind = cockpit::Kind::kNone;
+        }
+        g_doorSide.store(doorSide, std::memory_order_relaxed);
+        g_hullParts.store(hullParts, std::memory_order_relaxed);
+        g_cockpit.store(kind, std::memory_order_relaxed);
+    }
+    g_inVehicle.store(fixes || !cockpit::OwnHands(g_cockpit.load(std::memory_order_relaxed)), std::memory_order_relaxed);
+    {
+        // (A look that couldn't be read keeps the last for a moment: the throttle doesn't stutter.)
+        static ULONGLONG s_droveAt = 0;
+        const ULONGLONG at = GetTickCount64();
+        const bool drives = read.vehicle && read.controls && read.entry == 0;
+        if (drives)
+            s_droveAt = at;
+        static ULONGLONG s_seatAt = 0;
+        if (s.ok) {
+            g_seatIndex.store(s.vehicle ? s.entry : -1, std::memory_order_relaxed);
+            s_seatAt = at;
+        } else if (at - s_seatAt > 250) {
+            g_seatIndex.store(-1, std::memory_order_relaxed);
+        }
+        g_drives.store(drives || (s_droveAt && !read.known && at - s_droveAt < 250), std::memory_order_relaxed);
+    }
     // The gunner's arms for each eye (weapon.txt "seatarms"): in a seat the player controls told by its vehicle's measured name (the Humvee's), or with
     // "any" in every seat he controls, whatever seatfix says (skin.cpp's SeatBody); said once a seat while the switch is on.
     const int armsAsked = g_seatArms.load(std::memory_order_relaxed);
-    const int arms = mountgun::ArmsSeat(g_seat, g_seatArmsAny.load(std::memory_order_relaxed)) ? armsAsked : 0;
+    // In a cockpit seat (#140) too: the driver's own body and hands had no depth beside the wheel they hold (#161).
+    const bool cockpitSeat = !cockpit::OwnHands(g_cockpit.load(std::memory_order_relaxed));
+    const int arms = cockpitSeat || mountgun::ArmsSeat(g_seat, g_seatArmsAny.load(std::memory_order_relaxed)) ? armsAsked : 0;
     g_armsMode.store(arms, std::memory_order_relaxed);
     if (!mountgun::ControlsVehicle(g_seat) || !armsAsked) {
         g_saidArms = -1;
@@ -365,7 +490,8 @@ void Frame() {
             // (which way it came: the proven seat's by default, or the test word "any": the truck's told by its name but not proven yet is a test too,
             // never "measured" alone: the review of lane-next-1202, its third finding)
             Log("Mounted gun: seatarms %d in this seat (%s): the gunner's own first-person arms %s", arms,
-                mountgun::ArmsSeat(g_seat, false)
+                cockpitSeat ? "a cockpit's: on by default"
+                : mountgun::ArmsSeat(g_seat, false)
                     ? "told by its vehicle's measured name, its moving-head check passed: on by default"
                 : mountgun::NamedNotProven(g_seat)
                     ? "seatarms ... any: a test; told by its vehicle's name from the game's data, its moving-head check not passed yet, docs/research/mounted_gun.md 18"
@@ -463,8 +589,97 @@ bool Quiet(mountgun::What w) {
     return mountgun::Quiet(State(), w);
 }
 
+bool Drives() {
+    return g_drives.load(std::memory_order_relaxed);
+}
+
+int SeatIndex() {
+    return g_seatIndex.load(std::memory_order_relaxed);
+}
+
 bool InVehicle() {
     return g_inVehicle.load(std::memory_order_relaxed);
+}
+
+cockpit::Kind Cockpit() {
+    return g_cockpit.load(std::memory_order_relaxed);
+}
+
+int WheelIndex() {
+    return g_wheel.load(std::memory_order_relaxed);
+}
+
+bool HullNow(float (&rows)[9]) {
+    const uint32_t parts = g_hullParts.load(std::memory_order_relaxed);
+    if (!parts || !ReadHull(parts, rows))
+        return false;
+    cockpit::FaceOut(rows, g_doorSide.load(std::memory_order_relaxed));
+    return true;
+}
+
+bool Hull(float (&rows)[9]) {
+    if (g_haveHull)
+        std::copy(g_hull, g_hull + 9, rows);
+    return g_haveHull;
+}
+
+int LevelHorizon() {
+    const int line = g_levelHorizon.load(std::memory_order_relaxed);
+    return line >= 0 ? line : config::Get().vehicleLevelHorizon;
+}
+
+void SetLevelHorizon(int percent) {
+    percent = percent < 0 ? -1 : std::min(percent, 100);
+    if (g_levelHorizon.exchange(percent) != percent)
+        Log("Cockpit: %d percent of the vehicle's pitch and roll left out of the picture", LevelHorizon());
+}
+
+int DarkEdge() {
+    const int line = g_darkEdge.load(std::memory_order_relaxed);
+    return line >= 0 ? line : config::Get().vehicleDarkEdge;
+}
+
+void SetDarkEdge(int percent) {
+    percent = percent < 0 ? -1 : std::min(percent, 100);
+    if (g_darkEdge.exchange(percent) != percent)
+        Log("Cockpit: the view's edge darkened by up to %d percent while the vehicle turns", DarkEdge());
+}
+
+void SetCockpit(int mode) {
+    if (g_cockpitMode.exchange(mode) != mode)
+        Log("Cockpit: %s", mode < 0 ? "as bf3vr.ini has it" : mode ? "on (weapon.txt)" : "off (weapon.txt)");
+}
+
+bool AtDoor() {
+    return g_doorSide.load(std::memory_order_relaxed) != 0;
+}
+
+bool CameraIsTheSeats() {
+    return g_seatsCamera.load(std::memory_order_relaxed);
+}
+
+const cockpit::Ride& StepRide(bool riding, bool again, float headYaw, const float head[3], bool tracked) {
+    const bool was = g_ride.on;
+    if (cockpit::StepRide(g_ride, riding, again, headYaw, {head[0], head[1], head[2]}, tracked))
+        Log("Cockpit: %s: the vehicle's straight ahead is where the head faces (%.0f degrees in the room)", was ? "recentered" : "sat down",
+            headYaw * 57.29578f);
+    return g_ride;
+}
+
+const cockpit::Ride& RideNow() {
+    return g_ride;
+}
+
+namespace {
+cockpit::Aim g_look;
+ULONGLONG g_lookAt = 0;
+}  // namespace
+void NoteLook(cockpit::Aim look) {
+    g_look = look, g_lookAt = GetTickCount64();
+}
+bool Look(cockpit::Aim& look) {
+    look = g_look;
+    return g_lookAt && GetTickCount64() - g_lookAt < 250 && std::isfinite(look.right) && std::isfinite(look.up);
 }
 
 int ArmsMode() {

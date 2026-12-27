@@ -224,6 +224,7 @@ void SetZoomHold(bool on);
 void SetSteadyHands(bool on);
 // weapon.txt "kitgrab 0": a dropped kit on a server not taken by reaching for it and gripping (#23, kitgrab.h; on by default): X held only.
 void SetKitGrab(bool on);
+void SetVehicleGrab(bool on);  // weapon.txt "vehiclegrab 0" (#165): a vehicle got into by X only; on without the line
 // weapon.txt "turnspeed N": the stick's turn in theater (and together) mode at N instead of bf3vr.ini [controllers] turn_speed, live (#26: the in-VR
 // settings panel's row); 0 or less: the ini's again.
 void SetTurnSpeed(float speed);
@@ -297,6 +298,7 @@ bool StandInOn();
 float LeftSqueeze();
 float LeftTrigger();
 bool LeftThumbOnStick();
+bool CockpitHolds(int side);  // that hand is on the vehicle's controls (cockpit.h)
 // The same by hand (0 left, 1 right), for free hands: each hand's own grip and trigger hold or let go of the gun.
 // How far that hand's grip is squeezed (0-1); Squeeze(0) == LeftSqueeze().
 float Squeeze(int hand);

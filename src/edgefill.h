@@ -19,6 +19,14 @@ struct Layout {
 // for both eyes and the rest filled. Runs inside the game's Present: the pipeline state is put back. False: nothing was done.
 bool Draw(ID3D11Device* device, ID3D11Texture2D* back, const D3D11_TEXTURE2D_DESC& backDesc, ID3D11Texture2D* target, const Layout& layout);
 
+// One eye's part of a headset image, and where straight ahead is in it: pixels, and pixels to a tangent of 1.
+struct EyeView {
+    float x = 0, y = 0, width = 0, height = 0;
+    float aheadX = 0, aheadY = 0, perX = 1, perY = 1;
+};
+// The view's edge darkened in a finished headset image (cockpit::StepEdgeDark): nothing within 25 degrees of straight ahead, dark (0 to 1) from 45 outwards.
+void Darken(ID3D11Device* device, ID3D11Texture2D* target, const EyeView (&eyes)[2], float dark);
+
 // The targets and the copy let go (the swapchains went).
 void Reset();
 

@@ -319,8 +319,16 @@ void Present(IDXGISwapChain* swap) {
             fresh = g_headAt && GetTickCount64() - g_headAt < 200;
         }
         views::BuiltCameras kitCams;
-        if (fresh && views::LastCameras(kitCams) && !kitCams.offCentre)
+        if (fresh && views::LastCameras(kitCams) && !kitCams.offCentre) {
             worldmarks::NoteKitPlace(realHead, kitCams);
+            // (#165: and where the free hands are, for the Lua to say which is at a vehicle's body.)
+            wristglance::V3 at[2] = {};
+            bool free[2] = {};
+            for (int h = 0; h < 2; ++h)
+                if (XrPosef p; hands::HandEmpty(h) && input::HandPose(h, p))
+                    at[h] = {p.position.x, p.position.y, p.position.z}, free[h] = true;
+            worldmarks::NoteFreeHands(realHead, kitCams, at, free);
+        }
     }
     // The HUD grab only while the panels are on: off, the HUD's draws are drawn once each as before. (The brow's objectives below.)
     if (!on || !swap || !views::Active()) {

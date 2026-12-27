@@ -1,0 +1,52 @@
+title a TOW launcher turned and lifted by the right hand's grip, the sight tube still in the picture (docs/VEHICLES.md, #148)
+# Caspian Border, a TOW standing free. The pictures: tow_seat (straight), tow_aside (the head turned and leaned), tow_turned, tow_left, tow_up, tow_fire.
+needs server MP_007
+needs ini holsters\s*=\s*1
+bench set "cockpit 1"
+wait 2
+sim 0 head 0 0 0 0 0 0
+sim 0 left squeeze 0
+sim 0 right squeeze 0
+sim 0 left -0.35 -0.55 -0.25 0 0 0
+sim 0 right 0.2 -0.5 -0.3 0 0 0
+rcon bfvr.sync stand beside me tow2
+wait 3
+rcon bfvr.sync stand seat 0 me tow2
+log 8 Cockpit: a ground gun's grip: vehicles/tow2
+log 5 Cockpit: sat down
+sim 0.5 save tow_seat
+sim 1.0 head 0.15 0 0 35 -8 0 over 0.3
+sim 1.8 save tow_aside
+sim 2.2 head 0 0 0 0 0 0 over 0.3
+never 3 Aim: the look angles found
+sim 0 right squeeze 1
+log 3 Cockpit: the right hand takes the controls
+# tipped right: the launcher right
+sim 0 right 0.2 -0.5 -0.3 0 0 -14 over 0.3
+log 4 Cockpit: the game's sticks: left -?0\.00 -?0\.00, right 0\.4\d
+sim 0.8 save tow_turned
+# ... and left
+sim 0 right 0.2 -0.5 -0.3 0 0 14 over 0.3
+log 4 Cockpit: the game's sticks: left -?0\.00 -?0\.00, right -0\.4\d
+sim 0.8 save tow_left
+# tipped back: up
+sim 0 right 0.2 -0.5 -0.3 0 14 0 over 0.3
+log 4 Cockpit: the game's sticks: left -?0\.00 -?0\.00, right -?0\.0\d 0\.4\d
+sim 1.5 save tow_up
+# tipped ahead: down again; the trigger pulled with the grip held
+sim 1.6 right 0.2 -0.5 -0.3 0 -14 0 over 0.3
+log 5 Cockpit: the game's sticks: left -?0\.00 -?0\.00, right -?0\.0\d -0\.4\d
+sim 2.0 right trigger 1
+sim 2.25 save tow_fire
+sim 2.4 right trigger 0
+# let go: the launcher stands
+sim 3.0 right squeeze 0
+log 4 Cockpit: the right hand lets go of the controls
+# the left menu button is the scoreboard here too
+sim 0 left menu 1
+log 3 Input: .*: the scoreboard shown
+sim 0 left menu 0
+log 3 Input: .*: the scoreboard let go
+rcon bfvr.sync stand unseat me
+log 6 Cockpit: left
+bench set "-cockpit"

@@ -331,6 +331,52 @@ inline void Solve(const float* hand, const float* shoulder, const float* out, co
     }
 }
 
+// Solve for a hand held further off than an arm reaches (a pilot's on the drawn stick, whose own body leans to it: #164). Solve alone brings the shoulder along
+// the whole way: up to 0.31 m, and the arm's open end hung over the lap. Here it stays (10 cm of it already showed the sleeve's opening at the armpit) and the two
+// bones lengthen along themselves, no thicker, up to kLongMost times. share: how much of that is allowed, 0 to 1 (0: Solve, bit for bit; a hand within reach: the same).
+constexpr float kLongMost = 1.75f;
+inline void SolveLong(const float* hand, const float* shoulder, const float* out, const float* up, const float* back, bool right, const Params& p, State& state,
+                      Result& r, float share) {
+    using namespace detail;
+    const float sx = right ? -1.0f : 1.0f, W[3] = {kWrist[0] * sx, kWrist[1], kWrist[2]}, E[3] = {kElbow[0] * sx, kElbow[1], kElbow[2]},
+                S[3] = {kShoulder[0] * sx, kShoulder[1], kShoulder[2]};
+    float away[3];
+    for (int i = 0; i < 3; ++i)
+        away[i] = shoulder[i] - (hand[i * 4] * W[0] + hand[i * 4 + 1] * W[1] + hand[i * 4 + 2] * W[2] + hand[i * 4 + 3]);
+    const float d = std::sqrt(Dot(away, away)), arm = kUpper + kFore;
+    share = std::clamp(share, 0.0f, 1.0f);
+    if (!(share > 0.0f) || !(d > arm)) {
+        Solve(hand, shoulder, out, up, back, right, p, state, r);
+        return;
+    }
+    const float k = std::min(d / arm, 1.0f + (kLongMost - 1.0f) * share);
+    // Solved with everything drawn in to the wrist by k, then the bones lengthened by it: the same angles.
+    float nearer[3];
+    for (int i = 0; i < 3; ++i)
+        nearer[i] = shoulder[i] - away[i] + away[i] / k;
+    Solve(hand, nearer, out, up, back, right, p, state, r);
+    const auto lengthen = [k](float* m, const float* from, const float* to) {  // along the bone from -> to of the bind space; to stays where it is
+        float a[3] = {to[0] - from[0], to[1] - from[1], to[2] - from[2]};
+        Normalize(a);
+        for (int i = 0; i < 3; ++i) {
+            const float along = (m[i * 4] * a[0] + m[i * 4 + 1] * a[1] + m[i * 4 + 2] * a[2]) * (k - 1.0f);
+            for (int j = 0; j < 3; ++j)
+                m[i * 4 + j] += along * a[j];
+            m[i * 4 + 3] -= along * Dot(a, to);
+        }
+    };
+    for (auto& frame : r.frame)
+        lengthen(frame, E, W);
+    lengthen(r.upper, S, E);
+    for (int i = 0; i < 3; ++i) {
+        const float elbow = r.wrist[i] + (r.elbow[i] - r.wrist[i]) * k;
+        r.upper[i * 4 + 3] += elbow - r.elbow[i];
+        r.elbow[i] = elbow;
+        r.shoulder[i] = r.wrist[i] + (r.shoulder[i] - r.wrist[i]) * k;
+        r.fold[i] = r.frame[0][i * 4] * kFoldAt[0] * sx + r.frame[0][i * 4 + 1] * kFoldAt[1] + r.frame[0][i * 4 + 2] * kFoldAt[2] + r.frame[0][i * 4 + 3];
+    }
+}
+
 // A forearm drawn without its upper arm (the bare forearms) is an open tube at its elbow end. With the hand in reach that end is where an arm has its elbow (or, the
 // wrist past its range, within the reach limit of it): down by the body, as The Great Destroyer's are. With the hand beyond the arm's reach the forearm is straight at
 // the shoulder and its end hangs out ahead of the face (there is no upper arm to bring the shoulder along): the eye looks into the tube, whose inside isn't drawn, and

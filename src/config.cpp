@@ -312,6 +312,10 @@ void Load(HMODULE self) {
     s.togetherScoutLook = ReadBool(L"together", L"scout_look", s.togetherScoutLook);
     s.togetherHeight = ReadFloat(L"together", L"height", s.togetherHeight);
     s.togetherXMenu = ReadBool(L"together", L"x_menu", s.togetherXMenu);
+    s.vehicleCockpit = ReadBool(L"vehicles", L"cockpit", s.vehicleCockpit);
+    s.vehicleInvertPitch = ReadBool(L"vehicles", L"invert_pitch", s.vehicleInvertPitch);
+    s.vehicleDarkEdge = std::clamp(static_cast<int>(ReadFloat(L"vehicles", L"dark_edge", 0.0f)), 0, 100);
+    s.vehicleLevelHorizon = std::clamp(static_cast<int>(ReadFloat(L"vehicles", L"level_horizon", 0.0f)), 0, 100);
     s.togetherYMenu = ReadBool(L"together", L"y_menu", s.togetherYMenu);
     s.togetherSuppressionBlur = ReadBool(L"together", L"suppression_blur", s.togetherSuppressionBlur);
     s.togetherMenuLaser = ReadBool(L"together", L"menu_laser", s.togetherMenuLaser);

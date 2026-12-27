@@ -1126,7 +1126,7 @@ end
 -- The VR directory (docs/MULTIPLAYER.md, server/vr-directory.ps1): while set, a heartbeat every 30 s says the server is up: its GUID,
 -- name, map, mode, players, VR players, the mod's version, open or by invite. No password, no address. Set over RCON by
 -- server/vu-server.ps1 directory from a file in the instance's Admin folder; the host's token is never answered back.
-local MOD_VERSION = '0.2.39' -- in step with mod.json (0.2.39: a seated VR player's head, #24; 0.2.38: the M26's magazine by hand, #78; 0.2.37: the attachments' part in the recoil told to the VR mod, #78, bfvr.sync bothits, #125; 0.2.36: the launcher under a rifle told whatever is in the hands, bfvr.sync kit, #78; 0.2.35: the radio beacon let go of by hand stands beside a wall, #97; 0.2.34: a revive's guns told as the ones that went down, #72; 0.2.33: the client tells which weapon each slot holds, #72; 0.2.32: each magazine keeps its own rounds, #72; 0.2.2: bfvr.sync status for the launcher's Host page; 0.2.3: the client tells the round's objectives; 0.2.4: the fingers, #21; 0.2.5: a shell at a time, #38; 0.2.6: launchers and the M320's rounds, #39; 0.2.7: others' poses shown by snapshot interpolation; 0.2.8: the aim's pitch, flag 32, and the calm; 0.2.9: posing in several passes fixed, the pose stores probed, #66; 0.2.10: the poses tagged for the VR mod to keep through the animation, #66; 0.2.11: the gun on the sling (flag 64), the torso calmed, the server's recoil multiplier; 0.2.14: the points switch and bring, #68; 0.2.15: the mirror's kit, the weapon in the left hand, flag 128; 0.2.16: the mirror's attachments; 0.2.17: the left hand seated on the gun; 0.2.18: the held thing turned as the controller is, flags 256 and 512; 0.2.19: the objectives told again every 10 s, the flags' state right, the game's own objective icons off the HUD for a VR player who has them at the brow; 0.2.20: a VR player's own hits, kills and points told to them, #100; 0.2.21: the knife shown as the game's hand holds it, #119; 0.2.22: the game's screens told, #102; 0.2.23: a pending reload cancelled by a gun switch, #42; 0.2.24: the points' reason told, #104; 0.2.25: bfvr.sync bothealth, #125; 0.2.26: Rush's stations live only, teammates down told for a medic's revive marks; 0.2.27: a revive keeps the pouch when the game gives rounds back; 0.2.28: the game's own reload of an empty gun off for VR players, #130; 0.2.29: bfvr.sync suppression, a VR player's gun, #126; 0.2.30: the prompt told with the wrist panels off, a dropped kit taken by the hand, #23; 0.2.31: a Straight Pull Bolt told, #76)
+local MOD_VERSION = '0.2.41' -- in step with mod.json (0.2.41: a vehicle got into by the hand, #165; 0.2.40: no game data held past a level's end, #139; 0.2.39: a seated VR player's head, #24; 0.2.38: the M26's magazine by hand, #78; 0.2.37: the attachments' part in the recoil told to the VR mod, #78, bfvr.sync bothits, #125; 0.2.36: the launcher under a rifle told whatever is in the hands, bfvr.sync kit, #78; 0.2.35: the radio beacon let go of by hand stands beside a wall, #97; 0.2.34: a revive's guns told as the ones that went down, #72; 0.2.33: the client tells which weapon each slot holds, #72; 0.2.32: each magazine keeps its own rounds, #72; 0.2.2: bfvr.sync status for the launcher's Host page; 0.2.3: the client tells the round's objectives; 0.2.4: the fingers, #21; 0.2.5: a shell at a time, #38; 0.2.6: launchers and the M320's rounds, #39; 0.2.7: others' poses shown by snapshot interpolation; 0.2.8: the aim's pitch, flag 32, and the calm; 0.2.9: posing in several passes fixed, the pose stores probed, #66; 0.2.10: the poses tagged for the VR mod to keep through the animation, #66; 0.2.11: the gun on the sling (flag 64), the torso calmed, the server's recoil multiplier; 0.2.14: the points switch and bring, #68; 0.2.15: the mirror's kit, the weapon in the left hand, flag 128; 0.2.16: the mirror's attachments; 0.2.17: the left hand seated on the gun; 0.2.18: the held thing turned as the controller is, flags 256 and 512; 0.2.19: the objectives told again every 10 s, the flags' state right, the game's own objective icons off the HUD for a VR player who has them at the brow; 0.2.20: a VR player's own hits, kills and points told to them, #100; 0.2.21: the knife shown as the game's hand holds it, #119; 0.2.22: the game's screens told, #102; 0.2.23: a pending reload cancelled by a gun switch, #42; 0.2.24: the points' reason told, #104; 0.2.25: bfvr.sync bothealth, #125; 0.2.26: Rush's stations live only, teammates down told for a medic's revive marks; 0.2.27: a revive keeps the pouch when the game gives rounds back; 0.2.28: the game's own reload of an empty gun off for VR players, #130; 0.2.29: bfvr.sync suppression, a VR player's gun, #126; 0.2.30: the prompt told with the wrist panels off, a dropped kit taken by the hand, #23; 0.2.31: a Straight Pull Bolt told, #76)
 local directory = { url = nil, guid = nil, token = nil, join = 'invite', name = '', due = 0, sent = 0, ok = 0, last = 'off' }
 
 local function urlWord(text)
@@ -1335,6 +1335,54 @@ function ammo.giveGun(player, args)
 		#fitted > 0 and (' with ' .. table.concat(fitted, ', ')) or '') or 'given, nothing in hand'
 end
 
+-- (a bench test, #160: where the human's rounds land. 'bfvr.sync shots on' installs nothing until asked; 'shots' reads them, 'shots off' stops keeping
+-- them. Each by the round's own flight and by its hole from the human's soldier: degrees right and up of the vehicle he sits in, or of the world on foot.)
+local shots = { on = false, hooked = false, list = {}, errors = 0, last = '' }
+local function shotLine(entity, hit, giver)
+	local human = firstHuman()
+	if human == nil or human.soldier == nil or giver == nil or giver.giver == nil or giver.giver.name ~= human.name then
+		return nil
+	end
+	local seat = human.attachedControllable
+	local frame = seat ~= nil and SpatialEntity(seat).transform or nil
+	local function angles(v)
+		local len = math.sqrt(v.x * v.x + v.y * v.y + v.z * v.z)
+		if len < 0.001 then
+			return '?'
+		end
+		local ahead, left, up = v.z, v.x, v.y
+		if frame ~= nil then
+			ahead = v.x * frame.forward.x + v.y * frame.forward.y + v.z * frame.forward.z
+			left = v.x * frame.left.x + v.y * frame.left.y + v.z * frame.left.z
+			up = v.x * frame.up.x + v.y * frame.up.y + v.z * frame.up.z
+		end
+		return string.format('%.1f right %.1f up', -math.deg(math.atan(left, ahead)), math.deg(math.asin(math.max(-1, math.min(1, up / len)))))
+	end
+	local from = human.soldier.worldTransform.trans
+	local hole = Vec3(hit.position.x - from.x, hit.position.y - from.y - 1.2, hit.position.z - from.z)
+	return string.format('flew %s; hole %s, %.1f m', angles(SpatialEntity(entity).transform.forward), angles(hole), hole.magnitude)
+end
+local function hookShots()
+	if shots.hooked then
+		return
+	end
+	shots.hooked = true
+	Hooks:Install('BulletEntity:Collision', 100, function(hook, entity, hit, giverInfo)
+		if not shots.on then
+			return
+		end
+		local ok, line = pcall(shotLine, entity, hit, giverInfo)
+		if not ok then
+			shots.errors, shots.last = shots.errors + 1, tostring(line)
+		elseif line ~= nil then
+			table.insert(shots.list, line)
+			if #shots.list > 12 then
+				table.remove(shots.list, 1)
+			end
+		end
+	end)
+end
+
 RCON:RegisterCommand('bfvr.sync', RemoteCommandFlag.RequiresLogin, function(command, args, loggedIn)
 	local what = args and args[1] or 'stats'
 	if what == 'report' then
@@ -1508,12 +1556,14 @@ RCON:RegisterCommand('bfvr.sync', RemoteCommandFlag.RequiresLogin, function(comm
 			return { 'OK', string.format('stand: team=%d health=%.1f at %.2f,%.2f,%.2f controlling a vehicle %s', player.teamId, player.soldier.health, p.x,
 				p.y, p.z, tostring(player.controlledControllable ~= nil)) }
 		end
-		if args[2] == 'seat' or args[2] == 'unseat' then
+		if args[2] == 'seat' or args[2] == 'unseat' or args[2] == 'beside' then
 			-- (issue #24, a bench test: VR_Stand into seat N, 0 the driver, of the vehicle nearest the human; 'near' also puts the human
 			-- 4 m beside it, facing it, so the bench client sees the seat)
 			local player = PlayerManager:GetPlayerByName(STAND)
 			-- (args[4] 'me': the human instead, to see what a seated VR player sends; 'unseat me' out again)
 			local mine = args[4] == 'me' or args[3] == 'me'
+			-- (bfvr.sync stand beside me [kind]: the human put 4 m beside that vehicle, not in it. Seated from 90 to 340 m off, the client
+			-- often never heard of the seat though the server had it, 2026-12-26: go beside it, wait 2 s, then ask for the seat)
 			if mine then
 				player = firstHuman()
 			end
@@ -1528,7 +1578,8 @@ RCON:RegisterCommand('bfvr.sync', RemoteCommandFlag.RequiresLogin, function(comm
 			local from = (human or player).soldier.worldTransform.trans
 			local best, bestD, count = nil, math.huge, 0
 			-- (args[5]: only a vehicle whose kind has this in its name, 'humvee'; a tank's crew is never drawn)
-			local wanted, kinds = args[5] and string.lower(args[5]) or nil, {}
+			local kindAsked = args[2] == 'beside' and args[4] or args[5]
+			local wanted, kinds = kindAsked and string.lower(kindAsked) or nil, {}
 			local function kindOf(entity)
 				local ok, kind = pcall(function()
 					return VehicleEntityData(entity.data).controllableType
@@ -1542,7 +1593,21 @@ RCON:RegisterCommand('bfvr.sync', RemoteCommandFlag.RequiresLogin, function(comm
 				local d = SpatialEntity(e).transform.trans:Distance(from)
 				local kind = kindOf(e)
 				kinds[kind] = (kinds[kind] or 0) + 1
-				if d < bestD and (wanted == nil or string.find(string.lower(kind), wanted, 1, true) ~= nil) then
+				-- (never beside one with a player in it but the stand-in: a bot's helicopter in the air was the nearest, and the human beside it fell to their death, 2026-12-26)
+				local function taken()
+					local ok, held = pcall(function()
+						local c = ControllableEntity(e)
+						for i = 0, c.entryCount - 1 do
+							local who = c:GetPlayerInEntry(i)
+							if who ~= nil and who.name ~= STAND then
+								return true
+							end
+						end
+						return false
+					end)
+					return ok and held
+				end
+				if d < bestD and (wanted == nil or string.find(string.lower(kind), wanted, 1, true) ~= nil) and not (args[2] == 'beside' and taken()) then
 					best, bestD = e, d
 				end
 				e = it:Next()
@@ -1557,15 +1622,30 @@ RCON:RegisterCommand('bfvr.sync', RemoteCommandFlag.RequiresLogin, function(comm
 			end
 			local seat = tonumber(args[3]) or 0
 			local vt = SpatialEntity(best).transform
-			if args[4] == 'near' and human ~= nil then
+			if (args[4] == 'near' or args[2] == 'beside') and human ~= nil then
 				local side = vt.left
 				local at = Vec3(vt.trans.x + side.x * 4, vt.trans.y + 0.5, vt.trans.z + side.z * 4)
 				local back = Vec3(side.x, 0, side.z) -- (facing the vehicle: forward is -side, so 'back' is +side)
 				human.soldier:SetTransform(LinearTransform(Vec3(back.z, 0, -back.x), Vec3(0, 1, 0), back, at))
 			end
+			if args[2] == 'beside' then
+				return { 'OK', string.format('stand: beside %s, %.0f m from where you were', kindOf(best), bestD) }
+			end
 			player:EnterVehicle(ControllableEntity(best), seat)
 			return { 'OK', string.format('stand: %d vehicles, the nearest %.0f m off (%s), seat %d asked: controlling a vehicle %s', count, bestD,
 				kindOf(best), seat, tostring(player.controlledControllable ~= nil)) }
+		end
+		if args[2] == 'drive' then
+			-- (bfvr.sync stand drive <throttle> <steer> [seconds, 5]: the stand-in at a wheel drives, so the bench sees a ride's picture)
+			stand.throttle, stand.steer = tonumber(args[3]) or 0, tonumber(args[4]) or 0
+			stand.driveFor = math.min(tonumber(args[5]) or 5, 30)
+			local driver, held = PlayerManager:GetPlayerByName(STAND), 'nothing'
+			if driver ~= nil and driver.controlledControllable ~= nil then
+				held = string.format('%s, entry %s', driver.controlledControllable.typeInfo.name, tostring(driver.controlledEntryId))
+			end
+			return { 'OK', string.format('stand drives: throttle %.2f, steer %.2f, for %.0f s; it controls %s; its input %s, throttle now %s', stand.throttle,
+				stand.steer, stand.driveFor, held, tostring(driver ~= nil and driver.input ~= nil),
+				tostring(driver ~= nil and driver.input ~= nil and driver.input:GetLevel(EntryInputActionEnum.EIAThrottle))) }
 		end
 		if args[2] == 'move' then
 			-- (bfvr.sync stand move still|sway|crouch|walk [aim pitch, degrees]: the stand-in's own animation made busy, to see how much of
@@ -1719,7 +1799,7 @@ RCON:RegisterCommand('bfvr.sync', RemoteCommandFlag.RequiresLogin, function(comm
 			NetEvents:Broadcast('bfvr:sync:autoreload', AutoReload.off)
 			return { 'OK', string.format('autoreload %s (%d fire logics written here; the clients told)', args[2], n) }
 		end
-		return { 'OK', AutoReload.Report() }
+		return { 'OK', AutoReload.Report() .. '; ' .. require('__shared/leveldata').Report() }
 	elseif what == 'unlocks' then
 		-- (bfvr.sync unlocks <path> ...: which of these data containers are loaded, '+' found or '-' not: an attachment's unlock path for 'give'
 		-- found by trying the likely names, issue #45; fun-bots' weapon list has the common ones)
@@ -1803,6 +1883,16 @@ RCON:RegisterCommand('bfvr.sync', RemoteCommandFlag.RequiresLogin, function(comm
 		local before = player.soldier.health
 		player.soldier.health = math.max(1, before - points)
 		return { 'OK', string.format('%s: health %.1f -> %.1f', player.name, before, player.soldier.health) }
+	elseif what == 'shots' then
+		if args[2] == 'on' then
+			hookShots()
+			shots.on, shots.list, shots.errors, shots.last = true, {}, 0, ''
+			return { 'OK', 'shots kept from now on' }
+		elseif args[2] == 'off' then
+			shots.on = false
+			return { 'OK', 'shots not kept' }
+		end
+		return { 'OK', string.format('%d shots kept, %d not read %s| %s', #shots.list, shots.errors, shots.last, table.concat(shots.list, ' | ')) }
 	elseif what == 'mirror' then
 		if args[2] == 'probe' then
 			-- (research, the mirror's attachments: what VU shows of a player's fitted unlocks; bfvr.sync mirror probe <player>)
@@ -1917,7 +2007,25 @@ Events:Subscribe('Engine:Update', function(deltaTime)
 		local down = (move == 'crouch' or move == 'walk') and math.floor(stand.clock / 2) % 2 == 0
 		pcall(function()
 			stand.input:SetLevel(EntryInputActionEnum.EIAStrafe, side)
-			stand.input:SetLevel(EntryInputActionEnum.EIACrouch, down and 1 or 0)
+			-- (There's no EIACrouch: the nil name threw here, so 'crouch' never crouched and nothing after it ran, 2026-12-26. The pose itself.)
+			if stand.down ~= down then
+				stand.down = down
+				local player = PlayerManager:GetPlayerByName(STAND)
+				if player ~= nil and player.soldier ~= nil then
+					player.soldier:SetPose(down and CharacterPoseType.CharacterPoseType_Crouch or CharacterPoseType.CharacterPoseType_Stand, true, true)
+				end
+			end
+		end)
+		pcall(function()
+			if stand.driveFor ~= nil then
+				stand.driveFor = stand.driveFor - deltaTime
+				local on = stand.driveFor > 0
+				stand.input:SetLevel(EntryInputActionEnum.EIAThrottle, on and stand.throttle or 0)
+				stand.input:SetLevel(EntryInputActionEnum.EIAYaw, on and stand.steer or 0)
+				if not on then
+					stand.driveFor = nil
+				end
+			end
 		end)
 	end
 end)
@@ -1929,3 +2037,6 @@ require('grenadelab')
 
 -- A VR player's grenade thrown along the arm (#54): server/mods/bfvr-sync/ext/Server/grenadethrow.lua
 require('grenadethrow')
+
+-- (Last of all: every other Level:Destroy handler has let go of its own by then, #139.)
+require('__shared/leveldata').Listen()

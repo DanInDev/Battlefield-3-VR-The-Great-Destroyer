@@ -6,6 +6,8 @@
 
 #define XR_USE_PLATFORM_WIN32
 #define XR_USE_GRAPHICS_API_D3D11
+#include <winsock2.h>
+#include <ws2tcpip.h>
 #include <windows.h>
 #include <d3d11.h>
 #include <openxr/openxr.h>
@@ -501,12 +503,62 @@ void Runtime() {
         DeleteFileW((Folder() + f2).c_str());
 }
 
+// The network delay (simxr/netdelay.inl), the runtime loaded and its thread running: a datagram from this process to itself, sent both ways.
+double Trip(SOCKET from, SOCKET to, const sockaddr_in& at, bool overlapped, char mark) {
+    char out[4] = {mark, 'b', 'c', 'd'}, in[16] = {};
+    WSABUF parts[2] = {{1, out}, {3, out + 1}};
+    WSAOVERLAPPED o{};
+    o.hEvent = WSACreateEvent();
+    LARGE_INTEGER f, a, b;
+    QueryPerformanceFrequency(&f);
+    QueryPerformanceCounter(&a);
+    DWORD sent = 0, flags = 0;
+    const sockaddr* place = reinterpret_cast<const sockaddr*>(&at);
+    bool ok = overlapped ? WSASendTo(from, parts, 2, nullptr, 0, place, sizeof(at), &o, nullptr) == 0 || WSAGetLastError() == WSA_IO_PENDING
+                         : sendto(from, out, 4, 0, place, sizeof(at)) == 4;
+    if (overlapped)
+        ok = ok && WSAGetOverlappedResult(from, &o, &sent, TRUE, &flags) && sent == 4;
+    WSACloseEvent(o.hEvent);
+    const int got = recv(to, in, sizeof(in), 0);
+    QueryPerformanceCounter(&b);
+    return ok && got == 4 && in[0] == mark && in[3] == 'd' ? 1000.0 * (b.QuadPart - a.QuadPart) / f.QuadPart : -1;
+}
+void Delay() {
+    WSADATA data;
+    WSAStartup(MAKEWORD(2, 2), &data);
+    const SOCKET from = WSASocketW(AF_INET, SOCK_DGRAM, IPPROTO_UDP, nullptr, 0, WSA_FLAG_OVERLAPPED), to = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+    sockaddr_in at{};
+    at.sin_family = AF_INET;
+    at.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    int size = sizeof(at);
+    DWORD wait = 2000;
+    setsockopt(to, SOL_SOCKET, SO_RCVTIMEO, reinterpret_cast<const char*>(&wait), sizeof(wait));
+    bind(to, reinterpret_cast<sockaddr*>(&at), sizeof(at));
+    getsockname(to, reinterpret_cast<sockaddr*>(&at), &size);
+    const std::wstring file = Folder() + L"netdelay.txt";
+    const double before[2] = {Trip(from, to, at, false, 'x'), Trip(from, to, at, true, 'y')};
+    { std::ofstream(file) << 120; }
+    Sleep(700);
+    const double held[2] = {Trip(from, to, at, false, 'p'), Trip(from, to, at, true, 'q')};
+    { std::ofstream(file) << 0; }
+    Sleep(700);
+    const double after[2] = {Trip(from, to, at, false, 'r'), Trip(from, to, at, true, 's')};
+    DeleteFileW(file.c_str());
+    const auto in = [](const double (&t)[2], double low, double high) { return t[0] >= low && t[0] < high && t[1] >= low && t[1] < high; };
+    // (A busy machine may be late, never early.)
+    Check(in(before, 0, 100) && in(held, 119, 1000) && in(after, 0, 100), "the game's packets held back 120 ms when asked, sent at once before and after",
+          "plain and overlapped: %.1f %.1f, %.1f %.1f, %.1f %.1f ms", before[0], before[1], held[0], held[1], after[0], after[1]);
+    closesocket(from);
+    closesocket(to);
+}
+
 }  // namespace
 
 int main() {
     Script();
     Recording();
     Runtime();
+    Delay();
     printf("%d of %d failed\n", g_failed, g_checks);
     return g_failed;
 }

@@ -724,6 +724,34 @@ int main() {
         std::memcpy(&bits, &steep, 4);
         with(6, bits), with(3, 0x7FC00000u), with(6, 0x7FC00000u), with(3, 0x30001000);
         Report("1", "SlotWords", shape && refused == 12, "the row's shape %d; refused %d of 12 without it", shape, refused);
+        // A passenger's (#160): the vehicle's pointer in the first zero's place, and only there; told by the game camera's own angles, none of them zero.
+        uint32_t seat[7];
+        std::memcpy(seat, good, sizeof(seat));
+        seat[1] = 0x30002000;
+        const bool apart = aimrules::SlotWords(seat, y, p, true) && !aimrules::SlotWords(seat, y, p) && !aimrules::SlotWords(good, y, p, true);
+        const bool told = aimrules::SeatedLook(seat, kYaw, kPitch, y, p) && aimrules::SeatedLook(seat, kYaw - 6.2831853f, kPitch, y, p) &&
+                          !aimrules::SeatedLook(seat, kYaw + 0.05f, kPitch, y, p) && !aimrules::SeatedLook(seat, kYaw, kPitch + 0.05f, y, p) &&
+                          !aimrules::SeatedLook(good, kYaw, kPitch, y, p);
+        Report("1b", "SlotWords, seated", apart && told, "a passenger's shape told from the one on foot %d; by the game camera %d", apart, told);
+        // Followed: the hand 20 degrees aside and the camera with it, a tick behind, kicked by a burst; not, with the camera dead ahead for 0.7 s.
+        aimrules::SeatFollow f;
+        bool follows = true, doubts = false;
+        for (unsigned t = 1; t < 3000; t += 14)
+            follows = follows && f.Step(0.35f, 0.0f, 0.35f - 0.06f * ((t / 14) % 2), 0.05f, t) && f.Step(0.02f, 0.02f, 3.0f, 0.5f, t);
+        for (unsigned t = 3000; t < 4000; t += 14) {
+            const bool ok = f.Step(0.35f, 0.0f, 0.0f, 0.0f, t);
+            follows = follows && (ok || t >= 3700), doubts = doubts || !ok;
+        }
+        // A long burst kicks the view about, 10 degrees off: kept. Dead ahead, the view 6 aside and still: said nothing of, but doubted once it was told.
+        aimrules::SeatFollow burst, untold, seen;
+        bool kept = true, quiet = true, caught = false;
+        for (unsigned t = 1; t < 3000; t += 14) {
+            kept = kept && burst.Step(0.35f, 0.0f, 0.35f, 0.17f + 0.01f * ((t / 14) % 2), t, true);
+            quiet = quiet && untold.Step(0.0f, 0.0f, 0.105f, 0.08f, t);
+            caught = caught || !seen.Step(0.0f, 0.0f, 0.105f, 0.08f, t, true);
+        }
+        follows = follows && kept && quiet, doubts = doubts && caught;
+        Report("1c", "SeatFollow", follows && doubts, "a look the camera comes to is kept %d; one it doesn't is doubted %d", follows, doubts);
     }
     // 2
     {

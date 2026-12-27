@@ -7,12 +7,14 @@
 #include <cmath>
 
 #include "bodyzones.h"
+#include "cockpit.h"
 #include "config.h"
 #include "drawrules.h"
 #include "gunslots.h"
 #include "hands.h"
 #include "input.h"
 #include "log.h"
+#include "mountseat.h"
 #include "posebridge.h"
 #include "togetherpolicy.h"
 
@@ -24,6 +26,7 @@ namespace {
 bodyzones::Zones g_zones;
 drawrules::Switcher g_switcher;
 bool g_held[2] = {};     // each hand's grip as a press (drawrules::GripHeld)
+cockpit::OwnGrip g_cabinGrip[2];  // (cockpit.h: closed in a vehicle's cockpit, not yet opened)
 bool g_claimed[2] = {};  // each hand's last press began at a place (ClaimsGrip)
 drawrules::HoverTick g_hover;  // a pulse as a hand comes into a place (the owner, 2026-12-04)
 bool g_hoverSaid = false;
@@ -107,6 +110,10 @@ bool BodyYaw(float& yaw) {
     return true;
 }
 
+bool CockpitGrip(int side) {
+    return g_cabinGrip[side].own;
+}
+
 void Update(const XrPosef& head) {
     if (!On())
         return;
@@ -140,18 +147,25 @@ void Update(const XrPosef& head) {
     constexpr int gun = 1, off = 0;
     XrPosef p{};
     bool pressed[2];
+    const bool rides = !cockpit::OwnHands(mountseat::Cockpit());
     for (int side = 0; side < 2; ++side) {
         const bool was = g_held[side];
         g_held[side] = drawrules::GripHeld(was, input::Squeeze(side));
+        g_cabinGrip[side].Step(rides, g_held[side]);
         // (#54: a grip a grenade holds is the grenade's: the pin's open-and-close of the gun hand never draws or puts away at a place)
         pressed[side] = g_held[side] && !was && !hands::GrenadeHolds(side);
     }
+    // (In a vehicle's cockpit the hands are on its controls: no place on the body is there, drawn from or felt.)
+    if (rides) {
+        g_claimed[0] = g_claimed[1] = false;
+        return;
+    }
     f.handValid = input::HandPose(gun, p);
     f.gunHand = {p.position.x, p.position.y, p.position.z};
-    f.gunGrip = f.handValid && g_held[gun] && !hands::GrenadeHolds(gun);
+    f.gunGrip = f.handValid && g_held[gun] && !g_cabinGrip[gun].own && !hands::GrenadeHolds(gun);
     f.offHandValid = input::HandPose(off, p);
     f.offHand = {p.position.x, p.position.y, p.position.z};
-    f.offGrip = f.offHandValid && g_held[off] && !hands::GrenadeHolds(off);
+    f.offGrip = f.offHandValid && g_held[off] && !g_cabinGrip[off].own && !hands::GrenadeHolds(off);
     f.offBusy = hands::HoldsSomething(off);
     f.leftHanded = false;
     f.size = bodyzones::SizeFor({config::Get().togetherHeight, 0.0f, 0.0f});

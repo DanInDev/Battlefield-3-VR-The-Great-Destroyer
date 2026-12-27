@@ -120,7 +120,8 @@ constexpr double kFacing = 0.5;
 // (metres a radian: the arms half a metre from the eyes). The turret's swing tells builds apart by the game camera's place, the head's turn by the rows.
 constexpr double kAngleCost = 0.5;
 // The arms' space: a view whose eye is within this of the origin on every axis (metres; viewturn::kBodyReach, the body lock's).
-constexpr double kReach = viewturn::kBodyReach;
+// In a vehicle's seat further: a Growler driver's stood at 5.0 m, just past the body lock's 5 (2026-12-26, #161), the drive's tunnel at 6.6.
+constexpr double kReach = 16.0;
 
 inline bool InArms(const double eye[3]) {
     return std::fabs(eye[0]) < kReach && std::fabs(eye[1]) < kReach && std::fabs(eye[2]) < kReach;
@@ -493,13 +494,59 @@ inline void PutViewProjectionRows(float* vp, viewturn::BodyView& v, const float 
 // translation and its view-projection), told by its place alone given its frame's build's turned rows first (PutRows), when place; else said. builds: the
 // newest first (count of them). pass: the frame's eye pictures so far (0 before the first eye's picture went onto the window, 1 after it; -1 not known).
 // Each body view's whole metres are kept as the seat's (passes.origin: BodyPlace's kSure).
-inline Placed PlacePerView(float* f, const Build* builds, int count, int pass, Passes& passes, bool place) {
+// The body's place in a cockpit seat (#161). The arms' space's origin is whole metres only while the vehicle stands: under way it slides from one whole
+// metre to the next between two of the game's steps, so whole metres say nothing. Its eye is the frame's own build's, as the game made that camera (208
+// of 208 views of a Growler under way, 2026-12-26: at least one axis whole against the newest build's, no other build's), its rows the build's before. So
+// the origin is read off that camera. out as BodyPlace's; false: looking elsewhere.
+inline bool CockpitPlace(const viewturn::BodyView& v, const Build* builds, int count, const Passes& passes, Placed& out) {
+    const int frameBuild = FrameBuild(passes, builds, count);
+    const int b = frameBuild >= 0 ? frameBuild : 0;
+    if (count <= 0 || !builds[b].have) {
+        out.verdict = Verdict::kNoPlace;
+        return false;
+    }
+    if (!Facing(v.rows, builds[b]) || viewturn::Hand9(v.rows) != viewturn::Hand9(builds[b].rows)) {
+        out.verdict = Verdict::kOtherRows;
+        return false;
+    }
+    // (An origin at the world's own is no arms' space: a view in the world, from the game's camera or the eyes' middle, near the middle of the map.)
+    bool world = true;
+    for (int i = 0; i < 3; ++i) {
+        out.origin[i] = builds[b].game[i] - v.eye[i];
+        world = world && std::fabs(out.origin[i]) < 0.6;
+    }
+    if (world) {
+        out.verdict = Verdict::kWorldLeft;
+        return false;
+    }
+    out.source = Source::kGame;
+    out.build = b;
+    out.residual = out.placeOff = 0.0;
+    out.rowsSet = !viewturn::RowsAlike(v.rows, builds[b].rows);
+    out.rowsAngle = RowsAngle(v.rows, builds[b].rows);
+    return true;
+}
+
+// A main view near the middle of the map, where the arms' space's reach would take it: a build's rows from one of its eyes' own places in the world.
+inline bool AtWorldEye(const viewturn::BodyView& v, const Build* builds, int count) {
+    for (int b = 0; b < count; ++b) {
+        if (!builds[b].have || !viewturn::RowsAlike(v.rows, builds[b].rows))
+            continue;
+        double origin[3] = {}, residual = 0.0;
+        const Source s = SourceOf(v.eye, builds[b], false, origin, &residual);
+        if (s == Source::kView0 || s == Source::kView1)
+            return true;
+    }
+    return false;
+}
+
+inline Placed PlacePerView(float* f, const Build* builds, int count, int pass, Passes& passes, bool place, bool cockpitSeat = false) {
     Placed out;
     viewturn::BodyView v;
     if (viewturn::ReadPerView(f, v) != viewturn::kPerViewOk)
         return out;
     std::memcpy(out.eye, v.eye, sizeof(out.eye));
-    if (!InArms(v.eye)) {
+    if (!InArms(v.eye) || AtWorldEye(v, builds, count)) {
         // In the world: the main views (a build's own camera, exactly), which teach the passes and name the frame's build; another view of the build's rows
         // from its middle or the game's camera counted, left (none seen in the seat); anything else not the build's. Never moved. A main view carries its
         // own build's rows bit for bit and stands at its eye, and a slow head leaves the next build's rows within kRowsAlike (0.01 degrees a frame is 0.6
@@ -536,10 +583,10 @@ inline Placed PlacePerView(float* f, const Build* builds, int count, int pass, P
         }
         return out;
     }
-    if (!BodyPlace(v, builds, count, true, passes, out))
+    if (cockpitSeat ? !CockpitPlace(v, builds, count, passes, out) : !BodyPlace(v, builds, count, true, passes, out))
         return out;
     std::memcpy(passes.origin, out.origin, sizeof(passes.origin));
-    passes.haveOrigin = true;
+    passes.haveOrigin = !cockpitSeat;
     float move[3];
     if (!PassMove(v.eye, builds, pass, passes, place, out, move))
         return out;

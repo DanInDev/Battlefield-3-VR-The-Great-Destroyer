@@ -1,0 +1,44 @@
+title a jeep's roof gun led by the right hand, the picture fixed to the jeep (docs/VEHICLES.md, #145)
+# Caspian Border, a Growler standing free. The pictures: roof_ahead (straight), roof_right (the gun turned right: the jeep and the horizon where they were,
+# the gun turned away), roof_up (lifted), roof_look (the gun still, the head turned left). Where the gun points is in the log's "weapon camera as the game
+# wrote it" lines (yaw and pitch); no line here checks the pictures.
+needs server MP_007
+needs ini holsters\s*=\s*1
+bench set "cockpit 1"
+wait 2
+sim 0 head 0 0 0 0 0 0
+sim 0 left squeeze 0
+sim 0 right squeeze 0
+sim 0 right 0.2 -0.35 -0.4 0 0 0
+sim 0 left -0.35 -0.55 -0.25 0 0 0
+rcon bfvr.sync stand beside me growler
+wait 3
+rcon bfvr.sync stand seat 1 me growler
+log 8 Cockpit: a roof gun, aimed by the hand: vehicles/growler
+log 5 Cockpit: sat down
+sim 0.5 save roof_ahead
+never 1 Cockpit: the vehicle's own direction can't be read
+sim 0 right squeeze 1
+log 3 Cockpit: the right hand takes the controls
+# the hand turned 30 degrees right: the gun goes there and stops
+sim 0 right 0.2 -0.35 -0.4 -30 0 0 over 0.3
+# (not the stick's own line: said once a second, it can miss a swing of half a second)
+log 4 Cockpit: the gun (29|30|31) right
+# (a wait: where it stands is read from the log by hand, it depends on where the gun was taken)
+wait 2.5
+log 3 Cockpit: the game's sticks: left -?0\.00 -?0\.00, right -?0\.00 -?0\.00
+sim 0 save roof_right
+# lifted 10 degrees
+sim 0.6 right 0.2 -0.35 -0.4 -30 10 0 over 0.3
+wait 2.5
+sim 0.1 save roof_up
+sim 0.3 right trigger 1
+sim 0.5 right trigger 0
+sim 0.7 right squeeze 0
+log 5 Cockpit: the right hand lets go of the controls
+sim 0 head 0 0 0 40 0 0 over 0.3
+sim 0.8 save roof_look
+sim 1.0 head 0 0 0 0 0 0 over 0.2
+rcon bfvr.sync stand unseat me
+log 6 Cockpit: left
+bench set "-cockpit"

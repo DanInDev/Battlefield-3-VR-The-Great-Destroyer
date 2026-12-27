@@ -55,6 +55,8 @@
 namespace test {
 bool g_rightAtLeft = true;
 float g_offsets[2] = {-0.032f, 0.032f};
+int g_ahead = 0;  // a vehicle's ahead in the picture (camera::DrawnAhead)
+float g_aheadX = 0.0f, g_aheadY = 0.0f;
 float g_fov = 0.0f;  // set in main: 1250 px per unit tangent on a 1000 px eye
 std::map<ID3D11PixelShader*, uint64_t> g_sums;
 std::vector<std::string> g_log;
@@ -70,6 +72,10 @@ std::atomic<bool> g_drawing{false};
 }
 namespace camera {
 void NoteEyePicture(int) {}
+int DrawnAhead(float& x, float& y) {
+    x = test::g_aheadX, y = test::g_aheadY;
+    return test::g_ahead;
+}
 }
 namespace gputime {
 void Stamp(Mark, ID3D11DeviceContext*) {}
@@ -761,6 +767,24 @@ int main() {
     ReportAll(g, "o4b", "hudscale 0.5 at 2 m: scaled, then moved by each eye's share",
               {{390, 500, kLeftPicture, "left of it"}, {400, 500, kHud, "its left (395)"}, {440, 500, kHud, "its right (445)"}, {450, 500, kLeftPicture, "right of it"},
                {1360, 500, kHud, "right eye's left (1355)"}, {1400, 500, kHud, "right eye's right (1405)"}, {1410, 500, kRightPicture, "right of it"}});
+    // o4c-e: in a vehicle, the head turned (#152): the HUD where the vehicle points.
+    Defaults();
+    overlay::SetHudDepth(0.0f);
+    test::g_ahead = 1, test::g_aheadX = 0.2f, test::g_aheadY = -0.1f;
+    RunFrame(g, s, noTint);
+    ReportAll(g, "o4c", "the vehicle's ahead 0.2 right and 0.1 down: the HUD 250 px right and 125 down in both eyes, a little larger (489..593, rows 522..728)",
+              {{480, 650, kLeftPicture, "left of it"}, {495, 650, kHud, "its left"}, {588, 650, kHud, "its right"}, {600, 600, kLeftPicture, "right of it"},
+               {540, 515, kLeftPicture, "above it"}, {540, 530, kHud, "its top"}, {540, 722, kHud, "its foot"}, {540, 735, kLeftPicture, "below it"},
+               {1480, 650, kRightPicture, "left of the right eye's"}, {1495, 650, kHud, "the right eye's left"}, {1588, 650, kHud, "the right eye's right"}});
+    test::g_ahead = 2;
+    RunFrame(g, s, noTint);
+    ReportAll(g, "o4d", "too far aside to be seen: no HUD in either eye",
+              {{300, 500, kLeftPicture, "its place on the face"}, {540, 650, kLeftPicture, "where it last was"}, {1300, 500, kRightPicture, "the right eye's"}});
+    overlay::SetHudSeat(false);
+    RunFrame(g, s, noTint);
+    ReportAll(g, "o4e", "hudseat 0: on the face as before", {{300, 500, kHud, "left eye's"}, {1300, 500, kHud, "right eye's"}, {540, 650, kLeftPicture, "beside it"}});
+    overlay::SetHudSeat(true);
+    test::g_ahead = 0;
     // o5: a HUD piece reading an eye's picture.
     Defaults();
     Frame withReader;

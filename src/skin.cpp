@@ -372,10 +372,18 @@ std::atomic<UINT> g_weaponShifted{0}, g_weaponFar{0};
 
 // The player's own gun: bone 0 sits in the body's space, other soldiers' copies of it far out in
 // the world.
+// In a seat the arms' space's origin slides under the vehicle, the driver up to some 9 m from it: there it's as near his eye in that space (#163: the depth
+// and the sleeves of the arms, past the 5 m, stayed on the wheel as dark ghosts). g_seatEyeUntil: GetTickCount64 till which that eye counts, 0 on foot.
+std::atomic<float> g_seatEye[3] = {};
+std::atomic<ULONGLONG> g_seatEyeUntil{0};
 bool PlayersOwn(const std::vector<uint8_t>& bones) {
     if (bones.size() < 48)
         return false;
     const auto* first = reinterpret_cast<const float*>(bones.data());
+    if (const ULONGLONG until = g_seatEyeUntil.load(std::memory_order_relaxed); until && GetTickCount64() < until)
+        return std::fabs(first[3] - g_seatEye[0].load(std::memory_order_relaxed)) < kFirstPersonReach &&
+               std::fabs(first[7] - g_seatEye[1].load(std::memory_order_relaxed)) < kFirstPersonReach &&
+               std::fabs(first[11] - g_seatEye[2].load(std::memory_order_relaxed)) < kFirstPersonReach;
     return std::fabs(first[3]) < kFirstPersonReach && std::fabs(first[7]) < kFirstPersonReach &&
            std::fabs(first[11]) < kFirstPersonReach;
 }
@@ -472,6 +480,7 @@ int g_viewByBufferNext = 0;
 ID3D11Resource* g_worldViewBuffers[4] = {};
 int g_worldViewNext = 0;
 thread_local ID3D11Resource* t_uploadResource = nullptr;  // the upload being looked at
+thread_local int t_seatView = -1;  // ... which eye's view it is, a body's view in a seat as SeatBody placed it (-1: not one)
 std::atomic<uint32_t> g_viewBound{0}, g_viewLatest{0}, g_viewDiffered{0};
 // weapon.txt "trace": the next 120 gun colour draws, each with the eye the hands were placed from
 // and the game's own gun body as drawn: while walking, a view a frame off shows as the gap between
@@ -639,6 +648,8 @@ std::atomic<bool> g_stretchCheck{false};  // weapon.txt "stretchcheck 1": the ha
 std::atomic<bool> g_lyingHostExact{false};
 std::atomic<int> g_heldTest{0};  // weapon.txt "heldtest": skin::HeldTest
 std::atomic<bool> g_gunNearCut{false};  // weapon.txt "gunnearcut 1": what's in the hands cut off 6 cm in front of the eye again, as the game has it
+std::atomic<bool> g_cockpitArms{true};  // weapon.txt "cockpitarms" (CockpitArmsOn)
+std::atomic<float> g_cockpitGap[2] = {-1.0f, -1.0f};  // CockpitHandGap
 std::atomic<int> g_seatFold{0};  // weapon.txt "seatfold 1": the soldier's own body folded onto each eye in a gun's seat (SeatFoldDraw; off without its line)
 std::atomic<float> g_scopePower{3.44f};  // the ACOG: the game's own zoom, FOV 17.2 against the unzoomed 55  // weapon.txt "scopepower 0": the rifle's scope not magnifying, as the game draws it; another number, that power
 // The ACOG's eyepiece in its own model, and its radius (weapon.txt "scopelens x y z r").
@@ -840,6 +851,7 @@ std::atomic<uint32_t> g_dimaFrame{0};
 std::mutex g_dimaMutex;
 dimaarms::Cache g_dimaCache;
 std::atomic<uint32_t> g_dimaMoved{0}, g_dimaGame{0};
+std::atomic<bool> g_dimaPilot{false};  // the last of those was a pilot's (dimaarms::kPilotDraws), not Dima's: the log's word
 void SetEmptyHands(int mode) {
     mode = mode ? 1 : 0;
     if (g_emptyHandsMode.exchange(mode, std::memory_order_relaxed) == mode)
@@ -1132,7 +1144,7 @@ void NoteFirstPersonView(const float* m, UINT size, UINT offset) {
             if (g_frameSides.size() >= 2) {
                 const auto [lo, hi] = std::minmax_element(g_frameSides.begin(), g_frameSides.end());
                 const bool leftIsLeft = views::EyeOffset(0) <= views::EyeOffset(1);  // unless swapped
-                if (*hi - *lo > 0.01f)  // two places a few centimetres apart
+                if (*hi - *lo > 0.01f && *hi - *lo < 0.5f)  // two places a few centimetres apart (metres: getting out of a seat, no order to learn)
                     for (float side : g_frameSides)
                         g_eyeOrder.push_back((side < (*lo + *hi) / 2) == leftIsLeft ? 0 : 1);
             }
@@ -1152,6 +1164,9 @@ void NoteFirstPersonView(const float* m, UINT size, UINT offset) {
             eye = g_eyeOrder[k];
         else if (views::Active() && n >= 2 && n % 2 == 0)
             eye = k < n / 2 ? 0 : 1;  // no order learned: the first half
+        // (In a seat the frame's other views stand metres off the body's, so their places along the right tell nothing: both eyes' read as the right's.)
+        if (t_seatView >= 0)
+            eye = t_seatView;
         if (g_eyeTrace.load(std::memory_order_relaxed) > 0) {
             --g_eyeTrace;
             Log("Eye trace: frame %u, upload %u of %u last frame -> eye %d (%s), %+.1f mm along the first's right, "
@@ -1809,6 +1824,7 @@ void ReadWeaponSelection() {
         grenades::SetProbe(0);  // (grenades by hand's probe lines likewise)
         ammo::SetBulletSpeed(bulletspeed::kDefault, false);  // (the bullets' speed too)
         mountseat::SetGun(false);  // (the gunner's seat as before: "mountgun" off without its line)
+        mountseat::SetCockpit(-1);
         mountseat::SetTurnMost(0.0f);
         mountseat::SetSeatFix(mountgun::FixSeats::kNamed);  // (the plain fixes in the Humvee's gunner seat alone without the line: "seatfix 0" off)
         mountseat::SetSeatArms(1, false);  // (the Humvee gunner's arms for each eye: on by default, "seatarms 0" off)
@@ -2132,6 +2148,7 @@ void ReadWeaponSelection() {
     // Each eye's own passes and the HUD's depth (overlay.h, markers.h, skyrays.h): a line taken away is its default again at the next read.
     int dofRoute = 1, fxCensus = 1, fxReaders = 0, fxHold = 0, worldIcons = 0, hudHeading = 0, skyRays = 0, grainPin = 0;
     float hudDepth = 0.0f, hudScale = 1.0f;
+    int hudSeat = 1;  // "hudseat 0": a vehicle's HUD on the face, as before (overlay.h)
     uint32_t boost[kBoostRules] = {kDefaultBoost[0], kDefaultBoost[1], kDefaultBoost[2], kDefaultBoost[3]};
     uint64_t hudSkip[4] = {};
     uint32_t hudSkipTex[4] = {};
@@ -2182,9 +2199,13 @@ void ReadWeaponSelection() {
     int pumpByHand = 1;                     // "pumpbyhand": the 870 the mod's, ON unless a line says 0 (the owner tried it, 2026-12-03)
     int mountGun = 0;                       // "mountgun": the gunner's seat steered by the hands, off unless a line says otherwise (likewise)
     float mountTurn = 0.0f;                 // "mountturn": the seat's stick turn, its default unless a line says otherwise (likewise)
+    int darkEdge = -1;                      // "darkedge": how dark the view's edge gets while a vehicle turns (cockpit::StepEdgeDark); -1 without its line
+    int levelHorizon = -1;                  // "horizon": how much of a vehicle's pitch and roll the picture leaves out (cockpit::Steady); -1 without its line
+    int cockpitMode = -1;                   // "cockpit": the vehicles' cockpits (cockpit.h) on or off over bf3vr.ini's; -1 without its line
     int seatFix = -1;                       // "seatfix": the plain fixes; -1 without its line (the Humvee's gunner seat alone), 1 every seat he controls, 0 off
     int seatArms = 1;                       // "seatarms": the gunner's own arms placed for each eye in the Humvee's seat (2: said only), ON unless a line says 0
     bool seatArmsAny = false;               // ... "any" after it: in any seat the player controls, not only one told by its vehicle's measured name
+    int cockpitArms = 1;                    // "cockpitarms 0": a cockpit's arms as the game draws them (#163)
     int seatFold = 0;                       // "seatfold": the soldier's own body folded onto each eye in a gun's seat, off unless a line says otherwise
     bool sawMountTest = false;              // ("mounttest": its line taken away stops the seat's test, or drops one asked, at the next read)
     int scarh = 1;                          // "scarh": the SCAR-H the mod's, on unless a line says otherwise ("scarh 0"; the line taken away, on again)
@@ -2506,6 +2527,9 @@ void ReadWeaponSelection() {
                 if (const char* hd = std::strstr(line, "huddepth")) {
                     hudDepth = 2.0f;  // (the word alone: 2 m)
                     sscanf_s(hd + 8, "%f", &hudDepth);
+                    taken = true;
+                } else if (const char* st = std::strstr(line, "hudseat")) {
+                    sscanf_s(st + 7, "%d", &hudSeat);
                     taken = true;
                 } else if (const char* hs = std::strstr(line, "hudscale")) {
                     hudScale = 0.8f;  // (the word alone: 0.8, the corner panels about 45 degrees out)
@@ -2930,6 +2954,27 @@ void ReadWeaponSelection() {
         if (const char* mg = weaponwords::WordAt(line, "mountgun")) {
             mountGun = 1;
             sscanf_s(mg + 8, "%d", &mountGun);
+            line = next;
+            continue;
+        }
+        if (const char* lh = weaponwords::WordAt(line, "horizon")) {
+            sscanf_s(lh + 7, "%d", &levelHorizon);
+            line = next;
+            continue;
+        }
+        if (const char* de = weaponwords::WordAt(line, "darkedge")) {
+            sscanf_s(de + 8, "%d", &darkEdge);
+            line = next;
+            continue;
+        }
+        if (const char* ca = weaponwords::WordAt(line, "cockpitarms")) {
+            sscanf_s(ca + 11, "%d", &cockpitArms);
+            line = next;
+            continue;
+        }
+        if (const char* cp = weaponwords::WordAt(line, "cockpit")) {
+            cockpitMode = 1;
+            sscanf_s(cp + 7, "%d", &cockpitMode);
             line = next;
             continue;
         }
@@ -3441,6 +3486,13 @@ void ReadWeaponSelection() {
             int on = 1;
             sscanf_s(fh + 9, "%d", &on);
             input::SetForceHand(on != 0);
+            line = next;
+            continue;
+        }
+        if (const char* vg = std::strstr(line, "vehiclegrab")) {  // (#165: a vehicle got into by taking hold of it; "vehiclegrab 0" X only)
+            int on = 1;
+            sscanf_s(vg + 11, "%d", &on);
+            input::SetVehicleGrab(on != 0);
             line = next;
             continue;
         }
@@ -4450,6 +4502,8 @@ void ReadWeaponSelection() {
     overlay::SetHold(fxHold != 0);
     overlay::SetHudDepth(hudDepth);
     overlay::SetHudScale(hudScale);
+    overlay::SetHudSeat(hudSeat != 0);
+    camera::SetSeatFixed(hudSeat != 0);
     markers::SetIcons(worldIcons);
     markers::SetHeading(hudHeading);
     skyrays::SetMode(skyRays);
@@ -4661,11 +4715,15 @@ void ReadWeaponSelection() {
                                                     "without a line since the owner tried it, 2026-12-03: docs/research/r870.md, section 9)"
                                                   : "the game's own, as before it (its hold, its pump and its reload: weapon.txt pumpbyhand 0)");
     mountseat::SetGun(mountGun != 0);  // (said as it changes)
+    mountseat::SetCockpit(cockpitMode);
+    mountseat::SetLevelHorizon(levelHorizon);
+    mountseat::SetDarkEdge(darkEdge);
     mountseat::SetTurnMost(mountTurn);
     mountseat::SetSeatFix(seatFix < 0    ? mountgun::FixSeats::kNamed
                           : seatFix != 0 ? mountgun::FixSeats::kEvery
                                          : mountgun::FixSeats::kOff);  // (said as it changes)
     mountseat::SetSeatArms(seatArms, seatArmsAny);  // (said as it changes)
+    g_cockpitArms.store(cockpitArms != 0, std::memory_order_relaxed);
     if (g_seatFold.exchange(seatFold ? 1 : 0, std::memory_order_relaxed) != (seatFold ? 1 : 0))
         Log("Seat arms: %s", seatFold ? "the soldier's own body draws in a gun's seat (the chest and sleeves, the body's depth, the legs) with their body's bones "
                                         "folded onto each eye's own place (weapon.txt seatfold 1: a test till its moving-head check passes, "
@@ -5884,8 +5942,10 @@ void SeatBody(uint8_t* data, UINT size) {
         }
         return;
     }
-    const seatbody::Placed p = seatbody::PlacePerView(f, builds, count, pass, g_seatPasses, mode == 1);
+    const seatbody::Placed p = seatbody::PlacePerView(f, builds, count, pass, g_seatPasses, mode == 1, !cockpit::OwnHands(mountseat::Cockpit()));
     ++s.verdicts[static_cast<int>(p.verdict)];
+    if ((p.verdict == Verdict::kMoved || p.verdict == Verdict::kAtItsEye) && cockpit::ArmsFollow(mountseat::Cockpit()) && g_cockpitArms.load(std::memory_order_relaxed))
+        t_seatView = p.view;  // (only where the arms follow the hands: a gun's seat and the cockpit off read the draws as ever)
     // The eye the gunner's own draws after this view are drawn from (each pass's draws follow its own views): where SeatFoldDraw folds the body of this
     // pass, kept only while its last gunner view was placed (a view of it left as the game made it takes it away: seatbody.h FoldEyes).
     if (mode == 1)
@@ -6029,6 +6089,7 @@ void HandleUpload(const PendingMap& p) {
             // In a scripted picture the body's own views turned with the head, before anything else reads them.
             if (p.size == viewturn::kPerViewBytes || p.size == viewturn::kWorldViewBytes)
                 LockBody(data, p.size);
+            t_seatView = -1;  // (SeatBody's answer, next)
             // In a vehicle's seat the player controls, with weapon.txt "seatarms": the gunner's own arms' views at each eye's own place (SeatBody).
             if ((p.size == viewturn::kPerViewBytes || p.size == viewturn::kWorldViewBytes) && SeatArmsWanted())
                 SeatBody(data, p.size);
@@ -6039,6 +6100,14 @@ void HandleUpload(const PendingMap& p) {
                     NearerPlane(view, 8, 12, 1);
             }
             t_uploadResource = p.resource;
+            // (A seat's body views come at the picture's own field of view, which the FOV fix's match passes by: noted here, or the hands would be drawn by
+            // the last view from on foot, #163.)
+            if (t_seatView >= 0 && p.size == viewturn::kPerViewBytes) {
+                NoteFirstPersonView(reinterpret_cast<const float*>(data) + 44, p.size, 176);
+                for (int i = 0; i < 3; ++i)
+                    g_seatEye[i].store(reinterpret_cast<const float*>(data)[80 + i], std::memory_order_relaxed);
+                g_seatEyeUntil.store(GetTickCount64() + 100, std::memory_order_relaxed);
+            }
             RescaleProjections(data, p.size, kSmall);
             t_uploadResource = nullptr;
             if (p.size == sizeof(t_viewConstants.bytes)) {
@@ -6055,6 +6124,7 @@ void HandleUpload(const PendingMap& p) {
             // draw, which read as "no palette is the player's own" (issue #29, 2026-12-02). So did the gun learner (LearnDraw asks for all of it):
             // on the bench, learnguns 1 and the SVD drawn every frame, nothing learned (issue #36, 2026-12-02).
             if (p.size == kGloveUploadSize) {
+                camera::FaceToSeat(reinterpret_cast<float*>(data));  // (a vehicle's sight, hung before the face)
                 bool whole = gunlearn::Learning() || g_itemGripCount.load(std::memory_order_relaxed) || g_handShift.load(std::memory_order_relaxed) ||
                              g_weaponShift.load(std::memory_order_relaxed) ||
                              g_weaponWatch.load(std::memory_order_relaxed) ||
@@ -10495,6 +10565,25 @@ bool DrawArms(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, INT b
         } else {
             KeepForLater(draw, bones, view);
         }
+        // In a cockpit: how far each hand of the player's is from the game's own on its control (its palm's bone, before it's moved: CockpitHandGap).
+        if (t.cockpit && &draw == &kArmDraws[0]) {
+            static constexpr int kPalms[2] = {1, 32};
+            static constexpr float kPalmAt[2][3] = {{0.515f, 1.129f, 0.162f}, {-0.519f, 1.119f, 0.166f}};  // the palms' middles in the gloves' own space
+            for (int side = 0; side < 2; ++side) {
+                if (side == 0 ? !t.left : t.rightGlove != skin::kRightOwn)
+                    continue;
+                const float* game = bones + kPalms[side] * 12;
+                const float* own = side == 0 ? t.leftPose : t.rightGlovePose;
+                float sum = 0.0f;
+                for (int i = 0; i < 3; ++i) {
+                    float d = game[i * 4 + 3] - own[i * 4 + 3];
+                    for (int j = 0; j < 3; ++j)
+                        d += (game[i * 4 + j] - own[i * 4 + j]) * kPalmAt[side][j];
+                    sum += d * d;
+                }
+                g_cockpitGap[side].store(std::sqrt(sum), std::memory_order_relaxed);
+            }
+        }
         Learned& learned = g_learned[draw.key];
         // Where each side's arm folds: the middle of its forearm, inside the forearm drawn whole
         // (kForearmMiddle); the hand's palm until that's known.
@@ -10549,6 +10638,9 @@ bool DrawArms(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, INT b
         for (size_t k = 0; draw.roles[k] && k < kPaletteBones; ++k) {
             float* bone = bones + k * 12;
             const int armPart = draw.forearm && k < draw.forearmCount ? draw.forearm[k] : -1;
+            // (In a cockpit the body's bones, and a left arm whose hand isn't seen, stay as the game has them on the seat and the wheel: #163.)
+            if (t.cockpit && (draw.roles[k] == 'c' || (!t.left && (draw.roles[k] == 'L' || draw.roles[k] == 'l'))))
+                continue;
             switch (draw.roles[k]) {
             case 'L':
                 // The whole hand placed as one, each bone bent as its finger is held. (Blending the
@@ -17626,7 +17718,7 @@ char FpBatchKind(const DrawKey& key) {
     for (const ArmDraw& d : kArmDraws)
         if (d.key == key)
             return 'A';
-    if (dimaarms::DrawOf(key.indexCount, key.startIndex, key.baseVertex) >= 0)
+    if (dimaarms::DrawOf(key.indexCount, key.startIndex, key.baseVertex) >= 0 || dimaarms::PilotDrawOf(key.indexCount, key.startIndex, key.baseVertex) >= 0)
         return 'A';  // (Dima's arms: drawn by the Marines' rows, dimaarms.h)
     if (barestate::KindOf(key.indexCount, key.startIndex, key.baseVertex) != barestate::kNone)
         return 'B';
@@ -17754,11 +17846,12 @@ bool SeatFoldDraw(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, I
 // hands, the arms drawn through the mod's grenade throw); each row's palette taken (t_capture), not drawn, and the moved entries put in his draw's own
 // order (dimaarms::FromRows), then his draw drawn so. False: drawn as the game sends it (a row not drawn the mod's way: the hands off, no gun or knife or
 // throw to place them by, another soldier's draw), as on the Marines' levels.
-bool DrawDimaArms(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, INT base, int d) {
-    const dimaarms::Draw& draw = dimaarms::kDraws[d];
+// A pilot's draws (dimaarms::kPilotDraws) are drawn so too, in the cockpit with the player's own arms at the controllers, the lap and legs as sent.
+bool DrawDimaArms(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, INT base, const dimaarms::Draw& draw) {
     Upload& u = t_upload;
     if (!u.resource || u.bytes.size() != kGloveUploadSize || !PlayersOwn(u.bytes))
         return false;
+    g_dimaPilot.store(draw.keepsBody, std::memory_order_relaxed);
     const unsigned rows = dimaarms::RowsOf(draw);
     thread_local std::vector<uint8_t> t_rowIn[dimaarms::kRowCount], t_rowOut[dimaarms::kRowCount];
     bool fresh[dimaarms::kRowCount] = {};
@@ -17878,6 +17971,9 @@ void DrawIndexed(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, IN
         // Dima's arms (dimaarms.h), the player's own palette: his level's (skin::DimaArmsLately); with "dimaarms" on, his gloves' draw is as the Marines'
         // gloves' for empty hands' gate (the arms the mod can draw at the controllers: drawn by their rows, DrawDimaArms).
         const int dimaDraw = dimaarms::DrawOf(count, start, base);
+        const int pilotDraw = dimaDraw >= 0 ? -1 : dimaarms::PilotDrawOf(count, start, base);
+        if (pilotDraw == dimaarms::kPilotGloves && t_upload.resource && t_upload.bytes.size() == kGloveUploadSize && PlayersOwn(t_upload.bytes))
+            g_marineGlovesFrame.store(std::max<uint32_t>(g_frameSerial.load(std::memory_order_relaxed), 1), std::memory_order_relaxed);
         if (dimaDraw >= 0 && t_upload.resource && t_upload.bytes.size() == kGloveUploadSize && PlayersOwn(t_upload.bytes)) {
             const uint32_t frame = std::max<uint32_t>(g_frameSerial.load(std::memory_order_relaxed), 1);
             g_dimaFrame.store(frame, std::memory_order_relaxed);
@@ -17980,11 +18076,17 @@ void DrawIndexed(int which, ID3D11DeviceContext* ctx, UINT count, UINT start, IN
                 bool moved = false;
                 {
                     NoNearCut nearEye(ctx, uncut);
-                    moved = DrawDimaArms(which, ctx, count, start, base, dimaDraw);
+                    moved = DrawDimaArms(which, ctx, count, start, base, dimaarms::kDraws[dimaDraw]);
                 }
                 if (moved && (dimaDraw == dimaarms::kGloves || dimaDraw == dimaarms::kDrawCount - 1 || dimaDraw == dimaarms::kDrawCount - 2))
                     DrawGrenade(which, ctx);  // (the M67 in the hand, its ring, the copy: after the arms in this pass, grenadedraw.h)
                 if (moved)
+                    return;
+            }
+            // A pilot's arms and gloves (dimaarms::kPilotDraws: every helicopter's and jet's pilot in multiplayer): the same way.
+            if (pilotDraw >= 0) {
+                NoNearCut nearEye(ctx, uncut);
+                if (DrawDimaArms(which, ctx, count, start, base, dimaarms::kPilotDraws[pilotDraw]))
                     return;
             }
             const ArmDraw* arms = FindArmDraw(key);
@@ -19243,7 +19345,8 @@ void Update() {
         // drawn the mod's way: no gun, knife or throw to place them by).
         const uint32_t dimaMoved = g_dimaMoved.exchange(0), dimaGame = g_dimaGame.exchange(0);
         if (dimaMoved || dimaGame)
-            Log("Dima's arms: the last 10 s, %u of his draws drawn by the Marines' rows (your own hands), %u as the game sent them", dimaMoved, dimaGame);
+            Log("%s arms: the last 10 s, %u of his draws drawn by the Marines' rows (your own hands), %u as the game sent them",
+                g_dimaPilot.load(std::memory_order_relaxed) ? "The pilot's" : "Dima's", dimaMoved, dimaGame);
     }
     if (int frames = g_fpProbeFrames.load(std::memory_order_relaxed); frames > 0)
         g_fpProbeFrames.store(frames - 1, std::memory_order_relaxed);
@@ -20452,6 +20555,10 @@ void M320CaseOnRound(float* out) {
         std::memcpy(inverse, kM320RoundToCase, sizeof(inverse));
     std::memcpy(out, inverse, sizeof(inverse));
 }
+
+float CockpitHandGap(int side) { return g_cockpitGap[side == 1 ? 1 : 0].load(std::memory_order_relaxed); }
+
+bool CockpitArmsOn() { return g_cockpitArms.load(std::memory_order_relaxed); }
 
 void SetHands(const HandTargets* targets) {
     std::lock_guard lock(g_handsMutex);

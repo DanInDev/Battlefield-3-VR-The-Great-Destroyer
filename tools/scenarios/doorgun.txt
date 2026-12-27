@@ -1,0 +1,41 @@
+title a transport helicopter's door gun led by the hand, VR_Stand flying (docs/VEHICLES.md, #158)
+# Noshahr Canals (MP_017 ConquestLarge0). It restarts the round, as a bot soon takes the Venom. The first seat after joining costs the soldier's life: play it a second time
+# then. The pictures: door_right (the gun aside, on the deck), door_turn (in the air, turning: the helicopter's frame and the gun where they were, the world turned).
+needs server MP_017
+bench set "cockpit 1"
+rcon mapList.restartRound
+wait 16
+bench deploy
+rcon bfvr.sync stand on
+sim 0 head 0 0 0 0 0 0
+sim 0 left squeeze 0
+sim 0 right squeeze 0
+sim 0 right 0.2 -0.35 -0.4 0 0 0
+rcon bfvr.sync stand beside me venom
+wait 3
+rcon bfvr.sync stand seat 1 me venom
+log 8 Cockpit: a roof gun, aimed by the hand: vehicles/venom
+log 3 Cockpit: the vehicle's own direction is read
+wait 1
+sim 0 right 0.2 -0.35 -0.4 0 0 0
+sim 0.4 right squeeze 1
+sim 0.8 right 0.2 -0.35 -0.4 -20 -10 0 over 0.3
+sim 2.6 save door_right
+mark
+log 3 Cockpit: the gun (18|19|20|21|22) right, -(9|10|11) up
+rcon bfvr.sync stand seat 0 - venom
+rcon bfvr.sync stand drive 1 0 8
+wait 8
+rcon bfvr.sync stand drive 0.6 0.8 15
+wait 6
+mark
+log 3 Cockpit: the gun (18|19|20|21|22) right, -(9|10|11) up
+sim 0 save door_turn
+wait 3
+mark
+log 3 Cockpit: the gun (18|19|20|21|22) right, -(9|10|11) up
+sim 0 right squeeze 0
+log 3 Cockpit: the right hand lets go of the controls
+rcon bfvr.sync stand unseat me
+log 6 Cockpit: left
+bench set "-cockpit"

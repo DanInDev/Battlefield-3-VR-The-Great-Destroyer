@@ -894,6 +894,47 @@ void EveryMeshSet(const std::string& dir) {
 
 }  // namespace
 
+// ---- d11: the pilots' arms (every helicopter's and jet's pilot in multiplayer) drawn by the same rows, the lap and legs left as the game sends them ----
+void Pilots() {
+    int wrong = 0, moved = 0, kept = 0, refused = 0;
+    dimaarms::Cache cache;
+    std::vector<float> p;
+    for (const dimaarms::Draw& d : dimaarms::kPilotDraws) {
+        const int i = static_cast<int>(&d - dimaarms::kPilotDraws);
+        std::set<int> seen;
+        for (int k = 0; k < d.boneCount; ++k)
+            wrong += !seen.insert(d.bones[k]).second;
+        wrong += dimaarms::PilotDrawOf(d.count, d.start, 0) != i || dimaarms::PilotDrawOf(d.count, d.start, 1) != -1 || dimaarms::DrawOf(d.count, d.start, 0) != -1;
+        Palette(d, 1, p);
+        dimaarms::Note(cache, d, p.data(), 1);
+    }
+    wrong += dimaarms::PilotDrawOf(1752, 0, 0) != -1;  // (the lap and legs: the game's own draw)
+    for (const dimaarms::Draw& d : dimaarms::kPilotDraws) {
+        Palette(d, 2, p);
+        const std::vector<float> sent = p;
+        std::vector<float> rows[dimaarms::kRowCount];
+        const float* out[dimaarms::kRowCount] = {};
+        for (int r = 0; r < dimaarms::kRowCount; ++r) {
+            if (!(dimaarms::RowsOf(d) >> r & 1u))
+                continue;
+            rows[r].assign(dimaarms::kPaletteBones * 12, 0.0f);
+            refused += !dimaarms::RowPalette(cache, r, d, p.data(), rows[r].data(), 2);
+            for (float& v : rows[r])
+                v += 0.25f;  // (the row "moved")
+            out[r] = rows[r].data();
+        }
+        wrong += !dimaarms::FromRows(d, out, p.data());
+        for (int k = 0; k < d.boneCount; ++k) {
+            const bool same = std::memcmp(&p[k * 12], &sent[k * 12], 48) == 0;
+            const bool body = dimaarms::Empty(d, k) || dimaarms::KeptBody(d, d.bones[k]);
+            wrong += same != body;
+            ++(same ? kept : moved);
+        }
+    }
+    Report("d11", "a pilot's arms (three draws) by the Marines' rows: every arm's and hand's bone moved, the body's as sent, no row refused", wrong == 0 && refused == 0 && moved > 100,
+           "%d wrong, %d rows refused; %d entries moved, %d as sent", wrong, refused, moved, kept);
+}
+
 int main(int argc, char** argv) {
     SetPriorityClass(GetCurrentProcess(), IDLE_PRIORITY_CLASS);
     std::string meshSets;
@@ -912,6 +953,7 @@ int main(int argc, char** argv) {
     Sources(skin);
     NobodyElses();
     Flow();
+    Pilots();
     Files();
     Wiring();
     EveryMeshSet(meshSets);

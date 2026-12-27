@@ -47,6 +47,7 @@ std::atomic<bool> g_hold{false};
 std::atomic<float> g_hudDepth{0.0f};
 // "hudscale 0.8": the HUD drawn that size about each eye's middle (the owner's call); 1: as the game lays it out.
 std::atomic<float> g_hudScale{1.0f};
+std::atomic<bool> g_hudSeat{true};
 // A re-issued held effect passes through the hooks untouched.
 thread_local bool t_reissuing = false;
 
@@ -1021,9 +1022,9 @@ void GrabHud(ID3D11DeviceContext* ctx, const std::function<void()>& draw, const 
     release();
 }
 
-// The draw with its viewport k times as big about the eye's middle and moved dx across, its scissor rectangle alike, clipped to [clipLeft, clipRight) across.
+// The draw with its viewport sized about the eye's middle and moved as m says, and dx more across, its scissor rectangle alike, clipped to [clipLeft, clipRight) across.
 // False (nothing drawn) when no state with the scissor test on can be had: the caller draws as before.
-bool DrawPlaced(ID3D11DeviceContext* ctx, const std::function<void()>& draw, const D3D11_VIEWPORT& viewport, float eye, float k, float dx, LONG clipLeft,
+bool DrawPlaced(ID3D11DeviceContext* ctx, const std::function<void()>& draw, const D3D11_VIEWPORT& viewport, float eye, const eyefx::Moved& m, float dx, LONG clipLeft,
                 LONG clipRight) {
     ID3D11RasterizerState* rs = nullptr;
     ctx->RSGetState(&rs);
@@ -1049,10 +1050,10 @@ bool DrawPlaced(ID3D11DeviceContext* ctx, const std::function<void()>& draw, con
     if (scissorOn) {
         // The game's own rectangle placed with what it cuts (none set: nothing drawn, as the game's own draw).
         const eyefx::Rect game = savedCount ? eyefx::Rect{saved[0].left, saved[0].top, saved[0].right, saved[0].bottom} : eyefx::Rect{0, 0, 0, 0};
-        r = eyefx::Intersect(eyefx::PlaceRect(game, eye, k, dx), clip);
+        r = eyefx::Intersect(eyefx::PlaceRect(game, eye, m.kx, m.ky, m.dx + dx, m.dy), clip);
     }
     const D3D11_RECT rect{r.left, r.top, r.right, r.bottom};
-    const eyefx::Viewport p = eyefx::Place({viewport.TopLeftX, viewport.TopLeftY, viewport.Width, viewport.Height}, eye, k, dx);
+    const eyefx::Viewport p = eyefx::Place({viewport.TopLeftX, viewport.TopLeftY, viewport.Width, viewport.Height}, eye, m.kx, m.ky, m.dx + dx, m.dy);
     const D3D11_VIEWPORT placed{p.x, p.y, p.w, p.h, viewport.MinDepth, viewport.MaxDepth};
     ctx->RSSetViewports(1, &placed);
     if (clipping != rs)
@@ -1136,11 +1137,24 @@ void DrawOutside(ID3D11DeviceContext* ctx, const std::function<void()>& draw, co
 struct HudPlace {
     int shift = 0;
     float k = 1.0f;
-    bool Any() const { return shift != 0 || k != 1.0f; }
+    bool gone = false;  // (a vehicle's, too far aside to be seen)
+    eyefx::Moved to;    // the scale, and a vehicle's place
+    bool Any() const { return shift != 0 || to.kx != 1.0f || to.ky != 1.0f || to.dx != 0.0f || to.dy != 0.0f; }
 };
-HudPlace HudPlaceFor(float eyePixels) {
+HudPlace HudPlaceFor(float eyePixels, bool window) {
     HudPlace h;
     h.k = eyefx::HudScale(g_hudScale.load(std::memory_order_relaxed));
+    if (float x = 0.0f, y = 0.0f; window && g_hudSeat.load(std::memory_order_relaxed)) {
+        const int ahead = camera::DrawnAhead(x, y);
+        h.gone = ahead == 2;
+        // Said as it changes: not in a vehicle, ahead, or too far aside to be seen.
+        static std::atomic<int> s_ahead{0};
+        if (s_ahead.exchange(ahead, std::memory_order_relaxed) != ahead)
+            Log("Overlay: a vehicle's HUD: %s", ahead == 0 ? "no vehicle" : ahead == 1 ? "stands where the vehicle points" : "too far aside, not drawn");
+        if (ahead == 1)
+            h.to = eyefx::MoveAhead(x, y, eyePixels, views::RenderedFov());
+    }
+    h.to.kx *= h.k, h.to.ky *= h.k;
     const float depth = g_hudDepth.load(std::memory_order_relaxed);
     if (depth > 0.0f) {
         const float ipd = views::EyeOffset(1) - views::EyeOffset(0);
@@ -1196,7 +1210,7 @@ bool IntoRightHalf(ID3D11DeviceContext* ctx, const std::function<void()>& draw, 
                 ctx->OMSetRenderTargets(1, &g_halfView, nullptr);
                 const float eye = static_cast<float>(desc.Height);
                 if (!place || !viewport || !place->Any() ||
-                    !DrawPlaced(ctx, draw, *viewport, eye, place->k, -static_cast<float>(place->shift), 0, static_cast<LONG>(half)))
+                    !DrawPlaced(ctx, draw, *viewport, eye, place->to, -static_cast<float>(place->shift), 0, static_cast<LONG>(half)))
                     draw();
                 ctx->OMSetRenderTargets(1, &target, depth);
                 const D3D11_BOX back{0, 0, 0, half, desc.Height, 1};
@@ -1688,6 +1702,11 @@ void SetHudDepth(float metres) {
         Log("Overlay: the HUD %s", kept > 0.0f ? "given a depth (huddepth): its place said with its first draw" : "at infinity, the same pixels in both eyes (huddepth 0)");
 }
 
+void SetHudSeat(bool on) {
+    if (g_hudSeat.exchange(on) != on)
+        Log("Overlay: a vehicle's HUD %s", on ? "where the vehicle points (hudseat 1)" : "on the face, as before (hudseat 0)");
+}
+
 void SetHudScale(float k) {
     const float kept = eyefx::HudScale(k);
     if (g_hudScale.exchange(kept) != kept)
@@ -1987,7 +2006,11 @@ bool Draw(ID3D11DeviceContext* ctx, UINT count, const std::function<void()>& dra
     // The HUD's place ("huddepth", "hudscale"): its own draws only, never the eye effects (a screen-locked tint reads as a visor), a view's own passes, nor
     // a depth of field composite drawn by the second view alone (as before, unmoved).
     const bool hud = !eyeEffect && !viewPass && !dof;
-    const HudPlace place = hud ? HudPlaceFor(viewport.Height) : HudPlace{};
+    const HudPlace place = hud ? HudPlaceFor(viewport.Height, window || OnWindow(ctx)) : HudPlace{};
+    if (place.gone) {
+        ++g_hudDraws;
+        return true;
+    }
     const float eyePixels = viewport.Height;
     // The minimap on the left wrist (#53): its corner left out of the eyes' copies of the HUD's own draws into the window (as grabbed: GrabHud).
     // (Up to three holes: the draw cut round the last inside each band round the one before; an inner DrawOutside takes its band's scissor as its clip.)
@@ -2006,13 +2029,13 @@ bool Draw(ID3D11DeviceContext* ctx, UINT count, const std::function<void()>& dra
         DrawWithoutDepth(ctx, draw);
     else if (fix != 2 && !viewPass) {
         // The left eye's: moved right by its share, kept out of the right eye's half.
-        if (!place.Any() || !DrawPlaced(ctx, eyeDraw, viewport, eyePixels, place.k, static_cast<float>(place.shift), 0, static_cast<LONG>(eyePixels)))
+        if (!place.Any() || !DrawPlaced(ctx, eyeDraw, viewport, eyePixels, place.to, static_cast<float>(place.shift), 0, static_cast<LONG>(eyePixels)))
             eyeDraw();
     }
     const bool intoHalf = fix != 3 && (eyeEffect || reads || ownPass) && IntoRightHalf(ctx, eyeDraw, hud ? &place : nullptr, &viewport);
     if (!intoHalf && fix != 3) {
         // The right eye's: a half to the right less its share, kept out of the left eye's half.
-        if (!place.Any() || !DrawPlaced(ctx, eyeDraw, viewport, eyePixels, place.k, eyePixels - static_cast<float>(place.shift), static_cast<LONG>(eyePixels),
+        if (!place.Any() || !DrawPlaced(ctx, eyeDraw, viewport, eyePixels, place.to, eyePixels - static_cast<float>(place.shift), static_cast<LONG>(eyePixels),
                                         static_cast<LONG>(2.0f * eyePixels)))
             DrawMovedRight(ctx, eyeDraw, viewport);
     }

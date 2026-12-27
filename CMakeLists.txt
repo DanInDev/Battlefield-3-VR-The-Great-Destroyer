@@ -152,7 +152,7 @@ target_link_libraries(xrtest PRIVATE openxr_loader)
 # The bench's simulated headset (tools/simxr, issue #25): an OpenXR runtime of our own, its head, hands and buttons from a script. Never shipped.
 add_library(simxr SHARED tools/simxr/simxr.cpp tools/simxr/simxr.def)
 target_compile_definitions(simxr PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
-target_link_libraries(simxr PRIVATE OpenXR::headers d3d11 dxgi)
+target_link_libraries(simxr PRIVATE OpenXR::headers minhook d3d11 dxgi ws2_32 winmm)
 add_custom_command(TARGET simxr POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_SOURCE_DIR}/tools/simxr/simxr.json
                    $<TARGET_FILE_DIR:simxr>/simxr.json)
 
@@ -160,7 +160,7 @@ add_custom_command(TARGET simxr POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_d
 # 72 frames a second, hands, squeeze, tap, speed, tracking lost, the headset off and on, a buzz, a recenter, an eye's picture saved, calls out of order.
 add_executable(simxrtest tools/simxrtest.cpp)
 target_compile_definitions(simxrtest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
-target_link_libraries(simxrtest PRIVATE openxr_loader d3d11)
+target_link_libraries(simxrtest PRIVATE openxr_loader d3d11 ws2_32)
 add_dependencies(simxrtest simxr)
 
 # The left glove's finger poses drawn from a mesh dump, to shape them without the game.
@@ -364,6 +364,10 @@ add_executable(firstchancetest tools/firstchancetest.cpp)
 # Each magazine keeps its own rounds (bfvr-sync's ext/Shared/magazinerounds.lua, #72): the file itself run in VU's own lua.dll (SKIPs without it) through
 # part-used magazines, an ammo box, single rounds taken, and a whole pouch shot out with no round made or lost.
 add_executable(magazineroundstest tools/magazineroundstest.cpp)
+
+# The server mod's hold on the game's data over a level's end (ext/Shared/leveldata.lua, #139): its Lua run in VU's own lua.dll (SKIPs without it) against
+# a made-up game that frees its data between maps: no reference left alive, the rules still written after.
+add_executable(leveldatatest tools/leveldatatest.cpp)
 
 # Every Lua file of the server mod compiled by VU's own lua.dll (SKIPs without it): a stray "end" passed the gate before this (2026-12-24).
 add_executable(luasyntaxtest tools/luasyntaxtest.cpp)
@@ -700,6 +704,16 @@ target_compile_definitions(stancetest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 # fire rule, the seat's reader on a made-up memory image (its proofs refused while unmeasured); and the broken laws the reviews found, each shown failing.
 add_executable(mountguntest tools/mountguntest.cpp)
 target_compile_definitions(mountguntest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+
+# A vehicle driven and flown by hand (src/cockpit.h, header only, as input.cpp and views.cpp run it): the seat told from the vehicle's name (a name not
+# known is no cockpit), the ride (the vehicle's camera whole with the head on it through viewturn.h's own Turn, a lean in a banked and an upturned
+# cabin), the wheel (both hands, one, hand over hand, let go, a fist brought to it closed, a controller lost), the bars, the flight stick (every way it
+# tips, a twist, a tremble), the lever that stays and its notch, the thumbsticks beside them, and numbers gone wrong.
+add_executable(cockpittest tools/cockpittest.cpp)
+target_compile_definitions(cockpittest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+# Changing seats in a vehicle with one button (src/seatswitch.h, #146), no game.
+add_executable(seatswitchtest tools/seatswitchtest.cpp)
+target_compile_definitions(seatswitchtest PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 
 # The game's quick-time events on the grips (src/qte.h, header only, as input.cpp runs it) on scripted frames at 72 Hz: nothing held in ordinary play,
 # a fresh squeeze of either grip in a scripted moment holding the six inputs till it's let go, a grip held as the moment began pressing nothing, everything
@@ -1195,6 +1209,8 @@ add_executable(objmarkstest tools/objmarkstest.cpp)
 # A dropped kit taken on a server by reaching for it and gripping (src/kitgrab.h, #23): the reach and its buzz, a fist closing there holds the
 # game's interact, a fist that came over closed or a busy hand never, the hold's end and the open grip before another.
 add_executable(kitgrabtest tools/kitgrabtest.cpp)
+# Getting into a vehicle on a server by taking hold of it (src/vehiclegrab.h, #165): a free hand closed at its body from open, and still empty 0.3 s on.
+add_executable(vehiclegrabtest tools/vehiclegrabtest.cpp)
 # The in-VR settings panel (src/vrsettings.h, #26): its rows the weapon.txt words skin.cpp reads, values read from and set into the file's text (a missing
 # line at the top: the mod reads only 1023 bytes), a click's next value, the layout on the flat screen, and the trigger's press the panel's or the game's.
 add_executable(vrsettingstest tools/vrsettingstest.cpp)

@@ -585,6 +585,18 @@ void Check1() {
         if (!old::IsCamera(m) || viewturn::Classify(m, true) != viewturn::kOrdinary ||
             viewturn::Classify(m, false) != viewturn::kOrdinary)
             ++notOrdinary;
+        // (A boat's own camera, with a scripted one's leftovers: they go, nothing else; the player's own is left as it is.)
+        {
+            float boat[16], plain[16];
+            std::memcpy(boat, m, sizeof(boat));
+            std::memcpy(plain, m, sizeof(plain));
+            boat[3] = -0.408f, boat[7] = 0.403f, boat[11] = 0.914f;
+            const bool was = viewturn::Classify(boat, true) == viewturn::kScripted;
+            viewturn::TakeLeftoversOut(boat);
+            viewturn::TakeLeftoversOut(plain);
+            if ((was && (viewturn::Classify(boat, true) != viewturn::kOrdinary || boat[3] != 0.0f)) || std::memcmp(plain, m, sizeof(plain)) != 0 || boat[8] != m[8] || boat[12] != m[12])
+                ++notOrdinary;
+        }
         float a[16], b[16];
         std::memcpy(a, m, sizeof(a));
         std::memcpy(b, m, sizeof(b));

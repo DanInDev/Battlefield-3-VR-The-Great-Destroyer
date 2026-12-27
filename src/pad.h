@@ -15,7 +15,10 @@ void Install();
 // XInput couldn't be hooked, or while the game isn't reading controller 0 (the keys are used then):
 // some runs it stops asking for it (the user, 2026-11-01: "i cannot move ... after fighting in the
 // interrogation room"; the same in two runs on 2026-10-31).
-bool SetMove(float x, float y);
+// vehicle: the seat of one he drives: forward is the right trigger there, back the left, and only sideways the stick (padmath.h).
+bool SetMove(float x, float y, bool vehicle = false);
+// The right stick, set each frame as SetMove is (let go 250 ms after it stops): a vehicle's own, flown by hand (cockpit.h). True while the game reads it.
+bool SetLook(float x, float y);
 
 // Controller 0's buttons (XINPUT_GAMEPAD_*) held for a while: the game's actions only its pad has a binding for.
 void PressButtons(unsigned short mask, unsigned milliseconds);

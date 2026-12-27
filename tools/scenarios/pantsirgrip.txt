@@ -1,0 +1,36 @@
+title a Pantsir turned and lifted by the right hand's grip, its screen still in the picture (docs/VEHICLES.md, #151)
+# Caspian Border, a Pantsir in a base. The pictures as in towgrip.txt.
+needs server MP_007
+needs ini holsters\s*=\s*1
+bench set "cockpit 1"
+wait 2
+sim 0 head 0 0 0 0 0 0
+sim 0 left squeeze 0
+sim 0 right squeeze 0
+sim 0 left -0.35 -0.55 -0.25 0 0 0
+sim 0 right 0.2 -0.5 -0.3 0 0 0
+# The only Pantsir there stands outside the fight's bounds, where a soldier lives about ten seconds: no more than what the grip needs, at once.
+rcon bfvr.sync stand beside me pantsir
+wait 1.5
+rcon bfvr.sync stand seat 0 me pantsir
+log 8 Cockpit: a ground gun's grip: vehicles/pantsir
+sim 0 save pantsir_seat
+sim 0.1 right squeeze 1
+log 3 Cockpit: the right hand takes the controls
+# tipped right: the gun right
+sim 0 right 0.2 -0.5 -0.3 0 0 -14 over 0.1
+log 2 Cockpit: the game's sticks: left -?0\.00 -?0\.00, right 0\.4\d
+sim 0 save pantsir_turned
+# ... and left
+sim 0.1 right 0.2 -0.5 -0.3 0 0 14 over 0.1
+log 2 Cockpit: the game's sticks: left -?0\.00 -?0\.00, right -0\.4\d
+sim 0 save pantsir_left
+# tipped back: up
+sim 0.1 right 0.2 -0.5 -0.3 0 14 0 over 0.1
+log 2 Cockpit: the game's sticks: left -?0\.00 -?0\.00, right -?0\.0\d 0\.4\d
+sim 0 save pantsir_up
+sim 0.1 right squeeze 0
+log 2 Cockpit: the right hand lets go of the controls
+rcon bfvr.sync stand unseat me
+log 6 Cockpit: left
+bench set "-cockpit"
