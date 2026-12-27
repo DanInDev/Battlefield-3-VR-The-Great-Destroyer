@@ -196,7 +196,7 @@ both hands and your gun.
 | Left hand held out ahead, its trigger | Spot: marks the enemy you're looking at |
 | A fast jab of the gun hand forward | The quick knife |
 | Grip at the left side of your chest | Draw the knife (with `[together] holsters=1`) |
-| Look at your left wrist | The minimap (together, `wrist_panels = 1`; off by default) |
+| Look at your left wrist | The minimap (together, `wrist_panels = 1`, the default) |
 | Look at your gun's magazine | Rounds loaded, magazines left, grenades (not while aiming down the sights) |
 | A hand flat at your brow | A marker at each of the round's objectives where it is (Conquest's flags, Rush's M-COMs), with its distance; one out of your view waits at its edge with an arrow; your squad, your team and the spotted enemies |
 

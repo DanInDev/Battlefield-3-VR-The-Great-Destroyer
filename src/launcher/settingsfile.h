@@ -53,15 +53,15 @@ inline const std::vector<Entry>& Catalog() {
              "Theater: how far in front of you the screen floats, in metres."});
         add({"VIEW", "theater", "screen_width", "Screen width", Kind::kNumber, "3.2", 0.5, 20, 0.1, false, "m", {},
              "Theater: the screen's width in metres. 3.2 m at 2.5 m away fills about the middle of the view."});
-        add({"VIEW", "stereo", "game_vertical_fov", "Game FOV", Kind::kNumber, "55", 30, 120, 1, false, "\xc2\xb0", {},
+        add({"VIEW", "stereo", "game_vertical_fov", "Game FOV", Kind::kNumber, "75", 30, 120, 1, false, "\xc2\xb0", {},
              "Must match the FOV slider in BF3's video options: the headset is told each eye's picture covers this much. Page Up / Page Down "
              "tune it in the headset.",
              true});
-        add({"VIEW", "stereo", "render_fov", "Drawn FOV", Kind::kNumber, "0", 40, 140, 1, true, "\xc2\xb0", {},
+        add({"VIEW", "stereo", "render_fov", "Drawn FOV", Kind::kNumber, "100", 40, 140, 1, true, "\xc2\xb0", {},
              "Stereo: the field of view the mod makes the game draw with, top to bottom and across; 0 = BF3's own. Wider fills more of the "
              "headset at some cost. Delete switches it off and on in the game. With pixels_per_tangent set, [window] size decides it at the start.",
              true});
-        add({"VIEW", "stereo", "detail_fov", "Detail FOV", Kind::kNumber, "0", 1, 150, 1, true, "\xc2\xb0", {},
+        add({"VIEW", "stereo", "detail_fov", "Detail FOV", Kind::kNumber, "100", 1, 150, 1, true, "\xc2\xb0", {},
              "The angle the game picks models and terrain detail by. Drawn wider, it would pick coarser ones; held at 100 it picks as at 100. 0 = the "
              "drawn angle."});
         add({"VIEW", "stereo", "stream_view", "One view on the desktop", Kind::kSwitch, "1", 0, 0, 0, false, "", {},
@@ -79,7 +79,7 @@ inline const std::vector<Entry>& Catalog() {
         // ---- Controls ----
         add({"CONTROLS", "controllers", "aim", "Aim with the controller", Kind::kSwitch, "1", 0, 0, 0, false, "", {},
              "Stereo: aim and fire with the right controller. Off: the head aims."});
-        add({"CONTROLS", "controllers", "gun_flip", "Gun flip", Kind::kSwitch, "0", 0, 0, 0, false, "", {},
+        add({"CONTROLS", "controllers", "gun_flip", "Gun flip", Kind::kSwitch, "1", 0, 0, 0, false, "", {},
              "Which way the gun model is swung to follow the hand. F1 flips it in the game; try it if the gun points the wrong way."});
         add({"CONTROLS", "controllers", "turn_degrees", "Turn speed (stereo)", Kind::kNumber, "266", 30, 720, 5, false, "\xc2\xb0/s", {},
              "Stereo: how fast the right stick turns you at full tilt, in degrees a second."});
@@ -100,14 +100,14 @@ inline const std::vector<Entry>& Catalog() {
         add({"CONTROLS", "general", "prefer_steamvr", "Prefer SteamVR", Kind::kSwitch, "1", 0, 0, 0, false, "", {},
              "The game uses SteamVR's OpenXR whenever the PC has it, whichever runtime is active. Off: the OpenXR loader's own choice."});
         // ---- Desktop window ----
-        add({"DESKTOP WINDOW", "window", "size", "Picture size", Kind::kNumber, "1600", 512, 8192, 16, true, "px", {},
+        add({"DESKTOP WINDOW", "window", "size", "Picture size", Kind::kNumber, "2900", 512, 8192, 16, true, "px", {},
              "The square picture the game draws for each eye, in pixels; 0 leaves the game's window alone. Bigger is sharper and costs more."});
         add({"DESKTOP WINDOW", "window", "fit", "Fit the monitor", Kind::kSwitch, "1", 0, 0, 0, false, "", {},
              "The window fitted to the monitor, borderless, in the picture's shape. Off: as big as the game draws."});
         add({"DESKTOP WINDOW", "window", "vsync", "Desktop vsync", Kind::kSwitch, "0", 0, 0, 0, false, "", {},
              "The desktop window waits for the monitor's refresh. The headset never does."});
         // ---- Campaign world ----
-        add({"CAMPAIGN WORLD", "world", "corpse_seconds", "Bodies stay", Kind::kNumber, "0", 1, 100000, 30, true, "s", {},
+        add({"CAMPAIGN WORLD", "world", "corpse_seconds", "Bodies stay", Kind::kNumber, "600", 1, 100000, 30, true, "s", {},
              "Campaign: seconds a dead soldier's body stays. 0 = the game's own (15 s for most)."});
         add({"CAMPAIGN WORLD", "world", "pickups", "Dropped guns", Kind::kChoice, "0", 0, 0, 0, false, "",
              {{"0", "Off"}, {"1", "The game's pickup"}, {"2", "Take by hand"}},
@@ -115,10 +115,10 @@ inline const std::vector<Entry>& Catalog() {
              "lies and the true rounds carried over. Off: nothing of the game's changed."});
         add({"CAMPAIGN WORLD", "world", "pickup_seconds", "Dropped guns stay", Kind::kNumber, "0", 1, 100000, 30, true, "s", {},
              "Campaign: seconds a dropped gun stays. 0 = the game's own (180 s); -1 in the file keeps them (the nearest 48)."});
-        add({"CAMPAIGN WORLD", "world", "shadowmap_resolution", "Shadow map", Kind::kNumber, "0", 512, 8192, 256, true, "px", {},
+        add({"CAMPAIGN WORLD", "world", "shadowmap_resolution", "Shadow map", Kind::kNumber, "2304", 512, 8192, 256, true, "px", {},
              "The eyes' sun shadow maps' size. 0 = the game's own (2048 at its highest). Drawn wider than 100\xc2\xb0, raise it by as much to keep "
              "the shadows' edges."});
-        add({"CAMPAIGN WORLD", "world", "motion_blur_passes", "Motion blur passes", Kind::kSwitch, "1", 0, 0, 0, false, "", {},
+        add({"CAMPAIGN WORLD", "world", "motion_blur_passes", "Motion blur passes", Kind::kSwitch, "0", 0, 0, 0, false, "", {},
              "Off saves about 4.5 points of graphics load, only for a game whose motion blur amount is already 0 (the passes then draw nothing)."});
         add({"CAMPAIGN WORLD", "world", "frame_memory_mb", "Frame memory", Kind::kNumber, "64", 16, 256, 16, true, "MB", {},
              "The game's memory for one frame's draws: both eyes and a scope draw from it, and the game stops when it runs out. 0 = the game's 16."});
@@ -129,7 +129,7 @@ inline const std::vector<Entry>& Catalog() {
         add({"TOGETHER", "together", "holsters", "Holsters and sling", Kind::kSwitch, "1", 0, 0, 0, false, "", {},
              "A grip squeezed at a place on the body draws what your kit carries there: the rifle at the sling, the pistol at the right hip, "
              "gadgets over the shoulders. Letting go of the rifle puts it on the sling, never on the ground."});
-        add({"TOGETHER", "together", "wrist_panels", "HUD by gesture", Kind::kSwitch, "0", 0, 0, 0, false, "", {},
+        add({"TOGETHER", "together", "wrist_panels", "HUD by gesture", Kind::kSwitch, "1", 0, 0, 0, false, "", {},
              "The HUD shown by a natural movement: look at the inside of your left wrist for the minimap, into a magazine you hold for your ammo, "
              "and hold a hand flat at your brow for the objectives, friends and spotted enemies. Hits are marked on the enemy, points come up beside the barrel; "
              "the squad list, kill feed, chat, crosshair and name tags are out of the view."});

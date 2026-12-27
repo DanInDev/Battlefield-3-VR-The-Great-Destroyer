@@ -17,7 +17,7 @@
 // into a picture of the mod's (overlay.h SetHudGrabCorner, hudgrab.h) and painted there see-through; while the panels are on, that corner is left
 // out of the head-locked HUD whether the wrist is looked at or not.
 //
-// Together mode with bf3vr.ini [together] wrist_panels = 1 (default 0: nothing runs). Never with the eyes' pictures off-centre (weapon.txt
+// Together mode with bf3vr.ini [together] wrist_panels = 1 (the default; 0: nothing runs). Never with the eyes' pictures off-centre (weapon.txt
 // "offcentre": the projection here is the centred one), nor with only one view.
 //
 // weapon.txt "wristtest 1" (the bench, nobody in the headset): a made-up head looking down at a made-up right wrist turned to the eyes
