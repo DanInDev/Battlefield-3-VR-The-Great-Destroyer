@@ -6199,6 +6199,10 @@ bool KnifeAimPose(XrPosef& out) {
     return true;
 }
 
+bool CockpitHolds(int side) {
+    return g_cockpitHolds[side == 1 ? 1 : 0];
+}
+
 float LeftSqueeze() {
     return g_leftSqueeze;
 }

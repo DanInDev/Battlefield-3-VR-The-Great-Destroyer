@@ -768,6 +768,19 @@ void SightInSeat() {
         follow = follow && ArmsFollow(k);
     for (Kind k : {Kind::kNone, Kind::kPassenger, Kind::kGunner, Kind::kLauncher})
         follow = follow && !ArmsFollow(k);
+    bool rims = true;
+    for (int i = 0; i < static_cast<int>(std::size(kWheels)); ++i) {
+        const WheelConfig c = WheelOf(i);
+        for (float around = 0.0f; around < 6.2f; around += 0.7f) {
+            // (a place on the rim stays; one closed 5 cm outside it and 6 cm before its face comes back to it)
+            const V face{0.0f, std::sin(c.rake), std::cos(c.rake)}, out{std::cos(around), std::sin(around) * std::cos(c.rake), -std::sin(around) * std::sin(c.rake)};
+            const V rim = c.centre + out * c.rim;
+            rims = rims && Length(OnRim(c, rim) - rim) < 1e-4f && Length(OnRim(c, rim + out * 0.05f + face * 0.06f) - rim) < 1e-4f;
+        }
+    }
+    const V loose{0.1f, -0.4f, -0.3f};
+    Check(rims && Length(OnRim(WheelOf(-1), loose) - loose) < 1e-6f && Length(OnRim(WheelOf(0), WheelOf(0).centre) - WheelOf(0).centre) < 1e-6f,
+          "133 a hand on the wheel is drawn on its rim; one not measured, or a hand at its middle, stays where it is");
     Check(follow, "132 the arms follow the hands at a vehicle's controls, not at a gun's grips");
     float zero[12] = {};
     zero[3] = v.eye[0][0], zero[7] = v.eye[0][1], zero[11] = v.eye[0][2];

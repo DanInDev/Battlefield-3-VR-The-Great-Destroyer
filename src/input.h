@@ -297,6 +297,7 @@ bool StandInOn();
 float LeftSqueeze();
 float LeftTrigger();
 bool LeftThumbOnStick();
+bool CockpitHolds(int side);  // that hand is on the vehicle's controls (cockpit.h)
 // The same by hand (0 left, 1 right), for free hands: each hand's own grip and trigger hold or let go of the gun.
 // How far that hand's grip is squeezed (0-1); Squeeze(0) == LeftSqueeze().
 float Squeeze(int hand);
