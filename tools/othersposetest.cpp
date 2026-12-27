@@ -1,4 +1,4 @@
-// What the others see of a VR player, bfvr-sync's skeleton.lua and posesend.lua run in VU's own lua.dll against a made-up soldier (#9). SKIPs without VU.
+// What the others see of a VR player, bfvr-sync's skeleton.lua and posesend.lua run in VU's own lua.dll against a made-up soldier (#21). SKIPs without VU.
 // The soldier: a root, both arms straight ahead, the hands' knuckles, the gun with its magazine. Not how it looks: that the bones go where the flags
 // say. What the real skeleton does with them is the bench's.
 #include <windows.h>

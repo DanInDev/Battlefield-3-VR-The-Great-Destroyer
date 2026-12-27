@@ -65,7 +65,7 @@ struct Wire {
     // as the controller is (skeleton.lua itemFrame), not as the gun's aim or the animation holds it. With the item in the left (flag 128 too),
     // leftTurn is the left controller's aim in the right one's frame instead of the grip's turn from its seat on the gun.
     bool itemKnife = false, itemGrenade = false;
-    // A reload by hand as the others see it (#9): a magazine in the left or the right hand (flags 2048, 4096), and the gun's own out of it (8192).
+    // A reload by hand as the others see it (#21): a magazine in the left or the right hand (flags 2048, 4096), and the gun's own out of it (8192).
     // The others' drawn gun has its magazine on a bone of its own: they carry it in that hand, or hide it while it's out and in neither
     // (skeleton.lua magazine). Flags only.
     bool magIn[2] = {false, false}, magOut = false;

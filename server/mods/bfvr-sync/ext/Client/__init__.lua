@@ -236,7 +236,7 @@ local function fakePose(now)
 		open = { 0, 0, 1, 0, false },     -- the free left hand open
 		trigger = { 0, 0, 1, 1, true },   -- both on the gun, the trigger pulled
 		ready = { 0, 0, 1, 0, true },     -- both on the gun, the finger off the trigger
-		-- (the reload by hand, #9: the magazine in the left hand out ahead, the gun in the right; then out and in neither)
+		-- (the reload by hand, #21: the magazine in the left hand out ahead, the gun in the right; then out and in neither)
 		mag = { 1, 0, 1, 0, false, 2048 + 8192 },
 		magout = { 0, 0, 1, 0, false, 8192 },
 		-- (the gun on the sling, both hands free: the right a fist, or open)

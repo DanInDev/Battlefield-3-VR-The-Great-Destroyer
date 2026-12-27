@@ -1010,7 +1010,7 @@ void PublishPose(const XrPosef& head) {
     const int itemWhat = hands::ItemWhat();
     wire.itemKnife = itemWhat == 1;
     wire.itemGrenade = itemWhat == 2;
-    // (a reload by hand, #9: the magazine in a hand, the gun's own out of it)
+    // (a reload by hand, #21: the magazine in a hand, the gun's own out of it)
     wire.magIn[0] = hands::MagazineIn(0), wire.magIn[1] = hands::MagazineIn(1);
     wire.magOut = !wire.gunAway && itemHand < 0 && (skin::MagazineOut() || hands::PistolMagazineAway());
     // (The item in the left: its turn is the left controller's aim in the right one's frame, as hands.cpp draws it at the left's aim (AimFromGrip, the

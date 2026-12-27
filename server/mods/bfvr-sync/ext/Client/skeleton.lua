@@ -955,7 +955,7 @@ end
 
 -- The fingers by the pulls { left grip, left trigger, right grip, right trigger }: the right's trigger finger follows its trigger (the
 -- others stay on the pistol grip as animated); the left on the gun stays as animated; a free left hand closes with its grip, its index
--- with its trigger; a free right hand (rightFree: the gun on the sling, or the item in the left) does the same (#9: it stayed curled round a
+-- with its trigger; a free right hand (rightFree: the gun on the sling, or the item in the left) does the same (#21: it stayed curled round a
 -- grip that wasn't there). magLeft, magRight: that hand is round a magazine. Returns what was done.
 local function freeHand(soldier, ragdoll, f, grip, trigger, mag)
 	local closed, thumb = mag and kAround or kFist, mag and kThumbAround or kThumbClosed
@@ -984,7 +984,7 @@ local function fingers(soldier, ragdoll, pulls, leftOnGun, rightFree, magLeft, m
 	return done .. (magLeft and '+left mag' or '+left')
 end
 
--- The gun's own magazine in the VR player's hand (#9; flags 2048 left, 4096 right, 8192 out of the gun). The soldier's skeleton carries the gun's
+-- The gun's own magazine in the VR player's hand (#21; flags 2048 left, 4096 right, 8192 out of the gun). The soldier's skeleton carries the gun's
 -- parts (Wep_Root 155, its Wep_Mag 161, Wep_Mag_Ammo 162; read from the client's VeniceAntSke01, 2026-12-27), so the drawn gun's magazine goes where
 -- that bone goes. In the hand: its top toward the thumb, its front where the fingers point, S.magAt from the palm (its left, up, forward). Out and in
 -- neither hand (dropped, in the pouch): S.magGone under the ground, not shrunk, as a scale of its own would lose the mark (S.tag) that keeps it
@@ -1034,7 +1034,7 @@ local function magazine(soldier, ragdoll, m, gun, hand)
 	return moved
 end
 
--- Whether the hands may be posed (#9). How the hand holds this gun is read once, as the posing begins: from then on the VR mod keeps our bones through
+-- Whether the hands may be posed (#21). How the hand holds this gun is read once, as the posing begins: from then on the VR mod keeps our bones through
 -- the animation (remotepose.cpp), and it is never seen again. So a soldier posed from its spawn's first frame, or one that changed gun, had the gun
 -- floating beside the hand, 10-15 cm off, for the rest of its life (bench, 2026-12-27). After either the arms are left to the game's own draw
 -- animation till the gun sits still in the hand: not before kLetGo (the VR mod puts ours back for 250 ms more; kNewLife at a spawn), at the latest after kLongest.

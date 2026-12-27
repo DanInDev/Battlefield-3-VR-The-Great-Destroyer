@@ -1,4 +1,4 @@
-# What another VR player sees of you, from beside you (2026-12-27, #9)
+# What another VR player sees of you, from beside you (2026-12-27, #21)
 
 Read from the code and from the running client's memory; checked with `tools/othersposetest.cpp` and on the sim bench with the stand-in, M240 and M1911
 (2026-12-27). Not yet in a headset, nor with two players.

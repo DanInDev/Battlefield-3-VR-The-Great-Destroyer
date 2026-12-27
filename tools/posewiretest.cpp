@@ -239,7 +239,7 @@ int main() {
     }
 
 
-    // 8b2 the reload by hand (#9): flags only, 2048 and 4096 a magazine in the left and right hand, 8192 the gun's own out of it
+    // 8b2 the reload by hand (#21): flags only, 2048 and 4096 a magazine in the left and right hand, 8192 the gun's own out of it
     {
         posewire::Wire mags{};
         char text[256];

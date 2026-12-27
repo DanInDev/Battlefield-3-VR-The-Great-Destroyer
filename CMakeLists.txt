@@ -369,7 +369,7 @@ add_executable(magazineroundstest tools/magazineroundstest.cpp)
 # a made-up game that frees its data between maps: no reference left alive, the rules still written after.
 add_executable(leveldatatest tools/leveldatatest.cpp)
 
-# What the others see of a VR player (#9): bfvr-sync's skeleton.lua and posesend.lua in VU's own lua.dll (SKIPs without it) against a made-up soldier: a free
+# What the others see of a VR player (#21): bfvr-sync's skeleton.lua and posesend.lua in VU's own lua.dll (SKIPs without it) against a made-up soldier: a free
 # right hand opens and closes, the gun's magazine goes with the hand that holds it, the poses go out evenly and faster up close.
 add_executable(othersposetest tools/othersposetest.cpp)
 

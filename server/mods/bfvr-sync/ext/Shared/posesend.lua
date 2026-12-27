@@ -1,4 +1,4 @@
--- How often a VR player's pose goes to the server (#9), engine-free (tools/othersposetest.cpp).
+-- How often a VR player's pose goes to the server (#21), engine-free (tools/othersposetest.cpp).
 local P = {}
 
 P.close = 12 -- m: another VR player this near sees the hands well (src/relayrules.h kClose)
