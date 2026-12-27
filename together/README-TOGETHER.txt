@@ -18,10 +18,12 @@ Settings) and the invite links you added there (kept encrypted for your Windows 
 It runs the same join.ps1 as "Join BF3 VR.bat". After a session, Settings > Make a report.
 
 What is different from the campaign mod
-- Off on a server, whatever bf3vr.ini says: god mode, faster bullets, recoil changes, picking things up by hand, quick-time events
-  (these would change the game for everyone, or need the campaign's own server). Your eyes, head and moving work; your own hands
-  and gun in first person don't follow the controllers yet on a server (being fixed: issue 11 on the repository). Reloading: the
-  server sets your rounds as your hands reload; X held reloads after the gun's own reload time.
+- Off on a server, whatever bf3vr.ini says: god mode, faster bullets, quick-time events (these would change the game for everyone, or
+  need the campaign's own server). Recoil, suppression and scatter for VR players are the host's to set, the same for every gun.
+- Your hands and gun follow your controllers. Reach for the rifle on its sling, the pistol at the right hip, the knife on the left chest,
+  a grenade on the right chest (pull its pin, throw, let go), gadgets over the shoulders, magazines at the belly.
+- Buttons: right B tapped drops the magazine, held is the game's own reload; right A tapped is the fire mode (in a vehicle the next seat);
+  left X uses (doors, prompts); left Y is the game's menu. With no gun in hand, right B held switches the flat screen and the VR view.
 - Your pose goes to the game on 127.0.0.1:47290 ([together] pose_port) and through the host's server to the others: nothing else
   leaves your PC.
 

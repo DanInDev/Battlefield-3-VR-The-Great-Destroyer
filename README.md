@@ -88,10 +88,10 @@ default there, on purpose, for testing ([why](README-CAMPAIGN.md#pre-alpha-pleas
 
 The full mission list and what to expect: [README-CAMPAIGN.md](README-CAMPAIGN.md#what-to-expect-mission-by-mission).
 
-| Together | State (2026-12-01) |
+| Together | State (2026-12-27) |
 | --- | --- |
-| The mod in a VU client on your server | Played once in the headset (2026-12-01): picture, head tracking, deploying, the server's reload by X held |
-| Your own hands and gun on a server | Fixed on the monitor after that test (the camera and the first-person FOV); the headset's check is next |
+| The mod in a VU client on your server | Played in the headset (last in December 2026, Metro Rush with bots): picture, deploying, shooting, reloading by hand |
+| Your own hands and gun on a server | In your hands; every primary gun shoots where it points on the monitor ([WEAPONS.md](docs/WEAPONS.md)), the headset's check is next |
 | Others seeing your head, hands and gun | Seen in the headset on a test body; it jittered there, likely the broken camera, fixed since |
 | Two real VR players at once | **Not tested yet** |
 
@@ -130,15 +130,13 @@ the **join link** from the host (`vu://join/<server id>/<password>`).
 > [!NOTE]
 > On a server your hands reload and the server sets the rounds: a magazine out puts its rounds back in your pouch, one pushed
 > home fills the gun at once (never fuller than the game's own reload), and an empty gun stays empty until you reload it (the
-> server keeps your spare rounds while you play in VR, so the game never reloads by itself). X held reloads after the gun's
-> own reload time. Pick up a dropped kit with **X held** (the game's HOLD [R]); taking guns by reaching for
-> them and quick-time events are off.
+> server keeps your spare rounds while you play in VR, so the game never reloads by itself). **B held** (half a second) is
+> the game's own reload, in the gun's own time. Take a dropped kit by its grip, with the hand; quick-time events are off.
 
 **The deploy screen in VR:** after a death the headset shows a flat screen with the deploy screen; point at it with the right
 controller and click with its trigger (spawn point, kit, weapons, DEPLOY). The VR view comes back as you spawn. **Hold the
 right B for 0.7 s** to switch between the flat screen and the VR view yourself (any other menu: the scoreboard, the round's
-end; with a gun in hand B held is the reload instead, below). A grenade is always taken at your right chest, its
-pin pulled, and thrown by hand. **Tap the right B** with a gun in hand the tap drops its magazine, and **B held for 0.5 s** is the game's own reload (launchers too). On the
+end; with a gun in hand B is the gun's, see [Controls](#controls)). On the
 **CUSTOMIZE** tab the soldier on the right moves as your mirror image: head, lean, hands and rifle.
 
 ## Host your own server
@@ -182,13 +180,23 @@ both hands and your gun.
 | Grip at a shoulder / open hand there | Draw the gun kept there / put the gun in your hand away |
 | Left stick | Walk the way your head faces; click: sprint |
 | Right stick | Turn; flick down: crouch (hold: prone); flick up: stand. Click: jump; hold 1 s: recenter |
+| **On a server** (together mode) | |
+| B (right), a gun in hand | Tap: drop the magazine. Hold half a second: the game's own reload (launchers too) |
+| B (right), no gun in hand | Hold 0.7 s: the flat screen or the VR view |
+| A (right) | Tap: the fire mode; in a vehicle: the next seat. Hold: the game's own reload |
+| X (left) | Use (doors, prompts) |
+| Y (left) | The game's menu, and back |
+| Grip at your right chest | A grenade: pull its pin with the other hand (or your teeth), throw it, let go. There's no quick throw |
+| Grip at the sling, the right hip, the left chest, a shoulder | The rifle, the pistol, the knife, your gadgets: no button switches weapons |
+| **In the campaign** | |
 | X (left, Quest) | Drop the magazine; hold: the game's own reload |
 | Y (left, Quest) | Use (doors, prompts); hold 0.7 s: switch weapon |
+| **Both** | |
 | Menu button (left, Quest) | Hold: the scoreboard (Index: press the left trackpad) |
 | Left hand held out ahead, its trigger | Spot: marks the enemy you're looking at |
 | A fast jab of the gun hand forward | The quick knife |
 | Grip at the left side of your chest | Draw the knife (with `[together] holsters=1`) |
-| Look at your left wrist | The minimap (together, `wrist_panels = 1`) |
+| Look at your left wrist | The minimap (together, `wrist_panels = 1`; off by default) |
 | Look at your gun's magazine | Rounds loaded, magazines left, grenades (not while aiming down the sights) |
 | A hand flat at your brow | A marker at each of the round's objectives where it is (Conquest's flags, Rush's M-COMs), with its distance; one out of your view waits at its edge with an arrow; your squad, your team and the spotted enemies |
 

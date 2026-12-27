@@ -13,7 +13,7 @@ The rules are in `docs/UNATTENDED.md`; read it first, and `docs/SAFETY.md`. This
    be using it: take only issues that need no game or server (`no-game`, minus any that start our server).
 2. `tools\check-env.ps1` (no MISSING line), then `tools\gate.ps1` on `vu/main`. If the gate is red on `vu/main`, stop the
    run and report: nothing may be built on a red base.
-3. `gh issue list --label agent-ready --state open`. Order: `priority:high` first, then lowest number. Arguments to this
+3. `gh issue list --label agent-ready --state open`. Order: the owner's list in `docs/ROADMAP.md`, then `priority:high`, then lowest number. Arguments to this
    skill (issue numbers) replace that list. `needs-headset` issues are taken only for the part the monitor can show.
    **No bench** (the owner says so at the start, or the client can't be brought to the front: the owner's own program
    holds it): take only issues labelled `no-game` (tests, a software graphics card, our server alone), in the same order,
@@ -47,7 +47,7 @@ VU client crashing twice on one issue counts the same.
 The owner wants the run to keep going (2026-12-02). With no `agent-ready` issue left (blocked ones count as done for this):
 
 1. Look for more work, in this order: the open rows of `docs/research/together-parity.md`; what the run itself found
-   (dead ends, a tool that misled, a test that skipped what it should check); `docs/HANDOVER.md`'s order; the original
+   (dead ends, a tool that misled, a test that skipped what it should check); `docs/ROADMAP.md`'s list; the original
    repository's new commits since the last merge (`git log vu/main..upstream/main`, read only: no fetch during a run, use
    what is there).
 2. File each as its own issue with the agent-task template's sections, a real **Monitor check**, and the labels
