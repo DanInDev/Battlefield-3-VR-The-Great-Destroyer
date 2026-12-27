@@ -29,6 +29,7 @@
 #include "recoilrun.h"
 #include "skin.h"
 #include "throwwire.h"
+#include "copybutton.h"
 
 #include <fstream>
 #include <iterator>
@@ -97,6 +98,8 @@ std::atomic<bool> g_roundOver{false};
 std::atomic<bool> g_seated{false};  // (GET /pose/seat: the player in a vehicle's seat, #24)
 std::atomic<bool> g_pointsShown{true};  // (bfvr.sync points: GET /hud/points/<1|0>)
 std::atomic<unsigned> g_magOuts{0}, g_magIns{0}, g_reloads{0}, g_shells{0}, g_glIns{0}, g_glOuts{0}, g_glMagIns{0}, g_glMagOuts[2]{};  // (shells #38; the M320's rounds #39)
+copybutton::Button g_copy;  // (the settings panel's button; under g_copyLock)
+std::mutex g_copyLock;
 // The grenade's throw (#54): its line under g_lock, the server's answer (the seq answered, and whether written).
 throwwire::Throw g_throw;
 unsigned g_throwSeq = 0;
@@ -357,6 +360,22 @@ void Answer(SOCKET client) {
         static std::string s_said;  // (this server's one thread)
         if (std::exchange(s_said, body) != body)
             Log("Pose bridge: the client Lua asked which parts of the game's HUD to leave out: %s", body.c_str());
+    } else if (std::strncmp(request, "GET /copy/state/", 16) == 0) {
+        const int said = copybutton::StateIn(request);
+        if (said >= 0) {
+            std::lock_guard<std::mutex> hold(g_copyLock);
+            if (g_copy.state != said || g_copy.asked)
+                Log("Copy of you: the server says %s", copybutton::kSays[said]);
+            g_copy.Told(said);
+        }
+        status = said >= 0 ? 200 : 400;
+        body = said >= 0 ? "copy" : "bad";
+    } else if (std::strncmp(request, "GET /copy ", 10) == 0) {
+        const int metres = vrsettings::Value("panelcopyfar", 4);
+        const bool fire = vrsettings::On("panelcopyshoot");
+        std::lock_guard<std::mutex> hold(g_copyLock);
+        status = 200;
+        body = copybutton::Line(g_copy, metres, fire);
     } else if (std::strncmp(request, "GET /look/flares", 16) == 0) {
         // Whether this player wants the game's lens flares and its lights' glare drawn (#166): the client Lua takes them out of the game's data (glare.lua).
         const bool flare = vrsettings::On("panelflare"), glare = vrsettings::On("panelglare");
@@ -581,6 +600,21 @@ bool PolledWithin(unsigned ms) {
 bool RoundOver() { return g_roundOver.load(); }
 bool MenuOpen() { return g_menuOpen.load(); }
 bool ScreensTold() { return g_screensTold.load(); }
+
+void CopyClicked() {
+    std::lock_guard<std::mutex> hold(g_copyLock);
+    g_copy.Ask(g_copy.NextHow(), GetTickCount64());
+    Log("Copy of you: %s asked for", copybutton::kSays[g_copy.how]);
+}
+void CopyAgain() {
+    std::lock_guard<std::mutex> hold(g_copyLock);
+    if (g_copy.On())
+        g_copy.Ask(g_copy.asked || g_copy.state == copybutton::kWaiting ? g_copy.how : g_copy.state, GetTickCount64());
+}
+int CopyShown() {
+    std::lock_guard<std::mutex> hold(g_copyLock);
+    return g_copy.Shown(GetTickCount64());
+}
 
 bool PointsShown() { return g_pointsShown.load() && vrsettings::On("panelpoints"); }
 

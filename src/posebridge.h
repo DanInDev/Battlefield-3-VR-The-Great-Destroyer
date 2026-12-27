@@ -92,4 +92,9 @@ bool ScreensTold();
 // till a server says otherwise (a server without the switch, the campaign).
 bool PointsShown();
 
+// The settings panel's "Copy of you" button (copybutton.h): a click, a change of its distance or fire while it's on, and what it shows (copybutton::State).
+void CopyClicked();
+void CopyAgain();
+int CopyShown();
+
 }  // namespace posebridge

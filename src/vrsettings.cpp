@@ -10,6 +10,7 @@
 #include "config.h"
 #include "hudparts.h"
 #include "log.h"
+#include "posebridge.h"
 #include "textpic.h"
 #include "togetherpolicy.h"
 #include "vrsettings.h"
@@ -78,6 +79,8 @@ int FallbackOf(const Row& r) {
 
 // The rows' own fallbacks, but a part the gesture HUD takes away reads off with it (hudparts.h).
 int ValueOf(const std::string& text, const Row& r) {
+    if (r.session)
+        return posebridge::CopyShown();
     int none = FallbackOf(r);
     if (hudparts::GoneByGesture(r.key))
         for (const Row& g : Rows())
@@ -305,6 +308,11 @@ bool GameGetsPress(bool down) {
     }
     if (d.row >= 0 && d.row < static_cast<int>(onPage.size())) {
         const Row& r = Rows()[static_cast<size_t>(onPage[static_cast<size_t>(d.row)])];
+        if (r.session) {
+            posebridge::CopyClicked();
+            Took(ValuesIn(ReadFile()));
+            return false;
+        }
         const std::string text = ReadFile();
         const int was = ValueOf(text, r), next = Next(r, was);
         const std::string edited = Set(text, r, next);
@@ -312,6 +320,8 @@ bool GameGetsPress(bool down) {
         Took(ValuesIn(wrote ? edited : text));
         Log("VR settings: %s %s -> %s (weapon.txt \"%s %d\"%s)", r.label, Says(r, was).c_str(), Says(r, next).c_str(), r.key, next,
             wrote ? "" : ": NOT WRITTEN, the file couldn't be opened");
+        if (r.page == 3)
+            posebridge::CopyAgain();  // (the copy that stands there now: put where, and as, the new value says)
     }
     return d.take ? false : down;
 }

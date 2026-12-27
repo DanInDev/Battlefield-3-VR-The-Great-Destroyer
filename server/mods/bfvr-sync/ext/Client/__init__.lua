@@ -18,6 +18,7 @@ local AutoReload = require('__shared/autoreload') -- (#130)
 local WorldMarks = require('worldmarks')
 local Suppression = require('suppression')
 local PoseSend = require('__shared/posesend')
+local CopyButton = require('copybutton') -- (the headset's button for a bot that copies this player)
 local GunFeel = require('gunfeel')
 require('shotcheck') -- (a bench check)
 local GunSway = require('__shared/gunsway')
@@ -1113,7 +1114,7 @@ Events:Subscribe('Level:Destroy', function()
 end)
 
 -- The server mod's version for the VR mod (docs/MULTIPLAYER.md: the same build on every side): told every 30 s, the DLL logs a change.
-local MOD_VERSION = '0.2.44' -- in step with mod.json and the server part's (gunslotstest s10)
+local MOD_VERSION = '0.2.45' -- in step with mod.json and the server part's (gunslotstest s10)
 local versionDue = 0
 
 -- The server's recoil multiplier (bfvr.sync recoil, the host's launcher): told to the VR mod with the version, and at once when it changes.
@@ -1255,6 +1256,7 @@ NetEvents:Subscribe('bfvr:sync:points', function(value)
 end)
 
 Events:Subscribe('Engine:Update', function(deltaTime)
+	CopyButton.Update(deltaTime, config.url)
 	versionDue = versionDue - deltaTime
 	if versionDue <= 0 then
 		versionDue = 30

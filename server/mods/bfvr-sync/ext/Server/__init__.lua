@@ -7,7 +7,7 @@
 --                                        a player's unlocks)
 --   bfvr.sync mirror me [facing|beside] [m]   the first human copied whole: VR_Stand made, their poses and weapons on it, and its body walking,
 --                                        turning, crouching, jumping and shooting as theirs (mirrorbody.lua); mirror body: how that goes;
---                                        mirror fire on|off; mirror off: all of it gone
+--                                        mirror fire on|off; mirror off: all of it gone; mirror button on|off: the headsets' own button for it
 --   bfvr.sync relay [all|distance]   the pose relay by distance (src/relayrules.h) or every pose to everyone; its counts
 --   bfvr.sync fake <sweep|reach|up|side|look|down|leanleft|leanright|off>   every client makes up its own pose (tests with nobody in a headset)
 --   bfvr.sync set <key> <value>          a client setting for everyone: apply, send, head, left, right, lean, check on/off
@@ -1115,8 +1115,8 @@ local function asset(path, cast)
 	return cast(container)
 end
 
-local function spawnStand(distance)
-	local human = firstHuman()
+local function spawnStand(distance, who)
+	local human = who or firstHuman()
 	if human == nil then
 		return 'no living human'
 	end
@@ -1191,18 +1191,22 @@ end
 -- (jump, sprint, fire, aim) is counted: 'mirror body' says how many steps each was down.
 local MirrorBody = require('mirrorbody')
 local COPY_BUTTONS = { 'EIAJump', 'EIASprint', 'EIAFire', 'EIAZoom' }
-local copy = { body = nil, who = nil, how = nil, metres = nil, fire = true, pose = nil, down = {}, again = 0, lives = 0, steps = 0, yawOff = 0, error = nil }
+local copy = { body = nil, who = nil, how = nil, metres = nil, fire = true, button = true, toldTo = nil, told = 0, pose = nil, down = {}, again = 0, lives = 0, steps = 0, yawOff = 0, error = nil }
 
 local function placeCopy()
 	local beside = copy.how == 'beside'
 	stand.aside, stand.enemy, stand.turn = beside and 1.2 or 0, false, beside and 180 or 0
-	return spawnStand(copy.metres)
+	return spawnStand(copy.metres, PlayerManager:GetPlayerByName(copy.who))
 end
 
 local function startCopy(human, how, metres)
 	stand.move, stand.pitch, stand.driveFor = 'still', 0, nil
 	copy.who, copy.how, copy.metres = human.name, how, math.max(1, math.min(100, metres or (how == 'beside' and 2 or 4)))
 	copy.pose, copy.down, copy.again, copy.lives, copy.steps, copy.yawOff, copy.error, copy.wasDead = nil, {}, 0, 0, 0, 0, nil, false
+	if human.soldier == nil or not human.soldier.isAlive then
+		copy.wasDead, copy.body = true, MirrorBody.New(how == 'beside' and 0 or math.pi)
+		return 'waits for the spawn of ' .. human.name
+	end
 	local said = placeCopy()
 	local player = PlayerManager:GetPlayerByName(STAND)
 	copy.body = (player ~= nil and player.soldier ~= nil) and MirrorBody.New(how == 'beside' and 0 or math.pi) or nil
@@ -1210,6 +1214,9 @@ local function startCopy(human, how, metres)
 end
 
 local function stillCopy()
+	if stand.input == nil then
+		return -- (not spawned yet)
+	end
 	stand.input:SetLevel(EntryInputActionEnum.EIAThrottle, 0)
 	stand.input:SetLevel(EntryInputActionEnum.EIAStrafe, 0)
 	for _, name in ipairs(COPY_BUTTONS) do
@@ -1222,19 +1229,28 @@ local function stopCopy(remove)
 		return
 	end
 	copy.body = nil
-	if stand.input ~= nil then
-		pcall(stillCopy)
-	end
+	pcall(stillCopy)
 	if remove then
 		removeStand()
 	end
 end
 
+-- Its shots are copied only while its player is the one human here: with others on, a second gun at their side would be an advantage (SAFETY.md rule 4).
+local function aloneHere()
+	local n = 0
+	for _, player in pairs(PlayerManager:GetPlayers()) do
+		if player.onlineId ~= 0 and player.name ~= STAND then
+			n = n + 1
+		end
+	end
+	return n <= 1
+end
+
 local function stepCopy(deltaTime)
 	local from, to = PlayerManager:GetPlayerByName(copy.who), PlayerManager:GetPlayerByName(STAND)
 	if from == nil then
-		copy.body = nil
-		pcall(stillCopy)
+		stopCopy(true) -- (they left)
+		mirror = nil
 		return
 	end
 	if from.soldier == nil or not from.soldier.isAlive or from.input == nil then
@@ -1273,7 +1289,7 @@ local function stepCopy(deltaTime)
 			if level > 0 then
 				copy.down[name] = (copy.down[name] or 0) + 1
 			end
-			input:SetLevel(EntryInputActionEnum[name], (name == 'EIAFire' and not copy.fire) and 0 or level)
+			input:SetLevel(EntryInputActionEnum[name], (name == 'EIAFire' and level > 0 and not (copy.fire and aloneHere())) and 0 or level)
 		end
 		if from.soldier.pose ~= copy.pose then
 			copy.pose = from.soldier.pose
@@ -1287,6 +1303,71 @@ local function stepCopy(deltaTime)
 	local ahead = to.soldier.worldTransform.forward
 	copy.yawOff = math.deg(MirrorBody.Off(yaw, math.atan(-ahead.x, ahead.z)))
 	copy.steps = copy.steps + 1
+end
+
+-- The mirror of one player whole: their poses and weapons on the stand-in, and its body theirs. Answers what happened; copy.body is nil if it didn't.
+local function mirrorWhole(player, how, metres)
+	local ok, result = pcall(startCopy, player, how, metres)
+	if not ok or copy.body == nil then
+		copy.body, mirror = nil, nil
+		return ok and result or ('error ' .. tostring(result))
+	end
+	mirror = player.name
+	mirrorKit.key, mirrorKit.missing, mirrorKit.fromLoadout, mirrorKit.skipped, mirrorKit.copies, mirrorKit.bare = nil, {}, 0, 0, 0, false
+	return result
+end
+
+-- The headset's button (src/copybutton.h's states): 0 off, 1 face to face, 2 side by side, 3 waiting for their spawn, 4 somebody else's, 5 the host has it off.
+local function copyState(player)
+	if copy.body == nil or copy.who ~= player.name then
+		return 0
+	end
+	local to = PlayerManager:GetPlayerByName(STAND)
+	if copy.wasDead or to == nil or to.soldier == nil then
+		return 3
+	end
+	return copy.how == 'beside' and 2 or 1
+end
+local function tellCopy(player, state)
+	copy.toldTo, copy.told = player.name, state
+	NetEvents:SendTo('bfvr:sync:copystate', player, state)
+end
+NetEvents:Subscribe('bfvr:sync:copyask', function(player)
+	NetEvents:SendTo('bfvr:sync:copystate', player, copyState(player))
+end)
+NetEvents:Subscribe('bfvr:sync:copy', function(player, how, metres, fire)
+	if not copy.button then
+		NetEvents:SendTo('bfvr:sync:copystate', player, 5)
+		return
+	end
+	if copy.body ~= nil and copy.who ~= player.name and PlayerManager:GetPlayerByName(copy.who) ~= nil then
+		NetEvents:SendTo('bfvr:sync:copystate', player, 4)
+		return
+	end
+	if how == 1 or how == 2 then
+		copy.fire = fire ~= false
+		mirrorWhole(player, how == 2 and 'beside' or 'facing', finite(metres) and metres or nil)
+	elseif copy.body ~= nil then
+		stopCopy(true)
+		mirror = nil
+	end
+	tellCopy(player, copyState(player))
+end)
+-- (told again whenever it changes: spawned, stopped over RCON, its player down)
+local function stepTellCopy()
+	local name = copy.toldTo or (copy.body ~= nil and copy.who or nil)
+	local player = name ~= nil and PlayerManager:GetPlayerByName(name) or nil
+	if player == nil then
+		copy.toldTo, copy.told = nil, 0
+		return
+	end
+	local state = copyState(player)
+	if state ~= copy.told then
+		tellCopy(player, state)
+	end
+	if copy.body ~= nil and copy.who ~= name then
+		copy.toldTo, copy.told = copy.who, -1 -- (RCON gave it to another: theirs is told from now on)
+	end
 end
 
 local function copyReport()
@@ -1305,7 +1386,7 @@ end
 -- The VR directory (docs/MULTIPLAYER.md, server/vr-directory.ps1): while set, a heartbeat every 30 s says the server is up: its GUID,
 -- name, map, mode, players, VR players, the mod's version, open or by invite. No password, no address. Set over RCON by
 -- server/vu-server.ps1 directory from a file in the instance's Admin folder; the host's token is never answered back.
-local MOD_VERSION = '0.2.45' -- in step with mod.json (0.2.45: 'mirror me', the stand-in's body copying a player's; 0.2.44: a VR player's free right hand, the magazine in the hand, the gun in the hand after a spawn or a switch and the pose rate up close, #21; 0.2.43: suppression and recoil each set for the server, what they do and what is seen; 0.2.42: a VR player's shots go where the gun points, #167; 0.2.41: a vehicle got into by the hand, #165; 0.2.40: no game data held past a level's end, #139; 0.2.39: a seated VR player's head, #24; 0.2.38: the M26's magazine by hand, #78; 0.2.37: the attachments' part in the recoil told to the VR mod, #78, bfvr.sync bothits, #125; 0.2.36: the launcher under a rifle told whatever is in the hands, bfvr.sync kit, #78; 0.2.35: the radio beacon let go of by hand stands beside a wall, #97; 0.2.34: a revive's guns told as the ones that went down, #72; 0.2.33: the client tells which weapon each slot holds, #72; 0.2.32: each magazine keeps its own rounds, #72; 0.2.2: bfvr.sync status for the launcher's Host page; 0.2.3: the client tells the round's objectives; 0.2.4: the fingers, #21; 0.2.5: a shell at a time, #38; 0.2.6: launchers and the M320's rounds, #39; 0.2.7: others' poses shown by snapshot interpolation; 0.2.8: the aim's pitch, flag 32, and the calm; 0.2.9: posing in several passes fixed, the pose stores probed, #66; 0.2.10: the poses tagged for the VR mod to keep through the animation, #66; 0.2.11: the gun on the sling (flag 64), the torso calmed, the server's recoil multiplier; 0.2.14: the points switch and bring, #68; 0.2.15: the mirror's kit, the weapon in the left hand, flag 128; 0.2.16: the mirror's attachments; 0.2.17: the left hand seated on the gun; 0.2.18: the held thing turned as the controller is, flags 256 and 512; 0.2.19: the objectives told again every 10 s, the flags' state right, the game's own objective icons off the HUD for a VR player who has them at the brow; 0.2.20: a VR player's own hits, kills and points told to them, #100; 0.2.21: the knife shown as the game's hand holds it, #119; 0.2.22: the game's screens told, #102; 0.2.23: a pending reload cancelled by a gun switch, #42; 0.2.24: the points' reason told, #104; 0.2.25: bfvr.sync bothealth, #125; 0.2.26: Rush's stations live only, teammates down told for a medic's revive marks; 0.2.27: a revive keeps the pouch when the game gives rounds back; 0.2.28: the game's own reload of an empty gun off for VR players, #130; 0.2.29: bfvr.sync suppression, a VR player's gun, #126; 0.2.30: the prompt told with the wrist panels off, a dropped kit taken by the hand, #23; 0.2.31: a Straight Pull Bolt told, #76)
+local MOD_VERSION = '0.2.45' -- in step with mod.json (0.2.45: 'mirror me' and the headset's button for it, the stand-in's body copying a player's; 0.2.44: a VR player's free right hand, the magazine in the hand, the gun in the hand after a spawn or a switch and the pose rate up close, #21; 0.2.43: suppression and recoil each set for the server, what they do and what is seen; 0.2.42: a VR player's shots go where the gun points, #167; 0.2.41: a vehicle got into by the hand, #165; 0.2.40: no game data held past a level's end, #139; 0.2.39: a seated VR player's head, #24; 0.2.38: the M26's magazine by hand, #78; 0.2.37: the attachments' part in the recoil told to the VR mod, #78, bfvr.sync bothits, #125; 0.2.36: the launcher under a rifle told whatever is in the hands, bfvr.sync kit, #78; 0.2.35: the radio beacon let go of by hand stands beside a wall, #97; 0.2.34: a revive's guns told as the ones that went down, #72; 0.2.33: the client tells which weapon each slot holds, #72; 0.2.32: each magazine keeps its own rounds, #72; 0.2.2: bfvr.sync status for the launcher's Host page; 0.2.3: the client tells the round's objectives; 0.2.4: the fingers, #21; 0.2.5: a shell at a time, #38; 0.2.6: launchers and the M320's rounds, #39; 0.2.7: others' poses shown by snapshot interpolation; 0.2.8: the aim's pitch, flag 32, and the calm; 0.2.9: posing in several passes fixed, the pose stores probed, #66; 0.2.10: the poses tagged for the VR mod to keep through the animation, #66; 0.2.11: the gun on the sling (flag 64), the torso calmed, the server's recoil multiplier; 0.2.14: the points switch and bring, #68; 0.2.15: the mirror's kit, the weapon in the left hand, flag 128; 0.2.16: the mirror's attachments; 0.2.17: the left hand seated on the gun; 0.2.18: the held thing turned as the controller is, flags 256 and 512; 0.2.19: the objectives told again every 10 s, the flags' state right, the game's own objective icons off the HUD for a VR player who has them at the brow; 0.2.20: a VR player's own hits, kills and points told to them, #100; 0.2.21: the knife shown as the game's hand holds it, #119; 0.2.22: the game's screens told, #102; 0.2.23: a pending reload cancelled by a gun switch, #42; 0.2.24: the points' reason told, #104; 0.2.25: bfvr.sync bothealth, #125; 0.2.26: Rush's stations live only, teammates down told for a medic's revive marks; 0.2.27: a revive keeps the pouch when the game gives rounds back; 0.2.28: the game's own reload of an empty gun off for VR players, #130; 0.2.29: bfvr.sync suppression, a VR player's gun, #126; 0.2.30: the prompt told with the wrist panels off, a dropped kit taken by the hand, #23; 0.2.31: a Straight Pull Bolt told, #76)
 local directory = { url = nil, guid = nil, token = nil, join = 'invite', name = '', due = 0, sent = 0, ok = 0, last = 'off' }
 
 local function urlWord(text)
@@ -2197,17 +2278,15 @@ RCON:RegisterCommand('bfvr.sync', RemoteCommandFlag.RequiresLogin, function(comm
 		elseif args[2] == 'fire' then
 			copy.fire = args[3] ~= 'off'
 			return { 'OK', 'the copy ' .. (copy.fire and 'shoots as you do' or 'holds its fire') }
+		elseif args[2] == 'button' then
+			copy.button = args[3] ~= 'off'
+			return { 'OK', 'the headsets\' button for it: ' .. (copy.button and 'on' or 'off') }
 		elseif args[2] == 'me' then
 			local human = firstHuman()
 			if human == nil then
 				return { 'OK', 'mirror: no living human (deploy first)' }
 			end
-			local ok, result = pcall(startCopy, human, args[3] == 'beside' and 'beside' or 'facing', tonumber(args[4]) or tonumber(args[3]))
-			if not ok or copy.body == nil then
-				copy.body = nil
-				return { 'OK', 'mirror: ' .. (ok and result or ('error ' .. tostring(result))) }
-			end
-			args[2] = human.name
+			return { 'OK', 'mirror: ' .. mirrorWhole(human, args[3] == 'beside' and 'beside' or 'facing', tonumber(args[4]) or tonumber(args[3])) }
 		else
 			-- (a plain 'mirror <name>' leaves the stand-in's body still, as the headset rows before this one want it)
 			stopCopy(args[2] == 'off')
@@ -2252,7 +2331,8 @@ end)
 
 -- The stand-in keeps the facing it was spawned with (its input's yaw did not turn it, 2026-12-01).
 Events:Subscribe('Engine:Update', function(deltaTime)
-	if copy.body ~= nil and stand.input ~= nil then
+	stepTellCopy()
+	if copy.body ~= nil then
 		local ok, err = pcall(stepCopy, deltaTime)
 		if not ok then
 			copy.body, copy.error = nil, 'stopped: ' .. tostring(err)

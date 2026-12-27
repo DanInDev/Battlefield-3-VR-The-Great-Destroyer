@@ -11,6 +11,7 @@
 //   7  the panel's own words clash with none the mod looks for in a line
 //   8  the pages: every row on one, the longest inside the picture, a click on a name
 //   9  the HUD's parts (hudparts.h): what the client Lua is told to leave out
+//   10 the "Copy of you" button (copybutton.h): off, facing, beside, off; what it shows is the server's word; its line and the answer's path
 // Usage: vrsettingstest [path to src\skin.cpp]
 #include <algorithm>
 #include <cstdio>
@@ -184,6 +185,28 @@ int main(int argc, char** argv) {
         const bool off = hudparts::Without("-", noMap) == "Minimap Compass" && hudparts::Without(gone, none).find("Minimap Compass Ammo Health") != std::string::npos;
         Check(rows && same && back && off, "9", "nothing changed: as the gestures leave it " + std::to_string(same) + "; the chat put back by its own line " +
                                                      std::to_string(back) + "; a part off is left out, none twice " + std::to_string(off));
+    }
+    {
+        using namespace copybutton;
+        Button b;
+        const bool fresh = b.Shown(0) == kOff && b.NextHow() == kFacing && !b.On();
+        b.Ask(b.NextHow(), 1000);
+        const bool asked = b.Shown(1500) == kAsked && b.Shown(1000 + kPatience) == kNoAnswer && b.On() && Line(b, 4, true) == "copy 1 1 4 1";
+        b.Told(kFacing);
+        const bool facing = b.Shown(9999999) == kFacing && b.NextHow() == kBeside;
+        b.Told(kBeside);
+        const bool beside = b.NextHow() == kOff;
+        b.Told(kWaiting);
+        const bool waiting = b.On() && b.NextHow() == kOff;
+        b.Told(kInUse);
+        const bool taken = !b.On() && b.NextHow() == kFacing;
+        const bool path = StateIn("GET /copy/state/3 HTTP/1.1") == 3 && StateIn("GET /copy/state/6 HTTP/1.1") == -1 && StateIn("GET /copy/state/12") == -1 &&
+                          StateIn("GET /copy HTTP/1.1") == -1;
+        const Row& r = RowOf("panelmirror");
+        const bool row = r.session && r.page == 3 && Says(r, kWaiting) == "WHEN YOU SPAWN" && Says(r, 99) == "?" && !RowOf("panelcopyfar").session;
+        Check(fresh && asked && facing && beside && waiting && taken && path && row, "10",
+              "off " + std::to_string(fresh) + ", asked, unanswered " + std::to_string(asked) + ", facing " + std::to_string(facing) + ", beside " + std::to_string(beside) +
+                  ", waiting " + std::to_string(waiting) + ", another's " + std::to_string(taken) + "; the answer's path " + std::to_string(path) + "; the row " + std::to_string(row));
     }
     return g_failed;
 }
