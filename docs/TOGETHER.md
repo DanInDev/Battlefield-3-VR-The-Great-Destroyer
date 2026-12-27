@@ -258,6 +258,8 @@ RCON commands of the server mod (`server\vu-server.ps1 rcon bfvr.sync ...`):
 | `set passes 5` (default), `set passes 2+5`, `set passes sim`, `... +9` | the update passes the poses are written in (any separator; a later pass in the same frame writes the same pose again); `sim` only in pass 2 of a simulation frame; `9` is `Client:PostFrameUpdate`. None of them stopped the arms' phasing (2026-12-14): the VR mod does that now, see the note below the table |
 | `set tag 1.0001` (default), `set tag 1` | the scale the poses are written with: 1.0001 tags them for the VR mod to keep through the game's animation (`remotepose.cpp`); 1 leaves simulation frames to the animation (the A/B for the bench) |
 | `set mark <bone>`, `set mark off` | research: a marker translation (12.3456 -7.6543 3.1416) written into that bone of VR_Stand in every pass, for the VR mod's `posescan` |
+| `set mags on\|off` | (0.2.44, default on) the drawn gun's magazine carried in the VR player's hand while they reload, gone while it's out and in neither hand. Fakes: `mag`, `magout`; `rightfist`, `rightopen` the free right hand with the gun on the sling. `set bones on` lists the bones under the gun too |
+| `set closeRate <n>` (default 60) | poses a second, at most, with another VR player within 12 m; never more than the server steps, so 30 unless it runs with `vu-server.ps1 -Hz 60` |
 | `set stress on` | each client puts its own pose on every soldier in range (the cost of many VR players) |
 | `set fast on\|off`, `set full <m>` | the optimised posing (default on); full detail within that many metres (default 30) |
 | `report`, `stats` | each client's bridge, sends, receives, what it shows and its cost; the server's counts |
